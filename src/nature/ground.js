@@ -13,6 +13,7 @@
 // chaparral on it). Outside the photo coverage ("outer hills") the same layers are driven by procedural chaparral /
 // grassland patches instead of the photo.
 import { imagePixels } from '../pixels.js';
+import { BIOMES, BIOME_LOOK, BIOME_DEBUG } from '../world/biomes.js';
 
 export const GROUND_LAYERS = ['soil', 'dry', 'lawn', 'litter', 'rock', 'sand'];
 // linear mean colour of each layer (tools/nature/pack_ground.py), used to turn a layer into a photo-tinted detail
@@ -198,6 +199,48 @@ export function setPoolHoles(THREE, pools, cell = 16, margin = 0.3) {
   HOLE_U.gHoles.value = gt; HOLE_U.gHoleP.value = pt; HOLE_U.gHoleR.value = [x0, z0, cell, N]; HOLE_U.gHoleOn.value = 1;
 }
 
+// What grows where (src/world/biomes.js): the biome map and each biome's look in one RGBA8 texture (the terrain is
+// near the 16-texture limit): four cells' biome numbers a texel, then one more row holding the looks, five texels a
+// biome (canopy tint + rocky, grass tint + shrub, soil tint + sage, rock tint + trees, the debug colour; tints / 2.5).
+//   setBiomes(THREE, BM, { half })   BM: loadBiomes(); half: every other cell (62.5 m), for the light presets
+//   BIO_U.gBioDbg.value = 1 | 2      ?dbg=biome (each biome flat), ?dbg=slope (red rock, green grass, blue scrub)
+export const BIO_U = { gBio: { value: null }, gBioR: { value: [0, 0, 1, 0] }, gBioN: { value: [1, 1] }, gBioDbg: { value: 0 } };
+export function setBiomes(THREE, BM, { half = false } = {}) {
+  let { w, h, data, cell } = BM;
+  if (half) { const w2 = w >> 1, h2 = h >> 1, d2 = new Uint8Array(w2 * h2); for (let j = 0; j < h2; j++) for (let i = 0; i < w2; i++) d2[j * w2 + i] = data[j * 2 * w + i * 2]; w = w2; h = h2; data = d2; cell *= 2; }
+  const tw = Math.max(Math.ceil(w / 4), BIOMES.length * 5), buf = new Uint8Array(tw * (h + 1) * 4), q = v => Math.max(0, Math.min(255, Math.round(v * 255)));
+  for (let j = 0; j < h; j++) buf.set(data.subarray(j * w, (j + 1) * w), j * tw * 4);
+  BIOMES.forEach((k, id) => {
+    const L = BIOME_LOOK[k], o = (h * tw + id * 5) * 4, t = c => c.map(v => q(v / 2.5));
+    buf.set([...t(L.canopy), q(L.rocky), ...t(L.dry), q(L.shrub), ...t(L.soil), q(L.sage), ...t(L.rock), q(L.trees), ...BIOME_DEBUG[k], 255], o);
+  });
+  const tex = new THREE.DataTexture(buf, tw, h + 1, THREE.RGBAFormat, THREE.UnsignedByteType);
+  tex.magFilter = tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false; tex.needsUpdate = true;
+  if (BIO_U.gBio.value) BIO_U.gBio.value.dispose();
+  BIO_U.gBio.value = tex; BIO_U.gBioR.value = [BM.x0, BM.z0, cell, 1]; BIO_U.gBioN.value = [w, h];
+}
+const BIO_GLSL = /* glsl */`
+uniform sampler2D gBio; uniform vec4 gBioR; uniform vec2 gBioN; uniform float gBioDbg;
+vec4 bA, bB, bC, bD; vec3 bE; // the look here: canopy + rocky, grass + shrub, soil + sage, rock + trees, debug colour
+int bioAt(ivec2 c) {
+  c = clamp(c, ivec2(0), ivec2(gBioN) - 1); vec4 t = texelFetch(gBio, ivec2(c.x >> 2, c.y), 0); int k = c.x & 3;
+  return int((k == 0 ? t.r : k == 1 ? t.g : k == 2 ? t.b : t.a) * 255.0 + 0.5);
+}
+// two cells a little apart along noise-warped lines, averaged: a biome's edge frays and wanders over ~80 m, never
+// following the cells
+void bioLook(vec2 p) {
+  bA = vec4(1, 1, 1, 0); bB = vec4(1, 1, 1, 0.5); bC = vec4(1, 1, 1, 0.3); bD = vec4(1, 1, 1, 0); bE = vec3(0.0);
+  if (gBioR.w < 0.5) return;
+  vec2 q = (p - gBioR.xy) / gBioR.z, wv = (vec2(gNoise(p * 0.021), gNoise(p * 0.021 + 7.7)) * 2.0 + vec2(gNoise(p * 0.09 + 3.1), gNoise(p * 0.09 + 9.4)) * 0.7 - 1.35) * (31.25 / gBioR.z);
+  vec4 a = vec4(0), b = vec4(0), c = vec4(0), d = vec4(0), e = vec4(0); int row = int(gBioN.y);
+  for (int s = 0; s < 2; s++) {
+    int id = bioAt(ivec2(floor(q + (s == 0 ? wv : vec2(0.5) - wv * 0.6)))) * 5;
+    a += texelFetch(gBio, ivec2(id, row), 0); b += texelFetch(gBio, ivec2(id + 1, row), 0); c += texelFetch(gBio, ivec2(id + 2, row), 0);
+    d += texelFetch(gBio, ivec2(id + 3, row), 0); e += texelFetch(gBio, ivec2(id + 4, row), 0);
+  }
+  const vec4 K = vec4(1.25, 1.25, 1.25, 0.5); bA = a * K; bB = b * K; bC = c * K; bD = d * K; bE = e.rgb * 0.5;
+}`;
+
 // the far relief (the scrub canopy's lumps, the thatch's tussocks): off on the lowest presets. setGroundRelief(ground, on)
 export const GROUND_RELIEF = { on: 1 };
 export function setGroundRelief(ground, on) { GROUND_RELIEF.on = on ? 1 : 0; for (const u of ground.users || []) u.gRelief.value = GROUND_RELIEF.on; }
@@ -211,7 +254,7 @@ export function groundPatch(ground, opts = {}) {
     gTile: { value: TILE }, gPhotoBias: { value: opts.photoBias ?? 1.5 }, gNear: { value: opts.near ?? 140 }, gFar: { value: opts.far ?? 520 }, // detail out to here: nearer, the photo's smear showed past the first street
     gProcedural: { value: opts.procedural ? 1 : 0 }, gDetail: { value: opts.detail ?? 1 }, gRelief: { value: GROUND_RELIEF.on },
     gEdgeOn: { value: opts.edge ? 1 : 0 }, gEdge: { value: opts.edge || [0, 0, 0, 0] }, gEdgeW: { value: opts.edgeW ?? 300 }, gTint: { value: null }, gTintOn: { value: 0 },
-    gLand: { value: null }, gLandOn: { value: 0 }, gLandR: { value: [0, 0, 1, 1] }, ...HOLE_U, ...PAD_U, ...TRACK_U, ...SHORE_U,
+    gLand: { value: null }, gLandOn: { value: 0 }, gLandR: { value: [0, 0, 1, 1] }, ...HOLE_U, ...PAD_U, ...TRACK_U, ...SHORE_U, ...BIO_U,
   };
   (ground.users || (ground.users = [])).push(uniforms); // so setGround can swap the layers in later
   return sh => {
@@ -220,13 +263,14 @@ export function groundPatch(ground, opts = {}) {
       .replace('#include <common>', '#include <common>\nvarying vec3 vWp; varying vec3 vWn;')
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWp = (modelMatrix * vec4(transformed, 1.0)).xyz; vWn = normalize(mat3(modelMatrix) * objectNormal);');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\n' + COMMON + '\nvec3 gNormalW; float gF; float gSandWet;\n' + HOLE_GLSL + PAD_GLSL + TRACK_GLSL)
+      .replace('#include <common>', '#include <common>\n' + COMMON + '\nvec3 gNormalW; float gF; float gSandWet;\n' + HOLE_GLSL + PAD_GLSL + TRACK_GLSL + BIO_GLSL)
       .replace('#include <map_fragment>', /* glsl */`
       if (poolHole(vWp.xz, 0.0) > 0.5) discard; // a pool here (setPoolHoles)
       if (padCut(vWp, vWn) > 0.5) discard; // cut away or filled over for a graded pad (setPadCuts)
       #include <map_fragment>
       {
         vec3 Nw = normalize(vWn); float dd = length(vWp - cameraPosition);
+        bioLook(vWp.xz); // what grows here (setBiomes)
         gF = (1.0 - smoothstep(gNear, gFar, dd)) * gDetail;     // 1 near the camera, 0 far away
         vec3 photo = diffuseColor.rgb;
         vec3 soft = photo;
@@ -241,9 +285,11 @@ export function groundPatch(ground, opts = {}) {
         }
         if (pW > 0.001) {                                         // chaparral / grassland mosaic
           // north-facing and steeper slopes carry denser chaparral, like the real hills around Poway
-          float shrub = smoothstep(0.40, 0.60, gFbm(vWp.xz * 0.02) + 0.18 * smoothstep(0.05, 0.35, 1.0 - Nw.y) + 0.12 * (-Nw.z));
-          vec3 chap = vec3(0.034, 0.040, 0.024), grass = vec3(0.150, 0.112, 0.060);
+          // (and the biome sets how much scrub there is, and its colours; tree canopy clumps where it has trees)
+          float shrub = smoothstep(0.40, 0.60, gFbm(vWp.xz * 0.02) + 0.18 * smoothstep(0.05, 0.35, 1.0 - Nw.y) + 0.12 * (-Nw.z) + (bB.a - 0.5) * 0.9);
+          vec3 chap = vec3(0.034, 0.040, 0.024) * bA.rgb, grass = vec3(0.150, 0.112, 0.060) * bB.rgb;
           vec3 proc = mix(grass, chap, shrub) * (0.75 + 0.5 * gFbm(vWp.xz * 0.11));
+          proc = mix(proc, chap * 0.7, smoothstep(0.55, 0.65, gNoise(vWp.xz * 0.07 + 2.2) + bD.a * 0.45 - 0.2) * min(1.0, bD.a * 1.5));
           if (gTintOn > 0.5) {                                    // near the photo: its colours, with the mosaic's light and shade
             vec2 q = vWp.xz, uv = clamp((q - gEdge.xy) / (gEdge.zw - gEdge.xy), 0.0, 1.0);
             vec3 tc = texture2D(gTint, vec2(uv.x, 1.0 - uv.y)).rgb;
@@ -270,6 +316,9 @@ export function groundPatch(ground, opts = {}) {
                    * (1.0 - smoothstep(0.04, 0.1, green)) * (1.0 - wLawn) * (1.0 - wLit);
         float wSoil = max(0.0, 1.0 - wLawn - wLit - wDry);
         float wRock = max(steep, smoothstep(0.24, 0.36, lum) * (1.0 - smoothstep(0.08, 0.2, yellow)) * smoothstep(0.06, 0.2, 1.0 - Nw.y) * (1.0 - wLawn));
+        // outcrops in clumps across the slopes, as many as the biome is rocky (granite through the chaparral, sandstone
+        // in the bluffs, the boulder piles of the desert slopes)
+        wRock = max(wRock, smoothstep(0.0, 0.07, gFbm(vWp.xz * 0.03 + 4.4) + gNoise(vWp.xz * 0.21) * 0.12 - (0.92 - 0.36 * bA.a)) * smoothstep(0.05, 0.3, 1.0 - Nw.y) * step(0.01, bA.a) * (1.0 - wLawn));
         float wSand = 0.0, sdShore = 1e4; gSandWet = 0.0;
         if (gShoreR.w > 0.5) { // the beach: low ground within ~60 m of the waterline, bright in the photo, not a rock face
           vec2 suv = (vWp.xz - gShoreR.xy) / gShoreR.z + 0.5;
@@ -297,18 +346,19 @@ export function groundPatch(ground, opts = {}) {
         // (its colours, shadows, cars and smears never show), so nothing of it seeps through at any distance.
         float macro2 = gFbm(vWp.xz * 0.045 + 5.1), urb = 0.0;
         if (gLandOn > 0.5) urb = texture2D(gLand, (vWp.xz - gLandR.xy) / gLandR.zw).b;
-        vec3 cSoil = mix(vec3(0.30, 0.22, 0.13), mix(vec3(0.25, 0.165, 0.09), vec3(0.34, 0.275, 0.185), macro2), smoothstep(0.3, 0.7, gFbm(vWp.xz * 0.021 + 2.3))) * (0.88 + 0.24 * macro); // decomposed granite: tan, redder or paler in places
+        vec3 cSoil = mix(vec3(0.30, 0.22, 0.13), mix(vec3(0.25, 0.165, 0.09), vec3(0.34, 0.275, 0.185), macro2), smoothstep(0.3, 0.7, gFbm(vWp.xz * 0.021 + 2.3))) * (0.88 + 0.24 * macro) * bC.rgb; // decomposed granite: tan, redder or paler in places (the biome's soil)
         cSoil = mix(cSoil, vec3(0.46, 0.36, 0.24) * (0.88 + 0.24 * macro), wSand); // beach sand
         float greenish = smoothstep(0.55, 0.8, macro2), pale = smoothstep(0.62, 0.85, gFbm(vWp.xz * 0.06 + 9.7));
-        vec3 cDry = mix(mix(vec3(0.25, 0.18, 0.08), vec3(0.15, 0.135, 0.06), greenish), vec3(0.33, 0.26, 0.135), pale * (1.0 - greenish)) * (0.85 + 0.3 * macro); // golden thatch, olive where it's greener, straw in the sun
+        vec3 cDry = mix(mix(vec3(0.25, 0.18, 0.08), vec3(0.15, 0.135, 0.06), greenish), vec3(0.33, 0.26, 0.135), pale * (1.0 - greenish)) * (0.85 + 0.3 * macro) * bB.rgb; // golden thatch, olive where it's greener, straw in the sun
         float tired = smoothstep(0.45, 0.75, gFbm(vWp.xz * 0.09 + 11.0));
         vec3 cLawn = mix(vec3(0.062, 0.115, 0.026), vec3(0.11, 0.12, 0.045), tired * 0.6) * (0.85 + 0.3 * macro); // a watered lawn, patchy in the heat
         float chapK = smoothstep(25.0, 220.0, dd) * (1.0 - urb) * (1.0 - xeri) * (1.0 - lawnZ); // past the first few metres, dark wild ground is the chaparral standing on it, not its litter
         // the scrub seen from off: a lumpy canopy, dark in the gaps between the shrubs, grey-green sage among them
-        float canopy = gFbm(vWp.xz * 0.45 + 3.1), sageK = smoothstep(0.62, 0.8, gNoise(vWp.xz * 0.21 + 1.7));
-        vec3 chapC = mix(vec3(0.048, 0.054, 0.03), vec3(0.10, 0.105, 0.07), sageK * 0.7) * (0.8 + 0.4 * macro2) * mix(0.5, 1.3, smoothstep(0.25, 0.72, canopy));
+        // (the biome says how much sage and its colours: grey-green coastal sage, olive-black chamise, blue-green pines)
+        float canopy = gFbm(vWp.xz * 0.45 + 3.1), sT = 0.71 - (bC.a - 0.3) * 0.6, sageK = smoothstep(sT - 0.09, sT + 0.09, gNoise(vWp.xz * 0.21 + 1.7));
+        vec3 chapC = mix(vec3(0.048, 0.054, 0.03), vec3(0.10, 0.105, 0.07), sageK * 0.7) * (0.8 + 0.4 * macro2) * mix(0.5, 1.3, smoothstep(0.25, 0.72, canopy)) * bA.rgb;
         vec3 cLitFar = mix(gMean[3] * 0.85, chapC, chapK);
-        vec3 cRock = gMean[4] * vec3(1.02, 0.98, 0.92) * (0.9 + 0.2 * macro);
+        vec3 cRock = gMean[4] * vec3(1.02, 0.98, 0.92) * (0.9 + 0.2 * macro) * bD.rgb;
         vec3 col = (w.x * cSoil + w.y * cDry + w.z * cLawn + w.w * cLitFar + wRock * cRock) / max(w.x + w.y + w.z + w.w + wRock, 1e-3);
         gNormalW = Nw;
         if (gF > 0.002) {
@@ -346,6 +396,7 @@ export function groundPatch(ground, opts = {}) {
             diffuseColor.rgb *= mix(1.0, 0.86 + 0.28 * gFbm(vWp.xz * 0.9 + 7.7), kD * fade);
           }
         }
+        if (gBioDbg > 0.5) diffuseColor.rgb = gBioDbg < 1.5 ? pow(bE, vec3(2.2)) * 0.6 : vec3(wRock, (w.y + w.z) * (1.0 - wRock), w.w * (1.0 - wRock)) * 0.4;
         if (wSand > 0.01 && gF > 0.002) { // the beach up close: lumps and wind ripples in the dry sand; dark, damp, glossy sand where the waves reach
           vec2 p = vWp.xz; float wet = smoothstep(-14.0, -3.0, sdShore), e = 0.35;
           #define SANDH(q) (gFbm((q) * 0.55) * 0.5 + gFbm((q) * 2.3) * 0.12 + 0.03 * sin(dot(q, vec2(5.1, 2.3)) + 3.0 * gNoise((q) * 0.7)) * (1.0 - wet))

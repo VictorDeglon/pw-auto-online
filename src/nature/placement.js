@@ -9,27 +9,35 @@
 //    plus foundation shrubs and hedges.
 // Species missing from the asset manifest fall back to the closest one that exists.
 
-import { pointInPoly } from '../world/treeFilter.js';
+// Out of town the biome map (src/world/biomes.js) says which: the trees of the woodlands it has (live oaks in the
+// canyons, sycamores down the creeks, pines in the mountains), the shrubs of its scrub.
 
-export const TREE_SPECIES = new Set(['oak', 'olive', 'scruboak', 'slender', 'cypress', 'jacaranda', 'eucalyptus', 'palm_fan', 'palm_date', 'palm_queen', 'pepper', 'citrus']);
-const FALLBACK = { bottlebrush: 'shrub', citrus: 'olive', cypress: 'slender', eucalyptus: 'slender', palm_fan: 'slender', palm_date: 'olive', palm_queen: 'palm_fan', opuntia: 'sage', yucca: 'sage', agave: 'sage', scruboak: 'chapbig', chapbig: 'chap', chap: 'sage', sage: 'scruboak' }; // the scrub oak scan stands in for chaparral and sage until those are baked
+import { pointInPoly } from '../world/treeFilter.js';
+import { BIOME_PLANTS } from '../world/biomes.js';
+
+export const TREE_SPECIES = new Set(['oak', 'olive', 'scruboak', 'slender', 'cypress', 'jacaranda', 'eucalyptus', 'palm_fan', 'palm_date', 'palm_queen', 'pepper', 'citrus', 'pine', 'sycamore']);
+// the biomes whose canopy is trees (elsewhere a big crown in the survey is a tall shrub: scrub oak, laurel sumac)
+const WOODS = new Set(['liveoak', 'engelmann', 'riparian', 'conifer', 'blackoak', 'torreypine', 'eucalyptus', 'grove', 'cypress', 'palm']);
+const FALLBACK = { pine: 'oak', sycamore: 'oak', iceplant: 'shrub', shrub: 'chap', bottlebrush: 'shrub', citrus: 'olive', cypress: 'slender', eucalyptus: 'slender', palm_fan: 'slender', palm_date: 'olive', palm_queen: 'palm_fan', opuntia: 'sage', yucca: 'sage', agave: 'sage', scruboak: 'chapbig', chapbig: 'chap', chap: 'sage', sage: 'scruboak' }; // the scrub oak scan stands in for chaparral and sage until those are baked
 // albedo tints: the scans are a touch greener than Poway in the dry season; chaparral reads dark olive, sage grey
 const TINT = {
   oak: [0.74, 0.80, 0.66], olive: [0.96, 0.98, 0.92], scruboak: [0.72, 0.76, 0.62], slender: [0.9, 0.92, 0.82], cypress: [0.86, 0.90, 0.80],
   jacaranda: [1, 1, 1], eucalyptus: [1, 1, 1], palm_fan: [0.9, 0.92, 0.84], palm_date: [0.92, 0.94, 0.86], palm_queen: [0.92, 0.94, 0.86], pepper: [1, 1, 1], // the scanned palms are a touch lime for SoCal
-  bottlebrush: [0.9, 0.92, 0.84], citrus: [0.9, 0.94, 0.86],
+  bottlebrush: [0.9, 0.92, 0.84], citrus: [0.9, 0.94, 0.86], pine: [0.84, 0.92, 0.88], sycamore: [1.0, 1.06, 0.88],
   chapbig: [0.95, 1.0, 0.82], chap: [0.66, 0.71, 0.56], // the laurel sumac scan is dark already; the lemonade berry one bright sage: [0.98, 0.95, 0.86], opuntia: [1, 1, 1], yucca: [1, 1, 1], agave: [1, 1, 1],
 };
 // max height (m) a species is allowed to reach when scaled to fit the photo canopy
-const MAXH = { bottlebrush: 2.5, citrus: 6, oak: 16, olive: 9, scruboak: 6, slender: 12, cypress: 16, jacaranda: 14, eucalyptus: 36, palm_fan: 26, palm_date: 14, palm_queen: 14, pepper: 13, chapbig: 4.2, chap: 3, sage: 1.6, opuntia: 1.6, yucca: 4, agave: 2 };
+const MAXH = { pine: 34, sycamore: 22, bottlebrush: 2.5, citrus: 6, oak: 16, olive: 9, scruboak: 6, slender: 12, cypress: 16, jacaranda: 14, eucalyptus: 36, palm_fan: 26, palm_date: 14, palm_queen: 14, pepper: 13, chapbig: 4.2, chap: 3, sage: 1.6, opuntia: 1.6, yucca: 4, agave: 2 };
 const MINS = { sage: 1.3, chap: 1.0 }; // the scans of these are small; never shrink them further
 // mature heights (m): a street tree here is usually full grown; the photo's canopy can understate it
-const MINH = { citrus: 3.5, eucalyptus: 18, oak: 9, olive: 5.5, jacaranda: 9, pepper: 8, slender: 7, cypress: 9, scruboak: 3 };
+const MINH = { pine: 10, sycamore: 8, citrus: 3.5, eucalyptus: 18, oak: 9, olive: 5.5, jacaranda: 9, pepper: 8, slender: 7, cypress: 9, scruboak: 3 };
 
 // palms grow to their species' height, whatever the model's own: Mexican fan palms tower over the houses
 const PALMH = { palm_fan: [10, 22], palm_date: [7, 13], palm_queen: [8, 13] };
 export function palmScale(sp, V, rnd) { const h = PALMH[sp] || PALMH.palm_fan; return (h[0] + (h[1] - h[0]) * rnd()) / Math.max(1, V.height); }
 
+// a species this session has, or the nearest stand-in for it (FALLBACK), or null
+export function resolveSpecies(lib, n) { let k = n, guard = 0; while (!lib.species.has(k) && FALLBACK[k] && guard++ < 4) k = FALLBACK[k]; return lib.species.has(k) ? k : null; }
 function pickW(rnd, table) { // [[name, weight], ...]
   let t = 0; for (const e of table) t += e[1];
   let r = rnd() * t; for (const e of table) { r -= e[1]; if (r <= 0) return e[0]; }
@@ -65,7 +73,7 @@ function buildContext(D, w) {
     for (const ai of c.a) { const A = w.areas[ai]; if (A.k !== 0 && pointInPoly(x, z, A.p)) return A.k; }
     return -1;
   };
-  return { built, valley, areaKind, heightAt: w.groundAt || w.heightAt, slopeAt: w.slopeAt, reject: w.reject };
+  return { built, valley, areaKind, biome: w.biome || null, heightAt: w.groundAt || w.heightAt, slopeAt: w.slopeAt, reject: w.reject };
 }
 
 // one detection i (radius r) to a plant: picks the species, size and tint and adds it to veg. rnd: random numbers for this
@@ -73,10 +81,9 @@ function buildContext(D, w) {
 export function plantOne(D, i, r, ctx, veg, rnd) {
   const T = D.trees, x = T[i * 4], z = T[i * 4 + 1], kind = T[i * 4 + 2], sl = [0, 0];
   if (ctx.reject && ctx.reject(x, z)) return null; // on a road, sidewalk or shoulder
-  const has = n => veg.lib.species.has(n);
-  const resolve = n => { let k = n, guard = 0; while (!has(k) && FALLBACK[k] && guard++ < 4) k = FALLBACK[k]; return has(k) ? k : null; };
-  const urban = ctx.built(x, z) >= 3, area = ctx.areaKind(x, z);
-  let sp;
+  const resolve = n => resolveSpecies(veg.lib, n);
+  const urban = ctx.built(x, z) >= 3, area = ctx.areaKind(x, z), bk = ctx.biome ? ctx.biome(x, z) : '', BP = BIOME_PLANTS[bk];
+  let sp, bt = null; // bt: the biome's tint
   if (area === 6) sp = pickW(rnd, [['eucalyptus', 6], ['oak', 3], ['scruboak', 1]]);              // groves (kind 2 is parking: nothing grows there)
   else if (urban || area === 1 || area === 3) {                                                     // planted
     if (kind === 3) sp = pickW(rnd, [['chap', 5], ['olive', 2], ['slender', 1], ['agave', 1]]);
@@ -84,7 +91,10 @@ export function plantOne(D, i, r, ctx, veg, rnd) {
     else sp = pickW(rnd, [['oak', 24], ['jacaranda', 16], ['eucalyptus', 26], ['pepper', 14], ['scruboak', 6], ['olive', 6], ['palm_fan', 8]]);
   } else {                                                                                          // wild
     const v = ctx.valley(x, z); ctx.slopeAt(x, z, sl); const steep = Math.hypot(sl[0], sl[1]);
-    if (v < -6 && steep < 0.35 && kind !== 3) sp = pickW(rnd, [['oak', 7], ['scruboak', 2], ['chapbig', 1]]);   // creek bottoms
+    if (BP) bt = BP.tint;
+    if (BP && WOODS.has(bk) && kind !== 3 && BP.trees.length) sp = pickW(rnd, BP.trees);           // a woodland's own trees
+    else if (BP && kind === 3 && BP.brush.length) sp = pickW(rnd, BP.brush);                        // the scrub's own shrubs
+    else if (v < -6 && steep < 0.35 && kind !== 3) sp = pickW(rnd, [['oak', 7], ['sycamore', 2], ['scruboak', 2], ['chapbig', 1]]); // creek bottoms
     else if (kind === 3) sp = pickW(rnd, [['chap', 40], ['sage', 34], ['chapbig', 14], ['opuntia', 8], ['yucca', 4]]);
     else if (kind === 0) sp = pickW(rnd, [['chapbig', 55], ['chap', 30], ['scruboak', 12], ['oak', 3]]);
     else sp = pickW(rnd, [['chapbig', 55], ['scruboak', 30], ['oak', 15]]);
@@ -95,7 +105,7 @@ export function plantOne(D, i, r, ctx, veg, rnd) {
   scale = Math.min(scale, (MAXH[want] || MAXH[sp] || 12) / Math.max(0.3, V.height));
   if (MINH[want] && TREE_SPECIES.has(want)) scale = Math.max(scale, (MINH[want] * (0.85 + rnd() * 0.5)) / Math.max(0.3, V.height));
   scale = Math.max(scale, MINS[sp] || 0.5) * (0.92 + rnd() * 0.16);
-  const tint = TINT[want] || TINT[sp] || [1, 1, 1], b = 0.88 + rnd() * 0.24, h = rnd() * 0.08 - 0.04;
+  const t0 = TINT[want] || TINT[sp] || [1, 1, 1], tint = bt ? [t0[0] * bt[0], t0[1] * bt[1], t0[2] * bt[2]] : t0, b = 0.88 + rnd() * 0.24, h = rnd() * 0.08 - 0.04;
   const y = ctx.heightAt(x, z) - 0.08 * scale;
   const instIdx = veg.inst.get(sp) ? veg.inst.get(sp).x.length : 0;
   veg.add(sp, x, y, z, rnd() * Math.PI * 2, scale, vi, [tint[0] * b * (1 + h), tint[1] * b, tint[2] * b * (1 - h)]);

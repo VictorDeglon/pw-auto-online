@@ -467,7 +467,7 @@ button.mini{align-self:flex-start;font:700 12px/1 var(--ui);letter-spacing:.08em
       <button class="mbtn" data-go="credits">Credits <small>Every model and who made it</small></button>
     </nav>
     <button class="linkbtn" id="newgame" hidden>Reset offline progress</button>
-    <div class="credit">Streets and buildings © OpenStreetMap contributors (ODbL). Aerial imagery: USGS NAIP (public domain). Terrain: Mapzen / AWS Terrain Tiles. Textures: Poly Haven (CC0). Vehicles and trees: Kenney (CC0), Quaternius (CC0). Palms, citrus, bottlebrush, yucca and prickly pear: PlantCatalog by e-on software; oak: massive-graphisme; cypress: ElectroNick; via Sketchfab (CC BY 4.0). Aircraft: Poly by Google, Vojtěch Balák, Gilang Romadhan and jeremy via Poly Pizza (CC BY 3.0). People: Microsoft Rocketbox (MIT), animated with Mixamo. Radio: original songs composed live in the game; plus Kevin MacLeod, incompetech.com (CC BY 4.0). A fan-made game; not affiliated with the City of Poway.</div>
+    <div class="credit">Streets and buildings © OpenStreetMap contributors (ODbL). Aerial imagery: USGS NAIP (public domain). Terrain: Mapzen / AWS Terrain Tiles. Plant communities: California Department of Fish and Wildlife, Vegetation - Western San Diego County [ds2964], BIOS (CC BY 4.0). Textures: Poly Haven (CC0). Vehicles and trees: Kenney (CC0), Quaternius (CC0). Palms, citrus, bottlebrush, yucca and prickly pear: PlantCatalog by e-on software; oak: massive-graphisme; cypress: ElectroNick; via Sketchfab (CC BY 4.0). Aircraft: Poly by Google, Vojtěch Balák, Gilang Romadhan and jeremy via Poly Pizza (CC BY 3.0). People: Microsoft Rocketbox (MIT), animated with Mixamo. Radio: original songs composed live in the game; plus Kevin MacLeod, incompetech.com (CC BY 4.0). A fan-made game; not affiliated with the City of Poway.</div>
   </div>
 
   <section class="screen" id="scr-online" hidden>
@@ -622,11 +622,12 @@ import { createSF } from './src/sf.js'; // the Sketchfab models: catalogue, load
 import { createSfPlacer } from './src/world/sfplace.js'; // ...and where the street furniture, park things and people at work go
 import * as BGU from 'three/addons/utils/BufferGeometryUtils.js';
 import * as PHS from './src/phs.js'; // PHS: Poway High School campus (assets/phs/phs.glb + data/phs.js)
-import { loadGround, groundPatch, groundStandIn, setGround, GROUND_RELIEF } from './src/nature/ground.js';
+import { loadGround, groundPatch, groundStandIn, setGround, GROUND_RELIEF, setBiomes, BIO_U } from './src/nature/ground.js';
 import { createTreeFilter } from './src/world/treeFilter.js';
 import { RoadSurface } from './src/world/roadsurface.js';
 import { loadVegetation, Vegetation, natureUniforms } from './src/nature/vegetation.js';
-import { makeContext, plantOne, treeRandom, palmScale } from './src/nature/placement.js';
+import { makeContext, plantOne, treeRandom, palmScale, resolveSpecies } from './src/nature/placement.js';
+import { loadBiomes, BIOMES, BIOME_PLANTS } from './src/world/biomes.js';
 import { buildCoverMap, GroundCover, scatterShrubs, scatterOnCover, loadCards } from './src/nature/groundcover.js';
 import { loadPHPlants, grassCard, groundCard } from './src/nature/phplants.js';
 import { growTrees } from './src/nature/proctrees.js';
@@ -849,7 +850,10 @@ const postLevel = () => { try { const v = localStorage.getItem(POST_KEY); if (v 
 const VOL_OFF = /[?&]vol=0\b/.test(location.search); // testing: the realistic look without the light in the air (?dbg=vol: the light in the air alone, ?dbg=ao: the occlusion)
 const POST = createPost(THREE, renderer, camera, postLevel(), { msaa: GFX.aa ? GFX.msaa ?? 4 : 0, ao: !!GFX.ao,
   vol: GFX.vol && GFX.shadows && !VOL_OFF ? { steps: GFX.vol, div: GFX.volDiv || 2, light: () => CASC ? CASC.far : sun } : null }); // the far cascade covers ~300 m of shafts
-{ const d = (location.search.match(/[?&]dbg=(\w+)/) || [])[1]; if (POST.R && (d === 'vol' || d === 'ao')) POST.R.U.CU.uDbg.value = d === 'vol' ? 2 : 1; }
+{ const d = (location.search.match(/[?&]dbg=(\w+)/) || [])[1]; if (POST.R && (d === 'vol' || d === 'ao')) POST.R.U.CU.uDbg.value = d === 'vol' ? 2 : 1; if (d === 'biome' || d === 'slope') BIO_U.gBioDbg.value = d === 'biome' ? 1 : 2; } // ?dbg=biome, ?dbg=slope: the ground (src/nature/ground.js)
+// what grows where (src/world/biomes.js): asked for now, in by the time the ground layers and the plants are
+const BIOME_P = loadBiomes(); let BM = null;
+const biomeAt = (x, z) => BM ? BIOMES[BM.at(x, z)] : '';
 // Shaders are built for where they draw. With the post chain on, the scene renders into a linear target with no tone
 // mapping; a compile aimed at the screen builds sRGB, tone-mapped programs that nothing draws with, and the real ones
 // then still compile inside the first frames. On Windows (Direct3D) each standard-material program takes about half a
@@ -1924,7 +1928,8 @@ const REGION_TREES = {
   valley: { town: [['pepper', 16], ['jacaranda', 14], ['olive', 14], ['palm_fan', 16], ['eucalyptus', 12], ['oak', 10], ['palm_date', 5], ['palm_queen', 6]], wild: [['scruboak', 1]], wildTree: [['oak', 6], ['eucalyptus', 4]] },
   back: { town: [['oak', 30], ['pepper', 12], ['eucalyptus', 10], ['olive', 8]], wild: [['scruboak', 1]], wildTree: [['oak', 10], ['eucalyptus', 1]] },
 };
-const TREE_H = { palm_fan: [14, 24], palm_date: [7, 12], slender: [9, 14], eucalyptus: [18, 30], pepper: [8, 12], olive: [5, 8], jacaranda: [8, 12], oak: [8, 14] }; // metres, grown
+const TREE_H = { palm_fan: [14, 24], palm_date: [7, 12], slender: [9, 14], eucalyptus: [18, 30], pepper: [8, 12], olive: [5, 8], jacaranda: [8, 12], oak: [8, 14], pine: [14, 28], sycamore: [10, 20], citrus: [4, 7], cypress: [9, 14], scruboak: [3, 6] }; // metres, grown
+const BRUSH_H = { scruboak: [1.8, 4], chap: [1, 2.4], chapbig: [1.5, 3.5], sage: [0.8, 1.6], opuntia: [0.8, 1.6], yucca: [1.2, 3], shrub: [0.8, 2], iceplant: [0.2, 0.4], citrus: [2.5, 4] }; // the outer tiles' shrubs, metres
 function socalRegion(x, z, y) {
   const lon = x / KX + LON0, lat = -z / KZ + LAT0;
   if (lat < 32.735 && lat > 32.69 && lon > -117.19 && lon < -117.13) return 'urban';
@@ -3522,7 +3527,7 @@ async function plantNature() {
   if (!NATURE.lib || NATURE.veg) return;
   const tick = () => new Promise(r => setTimeout(r, 0));
   const w = { roads: D.roads, roadSegGrid, RSG, ckey, cgrid, CELL, polys, pools: D.pools || [], areas: mapAreas, areaBins: mapBins, AB: MB,
-    exclude: [...(window.GTP_NATURE_EXCLUDE || []), ...PLANT_CLEAR], heightAt, groundAt, slopeAt, reject: offLimits };
+    exclude: [...(window.GTP_NATURE_EXCLUDE || []), ...PLANT_CLEAR], heightAt, groundAt, slopeAt, reject: offLimits, biome: biomeAt };
   try { // the species the scans don't cover, grown in code and baked into impostors (src/nature/proctrees.js)
     const grown = await growTrees(THREE, renderer, undefined, { skip: new Set(NATURE.lib.species.keys()) }); for (const [k, sp] of grown) NATURE.lib.species.set(k, sp); // the real models (palms, oaks, cypress) win
   } catch (e) { console.warn('[nature] grown trees', e); }
@@ -4464,24 +4469,31 @@ function plantTile(t, img) {
   const px = g.getImageData(0, 0, N, N).data, veg = new Vegetation(THREE, NATURE.lib, scene, NATURE.U), probe = { x: 0, z: 0 };
   const dens = new Map(); for (const b of t.blds) { const k = Math.floor(b[2][0] / 125) * 100000 + Math.floor(b[2][1] / 125); dens.set(k, (dens.get(k) || 0) + 1); }
   const kit = { veg, ti: [], props: [] }; let nt = 0, ns = 0;
+  const pickE = list => { let tw = 0; for (const e of list) tw += e[1]; let q = Math.random() * tw; for (const e of list) { q -= e[1]; if (q <= 0) return e; } return list[0]; }; // [species, weight, heights?]
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
     const k = (j * N + i) * 4, r = px[k], gg = px[k + 1], b = px[k + 2], lum = 0.2126 * r + 0.7152 * gg + 0.0722 * b;
     const tree = lum < 92 && gg >= r - 6 && gg > b + 4, brush = !tree && lum < 125 && lum > 40 && r >= gg - 12 && r - b > 8;
-    if (!(tree && Math.random() < 0.55) && !(brush && Math.random() < 0.28)) continue;
-    const x = t.x0 + (i + Math.random()) * C, z = t.z0 + (j + Math.random()) * C;
+    if (!tree && !brush) continue;
+    const x = t.x0 + (i + Math.random()) * C, z = t.z0 + (j + Math.random()) * C, BP = BIOME_PLANTS[biomeAt(x, z)]; // what grows here (src/world/biomes.js): how much, and which
+    if (!(tree && Math.random() < 0.55 * (BP ? BP.treeK : 1)) && !(brush && Math.random() < 0.28 * (BP ? BP.brushK : 1))) continue;
     if (inCorePhoto(x, z, -20) || offLimits(x, z, 2)) continue; // any road, the core's too (they reach past its edge)
     probe.x = x; probe.z = z; if (collideCircle(probe, tree ? 2.2 : 1.2, false)) continue;
     const y = groundAt(x, z); if (y < OUTER.seaLevel() + 0.3) continue;
+    const bt = BP ? BP.tint : [1, 1, 1];
     if (tree && nt < 5000) {
       const town = (dens.get(Math.floor(x / 125) * 100000 + Math.floor(z / 125)) || 0) >= 3, R = REGION_TREES[socalRegion(x, z, y)];
-      let sp = pickW2(town ? R.town : R.wildTree); if (!NATURE.lib.species.has(sp)) sp = town ? 'olive' : 'oak';
-      const lib = NATURE.lib.species.get(sp); if (!lib || !lib.variants || !lib.variants.length) continue;
-      const vi = Math.floor(Math.random() * lib.variants.length), V = lib.variants[vi], th = TREE_H[sp] || [6, 10];
-      const s2 = sp.startsWith('palm') ? palmScale(sp, V, Math.random) : rand(th[0], th[1]) / Math.max(0.5, V.height), tint = [rand(0.85, 1.05), rand(0.9, 1.08), rand(0.85, 1)];
+      const E = town || !BP || !BP.trees.length ? [pickW2(town ? R.town : R.wildTree), 1] : pickE(BP.trees);
+      const sp = resolveSpecies(NATURE.lib, E[0]) || (town ? 'olive' : 'oak'), lib = NATURE.lib.species.get(sp); if (!lib || !lib.variants || !lib.variants.length) continue;
+      const vi = Math.floor(Math.random() * lib.variants.length), V = lib.variants[vi], th = (!town && E[2]) || TREE_H[sp] || [6, 10];
+      const s2 = sp.startsWith('palm') ? palmScale(sp, V, Math.random) : rand(th[0], th[1]) / Math.max(0.5, V.height), tint = [rand(0.85, 1.05) * bt[0], rand(0.9, 1.08) * bt[1], rand(0.85, 1) * bt[2]];
       if (!veg.add(sp, x, y, z, rand(0, TAU), s2, vi, tint)) continue;
       const ti = treeC.length / 2; treeC.push(x, z); gridAdd(x, z, x, z, 't', ti); kit.ti.push(ti);
       const pr = { kind: 'tree', x, z, ti, veg: [sp, veg.inst.get(sp).x.length - 1], vegObj: veg, alive: true }; addProp(pr); kit.props.push(pr); nt++;
-    } else if (brush && ns < 7000) { if (veg.add('scruboak', x, y, z, rand(0, TAU), rand(0.55, 1.15), 0, [rand(0.85, 1.05), rand(0.9, 1.05), rand(0.85, 1)])) ns++; }
+    } else if (brush && ns < 7000) {
+      const E = BP && BP.brush.length ? pickE(BP.brush) : ['scruboak', 1], sp = resolveSpecies(NATURE.lib, E[0]) || 'scruboak', lib = NATURE.lib.species.get(sp); if (!lib || !lib.variants || !lib.variants.length) continue;
+      const vi = Math.floor(Math.random() * lib.variants.length), hh = E[2] || BRUSH_H[E[0]] || BRUSH_H[sp] || [2, 4], s2 = rand(hh[0], hh[1]) / Math.max(0.3, lib.variants[vi].height);
+      if (veg.add(sp, x, y, z, rand(0, TAU), s2, vi, [rand(0.85, 1.05) * bt[0], rand(0.9, 1.05) * bt[1], rand(0.85, 1) * bt[2]])) ns++;
+    }
   }
   veg.build(); for (const m of [...(veg.meshes || new Map()).values(), ...veg.near.values()]) { m.matrixAutoUpdate = false; m.updateMatrix(); }
   return kit;
@@ -9711,6 +9723,7 @@ async function loadLater() {
   const t0 = performance.now();
   const step = async (name, f) => { const t = performance.now(); PROF.label = name; try { await f(); await uploadInSteps(scene.children, null, 8); keepAll(); } catch (e) { console.warn('[later]', name, e); } PROF.label = ''; console.info('[later]', name, ((performance.now() - t) / 1000).toFixed(1) + 's'); }; // each step's new textures go up a few at a time, not inside a frame
   await step('ground layers', async () => setGround(TX.ground, await loadGround(THREE, renderer))); // first: until they're in, every patch of ground near you is the blurred photo
+  await step('biomes', async () => { BM = await BIOME_P; if (BM) setBiomes(THREE, BM, { half: GFX.id === 'potato' || GFX.id === 'low' }); }); // the light presets: 62.5 m cells, a quarter of the memory
   await step('ground photos', loadGroundPhotos);
   await step('crowd', async () => {
     if (await loadCrowd()) upgradePeds(); // each avatar's shaders were built as it came in (HUMANS.prepare)

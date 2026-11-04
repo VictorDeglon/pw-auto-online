@@ -12,6 +12,7 @@ const BASE = [
   ['Streets and buildings', '© OpenStreetMap contributors', 'ODbL', 'https://www.openstreetmap.org/copyright'],
   ['Aerial imagery', 'USGS NAIP', 'Public domain', 'https://www.usgs.gov/centers/eros/science/usgs-eros-archive-aerial-photography-national-agriculture-imagery-program-naip'],
   ['Terrain', 'Mapzen / AWS Terrain Tiles', 'Open data', 'https://registry.opendata.aws/terrain-tiles/'],
+  ['Plant communities', 'California Department of Fish and Wildlife, Vegetation - Western San Diego County [ds2964] (SANDAG, AECOM), BIOS', 'CC BY 4.0', 'https://wildlife.ca.gov/Data/BIOS'],
   ['Textures, trees and HDRIs', 'Poly Haven', 'CC0', 'https://polyhaven.com/license'],
   ['Vehicles, trees and props', 'Kenney', 'CC0', 'https://kenney.nl/'], ['Cars and buses', 'Quaternius', 'CC0', 'https://quaternius.com/'],
   ['Aircraft', 'Poly by Google, Vojtěch Balák, Gilang Romadhan and jeremy via Poly Pizza', 'CC-BY 3.0', 'https://poly.pizza/'],

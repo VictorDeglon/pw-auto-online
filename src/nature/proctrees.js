@@ -2,7 +2,8 @@
 // laurel sumac) don't cover:
 // Mexican fan palms (tall, thin, with a skirt of dead fronds), Canary Island date palms (thick, diamond-patterned
 // trunks under a ball of arching fronds), blue gums (tall pale eucalyptus with drooping leaves), coast live oaks,
-// California pepper trees (weeping) and Italian cypress (columns). Jacarandas and small slender trees are scans.
+// California pepper trees (weeping) and Italian cypress (columns); for the back country and the creeks, Jeffrey,
+// Coulter and Torrey pines and western sycamores. Jacarandas and small slender trees are scans.
 // Each variant is real geometry: tapered bark limbs, leaf cards built from scanned leaves (assets/pbr/atlas, ambientCG
 // CC0), palm fronds; leaf normals bend outward from the crown so a crown shades like a volume. At load every variant is
 // baked into the octahedral impostor atlas format of the scanned species (src/nature/vegetation.js: 8 x 8 views of
@@ -112,6 +113,13 @@ function barkCanvas(kind, r) {
   } else if (kind === 'date') { // diamond leaf bases
     g.fillStyle = '#6b4f34'; g.fillRect(0, 0, 256, 512);
     for (let y = -32; y < 544; y += 32) for (let x = -32; x < 288; x += 32) { const ox = (Math.floor(y / 32) % 2) * 16; g.fillStyle = `rgb(${120 + r() * 40},${86 + r() * 30},${52 + r() * 20})`; g.beginPath(); g.moveTo(x + ox, y); g.lineTo(x + ox + 15, y + 16); g.lineTo(x + ox, y + 32); g.lineTo(x + ox - 15, y + 16); g.closePath(); g.fill(); g.strokeStyle = 'rgba(40,28,18,0.8)'; g.lineWidth = 2; g.stroke(); }
+  } else if (kind === 'pine') { // Jeffrey pine: cinnamon-orange plates split by dark fissures
+    g.fillStyle = '#2e2018'; g.fillRect(0, 0, 256, 512);
+    for (let y = -20; y < 512; y += 14 + r() * 22) for (let x = -10; x < 256; x += 18 + r() * 26) {
+      const w = 14 + r() * 22, h = 12 + r() * 26; g.fillStyle = `rgb(${120 + r() * 50},${68 + r() * 30},${40 + r() * 20})`;
+      g.beginPath(); g.moveTo(x + w * 0.1, y); g.lineTo(x + w * 0.95, y + h * 0.1); g.lineTo(x + w, y + h * 0.85); g.lineTo(x + w * 0.15, y + h); g.closePath(); g.fill();
+    }
+    for (let i = 0; i < 1500; i++) { g.fillStyle = `rgba(${r() < 0.5 ? '255,220,190' : '0,0,0'},${r() * 0.08})`; g.fillRect(r() * 256, r() * 512, 2 + r() * 5, 1 + r() * 3); }
   } else { // smooth pale gum with peeling patches, or plain brown bark
     const gum = kind === 'gum'; g.fillStyle = gum ? '#cfc7b8' : '#5d4c3d'; g.fillRect(0, 0, 256, 512);
     for (let i = 0; i < (gum ? 140 : 900); i++) { const w = gum ? 20 + r() * 60 : 3 + r() * 6, h = gum ? 40 + r() * 140 : 20 + r() * 60;
@@ -182,7 +190,7 @@ function broadleaf(B, r, P) {
     }
     if (depth > 0) tips.push([q, dir]);
   };
-  branch([0, 0, 0], [0, 1, 0], P.trunk, P.radius, 0, 0);
+  branch([0, 0, 0], P.lean ? norm([Math.sin(P.lean), Math.cos(P.lean), Math.sin(P.lean) * 0.3]) : [0, 1, 0], P.trunk, P.radius, 0, 0);
   // leaf cards round each tip, facing out of the crown
   let cx = 0, cy = 0, cz = 0; for (const [q] of tips) { cx += q[0]; cy += q[1]; cz += q[2]; } const cc = [cx / tips.length, cy / tips.length - P.card * 0.2, cz / tips.length];
   { let m = 0; for (const [q] of tips) m = Math.max(m, Math.hypot(q[0] - cc[0], q[1] - cc[1], q[2] - cc[2])); B.crownR = m + P.card * 0.5; }
@@ -202,6 +210,30 @@ function cypress(B, r, H) {
     for (let k = 0; k < 5; k++) { const a = r() * Math.PI * 2, out = [Math.cos(a), 0, Math.sin(a)], p = [out[0] * R * 0.7, y, out[2] * R * 0.7], rt = norm(cross([0, 1, 0], out)), s = 0.75 + r() * 0.3;
       B.card(p, rt.map(v => v * s * 0.5), [0, s * 0.7, 0], cc, 0.85 + r() * 0.15, [0, 0, 1, 1], 0.8); }
   }
+}
+// pines: a straight trunk bare low down, whorls of branches above (longest low, shorter toward the top: a young pine's
+// cone; an old Jeffrey's crown rounds off and opens), each lined and tipped with tufts of needles held out of the crown
+//   o: { height, r0 (trunk radius at the foot), clear (bare share of the trunk), whorl (m between whorls), spread (m, the
+//        longest branch), rise (how the branch ends turn up), sag (how the low ones droop), round, tufts (cards a spot) }
+function pine(B, r, o) {
+  const H = o.height, cc = [0, H * 0.65, 0];
+  B.limb([0, 0, 0], [0, H * 0.5, 0], o.r0, o.r0 * 0.6, 8, 0, 0.5, 0.75); B.limb([0, H * 0.5, 0], [0, H, 0], o.r0 * 0.6, 0.04, 6, 0, 0.75, 0.85);
+  for (let y = H * o.clear; y < H * 0.97; y += o.whorl * (0.8 + r() * 0.4)) {
+    const t = (y - H * o.clear) / (H * (1 - o.clear)), n = 3 + Math.floor(r() * 3);
+    const L = o.spread * (o.round ? Math.sin((1 - t) * Math.PI * 0.55 + 0.4) : 1 - t * 0.9) * (0.7 + r() * 0.5) + 0.3;
+    for (let k = 0; k < n; k++) {
+      const a = (k / n) * Math.PI * 2 + r() * 1.3, d = norm([Math.cos(a), o.rise * t + (r() - 0.5) * 0.25 - (1 - t) * o.sag, Math.sin(a)]), p0 = [0, y, 0];
+      const mid = add(add(p0, d, L * 0.55), [0, -o.sag * L * 0.1, 0]), end = add(mid, norm(add(d, [0, o.rise, 0])), L * 0.45); // down a little, then up at the end
+      B.limb(p0, mid, 0.03 + o.r0 * 0.3 * (1 - t), 0.03, 4, 0, 0.6, 0.75); B.limb(mid, end, 0.03, 0.012, 3, 0, 0.75, 0.85);
+      for (const q of [add(p0, d, L * 0.35), mid, add(mid, norm(add(d, [0, o.rise, 0])), L * 0.25), end]) for (let c = 0; c < o.tufts; c++) {
+        const out = norm([q[0] + (r() - 0.5) * 0.8, (r() - 0.3) * 0.6, q[2] + (r() - 0.5) * 0.8]), rt = norm(cross([0, 1, 0], out)), s2 = (0.9 + r() * 0.5) * o.tuft;
+        const pp = add(q, [(r() - 0.5) * 0.5, (r() - 0.2) * 0.4, (r() - 0.5) * 0.5]);
+        B.card(pp, rt.map(v => v * s2 * 0.5), norm(add([0, 1, 0], out, 0.5)).map(v => v * s2 * 0.45), cc, 0.85 + r() * 0.15, [0, 0, 1, 1], 0.7);
+      }
+    }
+  }
+  // the leader: a last tuft at the top
+  for (let c = 0; c < 4; c++) { const a = c * 1.6, out = [Math.cos(a), 0.2, Math.sin(a)], rt = norm(cross([0, 1, 0], out)); B.card([out[0] * 0.3, H * 0.97, out[2] * 0.3], rt.map(v => v * o.tuft * 0.5), [0, o.tuft * 0.5, 0], cc, 0.95, [0, 0, 1, 1], 0.7); }
 }
 // palms: a trunk that leans and curves back toward the sky, a crown of fronds. fan: Washingtonia robusta (tall, thin, a
 // flared foot, often leaning; trimmed ones keep a 'boot' of cut leaf bases under the crown, untrimmed ones a skirt of dead
@@ -276,6 +308,9 @@ async function makeVariants(THREE, base, skip = new Set()) {
     gum: await card(gum, { twigs: 7, leaves: 460, size: 42, hang: 0.6 }, 11), pepper: await card(pepper, { twigs: 8, leaves: 700, size: 26, hang: 0.9 }, 12),
     cyp: await card(cyp, { twigs: 12, leaves: 1100, size: 16, dark: 0.88 }, 14),
     oak: await card(oak, { twigs: 9, leaves: 900, size: 17, dark: 0.82, hang: 0.15 }, 31), // coast live oak: small, glossy, dark leaves
+    needle: await card(cyp, { twigs: 14, leaves: 1500, size: 20, dark: 0.8 }, 41), // pine tufts: the narrow leaves, close and dark
+    syc: await card(gum, { twigs: 8, leaves: 520, size: 38, hang: 0.25 }, 43), // western sycamore: big, pale-green leaves
+    barkPine: texFrom(THREE, barkCanvas('pine', rng(44)), true, true),
     fan: texFrom(THREE, palmFanLeaf(rng(15))), date: texFrom(THREE, palmPinnaLeaf(rng(16))), dead: texFrom(THREE, palmPinnaLeaf(rng(17), true)), queen: texFrom(THREE, palmPinnaLeaf(rng(22), false, true)),
     barkGum: texFrom(THREE, barkCanvas('gum', rng(18)), true, true), bark: texFrom(THREE, barkCanvas('brown', rng(19)), true, true),
     barkFan: texFrom(THREE, barkCanvas('fan', rng(20)), true, true), barkDate: texFrom(THREE, barkCanvas('date', rng(21)), true, true),
@@ -284,7 +319,7 @@ async function makeVariants(THREE, base, skip = new Set()) {
   const S = {
     palm_fan: { trans: 0.25, sway: 0.006, list: [] }, palm_date: { trans: 0.25, sway: 0.008, list: [] }, palm_queen: { trans: 0.3, sway: 0.012, list: [] }, eucalyptus: { trans: 0.2, sway: 0.01, list: [] },
     pepper: { trans: 0.25, sway: 0.016, list: [] }, cypress: { trans: 0.15, sway: 0.008, list: [] }, // jacarandas and the small slender trees are scans now (assets/nature)
-    oak: { trans: 0.15, sway: 0.008, list: [] },
+    oak: { trans: 0.15, sway: 0.008, list: [] }, pine: { trans: 0.12, sway: 0.007, list: [] }, sycamore: { trans: 0.25, sway: 0.012, list: [] },
   };
   const jobs = [], grow = (name, fn, bark, leaf) => skip.has(name) || jobs.push(() => { const B = new Builder(); fn(B); S[name].list.push({ geo: B.geometry(THREE), mats: mats(bark, leaf) }); });
   // palms, each its own: tall leaners curving back up, trimmed ones with a boot, young bushy ones still in their skirts
@@ -300,6 +335,14 @@ async function makeVariants(THREE, base, skip = new Set()) {
   for (let i = 0; i < 2; i++) { const r = rng(600 + i); grow('cypress', B => cypress(B, r, [11, 14][i]), T.bark, T.cyp); }
   // coast live oak: a short, thick trunk splitting low into big sinuous limbs; a dense, rounded crown wider than it is tall
   for (let i = 0; i < 3; i++) { const r = rng(700 + i); grow('oak', B => broadleaf(B, r, { trunk: [1.8, 2.3, 1.5][i], radius: 0.55, depth: 3, kids: [4, 3, 3], spread: [1.0, 0.75, 0.65], ratio: [2.4, 0.62, 0.55], wiggle: 0.5, up: 0.04, droop: 0.25, cards: 11, card: 1.7, hang: 0.1, tall: 0.9 }), T.bark, T.oak); }
+  // pines: a tall young Jeffrey (a cone), an old one (a rounded, open crown high on a bare trunk), a spreading Coulter or
+  // Torrey pine (low, broad, wind-shaped)
+  const PINE = [{ height: 22, r0: 0.42, clear: 0.32, whorl: 1.1, spread: 4.6, rise: 0.35, sag: 0.35, round: false, tufts: 3, tuft: 1.4 },
+    { height: 20, r0: 0.55, clear: 0.45, whorl: 1.3, spread: 5.2, rise: 0.4, sag: 0.25, round: true, tufts: 3, tuft: 1.5 },
+    { height: 12, r0: 0.4, clear: 0.2, whorl: 1.0, spread: 5.5, rise: 0.55, sag: 0.15, round: true, tufts: 3, tuft: 1.6 }];
+  PINE.forEach((f, i) => { const r = rng(800 + i); grow('pine', B => pine(B, r, f), T.barkPine, T.needle); });
+  // western sycamore: a pale mottled trunk that leans and forks, big limbs reaching out over the creek, an open crown
+  for (let i = 0; i < 2; i++) { const r = rng(900 + i); grow('sycamore', B => broadleaf(B, r, { trunk: [3.2, 2.4][i], radius: 0.42, lean: [0.22, 0.38][i], depth: 3, kids: [3, 3, 2], spread: [0.75, 0.7, 0.6], ratio: [1.5, 0.7, 0.6], wiggle: 0.6, up: 0.14, droop: 0.2, cards: 9, card: 2.1, hang: 0.2, tall: 1.0 }), T.barkGum, T.syc); }
   for (const j of jobs) { await idle(); j(); } // one tree at a time between frames
   for (const k of Object.keys(S)) if (!S[k].list.length) delete S[k];
   return S;

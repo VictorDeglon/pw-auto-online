@@ -10,6 +10,7 @@ move (`src/world/outer.js`). These scripts build it from public data:
 | Overpass API (south of the border) | roads and buildings in Tijuana | OpenStreetMap, ODbL |
 | AWS Terrain Tiles (terrarium, z13) | elevation, about 16 m | public dataset (USGS 3DEP and others) |
 | USGS Imagery Only (NAIP), z15 | aerial photos, about 4 m | public domain (none south of the border) |
+| CDFW BIOS ds2964, Vegetation - Western San Diego County (SANDAG / AECOM 2012) | plant communities, for the biomes | CC BY 4.0 |
 
 ## Running it
 
@@ -31,6 +32,8 @@ python build.py              # -> assets/world/index.json, t/*.json.gz (a few mi
 python power.py              # -> assets/world/power.json: the transmission lines, towers and poles, substations
 python harbor.py             # -> assets/world/harbor.json: marina docks, piers, breakwaters, with their water level
 python photos.py             # -> assets/world/p/*.webp, overview.jpg
+python fetch.py veg          # 11 pages, 24 MB
+node biome.mjs               # -> assets/world/biome.json, biome.bin.gz (10 seconds; needs the tiles)
 ```
 
 `config.py` has the box (the core's bounds plus 50 km), the tile size and the game's coordinate frame (the same as
@@ -48,6 +51,12 @@ is gzipped JSON (the game unzips it with `DecompressionStream`).
 - `x`: copies of the neighbours' roads that reach into the tile (for the road surface only)
 - `b`: buildings `[height m, kind, footprint, min height]`; `ar`: water, parks, parking, beaches
 - `sig`, `stop`, `cr`, `lamp`, `tr`: traffic signals, stop signs, crossings, street lamps, mapped trees
+
+`biome.json` + `biome.bin.gz`: one biome a 31.25 m cell over the whole box, core included (`src/world/biomes.js` has
+the list and what each looks like and grows). The vegetation map decides wherever it reaches (about a quarter of the
+land: the west of the county); past it the ground does, from the tiles' heights, slopes and facings, the drainage
+above each cell, the rain shadow east of the crest, the buildings and the mapped areas (`biome.mjs` has the rules).
+`biome.mjs` also writes a quarter-size picture of it to `$PAO_WORLD_DATA/work/biome-preview.png`.
 
 `index.json`: the grid, which tiles exist (bit 1), have land (2) and a photo (4), and the named places for the maps.
 Everything inside the core's bounds is left out; road stretches the core already has (its roads stick out past its

@@ -38,7 +38,8 @@ Real Poway, at real scale, in sun-baked colour. Nothing toy-like, nothing plasti
   shrubs are real models where a good one exists: Poly Haven scans (olive, scrub oak, jacaranda, chaparral, garden
   shrubs) and Sketchfab's PlantCatalog and others (Mexican and California fan palms, Canary Island date palms, slender
   date palms for the queen palms, an oak, Italian cypress, bottlebrush, lemon and orange, spineless yucca, prickly
-  pear; `assets/nature/CREDITS.md`), grown in code where not (gums, peppers). Palms stand at their species' height.
+  pear; `assets/nature/CREDITS.md`), grown in code where not (gums, peppers, pines, sycamores). Palms stand at their
+  species' height.
 
 ## UI (`src/ui/sunset.css`)
 
@@ -249,6 +250,19 @@ over it, and the western comes through in the type and a few motifs, not in leat
   bigger shrubs behind it, never bare dirt; the curb in front is lined with parked cars.
 - Trees: coast live oaks at their real size (wider than tall); leaves bright where the sun reaches, dark deep in the
   crown; real meshes out to ~85 m on High.
+- **What grows where** (`src/world/biomes.js`, baked by `tools/world/biome.mjs`): the whole box, core and 50 km round
+  it, follows the real plant communities, from the vegetation map of western San Diego County (CDFW ds2964) and,
+  past its edge, from the ground (height, slope, the way it faces, the creeks it drains to, the rain shadow east of
+  the mountains). Grey-green coastal sage scrub on the south faces and toward the sea, lemonadeberry and prickly pear
+  on the bluffs; olive-black chamise and mixed chaparral on the hills, densest on north faces, with granite showing
+  through; coast live oaks in the canyons, blue-grey Engelmann oaks over golden grass in the high valleys (Ramona,
+  Warner Springs); bright sycamores and willows down every creek; avocado and citrus groves on the north county hills;
+  Torrey pines at Torrey Pines; Jeffrey and Coulter pine with black oak on Palomar, Cuyamaca and round Julian, meadows
+  in their flats; pinyon and juniper on the slopes dropping east, desert scrub on the Borrego side. The ground
+  under each takes its colour: sandy and pale toward the coast (sandstone, not granite, in its bluffs), tan granite
+  inland, darker loam and needles under the pines, pale and varnished on the desert side. Biome edges fray and wander;
+  they never follow the 31 m cells. `?dbg=biome` paints each biome flat, `?dbg=slope` the ground's rock / grass /
+  scrub split.
 - Everything outdoors moves in the wind, each plant on its own phase, with gusts rolling across the land as waves:
   grass, shrubs and trees near and far (the far trees sway like the near ones, so the hand-over doesn't jump).
 - Fences and walls are physical: cars smash through wood fences easily and block walls only fast, and pay for it.

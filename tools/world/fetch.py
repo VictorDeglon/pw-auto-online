@@ -3,8 +3,9 @@
 #   terrain   AWS Terrain Tiles (terrarium PNG, z13, about 16 m), public dataset
 #   photo     USGS Imagery Only (NAIP, public domain) web-mercator tiles, z15 (about 4 m); open ocean is skipped
 #   osm       Geofabrik's Southern California extract (OpenStreetMap, ODbL), plus Overpass for the strip of Mexico
-# Usage: fetch.py terrain | photo | osm
-import concurrent.futures as cf, math, os, sys, time, urllib.request, json
+#   veg       the vegetation map of western San Diego County (CDFW BIOS ds2964, CC BY 4.0), for biome.mjs
+# Usage: fetch.py terrain | photo | osm | veg
+import concurrent.futures as cf, math, os, sys, time, urllib.request, urllib.parse, json
 from config import RAW, bbox_ll, ll_to_tile
 
 UA = {'User-Agent': 'pw-auto-online world builder (github.com/VictorDeglon/pw-auto-online)'}
@@ -77,5 +78,14 @@ def osm():
                 except Exception as ex: print('overpass', k, url, ex)
     # osm.py mexico reads the strips one at a time
 
+def veg():
+    # the plant communities as GeoJSON in lon / lat, simplified to about 6 m (the bake's cells are 31 m), 2,000 a page
+    d = os.path.join(RAW, 'veg-ds2964'); os.makedirs(d, exist_ok=True)
+    url = 'https://services2.arcgis.com/Uq9r85Potqm3MfRV/arcgis/rest/services/biosds2964_fpu/FeatureServer/0/query'
+    with urllib.request.urlopen(urllib.request.Request(url + '?where=1%3D1&returnCountOnly=true&f=json', headers=UA), timeout=60) as r: n = json.load(r)['count']
+    q = lambda o: url + '?' + urllib.parse.urlencode({'where': '1=1', 'outFields': 'MapClass,CWHRCode,Holland_Code', 'outSR': 4326, 'geometryPrecision': 5, 'maxAllowableOffset': 0.00006,
+        'orderByFields': 'OBJECTID', 'resultOffset': o, 'resultRecordCount': 2000, 'f': 'geojson'})
+    run([(q(o), os.path.join(d, f'p{o}.geojson')) for o in range(0, n, 2000)], 2)
+
 if __name__ == '__main__':
-    {'terrain': terrain, 'photo': photo, 'osm': osm}[sys.argv[1]]()
+    {'terrain': terrain, 'photo': photo, 'osm': osm, 'veg': veg}[sys.argv[1]]()
