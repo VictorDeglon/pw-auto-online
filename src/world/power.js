@@ -341,17 +341,17 @@ function portal(K) {
 function portalLow(K) { for (const s of [-1, 1]) K.bar([s * 8, 0, 0], [s * 8, 19, 0], 0.8, 0.8, ['galv', 0.2, 0.3], GALV); K.bar([-8, 15.4, 0], [8, 15.4, 0], 1.2, 1, ['galv', 0.2, 0.3], GALV); }
 
 const TYPES = {
-  T: { build: K => distPole(K, 'T'), low: K => distLow(K, 'T'), near: 520, far: 1700, foot: [[0, 0, 0.18]], str: 19 },
-  X: { build: K => distPole(K, 'X'), low: K => distLow(K, 'X'), near: 520, far: 1700, foot: [[0, 0, 0.18]], str: 19 },
-  L: { build: K => distPole(K, 'L'), low: K => distLow(K, 'L'), near: 520, far: 1700, foot: [[0, 0, 0.18]], str: 19 },
-  D: { build: K => distPole(K, 'D'), low: K => distLow(K, 'D'), near: 520, far: 1700, foot: [[0, 0, 0.18]], str: 21 },
-  A: { build: K => distPole(K, 'A'), low: K => distLow(K, 'A'), near: 520, far: 1700, foot: [[0, 0, 0.18]], str: 21 },
-  C: { build: K => distPole(K, 'C'), low: K => distLow(K, 'C'), near: 420, far: 1300, foot: [[0, 0, 0.15]], str: 17 },
-  S: { build: subPole, low: subLow, near: 800, far: 3500, foot: [[0, 0, 0.26]], str: 27 },
-  P: { build: steelPole, low: steelLow, near: 1300, far: 7000, foot: [[0, 0, 0.75]], str: 0 },
-  W: { build: K => latticeTower(K), low: K => latticeLow(K), near: 1500, far: 9000, foot: [[4.2, 4.2, 0.5], [4.2, -4.2, 0.5], [-4.2, -4.2, 0.5], [-4.2, 4.2, 0.5]], str: 0 },
-  V: { build: tower500, low: tower500Low, near: 1700, far: 10000, foot: [[5.6, 5.6, 0.6], [5.6, -5.6, 0.6], [-5.6, -5.6, 0.6], [-5.6, 5.6, 0.6]], str: 0 },
-  G: { build: portal, low: portalLow, near: 1200, far: 4500, foot: [[8, 0, 0.85], [-8, 0, 0.85]], str: 0 },
+  T: { build: K => distPole(K, 'T'), low: K => distLow(K, 'T'), near: 150, far: 1700, foot: [[0, 0, 0.18]], str: 19 },
+  X: { build: K => distPole(K, 'X'), low: K => distLow(K, 'X'), near: 150, far: 1700, foot: [[0, 0, 0.18]], str: 19 },
+  L: { build: K => distPole(K, 'L'), low: K => distLow(K, 'L'), near: 150, far: 1700, foot: [[0, 0, 0.18]], str: 19 },
+  D: { build: K => distPole(K, 'D'), low: K => distLow(K, 'D'), near: 150, far: 1700, foot: [[0, 0, 0.18]], str: 21 },
+  A: { build: K => distPole(K, 'A'), low: K => distLow(K, 'A'), near: 150, far: 1700, foot: [[0, 0, 0.18]], str: 21 },
+  C: { build: K => distPole(K, 'C'), low: K => distLow(K, 'C'), near: 130, far: 1300, foot: [[0, 0, 0.15]], str: 17 },
+  S: { build: subPole, low: subLow, near: 240, far: 3500, foot: [[0, 0, 0.26]], str: 27 },
+  P: { build: steelPole, low: steelLow, near: 420, far: 7000, foot: [[0, 0, 0.75]], str: 0 },
+  W: { build: K => latticeTower(K), low: K => latticeLow(K), near: 520, far: 9000, foot: [[4.2, 4.2, 0.5], [4.2, -4.2, 0.5], [-4.2, -4.2, 0.5], [-4.2, 4.2, 0.5]], str: 0 },
+  V: { build: tower500, low: tower500Low, near: 620, far: 10000, foot: [[5.6, 5.6, 0.6], [5.6, -5.6, 0.6], [-5.6, -5.6, 0.6], [-5.6, 5.6, 0.6]], str: 0 },
+  G: { build: portal, low: portalLow, near: 360, far: 4500, foot: [[8, 0, 0.85], [-8, 0, 0.85]], str: 0 },
 };
 // wire classes: radius (m), colour (linear), sag (m per m^2 of span)
 const WIRE = {

@@ -5,7 +5,13 @@
 // light chunk is patched so that a scene with exactly two shadowed directional lights reads the second one as the far
 // cascade of the first: near map inside its square, a blend at its rim, the far map beyond. Scenes with any other
 // light setup compile three's code unchanged.
+// The far map is drawn in a pass of its own, just ahead of the frame's shadow pass (three only lets a shadow pass run
+// inside its render: CASC.attach wraps renderer.shadowMap.render), with only what's on FAR_LAYER: the buildings and the
+// trees' real meshes (index.html, src/nature/vegetation.js put them there). Cars, wheels, people, poles and signs were
+// most of its draws (some 900 every third frame) for shadows a few pixels long out there; the near map still has all.
 //   const CASC = createCascades(THREE, scene, sun, { near, far, nearHalf, farHalf, farEvery })   CASC.update(camera, lightDir)
+//   CASC.attach(renderer)   once
+export const FAR_LAYER = 1;
 export function createCascades(THREE, scene, sun, { near: nearSize = 2048, far: farSize = 2048, nearHalf = 34, farHalf = 300, farEvery = 3 } = {}) {
   const C = THREE.ShaderChunk;
   const at = C.lights_fragment_begin.indexOf('#if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )');
@@ -38,7 +44,7 @@ export function createCascades(THREE, scene, sun, { near: nearSize = 2048, far: 
   scene.add(far, far.target);
 
   const X = new THREE.Vector3(), Y = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), fwd = new THREE.Vector3(), c = new THREE.Vector3();
-  let frame = 0;
+  let frame = 0, farDue = false; const farCam = new THREE.Camera(); farCam.layers.set(FAR_LAYER); // (the shadow pass reads only the camera's layers)
   // centre a cascade's square on p, moved in whole texels of its map (in the light's own x / y)
   function place(light, p, half, ld, dist, size) {
     X.crossVectors(up, ld); if (X.lengthSq() < 1e-6) X.set(1, 0, 0); X.normalize(); Y.crossVectors(ld, X);
@@ -52,7 +58,14 @@ export function createCascades(THREE, scene, sun, { near: nearSize = 2048, far: 
     update(camera, ld) {
       camera.getWorldDirection(fwd); fwd.y = 0; if (fwd.lengthSq() < 1e-6) fwd.set(0, 0, -1); fwd.normalize();
       place(sun, c.copy(camera.position).addScaledVector(fwd, nearHalf * 0.55), nearHalf, ld, 400, nearSize);
-      if (frame++ % farEvery === 0) { place(far, c.copy(camera.position).addScaledVector(fwd, farHalf * 0.45), farHalf, ld, 700, farSize); far.shadow.needsUpdate = true; }
+      if (frame++ % farEvery === 0) { place(far, c.copy(camera.position).addScaledVector(fwd, farHalf * 0.45), farHalf, ld, 700, farSize); farDue = true; }
+    },
+    attach(renderer) {
+      const sm = renderer.shadowMap, s0 = sm.render;
+      sm.render = function (lights, sc, cam) {
+        if (farDue && sc === scene) { farDue = false; far.shadow.needsUpdate = true; s0.call(this, [far], sc, farCam); } // (the frame's own pass then skips it)
+        return s0.call(this, lights, sc, cam);
+      };
     },
   };
 }

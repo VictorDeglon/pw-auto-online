@@ -1,6 +1,6 @@
 // Graphics presets, picked automatically for the machine and changeable in Settings. Everything here is read once at
 // boot (renderer, shadows, grass, how many people and cars the town spawns), except the render scale, which the game
-// keeps adjusting while you play (dynamic resolution) to stay near the target frame rate on a slow computer.
+// keeps adjusting while you play (dynamic resolution) to stay near 60 fps, never under 720 rows (hdFloor).
 // The light and camera tiers (Medium and up; Potato and Low keep the old, cheaper path):
 //   look    the default look in Settings (src/post.js): 0 off, 1 clean, 2 stylized, 3 realistic
 //   msaa    MSAA samples for the realistic look (0: edge AA in the post pass instead, much cheaper)
@@ -17,21 +17,21 @@ const KEY = 'pw-auto-online-gfx', KEY_AUTO = 'pw-auto-online-gfx-auto';
 
 export const PRESETS = {
   potato: { label: 'Potato', note: 'Old laptops and school Chromebooks. No shadows or grass, short view, few people.',
-    scale: 0.6, minScale: 0.45, aa: false, shadows: 0, grass: 0, view: 750, peds: 26, traffic: 18, parked: 14, pool: 5, pedDraw: 110, veg: 900, fps: 30, look: 0, ibl: 0, atmos: 0, ao: 0, csm: 0, lod: 0.6, vol: 0 },
+    scale: 0.6, minScale: 0.45, aa: false, shadows: 0, grass: 0, view: 750, peds: 26, traffic: 18, parked: 14, pool: 5, pedDraw: 80, veg: 900, fps: 60, look: 0, ibl: 0, atmos: 0, ao: 0, csm: 0, lod: 0.6, vol: 0 },
   low: { label: 'Low', note: 'Integrated graphics. Light grass, no shadows.',
-    scale: 0.8, minScale: 0.55, aa: false, shadows: 0, grass: 0.35, view: 1100, peds: 44, traffic: 34, parked: 26, pool: 8, pedDraw: 150, veg: 1400, fps: 40, look: 1, ibl: 0, atmos: 0, ao: 0, csm: 0, lod: 0.8, vol: 0 },
+    scale: 0.8, minScale: 0.55, aa: false, shadows: 0, grass: 0.35, view: 1100, peds: 44, traffic: 34, parked: 26, pool: 8, pedDraw: 100, veg: 1400, fps: 60, look: 1, ibl: 0, atmos: 0, ao: 0, csm: 0, lod: 0.8, vol: 0 },
   medium: { label: 'Medium', note: 'Most laptops. Shadows on, grass at medium density, sky reflections, bloom and haze.',
-    scale: 1, minScale: 0.7, aa: true, shadows: 1024, grass: 0.9, view: 1500, peds: 64, traffic: 48, parked: 42, pool: 12, pedDraw: 200, veg: 2000, fps: 50, look: 3, msaa: 0, ibl: 128, atmos: 1, ao: 0, csm: 0, lod: 1, vol: 12, volDiv: 4 },
+    scale: 1, minScale: 0.7, aa: true, shadows: 1024, grass: 0.9, view: 1500, peds: 64, traffic: 48, parked: 42, pool: 12, pedDraw: 120, veg: 2000, fps: 60, look: 3, msaa: 0, ibl: 128, atmos: 1, ao: 0, csm: 0, lod: 1, vol: 12, volDiv: 4 },
   high: { label: 'High', note: 'Gaming laptops and desktops. Adds ambient occlusion and sharper shadows near you.',
-    scale: 1.5, minScale: 0.85, aa: true, shadows: 2048, grass: 1.4, view: 2300, peds: 80, traffic: 60, parked: 56, pool: 14, pedDraw: 260, veg: 2400, fps: 55, look: 3, msaa: 4, ibl: 256, atmos: 1, ao: 1, csm: 2, lod: 1.3, vol: 18, volDiv: 2 },
+    scale: 1.5, minScale: 0.85, aa: true, shadows: 2048, grass: 1.4, view: 2300, peds: 80, traffic: 60, parked: 56, pool: 14, pedDraw: 150, veg: 2400, fps: 60, look: 3, msaa: 4, ibl: 256, atmos: 1, ao: 1, csm: 2, lod: 1.3, vol: 18, volDiv: 2 },
   ultra: { label: 'Ultra', note: 'Strong desktop GPUs. Dense grass, crisp shadows, longest view.',
-    scale: 2, minScale: 1, aa: true, shadows: 4096, grass: 2, view: 2600, peds: 96, traffic: 72, parked: 72, pool: 20, pedDraw: 320, veg: 2600, fps: 55, look: 3, msaa: 4, ibl: 256, atmos: 1, ao: 1, csm: 2, lod: 1.6, vol: 26, volDiv: 2 },
+    scale: 2, minScale: 1, aa: true, shadows: 4096, grass: 2, view: 2600, peds: 96, traffic: 72, parked: 72, pool: 20, pedDraw: 200, veg: 2600, fps: 60, look: 3, msaa: 4, ibl: 256, atmos: 1, ao: 1, csm: 2, lod: 1.6, vol: 26, volDiv: 2 },
 };
 export const ORDER = ['potato', 'low', 'medium', 'high', 'ultra'];
 
 // a guess from what the browser tells us; good enough to start, the dynamic resolution and makeGovernor do the rest.
 // Phones: the strong ones (an Apple GPU, Adreno 7xx, recent Mali/Xclipse) Low, the rest Potato. Integrated Intel
-// graphics and small machines Low; Apple M2+, RTX, RX 6000+ and Arc desktops High.
+// graphics, laptops on a phone's chip (Apple A-series) and small machines Low; Apple M2+, RTX, RX 6000+ and Arc High.
 export function detectPreset() {
   let gpu = '';
   try { const c = document.createElement('canvas'), gl = c.getContext('webgl2') || c.getContext('webgl'); const ext = gl && gl.getExtension('WEBGL_debug_renderer_info'); gpu = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : ''; } catch (e) { }
@@ -39,7 +39,7 @@ export function detectPreset() {
   const phone = touch && Math.min(screen.width, screen.height) < 820;
   if (/swiftshader|llvmpipe|software|basic render|mali-[gt][0-9]{2}\b|mali-4|adreno \(tm\) [3-5]|powervr/i.test(gpu) || mem <= 2) return 'potato';
   if (phone) return /apple|adreno \(tm\) (7[3-9]|[89][0-9])[0-9]|mali-g(7[1-9]|[6-9][0-9]{2})|xclipse|immortalis/i.test(gpu) && mem >= 4 ? 'low' : 'potato';
-  if (touch || mem <= 4 || cores <= 4 || (/intel/i.test(gpu) && !/arc/i.test(gpu))) return 'low';
+  if (touch || mem <= 4 || cores <= 4 || (/intel/i.test(gpu) && !/arc/i.test(gpu)) || /apple a1[0-9]/i.test(gpu)) return 'low'; // (an iPhone's chip in a laptop: Apple A18 Pro)
   if (/apple m[2-9]|rtx|radeon rx [6-9]|arc a/i.test(gpu) && mem >= 8) return 'high';
   return 'medium';
 }
@@ -56,9 +56,15 @@ function saveAuto(id, from) { try { localStorage.setItem(KEY_AUTO, JSON.stringif
 export function saveGfx(id, dynamic) { try { localStorage.setItem(KEY, JSON.stringify({ preset: id, dynamic })); } catch (e) { } }
 
 // dynamic resolution: call every frame with the real frame time; returns a new pixel ratio when it should change
+// Never under HD: the drawing buffer keeps at least 720 rows (on a smaller window, the screen's own pixels), so a slow
+// computer gives up detail (the preset steps down, makeGovernor) before it gives up sharpness.
+export const hdFloor = () => Math.min(Math.max(1, devicePixelRatio), 720 / Math.max(1, Math.min(innerWidth, innerHeight)));
 export function makeScaler(G, setRatio) {
-  let acc = 0, n = 0, cur = Math.min(devicePixelRatio, G.scale), maxR, minR, target;
-  const retarget = () => { maxR = Math.min(devicePixelRatio, G.scale); minR = Math.min(maxR, G.minScale); target = 1 / G.fps; if (cur > maxR) { cur = maxR; setRatio(cur); } };
+  let acc = 0, n = 0, cur = Math.max(hdFloor(), Math.min(devicePixelRatio, G.scale)), maxR, minR, target;
+  const retarget = () => {
+    const hd = hdFloor(); maxR = Math.max(hd, Math.min(devicePixelRatio, G.scale)); minR = Math.max(hd, Math.min(maxR, G.minScale)); target = 1 / G.fps;
+    if (cur > maxR || cur < minR) { cur = Math.min(maxR, Math.max(minR, cur)); setRatio(cur); }
+  };
   retarget(); setRatio(cur);
   function step(rdt) {
     if (!G.dynamic) return;

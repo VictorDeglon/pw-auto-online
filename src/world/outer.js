@@ -119,13 +119,13 @@ export function createOuter(E) {
     }
     // culling, twice a second: each 500 m piece drawn within view, its small stuff within the detail range, shadows near
     if ((cullT -= dt) <= 0) {
-      cullT = 0.5; const lodNear = E.lodNear(), shNear = E.shadowNear(); let shown = 0;
+      cullT = 0.5; const lodNear = E.lodNear(), lodFine = E.lodFine ? E.lodFine() : lodNear, lodBld = E.lodBld ? E.lodBld() : 1e9, shNear = E.shadowNear(); let shown = 0;
       for (const t of O.tiles.values()) if (t.subs) for (const sb of t.subs) {
         const d = Math.max(0, Math.hypot(sb.cx - f.x, sb.cz - f.z) - T / SUB * 0.71), vis = d < view + 150;
         if (sb.group.visible !== vis || sb.group.matrixWorldAutoUpdate !== vis) { sb.group.visible = sb.group.matrixWorldAutoUpdate = vis; if (!vis) sb.group.updateMatrixWorld(true); } // hidden: out of the matrix pass
         if (!vis) continue; shown++;
-        const near = d < lodNear, sh = d < shNear; if (sb.near === near && sb.sh === sh) continue; sb.near = near; sb.sh = sh;
-        for (const m of sb.group.children) { if (m.userData.lod) m.visible = near; if (m.userData.cast === undefined) m.userData.cast = m.castShadow; m.castShadow = m.userData.cast && sh; }
+        const near = d < lodNear, fine = d < lodFine, bld = d < lodBld, sh = d < shNear; if (sb.near === near && sb.fine === fine && sb.bld === bld && sb.sh === sh) continue; sb.near = near; sb.fine = fine; sb.bld = bld; sb.sh = sh;
+        for (const m of sb.group.children) { if (m.userData.lod) { if (E.lodVis) E.lodVis(m, near, fine, bld); else m.visible = near; } if (m.userData.cast === undefined) m.userData.cast = m.castShadow; m.castShadow = m.userData.cast && sh; }
       }
       O.stats.shown = shown;
     }

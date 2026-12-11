@@ -8,6 +8,35 @@ update you ship**, and add an entry here at the same time:
 
 `0.0.0` is the first commit. The numbers below were assigned afterwards, one per day of work in the git history.
 
+## 0.13.0 (2026-11-04) Back Country
+
+- **What grows where, over the whole 50 km:** every 31 m of the map (the core and the outer world) has its real plant
+  community. The vegetation map of western San Diego County (California Department of Fish and Wildlife, CC BY 4.0)
+  says where it reaches. Beyond it, the ground decides: height, slope, which way it faces, the creeks it drains to,
+  and the rain shadow east of the mountains. You get coastal sage scrub toward the sea, lemonadeberry and prickly pear
+  on the bluffs, chamise and chaparral on the hills with granite showing through, live oaks in the canyons,
+  Engelmann oaks over golden grass round Ramona and Warner Springs, sycamores and willows down the creeks, avocado
+  groves in north county, Torrey pines at Torrey Pines, Jeffrey and Coulter pine with black oak on Palomar, Cuyamaca
+  and round Julian, and pinyon and desert scrub dropping toward Borrego. The ground takes each one's colours: sandy
+  toward the coast, tan granite inland, darker under the pines, pale on the desert side. `?dbg=biome` shows the
+  biomes, `?dbg=slope` the rock, grass and scrub.
+- **Pines and sycamores**, grown in code like the oaks and gums.
+- **A performance overlay:** F3 (or `?stats`) shows fps, the slowest frames, the game's and the GPU's time a frame and
+  where it goes, draw calls, triangles, memory and the graphics card. F4 records 20 seconds and reports.
+- **Aiming for 60 fps, never under HD:** every preset now aims for 60 fps, and the picture never drops under 720 rows.
+  A computer that can't keep up drops a preset instead of going blurry. Laptops on a phone's chip start on Low.
+- **Much less drawn for nothing:**
+  - **Plants:** only those within reach of you are drawn. Every plant on the map, 1.7 million, was drawn each frame.
+  - **Shrubs:** the scanned close-up shrubs hand over to their far versions at 22 m, not at the trees' 85 m.
+  - **Buildings:** far off, each one is a simple block in its own colours.
+  - **Small detail:** pool copings and road markings stop at a few hundred metres.
+  - **People and power poles:** drawn in detail only closer in.
+  - **Far shadows:** the distant shadow map carries only buildings and trees.
+  - **Ground:** the ground shader does less work per pixel.
+- **Numbers** (an Apple A18 Pro laptop, 1280×720, driving round Poway High): Potato holds 60 fps (the slowest frames 54).
+  Low runs at 46 fps where it made 40 at a third of the pixels. Medium runs at 35 fps where it made 17 at 70%
+  resolution. Triangles a frame fell from over 10 million to 4 million on Medium.
+
 ## 0.12.3 (2026-11-03)
 
 - **Smooth on every computer:** driving fast through town on Medium (the same 750 m run), the median frame went from

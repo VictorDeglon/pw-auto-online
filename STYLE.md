@@ -101,10 +101,20 @@ over it, and the western comes through in the type and a few motifs, not in leat
   (impostor atlases 1024/1536/2048 px on Potato/Low/Medium, full size above; the street-sign sheet 2048 px on Medium
   and below), how fine the light in the air is (none on Potato and Low; 12 steps at quarter resolution on Medium, 18
   and 26 at half on High and Ultra), and how many people and cars are about.
-- With nothing picked in Settings the preset follows the computer: one that can't keep up even at the lowest render
-  scale steps down a preset (with a note saying so), and one with plenty of headroom gets a step back up next time.
+- Every preset aims for 60 fps and none renders under HD: the drawing buffer keeps at least 720 rows (the screen's own
+  pixels on a smaller window). With nothing picked in Settings the preset follows the computer: one that can't hold 60
+  at that floor steps down a preset (with a note saying so), and one with plenty of headroom gets a step back up next
+  time. Laptops on a phone's chip (Apple A-series) start on Low.
 - Nothing is drawn that can't be seen: the town behind the main menu's painting, street furniture past its distance,
-  empty instanced meshes, a shop's room until you're at its door (7 m).
+  empty instanced meshes, a shop's room until you're at its door (7 m), plants beyond their reach (each species'
+  far stand-ins are gathered round you, not the whole map's every frame).
+- Distance detail, so the frame stays light: scanned shrubs hand over to their stand-ins at 22 m (14 m on Potato and
+  Low, 30 m on Ultra), trees at 50-85 m; the fine wild grass runs to 60 m and its coarse ring beyond; pool copings and
+  road markings go at 200-420 m by preset, sidewalks and facade detail at the old 380-1100 m; past 260-700 m by preset
+  a building is its far proxy (its footprint raised in its wall colour under a cap in its roof's, no windows); people
+  are drawn to 80-200 m; the detailed power poles reach 130-150 m (towers 520-620 m), stand-ins beyond. The far shadow
+  cascade (34-300 m, High and Ultra) carries only the buildings and the trees; cars, people, poles and signs shadow
+  the near one.
 
 ## Buildings (`src/world/bldgen.js`, `src/world/roofs.js`, the facade shader in `src/world/surfaces.js`)
 

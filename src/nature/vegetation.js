@@ -240,7 +240,10 @@ function patchNear(mat, U, sway, leaf) {
 export class Vegetation {
   constructor(THREE, lib, scene, U, opts = {}) {
     this.THREE = THREE; this.lib = lib; this.scene = scene; this.U = U;
-    this.opts = Object.assign({ cell: 64, nearShadows: true }, opts);
+    this.opts = Object.assign({ cell: 64, nearShadows: true, reach: false }, opts);
+    // reach (the core's big planting): each species' impostor buffer holds only the cells within its reach of the camera
+    // (gather): all the map's 1.7 million were drawn every frame and dropped one by one in the vertex shader past it
+    this.reachQ = []; this.reachAt = { x: 1e9, z: 1e9 };
     this.inst = new Map(); // species -> { x: [], y, z, rot, s, v, tr, tg, tb }
     this.near = new Map(); // `${species}/${variant}` -> InstancedMesh
     this.grid = new Map(); // cell -> [species index, instance index, ...]
@@ -258,14 +261,14 @@ export class Vegetation {
     const a = this.inst.get(species); if (!a || a.s[i] === 0) return null;
     const sp = this.lib.species.get(species), V = sp.variants[a.v[i]] || sp.variants[0], out = { h: V.height * a.s[i], w: V.width * a.s[i] };
     a.s[i] = 0;
-    const m = this.meshes && this.meshes.get(species); if (m) { const at = m.geometry.attributes.iSV; at.array[i * 2] = 0; at.addUpdateRange(i * 2, 1); at.needsUpdate = true; }
+    const m = this.meshes && this.meshes.get(species), k = this._slot(a, i); if (m && k >= 0) { const at = m.geometry.attributes.iSV; at.array[k * 2] = 0; at.addUpdateRange(k * 2, 1); at.needsUpdate = true; }
     this.last.t = 1e9; // re-gather the near meshes next frame
     return out;
   }
   // put back a plant hide() took out, at its scale s (a shop's room you stood in, its street tree's canopy through the wall)
   unhide(species, i, s) {
     const a = this.inst.get(species); if (!a) return; a.s[i] = s;
-    const m = this.meshes && this.meshes.get(species); if (m) { const at = m.geometry.attributes.iSV; at.array[i * 2] = s; at.addUpdateRange(i * 2, 1); at.needsUpdate = true; }
+    const m = this.meshes && this.meshes.get(species), k = this._slot(a, i); if (m && k >= 0) { const at = m.geometry.attributes.iSV; at.array[k * 2] = s; at.addUpdateRange(k * 2, 1); at.needsUpdate = true; }
     this.last.t = 1e9;
   }
   // the plants standing within r of (x, z) as [species, index, scale, crown width], from the cells flush() filed them in
@@ -285,10 +288,41 @@ export class Vegetation {
     const { THREE } = this, one = new THREE.InstancedMesh(im.geometry, im.material, 1); // same shader path as the near meshes
     one.setMatrixAt(0, new THREE.Matrix4().compose(new THREE.Vector3(), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), a.rot[i]), new THREE.Vector3().setScalar(a.s[i])));
     one.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array([a.t[i * 3], a.t[i * 3 + 1], a.t[i * 3 + 2]]), 3);
-    one.castShadow = im.castShadow; one.receiveShadow = true; one.frustumCulled = false; one.name = 'fallen:' + species;
+    one.castShadow = im.castShadow; one.layers.mask = im.layers.mask; one.receiveShadow = true; one.frustumCulled = false; one.name = 'fallen:' + species;
     return one;
   }
   count() { let n = 0; for (const a of this.inst.values()) n += a.x.length; return n; }
+  // where plant i sits in its species' buffer (with reach on, only the gathered ones are in it): -1 when it isn't
+  _slot(a, i) { return !this.opts.reach ? i : a.slot && i < a.slot.length ? a.slot[i] : -1; }
+  // how far a species is drawn: the vertex shader's own cut (uFar, sooner for small plants) for its biggest plant
+  _reach(name, a) { const V = this.lib.species.get(name).variants; let r = 0; for (const v of V) r = Math.max(r, v.radius || 1); return this.U.uFar.value * Math.min(1, Math.max(0.3, r * (a.maxS || 1) / 3.5)) + 120; } // (+ more than the 90 m you move between gathers)
+  // refill one species' buffer with the cells within its reach of (cx, cz)
+  _gather(name, cx, cz) {
+    const a = this.inst.get(name), m = this.meshes && this.meshes.get(name); if (!a || !m || !a.cells) return;
+    const n = a.x.length, g = m.geometry, P = g.attributes.iPos, SV = g.attributes.iSV, T = g.attributes.iTint, R = this._reach(name, a), RC = Vegetation.REACH_CELL;
+    if (!a.slot || a.slot.length < n) { const o = a.slot; a.slot = new Int32Array(Math.ceil(n * 1.25)).fill(-1); if (o) a.slot.set(o); }
+    if (a.rev) for (let k = 0; k < a.nIn; k++) a.slot[a.rev[k]] = -1;
+    if (!a.rev || a.rev.length < P.count) a.rev = new Int32Array(P.count);
+    let k = 0; const p = P.array, sv = SV.array, t = T.array;
+    for (let gx = Math.floor((cx - R) / RC); gx <= Math.floor((cx + R) / RC); gx++) for (let gz = Math.floor((cz - R) / RC); gz <= Math.floor((cz + R) / RC); gz++) {
+      const dx = Math.max(0, Math.abs(cx - (gx + 0.5) * RC) - RC / 2), dz = Math.max(0, Math.abs(cz - (gz + 0.5) * RC) - RC / 2); if (dx * dx + dz * dz > R * R) continue;
+      const list = a.cells.get(gx * 100000 + gz); if (!list) continue;
+      for (const i of list) {
+        p[k * 4] = a.x[i]; p[k * 4 + 1] = a.y[i]; p[k * 4 + 2] = a.z[i]; p[k * 4 + 3] = a.rot[i]; sv[k * 2] = a.s[i]; sv[k * 2 + 1] = a.v[i];
+        t[k * 3] = a.t[i * 3]; t[k * 3 + 1] = a.t[i * 3 + 1]; t[k * 3 + 2] = a.t[i * 3 + 2]; a.slot[i] = k; a.rev[k] = i; k++;
+      }
+    }
+    for (const at of [P, SV, T]) { at.clearUpdateRanges(); at.addUpdateRange(0, k * at.itemSize); at.needsUpdate = true; }
+    g.instanceCount = k; a.nIn = k;
+  }
+  // with reach on, once a frame: as you move (or plants arrive), re-gather a species at a time, the biggest first
+  reach(cx, cz) {
+    if (!this.opts.reach || !this.meshes) return;
+    const A = this.reachAt;
+    if (Math.hypot(cx - A.x, cz - A.z) > 90) { A.x = cx; A.z = cz; for (const name of this.meshes.keys()) if (!this.reachQ.includes(name)) this.reachQ.push(name); }
+    const t0 = performance.now();
+    while (this.reachQ.length && performance.now() - t0 < 1.5) this._gather(this.reachQ.shift(), A.x, A.z);
+  }
   build() { this.flush(); }
   async buildAsync() { this.flush(true); }
   // Upload what add() has put in since the last flush: plants come in a tile at a time (index.html plantNature), each
@@ -307,8 +341,16 @@ export class Vegetation {
         mesh.name = 'impostors:' + name; if (hide) mesh.visible = false; this.scene.add(mesh); this.added.push(mesh); this.meshes.set(name, mesh);
       } else if (n > mesh.geometry.attributes.iPos.count) { // grow: a bigger buffer, the old one dropped
         const old = mesh.geometry, g = this._geometry(Math.ceil(n * 1.5));
-        for (const k of ['iPos', 'iSV', 'iTint']) g.attributes[k].array.set(old.attributes[k].array.subarray(0, done * g.attributes[k].itemSize));
-        mesh.geometry = g; old.dispose();
+        for (const k of ['iPos', 'iSV', 'iTint']) g.attributes[k].array.set(old.attributes[k].array.subarray(0, (this.opts.reach ? a.nIn || 0 : done) * g.attributes[k].itemSize));
+        g.instanceCount = this.opts.reach ? a.nIn || 0 : done; mesh.geometry = g; old.dispose();
+      }
+      if (this.opts.reach) { // filed by cell; the buffer is refilled with what's in reach (gather), not appended
+        const RC = Vegetation.REACH_CELL; a.cells = a.cells || new Map(); let ms = a.maxS || 0;
+        for (let i = done; i < n; i++) { const k = Math.floor(a.x[i] / RC) * 100000 + Math.floor(a.z[i] / RC); let c = a.cells.get(k); if (!c) a.cells.set(k, c = []); c.push(i); if (a.s[i] > ms) ms = a.s[i]; }
+        a.maxS = ms; this.done.set(name, n); if (!this.reachQ.includes(name)) this.reachQ.push(name);
+        const C = this.opts.cell;
+        for (let i = done; i < n; i++) { const k = Math.floor(a.x[i] / C) * 100000 + Math.floor(a.z[i] / C); let c = this.grid.get(k); if (!c) this.grid.set(k, c = []); c.push(si, i); }
+        this._ensureNear(si, name, hide); continue;
       }
       const g = mesh.geometry, P = g.attributes.iPos, SV = g.attributes.iSV, T = g.attributes.iTint;
       for (let i = done; i < n; i++) {
@@ -345,6 +387,7 @@ export class Vegetation {
       });
       const im = new THREE.InstancedMesh(lod.geo, mats, 64); im.count = 0; im.frustumCulled = false;
       im.castShadow = this.opts.nearShadows; im.receiveShadow = true; im.name = `near:${name}/${v}`;
+      if (this.opts.farLayer != null && sp.near == null) im.layers.enable(this.opts.farLayer); // a tree (not a shrub, which hands over by 30 m) shadows the far cascade too
       im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(64 * 3), 3);
       if (hide) im.visible = false; this.scene.add(im); this.near.set(key, im); if (this.added) this.added.push(im);
     });
@@ -371,7 +414,7 @@ export class Vegetation {
       const l = lists.get(key) || [];
       if (l.length > im.instanceMatrix.count) { // grow
         const cap = Math.ceil(l.length * 1.5); const old = im;
-        const nim = new THREE.InstancedMesh(old.geometry, old.material, cap); nim.frustumCulled = false; nim.castShadow = old.castShadow; nim.receiveShadow = true; nim.name = old.name;
+        const nim = new THREE.InstancedMesh(old.geometry, old.material, cap); nim.frustumCulled = false; nim.castShadow = old.castShadow; nim.layers.mask = old.layers.mask; nim.receiveShadow = true; nim.name = old.name;
         nim.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3);
         this.scene.remove(old); this.scene.add(nim); this.near.set(key, nim); old.dispose?.();
       }
@@ -395,5 +438,7 @@ export class Vegetation {
     U.uSky.value.copy(hemi.color).multiplyScalar(hemi.intensity); U.uGround.value.copy(hemi.groundColor).multiplyScalar(hemi.intensity);
     const p = camera.position, L = this.last; L.t += dt;
     if (Math.hypot(p.x - L.x, p.z - L.z) > 6 || L.t > 2) { this.updateNear(p.x, p.z); L.x = p.x; L.z = p.z; L.t = 0; }
+    this.reach(p.x, p.z);
   }
 }
+Vegetation.REACH_CELL = 256; // m: the cells the reach gathers whole

@@ -628,6 +628,7 @@ import { RoadSurface } from './src/world/roadsurface.js';
 import { loadVegetation, Vegetation, natureUniforms } from './src/nature/vegetation.js';
 import { makeContext, plantOne, treeRandom, palmScale, resolveSpecies } from './src/nature/placement.js';
 import { loadBiomes, BIOMES, BIOME_PLANTS } from './src/world/biomes.js';
+import { createPerfHud } from './src/ui/perfhud.js';
 import { buildCoverMap, GroundCover, scatterShrubs, scatterOnCover, loadCards } from './src/nature/groundcover.js';
 import { loadPHPlants, grassCard, groundCard } from './src/nature/phplants.js';
 import { growTrees } from './src/nature/proctrees.js';
@@ -681,7 +682,7 @@ import * as ACH from './src/ui/achievements.js';
 import { createPost } from './src/post.js';
 import { createAtmosphere } from './src/atmos.js';
 import { createSkyEnv } from './src/skyenv.js';
-import { createCascades } from './src/cascades.js';
+import { createCascades, FAR_LAYER } from './src/cascades.js';
 import { createComposer, procSongs } from './src/audio/composer.js';
 import { createSfx2 } from './src/audio/sfx2.js';
 import { planShops, buildShops, shopRoles, PLAZA_CENTER } from './src/world/shops.js';
@@ -854,6 +855,9 @@ const POST = createPost(THREE, renderer, camera, postLevel(), { msaa: GFX.aa ? G
 // what grows where (src/world/biomes.js): asked for now, in by the time the ground layers and the plants are
 const BIOME_P = loadBiomes(); let BM = null;
 const biomeAt = (x, z) => BM ? BIOMES[BM.at(x, z)] : '';
+// the performance overlay (F3, ?stats; src/ui/perfhud.js): fps, CPU and GPU time a frame and where they go
+const PERF = createPerfHud({ renderer, scene, prof: PROF, info: () => ({ preset: GFX.label || GFX.id, dynamic: GFX.dynamic, target: GFX.fps,
+  extra: [['streaming', STREAM_MS.toFixed(1) + ' ms'], ['outer tiles', OUTER.stats.built], ['cars', vehicles.length], ['people', peds.length]] }) });
 // Shaders are built for where they draw. With the post chain on, the scene renders into a linear target with no tone
 // mapping; a compile aimed at the screen builds sRGB, tone-mapped programs that nothing draws with, and the real ones
 // then still compile inside the first frames. On Windows (Direct3D) each standard-material program takes about half a
@@ -871,7 +875,7 @@ function disposeSoon(m) { if (compiling) laterDispose.push(m); else m.dispose();
   }; }
 const fitHud = () => document.documentElement.style.setProperty('--hs', Math.max(0.6, Math.min(1, innerWidth / 1440, innerHeight / 860)).toFixed(3)); // the corner HUD's scale (#topright, #street, ...)
 fitHud();
-addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); fitHud(); });
+addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); scaleStep.retarget(); fitHud(); }); // (the HD floor follows the window)
 const MAXANISO = renderer.capabilities.getMaxAnisotropy();
 renderer.domElement.addEventListener('webglcontextlost', () => { // streamed chunks hold most of their vertex data on the GPU only (dropArray): hidden, they rebuild once the context is back
   for (const ch of chunks.values()) { const L = ch.lazy; if (!L || !L.built) continue; for (const m of L.meshes) m.visible = false; L.dirty = true; }
@@ -885,6 +889,7 @@ sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.08;
 scene.add(sun, sun.target);
 // High and Ultra: a sharp shadow map near the camera and a coarse one out to 300 m (src/cascades.js)
 const CASC = GFX.csm && GFX.shadows ? createCascades(THREE, scene, sun, { near: Math.min(2048, GFX.shadows), far: GFX.shadows }) : null;
+if (CASC) CASC.attach(renderer); // the far map's own pass: only the buildings and trees (FAR_LAYER)
 
 // sky dome (src/sky.js): sunset bands, lit cumulus and cirrus, a real star field and Milky Way, the moon at its phase,
 // the town's glow on the night sky. updateWeather sets its uniforms.
@@ -1320,7 +1325,7 @@ async function loadAssets() {
   M.lampGlow = new THREE.MeshBasicMaterial({ map: glowTex, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -12 });
   M.signal = new THREE.MeshBasicMaterial({ color: 0xffffff });
   // terrain: the photo-classified PBR ground layers, each in its own colour, near and far (src/nature/ground.js)
-  GROUND_RELIEF.on = GFX.grass > 0 ? 1 : 0; // the far relief: not on Potato
+  GROUND_RELIEF.on = GFX.id !== 'potato' && GFX.id !== 'low' ? 1 : 0; // the far relief (a few ms of a light computer's frame): Medium and up
   M.outer = new THREE.MeshStandardMaterial({ roughness: 1, polygonOffset: true, polygonOffsetFactor: 1.5, polygonOffsetUnits: 3.0 }); // beyond the photo: procedural chaparral / grassland
   M.outer.onBeforeCompile = groundPatch(ground, { procedural: true });
   M.terrainShader = photoBias => groundPatch(ground, { photoBias, edge: photoRect() }); // near its edge the photo fades into the outer hills
@@ -1414,6 +1419,21 @@ function groundTri(gb, ax, az, bx, bz, cx, cz, lift, col, ua, ub, uc, at = drape
   gb.c.push(col[0], col[1], col[2], col[0], col[1], col[2], col[0], col[1], col[2]);
   if (gb.uv) { if (ua) gb.uv.push(ua[0], ua[1], ub[0], ub[1], uc[0], uc[1]); else gb.uv.push(ax / 6, az / 6, bx / 6, bz / 6, cx / 6, cz / 6); }
 }
+// A building as it's seen from far off (past LOD_BLD, see updateChunkVisibility): its footprint raised to its height in
+// its wall colour (darkened for the windows it has up close) under a cap in its roof's colour. A few dozen triangles
+// and one draw a chunk, for what's hundreds of triangles and a dozen draws near.
+const _farW = new THREE.Color();
+function farProxy(gb, flat, y0, y1, wallC, roofC) {
+  const n = flat.length / 2; if (n < 3 || !(y1 > y0)) return;
+  let cx = 0, cz = 0; for (let i = 0; i < n; i++) { cx += flat[i * 2]; cz += flat[i * 2 + 1]; } cx /= n; cz /= n;
+  const w = _farW.copy(wallC).multiplyScalar(0.8);
+  for (let i = 0, j = n - 1; i < n; j = i++) {
+    const ax = flat[j * 2], az = flat[j * 2 + 1], bx = flat[i * 2], bz = flat[i * 2 + 1], hx = (ax + bx) / 2 - cx, hz = (az + bz) / 2 - cz;
+    tri(gb, [ax, y0, az], [bx, y0, bz], [bx, y1, bz], w, w, w, null, null, null, hx, 0, hz); tri(gb, [ax, y0, az], [bx, y1, bz], [ax, y1, az], w, w, w, null, null, null, hx, 0, hz);
+  }
+  const pts = []; for (let i = 0; i < n; i++) pts.push(new THREE.Vector2(flat[i * 2], flat[i * 2 + 1]));
+  for (const [a, b, c] of THREE.ShapeUtils.triangulateShape(pts, [])) tri(gb, [pts[a].x, y1, pts[a].y], [pts[b].x, y1, pts[b].y], [pts[c].x, y1, pts[c].y], roofC, roofC, roofC, null, null, null, 0, 1, 0);
+}
 const CHUNK = 400;
 const chunks = new Map();
 // a chunk's four wall slots are views of one buffer when the wall array is loaded: each draws with its own layer (L), all
@@ -1424,7 +1444,7 @@ class GBV {
 }
 const wallSlots = () => { if (!WALLARR) return [new GB(true, true), new GB(true, true), new GB(true, true), new GB(true, true)]; const b = new GB(true, true); return WALL_L0.map(L => new GBV(b, L)); };
 function newChunk(cx, cz) {
-  return { cx, cz, wall: wallSlots(), roofP: [new GB(true), new GB(true), new GB(true)], roofC: new GB(true), roofT: new GB(true), roofB: new GB(true), facade: new GB(true), awn: new GB(true), apron: new Map(), trail: new GB(true), path: new GB(true), wood: new GB(true), hedge: new GB(true), roofS: new GB(true), roofF: new GB(true), poolWall: new GB(true), coping: new GB(true), side: new GB(true), road: new GB(true), line: new GB(), water: new GB(), pool: new GB(), trees: [], group: new THREE.Group(), roofGs: new Map(), roofG(i) { let g = this.roofGs.get(i); if (!g) { g = new GB(true); this.roofGs.set(i, g); } return g; } };
+  return { cx, cz, far: new GB(false), wall: wallSlots(), roofP: [new GB(true), new GB(true), new GB(true)], roofC: new GB(true), roofT: new GB(true), roofB: new GB(true), facade: new GB(true), awn: new GB(true), apron: new Map(), trail: new GB(true), path: new GB(true), wood: new GB(true), hedge: new GB(true), roofS: new GB(true), roofF: new GB(true), poolWall: new GB(true), coping: new GB(true), side: new GB(true), road: new GB(true), line: new GB(), water: new GB(), pool: new GB(), trees: [], group: new THREE.Group(), roofGs: new Map(), roofG(i) { let g = this.roofGs.get(i); if (!g) { g = new GB(true); this.roofGs.set(i, g); } return g; } };
 }
 let CHUNK_SINK = null; // while an outer-world tile is being built (src/world/outer.js), every chunk asked for is that tile's
 function chunkAt(x, z) {
@@ -2226,6 +2246,7 @@ function addBuilding(b, lazy, CX) { // CX: what's round it (contextIndex over th
   if (P) B.seed = P.seed;
   if (P && P.type === TYPE.bigbox && CX && CX.lot) B.lotWall = lotWall(flat, CX); // a store's doors face its parking, wherever the street is
   B.hp0 = B.hp; B.i = BLD.length; BLD.push(B); bldOfPoly.set(poly, B);
+  farProxy(chunkAt(cx, cz).far, flat, mn - 0.3, top, wallC, photo ? pickAt(ROOF_SHINGLE, B.seed) : roofC);
   if (SURF && style === STYLE.house && ROADS) { // the yard: driveway, walk, side walls, AC, bins, shrubs, a tree (src/world/yards.js)
     B.roles = wallRoles(flat);
     const Y = planYard(flat, B.roles, { onRoad: (x, z) => ROADS.onRoad(x, z, 0), inside: ROAD_FIT.inside }, mulberry(Math.floor(B.seed * 1e6) + 11));
@@ -3389,6 +3410,10 @@ function brushDrag(x, z) {
 const GARDEN = []; // [species, x, z, scale (0: a tree's own size)]: shrubs and yard trees the houses planted (src/world/yards.js)
 const NATURE = { lib: null, veg: null, U: (u => (u.uFar.value = GFX.veg, u.uNear.value = clamp(GFX.veg / 28, 35, 90), u))(natureUniforms(THREE)), filter: null, counts: null, cover: null, gc: null, shrubs: 0 }; // src/nature state (uNear: real tree meshes out to ~85 m on High, impostors beyond)
 // grass and brush density: ?grass=0 turns them off, ?grass=0.5 halves them (src/nature/groundcover.js)
+// the scanned shrubs' real meshes are heavy (a scrub oak is 16,000 triangles, all alpha-tested leaves) and by 25 m one
+// is a few dozen pixels: they hand over to their impostors there, not at the trees' 50-85 m
+const SHRUB_SCANS = ['scruboak', 'chapbig', 'chap', 'bottlebrush', 'citrus', 'opuntia', 'yucca'];
+function nearShrubs(lib) { const r = GFX.id === 'potato' || GFX.id === 'low' ? 14 : GFX.id === 'ultra' ? 30 : 22; for (const k of SHRUB_SCANS) { const sp = lib.species.get(k); if (sp && (sp.near == null || sp.near > r)) sp.near = r; } }
 const GRASS_Q = (() => { const q = new URLSearchParams(location.search).get('grass'); return q === null ? GFX.grass : clamp(+q || 0, 0, 2); })();
 function mergeModel(root, scale, tint) { // flatten a GLB into one geometry with vertex colours
   const geos = []; root.updateMatrixWorld(true);
@@ -3540,7 +3565,7 @@ async function plantNature() {
     const [rocks, list] = await Promise.all([loadRocks(THREE, gltfLoader, renderer), loadBoulders()]);
     for (const [k, sp] of rocks) NATURE.lib.species.set(k, sp); rockList = list;
   } catch (e) { console.warn('[nature] boulders', e); }
-  const V = NATURE.veg = new Vegetation(THREE, NATURE.lib, scene, NATURE.U);
+  const V = NATURE.veg = new Vegetation(THREE, NATURE.lib, scene, NATURE.U, { farLayer: FAR_LAYER, reach: true }); // reach: only the plants within view of you are in the buffers
   const treeKey = bakeKey('trees', D.trees.length, PLANT_CLEAR.length, D.buildings.length), treePre = await bakeGet(treeKey); // which trees pass the cleanup: from the last visit when it's there
   const ctx = makeContext(D, w), F = createTreeFilter(D.trees, w, treePre), Q = Math.min(1, GRASS_Q), counts = NATURE.counts = {}; NATURE.filter = F.stats;
   let tY = performance.now(); const breathe = async () => { if (performance.now() - tY > BG.slice) { await tick(); tY = performance.now(); } }; // BG.slice: what the frames leave (src/budget.js)
@@ -4005,17 +4030,20 @@ function* paveRoadSteps(t, w, p, rd) {
 function meshChunk(ch, grp) { const out = { lod: [] }; for (const _ of meshChunkSteps(ch, grp, out)); return out; }
 function* meshChunkSteps(ch, grp, out) { // one mesh per step (the outer tiles spread them over frames)
   const lod = out.lod;
-  if (ch.wall[0].b) { const m = ch.wall[0].b.mesh(M.wallArr, true, out.free); if (m) grp.add(m); yield; } // every wall material in one mesh (the wall array)
-  else for (let i = 0; i < ch.wall.length; i++) { const m = ch.wall[i].mesh(M.walls[i], true, out.free); if (m) grp.add(m); yield; }
-  ch.roofP.forEach((gb, i) => { const m = gb.mesh(M.roofPhoto[i], true, out.free); if (m) grp.add(m); }); ch.roofP = null;
-  { const m = ch.facade.mesh(M.facade, false, out.free); if (m) { m.userData.lod = 1; lod.push(m); grp.add(m); } ch.facade = null; }
-  if (ch.awn) { const m = ch.awn.mesh(M.awning, true, out.free); if (m) { m.userData.lod = 1; lod.push(m); grp.add(m); } ch.awn = null; } // shop awnings and canopies: small, so only near
+  // the buildings (walls, roofs, facades, awnings) are lod 3: past LOD_BLD the chunk's far proxies (lod 4) stand in
+  const bld = m => { if (m) { m.userData.lod = 3; if (m.castShadow) m.layers.enable(FAR_LAYER); lod.push(m); grp.add(m); } }; // (and they shadow the far cascade: src/cascades.js)
+  if (ch.far) { const m = ch.far.mesh(M.far || (M.far = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 })), false, out.free); if (m) { m.userData.lod = 4; m.visible = false; lod.push(m); grp.add(m); } ch.far = null; }
+  if (ch.wall[0].b) { bld(ch.wall[0].b.mesh(M.wallArr, true, out.free)); yield; } // every wall material in one mesh (the wall array)
+  else for (let i = 0; i < ch.wall.length; i++) { bld(ch.wall[i].mesh(M.walls[i], true, out.free)); yield; }
+  ch.roofP.forEach((gb, i) => bld(gb.mesh(M.roofPhoto[i], true, out.free))); ch.roofP = null;
+  bld(ch.facade.mesh(M.facade, false, out.free)); ch.facade = null;
+  if (ch.awn) { bld(ch.awn.mesh(M.awning, true, out.free)); ch.awn = null; } // shop awnings and canopies
   for (const [key, mat, sh] of [['roofC', M.roofClay, true], ['roofT', M.roofTile || M.roofClay, true], ['roofB', M.roofBitumen || M.roofFlat, true], ['roofS', M.roofShingle, true], ['roofF', M.roofFlat, true], ['side', M.side, false], ['road', M.road, false], ['line', M.line, false], ['water', M.water, false], ['pool', M.pool, false], ['poolWall', M.poolWall, false], ['coping', M.coping, false]]) {
-    const m = ch[key].mesh(mat, sh, out.free); if (m) { if (LOD_KEYS.has(key)) { m.userData.lod = 1; lod.push(m); } grp.add(m); } ch[key] = null; yield;
+    const m = ch[key].mesh(mat, sh, out.free); if (m) { if (key[0] === 'r' && key[1] === 'o' && key !== 'road') { bld(m); ch[key] = null; yield; continue; } if (LOD_KEYS.has(key)) { m.userData.lod = LOD_FINE_KEYS.has(key) ? 2 : 1; lod.push(m); } grp.add(m); } ch[key] = null; yield;
   }
   for (const [gi, gb] of ch.apron) { const m = gb.mesh(M.terrain[gi] || M.outer, false, out.free); if (m) { m.receiveShadow = true; grp.add(m); } } ch.apron = null;
   if (SURF) for (const [key, mat] of [['trail', SURF.trail], ['path', SURF.path], ['wood', SURF.wood], ['hedge', SURF.hedge]]) { const m = ch[key].mesh(mat, key !== 'trail' && key !== 'path', out.free); if (m) { m.receiveShadow = true; grp.add(m); } ch[key] = null; }
-  for (const [gi, gb] of ch.roofGs) { const mat = M.terrain[gi]; const m = gb.mesh(mat ? new THREE.MeshStandardMaterial({ map: mat.map, roughness: 0.95 }) : M.roofShingle, true, out.free); if (m) grp.add(m); }
+  for (const [gi, gb] of ch.roofGs) { const mat = M.terrain[gi]; bld(gb.mesh(mat ? new THREE.MeshStandardMaterial({ map: mat.map, roughness: 0.95 }) : M.roofShingle, true, out.free)); }
   ch.wall = null; ch.roofGs = null;
 }
 async function buildWorld() {
@@ -4448,7 +4476,7 @@ function outerRoads(core) {
 }
 const OUTER = createOuter({ budget: bgBudget,
   THREE, scene, M, ROAD_SCALE, roadWidth, exag, HBASE: () => HBASE, focus: () => focusPos(),
-  view: () => GFX.view, lodNear: () => LOD_NEAR, shadowNear: () => SHADOW_NEAR, hurry: () => !!worldHold,
+  view: () => GFX.view, lodNear: () => LOD_NEAR, lodFine: () => LOD_FINE, lodBld: () => LOD_BLD, lodVis: (m, near, fine, bld) => lodVis(m, near, fine, bld), shadowNear: () => SHADOW_NEAR, hurry: () => !!worldHold,
   inCorePhoto, coreTerrainAt, coreMeshAt, newChunk, meshChunk, meshChunkSteps, setSink: ch => { CHUNK_SINK = ch; },
   holdPolys: list => { POLY_HOLD = list; }, releasePolys,
   paveRoad: (t, w, p, rd) => paveRoad(t, w, p, rd), paveRoadSteps: (t, w, p, rd) => paveRoadSteps(t, w, p, rd), paveCorner: c => paveCorner(c), paveMedian: m => paveMedian(m), // rd: { rs, ri } the tile's road surface
@@ -4466,7 +4494,7 @@ OUTER.onBuilt = t => outerSpots(t);
 function plantTile(t, img) {
   if (!NATURE.lib || !NATURE.veg) return null; // the species are still arriving: OUTER.plantAll() plants it once they're in
   const N = 256, C = 2000 / N, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d'); g.drawImage(img, 0, 0, N, N);
-  const px = g.getImageData(0, 0, N, N).data, veg = new Vegetation(THREE, NATURE.lib, scene, NATURE.U), probe = { x: 0, z: 0 };
+  const px = g.getImageData(0, 0, N, N).data, veg = new Vegetation(THREE, NATURE.lib, scene, NATURE.U, { farLayer: FAR_LAYER }), probe = { x: 0, z: 0 };
   const dens = new Map(); for (const b of t.blds) { const k = Math.floor(b[2][0] / 125) * 100000 + Math.floor(b[2][1] / 125); dens.set(k, (dens.get(k) || 0) + 1); }
   const kit = { veg, ti: [], props: [] }; let nt = 0, ns = 0;
   const pickE = list => { let tw = 0; for (const e of list) tw += e[1]; let q = Math.random() * tw; for (const e of list) { q -= e[1]; if (q <= 0) return e; } return list[0]; }; // [species, weight, heights?]
@@ -4634,7 +4662,13 @@ function updateSignals() { if (SIGNALS) SIGNALS.update(signalAspect, nightAmount
 // chunk visibility by distance (saves draw calls far away)
 // chunk LOD: whole chunks past the view distance are hidden; past LOD_NEAR the small stuff (sidewalks, lane lines,
 // facade details, pools) goes too, and only chunks near you cast shadows. Most of the draw calls were far detail.
+// the thinnest of it (pool copings, road markings) goes sooner, at LOD_FINE: past ~300 m a coping is under a pixel wide
+// but was a quarter of a million triangles of the town in view
 const LOD_KEYS = new Set(['side', 'line', 'pool', 'poolWall', 'coping']), LOD_NEAR = { potato: 380, low: 520, medium: 680, high: 850, ultra: 1100 }[GFX.id] || 680, SHADOW_NEAR = 520;
+const LOD_FINE_KEYS = new Set(['line', 'coping']), LOD_FINE = { potato: 200, low: 240, medium: 280, high: 320, ultra: 420 }[GFX.id] || 280;
+// past LOD_BLD a chunk's buildings are its far proxies (farProxy): one draw, no windows, a tenth of the triangles
+const LOD_BLD = { potato: 260, low: 330, medium: 420, high: 520, ultra: 700 }[GFX.id] || 420;
+const lodVis = (m, near, fine, bld) => { const L = m.userData.lod; m.visible = L === 2 ? fine : L === 3 ? bld : L === 4 ? !bld : near; };
 function updateChunkVisibility(fx, fz) {
   let shown = 0, detail = 0; planLazy(fx, fz);
   for (const ch of chunks.values()) {
@@ -4642,9 +4676,9 @@ function updateChunkVisibility(fx, fz) {
     if (ch.group.visible !== vis || ch.group.matrixWorldAutoUpdate !== vis) { ch.group.visible = ch.group.matrixWorldAutoUpdate = vis; if (!vis) ch.group.updateMatrixWorld(true); } // hidden: out of the per-frame matrix pass too
     if (!vis) { if (ch.gpu && d > GFX.view + 1500) { ch.gpu = false; ch.group.traverse(o => { if (o.geometry) o.geometry.dispose(); }); } continue; } // far: off the GPU
     ch.gpu = true; shown++;
-    const near = d < LOD_NEAR, sh = d < SHADOW_NEAR; if (near) detail++;
-    if (ch.lodNear === near && ch.shNear === sh) continue; ch.lodNear = near; ch.shNear = sh;
-    for (const m of ch.group.children) { if (m.userData.lod) m.visible = near; if (m.userData.cast === undefined) m.userData.cast = m.castShadow; m.castShadow = m.userData.cast && sh; }
+    const near = d < LOD_NEAR, fine = d < LOD_FINE, bld = d < LOD_BLD, sh = d < SHADOW_NEAR; if (near) detail++;
+    if (ch.lodNear === near && ch.lodFine === fine && ch.lodBld === bld && ch.shNear === sh) continue; ch.lodNear = near; ch.lodFine = fine; ch.lodBld = bld; ch.shNear = sh;
+    for (const m of ch.group.children) { if (m.userData.lod) lodVis(m, near, fine, bld); if (m.userData.cast === undefined) m.userData.cast = m.castShadow; m.castShadow = m.userData.cast && sh; }
   }
   CHUNK_STATS.shown = shown; CHUNK_STATS.detail = detail;
   updateKitCells(fx, fz);
@@ -9521,7 +9555,7 @@ const govern = makeGovernor(GFX, scaleStep, P => {
   updateChunkVisibility(focusPos().x, focusPos().z);
 }, label => notify(`Graphics set to <b>${label}</b> to keep the game smooth on this computer. You can change it in Settings.`, '', 5000));
 function frame(now) {
-  requestAnimationFrame(frame); PROF.gap(now); PROF.start(); const fT0 = performance.now(); STREAM_MS = 0;
+  requestAnimationFrame(frame); PROF.gap(now); PROF.start(); PERF.frameStart(); const fT0 = performance.now(); STREAM_MS = 0;
   const raw = (now - last) / 1000, rdt = Math.max(0, Math.min(0.05, raw)); last = now; // rAF time can be a hair behind performance.now() on the first frame: a negative step blew up the suspension
   tick(rdt);
   { // music: the theme on the main menu and the pause screen, the exploring songs on foot when nothing else is playing
@@ -9531,7 +9565,7 @@ function frame(now) {
   if (BRICK > 1 && worldReady) { const until = performance.now() + (performance.now() - fT0) * (BRICK - 1); while (performance.now() < until) { } }
   if (worldReady) BG.frame(performance.now() - fT0, STREAM_MS);
   if (worldReady && LATER_DONE && running && !paused && $('menu').hidden) govern(raw, (performance.now() - fT0) / 1000, STREAM_MS > 8);
-  PROF.end();
+  PERF.frameEnd(performance.now() - fT0); PROF.end();
 }
 const MUSIC = createMusic();
 function tick(rdt) {
@@ -9735,7 +9769,7 @@ async function loadLater() {
     const air = createAirTraffic(THREE, scene, AIR, { heightAt, gfx: GFX.id, onFlyby: (fl, d) => sfx.whoosh(clamp(1.2 - d / 500, 0.2, 1)) });
     await showCompiled(sceneSince(before)); await warmLoose(air.warmSet()); ctx.AIRT = AIRT = air; // the parked ones, then the first flight's models and lights
   });
-  await step('plants', async () => { NATURE.lib = await loadVegetation(THREE, gltfLoader, renderer, undefined, { maxTex: { potato: 1024, low: 1536, medium: 2048 }[GFX.id] || 0 }); await plantNature(); OUTER.plantAll(); });
+  await step('plants', async () => { NATURE.lib = await loadVegetation(THREE, gltfLoader, renderer, undefined, { maxTex: { potato: 1024, low: 1536, medium: 2048 }[GFX.id] || 0 }); nearShrubs(NATURE.lib); await plantNature(); OUTER.plantAll(); });
   await step('power lines', loadPower);
   await step('harbor', loadHarbor);
   console.info('[later] everything in after', ((performance.now() - t0) / 1000).toFixed(1) + 's'); performance.mark('pao:later'); LATER_DONE = true;

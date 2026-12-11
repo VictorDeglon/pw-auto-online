@@ -369,7 +369,7 @@ export class GroundCover {
     this.layers = [
       { kind: 0, s: 0.26 / Math.sqrt(q), R: 32, geo: grassTuft(THREE) },  // mown lawn, dense and short
       { kind: 1, s: 3.2 / Math.sqrt(q), R: 200, geo: brushClump(THREE) }, // shrubs
-      { kind: 2, s: 0.38 / Math.sqrt(q), R: 90, geo: grassTuft(THREE) },  // tall wild grass, thick: the dirt only shows through in gaps (all natural ground has some, not just where the photo reads as grass)
+      { kind: 2, s: 0.38 / Math.sqrt(q), R: 60, geo: grassTuft(THREE) },  // tall wild grass, thick: the dirt only shows through in gaps (all natural ground has some, not just where the photo reads as grass); out to 60 m, where the coarse ring has long taken over (from 90 m it cost a sixth of the frame in overdraw)
       // and past them, coarser rings of wider clumps on two cards, so the grass runs on to the hills instead of ending
       // in a circle round you (each one a ring of cells: none drawn inside it)
       { kind: 0, s: 0.7 / Math.sqrt(q), R: 45 + 30 * qf, r0: 24, big: 2.2, geo: grassTuft(THREE, 2) },
