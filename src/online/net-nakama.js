@@ -63,6 +63,10 @@ function claimOnline() { // true: this tab may go online as the browser's accoun
     }).catch(() => res(true));
   });
 }
+async function otherTabOnline() { // another tab of this browser holds the account online (claimOnline will say no)
+  if (lockRelease || tabGuest || !(navigator.locks && navigator.locks.query)) return false;
+  try { return (await navigator.locks.query()).held.some(l => l.name === 'pw-auto-online:online'); } catch (e) { return false; }
+}
 async function becomeTabGuest() {
   tabGuest = true; NET.tabGuest = true; session = null; prepared = null;
   try { sessionStorage.setItem('pw-auto-online-tab-guest', '1'); } catch (e) { }
@@ -213,10 +217,10 @@ function preparedRoom(sid, keepSocket) {
 // at Join is what really decides.
 export async function checkName(name) {
   if (!NAME_RE.test(name || '')) return null;
-  const s = await ensureSession();
-  if (name === s.username) return { mine: true };
-  if (acct.loaded && !acct.guest && name.toLowerCase() !== acct.username.toLowerCase()) return { locked: acct.username }; // a saved account keeps its name
-  const alt = altName(name), r = await client.getUsers(s, [], [name, alt]), used = new Set((r.users || []).filter(u => u.id !== s.user_id).map(u => u.username));
+  const s = await ensureSession(), other = await otherTabOnline(); // other: this tab will join as a guest, so the account's name isn't its own
+  if (!other && name === s.username) return { mine: true };
+  if (!other && acct.loaded && !acct.guest && name.toLowerCase() !== acct.username.toLowerCase()) return { locked: acct.username }; // a saved account keeps its name
+  const alt = altName(name), r = await client.getUsers(s, [], [name, alt]), used = new Set((r.users || []).filter(u => other || u.id !== s.user_id).map(u => u.username));
   if (!used.has(name)) return { free: true };
   if (used.has(alt)) return { taken: true, alt: null };
   nextAlt = { name, alt }; return { taken: true, alt };
