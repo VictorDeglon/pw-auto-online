@@ -8,8 +8,16 @@ update you ship**, and add an entry here at the same time:
 
 `0.0.0` is the first commit. The numbers below were assigned afterwards, one per day of work in the git history.
 
-## 0.13.0 (2026-11-04) Back Country
+## 0.13.0 (2026-12-10) Back Country
 
+One update with everything since 0.12.2, including the planned 0.12.3, which never shipped on its own.
+
+- **Joining is near instant:** while you look at the server list the game signs in and opens its connection, and once
+  you pick a server it asks for your room while you type your name, so Join only has to step in. The name box says
+  as you type whether a name is yours, free or taken (and which variation you'd join as). Two sign-ins at once (the
+  menu's counts and a join) no longer race each other into an error.
+- **Faster first download:** the loading screen fetches the game's files four pieces at a time instead of two, about
+  twice as fast from the game's own server.
 - **What grows where, over the whole 50 km:** every 31 m of the map (the core and the outer world) has its real plant
   community. The vegetation map of western San Diego County (California Department of Fish and Wildlife, CC BY 4.0)
   says where it reaches. Beyond it, the ground decides: height, slope, which way it faces, the creeks it drains to,
@@ -36,8 +44,6 @@ update you ship**, and add an entry here at the same time:
 - **Numbers** (an Apple A18 Pro laptop, 1280×720, driving round Poway High): Potato holds 60 fps (the slowest frames 54).
   Low runs at 46 fps where it made 40 at a third of the pixels. Medium runs at 35 fps where it made 17 at 70%
   resolution. Triangles a frame fell from over 10 million to 4 million on Medium.
-
-## 0.12.3 (2026-11-03)
 
 - **Smooth on every computer:** driving fast through town on Medium (the same 750 m run), the median frame went from
   145 ms to 30-60 ms, the slowest 1 % from 2.1 s to 0.2-0.4 s and frames over a quarter of a second from 430 to
