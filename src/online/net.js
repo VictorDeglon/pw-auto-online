@@ -26,6 +26,9 @@ export const sendState = LOCAL ? (st, skin) => { if (!LOCAL.inWorld) impl.sendSt
 export const sendChat = impl.sendChat, feed = impl.feed, sendHit = impl.sendHit, sendEvent = impl.sendEvent, setRuin = impl.setRuin;
 export const sendCrowd = impl.sendCrowd, clearCrowd = impl.clearCrowd, connectHome = impl.connectHome, disconnectHome = impl.disconnectHome;
 export const serverName = impl.serverName;
+// a head start on joining (Nakama: sign in, open the socket, ask for the room), a name check while it's typed, and
+// whether this browser has played online before; Firebase has nothing to warm up
+export const prepare = impl.prepare || (() => { }), checkName = impl.checkName || (async () => null), hasSession = impl.hasSession || (() => false);
 export const trafficHit = impl.trafficHit || (() => { }), trafficTake = impl.trafficTake || (() => { }); // the room's traffic (Nakama only)
 export const pedHit = impl.pedHit || (() => { }); // the room's people (Nakama only)
 export const GAMENET = impl.GAMENET || LOCAL; // crew garages: the game server runs them, or this browser does (solo)

@@ -205,3 +205,4 @@ input:focus,select:focus,textarea:focus{border-color:var(--ember)!important;outl
 #dealer .dl-trim{font-weight:600;color:var(--dust)} #dealer .dl-trim.t-sport{color:var(--flare)} #dealer .dl-trim.t-elite{color:var(--ember)}
 #dealer .dl-none{color:var(--dust);padding:14px 4px}
 #dealer .dl-close{align-self:flex-start;margin-top:10px}
+.modal-card .err.hint{color:var(--dust)} /* the name box saying a name is yours or free: secondary text, not an error */

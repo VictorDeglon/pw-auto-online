@@ -7,7 +7,7 @@
 //   wear(skin)              swap the player's avatar and look (resolves when loaded)
 //   closet                  { money(), spend(n) -> bool, ach(id) -> bool, level(), wardrobe() -> { owned, look }, persist() }
 //   gfx, setVoices(on), voices(), sens(), setSens(v)
-import { NET, initNet, watchServers, ping, join, leave, sendChat, on as onNet, serverName, validName, explain } from '../online/net.js';
+import { NET, initNet, watchServers, ping, join, leave, sendChat, on as onNet, serverName, validName, explain, prepare, checkName, hasSession } from '../online/net.js';
 import { SERVERS, MAX_PLAYERS } from '../online/config.js';
 import { HUMANS, skinList, skinLabel, skinRole, ensureAvatar, makeHuman, animHuman, splitSkin } from '../humans.js';
 import { ITEMS, SLOTS, PALETTES, HEIGHTS, BUILDS, AVATAR_UNLOCK, decodeLook, joinSkin, lockOf, fits, dress as dressRig } from '../wardrobe.js';
@@ -25,6 +25,13 @@ export function saveProfile() { try { localStorage.setItem(PROFILE_KEY, JSON.str
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
 let H = null, screen = null, unwatch = null, counts = {}, pings = {};
+// the last player counts seen, shown at once (menu and server list) while fresh ones come in; older than 10 min, none
+const ROOMS_KEY = 'pw-auto-online-rooms';
+try { const r = JSON.parse(localStorage.getItem(ROOMS_KEY) || 'null'); if (r && r.c && Date.now() - r.at < 600000) counts = r.c; } catch (e) { }
+function seen(c, ms) {
+  counts = c; if (ms != null) for (const s of SERVERS) pings[s.id] = ms; // Nakama: one game server, one ping for all five
+  try { localStorage.setItem(ROOMS_KEY, JSON.stringify({ c, at: Date.now() })); } catch (e) { }
+}
 const TIPS = [
   'Every server is the same Poway. Pick one with friends on it, or a quiet one to learn the roads.',
   'Space mid-air turns a jump into a glide. Off-road hills launch you further than you think.',
@@ -57,7 +64,14 @@ function bootLabel(t) { const l = document.querySelector('#boot .boot-label'); i
 // ---------------------------------------------------------------- main menu
 export function showMenu(scr) {
   $('menu').hidden = false; $('menu').style.display = '';
+  updateOnlineSub(); warmUp();
   open(scr || (H && H.ready() ? null : null));
+}
+// played online from this browser before: sign in and count the players now, so "Play online" says who's on and the
+// server list opens ready (a first visit makes its guest account only when it asks for the list)
+function warmUp() {
+  if (!hasSession() || NET.server) return;
+  initNet().then(ok => { if (ok && !unwatch) watchServers((c, ms) => { seen(c, ms); updateOnlineSub(); if (screen === 'online') renderServers(); }, 0); }).catch(() => { });
 }
 export function hideMenu() { $('menu').hidden = true; closeChar(); if (unwatch) { unwatch(); unwatch = null; } screen = null; }
 function open(name) {
@@ -101,10 +115,13 @@ async function openServers() {
   let ok = false;
   try { ok = await initNet(); } catch (e) { console.warn('[net] init', e); $('netstate').textContent = explain(e) + ' '; const r = document.createElement('button'); r.className = 'mbtn small'; r.textContent = 'Try again'; r.onclick = () => openServers(); $('netstate').append(r); return; }
   if (!ok) { $('netstate').textContent = 'Online play is not set up in this build yet (no Firebase project configured). Free roam works.'; return; }
+  if (screen !== 'online') return; // left the list while signing in
   $('netstate').textContent = H.ready() ? 'Pick a server. Same town on each, different people.' : 'Pick a server. You can join as soon as Poway finishes loading.';
-  if (!unwatch) unwatch = watchServers(c => { counts = c; renderServers(); updateOnlineSub(); });
+  renderServers(); // signed in: the servers can be picked now, counts or not
+  if (!unwatch) unwatch = watchServers((c, ms) => { seen(c, ms); renderServers(); updateOnlineSub(); });
+  prepare(); // open the connection a join needs while they choose
   renderOnlineBoard();
-  for (const s of SERVERS) ping(s.id).then(ms => { pings[s.id] = ms; if (screen === 'online') renderServers(); });
+  if (NET.backend !== 'nakama') for (const s of SERVERS) ping(s.id).then(ms => { pings[s.id] = ms; if (screen === 'online') renderServers(); });
 }
 function updateOnlineSub() { const tot = Object.values(counts).reduce((a, b) => a + b, 0); $('onlinesub').textContent = tot ? `${tot} playing now` : 'Pick a server'; }
 
@@ -116,16 +133,35 @@ function askName(sid) {
   $('nameerr').textContent = '';
   $('namein').value = profile.names[sid] || profile.name || '';
   $('namebox').hidden = false; $('namein').focus(); $('namein').select();
+  prepare(sid); // the room, while they look at the name
+  nameCheck(0);
+}
+// says whether the name in the box is yours, free or taken while it's typed, so Join doesn't find out the slow way
+let checkT = 0;
+function nameNote(t, ok) { const e = $('nameerr'); e.textContent = t; e.classList.toggle('hint', !!ok); }
+function nameCheck(wait = 350) {
+  clearTimeout(checkT); nameNote('', true);
+  const name = $('namein').value.trim(); if (!name) return;
+  checkT = setTimeout(async () => {
+    if (!validName(name)) { if (name.length >= 3 || /[^A-Za-z0-9_]/.test(name)) nameNote('Use 3 to 16 letters, numbers or underscores.'); return; }
+    const r = await checkName(name).catch(() => null);
+    if ($('namein').value.trim() !== name || $('namebox').hidden || !r || $('namego').disabled) return;
+    if (r.mine) nameNote(`That's you.`, true);
+    else if (r.locked) nameNote(`You're signed in as ${r.locked}, so you'll join as ${r.locked}.`, true);
+    else if (r.free) nameNote(`${name} is free.`, true);
+    else nameNote(r.alt ? `${name} is taken. Join as ${r.alt}, or pick another.` : `${name} is taken. Pick another.`);
+  }, wait);
 }
 async function submitName(e) {
   e.preventDefault();
   const name = $('namein').value.trim(), sid = joining;
-  if (!validName(name)) { $('nameerr').textContent = 'Use 3 to 16 letters, numbers or underscores.'; return; }
-  if (!H.ready()) { $('nameerr').textContent = 'Poway is still loading. One moment…'; return; }
-  $('namego').disabled = true; $('nameerr').textContent = 'Claiming your name…';
+  clearTimeout(checkT);
+  if (!validName(name)) { nameNote('Use 3 to 16 letters, numbers or underscores.'); return; }
+  if (!H.ready()) { nameNote('Poway is still loading. One moment…', true); return; }
+  $('namego').disabled = true; nameNote(`Joining ${serverName(sid)}…`, true);
   const res = await join(sid, name, profile.skin || HUMANS.player || '', H.state());
   $('namego').disabled = false;
-  if (!res.ok) { $('nameerr').textContent = res.err; return; }
+  if (!res.ok) { nameNote(res.err); return; }
   const actualName = NET.name || name;
   profile.name = actualName; profile.names[sid] = actualName; profile.last = sid; saveProfile();
   $('namebox').hidden = true; hideMenu();
@@ -352,6 +388,9 @@ export function initShell(hooks) {
   nextTip(); tipTimer = setInterval(nextTip, 5200);
   for (const b of document.querySelectorAll('#mnav [data-go]')) b.onclick = () => open(screen === b.dataset.go ? null : b.dataset.go);
   $('nameform').addEventListener('submit', submitName);
+  $('namein').addEventListener('input', () => nameCheck());
+  { const po = document.querySelector('#mnav [data-go="online"]'), pre = () => { if (hasSession() && !NET.server) prepare(); }; // reaching for Play online: start connecting
+    if (po) { po.addEventListener('pointerenter', pre); po.addEventListener('focus', pre); } }
   $('namecancel').onclick = () => { $('namebox').hidden = true; joining = null; };
   $('namebox').addEventListener('keydown', e => { if (e.code === 'Escape') { $('namebox').hidden = true; joining = null; } e.stopPropagation(); });
   $('charq').addEventListener('input', renderSkins);
