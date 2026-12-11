@@ -123,6 +123,10 @@ const server = createServer(async (req, res) => {
       const n = J.username; if (n && n !== U.username) { if (!NAME_RE.test(n)) return send(400, { message: 'Names are 3 to 16 letters, numbers or underscores.' }); if (byName.has(n.toLowerCase()) && byName.get(n.toLowerCase()) !== uid) return send(409, { message: 'Username is already in use.' }); byName.delete(U.username.toLowerCase()); U.username = n; byName.set(n.toLowerCase(), uid); }
       return send(200, {});
     }
+    if (p === '/v2/user' && req.method === 'GET') { // users by name (the name box's check); like Nakama, exact names only
+      const names = url.searchParams.getAll('usernames');
+      return send(200, { users: [...users].filter(([, u]) => names.includes(u.username)).map(([id, u]) => ({ id, username: u.username })) });
+    }
     if (p.startsWith('/v2/rpc/')) {
       const id = decodeURIComponent(p.slice(8)), fn = reg.rpc[id]; if (!fn) return send(404, { message: 'RPC function not found' });
       const payload = typeof J === 'string' ? J : body;
@@ -137,12 +141,12 @@ const server = createServer(async (req, res) => {
 // ---------------------------------------------------------------- the realtime socket (text frames)
 const sockets = new Map();
 server.on('upgrade', (req, sock) => {
-  const url = new URL(req.url, 'http://x'); let uid = null;
-  try { const q = JSON.parse(Buffer.from(String(url.searchParams.get('token')).split('.')[1], 'base64url')); uid = users.has(q.uid) ? q.uid : null; } catch (e) { }
+  const url = new URL(req.url, 'http://x'); let uid = null, usn = '';
+  try { const q = JSON.parse(Buffer.from(String(url.searchParams.get('token')).split('.')[1], 'base64url')); uid = users.has(q.uid) ? q.uid : null; usn = q.usn; } catch (e) { }
   if (!uid) { sock.destroy(); return; }
   const accept = createHash('sha1').update(req.headers['sec-websocket-key'] + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');
   sock.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`);
-  const S = { sid: randomUUID(), uid, match: null, sock,
+  const S = { sid: randomUUID(), uid, usn, match: null, sock, // usn: the name in the token it connected with, as on Nakama (a rename needs a new socket)
     send(o) { const d = Buffer.from(JSON.stringify(o)), n = d.length, h = n < 126 ? Buffer.from([0x81, n]) : n < 65536 ? Buffer.from([0x81, 126, n >> 8, n & 255]) : Buffer.concat([Buffer.from([0x81, 127, 0, 0, 0, 0]), Buffer.from([(n >>> 24) & 255, (n >> 16) & 255, (n >> 8) & 255, n & 255])]); if (!sock.destroyed) sock.write(Buffer.concat([h, d])); } };
   sockets.set(S.sid, S);
   let buf = Buffer.alloc(0), frag = [];
@@ -153,7 +157,7 @@ server.on('upgrade', (req, sock) => {
       if (n === 126) { if (buf.length < 4) return; n = buf.readUInt16BE(2); off = 4; } else if (n === 127) { if (buf.length < 10) return; n = Number(buf.readBigUInt64BE(2)); off = 10; }
       const mk = masked ? buf.subarray(off, off + 4) : null; if (masked) off += 4; if (buf.length < off + n) return;
       const data = Buffer.from(buf.subarray(off, off + n)); if (mk) for (let i = 0; i < n; i++) data[i] ^= mk[i & 3]; buf = buf.subarray(off + n);
-      if (op === 8) { sock.end(); return; } if (op === 9) { sock.write(Buffer.concat([Buffer.from([0x8a, data.length]), data])); continue; } if (op === 10) continue;
+      if (op === 8) { sock.end(Buffer.from([0x88, 0])); return; } if (op === 9) { sock.write(Buffer.concat([Buffer.from([0x8a, data.length]), data])); continue; } if (op === 10) continue;
       frag.push(data); if (!fin) continue; const msg = Buffer.concat(frag).toString('utf8'); frag = [];
       try { onMsg(S, JSON.parse(msg)); } catch (e) { logger.error('socket message: %s', e.stack || e); }
     }
@@ -162,7 +166,7 @@ server.on('upgrade', (req, sock) => {
   sock.on('close', gone); sock.on('error', gone);
 });
 function onMsg(S, m) {
-  const U = users.get(S.uid), presence = () => ({ userId: S.uid, sessionId: S.sid, username: U.username, node: 'dev' });
+  const U = users.get(S.uid), presence = () => ({ userId: S.uid, sessionId: S.sid, username: S.usn || U.username, node: 'dev' });
   if (m.ping) return S.send({ cid: m.cid, pong: {} });
   if (m.match_join) {
     const M = matches.get(m.match_join.match_id); if (!M) return S.send({ cid: m.cid, error: { code: 4, message: 'Match not found' } });
@@ -173,6 +177,11 @@ function onMsg(S, m) {
     S.send({ cid: m.cid, match: { match_id: M.id, authoritative: true, label: M.label, size: Object.keys(M.presences).length, presences: [], self: pr } });
     try { M.state = M.H.matchJoin({}, logger, nk, M.dispatcher, M.tick, M.state, [pr]).state; } catch (e) { logger.error('matchJoin: %s', e.stack || e); }
     return;
+  }
+  if (m.rpc) { // an RPC over the socket (the menu's counts and room, once the socket is open)
+    const fn = reg.rpc[m.rpc.id]; if (!fn) return S.send({ cid: m.cid, error: { code: 5, message: 'RPC function not found' } });
+    try { return S.send({ cid: m.cid, rpc: { id: m.rpc.id, payload: fn({ userId: S.uid, username: U.username, env: {} }, logger, nk, m.rpc.payload || '') } }); }
+    catch (e) { return S.send({ cid: m.cid, error: { code: 3, message: String(e.message || e) } }); }
   }
   if (m.match_leave) { const M = matches.get(m.match_leave.match_id); if (M) leaveMatch(M, S); return S.send({ cid: m.cid }); }
   if (m.match_data_send) {

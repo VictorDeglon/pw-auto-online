@@ -64,7 +64,7 @@ function claimOnline() { // true: this tab may go online as the browser's accoun
   });
 }
 async function becomeTabGuest() {
-  tabGuest = true; NET.tabGuest = true; session = null;
+  tabGuest = true; NET.tabGuest = true; session = null; prepared = null;
   try { sessionStorage.setItem('pw-auto-online-tab-guest', '1'); } catch (e) { }
   dropSocket();
   await ensureSession(); await loadAccount().catch(() => { });
@@ -75,8 +75,16 @@ function deviceId() {
   if (!id || id.length < 10) { id = (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2) + Date.now()) + (tabGuest ? '-tab' : '-pao'); try { store().setItem(DEVICE_KEY, id); } catch (e) { } }
   return id;
 }
-function keep(s) { session = s; NET.uid = s.user_id; try { store().setItem(SESSION_KEY, JSON.stringify({ token: s.token, refresh: s.refresh_token })); } catch (e) { } }
-async function ensureSession() {
+function keep(s) { session = s; NET.uid = s.user_id; if (!acct.loaded) acct.username = s.username || ''; try { store().setItem(SESSION_KEY, JSON.stringify({ token: s.token, refresh: s.refresh_token })); } catch (e) { } }
+// one sign-in at a time: the menu warms up, counts, checks names and joins all at once, and each would otherwise
+// refresh the session (or make a guest account) of its own
+let signingIn = null;
+function ensureSession() {
+  if (session && !session.isexpired(Date.now() / 1000 + 60)) return Promise.resolve(session);
+  return signingIn || (signingIn = signIn().finally(() => { signingIn = null; }));
+}
+export const hasSession = () => { try { return !!JSON.parse(store().getItem(SESSION_KEY) || 'null'); } catch (e) { return false; } }; // played online here before
+async function signIn() {
   const now = Date.now() / 1000;
   if (session && !session.isexpired(now + 60)) return session;
   if (!session) { try { const k = JSON.parse(store().getItem(SESSION_KEY) || 'null'); if (k && k.token) session = Session.restore(k.token, k.refresh); } catch (e) { session = null; } }
@@ -106,6 +114,7 @@ export const ACCOUNT = {
   // pick the name other players see (unique across the game)
   async setName(name) {
     if (!NAME_RE.test(name || '')) throw new Error('Names are 3 to 16 letters, numbers or underscores.');
+    if (name === (await ensureSession()).username) return; // already yours: the session says so, nothing to ask
     if (!acct.loaded) await loadAccount();
     if (name === acct.username) return;
     if (!acct.guest && name.toLowerCase() !== acct.username.toLowerCase()) throw new Error(`You're signed in as ${acct.username}. Sign out to play under another name.`);
@@ -163,15 +172,57 @@ export async function initNet() {
   if (!client) return false;
   await withTimeout(ensureSession(), 10000, 'sign-in timed out');
   loadAccount().catch(e => console.warn('[net] account', e));
-  rpc('time').then(r => { NET.offset = r.t - Date.now(); }).catch(() => { });
-  NET.ready = true;
+  NET.ready = true; // the clock offset comes with the first player count (rooms answers with the time)
   return true;
 }
-export function watchServers(cb) {
-  let stop = false;
-  const tick = async () => { if (stop) return; try { const r = await rpc('rooms'); cb(r.counts); } catch (e) { } if (!stop) setTimeout(tick, 4000); };
-  tick(); return () => { stop = true; };
+// the player counts, every 4 s while the server list is up, with the round trip: every server is a room on the same
+// game server, so that one number is everyone's ping (no separate pings), and its clock sets ours
+async function rooms() {
+  const t0 = performance.now(), r = await (socket && NET.connected ? sockRpc('rooms') : rpc('rooms')), ms = Math.round(performance.now() - t0);
+  NET.offset = r.t + ms / 2 - Date.now();
+  return { counts: r.counts, ms };
 }
+export function watchServers(cb, every = 4000) {
+  let stop = false, timer = 0;
+  const tick = async () => { if (stop) return; try { const r = await rooms(); if (!stop) cb(r.counts, r.ms); } catch (e) { } if (!stop && every) timer = setTimeout(tick, every); };
+  tick(); return () => { stop = true; clearTimeout(timer); };
+}
+async function sockRpc(id, body) { const r = await socket.rpc(id, JSON.stringify(body || {})); return r && r.payload ? JSON.parse(r.payload) : {}; }
+// Ahead of a join, while the player looks at the list or types a name: sign in, open the socket (most of a join's wait
+// is its TCP, TLS and upgrade), and once a server is picked ask for its room, so Join only has to step inside.
+// A room asked for this way is used for 30 s; one nobody joins closes on its own, as an empty room always does.
+let prepared = null;
+export function prepare(sid) {
+  if (!client) return;
+  const go = ensureSession().then(() => openSocket());
+  go.catch(() => { }); // join() tries again and says what went wrong
+  if (!sid || (prepared && prepared.sid === sid && performance.now() - prepared.at < 20000)) return;
+  const P = { sid, at: performance.now(), r: null };
+  P.p = go.then(() => sockRpc('room_join', { sid }), () => rpcSafe('room_join', { sid }));
+  P.p.then(r => { P.r = r; }, () => { if (prepared === P) prepared = null; });
+  prepared = P;
+}
+// the room prepare() asked for: its answer, or (while the socket it went over stays open) the answer on its way
+function preparedRoom(sid, keepSocket) {
+  const P = prepared; prepared = null;
+  if (!P || P.sid !== sid || performance.now() - P.at > 30000) return null;
+  return P.r ? Promise.resolve(P.r) : keepSocket ? P.p.catch(() => rpcSafe('room_join', { sid })) : null;
+}
+// is a name free? { mine } it's already yours, { free }, or { taken, alt } with the name you'd join under instead
+// (join() picks a variation of a taken name, so the box can say which before you press Join). A hint: the rename
+// at Join is what really decides.
+export async function checkName(name) {
+  if (!NAME_RE.test(name || '')) return null;
+  const s = await ensureSession();
+  if (name === s.username) return { mine: true };
+  if (acct.loaded && !acct.guest && name.toLowerCase() !== acct.username.toLowerCase()) return { locked: acct.username }; // a saved account keeps its name
+  const alt = altName(name), r = await client.getUsers(s, [], [name, alt]), used = new Set((r.users || []).filter(u => u.id !== s.user_id).map(u => u.username));
+  if (!used.has(name)) return { free: true };
+  if (used.has(alt)) return { taken: true, alt: null };
+  nextAlt = { name, alt }; return { taken: true, alt };
+}
+const altName = n => `${n.slice(0, 11)}_${Math.floor(100 + Math.random() * 900)}`;
+let nextAlt = null; // the variation checkName offered, so Join uses the one the box showed
 export async function ping(sid) {
   const t0 = performance.now();
   try { const r = await rpc('time'); NET.offset = r.t - Date.now(); } catch (e) { return null; }
@@ -183,26 +234,33 @@ export function serverName(id) { const s = SERVERS.find(s => s.id === id); retur
 // ---------------------------------------------------------------- joining a room
 let welcomed = null;
 function dropSocket() { // close ours on purpose: no "connection lost", no rejoin
+  opening = null;
   if (!socket) return;
   const old = socket; socket = null; NET.connected = false; old.ondisconnect = () => { };
+  try { old.adapter.onError = () => { }; } catch (e) { } // a late error on it: nakama-js would close it again, and throw
   try { old.disconnect(false); } catch (e) { }
 }
-async function openSocket() {
-  if (socket && NET.connected) return socket;
-  const s = await ensureSession();
-  const sk = socket = client.createSocket(!!cfg.ssl, false);
-  sk.onmatchdata = onData;
-  sk.ondisconnect = () => { // a socket we replaced closes late: it mustn't take the new one down with it
-    if (socket !== sk) return;
-    const was = NET.connected; NET.connected = false; socket = null; if (was) { emit('connection', false); if (joinedSid) rejoin(joinedSid); }
-  };
-  await withTimeout(sk.connect(s, true), 10000, 'connection timed out');
-  if (socket !== sk) throw new Error('connection replaced');
-  NET.connected = true;
-  return sk;
+let opening = null, socketUser = ''; // the socket being opened, and the name it carries (from the session it opened with)
+function openSocket() {
+  if (socket && NET.connected) return Promise.resolve(socket);
+  if (opening) return opening;
+  const p = opening = (async () => {
+    const s = await ensureSession();
+    const sk = socket = client.createSocket(!!cfg.ssl, false); socketUser = s.username;
+    sk.onmatchdata = onData;
+    sk.ondisconnect = () => { // a socket we replaced closes late: it mustn't take the new one down with it
+      if (socket !== sk) return;
+      const was = NET.connected; NET.connected = false; socket = null; if (was && joinedSid) { emit('connection', false); rejoin(joinedSid); }
+    };
+    await withTimeout(sk.connect(s, true), 10000, 'connection timed out');
+    if (socket !== sk) throw new Error('connection replaced');
+    NET.connected = true;
+    return sk;
+  })().finally(() => { if (opening === p) opening = null; });
+  return p;
 }
-async function enterRoom(sid, skin, state) {
-  const r = await rpcSafe('room_join', { sid });
+async function enterRoom(sid, skin, state, room) {
+  const r = await (room || rpcSafe('room_join', { sid }));
   NET.offset = r.t - Date.now();
   welcomed = null;
   matchId = r.match;
@@ -218,11 +276,14 @@ export async function join(sid, name, skin, state, again) {
     if (!SERVERS.some(s => s.id === sid)) return { ok: false, err: 'Unknown server.' };
     if (NET.server) await leave();
     if (!(await claimOnline())) await becomeTabGuest(); // another tab of this browser is online as this account
+    // the name box already found this name taken: go straight to the variation it offered
+    const offered = nextAlt && nextAlt.name === name ? nextAlt.alt : null; nextAlt = null;
     try {
-      await ACCOUNT.setName(name);
+      await ACCOUNT.setName(offered || name);
+      if (offered) name = offered;
     } catch (e) {
       // If the primary account name is taken, auto-assign a unique variation so the player can always join
-      const alt = `${name.slice(0, 11)}_${Math.floor(100 + Math.random() * 900)}`;
+      const alt = altName(name);
       try {
         await ACCOUNT.setName(alt);
         name = alt;
@@ -232,10 +293,13 @@ export async function join(sid, name, skin, state, again) {
         else throw e;
       }
     }
-    dropSocket(); // the socket carries the name: reconnect with it
+    // the socket carries the name it opened with (or is opening with): a new name needs a new socket
+    const keepSocket = !socket || socketUser === session.username;
+    const room = preparedRoom(sid, keepSocket) || rpcSafe('room_join', { sid }); room.catch(() => { }); // the room alongside the socket
+    if (!keepSocket) dropSocket();
     await openSocket();
     NET.players.clear(); NET.session = { sk: 0, sd: 0, streak: 0 };
-    wantSid = sid; NET.skin = skin || ''; await enterRoom(sid, skin, state);
+    wantSid = sid; NET.skin = skin || ''; await enterRoom(sid, skin, state, room);
     NET.server = sid; NET.name = name; NET.skin = skin || ''; NET.joinedAt = serverNow(); joinedSid = sid;
     HOME.open = true;
     lastSent = ''; sendState(state, skin);
