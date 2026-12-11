@@ -16,7 +16,7 @@ downloaded. Firebase Hosting serves the page and its code, and still holds every
 - The page (`PACKS`, at the top of `index.html`) starts the worker, tells it the manifest and the host, and has it
   stream the packs: `boot` while the loading screen is up (the map data first, so the game module waits on
   `window.PAO_DATA`), then `later` (what `loadLater` fetches after the loading screen). Each request is a range of up
-  to 6 MB, two at a time, every file checked against its hash and kept as soon as its bytes are in, so a download cut
+  to 6 MB, four at a time, every file checked against its hash and kept as soon as its bytes are in, so a download cut
   off part way carries on where it stopped next time. A file the game asks for before its pack has streamed in is
   fetched by itself (one range request); the other packs (`world`, `humans`, `sf`, `misc`) only ever download that
   way, file by file, as the game needs them.

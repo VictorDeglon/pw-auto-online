@@ -34,12 +34,12 @@ window.PACKS = (() => {
       console.info('[packs]', `${P.info.have} of ${P.info.files} files here; host ${P.info.host ? 'set' : 'none'};`, P.info.packs.map(p => `${p.n} ${(p.miss / 1048576).toFixed(1)} of ${(p.size / 1048576).toFixed(1)} MB to get`).join(', '));
     } catch (e) { console.warn('[packs] off this time:', e && e.message || e); }
   })();
-  P.install = async get => { // stream the packs fetched at this point ('boot': with the loading screen, 'later': after it), two requests at a time
+  P.install = async get => { // stream the packs fetched at this point ('boot': with the loading screen, 'later': after it), four requests at a time (a tunnel caps each connection: four measured twice as fast as two)
     if (!P.on || !P.info.host) return;
     const packs = P.info.packs.filter(p => p.get === get && p.miss > 0); if (!packs.length) return;
     P.busy++; const t0 = performance.now(), g0 = P.got; for (const p of packs) P.total += p.miss;
     const lane = async p => { for (;;) { let cur = 0; const r = await call({ t: 'step', pack: p.i }, 30e3, g => { P.got += g - cur; cur = g; }).catch(e => ({ done: true, err: e.message })); P.got += (r.bytes || cur) - cur; if (r.done) return r.err; } };
-    for (const p of packs) { const err = (await Promise.all([lane(p), lane(p)])).find(Boolean); if (err) console.warn('[packs]', p.n, err); }
+    for (const p of packs) { const err = (await Promise.all([lane(p), lane(p), lane(p), lane(p)])).find(Boolean); if (err) console.warn('[packs]', p.n, err); }
     P.busy--; console.info('[packs]', get, ((P.got - g0) / 1048576).toFixed(1), 'MB in', ((performance.now() - t0) / 1000).toFixed(1) + 's');
   };
   P.clean = () => P.on ? call({ t: 'clean' }, 60e3).catch(() => null) : null;
