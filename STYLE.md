@@ -41,34 +41,75 @@ Real Poway, at real scale, in sun-baked colour. Nothing toy-like, nothing plasti
   pear; `assets/nature/CREDITS.md`), grown in code where not (gums, peppers, pines, sycamores). Palms stand at their
   species' height.
 
-## UI (`src/ui/sunset.css`)
+## UI (`src/ui/sunset.css`, `src/ui/palette.js`, `src/ui/icons.js`)
 
-Golden hour over Poway, seen through smoked glass. The sunset art carries the drama; the interface is quiet, dark glass
-over it, and the western comes through in the type and a few motifs, not in leather and wood textures.
+Golden hour over Poway, seen through smoked glass. The sunset art and the town carry the drama; the interface is quiet,
+dark glass and warm type, and it gets out of the way while you play. The western comes through in the type and the
+horizon line, not in leather, wood, badges or emoji.
 
-- **Palette** (from the loading art's dusk):
-  - night `#1a1220` (plum-black glass), dusk `#3a2338` (raised surfaces)
-  - ember `#ff7a2e` (the sun's glare: the one accent), flare `#ffc46b` (highlights, what's selected)
-  - bone `#f5e9d3` (text and the logo's cream), dust `#b9a48c` (secondary text)
-  - meaning only: cash green `#9bd16e`, blood `#e5483b`, siren blue `#5b8cff`
+- **Palette: nine colours, and nothing else.** Every colour the interface draws (CSS, SVG, the canvas maps, toasts,
+  badges) is one of these, at full strength or with transparency:
+
+  | Name | Hex | Job |
+  |---|---|---|
+  | night | `#1a1220` | plum-black glass, scrims, shadows (the interface has no black) |
+  | dusk | `#3a2338` | raised surfaces, tracks, empty bars |
+  | bone | `#f5e9d3` | text, icons, hairlines (the interface has no white) |
+  | dust | `#b9a48c` | secondary text, places on the maps, what's off or locked |
+  | ember | `#ff7a2e` | the one accent: what you act on, what's yours, what's on |
+  | flare | `#ffc46b` | what's chosen or focused, highlights, the objective |
+  | cash | `#9bd16e` | money coming in, success; nothing else is green |
+  | blood | `#e5483b` | damage, danger, wanted, failure, errors |
+  | siren | `#5b8cff` | the police and nothing else |
+
+  Transparency steps in use: hairlines bone 12% and 22%, washes ember 10%, glass night 72–88%, scrims night 55–90%.
+  Achievement tiers are dust, bone, flare and ember (bronze, silver, gold, top). Radio stations, map places and
+  categories are told apart by name and icon, not by a colour each.
+- **Where colours live:** `src/ui/sunset.css` `:root` is the only place a UI colour is written as a value (each as
+  `--name` and `--name-rgb`). CSS uses `var(--name)` or `rgb(var(--name-rgb) / .5)`; JavaScript that draws (canvas,
+  SVG strings) uses `src/ui/palette.js`. `node tools/ui/palette-check.mjs` fails on any other colour in the interface.
+  The world's own colours (paint, buildings, skin, sky, textures) aren't interface and aren't checked.
 - **Type:**
   - **Mr Dafoe** (brush script) for the wordmark only: "Poway" over "AUTOMOBILE ONLINE"
   - **Barlow**, uppercase and widely tracked (about .3em), for the small captions the loading screen and the corners use;
     never as a label over every heading
-  - **Barlow Condensed** for everything you read: headings in sentence case, buttons, lists, the HUD
-  - **Anton** for numbers that must read at a glance (money, speed)
+  - **Barlow Condensed** for everything you read: headings in sentence case, buttons, lists, the HUD, the cheat sheet
+    (no monospace)
+  - **Anton** for numbers that must read at a glance (money, speed), with tabular figures
   - **Ultra** (slab poster) for WASTED and BUSTED only: the wanted-poster moment
+- **Icons** (`src/ui/icons.js`): one drawn line set on a 24 px grid, 1.75 px stroke, round caps and joins, in
+  `currentColor`, filled only for small dots. The same paths draw on the canvas maps (`Path2D`). No emoji and no
+  Unicode symbols as icons anywhere (no ★ ☠ 🔒 ⚡). Icons go where they help you scan (the maps, achievements, the
+  wanted level, locks); notes, buttons and menus are words.
 - **The horizon:** one ornament, a hairline running transparent to ember to flare to transparent, like the sun on the
-  sea. It tops each panel, marks the selected menu row and tab, and is the loading bar. Nothing else decorates.
-- **Panels:** smoked glass (night at about 72%, backdrop blur 16px), a bone hairline at 12%, 14 px corners, the horizon
+  sea. It tops each panel and note, marks the selected menu row and tab, and is the loading bar. Nothing else
+  decorates: no coloured side bars, no glows, no gradients on text.
+- **Panels:** smoked glass (night at about 80%, backdrop blur 10px), a bone hairline at 12%, 12 px corners, the horizon
   along the top. **Buttons:** menu entries are rows of type, not boxes; the primary action is a sunlit pill (flare to
-  ember) with dark text; secondary actions are hairline pills. **Tabs and segments:** quiet text, the selected one
-  underlined by the horizon. **Toggles and sliders:** thin, ember when on. **Long lists** (the car lot's hundreds of
-  cars): rows of type, the price in dust, the chosen row marked by an ember edge and a faint ember wash; filters as
-  chips with their counts, search and sort as hairline pills above, the chosen item's details between them and the
-  list.
-- **HUD:** smoked-glass slips with an ember edge for notes; a thin bone ring round the minimap; money in Anton with a
-  soft shadow, no outline; the street name in Barlow Condensed, the area in tracked caps.
+  ember) with night text; secondary actions are hairline pills. **Tabs and segments:** quiet text, the selected one
+  underlined by the horizon. **Toggles and sliders:** thin, ember when on. **Long lists:** rows of type, the price in
+  dust, the chosen row marked by a flare hairline and a faint ember wash; filters as chips with their counts.
+- **HUD: quiet until it matters.** On screen all the time: the minimap with its thin bone ring, money, the clock line.
+  Everything else shows when it changes or applies, then fades:
+  - the street name on a new street, for six seconds
+  - the wanted stars only while you're wanted
+  - the weapon when you switch, and while you carry a gun
+  - money changes as a short cash or blood delta beside the total
+  - no strip of key hints: the prompt for what's in front of you carries its key, and the full list is in Controls.
+    New players get the key strip for their first three visits, fading after twenty seconds.
+  - text straight on the scene, bone with a soft night shadow; never outlined, never in boxes except notes
+  - notes top left: night glass slips, the horizon on top in the note's tone (ember, cash, blood, siren); words only
+- **Motion and response:** pressing anything shows at once (under 80 ms); hover eases in 120 ms; panels open in
+  160 ms (fade and a 6 px rise) and close in 120 ms; ease-out, never a bounce, spin or overshoot. The one authored
+  moment is an achievement: the horizon draws across and the emblem fades up. The loading art's slow push stays.
+  Everything honours `prefers-reduced-motion`.
+- **The world holds still behind menus:** while the main menu, the pause card, the big map, the shop, the cheat sheet
+  or fast travel covers the view, the town keeps running but stops drawing (the last frame stays), so menus answer at
+  once and the glass blur costs nothing.
+- **Every input:** each screen works with mouse, keyboard, gamepad and touch. Focus is a 2 px flare ring, 3 px out.
+  Arrows or the D-pad / left stick move focus to the nearest control in that direction; Enter or A presses; Escape or B
+  goes back; Start pauses; LB / RB switch tabs. On touch screens targets are at least 44 px and nothing depends on
+  hover.
 - **Cursors:** a slim bone arrow, and a small ember spur rowel over anything you can click.
 - **The wordmark:** the brush-script "Poway" over tracked "AUTOMOBILE ONLINE" replaces the licence plate on the loading
   screen, the menu and the pause card. `assets/brand/logo.png` and `assets/brand/favicon.png` stay for the tab and
@@ -77,8 +118,6 @@ over it, and the western comes through in the type and a few motifs, not in leat
   palms, the pier and the mountains. The wordmark top left, "SUN. DUST. OPPORTUNITY." top right, the tip, the status and
   the horizon-line progress bar bottom left, "POWAY, CA" and the version bottom right. The art drifts in slowly (a
   Ken Burns push); the menu reuses it, darkened on the left.
-- **Motion:** one slow push on the loading art, panels fading up when they open, the bar's glowing head. Everything
-  honours `prefers-reduced-motion`.
 
 ## World rules
 
