@@ -80,336 +80,327 @@ window.PAO_DATA = PACKS.ready.then(() => {
 <style>
 /* Layout: full-bleed 3D view; HUD pinned to the corners like a dashboard. One deliberate dark look. */
 :root{
-  --ink:#0a1020; --ink-2:#141c30; --paper:#f4f1ea; --dim:#9aa3b8;
-  --gold:#ff7a2f; --sage:#8fd3c8; --blood:#e0313b; --cash:#7cd36b; --deputy:#3d7a4c; --siren-b:#3b7bff;
-  --plate-red:#c8102e; --plate-blue:#13306b;
   --display:'Anton', Impact, 'Arial Narrow Bold', sans-serif;
   --ui:'Barlow Condensed', 'Arial Narrow', 'Roboto Condensed', sans-serif;
   --script:'Yellowtail', 'Brush Script MT', cursive;
   color-scheme:dark;
 }
 [hidden]{display:none!important}
-html,body{height:100%;margin:0;overflow:hidden;background:var(--ink);color:var(--paper);font-family:var(--ui)}
+html,body{height:100%;margin:0;overflow:hidden;background:var(--night);color:var(--bone);font-family:var(--ui)}
 #view{position:fixed;inset:0}
 #view canvas{display:block;width:100%;height:100%}
-.hud{position:fixed;pointer-events:none;z-index:5;text-shadow:0 2px 0 rgba(0,0,0,.7),0 0 6px rgba(0,0,0,.6)}
+.hud{position:fixed;pointer-events:none;z-index:5;text-shadow:0 2px 0 rgb(var(--night-rgb) / .7),0 0 6px rgb(var(--night-rgb) / .6)}
 #topright{top:calc(14px + env(safe-area-inset-top,0px));right:18px;text-align:right;display:flex;flex-direction:column;align-items:flex-end;gap:2px}
-#clock{font:600 20px/1 var(--ui);letter-spacing:.04em;color:var(--paper)}
+#clock{font:600 20px/1 var(--ui);letter-spacing:.04em;color:var(--bone)}
 #weapon{font:700 22px/1 var(--ui);letter-spacing:.06em}
-#money{font:400 38px/1 var(--display);color:var(--cash);letter-spacing:.02em;-webkit-text-stroke:1.5px #0b2a0b;paint-order:stroke fill}
-#stars{font-size:30px;letter-spacing:2px;line-height:1;height:32px}
-#stars span{color:rgba(255,255,255,.18);-webkit-text-stroke:1px rgba(0,0,0,.6)}
-#stars span.on{color:var(--paper)}
+#money{font:400 38px/1 var(--display);color:var(--bone);letter-spacing:.02em;font-variant-numeric:tabular-nums}
+#stars{display:flex;gap:3px;font-size:26px;line-height:1;height:28px}
+#stars span{display:inline-flex;color:rgb(var(--bone-rgb) / .25);filter:drop-shadow(0 1px 2px rgb(var(--night-rgb) / .7))}
+#stars span.on{color:var(--bone)} #stars span.on .ic{fill:currentColor}
 #stars.blink span.on{animation:blink .5s steps(2) infinite}
-@keyframes blink{50%{color:rgba(255,255,255,.25)}}
-#rep{font:600 15px/1 var(--ui);letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
-#radio{margin:0 0 10px;font:600 15px/1.3 var(--ui);color:var(--gold);letter-spacing:.06em;text-transform:uppercase}
+@keyframes blink{50%{color:rgb(var(--bone-rgb) / .25)}}
+#rep{font:600 15px/1 var(--ui);letter-spacing:.08em;text-transform:uppercase;color:var(--dust)}
+#radio{margin:0 0 10px;font:600 15px/1.3 var(--ui);color:var(--ember);letter-spacing:.06em;text-transform:uppercase}
 #radio.tune{animation:tuneIn .5s ease-out} @keyframes tuneIn{0%{opacity:0;filter:blur(4px);transform:translateX(12px)}40%{opacity:1;filter:blur(0)}}
-#radio small{display:block;color:var(--paper);text-transform:none;letter-spacing:.02em;font-weight:500}
+#radio small{display:block;color:var(--bone);text-transform:none;letter-spacing:.02em;font-weight:500}
 #mapwrap{left:20px;bottom:calc(20px + env(safe-area-inset-bottom,0px));width:210px}
-#minimap{width:210px;height:210px;border-radius:50%;border:3px solid rgba(0,0,0,.7);box-shadow:0 0 0 2px rgba(255,255,255,.12);display:block}
+#minimap{width:210px;height:210px;border-radius:50%;border:3px solid rgb(var(--night-rgb) / .7);box-shadow:0 0 0 2px rgb(var(--bone-rgb) / .12);display:block}
 #bars{display:flex;gap:4px;margin-top:8px}
-#hp{height:9px;flex:1;background:rgba(0,0,0,.6);border:1px solid rgba(0,0,0,.8)}
-#hpf{height:100%;width:100%;background:var(--cash);transition:width .2s}
+#hp{height:9px;flex:1;background:rgb(var(--night-rgb) / .6);border:1px solid rgb(var(--night-rgb) / .8)}
+#hpf{height:100%;width:100%;background:var(--cash);transform-origin:left;transition:transform .2s var(--ease)}
 #street{right:20px;bottom:calc(22px + env(safe-area-inset-bottom,0px));text-align:right}
 /* corner blocks scale down together on smaller windows (--hs, set from the window size), so the right column, the
    radio and street at the bottom right, the notes and the minimap never run into each other; the job, waypoint and
    mission lines are part of the right column, under the stars, instead of fixed offsets that the column ran over */
 #topright,#mapwrap,#street,#feed,#helpline{zoom:var(--hs,1)}
 #topright>#job,#topright>#wpinfo,#topright>#mstat{position:static;margin-top:8px}
-#street b{display:block;font:400 30px/1.05 var(--display);letter-spacing:.02em;color:var(--paper)}
-#street i{display:block;font:600 17px/1.2 var(--ui);font-style:normal;color:var(--gold);letter-spacing:.06em;text-transform:uppercase}
+#street b{display:block;font:400 30px/1.05 var(--display);letter-spacing:.02em;color:var(--bone)}
+#street i{display:block;font:600 17px/1.2 var(--ui);font-style:normal;color:var(--ember);letter-spacing:.06em;text-transform:uppercase}
 /* the dash, in a vehicle: speed at a glance (Anton), the elevation beside it */
 #dash{display:flex;align-items:baseline;justify-content:flex-end;gap:5px;margin-bottom:6px}
 #dash[hidden]{display:none}
-#dmph{font:400 46px/1 var(--display);color:var(--paper);-webkit-text-stroke:1.5px var(--ink);paint-order:stroke fill;font-variant-numeric:tabular-nums;min-width:2.1ch;text-align:right}
-#dash small{font:700 16px/1 var(--ui);color:var(--sun);letter-spacing:.1em;text-transform:uppercase}
-#dash em{font:600 15px/1 var(--ui);font-style:normal;color:var(--dim);letter-spacing:.06em;text-transform:uppercase;margin-left:12px;padding-left:12px;border-left:1px solid rgba(243,230,204,.25)}
+#dmph{font:400 46px/1 var(--display);color:var(--bone);-webkit-text-stroke:1.5px var(--night);paint-order:stroke fill;font-variant-numeric:tabular-nums;min-width:2.1ch;text-align:right}
+#dash small{font:700 16px/1 var(--ui);color:var(--flare);letter-spacing:.1em;text-transform:uppercase}
+#dash em{font:600 15px/1 var(--ui);font-style:normal;color:var(--dust);letter-spacing:.06em;text-transform:uppercase;margin-left:12px;padding-left:12px;border-left:1px solid rgb(var(--bone-rgb) / .25)}
 #feed{top:calc(16px + env(safe-area-inset-top,0px));left:18px;width:min(380px,80vw);display:flex;flex-direction:column;gap:6px}
-.note{background:rgba(14,16,19,.82);border-left:4px solid var(--gold);padding:8px 12px;font:600 17px/1.25 var(--ui);letter-spacing:.02em;text-shadow:none;animation:slide .25s ease-out}
-.note.red{border-color:var(--blood)} .note.green{border-color:var(--cash)} .note.blue{border-color:var(--siren-b)} .note.news{border-color:var(--paper);font-weight:500}
-.note.news b{color:var(--gold);letter-spacing:.08em}
-@keyframes slide{from{transform:translateX(-20px);opacity:0}}
+.note{padding:8px 12px;font:600 17px/1.25 var(--ui);letter-spacing:.02em;text-shadow:none} .note.news{font-weight:500}
+.note.news b{color:var(--ember);letter-spacing:.08em}
 #big{inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
-#big h1{margin:0;font:400 clamp(56px,12vw,140px)/1 var(--display);letter-spacing:.03em;-webkit-text-stroke:3px #000;paint-order:stroke fill}
+#big h1{margin:0;font:400 clamp(56px,12vw,140px)/1 var(--display);letter-spacing:.03em;-webkit-text-stroke:3px var(--night);paint-order:stroke fill}
 #big p{margin:0;font:700 22px/1 var(--ui);letter-spacing:.1em;text-transform:uppercase}
-#big.wasted h1{color:var(--blood)} #big.busted h1{color:var(--siren-b)} #big.pass h1{color:var(--gold)}
-#vignette{inset:0;box-shadow:inset 0 0 160px 40px rgba(200,20,20,0);transition:box-shadow .25s}
+#big.wasted h1{color:var(--blood)} #big.busted h1{color:var(--siren)} #big.pass h1{color:var(--ember)}
+#vignette{inset:0;box-shadow:inset 0 0 160px 40px rgb(var(--blood-rgb) / 0);transition:box-shadow .25s}
 #cross{left:50%;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px}
-#cross::before,#cross::after{content:"";position:absolute;background:var(--paper);box-shadow:0 0 2px #000}
+#cross::before,#cross::after{content:"";position:absolute;background:var(--bone);box-shadow:0 0 2px var(--night)}
 #cross::before{left:10px;top:3px;width:2px;height:16px} #cross::after{top:10px;left:3px;height:2px;width:16px}
 #cross.hot::before,#cross.hot::after{background:var(--blood)}
-#cross.hit{animation:hitp .18s ease-out} #cross.hit::before,#cross.hit::after{background:#fff;box-shadow:0 0 6px #fff} #cross.head::before,#cross.head::after{background:#ffd23f}
-@keyframes hitp{from{transform:scale(1.6) rotate(45deg)}to{transform:scale(1) rotate(0)}}
-#scope{inset:0;background:radial-gradient(circle at 50% 50%,transparent 0 31vmin,rgba(0,0,0,.92) 31.4vmin);pointer-events:none}
-#scope::before{content:"";position:absolute;left:50%;top:50%;width:62vmin;height:62vmin;transform:translate(-50%,-50%);border-radius:50%;box-shadow:inset 0 0 40px rgba(0,0,0,.6);background:linear-gradient(transparent calc(50% - .5px),rgba(0,0,0,.85) calc(50% - .5px) calc(50% + .5px),transparent 0),linear-gradient(90deg,transparent calc(50% - .5px),rgba(0,0,0,.85) calc(50% - .5px) calc(50% + .5px),transparent 0)}
+#cross.hit{animation:hitp .18s ease-out} #cross.hit::before,#cross.hit::after{background:var(--bone);box-shadow:0 0 6px var(--bone)} #cross.head::before,#cross.head::after{background:var(--flare)}
+@keyframes hitp{from{transform:scale(1.4)}}
+#scope{inset:0;background:radial-gradient(circle at 50% 50%,transparent 0 31vmin,rgb(var(--night-rgb) / .92) 31.4vmin);pointer-events:none}
+#scope::before{content:"";position:absolute;left:50%;top:50%;width:62vmin;height:62vmin;transform:translate(-50%,-50%);border-radius:50%;box-shadow:inset 0 0 40px rgb(var(--night-rgb) / .6);background:linear-gradient(transparent calc(50% - .5px),rgb(var(--night-rgb) / .85) calc(50% - .5px) calc(50% + .5px),transparent 0),linear-gradient(90deg,transparent calc(50% - .5px),rgb(var(--night-rgb) / .85) calc(50% - .5px) calc(50% + .5px),transparent 0)}
 body.scoped #cross{opacity:.5}
 #job{top:calc(150px + env(safe-area-inset-top,0px));right:18px;text-align:right;font:600 18px/1.3 var(--ui)}
-#wpinfo{top:calc(215px + env(safe-area-inset-top,0px));right:18px;text-align:right;font:600 18px/1.3 var(--ui);color:#c9a0ff}
-#wpinfo b{color:#e0c8ff;font:400 26px/1 var(--display);display:block}
-#job b{color:var(--gold);font:400 26px/1 var(--display);display:block}
+#wpinfo{top:calc(215px + env(safe-area-inset-top,0px));right:18px;text-align:right;font:600 18px/1.3 var(--ui);color:var(--flare)}
+#wpinfo b{color:var(--bone);font:400 26px/1 var(--display);display:block}
+#job b{color:var(--ember);font:400 26px/1 var(--display);display:block}
 #bubbles{inset:0;overflow:hidden}
-.bub{position:absolute;transform:translate(-50%,-100%);background:var(--paper);color:var(--ink);padding:4px 9px;border-radius:3px;font:700 15px/1.15 var(--ui);white-space:nowrap;text-shadow:none;box-shadow:0 2px 0 rgba(0,0,0,.4)}
-.bub.mad{background:var(--blood);color:#fff} .bub.cop{background:var(--deputy);color:#fff}
-.bub::after{content:"";position:absolute;left:50%;bottom:-6px;margin-left:-6px;border:6px solid transparent;border-bottom:0;border-top-color:var(--paper)}
-.bub.mad::after{border-top-color:var(--blood)} .bub.cop::after{border-top-color:var(--deputy)}
-#helpline{left:244px;bottom:calc(20px + env(safe-area-inset-bottom,0px));font:600 14px/1.4 var(--ui);color:var(--dim);letter-spacing:.04em;max-width:40vw}
-#helpline kbd{font:700 13px var(--ui);color:var(--paper);background:rgba(0,0,0,.5);padding:0 5px;border-radius:2px}
-#bigmap{position:fixed;inset:0;z-index:20;background:#11161a;display:none;cursor:crosshair}
+.bub{position:absolute;transform:translate(-50%,-100%);background:var(--bone);color:var(--night);padding:4px 9px;border-radius:3px;font:700 15px/1.15 var(--ui);white-space:nowrap;text-shadow:none;box-shadow:0 2px 0 rgb(var(--night-rgb) / .4)}
+.bub.mad{background:var(--blood);color:var(--bone)} .bub.cop{background:var(--siren);color:var(--bone)}
+.bub::after{content:"";position:absolute;left:50%;bottom:-6px;margin-left:-6px;border:6px solid transparent;border-bottom:0;border-top-color:var(--bone)}
+.bub.mad::after{border-top-color:var(--blood)} .bub.cop::after{border-top-color:var(--siren)}
+#helpline{left:244px;bottom:calc(20px + env(safe-area-inset-bottom,0px));font:600 14px/1.4 var(--ui);color:var(--dust);letter-spacing:.04em;max-width:40vw}
+#helpline kbd{font:700 13px var(--ui);color:var(--bone);background:rgb(var(--night-rgb) / .5);padding:0 5px;border-radius:2px}
+#bigmap{position:fixed;inset:0;z-index:20;background:var(--night);display:none;cursor:crosshair}
 #bigmap.show{display:block;animation:mapIn .25s ease-out}
 @keyframes mapIn{from{transform:scale(1.03)}}
 /* ---- polish: HUD motion */
-#money.pop{animation:mpop .45s cubic-bezier(.2,1.6,.4,1)} #money.pop.down{animation:mdown .45s ease-out}
-@keyframes mpop{40%{transform:scale(1.18);filter:brightness(1.4)}} @keyframes mdown{30%{transform:translateX(-6px);color:var(--blood)}60%{transform:translateX(4px)}}
-.mdelta{font:400 26px/1 var(--display);letter-spacing:.02em;-webkit-text-stroke:1px #000;paint-order:stroke fill;animation:mfly 1.4s ease-out forwards;color:var(--cash)} .mdelta.neg{color:var(--blood)}
-@keyframes mfly{0%{opacity:0;transform:translateY(-8px) scale(.8)}15%{opacity:1;transform:none}70%{opacity:1}100%{opacity:0;transform:translateY(14px)}}
-#stars span.flare{animation:sflare .7s cubic-bezier(.2,1.5,.4,1)} @keyframes sflare{0%{transform:scale(2.4) rotate(-30deg);color:#fff;text-shadow:0 0 18px #fff,0 0 30px var(--siren-b)}100%{transform:none}}
-#stars span{display:inline-block}
-#hp{position:relative;overflow:hidden} #hplag{position:absolute;inset:0 auto 0 0;background:#fff;transition:width .45s .35s ease-in;width:100%} #hpf{position:relative}
-#hp.hurt{animation:hurt .35s ease-out} @keyframes hurt{30%{box-shadow:0 0 0 2px var(--blood),0 0 14px var(--blood)}}
-.note{animation:noteIn .4s cubic-bezier(.2,1.3,.4,1)} .note.out{animation:noteOut .3s ease-in forwards}
-@keyframes noteIn{from{transform:translateX(-30px) scale(.96);opacity:0}} @keyframes noteOut{to{transform:translateX(-20px);opacity:0}}
-#big:not([hidden]) h1{animation:bigSlam .55s cubic-bezier(.2,1.3,.3,1) both} #big:not([hidden]) p{animation:bigSub .6s .25s ease-out both}
-@keyframes bigSlam{0%{transform:scale(1.9);opacity:0;filter:blur(10px)}60%{transform:scale(.97);filter:blur(0)}} @keyframes bigSub{from{opacity:0;letter-spacing:.5em}}
-.bub{animation:bubIn .25s cubic-bezier(.2,1.6,.4,1)} @keyframes bubIn{from{transform:translate(-50%,-80%) scale(.5);opacity:0}}
-#weapon.swap{animation:wswap .3s ease-out} @keyframes wswap{from{transform:translateY(-10px);opacity:0}}
-.mbtn{position:relative;overflow:hidden} .mbtn::after{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 35%,rgba(255,255,255,.18) 50%,transparent 65%);transform:translateX(-120%);transition:transform .5s;pointer-events:none} .mbtn:hover::after{transform:translateX(120%)}
+.mdelta{font:400 24px/1 var(--display);letter-spacing:.02em;font-variant-numeric:tabular-nums;animation:mfly 1.4s var(--ease) forwards;color:var(--cash)} .mdelta.neg{color:var(--blood)}
+@keyframes mfly{0%{opacity:0;transform:translateY(-4px)}12%{opacity:1;transform:none}70%{opacity:1}100%{opacity:0}}
+#stars span.flare{animation:sflare var(--t-open) var(--ease)} @keyframes sflare{from{opacity:0;transform:scale(1.3)}}
+#hp{position:relative;overflow:hidden} #hplag{position:absolute;inset:0;background:var(--bone);transform-origin:left;transition:transform .45s .35s ease-in} #hpf{position:relative}
+#hp.hurt{animation:hurt 320ms var(--ease)} @keyframes hurt{30%{background:rgb(var(--blood-rgb) / .7)}}
+.note{animation:noteIn var(--t-open) var(--ease)} .note.out{animation:noteOut var(--t-close) ease-in forwards}
+@keyframes noteIn{from{transform:translateY(-6px);opacity:0}} @keyframes noteOut{to{opacity:0}}
+#big:not([hidden]) h1{animation:bigIn 420ms var(--ease) both} #big:not([hidden]) p{animation:bigSub 420ms 180ms var(--ease) both}
+@keyframes bigIn{from{transform:scale(1.06);opacity:0}} @keyframes bigSub{from{opacity:0;transform:translateY(4px)}}
+.bub{animation:bubIn var(--t-open) var(--ease)} @keyframes bubIn{from{transform:translate(-50%,-90%);opacity:0}}
+#weapon.swap{animation:wswap var(--t-open) var(--ease)} @keyframes wswap{from{transform:translateY(-4px);opacity:0}}
+.mbtn{position:relative;overflow:hidden} .mbtn::after{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 35%,rgb(var(--bone-rgb) / .18) 50%,transparent 65%);transform:translateX(-120%);transition:transform .5s;pointer-events:none} .mbtn:hover::after{transform:translateX(120%)}
 /* fast travel */
-#travel{position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;background:rgba(6,9,16,.74);backdrop-filter:blur(3px);animation:shopin .2s ease-out}
+#travel{position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;background:var(--scrim);animation:shopin .2s ease-out}
 #travel[hidden]{display:none}
 /* radial wheels (src/ui/wheel.js) */
-.wheel{position:fixed;inset:0;z-index:45;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 50%,rgba(6,9,16,.35),rgba(6,9,16,.72));pointer-events:none;opacity:0;transition:opacity .12s}
+.wheel{position:fixed;inset:0;z-index:45;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 50%,rgb(var(--night-rgb) / .35),rgb(var(--night-rgb) / .72));pointer-events:none;opacity:0;transition:opacity .12s}
 .wheel.in{opacity:1;pointer-events:auto}.wheel[hidden]{display:none}
-.wheel svg{overflow:visible;filter:drop-shadow(0 12px 30px rgba(0,0,0,.55));transform:scale(.92);transition:transform .16s cubic-bezier(.2,.9,.3,1.3);pointer-events:auto}.wheel.in svg{transform:none}
+.wheel svg{overflow:visible;filter:drop-shadow(0 12px 30px rgb(var(--night-rgb) / .55));transform:scale(.92);transition:transform var(--t-open) var(--ease);pointer-events:auto}.wheel.in svg{transform:none}
 .wseg{cursor:pointer;pointer-events:auto}
-.wseg path{fill:rgba(14,21,40,.82);stroke:rgba(255,255,255,.08);stroke-width:1.5;transition:fill .1s}
-.wseg .wicon{fill:#e9e4d6;color:#e9e4d6}.wseg.off .wicon{opacity:.25}.wseg.off path{fill:rgba(14,21,40,.6)}
-.wseg.sel path{fill:color-mix(in srgb,var(--c) 70%,#0e1528);stroke:var(--c);stroke-width:3}.wseg.sel .wicon{fill:#0e1013;color:#0e1013}
-.wcount{fill:#e9e4d6;font:700 13px var(--ui);text-anchor:middle}.wseg.sel .wcount{fill:#0e1013}
-.wshort{fill:#cfd6e2;font:600 11px var(--ui);text-anchor:middle;letter-spacing:.04em;text-transform:uppercase}.wseg.sel .wshort{fill:#0e1013}
-.wtitle{position:absolute;top:calc(50% - 262px);font:400 30px/1 var(--display);letter-spacing:.08em;text-transform:uppercase;color:var(--gold)}
-.wcenter{position:absolute;width:150px;text-align:center;display:flex;flex-direction:column;gap:4px}.wcenter b{font:400 22px/1.05 var(--display);letter-spacing:.04em;color:#fff}.wcenter small{font:600 13px/1.2 var(--ui);color:var(--dim)}
-.whelp{position:absolute;top:calc(50% - 222px);font:600 13px var(--ui);color:var(--dim)}
+.wseg path{fill:rgb(var(--night-rgb) / .82);stroke:rgb(var(--bone-rgb) / .08);stroke-width:1.5;transition:fill .1s}
+.wseg .wicon{fill:var(--bone);color:var(--bone)}.wseg.off .wicon{opacity:.25}.wseg.off path{fill:rgb(var(--night-rgb) / .6)}
+.wseg.sel path{fill:color-mix(in srgb,var(--ember) 70%,var(--night));stroke:var(--ember);stroke-width:3}.wseg.sel .wicon{fill:var(--night);color:var(--night)}
+.wcount{fill:var(--bone);font:700 13px var(--ui);text-anchor:middle}.wseg.sel .wcount{fill:var(--night)}
+.wshort{fill:var(--bone);font:600 11px var(--ui);text-anchor:middle;letter-spacing:.04em;text-transform:uppercase}.wseg.sel .wshort{fill:var(--night)}
+.wtitle{position:absolute;top:calc(50% - 262px);font:400 30px/1 var(--display);letter-spacing:.08em;text-transform:uppercase;color:var(--ember)}
+.wcenter{position:absolute;width:150px;text-align:center;display:flex;flex-direction:column;gap:4px}.wcenter b{font:400 22px/1.05 var(--display);letter-spacing:.04em;color:var(--bone)}.wcenter small{font:600 13px/1.2 var(--ui);color:var(--dust)}
+.whelp{position:absolute;top:calc(50% - 222px);font:600 13px var(--ui);color:var(--dust)}
 /* cheat sheet (src/ui/cheats.js) */
-#cheatsheet{position:fixed;inset:0;z-index:46;display:flex;align-items:center;justify-content:center;background:rgba(6,9,16,.78);backdrop-filter:blur(3px)}#cheatsheet[hidden]{display:none}
-#cheatsheet .cs{position:relative;width:min(720px,94vw);max-height:86vh;overflow:auto;background:#0b111f;border-top:4px solid #ff4fd8;padding:18px 20px;box-shadow:0 30px 80px rgba(0,0,0,.6)}
-#cheatsheet h3{margin:0;font:400 32px/1 var(--display);letter-spacing:.06em;text-transform:uppercase;color:#ff4fd8}#cheatsheet p{color:var(--dim);font:500 14px/1.3 var(--ui);margin:6px 0 12px}
-#cheatsheet .cx{position:absolute;top:10px;right:10px;width:34px;height:34px;border:0;background:rgba(255,255,255,.06);color:#fff;font:400 24px/1 var(--ui);cursor:pointer}
-#cheatsheet .cr{display:grid;grid-template-columns:1fr auto auto auto;gap:10px;align-items:center;padding:7px 4px;border-bottom:1px solid rgba(255,255,255,.06)}
-#cheatsheet .cr b{display:block;font:700 15px var(--ui);color:#fff}#cheatsheet .cr small{font:500 12px/1.25 var(--ui);color:var(--dim)}
-#cheatsheet code{font:600 15px ui-monospace,Menlo,monospace;color:#7dff6a;background:rgba(125,255,106,.07);padding:4px 8px;user-select:all}
-#cheatsheet .cr button{border:0;background:#ff4fd8;color:#0b111f;font:700 12px var(--ui);padding:6px 10px;cursor:pointer;min-width:62px}
-#cheatsheet .cr button.cp{background:rgba(255,255,255,.08);color:#e9e4d6;min-width:0}
-#cheatsheet .cr button.sw{background:#1a2238;color:var(--dim);border:1px solid #2b3550}#cheatsheet .cr button.sw.on{background:#7dff6a;color:#0b111f;border-color:#7dff6a}
-#cheatsheet .cr button.run{background:#ffb020}#cheatsheet .cr button[disabled]{opacity:.35;cursor:default}
+#cheatsheet{position:fixed;inset:0;z-index:46;display:flex;align-items:center;justify-content:center;background:var(--scrim)}#cheatsheet[hidden]{display:none}
+#cheatsheet .cs{position:relative;width:min(720px,94vw);max-height:86vh;overflow:auto;padding:18px 20px;box-shadow:0 30px 80px rgb(var(--night-rgb) / .6)}
+#cheatsheet h3{margin:0;font:400 32px/1 var(--display);letter-spacing:.06em;text-transform:uppercase;color:var(--ember)}#cheatsheet p{color:var(--dust);font:500 14px/1.3 var(--ui);margin:6px 0 12px}
+#cheatsheet .cx{position:absolute;top:12px;right:12px;width:36px;height:36px;border:0;border-radius:50%;background:rgb(var(--bone-rgb) / .06);color:var(--bone);font:400 24px/1 var(--ui);cursor:pointer}
+#cheatsheet .cr{display:grid;grid-template-columns:1fr auto auto auto;gap:10px;align-items:center;padding:7px 4px;border-bottom:1px solid rgb(var(--bone-rgb) / .06)}
+#cheatsheet .cr b{display:block;font:700 15px var(--ui);color:var(--bone)}#cheatsheet .cr small{font:500 12px/1.25 var(--ui);color:var(--dust)}
+#cheatsheet code{font:600 16px/1 var(--ui);letter-spacing:.04em;color:var(--flare);background:rgb(var(--flare-rgb) / .08);border-radius:6px;padding:5px 9px;user-select:all}
+#cheatsheet .cr button{border:0;border-radius:999px;background:var(--ember);color:var(--night);font:600 14px/1 var(--ui);padding:8px 12px;min-height:32px;cursor:pointer;min-width:62px}
+#cheatsheet .cr button.cp{background:rgb(var(--bone-rgb) / .08);color:var(--bone);min-width:0}
+#cheatsheet .cr button.sw{background:var(--night);color:var(--dust);border:1px solid var(--dusk)}#cheatsheet .cr button.sw.on{background:var(--ember);color:var(--night);border-color:var(--ember)}
+#cheatsheet .cr button.run{background:var(--flare)}#cheatsheet .cr button[disabled]{opacity:.35;cursor:default}
 @media (max-width:560px){#cheatsheet .cr{grid-template-columns:1fr auto auto}#cheatsheet .cr code{grid-column:1/-1}}
 
-#travel .tv{position:relative} #travel button.tvx{position:absolute;top:10px;right:10px;width:36px;height:36px;margin:0;padding:0;justify-content:center;font:400 26px/1 var(--ui);background:rgba(255,255,255,.06);border:0;animation:none} #travel button.tvx:hover{background:rgba(255,80,80,.3)}
+#travel .tv{position:relative} #travel button.tvx{position:absolute;top:10px;right:10px;width:36px;height:36px;margin:0;padding:0;justify-content:center;font:400 26px/1 var(--ui);background:rgb(var(--bone-rgb) / .06);border:0;animation:none} #travel button.tvx:hover{background:rgb(var(--blood-rgb) / .3)}
 #travel button.locked{opacity:.45;filter:grayscale(1)}
-#travel .tv{width:min(560px,92vw);max-height:86vh;overflow:auto;background:#0e1528;border-top:4px solid var(--gold);box-shadow:0 30px 80px rgba(0,0,0,.6);padding:18px 20px;animation:shoprise .28s cubic-bezier(.2,.9,.3,1.2)}
-#travel h3{margin:0 0 4px;font:400 34px/1 var(--display);letter-spacing:.05em;text-transform:uppercase} #travel .sub{color:var(--dim);font:500 15px/1.3 var(--ui);margin-bottom:12px}
-#travel button{display:flex;align-items:center;gap:12px;width:100%;text-align:left;margin:4px 0;padding:10px 12px;background:rgba(255,255,255,.03);color:var(--paper);border:0;border-left:3px solid transparent;font:600 18px/1.2 var(--ui);cursor:pointer;transition:background .15s,border-color .15s,transform .15s;animation:tvIn .35s both}
-#travel button:hover{background:rgba(255,122,47,.12);border-left-color:var(--gold);transform:translateX(4px)}
-#travel button kbd{min-width:26px;text-align:center;padding:4px 6px;background:#1b2440;border-radius:3px;font:700 14px/1 var(--ui);color:var(--gold)} #travel button small{margin-left:auto;color:var(--dim);font:600 13px/1 var(--ui);letter-spacing:.08em;text-transform:uppercase}
-@keyframes tvIn{from{opacity:0;transform:translateX(-12px)}}
-#travel .foot{color:var(--dim);font:600 13px/1 var(--ui);letter-spacing:.1em;text-transform:uppercase;margin-top:10px}
+#travel .tv{width:min(560px,92vw);max-height:86vh;overflow:auto;background:var(--night);border-top:4px solid var(--ember);box-shadow:0 30px 80px rgb(var(--night-rgb) / .6);padding:18px 20px;animation:shoprise .28s var(--ease)}
+#travel h3{margin:0 0 4px;font:600 30px/1.05 var(--ui)} #travel .sub{color:var(--dust);font:500 15px/1.3 var(--ui);margin-bottom:12px}
+#travel button{display:flex;align-items:center;gap:12px;width:100%;text-align:left;margin:4px 0;padding:10px 12px;min-height:44px;background:none;color:var(--bone);border:0;border-radius:8px;font:600 18px/1.2 var(--ui);cursor:pointer;transition:background var(--t-hover) var(--ease),box-shadow var(--t-hover) var(--ease);animation:tvIn var(--t-open) var(--ease) both}
+#travel button:hover,#travel button:focus-visible{background:var(--wash);box-shadow:inset 0 -1px 0 var(--flare)}
+#travel button kbd{min-width:26px;text-align:center;padding:4px 6px;background:rgb(var(--night-rgb) / .6);border-radius:6px;font:600 14px/1 var(--ui);color:var(--flare)} #travel button small{margin-left:auto;color:var(--dust);font:500 14px/1 var(--ui)}
+@keyframes tvIn{from{opacity:0}}
+#travel .foot{color:var(--dust);font:500 14px/1.3 var(--ui);margin-top:12px}
 
-#maphere{position:absolute;left:50%;transform:translateX(-50%);top:calc(14px + env(safe-area-inset-top,0px));display:flex;align-items:center;gap:10px;padding:8px 18px 8px 10px;background:rgba(14,18,26,.88);border-radius:999px;box-shadow:0 8px 24px rgba(0,0,0,.4);pointer-events:none;white-space:nowrap}
-#maphere i{width:14px;height:14px;border-radius:50%;box-shadow:0 0 0 3px rgba(255,255,255,.15)} #maphere b{font:400 24px/1 var(--display);letter-spacing:.04em;text-transform:uppercase;color:var(--paper)} #maphere span{font:600 15px/1 var(--ui);color:var(--dim);letter-spacing:.04em}
+#maphere{position:absolute;left:50%;transform:translateX(-50%);top:calc(14px + env(safe-area-inset-top,0px));display:flex;align-items:center;gap:10px;padding:8px 16px 8px 12px;background:var(--hud-tile);border-radius:8px;pointer-events:none;white-space:nowrap}
+#maphere i{width:10px;height:10px;border-radius:50%;background:var(--flare);box-shadow:0 0 0 3px rgb(var(--flare-rgb) / .2)} #maphere b{font:600 18px/1 var(--ui);color:var(--bone)} #maphere span{font:600 15px/1 var(--ui);color:var(--dust);letter-spacing:.04em}
 #bigmap canvas{width:100%;height:100%;display:block}
-#bigmap .legend{position:absolute;left:20px;top:calc(16px + env(safe-area-inset-top,0px));font:600 16px/1.4 var(--ui);color:var(--dim);pointer-events:none;text-shadow:0 1px 2px #000}
-#mapclose{position:absolute;right:20px;top:calc(16px + env(safe-area-inset-top,0px));font-size:22px;padding:10px 20px 8px}
-#bigmap .legend b{font:400 34px/1 var(--display);color:var(--paper);display:block;letter-spacing:.02em}
-.credits{max-height:62vh;overflow:auto;font:500 14px/1.45 var(--ui);color:var(--dim)}.credits h3{margin:16px 0 4px;font:700 15px var(--ui);color:#fff;text-transform:uppercase;letter-spacing:.06em}.credits ul{margin:0;padding-left:18px}.credits a{color:#e9e4d6}.credits .creditfind{width:100%;margin:12px 0 0;padding:8px 10px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);color:#fff;font:500 15px var(--ui)}
-.keys{display:grid;grid-template-columns:auto 1fr auto 1fr;gap:5px 12px;font:600 16px/1.3 var(--ui);color:var(--dim);align-items:baseline}
-.keys kbd{font:700 15px var(--ui);color:var(--paper);background:var(--ink-2);border:1px solid #333a42;border-bottom-width:3px;padding:1px 7px;border-radius:3px;text-align:center;white-space:nowrap}
-#prompt{left:50%;bottom:calc(150px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);font:600 18px/1 var(--ui);letter-spacing:.04em;background:rgba(14,16,19,.86);padding:9px 14px 8px;border-left:4px solid var(--gold);text-shadow:none;white-space:nowrap}
-#prompt kbd{font:700 15px var(--ui);color:var(--ink);background:var(--gold);padding:1px 7px;border-radius:2px;margin-right:8px}
-#prompt b{color:var(--gold);font-weight:700}
-#subs{left:50%;bottom:calc(98px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);width:clamp(min(260px,92vw),calc(100vw - 2 * (250px * var(--hs,1) + 24px)),820px);text-align:center;font:600 23px/1.3 var(--ui);color:var(--paper);text-wrap:balance}
+#bigmap .legend{position:absolute;left:20px;top:calc(16px + env(safe-area-inset-top,0px));max-width:min(420px,40vw);font:500 13px/1.45 var(--ui);color:var(--dust);pointer-events:none;text-shadow:0 1px 2px var(--night)}
+#mapclose{position:absolute;right:20px;top:calc(16px + env(safe-area-inset-top,0px))}
+#bigmap .legend b{font:600 22px/1.1 var(--ui);color:var(--bone);display:block;margin-bottom:2px}
+.credits{max-height:62vh;overflow:auto;font:500 14px/1.45 var(--ui);color:var(--dust)}.credits h3{margin:16px 0 4px;font:700 15px var(--ui);color:var(--bone);text-transform:uppercase;letter-spacing:.06em}.credits ul{margin:0;padding-left:18px}.credits a{color:var(--bone)}.credits .creditfind{width:100%;margin:12px 0 0;padding:8px 10px;background:rgb(var(--bone-rgb) / .06);border:1px solid rgb(var(--bone-rgb) / .12);color:var(--bone);font:500 15px var(--ui)}
+.keys{display:grid;grid-template-columns:auto 1fr auto 1fr;gap:5px 12px;font:600 16px/1.3 var(--ui);color:var(--dust);align-items:baseline}
+.keys kbd{font:700 15px var(--ui);color:var(--bone);background:var(--dusk);border:1px solid var(--dusk);border-bottom-width:3px;padding:1px 7px;border-radius:3px;text-align:center;white-space:nowrap}
+#prompt{left:50%;bottom:calc(150px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);font:600 18px/1 var(--ui);letter-spacing:.04em;background:rgb(var(--night-rgb) / .86);padding:9px 14px 8px;border-left:4px solid var(--ember);text-shadow:none;white-space:nowrap}
+#prompt kbd{font:700 15px var(--ui);color:var(--night);background:var(--ember);padding:1px 7px;border-radius:2px;margin-right:8px}
+#prompt b{color:var(--ember);font-weight:700}
+#subs{left:50%;bottom:calc(98px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);width:clamp(min(260px,92vw),calc(100vw - 2 * (250px * var(--hs,1) + 24px)),820px);text-align:center;font:600 23px/1.3 var(--ui);color:var(--bone);text-wrap:balance}
 #subs b{font-weight:700;letter-spacing:.08em;text-transform:uppercase;margin-right:10px}
-#subs small{font:700 12px/1 var(--ui);letter-spacing:.24em;color:var(--dim);vertical-align:3px;margin-right:8px}
-#subs.vm{font-style:italic;color:#f6e3b4}
-#objective{left:50%;bottom:calc(60px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);width:clamp(min(260px,92vw),calc(100vw - 2 * (250px * var(--hs,1) + 24px)),820px);text-align:center;font:600 21px/1.3 var(--ui);color:var(--paper)}
+#subs small{font:700 12px/1 var(--ui);letter-spacing:.24em;color:var(--dust);vertical-align:3px;margin-right:8px}
+#subs.vm{font-style:italic;color:var(--bone)}
+#objective{left:50%;bottom:calc(60px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);width:clamp(min(260px,92vw),calc(100vw - 2 * (250px * var(--hs,1) + 24px)),820px);text-align:center;font:600 21px/1.3 var(--ui);color:var(--bone)}
 #helpline:not([hidden]) ~ #objective{bottom:calc(104px + env(safe-area-inset-bottom,0px))} /* above the key hints, not over them */
 #helpline:not([hidden]) ~ #subs{bottom:calc(144px + env(safe-area-inset-bottom,0px))}
-#objective em{font-style:normal;color:var(--gold)}
-#mstat{top:calc(280px + env(safe-area-inset-top,0px));right:18px;text-align:right;font:600 17px/1.3 var(--ui);color:var(--paper)}
-#mstat b{color:var(--gold);font:400 28px/1 var(--display);display:block;letter-spacing:.02em}
-#mstat .meter{width:170px;height:9px;background:rgba(0,0,0,.6);border:1px solid rgba(0,0,0,.8);margin:4px 0 3px auto}
-#mstat .meter i{display:block;height:100%;background:var(--gold);transition:width .2s}
-#evade{width:128px;height:4px;background:rgba(0,0,0,.55);margin-top:2px}
-#evade i{display:block;height:100%;width:0;background:var(--siren-b)}
-#big.mission h1{color:var(--gold);font-size:clamp(44px,8vw,104px)}
-.journal{font:500 16px/1.35 var(--ui);color:var(--dim);max-height:44vh;overflow:auto;padding-right:8px}
-.journal h3{margin:12px 0 4px;font:700 13px/1 var(--ui);letter-spacing:.26em;text-transform:uppercase;color:var(--gold)}
+#objective em{font-style:normal;color:var(--ember)}
+#mstat{top:calc(280px + env(safe-area-inset-top,0px));right:18px;text-align:right;font:600 17px/1.3 var(--ui);color:var(--bone)}
+#mstat b{color:var(--ember);font:400 28px/1 var(--display);display:block;letter-spacing:.02em}
+#mstat .meter{width:170px;height:9px;background:rgb(var(--night-rgb) / .6);border:1px solid rgb(var(--night-rgb) / .8);margin:4px 0 3px auto}
+#mstat .meter i{display:block;height:100%;background:var(--ember);transition:width .2s}
+#evade{width:128px;height:4px;background:rgb(var(--night-rgb) / .55);margin-top:2px}
+#evade i{display:block;height:100%;width:0;background:var(--siren)}
+#big.mission h1{color:var(--ember);font-size:clamp(44px,8vw,104px)}
+.journal{font:500 16px/1.35 var(--ui);color:var(--dust);max-height:44vh;overflow:auto;padding-right:8px}
+.journal h3{margin:12px 0 4px;font:700 13px/1 var(--ui);letter-spacing:.26em;text-transform:uppercase;color:var(--ember)}
 .journal p{margin:3px 0}
-.journal b{color:var(--paper);font-weight:700}
-.journal i{color:var(--sage);font-style:normal;white-space:nowrap}
-.journal .who{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px;box-shadow:0 0 0 1px #000}
+.journal b{color:var(--bone);font-weight:700}
+.journal i{color:var(--flare);font-style:normal;white-space:nowrap}
+.journal .who{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:8px;vertical-align:1px;background:var(--ember)}
 @media (max-width:700px){#helpline{display:none} .keys{grid-template-columns:auto 1fr} #minimap{width:150px;height:150px} #mapwrap{width:150px} #money{font-size:28px}}
 @media (prefers-reduced-motion:reduce){.note{animation:none} #stars.blink span.on{animation:none}}
 /* ---- Poway Automobile Online: menus. The logo is a California plate: red script over navy block letters. */
-.plate{position:relative;display:inline-flex;flex-direction:column;align-items:center;gap:0;padding:10px 26px 8px;background:linear-gradient(#fbfaf6,#e9e6dd);border-radius:12px;border:3px solid #1b2236;box-shadow:inset 0 0 0 2px #fff,inset 0 0 0 5px #c9c4b6,0 10px 30px rgba(0,0,0,.45);color:var(--plate-blue);user-select:none}
-.plate::before,.plate::after{content:"";position:absolute;top:10px;width:9px;height:9px;border-radius:50%;background:radial-gradient(#9aa,#556);box-shadow:inset 0 1px 1px #000}
+.plate{position:relative;display:inline-flex;flex-direction:column;align-items:center;gap:0;padding:10px 26px 8px;background:linear-gradient(var(--bone),var(--bone));border-radius:12px;border:3px solid var(--night);box-shadow:inset 0 0 0 2px var(--bone),inset 0 0 0 5px var(--dust),0 10px 30px rgb(var(--night-rgb) / .45);color:var(--dusk);user-select:none}
+.plate::before,.plate::after{content:"";position:absolute;top:10px;width:9px;height:9px;border-radius:50%;background:radial-gradient(var(--dust),var(--dusk));box-shadow:inset 0 1px 1px var(--night)}
 .plate::before{left:12px} .plate::after{right:12px}
-.plate-script{font:400 40px/1 var(--script);color:var(--plate-red);margin-bottom:-6px;transform:rotate(-3deg)}
+.plate-script{font:400 40px/1 var(--script);color:var(--blood);margin-bottom:-6px;transform:rotate(-3deg)}
 .plate-main{font:400 54px/1.05 var(--display);letter-spacing:.06em}
-.plate-foot{font:700 13px/1 var(--ui);letter-spacing:.42em;color:#2c3550;margin-top:2px}
-.plate-sticker{position:absolute;right:-12px;top:-12px;width:46px;height:30px;display:grid;place-items:center;font:700 15px/1 var(--ui);letter-spacing:.06em;color:#1a1200;background:linear-gradient(135deg,#ffd23f,#ff9f1c);border-radius:4px;transform:rotate(9deg);box-shadow:0 3px 8px rgba(0,0,0,.4)}
+.plate-foot{font:700 13px/1 var(--ui);letter-spacing:.42em;color:var(--dusk);margin-top:2px}
+.plate-sticker{position:absolute;right:-12px;top:-12px;width:46px;height:30px;display:grid;place-items:center;font:700 15px/1 var(--ui);letter-spacing:.06em;color:var(--night);background:linear-gradient(135deg,var(--flare),var(--ember));border-radius:4px;transform:rotate(9deg);box-shadow:0 3px 8px rgb(var(--night-rgb) / .4)}
 .plate.big .plate-script{font-size:64px} .plate.big .plate-main{font-size:clamp(54px,9vw,104px)} .plate.big .plate-foot{font-size:16px}
 .plate.small{padding:6px 18px 6px;border-radius:9px} .plate.small .plate-script{font-size:26px} .plate.small .plate-main{font-size:34px} .plate.small .plate-foot{font-size:11px;letter-spacing:.3em} .plate.small .plate-sticker{width:36px;height:24px;font-size:12px}
 /* loading screen */
 /* Victor's logo and badge (assets/brand/): small, in the corners; the licence plate stays the title */
-.brand-mark{position:fixed;z-index:61;pointer-events:none;filter:drop-shadow(0 4px 10px rgba(0,0,0,.5));animation:markIn .8s .3s ease-out both,markFloat 6s 1.2s ease-in-out infinite}
+.brand-mark{position:fixed;z-index:61;pointer-events:none;filter:drop-shadow(0 4px 10px rgb(var(--night-rgb) / .5));animation:markIn .8s .3s var(--ease) both}
 .boot-mark{right:22px;bottom:18px;width:96px;opacity:.75}
 .menu-mark{right:20px;bottom:16px;width:56px;opacity:.85;z-index:2}
 @keyframes markIn{from{opacity:0;transform:translateY(10px) scale(.9)}}
-@keyframes markFloat{50%{transform:translateY(-3px) rotate(-2deg)}}
 @media (prefers-reduced-motion:reduce){.brand-mark{animation:none}}
-#boot{position:fixed;inset:0;z-index:60;display:grid;place-items:center;background:var(--ink);transition:opacity .6s}
+#boot{position:fixed;inset:0;z-index:60;display:grid;place-items:center;background:var(--night);transition:opacity .6s}
 #boot.out{opacity:0;pointer-events:none}
-.boot-sky{position:absolute;inset:0;background:radial-gradient(120% 70% at 50% 110%,#ff7a2f 0%,#c2405a 28%,#3b2a5e 52%,#0a1020 78%);opacity:.95}
-.boot-sky::after{content:"";position:absolute;left:0;right:0;bottom:0;height:34%;background:linear-gradient(transparent,rgba(5,8,16,.92)),repeating-linear-gradient(90deg,transparent 0 60px,rgba(255,255,255,.03) 60px 61px);clip-path:polygon(0 38%,8% 22%,15% 30%,24% 12%,33% 26%,41% 18%,52% 34%,61% 14%,70% 28%,79% 16%,88% 30%,100% 20%,100% 100%,0 100%)}
+.boot-sky{position:absolute;inset:0;background:radial-gradient(120% 70% at 50% 110%,var(--ember) 0%,var(--blood) 28%,var(--dusk) 52%,var(--night) 78%);opacity:.95}
+.boot-sky::after{content:"";position:absolute;left:0;right:0;bottom:0;height:34%;background:linear-gradient(transparent,rgb(var(--night-rgb) / .92)),repeating-linear-gradient(90deg,transparent 0 60px,rgb(var(--bone-rgb) / .03) 60px 61px);clip-path:polygon(0 38%,8% 22%,15% 30%,24% 12%,33% 26%,41% 18%,52% 34%,61% 14%,70% 28%,79% 16%,88% 30%,100% 20%,100% 100%,0 100%)}
 .boot-in{position:relative;display:flex;flex-direction:column;align-items:center;gap:22px;width:min(720px,92vw);text-align:center}
-.road{position:relative;width:100%;height:16px;background:#1d2232;border-top:2px solid #3a4158;border-bottom:2px solid #3a4158;overflow:hidden}
-.road::after{content:"";position:absolute;left:0;right:0;top:50%;height:2px;margin-top:-1px;background:repeating-linear-gradient(90deg,#ffd23f 0 22px,transparent 22px 44px);opacity:.55}
-.road-fill{position:absolute;left:0;top:0;bottom:0;width:0;background:linear-gradient(90deg,rgba(255,122,47,.15),rgba(255,122,47,.6));transition:width .35s}
-.road-car{position:absolute;top:2px;left:0;width:22px;height:10px;border-radius:3px 6px 6px 3px;background:var(--gold);box-shadow:0 0 12px var(--gold);transition:left .35s;transform:translateX(-50%)}
-.boot-msg{font:600 18px/1.2 var(--ui);letter-spacing:.06em;color:var(--paper);min-height:1.2em}
-.boot-tip{font:500 17px/1.4 var(--ui);color:rgba(244,241,234,.82);text-shadow:0 1px 3px rgba(0,0,0,.6);max-width:56ch;min-height:2.8em;transition:opacity .4s}
+.road{position:relative;width:100%;height:16px;background:var(--night);border-top:2px solid var(--dusk);border-bottom:2px solid var(--dusk);overflow:hidden}
+.road::after{content:"";position:absolute;left:0;right:0;top:50%;height:2px;margin-top:-1px;background:repeating-linear-gradient(90deg,var(--flare) 0 22px,transparent 22px 44px);opacity:.55}
+.road-fill{position:absolute;left:0;top:0;bottom:0;width:0;background:linear-gradient(90deg,rgb(var(--ember-rgb) / .15),rgb(var(--ember-rgb) / .6));transition:width .35s}
+.road-car{position:absolute;top:2px;left:0;width:22px;height:10px;border-radius:3px 6px 6px 3px;background:var(--ember);box-shadow:0 0 12px var(--ember);transition:left .35s;transform:translateX(-50%)}
+.boot-msg{font:600 18px/1.2 var(--ui);letter-spacing:.06em;color:var(--bone);min-height:1.2em}
+.boot-tip{font:500 17px/1.4 var(--ui);color:rgb(var(--bone-rgb) / .82);text-shadow:0 1px 3px rgb(var(--night-rgb) / .6);max-width:56ch;min-height:2.8em;transition:opacity .4s}
 .boot-go{margin-top:6px}
 /* buttons */
-.mbtn{display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-align:left;font:400 26px/1 var(--display);letter-spacing:.05em;text-transform:uppercase;background:rgba(20,28,48,.82);color:var(--paper);border:0;border-left:4px solid transparent;padding:13px 22px 11px;cursor:pointer;transition:background .15s,border-color .15s,transform .15s;min-width:280px}
-.mbtn small{font:600 14px/1 var(--ui);letter-spacing:.06em;text-transform:none;color:var(--dim)}
-.mbtn:hover,.mbtn.on{background:rgba(32,44,74,.95);border-left-color:var(--gold);transform:translateX(4px)}
-.mbtn.primary{background:var(--gold);color:#1a0d02} .mbtn.primary small{color:#5a2a08} .mbtn.primary:hover,.mbtn.primary.on{background:#ff8f4d;border-left-color:#fff}
-.mbtn:focus-visible{outline:3px solid var(--paper);outline-offset:2px}
+.mbtn{display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-align:left;font:400 26px/1 var(--display);letter-spacing:.05em;text-transform:uppercase;background:rgb(var(--night-rgb) / .82);color:var(--bone);border:0;border-left:4px solid transparent;padding:13px 22px 11px;cursor:pointer;transition:background .15s,border-color .15s,transform .15s;min-width:280px}
+.mbtn small{font:600 14px/1 var(--ui);letter-spacing:.06em;text-transform:none;color:var(--dust)}
+.mbtn:hover,.mbtn.on{background:rgb(var(--night-rgb) / .95);border-left-color:var(--ember);transform:translateX(4px)}
+.mbtn.primary{background:var(--ember);color:var(--night)} .mbtn.primary small{color:var(--night)} .mbtn.primary:hover,.mbtn.primary.on{background:var(--ember);border-left-color:var(--bone)}
+.mbtn:focus-visible{outline:3px solid var(--bone);outline-offset:2px}
 .mbtn[disabled]{opacity:.45;cursor:wait;transform:none}
 .mbtn.small{font-size:20px;padding:10px 18px 8px;min-width:0}
-.mbtn kbd{font:700 12px var(--ui);background:rgba(0,0,0,.25);padding:2px 6px;border-radius:3px;letter-spacing:.04em}
-.linkbtn{align-self:flex-start;background:none;border:0;padding:0;font:600 14px/1 var(--ui);letter-spacing:.08em;text-transform:uppercase;color:var(--dim);cursor:pointer;text-decoration:underline;text-underline-offset:3px}
-.linkbtn:hover{color:var(--paper)}
+.mbtn kbd{font:700 12px var(--ui);background:rgb(var(--night-rgb) / .25);padding:2px 6px;border-radius:3px;letter-spacing:.04em}
+.linkbtn{align-self:flex-start;background:none;border:0;padding:0;font:600 14px/1 var(--ui);letter-spacing:.08em;text-transform:uppercase;color:var(--dust);cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.linkbtn:hover{color:var(--bone)}
 .row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
-.row.look{margin:10px 0} .row.look>span{font:700 14px/1 var(--ui);letter-spacing:.12em;text-transform:uppercase;color:var(--paper);min-width:70px} .row.look small{color:var(--dim);font:500 14px/1.3 var(--ui)}
+.row.look{margin:10px 0} .row.look>span{font:700 14px/1 var(--ui);letter-spacing:.12em;text-transform:uppercase;color:var(--bone);min-width:70px} .row.look small{color:var(--dust);font:500 14px/1.3 var(--ui)}
 /* menu layout: logo + nav on the left, the active screen on the right, the 3D town orbiting behind */
-#menu{position:fixed;inset:0;z-index:30;display:grid;grid-template-columns:minmax(320px,400px) 1fr;gap:clamp(16px,4vw,56px);padding:clamp(18px,4vh,48px) clamp(16px,4vw,64px);background:linear-gradient(90deg,rgba(8,12,24,.95) 0%,rgba(8,12,24,.8) 38%,rgba(8,12,24,.35) 75%,rgba(8,12,24,.15));overflow:auto}
+#menu{position:fixed;inset:0;z-index:30;display:grid;grid-template-columns:minmax(320px,400px) 1fr;gap:clamp(16px,4vw,56px);padding:clamp(18px,4vh,48px) clamp(16px,4vw,64px);background:linear-gradient(90deg,rgb(var(--night-rgb) / .95) 0%,rgb(var(--night-rgb) / .8) 38%,rgb(var(--night-rgb) / .35) 75%,rgb(var(--night-rgb) / .15));overflow:auto}
 .menu-col{display:flex;flex-direction:column;gap:26px;align-items:flex-start}
 .mnav{display:flex;flex-direction:column;gap:8px}
 .mnav.row{flex-direction:row}
-.credit{margin-top:auto;font:500 12px/1.45 var(--ui);color:#7c8499;max-width:52ch}
-.screen{align-self:start;background:rgba(10,16,30,.86);border:1px solid rgba(255,255,255,.07);border-top:3px solid var(--gold);padding:22px 26px 24px;max-width:900px;width:100%;backdrop-filter:blur(6px);display:flex;flex-direction:column;gap:16px;animation:rise .25s ease-out}
+.credit{margin-top:auto;font:500 12px/1.45 var(--ui);color:var(--dust);max-width:52ch}
+.screen{align-self:start;padding:22px 26px 24px;max-width:900px;width:100%;display:flex;flex-direction:column;gap:16px;animation:rise var(--t-open) var(--ease)}
 .screen header h2,.modal-card h2{margin:0;font:400 40px/1 var(--display);letter-spacing:.03em;text-transform:uppercase}
-.screen header p{margin:6px 0 0;font:500 17px/1.35 var(--ui);color:var(--dim)}
-.fine{margin:0;font:500 14px/1.4 var(--ui);color:#7c8499}
+.screen header p{margin:6px 0 0;font:500 17px/1.35 var(--ui);color:var(--dust)}
+.fine{margin:0;font:500 14px/1.4 var(--ui);color:var(--dust)}
 @keyframes rise{from{transform:translateY(8px)}}
 /* servers */
 .servers{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
-.srv{position:relative;display:flex;flex-direction:column;gap:8px;padding:16px 16px 14px;background:linear-gradient(160deg,rgba(255,255,255,.05),rgba(255,255,255,.01));border:1px solid rgba(255,255,255,.08);border-left:5px solid var(--acc);cursor:pointer;text-align:left;color:var(--paper);font:inherit;transition:transform .15s,background .15s}
-.srv:hover:not([disabled]){transform:translateY(-2px);background:linear-gradient(160deg,rgba(255,255,255,.09),rgba(255,255,255,.02))}
+.srv{position:relative;display:flex;flex-direction:column;gap:8px;padding:16px 16px 14px;background:linear-gradient(160deg,rgb(var(--bone-rgb) / .05),rgb(var(--bone-rgb) / .01));border:1px solid rgb(var(--bone-rgb) / .08);cursor:pointer;text-align:left;color:var(--bone);font:inherit;transition:transform .15s,background .15s}
+.srv:hover:not([disabled]){transform:translateY(-2px);background:linear-gradient(160deg,rgb(var(--bone-rgb) / .09),rgb(var(--bone-rgb) / .02))}
 .srv[disabled]{opacity:.5;cursor:not-allowed}
-.srv b{font:400 30px/1 var(--display);letter-spacing:.04em;text-transform:uppercase;color:var(--acc)}
-.srv i{font:500 15px/1.3 var(--ui);font-style:normal;color:var(--dim)}
-.srv .meta{display:flex;justify-content:space-between;font:700 14px/1 var(--ui);letter-spacing:.08em;text-transform:uppercase;color:var(--paper)}
-.srv .bar{height:5px;background:rgba(255,255,255,.08)} .srv .bar i{display:block;height:100%;background:var(--acc);width:0;transition:width .4s}
-.srv .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#7cd36b;margin-right:6px;box-shadow:0 0 8px #7cd36b}
+.srv b{font:600 28px/1 var(--ui);color:var(--bone)}
+.srv i{font:500 15px/1.3 var(--ui);font-style:normal;color:var(--dust)}
+.srv .meta{display:flex;justify-content:space-between;font:700 14px/1 var(--ui);letter-spacing:.08em;text-transform:uppercase;color:var(--bone)}
+.srv .bar{height:5px;background:rgb(var(--bone-rgb) / .08)} .srv .bar i{display:block;height:100%;background:var(--acc);width:0;transition:width .4s}
+.srv .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--cash);margin-right:6px;box-shadow:0 0 8px var(--cash)}
 .srv.full .dot{background:var(--blood);box-shadow:0 0 8px var(--blood)}
 /* character */
 .charwrap{display:grid;grid-template-columns:minmax(220px,360px) 1fr;gap:18px;min-height:0}
-.charview{display:flex;flex-direction:column;align-items:center;gap:10px;background:radial-gradient(80% 60% at 50% 40%,rgba(255,122,47,.18),transparent 70%),#0b1222;border:1px solid rgba(255,255,255,.07);padding:10px}
+.charview{display:flex;flex-direction:column;align-items:center;gap:10px;background:radial-gradient(80% 60% at 50% 40%,rgb(var(--ember-rgb) / .18),transparent 70%),var(--night);border:1px solid rgb(var(--bone-rgb) / .07);padding:10px}
 #charcv{width:100%;max-width:360px;height:auto;aspect-ratio:36/46;display:block}
-.charname{font:400 24px/1 var(--display);letter-spacing:.04em;text-transform:uppercase}
+.charname{font:600 22px/1.1 var(--ui);color:var(--bone)}
 .charlist{display:flex;flex-direction:column;gap:10px;min-height:0}
 .chartools{display:flex;gap:10px;flex-wrap:wrap}
 .chartools input{flex:1;min-width:140px}
-input[type=search],#namein,#chatin{font:600 18px/1 var(--ui);color:var(--paper);background:#0b1222;border:1px solid #2b3550;border-bottom:3px solid #2b3550;padding:10px 12px;outline:none}
-input[type=search]:focus,#namein:focus,#chatin:focus{border-bottom-color:var(--gold)}
-.seg{display:flex} .seg button{font:700 14px/1 var(--ui);letter-spacing:.08em;text-transform:uppercase;background:#0b1222;color:var(--dim);border:1px solid #2b3550;padding:10px 14px;cursor:pointer} .seg button.on{background:var(--gold);color:#1a0d02;border-color:var(--gold)}
+input[type=search],#namein,#chatin{font:600 18px/1 var(--ui);color:var(--bone);background:var(--night);border:1px solid var(--dusk);border-bottom:3px solid var(--dusk);padding:10px 12px;outline:none}
+input[type=search]:focus,#namein:focus,#chatin:focus{border-bottom-color:var(--ember)}
+.seg{display:flex} .seg button{font:700 14px/1 var(--ui);letter-spacing:.08em;text-transform:uppercase;background:var(--night);color:var(--dust);border:1px solid var(--dusk);padding:10px 14px;cursor:pointer} .seg button.on{background:var(--ember);color:var(--night);border-color:var(--ember)}
 .charitems{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;max-height:52vh;overflow:auto;padding-right:6px}
-.chips{display:flex;flex-wrap:wrap;gap:6px} .chips button{font:700 13px/1 var(--ui);letter-spacing:.08em;text-transform:uppercase;color:var(--dim);background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);border-radius:999px;padding:7px 12px;cursor:pointer;transition:all .15s} .chips button.on{color:#1a0d02;background:var(--gold);border-color:var(--gold)} .chips button:hover{color:var(--paper)}
-.charrole{font:600 14px/1 var(--ui);letter-spacing:.14em;text-transform:uppercase;color:var(--gold);margin-top:-4px}
-.charitems button small{display:block;font:600 11px/1.2 var(--ui);letter-spacing:.08em;text-transform:uppercase;color:var(--dim);margin-top:2px}
-.charitems button{font:600 15px/1.2 var(--ui);text-align:left;color:var(--paper);background:rgba(255,255,255,.04);border:1px solid transparent;padding:8px 10px;cursor:pointer}
-.charitems button:hover{background:rgba(255,255,255,.08)} .charitems button.sel{border-color:var(--gold);background:rgba(255,122,47,.12)} .charitems button.worn::after{content:" ●";color:var(--gold)}
-.cpane{display:flex;flex-direction:column;gap:10px;min-height:0}.charitems button.locked{opacity:.62}.charitems button.buy small{color:#9bd16e}
-.swatches{display:flex;flex-wrap:wrap;gap:8px}.swatches button{width:30px;height:30px;border-radius:50%;border:2px solid rgba(0,0,0,.5);box-shadow:0 0 0 1px rgba(255,255,255,.18);cursor:pointer;padding:0}.swatches button.on{box-shadow:0 0 0 3px var(--gold)}
-.slide{display:grid;grid-template-columns:80px 1fr 90px;align-items:center;gap:12px;font:600 15px var(--ui);letter-spacing:.06em;text-transform:uppercase;color:var(--dim)}.slide b{color:var(--paper);font-weight:600;text-transform:none}
-.charcash{font:600 14px var(--ui);letter-spacing:.1em;text-transform:uppercase;color:var(--dim)}.charcash b{font:400 20px var(--display);color:#9bd16e;letter-spacing:.02em;margin-left:6px}
+.chips{display:flex;flex-wrap:wrap;gap:6px} .chips button{font:700 13px/1 var(--ui);letter-spacing:.08em;text-transform:uppercase;color:var(--dust);background:rgb(var(--bone-rgb) / .05);border:1px solid rgb(var(--bone-rgb) / .1);border-radius:999px;padding:7px 12px;cursor:pointer;transition:all .15s} .chips button.on{color:var(--night);background:var(--ember);border-color:var(--ember)} .chips button:hover{color:var(--bone)}
+.charrole{font:500 11px/1 var(--caps);letter-spacing:.22em;text-transform:uppercase;color:var(--dust);margin-top:-2px}
+.charitems button small{display:block;font:600 11px/1.2 var(--ui);letter-spacing:.08em;text-transform:uppercase;color:var(--dust);margin-top:2px}
+.charitems button{font:600 15px/1.2 var(--ui);text-align:left;color:var(--bone);background:rgb(var(--bone-rgb) / .04);border:1px solid transparent;padding:8px 10px;cursor:pointer}
+.charitems button:hover{background:rgb(var(--bone-rgb) / .08)} .charitems button.sel{border-color:var(--ember);background:rgb(var(--ember-rgb) / .12)} .charitems button.worn::after{content:"";display:inline-block;width:6px;height:6px;margin-left:8px;vertical-align:2px;border-radius:50%;background:var(--ember)}
+.cpane{display:flex;flex-direction:column;gap:10px;min-height:0}.charitems button.locked{opacity:.62}.charitems button.buy small{color:var(--cash)}
+.swatches{display:flex;flex-wrap:wrap;gap:8px}.swatches button{width:30px;height:30px;border-radius:50%;border:2px solid rgb(var(--night-rgb) / .5);box-shadow:0 0 0 1px rgb(var(--bone-rgb) / .18);cursor:pointer;padding:0}.swatches button.on{box-shadow:0 0 0 3px var(--ember)}
+.slide{display:grid;grid-template-columns:80px 1fr 90px;align-items:center;gap:12px;font:600 15px var(--ui);letter-spacing:.06em;text-transform:uppercase;color:var(--dust)}.slide b{color:var(--bone);font-weight:600;text-transform:none}
+.charcash{font:500 11px var(--caps);letter-spacing:.22em;text-transform:uppercase;color:var(--dust)}.charcash b{font:400 18px var(--display);color:var(--bone);letter-spacing:.02em;margin-left:6px}
 #charcv{touch-action:none;cursor:grab}
 /* settings */
 .presets{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
-.preset{display:flex;flex-direction:column;gap:6px;text-align:left;padding:12px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07);color:var(--paper);cursor:pointer;font:inherit}
-.preset b{font:400 22px/1 var(--display);letter-spacing:.04em;text-transform:uppercase} .preset span{font:500 13px/1.3 var(--ui);color:var(--dim)}
-.preset.on{border-color:var(--gold);background:rgba(255,122,47,.12)} .preset .tag{align-self:flex-start;font:700 11px/1 var(--ui);letter-spacing:.1em;text-transform:uppercase;background:var(--sage);color:#06231f;padding:3px 6px}
-.check,.range{display:flex;align-items:center;gap:10px;font:600 17px/1.2 var(--ui)} .check small{color:var(--dim);font-weight:500} .range input{flex:0 1 240px;accent-color:var(--gold)}
+.preset{display:flex;flex-direction:column;gap:6px;text-align:left;padding:12px;background:rgb(var(--bone-rgb) / .04);border:1px solid rgb(var(--bone-rgb) / .07);color:var(--bone);cursor:pointer;font:inherit}
+.preset b{font:400 22px/1 var(--display);letter-spacing:.04em;text-transform:uppercase} .preset span{font:500 13px/1.3 var(--ui);color:var(--dust)}
+.preset.on{border-color:var(--ember);background:rgb(var(--ember-rgb) / .12)} .preset .tag{align-self:flex-start;font:500 11px/1 var(--caps);letter-spacing:.2em;text-transform:uppercase;background:var(--wash);color:var(--flare);padding:4px 7px;border-radius:999px}
+.check,.range{display:flex;align-items:center;gap:10px;font:600 17px/1.2 var(--ui)} .check small{color:var(--dust);font-weight:500} .range input{flex:0 1 240px;accent-color:var(--ember)}
 /* career, leaderboards, account (src/ui/career.js) */
 .onlinewrap{display:grid;grid-template-columns:1fr 300px;gap:16px;align-items:start}
 @media (max-width:1100px){.onlinewrap{grid-template-columns:1fr}}
-.lbbox{background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.08);border-top:3px solid var(--gold);padding:12px 14px}
-.lbbox h4,#scr-career h4{margin:0 0 8px;font:700 14px/1 var(--ui);letter-spacing:.2em;text-transform:uppercase;color:var(--gold)}
+.lbbox{background:rgb(var(--bone-rgb) / .03);border:1px solid rgb(var(--bone-rgb) / .08);border-top:3px solid var(--ember);padding:12px 14px}
+.lbbox h4,#scr-career h4{margin:0 0 8px;font:700 14px/1 var(--ui);letter-spacing:.2em;text-transform:uppercase;color:var(--ember)}
 .lb ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}
-.lb li{display:grid;grid-template-columns:30px 1fr auto auto;gap:8px;align-items:baseline;padding:5px 6px;font:600 16px/1.1 var(--ui);color:var(--paper)}
-.lb li:nth-child(-n+3) .rk{color:#ffd23f}.lb li.me{background:rgba(255,122,47,.14)}.lb li.sep{margin-top:6px;border-top:1px dashed rgba(255,255,255,.15)}
-.lb .rk{font:400 18px/1 var(--display);color:var(--dim)}.lb .nm small{display:block;font:600 11px/1.2 var(--ui);letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
-.lb b{font:400 20px/1 var(--display)}.lb small.kd{color:var(--dim);font:600 13px var(--ui)}
+.lb li{display:grid;grid-template-columns:30px 1fr auto auto;gap:8px;align-items:baseline;padding:5px 6px;font:600 16px/1.1 var(--ui);color:var(--bone)}
+.lb li:nth-child(-n+3) .rk{color:var(--flare)}.lb li.me{background:rgb(var(--ember-rgb) / .14)}.lb li.sep{margin-top:6px;border-top:1px dashed rgb(var(--bone-rgb) / .15)}
+.lb .rk{font:400 18px/1 var(--display);color:var(--dust)}.lb .nm small{display:block;font:600 11px/1.2 var(--ui);letter-spacing:.08em;text-transform:uppercase;color:var(--dust)}
+.lb b{font:400 20px/1 var(--display)}.lb small.kd{color:var(--dust);font:600 13px var(--ui)}
 #careerbody{display:flex;flex-direction:column;gap:16px}
 .cgrid{display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:14px}
 @media (max-width:1200px){.cgrid{grid-template-columns:1fr 1fr}}@media (max-width:760px){.cgrid{grid-template-columns:1fr}}
-#scr-career .card{background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.08);padding:14px 16px}
+#scr-career .card{background:rgb(var(--bone-rgb) / .03);border:1px solid rgb(var(--bone-rgb) / .08);padding:14px 16px}
 #scr-career .who h3{margin:4px 0 8px;font:400 34px/1 var(--display);text-transform:uppercase;letter-spacing:.02em}
-#scr-career .who h3 small,.skillhead small{font:600 16px var(--ui);color:var(--dim);letter-spacing:.06em;margin-left:8px}
-.xpbar,#prog .xp,.ch .bar{height:8px;background:rgba(255,255,255,.08);overflow:hidden}.xpbar i,#prog .xp i,.ch .bar i{display:block;height:100%;background:linear-gradient(90deg,var(--gold),#ffd23f)}
-.stats{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:12px 0}.stats div{background:rgba(0,0,0,.25);padding:8px 6px;text-align:center}
-.stats b{display:block;font:400 24px/1 var(--display)}.stats small{font:600 12px var(--ui);letter-spacing:.12em;text-transform:uppercase;color:var(--dim)}
-.acct p{margin:0 0 8px;font:500 15px/1.35 var(--ui);color:var(--paper)}
-.ch{display:grid;grid-template-columns:1fr auto;gap:4px 10px;padding:8px 0;border-bottom:1px solid rgba(255,255,255,.06)}.ch .bar{grid-column:1/-1}
-.ch b{font:700 16px var(--ui)}.ch small{display:block;font:500 13px/1.25 var(--ui);color:var(--dim)}.ch span{font:600 14px var(--ui);color:var(--dim)}.ch.done span{color:var(--cash)}.ch.done .bar i{background:var(--cash)}
-.tabs{display:flex;gap:4px;margin-bottom:8px;flex-wrap:wrap}.tabs button{font:700 12px/1 var(--ui);letter-spacing:.1em;text-transform:uppercase;background:#0b1222;color:var(--dim);border:1px solid #2b3550;padding:7px 9px;cursor:pointer}.tabs button.on{background:var(--gold);color:#1a0d02;border-color:var(--gold)}
+#scr-career .who h3 small,.skillhead small{font:600 16px var(--ui);color:var(--dust);letter-spacing:.06em;margin-left:8px}
+.xpbar,#prog .xp,.ch .bar{height:8px;background:rgb(var(--bone-rgb) / .08);overflow:hidden}.xpbar i,#prog .xp i,.ch .bar i{display:block;height:100%;background:linear-gradient(90deg,var(--ember),var(--flare))}
+.stats{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:12px 0}.stats div{background:rgb(var(--night-rgb) / .25);padding:8px 6px;text-align:center}
+.stats b{display:block;font:400 24px/1 var(--display)}.stats small{font:600 12px var(--ui);letter-spacing:.12em;text-transform:uppercase;color:var(--dust)}
+.acct p{margin:0 0 8px;font:500 15px/1.35 var(--ui);color:var(--bone)}
+.ch{display:grid;grid-template-columns:1fr auto;gap:4px 10px;padding:8px 0;border-bottom:1px solid rgb(var(--bone-rgb) / .06)}.ch .bar{grid-column:1/-1}
+.ch b{font:700 16px var(--ui)}.ch small{display:block;font:500 13px/1.25 var(--ui);color:var(--dust)}.ch span{font:600 14px var(--ui);color:var(--dust)}.ch.done span{color:var(--cash)}.ch.done .bar i{background:var(--cash)}
+.tabs{display:flex;gap:4px;margin-bottom:8px;flex-wrap:wrap}.tabs button{font:700 12px/1 var(--ui);letter-spacing:.1em;text-transform:uppercase;background:var(--night);color:var(--dust);border:1px solid var(--dusk);padding:7px 9px;cursor:pointer}.tabs button.on{background:var(--ember);color:var(--night);border-color:var(--ember)}
 .skillhead{display:flex;justify-content:space-between;align-items:center;gap:12px}.skillhead h3{margin:0;font:400 28px/1 var(--display);text-transform:uppercase}
 .trees{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}@media (max-width:900px){.trees{grid-template-columns:1fr}}
 .tree{display:flex;flex-direction:column;gap:8px}
-.trees2 .tabs button small{opacity:.7;margin-left:4px}.skrow{margin:10px 0 4px;padding-left:12px;border-left:2px solid #2b3550}.skrow.shut{opacity:.6}.skrow.cap{border-left-color:var(--gold)}
-.skrowh{font:700 13px/1 var(--ui);letter-spacing:.12em;text-transform:uppercase;color:var(--paper);margin-bottom:8px}.skrowh small{color:var(--dim);letter-spacing:.04em;text-transform:none;font-weight:500;margin-left:8px}
+.trees2 .tabs button small{opacity:.7;margin-left:4px}.skrow{margin:10px 0 4px;padding-left:12px;border-left:2px solid var(--dusk)}.skrow.shut{opacity:.6}.skrow.cap{border-left-color:var(--ember)}
+.skrowh{font:700 13px/1 var(--ui);letter-spacing:.12em;text-transform:uppercase;color:var(--bone);margin-bottom:8px}.skrowh small{color:var(--dust);letter-spacing:.04em;text-transform:none;font-weight:500;margin-left:8px}
 .skgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px}
-.sk{background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.08);border-left:4px solid #2b3550;padding:10px 12px;display:flex;flex-direction:column;gap:6px}
-.sk.has{border-left-color:var(--gold)}.sk.locked{opacity:.55}.sk .t{display:flex;justify-content:space-between;align-items:center;gap:8px}.sk b{font:700 16px var(--ui)}.sk small{font:500 13px/1.3 var(--ui);color:var(--dim)}
-.pips{display:flex;gap:3px}.pips i{width:10px;height:10px;transform:skewX(-12deg);background:rgba(255,255,255,.12)}.pips i.on{background:var(--gold)}
-.sk .lock,.sk .maxed{font:600 12px var(--ui);letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}.sk .maxed{color:var(--cash)}
-button.mini{align-self:flex-start;font:700 12px/1 var(--ui);letter-spacing:.08em;text-transform:uppercase;background:var(--gold);color:#1a0d02;border:0;padding:7px 10px;cursor:pointer}button.mini:disabled{background:#2b3550;color:var(--dim);cursor:default}
-#acctbox input:not([type=checkbox]){font:600 18px var(--ui);padding:10px 12px;background:#0b1222;color:var(--paper);border:1px solid #2b3550;width:100%;box-sizing:border-box}
-.acctline{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px;font:500 15px/1.3 var(--ui);color:var(--dim)}.acctline b{color:var(--paper)}.acctline span{margin-right:4px}
-#acctbox .tabs{margin-bottom:4px}#acctbox .check{margin:2px 0}#acctbox .acctnote{margin:-6px 0 -4px;height:16px;overflow:hidden;font:500 13px/16px var(--ui);color:#ff6b6b;transition:color .15s}#acctbox .acctnote.ok{color:var(--dim)}
-#prog{margin-top:6px;text-align:right;font:600 14px/1.2 var(--ui);letter-spacing:.06em;color:var(--paper)}#prog .lv b{font:400 18px var(--display);color:var(--gold)}
-#prog .sp{color:#ffd23f}#prog .xp{width:170px;height:5px;margin:4px 0 4px auto}#prog .kd{color:var(--dim)}#prog .kd b{color:var(--paper)}
-#announce{position:fixed;top:14%;left:50%;transform:translateX(-50%);z-index:30;padding:10px 22px;background:rgba(10,16,32,.86);border-left:5px solid var(--gold);font:400 26px/1.1 var(--display);letter-spacing:.03em;text-transform:uppercase;color:var(--paper);transition:opacity .4s}#announce.out{opacity:0}
-.skyset{margin:4px 0 6px 28px;transition:opacity .2s}.skyset.off{opacity:.45}.seg.wrap{flex-wrap:wrap}.seg.wrap button{padding:8px 11px;font-size:12px} .check input{accent-color:var(--gold);width:18px;height:18px}
+.sk{background:rgb(var(--bone-rgb) / .03);border:1px solid rgb(var(--bone-rgb) / .08);border-left:4px solid var(--dusk);padding:10px 12px;display:flex;flex-direction:column;gap:6px}
+.sk.has{border-left-color:var(--ember)}.sk.locked{opacity:.55}.sk .t{display:flex;justify-content:space-between;align-items:center;gap:8px}.sk b{font:700 16px var(--ui)}.sk small{font:500 13px/1.3 var(--ui);color:var(--dust)}
+.pips{display:flex;gap:3px}.pips i{width:10px;height:10px;transform:skewX(-12deg);background:rgb(var(--bone-rgb) / .12)}.pips i.on{background:var(--ember)}
+.sk .lock,.sk .maxed{font:600 12px var(--ui);letter-spacing:.08em;text-transform:uppercase;color:var(--dust)}.sk .maxed{color:var(--cash)}
+button.mini{align-self:flex-start;font:700 12px/1 var(--ui);letter-spacing:.08em;text-transform:uppercase;background:var(--ember);color:var(--night);border:0;padding:7px 10px;cursor:pointer}button.mini:disabled{background:var(--dusk);color:var(--dust);cursor:default}
+#acctbox input:not([type=checkbox]){font:600 18px var(--ui);padding:10px 12px;background:var(--night);color:var(--bone);border:1px solid var(--dusk);width:100%;box-sizing:border-box}
+.acctline{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px;font:500 15px/1.3 var(--ui);color:var(--dust)}.acctline b{color:var(--bone)}.acctline span{margin-right:4px}
+#acctbox .tabs{margin-bottom:4px}#acctbox .check{margin:2px 0}#acctbox .acctnote{margin:-6px 0 -4px;height:16px;overflow:hidden;font:500 13px/16px var(--ui);color:var(--blood);transition:color .15s}#acctbox .acctnote.ok{color:var(--dust)}
+#prog{margin-top:6px;text-align:right;font:600 14px/1.2 var(--ui);letter-spacing:.06em;color:var(--bone)}#prog .lv b{font:400 18px var(--display);color:var(--ember)}
+#prog .sp{color:var(--flare)}#prog .xp{width:170px;height:5px;margin:4px 0 4px auto}#prog .kd{color:var(--dust)}#prog .kd b{color:var(--bone)}
+#announce{position:fixed;top:14%;left:50%;transform:translateX(-50%);z-index:30;padding:10px 22px;background:rgb(var(--night-rgb) / .86);border-left:5px solid var(--ember);font:400 26px/1.1 var(--display);letter-spacing:.03em;text-transform:uppercase;color:var(--bone);transition:opacity .4s}#announce.out{opacity:0}
+.skyset{margin:4px 0 6px 28px;transition:opacity .2s}.skyset.off{opacity:.45}.seg.wrap{flex-wrap:wrap}.seg.wrap button{padding:8px 11px;font-size:12px} .check input{accent-color:var(--ember);width:18px;height:18px}
 /* name prompt */
-.modal{position:fixed;inset:0;z-index:50;display:grid;place-items:center;background:rgba(5,8,16,.7);backdrop-filter:blur(3px)}
-.modal-card{display:flex;flex-direction:column;gap:12px;width:min(420px,92vw);background:#0e1528;border-top:4px solid var(--gold);padding:24px;box-shadow:0 20px 60px rgba(0,0,0,.6)}
-.modal-card .err{margin:0;min-height:1.2em;font:600 15px/1.3 var(--ui);color:#ff6b6b}
-.eyebrow{font:700 14px/1 var(--ui);letter-spacing:.3em;text-transform:uppercase;color:var(--gold)}
+.modal{position:fixed;inset:0;z-index:50;display:grid;place-items:center;background:var(--scrim)}
+.modal-card{display:flex;flex-direction:column;gap:12px;width:min(420px,92vw);background:var(--night);border-top:4px solid var(--ember);padding:24px;box-shadow:0 20px 60px rgb(var(--night-rgb) / .6)}
+.modal-card .err{margin:0;min-height:1.2em;font:600 15px/1.3 var(--ui);color:var(--blood)}
+.eyebrow{font:700 14px/1 var(--ui);letter-spacing:.3em;text-transform:uppercase;color:var(--ember)}
 /* pause */
-#pause{position:fixed;inset:0;z-index:30;display:none;align-items:center;justify-content:flex-start;padding-inline:max(16px,7vw);background:linear-gradient(90deg,rgba(8,12,24,.94),rgba(8,12,24,.6))}
+#pause{position:fixed;inset:0;z-index:30;display:none;align-items:center;justify-content:flex-start;padding-inline:max(16px,7vw);background:linear-gradient(90deg,rgb(var(--night-rgb) / .94),rgb(var(--night-rgb) / .6))}
 #pause.show{display:flex}
 .panel{max-width:620px;display:flex;flex-direction:column;gap:20px}
 /* online HUD */
-#srvbadge{top:calc(12px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);font:700 14px/1 var(--ui);letter-spacing:.18em;text-transform:uppercase;background:rgba(8,12,24,.72);padding:7px 12px;border-bottom:2px solid var(--acc,var(--gold));text-shadow:none}
-#srvbadge i{font-style:normal;color:var(--dim);letter-spacing:.08em;margin-left:8px}
+#srvbadge{top:calc(12px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);font:700 14px/1 var(--ui);letter-spacing:.18em;text-transform:uppercase;background:rgb(var(--night-rgb) / .72);padding:7px 12px;border-bottom:2px solid var(--acc,var(--ember));text-shadow:none}
+#srvbadge i{font-style:normal;color:var(--dust);letter-spacing:.08em;margin-left:8px}
 #killfeed{top:calc(46px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:4px;width:min(560px,90vw)}
-.kf{background:rgba(8,12,24,.78);padding:5px 12px;font:600 16px/1.2 var(--ui);text-shadow:none;animation:slide .2s ease-out;transition:opacity .6s}
-.kf .w{color:var(--dim);margin:0 6px} .kf.me{box-shadow:inset 0 -2px 0 var(--gold)}
+.kf{background:rgb(var(--night-rgb) / .78);padding:5px 12px;font:600 16px/1.2 var(--ui);text-shadow:none;border-radius:8px;animation:noteIn var(--t-open) var(--ease);transition:opacity .6s}
+.kf .w{color:var(--dust);margin:0 6px} .kf.me{box-shadow:inset 0 -2px 0 var(--ember)}
 #chat{position:fixed;z-index:6;left:20px;bottom:calc(272px + env(safe-area-inset-bottom,0px));width:min(420px,60vw);display:flex;flex-direction:column;gap:6px;pointer-events:none}
 #chatlog{display:flex;flex-direction:column;gap:3px;max-height:30vh;overflow:hidden;justify-content:flex-end}
-#chat.open #chatlog{overflow:auto;pointer-events:auto;background:rgba(8,12,24,.55)}
-.cm{font:600 16px/1.3 var(--ui);text-shadow:0 1px 2px #000,0 0 4px #000;transition:opacity .8s;word-wrap:break-word}
-.cm b{margin-right:6px} .cm.sys{color:var(--dim);font-style:italic}
+#chat.open #chatlog{overflow:auto;pointer-events:auto;background:rgb(var(--night-rgb) / .55)}
+.cm{font:600 16px/1.3 var(--ui);text-shadow:0 1px 2px var(--night),0 0 4px var(--night);transition:opacity .8s;word-wrap:break-word}
+.cm b{margin-right:6px} .cm.sys{color:var(--dust);font-style:italic}
 #chat.open .cm{opacity:1!important}
 #chatform{pointer-events:auto} #chatin{width:100%;box-sizing:border-box;font-size:16px;padding:8px 10px}
-#plist{left:50%;top:50%;transform:translate(-50%,-50%);min-width:min(460px,90vw);background:rgba(8,12,24,.9);border-top:3px solid var(--acc,var(--gold));padding:14px 18px;text-shadow:none}
+#plist{left:50%;top:50%;transform:translate(-50%,-50%);min-width:min(460px,90vw);background:rgb(var(--night-rgb) / .9);border-top:3px solid var(--acc,var(--ember));padding:14px 18px;text-shadow:none}
 #plist h3{margin:0 0 8px;font:400 26px/1 var(--display);letter-spacing:.04em;text-transform:uppercase}
-#plist div{display:flex;justify-content:space-between;gap:16px;font:600 17px/1.6 var(--ui)} #plist span{color:var(--dim)}
+#plist div{display:flex;justify-content:space-between;gap:16px;font:600 17px/1.6 var(--ui)} #plist span{color:var(--dust)}
 @media (max-width:1100px){#menu{grid-template-columns:minmax(250px,320px) 1fr} .mbtn{min-width:0} .charwrap{grid-template-columns:minmax(180px,260px) 1fr}}
-@media (max-width:680px){#menu{grid-template-columns:1fr} .charwrap{grid-template-columns:1fr}}
+@media (max-width:680px){#menu{grid-template-columns:minmax(0,1fr)} #menu>*{min-width:0} .charwrap{grid-template-columns:minmax(0,1fr)}}
 @media (max-height:640px){.menu-col{gap:14px} .plate:not(.big) .plate-script{font-size:30px} .plate:not(.big) .plate-main{font-size:40px} .mbtn{padding:9px 18px 8px;font-size:22px} .mnav{gap:6px}}
 </style>
 <link rel="stylesheet" href="src/ui/sunset.css">
@@ -421,10 +412,10 @@ button.mini{align-self:flex-start;font:700 12px/1 var(--ui);letter-spacing:.08em
 <div id="scope" class="hud" hidden></div>
 <div id="feed" class="hud"></div>
 <div id="topright" class="hud" hidden>
-  <div id="clock">10:00 · Clear</div>
-  <div id="weapon">PISTOL 84</div>
+  <div id="clock">10:00 AM</div>
   <div id="money">$0</div>
-  <div id="stars"><span>★</span><span>★</span><span>★</span><span>★</span><span>★</span></div>
+  <div id="weapon">PISTOL 84</div>
+  <div id="stars"><span></span><span></span><span></span><span></span><span></span></div>
   <div id="evade" hidden><i></i></div>
   <div id="rep">Regular Resident</div>
   <div id="prog" hidden></div>
@@ -436,14 +427,14 @@ button.mini{align-self:flex-start;font:700 12px/1 var(--ui);letter-spacing:.08em
   <canvas id="minimap" width="210" height="210"></canvas>
   <div id="bars"><div id="hp"><div id="hplag"></div><div id="hpf"></div></div></div>
 </div>
-<div id="helpline" class="hud" hidden><kbd>F</kbd> car · <kbd>E</kbd> talk / use · <kbd>Tab</kbd> weapons · <kbd>Q</kbd> radio (in car) · <kbd>J</kbd> courier job · <kbd>M</kbd> map · <kbd>H</kbd> horn · <kbd>K</kbd> fast travel · <kbd>N</kbd> call your car · <kbd>wheel</kbd> weapons · <kbd>G</kbd> detonate · <kbd>Y</kbd> weather · <kbd>T</kbd> +1 hour · <kbd>P</kbd> pause</div>
-<div id="street" class="hud" hidden><div id="radio" hidden></div><div id="dash" hidden><span id="dmph">0</span><small>mph</small><em id="delev"></em></div><b id="streetname">Poway Road</b><i id="areaname">Poway</i></div>
+<div id="helpline" class="hud" hidden><kbd>F</kbd> car · <kbd>E</kbd> use · <kbd>Tab</kbd> weapons · <kbd>M</kbd> map · <kbd>K</kbd> travel · <kbd>P</kbd> pause</div>
+<div id="street" class="hud" hidden><div id="radio" hidden></div><div id="dash" hidden><span id="dmph">0</span><small>mph</small><em id="delev"></em></div><div id="place"><b id="streetname">Poway Road</b><i id="areaname">Poway</i></div></div>
 <div id="big" class="hud" hidden><h1 id="bigt"></h1><p id="bigs"></p></div>
 <div id="subs" class="hud" hidden></div>
 <div id="objective" class="hud" hidden></div>
 <div id="prompt" class="hud" hidden></div>
 
-<div id="bigmap"><canvas id="bigmapc"></canvas><div id="maphere"></div><div class="legend"><b>Poway</b>Scroll to zoom · drag to pan · click to set a waypoint (click a label to go there) · right-click to clear</div><button class="mbtn primary small" id="mapclose">Close map <kbd>M</kbd></button></div>
+<div id="bigmap"><canvas id="bigmapc"></canvas><div id="maphere"></div><div class="legend"><b>Poway</b></div><button class="mbtn small" id="mapclose">Close <kbd>M</kbd></button></div>
 
 <!-- boot: the loading screen while Poway is built -->
 <div id="boot">
@@ -469,17 +460,21 @@ button.mini{align-self:flex-start;font:700 12px/1 var(--ui);letter-spacing:.08em
   <div class="menu-col">
     <div class="mark" role="img" aria-label="Poway Automobile Online"><span class="mark-script">Poway</span><span class="mark-sub">Automobile Online</span></div>
     <nav class="mnav" id="mnav">
-      <button class="mbtn primary" data-go="online">Play online <small id="onlinesub">Pick a server</small></button>
-      <button class="mbtn" data-go="career">Career <small id="careersub">Levels, skills, leaderboards</small></button>
-      <button class="mbtn" id="play" disabled>Free roam <small>Offline · missions, jobs, story</small></button>
-      <button class="mbtn" data-go="character">Character <small id="skinsub">Pick your look</small></button>
-      <button class="mbtn" data-go="achievements">Achievements <small id="achsub">0 / 30</small></button>
-      <button class="mbtn" data-go="settings">Settings <small id="gfxsub">Graphics</small></button>
-      <button class="mbtn" data-go="controls">Controls</button>
-      <button class="mbtn" data-go="credits">Credits <small>Every model and who made it</small></button>
+      <div class="mgroup" role="group" aria-label="Play">
+        <button class="mbtn primary" data-go="online">Play online <small id="onlinesub"></small></button>
+        <button class="mbtn" id="play" disabled>Free roam</button>
+      </div>
+      <div class="mgroup" role="group" aria-label="You">
+        <button class="mbtn" data-go="career">Career <small id="careersub">Levels, skills, leaderboards</small></button>
+        <button class="mbtn" data-go="character">Character <small id="skinsub">Pick your look</small></button>
+        <button class="mbtn" data-go="achievements">Achievements <small id="achsub">0 / 30</small></button>
+      </div>
+      <div class="mgroup" role="group" aria-label="Game">
+        <button class="mbtn" data-go="settings">Settings <small id="gfxsub"></small></button>
+        <button class="mbtn" data-go="controls">Controls</button>
+        <button class="mbtn" data-go="credits">Credits</button>
+      </div>
     </nav>
-    <button class="linkbtn" id="newgame" hidden>Reset offline progress</button>
-    <div class="credit">Streets and buildings © OpenStreetMap contributors (ODbL). Aerial imagery: USGS NAIP (public domain). Terrain: Mapzen / AWS Terrain Tiles. Plant communities: California Department of Fish and Wildlife, Vegetation - Western San Diego County [ds2964], BIOS (CC BY 4.0). Textures: Poly Haven (CC0). Vehicles and trees: Kenney (CC0), Quaternius (CC0). Palms, citrus, bottlebrush, yucca and prickly pear: PlantCatalog by e-on software; oak: massive-graphisme; cypress: ElectroNick; via Sketchfab (CC BY 4.0). Aircraft: Poly by Google, Vojtěch Balák, Gilang Romadhan and jeremy via Poly Pizza (CC BY 3.0). People: Microsoft Rocketbox (MIT), animated with Mixamo. Radio: original songs composed live in the game; plus Kevin MacLeod, incompetech.com (CC BY 4.0). A fan-made game; not affiliated with the City of Poway.</div>
   </div>
 
   <section class="screen" id="scr-online" hidden>
@@ -489,23 +484,23 @@ button.mini{align-self:flex-start;font:700 12px/1 var(--ui);letter-spacing:.08em
   </section>
 
   <section class="screen" id="scr-career" hidden>
-    <header><h2>Career</h2><p>Level up online and off, spend skill points, beat today's challenges, climb the leaderboards.</p></header>
+    <header><h2>Career</h2></header>
     <div id="careerbody"></div>
     <div id="careergang" style="margin-top:16px"></div>
   </section>
 
   <section class="screen" id="scr-character" hidden>
-    <header><h2>Character</h2><p>Who you play as and what you wear. Other players see this look online. Drag to turn them round.</p></header>
+    <header><h2>Character</h2></header>
     <div class="charwrap">
       <div class="charview"><canvas id="charcv" width="360" height="460"></canvas><div class="charname" id="charname"></div><div class="charrole" id="charrole"></div><button class="mbtn primary small" id="wearbtn">Wear this</button><div class="charcash">Cash <b id="charcash"></b></div></div>
       <div class="charlist">
         <div class="tabs" id="chartabs"><button data-t="person" class="on">Person</button><button data-t="hat">Hats</button><button data-t="glasses">Glasses</button><button data-t="neck">Neck</button><button data-t="back">Back</button><button data-t="body">Body</button></div>
         <div class="cpane" id="cpane-person">
-        <div class="chartools"><input id="charq" type="search" placeholder="Search names or jobs" autocomplete="off"><div class="seg" id="charsex"><button data-s="" class="on">All</button><button data-s="m">Men</button><button data-s="f">Women</button></div></div>
+        <div class="chartools"><input id="charq" type="search" placeholder="Search" autocomplete="off"><div class="seg" id="charsex"><button data-s="" class="on">All</button><button data-s="m">Men</button><button data-s="f">Women</button></div></div>
         <div class="chips" id="charcat"></div>
         <div class="charitems" id="charitems"></div>
         </div>
-        <div class="cpane" id="cpane-wear" hidden><div class="charitems" id="wearitems"></div><div class="swatches" id="swatches"></div><p class="fine">Things to buy are paid from your cash. The rest come with an achievement or, online, your career level.</p></div>
+        <div class="cpane" id="cpane-wear" hidden><div class="charitems" id="wearitems"></div><div class="swatches" id="swatches"></div></div>
         <div class="cpane" id="cpane-body" hidden>
           <label class="slide">Height <input type="range" id="charh" min="0" max="6" step="1"> <b id="charhv"></b></label>
           <label class="slide">Build <input type="range" id="charb" min="0" max="5" step="1"> <b id="charbv"></b></label>
@@ -515,50 +510,61 @@ button.mini{align-self:flex-start;font:700 12px/1 var(--ui);letter-spacing:.08em
   </section>
 
   <section class="screen" id="scr-achievements" hidden>
-    <header><h2>Achievements</h2><p id="achnote">Earned in free roam and online. Saved on this computer.</p></header>
+    <header><h2>Achievements</h2></header>
     <div class="achgrid" id="achgrid"></div>
   </section>
 
   <section class="screen" id="scr-settings" hidden>
     <header><h2>Settings</h2><p id="gfxnote">Graphics are picked for this computer automatically.</p></header>
-    <div class="presets" id="presets"></div>
-    <label class="check"><input type="checkbox" id="dynres"> Dynamic resolution <small>lowers the render scale when the frame rate drops</small></label>
-    <div class="row look"><span>Look</span><div class="seg" id="lookseg"><button data-l="3">Realistic</button><button data-l="2">Stylized</button><button data-l="1">Clean</button><button data-l="0">Off</button></div><small>Realistic: bloom, eye adaptation and a film tone curve. Stylized is the half-cartoon look with ink outlines. Off is fastest.</small></div>
-    <div class="row look"><span>Frame rate</span><div class="seg" id="fpsseg"><button data-f="30">30</button><button data-f="60">60</button><button data-f="0">Max</button></div></div>
-    <label class="check"><input type="checkbox" id="voiceson"> Character voices</label>
-    <label class="range">Mouse sensitivity <input type="range" id="sens" min="0.4" max="2" step="0.05"> <output id="sensv"></output></label>
-    <label class="check"><input type="checkbox" id="skylock"> Lock my time and weather <small>on your screen only. Online, everyone else keeps the server's shared time and weather.</small></label>
-    <label class="check"><input type="checkbox" id="wxfreeze"> Freeze the weather <small>keep today's weather (pick it below) while the day goes on; off, the weather cycles: clear, cloudy, fog, rain, storms.</small></label>
-    <div class="skyset" id="skyset">
-      <label class="range">Time <input type="range" id="skyhour" min="0" max="23.75" step="0.25"> <output id="skyhourv"></output></label>
-      <div class="row look"><span>Weather</span><div class="seg wrap" id="skywx"></div></div>
+    <div class="group"><h4 class="cap">Graphics</h4>
+      <div class="presets" id="presets"></div>
+      <div class="seglist">
+        <label class="check tile"><span>Dynamic resolution</span><input type="checkbox" id="dynres"></label>
+        <div class="row look tile"><span>Look</span><div class="seg" id="lookseg"><button data-l="3">Realistic</button><button data-l="2">Stylized</button><button data-l="1">Clean</button><button data-l="0">Off</button></div></div>
+        <div class="row look tile"><span>Frame rate</span><div class="seg" id="fpsseg"><button data-f="30">30</button><button data-f="60">60</button><button data-f="0">Max</button></div></div>
+      </div>
+      <div class="row"><button class="mbtn primary small" id="gfxapply" hidden>Apply</button></div>
     </div>
-    <div class="row"><button class="mbtn primary small" id="gfxapply" hidden>Apply and reload</button></div>
+    <div class="group"><h4 class="cap">Sound</h4>
+      <div class="seglist">
+        <label class="check tile"><span>Voices</span><input type="checkbox" id="voiceson"></label>
+      </div>
+    </div>
+    <div class="group"><h4 class="cap">Mouse</h4>
+      <div class="seglist">
+        <label class="range tile"><span>Sensitivity</span><input type="range" id="sens" min="0.4" max="2" step="0.05"><output id="sensv"></output></label>
+      </div>
+    </div>
+    <div class="group"><h4 class="cap">Time and weather</h4>
+      <div class="seglist">
+        <label class="check tile"><span>Lock time and weather</span><input type="checkbox" id="skylock"></label>
+        <label class="check tile"><span>Freeze weather</span><input type="checkbox" id="wxfreeze"></label>
+        <div class="skyset" id="skyset">
+          <label class="range tile"><span>Time</span><input type="range" id="skyhour" min="0" max="23.75" step="0.25"><output id="skyhourv"></output></label>
+          <div class="row look tile"><span>Weather</span><div class="seg wrap" id="skywx"></div></div>
+        </div>
+      </div>
+    </div>
+    <div class="group newgame"><h4 class="cap">Progress</h4>
+      <div class="seglist">
+        <div class="tile"><span>New game<small>Clears money, story and stats here.</small></span><button class="mbtn small" id="newgame" hidden>Reset</button></div>
+      </div>
+    </div>
   </section>
 
   <section class="screen" id="scr-credits" hidden>
-    <header><h2>Credits</h2><p>The places, models, textures and music in the game, and the people who made them.</p></header>
+    <header><h2>Credits</h2></header>
     <div class="credits" id="creditlist"></div>
   </section>
 
   <section class="screen" id="scr-controls" hidden>
-    <header><h2>Controls</h2><p>Keyboard and mouse.</p></header>
-    <div class="keys">
-      <kbd>W A S D</kbd><span>Move / drive</span><kbd>Mouse</kbd><span>Look</span>
-      <kbd>Shift</kbd><span>Sprint</span><kbd>Space</kbd><span>Jump / handbrake / glide</span><kbd>X</kbd><span>Car jump (upgrade)</span>
-      <kbd>Click</kbd><span>Punch / shoot</span><kbd>Right click</kbd><span>Aim</span>
-      <kbd>1–0, wheel</kbd><span>Weapons (buy more at the dealers, pink on the map)</span><kbd>G</kbd><span>Detonate sticky bombs</span>
-      <kbd>F</kbd><span>Enter, exit, carjack · online: ride with another player</span><kbd>E</kbd><span>Talk, use</span>
-      <kbd>K</kbd><span>Fast travel</span><kbd>N</kbd><span>Call your car</span>
-      <kbd>C</kbd><span>Crouch (sprint + C slides)</span><kbd>X</kbd><span>Dodge roll</span>
-      <kbd>Q</kbd><span>Aim lock (no right click needed)</span><kbd>Z</kbd><span>Scope zoom while aiming</span>
-      <kbd>U</kbd><span>Emote wheel (faces whoever's nearest)</span><kbd>Shift</kbd><span>Sprint</span>
-      <kbd>B</kbd><span>Build mode (construction)</span><kbd>F</kbd><span>Planes, boats and the helicopter too</span>
-      <kbd>M</kbd><span>Map + waypoint</span><kbd>R</kbd><span>Next radio station</span>
-      <kbd>Tab</kbd><span>Weapon wheel: hold and point, or tap it to keep it open (touchpad), or scroll</span><kbd>Q</kbd><span>Radio wheel in a car: hold, or tap to keep it open</span>
-      <kbd>Enter</kbd><span>Chat</span><kbd>L</kbd><span>Hold: players (online)</span>
-      <kbd>J</kbd><span>Courier job (offline)</span><kbd>Y / T</kbd><span>Weather / skip an hour (offline)</span>
-      <kbd>V</kbd><span>Voices on/off</span><kbd>Esc</kbd><span>Pause</span>
+    <header><h2>Controls</h2></header>
+    <div class="keygroups">
+      <div class="group"><h4 class="cap">On foot</h4><div class="seglist"><div class="tile krow"><span>Move</span><kbd>W A S D</kbd></div><div class="tile krow"><span>Look</span><kbd>Mouse</kbd></div><div class="tile krow"><span>Sprint</span><kbd>Shift</kbd></div><div class="tile krow"><span>Jump · glide</span><kbd>Space</kbd></div><div class="tile krow"><span>Crouch · slide</span><kbd>C</kbd></div><div class="tile krow"><span>Roll</span><kbd>X</kbd></div><div class="tile krow"><span>Emotes</span><kbd>U</kbd></div></div></div>
+      <div class="group"><h4 class="cap">Fighting</h4><div class="seglist"><div class="tile krow"><span>Attack</span><kbd>Click</kbd></div><div class="tile krow"><span>Aim</span><kbd>Right click</kbd></div><div class="tile krow"><span>Aim lock</span><kbd>Q</kbd></div><div class="tile krow"><span>Zoom</span><kbd>Z</kbd></div><div class="tile krow"><span>Weapons</span><kbd>1–0</kbd></div><div class="tile krow"><span>Weapon wheel</span><kbd>Tab</kbd></div><div class="tile krow"><span>Detonate</span><kbd>G</kbd></div></div></div>
+      <div class="group"><h4 class="cap">Vehicles</h4><div class="seglist"><div class="tile krow"><span>Get in · out</span><kbd>F</kbd></div><div class="tile krow"><span>Car jump</span><kbd>X</kbd></div><div class="tile krow"><span>Call your car</span><kbd>N</kbd></div><div class="tile krow"><span>Radio wheel</span><kbd>Q</kbd></div><div class="tile krow"><span>Next station</span><kbd>R</kbd></div></div></div>
+      <div class="group"><h4 class="cap">Town</h4><div class="seglist"><div class="tile krow"><span>Talk · use</span><kbd>E</kbd></div><div class="tile krow"><span>Map</span><kbd>M</kbd></div><div class="tile krow"><span>Fast travel</span><kbd>K</kbd></div><div class="tile krow"><span>Build</span><kbd>B</kbd></div><div class="tile krow"><span>Courier job</span><kbd>J</kbd></div><div class="tile krow"><span>Weather · hour</span><kbd>Y / T</kbd></div><div class="tile krow"><span>Chat</span><kbd>Enter</kbd></div><div class="tile krow"><span>Players</span><kbd>L</kbd></div><div class="tile krow"><span>Voices</span><kbd>V</kbd></div><div class="tile krow"><span>Pause</span><kbd>Esc</kbd></div></div></div>
+      <div class="group"><h4 class="cap">Gamepad in menus</h4><div class="seglist"><div class="tile krow"><span>Move</span><kbd>D-pad</kbd></div><div class="tile krow"><span>Choose</span><kbd>A</kbd></div><div class="tile krow"><span>Back</span><kbd>B</kbd></div><div class="tile krow"><span>Tabs</span><kbd>LB · RB</kbd></div><div class="tile krow"><span>Pause</span><kbd>Start</kbd></div></div></div>
     </div>
   </section>
 </div>
@@ -600,8 +606,9 @@ button.mini{align-self:flex-start;font:700 12px/1 var(--ui);letter-spacing:.08em
     <button class="mbtn small" id="pchar">Character</button>
     <button class="mbtn small" id="pset">Settings</button>
     <button class="mbtn small" id="pleave">Main menu</button>
-    <button class="mbtn small" id="abandon" hidden>Abandon mission</button>
+    <button class="mbtn small" id="abandon" hidden>Abandon</button>
   </div>
+  <div class="seg" id="jtabs" role="tablist"><button data-j="story" class="on">Story</button><button data-j="people">People</button><button data-j="crime">Crime</button><button data-j="help">Help</button></div>
   <div id="journal" class="journal"></div>
 </div></div>
 
@@ -693,6 +700,11 @@ import { createMusic, OWN as OWN_MUSIC } from './src/audio/music.js';
 import { createNightLights, headlightBeam } from './src/nightlights.js';
 import * as ACH from './src/ui/achievements.js';
 import { createPost } from './src/post.js';
+import { col } from './src/ui/palette.js';
+import { svg as icon } from './src/ui/icons.js';
+import { initPad } from './src/ui/pad.js';
+import * as MOTION from './src/ui/motion.js';
+import { initMapFilter, catShown, LM_CAT } from './src/ui/mapfilter.js';
 import { createAtmosphere } from './src/atmos.js';
 import { createSkyEnv } from './src/skyenv.js';
 import { createCascades, FAR_LAYER } from './src/cascades.js';
@@ -4665,6 +4677,8 @@ function buildMailboxes() {
 let SIGNALS = null;
 // the skin picker's turntable has its own WebGL context: while it's up the world keeps simulating but isn't drawn (the
 // menu covers it), so the two never fight over the GPU
+const VIEWHOLD = { n: 0 }; // frames drawn since a covering screen opened (see tick)
+for (const ev of ['resize', 'change', 'input']) addEventListener(ev, () => { VIEWHOLD.n = 0; }, { passive: true }); // a new size clears the canvas; a setting may change the view
 function drawFrame() {
   if (SHELL.previewOpen && SHELL.previewOpen()) return;
   for (const p of peds) p.rig.g.matrixWorldAutoUpdate = p.rig.g.visible; // a hidden body's ~90 bones wait until it shows again
@@ -4932,8 +4946,9 @@ function speak(text, x, z, pitch = 1) {
 
 // ============================================================ HUD helpers
 function notify(text, cls = '', dur = 4500) {
-  const d = document.createElement('div'); d.className = 'note ' + cls; d.innerHTML = text; $('feed').appendChild(d);
-  setTimeout(() => { d.classList.add('out'); setTimeout(() => d.remove(), 320); }, dur); while ($('feed').children.length > 5) $('feed').firstChild.remove();
+  const feed = $('feed'), d = document.createElement('div'); d.className = 'note ' + cls; d.innerHTML = text; feed.appendChild(d);
+  const drop = n => { if (n.isConnected) MOTION.flip(feed, () => n.remove()); }; // the notes under it glide up instead of jumping
+  setTimeout(() => { d.classList.add('out'); setTimeout(() => drop(d), 150); }, dur); while (feed.children.length > 5) drop(feed.firstChild);
 }
 let bigTimer = 0;
 function big(title, sub, cls, dur = 3.5) { $('bigt').textContent = title; $('bigs').textContent = sub || ''; $('big').className = 'hud ' + cls; $('big').hidden = false; bigTimer = dur; }
@@ -6098,7 +6113,7 @@ function runCheat(id, arg) {
       TESTER_FAST_TRAVEL = true;
       for (const w of WEAPONS) if (w.max) player.arsenal[w.id] = maxOf(w);
       if (!mapOpen) toggleMap();
-      notify('⚡ <b>TESTER MODE ACTIVE</b><br>Full arsenal unlocked & click map to fast travel anywhere.', '#38bdf8', 6000);
+      notify('<b>TESTER MODE ACTIVE</b><br>Full arsenal unlocked & click map to fast travel anywhere.', 'blue', 6000);
       drawBigMap();
       return;
     }
@@ -6796,7 +6811,7 @@ function playCursor(needClick) { // needClick: in play without the mouse capture
   const off = running && !paused && !openMenu() && !SHELL.isChatOpen();
   if (off !== cursorOff) { cursorOff = off; cv.style.cursor = off ? 'none' : ''; }
   if (needClick === hintOn) return; hintOn = needClick;
-  if (!clickHint) { clickHint = document.createElement('div'); clickHint.id = 'clickplay'; clickHint.textContent = 'Click to play'; clickHint.style.cssText = 'position:fixed;left:50%;top:58%;transform:translateX(-50%);z-index:15;padding:8px 16px;background:rgba(8,12,24,.72);color:#f3efe6;font:600 15px/1 var(--ui,system-ui);letter-spacing:.06em;text-transform:uppercase;pointer-events:none;border-left:3px solid var(--gold,#f0b23a)'; document.body.append(clickHint); }
+  if (!clickHint) { clickHint = document.createElement('div'); clickHint.id = 'clickplay'; clickHint.textContent = 'Click to play'; clickHint.style.cssText = 'position:fixed;left:50%;top:58%;transform:translateX(-50%);z-index:15;padding:10px 18px;background:var(--glass);border:1px solid var(--hair);border-radius:999px;color:var(--bone);font:600 16px/1 var(--ui);pointer-events:none'; document.body.append(clickHint); }
   clickHint.hidden = !needClick;
 }
 const canLock = 'requestPointerLock' in HTMLElement.prototype && !matchMedia('(pointer: coarse)').matches;
@@ -6837,10 +6852,13 @@ function closeMenus(keep) {
   if (keep !== 'wheel' && typeof WHEEL !== 'undefined' && WHEEL.open) WHEEL.cancel();
   if (keep !== 'social' && SOCIAL.isOpen) $('social-modal').hidden = true; // a chat with a local (src/social.js)
 }
+let JTAB = 'story'; // the pause journal shows one tab at a time
+function jtab(k = JTAB) { JTAB = k; for (const b of $('jtabs').children) b.classList.toggle('on', b.dataset.j === k); for (const x of $('journal').children) x.hidden = x.dataset.j !== k; $('journal').scrollTop = 0; }
+$('jtabs').addEventListener('click', e => { const b = e.target.closest('button[data-j]'); if (b) jtab(b.dataset.j); });
 function setPaused(p) {
   if (p) closeMenus();
   paused = p; $('pause').classList.toggle('show', p);
-  if (p) { keys.clear(); mouseDown = rightDown = false; if (document.pointerLockElement) document.exitPointerLock(); if (engine) engine.g.gain.value = 0; $('journal').innerHTML = storyJournal(); $('abandon').hidden = !storyBusy(); persist(); }
+  if (p) { keys.clear(); mouseDown = rightDown = false; if (document.pointerLockElement) document.exitPointerLock(); if (engine) engine.g.gain.value = 0; $('journal').innerHTML = storyJournal(); jtab(); $('abandon').hidden = !storyBusy(); persist(); }
   if (p && AC) AC.suspend(); if (!p && AC) AC.resume();
   if (radio.el && !STATIONS[radio.st].proc) { if (p) radio.el.pause(); else if (player.inCar && radio.on) radio.el.play().catch(() => { }); }
   if (!p) lockPointer(); // every way out of the pause menu (button, P, Esc) re-captures the mouse
@@ -7089,14 +7107,13 @@ function cycleWeapon(dir) {
   for (let k = 0; k < WEAPONS.length; k++) { i = (i + dir + WEAPONS.length) % WEAPONS.length; if (owned(i)) { selectWeapon(i); break; } }
 }
 // ---- weapon wheel (Tab or scroll) and radio wheel (Q in a car): src/ui/wheel.js
-const STATION_COLORS = ['#ff4fd8', '#ffb020', '#8fd3ff', '#d9a35b', '#ff5d3d', '#7dff6a', '#ffd43d', '#c08bff', '#4dffb8', '#ff8a65', '#9ad0ec'];
 const WW = createWheel({ title: 'Weapons', help: 'Point to choose · let go of Tab to equip · tap Tab to keep it open',
   stickyHelp: 'Swipe, ← → or a number to choose · click, Enter or Tab to equip · Esc to close', scrollHelp: 'Scroll to choose · equips when you stop · click to take it now',
-  items: () => WEAPONS.map((w, i) => ({ label: w.name, sub: i ? `${player.arsenal[w.id] | 0} / ${maxOf(w)}` : 'Bare hands', icon: WICONS[w.id], off: !owned(i), offText: 'Buy one from a dealer', wide: true, count: i && owned(i) ? player.arsenal[w.id] | 0 : null, color: '#f0b23a' })),
+  items: () => WEAPONS.map((w, i) => ({ label: w.name, sub: i ? `${player.arsenal[w.id] | 0} / ${maxOf(w)}` : 'Bare hands', icon: WICONS[w.id], off: !owned(i), offText: 'Buy one from a dealer', wide: true, count: i && owned(i) ? player.arsenal[w.id] | 0 : null })),
   current: () => player.weapon, onPick: i => selectWeapon(i), onClose: () => { if (running && !paused && !openMenu()) lockPointer(); }, tick: () => tone(1500, 0.015, 'square', 0.05) });
 const RW = createWheel({ title: 'Radio', help: 'Point to choose · let go of Q to tune · tap Q to keep it open',
   stickyHelp: 'Swipe, ← → or a number to choose · click, Enter or Q to tune · Esc to close',
-  items: () => [...STATIONS.map((S, i) => ({ label: S.name, sub: S.proc ? 'Original music · live' : 'Kevin MacLeod (CC BY)', icon: WICONS.radio, color: STATION_COLORS[i % STATION_COLORS.length], short: S.name.replace(/ ·.*/, '').replace(/\s*\d+(\.\d+)?$/, '').slice(0, 12) })), { label: 'Radio off', sub: 'Silence', icon: WICONS.off, color: '#8a8f98', short: 'OFF' }],
+  items: () => [...STATIONS.map((S, i) => ({ label: S.name, sub: S.proc ? 'Original music · live' : 'Kevin MacLeod (CC BY)', icon: WICONS.radio, short: S.name.replace(/ ·.*/, '').replace(/\s*\d+(\.\d+)?$/, '').slice(0, 12) })), { label: 'Radio off', sub: 'Silence', icon: WICONS.off, short: 'OFF' }],
   current: () => radio.on ? radio.st : STATIONS.length,
   onPick: i => { if (i >= STATIONS.length) { radio.on = false; radioStop(); return; } radio.on = true; radio.st = i; radio.track = -1; sfx.tune(); radioPlay(false); },
   onClose: () => { if (running && !paused && !openMenu()) lockPointer(); }, tick: () => tone(1500, 0.015, 'square', 0.05) });
@@ -7123,7 +7140,7 @@ function doEmote(i) {
 }
 const EW = createWheel({ title: 'Emotes', help: 'Point to choose · let go of U to play it · tap U to keep it open',
   stickyHelp: 'Swipe, ← → or a number to choose · click, Enter or U to play it · Esc to close',
-  items: () => EMOTES.map(([k, label, icon]) => ({ label, sub: k === 'dance' ? 'A different one each time' : LONG_EMOTES.has(k) ? 'Until you move' : '', icon, color: '#ff7a2e' })),
+  items: () => EMOTES.map(([k, label, icon]) => ({ label, sub: k === 'dance' ? 'A different one each time' : LONG_EMOTES.has(k) ? 'Until you move' : '', icon })),
   current: () => lastEmote, onPick: i => doEmote(i), onClose: () => { if (running && !paused && !openMenu()) lockPointer(); }, tick: () => tone(1500, 0.015, 'square', 0.05) });
 const WHEEL = { get open() { return WW.open || RW.open || EW.open; }, cur() { return WW.open ? WW : RW.open ? RW : EW; }, cancel() { WW.cancel(); RW.cancel(); EW.cancel(); } };
 const WHEEL_DIGITS = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9', 'Digit0', 'Minus', 'Equal'];
@@ -7459,7 +7476,7 @@ function setupTravel() {
   document.body.appendChild(el);
 }
 function refreshTravel(justUnlocked) { // grey out what's still locked; announce what just opened
-  for (const t of TRAVEL) { if (!t.btn) continue; const L = t.locked && t.locked(); t.btn.classList.toggle('locked', !!L); t.rg.innerHTML = L ? '🔒 ' + t.why : t.rgText.replace(/[<>&]/g, ''); }
+  for (const t of TRAVEL) { if (!t.btn) continue; const L = t.locked && t.locked(); t.btn.classList.toggle('locked', !!L); t.rg.innerHTML = L ? icon('lock', 'inl') + t.why : t.rgText.replace(/[<>&]/g, ''); }
   const t = justUnlocked && TRAVEL.find(x => x.lock === justUnlocked); if (t) notify(`New fast travel: <b>${t.name}</b> (K)`, 'green', 5000);
 }
 function toggleTravel() {
@@ -7767,7 +7784,6 @@ function openGarage(G) {
   if (document.pointerLockElement) document.exitPointerLock();
   let el = $('garage'); if (!el) { el = document.createElement('div'); el.id = 'garage'; document.body.appendChild(el); el.addEventListener('click', garageClick); showroomInput(el); }
   // a side panel; the rest of the screen is a showroom of your car (drag to turn it, scroll to zoom)
-  el.style.cssText = 'position:fixed;inset:0;z-index:40;display:flex;align-items:stretch;justify-content:flex-end;background:linear-gradient(90deg,rgba(10,12,16,0) 0%,rgba(10,12,16,0) 50%,rgba(10,12,16,.55) 100%);font:600 15px/1.35 var(--ui,system-ui);color:#f3efe6;cursor:grab';
   SHOW.yaw = null; SHOW.dist = 1; el.hidden = false; showHud(false); renderGarage(); // a clean showroom: no HUD over the car
 }
 function closeGarage() { garageOpen = false; travelOpen = false; const el = $('garage'); if (el) el.hidden = true; camera.clearViewOffset(); camera.updateProjectionMatrix(); if (running) showHud(true); const v = player.inCar, e = v && v.ownedId && ownedEntry(v.ownedId); if (e) applyMods(v, e); lockPointer(); }
@@ -7810,27 +7826,29 @@ function lookTry(en, act) {
   return null;
 }
 function lookCost(act) { const [a, x, y] = act.split(':'); if (LOOKS[a]) { const c = LOOKS[a][2]; return typeof c === 'function' ? c(+x) : c; } if (a === 'part') return PARTS[x].opts[+y][1]; return 0; }
-const btn = (act, label, dis) => `<button data-act="${act}" ${dis ? 'disabled' : ''} style="margin:3px 4px 3px 0;padding:6px 10px;background:${dis ? '#1b1f25' : '#2a313b'};color:${dis ? '#666' : 'inherit'};border:1px solid #3a424e;border-radius:6px;font:inherit;cursor:${dis ? 'default' : 'pointer'}">${label}</button>`;
-const swatch = hex => `<span style="display:inline-block;width:11px;height:11px;border-radius:3px;vertical-align:-1px;margin-right:5px;border:1px solid #0006;background:${hex == null ? 'linear-gradient(135deg,#888 50%,#555 50%)' : '#' + hex.toString(16).padStart(6, '0')}"></span>`;
-const statBar = (label, n) => `<div style="display:flex;align-items:center;gap:8px;margin:3px 0"><span style="width:70px;opacity:.75">${label}</span><span style="flex:1;height:7px;background:#1b1f25;border-radius:4px;overflow:hidden"><i style="display:block;height:100%;width:${n * 10}%;background:linear-gradient(90deg,#f0b23a,#ff7a1a)"></i></span><b style="width:28px;text-align:right">${n.toFixed(1)}</b></div>`;
+// the garage panel's parts (styled in src/ui/sunset.css: .gpanel and the g- classes)
+const btn = (act, label, dis, on) => `<button class="g-opt${on ? ' on' : ''}" data-act="${act}" ${dis || on ? 'disabled' : ''}>${label}</button>`;
+const swatch = hex => `<span class="g-swatch${hex == null ? ' none' : ''}"${hex == null ? '' : ` style="background:#${hex.toString(16).padStart(6, '0')}"`}></span>`; // the car's own paint: world colour, not interface
+const statBar = (label, n) => `<div class="g-stat"><span>${label}</span><i><b style="width:${n * 10}%"></b></i><em>${n.toFixed(1)}</em></div>`;
+const pips = (lv, max) => `<span class="g-pips" aria-label="level ${lv} of ${max}">${'<i class="on"></i>'.repeat(lv)}${'<i></i>'.repeat(max - lv)}</span>`;
 const GTABS = [['perf', 'Performance'], ['paint', 'Paint'], ['wheels', 'Wheels'], ['body', 'Body'], ['lights', 'Lights']];
 function renderGarage() {
   const el = $('garage'), v = player.inCar, e = v && v.ownedId && ownedEntry(v.ownedId), list = garageList(), tab = SHOW.tab || 'perf';
-  let h = `<div style="background:rgba(22,25,31,.94);border-left:1px solid #3a3f48;padding:18px 22px;width:min(460px,94vw);height:100%;box-sizing:border-box;overflow:auto;cursor:default"><div style="display:flex;justify-content:space-between;align-items:baseline"><div style="font-size:22px">${GARAGE_AT && GARAGE_AT.name || 'GARAGE'}</div><div style="color:#7dff6a">$${Math.round(save.money).toLocaleString()}</div></div>`;
-  if (v && !v.isCop && !v.dead) h += `<div style="margin:10px 0">${btn('store', e ? 'Repair this car (free)' : 'Save this car to the garage')}</div>`;
-  else if (v && v.isCop) h += `<div style="opacity:.7;margin:10px 0">The mechanic won't touch a Sheriff's cruiser.</div>`;
+  let h = `<div class="gpanel"><div class="g-head"><h2>${GARAGE_AT && GARAGE_AT.name || 'Garage'}</h2><span class="g-money">$${Math.round(save.money).toLocaleString()}</span></div>`;
+  if (v && !v.isCop && !v.dead) h += `<div class="g-sec">${btn('store', e ? 'Repair this car (free)' : 'Save this car to the garage')}</div>`;
+  else if (v && v.isCop) h += `<p class="g-note">The mechanic won't touch a Sheriff's cruiser.</p>`;
   if (e) {
-    const opt = (act, label, on) => btn(act, label + (lookCost(act) && !on ? ` $${lookCost(act)}` : ''), on || save.money < lookCost(act));
-    const row = (title, inner) => `<div style="margin:9px 0 3px;opacity:.8;font-size:13px;letter-spacing:.06em;text-transform:uppercase">${title}</div><div>${inner}</div>`;
-    h += `<div style="margin-top:10px;font-size:17px">${carName(e)}</div><div style="display:flex;gap:4px;flex-wrap:wrap;margin:8px 0 4px">${GTABS.map(([k, n]) => `<button data-act="tab:${k}" style="padding:6px 11px;border-radius:7px;border:1px solid #3a424e;background:${k === tab ? '#f0b23a' : '#2a313b'};color:${k === tab ? '#111' : 'inherit'};font:inherit;cursor:pointer">${n}</button>`).join('')}</div>`;
+    const opt = (act, label, on) => btn(act, label + (lookCost(act) && !on ? ` <small>$${lookCost(act)}</small>` : ''), save.money < lookCost(act), on);
+    const row = (title, inner) => `<h3 class="g-row">${title}</h3><div class="g-opts">${inner}</div>`;
+    h += `<div class="g-car">${carName(e)}</div><div class="tabs g-tabs" role="tablist">${GTABS.map(([k, n]) => `<button data-act="tab:${k}" role="tab" aria-selected="${k === tab}" class="${k === tab ? 'on' : ''}">${n}</button>`).join('')}</div>`;
     const P = e.parts || {};
     if (tab === 'perf') {
-      const R = TUNE.ratings(v.spec, v); h += `<div style="margin:8px 0">${statBar('Speed', R.speed)}${statBar('Accel', R.accel)}${statBar('Handling', R.handling)}${statBar('Braking', R.braking)}</div>`;
-      for (const k in MODS) { const M2 = MODS[k], lv = (e.mods || {})[k] || 0, next = M2.cost[lv]; h += `<div style="margin:7px 0">${M2.name} <span style="color:#f0b23a">${'●'.repeat(lv)}</span><span style="opacity:.35">${'●'.repeat(M2.max - lv)}</span> <span style="opacity:.6;font-size:13px">${M2.desc}</span><br>${lv < M2.max ? btn('mod:' + k, `Level ${lv + 1}: $${next}`, save.money < next) : '<span style="opacity:.6">Maxed</span>'}</div>`; }
-      h += `<div style="opacity:.6;font-size:12px">Upgrades build on the car's own numbers: a faster car gains more from the same level.</div>`;
+      const R = TUNE.ratings(v.spec, v); h += `<div class="g-sec">${statBar('Speed', R.speed)}${statBar('Accel', R.accel)}${statBar('Handling', R.handling)}${statBar('Braking', R.braking)}</div>`;
+      for (const k in MODS) { const M2 = MODS[k], lv = (e.mods || {})[k] || 0, next = M2.cost[lv]; h += `<div class="g-mod"><div><b>${M2.name}</b>${pips(lv, M2.max)}</div><p class="g-note">${M2.desc}</p>${lv < M2.max ? btn('mod:' + k, `Level ${lv + 1} <small>$${next}</small>`, save.money < next) : '<span class="g-note">Maxed</span>'}</div>`; }
+      h += `<p class="g-note">Upgrades build on the car's own numbers: a faster car gains more from the same level.</p>`;
     }
     if (tab === 'paint') {
-      h += row('Colour ($50)', TUNE.COLORS.map((p, i) => btn('paint:' + i, swatch(p[1]) + p[0], (e.paint ?? null) === p[1] || save.money < 50)).join(''));
+      h += row('Colour <small>$50</small>', TUNE.COLORS.map((p, i) => btn('paint:' + i, swatch(p[1]) + p[0], save.money < 50, (e.paint ?? null) === p[1])).join(''));
       h += row('Finish', TUNE.FINISHES.map((f, i) => opt('fin:' + i, f[0], (e.finish | 0) === i)).join(''));
       h += row('Trim', TUNE.TRIMS.map((f, i) => opt('trim:' + i, swatch(f[2]) + f[0], (e.trim | 0) === i)).join(''));
       h += row('Windows', TUNE.GLASS.map((f, i) => opt('glass:' + i, swatch(f[2]) + f[0], (e.glass | 0) === i)).join(''));
@@ -7844,14 +7862,14 @@ function renderGarage() {
     if (tab === 'body') for (const k of ['spoiler', 'front', 'hood', 'roof', 'skirts', 'rear', 'exhaust', 'rockets']) h += row(PARTS[k].name, PARTS[k].opts.map((o, i) => opt(`part:${k}:${i}`, o[0], (P[k] | 0) === i)).join(''));
     if (tab === 'lights') {
       h += row('Headlights', TUNE.HEADLIGHTS.map((f, i) => opt('head:' + i, swatch(f[2]) + f[0], (e.head | 0) === i)).join(''));
-      h += row('Underglow ($150)', NEONS.map((p, i) => btn('neon:' + i, swatch(p[1]) + p[0], (e.neon ?? null) === p[1] || save.money < 150)).join(''));
-      h += `<div style="opacity:.6;font-size:12px;margin-top:6px">Underglow lights the road under you, brightest at night.</div>`;
+      h += row('Underglow <small>$150</small>', NEONS.map((p, i) => btn('neon:' + i, swatch(p[1]) + p[0], save.money < 150, (e.neon ?? null) === p[1])).join(''));
+      h += `<p class="g-note">Underglow lights the road under you, brightest at night.</p>`;
     }
   }
-  h += `<div style="margin-top:16px;font-size:17px">YOUR CARS (${list.length}/8)</div>`;
-  if (!list.length) h += `<div style="opacity:.6">None yet. Drive a car in here and save it.</div>`;
-  for (const c of list) { const live = liveOwned(c.id); h += `<div style="margin:6px 0">${carName(c)} <span style="opacity:.55">${live && !live.dead ? (live === player.inCar ? '· driving' : '· out') : '· in the garage'}</span> ${Object.entries(c.mods || {}).filter(([, n]) => n).map(([k, n]) => MODS[k] ? `${MODS[k].name} ${n}` : '').filter(Boolean).join(', ')}<br>${live === player.inCar ? '' : btn('take:' + c.id, 'Take it', !!player.inCar)}${btn('sell:' + c.id, 'Scrap')}</div>`; }
-  h += `<div style="opacity:.6;font-size:13px;margin-top:10px">Hover an option to see it on the car · drag the car to turn it, scroll to zoom · C anywhere brings your last car to you · Esc or E to close</div>${btn('close', 'Close')}</div>`;
+  h += `<h3 class="g-row g-cars">Your cars <small>${list.length} of 8</small></h3>`;
+  if (!list.length) h += `<p class="g-note">None yet. Drive a car in here and save it.</p>`;
+  for (const c of list) { const live = liveOwned(c.id); h += `<div class="g-mine"><div><b>${carName(c)}</b> <span class="g-note">${live && !live.dead ? (live === player.inCar ? 'driving' : 'out') : 'in the garage'}</span></div><p class="g-note">${Object.entries(c.mods || {}).filter(([, n]) => n).map(([k, n]) => MODS[k] ? `${MODS[k].name} ${n}` : '').filter(Boolean).join(', ')}</p>${live === player.inCar ? '' : btn('take:' + c.id, 'Take it', !!player.inCar)}${btn('sell:' + c.id, 'Scrap')}</div>`; }
+  h += `<p class="g-note g-help">Hover an option to see it on the car · drag the car to turn it, scroll to zoom · C anywhere brings your last car to you · Esc or E to close</p><button class="mbtn small g-close" data-act="close">Close</button></div>`;
   el.innerHTML = h;
 }
 function garageClick(ev) {
@@ -7922,7 +7940,7 @@ function updatePlayer(dt) {
     const hop = v.hopLv || 0; v.hopCd = Math.max(0, (v.hopCd || 0) - dt);
     if (keys.has('KeyX') && !getIn && !v.dead && !v.air && !GAMES.inside) {
       if (hop > 0 && v.hopCd <= 0) { const up = 3.6 + 1.6 * hop, fwd = 1 + 1.3 * hop; launchCar(v, up, -0.05 * hop, 0); v.vel.x += v.fx * fwd; v.vel.y += v.fz * fwd; v.hopCd = 2.4 - hop * 0.2; sfx.punch && sfx.punch(0.6); shake = Math.max(shake, 0.25); smoke.emit(v.pos.x, v.pos.y + 0.2, v.pos.z, 0, 0.6, 0, 1.4, 2.2, 0.75, 0.7, 0.62, 1.4); }
-      else if (hop === 0 && simTime - (v.hopHint || -99) > 8) { v.hopHint = simTime; notify('Fit a <b>Hydraulic jump</b> at a garage to jump this car.', '#f0b23a', 2600); }
+      else if (hop === 0 && simTime - (v.hopHint || -99) > 8) { v.hopHint = simTime; notify('Fit a <b>Hydraulic jump</b> at a garage to jump this car.', '', 2600); }
     }
     if (v.air && !v.dead && keys.has('Space') && !GAMES.inside && hop > 0) { // SPACE in the air: glide (not in the crew games); needs the jump upgrade, stronger each level
       if (v.airT < 0.15 && !v.boosted) { v.vy = Math.max(v.vy, 0) + 4 + 2.5 * hop; v.boosted = true; sfx.whoosh(1); shake = Math.max(shake, 0.4); } // the kick off the lip
@@ -9166,7 +9184,7 @@ function updateCamera(dt) {
 // ============================================================ minimap + big map (aerial photo underlay)
 const mm = $('minimap'), mctx = mm.getContext('2d');
 const MMD = Math.min(devicePixelRatio, 2); mm.width = mm.height = 210 * MMD;
-function roadStyle(t) { return t <= 1 ? '#f2e2b6' : t <= 3 ? '#e4dfd0' : t === 6 ? 'rgba(90,96,90,.7)' : 'rgba(200,205,198,.85)'; }
+function roadStyle(t) { return t <= 1 ? col('flare') : t <= 3 ? col('bone') : t === 6 ? col('dusk', 0.7) : col('dust', 0.85); }
 const groundImgs = []; // {img, x0, z0, x1, z1} in game coords (approximate rectangles)
 function prepMapImages() {
   if (!AER.ground) return;
@@ -9203,14 +9221,7 @@ function mapMask() {
   if (OUTER.ready) { const I = OUTER.idx, r = [I.i0 * I.tile, I.j0 * I.tile, (I.i1 + 1) * I.tile, (I.j1 + 1) * I.tile]; return (photoMask = MAPKIT.buildPhotoMask(r, [], [], [{ x: (r[0] + r[2]) / 2, z: (r[1] + r[3]) / 2, r: 1e6 }], 400)); }
   return (photoMask = MAPKIT.buildPhotoMask(photoRect(), D.roads, D.buildings, REGIONS.map(r => ({ x: r.x, z: r.z, r: 700 }))));
 }
-const LM_COLOR = {
-  school: '#f2c14e', park: '#7fc25a', water: '#4fb3e8', hospital: '#ff5a5a', police: '#3b7bff',
-  library: '#d8b98a', fire_station: '#ff8a3d', university: '#f2c14e', beach: '#f5d58a',
-  attraction: '#c98cff', pier: '#b8c6d0', stadium: '#ffb14a', airport: '#9ad0ff',
-  military: '#a8a07a', mall: '#ff7eb6', peak: '#c9b49a',
-  shop: '#38bdf8', restaurant: '#f97316', fast_food: '#ef4444', cafe: '#10b981',
-  bank: '#0284c7', fuel: '#eab308', post_office: '#818cf8'
-};
+const LM_COLOR = { hospital: 'blood', police: 'siren' }; // every other place is bone: places are told apart by icon and name (STYLE.md)
 const LM_PLURAL = {
   school: 'schools', park: 'parks', water: 'lakes', hospital: 'hospitals', police: 'police stations',
   library: 'libraries', fire_station: 'fire stations', university: 'campuses', beach: 'beaches',
@@ -9238,31 +9249,38 @@ function mapMarks(big) {
         if (mapView.mpp > 14 && !(MAJOR_LM.has(p.type) || p.type === 'mall' || p.area > 250000 || /High School|Community Park|Old Poway/.test(p.name))) continue;
         if (mapView.mpp > 8.5 && ['shop', 'restaurant', 'fast_food', 'cafe'].includes(p.type)) continue;
       }
-      out.push({ kind: 'icon', pri: 4, x: p.x, z: p.z, glyph: p.type, color: LM_COLOR[p.type] || '#ddd', label: p.name, group: 'lm:' + p.type, plural: LM_PLURAL[p.type] });
+      out.push({ kind: 'icon', pri: 4, x: p.x, z: p.z, glyph: p.type, color: LM_COLOR[p.type] || 'bone', label: p.name, group: 'lm:' + p.type, plural: LM_PLURAL[p.type], cat: LM_CAT[p.type] || p.type });
     }
   } else { // cops, fights, the helicopter, an owner coming for their car; where you wake up
-    for (const p of peds) { if (p.state === 'dead') continue; if (p.isCop) out.push({ kind: 'dot', pri: 4, x: p.pos.x, z: p.pos.z, color: '#3b7bff' }); else if (p.state === 'fight' || p.state === 'call') out.push({ kind: 'dot', pri: 4, x: p.pos.x, z: p.pos.z, color: '#d4302f' }); else if (p.callT > 0 && p.witness) out.push({ kind: 'dot', pri: 4, x: p.pos.x, z: p.pos.z, color: '#ffb020' }); }
-    for (const v of vehicles) { if (v.isCop && !v.dead) out.push({ kind: 'dot', pri: 4, x: v.pos.x, z: v.pos.z, r: 4.5, color: v.siren && fl ? '#ff3030' : '#3b7bff', edge: v.siren }); if (v.avenger) out.push({ kind: 'dot', pri: 4, x: v.pos.x, z: v.pos.z, r: 4.5, color: '#ff8c1a', edge: true }); }
-    if (police.heli) out.push({ kind: 'dot', pri: 4, x: police.heli.pos.x, z: police.heli.pos.z, r: 6, color: fl ? '#ff3030' : '#3b7bff', edge: true });
-    if (HOSPITAL) out.push({ kind: 'icon', pri: 3, x: HOSPITAL.x, z: HOSPITAL.z, glyph: 'hospital', color: '#ff5a5a', label: 'Hospital' });
-    if (SHERIFF) out.push({ kind: 'icon', pri: 3, x: SHERIFF.x, z: SHERIFF.z, glyph: 'police', color: '#3b7bff', label: 'Sheriff' });
+    for (const p of peds) { if (p.state === 'dead') continue; if (p.isCop) out.push({ kind: 'dot', pri: 4, x: p.pos.x, z: p.pos.z, color: 'siren' }); else if (p.state === 'fight' || p.state === 'call') out.push({ kind: 'dot', pri: 4, x: p.pos.x, z: p.pos.z, color: 'blood' }); else if (p.callT > 0 && p.witness) out.push({ kind: 'dot', pri: 4, x: p.pos.x, z: p.pos.z, color: 'flare' }); }
+    for (const v of vehicles) { if (v.isCop && !v.dead) out.push({ kind: 'dot', pri: 4, x: v.pos.x, z: v.pos.z, r: 4.5, color: v.siren && fl ? 'blood' : 'siren', edge: v.siren }); if (v.avenger) out.push({ kind: 'dot', pri: 4, x: v.pos.x, z: v.pos.z, r: 4.5, color: 'ember', edge: true }); }
+    if (police.heli) out.push({ kind: 'dot', pri: 4, x: police.heli.pos.x, z: police.heli.pos.z, r: 6, color: fl ? 'blood' : 'siren', edge: true });
+    if (HOSPITAL) out.push({ kind: 'icon', pri: 3, x: HOSPITAL.x, z: HOSPITAL.z, glyph: 'hospital', color: 'blood', label: 'Hospital' });
+    if (SHERIFF) out.push({ kind: 'icon', pri: 3, x: SHERIFF.x, z: SHERIFF.z, glyph: 'police', color: 'siren', label: 'Sheriff' });
   }
   // gun shops (only the nearest one waits at the minimap's edge), your garage
   let near = null, nd = Infinity; for (const S of DEALERS) { const d = hyp(S.x - f.x, S.z - f.z); if (d < nd) { nd = d; near = S; } }
-  for (const S of DEALERS) out.push({ kind: 'icon', pri: 3, x: S.x, z: S.z, glyph: 'shop', color: '#ff3cac', label: S.name, group: 'shop', plural: 'gun shops', edge: !big && S === near });
-  out.push(...garageMarks(GARAGES[0] || GARAGE), ...GAMES.mapMarks()); // yours, the ones the story opens (src/world/garages.js), the crew garages (src/games)
-  for (const G of GARAGES.slice(1)) out.push({ kind: 'icon', pri: 3, x: G.x, z: G.z, glyph: 'garage', color: '#d9dde3', label: G.name, group: 'garage', plural: 'garages' }); // out in the county
+  for (const S of DEALERS) out.push({ kind: 'icon', pri: 3, x: S.x, z: S.z, glyph: 'gun', color: 'ember', label: S.name, group: 'shop', plural: 'gun shops', edge: !big && S === near, cat: 'gun' });
+  for (const m of [...garageMarks(GARAGES[0] || GARAGE), ...GAMES.mapMarks()]) out.push({ ...m, cat: 'garage' }); // yours, the ones the story opens (src/world/garages.js), the crew garages (src/games)
+  for (const G of GARAGES.slice(1)) out.push({ kind: 'icon', pri: 3, x: G.x, z: G.z, glyph: 'garage', color: 'ember', label: G.name, group: 'garage', plural: 'garages', cat: 'garage' }); // out in the county
   // missions, the courier job, your waypoint
   for (const b of storyMapMarks()) {
-    if (b.letter) out.push({ kind: 'icon', pri: 2, x: b.x, z: b.z, glyph: b.letter, color: b.color, label: b.label, edge: b.edge, group: 'giver', plural: 'jobs' });
+    if (b.letter) out.push({ kind: 'icon', pri: 2, x: b.x, z: b.z, glyph: b.letter, color: b.color, label: b.label, edge: b.edge, group: 'giver', plural: 'jobs', cat: b.cat || 'jobs' });
     else if (b.size >= 6) out.push({ kind: 'icon', pri: 2, x: b.x, z: b.z, glyph: 'star', color: b.color, label: b.label, edge: b.edge });
     else out.push({ kind: 'dot', pri: 2, x: b.x, z: b.z, r: b.size, color: b.color, edge: b.edge });
   }
-  if (job) out.push({ kind: 'icon', pri: 2, x: job.x, z: job.z, glyph: 'star', color: '#f0b23a', label: job.name, edge: true });
-  if (waypoint) out.push({ kind: 'pin', pri: 2, x: waypoint.x, z: waypoint.z, color: '#b06cff', label: (waypoint.name ? waypoint.name + ' · ' : '') + fmtDist(hyp(waypoint.x - f.x, waypoint.z - f.z)), nodist: true, edge: true });
+  if (job) out.push({ kind: 'icon', pri: 2, x: job.x, z: job.z, glyph: 'star', color: 'flare', label: job.name, edge: true });
+  if (waypoint) out.push({ kind: 'pin', pri: 2, x: waypoint.x, z: waypoint.z, color: 'flare', label: (waypoint.name ? waypoint.name + ' · ' : '') + fmtDist(hyp(waypoint.x - f.x, waypoint.z - f.z)), nodist: true, edge: true });
   out.push(...MAPKIT.playerMarks(big)); // other players
   // missions, your job and your waypoint always show, and so do other players and the deputies (radar)
-  return out.filter(m => m.pri === 2 || m.always || m.kind === 'dot' || m.kind === 'player' || fogSeen(m.x, m.z));
+  return out.filter(m => (m.pri === 2 || m.always || m.kind === 'dot' || m.kind === 'player' || fogSeen(m.x, m.z)) && (!big || catShown(m.kind === 'player' ? 'players' : m.cat))); // the big map's sidebar filter
+}
+// the kinds of place the big map's filter lists: the ones that exist right now
+function mapCats() {
+  const c = new Set(['jobs', 'garage']); if (DEALERS.length) c.add('gun'); if (online) c.add('players');
+  for (const p of LANDMARKS) c.add(LM_CAT[p.type] || p.type);
+  if (storyMapMarks().some(b => b.cat === 'crime' && b.letter)) c.add('crime');
+  return c;
 }
 // The minimap's photo and streets, drawn north-up around where you are and reused while you stay near it: each frame
 // only turns and moves that picture. Redrawn when you've gone about half a map, the zoom changes, or new streets or
@@ -9281,7 +9299,7 @@ function minimapBase(f, mpp, span) {
   for (let gx = Math.floor(x0 / MB); gx <= Math.floor(x1 / MB); gx++) for (let gz = Math.floor(z0 / MB); gz <= Math.floor(z1 / MB); gz++) { const c = mapBins.get(ckey(gx, gz)); if (c) c.r.forEach(i => seenR.add(i)); }
   MAPKIT.drawMasked(g, mmLayer, mapMask(), L => {
     drawAerial(L, 0.9, [x0, z0, x1, z1]);
-    L.lineCap = L.lineJoin = 'round'; L.strokeStyle = 'rgba(18,22,28,.85)'; // ink outline, as on the big map
+    L.lineCap = L.lineJoin = 'round'; L.strokeStyle = col('night', 0.85); // ink outline, as on the big map
     for (const i of seenR) { const r = mapRoads[i]; if (r.t === 6) continue; L.lineWidth = Math.max(r.w * 0.6, 2 * mpp) + 2.4 * mpp; L.beginPath(); for (let q = 0; q < r.p.length; q += 2) q ? L.lineTo(r.p[q], r.p[q + 1]) : L.moveTo(r.p[q], r.p[q + 1]); L.stroke(); }
     for (const pass of [1, 0]) for (const i of seenR) {
       const r = mapRoads[i]; if ((r.t <= 3) !== !!pass) continue;
@@ -9297,13 +9315,13 @@ function drawMinimap() {
   const sp = player.inCar ? player.inCar.vel.length() : 0, mpp = (1.5 + sp * 0.04) / MMD;
   mctx.save(); mctx.clearRect(0, 0, W, W);
   mctx.beginPath(); mctx.arc(R, R, R, 0, TAU); mctx.clip();
-  mctx.fillStyle = '#2c3529'; mctx.fillRect(0, 0, W, W);
+  mctx.fillStyle = col('night'); mctx.fillRect(0, 0, W, W);
   mctx.translate(R, R); mctx.rotate(cam.yaw); mctx.scale(1 / mpp, 1 / mpp); mctx.translate(-f.x, -f.z);
   const span = R * mpp * 1.45, base = minimapBase(f, mpp, span);
   mctx.drawImage(base.canvas, base.x0, base.z0, base.x1 - base.x0, base.z1 - base.z0); // photo and streets, faded out past the edge of town
   drawFog(mctx, 'low'); // unexplored ground under a cloud (src/ui/fog.js); every frame, so the cheaper smoothing
   mctx.lineCap = mctx.lineJoin = 'round';
-  if (gps && gps.length > 2) { mctx.strokeStyle = job || storyTarget() ? '#f0b23a' : '#b06cff'; mctx.lineWidth = 5 * mpp; mctx.beginPath(); for (let k = 0; k < gps.length; k += 2) k ? mctx.lineTo(gps[k], gps[k + 1]) : mctx.moveTo(gps[k], gps[k + 1]); mctx.stroke(); }
+  if (gps && gps.length > 2) { mctx.strokeStyle = col('flare'); mctx.lineWidth = 5 * mpp; mctx.beginPath(); for (let k = 0; k < gps.length; k += 2) k ? mctx.lineTo(gps[k], gps[k + 1]) : mctx.moveTo(gps[k], gps[k + 1]); mctx.stroke(); }
   drawPoliceMap(mctx, mpp);
   mctx.restore();
   // markers: off-map ones that matter (players, missions, the waypoint, the nearest gun shop) wait on the rim
@@ -9318,7 +9336,7 @@ function drawMinimap() {
   MAPKIT.drawSelf(mctx, R, R, Math.PI - facing + cam.yaw, MMD * 0.85, performance.now() / 1000); // you, on top of everything
   mctx.restore();
   const nx = R + (R - 12) * Math.sin(cam.yaw), ny = R - (R - 12) * Math.cos(cam.yaw);
-  mctx.fillStyle = '#000'; mctx.beginPath(); mctx.arc(nx, ny, 7 * MMD, 0, TAU); mctx.fill(); mctx.fillStyle = '#fff'; mctx.font = `bold ${11 * MMD}px Arial`; mctx.textAlign = 'center'; mctx.textBaseline = 'middle'; mctx.fillText('N', nx, ny + 1);
+  mctx.fillStyle = col('night'); mctx.beginPath(); mctx.arc(nx, ny, 7 * MMD, 0, TAU); mctx.fill(); mctx.fillStyle = col('bone'); mctx.font = `700 ${12 * MMD}px "Barlow Condensed", Arial`; mctx.textAlign = 'center'; mctx.textBaseline = 'middle'; mctx.fillText('N', nx, ny + 1);
 }
 let mapOpen = false, mapView = null, bmTimer = 0, bmBase = null, bmDrawn = [], bmDpr = 1;
 const bm = $('bigmapc'), bctx = bm.getContext('2d');
@@ -9335,41 +9353,40 @@ function bigMapBase(W, H, dpr) {
   const cv = bmBase && bmBase.canvas.width === W && bmBase.canvas.height === H ? bmBase.canvas : Object.assign(document.createElement('canvas'), { width: W, height: H });
   const g = cv.getContext('2d'), sc = dpr / v.mpp, regions = [];
   // Artistic tactical midnight canvas
-  g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#090d16'; g.fillRect(0, 0, W, H);
+  g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = col('night'); g.fillRect(0, 0, W, H);
   g.save(); g.translate(W / 2, H / 2); g.scale(sc, sc); g.translate(-v.cx, -v.cz);
   MAPKIT.drawMasked(g, bmLayer, mapMask(), L => {
     L.imageSmoothingEnabled = true; drawAerial(L, 1, [v.cx - W / 2 * v.mpp / dpr, v.cz - H / 2 * v.mpp / dpr, v.cx + W / 2 * v.mpp / dpr, v.cz + H / 2 * v.mpp / dpr]);
-    // Half real, half stylized tactical map: cool oceanic grade & atmospheric region glow halos
-    L.globalCompositeOperation = 'soft-light'; L.fillStyle = 'rgba(70, 130, 205, .48)'; L.fillRect(v.cx - W * v.mpp, v.cz - H * v.mpp, W * v.mpp * 2, H * v.mpp * 2);
-    L.globalCompositeOperation = 'color'; for (const r of REGIONS) { const gr = L.createRadialGradient(r.x, r.z, 0, r.x, r.z, 1500); gr.addColorStop(0, r.col + '66'); gr.addColorStop(1, r.col + '00'); L.fillStyle = gr; L.fillRect(r.x - 1500, r.z - 1500, 3000, 3000); }
+    // the photo under a soft dusk grade, so the map sits in the interface's palette
+    L.globalCompositeOperation = 'soft-light'; L.fillStyle = col('dusk', 0.5); L.fillRect(v.cx - W * v.mpp, v.cz - H * v.mpp, W * v.mpp * 2, H * v.mpp * 2);
     L.globalCompositeOperation = 'source-over';
     L.lineCap = L.lineJoin = 'round';
     const vr = [v.cx - W / 2 * v.mpp / dpr - 50, v.cz - H / 2 * v.mpp / dpr - 50, v.cx + W / 2 * v.mpp / dpr + 50, v.cz + H / 2 * v.mpp / dpr + 50], inView = new Set();
     if (v.mpp < 20) { for (let gx = Math.floor(vr[0] / MB); gx <= Math.floor(vr[2] / MB); gx++) for (let gz = Math.floor(vr[1] / MB); gz <= Math.floor(vr[3] / MB); gz++) { const c = mapBins.get(ckey(gx, gz)); if (c) for (const i of c.r) inView.add(i); } }
     else for (let i = 0; i < mapRoads.length; i++) if (mapRoads[i].t <= 2) inView.add(i);
     const viewRoads = [...inView].map(i => mapRoads[i]);
-    L.strokeStyle = 'rgba(8, 12, 20, .96)'; // Deep crisp ink border
+    L.strokeStyle = col('night', 0.96); // Deep crisp ink border
     for (const r of viewRoads) { if (r.t >= 4 && v.mpp > 10) continue; if (r.t === 6) continue; L.lineWidth = Math.max(r.w * 0.5, v.mpp * 0.8) + v.mpp * (r.t <= 3 ? 3.4 : 2.4); L.beginPath(); for (let k = 0; k < r.p.length; k += 2) k ? L.lineTo(r.p[k], r.p[k + 1]) : L.moveTo(r.p[k], r.p[k + 1]); L.stroke(); }
     for (const pass of [0, 1]) for (const r of viewRoads) {
       if ((r.t <= 3) !== !!pass) continue;
       if (r.t >= 4 && v.mpp > 10) continue;
-      L.strokeStyle = r.t <= 1 ? '#f59e0b' : r.t <= 3 ? '#f1f5f9' : '#94a3b8';
+      L.strokeStyle = r.t <= 1 ? col('flare') : r.t <= 3 ? col('bone') : col('dust');
       L.lineWidth = Math.max(r.w * 0.5, v.mpp * 0.85);
       L.beginPath(); for (let k = 0; k < r.p.length; k += 2) k ? L.lineTo(r.p[k], r.p[k + 1]) : L.moveTo(r.p[k], r.p[k + 1]); L.stroke();
     }
     // Render 3D mapped building footprints & commercial plaza parcels
     const PLAZA_MAP_PARCELS = [
-      { name: 'Poway Town Center', cx: -320.0, cz: 432.0, w: 104, d: 82, col: '#ff7eb6' },
-      { name: 'Poway Valley Center', cx: -702.0, cz: 402.0, w: 96, d: 74, col: '#ff7eb6' },
-      { name: 'Twin Peaks Plaza', cx: -2437.0, cz: -2322.0, w: 120, d: 90, col: '#ff7eb6' },
-      { name: 'Carmel Mountain Promenade', cx: -4250.0, cz: -2260.0, w: 150, d: 110, col: '#ff7eb6' },
-      { name: 'Costco Tech Center', cx: -4260.0, cz: -2640.0, w: 180, d: 130, col: '#ff7eb6' }
+      { name: 'Poway Town Center', cx: -320.0, cz: 432.0, w: 104, d: 82 },
+      { name: 'Poway Valley Center', cx: -702.0, cz: 402.0, w: 96, d: 74 },
+      { name: 'Twin Peaks Plaza', cx: -2437.0, cz: -2322.0, w: 120, d: 90 },
+      { name: 'Carmel Mountain Promenade', cx: -4250.0, cz: -2260.0, w: 150, d: 110 },
+      { name: 'Costco Tech Center', cx: -4260.0, cz: -2640.0, w: 180, d: 130 }
     ];
     if (v.mpp < 14) {
       for (const pz of PLAZA_MAP_PARCELS) {
         if (pz.cx + pz.w / 2 < vr[0] || pz.cx - pz.w / 2 > vr[2] || pz.cz + pz.d / 2 < vr[1] || pz.cz - pz.d / 2 > vr[3]) continue;
-        L.fillStyle = 'rgba(24, 32, 47, 0.78)';
-        L.strokeStyle = 'rgba(56, 189, 248, 0.6)';
+        L.fillStyle = col('night', 0.78);
+        L.strokeStyle = col('ember', 0.6);
         L.lineWidth = 2.0;
         L.beginPath();
         L.roundRect ? L.roundRect(pz.cx - pz.w / 2, pz.cz - pz.d / 2, pz.w, pz.d, 6) : L.rect(pz.cx - pz.w / 2, pz.cz - pz.d / 2, pz.w, pz.d);
@@ -9378,8 +9395,8 @@ function bigMapBase(W, H, dpr) {
       }
     }
     if (v.mpp < 8 && D.buildings) {
-      L.fillStyle = 'rgba(15, 23, 42, 0.72)';
-      L.strokeStyle = 'rgba(148, 163, 184, 0.45)';
+      L.fillStyle = col('night', 0.72);
+      L.strokeStyle = col('dust', 0.45);
       L.lineWidth = 1.0;
       for (const b of D.buildings) {
         const flat = b[2];
@@ -9400,12 +9417,12 @@ function bigMapBase(W, H, dpr) {
   g.restore();
   const toS = (x, z) => [W / 2 + (x - v.cx) * sc, H / 2 + (z - v.cz) * sc];
   if (v.mpp < 20) { // 1 km sector grid
-    g.save(); g.strokeStyle = 'rgba(255,255,255,.16)'; g.lineWidth = dpr; g.setLineDash([4 * dpr, 6 * dpr]);
+    g.save(); g.strokeStyle = col('bone', 0.16); g.lineWidth = dpr; g.setLineDash([4 * dpr, 6 * dpr]);
     g.font = `700 ${12 * dpr}px "Barlow Condensed", Arial`; g.textAlign = 'center'; g.textBaseline = 'middle';
     for (let c = 0; c <= SECTOR.cols; c++) { const [x] = toS(SECTOR.x0 + c * SECTOR.size, 0); if (x < -50 || x > W + 50) continue; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); }
     for (let r = 0; r <= SECTOR.rows; r++) { const [, y] = toS(0, SECTOR.z0 + r * SECTOR.size); if (y < -50 || y > H + 50) continue; g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); }
     g.setLineDash([]);
-    const tag = (t, x, y) => { g.fillStyle = 'rgba(14,18,26,.82)'; g.fillRect(x - 13 * dpr, y - 10 * dpr, 26 * dpr, 20 * dpr); g.fillStyle = '#f3ede1'; g.fillText(t, x, y + dpr); };
+    const tag = (t, x, y) => { g.fillStyle = col('night', 0.82); g.fillRect(x - 13 * dpr, y - 10 * dpr, 26 * dpr, 20 * dpr); g.fillStyle = col('bone'); g.fillText(t, x, y + dpr); };
     for (let c = 0; c < SECTOR.cols; c++) { const [x] = toS(SECTOR.x0 + (c + 0.5) * SECTOR.size, 0); if (x > 20 && x < W - 20) tag(String.fromCharCode(65 + c), x, 74 * dpr); }
     for (let r = 0; r < SECTOR.rows; r++) { const [, y] = toS(0, SECTOR.z0 + (r + 0.5) * SECTOR.size); if (y > 90 * dpr && y < H - 20) tag(String(r + 1), 18 * dpr, y); }
     g.restore();
@@ -9419,15 +9436,15 @@ function bigMapBase(W, H, dpr) {
         const fs = clamp(24 - v.mpp * 0.4, 15, 26) * dpr * (r.district === 'Poway' ? 1 : 0.85);
         g.save(); g.translate(x, y); g.rotate(((r.x * 13 + r.z * 7) % 7 - 3) * 0.012);
         g.font = `400 ${fs}px Anton, Impact, sans-serif`; const t = (v.mpp > 22 && r.id === 'town-center' ? 'Poway' : r.name).toUpperCase();
-        g.lineWidth = 5 * dpr; g.strokeStyle = 'rgba(12,14,20,.85)'; g.strokeText(t, 0, 0); g.fillStyle = '#f3ede1'; g.fillText(t, 0, 0);
-        g.fillStyle = r.col; g.fillRect(-fs * 1.2, fs * 0.62, fs * 2.4, 3 * dpr);
+        g.lineWidth = 5 * dpr; g.strokeStyle = col('night', 0.85); g.strokeText(t, 0, 0); g.fillStyle = col('bone'); g.fillText(t, 0, 0);
+        g.fillStyle = col('ember'); g.fillRect(-fs * 1.2, fs * 0.62, fs * 2.4, 3 * dpr);
         if (a > 0.4) { const w = g.measureText(t).width / 2 + 4 * dpr; regions.push([x - w, y - fs * 0.62, x + w, y + fs * 0.75]); }
         g.restore();
       }
       g.restore();
     }
   }
-  { const vg = g.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.max(W, H) * 0.75); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(4,6,12,.72)'); g.fillStyle = vg; g.fillRect(0, 0, W, H); } // vignette
+  { const vg = g.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.max(W, H) * 0.75); vg.addColorStop(0, col('night', 0)); vg.addColorStop(1, col('night', 0.72)); g.fillStyle = vg; g.fillRect(0, 0, W, H); } // vignette
   return (bmBase = { key, canvas: cv, regions });
 }
 function drawBigMap() {
@@ -9437,7 +9454,7 @@ function drawBigMap() {
   const g = bctx, v = mapView, sc = dpr / v.mpp, base = bigMapBase(W, H, dpr);
   g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(base.canvas, 0, 0);
   g.save(); g.translate(W / 2, H / 2); g.scale(sc, sc); g.translate(-v.cx, -v.cz); g.lineCap = g.lineJoin = 'round';
-  if (gps && gps.length > 2) { g.strokeStyle = job ? '#f0b23a' : '#b06cff'; g.lineWidth = Math.max(3 * v.mpp, 3); g.setLineDash([6 * v.mpp, 4 * v.mpp]); g.beginPath(); for (let k = 0; k < gps.length; k += 2) k ? g.lineTo(gps[k], gps[k + 1]) : g.moveTo(gps[k], gps[k + 1]); g.stroke(); g.setLineDash([]); }
+  if (gps && gps.length > 2) { g.strokeStyle = col('flare'); g.lineWidth = Math.max(3 * v.mpp, 3); g.setLineDash([6 * v.mpp, 4 * v.mpp]); g.beginPath(); for (let k = 0; k < gps.length; k += 2) k ? g.lineTo(gps[k], gps[k + 1]) : g.moveTo(gps[k], gps[k + 1]); g.stroke(); g.setLineDash([]); }
   drawPoliceMap(g, v.mpp);
   g.restore();
   const toS = (x, z) => [W / 2 + (x - v.cx) * sc, H / 2 + (z - v.cz) * sc];
@@ -9455,36 +9472,36 @@ function drawBigMap() {
   const facing = player.inCar ? player.inCar.rotY : player.rotY;
   MAPKIT.drawSelf(g, px, py, Math.PI - facing, dpr * 1.15, performance.now() / 1000);
   g.font = `700 ${13 * dpr}px "Barlow Condensed", Arial`; g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.fillStyle = '#ffd25a'; g.strokeStyle = 'rgba(10,12,16,.92)'; g.lineWidth = 1.5 * dpr; g.beginPath(); g.roundRect(px - 19 * dpr, py - 44 * dpr, 38 * dpr, 19 * dpr, 9.5 * dpr); g.fill(); g.stroke();
-  g.fillStyle = '#0e1013'; g.fillText('YOU', px, py - 34 * dpr);
+  g.fillStyle = col('flare'); g.strokeStyle = col('night', 0.92); g.lineWidth = 1.5 * dpr; g.beginPath(); g.roundRect(px - 19 * dpr, py - 44 * dpr, 38 * dpr, 19 * dpr, 9.5 * dpr); g.fill(); g.stroke();
+  g.fillStyle = col('night'); g.fillText('YOU', px, py - 34 * dpr);
   { // where-you-are card, scale bar, compass
-    const rg = regionAt(f.x, f.z), sec = sectorAt(f.x, f.z); $('maphere').innerHTML = `<i style="background:${rg.col}"></i><b>${rg.name}</b><span>${rg.district} · sector ${sec} · ${streetAt(f.x, f.z) || ''}</span>`;
+    const rg = regionAt(f.x, f.z), st = streetAt(f.x, f.z), h = `<i></i><b>${rg.name}</b>${st ? `<span>${st}</span>` : ''}`; if ($('maphere').innerHTML !== h) $('maphere').innerHTML = h; // where you are: the area and the street, nothing else
     const want = 120 * v.mpp, steps = [50, 100, 200, 250, 500, 1000, 2000], m = steps.find(s => s >= want * 0.6) || 2000, px = m / v.mpp * dpr, bx = W - px - 30 * dpr, by = H - 40 * dpr;
-    g.fillStyle = 'rgba(14,18,26,.85)'; g.fillRect(bx - 10 * dpr, by - 26 * dpr, px + 20 * dpr, 40 * dpr);
-    g.fillStyle = '#f3ede1'; g.fillRect(bx, by, px, 4 * dpr); g.fillStyle = '#f0b23a'; g.fillRect(bx, by, px / 2, 4 * dpr);
-    g.font = `700 ${13 * dpr}px "Barlow Condensed", Arial`; g.textAlign = 'right'; g.fillStyle = '#f3ede1'; g.fillText(m >= 1000 ? m / 1000 + ' km' : m + ' m', bx + px, by - 8 * dpr);
+    g.fillStyle = col('night', 0.85); g.fillRect(bx - 10 * dpr, by - 26 * dpr, px + 20 * dpr, 40 * dpr);
+    g.fillStyle = col('bone'); g.fillRect(bx, by, px, 4 * dpr); g.fillStyle = col('flare'); g.fillRect(bx, by, px / 2, 4 * dpr);
+    g.font = `700 ${13 * dpr}px "Barlow Condensed", Arial`; g.textAlign = 'right'; g.fillStyle = col('bone'); g.fillText(m >= 1000 ? m / 1000 + ' km' : m + ' m', bx + px, by - 8 * dpr);
     const cx = W - 52 * dpr, cy = 120 * dpr, cr = 24 * dpr; g.save(); g.translate(cx, cy);
-    g.fillStyle = 'rgba(14,18,26,.85)'; g.beginPath(); g.arc(0, 0, cr + 8 * dpr, 0, TAU); g.fill();
-    g.fillStyle = '#d4302f'; g.beginPath(); g.moveTo(0, -cr); g.lineTo(7 * dpr, 0); g.lineTo(-7 * dpr, 0); g.fill(); g.fillStyle = '#f3ede1'; g.beginPath(); g.moveTo(0, cr); g.lineTo(7 * dpr, 0); g.lineTo(-7 * dpr, 0); g.fill();
-    g.font = `400 ${14 * dpr}px Anton, Impact`; g.textAlign = 'center'; g.fillStyle = '#f3ede1'; g.fillText('N', 0, -cr - 12 * dpr); g.restore();
+    g.fillStyle = col('night', 0.85); g.beginPath(); g.arc(0, 0, cr + 8 * dpr, 0, TAU); g.fill();
+    g.fillStyle = col('ember'); g.beginPath(); g.moveTo(0, -cr); g.lineTo(7 * dpr, 0); g.lineTo(-7 * dpr, 0); g.fill(); g.fillStyle = col('bone'); g.beginPath(); g.moveTo(0, cr); g.lineTo(7 * dpr, 0); g.lineTo(-7 * dpr, 0); g.fill();
+    g.font = `400 ${14 * dpr}px Anton, Impact`; g.textAlign = 'center'; g.fillStyle = col('bone'); g.fillText('N', 0, -cr - 12 * dpr); g.restore();
   }
   // Tester Fast Travel Banner Overlay
   if (TESTER_FAST_TRAVEL) {
     g.save();
     g.setTransform(1, 0, 0, 1, 0, 0);
     const barH = 46 * dpr;
-    g.fillStyle = 'rgba(8, 14, 28, 0.94)';
+    g.fillStyle = col('night', 0.94);
     g.fillRect(0, 0, W, barH);
-    g.strokeStyle = '#38bdf8';
+    g.strokeStyle = col('ember');
     g.lineWidth = 2.5 * dpr;
     g.beginPath();
     g.moveTo(0, barH); g.lineTo(W, barH);
     g.stroke();
-    g.font = `bold ${15 * dpr}px "Barlow Condensed", Arial`;
+    g.font = `600 ${16 * dpr}px "Barlow Condensed", Arial`;
     g.textAlign = 'center';
     g.textBaseline = 'middle';
-    g.fillStyle = '#38bdf8';
-    g.fillText('⚡ TESTER FAST TRAVEL MODE ACTIVE · CLICK ANYWHERE ON MAP TO TELEPORT IMMEDIATELY · [ESC] TO CLOSE', W / 2, barH / 2);
+    g.fillStyle = col('ember');
+    g.fillText('Tester fast travel: click anywhere on the map to go there · Esc to close', W / 2, barH / 2);
     g.restore();
   }
 }
@@ -9498,6 +9515,7 @@ function clearWaypoint(quiet) { waypoint = null; wpBeam.visible = false; gps = n
   let drag = null;
   bm.addEventListener('contextmenu', e => e.preventDefault());
   $('mapclose').addEventListener('click', () => { if (mapOpen) toggleMap(); });
+  initMapFilter({ map: $('bigmap'), cats: mapCats, redraw: () => { if (mapOpen) drawBigMap(); } }); // the sidebar: which kinds of place show
   bm.addEventListener('mousedown', e => { if (e.button === 2) { clearWaypoint(); drawBigMap(); return; } drag = { x: e.clientX, y: e.clientY, cx: mapView.cx, cz: mapView.cz, moved: false }; });
   addEventListener('mousemove', e => { if (!drag || !mapOpen) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (Math.abs(dx) + Math.abs(dy) > 4) drag.moved = true; mapView.cx = drag.cx - dx * mapView.mpp; mapView.cz = drag.cz - dy * mapView.mpp; drawBigMap(); });
   addEventListener('mouseup', e => {
@@ -9506,7 +9524,7 @@ function clearWaypoint(quiet) { waypoint = null; wpBeam.visible = false; gps = n
       const x = mapView.cx + (e.clientX - innerWidth / 2) * mapView.mpp, z = mapView.cz + (e.clientY - innerHeight / 2) * mapView.mpp;
       if (TESTER_FAST_TRAVEL) {
         teleport(x, z, 'Tester Fast Travel');
-        notify(`⚡ <b>Teleported to</b> ${streetAt(x, z) || areaAt(x, z) || 'Destination'} [${Math.round(x)}, ${Math.round(z)}]`, '#38bdf8', 3500);
+        notify(`<b>Teleported to</b> ${streetAt(x, z) || areaAt(x, z) || 'Destination'} [${Math.round(x)}, ${Math.round(z)}]`, 'blue', 3500);
         toggleMap();
         drag = null;
         return;
@@ -9524,34 +9542,47 @@ function clearWaypoint(quiet) { waypoint = null; wpBeam.visible = false; gps = n
 }
 function updateGps(dt) {
   gpsT -= dt; const target = job || storyTarget() || waypoint; if (!target) { gps = null; return; }
-  if (waypoint) { const d = hyp(waypoint.x - focusPos().x, waypoint.z - focusPos().z); if (d < 15) { clearWaypoint(true); notify('You have arrived.', 'green', 2000); return; } $('wpinfo').hidden = false; $('wpinfo').innerHTML = `<b>${fmtDist(d)}</b>${waypoint.name || 'Waypoint'}`; }
+  if (waypoint) { const d = hyp(waypoint.x - focusPos().x, waypoint.z - focusPos().z); if (d < 15) { clearWaypoint(true); notify('You have arrived.', 'green', 2000); return; } const w = $('wpinfo'), h = `<b>${fmtDist(d)}</b>${waypoint.name || 'Waypoint'}`; if (w.hidden) w.hidden = false; if (hudFx.wp !== h) { hudFx.wp = h; w.innerHTML = h; } }
   if (gpsT <= 0) { gpsT = 1.5; const f = focusPos(); const path = findPath(nearestNode(f.x, f.z), nearestNode(target.x, target.z)); gps = path ? [f.x, f.z, ...path, target.x, target.z] : null; }
 }
 
 // ============================================================ HUD
-let hudT = 0, lastStreet = ''; const hudFx = { money: null, wanted: 0, hp: 100, weapon: -1 };
+let hudT = 0, lastStreet = ''; const hudFx = { money: null, wanted: 0, hp: 100, weapon: -1, wT: 0, rep: null, repT: 0, stT: 0 };
+const quietT = {}; // a quiet block fades, then leaves the stack while the segments under it glide up (MOTION.flip: no jump)
+const quiet = (id, q) => {
+  const e = $(id); if (e.classList.contains('quiet') === q) return;
+  clearTimeout(quietT[id]);
+  if (q) { e.classList.add('quiet'); quietT[id] = setTimeout(() => MOTION.flip(e.parentElement, () => e.classList.add('gone')), 200); }
+  else { MOTION.flip(e.parentElement, () => e.classList.remove('gone')); e.classList.remove('quiet'); }
+};
 function updateHud(dt) {
-  const st = $('stars').children; for (let i = 0; i < 5; i++) st[i].classList.toggle('on', i < police.wanted);
+  const st = $('stars').children; if (!st[0].firstChild) for (const e of st) e.innerHTML = icon('star');
+  if (hudFx.starsOn !== police.wanted) { hudFx.starsOn = police.wanted; for (let i = 0; i < 5; i++) st[i].classList.toggle('on', i < police.wanted); } // the page is written only when something changed
+  quiet('stars', !(police.wanted > 0)); helpTick(dt);
   { const m = Math.round(save.money); if (hudFx.money === null) { hudFx.money = m; $('money').textContent = '$' + Math.max(0, m).toLocaleString(); }
-    if (m !== hudFx.money) { const d = m - hudFx.money, el = $('money'); hudFx.money = m; el.textContent = '$' + Math.max(0, m).toLocaleString(); el.classList.remove('pop', 'down'); void el.offsetWidth; el.classList.add('pop'); if (d < 0) el.classList.add('down');
-      if (Math.abs(d) >= 5) { const f = document.createElement('div'); f.className = 'mdelta' + (d < 0 ? ' neg' : ''); f.textContent = (d > 0 ? '+$' : '-$') + Math.abs(d).toLocaleString(); el.after(f); setTimeout(() => f.remove(), 1400); } } }
-  if (police.wanted > hudFx.wanted) { const st = $('stars').children; for (let i = hudFx.wanted; i < police.wanted && i < 5; i++) { st[i].classList.remove('flare'); void st[i].offsetWidth; st[i].classList.add('flare'); } }
+    if (m !== hudFx.money) { const d = m - hudFx.money, el = $('money'); hudFx.money = m; el.textContent = '$' + Math.max(0, m).toLocaleString();
+      if (Math.abs(d) >= 5) { const f = document.createElement('div'); f.className = 'mdelta' + (d < 0 ? ' neg' : ''); f.textContent = (d > 0 ? '+$' : '-$') + Math.abs(d).toLocaleString(); el.append(f); setTimeout(() => f.remove(), 1400); } } } // the delta floats beside the total, outside the stack
+  if (police.wanted > hudFx.wanted) { const st = $('stars').children; for (let i = hudFx.wanted; i < police.wanted && i < 5; i++) MOTION.play(st[i], [{ opacity: 0, transform: 'scale(1.3)' }, { opacity: 1, transform: 'none' }], 200); }
   hudFx.wanted = police.wanted;
-  if (player.health < hudFx.hp - 0.5) { const h = $('hp'); h.classList.remove('hurt'); void h.offsetWidth; h.classList.add('hurt'); }
-  hudFx.hp = player.health; $('hplag').style.width = clamp(player.health, 0, 100) + '%';
-  if (player.weapon !== hudFx.weapon) { hudFx.weapon = player.weapon; const w = $('weapon'); w.classList.remove('swap'); void w.offsetWidth; w.classList.add('swap'); }
-  $('hpf').style.width = clamp(player.health, 0, 100) + '%'; $('hpf').style.background = player.health < 30 ? 'var(--blood)' : 'var(--cash)';
-  { const w = WEAPONS[player.weapon]; $('weapon').textContent = player.weapon ? `${w.name} ${player.arsenal[w.id] | 0}` : 'FISTS · Tab or scroll for weapons'; }
-  $('cross').hidden = !(player.weapon > 0 && (player.aiming || player.inCar) || player.aiming);
+  if (player.health < hudFx.hp - 0.5) MOTION.play($('hp'), [{ backgroundColor: col('blood', 0.7), offset: 0.3 }, {}], 320);
+  hudFx.hp = player.health;
+  { const k = Math.round(clamp(player.health, 0, 100)); if (hudFx.hpShown !== k) { hudFx.hpShown = k; $('hplag').style.transform = $('hpf').style.transform = `scaleX(${k / 100})`; $('hpf').style.background = k < 30 ? 'var(--blood)' : 'var(--cash)'; } } // transform, not width
+  if (player.weapon !== hudFx.weapon) { hudFx.weapon = player.weapon; hudFx.wT = 3; MOTION.play($('weapon'), [{ opacity: 0, transform: 'translateY(-4px)' }, { opacity: 1, transform: 'none' }], 200); }
+  hudFx.wT -= dt; quiet('weapon', !(player.weapon > 0) && hudFx.wT <= 0); // on a switch, and while you carry a gun
+  { const w = WEAPONS[player.weapon], t = player.weapon ? `${w.name} ${player.arsenal[w.id] | 0}` : 'Fists'; if (hudFx.wtxt !== t) { hudFx.wtxt = t; $('weapon').textContent = t; } }
+  { const c = !(player.weapon > 0 && (player.aiming || player.inCar) || player.aiming); if ($('cross').hidden !== c) $('cross').hidden = c; }
   { const v = player.inCar, d = $('dash'); if (!!v === d.hidden) d.hidden = !v; // the dash: speed every frame it changes, elevation with the rest
     if (v) { const m = String(Math.round(Math.abs(v.speed || 0) * 2.237)); if (hudFx.mph !== m) { hudFx.mph = m; $('dmph').textContent = m; } } }
   hudT -= dt; if (hudT > 0) return; hudT = 0.4;
-  if (player.inCar) $('delev').textContent = `Elev ${Math.round(realElev(player.inCar.pos.y) * 3.281).toLocaleString('en-US')} ft`;
+  const txt = (id, t) => { if (hudFx['t_' + id] !== t) { hudFx['t_' + id] = t; $(id).textContent = t; } };
+  if (player.inCar) txt('delev', `${Math.round(realElev(player.inCar.pos.y) * 3.281).toLocaleString('en-US')} ft`);
   const hh = Math.floor(hour), mn = Math.floor((hour - hh) * 60);
-  { const t = `${clock.label()} · ${(hh % 12) || 12}:${String(mn).padStart(2, '0')} ${hh < 12 ? 'AM' : 'PM'} · ${WEATHERS[weather.key].name}`, r = repLabel(); if (hudFx.clock !== t) { hudFx.clock = t; $('clock').textContent = t; } if (hudFx.rep !== r) { hudFx.rep = r; $('rep').textContent = r; } } // only when it changes: a text change re-lays out the HUD
+  txt('clock', `${(hh % 12) || 12}:${String(mn).padStart(2, '0')} ${hh < 12 ? 'AM' : 'PM'}`); // the time only: the day and the weather are in the pause card and the sky
+  { const r = repLabel(); if (r !== hudFx.rep) { hudFx.rep = r; hudFx.repT = 5; $('rep').textContent = r; } hudFx.repT -= 0.4; quiet('rep', hudFx.repT <= 0); }
   const f = focusPos(), s = streetAt(f.x, f.z);
-  if (s && s !== lastStreet) { lastStreet = s; $('streetname').textContent = s; }
-  const rg = updateRegion(f.x, f.z, 0.4, !running || player.dead); $('areaname').textContent = `${rg.name} · ${sectorAt(f.x, f.z)}`;
+  if (s && s !== lastStreet) { lastStreet = s; hudFx.stT = 6; $('streetname').textContent = s; }
+  hudFx.stT -= 0.4; quiet('place', hudFx.stT <= 0); // a new street for six seconds
+  const rg = updateRegion(f.x, f.z, 0.4, !running || player.dead); txt('areaname', rg.name);
 }
 
 // ============================================================ main loop
@@ -9631,7 +9662,11 @@ function tick(rdt) {
   // click takes control again: no pause menu bouncing up
   playCursor(canLock && !paused && !openMenu() && !locked && !SHELL.isChatOpen() && SHELL.chatClosedAgo() > 600 && performance.now() - lockAskT > 400);
   // the cheat sheet freezes everything this game runs (online, the other players carry on) without the pause menu over it
-  if (paused || mapOpen || travelOpen || CHEAT.open) { if (garageOpen && player.inCar) showroom(rdt); else if (SALES && SALES.open && SALES.target) showroom(rdt, SALES.target, 99, 'dealer'); drawFrame(); return; }
+  // the world holds still behind a covering screen (STYLE.md): it draws twice more (the canvas keeps the last frame), then
+  // not at all until something changes it, so the menus answer at once and their glass blur costs nothing. The garage
+  // and the dealer are showrooms of the car and keep drawing.
+  if (paused || mapOpen || travelOpen || CHEAT.open) { if (garageOpen && player.inCar) { showroom(rdt); VIEWHOLD.n = 0; } else if (SALES && SALES.open && SALES.target) { showroom(rdt, SALES.target, 99, 'dealer'); VIEWHOLD.n = 0; } if (VIEWHOLD.n++ < 2) drawFrame(); return; }
+  VIEWHOLD.n = 0;
   timeScale = player.dead ? 0.35 : WHEEL.open && !online ? 0.2 : CH.slowmo ? 0.4 : 1; GRAV = CH.moon ? 7 : 21;
   const dt = rdt * timeScale; simTime += dt;
   PROF.mark('dust'); const tOut = performance.now(); OUTER.update(rdt); const usedOut = performance.now() - tOut; PROF.mark('outer');
@@ -9985,8 +10020,17 @@ function netTick(rdt) {
   badgeT -= rdt; if (badgeT <= 0) { badgeT = 1; SHELL.serverBadge(); }
 }
 const HELP_OFF = $('helpline').innerHTML;
-const HELP_ON = '<kbd>F</kbd> car · <kbd>E</kbd> use · <kbd>Enter</kbd> chat · <kbd>L</kbd> players · <kbd>Tab</kbd> weapons · <kbd>Q</kbd> radio · <kbd>M</kbd> map · <kbd>K</kbd> fast travel · <kbd>N</kbd> call your car · <kbd>wheel</kbd> weapons · <kbd>G</kbd> detonate · <kbd>P</kbd> pause';
-function showHud(on) { $('helpline').innerHTML = online ? HELP_ON : HELP_OFF; for (const id of ['topright', 'mapwrap', 'street', 'helpline']) $(id).hidden = !on; $('chat').hidden = !(on && online); if (!on) { SHELL.showPlayers(false); $('srvbadge').hidden = true; } }
+const HELP_ON = '<kbd>F</kbd> car · <kbd>E</kbd> use · <kbd>Enter</kbd> chat · <kbd>L</kbd> players · <kbd>M</kbd> map · <kbd>P</kbd> pause';
+let helpState = null; // { left: seconds the key strip stays } while it shows; false once it has had its time
+function helpWanted() {
+  if (helpState === null) { let n = 0; try { n = +localStorage.getItem('pw.helpVisits') || 0; localStorage.setItem('pw.helpVisits', String(n + 1)); } catch (e) { }
+    helpState = n < 3 ? { left: 20 } : false; }
+  return !!helpState;
+}
+function helpTick(dt) { if (!helpState || $('helpline').hidden) return; helpState.left -= dt; if (helpState.left <= 0) { helpState = false; const h = $('helpline'); h.classList.add('quiet'); setTimeout(() => { h.hidden = true; h.classList.remove('quiet'); }, 600); } }
+function showHud(on) { $('helpline').innerHTML = online ? HELP_ON : HELP_OFF; for (const id of ['topright', 'mapwrap', 'street']) $(id).hidden = !on; $('helpline').hidden = !(on && helpWanted()); $('chat').hidden = !(on && online); if (!on) { SHELL.showPlayers(false); $('srvbadge').hidden = true; } }
+// gamepad in the menus (src/ui/pad.js); Start pauses and resumes like P
+initPad({ uiOpen: () => !$('menu').hidden || paused || !!openMenu() || SHELL.isChatOpen(), start: () => { if (running && $('menu').hidden && !openMenu()) setPaused(!paused); } });
 function beginPlay() {
   initAudio(); if (AC && AC.state === 'suspended') AC.resume();
   SHELL.hideMenu(); showHud(true);

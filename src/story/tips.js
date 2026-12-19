@@ -5,6 +5,8 @@
 //   untip(id)        stop waiting to show it (the step that wanted it is over)
 //   updateTips(dt)   every frame
 //   TIPS             every tip, for the journal's how-to-play page
+import { svg as icon } from '../ui/icons.js';
+const kc = k => k.startsWith('ic:') ? `<kbd class="ick">${icon(k.slice(3))}</kbd>` : `<kbd>${k}</kbd>`; // a key, or an icon for what you'll see
 import { ctx } from '../ctx.js';
 import { on } from '../events.js';
 import { police } from '../police.js';
@@ -32,8 +34,8 @@ export const TIPS = {
   drive: { k: ['W', 'S'], t: 'Gas, and brake or reverse. A and D steer, Space is the handbrake.', done: () => !!P().inCar && P().inCar.vel.length() > 12 },
   radio: { k: ['R'], t: 'Next radio station. Hold Q in a car for the radio wheel.', done: t0 => pressed('KeyR', t0) || pressed('KeyQ', t0) },
   horn: { k: ['H'], t: 'Horn.', done: t0 => pressed('KeyH', t0) },
-  stars: { k: ['★'], t: 'Stars: the Sheriff wants you. Get out of sight, then outside the circle on the minimap, until they give up.', done: () => !police.wanted },
-  witness: { k: ['👁'], t: 'A witness. They run, then call 911, and that call is your stars. Stop them first, or do it where nobody sees.', done: (t0, age) => age > 14 },
+  stars: { k: ['ic:star'], t: 'Stars: the Sheriff wants you. Get out of sight, then outside the circle on the minimap, until they give up.', done: () => !police.wanted },
+  witness: { k: ['ic:eye'], t: 'A witness. They run, then call 911, and that call is your stars. Stop them first, or do it where nobody sees.', done: (t0, age) => age > 14 },
   garage: { k: ['E'], t: 'In a garage bay: save the car you\'re in. It\'s yours from then on, and comes back repaired if you lose it.', done: () => (ctx.save.garage || []).length > 0 },
   callcar: { k: ['N'], t: 'Call your car. It pulls up wherever you are.', done: t0 => pressed('KeyN', t0) },
   journal: { k: ['Esc'], t: 'Pause. The journal there has your story, the crimes you know and everyone you\'ve met.', done: t0 => pressed('Escape', t0) || !!ctx.paused },
@@ -41,12 +43,12 @@ export const TIPS = {
 };
 const CSS = `
 #tipcard{position:fixed;left:18px;top:42%;z-index:6;max-width:300px;pointer-events:none;padding:10px 14px 11px;border-radius:6px;
-  background:linear-gradient(160deg,rgba(59,36,23,.94),rgba(21,12,9,.94));box-shadow:0 0 0 1px #5b3822,inset 0 0 0 3px rgba(242,163,58,.12),0 8px 24px rgba(0,0,0,.45);
-  color:#f3e6cc;font:600 16px/1.3 "Barlow Condensed",Arial,sans-serif;opacity:0;transform:translateX(-12px);transition:opacity .35s,transform .35s}
+  background:linear-gradient(160deg,rgb(var(--night-rgb) / .94),rgb(var(--night-rgb) / .94));box-shadow:0 0 0 1px var(--ember),inset 0 0 0 3px rgb(var(--ember-rgb) / .12),0 8px 24px rgb(var(--night-rgb) / .45);
+  color:var(--bone);font:600 16px/1.3 "Barlow Condensed",Arial,sans-serif;opacity:0;transform:translateX(-12px);transition:opacity .35s,transform .35s}
 #tipcard.on{opacity:1;transform:none}
-#tipcard.got{box-shadow:0 0 0 2px #9bd16e,0 8px 24px rgba(0,0,0,.45)}
-#tipcard h5{margin:0 0 6px;font:400 13px/1 Rye,serif;letter-spacing:.12em;color:#f2a33a}
-#tipcard kbd{display:inline-block;min-width:20px;text-align:center;font:700 14px/1 "Barlow Condensed",Arial;color:#150c09;background:linear-gradient(#ffc64d,#f2a33a);border-radius:4px;padding:4px 7px 3px;margin:0 4px 4px 0;box-shadow:0 2px 0 #8a5a1c}
+#tipcard.got{box-shadow:0 0 0 2px var(--cash),0 8px 24px rgb(var(--night-rgb) / .45)}
+#tipcard h5{margin:0 0 6px;font:400 13px/1 Rye,serif;letter-spacing:.12em;color:var(--ember)}
+#tipcard kbd{display:inline-block;min-width:20px;text-align:center;font:700 14px/1 "Barlow Condensed",Arial;color:var(--night);background:linear-gradient(var(--flare),var(--ember));border-radius:4px;padding:4px 7px 3px;margin:0 4px 4px 0;box-shadow:0 2px 0 var(--ember)}
 body.cine #tipcard{visibility:hidden}
 @media (prefers-reduced-motion:reduce){#tipcard{transition:none}}`;
 function init() {
@@ -68,7 +70,7 @@ export function untip(id) { queue = queue.filter(q => q !== id); }
 function show(id) {
   const T = TIPS[id]; cur = { id, t0: performance.now() }; curT = 0; shot = 0;
   if (id === 'look') yaw0 = ctx.cam.yaw; if (id === 'move') walked = 0;
-  el.innerHTML = `<h5>HOW TO PLAY</h5>${T.k.map(k => `<kbd>${k}</kbd>`).join('')} ${T.t}`; el.classList.remove('got'); el.classList.add('on');
+  el.innerHTML = `<h5>HOW TO PLAY</h5>${T.k.map(kc).join('')} ${T.t}`; el.classList.remove('got'); el.classList.add('on');
 }
 export function updateTips(dt) {
   if (!ready) { if (!ctx.save || !ctx.player) return; init(); }
@@ -88,5 +90,5 @@ export function updateTips(dt) {
 // the journal's page: what you've been shown so far, and the keys for everything else
 export function tipsJournal() {
   const L = learned(), esc = s => String(s).replace(/</g, '&lt;');
-  return '<h3>How to play</h3>' + Object.entries(TIPS).map(([id, T]) => `<p style="${L.includes(id) ? '' : 'opacity:.6'}">${T.k.map(k => `<b>${esc(k)}</b>`).join(' ')} · ${esc(T.t)}</p>`).join('');
+  return '<h3>How to play</h3>' + Object.entries(TIPS).map(([id, T]) => `<p${L.includes(id) ? '' : ' class="locked"'}>${esc(T.t)}<i class="jk">${T.k.map(k => k.startsWith('ic:') ? icon(k.slice(3), 'inl') : `<kbd>${esc(k)}</kbd>`).join(' ')}</i></p>`).join('');
 }

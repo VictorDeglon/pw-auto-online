@@ -29,6 +29,8 @@
 // A step with `if: 'wanted'` only runs while you have a wanted level.
 // A mission with `auto: true` starts by itself when it's available (the prologue); `offline: true` keeps it out of
 // online rooms.
+import { svg as icon } from '../ui/icons.js';
+import { col } from '../ui/palette.js';
 import { ctx } from '../ctx.js';
 import { on, emit } from '../events.js';
 import { addInteract, removeInteract } from '../interact.js';
@@ -43,7 +45,6 @@ import { initCrimes, updateCrimes, crimeMarks, nearestCrimeSpot, crimeJournal, C
 import { unlockList } from './unlocks.js';
 import { initFog, updateFog, fogStats, fogDebug } from '../ui/fog.js';
 import { initGarages, updateGarages, GARAGES } from '../world/garages.js';
-import { initMapKey } from '../ui/mapkey.js';
 import { tip, untip, updateTips, tipsJournal } from './tips.js';
 import { freeHuman, HUMANS } from '../humans.js';
 
@@ -162,8 +163,8 @@ function castPed(who, pt) { // every cast member wears their own avatar (src/res
 function letterMat(who) {
   if (S.letterMats.has(who)) return S.letterMats.get(who);
   const c = CAST[who], cv = document.createElement('canvas'); cv.width = cv.height = 64; const g = cv.getContext('2d');
-  g.fillStyle = '#000'; g.beginPath(); g.arc(32, 32, 30, 0, TAU); g.fill(); g.fillStyle = c ? c.color : '#f3ede1'; g.beginPath(); g.arc(32, 32, 25, 0, TAU); g.fill();
-  g.fillStyle = '#0e1013'; g.font = 'bold 34px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(c ? c.letter : 'T', 32, 34);
+  g.fillStyle = col('night'); g.beginPath(); g.arc(32, 32, 30, 0, TAU); g.fill(); g.fillStyle = c ? col('ember') : col('bone'); g.beginPath(); g.arc(32, 32, 25, 0, TAU); g.fill();
+  g.fillStyle = col('night'); g.font = '700 38px "Barlow Condensed", Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(c ? c.letter : 'T', 32, 34);
   const t = new ctx.THREE.CanvasTexture(cv); t.colorSpace = ctx.THREE.SRGBColorSpace;
   const mat = new ctx.THREE.SpriteMaterial({ map: t, depthTest: false }); S.letterMats.set(who, mat); return mat;
 }
@@ -185,9 +186,9 @@ const sub = {
     if (!this.cur) { const el = $('subs'); if (el && !el.hidden) el.hidden = true; }
   },
   show(l) {
-    const c = CAST[l.who] || { name: l.who, color: '#f3ede1', voice: 1 }, el = $('subs'); if (!el) return;
+    const c = CAST[l.who] || { name: l.who, voice: 1 }, el = $('subs'); if (!el) return;
     const tag = l.style === 'phone' ? '<small>PHONE</small> ' : l.style === 'vm' ? '<small>VOICEMAIL</small> ' : '';
-    el.className = 'hud' + (l.style === 'vm' ? ' vm' : ''); el.innerHTML = `${tag}<b style="color:${c.color}">${c.name}</b>${l.text}`; el.hidden = false;
+    el.className = 'hud' + (l.style === 'vm' ? ' vm' : ''); el.innerHTML = `${tag}<b style="color:var(--flare)">${c.name}</b>${l.text}`; el.hidden = false;
     const f = ctx.focusPos(), ent = l.style || l.who === 'marco' ? null : speakerEntity(l.who);
     ctx.speak(l.text, ent ? ent.pos.x : f.x, ent ? ent.pos.z : f.z, c.voice || 1);
   },
@@ -1053,7 +1054,7 @@ export function updateStory(dt) {
     S.started = true;
     // what needs the whole world (and the restored save): map discovery, the map key, garages, street crime
     try { initFog(ctx.save); } catch (e) { console.error('[fog]', e); }
-    try { initMapKey(); initGarages(); initCrimes(); } catch (e) { console.error('[story extras]', e); }
+    try { initGarages(); initCrimes(); } catch (e) { console.error('[story extras]', e); }
     S.autoT = 2.5;
     if (ensureSave().done.includes('p0-tommy')) later(8, () => nextGoal(false));
   }
@@ -1099,39 +1100,38 @@ export function updateStory(dt) {
 export function storyMapMarks() {
   const out = [], m = S.m;
   if (m) {
-    if (m.target) out.push({ x: m.target.x, z: m.target.z, color: '#f0b23a', size: 6, edge: true, label: m.def.title });
-    for (const t of m.targets) out.push({ x: t.x, z: t.z, color: '#d4302f', size: 4, edge: false });
+    if (m.target) out.push({ x: m.target.x, z: m.target.z, color: 'flare', size: 6, edge: true, label: m.def.title });
+    for (const t of m.targets) out.push({ x: t.x, z: t.z, color: 'blood', size: 4, edge: false });
     return out;
   }
   const seen = new Set();
-  out.push(...crimeMarks());
+  for (const b of crimeMarks()) out.push({ ...b, cat: 'crime' }); // the big map's filter lists them as Crime
   for (const def of MISSIONS) {
     if (!available(def) || def.auto) continue; const key = def.giver + '@' + def.at; if (seen.has(key)) continue; seen.add(key);
     const pt = place(def.at), c = CAST[def.giver];
-    out.push({ x: pt.x, z: pt.z, color: c ? c.color : '#f3ede1', letter: c ? c.letter : 'T', size: 7, edge: def.type === 'main', label: (c ? c.name + ': ' : 'Time trial: ') + def.title });
+    out.push({ x: pt.x, z: pt.z, color: c ? 'ember' : 'bone', letter: c ? c.letter : 'T', size: 7, edge: def.type === 'main', label: (c ? c.name + ': ' : 'Time trial: ') + def.title });
   }
   return out;
 }
 // HTML for the pause menu.
-export function storyJournal() {
-  const st = ensureSave(), main = MISSIONS.filter(d => d.type === 'main'), esc = s => s.replace(/</g, '&lt;');
+export function storyJournal() { // the pause card: one section per tab (story, people, crime, help), short rows
+  const st = ensureSave(), main = MISSIONS.filter(d => d.type === 'main'), esc = s => String(s).replace(/</g, '&lt;');
+  const row = (name, val = '', cls = '') => `<p${cls ? ` class="${cls}"` : ''}>${name}${val !== '' ? `<i>${val}</i>` : ''}</p>`;
   let h = '<h3>Storylines</h3>';
-  for (const [id, L] of Object.entries(LINES)) { // each thread: progress, or a locked teaser until its first job opens
+  for (const [id, L] of Object.entries(LINES)) { // each thread: progress, or locked until its first job opens
     const list = main.filter(d => (d.line || 'reyes') === id), done = list.filter(d => st.done.includes(d.id)).length, open = done || list.some(available);
-    h += open ? `<p><span class="who" style="background:${L.color}"></span><b>${L.name}</b> · ${done}/${list.length}${done === list.length ? ' · complete' : ''}. ${esc(L.blurb)}</p>` : `<p style="opacity:.55">🔒 <b>${L.name}</b> · ${esc(L.blurb)}</p>`;
+    h += open ? row(`<b>${L.name}</b>`, done === list.length ? 'Done' : `${done} / ${list.length}`) : row(`${icon('lock', 'inl')}<b>${L.name}</b>`, '', 'locked');
   }
-  h += `<p>${st.done.filter(id => !main.some(d => d.id === id)).length} side jobs and trials done</p>`;
-  if (S.m) h += `<p>On a job: <b>${S.m.def.title}</b>${objHtml ? ' · ' + objHtml : ''}</p>`;
-  else { const n = nextMain(); if (n) h += `<p>Next: see <b>${CAST[n.giver] ? CAST[n.giver].name : n.giver}</b> · ${n.title} · ${esc(PLACES[n.at] ? PLACES[n.at].note : '')}.</p>`; }
-  h += `<p>You've explored about <b>${fogStats().pct}%</b> of Poway.</p>`;
+  h += '<h3>Now</h3>';
+  if (S.m) h += row(`<b>${S.m.def.title}</b>`, 'On a job');
+  else { const n = nextMain(); if (n) h += row(`<b>${n.title}</b>`, 'See ' + esc(CAST[n.giver] ? CAST[n.giver].name : n.giver)); }
+  h += row('Side jobs done', st.done.filter(id => !main.some(d => d.id === id)).length) + row('Explored', fogStats().pct + '%');
   const avail = S.m ? [] : MISSIONS.filter(d => available(d) && !d.auto);
-  if (avail.length) h += '<h3>Open jobs</h3>' + avail.map(d => { const c = CAST[d.giver]; return `<p><span class="who" style="background:${c ? c.color : '#f3ede1'}"></span><b>${d.title}</b> · ${c ? c.name : 'time trial'} · ${esc(PLACES[d.at].note)}. ${esc(d.pitch)}</p>`; }).join('');
-  const best = Object.entries(st.best); if (best.length) h += '<h3>Best times</h3>' + best.map(([id, t]) => `<p>${(MISSIONS.find(d => d.id === id) || { title: id }).title}: <b>${fmtT(t)}</b></p>`).join('');
-  h += '<h3>People</h3>' + st.met.filter(w => CAST[w]).map(w => `<p><span class="who" style="background:${CAST[w].color}"></span><b>${CAST[w].full}</b> · ${esc(CAST[w].bio)}${st.trust[w] !== undefined ? ` <i>Trust ${st.trust[w]}</i>` : ''}</p>`).join('');
-  if (st.voicemails.length) h += '<h3>Tommy\'s voicemails</h3>' + st.voicemails.map(id => `<p><b>${id}</b> · "${(st.vmText && st.vmText[id] || []).join(' ')}"</p>`).join('');
-  h += crimeJournal();
-  h += tipsJournal();
-  return h;
+  if (avail.length) h += '<h3>Open jobs</h3>' + avail.map(d => { const c = CAST[d.giver]; return row(`<b>${d.title}</b>`, c ? esc(c.name) : 'Time trial'); }).join('');
+  const best = Object.entries(st.best); if (best.length) h += '<h3>Best times</h3>' + best.map(([id, t]) => row((MISSIONS.find(d => d.id === id) || { title: id }).title, fmtT(t))).join('');
+  let ppl = '<h3>People</h3>' + (st.met.filter(w => CAST[w]).map(w => row(`<b>${esc(CAST[w].full)}</b>`, st.trust[w] !== undefined ? 'Trust ' + st.trust[w] : '')).join('') || row('Nobody yet'));
+  if (st.voicemails.length) ppl += '<h3>Tommy\'s voicemails</h3>' + st.voicemails.map(id => `<p class="long"><b>${id}</b> "${esc((st.vmText && st.vmText[id] || []).join(' '))}"</p>`).join('');
+  return `<section data-j="story">${h}</section><section data-j="people">${ppl}</section><section data-j="crime">${crimeJournal()}</section><section data-j="help">${tipsJournal()}</section>`;
 }
 // Debug: jump the story (window.__gtp.story).
 export const storyDebug = {

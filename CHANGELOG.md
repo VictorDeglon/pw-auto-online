@@ -8,6 +8,41 @@ update you ship**, and add an entry here at the same time:
 
 `0.0.0` is the first commit. The numbers below were assigned afterwards, one per day of work in the git history.
 
+## 0.13.1 (2026-12-18) Back Country
+
+Accounts to play online, and a quieter interface on one strict palette, written down in `STYLE.md`.
+
+- **Accounts to play online:** picking a server asks you to sign in, or to create an account with a name and a
+  password, in one small dialog. Your name and progress then work from any device, and Stay signed in keeps this
+  browser signed in. Guest players from 0.13.0 make their account the first time they pick a server; Career's Save my
+  progress still works too.
+- **Names and chat kept clean:** names with bad words are turned down as you type and by the server, and the server
+  stars bad words out of chat before anyone sees them. The Hide bad words setting is gone, since there's nothing left
+  to hide.
+- **Frame rate setting:** 30, 60 or Max in Settings. It's 60 by default, and 30 while the window isn't in use.
+- **One palette, everywhere:** nine colours (night, dusk, bone, dust, ember, flare, cash, blood, siren), defined once
+  in `src/ui/sunset.css`. Every screen, HUD piece, map marker and canvas drawing takes its colour from there, and
+  `node tools/ui/palette-check.mjs .` fails if a colour comes from anywhere else.
+- **Quieter, in segments:** the menu is three groups of rows. Settings and Controls are grouped rows under small
+  captions. Graphics presets, servers, achievements, the character list and the pause journal are flat tiles, and the
+  one you picked is raised. Each screen has one accent, smaller type and no taglines.
+- **Far fewer words:** labels of a word or two, no subtitles under headings, no explanation under each setting. The
+  pause journal is short rows behind Story, People, Crime and Help tabs. The HUD clock shows just the time, and the
+  key strip for new players has six keys.
+- **The big map has no key:** every place shows its icon, and a sidebar lists the kinds (jobs, garages, gun shops,
+  hospitals, parks, food and more) to show or hide with a click. It remembers your choice. On a phone it folds to a
+  Filter button.
+- **Line icons instead of emoji:** one drawn icon set (`src/ui/icons.js`) for the HUD, the map, achievements and locks.
+- **A HUD that gets out of the way:** the clock and money stay. Stars, weapon, rank and the street name show when
+  they change, then fade. The key help line only shows for your first three visits.
+- **Slicker, no jitter:** screens, dialogs, tabs and notes fade and rise in over 200 ms, using transform and opacity
+  only. When a HUD block or a note leaves, the rest glide into place instead of jumping. The money change floats
+  beside the total instead of pushing the HUD down. Ticking numbers keep their width, and the HUD only writes to the
+  page when a value changes. The world stops redrawing behind the pause menu, the map and fast travel, so they open
+  and scroll without stutter.
+- **Gamepad in menus:** the D-pad or stick moves, A chooses, B goes back, LB and RB switch tabs, Start pauses.
+- **Touch:** 44 px targets on touch screens, and the menu and settings fit a phone.
+
 ## 0.13.0 (2026-12-18) Back Country
 
 One update with everything since 0.12.2, including the planned 0.12.3, which never shipped on its own.

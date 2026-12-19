@@ -406,7 +406,7 @@ export function createPowayArchitecture(ctx) {
           label: () => `Enter <b>${b.name}</b>`,
           onUse: () => {
             if (sfx && sfx.punch) sfx.punch(0.2);
-            notify(`Entered <b>${b.name}</b>`, '#38bdf8', 2000);
+            notify(`Entered <b>${b.name}</b>`, 'blue', 2000);
           }
         });
       });

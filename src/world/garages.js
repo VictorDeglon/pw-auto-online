@@ -32,7 +32,7 @@ export function updateGarages(dt) {
   if (ctx.garage !== best) ctx.garage = best;
 }
 export function garageMarks(h) {
-  const out = []; if (home || h) { const g = home || h; out.push({ kind: 'icon', pri: 3, x: g.x, z: g.z, glyph: 'garage', color: '#d9dde3', label: 'Your garage', group: 'garage', plural: 'garages', always: true }); }
-  for (const G of GARAGES) if (G.spot) out.push({ kind: 'icon', pri: 3, x: G.spot.x, z: G.spot.z, glyph: 'garage', color: '#d9dde3', label: G.name, group: 'garage', plural: 'garages', always: true });
+  const out = []; if (home || h) { const g = home || h; out.push({ kind: 'icon', pri: 3, x: g.x, z: g.z, glyph: 'garage', color: 'ember', label: 'Your garage', group: 'garage', plural: 'garages', always: true }); }
+  for (const G of GARAGES) if (G.spot) out.push({ kind: 'icon', pri: 3, x: G.spot.x, z: G.spot.z, glyph: 'garage', color: 'ember', label: G.name, group: 'garage', plural: 'garages', always: true });
   return out;
 }

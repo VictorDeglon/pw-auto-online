@@ -34,7 +34,7 @@ export const GANG = {
         id: 'poway-cartel',
         name: 'Poway Cartel',
         tag: 'CARTEL',
-        color: '#f0b23a',
+        color: 'ember',
         leader: 'You',
         members: [
           { name: 'You', rank: 'Leader', joinedAt: Date.now() },
@@ -72,7 +72,7 @@ export const GANG = {
           const type = this.data.warehouse.cars.splice(i, 1)[0], out = hangarAt(ap, 1);
           const v = new ctx.Vehicle(type, out.x, out.z, ap.rot || 0); v.mine = true; if (ctx.settleCar) ctx.settleCar(v);
           this.save();
-          ctx.notify(`🚗 <b>${type.toUpperCase()}</b> rolled out of the gang warehouse.`, 'green', 3000);
+          ctx.notify(`<b>${type.toUpperCase()}</b> rolled out of the gang warehouse.`, 'green', 3000);
         }
       });
     }
@@ -97,7 +97,7 @@ export const GANG = {
       defense: 'max'
     };
     this.save();
-    ctx.notify(`👑 <b>GANG CREATED: ${this.data.name} [${this.data.tag}]</b>`, this.data.color, 5000);
+    ctx.notify(`Gang founded: <b>${this.data.name}</b> [${this.data.tag}]`, 'green', 5000);
   },
 
   inviteMember(name) {
@@ -108,7 +108,7 @@ export const GANG = {
     }
     this.data.members.push({ name, rank: 'Recruit', joinedAt: Date.now() });
     this.save();
-    ctx.notify(`🤝 <b>${name}</b> joined [${this.data.tag}] as Recruit.`, 'green', 3500);
+    ctx.notify(`<b>${name}</b> joined [${this.data.tag}] as Recruit.`, 'green', 3500);
   },
 
   rankMember(name, delta) {
@@ -120,14 +120,14 @@ export const GANG = {
     const nextIdx = Math.max(0, Math.min(RANKS.length - 2, curIdx + delta)); // Cannot promote above leader
     m.rank = RANKS[nextIdx];
     this.save();
-    ctx.notify(`⭐ <b>${m.name}</b> ranked to <b>${m.rank}</b>`, '#38bdf8', 3000);
+    ctx.notify(`<b>${m.name}</b> ranked to <b>${m.rank}</b>`, 'blue', 3000);
   },
 
   kickMember(name) {
     if (!this.data || name === 'You') return;
     this.data.members = this.data.members.filter(m => m.name.toLowerCase() !== name.toLowerCase());
     this.save();
-    ctx.notify(`🚪 <b>${name}</b> was kicked from the gang.`, '#ef4444', 3000);
+    ctx.notify(`<b>${name}</b> was kicked from the gang.`, 'red', 3000);
   },
 
   maxAirstrips() {
@@ -164,7 +164,7 @@ export const GANG = {
         if (s.respawnT <= 0) {
           s.dead = false;
           s.hp = 500;
-          ctx.notify(`🛡️ Gang sniper respawned on post at base.`, '#38bdf8', 2500);
+          ctx.notify(`Gang sniper respawned on post at base.`, 'blue', 2500);
         }
         continue;
       }
@@ -201,7 +201,7 @@ export const GANG = {
           const dist = Math.hypot(heli.pos.x - ap.x, heli.pos.z - ap.z);
           if (dist < 420) {
             this.samCooldown = 6.0;
-            ctx.notify('🚀 <b>SAM MISSILE LAUNCHED</b><br>Automated air defense locked onto hostile helicopter.', '#ef4444', 3500);
+            ctx.notify('<b>SAM MISSILE LAUNCHED</b><br>Automated air defense locked onto hostile helicopter.', 'red', 3500);
             if (ctx.sfx && ctx.sfx.whoosh) ctx.sfx.whoosh(1.2);
             heli.health -= 120;
             if (ctx.explosionAt) ctx.explosionAt(heli.pos.x, heli.pos.y, heli.pos.z, 8, 'chain');
@@ -232,7 +232,7 @@ export const GANG = {
           P.inCar.savedToGang = true;
           this.data.warehouse.cars.push(P.inCar.type);
           this.save();
-          ctx.notify(`🚗 <b>Car Stored in Gang Warehouse!</b><br>${P.inCar.type.toUpperCase()} saved to fleet.`, 'green', 3500);
+          ctx.notify(`<b>Car Stored in Gang Warehouse!</b><br>${P.inCar.type.toUpperCase()} saved to fleet.`, 'green', 3500);
         }
 
         // Ammo & Explosives restock prompt
@@ -254,6 +254,6 @@ export const GANG = {
       this.save();
     }
     const label = mode === 'max' ? 'MAX DEFENSE (SAM + Snipers)' : (mode === 'ground' ? 'GROUND PATROL (Snipers Only)' : 'DEFENSES OFF (Stand Down)');
-    ctx.notify(`🛡️ <b>Defense Protocol Updated:</b><br>${label}`, '#38bdf8', 4000);
+    ctx.notify(`<b>Defense Protocol Updated:</b><br>${label}`, 'blue', 4000);
   }
 };

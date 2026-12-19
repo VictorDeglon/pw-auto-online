@@ -3,16 +3,28 @@
    Palette from the loading art's dusk. Type: Mr Dafoe (the wordmark only), Barlow tracked caps (small captions),
    Barlow Condensed (everything you read), Anton (money, speed), Ultra (WASTED / BUSTED). One ornament: the horizon. */
 :root{
-  --night:#1a1220; --dusk:#3a2338; --ember:#ff7a2e; --flare:#ffc46b; --bone:#f5e9d3; --dust:#b9a48c;
-  --cash:#9bd16e; --blood:#e5483b; --siren-b:#5b8cff;
-  /* the base styles' names, pointed at the new palette */
-  --ink:var(--night); --ink-2:var(--dusk); --paper:var(--bone); --dim:var(--dust); --gold:var(--ember); --sun:var(--flare);
+  /* The palette: nine colours and nothing else (STYLE.md). This block is the only place an interface colour is
+     written; CSS uses var(--name) or rgb(var(--name-rgb) / .5), and drawing code reads them through src/ui/palette.js. */
+  --night:#1a1220; --night-rgb:26 18 32;     /* plum-black glass, scrims, shadows */
+  --dusk:#3a2338;  --dusk-rgb:58 35 56;      /* raised surfaces, tracks */
+  --bone:#f5e9d3;  --bone-rgb:245 233 211;   /* text, icons, hairlines */
+  --dust:#b9a48c;  --dust-rgb:185 164 140;   /* secondary text, places, off and locked */
+  --ember:#ff7a2e; --ember-rgb:255 122 46;   /* the one accent */
+  --flare:#ffc46b; --flare-rgb:255 196 107;  /* chosen, focused, the objective */
+  --cash:#9bd16e;  --cash-rgb:155 209 110;   /* money in, success */
+  --blood:#e5483b; --blood-rgb:229 72 59;    /* damage, danger, wanted, errors */
+  --siren:#5b8cff; --siren-rgb:91 140 255;   /* the police */
+  /* steps of those */
+  --hair:rgb(var(--bone-rgb) / .12); --hair-2:rgb(var(--bone-rgb) / .22); --wash:rgb(var(--ember-rgb) / .1);
+  --glass:rgb(var(--night-rgb) / .8); --scrim:rgb(var(--night-rgb) / .72);
+  --tile:rgb(var(--dusk-rgb) / .38); --tile-hi:rgb(var(--dusk-rgb) / .95); --hud-tile:rgb(var(--night-rgb) / .62); /* segments (STYLE.md) */
+  --lift:0 18px 48px rgb(var(--night-rgb) / .55); --ink-shadow:0 1px 2px rgb(var(--night-rgb) / .7),0 2px 14px rgb(var(--night-rgb) / .5);
+  /* motion: press at once, hover eases, panels open and close quickly, never a bounce */
+  --ease:cubic-bezier(.2,.8,.2,1); --t-press:60ms; --t-hover:120ms; --t-open:200ms; --t-close:140ms;
   --caps:'Barlow','Barlow Condensed','Arial Narrow',sans-serif;
   --wordmark:'Mr Dafoe','Yellowtail','Brush Script MT',cursive;
   --poster:'Ultra','Rockwell Extra Bold','Anton',serif; --western:var(--poster);
   --horizon:linear-gradient(90deg,transparent,var(--ember) 18%,var(--flare) 50%,var(--ember) 82%,transparent);
-  --glass:linear-gradient(180deg,rgba(46,31,48,.8),rgba(24,16,30,.84));
-  --hair:rgba(245,233,211,.12);
   --cur:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='26' viewBox='0 0 26 26'%3E%3Cpath d='M4 3 L4 20 L8.6 15.8 L11.8 22.6 L14.6 21.3 L11.5 14.6 L17.6 14.6 Z' fill='%23f5e9d3' stroke='%231a1220' stroke-width='1.6' stroke-linejoin='round'/%3E%3C/svg%3E") 4 3, default;
   --cur-hand:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Cg transform='translate(14 14)' stroke='%231a1220' stroke-width='1.2'%3E%3Cg fill='%23ff7a2e'%3E%3Cpath d='M0-11 L1.6-3 L0-1 L-1.6-3 Z'/%3E%3Cpath d='M0-11 L1.6-3 L0-1 L-1.6-3 Z' transform='rotate(72)'/%3E%3Cpath d='M0-11 L1.6-3 L0-1 L-1.6-3 Z' transform='rotate(144)'/%3E%3Cpath d='M0-11 L1.6-3 L0-1 L-1.6-3 Z' transform='rotate(216)'/%3E%3Cpath d='M0-11 L1.6-3 L0-1 L-1.6-3 Z' transform='rotate(288)'/%3E%3C/g%3E%3Ccircle r='2.8' fill='%23f5e9d3'/%3E%3C/g%3E%3C/svg%3E") 14 14, pointer;
   color-scheme:dark;
@@ -20,147 +32,166 @@
 html,body{cursor:var(--cur);background:var(--night)}
 button,a,label,input[type=checkbox],input[type=range],select,.srv,.wseg,[data-i],[role=button]{cursor:var(--cur-hand)!important}
 ::selection{background:var(--ember);color:var(--night)}
-*{scrollbar-width:thin;scrollbar-color:rgba(245,233,211,.22) transparent}
+*{scrollbar-width:thin;scrollbar-color:rgb(var(--bone-rgb) / .22) transparent}
 :focus-visible{outline:2px solid var(--flare);outline-offset:3px}
 
 /* ---------------------------------------------------------------- the wordmark: brush script over tracked caps */
 .mark{display:inline-flex;flex-direction:column;align-items:flex-start;color:var(--bone);user-select:none}
 .mark-script{font:400 76px/.78 var(--wordmark);transform:rotate(-7deg);transform-origin:0 100%;margin:0 0 0 -.03em;
-  text-shadow:0 4px 22px rgba(20,8,14,.55)}
+  text-shadow:0 4px 22px rgb(var(--night-rgb) / .55)}
 .mark-sub{position:relative;font:600 12px/1 var(--caps);letter-spacing:.44em;text-transform:uppercase;margin:6px 0 0 .35em;padding-top:11px;white-space:nowrap}
 .mark-sub::before{content:"";position:absolute;top:0;left:-.35em;width:100%;height:1px;background:var(--horizon)}
 .mark.big .mark-script{font-size:clamp(78px,9vw,128px)} .mark.big .mark-sub{font-size:clamp(12px,1vw,15px)}
 .mark.small .mark-script{font-size:52px} .mark.small .mark-sub{font-size:11px;letter-spacing:.36em}
 
-/* ---------------------------------------------------------------- panels: smoked glass, the horizon along the top */
-.screen,#pause>div,#travel .tv,#cheatsheet .cs,.modal-card,#garage>div:first-child,#dealer>div,#shop .shop,.panelw{
-  position:relative;background:var(--glass)!important;-webkit-backdrop-filter:blur(16px) saturate(1.15);backdrop-filter:blur(16px) saturate(1.15);
-  border:1px solid var(--hair)!important;border-radius:14px;box-shadow:0 24px 60px rgba(10,4,12,.55)!important}
-.screen::before,#pause>div::before,#travel .tv::before,#cheatsheet .cs::before,.modal-card::before,#garage>div:first-child::before,#dealer>div::before,#shop .shop::before,.panelw::before{
+/* ---------------------------------------------------------------- panels: smoked glass; segments sit inside (STYLE.md: quiet and segmented) */
+.screen,#pause>div,#travel .tv,#cheatsheet .cs,.modal-card,#garage .gpanel,#dealer>div,#shop .shop-card,.panelw{
+  position:relative;background:var(--glass)!important;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
+  border:1px solid var(--hair)!important;border-radius:12px;box-shadow:var(--lift)!important}
+.screen::before,#pause>div::before,#travel .tv::before,#cheatsheet .cs::before,.modal-card::before,#garage .gpanel::before,#dealer>div::before,#shop .shop-card::before,.panelw::before{
   content:"";position:absolute;top:-1px;left:28px;right:28px;height:1px;background:var(--horizon);pointer-events:none}
-.screen header h2,.modal-card h2,#pause h2,#travel h2,#cheatsheet h3{font:600 34px/1.05 var(--ui)!important;letter-spacing:.005em!important;text-transform:none!important;color:var(--bone)!important;text-shadow:none}
+.screen header h2,.modal-card h2,#pause h2,#travel h2,#cheatsheet h3,#travel h3{font:600 26px/1.1 var(--ui)!important;letter-spacing:.005em!important;text-transform:none!important;color:var(--bone)!important;text-shadow:none}
+.screen header p{font:500 15px/1.4 var(--ui)!important;max-width:62ch}
 .screen header p,.fine{color:var(--dust)!important}
-.screen{animation:rise .35s cubic-bezier(.2,.9,.3,1) both}
-@keyframes rise{from{opacity:0;transform:translateY(10px)}}
-.modal{background:rgba(14,8,16,.62)!important}
+.screen{padding:24px 26px 26px!important;gap:22px!important;animation:rise var(--t-open) var(--ease) both}
+@keyframes rise{from{opacity:0;transform:translateY(6px)}}
+.modal{background:var(--scrim)!important}
+.eyebrow{font:500 11px/1 var(--caps)!important;letter-spacing:.22em!important;color:var(--dust)!important}
 
-/* ---------------------------------------------------------------- the menu: the sunset drive behind, darkened on the left */
+/* ---------------------------------------------------------------- segments: flat tiles that hold one thing each */
+.group{display:flex;flex-direction:column;gap:8px}
+.cap,.group>h4{margin:0 0 0 2px;font:500 11px/1 var(--caps)!important;letter-spacing:.22em!important;text-transform:uppercase;color:var(--dust)!important}
+.seglist{display:flex;flex-direction:column;gap:2px;border-radius:10px;overflow:hidden}
+.tile{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:50px;margin:0!important;padding:12px 16px;background:var(--tile);box-sizing:border-box}
+.tile>span{display:flex;flex-direction:column;gap:3px;min-width:0;font:500 16px/1.25 var(--ui);color:var(--bone)}
+.tile>span small{font:500 13px/1.4 var(--ui)!important;color:var(--dust)!important;max-width:56ch}
+.tile.check,.tile.range{font:500 16px/1.25 var(--ui)} .tile.check{cursor:pointer}
+.tile.range>span{flex:1} .tile.range input{flex:0 1 220px} .tile.range output{min-width:4ch;text-align:right;font:500 14px/1 var(--ui);color:var(--dust)}
+.row.look.tile{margin:0!important;flex-wrap:nowrap} .row.look.tile>.seg{flex:none;flex-wrap:nowrap!important} .row.look.tile>.seg.wrap{flex-wrap:wrap!important;justify-content:flex-end;max-width:60%} .row.look.tile>span{flex:1;font:500 16px/1.25 var(--ui)!important;letter-spacing:0!important;text-transform:none!important;color:var(--bone)!important;min-width:0}
+.skyset{display:flex;flex-direction:column;gap:2px;margin:0!important;transition:opacity var(--t-hover) var(--ease)} .skyset.off{opacity:.45}
+.group.newgame:has(#newgame[hidden]){display:none}
+
+/* ---------------------------------------------------------------- the menu: the sunset drive behind, dimmed; the nav in three segments */
 #menu{background:none!important}
 #menu::before{content:"";position:fixed;inset:0;z-index:-2;pointer-events:none;background:url("../../assets/ui/sunset-drive.webp") 72% 50%/cover no-repeat}
 #menu::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
-  background:linear-gradient(90deg,rgba(22,13,24,.95) 0%,rgba(22,13,24,.84) 28%,rgba(22,13,24,.5) 58%,rgba(22,13,24,.3) 100%)}
+  background:linear-gradient(90deg,rgb(var(--night-rgb) / .94) 0%,rgb(var(--night-rgb) / .86) 32%,rgb(var(--night-rgb) / .7) 62%,rgb(var(--night-rgb) / .58) 100%)}
 .menu-mark{display:none!important}
-.menu-col{gap:26px!important} #mnav{gap:0!important}
-.credit{font-size:11px!important;line-height:1.4!important;max-width:46ch!important;color:rgba(185,164,140,.62)!important}
-.linkbtn{font:500 12px/1 var(--caps)!important;letter-spacing:.24em!important;color:var(--dust)!important;text-decoration:none!important;border-bottom:1px solid rgba(185,164,140,.4);padding-bottom:3px!important}
-.linkbtn:hover{color:var(--bone)!important;border-color:var(--bone)}
+.menu-col{gap:30px!important}
+.menu-col .mark-script{font-size:58px} .menu-col .mark-sub{font-size:11px;letter-spacing:.36em}
+#mnav{display:flex;flex-direction:column;gap:14px!important;width:min(320px,100%)}
+.mgroup{display:flex;flex-direction:column;gap:2px;border-radius:10px;overflow:hidden}
+#mnav .mbtn{display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:space-between!important;gap:12px!important;width:100%;min-width:0!important;
+  background:var(--tile)!important;border:0!important;border-radius:0!important;box-shadow:none!important;padding:14px 16px!important;
+  font:500 17px/1.1 var(--ui)!important;color:rgb(var(--bone-rgb) / .86)!important;filter:none!important;transition:background var(--t-hover) var(--ease),color var(--t-hover) var(--ease)!important}
+#mnav .mbtn::before{display:none!important}
+#mnav .mbtn small{display:none!important}
+#mnav .mbtn small[id]{display:block!important;font:500 13px/1 var(--ui)!important;color:var(--dust)!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:58%}
+#mnav .mbtn:hover:not([disabled]){box-shadow:inset 0 0 0 100vmax rgb(var(--bone-rgb) / .05)!important;color:var(--bone)!important}
+#mnav .mbtn.on{background:var(--tile-hi)!important;color:var(--bone)!important}
+#mnav .mbtn.primary{color:var(--ember)!important}
+#mnav .mbtn[disabled]{opacity:1!important;color:rgb(var(--dust-rgb) / .6)!important}
+.credit{display:none!important}
 
-/* ---------------------------------------------------------------- buttons: hairline pills; the main action a sunlit pill */
-.mbtn{font:600 18px/1.05 var(--ui)!important;letter-spacing:.015em!important;text-transform:none!important;color:var(--bone)!important;
-  background:rgba(245,233,211,.06)!important;border:1px solid rgba(245,233,211,.22)!important;border-radius:999px!important;padding:12px 22px!important;
-  box-shadow:none!important;transition:background .18s,border-color .18s,color .18s,transform .12s,filter .18s!important;transform:none!important}
+/* ---------------------------------------------------------------- buttons: dusk pills; the one main action a solid ember pill */
+.mbtn{font:600 16px/1.1 var(--ui)!important;letter-spacing:.01em!important;text-transform:none!important;color:var(--bone)!important;
+  background:var(--tile-hi)!important;border:0!important;border-radius:999px!important;padding:11px 20px!important;
+  box-shadow:none!important;transition:background var(--t-hover) var(--ease),color var(--t-hover) var(--ease),box-shadow var(--t-hover) var(--ease)!important;transform:none!important;filter:none!important}
 .mbtn::after{display:none!important}
-.mbtn small{font:500 13px/1.15 var(--ui)!important;letter-spacing:.02em!important;color:var(--dust)!important}
-.mbtn:hover{background:rgba(245,233,211,.12)!important;border-color:rgba(245,233,211,.42)!important}
-.mbtn:active{transform:translateY(1px)!important}
-.mbtn.primary{background:linear-gradient(100deg,var(--flare),var(--ember))!important;color:#2b1206!important;border-color:transparent!important;
-  box-shadow:0 10px 26px rgba(255,122,46,.28)!important}
-.mbtn.primary small{color:rgba(43,18,6,.72)!important}
-.mbtn.primary:hover{filter:brightness(1.07) saturate(1.05)}
-.mbtn.small{font-size:16px!important;padding:9px 18px!important}
-.mbtn kbd,kbd{font:600 11px/1 var(--caps)!important;letter-spacing:.08em;background:rgba(26,18,32,.4)!important;color:inherit!important;border:1px solid currentColor;border-radius:4px;padding:2px 5px;opacity:.75}
+.mbtn small{font:500 13px/1.15 var(--ui)!important;letter-spacing:.01em!important;color:var(--dust)!important}
+.mbtn:hover:not([disabled]){box-shadow:inset 0 0 0 100vmax rgb(var(--bone-rgb) / .07)!important}
+.mbtn.primary{background:var(--ember)!important;color:var(--night)!important}
+.mbtn.primary small{color:rgb(var(--night-rgb) / .7)!important}
+.mbtn.primary:hover:not([disabled]){box-shadow:inset 0 0 0 100vmax rgb(var(--bone-rgb) / .12)!important}
+.mbtn.small{font-size:15px!important;padding:9px 16px!important}
+.mbtn kbd,kbd{font:600 11px/1 var(--caps)!important;letter-spacing:.08em;background:rgb(var(--night-rgb) / .45)!important;color:inherit!important;border:0!important;border-radius:4px;padding:3px 6px;opacity:.8}
 .mbtn[disabled]{opacity:.4!important}
-/* the main menu's entries are rows of type, not boxes: the horizon marks the one you're on */
-#mnav .mbtn{background:none!important;border:0!important;border-radius:0!important;box-shadow:none!important;padding:7px 0 7px 20px!important;
-  font:600 26px/1.05 var(--ui)!important;color:rgba(245,233,211,.74)!important;filter:none!important}
-#mnav .mbtn small{font-size:14px!important}
-#mnav .mbtn::before{content:"";position:absolute;left:0;top:8px;bottom:8px;width:2px;background:linear-gradient(180deg,var(--flare),var(--ember));
-  transform:scaleY(0);transform-origin:50% 50%;transition:transform .22s cubic-bezier(.2,.9,.3,1)}
-#mnav .mbtn:hover,#mnav .mbtn.on{color:var(--bone)!important;background:linear-gradient(90deg,rgba(255,122,46,.12),transparent 70%)!important}
-#mnav .mbtn:hover::before,#mnav .mbtn.on::before{transform:scaleY(1)}
-#mnav .mbtn.primary{color:var(--flare)!important}
-#mnav .mbtn.primary small{color:var(--dust)!important}
 
-/* ---------------------------------------------------------------- tabs, segments, chips: quiet type, the horizon under the chosen one */
-.tabs button,.seg button{font:600 13px/1 var(--ui)!important;letter-spacing:.07em!important;text-transform:uppercase;background:transparent!important;color:var(--dust)!important;
-  border:0!important;border-bottom:1px solid var(--hair)!important;border-radius:0!important;box-shadow:none!important;padding:9px 12px 10px!important;transition:color .16s}
+/* ---------------------------------------------------------------- tabs and filters: a segmented control, the chosen one raised */
+.tabs,.seg{display:inline-flex!important;flex-wrap:wrap;gap:2px!important;padding:3px!important;margin:0!important;background:var(--tile)!important;border-radius:10px;align-self:flex-start}
+.tabs button,.seg button{font:500 14px/1 var(--ui)!important;letter-spacing:.01em!important;text-transform:none!important;background:transparent!important;color:var(--dust)!important;
+  border:0!important;border-radius:7px!important;box-shadow:none!important;padding:8px 12px!important;transition:background var(--t-hover) var(--ease),color var(--t-hover) var(--ease)}
 .tabs button:hover,.seg button:hover{color:var(--bone)!important}
-.tabs button.on,.seg button.on,.tabs button.sel,.seg button.sel{color:var(--bone)!important;border-bottom-color:transparent!important;
-  background:var(--horizon) bottom/100% 2px no-repeat!important;text-shadow:none!important}
-.chips button{font:600 13px/1 var(--ui)!important;letter-spacing:.04em!important;text-transform:none!important;color:var(--dust)!important;background:transparent!important;
-  border:1px solid rgba(245,233,211,.18)!important;border-radius:999px!important;padding:7px 12px!important}
-.chips button:hover{color:var(--bone)!important;border-color:rgba(245,233,211,.4)!important}
-.chips button.on,.chips button.sel{color:var(--flare)!important;border-color:var(--ember)!important;background:rgba(255,122,46,.1)!important}
+.tabs button.on,.seg button.on,.tabs button.sel,.seg button.sel,.tabs button[aria-selected=true]{color:var(--bone)!important;background:var(--dusk)!important;text-shadow:none!important}
+.chips{gap:4px!important}
+.chips button{font:500 13px/1 var(--ui)!important;letter-spacing:.01em!important;text-transform:none!important;color:var(--dust)!important;background:var(--tile)!important;
+  border:0!important;border-radius:999px!important;padding:7px 12px!important}
+.chips button:hover{color:var(--bone)!important}
+.chips button.on,.chips button.sel{color:var(--bone)!important;background:var(--dusk)!important}
 
 /* ---------------------------------------------------------------- options: thin switches and sliders, ember when on */
 .check input[type=checkbox]{appearance:none;-webkit-appearance:none;width:36px;height:20px;border-radius:10px;flex:none;position:relative;margin:0;
-  background:rgba(245,233,211,.14);border:1px solid rgba(245,233,211,.2);transition:background .2s,border-color .2s}
-.check input[type=checkbox]::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:var(--bone);transition:transform .2s cubic-bezier(.3,1.4,.5,1)}
-.check input[type=checkbox]:checked{background:linear-gradient(90deg,var(--ember),var(--flare));border-color:transparent}
-.check input[type=checkbox]:checked::after{transform:translateX(16px);background:#2b1206}
-input[type=range]{appearance:none;-webkit-appearance:none;height:2px;border-radius:1px;background:rgba(245,233,211,.25);accent-color:var(--ember)}
-input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:50%;background:var(--bone);border:3px solid var(--ember);box-shadow:0 0 0 4px rgba(255,122,46,.15)}
+  background:rgb(var(--bone-rgb) / .14);border:1px solid rgb(var(--bone-rgb) / .2);transition:background var(--t-hover) var(--ease),border-color var(--t-hover) var(--ease)}
+.check input[type=checkbox]::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:var(--bone);transition:transform var(--t-hover) var(--ease)}
+.check input[type=checkbox]:checked{background:var(--ember);border-color:transparent}
+.check input[type=checkbox]:checked::after{transform:translateX(16px);background:var(--night)}
+input[type=range]{appearance:none;-webkit-appearance:none;height:2px;border-radius:1px;background:rgb(var(--bone-rgb) / .25);accent-color:var(--ember)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:50%;background:var(--bone);border:3px solid var(--ember);box-shadow:none}
 input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:var(--bone);border:3px solid var(--ember)}
-input[type=text],input[type=search],input[type=password],input:not([type]),select,textarea{background:rgba(12,7,14,.55)!important;color:var(--bone)!important;
-  border:1px solid rgba(245,233,211,.18)!important;border-radius:8px;font:500 16px var(--ui);transition:border-color .16s}
+input[type=text],input[type=search],input[type=password],input:not([type]),select,textarea{background:rgb(var(--night-rgb) / .55)!important;color:var(--bone)!important;
+  border:1px solid rgb(var(--bone-rgb) / .18)!important;border-radius:8px;font:500 16px var(--ui);transition:border-color .16s}
 input:focus,select:focus,textarea:focus{border-color:var(--ember)!important;outline:none}
 
 /* ---------------------------------------------------------------- server cards */
-.srv{background:linear-gradient(170deg,rgba(58,35,56,.55),rgba(26,18,32,.6))!important;border:1px solid var(--hair)!important;border-left:1px solid var(--hair)!important;border-radius:12px;
-  box-shadow:inset 3px 0 0 var(--acc,var(--ember)),0 10px 24px rgba(10,4,12,.35);transition:transform .18s,border-color .18s}
-.srv:hover:not([disabled]){transform:translateY(-2px)!important;border-color:rgba(245,233,211,.3)!important}
+.srv{background:linear-gradient(170deg,rgb(var(--dusk-rgb) / .55),rgb(var(--night-rgb) / .6))!important;border:1px solid var(--hair)!important;border-left:1px solid var(--hair)!important;border-radius:12px;
+  box-shadow:0 10px 24px rgb(var(--night-rgb) / .35);transition:background var(--t-hover) var(--ease),border-color var(--t-hover) var(--ease)}
+.srv:hover:not([disabled]){transform:none!important;border-color:rgb(var(--bone-rgb) / .3)!important}
+.srv:active:not([disabled]){border-color:var(--ember)!important;transition-duration:var(--t-press)}
 .srv b{font:600 28px/1 var(--ui)!important;letter-spacing:.005em!important;text-transform:none!important;color:var(--bone)!important}
 .srv .meta{font:600 12px/1 var(--caps)!important;letter-spacing:.18em!important;color:var(--dust)!important}
-.srv .bar{height:2px!important;background:rgba(245,233,211,.12)!important}
+.srv .bar{height:2px!important;background:rgb(var(--bone-rgb) / .12)!important}
 
-/* ---------------------------------------------------------------- HUD: glass slips, a thin ring round the map */
-.note{background:rgba(26,18,32,.8)!important;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);color:var(--bone)!important;text-shadow:none!important;
-  border-left:3px solid var(--ember)!important;border-radius:6px;box-shadow:0 8px 20px rgba(10,4,12,.35);font:600 16px/1.3 var(--ui)!important;padding:9px 14px!important}
-.note.red{border-left-color:var(--blood)!important} .note.green{border-left-color:var(--cash)!important} .note.blue{border-left-color:var(--siren-b)!important}
+/* ---------------------------------------------------------------- HUD: quiet until it matters; glass slips; a thin ring round the map */
+.note{position:relative;--tone:var(--ember);background:rgb(var(--night-rgb) / .8)!important;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);color:var(--bone)!important;text-shadow:none!important;
+  border:1px solid var(--hair)!important;border-radius:10px;box-shadow:0 8px 20px rgb(var(--night-rgb) / .35);font:600 16px/1.3 var(--ui)!important;padding:10px 14px!important}
+.note::before{content:"";position:absolute;top:-1px;left:12px;right:12px;height:1px;background:linear-gradient(90deg,transparent,var(--tone) 30%,var(--tone) 70%,transparent)}
+.note.red{--tone:var(--blood)} .note.green{--tone:var(--cash)} .note.blue{--tone:var(--siren)} .note.news{--tone:var(--dust)}
 .note b,.note.news b{color:var(--flare)!important}
-#minimap{border:2px solid rgba(245,233,211,.55)!important;box-shadow:0 0 0 1px rgba(26,18,32,.6),0 10px 24px rgba(0,0,0,.45)!important}
-#hp{height:4px!important;border:0!important;border-radius:2px;background:rgba(26,18,32,.6)!important} #hpf{border-radius:2px}
-#money{-webkit-text-stroke:0!important;text-shadow:0 2px 14px rgba(0,0,0,.55),0 1px 0 rgba(0,0,0,.6)!important}
-#dmph{-webkit-text-stroke:0!important;text-shadow:0 2px 14px rgba(0,0,0,.55)!important}
+#stars,#weapon,#rep,#place,#helpline{transition:opacity var(--t-open) var(--ease),transform var(--t-open) var(--ease)}
+.quiet{opacity:0!important;transform:translateX(6px)}
+#minimap{border:2px solid rgb(var(--bone-rgb) / .55)!important;box-shadow:0 0 0 1px rgb(var(--night-rgb) / .6),0 10px 24px rgb(var(--night-rgb) / .45)!important}
+#hp{height:4px!important;border:0!important;border-radius:2px;background:rgb(var(--night-rgb) / .6)!important} #hpf{border-radius:2px}
+#money{-webkit-text-stroke:0!important;text-shadow:0 2px 14px rgb(var(--night-rgb) / .55),0 1px 0 rgb(var(--night-rgb) / .6)!important}
+#dmph{-webkit-text-stroke:0!important;text-shadow:0 2px 14px rgb(var(--night-rgb) / .55)!important}
 #street b{font:600 30px/1.05 var(--ui)!important;letter-spacing:.005em!important;color:var(--bone)!important}
 #street i{font:500 12px/1.4 var(--caps)!important;letter-spacing:.26em!important;color:var(--flare)!important}
 #clock{font:600 20px/1 var(--ui)!important;color:var(--bone)!important}
 #rep{font:500 11px/1 var(--caps)!important;letter-spacing:.24em!important}
 #radio{color:var(--flare)!important}
-#big h1{font-family:var(--poster)!important;-webkit-text-stroke:0!important;letter-spacing:.02em!important;text-shadow:0 6px 30px rgba(0,0,0,.6),0 2px 0 rgba(0,0,0,.5)}
+#big h1{font-family:var(--poster)!important;-webkit-text-stroke:0!important;letter-spacing:.02em!important;text-shadow:0 6px 30px rgb(var(--night-rgb) / .6),0 2px 0 rgb(var(--night-rgb) / .5)}
 #big p{font:500 15px/1 var(--caps)!important;letter-spacing:.34em!important}
 #big.pass h1{color:var(--flare)!important}
 .bub{background:var(--bone)!important;color:var(--night)!important;font-weight:600} .bub::after{border-top-color:var(--bone)!important}
-#helpline kbd{background:rgba(26,18,32,.7)!important}
+#helpline kbd{background:rgb(var(--night-rgb) / .7)!important}
 
 /* ---------------------------------------------------------------- the pause card */
-#pause{background:linear-gradient(90deg,rgba(22,13,24,.9),rgba(22,13,24,.55) 55%,rgba(22,13,24,.2))!important}
+#pause{background:linear-gradient(90deg,rgb(var(--night-rgb) / .9),rgb(var(--night-rgb) / .55) 55%,rgb(var(--night-rgb) / .2))!important}
 #pause>div{padding:36px 32px 28px!important} #pause .mark{margin-bottom:10px}
 
 /* ---------------------------------------------------------------- loading screen: the sunset drive, the type in the corners */
 #boot{display:block!important;overflow:hidden;background:var(--night)!important}
 .boot-art{position:absolute;inset:0;background:url("../../assets/ui/sunset-drive.webp") 60% 55%/cover no-repeat;animation:push 40s cubic-bezier(.2,.6,.3,1) both}
 .boot-art::after{content:"";position:absolute;inset:0;
-  background:radial-gradient(60% 55% at 0% 0%,rgba(24,13,24,.66),transparent 70%),linear-gradient(0deg,rgba(18,10,16,.82) 0%,rgba(18,10,16,.3) 24%,transparent 44%)}
+  background:radial-gradient(60% 55% at 0% 0%,rgb(var(--night-rgb) / .66),transparent 70%),linear-gradient(0deg,rgb(var(--night-rgb) / .82) 0%,rgb(var(--night-rgb) / .3) 24%,transparent 44%)}
 @keyframes push{from{transform:scale(1.09) translate(1.4%,.8%)}}
 .boot-top,.boot-bottom{position:absolute;left:clamp(20px,4.2vw,72px);right:clamp(20px,4.2vw,72px);display:flex;justify-content:space-between;gap:24px;z-index:1}
 .boot-top{top:clamp(22px,6vh,64px);align-items:flex-start}
 .boot-bottom{bottom:clamp(20px,6vh,60px);align-items:flex-end}
-.boot-tag{margin:8px 0 0;font:500 13px/1 var(--caps);letter-spacing:.34em;text-transform:uppercase;color:var(--bone);text-shadow:0 1px 8px rgba(0,0,0,.45)}
+.boot-tag{margin:8px 0 0;font:500 13px/1 var(--caps);letter-spacing:.34em;text-transform:uppercase;color:var(--bone);text-shadow:0 1px 8px rgb(var(--night-rgb) / .45)}
 .boot-left{display:flex;flex-direction:column;align-items:flex-start;gap:12px;width:min(400px,72vw)}
-.boot-tip{font:500 16px/1.45 var(--ui)!important;color:rgba(245,233,211,.86)!important;text-shadow:0 1px 6px rgba(0,0,0,.6)!important;max-width:44ch;min-height:2.9em;margin:0 0 6px}
+.boot-tip{font:500 16px/1.45 var(--ui)!important;color:rgb(var(--bone-rgb) / .86)!important;text-shadow:0 1px 6px rgb(var(--night-rgb) / .6)!important;max-width:44ch;min-height:2.9em;margin:0 0 6px}
 .boot-tip:empty{visibility:hidden}
 .boot-status{display:flex;align-items:baseline;gap:14px;min-width:0;width:100%}
 .boot-label{font:500 12px/1 var(--caps);letter-spacing:.38em;text-transform:uppercase;color:var(--bone)}
 .boot-msg{font:500 14px/1.25 var(--ui)!important;letter-spacing:.02em!important;color:var(--dust)!important;min-height:0}
-.road{position:relative;width:100%;height:2px!important;background:rgba(245,233,211,.22)!important;border:0!important;overflow:visible!important}
+.road{position:relative;width:100%;height:2px!important;background:rgb(var(--bone-rgb) / .22)!important;border:0!important;overflow:visible!important}
 .road::after{display:none!important}
-.road-fill{background:linear-gradient(90deg,rgba(255,122,46,.25),var(--ember) 40%,var(--flare))!important;box-shadow:0 0 14px rgba(255,150,70,.55)}
-.road-car{top:-3px!important;width:8px!important;height:8px!important;border-radius:50%!important;background:var(--flare)!important;box-shadow:0 0 14px 4px rgba(255,180,90,.75)!important}
+.road-fill{background:linear-gradient(90deg,rgb(var(--ember-rgb) / .25),var(--ember) 40%,var(--flare))!important;box-shadow:0 0 14px rgb(var(--ember-rgb) / .55)}
+.road-car{top:-3px!important;width:8px!important;height:8px!important;border-radius:50%!important;background:var(--flare)!important;box-shadow:0 0 14px 4px rgb(var(--ember-rgb) / .75)!important}
 #boot .boot-go{margin-top:10px;min-width:0;flex-direction:row;align-items:center;gap:12px;padding:13px 26px!important;font-size:19px!important}
 .boot-right{display:flex;flex-direction:column;align-items:flex-end;gap:10px;text-align:right}
 .boot-place{display:flex;align-items:center;gap:16px;font:500 12px/1 var(--caps);letter-spacing:.38em;text-transform:uppercase;color:var(--bone)}
-.boot-place::before{content:"";width:clamp(48px,8vw,120px);height:1px;background:rgba(245,233,211,.55)}
+.boot-place::before{content:"";width:clamp(48px,8vw,120px);height:1px;background:rgb(var(--bone-rgb) / .55)}
 .ver-stamp{font:500 11px/1 var(--caps);letter-spacing:.3em;text-transform:uppercase;color:var(--dust)}
 .ver-stamp small{font:inherit;margin-left:.9em;color:var(--flare)}
 .menu-ver{font:500 11px/1 var(--caps);letter-spacing:.3em;text-transform:uppercase;color:var(--dust);opacity:.85}
@@ -183,7 +214,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--ember)!important;outl
 #dealer .dl-kinds{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
 #dealer .dl-kinds small{opacity:.6;margin-left:2px}
 #dealer .dl-tools{display:flex;gap:8px;margin-bottom:10px}
-#dealer .dl-tools input,#dealer .dl-tools select{font:500 15px/1 var(--ui);color:var(--bone);background:rgba(245,233,211,.06);border:1px solid rgba(245,233,211,.18);border-radius:999px;padding:8px 14px;outline:0}
+#dealer .dl-tools input,#dealer .dl-tools select{font:500 15px/1 var(--ui);color:var(--bone);background:rgb(var(--bone-rgb) / .06);border:1px solid rgb(var(--bone-rgb) / .18);border-radius:999px;padding:8px 14px;outline:0}
 #dealer .dl-tools input{flex:1;min-width:0}
 #dealer .dl-tools input:focus,#dealer .dl-tools select:focus{border-color:var(--ember)}
 #dealer .dl-tools option{background:var(--night)}
@@ -193,16 +224,223 @@ input:focus,select:focus,textarea:focus{border-color:var(--ember)!important;outl
 #dealer .dl-blurb{color:var(--dust);font-size:14px;margin:5px 0 8px}
 #dealer .dl-bar{display:flex;align-items:center;gap:8px;margin:3px 0;font-size:13px}
 #dealer .dl-bar span{width:64px;color:var(--dust)} #dealer .dl-bar em{width:28px;text-align:right;font-style:normal}
-#dealer .dl-bar i{flex:1;height:4px;border-radius:2px;background:rgba(245,233,211,.1);overflow:hidden}
+#dealer .dl-bar i{flex:1;height:4px;border-radius:2px;background:rgb(var(--bone-rgb) / .1);overflow:hidden}
 #dealer .dl-bar i b{display:block;height:100%;background:linear-gradient(90deg,var(--ember),var(--flare))}
 #dealer .dl-sel .mbtn{margin-top:10px}
 #dealer .dl-list{flex:1;overflow:auto;margin:0 -6px;padding:0 6px}
 #dealer .dl-row{display:flex;justify-content:space-between;gap:10px;padding:7px 10px;border-radius:8px;cursor:var(--cur-hand)}
 #dealer .dl-row b{font-weight:600} #dealer .dl-row span{color:var(--dust);font-variant-numeric:tabular-nums;white-space:nowrap}
-#dealer .dl-row:hover{background:rgba(245,233,211,.06)}
-#dealer .dl-row.on{background:linear-gradient(90deg,rgba(255,122,46,.16),transparent 80%);box-shadow:inset 2px 0 0 var(--ember)}
+#dealer .dl-row:hover{background:rgb(var(--bone-rgb) / .06)}
+#dealer .dl-row.on{background:linear-gradient(90deg,rgb(var(--ember-rgb) / .16),transparent 80%);box-shadow:inset 2px 0 0 var(--ember)}
 #dealer .dl-row.on span{color:var(--flare)}
 #dealer .dl-trim{font-weight:600;color:var(--dust)} #dealer .dl-trim.t-sport{color:var(--flare)} #dealer .dl-trim.t-elite{color:var(--ember)}
 #dealer .dl-none{color:var(--dust);padding:14px 4px}
 #dealer .dl-close{align-self:flex-start;margin-top:10px}
 .modal-card .err.hint{color:var(--dust)} /* the name box saying a name is yours or free: secondary text, not an error */
+
+/* ---------------------------------------------------------------- the garage: a glass side panel over the showroom */
+#garage{position:fixed;inset:0;z-index:40;display:flex;align-items:stretch;justify-content:flex-end;cursor:grab;color:var(--bone);
+  font:500 15px/1.35 var(--ui);background:linear-gradient(90deg,transparent 50%,rgb(var(--night-rgb) / .55))}
+#garage .gpanel{width:min(460px,94vw);height:100%;box-sizing:border-box;overflow:auto;cursor:default;padding:24px 24px 28px;
+  border-radius:0!important;border-width:0 0 0 1px!important}
+#garage .gpanel::before{left:0!important;right:0!important}
+.g-head{display:flex;justify-content:space-between;align-items:baseline;gap:16px}
+.g-head h2{margin:0;font:600 30px/1.05 var(--ui);color:var(--bone)}
+.g-money{font:400 22px/1 var(--display);font-variant-numeric:tabular-nums;color:var(--bone)}
+.g-car{margin:18px 0 4px;font:600 20px/1.1 var(--ui)}
+.g-tabs{display:flex;flex-wrap:wrap;margin:6px 0 10px}
+.g-sec{margin:12px 0}
+.g-row{margin:16px 0 6px;font:500 12px/1 var(--caps);letter-spacing:.2em;text-transform:uppercase;color:var(--dust)}
+.g-row small{font:inherit;letter-spacing:.08em;margin-left:.6em;color:var(--dust);opacity:.8}
+.g-opts{display:flex;flex-wrap:wrap;gap:6px}
+.g-opt{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:6px 12px;border-radius:999px;font:500 15px/1 var(--ui);color:var(--bone);
+  background:transparent;border:1px solid var(--hair-2);transition:background var(--t-hover) var(--ease),border-color var(--t-hover) var(--ease),color var(--t-hover)}
+.g-opt small{font:inherit;color:var(--dust)}
+.g-opt:hover:not([disabled]){background:rgb(var(--bone-rgb) / .07);border-color:rgb(var(--bone-rgb) / .4)}
+.g-opt:active:not([disabled]){transform:translateY(1px);transition-duration:var(--t-press)}
+.g-opt.on{color:var(--flare);border-color:var(--ember);background:var(--wash);cursor:default}
+.g-opt[disabled]:not(.on){color:rgb(var(--dust-rgb) / .55);border-color:var(--hair);cursor:default}
+.g-swatch{display:inline-block;width:12px;height:12px;border-radius:50%;box-shadow:0 0 0 1px rgb(var(--bone-rgb) / .3)}
+.g-swatch.none{background:linear-gradient(135deg,var(--dust) 50%,var(--dusk) 50%)}
+.g-stat{display:grid;grid-template-columns:78px 1fr 34px;align-items:center;gap:10px;margin:6px 0;color:var(--dust)}
+.g-stat i{height:3px;border-radius:2px;background:var(--dusk);overflow:hidden}
+.g-stat i b{display:block;height:100%;background:linear-gradient(90deg,var(--ember),var(--flare))}
+.g-stat em{font:400 15px/1 var(--display);font-style:normal;text-align:right;color:var(--bone);font-variant-numeric:tabular-nums}
+.g-mod{margin:14px 0}
+.g-mod>div{display:flex;align-items:center;gap:10px} .g-mod b{font-weight:600}
+.g-pips{display:inline-flex;gap:4px} .g-pips i{width:7px;height:7px;border-radius:50%;box-shadow:inset 0 0 0 1px rgb(var(--bone-rgb) / .35)}
+.g-pips i.on{background:var(--ember);box-shadow:none}
+.g-note{margin:4px 0 8px;font:500 13px/1.35 var(--ui);color:var(--dust)}
+.g-mine{padding:10px 0;border-top:1px solid var(--hair)}
+.g-help{margin-top:18px} .g-close{margin-top:6px}
+
+/* ---------------------------------------------------------------- the gang card (Career) */
+.gang-name{margin:4px 0 6px;font:600 24px/1.1 var(--ui);color:var(--bone)}
+.gang-name small{margin-left:.5em;font:500 12px/1 var(--caps);letter-spacing:.2em;text-transform:uppercase;color:var(--dust)}
+.gangcard .dim{color:var(--dust)}
+.gang-sub{margin:14px 0 8px;font:500 11px/1 var(--caps);letter-spacing:.2em;text-transform:uppercase;color:var(--dust)}
+.gang-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.gang-new{margin-top:14px} .gang-new summary{cursor:pointer;color:var(--dust);font:500 15px/1.3 var(--ui)}
+.gang-new summary:hover{color:var(--bone)} .gang-new form{margin-top:10px}
+#gangname,#gangtag{font:600 16px/1 var(--ui);color:var(--bone);background:rgb(var(--night-rgb) / .6);border:1px solid var(--hair-2);border-radius:8px;padding:9px 12px;min-height:40px}
+#gangname{min-width:180px} #gangtag{width:84px;text-transform:uppercase}
+#gangname:focus,#gangtag:focus{outline:none;border-color:var(--ember)}
+
+/* ---------------------------------------------------------------- the line icons (src/ui/icons.js) */
+.ic{width:1em;height:1em;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;vertical-align:-.14em}
+.ic.inl{margin-right:.4em}
+kbd.ick{display:inline-flex;align-items:center;justify-content:center}
+.locked{color:var(--dust)} .locked .ic{color:var(--dust)}
+.mbtn.ghost{background:transparent!important;border-color:transparent!important;color:var(--dust)!important}
+.mbtn.ghost:hover{color:var(--bone)!important}
+
+/* ---------------------------------------------------------------- talking with a local (src/social.js) */
+.soc{position:fixed!important;left:50%;bottom:calc(120px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:90;
+  width:min(440px,calc(100vw - 32px));padding:20px 22px 18px;color:var(--bone);font:500 16px/1.4 var(--ui);animation:socin var(--t-open) var(--ease)}
+@keyframes socin{from{opacity:0;transform:translate(-50%,6px)}}
+.soc h3{margin:0 0 8px;font:600 22px/1.1 var(--ui)}
+.soc p{margin:0 0 6px} .soc .soc-role{color:var(--dust);font-size:14px} .soc .soc-role b{color:var(--flare);font-weight:600}
+.soc-acts{display:flex;flex-direction:column;gap:6px;margin-top:14px}
+.soc-acts .mbtn{width:100%}
+@media (prefers-reduced-motion:reduce){.soc{animation:none}}
+
+/* ---------------------------------------------------------------- every input: press, touch, pad (STYLE.md) */
+html{-webkit-tap-highlight-color:transparent}
+button,a,summary,label,select,[role=button],[role=tab],.srv,.mbtn{touch-action:manipulation}
+.mbtn:active:not([disabled]),.tabs button:active,.seg button:active{transform:translateY(1px);transition-duration:var(--t-press)!important}
+body.pad :focus{outline:2px solid var(--flare)!important;outline-offset:3px!important} /* focus moved by a gamepad shows like a keyboard's */
+@media (pointer:coarse){
+  button,summary,select,[role=button],[role=tab],.mbtn,.g-opt,.tabs button,.seg button{min-height:44px}
+  input:not([type=checkbox]):not([type=radio]):not([type=range]){min-height:44px}
+  .check{min-height:44px}
+  #mapfilter .mf-row,#mapfilter .mf-head button{min-height:44px}
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:1ms!important;animation-iteration-count:1!important;transition-duration:1ms!important}}
+
+/* ================================================================ quiet and segmented: each screen in tiles (STYLE.md) */
+/* graphics presets: one segmented row of tiles, the chosen one raised */
+.presets{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(104px,1fr))!important;gap:2px!important;border-radius:10px;overflow:hidden}
+.preset{gap:4px!important;min-height:76px;padding:12px 14px!important;background:var(--tile)!important;border:0!important;border-radius:0!important;transition:background var(--t-hover) var(--ease)}
+.preset b{font:600 16px/1.1 var(--ui)!important;letter-spacing:0!important;text-transform:none!important;color:var(--bone)}
+.preset span{font:500 12px/1.35 var(--ui)!important;color:var(--dust)}
+.preset:hover{box-shadow:inset 0 0 0 100vmax rgb(var(--bone-rgb) / .05)}
+.preset.on{background:var(--tile-hi)!important}
+.preset .tag{order:9;background:none!important;padding:0!important;border-radius:0!important;font:500 10px/1 var(--caps)!important;letter-spacing:.2em!important;color:var(--ember)!important}
+/* servers and the leaderboard beside them */
+.servers{gap:2px!important;border-radius:10px;overflow:hidden}
+.srv{background:var(--tile)!important;border:0!important;border-radius:0!important;box-shadow:none!important;padding:16px!important}
+.srv:hover:not([disabled]){background:var(--tile-hi)!important;border:0!important}
+.srv b{font:600 20px/1.1 var(--ui)!important}
+.srv i{font-size:14px!important}
+.lbbox{background:var(--tile)!important;border:0!important;border-radius:10px;padding:14px 16px!important}
+.lbbox h4,#scr-career h4{font:500 11px/1 var(--caps)!important;letter-spacing:.22em!important;color:var(--dust)!important}
+/* career: its cards are tiles */
+#scr-career .card,.card{background:var(--tile)!important;border:0!important;border-radius:10px;padding:16px 18px!important}
+#scr-career .who h3{font:600 26px/1.1 var(--ui)!important;text-transform:none!important;letter-spacing:0!important}
+/* character: the stage and the list as tiles */
+.charview{background:var(--tile)!important;border:0!important;border-radius:10px}
+.charitems{gap:2px!important;border-radius:10px}
+.charitems button{background:var(--tile)!important;border:0!important;border-radius:0!important;padding:10px 12px!important;font:500 15px/1.2 var(--ui)!important;transition:background var(--t-hover) var(--ease)}
+.charitems button:hover{box-shadow:inset 0 0 0 100vmax rgb(var(--bone-rgb) / .05)}
+.charitems button.sel{background:var(--tile-hi)!important;border:0!important}
+.charitems button small{font:500 12px/1.2 var(--ui)!important;letter-spacing:0!important;text-transform:none!important}
+/* controls: four groups of rows, the key at the right */
+.keygroups{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:20px 16px;max-height:62vh;overflow:auto;padding-right:4px;align-items:start}
+.krow{min-height:42px;padding:9px 14px}
+.krow>span{font:500 15px/1.3 var(--ui)}
+.krow kbd{flex:none;font:600 12px/1 var(--ui)!important;letter-spacing:.02em;opacity:1;color:var(--bone)!important;background:var(--dusk)!important;padding:5px 8px}
+/* credits: each source a caption and its lines */
+.credits{font:500 14px/1.5 var(--ui)!important}
+.credits h3{font:500 11px/1 var(--caps)!important;letter-spacing:.22em!important;color:var(--dust)!important;margin:18px 0 6px!important}
+/* the pause card: the buttons a segmented row, the journal under a caption */
+#pause{background:linear-gradient(90deg,rgb(var(--night-rgb) / .9),rgb(var(--night-rgb) / .62) 55%,rgb(var(--night-rgb) / .35))!important}
+#pause>div{padding:30px 28px 26px!important;gap:22px!important;width:min(560px,92vw)}
+#pause .mnav.row{gap:6px!important}
+.journal{font:500 15px/1.4 var(--ui)!important}
+.journal h3{font:500 11px/1 var(--caps)!important;letter-spacing:.22em!important;color:var(--dust)!important;margin:16px 0 6px!important}
+.journal b{font-weight:600!important}
+
+/* ---------------------------------------------------------------- the HUD in small glass segments */
+.gone{display:none!important}
+#topright{gap:2px!important}
+#topright>#clock,#topright>#money,#topright>#weapon,#topright>#stars,#topright>#rep,#topright>#job,#topright>#wpinfo,#topright>#mstat,
+#street>#radio,#street>#dash,#street>#place,#helpline{background:var(--hud-tile);border-radius:8px;padding:7px 11px;text-shadow:none!important}
+#topright>#job,#topright>#wpinfo,#topright>#mstat{margin-top:8px!important}
+#clock{font:500 14px/1 var(--ui)!important;color:var(--bone)!important}
+#money{font:400 24px/1 var(--display)!important;text-shadow:none!important}
+#topright>.mdelta{font-size:18px!important;padding:2px 4px}
+#weapon{font:600 14px/1 var(--ui)!important;letter-spacing:.02em!important}
+#stars{height:auto!important;font-size:17px!important;gap:3px!important;padding:6px 9px!important}
+#stars span{filter:none!important}
+#rep{font:500 10px/1 var(--caps)!important;letter-spacing:.22em!important;padding:6px 10px!important}
+#job,#wpinfo{font:500 14px/1.3 var(--ui)!important} #job b,#wpinfo b{font:400 20px/1 var(--display)!important}
+#street{display:flex;flex-direction:column;align-items:flex-end;gap:2px}
+#street>#radio{margin:0!important;font:500 13px/1.3 var(--ui)!important;letter-spacing:.01em!important;text-transform:none!important}
+#street>#dash{margin:0!important;gap:6px!important}
+#street>#dash[hidden],#street>#radio[hidden]{display:none!important}
+#dmph{font-size:30px!important}
+#dash small{font:500 11px/1 var(--caps)!important;letter-spacing:.2em!important}
+#dash em{font:500 12px/1 var(--ui)!important;letter-spacing:.02em!important;text-transform:none!important;margin-left:8px!important;padding-left:8px!important}
+#street b{font:600 19px/1.1 var(--ui)!important}
+#street i{font:500 10px/1.5 var(--caps)!important;letter-spacing:.22em!important;color:var(--dust)!important}
+#helpline{font:500 13px/1.5 var(--ui)!important;letter-spacing:.01em!important}
+#minimap{border:1px solid rgb(var(--bone-rgb) / .4)!important;box-shadow:0 0 0 1px rgb(var(--night-rgb) / .5),0 8px 20px rgb(var(--night-rgb) / .35)!important}
+.note{border-radius:8px!important;font:500 15px/1.35 var(--ui)!important;padding:9px 13px!important}
+/* the journal: each entry its own tile, grouped under its caption */
+.journal{display:flex;flex-direction:column;gap:2px}
+.journal p{margin:0!important;padding:10px 13px;background:var(--tile)}
+.journal h3+p,.journal>p:first-child{border-radius:10px 10px 0 0}
+.journal p:has(+h3),.journal>p:last-child{border-radius:0 0 10px 10px}
+.journal h3+p:has(+h3),.journal h3+p:last-child{border-radius:10px}
+.journal h3:first-child{margin-top:0!important}
+/* small screens: the setting rows stack their control under the label */
+@media (max-width:640px){
+  .row.look.tile,.tile.range{flex-wrap:wrap} .row.look.tile>.seg,.row.look.tile>.seg.wrap{flex:1 1 100%;flex-wrap:wrap!important;justify-content:flex-start;max-width:none}
+  .tile.range input{flex:1 1 140px} .row.look.tile>span,.tile.range>span{flex:1 1 100%!important}
+  .presets{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  .screen{padding:20px 16px 22px!important;box-sizing:border-box;max-width:100%}
+}
+
+/* ================================================================ motion without jitter (STYLE.md "No jitter") */
+/* transform and opacity only; enter 200 ms (fade and an 8 px rise or slide), leave 140 ms, ease-out */
+@keyframes rise{from{opacity:0;transform:translateY(8px)}}
+@keyframes fadeIn{from{opacity:0}}
+@keyframes noteIn{from{opacity:0;transform:translateX(-10px)}}
+@keyframes noteOut{to{opacity:0;transform:translateX(-10px)}}
+@keyframes mapIn{from{opacity:0;transform:scale(1.015)}}
+.screen{animation:rise var(--t-open) var(--ease) both}
+.cpane:not([hidden]),.journal>section:not([hidden]),#careerbody>*{animation:fadeIn var(--t-open) var(--ease)}
+.modal:not([hidden]){animation:fadeIn var(--t-open) var(--ease)}
+.modal:not([hidden])>.modal-card{animation:rise var(--t-open) var(--ease)}
+#pause.show{animation:fadeIn var(--t-open) var(--ease)}
+#pause.show>.panel{animation:rise var(--t-open) var(--ease)}
+#bigmap.show{animation:mapIn var(--t-open) var(--ease)!important}
+.note{animation:noteIn var(--t-open) var(--ease)!important}
+.note.out{animation:noteOut var(--t-close) ease-in forwards!important}
+/* the chosen thing changes colour, never size */
+.tabs button,.seg button,.chips button,.preset,.srv,.charitems button,#mnav .mbtn,.tile{transition:background-color var(--t-hover) var(--ease),color var(--t-hover) var(--ease),box-shadow var(--t-hover) var(--ease)}
+/* numbers that tick keep their width */
+#clock,#money,#dmph,#delev,#weapon,#wpinfo,#job,.mdelta,#sensv,#skyhourv,#mnav small,.srv,.journal i,.krow kbd,.lb{font-variant-numeric:tabular-nums}
+/* the money delta floats beside the total, outside the stack, so nothing under it moves */
+#money{position:relative}
+#money>.mdelta{position:absolute;right:calc(100% + 8px);top:0;bottom:0;display:flex;align-items:center;white-space:nowrap;pointer-events:none;padding:0!important;font-size:18px!important}
+/* status lines keep their space while their text changes */
+#netstate{min-height:1.4em}
+/* what Victor called too much text: hints and notes that say what a label already says */
+#mnav #careersub,#mnav #skinsub,#gfxnote,#onlinefine,.preset>span:not(.tag){display:none!important}
+.preset{min-height:0!important;padding:14px!important;justify-content:center}
+#mnav small:empty{display:none!important}
+
+/* the pause journal: a segmented control over one tab of short rows */
+#jtabs{align-self:flex-start}
+.journal p{display:flex;align-items:baseline;gap:10px}
+.journal p>i{margin-left:auto;padding-left:12px;font:500 13px/1.2 var(--ui)!important;color:var(--dust)!important;white-space:nowrap}
+.journal p.long{display:block}
+.journal p.long>b{display:block;margin-bottom:2px}
+.journal p.long{font-size:13px!important;color:var(--dust)}
+.journal p.long>b{font-size:15px;color:var(--bone)}
+.journal .jk{display:flex;gap:4px;align-items:center;color:var(--bone)!important}
+.journal .jk kbd{font:600 12px/1 var(--ui);background:var(--dusk);color:var(--bone);padding:3px 6px;border-radius:4px}
+.journal p.locked{opacity:.55}
+.journal p .ic.inl{margin-right:8px}
+@media (prefers-reduced-motion:reduce){.screen,.cpane,.journal>section,.modal,.modal-card,#pause,#pause>.panel,#bigmap,.note{animation:none!important}}

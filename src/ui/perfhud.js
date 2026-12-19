@@ -9,6 +9,7 @@
 // F4 while it's open records 20 s and prints a report (also to the console, as JSON, for comparing builds).
 //   const HUD = createPerfHud({ renderer, scene, prof, info })   info() -> { preset, dynamic, target, extra: [[label, value]] }
 //   HUD.frameStart(); ...the frame...; HUD.frameEnd(workMs)
+import { col } from './palette.js';
 export function createPerfHud({ renderer, scene, prof, info }) {
   const gl = renderer.getContext(), ext = gl.getExtension('EXT_disjoint_timer_query_webgl2');
   const dbg = gl.getExtension('WEBGL_debug_renderer_info'), gpuName = String(dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER));
@@ -40,7 +41,7 @@ export function createPerfHud({ renderer, scene, prof, info }) {
 
   // ---- the panel
   const el = document.createElement('div'); el.id = 'perfhud';
-  el.style.cssText = 'position:fixed;left:8px;top:8px;z-index:9999;pointer-events:none;font:12px/1.35 ui-monospace,Menlo,Consolas,monospace;color:#f3eee4;background:rgba(18,14,12,.78);padding:8px 10px;border-radius:6px;white-space:pre;max-width:min(560px,calc(100vw - 16px));box-shadow:0 2px 10px rgba(0,0,0,.35)';
+  el.style.cssText = 'position:fixed;left:8px;top:8px;z-index:9999;pointer-events:none;font:12px/1.35 ui-monospace,Menlo,Consolas,monospace;color:var(--bone);background:rgb(var(--night-rgb) / .8);padding:8px 10px;border-radius:6px;white-space:pre;max-width:min(560px,calc(100vw - 16px));box-shadow:0 2px 10px rgb(var(--night-rgb) / .35)';
   const txt = document.createElement('div'), cv = document.createElement('canvas'); cv.width = N * 2; cv.height = 70; cv.style.cssText = 'display:block;width:100%;height:70px;margin-top:6px'; el.append(txt, cv);
   const g2 = cv.getContext('2d');
   function show(v) {
@@ -92,10 +93,10 @@ export function createPerfHud({ renderer, scene, prof, info }) {
     const W = cv.width, Hh = cv.height, sc = Hh / 50; g2.clearRect(0, 0, W, Hh);
     for (let i = 0; i < filled; i++) {
       const k = (head - filled + i + N) % N, v = ft[k], x = (N - filled + i) * 2;
-      g2.fillStyle = v <= 17.5 ? '#7fbf6a' : v <= 34 ? '#e0b44c' : '#d9583b'; g2.fillRect(x, Hh - Math.min(Hh, v * sc), 2, Math.min(Hh, v * sc));
-      if (gpu[k] > 0) { g2.fillStyle = 'rgba(120,170,255,.9)'; g2.fillRect(x, Hh - Math.min(Hh, gpu[k] * sc) - 1, 2, 2); }
+      g2.fillStyle = v <= 17.5 ? col('bone', 0.75) : v <= 34 ? col('flare') : col('blood'); g2.fillRect(x, Hh - Math.min(Hh, v * sc), 2, Math.min(Hh, v * sc));
+      if (gpu[k] > 0) { g2.fillStyle = col('dust'); g2.fillRect(x, Hh - Math.min(Hh, gpu[k] * sc) - 1, 2, 2); }
     }
-    g2.fillStyle = 'rgba(255,255,255,.45)'; g2.fillRect(0, Hh - 16.7 * sc, W, 1); g2.fillRect(0, Hh - 33.3 * sc, W, 1);
+    g2.fillStyle = col('bone', 0.3); g2.fillRect(0, Hh - 16.7 * sc, W, 1); g2.fillRect(0, Hh - 33.3 * sc, W, 1);
   }
   function report() {
     const R = rec; rec = null; const fps = 1000 / avg(R.ft);
@@ -103,7 +104,7 @@ export function createPerfHud({ renderer, scene, prof, info }) {
       over33: R.ft.filter(v => v > 33.4).length, cpuMs: +avg(R.work).toFixed(2), gpuMs: R.gpu.length ? +avg(R.gpu).toFixed(2) : null,
       draws: Math.round(avg(R.calls)), tris: Math.round(avg(R.tris)), size: renderer.domElement.width + 'x' + renderer.domElement.height, ratio: +renderer.getPixelRatio().toFixed(2), gpuName, ...(info ? { preset: info().preset } : {}) };
     console.info('[perf] report', JSON.stringify(out)); H.last = out;
-    const box = document.createElement('div'); box.style.cssText = 'margin-top:6px;color:#ffd99a'; box.textContent = `last 20 s: ${out.fps} fps, 1% low ${Math.round(1000 / out.p99Ms)} fps, CPU ${out.cpuMs} ms, GPU ${out.gpuMs ?? '?'} ms, ${out.over33} frames over 33 ms`;
+    const box = document.createElement('div'); box.style.cssText = 'margin-top:6px;color:var(--flare)'; box.textContent = `last 20 s: ${out.fps} fps, 1% low ${Math.round(1000 / out.p99Ms)} fps, CPU ${out.cpuMs} ms, GPU ${out.gpuMs ?? '?'} ms, ${out.over33} frames over 33 ms`;
     const old = el.querySelector('.rep'); if (old) old.remove(); box.className = 'rep'; el.appendChild(box);
   }
   H.record = (sec = 20) => { rec = { until: performance.now() + sec * 1000, ft: [], work: [], gpu: [], calls: [], tris: [] }; };

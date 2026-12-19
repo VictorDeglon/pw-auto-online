@@ -7,6 +7,7 @@
 //   wear(skin)              swap the player's avatar and look (resolves when loaded)
 //   closet                  { money(), spend(n) -> bool, ach(id) -> bool, level(), wardrobe() -> { owned, look }, persist() }
 //   gfx, setVoices(on), voices(), sens(), setSens(v)
+import { svg as icon } from './icons.js';
 import { NET, initNet, watchServers, ping, join, leave, sendChat, on as onNet, serverName, validName, explain, prepare, checkName, hasSession, ACCOUNT } from '../online/net.js';
 import { openAccount } from './account.js';
 import { SERVERS, MAX_PLAYERS } from '../online/config.js';
@@ -97,7 +98,7 @@ function renderServers() {
   const box = $('servers'); box.textContent = '';
   for (const s of SERVERS) {
     const n = counts[s.id] || 0, full = n >= MAX_PLAYERS;
-    const b = document.createElement('button'); b.className = 'srv' + (full ? ' full' : ''); b.style.setProperty('--acc', s.accent); b.disabled = !NET.ready || full;
+    const b = document.createElement('button'); b.className = 'srv' + (full ? ' full' : ''); b.disabled = !NET.ready || full;
     const title = document.createElement('b'); title.textContent = s.name;
     const tag = document.createElement('i'); tag.textContent = s.tag;
     const meta = document.createElement('div'); meta.className = 'meta';
@@ -115,16 +116,16 @@ async function openServers() {
   $('netstate').textContent = 'Connecting…';
   let ok = false;
   try { ok = await initNet(); } catch (e) { console.warn('[net] init', e); $('netstate').textContent = explain(e) + ' '; const r = document.createElement('button'); r.className = 'mbtn small'; r.textContent = 'Try again'; r.onclick = () => openServers(); $('netstate').append(r); return; }
-  if (!ok) { $('netstate').textContent = 'Online play is not set up in this build yet (no Firebase project configured). Free roam works.'; return; }
+  if (!ok) { $('netstate').textContent = 'Online isn’t set up in this build.'; return; }
   if (screen !== 'online') return; // left the list while signing in
-  $('netstate').textContent = H.ready() ? 'Pick a server. Same town on each, different people.' : 'Pick a server. You can join as soon as Poway finishes loading.';
+  $('netstate').textContent = H.ready() ? '' : 'Loading Poway…';
   renderServers(); renderAcct(); // signed in: the servers can be picked now, counts or not
   if (!unwatch) unwatch = watchServers((c, ms) => { seen(c, ms); renderServers(); updateOnlineSub(); });
   prepare(); // open the connection a join needs while they choose
   renderOnlineBoard();
   if (NET.backend !== 'nakama') for (const s of SERVERS) ping(s.id).then(ms => { pings[s.id] = ms; if (screen === 'online') renderServers(); });
 }
-function updateOnlineSub() { const tot = Object.values(counts).reduce((a, b) => a + b, 0); $('onlinesub').textContent = tot ? `${tot} playing now` : 'Pick a server'; }
+function updateOnlineSub() { const tot = Object.values(counts).reduce((a, b) => a + b, 0); $('onlinesub').textContent = tot ? `${tot} online` : ''; }
 
 // ---------------------------------------------------------------- who you play as
 // With the game server, the rooms are for accounts: you join under your account's name, and a browser that isn't
@@ -381,14 +382,14 @@ function chatLine(html, cls) { // html: a string, or a function that makes it (r
 }
 function sysChat(t) { chatLine(typeof t === 'function' ? () => esc(t()) : esc(t), 'sys'); }
 function chatClear() { $('chatlog').textContent = ''; }
-function onChat(m) { chatLine(() => `<b style="color:${m.mine ? 'var(--gold)' : colorOf(m.u)}">${esc(m.mine ? m.n : shownName(m.n, m.u))}</b>${esc(m.mine ? m.m : shownChat(m.m))}`); } // yours as you typed it
+function onChat(m) { chatLine(() => `<b style="color:var(--${m.mine ? 'ember' : colorOf(m.u)})">${esc(m.mine ? m.n : shownName(m.n, m.u))}</b>${esc(m.mine ? m.m : shownChat(m.m))}`); } // yours as you typed it
 const WNAME = w => String(w || '').replace(/_/g, ' ');
 function onFeed(f) {
-  const nm = (n, me) => `<b style="color:${me ? 'var(--gold)' : colorOf(f.u)}">${esc(shownName(n) || '?')}</b>`;
+  const nm = (n, me) => `<b style="color:var(--${me ? 'ember' : colorOf(f.u)})">${esc(shownName(n) || '?')}</b>`;
   if (f.k === 'join') { sysChat(() => `${shownName(f.a)} joined.`); return; }
   if (f.k === 'leave') { sysChat(() => `${shownName(f.a)} left.`); return; }
   const render = () => { // redrawn when the bad-words setting changes
-    if (f.k === 'kill') return `${nm(f.a, f.a === NET.name)}<span class="w">☠ ${esc(WNAME(f.w) || 'killed')}</span>${nm(f.b, f.b === NET.name)}`;
+    if (f.k === 'kill') return `${nm(f.a, f.a === NET.name)}<span class="w">${icon('skull', 'inl')}${esc(WNAME(f.w) || 'killed')}</span>${nm(f.b, f.b === NET.name)}`;
     if (f.k === 'death') return `${nm(f.a, f.mine)}<span class="w">was wasted${f.b ? ' · ' + esc(WNAME(f.b)) : ''}</span>`;
     if (f.k === 'busted') return `${nm(f.a, f.mine)}<span class="w">got busted by the Sheriff</span>`;
     if (f.k === 'wreck') return `${nm(f.a, f.mine)}<span class="w">wrecked</span>${nm(f.b, f.b === NET.name)}<span class="w">'s car</span>`;
@@ -404,7 +405,7 @@ export function showPlayers(show) {
   if (!show || !NET.server) { el.hidden = true; return; }
   const remotes = remoteList();
   const remMap = new Map(remotes.map(r => [r.id, r]));
-  const rows = [{ name: (NET.name || 'You') + ' (you)', color: 'var(--gold)', hp: H.state().hp, me: true }];
+  const rows = [{ name: (NET.name || 'You') + ' (you)', color: 'ember', hp: H.state().hp, me: true }];
   for (const [id, p] of NET.players) {
     const rem = remMap.get(id);
     const hp = rem && rem.hp !== undefined ? rem.hp : (p.p ? p.p.h : 100);
@@ -413,14 +414,13 @@ export function showPlayers(show) {
     const color = rem ? rem.color : colorOf(id);
     rows.push({ name: shownName(p.n, id, p.s) || 'Player', color, hp, dead, car });
   }
-  el.innerHTML = `<h3>${esc(serverName(NET.server))} · ${rows.length}/${MAX_PLAYERS}</h3>` + rows.map(r => `<div><b style="color:${r.color}">${esc(r.name)}</b><span>${r.dead ? (r.dead === 2 ? 'busted' : 'wasted') : r.car ? 'driving' : 'on foot'} · ${Math.max(0, Math.round(r.hp))} hp</span></div>`).join('');
+  el.innerHTML = `<h3>${esc(serverName(NET.server))} · ${rows.length}/${MAX_PLAYERS}</h3>` + rows.map(r => `<div><b style="color:var(--${r.color})">${esc(r.name)}</b><span>${r.dead ? (r.dead === 2 ? 'busted' : 'wasted') : r.car ? 'driving' : 'on foot'} · ${Math.max(0, Math.round(r.hp))} hp</span></div>`).join('');
   el.hidden = false;
 }
 export function serverBadge() {
   const b = $('srvbadge'); if (!b) return;
   if (!NET.server) { b.hidden = true; return; }
   const s = SERVERS.find(x => x.id === NET.server);
-  if (s) b.style.setProperty('--acc', s.accent);
   b.innerHTML = `${esc(s ? s.name : NET.server)}<i>${NET.players.size + 1}/${MAX_PLAYERS}${NET.connected ? '' : ' · reconnecting'}</i>`;
   b.hidden = false;
 }
@@ -454,7 +454,7 @@ export function initShell(hooks) {
   $('wxfreeze').onchange = () => { H.setSky({ freeze: $('wxfreeze').checked }); openSettings(); };
   $('skyhour').oninput = () => { H.setSky({ hour: +$('skyhour').value }); $('skyhourv').textContent = clockLabel(+$('skyhour').value); };
   $('gfxapply').onclick = applyGfx;
-  $('gfxsub').textContent = `Graphics: ${PRESETS[H.gfx.id].label}`;
+  $('gfxsub').textContent = PRESETS[H.gfx.id].label;
   if (profile.skin) $('skinsub').textContent = skinLabel(profile.skin);
   $('chatform').addEventListener('submit', async e => { // cheats are checked first and never leave this machine
     e.preventDefault(); const t = $('chatin').value; $('chatin').value = ''; closeChat();

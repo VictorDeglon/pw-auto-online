@@ -45,7 +45,7 @@ export const MILITARY = {
       this.strikesDelivered = 0;
       this.nextStrikeTimer = 16;
       this.nuked = false;
-      ctx.notify('🎖️ <b>DEFCON 1: MILITARY DEPLOYED</b><br>Heavy armor, air strikes & special forces authorized.', '#ef4444', 6000);
+      ctx.notify('<b>DEFCON 1: MILITARY DEPLOYED</b><br>Heavy armor, air strikes & special forces authorized.', 'red', 6000);
       if (ctx.tone) ctx.tone(350, 0.4, 'sawtooth', 0.3);
     }
 
@@ -71,7 +71,7 @@ export const MILITARY = {
     const f = ctx.focusPos();
     if (!f) return;
 
-    ctx.notify(`⚠️ <b>AIR STRIKE ${strikeNum}/2 INBOUND</b><br>Air Force bombers inbound on target coordinates.`, '#ef4444', 4000);
+    ctx.notify(`<b>AIR STRIKE ${strikeNum}/2 INBOUND</b><br>Air Force bombers inbound on target coordinates.`, 'red', 4000);
     if (ctx.sfx && ctx.sfx.whoosh) ctx.sfx.whoosh(1.5);
     if (ctx.tone) {
       for (let i = 0; i < 4; i++) {
@@ -104,7 +104,7 @@ export const MILITARY = {
     if (ctx.big) {
       ctx.big('TACTICAL NUKE AUTHORIZED', 'Threat uncontained · 5 seconds to impact', 'wasted', 5);
     }
-    ctx.notify('🚨 <b>STRATEGIC COMMAND OVERRIDE</b><br>Tactical nuclear payload deployed on target coordinates. RUN.', '#ef4444', 6000);
+    ctx.notify('<b>STRATEGIC COMMAND OVERRIDE</b><br>Tactical nuclear payload deployed on target coordinates. RUN.', 'red', 6000);
 
     // Call game nukeAt
     if (typeof ctx.nukeAt === 'function') {
@@ -149,7 +149,7 @@ export const MILITARY = {
           p.gun = i === 0 ? 'minigun' : (i === 1 ? 'rpg' : 'rifle');
           this.soldiers.push(p);
         }
-        ctx.notify('🎖️ <b>MILITARY CONVOY INBOUND</b>', '#ef4444', 2500);
+        ctx.notify('<b>MILITARY CONVOY INBOUND</b>', 'red', 2500);
       }
     }
   }

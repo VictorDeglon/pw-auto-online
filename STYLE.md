@@ -41,34 +41,103 @@ Real Poway, at real scale, in sun-baked colour. Nothing toy-like, nothing plasti
   pear; `assets/nature/CREDITS.md`), grown in code where not (gums, peppers, pines, sycamores). Palms stand at their
   species' height.
 
-## UI (`src/ui/sunset.css`)
+## UI (`src/ui/sunset.css`, `src/ui/palette.js`, `src/ui/icons.js`)
 
-Golden hour over Poway, seen through smoked glass. The sunset art carries the drama; the interface is quiet, dark glass
-over it, and the western comes through in the type and a few motifs, not in leather and wood textures.
+Golden hour over Poway, seen through smoked glass. The sunset art and the town carry the drama; the interface is quiet,
+dark glass and warm type, and it gets out of the way while you play. The western comes through in the type and the
+horizon line, not in leather, wood, badges or emoji.
 
-- **Palette** (from the loading art's dusk):
-  - night `#1a1220` (plum-black glass), dusk `#3a2338` (raised surfaces)
-  - ember `#ff7a2e` (the sun's glare: the one accent), flare `#ffc46b` (highlights, what's selected)
-  - bone `#f5e9d3` (text and the logo's cream), dust `#b9a48c` (secondary text)
-  - meaning only: cash green `#9bd16e`, blood `#e5483b`, siren blue `#5b8cff`
+- **Quiet and segmented.** Every screen is built from segments: plain blocks that hold one thing each, so the eye
+  reads the layout before the words.
+  - A **segment** is a flat tile of dusk at about 40% (no blur of its own) with 10 px corners; the chosen one is dusk. Tiles that belong
+    together stack with a 2 px gap, like a grouped list; groups sit 16–20 px apart, each with a small dust caption
+    above it. No borders, shadows, gradients or ornaments on a tile.
+  - **One voice at a time:** one heading per screen, one accent at most, the rest bone and dust. Secondary lines
+    (what an entry does, a price, a count) are dust and smaller, and a list shows them only where you'd choose by them.
+  - **Small type:** headings 26 px, rows 17 px, body 15 px, captions 11 px tracked caps. Nothing shouts.
+  - **The chosen thing is raised, not lit:** the selected row, tab or option is a dusk tile with bone type; hover is a
+    faint bone wash. Ember marks only what's on or yours (a toggle that's on, the primary action, your own name).
+  - **Less on screen:** taglines, attributions and rarely used actions live one level down (Credits, Settings), not on
+    the menu.
+  - **Few words:** a label is a word or two ("Voices", "Clean chat", "New game"). No line explaining a setting, a
+    screen or a preset unless getting it wrong costs you something (resetting a save). No subtitles under headings.
+    A row's right side holds a value (a count, a preset, a key), not a description. Long reading (the story, the
+    crimes, how to play) sits behind its own tab in the pause card, one tab at a time.
+
+- **Palette: nine colours, and nothing else.** Every colour the interface draws (CSS, SVG, the canvas maps, toasts,
+  badges) is one of these, at full strength or with transparency:
+
+  | Name | Hex | Job |
+  |---|---|---|
+  | night | `#1a1220` | plum-black glass, scrims, shadows (the interface has no black) |
+  | dusk | `#3a2338` | raised surfaces, tracks, empty bars |
+  | bone | `#f5e9d3` | text, icons, hairlines (the interface has no white) |
+  | dust | `#b9a48c` | secondary text, places on the maps, what's off or locked |
+  | ember | `#ff7a2e` | the one accent: what you act on, what's yours, what's on |
+  | flare | `#ffc46b` | what's chosen or focused, highlights, the objective |
+  | cash | `#9bd16e` | money coming in, success; nothing else is green |
+  | blood | `#e5483b` | damage, danger, wanted, failure, errors |
+  | siren | `#5b8cff` | the police and nothing else |
+
+  Transparency steps in use: hairlines bone 12% and 22%, washes ember 10%, glass night 72–88%, scrims night 55–90%.
+  Achievement tiers are dust, bone, flare and ember (bronze, silver, gold, top). Radio stations, map places and
+  categories are told apart by name and icon, not by a colour each.
+- **Where colours live:** `src/ui/sunset.css` `:root` is the only place a UI colour is written as a value (each as
+  `--name` and `--name-rgb`). CSS uses `var(--name)` or `rgb(var(--name-rgb) / .5)`; JavaScript that draws (canvas,
+  SVG strings) uses `src/ui/palette.js`. `node tools/ui/palette-check.mjs` fails on any other colour in the interface.
+  The world's own colours (paint, buildings, skin, sky, textures) aren't interface and aren't checked.
 - **Type:**
   - **Mr Dafoe** (brush script) for the wordmark only: "Poway" over "AUTOMOBILE ONLINE"
   - **Barlow**, uppercase and widely tracked (about .3em), for the small captions the loading screen and the corners use;
     never as a label over every heading
-  - **Barlow Condensed** for everything you read: headings in sentence case, buttons, lists, the HUD
-  - **Anton** for numbers that must read at a glance (money, speed)
+  - **Barlow Condensed** for everything you read: headings in sentence case, buttons, lists, the HUD, the cheat sheet
+    (no monospace)
+  - **Anton** for numbers that must read at a glance (money, speed), with tabular figures
   - **Ultra** (slab poster) for WASTED and BUSTED only: the wanted-poster moment
+- **Icons** (`src/ui/icons.js`): one drawn line set on a 24 px grid, 1.75 px stroke, round caps and joins, in
+  `currentColor`, filled only for small dots and the lit wanted stars. The same paths draw on the canvas maps (`Path2D`). No emoji and no
+  Unicode symbols as icons anywhere (no ★ ☠ 🔒 ⚡). Icons go where they help you scan (the maps, achievements, the
+  wanted level, locks); notes, buttons and menus are words.
 - **The horizon:** one ornament, a hairline running transparent to ember to flare to transparent, like the sun on the
-  sea. It tops each panel, marks the selected menu row and tab, and is the loading bar. Nothing else decorates.
-- **Panels:** smoked glass (night at about 72%, backdrop blur 16px), a bone hairline at 12%, 14 px corners, the horizon
-  along the top. **Buttons:** menu entries are rows of type, not boxes; the primary action is a sunlit pill (flare to
-  ember) with dark text; secondary actions are hairline pills. **Tabs and segments:** quiet text, the selected one
-  underlined by the horizon. **Toggles and sliders:** thin, ember when on. **Long lists** (the car lot's hundreds of
-  cars): rows of type, the price in dust, the chosen row marked by an ember edge and a faint ember wash; filters as
-  chips with their counts, search and sort as hairline pills above, the chosen item's details between them and the
-  list.
-- **HUD:** smoked-glass slips with an ember edge for notes; a thin bone ring round the minimap; money in Anton with a
-  soft shadow, no outline; the street name in Barlow Condensed, the area in tracked caps.
+  sea. It tops the one panel that has the screen (the menu's content panel, the pause card, a dialog) and is the
+  loading bar; nowhere else. Nothing else decorates: no coloured side bars, no glows, no gradients on text.
+- **Panels:** smoked glass (night at about 80%, backdrop blur 10px), a bone hairline at 12%, 12 px corners; the
+  segments sit inside. **Buttons:** menu entries are rows inside a segment; the primary action is a solid ember pill
+  with night text; secondary actions are dusk pills; nothing else is a button shape. **Tabs:** a segmented control, a
+  night track with the chosen segment raised in dusk. **Toggles and sliders:** thin, ember when on. **Settings:** one
+  row per setting in grouped segments, the label left and the control right, the explanation in dust under the label.
+  **Long lists:** rows in a segment stack, the price in dust, the chosen row raised; filters as a segmented control.
+- **HUD: quiet until it matters, in segments.** On screen all the time: the minimap with its thin bone ring, and one
+  small glass segment top right with the clock and money. Each other block (the wanted stars, the weapon, the street
+  and the dash, the job or waypoint) is its own small segment that shows when it changes or applies, then fades:
+  - the street name on a new street, for six seconds
+  - the wanted stars only while you're wanted
+  - the weapon when you switch, and while you carry a gun
+  - money changes as a short cash or blood delta beside the total
+  - no strip of key hints: the prompt for what's in front of you carries its key, and the full list is in Controls.
+    New players get the key strip for their first three visits, fading after twenty seconds.
+  - HUD segments are night glass at about 60% with 8 px corners and small type; never outlined text
+  - notes top left: night glass slips, the horizon on top in the note's tone (ember, cash, blood, siren); words only
+- **Motion and response:** pressing anything shows at once (under 80 ms); hover eases in 120 ms; screens, dialogs,
+  panes and notes come in over 200 ms (fade and an 8 px rise or slide) and leave over 140 ms; ease-out
+  (`--ease`), never a bounce, spin or overshoot. The one authored moment is an achievement: the horizon draws across
+  and the emblem fades up. The loading art's slow push stays. Everything honours `prefers-reduced-motion`.
+- **No jitter:** motion is transform and opacity only, never width, height, margin or top. Nothing changes size on
+  hover or when chosen. Numbers that tick (clock, money, speed, counts) use tabular figures. When a block joins or
+  leaves a stack (a HUD segment, a note), the others glide to their new place (`src/ui/motion.js` `flip`), they never
+  jump. A status line keeps its space while its text changes. The HUD writes to the page only when a value changes,
+  and one-off effects use `el.animate()`, never a forced reflow.
+- **The big map has no key:** every place shows its own icon, and a sidebar down the left lists the kinds (jobs,
+  garages, gun shops, hospitals, parks, food…), each row its icon (drawn by the map's own code) and a word. Click a row
+  to hide or show that kind; "All" brings everything back; the choice is remembered. Missions, your job, the waypoint
+  and the route always show. On a phone the sidebar folds to a Filter button.
+- **The world holds still behind menus:** while the main menu, the pause card, the big map, the shop, the cheat sheet
+  or fast travel covers the view, the town keeps running but stops drawing (the last frame stays), so menus answer at
+  once and the glass blur costs nothing.
+- **Every input:** each screen works with mouse, keyboard, gamepad and touch. Focus is a 2 px flare ring, 3 px out.
+  Arrows or the D-pad / left stick move focus to the nearest control in that direction; Enter or A presses; Escape or B
+  goes back; Start pauses; LB / RB switch tabs. On touch screens targets are at least 44 px and nothing depends on
+  hover.
 - **Cursors:** a slim bone arrow, and a small ember spur rowel over anything you can click.
 - **The wordmark:** the brush-script "Poway" over tracked "AUTOMOBILE ONLINE" replaces the licence plate on the loading
   screen, the menu and the pause card. `assets/brand/logo.png` and `assets/brand/favicon.png` stay for the tab and
@@ -77,8 +146,6 @@ over it, and the western comes through in the type and a few motifs, not in leat
   palms, the pier and the mountains. The wordmark top left, "SUN. DUST. OPPORTUNITY." top right, the tip, the status and
   the horizon-line progress bar bottom left, "POWAY, CA" and the version bottom right. The art drifts in slowly (a
   Ken Burns push); the menu reuses it, darkened on the left.
-- **Motion:** one slow push on the loading art, panels fading up when they open, the bar's glowing head. Everything
-  honours `prefers-reduced-motion`.
 
 ## World rules
 

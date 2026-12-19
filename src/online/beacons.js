@@ -12,10 +12,10 @@ const NEAR = 40; // metres: closer than this, with a clear view, the 3D name tag
 const CSS = `
 #beacons{position:fixed;inset:0;pointer-events:none;z-index:4;overflow:hidden}
 #beacons .bcn{position:absolute;left:0;top:0;display:flex;flex-direction:column;align-items:center;will-change:transform;transform-origin:50% 100%;
-  font:700 15px/1 "Barlow Condensed","Arial Narrow",sans-serif;color:#fff;white-space:nowrap;text-shadow:0 1px 2px rgba(0,0,0,.8)}
-#beacons .pl{display:flex;align-items:center;gap:6px;padding:3px 9px 3px 3px;border-radius:999px;background:rgba(10,14,22,.8);box-shadow:0 0 0 1.5px var(--c),0 3px 10px rgba(0,0,0,.45)}
-#beacons .ini{width:19px;height:19px;border-radius:50%;background:var(--c);box-shadow:inset 0 0 0 2px #fff;display:grid;place-items:center;color:#0e1013;font-size:12px;text-shadow:none}
-#beacons .ds{font-weight:600;font-size:13px;color:rgba(255,255,255,.72)}
+  font:700 15px/1 "Barlow Condensed","Arial Narrow",sans-serif;color:var(--bone);white-space:nowrap;text-shadow:0 1px 2px rgb(var(--night-rgb) / .8)}
+#beacons .pl{display:flex;align-items:center;gap:6px;padding:3px 9px 3px 3px;border-radius:999px;background:rgb(var(--night-rgb) / .8);box-shadow:0 0 0 1.5px var(--c),0 3px 10px rgb(var(--night-rgb) / .45)}
+#beacons .ini{width:19px;height:19px;border-radius:50%;background:var(--c);box-shadow:inset 0 0 0 2px var(--bone);display:grid;place-items:center;color:var(--night);font-size:12px;text-shadow:none}
+#beacons .ds{font-weight:600;font-size:13px;color:rgb(var(--bone-rgb) / .72)}
 #beacons .chev{width:0;height:0;margin-top:2px;border-left:7px solid transparent;border-right:7px solid transparent;border-top:9px solid var(--c);filter:drop-shadow(0 1px 1px rgba(0,0,0,.7))}
 #beacons .bcn.dead{--c:#8a8f99 !important}
 #beacons .bcn.dead .nm{text-decoration:line-through;opacity:.8}`;

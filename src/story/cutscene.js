@@ -19,19 +19,19 @@ const wrapA = a => { a = ((a + Math.PI) % TAU + TAU) % TAU; return a - Math.PI; 
 const CSS = `
 body.cine .hud:not(#subs):not(#big), body.cine #beacons, body.cine #prompt{visibility:hidden !important}
 #cinebars{position:fixed;inset:0;pointer-events:none;z-index:6}
-#cinebars::before,#cinebars::after{content:'';position:absolute;left:0;right:0;height:0;background:#000;transition:height .7s ease}
+#cinebars::before,#cinebars::after{content:'';position:absolute;left:0;right:0;height:0;background:var(--night);transition:height .7s ease}
 #cinebars::before{top:0} #cinebars::after{bottom:0}
 body.cine #cinebars::before,body.cine #cinebars::after{height:10.5vh}
-#cinefade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;z-index:7;transition:opacity .55s ease}
-#cinecard{position:fixed;left:6vw;bottom:calc(10.5vh + 22px);z-index:7;pointer-events:none;color:#f3ede1;opacity:0;transition:opacity .9s ease;
-  font:400 clamp(22px,2.6vw,34px)/1.05 var(--display,Anton,Impact,sans-serif);letter-spacing:.08em;text-shadow:0 2px 10px rgba(0,0,0,.8)}
-#cinecard small{display:block;font:600 15px/1.3 var(--ui,Arial);letter-spacing:.24em;color:rgba(243,237,225,.7)}
-#cineskip{position:fixed;right:24px;bottom:calc(10.5vh + 14px);z-index:7;pointer-events:none;color:rgba(243,237,225,.55);font:600 13px/1 var(--ui,Arial);letter-spacing:.14em;opacity:0;transition:opacity .6s}
+#cinefade{position:fixed;inset:0;background:var(--night);opacity:0;pointer-events:none;z-index:7;transition:opacity .55s ease}
+#cinecard{position:fixed;left:6vw;bottom:calc(10.5vh + 22px);z-index:7;pointer-events:none;color:var(--bone);opacity:0;transition:opacity .9s ease;
+  font:400 clamp(22px,2.6vw,34px)/1.05 var(--display,Anton,Impact,sans-serif);letter-spacing:.08em;text-shadow:0 2px 10px rgb(var(--night-rgb) / .8)}
+#cinecard small{display:block;font:600 15px/1.3 var(--ui,Arial);letter-spacing:.24em;color:rgb(var(--bone-rgb) / .7)}
+#cineskip{position:fixed;right:24px;bottom:calc(10.5vh + 14px);z-index:7;pointer-events:none;color:rgb(var(--bone-rgb) / .55);font:600 13px/1 var(--ui,Arial);letter-spacing:.14em;opacity:0;transition:opacity .6s}
 body.cine #cineskip{opacity:1}
-#cineskip kbd{font:inherit;border:1px solid rgba(243,237,225,.45);border-radius:4px;padding:2px 6px;margin:0 2px}
-#cinetitle{position:fixed;inset:0;z-index:8;pointer-events:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;opacity:0;transition:opacity .6s ease;color:#f3ede1;text-align:center}
+#cineskip kbd{font:inherit;border:1px solid rgb(var(--bone-rgb) / .45);border-radius:4px;padding:2px 6px;margin:0 2px}
+#cinetitle{position:fixed;inset:0;z-index:8;pointer-events:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;opacity:0;transition:opacity .6s ease;color:var(--bone);text-align:center}
 #cinetitle b{font:400 clamp(40px,7vw,92px)/1 var(--display,Anton,Impact,sans-serif);letter-spacing:.06em}
-#cinetitle span{font:600 16px/1.2 var(--ui,Arial);letter-spacing:.3em;color:rgba(243,237,225,.65);text-transform:uppercase}`;
+#cinetitle span{font:600 16px/1.2 var(--ui,Arial);letter-spacing:.3em;color:rgb(var(--bone-rgb) / .65);text-transform:uppercase}`;
 
 const C = { active: false, scene: null, beats: null, i: -1, t: 0, s: null, m: null, H: null, cam: null, resolve: null, skip: false, fov: 50, el: null };
 let ui = null;
