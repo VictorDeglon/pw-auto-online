@@ -444,3 +444,21 @@ body.pad :focus{outline:2px solid var(--flare)!important;outline-offset:3px!impo
 .journal p.locked{opacity:.55}
 .journal p .ic.inl{margin-right:8px}
 @media (prefers-reduced-motion:reduce){.screen,.cpane,.journal>section,.modal,.modal-card,#pause,#pause>.panel,#bigmap,.note{animation:none!important}}
+
+/* ================================================================ accounts (src/ui/account.js): the same quiet segments */
+#acctbox .modal-card,#namebox .modal-card{gap:10px!important;width:min(380px,92vw)}
+#acctbox .tabs{display:grid!important;grid-template-columns:1fr 1fr;align-self:stretch!important;width:auto!important;margin-bottom:6px}
+#acctbox .tabs button{justify-content:center;text-align:center}
+#acctbox input:not([type=checkbox]),#namein{font:500 16px/1.2 var(--ui)!important;padding:12px 14px!important;background:var(--tile)!important;color:var(--bone)!important;
+  border:0!important;border-radius:8px!important;box-shadow:inset 0 0 0 1px transparent;transition:box-shadow var(--t-hover) var(--ease),background-color var(--t-hover) var(--ease)}
+#acctbox input:not([type=checkbox]):focus,#namein:focus{outline:0;background:var(--tile-hi)!important;box-shadow:inset 0 0 0 1px rgb(var(--flare-rgb) / .7)}
+#acctbox input::placeholder,#namein::placeholder{color:var(--dust);opacity:1}
+#acctbox .acctnote{margin:-4px 0 -2px 2px;height:16px;font:500 13px/16px var(--ui);color:var(--blood)} #acctbox .acctnote.ok{color:var(--dust)}
+#acctbox label.check{display:flex;align-items:center;gap:10px;margin:2px 0;font:500 15px/1.2 var(--ui);color:var(--bone);cursor:pointer}
+#acctbox .err,#namebox .err{min-height:1.3em;font:500 14px/1.3 var(--ui)!important}
+#acctbox .row,#namebox .row{gap:8px;margin-top:2px}
+/* the account line under Servers: one tile, the name left, its buttons right */
+.acctline{display:flex;align-items:center;justify-content:flex-end;gap:6px;margin-top:10px;padding:6px 6px 6px 14px;min-height:44px;box-sizing:border-box;
+  background:var(--tile);border-radius:10px;font:500 15px/1.2 var(--ui);color:var(--dust)}
+.acctline[hidden]{display:none}
+.acctline>span{margin-right:auto} .acctline b{font-weight:600;color:var(--bone)}
