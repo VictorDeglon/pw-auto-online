@@ -8,7 +8,7 @@ update you ship**, and add an entry here at the same time:
 
 `0.0.0` is the first commit. The numbers below were assigned afterwards, one per day of work in the git history.
 
-## 0.13.0 (2026-12-10) Back Country
+## 0.13.0 (2026-12-18) Back Country
 
 One update with everything since 0.12.2, including the planned 0.12.3, which never shipped on its own.
 
