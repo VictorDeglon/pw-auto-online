@@ -8,7 +8,25 @@ update you ship**, and add an entry here at the same time:
 
 `0.0.0` is the first commit. The numbers below were assigned afterwards, one per day of work in the git history.
 
-## 0.13.0 (2026-12-10) Back Country
+## 0.13.1 (2026-12-18) Back Country
+
+A quieter interface on one strict palette, written down in `STYLE.md`.
+
+- **One palette, everywhere:** nine colours (night, dusk, bone, dust, ember, flare, cash, blood, siren), defined once
+  in `src/ui/sunset.css`. Every screen, HUD piece, map marker and canvas drawing takes its colour from there, and
+  `node tools/ui/palette-check.mjs .` fails if a colour comes from anywhere else.
+- **Quieter, in segments:** the menu is three groups of rows. Settings and Controls are grouped rows under small
+  captions. Graphics presets, servers, achievements, the character list and the pause journal are flat tiles, and the
+  one you picked is raised. Each screen has one accent, smaller type and no taglines.
+- **Line icons instead of emoji:** one drawn icon set (`src/ui/icons.js`) for the HUD, the map, achievements and locks.
+- **A HUD that gets out of the way:** the clock and money stay. Stars, weapon, rank and the street name show when
+  they change, then fade. The key help line only shows for your first three visits.
+- **Snappier menus:** short motion with no bounce (60 to 160 ms). The world stops redrawing behind the pause menu,
+  the map and fast travel, so they open and scroll without stutter.
+- **Gamepad in menus:** the D-pad or stick moves, A chooses, B goes back, LB and RB switch tabs, Start pauses.
+- **Touch:** 44 px targets on touch screens, and the menu and settings fit a phone.
+
+## 0.13.0 (2026-12-18) Back Country
 
 One update with everything since 0.12.2, including the planned 0.12.3, which never shipped on its own.
 

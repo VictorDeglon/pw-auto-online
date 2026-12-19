@@ -18,6 +18,7 @@
 // - 3+: ASTREA helicopter (tracks a footprint that lags a fast car), roadblocks, PIT maneuvers.
 //   4+: spike strips and passenger fire. 5: SED tactical unit and a marksman in the helicopter.
 import { ctx } from './ctx.js';
+import { col } from './ui/palette.js';
 import { emit, on } from './events.js';
 import { skill } from './progress.js';
 import { steerTo, driveTo } from './drive.js';
@@ -873,15 +874,15 @@ export function drawPoliceMap(g, mpp) {
   const w = police.wanted; if (!w || lostFor() <= 2.5) return;
   const t = now(), c = police.lkp;
   if (c) {
-    g.beginPath(); g.arc(c.x, c.z, SEARCH_R[w], 0, TAU); g.fillStyle = 'rgba(59,123,255,0.13)'; g.fill();
-    g.lineWidth = 3 * mpp; g.strokeStyle = Math.floor(t * 3) % 2 ? 'rgba(212,48,47,.85)' : 'rgba(59,123,255,.85)';
+    g.beginPath(); g.arc(c.x, c.z, SEARCH_R[w], 0, TAU); g.fillStyle = col('siren', 0.13); g.fill();
+    g.lineWidth = 3 * mpp; g.strokeStyle = Math.floor(t * 3) % 2 ? col('blood', 0.85) : col('siren', 0.85);
     g.setLineDash([10 * mpp, 7 * mpp]); g.stroke(); g.setLineDash([]);
   }
-  const m = visMul(); g.fillStyle = 'rgba(255,255,255,0.17)';
+  const m = visMul(); g.fillStyle = col('bone', 0.17);
   const cone = (x, z, rotY, r, half) => { const a0 = Math.PI / 2 - rotY; g.beginPath(); g.moveTo(x, z); g.arc(x, z, r, a0 - half, a0 + half); g.closePath(); g.fill(); };
   for (const v of ctx.vehicles) if (v.isCop && v.driver === 'cop' && !v.dead) cone(v.pos.x, v.pos.z, v.rotY, Math.max(90 * m, 15), Math.acos(COS_CAR));
   for (const p of ctx.peds) if (p.isCop && (p.state === 'cop' || p.state === 'search')) cone(p.pos.x, p.pos.z, p.rotY, Math.max(60 * m, 11), Math.acos(COS_PED));
-  const h = police.heli; if (h && h.look) { g.beginPath(); g.arc(h.look.x, h.look.z, 40 - 12 * ctx.nightAmount, 0, TAU); g.fillStyle = 'rgba(255,236,190,0.22)'; g.fill(); }
+  const h = police.heli; if (h && h.look) { g.beginPath(); g.arc(h.look.x, h.look.z, 40 - 12 * ctx.nightAmount, 0, TAU); g.fillStyle = col('flare', 0.22); g.fill(); }
 }
 
 // ------------------------------------------------------------------ event wiring

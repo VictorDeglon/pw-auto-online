@@ -281,10 +281,10 @@ export function updateHeists(dt) {
 }
 export function heistMarks() {
   const out = [];
-  if (JOB) { const d = doorOf(JOB.b); out.push({ x: d.x, z: d.z, color: '#ffd23f', letter: '$', size: 7, edge: true, label: 'Heist' }); }
+  if (JOB) { const d = doorOf(JOB.b); out.push({ x: d.x, z: d.z, color: 'flare', letter: '$', size: 7, edge: true, label: 'Heist' }); }
   if (CREW && !CREW.done) {
     const r = CREW.phase === 'drive' && CREW.car ? CREW.car.pos : (CREW.robbers.find(x => !x.removed && x.state !== 'dead') || {}).pos;
-    if (r) out.push({ x: r.x, z: r.z, color: '#ff4d4d', size: 6, edge: true, label: 'Robbers' });
+    if (r) out.push({ x: r.x, z: r.z, color: 'blood', size: 6, edge: true, label: 'Robbers' });
   }
   return out;
 }

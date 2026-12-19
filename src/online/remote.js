@@ -3,6 +3,7 @@
 // passenger (state.ride) is hidden inside the driver's car. Damage you deal to
 // them is not applied here: it is sent to them (net.sendHit) and their own game applies it, so everyone agrees on
 // who is alive. Their shots arrive as a counter in their state and are replayed as tracers and sound.
+import { col } from '../ui/palette.js';
 import { RESERVED } from '../reserved.js';
 import { ctx } from '../ctx.js';
 import { NET, on, unpack } from './net.js';
@@ -19,11 +20,11 @@ function drawTag(s, text, color, hp) {
   const { c, g, t } = s.userData; g.clearRect(0, 0, 256, 64);
   g.font = '700 32px "Barlow Condensed", "Arial Narrow", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
   const w = Math.min(250, g.measureText(text).width + 28);
-  g.fillStyle = 'rgba(10,14,22,.78)'; g.beginPath(); g.roundRect((256 - w) / 2, 6, w, 48, 10); g.fill();
-  g.fillStyle = '#fff'; g.fillText(text, 128, 26);
-  const bw = w - 20, k = Math.max(0, Math.min(1, hp / 100)); g.fillStyle = 'rgba(255,255,255,.15)'; g.fillRect(128 - bw / 2, 44, bw, 6);
-  g.fillStyle = k > 0.5 ? '#7cd36b' : k > 0.25 ? '#ffd23f' : '#ff5d5d'; g.fillRect(128 - bw / 2, 44, bw * k, 6);
-  g.fillStyle = color; g.fillRect((256 - w) / 2, 54, w, 3);
+  g.fillStyle = col('night', 0.78); g.beginPath(); g.roundRect((256 - w) / 2, 6, w, 48, 10); g.fill();
+  g.fillStyle = col('bone'); g.fillText(text, 128, 26);
+  const bw = w - 20, k = Math.max(0, Math.min(1, hp / 100)); g.fillStyle = col('bone', 0.15); g.fillRect(128 - bw / 2, 44, bw, 6);
+  g.fillStyle = k > 0.25 ? col('bone') : col('blood'); g.fillRect(128 - bw / 2, 44, bw * k, 6);
+  g.fillStyle = col(color, 0.5); g.fillRect((256 - w) / 2, 54, w, 2);
   t.needsUpdate = true; s.userData.hp = hp; s.userData.nm = text;
 }
 function tagSprite(THREE, text, color) {
@@ -33,8 +34,8 @@ function tagSprite(THREE, text, color) {
   s.userData = { c, g, t, hp: -1 }; drawTag(s, text, color, 100);
   s.scale.set(1.6, 0.4, 1); s.renderOrder = 5; return s;
 }
-const COLORS = ['#ff4fd8', '#3df2ff', '#ffd43d', '#7dff6a', '#ff8a3d', '#a98bff', '#ff5d5d', '#4dffb8'];
-function colorFor(id) { let h = 0; for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return COLORS[h % COLORS.length]; }
+// other players are bone and told apart by name, never a colour each (STYLE.md); kept as a function for callers
+function colorFor() { return 'bone'; }
 
 async function add(d) {
   if (R.has(d.id)) return update(d);
@@ -45,7 +46,7 @@ async function add(d) {
   rem.building = false;
   if (R.get(d.id) !== rem) { despawn(rem); return; } // left (or was re-added) while loading
   if (rem.again) { rem.again = false; reskin(rem); } // their avatar came in while the stand-in was being made
-  ctx.notify(`<b style="color:${rem.color}">${esc(shownName(rem.name, rem.id, rem.skin))}</b> is in town.`, '', 3500);
+  ctx.notify(`<b>${esc(shownName(rem.name, rem.id, rem.skin))}</b> is in town.`, '', 3500);
 }
 // keeps the old body (if any) on screen until the new one is ready. Someone who just arrived shows at once: if their
 // avatar isn't loaded here yet (a download from the asset host can take a while, or stall) they're a stand-in until
@@ -72,8 +73,8 @@ function update(d) {
   const rem = R.get(d.id); if (!rem) return add(d);
   const st = unpack(d.p); if (!st) return;
   const was = rem.st && rem.st.ride; // someone getting in or out of your car
-  if (st.ride === NET.uid && was !== NET.uid) ctx.notify(`<b style="color:${rem.color}">${esc(shownName(d.n || rem.name, rem.id, rem.skin))}</b> hopped in.`, '', 2500);
-  else if (was === NET.uid && st.ride !== NET.uid) ctx.notify(`<b style="color:${rem.color}">${esc(shownName(d.n || rem.name, rem.id, rem.skin))}</b> got out.`, '', 2000);
+  if (st.ride === NET.uid && was !== NET.uid) ctx.notify(`<b>${esc(shownName(d.n || rem.name, rem.id, rem.skin))}</b> hopped in.`, '', 2500);
+  else if (was === NET.uid && st.ride !== NET.uid) ctx.notify(`<b>${esc(shownName(d.n || rem.name, rem.id, rem.skin))}</b> got out.`, '', 2000);
   rem.st = st; rem.lastT = performance.now(); rem.name = d.n;
   if (d.s && d.s !== rem.skin && !rem.building) { rem.skin = d.s; reskin(rem); } // they changed skin: rebuild the body
 }

@@ -10,8 +10,12 @@
 //    transport is.
 import { REMOTES } from '../online/remote.js';
 import { shownName } from '../online/shown.js';
+import { col, onCol, NAMES } from './palette.js';
+import { draw as drawIcon, hasIcon } from './icons.js';
 
-const TAU = Math.PI * 2, INK = 'rgba(10,12,16,.92)', PAPER = '#f3ede1', FONT = '"Barlow Condensed", "Arial Narrow", Arial, sans-serif';
+// marker colours are palette names (STYLE.md): bone places, siren police, blood danger, ember yours, flare the objective
+const INK = () => col('night', 0.92), PAPER = () => col('bone');
+const TAU = Math.PI * 2, FONT = '"Barlow Condensed", "Arial Narrow", Arial, sans-serif';
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 export const fmtDist = d => d >= 1000 ? (d / 1000).toFixed(1) + ' km' : Math.round(d) + ' m';
@@ -141,11 +145,11 @@ export function spreadRim(items, cx, cy, rad, gap) {
   for (const it of rim) { it.x = cx + Math.cos(it.ang) * rad; it.y = cy + Math.sin(it.ang) * rad; }
 }
 
-function lum(hex) { const n = parseInt(hex.slice(1, 7), 16); return (0.2126 * (n >> 16) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)) / 255; }
 function star(g, x, y, r1, r2) { g.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? r2 : r1; i ? g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r) : g.moveTo(x + Math.cos(a) * r, y + Math.sin(a) * r); } g.closePath(); }
 // one symbol per kind of place, drawn (not a font glyph) so it looks the same everywhere; r = the icon's radius
-function glyph(g, k, x, y, r, col) {
-  const u = r / 10; g.save(); g.translate(x, y); g.fillStyle = col; g.strokeStyle = col; g.lineWidth = 1.8 * u; g.lineCap = g.lineJoin = 'round';
+function glyph(g, k, x, y, r, ink) {
+  if (hasIcon(k)) { drawIcon(g, k, x, y, r * 1.32, ink, 1.5 * r / 9); return; }
+  const u = r / 10; g.save(); g.translate(x, y); g.fillStyle = ink; g.strokeStyle = ink; g.lineWidth = 1.8 * u; g.lineCap = g.lineJoin = 'round';
   switch (k) {
     case 'hospital': g.fillRect(-1.9 * u, -5.6 * u, 3.8 * u, 11.2 * u); g.fillRect(-5.6 * u, -1.9 * u, 11.2 * u, 3.8 * u); break;
     case 'police': case 'star': star(g, 0, 0.6 * u, 6.4 * u, 2.7 * u); g.fill(); break;
@@ -153,7 +157,7 @@ function glyph(g, k, x, y, r, col) {
     case 'park': g.beginPath(); g.arc(0, -1.6 * u, 4.6 * u, 0, TAU); g.fill(); g.fillRect(-1.1 * u, 1.5 * u, 2.2 * u, 4.6 * u); break;
     case 'water': for (const dy of [-2.4, 2.6]) { g.beginPath(); g.moveTo(-6 * u, dy * u); g.bezierCurveTo(-3 * u, (dy - 3) * u, -1 * u, (dy + 3) * u, 1.5 * u, dy * u); g.bezierCurveTo(3.5 * u, (dy - 3) * u, 5 * u, (dy + 1.5) * u, 6 * u, (dy - 0.5) * u); g.stroke(); } break;
     case 'school': g.beginPath(); g.moveTo(-6.8 * u, -1.2 * u); g.lineTo(0, -4.8 * u); g.lineTo(6.8 * u, -1.2 * u); g.lineTo(0, 2.4 * u); g.closePath(); g.fill(); g.fillRect(-3.8 * u, 0, 7.6 * u, 4.4 * u); g.fillRect(5.1 * u, -1.4 * u, 1.2 * u, 5.6 * u); break;
-    case 'library': g.beginPath(); g.moveTo(0, -3.4 * u); g.lineTo(-6 * u, -5 * u); g.lineTo(-6 * u, 4 * u); g.lineTo(0, 5.4 * u); g.lineTo(6 * u, 4 * u); g.lineTo(6 * u, -5 * u); g.closePath(); g.fill(); g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = 1 * u; g.beginPath(); g.moveTo(0, -3.4 * u); g.lineTo(0, 5.4 * u); g.stroke(); break;
+    case 'library': g.beginPath(); g.moveTo(0, -3.4 * u); g.lineTo(-6 * u, -5 * u); g.lineTo(-6 * u, 4 * u); g.lineTo(0, 5.4 * u); g.lineTo(6 * u, 4 * u); g.lineTo(6 * u, -5 * u); g.closePath(); g.fill(); g.strokeStyle = col('night', 0.35); g.lineWidth = 1 * u; g.beginPath(); g.moveTo(0, -3.4 * u); g.lineTo(0, 5.4 * u); g.stroke(); break;
     case 'fire_station': g.beginPath(); g.moveTo(0, -6.4 * u); g.bezierCurveTo(4.6 * u, -1.8 * u, 6 * u, 1.2 * u, 4.4 * u, 4 * u); g.bezierCurveTo(2.6 * u, 6.6 * u, -2.6 * u, 6.6 * u, -4.4 * u, 4 * u); g.bezierCurveTo(-5.8 * u, 1.2 * u, -3.2 * u, -1 * u, 0, -6.4 * u); g.fill(); break;
     case 'university': g.beginPath(); g.moveTo(-6.8 * u, -1.2 * u); g.lineTo(0, -4.8 * u); g.lineTo(6.8 * u, -1.2 * u); g.lineTo(0, 2.4 * u); g.closePath(); g.fill(); g.fillRect(-3.8 * u, 0, 7.6 * u, 4.4 * u); break;
     case 'beach': g.beginPath(); g.arc(0, -1.2 * u, 3.6 * u, Math.PI, 0); g.fill(); g.beginPath(); g.moveTo(-6 * u, 3.6 * u); g.bezierCurveTo(-3 * u, 0.8 * u, -1 * u, 6.4 * u, 1.5 * u, 3.6 * u); g.bezierCurveTo(3.5 * u, 1 * u, 5 * u, 5 * u, 6 * u, 3 * u); g.stroke(); break;
@@ -172,29 +176,29 @@ function glyph(g, k, x, y, r, col) {
     case 'dead': g.lineWidth = 2.4 * u; g.beginPath(); g.moveTo(-4 * u, -4 * u); g.lineTo(4 * u, 4 * u); g.moveTo(4 * u, -4 * u); g.lineTo(-4 * u, 4 * u); g.stroke(); break;
     case 'crew': // a crew garage: a shed with an arrow going down into it (src/games/entrances.js)
       g.beginPath(); g.moveTo(-6.4 * u, -1 * u); g.lineTo(0, -6 * u); g.lineTo(6.4 * u, -1 * u); g.lineTo(6.4 * u, 5.6 * u); g.lineTo(-6.4 * u, 5.6 * u); g.closePath(); g.fill();
-      g.strokeStyle = 'rgba(10,12,16,.9)'; g.lineWidth = 1.7 * u; g.beginPath(); g.moveTo(0, -2.2 * u); g.lineTo(0, 3.6 * u); g.moveTo(-2.4 * u, 1.3 * u); g.lineTo(0, 3.8 * u); g.lineTo(2.4 * u, 1.3 * u); g.stroke(); break;
+      g.strokeStyle = col('night', 0.9); g.lineWidth = 1.7 * u; g.beginPath(); g.moveTo(0, -2.2 * u); g.lineTo(0, 3.6 * u); g.moveTo(-2.4 * u, 1.3 * u); g.lineTo(0, 3.8 * u); g.lineTo(2.4 * u, 1.3 * u); g.stroke(); break;
     default: g.font = `700 ${(k.length > 1 ? 9.5 : 12.5) * u}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(k, 0, 0.8 * u);
   }
   g.restore();
 }
 function badge(g, x, y, r, n, s) { // the count on a cluster
   const t = String(n), f = 9.5 * s; g.font = `700 ${f}px ${FONT}`; const w = Math.max(f * 1.25, g.measureText(t).width + 6 * s), h = f * 1.25, bx = x + r * 0.62, by = y - r * 0.95;
-  g.fillStyle = '#0e1013'; g.strokeStyle = PAPER; g.lineWidth = 1.3 * s; g.beginPath(); g.roundRect(bx - w / 2, by - h / 2, w, h, h / 2); g.fill(); g.stroke();
-  g.fillStyle = PAPER; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, bx, by + 0.6 * s);
+  g.fillStyle = col('night'); g.strokeStyle = PAPER(); g.lineWidth = 1.3 * s; g.beginPath(); g.roundRect(bx - w / 2, by - h / 2, w, h, h / 2); g.fill(); g.stroke();
+  g.fillStyle = PAPER(); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, bx, by + 0.6 * s);
 }
-function arrow(g, x, y, ang, r, s, col) { // points from the marker toward where the thing really is
+function arrow(g, x, y, ang, r, s, fill) { // points from the marker toward where the thing really is
   const c = Math.cos(ang), sn = Math.sin(ang), tip = r + 7.5 * s, base = r + 1.2 * s, w = 5 * s;
   g.beginPath(); g.moveTo(x + c * tip, y + sn * tip); g.lineTo(x + c * base - sn * w, y + sn * base + c * w); g.lineTo(x + c * base + sn * w, y + sn * base - c * w); g.closePath();
-  g.fillStyle = col; g.strokeStyle = INK; g.lineWidth = 1.4 * s; g.fill(); g.stroke();
+  g.fillStyle = fill; g.strokeStyle = INK(); g.lineWidth = 1.4 * s; g.fill(); g.stroke();
 }
 // You: a white arrow with a pulsing halo. ang: screen angle the arrow points to (0 = up). s: pixels per unit.
 export function drawSelf(g, x, y, ang, s, t) {
   const k = (t % 1.6) / 1.6;
   g.save(); g.translate(x, y);
-  g.fillStyle = 'rgba(255,214,90,.30)'; g.beginPath(); g.arc(0, 0, 13 * s, 0, TAU); g.fill();
-  g.strokeStyle = `rgba(255,236,170,${(0.85 * (1 - k)).toFixed(3)})`; g.lineWidth = 2.2 * s; g.beginPath(); g.arc(0, 0, (12 + 11 * k) * s, 0, TAU); g.stroke();
+  g.fillStyle = col('flare', 0.3); g.beginPath(); g.arc(0, 0, 13 * s, 0, TAU); g.fill();
+  g.strokeStyle = col('flare', 0.85 * (1 - k)); g.lineWidth = 2.2 * s; g.beginPath(); g.arc(0, 0, (12 + 11 * k) * s, 0, TAU); g.stroke();
   g.rotate(ang); g.beginPath(); g.moveTo(0, -11 * s); g.lineTo(7.6 * s, 8.6 * s); g.lineTo(0, 4.2 * s); g.lineTo(-7.6 * s, 8.6 * s); g.closePath();
-  g.lineJoin = 'round'; g.fillStyle = '#fff'; g.strokeStyle = '#0e1013'; g.lineWidth = 2.4 * s; g.stroke(); g.fill();
+  g.lineJoin = 'round'; g.fillStyle = col('bone'); g.strokeStyle = col('night'); g.lineWidth = 2.4 * s; g.stroke(); g.fill();
   g.restore();
 }
 // o: { s: px per unit, r: icon radius (units), labels: 'all' | 'players' | 'none', busy: [[x0, y0, x1, y1]] taken already,
@@ -207,29 +211,30 @@ export function drawItems(g, items, o) {
   // icons, least important first so the important ones sit on top
   for (let i = items.length - 1; i >= 0; i--) {
     const it = items[i], m = it.m, x = it.x, y = it.y, r = sizeOf(it);
-    if (m.kind === 'dot') { g.fillStyle = m.color; g.strokeStyle = INK; g.lineWidth = 1.3 * s; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); g.stroke(); if (it.edge) arrow(g, x, y, it.ang, r - 2 * s, s * 0.7, m.color); continue; }
-    if (it.edge) arrow(g, x, y, it.ang, r, s, m.color);
+    const cn = m.kind === 'player' && m.dead && it.n === 1 ? 'dust' : NAMES.includes(m.color) ? m.color : 'bone', C = col(cn); // a palette name (anything else reads as bone)
+    if (m.kind === 'dot') { g.fillStyle = C; g.strokeStyle = INK(); g.lineWidth = 1.3 * s; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); g.stroke(); if (it.edge) arrow(g, x, y, it.ang, r - 2 * s, s * 0.7, C); continue; }
+    if (it.edge) arrow(g, x, y, it.ang, r, s, C);
     if (m.kind === 'pin') { // teardrop pin, the point on the spot (or on the edge marker)
       const py = it.edge ? y + r * 0.9 : y;
       g.beginPath(); g.moveTo(x, py); g.bezierCurveTo(x - r * 0.25, py - r * 0.9, x - r * 1.05, py - r * 1.25, x - r * 1.05, py - r * 2.05);
       g.arc(x, py - r * 2.05, r * 1.05, Math.PI, 0); g.bezierCurveTo(x + r * 1.05, py - r * 1.25, x + r * 0.25, py - r * 0.9, x, py); g.closePath();
-      g.fillStyle = m.color; g.strokeStyle = INK; g.lineWidth = 1.8 * s; g.fill(); g.stroke();
-      g.fillStyle = '#fff'; g.beginPath(); g.arc(x, py - r * 2.05, r * 0.4, 0, TAU); g.fill();
+      g.fillStyle = C; g.strokeStyle = INK(); g.lineWidth = 1.8 * s; g.fill(); g.stroke();
+      g.fillStyle = col('night'); g.beginPath(); g.arc(x, py - r * 2.05, r * 0.4, 0, TAU); g.fill();
       drawn.push({ it, box: [x - r * 1.1, py - r * 3.2, x + r * 1.1, py] }); busy.push([x - r * 1.1, py - r * 3.2, x + r * 1.1, py]); continue;
     }
-    const col = m.kind === 'player' && m.dead && it.n === 1 ? '#8a8f99' : m.color;
     if (m.kind === 'player' && it.hd != null && it.n === 1) { // which way they face
       const c = Math.cos(it.hd), sn = Math.sin(it.hd); g.beginPath(); g.moveTo(x + c * (r + 6 * s), y + sn * (r + 6 * s)); g.lineTo(x + c * r * 0.7 - sn * r * 0.62, y + sn * r * 0.7 + c * r * 0.62); g.lineTo(x + c * r * 0.7 + sn * r * 0.62, y + sn * r * 0.7 - c * r * 0.62); g.closePath();
-      g.fillStyle = col; g.strokeStyle = INK; g.lineWidth = 1.4 * s; g.fill(); g.stroke();
+      g.fillStyle = C; g.strokeStyle = INK(); g.lineWidth = 1.4 * s; g.fill(); g.stroke();
     }
     g.beginPath();
     if (m.kind === 'player' && m.car && it.n === 1) g.roundRect(x - r, y - r, r * 2, r * 2, r * 0.45); else g.arc(x, y, r, 0, TAU);
-    g.fillStyle = col; g.fill();
-    if (m.kind === 'player') { g.strokeStyle = '#fff'; g.lineWidth = 2.2 * s; g.stroke(); g.beginPath(); if (m.car && it.n === 1) g.roundRect(x - r - 1.6 * s, y - r - 1.6 * s, r * 2 + 3.2 * s, r * 2 + 3.2 * s, r * 0.55); else g.arc(x, y, r + 1.6 * s, 0, TAU); }
-    g.strokeStyle = INK; g.lineWidth = 1.5 * s; g.stroke();
-    const gc = lum(col) > 0.5 ? '#0e1013' : '#fff';
-    if (m.kind === 'player') glyph(g, it.n > 1 ? String(it.n) : m.dead ? 'dead' : (m.label || '?').trim().charAt(0).toUpperCase(), x, y, r, gc);
-    else { glyph(g, m.glyph || '', x, y, r, gc); if (it.n > 1) badge(g, x, y, r, it.n, s); }
+    if (m.kind === 'player') { // other players: a solid disc in their colour, their initial on it, a night rim
+      g.fillStyle = C; g.fill(); g.strokeStyle = INK(); g.lineWidth = 1.5 * s; g.stroke();
+      glyph(g, it.n > 1 ? String(it.n) : m.dead ? 'dead' : (m.label || '?').trim().charAt(0).toUpperCase(), x, y, r, col(onCol(cn)));
+    } else { // places and marks: a night disc, a thin ring and the line icon in the marker's colour
+      g.fillStyle = col('night', 0.88); g.fill(); g.strokeStyle = C; g.lineWidth = 1.4 * s; g.stroke();
+      glyph(g, m.glyph || '', x, y, r, C); if (it.n > 1) badge(g, x, y, r, it.n, s);
+    }
     const box = [x - r - 2 * s, y - r - 2 * s, x + r + 2 * s, y + r + 2 * s]; drawn.push({ it, box }); busy.push(box);
   }
   if (o.labels === 'none') return drawn;
@@ -257,11 +262,12 @@ export function drawItems(g, items, o) {
     if (!at) { if (m.pri > 1) continue; at = least; } // other players always get theirs: the least crowded spot
     busy.push(at);
     const player = m.kind === 'player';
-    g.fillStyle = player ? (m.dead && it.n === 1 ? '#8a8f99' : m.color) : 'rgba(12,15,20,.86)';
+    const ln = player ? (m.dead && it.n === 1 ? 'dust' : m.color) : null;
+    g.fillStyle = player ? col(ln) : col('night', 0.86);
     g.beginPath(); g.roundRect(at[0], at[1], at[2] - at[0], at[3] - at[1], h / 2); g.fill();
-    if (player) { g.strokeStyle = INK; g.lineWidth = 1.2 * s; g.stroke(); }
-    else if (m.pri <= 3) { g.fillStyle = m.color; g.fillRect(at[0] + h / 2, at[3] - 2 * s, at[2] - at[0] - h, 2 * s); }
-    g.fillStyle = player ? (lum(m.color) > 0.5 ? '#0e1013' : '#fff') : PAPER;
+    if (player) { g.strokeStyle = INK(); g.lineWidth = 1.2 * s; g.stroke(); }
+    else if (m.pri <= 3) { g.fillStyle = col(m.color); g.fillRect(at[0] + h / 2, at[3] - 2 * s, at[2] - at[0] - h, 2 * s); }
+    g.fillStyle = player ? col(onCol(ln)) : PAPER();
     g.font = `${player ? 700 : 600} ${fs}px ${FONT}`; g.fillText(text, (at[0] + at[2]) / 2, (at[1] + at[3]) / 2 + 0.5 * s);
   }
   return drawn;

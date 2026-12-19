@@ -14,6 +14,7 @@
 // wide only stands in as the newest (the tail) until you're past it, so going over known ground doesn't grow the save.
 // The cloud itself is two little canvases drawn scaled up so they blur: one pixel per 24 m over Poway (the hand-built
 // core), one per 128 m over the rest of the county (the outer world, src/world/outer.js), both opened by the same spots.
+import { rgbOf } from './palette.js';
 import { ctx } from '../ctx.js';
 
 const CELL = 24, PAD = 600;      // Poway's cloud: cell size, margin past the core's bounds
@@ -33,9 +34,11 @@ function vnoise(x, y) {
 }
 function fbm(x, y) { let s = 0, a = 0.5; for (let k = 0; k < 4; k++) { s += a * vnoise(x, y); x = x * 2.03 + 17.1; y = y * 2.03 + 5.3; a *= 0.5; } return s / 0.9375; }
 
-// the cloud: deep blue-grey, mottled at a few hundred metres, lighter where it thins out at the edge of what you know
-const C0 = [24, 31, 42], C1 = [44, 54, 70], RIM = [120, 132, 150];
+// the cloud: night deepening to dusk, mottled at a few hundred metres, dust where it thins out at the edge of what you
+// know (palette colours, read once the stylesheet is in: src/ui/palette.js)
+let C0, C1, RIM;
 function paint(G, k) {
+  if (!C0 || C0[0] + C0[1] + C0[2] === 0) { C0 = rgbOf('night'); C1 = rgbOf('dusk'); RIM = rgbOf('dust'); } // [0,0,0]: the stylesheet wasn't in yet
   const a = G.a[k], b = G.base[k] / 255, d = G.img.data, o = k * 4;
   const rim = a > 0 && a < 255 ? Math.sin(a / 255 * Math.PI) * 0.55 : 0;
   for (let c = 0; c < 3; c++) d[o + c] = (C0[c] + (C1[c] - C0[c]) * b) * (1 - rim) + RIM[c] * rim;

@@ -16,6 +16,7 @@
 //   crimeMarks()       blips for both maps (the story adds them to its own)
 //   nearestCrimeSpot(kind)   where a mission's "do this crime once" step points you
 //   crimeJournal()     the pause menu's crime page
+import { svg as icon } from '../ui/icons.js';
 import { ctx } from '../ctx.js';
 import { on, emit } from '../events.js';
 import { addInteract, removeInteract } from '../interact.js';
@@ -553,13 +554,13 @@ let ready = false, t2 = 0;
 export function initCrimes() {
   if (ready) return; ready = true; S();
   const st = document.createElement('style'); st.textContent = `
-#crimehud{left:50%;bottom:calc(196px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);font:600 17px/1.2 var(--ui);color:var(--paper);text-align:center}
-#crimehud b{display:block;margin-bottom:5px} #crimehud .meter{width:240px;height:9px;background:rgba(0,0,0,.6);border:1px solid rgba(0,0,0,.8);margin:0 auto}
-#crimehud .meter i{display:block;height:100%;background:var(--gold)}
-#witnesses{top:calc(206px + env(safe-area-inset-top,0px));right:18px;text-align:right;font:600 16px/1.25 var(--ui);color:#ffcf7a;background:rgba(20,14,6,.72);padding:6px 10px 6px 12px;border-right:4px solid #ffb020;border-radius:3px}
-#witnesses b{display:block;font:400 22px/1 var(--display);letter-spacing:.04em;color:#ffb020} #witnesses .hot{color:#ff5a4a}
+#crimehud{left:50%;bottom:calc(196px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);font:600 17px/1.2 var(--ui);color:var(--bone);text-align:center}
+#crimehud b{display:block;margin-bottom:5px} #crimehud .meter{width:240px;height:9px;background:rgb(var(--night-rgb) / .6);border:1px solid rgb(var(--night-rgb) / .8);margin:0 auto}
+#crimehud .meter i{display:block;height:100%;background:var(--ember)}
+#witnesses{top:calc(206px + env(safe-area-inset-top,0px));right:18px;text-align:right;font:600 16px/1.25 var(--ui);color:var(--flare);background:rgb(var(--night-rgb) / .72);padding:6px 10px 6px 12px;border-right:4px solid var(--flare);border-radius:3px}
+#witnesses b{display:block;font:400 22px/1 var(--display);letter-spacing:.04em;color:var(--flare)} #witnesses .hot{color:var(--blood)}
 #crimejob{top:calc(150px + env(safe-area-inset-top,0px));right:18px;text-align:right;font:600 18px/1.3 var(--ui)}
-#crimejob b{color:#ff9f43;font:400 26px/1 var(--display);display:block} #crimejob .hot{color:var(--blood)}`;
+#crimejob b{color:var(--ember);font:400 26px/1 var(--display);display:block} #crimejob .hot{color:var(--blood)}`;
   document.head.appendChild(st);
   for (const id of ['crimehud', 'witnesses', 'crimejob']) { const el = document.createElement('div'); el.id = id; el.className = 'hud'; el.hidden = true; document.body.appendChild(el); }
   buildSpots(); setupPlaces();
@@ -592,12 +593,12 @@ function atmMesh(sp) {
 // ------------------------------------------------------------------ for the story and the maps
 export function crimeMarks() {
   const out = []; if (!ready || ctx.online) return out;
-  if (isUnlocked('crime:fence') && PLACES.fence) out.push({ x: PLACES.fence.x, z: PLACES.fence.z, color: '#c792ea', letter: 'F', size: 6, edge: false, label: 'Lucky (fence)' + (S().loot.length ? ` · ${S().loot.length} to sell` : '') });
-  if (isUnlocked('crime:chop') && PLACES.chop) out.push({ x: PLACES.chop.x, z: PLACES.chop.z, color: '#ff7849', letter: 'C', size: 6, edge: false, label: 'Chop shop' });
-  if (isUnlocked('crime:runs') && PLACES.runs && !RUN) out.push({ x: PLACES.runs.x, z: PLACES.runs.z, color: '#ff9f43', letter: 'N', size: 6, edge: false, label: 'Cooler run' });
-  if (isUnlocked('crime:repo')) for (const t of S().repo.list) { const v = REPOCARS.get(t.id); out.push({ x: v ? v.pos.x : t.x, z: v ? v.pos.z : t.z, color: '#7cc0ff', letter: 'D', size: 6, edge: false, label: `Repo: ${t.tn} ${t.type}` }); }
-  if (RUN) out.push({ x: RUN.x, z: RUN.z, color: '#ff9f43', size: 7, edge: true, label: 'Cooler drop' });
-  if (TRUCK && !TRUCK.v.removed) out.push({ x: TRUCK.v.pos.x, z: TRUCK.v.pos.z, color: '#9aa5b1', size: 6, edge: true, label: 'Armored truck' });
+  if (isUnlocked('crime:fence') && PLACES.fence) out.push({ x: PLACES.fence.x, z: PLACES.fence.z, color: 'ember', letter: 'F', size: 6, edge: false, label: 'Lucky (fence)' + (S().loot.length ? ` · ${S().loot.length} to sell` : '') });
+  if (isUnlocked('crime:chop') && PLACES.chop) out.push({ x: PLACES.chop.x, z: PLACES.chop.z, color: 'ember', letter: 'C', size: 6, edge: false, label: 'Chop shop' });
+  if (isUnlocked('crime:runs') && PLACES.runs && !RUN) out.push({ x: PLACES.runs.x, z: PLACES.runs.z, color: 'ember', letter: 'N', size: 6, edge: false, label: 'Cooler run' });
+  if (isUnlocked('crime:repo')) for (const t of S().repo.list) { const v = REPOCARS.get(t.id); out.push({ x: v ? v.pos.x : t.x, z: v ? v.pos.z : t.z, color: 'ember', letter: 'D', size: 6, edge: false, label: `Repo: ${t.tn} ${t.type}` }); }
+  if (RUN) out.push({ x: RUN.x, z: RUN.z, color: 'flare', size: 7, edge: true, label: 'Cooler drop' });
+  if (TRUCK && !TRUCK.v.removed) out.push({ x: TRUCK.v.pos.x, z: TRUCK.v.pos.z, color: 'flare', size: 6, edge: true, label: 'Armored truck' });
   return out.concat(heistMarks());
 }
 export function nearestCrimeSpot(kind) {
@@ -615,7 +616,7 @@ export function crimeLootCount() { return ctx.save && ctx.save.crime ? (ctx.save
 export function crimeJournal() {
   const s = S();
   let h = '<h3>Crime</h3><p style="opacity:.75">No witness, no stars: a crime only counts if a deputy, a camera or somebody who saw it gets through to the Sheriff. Witnesses show an eye; stop them before they reach a phone.</p>';
-  for (const c of CRIMES) { const open = c.key === 'core' || isUnlocked(c.key); h += open ? `<p><b>${esc(c.name)}</b> · ${esc(c.how)}</p>` : `<p style="opacity:.5">🔒 <b>${esc(c.name)}</b> · opens in ${esc(c.from)}</p>`; }
+  for (const c of CRIMES) { const open = c.key === 'core' || isUnlocked(c.key); h += open ? `<p><b>${esc(c.name)}</b> · ${esc(c.how)}</p>` : `<p class="locked">${icon('lock', 'inl')}<b>${esc(c.name)}</b> · opens in ${esc(c.from)}</p>`; }
   if (s.loot.length) h += `<p>In your bag: ${s.loot.map(l => esc(l.n)).join(', ')} (worth about ${money(s.loot.reduce((a, b) => a + b.v, 0))} to the fence).</p>`;
   if (s.racket.length) h += `<p>${s.racket.length} businesses on Poway Road pay you every day.</p>`;
   return h;

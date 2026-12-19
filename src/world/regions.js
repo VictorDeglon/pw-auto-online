@@ -130,11 +130,11 @@ export function initRegionBanner() {
   el = document.createElement('div'); el.id = 'regionbanner'; el.className = 'hud'; el.hidden = true; document.body.appendChild(el);
   const st = document.createElement('style'); st.textContent = `
 #regionbanner{position:fixed;left:50%;top:22%;transform:translateX(-50%);text-align:center;pointer-events:none;z-index:30;white-space:nowrap}
-#regionbanner .rb-d{font:700 13px/1 var(--ui);letter-spacing:.5em;text-transform:uppercase;color:var(--gold);opacity:0;animation:rbD .6s .15s ease-out forwards}
-#regionbanner .rb-n{font:400 clamp(40px,7vw,78px)/1 var(--display);letter-spacing:.06em;text-transform:uppercase;color:var(--paper);text-shadow:0 4px 0 rgba(0,0,0,.35),0 0 30px rgba(0,0,0,.4);animation:rbN .9s cubic-bezier(.2,.9,.2,1) both}
-#regionbanner .rb-l{height:3px;margin:10px auto 8px;width:0;background:linear-gradient(90deg,transparent,var(--rb),transparent);animation:rbL .8s .2s ease-out forwards}
-#regionbanner .rb-t{font:500 15px/1.2 var(--ui);color:var(--dim);opacity:0;animation:rbD .6s .35s ease-out forwards}
-#regionbanner .rb-s{display:inline-block;margin-left:10px;padding:2px 7px;border:1px solid rgba(255,255,255,.25);font:700 12px/1 var(--ui);letter-spacing:.15em;color:var(--paper)}
+#regionbanner .rb-d{font:700 13px/1 var(--ui);letter-spacing:.5em;text-transform:uppercase;color:var(--ember);opacity:0;animation:rbD .6s .15s ease-out forwards}
+#regionbanner .rb-n{font:400 clamp(40px,7vw,78px)/1 var(--display);letter-spacing:.06em;text-transform:uppercase;color:var(--bone);text-shadow:0 4px 0 rgb(var(--night-rgb) / .35),0 0 30px rgb(var(--night-rgb) / .4);animation:rbN .9s cubic-bezier(.2,.9,.2,1) both}
+#regionbanner .rb-l{height:1px;margin:10px auto 8px;width:0;background:var(--horizon);animation:rbL .8s .2s var(--ease) forwards}
+#regionbanner .rb-t{font:500 15px/1.2 var(--ui);color:var(--dust);opacity:0;animation:rbD .6s .35s ease-out forwards}
+#regionbanner .rb-s{display:inline-block;margin-left:10px;padding:2px 7px;border:1px solid rgb(var(--bone-rgb) / .25);font:700 12px/1 var(--ui);letter-spacing:.15em;color:var(--bone)}
 #regionbanner.out{animation:rbOut .6s ease-in forwards}
 @keyframes rbN{from{opacity:0;letter-spacing:.4em;filter:blur(6px)}} @keyframes rbL{to{width:min(460px,70vw)}} @keyframes rbD{to{opacity:1}}
 @keyframes rbOut{to{opacity:0;transform:translateX(-50%) translateY(-12px)}}`;
@@ -151,7 +151,7 @@ export function updateRegion(x, z, dt, quiet) {
 }
 function show(r, sec) {
   if (!el) return;
-  el.style.setProperty('--rb', r.col); el.className = 'hud';
+  el.className = 'hud'; // regions are told apart by name: the horizon under each, not a colour each (STYLE.md)
   el.innerHTML = `<div class="rb-d">${r.district}<span class="rb-s">${sec}</span></div><div class="rb-n">${r.name}</div><div class="rb-l"></div><div class="rb-t">${r.tag}</div>`;
   el.hidden = false; void el.offsetWidth; hideT = 3.6;
 }

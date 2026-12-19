@@ -409,12 +409,12 @@ export function createBuilder(ctx) {
   hudContainer.id = 'builder-hud';
   hudContainer.style.cssText = `
     position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%);
-    background: rgba(15, 23, 42, 0.88); backdrop-filter: blur(16px);
-    border: 1px solid rgba(56, 189, 248, 0.35); border-radius: 14px;
+    background: rgb(var(--night-rgb) / .88); backdrop-filter: blur(16px);
+    border: 1px solid rgb(var(--ember-rgb) / .35); border-radius: 14px;
     padding: 10px 18px; display: none; align-items: center; gap: 12px;
-    z-index: 9999; box-shadow: 0 12px 40px rgba(0,0,0,0.65);
+    z-index: 9999; box-shadow: 0 12px 40px rgb(var(--night-rgb) / .65);
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    color: #f8fafc; user-select: none;
+    color: var(--bone); user-select: none;
   `;
 
   ARCHETYPES.forEach((arch, idx) => {
@@ -422,11 +422,11 @@ export function createBuilder(ctx) {
     itemBtn.className = `build-item-slot slot-${idx}`;
     itemBtn.style.cssText = `
       display: flex; flex-direction: column; align-items: center; justify-content: center;
-      padding: 6px 12px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.1);
-      background: #1e293b; cursor: pointer; transition: all 0.15s ease; min-width: 60px;
+      padding: 6px 12px; border-radius: 8px; border: 1px solid rgb(var(--bone-rgb) / .1);
+      background: var(--night); cursor: pointer; transition: all 0.15s ease; min-width: 60px;
     `;
     itemBtn.innerHTML = `
-      <span style="font-size: 10px; font-weight: 800; color: #38bdf8;">[${idx + 1}]</span>
+      <span style="font-size: 10px; font-weight: 800; color: var(--ember);">[${idx + 1}]</span>
       <span style="font-size: 11px; font-weight: 700; white-space: nowrap;">${arch.name.split(' ')[0]}</span>
     `;
     itemBtn.addEventListener('click', () => selectSlot(idx));
@@ -435,12 +435,12 @@ export function createBuilder(ctx) {
 
   const hintsDiv = document.createElement('div');
   hintsDiv.style.cssText = `
-    border-left: 1px solid rgba(255,255,255,0.15); padding-left: 14px;
-    display: flex; flex-direction: column; gap: 3px; font-size: 11px; color: #94a3b8;
+    border-left: 1px solid rgb(var(--bone-rgb) / .15); padding-left: 14px;
+    display: flex; flex-direction: column; gap: 3px; font-size: 11px; color: var(--dust);
   `;
   hintsDiv.innerHTML = `
-    <div><b style="color: #fff;">[LMB]</b> Place &nbsp; <b style="color: #fff;">[R]</b> Rotate 90° &nbsp; <b style="color: #fff;">[Q/E]</b> Height ±3m</div>
-    <div><b style="color: #38bdf8;">Auto-Snaps</b> to roofs, tops & edges &nbsp; <b style="color: #e2e8f0;">[B]</b> Exit</div>
+    <div><b style="color: var(--bone);">[LMB]</b> Place &nbsp; <b style="color: var(--bone);">[R]</b> Rotate 90° &nbsp; <b style="color: var(--bone);">[Q/E]</b> Height ±3m</div>
+    <div><b style="color: var(--ember);">Auto-Snaps</b> to roofs, tops & edges &nbsp; <b style="color: var(--bone);">[B]</b> Exit</div>
   `;
   hudContainer.appendChild(hintsDiv);
   document.body.appendChild(hudContainer);
@@ -478,7 +478,7 @@ export function createBuilder(ctx) {
     hudContainer.style.display = active ? 'flex' : 'none';
     if (active) {
       selectSlot(selectedSlot);
-      notify('🔨 Build Mode Active: [1-6] Select, [LMB] Place, [B] Exit', '#38bdf8', 2500);
+      notify('Build Mode Active: [1-6] Select, [LMB] Place, [B] Exit', 'blue', 2500);
       if (sfx && sfx.whoosh) sfx.whoosh(0.5);
     } else {
       notify('Build Mode Closed', '', 1200);
@@ -593,7 +593,7 @@ export function createBuilder(ctx) {
     structures.push(b);
 
     if (!remoteData) {
-      notify(`🔨 Placed ${arch.name} (Stays 10 min)`, '#10b981', 2000);
+      notify(`Placed ${arch.name} (Stays 10 min)`, 'green', 2000);
       if (sfx && sfx.punch) sfx.punch(0.8);
 
       // Dust / placement effect at base corners
@@ -647,7 +647,7 @@ export function createBuilder(ctx) {
       sfx.boom(1.2);
     }
 
-    notify(`💥 ${b.name} was blown up!`, '#ef4444', 2200);
+    notify(`${b.name} was blown up!`, 'red', 2200);
 
     // Broadcast Destruction over network
     if (net && net.sendEvent && by !== 'net') {
@@ -824,7 +824,7 @@ export function createBuilder(ctx) {
         buildGroup.remove(b.mesh);
         b.mesh.traverse(o => { if (o.geometry) o.geometry.dispose(); });
         structures.splice(i, 1);
-        notify(`⏳ ${b.name} decayed after 10 minutes.`, '#94a3b8', 2200);
+        notify(`${b.name} decayed after 10 minutes.`, '', 2200);
       }
     }
 
@@ -841,12 +841,12 @@ export function createBuilder(ctx) {
       if (keys.has('KeyQ')) {
         keys.delete('KeyQ');
         heightOffset = Math.max(-6, heightOffset - 3.0);
-        notify(`Height Offset: ${heightOffset >= 0 ? '+' : ''}${heightOffset.toFixed(1)}m`, '#38bdf8', 1000);
+        notify(`Height Offset: ${heightOffset >= 0 ? '+' : ''}${heightOffset.toFixed(1)}m`, 'blue', 1000);
       }
       if (keys.has('KeyE')) {
         keys.delete('KeyE');
         heightOffset = Math.min(18, heightOffset + 3.0);
-        notify(`Height Offset: ${heightOffset >= 0 ? '+' : ''}${heightOffset.toFixed(1)}m`, '#38bdf8', 1000);
+        notify(`Height Offset: ${heightOffset >= 0 ? '+' : ''}${heightOffset.toFixed(1)}m`, 'blue', 1000);
       }
 
       // Number keys 1-6 for quick slot selection

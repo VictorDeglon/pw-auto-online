@@ -158,5 +158,5 @@ export function garageTrigger() {
   return null;
 }
 export function garageMarks() {
-  return DEFS.GARAGES.map(G => ({ kind: 'icon', pri: 3, x: G.x, z: G.z, glyph: 'crew', color: '#ffb020', label: `${G.name} · ${G.bays.map(g => DEFS.ARENAS[g].name).join(', ')}`, group: 'crew', plural: 'crew garages', always: true }));
+  return DEFS.GARAGES.map(G => ({ kind: 'icon', pri: 3, x: G.x, z: G.z, glyph: 'crew', color: 'ember', label: `${G.name} · ${G.bays.map(g => DEFS.ARENAS[g].name).join(', ')}`, group: 'crew', plural: 'crew garages', always: true }));
 }

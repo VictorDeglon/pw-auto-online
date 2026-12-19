@@ -37,37 +37,27 @@ export const SOCIAL = {
     if (!modal) {
       modal = document.createElement('div');
       modal.id = 'social-modal';
-      modal.style.cssText = 'position:fixed;bottom:120px;left:50%;transform:translateX(-50%);z-index:90;background:rgba(12,18,30,.92);border:2px solid #f0b23a;border-radius:12px;padding:20px 24px;min-width:420px;color:#fff;box-shadow:0 16px 40px rgba(0,0,0,.6);font-family:system-ui,sans-serif;';
+      modal.className = 'soc panelw';
       document.body.appendChild(modal);
     }
 
     modal.hidden = false;
     if (document.pointerLockElement) document.exitPointerLock(); // free the mouse so the buttons can be clicked
     modal.innerHTML = `
-      <div style="font-size:18px;font-weight:700;color:#f0b23a;margin-bottom:8px">💬 Conversation with Local</div>
-      <div style="font-size:14px;color:#cfd6e2;margin-bottom:14px">
-        ${isFriend ? `"Hey what's good! Always got your back in Poway."` : `"Hey there. What's up?"`}
-        <br><span style="font-size:12px;color:#7dff6a">Potential Role: <b>${assignedRole}</b></span>
-      </div>
-      <div style="display:flex;flex-direction:column;gap:8px">
-        <button id="soc-compliment" style="padding:8px 12px;background:#1a2538;color:#fff;border:1px solid #38bdf8;border-radius:6px;cursor:pointer;font-weight:600">
-          🗣️ Chat & Compliment (+5 Street Cred)
-        </button>
-        <button id="soc-donate" style="padding:8px 12px;background:#1a2538;color:#fff;border:1px solid #7dff6a;border-radius:6px;cursor:pointer;font-weight:600">
-          💵 Give $50 Favor (+15 Rep & Befriend)
-        </button>
-        <button id="soc-recruit" style="padding:8px 12px;background:#f0b23a;color:#0b111f;border:none;border-radius:6px;cursor:pointer;font-weight:700">
-          🤝 Recruit as ${assignedRole.toUpperCase()}
-        </button>
-        <button id="soc-close" style="padding:6px 10px;background:rgba(255,255,255,.08);color:#94a3b8;border:none;border-radius:6px;cursor:pointer;font-size:12px;margin-top:4px">
-          Leave
-        </button>
+      <h3>Talking with a local</h3>
+      <p>${isFriend ? `"Hey, what's good? Always got your back in Poway."` : `"Hey there. What's up?"`}</p>
+      <p class="soc-role">Could be your <b>${assignedRole}</b></p>
+      <div class="soc-acts">
+        <button id="soc-compliment" class="mbtn small">Chat and compliment <small>+5 street cred</small></button>
+        <button id="soc-donate" class="mbtn small">Do them a $50 favour <small>+15 rep, a friend</small></button>
+        <button id="soc-recruit" class="mbtn small primary">Recruit as ${assignedRole}</button>
+        <button id="soc-close" class="mbtn small ghost">Leave</button>
       </div>
     `;
 
     document.getElementById('soc-compliment').onclick = () => {
       if (ctx.save) ctx.save.rep = (ctx.save.rep || 0) + 5;
-      if (ctx.notify) ctx.notify('🌟 <b>Street Respect +5</b><br>Locals appreciate the good word.', '#38bdf8', 2500);
+      if (ctx.notify) ctx.notify('<b>Street Respect +5</b><br>Locals appreciate the good word.', 'blue', 2500);
       if (ctx.sfx && ctx.sfx.tune) ctx.sfx.tune();
       modal.hidden = true;
     };
@@ -77,10 +67,10 @@ export const SOCIAL = {
         ctx.save.money -= 50;
         ctx.save.rep = (ctx.save.rep || 0) + 15;
         ped.isFriend = true;
-        if (ctx.notify) ctx.notify('🤝 <b>Favor Done: +15 Rep</b><br>You made a loyal friend in town.', '#7dff6a', 3000);
+        if (ctx.notify) ctx.notify('<b>Favor Done: +15 Rep</b><br>You made a loyal friend in town.', 'green', 3000);
         if (ctx.sfx && ctx.sfx.cash) ctx.sfx.cash();
       } else {
-        if (ctx.notify) ctx.notify('Not enough cash for a favor ($50 required).', '#ef4444', 2000);
+        if (ctx.notify) ctx.notify('Not enough cash for a favor ($50 required).', 'red', 2000);
       }
       modal.hidden = true;
     };
@@ -97,7 +87,7 @@ export const SOCIAL = {
 
   recruitCompanion(ped, role) {
     if (COMPANIONS.length >= 3 + skill('leader')) { // Leader (src/progress.js)
-      if (ctx.notify) ctx.notify(`Squad full (Max ${3 + skill('leader')} active companions). Dismiss one first.`, '#ef4444', 2500);
+      if (ctx.notify) ctx.notify(`Squad full (Max ${3 + skill('leader')} active companions). Dismiss one first.`, 'red', 2500);
       return;
     }
 
@@ -109,7 +99,7 @@ export const SOCIAL = {
     if (role === 'Wingman') ped.gun = 'pistol';
 
     COMPANIONS.push(ped);
-    if (ctx.notify) ctx.notify(`🔥 <b>${role.toUpperCase()} RECRUITED!</b><br>They will follow and assist you.`, '#f0b23a', 4500);
+    if (ctx.notify) ctx.notify(`<b>${role.toUpperCase()} RECRUITED!</b><br>They will follow and assist you.`, '', 4500);
   },
 
   update(dt) {
@@ -121,7 +111,7 @@ export const SOCIAL = {
       if (c.removed) { COMPANIONS.splice(i, 1); continue; } // despawned (left far behind): frees the squad slot
       if (c.state === 'dead' || c.health <= 0) {
         COMPANIONS.splice(i, 1);
-        if (ctx.notify) ctx.notify(`⚠️ Your ${c.companionRole || 'companion'} went down!`, '#ef4444', 3000);
+        if (ctx.notify) ctx.notify(`Your ${c.companionRole || 'companion'} went down!`, 'red', 3000);
         continue;
       }
 
@@ -163,7 +153,7 @@ export const SOCIAL = {
         c.lookoutT = (c.lookoutT || 0) - dt;
         if (c.lookoutT <= 0 && ctx.police && ctx.police.wanted > 0) {
           c.lookoutT = 8.0;
-          if (ctx.notify) ctx.notify('👁️ <b>LOOKOUT:</b> "Squad cars closing in from the perimeter, stay sharp!"', '#38bdf8', 3500);
+          if (ctx.notify) ctx.notify('<b>LOOKOUT:</b> "Squad cars closing in from the perimeter, stay sharp!"', 'blue', 3500);
         }
       }
     }

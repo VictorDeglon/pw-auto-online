@@ -47,6 +47,19 @@ Golden hour over Poway, seen through smoked glass. The sunset art and the town c
 dark glass and warm type, and it gets out of the way while you play. The western comes through in the type and the
 horizon line, not in leather, wood, badges or emoji.
 
+- **Quiet and segmented.** Every screen is built from segments: plain blocks that hold one thing each, so the eye
+  reads the layout before the words.
+  - A **segment** is a flat tile of dusk at about 40% (no blur of its own) with 10 px corners; the chosen one is dusk. Tiles that belong
+    together stack with a 2 px gap, like a grouped list; groups sit 16–20 px apart, each with a small dust caption
+    above it. No borders, shadows, gradients or ornaments on a tile.
+  - **One voice at a time:** one heading per screen, one accent at most, the rest bone and dust. Secondary lines
+    (what an entry does, a price, a count) are dust and smaller, and a list shows them only where you'd choose by them.
+  - **Small type:** headings 26 px, rows 17 px, body 15 px, captions 11 px tracked caps. Nothing shouts.
+  - **The chosen thing is raised, not lit:** the selected row, tab or option is a dusk tile with bone type; hover is a
+    faint bone wash. Ember marks only what's on or yours (a toggle that's on, the primary action, your own name).
+  - **Less on screen:** taglines, attributions and rarely used actions live one level down (Credits, Settings), not on
+    the menu.
+
 - **Palette: nine colours, and nothing else.** Every colour the interface draws (CSS, SVG, the canvas maps, toasts,
   badges) is one of these, at full strength or with transparency:
 
@@ -78,26 +91,28 @@ horizon line, not in leather, wood, badges or emoji.
   - **Anton** for numbers that must read at a glance (money, speed), with tabular figures
   - **Ultra** (slab poster) for WASTED and BUSTED only: the wanted-poster moment
 - **Icons** (`src/ui/icons.js`): one drawn line set on a 24 px grid, 1.75 px stroke, round caps and joins, in
-  `currentColor`, filled only for small dots. The same paths draw on the canvas maps (`Path2D`). No emoji and no
+  `currentColor`, filled only for small dots and the lit wanted stars. The same paths draw on the canvas maps (`Path2D`). No emoji and no
   Unicode symbols as icons anywhere (no ★ ☠ 🔒 ⚡). Icons go where they help you scan (the maps, achievements, the
   wanted level, locks); notes, buttons and menus are words.
 - **The horizon:** one ornament, a hairline running transparent to ember to flare to transparent, like the sun on the
-  sea. It tops each panel and note, marks the selected menu row and tab, and is the loading bar. Nothing else
-  decorates: no coloured side bars, no glows, no gradients on text.
-- **Panels:** smoked glass (night at about 80%, backdrop blur 10px), a bone hairline at 12%, 12 px corners, the horizon
-  along the top. **Buttons:** menu entries are rows of type, not boxes; the primary action is a sunlit pill (flare to
-  ember) with night text; secondary actions are hairline pills. **Tabs and segments:** quiet text, the selected one
-  underlined by the horizon. **Toggles and sliders:** thin, ember when on. **Long lists:** rows of type, the price in
-  dust, the chosen row marked by a flare hairline and a faint ember wash; filters as chips with their counts.
-- **HUD: quiet until it matters.** On screen all the time: the minimap with its thin bone ring, money, the clock line.
-  Everything else shows when it changes or applies, then fades:
+  sea. It tops the one panel that has the screen (the menu's content panel, the pause card, a dialog) and is the
+  loading bar; nowhere else. Nothing else decorates: no coloured side bars, no glows, no gradients on text.
+- **Panels:** smoked glass (night at about 80%, backdrop blur 10px), a bone hairline at 12%, 12 px corners; the
+  segments sit inside. **Buttons:** menu entries are rows inside a segment; the primary action is a solid ember pill
+  with night text; secondary actions are dusk pills; nothing else is a button shape. **Tabs:** a segmented control, a
+  night track with the chosen segment raised in dusk. **Toggles and sliders:** thin, ember when on. **Settings:** one
+  row per setting in grouped segments, the label left and the control right, the explanation in dust under the label.
+  **Long lists:** rows in a segment stack, the price in dust, the chosen row raised; filters as a segmented control.
+- **HUD: quiet until it matters, in segments.** On screen all the time: the minimap with its thin bone ring, and one
+  small glass segment top right with the clock and money. Each other block (the wanted stars, the weapon, the street
+  and the dash, the job or waypoint) is its own small segment that shows when it changes or applies, then fades:
   - the street name on a new street, for six seconds
   - the wanted stars only while you're wanted
   - the weapon when you switch, and while you carry a gun
   - money changes as a short cash or blood delta beside the total
   - no strip of key hints: the prompt for what's in front of you carries its key, and the full list is in Controls.
     New players get the key strip for their first three visits, fading after twenty seconds.
-  - text straight on the scene, bone with a soft night shadow; never outlined, never in boxes except notes
+  - HUD segments are night glass at about 60% with 8 px corners and small type; never outlined text
   - notes top left: night glass slips, the horizon on top in the note's tone (ember, cash, blood, siren); words only
 - **Motion and response:** pressing anything shows at once (under 80 ms); hover eases in 120 ms; panels open in
   160 ms (fade and a 6 px rise) and close in 120 ms; ease-out, never a bounce, spin or overshoot. The one authored

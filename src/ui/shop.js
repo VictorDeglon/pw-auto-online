@@ -29,31 +29,31 @@ export function initShop(hooks) {
   document.body.appendChild(el);
   el.addEventListener('click', onClick);
   const st = document.createElement('style'); st.textContent = `
-#shop{position:fixed;inset:0;z-index:45;display:grid;place-items:center;background:rgba(5,8,16,.72);backdrop-filter:blur(3px);animation:shopin .2s ease-out}
+#shop{position:fixed;inset:0;z-index:45;display:grid;place-items:center;background:var(--scrim);animation:shopin var(--t-open) var(--ease)}
 @keyframes shopin{from{opacity:0}}
-.shop-card{width:min(980px,94vw);max-height:88vh;display:flex;flex-direction:column;background:#0e1528;border-top:4px solid var(--gold);box-shadow:0 30px 80px rgba(0,0,0,.6);animation:shoprise .28s cubic-bezier(.2,.9,.3,1.2)}
-@keyframes shoprise{from{transform:translateY(16px) scale(.98)}}
-.shop-card header{display:flex;align-items:center;gap:16px;padding:16px 20px;border-bottom:1px solid rgba(255,255,255,.07)}
-.shop-card header>div:first-child{flex:1} .shop-card h2{margin:0;font:400 36px/1 var(--display);letter-spacing:.04em;text-transform:uppercase}
-.shop-cash{font:400 32px/1 var(--display);color:var(--cash)}
+.shop-card{width:min(980px,94vw);max-height:88vh;display:flex;flex-direction:column;animation:shoprise var(--t-open) var(--ease)}
+@keyframes shoprise{from{opacity:0;transform:translateY(6px)}}
+.shop-card header{display:flex;align-items:center;gap:16px;padding:18px 22px;border-bottom:1px solid var(--hair)}
+.shop-card header>div:first-child{flex:1} .shop-card h2{margin:0;font:600 34px/1 var(--ui)}
+.shop-cash{font:400 30px/1 var(--display);font-variant-numeric:tabular-nums;color:var(--bone)}
 .shop-body{display:grid;grid-template-columns:minmax(220px,300px) 1fr;min-height:0;flex:1}
-.shop-list{overflow:auto;border-right:1px solid rgba(255,255,255,.07);padding:8px}
-.shop-list button{display:flex;justify-content:space-between;align-items:center;width:100%;gap:8px;text-align:left;font:600 16px/1.2 var(--ui);color:var(--paper);background:none;border:0;border-left:3px solid transparent;padding:9px 10px;cursor:pointer}
-.shop-list button:hover{background:rgba(255,255,255,.05)} .shop-list button.on{background:rgba(255,122,47,.12);border-left-color:var(--gold)}
-.shop-list small{font:700 12px/1 var(--ui);letter-spacing:.08em;color:var(--dim)} .shop-list small.own{color:var(--sage)}
-.shop-detail{padding:18px 22px;overflow:auto;display:flex;flex-direction:column;gap:14px}
-.shop-detail h3{margin:0;font:400 34px/1 var(--display);letter-spacing:.04em;text-transform:uppercase}
-.shop-detail p{margin:0;color:var(--dim);font:500 16px/1.4 var(--ui)}
-.shop-stats{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;font:700 13px/1 var(--ui);letter-spacing:.1em;text-transform:uppercase;color:var(--dim);align-items:center}
-.shop-stats i{display:block;height:8px;background:rgba(255,255,255,.08);position:relative} .shop-stats i b{position:absolute;inset:0 auto 0 0;background:linear-gradient(90deg,var(--gold),#ffd23f);transition:width .35s}
-.shop-up{display:grid;grid-template-columns:1fr auto;gap:10px 14px;align-items:center;padding:12px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.06)}
-.shop-up b{font:400 20px/1 var(--display);letter-spacing:.04em;text-transform:uppercase} .shop-up span{display:block;color:var(--dim);font:500 13px/1.3 var(--ui)}
-.pips{display:flex;gap:4px;margin-top:6px} .pips i{width:22px;height:6px;background:rgba(255,255,255,.1);transform:skewX(-20deg)} .pips i.on{background:var(--gold);box-shadow:0 0 8px rgba(255,122,47,.6);animation:pip .4s ease-out}
-@keyframes pip{from{transform:skewX(-20deg) scaleY(2.4);background:#fff}}
+.shop-list{overflow:auto;border-right:1px solid var(--hair);padding:8px}
+.shop-list button{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:40px;gap:8px;text-align:left;font:600 17px/1.2 var(--ui);color:var(--bone);background:none;border:0;border-radius:8px;padding:9px 12px;cursor:pointer;transition:background var(--t-hover) var(--ease)}
+.shop-list button:hover{background:rgb(var(--bone-rgb) / .05)} .shop-list button.on{background:var(--wash);box-shadow:inset 0 -1px 0 var(--flare)}
+.shop-list small{font:500 14px/1 var(--ui);color:var(--dust)} .shop-list small.own{color:var(--flare)}
+.shop-detail{padding:20px 24px;overflow:auto;display:flex;flex-direction:column;gap:16px}
+.shop-detail h3{margin:0;font:600 30px/1 var(--ui)}
+.shop-detail p{margin:0;color:var(--dust);font:500 16px/1.4 var(--ui)}
+.shop-stats{display:grid;grid-template-columns:auto 1fr;gap:8px 14px;font:500 12px/1 var(--caps);letter-spacing:.2em;text-transform:uppercase;color:var(--dust);align-items:center}
+.shop-stats i{display:block;height:3px;border-radius:2px;background:var(--dusk);position:relative;overflow:hidden} .shop-stats i b{position:absolute;inset:0;transform-origin:left;background:linear-gradient(90deg,var(--ember),var(--flare));transition:transform var(--t-open) var(--ease)}
+.shop-up{display:grid;grid-template-columns:1fr auto;gap:10px 14px;align-items:center;padding:14px 0;border-top:1px solid var(--hair)}
+.shop-up b{font:600 19px/1 var(--ui)} .shop-up span{display:block;color:var(--dust);font:500 14px/1.3 var(--ui)}
+.pips{display:flex;gap:5px;margin-top:8px} .pips i{width:7px;height:7px;border-radius:50%;box-shadow:inset 0 0 0 1px rgb(var(--bone-rgb) / .35)} .pips i.on{background:var(--ember);box-shadow:none}
 .shop-buy{display:flex;gap:10px;flex-wrap:wrap}
 #shop .mbtn[disabled]{cursor:not-allowed}
-.shop-flash{animation:sflash .5s ease-out} @keyframes sflash{0%{box-shadow:0 0 0 0 rgba(124,211,107,.8)}100%{box-shadow:0 0 0 18px rgba(124,211,107,0)}}
-@media (max-width:700px){.shop-body{grid-template-columns:1fr}}`;
+.shop-flash{animation:sflash 320ms var(--ease)} @keyframes sflash{from{box-shadow:inset 0 0 0 1px var(--cash)}}
+@media (max-width:700px){.shop-body{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){#shop,.shop-card,.shop-flash{animation:none}}`;
   document.head.appendChild(st);
 }
 
@@ -77,7 +77,7 @@ function render() {
   });
   const i = W.findIndex(w => w.id === sel), w = W[i], own = H.owned(i), up = H.upgrades[w.id] || {};
   const d = $('shopdetail'), pack = ammoPack(w), full = (H.arsenal[w.id] | 0) >= H.maxOf(w);
-  const stat = (label, v) => `<span>${label}</span><i><b style="width:${Math.round(Math.max(0.04, Math.min(1, v)) * 100)}%"></b></i>`;
+  const stat = (label, v) => `<span>${label}</span><i><b style="transform:scaleX(${Math.max(0.04, Math.min(1, v)).toFixed(3)})"></b></i>`;
   const s = H.stats(w);
   d.innerHTML = `<div><h3>${w.name}</h3><p>${BLURB[w.id] || ''}</p></div>
     <div class="shop-stats">${stat('Damage', s.dmg)}${stat('Fire rate', s.rate)}${stat('Accuracy', s.acc)}${stat('Capacity', s.cap)}</div>

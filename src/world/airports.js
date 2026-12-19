@@ -292,7 +292,7 @@ export function enterPlane(plane) {
   P.inPlane = true;
   if (P.rig && P.rig.g) P.rig.g.visible = false;
   ctx.cam.dist = plane.type === 'fighter' ? 24 : (plane.type === 'jet' ? 22 : 16);
-  ctx.notify(`✈️ <b>Cockpit Activated: ${plane.type.toUpperCase()}</b><br>W/S throttle · A/D steer/roll · mouse aim · F to exit`, '#38bdf8', 5000);
+  ctx.notify(`<b>Cockpit Activated: ${plane.type.toUpperCase()}</b><br>W/S throttle · A/D steer/roll · mouse aim · F to exit`, 'blue', 5000);
 }
 
 export function exitPlane() {
@@ -310,7 +310,7 @@ export function exitPlane() {
     // Parachute / Mid-air bailout
     P.air = p.pos.y - gy;
     P.vy = -3;
-    ctx.notify('🪂 <b>Ejected! Parachute deployed.</b>', '#7dff6a', 3000);
+    ctx.notify('<b>Ejected! Parachute deployed.</b>', 'green', 3000);
   }
 }
 
@@ -402,7 +402,7 @@ export function buyAirstrip(ap) {
   const save = ctx.save;
   if (!save) return;
   if (save.money < ap.price) {
-    ctx.notify(`Need <b>$${ap.price.toLocaleString()}</b> to purchase this airfield.`, '#ef4444', 3000);
+    ctx.notify(`Need <b>$${ap.price.toLocaleString()}</b> to purchase this airfield.`, 'red', 3000);
     return;
   }
 
@@ -411,5 +411,5 @@ export function buyAirstrip(ap) {
   if (!save.airstrips.includes(ap.id)) save.airstrips.push(ap.id);
 
   if (ctx.sfx && ctx.sfx.cash) ctx.sfx.cash();
-  ctx.notify(`🎉 <b>PURCHASED: ${ap.name}</b><br>Hangar warehouse and runway deed transferred to you!`, '#7dff6a', 6000);
+  ctx.notify(`<b>PURCHASED: ${ap.name}</b><br>Hangar warehouse and runway deed transferred to you!`, 'green', 6000);
 }
