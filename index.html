@@ -6666,6 +6666,7 @@ function leaveCarNow() { // out of the car at once, no climbing animation (a mov
 }
 function validSpot(sp) {
   if (!sp || !Number.isFinite(sp.x) || !Number.isFinite(sp.z)) return false;
+  if (Math.abs(sp.x) < 0.01 && Math.abs(sp.z) < 0.01) return false; // the origin: a save written before the player was placed (0.14.2 could), not a place anyone stood
   if (sp.x > B.minx && sp.x < B.maxx && sp.z > B.minz && sp.z < B.maxz) return true;
   if (!OUTER.ready) return false; const b = OUTER.bounds(); return sp.x > b[0] && sp.x < b[2] && sp.z > b[1] && sp.z < b[3];
 }
