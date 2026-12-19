@@ -168,6 +168,11 @@ horizon line, not in leather, wood, badges or emoji.
   (impostor atlases 1024/1536/2048 px on Potato/Low/Medium, full size above; the street-sign sheet 2048 px on Medium
   and below), how fine the light in the air is (none on Potato and Low; 12 steps at quarter resolution on Medium, 18
   and 26 at half on High and Ultra), and how many people and cars are about.
+- On top of the preset, the grass grows thicker out of spare time: a machine whose frames arrive on time at full
+  render scale grows a second set of tufts in the lawn, wild grass and brush, near rings and far, up to twice the
+  preset's density. It grows in slowly, tuft by tuft rising out of the ground, and sinks back at the first sustained
+  late frames; it never costs frames per second (uncapped, it only takes the time a frame waits for the screen).
+  `?stats` shows how much is in.
 - Every preset aims for 60 fps and none renders under HD: the drawing buffer keeps at least 720 rows (the screen's own
   pixels on a smaller window). With nothing picked in Settings the preset follows the computer: one that can't hold 60
   at that floor steps down a preset (with a note saying so), and one with plenty of headroom gets a step back up next
@@ -321,7 +326,8 @@ horizon line, not in leather, wood, badges or emoji.
   tufts; the wild grass mixes two scanned clumps with scanned dry stalks and brome rising out of it (golden seed heads).
   Gazania (yellow and orange daisies) in beds round some foundation shrubs and among the ice plant on lot and freeway
   banks. Grass and the ground's pebbles, stones and dead
-  branches grow denser on stronger presets (Medium and up denser than before 0.12.3); none is drawn behind the camera.
+  branches grow denser on stronger presets (Medium and up denser than before 0.12.3), and the grass up to twice as
+  dense again where the machine has time to spare (Detail by preset); none is drawn behind the camera.
   Near you (~25 m) the bare ground carries scanned stones and dead twigs lying on it, thickest where it's bare.
 - A school campus meets its street behind a galvanized chain-link fence at the back of the sidewalk, with brush and
   bigger shrubs behind it, never bare dirt; the curb in front is lined with parked cars.

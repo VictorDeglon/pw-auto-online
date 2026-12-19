@@ -264,6 +264,7 @@ const IGN = 'fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00
 const VS_HEAD = /* glsl */`
 attribute vec2 iCell;
 uniform vec2 uBase; uniform float uS, uR, uR0, uBig, uKind, uTime, uWind, uGust;
+uniform vec2 uSeed; uniform float uFill; // an infill layer: its own cells (uSeed), the share of them grown so far (uFill)
 uniform sampler2D uCover; uniform vec4 uCov;
 uniform highp sampler2D uHgt; uniform vec4 uHg; // x0, z0, metres per texel, texels
 uniform vec4 uPush[3];
@@ -278,8 +279,13 @@ float hgtAt(vec2 xz) {
 }
 `;
 const VS_BODY = /* glsl */`
-  vec2 cell = uBase + iCell;
-  float h1 = gh(cell), h2 = gh(cell + 17.31), h3 = gh(cell + 41.77), h4 = gh(cell + 73.13);
+  vec2 cell = uBase + iCell, hc = cell + uSeed;
+  float grow = 1.0;
+  if (uSeed.x != 0.0) { // infill: each cell has its turn (h5), and grows up out of the ground as uFill passes it
+    grow = 1.0 - smoothstep(uFill - 0.12, uFill, gh(hc + 97.71));
+    if (grow <= 0.0) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); return; }
+  }
+  float h1 = gh(hc), h2 = gh(hc + 17.31), h3 = gh(hc + 41.77), h4 = gh(hc + 73.13);
   vec2 wp = (cell + vec2(h1, h2)) * uS;
   float dist = distance(wp, cameraPosition.xz);
   vFade = (1.0 - smoothstep(uR * 0.6, uR, dist)) * (uR0 > 0.0 ? smoothstep(uR0, uR0 + 18.0, dist) : 1.0); // a far ring grows up out of the ground where the near one sinks into it
@@ -299,7 +305,7 @@ const VS_BODY = /* glsl */`
   vec3 p = position;
   float sc;
   // the edge of the ring: clumps sink into the ground instead of dithering away
-  float sink = smoothstep(0.0, 1.0, vFade);
+  float sink = smoothstep(0.0, 1.0, vFade) * grow;
   if (uKind < 0.5) { sc = (0.07 + 0.07 * h4) * sink * mix(1.0, uBig, 0.3); p.xz *= 0.42 * (0.8 + 0.4 * h2) * uBig; p.y *= sc; }                     // mown lawn
   else if (uKind > 2.5) { sc = (0.55 + 0.6 * h4) * sink; p.xz *= sc; } // a patch of gravel or twigs, half a metre to a metre across
   else if (uKind > 1.5) { sc = (0.5 + 0.8 * h4) * mix(0.6, 1.0, dens) * sink * mix(1.0, uBig, 0.15); p.xz *= 0.75 * (0.8 + 0.4 * h2) * uBig; p.y *= sc; } // wild oats and brome (uBig: a far ring's wider clumps)
@@ -398,6 +404,7 @@ export class GroundCover {
       const cells = new Float32Array(list);
       L.geo.setAttribute('iCell', new THREE.InstancedBufferAttribute(cells, 2)); L.geo.instanceCount = cells.length / 2;
       const U2 = Object.assign({}, this.shared, { uBase: { value: new THREE.Vector2() }, uS: { value: L.s }, uR: { value: L.R }, uR0: { value: L.r0 || 0 }, uBig: { value: L.big || 1 }, uCard: { value: cards[L.kind] }, uCardLum: { value: C ? C.lum[L.kind] || 0 : 0 } });
+      U2.uSeed = { value: new THREE.Vector2(0, 0) }; U2.uFill = { value: 1 };
       L.U = U2;
       const mat = new THREE.MeshLambertMaterial({ color: 0xffffff, side: THREE.DoubleSide });
       patch(mat, U2, L.kind);
@@ -405,7 +412,22 @@ export class GroundCover {
       mesh.name = ['groundcover:lawn', 'groundcover:brush', 'groundcover:tall', 'groundcover:gravel'][L.kind] + (L.r0 ? ':far' : ''); scene.add(mesh); L.mesh = mesh;
     }
     this.instances = this.layers.reduce((n, L) => n + L.geo.instanceCount, 0);
+    // Infill: a second set of tufts in the same rings, on cells of their own (other hashes), for the lawn, wild grass
+    // and brush near and far. setFill(0..1) grows them in while the machine has time to spare (src/gfx.js makeFill),
+    // up to twice the preset's density; at 0 they aren't drawn at all, so a machine with no headroom draws what it did.
+    this.fill = 0; this.twins = [];
+    for (const L of this.layers) {
+      if (L.kind === 3) continue;
+      const U3 = Object.assign({}, L.U, { uSeed: { value: new THREE.Vector2(311.7 + L.kind * 7.3, 183.3 + (L.r0 ? 29.1 : 0)) }, uFill: { value: 0 } });
+      const mat = new THREE.MeshLambertMaterial({ color: 0xffffff, side: THREE.DoubleSide });
+      patch(mat, U3, L.kind);
+      const m = new THREE.Mesh(L.geo, mat); m.frustumCulled = false; m.receiveShadow = true; m.castShadow = false; m.visible = false;
+      m.name = L.mesh.name + ':infill'; scene.add(m); this.twins.push({ L, m, U: U3 });
+    }
   }
+  // the share of infill wanted (0..1); update() moves the drawn share toward it, growing in slowly and sinking back
+  // twice as fast, so neither shows as tufts popping
+  setFill(f) { this.fillWant = Math.max(0, Math.min(1, f)); }
   refreshHeights(cx, cz) {
     const N = this.HN, M = this.HM, x0 = cx - N * M / 2, z0 = cz - N * M / 2;
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) this.hData[j * N + i] = this.terrainAt(x0 + i * M, z0 + j * M);
@@ -427,9 +449,12 @@ export class GroundCover {
     if (d > 150) this.refreshHeights(Math.round(p.x / this.HM) * this.HM, Math.round(p.z / this.HM) * this.HM); // a jump (teleport, fast travel): now
     else if (d > 30 || this.hJob) { const J = this.hJob, c = J && Math.hypot(p.x - J.cx, p.z - J.cz) < 60 ? J : { cx: Math.round(p.x / this.HM) * this.HM, cz: Math.round(p.z / this.HM) * this.HM }; this.stepHeights(c.cx, c.cz, 1.5); }
     for (const L of this.layers) L.U.uBase.value.set(Math.floor(p.x / L.s), Math.floor(p.z / L.s));
+    { const now = performance.now(), dt = Math.min(0.1, (now - (this.fillT || now)) / 1000), w = this.fillWant || 0; this.fillT = now;
+      if (w !== this.fill) { this.fill = w > this.fill ? Math.min(w, this.fill + dt * 0.15) : Math.max(w, this.fill - dt * 0.5); for (const T of this.twins) T.U.uFill.value = this.fill * 1.12; } } // (1.12: a tuft is fully grown 0.12 past its turn)
+    for (const T of this.twins) T.m.visible = this.fill > 0.01 && T.L.mesh.visible; // infill goes where its layer goes (hidden far from town, indoors)
     for (let k = 0; k < 3; k++) { const q = pushes[k]; this.shared.uPush.value[k].set(q ? q[0] : 0, q ? q[1] : 0, q ? q[2] : 0, 0); }
   }
-  setVisible(on) { for (const L of this.layers) L.mesh.visible = on; }
+  setVisible(on) { for (const L of this.layers) L.mesh.visible = on; for (const T of this.twins) T.m.visible = on && this.fill > 0.01; }
 }
 
 // ---------------------------------------------------------------- far shrubs (impostors), map-wide

@@ -222,6 +222,7 @@ export async function initNet() {
 async function rooms() {
   const t0 = performance.now(), r = await (socket && NET.connected ? sockRpc('rooms') : rpc('rooms')), ms = Math.round(performance.now() - t0);
   NET.offset = r.t + ms / 2 - Date.now();
+  const now = performance.now(); for (const [sid, match] of Object.entries(r.rooms || {})) liveRooms[sid] = { match, at: now };
   return { counts: r.counts, ms };
 }
 export function watchServers(cb, every = 4000) {
@@ -249,6 +250,13 @@ function preparedRoom(sid, keepSocket) {
   const P = prepared; prepared = null;
   if (!P || P.sid !== sid || performance.now() - P.at > 30000) return null;
   return P.r ? Promise.resolve(P.r) : keepSocket ? P.p.catch(() => rpcSafe('room_join', { sid })) : null;
+}
+// the open rooms the player counts named (rooms answers with their ids): joining one skips asking room_join for it.
+// Kept 15 s; a room that closed since then answers "not found", and the join asks room_join after all.
+const liveRooms = {};
+function knownRoom(sid) {
+  const k = liveRooms[sid]; if (!k || performance.now() - k.at > 15000) return null;
+  return { match: k.match, t: Date.now() + NET.offset, known: true };
 }
 // is a name free? { mine } it's already yours, { free }, or { taken, alt } with the name you'd join under instead
 // (join() picks a variation of a taken name, so the box can say which before you press Join). A hint: the rename
@@ -302,22 +310,31 @@ function openSocket() {
   return p;
 }
 async function enterRoom(sid, skin, state, room) {
-  const r = await (room || rpcSafe('room_join', { sid }));
+  let r = await (room || rpcSafe('room_join', { sid }));
   NET.offset = r.t - Date.now();
   welcomed = null;
   matchId = r.match;
   const got = new Promise(res => { welcomed = res; });
-  const m = await socket.joinMatch(r.match, undefined, { s: skin || NET.skin || '', p: JSON.stringify(pack(state || lastState)) }); // others get your look and place with the join
+  const meta = { s: skin || NET.skin || '', p: JSON.stringify(pack(state || lastState)) }; // others get your look and place with the join
+  let m;
+  try { m = await socket.joinMatch(r.match, undefined, meta); }
+  catch (e) { // a room the counts named has closed since: ask for the server's room after all
+    if (!r.known || !/not found|no match/i.test(String((e && e.message) || e))) throw e;
+    delete liveRooms[sid]; r = await rpcSafe('room_join', { sid }); NET.offset = r.t - Date.now(); matchId = r.match;
+    m = await socket.joinMatch(r.match, undefined, meta);
+  }
   matchId = (m && m.match_id) || r.match;
   await withTimeout(got, 8000, 'the room did not answer');
 }
 // claim the name and go live; resolves { ok } or { ok: false, err }. A kept session the server no longer accepts (its
 // keys changed, the account was reset: "Auth token invalid") is dropped and the join tried once more with a fresh one.
 export async function join(sid, name, skin, state, again) {
+  const T0 = performance.now(), T = {};
   try {
     if (!SERVERS.some(s => s.id === sid)) return { ok: false, err: 'Unknown server.' };
     if (NET.server) await leave();
     if (!(await claimOnline())) await becomeTabGuest(); // another tab of this browser is online as this account
+    T.lock = Math.round(performance.now() - T0);
     // the name box already found this name taken: go straight to the variation it offered
     const offered = nextAlt && nextAlt.name === name ? nextAlt.alt : null; nextAlt = null;
     try {
@@ -335,13 +352,16 @@ export async function join(sid, name, skin, state, again) {
         else throw e;
       }
     }
+    T.name = Math.round(performance.now() - T0);
     // the socket carries the name it opened with (or is opening with): a new name needs a new socket
     const keepSocket = !socket || socketUser === session.username;
-    const room = preparedRoom(sid, keepSocket) || rpcSafe('room_join', { sid }); room.catch(() => { }); // the room alongside the socket
+    const room = preparedRoom(sid, keepSocket) || (knownRoom(sid) ? Promise.resolve(knownRoom(sid)) : rpcSafe('room_join', { sid })); room.catch(() => { }); // the room alongside the socket
+    T.room = Math.round(performance.now() - T0);
     if (!keepSocket) dropSocket();
-    await openSocket();
+    await openSocket(); T.socket = Math.round(performance.now() - T0);
     NET.players.clear(); NET.session = { sk: 0, sd: 0, streak: 0 };
     wantSid = sid; NET.skin = skin || ''; await enterRoom(sid, skin, state, room);
+    T.inside = Math.round(performance.now() - T0); console.info('[net] joined %s in %d ms', sid, T.inside, T); // where a join's time went (ms from the click)
     NET.server = sid; NET.name = name; NET.skin = skin || ''; NET.joinedAt = serverNow(); joinedSid = sid;
     HOME.open = true;
     lastSent = ''; sendState(state, skin);

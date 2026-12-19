@@ -250,9 +250,11 @@ function roomFor(nk, logger, sid) {
   throw Error('Could not open that server. Try again.');
 }
 function rpcRooms(ctx, logger, nk, payload) {
-  var ids = roomIds(nk).v, counts = {};
-  SERVERS.forEach(function (s) { var m = liveRoom(nk, ids[s]); counts[s] = m ? m.size : 0; });
-  return JSON.stringify({ counts: counts, t: Date.now(), max: MAX_PLAYERS });
+  var ids = roomIds(nk).v, counts = {}, live = {};
+  SERVERS.forEach(function (s) { var m = liveRoom(nk, ids[s]); counts[s] = m ? m.size : 0; if (m) live[s] = m.matchId || m.match_id || ids[s]; });
+  // live: each open room's id, so a join can step straight in (matchJoinAttempt still checks everything) without
+  // asking room_join first: one round trip less
+  return JSON.stringify({ counts: counts, rooms: live, t: Date.now(), max: MAX_PLAYERS });
 }
 function rpcRoomJoin(ctx, logger, nk, payload) {
   needUser(ctx);

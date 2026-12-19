@@ -80,6 +80,34 @@ export function makeScaler(G, setRatio) {
   return step;
 }
 
+// Detail that only takes spare time (the grass infill, src/nature/groundcover.js setFill). Every 2 s it looks at the
+// frames: with the render scale at its best, the median on time and almost none late, fill (0..1) goes up a step; two
+// late windows in a row (the median, or more than 1 frame in 20) take it back down, and that level is then off limits
+// for a while, longer each time (20 s, 40 s, ... 10 min), so it settles just under what the machine can do instead of
+// probing past it. The median and late frames, not the mean, and two windows, not one: a stray hitch (a GC, a tab
+// switch) isn't the grass's doing. "On time" is the cap's frame time, or the frame time the machine had with no infill
+// if that's shorter (uncapped at 120 Hz: the grass gets the time each frame waits for the screen, not the 60th of a
+// second the cap would allow, so it never costs frames per second).
+// Call every frame like the governor; onChange(fill) applies it.
+export function makeFill(G, scaler, onChange) {
+  let fill = 0, ceil = 1, hold = 0, wait = 20, settle = 8, acc = 0, bad = 0, base = 1; const ms = [];
+  const step = function (sec, work, spike) {
+    if (spike || sec > 0.5) { settle = Math.max(settle, 2); return; } // streaming or a jump isn't the machine's pace
+    if ((settle -= sec) > 0) return;
+    ms.push(sec); acc += sec; if (acc < 2) return;
+    ms.sort((a, b) => a - b); const med = ms[ms.length >> 1]; if (fill === 0) base = med;
+    const t = Math.min(1 / G.fps, Math.max(base, 1 / 360)); let late = 0; for (const v of ms) if (v > t * 1.3) late++;
+    const lateF = late / ms.length;
+    hold -= acc; acc = 0; ms.length = 0;
+    bad = med > t * 1.08 || lateF > 0.05 ? bad + 1 : 0;
+    if (bad >= 2) {
+      bad = 0; if (fill > 0) { ceil = Math.max(0, fill - 0.05); fill = Math.max(0, fill - 0.2); hold = wait; wait = Math.min(600, wait * 2); onChange(fill); }
+    } else if (scaler.atMax() && med < t * 1.015 && lateF < 0.025 && fill < (hold > 0 ? ceil : 1)) { fill = Math.min(1, fill + 0.05); onChange(fill); }
+  };
+  step.value = () => fill;
+  return step;
+}
+
 // What can change while playing when the tier steps down (the rest waits for the next load)
 const LIVE = ['scale', 'minScale', 'fps', 'view', 'pedDraw', 'peds', 'traffic', 'parked', 'veg', 'lod'];
 // Call every frame with its real length in seconds (rAF to rAF, not clamped), the seconds the frame's own work took, and

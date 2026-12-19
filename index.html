@@ -668,7 +668,7 @@ import { updateInteract, useInteract, addInteract } from './src/interact.js';
 import { steerTo } from './src/drive.js';
 import { HUMANS, loadHumans, loadCrowd, loadExtraClips, makeHuman, animHuman, pickAvatar, holdWeapon, ensureAvatar, setPlayerAvatar, splitSkin, loadSwim, ragdoll, freeHuman, plantFeet, ride, playOnce, stopOnce, hasClip } from './src/humans.js';
 import { buildTwoWheeler, TWO_COLORS } from './src/twowheel.js';
-import { loadGfx, makeScaler, makeGovernor } from './src/gfx.js';
+import { loadGfx, makeScaler, makeGovernor, makeFill } from './src/gfx.js';
 import { NET, HOME, on as onNet, sendState, sendHit, feed as netFeed, sendEvent, setRuin, connectHome, serverNow } from './src/online/net.js';
 import { WORLD, initWorld, updateWorld, resetWorld, puppetAI, puppetHurt, puppetCarDamage, claimPuppetCar } from './src/online/world.js';
 import { createCarMods } from './src/carmods.js';
@@ -883,7 +883,7 @@ const BIOME_P = loadBiomes(); let BM = null;
 const biomeAt = (x, z) => BM ? BIOMES[BM.at(x, z)] : '';
 // the performance overlay (F3, ?stats; src/ui/perfhud.js): fps, CPU and GPU time a frame and where they go
 const PERF = createPerfHud({ renderer, scene, prof: PROF, info: () => ({ preset: GFX.label || GFX.id, dynamic: GFX.dynamic, target: GFX.fps,
-  extra: [['streaming', STREAM_MS.toFixed(1) + ' ms'], ['outer tiles', OUTER.stats.built], ['cars', vehicles.length], ['people', peds.length]] }) });
+  extra: [['streaming', STREAM_MS.toFixed(1) + ' ms'], ['outer tiles', OUTER.stats.built], ['cars', vehicles.length], ['people', peds.length], ['grass infill', NATURE.gc ? Math.round(NATURE.gc.fill * 100) + '%' : '-']] }) });
 // Shaders are built for where they draw. With the post chain on, the scene renders into a linear target with no tone
 // mapping; a compile aimed at the screen builds sRGB, tone-mapped programs that nothing draws with, and the real ones
 // then still compile inside the first frames. On Windows (Direct3D) each standard-material program takes about half a
@@ -9593,6 +9593,7 @@ let STREAM_MS = 0; // what this frame's streaming took (src/budget.js gives it w
 const BRICK = Math.max(0, +new URLSearchParams(location.search).get('brick') || 0);
 let LATER_DONE = false; // loadLater's steps are all in (until then the frames carry the loading, not the machine's pace)
 // the tier follows the machine while you play (src/gfx.js makeGovernor): what can change at once when it steps down
+const fillStep = makeFill(GFX, scaleStep, f => { if (NATURE.gc) NATURE.gc.setFill(f); }); // denser grass out of spare time only
 const govern = makeGovernor(GFX, scaleStep, P => {
   TRAFFIC_N = P.traffic; NATURE.U.uFar.value = P.veg;
   const sz = P.shadows || 512; if (sun.castShadow && sun.shadow.mapSize.x > sz) { sun.shadow.mapSize.set(sz, sz); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } } // (turning shadows off would rebuild every shader)
@@ -9628,7 +9629,7 @@ function frame(now) {
   }
   if (BRICK > 1 && worldReady) { const until = performance.now() + (performance.now() - fT0) * (BRICK - 1); while (performance.now() < until) { } }
   if (worldReady) BG.frame(performance.now() - fT0, STREAM_MS);
-  if (worldReady && LATER_DONE && running && !paused && $('menu').hidden) govern(raw, (performance.now() - fT0) / 1000, STREAM_MS > 8);
+  if (worldReady && LATER_DONE && running && !paused && $('menu').hidden) { const work = (performance.now() - fT0) / 1000; govern(raw, work, STREAM_MS > 8); if (!FPS_BG) fillStep(raw, work, STREAM_MS > 8); }
   PERF.frameEnd(performance.now() - fT0); PROF.end();
 }
 const MUSIC = createMusic();

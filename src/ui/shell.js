@@ -73,8 +73,14 @@ export function showMenu(scr) {
 // server list opens ready (a first visit makes its guest account only when it asks for the list)
 function warmUp() {
   if (!hasSession() || NET.server) return;
-  initNet().then(ok => { if (ok && !unwatch) watchServers((c, ms) => { seen(c, ms); updateOnlineSub(); if (screen === 'online') renderServers(); }, 0); }).catch(() => { });
+  initNet().then(ok => {
+    if (!ok) return;
+    if (!unwatch) watchServers((c, ms) => { seen(c, ms); updateOnlineSub(); if (screen === 'online') renderServers(); }, 0);
+    // signed in: open the game socket now, so its handshake (the slowest part of a join) is done before a server is picked
+    if (ACCOUNT) ACCOUNT.load().then(a => { if (a.login && !NET.server) prepare(); }).catch(() => { });
+  }).catch(() => { });
 }
+const warmRoom = sid => { if (ACCOUNT && ACCOUNT.info().login && !NET.server) prepare(sid); }; // pointing at a server: ask for its room before the click
 export function hideMenu() { $('menu').hidden = true; closeChar(); if (unwatch) { unwatch(); unwatch = null; } screen = null; }
 function open(name) {
   for (const id of ['online', 'career', 'character', 'achievements', 'settings', 'controls', 'credits']) { const e = $('scr-' + id); if (e) e.hidden = id !== name; }
@@ -107,7 +113,7 @@ function renderServers() {
     meta.append(left, right);
     const bar = document.createElement('div'); bar.className = 'bar'; const fill = document.createElement('i'); fill.style.width = (n / MAX_PLAYERS * 100) + '%'; bar.append(fill);
     b.append(title, tag, meta, bar);
-    b.onclick = () => pickServer(s.id);
+    b.onclick = () => pickServer(s.id); b.onpointerenter = b.onfocus = () => warmRoom(s.id);
     box.append(b);
   }
 }
