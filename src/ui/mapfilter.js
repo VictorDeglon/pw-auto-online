@@ -43,10 +43,10 @@ const CSS = `
 #mapfilter .mf-head b{font:500 11px/1 var(--caps);letter-spacing:.22em;text-transform:uppercase;color:var(--dust)}
 #mapfilter .mf-head button{font:500 13px/1 var(--ui);color:var(--dust);background:none;border:0;padding:8px 4px;cursor:pointer}
 #mapfilter .mf-head button:hover{color:var(--bone)}
-#mapfilter .mf-list{display:flex;flex-direction:column;gap:2px;overflow:auto;min-height:0;border-radius:10px;scrollbar-width:thin}
+#mapfilter .mf-list{display:flex;flex-direction:column;gap:0;overflow:auto;min-height:0;border-radius:10px;scrollbar-width:thin;background:rgb(var(--night-rgb) / .9);box-shadow:var(--well-in)} /* a well of rows sharing edges */
 #mapfilter .mf-row{display:flex;align-items:center;gap:10px;width:100%;min-height:36px;padding:6px 12px 6px 8px;border:0;text-align:left;cursor:pointer;
-  background:rgb(var(--night-rgb) / .88);color:var(--bone);font:inherit;transition:background-color var(--t-hover) var(--ease),color var(--t-hover) var(--ease)}
-#mapfilter .mf-row:hover{background:rgb(var(--dusk-rgb) / .8)}
+  background:transparent;box-shadow:1px 0 0 var(--rule),0 1px 0 var(--rule);color:var(--bone);font:inherit;transition:background-color var(--t-hover) var(--ease),color var(--t-hover) var(--ease)}
+#mapfilter .mf-row:hover{background:rgb(var(--bone-rgb) / .05)} #mapfilter .mf-row:active{box-shadow:var(--press)}
 #mapfilter .mf-row canvas{width:24px;height:22px;flex:none;transition:opacity var(--t-hover) var(--ease)}
 #mapfilter .mf-row.off{color:var(--dust)}
 #mapfilter .mf-row.off canvas{opacity:.3}
@@ -55,7 +55,7 @@ const CSS = `
   #mapfilter{width:auto;right:16px;top:auto;flex-direction:column-reverse}
   #mapfilter .mf-head{justify-content:flex-start;padding:0}
   #mapfilter .mf-head b{display:none}
-  #mapfilter .mf-head button{display:block;min-height:44px;padding:0 18px;border-radius:999px;background:var(--glass);color:var(--bone);font:600 15px/1 var(--ui)}
+  #mapfilter .mf-head button{display:block;min-height:44px;padding:0 18px;border-radius:8px;background:var(--key);box-shadow:var(--key-out);color:var(--bone);font:600 15px/1 var(--ui)}
   #mapfilter:not(.open) .mf-list,#mapfilter:not(.open) .mf-all{display:none}
   #mapfilter .mf-list{max-height:52vh;display:grid;grid-template-columns:1fr 1fr}
 }`;

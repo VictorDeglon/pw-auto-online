@@ -462,3 +462,119 @@ body.pad :focus{outline:2px solid var(--flare)!important;outline-offset:3px!impo
   background:var(--tile);border-radius:10px;font:500 15px/1.2 var(--ui);color:var(--dust)}
 .acctline[hidden]{display:none}
 .acctline>span{margin-right:auto} .acctline b{font-weight:600;color:var(--bone)}
+
+/* ================================================================ embedded, not floating (STYLE.md): plate, wells, keys */
+:root{
+  --plate:linear-gradient(rgb(var(--dusk-rgb) / .34),rgb(var(--dusk-rgb) / .34)),rgb(var(--night-rgb) / .86); /* flat: both stops the same */
+  --well:rgb(var(--night-rgb) / .58);
+  --well-in:inset 0 3px 6px -2px rgb(var(--night-rgb) / .95),inset 0 0 0 1px rgb(var(--night-rgb) / .6),0 1px 0 rgb(var(--bone-rgb) / .07);
+  --rule:rgb(var(--bone-rgb) / .07);
+  --key:var(--dusk);
+  --key-out:inset 0 1px 0 rgb(var(--bone-rgb) / .11),0 1px 2px rgb(var(--night-rgb) / .55);
+  --key-ember:inset 0 1px 0 rgb(var(--flare-rgb) / .55),inset 0 -1px 0 rgb(var(--night-rgb) / .22),0 1px 2px rgb(var(--night-rgb) / .55);
+  --press:inset 0 2px 5px rgb(var(--night-rgb) / .6);
+  --groove:inset 1px 0 0 rgb(var(--night-rgb) / .7),inset 2px 0 0 rgb(var(--bone-rgb) / .05);
+  --hud-well:rgb(var(--night-rgb) / .66);
+}
+/* plates: every panel is the same plum glass; none lifts off with a drop shadow */
+.screen,#pause>div,#travel .tv,#cheatsheet .cs,.modal-card,#garage .gpanel,#dealer>div,#shop .shop-card,.panelw{
+  background:var(--plate)!important;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border:0!important;
+  box-shadow:inset 0 1px 0 rgb(var(--bone-rgb) / .07),0 0 0 1px rgb(var(--night-rgb) / .55)!important}
+
+/* the menu: one slab down the left, flush with the window; the rail and the open screen side by side, split by a groove */
+#menu{padding:0!important;gap:0!important;grid-template-columns:minmax(272px,320px) minmax(0,min(880px,calc(100vw - 340px - 16vw)))!important;grid-template-rows:100%;justify-content:start;overflow:hidden!important}
+#menu::after{background:linear-gradient(90deg,rgb(var(--night-rgb) / .55),rgb(var(--night-rgb) / .35) 60%,rgb(var(--night-rgb) / .25))!important}
+.menu-col{height:100%;box-sizing:border-box;padding:clamp(26px,5vh,48px) 22px 22px!important;background:var(--plate);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);overflow:auto;gap:28px!important}
+.menu-col>.mark{margin-left:4px}
+#menu>.screen{align-self:stretch!important;height:100%;max-width:none!important;box-sizing:border-box;border-radius:0!important;overflow:auto;
+  padding:clamp(28px,5vh,52px) clamp(20px,3vw,40px)!important;box-shadow:var(--groove),inset -1px 0 0 rgb(var(--night-rgb) / .6)!important}
+#menu>.screen::before{display:none}
+#mnav{width:100%!important}
+
+/* wells: sections set into the plate; rows inside share edges, split by hairlines */
+.seglist,.mgroup,.presets,.servers,.achgrid,.charitems,.lbbox,#scr-career .card,.card,.charview,.acctline,.journal>section{
+  background:var(--well)!important;box-shadow:var(--well-in)!important;border-radius:10px;gap:0!important;border:0!important}
+.seglist>*,.mgroup>*{background:transparent!important;border-radius:0!important}
+.seglist>*+*,.mgroup>*+*,.skyset>*+*,#mnav .mgroup>.mbtn+.mbtn{border-top:1px solid var(--rule)!important}
+.skyset{gap:0!important}
+.tile{background:transparent!important}
+/* grids: cells share one well, hairlines right and below (the well clips the outer ones) */
+.presets,.servers,.achgrid{overflow:hidden}
+.presets{grid-template-columns:repeat(auto-fit,minmax(88px,1fr))!important}
+.preset,.srv,.ach-card{background:transparent!important;border-radius:0!important;box-shadow:1px 0 0 var(--rule),0 1px 0 var(--rule)!important}
+.charitems{overflow:hidden}
+.charitems button{background:transparent!important;box-shadow:0 1px 0 var(--rule)!important}
+/* hover: a faint wash; the chosen cell or row: a key, raised a hair out of the well */
+.seglist>.tile:hover,.preset:hover,.srv:hover:not([disabled]),.charitems button:hover,#mnav .mbtn:hover:not([disabled]){background:rgb(var(--bone-rgb) / .04)!important}
+.preset.on,.charitems button.sel,#mnav .mbtn.on{background:var(--key)!important;box-shadow:var(--key-out)!important;position:relative;z-index:1}
+#mnav .mbtn{box-shadow:none!important}
+#mnav .mbtn:active:not([disabled]),.preset:active,.srv:active:not([disabled]),.charitems button:active{box-shadow:var(--press)!important;transition-duration:var(--t-press)!important}
+
+/* keys: buttons sit in their section and press in */
+.mbtn{border-radius:8px!important;background:var(--key)!important;box-shadow:var(--key-out)!important;
+  transition:background-color var(--t-hover) var(--ease),box-shadow var(--t-press) var(--ease),transform var(--t-press) var(--ease)!important}
+.mbtn.primary{background:var(--ember)!important;box-shadow:var(--key-ember)!important}
+.mbtn:hover:not([disabled]){background:color-mix(in srgb,var(--dusk),var(--bone) 7%)!important}
+.mbtn.primary:hover:not([disabled]){background:color-mix(in srgb,var(--ember),var(--flare) 18%)!important}
+.mbtn:active:not([disabled]){box-shadow:var(--press)!important;transform:translateY(1px)!important}
+#mnav .mbtn,#mnav .mbtn.primary{border-radius:0!important;background:transparent!important}
+#mnav .mbtn.on{background:var(--key)!important}
+
+/* segmented controls and chips: a well track, the chosen segment a key */
+.tabs,.seg,.chips{background:var(--well)!important;box-shadow:var(--well-in)!important;padding:3px!important;border-radius:10px!important}
+.chips{display:flex;flex-wrap:wrap;gap:2px!important;align-self:flex-start}
+.chips button{background:transparent!important;border-radius:7px!important}
+.tabs button.on,.seg button.on,.tabs button.sel,.seg button.sel,.tabs button[aria-selected=true],.chips button.on,.chips button.sel{background:var(--key)!important;box-shadow:var(--key-out)!important}
+.tabs button:active,.seg button:active,.chips button:active{box-shadow:var(--press)!important}
+
+/* inputs, toggle tracks and slider tracks are small wells */
+input[type=text],input[type=search],input[type=password],input:not([type]),select,textarea,#acctbox input:not([type=checkbox]),#namein{
+  background:var(--well)!important;border:0!important;box-shadow:var(--well-in)!important}
+input:focus,select:focus,textarea:focus,#acctbox input:not([type=checkbox]):focus,#namein:focus{box-shadow:var(--well-in),inset 0 0 0 1px rgb(var(--flare-rgb) / .7)!important}
+.check input[type=checkbox]{background:rgb(var(--bone-rgb) / .12)!important;border:0!important;box-shadow:inset 0 1px 3px rgb(var(--night-rgb) / .8),0 1px 0 rgb(var(--bone-rgb) / .06)}
+.check input[type=checkbox]::after{box-shadow:0 1px 2px rgb(var(--night-rgb) / .6)}
+.check input[type=checkbox]:checked{background:var(--ember)!important;box-shadow:inset 0 1px 3px rgb(var(--night-rgb) / .45)}
+input[type=range]{height:4px!important;border-radius:2px!important;background:rgb(var(--bone-rgb) / .16)!important;box-shadow:inset 0 1px 2px rgb(var(--night-rgb) / .8),0 1px 0 rgb(var(--bone-rgb) / .06)}
+input[type=range]::-webkit-slider-thumb{box-shadow:0 1px 2px rgb(var(--night-rgb) / .6)!important}
+
+/* the account line: a well, the name left, its keys right */
+.acctline{padding:5px 5px 5px 14px!important}
+
+/* the pause card: the same slab as the menu, down the left; its actions one well of keys; the journal fills the rest */
+#pause{padding:0!important;align-items:stretch!important}
+#pause>div{width:min(520px,100vw)!important;height:100%;box-sizing:border-box;border-radius:0!important;overflow:auto;display:flex;flex-direction:column;
+  padding:clamp(26px,5vh,48px) 26px 22px!important;box-shadow:inset -1px 0 0 rgb(var(--night-rgb) / .6),inset -2px 0 0 rgb(var(--bone-rgb) / .04)!important}
+#pause>div::before{display:none}
+#pause .mnav.row{display:flex;flex-wrap:wrap;gap:3px!important;padding:3px;background:var(--well);box-shadow:var(--well-in);border-radius:10px;align-self:flex-start}
+#pause .mnav.row .mbtn{border-radius:7px!important}
+#pause .journal{flex:1;min-height:0;max-height:none!important}
+.journal>section{padding:0;overflow:hidden}
+.journal>section>h3{margin:0!important;padding:14px 14px 8px!important;background:rgb(var(--night-rgb) / .25)}
+.journal>section>h3:first-child{padding-top:12px!important}
+.journal p,.journal h3+p,.journal p:has(+h3),.journal h3+p:has(+h3),.journal h3+p:last-child{background:transparent!important;border-radius:0!important}
+.journal p+p{border-top:1px solid var(--rule)}
+.journal>section{display:block}
+
+/* dialogs: plates over the scrim, horizon on top, keys at the bottom */
+.modal-card{border-radius:12px}
+
+/* the HUD: small gauges set into the glass */
+#topright>#clock,#topright>#money,#topright>#weapon,#topright>#stars,#topright>#rep,#topright>#job,#topright>#wpinfo,#topright>#mstat,
+#street>#radio,#street>#dash,#street>#place,#helpline{background:var(--hud-well)!important;box-shadow:var(--well-in)!important}
+
+@media (max-width:1000px){#menu{grid-template-columns:minmax(250px,290px) minmax(0,1fr)!important}}
+/* phones: the slab stacks, the rail on top and the open screen under it */
+@media (max-width:680px){
+  #menu{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:auto!important;overflow:auto!important}
+  .menu-col{height:auto}
+  #menu>.screen{height:auto;box-shadow:inset 0 1px 0 rgb(var(--night-rgb) / .7),inset 0 2px 0 rgb(var(--bone-rgb) / .05)!important}
+  #pause>div{width:100vw!important}
+  #pause .mnav.row{display:grid!important;grid-template-columns:1fr 1fr;align-self:stretch}
+  #pause .mnav.row .mbtn{justify-content:center}
+}
+/* slabs don't rise (they're flush with the window): the menu's open screen fades and its contents rise; the pause slab slides in from the edge */
+@keyframes slabIn{from{opacity:0;transform:translateX(-14px)}}
+#menu>.screen{animation:fadeIn var(--t-open) var(--ease) both!important}
+#menu>.screen>*{animation:rise var(--t-open) var(--ease) both}
+#pause.show>.panel{animation:slabIn var(--t-open) var(--ease)!important}
+@media (prefers-reduced-motion:reduce){#menu>.screen,#menu>.screen>*,#pause.show>.panel{animation:none!important}}

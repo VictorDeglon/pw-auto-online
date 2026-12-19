@@ -49,14 +49,18 @@ horizon line, not in leather, wood, badges or emoji.
 
 - **Quiet and segmented.** Every screen is built from segments: plain blocks that hold one thing each, so the eye
   reads the layout before the words.
-  - A **segment** is a flat tile of dusk at about 40% (no blur of its own) with 10 px corners; the chosen one is dusk. Tiles that belong
-    together stack with a 2 px gap, like a grouped list; groups sit 16–20 px apart, each with a small dust caption
-    above it. No borders, shadows, gradients or ornaments on a tile.
+  - **Embedded, not floating.** Three depths, all flat colour: the **plate** (plum glass: dusk over night), **wells**
+    set into it (darker night, a soft inner shadow under the top edge and a faint bone lip along the bottom, 10 px
+    corners), and **keys** (buttons, and the chosen tab, row or option) raised a hair out of their well: dusk with a
+    light top edge. Rows in a well share their edges, split by bone hairlines at about 6%, never gaps; groups are
+    separate wells 16–20 px apart, each with a small dust caption above it. Nothing has a drop shadow lifting it off
+    the plate, and nothing floats as a card on its own.
+  - **Pressing pushes in:** a key pressed goes into its well (an inner shadow and 1 px down), at once.
   - **One voice at a time:** one heading per screen, one accent at most, the rest bone and dust. Secondary lines
     (what an entry does, a price, a count) are dust and smaller, and a list shows them only where you'd choose by them.
   - **Small type:** headings 26 px, rows 17 px, body 15 px, captions 11 px tracked caps. Nothing shouts.
-  - **The chosen thing is raised, not lit:** the selected row, tab or option is a dusk tile with bone type; hover is a
-    faint bone wash. Ember marks only what's on or yours (a toggle that's on, the primary action, your own name).
+  - **The chosen thing is raised, not lit:** the selected row, tab or option is a key (dusk, light top edge) with bone
+    type; hover is a faint bone wash. Ember marks only what's on or yours (a toggle that's on, the primary action, your own name).
   - **Less on screen:** taglines, attributions and rarely used actions live one level down (Credits, Settings), not on
     the menu.
   - **Few words:** a label is a word or two ("Voices", "Clean chat", "New game"). No line explaining a setting, a
@@ -99,14 +103,16 @@ horizon line, not in leather, wood, badges or emoji.
   Unicode symbols as icons anywhere (no ★ ☠ 🔒 ⚡). Icons go where they help you scan (the maps, achievements, the
   wanted level, locks); notes, buttons and menus are words.
 - **The horizon:** one ornament, a hairline running transparent to ember to flare to transparent, like the sun on the
-  sea. It tops the one panel that has the screen (the menu's content panel, the pause card, a dialog) and is the
-  loading bar; nowhere else. Nothing else decorates: no coloured side bars, no glows, no gradients on text.
-- **Panels:** smoked glass (night at about 80%, backdrop blur 10px), a bone hairline at 12%, 12 px corners; the
-  segments sit inside. **Buttons:** menu entries are rows inside a segment; the primary action is a solid ember pill
-  with night text; secondary actions are dusk pills; nothing else is a button shape. **Tabs:** a segmented control, a
-  night track with the chosen segment raised in dusk. **Toggles and sliders:** thin, ember when on. **Settings:** one
-  row per setting in grouped segments, the label left and the control right, the explanation in dust under the label.
-  **Long lists:** rows in a segment stack, the price in dust, the chosen row raised; filters as a segmented control.
+  sea. It underlines the wordmark, tops a dialog and is the loading bar; nowhere else. Nothing else decorates: no coloured side bars, no glows, no gradients on text.
+- **Panels are slabs, flush with the screen:** the menu is one full-height plate down the left edge, the nav rail and
+  the open screen side by side in it, split by a groove (a dark line with a faint light line beside it). The pause
+  card is the same slab. Dialogs, the garage, the shop and fast travel are plates over a scrim, 12 px corners.
+  **Buttons** are keys with 8 px corners: the primary action a solid ember key with night text, the rest dusk keys;
+  menu entries are rows in a well; a row of actions (the pause card's) is a well holding its keys. **Tabs:** a
+  segmented control, a well track with the chosen segment a key. **Inputs, toggle tracks and slider tracks** are
+  small wells; a toggle that's on fills ember. **Settings:** one row per setting in grouped wells, the label left and
+  the control right. **Long lists and grids** (servers, presets, achievements, people): cells sharing one well, split
+  by hairlines; the chosen cell a key; filters as a segmented control.
 - **HUD: quiet until it matters, in segments.** On screen all the time: the minimap with its thin bone ring, and one
   small glass segment top right with the clock and money. Each other block (the wanted stars, the weapon, the street
   and the dash, the job or waypoint) is its own small segment that shows when it changes or applies, then fades:
@@ -116,7 +122,8 @@ horizon line, not in leather, wood, badges or emoji.
   - money changes as a short cash or blood delta beside the total
   - no strip of key hints: the prompt for what's in front of you carries its key, and the full list is in Controls.
     New players get the key strip for their first three visits, fading after twenty seconds.
-  - HUD segments are night glass at about 60% with 8 px corners and small type; never outlined text
+  - HUD segments are small inset gauges, as if set into the glass: night at about 66%, an inner shadow under the top
+    edge, a faint lower lip, 8 px corners and small type; never outlined text
   - notes top left: night glass slips, the horizon on top in the note's tone (ember, cash, blood, siren); words only
 - **Motion and response:** pressing anything shows at once (under 80 ms); hover eases in 120 ms; screens, dialogs,
   panes and notes come in over 200 ms (fade and an 8 px rise or slide) and leave over 140 ms; ease-out
