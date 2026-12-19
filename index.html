@@ -6699,7 +6699,7 @@ function placeAt(sp) {
 }
 function fillCurb() { // the street you arrive on already has its parked cars (they'd otherwise only fill in out of sight)
   if (GAMES.inside || WORLD.following) return; const f = focusPos();
-  for (const [k, v] of curbCars) if (hyp(v.pos.x - f.x, v.pos.z - f.z) > PARK_DROP) { if (v.parked && !v.mine && !v.dead && v !== player.inCar) v.remove(); curbCars.delete(k); } // the last place's go first (the cap)
+  for (const [k, v] of curbCars) if (hyp(v.pos.x - f.x, v.pos.z - f.z) > 100) { if (v.parked && !v.mine && !v.dead && v !== player.inCar) v.remove(); curbCars.delete(k); } // the far ones make room under the cap (the arrival hides the swap; they refill out of sight)
   updateCurbParking(0, true);
 }
 
@@ -9221,6 +9221,7 @@ function buildCampusFrontage() {
   for (const m of [mp, mm]) { m.castShadow = true; m.receiveShadow = true; m.matrixAutoUpdate = false; m.name = 'campus-fence'; scene.add(m); }
   console.info('[campus] fence runs', FRONT.fences.length, 'curbs kept parked', FRONT.curb.size);
 }
+let CURB_OFFS = null;
 function updateCurbParking(dt, all) { // all: arriving somewhere (placeAt), every space at once, before the first frame there
   if (!all && (curbT -= dt) > 0) return; curbT = 0.5; const lim = all ? 1e9 : 6;
   if (GAMES.inside || WORLD.following) return;
@@ -9231,7 +9232,8 @@ function updateCurbParking(dt, all) { // all: arriving somewhere (placeAt), ever
   }
   if (curbCars.size >= cap) return;
   const r = Math.ceil(PARK_R / EG), gx = Math.floor(f.x / EG), gz = Math.floor(f.z / EG), seen = new Set(), o = { x: 0, z: 0, tx: 0, tz: 0 }; let made = 0;
-  for (let ix = -r; ix <= r && made < lim; ix++) for (let iz = -r; iz <= r && made < lim; iz++) {
+  if (!CURB_OFFS || CURB_OFFS.r !== r) { CURB_OFFS = []; for (let ix = -r; ix <= r; ix++) for (let iz = -r; iz <= r; iz++) CURB_OFFS.push([ix, iz]); CURB_OFFS.sort((a, b) => a[0] * a[0] + a[1] * a[1] - b[0] * b[0] - b[1] * b[1]); CURB_OFFS.r = r; } // nearest cells first: the cap fills round you, not across town
+  for (const [ix, iz] of CURB_OFFS) { if (made >= lim) break;
     for (const ei of egrid.get(ckey(gx + ix, gz + iz)) || []) {
       if (seen.has(ei)) continue; seen.add(ei); const e = edges[ei]; if (e.t < 1 || e.t > 5 || e.len < 34 || e.inI) continue;
       const n = lanesPerDir(e), room = e.w / 2 - (e.ow ? laneOffset(e, n - 1) + 1.5 : laneOffset(e, n - 1) + 1.6), wide = room >= 2.05 || (e.t >= 4 && n === 1 && e.w >= 9);
