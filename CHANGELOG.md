@@ -25,6 +25,10 @@ update you ship**, and add an entry here at the same time:
 - **Flags at Poway High:** the Stars and Stripes and the California flag fly inside the front gates (the old poles
   stood in Titan Way).
 - **Palms up close:** their fronds draw as leaves again, not solid triangles.
+- **Set in everywhere:** the garage, gun shop, car dealer, fast travel and Credits match the menu. The dealer is a
+  slab down the right like the garage, its cars can be picked with a gamepad, fast travel's list shows at once, and
+  Credits scrolls as a whole instead of cutting off mid-line. The garage no longer names the wrong key for calling
+  your car.
 
 ## 0.14.2 (2026-12-19) Signed In
 
