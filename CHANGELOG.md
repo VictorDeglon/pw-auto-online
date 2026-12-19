@@ -8,6 +8,12 @@ update you ship**, and add an entry here at the same time:
 
 `0.0.0` is the first commit. The numbers below were assigned afterwards, one per day of work in the git history.
 
+## 0.14.2 (2026-12-19) Signed In
+
+- **Set in, not floating:** the menu is one slab down the left, the list and the open screen side by side, with the
+  town showing past its edge. Sections are sunk into it, rows share their edges, and buttons press in when you hit
+  them. The pause card slides in from the left the same way, and the HUD and map filter match.
+
 ## 0.14.1 (2026-12-19) Signed In
 
 - **Joining takes a fraction of a second:** the server list now knows each open room, so picking a server steps
