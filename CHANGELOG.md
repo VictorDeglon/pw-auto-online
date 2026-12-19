@@ -8,6 +8,14 @@ update you ship**, and add an entry here at the same time:
 
 `0.0.0` is the first commit. The numbers below were assigned afterwards, one per day of work in the git history.
 
+## 0.14.1 (2026-12-19) Signed In
+
+- **Joining takes a fraction of a second:** the server list now knows each open room, so picking a server steps
+  straight in instead of asking for the room first. The connection opens while you're still on the menu, and
+  pointing at a server gets its room ready.
+- **Thicker grass when there's time to spare:** lawns, wild grass and brush grow up to twice as dense while frames
+  are on time at full resolution, and thin back out before they cost a frame. `?stats` shows how much is grown in.
+
 ## 0.14.0 (2026-12-19) Signed In
 
 - **Accounts in the quiet look:** the sign-in dialog has full-width Sign in and Create account tabs, flat rows for
