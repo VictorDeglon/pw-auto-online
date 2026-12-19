@@ -1,8 +1,9 @@
-// What you see of everyone else's names and chat. src/online/moderation.js finds the bad words; with the setting on
-// (the default) bad words in chat become ****, and a player with a rude name shows up under a first name that suits
-// the character they picked (src/online/nicknames.js), the same one every time. Off: what they typed. Your own name
-// and your own lines are always shown as you wrote them. The server keeps what people typed; this is per viewer.
-//   shownName(raw, id?, skin?)   shownChat(text)   shownLine(text)   onShownChange(fn)   MOD (the setting)
+// What you see of everyone else's names and chat. src/online/moderation.js finds the bad words: in chat they become
+// ****, and a player with a rude name (one from before names were checked, or on the Firebase fallback) shows up under
+// a first name that suits the character they picked (src/online/nicknames.js), the same one every time. The game
+// server refuses rude names and masks chat itself; this is the same filter again, for rooms that don't. Your own name
+// and your own lines are always shown as you wrote them.
+//   shownName(raw, id?, skin?)   shownChat(text)   shownLine(text)   onShownChange(fn)
 import { MOD, displayName, cleanChat, cleanLine, rememberPlayer } from './moderation.js';
 import { NET } from './net.js';
 import { HUMANS, splitSkin } from '../humans.js';

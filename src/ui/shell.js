@@ -2,12 +2,13 @@
 // chat, kill feed and the Tab player list. index.html owns the game; it hands this module a few hooks:
 //   ready()                 the world is built
 //   startOffline()          free roam
-//   startOnline(sid, name)  after the name was claimed: drop into the world as that player
+//   startOnline(sid, name)  joined: drop into the world as that player (the account's name; on Firebase, the one typed)
 //   toMenu()                back from the pause menu to the main menu (leaves the server)
 //   wear(skin)              swap the player's avatar and look (resolves when loaded)
 //   closet                  { money(), spend(n) -> bool, ach(id) -> bool, level(), wardrobe() -> { owned, look }, persist() }
 //   gfx, setVoices(on), voices(), sens(), setSens(v)
-import { NET, initNet, watchServers, ping, join, leave, sendChat, on as onNet, serverName, validName, explain, prepare, checkName, hasSession } from '../online/net.js';
+import { NET, initNet, watchServers, ping, join, leave, sendChat, on as onNet, serverName, validName, explain, prepare, checkName, hasSession, ACCOUNT } from '../online/net.js';
+import { openAccount } from './account.js';
 import { SERVERS, MAX_PLAYERS } from '../online/config.js';
 import { HUMANS, skinList, skinLabel, skinRole, ensureAvatar, makeHuman, animHuman, splitSkin } from '../humans.js';
 import { ITEMS, SLOTS, PALETTES, HEIGHTS, BUILDS, AVATAR_UNLOCK, decodeLook, joinSkin, lockOf, fits, dress as dressRig } from '../wardrobe.js';
@@ -15,7 +16,7 @@ import { CATEGORIES } from '../people.js';
 import { ACHIEVEMENTS, renderAchievements, achievementCount, bump as achBump } from './achievements.js';
 import { PRESETS, ORDER, saveGfx } from '../gfx.js';
 import { remoteList, colorOf } from '../online/remote.js';
-import { shownName, shownChat, onShownChange, MOD } from '../online/shown.js';
+import { shownName, shownChat, onShownChange } from '../online/shown.js';
 import { openCareer, closeCareer, renderOnlineBoard } from './career.js';
 
 const $ = id => document.getElementById(id);
@@ -105,7 +106,7 @@ function renderServers() {
     meta.append(left, right);
     const bar = document.createElement('div'); bar.className = 'bar'; const fill = document.createElement('i'); fill.style.width = (n / MAX_PLAYERS * 100) + '%'; bar.append(fill);
     b.append(title, tag, meta, bar);
-    b.onclick = () => askName(s.id);
+    b.onclick = () => pickServer(s.id);
     box.append(b);
   }
 }
@@ -117,7 +118,7 @@ async function openServers() {
   if (!ok) { $('netstate').textContent = 'Online play is not set up in this build yet (no Firebase project configured). Free roam works.'; return; }
   if (screen !== 'online') return; // left the list while signing in
   $('netstate').textContent = H.ready() ? 'Pick a server. Same town on each, different people.' : 'Pick a server. You can join as soon as Poway finishes loading.';
-  renderServers(); // signed in: the servers can be picked now, counts or not
+  renderServers(); renderAcct(); // signed in: the servers can be picked now, counts or not
   if (!unwatch) unwatch = watchServers((c, ms) => { seen(c, ms); renderServers(); updateOnlineSub(); });
   prepare(); // open the connection a join needs while they choose
   renderOnlineBoard();
@@ -125,7 +126,54 @@ async function openServers() {
 }
 function updateOnlineSub() { const tot = Object.values(counts).reduce((a, b) => a + b, 0); $('onlinesub').textContent = tot ? `${tot} playing now` : 'Pick a server'; }
 
-// ---------------------------------------------------------------- username prompt (every join)
+// ---------------------------------------------------------------- who you play as
+// With the game server, the rooms are for accounts: you join under your account's name, and a browser that isn't
+// signed in to one is asked to sign in or create one first (src/ui/account.js). On Firebase there are no accounts,
+// so the name box below asks for a name each time.
+async function pickServer(sid) {
+  if (!ACCOUNT) { askName(sid); return; }
+  let a = ACCOUNT.info(); if (!a.loaded) a = await ACCOUNT.load().catch(() => a);
+  if (a.login) { joinAs(sid, a.username); return; }
+  openAccount(ACCOUNT.lastName() ? 'signin' : 'create', { onDone: info => { renderAcct(); joinAs(sid, info.username); } });
+}
+function renderAcct() {
+  const box = $('acctline'); if (!box) return;
+  if (!ACCOUNT || !NET.ready) { box.hidden = true; return; }
+  const a = ACCOUNT.info(); box.hidden = false; box.textContent = '';
+  const p = document.createElement('span'), btn = (t, fn, primary) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'mbtn small' + (primary ? ' primary' : ''); b.textContent = t; b.onclick = fn; return b; };
+  if (a.login) {
+    p.innerHTML = `<b>${esc(a.username)}</b>`;
+    box.append(p, btn('Switch', () => openAccount('signin', { onDone: renderAcct })), btn('Sign out', async () => {
+      if (!confirm('Sign out?')) return;
+      await ACCOUNT.signOut().catch(e => console.warn('[account] sign out', e)); renderAcct();
+    }));
+  } else {
+    box.append(btn('Sign in', () => openAccount('signin', { onDone: renderAcct }), !!ACCOUNT.lastName()), btn('Create account', () => openAccount('create', { onDone: renderAcct }), !ACCOUNT.lastName()));
+  }
+}
+onNet('account', () => { if (screen === 'online') renderAcct(); });
+let joiningNow = false;
+async function joinAs(sid, name) {
+  if (joiningNow) return;
+  if (!H.ready()) { $('netstate').textContent = 'Still loading…'; return; }
+  joiningNow = true; $('netstate').textContent = `Joining ${serverName(sid)}…`;
+  const res = await join(sid, name, profile.skin || HUMANS.player || '', H.state()).catch(e => ({ ok: false, err: explain(e) }));
+  joiningNow = false;
+  if (!res.ok) {
+    $('netstate').textContent = res.err;
+    if (ACCOUNT && /sign in|account/i.test(res.err || '')) openAccount(/allowed/i.test(res.err) || !ACCOUNT.lastName() ? 'create' : 'signin', { onDone: info => { renderAcct(); joinAs(sid, info.username); } });
+    return;
+  }
+  joined(sid, NET.name || name);
+}
+function joined(sid, actualName) {
+  profile.name = actualName; profile.names[sid] = actualName; profile.last = sid; saveProfile();
+  $('namebox').hidden = true; hideMenu();
+  chatClear(); sysChat(`Joined ${serverName(sid)} as ${actualName}. Enter to chat, hold L for players.`);
+  H.startOnline(sid, actualName);
+}
+
+// ---------------------------------------------------------------- username prompt (Firebase: every join)
 let joining = null;
 function askName(sid) {
   joining = sid;
@@ -162,11 +210,7 @@ async function submitName(e) {
   const res = await join(sid, name, profile.skin || HUMANS.player || '', H.state());
   $('namego').disabled = false;
   if (!res.ok) { nameNote(res.err); return; }
-  const actualName = NET.name || name;
-  profile.name = actualName; profile.names[sid] = actualName; profile.last = sid; saveProfile();
-  $('namebox').hidden = true; hideMenu();
-  chatClear(); sysChat(`Joined ${serverName(sid)} as ${actualName}. Enter to chat, hold L for players.`);
-  H.startOnline(sid, actualName);
+  joined(sid, NET.name || name);
 }
 
 // ---------------------------------------------------------------- character: who you are and what you wear, with a turntable preview
@@ -310,7 +354,8 @@ function openSettings() {
     box.append(b);
   }
   $('gfxnote').textContent = G.auto ? `Picked “${PRESETS[G.id].label}” for this computer. Change it if the game feels slow or looks rough.` : `Using “${PRESETS[G.id].label}”.`;
-  $('dynres').checked = G.dynamic; $('voiceson').checked = H.voices(); $('cleanchat').checked = MOD.on;
+  $('dynres').checked = G.dynamic; $('voiceson').checked = H.voices();
+  for (const b of $('fpsseg').children) { b.classList.toggle('on', +b.dataset.f === H.fps()); b.onclick = () => { H.setFps(+b.dataset.f); openSettings(); }; }
   for (const b of $('lookseg').children) { b.classList.toggle('on', +b.dataset.l === H.look()); b.onclick = () => { H.setLook(+b.dataset.l); openSettings(); }; }
   $('sens').value = H.sens(); $('sensv').textContent = (+H.sens()).toFixed(2) + '×';
   const sky = H.sky(); $('skylock').checked = sky.lock; $('wxfreeze').checked = !!sky.freeze; $('skyset').classList.toggle('off', !sky.lock && !sky.freeze);
@@ -400,7 +445,6 @@ export function initShell(hooks) {
   $('wearbtn').onclick = wear;
   $('dynres').onchange = () => openSettings();
   $('voiceson').onchange = () => H.setVoices($('voiceson').checked);
-  $('cleanchat').onchange = () => { MOD.on = $('cleanchat').checked; };
   onShownChange(() => { // the bad-words setting changed: redraw what's on screen
     for (const d of [...$('chatlog').children, ...$('killfeed').children]) if (d._html) d.innerHTML = d._html();
     if (!$('plist').hidden) showPlayers(true);

@@ -43,13 +43,18 @@ What the server decides, so a modified browser can't fake it (in `index.js`, plu
 - **Saves:** the player's own cloud save (`save/game`) is written by the game (`src/online/cloud.js`). Only its owner
   can read or write it.
 
-Accounts: every browser gets a guest account (Nakama device sign-in). In Career, *Save my progress* adds a password.
-The login is the username; Nakama stores it as an email address on the reserved `.invalid` domain. Signing in on
-another computer loads that account's save.
+Accounts: every browser gets a guest account (Nakama device sign-in), but the rooms are for accounts. *Create account*
+(on picking a server, or in Career) gives the guest a name and a password, so what it played comes along. The login is
+the username; Nakama stores it as an email address on the reserved `.invalid` domain. Signing in on another computer
+loads that account's save. *Stay signed in* keeps the session in localStorage (30 days); off, in sessionStorage.
+Levels, stats and leaderboards are the server's (`progress/stats`, server-write only).
 
 Nakama's API can do far more than the game uses, so `index.js` closes the rest off:
 
-- names are 3 to 16 letters, numbers or underscores, at sign-up as well as on a rename
+- names are 3 to 16 letters, numbers or underscores, at sign-up as well as on a rename, and never a bad word
+  (`names.js`: the game's filter from `src/online/moderation.js`, written by `node tools/sync-names.mjs`; `--test`
+  checks both copies agree)
+- only accounts with a login join a room; chat is masked on the server before anyone gets it
 - new accounts only come from guest sign-in, at most 60 sign-ins per address per 10 minutes; email sign-in can't
   create accounts, and the login email linked to an account has to be that account's own name
 - players can write exactly one storage object, their save (`save/game`, up to 240,000 characters)
@@ -77,7 +82,7 @@ Any Linux or macOS box with about 1 GB of RAM will do. It runs as an ordinary us
 (mode 600) and never leave the box. The admin console is only reachable through an SSH tunnel:
 `ssh -L 7351:127.0.0.1:7351 <host>`, then open http://127.0.0.1:7351.
 
-Deploy a new version of the module (joins `roads.js`, `traffic.js`, `peds.js` and `index.js` into
+Deploy a new version of the module (joins `names.js`, `roads.js`, `traffic.js`, `peds.js` and `index.js` into
 the one module file Nakama loads, copies it, restarts Nakama, checks the log):
 
 ```bash

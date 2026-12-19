@@ -16,7 +16,7 @@ const log = (lvl, f, ...a) => { let i = 0; const s = String(f).replace(/%[sdvf]|
 const logger = { info: (...a) => log('info', ...a), warn: (...a) => log('warn', ...a), error: (...a) => log('error', ...a), debug: (...a) => log('debug', ...a) };
 
 // ---------------------------------------------------------------- the runtime the module sees (nk)
-const users = new Map(), byDevice = new Map(), byName = new Map(), storage = new Map(), boards = new Map(), cache = new Map(), matches = new Map();
+const users = new Map(), byDevice = new Map(), byName = new Map(), byEmail = new Map(), storage = new Map(), boards = new Map(), cache = new Map(), matches = new Map();
 const skey = (c, k, u) => `${c}\u0000${k}\u0000${u}`;
 const nk = {
   storageRead(ids) { return ids.map(o => storage.get(skey(o.collection, o.key, o.userId))).filter(Boolean).map(r => ({ ...r, value: JSON.parse(JSON.stringify(r.value)) })); },
@@ -44,7 +44,7 @@ const nk = {
   localcacheGet(k) { const e = cache.get(k); if (!e) return null; if (e.until < Date.now()) { cache.delete(k); return null; } return e.v; },
   localcachePut(k, v, ttl) { cache.set(k, { v, until: Date.now() + (ttl || 3600) * 1000 }); },
   localcacheDelete(k) { cache.delete(k); },
-  accountGetId(uid) { const u = users.get(uid); if (!u) throw new Error('no user'); return { user: { id: uid, username: u.username } }; },
+  accountGetId(uid) { const u = users.get(uid); if (!u) throw new Error('no user'); return { user: { id: uid, username: u.username }, email: u.email || '' }; },
   binaryToString(b) { return typeof b === 'string' ? b : Buffer.from(b).toString('utf8'); },
   matchCreate(name, params) { return createMatch(name, params || {}); },
   matchGet(id) { const M = matches.get(id); return M ? { matchId: id, size: Object.keys(M.presences).length, label: M.label } : null; },
@@ -57,8 +57,8 @@ const reg = { rpc: {}, match: {}, before: {} };
 const initializer = new Proxy({}, { get: (_, name) => (a, b) => {
   if (name === 'registerRpc') reg.rpc[a] = b; else if (name === 'registerMatch') reg.match[a] = b; else reg.before[name + (typeof a === 'string' ? ':' + a : '')] = typeof a === 'function' ? a : b;
 } });
-// the module as deploy.sh builds it: roads.js + traffic.js + peds.js + index.js in one file (MODULE=<file> tests a built file instead)
-const src = process.env.MODULE ? readFileSync(process.env.MODULE, 'utf8') : ['roads.js', 'traffic.js', 'peds.js', 'index.js'].filter(f => existsSync(join(DIR, f))).map(f => readFileSync(join(DIR, f), 'utf8')).join('');
+// the module as deploy.sh builds it: names.js + roads.js + traffic.js + peds.js + index.js in one file (MODULE=<file> tests a built file instead)
+const src = process.env.MODULE ? readFileSync(process.env.MODULE, 'utf8') : ['names.js', 'roads.js', 'traffic.js', 'peds.js', 'index.js'].filter(f => existsSync(join(DIR, f))).map(f => readFileSync(join(DIR, f), 'utf8')).join('');
 globalThis.__DEVLOG = (k, o) => log('info', '%s %s', k, JSON.stringify(o)); // the module's optional dev logging
 // Nakama's JS runtime freezes the objects a module creates at load, and runs it in strict mode: writing to one later
 // throws there although plain Node allows it. FREEZE=1 does the same here (strict mode, every top-level value deep-frozen).
@@ -98,6 +98,9 @@ const b64u = o => Buffer.from(JSON.stringify(o)).toString('base64url');
 function tokens(uid) { const u = users.get(uid), exp = Math.floor(Date.now() / 1000) + 7200; return { token: `${b64u({ alg: 'none' })}.${b64u({ uid, usn: u.username, exp, vrs: {} })}.x`, refresh_token: `${b64u({ alg: 'none' })}.${b64u({ uid, usn: u.username, exp: exp + 86400, rf: 1 })}.x` }; }
 function who(req) { const h = req.headers.authorization || ''; const m = /^Bearer (.+)$/.exec(h); if (!m) return null; try { const p = JSON.parse(Buffer.from(m[1].split('.')[1], 'base64url')); return users.has(p.uid) ? p.uid : null; } catch (e) { return null; } }
 const NAME_RE = /^[A-Za-z0-9_]{3,16}$/;
+// the module's before-hooks, run as Nakama runs them: a throw refuses the call, with the error's message
+function before(name, ctx, data) { const fn = reg.before[name]; return fn ? fn(ctx, logger, nk, data) : data; }
+const pw = s => createHash('sha256').update('pw-dev:' + s).digest('hex'); // a test server, but no plain passwords even here
 
 // ---------------------------------------------------------------- HTTP
 const server = createServer(async (req, res) => {
@@ -108,6 +111,7 @@ const server = createServer(async (req, res) => {
     const p = url.pathname;
     if (p === '/healthcheck') return send(200, {});
     if (p === '/v2/account/authenticate/device') {
+      try { before('registerBeforeAuthenticateDevice', { clientIp: '127.0.0.1' }, { account: { id: J.id }, create: url.searchParams.get('create') !== 'false', username: url.searchParams.get('username') || '' }); } catch (e) { return send(400, { message: String(e.message || e) }); }
       let uid = byDevice.get(J.id); const want = url.searchParams.get('username') || '';
       if (!uid) { const name = want && NAME_RE.test(want) && !byName.has(want.toLowerCase()) ? want : 'Guest_' + Math.floor(1000 + Math.random() * 90000);
         if (want && byName.has(want.toLowerCase())) return send(409, { message: 'Username is already in use.' });
@@ -116,13 +120,27 @@ const server = createServer(async (req, res) => {
     }
     if (p === '/v2/account/session/refresh') { const q = JSON.parse(Buffer.from(String(J.token).split('.')[1], 'base64url')); return users.has(q.uid) ? send(200, tokens(q.uid)) : send(401, { message: 'bad' }); }
     if (p === '/v2/session/logout') return send(200, {});
+    if (p === '/v2/account/authenticate/email') { // signing in with a name's login email and its password
+      try { before('registerBeforeAuthenticateEmail', { clientIp: '127.0.0.1' }, { account: { email: J.email, password: J.password }, create: url.searchParams.get('create') !== 'false', username: url.searchParams.get('username') || '' }); } catch (e) { return send(400, { message: String(e.message || e) }); }
+      const id = byEmail.get(String(J.email || '').toLowerCase()), u = id && users.get(id);
+      if (!u || u.pass !== pw(J.password || '')) return send(401, { message: 'Invalid credentials.' });
+      return send(200, { ...tokens(id), created: false });
+    }
     const uid = who(req); if (!uid) return send(401, { message: 'Auth token invalid' });
     const U = users.get(uid);
     if (p === '/v2/account' && req.method === 'GET') return send(200, { user: { id: uid, username: U.username }, email: U.email || '' });
     if (p === '/v2/account' && req.method === 'PUT') {
+      try { before('registerBeforeUpdateAccount', { userId: uid }, { username: J.username }); } catch (e) { return send(400, { message: String(e.message || e) }); }
       const n = J.username; if (n && n !== U.username) { if (!NAME_RE.test(n)) return send(400, { message: 'Names are 3 to 16 letters, numbers or underscores.' }); if (byName.has(n.toLowerCase()) && byName.get(n.toLowerCase()) !== uid) return send(409, { message: 'Username is already in use.' }); byName.delete(U.username.toLowerCase()); U.username = n; byName.set(n.toLowerCase(), uid); }
       return send(200, {});
     }
+    if (p === '/v2/account/link/email' && req.method === 'POST') {
+      try { before('registerBeforeLinkEmail', { userId: uid }, { email: J.email, password: J.password }); } catch (e) { return send(400, { message: String(e.message || e) }); }
+      const em = String(J.email || '').toLowerCase(); if (String(J.password || '').length < 8) return send(400, { message: 'Password must be at least 8 characters long.' });
+      if (byEmail.has(em) && byEmail.get(em) !== uid) return send(409, { message: 'Email is already in use.' });
+      U.email = em; U.pass = pw(J.password); byEmail.set(em, uid); return send(200, {});
+    }
+    if (p === '/v2/account/unlink/device' && req.method === 'POST') { if (byDevice.get(J.id) === uid) byDevice.delete(J.id); return send(200, {}); }
     if (p === '/v2/user' && req.method === 'GET') { // users by name (the name box's check); like Nakama, exact names only
       const names = url.searchParams.getAll('usernames');
       return send(200, { users: [...users].filter(([, u]) => names.includes(u.username)).map(([id, u]) => ({ id, username: u.username })) });

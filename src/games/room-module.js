@@ -19,9 +19,9 @@ export default function load() {
 var SERVERS = ['silverwood', 'elysium', 'asgard', 'avalon', 'vaeloria']; // must match src/online/config.js
 var MAX_PLAYERS = 20, TICK_RATE = 10, EMPTY_TICKS = TICK_RATE * 600; // a room with nobody in it closes after 10 minutes
 var OP = {
-  STATE: 1, HIT: 2, HP: 3, RESPAWN: 4, CHAT: 5, FEED: 6, EVENT: 7, RUIN: 8, CROWD: 9, CROWD_CLEAR: 10, SKIN: 11, NPC_KILL: 12, TCAR_HIT: 13, TCAR_TAKE: 14,
+  STATE: 1, HIT: 2, HP: 3, RESPAWN: 4, CHAT: 5, FEED: 6, EVENT: 7, RUIN: 8, CROWD: 9, CROWD_CLEAR: 10, SKIN: 11, NPC_KILL: 12, TCAR_HIT: 13, TCAR_TAKE: 14, PED_HIT: 15,
   SNAP: 20, ROSTER: 21, JOIN: 22, LEAVE: 23, HPSET: 24, CHAT_OUT: 25, FEED_OUT: 26, EVENT_OUT: 27, RUIN_OUT: 28, CROWD_OUT: 29,
-  CROWD_GONE: 30, STATS: 31, SNAPTO: 32, WELCOME: 33, ANNOUNCE: 34, PLAYER: 35, TRAFFIC: 36,
+  CROWD_GONE: 30, STATS: 31, SNAPTO: 32, WELCOME: 33, ANNOUNCE: 34, PLAYER: 35, TRAFFIC: 36, PEDS: 37,
   GAME_JOIN: 41, GAME_LEAVE: 42, GAME_ACT: 43, GAME_IN: 50, GAME_OUT: 51, GAME_STATE: 52, GAME_EVENT: 53, GAME_BOARD: 54, // crew garages (13, 14 and 36 belong to the street traffic)
 };
 
@@ -270,7 +270,13 @@ var NAME_RE = /^[A-Za-z0-9_]{3,16}$/, NAME_MSG = 'Names are 3 to 16 letters, num
 var MAIL_DOMAIN = '@players.pw-auto-online.invalid'; // src/online/net-nakama.js: the login email is <name>@this
 var AUTH_PER_IP = 60, AUTH_WINDOW_S = 600; // sign-ins from one address per 10 minutes (a school's whole lab still fits)
 var SAVE_MAX = 240000; // characters in one cloud save
-function checkName(name) { if (name !== undefined && name !== null && name !== '' && !NAME_RE.test(name)) throw Error(NAME_MSG); }
+var BAD_NAME_MSG = 'Name not allowed';
+// BADWORDS: server/nakama/names.js, the game's bad-word filter (deploy.sh puts it first; the browser's copy of this module has none)
+function nameBanned(name) { return typeof BADWORDS !== 'undefined' && !!name && BADWORDS.name(String(name)); }
+function maskChat(text) { return typeof BADWORDS !== 'undefined' ? BADWORDS.mask(text) : text; }
+function checkName(name) { if (name !== undefined && name !== null && name !== '') { if (!NAME_RE.test(name)) throw Error(NAME_MSG); if (nameBanned(name)) throw Error(BAD_NAME_MSG); } }
+// a player with a login: the rooms are for accounts (a name and a password), not this browser's guest
+function hasLogin(nk, uid) { try { var e = String(nk.accountGetId(uid).email || '').toLowerCase(); return e.length > MAIL_DOMAIN.length && e.slice(-MAIL_DOMAIN.length) === MAIL_DOMAIN; } catch (x) { return false; } }
 function throttleAuth(ctx, nk) { // keyed by the player's address (the TLS front passes it on in X-Forwarded-For)
   var ip = ctx.clientIp || '';
   if (!ip || ip === '127.0.0.1' || ip === '::1') return; // a front that hides addresses would make everyone one address: don't lock them all out
@@ -288,6 +294,7 @@ function beforeAuthenticateEmail(ctx, logger, nk, data) { // signing in only: ac
 function beforeLinkEmail(ctx, logger, nk, data) { // the login email has to be this account's own name, so nobody squats another name's login
   var name = userName(nk, ctx.userId), email = String((data && data.email) || '').toLowerCase();
   if (!name || email !== name.toLowerCase() + MAIL_DOMAIN) throw Error('Pick your name first, then save it with a password.');
+  if (nameBanned(name)) throw Error(BAD_NAME_MSG); // a guest from before names were checked
   return data;
 }
 function beforeWriteStorage(ctx, logger, nk, data) { // players write one thing: their own save (save/game), of a sane size
@@ -327,6 +334,8 @@ function matchJoinAttempt(ctx, logger, nk, dispatcher, tick, state, presence, me
   var n = 0; for (var k in state.players) if (k !== presence.userId) n++;
   if (n >= MAX_PLAYERS) return { state: state, accept: false, rejectMessage: 'That server is full.' };
   if (!/^[A-Za-z0-9_]{3,16}$/.test(presence.username)) return { state: state, accept: false, rejectMessage: 'Pick a name first.' };
+  if (!hasLogin(nk, presence.userId)) return { state: state, accept: false, rejectMessage: 'Sign in to play online' };
+  if (nameBanned(presence.username)) return { state: state, accept: false, rejectMessage: 'Name not allowed online. Create a new account.' };
   state.pending[presence.userId] = metadata || {}; // skin and starting position, so everyone gets them with the join
   return { state: state, accept: true };
 }
@@ -349,7 +358,7 @@ function matchJoin(ctx, logger, nk, dispatcher, tick, state, presences) {
     var roster = []; for (var k in state.players) if (k !== P.uid) roster.push(rosterEntry(state.players[k]));
     var ruins = []; for (var ri in state.ruins) ruins.push(state.ruins[ri]);
     var crowds = []; for (var ci in state.crowds) if (ci !== P.uid) crowds.push({ id: ci, e: state.crowds[ci].e, t: state.crowds[ci].t });
-    send(dispatcher, OP.WELCOME, { t: Date.now(), sid: state.sid, you: rosterEntry(P), roster: roster, ruins: ruins, crowds: crowds, traffic: typeof ROADS !== 'undefined' }, [pr]); // traffic: the room runs the cars
+    send(dispatcher, OP.WELCOME, { t: Date.now(), sid: state.sid, you: rosterEntry(P), roster: roster, ruins: ruins, crowds: crowds, traffic: typeof ROADS !== 'undefined', peds: typeof ROADS !== 'undefined' }, [pr]); // traffic: the room runs the cars
     var o = others(state, P); if (o.length) send(dispatcher, OP.JOIN, rosterEntry(P), o);
     feedOut(dispatcher, state, 'join', { u: P.uid, a: P.name });
     logger.info('+ %s on %s', P.name, state.sid);
@@ -491,12 +500,15 @@ function matchLoop(ctx, logger, nk, dispatcher, tick, state, messages) {
       case OP.NPC_KILL: onNpcKill(dispatcher, state, P, q); break;
       case OP.TCAR_HIT: if (typeof ROADS !== 'undefined') onCarHit(state, P, q); break;
       case OP.TCAR_TAKE: if (typeof ROADS !== 'undefined') onCarTake(state, P, q); break;
+      case OP.PED_HIT: if (typeof ROADS !== 'undefined') onPedHit(state, P, q); break;
       case OP.CHAT: {
-        var text = String(q.m || '').replace(/\s+/g, ' ').trim().slice(0, 160); if (!text || now - P.chatAt < 700) break;
+        var text = maskChat(String(q.m || '').replace(/\s+/g, ' ').trim().slice(0, 160)); if (!text || now - P.chatAt < 700) break; // bad words starred out before anyone gets them
         P.chatAt = now; send(dispatcher, OP.CHAT_OUT, { u: P.uid, n: P.name, m: text, t: now }); break;
       }
       case OP.FEED: if (q.k === 'busted' || q.k === 'wreck') feedOut(dispatcher, state, q.k, { u: P.uid, a: P.name, b: String(q.b || '').slice(0, 16) }); break;
-      case OP.EVENT: { q.u = P.uid; q.t = now; var o = othersIn(state, P); if (o.length) send(dispatcher, OP.EVENT_OUT, q, o); break; }
+      case OP.EVENT: { q.u = P.uid; q.t = now; var o = othersIn(state, P); if (o.length) send(dispatcher, OP.EVENT_OUT, q, o);
+        if ((q.k === 'boom' || q.k === 'nuke') && typeof q.x === 'number' && typeof q.z === 'number') (state.pdBooms || (state.pdBooms = [])).push([q.x, q.z, q.k === 'nuke' ? 900 : Math.min(140, (+q.R || 7) * 6)]); // the room's people run from it (peds.js)
+        break; }
       case OP.RUIN: {
         var idx = q.i | 0; if (idx < 0 || P.g) break; var ru = { i: idx, x: +q.x || 0, z: +q.z || 0, t: now, u: P.uid };
         state.ruins[idx] = ru; var o2 = others(state, P); if (o2.length) send(dispatcher, OP.RUIN_OUT, ru, o2); break;
@@ -521,6 +533,7 @@ function matchLoop(ctx, logger, nk, dispatcher, tick, state, messages) {
     var allPl = state.players, inTown = {}, away = false; for (var tk in allPl) { if (allPl[tk].g) away = true; else inTown[tk] = allPl[tk]; }
     if (away) state.players = inTown;
     try { trafficTick(state, dispatcher, 1 / TICK_RATE, tick); } catch (e) { logger.warn('traffic: %s', e.message || e); }
+    try { pedsTick(state, dispatcher, 1 / TICK_RATE, tick); } catch (e) { logger.warn('peds: %s', e.message || e); } // the room's people (peds.js)
     state.players = allPl;
   }
   if (tick % NPC_FLUSH_TICKS === 0) for (var k3 in state.players) flushNpc(nk, logger, dispatcher, state, state.players[k3]);

@@ -9,6 +9,7 @@
 // exactly as it did for the old home server.
 import { Client, Session } from '../../vendor/nakama-js.mjs';
 import { SERVERS, NAME_RE } from './config.js';
+import { nameIsProfane } from './moderation.js';
 
 export const NET = {
   available: false, ready: false, uid: null, server: null, name: null, skin: null, joinedAt: 0, offset: 0, connected: false,
@@ -28,6 +29,13 @@ const OP = {
   GAME_JOIN: 41, GAME_LEAVE: 42, GAME_ACT: 43, GAME_IN: 50, GAME_OUT: 51, GAME_STATE: 52, GAME_EVENT: 53, GAME_BOARD: 54, // crew garages (13, 14 and 36 are the street traffic)
 };
 const DEVICE_KEY = 'pw-auto-online-device', SESSION_KEY = 'pw-auto-online-session';
+// Stay signed in (on unless unticked at sign-in): the session lives in localStorage for its 30 days. Off, it lives in
+// sessionStorage and this browser's guest id is unlinked from the account, so closing the browser signs you out.
+// The last name signed in with is kept either way, to fill in the sign-in box; the password never is.
+const STAY_KEY = 'pw-auto-online-stay', LAST_KEY = 'pw-auto-online-last-login';
+let stay = (() => { try { return localStorage.getItem(STAY_KEY) !== '0'; } catch (e) { return true; } })();
+const sessStore = () => (tabGuest || !stay ? sessionStorage : localStorage);
+const BAD_NAME = 'Name not allowed';
 const MAIL = n => `${String(n).toLowerCase()}@players.pw-auto-online.invalid`; // Nakama logs in by email; the username is the login
 const dec = new TextDecoder();
 let client = null, cfg = null, session = null, socket = null, matchId = null, joinedSid = null, wantSid = null;
@@ -79,7 +87,7 @@ function deviceId() {
   if (!id || id.length < 10) { id = (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2) + Date.now()) + (tabGuest ? '-tab' : '-pao'); try { store().setItem(DEVICE_KEY, id); } catch (e) { } }
   return id;
 }
-function keep(s) { session = s; NET.uid = s.user_id; if (!acct.loaded) acct.username = s.username || ''; try { store().setItem(SESSION_KEY, JSON.stringify({ token: s.token, refresh: s.refresh_token })); } catch (e) { } }
+function keep(s) { session = s; NET.uid = s.user_id; if (!acct.loaded) acct.username = s.username || ''; try { sessStore().setItem(SESSION_KEY, JSON.stringify({ token: s.token, refresh: s.refresh_token })); } catch (e) { } }
 // one sign-in at a time: the menu warms up, counts, checks names and joins all at once, and each would otherwise
 // refresh the session (or make a guest account) of its own
 let signingIn = null;
@@ -87,43 +95,73 @@ function ensureSession() {
   if (session && !session.isexpired(Date.now() / 1000 + 60)) return Promise.resolve(session);
   return signingIn || (signingIn = signIn().finally(() => { signingIn = null; }));
 }
-export const hasSession = () => { try { return !!JSON.parse(store().getItem(SESSION_KEY) || 'null'); } catch (e) { return false; } }; // played online here before
+export const hasSession = () => { try { return !!JSON.parse(sessStore().getItem(SESSION_KEY) || 'null'); } catch (e) { return false; } }; // played online here before
 async function signIn() {
   const now = Date.now() / 1000;
   if (session && !session.isexpired(now + 60)) return session;
-  if (!session) { try { const k = JSON.parse(store().getItem(SESSION_KEY) || 'null'); if (k && k.token) session = Session.restore(k.token, k.refresh); } catch (e) { session = null; } }
+  if (!session) { try { const k = JSON.parse(sessStore().getItem(SESSION_KEY) || 'null'); if (k && k.token) session = Session.restore(k.token, k.refresh); } catch (e) { session = null; } }
   if (session && !session.isexpired(now + 60)) { keep(session); return session; }
   if (session && session.refresh_token && !session.isrefreshexpired(now + 60)) { try { keep(await client.sessionRefresh(session)); return session; } catch (e) { session = null; } }
   // a guest account for this browser, named after the name you last played under here (or Guest_1234)
-  let name = ''; try { const p = JSON.parse(localStorage.getItem('pw-auto-online-profile') || '{}'); if (!tabGuest && NAME_RE.test(p.name || '')) name = p.name; } catch (e) { }
+  let name = ''; try { const p = JSON.parse(localStorage.getItem('pw-auto-online-profile') || '{}'); if (!tabGuest && NAME_RE.test(p.name || '') && !nameIsProfane(p.name)) name = p.name; } catch (e) { }
   const guest = 'Guest_' + Math.floor(1000 + Math.random() * 90000);
   // a new account needs a free name: yours, else a couple of random guest names. A failure here (offline, the sign-in
   // limit) is thrown to the caller; the device id is never replaced over it, which would orphan this browser's account
   let err = null;
   for (const n of [name || guest, guest, 'Guest_' + Math.floor(1000 + Math.random() * 90000)]) {
-    try { keep(await client.authenticateDevice(deviceId(), true, n)); return session; } catch (e) { err = e; if (!(e && e.status === 409)) break; } // 409: that name is taken
+    try { keep(await client.authenticateDevice(deviceId(), true, n)); return session; } catch (e) { err = e; if (!(e && (e.status === 409 || e.status === 400))) break; } // 409: that name is taken; 400: not allowed
   }
   throw err;
   return session;
 }
 const acct = { username: '', guest: true, loaded: false };
-async function loadAccount() {
-  const a = await client.getAccount(await ensureSession());
+// after signing in or creating: remember the name, and keep the session where Stay signed in says
+async function settle(name, keepIn, linkedHere) {
+  stay = !!keepIn;
+  try { localStorage.setItem(STAY_KEY, stay ? '1' : '0'); localStorage.setItem(LAST_KEY, name); } catch (e) { }
+  if (session) keep(session);
+  try { (stay ? sessionStorage : localStorage).removeItem(SESSION_KEY); } catch (e) { } // only one copy, in the right place
+  if (!stay && linkedHere) { // the account was this browser's guest: unlink it, or the next visit signs straight back in
+    try { await client.unlinkDevice(await ensureSession(), { id: deviceId() }); } catch (e) { console.warn('[account] unlink', e); }
+    try { store().removeItem(DEVICE_KEY); } catch (e) { }
+  }
+}
+async function loadAccount(again) {
+  let a; try { a = await client.getAccount(await ensureSession()); }
+  catch (e) { // a kept login the server no longer knows (the account was reset): forget it and sign in afresh, once
+    if (again || !(e && e.status === 401)) throw e;
+    session = null; try { sessStore().removeItem(SESSION_KEY); localStorage.removeItem(SESSION_KEY); } catch (x) { }
+    return loadAccount(true);
+  }
   acct.username = a.user.username; acct.guest = !a.email; acct.loaded = true; acct.email = a.email || '';
   emit('account', ACCOUNT.info()); return acct;
 }
 export const ACCOUNT = {
-  info() { return { signedIn: !!session, username: acct.username, guest: acct.guest, loaded: acct.loaded }; },
+  info() { return { signedIn: !!session, username: acct.username, guest: acct.guest, loaded: acct.loaded, login: acct.loaded && !acct.guest, tabGuest, stay }; },
+  lastName() { try { return localStorage.getItem(LAST_KEY) || ''; } catch (e) { return ''; } },
+  // why a name can't be an account's (null: it can): the same rules the server holds it to
+  nameProblem(name) { return !NAME_RE.test(name || '') ? '3–16 letters, numbers or _' : nameIsProfane(name) ? BAD_NAME : null; },
+  // a new account: this browser's guest gets the name and a password, so what it has played so far comes along
+  async create(name, password, keepIn = true) {
+    const bad = this.nameProblem(name); if (bad) throw new Error(bad);
+    if (String(password || '').length < 8) throw new Error('Password needs 8+ characters');
+    if (tabGuest) throw new Error('Online in another tab. Create it there.');
+    if (!acct.loaded) await loadAccount();
+    if (!acct.guest) await this.signOut(); // signed in to another account: the new one starts from a fresh guest
+    await this.register(name, password);
+    await settle(name, keepIn, true); emit('account', this.info()); return this.info();
+  },
   async load() { await loadAccount(); return this.info(); },
   // pick the name other players see (unique across the game)
   async setName(name) {
     if (!NAME_RE.test(name || '')) throw new Error('Names are 3 to 16 letters, numbers or underscores.');
+    if (nameIsProfane(name)) throw new Error(BAD_NAME);
     if (name === (await ensureSession()).username) return; // already yours: the session says so, nothing to ask
     if (!acct.loaded) await loadAccount();
     if (name === acct.username) return;
     if (!acct.guest && name.toLowerCase() !== acct.username.toLowerCase()) throw new Error(`You're signed in as ${acct.username}. Sign out to play under another name.`);
     try { await client.updateAccount(await ensureSession(), { username: name }); }
-    catch (e) { const t = await errText(e); throw new Error(/exists|taken|in use/i.test(t) ? `"${name}" is taken. Try another name.` : t); }
+    catch (e) { const t = await errText(e); throw new Error(/exists|taken|in use/i.test(t) ? 'Taken' : t); }
     keep(await client.sessionRefresh(session)); acct.username = name; emit('account', this.info());
   },
   // guest -> username + password: the same account, now usable from any device
@@ -135,17 +173,17 @@ export const ACCOUNT = {
     acct.guest = false; emit('account', this.info());
   },
   // sign in to an account made elsewhere (this browser's guest account stays where it is)
-  async signIn(name, password) {
+  async signIn(name, password, keepIn = true) {
     let s; try { s = await client.authenticateEmail(MAIL(name), password, false); }
-    catch (e) { const t = await errText(e); throw new Error(/not found|invalid|credentials|password/i.test(t) ? 'Wrong name or password.' : t); }
+    catch (e) { const t = await errText(e); throw new Error(/not found|invalid|credentials|password/i.test(t) ? 'Wrong name or password' : t); }
     await leave(); dropSocket();
-    keep(s); await loadAccount(); return this.info();
+    keep(s); await loadAccount(); await settle(acct.username || name, keepIn, false); emit('account', this.info()); return this.info();
   },
   async signOut() {
     await leave(); dropSocket();
     try { if (session) await client.sessionLogout(session, session.token, session.refresh_token); } catch (e) { }
     session = null; acct.loaded = false; acct.username = ''; acct.guest = true;
-    try { store().removeItem(SESSION_KEY); store().removeItem(DEVICE_KEY); } catch (e) { } // next time: a fresh guest
+    try { sessStore().removeItem(SESSION_KEY); localStorage.removeItem(SESSION_KEY); store().removeItem(DEVICE_KEY); } catch (e) { } // next time: a fresh guest
     await loadAccount(); return this.info();
   },
   async readSave() {
@@ -313,7 +351,7 @@ export async function join(sid, name, skin, state, again) {
     const t = e instanceof Error ? e.message : await errText(e);
     if (!again && ((e && e.status === 401) || /token invalid|unauthori[sz]ed|unauthenticated/i.test(t))) {
       dropSocket(); session = null; acct.loaded = false;
-      try { store().removeItem(SESSION_KEY); } catch (x) { }
+      try { sessStore().removeItem(SESSION_KEY); } catch (x) { }
       return join(sid, name, skin, state, true);
     }
     return { ok: false, err: explain(t) };

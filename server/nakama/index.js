@@ -267,7 +267,13 @@ var NAME_RE = /^[A-Za-z0-9_]{3,16}$/, NAME_MSG = 'Names are 3 to 16 letters, num
 var MAIL_DOMAIN = '@players.pw-auto-online.invalid'; // src/online/net-nakama.js: the login email is <name>@this
 var AUTH_PER_IP = 60, AUTH_WINDOW_S = 600; // sign-ins from one address per 10 minutes (a school's whole lab still fits)
 var SAVE_MAX = 240000; // characters in one cloud save
-function checkName(name) { if (name !== undefined && name !== null && name !== '' && !NAME_RE.test(name)) throw Error(NAME_MSG); }
+var BAD_NAME_MSG = 'Name not allowed';
+// BADWORDS: server/nakama/names.js, the game's bad-word filter (deploy.sh puts it first; the browser's copy of this module has none)
+function nameBanned(name) { return typeof BADWORDS !== 'undefined' && !!name && BADWORDS.name(String(name)); }
+function maskChat(text) { return typeof BADWORDS !== 'undefined' ? BADWORDS.mask(text) : text; }
+function checkName(name) { if (name !== undefined && name !== null && name !== '') { if (!NAME_RE.test(name)) throw Error(NAME_MSG); if (nameBanned(name)) throw Error(BAD_NAME_MSG); } }
+// a player with a login: the rooms are for accounts (a name and a password), not this browser's guest
+function hasLogin(nk, uid) { try { var e = String(nk.accountGetId(uid).email || '').toLowerCase(); return e.length > MAIL_DOMAIN.length && e.slice(-MAIL_DOMAIN.length) === MAIL_DOMAIN; } catch (x) { return false; } }
 function throttleAuth(ctx, nk) { // keyed by the player's address (the TLS front passes it on in X-Forwarded-For)
   var ip = ctx.clientIp || '';
   if (!ip || ip === '127.0.0.1' || ip === '::1') return; // a front that hides addresses would make everyone one address: don't lock them all out
@@ -285,6 +291,7 @@ function beforeAuthenticateEmail(ctx, logger, nk, data) { // signing in only: ac
 function beforeLinkEmail(ctx, logger, nk, data) { // the login email has to be this account's own name, so nobody squats another name's login
   var name = userName(nk, ctx.userId), email = String((data && data.email) || '').toLowerCase();
   if (!name || email !== name.toLowerCase() + MAIL_DOMAIN) throw Error('Pick your name first, then save it with a password.');
+  if (nameBanned(name)) throw Error(BAD_NAME_MSG); // a guest from before names were checked
   return data;
 }
 function beforeWriteStorage(ctx, logger, nk, data) { // players write one thing: their own save (save/game), of a sane size
@@ -324,6 +331,8 @@ function matchJoinAttempt(ctx, logger, nk, dispatcher, tick, state, presence, me
   var n = 0; for (var k in state.players) if (k !== presence.userId) n++;
   if (n >= MAX_PLAYERS) return { state: state, accept: false, rejectMessage: 'That server is full.' };
   if (!/^[A-Za-z0-9_]{3,16}$/.test(presence.username)) return { state: state, accept: false, rejectMessage: 'Pick a name first.' };
+  if (!hasLogin(nk, presence.userId)) return { state: state, accept: false, rejectMessage: 'Sign in to play online' };
+  if (nameBanned(presence.username)) return { state: state, accept: false, rejectMessage: 'Name not allowed online. Create a new account.' };
   state.pending[presence.userId] = metadata || {}; // skin and starting position, so everyone gets them with the join
   return { state: state, accept: true };
 }
@@ -490,7 +499,7 @@ function matchLoop(ctx, logger, nk, dispatcher, tick, state, messages) {
       case OP.TCAR_TAKE: if (typeof ROADS !== 'undefined') onCarTake(state, P, q); break;
       case OP.PED_HIT: if (typeof ROADS !== 'undefined') onPedHit(state, P, q); break;
       case OP.CHAT: {
-        var text = String(q.m || '').replace(/\s+/g, ' ').trim().slice(0, 160); if (!text || now - P.chatAt < 700) break;
+        var text = maskChat(String(q.m || '').replace(/\s+/g, ' ').trim().slice(0, 160)); if (!text || now - P.chatAt < 700) break; // bad words starred out before anyone gets them
         P.chatAt = now; send(dispatcher, OP.CHAT_OUT, { u: P.uid, n: P.name, m: text, t: now }); break;
       }
       case OP.FEED: if (q.k === 'busted' || q.k === 'wreck') feedOut(dispatcher, state, q.k, { u: P.uid, a: P.name, b: String(q.b || '').slice(0, 16) }); break;

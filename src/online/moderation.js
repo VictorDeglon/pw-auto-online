@@ -1,22 +1,18 @@
-// Bad words in chat and rude usernames, at display time: the server keeps what people typed, and each player's setting
-// decides what they see (src/online/shown.js puts it on screen). Catches the usual dodges: capitals, repeated letters,
-// leetspeak and symbols (f4ck, sh1t, a$$), dots/dashes/underscores/stars inside a word (f.u.c.k), letters spaced out
-// (f u c k), accents, fullwidth and Cyrillic/Greek look-alikes, zero-width characters. A word that's caught is masked
-// whole, letter for letter ('fucking' -> '*******'). Ordinary words that contain a bad one (class, Scunthorpe,
-// cocktail, therapist, Niger) are left alone: short and common roots only count as whole words or known compounds.
-//   MOD.on / MOD.on = v / MOD.onChange(fn)   the setting (on by default; localStorage 'pw-auto-online-filter')
+// Bad words in chat and in usernames. Names with one can't be made at all: the server refuses them at sign-up and on a
+// rename (server/nakama/names.js, generated from this file's lists by tools/sync-names.mjs) and Create account says so
+// while you type. Chat is masked by the server before anyone gets it, and again here for older rooms. Catches the usual
+// dodges: capitals, repeated letters, leetspeak and symbols (f4ck, sh1t, a$$), dots/dashes/underscores/stars inside a
+// word (f.u.c.k), letters spaced out (f u c k), accents, fullwidth and Cyrillic/Greek look-alikes, zero-width
+// characters. A word that's caught is masked whole, letter for letter ('fucking' -> '*******'). Ordinary words that
+// contain a bad one (class, Scunthorpe, cocktail, therapist, Niger) are left alone: short and common roots only count
+// as whole words or known compounds. There's no setting: it's always on.
 //   maskProfanity(text)  isProfane(text)  cleanChat(text)  nameIsProfane(name)  nickFor(key, sex)
-//   displayName(raw, { key, sex })  rememberPlayer(raw, { key, sex })  cleanLine(text)
+//   displayName(raw, { key, sex })  rememberPlayer(raw, { key, sex })  cleanLine(text)   LISTS (for the server's copy)
 import { BOY, GIRL } from './nicknames.js';
 
-// ---------------------------------------------------------------- the setting
-const KEY = 'pw-auto-online-filter', listeners = [];
-let on = (() => { try { return localStorage.getItem(KEY) !== '0'; } catch (e) { return true; } })();
-export const MOD = {
-  get on() { return on; },
-  set on(v) { v = !!v; if (v === on) return; on = v; try { localStorage.setItem(KEY, v ? '1' : '0'); } catch (e) { } for (const f of listeners) try { f(v); } catch (e) { } },
-  onChange(fn) { listeners.push(fn); },
-};
+// ---------------------------------------------------------------- always on (MOD stays for code that asked about the old setting)
+const on = true;
+export const MOD = { get on() { return true; }, set on(v) { }, onChange() { } };
 
 // ---------------------------------------------------------------- the words
 // A root is spelled in plain letters; each letter also matches its leetspeak stand-ins and may repeat (fuuuck), so a
@@ -130,6 +126,7 @@ const NAME_SUB = ['sex', 'horny', 'horni', 'boner', 'nutsack', 'ballsack', 'test
   'cumm', 'cumdump', 'incest', 'bestial', 'pornstar', 'stepsis', 'stepbro', 'daddyissue'];
 const NAME_OK = ['essex', 'sussex', 'middlesex', 'wessex', 'sexton', 'thoth', 'torpedo', 'pedometer', 'montenegro', 'homogen', 'homer', 'nudel'];
 const NAME_WORD = ['pp', 'dih', 'kys', 'kms', 'anal', 'semen', 'cum', 'nuts', 'balls', 'nig', 'ni99', 'n1g', 'gyat'];
+export const LISTS = { SUB, WORD, OK, PRE, LEET, LOOK, NAME_SUB, NAME_OK, NAME_WORD }; // tools/sync-names.mjs writes them into the server's copy
 const NAME_SUB_RE = NAME_SUB.map(w => new RegExp(spell(w, true))), NAME_WORD_RE = new RegExp(`^(?:${NAME_WORD.map(w => spell(w, true)).join('|')})$`);
 function nameBad(letters) { // a name's letters (or one part's), read as a name
   const plain = letters.replace(/[^a-z]/g, ''); if (NAME_OK.some(w => plain.includes(w))) return false;

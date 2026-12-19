@@ -1,5 +1,15 @@
 <meta charset="utf-8">
 <script>if (/[?&]jsprof\b/.test(location.search)) try { window.__P = new Profiler({ sampleInterval: 10, maxBufferSize: 1000000 }); } catch (e) { console.warn(e); }</script>
+<script>if (/[?&]memtrace\b/.test(location.search)) (() => { // ?memtrace: live typed-array memory by the code that made it; __MEM() in the console lists the biggest
+  const live = new Map(), bufs = new WeakSet(), reg = new FinalizationRegistry(([k, n]) => live.set(k, live.get(k) - n));
+  const site = () => new Error().stack.split('\n').slice(4, 7).map(s => s.trim().replace(/^at /, '').replace(/https?:\/\/[^/]+\/[^ )]*?([^/ )]+:\d+):\d+/g, '$1').slice(0, 90)).join(' < ');
+  const note = (o, n) => { if (n < 1 << 16) return; const k = site(); live.set(k, (live.get(k) || 0) + n); reg.register(o, [k, n]); };
+  for (const T of [Float32Array, Float64Array, Uint32Array, Int32Array, Uint16Array, Int16Array, Uint8Array, Int8Array, Uint8ClampedArray]) { const P = new Proxy(T, { construct(t, a, nt) {
+    const o = Reflect.construct(t, a, nt), b = o.buffer; if (!bufs.has(b)) { bufs.add(b); note(b, b.byteLength); } return o; } }); window[T.name] = P; T.prototype.constructor = P; } // three compares array.constructor with the global
+  const AB = ArrayBuffer; window.ArrayBuffer = new Proxy(AB, { construct(t, a, nt) { const o = Reflect.construct(t, a, nt); bufs.add(o); note(o, o.byteLength); return o; } }); AB.prototype.constructor = window.ArrayBuffer;
+  const ab = Response.prototype.arrayBuffer; Response.prototype.arrayBuffer = async function () { const o = await ab.call(this); bufs.add(o); note(o, o.byteLength); return o; };
+  window.__MEM = (min = 4) => [...live].filter(e => e[1] > min * 1048576).sort((a, b) => b[1] - a[1]).slice(0, 40).map(([k, v]) => (v / 1048576).toFixed(0).padStart(5) + ' MB  ' + k).join('\n');
+})();</script>
 <script>
 // Asset packs (sw.js, tools/packs/README.md): the game's files are kept on this computer once downloaded. This starts
 // the service worker, tells it where the packs are (nakama.json "assets", written at deploy time), streams the loading
@@ -366,7 +376,9 @@ input[type=search]:focus,#namein:focus,#chatin:focus{border-bottom-color:var(--g
 .pips{display:flex;gap:3px}.pips i{width:10px;height:10px;transform:skewX(-12deg);background:rgba(255,255,255,.12)}.pips i.on{background:var(--gold)}
 .sk .lock,.sk .maxed{font:600 12px var(--ui);letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}.sk .maxed{color:var(--cash)}
 button.mini{align-self:flex-start;font:700 12px/1 var(--ui);letter-spacing:.08em;text-transform:uppercase;background:var(--gold);color:#1a0d02;border:0;padding:7px 10px;cursor:pointer}button.mini:disabled{background:#2b3550;color:var(--dim);cursor:default}
-#acctbox input{font:600 18px var(--ui);padding:10px 12px;background:#0b1222;color:var(--paper);border:1px solid #2b3550}
+#acctbox input:not([type=checkbox]){font:600 18px var(--ui);padding:10px 12px;background:#0b1222;color:var(--paper);border:1px solid #2b3550;width:100%;box-sizing:border-box}
+.acctline{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px;font:500 15px/1.3 var(--ui);color:var(--dim)}.acctline b{color:var(--paper)}.acctline span{margin-right:4px}
+#acctbox .tabs{margin-bottom:4px}#acctbox .check{margin:2px 0}#acctbox .acctnote{margin:-6px 0 -4px;height:16px;overflow:hidden;font:500 13px/16px var(--ui);color:#ff6b6b;transition:color .15s}#acctbox .acctnote.ok{color:var(--dim)}
 #prog{margin-top:6px;text-align:right;font:600 14px/1.2 var(--ui);letter-spacing:.06em;color:var(--paper)}#prog .lv b{font:400 18px var(--display);color:var(--gold)}
 #prog .sp{color:#ffd23f}#prog .xp{width:170px;height:5px;margin:4px 0 4px auto}#prog .kd{color:var(--dim)}#prog .kd b{color:var(--paper)}
 #announce{position:fixed;top:14%;left:50%;transform:translateX(-50%);z-index:30;padding:10px 22px;background:rgba(10,16,32,.86);border-left:5px solid var(--gold);font:400 26px/1.1 var(--display);letter-spacing:.03em;text-transform:uppercase;color:var(--paper);transition:opacity .4s}#announce.out{opacity:0}
@@ -471,7 +483,7 @@ button.mini{align-self:flex-start;font:700 12px/1 var(--ui);letter-spacing:.08em
   </div>
 
   <section class="screen" id="scr-online" hidden>
-    <header><h2>Servers</h2><p id="netstate">Connecting…</p></header>
+    <header><h2>Servers</h2><p id="netstate">Connecting…</p><div class="acctline" id="acctline" hidden></div></header>
     <div class="onlinewrap"><div class="servers" id="servers"></div><aside class="lbbox" id="lbonline" hidden></aside></div>
     <p class="fine" id="onlinefine">Your name is asked every time you join and must be unique on that server. Progress, money and your look are saved on this computer.</p>
   </section>
@@ -512,8 +524,8 @@ button.mini{align-self:flex-start;font:700 12px/1 var(--ui);letter-spacing:.08em
     <div class="presets" id="presets"></div>
     <label class="check"><input type="checkbox" id="dynres"> Dynamic resolution <small>lowers the render scale when the frame rate drops</small></label>
     <div class="row look"><span>Look</span><div class="seg" id="lookseg"><button data-l="3">Realistic</button><button data-l="2">Stylized</button><button data-l="1">Clean</button><button data-l="0">Off</button></div><small>Realistic: bloom, eye adaptation and a film tone curve. Stylized is the half-cartoon look with ink outlines. Off is fastest.</small></div>
+    <div class="row look"><span>Frame rate</span><div class="seg" id="fpsseg"><button data-f="30">30</button><button data-f="60">60</button><button data-f="0">Max</button></div></div>
     <label class="check"><input type="checkbox" id="voiceson"> Character voices</label>
-    <label class="check"><input type="checkbox" id="cleanchat"> Hide bad words and rude names <small>online: swear words in chat show as ****, and a player with a rude name shows up under a made-up first name. Off shows what they typed.</small></label>
     <label class="range">Mouse sensitivity <input type="range" id="sens" min="0.4" max="2" step="0.05"> <output id="sensv"></output></label>
     <label class="check"><input type="checkbox" id="skylock"> Lock my time and weather <small>on your screen only. Online, everyone else keeps the server's shared time and weather.</small></label>
     <label class="check"><input type="checkbox" id="wxfreeze"> Freeze the weather <small>keep today's weather (pick it below) while the day goes on; off, the weather cycles: clear, cloudy, fog, rain, storms.</small></label>
@@ -554,13 +566,14 @@ button.mini{align-self:flex-start;font:700 12px/1 var(--ui);letter-spacing:.08em
 <!-- username, asked on every join -->
 <div id="acctbox" class="modal" hidden>
   <form class="modal-card" id="acctform" autocomplete="on">
-    <div class="eyebrow">Your account</div>
-    <h2 id="accttitle">Save your progress</h2>
-    <p class="fine" id="accthint"></p>
-    <input id="acctname" maxlength="16" spellcheck="false" placeholder="Name" aria-label="Name" autocomplete="username">
-    <input id="acctpass" type="password" maxlength="64" placeholder="Password (8+ characters)" aria-label="Password" autocomplete="current-password">
-    <p class="err" id="accterr"></p>
-    <div class="row"><button type="submit" class="mbtn primary small" id="acctgo">Save progress</button><button type="button" class="mbtn small" id="acctclose">Cancel</button></div>
+    <div class="tabs" id="accttabs" role="tablist"><button type="button" role="tab" data-m="signin">Sign in</button><button type="button" role="tab" data-m="create">Create account</button></div>
+    <input id="acctname" maxlength="16" spellcheck="false" autocapitalize="off" placeholder="Username" aria-label="Username" autocomplete="username" aria-describedby="acctnamenote">
+    <p class="acctnote" id="acctnamenote" aria-live="polite"></p>
+    <input id="acctpass" type="password" maxlength="64" placeholder="Password" aria-label="Password" autocomplete="current-password">
+    <div id="acctpass2row" hidden><input id="acctpass2" type="password" maxlength="64" placeholder="Password again" aria-label="Password again" autocomplete="new-password"></div>
+    <label class="check"><input type="checkbox" id="acctstay" checked> Stay signed in</label>
+    <p class="err" id="accterr" aria-live="polite"></p>
+    <div class="row"><button type="submit" class="mbtn primary small" id="acctgo">Sign in</button><button type="button" class="mbtn small" id="acctclose">Cancel</button></div>
   </form>
 </div>
 <div id="announce" class="hud" hidden></div>
@@ -829,6 +842,7 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 $('view').appendChild(renderer.domElement);
 const scene = new THREE.Scene();
+if (/[?&](stats|debug)\b/.test(location.search)) window.__PW = { scene, renderer }; // the performance overlay's companion: the scene for measuring from the console
 // The scene never moves. In three r160 a scene that updates its own matrix forces EVERY descendant to recompute its world
 // matrix every frame (updateMatrixWorld passes `force` down, and `matrixWorldAutoUpdate = false` is ignored once it is
 // set): ~17,000 matrix products a frame. Without it, subtrees marked static (chunks, street furniture, hidden people) are
@@ -9534,8 +9548,7 @@ function updateHud(dt) {
   hudT -= dt; if (hudT > 0) return; hudT = 0.4;
   if (player.inCar) $('delev').textContent = `Elev ${Math.round(realElev(player.inCar.pos.y) * 3.281).toLocaleString('en-US')} ft`;
   const hh = Math.floor(hour), mn = Math.floor((hour - hh) * 60);
-  $('clock').textContent = `${clock.label()} · ${(hh % 12) || 12}:${String(mn).padStart(2, '0')} ${hh < 12 ? 'AM' : 'PM'} · ${WEATHERS[weather.key].name}`;
-  $('rep').textContent = repLabel();
+  { const t = `${clock.label()} · ${(hh % 12) || 12}:${String(mn).padStart(2, '0')} ${hh < 12 ? 'AM' : 'PM'} · ${WEATHERS[weather.key].name}`, r = repLabel(); if (hudFx.clock !== t) { hudFx.clock = t; $('clock').textContent = t; } if (hudFx.rep !== r) { hudFx.rep = r; $('rep').textContent = r; } } // only when it changes: a text change re-lays out the HUD
   const f = focusPos(), s = streetAt(f.x, f.z);
   if (s && s !== lastStreet) { lastStreet = s; $('streetname').textContent = s; }
   const rg = updateRegion(f.x, f.z, 0.4, !running || player.dead); $('areaname').textContent = `${rg.name} · ${sectorAt(f.x, f.z)}`;
@@ -9554,8 +9567,28 @@ const govern = makeGovernor(GFX, scaleStep, P => {
   const sz = P.shadows || 512; if (sun.castShadow && sun.shadow.mapSize.x > sz) { sun.shadow.mapSize.set(sz, sz); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } } // (turning shadows off would rebuild every shader)
   updateChunkVisibility(focusPos().x, focusPos().z);
 }, label => notify(`Graphics set to <b>${label}</b> to keep the game smooth on this computer. You can change it in Settings.`, '', 5000));
+// The frame cap: the game draws at most FPS_CAP frames a second (Settings; 60 unless changed), and 30 while the window
+// isn't the one in use. Without it a 120 or 144 Hz screen drew 120-144 frames a second: twice the work of 60 for
+// little to see. The dynamic resolution and the preset governor aim at the same rate, so a cap never reads as slow.
+const FPS_KEY = 'pw-auto-online-fps';
+let FPS_CAP = (() => { try { const v = localStorage.getItem(FPS_KEY); return v == null || isNaN(+v) ? 60 : +v; } catch (e) { return 60; } })(), FPS_BG = !document.hasFocus(), CAP_MS = 0;
+// the cap draws every Nth refresh of the screen, never an uneven mix: frames a fixed distance apart look smooth where
+// skipping by the clock judders (a 90 Hz screen at a 60 cap would show 1-2-1-2 refreshes). N is the screen's refresh
+// rate over the cap, rounded down: 60 at 120 Hz, 72 at 144 Hz, 90 at 90 Hz (no skipping beats an uneven 60).
+let rafDt = 1000 / 60, rafLast = 0, rafN = 0;
+function capSkip(now) {
+  if (rafLast) { const d = now - rafLast; if (d > 2 && d < 40) rafDt += (d - rafDt) * 0.05; } rafLast = now; /* the refresh interval, smoothed */
+  if (!CAP_MS) return false;
+  const every = Math.max(1, Math.floor(CAP_MS / rafDt + 0.15));
+  if (++rafN < every) return true; rafN = 0; return false;
+}
+function applyFps() { const c = FPS_BG ? Math.min(FPS_CAP || 30, 30) : FPS_CAP; CAP_MS = c ? 1000 / c : 0; GFX.fps = c || 60; scaleStep.retarget(); }
+function setFpsCap(n) { FPS_CAP = n; try { localStorage.setItem(FPS_KEY, String(n)); } catch (e) { } applyFps(); }
+addEventListener('blur', () => { FPS_BG = true; applyFps(); }); addEventListener('focus', () => { FPS_BG = false; applyFps(); });
+applyFps();
 function frame(now) {
-  requestAnimationFrame(frame); PROF.gap(now); PROF.start(); PERF.frameStart(); const fT0 = performance.now(); STREAM_MS = 0;
+  requestAnimationFrame(frame); if (capSkip(now)) return; // the cap: skip this refresh (the time carries into the next frame's step)
+  PROF.gap(now); PROF.start(); PERF.frameStart(); const fT0 = performance.now(); STREAM_MS = 0;
   const raw = (now - last) / 1000, rdt = Math.max(0, Math.min(0.05, raw)); last = now; // rAF time can be a hair behind performance.now() on the first frame: a negative step blew up the suspension
   tick(rdt);
   { // music: the theme on the main menu and the pause screen, the exploring songs on foot when nothing else is playing
@@ -10068,6 +10101,7 @@ SHELL.initShell({
   closet: { money: () => save.money, spend: n => { if (save.money < n) return false; save.money -= n; persist(); sfx.cash && sfx.cash(); return true; }, // the wardrobe (src/wardrobe.js)
     ach: id => !!(save.ach && save.ach[id]), level: () => (PROG.me && PROG.me.lvl) || 0, wardrobe: () => save.wardrobe || (save.wardrobe = { owned: {}, look: '' }), persist },
   voices: () => voices, setVoices: on => { voices = on; persist(); },
+  fps: () => FPS_CAP, setFps: n => setFpsCap(n), notify,
   look: () => POST.level, setLook: n => { POST.setLevel(n); try { localStorage.setItem(POST_KEY, String(n)); } catch (e) { } },
   sens: () => SENS, setSens: v => { SENS = v; try { localStorage.setItem(INPUT_KEY, JSON.stringify({ sens: v })); } catch (e) { } },
   sky: () => ({ ...SKY }), setSky: p => { Object.assign(SKY, p); saveSky(); }, weathers: () => WEATHER_ORDER.map(k => [k, WEATHERS[k].name]),

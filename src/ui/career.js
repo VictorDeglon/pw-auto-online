@@ -1,6 +1,6 @@
 // Career: the competitive side of the menus and HUD.
 //   Career screen    level, XP, title, lifetime stats, today's three challenges, the three skill trees, leaderboards,
-//                    and the account (guest -> username + password, sign in, sign out)
+//                    and the account (create one, sign in, sign out: the dialog is src/ui/account.js)
 //   Play online      a leaderboard next to the servers
 //   HUD              level and XP under your reputation; online, your kills, deaths and streak this session
 //   toasts           level-ups, finished challenges, streak and bounty announcements
@@ -11,6 +11,7 @@ import { PROG, refresh, buySkill, resetSkills, onProgress, retryClaims } from '.
 import * as CLOUD from '../online/cloud.js';
 import { renderGang } from './gangpanel.js';
 import { shownName, shownLine, onShownChange } from '../online/shown.js';
+import { initAccount, openAccount } from './account.js';
 
 
 const $ = id => document.getElementById(id);
@@ -25,9 +26,11 @@ let H = null, board = 'kd', screenOpen = false;
 
 export async function initCareer(hooks) {
   H = hooks;
-  $('acctclose').onclick = closeAccount;
-  $('acctbox').addEventListener('keydown', e => { e.stopPropagation(); if (e.code === 'Escape') closeAccount(); });
-  $('acctform').addEventListener('submit', submitAccount);
+  initAccount({
+    notify: (...a) => H.notify(...a),
+    afterCreate: async () => { await CLOUD.push(true).catch(() => { }); await refresh(); renderCareer(); renderHud(); }, // this browser's progress is the new account's
+    afterSignIn: async () => { if (!(await CLOUD.afterSignIn())) { await refresh(); renderCareer(); } renderHud(); }, // the account's save replaces this browser's
+  });
   onProgress((P, ev) => { renderHud(); if (screenOpen) renderCareer(); for (const e of ev || []) toast(e); updateSub(); });
   onNet('stats', renderHud); setInterval(renderHud, 2000); // the session line follows joins and leaves
   onNet('announce', a => banner(shownLine(a.m))); // names in it as this player sees them
@@ -89,8 +92,8 @@ function renderCareer() {
   if (!m) { box.innerHTML = `<p class="fine">${esc(PROG.err ? 'Can\'t reach the game server: ' + PROG.err : 'Loading your career…')}</p>`; return; }
   const pct = m.need ? Math.min(100, m.xp / m.need * 100) : 100, hours = m.mins >= 60 ? (m.mins / 60).toFixed(1) + ' h' : m.mins + ' min';
   const acc = a.guest
-    ? `<p>Playing as <b>${esc(a.username)}</b>, a guest: your career is saved on this computer only.</p><div class="row"><button class="mbtn primary small" data-acct="register">Save my progress</button><button class="mbtn small" data-acct="signin">Sign in</button></div>`
-    : `<p>Signed in as <b>${esc(a.username)}</b>. Your career, save and settings follow you to any computer.</p><div class="row"><button class="mbtn small" data-acct="signout">Sign out</button></div>`;
+    ? `<p>Not signed in</p><div class="row"><button class="mbtn primary small" data-acct="create">Create account</button><button class="mbtn small" data-acct="signin">Sign in</button></div>`
+    : `<p>Signed in as <b>${esc(a.username)}</b></p><div class="row"><button class="mbtn small" data-acct="signout">Sign out</button></div>`;
   const daily = m.daily.map(d => `<div class="ch${d.done ? ' done' : ''}"><div><b>${esc(d.name)}</b><small>${esc(d.desc)}</small></div><span>${d.done ? 'Done' : `${d.prog} / ${d.goal}`} · ${d.xp} XP</span><div class="bar"><i style="width:${Math.min(100, d.prog / d.goal * 100)}%"></i></div></div>`).join('');
   // the trees as tabs; inside one, its rows top to bottom, each with what it takes to open (docs/skill-tree.md)
   const have = TREES.filter(([t]) => PROG.skills.some(x => x.tree === t)); if (!have.some(x => x[0] === skTab)) skTab = (have[0] || ['drive'])[0];
@@ -113,7 +116,7 @@ function renderCareer() {
     <div class="skillhead"><h3>Skills <small>${m.sp} point${m.sp === 1 ? '' : 's'} to spend</small></h3><button class="mbtn small" id="skreset"${m.respecToday ? ' disabled' : ''}>${m.respecToday ? 'Reset used today' : 'Reset skills (free, once a day)'}</button></div>
     <div class="trees2">${trees}</div>
     <p class="fine">Each level gives a skill point (two every tenth level). Rank n of a skill costs n points, and nobody can buy everything: pick a build. Rows open as you spend points in a tree; a tree\'s two capstones exclude each other. Skills work online and offline.</p>`;
-  for (const b of box.querySelectorAll('[data-acct]')) b.onclick = () => openAccount(b.dataset.acct);
+  for (const b of box.querySelectorAll('[data-acct]')) b.onclick = () => b.dataset.acct === 'signout' ? signOut() : openAccount(b.dataset.acct);
   for (const b of box.querySelectorAll('[data-sk]')) b.onclick = async () => { b.disabled = true; try { await buySkill(b.dataset.sk); if (H) H.skillsChanged && H.skillsChanged(); } catch (e) { H && H.notify(esc(e.message), 'red', 2500); } renderCareer(); };
   $('skreset').onclick = async () => { try { await resetSkills(); if (H) H.skillsChanged && H.skillsChanged(); } catch (e) { H && H.notify(esc(e.message), 'red', 2500); } renderCareer(); };
   for (const b of box.querySelectorAll('[data-skt]')) b.onclick = () => { skTab = b.dataset.skt; renderCareer(); };
@@ -157,36 +160,14 @@ export function renderOnlineBoard() {
   if (!PRO) { el.hidden = true; return; }
   el.hidden = false; el.innerHTML = '<h4>All-time K/D</h4><div id="lbonlinelist" class="lb"></div>';
   loadBoard($('lbonlinelist'), 'kd', 10);
-  const fine = $('onlinefine'); if (fine) fine.textContent = 'Your name is yours across the game. Only online play counts toward your level and the leaderboards: kills (players and NPCs), deaths, missions and achievements. Save your progress with a password in Career to play on other computers.';
+  const fine = $('onlinefine'); if (fine) fine.textContent = 'Online play counts toward your level and the leaderboards.';
 }
 export function boardRows(which) { return boardCache[which] ? boardCache[which].rows : null; }
 export async function fetchBoard(which, limit) { if (!PRO) return null; try { const r = await PRO.leaderboard(which, limit); r.at = Date.now(); boardCache[which] = r; return r; } catch (e) { return boardCache[which] || null; } }
 
-// ---------------------------------------------------------------- account dialog
-let mode = 'register';
-function openAccount(m) {
-  if (m === 'signout') { signOut(); return; }
-  mode = m; const reg = m === 'register';
-  $('accttitle').textContent = reg ? 'Save your progress' : 'Sign in';
-  $('accthint').textContent = reg ? 'Pick your name and a password. Then sign in with them on any computer to pick up where you left off.' : 'Sign in with the name and password you saved your progress with. This computer then plays as that account.';
-  $('acctname').value = reg ? (ACCOUNT.info().username || '') : ''; $('acctpass').value = ''; $('accterr').textContent = '';
-  $('acctgo').textContent = reg ? 'Save progress' : 'Sign in';
-  $('acctbox').hidden = false; (reg && $('acctname').value ? $('acctpass') : $('acctname')).focus();
-}
-function closeAccount() { $('acctbox').hidden = true; }
-async function submitAccount(e) {
-  e.preventDefault();
-  const name = $('acctname').value.trim(), pass = $('acctpass').value;
-  $('acctgo').disabled = true; $('accterr').textContent = mode === 'register' ? 'Saving…' : 'Signing in…';
-  try {
-    if (mode === 'register') { await ACCOUNT.register(name, pass); await CLOUD.push(true); closeAccount(); H && H.notify(`Saved. Sign in as <b>${esc(name)}</b> on any computer.`, 'green', 4000); }
-    else { await ACCOUNT.signIn(name, pass); closeAccount(); H && H.notify(`Signed in as <b>${esc(name)}</b>. Loading your save…`, 'green', 3000); if (!(await CLOUD.afterSignIn())) { await refresh(); renderCareer(); } return; }
-    await refresh(); renderCareer();
-  } catch (err) { $('accterr').textContent = err.message || String(err); }
-  finally { $('acctgo').disabled = false; }
-}
+// ---------------------------------------------------------------- account
 async function signOut() {
-  if (!confirm('Sign out? This computer goes back to a new guest. Your career stays on your account.')) return;
+  if (!confirm('Sign out?')) return;
   await CLOUD.push(true).catch(() => { });
   await ACCOUNT.signOut(); await refresh(); renderCareer(); renderHud();
 }

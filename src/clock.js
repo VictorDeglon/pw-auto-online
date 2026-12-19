@@ -32,6 +32,10 @@ export const clock = {
   get seasonKey() { const y = +this.date.slice(0, 4), m = this.month; return `${m === 12 ? y + 1 : y}-${this.season}`; },
   get isSchoolDay() { const w = this.weekday, m = this.month; return w > 0 && w < 6 && m !== 7 && !(m === 6 && +this.date.slice(8) > 12) && !(m === 8 && +this.date.slice(8) < 15); },
   label() {
+    if (this._lbl && this._lbl[0] === this.date) return this._lbl[1]; // a new date formatter every call was a measurable slice of the HUD
+    const v = this._label(); this._lbl = [this.date, v]; return v;
+  },
+  _label() {
     const d = new Date(toMs(this.date));
     return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
   },
