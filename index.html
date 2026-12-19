@@ -97,7 +97,7 @@ html,body{height:100%;margin:0;overflow:hidden;background:var(--night);color:var
 #minimap{width:210px;height:210px;border-radius:50%;border:3px solid rgb(var(--night-rgb) / .7);box-shadow:0 0 0 2px rgb(var(--bone-rgb) / .12);display:block}
 #bars{display:flex;gap:4px;margin-top:8px}
 #hp{height:9px;flex:1;background:rgb(var(--night-rgb) / .6);border:1px solid rgb(var(--night-rgb) / .8)}
-#hpf{height:100%;width:100%;background:var(--cash);transition:width .2s}
+#hpf{height:100%;width:100%;background:var(--cash);transform-origin:left;transition:transform .2s var(--ease)}
 #street{right:20px;bottom:calc(22px + env(safe-area-inset-bottom,0px));text-align:right}
 /* corner blocks scale down together on smaller windows (--hs, set from the window size), so the right column, the
    radio and street at the bottom right, the notes and the minimap never run into each other; the job, waypoint and
@@ -147,7 +147,7 @@ body.scoped #cross{opacity:.5}
 .mdelta{font:400 24px/1 var(--display);letter-spacing:.02em;font-variant-numeric:tabular-nums;animation:mfly 1.4s var(--ease) forwards;color:var(--cash)} .mdelta.neg{color:var(--blood)}
 @keyframes mfly{0%{opacity:0;transform:translateY(-4px)}12%{opacity:1;transform:none}70%{opacity:1}100%{opacity:0}}
 #stars span.flare{animation:sflare var(--t-open) var(--ease)} @keyframes sflare{from{opacity:0;transform:scale(1.3)}}
-#hp{position:relative;overflow:hidden} #hplag{position:absolute;inset:0 auto 0 0;background:var(--bone);transition:width .45s .35s ease-in;width:100%} #hpf{position:relative}
+#hp{position:relative;overflow:hidden} #hplag{position:absolute;inset:0;background:var(--bone);transform-origin:left;transition:transform .45s .35s ease-in} #hpf{position:relative}
 #hp.hurt{animation:hurt 320ms var(--ease)} @keyframes hurt{30%{background:rgb(var(--blood-rgb) / .7)}}
 .note{animation:noteIn var(--t-open) var(--ease)} .note.out{animation:noteOut var(--t-close) ease-in forwards}
 @keyframes noteIn{from{transform:translateY(-6px);opacity:0}} @keyframes noteOut{to{opacity:0}}
@@ -400,7 +400,7 @@ button.mini{align-self:flex-start;font:700 12px/1 var(--ui);letter-spacing:.08em
 <div id="scope" class="hud" hidden></div>
 <div id="feed" class="hud"></div>
 <div id="topright" class="hud" hidden>
-  <div id="clock">10:00 · Clear</div>
+  <div id="clock">10:00 AM</div>
   <div id="money">$0</div>
   <div id="weapon">PISTOL 84</div>
   <div id="stars"><span></span><span></span><span></span><span></span><span></span></div>
@@ -415,14 +415,14 @@ button.mini{align-self:flex-start;font:700 12px/1 var(--ui);letter-spacing:.08em
   <canvas id="minimap" width="210" height="210"></canvas>
   <div id="bars"><div id="hp"><div id="hplag"></div><div id="hpf"></div></div></div>
 </div>
-<div id="helpline" class="hud" hidden><kbd>F</kbd> car · <kbd>E</kbd> talk / use · <kbd>Tab</kbd> weapons · <kbd>Q</kbd> radio (in car) · <kbd>J</kbd> courier job · <kbd>M</kbd> map · <kbd>H</kbd> horn · <kbd>K</kbd> fast travel · <kbd>N</kbd> call your car · <kbd>wheel</kbd> weapons · <kbd>G</kbd> detonate · <kbd>Y</kbd> weather · <kbd>T</kbd> +1 hour · <kbd>P</kbd> pause</div>
+<div id="helpline" class="hud" hidden><kbd>F</kbd> car · <kbd>E</kbd> use · <kbd>Tab</kbd> weapons · <kbd>M</kbd> map · <kbd>K</kbd> travel · <kbd>P</kbd> pause</div>
 <div id="street" class="hud" hidden><div id="radio" hidden></div><div id="dash" hidden><span id="dmph">0</span><small>mph</small><em id="delev"></em></div><div id="place"><b id="streetname">Poway Road</b><i id="areaname">Poway</i></div></div>
 <div id="big" class="hud" hidden><h1 id="bigt"></h1><p id="bigs"></p></div>
 <div id="subs" class="hud" hidden></div>
 <div id="objective" class="hud" hidden></div>
 <div id="prompt" class="hud" hidden></div>
 
-<div id="bigmap"><canvas id="bigmapc"></canvas><div id="maphere"></div><div class="legend"><b>Poway</b>Scroll to zoom · drag to pan · click to set a waypoint (click a label to go there) · right-click to clear</div><button class="mbtn small" id="mapclose">Close <kbd>M</kbd></button></div>
+<div id="bigmap"><canvas id="bigmapc"></canvas><div id="maphere"></div><div class="legend"><b>Poway</b></div><button class="mbtn small" id="mapclose">Close <kbd>M</kbd></button></div>
 
 <!-- boot: the loading screen while Poway is built -->
 <div id="boot">
@@ -449,8 +449,8 @@ button.mini{align-self:flex-start;font:700 12px/1 var(--ui);letter-spacing:.08em
     <div class="mark" role="img" aria-label="Poway Automobile Online"><span class="mark-script">Poway</span><span class="mark-sub">Automobile Online</span></div>
     <nav class="mnav" id="mnav">
       <div class="mgroup" role="group" aria-label="Play">
-        <button class="mbtn primary" data-go="online">Play online <small id="onlinesub">Pick a server</small></button>
-        <button class="mbtn" id="play" disabled>Free roam <small>Offline · missions, jobs, story</small></button>
+        <button class="mbtn primary" data-go="online">Play online <small id="onlinesub"></small></button>
+        <button class="mbtn" id="play" disabled>Free roam</button>
       </div>
       <div class="mgroup" role="group" aria-label="You">
         <button class="mbtn" data-go="career">Career <small id="careersub">Levels, skills, leaderboards</small></button>
@@ -458,9 +458,9 @@ button.mini{align-self:flex-start;font:700 12px/1 var(--ui);letter-spacing:.08em
         <button class="mbtn" data-go="achievements">Achievements <small id="achsub">0 / 30</small></button>
       </div>
       <div class="mgroup" role="group" aria-label="Game">
-        <button class="mbtn" data-go="settings">Settings <small id="gfxsub">Graphics</small></button>
+        <button class="mbtn" data-go="settings">Settings <small id="gfxsub"></small></button>
         <button class="mbtn" data-go="controls">Controls</button>
-        <button class="mbtn" data-go="credits">Credits <small>Every model and who made it</small></button>
+        <button class="mbtn" data-go="credits">Credits</button>
       </div>
     </nav>
   </div>
@@ -472,23 +472,23 @@ button.mini{align-self:flex-start;font:700 12px/1 var(--ui);letter-spacing:.08em
   </section>
 
   <section class="screen" id="scr-career" hidden>
-    <header><h2>Career</h2><p>Level up online and off, spend skill points, beat today's challenges, climb the leaderboards.</p></header>
+    <header><h2>Career</h2></header>
     <div id="careerbody"></div>
     <div id="careergang" style="margin-top:16px"></div>
   </section>
 
   <section class="screen" id="scr-character" hidden>
-    <header><h2>Character</h2><p>Who you play as and what you wear. Other players see this look online. Drag to turn them round.</p></header>
+    <header><h2>Character</h2></header>
     <div class="charwrap">
       <div class="charview"><canvas id="charcv" width="360" height="460"></canvas><div class="charname" id="charname"></div><div class="charrole" id="charrole"></div><button class="mbtn primary small" id="wearbtn">Wear this</button><div class="charcash">Cash <b id="charcash"></b></div></div>
       <div class="charlist">
         <div class="tabs" id="chartabs"><button data-t="person" class="on">Person</button><button data-t="hat">Hats</button><button data-t="glasses">Glasses</button><button data-t="neck">Neck</button><button data-t="back">Back</button><button data-t="body">Body</button></div>
         <div class="cpane" id="cpane-person">
-        <div class="chartools"><input id="charq" type="search" placeholder="Search names or jobs" autocomplete="off"><div class="seg" id="charsex"><button data-s="" class="on">All</button><button data-s="m">Men</button><button data-s="f">Women</button></div></div>
+        <div class="chartools"><input id="charq" type="search" placeholder="Search" autocomplete="off"><div class="seg" id="charsex"><button data-s="" class="on">All</button><button data-s="m">Men</button><button data-s="f">Women</button></div></div>
         <div class="chips" id="charcat"></div>
         <div class="charitems" id="charitems"></div>
         </div>
-        <div class="cpane" id="cpane-wear" hidden><div class="charitems" id="wearitems"></div><div class="swatches" id="swatches"></div><p class="fine">Things to buy are paid from your cash. The rest come with an achievement or, online, your career level.</p></div>
+        <div class="cpane" id="cpane-wear" hidden><div class="charitems" id="wearitems"></div><div class="swatches" id="swatches"></div></div>
         <div class="cpane" id="cpane-body" hidden>
           <label class="slide">Height <input type="range" id="charh" min="0" max="6" step="1"> <b id="charhv"></b></label>
           <label class="slide">Build <input type="range" id="charb" min="0" max="5" step="1"> <b id="charbv"></b></label>
@@ -498,7 +498,7 @@ button.mini{align-self:flex-start;font:700 12px/1 var(--ui);letter-spacing:.08em
   </section>
 
   <section class="screen" id="scr-achievements" hidden>
-    <header><h2>Achievements</h2><p id="achnote">Earned in free roam and online. Saved on this computer.</p></header>
+    <header><h2>Achievements</h2></header>
     <div class="achgrid" id="achgrid"></div>
   </section>
 
@@ -507,15 +507,15 @@ button.mini{align-self:flex-start;font:700 12px/1 var(--ui);letter-spacing:.08em
     <div class="group"><h4 class="cap">Graphics</h4>
       <div class="presets" id="presets"></div>
       <div class="seglist">
-        <label class="check tile"><span>Dynamic resolution<small>Lowers the render scale when the frame rate drops.</small></span><input type="checkbox" id="dynres"></label>
-        <div class="row look tile"><span>Look<small>Realistic: bloom, eye adaptation and a film tone curve. Stylized is the half-cartoon look with ink outlines. Off is fastest.</small></span><div class="seg" id="lookseg"><button data-l="3">Realistic</button><button data-l="2">Stylized</button><button data-l="1">Clean</button><button data-l="0">Off</button></div></div>
+        <label class="check tile"><span>Dynamic resolution</span><input type="checkbox" id="dynres"></label>
+        <div class="row look tile"><span>Look</span><div class="seg" id="lookseg"><button data-l="3">Realistic</button><button data-l="2">Stylized</button><button data-l="1">Clean</button><button data-l="0">Off</button></div></div>
       </div>
-      <div class="row"><button class="mbtn primary small" id="gfxapply" hidden>Apply and reload</button></div>
+      <div class="row"><button class="mbtn primary small" id="gfxapply" hidden>Apply</button></div>
     </div>
-    <div class="group"><h4 class="cap">Sound and chat</h4>
+    <div class="group"><h4 class="cap">Sound</h4>
       <div class="seglist">
-        <label class="check tile"><span>Character voices</span><input type="checkbox" id="voiceson"></label>
-        <label class="check tile"><span>Hide bad words and rude names<small>Online: swear words in chat show as ****, and a player with a rude name shows up under a made-up first name. Off shows what they typed.</small></span><input type="checkbox" id="cleanchat"></label>
+        <label class="check tile"><span>Voices</span><input type="checkbox" id="voiceson"></label>
+        <label class="check tile"><span>Clean chat</span><input type="checkbox" id="cleanchat"></label>
       </div>
     </div>
     <div class="group"><h4 class="cap">Mouse</h4>
@@ -525,33 +525,34 @@ button.mini{align-self:flex-start;font:700 12px/1 var(--ui);letter-spacing:.08em
     </div>
     <div class="group"><h4 class="cap">Time and weather</h4>
       <div class="seglist">
-        <label class="check tile"><span>Lock my time and weather<small>On your screen only. Online, everyone else keeps the server's shared time and weather.</small></span><input type="checkbox" id="skylock"></label>
-        <label class="check tile"><span>Freeze the weather<small>Keep today's weather (pick it below) while the day goes on; off, the weather cycles: clear, cloudy, fog, rain, storms.</small></span><input type="checkbox" id="wxfreeze"></label>
+        <label class="check tile"><span>Lock time and weather</span><input type="checkbox" id="skylock"></label>
+        <label class="check tile"><span>Freeze weather</span><input type="checkbox" id="wxfreeze"></label>
         <div class="skyset" id="skyset">
           <label class="range tile"><span>Time</span><input type="range" id="skyhour" min="0" max="23.75" step="0.25"><output id="skyhourv"></output></label>
           <div class="row look tile"><span>Weather</span><div class="seg wrap" id="skywx"></div></div>
         </div>
       </div>
     </div>
-    <div class="group newgame"><h4 class="cap">Offline progress</h4>
+    <div class="group newgame"><h4 class="cap">Progress</h4>
       <div class="seglist">
-        <div class="tile"><span>Start a new game<small>Resets your money, story progress and stats on this computer. Settings stay.</small></span><button class="mbtn small" id="newgame" hidden>Reset</button></div>
+        <div class="tile"><span>New game<small>Clears money, story and stats here.</small></span><button class="mbtn small" id="newgame" hidden>Reset</button></div>
       </div>
     </div>
   </section>
 
   <section class="screen" id="scr-credits" hidden>
-    <header><h2>Credits</h2><p>The places, models, textures and music in the game, and the people who made them.</p></header>
+    <header><h2>Credits</h2></header>
     <div class="credits" id="creditlist"></div>
   </section>
 
   <section class="screen" id="scr-controls" hidden>
-    <header><h2>Controls</h2><p>Keyboard and mouse. A gamepad works the menus: the D-pad or stick moves, A chooses, B goes back, LB and RB switch tabs, Start pauses.</p></header>
+    <header><h2>Controls</h2></header>
     <div class="keygroups">
-      <div class="group"><h4 class="cap">On foot</h4><div class="seglist"><div class="tile krow"><span>Move / drive</span><kbd>W A S D</kbd></div><div class="tile krow"><span>Look</span><kbd>Mouse</kbd></div><div class="tile krow"><span>Sprint</span><kbd>Shift</kbd></div><div class="tile krow"><span>Jump / handbrake / glide</span><kbd>Space</kbd></div><div class="tile krow"><span>Crouch (sprint + C slides)</span><kbd>C</kbd></div><div class="tile krow"><span>Dodge roll</span><kbd>X</kbd></div><div class="tile krow"><span>Emote wheel (faces whoever's nearest)</span><kbd>U</kbd></div></div></div>
-      <div class="group"><h4 class="cap">Fighting</h4><div class="seglist"><div class="tile krow"><span>Punch / shoot</span><kbd>Click</kbd></div><div class="tile krow"><span>Aim</span><kbd>Right click</kbd></div><div class="tile krow"><span>Aim lock (no right click needed)</span><kbd>Q</kbd></div><div class="tile krow"><span>Scope zoom while aiming</span><kbd>Z</kbd></div><div class="tile krow"><span>Weapons (buy more at the dealers)</span><kbd>1–0, wheel</kbd></div><div class="tile krow"><span>Weapon wheel: hold and point, or tap it to keep it open (touchpad), or scroll</span><kbd>Tab</kbd></div><div class="tile krow"><span>Detonate sticky bombs</span><kbd>G</kbd></div></div></div>
-      <div class="group"><h4 class="cap">Vehicles</h4><div class="seglist"><div class="tile krow"><span>Enter, exit, carjack · online: ride with another player</span><kbd>F</kbd></div><div class="tile krow"><span>Planes, boats and the helicopter too</span><kbd>F</kbd></div><div class="tile krow"><span>Car jump (upgrade)</span><kbd>X</kbd></div><div class="tile krow"><span>Call your car</span><kbd>N</kbd></div><div class="tile krow"><span>Radio wheel in a car: hold, or tap to keep it open</span><kbd>Q</kbd></div><div class="tile krow"><span>Next radio station</span><kbd>R</kbd></div></div></div>
-      <div class="group"><h4 class="cap">Town and menus</h4><div class="seglist"><div class="tile krow"><span>Talk, use</span><kbd>E</kbd></div><div class="tile krow"><span>Map + waypoint</span><kbd>M</kbd></div><div class="tile krow"><span>Fast travel</span><kbd>K</kbd></div><div class="tile krow"><span>Build mode (construction)</span><kbd>B</kbd></div><div class="tile krow"><span>Courier job (offline)</span><kbd>J</kbd></div><div class="tile krow"><span>Weather / skip an hour (offline)</span><kbd>Y / T</kbd></div><div class="tile krow"><span>Chat</span><kbd>Enter</kbd></div><div class="tile krow"><span>Hold: players (online)</span><kbd>L</kbd></div><div class="tile krow"><span>Voices on/off</span><kbd>V</kbd></div><div class="tile krow"><span>Pause</span><kbd>Esc</kbd></div></div></div>
+      <div class="group"><h4 class="cap">On foot</h4><div class="seglist"><div class="tile krow"><span>Move</span><kbd>W A S D</kbd></div><div class="tile krow"><span>Look</span><kbd>Mouse</kbd></div><div class="tile krow"><span>Sprint</span><kbd>Shift</kbd></div><div class="tile krow"><span>Jump · glide</span><kbd>Space</kbd></div><div class="tile krow"><span>Crouch · slide</span><kbd>C</kbd></div><div class="tile krow"><span>Roll</span><kbd>X</kbd></div><div class="tile krow"><span>Emotes</span><kbd>U</kbd></div></div></div>
+      <div class="group"><h4 class="cap">Fighting</h4><div class="seglist"><div class="tile krow"><span>Attack</span><kbd>Click</kbd></div><div class="tile krow"><span>Aim</span><kbd>Right click</kbd></div><div class="tile krow"><span>Aim lock</span><kbd>Q</kbd></div><div class="tile krow"><span>Zoom</span><kbd>Z</kbd></div><div class="tile krow"><span>Weapons</span><kbd>1–0</kbd></div><div class="tile krow"><span>Weapon wheel</span><kbd>Tab</kbd></div><div class="tile krow"><span>Detonate</span><kbd>G</kbd></div></div></div>
+      <div class="group"><h4 class="cap">Vehicles</h4><div class="seglist"><div class="tile krow"><span>Get in · out</span><kbd>F</kbd></div><div class="tile krow"><span>Car jump</span><kbd>X</kbd></div><div class="tile krow"><span>Call your car</span><kbd>N</kbd></div><div class="tile krow"><span>Radio wheel</span><kbd>Q</kbd></div><div class="tile krow"><span>Next station</span><kbd>R</kbd></div></div></div>
+      <div class="group"><h4 class="cap">Town</h4><div class="seglist"><div class="tile krow"><span>Talk · use</span><kbd>E</kbd></div><div class="tile krow"><span>Map</span><kbd>M</kbd></div><div class="tile krow"><span>Fast travel</span><kbd>K</kbd></div><div class="tile krow"><span>Build</span><kbd>B</kbd></div><div class="tile krow"><span>Courier job</span><kbd>J</kbd></div><div class="tile krow"><span>Weather · hour</span><kbd>Y / T</kbd></div><div class="tile krow"><span>Chat</span><kbd>Enter</kbd></div><div class="tile krow"><span>Players</span><kbd>L</kbd></div><div class="tile krow"><span>Voices</span><kbd>V</kbd></div><div class="tile krow"><span>Pause</span><kbd>Esc</kbd></div></div></div>
+      <div class="group"><h4 class="cap">Gamepad in menus</h4><div class="seglist"><div class="tile krow"><span>Move</span><kbd>D-pad</kbd></div><div class="tile krow"><span>Choose</span><kbd>A</kbd></div><div class="tile krow"><span>Back</span><kbd>B</kbd></div><div class="tile krow"><span>Tabs</span><kbd>LB · RB</kbd></div><div class="tile krow"><span>Pause</span><kbd>Start</kbd></div></div></div>
     </div>
   </section>
 </div>
@@ -592,8 +593,9 @@ button.mini{align-self:flex-start;font:700 12px/1 var(--ui);letter-spacing:.08em
     <button class="mbtn small" id="pchar">Character</button>
     <button class="mbtn small" id="pset">Settings</button>
     <button class="mbtn small" id="pleave">Main menu</button>
-    <button class="mbtn small" id="abandon" hidden>Abandon mission</button>
+    <button class="mbtn small" id="abandon" hidden>Abandon</button>
   </div>
+  <div class="seg" id="jtabs" role="tablist"><button data-j="story" class="on">Story</button><button data-j="people">People</button><button data-j="crime">Crime</button><button data-j="help">Help</button></div>
   <div id="journal" class="journal"></div>
 </div></div>
 
@@ -688,6 +690,8 @@ import { createPost } from './src/post.js';
 import { col } from './src/ui/palette.js';
 import { svg as icon } from './src/ui/icons.js';
 import { initPad } from './src/ui/pad.js';
+import * as MOTION from './src/ui/motion.js';
+import { initMapFilter, catShown, LM_CAT } from './src/ui/mapfilter.js';
 import { createAtmosphere } from './src/atmos.js';
 import { createSkyEnv } from './src/skyenv.js';
 import { createCascades, FAR_LAYER } from './src/cascades.js';
@@ -4928,8 +4932,9 @@ function speak(text, x, z, pitch = 1) {
 
 // ============================================================ HUD helpers
 function notify(text, cls = '', dur = 4500) {
-  const d = document.createElement('div'); d.className = 'note ' + cls; d.innerHTML = text; $('feed').appendChild(d);
-  setTimeout(() => { d.classList.add('out'); setTimeout(() => d.remove(), 320); }, dur); while ($('feed').children.length > 5) $('feed').firstChild.remove();
+  const feed = $('feed'), d = document.createElement('div'); d.className = 'note ' + cls; d.innerHTML = text; feed.appendChild(d);
+  const drop = n => { if (n.isConnected) MOTION.flip(feed, () => n.remove()); }; // the notes under it glide up instead of jumping
+  setTimeout(() => { d.classList.add('out'); setTimeout(() => drop(d), 150); }, dur); while (feed.children.length > 5) drop(feed.firstChild);
 }
 let bigTimer = 0;
 function big(title, sub, cls, dur = 3.5) { $('bigt').textContent = title; $('bigs').textContent = sub || ''; $('big').className = 'hud ' + cls; $('big').hidden = false; bigTimer = dur; }
@@ -6833,10 +6838,13 @@ function closeMenus(keep) {
   if (keep !== 'wheel' && typeof WHEEL !== 'undefined' && WHEEL.open) WHEEL.cancel();
   if (keep !== 'social' && SOCIAL.isOpen) $('social-modal').hidden = true; // a chat with a local (src/social.js)
 }
+let JTAB = 'story'; // the pause journal shows one tab at a time
+function jtab(k = JTAB) { JTAB = k; for (const b of $('jtabs').children) b.classList.toggle('on', b.dataset.j === k); for (const x of $('journal').children) x.hidden = x.dataset.j !== k; $('journal').scrollTop = 0; }
+$('jtabs').addEventListener('click', e => { const b = e.target.closest('button[data-j]'); if (b) jtab(b.dataset.j); });
 function setPaused(p) {
   if (p) closeMenus();
   paused = p; $('pause').classList.toggle('show', p);
-  if (p) { keys.clear(); mouseDown = rightDown = false; if (document.pointerLockElement) document.exitPointerLock(); if (engine) engine.g.gain.value = 0; $('journal').innerHTML = storyJournal(); $('abandon').hidden = !storyBusy(); persist(); }
+  if (p) { keys.clear(); mouseDown = rightDown = false; if (document.pointerLockElement) document.exitPointerLock(); if (engine) engine.g.gain.value = 0; $('journal').innerHTML = storyJournal(); jtab(); $('abandon').hidden = !storyBusy(); persist(); }
   if (p && AC) AC.suspend(); if (!p && AC) AC.resume();
   if (radio.el && !STATIONS[radio.st].proc) { if (p) radio.el.pause(); else if (player.inCar && radio.on) radio.el.play().catch(() => { }); }
   if (!p) lockPointer(); // every way out of the pause menu (button, P, Esc) re-captures the mouse
@@ -9227,7 +9235,7 @@ function mapMarks(big) {
         if (mapView.mpp > 14 && !(MAJOR_LM.has(p.type) || p.type === 'mall' || p.area > 250000 || /High School|Community Park|Old Poway/.test(p.name))) continue;
         if (mapView.mpp > 8.5 && ['shop', 'restaurant', 'fast_food', 'cafe'].includes(p.type)) continue;
       }
-      out.push({ kind: 'icon', pri: 4, x: p.x, z: p.z, glyph: p.type, color: LM_COLOR[p.type] || 'bone', label: p.name, group: 'lm:' + p.type, plural: LM_PLURAL[p.type] });
+      out.push({ kind: 'icon', pri: 4, x: p.x, z: p.z, glyph: p.type, color: LM_COLOR[p.type] || 'bone', label: p.name, group: 'lm:' + p.type, plural: LM_PLURAL[p.type], cat: LM_CAT[p.type] || p.type });
     }
   } else { // cops, fights, the helicopter, an owner coming for their car; where you wake up
     for (const p of peds) { if (p.state === 'dead') continue; if (p.isCop) out.push({ kind: 'dot', pri: 4, x: p.pos.x, z: p.pos.z, color: 'siren' }); else if (p.state === 'fight' || p.state === 'call') out.push({ kind: 'dot', pri: 4, x: p.pos.x, z: p.pos.z, color: 'blood' }); else if (p.callT > 0 && p.witness) out.push({ kind: 'dot', pri: 4, x: p.pos.x, z: p.pos.z, color: 'flare' }); }
@@ -9238,12 +9246,12 @@ function mapMarks(big) {
   }
   // gun shops (only the nearest one waits at the minimap's edge), your garage
   let near = null, nd = Infinity; for (const S of DEALERS) { const d = hyp(S.x - f.x, S.z - f.z); if (d < nd) { nd = d; near = S; } }
-  for (const S of DEALERS) out.push({ kind: 'icon', pri: 3, x: S.x, z: S.z, glyph: 'gun', color: 'ember', label: S.name, group: 'shop', plural: 'gun shops', edge: !big && S === near });
-  out.push(...garageMarks(GARAGES[0] || GARAGE), ...GAMES.mapMarks()); // yours, the ones the story opens (src/world/garages.js), the crew garages (src/games)
-  for (const G of GARAGES.slice(1)) out.push({ kind: 'icon', pri: 3, x: G.x, z: G.z, glyph: 'garage', color: 'ember', label: G.name, group: 'garage', plural: 'garages' }); // out in the county
+  for (const S of DEALERS) out.push({ kind: 'icon', pri: 3, x: S.x, z: S.z, glyph: 'gun', color: 'ember', label: S.name, group: 'shop', plural: 'gun shops', edge: !big && S === near, cat: 'gun' });
+  for (const m of [...garageMarks(GARAGES[0] || GARAGE), ...GAMES.mapMarks()]) out.push({ ...m, cat: 'garage' }); // yours, the ones the story opens (src/world/garages.js), the crew garages (src/games)
+  for (const G of GARAGES.slice(1)) out.push({ kind: 'icon', pri: 3, x: G.x, z: G.z, glyph: 'garage', color: 'ember', label: G.name, group: 'garage', plural: 'garages', cat: 'garage' }); // out in the county
   // missions, the courier job, your waypoint
   for (const b of storyMapMarks()) {
-    if (b.letter) out.push({ kind: 'icon', pri: 2, x: b.x, z: b.z, glyph: b.letter, color: b.color, label: b.label, edge: b.edge, group: 'giver', plural: 'jobs' });
+    if (b.letter) out.push({ kind: 'icon', pri: 2, x: b.x, z: b.z, glyph: b.letter, color: b.color, label: b.label, edge: b.edge, group: 'giver', plural: 'jobs', cat: b.cat || 'jobs' });
     else if (b.size >= 6) out.push({ kind: 'icon', pri: 2, x: b.x, z: b.z, glyph: 'star', color: b.color, label: b.label, edge: b.edge });
     else out.push({ kind: 'dot', pri: 2, x: b.x, z: b.z, r: b.size, color: b.color, edge: b.edge });
   }
@@ -9251,7 +9259,14 @@ function mapMarks(big) {
   if (waypoint) out.push({ kind: 'pin', pri: 2, x: waypoint.x, z: waypoint.z, color: 'flare', label: (waypoint.name ? waypoint.name + ' · ' : '') + fmtDist(hyp(waypoint.x - f.x, waypoint.z - f.z)), nodist: true, edge: true });
   out.push(...MAPKIT.playerMarks(big)); // other players
   // missions, your job and your waypoint always show, and so do other players and the deputies (radar)
-  return out.filter(m => m.pri === 2 || m.always || m.kind === 'dot' || m.kind === 'player' || fogSeen(m.x, m.z));
+  return out.filter(m => (m.pri === 2 || m.always || m.kind === 'dot' || m.kind === 'player' || fogSeen(m.x, m.z)) && (!big || catShown(m.kind === 'player' ? 'players' : m.cat))); // the big map's sidebar filter
+}
+// the kinds of place the big map's filter lists: the ones that exist right now
+function mapCats() {
+  const c = new Set(['jobs', 'garage']); if (DEALERS.length) c.add('gun'); if (online) c.add('players');
+  for (const p of LANDMARKS) c.add(LM_CAT[p.type] || p.type);
+  if (storyMapMarks().some(b => b.cat === 'crime' && b.letter)) c.add('crime');
+  return c;
 }
 // The minimap's photo and streets, drawn north-up around where you are and reused while you stay near it: each frame
 // only turns and moves that picture. Redrawn when you've gone about half a map, the zoom changes, or new streets or
@@ -9446,7 +9461,7 @@ function drawBigMap() {
   g.fillStyle = col('flare'); g.strokeStyle = col('night', 0.92); g.lineWidth = 1.5 * dpr; g.beginPath(); g.roundRect(px - 19 * dpr, py - 44 * dpr, 38 * dpr, 19 * dpr, 9.5 * dpr); g.fill(); g.stroke();
   g.fillStyle = col('night'); g.fillText('YOU', px, py - 34 * dpr);
   { // where-you-are card, scale bar, compass
-    const rg = regionAt(f.x, f.z), sec = sectorAt(f.x, f.z); $('maphere').innerHTML = `<i></i><b>${rg.name}</b><span>${rg.district} · sector ${sec} · ${streetAt(f.x, f.z) || ''}</span>`;
+    const rg = regionAt(f.x, f.z), st = streetAt(f.x, f.z), h = `<i></i><b>${rg.name}</b>${st ? `<span>${st}</span>` : ''}`; if ($('maphere').innerHTML !== h) $('maphere').innerHTML = h; // where you are: the area and the street, nothing else
     const want = 120 * v.mpp, steps = [50, 100, 200, 250, 500, 1000, 2000], m = steps.find(s => s >= want * 0.6) || 2000, px = m / v.mpp * dpr, bx = W - px - 30 * dpr, by = H - 40 * dpr;
     g.fillStyle = col('night', 0.85); g.fillRect(bx - 10 * dpr, by - 26 * dpr, px + 20 * dpr, 40 * dpr);
     g.fillStyle = col('bone'); g.fillRect(bx, by, px, 4 * dpr); g.fillStyle = col('flare'); g.fillRect(bx, by, px / 2, 4 * dpr);
@@ -9486,6 +9501,7 @@ function clearWaypoint(quiet) { waypoint = null; wpBeam.visible = false; gps = n
   let drag = null;
   bm.addEventListener('contextmenu', e => e.preventDefault());
   $('mapclose').addEventListener('click', () => { if (mapOpen) toggleMap(); });
+  initMapFilter({ map: $('bigmap'), cats: mapCats, redraw: () => { if (mapOpen) drawBigMap(); } }); // the sidebar: which kinds of place show
   bm.addEventListener('mousedown', e => { if (e.button === 2) { clearWaypoint(); drawBigMap(); return; } drag = { x: e.clientX, y: e.clientY, cx: mapView.cx, cz: mapView.cz, moved: false }; });
   addEventListener('mousemove', e => { if (!drag || !mapOpen) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (Math.abs(dx) + Math.abs(dy) > 4) drag.moved = true; mapView.cx = drag.cx - dx * mapView.mpp; mapView.cz = drag.cz - dy * mapView.mpp; drawBigMap(); });
   addEventListener('mouseup', e => {
@@ -9512,45 +9528,47 @@ function clearWaypoint(quiet) { waypoint = null; wpBeam.visible = false; gps = n
 }
 function updateGps(dt) {
   gpsT -= dt; const target = job || storyTarget() || waypoint; if (!target) { gps = null; return; }
-  if (waypoint) { const d = hyp(waypoint.x - focusPos().x, waypoint.z - focusPos().z); if (d < 15) { clearWaypoint(true); notify('You have arrived.', 'green', 2000); return; } $('wpinfo').hidden = false; $('wpinfo').innerHTML = `<b>${fmtDist(d)}</b>${waypoint.name || 'Waypoint'}`; }
+  if (waypoint) { const d = hyp(waypoint.x - focusPos().x, waypoint.z - focusPos().z); if (d < 15) { clearWaypoint(true); notify('You have arrived.', 'green', 2000); return; } const w = $('wpinfo'), h = `<b>${fmtDist(d)}</b>${waypoint.name || 'Waypoint'}`; if (w.hidden) w.hidden = false; if (hudFx.wp !== h) { hudFx.wp = h; w.innerHTML = h; } }
   if (gpsT <= 0) { gpsT = 1.5; const f = focusPos(); const path = findPath(nearestNode(f.x, f.z), nearestNode(target.x, target.z)); gps = path ? [f.x, f.z, ...path, target.x, target.z] : null; }
 }
 
 // ============================================================ HUD
 let hudT = 0, lastStreet = ''; const hudFx = { money: null, wanted: 0, hp: 100, weapon: -1, wT: 0, rep: null, repT: 0, stT: 0 };
-const quietT = {}; // a quiet block fades (400 ms), then leaves the stack so the segments under it close up (.gone)
+const quietT = {}; // a quiet block fades, then leaves the stack while the segments under it glide up (MOTION.flip: no jump)
 const quiet = (id, q) => {
   const e = $(id); if (e.classList.contains('quiet') === q) return;
   clearTimeout(quietT[id]);
-  if (q) { e.classList.add('quiet'); quietT[id] = setTimeout(() => e.classList.add('gone'), 400); }
-  else { e.classList.remove('gone'); void e.offsetWidth; e.classList.remove('quiet'); }
+  if (q) { e.classList.add('quiet'); quietT[id] = setTimeout(() => MOTION.flip(e.parentElement, () => e.classList.add('gone')), 200); }
+  else { MOTION.flip(e.parentElement, () => e.classList.remove('gone')); e.classList.remove('quiet'); }
 };
 function updateHud(dt) {
-  const st = $('stars').children; if (!st[0].firstChild) for (const e of st) e.innerHTML = icon('star'); for (let i = 0; i < 5; i++) st[i].classList.toggle('on', i < police.wanted);
+  const st = $('stars').children; if (!st[0].firstChild) for (const e of st) e.innerHTML = icon('star');
+  if (hudFx.starsOn !== police.wanted) { hudFx.starsOn = police.wanted; for (let i = 0; i < 5; i++) st[i].classList.toggle('on', i < police.wanted); } // the page is written only when something changed
   quiet('stars', !(police.wanted > 0)); helpTick(dt);
   { const m = Math.round(save.money); if (hudFx.money === null) { hudFx.money = m; $('money').textContent = '$' + Math.max(0, m).toLocaleString(); }
-    if (m !== hudFx.money) { const d = m - hudFx.money, el = $('money'); hudFx.money = m; el.textContent = '$' + Math.max(0, m).toLocaleString(); el.classList.remove('pop', 'down'); void el.offsetWidth; el.classList.add('pop'); if (d < 0) el.classList.add('down');
-      if (Math.abs(d) >= 5) { const f = document.createElement('div'); f.className = 'mdelta' + (d < 0 ? ' neg' : ''); f.textContent = (d > 0 ? '+$' : '-$') + Math.abs(d).toLocaleString(); el.after(f); setTimeout(() => f.remove(), 1400); } } }
-  if (police.wanted > hudFx.wanted) { const st = $('stars').children; for (let i = hudFx.wanted; i < police.wanted && i < 5; i++) { st[i].classList.remove('flare'); void st[i].offsetWidth; st[i].classList.add('flare'); } }
+    if (m !== hudFx.money) { const d = m - hudFx.money, el = $('money'); hudFx.money = m; el.textContent = '$' + Math.max(0, m).toLocaleString();
+      if (Math.abs(d) >= 5) { const f = document.createElement('div'); f.className = 'mdelta' + (d < 0 ? ' neg' : ''); f.textContent = (d > 0 ? '+$' : '-$') + Math.abs(d).toLocaleString(); el.append(f); setTimeout(() => f.remove(), 1400); } } } // the delta floats beside the total, outside the stack
+  if (police.wanted > hudFx.wanted) { const st = $('stars').children; for (let i = hudFx.wanted; i < police.wanted && i < 5; i++) MOTION.play(st[i], [{ opacity: 0, transform: 'scale(1.3)' }, { opacity: 1, transform: 'none' }], 200); }
   hudFx.wanted = police.wanted;
-  if (player.health < hudFx.hp - 0.5) { const h = $('hp'); h.classList.remove('hurt'); void h.offsetWidth; h.classList.add('hurt'); }
-  hudFx.hp = player.health; $('hplag').style.width = clamp(player.health, 0, 100) + '%';
-  if (player.weapon !== hudFx.weapon) { hudFx.weapon = player.weapon; hudFx.wT = 3; const w = $('weapon'); w.classList.remove('swap'); void w.offsetWidth; w.classList.add('swap'); }
+  if (player.health < hudFx.hp - 0.5) MOTION.play($('hp'), [{ backgroundColor: col('blood', 0.7), offset: 0.3 }, {}], 320);
+  hudFx.hp = player.health;
+  { const k = Math.round(clamp(player.health, 0, 100)); if (hudFx.hpShown !== k) { hudFx.hpShown = k; $('hplag').style.transform = $('hpf').style.transform = `scaleX(${k / 100})`; $('hpf').style.background = k < 30 ? 'var(--blood)' : 'var(--cash)'; } } // transform, not width
+  if (player.weapon !== hudFx.weapon) { hudFx.weapon = player.weapon; hudFx.wT = 3; MOTION.play($('weapon'), [{ opacity: 0, transform: 'translateY(-4px)' }, { opacity: 1, transform: 'none' }], 200); }
   hudFx.wT -= dt; quiet('weapon', !(player.weapon > 0) && hudFx.wT <= 0); // on a switch, and while you carry a gun
-  $('hpf').style.width = clamp(player.health, 0, 100) + '%'; $('hpf').style.background = player.health < 30 ? 'var(--blood)' : 'var(--cash)';
   { const w = WEAPONS[player.weapon], t = player.weapon ? `${w.name} ${player.arsenal[w.id] | 0}` : 'Fists'; if (hudFx.wtxt !== t) { hudFx.wtxt = t; $('weapon').textContent = t; } }
-  $('cross').hidden = !(player.weapon > 0 && (player.aiming || player.inCar) || player.aiming);
+  { const c = !(player.weapon > 0 && (player.aiming || player.inCar) || player.aiming); if ($('cross').hidden !== c) $('cross').hidden = c; }
   { const v = player.inCar, d = $('dash'); if (!!v === d.hidden) d.hidden = !v; // the dash: speed every frame it changes, elevation with the rest
     if (v) { const m = String(Math.round(Math.abs(v.speed || 0) * 2.237)); if (hudFx.mph !== m) { hudFx.mph = m; $('dmph').textContent = m; } } }
   hudT -= dt; if (hudT > 0) return; hudT = 0.4;
-  if (player.inCar) $('delev').textContent = `Elev ${Math.round(realElev(player.inCar.pos.y) * 3.281).toLocaleString('en-US')} ft`;
+  const txt = (id, t) => { if (hudFx['t_' + id] !== t) { hudFx['t_' + id] = t; $(id).textContent = t; } };
+  if (player.inCar) txt('delev', `${Math.round(realElev(player.inCar.pos.y) * 3.281).toLocaleString('en-US')} ft`);
   const hh = Math.floor(hour), mn = Math.floor((hour - hh) * 60);
-  $('clock').textContent = `${clock.label()} · ${(hh % 12) || 12}:${String(mn).padStart(2, '0')} ${hh < 12 ? 'AM' : 'PM'} · ${WEATHERS[weather.key].name}`;
+  txt('clock', `${(hh % 12) || 12}:${String(mn).padStart(2, '0')} ${hh < 12 ? 'AM' : 'PM'}`); // the time only: the day and the weather are in the pause card and the sky
   { const r = repLabel(); if (r !== hudFx.rep) { hudFx.rep = r; hudFx.repT = 5; $('rep').textContent = r; } hudFx.repT -= 0.4; quiet('rep', hudFx.repT <= 0); }
   const f = focusPos(), s = streetAt(f.x, f.z);
   if (s && s !== lastStreet) { lastStreet = s; hudFx.stT = 6; $('streetname').textContent = s; }
   hudFx.stT -= 0.4; quiet('place', hudFx.stT <= 0); // a new street for six seconds
-  const rg = updateRegion(f.x, f.z, 0.4, !running || player.dead); $('areaname').textContent = `${rg.name} · ${sectorAt(f.x, f.z)}`;
+  const rg = updateRegion(f.x, f.z, 0.4, !running || player.dead); txt('areaname', rg.name);
 }
 
 // ============================================================ main loop
@@ -9968,7 +9986,7 @@ function netTick(rdt) {
   badgeT -= rdt; if (badgeT <= 0) { badgeT = 1; SHELL.serverBadge(); }
 }
 const HELP_OFF = $('helpline').innerHTML;
-const HELP_ON = '<kbd>F</kbd> car · <kbd>E</kbd> use · <kbd>Enter</kbd> chat · <kbd>L</kbd> players · <kbd>Tab</kbd> weapons · <kbd>Q</kbd> radio · <kbd>M</kbd> map · <kbd>K</kbd> fast travel · <kbd>N</kbd> call your car · <kbd>wheel</kbd> weapons · <kbd>G</kbd> detonate · <kbd>P</kbd> pause';
+const HELP_ON = '<kbd>F</kbd> car · <kbd>E</kbd> use · <kbd>Enter</kbd> chat · <kbd>L</kbd> players · <kbd>M</kbd> map · <kbd>P</kbd> pause';
 let helpState = null; // { left: seconds the key strip stays } while it shows; false once it has had its time
 function helpWanted() {
   if (helpState === null) { let n = 0; try { n = +localStorage.getItem('pw.helpVisits') || 0; localStorage.setItem('pw.helpVisits', String(n + 1)); } catch (e) { }

@@ -115,16 +115,16 @@ async function openServers() {
   $('netstate').textContent = 'Connecting…';
   let ok = false;
   try { ok = await initNet(); } catch (e) { console.warn('[net] init', e); $('netstate').textContent = explain(e) + ' '; const r = document.createElement('button'); r.className = 'mbtn small'; r.textContent = 'Try again'; r.onclick = () => openServers(); $('netstate').append(r); return; }
-  if (!ok) { $('netstate').textContent = 'Online play is not set up in this build yet (no Firebase project configured). Free roam works.'; return; }
+  if (!ok) { $('netstate').textContent = 'Online isn’t set up in this build.'; return; }
   if (screen !== 'online') return; // left the list while signing in
-  $('netstate').textContent = H.ready() ? 'Pick a server. Same town on each, different people.' : 'Pick a server. You can join as soon as Poway finishes loading.';
+  $('netstate').textContent = H.ready() ? '' : 'Loading Poway…';
   renderServers(); // signed in: the servers can be picked now, counts or not
   if (!unwatch) unwatch = watchServers((c, ms) => { seen(c, ms); renderServers(); updateOnlineSub(); });
   prepare(); // open the connection a join needs while they choose
   renderOnlineBoard();
   if (NET.backend !== 'nakama') for (const s of SERVERS) ping(s.id).then(ms => { pings[s.id] = ms; if (screen === 'online') renderServers(); });
 }
-function updateOnlineSub() { const tot = Object.values(counts).reduce((a, b) => a + b, 0); $('onlinesub').textContent = tot ? `${tot} playing now` : 'Pick a server'; }
+function updateOnlineSub() { const tot = Object.values(counts).reduce((a, b) => a + b, 0); $('onlinesub').textContent = tot ? `${tot} online` : ''; }
 
 // ---------------------------------------------------------------- username prompt (every join)
 let joining = null;
@@ -410,7 +410,7 @@ export function initShell(hooks) {
   $('wxfreeze').onchange = () => { H.setSky({ freeze: $('wxfreeze').checked }); openSettings(); };
   $('skyhour').oninput = () => { H.setSky({ hour: +$('skyhour').value }); $('skyhourv').textContent = clockLabel(+$('skyhour').value); };
   $('gfxapply').onclick = applyGfx;
-  $('gfxsub').textContent = `Graphics: ${PRESETS[H.gfx.id].label}`;
+  $('gfxsub').textContent = PRESETS[H.gfx.id].label;
   if (profile.skin) $('skinsub').textContent = skinLabel(profile.skin);
   $('chatform').addEventListener('submit', async e => { // cheats are checked first and never leave this machine
     e.preventDefault(); const t = $('chatin').value; $('chatin').value = ''; closeChat();

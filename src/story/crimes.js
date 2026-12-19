@@ -615,10 +615,10 @@ export function nearestCrimeSpot(kind) {
 export function crimeLootCount() { return ctx.save && ctx.save.crime ? (ctx.save.crime.loot || []).length : 0; }
 export function crimeJournal() {
   const s = S();
-  let h = '<h3>Crime</h3><p style="opacity:.75">No witness, no stars: a crime only counts if a deputy, a camera or somebody who saw it gets through to the Sheriff. Witnesses show an eye; stop them before they reach a phone.</p>';
-  for (const c of CRIMES) { const open = c.key === 'core' || isUnlocked(c.key); h += open ? `<p><b>${esc(c.name)}</b> · ${esc(c.how)}</p>` : `<p class="locked">${icon('lock', 'inl')}<b>${esc(c.name)}</b> · opens in ${esc(c.from)}</p>`; }
-  if (s.loot.length) h += `<p>In your bag: ${s.loot.map(l => esc(l.n)).join(', ')} (worth about ${money(s.loot.reduce((a, b) => a + b.v, 0))} to the fence).</p>`;
-  if (s.racket.length) h += `<p>${s.racket.length} businesses on Poway Road pay you every day.</p>`;
+  let h = '<h3>Crime</h3><p class="long">No witness, no stars. Witnesses show an eye.</p>';
+  for (const c of CRIMES) { const open = c.key === 'core' || isUnlocked(c.key); h += open ? `<p class="long"><b>${esc(c.name)}</b>${esc(c.how)}</p>` : `<p class="locked">${icon('lock', 'inl')}<b>${esc(c.name)}</b><i>${esc(c.from)}</i></p>`; }
+  if (s.loot.length) h += `<p>In your bag<i>${money(s.loot.reduce((a, b) => a + b.v, 0))}</i></p>`;
+  if (s.racket.length) h += `<p>Businesses paying you<i>${s.racket.length}</i></p>`;
   return h;
 }
 export const crimeDebug = { get S() { return S(); }, SPOTS, CAMS, PLACES, get RUN() { return RUN; }, get TRUCK() { return TRUCK; }, truckNow: () => { truckT = 0; }, get hold() { return H; }, startRun, repoList, house, housesNear, take, REPOCARS, DRIVE };

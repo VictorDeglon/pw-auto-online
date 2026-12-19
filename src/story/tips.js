@@ -90,5 +90,5 @@ export function updateTips(dt) {
 // the journal's page: what you've been shown so far, and the keys for everything else
 export function tipsJournal() {
   const L = learned(), esc = s => String(s).replace(/</g, '&lt;');
-  return '<h3>How to play</h3>' + Object.entries(TIPS).map(([id, T]) => `<p style="${L.includes(id) ? '' : 'opacity:.6'}">${T.k.map(k => k.startsWith('ic:') ? icon(k.slice(3), 'inl') : `<b>${esc(k)}</b>`).join(' ')} · ${esc(T.t)}</p>`).join('');
+  return '<h3>How to play</h3>' + Object.entries(TIPS).map(([id, T]) => `<p${L.includes(id) ? '' : ' class="locked"'}>${esc(T.t)}<i class="jk">${T.k.map(k => k.startsWith('ic:') ? icon(k.slice(3), 'inl') : `<kbd>${esc(k)}</kbd>`).join(' ')}</i></p>`).join('');
 }

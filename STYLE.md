@@ -59,6 +59,10 @@ horizon line, not in leather, wood, badges or emoji.
     faint bone wash. Ember marks only what's on or yours (a toggle that's on, the primary action, your own name).
   - **Less on screen:** taglines, attributions and rarely used actions live one level down (Credits, Settings), not on
     the menu.
+  - **Few words:** a label is a word or two ("Voices", "Clean chat", "New game"). No line explaining a setting, a
+    screen or a preset unless getting it wrong costs you something (resetting a save). No subtitles under headings.
+    A row's right side holds a value (a count, a preset, a key), not a description. Long reading (the story, the
+    crimes, how to play) sits behind its own tab in the pause card, one tab at a time.
 
 - **Palette: nine colours, and nothing else.** Every colour the interface draws (CSS, SVG, the canvas maps, toasts,
   badges) is one of these, at full strength or with transparency:
@@ -114,10 +118,19 @@ horizon line, not in leather, wood, badges or emoji.
     New players get the key strip for their first three visits, fading after twenty seconds.
   - HUD segments are night glass at about 60% with 8 px corners and small type; never outlined text
   - notes top left: night glass slips, the horizon on top in the note's tone (ember, cash, blood, siren); words only
-- **Motion and response:** pressing anything shows at once (under 80 ms); hover eases in 120 ms; panels open in
-  160 ms (fade and a 6 px rise) and close in 120 ms; ease-out, never a bounce, spin or overshoot. The one authored
-  moment is an achievement: the horizon draws across and the emblem fades up. The loading art's slow push stays.
-  Everything honours `prefers-reduced-motion`.
+- **Motion and response:** pressing anything shows at once (under 80 ms); hover eases in 120 ms; screens, dialogs,
+  panes and notes come in over 200 ms (fade and an 8 px rise or slide) and leave over 140 ms; ease-out
+  (`--ease`), never a bounce, spin or overshoot. The one authored moment is an achievement: the horizon draws across
+  and the emblem fades up. The loading art's slow push stays. Everything honours `prefers-reduced-motion`.
+- **No jitter:** motion is transform and opacity only, never width, height, margin or top. Nothing changes size on
+  hover or when chosen. Numbers that tick (clock, money, speed, counts) use tabular figures. When a block joins or
+  leaves a stack (a HUD segment, a note), the others glide to their new place (`src/ui/motion.js` `flip`), they never
+  jump. A status line keeps its space while its text changes. The HUD writes to the page only when a value changes,
+  and one-off effects use `el.animate()`, never a forced reflow.
+- **The big map has no key:** every place shows its own icon, and a sidebar down the left lists the kinds (jobs,
+  garages, gun shops, hospitals, parks, food…), each row its icon (drawn by the map's own code) and a word. Click a row
+  to hide or show that kind; "All" brings everything back; the choice is remembered. Missions, your job, the waypoint
+  and the route always show. On a phone the sidebar folds to a Filter button.
 - **The world holds still behind menus:** while the main menu, the pause card, the big map, the shop, the cheat sheet
   or fast travel covers the view, the town keeps running but stops drawing (the last frame stays), so menus answer at
   once and the glass blur costs nothing.

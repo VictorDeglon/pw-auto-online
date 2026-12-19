@@ -20,7 +20,7 @@
   --tile:rgb(var(--dusk-rgb) / .38); --tile-hi:rgb(var(--dusk-rgb) / .95); --hud-tile:rgb(var(--night-rgb) / .62); /* segments (STYLE.md) */
   --lift:0 18px 48px rgb(var(--night-rgb) / .55); --ink-shadow:0 1px 2px rgb(var(--night-rgb) / .7),0 2px 14px rgb(var(--night-rgb) / .5);
   /* motion: press at once, hover eases, panels open and close quickly, never a bounce */
-  --ease:cubic-bezier(.2,.8,.2,1); --t-press:60ms; --t-hover:120ms; --t-open:160ms; --t-close:120ms;
+  --ease:cubic-bezier(.2,.8,.2,1); --t-press:60ms; --t-hover:120ms; --t-open:200ms; --t-close:140ms;
   --caps:'Barlow','Barlow Condensed','Arial Narrow',sans-serif;
   --wordmark:'Mr Dafoe','Yellowtail','Brush Script MT',cursive;
   --poster:'Ultra','Rockwell Extra Bold','Anton',serif; --western:var(--poster);
@@ -147,8 +147,8 @@ input:focus,select:focus,textarea:focus{border-color:var(--ember)!important;outl
 .note::before{content:"";position:absolute;top:-1px;left:12px;right:12px;height:1px;background:linear-gradient(90deg,transparent,var(--tone) 30%,var(--tone) 70%,transparent)}
 .note.red{--tone:var(--blood)} .note.green{--tone:var(--cash)} .note.blue{--tone:var(--siren)} .note.news{--tone:var(--dust)}
 .note b,.note.news b{color:var(--flare)!important}
-#stars,#weapon,#rep,#streetname,#areaname,#helpline{transition:opacity 400ms var(--ease)}
-.quiet{opacity:0!important}
+#stars,#weapon,#rep,#place,#helpline{transition:opacity var(--t-open) var(--ease),transform var(--t-open) var(--ease)}
+.quiet{opacity:0!important;transform:translateX(6px)}
 #minimap{border:2px solid rgb(var(--bone-rgb) / .55)!important;box-shadow:0 0 0 1px rgb(var(--night-rgb) / .6),0 10px 24px rgb(var(--night-rgb) / .45)!important}
 #hp{height:4px!important;border:0!important;border-radius:2px;background:rgb(var(--night-rgb) / .6)!important} #hpf{border-radius:2px}
 #money{-webkit-text-stroke:0!important;text-shadow:0 2px 14px rgb(var(--night-rgb) / .55),0 1px 0 rgb(var(--night-rgb) / .6)!important}
@@ -313,7 +313,7 @@ body.pad :focus{outline:2px solid var(--flare)!important;outline-offset:3px!impo
   button,summary,select,[role=button],[role=tab],.mbtn,.g-opt,.tabs button,.seg button{min-height:44px}
   input:not([type=checkbox]):not([type=radio]):not([type=range]){min-height:44px}
   .check{min-height:44px}
-  #mapkey h4{min-height:44px}
+  #mapfilter .mf-row,#mapfilter .mf-head button{min-height:44px}
 }
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:1ms!important;animation-iteration-count:1!important;transition-duration:1ms!important}}
 
@@ -400,3 +400,47 @@ body.pad :focus{outline:2px solid var(--flare)!important;outline-offset:3px!impo
   .presets{grid-template-columns:repeat(2,minmax(0,1fr))!important}
   .screen{padding:20px 16px 22px!important;box-sizing:border-box;max-width:100%}
 }
+
+/* ================================================================ motion without jitter (STYLE.md "No jitter") */
+/* transform and opacity only; enter 200 ms (fade and an 8 px rise or slide), leave 140 ms, ease-out */
+@keyframes rise{from{opacity:0;transform:translateY(8px)}}
+@keyframes fadeIn{from{opacity:0}}
+@keyframes noteIn{from{opacity:0;transform:translateX(-10px)}}
+@keyframes noteOut{to{opacity:0;transform:translateX(-10px)}}
+@keyframes mapIn{from{opacity:0;transform:scale(1.015)}}
+.screen{animation:rise var(--t-open) var(--ease) both}
+.cpane:not([hidden]),.journal>section:not([hidden]),#careerbody>*{animation:fadeIn var(--t-open) var(--ease)}
+.modal:not([hidden]){animation:fadeIn var(--t-open) var(--ease)}
+.modal:not([hidden])>.modal-card{animation:rise var(--t-open) var(--ease)}
+#pause.show{animation:fadeIn var(--t-open) var(--ease)}
+#pause.show>.panel{animation:rise var(--t-open) var(--ease)}
+#bigmap.show{animation:mapIn var(--t-open) var(--ease)!important}
+.note{animation:noteIn var(--t-open) var(--ease)!important}
+.note.out{animation:noteOut var(--t-close) ease-in forwards!important}
+/* the chosen thing changes colour, never size */
+.tabs button,.seg button,.chips button,.preset,.srv,.charitems button,#mnav .mbtn,.tile{transition:background-color var(--t-hover) var(--ease),color var(--t-hover) var(--ease),box-shadow var(--t-hover) var(--ease)}
+/* numbers that tick keep their width */
+#clock,#money,#dmph,#delev,#weapon,#wpinfo,#job,.mdelta,#sensv,#skyhourv,#mnav small,.srv,.journal i,.krow kbd,.lb{font-variant-numeric:tabular-nums}
+/* the money delta floats beside the total, outside the stack, so nothing under it moves */
+#money{position:relative}
+#money>.mdelta{position:absolute;right:calc(100% + 8px);top:0;bottom:0;display:flex;align-items:center;white-space:nowrap;pointer-events:none;padding:0!important;font-size:18px!important}
+/* status lines keep their space while their text changes */
+#netstate{min-height:1.4em}
+/* what Victor called too much text: hints and notes that say what a label already says */
+#mnav #careersub,#mnav #skinsub,#gfxnote,#onlinefine,.preset>span:not(.tag){display:none!important}
+.preset{min-height:0!important;padding:14px!important;justify-content:center}
+#mnav small:empty{display:none!important}
+
+/* the pause journal: a segmented control over one tab of short rows */
+#jtabs{align-self:flex-start}
+.journal p{display:flex;align-items:baseline;gap:10px}
+.journal p>i{margin-left:auto;padding-left:12px;font:500 13px/1.2 var(--ui)!important;color:var(--dust)!important;white-space:nowrap}
+.journal p.long{display:block}
+.journal p.long>b{display:block;margin-bottom:2px}
+.journal p.long{font-size:13px!important;color:var(--dust)}
+.journal p.long>b{font-size:15px;color:var(--bone)}
+.journal .jk{display:flex;gap:4px;align-items:center;color:var(--bone)!important}
+.journal .jk kbd{font:600 12px/1 var(--ui);background:var(--dusk);color:var(--bone);padding:3px 6px;border-radius:4px}
+.journal p.locked{opacity:.55}
+.journal p .ic.inl{margin-right:8px}
+@media (prefers-reduced-motion:reduce){.screen,.cpane,.journal>section,.modal,.modal-card,#pause,#pause>.panel,#bigmap,.note{animation:none!important}}
