@@ -732,6 +732,8 @@ import { createPads, clipRect } from './src/world/pads.js';
 import { brandLogo, brandKeyOf } from './src/world/plazas/brands.js';
 import { createTracks } from './src/world/tracks.js';
 import { updateBeacons } from './src/online/beacons.js';
+import { createCarMark } from './src/ui/carmark.js'; // your parked car's dust marker
+import { COVER } from './src/ui/cover.js'; // covers the view while the place you're going is still being built
 import { createOuter } from './src/world/outer.js';
 import { drawFog, fogSeen, fogOpenAll, FOG } from './src/ui/fog.js'; // map discovery (fog of war); online, the whole map
 import { garageMarks } from './src/world/garages.js';
@@ -771,6 +773,13 @@ const TAU = Math.PI * 2;
 const rand = (a, b) => a + Math.random() * (b - a);
 const randi = (a, b) => Math.floor(rand(a, b + 1));
 const pick = a => a[Math.floor(Math.random() * a.length)];
+// a parked car's model and paint come from where it's parked, so every player sees the same one there (STYLE.md): its
+// spot's number seeds Math.random for the one call that builds it
+function seeded(seed, fn) {
+  const R = Math.random; let a = (seed * 2654435761) >>> 0 || 1;
+  Math.random = () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  try { return fn(); } finally { Math.random = R; }
+}
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const lerp = (a, b, t) => a + (b - a) * t;
 const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -810,13 +819,12 @@ try {
 } catch (e) { }
 clock.init(save.clock);
 function persist() {
-  if (worldReady && running && !player.dead) {
-    const v = player.inCar;
-    save.player = {
-      x: +player.pos.x.toFixed(2), z: +player.pos.z.toFixed(2), rotY: +player.rotY.toFixed(3), health: Math.round(player.health), ammo: player.ammo, weapon: player.weapon, arsenal: Object.assign({}, player.arsenal),
-      car: v && !v.dead && !v.isCop ? { type: v.type, tint: v.tint, tommy: !!v.tommy, health: Math.round(v.health) } : null,
-    };
-    save.weather = weather.key;
+  if (worldReady && running && !player.dead && !worldHold && !GAMES.inside) { // solo and online each keep their own place (STYLE.md, "Where you start")
+    const v = player.inCar && !player.inCar.dead && !player.inCar.isCop ? player.inCar : null, m = MYCAR.v && !MYCAR.v.removed && !MYCAR.v.dead ? MYCAR.v : null, c = v || m;
+    const at = { x: +player.pos.x.toFixed(2), z: +player.pos.z.toFixed(2), rotY: +player.rotY.toFixed(3), car: c && !(c.tommy && !c.ownedId && !online) ? { type: c.type, tint: c.tint, model: c.m && c.m.model || undefined, tommy: !!c.tommy, owned: c.ownedId || undefined, health: Math.round(c.health) } : null }; // (solo, Tommy's starter gets towed: src/story/story.js)
+    pinLazy(online ? 'online' : 'solo', at.x, at.z); // (the other mode's start stays built)
+    if (online) save.online = at;
+    else { save.player = Object.assign(at, { health: Math.round(player.health), ammo: player.ammo, weapon: player.weapon, arsenal: Object.assign({}, player.arsenal) }); save.weather = weather.key; }
   }
   if (worldReady) { save.clock = clock.toSave(hour); save.settings = { voices, radio: radio.st, radioOn: radio.on }; }
   save.savedAt = Date.now();
@@ -4210,8 +4218,9 @@ async function buildWorld() {
     drive: (x0, z0, x1, z1, wid) => { const L = Math.hypot(x1 - x0, z1 - z0) || 1; bar(chunkAt((x0 + x1) / 2, (z0 + z1) / 2).side, (x0 + x1) / 2, (z0 + z1) / 2, (x1 - x0) / L, (z1 - z0) / L, L, wid, ROAD_TOP + 0.03, [0.83, 0.82, 0.79]); },
     onRoad: (x, z, m) => offLimits(x, z, m), blocked: (x, z, r) => { _bp.x = x; _bp.z = z; return !!collideCircle(_bp, r, false); },
     nearestRoad: (x, z) => { const ne = nearestEdge(x, z, 140, e => e.t >= 1 && e.t <= 5); if (!ne) return null; const e = edges[ne.e]; let nx = x - ne.x, nz = z - ne.z; const L = Math.hypot(nx, nz) || 1; nx /= L; nz /= L; const o = Math.max(1.5, e.w / 2 - 1.8); return { x: ne.x + nx * o, z: ne.z + nz * o, tx: ne.tx, tz: ne.tz }; },
-    spawnParked: (x, z, rot) => { const v = new Vehicle(pickCar(zoneHere(x, z)), x, z, rot); v.parked = true; v.mode = 'free'; settleCar(v); return v; },
+    spawnParked: (x, z, rot, st) => { const v = seeded(st ? st.i * 7919 + 17 : Math.round(x * 10) * 73856093 ^ Math.round(z * 10), () => new Vehicle(pickCar(zoneHere(x, z)), x, z, rot)); v.parked = true; v.mode = 'free'; settleCar(v); return v; },
     traffic: en => { let best = null, bd = 160; for (const v of vehicles) { if (v.mode !== 'rail' || v.driver !== 'ai' || v.keep || v.dead || v.isCop || v.speed < 2 || v.spec.L > 6.5) continue; const d = hyp(v.pos.x - en.x, v.pos.z - en.z); if (d < bd) { bd = d; best = v; } } return best; },
+    still: () => online, // online, cars don't come and go from the lots on one player's screen only
     walkToCar: car => { const a = Math.random() * TAU, x = car.pos.x + Math.sin(a) * 22, z = car.pos.z + Math.cos(a) * 22; const p = new Ped(x, z); p.state = 'walk'; startToCar(p, car); },
     driverOut: v => { const p = ejectDriver(v, false); p.state = 'idle'; p.timer = rand(0.5, 1.2); v.react = -1000; },
     toRail: v => { const ne = nearestEdge(v.pos.x, v.pos.z, 40, e => e.t <= 5); v.driver = 'ai'; v.parked = false; if (ne) { v.agent = agentFromNearest(ne, v.fx, v.fz); v.mode = 'rail'; v.speed = 4; v.tid = 0; } else { v.mode = 'free'; v.resume = 2; } },
@@ -4330,18 +4339,24 @@ function updateLazy(budget) { // every frame: run the nearest pending chunk buil
   }
 }
 // which chunks are wanted (called with the chunk visibility pass, twice a second)
+// places kept built wherever you are: where a solo game and an online game start (startSpot), so arriving at either is
+// instant. Their chunks queue after the ones round you, and aren't dropped for being far.
+const LAZY_PINS = []; // { x, z, r, k }
+function pinLazy(k, x, z, r = 300) { const i = LAZY_PINS.findIndex(p => p.k === k); if (i >= 0) LAZY_PINS.splice(i, 1); if (Number.isFinite(x)) LAZY_PINS.push({ k, x, z, r }); }
+function pinOut(ch) { let o = Infinity; for (const p of LAZY_PINS) o = Math.min(o, Math.max(0, hyp(ch.cx - p.x, ch.cz - p.z) - CHUNK * 0.7) - p.r); return o; } // <= 0: inside a pin
 function planLazy(fx, fz, want = GFX.view + 200) {
   const drop = GFX.view + 600, add = []; // (was + 1200: a long drive kept ~25 chunks out past the view, 120 MB of them never drawn)
   for (const ch of chunks.values()) {
     const L = ch.lazy; if (!L) continue;
-    const d = Math.max(0, hyp(ch.cx - fx, ch.cz - fz) - CHUNK * 0.7);
-    if (L.built && d > drop) { if (lazyJob && lazyJob.L === L) lazyJob = null; dropLazy(L); }
-    if ((!L.built || L.dirty) && d < want && !(lazyJob && lazyJob.L === L)) add.push([d, L]); // a dirty one is rebuilt in place: its old meshes stay until the new ones are in
+    const d = Math.max(0, hyp(ch.cx - fx, ch.cz - fz) - CHUNK * 0.7), po = LAZY_PINS.length ? pinOut(ch) : Infinity;
+    if (L.built && d > drop && po > 0) { if (lazyJob && lazyJob.L === L) lazyJob = null; dropLazy(L); }
+    if ((!L.built || L.dirty) && !(lazyJob && lazyJob.L === L)) { if (d < want) add.push([d, L]); else if (po <= 0) add.push([want + 1 + po + 300, L]); } // a dirty one is rebuilt in place: its old meshes stay until the new ones are in
   }
   lazyQueue.length = 0; for (const [, L] of add.sort((a, b) => a[0] - b[0])) lazyQueue.push(L);
 }
 // at load: the streets and buildings round you, a slice at a time with the bar moving; the rest of the view streams in
 // as you play (all of it at once held the page for twenty seconds on a fast PC)
+function areaBuilt(x, z, r) { for (const ch of chunks.values()) { const L = ch.lazy; if (L && !L.built && Math.max(0, hyp(ch.cx - x, ch.cz - z) - CHUNK * 0.7) < r) return false; } return true; }
 async function buildLazyNear(x, z, r = Math.min(GFX.view + 200, 380)) { // (at load: the streets you can see from the spawn; the rest streams in while you play)
   planLazy(x, z, r); let t = performance.now();
   while (lazyQueue.length || lazyJob) { updateLazy(40); if (performance.now() - t > 120) { showProgress(); await new Promise(res => setTimeout(res, 0)); t = performance.now(); } }
@@ -4502,7 +4517,7 @@ function outerRoads(core) {
 }
 const OUTER = createOuter({ budget: bgBudget,
   THREE, scene, M, ROAD_SCALE, roadWidth, exag, HBASE: () => HBASE, focus: () => focusPos(),
-  view: () => GFX.view, lodNear: () => LOD_NEAR, lodFine: () => LOD_FINE, lodBld: () => LOD_BLD, lodVis: (m, near, fine, bld) => lodVis(m, near, fine, bld), shadowNear: () => SHADOW_NEAR, hurry: () => !!worldHold,
+  view: () => GFX.view, lodNear: () => LOD_NEAR, lodFine: () => LOD_FINE, lodBld: () => LOD_BLD, lodVis: (m, near, fine, bld) => lodVis(m, near, fine, bld), shadowNear: () => SHADOW_NEAR, hurry: () => !!worldHold, idle: () => !running,
   inCorePhoto, coreTerrainAt, coreMeshAt, newChunk, meshChunk, meshChunkSteps, setSink: ch => { CHUNK_SINK = ch; },
   holdPolys: list => { POLY_HOLD = list; }, releasePolys,
   paveRoad: (t, w, p, rd) => paveRoad(t, w, p, rd), paveRoadSteps: (t, w, p, rd) => paveRoadSteps(t, w, p, rd), paveCorner: c => paveCorner(c), paveMedian: m => paveMedian(m), // rd: { rs, ri } the tile's road surface
@@ -4698,7 +4713,7 @@ const LOD_FINE_KEYS = new Set(['line', 'coping']), LOD_FINE = { potato: 200, low
 const LOD_BLD = { potato: 260, low: 330, medium: 420, high: 520, ultra: 700 }[GFX.id] || 420;
 const lodVis = (m, near, fine, bld) => { const L = m.userData.lod; m.visible = L === 2 ? fine : L === 3 ? bld : L === 4 ? !bld : near; };
 function updateChunkVisibility(fx, fz) {
-  let shown = 0, detail = 0; planLazy(fx, fz);
+  let shown = 0, detail = 0; planLazy(fx, fz, running ? undefined : -1); // on the menu: only the places you'll start (LAZY_PINS)
   for (const ch of chunks.values()) {
     const d = Math.max(0, hyp(ch.cx - fx, ch.cz - fz) - CHUNK * 0.7), vis = d < GFX.view + 120;
     if (ch.group.visible !== vis || ch.group.matrixWorldAutoUpdate !== vis) { ch.group.visible = ch.group.matrixWorldAutoUpdate = vis; if (!vis) ch.group.updateMatrixWorld(true); } // hidden: out of the per-frame matrix pass too
@@ -6561,7 +6576,7 @@ function sidewalkNear(x, z) {
 }
 let spawnPt, HOSPITAL, SHERIFF;
 function pickSpawn() {
-  { const ps = PHS.spawnPoint(); if (ps) { const curb = sidewalkNear(ps.x, ps.z); spawnPt = ps.rot != null ? { x: ps.x, z: ps.z, rot: ps.rot, car: ps.car, curb } : curb; HOSPITAL = hospital ? sidewalkNear(hospital.x, hospital.z) : spawnPt; SHERIFF = sheriff ? sidewalkNear(sheriff.x, sheriff.z) : spawnPt; return; } } // PHS: start at Poway High
+  { const g = PHS.frontGate && PHS.frontGate(), gs = g && gateSpot(g); if (gs) { spawnPt = gs; const e = edges[gs.ne.e], k = e.w / 2 - 1.15; CURB_KEEP.push({ x: gs.ne.x - gs.ne.tz * k, z: gs.ne.z + gs.ne.tx * k, r: 6.5 }); HOSPITAL = hospital ? sidewalkNear(hospital.x, hospital.z) : spawnPt; SHERIFF = sheriff ? sidewalkNear(sheriff.x, sheriff.z) : spawnPt; return; } } // PHS: start at Poway High's front gates
   const phs = POIS.find(p => p.name === 'Poway High School');
   const ne0 = phs && (nearestEdge(phs.x, phs.z, 600, e => e.name === 'Espola Road') || nearestEdge(phs.x, phs.z, 600, e => e.t >= 1 && e.t <= 5));
   if (ne0) { // Poway High School: sidewalk on the campus side of Espola Road (flip the edge so its right side faces the school)
@@ -6574,6 +6589,117 @@ function pickSpawn() {
   if (best) { const q = edgePos(best, Math.min(30, best.len / 2), { x: 0, z: 0, tx: 0, tz: 0 }); spawnPt = sidewalkNear(q.x, q.z); } else spawnPt = sidewalkNear(0, 0);
   HOSPITAL = hospital ? sidewalkNear(hospital.x, hospital.z) : spawnPt;
   SHERIFF = sheriff ? sidewalkNear(sheriff.x, sheriff.z) : spawnPt;
+}
+
+// ---- Poway High's flagpoles, just inside the front gates (the model's own stood out in Titan Way: src/phs.js): the
+// Stars and Stripes on the taller pole, the California bear flag beside it, both stirring in the wind. The cloth moves
+// only when you're near enough to see it (a few hundred vertices).
+let FLAGS = null;
+function plantFlagpoles(sp) {
+  if (!sp || !sp.gate || !sp.ne) return;
+  const ne = sp.ne, nx = -ne.tz, nz = ne.tx, metal = new THREE.MeshStandardMaterial({ color: 0xc4c8cc, roughness: 0.38, metalness: 0.75 });
+  const gold = new THREE.MeshStandardMaterial({ color: 0xe0b44a, roughness: 0.25, metalness: 1 }), conc = new THREE.MeshStandardMaterial({ color: 0xa9a59c, roughness: 0.95 });
+  const us = canvasTex(380, 200, g => { // 13 stripes, the canton over seven of them, 50 stars in rows of six and five
+    for (let i = 0; i < 13; i++) { g.fillStyle = i % 2 ? '#ffffff' : '#b22234'; g.fillRect(0, i * 200 / 13, 380, 200 / 13 + 1); }
+    g.fillStyle = '#3c3b6e'; g.fillRect(0, 0, 152, 200 * 7 / 13); g.fillStyle = '#ffffff';
+    for (let r = 0; r < 9; r++) for (let c = 0; c < (r % 2 ? 5 : 6); c++) { g.beginPath(); g.arc(12.7 + c * 25.3 + (r % 2 ? 12.6 : 0), 10.8 + r * 10.8, 3.4, 0, TAU); g.fill(); } });
+  const ca = canvasTex(300, 200, g => { // white, the red stripe, the red star, the bear on its grass, CALIFORNIA REPUBLIC
+    g.fillStyle = '#fbfaf5'; g.fillRect(0, 0, 300, 200); g.fillStyle = '#b5121b'; g.fillRect(0, 172, 300, 28);
+    g.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 7 : 17; g.lineTo(30 + Math.cos(a) * r, 30 + Math.sin(a) * r); } g.fill();
+    g.fillStyle = '#5c8a3a'; g.fillRect(70, 128, 160, 8);
+    g.fillStyle = '#6b4226'; g.beginPath(); g.ellipse(150, 98, 58, 24, 0, 0, TAU); g.fill(); g.beginPath(); g.ellipse(205, 84, 18, 15, -0.3, 0, TAU); g.fill();
+    for (const lx of [104, 126, 170, 192]) g.fillRect(lx, 108, 12, 22);
+    g.fillStyle = '#3b2414'; g.font = 'bold 21px Georgia, serif'; g.textAlign = 'center'; g.fillText('CALIFORNIA  REPUBLIC', 150, 162); });
+  const poles = [];
+  for (const [along, H, tex, fw] of [[5.5, 12, us, 2.2], [8.5, 10.5, ca, 1.9]]) {
+    const x = sp.x + nx * 4.6 + ne.tx * along, z = sp.z + nz * 4.6 + ne.tz * along, y = heightAt(x, z);
+    const g = new THREE.Group(); g.position.set(x, y, z); g.name = 'flagpole';
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.48, 0.3, 16), conc); base.position.y = 0.1; g.add(base);
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.085, H, 12), metal); pole.position.y = H / 2 + 0.2; pole.castShadow = true; g.add(pole);
+    const ball = new THREE.Mesh(new THREE.SphereGeometry(0.1, 12, 8), gold); ball.position.y = H + 0.28; g.add(ball);
+    const fh = fw * (tex === us ? 0.526 : 0.667), geo = new THREE.PlaneGeometry(1, 1, 14, 7), cloth = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85, side: THREE.DoubleSide }));
+    cloth.position.y = H + 0.12; cloth.rotation.y = Math.atan2(-ne.tz, ne.tx); cloth.castShadow = true; g.add(cloth); // the fly runs along the street (seen side-on from the gate)
+    addPoly([x - 0.12, z - 0.12, x + 0.12, z - 0.12, x + 0.12, z + 0.12, x - 0.12, z + 0.12], y - 0.3, y + H); scene.add(g);
+    poles.push({ g, geo, fw, fh, t: Math.random() * 10 });
+  }
+  const wave = (P, dt, wind) => { // the cloth: a travelling ripple, stronger toward the fly, the free end drooping in a lull
+    P.t += dt * (0.8 + wind); const pos = P.geo.attributes.position, uv = P.geo.attributes.uv, lift = Math.min(1, 0.35 + wind * 0.65);
+    for (let i = 0; i < pos.count; i++) { const u = uv.getX(i), v = 1 - uv.getY(i);
+      const z = (Math.sin(u * 7 - P.t * 4.2 + v * 0.8) * 0.16 + Math.sin(u * 13 - P.t * 7) * 0.03) * u * P.fw * 0.5;
+      pos.setXYZ(i, 0.06 + u * P.fw * (1 - 0.05 * Math.abs(Math.sin(P.t + u))), -v * P.fh - u * u * 0.5 * (1 - lift), z); }
+    pos.needsUpdate = true; P.geo.computeVertexNormals();
+  };
+  for (const P of poles) wave(P, 0, 0.6);
+  FLAGS = { update(dt, cam) { const wind = 0.6 + weather.rain * 0.3 + weather.storm * 0.6; for (const P of poles) if (hyp(cam.x - P.g.position.x, cam.z - P.g.position.z) < 160) wave(P, dt, wind); } };
+}
+// ---- where you start (STYLE.md, "Where you start"): on foot, never in a car. The first time, on the sidewalk outside
+// Poway High's front gates by the flagpoles, facing the school; after that solo and online each put you back where you
+// last were in that mode (save.player, save.online: kept apart), the car you left in parked at the curb beside you
+// under a dust marker (MYCAR).
+function gateSpot(g) { // the sidewalk in front of a gate, on the gate's side of the nearest street, facing in
+  const ne0 = nearestEdge(g.x, g.z, 120, e => e.t >= 1 && e.t <= 5); if (!ne0) return null;
+  const side = Math.sign((g.x - ne0.x) * -ne0.tz + (g.z - ne0.z) * ne0.tx) || 1, ne = side > 0 ? ne0 : Object.assign({}, ne0, { tx: -ne0.tx, tz: -ne0.tz }), o = walkOff(edges[ne.e]);
+  return { x: ne.x - ne.tz * o, z: ne.z + ne.tx * o, rot: Math.atan2(-ne.tz, ne.tx), ne, gate: g };
+}
+// a curb space by a spot on foot: the nearest street's kerb lane on the spot's side, `along` metres on (or back, or
+// further, when a car is there already), facing the way that side's traffic runs; null with no street within 40 m
+function curbBeside(p, along = 8) {
+  const ne = nearestEdge(p.x, p.z, 40, e => e.t >= 1 && e.t <= 5 && !e.inI); if (!ne) return null;
+  const e = edges[ne.e], side = Math.sign((p.x - ne.x) * -ne.tz + (p.z - ne.z) * ne.tx) || 1, off = (e.w / 2 - 1.15) * side, o = { x: 0, z: 0, tx: 0, tz: 0 };
+  for (const a of [along, -along, along * 1.8, -along * 1.8, along * 2.6, -along * 2.6]) {
+    const s = ne.d + a; if (s < 6 || s > e.len - 6) continue;
+    edgePos(e, s, o); const x = o.x - o.tz * off, z = o.z + o.tx * off;
+    if (vehicles.some(v => !v.removed && hyp(v.pos.x - x, v.pos.z - z) < 5.5)) continue;
+    const fw = e.ow ? 1 : side; return { x, z, rot: Math.atan2(o.tx * fw, o.tz * fw) };
+  }
+  return null;
+}
+// the car you left the game in, parked by where you come back: marked until you're in it again
+const MYCAR = { v: null }, CARMARK = createCarMark();
+const CURB_KEEP = []; // { x, z, r }: curb the parked-car filler leaves alone (in front of the front gates), and your car's space
+function curbKept(x, z) { for (const k of CURB_KEEP) if (hyp(x - k.x, z - k.z) < k.r) return true; const m = MYCAR.v; return !!(m && !m.removed && hyp(x - m.pos.x, z - m.pos.z) < 5.5); }
+function leaveCarNow() { // out of the car at once, no climbing animation (a move between games)
+  const v = player.inCar; if (!v) return;
+  v.driver = null; player.inCar = null; player.rig.g.visible = true; cam.dist = 6.5; player.seatAnim = null;
+  if (player.bodyHome) { player.rig.body.position.copy(player.bodyHome); player.bodyHome = null; }
+  if (engine) engine.g.gain.value = 0; radioStop();
+}
+function validSpot(sp) {
+  if (!sp || !Number.isFinite(sp.x) || !Number.isFinite(sp.z)) return false;
+  if (sp.x > B.minx && sp.x < B.maxx && sp.z > B.minz && sp.z < B.maxz) return true;
+  if (!OUTER.ready) return false; const b = OUTER.bounds(); return sp.x > b[0] && sp.x < b[2] && sp.z > b[1] && sp.z < b[3];
+}
+// where a game of this kind starts: its own last place, else the front gates (with Tommy's car on a first game)
+function startSpot(mode) {
+  const sp = mode === 'online' ? save.online : save.player;
+  if (validSpot(sp)) return { x: sp.x, z: sp.z, rot: sp.rotY || 0, car: sp.car || null };
+  return { x: spawnPt.x, z: spawnPt.z, rot: spawnPt.rot, car: mode === 'online' ? { type: 'sports', tint: 0xf0b23a, tommy: true, health: 100 } : null, first: true }; // online, Tommy's gold car is everyone's starter; solo, the story has it towed
+}
+// put the player on foot at a spot, with the car they left in parked beside them. Far out in the county the move
+// waits (held) until the ground there is built; the loading cover stays up meanwhile (COVER), so it's never a void.
+function placeAt(sp) {
+  if (!OUTER.builtAt(sp.x, sp.z)) { holdFor(sp.x, sp.z, () => placeAt(sp)); return; }
+  leaveCarNow();
+  if (MYCAR.v && !MYCAR.v.removed && MYCAR.v.driver !== 'player') MYCAR.v.remove();
+  MYCAR.v = null;
+  if (sp.car && sp.car.tommy) for (const v of vehicles.slice()) if (v.tommy) v.remove();
+  { const ne = nearestEdge(sp.x, sp.z, 30, e => e.t >= 1 && e.t <= 5); // left in a car in the road: stand on the nearer sidewalk
+    if (ne && ne.dist < edges[ne.e].w / 2 + 0.4) { const o = walkOff(edges[ne.e]), sd = Math.sign(-ne.tz * (sp.x - ne.x) + ne.tx * (sp.z - ne.z)) || 1; sp = Object.assign({}, sp, { x: ne.x - ne.tz * o * sd, z: ne.z + ne.tx * o * sd }); } }
+  player.pos.set(sp.x, heightAt(sp.x, sp.z), sp.z); player.rotY = sp.rot; cam.yaw = sp.rot + Math.PI; cam.pitch = 0.12; player.air = 0; player.vy = 0; player.fling = null;
+  if (sp.x > B.minx && sp.x < B.maxx && sp.z > B.minz && sp.z < B.maxz && !areaBuilt(sp.x, sp.z, 220)) COVER.until(buildLazyNear(sp.x, sp.z, 260)); // the streets round you first (pinned start spots are built already)
+  const car = sp.car; if (car && CAR[car.type]) {
+  const c = curbBeside(sp, 7) || { x: sp.x + Math.cos(sp.rot) * 3.5, z: sp.z - Math.sin(sp.rot) * 3.5, rot: sp.rot };
+  let v; const oe = car.owned && ownedEntry(car.owned);
+  if (oe) { v = liveOwned(car.owned); if (v && v !== player.inCar) { v.pos.set(c.x, heightAt(c.x, c.z), c.z); v.rotY = c.rot; v.vel.set(0, 0); v.speed = 0; settleCar(v); } else if (!v) v = spawnOwned(oe, c.x, c.z, c.rot); } // one of yours: that car, never a copy
+  else if (!car.owned) { v = new Vehicle(car.type, c.x, c.z, c.rot, car.tint, car.model); v.mine = true; v.tommy = !!car.tommy;
+    if (car.model && car.model.startsWith('sf-') && v.m.model !== car.model) { const w = v; SF.load(car.model.slice(3)).then(sc => { if (sc && !w.removed && !w.dead) w.rebody(car.model); }); } } // the same body it had
+  if (v) { v.health = clamp(car.health || 100, 20, 100); v.mode = 'free'; settleCar(v); MYCAR.v = v; } }
+  fillCurb();
+}
+function fillCurb() { // the street you arrive on already has its parked cars (they'd otherwise only fill in out of sight)
+  if (GAMES.inside || WORLD.following) return; const f = focusPos();
+  for (const [k, v] of curbCars) if (hyp(v.pos.x - f.x, v.pos.z - f.z) > PARK_DROP) { if (v.parked && !v.mine && !v.dead && v !== player.inCar) v.remove(); curbCars.delete(k); } // the last place's go first (the cap)
+  updateCurbParking(0, true);
 }
 
 // ============================================================ spawning
@@ -7508,12 +7634,12 @@ function arrive(T) {
 
 // far away in the outer world: wait (held where you're going) until its tiles are built, then finish the move
 let worldHold = null;
-function holdFor(x, z, then) { worldHold = { x, z, then, t: 0 }; notify('Loading the area…', '', 2500); }
+function holdFor(x, z, then) { worldHold = { x, z, then, t: 0 }; COVER.show('Loading the area'); } // covered until it's there: never a void of sky and haze
 function updateHold(dt) {
   const H = worldHold; if (!H) return; H.t += dt;
   const v = player.inCar, y = heightAt(H.x, H.z) + 2;
   if (v) { v.pos.set(H.x, y, H.z); v.vel.set(0, 0); player.pos.copy(v.pos); } else { player.pos.set(H.x, y, H.z); player.air = 0; }
-  if (OUTER.builtAt(H.x, H.z) || H.t > 30) { worldHold = null; H.then(); }
+  if (OUTER.builtAt(H.x, H.z) || H.t > 30) { worldHold = null; COVER.hide(); H.then(); }
 }
 // jump anywhere (the travel menu, tests): onto the nearest street, once that part of the world is there
 function teleport(x, z, name) { arrive({ name: name || streetAt(x, z) || 'Somewhere', x, z, road: true }); }
@@ -9033,6 +9159,7 @@ function updateCrowd(dt) {
   const f = focusPos(); updateGroups(dt, f);
   crowdT -= dt; if (crowdT > 0) return; crowdT = 0.6;
   if (WORLD.following) return;
+  if (online && NETPEDS.on) return; // online, everyone sees the room's people (src/online/peds.js): no crowds of your own
   tryGroups(f); tryCars(f); updateCampus(f);
 }
 
@@ -9053,6 +9180,7 @@ function buildCampusFrontage() {
   const P = PHS.excludePoly && PHS.excludePoly(); if (!P || !ROADS) return;
   let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let i = 0; i < P.length; i += 2) { x0 = Math.min(x0, P[i]); x1 = Math.max(x1, P[i]); z0 = Math.min(z0, P[i + 1]); z1 = Math.max(z1, P[i + 1]); }
   const o = { x: 0, z: 0, tx: 0, tz: 0 }, pr = { x: 0, z: 0 };
+  const FG = PHS.frontGate && PHS.frontGate(), fg = FG && nearestEdge(FG.x, FG.z, 120, e => e.t >= 1 && e.t <= 5); // the front gates: an opening, where a new game starts
   for (const e of edges) {
     if (e.t < 1 || e.t > 5 || e.outer || e.link) continue;
     let near = false; for (let k = 0; k < e.pts.length && !near; k += 2) near = e.pts[k] > x0 - 40 && e.pts[k] < x1 + 40 && e.pts[k + 1] > z0 - 40 && e.pts[k + 1] < z1 + 40; if (!near) continue;
@@ -9065,7 +9193,7 @@ function buildCampusFrontage() {
         const x = o.x + nx * (off + 0.3), z = o.z + nz * (off + 0.3), deep = pip(o.x + nx * (off + 4), o.z + nz * (off + 4), P);
         if (deep) campus++;
         pr.x = x; pr.z = z;
-        const gate = (s % 45) < 3; // a gap now and then: the campus's walks come out to the sidewalk (its own ground model covers the strip, so they can't be told apart)
+        const gate = (s % 45) < 3 || (fg && fg.e === e.i && Math.abs(s - fg.d) < 4); // a gap now and then: the campus's walks come out to the sidewalk (its own ground model covers the strip, so they can't be told apart)
         const ok = off < e.w / 2 + 8 && deep && !gate && pip(x, z, P) && !nearestEdge(x, z, 4, q => q.t === 6) && !collideCircle(pr, 0.4, false);
         if (ok) run.push(x, z, nx, nz); else flush();
       }
@@ -9094,8 +9222,8 @@ function buildCampusFrontage() {
   for (const m of [mp, mm]) { m.castShadow = true; m.receiveShadow = true; m.matrixAutoUpdate = false; m.name = 'campus-fence'; scene.add(m); }
   console.info('[campus] fence runs', FRONT.fences.length, 'curbs kept parked', FRONT.curb.size);
 }
-function updateCurbParking(dt) {
-  if ((curbT -= dt) > 0) return; curbT = 0.5;
+function updateCurbParking(dt, all) { // all: arriving somewhere (placeAt), every space at once, before the first frame there
+  if (!all && (curbT -= dt) > 0) return; curbT = 0.5; const lim = all ? 1e9 : 6;
   if (GAMES.inside || WORLD.following) return;
   const f = focusPos(), cap = GFX.parked || 40;
   for (const [k, v] of curbCars) { // let go of the far ones (unless someone's been at them)
@@ -9104,7 +9232,7 @@ function updateCurbParking(dt) {
   }
   if (curbCars.size >= cap) return;
   const r = Math.ceil(PARK_R / EG), gx = Math.floor(f.x / EG), gz = Math.floor(f.z / EG), seen = new Set(), o = { x: 0, z: 0, tx: 0, tz: 0 }; let made = 0;
-  for (let ix = -r; ix <= r && made < 6; ix++) for (let iz = -r; iz <= r && made < 6; iz++) {
+  for (let ix = -r; ix <= r && made < lim; ix++) for (let iz = -r; iz <= r && made < lim; iz++) {
     for (const ei of egrid.get(ckey(gx + ix, gz + iz)) || []) {
       if (seen.has(ei)) continue; seen.add(ei); const e = edges[ei]; if (e.t < 1 || e.t > 5 || e.len < 34 || e.inI) continue;
       const n = lanesPerDir(e), room = e.w / 2 - (e.ow ? laneOffset(e, n - 1) + 1.5 : laneOffset(e, n - 1) + 1.6), wide = room >= 2.05 || (e.t >= 4 && n === 1 && e.w >= 9);
@@ -9115,10 +9243,10 @@ function updateCurbParking(dt) {
         const forced = FRONT.curb.has(ei * 2 + (side > 0 ? 1 : 0)), p = forced ? 0.9 : p0; if (!forced && !wide) continue; // a campus frontage's curb: nearly full
         const h = Math.sin(key * 12.9898 + 78.233) * 43758.5453; if (h - Math.floor(h) > p) continue;
         edgePos(e, s, o); const off = (e.w / 2 - 1.15) * side, x = o.x - o.tz * off, z = o.z + o.tx * off; // side 1: right of +t (src/roadnet.js)
-        if (hyp(x - f.x, z - f.z) > PARK_R || hyp(x - f.x, z - f.z) < 30 && inView(x, z)) continue; // not popping in under your nose
-        if (nearestEdge(x, z, 4.5, q => q.t === 6) || nearSignal(x, z, 26)) continue; // a driveway's mouth, a signalled corner
-        const fw = e.ow ? 1 : side, v = new Vehicle(pickCar(Z), x, z, Math.atan2(o.tx * fw, o.tz * fw)); v.parked = true; v.mode = 'free'; v.spot = [x, z]; surfRack(v); settleCar(v); // facing the way that side's traffic runs
-        curbCars.set(key, v); if (++made >= 6 || curbCars.size >= cap) return;
+        if (hyp(x - f.x, z - f.z) > PARK_R || !all && hyp(x - f.x, z - f.z) < 30 && inView(x, z)) continue; // not popping in under your nose
+        if (nearestEdge(x, z, 4.5, q => q.t === 6) || nearSignal(x, z, 26) || curbKept(x, z)) continue; // a driveway's mouth, a signalled corner, a gate, your own car
+        const fw = e.ow ? 1 : side, v = seeded(key, () => new Vehicle(pickCar(Z), x, z, Math.atan2(o.tx * fw, o.tz * fw))); v.parked = true; v.mode = 'free'; v.spot = [x, z]; surfRack(v); settleCar(v); // facing the way that side's traffic runs
+        curbCars.set(key, v); if (++made >= lim || curbCars.size >= cap) return;
       }
     }
   }
@@ -9261,6 +9389,7 @@ function mapMarks(big) {
   // gun shops (only the nearest one waits at the minimap's edge), your garage
   let near = null, nd = Infinity; for (const S of DEALERS) { const d = hyp(S.x - f.x, S.z - f.z); if (d < nd) { nd = d; near = S; } }
   for (const S of DEALERS) out.push({ kind: 'icon', pri: 3, x: S.x, z: S.z, glyph: 'gun', color: 'ember', label: S.name, group: 'shop', plural: 'gun shops', edge: !big && S === near, cat: 'gun' });
+  if (MYCAR.v) out.push({ kind: 'icon', pri: 2, x: MYCAR.v.pos.x, z: MYCAR.v.pos.z, glyph: 'car', color: 'dust', label: 'Your car', edge: !big, cat: 'garage' }); // the car you left in (STYLE.md: dust)
   for (const m of [...garageMarks(GARAGES[0] || GARAGE), ...GAMES.mapMarks()]) out.push({ ...m, cat: 'garage' }); // yours, the ones the story opens (src/world/garages.js), the crew garages (src/games)
   for (const G of GARAGES.slice(1)) out.push({ kind: 'icon', pri: 3, x: G.x, z: G.z, glyph: 'garage', color: 'ember', label: G.name, group: 'garage', plural: 'garages', cat: 'garage' }); // out in the county
   // missions, the courier job, your waypoint
@@ -9656,6 +9785,9 @@ function tick(rdt) {
     updateWeather(rdt * 0.3); updatePopulation(rdt); trafficPre(rdt); updateVehicles(rdt); updatePeds(rdt); smoke.update(rdt); fire.update(rdt);
     sigT -= rdt; if (sigT <= 0) { sigT = 0.1; updateSignals(); }
     visT -= rdt; if (visT <= 0) { visT = 1; updateChunkVisibility(cx, cz); }
+    // where a solo and an online game start, built a little each frame while you're on the menu, so going in is
+    // instant; once they're there the menu does no world work at all
+    if (worldReady && (!OUTER.builtAt(player.pos.x, player.pos.z) || lazyQueue.length || lazyJob)) { OUTER.update(rdt); updateLazy(3); }
     if ($('menu').hidden) drawFrame(); return; // the main menu's painting (src/ui/sunset.css) covers the screen: the town under it was a whole frame drawn for nothing
   }
   // in play the mouse is captured and hidden; in any menu it's free and shown. Esc in play pauses (pointerlockchange);
@@ -9690,10 +9822,12 @@ function tick(rdt) {
   smoke.update(dt); fire.update(dt); NUKE_FX.update(rdt, skyU.horizon.value);
   for (let i = tracers.length - 1; i >= 0; i--) { tracers[i].t -= dt; if (tracers[i].t <= 0) { scene.remove(tracers[i].l); tracers[i].l.geometry.dispose(); tracers.splice(i, 1); } }
   PROF.mark('fx'); updateHold(rdt); updateCamera(rdt); updateBubbles(rdt); updateHud(rdt); PROF.mark('hud'); drawMinimap(); PROF.mark('minimap'); updateBeacons(rdt);
+  if (MYCAR.v && (MYCAR.v.removed || MYCAR.v.dead || player.inCar === MYCAR.v)) MYCAR.v = null; // back in it (or it's gone): no more marker
+  CARMARK.update(camera, MYCAR.v && running && !paused && $('menu').hidden && !worldHold ? MYCAR.v : null, player.pos);
   const f = focusPos(); visT -= rdt; if (visT <= 0) { visT = 0.5; updateChunkVisibility(f.x, f.z); } if (BKIT) BKIT.update(camera.position.x, camera.position.z, rdt); PROF.mark('chunkVis');
   if (bigTimer > 0) { bigTimer -= rdt; if (bigTimer <= 0) $('big').hidden = true; }
   updateSand(rdt); if (POWER) POWER.update(camera, renderer, nightAmount); if (HARBOR) HARBOR.update(camera, nightAmount); if (TRAILERS) TRAILERS.update(camera); PROF.mark('power+harbor');
-  NIGHTL.update(camera, nightAmount, lampsNear, rdt); if (AIRT) AIRT.update(dt, nightAmount, focusPos()); // street lamps' light, aircraft
+  NIGHTL.update(camera, nightAmount, lampsNear, rdt); if (FLAGS) FLAGS.update(rdt, camera.position); if (AIRT) AIRT.update(dt, nightAmount, focusPos()); // street lamps' light, aircraft
   repT += dt; if (repT > 30) { repT = 0; if (police.wanted === 0 && save.rep < 0) save.rep += 1; }
   saveT -= rdt; if (saveT <= 0) { saveT = 10; persist(); }
   if (online) netTick(rdt);
@@ -9755,14 +9889,10 @@ let ROOF_TEX_P = null; // the roof photos' download, started with the others (lo
   if (PHS.state.root) PHS.state.root.traverse(o => { const m = o.isMesh && o.material; // the campus's own ground, cut from the aerial photo, is painted like the rest (src/nature/ground.js): its photo only chooses the layers
     if (m && m.name === 'Terrain_Ortho' && !m.userData.painted) { m.userData.painted = true; m.onBeforeCompile = groundPatch(TX.ground, { photoBias: 1.5 }); m.needsUpdate = true; } });
   prepMapImages();
-  pickSpawn();
-  player.pos.set(spawnPt.x, heightAt(spawnPt.x, spawnPt.z), spawnPt.z); player.rotY = spawnPt.rot; cam.yaw = spawnPt.rot + Math.PI;
+  pickSpawn(); plantFlagpoles(spawnPt);
+  { const s0 = startSpot('solo'), core = s0.x > B.minx && s0.x < B.maxx && s0.z > B.minz && s0.z < B.maxz, p = core ? s0 : spawnPt; // where a solo game starts: the world builds round it first (placeAt puts you there, on foot, when you play)
+    player.pos.set(p.x, heightAt(p.x, p.z), p.z); player.rotY = p.rot; cam.yaw = p.rot + Math.PI; pinLazy('solo', p.x, p.z); }
   spawnPickup('health', HOSPITAL.x, HOSPITAL.z, 100, true);
-  if (spawnPt.ne) {
-    const ne = spawnPt.ne, e = edges[ne.e], o = e.w / 2 - 0.4, along = 9;
-    const mine = new Vehicle('sports', spawnPt.x + ne.tx * along - ne.tz * (o - walkOff(e)), spawnPt.z + ne.tz * along + ne.tx * (o - walkOff(e)), Math.atan2(ne.tx, ne.tz), 0xf0b23a);
-    mine.mine = true; mine.tommy = true; settleCar(mine); // Tommy's car (src/story)
-  } else if (spawnPt.car) { const c = spawnPt.car, mine = new Vehicle('sports', c.x, c.z, c.rot, 0xf0b23a); mine.mine = true; mine.tommy = true; settleCar(mine); } // parked by the start (PHS)
   // shared context for src/ modules (docs/roadmap/00-foundations.md §1)
   Object.assign(ctx, { SF, wheelFx, playOnce, stopOnce, carLights: m => NIGHTL.carLights(m, nightAmount), releaseCar: m => { if (m && m.model && m.model.startsWith('sf-')) SF.drop(m.model.slice(3)); }, sfCarFor: (type, id) => { // the room's car number picks the same Sketchfab car in every game (src/online/traffic.js)
     const list = SF.cars.filter(e => e.t === type), h = Math.sin(id * 12.9898) * 43758.5453, r = h - Math.floor(h); if (!list.length || r > SF_SHARE) return null;
@@ -9807,6 +9937,8 @@ let ROOF_TEX_P = null; // the roof photos' download, started with the others (lo
   worldReady = true; DL.on = false; last = performance.now(); performance.mark('pao:ready'); // marks for tools/packs/order.js
   SHELL.bootDone(`${D.buildings.length.toLocaleString()} buildings, ${D.roads.length.toLocaleString()} streets, ${(D.trees.length / 4).toLocaleString()} trees.`);
   $('play').disabled = false; $('newgame').hidden = !hadSave;
+  MUSIC.prep(); // the first exploring song, fetched while you're on the menu
+  { const sn = startSpot('online'); if (sn.x > B.minx && sn.x < B.maxx && sn.z > B.minz && sn.z < B.maxz) pinLazy('online', sn.x, sn.z); } // where an online game starts: built in the background while you're in the menu
   loadLater(); startCareer();
 })().catch(err => { SHELL.bootFail('Failed to build the world: ' + err.message); console.error(err); });
 // ---- the competitive side (src/ui/career.js, src/progress.js): career and HUD, and leaderboard billboards around town
@@ -9973,20 +10105,8 @@ function reskinWhenLoaded(p, avatar) {
 function restoreSave() {
   voices = save.settings.voices !== false; radio.st = clamp(save.settings.radio | 0, 0, STATIONS.length - 1); radio.on = save.settings.radioOn !== false;
   if (save.weather && WEATHERS[save.weather]) setWeather(save.weather, true);
-  const sp = save.player;
-  if (sp && Number.isFinite(sp.x) && OUTER.ready && !(sp.x > B.minx && sp.x < B.maxx && sp.z > B.minz && sp.z < B.maxz)) { // out in the county: back there once it has streamed in
-    const b = OUTER.bounds(); if (sp.x > b[0] && sp.x < b[2] && sp.z > b[1] && sp.z < b[3]) holdFor(sp.x, sp.z, () => { player.pos.set(sp.x, heightAt(sp.x, sp.z), sp.z); player.rotY = sp.rotY || 0; cam.yaw = player.rotY + Math.PI; });
-    return;
-  }
-  if (!sp || !Number.isFinite(sp.x) || sp.x < B.minx || sp.x > B.maxx || sp.z < B.minz || sp.z > B.maxz) return;
-  player.pos.set(sp.x, heightAt(sp.x, sp.z), sp.z); player.rotY = sp.rotY || 0; cam.yaw = player.rotY + Math.PI;
+  const sp = save.player; if (!sp) return; // (where you are: startSpot and placeAt, when a game starts)
   player.health = clamp(sp.health || 100, 35, 100); player.ammo = Math.max(0, sp.ammo ?? player.ammo); if (sp.arsenal && typeof sp.arsenal === 'object') for (const w of WEAPONS) { const n = sp.arsenal[w.id]; if (w.max && Number.isFinite(n)) player.arsenal[w.id] = clamp(Math.floor(n), 0, maxOf(w)); } /* only known weapons, finite counts */ player.weapon = WEAPONS[sp.weapon] && owned(sp.weapon) ? sp.weapon : 0;
-  if (sp.car && CAR[sp.car.type]) {
-    if (sp.car.tommy) for (const v of vehicles.slice()) if (v.tommy) v.remove();
-    const v = new Vehicle(sp.car.type, sp.x, sp.z, sp.rotY || 0, sp.car.tint);
-    v.mine = true; v.tommy = !!sp.car.tommy; v.health = clamp(sp.car.health || 100, 20, 100); settleCar(v);
-    player.inCar = v; v.driver = 'player'; v.mode = 'free'; player.rig.g.visible = false; cam.dist = 9;
-  }
 }
 addEventListener('pagehide', persist);
 document.addEventListener('visibilitychange', () => { if (document.hidden) persist(); });
@@ -9998,7 +10118,7 @@ $('newgame').addEventListener('click', () => {
 requestAnimationFrame(frame);
 // for the ground and collision audit (tools/audit/ground-audit.js): kept off the window.__gtp line so it doesn't conflict
 window.__gtpAudit = { M, SURF: () => SURF, TERR, get PADS() { return PADS; }, inParkingLot, collideCircle, meshAt, pip, polys, cgrid, ckey, CELL, D, CHUNK, updateChunkVisibility, onSand };
-window.__gtp = { curb: { cars: curbCars, update: dt => updateCurbParking(dt) }, prof: PROF, get POWER() { return POWER; }, loadPower, get HARBOR() { return HARBOR; }, get WATER() { return WATER; }, EDGE_SPOTS, Vehicle, CAR, settleCar, get ROAD_ENDS() { return ROAD_ENDS; }, OUTER, teleport, openGarage, closeGarage, SHOW, get SALES() { return SALES; }, garageSite, lakeShore, ll, BLD, buildingsNear, SURF: () => SURF, AIRPORT_PLANES, get garageOpen() { return garageOpen; }, get BUILDER() { return BUILDER; }, edgesN: () => edges.length, polysN: () => polys.length, polysAt: i => polys[i], get PARK() { return PARK; }, get INTERIORS() { return INTERIORS; }, get SIGNALS() { return SIGNALS; }, skyU, dentCar, PROPS, fellProp, fallers, get PILOT() { return PILOT; }, FLY, spawnJet, cheat: { handle: t => CHEAT.handle(t), CHEAT, CH, JET, WW, RW, closeMenus, SCORE, nukeAt, nukeBlast, NUKE_FX, BLD_REPAIR: () => rebuilding.length }, busyAt, HOME, NET, WORLD, PROPS, fellProp, toggleMap: () => toggleMap(), toggleTravel: () => toggleTravel(), CHUNK_STATS, POST, get PLAZA() { return PLAZA; }, crowd: { groups, startPullOver, startToCar, campusWant, get campusC() { return campusC; } }, renderer, explosionAt, BLD, FX, collapseBuilding, ACH, openShop: () => openShop(DEALERS[0]), closeShop, DEALERS, pctl: { get emote() { return emote; } }, nature: NATURE, player, vehicles, peds, police, keys, cam, toggleCar, crime, setWeather, setWanted, save, persist, heightAt, groundAt, terrainAt, offLimits, boats, LAKES, get ROADS() { return ROADS; }, get DEALER() { return DEALER; }, scene, camera, THREE, chunks, aerPx, ctx, bus, clock, story: storyDebug, setPaused, HGdata: () => ({ HG, HGW, HGH, HBASE }), step: (n, dt) => { for (let i = 0; i < n; i++) tick(dt); }, buildNear: (x, z, r) => buildLazyNear(x, z, r), roofPhoto: i => ({ dark: roofPhotoDark(BLD[i]), colour: roofPhotoColor(BLD[i]) }), stepProf: (n, dt) => { for (let i = 0; i < n; i++) { PROF.start(); tick(dt); PROF.end(); } }, traffic: { inters, signalAspect, lightState, stats: trafficStats, teleport: trafficTeleport, dump: trafficDump, sim: trafficSim, TS, ctlAt, juncs, edges, get n() { return TRAFFIC_N; }, set n(k) { TRAFFIC_N = k; } }, signalAspect, get simTime() { return simTime; }, get hour() { return hour; }, set hour(h) { hour = h; } };
+window.__gtp = { curb: { cars: curbCars, update: dt => updateCurbParking(dt) }, MYCAR, startSpot, placeAt, prof: PROF, get POWER() { return POWER; }, loadPower, get HARBOR() { return HARBOR; }, get WATER() { return WATER; }, EDGE_SPOTS, Vehicle, CAR, settleCar, get ROAD_ENDS() { return ROAD_ENDS; }, OUTER, teleport, openGarage, closeGarage, SHOW, get SALES() { return SALES; }, garageSite, lakeShore, ll, BLD, buildingsNear, SURF: () => SURF, AIRPORT_PLANES, get garageOpen() { return garageOpen; }, get BUILDER() { return BUILDER; }, edgesN: () => edges.length, polysN: () => polys.length, polysAt: i => polys[i], get PARK() { return PARK; }, get INTERIORS() { return INTERIORS; }, get SIGNALS() { return SIGNALS; }, skyU, dentCar, PROPS, fellProp, fallers, get PILOT() { return PILOT; }, FLY, spawnJet, cheat: { handle: t => CHEAT.handle(t), CHEAT, CH, JET, WW, RW, closeMenus, SCORE, nukeAt, nukeBlast, NUKE_FX, BLD_REPAIR: () => rebuilding.length }, busyAt, HOME, NET, WORLD, PROPS, fellProp, toggleMap: () => toggleMap(), toggleTravel: () => toggleTravel(), CHUNK_STATS, POST, get PLAZA() { return PLAZA; }, crowd: { groups, startPullOver, startToCar, campusWant, get campusC() { return campusC; } }, renderer, explosionAt, BLD, FX, collapseBuilding, ACH, openShop: () => openShop(DEALERS[0]), closeShop, DEALERS, pctl: { get emote() { return emote; } }, nature: NATURE, player, vehicles, peds, police, keys, cam, toggleCar, crime, setWeather, setWanted, save, persist, heightAt, groundAt, terrainAt, offLimits, boats, LAKES, get ROADS() { return ROADS; }, get DEALER() { return DEALER; }, scene, camera, THREE, chunks, aerPx, ctx, bus, clock, story: storyDebug, setPaused, HGdata: () => ({ HG, HGW, HGH, HBASE }), step: (n, dt) => { for (let i = 0; i < n; i++) tick(dt); }, buildNear: (x, z, r) => buildLazyNear(x, z, r), roofPhoto: i => ({ dark: roofPhotoDark(BLD[i]), colour: roofPhotoColor(BLD[i]) }), stepProf: (n, dt) => { for (let i = 0; i < n; i++) { PROF.start(); tick(dt); PROF.end(); } }, traffic: { inters, signalAspect, lightState, stats: trafficStats, teleport: trafficTeleport, dump: trafficDump, sim: trafficSim, TS, ctlAt, juncs, edges, get n() { return TRAFFIC_N; }, set n(k) { TRAFFIC_N = k; } }, signalAspect, get simTime() { return simTime; }, get hour() { return hour; }, set hour(h) { hour = h; } };
 // ============================================================ menus and online play (src/ui/shell.js, src/online/*)
 let online = false, netT = 0, badgeT = 0, lastHit = null, SENS = 1;
 const INPUT_KEY = 'pw-auto-online-input';
@@ -10034,21 +10154,24 @@ function showHud(on) { $('helpline').innerHTML = online ? HELP_ON : HELP_OFF; fo
 initPad({ uiOpen: () => !$('menu').hidden || paused || !!openMenu() || SHELL.isChatOpen(), start: () => { if (running && $('menu').hidden && !openMenu()) setPaused(!paused); } });
 function beginPlay() {
   initAudio(); if (AC && AC.state === 'suspended') AC.resume();
-  SHELL.hideMenu(); showHud(true);
+  SHELL.hideMenu(); showHud(true); MUSIC.enter(); // the theme crossfades into an exploring song (src/audio/music.js)
   if (paused) setPaused(false);
   running = true; last = performance.now(); lockPointer();
   if (player.inCar && radio.on) radioPlay(false);
 }
 function startOffline() {
-  if (online) { SHELL.leaveServer(); clearRemotes(); resetWorld(); online = false; fogOpenAll(false); }
-  const was = running; beginPlay(); $('pausesrv').textContent = 'FREE ROAM';
+  let was = running;
+  if (online) { if (running) persist(); SHELL.leaveServer(); clearRemotes(); resetWorld(); online = false; fogOpenAll(false); was = false; } // from a server straight to free roam: the solo game's own place
+  if (!was) placeAt(startSpot('solo')); beginPlay(); $('pausesrv').textContent = 'FREE ROAM';
   if (was) return;
   if (hadSave && save.player) notify(`Welcome back to Poway. Progress restored: <b>$${Math.round(save.money).toLocaleString()}</b>, ${clock.label()}.`, 'green', 6000);
   else notify(PHS.spawnPoint() ? 'Welcome to <b>Poway Automobile Online</b>. You start at Poway High. Your brother Tommy is waiting out front.' : 'Welcome to <b>Poway Automobile Online</b>. Your gold car is parked at the curb.', 'green', 9000);
   if (save.rep < -60) notify(`Locals remember you. Reputation: ${repLabel()}.`, 'red', 7000);
 }
 function startOnline(sid, name) {
+  if (running && !online) persist(); // (the solo game's place, before this one takes over)
   clearRemotes(); resetWorld(); syncRemotes(); online = true; fogOpenAll(true); lastHit = null; homeHp = 100; connectHome(sid, name); // online, everyone has the whole map
+  placeAt(startSpot('online')); // on foot where you last were online (or the front gates), your car parked by you
   ACH.addTo('servers', sid);
   beginPlay(); SHELL.serverBadge(); $('pausesrv').textContent = NET.server ? name.toUpperCase() : 'ONLINE';
   if (job) { job = null; jobBeam.visible = false; $('job').hidden = true; }
@@ -10056,8 +10179,9 @@ function startOnline(sid, name) {
   notify(`You're on <b>${sid.replace(/^./, c => c.toUpperCase())}</b> as <b>${name}</b>. Other players show on the map. <b>Enter</b> to chat, hold <b>L</b> for the player list.`, 'green', 8000);
 }
 async function toMenu(screen) {
+  persist(); // this game's place (solo or online) while it's still this game
   if (online) { await SHELL.leaveServer(); clearRemotes(); resetWorld(); online = false; fogOpenAll(false); }
-  persist(); running = false; if (paused) { paused = false; $('pause').classList.remove('show'); }
+  running = false; if (paused) { paused = false; $('pause').classList.remove('show'); }
   if (document.pointerLockElement) document.exitPointerLock();
   showHud(false); radioStop(); if (SCORE.ex) { SCORE.ex.stop(); SCORE.ch.stop(); SCORE.mode = 'none'; SCORE.restT = 8; } if (engine) engine.g.gain.value = 0;
   $('play').firstChild.textContent = 'Free roam ';

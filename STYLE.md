@@ -125,6 +125,9 @@ horizon line, not in leather, wood, badges or emoji.
   - HUD segments are small inset gauges, as if set into the glass: night at about 66%, an inner shadow under the top
     edge, a faint lower lip, 8 px corners and small type; never outlined text
   - notes top left: night glass slips, the horizon on top in the note's tone (ember, cash, blood, siren); words only
+  - your parked car (the one you last left the game in) carries a dust marker until you get back in: a small dust
+    chevron with "Your car" and the distance, drawn over the world like the players' markers, and a dust car dot on
+    the minimap. Dust, because it's yours but idle; it never competes with the objective's flare.
 - **Motion and response:** pressing anything shows at once (under 80 ms); hover eases in 120 ms; screens, dialogs,
   panes and notes come in over 200 ms (fade and an 8 px rise or slide) and leave over 140 ms; ease-out
   (`--ease`), never a bounce, spin or overshoot. The one authored moment is an achievement: the horizon draws across
@@ -338,6 +341,11 @@ horizon line, not in leather, wood, badges or emoji.
   Near you (~25 m) the bare ground carries scanned stones and dead twigs lying on it, thickest where it's bare.
 - A school campus meets its street behind a galvanized chain-link fence at the back of the sidewalk, with brush and
   bigger shrubs behind it, never bare dirt; the curb in front is lined with parked cars.
+- Where you start: on foot, never in a car. A first game (solo or online) starts at Poway High's front gates by the
+  flagpoles, facing the school; after that, solo and online each put you back where you last were in that mode (kept
+  apart, so a server never moves your solo game). The car you left in is parked at the curb beside you.
+- Parked cars along the curbs are the same for every player: each space's car, its model and paint come from a hash
+  of where the space is, never a random pick.
 - Trees: coast live oaks at their real size (wider than tall); leaves bright where the sun reaches, dark deep in the
   crown; real meshes out to ~85 m on High.
 - **What grows where** (`src/world/biomes.js`, baked by `tools/world/biome.mjs`): the whole box, core and 50 km round
@@ -437,6 +445,8 @@ downtown).
 ## Sound
 
 - The main theme (*Descent into Luxury*) owns the menus: main menu after the loading screen, and the pause screen.
+  Going into the world never drops to silence or a beep: the theme crossfades into an exploring song (theme out over
+  about three seconds while the song comes up under it), and joining a server keeps the theme playing until you're in.
 - On foot the game's exploring songs take turns with silence, so the place can be heard: birds and a hawk by day,
   crickets and coyotes at night, wind gusts outdoors. In a car it's the radio; a supercar comes on to *Out of Pocket*.
 - Thunder follows lightning by the speed of sound. Rain and wind are muffled indoors and in cars.

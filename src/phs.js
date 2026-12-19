@@ -275,6 +275,7 @@ export async function loadPHS(ctx) {
       });
       if (hidden) console.info(`PHS: hid ${hidden} small pieces standing on street asphalt`);
     }
+    dropModelFlagpoles(root, THREE);
     ctx.scene.add(root); S.root = root; S.ready = true;
     if (window.__gtp) window.__gtp.phs = S;
     console.info(`PHS: campus loaded (${tagged.length} nodes, ${nCol} colliders, ${S.groups.length} doors/gates, ${S.zones.length} zones)`);
@@ -323,11 +324,31 @@ export function interactPHS(pos, reach = REACH) {
 }
 
 // ------------------------------------------------------------------ spawn
-// Game start point: on the running track at the south end of the football stadium, looking up the field, with the
-// player's car parked beside them (campus local metres east/north). Lots of open room to walk or drive.
-// index.html pickSpawn() keeps the nearest sidewalk as `curb` (the garage goes off the road there).
+// The front gates: OpenStreetMap's main entrance on Titan Way (campus local metres east/north), where tools/phs put
+// the flagpoles. The model's poles stood a few metres out, in the street (the entrance node sits that far off the
+// road the game draws), so dropModelFlagpoles takes them out and index.html plants its own just inside the gate.
+const FRONT_GATE = { e: 342.9, n: 88.8 }, MODEL_POLES = [[356.86, 74.79], [356.86, 78.79], [356.86, 82.79]];
+export function frontGate() { return S.F ? { x: gx(FRONT_GATE.e), z: gz(FRONT_GATE.n) } : null; }
+// Game start point: on the sidewalk outside the front gates, facing the school (index.html pickSpawn works it out from
+// frontGate, the street and the sidewalk). Kept for callers that ask before the roads are in.
 export function spawnPoint() {
-  if (!S.F) return null;
-  const x = gx(330), z = gz(378), fx = gx(316) - x, fz = gz(455) - z;
-  return { x, z, rot: Math.atan2(fx, fz), car: { x: gx(341), z: gz(381), rot: Math.atan2(gx(343) - gx(341), gz(420) - gz(381)) } };
+  const g = frontGate(); return g ? { x: g.x, z: g.z, gate: true } : null;
+}
+// the model's flagpoles and their concrete bases: sunk out of sight (they're merged into the campus's furniture meshes,
+// so the vertices round each pole go below the ground rather than the whole mesh)
+function dropModelFlagpoles(root, THREE) {
+  const poles = MODEL_POLES.map(([e, n]) => [gx(e), gz(n)]), v = new THREE.Vector3(), inv = new THREE.Matrix4(); let moved = 0;
+  root.traverse(o => {
+    if (!o.isMesh || !o.geometry || !o.geometry.attributes.position) return;
+    const bb = o.geometry.boundingBox || (o.geometry.computeBoundingBox(), o.geometry.boundingBox), wb = bb.clone().applyMatrix4(o.matrixWorld);
+    if (!poles.some(([x, z]) => x > wb.min.x - 1 && x < wb.max.x + 1 && z > wb.min.z - 1 && z < wb.max.z + 1)) return;
+    const pos = o.geometry.attributes.position; inv.copy(o.matrixWorld).invert(); let k = 0;
+    for (let i = 0; i < pos.count; i++) {
+      v.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld);
+      if (!poles.some(([x, z]) => Math.hypot(v.x - x, v.z - z) < 0.75)) continue;
+      v.y -= 30; v.applyMatrix4(inv); pos.setXYZ(i, v.x, v.y, v.z); k++;
+    }
+    if (k) { pos.needsUpdate = true; o.geometry.computeBoundingSphere(); moved += k; }
+  });
+  if (moved) console.info(`PHS: model flagpoles taken out of the street (${moved} vertices)`);
 }

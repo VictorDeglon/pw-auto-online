@@ -8,6 +8,24 @@ update you ship**, and add an entry here at the same time:
 
 `0.0.0` is the first commit. The numbers below were assigned afterwards, one per day of work in the git history.
 
+## 0.14.3 (2026-12-19) Signed In
+
+- **Back where you left off:** solo and online each remember their own spot, kept apart, and both follow your
+  account. A first game starts at Poway High's front gates by the flagpoles, facing the school. You always arrive
+  on foot; the car you left in is parked at the curb beside you, marked "Your car" in dust (on the minimap too)
+  until you're back in it.
+- **Going in is instant:** the places your solo and online games start are built while you're on the menu, a little
+  at a time, and the menu goes quiet once they're done. Anywhere still being built gets a dark "Loading the area"
+  cover instead of a white sky with the HUD on top.
+- **The music carries you in:** the theme crossfades into an exploring song as you go into the world, instead of
+  dropping to silence.
+- **Everyone sees the same town:** each parking space has its own car and paint, the same on every screen, and the
+  street you arrive on is already parked up. Online, every person on the streets comes from the server (up to 48
+  around each player, from 32), with no extras only you can see.
+- **Flags at Poway High:** the Stars and Stripes and the California flag fly inside the front gates (the old poles
+  stood in Titan Way).
+- **Palms up close:** their fronds draw as leaves again, not solid triangles.
+
 ## 0.14.2 (2026-12-19) Signed In
 
 - **Set in, not floating:** the menu is one slab down the left, the list and the open screen side by side, with the

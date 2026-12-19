@@ -104,7 +104,7 @@ export function createParking(H) {
       }
       // dynamic: now and then a car from traffic turns into a lot near you and parks, or a parked car leaves
       this._arr -= 0.7;
-      if (this._arr <= 0) {
+      if (this._arr <= 0 && !(H.still && H.still())) {
         this._arr = 6 + Math.random() * 6;
         const free = near.filter(st => !st.car && st.lot.entry && Math.hypot(st.x - f.x, st.z - f.z) < 180);
         if (free.length && Math.random() < 0.7 * day) { const st = free[Math.floor(Math.random() * free.length)], v = H.traffic(st.lot.entry); if (v) arrive(v, st); }

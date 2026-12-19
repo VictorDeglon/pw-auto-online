@@ -201,11 +201,14 @@ function realistic(THREE, renderer, U, O, VS) {
         vec2 uv = (vec2(float(x), float(y)) + .5) / vec2(8., 6.), d = uv - vec2(.5, .45);
         float k = exp(-dot(d, d) * 6.); s += texture2D(tLum, uv).a * k; w += k;
       }
-      float L = s / w, full = uKey - L;
-      float tgt = clamp(mix(uBase, full, uAdapt), uBase + uLo, uBase + uHi);
+      float L = s / w;
+      if (!(L > -40. && L < 40.)) L = uKey - uBase; // a NaN or infinity got this far (it fails every comparison): ignore this frame's
+      float full = uKey - L, tgt = clamp(mix(uBase, full, uAdapt), uBase + uLo, uBase + uHi);
       float prev = texture2D(tPrev, vec2(.5)).r;
-      // into the dark slowly, back into the light quickly (the eye does the same)
-      float ev = uReset > .5 ? tgt : prev + (tgt - prev) * (1. - exp(-uDt * (tgt > prev ? 1.1 : 2.6)));
+      // into the dark slowly, back into the light quickly (the eye does the same). A bad value kept from an earlier frame
+      // would stay for good (each frame eases from the last), washing the whole view out white or black: start over
+      bool bad = !(prev > -40. && prev < 40.);
+      float ev = uReset > .5 || bad ? tgt : prev + (tgt - prev) * (1. - exp(-uDt * (tgt > prev ? 1.1 : 2.6)));
       gl_FragColor = vec4(ev, L, tgt, 1.);
     }`, adaptU);
 

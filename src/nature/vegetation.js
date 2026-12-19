@@ -379,7 +379,7 @@ export class Vegetation {
     sp.lods.forEach((lod, v) => {
       const key = `${si}/${v}`; if (!lod || this.near.has(key)) return;
       const mats = lod.mats.map(m0 => {
-        const leaf = !!m0.map && (m0.transparent || m0.alphaTest > 0); // the leaf cards (their texture has alpha)
+        const leaf = !!m0.map && (m0.transparent || m0.alphaTest > 0 || /leaf|frond|foliage|needle|petal|blade/i.test(m0.name || '')); // the leaf cards (their texture has alpha; some GLBs, the palms', mark them opaque: by name, else each card is a solid triangle)
         const m = m0.clone(); m.vertexColors = true; m.side = THREE.DoubleSide; m.roughness = leaf ? 0.75 : 0.92; m.metalness = 0;
         m.transparent = false; m.alphaTest = leaf ? 0.5 : 0; m.alphaToCoverage = leaf; m.depthWrite = true; m.envMapIntensity = 0.4; m.normalMap = null;
         m.aoMap = m.roughnessMap = m.metalnessMap = m.emissiveMap = null; // the AO is in the vertex colours; with only a colour map every species shares one leaf and one wood program

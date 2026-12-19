@@ -21,6 +21,7 @@ const BUILD_PAD = 300, UNBUILD_PAD = 1500, DATA_PAD = 2300, DROP_PAD = 4500;
 const SUB = 4;                   // a tile's meshes are split 4 x 4 (500 m): drawn, detailed and shadowed by distance
 const BUDGET = 7;                // ms of tile building per frame
 const URGENT = 14, HURRY = 100;  // ... when the ground under you isn't built yet; behind the fast-travel hold
+const IDLE = 4;                  // ... on the menu: where you'll start, a little at a time (the menu stays quick)
 const STEP = 3;                  // a builder yields after this many ms (one step can't hold up a frame)
 let stepT0 = 0;
 const due = () => performance.now() - stepT0 > STEP;
@@ -104,7 +105,7 @@ export function createOuter(E) {
       if (best) { best.job = buildTile(best); O.building = best; best.b0 = performance.now(); best.work = 0; }
     }
     // waiting behind "Loading the area" (fast travel): nearly the whole frame; standing where nothing's built yet: a bit more
-    const t0 = performance.now(), budget = E.hurry && E.hurry() ? HURRY : O.builtAt(f.x, f.z) ? (E.budget ? E.budget(BUDGET) : BUDGET) : URGENT; // E.budget: what the frame leaves (src/budget.js)
+    const t0 = performance.now(), budget = E.hurry && E.hurry() ? HURRY : E.idle && E.idle() ? IDLE : O.builtAt(f.x, f.z) ? (E.budget ? E.budget(BUDGET) : BUDGET) : URGENT; // E.budget: what the frame leaves (src/budget.js)
     if (O.preps.length) { // tile data: terrain, road surface, carving (nearest tiles first)
       O.preps.sort((a, b) => rectDist(a, f) - rectDist(b, f));
       while (O.preps.length && performance.now() - t0 < budget * 0.6) { const t = O.preps[0], s0 = stepT0 = performance.now(); const done = !O.tiles.has(t.k) || t.prep.next().done; slow('prep:' + (t.phase || ''), performance.now() - s0, t); if (done) { O.preps.shift(); t.prep = null; } }
