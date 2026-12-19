@@ -157,7 +157,6 @@ export function createDealers(H) {
     el.style.cssText = 'position:fixed;inset:0;z-index:40;display:flex;justify-content:flex-end;cursor:grab'; // drag the backdrop to turn the view
     const at = D.at, car = at.kind === 'car';
     let h = `<div class="dl"><div class="dl-head"><div class="dl-name">${esc(at.name)}</div><div class="dl-cash" id="dlcash"></div></div>`;
-    h += `<div class="dl-hint">${car ? 'Hover a car to see it on the turntable; drag the background to turn it.' : 'Hover a boat to see it at the slip. It waits at the dock once it\'s yours.'}</div>`;
     if (car) {
       const all = [...sfListings(), ...listings.map(l => ({ ...l, lot: true }))], n = k => k === 'all' ? all.length : k === 'lot' ? listings.length : all.filter(l => !l.lot && l.type === k).length;
       h += `<div class="chips dl-kinds">${KINDS.map(([k, t]) => `<button data-kind="${k}" class="${F.kind === k ? 'on' : ''}">${t} <small>${n(k)}</small></button>`).join('')}</div>`;
@@ -168,7 +167,7 @@ export function createDealers(H) {
   }
   function rows() {
     const L = list(), el = $('dllist'); if (!el) return;
-    el.innerHTML = L.length ? L.map((x, i) => `<div data-i="${i}" class="dl-row${i === D.sel ? ' on' : ''}"><b>${esc(x.name)}${trimTag(x)}</b><span>${fmt(x.price)}</span></div>`).join('') : '<div class="dl-none">No cars by that name. Clear the search to see them all.</div>';
+    el.innerHTML = L.length ? L.map((x, i) => `<div data-i="${i}" tabindex="0" role="option" aria-selected="${i === D.sel}" class="dl-row${i === D.sel ? ' on' : ''}"><b>${esc(x.name)}${trimTag(x)}</b><span>${fmt(x.price)}</span></div>`).join('') : '<div class="dl-none">No cars by that name. Clear the search to see them all.</div>';
   }
   function details() {
     const L = list(), x = L[D.sel], el = $('dlsel'), money = H.money(); if ($('dlcash')) $('dlcash').textContent = fmt(money); if (!el) return;
@@ -178,11 +177,12 @@ export function createDealers(H) {
       `<button data-buy="${D.sel}" class="mbtn small${short ? '' : ' primary'}" ${short || D.loading ? 'disabled' : ''}>${D.loading ? 'Bringing it out…' : short ? 'Not enough money' : 'Buy for ' + fmt(x.price)}</button>`;
   }
   function select(i) {
-    D.sel = i; const el = $('dllist'); if (el) for (const r of el.children) r.classList.toggle('on', +r.dataset.i === i);
+    D.sel = i; const el = $('dllist'); if (el) for (const r of el.children) { r.classList.toggle('on', +r.dataset.i === i); r.setAttribute('aria-selected', +r.dataset.i === i); }
     preview(i); details();
   }
   function refilter() { view = filtered(); D.sel = 0; rows(); if ($('dllist')) $('dllist').scrollTop = 0; select(0); }
   function click(e) {
+    const r = e.target.closest && e.target.closest('.dl-row'); if (r) { if (+r.dataset.i !== D.sel) select(+r.dataset.i); return; } // a tap, or A on a gamepad (src/ui/pad.js)
     const b = e.target.closest && e.target.closest('button'); if (!b) return;
     if (b.dataset.close) return close();
     if (b.dataset.kind) { F.kind = b.dataset.kind; for (const c of b.parentNode.children) c.classList.toggle('on', c === b); refilter(); return; }

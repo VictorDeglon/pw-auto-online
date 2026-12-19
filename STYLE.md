@@ -106,7 +106,8 @@ horizon line, not in leather, wood, badges or emoji.
   sea. It underlines the wordmark, tops a dialog and is the loading bar; nowhere else. Nothing else decorates: no coloured side bars, no glows, no gradients on text.
 - **Panels are slabs, flush with the screen:** the menu is one full-height plate down the left edge, the nav rail and
   the open screen side by side in it, split by a groove (a dark line with a faint light line beside it). The pause
-  card is the same slab. Dialogs, the garage, the shop and fast travel are plates over a scrim, 12 px corners.
+  card is the same slab; the garage and the car dealer are slabs down the right edge, the car in the space left of them.
+  Dialogs, the gun shop and fast travel are plates over a scrim, 12 px corners, their lists one well each.
   **Buttons** are keys with 8 px corners: the primary action a solid ember key with night text, the rest dusk keys;
   menu entries are rows in a well; a row of actions (the pause card's) is a well holding its keys. **Tabs:** a
   segmented control, a well track with the chosen segment a key. **Inputs, toggle tracks and slider tracks** are
