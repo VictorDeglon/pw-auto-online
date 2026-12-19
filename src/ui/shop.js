@@ -82,9 +82,9 @@ function render() {
   d.innerHTML = `<div><h3>${w.name}</h3><p>${BLURB[w.id] || ''}</p></div>
     <div class="shop-stats">${stat('Damage', s.dmg)}${stat('Fire rate', s.rate)}${stat('Accuracy', s.acc)}${stat('Capacity', s.cap)}</div>
     <div class="shop-buy">${own ? `<button class="mbtn primary small" data-a="ammo" ${full || money < pack.cost ? 'disabled' : ''}>Ammo +${pack.n} · ${fmt(pack.cost)}</button>` : `<button class="mbtn primary small" data-a="buy" ${money < (PRICES[w.id] || 0) ? 'disabled' : ''}>Buy · ${fmt(PRICES[w.id] || 0)}</button>`}</div>
-    ${Object.entries(UPGRADES).map(([k, U]) => { const lv = up[k] || 0, max = lv >= 3, c = max ? 0 : upgradeCost(w.id, k, lv);
+    <div class="shop-ups">${Object.entries(UPGRADES).map(([k, U]) => { const lv = up[k] || 0, max = lv >= 3, c = max ? 0 : upgradeCost(w.id, k, lv);
       return `<div class="shop-up"><div><b>${U.name}</b><span>${U.note}</span><div class="pips">${[0, 1, 2].map(j => `<i class="${j < lv ? 'on' : ''}"></i>`).join('')}</div></div>
-        <button class="mbtn small" data-a="up:${k}" ${!own || max || money < c ? 'disabled' : ''}>${max ? 'Maxed' : !own ? 'Buy first' : fmt(c)}</button></div>`; }).join('')}`;
+        <button class="mbtn small" data-a="up:${k}" ${!own || max || money < c ? 'disabled' : ''}>${max ? 'Maxed' : !own ? 'Buy first' : fmt(c)}</button></div>`; }).join('')}</div>`;
 }
 function onClick(e) {
   const b = e.target.closest('[data-a]'); if (!b || b.disabled) return; const a = b.dataset.a, W = H.weapons;

@@ -7587,15 +7587,13 @@ function setupTravel() {
   // built with DOM calls, not innerHTML: names come from data and must never be parsed as markup
   const box = document.createElement('div'); box.className = 'tv';
   const title = document.createElement('h3'); title.textContent = 'Fast travel'; box.appendChild(title);
-  const sub = document.createElement('div'); sub.className = 'sub'; sub.textContent = 'Skip the drive. Your car comes with you.'; box.appendChild(sub);
+  const list = document.createElement('div'); list.className = 'tv-list'; box.appendChild(list); /* one well of places (STYLE.md: embedded) */
   TRAVEL.forEach((t, i) => {
     const b = document.createElement('button'); b.dataset.i = i;
-    b.style.animationDelay = (i * 0.025) + 's';
     const k = document.createElement('kbd'); k.textContent = keys[i] || '';
     const rg = document.createElement('small'); rg.textContent = regionAt(t.x, t.z).name + ' · ' + sectorAt(t.x, t.z);
-    b.append(k, t.name, rg); box.appendChild(b); t.btn = b; t.rg = rg; t.rgText = rg.textContent;
+    b.append(k, t.name, rg); list.appendChild(b); t.btn = b; t.rg = rg; t.rgText = rg.textContent;
   });
-  const foot = document.createElement('div'); foot.className = 'foot'; foot.textContent = 'K or Esc to close'; box.appendChild(foot);
   const x = document.createElement('button'); x.className = 'tvx'; x.textContent = '×'; x.title = 'Close (K / Esc)'; box.appendChild(x);
   el.appendChild(box);
   el.addEventListener('click', e => { if (e.target === el || e.target === x) { toggleTravel(); return; } const b = e.target.closest('button'); if (b && b.dataset.i != null) travelTo(+b.dataset.i); });
@@ -7970,8 +7968,8 @@ function renderGarage() {
     const P = e.parts || {};
     if (tab === 'perf') {
       const R = TUNE.ratings(v.spec, v); h += `<div class="g-sec">${statBar('Speed', R.speed)}${statBar('Accel', R.accel)}${statBar('Handling', R.handling)}${statBar('Braking', R.braking)}</div>`;
-      for (const k in MODS) { const M2 = MODS[k], lv = (e.mods || {})[k] || 0, next = M2.cost[lv]; h += `<div class="g-mod"><div><b>${M2.name}</b>${pips(lv, M2.max)}</div><p class="g-note">${M2.desc}</p>${lv < M2.max ? btn('mod:' + k, `Level ${lv + 1} <small>$${next}</small>`, save.money < next) : '<span class="g-note">Maxed</span>'}</div>`; }
-      h += `<p class="g-note">Upgrades build on the car's own numbers: a faster car gains more from the same level.</p>`;
+      h += '<div class="g-mods">'; for (const k in MODS) { const M2 = MODS[k], lv = (e.mods || {})[k] || 0, next = M2.cost[lv]; h += `<div class="g-mod"><div><b>${M2.name}</b>${pips(lv, M2.max)}</div><p class="g-note">${M2.desc}</p>${lv < M2.max ? btn('mod:' + k, `Level ${lv + 1} <small>$${next}</small>`, save.money < next) : '<span class="g-note">Maxed</span>'}</div>`; }
+      h += '</div>';
     }
     if (tab === 'paint') {
       h += row('Colour <small>$50</small>', TUNE.COLORS.map((p, i) => btn('paint:' + i, swatch(p[1]) + p[0], save.money < 50, (e.paint ?? null) === p[1])).join(''));
@@ -7989,13 +7987,13 @@ function renderGarage() {
     if (tab === 'lights') {
       h += row('Headlights', TUNE.HEADLIGHTS.map((f, i) => opt('head:' + i, swatch(f[2]) + f[0], (e.head | 0) === i)).join(''));
       h += row('Underglow <small>$150</small>', NEONS.map((p, i) => btn('neon:' + i, swatch(p[1]) + p[0], save.money < 150, (e.neon ?? null) === p[1])).join(''));
-      h += `<p class="g-note">Underglow lights the road under you, brightest at night.</p>`;
     }
   }
   h += `<h3 class="g-row g-cars">Your cars <small>${list.length} of 8</small></h3>`;
   if (!list.length) h += `<p class="g-note">None yet. Drive a car in here and save it.</p>`;
-  for (const c of list) { const live = liveOwned(c.id); h += `<div class="g-mine"><div><b>${carName(c)}</b> <span class="g-note">${live && !live.dead ? (live === player.inCar ? 'driving' : 'out') : 'in the garage'}</span></div><p class="g-note">${Object.entries(c.mods || {}).filter(([, n]) => n).map(([k, n]) => MODS[k] ? `${MODS[k].name} ${n}` : '').filter(Boolean).join(', ')}</p>${live === player.inCar ? '' : btn('take:' + c.id, 'Take it', !!player.inCar)}${btn('sell:' + c.id, 'Scrap')}</div>`; }
-  h += `<p class="g-note g-help">Hover an option to see it on the car · drag the car to turn it, scroll to zoom · C anywhere brings your last car to you · Esc or E to close</p><button class="mbtn small g-close" data-act="close">Close</button></div>`;
+  if (list.length) h += '<div class="g-mines">'; for (const c of list) { const live = liveOwned(c.id); h += `<div class="g-mine"><div><b>${carName(c)}</b> <span class="g-note">${live && !live.dead ? (live === player.inCar ? 'driving' : 'out') : 'in the garage'}</span></div><p class="g-note">${Object.entries(c.mods || {}).filter(([, n]) => n).map(([k, n]) => MODS[k] ? `${MODS[k].name} ${n}` : '').filter(Boolean).join(', ')}</p>${live === player.inCar ? '' : btn('take:' + c.id, 'Take it', !!player.inCar)}${btn('sell:' + c.id, 'Scrap')}</div>`; }
+  if (list.length) h += '</div>';
+  h += `<button class="mbtn small g-close" data-act="close">Close <kbd>E</kbd></button></div>`;
   el.innerHTML = h;
 }
 function garageClick(ev) {
