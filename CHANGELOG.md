@@ -8,6 +8,12 @@ update you ship**, and add an entry here at the same time:
 
 `0.0.0` is the first commit. The numbers below were assigned afterwards, one per day of work in the git history.
 
+## 0.14.0 (2026-12-19) Signed In
+
+- **Accounts in the quiet look:** the sign-in dialog has full-width Sign in and Create account tabs, flat rows for
+  the name and password, and Stay signed in as a switch. The account line under Servers is one row, and the name box
+  matches.
+
 ## 0.13.1 (2026-12-18) Back Country
 
 Accounts to play online, and a quieter interface on one strict palette, written down in `STYLE.md`.
