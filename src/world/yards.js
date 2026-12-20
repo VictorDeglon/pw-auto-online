@@ -61,9 +61,24 @@ export function planYard(flat, roles, H, rnd) {
   // a front-yard tree, halfway out, off the drive and the walk
   if (rnd() < 0.6) {
     const d = reach(Y.door > fl / 2 ? fl * 0.2 : fl * 0.8, 40); const u = Y.door > fl / 2 ? fl * 0.2 : fl * 0.8;
-    if (d > 6) { const p = pt(u, d * 0.5); const sp = ['jacaranda', 'jacaranda', 'pepper', 'pepper', 'palm_fan', 'palm_fan', 'olive', 'olive', 'palm_date', 'slender', 'palm_queen', 'palm_queen', 'citrus', 'citrus', 'yucca'][Math.floor(rnd() * 15)]; if (clear(p)) Y.tree = [p[0], p[1], sp]; }
+    if (d > 6) { const sp = ['jacaranda', 'jacaranda', 'pepper', 'pepper', 'palm_fan', 'palm_fan', 'olive', 'olive', 'palm_date', 'slender', 'palm_queen', 'palm_queen', 'citrus', 'citrus', 'yucca'][Math.floor(rnd() * 15)];
+      // on a narrow lot the far end can be where the driveway is: then the other end, or no tree (no rnd() here, so the
+      // rest of the yard and the town after it come out as before)
+      const paved = [Y.drive, Y.walk, Y.walk2, Y.stoop].filter(Boolean), off = p => clear(p) && !paved.some(q => nearQuad(q, p[0], p[1], 1.4));
+      for (const uu of [u, fl - u]) { const dd = uu === u ? d : reach(uu, 40); if (dd <= 6) continue; const p = pt(uu, dd * 0.5); if (off(p)) { Y.tree = [p[0], p[1], sp]; break; } } }
   }
   return Y;
+}
+// is (x, z) inside the quad q ([[x, z] x4], either winding) or within m of it
+function nearQuad(q, x, z, m) {
+  let inside = false, best = Infinity;
+  for (let i = 0, j = q.length - 1; i < q.length; j = i++) {
+    const [ax, az] = q[j], [bx, bz] = q[i];
+    if ((az > z) !== (bz > z) && x < (bx - ax) * (z - az) / (bz - az) + ax) inside = !inside;
+    const dx = bx - ax, dz = bz - az, L = dx * dx + dz * dz, t = L ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L)) : 0;
+    best = Math.min(best, Math.hypot(ax + dx * t - x, az + dz * t - z));
+  }
+  return inside || best < m;
 }
 // a yard's paving and walls as polygons for clearing the ground (driveway, walks)
 export function yardPaving(Y) { return [Y.drive, Y.walk, Y.walk2, Y.stoop, ...Y.beds].filter(Boolean).map(q => q.flat()); }

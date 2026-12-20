@@ -75,6 +75,9 @@ function treeTests(trees, w, radius, stats) {
     roadEdgeDist(w, x, z, rd);
     const margin = rd[1] >= 1 && rd[1] <= 5 ? 3.5 : 2; // nothing growing in or over the road
     if (rd[0] < margin) { if (rd[0] < 0) stats.road++; else stats.sidewalk++; return DROP; }
+    // the road as drawn is wider than the mapped centre line says (widened to its real width, cul-de-sac bulbs, the
+    // fillets at the corners): w.paved(x, z) knows it (index.html: RoadSurface, src/world/roadsurface.js)
+    if (w.paved && w.paved(x, z)) { stats.road++; return DROP; }
     if (r > rd[0] + 2) { radius[i] = Math.max(1.2, rd[0] + 2); stats.capped++; }
     // buildings (collision polygons)
     const c = w.cgrid.get(w.ckey(Math.floor(x / w.CELL), Math.floor(z / w.CELL)));

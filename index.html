@@ -728,6 +728,7 @@ import { createWheel, ICONS as WICONS } from './src/ui/wheel.js';
 import { storyUnlocked, initStory, updateStory, storyMapMarks, storyTarget, storyJournal, abandonMission, storyBusy, storySkip, storyDebug } from './src/story/story.js';
 import * as MAPKIT from './src/ui/mapkit.js';
 import { setGroundTint, setGroundLand, setPoolHoles, setPadCuts, TRACK_U, SHORE_U } from './src/nature/ground.js';
+import { dedupePools } from './src/world/pools.js';
 import { createPads, clipRect } from './src/world/pads.js';
 import { brandLogo, brandKeyOf } from './src/world/plazas/brands.js';
 import { createTracks } from './src/world/tracks.js';
@@ -749,6 +750,7 @@ import { GAMES, ARENA_X0, arenaGround, arenaOnRoad } from './src/games/games.js'
 
 await window.PAO_DATA; // poway-data.js and assets/models.js (PACKS, at the top of the page)
 const D = window.POWAY_DATA;
+if (D.pools) { const P = dedupePools(D.pools); if (P.dropped) { console.info('[pools]', P.dropped, 'traced twice (or a spa over its pool): the smaller of each dropped'); D.pools = P; } } // (src/world/pools.js)
 // K-12 schools (OpenStreetMap POIs): school zones get yellow crosswalks, SCHOOL signs and 25 mph "when children are present"
 const SCHOOLS = (D.pois || []).filter(p => p[1] === 'school' && /Elementary|Middle School|High School|Christian School|Saint/.test(p[0]) && !/Preschool/.test(p[0])).map(p => [p[2], p[3]]);
 function inSchoolZone(x, z, r = 380) { for (const [sx, sz] of SCHOOLS) if ((sx - x) ** 2 + (sz - z) ** 2 < r * r) return true; return false; }
@@ -3586,7 +3588,20 @@ async function plantNature() {
   if (!NATURE.lib || NATURE.veg) return;
   const tick = () => new Promise(r => setTimeout(r, 0));
   const w = { roads: D.roads, roadSegGrid, RSG, ckey, cgrid, CELL, polys, pools: D.pools || [], areas: mapAreas, areaBins: mapBins, AB: MB,
-    exclude: [...(window.GTP_NATURE_EXCLUDE || []), ...PLANT_CLEAR], heightAt, groundAt, slopeAt, reject: offLimits, biome: biomeAt };
+    exclude: [...(window.GTP_NATURE_EXCLUDE || []), ...PLANT_CLEAR], heightAt, groundAt, slopeAt, reject: offLimits, biome: biomeAt,
+    paved: (x, z) => !!ROADS && (ROADS.onAsphalt(x, z, 1) || ROADS.onRoad(x, z, -0.6)) }; // a trunk on the drawn asphalt (a fillet, a bulb) or in the walk
+  // where no yard plant can grow: on asphalt (a corner's fillet too) or a walk, in a parking lot or a pool, inside a
+  // building (yards are planned round their own house; a neighbour's, a lot's plants or a terrace can still land there)
+  const solidAt = (x, z) => { const c = cgrid.get(ckey(Math.floor(x / CELL), Math.floor(z / CELL))); if (c && c.b) for (const bi of c.b) { const P = polys[bi];
+    if (!P || P.dead || P.top - P.base <= 2.5 || x < P.minx || x > P.maxx || z < P.minz || z > P.maxz) continue; if (pip(x, z, P.p)) return true; } return false; };
+  const poolG = new Map(); for (const p of D.pools || []) { const k = Math.floor(p[0] / 32) * 100003 + Math.floor(p[1] / 32); let a = poolG.get(k); if (!a) poolG.set(k, a = []); a.push(p); }
+  const inPoolAt = (x, z, m) => { const gi = Math.floor(x / 32), gj = Math.floor(z / 32); for (let a = gi - 1; a <= gi + 1; a++) for (let b = gj - 1; b <= gj + 1; b++) for (const p of poolG.get(a * 100003 + b) || []) {
+    const c = Math.cos(p[4]), s = Math.sin(p[4]), dx = x - p[0], dz = z - p[1]; if (Math.abs(dx * c + dz * s) < p[2] / 2 + m && Math.abs(-dx * s + dz * c) < p[3] / 2 + m) return true; } return false; };
+  const paveG = new Map(); for (const B of BLD) { const Y = B && B.yard; if (Y) for (const q of [Y.drive, Y.walk, Y.walk2, Y.stoop]) if (q) { // the yards' paving (src/world/yards.js), by 32 m cell
+    let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity; for (const [x, z] of q) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+    const e = { p: q.flat(), x0, z0, x1, z1 }; for (let i = Math.floor(x0 / 32); i <= Math.floor(x1 / 32); i++) for (let j = Math.floor(z0 / 32); j <= Math.floor(z1 / 32); j++) { const k = i * 100003 + j; let a = paveG.get(k); if (!a) paveG.set(k, a = []); a.push(e); } } }
+  const onPaving = (x, z) => { for (const e of paveG.get(Math.floor(x / 32) * 100003 + Math.floor(z / 32)) || []) if (x >= e.x0 && x <= e.x1 && z >= e.z0 && z <= e.z1 && pip(x, z, e.p)) return true; return false; };
+  const yardBlocked = NATURE.yardBlocked = (x, z) => offLimits(x, z, -0.2) || (!!ROADS && ROADS.inFillet(x, z)) || inParkingLot(x, z) || inPoolAt(x, z, 0.4) || solidAt(x, z) || onPaving(x, z); // (NATURE.: for tools/worldcheck)
   try { // the species the scans don't cover, grown in code and baked into impostors (src/nature/proctrees.js)
     const grown = await growTrees(THREE, renderer, undefined, { skip: new Set(NATURE.lib.species.keys()) }); for (const [k, sp] of grown) NATURE.lib.species.set(k, sp); // the real models (palms, oaks, cypress) win
   } catch (e) { console.warn('[nature] grown trees', e); }
@@ -3600,8 +3615,8 @@ async function plantNature() {
     for (const [k, sp] of rocks) NATURE.lib.species.set(k, sp); rockList = list;
   } catch (e) { console.warn('[nature] boulders', e); }
   const V = NATURE.veg = new Vegetation(THREE, NATURE.lib, scene, NATURE.U, { farLayer: FAR_LAYER, reach: true }); // reach: only the plants within view of you are in the buffers
-  const treeKey = bakeKey('trees', D.trees.length, PLANT_CLEAR.length, D.buildings.length), treePre = await bakeGet(treeKey); // which trees pass the cleanup: from the last visit when it's there
-  const ctx = makeContext(D, w), F = createTreeFilter(D.trees, w, treePre), Q = Math.min(1, GRASS_Q), counts = NATURE.counts = {}; NATURE.filter = F.stats;
+  const treeKey = bakeKey('trees', D.trees.length, PLANT_CLEAR.length, D.buildings.length, (D.pools || []).length, 'paved'), treePre = await bakeGet(treeKey); // which trees pass the cleanup: from the last visit when it's there
+  const ctx = makeContext(D, w), F = createTreeFilter(D.trees, w, treePre), Q = Math.min(1, GRASS_Q), counts = NATURE.counts = {}; NATURE.filter = F.stats; NATURE.treeFilter = F;
   let tY = performance.now(); const breathe = async () => { if (performance.now() - tY > BG.slice) { await tick(); tY = performance.now(); } }; // BG.slice: what the frames leave (src/budget.js)
   for (const _ of F.prepare()) await breathe();
   // ---- the tiles: trees by their detections, boulders, the houses' own planting (GARDEN)
@@ -3615,7 +3630,7 @@ async function plantNature() {
   // a patch of gazania (Poly Haven, CC0: the yellow and orange daisy of SoCal front beds and banks), n clumps round x, z
   const GZ = NATURE.lib.species.get('gazania'); let nGz = 0;
   const gazania = (rr, x, z, n, R = 0.9) => { if (!GZ) return; for (let i = 0; i < n; i++) { const a = rr() * TAU, d = Math.sqrt(rr()) * R, px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d;
-    if (offLimits(px, pz, 0.2)) continue; const vi = Math.floor(rr() * GZ.variants.length), GV = GZ.variants[vi], b = 0.9 + rr() * 0.15;
+    if (offLimits(px, pz, 0.2)) continue; if (yardBlocked(px, pz)) { rr(); rr(); rr(); rr(); continue; } /* (the draws it would have taken, so the next clumps come out as before) */ const vi = Math.floor(rr() * GZ.variants.length), GV = GZ.variants[vi], b = 0.9 + rr() * 0.15;
     if (V.add('gazania', px, groundAt(px, pz) - 0.02, pz, rr() * TAU, (0.32 + rr() * 0.3) / Math.max(0.05, GV.width), vi, [b, b, b * 0.97])) nGz++; } };
   const plantA = async t => { // trees, boulders and yard plants
     t.a = true; const col = []; // [x, z, species, instance] of the trees, for collision
@@ -3640,6 +3655,7 @@ async function plantNature() {
         const vi = Math.floor(rr() * lib.variants.length), GV = lib.variants[vi], idx = V.inst.get(sp) ? V.inst.get(sp).x.length : 0;
         const scale = s && sp === 'shrub' ? (0.7 + rr() * 0.75) / Math.max(0.2, GV.height) : s && sp === 'bottlebrush' ? (1 + rr() * 0.9) / Math.max(0.2, GV.height) : s || (sp.startsWith('palm') ? palmScale(sp, GV, rr) : sp === 'citrus' ? (3.5 + rr() * 2) / Math.max(0.5, GV.height) : sp === 'yucca' ? (2.5 + rr() * 2) / Math.max(0.5, GV.height) : (7 + rr() * 6) / Math.max(0.5, GV.height)); // a front-yard tree is a mature one: 7-13 m (a lemon or orange 3.5-5.5, a spineless yucca 2.5-4.5)
         const tint = sp === 'scruboak' ? [0.78 + rr() * 0.1, 0.86, 0.66] : sp === 'shrub' || sp === 'bottlebrush' ? [0.95 + rr() * 0.1, 1.0, 0.9] : [1, 1, 1];
+        if (yardBlocked(x, z)) { rr(); continue; } // (its turn's draw, so the next plant comes out as before)
         if (!V.add(sp, x, groundAt(x, z) - 0.05, z, rr() * Math.PI * 2, scale, vi, tint)) continue;
         if (s && rg() < 0.28) gazania(rg, x, z, 3 + Math.floor(rg() * 4), 1.3); // a bed of gazania round some of the foundation shrubs
         if (!s) col.push(x, z, sp, idx);
@@ -3699,7 +3715,7 @@ async function plantNature() {
       }
     };
     try {
-      NATURE.cover = await buildCoverMap(THREE, { bounds: D.bounds, drawAerial: drawPhoto, roads: D.roads, buildings: D.buildings, houses: D.houses, pools: D.pools || [], areas: D.areas, exclude: [...(window.GTP_NATURE_EXCLUDE || []), ...PLANT_CLEAR] });
+      NATURE.cover = await buildCoverMap(THREE, { bounds: D.bounds, drawAerial: drawPhoto, roads: ROADS && ROADS.roads ? ROADS.roads.filter(r => r && r[3]) : D.roads, /* (the drawn roads: the cul-de-sac bulbs too, or grass grew on them) */ buildings: D.buildings, houses: D.houses, pools: D.pools || [], areas: D.areas, exclude: [...(window.GTP_NATURE_EXCLUDE || []), ...PLANT_CLEAR] });
       for (const [d, t] of byDistance()) { if (d > NEAR) break; await plantB(t); await show(); }
       // ice plant on the freeway banks and round the parking lots
       if (NATURE.lib.species.has('iceplant')) { const rr2 = mulberry(808), rg3 = mulberry(8091); let ni = 0; // (rg3: the gazania among it, apart so the ice plant stays where it was)
@@ -9881,7 +9897,9 @@ let ROOF_TEX_P = null; // the roof photos' download, started with the others (lo
     g.fillStyle = '#e9e6de'; g.fillRect(0, 0, 256, 256); g.strokeStyle = '#b9b5ab'; g.lineWidth = 3; for (let r = 0; r < 4; r++) { g.strokeRect(8, 8 + r * 60, 240, 54); for (let k = 0; k < 4; k++) g.strokeRect(14 + k * 60, 14 + r * 60, 48, 42); }
     g.fillStyle = '#5a3d2b'; g.fillRect(256, 0, 128, 256); g.fillStyle = '#7a5a40'; g.fillRect(270, 14, 100, 110); g.fillRect(270, 136, 100, 104); g.fillStyle = '#d8c48a'; g.beginPath(); g.arc(356, 130, 6, 0, TAU); g.fill();
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; M.facade = new THREE.MeshStandardMaterial({ map: t, transparent: true, alphaTest: 0.5, roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }); }
-  const phsCtx = { THREE, scene, gltfLoader, heightAt, addPoly, onAsphalt: (x, z, m) => !!ROADS && ROADS.onAsphalt(x, z, m), notify, LAT0, LON0, KX, KZ, aniso: Math.min(8, MAXANISO) }; // PHS
+  const phsCtx = { THREE, scene, gltfLoader, heightAt, addPoly, onAsphalt: (x, z, m) => !!ROADS && ROADS.onAsphalt(x, z, m),
+    onStreet: (x, z) => { if (!ROADS) return false; const q = ROADS.query(x, z); return !!q && ROADS.roads[q.road][1] <= 5 && q.d <= ROADS.roads[q.road][2] / 2 - 0.3 || ROADS.inFillet(x, z); }, /* a public street's asphalt (not the campus's own drives and lots) */
+    onPublic: (x, z, m = 0) => { if (!ROADS) return false; const q = ROADS.query(x, z); if (!q || ROADS.roads[q.road][1] > 5) return false; return q.d <= ROADS.roads[q.road][2] / 2 + ROADS.sw[q.road] + m || ROADS.inFillet(x, z); }, notify, LAT0, LON0, KX, KZ, aniso: Math.min(8, MAXANISO) }; // PHS
   await PHS.initPHS(phsCtx); // PHS: campus polygon for the skips + GTP_NATURE_EXCLUDE, starts the GLB download
   await buildWorld();
   progress('Raising commercial architecture & plazas…'); await new Promise(r => setTimeout(r, 0));
@@ -10125,7 +10143,8 @@ $('newgame').addEventListener('click', () => {
 });
 requestAnimationFrame(frame);
 // for the ground and collision audit (tools/audit/ground-audit.js): kept off the window.__gtp line so it doesn't conflict
-window.__gtpAudit = { M, SURF: () => SURF, TERR, get PADS() { return PADS; }, inParkingLot, collideCircle, meshAt, pip, polys, cgrid, ckey, CELL, D, CHUNK, updateChunkVisibility, onSand };
+window.__gtpAudit = { M, SURF: () => SURF, TERR, get PADS() { return PADS; }, inParkingLot, collideCircle, meshAt, pip, polys, cgrid, ckey, CELL, D, CHUNK, updateChunkVisibility, onSand,
+  GFX: () => GFX, PLANT_CLEAR, GARDEN, mapAreas, standAt, builtAt, natAt, inBuilding: (x, z) => ROAD_FIT.inside(x, z) }; // (and for tools/worldcheck/check.js: the preset, the places kept clear of plants, the map's areas, the ground functions)
 window.__gtp = { curb: { cars: curbCars, update: dt => updateCurbParking(dt) }, MYCAR, startSpot, placeAt, prof: PROF, get POWER() { return POWER; }, loadPower, get HARBOR() { return HARBOR; }, get WATER() { return WATER; }, EDGE_SPOTS, Vehicle, CAR, settleCar, get ROAD_ENDS() { return ROAD_ENDS; }, OUTER, teleport, openGarage, closeGarage, SHOW, get SALES() { return SALES; }, garageSite, lakeShore, ll, BLD, buildingsNear, SURF: () => SURF, AIRPORT_PLANES, get garageOpen() { return garageOpen; }, get BUILDER() { return BUILDER; }, edgesN: () => edges.length, polysN: () => polys.length, polysAt: i => polys[i], get PARK() { return PARK; }, get INTERIORS() { return INTERIORS; }, get SIGNALS() { return SIGNALS; }, skyU, dentCar, PROPS, fellProp, fallers, get PILOT() { return PILOT; }, FLY, spawnJet, cheat: { handle: t => CHEAT.handle(t), CHEAT, CH, JET, WW, RW, closeMenus, SCORE, nukeAt, nukeBlast, NUKE_FX, BLD_REPAIR: () => rebuilding.length }, busyAt, HOME, NET, WORLD, PROPS, fellProp, toggleMap: () => toggleMap(), toggleTravel: () => toggleTravel(), CHUNK_STATS, POST, get PLAZA() { return PLAZA; }, crowd: { groups, startPullOver, startToCar, campusWant, get campusC() { return campusC; } }, renderer, explosionAt, BLD, FX, collapseBuilding, ACH, openShop: () => openShop(DEALERS[0]), closeShop, DEALERS, pctl: { get emote() { return emote; } }, nature: NATURE, player, vehicles, peds, police, keys, cam, toggleCar, crime, setWeather, setWanted, save, persist, heightAt, groundAt, terrainAt, offLimits, boats, LAKES, get ROADS() { return ROADS; }, get DEALER() { return DEALER; }, scene, camera, THREE, chunks, aerPx, ctx, bus, clock, story: storyDebug, setPaused, HGdata: () => ({ HG, HGW, HGH, HBASE }), step: (n, dt) => { for (let i = 0; i < n; i++) tick(dt); }, buildNear: (x, z, r) => buildLazyNear(x, z, r), roofPhoto: i => ({ dark: roofPhotoDark(BLD[i]), colour: roofPhotoColor(BLD[i]) }), stepProf: (n, dt) => { for (let i = 0; i < n; i++) { PROF.start(); tick(dt); PROF.end(); } }, traffic: { inters, signalAspect, lightState, stats: trafficStats, teleport: trafficTeleport, dump: trafficDump, sim: trafficSim, TS, ctlAt, juncs, edges, get n() { return TRAFFIC_N; }, set n(k) { TRAFFIC_N = k; } }, signalAspect, get simTime() { return simTime; }, get hour() { return hour; }, set hour(h) { hour = h; } };
 // ============================================================ menus and online play (src/ui/shell.js, src/online/*)
 let online = false, netT = 0, badgeT = 0, lastHit = null, SENS = 1;

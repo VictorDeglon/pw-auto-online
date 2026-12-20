@@ -81,6 +81,44 @@ export async function initPHS(ctx) {
 }
 // the draped ground as a half-metre height grid (the highest layer at each cell's centre), built once after draping
 const CELL = 0.5;
+// the campus ground was modelled out over the streets round it (Espola Road's asphalt and walk): those triangles go,
+// so the game's own street shows there and the ground's height (groundGrid) doesn't lift the road
+function trimPublic(m, onPublic) {
+  m.updateMatrixWorld(true);
+  const g = m.geometry, p = g.attributes.position, e = m.matrixWorld.elements, ix = g.index ? g.index.array : null, tris = ix ? ix.length / 3 : p.count / 3;
+  const wx = i => e[0] * p.getX(i) + e[4] * p.getY(i) + e[8] * p.getZ(i) + e[12], wz = i => e[2] * p.getX(i) + e[6] * p.getY(i) + e[10] * p.getZ(i) + e[14];
+  const on = new Int8Array(p.count).fill(-1), at = i => on[i] >= 0 ? on[i] : (on[i] = onPublic(wx(i), wz(i), -0.2) ? 1 : 0);
+  const keep = []; let cut = 0;
+  for (let t = 0; t < tris; t++) {
+    const a = ix ? ix[t * 3] : t * 3, b = ix ? ix[t * 3 + 1] : t * 3 + 1, c = ix ? ix[t * 3 + 2] : t * 3 + 2;
+    const n = at(a) + at(b) + at(c), mid = onPublic((wx(a) + wx(b) + wx(c)) / 3, (wz(a) + wz(b) + wz(c)) / 3, -0.2);
+    if (n >= 2 || (mid && n >= 1)) { cut++; continue; } keep.push(a, b, c);
+  }
+  if (!cut) return 0;
+  g.setIndex(keep); g.computeBoundingBox(); g.computeBoundingSphere(); return cut;
+}
+// a merged mesh of many props (the campus furniture is one mesh): its pieces (triangles joined by shared corners) that
+// are prop-sized and stand on a public street's asphalt go; the rest stays
+function dropPublicPieces(m, onStreet) {
+  m.updateMatrixWorld(true);
+  const g = m.geometry, p = g.attributes.position, e = m.matrixWorld.elements, ix = g.index ? g.index.array : null, tris = ix ? ix.length / 3 : p.count / 3;
+  if (p.count > 400000) return 0;
+  const par = new Int32Array(p.count); for (let i = 0; i < p.count; i++) par[i] = i;
+  const find = i => { while (par[i] !== i) i = par[i] = par[par[i]]; return i; }, join = (a, b) => { a = find(a); b = find(b); if (a !== b) par[a] = b; };
+  const seen = new Map(); // (split corners: the same position is the same corner)
+  for (let i = 0; i < p.count; i++) { const k = Math.round(p.getX(i) * 1e3) + ',' + Math.round(p.getY(i) * 1e3) + ',' + Math.round(p.getZ(i) * 1e3), j = seen.get(k); if (j === undefined) seen.set(k, i); else join(i, j); }
+  const v = t => ix ? ix[t] : t;
+  const used = new Uint8Array(p.count); // (corners no triangle uses: an index already trimmed leaves them in the buffer)
+  for (let t = 0; t < tris; t++) { const a = v(t * 3), b = v(t * 3 + 1), c = v(t * 3 + 2); join(a, b); join(b, c); used[a] = used[b] = used[c] = 1; }
+  const box = new Map();
+  for (let i = 0; i < p.count; i++) { if (!used[i]) continue; const x = p.getX(i), y = p.getY(i), z = p.getZ(i), X = e[0] * x + e[4] * y + e[8] * z + e[12], Y = e[1] * x + e[5] * y + e[9] * z + e[13], Z = e[2] * x + e[6] * y + e[10] * z + e[14], r = find(i), B = box.get(r);
+    if (!B) box.set(r, [X, Y, Z, X, Y, Z]); else { if (X < B[0]) B[0] = X; if (Y < B[1]) B[1] = Y; if (Z < B[2]) B[2] = Z; if (X > B[3]) B[3] = X; if (Y > B[4]) B[4] = Y; if (Z > B[5]) B[5] = Z; } }
+  const drop = new Set();
+  for (const [r, B] of box) if (B[3] - B[0] < 6 && B[5] - B[2] < 6 && B[4] - B[1] < 3 && onStreet((B[0] + B[3]) / 2, (B[2] + B[5]) / 2)) drop.add(r);
+  if (!drop.size) return 0;
+  const keep = []; for (let t = 0; t < tris; t++) { const a = v(t * 3); if (!drop.has(find(a))) keep.push(a, v(t * 3 + 1), v(t * 3 + 2)); }
+  g.setIndex(keep); g.computeBoundingBox(); g.computeBoundingSphere(); return drop.size;
+}
 function groundGrid(THREE, meshes) {
   const v = new THREE.Vector3(), sets = []; let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
   for (const m of meshes) {
@@ -157,6 +195,10 @@ export async function loadPHS(ctx) {
       offsets.set(o, off);
     }
     for (const [o, off] of offsets) o.position.y += off;
+    // the campus furniture (one draped mesh) put benches and bins out on the public streets' asphalt, where the game has
+    // its own street: those pieces go (below, in the drape). Their boxes get no collider (onAsphalt, below), so nothing
+    // hidden still blocks the way
+    const onSt = ctx.onStreet || (() => false); let hid = 0;
 
     // ---- drape: every vertex sits its stored lift above the game ground under it
     const seen = new Set(), ground = new Map(); // ground drape mesh -> polygonOffset tier
@@ -176,9 +218,10 @@ export async function loadPHS(ctx) {
       }
       if (hi - lo < 0.6 && hi < 0.6) { // flat, ground-hugging layer
         const nm = o.userData.name || o.name, tier = /cover/i.test(nm) ? 0 : /mark|path|line|paint/i.test(nm) ? 2 : 1;
-        for (const m of meshes) ground.set(m, tier);
-      }
+        for (const m of meshes) { ground.set(m, tier); if (ctx.onPublic) trimPublic(m, ctx.onPublic); }
+      } else for (const m of meshes) hid += dropPublicPieces(m, onSt); // (draped props: the furniture is one mesh; cloned above if shared)
     }
+    if (hid) console.info('[phs]', hid, 'props on the public street not drawn');
 
     groundGrid(THREE, [...ground.keys()]); // the cover, the paving, and the paths and paint on them (a campus path stands up to 20 cm over the terrain)
 

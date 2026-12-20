@@ -32,6 +32,17 @@ function segClosest(px, pz, ax, az, bx, bz, out) {
   out.x = ax + dx * t; out.z = az + dz * t; out.t = t; return out;
 }
 
+// the point s metres along polyline p ([x, z, ...]), into out ([x, z]); and the way it runs there (out[2], out[3])
+function pointAlong(p, s, out) {
+  let cum = 0; const n = p.length;
+  for (let k = 0; k < n - 2; k += 2) {
+    const dx = p[k + 2] - p[k], dz = p[k + 3] - p[k + 1], L = Math.hypot(dx, dz);
+    if (cum + L >= s || k === n - 4) { const f = L ? Math.max(0, Math.min(1, (s - cum) / L)) : 0; out[0] = p[k] + dx * f; out[1] = p[k + 1] + dz * f; out[2] = L ? dx / L : 1; out[3] = L ? dz / L : 0; return out; }
+    cum += L;
+  }
+  out[0] = p[0]; out[1] = p[1]; out[2] = 1; out[3] = 0; return out;
+}
+
 export class RoadSurface {
   // roads: D.roads ([nameIdx, type, width, pts, mph]); buildings: D.buildings
   constructor(roads, buildings, opts = {}) {
@@ -295,46 +306,156 @@ export class RoadSurface {
     let P = (this.prof || (this.prof = []))[ri];
     if (P && this.prov[ri] !== undefined && this.prov[ri] !== this.epoch()) P = null; // built short of ground that may be here now
     if (!P) {
-      const p = this.roads[ri][3], n = Math.max(2, Math.ceil(this.len[ri] / PSTEP) + 1), raw = new Float32Array(n);
-      let miss = 0;
-      let k = 0, cum = 0, segL = Math.hypot(p[2] - p[0], p[3] - p[1]);
-      for (let i = 0; i < n; i++) {
-        const t = Math.min(i * PSTEP, this.len[ri]);
-        while (t > cum + segL && k < p.length - 4) { cum += segL; k += 2; segL = Math.hypot(p[k + 2] - p[k], p[k + 3] - p[k + 1]); }
-        const f = segL ? (t - cum) / segL : 0;
-        const h = terrainAt(p[k] + (p[k + 2] - p[k]) * f, p[k + 1] + (p[k + 3] - p[k + 1]) * f);
-        if (h === null || h === undefined) { raw[i] = NaN; miss++; } else raw[i] = h;
+      const p = this.roads[ri][3], S0 = this._smooth(ri, terrainAt), n = S0.P.length, miss = S0.miss;
+      const unk = this.unk || (this.unk = []); unk[ri] = S0.U;
+      if (S0.none) { // none of its ground is here: no height at all (surfaceAt answers null, nothing pins to it)
+        this.prof[ri] = S0.P; this.prov[ri] = this.epoch ? this.epoch() : undefined; this.hadProv = true; return NaN;
       }
-      const unk = this.unk || (this.unk = []); unk[ri] = undefined;
-      if (miss === n) { // none of its ground is here: no height at all (surfaceAt answers null, nothing pins to it)
-        this.prof[ri] = new Float32Array(n).fill(NaN); this.prov[ri] = this.epoch ? this.epoch() : undefined; this.hadProv = true; return NaN;
-      }
-      if (miss) { // some of it isn't here yet: carry the nearest known height across the gap (both ways)
-        const U = unk[ri] = new Uint8Array(n); for (let i = 0; i < n; i++) U[i] = raw[i] === raw[i] ? 0 : 1;
-        let last = NaN; for (let i = 0; i < n; i++) if (raw[i] === raw[i]) last = raw[i]; else raw[i] = last;
-        last = NaN; for (let i = n - 1; i >= 0; i--) if (raw[i] === raw[i]) last = raw[i]; else raw[i] = last;
-      }
-      P = new Float32Array(n); const R = Math.ceil(PSIGMA * 2 / PSTEP);
-      for (let i = 0; i < n; i++) { let a = 0, w = 0; for (let j = -R; j <= R; j++) { const ii = Math.min(n - 1, Math.max(0, i + j)), g = Math.exp(-0.5 * (j * PSTEP / PSIGMA) ** 2); a += raw[ii] * g; w += g; } P[i] = a / w; }
+      P = Float32Array.from(S0.P);
       this.prof[ri] = P; this.prov[ri] = miss && this.epoch ? this.epoch() : undefined; if (miss) this.hadProv = true;
+      this._twin(ri, P, terrainAt);
       // junctions: each road was smoothed on its own, so where a side street meets a bigger road their heights
       // disagreed and the surface stepped (metres, on hills) where ownership switched. Pin each end to the height of
       // the road it runs into and taper the correction back along the street.
-      const pinL = Math.min(40, this.len[ri] * 0.45);
+      const pinL = Math.min(40, Math.max(this.len[ri] * 0.45, Math.min(this.len[ri], 16))); // (no shorter than 16 m, or the whole piece: tighter threw a hump)
       for (const end of [0, 1]) {
         const ex = end ? p[p.length - 2] : p[0], ez = end ? p[p.length - 1] : p[1];
-        const q = this.query(ex, ez, {}); if (!q || q.road === ri) continue; // own object: the caller is still holding this._q
+        let q = this.query(ex, ez, {}); // own object: the caller is still holding this._q
+        if (q && q.road === ri) { // its own cell (two the same width, end to side): the road just past its end, if any
+          const n2 = p.length, ox = end ? p[n2 - 2] - p[n2 - 4] : p[0] - p[2], oz = end ? p[n2 - 1] - p[n2 - 3] : p[1] - p[3], ol = Math.hypot(ox, oz) || 1;
+          q = this.query(ex + ox / ol * (CELL + 1), ez + oz / ol * (CELL + 1), {}); if (q && q.road === ri) q = null; }
+        if (!q) continue;
         const oj = q.road, dom = this.roads[oj][2] > this.roads[ri][2] || (this.roads[oj][2] === this.roads[ri][2] && oj < ri);
         if (!dom || q.d > this.roads[oj][2] / 2 + this.sw[oj] + 2) continue;
-        const sj = q.s, target = this.profileAt(oj, sj, terrainAt), cur = end ? P[n - 1] : P[0], dh = target - cur;
+        const sj = q.s, target = this.profileAt(oj, sj, terrainAt), cur = end ? P[n - 1] : P[0];
         if (this.prov[oj] !== undefined) { this.prov[ri] = this.prov[oj]; this.hadProv = true; } // pinned to a guess: build again with it
         const U = this.unk[oj]; if (!(target === target) || (U && U[Math.min(U.length - 1, Math.round(sj / PSTEP))])) continue; // its ground there isn't here yet
-        if (Math.abs(dh) < 0.01) continue;
-        for (let i = 0; i < n; i++) { const dist = end ? (n - 1 - i) * PSTEP : i * PSTEP; if (dist > pinL) continue; const t = dist / pinL, w = 1 - t * t * (3 - 2 * t); P[i] += dh * w; }
+        // the street's run inside the other road (to the far side of its walk) takes that road's height outright, and so
+        // does the first point past it (the other road's height carried on along its way: the switch from one surface to
+        // the other falls between the two, so they meet level); only then does it taper back to its own. Pinned at the
+        // end alone, a side street climbing off a main road met it 0.4 m high at the curb line.
+        let dh = target - cur, k0 = 0;
+        { const o = [0, 0, 0, 0], o2 = [0, 0, 0, 0], qq = {}, Lj = this.len[oj]; let ls = sj, lx = ex, lz = ez;
+          for (let k = 0; k < n && k * PSTEP <= 60; k++) {
+            const i = end ? n - 1 - k : k; pointAlong(p, Math.min(i * PSTEP, this.len[ri]), o);
+            const q2 = this.query(o[0], o[1], qq), inside = !!q2 && q2.road === oj;
+            let s2 = inside ? q2.s : (pointAlong(this.roads[oj][3], ls, o2), ls + (o[0] - lx) * o2[2] + (o[1] - lz) * o2[3]);
+            s2 = Math.max(0, Math.min(Lj, s2));
+            const h = this.profileAt(oj, s2, terrainAt); if (!(h === h)) break;
+            dh = h - P[i]; P[i] = h; k0 = k + 1; ls = s2; lx = o[0]; lz = o[1];
+            if (!inside) break;
+          } }
+        // and the grade: the taper starts at the held stretch's slope (dh + g d), not its own, so there is no break in
+        // grade where the hold ends (one was a hump or dip that threw cars on every hillside junction)
+        let g = 0;
+        if (k0 >= 2 && k0 < n && pinL >= 16) { const ia = end ? n - k0 : k0 - 1, ib = end ? n - k0 + 1 : k0 - 2, ic = end ? n - 1 - k0 : k0;
+          g = Math.max(-0.3, Math.min(0.3, (P[ia] - P[ib]) / PSTEP - (P[ic] - (P[ia] - dh)) / PSTEP)); }
+        if (Math.abs(dh) < 0.01 && Math.abs(g) < 0.005) continue;
+        for (let k = k0; k < n; k++) { const i = end ? n - 1 - k : k, dist = (k - k0 + (k0 ? 1 : 0)) * PSTEP; if (dist > pinL) break; const t = dist / pinL, w = 1 - t * t * (3 - 2 * t); P[i] += (dh + g * dist) * w; } // (none held: the end itself takes the whole correction)
       }
     }
     const x = Math.min(P.length - 1.001, Math.max(0, s / PSTEP)), i = Math.floor(x);
     return P[i] + (P[i + 1] - P[i]) * (x - i);
+  }
+  // the centre line's terrain profile, smoothed (PSIGMA), with no junction pins and no twin: { P, miss, U, none }.
+  // The map splits a street into pieces at every junction and change (Springbrook Drive in 25 m bits): smoothed one by
+  // one, each piece's profile bent away from its neighbour's at their shared end, metres apart on a hill. So the
+  // smoothing reads on past each end into the same street's next pieces (_ext), and two pieces agree where they meet.
+  _smooth(ri, terrainAt) {
+    const p = this.roads[ri][3], n = Math.max(2, Math.ceil(this.len[ri] / PSTEP) + 1), R = Math.ceil(PSIGMA * 2 / PSTEP);
+    const pre = this._ext(ri, 0, R * PSTEP).reverse(), post = this._ext(ri, 1, R * PSTEP), m = pre.length + n + post.length, raw = new Float32Array(m);
+    const ter = (x, z) => { const h = terrainAt(x, z); return h === null || h === undefined ? NaN : h; };
+    let miss = 0, emiss = 0, k = 0, cum = 0, segL = Math.hypot(p[2] - p[0], p[3] - p[1]);
+    for (let i = 0; i < pre.length; i++) { const h = ter(pre[i][0], pre[i][1]); raw[i] = h; if (h !== h) emiss++; } // (h itself: a Float32Array slot never equals most numbers put in it)
+    for (let i = 0; i < n; i++) {
+      const t = Math.min(i * PSTEP, this.len[ri]);
+      while (t > cum + segL && k < p.length - 4) { cum += segL; k += 2; segL = Math.hypot(p[k + 2] - p[k], p[k + 3] - p[k + 1]); }
+      const f = segL ? (t - cum) / segL : 0;
+      const h = ter(p[k] + (p[k + 2] - p[k]) * f, p[k + 1] + (p[k + 3] - p[k + 1]) * f); raw[pre.length + i] = h; if (h !== h) miss++;
+    }
+    for (let i = 0; i < post.length; i++) { const h = ter(post[i][0], post[i][1]); raw[pre.length + n + i] = h; if (h !== h) emiss++; }
+    if (miss === n) return { P: new Float32Array(n).fill(NaN), miss, U: undefined, none: true };
+    let U;
+    if (miss) { U = new Uint8Array(n); for (let i = 0; i < n; i++) U[i] = raw[pre.length + i] === raw[pre.length + i] ? 0 : 1; }
+    if (miss || emiss) { // some of it isn't here yet: carry the nearest known height across the gap (both ways)
+      let last = NaN; for (let i = 0; i < m; i++) if (raw[i] === raw[i]) last = raw[i]; else raw[i] = last;
+      last = NaN; for (let i = m - 1; i >= 0; i--) if (raw[i] === raw[i]) last = raw[i]; else raw[i] = last;
+    }
+    const P = new Float32Array(n);
+    for (let i = 0; i < n; i++) { let a = 0, w = 0; for (let j = -R; j <= R; j++) { const ii = Math.min(m - 1, Math.max(0, pre.length + i + j)), g = Math.exp(-0.5 * (j * PSTEP / PSIGMA) ** 2); a += raw[ii] * g; w += g; } P[i] = a / w; }
+    return { P, miss: miss + emiss, U, none: false };
+  }
+  // where road ri's end (0: its start, 1: its finish) carries on as the same street (same name and kind, the way on
+  // nearest straight ahead): (next road * 2 + which of its ends touches), or -1
+  _next(ri, end) {
+    if (!this._ends || this._endsN !== this.roads.length) {
+      const m = this._ends = new Map(); this._endsN = this.roads.length;
+      this.roads.forEach((r, i) => { if (!r || !(r[0] >= -1) || !r[3] || r[3].length < 4) return; const p = r[3];
+        for (const e of [0, 1]) { const k = Math.round((e ? p[p.length - 2] : p[0]) * 2) + ',' + Math.round((e ? p[p.length - 1] : p[1]) * 2); let l = m.get(k); if (!l) m.set(k, l = []); l.push(i * 2 + e); } });
+    }
+    const r = this.roads[ri]; if (!r || !(r[0] >= -1) || !r[3] || r[3].length < 4) return -1; // (-1: unnamed, which carries on too)
+    const p = r[3], n = p.length, ex = end ? p[n - 2] : p[0], ez = end ? p[n - 1] : p[1];
+    const ox = end ? p[n - 2] - p[n - 4] : p[0] - p[2], oz = end ? p[n - 1] - p[n - 3] : p[1] - p[3], ol = Math.hypot(ox, oz) || 1; // out of ri
+    let best = -1, bd = r[0] >= 0 ? 0.5 : 0.8; // (no sharper than 60 degrees; unnamed pieces, 37: nearly straight on)
+    for (const c of this._ends.get(Math.round(ex * 2) + ',' + Math.round(ez * 2)) || []) {
+      const j = c >> 1, e = c & 1, q = this.roads[j]; if (j === ri || !q || q[0] !== r[0] || q[1] !== r[1] || !(this.len[j] > 0)) continue;
+      const qp = q[3], qm = qp.length, ix = e ? qp[qm - 4] - qp[qm - 2] : qp[2] - qp[0], iz = e ? qp[qm - 3] - qp[qm - 1] : qp[3] - qp[1]; // into j
+      const d = (ox * ix + oz * iz) / (ol * (Math.hypot(ix, iz) || 1)); if (d > bd) { bd = d; best = c; }
+    }
+    return best;
+  }
+  // the centre line carried on past ri's end into the same street's next pieces: points every PSTEP, need metres of them
+  _ext(ri, end, need) {
+    const out = [], seen = new Set([ri]), o = [0, 0, 0, 0]; let cur = ri, e = end, carry = 0;
+    while (out.length * PSTEP < need) {
+      const c = this._next(cur, e); if (c < 0) break; const j = c >> 1, je = c & 1; if (seen.has(j)) break; seen.add(j);
+      const q = this.roads[j][3], L = this.len[j]; let last = -1;
+      for (let t = PSTEP - carry; t <= L && out.length * PSTEP < need; t += PSTEP) { pointAlong(q, je ? L - t : t, o); out.push([o[0], o[1]]); last = t; }
+      carry = last < 0 ? carry + L : L - last; cur = j; e = 1 - je; // (carry: how far the last point is behind this end)
+    }
+    return out;
+  }
+  // A divided road is two ways, one per direction, each smoothed on its own: where they ran side by side their surfaces
+  // sat at different heights (up to a metre on a slope), a ledge across the asphalt where one carriageway's ground
+  // gave way to the other's, and cars climbing it. Each carriageway takes the mean of its own profile and its twin's
+  // (the same-named way running alongside, the other direction): both come out the same, so they meet level.
+  _twin(ri, P, terrainAt) {
+    const r = this.roads[ri]; if (!r || !(r[0] >= 0) || r[1] > 5 || this.len[ri] < 20) return;
+    if (!this.byName) { this.byName = new Map(); this.roads.forEach((q, i) => { if (q && q[0] >= 0 && q[1] <= 5) (this.byName.get(q[0]) || this.byName.set(q[0], []).get(q[0])).push(i); }); }
+    const sib = (this.byName.get(r[0]) || []).filter(j => j !== ri && this.len[j] >= 20); if (!sib.length) return;
+    const rawOf = this._rawC || (this._rawC = new Map()), raw = j => { let c = rawOf.get(j); if (!c || (c.e !== undefined && c.e !== this.epoch())) rawOf.set(j, c = (o => ({ P: o.P, e: o.miss && this.epoch ? this.epoch() : undefined, none: o.none }))(this._smooth(j, terrainAt))); return c; };
+    const p = r[3], n = P.length, c = { x: 0, z: 0, t: 0 }, w = r[2], C = new Float32Array(n);
+    const boxes = sib.map(j => { const q = this.roads[j][3]; let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (let k = 0; k < q.length; k += 2) { x0 = Math.min(x0, q[k]); x1 = Math.max(x1, q[k]); z0 = Math.min(z0, q[k + 1]); z1 = Math.max(z1, q[k + 1]); } return [x0, z0, x1, z1]; });
+    let k = 0, cum = 0, segL = Math.hypot(p[2] - p[0], p[3] - p[1]), any = false;
+    for (let i = 0; i < n; i++) {
+      const t = Math.min(i * PSTEP, this.len[ri]);
+      while (t > cum + segL && k < p.length - 4) { cum += segL; k += 2; segL = Math.hypot(p[k + 2] - p[k], p[k + 3] - p[k + 1]); }
+      const f = segL ? (t - cum) / segL : 0, x = p[k] + (p[k + 2] - p[k]) * f, z = p[k + 1] + (p[k + 3] - p[k + 1]) * f, tx = (p[k + 2] - p[k]) / (segL || 1), tz = (p[k + 3] - p[k + 1]) / (segL || 1);
+      let best = null;
+      for (let b = 0; b < sib.length; b++) {
+        const j = sib[b], wj = this.roads[j][2], reach = (w + wj) / 2 + 16, bb = boxes[b];
+        if (x < bb[0] - reach || x > bb[2] + reach || z < bb[1] - reach || z > bb[3] + reach) continue;
+        const q = this.roads[j][3]; let bd = reach, bs = 0, btx = 0, btz = 0, bx = 0, bz = 0, qc = 0;
+        for (let m = 0; m < q.length - 2; m += 2) { const L = Math.hypot(q[m + 2] - q[m], q[m + 3] - q[m + 1]); segClosest(x, z, q[m], q[m + 1], q[m + 2], q[m + 3], c);
+          const d = Math.hypot(c.x - x, c.z - z); if (d < bd) { bd = d; bs = qc + c.t * L; bx = c.x; bz = c.z; btx = (q[m + 2] - q[m]) / (L || 1); btz = (q[m + 3] - q[m + 1]) / (L || 1); } qc += L; }
+        if (bd >= reach || Math.abs(tx * btx + tz * btz) < 0.8) continue; // running the same line (either direction)...
+        if (bd > 2 && Math.abs((bx - x) * tx + (bz - z) * tz) > 0.5 * bd) continue; // ...alongside, not on ahead (the street carrying on)
+        if (!best || bd < best.d) best = { j, d: bd, s: bs, reach };
+      }
+      if (!best) continue;
+      const R0 = raw(best.j); if (R0.none) continue;
+      const xs = Math.min(R0.P.length - 1.001, Math.max(0, best.s / PSTEP)), xi = Math.floor(xs), hj = R0.P[xi] + (R0.P[xi + 1] - R0.P[xi]) * (xs - xi);
+      if (!(hj === hj)) continue;
+      const wgt = Math.min(1, (best.reach - best.d) / 6); // fading out where the two part
+      C[i] = (hj - P[i]) * 0.5 * wgt; any = true;
+      if (R0.e !== undefined) { this.prov[ri] = R0.e; this.hadProv = true; }
+    }
+    // the correction smoothed along the road like the profile itself: where a sibling ends, or the two part, it
+    // fades over tens of metres (added as found, it threw a hump where it switched on and off)
+    if (any) { const R = Math.ceil(PSIGMA * 2 / PSTEP), S = new Float32Array(n);
+      for (let i = 0; i < n; i++) { let a = 0, ws = 0; for (let j = Math.max(-R, -i); j <= R && i + j < n; j++) { const g = Math.exp(-0.5 * (j * PSTEP / PSIGMA) ** 2); a += C[i + j] * g; ws += g; } S[i] = a / ws; }
+      for (let i = 0; i < n; i++) P[i] += S[i]; }
+    return any;
   }
   // how far to push the terrain mesh down under the built surface so nothing pokes through it
   // (only under the asphalt and walk: the bench beyond is the visible ground, so the mesh matches heightAt there)
