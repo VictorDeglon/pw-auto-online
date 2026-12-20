@@ -28,6 +28,7 @@ const SEGS = 16; // _query: a road longer than this many segments is searched bl
 const PSTEP = 4, PSIGMA = 20; // long-profile sample spacing and smoothing (m): roads ride over the 12.8 m terrain facets
 // the smoothing by class: a parkway is graded in long even grades, a lane follows the land more closely, a drive closer still
 const SIGMA = [48, 36, 32, 28, 24, 22, 16];
+const CAP = 4.5; // ...but a smoothed grade stays within this (m) of the land under it (_smooth)
 
 function segClosest(px, pz, ax, az, bx, bz, out) {
   const dx = bx - ax, dz = bz - az, L = dx * dx + dz * dz;
@@ -81,7 +82,7 @@ export class RoadSurface {
     if (opts.defer) this.order = order; // the caller paints them (a few at a time: src/world/outer.js)
     else for (const i of order) this.paint(i);
     this.epoch = opts.epoch || null; this.prov = []; this.hadProv = false; // provisional profiles: the epoch they were built in
-    this._q = { road: -1, d: 0, cx: 0, cz: 0, tx: 0, tz: 0, s: 0 }; this._c = { x: 0, z: 0, t: 0 }; this._blk = new WeakMap();
+    this._q = { road: -1, d: 0, cx: 0, cz: 0, tx: 0, tz: 0, s: 0, x: NaN, z: NaN }; this._c = { x: 0, z: 0, t: 0 }; this._blk = new WeakMap();
   }
   // ---------------------------------------------------------------- junctions
   // Where streets meet (they share a point: OpenStreetMap ways end on each other's middles as often as at each other's
@@ -216,8 +217,11 @@ export class RoadSurface {
     }
   }
   // nearest road at (x, z) within its corridor: fills and returns this._q, or null
+  // (the last answer is kept for the same spot: heightAt asks onRoad, then surfaceAt, there. It is kept per object, and
+  // index.html's ROADS is an Object.create of this one that shares its _q: a query on either moves _q, so a kept answer
+  // counts only while _q still holds its spot; else the wrapper's kept answer was the last ring point's road, not this)
   query(x, z, out) {
-    if (!out && x === this._lx && z === this._lz) return this._lr; // heightAt asks onRoad, then surfaceAt, at the same spot
+    if (!out && x === this._lx && z === this._lz && (this._lr === null || (this._lr.x === x && this._lr.z === z))) return this._lr;
     const r = this._query(x, z, out);
     if (!out) { this._lx = x; this._lz = z; this._lr = r; }
     return r;
@@ -226,7 +230,7 @@ export class RoadSurface {
     const gx = Math.floor((x - this.x0) / CELL), gz = Math.floor((z - this.z0) / CELL);
     if (gx < 0 || gz < 0 || gx >= this.nx || gz >= this.nz) return null;
     const ri = this.cells[gz * this.nx + gx] - 1; if (ri < 0 || !this.roads[ri]) return null; // (an outer tile's road list can change under its raster)
-    const p = this.roads[ri][3], q = out || this._q, c = this._c; let best = 1e9, along = 0, cum = 0;
+    const p = this.roads[ri][3], q = out || this._q, c = this._c; let best = 1e9, along = 0, cum = 0; q.x = NaN; // (in the middle of moving: no spot)
     if (p.length > 2 * SEGS + 2) { // a long road: only the blocks of segments whose box is nearer than the best so far (same answer)
       const B = this._blocks(p), bb = B.bb, cs = B.cum; let bk = -1;
       for (let b = 0, k0 = 0; k0 < p.length - 2; b++, k0 += 2 * SEGS) {
@@ -246,7 +250,7 @@ export class RoadSurface {
       if (d < best) { best = d; q.cx = c.x; q.cz = c.z; q.tx = (p[k + 2] - p[k]) / (L || 1); q.tz = (p[k + 3] - p[k + 1]) / (L || 1); along = cum + c.t * L; }
       cum += L;
     }
-    q.road = ri; q.d = Math.sqrt(best); q.s = along;
+    q.road = ri; q.d = Math.sqrt(best); q.s = along; q.x = x; q.z = z;
     const r = this.roads[ri][2] / 2 + this.sw[ri] + FLAT + this.band;
     return q.d <= r ? q : null;
   }
@@ -281,8 +285,8 @@ export class RoadSurface {
   // service road's edge sit on it rather than over the trench the terrain mesh is carved into under every road). The
   // first ring is at the road bed's height, the last under the terrain mesh, the ones between at the bed where that
   // stands clearly over the mesh and well under the mesh where it doesn't (so they cross in a line, not a band): so the strip never lies in the mesh's plane
-  // (the two fought, a shimmer along every curbed street) and no road edge stands over a ditch. apronAt answers the
-  // height of the same strip at a point, so what you stand on is what is drawn.
+  // (the two fought, a shimmer along every curbed street) and no road edge stands over a ditch. It stops short of other
+  // paving (apronStop). apronAt answers the height of the same strip at a point, so what you stand on is what is drawn.
   apronRings(ri) { const sw = this.sw[ri], t = this.roads[ri][1]; return this.curb[ri] ? APRON_C : t === 6 ? [0, sw + 0.2, sw + 1.2, sw + 3] : [0, sw + 0.3, sw + 1.5, sw + 4, sw + 8]; }
   apronEdge(ri) { return this.curb[ri] ? this.roads[ri][2] / 2 + this.sw[ri] - 0.05 : this.roads[ri][2] / 2 - 0.1; }
   hasApron(ri) { const t = this.roads[ri][1]; return t >= 0 && t <= 6; }
@@ -290,12 +294,21 @@ export class RoadSurface {
     if (b === null || b === undefined) return m; if (k === 0) return b + (curb ? 0.055 : 0.01); if (m === null || m === undefined) return b;
     return k === n - 1 || b <= m + 0.1 ? m - 0.5 : b; // well under, not just: a shallow crossing is a band where the two fight
   }
-  apronAt(x, z, terrainAt, meshAt) {
+  // where road ri's strip stops (drawn up to the ring before): on another road's paving (its asphalt, walk or shoulder),
+  // a corner's fillet, or a parking lot (lotAt: index.html lays a lot on the terrain mesh itself, so the strip over it
+  // would hide it and stand you above it)
+  apronStop(x, z, ri, lotAt) {
+    const q = this.query(x, z, this._qs || (this._qs = {})); // (its own object: the caller's query stays put)
+    if (q && q.road !== ri && q.d <= this.roads[q.road][2] / 2 + this.sw[q.road] + 0.3) return true;
+    return this.inFillet(x, z) || (!!lotAt && lotAt(x, z));
+  }
+  apronAt(x, z, terrainAt, meshAt, lotAt) {
     const q = this.query(x, z); if (!q) return null;
     const ri = q.road; if (!this.hasApron(ri)) return null;
     const R = this.apronRings(ri), dd = q.d - this.apronEdge(ri); if (dd < 0 || dd > R[R.length - 1]) return null;
     const cx = q.cx, cz = q.cz, d = q.d || 1, ux = (x - cx) / d, uz = (z - cz) / d, e = this.apronEdge(ri), curb = !!this.curb[ri]; // (copied: the calls below move this._q)
     let k = 0; while (k < R.length - 2 && dd > R[k + 1]) k++;
+    for (let j = 1; j <= k + 1; j++) if (this.apronStop(cx + ux * (e + R[j]), cz + uz * (e + R[j]), ri, lotAt)) return null; // stopped on the way out: no strip here
     const at = j => { const px = cx + ux * (e + R[j]), pz = cz + uz * (e + R[j]); return this.apronY(j, R.length, this.surfaceAt(px, pz, terrainAt) ?? terrainAt(px, pz), meshAt(px, pz), curb); };
     const a = at(k), b = at(k + 1); if (a === null || b === null || a === undefined || b === undefined) return null;
     const f = (dd - R[k]) / (R[k + 1] - R[k]); return a + (b - a) * f;
@@ -340,7 +353,7 @@ export class RoadSurface {
       }
       P = Float32Array.from(S0.P);
       this.prof[ri] = P; this.prov[ri] = miss && this.epoch ? this.epoch() : undefined; if (miss) this.hadProv = true;
-      this._twin(ri, P, terrainAt);
+      const tw = this._twin(ri, P, terrainAt, S0.T); if (tw) this._cap(P, tw.lo, S0.SG, tw.hi); // (the twin's correction can lift it back off the land: held over the lower of the two carriageways' land, which both of them see, so they stay together)
       // junctions: each road was smoothed on its own, so where a side street meets a bigger road their heights
       // disagreed and the surface stepped (metres, on hills) where ownership switched. Pin each end to the height of
       // the road it runs into and taper the correction back along the street.
@@ -410,7 +423,18 @@ export class RoadSurface {
     }
     const P = new Float32Array(n);
     for (let i = 0; i < n; i++) { let a = 0, w = 0; for (let j = -R; j <= R; j++) { const ii = Math.min(m - 1, Math.max(0, pre.length + i + j)), g = Math.exp(-0.5 * (j * PSTEP / SG) ** 2); a += raw[ii] * g; w += g; } P[i] = a / w; }
-    return { P, miss: miss + emiss, U, none: false };
+    const T = raw.slice(pre.length, pre.length + n); this._cap(P, T, SG);
+    return { P, miss: miss + emiss, U, none: false, T, SG };
+  }
+  // a long even grade, held within CAP of the land T under it: smoothed over 36 m, Scripps Poway Parkway rode 8 m over a
+  // canyon with nothing under it (no bridge, no fill drawn). The excess is taken back under a Gaussian as wide as the
+  // smoothing SG round each place it's over (the envelope of them all), so the grade bends gently into it, no hump
+  _cap(P, T, SG, T2 = T) { // (T2: the land it may not sink under by more than CAP, when that's another line)
+    const n = P.length, W = Math.ceil(SG * 3 / PSTEP); let E = null;
+    for (let i = 0; i < n; i++) { const dv = P[i] - T[i], du = P[i] - T2[i], c = dv > CAP ? CAP - dv : du < -CAP ? -CAP - du : 0; if (!c) continue;
+      if (!E) E = [new Float32Array(n), new Float32Array(n)]; // (down, up)
+      for (let j = Math.max(0, i - W); j <= Math.min(n - 1, i + W); j++) { const g = c * Math.exp(-0.5 * ((j - i) * PSTEP / SG) ** 2); if (g < E[0][j]) E[0][j] = g; if (g > E[1][j]) E[1][j] = g; } }
+    if (E) for (let i = 0; i < n; i++) P[i] += E[0][i] + E[1][i];
   }
   // where road ri's end (0: its start, 1: its finish) carries on as the same street (same name and kind, the way on
   // nearest straight ahead): (next road * 2 + which of its ends touches), or -1
@@ -446,12 +470,12 @@ export class RoadSurface {
   // sat at different heights (up to a metre on a slope), a ledge across the asphalt where one carriageway's ground
   // gave way to the other's, and cars climbing it. Each carriageway takes the mean of its own profile and its twin's
   // (the same-named way running alongside, the other direction): both come out the same, so they meet level.
-  _twin(ri, P, terrainAt) {
+  _twin(ri, P, terrainAt, T) { // T: its land; answers null, or { lo, hi } the lower and higher of the two carriageways' land
     const r = this.roads[ri]; if (!r || !(r[0] >= 0) || r[1] > 5 || this.len[ri] < 20) return;
     if (!this.byName) { this.byName = new Map(); this.roads.forEach((q, i) => { if (q && q[0] >= 0 && q[1] <= 5) (this.byName.get(q[0]) || this.byName.set(q[0], []).get(q[0])).push(i); }); }
     const sib = (this.byName.get(r[0]) || []).filter(j => j !== ri && this.len[j] >= 20); if (!sib.length) return;
-    const rawOf = this._rawC || (this._rawC = new Map()), raw = j => { let c = rawOf.get(j); if (!c || (c.e !== undefined && c.e !== this.epoch())) rawOf.set(j, c = (o => ({ P: o.P, e: o.miss && this.epoch ? this.epoch() : undefined, none: o.none }))(this._smooth(j, terrainAt))); return c; };
-    const p = r[3], n = P.length, c = { x: 0, z: 0, t: 0 }, w = r[2], C = new Float32Array(n);
+    const rawOf = this._rawC || (this._rawC = new Map()), raw = j => { let c = rawOf.get(j); if (!c || (c.e !== undefined && c.e !== this.epoch())) rawOf.set(j, c = (o => ({ P: o.P, T: o.T, e: o.miss && this.epoch ? this.epoch() : undefined, none: o.none }))(this._smooth(j, terrainAt))); return c; };
+    const p = r[3], n = P.length, c = { x: 0, z: 0, t: 0 }, w = r[2], C = new Float32Array(n), lo = T ? Float32Array.from(T) : null, hi = T ? Float32Array.from(T) : null;
     const boxes = sib.map(j => { const q = this.roads[j][3]; let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (let k = 0; k < q.length; k += 2) { x0 = Math.min(x0, q[k]); x1 = Math.max(x1, q[k]); z0 = Math.min(z0, q[k + 1]); z1 = Math.max(z1, q[k + 1]); } return [x0, z0, x1, z1]; });
     let k = 0, cum = 0, segL = Math.hypot(p[2] - p[0], p[3] - p[1]), any = false;
     for (let i = 0; i < n; i++) {
@@ -475,6 +499,7 @@ export class RoadSurface {
       if (!(hj === hj)) continue;
       const wgt = Math.min(1, (best.reach - best.d) / 6); // fading out where the two part
       C[i] = (hj - P[i]) * 0.5 * wgt; any = true;
+      if (lo && R0.T) { const tj = R0.T[xi] + (R0.T[xi + 1] - R0.T[xi]) * (xs - xi); if (tj === tj) { lo[i] = T[i] + Math.min(0, tj - T[i]) * wgt; hi[i] = T[i] + Math.max(0, tj - T[i]) * wgt; } }
       if (R0.e !== undefined) { this.prov[ri] = R0.e; this.hadProv = true; }
     }
     // the correction smoothed along the road like the profile itself: where a sibling ends, or the two part, it
@@ -482,7 +507,7 @@ export class RoadSurface {
     if (any) { const R = Math.ceil(PSIGMA * 2 / PSTEP), S = new Float32Array(n);
       for (let i = 0; i < n; i++) { let a = 0, ws = 0; for (let j = Math.max(-R, -i); j <= R && i + j < n; j++) { const g = Math.exp(-0.5 * (j * PSTEP / PSIGMA) ** 2); a += C[i + j] * g; ws += g; } S[i] = a / ws; }
       for (let i = 0; i < n; i++) P[i] += S[i]; }
-    return any;
+    return any && lo ? { lo, hi } : null;
   }
   // how far to push the terrain mesh down under the built surface so nothing pokes through it
   // (only under the asphalt and walk: the bench beyond is the visible ground, so the mesh matches heightAt there)

@@ -327,8 +327,10 @@ horizon line, not in leather, wood, badges or emoji.
 - Trails are decomposed granite (`SURF.path`): compacted down the middle, loose at ragged edges, stones along them.
 - Roads are graded like real ones (`src/world/roadsurface.js`): long, smooth grades (a parkway or arterial evened out
   over a longer stretch than a hillside street, a lane or a drive), never a roller coaster over every bump of the
-  land; every road, curbed or not, stands on a graded strip of ground that runs from its edge back down (or up) to the
-  land, so no edge of asphalt, shoulder or walk ever floats over the land or sinks into it.
+  land, and never more than a few metres off it (no road rides over a canyon on nothing); every road, curbed or not,
+  stands on a graded strip of ground that runs from its edge back down (or up) to the land, so no edge of asphalt,
+  shoulder or walk ever floats over the land or sinks into it. The strip stops short of other paving (another road's
+  asphalt, walk or shoulder, a corner, a parking lot) and never lies over it; a house's drive and walks lie on it.
 - The aerial photo never shows on the ground (`src/nature/ground.js`): it only decides which ground lies where. Each
   ground is painted in its own colour, near and far: tan decomposed granite, golden thatch (olive where it's greener,
   straw in the sun), lawn, leaf litter and bark mulch, warm granite, beach sand. Past the first few metres, dark wild

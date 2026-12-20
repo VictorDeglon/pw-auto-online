@@ -1043,7 +1043,7 @@ function heightAt0(x, z) {
 }
 // the graded strip beside a road where it stands above the terrain mesh (drawn by apron(); src/world/roadsurface.js apronAt)
 function benchOver(x, z, g) { if (PADS && PADS.at(x, z) !== null) return g; return benchOver0(x, z, g); }
-function benchOver0(x, z, g) { const b = ROADS && ROADS.apronAt ? ROADS.apronAt(x, z, terrainAt, coreMeshAt) : null; return b !== null && b > g ? b : g; }
+function benchOver0(x, z, g) { const b = ROADS && ROADS.apronAt ? ROADS.apronAt(x, z, terrainAt, coreMeshAt, inParkingLot) : null; return b !== null && b > g ? b : g; }
 // the ground as it was before any pad was graded into it (src/world/pads.js plans from this)
 function natAt(x, z) { const g = coreMeshAt(x, z); return g !== null ? benchOver0(x, z, g) : builtAt(x, z); }
 function builtAt(x, z) {
@@ -2086,18 +2086,22 @@ function curbFace(gb, p, off, sg, outer = false) {
 // the ground behind a curbed walk, drawn with the terrain's own material (photo and detail layers, src/nature/ground.js):
 // from walk height at the walk's back edge down onto the terrain mesh 14 m out, following the road surface's bench and
 // slope (src/world/roadsurface.js benchAt) in between, so there's no pit and no wall between the sidewalk and the yards
-function apron(ch, p, off, sg, ri) { // rings and heights: src/world/roadsurface.js apronRings, apronY (as apronAt answers them)
-  const n = p.length / 2; if (n < 2 || !AER.ground || !ROADS || !ROADS.apronRings) return;
-  const APRON = ROADS.apronRings(ri), curb = !!ROADS.curb[ri], rows = [];
+// (an outer tile's curbed road (RS its own surface, ri its own index) keeps the strip it always had: walk height, then
+// the terrain mesh or the walk's height, whichever is higher, down to the mesh 14 m out; heightAt has no strip there)
+const APRON_OUT = [0, 1.5, 4.5, 9, 14];
+function apron(ch, p, off, sg, ri, RS = ROADS) { // rings, heights and stops: src/world/roadsurface.js apronRings, apronY, apronStop (as apronAt answers them)
+  const n = p.length / 2; if (n < 2 || !AER.ground || !ROADS) return;
+  const core = RS === ROADS && ri >= 0 && !!ROADS.apronRings, APRON = core ? ROADS.apronRings(ri) : APRON_OUT, curb = !core || !!ROADS.curb[ri], rows = [];
   for (let i = 0; i < n; i++) {
     let tx = 0, tz = 0;
     if (i > 0) { const dx = p[i * 2] - p[i * 2 - 2], dz = p[i * 2 + 1] - p[i * 2 - 1], l = Math.hypot(dx, dz) || 1; tx += dx / l; tz += dz / l; }
     if (i < n - 1) { const dx = p[i * 2 + 2] - p[i * 2], dz = p[i * 2 + 3] - p[i * 2 + 1], l = Math.hypot(dx, dz) || 1; tx += dx / l; tz += dz / l; }
     const tl = Math.hypot(tx, tz) || 1; tx /= tl; tz /= tl; const nx = -tz, nz = tx;
-    let stop = null; // the apron ends where another road's asphalt starts: it used to climb over a road lower down (in a cut, across a median)
+    let stop = null; // the apron ends where other paving starts: it used to climb over a road lower down (in a cut, across a median), a walk, a lot
     rows.push(APRON.map((d, k) => { if (stop) return stop; const o = off + sg * d, x = p[i * 2] + nx * o, z = p[i * 2 + 1] + nz * o;
-      if (k > 0) { const qo = ROADS.query(x, z, {}); if (qo && qo.road !== ri && qo.d <= ROADS.roads[qo.road][2] / 2 + 0.6) { const o2 = off + sg * APRON[k - 1] + sg * 0.05, x2 = p[i * 2] + nx * o2, z2 = p[i * 2 + 1] + nz * o2; return (stop = [x2, builtAt(x2, z2) + 0.04, z2]); } }
+      if (k > 0 && (core ? ROADS.apronStop(x, z, ri, inParkingLot) : ROADS.onAsphalt(x, z, 0.6))) { const o2 = off + sg * APRON[k - 1] + sg * 0.05, x2 = p[i * 2] + nx * o2, z2 = p[i * 2 + 1] + nz * o2; return (stop = [x2, builtAt(x2, z2) + 0.04, z2]); }
       if (PADS && PADS.at(x, z) !== null) { const g = meshAt(x, z); return [x, (g ?? builtAt(x, z)) - 0.1, z]; } // a graded house pad draws its own ground: under it
+      if (!core) { const m = meshAt(x, z), b = builtAt(x, z); return [x, k === 0 ? b + 0.055 : k === APRON.length - 1 ? (m ?? b) : Math.max(m ?? -1e9, b), z]; }
       const y = ROADS.apronY(k, APRON.length, builtAt(x, z), coreMeshAt(x, z), curb); return [x, y, z]; }));
   }
   for (let i = 0; i < n - 1; i++) for (let k = 0; k < APRON.length - 1; k++) {
@@ -4071,7 +4075,7 @@ function* paveRoadSteps(t, w, p, rd) {
   if (t >= 1 && t <= 5 && curb) for (const sg of [1, -1]) {
     for (const q of sideP(sg)) {
       ribbon(ch.side, q, sw - 0.06, sg * (w / 2 + 0.03 + (sw - 0.06) / 2), 0.065, [0.86, 0.85, 0.81], 1); curbFace(ch.side, q, sg * (w / 2 + 0.02), sg);
-      apron(ch, q, sg * (w / 2 + sw - 0.05), sg, ri); // the graded ground behind the walk, up to walk height
+      apron(ch, q, sg * (w / 2 + sw - 0.05), sg, ri, RS); // the graded ground behind the walk, up to walk height
     }
     yield;
   }
@@ -4161,7 +4165,7 @@ async function buildWorld() {
     const crv = ROADS ? ROADS.carveAt(_tmpA[0], _tmpA[1], 0.18) : 0;
     MESHG[J * HGW + I] = heightAt(_tmpA[0], _tmpA[1]) - (inZ[J * HGW + I] ? 0.35 : 0) - crv;
   }
-  { const t0 = performance.now(), key = bakeKey('meshg', HGW, HGH, D.roads.length, D.bounds.join(','), 'sigma-by-class-2'), got = await bakeGet(key); // the terrain fitted under the roads: from the last visit when it's there (src/bakecache.js)
+  { const t0 = performance.now(), key = bakeKey('meshg', HGW, HGH, D.roads.length, D.bounds.join(','), 'sigma-by-class-4'), got = await bakeGet(key); // the terrain fitted under the roads: from the last visit when it's there (src/bakecache.js)
     if (got && got.length === MESHG.length) { MESHG.set(got); console.info('[terrain] fitted under the roads (kept from the last visit)', Math.round(performance.now() - t0), 'ms'); }
     else { const n = fitUnderRoads(MESHG, HGW, HGH, (i, j, out) => aerInv(i * CELLPX, j * CELLPX, out), 12.8, 4); console.info('[terrain] cells lowered under roads', n, Math.round(performance.now() - t0), 'ms'); bakePut(key, MESHG.slice()); }
     await tick(); }
