@@ -9093,7 +9093,7 @@ function updatePeds(dt) {
       const adt = p.animDt; p.animDt = 0;
       if (!(lying && p.posed)) animRig(p.rig, speed, adt, lying ? null : mode); // a body that's down holds its heap: no clip resets it
       if (p.rig.human && !lying) { // passing close, people glance at you (and away again): those just going about their day
-        const calm = (p.state === 'walk' || p.state === 'idle' || p.state === 'roam' || p.state === 'group') && (!mode || mode === 'talk' || mode === 'phone') && !p.burn && !p.stagger;
+        const calm = (p.state === 'walk' || p.state === 'idle' || p.state === 'roam' || p.state === 'group') && mode !== 'fists' && mode !== 'hands' && mode !== 'injured' && !p.burn && !p.stagger;
         const want = calm && dP < 7 && !p.remote ? (p.glanceSeed ?? (p.glanceSeed = Math.random())) < 0.7 ? 1 : 0 : 0; // (some don't look up)
         p.gw = (p.gw || 0) + (want - (p.gw || 0)) * Math.min(1, adt * (want ? 2.5 : 1.5));
         if (p.gw > 0.02) { _glT.set(f.x, (player.inCar ? player.inCar.pos.y + 1.2 : player.pos.y + 1.55), f.z); glance(p.rig, _glT, p.gw * 0.85); }
