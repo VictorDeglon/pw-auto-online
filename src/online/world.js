@@ -132,7 +132,7 @@ export function puppetAI(p, dt) {
   if (d > 25) { p.pos.x = P.tx; p.pos.z = P.tz; } else { const k = 1 - Math.exp(-dt * 6); p.pos.x += dx * k; p.pos.z += dz * k; }
   let dr = P.tr - p.rotY; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); p.rotY += dr * Math.min(1, dt * 6);
   if (P.st === 'dead' && p.state !== 'dead') { p.state = 'dead'; p.health = 0; }
-  const speed = Math.min(7, Math.hypot(P.vx || 0, P.vz || 0));
+  const speed = P.net && P.sp !== undefined ? P.sp : Math.min(7, Math.hypot(P.vx || 0, P.vz || 0)); // the room's people: the speed it walks them at (src/online/peds.js)
   return { speed: speed > 0.25 ? speed : 0, mode: P.pose || null };
 }
 function stepPuppets(dt) { stepCars(WORLD.cars.values(), dt); }

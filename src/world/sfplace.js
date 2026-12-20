@@ -75,7 +75,7 @@ const AT_POI = { // things out front, who stands by the door, the place's own ve
   place_of_worship: { things: { 'religious statue': 1, 'angel statue': 0.5 }, people: ['priest'] },
 };
 const CLOTHES = ['sneakers', 'hat', 'jacket', 'sunglasses', 'backpack', 'boots', 'shirt', 'suit']; // set out on a shop's display case
-const SOLID = /bench|bus stop|dumpster|vending|phone booth|statue|sculpture|monument|memorial|fountain|playground|picnic|food cart|hot dog|vendor|atm|electrical box|planter|newspaper|mailbox|hydrant|parking meter|bollard|tire stack|oil drum|propane|grill|basketball|umbrella table|patio|couch|sofa|armchair|refrigerator|washing machine|lifeguard|porta potty|generator|concrete block|scaffolding|tree|palm|cypress|obelisk|totem|bust|display case|clothes rack|mannequin|speaker|stage lights/;
+const SOLID = /bench|bus stop|dumpster|trash can|wheelie bin|recycling bin|bike rack|shopping cart|barrel|crate|pallet|jersey barrier|road barrier|television|vending|phone booth|statue|sculpture|monument|memorial|fountain|playground|picnic|food cart|hot dog|vendor|atm|electrical box|planter|newspaper|mailbox|hydrant|parking meter|bollard|tire stack|oil drum|propane|grill|basketball|umbrella table|patio|couch|sofa|armchair|refrigerator|washing machine|lifeguard|porta potty|generator|concrete block|scaffolding|tree|palm|cypress|obelisk|totem|bust|display case|clothes rack|mannequin|speaker|stage lights/;
 
 function hash(a, b = 0, c = 0) { const h = Math.sin(a * 12.9898 + b * 78.233 + c * 37.719) * 43758.5453; return h - Math.floor(h); }
 function weighted(table, r) { const e = Object.entries(table); let t = e.reduce((s, [, w]) => s + w, 0) * r; for (const [k, w] of e) { t -= w; if (t <= 0) return k; } return e[e.length - 1][0]; }

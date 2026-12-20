@@ -1125,6 +1125,10 @@ function standAt(x, z) {
   const b = typeof BUILDER !== 'undefined' && BUILDER ? BUILDER.surfaceAt(x, z, heightAt(x, z) + 2) : -1e9;
   return Math.max(groundAt(x, z) + 0.01, b);
 }
+function feetAt(x, z) { // where a foot rests: as standAt, but on a flight of stairs the step itself (standAt: the slope through their noses)
+  const s = standAt(x, z), t = PADS && PADS.tread ? PADS.tread(x, z) : null;
+  return t === null ? s : Math.min(s, Math.max(t + 0.01, s - 0.2));
+}
 function meshAt(x, z) {
   const g = coreMeshAt(x, z); if (g !== null) return PADS ? PADS.at(x, z, g) ?? g : g;
   return OUTER.ready ? OUTER.meshAt(x, z) : null;
@@ -1630,6 +1634,30 @@ function computeWalks() {
     for (const f of [0.3, 0.5, 0.7]) { edgePos(e, e.len * f, o); for (const sd of [1, -1]) { const d = e.w / 2 + 1.0, w = ROADS.walkAt(o.x - o.tz * d * sd, o.z + o.tx * d * sd); if (w) { if (sd > 0) e.walkP = w.off; else e.walkN = w.off; } } }
     e.walkOff = e.walkP || e.walkN || 0;
   }
+  // how many people are out walking along it, 0..9 (tools/traffic/build-roads.mjs works out the same for the online
+  // room's people): by the street's kind, and the shops, schools and offices along it (footprints over 600 m2)
+  const BG = 50, big = new Map(), TB = [0, 5, 4, 3, 2, 1];
+  for (const b of D.buildings) {
+    const p = b[2], n = p.length / 2; let x = 0, z = 0, A = 0;
+    for (let i = 0, j = n - 1; i < n; j = i++) { x += p[i * 2]; z += p[i * 2 + 1]; A += p[j * 2] * p[i * 2 + 1] - p[i * 2] * p[j * 2 + 1]; }
+    A = Math.abs(A) / 2; if (A < 600) continue; const k = Math.floor(x / n / BG) * 100000 + Math.floor(z / n / BG); big.set(k, (big.get(k) || 0) + A);
+  }
+  for (const e of edges) {
+    if (!(e.walkP || e.walkN)) { e.busy = 0; continue; }
+    edgePos(e, e.len / 2, o); const gx = Math.floor(o.x / BG), gz = Math.floor(o.z / BG); let A = 0;
+    for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) A += big.get((gx + a) * 100000 + gz + b) || 0;
+    e.busy = Math.max(1, Math.min(9, Math.round((TB[e.t] || 1) + Math.min(4, A / 6000))));
+  }
+  PED_AREA.clear();
+}
+// how many people are about here, 0.1..1 of the most: the streets round it, weighted by length (Poway Road's shops
+// full, a hillside cul-de-sac a dog walker or two)
+const PED_AREA = new Map();
+function pedArea(x, z) {
+  const gx = Math.floor(x / EG), gz = Math.floor(z / EG), key = ckey(gx, gz); let f = PED_AREA.get(key);
+  if (f !== undefined) return f; let sum = 0, len = 0; const seen = new Set();
+  for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const c = egrid.get(ckey(gx + a, gz + b)); if (c) for (const ei of c) { if (seen.has(ei)) continue; seen.add(ei); const e = edges[ei]; if (e.t < 1 || e.t > 5) continue; sum += (e.busy || 0) * e.len; len += e.len; } }
+  f = len ? clamp(Math.pow(sum / len / 9, 1.5) * 1.8, 0.1, 1) : 0.1; if (PED_AREA.size > 3000) PED_AREA.clear(); PED_AREA.set(key, f); return f;
 }
 const walkable = e => e.t >= 1 && e.t <= 5 && (e.walkP === undefined || e.walkP > 0 || e.walkN > 0);
 function edgePos(e, d, out) {
@@ -2307,6 +2335,7 @@ function addBuilding(b, lazy, CX) { // CX: what's round it (contextIndex over th
       }
       for (const [x0, z0, x1, z1] of Y.fences) { const L = Math.hypot(x1 - x0, z1 - z0) || 1, nx = -(z1 - z0) / L * 0.12, nz = (x1 - x0) / L * 0.12; addPoly([x0 + nx, z0 + nz, x1 + nx, z1 + nz, x1 - nx, z1 - nz, x0 - nx, z0 - nz], mn - 0.3, mn + 1.8); polys[polys.length - 1].brk = { kind: 'block', str: 12, key: fenceKey(x0, z0) }; }
       if (Y.ac) addPoly([Y.ac[0] - 0.45, Y.ac[1] - 0.45, Y.ac[0] + 0.45, Y.ac[1] - 0.45, Y.ac[0] + 0.45, Y.ac[1] + 0.45, Y.ac[0] - 0.45, Y.ac[1] + 0.45], B.ground - 0.3, B.ground + 0.9);
+      for (const [x, z] of Y.bins) addPoly([x - 0.3, z - 0.35, x + 0.3, z - 0.35, x + 0.3, z + 0.35, x - 0.3, z + 0.35], B.ground - 0.3, B.ground + 1.05); // the bins out by the curb
       for (const sh of Y.shrubs) GARDEN.push(['scruboak', sh[0], sh[1], sh[2]]);
       if (Y.tree) GARDEN.push([Y.tree[2], Y.tree[0], Y.tree[1], 0]);
     }
@@ -6838,7 +6867,7 @@ function spawnPed(px, pz, rmin, rmax) {
     if (sp && Math.random() < 0.3) { spawnGroupAt(sp.x, sp.z, randi(2, 3)); return; }
     if (sp) { const p = new Ped(sp.x, sp.z); p.home = sp; p.state = 'roam'; p.goal = null; if (save.rep < -60 && Math.random() < 0.25) p.knowsYou = true; return; }
   }
-  const ne = randomEdgeNear(px, pz, rmin, rmax, walkable); if (!ne) return;
+  let ne = null; for (let t = 0; t < 4 && !ne; t++) { const c = randomEdgeNear(px, pz, rmin, rmax, walkable); if (c && Math.random() * 9 < (edges[c.e].busy ?? 3)) ne = c; } if (!ne) return; // busy streets more often
   const a = agentFromNearest(ne, Math.random() - 0.5, Math.random() - 0.5, true);
   const tmp = laneSample(a, 0, walkOff, { x: 0, z: 0, tx: 0, tz: 0 }, true);
   const p = new Ped(tmp.x, tmp.z, { agent: a }); p.rotY = Math.atan2(tmp.tx, tmp.tz);
@@ -8161,13 +8190,27 @@ function updatePlayer(dt) {
       if (d < r && d > 1e-3) { player.pos.x = c[k * 2] + dx / d * r; player.pos.z = c[k * 2 + 1] + dz / d * r; }
     }
   }
-  const baseTer = (INTERIORS && INTERIORS.floorAt(player.pos.x, player.pos.z)) ?? heightAt(player.pos.x, player.pos.z); // (a shop's level floor, src/world/interiors.js)
-  const curGround = Math.max(baseTer, typeof BUILDER !== 'undefined' && BUILDER ? BUILDER.surfaceAt(player.pos.x, player.pos.z, player.pos.y) : -1e9);
-  if (player.groundBaseY !== undefined && curGround < player.groundBaseY - 0.25 && player.air <= 0.05) {
-    player.air = Math.max(0, player.pos.y - curGround);
-    player.vy = 0;
+  // the ground underfoot. Steps up to knee height (a kerb, a stair, a low wall) are taken in stride, and steps down are
+  // walked, not fallen: only off a real edge do you fall (the more ground covered this frame, the more give: a hillside
+  // at a sprint). Anything higher is a wall: you don't climb it by walking into it, nor rise onto it mid-jump unless
+  // your feet clear it; a shop's doorway (its own level floor) and the builder's surfaces always let you through.
+  const floorHere = INTERIORS ? INTERIORS.floorAt(player.pos.x, player.pos.z) : null;
+  const groundAtP = (x, z) => { const f = INTERIORS ? INTERIORS.floorAt(x, z) : null; return Math.max(f ?? heightAt(x, z), typeof BUILDER !== 'undefined' && BUILDER ? BUILDER.surfaceAt(x, z, player.pos.y) : -1e9); };
+  let curGround = groundAtP(player.pos.x, player.pos.z);
+  const feet = (player.groundBaseY ?? curGround) + player.air; // (air: over the ground it was last frame)
+  if (player.groundBaseY !== undefined && !CH.fly && player.lastX !== undefined) {
+    const moved = Math.hypot(player.pos.x - player.lastX, player.pos.z - player.lastZ), over = curGround - feet;
+    if (over > 0.55 + moved * 1.2 && moved > 1e-4 && moved < 3 && (floorHere == null) === (player.lastFloor == null) && !player.trapped) {
+      player.pos.x = player.lastX; player.pos.z = player.lastZ; curGround = groundAtP(player.pos.x, player.pos.z); player.blockT = (player.blockT || 0) + dt;
+      if (player.blockT > 1) { let walls = 0; for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; if (groundAtP(player.pos.x + Math.sin(a) * 0.6, player.pos.z + Math.cos(a) * 0.6) - feet > 0.55) walls++; } player.trapped = walls === 8; player.blockT = 0; } // in a pit with no way out: let them climb
+    } else { player.blockT = 0; if (over <= 0.55) player.trapped = false; }
   }
-  player.groundBaseY = curGround;
+  if (player.groundBaseY !== undefined && player.air <= 0.05 && !CH.fly) {
+    const moved = player.lastX === undefined ? 0 : Math.hypot(player.pos.x - player.lastX, player.pos.z - player.lastZ);
+    if (player.groundBaseY - curGround > 0.45 + moved * 1.2) { player.air = Math.max(0, feet - curGround); player.vy = 0; } // off an edge
+    else player.air = 0; // a step down, a kerb, a steep bit: still on your feet
+  } else if (player.groundBaseY !== undefined && !CH.fly) { const a = feet - curGround; if (a <= 0 && player.vy < 0) player.vy = 0; player.air = Math.max(0, a); }
+  player.groundBaseY = curGround; player.lastX = player.pos.x; player.lastZ = player.pos.z; player.lastFloor = INTERIORS ? INTERIORS.floorAt(player.pos.x, player.pos.z) : null;
   player.pos.y = curGround + player.air;
   if (mouseDown) { if (player.weapon > 0 && player.shootCd <= 0) playerShoot(); else if (player.weapon === 0 && player.punchCd <= 0) playerPunch(); }
   greetCd -= dt;
@@ -8208,7 +8251,7 @@ function updatePlayer(dt) {
   else if (player.crouch && speed > 0.2 && !(r.human && hasClip(r, 'crouchwalk'))) { r.body.rotation.x = 0.35; r.body.position.y = -0.25; }
   else if (!player.dead) { r.body.rotation.x = 0; r.body.position.y = 0; }
   if (r.human && !player.dead && player.air <= 0.01 && !(player.rollT > 0) && !(player.slideT > 0) && !CH.fly) { // feet on the ground you can see
-    const gy0 = standAt(player.pos.x, player.pos.z); r.g.position.y = gy0; plantFeet(r, standAt, gy0, dt);
+    const gy0 = standAt(player.pos.x, player.pos.z); r.g.position.y = gy0; plantFeet(r, feetAt, gy0, dt); // (on stairs, each foot on its step)
   }
   player.mode = pmode;
   r.gun.visible = player.weapon > 0;
@@ -8904,8 +8947,8 @@ function updatePeds(dt) {
     }
     else switch (p.state) {
       case 'walk': {
-        if (!p.agent) { const ne = nearestEdge(p.pos.x, p.pos.z, 60, e => e.t >= 1 && e.t <= 5); if (!ne) { p.state = 'idle'; p.timer = 5; break; } p.agent = agentFromNearest(ne, Math.sin(p.rotY), Math.cos(p.rotY), true); }
-        speed = 1.35 * p.walkMul * (weather.rain > 0.3 ? 1.4 : 1);
+        if (!p.agent) { const ne = nearestEdge(p.pos.x, p.pos.z, 60, walkable); if (!ne) { p.state = 'idle'; p.timer = 5; break; } p.agent = agentFromNearest(ne, Math.sin(p.rotY), Math.cos(p.rotY), true); } // a street with a sidewalk, not the asphalt of one without
+        speed = 1.28 * p.walkMul * (weather.rain > 0.3 ? 1.15 : 1); // m/s: people walk 1.1-1.5 (a little quicker in the rain)
         advance(p.agent, speed * dt, true);
         laneSample(p.agent, 0, walkOff, _tmp, true); laneSample(p.agent, 1.5, walkOff, _tmp2, true);
         const k = 1 - Math.exp(-dt * 3); p.pos.x = lerp(p.pos.x, _tmp.x, k); p.pos.z = lerp(p.pos.z, _tmp.z, k);
@@ -9283,7 +9326,7 @@ function updatePopulation(dt) {
   if (CINE.active) return; // a cutscene cleared the road it plays on: nothing new drives into the shot
   const f = focusPos(); if (!HUMANS.swimLoading && HUMANS.ready && swimZone(f.x + 40, f.z) + swimZone(f.x - 40, f.z) + swimZone(f.x, f.z + 40) + swimZone(f.x, f.z - 40)) loadSwim();
   const hf = hour < 5 || hour >= 23 ? 0.45 : (hour >= 7 && hour < 9) || (hour >= 16 && hour < 18.5) ? 1.15 : 1;
-  const wantCars = Math.round(TRAFFIC_N * hf * (1 - nightAmount * 0.25) * (0.75 + busyAt(f.x, f.z) * 1.1)), wantPeds = Math.round(GFX.peds * (1 - nightAmount * 0.5) * (1 - weather.rain * 0.45));
+  const wantCars = Math.round(TRAFFIC_N * hf * (1 - nightAmount * 0.25) * (0.75 + busyAt(f.x, f.z) * 1.1)), wantPeds = Math.round(GFX.peds * pedArea(f.x, f.z) * (1 - nightAmount * 0.5) * (1 - weather.rain * 0.45));
   const carsNow = vehicles.filter(v => !v.mine && !v.dispatched && !v.parked).length;
   if (!(online && NETTRAFFIC.on)) for (let i = carsNow < wantCars * 0.7 ? 2 : 1; i > 0 && carsNow < wantCars; i--) spawnTraffic(f.x, f.z, carsNow < wantCars * 0.5 ? 60 : 150, 340);
   const pedsNow = peds.filter(p => !p.remote && (!p.isCop || !p.homeCar)).length;
@@ -10143,7 +10186,7 @@ $('newgame').addEventListener('click', () => {
 });
 requestAnimationFrame(frame);
 // for the ground and collision audit (tools/audit/ground-audit.js): kept off the window.__gtp line so it doesn't conflict
-window.__gtpAudit = { M, SURF: () => SURF, TERR, get PADS() { return PADS; }, inParkingLot, collideCircle, meshAt, pip, polys, cgrid, ckey, CELL, D, CHUNK, updateChunkVisibility, onSand,
+window.__gtpAudit = { M, SURF: () => SURF, TERR, get PADS() { return PADS; }, inParkingLot, collideCircle, meshAt, pedArea, feetAt, edges, walkable, pip, polys, cgrid, ckey, CELL, D, CHUNK, updateChunkVisibility, onSand,
   GFX: () => GFX, PLANT_CLEAR, GARDEN, mapAreas, standAt, builtAt, natAt, inBuilding: (x, z) => ROAD_FIT.inside(x, z) }; // (and for tools/worldcheck/check.js: the preset, the places kept clear of plants, the map's areas, the ground functions)
 window.__gtp = { curb: { cars: curbCars, update: dt => updateCurbParking(dt) }, MYCAR, startSpot, placeAt, prof: PROF, get POWER() { return POWER; }, loadPower, get HARBOR() { return HARBOR; }, get WATER() { return WATER; }, EDGE_SPOTS, Vehicle, CAR, settleCar, get ROAD_ENDS() { return ROAD_ENDS; }, OUTER, teleport, openGarage, closeGarage, SHOW, get SALES() { return SALES; }, garageSite, lakeShore, ll, BLD, buildingsNear, SURF: () => SURF, AIRPORT_PLANES, get garageOpen() { return garageOpen; }, get BUILDER() { return BUILDER; }, edgesN: () => edges.length, polysN: () => polys.length, polysAt: i => polys[i], get PARK() { return PARK; }, get INTERIORS() { return INTERIORS; }, get SIGNALS() { return SIGNALS; }, skyU, dentCar, PROPS, fellProp, fallers, get PILOT() { return PILOT; }, FLY, spawnJet, cheat: { handle: t => CHEAT.handle(t), CHEAT, CH, JET, WW, RW, closeMenus, SCORE, nukeAt, nukeBlast, NUKE_FX, BLD_REPAIR: () => rebuilding.length }, busyAt, HOME, NET, WORLD, PROPS, fellProp, toggleMap: () => toggleMap(), toggleTravel: () => toggleTravel(), CHUNK_STATS, POST, get PLAZA() { return PLAZA; }, crowd: { groups, startPullOver, startToCar, campusWant, get campusC() { return campusC; } }, renderer, explosionAt, BLD, FX, collapseBuilding, ACH, openShop: () => openShop(DEALERS[0]), closeShop, DEALERS, pctl: { get emote() { return emote; } }, nature: NATURE, player, vehicles, peds, police, keys, cam, toggleCar, crime, setWeather, setWanted, save, persist, heightAt, groundAt, terrainAt, offLimits, boats, LAKES, get ROADS() { return ROADS; }, get DEALER() { return DEALER; }, scene, camera, THREE, chunks, aerPx, ctx, bus, clock, story: storyDebug, setPaused, HGdata: () => ({ HG, HGW, HGH, HBASE }), step: (n, dt) => { for (let i = 0; i < n; i++) tick(dt); }, buildNear: (x, z, r) => buildLazyNear(x, z, r), roofPhoto: i => ({ dark: roofPhotoDark(BLD[i]), colour: roofPhotoColor(BLD[i]) }), stepProf: (n, dt) => { for (let i = 0; i < n; i++) { PROF.start(); tick(dt); PROF.end(); } }, traffic: { inters, signalAspect, lightState, stats: trafficStats, teleport: trafficTeleport, dump: trafficDump, sim: trafficSim, TS, ctlAt, juncs, edges, get n() { return TRAFFIC_N; }, set n(k) { TRAFFIC_N = k; } }, signalAspect, get simTime() { return simTime; }, get hour() { return hour; }, set hour(h) { hour = h; } };
 // ============================================================ menus and online play (src/ui/shell.js, src/online/*)

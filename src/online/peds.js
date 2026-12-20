@@ -32,7 +32,14 @@ function onSnap(d) {
       p.netPed = id; p.puppet = { id: 'n' + id, net: true }; p.rotY = r; NETPEDS.peds.set(id, p);
     }
     const P = p.puppet; if (!P) continue;
-    if (P.tx !== undefined) { const dtS = Math.max(0.15, (now - P.at) / 1000); P.vx = (x - P.tx) / dtS; P.vz = (z - P.tz) / dtS; }
+    // the speed the room walks them at (v10) drives their legs; the step between two snapshots only steers the glide,
+    // held to that speed: at a corner the room moves them onto the next street's sidewalk, a jump of a few metres that
+    // read as a 7 m/s sprint (people broke into a run at every corner)
+    P.sp = state === 'idle' || state === 'dead' ? 0 : (v10 || 0) / 10;
+    if (P.tx !== undefined) {
+      const dtS = Math.max(0.15, (now - P.at) / 1000); let vx = (x - P.tx) / dtS, vz = (z - P.tz) / dtS; const v = Math.hypot(vx, vz), cap = P.sp * 1.15 + 0.1;
+      if (v > cap) { vx *= cap / v; vz *= cap / v; } P.vx = vx; P.vz = vz;
+    }
     if (state === 'idle' || state === 'dead') P.vx = P.vz = 0;
     P.tx = x; P.tz = z; P.tr = r; P.st = state; P.at = now;
     if (state === 'dead' && p.state !== 'dead' && H.kill) H.kill(p); // the room says so: someone else's shot

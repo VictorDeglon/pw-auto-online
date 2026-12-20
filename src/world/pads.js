@@ -70,6 +70,22 @@ export function createPads(rect) {
     if (S2) for (const q of S2) { const dx = x - q.cx, dz = z - q.cz, lx = dx * q.tx + dz * q.tz; if (!within(q, lx, dx * q.tz - dz * q.tx)) continue; const v = q.y + q.g * lx; if (h === null || v > h) h = v; }
     return h === null || level ? h : Math.max(h, g); // a stair outside the terraces stands on the ground, never under it
   }
+  // on a flight of stairs: the top of the step under (x, z), or null (at() gives the slope through the steps' noses,
+  // which bodies walk; feet stand on the steps)
+  function tread(x, z) {
+    if (!list.length) return null;
+    const gx = Math.floor((x - X0) / CELL), gz = Math.floor((z - Z0) / CELL); if (gx < 0 || gz < 0 || gx >= NX || gz >= NZ) return null;
+    const c = gz * NX + gx, S2 = steps.get(c); if (!S2) return null;
+    for (let k = c * SLOTS, e = k + SLOTS; k < e; k++) { const id = grid[k]; if (!id) break; const q = list[id - 1], dx = x - q.cx, dz = z - q.cz; if (within(q, dx * q.tx + dz * q.tz, dx * q.tz - dz * q.tx)) return null; } // on a terrace
+    let best = null;
+    for (const q of S2) {
+      if (!q.g) continue; const dx = x - q.cx, dz = z - q.cz, lx = dx * q.tx + dz * q.tz; if (!within(q, lx, dx * q.tz - dz * q.tx)) continue;
+      const run = q.hu * 2, n = Math.max(1, Math.round(run / TREAD)), drop = Math.abs(q.g) * run, hi = q.y + drop / 2, lo = q.y - drop / 2;
+      const s = q.g < 0 ? lx + q.hu : q.hu - lx, i = Math.floor(Math.max(0, s) / (run / n)), h = i >= n - 1 ? lo : hi - (i + 1) * drop / n;
+      if (best === null || h > best) best = h;
+    }
+    return best;
+  }
   function plan(flat, Y, H) {
     const F = Y.f, n = flat.length / 2, pt = (u, d) => [F.ax + F.tx * u + F.ox * d, F.az + F.tz * u + F.oz * d], nat = (u, d) => H.nat(...pt(u, d));
     const S = F.ox * F.tz - F.oz * F.tx > 0 ? 1 : -1; // which way a pad's across axis runs: toward the front, or the back
@@ -259,7 +275,7 @@ export function createPads(rect) {
     list.forEach((q, i) => T.set([q.cx, q.cz, q.hu, q.hv, q.tx, q.tz, q.y, q.r ? q.rm * 16 + Math.min(15.9, q.r) : 0], i * 8));
     return { grid: G, nx: NX, nz: NZ, slots: SLOTS, rect: [X0, Z0, CELL], table: T };
   }
-  return { plan, add, at, cuts, list, get n() { return list.length; } };
+  return { plan, add, at, tread, cuts, list, get n() { return list.length; } };
 }
 
 function rectCorners(cx, cz, tx, tz, hu, hv) { return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => [cx + tx * i * hu + tz * j * hv, cz + tz * i * hu - tx * j * hv]); }

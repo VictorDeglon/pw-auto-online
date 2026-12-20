@@ -14,7 +14,7 @@ function trGraph() {
   for (var i = 0; i < E.length; i++) {
     var r = E[i], p = r[6], n = p.length / 2, cum = [0];
     for (var k = 1; k < n; k++) cum.push(cum[k - 1] + Math.hypot((p[k * 2] - p[k * 2 - 2]) / 10, (p[k * 2 + 1] - p[k * 2 - 1]) / 10));
-    var e = { i: i, a: r[0], b: r[1], t: r[2], w: r[3], ow: r[4], v: r[5] ? r[5] * 0.447 : (TR_SPEED[r[2]] || 12), p: p, cum: cum, len: Math.max(cum[n - 1], 0.1) };
+    var e = { i: i, a: r[0], b: r[1], t: r[2], w: r[3], ow: r[4], v: r[5] ? r[5] * 0.447 : (TR_SPEED[r[2]] || 12), p: p, cum: cum, len: Math.max(cum[n - 1], 0.1), wk: r[7] || null }; // wk: where people walk (tools/traffic/build-roads.mjs)
     edges.push(e); (adj[e.a] || (adj[e.a] = [])).push(i); (adj[e.b] || (adj[e.b] = [])).push(i);
     for (var k2 = 0; k2 < n; k2++) { var key = Math.floor(p[k2 * 2] / 10 / C) + ',' + Math.floor(p[k2 * 2 + 1] / 10 / C), c = grid[key] || (grid[key] = []); if (c[c.length - 1] !== i) c.push(i); }
   }
