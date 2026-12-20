@@ -325,13 +325,21 @@ horizon line, not in leather, wood, badges or emoji.
   lights down long rows; a concrete apron straight off the curb where a lot meets its street. The drive aisles the map
   draws through a lot are asphalt like the lot, never a house driveway's concrete.
 - Trails are decomposed granite (`SURF.path`): compacted down the middle, loose at ragged edges, stones along them.
+- Roads are graded like real ones (`src/world/roadsurface.js`): long, smooth grades (a parkway or arterial evened out
+  over a longer stretch than a hillside street, a lane or a drive), never a roller coaster over every bump of the
+  land; every road, curbed or not, stands on a graded strip of ground that runs from its edge back down (or up) to the
+  land, so no edge of asphalt, shoulder or walk ever floats over the land or sinks into it.
 - The aerial photo never shows on the ground (`src/nature/ground.js`): it only decides which ground lies where. Each
   ground is painted in its own colour, near and far: tan decomposed granite, golden thatch (olive where it's greener,
   straw in the sun), lawn, leaf litter and bark mulch, warm granite, beach sand. Past the first few metres, dark wild
   ground takes the olive of the chaparral standing on it.
 - Ground never shows bare and flat: lawns are dense, wild ground is golden oats and brome (knee to thigh high, and
   some on every patch of natural ground, not only where the photo reads as grass), bushes in clumped stands, pebbles
-  and stones; lawn and garden edges fray and lawns have worn patches. The grass runs on past the near ring in
+  and stones; lawn and garden edges fray and lawns have worn patches. It is the dry season: the wild grass is cured
+  straw, gold and red-tan (brome lower and redder, oats taller and paler), green only down the drainages, and it grows
+  in drifts and clumps with bare decomposed granite between them, thinning on steep rocky ground and under thick
+  scrub, never an even lawn of identical tufts. Plants part round you and your car only a little: a gentle lean
+  within a metre or so, never a flattened circle. The grass runs on past the near ring in
   coarser rings of wider tufts (lawn to ~75 m, wild grass to ~300 m on High), so it never ends in a circle round you.
   Grass grows only where plants may: never on roads, tracks, courts, lots or campuses. Lawns are scanned Bermuda grass
   tufts; the wild grass mixes two scanned clumps with scanned dry stalks and brome rising out of it (golden seed heads).
@@ -348,7 +356,24 @@ horizon line, not in leather, wood, badges or emoji.
 - Parked cars along the curbs are the same for every player: each space's car, its model and paint come from a hash
   of where the space is, never a random pick.
 - Trees: coast live oaks at their real size (wider than tall); leaves bright where the sun reaches, dark deep in the
-  crown; real meshes out to ~85 m on High.
+  crown; real meshes out to ~85 m on High. Leaves are dry-season: dusty olive, grey-green and a touch brown, never
+  lime or emerald (lawns and irrigated yards are the only bright greens). Every trunk is rooted: it stands on the
+  lowest ground under its foot, so on a slope it goes into the hill rather than floating over it.
+- **Wild shrubs** (`src/nature/wild.js`): the real plant communities, not one shrub everywhere. Coastal sage scrub
+  (grey-green California sagebrush, buckwheat with rust-brown seed heads, silver white sage, black sage, deerweed,
+  chaparral yucca rosettes) on the dry south faces and the low hills; chaparral (olive-black chamise with rust flower
+  heads, dark ceanothus, red-barked manzanita, scrub oak, toyon with its winter berries, laurel sumac, lemonadeberry) on
+  north faces and higher up; oaks, toyon and laurel sumac down the drainages; prickly pear and yucca on rocky ground;
+  golden grass and bare dirt on the flats. Each grows in patches of its own kind, thick in stands and thin at their
+  edges, with gaps and clearings. Brush is cleared back ~30 m round houses (fuel clearance), and nothing wild grows
+  on roads, walks, driveways, lots, pools, pads or inside a property's walls and fences; no shrub's crown hangs over a
+  sidewalk. Where a plant stands is a hash of where it is: the same plants in the same places every visit.
+- **Granite:** boulders are weathered grey-tan granite, never orange; on rocky hillsides they lie in piles and
+  clusters round the big ones the photo shows, with decomposed granite and stones round their feet. Bare dirt shows in
+  footpaths, firebreaks and the clearings in the scrub.
+- **Nothing pops:** grass, plants, rocks and ground layers keep their places at every distance; distant plants fade
+  out over a band (dithered), never vanish at a line; grass thins by shrinking into the ground, not by blinking out;
+  no two ground layers lie in the same plane (no flicker).
 - **What grows where** (`src/world/biomes.js`, baked by `tools/world/biome.mjs`): the whole box, core and 50 km round
   it, follows the real plant communities, from the vegetation map of western San Diego County (CDFW ds2964) and,
   past its edge, from the ground (height, slope, the way it faces, the creeks it drains to, the rain shadow east of

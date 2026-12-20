@@ -646,12 +646,13 @@ import { loadGround, groundPatch, groundStandIn, setGround, GROUND_RELIEF, setBi
 import { createTreeFilter } from './src/world/treeFilter.js';
 import { RoadSurface } from './src/world/roadsurface.js';
 import { loadVegetation, Vegetation, natureUniforms } from './src/nature/vegetation.js';
-import { makeContext, plantOne, treeRandom, palmScale, resolveSpecies } from './src/nature/placement.js';
+import { makeContext, plantOne, treeRandom, palmScale, resolveSpecies, rootY } from './src/nature/placement.js';
 import { loadBiomes, BIOMES, BIOME_PLANTS } from './src/world/biomes.js';
 import { createPerfHud } from './src/ui/perfhud.js';
 import { buildCoverMap, GroundCover, scatterShrubs, scatterOnCover, loadCards } from './src/nature/groundcover.js';
 import { loadPHPlants, grassCard, groundCard } from './src/nature/phplants.js';
-import { growTrees } from './src/nature/proctrees.js';
+import { growTrees, growShrubs } from './src/nature/proctrees.js';
+import { wildPlanner } from './src/nature/wild.js';
 import { loadRocks, loadBoulders } from './src/nature/rocks.js';
 import { createFauna } from './src/nature/fauna.js';
 import { createDust } from './src/fx/dust.js';
@@ -1040,9 +1041,9 @@ function heightAt0(x, z) {
   if (MESH_READY) { const g = meshAt(x, z); if (g !== null) return benchOver(x, z, g); }
   return builtAt(x, z);
 }
-// the graded bench behind a curbed sidewalk where it stands above the terrain mesh (drawn by apron())
+// the graded strip beside a road where it stands above the terrain mesh (drawn by apron(); src/world/roadsurface.js apronAt)
 function benchOver(x, z, g) { if (PADS && PADS.at(x, z) !== null) return g; return benchOver0(x, z, g); }
-function benchOver0(x, z, g) { const b = ROADS && ROADS.benchAt ? ROADS.benchAt(x, z, terrainAt) : null; return b !== null && b > g ? b + 0.04 : g; }
+function benchOver0(x, z, g) { const b = ROADS && ROADS.apronAt ? ROADS.apronAt(x, z, terrainAt, coreMeshAt) : null; return b !== null && b > g ? b : g; }
 // the ground as it was before any pad was graded into it (src/world/pads.js plans from this)
 function natAt(x, z) { const g = coreMeshAt(x, z); return g !== null ? benchOver0(x, z, g) : builtAt(x, z); }
 function builtAt(x, z) {
@@ -2085,10 +2086,9 @@ function curbFace(gb, p, off, sg, outer = false) {
 // the ground behind a curbed walk, drawn with the terrain's own material (photo and detail layers, src/nature/ground.js):
 // from walk height at the walk's back edge down onto the terrain mesh 14 m out, following the road surface's bench and
 // slope (src/world/roadsurface.js benchAt) in between, so there's no pit and no wall between the sidewalk and the yards
-const APRON = [0, 1.5, 4.5, 9, 14];
-function apron(ch, p, off, sg) {
-  const n = p.length / 2; if (n < 2 || !AER.ground) return;
-  const rows = [];
+function apron(ch, p, off, sg, ri) { // rings and heights: src/world/roadsurface.js apronRings, apronY (as apronAt answers them)
+  const n = p.length / 2; if (n < 2 || !AER.ground || !ROADS || !ROADS.apronRings) return;
+  const APRON = ROADS.apronRings(ri), curb = !!ROADS.curb[ri], rows = [];
   for (let i = 0; i < n; i++) {
     let tx = 0, tz = 0;
     if (i > 0) { const dx = p[i * 2] - p[i * 2 - 2], dz = p[i * 2 + 1] - p[i * 2 - 1], l = Math.hypot(dx, dz) || 1; tx += dx / l; tz += dz / l; }
@@ -2096,8 +2096,9 @@ function apron(ch, p, off, sg) {
     const tl = Math.hypot(tx, tz) || 1; tx /= tl; tz /= tl; const nx = -tz, nz = tx;
     let stop = null; // the apron ends where another road's asphalt starts: it used to climb over a road lower down (in a cut, across a median)
     rows.push(APRON.map((d, k) => { if (stop) return stop; const o = off + sg * d, x = p[i * 2] + nx * o, z = p[i * 2 + 1] + nz * o;
-      if (k > 0 && ROADS.onAsphalt(x, z, 0.6)) { const o2 = off + sg * APRON[k - 1] + sg * 0.05, x2 = p[i * 2] + nx * o2, z2 = p[i * 2 + 1] + nz * o2; return (stop = [x2, builtAt(x2, z2) + 0.04, z2]); }
-      const m = meshAt(x, z), b = builtAt(x, z), y = k === 0 ? b + 0.055 : k === APRON.length - 1 ? (m ?? b) : Math.max(m ?? -1e9, b); return [x, y, z]; }));
+      if (k > 0) { const qo = ROADS.query(x, z, {}); if (qo && qo.road !== ri && qo.d <= ROADS.roads[qo.road][2] / 2 + 0.6) { const o2 = off + sg * APRON[k - 1] + sg * 0.05, x2 = p[i * 2] + nx * o2, z2 = p[i * 2 + 1] + nz * o2; return (stop = [x2, builtAt(x2, z2) + 0.04, z2]); } }
+      if (PADS && PADS.at(x, z) !== null) { const g = meshAt(x, z); return [x, (g ?? builtAt(x, z)) - 0.1, z]; } // a graded house pad draws its own ground: under it
+      const y = ROADS.apronY(k, APRON.length, builtAt(x, z), coreMeshAt(x, z), curb); return [x, y, z]; }));
   }
   for (let i = 0; i < n - 1; i++) for (let k = 0; k < APRON.length - 1; k++) {
     const a = rows[i][k], b = rows[i + 1][k], c = rows[i + 1][k + 1], d = rows[i][k + 1];
@@ -3479,7 +3480,7 @@ const NATURE = { lib: null, veg: null, U: (u => (u.uFar.value = GFX.veg, u.uNear
 // grass and brush density: ?grass=0 turns them off, ?grass=0.5 halves them (src/nature/groundcover.js)
 // the scanned shrubs' real meshes are heavy (a scrub oak is 16,000 triangles, all alpha-tested leaves) and by 25 m one
 // is a few dozen pixels: they hand over to their impostors there, not at the trees' 50-85 m
-const SHRUB_SCANS = ['scruboak', 'chapbig', 'chap', 'bottlebrush', 'citrus', 'opuntia', 'yucca'];
+const SHRUB_SCANS = ['scruboak', 'chapbig', 'chap', 'bottlebrush', 'citrus', 'opuntia', 'yucca', 'sage', 'chamise']; /* sage, chamise: the wild shrubs grown in code */
 function nearShrubs(lib) { const r = GFX.id === 'potato' || GFX.id === 'low' ? 14 : GFX.id === 'ultra' ? 30 : 22; for (const k of SHRUB_SCANS) { const sp = lib.species.get(k); if (sp && (sp.near == null || sp.near > r)) sp.near = r; } }
 const GRASS_Q = (() => { const q = new URLSearchParams(location.search).get('grass'); return q === null ? GFX.grass : clamp(+q || 0, 0, 2); })();
 function mergeModel(root, scale, tint) { // flatten a GLB into one geometry with vertex colours
@@ -3636,6 +3637,9 @@ async function plantNature() {
   try { // the species the scans don't cover, grown in code and baked into impostors (src/nature/proctrees.js)
     const grown = await growTrees(THREE, renderer, undefined, { skip: new Set(NATURE.lib.species.keys()) }); for (const [k, sp] of grown) NATURE.lib.species.set(k, sp); // the real models (palms, oaks, cypress) win
   } catch (e) { console.warn('[nature] grown trees', e); }
+  try { // Poway's wild shrubs, grown in code: the sage scrub's and the chaparral's (src/nature/proctrees.js, planted by src/nature/wild.js)
+    const grown = await growShrubs(THREE, renderer); for (const [k, sp] of grown) NATURE.lib.species.set(k, sp); nearShrubs(NATURE.lib);
+  } catch (e) { console.warn('[nature] grown shrubs', e); }
   try { // scanned shrubs, wild bushes, ice plant, stones and pebbles, dead branches (src/nature/phplants.js, Poly Haven CC0)
     const NEAR = { shrub: 24, bush: 24, iceplant: 40, gazania: 22, pebbles: 14, stone: 20, branches: 14 }; // ice plant out to 40 m: the banks round the lots read as planted from the street
     const ph = await loadPHPlants(THREE, gltfLoader, renderer); for (const [k, sp] of ph) { sp.near = NEAR[k] ?? 20; NATURE.lib.species.set(k, sp); }
@@ -3675,9 +3679,13 @@ async function plantNature() {
         if (ctx.built(x, z) >= 2 || offLimits(x, z, 2) || ROAD_FIT.inside(x, z)) continue;
         const vi = Math.floor(rr() * rockLib.variants.length), RV = rockLib.variants[vi], wdt = size * (0.7 + rr() * 0.35), sc = wdt / Math.max(0.3, RV.width);
         const y = groundAt(x, z), sink = RV.height * sc * (0.18 + rr() * 0.15), b = 0.8 + rr() * 0.22;
-        if (!V.add('boulder', x, y - sink, z, rr() * Math.PI * 2, sc, vi, [b * 1.0, b * 0.95, b * 0.86])) continue;
+        if (!V.add('boulder', x, y - sink, z, rr() * Math.PI * 2, sc, vi, [b * 0.9, b * 0.9, b * 0.88])) continue; // weathered granite: grey-tan, never orange (STYLE.md)
         if (wdt >= 2.5) { const r = wdt * 0.38, P = []; for (let k = 0; k < 6; k++) P.push(x + Math.cos(k * Math.PI / 3) * r, z + Math.sin(k * Math.PI / 3) * r); addPoly(P, y - 1, y - sink + RV.height * sc * 0.9); }
         counts.boulder = (counts.boulder || 0) + 1;
+        if (wdt >= 3.2) { const rp = mulberry(((Math.floor(x * 7) * 73856093) ^ (Math.floor(z * 7) * 19349663)) >>> 0 || 1), np = 1 + (rp() < 0.5 ? 1 : 0) + (wdt >= 4.5 ? 1 : 0); // a pile: smaller boulders round its foot, by its own place
+          for (let k = 0; k < np; k++) { const a = rp() * Math.PI * 2, dd = wdt * (0.45 + rp() * 0.6), px = x + Math.cos(a) * dd, pz = z + Math.sin(a) * dd, w2 = wdt * (0.2 + rp() * 0.32), vj = Math.floor(rp() * rockLib.variants.length), RJ = rockLib.variants[vj], s2 = w2 / Math.max(0.3, RJ.width), b2 = 0.78 + rp() * 0.22;
+            if (offLimits(px, pz, w2 * 0.5 + 0.5) || ctx.built(px, pz) >= 2 || inParkingLot(px, pz)) continue;
+            if (V.add('boulder', px, groundAt(px, pz) - RJ.height * s2 * (0.2 + rp() * 0.2), pz, rp() * Math.PI * 2, s2, vj, [b2 * 0.9, b2 * 0.89, b2 * 0.86])) counts.boulder++; } }
       } }
     if (t.gardens.length) { const rr = mulberry(seedOf(t, 2)), rg = mulberry(seedOf(t, 9)); // foundation shrubs and a front-yard tree each (src/world/yards.js); gazania beds by some
       for (const [want, x, z, s] of t.gardens) {
@@ -3687,7 +3695,7 @@ async function plantNature() {
         const scale = s && sp === 'shrub' ? (0.7 + rr() * 0.75) / Math.max(0.2, GV.height) : s && sp === 'bottlebrush' ? (1 + rr() * 0.9) / Math.max(0.2, GV.height) : s || (sp.startsWith('palm') ? palmScale(sp, GV, rr) : sp === 'citrus' ? (3.5 + rr() * 2) / Math.max(0.5, GV.height) : sp === 'yucca' ? (2.5 + rr() * 2) / Math.max(0.5, GV.height) : (7 + rr() * 6) / Math.max(0.5, GV.height)); // a front-yard tree is a mature one: 7-13 m (a lemon or orange 3.5-5.5, a spineless yucca 2.5-4.5)
         const tint = sp === 'scruboak' ? [0.78 + rr() * 0.1, 0.86, 0.66] : sp === 'shrub' || sp === 'bottlebrush' ? [0.95 + rr() * 0.1, 1.0, 0.9] : [1, 1, 1];
         if (yardBlocked(x, z)) { rr(); continue; } // (its turn's draw, so the next plant comes out as before)
-        if (!V.add(sp, x, groundAt(x, z) - 0.05, z, rr() * Math.PI * 2, scale, vi, tint)) continue;
+        if (!V.add(sp, x, (s ? groundAt(x, z) : rootY(groundAt, x, z, sp, scale, GV)) - 0.05, z, rr() * Math.PI * 2, scale, vi, tint)) continue; // a tree stands on the lowest ground under its trunk
         if (s && rg() < 0.28) gazania(rg, x, z, 3 + Math.floor(rg() * 4), 1.3); // a bed of gazania round some of the foundation shrubs
         if (!s) col.push(x, z, sp, idx);
       } }
@@ -3697,12 +3705,20 @@ async function plantNature() {
   const FEAT = { potato: 0.6, low: 0.8, medium: 1.3, high: 1.7, ultra: 2.2 }[GFX.id] || 1, fs = 1 / Math.sqrt(FEAT); // ground detail (pebbles, stones, dead branches) by preset: denser on stronger machines
   const caps = { scruboak: 220000 * Q, bush: 200000 * Q, pebbles: 140000 * Q * FEAT, stone: 60000 * Q * FEAT, branches: 20000 * Q * FEAT }, sc = NATURE.scatter = { scruboak: 0, bush: 0, pebbles: 0, stone: 0, branches: 0 };
   const wild = (x, z) => offLimits(x, z, 2) || ctx.built(x, z) >= 2, bare = c => { const g = c[0] / 255, b = c[1] / 255, t = c[3] / 255; return (1 - g) * (1 - b * 0.8) * (1 - t * 0.7); };
+  // round the houses (any building over 2.5 m): 2 within 16 m of one (its yards, inside its walls), 1 within 32 m (the
+  // fuel clearance), on an 8 m grid
+  const HG = 8, hx0 = D.bounds[0], hz0 = D.bounds[1], hnx = Math.ceil((D.bounds[2] - hx0) / HG) + 1, hnz = Math.ceil((D.bounds[3] - hz0) / HG) + 1, HM = new Uint8Array(hnx * hnz);
+  for (const P of polys) { if (!P || P.dead || P.top - P.base <= 2.5) continue;
+    for (let gj = Math.max(0, Math.floor((P.minz - 32 - hz0) / HG)); gj <= Math.min(hnz - 1, Math.floor((P.maxz + 32 - hz0) / HG)); gj++) for (let gi = Math.max(0, Math.floor((P.minx - 32 - hx0) / HG)); gi <= Math.min(hnx - 1, Math.floor((P.maxx + 32 - hx0) / HG)); gi++) {
+      const cx = hx0 + (gi + 0.5) * HG, cz = hz0 + (gj + 0.5) * HG, dd = Math.hypot(Math.max(0, P.minx - cx, cx - P.maxx), Math.max(0, P.minz - cz, cz - P.maxz)), lv = dd < 16 ? 2 : dd < 32 ? 1 : 0;
+      if (lv > HM[gj * hnx + gi]) HM[gj * hnx + gi] = lv; } }
+  const houseAt = (x, z) => { const gi = Math.floor((x - hx0) / HG), gj = Math.floor((z - hz0) / HG); return gi < 0 || gj < 0 || gi >= hnx || gj >= hnz ? 0 : HM[gj * hnx + gi]; };
+  const keepOut = (x, z, r) => offLimits(x, z, r + 0.4) || inParkingLot(x, z) || inPoolAt(x, z, r) || solidAt(x, z) || onPaving(x, z) || (PADS && PADS.at(x, z) !== null) || (!!ROADS && ROADS.inFillet(x, z)) || ROAD_FIT.inside(x, z); // a crown r across mustn't reach a road or a walk
+  const WILD = NATURE.wild = wildPlanner({ veg: V, groundAt, slopeAt, biome: biomeAt, valley: ctx.valley, house: houseAt, keepOut, density: Math.pow(Q, 0.6), breathe }); /* (fewer on smaller presets, not as few as the grass) */
+  NATURE.keepOut = keepOut; /* (for tools/worldcheck) */
   const plantB = async t => {
     t.b = true; const C = NATURE.cover, b = [t.i * TS, t.j * TS, (t.i + 1) * TS, (t.j + 1) * TS];
-    sc.scruboak += await scatterShrubs(C, V, groundAt, 'scruboak', b, { cap: caps.scruboak - sc.scruboak, seed: seedOf(t, 3), reject: (x, z) => offLimits(x, z, 3) });
-    // the chaparral's understorey: buckwheat- and sage-like bushes among the scrub oak, thick where the photo's brush is
-    sc.bush += await scatterOnCover(C, V, groundAt, 'bush', b, { step: 6, cap: caps.bush - sc.bush, seed: seedOf(t, 4), size: [0.5, 1.9], sink: 0.1, reject: wild, clumped: true,
-      want: c => { const br = c[1] / 255, tl = c[3] / 255; return br > 0.12 ? Math.min(0.9, br * 0.7 + tl * 0.15) : tl > 0.4 ? 0.12 : 0; }, tint: (br, dry) => [0.92 * br * (1 + dry * 0.25), 0.9 * br, 0.74 * br * (1 - dry * 0.2)] });
+    sc.scruboak += await WILD.plant(b, C); // the hills' shrubs by their communities (src/nature/wild.js)
     // bare ground isn't bare: granite pebbles and stones on the dirt out of town
     sc.pebbles += await scatterOnCover(C, V, groundAt, 'pebbles', b, { step: 6 * fs, cap: caps.pebbles - sc.pebbles, seed: seedOf(t, 5), size: [0.9, 2.2], byWidth: true, sink: 0.25, reject: wild, want: c => Math.max(0, bare(c) - 0.35) * 0.9 });
     sc.stone += await scatterOnCover(C, V, groundAt, 'stone', b, { step: 9 * fs, cap: caps.stone - sc.stone, seed: seedOf(t, 6), size: [0.15, 0.7], sink: 0.3, reject: wild, want: c => Math.max(0, bare(c) - 0.2) * 0.5 + (c[1] / 255) * 0.08,
@@ -4055,13 +4071,16 @@ function* paveRoadSteps(t, w, p, rd) {
   if (t >= 1 && t <= 5 && curb) for (const sg of [1, -1]) {
     for (const q of sideP(sg)) {
       ribbon(ch.side, q, sw - 0.06, sg * (w / 2 + 0.03 + (sw - 0.06) / 2), 0.065, [0.86, 0.85, 0.81], 1); curbFace(ch.side, q, sg * (w / 2 + 0.02), sg);
-      apron(ch, q, sg * (w / 2 + sw - 0.05), sg); // the graded ground behind the walk, up to walk height
+      apron(ch, q, sg * (w / 2 + sw - 0.05), sg, ri); // the graded ground behind the walk, up to walk height
     }
     yield;
   }
   // out in the country: Poway's multi-use trail along one side, decomposed granite behind a post-and-rail fence
   const ts = ri >= 0 && RS.trailSide ? RS.trailSide(ri) : 0;
   if (ts) { for (const q of sideP(ts)) trail(ch, q, ts * (w / 2 + sw + 1.4), ts, ri); yield; }
+  // no curb: the graded ground from under the asphalt's edge out to the land, so the road and its shoulder stand on
+  // ground instead of over the trench the terrain is carved into under it
+  if (!curb && ri >= 0 && RS === ROADS && ROADS.hasApron && ROADS.hasApron(ri)) { for (const sg of [1, -1]) for (const q of sideP(sg)) apron(ch, q, sg * (w / 2 - 0.1), sg, ri); yield; }
   // a country road's dirt shoulders: compacted gravel and sand from the asphalt's edge, not lawn
   if (SURF && !curb && t >= 1 && t <= 5 && w >= 5) for (const sg of [1, -1]) for (const q of sideP(sg)) ribbon(ch.path, q, sw + 0.4, sg * (w / 2 + sw / 2 + 0.1), 0.035, [0.9, 0.84, 0.76], sw + 0.4);
   // the asphalt in two halves: the crown along the middle sheds rain to the gutters (src/world/roadsurface.js CROWN)
@@ -4142,7 +4161,7 @@ async function buildWorld() {
     const crv = ROADS ? ROADS.carveAt(_tmpA[0], _tmpA[1], 0.18) : 0;
     MESHG[J * HGW + I] = heightAt(_tmpA[0], _tmpA[1]) - (inZ[J * HGW + I] ? 0.35 : 0) - crv;
   }
-  { const t0 = performance.now(), key = bakeKey('meshg', HGW, HGH, D.roads.length, D.bounds.join(',')), got = await bakeGet(key); // the terrain fitted under the roads: from the last visit when it's there (src/bakecache.js)
+  { const t0 = performance.now(), key = bakeKey('meshg', HGW, HGH, D.roads.length, D.bounds.join(','), 'sigma-by-class-2'), got = await bakeGet(key); // the terrain fitted under the roads: from the last visit when it's there (src/bakecache.js)
     if (got && got.length === MESHG.length) { MESHG.set(got); console.info('[terrain] fitted under the roads (kept from the last visit)', Math.round(performance.now() - t0), 'ms'); }
     else { const n = fitUnderRoads(MESHG, HGW, HGH, (i, j, out) => aerInv(i * CELLPX, j * CELLPX, out), 12.8, 4); console.info('[terrain] cells lowered under roads', n, Math.round(performance.now() - t0), 'ms'); bakePut(key, MESHG.slice()); }
     await tick(); }
@@ -4585,13 +4604,14 @@ function plantTile(t, img) {
   const px = g.getImageData(0, 0, N, N).data, veg = new Vegetation(THREE, NATURE.lib, scene, NATURE.U, { farLayer: FAR_LAYER }), probe = { x: 0, z: 0 };
   const dens = new Map(); for (const b of t.blds) { const k = Math.floor(b[2][0] / 125) * 100000 + Math.floor(b[2][1] / 125); dens.set(k, (dens.get(k) || 0) + 1); }
   const kit = { veg, ti: [], props: [] }; let nt = 0, ns = 0;
-  const pickE = list => { let tw = 0; for (const e of list) tw += e[1]; let q = Math.random() * tw; for (const e of list) { q -= e[1]; if (q <= 0) return e; } return list[0]; }; // [species, weight, heights?]
+  const RN = mulberry(((Math.floor(t.x0) * 73856093) ^ (Math.floor(t.z0) * 19349663) ^ 0x5bd1e995) >>> 0 || 1), rnd = (a, b) => a + RN() * (b - a); // the tile's own numbers: a tile dropped and planted again grows the same plants
+  const pickE = list => { let tw = 0; for (const e of list) tw += e[1]; let q = RN() * tw; for (const e of list) { q -= e[1]; if (q <= 0) return e; } return list[0]; }; // [species, weight, heights?]
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
     const k = (j * N + i) * 4, r = px[k], gg = px[k + 1], b = px[k + 2], lum = 0.2126 * r + 0.7152 * gg + 0.0722 * b;
     const tree = lum < 92 && gg >= r - 6 && gg > b + 4, brush = !tree && lum < 125 && lum > 40 && r >= gg - 12 && r - b > 8;
     if (!tree && !brush) continue;
-    const x = t.x0 + (i + Math.random()) * C, z = t.z0 + (j + Math.random()) * C, BP = BIOME_PLANTS[biomeAt(x, z)]; // what grows here (src/world/biomes.js): how much, and which
-    if (!(tree && Math.random() < 0.55 * (BP ? BP.treeK : 1)) && !(brush && Math.random() < 0.28 * (BP ? BP.brushK : 1))) continue;
+    const x = t.x0 + (i + RN()) * C, z = t.z0 + (j + RN()) * C, BP = BIOME_PLANTS[biomeAt(x, z)]; // what grows here (src/world/biomes.js): how much, and which
+    if (!(tree && RN() < 0.55 * (BP ? BP.treeK : 1)) && !(brush && RN() < 0.28 * (BP ? BP.brushK : 1))) continue;
     if (inCorePhoto(x, z, -20) || offLimits(x, z, 2)) continue; // any road, the core's too (they reach past its edge)
     probe.x = x; probe.z = z; if (collideCircle(probe, tree ? 2.2 : 1.2, false)) continue;
     const y = groundAt(x, z); if (y < OUTER.seaLevel() + 0.3) continue;
@@ -4600,15 +4620,15 @@ function plantTile(t, img) {
       const town = (dens.get(Math.floor(x / 125) * 100000 + Math.floor(z / 125)) || 0) >= 3, R = REGION_TREES[socalRegion(x, z, y)];
       const E = town || !BP || !BP.trees.length ? [pickW2(town ? R.town : R.wildTree), 1] : pickE(BP.trees);
       const sp = resolveSpecies(NATURE.lib, E[0]) || (town ? 'olive' : 'oak'), lib = NATURE.lib.species.get(sp); if (!lib || !lib.variants || !lib.variants.length) continue;
-      const vi = Math.floor(Math.random() * lib.variants.length), V = lib.variants[vi], th = (!town && E[2]) || TREE_H[sp] || [6, 10];
-      const s2 = sp.startsWith('palm') ? palmScale(sp, V, Math.random) : rand(th[0], th[1]) / Math.max(0.5, V.height), tint = [rand(0.85, 1.05) * bt[0], rand(0.9, 1.08) * bt[1], rand(0.85, 1) * bt[2]];
-      if (!veg.add(sp, x, y, z, rand(0, TAU), s2, vi, tint)) continue;
+      const vi = Math.floor(RN() * lib.variants.length), V = lib.variants[vi], th = (!town && E[2]) || TREE_H[sp] || [6, 10];
+      const s2 = sp.startsWith('palm') ? palmScale(sp, V, RN) : rnd(th[0], th[1]) / Math.max(0.5, V.height), tint = [rnd(0.85, 1.05) * bt[0], rnd(0.9, 1.08) * bt[1], rnd(0.85, 1) * bt[2]];
+      if (!veg.add(sp, x, y, z, rnd(0, TAU), s2, vi, tint)) continue;
       const ti = treeC.length / 2; treeC.push(x, z); gridAdd(x, z, x, z, 't', ti); kit.ti.push(ti);
       const pr = { kind: 'tree', x, z, ti, veg: [sp, veg.inst.get(sp).x.length - 1], vegObj: veg, alive: true }; addProp(pr); kit.props.push(pr); nt++;
     } else if (brush && ns < 7000) {
       const E = BP && BP.brush.length ? pickE(BP.brush) : ['scruboak', 1], sp = resolveSpecies(NATURE.lib, E[0]) || 'scruboak', lib = NATURE.lib.species.get(sp); if (!lib || !lib.variants || !lib.variants.length) continue;
-      const vi = Math.floor(Math.random() * lib.variants.length), hh = E[2] || BRUSH_H[E[0]] || BRUSH_H[sp] || [2, 4], s2 = rand(hh[0], hh[1]) / Math.max(0.3, lib.variants[vi].height);
-      if (veg.add(sp, x, y, z, rand(0, TAU), s2, vi, [rand(0.85, 1.05) * bt[0], rand(0.9, 1.05) * bt[1], rand(0.85, 1) * bt[2]])) ns++;
+      const vi = Math.floor(RN() * lib.variants.length), hh = E[2] || BRUSH_H[E[0]] || BRUSH_H[sp] || [2, 4], s2 = rnd(hh[0], hh[1]) / Math.max(0.3, lib.variants[vi].height);
+      if (veg.add(sp, x, y, z, rnd(0, TAU), s2, vi, [rnd(0.85, 1.05) * bt[0], rnd(0.9, 1.05) * bt[1], rnd(0.85, 1) * bt[2]])) ns++;
     }
   }
   veg.build(); for (const m of [...(veg.meshes || new Map()).values(), ...veg.near.values()]) { m.matrixAutoUpdate = false; m.updateMatrix(); }

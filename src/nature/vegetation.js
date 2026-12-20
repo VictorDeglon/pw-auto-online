@@ -128,7 +128,9 @@ void main() {
   float dBase = distance(cameraPosition, iPos.xyz);
   vFade = smoothstep(uNear, uNear + uBand, dBase);
   // small plants stop drawing sooner: a 2 m shrub is under a pixel long before uFar, and the photo shows it there anyway
-  if (vFade <= 0.0 || dBase > uFar * clamp(R * s / 3.5, 0.3, 1.0)) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); return; }
+  float farD = uFar * clamp(R * s / 3.5, 0.3, 1.0);
+  if (vFade <= 0.0 || dBase > farD) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); return; }
+  vFade *= 1.0 - smoothstep(farD * 0.86, farD, dBase); // out at the far end it dithers away over the last stretch, never pops
   vec3 toCam = normalize(cameraPosition - cW);
   vec3 vO = IROT(toCam); vO.y = max(vO.y, 0.0); vO = normalize(vO + vec3(0.0, 1e-4, 0.0));
   vec3 bu = normalize(vec3(0.0, 1.0, 0.0) - vO * vO.y); vec3 br = cross(bu, vO);

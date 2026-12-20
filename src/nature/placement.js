@@ -18,17 +18,18 @@ import { BIOME_PLANTS } from '../world/biomes.js';
 export const TREE_SPECIES = new Set(['oak', 'olive', 'scruboak', 'slender', 'cypress', 'jacaranda', 'eucalyptus', 'palm_fan', 'palm_date', 'palm_queen', 'pepper', 'citrus', 'pine', 'sycamore']);
 // the biomes whose canopy is trees (elsewhere a big crown in the survey is a tall shrub: scrub oak, laurel sumac)
 const WOODS = new Set(['liveoak', 'engelmann', 'riparian', 'conifer', 'blackoak', 'torreypine', 'eucalyptus', 'grove', 'cypress', 'palm']);
-const FALLBACK = { pine: 'oak', sycamore: 'oak', iceplant: 'shrub', shrub: 'chap', bottlebrush: 'shrub', citrus: 'olive', cypress: 'slender', eucalyptus: 'slender', palm_fan: 'slender', palm_date: 'olive', palm_queen: 'palm_fan', opuntia: 'sage', yucca: 'sage', agave: 'sage', scruboak: 'chapbig', chapbig: 'chap', chap: 'sage', sage: 'scruboak' }; // the scrub oak scan stands in for chaparral and sage until those are baked
-// albedo tints: the scans are a touch greener than Poway in the dry season; chaparral reads dark olive, sage grey
+const FALLBACK = { pine: 'oak', sycamore: 'oak', iceplant: 'shrub', shrub: 'chap', bottlebrush: 'shrub', citrus: 'olive', cypress: 'slender', eucalyptus: 'slender', palm_fan: 'slender', palm_date: 'olive', palm_queen: 'palm_fan', opuntia: 'sage', yucca: 'sage', agave: 'sage', scruboak: 'chapbig', chapbig: 'chap', chap: 'sage', sage: 'scruboak', chamise: 'chap' }; // the scrub oak scan stands in for chaparral and sage until those are baked
+// albedo tints: the scans are greener than Poway in the dry season (STYLE.md: dusty olive, grey-green, a touch of
+// brown, never lime); chaparral reads dark olive, sage grey
 const TINT = {
-  oak: [0.74, 0.80, 0.66], olive: [0.96, 0.98, 0.92], scruboak: [0.72, 0.76, 0.62], slender: [0.9, 0.92, 0.82], cypress: [0.86, 0.90, 0.80],
-  jacaranda: [1, 1, 1], eucalyptus: [1, 1, 1], palm_fan: [0.9, 0.92, 0.84], palm_date: [0.92, 0.94, 0.86], palm_queen: [0.92, 0.94, 0.86], pepper: [1, 1, 1], // the scanned palms are a touch lime for SoCal
-  bottlebrush: [0.9, 0.92, 0.84], citrus: [0.9, 0.94, 0.86], pine: [0.84, 0.92, 0.88], sycamore: [1.0, 1.06, 0.88],
-  chapbig: [0.95, 1.0, 0.82], chap: [0.66, 0.71, 0.56], // the laurel sumac scan is dark already; the lemonade berry one bright sage: [0.98, 0.95, 0.86], opuntia: [1, 1, 1], yucca: [1, 1, 1], agave: [1, 1, 1],
+  oak: [0.76, 0.78, 0.60], olive: [0.98, 0.97, 0.86], scruboak: [0.76, 0.76, 0.58], slender: [0.94, 0.92, 0.76], cypress: [0.88, 0.89, 0.76],
+  jacaranda: [1, 0.98, 0.92], eucalyptus: [1.02, 1, 0.92], palm_fan: [0.95, 0.92, 0.78], palm_date: [0.96, 0.93, 0.80], palm_queen: [0.95, 0.92, 0.80], pepper: [1.02, 0.98, 0.88], /* the scanned palms are a touch lime for SoCal */
+  bottlebrush: [0.92, 0.92, 0.80], citrus: [0.92, 0.94, 0.82], pine: [0.86, 0.90, 0.82], sycamore: [1.04, 1.02, 0.82],
+  chapbig: [0.98, 0.98, 0.78], chap: [0.70, 0.71, 0.54], /* the laurel sumac scan is dark already; the lemonade berry one bright */ sage: [1, 1, 0.97], chamise: [1, 1, 0.96], opuntia: [1, 1, 1], yucca: [1, 1, 1], agave: [1, 1, 1],
 };
 // max height (m) a species is allowed to reach when scaled to fit the photo canopy
 const MAXH = { pine: 34, sycamore: 22, bottlebrush: 2.5, citrus: 6, oak: 16, olive: 9, scruboak: 6, slender: 12, cypress: 16, jacaranda: 14, eucalyptus: 36, palm_fan: 26, palm_date: 14, palm_queen: 14, pepper: 13, chapbig: 4.2, chap: 3, sage: 1.6, opuntia: 1.6, yucca: 4, agave: 2 };
-const MINS = { sage: 1.3, chap: 1.0 }; // the scans of these are small; never shrink them further
+const MINS = { chap: 1.0 }; // the scans of these are small; never shrink them further
 // mature heights (m): a street tree here is usually full grown; the photo's canopy can understate it
 const MINH = { pine: 10, sycamore: 8, citrus: 3.5, eucalyptus: 18, oak: 9, olive: 5.5, jacaranda: 9, pepper: 8, slender: 7, cypress: 9, scruboak: 3 };
 
@@ -105,11 +106,20 @@ export function plantOne(D, i, r, ctx, veg, rnd) {
   scale = Math.min(scale, (MAXH[want] || MAXH[sp] || 12) / Math.max(0.3, V.height));
   if (MINH[want] && TREE_SPECIES.has(want)) scale = Math.max(scale, (MINH[want] * (0.85 + rnd() * 0.5)) / Math.max(0.3, V.height));
   scale = Math.max(scale, MINS[sp] || 0.5) * (0.92 + rnd() * 0.16);
+  if (!TREE_SPECIES.has(want) && ctx.reject && ctx.reject(x, z, V.width * scale * 0.5 + 0.3)) return null; // a shrub's crown mustn't reach over a road or a walk
   const t0 = TINT[want] || TINT[sp] || [1, 1, 1], tint = bt ? [t0[0] * bt[0], t0[1] * bt[1], t0[2] * bt[2]] : t0, b = 0.88 + rnd() * 0.24, h = rnd() * 0.08 - 0.04;
-  const y = ctx.heightAt(x, z) - 0.08 * scale;
+  const y = rootY(ctx.heightAt, x, z, sp, scale, V) - 0.08 * scale;
   const instIdx = veg.inst.get(sp) ? veg.inst.get(sp).x.length : 0;
   veg.add(sp, x, y, z, rnd() * Math.PI * 2, scale, vi, [tint[0] * b * (1 + h), tint[1] * b, tint[2] * b * (1 - h)]);
   return [sp, instIdx, TREE_SPECIES.has(want)];
+}
+// where a plant's foot goes: the lowest ground under its trunk, so no trunk stands on air on a slope. A palm's trunk
+// can lean out from its model's origin, and a scan can start a little above it (BASE: the model's own lift, by height)
+const BASE = { jacaranda: 0.035 };
+export function rootY(groundAt, x, z, sp, scale, V) {
+  const palm = sp.startsWith('palm'), H = V ? V.height * scale : 6, R = Math.min(2, Math.max(0.35, palm ? H * 0.1 : Math.min(H * 0.04, 0.9)));
+  let y = groundAt(x, z); for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; y = Math.min(y, groundAt(x + Math.cos(a) * R, z + Math.sin(a) * R)); }
+  return y - (BASE[sp] || 0) * H;
 }
 // random numbers of one tree, the same whatever order the trees are planted in
 export function treeRandom(i, seed = 1234) { let s = (i * 2654435761 + seed) % 2147483647 || 1; return () => (s = (s * 16807) % 2147483647) / 2147483647; }

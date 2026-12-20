@@ -23,8 +23,11 @@
 
 const CELL = 4;      // raster cell (m); the raster only decides WHICH road a point belongs to, distances are exact
 export const CROWN = 0.02, CURB_H = 0.15, LIFT = 0.0, FLAT = 14, BENCH = 0; // a 2% crown sheds water to the gutters; a real 15 cm curb where the road has one; the walk and the bench behind it sit up at curb height
+const APRON_C = [0, 1.5, 4.5, 9, 14]; // a curbed street's graded strip behind the walk (apronRings: the others')
 const SEGS = 16; // _query: a road longer than this many segments is searched block by block
 const PSTEP = 4, PSIGMA = 20; // long-profile sample spacing and smoothing (m): roads ride over the 12.8 m terrain facets
+// the smoothing by class: a parkway is graded in long even grades, a lane follows the land more closely, a drive closer still
+const SIGMA = [48, 36, 32, 28, 24, 22, 16];
 
 function segClosest(px, pz, ax, az, bx, bz, out) {
   const dx = bx - ax, dz = bz - az, L = dx * dx + dz * dz;
@@ -273,6 +276,30 @@ export class RoadSurface {
     if (q.d <= this.roads[q.road][2] / 2 + this.sw[q.road]) return null;
     return this.surfaceAt(x, z, terrainAt);
   }
+  // The graded ground beside a road (drawn by index.html apron()): rings out from where the road's own surface ends
+  // (the back of a curbed walk; under the asphalt's edge where there is no curb, so a country road's shoulder and a
+  // service road's edge sit on it rather than over the trench the terrain mesh is carved into under every road). The
+  // first ring is at the road bed's height, the last under the terrain mesh, the ones between at the bed where that
+  // stands clearly over the mesh and well under the mesh where it doesn't (so they cross in a line, not a band): so the strip never lies in the mesh's plane
+  // (the two fought, a shimmer along every curbed street) and no road edge stands over a ditch. apronAt answers the
+  // height of the same strip at a point, so what you stand on is what is drawn.
+  apronRings(ri) { const sw = this.sw[ri], t = this.roads[ri][1]; return this.curb[ri] ? APRON_C : t === 6 ? [0, sw + 0.2, sw + 1.2, sw + 3] : [0, sw + 0.3, sw + 1.5, sw + 4, sw + 8]; }
+  apronEdge(ri) { return this.curb[ri] ? this.roads[ri][2] / 2 + this.sw[ri] - 0.05 : this.roads[ri][2] / 2 - 0.1; }
+  hasApron(ri) { const t = this.roads[ri][1]; return t >= 0 && t <= 6; }
+  apronY(k, n, b, m, curb) { // ring k of n: b the built surface there, m the terrain mesh (null: none)
+    if (b === null || b === undefined) return m; if (k === 0) return b + (curb ? 0.055 : 0.01); if (m === null || m === undefined) return b;
+    return k === n - 1 || b <= m + 0.1 ? m - 0.5 : b; // well under, not just: a shallow crossing is a band where the two fight
+  }
+  apronAt(x, z, terrainAt, meshAt) {
+    const q = this.query(x, z); if (!q) return null;
+    const ri = q.road; if (!this.hasApron(ri)) return null;
+    const R = this.apronRings(ri), dd = q.d - this.apronEdge(ri); if (dd < 0 || dd > R[R.length - 1]) return null;
+    const cx = q.cx, cz = q.cz, d = q.d || 1, ux = (x - cx) / d, uz = (z - cz) / d, e = this.apronEdge(ri), curb = !!this.curb[ri]; // (copied: the calls below move this._q)
+    let k = 0; while (k < R.length - 2 && dd > R[k + 1]) k++;
+    const at = j => { const px = cx + ux * (e + R[j]), pz = cz + uz * (e + R[j]); return this.apronY(j, R.length, this.surfaceAt(px, pz, terrainAt) ?? terrainAt(px, pz), meshAt(px, pz), curb); };
+    const a = at(k), b = at(k + 1); if (a === null || b === null || a === undefined || b === undefined) return null;
+    const f = (dd - R[k]) / (R[k + 1] - R[k]); return a + (b - a) * f;
+  }
   // Poway's multi-use trails: decomposed granite with a post-and-rail fence along one side of most country roads.
   // +1: on the road's positive side (as ribbon offsets count), -1 the other, 0 none
   trailSide(ri) {
@@ -362,7 +389,7 @@ export class RoadSurface {
   // one, each piece's profile bent away from its neighbour's at their shared end, metres apart on a hill. So the
   // smoothing reads on past each end into the same street's next pieces (_ext), and two pieces agree where they meet.
   _smooth(ri, terrainAt) {
-    const p = this.roads[ri][3], n = Math.max(2, Math.ceil(this.len[ri] / PSTEP) + 1), R = Math.ceil(PSIGMA * 2 / PSTEP);
+    const p = this.roads[ri][3], n = Math.max(2, Math.ceil(this.len[ri] / PSTEP) + 1), SG = SIGMA[this.roads[ri][1]] ?? PSIGMA, R = Math.ceil(SG * 2 / PSTEP);
     const pre = this._ext(ri, 0, R * PSTEP).reverse(), post = this._ext(ri, 1, R * PSTEP), m = pre.length + n + post.length, raw = new Float32Array(m);
     const ter = (x, z) => { const h = terrainAt(x, z); return h === null || h === undefined ? NaN : h; };
     let miss = 0, emiss = 0, k = 0, cum = 0, segL = Math.hypot(p[2] - p[0], p[3] - p[1]);
@@ -382,7 +409,7 @@ export class RoadSurface {
       last = NaN; for (let i = m - 1; i >= 0; i--) if (raw[i] === raw[i]) last = raw[i]; else raw[i] = last;
     }
     const P = new Float32Array(n);
-    for (let i = 0; i < n; i++) { let a = 0, w = 0; for (let j = -R; j <= R; j++) { const ii = Math.min(m - 1, Math.max(0, pre.length + i + j)), g = Math.exp(-0.5 * (j * PSTEP / PSIGMA) ** 2); a += raw[ii] * g; w += g; } P[i] = a / w; }
+    for (let i = 0; i < n; i++) { let a = 0, w = 0; for (let j = -R; j <= R; j++) { const ii = Math.min(m - 1, Math.max(0, pre.length + i + j)), g = Math.exp(-0.5 * (j * PSTEP / SG) ** 2); a += raw[ii] * g; w += g; } P[i] = a / w; }
     return { P, miss: miss + emiss, U, none: false };
   }
   // where road ri's end (0: its start, 1: its finish) carries on as the same street (same name and kind, the way on

@@ -95,8 +95,8 @@ export const BIOME_PLANTS = {
   grass: P([['oak', 6], ['eucalyptus', 1]], [['sage', 3], ['chap', 1], ['opuntia', 1]], 0.7, 0.45),
   sage: P([['oak', 2], ['eucalyptus', 1]], [['sage', 10], ['chap', 4], ['chapbig', 2], ['opuntia', 2], ['yucca', 1]], 0.4, 1.1, [1.08, 1.04, 0.95]),
   maritime: P([['pine', 1, [7, 12]], ['eucalyptus', 1]], [['chapbig', 4], ['opuntia', 4], ['sage', 4], ['yucca', 1]], 0.3, 1.0, [1.05, 1.06, 0.98]),
-  chamise: P([['scruboak', 4], ['oak', 1]], [['chap', 6], ['chapbig', 3], ['scruboak', 2], ['yucca', 1]], 0.7, 1.2, [0.92, 0.9, 0.84]),
-  chaparral: P([['scruboak', 5], ['oak', 3]], [['scruboak', 5], ['chapbig', 4], ['chap', 3]], 0.9, 1.2),
+  chamise: P([['scruboak', 4], ['oak', 1]], [['chamise', 8], ['chap', 2], ['chapbig', 2], ['scruboak', 2]], 0.7, 1.2, [0.92, 0.9, 0.84]),
+  chaparral: P([['scruboak', 5], ['oak', 3]], [['chamise', 5], ['scruboak', 5], ['chapbig', 3], ['chap', 2]], 0.9, 1.2),
   liveoak: P([['oak', 12], ['sycamore', 1]], [['scruboak', 2], ['chapbig', 2], ['shrub', 1]], 1.25, 0.8),
   engelmann: P([['oak', 12, [8, 14]]], [['sage', 2], ['scruboak', 1]], 1.0, 0.4, [1.04, 1.04, 1.12]), // the Engelmann oak's blue-grey leaves
   riparian: P([['sycamore', 6], ['oak', 4], ['pepper', 2, [6, 10]], ['eucalyptus', 1]], [['shrub', 3], ['scruboak', 1], ['chapbig', 1]], 1.3, 1.0, [1.02, 1.1, 0.96]), // weeping pepper stands in for the willows

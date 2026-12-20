@@ -120,6 +120,10 @@ function barkCanvas(kind, r) {
       g.beginPath(); g.moveTo(x + w * 0.1, y); g.lineTo(x + w * 0.95, y + h * 0.1); g.lineTo(x + w, y + h * 0.85); g.lineTo(x + w * 0.15, y + h); g.closePath(); g.fill();
     }
     for (let i = 0; i < 1500; i++) { g.fillStyle = `rgba(${r() < 0.5 ? '255,220,190' : '0,0,0'},${r() * 0.08})`; g.fillRect(r() * 256, r() * 512, 2 + r() * 5, 1 + r() * 3); }
+  } else if (kind === 'manz') { // manzanita: smooth red-mahogany limbs, curls of grey bark peeling off them
+    g.fillStyle = '#7a2e1e'; g.fillRect(0, 0, 256, 512);
+    for (let i = 0; i < 260; i++) { g.fillStyle = `rgba(${110 + r() * 50},${36 + r() * 24},${24 + r() * 16},${0.3 + r() * 0.4})`; g.beginPath(); g.ellipse(r() * 256, r() * 512, 6 + r() * 20, 20 + r() * 60, 0, 0, Math.PI * 2); g.fill(); }
+    for (let i = 0; i < 40; i++) { g.fillStyle = `rgba(${120 + r() * 30},${112 + r() * 26},${100 + r() * 20},${0.5 + r() * 0.4})`; g.beginPath(); g.ellipse(r() * 256, r() * 512, 3 + r() * 8, 8 + r() * 26, 0, 0, Math.PI * 2); g.fill(); }
   } else { // smooth pale gum with peeling patches, or plain brown bark
     const gum = kind === 'gum'; g.fillStyle = gum ? '#cfc7b8' : '#5d4c3d'; g.fillRect(0, 0, 256, 512);
     for (let i = 0; i < (gum ? 140 : 900); i++) { const w = gum ? 20 + r() * 60 : 3 + r() * 6, h = gum ? 40 + r() * 140 : 20 + r() * 60;
@@ -428,4 +432,131 @@ export async function speciesFrom(THREE, renderer, S, opts = {}) {
   }
   out.targets = [tA, tN];
   return out;
+}
+
+// ---------------------------------------------------------------- Poway's wild shrubs, grown in code
+// The scans cover scrub oak, laurel sumac and lemonadeberry; the rest of the hills' plants are grown here, each a few
+// stems out to a crown of twig cards painted for its leaf, and baked into impostors like the trees:
+//   sage     coastal sage scrub: California sagebrush (grey-green threads), buckwheat (dark needles, rust seed heads),
+//            white sage (silver leaves, pale wands), black sage (dark leaves, whorls of dry seed balls), deerweed (wiry
+//            green-brown broom), chaparral yucca (a rosette of grey-green spears and last year's dry stalk)
+//   chamise  chaparral: chamise (olive-black needle bundles under rust flower heads), ceanothus (small dark leaves),
+//            manzanita (grey-green leaves on twisting red-mahogany limbs), toyon (big, dark and glossy, red winter berries)
+// Their variants are what src/nature/wild.js plants; SHRUBS lists them by name: SHRUBS.sage.buckwheat -> [variants].
+export const SHRUBS = {
+  sage: { sagebrush: [0, 1], buckwheat: [2, 3], whitesage: [4], blacksage: [5], deerweed: [6], yucca: [7] },
+  chamise: { chamise: [0, 1], ceanothus: [2], manzanita: [3, 4], toyon: [5] },
+};
+// a twig card painted in code: stems rising from the foot of the card, leaves of one kind along them (o.leaf: thread,
+// needle, oval, lance, round), and flowers or fruit at the tips (o.flower)
+function sprigCard(r, o) {
+  const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d', { willReadFrequently: true });
+  g.lineCap = 'round'; const pts = [];
+  for (let t = 0; t < (o.stems ?? 7); t++) {
+    let x = 128 + (r() - 0.5) * 60, y = 254, a = -Math.PI / 2 + (r() - 0.5) * (o.spread ?? 1.2);
+    g.strokeStyle = o.stem || 'rgb(92,76,58)'; g.lineWidth = o.stemW ?? 3; g.beginPath(); g.moveTo(x, y);
+    const n = 9 + Math.floor(r() * 4);
+    for (let s = 0; s < n; s++) { a += (r() - 0.5) * (o.wig ?? 0.3); const L = (o.len ?? 22) * (0.8 + r() * 0.4); x += Math.cos(a) * L; y += Math.sin(a) * L; if (y < 8 || x < 8 || x > 248) break; g.lineTo(x, y); pts.push([x, y, a, s / n]); }
+    g.stroke();
+  }
+  if (!pts.length) pts.push([128, 128, -Math.PI / 2, 0.5]);
+  const leafAt = (x, y, ang, s) => {
+    if (o.leaf === 'thread') { g.lineWidth = 1.3; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(ang) * s, y + Math.sin(ang) * s); g.stroke(); }
+    else if (o.leaf === 'needle') { g.lineWidth = 1.7; for (let f = 0; f < 4; f++) { const b = ang + (f - 1.5) * 0.32; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(b) * s, y + Math.sin(b) * s); g.stroke(); } }
+    else { g.save(); g.translate(x, y); g.rotate(ang); g.beginPath(); g.ellipse(s * 0.5, 0, s * 0.5, s * (o.leaf === 'lance' ? 0.17 : o.leaf === 'round' ? 0.42 : 0.3), 0, 0, Math.PI * 2); g.fill(); g.restore(); }
+  };
+  for (let i = 0; i < (o.leaves ?? 420); i++) {
+    const [px, py, pa] = pts[Math.floor(r() * pts.length)], col = o.col[Math.floor(r() * o.col.length)], k = 0.78 + r() * 0.4;
+    g.fillStyle = g.strokeStyle = `rgb(${Math.round(col[0] * k)},${Math.round(col[1] * k)},${Math.round(col[2] * k)})`;
+    leafAt(px + (r() - 0.5) * (o.jit ?? 18), py + (r() - 0.5) * (o.jit ?? 18), (o.vert ? -Math.PI / 2 : pa) + (r() - 0.5) * (o.vert ? 0.9 : 2.6), (o.size ?? 8) * (0.7 + r() * 0.6));
+  }
+  const F = o.flower;
+  if (F) for (let i = 0; i < F.n; i++) {
+    const [px, py, pa, t] = pts[Math.floor(r() * pts.length)]; if (t < (F.minT ?? 0.55)) continue;
+    const col = () => { const q = F.col[Math.floor(r() * F.col.length)], k = 0.85 + r() * 0.3; return `rgb(${Math.round(q[0] * k)},${Math.round(q[1] * k)},${Math.round(q[2] * k)})`; };
+    if (F.kind === 'wand' || F.kind === 'whorl') { // a stalk standing out of the crown: white sage's pale wands, black sage's whorls of seed balls
+      const L = F.len * (0.7 + r() * 0.5), ex = px + (r() - 0.5) * 16, ey = Math.max(4, py - L); g.strokeStyle = F.stalk; g.lineWidth = 2; g.beginPath(); g.moveTo(px, py); g.lineTo(ex, ey); g.stroke();
+      for (let k = 0; k < F.dots; k++) { const f = 0.25 + 0.75 * k / F.dots, x = px + (ex - px) * f, y = py + (ey - py) * f; g.fillStyle = col(); g.beginPath(); g.arc(x + (r() - 0.5) * 3, y, F.dot * (0.7 + r() * 0.5), 0, Math.PI * 2); g.fill(); }
+    } else for (let d = 0; d < (F.dots ?? 8); d++) { g.fillStyle = col(); g.beginPath(); g.arc(px + (r() - 0.5) * F.r * 2, py + (r() - 0.5) * F.r * 2 - F.r * 0.4, F.dot * (0.6 + r() * 0.6), 0, Math.PI * 2); g.fill(); } // heads, panicles, berry clusters
+  }
+  return c;
+}
+function yuccaLeaf(r) { // one leaf of chaparral yucca: a long stiff spear, grey-green, a dark spine at the tip
+  const c = document.createElement('canvas'); c.width = 64; c.height = 512; const g = c.getContext('2d', { willReadFrequently: true });
+  for (let k = 0; k < 3; k++) { const x0 = 10 + k * 18 + r() * 4, tone = 0.85 + r() * 0.3;
+    g.fillStyle = `rgb(${Math.round(128 * tone)},${Math.round(142 * tone)},${Math.round(122 * tone)})`; g.beginPath(); g.moveTo(x0, 512); g.lineTo(x0 + 9, 512); g.lineTo(x0 + 5, 30); g.closePath(); g.fill();
+    g.fillStyle = 'rgb(58,46,36)'; g.beginPath(); g.moveTo(x0 + 3.5, 60); g.lineTo(x0 + 6, 60); g.lineTo(x0 + 5, 8); g.closePath(); g.fill(); }
+  return c;
+}
+function stalkCard(r) { // last year's yucca stalk: dry seed capsules up a pale stem
+  const c = document.createElement('canvas'); c.width = 128; c.height = 512; const g = c.getContext('2d', { willReadFrequently: true });
+  g.strokeStyle = 'rgb(150,128,96)'; g.lineWidth = 5; g.beginPath(); g.moveTo(64, 512); g.lineTo(64, 20); g.stroke();
+  for (let y = 40; y < 300; y += 6) { const w = 34 * Math.sin((y - 40) / 260 * Math.PI) + 6; for (const s of [-1, 1]) { g.fillStyle = `rgb(${110 + r() * 40},${90 + r() * 30},${62 + r() * 20})`; g.beginPath(); g.ellipse(64 + s * w * (0.4 + r() * 0.6), y + r() * 4, 4 + r() * 3, 6 + r() * 3, 0, 0, Math.PI * 2); g.fill(); } }
+  return c;
+}
+// a shrub's form: o.stems stems from the root crown to a crown of o.cards twig cards (o.card metres) filling an
+// ellipsoid o.w wide and o.h tall, most of them near its skin; o.flat squashes the top, o.lift raises the crown off
+// the ground (manzanita and toyon stand on their limbs), o.stemR the stems' radius at the foot
+function mound(B, r, o) {
+  const H = o.h, W = o.w, lift = o.lift || 0, cc = [0, lift + (H - lift) * 0.5, 0]; B.crownR = Math.max(W, H - lift) * 0.5;
+  for (let k = 0; k < o.stems; k++) {
+    const az = k / o.stems * Math.PI * 2 + r() * 0.9, out = 0.3 + r() * 0.65, tx = Math.cos(az) * W * 0.42 * out, tz = Math.sin(az) * W * 0.42 * out, ty = lift + (H - lift) * (0.45 + 0.35 * (1 - out)) * (0.85 + r() * 0.3);
+    let p = [(r() - 0.5) * 0.1, 0, (r() - 0.5) * 0.1], v = 0;
+    for (let s = 0; s < 3; s++) { const t = (s + 1) / 3, q = [tx * t + (r() - 0.5) * 0.12 * W, ty * Math.pow(t, o.twist ? 0.7 : 0.85), tz * t + (r() - 0.5) * 0.12 * W];
+      v = B.limb(p, q, o.stemR * (1 - s / 3 * 0.55), o.stemR * (1 - t * 0.55), o.stemR > 0.04 ? 5 : 4, v, 0.45, 0.7); p = q; }
+  }
+  for (let k = 0; k < o.cards; k++) {
+    const az = r() * Math.PI * 2, cy = Math.max(-0.75, r() * 2 - 1), rad = Math.pow(r(), 0.3), rr = Math.sqrt(1 - cy * cy) * rad;
+    const p = [Math.cos(az) * rr * W * 0.5, cc[1] + cy * rad * (H - lift) * 0.5 * (cy > 0 ? 1 - (o.flat || 0) * 0.35 : 1), Math.sin(az) * rr * W * 0.5];
+    p[1] = Math.max(p[1], o.card * 0.32);
+    const out = norm([p[0] - cc[0] + (r() - 0.5) * 0.3, (p[1] - cc[1]) * 0.6, p[2] - cc[2] + (r() - 0.5) * 0.3]);
+    let up = norm(add([0, 1, 0], out, o.upright ? 0.1 : 0.4)); if (Math.abs(up[0] * out[0] + up[1] * out[1] + up[2] * out[2]) > 0.95) up = [1, 0, 0];
+    const rt = norm(cross(up, out)), u2 = norm(cross(out, rt)), s = o.card * (0.75 + r() * 0.5);
+    B.card(p, rt.map(x => x * s * 0.5), u2.map(x => x * s * 0.5 * (o.tall || 1)), cc, 0.9 + r() * 0.1);
+  }
+}
+function rosette(B, r, o) { // chaparral yucca: o.n spears from one point, a dome o.r across, and the dry stalk (o.stalk metres) beside it
+  B.crownR = o.r;
+  const cc = [0, o.r * 0.35, 0];
+  for (let k = 0; k < o.n; k++) {
+    const az = k * 2.39996 + r() * 0.2, el = 0.15 + (k / o.n) * 1.25 + (r() - 0.5) * 0.15, L = o.r * (0.85 + r() * 0.3) * (1 - (k / o.n) * 0.25);
+    const d = norm([Math.cos(az) * Math.cos(el), Math.sin(el), Math.sin(az) * Math.cos(el)]), mid = add([0, 0.05, 0], d, L * 0.5), rt = norm(cross([0, 1, 0], d).some(Math.abs) ? cross([0, 1, 0], d) : [1, 0, 0]);
+    B.card(mid, rt.map(x => x * 0.045), d.map(x => x * L * 0.5), cc, 0.85 + r() * 0.15, [0, 0, 1, 1], 0.35);
+  }
+  B.spears = B.g[1].p.length / 3; /* vertices of spears: the stalk's cards come after */
+  if (o.stalk) { const lean = [(r() - 0.5) * 0.25, 1, (r() - 0.5) * 0.25], top = add([0.05, 0, 0], norm(lean), o.stalk); B.limb([0.05, 0.2, 0], top, 0.035, 0.018, 4, 0, 0.6, 0.8);
+    for (const a of [0, Math.PI / 2]) B.card(add(top, norm(lean), -o.stalk * 0.32), [Math.cos(a) * 0.22, 0, Math.sin(a) * 0.22], norm(lean).map(x => x * o.stalk * 0.3), add(top, [0, -1, 0], o.stalk * 0.3), 0.95, [0, 0, 1, 1], 0.2); }
+}
+export async function growShrubs(THREE, renderer, opts = {}) {
+  const C = [
+    // coastal sage scrub
+    { sp: 'sage', grow: (B, r) => mound(B, r, { h: 1.1, w: 1.4, stems: 7, cards: 34, card: 0.55, stemR: 0.025, flat: 0.2 }), tex: { leaf: 'thread', col: [[150, 160, 130], [136, 148, 118], [166, 170, 142], [128, 136, 112]], stem: 'rgb(120,112,96)', stemW: 2, size: 12, leaves: 900, jit: 14, wig: 0.4 } }, // California sagebrush
+    { sp: 'sage', grow: (B, r) => mound(B, r, { h: 1.5, w: 1.6, stems: 8, cards: 40, card: 0.6, stemR: 0.03, tall: 1.2 }), tex: { leaf: 'thread', col: [[142, 152, 124], [158, 164, 136], [124, 132, 108]], stem: 'rgb(118,108,92)', stemW: 2, size: 13, leaves: 800, jit: 16, wig: 0.45 } },
+    { sp: 'sage', grow: (B, r) => mound(B, r, { h: 0.8, w: 1.3, stems: 8, cards: 30, card: 0.5, stemR: 0.02, flat: 0.4 }), tex: { leaf: 'needle', col: [[70, 82, 50], [84, 92, 58], [96, 98, 62]], stem: 'rgb(96,80,62)', size: 7, leaves: 520, flower: { n: 140, col: [[150, 88, 55], [128, 70, 45], [168, 112, 78], [196, 166, 136]], r: 9, dot: 3.2, dots: 9, minT: 0.6 } } }, // buckwheat, its heads gone rust
+    { sp: 'sage', grow: (B, r) => mound(B, r, { h: 1.1, w: 1.7, stems: 9, cards: 40, card: 0.58, stemR: 0.024, flat: 0.35 }), tex: { leaf: 'needle', col: [[64, 76, 46], [80, 88, 54]], stem: 'rgb(96,80,62)', size: 7, leaves: 480, flower: { n: 170, col: [[140, 80, 50], [120, 66, 42], [156, 100, 66]], r: 10, dot: 3.4, dots: 10, minT: 0.55 } } },
+    { sp: 'sage', grow: (B, r) => mound(B, r, { h: 1.3, w: 1.4, stems: 7, cards: 32, card: 0.6, stemR: 0.025, upright: true, tall: 1.3 }), tex: { leaf: 'lance', col: [[196, 200, 186], [180, 188, 172], [206, 206, 194]], stem: 'rgb(170,160,140)', size: 20, leaves: 300, jit: 20, vert: true, flower: { kind: 'wand', n: 18, len: 90, stalk: 'rgb(190,180,158)', col: [[200, 192, 172], [176, 166, 146]], dot: 2.6, dots: 10, minT: 0.6 } } }, // white sage
+    { sp: 'sage', grow: (B, r) => mound(B, r, { h: 1.3, w: 1.5, stems: 8, cards: 36, card: 0.58, stemR: 0.025 }), tex: { leaf: 'lance', col: [[62, 74, 46], [74, 84, 52], [70, 72, 46]], stem: 'rgb(84,70,54)', size: 13, leaves: 420, flower: { kind: 'whorl', n: 22, len: 70, stalk: 'rgb(70,56,42)', col: [[66, 50, 38], [84, 64, 46]], dot: 5, dots: 4, minT: 0.6 } } }, // black sage
+    { sp: 'sage', grow: (B, r) => mound(B, r, { h: 0.9, w: 1.1, stems: 10, cards: 26, card: 0.5, stemR: 0.015, upright: true }), tex: { leaf: 'thread', col: [[96, 104, 58], [120, 110, 62], [140, 118, 70], [110, 96, 60]], stem: 'rgb(110,104,60)', stemW: 2, stems: 12, size: 6, leaves: 380, spread: 0.7, flower: { n: 40, col: [[190, 140, 60], [160, 100, 50]], r: 4, dot: 2, dots: 3, minT: 0.4 } } }, // deerweed
+    { sp: 'sage', grow: (B, r) => rosette(B, r, { n: 46, r: 0.6, stalk: 2.4 }), yucca: true }, // chaparral yucca
+    // chaparral
+    { sp: 'chamise', grow: (B, r) => mound(B, r, { h: 2.0, w: 2.2, stems: 9, cards: 52, card: 0.72, stemR: 0.04, tall: 1.15 }), tex: { leaf: 'needle', col: [[64, 72, 40], [72, 78, 44], [56, 64, 36]], stem: 'rgb(86,70,54)', size: 7, leaves: 640, flower: { n: 70, col: [[112, 76, 54], [126, 88, 62], [98, 70, 50]], r: 12, dot: 2.4, dots: 12, minT: 0.7 } } }, // chamise, its flower heads gone rust-brown
+    { sp: 'chamise', grow: (B, r) => mound(B, r, { h: 2.8, w: 2.6, stems: 10, cards: 64, card: 0.8, stemR: 0.05, tall: 1.2 }), tex: { leaf: 'needle', col: [[60, 68, 38], [70, 76, 42]], stem: 'rgb(86,70,54)', size: 7, leaves: 600, flower: { n: 55, col: [[108, 74, 52], [122, 84, 60]], r: 12, dot: 2.4, dots: 12, minT: 0.7 } } },
+    { sp: 'chamise', grow: (B, r) => mound(B, r, { h: 2.2, w: 2.6, stems: 9, cards: 58, card: 0.75, stemR: 0.04, flat: 0.25 }), tex: { leaf: 'oval', col: [[46, 62, 36], [54, 70, 40], [60, 72, 44]], stem: 'rgb(80,72,62)', size: 7, leaves: 900, jit: 14 } }, // ceanothus
+    { sp: 'chamise', grow: (B, r) => mound(B, r, { h: 2.4, w: 2.8, stems: 6, cards: 46, card: 0.75, stemR: 0.07, lift: 0.5, twist: true }), bark: 'manz', tex: { leaf: 'oval', col: [[118, 132, 98], [104, 120, 88], [130, 140, 108]], stem: 'rgb(122,52,36)', stemW: 4, size: 11, leaves: 480, vert: true } }, // manzanita
+    { sp: 'chamise', grow: (B, r) => mound(B, r, { h: 3.4, w: 3.4, stems: 7, cards: 60, card: 0.85, stemR: 0.09, lift: 0.8, twist: true }), bark: 'manz', tex: { leaf: 'oval', col: [[112, 128, 94], [124, 136, 104]], stem: 'rgb(122,52,36)', stemW: 4, size: 11, leaves: 460, vert: true } },
+    { sp: 'chamise', grow: (B, r) => mound(B, r, { h: 3.6, w: 3.4, stems: 8, cards: 66, card: 0.9, stemR: 0.07, lift: 0.5 }), tex: { leaf: 'lance', col: [[50, 72, 40], [60, 82, 46], [56, 70, 42]], stem: 'rgb(90,76,60)', size: 15, leaves: 380, flower: { n: 70, col: [[170, 32, 28], [190, 52, 30], [150, 30, 26]], r: 8, dot: 3, dots: 10, minT: 0.5 } } }, // toyon, in berry for the winter
+  ];
+  const T = { bark: texFrom(THREE, barkCanvas('brown', rng(61)), true, true), manz: texFrom(THREE, barkCanvas('manz', rng(62)), true, true), yucca: texFrom(THREE, yuccaLeaf(rng(63))), stalk: texFrom(THREE, stalkCard(rng(64))) };
+  const S = { sage: { trans: 0.22, sway: 0.014, list: [] }, chamise: { trans: 0.16, sway: 0.01, list: [] } };
+  for (let i = 0; i < C.length; i++) {
+    await idle(); const c = C[i], r = rng(1100 + i), B = new Builder();
+    if (c.yucca) { c.grow(B, r); // the stalk's capsule cards went into the leaves after the spears: split them into a third group of their own
+      const L = B.g[1], K = B.spears; B.g[2] = { p: L.p.splice(K * 3), n: L.n.splice(K * 3), u: L.u.splice(K * 2), c: L.c.splice(K * 3) };
+      const m = [new THREE.MeshStandardMaterial({ map: T.bark, roughness: 0.95 }), new THREE.MeshStandardMaterial({ map: T.yucca, alphaTest: 0.5, roughness: 0.8, side: THREE.DoubleSide }), new THREE.MeshStandardMaterial({ map: T.stalk, alphaTest: 0.5, roughness: 0.9, side: THREE.DoubleSide, name: 'stalk_leaf' })];
+      S[c.sp].list.push({ geo: B.geometry(THREE), mats: m }); continue; }
+    c.grow(B, r);
+    const leaf = texFrom(THREE, sprigCard(rng(1200 + i), c.tex));
+    S[c.sp].list.push({ geo: B.geometry(THREE), mats: [new THREE.MeshStandardMaterial({ map: c.bark === 'manz' ? T.manz : T.bark, roughness: c.bark === 'manz' ? 0.6 : 0.95 }), new THREE.MeshStandardMaterial({ map: leaf, alphaTest: 0.5, roughness: 0.78, side: THREE.DoubleSide })] });
+  }
+  return speciesFrom(THREE, renderer, S, { cell: opts.cell || 80 });
 }
