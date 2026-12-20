@@ -214,11 +214,17 @@ function makeAction(r, k, budget) { // made when first wanted (clips that arrive
   const a = r.actions[k] = r.mixer.clipAction(c); if (HUMANS.once.has(ck)) { a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; }
   return a;
 }
+// where each looping gait plants its left foot, as a part of its cycle (measured on the reference bodies): going from
+// one gait to another, the next starts at the same point of the stride instead of from its first frame
+const PH = { walk: 0.27, fwalk: 0.21, swagger: 0.26, cowgirl: 0.23, run: 0.24, jog: 0.74, sprint: 0.22, stroll: 0.26, crouchwalk: 0.26, injured: 0.55, drunk: 0.7, textwalk: 0.41,
+  pistolwalk: 0.21, pistolrun: 0.2, riflewalk: 0.27, riflerun: 0.24, walkback: 0.78, strafeL: 0.29, strafeR: 0.68 };
+const inStep = (a, ka, b, kb) => (((a.time / a.getClip().duration - PH[ka] + PH[kb]) % 1 + 1) % 1) * b.getClip().duration; // b's time, in step with a
 function setAction(r, k, fade = 0.25, budget) {
   if (!r.actions[k] && !makeAction(r, k, budget)) { if (k === 'idle' || (!r.actions.idle && !makeAction(r, 'idle'))) return; k = 'idle'; } // no such clip: stand
   if (r.cur === k) return;
   const next = r.actions[k], prev = r.cur && r.actions[r.cur]; if (!next) return; // (nothing to play it from yet)
   next.reset(); next.setEffectiveWeight(1); next.play();
+  if (prev && PH[r.cur] !== undefined && PH[k] !== undefined) next.time = inStep(prev, r.cur, next, k); // gait to gait: in step
   if (prev && fade > 0) prev.crossFadeTo(next, fade, false); else if (prev) prev.setEffectiveWeight(0);
   r.cur = k;
 }
@@ -268,6 +274,14 @@ function pick(r, speed, mode) {
 }
 // a punch (the game sets r.punch when someone swings): a cross, a hook, an uppercut or a kick, the strike itself
 const PUNCHES = [['punch', { from: 0.48, to: 0.8, speed: 1.3 }], ['hook', { from: 0.38, to: 0.64, speed: 1.3 }], ['uppercut', { from: 0.2, to: 0.75, speed: 1.4 }], ['punch', { from: 0.48, to: 0.8, speed: 1.3 }], ['kick', { from: 0.15, to: 0.75, speed: 1.4 }]];
+// near the speed where one gait gives way to the next, both play, weighted across the band (a walk breaks into a run,
+// a run opens into a sprint), in step and at one cadence: [the other gait, its weight] or null
+const BAND = [['walk', 'run', 2.05, 3.15], ['run', 'sprint', 4.6, 5.8]];
+function pairOf(r, k, speed) {
+  for (const [a, b, lo, hi] of BAND) if ((k === a || k === b) && speed > lo && speed < hi && hasClip(r, a) && hasClip(r, b)) { const t = (speed - lo) / (hi - lo), w = t * t * (3 - 2 * t); return k === a ? [b, w] : [a, 1 - w]; }
+  return null;
+}
+function letGo(r) { const o = r.loco2 && r.actions[r.loco2]; if (o && r.loco2 !== r.cur) o.fadeOut(0.2); r.loco2 = null; }
 // speed in m/s; mode as in the blocky animRig ('phone', 'aim', 'hands', 'fists', 'talk', 'wave') or any clip's name
 export function animHuman(r, speed, dt, mode) {
   let k = null, ts = 1;
@@ -276,11 +290,26 @@ export function animHuman(r, speed, dt, mode) {
     const a = r.actions[r.once.k];
     if (a && r.cur === r.once.k && (a.time < r.once.end - r.once.out * a.timeScale || r.once.hold)) { k = r.once.k; if (r.once.hold && a.time >= r.once.end) a.paused = true; } else r.once = null;
   }
+  let k2 = null;
   if (!k) {
     k = pick(r, speed, mode); if (speed >= 0.25 && ((HUMANS.mx && HUMANS.mx.v[clipKey(r, k)]) || V0[k])) ts = speed / paceOf(r, k); // gaits keep pace with the ground
-    setAction(r, k, r.cur && r.actions[r.cur] && HUMANS.once.has(clipKey(r, r.cur)) ? 0.2 : 0.25, 4); // (an outlaw's clip not made yet: 4 ms of it a frame, in the idle meanwhile)
-    k = r.cur || k; if (r.actions[k]) r.actions[k].timeScale = Math.min(2.2, Math.max(0.5, ts));
+    const pair = !mode && speed >= 0.25 ? pairOf(r, k, speed) : null;
+    if (pair && r.cur === pair[0] && r.loco2 === k && r.actions[k]) { r.cur = k; r.loco2 = pair[0]; } // past the band's middle: the two swap places, no fade (both are playing)
+    else setAction(r, k, r.cur && r.actions[r.cur] && HUMANS.once.has(clipKey(r, r.cur)) ? 0.2 : 0.25, 4); // (an outlaw's clip not made yet: 4 ms of it a frame, in the idle meanwhile)
+    const a = r.actions[r.cur];
+    if (pair && r.cur === k && a) {
+      k2 = pair[0]; const b = r.actions[k2] || makeAction(r, k2, 4);
+      if (b) {
+        if (r.loco2 !== k2) { letGo(r); b.reset(); b.play(); r.loco2 = k2; }
+        const w2 = pair[1], d1 = a.getClip().duration, d2 = b.getClip().duration, fade = a.weight > 0 ? Math.min(1, a.getEffectiveWeight() / a.weight) : 1;
+        const f = (1 - w2) * speed / paceOf(r, k) / d1 + w2 * speed / paceOf(r, k2) / d2; // strides a second: between the two
+        a.weight = 1 - w2; b.weight = w2 * fade; a.timeScale = Math.min(2.2, Math.max(0.5, f * d1)); b.timeScale = a.timeScale * d2 / d1;
+        b.time = inStep(a, k, b, k2);
+      } else k2 = null;
+    }
+    if (!k2) { if (a && a.weight !== 1 && r.loco2) a.weight = 1; k = r.cur || k; if (r.actions[k]) r.actions[k].timeScale = Math.min(2.2, Math.max(0.5, ts)); }
   }
+  if (r.loco2 && r.loco2 !== k2) { letGo(r); const a = r.actions[r.cur]; if (a && a.weight !== 1) a.weight = 1; }
   r.mixer.update(dt);
   r.phone.visible = mode === 'phone';
   if (r.punch > 0) r.punch -= dt;

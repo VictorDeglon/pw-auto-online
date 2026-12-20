@@ -666,6 +666,7 @@ import { clock } from './src/clock.js';
 import { police, crime, setWanted, reportCall, updatePolice, resetPolice, copPedAI, rammedCop, aimedAtCop, drawPoliceMap, initPolice } from './src/police.js';
 import { updateInteract, useInteract, addInteract } from './src/interact.js';
 import { steerTo } from './src/drive.js';
+import { CLIMB, startClimb, stepClimb, climbClip, rayFoot } from './src/moves.js'; // vaulting and climbing
 import { HUMANS, loadHumans, loadCrowd, loadExtraClips, makeHuman, animHuman, pickAvatar, holdWeapon, ensureAvatar, setPlayerAvatar, splitSkin, loadSwim, ragdoll, freeHuman, plantFeet, ride, playOnce, stopOnce, hasClip } from './src/humans.js';
 import { buildTwoWheeler, TWO_COLORS } from './src/twowheel.js';
 import { loadGfx, makeScaler, makeGovernor, makeFill } from './src/gfx.js';
@@ -8087,6 +8088,18 @@ function boundsClamp(p) { // the edge of the world: the core, or the outer world
   p.x = clamp(p.x, B.minx - 150, B.maxx + 150); p.z = clamp(p.z, B.minz - 150, B.maxz + 150);
 }
 let greetCd = 0;
+// the ground the player stands on at (x, z): a shop's level floor, the terrain, or what the builder made
+function playerGround(x, z) { const f = INTERIORS ? INTERIORS.floorAt(x, z) : null; return Math.max(f ?? heightAt(x, z), typeof BUILDER !== 'undefined' && BUILDER ? BUILDER.surfaceAt(x, z, player.pos.y) : -1e9); }
+// what's in front, within reach, to vault or climb (src/moves.js): a wall, a fence, a bench (the collision footprints),
+// or a step in the ground itself (a terrace's retaining wall); null if nothing
+function obstacleAhead(x, z, fx, fz, feet) {
+  const reach = CLIMB.reach + 0.35, list = new Set();
+  for (const [ax, az] of [[x, z], [x + fx * reach, z + fz * reach]]) { const c = cgrid.get(ckey(Math.floor(ax / CELL), Math.floor(az / CELL))); if (c) for (const i of c.b) { const P = polys[i]; if (P && !P.gone) list.add(P); } }
+  const ob = rayFoot(x, z, fx, fz, reach, list, feet);
+  if (ob) { const k = ob.d + 0.25, ex = ob.d + ob.depth + 0.45; ob.walk = playerGround(x + fx * k, z + fz * k) >= ob.top - 0.3; ob.far = playerGround(x + fx * ex, z + fz * ex); return ob; }
+  for (let d = 0.25; d <= reach; d += 0.15) { const g = playerGround(x + fx * d, z + fz * d); if (g - feet >= CLIMB.up) return { d: Math.max(0, d - 0.12), top: g, depth: 2, far: null, walk: true }; }
+  return null;
+}
 function updatePlayer(dt) {
   player.punchCd -= dt; player.shootCd -= dt;
   if (player.dead) { if (player.ride) endRide(); if (FLY.craft) PILOT.leave(); if (player.inPlane) exitPlane(); player.seatAnim = null; player.deadT -= dt / timeScale; if (player.rig.human && player.rig.once) animHuman(player.rig, 0, dt, null); if (player.deadT <= 0) respawn(); return; }
@@ -8138,24 +8151,32 @@ function updatePlayer(dt) {
   let mx = 0, mz = 0;
   if (keys.has('KeyW') || keys.has('ArrowUp')) { mx += fwdX; mz += fwdZ; } if (keys.has('KeyS') || keys.has('ArrowDown')) { mx -= fwdX; mz -= fwdZ; }
   if (keys.has('KeyD') || keys.has('ArrowRight')) { mx += rtX; mz += rtZ; } if (keys.has('KeyA') || keys.has('ArrowLeft')) { mx -= rtX; mz -= rtZ; }
+  if (player.climb) { mx = mz = 0; player.spd = 0; } // (vaulting or climbing: the move carries you)
   const ml = Math.hypot(mx, mz);
-  let speed = 0;
+  let speed = 0; if (performance.now() - (player.footAt || 0) > 250) player.spd = 0; player.footAt = performance.now(); // (back on foot from a car, a cutscene: standing)
   const sprint = keys.has('ShiftLeft') || keys.has('ShiftRight'), crouchKey = keys.has('KeyC');
   // a slide starts from a sprint when you crouch; a dodge roll (X) goes where you're moving; both cut through gunfire
   if (crouchKey && sprint && ml > 0 && !player.slideT && !player.rollT && player.air <= 0.01 && !player.crouch) { player.slideT = 0.75; player.slideDir = [mx / ml, mz / ml]; sfx.whoosh(0.5); playOnce(player.rig, 'slide', MOVES.slide); }
   player.crouch = crouchKey && !player.slideT;
   if (player.rollT > 0 || player.slideT > 0) {
     const roll = player.rollT > 0, T = roll ? player.rollT : player.slideT, v = roll ? ROLL_V : 4 + T * 8, d = roll ? player.rollDir : player.slideDir;
-    player.pos.x += d[0] * v * dt; player.pos.z += d[1] * v * dt; player.rotY = Math.atan2(d[0], d[1]); speed = v;
+    player.pos.x += d[0] * v * dt; player.pos.z += d[1] * v * dt; player.rotY = Math.atan2(d[0], d[1]); speed = v; player.spd = Math.min(v, 7.2); player.moveDir = d; // (out of it at a run)
     if (roll) player.rollT = Math.max(0, player.rollT - dt); else player.slideT = Math.max(0, player.slideT - dt);
     if (Math.random() < 0.4) smoke.emit(player.pos.x, player.pos.y + 0.1, player.pos.z, rand(-.5, .5), 0.4, rand(-.5, .5), 0.4, 0.6, 0.55, 0.5, 0.45, 0.6, 0);
   }
-  else if (player.knock > 0) { player.knock -= dt; }
+  else if (player.knock > 0) { player.knock -= dt; player.spd = 0; }
+  else if (ml === 0 && (player.spd || 0) > 0.05 && player.moveDir && player.air <= 0.05 && !CH.fly) { // let go of the keys: a step or two to stop
+    player.spd = Math.max(0, player.spd - 22 * dt); speed = player.spd; player.pos.x += player.moveDir[0] * speed * dt; player.pos.z += player.moveDir[1] * speed * dt;
+  }
   else if (ml > 0) {
     mx /= ml; mz /= ml; speed = (sprint && !player.crouch ? 7.2 : 3.4) * (1 + 0.05 * skill('runner')); if (player.aiming) speed = skill('heavy') ? 3.4 : 2.4; if (player.crouch) speed = 1.8; speed *= player.burden || 1; // heist bags (src/story/heists.js)
     if (CH.speed) speed *= 3; if (CH.fly && player.air > 0.5) speed = sprint ? 38 : 14;
     if (player.health < 30 && speed > 3) speed *= 0.8; // hurt: you can't run flat out
     if (player.air <= 0 && !CH.fly) speed *= brushDrag(player.pos.x, player.pos.z) * (onSand(player.pos.x, player.pos.z) ? 0.8 : 1); // thick chaparral: you push through it; soft sand drags at your feet
+    // a body takes a moment to get going and to stop: about a fifth of a second to a jog, under half a second to a
+    // sprint (in the air, flying or with the speed cheat: at once)
+    if (CH.fly || CH.speed || player.air > 0.05) player.spd = speed; else { const s0 = player.spd || 0; player.spd = speed > s0 ? Math.min(speed, s0 + 16 * dt) : Math.max(speed, s0 - 22 * dt); }
+    speed = player.spd; player.moveDir = [mx, mz];
     player.pos.x += mx * speed * dt; player.pos.z += mz * speed * dt;
     if (!player.aiming) player.rotY += wrapA(Math.atan2(mx, mz) - player.rotY) * Math.min(1, dt * 12);
     emote = null;
@@ -8171,7 +8192,17 @@ function updatePlayer(dt) {
     ambienceStep(dt, indoors);
     if (!player.dead && player.air <= 0.01 && speed > 0.6) { player.stepD = (player.stepD || 0) + speed * dt; const stride = speed > 5 ? 1.7 : speed > 2.5 ? 1.45 : 1.1;
       if (player.stepD > stride) { player.stepD = 0; S2.step(ROADS && ROADS.onRoad(player.pos.x, player.pos.z, 0.2) ? 'asphalt' : areaKindAt(player.pos.x, player.pos.z) === 1 ? 'grass' : 'dirt', speed > 5 ? 1 : 0.7); } } }
-  if (keys.has('Space') && player.air <= 0.001 && !CH.fly) { player.vy = CH.jump ? 17 : 5.2; const run = speed > 3; playOnce(player.rig, run ? 'runjump' : 'jump', run ? MOVES.runjump : MOVES.jump); }
+  if (player.climb) { // mid-vault or mid-climb: no walls (you're going over them), no gravity, the move places you
+    const o = stepClimb(player, dt); player.pos.x = o.x; player.pos.z = o.z; player.vy = 0; player.rotY = player.climbRot ?? player.rotY;
+    if (o.done) { const g = playerGround(o.x, o.z); player.groundBaseY = g; player.air = Math.max(0, o.y - g); } else { player.groundBaseY = o.y; player.air = 0; } // over a wall: down the other side
+    player.lastX = o.x; player.lastZ = o.z; player.pos.y = player.groundBaseY + player.air;
+  } else {
+  if (keys.has('Space') && player.air <= 0.001 && !CH.fly) { // facing a fence, a wall, a bench, a ledge: over it or up it (src/moves.js); else a jump
+    const fx = Math.sin(player.rotY), fz = Math.cos(player.rotY), ob = !player.aiming && !player.crouch && !(player.weapon > 0 && mouseDown) ? obstacleAhead(player.pos.x, player.pos.z, fx, fz, player.pos.y) : null;
+    const kind = ob && startClimb(player, ob, player.pos.y);
+    if (kind) { keys.delete('Space'); player.climbRot = player.rotY; player.spd = 0; const [k, o] = climbClip(kind, c => hasClip(player.rig, c)); playOnce(player.rig, k, o); }
+    else { player.vy = CH.jump ? 17 : 5.2; const run = speed > 3; playOnce(player.rig, run ? 'runjump' : 'jump', run ? MOVES.runjump : MOVES.jump); }
+  }
   if (player.fling) { player.pos.x += player.fling[0] * dt; player.pos.z += player.fling[1] * dt; const k = Math.exp(-dt * 0.25); player.fling[0] *= k; player.fling[1] *= k; }
   const wasAir = player.air > 0, vy0 = player.vy;
   if (CH.fly) { player.vy = ((keys.has('Space') ? 1 : 0) - (keys.has('KeyC') ? 1 : 0)) * (sprint ? 26 : 11); player.fling = null; } // flight: no gravity, Space up, C down
@@ -8195,7 +8226,7 @@ function updatePlayer(dt) {
   // at a sprint). Anything higher is a wall: you don't climb it by walking into it, nor rise onto it mid-jump unless
   // your feet clear it; a shop's doorway (its own level floor) and the builder's surfaces always let you through.
   const floorHere = INTERIORS ? INTERIORS.floorAt(player.pos.x, player.pos.z) : null;
-  const groundAtP = (x, z) => { const f = INTERIORS ? INTERIORS.floorAt(x, z) : null; return Math.max(f ?? heightAt(x, z), typeof BUILDER !== 'undefined' && BUILDER ? BUILDER.surfaceAt(x, z, player.pos.y) : -1e9); };
+  const groundAtP = playerGround;
   let curGround = groundAtP(player.pos.x, player.pos.z);
   const feet = (player.groundBaseY ?? curGround) + player.air; // (air: over the ground it was last frame)
   if (player.groundBaseY !== undefined && !CH.fly && player.lastX !== undefined) {
@@ -8212,6 +8243,7 @@ function updatePlayer(dt) {
   } else if (player.groundBaseY !== undefined && !CH.fly) { const a = feet - curGround; if (a <= 0 && player.vy < 0) player.vy = 0; player.air = Math.max(0, a); }
   player.groundBaseY = curGround; player.lastX = player.pos.x; player.lastZ = player.pos.z; player.lastFloor = INTERIORS ? INTERIORS.floorAt(player.pos.x, player.pos.z) : null;
   player.pos.y = curGround + player.air;
+  }
   if (mouseDown) { if (player.weapon > 0 && player.shootCd <= 0) playerShoot(); else if (player.weapon === 0 && player.punchCd <= 0) playerPunch(); }
   greetCd -= dt;
   for (const p of peds) {
@@ -8250,7 +8282,7 @@ function updatePlayer(dt) {
   else if (player.slideT > 0 && !clipMove) { r.body.rotation.x = -1.05; r.body.position.y = 0.25; }
   else if (player.crouch && speed > 0.2 && !(r.human && hasClip(r, 'crouchwalk'))) { r.body.rotation.x = 0.35; r.body.position.y = -0.25; }
   else if (!player.dead) { r.body.rotation.x = 0; r.body.position.y = 0; }
-  if (r.human && !player.dead && player.air <= 0.01 && !(player.rollT > 0) && !(player.slideT > 0) && !CH.fly) { // feet on the ground you can see
+  if (r.human && !player.dead && player.air <= 0.01 && !(player.rollT > 0) && !(player.slideT > 0) && !player.climb && !CH.fly) { // feet on the ground you can see
     const gy0 = standAt(player.pos.x, player.pos.z); r.g.position.y = gy0; plantFeet(r, feetAt, gy0, dt); // (on stairs, each foot on its step)
   }
   player.mode = pmode;

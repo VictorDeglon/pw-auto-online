@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Animation lab · Poway Automobile Online</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- the repo root: the game's modules and assets load from the same paths they do in index.html -->
+<base href="../">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"},"integrity":{"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js":"sha384-61S/Nu32S3E5+n+KpCOTb2eRYps6fVKm+9Gz1QBvSePFthb46f063Aa/qe/lykFZ","https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js":"sha384-oxY9vSeh7Mrt5WmhN8xfWoDRnmoW9krEiRBY7vJKaK90jMUidM0fhbUwcblpBgTu","https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/DRACOLoader.js":"sha384-Zn3pTNJ722NF9zqpZbdlhMmvTPdvPd7g26Fk2XTtcckK8IgVQVmcNlo0a/s2J8la","https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/utils/BufferGeometryUtils.js":"sha384-jHGXS4+FuVOBnZkNme2ury3Ccg5DWDLYK22xX/WGdZCZsjRM4J+3n6Qc4CXx1Hjf","https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/utils/SkeletonUtils.js":"sha384-oipDsNi7yyq1H7gmTrR5wzMQeLavOwnYqWjajKnOmxVTgtE3xmr06+oQL1OOuXLI","https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/environments/RoomEnvironment.js":"sha384-ZGqh+dJjt6z9NHsWYYt+TPDFj8y+2If7naI6a6AkkyNZyH51CVS3HTWFh0njp4k6","https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/geometries/RoundedBoxGeometry.js":"sha384-S52/WAm3DaIIFna675h5dmavqea/akLlPFtPdnzgWWhnz+/nMqR6PPsSXPOd8Gpw"}}</script>
+
+<style>
+:root { --ink: #0e1013; --paper: #f3ede1; --dim: #a9a395; --gold: #f0b23a; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--ink); color: var(--paper); font: 500 13px/1.4 system-ui, sans-serif; }
+canvas { display: block; }
+#panel { position: fixed; top: 10px; left: 10px; width: 270px; max-height: calc(100vh - 20px); overflow: auto; background: rgba(14, 16, 19, .82); padding: 10px 12px; border-left: 3px solid var(--gold); }
+#panel h1 { font-size: 14px; margin: 0 0 6px; }
+#panel label { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 4px 0; color: var(--dim); }
+#panel select, #panel input[type=range] { flex: 1; max-width: 150px; }
+#panel button { background: #22262c; color: var(--paper); border: 1px solid #3a3f47; padding: 2px 7px; margin: 2px 2px 0 0; cursor: pointer; font: inherit; }
+#panel button:hover, #panel button:focus-visible { border-color: var(--gold); outline: none; }
+#clips { display: flex; flex-wrap: wrap; margin-top: 4px; }
+#read { white-space: pre; font: 12px/1.35 ui-monospace, monospace; color: var(--paper); margin-top: 8px; }
+#keys { position: fixed; right: 10px; bottom: 10px; color: var(--dim); background: rgba(14, 16, 19, .7); padding: 4px 10px; }
+</style>
+<canvas id="c"></canvas>
+<div id="panel">
+  <h1>Animation lab</h1>
+  <label>Body <select id="skin"></select></label>
+  <label>Time <select id="slow"><option value="1">normal</option><option value="0.5">half</option><option value="0.25">quarter</option><option value="0.1">tenth</option></select></label>
+  <label><span><input type="checkbox" id="auto"> Walk on its own at</span> <span id="autoV">1.4</span></label>
+  <label>Speed <input type="range" id="spd" min="0" max="8" step="0.1" value="1.4"></label>
+  <label><span><input type="checkbox" id="ik" checked> Feet on the ground</span></label>
+  <label><span><input type="checkbox" id="bones"> Skeleton</span></label>
+  <div>Go to: <button data-go="0,0">start</button><button data-go="-8,2">stairs</button><button data-go="8,2">ramp</button><button data-go="0,18">fence</button><button data-go="0,36">ledge</button><button data-go="0,55">wall</button><button data-go="16,0">track</button></div>
+  <div style="margin-top:6px">Play a clip:</div>
+  <div id="clips"></div>
+  <div id="read"></div>
+</div>
+<div id="keys">WASD move · Shift run · C crouch · Shift+C slide · X roll · Space jump, vault, climb · drag to look · wheel to zoom</div>
+<script type="module">
+// The player's moves on a small course with everything the town has underfoot: a kerb, a step, stairs, a ramp, a fence
+// and a bench to vault, a planter to mantle, a ledge to climb and jump off, a wall too high, and a long straight to see
+// the gaits blend. The movement and the animation are the game's own (src/humans.js, src/moves.js; the on-foot rules
+// mirror index.html updatePlayer): what looks right here looks right in Poway.
+import * as THREE from 'three';
+import { HUMANS, loadHumans, loadExtraClips, makeHuman, freeHuman, animHuman, playOnce, hasClip, plantFeet, ensureAvatar, skinList } from './src/humans.js';
+import { CLIMB, startClimb, stepClimb, climbClip, rayFoot } from './src/moves.js';
+
+const $ = id => document.getElementById(id);
+const renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5)); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping;
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0xcfd8de); scene.fog = new THREE.Fog(0xcfd8de, 60, 140);
+const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 300);
+scene.add(new THREE.HemisphereLight(0xe8eef2, 0x8a7a62, 1.1));
+const sun = new THREE.DirectionalLight(0xfff1dc, 2.2); sun.position.set(-12, 22, 8); sun.castShadow = true;
+sun.shadow.mapSize.set(1024, 1024); Object.assign(sun.shadow.camera, { left: -14, right: 14, top: 14, bottom: -14, near: 1, far: 60 }); scene.add(sun, sun.target);
+
+// ---- the course
+const grid = (() => { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
+  g.fillStyle = '#b9ad97'; g.fillRect(0, 0, 256, 256); g.strokeStyle = 'rgba(60,50,40,.35)'; g.lineWidth = 2; g.strokeRect(0, 0, 256, 256);
+  g.strokeStyle = 'rgba(60,50,40,.15)'; g.lineWidth = 1; for (let i = 64; i < 256; i += 64) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 256); g.moveTo(0, i); g.lineTo(256, i); g.stroke(); }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(30, 30); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; })();
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(120, 120), new THREE.MeshStandardMaterial({ map: grid, roughness: 0.95 })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
+const M = c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.85 });
+const BOX = [ // [x0, x1, z0, z1, top, colour, name]
+  [-3, 3, 6, 9, 0.15, 0x9d9a94, 'sidewalk'], [-3, 3, 12, 15, 0.4, 0x8f8a80, 'step'], [-3, 3, 21, 21.12, 1.05, 0x6e5a44, 'fence'],
+  [-0.9, 0.9, 25, 25.5, 0.85, 0x7a5c3e, 'bench'], [-3, 3, 30, 33, 1.2, 0x8b8f7a, 'planter'], [-3, 3, 39, 45, 2.0, 0x9a8f80, 'ledge'],
+  [-3, 3, 51, 51.3, 3.2, 0x7d7468, 'wall'], [-3, 3, 57, 57.2, 1.9, 0x8a7d6c, 'garden wall'], [-10, -6, 9, 12, 1.8, 0x9d9a94, 'landing'], [6, 10, 12, 15, 1.5, 0x9d9a94, 'platform'],
+];
+for (const [x0, x1, z0, z1, top, col] of BOX) { const m = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, top, z1 - z0), M(col)); m.position.set((x0 + x1) / 2, top / 2, (z0 + z1) / 2); m.castShadow = m.receiveShadow = true; scene.add(m); }
+const RISE = 0.18, TREAD = 0.3, FLIGHTS = [ // stairs: [x0, x1, zLow, zHigh, n] (up toward zHigh), and down the other side
+  { x0: -10, x1: -6, z0: 6, z1: 9, y0: 0, y1: 1.8, up: 1 }, { x0: -10, x1: -6, z0: 12, z1: 15, y0: 1.8, y1: 0, up: -1 }];
+for (const f of FLIGHTS) { const n = Math.round((f.y0 > f.y1 ? f.y0 : f.y1) / RISE);
+  for (let i = 0; i < n; i++) { const top = (i + 1) * RISE, z = f.up > 0 ? f.z0 + i * TREAD : f.z1 - (i + 1) * TREAD; const m = new THREE.Mesh(new THREE.BoxGeometry(f.x1 - f.x0, top, TREAD), M(0xa29d95)); m.position.set((f.x0 + f.x1) / 2, top / 2, z + TREAD / 2); m.castShadow = m.receiveShadow = true; scene.add(m); } }
+const RAMPS = [{ x0: 6, x1: 10, z0: 6, z1: 12, y0: 0, y1: 1.5 }, { x0: 6, x1: 10, z0: 15, z1: 21, y0: 1.5, y1: 0 }];
+for (const r of RAMPS) { const L = r.z1 - r.z0, h = Math.abs(r.y1 - r.y0), g = new THREE.BoxGeometry(r.x1 - r.x0, 0.2, Math.hypot(L, h)); const m = new THREE.Mesh(g, M(0x9d9a94)); m.position.set((r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2 - 0.1, (r.z0 + r.z1) / 2); m.rotation.x = -Math.atan2(r.y1 - r.y0, L); m.castShadow = m.receiveShadow = true; scene.add(m); }
+for (let z = 0; z <= 60; z += 5) { const m = new THREE.Mesh(new THREE.BoxGeometry(4, 0.01, 0.08), M(z % 10 ? 0x6b6457 : 0x3d3a34)); m.position.set(16, 0.005, z); scene.add(m); } // the straight: a line every 5 m
+const inBox = (b, x, z) => x >= b[0] && x <= b[1] && z >= b[2] && z <= b[3];
+function slopeAt(x, z) { // stairs (the line through their noses, as the game's: src/world/pads.js) and ramps
+  for (const f of FLIGHTS) if (x >= f.x0 && x <= f.x1 && z >= f.z0 && z <= f.z1) { const s = f.up > 0 ? z - f.z0 : f.z1 - z; return Math.min(Math.max(f.y0, f.y1), RISE + s * RISE / TREAD); }
+  for (const r of RAMPS) if (x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1) return r.y0 + (r.y1 - r.y0) * (z - r.z0) / (r.z1 - r.z0);
+  return null;
+}
+function groundAt(x, z) { let h = slopeAt(x, z) ?? 0; for (const b of BOX) if (inBox(b, x, z)) h = Math.max(h, b[4]); return h; }
+function feetAt(x, z) { // on a flight, each step's top
+  for (const f of FLIGHTS) if (x >= f.x0 && x <= f.x1 && z >= f.z0 && z <= f.z1) { const s = f.up > 0 ? z - f.z0 : f.z1 - z, i = Math.floor(s / TREAD); return Math.max(0, Math.min(Math.max(f.y0, f.y1), (i + 1) * RISE)); }
+  return groundAt(x, z);
+}
+const POLYS = BOX.map(b => ({ p: [b[0], b[2], b[1], b[2], b[1], b[3], b[0], b[3]], top: b[4], base: 0 }));
+
+// ---- the body
+let r = null, P = null, skel = null;
+const keys = new Set(); addEventListener('keydown', e => { if (e.target.tagName !== 'SELECT') { keys.add(e.code); if (e.code === 'Space') e.preventDefault(); } }); addEventListener('keyup', e => keys.delete(e.code)); addEventListener('blur', () => keys.clear());
+const MOVES = { roll: { from: 0.08, to: 0.85, speed: 1.2 }, slide: { from: 0.12, to: 0.75, speed: 1.28 }, jump: { from: 0.45, speed: 1 }, runjump: { from: 0.66, speed: 1 }, land: { speed: 1.4, out: 0.25 }, hardland: { from: 0.3, speed: 1.2, out: 0.25 } }; // index.html
+const ROLL_T = 0.75, ROLL_V = 6.2;
+function spawn(x = 0, z = 0) { P = { pos: new THREE.Vector3(x, groundAt(x, z), z), rotY: 0, air: 0, vy: 0, spd: 0, moveDir: [0, 1], groundY: groundAt(x, z), lastX: x, lastZ: z, rollT: 0, slideT: 0, climb: null, crouch: false, mode: null, pose: null }; }
+async function setBody(name) {
+  if (r) { scene.remove(r.g); freeHuman(r); } if (skel) { scene.remove(skel); skel = null; }
+  await ensureAvatar(name); r = makeHuman(name); if (!r) return; r.g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } }); scene.add(r.g);
+  if ($('bones').checked) showBones();
+  clipButtons();
+}
+function clipButtons() { if (!r) return; const ks = Object.keys(HUMANS.clips[r.sex] || {}).sort(); $('clips').replaceChildren(...ks.map(k => { const b = document.createElement('button'); b.textContent = k; b.onclick = () => { playClip(k); b.blur(); }; return b; })); }
+function showBones() { if (skel) scene.remove(skel); skel = null; if ($('bones').checked && r) { skel = new THREE.SkeletonHelper(r.inst); scene.add(skel); } }
+function playClip(k) { if (!r) return; P.pose = null; if (HUMANS.once.has(k)) playOnce(r, k); else P.pose = k; } // a loop: held as a pose until you move
+
+// ---- the camera: behind, dragged round
+const cam = { yaw: Math.PI, pitch: 0.28, dist: 4.2, at: new THREE.Vector3() };
+let drag = null; $('c').addEventListener('pointerdown', e => { drag = [e.clientX, e.clientY]; $('c').setPointerCapture(e.pointerId); });
+$('c').addEventListener('pointermove', e => { if (!drag) return; cam.yaw -= (e.clientX - drag[0]) * 0.005; cam.pitch = Math.max(-0.2, Math.min(1.2, cam.pitch + (e.clientY - drag[1]) * 0.004)); drag = [e.clientX, e.clientY]; });
+$('c').addEventListener('pointerup', () => { drag = null; }); $('c').addEventListener('wheel', e => { cam.dist = Math.max(1.6, Math.min(14, cam.dist * (1 + Math.sign(e.deltaY) * 0.1))); e.preventDefault(); }, { passive: false });
+
+// ---- a frame: the on-foot rules of index.html updatePlayer
+function update(dt) {
+  const fwdX = -Math.sin(cam.yaw), fwdZ = -Math.cos(cam.yaw), rtX = Math.cos(cam.yaw), rtZ = -Math.sin(cam.yaw);
+  let mx = 0, mz = 0; if (keys.has('KeyW') || keys.has('ArrowUp')) { mx += fwdX; mz += fwdZ; } if (keys.has('KeyS') || keys.has('ArrowDown')) { mx -= fwdX; mz -= fwdZ; }
+  if (keys.has('KeyD') || keys.has('ArrowRight')) { mx += rtX; mz += rtZ; } if (keys.has('KeyA') || keys.has('ArrowLeft')) { mx -= rtX; mz -= rtZ; }
+  const auto = $('auto').checked; if (auto && !mx && !mz) { mx = Math.sin(P.rotY); mz = Math.cos(P.rotY); }
+  const ml = Math.hypot(mx, mz), sprint = keys.has('ShiftLeft') || keys.has('ShiftRight'), crouchKey = keys.has('KeyC');
+  let speed = 0;
+  if (ml > 0) P.pose = null;
+  if (P.climb) { // vaulting or climbing: the move carries the body
+    const o = stepClimb(P, dt); P.pos.set(o.x, o.y, o.z); P.air = 0; P.vy = 0; P.groundY = o.y; P.lastX = o.x; P.lastZ = o.z; P.spd = 0; P.moveDir = [Math.sin(P.rotY), Math.cos(P.rotY)];
+    animHuman(r, 0, dt, null); place(dt, false); return;
+  }
+  if (keys.has('Space') && P.air <= 0.001) { // facing something to get over or onto: do that; else jump
+    keys.delete('Space'); const fx = Math.sin(P.rotY), fz = Math.cos(P.rotY), ob = rayFoot(P.pos.x, P.pos.z, fx, fz, CLIMB.reach + 0.4, POLYS, P.pos.y);
+    if (ob) { const ex = ob.d + ob.depth + 0.45; ob.far = groundAt(P.pos.x + fx * ex, P.pos.z + fz * ex); ob.walk = ob.depth >= 0.6; } // (a fence or a garden wall: nowhere to stand)
+    const kind = ob && startClimb(P, ob, P.pos.y);
+    if (kind) { const [k, o] = climbClip(kind, c => hasClip(r, c)); playOnce(r, k, o); return; }
+    P.vy = 5.2; const run = P.spd > 3; playOnce(r, run ? 'runjump' : 'jump', run ? MOVES.runjump : MOVES.jump);
+  }
+  if (crouchKey && sprint && ml > 0 && !P.slideT && !P.rollT && P.air <= 0.01 && !P.crouch) { P.slideT = 0.75; P.slideDir = [mx / ml, mz / ml]; playOnce(r, 'slide', MOVES.slide); }
+  P.crouch = crouchKey && !P.slideT;
+  if (P.rollT > 0 || P.slideT > 0) {
+    const roll = P.rollT > 0, T = roll ? P.rollT : P.slideT, v = roll ? ROLL_V : 4 + T * 8, d = roll ? P.rollDir : P.slideDir;
+    P.pos.x += d[0] * v * dt; P.pos.z += d[1] * v * dt; P.rotY = Math.atan2(d[0], d[1]); speed = v; P.spd = Math.min(v, 7.2); P.moveDir = d;
+    if (roll) P.rollT = Math.max(0, P.rollT - dt); else P.slideT = Math.max(0, P.slideT - dt);
+  } else if (ml === 0 && P.spd > 0.05 && P.air <= 0.05) { P.spd = Math.max(0, P.spd - 22 * dt); speed = P.spd; P.pos.x += P.moveDir[0] * speed * dt; P.pos.z += P.moveDir[1] * speed * dt; }
+  else if (ml > 0) {
+    mx /= ml; mz /= ml; speed = auto && !keys.size ? +$('spd').value : sprint && !P.crouch ? 7.2 : 3.4; if (P.crouch) speed = 1.8;
+    if (P.air > 0.05) P.spd = speed; else { const s0 = P.spd; P.spd = speed > s0 ? Math.min(speed, s0 + 16 * dt) : Math.max(speed, s0 - 22 * dt); }
+    speed = P.spd; P.moveDir = [mx, mz]; P.pos.x += mx * speed * dt; P.pos.z += mz * speed * dt;
+    P.rotY += wrapA(Math.atan2(mx, mz) - P.rotY) * Math.min(1, dt * 12);
+  }
+  if (keys.has('KeyX') && ml > 0 && !P.rollT && !P.slideT && P.air <= 0.01) { keys.delete('KeyX'); P.rollT = ROLL_T; P.rollDir = [mx, mz]; playOnce(r, 'roll', MOVES.roll); }
+  const wasAir = P.air > 0, vy0 = P.vy;
+  P.vy = Math.max(-55, P.vy - 15 * dt); P.air = Math.max(0, P.air + P.vy * dt);
+  if (P.air <= 0) { if (wasAir) { if (vy0 < -13) playOnce(r, 'hardland', MOVES.hardland); else if (vy0 < -8) playOnce(r, 'land', MOVES.land); } P.vy = 0; }
+  // the ground: steps taken in stride, edges walked off, walls over knee height stop you
+  let g = groundAt(P.pos.x, P.pos.z); const feet = P.groundY + P.air, moved = Math.hypot(P.pos.x - P.lastX, P.pos.z - P.lastZ);
+  if (g - feet > 0.55 + moved * 1.2 && moved > 1e-4 && moved < 3) { P.pos.x = P.lastX; P.pos.z = P.lastZ; g = groundAt(P.pos.x, P.pos.z); P.spd = Math.min(P.spd, 1); }
+  if (P.air <= 0.05) { if (P.groundY - g > 0.45 + moved * 1.2) { P.air = Math.max(0, feet - g); P.vy = 0; } else P.air = 0; }
+  else { const a = feet - g; if (a <= 0 && P.vy < 0) P.vy = 0; P.air = Math.max(0, a); }
+  P.groundY = g; P.lastX = P.pos.x; P.lastZ = P.pos.z; P.pos.y = g + P.air;
+  const mode = P.air > 1.2 && P.vy < -4 ? 'fall' : P.crouch ? 'crouch' : P.pose;
+  animHuman(r, P.rollT > 0 ? 0 : speed, dt, mode); P.mode = mode;
+  place(dt, P.air <= 0.01 && !(P.rollT > 0) && !(P.slideT > 0));
+}
+function place(dt, onFeet) {
+  r.g.position.copy(P.pos); r.g.rotation.y = P.rotY; r.body.position.y = 0;
+  if (onFeet && $('ik').checked) { const gy = groundAt(P.pos.x, P.pos.z); r.g.position.y = gy; plantFeet(r, feetAt, gy, dt); }
+}
+const wrapA = a => Math.atan2(Math.sin(a), Math.cos(a));
+
+// ---- the readout
+let fpsN = 0, fpsT = 0, fps = 0;
+function readout() {
+  const act = Object.entries(r.actions).filter(([, a]) => a.isRunning() && a.getEffectiveWeight() > 0.005).map(([k, a]) => `${k.padEnd(11)} ${a.getEffectiveWeight().toFixed(2)}  x${a.timeScale.toFixed(2)}`);
+  $('read').textContent = `speed ${P.spd.toFixed(2)} m/s   ${fps} fps\nfeet ${P.pos.y.toFixed(2)}  air ${P.air.toFixed(2)}  vy ${P.vy.toFixed(1)}\n${P.climb ? P.climb.kind + ' ' + (P.climb.t / P.climb.T * 100).toFixed(0) + '%' : r.once ? 'once: ' + r.once.k : 'mode: ' + (P.mode || '-')}\n\n${act.join('\n')}`;
+}
+
+// ---- start
+const sz = () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }; addEventListener('resize', sz); sz();
+spawn();
+await loadHumans({ pool: 1, crowd: false });
+const skins = skinList(); $('skin').replaceChildren(...skins.map(a => new Option(`${a.name.replace(/_/g, ' ')}${a.kind ? ' (' + a.kind + ')' : ''}`, a.name)));
+$('skin').value = HUMANS.player || skins[0].name; await setBody($('skin').value); loadExtraClips().then(() => clipButtons());
+$('skin').onchange = () => setBody($('skin').value); $('bones').onchange = showBones;
+$('spd').oninput = () => { $('autoV').textContent = (+$('spd').value).toFixed(1); };
+for (const b of document.querySelectorAll('[data-go]')) b.onclick = () => { const [x, z] = b.dataset.go.split(',').map(Number); spawn(x, z); b.blur(); };
+for (const el of document.querySelectorAll('#panel select, #panel input')) el.addEventListener('change', () => el.blur()); // the keys drive the body, not the panel
+window.__lab = { get P() { return P; }, get r() { return r; }, groundAt, feetAt, spawn }; // (for tests)
+let last = performance.now();
+renderer.setAnimationLoop(() => {
+  const now = performance.now(), real = Math.min(0.1, (now - last) / 1000); last = now; const dt = real * +$('slow').value;
+  if (r) { update(dt); readout(); }
+  const k = 1 - Math.exp(-real * 10); cam.at.lerp(new THREE.Vector3(P.pos.x, P.pos.y + 1.4, P.pos.z), k);
+  camera.position.set(cam.at.x + Math.sin(cam.yaw) * Math.cos(cam.pitch) * cam.dist, cam.at.y + Math.sin(cam.pitch) * cam.dist, cam.at.z + Math.cos(cam.yaw) * Math.cos(cam.pitch) * cam.dist);
+  camera.lookAt(cam.at); sun.position.set(P.pos.x - 12, 22, P.pos.z + 8); sun.target.position.copy(P.pos);
+  renderer.render(scene, camera);
+  fpsN++; if (now - fpsT > 1000) { fps = fpsN; fpsN = 0; fpsT = now; }
+});
+</script>
