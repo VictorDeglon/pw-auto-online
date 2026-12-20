@@ -170,7 +170,7 @@ export function createHide(api) {
   function drawCars(dt) {
     const cam = ctx.camera; _pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); _fr.setFromProjectionMatrix(_pm);
     const cx = cam.position.x - o[0], cz = cam.position.z - o[1], vis = (x, z) => { const d2 = (x - cx) ** 2 + (z - cz) ** 2; if (d2 > 560 * 560) return false; _sp.center.set(o[0] + x, 1.2, o[1] + z); return d2 < 400 || _fr.intersectsSphere(_sp); };
-    tNow = api.now() / 1000; kit.begin(H.v * tNow);
+    tNow = api.now() / 1000; kit.begin(H.v * tNow, cx, cz);
     seen.length = 0;
     eachCar(tNow, (li, k, x, z, rot, s, look, tint) => {
       const key = li * 64 + k, w = wrecks.get(key); if (w !== undefined) { if (Math.abs(s) > WALL + 4 && w < 0) wrecks.delete(key); else return; }

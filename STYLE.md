@@ -418,11 +418,20 @@ horizon line, not in leather, wood, badges or emoji.
 - Found and fitted by `tools/sketchfab/` (real size, standing on the ground, the front to +z) and credited on the
   menu's Credits screen and in `assets/sf/CREDITS.md`. CC0, CC BY, CC BY-SA and CC BY-NC only, so no ads or paid
   items while BY-NC models are in the game. No game or film rips, no real people, no brand storefronts.
-- Cars: about seven in ten of the cars a street makes for itself, nicer ones where the money is; the rest are the
-  game's own stock bodies, and so are the kinds with no Sketchfab car, like buses. The dealers sell every one under a
-  made-up showroom name (`tools/sketchfab/names.mjs`): a maker that sounds a little like the real one, a word from
-  the desert or the coast, the year. Real makers and models are named in the credits only. They keep their own materials except the
-  paint (it takes the car's colour, clear-coated), the glass (the game's) and the lamps (lit at night). Further off a
+- Cars: every car in the game is a high-poly Sketchfab car (at least ~45k triangles in the source, its wheels its own,
+  `tools/sketchfab/roster.mjs`); the old stock bodies and the low-poly models are gone, and a name that meant one (a
+  save, a mission, the room) now means the high-poly car that took its place. Each is its real car's length and has
+  its numbers (mass, power, torque, drivetrain, gears, top speed: `src/carphys.js`). A street fills with the cars
+  common on Southern California roads, nicer ones where the money is; classics and imports now and then; concept,
+  race and military cars only at the dealers. Buses are minivans until there's a high-poly bus. The dealers sell every
+  one under a made-up showroom name (`tools/sketchfab/names.mjs`): a maker that sounds a little like the real one, a
+  word from the desert or the coast, the year. Real makers and models are named in the credits only. They keep their
+  own materials except the paint (it takes the car's colour, clear-coated), the glass (the game's) and the lamps (lit
+  at night, the tail lamps bright under braking); their untextured parts are sorted by what they are, chrome (mirror
+  bright), satin metal, rubber and black plastic (dark, rough, no shine), gloss and plain plastic. On the road a car
+  sits on its springs: nose down under the brakes, squatting as it pulls away, leaning out of a turn (an SUV more than
+  a sports car); its wheels turn at their own speed (a locked or spinning one shows) and the fronts steer at their
+  real angle. Further off a
   car keeps its shape and colours for less: past ~70 m no cabin or badges, past ~110 m its paint and everything else as
   one piece in each part's own average colour, past ~170 m a lofted stand-in of its own profile in its paint colour
   (dark glass band, dark tyres), past ~560 m not drawn (all longer on High and Ultra, shorter on Low and Potato).

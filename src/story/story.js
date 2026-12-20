@@ -141,8 +141,7 @@ function laneAt(pt, ahead, awayFrom) {
 
 // ------------------------------------------------------------------ spawning helpers
 function spawnVehicle(type, model, x, z, rot, tint) {
-  const spec = ctx.CAR[type], saved = spec.model; if (model && saved.includes(model)) spec.model = [model]; // an old model name falls back to the type's own
-  let v; try { v = new ctx.Vehicle(type, x, z, rot, tint); } finally { spec.model = saved; }
+  const v = new ctx.Vehicle(type, x, z, rot, tint, model); // an old stock body's name means one of the high-poly cars that took its place; an unknown one, any of the kind
   v.keep = true; v.react = -1000; v.mission = true; ctx.settleCar(v); return v;
 }
 function makePed(look, x, z, o = {}) {
@@ -573,7 +572,7 @@ const STEPS = {
         if (!ne) continue;
         const v = spawnVehicle('suv', 'suv', ne.x, ne.z, Math.atan2(f.x - ne.x, f.z - ne.z), 0x1c1c1e);
         Object.assign(v, { driver: 'thug', ai: rammerAI, storyAI: true, armed: !!d.armed, crew: d.crew || 2, health: 140 });
-        v.spec.vmax = 50; v.spec.acc = 14; s.list.push(v);
+        v.spec.vmax = 50; v.spec.acc = Math.max(v.spec.acc, 4.4); s.list.push(v);
       }
       m.h[d.as] = s.list; s.farT = 0; setObjective(d.text);
       ctx.notify('Black SUV behind you!', 'red', 2500);

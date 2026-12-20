@@ -5,11 +5,12 @@
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { speedOf } from './speeds.mjs';
 import { gameName } from './names.mjs';
+import { applyRoster, ROSTER } from './roster.mjs';
 
 const REJECTS = new Set(JSON.parse(readFileSync('tools/sketchfab/rejects.json', 'utf8'))); // struck out on the contact sheets, after fitting too
 const picks = process.argv.slice(2).flatMap(f => existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : []).filter(p => !REJECTS.has(p.uid));
 const r2 = v => Math.round(v * 100) / 100;
-const cars = [], things = [];
+let cars = []; const things = [];
 for (const p of picks) {
   const file = `${p.kind}/${p.id}.glb`, rep = `build/sf/reports/${p.id}.json`;
   if (!existsSync(`assets/sf/${file}`) || !existsSync(rep)) continue;
@@ -24,7 +25,12 @@ for (const p of picks) {
     cars.push({ ...base, g: gameName(p.n, t, p.id), t, tier: p.tier, r: r2(r), w: ws.length === 4 ? 1 : 0, p: R.paint ? 1 : 0, ...speedOf(p.n, t, p.tier) }); // g: its showroom name (names.mjs); v, ac: its top speed and pull (speeds.mjs)
   } else things.push({ ...base, k: p.kind, q: p.q, ...(R.anims && R.anims.length ? { an: R.anims } : {}) });
 }
-writeFileSync('assets/sf/catalog.json', JSON.stringify({ v: 1, cars, things }));
+// only the cars in the roster ship (tools/sketchfab/roster.mjs: real length, kind, how often, physics); a car a save
+// still names that's gone maps to a kept one (remap, kept from the last catalogue too), and the old stock bodies to theirs
+const prev = existsSync('assets/sf/catalog.json') ? JSON.parse(readFileSync('assets/sf/catalog.json', 'utf8')) : {};
+const R = applyRoster(cars); cars = R.kept;
+const remap = { ...R.remap }; for (const [k, v] of Object.entries(prev.remap || {})) if (!remap[k] && !ROSTER[k]) remap[k] = ROSTER[v] ? v : remap[v] || v;
+writeFileSync('assets/sf/catalog.json', JSON.stringify({ v: 2, cars, things, remap, stock: R.stock }));
 const LIC = { 'CC0': 'CC0 1.0', 'CC-BY': 'CC BY 4.0', 'CC-BY-SA': 'CC BY-SA 4.0', 'CC-BY-NC': 'CC BY-NC 4.0' };
 const KIND = { car: 'Cars', vehicle: 'Other vehicles', person: 'People', statue: 'Statues and monuments', prop: 'Street and city props', building: 'Buildings, shops and interiors', plant: 'Trees and plants', clothes: 'Clothes' };
 const all = [...cars.map(c => ({ ...c, k: 'car' })), ...things];

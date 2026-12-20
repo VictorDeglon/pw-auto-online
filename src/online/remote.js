@@ -128,7 +128,7 @@ export function updateRemotes(dt) {
     if (p.state === 'dead') p.timer = 0; // never cleaned up as a corpse
     if (p.state === 'fly' || p.state === 'down' || p.state === 'flee' || p.state === 'fight' || p.state === 'idle') p.state = 'walk';
     // driving: a car body at their position; the person hidden inside
-    const sfWait = st.car && st.car.model && st.car.model.startsWith('sf-') && ctx.SF && !ctx.SF.get(st.car.model.slice(3)); // their Sketchfab car isn't loaded here yet: a stand-in, rebuilt once it is
+    const sfWait = st.car && st.car.model && st.car.model.startsWith('sf-') && ctx.SF && !ctx.SF.get(ctx.SF.resolve(st.car.model.slice(3)) || st.car.model.slice(3)); // their Sketchfab car isn't loaded here yet: a stand-in, rebuilt once it is
     const key = st.car ? `${st.car.type}|${st.car.tint}|${st.car.model || ''}|${st.car.pt || ''}${sfWait ? '|wait' : ''}` : '';
     if (key !== rem.carKey) {
       if (rem.car) { ctx.scene.remove(rem.car.g); if (ctx.releaseCar) ctx.releaseCar(rem.car); rem.car = null; }

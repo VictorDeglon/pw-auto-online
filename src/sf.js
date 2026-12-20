@@ -6,19 +6,31 @@
 //   SF.cars -> [entry]   SF.things(kind) -> [entry]   SF.byId(id) -> entry
 //   SF.get(id) -> scene (its clips on scene.animations) | null   SF.load(id) -> Promise<scene | null>   SF.wanted(id)
 //   SF.use(id) / SF.drop(id) (reference counts)
-//   SF.pickCar(type, wealth) -> a loaded car entry of that CAR type (or null), and keeps a few of each type loading
+//   SF.pickCar(type, wealth) -> a loaded car entry of that CAR type (or null), and keeps a few of each type loading;
+//     likelier the closer its tier is to the zone's wealth and the commoner it is on these streets (fw; 0: showroom only)
+//   SF.resolve(id) -> the id of a car that ships: itself, or what a car since dropped became (catalog remap)
+//   SF.stock(name) -> the cars an old stock body's name now means (catalog stock), commonest first
 //   SF.warm(types, n) -> Promise: n cars of each type loaded (for the loading screen)
 //   SF.tick(now)   once a second or so: rotates the cars on offer and unloads what nobody has used for a while
 //   SF.credits() -> every entry, for the credits screen
-// entry: { id, n: title, a: author, l: licence, u: Sketchfab page, k: kind, t: car type, tier 0..3, L, W, H, r, f: file }
+// entry: { id, n: title, a: author, l: licence, u: Sketchfab page, k: kind, t: car type, tier 0..3, L, W, H, r, f: file,
+//   s: scale to its real length, fw: how often it's on the street, ph: what the real car is (src/carphys.js) }
 const IDLE_MS = 90000, POOL = 4, ROTATE_MS = 40000, MAX_LOADING = 3;
 const CAR_TEX = 512; // a car's textures are cut to this as it loads, and its normal and AO maps dropped: at 1024 a street of them took 1.5 GB of GPU memory
 const TIER_WEALTH = [0.25, 0.5, 0.75, 0.95]; // economy, everyday, luxury, exotic: the zone wealth each fits best
+const street = e => (e.fw ?? 1) > 0; // concept, race and military cars are sold, never met
+const odds = (e, wealth) => Math.exp(-((TIER_WEALTH[e.tier | 0] - wealth) ** 2) / 0.06) * (0.08 + (e.fw ?? 1));
 
+// a car whose fitting named the wrong part Body (the material the game paints): the catalogue's pm names the right
+// one (or several: a two-tone body)
+function repaint(sc, pm) {
+  const want = new Set([].concat(pm)), seen = new Set();
+  sc.traverse(o => { if (!o.isMesh) return; for (const m of Array.isArray(o.material) ? o.material : [o.material]) { if (seen.has(m)) continue; seen.add(m); if (want.has(m.name)) m.name = 'Body'; else if (m.name === 'Body') m.name = 'Own_Body'; } });
+}
 export function createSF(loader, hooks = {}) {
-  const S = { cars: [], all: [], ready: null, byIdMap: new Map(), models: new Map(), loading: new Map(), failed: new Set(), refs: new Map(), last: new Map(), retired: new Set(), rotT: 0 };
+  const S = { cars: [], all: [], remap: {}, stock: {}, ready: null, byIdMap: new Map(), models: new Map(), loading: new Map(), failed: new Set(), refs: new Map(), last: new Map(), retired: new Set(), rotT: 0 };
   S.ready = fetch('assets/sf/catalog.json').then(r => r.ok ? r.json() : { cars: [], things: [] }).catch(() => ({ cars: [], things: [] })).then(c => {
-    S.cars = (c.cars || []).map(e => ({ ...e, k: 'car' })); S.all = [...S.cars, ...(c.things || [])];
+    S.cars = (c.cars || []).map(e => ({ ...e, k: 'car' })); S.all = [...S.cars, ...(c.things || [])]; S.remap = c.remap || {}; S.stock = c.stock || {};
     for (const e of S.all) S.byIdMap.set(e.id, e);
   });
   const api = {
@@ -27,11 +39,13 @@ export function createSF(loader, hooks = {}) {
     get: id => S.models.get(id) || null,
     loaded: () => [...S.models.keys()],
     wanted: id => S.byIdMap.has(id) && !S.failed.has(id), // in the catalogue and not a file that failed to load
+    resolve: id => S.byIdMap.has(id) ? id : S.byIdMap.has(S.remap[id]) ? S.remap[id] : null,
+    stock: name => (S.stock[name] || []).filter(id => S.byIdMap.has(id)),
     load(id) {
       if (S.models.has(id)) return Promise.resolve(S.models.get(id));
       if (S.loading.has(id)) return S.loading.get(id);
       const e = S.byIdMap.get(id); if (!e || S.failed.has(id)) return Promise.resolve(null); // a broken file isn't fetched again
-      const p = new Promise(res => loader.load(`assets/sf/${e.f}`, g => { g.scene.animations = g.animations || []; res(g.scene); }, undefined, err => { console.warn('[sf]', id, err && err.message || err); res(null); }))
+      const p = new Promise(res => loader.load(`assets/sf/${e.f}`, g => { g.scene.animations = g.animations || []; if (e.pm) repaint(g.scene, e.pm); res(g.scene); }, undefined, err => { console.warn('[sf]', id, err && err.message || err); res(null); }))
         .then(scene => scene && e.k === 'car' ? slim(scene, hooks).then(() => scene, () => scene) : scene)
         .then(scene => { S.loading.delete(id); if (scene) { S.models.set(id, scene); S.last.set(id, performance.now()); } else S.failed.add(id); return scene; });
       p.then(() => {}); S.loading.set(id, p); return p;
@@ -39,11 +53,12 @@ export function createSF(loader, hooks = {}) {
     use(id) { S.refs.set(id, (S.refs.get(id) || 0) + 1); S.last.set(id, performance.now()); },
     drop(id) { const n = (S.refs.get(id) || 0) - 1; if (n > 0) S.refs.set(id, n); else S.refs.delete(id); S.last.set(id, performance.now()); },
     pickCar(type, wealth = 0.5) {
-      const have = S.cars.filter(e => e.t === type && S.models.has(e.id) && !S.retired.has(e.id));
+      const have = S.cars.filter(e => e.t === type && street(e) && S.models.has(e.id) && !S.retired.has(e.id));
       if (have.length < POOL) startOne(type, wealth);
       if (!have.length) return null;
-      // closer to the zone's money is likelier (a beater in Rancho Santa Fe now and then, never mostly)
-      const w = have.map(e => Math.exp(-((TIER_WEALTH[e.tier | 0] - wealth) ** 2) / 0.06));
+      // closer to the zone's money is likelier (a beater in Rancho Santa Fe now and then, never mostly), and a common car
+      // likelier than a rare one
+      const w = have.map(e => odds(e, wealth));
       let r = Math.random() * w.reduce((a, b) => a + b, 0);
       for (let i = 0; i < have.length; i++) { r -= w[i]; if (r <= 0) return have[i]; }
       return have[have.length - 1];
@@ -53,7 +68,7 @@ export function createSF(loader, hooks = {}) {
         const next = () => {
           let short = false;
           for (const t of types) {
-            const of = S.cars.filter(e => e.t === t), have = of.filter(e => S.models.has(e.id)).length;
+            const of = S.cars.filter(e => e.t === t && street(e)), have = of.filter(e => S.models.has(e.id)).length;
             if (have < n) short = true;
             if (have + of.filter(e => S.loading.has(e.id)).length < n) startOne(t, 0.5);
           }
@@ -81,9 +96,9 @@ export function createSF(loader, hooks = {}) {
   };
   function startOne(type, wealth) {
     if (S.loading.size >= MAX_LOADING) return;
-    const pool = S.cars.filter(e => e.t === type && !S.models.has(e.id) && !S.loading.has(e.id) && !S.failed.has(e.id));
+    const pool = S.cars.filter(e => e.t === type && street(e) && !S.models.has(e.id) && !S.loading.has(e.id) && !S.failed.has(e.id));
     if (!pool.length) return;
-    const w = pool.map(e => Math.exp(-((TIER_WEALTH[e.tier | 0] - wealth) ** 2) / 0.06));
+    const w = pool.map(e => odds(e, wealth));
     let r = Math.random() * w.reduce((a, b) => a + b, 0), pick = pool[0];
     for (let i = 0; i < pool.length; i++) { r -= w[i]; if (r <= 0) { pick = pool[i]; break; } }
     api.load(pick.id);

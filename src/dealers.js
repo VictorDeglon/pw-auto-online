@@ -1,24 +1,13 @@
 // Dealers: car lots and a marina. Walk up to the salesperson and press E to browse; hover a listing and it turns on
 // the lot's turntable with the camera circling it; buy it and it's yours (a car joins your garage list and waits at
-// the lot's exit, a boat waits at the dock). Every Sketchfab car in the game (src/sf.js) is on sale, filtered by kind,
-// sorted and searched; the lot's classics (the stock bodies) come in three trims, and the trim sets the car's own
-// numbers: upgrades (src/carmods.js) multiply those, so a better car gets more out of the same upgrade.
+// the lot's exit, a boat waits at the dock). Every car in the game (src/sf.js) is on sale, filtered by kind, sorted and
+// searched, with the real car's own numbers (src/carphys.js via carBase): upgrades (src/carmods.js) multiply those, so a
+// better car gets more out of the same upgrade.
 //   const DL = createDealers(H)   DL.setup()   DL.openAt(D)   DL.close()   DL.open   DL.target (what the camera circles)
-//   H: { THREE, scene, CAR, TUNE, buildCar, carBase, releaseCar(m), sfCars(), sfGet(id), sfLoad(id), boatModel, boatKinds(), ll, site, heightAt, addPoly, addInteract, canvasTex, clearPlants(poly),
+//   H: { THREE, scene, CAR, TUNE, buildCar, carBase, releaseCar(m), sfCars(), sfGet(id), sfLoad(id), sfReady, boatModel, boatKinds(), ll, site, heightAt, addPoly, addInteract, canvasTex, clearPlants(poly),
 //        person(x, z, rot, i), money(), spend(n), addCar(listing, spot), addBoat(listing, D), notify, sfx, opened(), closed() }
 export function createDealers(H) {
   const { THREE } = H;
-  const TRIMS = [['Base', 1, 1], ['Sport', 1.1, 1.8], ['Elite', 1.22, 3.2]]; // name, numbers, price
-  const CARS = [
-    { type: 'sedan', model: 'q-compact', name: 'Compact', price: 6000, blurb: 'Light and cheap; parks anywhere.' },
-    { type: 'sedan', model: 'q-sedan', name: 'Sedan', price: 9000, blurb: 'Comfortable, honest, quick enough.' },
-    { type: 'suv', model: 'q-suv', name: 'SUV', price: 14000, blurb: 'Big, tall and happy off the road.' },
-    { type: 'pickup', model: 'truck', name: 'Pickup', price: 12000, blurb: 'Hauls anything, climbs anything.' },
-    { type: 'van', model: 'van', name: 'Panel van', price: 10000, blurb: 'A blank canvas for paint and parts.' },
-    { type: 'van', model: 'delivery', name: 'Box truck', price: 13000, blurb: 'Slow, huge, unstoppable in traffic.' },
-    { type: 'sports', model: 'q-sports', name: 'Coupe', price: 38000, blurb: 'The fastest thing on the lot.' },
-    { type: 'bus', model: 'q-bus', name: 'Party bus', price: 30000, blurb: 'Bring everyone.' },
-  ];
   const BOATS = [ // the boat models: src/world/boatmodels.js; how they handle: src/pilot.js BOATS
     { kind: 'kayak', name: 'Sit-on-top kayak', price: 650, blurb: 'A paddle and the whole lake.' },
     { kind: 'rowboat', name: 'Aluminium rowboat', price: 900, blurb: 'Oars and quiet.' },
@@ -35,8 +24,7 @@ export function createDealers(H) {
     ['Poway Auto Mall', 32.95745, -117.03915, 'car'], ['Parkway Motors', 32.94295, -117.05605, 'car'], ['Carmel Mountain Motors', 32.98075, -117.07955, 'car'],
     ['Lake Poway Marina', 33.0045, -117.0135, 'boat'],
   ];
-  const listings = []; for (const C of CARS) for (const [trim, k, pk] of TRIMS) { const b = H.CAR[C.type]; if (!b) continue; listings.push({ ...C, trim, base: { vmax: b.vmax * k, acc: b.acc * k, turn: b.turn * (1 + (k - 1) * 0.6) }, price: Math.round(C.price * pk / 500) * 500 }); }
-  const D = { open: false, at: null, target: null, sel: 0 }, dealers = [];
+  const D = { open: false, at: null, target: null, sel: 0 }, dealers = [], lotQ = []; let lotT = 0;
 
   // ---------------------------------------------------------------- places
   const mat = {
@@ -63,7 +51,7 @@ export function createDealers(H) {
     for (const [x, z] of [[-11, 13], [-11, 20.5], [-1, 13], [-1, 20.5], [-6, 13]]) box(0.25, 4.6, 0.25, x, 2.3, z, mat.frame);
     box(10.6, 0.35, 8, -6, 4.75, 16.75, mat.frame, false); box(10.2, 4.4, 0.06, -6, 2.25, 13, mat.glass, false); box(0.06, 4.4, 7.5, -11, 2.25, 16.75, mat.glass, false); box(0.06, 4.4, 7.5, -1, 2.25, 16.75, mat.glass, false);
     box(10.2, 4.4, 0.2, -6, 2.25, 20.5, mat.white); groundPlane(g, s.x, s.z, s.rot, y, 10, 7.5, 13, mat.white).position.y += 0.02;
-    const sg = sign(name.toUpperCase(), 'NEW · SPORT · ELITE', 10, 1.1, '#3df2ff'); sg.position.set(-6, 5.5, 12.85); sg.rotation.y = Math.PI; g.add(sg);
+    const sg = sign(name.toUpperCase(), 'NEW · PRE-OWNED · EXOTIC', 10, 1.1, '#3df2ff'); sg.position.set(-6, 5.5, 12.85); sg.rotation.y = Math.PI; g.add(sg);
     // a pylon sign at the road and flags
     box(0.5, 9, 0.5, 10.4, 4.5, 1.2, mat.frame); const py = sign(name.split(' ')[0].toUpperCase(), 'CARS', 3, 3.6, '#f0b23a'); py.position.set(10.4, 7.4, 0.9); py.rotation.y = Math.PI; g.add(py);
     for (let i = 0; i < 4; i++) { box(0.08, 7, 0.08, -10.5 + i * 6, 3.5, 0.6, mat.frame); const f = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.9), new THREE.MeshStandardMaterial({ color: [0xc4161c, 0x1f5fff, 0xf0b23a, 0xf2f2ef][i], side: THREE.DoubleSide, roughness: 0.8 })); f.position.set(-9.8 + i * 6, 6.4, 0.6); g.add(f); }
@@ -72,7 +60,18 @@ export function createDealers(H) {
     const ring = new THREE.Mesh(new THREE.TorusGeometry(3.22, 0.035, 8, 64).rotateX(Math.PI / 2), mat.ring); ring.position.copy(pad.position).y += 0.045; g.add(ring);
     H.scene.add(g);
     for (const [x0, z0, x1, z1] of [[-11.2, 12.9, -0.8, 13.1], [-11.2, 12.9, -10.8, 20.7], [-1.2, 12.9, -0.8, 20.7], [-11.2, 20.3, -0.8, 20.7]]) { const a = wp(x0, z0), b = wp(x1, z0), c = wp(x1, z1), d = wp(x0, z1); H.addPoly([...a, ...b, ...c, ...d], y, y + 4.8); }
-    const shown = []; for (let i = 0; i < 4; i++) { const L = listings.filter(l => l.type !== 'bus')[(idx * 5 + i * 4) % 21], m = H.buildCar(L.type, 0xffffff, L.model); const [x, z] = wp(...[[-8.5, 6], [-3.5, 6], [1.5, 6], [-6, 16.9]][i]); m.g.position.set(x, H.heightAt(x, z), z); m.g.rotation.y = s.rot + Math.PI; H.TUNE.applyLook({ m, spec: { L: m.L, W: m.W, H: m.H } }, { paint: H.TUNE.COLORS[1 + ((idx * 7 + i * 5) % 23)][1], finish: (i + idx) % 3, parts: { rims: 1 + (i % 4) } }); H.scene.add(m.g); shown.push(m); const r = s.rot + Math.PI, c = Math.cos(r), sn = Math.sin(r), hl = m.L / 2, hw = m.W / 2, P = []; for (const [u, v] of [[-hw, -hl], [hw, -hl], [hw, hl], [-hw, hl]]) P.push(x + c * u + sn * v, z - sn * u + c * v); H.addPoly(P, H.heightAt(x, z), H.heightAt(x, z) + m.H); } // three out front, one in the showroom; solid
+    // four cars on show, three out front and one in the showroom: everyday cars of every kind, solid from the start and
+    // drawn once each model is in (one at a time, after the loading screen)
+    (H.sfReady || Promise.resolve()).then(() => {
+      const pool = (H.sfCars ? H.sfCars() : []).filter(e => (e.fw ?? 1) >= 0.2 && e.t !== 'police'); if (!pool.length) return;
+      [[-8.5, 6], [-3.5, 6], [1.5, 6], [-6, 16.9]].forEach(([lx, lz], i) => {
+        const e = pool[(idx * 37 + i * 11) % pool.length], [x, z] = wp(lx, lz), r = s.rot + Math.PI, y = H.heightAt(x, z);
+        const c = Math.cos(r), sn = Math.sin(r), hl = e.L / 2, hw = e.W / 2, P = []; for (const [u, v] of [[-hw, -hl], [hw, -hl], [hw, hl], [-hw, hl]]) P.push(x + c * u + sn * v, z - sn * u + c * v); H.addPoly(P, y, y + e.H);
+        lotQ.push(() => H.sfLoad(e.id).then(sc => { if (!sc) return; const m = H.buildCar(e.t, 0xffffff, 'sf-' + e.id); m.g.position.set(x, y, z); m.g.rotation.y = r;
+          H.TUNE.applyLook({ m, spec: { L: m.L, W: m.W, H: m.H } }, { paint: H.TUNE.COLORS[1 + ((idx * 7 + i * 5) % 23)][1], finish: (i + idx) % 3, parts: { rims: 1 + (i % 4) } }); }));
+      });
+      if (!lotT) lotT = setTimeout(function next() { const f = lotQ.shift(); if (f) f().catch(() => { }).then(() => setTimeout(next, 400)); }, 8000);
+    });
     const [px, pz] = wp(6, 14), [sx, sz] = wp(9.8, 4.5), [ox, oz] = wp(-7.5, 2);
     const Dl = { name, kind: 'car', x: sx, z: sz, pad: { x: px, z: pz, y: H.heightAt(px, pz), rot: s.rot + Math.PI * 0.75 }, exit: { x: ox, z: oz, rot: s.rot + Math.PI }, g }; // a bought car waits at the front, nose to the road
     H.person(sx, sz, s.rot + Math.PI, idx); H.addInteract({ x: sx, z: sz, r: 3.4, label: () => `<b>${name}</b>: buy a car`, onUse: () => openAt(Dl) });
@@ -101,33 +100,33 @@ export function createDealers(H) {
   }
 
   // ---------------------------------------------------------------- every Sketchfab car (src/sf.js) is on sale too, with its own numbers
-  // and its showroom name (catalog g: real makers are only named in the credits). One trim each; the price follows its
-  // class and its top speed.
-  const TIER = ['Economy', 'Everyday', 'Luxury', 'Exotic'], TIER_PRICE = [6500, 15000, 42000, 150000], MPH_PER_V = 1.88;
+  // and its showroom name (catalog g: real makers are only named in the credits). The price follows its class and its
+  // top speed (the real car's, in m/s).
+  const TIER = ['Economy', 'Everyday', 'Luxury', 'Exotic'], TIER_PRICE = [6500, 15000, 42000, 150000], MPH_PER_V = 2.237;
   let sfL = null;
   function sfListings() {
     if (sfL) return sfL; const cars = H.sfCars ? H.sfCars() : []; if (!cars.length) return [];
     return (sfL = cars.map(e => {
       const b = H.CAR[e.t]; if (!b || !e.v) return null;
       const mph = Math.round(e.v * MPH_PER_V), base = H.carBase(e.t, 'sf-' + e.id);
-      return { sf: e.id, type: e.t, model: 'sf-' + e.id, name: e.g || e.n, trim: '', tier: e.tier | 0, mph, base: { vmax: base.vmax, acc: base.acc, turn: b.turn },
-        price: Math.round(TIER_PRICE[e.tier | 0] * Math.min(3, Math.max(0.5, (e.v / 50) ** 1.6)) / 500) * 500,
+      return { sf: e.id, type: e.t, model: 'sf-' + e.id, name: e.g || e.n, trim: '', tier: e.tier | 0, mph, base: { vmax: base.vmax, acc: base.acc, turn: b.turn, u: 2 },
+        price: Math.round(TIER_PRICE[e.tier | 0] * Math.min(3, Math.max(0.5, (e.v / 58) ** 1.6)) / 500) * 500,
         blurb: `${TIER[e.tier | 0]} ${e.t === 'suv' ? 'SUV' : e.t}, ${mph} mph flat out. Model by ${e.a}.` };
     }).filter(Boolean));
   }
-  const KINDS = [['all', 'All'], ['sports', 'Sports'], ['sedan', 'Sedans'], ['suv', 'SUVs'], ['pickup', 'Pickups'], ['van', 'Vans'], ['police', 'Police'], ['lot', 'Lot classics']];
+  const KINDS = [['all', 'All'], ['sports', 'Sports'], ['sedan', 'Sedans'], ['suv', 'SUVs'], ['pickup', 'Pickups'], ['van', 'Vans'], ['police', 'Police']];
   const F = { kind: 'all', sort: 'price', q: '' };
   let view = []; // the car listings that pass the filter, in order
   function filtered() {
-    const all = [...sfListings(), ...listings.map(l => ({ ...l, lot: true }))], q = F.q.trim().toLowerCase();
-    const v = all.filter(l => (F.kind === 'all' || (F.kind === 'lot' ? l.lot : !l.lot && l.type === F.kind)) && (!q || l.name.toLowerCase().includes(q)));
+    const all = sfListings(), q = F.q.trim().toLowerCase();
+    const v = all.filter(l => (F.kind === 'all' || l.type === F.kind) && (!q || l.name.toLowerCase().includes(q)));
     if (F.sort === 'price') v.sort((a, b) => a.price - b.price); else if (F.sort === 'speed') v.sort((a, b) => b.base.vmax - a.base.vmax); else v.sort((a, b) => a.name.localeCompare(b.name));
     return v;
   }
 
   // ---------------------------------------------------------------- the preview on the turntable
   let shown = null, want = 0;
-  const lookFor = (L, i) => L.sf ? { paint: null, finish: 0, parts: {} } : ({ paint: H.TUNE.COLORS[[5, 13, 2, 1, 8, 15, 6, 10][i % 8]][1], finish: L.trim === 'Elite' ? 3 : L.trim === 'Sport' ? 1 : 0, parts: L.trim === 'Elite' ? { rims: 1, spoiler: L.type === 'sports' ? 2 : 0 } : {} }); // the car you see is the car you get (a Sketchfab car in its own paint)
+  const lookFor = () => ({ paint: null, finish: 0, parts: {} }); // the car you see is the car you get (a Sketchfab car in its own paint)
   function unshow() { if (!shown) return; H.scene.remove(shown.g); if (shown.m && H.releaseCar) H.releaseCar(shown.m); shown = null; }
   function preview(i) {
     const at = D.at, L = list()[i], ask = ++want; if (!at || !L) return;
@@ -158,7 +157,7 @@ export function createDealers(H) {
     const at = D.at, car = at.kind === 'car';
     let h = `<div class="dl"><div class="dl-head"><div class="dl-name">${esc(at.name)}</div><div class="dl-cash" id="dlcash"></div></div>`;
     if (car) {
-      const all = [...sfListings(), ...listings.map(l => ({ ...l, lot: true }))], n = k => k === 'all' ? all.length : k === 'lot' ? listings.length : all.filter(l => !l.lot && l.type === k).length;
+      const all = sfListings(), n = k => k === 'all' ? all.length : all.filter(l => l.type === k).length;
       h += `<div class="chips dl-kinds">${KINDS.map(([k, t]) => `<button data-kind="${k}" class="${F.kind === k ? 'on' : ''}">${t} <small>${n(k)}</small></button>`).join('')}</div>`;
       h += `<div class="dl-tools"><input id="dlq" type="search" placeholder="Search by name" value="${esc(F.q)}" autocomplete="off"><select id="dlsort"><option value="price"${F.sort === 'price' ? ' selected' : ''}>Cheapest first</option><option value="speed"${F.sort === 'speed' ? ' selected' : ''}>Fastest first</option><option value="name"${F.sort === 'name' ? ' selected' : ''}>A to Z</option></select></div>`;
     }
@@ -195,6 +194,6 @@ export function createDealers(H) {
   }
   function openAt(at) { if (D.open) return; D.open = true; D.at = at; D.sel = 0; view = at.kind === 'car' ? filtered() : []; render(); preview(0); details(); H.opened(); }
   function close() { if (!D.open) return; D.open = false; want++; D.loading = null; unshow(); D.target = null; const el = $('dealer'); if (el) el.hidden = true; H.closed(); }
-  D.setup = setup; D.openAt = openAt; D.close = close; D.dealers = dealers; D.listings = listings; D.boats = BOATS;
+  D.setup = setup; D.openAt = openAt; D.close = close; D.dealers = dealers; D.boats = BOATS;
   return D;
 }

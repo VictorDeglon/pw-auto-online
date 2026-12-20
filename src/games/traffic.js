@@ -4,13 +4,17 @@
 // turns without ever touching (defs.js has the numbers). At the edge of the grid the streets run into tunnels in the
 // wall of towers, and the cars come back out the far side.
 //
-// Drawing: one InstancedMesh per part of each car model (the game's own car models and paint materials, from
-// ctx.buildCar), so 300+ cars cost a few dozen draw calls, and a player's car drawn through the same path is
-// indistinguishable from traffic. Matrices are written straight into the instance buffers.
+// Drawing: one InstancedMesh per part of each car model (six common street cars from Sketchfab, built by ctx.buildCar
+// with their paint materials), so 300+ cars cost a few dozen draw calls, and a player's car drawn through the same path
+// is indistinguishable from traffic. Two levels: within NEAR metres a car is its shell and wheels (~30k triangles, no
+// cabin or badges), past that its ~100-triangle proxy (src/sf.js entries, index.html sfProxy). The models load as the
+// kit is made and the cars show once they're in. Matrices are written straight into the instance buffers.
 import { ctx } from '../ctx.js';
 import { DEFS } from './defs.js';
 
-export const LOOKS = [['sedan', 'q-sedan'], ['sedan', 'q-compact'], ['sedan', 'q-taxi'], ['suv', 'q-suv'], ['pickup', 'truck'], ['van', 'van'], ['sedan', 'q-sedan'], ['suv', 'q-suv']];
+export const LOOKS = [['sedan', 'sf-2017-honda-civic-si-custom-7cfbf4'], ['sedan', 'sf-mersedes-benz-e-class-w212-820387'], ['sedan', 'sf-2018-bmw-m5-30fa0c'], ['suv', 'sf-2025-honda-cr-v-1-5-vtec-turbo-cvt-91c667'],
+  ['pickup', 'sf-2015-ford-f150-king-ranch-edition-79ebd5'], ['van', 'sf-chrysler-town-country-2005-0ff1d5'], ['sedan', 'sf-2017-honda-civic-si-custom-7cfbf4'], ['suv', 'sf-2019-chevrolet-blazer-premier-1d47b3']];
+const NEAR = 70;
 export const TINTS = [0xf2f2f0, 0xf2f2f0, 0xe8e4da, 0xb8bcc0, 0xb8bcc0, 0x8a8e93, 0x5d6166, 0x1b1c1e, 0x1b1c1e, 0x1f3354, 0x2f5f9e, 0x9e1b1b, 0x5a1a20, 0xc9b48f, 0x2c4a36, 0x7a8a99];
 const H = DEFS.HS, OCC = 0.8, CAP = 700;
 const hash = (a, b, c = 0) => { let h = Math.imul(a + 0x9e37, 0x85ebca6b) ^ Math.imul(b + 0x7f4a, 0xc2b2ae35) ^ Math.imul(c + 0x165667b1, 0x27d4eb2f); h ^= h >>> 15; h = Math.imul(h, 0x2c1b3c6d); h ^= h >>> 12; return (h >>> 0) / 4294967296; };
@@ -47,33 +51,45 @@ export function carsNear(t, x, z, r, fn) {
 
 // ---- drawing
 export function createCarKit(parent) {
-  const { THREE } = ctx, models = [];
-  for (const [type, model] of LOOKS) {
-    if (models.some(m => m.model === model)) { models.push(models.find(m => m.model === model)); continue; }
-    const c = ctx.buildCar(type, 0xffffff, model); ctx.scene.remove(c.g); c.g.position.set(0, 0, 0); c.g.rotation.set(0, 0, 0); c.g.updateMatrixWorld(true);
-    const parts = [], inv = new THREE.Matrix4(), wheelOf = new Map();
-    c.wheels.forEach((w, i) => w.w.traverse(o => wheelOf.set(o, i)));
+  const { THREE } = ctx, models = [], inv = new THREE.Matrix4();
+  function partsOf(c, far) { // the instanced parts of one built car at one level: its shell and wheels, or its proxy
+    const out = [], wheelOf = new Map(); c.wheels.forEach((w, i) => w.w.traverse(o => wheelOf.set(o, i)));
+    const skip = new Set([...(c.detail || []), c.far, far ? null : c.proxy].filter(Boolean));
     c.g.traverse(o => {
-      if (!o.isMesh || !o.visible || (c.beam && (o === c.beam || o.parent === c.beam))) return;
+      if (!o.isMesh || (far ? o !== c.proxy : skip.has(o)) || (c.beam && (o === c.beam || o.parent === c.beam))) return;
       const wi = wheelOf.has(o) ? wheelOf.get(o) : -1, tint = !!(o.material.userData && o.material.userData.base);
       let mat = o.material; if (tint) { mat = o.material.clone(); mat.color.copy(o.material.userData.base); }
-      const im = new THREE.InstancedMesh(o.geometry, mat, CAP); im.count = 0; im.frustumCulled = false; im.castShadow = wi < 0; im.receiveShadow = true;
+      const im = new THREE.InstancedMesh(o.geometry, mat, CAP); im.count = 0; im.frustumCulled = false; im.castShadow = !far && wi < 0; im.receiveShadow = !far;
       if (tint) { im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(CAP * 3), 3); }
       parent.add(im);
       const part = { im, wi, tint, L: o.matrixWorld.clone() };
       if (wi >= 0) { const W = c.wheels[wi]; part.piv = W.piv.matrixWorld.clone(); part.inner = inv.copy(W.w.matrixWorld).invert().multiply(o.matrixWorld).clone(); part.wobj = W.w; }
-      parts.push(part);
+      out.push(part);
     });
-    models.push({ model, type, parts, L: c.L, W: c.W, H: c.H, wr: c.wr || 0.35 });
+    return out;
   }
+  const byModel = new Map();
+  for (const [type, model] of LOOKS) {
+    if (byModel.has(model)) { models.push(byModel.get(model)); continue; }
+    const M = { model, type, parts: [], far: [], L: 4.6, W: 1.8, H: 1.5, wr: 0.35 }; byModel.set(model, M); models.push(M);
+    const id = model.slice(3);
+    ctx.SF.load(id).then(sc => {
+      if (!sc) return;
+      const c = ctx.buildCar(type, 0xffffff, model); c.dropped = true; ctx.scene.remove(c.g); c.g.position.set(0, 0, 0); c.g.rotation.set(0, 0, 0); // (the body holds its model loaded; dropped: the first one of a model isn't put back in the scene once its shaders are built)
+      for (const w of c.wheels) w.piv.visible = true; c.g.traverse(o => { o.visible = true; }); c.g.updateMatrixWorld(true);
+      M.parts = partsOf(c, false); M.far = c.proxy ? partsOf(c, true) : M.parts; Object.assign(M, { L: c.L, W: c.W, H: c.H, wr: c.wr || 0.35 });
+    });
+  }
+  let cx = 0, cz = 0;
   const _m = new THREE.Matrix4(), _w = new THREE.Matrix4(), _c = new THREE.Color();
   let spin = 0;
   const kit = {
     models,
-    begin(dist) { // a frame starts: wheel angle for everyone at traffic speed
-      spin = dist;
+    begin(dist, camX = 0, camZ = 0) { // a frame starts: wheel angle for everyone at traffic speed; where the camera is (local), for the levels
+      spin = dist; cx = camX; cz = camZ;
       for (const M of models) {
         if (M._f === kit._frame) continue; M._f = kit._frame;
+        for (const p of M.far) p.im.count = 0;
         for (const p of M.parts) {
           p.im.count = 0;
           if (p.wi >= 0) { const w = p.wobj; w.rotation.x = spin / M.wr; w.updateMatrix(); p.L = _w.copy(p.piv).multiply(w.matrix).multiply(p.inner).clone(); }
@@ -82,8 +98,8 @@ export function createCarKit(parent) {
     },
     // one car: model index, tint, local x, y, z, yaw
     add(mi, tint, x, y, z, rot) {
-      const M = models[mi], c = Math.cos(rot), s = Math.sin(rot);
-      for (const p of M.parts) {
+      const M = models[mi], c = Math.cos(rot), s = Math.sin(rot), list = (x - cx) ** 2 + (z - cz) ** 2 > NEAR * NEAR ? M.far : M.parts;
+      for (const p of list) {
         const im = p.im; if (im.count >= CAP) continue;
         const e = p.L.elements, o = im.instanceMatrix.array, k = im.count * 16;
         // Ry(rot) * L, then + (x, y, z)
@@ -93,7 +109,7 @@ export function createCarKit(parent) {
         im.count++;
       }
     },
-    end() { for (const M of models) for (const p of M.parts) { p.im.instanceMatrix.needsUpdate = true; if (p.tint) p.im.instanceColor.needsUpdate = true; } kit._frame = (kit._frame || 0) + 1; },
+    end() { for (const M of models) for (const p of M.parts === M.far ? M.parts : M.parts.concat(M.far)) { p.im.instanceMatrix.needsUpdate = true; if (p.tint) p.im.instanceColor.needsUpdate = true; } kit._frame = (kit._frame || 0) + 1; },
     indexOf(model) { return models.findIndex(m => m.model === model); },
   };
   kit._frame = 1;

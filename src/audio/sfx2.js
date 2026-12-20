@@ -3,7 +3,7 @@
 // an outdoor slap-back off the buildings.
 //   const S = createSfx2(AC, master)
 //   S.gun(id, vol, dist)  S.boom(R, vol, dist)  S.ricochet(v)  S.glass(v)  S.crunch(v)  S.step(surface, v)  S.ui(kind)
-//   S.engine(speed, throttle, on)  S.screech(amount)  S.wind(amount)    (call the last three every frame)
+//   S.engine(speed, throttle, on, real?)  S.screech(amount)  S.wind(amount)    (call the last three every frame)
 export function createSfx2(AC, master) {
   const SR = AC.sampleRate, nb = AC.createBuffer(1, SR * 2, SR), nd = nb.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
   const brown = AC.createBuffer(1, SR * 2, SR), bd = brown.getChannelData(0); { let l = 0; for (let i = 0; i < bd.length; i++) { l = (l + 0.02 * (Math.random() * 2 - 1)) / 1.02; bd[i] = l * 3.5; } }
@@ -79,7 +79,7 @@ export function createSfx2(AC, master) {
   // ---- loops: engine, tyre screech, wind
   const L = {};
   function loop(name, make) { if (!L[name]) L[name] = make(); return L[name]; }
-  api.engine = (speed, thr, on) => {
+  api.engine = (speed, thr, on, real) => { // real: { rpm, gear, cyl, red } from the car's own engine (src/carphys.js); without it, made up from the speed
     const E = loop('engine', () => {
       const g = AC.createGain(); g.gain.value = 0; const f = AC.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = 2;
       const o1 = AC.createOscillator(), o2 = AC.createOscillator(), o3 = AC.createOscillator(); o1.type = 'sawtooth'; o2.type = 'square'; o3.type = 'sine';
@@ -90,14 +90,16 @@ export function createSfx2(AC, master) {
       return { g, f, o1, o2, o3, ng, nf, gear: 1, rpm: 900 };
     });
     const t = now(), sp = Math.abs(speed), R = [0, 9, 16, 24, 33, 44]; // shift points (m/s) for gears 1..5
-    let gear = 1; while (gear < 5 && sp > R[gear]) gear++;
-    const lo = R[gear - 1], hi = R[gear], k = Math.min(1.15, (sp - lo) / (hi - lo + 1e-6)), rpm = on ? 900 + (gear === 1 ? sp / R[1] : k) * 5200 + thr * 400 : 0;
+    let gear = 1, rpm, pulses = 2, top = 6000;
+    if (real && real.cyl) { gear = real.gear; rpm = on ? Math.max(700, real.rpm) : 0; pulses = real.cyl / 2; top = real.red || 6500; } // a four-stroke fires half its cylinders a revolution
+    else if (real) { gear = 1; rpm = on ? 600 + sp * 120 : 0; pulses = 0.5; top = 9000; } // electric: a motor's whine, no firing pulses
+    else { while (gear < 5 && sp > R[gear]) gear++; const lo = R[gear - 1], hi = R[gear], k = Math.min(1.15, (sp - lo) / (hi - lo + 1e-6)); rpm = on ? 900 + (gear === 1 ? sp / R[1] : k) * 5200 + thr * 400 : 0; }
     if (gear !== E.gear && on) { E.g.gain.setTargetAtTime(0.02, t, 0.02); } E.gear = gear; // a dip at each shift
     E.rpm += (rpm - E.rpm) * 0.25;
-    const f0 = Math.max(20, E.rpm / 60 * 2); // 4-cylinder: two pulses per revolution
+    const f0 = Math.max(20, E.rpm / 60 * pulses);
     E.o1.frequency.setTargetAtTime(f0, t, 0.03); E.o2.frequency.setTargetAtTime(f0 * 0.5, t, 0.03); E.o3.frequency.setTargetAtTime(f0 * 0.5, t, 0.03);
     E.f.frequency.setTargetAtTime(300 + E.rpm * 0.25 + thr * 900, t, 0.05);
-    E.g.gain.setTargetAtTime(on ? 0.05 + thr * 0.05 + E.rpm / 6000 * 0.03 : 0, t, 0.06);
+    E.g.gain.setTargetAtTime(on ? 0.05 + thr * 0.05 + E.rpm / top * 0.03 : 0, t, 0.06);
     E.ng.gain.setTargetAtTime(on ? thr * 0.03 + sp * 0.0012 : 0, t, 0.1); E.nf.frequency.setTargetAtTime(400 + E.rpm * 0.2, t, 0.1);
   };
   api.screech = a => {

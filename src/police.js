@@ -334,7 +334,7 @@ function spawnUnit(sed) {
     const a = ctx.agentFromNearest(ne, c.x - ne.x, c.z - ne.z, true);
     const q = ctx.laneSample(a, 0, ctx.laneOff, { x: 0, z: 0, tx: 0, tz: 0 }), rot = Math.atan2(q.tx, q.tz);
     const v = sed ? new ctx.Vehicle('suv', q.x, q.z, rot, 0x2a2f2c) : new ctx.Vehicle('police', q.x, q.z, rot);
-    if (sed) { v.isCop = true; v.sed = true; v.spec.vmax = 52; v.spec.acc = 14; v.health = 220; radio('SED tactical unit is rolling.', true); }
+    if (sed) { v.isCop = true; v.sed = true; v.spec.vmax = 52; v.spec.acc = Math.max(v.spec.acc, 4.4); v.health = 220; radio('SED tactical unit is rolling.', true); }
     v.driver = 'cop'; engage(v, 'respond'); v.vel.set(v.fx * 12, v.fz * 12); ctx.settleCar(v);
     return v;
   }

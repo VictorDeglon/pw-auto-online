@@ -6,13 +6,17 @@ const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const wrapA = a => { if (a <= Math.PI && a >= -Math.PI) return a; if (!isFinite(a)) { if (!self.__wrapBad) self.__wrapBad = new Error('wrapA ' + a).stack; return 0; } a = (a + Math.PI) % (Math.PI * 2); if (a < 0) a += Math.PI * 2; return a - Math.PI; }; // O(1): a runaway angle used to spin a while-loop for seconds
 
 // Point the car at (tx, tz) and drive. o.maxSpeed caps forward speed, o.stop brakes to a halt,
-// o.arrive slows down as the target gets close. Reverses out when stuck against a wall.
+// o.arrive slows down as the target gets close. Reverses out when stuck against a wall. The cars are real ones now
+// (src/carphys.js): it slows to what the turn onto the target takes (the arc there, at o.lat m/s² sideways, 6.5 by
+// default: a hard-driven car on dry asphalt), or the tyres would push it wide across the kerb.
 export function steerTo(v, tx, tz, dt, o = {}) {
   const want = Math.atan2(tx - v.pos.x, tz - v.pos.z), diff = wrapA(want - v.rotY);
   const sp = v.vel.length(), fwd = v.vel.x * v.fx + v.vel.y * v.fz;
   let st = clamp(diff * 2.2, -1, 1), thr = 1, brake = false;
   let vmax = o.maxSpeed ?? v.spec.vmax;
-  if (o.arrive) vmax = Math.min(vmax, Math.max(3, Math.hypot(tx - v.pos.x, tz - v.pos.z) * 0.5));
+  const dist = Math.hypot(tx - v.pos.x, tz - v.pos.z), ad = Math.abs(diff);
+  if (ad > 0.06 && ad < 1.5) vmax = Math.min(vmax, Math.max(6, Math.sqrt((o.lat ?? 6.5) * dist / (2 * Math.sin(ad))))); // the arc's radius: d / (2 sin of the heading error)
+  if (o.arrive) vmax = Math.min(vmax, Math.max(3, dist * 0.5));
   if (Math.abs(diff) > 1.2 && sp > 9) { thr = 0; brake = sp > 14; } // slow for sharp turns
   if (fwd > vmax + 1) { thr = 0; brake = fwd > vmax + 4; } else if (fwd > vmax - 1) thr = 0.3;
   if (o.stop) { thr = 0; brake = true; }
@@ -22,7 +26,9 @@ export function steerTo(v, tx, tz, dt, o = {}) {
   ctx.drivePhysics(v, thr, st, brake, false, dt); ctx.carHitWorld(v); ctx.settleCar(v, dt);
 }
 
-// Like steerTo, but beyond `near` metres it follows the road graph (A*, refreshed every 3 s).
+// Like steerTo, but beyond `near` metres it follows the road graph (A*, refreshed every 3 s), on its own side of the
+// road (o.lane metres right of the centre, 1.8 by default; 0 for the middle), looking further ahead the faster it goes,
+// and slowing for the corner at the next point of the path before it gets there.
 export function driveTo(v, tx, tz, dt, o = {}) {
   const d = Math.hypot(tx - v.pos.x, tz - v.pos.z), near = o.near ?? 70;
   if (d > near) {
@@ -33,13 +39,19 @@ export function driveTo(v, tx, tz, dt, o = {}) {
     }
     const P = v.path;
     if (P && P.length >= 4) {
-      const n = P.length / 2;
+      const n = P.length / 2, sp = v.vel.length(), reach = Math.max(9, sp * 0.8);
       while (v.pi < n - 1) {
         const dc = Math.hypot(P[v.pi * 2] - v.pos.x, P[v.pi * 2 + 1] - v.pos.z);
         const dn = Math.hypot(P[v.pi * 2 + 2] - v.pos.x, P[v.pi * 2 + 3] - v.pos.z);
-        if (dc < 14 || dn < dc) v.pi++; else break;
+        if (dc < reach || dn < dc) v.pi++; else break;
       }
-      tx = P[v.pi * 2]; tz = P[v.pi * 2 + 1];
+      const i = v.pi, a = Math.max(0, i - 1), dx = P[i * 2] - P[a * 2], dz = P[i * 2 + 1] - P[a * 2 + 1], l = Math.hypot(dx, dz), lane = o.lane ?? 1.8;
+      tx = P[i * 2]; tz = P[i * 2 + 1]; if (l > 1) { tx += -dz / l * lane; tz += dx / l * lane; } // right of the way it runs
+      if (i < n - 1 && l > 1) { // the corner at this point: slow to what it takes before reaching it
+        const ex = P[i * 2 + 2] - P[i * 2], ez = P[i * 2 + 3] - P[i * 2 + 1], el = Math.hypot(ex, ez) || 1, turn = Math.abs(Math.atan2(dx * ez - dz * ex, dx * ex + dz * ez));
+        if (turn > 0.25) { const vc = Math.sqrt((o.lat ?? 6.5) * Math.min(25, 9 / Math.tan(Math.min(turn, 2.6) / 2) + 2)), dc = Math.hypot(P[i * 2] - v.pos.x, P[i * 2 + 1] - v.pos.z);
+          o = { ...o, maxSpeed: Math.min(o.maxSpeed ?? v.spec.vmax, Math.sqrt(vc * vc + 2 * 6 * Math.max(0, dc - 6))) }; }
+      }
     }
   } else v.path = null;
   steerTo(v, tx, tz, dt, o);

@@ -61,7 +61,8 @@ export function createCarMods(THREE) {
   // 0..10 ratings for a car's stats (the dealer and the garage show them)
   const rate = (x, lo, hi) => Math.max(0, Math.min(10, Math.round((x - lo) / (hi - lo) * 100) / 10));
   function ratings(s, v = {}) {
-    return { speed: rate(s.vmax, 25, 95), accel: rate(s.acc, 4, 30), handling: rate(s.turn * (v.tireMul || 1), 1, 3.6), braking: rate(v.brakeMul || 1, 0.6, 2.2) };
+    return { speed: rate(s.vmax, 40, 100), accel: rate(s.acc, 2, 11), // top speed in m/s (90 to 224 mph); pull from 0 to 100 km/h in m/s² (13.9 s to 2.5 s)
+      handling: rate(s.turn * (v.tireMul || 1), 1, 3.6), braking: rate(v.brakeMul || 1, 0.6, 2.2) };
   }
 
   // ---------------------------------------------------------------- materials

@@ -3,7 +3,7 @@
 // brighter after dark, with a soft pool of headlight on the road ahead.
 //   const NL = createNightLights(THREE, scene, n)       // n lights, made once at boot so no shader ever recompiles
 //   NL.update(camera, night, lampsNear)                  // lampsNear(x, z, r) -> [{ x, y, z, rot }] (lamp bases)
-//   NL.carLights(model, night)                           // per car: lamp materials and the headlight pool
+//   NL.carLights(model, night, brake)                    // per car: lamp materials (brake: the tail lamps bright) and the headlight pool
 //   headlightBeam(THREE, length, width)                 // the headlight pool mesh buildCar hangs on each car
 
 export function createNightLights(THREE, scene, n) {
@@ -34,10 +34,12 @@ export function createNightLights(THREE, scene, n) {
         l.intensity = 34 * night; // ~1.5 under the lamp, ~0.5 at the edge of its pool (moonlight is ~0.3)
       }
     },
-    carLights(m, night) {
+    carLights(m, night, brake) {
+      if (m._lit === night && m._brk === !!brake) { if (m.beam) m.beam.visible = night > 0.05; return; } // nothing changed: no material writes
+      m._lit = night; m._brk = !!brake;
       for (const mt of m.allMats) {
         const k = mt.userData.lamp; if (!k) continue;
-        mt.emissiveIntensity = k === 'head' ? 0.25 + night * 3.2 : 0.4 + night * 1.6;
+        mt.emissiveIntensity = k === 'head' ? 0.25 + night * 3.2 : (brake ? 2.6 : 0.15) + night * 1.6;
       }
       if (m.beam) { m.beam.visible = night > 0.05; m.beam.material.opacity = night * 0.55; }
     },

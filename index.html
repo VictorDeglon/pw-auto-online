@@ -56,10 +56,10 @@ window.PACKS = (() => {
   P.stats = () => P.on ? call({ t: 'stats' }, 5e3) : null;
   return P;
 })();
-// the map data and the embedded models, as classic scripts, once the worker can answer for them (the game module waits)
+// the map data, as a classic script, once the worker can answer for them (the game module waits)
 window.PAO_DATA = PACKS.ready.then(() => {
   const msg = setInterval(() => { const el = document.getElementById('loadmsg'); if (el && PACKS.busy && PACKS.total) el.textContent = `Downloading the map… ${(PACKS.got / 1048576).toFixed(1)} of ${(PACKS.total / 1048576).toFixed(1)} MB`; }, 250);
-  return Promise.all(['poway-data.js', 'assets/models.js'].map(src => new Promise((res, rej) => {
+  return Promise.all(['poway-data.js'].map(src => new Promise((res, rej) => {
     const s = document.createElement('script'); s.src = src; s.async = false; s.onload = res; s.onerror = () => rej(new Error('could not load ' + src)); document.head.appendChild(s);
   }))).finally(() => clearInterval(msg));
 }).catch(e => console.error(e));
@@ -687,6 +687,7 @@ import { createSky } from './src/sky.js';
 import { loadAircraft, createAirTraffic, makeAircraft, parkAircraft, helipad } from './src/aircraft.js';
 import { createPilot, BOATS as BOAT_STATS } from './src/pilot.js';
 import { createDealers } from './src/dealers.js';
+import * as CARPHYS from './src/carphys.js'; // how a car drives: tyres, load, engine, gearbox, brakes, aids
 import { VERSION } from './src/version.js';
 import { bakeGet, bakePut, bakeKey } from './src/bakecache.js'; // the slow parts of a load kept on the player's computer
 import { loadSurfaces, wallArrayMaterial, STYLE, ROLE } from './src/world/surfaces.js';
@@ -751,7 +752,7 @@ import { SOCIAL, COMPANIONS } from './src/social.js';
 window.__AIRPORTS = AIRPORTS;
 import { GAMES, ARENA_X0, arenaGround, arenaOnRoad } from './src/games/games.js'; // crew garages: the community games online
 
-await window.PAO_DATA; // poway-data.js and assets/models.js (PACKS, at the top of the page)
+await window.PAO_DATA; // poway-data.js (PACKS, at the top of the page)
 const D = window.POWAY_DATA;
 if (D.pools) { const P = dedupePools(D.pools); if (P.dropped) { console.info('[pools]', P.dropped, 'traced twice (or a spa over its pool): the smaller of each dropped'); D.pools = P; } } // (src/world/pools.js)
 // K-12 schools (OpenStreetMap POIs): school zones get yellow crosswalks, SCHOOL signs and 25 mph "when children are present"
@@ -1248,15 +1249,6 @@ function loadImage(url) {
     .then(src => new Promise((res, rej) => { const im = new Image(); im.onload = () => { URL.revokeObjectURL(src); res(im); }; im.onerror = () => { URL.revokeObjectURL(src); rej(new Error('bad image')); }; im.src = src; }))
     .catch(e => { console.warn('[load]', url, e && e.message || e); return null; })
     .finally(() => { loadState.done++; });
-}
-function loadGLB(url) {
-  loadState.total++;
-  const name = url.split('/').pop().replace('.glb', ''); const emb = window.POWAY_MODELS && window.POWAY_MODELS[name];
-  if (emb) { // models are embedded (base64) so the page works without serving .glb files
-    const bin = atob(emb); const buf = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
-    return new Promise(res => gltfLoader.parse(buf.buffer, 'assets/models/', g => { loadState.done++; res(g.scene); }, () => { loadState.done++; res(null); }));
-  }
-  return new Promise(res => gltfLoader.load(url, g => { loadState.done++; res(g.scene); }, undefined, () => { loadState.done++; res(null); }));
 }
 
 // ============================================================ textures / materials (filled in by loadAssets)
@@ -3504,12 +3496,7 @@ function mergeModel(root, scale, tint) { // flatten a GLB into one geometry with
   const m = BGU.mergeGeometries(geos, false); m.scale(scale, scale, scale); m.computeBoundingSphere(); m.computeBoundingBox();
   const sz = m.boundingBox.getSize(new THREE.Vector3()); m.userData = { w: Math.max(sz.x, sz.z), h: sz.y }; return m;
 }
-async function loadModels() {
-  const treeNames = []; // plants come from src/nature (photoscanned species), not the Kenney kit
-  const carNames = ['van', 'truck', 'delivery', 'garbage-truck', 'wheel-default', 'wheel-dark', 'wheel-truck', 'q-sports', 'q-compact', 'q-suv', 'q-taxi', 'q-police', 'q-ambulance', 'q-bus', 'q-schoolbus'];
-  const res = await Promise.all([...treeNames, ...carNames].map(n => loadGLB(n.startsWith('q-') ? `assets/cars/${n}.glb` : `assets/models/${n}.glb`)));
-  treeNames.forEach((n, i) => { if (res[i]) MODELS[n] = mergeModel(res[i], 1); });
-  carNames.forEach((n, i) => { const r = res[treeNames.length + i]; if (r) MODELS[n] = r; });
+async function loadModels() { // plants come from src/nature (photoscanned species) and every car from Sketchfab (src/sf.js): nothing of the old kits loads
   M.tree = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 });
 }
 
@@ -5132,48 +5119,44 @@ function animRig(r, speed, dt, mode) {
 const angryMat = new THREE.SpriteMaterial({ map: canvasTex(64, 64, g => { g.fillStyle = '#d4302f'; g.beginPath(); g.arc(32, 32, 28, 0, TAU); g.fill(); g.fillStyle = '#fff'; g.font = 'bold 44px Arial'; g.textAlign = 'center'; g.fillText('!', 32, 48); }), depthTest: false });
 const phoneMat = new THREE.SpriteMaterial({ map: canvasTex(64, 64, g => { g.fillStyle = '#3b7bff'; g.beginPath(); g.arc(32, 32, 28, 0, TAU); g.fill(); g.fillStyle = '#fff'; g.font = 'bold 26px Arial'; g.textAlign = 'center'; g.fillText('911', 32, 42); }), depthTest: false });
 
-// ============================================================ vehicles (Kenney car kit models)
+// ============================================================ vehicles (Sketchfab cars: src/sf.js; how they drive: src/carphys.js)
 const CAR = {
-  // top speeds with the drag in drivePhysics: sedan ~87 mph, SUV/pickup ~80, sports ~119, van ~68, cruiser ~113
-  sedan: { model: ['q-sedan', 'q-sedan', 'q-sedan', 'q-compact', 'q-compact', 'q-taxi'], vmax: 46, acc: 11, turn: 2.0 },
-  suv: { model: ['q-suv'], vmax: 42, acc: 10, turn: 1.8 },
-  pickup: { model: ['truck'], vmax: 42, acc: 10.5, turn: 1.7 },
-  sports: { model: ['q-sports'], vmax: 64, acc: 17, turn: 2.3 },
-  van: { model: ['van', 'van', 'delivery', 'delivery', 'q-ambulance', 'garbage-truck'], vmax: 36, acc: 8, turn: 1.6 },
-  police: { model: ['q-police'], vmax: 60, acc: 16, turn: 2.2 },
-  bus: { model: ['q-bus', 'q-schoolbus'], vmax: 30, acc: 5, turn: 1.2 },
-  // two wheels (src/twowheel.js): built in code, ridden with you on them
+  // a kind's numbers, for a car without its own (every Sketchfab car has them, carBase): vmax its top speed (m/s), acc its
+  // average pull from 0 to 100 km/h (m/s²), turn its handling for the ratings. model: the old stock bodies' names, which
+  // saves, missions and the room still give: each one now means one of the high-poly cars (catalog stock, carModel)
+  sedan: { model: ['q-sedan', 'q-sedan', 'q-sedan', 'q-compact', 'q-compact', 'q-taxi'], vmax: 58, acc: 3.3, turn: 2.0 },
+  suv: { model: ['q-suv'], vmax: 56, acc: 3.4, turn: 1.8 },
+  pickup: { model: ['truck'], vmax: 50, acc: 3.6, turn: 1.7 },
+  sports: { model: ['q-sports'], vmax: 80, acc: 6.2, turn: 2.3 },
+  van: { model: ['van', 'van', 'delivery', 'delivery', 'q-ambulance', 'garbage-truck'], vmax: 50, acc: 2.9, turn: 1.6 },
+  police: { model: ['q-police'], vmax: 67, acc: 4.6, turn: 2.2 },
+  bus: { model: ['q-bus', 'q-schoolbus'], vmax: 50, acc: 2.9, turn: 1.6 }, // no high-poly buses yet: a bus is a minivan (sfType)
+  // two wheels (src/twowheel.js): built in code, ridden with you on them; their own simple model (drivePhysics)
   bike: { proc: 'bike', model: ['bike'], vmax: 9.5, acc: 3.2, turn: 2.6 }, scooter: { proc: 'scooter', model: ['scooter'], vmax: 20, acc: 5.5, turn: 2.4 },
   escooter: { proc: 'escooter', model: ['escooter'], vmax: 7, acc: 2.6, turn: 2.6 },
 };
+const sfType = t => t === 'bus' ? 'van' : t; // the catalogue kind a car of this game kind is drawn from
 const TWO = new Set(['bike', 'scooter', 'escooter']);
-// real paint colours (the Quaternius bodies take them as is; the Kenney work vehicles multiply their texture by them)
+// real paint colours (a Sketchfab car's paint takes them as is)
 const CAR_TINTS = [0xf2f2f0, 0xf2f2f0, 0xe8e4da, 0xb8bcc0, 0xb8bcc0, 0x8a8e93, 0x5d6166, 0x1b1c1e, 0x1b1c1e, 0x1f3354, 0x2f5f9e, 0x9e1b1b, 0x5a1a20, 0xc9b48f, 0x2c4a36, 0x7a8a99];
-// model -> source file and real size in metres (length, width, height, wheel radius). Every model is scaled to these,
-// so a sedan is a 4.8 m sedan and a garbage truck dwarfs it.
-const CAR_DIMS = {
-  // Quaternius bodies (assets/cars, no tyres). ax: the model's own axles (front z, rear z, half track), in model units
-  'q-sedan': { src: 'q-taxi', L: 4.85, W: 1.86, H: 1.46, r: 0.33, ax: [1.193, -1.246, 0.69], hide: /^Sign/ },
-  'q-taxi': { src: 'q-taxi', L: 4.85, W: 1.86, H: 1.46, r: 0.33, ax: [1.193, -1.246, 0.69], fixed: 0xf2c230 },
-  'q-compact': { src: 'q-compact', L: 4.2, W: 1.78, H: 1.5, r: 0.31, ax: [1.035, -0.961, 0.658] },
-  'q-suv': { src: 'q-suv', L: 4.85, W: 1.96, H: 1.8, r: 0.38, ax: [1.317, -1.251, 0.78] },
-  'q-sports': { src: 'q-sports', L: 4.5, W: 1.92, H: 1.24, r: 0.33, ax: [1.251, -1.256, 0.713] },
-  'q-police': { src: 'q-police', L: 5.0, W: 1.88, H: 1.56, r: 0.34, ax: [1.143, -1.153, 0.7], fixed: 0xf4f4f2 },
-  'q-ambulance': { src: 'q-ambulance', L: 6.4, W: 2.3, H: 2.8, r: 0.42, ax: [1.577, -1.433, 0.9], fixed: 0xf4f4f2 },
-  'q-bus': { src: 'q-bus', L: 12, W: 2.55, H: 3.2, r: 0.5, ax: [1.71, -1.708, 0.87], fixed: 0xe8e4da },
-  'q-schoolbus': { src: 'q-schoolbus', L: 10.8, W: 2.5, H: 3.15, r: 0.5, ax: [2.253, -2.021, 0.87], fixed: 0xf2b400 },
-  // Kenney work vehicles (assets/models, tyres included)
-  truck: { L: 5.6, W: 2.02, H: 1.9, r: 0.4 }, van: { L: 5.2, W: 2.0, H: 2.15, r: 0.36 },
-  delivery: { L: 6.5, W: 2.3, H: 2.95, r: 0.45 }, 'garbage-truck': { L: 8.6, W: 2.5, H: 3.5, r: 0.52 },
-};
-for (const d of Object.values(CAR_DIMS)) for (const k of ['L', 'W', 'H', 'r']) if (typeof d[k] === 'number') d[k] *= CAR_SCALE;
 const wreckMat = new THREE.MeshStandardMaterial({ color: 0x262422, roughness: 1 });
-const carProto = new Map(); // model name -> { body: Group template, wheels: [{x,y,z,front,right}], L, W, h }
+const carProto = new Map(); // model name ('sf-' + id) -> { body: Group template, wheels: [{x,y,z,front,right,mesh}], L, W, H, wr }
 // Sketchfab cars (src/sf.js, tools/sketchfab/fit.py): real size in metres, standing on y = 0, +z forward; a 'body' node
 // and, when the fitter found them, four 'wheel-…' nodes centred on their hubs (else the wheels stay in the body)
 // A Sketchfab body comes in dozens of pieces, a draw call (and a shadow one) each: one mesh per material instead, and the
 // plain parts (no texture, nothing see-through or lit) in vertex-coloured meshes, metal and not. Geometry ends up in a
 // frame at `origin` with the world's axes.
+// The plain parts by what they are, so each keeps its look in one merged mesh: chrome (bright metal, mirror-smooth),
+// satin metal (wheels, brushed trim), rubber and black plastic (tyres, seals, bumpers: dark, rough, no shine), gloss
+// (painted or lacquered parts that aren't the paint) and the rest (interior plastics, fabric). Roughness from the source
+// for the last two, the others' own.
+const PLAIN = { C: { m: 1, r: 0.12, e: 1.25 }, M: { m: 0.85, r: 0.38 }, R: { m: 0, r: 0.9, e: 0.5 }, G: { m: 0.05, r: 0.22 }, P: { m: 0.04 } };
+function plainKind(m) {
+  const c = m.color || { r: 0.5, g: 0.5, b: 0.5 }, lum = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b, met = m.metalness ?? 0, ro = m.roughness ?? 0.6;
+  if (met > 0.5) return ro < 0.3 && lum > 0.25 ? 'C' : 'M';
+  if (lum < 0.035 && ro > 0.45) return 'R';
+  return ro < 0.3 ? 'G' : 'P';
+}
 function sfMerge(node, origin) {
   const groups = new Map(), M = new THREE.Matrix4(), inv = new THREE.Matrix4().makeTranslation(-origin.x, -origin.y, -origin.z);
   node.updateMatrixWorld(true);
@@ -5181,7 +5164,7 @@ function sfMerge(node, origin) {
     if (!o.isMesh || Array.isArray(o.material) || !o.geometry.attributes.position) return;
     const m = o.material, nm = m.name || '';
     const plain = !(nm === 'Body' || /^(Glass|Headlight|TailLight)_/.test(nm)) && !m.map && !m.normalMap && !m.transparent && !m.alphaTest && !m.vertexColors && !(m.emissive && m.emissive.getHex());
-    const key = plain ? `plain${m.metalness > 0.5 ? 'M' : ''}${m.side}` : m;
+    const key = plain ? `plain${plainKind(m)}${m.side}` : m;
     const g = o.geometry.clone(); M.multiplyMatrices(inv, o.matrixWorld); g.applyMatrix4(M); g.morphAttributes = {};
     if (!g.attributes.normal) g.computeVertexNormals();
     if (!g.index) g.setIndex([...Array(g.attributes.position.count).keys()]);
@@ -5200,7 +5183,7 @@ function sfMerge(node, origin) {
     const keep = new Set(Object.keys(G.geos[0].attributes)); for (const g of G.geos) for (const k of [...keep]) if (!g.attributes[k]) keep.delete(k);
     for (const g of G.geos) for (const k of Object.keys(g.attributes)) if (!keep.has(k)) g.deleteAttribute(k);
     let mat = G.m;
-    if (G.plain) { mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: G.rough / G.geos.length, metalness: key.includes('M') ? 0.8 : 0.05, side: G.m.side }); mat.name = 'Plain'; }
+    if (G.plain) { const P = PLAIN[key[5]]; mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: P.r ?? clamp(G.rough / G.geos.length, 0.25, 0.85), metalness: P.m, envMapIntensity: P.e || 1, side: G.m.side }); mat.name = 'Plain'; }
     else if (mat.transmission) { mat = mat.clone(); mat.transmission = 0; mat.userData.own = true; } // see-through glass makes three draw the whole scene once more, every frame it's in view (a wheel node can carry a lamp's glass: wheels skip sfMaterial)
     const geo = G.geos.length > 1 ? BGU.mergeGeometries(G.geos, false) : G.geos[0];
     for (const g of geo ? [geo] : G.geos) out.add(new THREE.Mesh(g, mat)); // pieces that won't merge stay apart
@@ -5283,7 +5266,9 @@ function sfProxy(bb, wheels, k) {
 function sfTemplate(name) {
   const e = SF.byId(name.slice(3)), src = SF.get(name.slice(3)); if (!e || !src) return null;
   src.updateMatrixWorld(true);
-  const k = CAR_SCALE, body = new THREE.Group(), wheels = [], v = new THREE.Vector3();
+  // the fitter guessed most cars' size from their kind: s scales each to the real car's length (tools/sketchfab/roster.mjs;
+  // the catalogue's L, W, H and r are already the real ones)
+  const k = CAR_SCALE * (e.s || 1), body = new THREE.Group(), wheels = [], v = new THREE.Vector3();
   const bb = sfMerge(src.getObjectByName('body') || src, new THREE.Vector3());
   body.add(bb); body.scale.setScalar(k);
   for (const nm of ['wheel-front-left', 'wheel-front-right', 'wheel-back-left', 'wheel-back-right']) {
@@ -5300,7 +5285,7 @@ function sfTemplate(name) {
   const fm = sfFar(bb, wheels, k); if (fm) body.add(fm); // in the same frame as bb (the body's scale applies to both)
   const px = sfProxy(bb, wheels, k); if (px) body.add(px);
   const out = new THREE.Group(), root = new THREE.Group(); root.add(body); out.add(root);
-  const t = { body: out, wheels, L: e.L * k, W: e.W * k, H: e.H * k, wr: (e.r || 0.34) * k, dim: { sf: e.id } };
+  const t = { body: out, wheels, L: e.L * CAR_SCALE, W: e.W * CAR_SCALE, H: e.H * CAR_SCALE, wr: (e.r || 0.34) * CAR_SCALE, dim: { sf: e.id } };
   carProto.set(name, t); return t;
 }
 // their own materials stay, except that the paint takes the car's colour, the glass is the game's and the lamps light up
@@ -5312,6 +5297,7 @@ function sfMaterial(src, nm, tint) {
   if (/^Glass_/.test(nm)) return SKYENV ? new THREE.MeshPhysicalMaterial({ color: 0x0a0d10, roughness: 0.02, metalness: 0.1, clearcoat: 1, clearcoatRoughness: 0.01, envMapIntensity: 1.3, transparent: true, opacity: 0.86 })
     : new THREE.MeshPhysicalMaterial({ color: 0x101418, roughness: 0.05, metalness: 0.6, envMapIntensity: 1.6, transparent: true, opacity: 0.86 });
   const m = src.clone(); if (/^Headlight_/.test(nm)) m.userData.lamp = 'head'; else if (/^TailLight_/.test(nm)) m.userData.lamp = 'tail';
+  if (m.userData.lamp && m.emissive && !m.emissive.getHex()) { m.emissive.setHex(m.userData.lamp === 'head' ? 0xfff0d8 : 0xff2414); if (m.map && !m.emissiveMap) m.emissiveMap = m.map; } // a lamp that can't glow (no emissive in the source): it can now (src/nightlights.js)
   if (m.transmission) m.transmission = 0; // a see-through material has three.js draw the whole scene once more, for every frame it's in view
   return m;
 }
@@ -5319,18 +5305,19 @@ let sfTickT = 0; // SF.tick (src/sf.js) runs once a second from the frame
 let SFP = null; // src/world/sfplace.js, made on the first frame (it needs the road graph)
 const _sfp = { x: 0, z: 0 };
 const _sfFr = new THREE.Frustum(), _sfPV = new THREE.Matrix4(), _sfBall = new THREE.Sphere();
-function sfSwap() { // stand-ins (a Sketchfab car was wanted before any of its type was in): traded for one where the camera isn't looking, two a second
+function sfSwap() { // stand-ins (the body wanted wasn't loaded yet, or nothing of its kind was): traded for the one wanted where the camera isn't looking, two a second; an empty body at once
   _sfPV.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); _sfFr.setFromProjectionMatrix(_sfPV);
   let n = 0;
   for (const v of vehicles) {
-    const md = v.m && v.m.model;
-    if (!md || !v.m.standIn || md.startsWith('sf-') || !CAR[v.type] || CAR[v.type].proc || v === player.inCar || v.ownedId || v.keep || v.mission || v.story || v.partsKey || v.isCop || v.dead || v.burn || v.dentTotal) continue;
-    if (v.driver !== 'ai' && !(v.parked && !v.driver)) continue;
-    _sfBall.center.copy(v.pos); _sfBall.radius = Math.max(3, v.spec.L);
-    if (_sfFr.intersectsSphere(_sfBall) && v.pos.distanceTo(camera.position) < 220) continue;
-    let w = 0.5; try { w = zoneHere(v.pos.x, v.pos.z).wealth; } catch (e) { }
-    const e = SF.pickCar(v.type, w); if (!e) continue;
-    v.rebody('sf-' + e.id); if (++n >= 2) break;
+    const m = v.m; if (!m || !m.standIn || m.two || v.removed || v.dead || v.burn || v.dentTotal || v.partsKey || v.ownedId || (!m.empty && (v.story || v.mission))) continue; // yours see to their own body (spawnOwned); a mission car stays as it was cast (unless it was cast with nothing loaded)
+    if (m.want && !SF.get(m.want.slice(3))) continue; // still loading
+    const to = m.want || sfStandIn(v.type, (() => { try { return zoneHere(v.pos.x, v.pos.z).wealth; } catch (e) { return 0.5; } })()); if (!to) continue;
+    if (!m.empty) {
+      if (v === player.inCar || (v.isCop && !m.want)) continue;
+      _sfBall.center.copy(v.pos); _sfBall.radius = Math.max(3, v.spec.L);
+      if (_sfFr.intersectsSphere(_sfBall) && v.pos.distanceTo(camera.position) < 220) continue;
+    }
+    v.rebody(to); if (++n >= 2) break;
   }
 }
 // A Sketchfab car by distance (levels): 0 all of it, its shell casting a shadow; 1 past SF_DETAIL_M its cabin, badges and
@@ -5362,147 +5349,98 @@ function sfPlacer() {
     dropPoly: i => { const P = polys[i]; if (P) { P.dead = true; P.gone = true; } },
     blocked: (x, z, r) => { _sfp.x = x; _sfp.z = z; return !!collideCircle(_sfp, r, false); }, onRoad: (x, z, m) => offLimits(x, z, m), plaza: PLAZA_CENTER || null }));
 }
-const SF_SHARE = 0.7; // of the cars a street makes for itself, this many are Sketchfab cars; the rest are the game's own stock bodies (and buses, which have no Sketchfab cars)
 function carTemplate(name) {
   if (carProto.has(name)) return carProto.get(name);
-  if (name.startsWith('sf-')) return sfTemplate(name);
-  const dim = CAR_DIMS[name] || { L: 4.8, W: 1.9, H: 1.5, r: 0.34 };
-  const src = MODELS[dim.src || name]; if (!src) return null;
-  src.updateMatrixWorld(true);
-  const body = new THREE.Group(), wheels = [];
-  const isWheel = o => /wheel/i.test(o.name || '') && o.isMesh;
-  if (dim.src) { // Quaternius (tyre-less body, grounded, +z forward): Kenney tyres go on the model's axles
-    const bb = src.clone(true); bb.traverse(o => { if (o.isMesh && dim.hide && dim.hide.test(o.material.name || '')) o.visible = false; });
-    if (dim.hide) bb.traverse(o => { if (o.isMesh && Array.isArray(o.material)) { } });
-    body.add(bb);
-    const tyre = MODELS['wheel-dark'] || MODELS['wheel-default'], [fz, rz, ht] = dim.ax;
-    for (const [z, front] of [[fz, true], [rz, false]]) for (const right of [false, true]) {
-      if (!tyre) break;
-      const mesh = tyre.clone(true); if (right) mesh.rotation.y = Math.PI;
-      wheels.push({ x: right ? -ht : ht, y: 0, z, front, right, mesh, qtyre: true });
-    }
-  } else { // Kenney: body node + wheel nodes
-    const bodyNode = src.getObjectByName('body') || src;
-    const bb = bodyNode.clone(true); bb.position.set(0, bodyNode.position.y, bodyNode.position.z); body.add(bb);
-    for (const nm of ['grill', 'door']) { const extra = src.getObjectByName(nm); if (extra) body.add(extra.clone(true)); }
-    for (const nm of ['wheel-front-left', 'wheel-front-right', 'wheel-back-left', 'wheel-back-right']) {
-      const w = src.getObjectByName(nm); if (!w) continue;
-      let mesh = w.isMesh ? w.clone() : null;
-      if (!mesh) { const wg = MODELS[name === 'truck' || name === 'garbage-truck' ? 'wheel-truck' : 'wheel-default']; if (wg) { mesh = wg.clone(true); if (nm.includes('right')) mesh.rotation.y = Math.PI; } }
-      if (mesh) { mesh.position.set(0, 0, 0); }
-      wheels.push({ x: w.position.x, y: w.position.y, z: w.position.z, front: nm.includes('front'), right: nm.includes('right'), mesh });
-    }
-  }
-  const box0 = new THREE.Box3().setFromObject(body);
-  const wr0 = w => { if (!w.mesh) return 0; const b = new THREE.Box3().setFromObject(w.mesh); return (b.max.y - b.min.y) / 2; };
-  const root = new THREE.Group(); root.add(body);
-  const tw = []; let wr = 0;
-  const out = new THREE.Group(); out.add(root);
-  if (dim.src) { // body above the tyres: clearance about 0.55 r; real length / width / height
-    const clear = dim.r * 0.55, sx = dim.W / (box0.max.x - box0.min.x), sy = (dim.H - clear) / (box0.max.y - box0.min.y), sz = dim.L / (box0.max.z - box0.min.z);
-    body.scale.set(sx, sy, sz); body.position.set(-(box0.min.x + box0.max.x) / 2 * sx, clear - box0.min.y * sy, -(box0.min.z + box0.max.z) / 2 * sz);
-    for (const w of wheels) {
-      const k = dim.r / Math.max(1e-3, wr0(w)); wr = dim.r;
-      // Kenney's toy tyre is 2/3 as wide as it is tall; a real one is about 1/3 (225/65 R16): squeeze it across the axle.
-      // These bodies have no arches: set the tyre's outer face 3 cm proud of the body side so it shows.
-      const sg = Math.sign(w.x) || 1, kw = 0.55, tyw = dim.r * 1.333 * kw;
-      tw.push({ x: sg * (dim.W / 2 + 0.03 - tyw / 2), y: dim.r, z: w.z * sz - (box0.min.z + box0.max.z) / 2 * sz, front: w.front, right: w.right, mesh: w.mesh, scale: [k * kw, k, k] });
-    }
-  } else { // Kenney: tyres touch the ground; scale each axis to the real size
-    let minY = box0.min.y; for (const w of wheels) minY = Math.min(minY, w.y - wr0(w));
-    const sx = dim.W / (box0.max.x - box0.min.x), sy = dim.H / (box0.max.y - minY), sz = dim.L / (box0.max.z - box0.min.z), cx = (box0.min.x + box0.max.x) / 2, cz = (box0.min.z + box0.max.z) / 2;
-    body.scale.set(sx, sy, sz); body.position.set(-cx * sx, -minY * sy, -cz * sz);
-    const fw = wheels.filter(w => w.front), flip = fw.length > 0 && fw.reduce((a, w) => a + w.z, 0) / fw.length < cz;
-    if (flip) root.rotation.y = Math.PI;
-    out.updateMatrixWorld(true);
-    for (const w of wheels) {
-      if (!w.mesh) continue;
-      const p = new THREE.Vector3(w.x, w.y, w.z).applyMatrix4(body.matrixWorld), k = (sy + sz) / 2; wr = Math.max(wr, wr0(w) * k);
-      tw.push({ x: p.x, y: p.y, z: p.z, front: w.front, right: w.right, mesh: w.mesh, scale: [k, k, k], spinFlip: flip });
-    }
-  }
-  const t = { body: out, wheels: tw, L: dim.L, W: dim.W, H: dim.H, wr: wr || dim.r, dim };
-  carProto.set(name, t); return t;
+  return name && name.startsWith('sf-') ? sfTemplate(name) : null;
+}
+// A car the catalogue couldn't give a body yet (nothing of its kind loaded, or no catalogue at all): an empty one of a
+// typical size, that sfSwap fills as soon as a car is in
+function emptyCar(type) {
+  const d = { sedan: [4.8, 1.85, 1.45], suv: [4.8, 1.95, 1.75], pickup: [5.8, 2.0, 1.9], sports: [4.5, 1.9, 1.25], van: [5.1, 1.95, 1.75], police: [5.1, 1.9, 1.5] }[sfType(type)] || [4.8, 1.85, 1.45];
+  return { body: new THREE.Group(), wheels: [], L: d[0], W: d[1], H: d[2], wr: 0.34, dim: { empty: true } };
+}
+// The car a model name means now: a Sketchfab car that ships, the one a dropped car became (catalog remap), or for an
+// old stock body's name (saves, missions, the room) one of the high-poly cars that took its place (catalog stock),
+// one that's loaded if any is. seed: the same pick every time (a save, the room). null: no such car, any of the kind.
+function carModel(model, seed) {
+  if (!model) return null;
+  if (model.startsWith('sf-')) { const id = SF.resolve(model.slice(3)); return id ? 'sf-' + id : null; }
+  const list = SF.stock(model); if (!list.length) return null;
+  if (seed != null) { const h = Math.sin(seed * 12.9898 + 4.1) * 43758.5453; return 'sf-' + list[Math.floor((h - Math.floor(h)) * list.length)]; }
+  const have = list.filter(id => SF.get(id)), L = have.length ? have : list; return 'sf-' + L[Math.floor(Math.random() * L.length)];
+}
+// a loaded car of this kind for a body that's wanted now: the street's pick, else any of the kind, else any street car
+function sfStandIn(type, wealth) {
+  const t = sfType(type), e = SF.pickCar(t, wealth ?? 0.5) || SF.cars.find(c => c.t === t && SF.get(c.id)) || SF.cars.find(c => (c.fw ?? 1) > 0 && SF.get(c.id));
+  return e ? 'sf-' + e.id : null;
 }
 function buildCar(type, tint, model, wealth) {
   if (CAR[type] && CAR[type].proc) { const m = buildTwoWheeler(THREE, CAR[type].proc, tint); scene.add(m.g); return m; }
-  const spec = CAR[type], sfHere = model && model.startsWith('sf-') && SF.get(model.slice(3));
-  if (model && model.startsWith('sf-') && !sfHere) SF.load(model.slice(3)); // not loaded yet: a stand-in this time
-  let name = model && (spec.model.includes(model) || sfHere) ? model : null;
-  let standIn = false; // meant to be a Sketchfab car, but none of this type is loaded yet: sfSwap trades it later
-  if (!name && !model && Math.random() < SF_SHARE) { const e = SF.pickCar(type, wealth ?? 0.5); if (e) name = 'sf-' + e.id; else standIn = SF.cars.some(c => c.t === type); }
-  let T = carTemplate(name || (name = pick(spec.model))); if (!T) T = carTemplate(name = pick(spec.model)); const g = new THREE.Group();
-  if (name.startsWith('sf-')) SF.use(name.slice(3)); // held while this body exists: whoever throws it away calls releaseCar (Vehicle.remove does)
-  const mats = new Map();
-  const body = T.body.clone(true);
-  const q = !!T.dim.src, sf = !!T.dim.sf;
+  // the body asked for once it's loaded; till then a loaded car of its kind stands in, and sfSwap trades it. Nothing
+  // asked: the street's pick (src/sf.js: the zone's money, how common the car is)
+  const want = carModel(model);
+  let name = want && SF.get(want.slice(3)) ? want : null;
+  if (want && !name) SF.load(want.slice(3));
+  if (!name) name = sfStandIn(type, wealth);
+  let T = name && carTemplate(name); if (!T) { T = emptyCar(type); name = null; }
+  const standIn = !name || (!!want && name !== want);
+  if (name) SF.use(name.slice(3)); // held while this body exists: whoever throws it away calls releaseCar (Vehicle.remove does)
+  const g = new THREE.Group(), mats = new Map(), body = T.body.clone(true);
   let far = null, proxy = null; const paint = [];
   body.traverse(o => {
     if (!o.isMesh) return;
     if (o.userData.far) { far = o; return; } // shared material and geometry (sfFar)
     if (o.userData.proxy) { proxy = o; const pm = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.25 }); pm.userData.base = new THREE.Color(1, 1, 1); pm.color = pm.userData.base.clone().multiply(hex(tint)); pm.name = 'proxy'; o.material = pm; mats.set(pm, pm); return; } // its own paint (sfProxy)
-    if (!mats.has(o.material)) {
-      const src = o.material, nm = src.name || '';
-      let m;
-      if (sf) m = sfMaterial(src, nm, tint);
-      else if (!q || /^Body/.test(nm)) { // car paint: clear-coated. With the sky map (Medium and up) the coat is glassier: it mirrors the sky
-        const fixed = q && T.dim.fixed != null && nm === 'Body';
-        m = new THREE.MeshPhysicalMaterial({ map: src.map || null, color: q ? 0xffffff : src.color, roughness: SKYENV ? 0.38 : 0.32, metalness: SKYENV ? 0.3 : 0.35, clearcoat: 1, clearcoatRoughness: SKYENV ? 0.03 : 0.08, envMapIntensity: SKYENV ? 1 : 1.1 });
-        if (nm === 'BodyLower') { m.color.set(0x2a2b2d); m.clearcoat = 0.3; }
-        else if (fixed) m.color.set(T.dim.fixed);
-        else { m.userData.base = q ? new THREE.Color(1, 1, 1) : src.color.clone(); m.color = m.userData.base.clone().multiply(hex(tint)); }
-      } else if (/Accent|SignPlate/i.test(nm)) m = new THREE.MeshStandardMaterial({ color: type === 'police' ? 0x1f4a2c : src.color, roughness: 0.4, metalness: 0.2 });
-      else if (/PoliceLight(Red|Blue)/.test(nm)) m = new THREE.MeshBasicMaterial({ color: /Red/.test(nm) ? 0x400000 : 0x000a40 });
-      else if (/Glass|Window/i.test(nm)) m = SKYENV ? new THREE.MeshPhysicalMaterial({ color: 0x0a0d10, roughness: 0.02, metalness: 0.1, clearcoat: 1, clearcoatRoughness: 0.01, envMapIntensity: 1.3 }) // dark cabin behind glass that reflects (Fresnel)
-        : new THREE.MeshPhysicalMaterial({ color: 0x101418, roughness: 0.05, metalness: 0.6, envMapIntensity: 1.6 });
-      else if (/Headlight|LightFront|PoliceLightWhite/i.test(nm)) { m = new THREE.MeshStandardMaterial({ color: 0xfff4d8, emissive: 0xffe6b0, emissiveIntensity: 0.25, roughness: 0.2 }); m.userData.lamp = 'head'; } // brighter at night (src/nightlights.js)
-      else if (/TailLight|LightRear/i.test(nm)) { m = new THREE.MeshStandardMaterial({ color: 0xa01010, emissive: 0x600000, emissiveIntensity: 0.4, roughness: 0.3 }); m.userData.lamp = 'tail'; }
-      else if (/Grey|TrimDark|PoliceLightBar/i.test(nm)) m = new THREE.MeshStandardMaterial({ color: 0x2a2b2d, roughness: 0.5, metalness: 0.6 });
-      else if (/^Trim$/.test(nm)) m = new THREE.MeshStandardMaterial({ color: 0xb8bcc2, roughness: 0.25, metalness: 0.9 });
-      else m = new THREE.MeshStandardMaterial({ color: src.color, roughness: 0.7 });
-      m.name = nm; mats.set(src, m);
-    }
-    o.material = mats.get(o.material); o.castShadow = !(sf && o.userData.noShadow);
+    if (!mats.has(o.material)) { const src = o.material, nm = src.name || '', m = sfMaterial(src, nm, tint); m.name = nm; mats.set(src, m); }
+    o.material = mats.get(o.material); o.castShadow = !o.userData.noShadow;
   });
   g.add(body);
-  const detail = [], shell = []; if (sf) body.traverse(o => { if (o.userData.detail) detail.push(o); else if (o.isMesh && o.castShadow) { shell.push(o); if (o.material.name === 'Body') paint.push(o); } });
+  const detail = [], shell = []; body.traverse(o => { if (o.userData.detail) detail.push(o); else if (o.isMesh && o.castShadow) { shell.push(o); if (o.material.name === 'Body') paint.push(o); } });
   const wheels = [];
   for (const w of T.wheels) {
     const piv = new THREE.Group(); piv.position.set(w.x, w.y, w.z); g.add(piv);
-    const wm = w.mesh.clone(); wm.scale.set(w.scale[0], w.scale[1], w.scale[2]); if (w.spinFlip) wm.rotation.y += Math.PI;
-    wm.traverse(o => { if (o.isMesh) o.castShadow = !sf; }); piv.add(wm); wheels.push({ piv, w: wm, front: w.front, still: !!w.still });
-  }
-  let bars = null;
-  if (type === 'police' && !sf) { // the Cop model's own light bar flashes; green Sheriff door bands
-    const red = [...mats.values()].find(m => /PoliceLightRed/.test(m.name)), blue = [...mats.values()].find(m => /PoliceLightBlue/.test(m.name));
-    if (red && blue) bars = [{ material: red }, { material: blue }];
-    const band = new THREE.MeshStandardMaterial({ color: 0x1f4a2c, roughness: 0.4, metalness: 0.2 });
-    for (const sx of [-1, 1]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 0.26), band); p.position.set(sx * (T.W / 2 + 0.012), T.H * 0.45, -0.1); p.rotation.y = sx * Math.PI / 2; g.add(p); }
+    const wm = w.mesh.clone(); wm.scale.set(w.scale[0], w.scale[1], w.scale[2]);
+    wm.traverse(o => { if (o.isMesh) o.castShadow = false; }); piv.add(wm);
+    wheels.push({ piv, w: wm, front: w.front, still: !!w.still, ix: (w.front ? 0 : 2) + (w.x > 0 ? 0 : 1), rot: 0 }); // ix: its tyre in src/carphys.js (0 front left .. 3 rear right; +x is the car's left)
   }
   const beam = headlightBeam(THREE, T.L, T.W); g.add(beam); // the pool of its headlights on the road, at night
-  const M = { g, body, wheels, bars, beam, mats: [...mats.values()].filter(m => m.userData.base), allMats: [...mats.values()], L: T.L, W: T.W, H: T.H, wr: T.wr, model: name, detail: sf ? detail : null, shell, near: true, far: sf && paint.length ? far : null, proxy: sf ? proxy : null, paint, lvl: 0, standIn };
+  const M = { g, body, wheels, bars: null, beam, mats: [...mats.values()].filter(m => m.userData.base), allMats: [...mats.values()], L: T.L, W: T.W, H: T.H, wr: T.wr, model: name, want: standIn ? want : null, empty: !name, detail, shell, near: true, far: paint.length ? far : null, proxy, paint, lvl: 0, standIn };
   // The first car of a Sketchfab model brings materials no program has been built for: it joins the scene once they're
   // compiled off the frame (compileAsync), instead of compiling them inside one (on Windows ~0.5 s each)
-  if (sf && !SF_WARMED.has(name) && renderer.compileAsync) { SF_WARMED.add(name); M.warming = true;
+  if (name && !SF_WARMED.has(name) && renderer.compileAsync) { SF_WARMED.add(name); M.warming = true;
     renderer.compileAsync(g, camera, scene).catch(() => { }).then(() => { M.warming = false; if (!M.dropped) scene.add(g); }); }
   else scene.add(g);
   return M;
 }
 const SF_WARMED = new Set(); // Sketchfab models whose cars' programs exist
 const vehicles = [];
-// a car's stock numbers: its kind's (CAR), or a Sketchfab car's own top speed and pull (tools/sketchfab/speeds.mjs), so an
-// Aventador runs away from a Civic. Police cruisers never drop below the police car's, or nobody gets caught.
+// a car's stock numbers: a Sketchfab car's own, from what the real one is (src/carphys.js: its top speed, and its average
+// pull from 0 to 100 km/h in m/s²), else its kind's (CAR). u: 2 marks these units (saves from before 0.15 kept arcade ones)
+const _carBase = new Map(), _carPhys = new Map();
 function carBase(type, model) {
-  const b = CAR[type], e = model && model.startsWith('sf-') && SF.byId(model.slice(3));
-  if (!b || !e || !e.v) return b;
-  const cop = type === 'police';
-  return { ...b, vmax: cop ? Math.max(b.vmax, e.v) : e.v, acc: cop ? Math.max(b.acc, e.ac) : e.ac };
+  const b = CAR[type], id = model && model.startsWith('sf-') ? SF.resolve(model.slice(3)) : null, e = id && SF.byId(id);
+  if (!b || b.proc || !e || !e.ph) return b && { ...b, u: 2 };
+  let c = _carBase.get(id + type); if (c) return c;
+  const P = CARPHYS.makePhys(e.ph, e.t, { L: e.L, W: e.W, H: e.H, wr: e.r });
+  c = { ...b, vmax: P.top, acc: P.acc0 / 3.6, u: 2 }; _carBase.set(id + type, c); return c;
+}
+// how this body drives (src/carphys.js), from the real car and where the model's own wheels are; once per model
+function carPhys(v) {
+  if (v.m.two) return null;
+  const key = (v.m.model || 'empty:' + v.type) + '|' + v.type; let P = _carPhys.get(key); if (P) return P;
+  const e = v.m.model && SF.byId(v.m.model.slice(3));
+  P = CARPHYS.makePhys(e && e.ph, e ? e.t : sfType(v.type), v.m); _carPhys.set(key, P); return P;
+}
+// a car meant to have this body gets it as soon as it's loaded (then: after the swap, e.g. its upgrades again)
+function bodyWhenLoaded(v, model, then) {
+  const want = carModel(model); if (!want || v.m.model === want) return;
+  SF.load(want.slice(3)).then(sc => { if (sc && !v.removed && !v.dead && v.m.model !== want) { v.rebody(want); if (then) then(); } });
 }
 class Vehicle {
   constructor(type, x, z, rotY, tint, model) {
     this.type = type; this.spec = Object.assign({}, CAR[type]); this.tint = tint || pick(TWO.has(type) ? TWO_COLORS[type] : CAR_TINTS);
     this.m = buildCar(type, this.tint, model, model ? undefined : (() => { try { return zoneHere(x, z).wealth; } catch (e) { return 0.5; } })()); this.spec.L = this.m.L; this.spec.W = this.m.W; this.spec.H = this.m.H;
-    const b = carBase(type, this.m.model); this.spec.vmax = b.vmax; this.spec.acc = b.acc;
+    const b = this.base = carBase(type, this.m.model); this.spec.vmax = b.vmax; this.spec.acc = b.acc; this.ph = carPhys(this);
     this.pos = new THREE.Vector3(x, heightAt(x, z), z); this.rotY = rotY; this.pitch = 0; this.roll = 0;
     this.vel = new THREE.Vector2(0, 0); this.speed = 0; this.steer = 0; this.health = 100; this.mode = 'free';
     this.driver = null; this.agent = null; this.isCop = type === 'police'; this.siren = false; this.dead = false; this.burn = 0;
@@ -5515,11 +5453,12 @@ class Vehicle {
   }
   get fx() { return Math.sin(this.rotY); } get fz() { return Math.cos(this.rotY); }
   remove() { if (this.ownedId) lostOwned(this); if (!this.removed && this.m.model && this.m.model.startsWith('sf-')) SF.drop(this.m.model.slice(3)); this.removed = true; this.m.dropped = true; scene.remove(this.m.g); const i = vehicles.indexOf(this); if (i >= 0) vehicles.splice(i, 1); for (const m of this.m.allMats) disposeSoon(m); this.m.body.traverse(o => { if (o.isMesh && o.userData.ownGeo) o.geometry.dispose(); }); }
-  rebody(model) { // a new body on the same car, where it stands (sfSwap: a stock body traded for a Sketchfab car)
+  rebody(model) { // a new body on the same car, where it stands (sfSwap: a stand-in traded for the car wanted)
     const old = this.m; old.dropped = true; scene.remove(old.g); if (old.model && old.model.startsWith('sf-')) SF.drop(old.model.slice(3));
     for (const m of old.allMats) disposeSoon(m); old.body.traverse(o => { if (o.isMesh && o.userData.ownGeo) o.geometry.dispose(); });
+    const kv = this.base ? this.spec.vmax / this.base.vmax : 1, ka = this.base ? this.spec.acc / this.base.acc : 1; // upgrades, skills, a deputy's tuning: they carry over
     this.m = buildCar(this.type, this.tint, model); this.spec.L = this.m.L; this.spec.W = this.m.W; this.spec.H = this.m.H;
-    const b = carBase(this.type, model); this.spec.vmax = b.vmax; this.spec.acc = b.acc;
+    const b = this.base = carBase(this.type, this.m.model); this.spec.vmax = b.vmax * kv; this.spec.acc = b.acc * ka; this.ph = carPhys(this);
     this.m.g.position.copy(old.g.position); this.m.g.quaternion.copy(old.g.quaternion);
   }
 }
@@ -5530,7 +5469,8 @@ const _sl = [0, 0];
 // ---- vertical motion. Cars hug the ground until the ground falls away faster than gravity can pull them down
 // (a crest or a cliff at speed), then fly ballistically, tumble, bounce and land. The body pivots about its centre:
 // v.pos.y is where the bottom of the box sits when the car is upright.
-let GRAV = 21; // m/s², about 2 g: real gravity looks like slow motion at game camera distances
+let GRAV = 21; // m/s², about 2 g, for debris and thrown things (real gravity looked like slow motion at game camera distances)
+let CARG = 9.81; // a car in the air: real gravity (frame: a third of it on the moon; 21 in the crew games, whose jump records were set with it)
 const _gp = { y: 0, p: 0, r: 0 };
 // ---- ramps (quest props: the Mt Woodson jump and friends). A ramp is a wedge the car physics treats as ground, so
 // driving up it and off the lip launches the car like any crest. Few at a time, so the check is a short loop.
@@ -5593,7 +5533,7 @@ function settleCar(v, dt) { // without dt: snap to the ground (spawns, rail traf
   if (!(dt > 0)) { v.air = false; v.vy = 0; v.pitchV = v.rollV = 0; v.pos.y = g.y; v.pitch = g.p; v.roll = wrapA(g.r + (v.flipped ? Math.PI : 0)); return; }
   const hc = v.spec.H / 2;
   if (v.air) {
-    v.vy -= GRAV * dt; v.pos.y += v.vy * dt; v.airT += dt;
+    v.vy -= CARG * dt; v.pos.y += v.vy * dt; v.airT += dt;
     v.pitch = wrapA(v.pitch + v.pitchV * dt); v.roll = wrapA(v.roll + v.rollV * dt);
     if (v.bounces === 0) { v.pitchV *= Math.exp(-0.35 * dt); v.rollV *= Math.exp(-0.35 * dt); } // air drag on a clean jump
     const ext = bodyDrop(v);
@@ -5643,9 +5583,9 @@ function settleCar(v, dt) { // without dt: snap to the ground (spawns, rail traf
   // up or down, never launches it: only a change of slope sharp enough for the speed (a crest, a lip, a cliff) does.
   const hs = Math.hypot(v.vel.x, v.vel.y), LOOK = 0.12;
   const behind = gh(v.pos.x - v.vel.x * LOOK, v.pos.z - v.vel.y * LOOK), vyNow = (g.y - behind) / LOOK;
-  const ahead = gh(v.pos.x + v.vel.x * LOOK, v.pos.z + v.vel.y * LOOK), thrown = g.y + vyNow * LOOK - 0.5 * GRAV * LOOK * LOOK;
+  const ahead = gh(v.pos.x + v.vel.x * LOOK, v.pos.z + v.vel.y * LOOK), thrown = g.y + vyNow * LOOK - 0.5 * CARG * LOOK * LOOK;
   if (!v.flipped && hs > (v.onRoad ? 18 : 9) && thrown - ahead > (v.onRoad && !(RAMPS.length && rampH(v.pos.x, v.pos.z) > -1e8) ? 1.2 : 0.35)) {
-    v.air = true; v.airT = 0; v.bounces = 0; v.vy = vyNow - GRAV * dt; v.pos.y = g.y + v.vy * dt;
+    v.air = true; v.airT = 0; v.bounces = 0; v.vy = vyNow - CARG * dt; v.pos.y = g.y + v.vy * dt;
     // keep the rotation the slope was giving the car, plus a little body roll from sliding sideways
     const vs = v.vel.x * v.fz - v.vel.y * v.fx;
     v.pitchV = clamp((v.pr || 0) * 0.6, -1.1, 1.1) + 0.12; v.rollV = clamp((v.rr || 0) * 0.6, -1.1, 1.1) - clamp(vs * 0.03, -1.5, 1.5);
@@ -5661,9 +5601,37 @@ function settleCar(v, dt) { // without dt: snap to the ground (spawns, rail traf
   }
   if (v.roadPull) { const R = v.roadPull, k = Math.min(1, dt * 7); R.t -= dt; v.pos.x += (R.x + v.vel.x * 0.1 - v.pos.x) * k * 0.18; v.pos.z += (R.z + v.vel.y * 0.1 - v.pos.z) * k * 0.18; R.x += v.vel.x * dt; R.z += v.vel.y * dt; if (R.t <= 0) v.roadPull = null; }
 }
-// a car's weight from its size (a sedan ~1.5 t, a bus ~12 t): crashes trade momentum by it
-function carMass(v) { const s = v.spec; return s.mass || clamp(s.W * s.L * s.H * 120, 700, 16000); }
+// a car's weight (a Civic ~1.2 t, a Ram TRX ~2.9 t): crashes trade momentum by it
+function carMass(v) { const s = v.spec; return s.mass || (v.ph && v.ph.mass) || clamp(s.W * s.L * s.H * 120, 700, 16000); } // the real car's (src/carphys.js), else from its size
+// Driving a car: four wheels go through src/carphys.js (the real car's mass, power, gearbox and tyres); what the game
+// adds is the surface (dirt, rain), the upgrades, nitrous and the damage. throttle -1..1 (S brakes, then reverses),
+// steerIn -1..1 (+ left), brake: a held stop, hand: the handbrake.
+const _denv = { mu: 1, crr: 1, power: 1, grip: 1, vmax: 99, slope: 0, player: false, aids: true, brake: 1, gear: 1 }, _dinp = { thr: 0, steer: 0, brake: false, hand: false, dt: 0 };
 function drivePhysics(v, throttle, steerIn, brake, hand, dt) {
+  if (!v.ph) return driveTwo(v, throttle, steerIn, brake, hand, dt);
+  const fx = Math.sin(v.rotY), fz = Math.cos(v.rotY), vf = v.vel.x * fx + v.vel.y * fz;
+  if (v.air) { v.vel.multiplyScalar(Math.exp(-0.05 * dt)); v.pos.x += v.vel.x * dt; v.pos.z += v.vel.y * dt; v.speed = vf; if (v.pw) { const w = v.pw.w, k = Math.exp(-dt * (brake || hand ? 8 : 0.4)); for (let i = 0; i < 4; i++) w[i] *= k; } return; } // no grip in the air (the wheels spin on, or stop under the brakes)
+  if (v.flipped) { // sliding on the roof
+    v.vel.multiplyScalar(Math.exp(-2.2 * dt)); const l = v.vel.length(); if (l < 0.3) v.vel.set(0, 0);
+    v.pos.x += v.vel.x * dt; v.pos.z += v.vel.y * dt; v.speed = vf; if (v.spinV) { v.rotY = wrapA(v.rotY + v.spinV * dt); v.spinV *= Math.exp(-dt * 4); }
+    if (l > 3 && Math.random() < 0.5) sparks(v.pos.x, v.pos.y + 0.1, v.pos.z, 2);
+    return;
+  }
+  // damage: power fades with crashes and then with a dying engine, a bent axle pulls to one side, it sputters
+  const hp = clamp(v.health / 100, 0, 1), dmg = (1 - 0.02 * Math.min(v.crashes || 0, 10)) * (hp < 0.25 ? 0.6 + hp * 1.6 : 1), s = v.spec, b = v.base || s;
+  if (hp < 0.35) steerIn = clamp(steerIn + v.pull * (0.35 - hp) * 0.9 * clamp(Math.abs(vf) / 10, 0, 1), -1, 1);
+  if (hp < 0.2 && throttle > 0 && Math.sin(simTime * 9 + v.personality * 20) + Math.sin(simTime * 2.3) > hp * 5 + 0.4) throttle *= 0.15;
+  const me = v.driver === 'player', road = v.onRoad !== false, E = _denv, I = _dinp;
+  // the surface: dry asphalt is 1; packed dirt and gravel about 0.65 with four times the rolling drag; rain takes off ~30%
+  E.mu = (road ? 1 : 0.65) * (1 - 0.3 * weather.wet) * (v.gripMul || 1) * Math.sqrt(v.tireMul || 1) * (hp < 0.4 ? 0.8 + hp * 0.5 : 1); // gripMul: tyres shredded by a spike strip
+  E.crr = road ? 1 : 4; E.grip = Math.sqrt((s.turn || 1) / (b.turn || s.turn || 1));
+  E.power = clamp((s.acc || 1) / (b.acc || s.acc || 1), 0.2, 3) * dmg * (v.nitroOn ? 1.7 : 1); // engine and gearbox upgrades, skills, a deputy's tune; nitrous ~ +70%
+  E.gear = Math.min(1, (b.vmax || s.vmax) / (s.vmax || 1)); E.vmax = s.vmax; E.slope = Math.sin(v.pitch || 0); E.player = me; E.aids = true; E.brake = v.brakeMul || 1;
+  I.thr = throttle; I.steer = steerIn; I.brake = !!brake; I.hand = !!hand; I.dt = dt;
+  CARPHYS.drive(v, v.ph, I, E);
+  const sk = CARPHYS.skidOf(v); v.skid = weather.wet > 0.5 ? 0 : sk[0]; v.skidK = sk[1]; // the tyres sliding, for the marks, smoke and screech (wheelFx; sent with the car)
+}
+function driveTwo(v, throttle, steerIn, brake, hand, dt) { // two wheels: the simple model they were tuned with
   if (v.spinV && !v.air) { // spun by a crash: the body turns, the tyres scrub it back to a stop
     v.rotY = wrapA(v.rotY + v.spinV * dt); v.spinV *= Math.exp(-dt * (v.flipped ? 4 : 2.6)); if (Math.abs(v.spinV) < 0.03) v.spinV = 0;
   }
@@ -6764,7 +6732,7 @@ function placeAt(sp) {
   let v; const oe = car.owned && ownedEntry(car.owned);
   if (oe) { v = liveOwned(car.owned); if (v && v !== player.inCar) { v.pos.set(c.x, heightAt(c.x, c.z), c.z); v.rotY = c.rot; v.vel.set(0, 0); v.speed = 0; settleCar(v); } else if (!v) v = spawnOwned(oe, c.x, c.z, c.rot); } // one of yours: that car, never a copy
   else if (!car.owned) { v = new Vehicle(car.type, c.x, c.z, c.rot, car.tint, car.model); v.mine = true; v.tommy = !!car.tommy;
-    if (car.model && car.model.startsWith('sf-') && v.m.model !== car.model) { const w = v; SF.load(car.model.slice(3)).then(sc => { if (sc && !w.removed && !w.dead) w.rebody(car.model); }); } } // the same body it had
+    bodyWhenLoaded(v, car.model); } // the same body it had
   if (v) { v.health = clamp(car.health || 100, 20, 100); v.mode = 'free'; settleCar(v); MYCAR.v = v; } }
   fillCurb();
 }
@@ -7579,7 +7547,7 @@ function setupCarDealers() {
   if (SALES) return;
   SALES = createDealers({
     THREE, scene, CAR, TUNE, buildCar, carBase, boatModel, boatKinds: () => Object.keys(BOAT_STATS),
-    sfCars: () => SF.cars, sfGet: id => SF.get(id), sfLoad: id => SF.load(id), releaseCar: m => { if (m && m.model && m.model.startsWith('sf-')) SF.drop(m.model.slice(3)); }, ll, site: garageSite, heightAt, addPoly, canvasTex, water: lakeShore, clearPlants,
+    sfCars: () => SF.cars, sfGet: id => SF.get(id), sfLoad: id => SF.load(id), sfReady: SF.ready, releaseCar: m => { if (m && m.model && m.model.startsWith('sf-')) SF.drop(m.model.slice(3)); }, ll, site: garageSite, heightAt, addPoly, canvasTex, water: lakeShore, clearPlants,
     addInteract: o => addInteract({ ...o, when: () => !player.inCar && !FLY.craft }),
     person(x, z, rot) { const rig = buildRig({ kind: 'civ', skin: '#c58c5c', shirt: '#f4f4f2', pants: '#22252b', hair: '#2a1d14' }); rig.g.position.set(x, heightAt(x, z), z); rig.g.rotation.y = rot; scene.add(rig.g); collideCircle({ x, z }, 0.5); return rig; },
     money: () => save.money, spend: n => { save.money -= n; persist(); }, notify, sfx,
@@ -7840,13 +7808,21 @@ scene.add(TUNE.light); // the underglow's one real light, on the car you drive (
 let GARAGE = null, garageOpen = false;
 function garageList() { return save.garage || (save.garage = []); }
 function ownedEntry(id) { return garageList().find(e => e.id === id); }
-function applyMods(v, e) { TUNE.applyPerf(v, e.base || carBase(v.type, v.m.model), e.mods || {}); TUNE.applyLook(v, e); } // e.base: a dealer car's own (trim) numbers
+function applyMods(v, e) { TUNE.applyPerf(v, e.base && e.base.u === 2 ? e.base : carBase(v.type, v.m.model), e.mods || {}); TUNE.applyLook(v, e); } // e.base: a dealer car's own numbers (in the old arcade units before 0.15: those give way to the car's own)
 const applyLook = (t, look) => TUNE.applyLook(t, look); // other players' cars (src/online/remote.js)
 
 function spawnOwned(e, x, z, rot) {
+  ownedModel(e);
   const v = new Vehicle(e.type, x, z, rot, e.tint, e.model); v.mine = true; v.keep = true; v.ownedId = e.id; settleCar(v); applyMods(v, e);
-  if (e.model && e.model.startsWith('sf-') && v.m.model !== e.model) SF.load(e.model.slice(3)).then(sc => { if (sc && !v.removed && !v.dead) { v.rebody(e.model); applyMods(v, e); } }); // its own body as soon as it's loaded
+  bodyWhenLoaded(v, e.model, () => applyMods(v, e)); // its own body as soon as it's loaded
   return v;
+}
+// A car you own whose body is gone (an old stock body, a Sketchfab car since dropped for being low-poly): from now on
+// it's the high-poly car that took its place (the same one every time: picked by its id), and its numbers that car's
+function ownedModel(e) {
+  if (!e || CAR[e.type] && CAR[e.type].proc) return;
+  const seed = [...String(e.id)].reduce((a, c) => a * 31 + c.charCodeAt(0) | 0, 7), m = carModel(e.model, seed) || carModel(CAR[e.type] ? CAR[e.type].model[0] : 'q-sedan', seed);
+  if (m && m !== e.model) { e.was = e.was || e.model; e.model = m; if (e.base && e.base.u !== 2) delete e.base; e.trim = ''; persist(); }
 }
 function liveOwned(id) { return vehicles.find(v => v.ownedId === id && !v.removed); }
 function storeCar(v) { // drive in, press E: claim / repair
@@ -8125,6 +8101,16 @@ function obstacleAhead(x, z, fx, fz, feet) {
   for (let d = 0.25; d <= reach; d += 0.15) { const g = playerGround(x + fx * d, z + fz * d); if (g - feet >= CLIMB.up) return { d: Math.max(0, d - 0.12), top: g, depth: 2, far: null, walk: true }; }
   return null;
 }
+// A gamepad in the car (src/ui/pad.js has the menus): the left stick steers, RT is the throttle, LT the brake and then
+// reverse, RB the handbrake. Analogue, so half a trigger is half the pedal.
+const _pd = { thr: 0, st: 0, hand: false };
+function padDrive() {
+  const p = navigator.getGamepads ? [...navigator.getGamepads()].find(Boolean) : null; if (!p) return null;
+  const ax = p.axes[0] || 0, val = i => p.buttons[i] ? p.buttons[i].value || (p.buttons[i].pressed ? 1 : 0) : 0, dz = 0.12;
+  _pd.st = Math.abs(ax) < dz ? 0 : -Math.sign(ax) * ((Math.abs(ax) - dz) / (1 - dz)) ** 1.4; _pd.thr = val(7) - val(6); _pd.hand = val(5) > 0.5;
+  return _pd.st || _pd.thr || _pd.hand ? _pd : null;
+}
+const _eng = { rpm: 0, gear: 1, cyl: 4, red: 6500 };
 function updatePlayer(dt) {
   player.punchCd -= dt; player.shootCd -= dt;
   if (player.dead) { if (player.ride) endRide(); if (FLY.craft) PILOT.leave(); if (player.inPlane) exitPlane(); player.seatAnim = null; player.deadT -= dt / timeScale; if (player.rig.human && player.rig.once) animHuman(player.rig, 0, dt, null); if (player.deadT <= 0) respawn(); return; }
@@ -8139,20 +8125,21 @@ function updatePlayer(dt) {
   if (player.inCar) {
     const v = player.inCar, getIn = player.seatAnim && player.seatAnim.kind === 'in' && player.seatAnim.v === v;
     if (getIn) stepSeatAnim(dt);
-    const thr = getIn ? 0 : (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0);
-    const st = getIn ? 0 : (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0) - (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0);
-    if (v.dead || v.burn) drivePhysics(v, 0, st, false, true, dt); else drivePhysics(v, thr, st, getIn, !getIn && keys.has('Space'), dt);
+    const pd = getIn ? null : padDrive();
+    const thr = getIn ? 0 : clamp((keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0) + (pd ? pd.thr : 0), -1, 1);
+    const st = getIn ? 0 : clamp((keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0) - (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) + (pd ? pd.st : 0), -1, 1);
+    if (v.dead || v.burn) drivePhysics(v, 0, st, false, true, dt); else drivePhysics(v, thr, st, getIn, !getIn && (keys.has('Space') || !!(pd && pd.hand)), dt);
     if (v.air && !v.dead) { v.pitchV += thr * 2.4 * dt; v.rollV -= st * 2.8 * dt; } // a little air control
     // jumping is an upgrade (src/carmods.js 'hop', fitted at a garage): X hops the car off the ground, higher and further
     // every level; SPACE in the air kicks off a lip and glides, with more lift the more levels you have
     const hop = v.hopLv || 0; v.hopCd = Math.max(0, (v.hopCd || 0) - dt);
     if (keys.has('KeyX') && !getIn && !v.dead && !v.air && !GAMES.inside) {
-      if (hop > 0 && v.hopCd <= 0) { const up = 3.6 + 1.6 * hop, fwd = 1 + 1.3 * hop; launchCar(v, up, -0.05 * hop, 0); v.vel.x += v.fx * fwd; v.vel.y += v.fz * fwd; v.hopCd = 2.4 - hop * 0.2; sfx.punch && sfx.punch(0.6); shake = Math.max(shake, 0.25); smoke.emit(v.pos.x, v.pos.y + 0.2, v.pos.z, 0, 0.6, 0, 1.4, 2.2, 0.75, 0.7, 0.62, 1.4); }
+      if (hop > 0 && v.hopCd <= 0) { const up = (3.6 + 1.6 * hop) * Math.sqrt(CARG / 21), fwd = 1 + 1.3 * hop; launchCar(v, up, -0.05 * hop, 0); v.vel.x += v.fx * fwd; v.vel.y += v.fz * fwd; v.hopCd = 2.4 - hop * 0.2; sfx.punch && sfx.punch(0.6); shake = Math.max(shake, 0.25); smoke.emit(v.pos.x, v.pos.y + 0.2, v.pos.z, 0, 0.6, 0, 1.4, 2.2, 0.75, 0.7, 0.62, 1.4); }
       else if (hop === 0 && simTime - (v.hopHint || -99) > 8) { v.hopHint = simTime; notify('Fit a <b>Hydraulic jump</b> at a garage to jump this car.', '', 2600); }
     }
     if (v.air && !v.dead && keys.has('Space') && !GAMES.inside && hop > 0) { // SPACE in the air: glide (not in the crew games); needs the jump upgrade, stronger each level
-      if (v.airT < 0.15 && !v.boosted) { v.vy = Math.max(v.vy, 0) + 4 + 2.5 * hop; v.boosted = true; sfx.whoosh(1); shake = Math.max(shake, 0.4); } // the kick off the lip
-      v.vy += GRAV * (0.22 + 0.08 * hop) * dt; const hs = Math.hypot(v.vel.x, v.vel.y); // cancels part of gravity: you always come back down
+      if (v.airT < 0.15 && !v.boosted) { v.vy = Math.max(v.vy, 0) + (4 + 2.5 * hop) * Math.sqrt(CARG / 21); v.boosted = true; sfx.whoosh(1); shake = Math.max(shake, 0.4); } // the kick off the lip
+      v.vy += CARG * (0.22 + 0.08 * hop) * dt; const hs = Math.hypot(v.vel.x, v.vel.y); // cancels part of gravity: you always come back down
       if (v.partsG && v.partsG.userData.flames) v.partsG.userData.flames.forEach(f => { f.visible = true; f.scale.z = 0.8 + Math.random() * 0.5; });
       if (hs < 140 * (v.turbo || 1) * (v.rocket || 1)) { const a = 26 * (v.turbo || 1) * (v.rocket || 1) * dt; v.vel.x += Math.sin(v.rotY) * a; v.vel.y += Math.cos(v.rotY) * a; }
       v.pitchV *= Math.exp(-3 * dt); v.rollV *= Math.exp(-3 * dt); v.pitch = lerp(v.pitch, 0.05, 1 - Math.exp(-2 * dt)); v.roll = lerp(v.roll, 0, 1 - Math.exp(-2 * dt)); // flies level
@@ -8162,13 +8149,14 @@ function updatePlayer(dt) {
     }
     if (!v.air) v.boosted = false;
     { const tank = nitroSeconds(); player.nitro = Math.min(tank, (player.nitro ?? tank) + dt * 0.08); if (carRepairPerS() && !v.dead && v.health < 100) v.health = Math.min(100, v.health + carRepairPerS() * dt); } // Nitrous refills, Road Mechanic
-    if ((CH.nitro || player.nitro > 0.05) && (keys.has('ShiftLeft') || keys.has('ShiftRight')) && !v.dead && !(GAMES.inside && v.air)) { if (!CH.nitro) player.nitro -= dt; const hs = Math.hypot(v.vel.x, v.vel.y); if (hs < 95) { v.vel.x += Math.sin(v.rotY) * 24 * dt; v.vel.y += Math.cos(v.rotY) * 24 * dt; } if (v.partsG && v.partsG.userData.flames) v.partsG.userData.flames.forEach(f => { f.visible = true; f.scale.z = 1 + Math.random() * 0.6; }); }
+    v.nitroOn = false; // on the ground, nitrous is more power through the engine (drivePhysics, next frame); in the air and on two wheels, a push
+    if ((CH.nitro || player.nitro > 0.05) && (keys.has('ShiftLeft') || keys.has('ShiftRight')) && !v.dead && !(GAMES.inside && v.air)) { if (!CH.nitro) player.nitro -= dt; const hs = Math.hypot(v.vel.x, v.vel.y); v.nitroOn = !!v.ph; if (hs < 95 && (!v.ph || v.air)) { v.vel.x += Math.sin(v.rotY) * 24 * dt; v.vel.y += Math.cos(v.rotY) * 24 * dt; } if (v.partsG && v.partsG.userData.flames) v.partsG.userData.flames.forEach(f => { f.visible = true; f.scale.z = 1 + Math.random() * 0.6; }); }
     if (v.partsG && v.partsG.userData.flames && !(v.air && keys.has('Space') && (v.hopLv || 0) > 0)) v.partsG.userData.flames.forEach(f => f.visible = false);
     if (v.flipped && !v.dead && st && v.vel.length() < 2 && !v.air) { v.flipped = false; launchCar(v, 4.6, 0, -Math.sign(st) * 4.4); } // rock it back over
     carHitWorld(v); brushOnCar(v, dt); boundsClamp(v.pos); settleCar(v, dt);
     player.pos.set(v.pos.x, v.pos.y, v.pos.z); player.rotY = v.rotY;
     if (mouseDown && player.weapon > 0 && player.shootCd <= 0) playerShoot();
-    if (S2) { const sp = Math.abs(v.speed), lat = Math.abs(v.vel.x * v.fz - v.vel.y * v.fx); if (v.m.two && v.m.two.kind === 'bike') S2.engine(0, 0, false); else S2.engine(v.speed * (v.m.two ? 0.6 : 1), thr, !v.dead); S2.screech(!v.air && !v.dead && sp > 4 ? clamp((lat - 2.5) / 6, 0, 1) + (keys.has('Space') && sp > 8 ? 0.5 : 0) : 0); S2.wind(clamp((sp - 22) / 40, 0, 1) + (v.air ? 0.35 : 0)); }
+    if (S2) { const sp = Math.abs(v.speed), lat = Math.abs(v.vel.x * v.fz - v.vel.y * v.fx); if (v.m.two && v.m.two.kind === 'bike') S2.engine(0, 0, false); else S2.engine(v.speed * (v.m.two ? 0.6 : 1), Math.abs(thr), !v.dead, v.ph ? Object.assign(_eng, { rpm: v.rpm || 800, gear: v.gear || 1, cyl: v.ph.cyl, red: v.ph.red }) : undefined); S2.screech(!v.air && !v.dead && sp > 4 ? clamp((lat - 2.5) / 6, 0, 1) + (keys.has('Space') && sp > 8 ? 0.5 : 0) : 0); S2.wind(clamp((sp - 22) / 40, 0, 1) + (v.air ? 0.35 : 0)); }
     else if (engine) { const sp = Math.abs(v.speed); engine.o.frequency.value = 45 + sp * 3.2 + (thr ? 10 : 0); engine.o2.frequency.value = 22 + sp * 1.6; engine.f.frequency.value = 350 + sp * 25 + thr * 200; engine.g.gain.value = v.dead ? 0 : 0.09 + thr * 0.04; }
     return;
   }
@@ -8786,7 +8774,7 @@ function updateVehicles(dt) {
     } else if (!v.dead && v.health < 45) { v.smokeT -= dt; if (v.smokeT <= 0) { v.smokeT = 0.08 + v.health / 300; const c = v.health < 20 ? 0.12 : 0.5; smoke.emit(v.pos.x + v.fx * 1.8, v.pos.y + 1.1, v.pos.z + v.fz * 1.8, rand(-.3, .3), rand(1, 2), rand(-.3, .3), 0.8, 1.8, c, c, c, 1.5, -0.3); } }
     if ((v.mode !== 'rail' && !v.kerb && !v.lot) || v === player.inCar) { // light flags for cars not driven by the traffic AI
       const fs = v.vel.x * v.fx + v.vel.y * v.fz, live = !v.parked && !v.dead && (v.driver || v.crashed);
-      v.braking = live && (v === player.inCar ? fs > 0.5 && (keys.has('KeyS') || keys.has('ArrowDown') || keys.has('Space')) : (v.pfs || 0) - fs > dt * 1.5 && fs > 0.3);
+      v.braking = live && (v === player.inCar ? (v.pw && performance.now() - v.pw.t < 200 ? v.pw.brk > 0.1 && Math.abs(fs) > 0.3 : fs > 0.5 && (keys.has('KeyS') || keys.has('ArrowDown') || keys.has('Space'))) : (v.pfs || 0) - fs > dt * 1.5 && fs > 0.3);
       v.ind = 0; v.hazard = !!(live && v.crashed && v !== player.inCar); v.pfs = fs;
     }
     if (v === player.inCar) { if (v.kerb) { v.kerb = null; v.mode = 'free'; } }
@@ -8850,11 +8838,33 @@ function updateVehicles(dt) {
     _cog.set(0, hc, 0).applyEuler(g.rotation); g.position.set(v.pos.x - _cog.x, v.pos.y + hc - _cog.y, v.pos.z - _cog.z);
     const fsp = v.mode === 'rail' ? v.speed : v.vel.x * v.fx + v.vel.y * v.fz;
     v.wheelRot = (v.wheelRot + fsp * dt / (v.m.wr || 0.34)) % TAU; // spec has no wr: dividing by it made every wheel NaN, so none drew
-    for (const w of v.m.wheels) { if (!w.still) w.w.rotation.x = v.wheelRot; if (w.front) w.piv.rotation.y = v.steer * 0.5; }
+    carPose(v, fsp, dt);
     if (!v.m.two && !v.air) wheelFx(v.wfxKey || (v.wfxKey = 'v' + (++WFX_N) + ':'), v.m, v.pos.x, v.pos.y, v.pos.z, v.rotY, fsp, v.driver ? v.skid || 0 : 0, v.skidK || 0, dt);
-    NIGHTL.carLights(v.m, v.driver && !v.dead ? nightAmount : 0); // lights on while someone drives it
+    NIGHTL.carLights(v.m, v.driver && !v.dead ? nightAmount : 0, !!v.braking && !v.dead && !!v.driver); // lights on while someone drives it; the brake lights when they brake
     if (v.m.bars) { const on = v.siren && Math.floor(simTime * 6) % 2 === 0; v.m.bars[0].material.color.setHex(v.siren ? (on ? 0xff2020 : 0x300000) : 0x400000); v.m.bars[1].material.color.setHex(v.siren ? (!on ? 0x2050ff : 0x000830) : 0x000a40); }
   }
+}
+// A car's wheels and body as it drives: each wheel at its own speed (a spinning or locked one shows) and the front ones at
+// their real angle, inner one more (src/carphys.js); the body leaning on its springs, nose down under the brakes, squatting
+// as it pulls away, rolling out of a turn. Cars on rails (traffic) get the same from how their speed and heading change.
+const _wst = [0, 0, 0, 0];
+function carPose(v, fsp, dt) {
+  const S = v.pw, live = S && !v.m.two && v.mode !== 'rail' && !v.kerb && !v.lot && performance.now() - S.t < 200;
+  const wr = v.m.wr || 0.34, a = live ? v.steerA || 0 : v.steer * (v.m.two ? 0.5 : 0.42);
+  for (const w of v.m.wheels) {
+    if (live && w.ix !== undefined) w.rot = ((w.rot || 0) + S.w[w.ix] * dt) % TAU; else w.rot = v.wheelRot;
+    if (!w.still) w.w.rotation.x = w.rot;
+    if (w.front) w.piv.rotation.y = a * (w.ix === undefined ? 1 : (a > 0) === (w.ix === 0) ? 1.07 : 0.94); // Ackermann
+  }
+  if (v.m.two || !v.m.body) return;
+  let ax, ay;
+  if (live && !v.air) { ax = S.ax; ay = S.ay; }
+  else { const r = dt > 0 ? wrapA(v.rotY - (v._pr ?? v.rotY)) / dt : 0; ax = dt > 0 ? (fsp - (v._pv ?? fsp)) / dt : 0; ay = fsp * r; }
+  v._pv = fsp; v._pr = v.rotY;
+  if (v.air || v.flipped || v.dead) ax = ay = 0;
+  const k = 1 - Math.exp(-dt * (live ? 12 : 5)); v._lx = (v._lx || 0) + (clamp(ax, -11, 11) - (v._lx || 0)) * k; v._ly = (v._ly || 0) + (clamp(ay, -11, 11) - (v._ly || 0)) * k;
+  const soft = v.type === 'sports' ? 0.6 : v.type === 'suv' || v.type === 'van' || v.type === 'pickup' || v.type === 'bus' ? 1.3 : 1; // degrees of roll a g: ~2.5 on a sports car, ~5.5 on an SUV
+  v.m.body.rotation.x = -v._lx * 0.0042 * soft; v.m.body.rotation.z = v._ly * 0.0075 * soft;
 }
 // another player's car: on this screen it is where their game says it is and doesn't move, so my car takes its share
 // of the bounce, by weight and speed (their state), and their game does the same for their car. Damage: each side its own.
@@ -9898,6 +9908,7 @@ function frame(now) {
 }
 const MUSIC = createMusic();
 function tick(rdt) {
+  CARPHYS.frame(); // (a car the physics didn't drive last tick starts afresh: src/carphys.js)
   TUNE.glow(player.inCar, nightAmount);
   scaleStep(rdt);
   if (!worldReady) return;
@@ -9935,7 +9946,7 @@ function tick(rdt) {
   // and the dealer are showrooms of the car and keep drawing.
   if (paused || mapOpen || travelOpen || CHEAT.open) { if (garageOpen && player.inCar) { showroom(rdt); VIEWHOLD.n = 0; } else if (SALES && SALES.open && SALES.target) { showroom(rdt, SALES.target, 99, 'dealer'); VIEWHOLD.n = 0; } if (VIEWHOLD.n++ < 2) drawFrame(); return; }
   VIEWHOLD.n = 0;
-  timeScale = player.dead ? 0.35 : WHEEL.open && !online ? 0.2 : CH.slowmo ? 0.4 : 1; GRAV = CH.moon ? 7 : 21;
+  timeScale = player.dead ? 0.35 : WHEEL.open && !online ? 0.2 : CH.slowmo ? 0.4 : 1; GRAV = CH.moon ? 7 : 21; CARG = CH.moon ? 3.3 : GAMES.inside ? 21 : 9.81;
   const dt = rdt * timeScale; simTime += dt;
   PROF.mark('dust'); const tOut = performance.now(); OUTER.update(rdt); const usedOut = performance.now() - tOut; PROF.mark('outer');
   { const tL = performance.now(); updateLazy(worldHold ? 30 : Math.max(0.5, Math.min(bgBudget(lazyQueue.length > 6 ? 6 : 4), (lazyQueue.length > 6 ? 6 : 4) - usedOut * 0.5))); STREAM_MS += usedOut + performance.now() - tL; } PROF.mark('lazy'); /* streaming shares the frame: what the outer tiles took, the core's chunks give up */ cullCore(rdt); PROF.mark('cull'); // the world streams first: nothing else in the frame can hold it up
@@ -10031,9 +10042,10 @@ let ROOF_TEX_P = null; // the roof photos' download, started with the others (lo
     player.pos.set(p.x, heightAt(p.x, p.z), p.z); player.rotY = p.rot; cam.yaw = p.rot + Math.PI; pinLazy('solo', p.x, p.z); }
   spawnPickup('health', HOSPITAL.x, HOSPITAL.z, 100, true);
   // shared context for src/ modules (docs/roadmap/00-foundations.md §1)
-  Object.assign(ctx, { SF, wheelFx, playOnce, stopOnce, carLights: m => NIGHTL.carLights(m, nightAmount), releaseCar: m => { if (m && m.model && m.model.startsWith('sf-')) SF.drop(m.model.slice(3)); }, sfCarFor: (type, id) => { // the room's car number picks the same Sketchfab car in every game (src/online/traffic.js)
-    const list = SF.cars.filter(e => e.t === type), h = Math.sin(id * 12.9898) * 43758.5453, r = h - Math.floor(h); if (!list.length || r > SF_SHARE) return null;
-    const e = list[Math.floor(r / SF_SHARE * list.length) % list.length]; if (SF.get(e.id)) return 'sf-' + e.id; SF.load(e.id); return null; } });
+  Object.assign(ctx, { SF, wheelFx, playOnce, stopOnce, carLights: m => NIGHTL.carLights(m, nightAmount), releaseCar: m => { if (m && m.model && m.model.startsWith('sf-')) SF.drop(m.model.slice(3)); }, sfCarFor: (type, id) => { // the room's car number picks the same Sketchfab car in every game (src/online/traffic.js), common cars likelier
+    const list = SF.cars.filter(e => e.t === sfType(type) && (e.fw ?? 1) > 0); if (!list.length) return null;
+    const h = Math.sin(id * 12.9898) * 43758.5453, tot = list.reduce((a, e) => a + 0.08 + (e.fw ?? 1), 0); let r = (h - Math.floor(h)) * tot;
+    for (const e of list) { r -= 0.08 + (e.fw ?? 1); if (r <= 0) return 'sf-' + e.id; } return 'sf-' + list[list.length - 1].id; } });
   if (/[?&]dbg\b/.test(location.search)) { window.__ctx = ctx; window.__sfp = sfPlacer; window.__club = () => CLUB; } // for poking at the game from the console while testing
   Object.assign(ctx, { applyLook, lookOf: k => TUNE.lookOf(k), garageAt, garageSite, boatModel, CAR_TINTS,
     THREE, scene, camera, renderer, D, ZONE, KX, KZ, LAT0, LON0, edges, nodeEdges, NX, lightNodes, lightState, SPEED_T, CAR,

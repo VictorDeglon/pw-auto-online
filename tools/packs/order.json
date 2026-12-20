@@ -1,6 +1,5 @@
 {
  "boot": [
-  "assets/models.js",
   "poway-data.js",
   "assets/brand/favicon.png",
   "assets/brand/logo.png",
@@ -21,16 +20,7 @@
   "assets/tex/brick_wall_02_diff.jpg",
   "assets/tex/concrete_wall_008_diff.jpg",
   "assets/tex/grey_plaster_02_diff.jpg",
-  "assets/cars/q-sports.glb",
-  "assets/cars/q-compact.glb",
-  "assets/cars/q-suv.glb",
-  "assets/cars/q-taxi.glb",
-  "assets/cars/q-police.glb",
-  "assets/cars/q-ambulance.glb",
-  "assets/cars/q-bus.glb",
-  "assets/cars/q-schoolbus.glb",
   "assets/humans/manifest.json",
-  "assets/models/Textures/colormap.png",
   "assets/pbr/asphalt_c.webp",
   "assets/pbr/asphalt_arm.webp",
   "assets/pbr/asphalt_n.webp",
