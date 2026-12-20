@@ -96,8 +96,8 @@ export async function loadHumans(opts = {}) {
   const want = [...new Set([me, ...pools.civ, ...police, ...pools.plain])];
   // opts.crowd === false: only the player's avatar now; loadCrowd() fetches everyone else after the loading screen,
   // and until then buildRig() falls back to the blocky people
-  // an outlaw player is animated from a Rocketbox body's clips (clipFor), so one of those loads with it
-  const meA = all.find(a => a.name === me), src = meA && meA.file ? pools.civ.find(n => (all.find(a => a.name === n) || {}).sex === (meA.sex || 'm')) || pools.civ[0] : null;
+  // an outlaw player is animated from a Rocketbox body's clips (clipFor), so the body they were made on loads with it
+  const meA = all.find(a => a.name === me), src = meA && meA.file ? [REF[meA.sex || 'm'], ...pools.civ].find(n => all.some(a => a.name === n)) : null;
   const now = opts.crowd === false ? [me, ...(src ? [src] : [])] : want;
   HUMANS.crowd = pools; HUMANS.later = want.filter(n => !now.includes(n));
   await Promise.all(now.map(n => loadAvatar(loader, n)));
@@ -115,6 +115,9 @@ export async function loadHumans(opts = {}) {
 }
 
 const fileOf = a => BASE + (a && a.file || (a ? a.name : '') + '.glb');
+// the bodies tools/humans/mixamo.mjs re-aimed the clips onto: outlaws take their clips from these (sourceRig). Another
+// Rocketbox body stands a little differently at rest, and through one an outlaw's back leaned up to 14° another way.
+const REF = { m: 'Male_Adult_01', f: 'Female_Adult_01' };
 function protoOf(g, a) { return { root: prep(g.scene), sex: (a || {}).sex || 'm', retarget: !!(a && a.file), clips: {} }; }
 async function loadAvatar(loader, n) {
   const a = HUMANS.manifest.avatars.find(x => x.name === n);
@@ -143,7 +146,8 @@ export function ensureAvatar(name) {
   if (!HUMANS.manifest || !HUMANS.manifest.avatars.some(a => a.name === name)) return Promise.resolve(false);
   if (pending.has(name)) return pending.get(name);
   const info = HUMANS.manifest.avatars.find(a => a.name === name);
-  const p = new GLTFLoader().loadAsync(fileOf(info)).then(async g => { const P = protoOf(g, info); if (HUMANS.prepare) await HUMANS.prepare(P.root); HUMANS.proto.set(name, P); return true; }) // prepare: index.html builds its shaders first
+  const ref = info.file && REF[info.sex || 'm'] !== name ? ensureAvatar(REF[info.sex || 'm']) : null; // an outlaw: the body its clips come from, in first
+  const p = new GLTFLoader().loadAsync(fileOf(info)).then(async g => { const P = protoOf(g, info); if (HUMANS.prepare) await HUMANS.prepare(P.root); if (ref) await ref; HUMANS.proto.set(name, P); return true; }) // prepare: index.html builds its shaders first
     .catch(e => { console.warn('[humans] avatar', name, e); return false; }).finally(() => pending.delete(name));
   pending.set(name, p); return p;
 }
@@ -189,7 +193,7 @@ export function makeHuman(skin, props = {}) {
   const r = { human: true, name, sex: HUMANS.clips[P.sex] && Object.keys(HUMANS.clips[P.sex]).length ? P.sex : 'm', g, body, inst, mixer, actions, cur: null, once: null, idleK: IDLES[Math.floor(Math.random() * IDLES.length)], armR, armL: new THREE.Group(), legL: new THREE.Group(), legR: new THREE.Group(), phase: Math.random() * 10, punch: 0, gun: props.gun || new THREE.Object3D(), phone: props.phone || new THREE.Object3D() };
   const holder = new THREE.Group(); holder.add(r.gun); r.gun.position.set(0, 0, 0.08); r.gun.rotation.set(0, 0, 0); g.add(holder); r.gun = holder; // placed by holdWeapon
   r.phone.position.set(0.05, 0, 0.03); armR.add(r.phone);
-  r.proto = P;
+  r.proto = P; warmProto(P);
   setAction(r, 'idle', 0); r.mixer.setTime(Math.random() * 3);
   if (look) try { dress(THREE, r, P.root, look); } catch (e) { console.warn('[wardrobe]', e); } // hats, glasses, chains, bags; height and build
   return r;
@@ -205,13 +209,13 @@ export function freeHuman(r) {
 // the clip a rig plays for a key: women walk their own walk, outlaws swagger (when those clips are in)
 const ALIAS = { f: { walk: 'fwalk' }, outlaw: { walk: 'swagger' } }, IDLES = ['idle', 'idle', 'idle2', 'idle3', 'bored']; // ('look' turns the whole body round: a pose, not an idle)
 function clipKey(r, k) { const a = (ALIAS[r.proto && r.proto.retarget ? 'outlaw' : r.sex] || {})[k]; return a && (HUMANS.clips[r.sex] || {})[a] ? a : k; }
-function makeAction(r, k) { // made when first wanted (clips that arrived after this rig was made too)
-  const ck = clipKey(r, k), c = r.proto ? clipFor(r.proto, ck, HUMANS.clips[r.sex] || {}) : (HUMANS.clips[r.sex] || {})[ck]; if (!c) return null;
+function makeAction(r, k, budget) { // made when first wanted (clips that arrived after this rig was made too); budget: see clipFor
+  const ck = clipKey(r, k), c = r.proto ? clipFor(r.proto, ck, HUMANS.clips[r.sex] || {}, budget) : (HUMANS.clips[r.sex] || {})[ck]; if (!c) return null;
   const a = r.actions[k] = r.mixer.clipAction(c); if (HUMANS.once.has(ck)) { a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; }
   return a;
 }
-function setAction(r, k, fade = 0.25) {
-  if (!r.actions[k] && !makeAction(r, k)) { if (k === 'idle' || (!r.actions.idle && !makeAction(r, 'idle'))) return; k = 'idle'; } // no such clip: stand
+function setAction(r, k, fade = 0.25, budget) {
+  if (!r.actions[k] && !makeAction(r, k, budget)) { if (k === 'idle' || (!r.actions.idle && !makeAction(r, 'idle'))) return; k = 'idle'; } // no such clip: stand
   if (r.cur === k) return;
   const next = r.actions[k], prev = r.cur && r.actions[r.cur]; if (!next) return; // (nothing to play it from yet)
   next.reset(); next.setEffectiveWeight(1); next.play();
@@ -274,7 +278,7 @@ export function animHuman(r, speed, dt, mode) {
   }
   if (!k) {
     k = pick(r, speed, mode); if (speed >= 0.25 && ((HUMANS.mx && HUMANS.mx.v[clipKey(r, k)]) || V0[k])) ts = speed / paceOf(r, k); // gaits keep pace with the ground
-    setAction(r, k, r.cur && r.actions[r.cur] && HUMANS.once.has(clipKey(r, r.cur)) ? 0.2 : 0.25);
+    setAction(r, k, r.cur && r.actions[r.cur] && HUMANS.once.has(clipKey(r, r.cur)) ? 0.2 : 0.25, 4); // (an outlaw's clip not made yet: 4 ms of it a frame, in the idle meanwhile)
     k = r.cur || k; if (r.actions[k]) r.actions[k].timeScale = Math.min(2.2, Math.max(0.5, ts));
   }
   r.mixer.update(dt);
@@ -311,7 +315,7 @@ function restOf(root) {
 const SRC = new Map(); // sex -> a Biped instance to play the clips on
 function sourceRig(sex) {
   if (SRC.has(sex)) return SRC.get(sex);
-  let P = null; for (const p of HUMANS.proto.values()) if (!p.retarget && p.sex === sex) { P = p; break; }
+  let P = HUMANS.proto.get(REF[sex]) || null; if (!P) for (const p of HUMANS.proto.values()) if (!p.retarget && p.sex === sex) { P = p; break; }
   if (!P) for (const p of HUMANS.proto.values()) if (!p.retarget) { P = p; break; }
   if (!P) return null;
   const inst = skClone(P.root), S = { inst, mixer: new THREE.AnimationMixer(inst), ...restOf(inst) };
@@ -335,23 +339,32 @@ function alignOf(P, S, T) { // per Biped bone name: the turn that makes the outl
   const tp = T.rest.get('Bip01_Pelvis'), sp = S.rest.get('Bip01_Pelvis');
   P.hipK = tp && sp && sp.p.y > 0.05 ? tp.p.y / sp.p.y : 1;
 }
-function clipFor(P, k, clips) {
+// budget (ms): how long this call may work. A clip left half done carries on at the next call (the warm-up below fills
+// them in spare moments); without a budget it's finished there and then. A long dance is ~800 frames of the whole rig.
+function clipFor(P, k, clips, budget = Infinity) {
   if (!P.retarget) return clips[k] || null;
   if (P.clips[k]) return P.clips[k];
   const c = clips[k] || (HUMANS.clips.m || {})[k]; if (!c) return null;
   const S = sourceRig(P.sex); if (!S) return null;
   const T = P.T || (P.T = restOf(P.root));
   if (!P.align) alignOf(P, S, T);
-  const act = S.mixer.clipAction(c); S.mixer.stopAllAction(); act.reset(); act.play(); act.setEffectiveWeight(1);
-  const fps = 30, n = Math.max(2, Math.round(c.duration * fps) + 1), times = new Float32Array(n);
-  const mapped = T.list.filter(b => P.rev.has(b.name)), vals = new Map(mapped.map(b => [b.name, new Float32Array(n * 4)]));
-  const pel = T.by.get('Bip01_Pelvis'), pos = pel && S.by.has('Bip01_Pelvis') ? new Float32Array(n * 3) : null;
-  const W = new Map(), q = new THREE.Quaternion(), d = new THREE.Quaternion(), loc = new THREE.Quaternion(), v = new THREE.Vector3(), base = new THREE.Quaternion();
-  const pelParentInv = pel && pel.parent ? pel.parent.matrixWorld.clone().invert() : null;
-  for (let i = 0; i < n; i++) {
-    const t = Math.min(c.duration, i / fps); times[i] = t;
-    S.mixer.setTime(t); S.inst.updateMatrixWorld(true); W.clear();
-    for (const b of T.list) {
+  if (!P.need) { // the bones worth turning: the mapped ones and the ones above them (not the face, cloth, unmapped fingers)
+    P.need = new Set(); for (const b of T.list) if (P.rev.has(b.name)) for (let o = b; o && o.isBone; o = o.parent) P.need.add(o.name);
+  }
+  const jobs = P.jobs || (P.jobs = {});
+  let J = jobs[k];
+  if (!J) {
+    const fps = 30, n = Math.max(2, Math.round(c.duration * fps) + 1), mapped = T.list.filter(b => P.rev.has(b.name)), pel = T.by.get('Bip01_Pelvis');
+    J = jobs[k] = { fps, n, i: 0, times: new Float32Array(n), mapped, vals: new Map(mapped.map(b => [b.name, new Float32Array(n * 4)])), pel, pos: pel && S.by.has('Bip01_Pelvis') ? new Float32Array(n * 3) : null, pelParentInv: pel && pel.parent ? pel.parent.matrixWorld.clone().invert() : null };
+  }
+  const { fps, n, times, vals, pel, pos, pelParentInv } = J, list = P.needList || (P.needList = T.list.filter(b => P.need.has(b.name))), srcRoot = S.by.get('Bip01') || S.inst;
+  const act = S.mixer.clipAction(c); S.mixer.stopAllAction(); act.reset(); act.setLoop(THREE.LoopOnce, 1); act.clampWhenFinished = true; act.play(); act.setEffectiveWeight(1); // (a loop wraps its last frame back to the first: a fall ended standing)
+  const W = new Map(), q = new THREE.Quaternion(), d = new THREE.Quaternion(), loc = new THREE.Quaternion(), v = new THREE.Vector3(), base = new THREE.Quaternion(), t0 = performance.now(), i0 = J.i;
+  for (; J.i < n; J.i++) {
+    if (J.i > i0 && J.i % 8 === 0 && performance.now() - t0 > budget) { act.stop(); return null; }
+    const i = J.i, t = Math.min(c.duration, i / fps); times[i] = t;
+    S.mixer.setTime(t); srcRoot.updateWorldMatrix(true, true); W.clear();
+    for (const b of list) {
       const pw = b.parent && W.get(b.parent.name) || (b.parent ? b.parent.getWorldQuaternion(base) : base.identity());
       let wq; const sn = P.rev.get(b.name);
       if (sn) {
@@ -368,10 +381,49 @@ function clipFor(P, k, clips) {
       if (pelParentInv) v.applyMatrix4(pelParentInv); v.toArray(pos, i * 3);
     }
   }
-  act.stop();
-  const tracks = mapped.map(b => new THREE.QuaternionKeyframeTrack(b.name + '.quaternion', times, vals.get(b.name)));
-  if (pos) tracks.push(new THREE.VectorKeyframeTrack(pel.name + '.position', times, pos));
+  act.stop(); delete jobs[k];
+  const tracks = J.mapped.map(b => new THREE.QuaternionKeyframeTrack(b.name + '.quaternion', ...thin(times, vals.get(b.name), 4, 0.002)));
+  if (pos) tracks.push(new THREE.VectorKeyframeTrack(pel.name + '.position', ...thin(times, pos, 3, 0.002 / Math.max(1e-6, pel.parent ? pel.parent.getWorldScale(v).x : 1))));
   return (P.clips[k] = new THREE.AnimationClip(k, c.duration, tracks));
+}
+// the keys a curve doesn't need: each one dropped is within tol (a quaternion's 0.002 is about a quarter of a degree; the
+// hips' 2 mm) of the line between the keys either side that stay. Sampled every frame, an outlaw's clips kept ~16 MB.
+function thin(times, vals, w, tol) {
+  const n = times.length, keep = [0];
+  const off = (a, b, j) => { // key j strays from the line a..b
+    const f = (times[j] - times[a]) / (times[b] - times[a]);
+    for (let c = 0; c < w; c++) if (Math.abs(vals[a * w + c] + (vals[b * w + c] - vals[a * w + c]) * f - vals[j * w + c]) > tol) return true;
+    return false;
+  };
+  for (let i = 1; i < n - 1; i++) { // the new line has to pass the keys dropped before this one too (about eight of them checked)
+    const a = keep[keep.length - 1], step = Math.max(1, (i - a) >> 3);
+    for (let j = i; j > a; j -= step) if (off(a, i + 1, j)) { keep.push(i); break; }
+  }
+  if (n > 1) keep.push(n - 1);
+  const t = new Float32Array(keep.length), o = new Float32Array(keep.length * w);
+  keep.forEach((k, j) => { t[j] = times[k]; for (let c = 0; c < w; c++) o[j * w + c] = vals[k * w + c]; });
+  return [t, o];
+}
+// an outlaw's clips made ahead, in the browser's spare moments a few milliseconds at a time, so the first walk, roll or
+// punch doesn't stop the game while it's worked out: the first of each outlaw made gets the clips that load with the game.
+// The rest (emotes, dances) are made only when first wanted, a few milliseconds a frame (animHuman).
+const WARM = []; let warmOn = false;
+const NOT_OUTLAW = new Set([...Object.keys(ALIAS.outlaw), ...Object.values(ALIAS.f)]); // they walk their own walk
+function warmProto(P) {
+  if (!P || !P.retarget || P.warmed || !HUMANS.mx) return;
+  P.warmed = true;
+  for (const k of HUMANS.mx.packs.core || []) if (!P.clips[k] && !NOT_OUTLAW.has(k) && ((HUMANS.clips[P.sex] || {})[k] || (HUMANS.clips.m || {})[k])) WARM.push([P, k]);
+  if (!warmOn && WARM.length) { warmOn = true; warmStep(); }
+}
+function warmStep() {
+  const later = typeof requestIdleCallback === 'function' ? f => requestIdleCallback(f) : f => setTimeout(() => f({ timeRemaining: () => 6 }), 60);
+  later(dl => {
+    while (WARM.length && dl.timeRemaining() > 3) {
+      const [P, k] = WARM[0];
+      if (P.clips[k] || clipFor(P, k, HUMANS.clips[P.sex] || {}, Math.min(8, dl.timeRemaining() - 2)) || !(P.jobs && P.jobs[k])) WARM.shift(); // done, or can't be made
+    }
+    if (WARM.length) warmStep(); else warmOn = false;
+  });
 }
 
 // ---- holding and aiming guns. Rocketbox ships no weapon animations, so arms are posed on top of the clip with

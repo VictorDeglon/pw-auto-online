@@ -8,6 +8,22 @@ update you ship**, and add an entry here at the same time:
 
 `0.0.0` is the first commit. The numbers below were assigned afterwards, one per day of work in the git history.
 
+## 0.14.4 (2026-12-19) Signed In
+
+- **Heads up, not at the sky:** a dozen of the moves looked up or down the whole time they played (standing about,
+  waving, clapping, listening, the strolls, the pistol and rifle stances). They now look ahead, the way a person
+  would.
+- **Outlaws stay down:** an outlaw who fell (shot, punched out, falling back) stood up again on the last frame and
+  dropped back down. They stay lying where they fell, like everyone else.
+- **Outlaws move like the rest:** an outlaw's moves come from the same body the moves were made on, so their backs
+  no longer lean up to 14° off from what the townspeople do.
+- **No hitch the first time an outlaw moves:** the everyday moves (walking, running, rolling, fighting) are worked
+  out ahead in the game's spare moments, and an emote or a dance that isn't ready yet is worked out a few
+  milliseconds a frame while they stand. Each outlaw's moves take about a quarter of the memory they did, and
+  only the ones they use are made.
+- **Crowds cost less:** people more than 35 m away move their limbs every second frame, and past 70 m every third
+  (nearer on lower settings). Anyone falling, burning or staggering still moves every frame.
+
 ## 0.14.3 (2026-12-19) Signed In
 
 - **Back where you left off:** solo and online each remember their own spot, kept apart, and both follow your

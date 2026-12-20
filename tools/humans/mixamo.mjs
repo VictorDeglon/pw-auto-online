@@ -106,6 +106,16 @@ function retarget(clipFile, tgt, opt) {
   }
   const k = tgt.rig.hipY / src.hipY, mixer = new THREE.AnimationMixer(g), act = mixer.clipAction(clip); act.setLoop(THREE.LoopOnce, 1); act.clampWhenFinished = true; act.play(); // (a loop would wrap its last frame back to the first)
   const [t0, t1] = (opt.trim || [0, 1]).map(f => f * clip.duration), dur = t1 - t0; // trim: the part of the clip to keep (a loop that starts by sitting down)
+  // level: where the head looks on average (degrees up). The clip's mean is measured on the source, and the neck (half) and
+  // head (all of it) are turned about the chest's left side by the difference, every frame, so the motion round it stays
+  let lev = 0;
+  if (opt.level != null) {
+    const hq = new Q4(), hd = new Q4(); let sum = 0, cnt = 0;
+    for (let t = t0; t <= t1 + 1e-6; t += 0.1) { mixer.setTime(t); g.updateMatrixWorld(true); S.Head.o.getWorldQuaternion(hq); hd.copy(S.Head.q).invert().premultiply(hq); sum += Math.asin(Math.max(-1, Math.min(1, src.fwd.clone().applyQuaternion(hd).y))); cnt++; }
+    lev = opt.level * Math.PI / 180 - sum / cnt;
+    act.reset(); // (reaching the end paused it)
+  }
+  const chest = tgt.byName.get('Bip01 Spine2');
   const n = Math.max(2, Math.round(dur * FPS) + 1), times = new Float32Array(n), mapped = Object.keys(align);
   const byTarget = new Map(mapped.map(m => [tgt.byName.get('Bip01 ' + MAP[m]), m]));
   const rot = new Map(mapped.map(m => [m, new Float32Array(n * 4)])), hip = new Float32Array(n * 3), disp = [];
@@ -118,6 +128,10 @@ function retarget(clipFile, tgt, opt) {
         S[m].o.getWorldQuaternion(q); d.copy(S[m].q).invert().premultiply(q); // the source bone's turn since its T-pose
         d.premultiply(F).multiply(Fi); // ...in the target's frame
         wq.copy(d).multiply(align[m]).multiply(b.userData.rest.wq);
+        if (lev && (m === 'Neck' || m === 'Head')) { // turning about the left side by +a tips the face down: so by -lev to raise it by lev
+          const left = tgt.rig.left.clone().applyQuaternion(new Q4().copy(chest.userData.rest.wq).invert().premultiply(W.get(chest)));
+          wq.premultiply(new Q4().setFromAxisAngle(left, -lev * (m === 'Neck' ? 0.5 : 1)));
+        }
         lq.copy(pw).invert().multiply(wq); const arr = rot.get(m);
         if (i > 0 && lq.x * arr[i * 4 - 4] + lq.y * arr[i * 4 - 3] + lq.z * arr[i * 4 - 2] + lq.w * arr[i * 4 - 1] < 0) lq.set(-lq.x, -lq.y, -lq.z, -lq.w); // the short way round
         lq.toArray(arr, i * 4); W.set(b, wq.clone());

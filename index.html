@@ -8987,7 +8987,14 @@ function updatePeds(dt) {
     { const sh = dP < PED_SHADOW_M * GFX.lod, R = p.rig; if (R._sh !== sh) { R._sh = sh; if (!R._ms) { R._ms = []; R.g.traverse(o => { if (o.isMesh) { o.userData.cast0 = o.castShadow; R._ms.push(o); } }); } for (const o of R._ms) o.castShadow = sh && o.userData.cast0; } } // a person's shadow only near you (a skinned body per shadow draw)
     if (dP < 120 && p.rig.g.visible) {
       const lying = p.state === 'dead' || p.state === 'down';
-      if (!(lying && p.posed)) animRig(p.rig, speed, dt, lying ? null : mode); // a body that's down holds its heap: no clip resets it
+      // someone just walking or standing about far off moves their limbs every 2nd frame past 35 m and every 3rd past
+      // 70 m (nearer on low settings), taking the time they skipped: nobody can tell at that distance, and a street full
+      // of people costs half
+      p.animDt = (p.animDt || 0) + dt; if (p.animN == null) p.animN = Math.floor(Math.random() * 3);
+      const every = lying || p.state === 'fly' || p.burn > 0 || p.stagger > 0 ? 1 : dP > 70 * GFX.lod ? 3 : dP > 35 * GFX.lod ? 2 : 1;
+      if (++p.animN % every) continue;
+      const adt = p.animDt; p.animDt = 0;
+      if (!(lying && p.posed)) animRig(p.rig, speed, adt, lying ? null : mode); // a body that's down holds its heap: no clip resets it
       if (p.rig.human) { // limbs: windmilling in the air, a heap on the ground, flapping when on fire, thrown out when hit
         if (p.state === 'fly') ragdoll(p.rig, 'flail', simTime, p.seed);
         else if (lying) { if (!p.posed && !p.downClip) { ragdoll(p.rig, 'crumple', 0, p.seed); p.posed = true; } }
