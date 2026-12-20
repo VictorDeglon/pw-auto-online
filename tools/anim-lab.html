@@ -159,6 +159,8 @@ function update(dt) {
 }
 function place(dt, onFeet) {
   r.g.position.copy(P.pos); r.g.rotation.y = P.rotY; r.body.position.y = 0;
+  const tr = wrapA(P.rotY - (P.prevRot ?? P.rotY)) / Math.max(dt, 1e-3); P.prevRot = P.rotY; P.turn = (P.turn || 0) + (tr - (P.turn || 0)) * Math.min(1, dt * 8); /* the game's lean into turns */
+  r.body.rotation.z = onFeet && !P.climb ? Math.max(-0.16, Math.min(0.16, -P.turn * P.spd * 0.018)) : 0;
   if (onFeet && $('ik').checked) { const gy = groundAt(P.pos.x, P.pos.z); r.g.position.y = gy; plantFeet(r, feetAt, gy, dt); }
 }
 const wrapA = a => Math.atan2(Math.sin(a), Math.cos(a));

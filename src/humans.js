@@ -599,6 +599,21 @@ export function ride(r, seat, feet, hands, fwd) {
   _re.copy(fwd).multiplyScalar(-0.6).add(_up.clone().multiplyScalar(-1)).normalize();   // elbows: down and back
   reach(L.lu, L.lf, L.lh, hands[0], _re); reach(L.ru, L.rf, L.rh, hands[1], _re);
 }
+// a glance: the head (and a little of the neck) turned toward a world point, by w (0..1), up to about 55 degrees aside
+// and 25 up or down; nothing if it's behind them. Call it right after the rig's clips update (it turns the pose they set)
+const _gv = new THREE.Vector3(), _gq = new THREE.Quaternion(), _gp = new THREE.Quaternion(), _gr = new THREE.Quaternion(), _gx = new THREE.Vector3();
+export function glance(r, target, w) {
+  if (!r || !r.human || !(w > 0.01)) return;
+  const head = r.headB || (r.headB = r.inst.getObjectByName('Bip01_Head')), neck = r.neckB || (r.neckB = r.inst.getObjectByName('Bip01_Neck')); if (!head || !neck) return;
+  r.g.updateMatrixWorld(true); head.getWorldPosition(_gv); _gv.subVectors(target, _gv);
+  const fy = r.g.rotation.y, yaw = Math.atan2(Math.sin(Math.atan2(_gv.x, _gv.z) - fy), Math.cos(Math.atan2(_gv.x, _gv.z) - fy)); if (Math.abs(yaw) > 1.75) return;
+  const y = Math.max(-0.95, Math.min(0.95, yaw)) * w, pt = Math.max(-0.45, Math.min(0.45, Math.atan2(_gv.y, Math.hypot(_gv.x, _gv.z)))) * w;
+  _gx.set(Math.cos(fy), 0, -Math.sin(fy)); // the body's left, flat: tipping the face down turns about it
+  for (const [b, k] of [[neck, 0.35], [head, 0.65]]) { // each bone by its share, about the world's up, then nodding
+    b.parent.getWorldQuaternion(_gp); _gr.setFromAxisAngle(_up, y * k).multiply(_gq.setFromAxisAngle(_gx, -pt * k));
+    b.quaternion.premultiply(_gp).premultiply(_gr).premultiply(_gp.invert()); b.updateMatrixWorld(true);
+  }
+}
 export function plantFeet(r, groundY, rootY, dt) {
   if (!r || !r.human) return; const L = limbs(r); if (!L.lt || !L.lc || !L.lft || !L.rt || !L.rc || !L.rft) return;
   r.g.updateMatrixWorld(true); L.lft.getWorldPosition(_fL); L.rft.getWorldPosition(_fR);

@@ -667,6 +667,7 @@ import { police, crime, setWanted, reportCall, updatePolice, resetPolice, copPed
 import { updateInteract, useInteract, addInteract } from './src/interact.js';
 import { steerTo } from './src/drive.js';
 import { CLIMB, startClimb, stepClimb, climbClip, rayFoot } from './src/moves.js'; // vaulting and climbing
+import { glance } from './src/humans.js';
 import { HUMANS, loadHumans, loadCrowd, loadExtraClips, makeHuman, animHuman, pickAvatar, holdWeapon, ensureAvatar, setPlayerAvatar, splitSkin, loadSwim, ragdoll, freeHuman, plantFeet, ride, playOnce, stopOnce, hasClip } from './src/humans.js';
 import { buildTwoWheeler, TWO_COLORS } from './src/twowheel.js';
 import { loadGfx, makeScaler, makeGovernor, makeFill } from './src/gfx.js';
@@ -7081,7 +7082,7 @@ function stepSeatAnim(dt) {
     if (k < 0.55) { const t = k / 0.55; x = lerp(A.x0, doorX, t); z = lerp(A.z0, doorZ, t); rot = Math.atan2(doorX - A.x0, doorZ - A.z0); speed = hyp(doorX - A.x0, doorZ - A.z0) / (A.dur * 0.55); }
     else { const t = (k - 0.55) / 0.45; x = lerp(doorX, seatX, t); z = lerp(doorZ, seatZ, t); rot = v.rotY - (1 - t) * Math.PI / 2; /* facing in through the door, turning to the wheel */ low = t * 0.45; mode = 'crouch'; }
   } else { const t = k; x = lerp(seatX, A.x1, t); z = lerp(seatZ, A.z1, t); rot = v.rotY; low = (1 - t) * 0.45; mode = t < 0.6 ? 'crouch' : null; speed = t > 0.6 ? 1 : 0; }
-  r.g.visible = true; r.g.position.set(x, Math.max(heightAt(x, z), v.pos.y) - low * 0.5, z); r.g.rotation.y = rot; r.body.rotation.x = 0; r.body.position.y = -low;
+  r.g.visible = true; r.g.position.set(x, Math.max(heightAt(x, z), v.pos.y) - low * 0.5, z); r.g.rotation.y = rot; r.body.rotation.x = 0; r.body.rotation.z = 0; r.body.position.y = -low;
   animRig(r, speed, dt, mode);
   if (k >= 1) { player.seatAnim = null; if (A.kind === 'in' && player.inCar === v) r.g.visible = false; else { r.body.position.y = 0; player.rotY = rot; } }
 }
@@ -8282,6 +8283,10 @@ function updatePlayer(dt) {
   else if (player.slideT > 0 && !clipMove) { r.body.rotation.x = -1.05; r.body.position.y = 0.25; }
   else if (player.crouch && speed > 0.2 && !(r.human && hasClip(r, 'crouchwalk'))) { r.body.rotation.x = 0.35; r.body.position.y = -0.25; }
   else if (!player.dead) { r.body.rotation.x = 0; r.body.position.y = 0; }
+  { // leaning into a turn, the more so the faster (none in the air or mid-move)
+    const tr = wrapA(player.rotY - (player.prevRot ?? player.rotY)) / Math.max(dt, 1e-3); player.prevRot = player.rotY; player.turn = (player.turn || 0) + (tr - (player.turn || 0)) * Math.min(1, dt * 8);
+    r.body.rotation.z = player.dead || player.air > 0.05 || player.climb || player.rollT > 0 || player.slideT > 0 ? 0 : clamp(-player.turn * speed * 0.018, -0.16, 0.16);
+  }
   if (r.human && !player.dead && player.air <= 0.01 && !(player.rollT > 0) && !(player.slideT > 0) && !player.climb && !CH.fly) { // feet on the ground you can see
     const gy0 = standAt(player.pos.x, player.pos.z); r.g.position.y = gy0; plantFeet(r, feetAt, gy0, dt); // (on stairs, each foot on its step)
   }
@@ -8945,6 +8950,7 @@ function robPed(p) {
   p.robbed = true; p.flee(player.pos.x, player.pos.z, 14); if (!p.callT) { p.callT = rand(4, 8); p.pendingSev = 2; p.pendingWhy = 'robbery'; }
   save.rep -= 4; ACH.bump && ACH.bump('robberies');
 }
+const _glT = new THREE.Vector3();
 function updatePeds(dt) {
   const f = focusPos();
   for (const p of peds.slice()) {
@@ -9086,6 +9092,12 @@ function updatePeds(dt) {
       if (++p.animN % every) continue;
       const adt = p.animDt; p.animDt = 0;
       if (!(lying && p.posed)) animRig(p.rig, speed, adt, lying ? null : mode); // a body that's down holds its heap: no clip resets it
+      if (p.rig.human && !lying) { // passing close, people glance at you (and away again): those just going about their day
+        const calm = (p.state === 'walk' || p.state === 'idle' || p.state === 'roam' || p.state === 'group') && (!mode || mode === 'talk' || mode === 'phone') && !p.burn && !p.stagger;
+        const want = calm && dP < 7 && !p.remote ? (p.glanceSeed ?? (p.glanceSeed = Math.random())) < 0.7 ? 1 : 0 : 0; // (some don't look up)
+        p.gw = (p.gw || 0) + (want - (p.gw || 0)) * Math.min(1, adt * (want ? 2.5 : 1.5));
+        if (p.gw > 0.02) { _glT.set(f.x, (player.inCar ? player.inCar.pos.y + 1.2 : player.pos.y + 1.55), f.z); glance(p.rig, _glT, p.gw * 0.85); }
+      }
       if (p.rig.human) { // limbs: windmilling in the air, a heap on the ground, flapping when on fire, thrown out when hit
         if (p.state === 'fly') ragdoll(p.rig, 'flail', simTime, p.seed);
         else if (lying) { if (!p.posed && !p.downClip) { ragdoll(p.rig, 'crumple', 0, p.seed); p.posed = true; } }
