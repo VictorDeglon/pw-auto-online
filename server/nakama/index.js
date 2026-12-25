@@ -700,15 +700,63 @@ var GAME_DEFS = (function () {
     if (A.ground === 'hills') return hills(lx, lz);
     return 0;
   }
+  // ---- bot racers (a driver alone in the race queue gets them after a short wait): where a bot is at e seconds after
+  // the green light, worked out the same way in the game (which drives a real car after that point) and on the server
+  // (which times them). The pace is the fastest the course allows: BOT.lat m/s^2 sideways in the corners, BOT.acc to
+  // speed up and BOT.brk to slow down, never over BOT.top, all times the bot's own skill k
+  var BOT = { lat: 8, acc: 3.2, brk: 7, top: 58 }, botCache = {};
+  var BOT_NAMES = ['Sidewinder', 'Tumbleweed', 'coyote88', 'IronHorse', 'RedRockRun', 'Dust Devil', 'Sagebrush', 'Outlaw77', 'Vaquero', 'Mojave', 'Chaparral', 'LonePine', 'Gila_Monster', 'Mesa Runner', 'Canyon Kid', 'Silverado'];
+  function botSpeeds(id) { // the fastest speed at each sample on a flying lap
+    var S = courseOf(id), n = S.n, V = [], i, pass;
+    for (i = 0; i < n; i++) {
+      var a = tangent(S, S.closed ? (i - 3 + n) % n : Math.max(0, i - 3), S.closed), b = tangent(S, S.closed ? (i + 3) % n : Math.min(n - 1, i + 3), S.closed);
+      var turn = Math.abs(Math.atan2(a[0] * b[1] - a[1] * b[0], a[0] * b[0] + a[1] * b[1])), kap = turn / (6 * STEP);
+      V.push(kap > 1e-5 ? Math.min(BOT.top, Math.sqrt(BOT.lat / kap)) : BOT.top);
+    }
+    for (pass = 0; pass < (S.closed ? 2 : 1); pass++) {
+      for (i = n - 2 + (S.closed ? 1 : 0); i >= 0; i--) { var nx = V[(i + 1) % n]; V[i] = Math.min(V[i], Math.sqrt(nx * nx + 2 * BOT.brk * STEP)); }
+      for (i = S.closed ? 0 : 1; i < n; i++) { var pv = V[(i - 1 + n) % n]; V[i] = Math.min(V[i], Math.sqrt(pv * pv + 2 * BOT.acc * STEP)); }
+    }
+    return V;
+  }
+  function botTable(id, si) { // times at each sample: the first lap from the grid slot, and a flying lap
+    var key = id + ':' + si; if (botCache[key]) return botCache[key];
+    var S = courseOf(id), n = S.n, V = botCache[id] || (botCache[id] = botSpeeds(id)), row = Math.floor(si / 2), back = 9 + row * 10 + (si % 2) * 5;
+    var t1 = [Math.sqrt(2 * back / BOT.acc)], tf = [0], i, m = S.closed ? n : n - 1;
+    for (i = 0; i < m; i++) {
+      var j = (i + 1) % n, d0 = i * STEP + back, va = Math.min(V[i], Math.sqrt(2 * BOT.acc * d0)), vb = Math.min(V[j], Math.sqrt(2 * BOT.acc * (d0 + STEP)));
+      t1.push(t1[i] + 2 * STEP / (va + vb)); tf.push(tf[i] + 2 * STEP / (V[i] + V[j]));
+    }
+    var laps = S.closed ? Math.max(1, S.laps) : 1, T = { back: back, t1: t1, tf: tf, m: m, V: V, total: t1[m] + (laps - 1) * tf[m], laps: laps };
+    botCache[key] = T; return T;
+  }
+  function find(t, e) { var lo = 0, hi = t.length - 1; while (hi - lo > 1) { var mid = (lo + hi) >> 1; if (t[mid] <= e) lo = mid; else hi = mid; } return lo; }
+  // {d: metres from the start line (laps included; negative behind it), i: sample (fractional), lap, v, prog: checkpoints
+  // passed (as the server counts them for a driver), done, T: finishing time in seconds}
+  function botAt(id, si, k, e) {
+    var S = courseOf(id), T = botTable(id, si), x = Math.max(0, e) * k, lap = 0, tab = T.t1, base = 0, out = { T: T.total / k, done: x >= T.total, lap: 0 };
+    if (out.done) x = T.total;
+    if (x < T.t1[0]) { var a = BOT.acc, tt = x; out.d = -T.back + 0.5 * a * tt * tt; out.v = a * tt * k; out.i = S.closed ? S.n + out.d / STEP : out.d / STEP; out.prog = 0; return out; }
+    if (x >= T.t1[T.m]) { lap = 1 + Math.floor((x - T.t1[T.m]) / T.tf[T.m]); if (lap >= T.laps) lap = T.laps - 1; base = T.t1[T.m] + (lap - 1) * T.tf[T.m]; tab = T.tf; if (lap === 0) { tab = T.t1; base = 0; } }
+    var y = x - base, j = Math.min(T.m - 1, find(tab, y)), f = Math.max(0, Math.min(1, (y - tab[j]) / ((tab[j + 1] - tab[j]) || 1)));
+    if (out.done) { j = T.m - 1; f = 1; }
+    var cap = function (q, v) { return tab === T.t1 ? Math.min(v, Math.sqrt(2 * BOT.acc * (q * STEP + T.back))) : v; }, vi = cap(j, T.V[j]), vj = cap(j + 1, T.V[(j + 1) % S.n]);
+    out.i = j + f; out.lap = lap; out.d = (lap * S.n + j + f) * STEP; out.v = (vi + (vj - vi) * f) * k;
+    var every = Math.round(GATE_EVERY / STEP), ng = S.gates.length, inLap = Math.min(ng, Math.floor((j + f) / every) + 1);
+    if (!S.closed) inLap = Math.min(ng - (out.done ? 0 : 1), Math.floor((j + f) / every) + 1);
+    out.prog = S.closed ? lap * ng + inLap : inLap;
+    return out;
+  }
   return { X0: X0, GAP: GAP, GARAGES: GARAGES, BAY_W: BAY_W, bayDoor: bayDoor, garageOf: garageOf, ARENAS: ARENAS, IDS: IDS, arenaAt: arenaAt,
     RAMP: RAMP, RAMP_LEN: RAMP_LEN, RAMP_H: RAMP_H, COURSES: COURSES, courseOf: courseOf, gridSlot: gridSlot, tangent: tangent,
-    HS: HS, hsStreet: hsStreet, hsSpots: hsSpots, TUN: TUN, tunnelFloor: tunnelFloor, groundLocal: groundLocal, hills: hills };
+    HS: HS, hsStreet: hsStreet, hsSpots: hsSpots, TUN: TUN, tunnelFloor: tunnelFloor, groundLocal: groundLocal, hills: hills,
+    BOT: BOT, BOT_NAMES: BOT_NAMES, botAt: botAt, botTable: botTable };
 })();
 // END SHARED
 var GD = GAME_DEFS, ARENA_BOARD = { flight: 'flight_dist', race0: 'race_race0', race1: 'race_race1', race2: 'race_race2' };
 var DOOR_R = 45, TP_GRACE = 6000;             // how near a garage door you must be to go in (m); free teleport after a move (ms)
-var FLIGHT_VMAX = 100, FLIGHT_G = 21, FLIGHT_TAN = 0.7; // the fastest car with nitro (95 m/s) plus slack; the game's gravity; ~35 degrees
-var RACE_VMAX = 105, TT_GO = 4000, RACE_GO = 7000, COMP_WAIT = 15000, COMP_MAX = 8, RACE_DNF = 60000, RACE_LIMIT = 600000;
+var FLIGHT_VMAX = 118, FLIGHT_G = 21, FLIGHT_TAN = 0.7; // the fastest car you can build (your own car comes in with its upgrades) on nitro, plus slack; the game's gravity; ~35 degrees
+var RACE_VMAX = 122, TT_GO = 4000, RACE_GO = 7000, COMP_WAIT = 15000, COMP_MAX = 8, BOT_WAIT = 8000, BOT_FILL = 5, RACE_DNF = 60000, RACE_LIMIT = 600000;
 var HS_KO_RANGE = 460, HS_PEN_R = 45;         // a rocket flies 450 m; the seeker waits within 45 m of the plaza while hiders hide
 var RACE_XP = [300, 180, 120], RACE_XP_FINISH = 60, HS_XP = { seekerWin: 120, perKo: 40, survive: 150, out: 25 };
 
@@ -733,8 +781,8 @@ function gamePublic(state, g) {
     o.sn = G.seeker && state.players[G.seeker] ? state.players[G.seeker].name : (G.sname || '');
     o.hiders = []; for (var u in G.hiders) o.hiders.push([u, G.names[u] || '?', G.hiders[u]]);
   } else if (G.kind === 'race') {
-    o.q = G.q.slice(); o.qn = names(state, G.q); o.cd = G.cd;
-    if (G.race) { o.race = { t0: G.race.t0, end: G.race.end || 0, n: standings(state, G.race) }; }
+    o.q = G.q.slice(); o.qn = names(state, G.q); o.cd = G.cd; if (G.cb) o.cb = 1;
+    if (G.race) { o.race = { t0: G.race.t0, end: G.race.end || 0, n: standings(state, G.race) }; if (G.race.bots) o.race.b = G.race.bots.map(function (B) { return [B.u, B.name, B.si, B.k, B.c]; }); }
     o.tt = []; inWorld(state, g).forEach(function (Q) { if (Q.run && Q.run.mode === 'tt' && !Q.run.done && !Q.run.dq) o.tt.push([Q.uid, Q.name, Q.run.t0]); });
   }
   return o;
@@ -852,10 +900,12 @@ function flightState(nk, logger, dispatcher, state, P, prev, p, tPrev, now) {
   gameSend(dispatcher, state, 'flight', OP.GAME_EVENT, { k: 'jump', u: P.uid, n: P.name, d: Math.round(dist * 100) / 100, t: Math.round(T * 100) / 100, v: Math.round(v.vh * 3.6), pb: Math.abs(best - dist) < 0.005, best: best, rank: rank });
   sendBoard(nk, logger, dispatcher, state, 'flight');
 }
-// how high the lowest corner of the car is (the crew's sports car: half its length, width and height), from the
-// reported pitch and roll: a car coming down nose first touches the dirt while its middle is still 2 m up
+// how high the lowest corner of the car is (half its length, width and height, as the client reports them, held to
+// what a car can be; else the crew's old sports car), from the reported pitch and roll: a car coming down nose first
+// touches the dirt while its middle is still 2 m up
 function lowestCorner(p) {
-  var pit = +p.cp || 0, rol = +p.cl || 0, HL = 2.59, HW = 1.1, HH = 0.71;
+  var z = Array.isArray(p.cz) ? p.cz : [], dim = function (v, lo, hi, d) { v = +v; return v >= lo && v <= hi ? v : d; };
+  var pit = +p.cp || 0, rol = +p.cl || 0, HL = dim(z[0], 1.4, 4.2, 2.59), HW = dim(z[1], 0.6, 1.4, 1.1), HH = dim(z[2], 0.45, 1.6, 0.71);
   return p.y + HH - (HW * Math.abs(Math.sin(rol) * Math.cos(pit)) + HH * Math.abs(Math.cos(rol) * Math.cos(pit)) + HL * Math.abs(Math.sin(pit)));
 }
 // does this look like a car thrown off the lip under the game's gravity? Least squares through the lip:
@@ -922,19 +972,33 @@ function raceState(nk, logger, dispatcher, state, P, prev, p, tPrev, now) {
     px = px + (x - px) * f; pz = pz + (z - pz) * f; // keep checking from the crossing point
   }
 }
+// the race's bots up to `at` (ms): where each is on its plan (GD.botAt), and the ones over the line by then, in the
+// order they got there (so a driver who crosses after a bot's planned time is behind it, whatever the tick)
+function botTick(dispatcher, state, g, race, at) {
+  if (!race.bots || at < race.t0) return;
+  race.bots.forEach(function (B) {
+    var R = race.racers[B.u]; if (R.done || R.dq) return;
+    var p = GD.botAt(g, B.si, B.k, (at - race.t0) / 1000); R.prog = p.prog; R.lap = p.lap;
+    if (p.done) {
+      R.done = true; R.time = Math.round(p.T * 1000); race.order.push(B.u); R.place = race.order.length; if (!race.first) race.first = race.t0 + R.time;
+      gameSend(dispatcher, state, g, OP.GAME_EVENT, { k: 'finish', u: B.u, n: B.name, mode: 'race', time: R.time, laps: [], place: R.place, pb: false, best: 0, rank: 0, bot: 1 });
+    }
+  });
+}
 function raceFinish(nk, logger, dispatcher, state, P, R, ms) {
   var g = P.g, G = gameOf(state, g); ms = Math.round(ms);
+  if (R.mode === 'race' && G.race) botTick(dispatcher, state, g, G.race, R.t0 + ms);
   R.done = true; R.time = ms; if (R.mode === 'race' && G.race) { G.race.order.push(P.uid); R.place = G.race.order.length; if (!G.race.first) G.race.first = Date.now(); }
   var best = ms, rank = 0, bestLap = R.laps.length ? Math.round(Math.min.apply(null, R.laps)) : ms;
   try { var rec = nk.leaderboardRecordWrite(ARENA_BOARD[g], P.uid, P.name, ms, bestLap, { laps: R.laps.map(Math.round), mode: R.mode }); best = rec.score; rank = rec.rank || 0; }
   catch (e) { logger.warn('race board: %s', e.message || e); }
   gameSend(dispatcher, state, g, OP.GAME_EVENT, { k: 'finish', u: P.uid, n: P.name, mode: R.mode, time: ms, laps: R.laps.map(Math.round), place: R.place, pb: best === ms, best: best, rank: rank });
   sendBoard(nk, logger, dispatcher, state, g);
-  if (R.mode === 'race' && G.race && G.race.n >= 2) awardXp(nk, logger, dispatcher, state, P, RACE_XP[R.place - 1] || RACE_XP_FINISH, 'race');
+  if (R.mode === 'race' && G.race && (G.race.n >= 2 || G.race.bots)) { var xp = RACE_XP[R.place - 1] || RACE_XP_FINISH; awardXp(nk, logger, dispatcher, state, P, G.race.n >= 2 ? xp : Math.round(xp / 2), 'race'); } // half against bots alone
   if (R.mode === 'tt') P.run = null;
   finishCheck(nk, logger, dispatcher, state, g); gameDirty(state, g);
 }
-function progressOf(S, R) { var n = S.gates.length; return S.closed ? R.lap * n + (R.gate === 0 ? (R.started ? n : 0) : R.gate) : R.gate; } // gates passed, laps included
+function progressOf(S, R) { if (R.bot) return R.prog || 0; var n = S.gates.length; return S.closed ? R.lap * n + (R.gate === 0 ? (R.started ? n : 0) : R.gate) : R.gate; } // gates passed, laps included
 function standings(state, race) { // [uid, name, lap, next gate, done, time, place, out, progress], leader first
   var S = GD.courseOf(race.g), rows = [];
   for (var u in race.racers) { var R = race.racers[u]; rows.push([u, R.name, R.lap, R.gate, R.done ? 1 : 0, R.time, R.place, R.dq || '', progressOf(S, R)]); }
@@ -943,8 +1007,10 @@ function standings(state, race) { // [uid, name, lap, next gate, done, time, pla
 }
 function finishCheck(nk, logger, dispatcher, state, g) { // the competition ends when everyone is done or out, or on the clock
   var G = gameOf(state, g), race = G.race; if (!race) return;
-  var now = Date.now(), live = 0;
-  for (var u in race.racers) { var R = race.racers[u]; if (!R.done && !R.dq) live++; }
+  var now = Date.now(), live = 0, people = 0;
+  botTick(dispatcher, state, g, race, now);
+  for (var u in race.racers) { var R = race.racers[u]; if (!R.done && !R.dq) { live++; if (!R.bot) people++; } }
+  if (race.bots && live && !people) { botTick(dispatcher, state, g, race, race.t0 + 36e5); live = 0; } // nobody left driving: the bots run out their plans
   if (live && !(race.first && now - race.first > RACE_DNF) && now - race.t0 < RACE_LIMIT) return;
   var rows = standings(state, race);
   for (var v in race.racers) { var Q2 = state.players[v]; if (Q2 && Q2.run && Q2.run.t0 === race.t0) { if (!Q2.run.done) Q2.run.dq = Q2.run.dq || 'dnf'; Q2.run = null; } }
@@ -954,15 +1020,24 @@ function finishCheck(nk, logger, dispatcher, state, g) { // the competition ends
 function raceTick(nk, logger, dispatcher, state, g, G, now) {
   G.q = G.q.filter(function (u) { var Q = state.players[u]; return Q && Q.g === g && !(Q.run && Q.run.mode === 'race'); });
   if (G.race) finishCheck(nk, logger, dispatcher, state, g);
-  if (!G.race && G.q.length >= 2) {
-    if (!G.cd) { G.cd = now + COMP_WAIT; G.dirty = true; }
+  if (!G.race && G.q.length >= 1) { // two or more: a race in 15 s. One alone: bots fill the grid in 8 s
+    var solo = G.q.length < 2;
+    if (!G.cd || (G.cb && !solo)) { G.cd = solo ? now + BOT_WAIT : G.cd ? Math.max(G.cd, now + COMP_WAIT / 3) : now + COMP_WAIT; G.cb = solo ? 1 : 0; G.dirty = true; } // (someone joining a bot countdown: a race of people, a little later)
     else if (now >= G.cd) { // lights out in 7 s: everyone in the queue onto the grid
       var t0 = now + RACE_GO, ids = G.q.splice(0, COMP_MAX), race = { g: g, t0: t0, racers: {}, order: [], n: ids.length, first: 0 };
       ids.forEach(function (u, i) { var Q = state.players[u]; Q.run = newRun('race', t0, g, i, Q.name); race.racers[u] = Q.run; placeTo(dispatcher, Q, g, Q.run.slot, { start: 'race', t0: t0 }); Q.tpFree = t0 + 1500; });
-      G.race = race; G.cd = 0; G.dirty = true;
-      gameSend(dispatcher, state, g, OP.GAME_EVENT, { k: 'race', t0: t0, ids: ids, n: names(state, ids) });
+      if (solo) { // bot racers, each a little slower than the plan's best (a clean lap beats them; a messy one doesn't)
+        var pool = GD.BOT_NAMES.slice(); race.bots = [];
+        for (var b = 0; b < BOT_FILL; b++) {
+          var nm = pool.splice(Math.floor(Math.random() * pool.length), 1)[0], si = ids.length + b, B = { u: 'bot' + b, name: nm, si: si, k: Math.round((0.83 + Math.random() * 0.14) * 1000) / 1000, c: Math.floor(Math.random() * 1000) };
+          var R2 = newRun('race', t0, g, si, nm); R2.bot = 1; R2.prog = 0; race.racers[B.u] = R2; race.bots.push(B);
+        }
+        race.bots.sort(function (a, c) { return c.k - a.k; }); // the fastest first: they cross in that order
+      }
+      G.race = race; G.cd = 0; G.cb = 0; G.dirty = true;
+      gameSend(dispatcher, state, g, OP.GAME_EVENT, { k: 'race', t0: t0, ids: ids, n: names(state, ids).concat(race.bots ? race.bots.map(function (B) { return B.name; }) : []) });
     }
-  } else if (G.cd && G.q.length < 2) { G.cd = 0; G.dirty = true; }
+  } else if (G.cd && !G.q.length) { G.cd = 0; G.cb = 0; G.dirty = true; }
   inWorld(state, g).forEach(function (Q) { if (Q.run && Q.run.mode === 'tt' && now - Q.run.t0 > RACE_LIMIT) { Q.run = null; G.dirty = true; } });
 }
 

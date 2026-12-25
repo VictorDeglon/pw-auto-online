@@ -82,7 +82,8 @@ function placeCar(id, at, speed, fresh, look) {
   let v = p.inCar;
   if (fresh || !v || v.dead || look) {
     if (v) dropCar(); else if (ST.crew) { ST.crew.remove(); ST.crew = null; }
-    const L = look || {}; v = new ctx.Vehicle(L.type || 'sports', x, z, rot, L.tint ?? crewTint(), L.model);
+    const L = look || {}, own = !look && ST.origCar && !ST.origCar.removed && ctx.cloneCar; // your own car as it came in (a role's car in Hide & Seek)
+    v = own ? ctx.cloneCar(ST.origCar, x, z, rot) : new ctx.Vehicle(L.type || 'sports', x, z, rot, L.tint ?? crewTint(), L.model);
     v.mine = true; v.keep = true; v.crew = true; ST.crew = v;
     p.inCar = v; v.driver = 'player'; v.mode = 'free'; v.parked = false; p.rig.g.visible = false; ctx.cam.dist = 9;
     ctx.bus && ctx.bus.emit('car:enter', { vehicle: v, stolen: false });
@@ -125,7 +126,7 @@ function arrive(d) {
   let W = worlds[g];
   if (!W) { try { W = worlds[g] = MAKERS[g](api(g)); } catch (e) { console.error('[games] building', g, e); GAMENET.leave(); ST.phase = 'out'; HUD.fade(false); ctx.notify('That world failed to load.', 'red', 4000); return; } }
   W.group.visible = true;
-  // your own car waits out of the way until you come back; you drive the crew's
+  // your own car waits out of the way until you come back; you drive a copy of it in there (cloneCar: its upgrades, look and damage)
   if (p.inCar && p.inCar !== ST.crew) { const v = p.inCar; ST.origCar = v; v.driver = null; v.keep = true; v.parked = true; v.vel.set(0, 0); v.pos.set(DEFS.X0 + 2000, 0, 0); v.m.g.position.copy(v.pos); p.inCar = null; }
   if (ctx.player.ride) ctx.player.ride = null;
   ST.phase = 'in'; ST.g = g; cloak();

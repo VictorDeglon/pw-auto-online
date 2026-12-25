@@ -1,7 +1,7 @@
 // Car physics: a four-wheel model of each car from what the real one is (tools/sketchfab/roster.mjs: mass, power,
 // torque, layout, top speed, gears) and where the model's own wheels are. What it uses (written up in the project doc):
-//  - Tyres: a normalised Pacejka "magic formula" curve, F = mu Fz sin(C atan(B s)), C 1.45 and B 1.86 so the peak
-//    is at s = 1 and a sliding tyre keeps ~76% of it; s is the combined slip, slip ratio over its peak (~0.1) and slip
+//  - Tyres: a normalised Pacejka "magic formula" curve, F = mu Fz sin(C atan(B s)), C 1.35 and B 2.32 so the peak
+//    is at s = 1 and a sliding tyre keeps ~85% of it (a slide is caught, not a skate); s is the combined slip, slip ratio over its peak (~0.1) and slip
 //    angle over its peak (~7 deg) taken together, so braking or spinning up eats cornering grip (the friction circle)
 //  - Load: the weight on each wheel from the static split (by layout) plus the transfer from braking, accelerating
 //    and cornering (m a h / wheelbase, m a h / track, roll stiffness front 64%, as road cars are set up to understeer), through a short lag for the springs;
@@ -22,10 +22,15 @@
 // Units: metres, seconds, kilograms, newtons, radians. Car frame: f forward (sin yaw, cos yaw), s to the left
 // (cos yaw, -sin yaw); a positive yaw rate turns f toward s, a positive steer turns left.
 
-const G = 9.81, RHO = 1.2, H_MAX = 1 / 120, C_SHAPE = 1.45, B_SHAPE = 1.86, CB = C_SHAPE * B_SHAPE;
+const G = 9.81, RHO = 1.2, H_MAX = 1 / 120, C_SHAPE = 1.35, B_SHAPE = 2.32, CB = C_SHAPE * B_SHAPE;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const shape = s => Math.sin(C_SHAPE * Math.atan(B_SHAPE * s));
 const RPM = 60 / (2 * Math.PI);
+// Top speeds: the real car's up to TOP_K (143 mph), and past that less than half of what's left: these are two-lane roads
+// with traffic, not a runway (a 246 mph hypercar does about 189). VCAP: the most any car does, whatever is bolted to it
+const TOP_K = 64;
+export const VCAP = 92;
+export const topOf = t => t > TOP_K ? TOP_K + (t - TOP_K) * 0.45 : t;
 
 // static weight on the front axle, by layout; how the drive splits front:rear
 const FRONT = { FF: 0.62, FR: 0.53, F4: 0.56, MR: 0.42, M4: 0.43, RR: 0.39, R4: 0.40, EF: 0.57, ER: 0.48, E4: 0.50 };
@@ -37,7 +42,7 @@ const CDA = { sports: 0.62, sedan: 0.68, police: 0.72, suv: 0.98, pickup: 1.12, 
 export function makePhys(ph, type, m) {
   const kind = type === 'police' ? 'sedan' : type;
   const D = ph || DEFAULTS[kind] || DEFAULTS.sedan;
-  const lay = D.lay || 'FR', ev = lay[0] === 'E', mass = D.m, kw = D.kw, top = D.top || 50;
+  const lay = D.lay || 'FR', ev = lay[0] === 'E', mass = D.m, kw = D.kw, top = topOf(D.top || 50);
   const W = m.W || 1.85, L = m.L || 4.6, H = m.H || 1.45, R = clamp(m.wr || 0.33, 0.26, 0.5);
   // the wheels where the model has them, else where a car of this length would
   let zf = L * 0.31, zr = -L * 0.29, tf = W * 0.84, tr = W * 0.84;
@@ -124,6 +129,16 @@ export function physState(v, P) {
 // a long frame (a hitch, a page in the background) doesn't throw away its wheel speeds and gear
 let TICK = 0;
 export function frame() { TICK++; }
+// After a hit (a wall, another car, a hard landing) the body's velocity has jumped and the wheels haven't: left alone they'd
+// spin on at the old speed with no side grip, and the car would skate. So they take up the road's new speed at once, the
+// aids start fresh, and for a moment (S.calm, ~1 s) the crumpled car digs in: the slide and the spin die down fast
+export function settleHit(v, hard = 1) {
+  const S = v.pw; if (!S || !S.P) return;
+  const P = S.P, fx = Math.sin(v.rotY), fz = Math.cos(v.rotY), vf = v.vel.x * fx + v.vel.y * fz, w = vf / P.R;
+  for (let i = 0; i < 4; i++) { S.w[i] = w; S.abs[i] = 1; S.kap[i] = 0; }
+  S.tc = 1; S.shift = 0; S.ax *= 0.3; S.ay *= 0.3; S.calm = Math.max(S.calm || 0, clamp(hard, 0.3, 1));
+  if (!P.ev && S.gear > 0) { let g = 1; for (let i = 0; i < P.gears.length; i++) { g = i + 1; if (Math.abs(w) * P.gears[i] * RPM < P.red * 0.7) break; } S.gear = g; }
+}
 const _F = [0, 0], _W = { x: 0, y: 0 }, _w0 = [0, 0, 0, 0];
 // One frame of driving. inp: { thr -1..1 (S brakes, then reverses), steer -1..1 (+ left), brake (a held stop),
 // hand (handbrake), dt }. env: { mu (surface x weather x tyres), crr, power (x damage, x upgrades), grip, vmax (a
@@ -208,7 +223,7 @@ function step(v, P, S, inp, env, h) {
   // when the tail is stepping out (yawing past what the steering asks, or the car sliding sideways past ~6 degrees)
   // take power off too, as real systems do: full throttle and full lock is then a fast corner, not a spin
   let escL = 0, escR = 0;
-  if (env.aids && P.aids && !inp.hand && Math.abs(vf) > 5) {
+  if (env.aids && P.aids && !inp.hand && Math.abs(vf) > 3) {
     const rRef = vf * Math.tan(S.d) / (P.wb + 0.0025 * vf * vf), rMax = muS * G / Math.max(Math.abs(vf), 1);
     const want = clamp(rRef, -rMax, rMax), err = S.r - want;
     if (Math.abs(err) > 0.12) { const k = clamp((Math.abs(err) - 0.12) * 2.5, 0, 1) * P.Tbf * 0.8; if (err > 0) escR = k; else escL = k; } // turning left too fast: brake the right front
@@ -260,6 +275,9 @@ function step(v, P, S, inp, env, h) {
   // ---- drag, slope
   const dr = 0.5 * RHO * P.CdA * sp; FX -= dr * vx; FZw -= dr * vz;
   const gl = m * G * env.slope; FX += gl * fx; FZw += gl * fz;
+  if (S.calm > 0) { // just been hit: digging in sideways (up to ~0.5 g on top of the tyres), the spin dying down
+    const c = S.calm, a = -clamp(vs * 4, -5 * env.mu, 5 * env.mu) * c; FX += m * a * sx; FZw += m * a * sz; S.r *= Math.exp(-h * 2.5 * c); S.calm = Math.max(0, c - h * 0.9);
+  }
   // ---- integrate: the centre of mass and the yaw
   const ax = FX / m, az = FZw / m;
   v.vel.x += ax * h; v.vel.y += az * h; S.r += MZ / P.Izz * h;

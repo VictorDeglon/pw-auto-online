@@ -11,6 +11,7 @@ import { canvasTex, concreteTex, instanced, baseBox, rectPoly, wallPoly, createS
 import { buildTunnels, flatGround, gridGround, groundMat, horizon, fence, arrival } from './base.js';
 import { createCrowd, standSeats, CHEER } from './crowd.js';
 import { HUD, lapTime } from './hud.js';
+import { steerTo } from '../drive.js';
 
 const BAR_OFF = 4.5; // barrier distance outside the asphalt edge
 
@@ -123,6 +124,50 @@ export function createRace(api) {
   }
 
   ctx.scene.add(group);
+  // ---- bot racers: the server plans each one's pace (DEFS.botAt) and times it by that plan; here each is a real car
+  // that chases its planned spot along the course, on a lane of its own, so you can race it, draft it and bump it
+  const bots = new Map(), STP = S.step; let botT0 = 0, botEnd = 0;
+  function along(j, lat) { // the course at sample j (unwrapped: laps included; fractional), lat metres to the right
+    let i = j; if (S.closed) i = ((i % n) + n) % n;
+    if (!S.closed && i < 0) { const t = Tn(0), d = i * STP; return [S.s[0] + t[0] * d - t[1] * lat, S.s[1] + t[1] * d + t[0] * lat, t]; }
+    if (!S.closed && i > n - 1) { const t = Tn(n - 1), d = (i - n + 1) * STP; return [S.s[n * 2 - 2] + t[0] * d - t[1] * lat, S.s[n * 2 - 1] + t[1] * d + t[0] * lat, t]; }
+    const k = Math.floor(i), k2 = S.closed ? (k + 1) % n : Math.min(n - 1, k + 1), f = i - k, t = Tn(k);
+    return [S.s[k * 2] + (S.s[k2 * 2] - S.s[k * 2]) * f - t[1] * lat, S.s[k * 2 + 1] + (S.s[k2 * 2 + 1] - S.s[k * 2 + 1]) * f + t[0] * lat, t];
+  }
+  function laneOf(B, j) { const d = j * STP, w = Math.min(1, Math.max(0, (d + 20) / 400)); return B.lat0 * (1 - w) + hw * 0.32 * Math.sin(d / 260 + B.si * 1.9) * w; }
+  function botCar(B, j, speed) { // a bot's car at sample j of its run, moving at speed
+    const [x, z, t] = along(j, laneOf(B, j)), v = new ctx.Vehicle('sports', o[0] + x, o[1] + z, Math.atan2(t[0], t[1]), ctx.CAR_TINTS[B.c % ctx.CAR_TINTS.length]);
+    v.keep = true; v.driver = 'bot'; v.bot = B; v.bi = j; v.mode = 'free'; v.vel.set(t[0] * speed, t[1] * speed); v.ai = botDrive; ctx.settleCar(v);
+    B.v = v; B.stuck = 0; return v;
+  }
+  function botDrive(v, dt) {
+    const B = v.bot, e = (api.now() - botT0) / 1000, p = DEFS.botAt(id, B.si, B.k, e), x = v.pos.x - o[0], z = v.pos.z - o[1];
+    let bi = v.bi, best = 1e18; // where the car is along the course: the nearest sample a little behind to well ahead
+    for (let j = Math.floor(v.bi) - 2; j <= Math.floor(v.bi) + 12; j++) { const [cx, cz] = along(j, 0), dd = (cx - x) ** 2 + (cz - z) ** 2; if (dd < best) { best = dd; bi = j; } }
+    v.bi = bi;
+    const sp = v.vel.length(), gap = p.d - bi * STP, ahead = Math.max(10, sp * 0.55 + 6) / STP, [tx, tz] = along(bi + ahead, laneOf(B, bi + ahead));
+    if (e < 0) { steerTo(v, o[0] + tx, o[1] + tz, dt, { stop: true }); return; }
+    let vt = p.v + Math.max(-10, Math.min(18, gap * 0.5));
+    if (p.done) vt = S.closed ? Math.min(vt, 20) : Math.max(0, Math.min(vt, (n - 1 - bi) * STP * 0.25 + 3));
+    steerTo(v, o[0] + tx, o[1] + tz, dt, { maxSpeed: vt, lat: DEFS.BOT.lat + 1 });
+    B.stuck = sp < 2 && !p.done ? B.stuck + dt : 0;
+    if (Math.abs(gap) > 140 || B.stuck > 4 || Math.sqrt(best) > hw + 25) B.reset = true; // knocked out of it: back to its spot
+  }
+  function botsStart(r) {
+    botsClear(); botT0 = r.t0; botEnd = 0;
+    for (const [u, name, si, k, c] of r.b) { const B = { u, name, si, k, c, lat0: (si % 2 ? -1 : 1) * hw * 0.42 }; bots.set(u, B); botCar(B, -DEFS.botTable(id, si).back / STP, 0); }
+  }
+  function botsClear() { for (const B of bots.values()) if (B.v && !B.v.removed && B.v !== ctx.player.inCar) B.v.remove(); bots.clear(); botT0 = 0; }
+  function botsUpdate(dt) {
+    if (!bots.size) return;
+    if (botEnd && (botEnd -= dt) <= 0) { botsClear(); return; }
+    const e = (api.now() - botT0) / 1000;
+    for (const B of bots.values()) {
+      const v = B.v; if (v && !v.removed && !v.dead && v.driver === 'bot' && !B.reset) continue;
+      if (v && !v.removed && v !== ctx.player.inCar && (v.dead || B.reset)) v.remove(); // a wreck, or a car off its line
+      B.reset = false; const p = DEFS.botAt(id, B.si, B.k, e); botCar(B, p.d / STP, p.done ? 0 : p.v);
+    }
+  }
   // ---- the race, as this game sees it
   let st = null, rows = null, run = null, t = 0, lastBeep = 0, finishedT = 0;
   const me = () => api.myId();
@@ -140,7 +185,7 @@ export function createRace(api) {
     }
     const cd = st && st.cd ? Math.max(0, st.cd - now) : 0, waiting = st && st.q ? st.q.length : 0, racing = st && st.race;
     HUD.bar(A.name, S.laps ? `${S.laps} laps · ${(S.len / 1000).toFixed(1)} km a lap` : `${(S.len / 1000).toFixed(1)} km point to point`, cd ? HUD.esc(Math.ceil(cd / 1000) + 's') : '', cd ? 'warn' : '',
-      racing ? `Race on: <b>${racing.n.length}</b> cars` : inQ ? `In the queue (${waiting})${cd ? ': lining up soon' : ': waiting for another driver'}` : waiting ? `<b>${waiting}</b> waiting to race: <b>C</b> to join` : 'Nobody racing yet');
+      racing ? `Race on: <b>${racing.n.length}</b> cars` : inQ ? `In the queue (${waiting})${st.cb ? ': nobody else yet, so bots fill the grid' : cd ? ': lining up soon' : ': waiting for another driver'}` : waiting ? `<b>${waiting}</b> waiting to race: <b>C</b> to join` : 'Nobody racing yet');
     if (racing) HUD.side('Positions', racing.n.map((r, i) => ({ n: `${i + 1}. ${r[1]}`, v: r[4] ? lapTime(r[5]) : r[7] ? 'out' : '', out: !!r[7] })));
     else HUD.side('Fastest times', (rows || []).slice(0, 8).map(r => ({ n: `${r.rank}. ${r.name}`, v: lapTime(r.score), me: r.name === api.myName() })));
   }
@@ -153,8 +198,8 @@ export function createRace(api) {
     spawn: () => arrival(A),
     onRoad,
     enter() { run = null; hints(); hud(); },
-    leave() { run = null; arch.visible = false; CHEER.stop(); if (st && st.q && st.q.includes(me())) api.act('quit'); },
-    onState(s) { st = s; if (run && run.mode === 'race' && !(s.race)) { /* the room closed the race: results come as an event */ } hud(); hints(); },
+    leave() { run = null; arch.visible = false; CHEER.stop(); botsClear(); if (st && st.q && st.q.includes(me())) api.act('quit'); },
+    onState(s) { st = s; if (s.race && s.race.b && s.race.t0 !== botT0) botsStart(s.race); if (!s.race && bots.size && !botEnd) botEnd = 20; if (run && run.mode === 'race' && !(s.race)) { /* the room closed the race: results come as an event */ } hud(); hints(); },
     onBoard(r) { board(r); hud(); },
     onPlace(e) {
       const at = [e.x - o[0], e.z - o[1], e.rot];
@@ -192,7 +237,7 @@ export function createRace(api) {
     },
     respawn() { if (run && !run.done) api.act('reset'); else api.placeCar(this.start, 0, true); },
     update(dt) {
-      t += dt; crowd.update(dt); HUD.update(dt);
+      t += dt; crowd.update(dt); HUD.update(dt); botsUpdate(dt);
       const now = api.now();
       if (run && !run.done) {
         const left = run.t0 - now;

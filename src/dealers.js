@@ -108,8 +108,8 @@ export function createDealers(H) {
     if (sfL) return sfL; const cars = H.sfCars ? H.sfCars() : []; if (!cars.length) return [];
     return (sfL = cars.map(e => {
       const b = H.CAR[e.t]; if (!b || !e.v) return null;
-      const mph = Math.round(e.v * MPH_PER_V), base = H.carBase(e.t, 'sf-' + e.id);
-      return { sf: e.id, type: e.t, model: 'sf-' + e.id, name: e.g || e.n, trim: '', tier: e.tier | 0, mph, base: { vmax: base.vmax, acc: base.acc, turn: b.turn, u: 2 },
+      const base = H.carBase(e.t, 'sf-' + e.id), mph = Math.round(base.vmax * MPH_PER_V); // what it does here (src/carphys.js topOf)
+      return { sf: e.id, type: e.t, model: 'sf-' + e.id, name: e.g || e.n, trim: '', tier: e.tier | 0, mph, base: { vmax: base.vmax, acc: base.acc, turn: b.turn, u: 3 },
         price: Math.round(TIER_PRICE[e.tier | 0] * Math.min(3, Math.max(0.5, (e.v / 58) ** 1.6)) / 500) * 500,
         blurb: `${TIER[e.tier | 0]} ${e.t === 'suv' ? 'SUV' : e.t}, ${mph} mph flat out. Model by ${e.a}.` };
     }).filter(Boolean));

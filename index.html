@@ -5415,14 +5415,14 @@ function buildCar(type, tint, model, wealth) {
 const SF_WARMED = new Set(); // Sketchfab models whose cars' programs exist
 const vehicles = [];
 // a car's stock numbers: a Sketchfab car's own, from what the real one is (src/carphys.js: its top speed, and its average
-// pull from 0 to 100 km/h in m/s²), else its kind's (CAR). u: 2 marks these units (saves from before 0.15 kept arcade ones)
+// pull from 0 to 100 km/h in m/s²), else its kind's (CAR). u: 3 marks these units (saves from before 0.15 kept arcade ones; u 2 kept top speeds from before topOf)
 const _carBase = new Map(), _carPhys = new Map();
 function carBase(type, model) {
   const b = CAR[type], id = model && model.startsWith('sf-') ? SF.resolve(model.slice(3)) : null, e = id && SF.byId(id);
-  if (!b || b.proc || !e || !e.ph) return b && { ...b, u: 2 };
+  if (!b || b.proc || !e || !e.ph) return b && { ...b, u: 3 };
   let c = _carBase.get(id + type); if (c) return c;
   const P = CARPHYS.makePhys(e.ph, e.t, { L: e.L, W: e.W, H: e.H, wr: e.r });
-  c = { ...b, vmax: P.top, acc: P.acc0 / 3.6, u: 2 }; _carBase.set(id + type, c); return c;
+  c = { ...b, vmax: P.top, acc: P.acc0 / 3.6, u: 3 }; _carBase.set(id + type, c); return c;
 }
 // how this body drives (src/carphys.js), from the real car and where the model's own wheels are; once per model
 function carPhys(v) {
@@ -5557,12 +5557,16 @@ function settleCar(v, dt) { // without dt: snap to the ground (spawns, rail traf
       if (v.driver === 'player') { shake = Math.max(shake, Math.min(1, impact / 16)); bus.emit('car:crash', { a: v, b: null, impact }); }
     }
     const spin = Math.abs(v.pitchV) + Math.abs(v.rollV);
-    if (clean || (Math.abs(up) > 0.55 && impact < 13 && spin < 3.5) || v.bounces >= 5) {
+    const wheels = up > 0.82 && spin < 4 && !v.flipped; // came down on its wheels, whichever way it points: it stays on them
+    if (clean || wheels || (Math.abs(up) > 0.55 && impact < 13 && spin < 3.5) || v.bounces >= 5) {
       // settles: upright or on its roof
       v.air = false; v.vy = 0; v.pitchV = v.rollV = 0; v.flipped = up < 0;
       if (Math.abs(v.pitch) > Math.PI / 2) { v.rotY = wrapA(v.rotY + Math.PI); v.pitch = wrapA(Math.PI - v.pitch); v.roll = wrapA(v.roll + Math.PI); }
       if (clean) landClean(v, hs);
-      else v.vel.multiplyScalar(v.flipped ? 0.5 : 0.8); // a messy landing: the car keeps its sideways momentum, so the tyres break loose and it skids out
+      else { // a messy landing takes speed off, most of it the sideways part, and the tyres catch the rest
+        v.vel.multiplyScalar(v.flipped ? 0.5 : 0.85);
+        if (!v.flipped) { const sx = Math.cos(v.rotY), sz = -Math.sin(v.rotY), vs = (v.vel.x * sx + v.vel.y * sz) * 0.55; v.vel.x -= vs * sx; v.vel.y -= vs * sz; CARPHYS.settleHit(v, 1); }
+      }
       if (v.flipped && v.driver === 'player' && !v.dead) notify('Upside down. Stop, then hold A or D to rock it back over.', 'red', 3500);
       else if (v.flipped && v.driver && !v.dead) damageCar(v, 999, v.lastHitBy); // AI drivers don't flip cars back: it's a wreck
       return;
@@ -5588,7 +5592,7 @@ function settleCar(v, dt) { // without dt: snap to the ground (spawns, rail traf
     v.air = true; v.airT = 0; v.bounces = 0; v.vy = vyNow - CARG * dt; v.pos.y = g.y + v.vy * dt;
     // keep the rotation the slope was giving the car, plus a little body roll from sliding sideways
     const vs = v.vel.x * v.fz - v.vel.y * v.fx;
-    v.pitchV = clamp((v.pr || 0) * 0.6, -1.1, 1.1) + 0.12; v.rollV = clamp((v.rr || 0) * 0.6, -1.1, 1.1) - clamp(vs * 0.03, -1.5, 1.5);
+    v.pitchV = clamp((v.pr || 0) * 0.6, -1.1, 1.1) + 0.12; v.rollV = clamp((v.rr || 0) * 0.6, -1.1, 1.1) - clamp(vs * 0.01, -0.4, 0.4);
     return;
   }
   const flipR = v.flipped ? Math.PI : 0, nr = wrapA(g.r + flipR);
@@ -5626,7 +5630,7 @@ function drivePhysics(v, throttle, steerIn, brake, hand, dt) {
   E.mu = (road ? 1 : 0.65) * (1 - 0.3 * weather.wet) * (v.gripMul || 1) * Math.sqrt(v.tireMul || 1) * (hp < 0.4 ? 0.8 + hp * 0.5 : 1); // gripMul: tyres shredded by a spike strip
   E.crr = road ? 1 : 4; E.grip = Math.sqrt((s.turn || 1) / (b.turn || s.turn || 1));
   E.power = clamp((s.acc || 1) / (b.acc || s.acc || 1), 0.2, 3) * dmg * (v.nitroOn ? 1.7 : 1); // engine and gearbox upgrades, skills, a deputy's tune; nitrous ~ +70%
-  E.gear = Math.min(1, (b.vmax || s.vmax) / (s.vmax || 1)); E.vmax = s.vmax; E.slope = Math.sin(v.pitch || 0); E.player = me; E.aids = true; E.brake = v.brakeMul || 1;
+  E.gear = Math.min(1, (b.vmax || s.vmax) / (s.vmax || 1)); E.vmax = Math.min(s.vmax, CARPHYS.VCAP); E.slope = Math.sin(v.pitch || 0); E.player = me; E.aids = true; E.brake = v.brakeMul || 1;
   I.thr = throttle; I.steer = steerIn; I.brake = !!brake; I.hand = !!hand; I.dt = dt;
   CARPHYS.drive(v, v.ph, I, E);
   const sk = CARPHYS.skidOf(v); v.skid = weather.wet > 0.5 ? 0 : sk[0]; v.skidK = sk[1]; // the tyres sliding, for the marks, smoke and screech (wheelFx; sent with the car)
@@ -5714,7 +5718,7 @@ function carHitWorld(v) {
     if (h) {
       const dx = p.x - c[k * 2], dz = p.z - c[k * 2 + 1]; v.pos.x += dx; v.pos.z += dz;
       const vn = v.vel.x * h.x + v.vel.y * h.z;
-      if (vn < 0) { v.vel.x -= 1.15 * vn * h.x; v.vel.y -= 1.15 * vn * h.z; if (-vn > (worst || 0)) { worst = -vn; _wn.x = h.x; _wn.z = h.z; _wn.px = c[k * 2] - h.x * r; _wn.pz = c[k * 2 + 1] - h.z * r; } } // crumples, barely bounces
+      if (vn < 0) { v.vel.x -= 1.15 * vn * h.x; v.vel.y -= 1.15 * vn * h.z; { const tx = -h.z, tz = h.x, vt = v.vel.x * tx + v.vel.y * tz, f = Math.sign(vt) * Math.min(Math.abs(vt), -vn * 0.4); v.vel.x -= f * tx; v.vel.y -= f * tz; } /* scraping along it takes speed off too */ if (-vn > (worst || 0)) { worst = -vn; _wn.x = h.x; _wn.z = h.z; _wn.px = c[k * 2] - h.x * r; _wn.pz = c[k * 2 + 1] - h.z * r; } } // crumples, barely bounces
     }
   }
   if (worst > 4) {
@@ -5727,7 +5731,7 @@ function carHitWorld(v) {
     { const fd = hx * v.fx + hz * v.fz; if (Math.abs(fd) > 0.5) { const e = fd < 0 ? 1 : -1; dentCar(v, v.pos.x + v.fx * v.spec.L * 0.36 * e, v.pos.y + v.spec.H * 0.85, v.pos.z + v.fz * v.spec.L * 0.36 * e, 0, -1, 0, Math.min(0.3, (worst - 4) * 0.025), 1.2); } } // hood / trunk buckles
     if (worst > 10) shards(v, Math.min(8, worst * 0.4));
     if (worst > 30) launchCar(v, Math.min(1.6, (worst - 30) * 0.08), (worst - 30) * 0.03 * Math.sign(v.speed || 1), 0); // only a huge hit lifts the rear, a little
-    { const rx = _wn.px - v.pos.x, rz = _wn.pz - v.pos.z, I = (v.spec.L * v.spec.L + v.spec.W * v.spec.W) / 12; v.spinV = clamp((v.spinV || 0) + (hx * rz - hz * rx) * worst * 0.9 / I * 0.35, -3, 3); } // a glancing hit turns the car
+    { const rx = _wn.px - v.pos.x, rz = _wn.pz - v.pos.z, I = (v.spec.L * v.spec.L + v.spec.W * v.spec.W) / 12; v.spinV = clamp((v.spinV || 0) + (hx * rz - hz * rx) * worst * 0.9 / I * 0.12, -1.2, 1.2); CARPHYS.settleHit(v, worst / 14); } // a glancing hit turns the car a little; then the tyres have it
   }
 }
 // ---- fences and walls a car can drive through: polys with brk = { kind: 'wood' | 'block', str (m/s it takes),
@@ -7808,9 +7812,22 @@ scene.add(TUNE.light); // the underglow's one real light, on the car you drive (
 let GARAGE = null, garageOpen = false;
 function garageList() { return save.garage || (save.garage = []); }
 function ownedEntry(id) { return garageList().find(e => e.id === id); }
-function applyMods(v, e) { TUNE.applyPerf(v, e.base && e.base.u === 2 ? e.base : carBase(v.type, v.m.model), e.mods || {}); TUNE.applyLook(v, e); } // e.base: a dealer car's own numbers (in the old arcade units before 0.15: those give way to the car's own)
+function applyMods(v, e) { TUNE.applyPerf(v, e.base && e.base.u === 3 ? e.base : carBase(v.type, v.m.model), e.mods || {}); TUNE.applyLook(v, e); } // e.base: a dealer car's own numbers (in the old arcade units before 0.15: those give way to the car's own)
 const applyLook = (t, look) => TUNE.applyLook(t, look); // other players' cars (src/online/remote.js)
 
+// A copy of a car, the same in every way that counts (body, paint, look, upgrades and the skills on it, its damage): in
+// the crew's worlds you drive your own car (src/games/games.js), and a wreck in there gives you it back as it came in
+function cloneCar(v, x, z, rot) {
+  const e = v.ownedId && ownedEntry(v.ownedId); let c;
+  if (e) { c = spawnOwned(e, x, z, rot); c.ownedId = null; c.cloneOf = e.id; } // (not the saved car itself: what happens in there stays in there)
+  else {
+    c = new Vehicle(v.type, x, z, rot, v.tint, v.m && v.m.model);
+    for (const k of ['vmax', 'acc', 'turn']) if (v.spec[k] !== undefined) c.spec[k] = v.spec[k];
+    for (const k of ['brakeMul', 'tireMul', 'armorMul', 'turbo', 'hopLv', 'rocket']) if (v[k] !== undefined) c[k] = v[k];
+    if (v.partsKey) applyLook(c, TUNE.lookOf(v.partsKey));
+  }
+  c.health = v.dead ? 100 : Math.max(30, v.health ?? 100); settleCar(c); return c;
+}
 function spawnOwned(e, x, z, rot) {
   ownedModel(e);
   const v = new Vehicle(e.type, x, z, rot, e.tint, e.model); v.mine = true; v.keep = true; v.ownedId = e.id; settleCar(v); applyMods(v, e);
@@ -7822,7 +7839,7 @@ function spawnOwned(e, x, z, rot) {
 function ownedModel(e) {
   if (!e || CAR[e.type] && CAR[e.type].proc) return;
   const seed = [...String(e.id)].reduce((a, c) => a * 31 + c.charCodeAt(0) | 0, 7), m = carModel(e.model, seed) || carModel(CAR[e.type] ? CAR[e.type].model[0] : 'q-sedan', seed);
-  if (m && m !== e.model) { e.was = e.was || e.model; e.model = m; if (e.base && e.base.u !== 2) delete e.base; e.trim = ''; persist(); }
+  if (m && m !== e.model) { e.was = e.was || e.model; e.model = m; if (e.base && e.base.u !== 3) delete e.base; e.trim = ''; persist(); }
 }
 function liveOwned(id) { return vehicles.find(v => v.ownedId === id && !v.removed); }
 function storeCar(v) { // drive in, press E: claim / repair
@@ -8862,9 +8879,13 @@ function carPose(v, fsp, dt) {
   else { const r = dt > 0 ? wrapA(v.rotY - (v._pr ?? v.rotY)) / dt : 0; ax = dt > 0 ? (fsp - (v._pv ?? fsp)) / dt : 0; ay = fsp * r; }
   v._pv = fsp; v._pr = v.rotY;
   if (v.air || v.flipped || v.dead) ax = ay = 0;
-  const k = 1 - Math.exp(-dt * (live ? 12 : 5)); v._lx = (v._lx || 0) + (clamp(ax, -11, 11) - (v._lx || 0)) * k; v._ly = (v._ly || 0) + (clamp(ay, -11, 11) - (v._ly || 0)) * k;
-  const soft = v.type === 'sports' ? 0.6 : v.type === 'suv' || v.type === 'van' || v.type === 'pickup' || v.type === 'bus' ? 1.3 : 1; // degrees of roll a g: ~2.5 on a sports car, ~5.5 on an SUV
-  v.m.body.rotation.x = -v._lx * 0.0042 * soft; v.m.body.rotation.z = v._ly * 0.0075 * soft;
+  // the body on its springs: it leans out of a corner, dives under the brakes and squats off the line, overshoots a
+  // touch and settles. Only the body moves: the wheels stay on the road, so leaning never tips a car over
+  const h = Math.min(dt, 0.05), tall = v.type === 'suv' || v.type === 'van' || v.type === 'pickup' || v.type === 'bus', soft = v.type === 'sports' ? 0.6 : tall ? 1.25 : 1; // degrees of roll a g: ~3.5 on a sports car, ~6 on a sedan, ~7.5 on an SUV
+  const w = tall ? 8 : v.type === 'sports' ? 13 : 10, z = live ? 0.9 * w : 1.6 * w; // stiffness and damping: a tall soft one wallows
+  v._vx = (v._vx || 0) + ((clamp(ax, -11, 11) - (v._lx || 0)) * w * w - (v._vx || 0) * z) * h; v._lx = clamp((v._lx || 0) + v._vx * h, -14, 14);
+  v._vy = (v._vy || 0) + ((clamp(ay, -11, 11) - (v._ly || 0)) * w * w - (v._vy || 0) * z) * h; v._ly = clamp((v._ly || 0) + v._vy * h, -14, 14);
+  v.m.body.rotation.x = clamp(-v._lx * 0.0056 * soft, -0.075, 0.075); v.m.body.rotation.z = clamp(v._ly * 0.0105 * soft, -0.13, 0.13);
 }
 // another player's car: on this screen it is where their game says it is and doesn't move, so my car takes its share
 // of the bounce, by weight and speed (their state), and their game does the same for their car. Damage: each side its own.
@@ -8888,8 +8909,9 @@ function collideRemoteCars(v) {
     if (rv >= 0) continue;
     const m1 = carMass(v), m2 = clamp(W * L * H * 120, 700, 16000), j = -(1 + 0.22) * rv / (1 / m1 + 1 / m2), imp = -rv;
     v.vel.x -= j / m1 * nx; v.vel.y -= j / m1 * nz;
-    { const rx = px - v.pos.x, rz = pz - v.pos.z, I = m1 * (v.spec.L * v.spec.L + v.spec.W * v.spec.W) / 12; v.spinV = clamp((v.spinV || 0) + (-j * nx * rz + j * nz * rx) / I * 1.4, -3.5, 3.5); }
+    { const rx = px - v.pos.x, rz = pz - v.pos.z, I = m1 * (v.spec.L * v.spec.L + v.spec.W * v.spec.W) / 12; v.spinV = clamp((v.spinV || 0) + (-j * nx * rz + j * nz * rx) / I * 0.6, -1.5, 1.5); }
     if (imp > 3) {
+      CARPHYS.settleHit(v, imp / 14);
       if (imp > 7) carCrashed(v, imp);
       bus.emit('car:crash', { a: v, b: null, impact: imp });
       damageCar(v, imp * 1.6 * clamp(2 * m2 / (m1 + m2), 0.4, 1.6), null);
@@ -8920,9 +8942,10 @@ function collideCars(v) {
         v.vel.x -= j / m1 * nx; v.vel.y -= j / m1 * nz; o.vel.x += j / m2 * nx; o.vel.y += j / m2 * nz;
         const imp = -rv;
         // an off-centre hit spins a car (yaw) instead of throwing it: angular impulse = r x J over the body's inertia
-        const spinBy = (car, m, jx, jz) => { const rx = px - car.pos.x, rz = pz - car.pos.z, I = m * (car.spec.L * car.spec.L + car.spec.W * car.spec.W) / 12; car.spinV = clamp((car.spinV || 0) + (jx * rz - jz * rx) / I * 1.4, -3.5, 3.5); };
+        const spinBy = (car, m, jx, jz) => { const rx = px - car.pos.x, rz = pz - car.pos.z, I = m * (car.spec.L * car.spec.L + car.spec.W * car.spec.W) / 12; car.spinV = clamp((car.spinV || 0) + (jx * rz - jz * rx) / I * 0.6, -1.5, 1.5); };
         if (imp > 2) { spinBy(v, m1, -j * nx, -j * nz); spinBy(o, m2, j * nx, j * nz); }
         if (imp > 3) {
+          CARPHYS.settleHit(v, imp / 14 * Math.min(1, m2 / m1)); CARPHYS.settleHit(o, imp / 14 * Math.min(1, m1 / m2)); // the wheels take up the new speed, and the slide dies down
           if (imp > 7) { carCrashed(v, imp); carCrashed(o, imp); }
           if (v.driver === 'player' || o.driver === 'player') bus.emit('car:crash', { a: v, b: o, impact: imp });
           const share = 2 * m1 / (m1 + m2); // the lighter car takes more of it
@@ -8938,7 +8961,7 @@ function collideCars(v) {
           if (imp > 24) { // only a violent side hit from something heavier lifts a car, a tall light one most, and not far
             const side = nx * o.fz - nz * o.fx, fwd = nx * o.fx + nz * o.fz, heavier = clamp(m1 / m2, 0.3, 3), tall = clamp(o.spec.H / o.spec.W, 0.6, 1.4);
             const k = (imp - 24) * 0.1 * heavier, lift = Math.min(2.4, k * Math.abs(side));
-            if (lift > 0.5) launchCar(o, lift, fwd * Math.min(0.8, k * 0.2), -Math.sign(side) * Math.min(2.4, k * tall));
+            if (lift > 0.5) launchCar(o, lift, fwd * Math.min(0.8, k * 0.2), -Math.sign(side) * Math.min(1.3, k * 0.6 * tall));
           }
           sfx.crash(volAt(v.pos.x, v.pos.z) * Math.min(1, imp / 12)); sparks(px, v.pos.y + 0.7, pz);
           if (v.driver === 'player') {
@@ -10047,7 +10070,7 @@ let ROOF_TEX_P = null; // the roof photos' download, started with the others (lo
     const h = Math.sin(id * 12.9898) * 43758.5453, tot = list.reduce((a, e) => a + 0.08 + (e.fw ?? 1), 0); let r = (h - Math.floor(h)) * tot;
     for (const e of list) { r -= 0.08 + (e.fw ?? 1); if (r <= 0) return 'sf-' + e.id; } return 'sf-' + list[list.length - 1].id; } });
   if (/[?&]dbg\b/.test(location.search)) { window.__ctx = ctx; window.__sfp = sfPlacer; window.__club = () => CLUB; } // for poking at the game from the console while testing
-  Object.assign(ctx, { applyLook, lookOf: k => TUNE.lookOf(k), garageAt, garageSite, boatModel, CAR_TINTS,
+  Object.assign(ctx, { applyLook, cloneCar, lookOf: k => TUNE.lookOf(k), garageAt, garageSite, boatModel, CAR_TINTS,
     THREE, scene, camera, renderer, D, ZONE, KX, KZ, LAT0, LON0, edges, nodeEdges, NX, lightNodes, lightState, SPEED_T, CAR,
     heightAt, los, rayBuildings, collideCircle, addPoly, nearestEdge, edgePos, laneSample, laneOff, walkOff, agentFromNearest, advance, endNode,
     findPath, nearestNode, randomEdgeNear, sidewalkNear, streetAt, areaAt, POIS, LANDMARKS,
@@ -10280,7 +10303,7 @@ function netState() {
   return { x: p.x, y: p.y, z: p.z, r: v ? v.rotY : player.rotY, spd: _spd, hp: player.health, w: player.weapon > 0 ? WEAPONS[player.weapon].id : '',
     md: onFoot ? player.mode || null : null, sf: onFoot ? R.strafe || 0 : 0, ev: onFoot && R.onceN ? { k: R.onceK, n: R.onceN, o: R.onceO } : null,
     aim: !!(player.weapon > 0 && (player.aiming || mouseDown)), dead: player.dead ? (player.deadKind === 'busted' ? 2 : 1) : 0, shots: player.shots || 0,
-    car: v ? { type: v.type, tint: v.tint, model: v.m.model, p: v.pitch || 0, rl: v.roll || 0, dead: !!v.dead, pt: v.partsKey || '', st: v.steer || 0, sk: v.skid || 0, k: v.skidK || 0, f: v.speed || 0 } : null, ride: player.ride ? player.ride.id : null,
+    car: v ? { type: v.type, tint: v.tint, model: v.m.model, dim: [v.spec.L / 2, v.spec.W / 2, v.spec.H / 2], p: v.pitch || 0, rl: v.roll || 0, dead: !!v.dead, pt: v.partsKey || '', st: v.steer || 0, sk: v.skid || 0, k: v.skidK || 0, f: v.speed || 0 } : null, ride: player.ride ? player.ride.id : null,
     air: JET.on && JET.m ? { k: 'fighter', q: JET.m.quaternion.toArray() } : FLY.craft ? { k: FLY.craft.type === 'boat' ? 'boat:' + FLY.craft.kind : FLY.craft.kind, q: FLY.craft.g.quaternion.toArray() }
       : player.inPlane && currentPlane() ? { k: { prop: 'trainer', jet: 'bizjet', fighter: 'fighter' }[currentPlane().type] || 'cessna', q: currentPlane().model.quaternion.toArray() } : null };
 }

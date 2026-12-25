@@ -8,10 +8,11 @@
 //   T.applyPerf(v, base, mods)    T.applyLook(target, look)  (target: a Vehicle or { m, spec })
 //   T.lookKey(look) / T.lookOf(key)   what other players need to draw it    T.glow(car, night)   once a frame
 //   catalogs: T.MODS T.COLORS T.FINISHES T.TRIMS T.GLASS T.HEADLIGHTS T.NEONS T.RIM_COLORS T.RIM_STYLES T.LIVERIES T.PARTS
+import { VCAP } from './carphys.js';
 export function createCarMods(THREE) {
   // ---------------------------------------------------------------- catalogs (indices are saved: only ever append)
   const MODS = {
-    engine: { name: 'Engine', max: 5, cost: [300, 600, 1000, 1600, 2500], desc: '+8% top speed, +10% acceleration a level' },
+    engine: { name: 'Engine', max: 5, cost: [300, 600, 1000, 1600, 2500], desc: '+10% acceleration, +3% top speed a level' },
     gearbox: { name: 'Gearbox', max: 3, cost: [400, 800, 1400], desc: '+12% acceleration a level' },
     brakes: { name: 'Brakes', max: 3, cost: [250, 500, 900], desc: '+25% stopping power a level' },
     suspension: { name: 'Suspension', max: 3, cost: [300, 650, 1100], desc: 'sharper steering, more grip in corners' },
@@ -51,7 +52,7 @@ export function createCarMods(THREE) {
   // better car gains more from the same level)
   function applyPerf(v, base, m = {}) {
     const lv = k => Math.min(m[k] || 0, MODS[k].max), s = v.spec;
-    s.vmax = base.vmax * (1 + 0.08 * lv('engine')) * (1 + 0.02 * lv('weight'));
+    s.vmax = Math.min(VCAP, base.vmax * (1 + 0.03 * lv('engine')) * (1 + 0.01 * lv('weight'))); // (the pull is where the money goes: the top speed stays a road car's)
     s.acc = base.acc * (1 + 0.1 * lv('engine')) * (1 + 0.12 * lv('gearbox')) * (1 + 0.05 * lv('weight'));
     s.turn = base.turn * (1 + 0.08 * lv('suspension')) * (1 + 0.04 * lv('weight'));
     v.brakeMul = 1 + 0.25 * lv('brakes');

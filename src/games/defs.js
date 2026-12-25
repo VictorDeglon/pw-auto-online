@@ -153,9 +153,57 @@ var GAME_DEFS = (function () {
     if (A.ground === 'hills') return hills(lx, lz);
     return 0;
   }
+  // ---- bot racers (a driver alone in the race queue gets them after a short wait): where a bot is at e seconds after
+  // the green light, worked out the same way in the game (which drives a real car after that point) and on the server
+  // (which times them). The pace is the fastest the course allows: BOT.lat m/s^2 sideways in the corners, BOT.acc to
+  // speed up and BOT.brk to slow down, never over BOT.top, all times the bot's own skill k
+  var BOT = { lat: 8, acc: 3.2, brk: 7, top: 58 }, botCache = {};
+  var BOT_NAMES = ['Sidewinder', 'Tumbleweed', 'coyote88', 'IronHorse', 'RedRockRun', 'Dust Devil', 'Sagebrush', 'Outlaw77', 'Vaquero', 'Mojave', 'Chaparral', 'LonePine', 'Gila_Monster', 'Mesa Runner', 'Canyon Kid', 'Silverado'];
+  function botSpeeds(id) { // the fastest speed at each sample on a flying lap
+    var S = courseOf(id), n = S.n, V = [], i, pass;
+    for (i = 0; i < n; i++) {
+      var a = tangent(S, S.closed ? (i - 3 + n) % n : Math.max(0, i - 3), S.closed), b = tangent(S, S.closed ? (i + 3) % n : Math.min(n - 1, i + 3), S.closed);
+      var turn = Math.abs(Math.atan2(a[0] * b[1] - a[1] * b[0], a[0] * b[0] + a[1] * b[1])), kap = turn / (6 * STEP);
+      V.push(kap > 1e-5 ? Math.min(BOT.top, Math.sqrt(BOT.lat / kap)) : BOT.top);
+    }
+    for (pass = 0; pass < (S.closed ? 2 : 1); pass++) {
+      for (i = n - 2 + (S.closed ? 1 : 0); i >= 0; i--) { var nx = V[(i + 1) % n]; V[i] = Math.min(V[i], Math.sqrt(nx * nx + 2 * BOT.brk * STEP)); }
+      for (i = S.closed ? 0 : 1; i < n; i++) { var pv = V[(i - 1 + n) % n]; V[i] = Math.min(V[i], Math.sqrt(pv * pv + 2 * BOT.acc * STEP)); }
+    }
+    return V;
+  }
+  function botTable(id, si) { // times at each sample: the first lap from the grid slot, and a flying lap
+    var key = id + ':' + si; if (botCache[key]) return botCache[key];
+    var S = courseOf(id), n = S.n, V = botCache[id] || (botCache[id] = botSpeeds(id)), row = Math.floor(si / 2), back = 9 + row * 10 + (si % 2) * 5;
+    var t1 = [Math.sqrt(2 * back / BOT.acc)], tf = [0], i, m = S.closed ? n : n - 1;
+    for (i = 0; i < m; i++) {
+      var j = (i + 1) % n, d0 = i * STEP + back, va = Math.min(V[i], Math.sqrt(2 * BOT.acc * d0)), vb = Math.min(V[j], Math.sqrt(2 * BOT.acc * (d0 + STEP)));
+      t1.push(t1[i] + 2 * STEP / (va + vb)); tf.push(tf[i] + 2 * STEP / (V[i] + V[j]));
+    }
+    var laps = S.closed ? Math.max(1, S.laps) : 1, T = { back: back, t1: t1, tf: tf, m: m, V: V, total: t1[m] + (laps - 1) * tf[m], laps: laps };
+    botCache[key] = T; return T;
+  }
+  function find(t, e) { var lo = 0, hi = t.length - 1; while (hi - lo > 1) { var mid = (lo + hi) >> 1; if (t[mid] <= e) lo = mid; else hi = mid; } return lo; }
+  // {d: metres from the start line (laps included; negative behind it), i: sample (fractional), lap, v, prog: checkpoints
+  // passed (as the server counts them for a driver), done, T: finishing time in seconds}
+  function botAt(id, si, k, e) {
+    var S = courseOf(id), T = botTable(id, si), x = Math.max(0, e) * k, lap = 0, tab = T.t1, base = 0, out = { T: T.total / k, done: x >= T.total, lap: 0 };
+    if (out.done) x = T.total;
+    if (x < T.t1[0]) { var a = BOT.acc, tt = x; out.d = -T.back + 0.5 * a * tt * tt; out.v = a * tt * k; out.i = S.closed ? S.n + out.d / STEP : out.d / STEP; out.prog = 0; return out; }
+    if (x >= T.t1[T.m]) { lap = 1 + Math.floor((x - T.t1[T.m]) / T.tf[T.m]); if (lap >= T.laps) lap = T.laps - 1; base = T.t1[T.m] + (lap - 1) * T.tf[T.m]; tab = T.tf; if (lap === 0) { tab = T.t1; base = 0; } }
+    var y = x - base, j = Math.min(T.m - 1, find(tab, y)), f = Math.max(0, Math.min(1, (y - tab[j]) / ((tab[j + 1] - tab[j]) || 1)));
+    if (out.done) { j = T.m - 1; f = 1; }
+    var cap = function (q, v) { return tab === T.t1 ? Math.min(v, Math.sqrt(2 * BOT.acc * (q * STEP + T.back))) : v; }, vi = cap(j, T.V[j]), vj = cap(j + 1, T.V[(j + 1) % S.n]);
+    out.i = j + f; out.lap = lap; out.d = (lap * S.n + j + f) * STEP; out.v = (vi + (vj - vi) * f) * k;
+    var every = Math.round(GATE_EVERY / STEP), ng = S.gates.length, inLap = Math.min(ng, Math.floor((j + f) / every) + 1);
+    if (!S.closed) inLap = Math.min(ng - (out.done ? 0 : 1), Math.floor((j + f) / every) + 1);
+    out.prog = S.closed ? lap * ng + inLap : inLap;
+    return out;
+  }
   return { X0: X0, GAP: GAP, GARAGES: GARAGES, BAY_W: BAY_W, bayDoor: bayDoor, garageOf: garageOf, ARENAS: ARENAS, IDS: IDS, arenaAt: arenaAt,
     RAMP: RAMP, RAMP_LEN: RAMP_LEN, RAMP_H: RAMP_H, COURSES: COURSES, courseOf: courseOf, gridSlot: gridSlot, tangent: tangent,
-    HS: HS, hsStreet: hsStreet, hsSpots: hsSpots, TUN: TUN, tunnelFloor: tunnelFloor, groundLocal: groundLocal, hills: hills };
+    HS: HS, hsStreet: hsStreet, hsSpots: hsSpots, TUN: TUN, tunnelFloor: tunnelFloor, groundLocal: groundLocal, hills: hills,
+    BOT: BOT, BOT_NAMES: BOT_NAMES, botAt: botAt, botTable: botTable };
 })();
 // END SHARED
 export const DEFS = GAME_DEFS;
