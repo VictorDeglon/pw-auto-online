@@ -297,6 +297,28 @@ horizon line, not in leather, wood, badges or emoji.
   roll-up doors and dock seals behind. A warehouse is plain.
 - **Offices and civic buildings:** offices have ribbon windows, floor bands, a cornice and rooftop units. Civic buildings
   are low clay hips over deep eaves, or a school's flat roof over deep eaves along the walks; a hall has a steep gable.
+- **What each building is** (`data/bclass.json`, from OpenStreetMap's tags by `tools/world/coretags.py`): where the map
+  says what a building is, that wins over the guess from its shape, and so do its storeys and roof shape where mapped.
+  A house is a house at any size; apartments, townhouses, garages, sheds and carports are built as such; shops,
+  restaurants, banks and gas stations as shops; offices and clinics as offices; schools, fire stations and civic halls
+  as civic buildings; and churches, hotels, parking structures, canopies, industrial sheds, greenhouses, barns and gyms
+  each have their own build (below). A footprint the map says nothing about (most of Poway's) keeps the shape rules.
+- **Churches:** a steep gable over the nave, stucco or brick, and a square bell tower at the street end of the front
+  rising well past the ridge, capped with a low pyramid and a cross.
+- **Hotels:** two to four storeys of stucco with floor bands and a cornice behind a parapet, or under concrete tile hips
+  when low; a regular grid of windows, no balconies.
+- **Parking structures:** open decks, no windows: a concrete spandrel about a metre tall at every level (one every
+  3.1 m) with the dark open floor showing between, and a parapet round the top deck.
+- **Canopies and carports:** a roof on posts and no walls, that you drive and walk under: a gas station's canopy is a
+  deep white fascia about 5 m up on square columns; a carport or a school's walk cover a thin metal roof 2.6 to 3 m up
+  on slim posts.
+- **Industrial:** corrugated metal or tilt-up sheds behind a low parapet, roll-up doors and rooftop units.
+- **Greenhouses:** pale glass walls under a low glass gable in a white frame. **Barns:** board-and-batten in barn red,
+  brown or white under a metal gable. **Gyms and sports halls:** tall tilt-up walls under a low metal roof.
+- **Business signs** (`src/world/bizsigns.js`): every business that isn't a storefront in a centre (those have their
+  own, `src/world/shops.js`) wears its name: channel letters or a lit cabinet over its door, on its street front, in a
+  face chosen by trade (as storefronts are). The names are made up and sound local (an invented place word with the
+  trade: "Sagebrush Kitchen", "Blue Oak Savings", "Ashby & Vance Dental"), never a real business's name, mark or colours.
 - **Cladding** (`src/world/wallarr.js`): walls are clad by the local look and the type, from one texture array of real
   materials: smooth, sand-finish, lace and aged stucco, smooth plaster, lap siding, board-and-batten, shiplap, red, tan
   and painted brick, painted and split-face block, tilt-up and smooth concrete, corrugated metal. Tracts are stucco;

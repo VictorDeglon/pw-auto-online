@@ -17,9 +17,30 @@
 //   wallFrames, awnings, bands, cornice, chimney, raisedFront: detail geometry for index.html's genBuilding
 
 export const TYPE = { house: 'house', garage: 'garage', shed: 'shed', row: 'row', apartment: 'apartment', shop: 'shop', strip: 'strip',
-  bigbox: 'bigbox', warehouse: 'warehouse', office: 'office', civic: 'civic', hall: 'hall' };
+  bigbox: 'bigbox', warehouse: 'warehouse', office: 'office', civic: 'civic', hall: 'hall',
+  church: 'church', hotel: 'hotel', deck: 'deck', canopy: 'canopy', greenhouse: 'greenhouse', barn: 'barn' }; // (the last six only where the map says so: data/bclass.json)
 // the facade shader's styles (src/world/surfaces.js): 0 house, 1 shop, 2 big box, 3 office, 4 shed, 5 apartment, 6 garage, 7 row
-const FAC = { house: 0, garage: 6, shed: 4, row: 7, apartment: 5, shop: 1, strip: 1, bigbox: 2, warehouse: 2, office: 3, civic: 3, hall: 5 };
+const FAC = { house: 0, garage: 6, shed: 4, row: 7, apartment: 5, shop: 1, strip: 1, bigbox: 2, warehouse: 2, office: 3, civic: 3, hall: 5,
+  church: 5, hotel: 5, deck: 4, canopy: 4, greenhouse: 3, barn: 4 };
+// what a business is called on its sign (src/world/bizsigns.js): made up, never a real business's name
+const PLACE = ['Sagebrush', 'Blue Oak', 'Iron Mesa', 'Red Tail', 'Chaparral', 'Mesquite', 'Dry Creek', 'Lone Oak', 'Coyote Hill', 'Granite Hill', 'Sundown',
+  'Silver Sage', 'Quail Run', 'Buckskin', 'Wagon Wheel', 'Sycamore', 'Juniper', 'Old Mill', 'Stagecoach', 'Copper Canyon', 'High Meadow', 'Cottonwood',
+  'Bluebird', 'Toyon', 'Manzanita', 'Black Oak', 'Hawk Ridge', 'Saddleback', 'Rimrock', 'Windmill', 'Larkspur', 'Golden Poppy', 'Palisade', 'Trailhead'];
+const SURNAME = ['Ashby', 'Vance', 'Marlowe', 'Kettering', 'Ortega', 'Lindqvist', 'Brandt', 'Whitlock', 'Ferraro', 'Nakamura', 'Castellanos', 'Holloway',
+  'Pruitt', 'Galloway', 'Sorensen', 'Delgado', 'Okafor', 'Reyes', 'Hartwell', 'Quinlan'];
+const TRADE = {
+  food: ['Kitchen', 'Grill', 'Cantina', 'Café', 'Diner', 'Bistro', 'Taqueria', 'Smokehouse', 'Noodle House', 'Pizzeria'], bank: ['Savings', 'Credit Union', 'Bank', 'Trust'],
+  fuel: ['Fuel', 'Gas & Go', 'Service', 'Petroleum'], shop: ['Supply', 'Hardware', 'Outfitters', 'Goods', 'Feed & Tack', 'Tire & Auto', 'Furniture', 'Cyclery', 'Florist', 'Market', 'Appliance'],
+  office: ['Dental', 'Insurance', 'Realty', 'Law Group', 'Medical Group', 'Tax Service', 'Chiropractic', 'Engineering', 'Accounting', 'Orthodontics'],
+  church: ['Community Church', 'Fellowship', 'Chapel', 'Baptist Church', 'Lutheran Church', 'Presbyterian Church', 'Church of the Valley'],
+  school: ['Elementary', 'Middle School', 'Academy', 'Preschool', 'Learning Center'], hotel: ['Inn', 'Lodge', 'Suites', 'Motor Inn'],
+  clinic: ['Medical Center', 'Urgent Care', 'Clinic'], civic: ['Community Center', 'Library', 'Senior Center'],
+  works: ['Manufacturing', 'Fabrication', 'Logistics', 'Machine Works', 'Supply Co.', 'Industries'], gym: ['Athletic Club', 'Fitness', 'Sports Center'],
+};
+function bizName(r, trade) { const T = TRADE[trade] || TRADE.shop, t = T[Math.floor(r() * T.length)], pl = PLACE[Math.floor(r() * PLACE.length)];
+  if (trade === 'office' && r() < 0.6) { const a = SURNAME[Math.floor(r() * SURNAME.length)], b = SURNAME[Math.floor(r() * SURNAME.length)]; return (a === b || r() < 0.5 ? a : a + ' & ' + b) + ' ' + t; }
+  if (trade === 'civic' && t === 'Library') return pl + ' Branch Library';
+  return pl + ' ' + t; }
 
 export function hashXZ(x, z, salt = 0) {
   let h = Math.imul(Math.round(x * 10) | 0, 73856093) ^ Math.imul(Math.round(z * 10) | 0, 19349663) ^ Math.imul(salt + 1, 83492791);
@@ -183,6 +204,8 @@ const SKIN_TYPE = {
   civic: () => [['stucco_sand', 45], ['plaster_smooth', 30], ['cmu_split_face', 25]],
   hall: () => [['stucco_lace', 40], ['stucco', 30], ['brick', 30]],
   shed: () => [['siding_weathered', 40], ['metal_wall', 30], ['siding_board_batten', 30]],
+  church: () => [['stucco_lace', 35], ['stucco', 30], ['brick', 20], ['brick_tan', 15]], hotel: () => [['stucco_sand', 40], ['stucco_fine', 30], ['plaster_smooth', 30]],
+  deck: () => [['concrete_smooth', 1]], canopy: () => [['concrete_smooth', 1]], greenhouse: () => [['concrete_smooth', 1]], barn: () => [['siding_board_batten', 65], ['metal_wall', 35]],
   apartment: (w, hs) => hs === 'spanish' ? SKINS.spanish : [['stucco_sand', 40], ['stucco', 30], ['siding_lap', 15], ['stucco_fine', 15]],
   row: (w, hs) => hs === 'spanish' ? SKINS.spanish : [['stucco_sand', 40], ['stucco', 30], ['siding_lap', 15], ['stucco_fine', 15]],
 };
@@ -226,7 +249,7 @@ export function planBuilding(S, o) {
   const r = rnd(o.x, o.z, 17), h = o.h, A = S.A, zone = o.zone || 'suburb', C = o.ctx || {}, st = o.street;
   const AR = ARCH_REGION[o.region] || {}, AZ = ARCH_ZONE[zone] || ARCH_ZONE.suburb;
   const wings = S.fill > 0.9 && S.reflex === 0 ? 1 : S.fill > 0.62 ? 2 : 3; // a rough count of the rectangles it is made of
-  const arterial = !!(st && st.t >= 1 && st.t <= 2 && st.d < S.L / 2 + 30), sparse = C.near !== undefined && C.near <= 3, poi = C.poi;
+  const arterial = !!(st && st.t >= 1 && st.t <= 2 && st.d < S.L / 2 + 30), sparse = C.near !== undefined && C.near <= 3; let poi = C.poi;
   // what the map calls it, corrected by what's round it: an untagged footprint (most of Poway's come from Microsoft's
   // building outlines and say nothing) by a parking lot on a main road is a shop, not a house; one on school grounds is
   // a school; a mapped shop, restaurant or bank inside it says what it is
@@ -257,6 +280,29 @@ export function planBuilding(S, o) {
     else if (!C.school && A >= 140 && A <= 1600 && S.aspect >= 1.5 && S.aspect <= 3.4 && S.fill > 0.82 && h > 5.5) type = TYPE.hall;
     else type = TYPE.civic;
   }
+  // what the map says it is (data/bclass.json, from OSM's tags) wins over the shape's guess; a footprint it says nothing
+  // about keeps the guess
+  const CL = o.cls && o.cls !== '.' ? o.cls : null; let sub = null;
+  if (CL) { const T0 = type, low = h <= 3.6;
+    if (CL === 'h') { kind = 0; type = A < 22 ? TYPE.shed : low && A < 110 && S.aspect >= 1.6 ? TYPE.garage : TYPE.house; }
+    else if (CL === 'a') { kind = 0; type = A > 260 && S.aspect > 2.8 && h < 12 ? TYPE.row : TYPE.apartment; }
+    else if (CL === 't') { kind = 0; type = TYPE.row; }
+    else if (CL === 'g') type = TYPE.garage;
+    else if (CL === 's') type = TYPE.shed;
+    else if (CL === 'c' || CL === 'v') type = TYPE.canopy;
+    else if ('rmdbu'.includes(CL)) { kind = 1; if (T0 !== TYPE.shop && T0 !== TYPE.strip && T0 !== TYPE.bigbox) type = A >= 4500 ? TYPE.bigbox : S.aspect >= 2.0 && S.W >= 9 && S.W <= 30 && A >= 220 ? TYPE.strip : TYPE.shop;
+      if (!poi) poi = CL === 'd' ? 'restaurant' : CL === 'b' ? 'bank' : CL === 'u' ? 'fuel' : poi; }
+    else if (CL === 'o' || CL === 'p') { kind = 1; type = A >= 9000 && h < 9 ? TYPE.warehouse : TYPE.office; if (CL === 'p') sub = 'clinic'; }
+    else if (CL === 'w') type = TYPE.warehouse;
+    else if (CL === 'i') { type = TYPE.warehouse; sub = 'industrial'; }
+    else if (CL === 'k') { kind = 2; type = TYPE.church; }
+    else if ('efl'.includes(CL)) { kind = 2; type = TYPE.civic; sub = CL === 'e' ? 'school' : CL === 'f' ? 'fire' : 'civic'; }
+    else if (CL === 'n') type = TYPE.hotel;
+    else if (CL === 'q') type = TYPE.deck;
+    else if (CL === 'x') type = A < 15 ? TYPE.shed : TYPE.greenhouse;
+    else if (CL === 'y') type = A < 40 ? TYPE.shed : TYPE.barn;
+    else if (CL === 'z') { type = A > 2500 ? TYPE.warehouse : TYPE.hall; sub = 'gym'; }
+  }
   // storeys
   if (type === TYPE.house) floors = h > 6.4 ? 2 : 1;
   else if (type === TYPE.row) floors = h >= 9 ? 3 : 2;
@@ -264,6 +310,10 @@ export function planBuilding(S, o) {
   else if (type === TYPE.office) { storey = 3.8; floors = Math.max(2, Math.min(7, Math.round(h / 3.8))); }
   else if (type === TYPE.shop || type === TYPE.strip) floors = h > 7.8 ? 2 : 1;
   else if (type === TYPE.civic) { storey = 4; floors = h > 8.4 ? 2 : 1; }
+  else if (type === TYPE.hotel) { floors = Math.max(2, Math.min(6, Math.round((h - 0.6) / 3.0))); storey = 3.0; }
+  else if (type === TYPE.deck) { storey = 3.1; floors = Math.max(2, Math.min(8, Math.round(h / 3.1))); }
+  const lev = o.lev > 0 ? o.lev : 0; // the map's building:levels, where it gives them (no more than the height holds)
+  if (lev && type !== TYPE.canopy && type !== TYPE.shed && type !== TYPE.garage) floors = Math.max(1, Math.min(lev, Math.max(1, Math.round(h / 2.7)), type === TYPE.house ? 2 : 12));
   // the local look: the neighbourhood's, else the zone's; big lots out of town lean Spanish and ranch
   let hs = pickW(r, AR.house || AZ.house);
   if (type === TYPE.house && A > 280 && (hs === 'tract' || hs === 'ranch') && (sparse || r() < 0.35)) hs = 'estate';
@@ -295,17 +345,36 @@ export function planBuilding(S, o) {
     form = A > 60 ? 'gable' : 'shed'; mat = zone === 'rural' || A > 60 ? 'metal' : 'shingle'; pitch = form === 'shed' ? 0.16 + r() * 0.1 : 0.3; over = 0.2; gables = 'all';
   } else if (type === TYPE.hall) {
     form = 'gable'; mat = pickW(r, [['clay', 40], ['shingle', 35], ['tile', 25]]); pitch = 0.62 + r() * 0.4; over = 0.4; gables = 'all';
+    if (sub === 'gym') { mat = 'metal'; pitch = 0.16 + r() * 0.06; over = 0.3; } // a gym: tall walls under a low metal roof
+  } else if (type === TYPE.church) { // a steep gable over the nave (its bell tower: genBuilding)
+    form = 'gable'; mat = pickW(r, [['shingle', 40], ['tile', 30], ['clay', 30]]); pitch = 0.7 + r() * 0.35; over = 0.5; gables = 'all';
+  } else if (type === TYPE.hotel) {
+    const tall = floors >= 3 || A > 2500; form = tall ? 'flat' : 'hip'; mat = tall ? 'gravel' : pickW(r, [['tile', 60], ['clay', 40]]); pitch = tall ? 0 : 0.32 + r() * 0.06; over = 0.5; parapet = tall ? 0.9 : 0; gables = 'none';
+  } else if (type === TYPE.greenhouse) { form = 'gable'; mat = 'metal'; pitch = 0.36; over = 0.08; gables = 'all';
+  } else if (type === TYPE.barn) { form = 'gable'; mat = 'metal'; pitch = 0.45 + r() * 0.2; over = 0.45; gables = 'all';
+  } else if (type === TYPE.canopy) { form = 'flat'; mat = 'membrane'; // a roof on posts (genBuilding)
+  } else if (type === TYPE.deck) { form = 'flat'; mat = 'gravel'; parapet = 1.05; // a parking structure's top deck
   } else if (type === TYPE.civic) {
-    const school = C.school || poi === 'school';
+    const school = C.school || poi === 'school' || sub === 'school';
     if (!school && A < 2600 && S.fill > 0.7 && r() < (AR.civicClay ?? (CIVIC.has(poi) ? 0.75 : 0.45))) { form = 'hip'; mat = 'clay'; pitch = 0.3 + r() * 0.06; over = 0.9; gables = 'none'; } // Spanish civic: low clay hips over deep eaves
     else { form = 'flat'; mat = 'membrane'; eave = school || r() < 0.4 ? 1.6 + r() * 0.8 : 0; parapet = eave ? 0 : 0.9; } // a school's deep eaves over the walks, or a parapet
   } else { // commercial
     form = 'flat'; mat = type === TYPE.office || type === TYPE.bigbox || type === TYPE.warehouse ? 'gravel' : 'membrane';
-    parapet = type === TYPE.bigbox ? 1.5 : type === TYPE.warehouse ? 1.1 : type === TYPE.office ? 1.0 : 0.9;
+    parapet = type === TYPE.bigbox ? 1.5 : type === TYPE.warehouse ? (sub === 'industrial' ? 0.6 : 1.1) : type === TYPE.office ? 1.0 : 0.9;
     const padHip = poi === 'bank' ? 0.8 : poi === 'fast_food' || poi === 'fuel' ? 0.1 : zone === 'downtown' ? 0.1 : 0.3;
     if (type === TYPE.shop && A < 900 && S.fill > 0.8 && r() < padHip) { form = 'hip'; mat = 'clay'; pitch = 0.32 + r() * 0.08; over = 0.7; parapet = 0; gables = 'none'; } // a pad with a tile hip roof
   }
   if (form !== 'flat' && S.ortho < 0.45 && !(form === 'hip' && S.convex > 0.95)) { form = 'flat'; parapet = type === TYPE.house ? 0 : 0.9; eave = type === TYPE.house ? 0.6 : 0; if (mat !== 'membrane') mat = 'membrane'; } // odd angles: no hip or gable fits, a flat roof does
+  // the map's roof:shape, where it gives one (and a hip or gable fits)
+  const RT = o.roofTag && o.roofTag !== '.' ? o.roofTag : null;
+  if (RT && type !== TYPE.canopy && type !== TYPE.deck && type !== TYPE.church) {
+    const want = RT === 'f' ? 'flat' : RT === 'g' ? 'gable' : RT === 'h' || RT === 'p' ? 'hip' : RT === 's' ? 'shed' : null;
+    if (want && want !== form && !(want !== 'flat' && S.ortho < 0.45)) {
+      if (want === 'flat') { form = 'flat'; mat = 'membrane'; pitch = 0; parapet = type === TYPE.house ? 0 : 0.9; eave = type === TYPE.house ? 0.6 : 0; gables = 'none'; }
+      else { if (form === 'flat') { mat = type === TYPE.house ? (m => m === 'membrane' ? 'tile' : m)(pickW(r, HS.mat)) : 'tile'; pitch = want === 'shed' ? 0.16 : 0.32; over = 0.45; parapet = 0; eave = 0; }
+        form = want; gables = want === 'gable' ? 'all' : 'none'; }
+    }
+  }
   // details
   const front = type === TYPE.shop || type === TYPE.strip;
   let awning = null, mansard = 0, raised = 0, cornice = false, bands = false, chimney = false, units = 0, kit = { dish: false, turbine: false };
@@ -326,10 +395,17 @@ export function planBuilding(S, o) {
   if (type === TYPE.house && form !== 'flat' && form !== 'shed') chimney = r() < (hs === 'estate' ? 0.8 : hs === 'ranch' || hs === 'spanish' ? 0.55 : hs === 'tract' ? 0.4 : 0.25);
   if (type === TYPE.row) chimney = r() < 0.25;
   if (form === 'flat' && !eave) units = type === TYPE.bigbox || type === TYPE.warehouse ? Math.min(18, Math.floor(A / 400)) : type === TYPE.house ? 0 : Math.min(10, Math.floor(A / 220) + 1);
+  if (type === TYPE.canopy || type === TYPE.deck || type === TYPE.greenhouse) units = 0;
+  if (type === TYPE.hotel) { bands = true; cornice = form === 'flat'; }
   if (type === TYPE.house || type === TYPE.row) { kit.dish = r() < (zone === 'rural' ? 0.35 : zone === 'working' ? 0.3 : 0.14); kit.turbine = form !== 'flat' && r() < (zone === 'working' ? 0.35 : 0.18); }
   // the walls: painted stucco on homes (in the local look's colours); rough stucco or brick on shops; tilt-up concrete
   // on big boxes and warehouses
-  const wall = type === TYPE.shop || type === TYPE.strip ? (r() < (zone === 'downtown' ? 0.35 : 0.12) ? 2 : 1) : type === TYPE.office ? 1 : type === TYPE.bigbox || type === TYPE.warehouse ? (r() < 0.75 ? 3 : 1) : type === TYPE.civic ? (r() < 0.4 ? 3 : 1) : 0;
+  const wall = type === TYPE.shop || type === TYPE.strip ? (r() < (zone === 'downtown' ? 0.35 : 0.12) ? 2 : 1) : type === TYPE.office ? 1 : type === TYPE.bigbox || type === TYPE.warehouse ? (r() < 0.75 ? 3 : 1) : type === TYPE.civic ? (r() < 0.4 ? 3 : 1)
+    : type === TYPE.church || type === TYPE.hotel || type === TYPE.greenhouse ? 1 : type === TYPE.deck || type === TYPE.canopy || type === TYPE.barn ? 3 : 0;
+  // the new builds' own colours: a parking structure's dark open floors (its spandrels are lighter), a canopy's white
+  // fascia, glass, barn red, a church's whites and creams (null: the palette's pick)
+  const rc2 = rnd(o.x, o.z, 43);
+  const wallHex = type === TYPE.deck ? 0x3a3b3d : type === TYPE.canopy ? 0xf0efea : type === TYPE.greenhouse ? 0xc4d6d2 : type === TYPE.barn ? pickW(rc2, [[0x8e2f25, 5], [0x6b4a32, 3], [0xe8e4da, 2]]) : type === TYPE.church ? pickW(rc2, [[0xece6d8, 4], [0xe2d6bf, 3], [0xd9cbb0, 2], [0xb98a6a, 1]]) : -1;
   // the cladding (a layer of the wall array, src/world/wallarr.js) and, on some street fronts, a wainscot of stone or brick
   // a big box: a warehouse club (corrugated metal over a block base, one entrance, two accent bands) or a supercenter
   // (EIFS over split-face block, two entrances on a long front, a tower over each), pilasters on the panel joints, an
@@ -339,14 +415,14 @@ export function planBuilding(S, o) {
   if (box) box.entries = type === TYPE.bigbox ? (S.L > 120 && !box.club ? 2 : 1) : 0;
   const BB = type === TYPE.bigbox && brand ? (BOX_BRANDS.find(([re]) => re.test(brand)) || [])[1] : null; // a known chain: its colours, its sign
   if (BB) { box.accent = BB.accent; if (BB.accent2) box.accent2 = BB.accent2; if (BB.entries) box.entries = BB.entries; box.brand = BB; }
-  const skin = box && box.club ? 'metal_corrugated' : box && type === TYPE.bigbox ? pickW(r, [['stucco_fine', 50], ['tiltup', 30], ['concrete_panel', 20]]) : pickW(r, SKIN_TYPE[type] ? SKIN_TYPE[type](wall, hs) : SKINS[hs]);
+  const skin = sub === 'industrial' && type === TYPE.warehouse ? pickW(r, [['metal_corrugated', 60], ['tiltup', 40]]) : sub === 'gym' && type === TYPE.warehouse ? 'tiltup' : box && box.club ? 'metal_corrugated' : box && type === TYPE.bigbox ? pickW(r, [['stucco_fine', 50], ['tiltup', 30], ['concrete_panel', 20]]) : pickW(r, SKIN_TYPE[type] ? SKIN_TYPE[type](wall, hs) : SKINS[hs]);
   const wr = r(), wp = WAINS[type === TYPE.house || type === TYPE.garage ? hs : type] || 0;
   const wains = box && (type === TYPE.bigbox || wr < 0.5) ? { h: box.club ? 1.6 : 1.2, skin: 'cmu_split_face' } : wr < wp ? { h: 0.55 + r() * 0.25, skin: pickW(r, hs === 'spanish' ? [['stone_river_rock', 1]] : [['stone_ledgestone', 70], ['stone_river_rock', 20], ['brick_tan', 10]]) } : null;
   // the trim the near kit fits round the openings and along the eaves (facadeKit, src/world/bldkit.js)
-  const homeLike = type === TYPE.house || type === TYPE.garage || type === TYPE.row || type === TYPE.apartment || type === TYPE.hall || type === TYPE.civic;
+  const homeLike = type === TYPE.house || type === TYPE.garage || type === TYPE.row || type === TYPE.apartment || type === TYPE.hall || type === TYPE.civic || type === TYPE.church || type === TYPE.hotel;
   let trim = null;
   if (homeLike) {
-    const lk = type === TYPE.house || type === TYPE.garage ? hs : type === TYPE.civic || type === TYPE.hall ? 'civic' : 'apt';
+    const lk = type === TYPE.house || type === TYPE.garage ? hs : type === TYPE.civic || type === TYPE.hall || type === TYPE.church ? 'civic' : 'apt';
     const TR = TRIMS[lk] || TRIMS.tract, pitched = form !== 'flat';
     const win = r() < TR.win[1] ? TR.win[0] : null, winC = pickW(r, win === 'metal' ? TRIM_METAL : win === 'wood' ? (lk === 'estate' ? TRIM_ESTATE : TRIM_WOOD) : TRIM_FOAM);
     trim = { win, winC, shutters: type === TYPE.house && win && r() < TR.shut ? pickW(r, lk === 'spanish' ? [[0x4a3a2c, 2], [0x2f4a35, 1]] : SHUTTERS) : null,
@@ -362,7 +438,14 @@ export function planBuilding(S, o) {
   const split = pitchedH && floors === 1 && wings >= 2 && A > 220 && h >= 3.6 && r() < (hs === 'estate' ? 0.7 : hs === 'tract' ? 0.25 : hs === 'spanish' ? 0.2 : 0.12);
   const solar = (pitchedH || (type === TYPE.row && form !== 'flat')) && r() < (zone === 'rich' ? 0.35 : zone === 'working' ? 0.12 : 0.28);
   const skylights = pitchedH && r() < (hs === 'estate' || hs === 'tract' ? 0.3 : 0.12), chimneys = chimney ? (A > 300 && r() < 0.5 ? 2 : 1) : 0;
+  // its sign (src/world/bizsigns.js): a business or an institution the map names as one; a big box has its chain's sign,
+  // a centre's storefronts theirs (src/world/shops.js), a house none
+  const trade = CL === 'd' || poi === 'restaurant' || poi === 'fast_food' || poi === 'cafe' ? 'food' : CL === 'b' || poi === 'bank' ? 'bank' : CL === 'u' || poi === 'fuel' ? 'fuel'
+    : CL === 'o' ? 'office' : CL === 'p' || poi === 'hospital' ? 'clinic' : CL === 'k' ? 'church' : CL === 'e' ? 'school' : CL === 'n' ? 'hotel' : CL === 'f' ? 'fire' : CL === 'l' ? 'civic'
+    : CL === 'z' ? 'gym' : CL === 'w' || CL === 'i' ? 'works' : CL === 'r' || CL === 'm' ? 'shop' : null;
+  const rs = rnd(o.x, o.z, 41), sign = trade && type !== TYPE.bigbox && type !== TYPE.canopy && type !== TYPE.deck && A >= 60 ? { trade, name: trade === 'fire' ? 'Fire Station ' + (1 + Math.floor(rs() * 40)) : bizName(rs, trade), r: rs() } : null;
   return {
+    cls: CL, sub, wallHex, tower: type === TYPE.church, sign,
     type, style: FAC[type], floors, storey, wings, wall, area: A, look: hs, walls: wall === 0 ? HS.walls : null, kind, poi, skin, wains, trim,
     split: split ? (s => ({ gable: gables !== 'none' || s < 0.3, deck: (gables !== 'none' || s < 0.3) && (s * 7.31) % 1 < (hs === 'estate' ? 0.65 : 0.3) }))(r()) : null, /* the wing is roofed like the rest of the house */ solar, skylights, chimneys, box,
     roof: { form, mat, pitch, over, parapet, eave, gables, col: o.roofCol >= 0 ? o.roofCol : -1 },
