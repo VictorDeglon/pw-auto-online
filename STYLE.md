@@ -361,6 +361,13 @@ horizon line, not in leather, wood, badges or emoji.
   stands on a graded strip of ground that runs from its edge back down (or up) to the land, so no edge of asphalt,
   shoulder or walk ever floats over the land or sinks into it. The strip stops short of other paving (another road's
   asphalt, walk or shoulder, a corner, a parking lot) and never lies over it; a house's drive and walks lie on it.
+- **Bridges** (`src/world/bridges.js`, `data/roadlevels.json`): roads are at the level the map gives them. An overpass
+  stands high enough for a truck under it (6.9 m over the road beneath, 3.6 m over a path), level across its span and
+  easing down to the land over at least 30 m at each end, where it meets the street carrying on and any side street
+  at the same height. Caltrans-style: a grey concrete box-girder deck 1.5 m deep with a plain fascia, a sloped type 60
+  barrier along each edge (one in the middle where two decks run side by side), bents of round columns under a cap
+  beam every 26 m or so (never on the asphalt beneath), and a seat-type abutment where it lands. A creek bridge is the
+  same, low over the water.
 - The aerial photo never shows on the ground (`src/nature/ground.js`): it only decides which ground lies where. Each
   ground is painted in its own colour, near and far: tan decomposed granite, golden thatch (olive where it's greener,
   straw in the sun), lawn, leaf litter and bark mulch, warm granite, beach sand. Past the first few metres, dark wild
