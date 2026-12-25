@@ -35,7 +35,7 @@ export function createPost(THREE, renderer, camera, level = 2, opts = {}) {
     tCol: { value: null }, tDep: { value: null }, uRes: { value: new THREE.Vector2() }, uTime: { value: 0 },
     uNear: { value: camera.near }, uFar: { value: camera.far }, uExp: { value: 1 }, uInk: { value: 1 }, uFx: { value: 1 }, uNight: { value: 0 }, uDusk: { value: 0 }, uDbg: { value: 0 },
     uSun: { value: new THREE.Vector3(0.5, 0.5, 0) }, uGrade: { value: 1 }, // sun on screen (uv, strength) for the light shafts; the colour grade's strength
-    uCloudSh: { value: new THREE.Vector4(0, 1, 0, 0) }, uCloudT: { value: 0 }, uCloudCov: { value: 0.75 }, // cloud shadows: sun direction + strength, wind time, cover threshold
+    uCloudSh: { value: new THREE.Vector4(0, 1, 0, 0) }, uCloudT: { value: 0 }, uCloudCov: { value: 0.75 }, tCsh: { value: null }, uCsC: { value: new THREE.Vector4(0, 0, 1, 0) }, // cloud shadows: sun direction + strength, wind time, cover threshold
   };
   const VS = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }';
   const mat = new THREE.ShaderMaterial({
@@ -306,12 +306,13 @@ function realistic(THREE, renderer, U, O, VS) {
   const CU = {
     tCol: U.tCol, uRes: U.uRes, uTime: U.uTime, uNight: U.uNight, uDusk: U.uDusk, tBloom: { value: null }, tExp: { value: null }, tAO: { value: null },
     uBloom: { value: 0.05 }, uBloomN: { value: 1 / MIPS }, uExpK: { value: 1 }, uAO: { value: 0 }, uDbg: { value: 0 }, uAA: { value: 0 },
-    uSun: U.uSun, uGrade: U.uGrade, tDepC: { value: null }, uIPV: { value: new THREE.Matrix4() }, uCloudSh: U.uCloudSh, uCloudT: U.uCloudT, uCloudCov: U.uCloudCov,
+    uSun: U.uSun, uGrade: U.uGrade, tDepC: { value: null }, uIPV: { value: new THREE.Matrix4() }, uCloudSh: U.uCloudSh, uCloudT: U.uCloudT, uCloudCov: U.uCloudCov, tCsh: U.tCsh, uCsC: U.uCsC,
     tVol: { value: null }, uVol: { value: new THREE.Vector4(0, 1, 0.1, 1000) }, // on, resolution x, y, ...: near and far in uVolZ
     tDof: { value: null }, uDof: { value: new THREE.Vector4(0, 0, 0, 0) }, uDofP: dofU.uP, // on, half-res size; near, far, focus, blur
     uVolZ: { value: new THREE.Vector2(0.1, 1000) },
   };
   const comp = sm(/* glsl */`
+    uniform sampler2D tCsh; uniform vec4 uCsC; // the shadows of the clouds with depth (src/clouds.js): centre x and z, width, on
     uniform sampler2D tCol, tBloom, tExp, tAO, tDepC, tVol, tDof; uniform vec4 uDof, uDofP; uniform vec2 uRes, uVolZ; uniform float uTime, uNight, uDusk, uBloom, uBloomN, uExpK, uAO, uDbg, uAA, uGrade, uCloudT, uCloudCov; uniform vec3 uSun; uniform vec4 uCloudSh, uVol; uniform mat4 uIPV;
     float lz(float d) { float z = d * 2. - 1.; return 2. * uVolZ.x * uVolZ.y / (uVolZ.y + uVolZ.x - z * (uVolZ.y - uVolZ.x)); }
     vec4 volAt(vec2 uv) { // the mist's low-resolution result brought up to this pixel: bilinear, but each of the 4 texels
@@ -369,9 +370,12 @@ function realistic(THREE, renderer, U, O, VS) {
         if (dz < .99995) {
           vec4 wp = uIPV * vec4(vUv * 2. - 1., dz * 2. - 1., 1.); wp /= wp.w;
           vec3 L = normalize(uCloudSh.xyz); float tc = (1400. - wp.y) / max(L.y, .12);
-          vec2 q = (wp.xz + L.xz * tc) * .00055 + vec2(uCloudT * .0034, uCloudT * .0014);
-          vec2 w = vec2(cF(q * .55 + 3.1), cF(q * .55 + 8.3)) - .5;
-          float sh = smoothstep(uCloudCov, uCloudCov + .2, cF(q + w * 1.1));
+          float sh;
+          if (uCsC.w > .5) { vec2 q = (wp.xz + L.xz * tc - uCsC.xy) / uCsC.z; sh = (1. - texture2D(tCsh, q + .5).r) * smoothstep(.5, .42, max(abs(q.x), abs(q.y))); }
+          else {
+            vec2 q = (wp.xz + L.xz * tc) * .00055 + vec2(uCloudT * .0034, uCloudT * .0014);
+            vec2 w = vec2(cF(q * .55 + 3.1), cF(q * .55 + 8.3)) - .5;
+            sh = smoothstep(uCloudCov, uCloudCov + .2, cF(q + w * 1.1)); }
           col *= 1. - .42 * sh * uCloudSh.w;
         }
       }

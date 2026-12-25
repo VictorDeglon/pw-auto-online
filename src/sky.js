@@ -19,6 +19,7 @@ export function createSky(THREE) {
     top: { value: new THREE.Color(0x4a8fd8) }, horizon: { value: new THREE.Color(0xbfd8ee) }, sunDir: { value: new THREE.Vector3(0, 1, 0) },
     sunCol: { value: new THREE.Color(0xfff0c0) }, cloud: { value: 0.1 }, time: { value: 0 }, night: { value: 0 }, flash: { value: 0 }, dusk: { value: 0 },
     moonDir: { value: new THREE.Vector3(0, -1, 0) }, moonLit: { value: 1 }, starAng: { value: 0 }, glow: { value: 1 }, rain: { value: 0 }, fog: { value: 0 },
+    tCloudA: { value: null }, tCloudB: { value: null }, uCloudO: { value: new THREE.Vector4() }, uCloudK: { value: new THREE.Vector2(0, 0) }, // the sky maps of src/clouds.js, when it's on
     env: { value: 0 }, // 1 while src/skyenv.js renders the sky into the environment map: no sun disc
   };
   const mesh = new THREE.Mesh(new THREE.SphereGeometry(50, 48, 24), new THREE.ShaderMaterial({
@@ -48,6 +49,7 @@ export function createSky(THREE) {
 
 const FRAG = /* glsl */`
 uniform vec3 top, horizon, sunDir, sunCol, moonDir; uniform float cloud, time, night, flash, dusk, moonLit, starAng, glow, rain, fog, env;
+uniform sampler2D tCloudA, tCloudB; uniform vec4 uCloudO; uniform vec2 uCloudK;
 varying vec3 vDir;
 float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float hash3(vec3 p){ p = fract(p * vec3(.1031, .1030, .0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
@@ -59,6 +61,12 @@ float fbm3(vec2 p){ float v = 0., a = .5; for (int i = 0; i < 3; i++) { v += a *
 float hg(float c, float g){ float g2 = g * g; return (1. - g2) / pow(1. + g2 - 2. * g * c, 1.5) * .0796; } // Henyey-Greenstein
 vec3 rotAxis(vec3 v, vec3 k, float a){ float c = cos(a), s = sin(a); return v * c + cross(k, v) * s + k * dot(k, v) * (1. - c); }
 
+// a map of the clouds (src/clouds.js), slid to where the wind and the viewer have gone since it was drawn
+vec4 cloudMap(sampler2D m, vec3 d, vec2 o){
+  float a = (1. - d.y * d.y) / 12742000., h = 1900., t = 2. * h / (d.y + sqrt(d.y * d.y + 4. * a * h)); // how far off the clouds are that way
+  vec3 p = d * t; p.xz += o; p.y = max(p.y, 0.); p /= abs(p.x) + p.y + abs(p.z);
+  return texture2D(m, vec2(p.x + p.z, p.x - p.z) * .5 + .5);
+}
 // cumulus density on the cloud plane: domain-warped fbm, thresholded by the weather's cover
 float cumulus(vec2 uv, float th){ // the warp itself drifts slowly, so the clouds billow and change shape as they go
   vec2 w = vec2(fbm3(uv * .55 + vec2(3.1, 7.7) + time * .006), fbm3(uv * .55 + vec2(8.3, 1.9) - time * .005)) - .5;
@@ -160,12 +168,15 @@ void main(){
     vec3 Ld = sy > -.05 ? sunDir : moonDir;
     float lightK = moonLit * mUp;
     vec3 lightCol = mix(vec3(1.), mix(vec3(1., .62, .3), vec3(1., .36, .28), 1. - g), dusk);
+    vec4 vc = vec4(0.); if (uCloudK.y > 0.) vc = mix(cloudMap(tCloudA, d, uCloudO.xy), cloudMap(tCloudB, d, uCloudO.zw), uCloudK.x) * uCloudK.y;
+    float cov = vc.a; vec3 cc = vec3(0.);
+    if (uCloudK.y < 1.) { // no maps (the lower presets, and the first second): the flat ones
     vec2 drift = vec2(time * .022, time * .009);                      // the onshore breeze carries them inland
     vec2 uv = d.xz / (d.y + .1) * 1.1 + drift;
     float fair = .09 * sin(time * .0071) + .06 * sin(time * .0173 + 1.3);  // fair weather isn't fixed: cumulus build and thin out over the minutes
     float th = mix(.78, .18, clamp(cloud + max(0., fair + .05) * (1. - cloud), 0., 1.)); // the weather's cover
     float dens = cumulus(uv, th);
-    float cov = dens * smoothstep(0., .1, d.y);
+    float fc = dens * smoothstep(0., .1, d.y) * (1. - uCloudK.y); cov = max(cov, fc);
     // march toward the light across the cloud plane: how much cloud sits between this point and the light
     vec2 ldir = normalize(Ld.xz + 1e-4) * .07; float occ = 0.;
     for (int i = 1; i <= 3; i++) occ += smoothstep(th, th + .3, fbm3(uv + ldir * float(i)));
@@ -179,8 +190,8 @@ void main(){
     vec3 cn = horizon * (.75 - .25 * dens);
     cn += vec3(.62, .7, .9) * lightK * (shadow * powder * .35 + hg(dot(d, Ld), .6) * (1. - dens) * 1.5);
     cn += sodium * glow * (.022 + .045 * dens) * (1. + cloud * .6) * exp(-h * 2.5);
-    vec3 cc = mix(cd, cn, night) * (1. - .55 * rain) + flash;
-    col = mix(col, cc, cov * hor);
+    cc = mix(cd, cn, night) * (1. - .55 * rain) * fc;
+    }
     // a mid deck of altocumulus: small rounded cells in patches, slower, catching the light before the cumulus does
     vec2 au = d.xz / (d.y + .08) * 2.6 + vec2(time * .009, time * .003) + 4.;
     float apatch = smoothstep(.52, .72, fbm3(au * .18 + 2.)), acell = smoothstep(.55, .75, noise(au * 3.1) * .65 + noise(au * 6.3) * .35);
@@ -192,6 +203,7 @@ void main(){
     float cirr = smoothstep(.58, .9, fbm(vec2(cu.x * .5, cu.y * 1.8))) * smoothstep(0., .2, d.y) * (.55 - cloud * .3);
     vec3 cic = mix(vec3(1.), mix(ora, mag, .4) * 1.3, dusk) * mix(1., .08, night);
     col = mix(col, cic, cirr * (1. - cov) * hor);
+    col = col * (1. - cov * hor) + (vc.rgb + cc + flash * cov) * hor; // the clouds, in front of the high ones
   }
   col += flash * .6;
   col += (hash(vDir.xy * 413. + time) - .5) / 255.; // dither: no banding in the gradients

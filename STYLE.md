@@ -452,6 +452,10 @@ horizon line, not in leather, wood, badges or emoji.
   grass, shrubs and trees near and far (the far trees sway like the near ones, so the hand-over doesn't jump).
 - Fences and walls are physical: cars smash through wood fences easily and block walls only fast, and pay for it.
 - The sky moves: clouds billow and drift, fair-weather cumulus come and go, and their shadows cross the ground.
+- Clouds have depth from Medium up (`src/clouds.js`): cumulus stand on flat feet 1.4 km up, a kilometre and a half tall at
+  most, soft wisps below and cauliflower heads above, bright where the sun gets in and never darker than a blue-grey
+  underneath by day. Fair days have a few, with miles of blue between; the marine layer and rain are a low, even deck. Far
+  ones sink into the haze. By night the moon rims them and the towns warm their bellies.
 - Dusk is violet overhead and orange at the horizon (`C.duskTop`, `C.duskHor` in index.html), with pink-lit clouds.
 - Palms are never ruler-straight: fan palms lean and curve back up, at mixed heights, some trimmed to a boot of leaf
   bases, some in their skirts of dead fronds (`src/nature/proctrees.js`).

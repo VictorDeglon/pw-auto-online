@@ -3,7 +3,9 @@
 //   window.__gl.f        this frame's counters since reset(): draws, tris, instances, programs used, buffer bytes sent
 //   window.__gl.mem      bytes held now: buffers, textures (mips and samples included), renderbuffers
 //   window.__gl.prog     programs linked so far, and when
-//   window.__gl.skip     true: draws are counted but not drawn (with a software renderer a frame costs its JS, not 30 s)
+//   window.__gl.skip     true: draws are counted but not drawn (with a software renderer a frame costs its JS, not 30 s).
+//                        Only the game's own big frames: what it bakes (plants' far pictures, the sky's light) is drawn,
+//                        or it would be black in the pictures taken later. With dry, nothing is drawn at all.
 //   window.__gl.dry      true: texture and buffer contents are counted but not sent (a run then needs ~3 GB less memory)
 //   window.__gl.slow     ms to wait before each frame while the game loads in the background (its frames would take most of
 //                        a software renderer's time)
@@ -11,19 +13,21 @@
 (() => {
   const P = WebGL2RenderingContext.prototype, G = window.__gl = { skip: false, dry: false, hold: false, slow: 0, f: null, mem: { buf: 0, tex: 0, rb: 0 }, n: { buf: 0, tex: 0 }, prog: { n: 0, at: [] }, tag: '' };
   G.reset = () => { G.f = { draws: 0, tris: 0, inst: 0, use: 0, bind: 0, upBuf: 0, upTex: 0, by: new Map() }; }; G.reset();
+  let area = 0; const off = () => G.skip && (G.dry || (G.inFrame && area > 3e5));
   const size = new WeakMap(), bound = new WeakMap(), B = gl => { let b = bound.get(gl); if (!b) bound.set(gl, b = { buf: {}, tex: {}, unit: 0, rb: null, vao: null, vaoIdx: new WeakMap() }); return b; };
   const wrap = (n, f) => { const o = P[n]; if (o) P[n] = f(o); };
   const tri = (mode, n) => mode === 4 ? n / 3 : mode === 5 || mode === 6 ? Math.max(0, n - 2) : 0;
   const count = (mode, n, k) => { const F = G.f, t = tri(mode, n) * k; F.draws++; F.tris += t; F.inst += k; if (G.tag) { let e = F.by.get(G.tag); if (!e) F.by.set(G.tag, e = [0, 0, 0]); e[0]++; e[1] += t; e[2] += k; } };
-  wrap('drawElements', o => function (m, n, t, i) { count(m, n, 1); if (!G.skip) o.call(this, m, n, t, i); });
-  wrap('drawArrays', o => function (m, i, n) { count(m, n, 1); if (!G.skip) o.call(this, m, i, n); });
-  wrap('drawElementsInstanced', o => function (m, n, t, i, k) { count(m, n, k); if (!G.skip) o.call(this, m, n, t, i, k); });
-  wrap('drawArraysInstanced', o => function (m, i, n, k) { count(m, n, k); if (!G.skip) o.call(this, m, i, n, k); });
+  wrap('drawElements', o => function (m, n, t, i) { count(m, n, 1); if (!off()) o.call(this, m, n, t, i); });
+  wrap('viewport', o => function (x, y, w, h) { area = w * h; o.call(this, x, y, w, h); });
+  wrap('drawArrays', o => function (m, i, n) { count(m, n, 1); if (!off()) o.call(this, m, i, n); });
+  wrap('drawElementsInstanced', o => function (m, n, t, i, k) { count(m, n, k); if (!off()) o.call(this, m, n, t, i, k); });
+  wrap('drawArraysInstanced', o => function (m, i, n, k) { count(m, n, k); if (!off()) o.call(this, m, i, n, k); });
   const ext = P.getExtension; P.getExtension = function (n) { // multi-draw: one call, however many ranges
     const e = ext.call(this, n); if (n === 'WEBGL_multi_draw' && e && !e.__w) { e.__w = true;
       const a = e.multiDrawElementsWEBGL.bind(e), b = e.multiDrawArraysWEBGL.bind(e);
-      e.multiDrawElementsWEBGL = (m, c, co, t, o, oo, d) => { let s = 0; for (let i = 0; i < d; i++) s += c[co + i]; count(m, s, 1); G.f.multi = (G.f.multi || 0) + d; if (!G.skip) a(m, c, co, t, o, oo, d); };
-      e.multiDrawArraysWEBGL = (m, f, fo, c, co, d) => { let s = 0; for (let i = 0; i < d; i++) s += c[co + i]; count(m, s, 1); G.f.multi = (G.f.multi || 0) + d; if (!G.skip) b(m, f, fo, c, co, d); }; }
+      e.multiDrawElementsWEBGL = (m, c, co, t, o, oo, d) => { let s = 0; for (let i = 0; i < d; i++) s += c[co + i]; count(m, s, 1); G.f.multi = (G.f.multi || 0) + d; if (!off()) a(m, c, co, t, o, oo, d); };
+      e.multiDrawArraysWEBGL = (m, f, fo, c, co, d) => { let s = 0; for (let i = 0; i < d; i++) s += c[co + i]; count(m, s, 1); G.f.multi = (G.f.multi || 0) + d; if (!off()) b(m, f, fo, c, co, d); }; }
     return e; };
   wrap('useProgram', o => function (p) { G.f.use++; o.call(this, p); });
   wrap('linkProgram', o => function (p) { G.prog.n++; G.prog.at.push(Math.round(performance.now())); o.call(this, p); });
@@ -56,6 +60,6 @@
   wrap('deleteRenderbuffer', o => function (r) { if (r && size.has(r)) { G.mem.rb -= size.get(r); size.delete(r); } o.call(this, r); });
   // ---- frames held on request
   const raf = window.requestAnimationFrame.bind(window), held = []; let id = 1e9;
-  window.requestAnimationFrame = f => { if (G.hold) { held.push([++id, f]); return id; } if (G.slow) return setTimeout(() => raf(f), G.slow); return raf(f); };
+  window.requestAnimationFrame = f => { if (G.hold) { held.push([++id, f]); return id; } const g = t => { G.inFrame = true; try { f(t); } finally { G.inFrame = false; } }; if (G.slow) return setTimeout(() => raf(g), G.slow); return raf(g); };
   G.release = () => { G.hold = false; for (const [, f] of held.splice(0)) raf(f); };
 })();

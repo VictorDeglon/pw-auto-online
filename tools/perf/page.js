@@ -17,9 +17,9 @@ window.__bench = (() => {
     document.getElementById('bootgo').click(); await sleep(900); if (!document.getElementById('menu').hidden) { document.getElementById('play').click(); await sleep(1500); } GL.hold = true; await sleep(300);
     g.cheat.CH.god = true; g.cheat.CH.ghost = true; g.setPaused(false); g.setWeather('clear', true); g.hour = 13; g.cam.pitch = 0.12;
   }
-  const step = (n, dt = 1 / 60) => { g.setPaused(false); let worst = 0, sum = 0; for (let i = 0; i < n; i++) { const t = performance.now(); g.prof.start(); g.step(1, dt); g.prof.end(); const d = performance.now() - t; sum += d; worst = Math.max(worst, d); } return [sum, worst]; };
+  const step = (n, dt = 1 / 60) => { g.setPaused(false); let worst = 0, sum = 0; for (let i = 0; i < n; i++) { const t = performance.now(); g.prof.start(); GL.inFrame = true; try { g.step(1, dt); } finally { GL.inFrame = false; } g.prof.end(); const d = performance.now() - t; sum += d; worst = Math.max(worst, d); } return [sum, worst]; };
   // frames that only think and stream: five of every six while a view settles (drawing them told us nothing and took two thirds of the time)
-  const unseen = n => { const R = g.renderer, f = R.render; R.render = () => {}; try { return step(n); } finally { R.render = f; } };
+  const unseen = n => { const R = g.renderer, f = R.render; R.render = (s, c) => { if (s !== g.scene) f.call(R, s, c); }; /* (the sky's light map and the clouds still go on) */ try { return step(n); } finally { R.render = f; } };
   let where = null;
   // to a view, stepped until what streams in there has stopped changing: how long that took in work, and its worst step
   async function go(name) {

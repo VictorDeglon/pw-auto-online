@@ -677,6 +677,7 @@ import { GUNS, ATTACH, FINISHES, magOf, has } from './src/guns/specs.js'; // mag
 import { createSkids } from './src/fx/skids.js';
 import { createNukeFX, WAVE_SPEED as NUKE_WAVE_SPEED } from './src/fx/nuke.js';
 import { createSky } from './src/sky.js';
+import { createClouds } from './src/clouds.js';
 import { loadAircraft, createAirTraffic, makeAircraft, parkAircraft, helipad } from './src/aircraft.js';
 import { createPilot, BOATS as BOAT_STATS } from './src/pilot.js';
 import { createDealers } from './src/dealers.js';
@@ -940,6 +941,8 @@ if (CASC) CASC.attach(renderer); attachShade(THREE, renderer); // the far map's 
 // the town's glow on the night sky. updateWeather sets its uniforms.
 const SKYFX = createSky(THREE), skyU = SKYFX.U, sky = SKYFX.mesh; scene.add(sky);
 // Medium and up: that sky, filtered into the environment map everything reflects and is lit by (src/skyenv.js)
+const CLOUDS = GFX.clouds && renderer.capabilities.isWebGL2 ? createClouds(THREE, renderer, SKYFX, { size: GFX.clouds, steps: GFX.clouds > 1024 ? 72 : 56 }) : null; // clouds with depth (src/clouds.js)
+if (CLOUDS) renderer.domElement.addEventListener('webglcontextrestored', () => CLOUDS.rebuild());
 const SKYENV = GFX.ibl ? createSkyEnv(THREE, renderer, SKYFX, GFX.ibl) : null;
 if (SKYENV) scene.environment = SKYENV.texture;
 const vegHemi = { color: new THREE.Color(), groundColor: new THREE.Color(), intensity: 1 }; // what the impostor trees light themselves with
@@ -4350,7 +4353,8 @@ async function buildWorld() {
     for (let py = R0; py <= R1z; py += step) { W = 0; for (let px = R0; px <= R1x; px += step) { aerInv(px, py, _tmpA); const inside = px > 0 && py > 0 && px < AER.W && py < AER.H; const h = heightAt(_tmpA[0], _tmpA[1]) - (inside ? 1.5 : 0) - (ROADS ? ROADS.carveAt(_tmpA[0], _tmpA[1]) : 0); verts.push(_tmpA[0], h, _tmpA[1]); uvs.push(_tmpA[0] / 30, _tmpA[1] / 30); const c = h < 60 ? lo.clone().lerp(mid, h / 60) : mid.clone().lerp(hi, clamp((h - 60) / 300, 0, 1)); cols.push(c.r, c.g, c.b); W++; } H++; }
     const idx = []; const inner = (i, j) => { const px = R0 + i * step, py = R0 + j * step; return px > step && py > step && px < AER.W - step && py < AER.H - step; };
     for (let j = 0; j < H - 1; j++) for (let i = 0; i < W - 1; i++) { if (inner(i, j) && inner(i + 1, j) && inner(i, j + 1) && inner(i + 1, j + 1)) continue; const a = j * W + i, b = a + 1, c = a + W, d = c + 1; idx.push(a, d, b, a, c, d); }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3)); g.setIndex(idx); g.computeVertexNormals();
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3)); g.setIndex(idx);
+    { const hs = new Float32Array(W * H), N = new Float32Array(W * H * 3); for (let k = 0; k < W * H; k++) hs[k] = verts[k * 3 + 1]; const on = landNormals(hs, W, H, ...landStep(aerInv, step, AER.W / 2, AER.H / 2)); for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) on.at(i, j, N, (j * W + i) * 3); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); }
     const mesh = new THREE.Mesh(g, M.outer); mesh.receiveShadow = true; scene.add(mesh); OUTER_HILLS = mesh;
   }
   MESH_READY = true; // from here on, off-road ground heights come from the mesh just built
@@ -6660,6 +6664,7 @@ const _hz = new THREE.Color(), _air = new THREE.Color(), _sc = new THREE.Color()
 const SODIUM = hex('#ff9a5c'), GROUND_ALB = hex('#6a5640'); // sun-baked decomposed granite, stucco and dry grass
 function updateAtmos(dt, day, night, hor, top, ld) {
   vegHemi.color.copy(hemi.color); vegHemi.groundColor.copy(hemi.groundColor); vegHemi.intensity = hemi.intensity;
+  if (CLOUDS) { CLOUDS.update(dt, camera); POST.U.tCsh.value = CLOUDS.shadow.tex.value; POST.U.uCsC.value.copy(CLOUDS.shadow.uC.value); }
   if (SKYENV) {
     // sky light: a fraction of the map under a clear sky (the sun does the rest), most of it when it's grey. The
     // hemisphere fill steps back as soon as the sun is up (golden hour included: the low sun gives it its contrast); by

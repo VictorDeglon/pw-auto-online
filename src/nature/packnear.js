@@ -22,7 +22,8 @@ export function packNear(THREE, renderer, rec, keepImages = false) { // keepImag
   const lods = rec.lods.filter(l => l && l.mats.length > 1); if (!lods.length || rec.lods.some(l => l && l.mats.some(m => !m.map || !m.map.image))) return;
   const B = blitter(THREE), layers = [], seen = new Map(); let W = 1, H = 1;
   const layerOf = t => { // the same picture in two variants' files is one layer: told by its look at 16 x 16
-    const im = t.image; B.g.clearRect(0, 0, 16, 16); B.g.drawImage(im, 0, 0, 16, 16); const k = im.width + 'x' + im.height + ':' + B.g.getImageData(0, 0, 16, 16).data.join();
+    const im = t.image; let k = t.source; // (the grown trees' leaf sheets are raw data, not pictures: the same one is the same source)
+    if (!im.data) { B.g.clearRect(0, 0, 16, 16); B.g.drawImage(im, 0, 0, 16, 16); k = im.width + 'x' + im.height + ':' + B.g.getImageData(0, 0, 16, 16).data.join(); }
     let i = seen.get(k); if (i === undefined) { seen.set(k, i = layers.length); layers.push(t); W = Math.max(W, im.width); H = Math.max(H, im.height); } return i; };
   const use = lods.map(l => l.mats.map(m => layerOf(m.map))); if (layers.length > 256) return;
   const rt = new THREE.WebGLArrayRenderTarget(W, H, layers.length, { depthBuffer: false }), T = rt.texture;
