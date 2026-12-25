@@ -8,7 +8,7 @@ update you ship**, and add an entry here at the same time:
 
 `0.0.0` is the first commit. The numbers below were assigned afterwards, one per day of work in the git history.
 
-## 0.15.0 (2026-12-24) Dry Season
+## 0.15.0 (2026-12-25) Dry Season
 
 - **People walk like people:** walkers keep an ordinary pace (about 1.0 to 1.45 m/s), stay on the sidewalks and
   trails, and gather where Poway is busy: shopping streets, not quiet cul-de-sacs. Nobody walks a street that has
