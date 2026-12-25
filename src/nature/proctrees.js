@@ -620,7 +620,7 @@ const atlasSeed = name => 1000 + name.length * 31 + name.charCodeAt(0), treeSeed
 // one grown tree on its own, for tools/tree-lab.html: { geo, mats, atlas (the sprigs' canvas), stats }
 export async function growOne(THREE, name, i = 0, { base = 'assets/pbr/atlas/', detail = 1 } = {}) {
   const c = CROWNS[name], sheet = await sheetImage(base, c.sheet), at = await sprayAtlas(sheet, leafBlobs(sheet), rng(atlasSeed(name)), c.atlas);
-  const leaf = texFrom(THREE, at.cv), bark = texFrom(THREE, barkCanvas(c.bark, rng({ gum: 18, grey: 23 }[c.bark] || 19)), true, true);
+  const leaf = texFrom(THREE, at.cv), bark = texFrom(THREE, barkCanvas(c.bark, rng({ gum: 18, grey: 23 }[c.bark] || 19)), true, true); leaf.userData.bakeCut = 0.2;
   const r = rng(treeSeed(name, i)), B = new Builder(); B.sprayCells = at.cells; const stats = crown(B, r, c.make(r, i), detail);
   const mats = [new THREE.MeshStandardMaterial({ map: bark, roughness: 0.95, vertexColors: true }), new THREE.MeshStandardMaterial({ map: leaf, alphaTest: 0.5, alphaToCoverage: true, roughness: 0.75, side: THREE.DoubleSide, vertexColors: true })];
   return { geo: B.geometry(THREE), mats, atlas: at.cv, stats };
