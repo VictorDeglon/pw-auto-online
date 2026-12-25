@@ -348,6 +348,17 @@ horizon line, not in leather, wood, badges or emoji.
   coats, targets. The guns are the game's own models; no real maker's name or mark. The names over the doors are made up.
 - The gun you're looking at turns on the bench in the middle of the floor, sharp against a soft room, as a car does in the garage.
 
+## Crew garages (`src/games/entrances.js`)
+
+- Each one is its own building, told apart from the end of the street by its outline: the raceway a white pit building with a
+  glass control tower and a red roof reaching out over the lane; hide and seek a brick parking house with stepped piers, a
+  marquee ringed with bulbs, a water tank and a mural; the jump club an arched hangar with a painted sunburst, a windsock and an
+  old plank kicker beside the drive.
+- Behind the doors is a lit hall fitted out for what goes on there (pit boxes, parked cars under cloths, a workshop), and at its
+  back a second door on the way down. The game's own colour (`GAME_COLORS`) marks each door and nothing else.
+- Cars come and go: every minute or so one turns in off the street, both doors roll up for it, and it goes down out of sight. It
+  never appears or disappears in view.
+
 ## Poway High (`src/campus/`)
 
 - Built from public footprints, survey heights and aerial photos, not from a bought model. Every building is hollow: you

@@ -15,6 +15,8 @@ Numbers come from `node tools/perf/bench.mjs` (see [Measuring](#measuring)).
 | Ground look | `src/nature/ground.js`, `src/world/surfaces.js`, `src/world/wallarr.js` | scanned materials in texture arrays, chosen in the shader |
 | Trees, shrubs, succulents | `src/nature/placement.js` (which plant where), `vegetation.js` (drawing), `proctrees.js` (grown in code), `packnear.js` | see below |
 | Grass, brush, flowers, stones | `src/nature/groundcover.js` | rings of cells that follow the camera |
+| Poway High | `src/campus/` | plan, shells, rooms, grounds; its own ground, floors, stairs and collision; rooms are built as you come near |
+| Gun shops, crew garages | `src/gunshop.js`, `src/games/entrances.js` | made with the kit in `src/world/setkit.js` |
 | Houses and shops | `src/world/bldgen.js`, `roofs.js`, `shops.js`, `interiors.js` | from footprints; walls share one material through `wallarr` |
 | Cars | `src/sf.js` (models), `src/carphys.js`, `buildCar` / `sfLevel` / `sfLod` | four levels: full, shell, merged, proxy |
 | People | `src/humans.js`, `src/wardrobe.js`, `src/people.js` | skinned, ~90 bones each |
@@ -62,25 +64,46 @@ past 45 m.
 
 ## What was made faster, ranked by what it gave
 
-Measured on the headless benchmark (Medium, 1280 x 720), at the school gates unless it says otherwise.
+Old code against new on the headless benchmark (Medium, 1280 x 720), one after the other on the same four cores of the same
+machine. The new code also draws more: bridges, creeks, flocks, grown trees, deeper clouds and more cars about.
+
+| | gates | plaza | tract | ridge | lake | downtown |
+|---|---|---|---|---|---|---|
+| Draw calls | 1613 → 1290 | 843 → 787 | 752 → 634 | 593 → 448 | 491 → 303 | 1085 → 923 |
+| Triangles, millions | 6.85 → 4.12 | 4.61 → 3.49 | 4.95 → 2.83 | 3.89 → 2.73 | 3.28 → 1.65 | 4.46 → 2.89 |
+| JavaScript, ms a frame | 63.8 → 56.3 | 47.9 → 49.5 | 38.4 → 37.8 | 34.1 → 34.4 | 24.4 → 24.9 | 44.5 → 48.5 |
+| Heap, MB | 2471 → 2189 | 3929 → 3038 | 4334 → 3144 | 3397 → 2815 | 2610 → 2384 | 4506 → 3586 |
+| Garbage, KB a frame * | 7267 → 1897 | 9203 → 1221 | 6753 → 1131 | 1185 → 960 | 654 → 410 | 6812 → 1433 |
+| Textures, MB * | 2261 → 1942 | 2381 → 2046 | 2330 → 1953 | 2329 → 1963 | 2346 → 1974 | 2359 → 2013 |
+
+\* From an earlier pair of runs, not on pinned cores (it doesn't matter to these two).
+
+**What didn't get better:** JavaScript time is lower only at the gates; elsewhere it's level, and downtown it's 9% higher.
+Loading takes 219 s, from 213: growing and baking the plants went from 105 s to 131 s, for more kinds of them.
+
+What was done. Where a gain wasn't measured by itself it says so: it's somewhere in the table above.
 
 | # | What cost | What was done | Where | Gain |
 |---|---|---|---|---|
-| 1 | Garbage: 7.3 MB a frame, so the collector ran every second or so | Vertices written straight into arrays, no temporary arrays or boxed numbers in the car, road and builder code | `index.html` `GB`, `tri`, `collideCars`; `roadsurface.js` | 0.4 MB a frame |
-| 2 | Full plant models drawn all round you, a draw for each texture | Only those in the picture; one texture array and one draw a plant; cards cast the shadows past 26 m | `vegetation.js`, `packnear.js` | about 250 draws |
-| 3 | Scanned bushes at 27,000 triangles each, twice (picture and shadow) | A lighter copy past 10 m; shared corners stored once | `thin.js`, `meshlod.js` | TBD |
+| 1 | Garbage: 7.3 MB a frame, so the collector ran every second or so | Vertices written straight into arrays, no temporary arrays or boxed numbers in the car, road and builder code | `index.html` `GB`, `tri`, `collideCars`; `roadsurface.js` | with row 7, 1.9 MB a frame |
+| 2 | Full plant models drawn all round you, a draw for each texture | Only those in the picture; one texture array and one draw a plant; cards cast the shadows past 26 m | `vegetation.js`, `packnear.js` | not measured by itself |
+| 3 | Scanned bushes at 27,000 triangles each, twice (picture and shadow) | A lighter copy past 10 m; shared corners stored once. Leaf cards are never merged (they'd turn to shards) | `thin.js`, `meshlod.js` | not measured by itself |
 | 4 | Town meshes: six corners a wall face, 64 bytes a corner | Shared corners stored once, small normals; nothing kept in memory after upload | `index.html` `GB.mesh` | 45% smaller |
 | 5 | Big textures held as plain pixels | Pressed to BC7 in a worker once the town is up, and only when it looks the same (36 dB or better) | `texpress.js` | a quarter of the memory for each |
-| 6 | Boats and trailers at full detail across a harbor | 1,500 and 320 triangle copies | `harbor.js`, `trailers.js` | downtown: TBD |
+| 6 | Boats and trailers at full detail across a harbor | 1,500 and 320 triangle copies | `harbor.js`, `trailers.js` | not measured by itself |
 | 7 | Cars and people that aren't moving still updated ~90 parts each | Standing cars and unused bones are skipped | `calmCar`, `quietBones` | part of the 12 ms of thinking time |
 | 8 | A 69 ms hitch every 300 frames inland, looking for the sea | It looks coarsely first and works a millisecond a frame | `water.js` | the hitch is gone |
+| 9 | Ground normals worked out from the mesh, with facets and seams to hide | Read from the height grid in the shader, so a coarse mesh shades like a fine one | `ground.js` | for the look; not measured by itself |
+| 10 | Grown trees drawn a material at a time | Packed into one draw, like the other plants | `packnear.js` | not measured by itself |
 
 ### Still worth doing, best first
 
-1. The ground shader reads many textures for every pixel. It can only be judged on a real graphics card (`?stats`).
-2. Parked cars: about 90 draws for 124 cars. Far ones of the same model could be one instanced draw.
-3. Town chunks: about 170 draws. Rare materials could share one mesh, as the walls already do.
-4. Load time: growing and baking plants takes about 100 s on the slow test machine. Baked results could be kept from
+1. JavaScript time downtown went up 9%. More cars are about there now (105 against 61 in an earlier pair of runs), which may or
+   may not be why: run `--profile` there, old and new.
+2. The ground shader reads many textures for every pixel. It can only be judged on a real graphics card (`?stats`).
+3. Parked cars: about 90 draws for 124 cars. Far ones of the same model could be one instanced draw.
+4. Town chunks: about 170 draws. Rare materials could share one mesh, as the walls already do.
+5. Load time: growing and baking plants takes about 130 s on the slow test machine. Baked results could be kept from
    one visit to the next (`src/bakecache.js`).
 
 ## Measuring
@@ -90,4 +113,5 @@ Measured on the headless benchmark (Medium, 1280 x 720), at the school gates unl
 `--repl 9229` leaves the game open to questions, `--shots` draws each view for real.
 
 It counts draws, triangles, programs, GPU memory, JavaScript time, garbage and load time. It can **not** say what the
-frame rate is: the machine it runs on draws in software. Frame rate has to be read on a real graphics card (`?stats`).
+frame rate is: the machine it runs on draws in software. JavaScript times only compare between runs pinned to the same cores
+(`taskset`): that machine has fast and slow ones. Frame rate has to be read on a real graphics card (`?stats`).

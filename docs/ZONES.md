@@ -153,7 +153,8 @@ Poway first, from the school outward, then the ring around it, then the county.
 - **What's there:** tilt-up concrete buildings from the late 1980s on, up to twelve metres high, loading docks, big flat pads cut from
   the mesa; the sports park.
 - **Terrain:** made ground: level pads, long even slopes with rows of drains.
-- **Do:** the gun shop that suits it, entrances to two of the venues, trucks at the docks.
+- **Done so far:** the gun shop (a steel outfitters) and the raceway's building; neither seen on its site yet.
+- **Do:** check both on their sites, trucks at the docks.
 
 ### 13. Sycamore Canyon
 

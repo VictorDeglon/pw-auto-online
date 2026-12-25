@@ -10384,7 +10384,7 @@ let ROOF_TEX_P = null; // the roof photos' download, started with the others (lo
     spawnPt: { get: () => spawnPt }, HOSPITAL: { get: () => HOSPITAL }, SHERIFF: { get: () => SHERIFF },
     online: { get: () => online }, garage: { get: () => GARAGE, set: g => { GARAGE = g; } }, garageOpen: { get: () => garageOpen }, openGarage: { value: () => openGarage() },
   });
-  Object.assign(ctx, { projs, selectWeapon, playerShoot, polys, SKY, NATURE, sky }); Object.defineProperties(ctx, { AC: { get: () => AC }, master: { get: () => master } }); // for src/games
+  Object.assign(ctx, { projs, selectWeapon, playerShoot, polys, SKY, NATURE, sky, setKit: SETKIT }); Object.defineProperties(ctx, { AC: { get: () => AC }, master: { get: () => master } }); // for src/games
   initPolice(); initStory(); initExtras(); SHELL.achSub();
   initAirports(scene, THREE); GANG.init();
   GAMES.init(); // crew garages in Poway, and their worlds when you go in (src/games)
