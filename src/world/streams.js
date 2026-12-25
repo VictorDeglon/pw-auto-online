@@ -120,8 +120,8 @@ export function createStreams(THREE, scene, WU, normals, data, o) {
         void main() { float t = mod(uTime + drop.y * drop.x, drop.x); vec3 p = position + normal * drop.w * t + vec3(0.0, drop.z * t - 4.9 * t * t, 0.0);
           float near = 1.0 - smoothstep(60.0, 110.0, distance(position, uCam));
           vA = smoothstep(0.0, 0.04, t) * (1.0 - t / drop.x) * near * smoothstep(0.3, 0.7, uFlow);
-          vec4 mv = modelViewMatrix * vec4(p, 1.0); gl_Position = vA > 0.001 ? projectionMatrix * mv : vec4(0.0, 0.0, 2.0, 1.0); gl_PointSize = clamp(0.03 * uScale / -mv.z, 1.0, 4.0); }`,
-      fragmentShader: `uniform float uDay; varying float vA; void main() { vec2 c = gl_PointCoord - 0.5; if (dot(c, c) > 0.25) discard; gl_FragColor = vec4(vec3(0.85, 0.9, 0.92) * (0.35 + 0.65 * uDay), vA * 0.6); }` });
+          vec4 mv = modelViewMatrix * vec4(p, 1.0); gl_Position = vA > 0.001 ? projectionMatrix * mv : vec4(0.0, 0.0, 2.0, 1.0); gl_PointSize = clamp(0.06 * uScale / -mv.z, 1.5, 9.0); }`,
+      fragmentShader: `uniform float uDay; varying float vA; void main() { vec2 c = gl_PointCoord - 0.5; float r = dot(c, c) * 4.0; if (r > 1.0) discard; gl_FragColor = vec4(vec3(0.88, 0.92, 0.94) * (0.35 + 0.65 * uDay), vA * 0.7 * (1.0 - r * r)); }` /* (soft drops, a mist close up) */ });
     spray = new THREE.Points(g, sm); spray.frustumCulled = false; spray.name = 'creek:spray'; scene.add(spray);
   }
   // the month: how full they run (Poway's rains come November to March)
