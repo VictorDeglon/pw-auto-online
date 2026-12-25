@@ -46,10 +46,11 @@ float cloudAt(vec3 p, bool fine) { // extinction a metre
   vec3 q = vec3(p.xz + uCam.xz - uWindO, hf * ${THICK.toFixed(1)}).xzy; q.xz += hf * 260.; // the tops lean downwind
   // the weather: where there's cloud at all, in patches some kilometres across
   float w = texture(tShape, vec3(q.xz / 26000., .31 + uT * .00012)).g * .62 + texture(tShape, vec3(q.zx / 9700., .77)).g * .38;
-  float c = smoothstep(.86 - uCov * .92, 1.06 - uCov * .7, w + .12) * mix(.62, .97, uCov); if (c <= .01) return 0.;
+  // (few clouds: small patches, each a whole cloud inside a narrow edge, not scraps of big ones)
+  float lo = .86 - uCov * .92, c = smoothstep(lo, lo + mix(.07, .32, sat(uCov * 1.8)), w + .12) * mix(.74, .97, uCov); if (c <= .01) return 0.;
   // cumulus: flat feet, round shoulders, the bigger the cover the taller; an overcast is a thick low deck
   float top = mix(.42 + .58 * c, .5, smoothstep(.75, .95, uCov)), g = smoothstep(0., .06, hf) * (1. - smoothstep(top * .45, top, hf));
-  vec4 n = texture(tShape, q / 6100.);
+  vec4 n = texture(tShape, q * vec3(1., .62, 1.) / 6100.); // (stretched upward: a cloud stands on its foot, it isn't a pile of slices)
   float b = sat(remap(n.r, (n.g * .625 + n.b * .25 + n.a * .125) - 1., 1., 0., 1.)) * g;
   b = sat(remap(b, 1. - c, 1., 0., 1.)) * c; if (b <= 0.) return 0.;
   if (fine) { // eaten away at the edges: wisps at the foot, cauliflower above

@@ -7,17 +7,23 @@
 // The copy has its own positions and index and shares every other attribute with the original.
 import { simplifyIndex } from '../meshlod.js';
 
-export function thin(THREE, geo, keep, { min = 1500, grow = 1.6, error = 0.01 } = {}) { // error: how far a surface may move, as a part of the plant's size
+export function thin(THREE, geo, keep, { min = 1500, grow = 1.3, error = 0.01, cards = false } = {}) { // error: how far a surface may move, as a part of the plant's size; cards: every part is a leaf cut out by its texture (packed plants say so themselves, aLay)
   const P = geo.attributes.position, ix = geo.index, n = P.count; let nt = (ix ? ix.count : n) / 3; if (nt < min || !P.array) return null;
-  const nt0 = nt, A = P.array, lay = geo.attributes.aLay, ids = simplifyIndex(geo, keep, error), at = i => ids[i]; nt = ids.length / 3; /* a leaf modelled in fifty triangles needs ten at this size */ keep = Math.min(1, keep * nt0 / nt);
+  const nt0 = nt, A = P.array, lay = geo.attributes.aLay, src = ix ? ix.array : Uint32Array.from({ length: n }, (_, i) => i), leafAt = i => lay ? lay.getY(i) > 0 : cards;
   // corners at the same spot belong together (a leaf's halves meet at a texture seam)
   const up = new Int32Array(n), bits = new Uint32Array(A.buffer, A.byteOffset, n * 3); let cap = 16; while (cap < n * 2) cap *= 2; const slot = new Int32Array(cap).fill(-1);
   for (let i = 0; i < n; i++) { let h = Math.imul(bits[i * 3] ^ 2166136261, 16777619); h = Math.imul(h ^ h >>> 15 ^ bits[i * 3 + 1], 16777619); h = Math.imul(h ^ h >>> 15 ^ bits[i * 3 + 2], 16777619); h ^= h >>> 15;
     for (let k = h & (cap - 1); ; k = (k + 1) & (cap - 1)) { const j = slot[k]; if (j < 0) { slot[k] = up[i] = i; break; } if (A[j * 3] === A[i * 3] && A[j * 3 + 1] === A[i * 3 + 1] && A[j * 3 + 2] === A[i * 3 + 2]) { up[i] = j; break; } } }
   const top = i => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; };
-  for (let t = 0; t < nt; t++) { const a = top(at(t * 3)), b = top(at(t * 3 + 1)); up[b] = a; up[top(at(t * 3 + 2))] = a; }
+  for (let t = 0; t < nt0; t++) { const a = top(src[t * 3]), b = top(src[t * 3 + 1]); up[b] = a; up[top(src[t * 3 + 2])] = a; }
+  // Wood, and leaves modelled in many triangles, are made simpler (a leaf of fifty needs ten at this size). A leaf that
+  // is a card cut out by its texture never is: merged with its neighbours it turns into a shard as big as a hand
+  const many = new Uint32Array(n), can = [], not = []; for (let t = 0; t < nt0; t++) many[top(src[t * 3])]++;
+  for (let t = 0; t < nt0; t++) (!leafAt(src[t * 3]) || many[top(src[t * 3])] >= 16 ? can : not).push(src[t * 3], src[t * 3 + 1], src[t * 3 + 2]);
+  const eased = can.length ? simplifyIndex(geo, keep, error, Uint32Array.from(can)) : [], ids = new Uint32Array(eased.length + not.length); ids.set(eased); ids.set(not, eased.length);
+  const at = i => ids[i]; nt = ids.length / 3; keep = Math.min(1, keep * nt0 / nt);
   const parts = new Map(); // root -> { t: triangles, lo, hi }
-  for (let t = 0; t < nt; t++) { const r = top(at(t * 3)); let p = parts.get(r); if (!p) parts.set(r, p = { t: [], lo: [1e9, 1e9, 1e9], hi: [-1e9, -1e9, -1e9], leaf: !lay || lay.getY(at(t * 3)) > 0 }); p.t.push(t);
+  for (let t = 0; t < nt; t++) { const r = top(at(t * 3)); let p = parts.get(r); if (!p) parts.set(r, p = { t: [], lo: [1e9, 1e9, 1e9], hi: [-1e9, -1e9, -1e9], leaf: !lay || leafAt(at(t * 3)) }); p.t.push(t);
     for (let q = 0; q < 3; q++) for (let c = 0; c < 3; c++) { const v = A[at(t * 3 + q) * 3 + c]; if (v < p.lo[c]) p.lo[c] = v; if (v > p.hi[c]) p.hi[c] = v; } }
   if (!geo.boundingBox) geo.computeBoundingBox(); const B = geo.boundingBox, size = Math.max(B.max.x - B.min.x, B.max.y - B.min.y, B.max.z - B.min.z);
   const long = p => Math.max(p.hi[0] - p.lo[0], p.hi[1] - p.lo[1], p.hi[2] - p.lo[2]), all = [...parts.values()], small = all.filter(p => p.leaf && long(p) < size * 0.4);
@@ -26,7 +32,8 @@ export function thin(THREE, geo, keep, { min = 1500, grow = 1.6, error = 0.01 } 
   let s = 20011; for (let i = small.length - 1; i > 0; i--) { s = s * 16807 % 2147483647; const j = s % (i + 1), x = small[i]; small[i] = small[j]; small[j] = x; }
   const stay = new Set(all.filter(p => !p.leaf || long(p) >= size * 0.4)); let got = 0, area = 0, left = 0; const kept = [];
   const areaOf = p => { let a = 0; for (const t of p.t) { const i = at(t * 3) * 3, j = at(t * 3 + 1) * 3, k = at(t * 3 + 2) * 3, ux = A[j] - A[i], uy = A[j + 1] - A[i + 1], uz = A[j + 2] - A[i + 2], vx = A[k] - A[i], vy = A[k + 1] - A[i + 1], vz = A[k + 2] - A[i + 2]; a += Math.sqrt((uy * vz - uz * vy) ** 2 + (uz * vx - ux * vz) ** 2 + (ux * vy - uy * vx) ** 2) / 2; } return a; };
-  for (const p of small) { const a = areaOf(p); area += a; if (!cut || got < want) { got += p.t.length; left += a; kept.push(p); stay.add(p); } }
+  for (const p of small) area += p.area = areaOf(p);
+  for (const p of small) { const a = p.area; if (!cut || got < want || left < area * 0.55) { got += p.t.length; left += a; kept.push(p); stay.add(p); } }
   const f = !cut ? 1 : Math.min(grow, Math.sqrt(area / Math.max(1e-9, left))), Q = A.slice(), I = []; const done = new Uint8Array(n);
   for (const p of kept) { const c = [0, 1, 2].map(k => (p.lo[k] + p.hi[k]) / 2); for (const t of p.t) for (let q = 0; q < 3; q++) { const v = at(t * 3 + q); if (done[v]) continue; done[v] = 1; for (let k = 0; k < 3; k++) Q[v * 3 + k] = c[k] + (A[v * 3 + k] - c[k]) * f; } }
   for (const p of stay) for (const t of p.t) I.push(at(t * 3), at(t * 3 + 1), at(t * 3 + 2));

@@ -36,8 +36,8 @@ export function simplify(THREE, geo, tris, { error = 0.2, color = 0.3 } = {}) {
 
 // a shorter index over the same vertices (nothing else changes, so both can share their buffers): at most `keep` of the
 // triangles if that stays within `error` (part of the size) and the texture doesn't slide; what it managed otherwise
-export function simplifyIndex(geo, keep, error = 0.01) {
-  const P = geo.attributes.position, U = geo.attributes.uv, n = P.count, idx = geo.index ? new Uint32Array(geo.index.array) : Uint32Array.from({ length: n }, (_, i) => i); if (!ok) return idx;
+export function simplifyIndex(geo, keep, error = 0.01, some = null) { // some: only these triangles (an index), not all of them
+  const P = geo.attributes.position, U = geo.attributes.uv, n = P.count, idx = some || (geo.index ? new Uint32Array(geo.index.array) : Uint32Array.from({ length: n }, (_, i) => i)); if (!ok) return idx;
   const uv = new Float32Array(n * 2); if (U) for (let i = 0; i < n; i++) { uv[i * 2] = U.getX(i); uv[i * 2 + 1] = U.getY(i); }
   return M.simplifyWithAttributes(idx, P.array, 3, uv, 2, [0.5, 0.5], null, Math.floor(idx.length / 3 * keep) * 3, error, [])[0];
 }

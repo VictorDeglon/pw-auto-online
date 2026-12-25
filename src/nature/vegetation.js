@@ -64,7 +64,7 @@ export async function lighten(THREE, rec) {
   await lodReady; // (without WebAssembly only whole leaves are dropped)
   for (const l of rec.lods) { if (!l || l.thin !== undefined || l.geo.groups.length > 1) continue; l.thin = null;
     try { weld(THREE, l.geo); if (!l.geo.boundingBox) l.geo.computeBoundingBox(); const b = l.geo.boundingBox, size = Math.max(b.max.x - b.min.x, b.max.y - b.min.y, b.max.z - b.min.z, 0.1);
-      const g = thin(THREE, l.geo, 0.36, { error: Math.min(0.02, thinFrom(rec.near, 40) * 0.0015 / size) }); /* what moves stays about a pixel at that distance */ if (g && l.geo.groups.length) g.addGroup(0, g.index.count, l.geo.groups[0].materialIndex); l.thin = g;
+      const g = thin(THREE, l.geo, 0.36, { cards: !l.geo.attributes.aLay && [].concat(l.mats || l.mat || []).some(m => m && m.alphaTest > 0), error: Math.min(0.02, thinFrom(rec.near, 40) * 0.0015 / size) }); /* what moves stays about a pixel at that distance */ if (g && l.geo.groups.length) g.addGroup(0, g.index.count, l.geo.groups[0].materialIndex); l.thin = g;
     } catch (e) { console.warn('[veg] no lighter copy:', rec.name, e && e.message || e); }
     await new Promise(r => setTimeout(r, 0)); }
 }

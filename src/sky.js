@@ -194,8 +194,9 @@ void main(){
     }
     // a mid deck of altocumulus: small rounded cells in patches, slower, catching the light before the cumulus does
     vec2 au = d.xz / (d.y + .08) * 2.6 + vec2(time * .009, time * .003) + 4.;
-    float apatch = smoothstep(.52, .72, fbm3(au * .18 + 2.)), acell = smoothstep(.55, .75, noise(au * 3.1) * .65 + noise(au * 6.3) * .35);
-    float alto = apatch * acell * smoothstep(0., .15, d.y) * (.7 - cloud * .4) * (1. - cov);
+    // (soft: a patch thins out toward its edge, and its cells are puffs with a feathered rim, bent by a slow swirl)
+    float apatch = smoothstep(.46, .82, fbm3(au * .18 + 2.)); vec2 aw = au + (vec2(noise(au * .9 + 7.), noise(au * .9 + 31.)) - .5) * .9;
+    float acell = fbm3(aw * 2.4) * .62 + noise(aw * 7.7) * .24 + .1, alto = smoothstep(.34, 1.02, acell + apatch * .52) * apatch * smoothstep(.02, .3, d.y) * (.62 - cloud * .36) * (1. - cov);
     vec3 ac = mix(mix(horizon, top, .3) * 1.05 + lightCol * .55, band * 1.3, dusk * .7) * mix(1., .1, night);
     col = mix(col, ac, alto * .75 * hor);
     // high cirrus streaks
