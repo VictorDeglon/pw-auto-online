@@ -262,7 +262,7 @@ function brushLeaves(g, r) {
 // ---------------------------------------------------------------- shader patch
 const IGN = 'fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))';
 const VS_HEAD = /* glsl */`
-attribute vec2 iCell;
+uniform highp sampler2D uCells; uniform ivec4 uRun; // the ring's cells in the order they're drawn; uRun: how many of the first are always drawn, where this frame's run of the rest starts, how many the rest are, the table's width
 uniform vec2 uBase; uniform float uS, uR, uR0, uBig, uKind, uTime, uWind, uGust;
 uniform vec2 uSeed; uniform float uFill; // an infill layer: its own cells (uSeed), the share of them grown so far (uFill)
 uniform sampler2D uCover; uniform vec4 uCov;
@@ -281,7 +281,8 @@ float hgtAt(vec2 xz) {
 }
 `;
 const VS_BODY = /* glsl */`
-  vec2 cell = uBase + iCell, hc = cell + uSeed;
+  int ci = gl_InstanceID < uRun.x ? gl_InstanceID : uRun.x + (gl_InstanceID - uRun.x + uRun.y) % uRun.z;
+  vec2 cell = uBase + texelFetch(uCells, ivec2(ci % uRun.w, ci / uRun.w), 0).rg, hc = cell + uSeed;
   float grow = 1.0;
   if (uSeed.x != 0.0) { // infill: each cell has its turn (h5), and grows up out of the ground as uFill passes it
     grow = 1.0 - smoothstep(uFill - 0.12, uFill, gh(hc + 97.71));
@@ -379,7 +380,7 @@ function patch(mat, U, kind) {
       .replace('#include <color_fragment>', `#include <color_fragment>
         diffuseColor.rgb *= ${kind === 3 ? 'vGC * card.rgb;' : `vGC * (uCardLum > 0.0 ? vec3(dot(card.rgb, vec3(0.299, 0.587, 0.114)) / uCardLum) : card.rgb * 2.0) * mix(${kind === 0 ? '0.86, 1.08' : kind > 0.5 && kind < 1.5 ? '0.6, 1.1' : '0.55, 1.12'}, smoothstep(0.0, 0.8, vLeaf.y));`} // the scan's light and shade, darker at the root (a mown lawn hardly: its roots are in the thatch)`);
   };
-  mat.customProgramCacheKey = () => 'groundcover5' + kind;
+  mat.customProgramCacheKey = () => 'groundcover6' + kind;
 }
 
 // ---------------------------------------------------------------- the layers
@@ -418,10 +419,9 @@ export class GroundCover {
       // the cells within the ring (a disc for the near layers), round the camera's cell
       const N = Math.ceil(2 * L.R / L.s), lo = Math.max(0, ((L.r0 || 0) - 2 * L.s) / L.s), hi = L.R / L.s + 1.5, list = [];
       for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const x = i - N / 2, z = j - N / 2, d = Math.hypot(x + 0.5, z + 0.5); if (d >= lo && d <= hi) list.push(x, z); }
-      const cells = new Float32Array(list);
-      L.geo.setAttribute('iCell', new THREE.InstancedBufferAttribute(cells, 2)); L.geo.instanceCount = cells.length / 2;
+      this.orderCells(L, list);
       const U2 = Object.assign({}, this.shared, { uBase: { value: new THREE.Vector2() }, uS: { value: L.s }, uR: { value: L.R }, uR0: { value: L.r0 || 0 }, uBig: { value: L.big || 1 }, uCard: { value: cards[L.kind] }, uCardLum: { value: C ? C.lum[L.kind] || 0 : 0 } });
-      U2.uSeed = { value: new THREE.Vector2(0, 0) }; U2.uFill = { value: 1 };
+      U2.uSeed = { value: new THREE.Vector2(0, 0) }; U2.uFill = { value: 1 }; U2.uCells = { value: L.tex }; U2.uRun = { value: L.run };
       L.U = U2;
       const mat = new THREE.MeshLambertMaterial({ color: 0xffffff, side: THREE.DoubleSide });
       patch(mat, U2, L.kind);
@@ -440,6 +440,29 @@ export class GroundCover {
       patch(mat, U3, L.kind);
       const m = new THREE.Mesh(L.geo, mat); m.frustumCulled = false; m.receiveShadow = true; m.castShadow = false; m.visible = false;
       m.name = L.mesh.name + ':infill'; scene.add(m); this.twins.push({ L, m, U: U3 });
+    }
+  }
+  // A ring's cells: first the few round the camera, always drawn, then the rest by the way they lie from it, so the ones
+  // in the picture are one run of them (view()): a third of the ring is sent to be drawn, not all of it. Within a slice
+  // of the way round the nearest come first, so what they hide is thrown away early.
+  orderCells(L, list) {
+    const { THREE } = this, n = list.length / 2, NEAR = Math.max(7 / L.s, 4.5), BINS = 128, o = [];
+    for (let i = 0; i < n; i++) { const x = list[i * 2] + 0.5, z = list[i * 2 + 1] + 0.5, d = Math.hypot(x, z), b = d < NEAR ? -1 : Math.min(BINS - 1, Math.floor((Math.atan2(z, x) / (Math.PI * 2) + 0.5) * BINS)); o.push([b, d, i]); }
+    o.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    const W = 256, H = Math.ceil(n / W), T = new Float32Array(W * H * 2), from = new Int32Array(BINS + 1); let near = 0;
+    o.forEach(([b, , i], k) => { T[k * 2] = list[i * 2]; T[k * 2 + 1] = list[i * 2 + 1]; if (b < 0) near++; else from[b + 1]++; }); for (let b = 0; b < BINS; b++) from[b + 1] += from[b];
+    L.tex = new THREE.DataTexture(T, W, H, THREE.RGFormat, THREE.FloatType); L.tex.magFilter = L.tex.minFilter = THREE.NearestFilter; L.tex.needsUpdate = true;
+    L.n = n; L.near = near; L.from = from; L.run = new THREE.Vector4(near, 0, Math.max(1, n - near), W); L.geo.instanceCount = n; L.geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e6);
+  }
+  // the run of each ring's cells the camera can see (all of them when it looks steeply down): once a frame, just before
+  // it's drawn, when the camera is where it will be
+  view(camera) {
+    camera.updateMatrixWorld(); const e = camera.matrixWorld.elements, fx = -e[8], fy = -e[9], fz = -e[10], h = Math.hypot(fx, fz), tv = Math.tan(camera.fov * Math.PI / 360), k = h - tv * Math.abs(fy); let half = Math.PI, mid = 0;
+    if (h > 0.3 && k > 0.05) { half = Math.atan2(tv * camera.aspect, k) + 0.26; mid = Math.atan2(fz, fx); } // + a tuft's own width and the camera's place in its cell, seen from 7 m
+    for (const L of this.layers) {
+      const B = L.from.length - 1, rest = L.n - L.near; let n = rest, a = 0;
+      if (half < 2.6) { const b0 = Math.floor(((mid - half) / (Math.PI * 2) + 0.5) * B), b1 = Math.floor(((mid + half) / (Math.PI * 2) + 0.5) * B) + 1, w = b => ((b % B) + B) % B; a = L.from[w(b0)]; const z = L.from[w(b1)]; n = z >= a ? z - a : rest - a + z; }
+      L.run.y = a; L.geo.instanceCount = L.near + n;
     }
   }
   // the share of infill wanted (0..1); update() moves the drawn share toward it, growing in slowly and sinking back

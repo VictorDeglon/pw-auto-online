@@ -273,7 +273,7 @@ export function createOuter(E) {
     // meshes, one builder at a time, into their pieces
     // meshes, one builder at a time, off-scene (so nothing shows before it's solid) ...
     t.phase = 'meshes'; t.staging = new THREE.Group();
-    for (const sb of subs) { const out = { lod: [] }; sb.stage = new THREE.Group(); t.staging.add(sb.stage); for (const _ of E.meshChunkSteps(sb.ch, sb.stage, out)) yield; sb.ch = null; }
+    for (const sb of subs) { const out = { lod: [], free: true }; sb.stage = new THREE.Group(); t.staging.add(sb.stage); for (const _ of E.meshChunkSteps(sb.ch, sb.stage, out)) yield; sb.ch = null; }
     // ... then into the scene in the same frame as the walls go solid
     t.phase = 'show';
     for (const sb of subs) { for (const m of sb.stage.children.slice()) sb.group.add(m); sb.stage = null; } t.staging = null; t.subs = subs;
@@ -286,7 +286,7 @@ export function createOuter(E) {
     if (E.plantTiles && t.photo) { const s0 = performance.now(); try { t.trees = E.plantTiles(t, t.photo.image); } catch (e) { console.warn('[outer] plant', t.k, e); t.trees = false; } slow('plant', performance.now() - s0); }
   }
   O.plantAll = () => { for (const t of O.tiles.values()) if (t.built && !t.trees) plant(t); };
-  O.vegNear = (dt, cam) => { for (const t of O.tiles.values()) { const V = t.trees && t.trees.veg; if (!V) continue; const L = V.last; L.t += dt; if (Math.hypot(cam.x - L.x, cam.z - L.z) > 6 || L.t > 2) { V.updateNear(cam.x, cam.z); L.x = cam.x; L.z = cam.z; L.t = 0; } } };
+  O.vegNear = (dt, camera) => /* once a frame, just before it's drawn */ { for (const t of O.tiles.values()) { const V = t.trees && t.trees.veg; if (V) { V.follow(dt, camera); V.shadowsFrom(); } } };
   O.seaLevel = () => E.seaLevel();
   function area(p) { let a = 0; for (let i = 0, n = p.length / 2, j = n - 1; i < n; j = i++) a += (p[j * 2] + p[i * 2]) * (p[j * 2 + 1] - p[i * 2 + 1]); return Math.abs(a) / 2; }
   function slow(k, ms, t) { const S = O.stats.slow || (O.stats.slow = {}); if (!(ms < (S[k] || 0))) S[k] = Math.round(ms); if (t) { const P = t.ms || (t.ms = {}); P[k] = (P[k] || 0) + ms; } } // worst step of each kind; each tile's time per phase
@@ -314,6 +314,7 @@ export function createOuter(E) {
     if (t.props) E.dropKit(t.props); if (t.trees && E.dropTrees) E.dropTrees(t.trees);
     t.group = null; t.staging = null; t.terrain = null; t.terrains = null; t.subs = null; t.built = false; t.photo = null; t.mat = null; t.props = null; t.trees = null; t.polys = [0, 0]; t.bld = [0, 0];
   }
+  O.rebuildAll = () => { for (const t of [...O.tiles.values()]) unload(t); }; // after a lost graphics context: the tiles' vertices were only on the card
   function unload(t) { unbuild(t); O.tiles.delete(t.k); t.rs = null; t.hN = t.hM = null; t.d = null; }
   return O;
 }

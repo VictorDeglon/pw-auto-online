@@ -10,6 +10,7 @@
 // by material), drawn as instances near the camera.
 //   const TR = createTrailers(THREE, scene, spots, { boatModel })   spots: [{ x, y, z, rot, kind }]   TR.update(camera)
 import { BoatKit, boatMats } from './boatmodels.js';
+import { lodReady, mergeTinted, simplify } from '../meshlod.js';
 
 function wheels(K, zs, track, r = 0.34) { // tyres, rims and hubs on a straight axle, fenders over them
   for (const z of zs) for (const s of [1, -1]) {
@@ -101,12 +102,19 @@ export function createTrailers(THREE, scene, spots, o = {}) {
     q.setFromAxisAngle(up, s.rot); g.list.push({ x: s.x, z: s.z, m: new THREE.Matrix4().compose(v.set(s.x, s.y, s.z), q, one) });
   }
   for (const g of groups.values()) for (let i = 0; i < g.ims.length; i++) { const im = g.ims[i], n = g.list.length, big = new THREE.InstancedMesh(im.geometry, im.material, n); big.count = 0; big.frustumCulled = false; big.castShadow = true; big.receiveShadow = true; big.name = im.name; scene.remove(im); scene.add(big); g.ims[i] = big; }
-  const last = { x: 1e9, z: 1e9, t: 0 }, R = 450;
+  // past NEAR m each one is a single light mesh in its own colours (src/meshlod.js) in place of a dozen parts
+  lodReady.then(() => { const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.45, metalness: 0.15, vertexColors: true, side: THREE.DoubleSide });
+    for (const [k, g] of groups) { const im = new THREE.InstancedMesh(simplify(THREE, mergeTinted(THREE, g.ims.filter(m => !m.material.transparent)), 1400), mat, g.list.length); im.count = 0; im.visible = false; im.frustumCulled = false; im.castShadow = im.receiveShadow = true; im.name = 'trailer-far:' + k; scene.add(im); g.far = im; }
+    last.t = 90; });
+  const last = { x: 1e9, z: 1e9, t: 0 }, R = 450, NEAR = 45;
+  const put = (im, n) => { if (!n && !im.count) return; im.count = n; im.instanceMatrix.needsUpdate = true; im.instanceMatrix.clearUpdateRanges(); im.instanceMatrix.addUpdateRange(0, n * 16); im.visible = n > 0; }; // none near: not drawn at all (zero instances still cost a draw in each pass)
   return {
     count: spots.length,
     update(camera) {
-      const cx = camera.position.x, cz = camera.position.z; if ((cx - last.x) ** 2 + (cz - last.z) ** 2 < 20 * 20 && ++last.t < 90) return; last.x = cx; last.z = cz; last.t = 0;
-      for (const g of groups.values()) { let n = 0; for (const s of g.list) if ((s.x - cx) ** 2 + (s.z - cz) ** 2 < R * R) { for (const im of g.ims) im.setMatrixAt(n, s.m); n++; } for (const im of g.ims) { im.count = n; im.instanceMatrix.needsUpdate = true; im.visible = n > 0; } } // none near: not drawn at all (zero instances still cost a draw in each pass)
+      const cx = camera.position.x, cz = camera.position.z; if ((cx - last.x) ** 2 + (cz - last.z) ** 2 < 8 * 8 && ++last.t < 90) return; last.x = cx; last.z = cz; last.t = 0;
+      for (const g of groups.values()) { let n = 0, f = 0; const rn = g.far ? NEAR : R;
+        for (const s of g.list) { const d2 = (s.x - cx) ** 2 + (s.z - cz) ** 2; if (d2 < rn * rn) { for (const im of g.ims) im.setMatrixAt(n, s.m); n++; } else if (d2 < R * R) g.far.setMatrixAt(f++, s.m); }
+        for (const im of g.ims) put(im, n); if (g.far) put(g.far, f); }
     },
   };
 }

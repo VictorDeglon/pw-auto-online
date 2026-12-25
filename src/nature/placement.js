@@ -109,7 +109,7 @@ export function plantOne(D, i, r, ctx, veg, rnd) {
   if (!TREE_SPECIES.has(want) && ctx.reject && ctx.reject(x, z, V.width * scale * 0.5 + 0.3)) return null; // a shrub's crown mustn't reach over a road or a walk
   const t0 = TINT[want] || TINT[sp] || [1, 1, 1], tint = bt ? [t0[0] * bt[0], t0[1] * bt[1], t0[2] * bt[2]] : t0, b = 0.88 + rnd() * 0.24, h = rnd() * 0.08 - 0.04;
   const y = rootY(ctx.heightAt, x, z, sp, scale, V) - 0.08 * scale;
-  const instIdx = veg.inst.get(sp) ? veg.inst.get(sp).x.length : 0;
+  const instIdx = veg.n(sp);
   veg.add(sp, x, y, z, rnd() * Math.PI * 2, scale, vi, [tint[0] * b * (1 + h), tint[1] * b, tint[2] * b * (1 - h)]);
   return [sp, instIdx, TREE_SPECIES.has(want)];
 }

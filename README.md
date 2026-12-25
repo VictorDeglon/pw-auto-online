@@ -150,7 +150,7 @@ NAIP (public domain). Terrain: Mapzen / AWS Terrain Tiles, USGS 3DEP. Textures a
 Sketchfab artists (CC BY and CC0; each model, its author, its link and its licence are in `assets/sf/CREDITS.md`). Aircraft: Poly by Google, Vojtěch Balák, Gilang Romadhan and jeremy via Poly Pizza (CC BY
 3.0, see `assets/aircraft/LICENSE.md`). People: Microsoft Rocketbox Avatar Library (MIT, see `assets/humans/LICENSE-Rocketbox.md`); their animations are from Mixamo by Adobe, re-aimed onto the Rocketbox skeleton by `tools/humans/mixamo.mjs` (the clips are listed in `tools/humans/mixamo.json`). Outlaws: rigged characters from Sketchfab by
 renderpeople and others (CC BY 4.0; each model, its author, its link and what was changed are in `assets/humans/outlaws.json`). Music: Kevin
-MacLeod, incompetech.com (CC BY 4.0). Firebase JS SDK (Apache-2.0).
+MacLeod, incompetech.com (CC BY 4.0). Firebase JS SDK (Apache-2.0). meshoptimizer by Arseny Kapoulkine (MIT).
 
 A fan-made game. Not affiliated with or endorsed by the City of Poway, Poway Unified School District or any business
 shown.

@@ -497,7 +497,7 @@ export function dress(THREE, r, protoRoot, code) {
       const [kx, ky, kz] = A.neckAt, reach = Math.max(A.torso.f(kx, ky) - kz, kz - A.torso.b(kx, ky + 0.02)), k = Math.max(0.92, Math.min(1.4, (reach + 0.012) / 0.075));
       thing.scale.set((1 + k) / 2, 1, k);
     }
-    pivot.add(thing); bone.add(pivot); r.worn.push(pivot);
+    pivot.add(thing); bone.add(pivot); for (let o = bone; o && o.isBone; o = o.parent) o.visible = true; r.worn.push(pivot); // (see quietBones, src/humans.js)
   }
   return r;
 }

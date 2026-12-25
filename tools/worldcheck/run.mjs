@@ -33,7 +33,7 @@ const argv = process.argv.slice(2), flag = n => argv.includes('--' + n), opt = (
 const OUT = path.resolve(opt('out', path.join(ROOT, 'build/worldcheck'))), QUIET = flag('quiet');
 const log = (...a) => { if (!QUIET) console.log(new Date().toISOString().slice(11, 19), ...a); };
 
-function findChrome() {
+export function findChrome() {
   const env = opt('chrome', process.env.WORLDCHECK_CHROME); if (env) return env;
   const home = os.homedir(), roots = [path.join(home, 'Library/Caches/ms-playwright'), path.join(home, '.cache/ms-playwright'), process.env.PLAYWRIGHT_BROWSERS_PATH].filter(Boolean);
   const pick = [];
@@ -46,7 +46,7 @@ function findChrome() {
 }
 
 // ---- the DevTools protocol over a pipe: fd 3 to the browser, fd 4 back, each message JSON ending in a NUL
-class CDP {
+export class CDP {
   constructor(proc) {
     this.id = 0; this.wait = new Map(); this.on = new Map(); this.buf = '';
     this.w = proc.stdio[3]; proc.stdio[4].on('data', d => { this.buf += d.toString('utf8'); let k; while ((k = this.buf.indexOf('\0')) >= 0) { const m = JSON.parse(this.buf.slice(0, k)); this.buf = this.buf.slice(k + 1); this.msg(m); } });

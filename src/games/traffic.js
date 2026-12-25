@@ -54,7 +54,7 @@ export function createCarKit(parent) {
   const { THREE } = ctx, models = [], inv = new THREE.Matrix4();
   function partsOf(c, far) { // the instanced parts of one built car at one level: its shell and wheels, or its proxy
     const out = [], wheelOf = new Map(); c.wheels.forEach((w, i) => w.w.traverse(o => wheelOf.set(o, i)));
-    const skip = new Set([...(c.detail || []), c.far, far ? null : c.proxy].filter(Boolean));
+    const skip = new Set([...(c.detail || []), c.far, c.shade, far ? null : c.proxy].filter(Boolean));
     c.g.traverse(o => {
       if (!o.isMesh || (far ? o !== c.proxy : skip.has(o)) || (c.beam && (o === c.beam || o.parent === c.beam))) return;
       const wi = wheelOf.has(o) ? wheelOf.get(o) : -1, tint = !!(o.material.userData && o.material.userData.base);

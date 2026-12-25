@@ -196,7 +196,7 @@ async function checkPlants(ctx) {
   if (skip) f.notes.push(`${ns} yard plants the planting passes over (on paving, in a lot, a pool or a building) not counted`);
   // whatever is planted so far (the scatter of brush, stones and flowers is only in these; planting streams in after load)
   const WILD = /^(scruboak|bush|chap|chapbig|boulder|pebbles|stone|branches|opuntia)$/, PADS = A.PADS; let np = 0;
-  if (V && V.inst) { let k = 0; for (const [sp, a] of V.inst) { for (let i = 0; i < a.x.length; i++) { if (a.s && a.s[i] === 0) continue; np++; const x = a.x[i], z = a.z[i]; test(x, z, sp);
+  if (V && V.inst) { let k = 0; for (const [sp, a] of V.inst) { for (let i = 0; i < a.n; i++) { if (a.S[i] === 0) continue; np++; const x = a.P[i * 4], z = a.P[i * 4 + 2]; test(x, z, sp);
       if (WILD.test(sp) && PADS && PADS.at(x, z) !== null) f.add('pad', x, z, 0, sp, 'wild planting on a graded yard');
       if ((++k & 16383) === 0) await wait(); } } }
   // grass: the cover map, read the way the grass shader reads it (bilinear, 4 m texels), on the asphalt and walks

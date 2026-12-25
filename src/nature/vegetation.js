@@ -10,6 +10,10 @@
 // Placement (assignPlants) turns the aerial tree detections into species: planted trees in town, chaparral and
 // sage scrub in the wild (Poway's hills are shrubland; oaks only along creek bottoms), plus succulents.
 
+import { isLeaf, packDepth, packNear } from './packnear.js';
+import { thin, weld } from './thin.js';
+import { lodReady } from '../meshlod.js';
+
 export const IGN = 'fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))';
 
 // ---------------------------------------------------------------- loading
@@ -31,15 +35,37 @@ export async function loadVegetation(THREE, gltfLoader, renderer, base = 'assets
   await Promise.all(Object.entries(man.species).map(async ([name, sp]) => {
     const [alb, nrm] = await Promise.all([tex(base + sp.atlas + '_alb.webp', true), tex(base + sp.atlas + '_nrm.webp', false)]);
     const rec = { name, ...sp, alb, nrm, lods: sp.variants.map(() => null), hasLod: sp.variants.some(v => v.lod), imps: [] };
-    let pending = sp.variants.filter(v => v.lod).length, failed = 0;
+    const in_ = sp.variants.map(() => null); let pending = sp.variants.filter(v => v.lod).length, failed = 0;
     sp.variants.forEach((v, i) => { if (v.lod) gltfLoader.loadAsync(base + v.lod).then(g => {
-      const lod = mergeLod(THREE, g.scene); // its textures go up now, not in the frame that first draws it
-      if (lod) for (const m of lod.mats) if (m && m.map) try { renderer.initTexture(m.map); } catch (e) { }
-      rec.lods[i] = lod; if (!lod) failed++; }).catch(e => { failed++; console.warn('[veg] near model failed:', v.lod, e && e.message || e); })
-      .finally(() => { if (--pending === 0 && failed && !rec.lods.some(l => l)) noNear(rec); }); });
+      const lod = mergeLod(THREE, g.scene); in_[i] = lod; if (!lod) failed++; }).catch(e => { failed++; console.warn('[veg] near model failed:', v.lod, e && e.message || e); })
+      .finally(() => { if (--pending) return; // all in: one texture array for the species, then they show (its textures go up now, not in the frame that first draws it)
+        rec.lods = in_; try { packNear(THREE, renderer, rec); } catch (e) { console.warn('[veg] not packed:', name, e && e.message || e); }
+        lighten(THREE, rec);
+        for (const l of rec.lods) if (l && !l.pack) for (const m of l.mats) if (m && m.map) try { renderer.initTexture(m.map); } catch (e) { }
+        if (failed && !rec.lods.some(l => l)) noNear(rec); }); });
     species.set(name, rec);
   }));
   return { THREE, species };
+}
+
+// the plants grown in code and the scanned ones (speciesFrom), once they and their `near` are set: one texture array and
+// one draw a plant instead of one each for its wood and its leaves, and the lighter copies
+export async function prepare(THREE, renderer, species) {
+  for (const rec of species) { if (!rec.procedural || rec.prepared) continue; rec.prepared = true;
+    try { packNear(THREE, renderer, rec, true); } catch (e) { console.warn('[veg] not packed:', rec.name, e && e.message || e); }
+    await lighten(THREE, rec); }
+}
+
+// a species' near models, made cheaper to draw: shared corners stored once, and a lighter copy (l.thin) for the plants
+// further off than thinFrom() (updateNear picks). A model and its copy share their material, so there's no extra program.
+const thinFrom = (near, R) => near != null ? Math.max(8, near * 0.42) : Math.max(16, R * 0.4);
+export async function lighten(THREE, rec) {
+  await lodReady; // (without WebAssembly only whole leaves are dropped)
+  for (const l of rec.lods) { if (!l || l.thin !== undefined || l.geo.groups.length > 1) continue; l.thin = null;
+    try { weld(THREE, l.geo); if (!l.geo.boundingBox) l.geo.computeBoundingBox(); const b = l.geo.boundingBox, size = Math.max(b.max.x - b.min.x, b.max.y - b.min.y, b.max.z - b.min.z, 0.1);
+      const g = thin(THREE, l.geo, 0.36, { error: Math.min(0.02, thinFrom(rec.near, 40) * 0.0015 / size) }); /* what moves stays about a pixel at that distance */ if (g && l.geo.groups.length) g.addGroup(0, g.index.count, l.geo.groups[0].materialIndex); l.thin = g;
+    } catch (e) { console.warn('[veg] no lighter copy:', rec.name, e && e.message || e); }
+    await new Promise(r => setTimeout(r, 0)); }
 }
 
 // a species whose near models all failed keeps its impostors at every distance (they hide inside the near radius, where
@@ -97,6 +123,7 @@ export function natureUniforms(THREE) {
     uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color(1, 1, 1) },
     uSky: { value: new THREE.Color(0.5, 0.6, 0.7) }, uGround: { value: new THREE.Color(0.3, 0.28, 0.2) },
     uTime: { value: 0 }, uWind: { value: 1 }, uWindBase: { value: 1 }, uGust: { value: 0.5 }, uNear: { value: 55 }, uBand: { value: 3 }, uFar: { value: 2400 },
+    uCam: { value: new THREE.Vector3() }, // where you look from (the shadow pass's own camera is the sun)
   };
 }
 
@@ -105,8 +132,8 @@ const IMP_VS = /* glsl */`
 uniform vec4 uVar[8]; uniform vec2 uBlk[8]; uniform vec2 uBlocks; uniform float uG;
 uniform float uNear, uBand, uFar, uTime, uWind, uGust, uSway;
 attribute vec4 iPos;   // base x, y, z, rotation about Y
-attribute vec2 iSV;    // scale, variant
-attribute vec3 iTint;
+attribute float iS;    // scale
+attribute vec4 iTV;    // tint x 128 (r, g, b), variant
 varying vec2 vUv0; varying vec2 vUv1; varying vec2 vUv2; varying vec2 vUv3; varying vec4 vW;
 varying vec3 vTint; varying float vFade; varying vec3 vBr; varying vec3 vBu; varying vec3 vBf;
 #include <fog_pars_vertex>
@@ -119,12 +146,23 @@ vec2 frameUv(vec2 f, vec3 rel, float R, vec2 blk) {
   vec2 uv = clamp(vec2(dot(rel, r), dot(rel, u)) / (2.0 * R) + 0.5, 0.004, 0.996);
   return (blk + (f + uv) / uG) / uBlocks;
 }
+#ifdef SUN_SHADOW
+uniform vec3 uSunDir, uCam; uniform float uShNear;
+#endif
 void main() {
-  int vi = int(iSV.y + 0.5); vec4 cr = uVar[vi]; float R = cr.w; float s = iSV.x;
+  int vi = int(iTV.w + 0.5); vec4 cr = uVar[vi]; float R = cr.w; float s = iS;
   float cs = cos(iPos.w), sn = sin(iPos.w);
   #define ROT(v) vec3(cs * (v).x + sn * (v).z, (v).y, -sn * (v).x + cs * (v).z)
   #define IROT(v) vec3(cs * (v).x - sn * (v).z, (v).y, sn * (v).x + cs * (v).z)
   vec3 cW = iPos.xyz + ROT(cr.xyz) * s;
+  { // out of the picture (or of the shadow map's square): dropped here, before the frames are worked out
+    vec4 cc = projectionMatrix * viewMatrix * vec4(cW, 1.0); float m = R * s * 1.3; vec2 e = m * vec2(projectionMatrix[0][0], projectionMatrix[1][1]);
+    if (s <= 0.0 || abs(cc.x) > cc.w + e.x + m * abs(projectionMatrix[2][3]) || abs(cc.y) > cc.w + e.y + m * abs(projectionMatrix[2][3]) || cc.w < -m) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); return; } }
+  #ifdef SUN_SHADOW // the caster: the plant as the sun sees it, from where its near mesh stops casting (uShNear)
+  float dBase = distance(uCam, iPos.xyz); vFade = 1.0;
+  if (dBase < uShNear || dBase > uFar * clamp(R * s / 3.5, 0.3, 1.0)) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); return; }
+  vec3 toCam = uSunDir;
+  #else
   float dBase = distance(cameraPosition, iPos.xyz);
   vFade = smoothstep(uNear, uNear + uBand, dBase);
   // small plants stop drawing sooner: a 2 m shrub is under a pixel long before uFar, and the photo shows it there anyway
@@ -132,6 +170,7 @@ void main() {
   if (vFade <= 0.0 || dBase > farD) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); return; }
   vFade *= 1.0 - smoothstep(farD * 0.86, farD, dBase); // out at the far end it dithers away over the last stretch, never pops
   vec3 toCam = normalize(cameraPosition - cW);
+  #endif
   vec3 vO = IROT(toCam); vO.y = max(vO.y, 0.0); vO = normalize(vO + vec3(0.0, 1e-4, 0.0));
   vec3 bu = normalize(vec3(0.0, 1.0, 0.0) - vO * vO.y); vec3 br = cross(bu, vO);
   vec3 rel = (br * position.x + bu * position.y) * R;
@@ -148,7 +187,7 @@ void main() {
   vUv0 = frameUv(f0, rel, R, blk); vUv1 = frameUv(vec2(f1.x, f0.y), rel, R, blk);
   vUv2 = frameUv(vec2(f0.x, f1.y), rel, R, blk); vUv3 = frameUv(f1, rel, R, blk);
   vW = vec4((1.0 - fr.x) * (1.0 - fr.y), fr.x * (1.0 - fr.y), (1.0 - fr.x) * fr.y, fr.x * fr.y);
-  vBr = ROT(br); vBu = ROT(bu); vBf = ROT(vO); vTint = iTint;
+  vBr = ROT(br); vBu = ROT(bu); vBf = ROT(vO); vTint = iTV.rgb / 128.0;
   vec4 mvPosition = viewMatrix * vec4(pW, 1.0);
   gl_Position = projectionMatrix * mvPosition;
   #include <fog_vertex>
@@ -176,6 +215,22 @@ void main() {
   #include <fog_fragment>
 }`;
 
+// the same plants in the shadow maps: each a card facing the sun with its silhouette from there (two triangles for a
+// tree; its near mesh, ~10k of them, casts only close to you). The card stands where the crown turns from the sun, so
+// what's behind it is what the plant shades.
+const IMP_SH_FS = /* glsl */`
+uniform sampler2D uAlb;
+varying vec2 vUv0; varying vec2 vUv1; varying vec2 vUv2; varying vec2 vUv3; varying vec4 vW;
+#include <packing>
+void main() {
+  float a = texture2D(uAlb, vUv0).a * vW.x + texture2D(uAlb, vUv1).a * vW.y + texture2D(uAlb, vUv2).a * vW.z + texture2D(uAlb, vUv3).a * vW.w;
+  if (a < 0.42) discard;
+  gl_FragColor = packDepthToRGBA(gl_FragCoord.z);
+}`;
+function impostorShadow(THREE, sp, main, U, near) {
+  const m = new THREE.ShaderMaterial({ vertexShader: IMP_VS, fragmentShader: IMP_SH_FS, defines: { SUN_SHADOW: 1 }, side: THREE.DoubleSide });
+  m.uniforms = { ...main.uniforms, uCam: U.uCam, uSunDir: U.uSunDir, uShNear: near }; m.name = 'impostor-shadow'; return m;
+}
 function impostorMaterial(THREE, sp, U) {
   const V = sp.variants;
   const uVar = Array.from({ length: 8 }, (_, i) => { const v = V[Math.min(i, V.length - 1)]; return new THREE.Vector4(v.center[0], v.center[1], v.center[2], v.radius); });
@@ -196,10 +251,12 @@ function impostorMaterial(THREE, sp, U) {
 // it), wind sway growing with height plus a flutter on the leaves, an anti-aliased alpha cut that keeps its coverage in
 // the distance, and two-sided foliage: sunlight coming through the leaves when they're backlit or you look toward the
 // sun through the crown.
-function patchNear(mat, U, sway, leaf) {
+function patchNear(mat, U, sway, leaf, pack = null) { // pack: leaves and wood in one mesh, the texture by layer (packnear.js)
+  const LEAF = pack ? 'vLay.y > 0.5' : 'true';
   const SW = { value: sway };
   mat.onBeforeCompile = sh => {
     for (const k of ['uNear', 'uBand', 'uTime', 'uWind', 'uGust', 'uSunDir', 'uSunCol']) sh.uniforms[k] = U[k];
+    if (pack) sh.uniforms.uArr = pack.uArr;
     sh.uniforms.uSway = SW; // a uniform, not a constant: every species shares the same two programs (each one costs half a second to compile on Windows)
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nuniform float uNear, uBand, uTime, uWind, uGust, uSway; varying float vNearFade;')
@@ -211,7 +268,7 @@ function patchNear(mat, U, sway, leaf) {
           float wave = 0.5 + 0.5 * sin(dot(ipos.xz, vec2(0.013, 0.007)) - uTime * 1.7), sw = uWind * uSway * hgt * hgt / (1.0 + hgt) * (0.6 + uGust * wave); // gusts roll across as waves
           transformed.x += sin(uTime * 1.3 + ph + transformed.y * 0.4) * sw;
           transformed.z += cos(uTime * 1.1 + ph * 1.3 + transformed.x * 0.4) * sw * 0.7;
-          ${leaf ? 'transformed += objectNormal * sin(uTime * 6.3 + dot(transformed, vec3(3.1, 1.7, 2.3)) + ph) * 0.025 * uWind * min(hgt, 1.0);' : ''}
+          ${pack ? 'if (aLay.y > 0.5) ' : ''}${leaf ? 'transformed += objectNormal * sin(uTime * 6.3 + dot(transformed, vec3(3.1, 1.7, 2.3)) + ph) * 0.025 * uWind * min(hgt, 1.0);' : ''}
         #else
           vNearFade = 1.0;
         #endif`);
@@ -219,10 +276,10 @@ function patchNear(mat, U, sway, leaf) {
       .replace('#include <common>', '#include <common>\nvarying float vNearFade; uniform vec3 uSunDir, uSunCol;')
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\nif (${IGN} >= vNearFade) discard;`)
       .replace('#include <normal_fragment_begin>', leaf ? `#include <normal_fragment_begin>
-        normal = normalize(vNormal); // leaf normals point out of the crown on both faces: a flipped back face lit the inside` : '#include <normal_fragment_begin>');
+        if (${LEAF}) normal = normalize(vNormal); // leaf normals point out of the crown on both faces: a flipped back face lit the inside` : '#include <normal_fragment_begin>');
     if (leaf) fs = fs
-      .replace('#include <alphatest_fragment>', `{ // keep thin leaves from thinning out with the mip level, then cut at 0.5
-          vec2 tsz = vec2(textureSize(map, 0)); vec2 dx = dFdx(vMapUv * tsz), dy = dFdy(vMapUv * tsz);
+      .replace('#include <alphatest_fragment>', `if (${LEAF}) { // keep thin leaves from thinning out with the mip level, then cut at 0.5
+          vec2 tsz = ${pack ? 'vLay.zw' : 'vec2(textureSize(map, 0))'}; vec2 dx = dFdx(vMapUv * tsz), dy = dFdy(vMapUv * tsz);
           float mip = max(0.0, 0.5 * log2(max(dot(dx, dx), dot(dy, dy))));
           diffuseColor.a *= 1.0 + mip * 0.25;
           float cov = clamp((diffuseColor.a - 0.5) / max(fwidth(diffuseColor.a), 1e-3) + 0.5, 0.0, 1.0); // alpha to coverage: MSAA-smooth leaf edges
@@ -230,91 +287,118 @@ function patchNear(mat, U, sway, leaf) {
           diffuseColor.a = cov;
         }`)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
-        { vec3 Ls = normalize((viewMatrix * vec4(uSunDir, 0.0)).xyz), V = normalize(vViewPosition);
+        if (${LEAF}) { vec3 Ls = normalize((viewMatrix * vec4(uSunDir, 0.0)).xyz), V = normalize(vViewPosition);
           float back = max(dot(-normal, Ls), 0.0), thru = pow(max(dot(-V, Ls), 0.0), 4.0);
           reflectedLight.directDiffuse += diffuseColor.rgb * uSunCol * (back * 0.22 + thru * 0.5) * vec3(1.0, 1.06, 0.62) * RECIPROCAL_PI; }`);
+    if (pack) {
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aLay; flat varying vec4 vLay;').replace('#include <begin_vertex>', 'vLay = aLay;\n#include <begin_vertex>');
+      fs = fs.replace('#include <common>', '#include <common>\nprecision mediump sampler2DArray; uniform sampler2DArray uArr; flat varying vec4 vLay;')
+        .replace('#include <map_fragment>', '{ vec4 t = texture(uArr, vec3(vMapUv, vLay.x)); if (vLay.y < 0.5) t.a = 1.0; diffuseColor *= t; }')
+        .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vLay.y > 0.5 ? 0.75 : 0.92;');
+    }
     sh.fragmentShader = fs;
   };
-  mat.customProgramCacheKey = () => 'nearveg3' + (leaf ? 'leaf' : '');
+  mat.customProgramCacheKey = () => 'nearveg4' + (pack ? 'pack' : leaf ? 'leaf' : '');
 }
 
 // ---------------------------------------------------------------- the renderer
+// One species' plants in typed arrays that grow by half as they fill (the map holds 1.7 million: as plain arrays they
+// were ~150 MB of heap). P: x, y, z, turn; S: scale (0: knocked out); T: tint x 128 (r, g, b), variant. n of them.
+class Plants {
+  constructor() { this.n = 0; this.P = new Float32Array(256 * 4); this.S = new Float32Array(256); this.T = new Uint8Array(256 * 4); this.maxS = 0; this.cells = null; this.nIn = 0; this.at = null; this.rings = null; }
+  push(x, y, z, rot, s, v, t) {
+    if (this.n === this.S.length) { const cap = Math.ceil(this.n * 1.5), P = new Float32Array(cap * 4), S = new Float32Array(cap), T = new Uint8Array(cap * 4); P.set(this.P); S.set(this.S); T.set(this.T); this.P = P; this.S = S; this.T = T; }
+    const i = this.n++, k = i * 4, P = this.P, T = this.T; P[k] = x; P[k + 1] = y; P[k + 2] = z; P[k + 3] = rot; this.S[i] = s; if (s > this.maxS) this.maxS = s;
+    T[k] = Math.min(255, t[0] * 128 + 0.5); T[k + 1] = Math.min(255, t[1] * 128 + 0.5); T[k + 2] = Math.min(255, t[2] * 128 + 0.5); T[k + 3] = v;
+  }
+}
+const VIEW_PAD = 14, VIEW_TURN = Math.cos(0.2); // m a plant may stand outside the picture and still be gathered; the turn (11 degrees) after which the near plants are gathered again
 export class Vegetation {
   constructor(THREE, lib, scene, U, opts = {}) {
     this.THREE = THREE; this.lib = lib; this.scene = scene; this.U = U;
-    this.opts = Object.assign({ cell: 64, nearShadows: true, reach: false }, opts);
+    // shadowNear: how far a near mesh casts its own shadow; past it the plant's card facing the sun does (impostorShadow)
+    this.opts = Object.assign({ cell: 64, nearShadows: true, reach: false, shadowNear: 26 }, opts);
     // reach (the core's big planting): each species' impostor buffer holds only the cells within its reach of the camera
     // (gather): all the map's 1.7 million were drawn every frame and dropped one by one in the vertex shader past it
     this.reachQ = []; this.reachAt = { x: 1e9, z: 1e9 };
-    this.inst = new Map(); // species -> { x: [], y, z, rot, s, v, tr, tg, tb }
+    this.inst = new Map(); // species -> Plants
     this.near = new Map(); // `${species}/${variant}` -> InstancedMesh
+    this.nearOf = []; // the same meshes by species index, then variant
+    this.thinOf = []; // their lighter copies for the middle distance (lighten), the same way
     this.grid = new Map(); // cell -> [species index, instance index, ...]
-    this.last = { x: 1e9, z: 1e9, t: -1e9 };
+    this.last = { x: 1e9, z: 1e9, fx: 0, fz: 0, t: -1e9 };
   }
+  // how many of a species are planted (the next add's index)
+  n(species) { const a = this.inst.get(species); return a ? a.n : 0; }
   add(species, x, y, z, rot, s, variant, tint) {
-    if (!this.lib.species.has(species)) return false;
     let a = this.inst.get(species);
-    if (!a) { a = { x: [], y: [], z: [], rot: [], s: [], v: [], t: [] }; this.inst.set(species, a); }
-    a.x.push(x); a.y.push(y); a.z.push(z); a.rot.push(rot); a.s.push(s); a.v.push(variant); a.t.push(tint[0], tint[1], tint[2]);
-    return true;
+    if (!a) { if (!this.lib.species.has(species)) return false; this.inst.set(species, a = new Plants()); }
+    a.push(x, y, z, rot, s, variant, tint); return true;
   }
   // knock one plant out (a car drove through it): scale 0 in the impostors and the near meshes. Returns its size.
   hide(species, i) {
-    const a = this.inst.get(species); if (!a || a.s[i] === 0) return null;
-    const sp = this.lib.species.get(species), V = sp.variants[a.v[i]] || sp.variants[0], out = { h: V.height * a.s[i], w: V.width * a.s[i] };
-    a.s[i] = 0;
-    const m = this.meshes && this.meshes.get(species), k = this._slot(a, i); if (m && k >= 0) { const at = m.geometry.attributes.iSV; at.array[k * 2] = 0; at.addUpdateRange(k * 2, 1); at.needsUpdate = true; }
-    this.last.t = 1e9; // re-gather the near meshes next frame
-    return out;
+    const a = this.inst.get(species); if (!a || a.S[i] === 0) return null;
+    const sp = this.lib.species.get(species), V = sp.variants[a.T[i * 4 + 3]] || sp.variants[0], out = { h: V.height * a.S[i], w: V.width * a.S[i] };
+    this._scale(species, a, i, 0); return out;
   }
   // put back a plant hide() took out, at its scale s (a shop's room you stood in, its street tree's canopy through the wall)
-  unhide(species, i, s) {
-    const a = this.inst.get(species); if (!a) return; a.s[i] = s;
-    const m = this.meshes && this.meshes.get(species), k = this._slot(a, i); if (m && k >= 0) { const at = m.geometry.attributes.iSV; at.array[k * 2] = s; at.addUpdateRange(k * 2, 1); at.needsUpdate = true; }
-    this.last.t = 1e9;
+  unhide(species, i, s) { const a = this.inst.get(species); if (a) this._scale(species, a, i, s); }
+  _scale(species, a, i, s) {
+    a.S[i] = s; const m = this.meshes && this.meshes.get(species), k = this._slot(a, i);
+    if (m && k >= 0) { const at = m.geometry.attributes.iS; at.array[k] = s; at.addUpdateRange(k, 1); at.needsUpdate = true; }
+    this.last.t = 1e9; // re-gather the near meshes next frame
   }
-  // the plants standing within r of (x, z) as [species, index, scale, crown width], from the cells flush() filed them in
+  // the plants standing within r of (x, z) as [species, index, scale, crown width, x, z], from the cells flush() filed them in
   around(x, z, r) {
     const C = this.opts.cell, out = [];
     for (let gx = Math.floor((x - r) / C); gx <= Math.floor((x + r) / C); gx++) for (let gz = Math.floor((z - r) / C); gz <= Math.floor((z + r) / C); gz++) {
       const c = this.grid.get(gx * 100000 + gz); if (!c) continue;
-      for (let k = 0; k < c.length; k += 2) { const sp = this.order[c[k]], a = this.inst.get(sp), i = c[k + 1]; if (!a.s[i] || Math.hypot(a.x[i] - x, a.z[i] - z) > r) continue; const V = this.lib.species.get(sp).variants; out.push([sp, i, a.s[i], (V[a.v[i]] || V[0]).width * a.s[i], a.x[i], a.z[i]]); }
+      for (let k = 0; k < c.length; k += 2) { const sp = this.order[c[k]], a = this.inst.get(sp), i = c[k + 1], px = a.P[i * 4], pz = a.P[i * 4 + 2]; if (!a.S[i] || Math.hypot(px - x, pz - z) > r) continue; const V = this.lib.species.get(sp).variants; out.push([sp, i, a.S[i], (V[a.T[i * 4 + 3]] || V[0]).width * a.S[i], px, pz]); }
     }
     return out;
   }
   // one plant as a standalone object at the origin (its own near mesh: same model, materials, size, turn and tint), so a
   // tree a car knocks over falls as the tree you saw. Call before hide(). null when the species has no near mesh.
   standalone(species, i) {
-    const a = this.inst.get(species); if (!a || !a.s[i] || !this.order) return null;
-    const im = this.near.get(`${this.order.indexOf(species)}/${a.v[i]}`); if (!im) return null;
+    const a = this.inst.get(species); if (!a || !a.S[i] || !this.order) return null;
+    const im = this.near.get(`${this.order.indexOf(species)}/${a.T[i * 4 + 3]}`); if (!im) return null;
     const { THREE } = this, one = new THREE.InstancedMesh(im.geometry, im.material, 1); // same shader path as the near meshes
-    one.setMatrixAt(0, new THREE.Matrix4().compose(new THREE.Vector3(), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), a.rot[i]), new THREE.Vector3().setScalar(a.s[i])));
-    one.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array([a.t[i * 3], a.t[i * 3 + 1], a.t[i * 3 + 2]]), 3);
-    one.castShadow = im.castShadow; one.layers.mask = im.layers.mask; one.receiveShadow = true; one.frustumCulled = false; one.name = 'fallen:' + species;
+    one.setMatrixAt(0, new THREE.Matrix4().compose(new THREE.Vector3(), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), a.P[i * 4 + 3]), new THREE.Vector3().setScalar(a.S[i])));
+    one.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array([a.T[i * 4] / 128, a.T[i * 4 + 1] / 128, a.T[i * 4 + 2] / 128]), 3);
+    one.customDepthMaterial = im.customDepthMaterial; one.castShadow = this.opts.nearShadows; one.layers.mask = im.layers.mask | 1; one.receiveShadow = true; one.frustumCulled = false; one.name = 'fallen:' + species;
     return one;
   }
-  count() { let n = 0; for (const a of this.inst.values()) n += a.x.length; return n; }
+  // every mesh it has in the scene, and taking them all out (the near models stay: they belong to the library, and other tiles draw them)
+  all() { const L = [...(this.meshes || new Map()).values(), ...this.near.values()]; for (const T of this.thinOf) if (T) for (const m of T) if (m) L.push(m); return L; }
+  dispose() { for (const m of (this.meshes || new Map()).values()) m.geometry.dispose(); for (const m of this.all()) { this.scene.remove(m); if (m.isInstancedMesh) m.dispose(); } }
+  count() { let n = 0; for (const a of this.inst.values()) n += a.n; return n; }
   // where plant i sits in its species' buffer (with reach on, only the gathered ones are in it): -1 when it isn't
-  _slot(a, i) { return !this.opts.reach ? i : a.slot && i < a.slot.length ? a.slot[i] : -1; }
+  _slot(a, i) {
+    if (!this.opts.reach) return i; if (!a.at) return -1;
+    const RC = Vegetation.REACH_CELL, key = Math.floor(a.P[i * 4] / RC) * 100000 + Math.floor(a.P[i * 4 + 2] / RC), k0 = a.at.get(key); if (k0 === undefined) return -1;
+    const j = a.cells.get(key).indexOf(i); return j < 0 || k0 + j >= a.nIn ? -1 : k0 + j;
+  }
   // how far a species is drawn: the vertex shader's own cut (uFar, sooner for small plants) for its biggest plant
   _reach(name, a) { const V = this.lib.species.get(name).variants; let r = 0; for (const v of V) r = Math.max(r, v.radius || 1); return this.U.uFar.value * Math.min(1, Math.max(0.3, r * (a.maxS || 1) / 3.5)) + 120; } // (+ more than the 90 m you move between gathers)
-  // refill one species' buffer with the cells within its reach of (cx, cz)
+  // refill one species' buffer with the cells within its reach of (cx, cz), the nearest first: what's in front is drawn
+  // before what it hides, and the shadow maps take just the front of the buffer (rings: a cell's distance, where it ends)
   _gather(name, cx, cz) {
     const a = this.inst.get(name), m = this.meshes && this.meshes.get(name); if (!a || !m || !a.cells) return;
-    const n = a.x.length, g = m.geometry, P = g.attributes.iPos, SV = g.attributes.iSV, T = g.attributes.iTint, R = this._reach(name, a), RC = Vegetation.REACH_CELL;
-    if (!a.slot || a.slot.length < n) { const o = a.slot; a.slot = new Int32Array(Math.ceil(n * 1.25)).fill(-1); if (o) a.slot.set(o); }
-    if (a.rev) for (let k = 0; k < a.nIn; k++) a.slot[a.rev[k]] = -1;
-    if (!a.rev || a.rev.length < P.count) a.rev = new Int32Array(P.count);
-    let k = 0; const p = P.array, sv = SV.array, t = T.array;
+    const R = this._reach(name, a), RC = Vegetation.REACH_CELL, L = []; let need = 0;
     for (let gx = Math.floor((cx - R) / RC); gx <= Math.floor((cx + R) / RC); gx++) for (let gz = Math.floor((cz - R) / RC); gz <= Math.floor((cz + R) / RC); gz++) {
-      const dx = Math.max(0, Math.abs(cx - (gx + 0.5) * RC) - RC / 2), dz = Math.max(0, Math.abs(cz - (gz + 0.5) * RC) - RC / 2); if (dx * dx + dz * dz > R * R) continue;
-      const list = a.cells.get(gx * 100000 + gz); if (!list) continue;
-      for (const i of list) {
-        p[k * 4] = a.x[i]; p[k * 4 + 1] = a.y[i]; p[k * 4 + 2] = a.z[i]; p[k * 4 + 3] = a.rot[i]; sv[k * 2] = a.s[i]; sv[k * 2 + 1] = a.v[i];
-        t[k * 3] = a.t[i * 3]; t[k * 3 + 1] = a.t[i * 3 + 1]; t[k * 3 + 2] = a.t[i * 3 + 2]; a.slot[i] = k; a.rev[k] = i; k++;
-      }
+      const dx = Math.max(0, Math.abs(cx - (gx + 0.5) * RC) - RC / 2), dz = Math.max(0, Math.abs(cz - (gz + 0.5) * RC) - RC / 2), d = dx * dx + dz * dz; if (d > R * R) continue;
+      const key = gx * 100000 + gz, list = a.cells.get(key); if (list) { L.push([d, key, list]); need += list.length; }
     }
-    for (const at of [P, SV, T]) { at.clearUpdateRanges(); at.addUpdateRange(0, k * at.itemSize); at.needsUpdate = true; }
+    L.sort((p, q) => p[0] - q[0]);
+    if (need > m.geometry.attributes.iS.count) { const old = m.geometry; m.geometry = this._geometry(Math.ceil(need * 1.3)); old.dispose(); } // sized for what's in reach, not for the map
+    const g = m.geometry, { iPos: P, iS: S, iTV: T } = g.attributes, p = P.array, s = S.array, t = new Uint32Array(T.array.buffer), aP = a.P, aS = a.S, aT = new Uint32Array(a.T.buffer);
+    let k = 0; a.at = new Map(); a.rings = new Float32Array(L.length * 2);
+    for (let c = 0; c < L.length; c++) {
+      const list = L[c][2]; a.at.set(L[c][1], k);
+      for (let q = 0; q < list.length; q++, k++) { const i = list[q], i4 = i * 4, k4 = k * 4; p[k4] = aP[i4]; p[k4 + 1] = aP[i4 + 1]; p[k4 + 2] = aP[i4 + 2]; p[k4 + 3] = aP[i4 + 3]; s[k] = aS[i]; t[k] = aT[i]; }
+      a.rings[c * 2] = Math.sqrt(L[c][0]); a.rings[c * 2 + 1] = k;
+    }
+    for (const at of [P, S, T]) { at.clearUpdateRanges(); at.addUpdateRange(0, k * at.itemSize); at.needsUpdate = true; }
     g.instanceCount = k; a.nIn = k;
   }
   // with reach on, once a frame: as you move (or plants arrive), re-gather a species at a time, the biggest first
@@ -322,7 +406,7 @@ export class Vegetation {
     if (!this.opts.reach || !this.meshes) return;
     const A = this.reachAt;
     if (Math.hypot(cx - A.x, cz - A.z) > 90) { A.x = cx; A.z = cz; for (const name of this.meshes.keys()) if (!this.reachQ.includes(name)) this.reachQ.push(name); }
-    const t0 = performance.now();
+    if (!this.reachQ.length) return; const t0 = performance.now();
     while (this.reachQ.length && performance.now() - t0 < 1.5) this._gather(this.reachQ.shift(), A.x, A.z);
   }
   build() { this.flush(); }
@@ -332,102 +416,148 @@ export class Vegetation {
   // while the rest of the map is still being planted. hide: new meshes start hidden (shown once their shaders are in).
   // this.added: the meshes this flush created.
   flush(hide) {
-    const { THREE } = this; this.added = []; this.order = this.order || []; this.meshes = this.meshes || new Map(); this.done = this.done || new Map();
+    const { THREE } = this, reach = this.opts.reach; this.added = []; this.order = this.order || []; this.meshes = this.meshes || new Map(); this.done = this.done || new Map();
     for (const [name, a] of this.inst) {
-      const n = a.x.length, done = this.done.get(name) || 0; if (n === done) continue;
+      const n = a.n, done = this.done.get(name) || 0; if (n === done) continue;
       let mesh = this.meshes.get(name), si = this.order.indexOf(name);
-      if (!mesh) {
-        si = this.order.length; this.order.push(name);
-        const g = this._geometry(Math.max(512, Math.ceil(n * 1.25)));
-        mesh = new THREE.Mesh(g, impostorMaterial(THREE, this.lib.species.get(name), this.U)); mesh.frustumCulled = false; mesh.renderOrder = 1;
-        mesh.name = 'impostors:' + name; if (hide) mesh.visible = false; this.scene.add(mesh); this.added.push(mesh); this.meshes.set(name, mesh);
-      } else if (n > mesh.geometry.attributes.iPos.count) { // grow: a bigger buffer, the old one dropped
+      if (!mesh) { si = this.order.length; this.order.push(name); mesh = this._impostors(name, a, reach ? 512 : n); if (hide) mesh.visible = false; this.scene.add(mesh); this.added.push(mesh); this.meshes.set(name, mesh); }
+      else if (!reach && n > mesh.geometry.attributes.iS.count) { // grow: a bigger buffer, the old one dropped
         const old = mesh.geometry, g = this._geometry(Math.ceil(n * 1.5));
-        for (const k of ['iPos', 'iSV', 'iTint']) g.attributes[k].array.set(old.attributes[k].array.subarray(0, (this.opts.reach ? a.nIn || 0 : done) * g.attributes[k].itemSize));
-        g.instanceCount = this.opts.reach ? a.nIn || 0 : done; mesh.geometry = g; old.dispose();
+        for (const k of ['iPos', 'iS', 'iTV']) g.attributes[k].array.set(old.attributes[k].array.subarray(0, done * g.attributes[k].itemSize));
+        mesh.geometry = g; old.dispose();
       }
-      if (this.opts.reach) { // filed by cell; the buffer is refilled with what's in reach (gather), not appended
-        const RC = Vegetation.REACH_CELL; a.cells = a.cells || new Map(); let ms = a.maxS || 0;
-        for (let i = done; i < n; i++) { const k = Math.floor(a.x[i] / RC) * 100000 + Math.floor(a.z[i] / RC); let c = a.cells.get(k); if (!c) a.cells.set(k, c = []); c.push(i); if (a.s[i] > ms) ms = a.s[i]; }
-        a.maxS = ms; this.done.set(name, n); if (!this.reachQ.includes(name)) this.reachQ.push(name);
-        const C = this.opts.cell;
-        for (let i = done; i < n; i++) { const k = Math.floor(a.x[i] / C) * 100000 + Math.floor(a.z[i] / C); let c = this.grid.get(k); if (!c) this.grid.set(k, c = []); c.push(si, i); }
-        this._ensureNear(si, name, hide); continue;
+      if (reach) { // filed by cell; the buffer is refilled with what's in reach (gather), not appended
+        const RC = Vegetation.REACH_CELL; a.cells = a.cells || new Map();
+        for (let i = done; i < n; i++) { const k = Math.floor(a.P[i * 4] / RC) * 100000 + Math.floor(a.P[i * 4 + 2] / RC); let c = a.cells.get(k); if (!c) a.cells.set(k, c = []); c.push(i); }
+        if (!this.reachQ.includes(name)) this.reachQ.push(name);
+      } else {
+        const g = mesh.geometry, { iPos: P, iS: S, iTV: T } = g.attributes;
+        P.array.set(a.P.subarray(done * 4, n * 4), done * 4); S.array.set(a.S.subarray(done, n), done); T.array.set(a.T.subarray(done * 4, n * 4), done * 4);
+        if (done) { P.addUpdateRange(done * 4, (n - done) * 4); S.addUpdateRange(done, n - done); T.addUpdateRange(done * 4, (n - done) * 4); }
+        P.needsUpdate = S.needsUpdate = T.needsUpdate = true; g.instanceCount = n; this._bound(name, a, g); mesh.frustumCulled = true;
       }
-      const g = mesh.geometry, P = g.attributes.iPos, SV = g.attributes.iSV, T = g.attributes.iTint;
-      for (let i = done; i < n; i++) {
-        P.array[i * 4] = a.x[i]; P.array[i * 4 + 1] = a.y[i]; P.array[i * 4 + 2] = a.z[i]; P.array[i * 4 + 3] = a.rot[i];
-        SV.array[i * 2] = a.s[i]; SV.array[i * 2 + 1] = a.v[i]; T.array[i * 3] = a.t[i * 3]; T.array[i * 3 + 1] = a.t[i * 3 + 1]; T.array[i * 3 + 2] = a.t[i * 3 + 2];
-      }
-      if (done) { P.addUpdateRange(done * 4, (n - done) * 4); SV.addUpdateRange(done * 2, (n - done) * 2); T.addUpdateRange(done * 3, (n - done) * 3); }
-      P.needsUpdate = SV.needsUpdate = T.needsUpdate = true; g.instanceCount = n; this.done.set(name, n);
-      // spatial grid for the near-LOD gather
-      const C = this.opts.cell;
-      for (let i = done; i < n; i++) { const k = Math.floor(a.x[i] / C) * 100000 + Math.floor(a.z[i] / C); let c = this.grid.get(k); if (!c) this.grid.set(k, c = []); c.push(si, i); }
+      this.done.set(name, n);
+      const C = this.opts.cell; // the cells the near meshes are gathered from
+      for (let i = done; i < n; i++) { const k = Math.floor(a.P[i * 4] / C) * 100000 + Math.floor(a.P[i * 4 + 2] / C); let c = this.grid.get(k); if (!c) this.grid.set(k, c = []); c.push(si, i); }
       this._ensureNear(si, name, hide);
     }
     this.last.t = 1e9; // gather the near meshes again next frame
     return this.added;
   }
+  // one species' impostors: all of them one draw, and one more in each shadow map for the ones that reach it
+  _impostors(name, a, cap) {
+    const { THREE, U } = this, sp = this.lib.species.get(name), mat = impostorMaterial(THREE, sp, U), mesh = new THREE.Mesh(this._geometry(Math.max(512, cap)), mat);
+    mesh.frustumCulled = false; mesh.renderOrder = 1; mesh.name = 'impostors:' + name;
+    if (this.opts.nearShadows && !sp.noShadow) {
+      const near = { value: 0 }; mesh.castShadow = true; mat.shadowSide = THREE.DoubleSide; mesh.customDepthMaterial = impostorShadow(THREE, sp, mat, U, near); mesh.userData.shNear = near;
+      if (this.opts.farLayer != null && sp.near == null) mesh.layers.enable(this.opts.farLayer); // a tree (not a shrub) shadows the far cascade too
+      mesh.onBeforeRender = () => { if (a.rings) mesh.geometry.instanceCount = a.nIn; };
+      mesh.onBeforeShadow = (r, o, cam, sc) => { // only the cells its square can take in: longer on the ground when the sun is low
+        const R = a.rings; if (!R) return; const h = (sc.right - sc.left) / 2, D = h * (0.6 + 1.45 / Math.max(0.3, U.uSunDir.value.y)) + 95; let k = 0;
+        for (let c = 0; c < R.length && R[c] <= D; c += 2) k = R[c + 1]; mesh.geometry.instanceCount = k; };
+    }
+    return mesh;
+  }
   _geometry(cap) {
     const { THREE } = this, g = new THREE.InstancedBufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
-    g.setAttribute('iPos', new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4)); g.setAttribute('iSV', new THREE.InstancedBufferAttribute(new Float32Array(cap * 2), 2));
-    g.setAttribute('iTint', new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3)); g.instanceCount = 0; return g;
+    g.setAttribute('iPos', new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4)); g.setAttribute('iS', new THREE.InstancedBufferAttribute(new Float32Array(cap), 1));
+    g.setAttribute('iTV', new THREE.InstancedBufferAttribute(new Uint8Array(cap * 4), 4)); g.instanceCount = 0;
+    g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e6); return g; // (three would work one out from the card's four corners)
+  }
+  _bound(name, a, g) { // the sphere round a tile's plants of one kind
+    let x0 = 1e9, y0 = 1e9, z0 = 1e9, x1 = -1e9, y1 = -1e9, z1 = -1e9, r = 0; const P = a.P;
+    for (let i = 0, k = 0; i < a.n; i++, k += 4) { const x = P[k], y = P[k + 1], z = P[k + 2]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (z < z0) z0 = z; if (z > z1) z1 = z; }
+    for (const v of this.lib.species.get(name).variants) r = Math.max(r, (v.radius || 1) * 2); r *= a.maxS || 1;
+    g.boundingSphere.center.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); g.boundingSphere.radius = Math.hypot(x1 - x0, y1 - y0, z1 - z0) / 2 + r;
   }
   // near meshes, one InstancedMesh per variant whose LOD has loaded (they load in the background: loadVegetation)
   _ensureNear(si, name, hide) {
-    const { THREE } = this, sp = this.lib.species.get(name);
+    const { THREE } = this, sp = this.lib.species.get(name), of = this.nearOf[si] || (this.nearOf[si] = []); let made = false;
     sp.lods.forEach((lod, v) => {
-      const key = `${si}/${v}`; if (!lod || this.near.has(key)) return;
+      if (!lod || of[v]) return; made = true;
       const mats = lod.mats.map(m0 => {
-        const leaf = !!m0.map && (m0.transparent || m0.alphaTest > 0 || /leaf|frond|foliage|needle|petal|blade/i.test(m0.name || '')); // the leaf cards (their texture has alpha; some GLBs, the palms', mark them opaque: by name, else each card is a solid triangle)
+        const leaf = !!lod.pack || isLeaf(m0);
         const m = m0.clone(); m.vertexColors = true; m.side = THREE.DoubleSide; m.roughness = leaf ? 0.75 : 0.92; m.metalness = 0;
         m.transparent = false; m.alphaTest = leaf ? 0.5 : 0; m.alphaToCoverage = leaf; m.depthWrite = true; m.envMapIntensity = 0.4; m.normalMap = null;
         m.aoMap = m.roughnessMap = m.metalnessMap = m.emissiveMap = null; // the AO is in the vertex colours; with only a colour map every species shares one leaf and one wood program
-        patchNear(m, sp.near != null ? { ...this.U, uNear: { value: sp.near } } : this.U, sp.sway ?? 0.012, leaf); return m;
+        patchNear(m, sp.near != null ? { ...this.U, uNear: { value: sp.near } } : this.U, sp.sway ?? 0.012, leaf, lod.pack); return m;
       });
-      const im = new THREE.InstancedMesh(lod.geo, mats, 64); im.count = 0; im.frustumCulled = false;
-      im.castShadow = this.opts.nearShadows; im.receiveShadow = true; im.name = `near:${name}/${v}`;
+      const im = this._nearMesh(lod.geo, lod.pack ? mats[0] : mats, 64, `near:${name}/${v}`); if (lod.pack) im.customDepthMaterial = packDepth(THREE, lod.pack);
       if (this.opts.farLayer != null && sp.near == null) im.layers.enable(this.opts.farLayer); // a tree (not a shrub, which hands over by 30 m) shadows the far cascade too
-      im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(64 * 3), 3);
-      if (hide) im.visible = false; this.scene.add(im); this.near.set(key, im); if (this.added) this.added.push(im);
+      if (hide) im.visible = false; this.scene.add(im); of[v] = im; this.near.set(`${si}/${v}`, im); if (this.added) this.added.push(im);
     });
+    return made;
   }
-  // gather plants within the near radius into the near InstancedMeshes (cheap; runs when the camera moved)
-  updateNear(cx, cz) {
-    const { THREE } = this, R = this.U.uNear.value + this.U.uBand.value + 2, C = this.opts.cell, R2 = R * R;
+  // the lighter copy's mesh, made when first needed (the copies come in after the full models)
+  _thin(si, v, m) {
+    const T = this.thinOf[si] || (this.thinOf[si] = []); if (T[v]) return T[v]; const l = this.lib.species.get(this.order[si]).lods[v]; if (!l || !l.thin) return null;
+    const t = T[v] = this._nearMesh(l.thin, m.material, 64, m.name.replace('near:', 'mid:')); t.customDepthMaterial = m.customDepthMaterial; t.layers.mask = m.layers.mask; t.visible = m.visible; t.matrixAutoUpdate = false; this.scene.add(t); return t;
+  }
+  // its instances: first the ones close enough to cast their own shadows (nSh of them), then the rest of those in view
+  _nearMesh(geo, mats, cap, name) {
+    const { THREE } = this, im = new THREE.InstancedMesh(geo, mats, cap); im.count = 0; im.frustumCulled = false; im.castShadow = this.opts.nearShadows; im.receiveShadow = true; im.name = name;
+    im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3); im.nAll = im.nSh = 0;
+    im.onBeforeRender = () => { im.count = im.nAll; }; im.onBeforeShadow = () => { im.count = im.nSh; }; return im;
+  }
+  // gather plants within the near radius into the near InstancedMeshes (cheap; runs when the camera moved or turned).
+  // view: [forward x, forward z, cos of the picture's half width on the ground], null for all round
+  updateNear(cx, cz, view = this.view) {
+    const U = this.U, band = U.uBand.value + 4, R = U.uNear.value + band, C = this.opts.cell, S2 = (this.opts.shadowNear + 7) ** 2; // (+ more than you move between gathers: no plant is ever left without a shadow)
     if (!this.order) return; // not built yet
-    if (this.order.some(n => this.lib.species.get(n).lods.some((l, v) => l && !this.near.has(`${this.order.indexOf(n)}/${v}`)))) this.order.forEach((n, si) => this._ensureNear(si, n));
-    const r2 = this.order.map(n => { const sp = this.lib.species.get(n); return sp && sp.near != null ? (sp.near + this.U.uBand.value + 2) ** 2 : R2; });
-    const lists = new Map();
+    const lists = this._lists || (this._lists = []), r2 = this._r2 || (this._r2 = []), t2 = this._t2 || (this._t2 = []);
+    for (let si = 0; si < this.order.length; si++) {
+      const name = this.order[si], sp = this.lib.species.get(name); if (sp.lods.some((l, v) => l && !(this.nearOf[si] && this.nearOf[si][v]))) this._ensureNear(si, name);
+      r2[si] = (sp && sp.near != null ? sp.near + band : R) ** 2; t2[si] = thinFrom(sp && sp.near, U.uNear.value) ** 2; const L = lists[si] || (lists[si] = []); for (const l of L) if (l) for (const k of l) k.length = 0;
+    }
     for (let gx = Math.floor((cx - R) / C); gx <= Math.floor((cx + R) / C); gx++)
       for (let gz = Math.floor((cz - R) / C); gz <= Math.floor((cz + R) / C); gz++) {
         const c = this.grid.get(gx * 100000 + gz); if (!c) continue;
         for (let k = 0; k < c.length; k += 2) {
-          const si = c[k], i = c[k + 1], a = this.inst.get(this.order[si]);
-          const dx = a.x[i] - cx, dz = a.z[i] - cz; if (dx * dx + dz * dz > r2[si]) continue;
-          const key = `${si}/${a.v[i]}`; if (!this.near.has(key)) continue;
-          let l = lists.get(key); if (!l) lists.set(key, l = []); l.push(i);
+          const si = c[k], i = c[k + 1], a = this.inst.get(this.order[si]), dx = a.P[i * 4] - cx, dz = a.P[i * 4 + 2] - cz, d2 = dx * dx + dz * dz; if (d2 > r2[si] || !a.S[i]) continue;
+          const own = d2 < S2; if (!own && view && dx * view[0] + dz * view[1] + VIEW_PAD < Math.sqrt(d2) * view[2]) continue; // behind you, and its card casts its shadow
+          const v = a.T[i * 4 + 3], of = this.nearOf[si]; if (!of || !of[v]) continue;
+          const L = lists[si]; (L[v] || (L[v] = [[], [], [], []]))[(own ? 0 : 1) + (d2 > t2[si] && this._thin(si, v, of[v]) ? 2 : 0)].push(i); // close: the full model; further: the lighter one
         }
       }
-    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), s = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
-    for (const [key, im] of this.near) {
-      const l = lists.get(key) || [];
-      if (l.length > im.instanceMatrix.count) { // grow
-        const cap = Math.ceil(l.length * 1.5); const old = im;
-        const nim = new THREE.InstancedMesh(old.geometry, old.material, cap); nim.frustumCulled = false; nim.castShadow = old.castShadow; nim.layers.mask = old.layers.mask; nim.receiveShadow = true; nim.name = old.name;
-        nim.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3);
-        this.scene.remove(old); this.scene.add(nim); this.near.set(key, nim); old.dispose?.();
-      }
-      const m = this.near.get(key), a = this.inst.get(this.order[+key.split('/')[0]]);
-      l.forEach((i, j) => {
-        q.setFromAxisAngle(up, a.rot[i]); m4.compose(v.set(a.x[i], a.y[i], a.z[i]), q, s.setScalar(a.s[i])); m.setMatrixAt(j, m4);
-        m.instanceColor.setXYZ(j, a.t[i * 3], a.t[i * 3 + 1], a.t[i * 3 + 2]);
-      });
-      m.count = l.length; m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true;
-      if (l.length) m.layers.enable(0); else m.layers.disable(0); // an empty one stays out of both passes (three would still bind its program and uniforms to draw zero plants)
+    for (let si = 0; si < this.nearOf.length; si++) { const of = this.nearOf[si]; if (!of) continue; const a = this.inst.get(this.order[si]);
+      for (let v = 0; v < of.length; v++) { if (!of[v]) continue; const L = lists[si][v], T = this.thinOf[si];
+        const m = this._fillNear(of[v], a, L && L[0], L && L[1]); if (m !== of[v]) { of[v] = m; this.near.set(`${si}/${v}`, m); }
+        if (T && T[v]) T[v] = this._fillNear(T[v], a, L && L[2], L && L[3]);
+      } }
+  }
+  // the plants of one mesh: A cast their own shadows, B are only in view. Returns the mesh (a bigger one when it was full)
+  _fillNear(m, a, A, B) {
+    const n = A ? A.length + B.length : 0;
+    if (n > m.instanceMatrix.count) { // grow
+      const o = m; m = this._nearMesh(o.geometry, o.material, Math.ceil(n * 1.5), o.name); m.customDepthMaterial = o.customDepthMaterial; m.castShadow = o.castShadow; m.layers.mask = o.layers.mask; m.visible = o.visible; m.matrixAutoUpdate = o.matrixAutoUpdate;
+      this.scene.remove(o); this.scene.add(m); o.dispose();
     }
+    if (n) {
+      const M = m.instanceMatrix.array, K = m.instanceColor.array; let j = 0;
+      for (let w = 0; w < 2; w++) { const l = w ? B : A; for (let x = 0; x < l.length; x++) {
+        const i = l[x], q = i * 4, s = a.S[i], c = Math.cos(a.P[q + 3]) * s, w = Math.sin(a.P[q + 3]) * s, o = j * 16;
+        M[o] = c; M[o + 1] = 0; M[o + 2] = -w; M[o + 3] = 0; M[o + 4] = 0; M[o + 5] = s; M[o + 6] = 0; M[o + 7] = 0; M[o + 8] = w; M[o + 9] = 0; M[o + 10] = c; M[o + 11] = 0; M[o + 12] = a.P[q]; M[o + 13] = a.P[q + 1]; M[o + 14] = a.P[q + 2]; M[o + 15] = 1;
+        K[j * 3] = a.T[q] / 128; K[j * 3 + 1] = a.T[q + 1] / 128; K[j * 3 + 2] = a.T[q + 2] / 128; j++;
+      } }
+      for (const at of [m.instanceMatrix, m.instanceColor]) { at.clearUpdateRanges(); at.addUpdateRange(0, n * at.itemSize); at.needsUpdate = true; }
+    }
+    m.count = m.nAll = n; m.nSh = A ? A.length : 0;
+    m.castShadow = this.opts.nearShadows && m.nSh > 0;
+    if (n) m.layers.enable(0); else m.layers.disable(0); // an empty one stays out of both passes (three would still bind its program and uniforms to draw zero plants)
+    return m;
+  }
+  // the camera's heading on the ground and how wide its picture is there (looking steeply down, all round)
+  _view(camera) {
+    camera.updateMatrixWorld(); const e = camera.matrixWorld.elements, fx = -e[8], fy = -e[9], fz = -e[10], h = Math.hypot(fx, fz), V = this._v || (this._v = [0, 0, 0]); if (h < 0.3) return null;
+    const tv = Math.tan(camera.fov * Math.PI / 360), k = h - tv * Math.abs(fy); if (k <= 0.05) return null;
+    const half = Math.atan2(tv * camera.aspect, k) + 0.3; if (half > 2.6) return null; // + the turn that gathers them again, and some
+    V[0] = fx / h; V[1] = fz / h; V[2] = Math.cos(half); return V;
+  }
+  // once a frame, just before it's drawn: gather again when you've moved 6 m or turned 11 degrees (every 2 s too, for models still loading)
+  follow(dt, camera) {
+    const p = camera.position, L = this.last, V = this._view(camera); this.U.uCam.value.copy(p); const fx = V ? V[0] : 0, fz = V ? V[1] : 0; L.t += dt;
+    if (Math.hypot(p.x - L.x, p.z - L.z) > 6 || L.t > 2 || (V ? fx * L.fx + fz * L.fz < VIEW_TURN : L.fx || L.fz)) { this.view = V; this.updateNear(p.x, p.z, V); L.x = p.x; L.z = p.z; L.fx = fx; L.fz = fz; L.t = 0; }
   }
   update(dt, camera, sun, hemi) {
     const U = this.U; U.uTime.value += dt;
@@ -438,9 +568,9 @@ export class Vegetation {
     U.uSunDir.value.subVectors(sun.position, sun.target.position).normalize();
     U.uSunCol.value.copy(sun.color).multiplyScalar(sun.intensity);
     U.uSky.value.copy(hemi.color).multiplyScalar(hemi.intensity); U.uGround.value.copy(hemi.groundColor).multiplyScalar(hemi.intensity);
-    const p = camera.position, L = this.last; L.t += dt;
-    if (Math.hypot(p.x - L.x, p.z - L.z) > 6 || L.t > 2) { this.updateNear(p.x, p.z); L.x = p.x; L.z = p.z; L.t = 0; }
-    this.reach(p.x, p.z);
+    const p = camera.position; this.last.t += dt; this.reach(p.x, p.z); this.shadowsFrom();
   }
+  // each species' cards take over casting where its near mesh stops (from right here for one with no near mesh yet)
+  shadowsFrom() { if (this.meshes) for (const m of this.meshes.values()) if (m.userData.shNear) m.userData.shNear.value = Math.min(this.opts.shadowNear, m.material.uniforms.uNear.value); }
 }
 Vegetation.REACH_CELL = 256; // m: the cells the reach gathers whole

@@ -194,10 +194,15 @@ export function makeHuman(skin, props = {}) {
   const holder = new THREE.Group(); holder.add(r.gun); r.gun.position.set(0, 0, 0.08); r.gun.rotation.set(0, 0, 0); g.add(holder); r.gun = holder; // placed by holdWeapon
   r.phone.position.set(0.05, 0, 0.03); armR.add(r.phone);
   r.proto = P; warmProto(P);
-  setAction(r, 'idle', 0); r.mixer.setTime(Math.random() * 3);
+  setAction(r, 'idle', 0); r.mixer.setTime(Math.random() * 3); quietBones(inst);
   if (look) try { dress(THREE, r, P.root, look); } catch (e) { console.warn('[wardrobe]', e); } // hats, glasses, chains, bags; height and build
   return r;
 }
+
+// A skeleton has ~90 bones and each pass over the scene (the picture, both shadow maps) stops at every one of them to see
+// whether it's something to draw. Those with nothing hanging on them are marked not visible: the passes skip them, and the
+// skin still follows them (it reads their matrices, not this flag). What's pinned on later shows its bones again (wardrobe.js).
+export function quietBones(root) { (function w(o) { let has = !!(o.isMesh || o.isSprite || o.isPoints || o.isLine || o.isLight); for (const c of o.children) if (w(c)) has = true; if (o.isBone) o.visible = has; return has; })(root); }
 
 // a rig that's gone for good: its skeleton's bone texture is the GPU's to free (one per character, never shared)
 export function freeHuman(r) {

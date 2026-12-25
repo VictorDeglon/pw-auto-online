@@ -196,11 +196,15 @@ function createOcean(THREE, scene, WU, normals, seaLevel, groundAt, free) {
   };
   mat.customProgramCacheKey = () => 'ocean1';
   const mesh = new THREE.Mesh(geo, mat); mesh.frustumCulled = false; mesh.visible = false; mesh.receiveShadow = true; mesh.name = 'ocean:near'; scene.add(mesh);
-  const O = { mesh, U, active: false, cx: 1e9, cz: 1e9, wet: false, retry: 0 };
-  // signed distance to land over the field (metres): 8-neighbour chamfer, both ways
-  function build(cx, cz) {
+  const O = { mesh, U, active: false, cx: 1e9, cz: 1e9, wet: false, retry: 0, job: null };
+  const isSea = (x, z, sea) => { const h = groundAt(x, z); return !(h === null || h === undefined || h > sea + 0.3); };
+  // is there sea in the field round (cx, cz) at all? A look every 128 m: inland (all of Poway) that is the whole job
+  function anySea(cx, cz) { const sea = seaLevel(); for (let j = 4; j < N; j += 8) for (let i = 4; i < N; i += 8) if (isSea(cx + (i - N / 2) * CELL, cz + (j - N / 2) * CELL, sea)) return true; return false; }
+  // signed distance to land over the field (metres): 8-neighbour chamfer, both ways. It yields between rows, so update()
+  // can spread it over frames
+  function* build(cx, cz) {
     const sea = seaLevel(), land = new Uint8Array(N * N); let wet = 0, dry = 0;
-    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const x = cx + (i + 0.5 - N / 2) * CELL, z = cz + (j + 0.5 - N / 2) * CELL, h = groundAt(x, z); const L = h === null || h === undefined || h > sea + 0.3; land[j * N + i] = L ? 1 : 0; if (L) dry++; else wet++; } // (0.3: the DEM is noisy round sea level)
+    for (let j = 0; j < N; j++, yield) for (let i = 0; i < N; i++) { const x = cx + (i + 0.5 - N / 2) * CELL, z = cz + (j + 0.5 - N / 2) * CELL, h = groundAt(x, z); const L = h === null || h === undefined || h > sea + 0.3; land[j * N + i] = L ? 1 : 0; if (L) dry++; else wet++; } // (0.3: the DEM is noisy round sea level)
     O.wet = wet > 0; if (!O.wet) return;
     const dist = (target) => { // distance from every cell to the nearest cell whose land flag is `target`
       const D = new Float32Array(N * N); for (let k = 0; k < N * N; k++) D[k] = land[k] === target ? 0 : 1e9;
@@ -211,7 +215,7 @@ function createOcean(THREE, scene, WU, normals, seaLevel, groundAt, free) {
         if (i < N - 1) v = Math.min(v, D[k + 1] + a); if (j < N - 1) { v = Math.min(v, D[k + N] + a); if (i < N - 1) v = Math.min(v, D[k + N + 1] + b); if (i > 0) v = Math.min(v, D[k + N - 1] + b); } D[k] = v; }
       return D;
     };
-    const toLand = dry ? dist(1) : null, toSea = dist(0);
+    const toLand = dry ? dist(1) : null; yield; const toSea = dist(0); yield;
     for (let k = 0; k < N * N; k++) { const v = land[k] ? -Math.min(toSea[k], 900) + CELL * 0.5 : (toLand ? Math.min(toLand[k], 2000) : 2000) - CELL * 0.5; F[k] = v; H16[k] = THREE.DataUtils.toHalfFloat(v); }
     tex.needsUpdate = true; O.cx = cx; O.cz = cz; U.uFC.value.set(cx, cz);
     beach.place(cx, cz, N, CELL, F, sea);
@@ -235,7 +239,12 @@ function createOcean(THREE, scene, WU, normals, seaLevel, groundAt, free) {
     const sea = seaLevel(); U.uSea.value = sea;
     const far = Math.hypot(cam.position.x - O.cx, cam.position.z - O.cz) > 380;
     O.retry -= 1;
-    if (far || (!O.wet && O.retry <= 0)) { build(Math.round(cam.position.x / CELL) * CELL, Math.round(cam.position.z / CELL) * CELL); O.retry = 300; }
+    if (!O.job && (far || (!O.wet && O.retry <= 0))) { // moved on, or inland: look again now and then (the tiles round you may have come in since)
+      const cx = Math.round(cam.position.x / CELL) * CELL, cz = Math.round(cam.position.z / CELL) * CELL, jump = Math.hypot(cx - O.cx, cz - O.cz) > N * CELL * 0.4; O.retry = 300;
+      if (anySea(cx, cz)) { O.job = build(cx, cz); if (jump && O.wet) while (!O.job.next().done) { } /* fast travel along the coast: at once */ }
+      else { O.wet = false; O.cx = cx; O.cz = cz; }
+    }
+    if (O.job) { const t0 = performance.now(); let r; do r = O.job.next(); while (!r.done && performance.now() - t0 < 1); if (r.done) O.job = null; }
     O.active = O.wet && cam.position.y - sea < 900;
     if (O.active) beach.update(t, O.waveAt); // the swash moves what lies at the water's edge
     mesh.visible = O.active;

@@ -230,24 +230,23 @@ export class RoadSurface {
     const gx = Math.floor((x - this.x0) / CELL), gz = Math.floor((z - this.z0) / CELL);
     if (gx < 0 || gz < 0 || gx >= this.nx || gz >= this.nz) return null;
     const ri = this.cells[gz * this.nx + gx] - 1; if (ri < 0 || !this.roads[ri]) return null; // (an outer tile's road list can change under its raster)
-    const p = this.roads[ri][3], q = out || this._q, c = this._c; let best = 1e9, along = 0, cum = 0; q.x = NaN; // (in the middle of moving: no spot)
+    const p = this.roads[ri][3], q = out || this._q; let best = 1e9, along = 0, cum = 0; q.x = NaN; // (in the middle of moving: no spot)
     if (p.length > 2 * SEGS + 2) { // a long road: only the blocks of segments whose box is nearer than the best so far (same answer)
       const B = this._blocks(p), bb = B.bb, cs = B.cum; let bk = -1;
       for (let b = 0, k0 = 0; k0 < p.length - 2; b++, k0 += 2 * SEGS) {
         const ox = Math.max(bb[b * 4] - x, 0, x - bb[b * 4 + 2]), oz = Math.max(bb[b * 4 + 1] - z, 0, z - bb[b * 4 + 3]);
         if (ox * ox + oz * oz > best * (1 + 1e-9) + 1e-9) continue;
         for (let k = k0, k1 = Math.min(p.length - 2, k0 + 2 * SEGS); k < k1; k += 2) {
-          segClosest(x, z, p[k], p[k + 1], p[k + 2], p[k + 3], c);
-          const d = (c.x - x) * (c.x - x) + (c.z - z) * (c.z - z);
-          if (d < best) { best = d; bk = k; q.cx = c.x; q.cz = c.z; along = c.t; }
+          const ax = p[k], az = p[k + 1], sx = p[k + 2] - ax, sz = p[k + 3] - az, L2 = sx * sx + sz * sz; let t = L2 ? ((x - ax) * sx + (z - az) * sz) / L2 : 0; t = t < 0 ? 0 : t > 1 ? 1 : t; // (segClosest, written out: called, its six numbers are boxed each time, and this runs a hundred thousand times a second)
+          const hx = ax + sx * t, hz = az + sz * t, d = (hx - x) * (hx - x) + (hz - z) * (hz - z);
+          if (d < best) { best = d; bk = k; q.cx = hx; q.cz = hz; along = t; }
         }
       }
       if (bk >= 0) { const L = Math.hypot(p[bk + 2] - p[bk], p[bk + 3] - p[bk + 1]); q.tx = (p[bk + 2] - p[bk]) / (L || 1); q.tz = (p[bk + 3] - p[bk + 1]) / (L || 1); along = cs[bk >> 1] + along * L; }
     } else for (let k = 0; k < p.length - 2; k += 2) {
-      segClosest(x, z, p[k], p[k + 1], p[k + 2], p[k + 3], c);
-      const d = (c.x - x) * (c.x - x) + (c.z - z) * (c.z - z);
-      const L = Math.hypot(p[k + 2] - p[k], p[k + 3] - p[k + 1]);
-      if (d < best) { best = d; q.cx = c.x; q.cz = c.z; q.tx = (p[k + 2] - p[k]) / (L || 1); q.tz = (p[k + 3] - p[k + 1]) / (L || 1); along = cum + c.t * L; }
+      const ax = p[k], az = p[k + 1], sx = p[k + 2] - ax, sz = p[k + 3] - az, L2 = sx * sx + sz * sz; let t = L2 ? ((x - ax) * sx + (z - az) * sz) / L2 : 0; t = t < 0 ? 0 : t > 1 ? 1 : t;
+      const hx = ax + sx * t, hz = az + sz * t, d = (hx - x) * (hx - x) + (hz - z) * (hz - z), L = Math.sqrt(L2);
+      if (d < best) { best = d; q.cx = hx; q.cz = hz; q.tx = sx / (L || 1); q.tz = sz / (L || 1); along = cum + t * L; }
       cum += L;
     }
     q.road = ri; q.d = Math.sqrt(best); q.s = along; q.x = x; q.z = z;
@@ -262,7 +261,7 @@ export class RoadSurface {
     for (let b = 0; b < nb; b++) { let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
       for (let k = b * 2 * SEGS, k1 = Math.min(p.length - 2, k + 2 * SEGS); k <= k1; k += 2) { x0 = Math.min(x0, p[k]); x1 = Math.max(x1, p[k]); z0 = Math.min(z0, p[k + 1]); z1 = Math.max(z1, p[k + 1]); }
       bb.set([x0, z0, x1, z1], b * 4); }
-    for (let k = 0; k < p.length - 2; k += 2) { cs[k >> 1] = cum; cum += Math.hypot(p[k + 2] - p[k], p[k + 3] - p[k + 1]); }
+    for (let k = 0; k < p.length - 2; k += 2) { cs[k >> 1] = cum; const sx = p[k + 2] - p[k], sz = p[k + 3] - p[k + 1]; cum += Math.sqrt(sx * sx + sz * sz); }
     this._blk.set(p, B = { bb, cum: cs }); return B;
   }
   // on (or within margin m of) driveable asphalt

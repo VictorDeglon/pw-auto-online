@@ -12,6 +12,13 @@
 //   const CASC = createCascades(THREE, scene, sun, { near, far, nearHalf, farHalf, farEvery })   CASC.update(camera, lightDir)
 //   CASC.attach(renderer)   once
 export const FAR_LAYER = 1;
+// what only the near shadow map draws: simple casters standing in for detailed bodies (a car's: index.html sfProxy). The
+// shadow pass reads nothing of the camera but its layers, so it gets one that has this layer and the picture's doesn't.
+export const SHADE_LAYER = 2;
+export function attachShade(THREE, renderer) {
+  const sm = renderer.shadowMap, s0 = sm.render, eye = new THREE.Camera();
+  sm.render = function (lights, sc, cam) { eye.layers.mask = cam.layers.mask | (cam.layers.mask & 1 ? 1 << SHADE_LAYER : 0); return s0.call(this, lights, sc, eye); };
+}
 export function createCascades(THREE, scene, sun, { near: nearSize = 2048, far: farSize = 2048, nearHalf = 34, farHalf = 300, farEvery = 3 } = {}) {
   const C = THREE.ShaderChunk;
   const at = C.lights_fragment_begin.indexOf('#if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )');

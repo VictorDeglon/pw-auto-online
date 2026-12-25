@@ -613,21 +613,8 @@ button.mini{align-self:flex-start;font:700 12px/1 var(--ui);letter-spacing:.08em
 </div></div>
 
 <script>
-(() => {
-  function clearOuterWhite(img, cb) {
-    const c = document.createElement('canvas'), w = c.width = img.naturalWidth, h = c.height = img.naturalHeight, g = c.getContext('2d');
-    g.drawImage(img, 0, 0); let d; try { d = g.getImageData(0, 0, w, h); } catch (e) { return cb(img.src); }
-    const a = d.data, seen = new Uint8Array(w * h), st = [];
-    const white = i => a[i * 4 + 3] > 0 && a[i * 4] > 225 && a[i * 4 + 1] > 225 && a[i * 4 + 2] > 225;
-    for (let x = 0; x < w; x++) st.push(x, (h - 1) * w + x); for (let y = 0; y < h; y++) st.push(y * w, y * w + w - 1);
-    while (st.length) { const i = st.pop(); if (seen[i]) continue; seen[i] = 1; if (!white(i) && a[i * 4 + 3] > 0) continue; a[i * 4 + 3] = 0;
-      const x = i % w, y = (i / w) | 0; if (x > 0) st.push(i - 1); if (x < w - 1) st.push(i + 1); if (y > 0) st.push(i - w); if (y < h - 1) st.push(i + w); }
-    g.putImageData(d, 0, 0); cb(c.toDataURL('image/png'));
-  }
-  const load = (src, cb) => { const im = new Image(); im.onload = () => clearOuterWhite(im, cb); im.onerror = () => cb(null); im.src = src; };
-  PACKS.ready.then(() => { for (const src of ['assets/brand/logo.png', 'assets/brand/favicon.png']) load(src, url => { if (!url) return;
-    for (const el of document.querySelectorAll(`img[data-brand="${src}"]`)) { el.src = url; el.hidden = false; }
-    if (src.includes('favicon')) for (const l of document.querySelectorAll('link[rel=icon],link[rel=apple-touch-icon]')) l.href = url; }); });
+(() => { // the badge in the menu's corner, once the asset packs (if any) can answer for it
+  PACKS.ready.then(() => { for (const el of document.querySelectorAll('img[data-brand]')) { el.onload = () => { el.hidden = false; }; el.src = el.dataset.brand; } });
 })();
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"},"integrity":{"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js":"sha384-61S/Nu32S3E5+n+KpCOTb2eRYps6fVKm+9Gz1QBvSePFthb46f063Aa/qe/lykFZ","https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js":"sha384-oxY9vSeh7Mrt5WmhN8xfWoDRnmoW9krEiRBY7vJKaK90jMUidM0fhbUwcblpBgTu","https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/DRACOLoader.js":"sha384-Zn3pTNJ722NF9zqpZbdlhMmvTPdvPd7g26Fk2XTtcckK8IgVQVmcNlo0a/s2J8la","https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/utils/BufferGeometryUtils.js":"sha384-jHGXS4+FuVOBnZkNme2ury3Ccg5DWDLYK22xX/WGdZCZsjRM4J+3n6Qc4CXx1Hjf","https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/utils/SkeletonUtils.js":"sha384-oipDsNi7yyq1H7gmTrR5wzMQeLavOwnYqWjajKnOmxVTgtE3xmr06+oQL1OOuXLI","https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/environments/RoomEnvironment.js":"sha384-ZGqh+dJjt6z9NHsWYYt+TPDFj8y+2If7naI6a6AkkyNZyH51CVS3HTWFh0njp4k6","https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/geometries/RoundedBoxGeometry.js":"sha384-S52/WAm3DaIIFna675h5dmavqea/akLlPFtPdnzgWWhnz+/nMqR6PPsSXPOd8Gpw"}}</script>
@@ -645,7 +632,7 @@ import * as PHS from './src/phs.js'; // PHS: Poway High School campus (assets/ph
 import { loadGround, groundPatch, groundStandIn, setGround, GROUND_RELIEF, setBiomes, BIO_U } from './src/nature/ground.js';
 import { createTreeFilter } from './src/world/treeFilter.js';
 import { RoadSurface } from './src/world/roadsurface.js';
-import { loadVegetation, Vegetation, natureUniforms } from './src/nature/vegetation.js';
+import { loadVegetation, prepare, Vegetation, natureUniforms } from './src/nature/vegetation.js';
 import { makeContext, plantOne, treeRandom, palmScale, resolveSpecies, rootY } from './src/nature/placement.js';
 import { loadBiomes, BIOMES, BIOME_PLANTS } from './src/world/biomes.js';
 import { createPerfHud } from './src/ui/perfhud.js';
@@ -714,7 +701,7 @@ import * as MOTION from './src/ui/motion.js';
 import { initMapFilter, catShown, LM_CAT } from './src/ui/mapfilter.js';
 import { createAtmosphere } from './src/atmos.js';
 import { createSkyEnv } from './src/skyenv.js';
-import { createCascades, FAR_LAYER } from './src/cascades.js';
+import { createCascades, attachShade, FAR_LAYER, SHADE_LAYER } from './src/cascades.js';
 import { createComposer, procSongs } from './src/audio/composer.js';
 import { createSfx2 } from './src/audio/sfx2.js';
 import { planShops, buildShops, shopRoles, PLAZA_CENTER } from './src/world/shops.js';
@@ -736,6 +723,7 @@ import { storyUnlocked, initStory, updateStory, storyMapMarks, storyTarget, stor
 import * as MAPKIT from './src/ui/mapkit.js';
 import { setGroundTint, setGroundLand, setPoolHoles, setPadCuts, TRACK_U, SHORE_U } from './src/nature/ground.js';
 import { dedupePools } from './src/world/pools.js';
+import { pressTextures, PRESS } from './src/texpress.js';
 import { createPads, clipRect } from './src/world/pads.js';
 import { brandLogo, brandKeyOf } from './src/world/plazas/brands.js';
 import { createTracks } from './src/world/tracks.js';
@@ -846,8 +834,17 @@ function repLabel() {
 
 // ============================================================ renderer
 const GFX = loadGfx(); // src/gfx.js: Potato .. Ultra, picked for this computer or in Settings
+// A see-through two-sided material is drawn once. three draws its back faces, then its front ones, and to do that marks
+// the material changed twice a draw: every pane of glass had its program worked out again, twice, every frame.
+Object.defineProperty(THREE.Material.prototype, 'forceSinglePass', { configurable: true, get() { return true; }, set() { } });
 rollLightLoops(THREE); // the lamps' and headlights' light loops stay loops (src/lightloops.js): Direct3D compiles a third faster
-const renderer = new THREE.WebGLRenderer({ antialias: GFX.aa, powerPreference: 'high-performance' });
+// the look (src/post.js): 0 off, 1 clean grade, 2 stylized (ink outlines), 3 realistic (bloom, eye adaptation, filmic).
+// Default by preset, overridable in Settings.
+const POST_KEY = 'pw-auto-online-post';
+const postLevel = () => { try { const v = localStorage.getItem(POST_KEY); if (v !== null) return +v; } catch (e) { } return GFX.look ?? 2; };
+// the canvas is multisampled only when the scene is drawn straight to it: with the post chain on it receives one
+// full-screen triangle pair, and 4 samples of colour and depth there were memory and a resolve a frame for nothing
+const renderer = new THREE.WebGLRenderer({ antialias: GFX.aa && postLevel() === 0, stencil: false, powerPreference: 'high-performance' });
 const scaleStep = makeScaler(GFX, r => renderer.setPixelRatio(r)); // dynamic resolution
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = GFX.shadows > 0;
@@ -887,10 +884,6 @@ const ATM = GFX.atmos ? createAtmosphere(THREE) : null; // Medium and up: height
 }
 const BASE_FOV = 56; // a natural lens: the old 65 degrees shrank everything and bent the edges
 const camera = new THREE.PerspectiveCamera(BASE_FOV, innerWidth / innerHeight, 0.5, 2600);
-// the look (src/post.js): 0 off, 1 clean grade, 2 stylized (ink outlines), 3 realistic (bloom, eye adaptation, filmic).
-// Default by preset, overridable in Settings.
-const POST_KEY = 'pw-auto-online-post';
-const postLevel = () => { try { const v = localStorage.getItem(POST_KEY); if (v !== null) return +v; } catch (e) { } return GFX.look ?? 2; };
 const VOL_OFF = /[?&]vol=0\b/.test(location.search); // testing: the realistic look without the light in the air (?dbg=vol: the light in the air alone, ?dbg=ao: the occlusion)
 const POST = createPost(THREE, renderer, camera, postLevel(), { msaa: GFX.aa ? GFX.msaa ?? 4 : 0, ao: !!GFX.ao,
   vol: GFX.vol && GFX.shadows && !VOL_OFF ? { steps: GFX.vol, div: GFX.volDiv || 2, light: () => CASC ? CASC.far : sun } : null }); // the far cascade covers ~300 m of shafts
@@ -922,6 +915,7 @@ addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); ca
 const MAXANISO = renderer.capabilities.getMaxAnisotropy();
 renderer.domElement.addEventListener('webglcontextlost', () => { // streamed chunks hold most of their vertex data on the GPU only (dropArray): hidden, they rebuild once the context is back
   for (const ch of chunks.values()) { const L = ch.lazy; if (!L || !L.built) continue; for (const m of L.meshes) m.visible = false; L.dirty = true; }
+  OUTER.rebuildAll();
 });
 
 const hemi = new THREE.HemisphereLight(0xcfe3ff, 0x8a7b5a, 0.9); scene.add(hemi);
@@ -932,7 +926,7 @@ sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.08;
 scene.add(sun, sun.target);
 // High and Ultra: a sharp shadow map near the camera and a coarse one out to 300 m (src/cascades.js)
 const CASC = GFX.csm && GFX.shadows ? createCascades(THREE, scene, sun, { near: Math.min(2048, GFX.shadows), far: GFX.shadows }) : null;
-if (CASC) CASC.attach(renderer); // the far map's own pass: only the buildings and trees (FAR_LAYER)
+if (CASC) CASC.attach(renderer); attachShade(THREE, renderer); // the far map's own pass: only the buildings and trees (FAR_LAYER)
 
 // sky dome (src/sky.js): sunset bands, lit cumulus and cirrus, a real star field and Milky Way, the moon at its phase,
 // the town's glow on the night sky. updateWeather sets its uniforms.
@@ -1158,7 +1152,7 @@ function coreMeshAt(x, z) {
   return null;
 }
 function buildZoneGrid(img) { // terrarium-encoded DEM at 2 m (4 zone px); we keep every other sample (4 m mesh cells)
-  const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const g = c.getContext('2d'); g.drawImage(img, 0, 0);
+  const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0);
   const d = g.getImageData(0, 0, img.width, img.height).data; const step = ZCELL / ZONE.demCell;
   ZN = Math.floor((img.width - 1) / step) + 1; ZH = new Float32Array(ZN * ZN);
   for (let j = 0; j < ZN; j++) for (let i = 0; i < ZN; i++) { const k = (Math.min(img.height - 1, j * step) * img.width + Math.min(img.width - 1, i * step)) * 4; ZH[j * ZN + i] = d[k] * 256 + d[k + 1] + d[k + 2] / 256 - 32768 - HBASE; }
@@ -1401,21 +1395,41 @@ class FBuf { // a growable Float32Array; most of a chunk's ~25 builders stay emp
     if (l + n > this.a.length) { const b = new Float32Array(Math.max(this.a.length * 2, l + n, 768)); b.set(this.a); this.a = b; }
     const a = this.a; for (let i = 0; i < n; i++) a[l + i] = arguments[i]; this.length = l + n;
   }
-  array() { return this.a.slice(0, this.length); }
+  // room for n more: the caller writes them itself from the returned index on (no boxed numbers through push's arguments)
+  room(n) { const l = this.length; if (l + n > this.a.length) { const b = new Float32Array(Math.max(this.a.length * 2, l + n, 768)); b.set(this.a); this.a = b; } this.length = l + n; return l; }
 }
+function put9(fb, a, b, c, d, e, f, g, h, i) { const o = fb.room(9), A = fb.a; A[o] = a; A[o + 1] = b; A[o + 2] = c; A[o + 3] = d; A[o + 4] = e; A[o + 5] = f; A[o + 6] = g; A[o + 7] = h; A[o + 8] = i; }
 class GB {
   constructor(uv, fac) { this.p = new FBuf(); this.n = new FBuf(); this.c = new FBuf(); this.uv = uv ? new FBuf() : null; this.f = fac ? new FBuf() : null; this.m = fac && WALLARR ? new FBuf() : null; this.L = 0; } // m: the wall-array layer per vertex (L: the one new triangles get) // f: facade data per vertex (src/world/surfaces.js)
-  mesh(mat, shadow = true, free = false) { // free: only the position stays in memory once it's on the GPU (see dropArray)
-    if (!this.p.length) return null;
-    const g = new THREE.BufferGeometry(), A = b => free ? b.a.subarray(0, b.length) : b.array(); // (an attribute that goes once uploaded takes the builder's own buffer: no copy)
-    g.setAttribute('position', new THREE.BufferAttribute(this.p.array(), 3));
-    g.setAttribute('normal', new THREE.BufferAttribute(A(this.n), 3));
-    g.setAttribute('color', new THREE.BufferAttribute(A(this.c), 3));
-    if (this.uv) g.setAttribute('uv', new THREE.BufferAttribute(A(this.uv), 2));
-    if (this.f) g.setAttribute('fac', new THREE.BufferAttribute(A(this.f), 4));
-    if (this.m) g.setAttribute('aWL', new THREE.BufferAttribute(A(this.m), 1));
+  // The builders write whole triangles; most come in pairs that share an edge (every wall face, every strip of road), so a
+  // corner that's the same in every way as one of the triangle before is stored once and pointed at: four corners a face
+  // in place of six. Normals go in 1 byte a part on buildings (they're flat) and 2 on the ground, facade data in 2:
+  // together about half the memory, and a third fewer corners for the card to work out.
+  mesh(mat, shadow = true, free = false) { // free: nothing but a building's positions stays in memory once it's on the GPU (see dropArray)
+    const V = this.p.length / 3; if (!V) return null;
+    const P = this.p.a, N = this.n.a, C = this.c.a, U = this.uv && this.uv.a, F = this.f && this.f.a, W = this.m && this.m.a, at = new Uint32Array(V + 1), ix = V < 65536 ? new Uint16Array(V) : new Uint32Array(V); let n = 0;
+    for (let i = 0; i < V; i++) { // (packed in place: n never passes i)
+      let j = -1; const t = i - i % 3, i3 = i * 3;
+      for (let q = t - 3; q < t && q >= 0; q++) { const o = at[q], o3 = o * 3;
+        if (P[o3] !== P[i3] || P[o3 + 2] !== P[i3 + 2] || P[o3 + 1] !== P[i3 + 1] || N[o3] !== N[i3] || N[o3 + 1] !== N[i3 + 1] || N[o3 + 2] !== N[i3 + 2] || C[o3] !== C[i3] || C[o3 + 1] !== C[i3 + 1] || C[o3 + 2] !== C[i3 + 2]) continue;
+        if (U && (U[o * 2] !== U[i * 2] || U[o * 2 + 1] !== U[i * 2 + 1])) continue; if (W && W[o] !== W[i]) continue;
+        if (F && (F[o * 4] !== F[i * 4] || F[o * 4 + 1] !== F[i * 4 + 1] || F[o * 4 + 2] !== F[i * 4 + 2] || F[o * 4 + 3] !== F[i * 4 + 3])) continue;
+        j = o; break; }
+      if (j < 0) { j = n++; if (j !== i) { const j3 = j * 3; P[j3] = P[i3]; P[j3 + 1] = P[i3 + 1]; P[j3 + 2] = P[i3 + 2]; N[j3] = N[i3]; N[j3 + 1] = N[i3 + 1]; N[j3 + 2] = N[i3 + 2]; C[j3] = C[i3]; C[j3 + 1] = C[i3 + 1]; C[j3 + 2] = C[i3 + 2];
+        if (U) { U[j * 2] = U[i * 2]; U[j * 2 + 1] = U[i * 2 + 1]; } if (W) W[j] = W[i]; if (F) for (let c = 0; c < 4; c++) F[j * 4 + c] = F[i * 4 + c]; } }
+      ix[i] = at[i] = j;
+    }
+    at[V] = n; this._at = this.k ? at : null; // where each corner went, for the ranges buildings keep (rangeIn)
+    const g = new THREE.BufferGeometry(), S = !!F || mat.userData.flat, Nq = new (S ? Int8Array : Int16Array)(n * 4), Q = S ? 127 : 32767; for (let i = 0; i < n; i++) for (let c = 0; c < 3; c++) Nq[i * 4 + c] = Math.round(N[i * 3 + c] * Q);
+    g.setIndex(new THREE.BufferAttribute(n < 65536 && ix.BYTES_PER_ELEMENT === 4 ? new Uint16Array(ix) : ix, 1));
+    g.setAttribute('position', new THREE.BufferAttribute(P.slice(0, n * 3), 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(Nq, 4, true));
+    g.setAttribute('color', new THREE.BufferAttribute(free ? C.subarray(0, n * 3) : C.slice(0, n * 3), 3)); // (an attribute that goes once uploaded takes the builder's own buffer: no copy)
+    if (U) g.setAttribute('uv', new THREE.BufferAttribute(free ? U.subarray(0, n * 2) : U.slice(0, n * 2), 2));
+    if (F) { const H = new Uint16Array(n * 4); for (let i = 0; i < n * 4; i++) H[i] = i > 3 && F[i] === F[i - 4] ? H[i - 4] : THREE.DataUtils.toHalfFloat(F[i]); g.setAttribute('fac', new THREE.Float16BufferAttribute(H, 4)); }
+    if (W) g.setAttribute('aWL', new THREE.BufferAttribute(free ? W.subarray(0, n) : W.slice(0, n), 1));
     g.computeBoundingSphere();
-    if (free) for (const k in g.attributes) if (k !== 'position') g.attributes[k].onUpload(dropArray);
+    if (free) { for (const k in g.attributes) if (k !== 'position' || !this.k) g.attributes[k].onUpload(dropArray); g.index.onUpload(dropArray); } // (k: buildings keep ranges into it, so a collapse can move them)
     const m = new THREE.Mesh(g, mat); m.castShadow = shadow; m.receiveShadow = true; m.matrixAutoUpdate = false; m.updateMatrix();
     this._mesh = m; this.p = this.n = this.c = this.uv = this.f = this.m = null; // buildings keep vertex ranges into this mesh (collapse); the builders' own copies go
     return m;
@@ -1425,6 +1439,8 @@ class GB {
 // are read back (a collapsing building's vertices): the normals, colours, uvs and facade data are dropped from memory
 // once they're on the GPU (that was ~80% of the town's geometry in JS, 300-550 MB within the view). After a lost
 // WebGL context the chunks rebuild from their data (see 'webglcontextlost').
+// the corners a builder's triangles a..e went to in its mesh (GB.mesh stores shared ones once)
+function rangeIn(g, a, e) { const M = g._at; return M ? [M[a], M[e]] : [a, e]; }
 const KEEP_ARRAYS = /[?&]audit\b/.test(location.search); // the ground audit reads every mesh's vertices (tools/audit/ground-audit.js)
 function dropArray() { if (!KEEP_ARRAYS) this.array = null; }
 // triangle whose winding is flipped so its normal agrees with the hint (hx,hy,hz)
@@ -1432,13 +1448,13 @@ function tri(gb, a, b, c, ca, cb, cc, ua, ub, uc, hx, hy, hz) {
   const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
   let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
   if (nx * hx + ny * hy + nz * hz < 0) { let t = b; b = c; c = t; t = cb; cb = cc; cc = t; t = ub; ub = uc; uc = t; nx = -nx; ny = -ny; nz = -nz; }
-  const L = Math.hypot(nx, ny, nz) || 1; nx /= L; ny /= L; nz /= L;
-  gb.p.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
-  gb.n.push(nx, ny, nz, nx, ny, nz, nx, ny, nz);
-  gb.c.push(ca.r, ca.g, ca.b, cb.r, cb.g, cb.b, cc.r, cc.g, cc.b);
-  if (gb.uv) gb.uv.push(ua[0], ua[1], ub[0], ub[1], uc[0], uc[1]);
-  if (gb.f) { const f = FAC || FAC0; gb.f.push(f[0], f[1], f[2], f[3], f[0], f[1], f[2], f[3], f[0], f[1], f[2], f[3]); }
-  if (gb.m) gb.m.push(gb.L, gb.L, gb.L);
+  const L = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1; nx /= L; ny /= L; nz /= L;
+  let B = gb.p, o = B.room(9), A = B.a; A[o] = a[0]; A[o + 1] = a[1]; A[o + 2] = a[2]; A[o + 3] = b[0]; A[o + 4] = b[1]; A[o + 5] = b[2]; A[o + 6] = c[0]; A[o + 7] = c[1]; A[o + 8] = c[2];
+  B = gb.n; o = B.room(9); A = B.a; A[o] = A[o + 3] = A[o + 6] = nx; A[o + 1] = A[o + 4] = A[o + 7] = ny; A[o + 2] = A[o + 5] = A[o + 8] = nz;
+  B = gb.c; o = B.room(9); A = B.a; A[o] = ca.r; A[o + 1] = ca.g; A[o + 2] = ca.b; A[o + 3] = cb.r; A[o + 4] = cb.g; A[o + 5] = cb.b; A[o + 6] = cc.r; A[o + 7] = cc.g; A[o + 8] = cc.b;
+  if ((B = gb.uv)) { o = B.room(6); A = B.a; A[o] = ua[0]; A[o + 1] = ua[1]; A[o + 2] = ub[0]; A[o + 3] = ub[1]; A[o + 4] = uc[0]; A[o + 5] = uc[1]; }
+  if ((B = gb.f)) { const f = FAC || FAC0; o = B.room(12); A = B.a; for (let i = 0; i < 12; i++) A[o + i] = f[i & 3]; }
+  if ((B = gb.m)) { o = B.room(3); A = B.a; A[o] = A[o + 1] = A[o + 2] = gb.L; }
 }
 let FAC = null; const FAC0 = [1, 1, STYLE.shed, 0]; // the facade of the wall being drawn (walls())
 function drapeAt(x, z) {
@@ -1449,12 +1465,12 @@ function drapeAt(x, z) {
 function groundTri(gb, ax, az, bx, bz, cx, cz, lift, col, ua, ub, uc, at = drapeAt) { // at: the ground it lies on
   if ((bz - az) * (cx - ax) - (bx - ax) * (cz - az) < 0) { let t = bx; bx = cx; cx = t; t = bz; bz = cz; cz = t; t = ub; ub = uc; uc = t; }
   const ay = at(ax, az) + lift, by = at(bx, bz) + lift, cy = at(cx, cz) + lift;
-  gb.p.push(ax, ay, az, bx, by, bz, cx, cy, cz);
+  put9(gb.p, ax, ay, az, bx, by, bz, cx, cy, cz);
   const ux = bx - ax, uy = by - ay, uz = bz - az, vx = cx - ax, vy = cy - ay, vz = cz - az;
   let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; if (ny < 0) { nx = -nx; ny = -ny; nz = -nz; }
-  const L = Math.hypot(nx, ny, nz) || 1;
-  gb.n.push(nx / L, ny / L, nz / L, nx / L, ny / L, nz / L, nx / L, ny / L, nz / L);
-  gb.c.push(col[0], col[1], col[2], col[0], col[1], col[2], col[0], col[1], col[2]);
+  const L = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1; nx /= L; ny /= L; nz /= L;
+  put9(gb.n, nx, ny, nz, nx, ny, nz, nx, ny, nz);
+  put9(gb.c, col[0], col[1], col[2], col[0], col[1], col[2], col[0], col[1], col[2]);
   if (gb.uv) { if (ua) gb.uv.push(ua[0], ua[1], ub[0], ub[1], uc[0], uc[1]); else gb.uv.push(ax / 6, az / 6, bx / 6, bz / 6, cx / 6, cz / 6); }
 }
 // A building as it's seen from far off (past LOD_BLD, see updateChunkVisibility): its footprint raised to its height in
@@ -1478,7 +1494,7 @@ const chunks = new Map();
 // of them end up in one mesh
 class GBV {
   constructor(b, L) { this.b = b; this.L = L; }
-  get p() { return this.b.p; } get n() { return this.b.n; } get c() { return this.b.c; } get uv() { return this.b.uv; } get f() { return this.b.f; } get m() { return this.b.m; } get _mesh() { return this.b._mesh; }
+  get p() { return this.b.p; } get n() { return this.b.n; } get c() { return this.b.c; } get uv() { return this.b.uv; } get f() { return this.b.f; } get m() { return this.b.m; } get _mesh() { return this.b._mesh; } get _at() { return this.b._at; } set k(v) { this.b.k = v; }
 }
 const wallSlots = () => { if (!WALLARR) return [new GB(true, true), new GB(true, true), new GB(true, true), new GB(true, true)]; const b = new GB(true, true); return WALL_L0.map(L => new GBV(b, L)); };
 function newChunk(cx, cz) {
@@ -2407,7 +2423,7 @@ function buildingGeom(B, ch) {
   const { b, flat, base, top, cx, cz, big, wallC, matIdx, roofC, photo } = B, kind = b[1], rs = b[3], n = flat.length / 2;
   const gbs0 = new Map(chunkGBs(ch).map(g => [g, g.p.length / 3]));
   const ground = B.ground ?? base + 0.6, F = { ground, style: B.style ?? STYLE.shop, floors: B.floors || 1, roles: B.roles || (B.roles = shopRoles(B, wallRoles(flat, B.lotWall ?? -1))), shopHoles: B.shopHoles, seed: B.seed ?? 0.5, fi: B.yard ? B.yard.fi : -1, gar: B.yard && B.yard.gar };
-  if (SURF && B.plan && !B.genFail) { try { genBuilding(B, ch, F); } catch (e) { B.genFail = true; console.warn('[bldgen] drawn the old way:', B.i, e); return buildingGeom(B, ch); } B.ranges = []; for (const g of chunkGBs(ch)) { const a = gbs0.get(g) || 0, e = g.p.length / 3; if (e > a) B.ranges.push([g, a, e]); } B.drawn = true; return; }
+  if (SURF && B.plan && !B.genFail) { try { genBuilding(B, ch, F); } catch (e) { B.genFail = true; console.warn('[bldgen] drawn the old way:', B.i, e); return buildingGeom(B, ch); } B.ranges = []; for (const g of chunkGBs(ch)) { const a = gbs0.get(g) || 0, e = g.p.length / 3; if (e > a) { g.k = true; B.ranges.push([g, a, e]); } } B.drawn = true; return; }
   // houses, apartments and sheds: walls to the ceiling, a pitched roof over them (src/world/roofs.js)
   const pitched = SURF && (F.style === STYLE.house || F.style === STYLE.apartment || F.style === STYLE.shed);
   let R = null, wallTop = top;
@@ -2468,7 +2484,7 @@ function buildingGeom(B, ch) {
   }
   if (B.yard) drawYard(ch, B);
   if (!SURF && kind === 0 && ZONE && inCore(cx, cz)) facadeDetails(ch, flat, S, base, top, cx, cz);
-  B.ranges = []; for (const g of chunkGBs(ch)) { const a = gbs0.get(g) || 0, e = g.p.length / 3; if (e > a) B.ranges.push([g, a, e]); }
+  B.ranges = []; for (const g of chunkGBs(ch)) { const a = gbs0.get(g) || 0, e = g.p.length / 3; if (e > a) { g.k = true; B.ranges.push([g, a, e]); } }
   B.drawn = true;
 }
 // ---- a building from its plan (src/world/bldgen.js): walls up to the eaves or the roof deck, the roof the plan fitted to
@@ -3003,8 +3019,8 @@ function collapseBuilding(B, dirx, dirz, by, instant, lite) { // instant: alread
   B.repairAt = simTime + REBUILD_S; B.fall = { dirx, dirz };
   if (online && by !== 'net') { sendEvent('col', { i: B.i, dx: dirx, dz: dirz }); setRuin(B.i, B.cx, B.cz); }
   const H = B.top - B.base, dur = 1.6 + Math.min(2.4, H * 0.12), anims = [];
-  for (const [g, a, e] of B.ranges) {
-    const m = g._mesh; if (!m) continue; const pos = m.geometry.attributes.position, k = e - a, y0 = new Float32Array(k), x0 = new Float32Array(k), z0 = new Float32Array(k);
+  for (const [g, a0, e0] of B.ranges) {
+    const m = g._mesh; if (!m) continue; const [a, e] = rangeIn(g, a0, e0); const pos = m.geometry.attributes.position, k = e - a, y0 = new Float32Array(k), x0 = new Float32Array(k), z0 = new Float32Array(k);
     for (let i = 0; i < k; i++) { x0[i] = pos.getX(a + i); y0[i] = pos.getY(a + i); z0[i] = pos.getZ(a + i); }
     anims.push({ pos, a, k, x0, y0, z0 });
   }
@@ -3643,6 +3659,7 @@ async function plantNature() {
     const [rocks, list] = await Promise.all([loadRocks(THREE, gltfLoader, renderer), loadBoulders()]);
     for (const [k, sp] of rocks) NATURE.lib.species.set(k, sp); rockList = list;
   } catch (e) { console.warn('[nature] boulders', e); }
+  await prepare(THREE, renderer, NATURE.lib.species.values()); // one draw a plant, and lighter copies for the middle distance
   const V = NATURE.veg = new Vegetation(THREE, NATURE.lib, scene, NATURE.U, { farLayer: FAR_LAYER, reach: true }); // reach: only the plants within view of you are in the buffers
   const treeKey = bakeKey('trees', D.trees.length, PLANT_CLEAR.length, D.buildings.length, (D.pools || []).length, 'paved'), treePre = await bakeGet(treeKey); // which trees pass the cleanup: from the last visit when it's there
   const ctx = makeContext(D, w), F = createTreeFilter(D.trees, w, treePre), Q = Math.min(1, GRASS_Q), counts = NATURE.counts = {}; NATURE.filter = F.stats; NATURE.treeFilter = F;
@@ -3685,7 +3702,7 @@ async function plantNature() {
       for (const [want, x, z, s] of t.gardens) {
         const want2 = want === 'scruboak' ? (NATURE.lib.species.has('bottlebrush') && rr() < 0.2 ? 'bottlebrush' : NATURE.lib.species.has('shrub') ? 'shrub' : want) : want; // foundation shrubs: the scanned garden ones, a bottlebrush among them
         const sp = NATURE.lib.species.has(want2) ? want2 : 'olive', lib = NATURE.lib.species.get(sp); if (!lib) continue;
-        const vi = Math.floor(rr() * lib.variants.length), GV = lib.variants[vi], idx = V.inst.get(sp) ? V.inst.get(sp).x.length : 0;
+        const vi = Math.floor(rr() * lib.variants.length), GV = lib.variants[vi], idx = V.n(sp);
         const scale = s && sp === 'shrub' ? (0.7 + rr() * 0.75) / Math.max(0.2, GV.height) : s && sp === 'bottlebrush' ? (1 + rr() * 0.9) / Math.max(0.2, GV.height) : s || (sp.startsWith('palm') ? palmScale(sp, GV, rr) : sp === 'citrus' ? (3.5 + rr() * 2) / Math.max(0.5, GV.height) : sp === 'yucca' ? (2.5 + rr() * 2) / Math.max(0.5, GV.height) : (7 + rr() * 6) / Math.max(0.5, GV.height)); // a front-yard tree is a mature one: 7-13 m (a lemon or orange 3.5-5.5, a spineless yucca 2.5-4.5)
         const tint = sp === 'scruboak' ? [0.78 + rr() * 0.1, 0.86, 0.66] : sp === 'shrub' || sp === 'bottlebrush' ? [0.95 + rr() * 0.1, 1.0, 0.9] : [1, 1, 1];
         if (yardBlocked(x, z)) { rr(); continue; } // (its turn's draw, so the next plant comes out as before)
@@ -3866,7 +3883,7 @@ async function buildEdgeWalls() { // async: the walls and fences of the whole ma
       obox(ch.wall[3], (x0 + x1) / 2, (z0 + z1) / 2, (x1 - x0) / L, (z1 - z0) / L, L / 2 + 0.01, T + 0.035, top, top + 0.07, cap);
       if (i % 3 === 0) obox(ch.wall[3], x0, z0, (x1 - x0) / L, (z1 - z0) / L, 0.24, 0.24, g0, top + 0.18, c.clone().multiplyScalar(1.04)); // pilaster
       addPoly([x0 + nx * 0.14, z0 + nz * 0.14, x1 + nx * 0.14, z1 + nz * 0.14, x1 - nx * 0.14, z1 - nz * 0.14, x0 - nx * 0.14, z0 - nz * 0.14], g0, top);
-      polys[polys.length - 1].brk = { kind: 'block', str: 15, ranges: [[ch.wall[3], r0, ch.wall[3].p.length / 3]], col: c.getHex() };
+      polys[polys.length - 1].brk = { kind: 'block', str: 15, ranges: [[ch.wall[3], r0, ch.wall[3].p.length / 3]], col: c.getHex() }; ch.wall[3].k = true;
       along += L;
     }
     const [xe, ze, txe, tze] = run[run.length - 1]; const ch = chunkAt(xe, ze); obox(ch.wall[3], xe, ze, txe, tze, 0.24, 0.24, drapeAt(xe, ze) - 0.3, drapeAt(xe, ze) + H + 0.18, c.clone().multiplyScalar(1.04));
@@ -3877,7 +3894,7 @@ async function buildEdgeWalls() { // async: the walls and fences of the whole ma
       if (i + 1 < run.length) { const [x1, z1] = run[i + 1], y1 = drapeAt(x1, z1), L = Math.hypot(x1 - x, z1 - z), ux = (x1 - x) / L, uz = (z1 - z) / L, nx = -uz * 0.075, nz = ux * 0.075;
         for (const h of [0.42, 0.8, 1.18]) { const ym = (y + y1) / 2 + h; obox(ch.wood, (x + x1) / 2 + nx, (z + z1) / 2 + nz, ux, uz, L / 2, 0.016, ym, ym + 0.14, WHITE); }
         const px = -uz * 0.09, pz = ux * 0.09; addPoly([x + px, z + pz, x1 + px, z1 + pz, x1 - px, z1 - pz, x - px, z - pz], y - 0.3, y + 1.3); // a span a car can smash through
-        polys[polys.length - 1].brk = { kind: 'wood', str: 2.5, ranges: [[ch.wood, r0, ch.wood.p.length / 3]], col: 0xefeee8 }; } }
+        polys[polys.length - 1].brk = { kind: 'wood', str: 2.5, ranges: [[ch.wood, r0, ch.wood.p.length / 3]], col: 0xefeee8 }; ch.wood.k = true; } }
     stats.ranch++; EDGE_SPOTS.ranch.push(run[0]);
   };
   await sliced(D.roads, (r, ri) => {
@@ -4371,8 +4388,7 @@ function* buildLazy(L) {
   // only a building's own meshes keep their positions in memory (a collapse moves them); and a new mesh that hasn't
   // been drawn a few frames on (behind the camera, or past the detail distance) is drawn once anyway (FRESH), two a
   // frame, so all of it reaches the GPU and lets go of its arrays (dropArray). Those used to keep everything.
-  const bld = new Set(); for (const B of L.blds) for (const r of B.ranges) if (r[0]._mesh) bld.add(r[0]._mesh);
-  for (const m of L.meshes) { if (!bld.has(m)) m.geometry.attributes.position.onUpload(dropArray); FRESH.push([m, PROF.n + 3]); }
+  for (const m of L.meshes) FRESH.push([m, PROF.n + 3]);
   L.built = true; L.dirty = false; L.ch.lodNear = null; // re-apply distance detail and shadows to the new meshes
 }
 const FRESH = [], FORCED = []; // streamed meshes waiting to be on the GPU [mesh, from frame] (buildLazy); the ones drawn this frame with culling off (drawFrame)
@@ -4594,7 +4610,7 @@ OUTER.onBuilt = t => outerSpots(t);
 // building; trees are solid and can be knocked down, like the core's
 function plantTile(t, img) {
   if (!NATURE.lib || !NATURE.veg) return null; // the species are still arriving: OUTER.plantAll() plants it once they're in
-  const N = 256, C = 2000 / N, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d'); g.drawImage(img, 0, 0, N, N);
+  const N = 256, C = 2000 / N, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0, N, N);
   const px = g.getImageData(0, 0, N, N).data, veg = new Vegetation(THREE, NATURE.lib, scene, NATURE.U, { farLayer: FAR_LAYER }), probe = { x: 0, z: 0 };
   const dens = new Map(); for (const b of t.blds) { const k = Math.floor(b[2][0] / 125) * 100000 + Math.floor(b[2][1] / 125); dens.set(k, (dens.get(k) || 0) + 1); }
   const kit = { veg, ti: [], props: [] }; let nt = 0, ns = 0;
@@ -4618,20 +4634,20 @@ function plantTile(t, img) {
       const s2 = sp.startsWith('palm') ? palmScale(sp, V, RN) : rnd(th[0], th[1]) / Math.max(0.5, V.height), tint = [rnd(0.85, 1.05) * bt[0], rnd(0.9, 1.08) * bt[1], rnd(0.85, 1) * bt[2]];
       if (!veg.add(sp, x, y, z, rnd(0, TAU), s2, vi, tint)) continue;
       const ti = treeC.length / 2; treeC.push(x, z); gridAdd(x, z, x, z, 't', ti); kit.ti.push(ti);
-      const pr = { kind: 'tree', x, z, ti, veg: [sp, veg.inst.get(sp).x.length - 1], vegObj: veg, alive: true }; addProp(pr); kit.props.push(pr); nt++;
+      const pr = { kind: 'tree', x, z, ti, veg: [sp, veg.n(sp) - 1], vegObj: veg, alive: true }; addProp(pr); kit.props.push(pr); nt++;
     } else if (brush && ns < 7000) {
       const E = BP && BP.brush.length ? pickE(BP.brush) : ['scruboak', 1], sp = resolveSpecies(NATURE.lib, E[0]) || 'scruboak', lib = NATURE.lib.species.get(sp); if (!lib || !lib.variants || !lib.variants.length) continue;
       const vi = Math.floor(RN() * lib.variants.length), hh = E[2] || BRUSH_H[E[0]] || BRUSH_H[sp] || [2, 4], s2 = rnd(hh[0], hh[1]) / Math.max(0.3, lib.variants[vi].height);
       if (veg.add(sp, x, y, z, rnd(0, TAU), s2, vi, [rnd(0.85, 1.05) * bt[0], rnd(0.9, 1.05) * bt[1], rnd(0.85, 1) * bt[2]])) ns++;
     }
   }
-  veg.build(); for (const m of [...(veg.meshes || new Map()).values(), ...veg.near.values()]) { m.matrixAutoUpdate = false; m.updateMatrix(); }
+  veg.build(); for (const m of veg.all()) { m.matrixAutoUpdate = false; m.updateMatrix(); }
   return kit;
 }
 function dropTrees(kit) {
   for (const ti of kit.ti) { treeDead.add(ti); const x = treeC[ti * 2], z = treeC[ti * 2 + 1], c = cgrid.get(ckey(Math.floor(x / CELL), Math.floor(z / CELL))); if (c) { const j = c.t.indexOf(ti); if (j >= 0) c.t.splice(j, 1); } }
   dropOuterKit({ props: kit.props, meshes: [] });
-  const V = kit.veg; for (const m of [...(V.meshes || new Map()).values(), ...V.near.values()]) { scene.remove(m); m.geometry && m.geometry.dispose(); }
+  kit.veg.dispose();
 }
 // the outer world's named places, as landmarks on the maps
 const OUTER_POI = { 'amenity=school': 'school', 'amenity=college': 'school', 'amenity=university': 'university', 'leisure=park': 'park', 'leisure=nature_reserve': 'park', 'leisure=golf_course': 'park', 'amenity=hospital': 'hospital', 'amenity=police': 'police', 'amenity=fire_station': 'fire_station', 'amenity=library': 'library', 'natural=beach': 'beach', 'leisure=marina': 'water', 'natural=bay': 'water', 'tourism=museum': 'attraction', 'tourism=zoo': 'attraction', 'tourism=aquarium': 'attraction', 'tourism=theme_park': 'attraction', 'tourism=attraction': 'attraction', 'man_made=lighthouse': 'attraction', 'man_made=pier': 'pier', 'leisure=stadium': 'stadium', 'amenity=stadium': 'stadium', 'aeroway=aerodrome': 'airport', 'military=base': 'military', 'military=airfield': 'military', 'landuse=military': 'military', 'shop=mall': 'mall', 'natural=peak': 'peak' };
@@ -4755,10 +4771,14 @@ let SIGNALS = null;
 // menu covers it), so the two never fight over the GPU
 const VIEWHOLD = { n: 0 }; // frames drawn since a covering screen opened (see tick)
 for (const ev of ['resize', 'change', 'input']) addEventListener(ev, () => { VIEWHOLD.n = 0; }, { passive: true }); // a new size clears the canvas; a setting may change the view
+const VEG_T = { at: 0 };
 function drawFrame() {
   if (SHELL.previewOpen && SHELL.previewOpen()) return;
   for (const p of peds) p.rig.g.matrixWorldAutoUpdate = p.rig.g.visible; // a hidden body's ~90 bones wait until it shows again
   if (FRESH.length) forceFresh();
+  // what grows round you, by where the camera ended up this frame: only the grass and the near plants in the picture
+  const now = performance.now(), dt = Math.min(0.1, (now - VEG_T.at) / 1000); VEG_T.at = now;
+  if (NATURE.gc) NATURE.gc.view(camera); if (NATURE.veg) NATURE.veg.follow(0, camera); OUTER.vegNear(dt, camera); PROF.mark('nearVeg');
   POST.render(scene, camera, nightAmount);
   if (FORCED.length) { for (const [m, vis, sh] of FORCED) { m.frustumCulled = true; m.visible = vis; m.castShadow = sh; } FORCED.length = 0; }
 }
@@ -5272,7 +5292,12 @@ function sfProxy(bb, wheels, k) {
     if (sx < 0) quad(P(-hw, -rr, -rr), P(-hw, -rr, rr), P(-hw, rr, rr), P(-hw, rr, -rr), TYRE); else quad(P(hw, rr, -rr), P(hw, rr, rr), P(hw, -rr, rr), P(hw, -rr, -rr), TYRE); quad(P(-hw, rr, -rr), P(-hw, rr, rr), P(hw, rr, rr), P(hw, rr, -rr), TYRE);
     quad(P(-hw, -rr, rr), P(hw, -rr, rr), P(hw, rr, rr), P(-hw, rr, rr), TYRE); quad(P(hw, -rr, -rr), P(-hw, -rr, -rr), P(-hw, rr, -rr), P(hw, rr, -rr), TYRE); }
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(colr, 3)); geo.computeVertexNormals(); geo.computeBoundingSphere();
-  const mesh = new THREE.Mesh(geo, SF_FAR_MAT); mesh.name = 'sf-proxy'; mesh.visible = false; mesh.castShadow = false; mesh.userData.proxy = true; mesh.userData.noShadow = true;
+  // the same shape closed underneath, drawn into the shadow maps only: a car's shadow is one draw of ~150 triangles, not
+  // its whole body's tens of thousands in five
+  for (let j = 0; j < S; j++) quad(R[j][0], R[j][5], R[j + 1][5], R[j + 1][0], 0);
+  const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); sg.computeBoundingSphere();
+  const shade = new THREE.Mesh(sg, SF_FAR_MAT); shade.name = 'sf-shade'; shade.castShadow = true; shade.layers.set(SHADE_LAYER); shade.userData.shade = true;
+  const mesh = new THREE.Mesh(geo, SF_FAR_MAT); mesh.shade = shade; mesh.name = 'sf-proxy'; mesh.visible = false; mesh.castShadow = false; mesh.userData.proxy = true; mesh.userData.noShadow = true;
   return mesh;
 }
 function sfTemplate(name) {
@@ -5295,7 +5320,7 @@ function sfTemplate(name) {
     wheels.push({ x: hub.x * k, y: hub.y * k, z: hub.z * k, front: nm.includes('front'), right: nm.includes('right'), mesh, scale: [k, k, k], still: far > r * 1.12 }); // not round (a fender or a brake in with it): spun, it would cut through the road
   }
   const fm = sfFar(bb, wheels, k); if (fm) body.add(fm); // in the same frame as bb (the body's scale applies to both)
-  const px = sfProxy(bb, wheels, k); if (px) body.add(px);
+  const px = sfProxy(bb, wheels, k); if (px) body.add(px, px.shade);
   const out = new THREE.Group(), root = new THREE.Group(); root.add(body); out.add(root);
   const t = { body: out, wheels, L: e.L * CAR_SCALE, W: e.W * CAR_SCALE, H: e.H * CAR_SCALE, wr: (e.r || 0.34) * CAR_SCALE, dim: { sf: e.id } };
   carProto.set(name, t); return t;
@@ -5335,13 +5360,31 @@ function sfSwap() { // stand-ins (the body wanted wasn't loaded yet, or nothing 
 // A Sketchfab car by distance (levels): 0 all of it, its shell casting a shadow; 1 past SF_DETAIL_M its cabin, badges and
 // trim go; 2 past SF_FAR_M its paint and the merged rest (sfFar); 3 past SF_PROXY_M the proxy (sfProxy). Past VEH_FAR_M a
 // car is a few pixels in the haze and isn't drawn at all (two-wheelers sooner). Longer on stronger presets.
-const SF_DETAIL_M = 70, SF_FAR_M = 110, SF_PROXY_M = 170, VEH_FAR_M = 560, TWO_FAR_M = 170, SF_LVL = [SF_DETAIL_M, 0, 0]; // all but the first times GFX.lod
+const SF_DETAIL_M = 70, SF_FAR_M = 110, SF_PROXY_M = 170, VEH_FAR_M = 560, TWO_FAR_M = 170, SF_LVL = [SF_DETAIL_M, 0, 0], SF_OWN_SH = GFX.shadows >= 4096 ? 30 : GFX.shadows >= 2048 ? 18 : 0; // all but the first times GFX.lod
+// A car is ~40 objects, each of which had its matrices worked out every frame: 5,000 of them on a busy street, most of
+// it parked. Only the car, its body (the lean) and its wheels ever move, so: standing still (to a millimetre) it's left
+// alone, bar one frame in 40 for whatever else was changed on it; the parts in the body keep the local matrix they came
+// with; and parts that aren't shown at its distance are passed over (hidePart). updateMatrixWorld(true) does everything that's shown.
+const NO_MATRIX = () => { }, _upMW = THREE.Object3D.prototype.updateMatrixWorld;
+function hidePart(o, on) { o.visible = on; if (on) { if (o.updateMatrixWorld === NO_MATRIX) delete o.updateMatrixWorld; } else o.updateMatrixWorld = NO_MATRIX; }
+function calmCar(m) {
+  m.body.traverse(o => { if (o !== m.body) { o.updateMatrix(); o.matrixAutoUpdate = false; } });
+  const was = new Float64Array(9 + m.wheels.length * 4).fill(1e9), now = new Float64Array(was.length); let still = 0;
+  m.g.updateMatrixWorld = function (force) {
+    const p = m.g.position, q = m.g.rotation, b = m.body; let n = 0;
+    now[n++] = p.x; now[n++] = p.y; now[n++] = p.z; now[n++] = q.x * 5; now[n++] = q.y * 5; now[n++] = q.z * 5; now[n++] = b.rotation.x * 5; now[n++] = b.rotation.z * 5; now[n++] = b.position.y + (m.lvl || 0) + m.g.children.length + b.children.length;
+    for (const w of m.wheels) { now[n++] = w.piv.position.y; now[n++] = w.piv.rotation.y; now[n++] = w.w.rotation.x; now[n++] = w.w.scale.x; }
+    let same = true; for (let i = 0; i < n; i++) if (Math.abs(now[i] - was[i]) > 1e-3) { same = false; break; }
+    if (same) { if (!force && ++still > 2 && still % 40) return; } else { was.set(now); still = 0; }
+    _upMW.call(this, force);
+  };
+}
 function sfLevel(m, lvl) {
   const far = lvl === 2 && !!m.far, prox = lvl === 3 && !!m.proxy, rest = !far && !prox; // a car without a far mesh or a proxy keeps its shell
-  for (const o of m.detail) o.visible = lvl === 0;
-  for (const o of m.shell) { o.castShadow = lvl === 0; o.visible = m.paint.includes(o) ? !prox : rest; }
-  if (m.far) m.far.visible = far; if (m.proxy) m.proxy.visible = prox;
-  for (const w of m.wheels) w.piv.visible = lvl <= 1 || (rest && lvl === 2);
+  for (const o of m.detail) hidePart(o, lvl === 0);
+  for (const o of m.shell) { o.castShadow = lvl === 0 && !m.shade; hidePart(o, m.paint.includes(o) ? !prox : rest); }
+  if (m.far) hidePart(m.far, far); if (m.proxy) hidePart(m.proxy, prox);
+  for (const w of m.wheels) hidePart(w.piv, lvl <= 1 || (rest && lvl === 2));
 }
 function sfLod() {
   const c = camera.position, k = GFX.lod; SF_LVL[1] = SF_FAR_M * k; SF_LVL[2] = SF_PROXY_M * k;
@@ -5352,6 +5395,7 @@ function sfLod() {
     if (gone || !m.detail) continue;
     const d = Math.sqrt(d2); let lvl = 0; for (let k = 0; k < 3; k++) if (d > SF_LVL[k] - (m.lvl > k ? 8 : 0)) lvl = k + 1; // a little slack, so it doesn't flicker at the line
     if (lvl !== m.lvl) { m.lvl = lvl; sfLevel(m, lvl); }
+    if (m.shade) { const own = SF_OWN_SH > 0 && d < SF_OWN_SH; if (own !== m.ownSh) { m.ownSh = own; hidePart(m.shade, !own); for (const o of m.shell) o.castShadow = own; } } // the sharper shadow maps: the nearest cars cast their own shape
   }
 }
 function sfPlacer() {
@@ -5398,16 +5442,17 @@ function buildCar(type, tint, model, wealth) {
   const standIn = !name || (!!want && name !== want);
   if (name) SF.use(name.slice(3)); // held while this body exists: whoever throws it away calls releaseCar (Vehicle.remove does)
   const g = new THREE.Group(), mats = new Map(), body = T.body.clone(true);
-  let far = null, proxy = null; const paint = [];
+  let far = null, proxy = null, shade = null; const paint = [];
   body.traverse(o => {
     if (!o.isMesh) return;
     if (o.userData.far) { far = o; return; } // shared material and geometry (sfFar)
+    if (o.userData.shade) { shade = o; return; } // its shadow's stand-in (sfProxy)
     if (o.userData.proxy) { proxy = o; const pm = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.25 }); pm.userData.base = new THREE.Color(1, 1, 1); pm.color = pm.userData.base.clone().multiply(hex(tint)); pm.name = 'proxy'; o.material = pm; mats.set(pm, pm); return; } // its own paint (sfProxy)
     if (!mats.has(o.material)) { const src = o.material, nm = src.name || '', m = sfMaterial(src, nm, tint); m.name = nm; mats.set(src, m); }
     o.material = mats.get(o.material); o.castShadow = !o.userData.noShadow;
   });
   g.add(body);
-  const detail = [], shell = []; body.traverse(o => { if (o.userData.detail) detail.push(o); else if (o.isMesh && o.castShadow) { shell.push(o); if (o.material.name === 'Body') paint.push(o); } });
+  const detail = [], shell = []; body.traverse(o => { if (o.userData.detail) detail.push(o); else if (o.isMesh && o.castShadow && o !== shade) { shell.push(o); if (o.material.name === 'Body') paint.push(o); } });
   const wheels = [];
   for (const w of T.wheels) {
     const piv = new THREE.Group(); piv.position.set(w.x, w.y, w.z); g.add(piv);
@@ -5416,7 +5461,9 @@ function buildCar(type, tint, model, wealth) {
     wheels.push({ piv, w: wm, front: w.front, still: !!w.still, ix: (w.front ? 0 : 2) + (w.x > 0 ? 0 : 1), rot: 0 }); // ix: its tyre in src/carphys.js (0 front left .. 3 rear right; +x is the car's left)
   }
   const beam = headlightBeam(THREE, T.L, T.W); g.add(beam); // the pool of its headlights on the road, at night
-  const M = { g, body, wheels, bars: null, beam, mats: [...mats.values()].filter(m => m.userData.base), allMats: [...mats.values()], L: T.L, W: T.W, H: T.H, wr: T.wr, model: name, want: standIn ? want : null, empty: !name, detail, shell, near: true, far: paint.length ? far : null, proxy, paint, lvl: 0, standIn };
+  const M = { g, body, wheels, bars: null, beam, mats: [...mats.values()].filter(m => m.userData.base), allMats: [...mats.values()], L: T.L, W: T.W, H: T.H, wr: T.wr, model: name, want: standIn ? want : null, empty: !name, detail, shell, near: true, far: paint.length ? far : null, proxy, shade, ownSh: false, paint, lvl: 0, standIn };
+  if (shade) body.traverse(o => { if (o !== shade) o.castShadow = false; });
+  calmCar(M);
   // The first car of a Sketchfab model brings materials no program has been built for: it joins the scene once they're
   // compiled off the frame (compileAsync), instead of compiling them inside one (on Windows ~0.5 s each)
   if (name && !SF_WARMED.has(name) && renderer.compileAsync) { SF_WARMED.add(name); M.warming = true;
@@ -5759,7 +5806,7 @@ function breakFence(P, v, vn) {
   FX.chips(x, y + 0.8, z, block ? 22 : 14, b.col || (block ? 0xcdbd9f : 0x8a6e52), block ? 7 : 9, block ? 0.32 : 0.22, 40);
   smoke.emit(x, y + 0.5, z, 0, 0.8, 0, 1.6, 2.6, 0.72, 0.68, 0.6, 1.6);
   (block ? sfx.crash : sfx.clank)(volAt(x, z) * (block ? 1 : 0.6));
-  if (b.ranges) for (const [g, a, e] of b.ranges) { const m = g._mesh; if (!m) continue; const pos = m.geometry.attributes.position; for (let i = a; i < e; i++) pos.setXYZ(i, pos.getX(a), pos.getY(a) - 50, pos.getZ(a)); pos.needsUpdate = true; }
+  if (b.ranges) for (const [g, a0, e0] of b.ranges) { const m = g._mesh; if (!m) continue; const [a, e] = rangeIn(g, a0, e0); const pos = m.geometry.attributes.position; for (let i = a; i < e; i++) pos.setXYZ(i, pos.getX(a), pos.getY(a) - 50, pos.getZ(a)); pos.needsUpdate = true; }
   if (b.key) { const L = chunkAt(x, z).lazy; if (L && L.built) L.dirty = true; } // its chunk rebuilds without it
   if (v.driver === 'player') bus.emit('car:crash', { a: v, b: null, impact: vn });
 }
@@ -8974,14 +9021,16 @@ function collideRemoteCars(v) {
   }
 }
 function collideCars(v) {
-  const c1 = carChain(v), r1 = v.spec.W / 2;
-  for (const o of vehicles) {
-    if (o === v) continue; if (hyp(o.pos.x - v.pos.x, o.pos.z - v.pos.z) > 4 + (v.spec.L + o.spec.L) / 2) continue;
+  const r1 = v.spec.W / 2; let c1 = null;
+  for (let i = 0; i < vehicles.length; i++) { // every pair, but only two compares for one that's far off (and nothing allocated)
+    const o = vehicles[i], ox = o.pos.x - v.pos.x, oz = o.pos.z - v.pos.z, far = 4 + (v.spec.L + o.spec.L) / 2;
+    if (ox > far || ox < -far || oz > far || oz < -far || o === v || ox * ox + oz * oz > far * far) continue;
     if (Math.abs(o.pos.y - v.pos.y) > Math.max(o.spec.H, v.spec.H) * 0.9) continue; // one is flying over the other
+    if (!c1) c1 = carChain(v); // (from where it was before any push, for all of them)
     const c2 = carChain(o), r2 = o.spec.W / 2;
     let pen = 0, nx = 0, nz = 0, px = 0, pz = 0; // the deepest touching pair: one push, one impulse
     for (let a = 0; a < c1.length; a += 2) for (let b = 0; b < c2.length; b += 2) {
-      const dx = c2[b] - c1[a], dz = c2[b + 1] - c1[a + 1], d = Math.hypot(dx, dz), p = r1 + r2 - d;
+      const dx = c2[b] - c1[a], dz = c2[b + 1] - c1[a + 1], d = Math.sqrt(dx * dx + dz * dz), p = r1 + r2 - d;
       if (p > pen && d > 1e-4) { pen = p; nx = dx / d; nz = dz / d; px = (c1[a] + c2[b]) / 2; pz = (c1[a + 1] + c2[b + 1]) / 2; }
     }
     if (pen <= 0) continue;
@@ -9989,7 +10038,6 @@ function tick(rdt) {
   scaleStep(rdt);
   if (!worldReady) return;
   PROF.mark('pre'); if (NATURE.veg) NATURE.veg.update(rdt, camera, sun, SKYENV ? vegHemi : hemi); PROF.mark('veg');
-  OUTER.vegNear(rdt, camera.position); PROF.mark('outerVeg'); // the outer tiles' plants: near meshes around the camera
   WATER_T.value += rdt; updateBoats(rdt);
   if (NATURE.gc) { const v = player.inCar; NATURE.gc.update(camera, v ? [[v.pos.x, v.pos.z, v.spec.L / 2 + 0.6]] : [[player.pos.x, player.pos.z, 0.9]]); }
   PROF.mark('grass'); if (NATURE.fauna) NATURE.fauna.update(rdt);
@@ -10069,7 +10117,7 @@ let ROOF_TEX_P = null; // the roof photos' download, started with the others (lo
     loadHumans({ pool: GFX.pool, player: SHELL.profile.skin, crowd: false }).catch(e => console.warn('[humans] not loaded, keeping the blocky people', e))]);
   assetsP.catch(() => {}); // awaited below; this only keeps an early failure from being reported as unhandled
   const tim = await timP;
-  if (tim) { const c = document.createElement('canvas'); c.width = tim.width; c.height = tim.height; const g = c.getContext('2d'); g.drawImage(tim, 0, 0); terData = g.getImageData(0, 0, tim.width, tim.height).data; terW = tim.width; terH = tim.height; }
+  if (tim) { const c = document.createElement('canvas'); c.width = tim.width; c.height = tim.height; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(tim, 0, 0); terData = g.getImageData(0, 0, tim.width, tim.height).data; terW = tim.width; terH = tim.height; }
   else { terData = new Uint8ClampedArray(4 * 4 * 4).fill(128); terW = terH = 4; }
   buildHeightGrid();
   progress('Grading the roads…'); await new Promise(r => setTimeout(r, 0));
@@ -10198,6 +10246,7 @@ async function loadLater() {
   await step('power lines', loadPower);
   await step('harbor', loadHarbor);
   console.info('[later] everything in after', ((performance.now() - t0) / 1000).toFixed(1) + 's'); performance.mark('pao:later'); LATER_DONE = true;
+  if (!/[?&]nopress\b/.test(location.search)) setTimeout(() => pressTextures(THREE, renderer, [...M.terrain.map(m => m.map), ...M.roofPhoto.map(m => m.map), ...(SURF ? Object.values(SURF.T).flatMap(s => Object.values(s)) : [])]), 3000); // the big scans and photos at a quarter of their memory (src/texpress.js)
 }
 // ---- power lines (src/world/power.js): the mapped transmission lines and the street lines laid along the roads; every
 // pole and tower foot is solid, and the wooden poles snap when a car hits them hard enough (props, kind 'upole')
@@ -10343,7 +10392,7 @@ requestAnimationFrame(frame);
 // for the ground and collision audit (tools/audit/ground-audit.js): kept off the window.__gtp line so it doesn't conflict
 window.__gtpAudit = { M, SURF: () => SURF, TERR, get PADS() { return PADS; }, inParkingLot, collideCircle, meshAt, pedArea, feetAt, edges, walkable, pip, polys, cgrid, ckey, CELL, D, CHUNK, updateChunkVisibility, onSand,
   GFX: () => GFX, PLANT_CLEAR, GARDEN, mapAreas, standAt, builtAt, natAt, inBuilding: (x, z) => ROAD_FIT.inside(x, z) }; // (and for tools/worldcheck/check.js: the preset, the places kept clear of plants, the map's areas, the ground functions)
-window.__gtp = { gun: { GUN, reload: () => reloadGun(), press: (fire, aim) => { mouseDown = !!fire; rightDown = !!aim; }, get shots() { return player.shots | 0; } }, GAMES, curb: { cars: curbCars, update: dt => updateCurbParking(dt) }, MYCAR, startSpot, placeAt, prof: PROF, get POWER() { return POWER; }, loadPower, get HARBOR() { return HARBOR; }, get WATER() { return WATER; }, EDGE_SPOTS, Vehicle, CAR, settleCar, get ROAD_ENDS() { return ROAD_ENDS; }, OUTER, teleport, openGarage, closeGarage, SHOW, get SALES() { return SALES; }, garageSite, lakeShore, ll, BLD, buildingsNear, SURF: () => SURF, AIRPORT_PLANES, get garageOpen() { return garageOpen; }, get BUILDER() { return BUILDER; }, edgesN: () => edges.length, polysN: () => polys.length, polysAt: i => polys[i], get PARK() { return PARK; }, get INTERIORS() { return INTERIORS; }, get SIGNALS() { return SIGNALS; }, skyU, dentCar, PROPS, fellProp, fallers, get PILOT() { return PILOT; }, FLY, spawnJet, cheat: { handle: t => CHEAT.handle(t), CHEAT, CH, JET, WW, RW, closeMenus, SCORE, nukeAt, nukeBlast, NUKE_FX, BLD_REPAIR: () => rebuilding.length }, busyAt, HOME, NET, WORLD, PROPS, fellProp, toggleMap: () => toggleMap(), toggleTravel: () => toggleTravel(), CHUNK_STATS, POST, get PLAZA() { return PLAZA; }, crowd: { groups, startPullOver, startToCar, campusWant, get campusC() { return campusC; } }, renderer, explosionAt, BLD, FX, collapseBuilding, ACH, openShop: () => openShop(DEALERS[0]), closeShop, DEALERS, pctl: { get emote() { return emote; } }, nature: NATURE, player, vehicles, peds, police, keys, cam, toggleCar, crime, setWeather, setWanted, save, persist, heightAt, groundAt, terrainAt, offLimits, boats, LAKES, get ROADS() { return ROADS; }, get DEALER() { return DEALER; }, scene, camera, THREE, chunks, aerPx, ctx, bus, clock, story: storyDebug, setPaused, HGdata: () => ({ HG, HGW, HGH, HBASE }), step: (n, dt) => { for (let i = 0; i < n; i++) tick(dt); }, buildNear: (x, z, r) => buildLazyNear(x, z, r), roofPhoto: i => ({ dark: roofPhotoDark(BLD[i]), colour: roofPhotoColor(BLD[i]) }), stepProf: (n, dt) => { for (let i = 0; i < n; i++) { PROF.start(); tick(dt); PROF.end(); } }, traffic: { inters, signalAspect, lightState, stats: trafficStats, teleport: trafficTeleport, dump: trafficDump, sim: trafficSim, TS, ctlAt, juncs, edges, get n() { return TRAFFIC_N; }, set n(k) { TRAFFIC_N = k; } }, signalAspect, get simTime() { return simTime; }, get hour() { return hour; }, set hour(h) { hour = h; } };
+window.__gtp = { PRESS, get lazyLeft() { return lazyQueue.length + (lazyJob ? 1 : 0); }, gun: { GUN, reload: () => reloadGun(), press: (fire, aim) => { mouseDown = !!fire; rightDown = !!aim; }, get shots() { return player.shots | 0; } }, GAMES, curb: { cars: curbCars, update: dt => updateCurbParking(dt) }, MYCAR, startSpot, placeAt, prof: PROF, get POWER() { return POWER; }, loadPower, get HARBOR() { return HARBOR; }, get WATER() { return WATER; }, EDGE_SPOTS, Vehicle, CAR, settleCar, get ROAD_ENDS() { return ROAD_ENDS; }, OUTER, teleport, openGarage, closeGarage, SHOW, get SALES() { return SALES; }, garageSite, lakeShore, ll, BLD, buildingsNear, SURF: () => SURF, AIRPORT_PLANES, get garageOpen() { return garageOpen; }, get BUILDER() { return BUILDER; }, edgesN: () => edges.length, polysN: () => polys.length, polysAt: i => polys[i], get PARK() { return PARK; }, get INTERIORS() { return INTERIORS; }, get SIGNALS() { return SIGNALS; }, skyU, dentCar, PROPS, fellProp, fallers, get PILOT() { return PILOT; }, FLY, spawnJet, cheat: { handle: t => CHEAT.handle(t), CHEAT, CH, JET, WW, RW, closeMenus, SCORE, nukeAt, nukeBlast, NUKE_FX, BLD_REPAIR: () => rebuilding.length }, busyAt, HOME, NET, WORLD, PROPS, fellProp, toggleMap: () => toggleMap(), toggleTravel: () => toggleTravel(), CHUNK_STATS, POST, get PLAZA() { return PLAZA; }, crowd: { groups, startPullOver, startToCar, campusWant, get campusC() { return campusC; } }, renderer, explosionAt, BLD, FX, collapseBuilding, ACH, openShop: () => openShop(DEALERS[0]), closeShop, DEALERS, pctl: { get emote() { return emote; } }, nature: NATURE, player, vehicles, peds, police, keys, cam, toggleCar, crime, setWeather, setWanted, save, persist, heightAt, groundAt, terrainAt, offLimits, boats, LAKES, get ROADS() { return ROADS; }, get DEALER() { return DEALER; }, scene, camera, THREE, chunks, aerPx, ctx, bus, clock, story: storyDebug, setPaused, HGdata: () => ({ HG, HGW, HGH, HBASE }), step: (n, dt) => { for (let i = 0; i < n; i++) tick(dt); }, buildNear: (x, z, r) => buildLazyNear(x, z, r), roofPhoto: i => ({ dark: roofPhotoDark(BLD[i]), colour: roofPhotoColor(BLD[i]) }), stepProf: (n, dt) => { for (let i = 0; i < n; i++) { PROF.start(); tick(dt); PROF.end(); } }, traffic: { inters, signalAspect, lightState, stats: trafficStats, teleport: trafficTeleport, dump: trafficDump, sim: trafficSim, TS, ctlAt, juncs, edges, get n() { return TRAFFIC_N; }, set n(k) { TRAFFIC_N = k; } }, signalAspect, get simTime() { return simTime; }, get hour() { return hour; }, set hour(h) { hour = h; } };
 // ============================================================ menus and online play (src/ui/shell.js, src/online/*)
 let online = false, netT = 0, badgeT = 0, lastHit = null, SENS = 1;
 const INPUT_KEY = 'pw-auto-online-input';

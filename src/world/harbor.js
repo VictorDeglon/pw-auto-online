@@ -6,12 +6,13 @@
 //  - the boats in the slips (src/world/boatmodels.js): the bigger the slip, the bigger the boat (center consoles and
 //    bowriders in the short ones, sloops in the middle, motor yachts on the long fingers), white hulls mostly, canvas
 //    covers in navy and green. Instanced by type and paint, a few draws for a whole marina, bobbing and rolling on
-//    their lines in the vertex shader; the near ones in full, the rest as their hulls out to the end of the view
+//    their lines in the vertex shader; the near ones in full, then lighter and lighter stand-ins (src/meshlod.js)
 //  - fixed piers (the ocean piers and the marina's fixed walkways): a timber deck on pile bents, railings, lamp posts
 //  - breakwaters and jetties: rip-rap, granite boulders heaped along the line
 // Built in 400 m cells around the camera.
 //   const HB = await createHarbor(THREE, scene, { data, boatModel, waterY(elevation, x, z) -> the surface's y, U })   HB.update(camera)
 import { boatModel as buildBoat } from './boatmodels.js';
+import { lodReady, mergeTinted, simplify } from '../meshlod.js';
 
 const idle = () => new Promise(r => setTimeout(r, 0));
 function rng(seed) { let a = seed >>> 0; return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
@@ -165,16 +166,19 @@ export async function createHarbor(THREE, scene, o) {
     model.updateMatrixWorld(true); const meshes = []; model.traverse(m => { if (m.isMesh) meshes.push(m); });
     for (const mesh of meshes) {
       const mat = bob(mesh.material.clone(), U), im = new THREE.InstancedMesh(mesh.geometry, mat, g.list.length); im.count = 0; im.frustumCulled = false; im.castShadow = mesh.castShadow; im.receiveShadow = true; im.name = 'moored:' + g.kind; scene.add(im); det.push(im);
-      if (/gel|tint|canvas|bottom/.test(mesh.name)) lowParts.push(mesh);
+      if (/gel|tint|canvas|bottom|alu|vinyl|engine/.test(mesh.name)) lowParts.push(mesh);
     }
-    // the stand-in: the hull, cabin and canvas only
-    const geos = lowParts.map(m => m.geometry); let low = null;
-    if (geos.length) { const P = [], N = [], Cc = []; for (const ge of geos) { P.push(...ge.attributes.position.array); N.push(...ge.attributes.normal.array); Cc.push(...ge.attributes.color.array); }
-      const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); lg.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); lg.setAttribute('color', new THREE.Float32BufferAttribute(Cc, 3));
-      low = new THREE.InstancedMesh(lg, bob(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4, vertexColors: true }), U), g.list.length); low.count = 0; low.frustumCulled = false; low.name = 'moored-far:' + g.kind; scene.add(low); }
-    g.det = det; g.low = low;
+    // the stand-ins: everything but the fittings as one mesh in its own colours, at a fifth and then a twentieth of the
+    // triangles (src/meshlod.js); masts and booms are kept, so a marina still has its forest of masts from across the bay
+    let mid = null, low = null;
+    if (lowParts.length) {
+      await lodReady; const whole = mergeTinted(THREE, lowParts), mat = bob(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4, vertexColors: true, side: THREE.DoubleSide }), U);
+      const far = (tris, name) => { const im = new THREE.InstancedMesh(simplify(THREE, whole, tris), mat, g.list.length); im.count = 0; im.visible = false; im.frustumCulled = false; im.name = name + g.kind; scene.add(im); return im; };
+      mid = far(1500, 'moored-mid:'); low = far(320, 'moored-far:'); mid.receiveShadow = true;
+    }
+    g.det = det; g.mid = mid; g.low = low;
   }
-  const last = { x: 1e9, z: 1e9, t: 0 }, NEAR = 700, FAR = 3500, BUILD = 1300;
+  const last = { x: 1e9, z: 1e9, t: 0 }, NEAR = 160, MID = 600, FAR = 3500, BUILD = 1300;
   const H = {
     slips: L.slips.length, docks: L.docks.length, piers: L.piers.length, breaks: L.breaks.length,
     // a piece in each dock material (the docks are built as you come near): for index.html to build their shaders first
@@ -183,9 +187,11 @@ export async function createHarbor(THREE, scene, o) {
       const cx = camera.position.x, cz = camera.position.z;
       mats.lamp.emissiveIntensity = night * 2;
       if ((cx - last.x) ** 2 + (cz - last.z) ** 2 < 25 * 25 && ++last.t < 120) return; last.x = cx; last.z = cz; last.t = 0;
-      for (const g of groups.values()) { let nd = 0, nl = 0;
-        for (const b of g.list) { const d2 = (b.x - cx) ** 2 + (b.z - cz) ** 2; if (d2 < NEAR * NEAR) { for (const im of g.det) im.setMatrixAt(nd, b.m); nd++; } else if (d2 < FAR * FAR && g.low) g.low.setMatrixAt(nl++, b.m); }
-        for (const im of g.det) { im.count = nd; im.instanceMatrix.needsUpdate = true; im.visible = nd > 0; } if (g.low) { g.low.count = nl; g.low.instanceMatrix.needsUpdate = true; g.low.visible = nl > 0; } } // none in range: not drawn (zero instances still cost a draw in each pass)
+      for (const g of groups.values()) { let nd = 0, nm = 0, nl = 0; const M = g.mid;
+        for (const b of g.list) { const d2 = (b.x - cx) ** 2 + (b.z - cz) ** 2;
+          if (d2 < NEAR * NEAR || (!M && d2 < MID * MID)) { for (const im of g.det) im.setMatrixAt(nd, b.m); nd++; } else if (d2 < MID * MID) M.setMatrixAt(nm++, b.m); else if (d2 < FAR * FAR && g.low) g.low.setMatrixAt(nl++, b.m); }
+        const put = (im, n) => { if (!n && !im.count) return; im.count = n; im.instanceMatrix.needsUpdate = true; im.instanceMatrix.clearUpdateRanges(); im.instanceMatrix.addUpdateRange(0, n * 16); im.visible = n > 0; }; // none in range: not drawn (zero instances still cost a draw in each pass)
+        for (const im of g.det) put(im, nd); if (M) { put(M, nm); put(g.low, nl); } }
       let built = 0;
       for (const [k, c] of cells) { const d = Math.hypot(c.cx - cx, c.cz - cz);
         if (d < BUILD && !c.meshes && built < 2) { c.meshes = buildCell(THREE, c, mats, scene, rng(k)); built++; }
