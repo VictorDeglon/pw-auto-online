@@ -196,6 +196,29 @@ export function phsSkipFlat(f) {
   return phsSkip(cx / n, cz / n);
 }
 export function excludePoly() { return S.poly; }
+// where the campus model had its trees: [x, z, height, crown radius] in game metres (index.html plants grown trees there)
+export function treeSpots() { return S.trees || []; }
+// The model's trees are stacked boxes (Trees: trunks, then canopies). Each trunk is found as a cluster of trunk vertices
+// (a metre apart at most), its height from the canopy boxes over it; then both meshes are hidden.
+function modelTrees(root, THREE) {
+  const trunks = [], canopies = []; root.updateMatrixWorld(true);
+  root.traverse(o => { if (!o.isMesh) return; let p = o, k = ''; while (p && p !== root) { const n = p.userData.name || p.name || ''; if (/^Trees/.test(n)) { k = n; break; } p = p.parent; }
+    if (!k) return; const m = [].concat(o.material)[0], nm = (m && m.name) || ''; (/Trunk/i.test(nm) ? trunks : /Canopy|Leaf|Foliage/i.test(nm) ? canopies : []).push(o); });
+  if (!trunks.length) return [];
+  const v = new THREE.Vector3(), pts = [], top = [];
+  for (const o of trunks) { const P = o.geometry.attributes.position; for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld); pts.push(v.x, v.y, v.z); } }
+  for (const o of canopies) { const P = o.geometry.attributes.position; for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld); top.push(v.x, v.y, v.z); } }
+  const cl = []; // clusters: [sx, sz, n, ymin, ymax]
+  for (let i = 0; i < pts.length; i += 3) { const x = pts[i], y = pts[i + 1], z = pts[i + 2]; let c = cl.find(c => Math.hypot(c[0] / c[2] - x, c[1] / c[2] - z) < 1.0);
+    if (!c) { c = [0, 0, 0, 1e9, -1e9]; cl.push(c); } c[0] += x; c[1] += z; c[2]++; c[3] = Math.min(c[3], y); c[4] = Math.max(c[4], y); }
+  const out = [];
+  for (const c of cl) { const x = c[0] / c[2], z = c[1] / c[2]; let yt = c[4], r = 1.5;
+    for (let i = 0; i < top.length; i += 3) { const d = Math.hypot(top[i] - x, top[i + 2] - z); if (d < 4.5) { yt = Math.max(yt, top[i + 1]); r = Math.max(r, Math.min(4.5, d)); } }
+    out.push([x, z, Math.max(3, yt - c[3]), r]); }
+  for (const o of [...trunks, ...canopies]) o.visible = false;
+  console.info(`PHS: ${out.length} model trees replaced by grown ones`);
+  return out;
+}
 
 // ------------------------------------------------------------------ after buildWorld
 export async function loadPHS(ctx) {
@@ -356,6 +379,7 @@ export async function loadPHS(ctx) {
       if (hidden) console.info(`PHS: hid ${hidden} small pieces standing on street asphalt`);
     }
     dropModelFlagpoles(root, THREE);
+    S.trees = modelTrees(root, THREE); // the model's box trees go; the game plants grown ones where they stood (treeSpots)
     ctx.scene.add(root); S.root = root; S.ready = true;
     if (window.__gtp) window.__gtp.phs = S;
     console.info(`PHS: campus loaded (${tagged.length} nodes, ${nCol} colliders, ${S.groups.length} doors/gates, ${S.zones.length} zones)`);

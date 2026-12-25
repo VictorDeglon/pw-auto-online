@@ -21,7 +21,7 @@ const WOODS = new Set(['liveoak', 'engelmann', 'riparian', 'conifer', 'blackoak'
 const FALLBACK = { pine: 'oak', sycamore: 'oak', iceplant: 'shrub', shrub: 'chap', bottlebrush: 'shrub', citrus: 'olive', cypress: 'slender', eucalyptus: 'slender', palm_fan: 'slender', palm_date: 'olive', palm_queen: 'palm_fan', opuntia: 'sage', yucca: 'sage', agave: 'sage', scruboak: 'chapbig', chapbig: 'chap', chap: 'sage', sage: 'scruboak', chamise: 'chap' }; // the scrub oak scan stands in for chaparral and sage until those are baked
 // albedo tints: the scans are greener than Poway in the dry season (STYLE.md: dusty olive, grey-green, a touch of
 // brown, never lime); chaparral reads dark olive, sage grey
-const TINT = {
+export const TINT = {
   oak: [0.76, 0.78, 0.60], olive: [0.98, 0.97, 0.86], scruboak: [0.76, 0.76, 0.58], slender: [0.94, 0.92, 0.76], cypress: [0.88, 0.89, 0.76],
   jacaranda: [1, 0.98, 0.92], eucalyptus: [1.02, 1, 0.92], palm_fan: [0.95, 0.92, 0.78], palm_date: [0.96, 0.93, 0.80], palm_queen: [0.95, 0.92, 0.80], pepper: [1.02, 0.98, 0.88], /* the scanned palms are a touch lime for SoCal */
   bottlebrush: [0.92, 0.92, 0.80], citrus: [0.92, 0.94, 0.82], pine: [0.86, 0.90, 0.82], sycamore: [1.04, 1.02, 0.82],
@@ -39,7 +39,7 @@ export function palmScale(sp, V, rnd) { const h = PALMH[sp] || PALMH.palm_fan; r
 
 // a species this session has, or the nearest stand-in for it (FALLBACK), or null
 export function resolveSpecies(lib, n) { let k = n, guard = 0; while (!lib.species.has(k) && FALLBACK[k] && guard++ < 4) k = FALLBACK[k]; return lib.species.has(k) ? k : null; }
-function pickW(rnd, table) { // [[name, weight], ...]
+export function pickW(rnd, table) { // [[name, weight], ...]
   let t = 0; for (const e of table) t += e[1];
   let r = rnd() * t; for (const e of table) { r -= e[1]; if (r <= 0) return e[0]; }
   return table[table.length - 1][0];

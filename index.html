@@ -646,7 +646,7 @@ import { loadGround, groundPatch, groundStandIn, setGround, GROUND_RELIEF, setBi
 import { createTreeFilter } from './src/world/treeFilter.js';
 import { RoadSurface } from './src/world/roadsurface.js';
 import { loadVegetation, Vegetation, natureUniforms } from './src/nature/vegetation.js';
-import { makeContext, plantOne, treeRandom, palmScale, resolveSpecies, rootY } from './src/nature/placement.js';
+import { makeContext, plantOne, treeRandom, palmScale, resolveSpecies, rootY, pickW, TINT } from './src/nature/placement.js';
 import { loadBiomes, BIOMES, BIOME_PLANTS } from './src/world/biomes.js';
 import { createPerfHud } from './src/ui/perfhud.js';
 import { buildCoverMap, GroundCover, scatterShrubs, scatterOnCover, loadCards } from './src/nature/groundcover.js';
@@ -889,7 +889,7 @@ const camera = new THREE.PerspectiveCamera(BASE_FOV, innerWidth / innerHeight, 0
 const POST_KEY = 'pw-auto-online-post';
 const postLevel = () => { try { const v = localStorage.getItem(POST_KEY); if (v !== null) return +v; } catch (e) { } return GFX.look ?? 2; };
 const VOL_OFF = /[?&]vol=0\b/.test(location.search); // testing: the realistic look without the light in the air (?dbg=vol: the light in the air alone, ?dbg=ao: the occlusion)
-const POST = createPost(THREE, renderer, camera, postLevel(), { msaa: GFX.aa ? GFX.msaa ?? 4 : 0, ao: !!GFX.ao,
+const POST = createPost(THREE, renderer, camera, postLevel(), { msaa: GFX.aa ? GFX.msaa ?? 4 : 0, ao: !!GFX.ao, dof: /[?&]dof=0\b/.test(location.search) ? 0 : GFX.dof || 0,
   vol: GFX.vol && GFX.shadows && !VOL_OFF ? { steps: GFX.vol, div: GFX.volDiv || 2, light: () => CASC ? CASC.far : sun } : null }); // the far cascade covers ~300 m of shafts
 { const d = (location.search.match(/[?&]dbg=(\w+)/) || [])[1]; if (POST.R && (d === 'vol' || d === 'ao')) POST.R.U.CU.uDbg.value = d === 'vol' ? 2 : 1; if (d === 'biome' || d === 'slope') BIO_U.gBioDbg.value = d === 'biome' ? 1 : 2; } // ?dbg=biome, ?dbg=slope: the ground (src/nature/ground.js)
 // what grows where (src/world/biomes.js): asked for now, in by the time the ground layers and the plants are
@@ -3762,6 +3762,11 @@ async function plantNature() {
       if (rf() < 0.75) { const a = 2.4 + rf() * 1.8, b = (rf() - 0.5) * 2; put(rf() < 0.7 ? 'chapbig' : 'scruboak', x + nx * a + tx * b, z + nz * a + tz * b, 1.6 + rf() * 1.4, [0.85, 0.92, 0.75]); } // larger shrubs behind
       if (rf() < 0.18) { const a = 3.8 + rf() * 1.5; put('bottlebrush', x + nx * a, z + nz * a, 2.2 + rf() * 1.2, [0.95, 1, 0.9]); }
     }
+    // the trees the campus model drew as stacked boxes: grown trees in their places, a school's planting (shade oaks,
+    // jacarandas, peppers and the odd eucalyptus), each as tall as the model's
+    for (const [x, z, h, r] of (PHS.treeSpots ? PHS.treeSpots() : [])) { const sp = pickW(rf, [['oak', 5], ['jacaranda', 3], ['pepper', 2], ['olive', 2], ['eucalyptus', 1]]), L = lib.get(sp); if (!L) continue;
+      const vi = Math.floor(rf() * L.variants.length), GV = L.variants[vi], sc = Math.max(1.15 * h, 5) * (0.9 + rf() * 0.25) / Math.max(0.5, GV.height), t0 = TINT[sp] || [1, 1, 1];
+      if (V.add(sp, x, rootY(groundAt, x, z, sp, sc, GV) - 0.05, z, rf() * TAU, sc, vi, t0)) nf++; }
     if (nf) { NATURE.frontage = nf; await show(); }
   }
   { // granite stones along the trails: cobbles kicked to the edges, the odd one in the path
@@ -3820,9 +3825,9 @@ async function plantNature() {
     const gcNew = sceneSince(before); for (const m of gcNew) m.visible = false; await showCompiled(gcNew.map(m => (m.visible = true, m)));
     const C = NATURE.cover; setGroundLand(TX.ground, C.landTex, [C.x0, C.z0, C.sx, C.sz]); // lawns and dry gardens in the ground itself
     // wildlife round you (src/nature/fauna.js): hawks, ravens, rabbits, ground squirrels and their burrows, coyotes at night
-    const fauna = createFauna({ THREE, scene, groundAt, onRoad: (x, z) => !!ROADS && ROADS.onRoad(x, z, 1), focus: () => focusPos(), hour: () => hour,
+    const fauna = createFauna({ THREE, scene, groundAt, surfaceAt: heightAt, onRoad: (x, z) => !!ROADS && ROADS.onRoad(x, z, 1), focus: () => focusPos(), hour: () => hour, q: { potato: 0, low: 0.45, medium: 0.75, high: 1, ultra: 1.25 }[GFX.id] ?? 0.75,
       cover: (x, z) => { const c = C.at(x, z); return c ? [c[0] / 255, c[1] / 255, c[2] / 255, c[3] / 255] : null; }, built: (x, z) => Math.min(1, ctx.built(x, z) / 6) });
-    await warmLoose(fauna.warmSet()); NATURE.fauna = fauna; // the animals' shaders before the first one shows
+    await warmLoose(fauna.warmSet()); if (fauna.flocks) await warmLoose(fauna.flocks.meshes); NATURE.fauna = fauna; // the animals' shaders before the first one shows
   }
   // the rest of the map, outward from wherever you are now, while you play
   NATURE.streaming = (async () => {
@@ -7198,7 +7203,7 @@ function toggleCar() {
   bus.emit('car:enter', { vehicle: v, stolen });
 }
 function honk() {
-  const v = player.inCar; sfx.horn(1);
+  const v = player.inCar; sfx.horn(1); if (NATURE.fauna) NATURE.fauna.startle(v.pos.x, v.pos.z, 30);
   for (const p of peds) {
     if (p.state !== 'walk' && p.state !== 'idle') continue;
     const d = hyp(p.pos.x - v.pos.x, p.pos.z - v.pos.z);
@@ -7421,7 +7426,7 @@ function playerShoot() {
   FX.muzzle(muzzle, _sd, !!w.pellets || w.id === 'sniper' || w.id === 'minigun');
   cam.pitch = clamp(cam.pitch - ((HOLD[w.id] || {}).kick ?? 0.5) * 0.012 * (player.aiming ? 0.6 : 1), -0.35, 1.25); shake = Math.max(shake, w.id === 'sniper' || w.pellets ? 0.12 : 0.04);
   if (S2) S2.gun(w.id, 1); else sfx.gun(w.id === 'sniper' || w.id === 'shotgun' ? 1.4 : w.id === 'minigun' || w.id === 'smg' ? 0.6 : 1);
-  crime('gunfire', player.pos.x, player.pos.z, 1);
+  crime('gunfire', player.pos.x, player.pos.z, 1); if (NATURE.fauna) NATURE.fauna.startle(player.pos.x, player.pos.z, 90); // the birds go up
 }
 
 // ---- projectiles
@@ -7489,6 +7494,7 @@ function updateProjectiles(dt) {
 const strikes = [];
 // ---- the blast: throws cars and people, wrecks what's close, scorches the ground
 function explosionAt(x, y, z, R, by) {
+  if (NATURE.fauna) NATURE.fauna.startle(x, z, 160);
   if (by === 'player' && WEAPONS[player.weapon] && WEAPONS[player.weapon].proj) R *= 1 + 0.1 * upLv(WEAPONS[player.weapon], 'dmg'); // bigger charges
   const f = focusPos();
   if (S2) S2.boom(R, 1, Math.hypot(x - f.x, z - f.z)); else sfx.boom(volAt(x, z, 260)); duckMusic(0.55 * volAt(x, z, 260) * Math.min(1, R / 8)); shake = Math.max(shake, clamp(1.3 - Math.hypot(x - f.x, z - f.z) / 80, 0, 1.2)); flash = Math.max(flash, 0.8);
@@ -8024,13 +8030,14 @@ function openGarage(G) {
 }
 function closeGarage() { garageOpen = false; travelOpen = false; const el = $('garage'); if (el) el.hidden = true; camera.clearViewOffset(); camera.updateProjectionMatrix(); if (running) showHud(true); const v = player.inCar, e = v && v.ownedId && ownedEntry(v.ownedId); if (e) applyMods(v, e); lockPointer(); }
 // ---- the showroom: while the garage is open the camera circles your car, which sits in the free part of the screen
-const SHOW = { yaw: null, dist: 1, drag: null, last: 0 };
+const SHOW = { yaw: null, dist: 1, drag: null, last: 0 }; const _dofV = new THREE.Vector3();
 function showroom(dt, v = player.inCar, room = (GARAGE_AT && GARAGE_AT.room) || 99, menu = 'garage') { // v: { pos, spec: { L, H }, rotY }: your car, or a dealer's preview
   if (!v) return;
   if (SHOW.yaw === null) SHOW.yaw = v.rotY + 2.3; // a three-quarter front view to start
   if (!SHOW.drag && performance.now() - SHOW.last > 2500) SHOW.yaw += dt * 0.22; // a slow turntable when you're not turning it
   const d = Math.min(room, Math.max(5.5, v.spec.L * 1.45) * SHOW.dist), cx = v.pos.x, cy = v.pos.y + v.spec.H * 0.45, cz = v.pos.z; // inside the shop's walls
   camera.position.set(cx + Math.sin(SHOW.yaw) * d, cy + 0.9 + d * 0.16, cz + Math.cos(SHOW.yaw) * d); camera.lookAt(cx, cy, cz);
+  if (POST.R) { POST.R.dof.focus = d * 0.55; POST.R.dof.k = 2.2; POST.R.dof.floor = 0; } // the car sharp, the lot behind it soft, like a car ad
   const panel = $(menu) && $(menu).firstElementChild, pw = panel ? panel.offsetWidth : 0, W = innerWidth, H = innerHeight;
   if (pw && pw < W * 0.8) camera.setViewOffset(W, H, pw / 2, 0, W, H); else camera.clearViewOffset(); // car centred in the space left of the panel
   camera.updateProjectionMatrix(); if (typeof sky !== 'undefined') sky.position.copy(camera.position);
@@ -9021,7 +9028,7 @@ function copShot(x, y, z, acc, dmg) {
   const d = hyp(P.x - x, P.z - z);
   const moving = player.inCar ? player.inCar.vel.length() > 8 : player.speed > 4;
   const chance = acc <= 0 ? 0 : clamp(acc - d * 0.008 - (moving ? 0.15 : 0), 0.05, 0.85); // acc 0 = deliberate miss
-  if (S2) S2.gun('npc', 0.9, d); else sfx.gun(volAt(x, z, 120) * 0.8); fire.emit(x, y, z, 0, 0, 0, 0.5, 0.06, 1, 0.8, 0.4);
+  if (NATURE.fauna) NATURE.fauna.startle(x, z, 70); if (S2) S2.gun('npc', 0.9, d); else sfx.gun(volAt(x, z, 120) * 0.8); fire.emit(x, y, z, 0, 0, 0, 0.5, 0.06, 1, 0.8, 0.4);
   const hit = Math.random() < chance;
   if (hit) { tracer(x, y, z, P.x, tgtY, P.z); hurtPlayer(dmg, 'gun'); if (!player.inCar) blood(P.x, tgtY, P.z, 6); }
   else tracer(x, y, z, P.x + rand(-2, 2), tgtY + rand(-1, 1), P.z + rand(-2, 2));
@@ -9512,6 +9519,7 @@ function updateCamera(dt) {
   if (player.dead) { cam.yaw += dt * 0.3; }
   camera.position.lerp(camPos, 1 - Math.exp(-dt * (inCar ? 10 : 18)));
   camera.lookAt(tx, ty + (aiming ? 0.1 : 0.2), tz);
+  if (POST.R) { POST.R.dof.focus = camera.position.distanceTo(_dofV.set(tx, ty, tz)); POST.R.dof.k = 1; POST.R.dof.floor = 70; } // depth of field: sharp out to what you look at, far off a little soft
   if (shake > 0) { camera.position.x += rand(-1, 1) * shake * 0.4; camera.position.y += rand(-1, 1) * shake * 0.3; shake = Math.max(0, shake - dt * 2); }
   sky.position.copy(camera.position);
   if (inCar && nightAmount > 0.3) { headlight.intensity = 400; headlight.position.set(inCar.pos.x + inCar.fx * 2.4, inCar.pos.y + 1.0, inCar.pos.z + inCar.fz * 2.4); headlight.target.position.set(inCar.pos.x + inCar.fx * 25, inCar.pos.y, inCar.pos.z + inCar.fz * 25); }

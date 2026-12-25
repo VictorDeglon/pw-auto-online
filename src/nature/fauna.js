@@ -1,11 +1,14 @@
 // Wildlife around you, the way inland San Diego County has it: red-tailed hawks soaring over the hills, ravens and crows
 // over town, desert cottontails at the brush edges (they freeze, then bolt when you come close), California ground
 // squirrels in colonies of burrow mounds out in the grassland (they sit up by their holes and dive in when you come),
-// and coyotes trotting the wild land at dusk and through the night (they keep their distance).
+// and coyotes trotting the wild land at dusk and through the night (they keep their distance). The small birds go about
+// in flocks (src/nature/flocks.js: starlings, pigeons, crows); the hawks soar on their own.
 // Everything lives in a ring round you (spawned out of sight, dropped far away), placed by the land itself: brush,
 // grass, town (src/nature/groundcover.js cover map), never on a road.
 //   const F = createFauna(H)   F.update(dt)   H: { THREE, scene, groundAt(x, z), cover(x, z) -> [lawn, brush, dry, tall] 0-1 | null,
-//                                               onRoad(x, z), built(x, z) (0 open .. 1 town), focus() -> {x, z}, hour() }
+//                                               onRoad(x, z), built(x, z) (0 open .. 1 town), focus() -> {x, z}, hour(), q }
+//   F.startle(x, z, r)   a shot, a bang, a horn: the flocks near it go up      F.flocks (its meshes, for warming)
+import { createFlocks } from './flocks.js';
 export function createFauna(H) {
   const { THREE } = H, TAU = Math.PI * 2;
   const rnd = Math.random, lam = c => new THREE.MeshLambertMaterial({ color: c });
@@ -56,7 +59,8 @@ export function createFauna(H) {
   }
   // ---- the ring round you
   const live = { rabbit: [], squirrel: [], coyote: [], bird: [], burrow: [] };
-  const CAP = { rabbit: 10, coyote: 3, bird: 14 }, R0 = 40, R1 = 160;
+  const flocks = (H.q ?? 1) > 0 ? createFlocks(H) : null;
+  const CAP = { rabbit: 10, coyote: 3, bird: flocks ? 3 : 14 }, R0 = 40, R1 = 160;
   const cell = (x, z, s) => { const h = Math.sin(Math.floor(x / s) * 127.1 + Math.floor(z / s) * 311.7) * 43758.5453; return h - Math.floor(h); };
   function spot(want) { // somewhere out of sight in the ring whose land suits `want`
     const f = H.focus();
@@ -85,6 +89,7 @@ export function createFauna(H) {
   let clock = 0, spawnT = 0;
   function update(dt) {
     clock += dt; const f = H.focus(), hr = H.hour(), dusk = hr < 7 || hr > 18.5;
+    if (flocks) flocks.update(dt);
     // spawning (a few times a second)
     spawnT -= dt;
     if (spawnT <= 0) {
@@ -92,7 +97,7 @@ export function createFauna(H) {
       if (live.rabbit.length < CAP.rabbit && (hr < 10 || hr > 16)) { const p = spot((c, b) => c[1] > 0.15 && c[1] < 0.8 && b < 0.5); if (p) add('rabbit', rabbit(), p.x, p.z); }
       if (live.coyote.length < CAP.coyote && dusk) { const p = spot(wildland); if (p) add('coyote', coyote(), p.x, p.z, { state: 'trot', timer: 8 + rnd() * 10 }); }
       if (live.bird.length < CAP.bird) {
-        const hawk = rnd() < 0.3, p = spot((c, b) => hawk ? b < 0.3 : true);
+        const hawk = flocks ? true : rnd() < 0.3, p = spot((c, b) => hawk ? b < 0.3 : true);
         if (p) { const n = hawk ? 1 : 3 + Math.floor(rnd() * 5), cx = p.x, cz = p.z, alt = hawk ? 45 + rnd() * 50 : 18 + rnd() * 25, r = hawk ? 30 + rnd() * 40 : 15 + rnd() * 20, w = (hawk ? 0.12 : 0.35) * (rnd() < 0.5 ? 1 : -1);
           for (let i = 0; i < n && live.bird.length < CAP.bird; i++) add('bird', bird(hawk), cx, cz, { hawk, cx, cz, alt: alt + rnd() * 4, r: r + rnd() * 6, w, a: rnd() * TAU, ph: rnd() * TAU }); }
       }
@@ -149,5 +154,5 @@ export function createFauna(H) {
       const flap = a.hawk ? Math.sin(clock * 0.8 + a.ph) * 0.06 + 0.12 : Math.sin(clock * 11 + a.ph) * 0.6; const [L, R] = a.obj.userData.wings; L.rotation.z = -flap; R.rotation.z = flap;
     }
   }
-  return { update, live, warmSet: () => [rabbit(), squirrel(), coyote(), bird(true), bird(false), mound()] }; // one of each, for index.html to build their shaders before the first one shows
+  return { update, live, flocks, startle: (x, z, r) => { if (flocks) flocks.startle(x, z, r); }, warmSet: () => [rabbit(), squirrel(), coyote(), bird(true), bird(false), mound()] }; // one of each, for index.html to build their shaders before the first one shows
 }
