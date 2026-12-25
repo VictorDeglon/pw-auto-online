@@ -45,6 +45,8 @@ export async function buildCoverMap(THREE, opts) {
   for (const b of opts.buildings) poly(b[2]);
   for (const a of opts.areas) if (a[0] === 0 || a[0] === 2) poly(a[1]); // water, parking lots
   for (const p of opts.exclude || []) poly(p);              // places with their own ground (the Poway High campus: turf, track, courts)
+  for (const L of opts.streams || []) { // the creeks (data/streams.json): no grass or brush in the water
+    mk2.beginPath(); for (let i = 0; i < L.length; i += 4) { const x = L[i] / 10, z = L[i + 1] / 10; i ? mk2.lineTo(x, z) : mk2.moveTo(x, z); } mk2.lineWidth = L[3] / 10 * 1.6 + 5; mk2.stroke(); } // (the bed and its banks; wider than a texel of this map)              // places with their own ground (the Poway High campus: turf, track, courts)
   const rect = (x, z, w, d, ang, grow) => { mk2.save(); mk2.translate(x, z); mk2.rotate(ang); mk2.fillRect(-w / 2 - grow, -d / 2 - grow, w + grow * 2, d + grow * 2); mk2.restore(); };
   for (const h of opts.houses) rect(h[0], h[1], h[2], h[3], h[4], 1);
   for (const p of opts.pools) rect(p[0], p[1], p[2], p[3], p[4], 1.2);

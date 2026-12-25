@@ -327,6 +327,12 @@ horizon line, not in leather, wood, badges or emoji.
 - **The sea:** swell lines up with the shore (it reads the distance to land), builds, breaks and runs up the sand as
   whitewater; Pacific blue-black offshore, green over the sand. Beaches get lifeguard towers, umbrellas, towels, boards.
 - **Fountains:** tiered cast stone, water sheeting off each bowl, a jet, spray, on a round paved court.
+- **Creeks** (`src/world/streams.js`, traced from the terrain by `src/world/streamtrace.js` into `data/streams.json`):
+  they run in the valley bottoms where the land drains, not where a map says, and go under roads and lots through
+  culverts. Clear tea-brown water, green-dark where it's deepest, the sand and cobbles of the bed showing at the edges,
+  a band of dark wet sand either side and no grass in the bed. The ripples run downstream on a flow map, faster down
+  steep stretches, where it turns to white water and throws spray. Seasonal like the real ones: full after the winter
+  rains, by late summer a thread of water and pools in a dry bed.
 
 ## Streets, edges and nature
 
