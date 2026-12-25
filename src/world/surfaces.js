@@ -11,7 +11,7 @@
 //  - sidewalks, curbs and driveways: broom-finished concrete in 5 ft slabs with tooled joints, each slab its own tone,
 //    a few stains.
 //  - roofs: clay barrel tile, flat concrete tile, asphalt shingles (drawn: tab rows with granules), bitumen and gravel.
-//   const S = await loadSurfaces(THREE, loadTex)   S.U (uNight, uDayLum)   S.walls[i] S.road S.side S.roofs.{clay,tile,shingle,flat}
+//   const S = await loadSurfaces(THREE, loadTex)   S.U (uNight, uDayLum, uLit: the share of homes' and shops' windows lit)   S.walls[i] S.road S.side S.roofs.{clay,tile,shingle,flat}
 //   wall geometry needs attribute fac = [wall length, wall height, code, seed]; uv = [m along the wall, m above ground]
 //   code = style + 8 * role + 32 * (u runs along +T) + 64 * floors (< 8) + 512 * garage + 1024 * garage side (1: at u = 0.9)
 //   style 0 house, 1 shop, 2 big box, 3 office, 4 shed,
@@ -49,7 +49,7 @@ vFac = fac; vFuv = uv; vWPos = (modelMatrix * vec4(position, 1.0)).xyz; vWN = no
 `;
 const FACADE_FS_HEAD = /* glsl */`
 varying vec4 vFac; varying vec2 vFuv; varying vec3 vWPos; varying vec3 vWN;
-uniform float uNight, uDayLum, uPaint, uMapLum;
+uniform float uNight, uDayLum, uPaint, uMapLum; uniform vec2 uLit;
 ${NOISE}
 // what this fragment of wall is
 float fGlass = 0.0, fFrame = 0.0, fDoor = 0.0, fMetal = 0.0, fStreak = 0.0, fShade = 0.0, fSill = 0.0, fPanel = 0.0;
@@ -99,8 +99,8 @@ void sWin(vec2 p, vec2 a, vec2 b, float fw, vec3 fc, float metal, float mull, fl
     float bl = sH11(id * 17.3), cu = sH11(id * 23.1);
     if (shop < 0.5 && bl > 0.5) { float drop = (bl - 0.5) * 1.6; if (cell.y > 1.0 - drop) room = vec3(0.86, 0.83, 0.76) * (0.8 + 0.2 * step(0.45, fract(p.y * 24.0))) * 1.25; } // blinds
     if (shop < 0.5 && cu > 0.62) { float cw = 0.1 + 0.4 * (cu - 0.62); if (cell.x < cw || cell.x > 1.0 - cw) room = mix(vec3(0.75, 0.68, 0.58), vec3(0.45, 0.5, 0.58), sH11(id * 3.7)) * (0.8 + 0.25 * sin(p.x * 40.0)); } // curtains
-    float lit = step(sH11(id * 13.7), shop > 0.5 ? 0.85 : 0.38);
-    vec3 day = room * uDayLum * (shop > 0.5 ? 0.65 : 0.32), night = room * mix(vec3(0.004), vec3(1.0, 0.8, 0.55) * 0.9, lit);
+    float lit = step(sH11(id * 13.7), shop > 0.5 ? uLit.y : uLit.x); /* uLit: the share of homes' and shops' windows lit at this hour */
+    vec3 day = room * uDayLum * (shop > 0.5 ? 0.65 : 0.32), night = room * mix(vec3(0.004), vec3(1.0, 0.8, 0.55) * 1.7, lit);
     fRoom = mix(day, night, uNight);
   }
   fGlass = max(fGlass, glass); if (frame > fFrame) { fFrame = frame; fFrameCol = fc; fMetal = metal; }
@@ -209,11 +209,22 @@ const FACADE_FS = /* glsl */`
   float corner = mix(0.84, 1.0, smoothstep(0.0, 0.45, min(u, fLen - u)));
   vec3 wc = diffuseColor.rgb * blot * fine * eave * corner * (1.0 - 0.22 * fStreak) * (1.0 - 0.35 * fShade);
   wc = mix(wc, wc * vec3(0.78, 0.7, 0.58), splash * 0.75);
+  { // edge wear: a wall's corners get knocked (bins, bikes, the mower, a bumper), the paint and the finish coat chipped
+    // off in flakes to the grey scratch coat, most at knee and bumper height, and the foot of the wall nicked by the
+    // string trimmer; more on a house no one keeps up. Natural brick and stone only rub paler at the arris.
+    float eCe = min(vFuv.x, vFac.x - vFuv.x), eW = (vFac.x > 1.5 && eCe >= 0.0) ? 1.0 - smoothstep(0.015, 0.22, eCe) : 0.0;
+    eW *= 1.0 - 0.75 * smoothstep(0.3, 2.0, v); eW = max(eW, (1.0 - smoothstep(0.0, 0.1, v)) * 0.55);
+    float eAge = sH11(seed * 17.3), eN = sFbm(vec2(vFuv.x * 9.0 + seed * 31.0, v * 7.0)) * 0.75 + sVn(vec2(vFuv.x * 31.0, v * 26.0)) * 0.25;
+    float eT = 1.0 - eW * (0.4 + 0.45 * eAge), eChip = smoothstep(eT, eT + 0.025, eN) * step(0.001, eW), eRim = smoothstep(eT - 0.05, eT, eN) * step(0.001, eW) - eChip;
+    wc = mix(wc, vec3(dot(wc, vec3(0.3, 0.59, 0.11))) * vec3(0.64, 0.63, 0.6) * (0.8 + 0.35 * sVn(vec2(vFuv.x * 40.0, v * 40.0))), eChip * fPnt); // (as light as the paint, grey: the scratch coat under a cream wall)
+    wc *= 1.0 - 0.28 * eRim * fPnt; // the broken edge of the paint: a hairline of shade
+    wc *= 1.0 + 0.12 * eW * (1.0 - fPnt);
+  }
   wc = mix(wc, vec3(0.9, 0.89, 0.86), fSill * 0.8);
   if (fPanel > 0.5) wc *= 0.82;
   diffuseColor.rgb = mix(diffuseColor.rgb, wc, wall);
   diffuseColor.rgb = mix(diffuseColor.rgb, fFrameCol, fFrame);
-  diffuseColor.rgb = mix(diffuseColor.rgb, fDoorCol, fDoor);
+  diffuseColor.rgb = mix(diffuseColor.rgb, fDoorCol * (1.0 - 0.18 * (1.0 - smoothstep(0.0, 0.3, v)) * (0.6 + 0.4 * sVn(vec2(vFuv.x * 6.0, 1.0)))), fDoor); // scuffed and splashed at the foot
   diffuseColor.rgb *= 1.0 - fGlass; // glass has no diffuse: the room shows through as light, the sky as reflection
 }
 `;
@@ -246,7 +257,7 @@ function pathMaterial(THREE, T, pathN) {
 // the wall-array variant (src/world/wallarr.js): the layer comes per vertex (aWL), with its own repeat, paint and detail
 const ARR_VS_HEAD = 'attribute float aWL; varying float vWL;', ARR_VS = 'vWL = aWL;';
 const ARR_FS_HEAD = /* glsl */`
-uniform highp sampler2DArray uWA, uWN; uniform float uWInv[64], uWMean[64], uWPaint[64]; varying float vWL;
+uniform highp sampler2DArray uWA, uWN; uniform vec4 uWL[64]; uniform float uWScans; varying float vWL; // per layer: 1 / metres per repeat, mean luminance, painted, metres of relief (one vec4 each: arrays of floats cost a uniform slot an element on many GPUs)
 vec3 wPerturb(vec3 eye, vec3 N, vec3 mapN, vec2 uv, float fd) { // the tangent frame from screen-space derivatives of the uv
   vec3 q0 = dFdx(eye), q1 = dFdy(eye); vec2 st0 = dFdx(uv), st1 = dFdy(uv);
   vec3 q1p = cross(q1, N), q0p = cross(N, q0), T = q1p * st0.x + q0p * st1.x, B = q1p * st0.y + q0p * st1.y;
@@ -254,9 +265,27 @@ vec3 wPerturb(vec3 eye, vec3 N, vec3 mapN, vec2 uv, float fd) { // the tangent f
   return normalize(T * (mapN.x * sc) + B * (mapN.y * sc) + N * mapN.z);
 }`;
 const ARR_MAP = /* glsl */`
-  float wL = floor(vWL + 0.5); int wI = int(wL); vec2 wUv = vFuv * uWInv[wI];
-  vec4 wC = texture(uWA, vec3(wUv, wL)), wNR = texture(uWN, vec3(wUv, wL)); float wTl = dot(wC.rgb, vec3(0.2126, 0.7152, 0.0722));
-  diffuseColor.rgb *= mix(wC.rgb * clamp(0.32 / uWMean[wI], 1.0, 2.2), vec3(wTl / uWMean[wI]), uWPaint[wI]); // painted: its relief, the wall's colour; natural: its own, lifted to the town's brightness`;
+  float wL = floor(vWL + 0.5); int wI = int(wL); vec4 wP = uWL[wI]; vec2 wUv = vFuv * wP.x, wUv0 = wUv, wD1 = dFdx(wUv), wD2 = dFdy(wUv); float fPnt = wP.z;
+  #ifdef WPOM
+  { // parallax occlusion: stone, brick, block, siding and corrugations have relief that shifts as you walk past (the
+    // detail's alpha is the height), close up only; every map below is read at the displaced uv
+    float wd = wP.w * wP.x, dist = length(cameraPosition - vWPos);
+    if (wd > 0.0 && dist < 30.0) {
+      vec3 dp1 = dFdx(vWPos), dp2 = dFdy(vWPos), Nw = normalize(vWN);
+      vec3 p2 = cross(dp2, Nw), p1 = cross(Nw, dp1), T = p2 * wD1.x + p1 * wD2.x, Bt = p2 * wD1.y + p1 * wD2.y;
+      float im = inversesqrt(max(max(dot(T, T), dot(Bt, Bt)), 1e-12)); T *= im; Bt *= im;
+      vec3 V = normalize(cameraPosition - vWPos), Vt = vec3(dot(V, T), dot(V, Bt), dot(V, Nw));
+      float layers = mix(12.0, 5.0, clamp(Vt.z, 0.0, 1.0)), dl = 1.0 / layers, cur = 0.0;
+      vec2 dUv = Vt.xy / max(Vt.z, 0.2) * wd / layers, pUv = wUv;
+      float h = 1.0 - textureGrad(uWN, vec3(pUv, wL), wD1, wD2).a, hp = h, cp = 0.0;
+      for (int i = 0; i < 12; i++) { if (cur >= h || float(i) >= layers) break; hp = h; cp = cur; pUv -= dUv; cur += dl; h = 1.0 - textureGrad(uWN, vec3(pUv, wL), wD1, wD2).a; }
+      { float a = h - cur, b = hp - cp, t = a / min(a - b, -1e-4); pUv = mix(pUv, pUv + dUv, clamp(t, 0.0, 1.0)); } // between the last two steps, where the ray crossed
+      wUv = mix(wUv, pUv, 1.0 - smoothstep(20.0, 30.0, dist));
+    }
+  }
+  #endif
+  vec4 wC = textureGrad(uWA, vec3(wUv, wL), wD1, wD2), wNR = textureGrad(uWN, vec3(wUv, wL), wD1, wD2); float wTl = dot(wC.rgb, vec3(0.2126, 0.7152, 0.0722));
+  diffuseColor.rgb *= mix(wC.rgb * clamp(0.32 / wP.y, 1.0, 2.2), vec3(wTl / wP.y), wP.z); // painted: its relief, the wall's colour; natural: its own, lifted to the town's brightness`;
 function facadeMaterial(THREE, set, U, o) {
   const arr = o.arr; // a wall array: no maps of its own, every layer from WA
   if (!arr) for (const k of ['c', 'n', 'arm']) if (set[k]) set[k].repeat.set(1 / o.tile, 1 / o.tile);
@@ -264,21 +293,22 @@ function facadeMaterial(THREE, set, U, o) {
     : new THREE.MeshStandardMaterial({ map: set.c, normalMap: set.n, normalScale: new THREE.Vector2(o.bump ?? 0.8, o.bump ?? 0.8), roughnessMap: set.arm, aoMap: set.arm, aoMapIntensity: 0.6, vertexColors: true, roughness: 1, metalness: 0 });
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, U, { uPaint: { value: o.paint ? 1 : 0 }, uMapLum: { value: o.lum || 0.55 } });
-    if (arr) Object.assign(sh.uniforms, { uWA: { value: arr.A }, uWN: { value: arr.N }, uWInv: { value: arr.inv }, uWMean: { value: arr.mean }, uWPaint: { value: arr.paint } });
+    if (arr) Object.assign(sh.uniforms, { uWA: { value: arr.A }, uWN: { value: arr.N }, uWL: { value: arr.layers }, uWScans: { value: arr.scans } });
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + FACADE_VS_HEAD + (arr ? ARR_VS_HEAD : '')).replace('#include <begin_vertex>', '#include <begin_vertex>\n' + FACADE_VS + (arr ? ARR_VS : ''));
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>\n' + FACADE_FS_HEAD + (arr ? ARR_FS_HEAD : ''))
-      .replace('#include <map_fragment>', arr ? ARR_MAP : `#ifdef USE_MAP
+      .replace('#include <map_fragment>', arr ? ARR_MAP : `float fPnt = uPaint;
+        #ifdef USE_MAP
           vec4 texelColor = texture2D(map, vMapUv); float tl = dot(texelColor.rgb, vec3(0.299, 0.587, 0.114));
           diffuseColor.rgb *= mix(texelColor.rgb, vec3(tl / uMapLum), uPaint); // paint: the scan's relief, the house's colour
         #endif`)
       .replace('#include <color_fragment>', '#include <color_fragment>\n' + FACADE_FS)
-      .replace('#include <aomap_fragment>', arr ? '{ float ambientOcclusion = mix(1.0, wNR.a, 0.6); reflectedLight.indirectDiffuse *= ambientOcclusion; }' : '#include <aomap_fragment>')
+      .replace('#include <aomap_fragment>', arr ? '{ float ambientOcclusion = mix(1.0, wNR.a, wL < uWScans ? 0.6 : 0.0); reflectedLight.indirectDiffuse *= ambientOcclusion; }' : '#include <aomap_fragment>')
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>${arr ? '\n        roughnessFactor = wNR.b;' : ''}
         roughnessFactor = mix(roughnessFactor, 0.42, fFrame); roughnessFactor = mix(roughnessFactor, 0.5, fDoor); roughnessFactor = mix(roughnessFactor, 0.04, fGlass);`)
       .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
         metalnessFactor = max(metalnessFactor, fMetal * max(fFrame, fDoor));`)
-      .replace('#include <normal_fragment_maps>', `${arr ? `{ vec3 wN = vec3(wNR.xy * 2. - 1., 0.); wN.y = -wN.y; wN.xy *= 0.9; wN.z = sqrt(max(1. - dot(wN.xy, wN.xy), 0.)); normal = wPerturb(-vViewPosition, normal, wN, wUv, faceDirection); }` : '#include <normal_fragment_maps>'}
+      .replace('#include <normal_fragment_maps>', `${arr ? `{ vec3 wN = vec3(wNR.xy * 2. - 1., 0.); wN.y = -wN.y; wN.xy *= 0.9; wN.z = sqrt(max(1. - dot(wN.xy, wN.xy), 0.)); normal = wPerturb(-vViewPosition, normal, wN, wUv0, faceDirection); }` : '#include <normal_fragment_maps>'}
         normal = normalize(mix(normal, nonPerturbedNormal, max(max(fGlass, fFrame), fDoor)));
         { // bullnose corners, as SoCal stucco has: the normal rolls round the last 7 cm of each wall end
           float cu = vFuv.x, cl = vFac.x, ce = min(cu, cl - cu), k = (cl > 1.5 && ce >= 0.) ? 1. - smoothstep(0., .07, ce) : 0.; // real walls only (small boxes and non-facade quads carry other uvs)
@@ -289,7 +319,8 @@ function facadeMaterial(THREE, set, U, o) {
         { float cv = clamp(dot(normalize(cameraPosition - vWPos), normalize(vWN)), 0.0, 1.0), F = 0.04 + 0.96 * pow(1.0 - cv, 5.0);
           totalEmissiveRadiance += fRoom * fGlass * (1.0 - F); }`);
   };
-  m.customProgramCacheKey = () => 'facade' + (o.paint ? 'p' : '') + (arr ? 'A' : '');
+  if (arr && o.pom) m.defines = { WPOM: '' };
+  m.customProgramCacheKey = () => 'facade2' + (o.paint ? 'p' : '') + (arr ? 'A' : '') + (arr && o.pom ? 'P' : '');
   return m;
 }
 
@@ -429,9 +460,9 @@ function avgColor(t) {
   } catch (e) { return [0.3, 0.2, 0.15]; }
 }
 // every wall in one material over the wall array (src/world/wallarr.js)
-export function wallArrayMaterial(THREE, S, WA) { return facadeMaterial(THREE, null, S.U, { arr: WA }); }
+export function wallArrayMaterial(THREE, S, WA, pom) { return facadeMaterial(THREE, null, S.U, { arr: WA, pom }); } // pom: the parallax on stone, brick and siding (High and up)
 export function createSurfaces(THREE, T) {
-  const U = { uNight: { value: 0 }, uDayLum: { value: 1 } };
+  const U = { uNight: { value: 0 }, uDayLum: { value: 1 }, uLit: { value: new THREE.Vector2(0.38, 0.85) } };
   const S = { U, T };
   S.walls = [
     facadeMaterial(THREE, T.stucco, U, { tile: 2.6, paint: true, lum: avgLum(T.stucco.c), bump: 1 }),       // 0 houses: painted stucco

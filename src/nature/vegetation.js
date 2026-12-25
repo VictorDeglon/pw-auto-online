@@ -19,8 +19,9 @@ export const IGN = 'fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.0671105
 // ---------------------------------------------------------------- loading
 // maxTex: the impostor atlases are cut down to this many pixels on their long side (up to 3072 x 3072 each, ~290 MB of
 // GPU memory for the set; 1024 on Potato), off the main thread, and their decoded copies let go once they're up.
-export async function loadVegetation(THREE, gltfLoader, renderer, base = 'assets/nature/', { maxTex = 0 } = {}) {
+export async function loadVegetation(THREE, gltfLoader, renderer, base = 'assets/nature/', { maxTex = 0, drop = null } = {}) {
   const man = await (await fetch(base + 'veg.json')).json();
+  if (drop) for (const k of drop) delete man.species[k]; // (drop: species grown in code instead, not downloaded)
   const texLoader = new THREE.TextureLoader();
   const cut = t => { const im = t.image, s = maxTex / Math.max(im.width, im.height); if (!(s < 1) || typeof createImageBitmap === 'undefined') return t;
     return createImageBitmap(im, { resizeWidth: Math.round(im.width * s), resizeHeight: Math.round(im.height * s), resizeQuality: 'high', imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' })
@@ -208,7 +209,8 @@ void main() {
   vec3 nt = (texture2D(uNrm, vUv0).xyz * vW.x + texture2D(uNrm, vUv1).xyz * vW.y + texture2D(uNrm, vUv2).xyz * vW.z + texture2D(uNrm, vUv3).xyz * vW.w) * 2.0 - 1.0;
   vec3 N = normalize(vBr * nt.x + vBu * nt.y + vBf * max(nt.z, 0.05));
   float ndl = dot(N, uSunDir);
-  vec3 irr = uSunCol * max(ndl, 0.0) + mix(uGround, uSky, 0.5 * N.y + 0.5) + uSunCol * uTrans * max(-ndl, 0.0);
+  float thru = pow(max(dot(-vBf, uSunDir), 0.0), 5.0) * (1.0 - 0.6 * abs(dot(N, vBf))); // looking toward the sun through the crown: its thin edges glow most
+  vec3 irr = uSunCol * max(ndl, 0.0) + mix(uGround, uSky, 0.5 * N.y + 0.5) + uSunCol * (uTrans * max(-ndl, 0.0) + thru * 0.9) * vec3(1.0, 1.08, 0.55);
   gl_FragColor = vec4(a.rgb * vTint * irr * RECIPROCAL_PI, cov);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -249,8 +251,8 @@ function impostorMaterial(THREE, sp, U) {
 
 // near-mesh material patch, the way Unreal shades foliage: dithered fade-out beyond uNear (the impostor fades in under
 // it), wind sway growing with height plus a flutter on the leaves, an anti-aliased alpha cut that keeps its coverage in
-// the distance, and two-sided foliage: sunlight coming through the leaves when they're backlit or you look toward the
-// sun through the crown.
+// the distance, and two-sided foliage: light coming through the leaves when they're backlit or you look toward the
+// sun (or a lamp) through the crown, after its shadow (RE_Direct_Leaf).
 function patchNear(mat, U, sway, leaf, pack = null) { // pack: leaves and wood in one mesh, the texture by layer (packnear.js)
   const LEAF = pack ? 'vLay.y > 0.5' : 'true';
   const SW = { value: sway };
@@ -286,10 +288,23 @@ function patchNear(mat, U, sway, leaf, pack = null) { // pack: leaves and wood i
           if (cov < 0.02) discard;
           diffuseColor.a = cov;
         }`)
+      .replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>
+        // light through the leaves, per light and after its shadow (the sun, the moon, a street lamp): a leaf lit from
+        // behind glows yellow-green, most where you look toward the light through it (the GDC 2011 fast translucency:
+        // the view against the light bent by the normal), and not at all where the crown shades it
+        void RE_Direct_Leaf(const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in PhysicalMaterial material, inout ReflectedLight reflectedLight) {
+          RE_Direct_Physical(directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight); if (!(${LEAF})) return;
+          vec3 Lt = directLight.direction + geometryNormal * 0.3;
+          float back = max(dot(-geometryNormal, directLight.direction), 0.0), thru = pow(clamp(dot(geometryViewDir, -normalize(Lt)), 0.0, 1.0), 5.0);
+          reflectedLight.directDiffuse += directLight.color * material.diffuseColor * (back * 0.35 + thru * 1.4) * vec3(1.0, 1.08, 0.55) * RECIPROCAL_PI;
+        }
+        #undef RE_Direct
+        #define RE_Direct RE_Direct_Leaf`)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
-        if (${LEAF}) { vec3 Ls = normalize((viewMatrix * vec4(uSunDir, 0.0)).xyz), V = normalize(vViewPosition);
-          float back = max(dot(-normal, Ls), 0.0), thru = pow(max(dot(-V, Ls), 0.0), 4.0);
-          reflectedLight.directDiffuse += diffuseColor.rgb * uSunCol * (back * 0.22 + thru * 0.5) * vec3(1.0, 1.06, 0.62) * RECIPROCAL_PI; }`);
+        if (${LEAF}) { // and what the whole crown passes on, scattered leaf to leaf: a soft glow toward a low sun even in its own shade
+          vec3 Ls = normalize((viewMatrix * vec4(uSunDir, 0.0)).xyz), V = normalize(vViewPosition);
+          float thru = pow(max(dot(-V, Ls), 0.0), 3.0);
+          reflectedLight.directDiffuse += diffuseColor.rgb * uSunCol * thru * 0.22 * vec3(1.0, 1.08, 0.55) * RECIPROCAL_PI; }`);
     if (pack) {
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aLay; flat varying vec4 vLay;').replace('#include <begin_vertex>', 'vLay = aLay;\n#include <begin_vertex>');
       fs = fs.replace('#include <common>', '#include <common>\nprecision mediump sampler2DArray; uniform sampler2DArray uArr; flat varying vec4 vLay;')
@@ -298,7 +313,7 @@ function patchNear(mat, U, sway, leaf, pack = null) { // pack: leaves and wood i
     }
     sh.fragmentShader = fs;
   };
-  mat.customProgramCacheKey = () => 'nearveg4' + (pack ? 'pack' : leaf ? 'leaf' : '');
+  mat.customProgramCacheKey = () => 'nearveg5' + (pack ? 'pack' : leaf ? 'leaf' : '');
 }
 
 // ---------------------------------------------------------------- the renderer

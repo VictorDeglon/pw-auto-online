@@ -22,6 +22,9 @@ Real Poway, at real scale, in sun-baked colour. Nothing toy-like, nothing plasti
   horizon colour 55% of the way to warm white, so shadows are soft blue-grey at noon, never saturated blue or violet.
 - **Light shafts:** from the sun's bright pixels, 28 steps, warm (1, 0.82, 0.58). They fade off screen, at sunset,
   under cloud and at night. Half strength where there's light in the air (below).
+- **Depth of field** (High and Ultra): the far field only. Sharp out to three times what you look at (never nearer
+  than 70 m), a little soft from there to about six times that: a lens, not a haze, and never in front of you. The
+  garage and dealer views focus on the car and let the lot behind go soft, like a car ad.
 - **Light in the air** (`src/volumetrics.js`; Medium and up): a mist lying over the land round you, lit by the sun
   only where the shadow map lets it through, so beams stream between trunks, under branches, past roofs and off
   ridges from any angle, glowing toward a low sun (a forward lobe, g 0.7, 0.82 at golden hour) and pale with the
@@ -30,16 +33,31 @@ Real Poway, at real scale, in sun-baked colour. Nothing toy-like, nothing plasti
   and the weather: thickest on a dawn with the marine layer (burnt off by nine), gold at golden hour, faint at a clear
   noon, heavy in fog and rain, dusty on a Santa Ana; under cloud the beams go and the mist stays. By night the moon
   lights it, faintly. It reaches 120 m on Medium and 230 m on High and Ultra (the far shadow cascade).
+- **Night:** the town's own light carries it. The sky's fill is about a third of the day's and the moon is a faint
+  blue-white key (brighter the fuller it is), so headlight pools, street lamps and lit windows are what you see by.
+  Windows light by the hour (`LIT_H` in index.html): about 60% of homes' in the evening, fewer from half past ten, a
+  few night owls at three, the early risers from five; shops 85% until nine, then a quarter with a light left on. Lit
+  rooms are bright enough to bloom. The far proxies (past `LOD_BLD`) carry the same windows on a grid of 3.2 m bays
+  and 3 m floors, so a hillside of houses twinkles instead of glowing white.
+- **Leaves let light through:** a leaf lit from behind glows yellow-green, most where you look toward the sun (or a
+  street lamp) through it, and only where its light isn't shaded (per light, after the shadow:
+  `RE_Direct_Leaf` in `src/nature/vegetation.js`); the whole crown passes on a soft glow toward a low sun, and the far
+  stand-ins' thin edges glow the same way. Looking into a golden-hour sun, trees are dark crowns with lit rims.
 - **Dust** (`src/fx/dust.js`): forward-scattered motes. Most visible looking into the sun, thicker over dirt than
   lawns, none in rain or at night.
 - **World palette:** stucco creams and tans, terracotta and concrete tile, grey sidewalks, mid-grey sun-bleached
   asphalt, golden wild oats, olive chaparral, tan decomposed granite, warm granite boulders. Wild ground is never
-  blue-grey (`src/nature/ground.js` warms it). Jacarandas are in leaf, not purple, except in late spring. Trees and
-  shrubs are real models where a good one exists: Poly Haven scans (olive, scrub oak, jacaranda, chaparral, garden
-  shrubs) and Sketchfab's PlantCatalog and others (Mexican and California fan palms, Canary Island date palms, slender
-  date palms for the queen palms, an oak, Italian cypress, bottlebrush, lemon and orange, spineless yucca, prickly
-  pear; `assets/nature/CREDITS.md`), grown in code where not (gums, peppers, pines, sycamores). Palms stand at their
-  species' height.
+  blue-grey (`src/nature/ground.js` warms it). Jacarandas are in leaf, not purple, except in late spring.
+- **Trees, leaf by leaf:** the broadleaf trees (olive, coast live oak, scrub oak, lemon and orange, young street trees,
+  jacaranda, California pepper, blue gum, western sycamore) are grown limb by limb (`crown` in
+  `src/nature/proctrees.js`): trunk, limbs, branches and twigs out to the skin of a lobed crown, and on the twigs sprays
+  of real-size scanned leaves (or compound leaves built from their leaflets), every leaf its own shape with sky between,
+  so the limbs show through. A crown is dark inside and bright at its sunny top and rim. Each species has its habit: an
+  olive's silver-grey leaves on a gnarled, often many-stemmed trunk; a live oak low and wider than it's tall, dark;
+  a pepper tree's curtain of hanging twigs with pink berries in winter; a gum's open clumps of hanging leaves high on a
+  pale trunk; a sycamore's big lobed leaves going over to tan in winter; citrus dense and dark with fruit. Palms,
+  Italian cypress, bottlebrush, yucca, prickly pear and the chaparral are real models (Sketchfab's PlantCatalog and
+  others, `assets/nature/CREDITS.md`); pines are grown in code. Palms stand at their species' height.
 
 ## UI (`src/ui/sunset.css`, `src/ui/palette.js`, `src/ui/icons.js`)
 
@@ -169,8 +187,14 @@ horizon line, not in leather, wood, badges or emoji.
   - no furniture, lamps or plants in the road, nor loose in parking lots: a lot's own lights stand on concrete bases
     at its row ends and down long rows, its trees in curbed islands
 - People walk only where there's a sidewalk or trail. The crowd wears everyday clothes; uniforms only where they work.
+- Birds go about as Poway's do in winter: starlings in flocks on lawns, parks and fields (and in murmurations at dusk),
+  pigeons on the paving in town, crows in a loose few, hawks soaring alone over the open land. A flock goes up all at
+  once when you come close, shoot or honk, wheels, and comes down somewhere out of your way. None at night.
 - Surfaces are scanned PBR (assets/pbr, CC0) with wear: grime at the foot of walls, streaks under sills, patched
-  asphalt, stained slabs.
+  asphalt, stained slabs. Painted corners are chipped to the grey scratch coat at knee and bumper height (more on a
+  house no one keeps up), the foot of the wall nicked by the trimmer, the doors scuffed at the bottom; natural brick and
+  stone rub paler at the arris. Stone, brick, block, siding and corrugated metal have real relief close up (parallax on
+  High and Ultra): the mortar and the laps sit back and shift as you pass.
 
 ## Detail by preset (`src/gfx.js`)
 
@@ -273,6 +297,28 @@ horizon line, not in leather, wood, badges or emoji.
   roll-up doors and dock seals behind. A warehouse is plain.
 - **Offices and civic buildings:** offices have ribbon windows, floor bands, a cornice and rooftop units. Civic buildings
   are low clay hips over deep eaves, or a school's flat roof over deep eaves along the walks; a hall has a steep gable.
+- **What each building is** (`data/bclass.json`, from OpenStreetMap's tags by `tools/world/coretags.py`): where the map
+  says what a building is, that wins over the guess from its shape, and so do its storeys and roof shape where mapped.
+  A house is a house at any size; apartments, townhouses, garages, sheds and carports are built as such; shops,
+  restaurants, banks and gas stations as shops; offices and clinics as offices; schools, fire stations and civic halls
+  as civic buildings; and churches, hotels, parking structures, canopies, industrial sheds, greenhouses, barns and gyms
+  each have their own build (below). A footprint the map says nothing about (most of Poway's) keeps the shape rules.
+- **Churches:** a steep gable over the nave, stucco or brick, and a square bell tower at the street end of the front
+  rising well past the ridge, capped with a low pyramid and a cross.
+- **Hotels:** two to four storeys of stucco with floor bands and a cornice behind a parapet, or under concrete tile hips
+  when low; a regular grid of windows, no balconies.
+- **Parking structures:** open decks, no windows: a concrete spandrel about a metre tall at every level (one every
+  3.1 m) with the dark open floor showing between, and a parapet round the top deck.
+- **Canopies and carports:** a roof on posts and no walls, that you drive and walk under: a gas station's canopy is a
+  deep white fascia about 5 m up on square columns; a carport or a school's walk cover a thin metal roof 2.6 to 3 m up
+  on slim posts.
+- **Industrial:** corrugated metal or tilt-up sheds behind a low parapet, roll-up doors and rooftop units.
+- **Greenhouses:** pale glass walls under a low glass gable in a white frame. **Barns:** board-and-batten in barn red,
+  brown or white under a metal gable. **Gyms and sports halls:** tall tilt-up walls under a low metal roof.
+- **Business signs** (`src/world/bizsigns.js`): every business that isn't a storefront in a centre (those have their
+  own, `src/world/shops.js`) wears its name: channel letters or a lit cabinet over its door, on its street front, in a
+  face chosen by trade (as storefronts are). The names are made up and sound local (an invented place word with the
+  trade: "Sagebrush Kitchen", "Blue Oak Savings", "Ashby & Vance Dental"), never a real business's name, mark or colours.
 - **Cladding** (`src/world/wallarr.js`): walls are clad by the local look and the type, from one texture array of real
   materials: smooth, sand-finish, lace and aged stucco, smooth plaster, lap siding, board-and-batten, shiplap, red, tan
   and painted brick, painted and split-face block, tilt-up and smooth concrete, corrugated metal. Tracts are stucco;
@@ -303,6 +349,12 @@ horizon line, not in leather, wood, badges or emoji.
 - **The sea:** swell lines up with the shore (it reads the distance to land), builds, breaks and runs up the sand as
   whitewater; Pacific blue-black offshore, green over the sand. Beaches get lifeguard towers, umbrellas, towels, boards.
 - **Fountains:** tiered cast stone, water sheeting off each bowl, a jet, spray, on a round paved court.
+- **Creeks** (`src/world/streams.js`, traced from the terrain by `src/world/streamtrace.js` into `data/streams.json`):
+  they run in the valley bottoms where the land drains, not where a map says, and go under roads and lots through
+  culverts. Clear tea-brown water, green-dark where it's deepest, the sand and cobbles of the bed showing at the edges,
+  a band of dark wet sand either side and no grass in the bed. The ripples run downstream on a flow map, faster down
+  steep stretches, where it turns to white water and throws spray. Seasonal like the real ones: full after the winter
+  rains, by late summer a thread of water and pools in a dry bed.
 
 ## Streets, edges and nature
 
@@ -331,6 +383,13 @@ horizon line, not in leather, wood, badges or emoji.
   stands on a graded strip of ground that runs from its edge back down (or up) to the land, so no edge of asphalt,
   shoulder or walk ever floats over the land or sinks into it. The strip stops short of other paving (another road's
   asphalt, walk or shoulder, a corner, a parking lot) and never lies over it; a house's drive and walks lie on it.
+- **Bridges** (`src/world/bridges.js`, `data/roadlevels.json`): roads are at the level the map gives them. An overpass
+  stands high enough for a truck under it (6.9 m over the road beneath, 3.6 m over a path), level across its span and
+  easing down to the land over at least 30 m at each end, where it meets the street carrying on and any side street
+  at the same height. Caltrans-style: a grey concrete box-girder deck 1.5 m deep with a plain fascia, a sloped type 60
+  barrier along each edge (one in the middle where two decks run side by side), bents of round columns under a cap
+  beam every 26 m or so (never on the asphalt beneath), and a seat-type abutment where it lands. A creek bridge is the
+  same, low over the water.
 - The aerial photo never shows on the ground (`src/nature/ground.js`): it only decides which ground lies where. Each
   ground is painted in its own colour, near and far: tan decomposed granite, golden thatch (olive where it's greener,
   straw in the sun), lawn, leaf litter and bark mulch, warm granite, beach sand. Past the first few metres, dark wild

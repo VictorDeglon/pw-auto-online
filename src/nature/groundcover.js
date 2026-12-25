@@ -45,6 +45,8 @@ export async function buildCoverMap(THREE, opts) {
   for (const b of opts.buildings) poly(b[2]);
   for (const a of opts.areas) if (a[0] === 0 || a[0] === 2) poly(a[1]); // water, parking lots
   for (const p of opts.exclude || []) poly(p);              // places with their own ground (the Poway High campus: turf, track, courts)
+  for (const L of opts.streams || []) { // the creeks (data/streams.json): no grass or brush in the water
+    mk2.beginPath(); for (let i = 0; i < L.length; i += 4) { const x = L[i] / 10, z = L[i + 1] / 10; i ? mk2.lineTo(x, z) : mk2.moveTo(x, z); } mk2.lineWidth = L[3] / 10 * 1.6 + 5; mk2.stroke(); } // (the bed and its banks; wider than a texel of this map)              // places with their own ground (the Poway High campus: turf, track, courts)
   const rect = (x, z, w, d, ang, grow) => { mk2.save(); mk2.translate(x, z); mk2.rotate(ang); mk2.fillRect(-w / 2 - grow, -d / 2 - grow, w + grow * 2, d + grow * 2); mk2.restore(); };
   for (const h of opts.houses) rect(h[0], h[1], h[2], h[3], h[4], 1);
   for (const p of opts.pools) rect(p[0], p[1], p[2], p[3], p[4], 1.2);
@@ -265,6 +267,7 @@ const VS_HEAD = /* glsl */`
 uniform highp sampler2D uCells; uniform ivec4 uRun; // the ring's cells in the order they're drawn; uRun: how many of the first are always drawn, where this frame's run of the rest starts, how many the rest are, the table's width
 uniform vec2 uBase; uniform float uS, uR, uR0, uBig, uKind, uTime, uWind, uGust;
 uniform vec2 uSeed; uniform float uFill; // an infill layer: its own cells (uSeed), the share of them grown so far (uFill)
+uniform float uGreen; // the winter's new grass coming up under last year's straw: 0 in the dry months, 1 in March
 uniform sampler2D uCover; uniform vec4 uCov;
 uniform highp sampler2D uHgt; uniform vec4 uHg; // x0, z0, metres per texel, texels
 uniform vec4 uPush[3];
@@ -319,11 +322,19 @@ const VS_BODY = /* glsl */`
   float sc;
   // the edge of the ring: clumps sink into the ground instead of dithering away
   float sink = smoothstep(0.0, 1.0, vFade) * grow * kg;
-  float brome = 0.0; // wild grass: patches of brome (lower, redder) among the oats (taller, paler)
+  float brome = 0.0, sprout = 0.0, mustard = 0.0; // wild grass: patches of brome (lower, redder) among the oats (taller, paler); the new green; dead mustard
   if (uKind < 0.5) { sc = (0.07 + 0.07 * h4) * sink * mix(1.0, uBig, 0.3); p.xz *= 0.42 * (0.8 + 0.4 * h2) * uBig; p.y *= sc; }                     // mown lawn
   else if (uKind > 2.5) { sc = (0.55 + 0.6 * h4) * sink; p.xz *= sc; } // a patch of gravel or twigs, half a metre to a metre across
   else if (uKind > 1.5) { brome = step(0.5, vn(wp * 0.06 + 11.0) * 0.8 + h4 * 0.2 + (cv.b - 0.5) * 0.15); float tk = (0.72 + 0.56 * vn(wp * 0.08 + 3.1)) * mix(1.0, 0.62, brome);
-    sc = (0.5 + 0.8 * h4) * tk * mix(0.6, 1.0, dens) * sink * mix(1.0, uBig, 0.15); p.xz *= 0.75 * (0.8 + 0.4 * h2) * uBig * mix(1.0, 1.15, brome); p.y *= sc; p.x += (h4 - 0.5) * 0.3 * p.y; } // wild oats and brome (uBig: a far ring's wider clumps), each leaning its own way
+    // the new grass: short green tufts among the straw after the rains, thickest in the hollows and on the cooler ground
+    float h5 = gh(hc + 59.93); sprout = step(1.0 - uGreen * mix(0.15, 0.75, vn(wp * 0.07 + 19.0)) * (1.0 - cv.b * 0.5), h5);
+    // and here and there a dead stalk of black mustard standing over the rest
+    mustard = (1.0 - sprout) * step(0.965, h5) * step(0.45, drift) * step(uBig, 1.5);
+    sc = (0.5 + 0.8 * h4) * tk * mix(0.6, 1.0, dens) * sink * mix(1.0, uBig, 0.15) * mix(1.0, 0.32 + 0.18 * h2, sprout) * (1.0 + mustard * 1.6);
+    p.xz *= 0.75 * (0.8 + 0.4 * h2) * uBig * mix(1.0, 1.15, brome) * mix(1.0, 0.55, mustard); p.y *= sc;
+    // lodged: the oats lie over in patches all one way, where the wind and the rain have laid them
+    vec2 lodge = (vec2(vn(wp * 0.035 + 2.3), vn(wp * 0.035 + 8.9)) - 0.5) * 1.2 * smoothstep(0.55, 0.8, vn(wp * 0.05 + 14.1)) * (1.0 - sprout) * (1.0 - mustard);
+    p.x += ((h4 - 0.5) * 0.3 + lodge.x) * p.y; p.z += lodge.y * p.y; p.y *= 1.0 - length(lodge) * 0.35; } // wild oats and brome (uBig: a far ring's wider clumps), each leaning its own way
   else { sc = (0.3 + 0.42 * h4) * (0.6 + 0.5 * dens) * sink; p *= sc; p.y *= 0.8; } // the scrub's low litter and seedlings, knee-high at most: the shrubs themselves are src/nature/wild.js's
   p = vec3(cs * p.x + sn * p.z, p.y, -sn * p.x + cs * p.z);
   // wind: gusts roll across the field as waves (a travelling noise), the blades bend with height
@@ -342,11 +353,17 @@ const VS_BODY = /* glsl */`
   if (uKind > 2.5) vGC = vec3(0.92, 0.95, 1.0) * (0.8 + 0.35 * h3); // the scan's own colours, cooled a touch (the scanned stones are red Namaqualand granite; Poway's weathers grey-tan)
   else if (uKind < 0.5) { // irrigated lawn: green, a little patchy
     vec3 lawn = vec3(0.075, 0.145, 0.032), tired = vec3(0.13, 0.14, 0.055); // as light as the turf under it: blades, not dark tufts
-    vGC = mix(lawn, tired, smoothstep(0.5, 0.9, gh(floor(wp * 0.25))) * 0.5) * (0.85 + 0.3 * h3);
+    vec3 c = mix(lawn, tired, smoothstep(0.5, 0.9, gh(floor(wp * 0.25))) * 0.5);
+    c = mix(c, vec3(0.06, 0.13, 0.045), smoothstep(0.62, 0.78, vn(wp * 0.6 + 3.7)) * 0.7); // clover: darker, bluer, in round patches
+    c = mix(c, vec3(0.2, 0.17, 0.075), smoothstep(0.7, 0.9, vn(wp * 0.11 + 21.3)) * 0.65); // where the sprinklers don't reach: dry and straw-yellow
+    vGC = c * (0.85 + 0.3 * h3) * mix(0.92, 1.06, t); // the tips catch more light
   } else if (uKind > 1.5) { // wild grass in the dry season: cured oats straw to pale gold, brome red-tan, last year's thatch grey; green only where the ground stays wet
     vec3 oat = mix(vec3(0.33, 0.25, 0.12), vec3(0.38, 0.30, 0.16), h2), brm = mix(vec3(0.27, 0.185, 0.10), vec3(0.31, 0.225, 0.13), h2), old = vec3(0.29, 0.26, 0.19), green = vec3(0.12, 0.125, 0.045);
     vec3 c = mix(oat, brm, brome); c = mix(c, old, smoothstep(0.6, 0.95, h3) * 0.45);
+    c = mix(c, mix(vec3(0.43, 0.36, 0.22), vec3(0.36, 0.25, 0.14), brome), t * t * 0.45); // the seed heads at the top paler than the stems (brome's redder)
     c = mix(green, c, smoothstep(0.02, 0.28, cv.b + (h2 - 0.5) * 0.16));
+    c = mix(c, mix(vec3(0.085, 0.14, 0.035), vec3(0.15, 0.16, 0.05), h2), sprout); // new grass: fresh green, some yellower (filaree, young brome)
+    c = mix(c, vec3(0.2, 0.17, 0.13) * (0.8 + 0.4 * t), mustard); // the mustard's grey-brown stalks
     vGC = c * (0.8 + 0.35 * h3);
   } else { // brush by community (patches over the land): olive-black chaparral, grey-green sage, rust where buckwheat and chamise have gone to seed, dry brown in places
     float comm = vn(wp * 0.018 + 5.7);
@@ -413,6 +430,7 @@ export class GroundCover {
       uHgt: { value: this.hTex }, uHg: { value: new THREE.Vector4(0, 0, this.HM, this.HN) },
       uTime: U.uTime, uWind: U.uWind, uGust: U.uGust || { value: 0.6 },
       uPush: { value: [new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4()] },
+      uGreen: { value: 0.35 },
     };
     const cards = C ? [C.lawn, C.brush, C.oats, C.gravel] : [cardTexture(THREE, grassBlades), cardTexture(THREE, brushLeaves), cardTexture(THREE, grassBlades)];
     for (const L of this.layers) {
@@ -468,6 +486,9 @@ export class GroundCover {
   // the share of infill wanted (0..1); update() moves the drawn share toward it, growing in slowly and sinking back
   // twice as fast, so neither shows as tufts popping
   setFill(f) { this.fillWant = Math.max(0, Math.min(1, f)); }
+  // the month (1-12): how much new green grass is up under the straw. Poway's first rains come in November; the hills
+  // are green by February, at their greenest in March, gold again by June
+  season(month) { this.shared.uGreen.value = [0.55, 0.85, 1, 0.75, 0.3, 0.05, 0, 0, 0, 0.02, 0.12, 0.3][((month | 0) + 11) % 12] ?? 0.3; }
   refreshHeights(cx, cz) {
     const N = this.HN, M = this.HM, x0 = cx - N * M / 2, z0 = cz - N * M / 2;
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) this.hData[j * N + i] = this.terrainAt(x0 + i * M, z0 + j * M);

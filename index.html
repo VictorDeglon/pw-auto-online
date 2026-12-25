@@ -628,17 +628,19 @@ import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { createSF } from './src/sf.js'; // the Sketchfab models: catalogue, loading on demand, credits
 import { createSfPlacer } from './src/world/sfplace.js'; // ...and where the street furniture, park things and people at work go
 import * as BGU from 'three/addons/utils/BufferGeometryUtils.js';
+import { createStreams } from './src/world/streams.js';
+import { buildBridges } from './src/world/bridges.js';
 import * as PHS from './src/phs.js'; // PHS: Poway High School campus (assets/phs/phs.glb + data/phs.js)
 import { loadGround, groundPatch, groundStandIn, setGround, GROUND_RELIEF, setBiomes, BIO_U } from './src/nature/ground.js';
 import { createTreeFilter } from './src/world/treeFilter.js';
 import { RoadSurface } from './src/world/roadsurface.js';
 import { loadVegetation, prepare, Vegetation, natureUniforms } from './src/nature/vegetation.js';
-import { makeContext, plantOne, treeRandom, palmScale, resolveSpecies, rootY } from './src/nature/placement.js';
+import { makeContext, plantOne, treeRandom, palmScale, resolveSpecies, rootY, pickW, TINT } from './src/nature/placement.js';
 import { loadBiomes, BIOMES, BIOME_PLANTS } from './src/world/biomes.js';
 import { createPerfHud } from './src/ui/perfhud.js';
 import { buildCoverMap, GroundCover, scatterShrubs, scatterOnCover, loadCards } from './src/nature/groundcover.js';
 import { loadPHPlants, grassCard, groundCard } from './src/nature/phplants.js';
-import { growTrees, growShrubs } from './src/nature/proctrees.js';
+import { growTrees, growShrubs, GROWN } from './src/nature/proctrees.js';
 import { wildPlanner } from './src/nature/wild.js';
 import { loadRocks, loadBoulders } from './src/nature/rocks.js';
 import { createFauna } from './src/nature/fauna.js';
@@ -684,6 +686,7 @@ import { loadSurfaces, wallArrayMaterial, STYLE, ROLE } from './src/world/surfac
 import { createWallArray } from './src/world/wallarr.js';
 import { pitchedRoof, shedRoof, mansard, roofUnits, wings as roofWings } from './src/world/roofs.js';
 import { createBldKit } from './src/world/bldkit.js';
+import { createBizSigns } from './src/world/bizsigns.js';
 import { shapeOf, planBuilding, contextIndex, facadeKit, openings, WALLS as LOOK_WALLS, wallFrames, awnings, bands, cornice, raisedFront, chimney as chimneyOf, TYPE } from './src/world/bldgen.js';
 import { roadWidth, roadFitter } from './src/world/roadwidth.js';
 import { planYard, yardPaving, BIN_COLORS } from './src/world/yards.js';
@@ -885,11 +888,14 @@ const ATM = GFX.atmos ? createAtmosphere(THREE) : null; // Medium and up: height
 const BASE_FOV = 56; // a natural lens: the old 65 degrees shrank everything and bent the edges
 const camera = new THREE.PerspectiveCamera(BASE_FOV, innerWidth / innerHeight, 0.5, 2600);
 const VOL_OFF = /[?&]vol=0\b/.test(location.search); // testing: the realistic look without the light in the air (?dbg=vol: the light in the air alone, ?dbg=ao: the occlusion)
-const POST = createPost(THREE, renderer, camera, postLevel(), { msaa: GFX.aa ? GFX.msaa ?? 4 : 0, ao: !!GFX.ao,
+const POST = createPost(THREE, renderer, camera, postLevel(), { msaa: GFX.aa ? GFX.msaa ?? 4 : 0, ao: !!GFX.ao, dof: /[?&]dof=0\b/.test(location.search) ? 0 : GFX.dof || 0,
   vol: GFX.vol && GFX.shadows && !VOL_OFF ? { steps: GFX.vol, div: GFX.volDiv || 2, light: () => CASC ? CASC.far : sun } : null }); // the far cascade covers ~300 m of shafts
 { const d = (location.search.match(/[?&]dbg=(\w+)/) || [])[1]; if (POST.R && (d === 'vol' || d === 'ao')) POST.R.U.CU.uDbg.value = d === 'vol' ? 2 : 1; if (d === 'biome' || d === 'slope') BIO_U.gBioDbg.value = d === 'biome' ? 1 : 2; } // ?dbg=biome, ?dbg=slope: the ground (src/nature/ground.js)
 // what grows where (src/world/biomes.js): asked for now, in by the time the ground layers and the plants are
 const BIOME_P = loadBiomes(); let BM = null;
+const BCLASS_P = fetch('data/bclass.json').then(r => r.ok ? r.json() : null).catch(() => null); let BCLS = null; // what each core building is, its levels and roof (tools/world/coretags.py): one character per poway-data building
+const LEVELS_P = fetch('data/roadlevels.json').then(r => r.ok ? r.json() : null).catch(() => null); // bridges: which stretches of road are decks (tools/world/coretags.py)
+const STREAMS_P = fetch('data/streams.json').then(r => r.ok ? r.json() : null).catch(() => null); let CREEKS = null; // the creeks traced from the terrain (src/world/streamtrace.js)
 const biomeAt = (x, z) => BM ? BIOMES[BM.at(x, z)] : '';
 // the performance overlay (F3, ?stats; src/ui/perfhud.js): fps, CPU and GPU time a frame and where they go
 const PERF = createPerfHud({ renderer, scene, prof: PROF, info: () => ({ preset: GFX.label || GFX.id, dynamic: GFX.dynamic, target: GFX.fps,
@@ -1024,17 +1030,26 @@ function zoneHeightRaw(px, py) { // px,py in zone pixels; same triangulation as 
   return h00 + (h11 - h01) * fx + (h01 - h00) * fy;
 }
 const BLEND_PX = 128; // 64 m inside the core edge: blend coarse -> fine
+let BRIDGES = null; // src/world/bridges.js: the decks' girders, barriers, bents and abutments
 let ROADS = null; // src/world/roadsurface.js: the built surface (crowned asphalt, curbs, sidewalks, shoulders)
 // ground height the game stands on: the built road surface on asphalt and sidewalks; elsewhere, once the terrain mesh
 // exists, the mesh itself (so feet, wheels, grass and houses sit on the ground you see, not on a smooth function the
 // 12.8 m triangles only approximate); before that, the road bed / terrain the mesh is built from
 let MESH_READY = false;
 const ROAD_TOP = 0.06; // asphalt sits cleanly above the road bed mesh to prevent ground poke-through
+// who is asking heightAt: a car's or a person's height (else, for a car just placed, the way it faces), so on a bridge
+// they stand on its deck and under it on the road below. NaN and no way: the ground (everything placed in the world)
+let HINT_Y = NaN, HINT_FX = 0, HINT_FZ = 0;
+function deckHere(x, z) { // src/world/roadsurface.js deckAt: the deck's height when the one asking is up at it, else null
+  if (HINT_Y !== HINT_Y && !HINT_FX && !HINT_FZ) return null;
+  const q = ROADS.deckAt(x, z, terrainAt, undefined, HINT_Y, HINT_FX, HINT_FZ); return q ? q.h + ROAD_TOP : null; // (decks over decks: the one they're up at)
+}
 function heightAt(x, z) { // ... and on the Poway High campus, its own draped ground where that stands higher (src/phs.js)
   const h = heightAt0(x, z), p = PHS.groundAt(x, z); return p !== null && p > h ? p : h;
 }
 function heightAt0(x, z) {
   if (x > ARENA_X0) return arenaGround(x, z); // the crew-garage worlds, far east of town (src/games)
+  if (ROADS && ROADS.dcells) { const d = deckHere(x, z); if (d !== null) return d; }
   if (ROADS && ROADS.onRoad(x, z, 0.2)) return builtAt(x, z) + ROAD_TOP;
   if (MESH_READY) { const g = meshAt(x, z); if (g !== null) return benchOver(x, z, g); }
   return builtAt(x, z);
@@ -1347,7 +1362,7 @@ async function loadAssets() {
     M.roofClay = SURF.roofs.clay; M.roofShingle = SURF.roofs.shingle; M.roofFlat = SURF.roofs.gravel; M.roofTile = SURF.roofs.tile; M.roofBitumen = SURF.roofs.flat;
     M.awning = awningMaterial();
     try { // walls clad from the array: any material on any wall, one mesh a chunk (src/world/wallarr.js)
-      WALLARR = await createWallArray(THREE, { size: 512, aniso: Math.min(8, MAXANISO) }); M.wallArr = wallArrayMaterial(THREE, SURF, WALLARR);
+      WALLARR = await createWallArray(THREE, { size: 512, aniso: Math.min(8, MAXANISO) }); M.wallArr = wallArrayMaterial(THREE, SURF, WALLARR, !!GFX.pom);
       WALL_L0 = ['stucco', 'stucco_rough', 'brick', 'tiltup'].map(n => WALLARR.id(n));
     } catch (e) { console.error('[walls] the wall array failed; walls keep their four materials', e); WALLARR = null; }
   } catch (e) { console.error('[surfaces]', e); }
@@ -1379,6 +1394,7 @@ async function loadAssets() {
       free: (x, z, r) => !offLimits(x, z, r) && !buildingsNear(x, z, r + 2).some(B => pip(x, z, B.flat) || polyEdgeDist2(x, z, B.flat) < r) });
     M.water = WATER.lake; M.pool = WATER.pool.water; M.poolWall = WATER.pool.shell; M.sea = WATER.sea;
   } catch (e) { console.error('[water]', e); }
+  STREAMS_P.then(d => { if (d && WATER && !CREEKS) try { CREEKS = createStreams(THREE, scene, WATER.WU, waterNormals(), d, { groundAt, q: { potato: 0, low: 0.3 }[GFX.id] ?? 1 }); } catch (e) { console.error('[creeks]', e); } });
   M.coping = new THREE.MeshStandardMaterial({ map: concrete, roughness: 0.9, color: 0xffffff, vertexColors: true, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 });
   M.mailbox = new THREE.MeshStandardMaterial({ color: 0x3a3d42, roughness: 0.5, metalness: 0.5 });
   M.post = new THREE.MeshStandardMaterial({ color: 0x6b5236, roughness: 0.9 });
@@ -1457,7 +1473,9 @@ function tri(gb, a, b, c, ca, cb, cc, ua, ub, uc, hx, hy, hz) {
   if ((B = gb.m)) { o = B.room(3); A = B.a; A[o] = A[o + 1] = A[o + 2] = gb.L; }
 }
 let FAC = null; const FAC0 = [1, 1, STYLE.shed, 0]; // the facade of the wall being drawn (walls())
+let PAVE_DECK = -1; const _pdq = {}; // the road being paved when it has a bridge (buildLazy): its deck stretches lie on the deck
 function drapeAt(x, z) {
+  if (PAVE_DECK >= 0) { const q = ROADS.deckOf(PAVE_DECK, x, z, terrainAt, _pdq); if (q) return q.h; }
   if (ROADS && ROADS.onRoad(x, z, 0.5)) return builtAt(x, z);
   const g = MESH_READY ? meshAt(x, z) : null;
   return g !== null ? benchOver(x, z, g) : builtAt(x, z);
@@ -1488,6 +1506,31 @@ function farProxy(gb, flat, y0, y1, wallC, roofC) {
   const pts = []; for (let i = 0; i < n; i++) pts.push(new THREE.Vector2(flat[i * 2], flat[i * 2 + 1]));
   for (const [a, b, c] of THREE.ShapeUtils.triangulateShape(pts, [])) tri(gb, [pts[a].x, y1, pts[a].y], [pts[b].x, y1, pts[b].y], [pts[c].x, y1, pts[c].y], roofC, roofC, roofC, null, null, null, 0, 1, 0);
 }
+// The far proxies' material. By night their walls carry lit windows like the facades up close (as many on as the hour has,
+// a few cool with a screen), on a grid of 3.2 m bays and 3 m floors along each wall, so the town doesn't turn into blank
+// glowing boxes past LOD_BLD. Where a bay is under a couple of pixels the grid gives way to its average glow (no shimmer).
+const FAR_U = { uFarNight: { value: 0 }, uFarLit: { value: 0.32 } };
+function farMat() {
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 });
+  m.onBeforeCompile = s => {
+    s.uniforms.uFarNight = FAR_U.uFarNight; s.uniforms.uFarLit = FAR_U.uFarLit;
+    s.vertexShader = 'varying vec3 vFarW, vFarN;\n' + s.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+      vFarW = (modelMatrix * vec4(transformed, 1.0)).xyz; vFarN = normalize(mat3(modelMatrix) * objectNormal);`);
+    s.fragmentShader = 'uniform float uFarNight, uFarLit;\nvarying vec3 vFarW, vFarN;\n' + s.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      if (uFarNight > 0.01 && abs(vFarN.y) < 0.5) {
+        vec2 tw = normalize(vec2(-vFarN.z, vFarN.x) + 1e-5);
+        vec2 g = vec2(dot(vFarW.xz, tw) / 3.2, (vFarW.y - 0.4) / 3.0), cg = floor(g), fg = fract(g);
+        float win = step(0.28, fg.x) * step(fg.x, 0.72) * step(0.32, fg.y) * step(fg.y, 0.72);
+        float hw = fract(sin(dot(cg, vec2(12.9898, 78.233)) + dot(floor(vFarW.xz / 40.0), vec2(3.1, 7.7))) * 43758.5453);
+        vec2 fwg = fwidth(g); float blur = smoothstep(0.25, 0.7, max(fwg.x, fwg.y));
+        float e = mix(win * step(hw, uFarLit), 0.44 * 0.4 * uFarLit, blur);
+        vec3 wc = mix(vec3(1.0, 0.78, 0.52), vec3(0.78, 0.86, 1.0), step(0.88, fract(hw * 7.0)));
+        totalEmissiveRadiance += wc * e * uFarNight * 1.5;
+      }`);
+  };
+  m.customProgramCacheKey = () => 'farwin';
+  return m;
+}
 const CHUNK = 400;
 const chunks = new Map();
 // a chunk's four wall slots are views of one buffer when the wall array is loaded: each draws with its own layer (L), all
@@ -1516,6 +1559,13 @@ const polys = []; // {p, base, top, minx,maxx,minz,maxz, stamp}
 const treeC = [];
 let stampN = 1;
 const ckey = (gx, gz) => (gx + 4000) * 10000 + (gz + 4000);
+// every chimney top the builder raises, by 100 m cell, for their wood smoke (updateChimneys)
+const CHIMNEYS = new Map(), CH_CELL = 100;
+function chimneyAt(x, y, z) {
+  const k = ckey(Math.floor(x / CH_CELL), Math.floor(z / CH_CELL)); let a = CHIMNEYS.get(k); if (!a) CHIMNEYS.set(k, a = []);
+  for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - x) < 0.5 && Math.abs(a[i + 2] - z) < 0.5) return; // a chunk built again
+  const h = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453; a.push(x, y, z, h - Math.floor(h));
+}
 function gridAdd(minx, minz, maxx, maxz, kind, idx) {
   for (let gx = Math.floor(minx / CELL); gx <= Math.floor(maxx / CELL); gx++)
     for (let gz = Math.floor(minz / CELL); gz <= Math.floor(maxz / CELL); gz++) {
@@ -1539,6 +1589,7 @@ function collideCircle(pos, r, withTrees = true, y) { // y: the bottom of whatev
     const c = cgrid.get(ckey(gx, gz)); if (!c) continue;
     for (const bi of c.b) {
       const P = polys[bi]; if (P.stamp === st) continue; P.stamp = st; if (P.dead || (y !== undefined && y > P.top)) continue;
+      if (P.deck) { const yb = y !== undefined ? y : pos.y; if (!(yb >= P.base - 1.2 && yb <= P.top)) continue; } // (a bridge's barrier: only for what's up on its deck, not what passes under)
       if (pos.x + r < P.minx || pos.x - r > P.maxx || pos.z + r < P.minz || pos.z - r > P.maxz) continue;
       if (P.cut && P.cut.some(c => { const dx = pos.x - c.cx, dz = pos.z - c.cz; return Math.abs(dx * c.ux + dz * c.uz) < c.hu && Math.abs(dx * c.uz - dz * c.ux) < c.hv; })) continue; // inside an open shop: its own walls hold you (src/world/interiors.js)
       const p = P.p, n = p.length / 2;
@@ -2300,7 +2351,7 @@ function wallRoles(flat, front = -1) { // front: a wall already known to be the 
 }
 // buildings are registered once (collision, destruction record, colours) and drawn when their chunk is built; the core's
 // chunks are built near you and dropped far away (lazy), an outer tile's when the tile is (src/world/outer.js)
-function addBuilding(b, lazy, CX) { // CX: what's round it (contextIndex over the list it came in)
+function addBuilding(b, lazy, CX, bi) { // CX: what's round it (contextIndex over the list it came in); bi: its index in poway-data.js (the core's), for data/bclass.json
   const [h, kind, flat, rs, bcol, rcol] = b; const n = flat.length / 2; if (n < 3) return;
   const [mn, mx, cx, cz] = footprintHeights(flat); const base = mn - 0.6, top = mx + h;
   const big = kind === 2 || (kind === 1 && h > 8);
@@ -2317,18 +2368,25 @@ function addBuilding(b, lazy, CX) { // CX: what's round it (contextIndex over th
   const roofC = photo ? hex(0xffffff) : (rcol >= 0 ? hex(rcol) : (kind === 0 ? pick(reg ? REGION_ROOFS[reg] : roofK === 'C' ? ROOF_CLAY : ROOF_SHINGLE) : hex(0xb8b4ac)));
   // what it is, from its footprint, kind, height and zone (src/world/bldgen.js); its looks from a hash of where it stands,
   // so every player sees the same building (the old picks above still run: the stream of srand stays as it was)
-  const P = SURF ? planFor(flat, h, kind, cx, cz, CX, rcol, !!lazy) : null;
+  const P = SURF ? planFor(flat, h, kind, cx, cz, CX, rcol, !!lazy, bi) : null;
   if (P) {
     style = P.style; floors = P.floors; matIdx = P.wall;
-    if (bcol < 0) wallC = matIdx === 2 ? hex(0xffffff).multiplyScalar(0.85 + P.r1 * 0.15) : pickAt(matIdx === 3 ? WALL_BIG : P.walls ? LOOK_WALLS_C[P.walls] : WALL_HOUSE, P.r1);
+    if (bcol < 0 && P.wallHex >= 0) wallC = hex(P.wallHex).multiplyScalar(0.94 + P.r1 * 0.1);
+    else if (bcol < 0) wallC = matIdx === 2 ? hex(0xffffff).multiplyScalar(0.85 + P.r1 * 0.15) : pickAt(matIdx === 3 ? WALL_BIG : P.walls ? LOOK_WALLS_C[P.walls] : WALL_HOUSE, P.r1);
   }
   const poly = polys.length; addPoly(flat, base, top + 2);
   let area = 0; for (let i = 0, j = n - 1; i < n; j = i++) area += (flat[j * 2] + flat[i * 2]) * (flat[j * 2 + 1] - flat[i * 2 + 1]); area = Math.abs(area) / 2;
   const B = { ranges: [], flat, base, top, cx, cz, poly, col: wallC.getHex(), hp: Math.min(6000, Math.max(260, area * h * 0.45)), dead: false, b, big, wallC, matIdx, roofK, roofC, photo, style, floors, ground: mn, seed: srand(), plan: P };
   if (P) B.seed = P.seed;
   if (P && P.type === TYPE.bigbox && CX && CX.lot) B.lotWall = lotWall(flat, CX); // a store's doors face its parking, wherever the street is
+  if (P && P.type === TYPE.canopy) { // a roof on posts: you drive and walk under it, only its posts and the roof itself stop you
+    const gas = P.poi === 'fuel' || (P.cls === 'v' && area > 150 && h > 4.2), y1 = mx + (gas ? Math.max(5.2, Math.min(h, 6.2)) : Math.max(2.6, Math.min(h, 3.4)));
+    B.canopy = { gas, y1, y0: y1 - (gas ? 0.9 : 0.22), posts: canopyPosts(flat, gas) }; const PP = polys[poly]; PP.deck = true; PP.base = B.canopy.y0; PP.top = y1 + 0.3; B.top = y1;
+    const r = gas ? 0.3 : 0.08; for (const [x, z] of B.canopy.posts) addPoly([x - r, z - r, x + r, z - r, x + r, z + r, x - r, z + r], base, y1);
+  }
+  if (P && P.sign) (BIZ || (BIZ = createBizSigns(THREE, scene, { spotOf: signSpot }))).add(B); // its name over its door (src/world/bizsigns.js), drawn near
   B.hp0 = B.hp; B.i = BLD.length; BLD.push(B); bldOfPoly.set(poly, B);
-  farProxy(chunkAt(cx, cz).far, flat, mn - 0.3, top, wallC, photo ? pickAt(ROOF_SHINGLE, B.seed) : roofC);
+  if (!B.canopy) farProxy(chunkAt(cx, cz).far, flat, mn - 0.3, top, wallC, photo ? pickAt(ROOF_SHINGLE, B.seed) : roofC);
   if (SURF && style === STYLE.house && ROADS) { // the yard: driveway, walk, side walls, AC, bins, shrubs, a tree (src/world/yards.js)
     B.roles = wallRoles(flat);
     const Y = planYard(flat, B.roles, { onRoad: (x, z) => ROADS.onRoad(x, z, 0), inside: ROAD_FIT.inside }, mulberry(Math.floor(B.seed * 1e6) + 11));
@@ -2494,9 +2552,11 @@ function buildingGeom(B, ch) {
 // the plan for a footprint (src/world/bldgen.js): its shape, the map's kind and height, the zone, the neighbourhood's
 // look, the street it faces, what's round it and a mapped roof colour
 const LOOK_WALLS_C = Object.fromEntries(Object.entries(LOOK_WALLS).map(([k, a]) => [k, a.map(c => hex(c))]));
-function planFor(flat, h, kind, cx, cz, CX, rcol, core) {
+function planFor(flat, h, kind, cx, cz, CX, rcol, core, bi) {
   const S = shapeOf(flat), ne = nearestEdge(cx, cz, 80, STREET), retail = core && kind === 2; // the core's kind 2 is retail, the county's civic
-  return planBuilding(S, { h, kind: retail ? 1 : kind, retail, unsure: core && kind === 1, zone: zoneHere(cx, cz).kind, region: regionAt(cx, cz).id, x: cx, z: cz, ctx: CX ? CX.at(cx, cz, S, flat) : null, street: ne ? { t: edges[ne.e].t, d: ne.dist } : null, roofCol: rcol });
+  const BC = core && BCLS && bi >= 0 ? BCLS : null, lev = BC ? parseInt(BC.lev[bi] || '0', 36) || 0 : 0;
+  return planBuilding(S, { h, kind: retail ? 1 : kind, retail, unsure: core && kind === 1, zone: zoneHere(cx, cz).kind, region: regionAt(cx, cz).id, x: cx, z: cz, ctx: CX ? CX.at(cx, cz, S, flat) : null, street: ne ? { t: edges[ne.e].t, d: ne.dist } : null, roofCol: rcol,
+    cls: BC ? BC.cls[bi] : null, lev, roofTag: BC && BC.roof ? BC.roof[bi] : null });
 }
 const ROOF_GB = { clay: 'roofC', tile: 'roofT', shingle: 'roofS', metal: 'roofB', gravel: 'roofF', membrane: 'roofB' };
 const AWN_C = ['#2f5a3c', '#7a2a24', '#23384f', '#b49a6c', '#8a4a2a', '#3d3d3a', '#5a2f4a', '#c2ae84'].map(c => hex(c)); // canvas: forest, oxblood, navy, sand, rust, charcoal, plum, khaki
@@ -2506,12 +2566,13 @@ const isClay = c => c[0] > c[1] * 1.8 && c[0] > c[2] * 2.6; // saturated terraco
 function genBuilding(B, ch, F) {
   const P = B.plan, RF = P.roof, { flat, base, top, wallC, matIdx } = B, g = F.ground, n = flat.length / 2, rr = mulberry(Math.floor(P.seed * 7e5) + 3);
   const mx = B.gmx ?? (B.gmx = footprintHeights(flat)[1]), cell = Math.max(0.5, Math.sqrt(P.area) / 90);
+  if (P.type === TYPE.canopy && B.canopy) return canopyGeom(B, ch); // a roof on posts, no walls
   // the aerial photo has the last word on the roof where it shows one: a tile roof is pitched, its colour is the roof's
   const pc = roofPhotoColor(B); let form = RF.form, mat = RF.mat, pitch = RF.pitch, over = RF.over, gables = RF.gables;
   if (pc && isClay(pc) && form === 'flat' && (P.type === TYPE.house || (P.type === TYPE.shop && P.area < 1500))) { form = 'hip'; mat = 'clay'; pitch = 0.32; over = P.type === TYPE.house ? 0.4 : 0.7; gables = 'none'; }
   let wallTop = top, R = null, split = null;
   if (form !== 'flat') {
-    const T = P.type, wh = T === TYPE.garage ? 2.75 : T === TYPE.shed ? 2.3 : T === TYPE.hall ? Math.max(4.2, top - mx - 3) : T === TYPE.civic || T === TYPE.shop ? Math.max(3.6, Math.min(top - mx, 4.8)) : P.floors * (T === TYPE.house ? 2.85 : 2.9) + 0.2;
+    const T = P.type, wh = T === TYPE.garage ? 2.75 : T === TYPE.shed ? 2.3 : T === TYPE.hall || T === TYPE.church ? Math.max(4.2, top - mx - 3) : T === TYPE.barn ? Math.max(3.6, Math.min(top - mx - 2, 5.2)) : T === TYPE.civic || T === TYPE.shop ? Math.max(3.6, Math.min(top - mx, 4.8)) : P.floors * (T === TYPE.house ? 2.85 : 2.9) + 0.2;
     wallTop = Math.min(top, mx + wh);
     R = form === 'shed' ? shedRoof(flat, wallTop, { pitch, overhang: over, flip: P.r3 < 0.5, cell }) : pitchedRoof(flat, wallTop, { pitch, overhang: over, gables, cell });
     if (!R) { form = 'flat'; wallTop = top; }
@@ -2560,6 +2621,7 @@ function genBuilding(B, ch, F) {
     FAC = null;
     for (let ci = 0; ci < (P.chimneys ?? (P.chimney ? 1 : 0)); ci++) { const c = chimneyOf(fr, roles, g, wallTop, pitch, rr); if (c) { // a chase clad like the walls, its cap and the spark arrestor
       c.y1 = Math.max(wallTop + 1.1, roofTopNear(R, c.x, c.z, 3) + 0.7); /* up past the roof within 3 m of it (the code's 10 ft rule), no further */
+      chimneyAt(c.x, c.y1 + 0.45, c.z); /* where its smoke rises (updateChimneys) */
       if (arr) slot0.L = skinL; obox(ch.wall[0], c.x, c.z, c.tx, c.tz, c.hu, c.ho, c.y0, c.y1, wallCs); if (arr) slot0.L = matIdx === 0 ? skinL : keep[1];
       obox(ch.wall[3], c.x, c.z, c.tx, c.tz, c.hu + 0.07, c.ho + 0.07, c.y1, c.y1 + 0.09, hex(0x8a8580));
       obox(ch.wall[3], c.x, c.z, c.tx, c.tz, 0.2, 0.2, c.y1 + 0.09, c.y1 + 0.42, hex(0x2c2a28)); } }
@@ -2595,6 +2657,11 @@ function genBuilding(B, ch, F) {
     }
     if (P.units) { const unitC = hex(0xc9c8c3); FAC = [1, 100, STYLE.shed, 0]; for (const u of roofUnits(flat, top, P.area, mulberry(Math.floor(P.seed * 9e5)), P.units)) { box3(ch.wall[3], u.x, u.y, u.z, u.w, u.h, u.d, unitC); kit.push({ k: 'hvac', x: u.x, y: u.y, z: u.z, sx: u.w, sy: u.h, sz: u.d, c: 0xd4d3ce }); } FAC = null; }
   }
+  if (P.type === TYPE.deck) { // a parking structure: a concrete spandrel at every level, the dark open floor between
+    const BC = hex(0xbab7af), st = (top - g) / Math.max(1, P.floors); if (arr) slot.L = WA.id('concrete_smooth');
+    for (let k = 1; k <= P.floors; k++) { const y = g + k * st; for (const f of fr) if (f.len > 0.5) obox(ch.wall[matIdx], f.ax + f.tx * f.len / 2 + f.ox * 0.08, f.az + f.tz * f.len / 2 + f.oz * 0.08, f.tx, f.tz, f.len / 2 + 0.08, 0.1, y - 0.3, Math.min(y + 1.05, top + RF.parapet + 0.03), BC); }
+    if (arr) slot.L = skinL; }
+  if (P.tower) churchTower(ch, B, P, fr, roles0, g, wallTop, R, wallCs);
   if (FK) for (const bc of FK.balconies) { // balcony slabs (their rails are in the near kit)
     const f = bc.f, um = (bc.u0 + bc.u1) / 2, hd = bc.d / 2; if (arr) slot.L = WA.id('concrete_smooth');
     obox(ch.wall[matIdx], f.ax + f.tx * um + f.ox * hd, f.az + f.tz * um + f.oz * hd, f.tx, f.tz, (bc.u1 - bc.u0) / 2, hd, bc.y - 0.16, bc.y, hex(0xd9d6cf)); if (arr) slot.L = skinL; }
@@ -2613,6 +2680,51 @@ function genBuilding(B, ch, F) {
   if (B.yard) drawYard(ch, B);
   if (!B.kit && KIT_REACH) { B.kit = true; (BKIT || (BKIT = createBldKit(scene, { reach: () => KIT_REACH }))).add(B, kit); } // the small repeated things, instanced near the camera (src/world/bldkit.js)
 }
+// a canopy's posts (P.type canopy): along each edge, in from it, every 9 m (a gas station's) or 6 m (a carport's)
+function canopyPosts(flat, gas) { const out = [], inset = gas ? 1.4 : 0.35, step = gas ? 9 : 6;
+  for (const f of wallFrames(flat)) { if (f.len < 2 * inset + 0.5) continue; const n = Math.max(1, Math.ceil((f.len - 2 * inset) / step));
+    for (let k = 0; k < n; k++) { const u = inset + (f.len - 2 * inset) * k / n; out.push([f.ax + f.tx * u - f.ox * inset, f.az + f.tz * u - f.oz * inset]); } }
+  return out; }
+// a roof on posts and no walls: the roof, its soffit and fascia (a gas station's deep and white, a carport's thin), the posts
+function canopyGeom(B, ch) {
+  const C = B.canopy, flat = B.flat, n = flat.length / 2, col = B.wallC, soff = col.clone().multiplyScalar(0.8), gb = ch.wall[3];
+  const contour = []; for (let i = 0; i < n; i++) contour.push(new THREE.Vector2(flat[i * 2], flat[i * 2 + 1]));
+  let tris; try { tris = THREE.ShapeUtils.triangulateShape(contour, []); } catch (e) { tris = []; }
+  const rc = C.gas ? hex(0xd8d8d4) : hex(0x9aa1a6), sv = FAC; FAC = [1000, 1000, STYLE.shed, 0.5];
+  for (const t of tris) { const a = contour[t[0]], b = contour[t[1]], c = contour[t[2]];
+    tri(gb, [a.x, C.y1, a.y], [b.x, C.y1, b.y], [c.x, C.y1, c.y], rc, rc, rc, [500, 500], [501, 500], [501, 501], 0, 1, 0); // (painted metal: not the dark roofing)
+    tri(gb, [a.x, C.y0, a.y], [b.x, C.y0, b.y], [c.x, C.y0, c.y], soff, soff, soff, [500, 500], [501, 500], [501, 501], 0, -1, 0); }
+  FAC = sv;
+  for (const f of wallFrames(flat)) if (f.len > 0.3) obox(gb, f.ax + f.tx * f.len / 2 + f.ox * 0.03, f.az + f.tz * f.len / 2 + f.oz * 0.03, f.tx, f.tz, f.len / 2 + 0.03, 0.05, C.y0, C.y1 + 0.03, col);
+  const pc = C.gas ? hex(0xe6e4de) : hex(0x55595e), r = C.gas ? 0.3 : 0.07;
+  for (const [x, z] of C.posts) obox(gb, x, z, 1, 0, r, r, heightAt(x, z) - 0.25, C.y0, pc);
+}
+// a church's bell tower (P.tower): square, flush with the street front at one end of it, rising past the ridge, its
+// belfry dark, a cornice, a low pyramid in the roof's own tile and a cross
+function churchTower(ch, B, P, fr, roles, g, wallTop, R, wallC) {
+  let f = null; for (const q of fr) if (roles[q.i] === 1 && (!f || q.len > f.len)) f = q; if (!f) for (const q of fr) if (!f || q.len > f.len) f = q; if (!f || f.len < 7) return;
+  const T = Math.max(3.2, Math.min(5.5, Math.sqrt(P.area) * 0.17)), hT = T / 2, u = P.r3 < 0.5 ? hT + 0.2 : f.len - hT - 0.2;
+  const cx = f.ax + f.tx * u - f.ox * hT, cz = f.az + f.tz * u - f.oz * hT;
+  const ridge = R ? roofTopNear(R, cx, cz, 80) : wallTop, yT = Math.max(ridge + 5.5, g + 13), gb = ch.wall[B.matIdx];
+  obox(gb, cx, cz, f.tx, f.tz, hT, hT, g - 0.3, yT, wallC);
+  obox(gb, cx, cz, f.tx, f.tz, hT + 0.02, hT + 0.02, yT - 2.4, yT - 0.9, hex(0x2a2724));
+  obox(gb, cx, cz, f.tx, f.tz, hT + 0.22, hT + 0.22, yT - 0.05, yT + 0.3, wallC.clone().multiplyScalar(1.06));
+  const top = yT + 0.3, apex = top + T * 0.7, rg = ch[ROOF_GB[P.roof.mat]] || ch.roofS, rc = hex(0xffffff).multiplyScalar(0.82), ex = hT + 0.3, sl = Math.hypot(ex, apex - top);
+  const C4 = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => [cx + f.tx * a * ex + f.ox * b * ex, top, cz + f.tz * a * ex + f.oz * b * ex]), A = [cx, apex, cz];
+  for (let k = 0; k < 4; k++) { const p = C4[k], q = C4[(k + 1) % 4], mx = (p[0] + q[0]) / 2 - cx, mz = (p[2] + q[2]) / 2 - cz, ml = Math.hypot(mx, mz) || 1;
+    tri(rg, p, q, A, rc, rc, rc, [p[0], p[2]], [q[0], q[2]], [A[0], A[2]], mx / ml * (apex - top) / sl, ex / sl, mz / ml * (apex - top) / sl); }
+  const cc = hex(0xd9d6cf); obox(ch.wall[3], cx, cz, f.tx, f.tz, 0.07, 0.07, apex - 0.1, apex + 1.9, cc); obox(ch.wall[3], cx, cz, f.tx, f.tz, 0.5, 0.07, apex + 1.05, apex + 1.2, cc);
+}
+// where a business's sign goes (src/world/bizsigns.js): over the middle of its longest street front, high on a one-storey
+// wall (in the parapet on a flat roof), under the top storey's cornice on a taller one
+let BIZ = null;
+function signSpot(B) {
+  const P = B.plan, fr = wallFrames(B.flat), roles = wallRoles(B.flat); let f = null;
+  for (const q of fr) if (roles[q.i] === 1 && q.len >= 4 && (!f || q.len > f.len)) f = q; if (!f) return null;
+  const mx = B.gmx ?? (B.gmx = footprintHeights(B.flat)[1]), flat = P.roof.form === 'flat', H = B.top - mx;
+  const w = Math.min(f.len * 0.6, P.type === TYPE.office || P.type === TYPE.hotel ? 9 : 7, Math.max(2.4, f.len * 0.45)), h = w / 4;
+  const y = P.floors >= 2 ? B.top - (flat ? 0.2 : 1.1) - h / 2 : flat ? B.top + Math.min(0.4, P.roof.parapet * 0.5) - h / 2 : mx + Math.min(2.9 + h / 2, H * 0.62);
+  const u = f.len / 2; return { x: f.ax + f.tx * u, y, z: f.az + f.tz * u, nx: f.ox, nz: f.oz, w, h }; }
 let BKIT = null; const KIT_REACH = { potato: 0, low: 170, medium: 250, high: 330, ultra: 430 }[GFX.id] ?? 250;
 // a big box's front (P.box): a tower over each entrance the facade shader paints, a glass vestibule out under the canopy,
 // pilasters on the panel joints, an accent band under the parapet (two on a warehouse club), on its street walls
@@ -3015,7 +3127,7 @@ function busyAt(x, z) {
 }
 const REBUILD_S = 120; // a collapsed building stands back up two minutes later (online ruins expire on the same clock)
 function collapseBuilding(B, dirx, dirz, by, instant, lite) { // instant: already rubble when you arrived (online ruins); lite: no flying blocks (a nuke flattens dozens)
-  if (B.dead) return; B.dead = true; BLD_HURT.add(B); if (BKIT) BKIT.dirty(); polys[B.poly].dead = true; if (PLAZA) PLAZA.onCollapse(B); if (B.signs) for (const m of B.signs) m.visible = false;
+  if (B.dead) return; B.dead = true; BLD_HURT.add(B); if (BKIT) BKIT.dirty(); polys[B.poly].dead = true; if (PLAZA) PLAZA.onCollapse(B); if (B.signs) for (const m of B.signs) m.visible = false; if (BIZ) BIZ.drop(B);
   B.repairAt = simTime + REBUILD_S; B.fall = { dirx, dirz };
   if (online && by !== 'net') { sendEvent('col', { i: B.i, dx: dirx, dz: dirz }); setRuin(B.i, B.cx, B.cz); }
   const H = B.top - B.base, dur = 1.6 + Math.min(2.4, H * 0.12), anims = [];
@@ -3644,8 +3756,8 @@ async function plantNature() {
     const e = { p: q.flat(), x0, z0, x1, z1 }; for (let i = Math.floor(x0 / 32); i <= Math.floor(x1 / 32); i++) for (let j = Math.floor(z0 / 32); j <= Math.floor(z1 / 32); j++) { const k = i * 100003 + j; let a = paveG.get(k); if (!a) paveG.set(k, a = []); a.push(e); } } }
   const onPaving = (x, z) => { for (const e of paveG.get(Math.floor(x / 32) * 100003 + Math.floor(z / 32)) || []) if (x >= e.x0 && x <= e.x1 && z >= e.z0 && z <= e.z1 && pip(x, z, e.p)) return true; return false; };
   const yardBlocked = NATURE.yardBlocked = (x, z) => offLimits(x, z, -0.2) || (!!ROADS && ROADS.inFillet(x, z)) || inParkingLot(x, z) || inPoolAt(x, z, 0.4) || solidAt(x, z) || onPaving(x, z); // (NATURE.: for tools/worldcheck)
-  try { // the species the scans don't cover, grown in code and baked into impostors (src/nature/proctrees.js)
-    const grown = await growTrees(THREE, renderer, undefined, { skip: new Set(NATURE.lib.species.keys()) }); for (const [k, sp] of grown) NATURE.lib.species.set(k, sp); // the real models (palms, oaks, cypress) win
+  try { // the broadleaf trees, grown limb by limb with sprays of real leaves, and the species the scans don't cover, baked into impostors (src/nature/proctrees.js)
+    const grown = await growTrees(THREE, renderer, undefined, { skip: new Set(NATURE.lib.species.keys()), detail: { potato: 0.45, low: 0.6, medium: 0.8 }[GFX.id] || 1 }); for (const [k, sp] of grown) NATURE.lib.species.set(k, sp); // the scanned palms and cypress win
   } catch (e) { console.warn('[nature] grown trees', e); }
   try { // Poway's wild shrubs, grown in code: the sage scrub's and the chaparral's (src/nature/proctrees.js, planted by src/nature/wild.js)
     const grown = await growShrubs(THREE, renderer); for (const [k, sp] of grown) NATURE.lib.species.set(k, sp); nearShrubs(NATURE.lib);
@@ -3749,6 +3861,11 @@ async function plantNature() {
       if (rf() < 0.75) { const a = 2.4 + rf() * 1.8, b = (rf() - 0.5) * 2; put(rf() < 0.7 ? 'chapbig' : 'scruboak', x + nx * a + tx * b, z + nz * a + tz * b, 1.6 + rf() * 1.4, [0.85, 0.92, 0.75]); } // larger shrubs behind
       if (rf() < 0.18) { const a = 3.8 + rf() * 1.5; put('bottlebrush', x + nx * a, z + nz * a, 2.2 + rf() * 1.2, [0.95, 1, 0.9]); }
     }
+    // the trees the campus model drew as stacked boxes: grown trees in their places, a school's planting (shade oaks,
+    // jacarandas, peppers and the odd eucalyptus), each as tall as the model's
+    for (const [x, z, h, r] of (PHS.treeSpots ? PHS.treeSpots() : [])) { const sp = pickW(rf, [['oak', 5], ['jacaranda', 3], ['pepper', 2], ['olive', 2], ['eucalyptus', 1]]), L = lib.get(sp); if (!L) continue;
+      const vi = Math.floor(rf() * L.variants.length), GV = L.variants[vi], sc = Math.max(1.15 * h, 5) * (0.9 + rf() * 0.25) / Math.max(0.5, GV.height), t0 = TINT[sp] || [1, 1, 1];
+      if (V.add(sp, x, rootY(groundAt, x, z, sp, sc, GV) - 0.05, z, rf() * TAU, sc, vi, t0)) nf++; }
     if (nf) { NATURE.frontage = nf; await show(); }
   }
   { // granite stones along the trails: cobbles kicked to the edges, the odd one in the path
@@ -3773,7 +3890,7 @@ async function plantNature() {
       }
     };
     try {
-      NATURE.cover = await buildCoverMap(THREE, { bounds: D.bounds, drawAerial: drawPhoto, roads: ROADS && ROADS.roads ? ROADS.roads.filter(r => r && r[3]) : D.roads, /* (the drawn roads: the cul-de-sac bulbs too, or grass grew on them) */ buildings: D.buildings, houses: D.houses, pools: D.pools || [], areas: D.areas, exclude: [...(window.GTP_NATURE_EXCLUDE || []), ...PLANT_CLEAR] });
+      NATURE.cover = await buildCoverMap(THREE, { bounds: D.bounds, drawAerial: drawPhoto, roads: ROADS && ROADS.roads ? ROADS.roads.filter(r => r && r[3]) : D.roads, /* (the drawn roads: the cul-de-sac bulbs too, or grass grew on them) */ buildings: D.buildings, houses: D.houses, pools: D.pools || [], areas: D.areas, exclude: [...(window.GTP_NATURE_EXCLUDE || []), ...PLANT_CLEAR], streams: ((await STREAMS_P) || {}).lines });
       for (const [d, t] of byDistance()) { if (d > NEAR) break; await plantB(t); await show(); }
       // ice plant on the freeway banks and round the parking lots
       if (NATURE.lib.species.has('iceplant')) { const rr2 = mulberry(808), rg3 = mulberry(8091); let ni = 0; // (rg3: the gazania among it, apart so the ice plant stays where it was)
@@ -3807,9 +3924,9 @@ async function plantNature() {
     const gcNew = sceneSince(before); for (const m of gcNew) m.visible = false; await showCompiled(gcNew.map(m => (m.visible = true, m)));
     const C = NATURE.cover; setGroundLand(TX.ground, C.landTex, [C.x0, C.z0, C.sx, C.sz]); // lawns and dry gardens in the ground itself
     // wildlife round you (src/nature/fauna.js): hawks, ravens, rabbits, ground squirrels and their burrows, coyotes at night
-    const fauna = createFauna({ THREE, scene, groundAt, onRoad: (x, z) => !!ROADS && ROADS.onRoad(x, z, 1), focus: () => focusPos(), hour: () => hour,
+    const fauna = createFauna({ THREE, scene, groundAt, surfaceAt: heightAt, onRoad: (x, z) => !!ROADS && ROADS.onRoad(x, z, 1), focus: () => focusPos(), hour: () => hour, q: { potato: 0, low: 0.45, medium: 0.75, high: 1, ultra: 1.25 }[GFX.id] ?? 0.75,
       cover: (x, z) => { const c = C.at(x, z); return c ? [c[0] / 255, c[1] / 255, c[2] / 255, c[3] / 255] : null; }, built: (x, z) => Math.min(1, ctx.built(x, z) / 6) });
-    await warmLoose(fauna.warmSet()); NATURE.fauna = fauna; // the animals' shaders before the first one shows
+    await warmLoose(fauna.warmSet()); if (fauna.flocks) await warmLoose(fauna.flocks.meshes); NATURE.fauna = fauna; // the animals' shaders before the first one shows
   }
   // the rest of the map, outward from wherever you are now, while you play
   NATURE.streaming = (async () => {
@@ -4078,7 +4195,8 @@ function* paveRoadSteps(t, w, p, rd) {
   // (src/world/roadsurface.js planJunctions; the returns themselves: paveCorner); a cul-de-sac's bulb trims them too
   const J = ri >= 0 && RS.cuts ? RS.cuts[ri] : null, Lp = polyLen(p);
   const ends2 = (a0, a1) => [...(a0 ? [[-1, a0]] : []), ...(a1 ? [[Lp - a1, Lp + 1]] : [])];
-  const sideP = sg => piecesOf(p, [...(J ? J[sg > 0 ? '1' : '-1'] : []), ...ends2(c0, c1)]);
+  const DK = ri >= 0 && RS === ROADS && ROADS.spans && ROADS.spans[ri] ? ROADS.spans[ri].map(v => [v[0] - 1, v[1] + 1]) : []; // a bridge's deck: no walk, curb, strip or shoulder (src/world/bridges.js: its barriers)
+  const sideP = sg => piecesOf(p, [...(J ? J[sg > 0 ? '1' : '-1'] : []), ...ends2(c0, c1), ...DK]);
   if (t >= 1 && t <= 5 && curb) for (const sg of [1, -1]) {
     for (const q of sideP(sg)) {
       ribbon(ch.side, q, sw - 0.06, sg * (w / 2 + 0.03 + (sw - 0.06) / 2), 0.065, [0.86, 0.85, 0.81], 1); curbFace(ch.side, q, sg * (w / 2 + 0.02), sg);
@@ -4143,7 +4261,7 @@ function* meshChunkSteps(ch, grp, out) { // one mesh per step (the outer tiles s
   const lod = out.lod;
   // the buildings (walls, roofs, facades, awnings) are lod 3: past LOD_BLD the chunk's far proxies (lod 4) stand in
   const bld = m => { if (m) { m.userData.lod = 3; if (m.castShadow) m.layers.enable(FAR_LAYER); lod.push(m); grp.add(m); } }; // (and they shadow the far cascade: src/cascades.js)
-  if (ch.far) { const m = ch.far.mesh(M.far || (M.far = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 })), false, out.free); if (m) { m.userData.lod = 4; m.visible = false; lod.push(m); grp.add(m); } ch.far = null; }
+  if (ch.far) { const m = ch.far.mesh(M.far || (M.far = farMat()), false, out.free); if (m) { m.userData.lod = 4; m.visible = false; lod.push(m); grp.add(m); } ch.far = null; }
   if (ch.wall[0].b) { bld(ch.wall[0].b.mesh(M.wallArr, true, out.free)); yield; } // every wall material in one mesh (the wall array)
   else for (let i = 0; i < ch.wall.length; i++) { bld(ch.wall[i].mesh(M.walls[i], true, out.free)); yield; }
   ch.roofP.forEach((gb, i) => bld(gb.mesh(M.roofPhoto[i], true, out.free))); ch.roofP = null;
@@ -4275,7 +4393,8 @@ async function buildWorld() {
   const BCX = contextIndex(D.buildings.map(b => b[2]), D.areas, D.pois.map(p => [p[1], p[2], p[3], p[0]])); // what's round each one (src/world/bldgen.js)
   if (SURF && AER.ground) PADS = createPads(PHOTO_R); // hillside houses get graded pads as they register
   { const g = new Map(); for (const p of D.pools || []) { const k = Math.floor(p[0] / 64) * 4096 + Math.floor(p[1] / 64); let a = g.get(k); if (!a) g.set(k, a = []); a.push(p); } POOL_GRID = g; }
-  let tB = performance.now(); for (const b of D.buildings) { if (PHS.phsSkipFlat(b[2])) continue; addBuilding(b, true, BCX); ++count; if (performance.now() - tB > 40) { progress(`Raising buildings… ${count.toLocaleString()}`); await tick(); tB = performance.now(); } } // PHS; drawn chunk by chunk near you (lazyOf)
+  BCLS = await BCLASS_P; if (BCLS && BCLS.cls && BCLS.cls.length !== D.buildings.length) { console.warn('[bclass] for another poway-data.js: not used'); BCLS = null; }
+  let tB = performance.now(), bi = -1; for (const b of D.buildings) { bi++; if (PHS.phsSkipFlat(b[2])) continue; addBuilding(b, true, BCX, bi); ++count; if (performance.now() - tB > 40) { progress(`Raising buildings… ${count.toLocaleString()}`); await tick(); tB = performance.now(); } } // PHS; drawn chunk by chunk near you (lazyOf)
   progress('Filling in ' + D.houses.length.toLocaleString() + ' houses from the photo…'); await tick();
   count = 0;
   for (const hs of D.houses) { if (PHS.phsSkip(hs[0], hs[1])) continue; addHouse(hs[0], hs[1], hs[2], hs[3], hs[4], hs[5], hs[6]); if (++count % 3000 === 0) { progress(`Building houses… ${count.toLocaleString()}`); await tick(); } } // PHS
@@ -4377,7 +4496,9 @@ const lazyQueue = []; let lazyJob = null;
 function* buildLazy(L) {
   const lc = newChunk(L.ch.cx, L.ch.cz), due = lazyDue;
   CHUNK_SINK = lc;
-  L.phase = 'roads'; for (const [t, w, p0, rd] of L.roads) for (const _ of paveRoadSteps(t, w, densify(p0, 3), rd)) if (due()) { CHUNK_SINK = null; yield; CHUNK_SINK = lc; }
+  L.phase = 'roads'; for (const [t, w, p0, rd] of L.roads) { const dk = rd && rd.ri !== undefined && ROADS.spans && ROADS.spans[rd.ri] ? rd.ri : -1; PAVE_DECK = dk; // (set only while this road's own steps run)
+    for (const _ of paveRoadSteps(t, w, densify(p0, 3), rd)) if (due()) { CHUNK_SINK = null; PAVE_DECK = -1; yield; CHUNK_SINK = lc; PAVE_DECK = dk; }
+    PAVE_DECK = -1; }
   for (const c of L.corners) paveCorner(c); // the junctions' curb returns (src/world/roadsurface.js planJunctions)
   for (const m of L.medians) paveMedian(m);
   L.phase = 'buildings'; for (const B of L.blds) { if (B.dead || B.gone) { B.drawn = false; continue; } buildingGeom(B, lc); if (due()) { CHUNK_SINK = null; yield; CHUNK_SINK = lc; } }
@@ -4589,6 +4710,7 @@ function outerRoads(core) {
   o.onAsphalt = (x, z, m) => core.onAsphalt(x, z, m) || (OUTER.ready && OUTER.onAsphalt(x, z, m));
   o.surfaceAt = (x, z, ter) => { const h = core.surfaceAt(x, z, ter); return h !== null ? h : OUTER.ready ? OUTER.surfaceAt(x, z) : null; };
   o.carveAt = (x, z, d) => core.carveAt(x, z, d) || (OUTER.ready ? OUTER.carveAt(x, z, d) : 0);
+  o.deckAt = (x, z, ter, out, y, fx, fz) => core.deckAt(x, z, ter, out, y, fx, fz); o.deckOf = (ri, x, z, ter, out) => core.deckOf(ri, x, z, ter, out); // (bridges: the core's own caches)
   return o;
 }
 const OUTER = createOuter({ budget: bgBudget,
@@ -4811,7 +4933,7 @@ const CHUNK_STATS = { shown: 0, detail: 0 };
 
 // ============================================================ particles
 class Particles {
-  constructor(n, additive) {
+  constructor(n, additive, op = 1) {
     this.n = n; this.i = 0;
     this.pos = new Float32Array(n * 3); this.col = new Float32Array(n * 3); this.size = new Float32Array(n); this.alpha = new Float32Array(n);
     this.vel = new Float32Array(n * 3); this.life = new Float32Array(n); this.max = new Float32Array(n); this.grow = new Float32Array(n); this.grav = new Float32Array(n); this.floor = new Float32Array(n);
@@ -4819,11 +4941,11 @@ class Particles {
     g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(this.col, 3));
     g.setAttribute('size', new THREE.BufferAttribute(this.size, 1)); g.setAttribute('alpha', new THREE.BufferAttribute(this.alpha, 1));
     this.mat = new THREE.ShaderMaterial({
-      uniforms: { map: { value: softTex }, scale: { value: innerHeight / 2 } }, transparent: true, depthWrite: false,
+      uniforms: { map: { value: softTex }, scale: { value: innerHeight / 2 }, uOp: { value: op } }, transparent: true, depthWrite: false,
       blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending, vertexColors: true,
       vertexShader: `attribute float size; attribute float alpha; varying float vA; varying vec3 vC; uniform float scale;
         void main(){ vA=alpha; vC=color; vec4 mv=modelViewMatrix*vec4(position,1.); gl_PointSize=size*scale/-mv.z; gl_Position=projectionMatrix*mv; }`,
-      fragmentShader: `uniform sampler2D map; varying float vA; varying vec3 vC; void main(){ vec4 t=texture2D(map,gl_PointCoord); gl_FragColor=vec4(vC,t.a*vA); }`,
+      fragmentShader: `uniform sampler2D map; uniform float uOp; varying float vA; varying vec3 vC; void main(){ vec4 t=texture2D(map,gl_PointCoord); gl_FragColor=vec4(vC,t.a*vA*uOp); }`,
     });
     this.pts = new THREE.Points(g, this.mat); this.pts.frustumCulled = false; scene.add(this.pts);
   }
@@ -4846,6 +4968,29 @@ class Particles {
   }
 }
 const smoke = new Particles(700, false), fire = new Particles(500, true);
+// Wood smoke from chimneys (STYLE.md "Chimney smoke"). The builder keeps every chimney top here (chimneyAt); on a cool
+// evening some have a fire going (more in winter and in the rain, few on a Santa Ana, the fire weather) and a faint wisp
+// rises and leans with the wind: the sea breeze carries it inland (east), a Santa Ana out to sea.
+const chimSmoke = new Particles(560, false, 0.3); // (the chimneys: CHIMNEYS, by ckey)
+const FIRE_MONTH = [1, 0.85, 0.5, 0.2, 0.05, 0, 0, 0, 0.02, 0.15, 0.6, 1]; // January .. December
+function fireShare() { // the share of chimneys with a fire going now
+  const h = hour, t = h >= 17 && h < 23.5 ? 0.32 : h >= 6 && h < 9.5 ? 0.12 : h < 6 || h >= 23.5 ? 0.06 : 0.015;
+  return Math.min(0.6, FIRE_MONTH[clock.month - 1] * t * (1 + weather.rain * 0.6 + weather.cloud * 0.3) * (weather.key === 'santaana' ? 0.25 : 1));
+}
+const _chimC = new THREE.Color(), _chimD = new THREE.Color(0.8, 0.79, 0.77), _chimN = new THREE.Color(0.13, 0.13, 0.15);
+function updateChimneys(dt) {
+  const share = fireShare(); if (share < 0.004) return;
+  const c = camera.position, gx = Math.floor(c.x / CH_CELL), gz = Math.floor(c.z / CH_CELL), santa = weather.key === 'santaana';
+  const w = 0.35 + 1.5 * (NATURE.U ? NATURE.U.uWind.value : 0.3), wx = (santa ? -0.85 : 1) * w, wz = (santa ? -0.5 : 0.15) * w;
+  _chimC.copy(_chimD).lerp(_chimN, nightAmount); let n = 0;
+  for (let i = gx - 2; i <= gx + 2; i++) for (let j = gz - 2; j <= gz + 2; j++) {
+    const a = CHIMNEYS.get(ckey(i, j)); if (!a) continue;
+    for (let k = 0; k < a.length && n < 32; k += 4) {
+      if (a[k + 3] > share) continue; const dx = a[k] - c.x, dz = a[k + 2] - c.z; if (dx * dx + dz * dz > 200 * 200) continue; n++;
+      if (Math.random() < dt * 2.2) chimSmoke.emit(a[k] + rand(-0.12, 0.12), a[k + 1], a[k + 2] + rand(-0.12, 0.12), wx * rand(0.25, 0.4), rand(0.6, 1), wz * rand(0.25, 0.4) + rand(-0.08, 0.08), rand(0.45, 0.7), rand(6, 8.5), _chimC.r, _chimC.g, _chimC.b, rand(0.45, 0.65));
+    }
+  }
+}
 const NUKE_FX = createNukeFX(THREE, scene, { potato: 0.35, low: 0.55, medium: 0.8, high: 1, ultra: 1 }[GFX.id] || 0.8); // the nuke's flash, shockwave and mushroom cloud (src/fx/nuke.js)
 const FX = createFX({ THREE, scene, camera, heightAt: (x, z) => heightAt(x, z), smoke, fire, quality: { potato: 0.35, low: 0.6, medium: 1, high: 1.2, ultra: 1.5 }[GFX.id] || 1 }); // src/fx/fx.js
 const SKIDS = createSkids(THREE, scene, { max: GFX.id === 'potato' ? 800 : 3000 }); // tyre marks (src/fx/skids.js), laid by wheelFx
@@ -5552,7 +5697,8 @@ function addRamp(x, z, rot, o = {}) {
   r.remove = () => { const i = RAMPS.indexOf(r); if (i >= 0) RAMPS.splice(i, 1); scene.remove(m); g.dispose(); };
   return r;
 }
-function groundPose(v) {
+function groundPose(v) { const h = HINT_Y; if (v.pos.y === v.pos.y && HINT_FX === 0 && HINT_FZ === 0) HINT_Y = v.pos.y; try { return groundPose0(v); } finally { HINT_Y = h; } }
+function groundPose0(v) {
   const hf = gh(v.pos.x + v.fx * v.spec.L * 0.42, v.pos.z + v.fz * v.spec.L * 0.42), hb = gh(v.pos.x - v.fx * v.spec.L * 0.42, v.pos.z - v.fz * v.spec.L * 0.42);
   const sx = v.fz, sz = -v.fx; const hl = gh(v.pos.x + sx * v.spec.W * 0.5, v.pos.z + sz * v.spec.W * 0.5), hr = gh(v.pos.x - sx * v.spec.W * 0.5, v.pos.z - sz * v.spec.W * 0.5);
   const hc = gh(v.pos.x, v.pos.z);
@@ -5578,7 +5724,8 @@ function landClean(v, hs) {
   }
   v.rotY = back ? wrapA(dir + Math.PI) : dir; v.vel.set(Math.sin(dir) * hs, Math.cos(dir) * hs); v.steer = 0;
 }
-function settleRail(v, dt) { // traffic on rails: height and tilt follow the ground through the same soft suspension
+function settleRail(v, dt) { const h = HINT_Y; HINT_Y = v.pos.y; try { return settleRail0(v, dt); } finally { HINT_Y = h; } }
+function settleRail0(v, dt) { // traffic on rails: height and tilt follow the ground through the same soft suspension
   if (!(dt > 0) || v.air) { settleCar(v); return; }
   const cx = v.pos.x - camera.position.x, cz = v.pos.z - camera.position.z;
   if (cx * cx + cz * cz > 220 * 220 && ((v.poseN = (v.poseN || 0) + 1) & 3)) { v.pos.y = gh(v.pos.x, v.pos.z) + (v.poseDy || 0); return; } // far off: the full five-point pose every 4th frame, the height between
@@ -5587,7 +5734,10 @@ function settleRail(v, dt) { // traffic on rails: height and tilt follow the gro
   v.pos.y += (g.y - v.pos.y) * ky; if (v.pos.y < g.y - 0.03 || Math.abs(g.y - v.pos.y) > 1.5) v.pos.y = g.y;
   v.pitch += wrapA(g.p - v.pitch) * kr; v.roll += wrapA(g.r - v.roll) * kr;
 }
-function settleCar(v, dt) { // without dt: snap to the ground (spawns, rail traffic). With dt: full vertical physics
+function settleCar(v, dt) { // (the bridge hint: driving, its own height; snapped, the way it faces, as a car placed on a deck runs along it)
+  const h = HINT_Y, fx = HINT_FX, fz = HINT_FZ; if (dt > 0) HINT_Y = v.pos.y; else { HINT_Y = NaN; HINT_FX = v.fx || 0; HINT_FZ = v.fz || 0; }
+  try { return settleCar0(v, dt); } finally { HINT_Y = h; HINT_FX = fx; HINT_FZ = fz; } }
+function settleCar0(v, dt) { // without dt: snap to the ground (spawns, rail traffic). With dt: full vertical physics
   const g = groundPose(v);
   if (!(dt > 0)) { v.air = false; v.vy = 0; v.pitchV = v.rollV = 0; v.pos.y = g.y; v.pitch = g.p; v.roll = wrapA(g.r + (v.flipped ? Math.PI : 0)); return; }
   const hc = v.spec.H / 2;
@@ -6485,6 +6635,13 @@ const C = {
   grayTop: hex('#6d7680'), grayHor: hex('#a9b0b6'), hazeHor: hex('#d9b98a'),
 };
 const _warmFill = hex('#f4e6d2'), _wsc = new THREE.Color();
+// How many windows are lit at an hour of the night (x homes, y shops): most in the evening, people going to bed from ten,
+// a few night owls and bathrooms at three, the early risers from five. Shops close from nine; a quarter keep a light on.
+const LIT_H = [[0, 0.28, 0.25], [2, 0.1, 0.22], [4, 0.07, 0.22], [5.5, 0.18, 0.3], [7, 0.3, 0.7], [17, 0.3, 0.85], [19, 0.58, 0.85], [21, 0.6, 0.8], [22.5, 0.46, 0.4], [24, 0.28, 0.25]], _lit = new THREE.Vector2();
+function litShare(h, out) {
+  for (let i = 1; i < LIT_H.length; i++) if (h <= LIT_H[i][0]) { const a = LIT_H[i - 1], b = LIT_H[i], t = (h - a[0]) / (b[0] - a[0]); return out.set(a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t); }
+  return out.set(LIT_H[0][1], LIT_H[0][2]);
+}
 const sunDir = new THREE.Vector3(), _nightDir = new THREE.Vector3(), _moonCol = hex('#a9bde8'), _nightSky = hex('#6f86bf'), _nightGround = hex('#4a3b2c');
 let nightAmount = 0;
 // Medium and up: the sky light (src/skyenv.js) and the haze and air in front of everything (src/atmos.js). The sky
@@ -6566,12 +6723,12 @@ function updateWeather(dt) {
   // by night the key light is the moon when it's up (stronger the fuller it is), else soft light from high overhead;
   // it fades out for a moment as the sun hands over so the shadows don't jump
   const ld = sy > -0.03 ? sunDir : _nightDir.set(0.2, 1, 0.35).normalize().lerp(moon.dir, moonUp).normalize();
-  const nightKey = 0.22 + 0.55 * moon.lit * moonUp;
+  const nightKey = 0.12 + 0.4 * moon.lit * moonUp;
   sun.intensity = (day * 2.8 + (1 - day) * nightKey) * (1 - weather.cloud * 0.72) * smooth(0, 0.05, Math.abs(sy + 0.03)) + flash * 2;
   sun.color.setRGB(1, 0.92 - dusk * 0.32, 0.82 - dusk * 0.55).lerp(_moonCol, night); // amber, low and long at golden hour; blue-white moonlight
-  // fill: the sky by day; at night a moonlit blue from above and the town's warm light bouncing up from below, enough
-  // to read the street, cars and people without making it look like day
-  hemi.intensity = (0.55 + day * 0.65) * (1 - weather.cloud * 0.15) + night * (0.5 + 0.25 * moon.lit * moonUp + 0.15 * weather.cloud) + flash * 3;
+  // fill: the sky by day; at night a faint moonlit blue from above and the town's warm light bouncing up from below,
+  // about a third of the day's, so the lamps, lit windows and headlights carry the street (it used to be the day's)
+  hemi.intensity = (0.12 + day * 1.08) * (1 - weather.cloud * 0.15) + night * (0.2 + 0.2 * moon.lit * moonUp + 0.1 * weather.cloud) + flash * 3;
   hemi.color.copy(hor).lerp(_warmFill, 0.55).lerp(_nightSky, night); hemi.groundColor.setRGB(0.45 * (0.2 + day), 0.4 * (0.2 + day), 0.3 * (0.2 + day)).lerp(_nightGround, night); // the sky, softened by light bounced off warm ground and walls
   const f = focusPos();
   sun.position.set(f.x + ld.x * 300, f.y + ld.y * 300 + 20, f.z + ld.z * 300); sun.target.position.set(f.x, f.y, f.z);
@@ -6585,12 +6742,14 @@ function updateWeather(dt) {
     POST.U.uCloudSh.value.set(ld.x, ld.y, ld.z, sy > 0.04 ? day * (1 - weather.cloud * 0.8) * clamp((ld.y - 0.04) * 6, 0, 1) : 0); POST.U.uCloudT.value = simTime; POST.U.uCloudCov.value = lerp(0.78, 0.18, cov);
   }
   if (CASC) CASC.update(camera, ld);
+  if (CREEKS) CREEKS.update(dt, camera, clock.month);
   if (WATER) WATER.update(dt, camera, { sunDir: ld, sunCol: _wsc.copy(sun.color).multiplyScalar(sun.intensity), night: nightAmount, day, wind: 0.7 + weather.rain * 0.5 + weather.storm * 0.9 + weather.cloud * 0.2 });
   if (WATER) { const O = WATER.ocean, R = SHORE_U.gShoreR.value; SHORE_U.gShore.value = O.U.uField.value; R[0] = O.U.uFC.value.x; R[1] = O.U.uFC.value.y; R[2] = O.U.uFS.value; R[3] = O.active ? 1 : 0; SHORE_U.gSea.value = O.U.uSea.value; } // the beaches' sand in the ground (src/nature/ground.js)
   renderer.toneMappingExposure = 0.95 + night * 0.6; // the eye adapts to the dark
   if (SKYENV || ATM) updateAtmos(dt, day, night, hor, top, ld);
   const lights = smooth(0.15, 0.6, night + weather.cloud * 0.25 * (weather.rain + weather.fog)); nightAmount = lights;
   const real = POST.level === 3; // realistic look: warm lit windows that bloom, not white squares
+  FAR_U.uFarNight.value = lights; litShare(hour, _lit); FAR_U.uFarLit.value = _lit.x; if (SURF) SURF.U.uLit.value.copy(_lit); /* lit windows: the far proxies' (farMat) and the facades' */
   if (SURF) { SURF.U.uNight.value = lights; SURF.U.uDayLum.value = hemi.intensity * 0.55 + sun.intensity * 0.22; } // rooms behind the glass: lit by the day, or their lamps
   else for (const m of M.walls) { m.emissiveIntensity = lights * (real ? 0.6 : 0.9); m.emissive.setHex(real ? 0xffc896 : 0xffffff); }
   M.lampHead.color.setRGB(0.45 + lights * 0.55, 0.45 + lights * 0.45, 0.45 + lights * 0.2);
@@ -7197,7 +7356,7 @@ function toggleCar() {
   bus.emit('car:enter', { vehicle: v, stolen });
 }
 function honk() {
-  const v = player.inCar; sfx.horn(1);
+  const v = player.inCar; sfx.horn(1); if (NATURE.fauna) NATURE.fauna.startle(v.pos.x, v.pos.z, 30);
   for (const p of peds) {
     if (p.state !== 'walk' && p.state !== 'idle') continue;
     const d = hyp(p.pos.x - v.pos.x, p.pos.z - v.pos.z);
@@ -7443,7 +7602,7 @@ function playerShoot() {
   }
   GFXG.muzzle(muzzle, _sd, G ? G.flash : 0.5, quiet); if (G && G.casing) { if (G.cycle) GUN.brass = G.cycle; else throwBrass(w, G); }
   if (S2) S2.gun(w.id, 1, 0, quiet); else sfx.gun(w.id === 'sniper' || w.id === 'shotgun' ? 1.4 : w.id === 'minigun' || w.id === 'smg' ? 0.6 : 1);
-  if (!quiet || peds.some(p => p.state !== 'dead' && hyp(p.pos.x - player.pos.x, p.pos.z - player.pos.z) < 9)) crime('gunfire', player.pos.x, player.pos.z, 1); // suppressed, only someone close by hears it
+  if (!quiet || peds.some(p => p.state !== 'dead' && hyp(p.pos.x - player.pos.x, p.pos.z - player.pos.z) < 9)) { crime('gunfire', player.pos.x, player.pos.z, 1); if (NATURE.fauna) NATURE.fauna.startle(player.pos.x, player.pos.z, quiet ? 25 : 90); } /* the birds go up */ // suppressed, only someone close by hears it
 }
 // once a frame: the reload, the kick, the spread closing up, the action and the barrels
 function updateGun(dt) {
@@ -7528,6 +7687,7 @@ function updateProjectiles(dt) {
 const strikes = [];
 // ---- the blast: throws cars and people, wrecks what's close, scorches the ground
 function explosionAt(x, y, z, R, by) {
+  if (NATURE.fauna) NATURE.fauna.startle(x, z, 160);
   if (by === 'player' && WEAPONS[player.weapon] && WEAPONS[player.weapon].proj) R *= 1 + 0.1 * upLv(WEAPONS[player.weapon], 'dmg'); // bigger charges
   const f = focusPos();
   if (S2) S2.boom(R, 1, Math.hypot(x - f.x, z - f.z)); else sfx.boom(volAt(x, z, 260)); duckMusic(0.55 * volAt(x, z, 260) * Math.min(1, R / 8)); shake = Math.max(shake, clamp(1.3 - Math.hypot(x - f.x, z - f.z) / 80, 0, 1.2)); flash = Math.max(flash, 0.8);
@@ -8077,13 +8237,14 @@ function openGarage(G) {
 }
 function closeGarage() { garageOpen = false; travelOpen = false; const el = $('garage'); if (el) el.hidden = true; camera.clearViewOffset(); camera.updateProjectionMatrix(); if (running) showHud(true); const v = player.inCar, e = v && v.ownedId && ownedEntry(v.ownedId); if (e) applyMods(v, e); lockPointer(); }
 // ---- the showroom: while the garage is open the camera circles your car, which sits in the free part of the screen
-const SHOW = { yaw: null, dist: 1, drag: null, last: 0 };
+const SHOW = { yaw: null, dist: 1, drag: null, last: 0 }; const _dofV = new THREE.Vector3();
 function showroom(dt, v = player.inCar, room = (GARAGE_AT && GARAGE_AT.room) || 99, menu = 'garage') { // v: { pos, spec: { L, H }, rotY }: your car, or a dealer's preview
   if (!v) return;
   if (SHOW.yaw === null) SHOW.yaw = v.rotY + 2.3; // a three-quarter front view to start
   if (!SHOW.drag && performance.now() - SHOW.last > 2500) SHOW.yaw += dt * 0.22; // a slow turntable when you're not turning it
   const d = Math.min(room, Math.max(5.5, v.spec.L * 1.45) * SHOW.dist), cx = v.pos.x, cy = v.pos.y + v.spec.H * 0.45, cz = v.pos.z; // inside the shop's walls
   camera.position.set(cx + Math.sin(SHOW.yaw) * d, cy + 0.9 + d * 0.16, cz + Math.cos(SHOW.yaw) * d); camera.lookAt(cx, cy, cz);
+  if (POST.R) { POST.R.dof.focus = d * 0.55; POST.R.dof.k = 2.2; POST.R.dof.floor = 0; } // the car sharp, the lot behind it soft, like a car ad
   const panel = $(menu) && $(menu).firstElementChild, pw = panel ? panel.offsetWidth : 0, W = innerWidth, H = innerHeight;
   if (pw && pw < W * 0.8) camera.setViewOffset(W, H, pw / 2, 0, W, H); else camera.clearViewOffset(); // car centred in the space left of the panel
   camera.updateProjectionMatrix(); if (typeof sky !== 'undefined') sky.position.copy(camera.position);
@@ -8207,7 +8368,7 @@ function boundsClamp(p) { // the edge of the world: the core, or the outer world
 }
 let greetCd = 0;
 // the ground the player stands on at (x, z): a shop's level floor, the terrain, or what the builder made
-function playerGround(x, z) { const f = INTERIORS ? INTERIORS.floorAt(x, z) : null; return Math.max(f ?? heightAt(x, z), typeof BUILDER !== 'undefined' && BUILDER ? BUILDER.surfaceAt(x, z, player.pos.y) : -1e9); }
+function playerGround(x, z) { const f = INTERIORS ? INTERIORS.floorAt(x, z) : null, h0 = HINT_Y; HINT_Y = player.pos.y; const hg = f ?? heightAt(x, z); HINT_Y = h0; return Math.max(hg, typeof BUILDER !== 'undefined' && BUILDER ? BUILDER.surfaceAt(x, z, player.pos.y) : -1e9); }
 // what's in front, within reach, to vault or climb (src/moves.js): a wall, a fence, a bench (the collision footprints),
 // or a step in the ground itself (a terrace's retaining wall); null if nothing
 function obstacleAhead(x, z, fx, fz, feet) {
@@ -9082,7 +9243,7 @@ function copShot(x, y, z, acc, dmg) {
   const d = hyp(P.x - x, P.z - z);
   const moving = player.inCar ? player.inCar.vel.length() > 8 : player.speed > 4;
   const chance = acc <= 0 ? 0 : clamp(acc - d * 0.008 - (moving ? 0.15 : 0), 0.05, 0.85); // acc 0 = deliberate miss
-  if (S2) S2.gun('npc', 0.9, d); else sfx.gun(volAt(x, z, 120) * 0.8);
+  if (NATURE.fauna) NATURE.fauna.startle(x, z, 70); if (S2) S2.gun('npc', 0.9, d); else sfx.gun(volAt(x, z, 120) * 0.8);
   const hit = Math.random() < chance;
   if (hit) { tracer(x, y, z, P.x, tgtY, P.z, 'pistol', true); if (player.inCar) { _tb.set(P.x - _td.x * 1.1, tgtY, P.z - _td.z * 1.1); GFXG.impact(_tb, new THREE.Vector3(-_td.x, 0, -_td.z), 'metal', _td); if (S2) S2.clip('metal', 0.6); } else if (S2) S2.clip('flesh', 0.7); hurtPlayer(dmg, 'gun'); if (!player.inCar) blood(P.x, tgtY, P.z, 6); }
   else tracer(x, y, z, P.x + rand(-2, 2), tgtY + rand(-1, 1), P.z + rand(-2, 2));
@@ -9237,7 +9398,7 @@ function updatePeds(dt) {
     if (p.state !== 'dead' && p.state !== 'down' && p.state !== 'fly') { if (p.downClip && p.prevState === 'down') playOnce(p.rig, 'getup', { speed: 1.3 }); p.downClip = null; p.rig.body.rotation.set(0, 0, 0); p.rig.body.position.y = 0; p.posed = false; }
     else if ((p.state === 'dead' || p.state === 'down') && !p.downClip) { const sd = p.seed; p.rig.body.rotation.set(sd < 0.5 ? -Math.PI / 2 : Math.PI / 2, 0, (sd - 0.5) * 1.1); p.rig.body.position.y = 0.17; } // face down or face up, a little onto one side
     p.prevState = p.state;
-    p.pos.y = heightAt(p.pos.x, p.pos.z) + (p.state === 'fly' ? p.air : 0);
+    HINT_Y = p.pos.y; p.pos.y = heightAt(p.pos.x, p.pos.z) + (p.state === 'fly' ? p.air : 0); HINT_Y = NaN; // (on a bridge or under it)
     p.rig.g.position.copy(p.pos); p.rig.g.rotation.y = p.rotY;
     if (!p.remote) { _fs.center.set(p.pos.x, p.pos.y + 1, p.pos.z); p.rig.g.visible = dP < GFX.pedDraw && _frus.intersectsSphere(_fs); } // entity culling
     { const sh = dP < PED_SHADOW_M * GFX.lod, R = p.rig; if (R._sh !== sh) { R._sh = sh; if (!R._ms) { R._ms = []; R.g.traverse(o => { if (o.isMesh) { o.userData.cast0 = o.castShadow; R._ms.push(o); } }); } for (const o of R._ms) o.castShadow = sh && o.userData.cast0; } } // a person's shadow only near you (a skinned body per shadow draw)
@@ -9573,6 +9734,7 @@ function updateCamera(dt) {
   if (player.dead) { cam.yaw += dt * 0.3; }
   camera.position.lerp(camPos, 1 - Math.exp(-dt * (inCar ? 10 : 18)));
   camera.lookAt(tx, ty + (aiming ? 0.1 : 0.2), tz);
+  if (POST.R) { POST.R.dof.focus = camera.position.distanceTo(_dofV.set(tx, ty, tz)); POST.R.dof.k = 1; POST.R.dof.floor = 70; } // depth of field: sharp out to what you look at, far off a little soft
   if (shake > 0) { camera.position.x += rand(-1, 1) * shake * 0.4; camera.position.y += rand(-1, 1) * shake * 0.3; shake = Math.max(0, shake - dt * 2); }
   sky.position.copy(camera.position);
   if (inCar && nightAmount > 0.3) { headlight.intensity = 400; headlight.position.set(inCar.pos.x + inCar.fx * 2.4, inCar.pos.y + 1.0, inCar.pos.z + inCar.fz * 2.4); headlight.target.position.set(inCar.pos.x + inCar.fx * 25, inCar.pos.y, inCar.pos.z + inCar.fz * 25); }
@@ -10039,7 +10201,7 @@ function tick(rdt) {
   if (!worldReady) return;
   PROF.mark('pre'); if (NATURE.veg) NATURE.veg.update(rdt, camera, sun, SKYENV ? vegHemi : hemi); PROF.mark('veg');
   WATER_T.value += rdt; updateBoats(rdt);
-  if (NATURE.gc) { const v = player.inCar; NATURE.gc.update(camera, v ? [[v.pos.x, v.pos.z, v.spec.L / 2 + 0.6]] : [[player.pos.x, player.pos.z, 0.9]]); }
+  if (NATURE.gc) { const v = player.inCar; if (NATURE.gc.month !== clock.month) NATURE.gc.season(NATURE.gc.month = clock.month); NATURE.gc.update(camera, v ? [[v.pos.x, v.pos.z, v.spec.L / 2 + 0.6]] : [[player.pos.x, player.pos.z, 0.9]]); }
   PROF.mark('grass'); if (NATURE.fauna) NATURE.fauna.update(rdt);
   { // dust motes in the sun (src/fx/dust.js): by day, dry weather; thicker out in the dirt and brush than over lawns and asphalt
     DUST = DUST || createDust(THREE, scene);
@@ -10052,7 +10214,7 @@ function tick(rdt) {
     orbit += rdt * 0.05; simTime += rdt;
     const cx = spawnPt.x, cz = spawnPt.z, cy = heightAt(cx, cz);
     camera.position.set(cx + Math.cos(orbit) * 160, cy + 70, cz + Math.sin(orbit) * 160); camera.lookAt(cx, cy, cz); sky.position.copy(camera.position);
-    updateWeather(rdt * 0.3); updatePopulation(rdt); trafficPre(rdt); updateVehicles(rdt); updatePeds(rdt); smoke.update(rdt); fire.update(rdt);
+    updateWeather(rdt * 0.3); updatePopulation(rdt); trafficPre(rdt); updateVehicles(rdt); updatePeds(rdt); smoke.update(rdt); fire.update(rdt); chimSmoke.update(rdt);
     sigT -= rdt; if (sigT <= 0) { sigT = 0.1; updateSignals(); }
     visT -= rdt; if (visT <= 0) { visT = 1; updateChunkVisibility(cx, cz); }
     // where a solo and an online game start, built a little each frame while you're on the menu, so going in is
@@ -10089,11 +10251,11 @@ function tick(rdt) {
   if (CLUB) CLUB.update(dt, focusPos(), nightAmount);
   if (PARK && !WORLD.following) PARK.update(dt, focusPos());
   PROF.mark('plaza+park'); sigT -= rdt; if (sigT <= 0) { sigT = 0.1; updateSignals(); }
-  smoke.update(dt); fire.update(dt); NUKE_FX.update(rdt, skyU.horizon.value);
+  smoke.update(dt); fire.update(dt); updateChimneys(dt); chimSmoke.update(dt); NUKE_FX.update(rdt, skyU.horizon.value);
   PROF.mark('fx'); updateHold(rdt); updateCamera(rdt); updateBubbles(rdt); updateHud(rdt); PROF.mark('hud'); drawMinimap(); PROF.mark('minimap'); updateBeacons(rdt);
   if (MYCAR.v && (MYCAR.v.removed || MYCAR.v.dead || player.inCar === MYCAR.v)) MYCAR.v = null; // back in it (or it's gone): no more marker
   CARMARK.update(camera, MYCAR.v && running && !paused && $('menu').hidden && !worldHold ? MYCAR.v : null, player.pos);
-  const f = focusPos(); visT -= rdt; if (visT <= 0) { visT = 0.5; updateChunkVisibility(f.x, f.z); } if (BKIT) BKIT.update(camera.position.x, camera.position.z, rdt); PROF.mark('chunkVis');
+  const f = focusPos(); visT -= rdt; if (visT <= 0) { visT = 0.5; updateChunkVisibility(f.x, f.z); } if (BKIT) BKIT.update(camera.position.x, camera.position.z, rdt); if (BIZ) BIZ.update(camera.position.x, camera.position.z, rdt); PROF.mark('chunkVis');
   if (bigTimer > 0) { bigTimer -= rdt; if (bigTimer <= 0) $('big').hidden = true; }
   updateSand(rdt); if (POWER) POWER.update(camera, renderer, nightAmount); if (HARBOR) HARBOR.update(camera, nightAmount); if (TRAILERS) TRAILERS.update(camera); PROF.mark('power+harbor');
   NIGHTL.update(camera, nightAmount, lampsNear, rdt); if (FLAGS) FLAGS.update(rdt, camera.position); if (AIRT) AIRT.update(dt, nightAmount, focusPos()); // street lamps' light, aircraft
@@ -10122,8 +10284,15 @@ let ROOF_TEX_P = null; // the roof photos' download, started with the others (lo
   buildHeightGrid();
   progress('Grading the roads…'); await new Promise(r => setTimeout(r, 0));
   ROAD_ENDS = findRoadEnds(D.roads, D.buildings, D.bounds); for (const e of ROAD_ENDS) (D.roads[e.ri].ends || (D.roads[e.ri].ends = []))[e.end] = e; // cul-de-sacs and barricades (src/world/roadends.js)
-  { const core = new RoadSurface([...D.roads, ...bulbRoads(ROAD_ENDS, D.roads)], D.buildings); // the bulbs are road to drive, grade and keep clear
-    console.info('[roads] junction corners', core.planJunctions()); ROADS = outerRoads(core); D.roads.forEach((r, i) => { r.ri = i; }); } // corners and walk cuts: src/world/roadsurface.js
+  { const core = new RoadSurface([...D.roads, ...bulbRoads(ROAD_ENDS, D.roads)], D.buildings, { levels: ((await LEVELS_P) || {}).roads }); // the bulbs are road to drive, grade and keep clear; levels: the bridges
+    console.info('[roads] junction corners', core.planJunctions()); ROADS = outerRoads(core); D.roads.forEach((r, i) => { r.ri = i; }); // corners and walk cuts: src/world/roadsurface.js
+    try { BRIDGES = buildBridges(THREE, scene, core, { terrainAt, groundAt: (x, z) => heightAt(x, z) }); console.info('[roads] bridges', BRIDGES.count, core.liftStats);
+      for (const rl of BRIDGES.rails) for (let a = 0; a < rl.h.length - 1; a += 6) { // each barrier, in pieces: a wall from the deck up, only for what's up on the deck (collideCircle)
+        const b = Math.min(rl.h.length - 1, a + 6), P = rl.pts, side = [], back = []; let lo = 1e9, hi = -1e9;
+        for (let k = a; k <= b; k++) { const k0 = Math.max(0, k - 1), k1 = Math.min(rl.h.length - 1, k + 1), tx = P[k1 * 2] - P[k0 * 2], tz = P[k1 * 2 + 1] - P[k0 * 2 + 1], L = Math.hypot(tx, tz) || 1, nx = -tz / L * rl.w / 2, nz = tx / L * rl.w / 2;
+          side.push(P[k * 2] + nx, P[k * 2 + 1] + nz); back.unshift(P[k * 2] - nx, P[k * 2 + 1] - nz); lo = Math.min(lo, rl.h[k]); hi = Math.max(hi, rl.h[k]); }
+        addPoly(side.concat(back), lo, hi + 0.9); polys[polys.length - 1].deck = true; }
+    } catch (e) { console.error('[bridges]', e); } }
   computeWalks();
   if (await OUTER.init()) addOuterLandmarks(); // the outer world's tile index (assets/world), when there is one
   progress('Loading textures and models…');
@@ -10242,7 +10411,7 @@ async function loadLater() {
     const air = createAirTraffic(THREE, scene, AIR, { heightAt, gfx: GFX.id, onFlyby: (fl, d) => sfx.whoosh(clamp(1.2 - d / 500, 0.2, 1)) });
     await showCompiled(sceneSince(before)); await warmLoose(air.warmSet()); ctx.AIRT = AIRT = air; // the parked ones, then the first flight's models and lights
   });
-  await step('plants', async () => { NATURE.lib = await loadVegetation(THREE, gltfLoader, renderer, undefined, { maxTex: { potato: 1024, low: 1536, medium: 2048 }[GFX.id] || 0 }); nearShrubs(NATURE.lib); await plantNature(); OUTER.plantAll(); });
+  await step('plants', async () => { NATURE.lib = await loadVegetation(THREE, gltfLoader, renderer, undefined, { maxTex: { potato: 1024, low: 1536, medium: 2048 }[GFX.id] || 0, drop: GROWN }); /* the broadleaf trees are grown limb by limb instead (src/nature/proctrees.js) */ nearShrubs(NATURE.lib); await plantNature(); OUTER.plantAll(); });
   await step('power lines', loadPower);
   await step('harbor', loadHarbor);
   console.info('[later] everything in after', ((performance.now() - t0) / 1000).toFixed(1) + 's'); performance.mark('pao:later'); LATER_DONE = true;
@@ -10391,8 +10560,9 @@ $('newgame').addEventListener('click', () => {
 requestAnimationFrame(frame);
 // for the ground and collision audit (tools/audit/ground-audit.js): kept off the window.__gtp line so it doesn't conflict
 window.__gtpAudit = { M, SURF: () => SURF, TERR, get PADS() { return PADS; }, inParkingLot, collideCircle, meshAt, pedArea, feetAt, edges, walkable, pip, polys, cgrid, ckey, CELL, D, CHUNK, updateChunkVisibility, onSand,
+  chimneys: () => ({ cells: CHIMNEYS.size, n: [...CHIMNEYS.values()].reduce((t, v) => t + v.length / 4, 0), share: fireShare(), month: clock.month, live: chimSmoke.life.filter(l => l > 0).length }),
   GFX: () => GFX, PLANT_CLEAR, GARDEN, mapAreas, standAt, builtAt, natAt, inBuilding: (x, z) => ROAD_FIT.inside(x, z) }; // (and for tools/worldcheck/check.js: the preset, the places kept clear of plants, the map's areas, the ground functions)
-window.__gtp = { PRESS, get lazyLeft() { return lazyQueue.length + (lazyJob ? 1 : 0); }, gun: { GUN, reload: () => reloadGun(), press: (fire, aim) => { mouseDown = !!fire; rightDown = !!aim; }, get shots() { return player.shots | 0; } }, GAMES, curb: { cars: curbCars, update: dt => updateCurbParking(dt) }, MYCAR, startSpot, placeAt, prof: PROF, get POWER() { return POWER; }, loadPower, get HARBOR() { return HARBOR; }, get WATER() { return WATER; }, EDGE_SPOTS, Vehicle, CAR, settleCar, get ROAD_ENDS() { return ROAD_ENDS; }, OUTER, teleport, openGarage, closeGarage, SHOW, get SALES() { return SALES; }, garageSite, lakeShore, ll, BLD, buildingsNear, SURF: () => SURF, AIRPORT_PLANES, get garageOpen() { return garageOpen; }, get BUILDER() { return BUILDER; }, edgesN: () => edges.length, polysN: () => polys.length, polysAt: i => polys[i], get PARK() { return PARK; }, get INTERIORS() { return INTERIORS; }, get SIGNALS() { return SIGNALS; }, skyU, dentCar, PROPS, fellProp, fallers, get PILOT() { return PILOT; }, FLY, spawnJet, cheat: { handle: t => CHEAT.handle(t), CHEAT, CH, JET, WW, RW, closeMenus, SCORE, nukeAt, nukeBlast, NUKE_FX, BLD_REPAIR: () => rebuilding.length }, busyAt, HOME, NET, WORLD, PROPS, fellProp, toggleMap: () => toggleMap(), toggleTravel: () => toggleTravel(), CHUNK_STATS, POST, get PLAZA() { return PLAZA; }, crowd: { groups, startPullOver, startToCar, campusWant, get campusC() { return campusC; } }, renderer, explosionAt, BLD, FX, collapseBuilding, ACH, openShop: () => openShop(DEALERS[0]), closeShop, DEALERS, pctl: { get emote() { return emote; } }, nature: NATURE, player, vehicles, peds, police, keys, cam, toggleCar, crime, setWeather, setWanted, save, persist, heightAt, groundAt, terrainAt, offLimits, boats, LAKES, get ROADS() { return ROADS; }, get DEALER() { return DEALER; }, scene, camera, THREE, chunks, aerPx, ctx, bus, clock, story: storyDebug, setPaused, HGdata: () => ({ HG, HGW, HGH, HBASE }), step: (n, dt) => { for (let i = 0; i < n; i++) tick(dt); }, buildNear: (x, z, r) => buildLazyNear(x, z, r), roofPhoto: i => ({ dark: roofPhotoDark(BLD[i]), colour: roofPhotoColor(BLD[i]) }), stepProf: (n, dt) => { for (let i = 0; i < n; i++) { PROF.start(); tick(dt); PROF.end(); } }, traffic: { inters, signalAspect, lightState, stats: trafficStats, teleport: trafficTeleport, dump: trafficDump, sim: trafficSim, TS, ctlAt, juncs, edges, get n() { return TRAFFIC_N; }, set n(k) { TRAFFIC_N = k; } }, signalAspect, get simTime() { return simTime; }, get hour() { return hour; }, set hour(h) { hour = h; } };
+window.__gtp = { PRESS, get lazyLeft() { return lazyQueue.length + (lazyJob ? 1 : 0); }, gun: { GUN, reload: () => reloadGun(), press: (fire, aim) => { mouseDown = !!fire; rightDown = !!aim; }, get shots() { return player.shots | 0; } }, GAMES, curb: { cars: curbCars, update: dt => updateCurbParking(dt) }, MYCAR, startSpot, placeAt, prof: PROF, get POWER() { return POWER; }, loadPower, get HARBOR() { return HARBOR; }, get CREEKS() { return CREEKS; }, get BRIDGES() { return BRIDGES; }, get WATER() { return WATER; }, EDGE_SPOTS, Vehicle, CAR, settleCar, get ROAD_ENDS() { return ROAD_ENDS; }, OUTER, teleport, openGarage, closeGarage, SHOW, get SALES() { return SALES; }, garageSite, lakeShore, ll, BLD, buildingsNear, SURF: () => SURF, AIRPORT_PLANES, get garageOpen() { return garageOpen; }, get BUILDER() { return BUILDER; }, edgesN: () => edges.length, polysN: () => polys.length, polysAt: i => polys[i], get PARK() { return PARK; }, get INTERIORS() { return INTERIORS; }, get SIGNALS() { return SIGNALS; }, skyU, dentCar, PROPS, fellProp, fallers, get PILOT() { return PILOT; }, FLY, spawnJet, cheat: { handle: t => CHEAT.handle(t), CHEAT, CH, JET, WW, RW, closeMenus, SCORE, nukeAt, nukeBlast, NUKE_FX, BLD_REPAIR: () => rebuilding.length }, busyAt, HOME, NET, WORLD, PROPS, fellProp, toggleMap: () => toggleMap(), toggleTravel: () => toggleTravel(), CHUNK_STATS, POST, get PLAZA() { return PLAZA; }, crowd: { groups, startPullOver, startToCar, campusWant, get campusC() { return campusC; } }, renderer, explosionAt, BLD, FX, collapseBuilding, ACH, openShop: () => openShop(DEALERS[0]), closeShop, DEALERS, pctl: { get emote() { return emote; } }, nature: NATURE, player, vehicles, peds, police, keys, cam, toggleCar, crime, setWeather, setWanted, save, persist, heightAt, groundAt, terrainAt, offLimits, boats, LAKES, get ROADS() { return ROADS; }, get DEALER() { return DEALER; }, scene, camera, THREE, chunks, aerPx, ctx, bus, clock, story: storyDebug, setPaused, HGdata: () => ({ HG, HGW, HGH, HBASE }), step: (n, dt) => { for (let i = 0; i < n; i++) tick(dt); }, buildNear: (x, z, r) => buildLazyNear(x, z, r), roofPhoto: i => ({ dark: roofPhotoDark(BLD[i]), colour: roofPhotoColor(BLD[i]) }), stepProf: (n, dt) => { for (let i = 0; i < n; i++) { PROF.start(); tick(dt); PROF.end(); } }, traffic: { inters, signalAspect, lightState, stats: trafficStats, teleport: trafficTeleport, dump: trafficDump, sim: trafficSim, TS, ctlAt, juncs, edges, get n() { return TRAFFIC_N; }, set n(k) { TRAFFIC_N = k; } }, signalAspect, get simTime() { return simTime; }, get hour() { return hour; }, set hour(h) { hour = h; } };
 // ============================================================ menus and online play (src/ui/shell.js, src/online/*)
 let online = false, netT = 0, badgeT = 0, lastHit = null, SENS = 1;
 const INPUT_KEY = 'pw-auto-online-input';

@@ -1,0 +1,93 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Tree Lab</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#9fb7cf;color:#f3ede1;font:500 14px/1.35 Arial,sans-serif}#hud{position:fixed;left:12px;top:10px;background:rgba(14,16,19,.7);padding:6px 10px;white-space:pre}</style>
+<div id="hud">Growing…</div>
+<!-- One grown tree (src/nature/proctrees.js growOne) under a mid-afternoon sun, for looking at the trees without the
+     game: ?sp=olive&v=0&view=full|crown|up|atlas&hour=15. Renders once per call (no animation loop), so it works with
+     the browser pane hidden: window.lab.render(view) draws, window.lab.png() gives the picture. -->
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"},"integrity":{"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js":"sha384-61S/Nu32S3E5+n+KpCOTb2eRYps6fVKm+9Gz1QBvSePFthb46f063Aa/qe/lykFZ","https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js":"sha384-oxY9vSeh7Mrt5WmhN8xfWoDRnmoW9krEiRBY7vJKaK90jMUidM0fhbUwcblpBgTu","https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/DRACOLoader.js":"sha384-Zn3pTNJ722NF9zqpZbdlhMmvTPdvPd7g26Fk2XTtcckK8IgVQVmcNlo0a/s2J8la","https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/utils/BufferGeometryUtils.js":"sha384-jHGXS4+FuVOBnZkNme2ury3Ccg5DWDLYK22xX/WGdZCZsjRM4J+3n6Qc4CXx1Hjf","https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/utils/SkeletonUtils.js":"sha384-oipDsNi7yyq1H7gmTrR5wzMQeLavOwnYqWjajKnOmxVTgtE3xmr06+oQL1OOuXLI","https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/environments/RoomEnvironment.js":"sha384-ZGqh+dJjt6z9NHsWYYt+TPDFj8y+2If7naI6a6AkkyNZyH51CVS3HTWFh0njp4k6","https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/geometries/RoundedBoxGeometry.js":"sha384-S52/WAm3DaIIFna675h5dmavqea/akLlPFtPdnzgWWhnz+/nMqR6PPsSXPOd8Gpw"}}</script>
+<script type="module">
+import * as THREE from 'three';
+const { growOne, speciesFrom } = await import('../src/nature/proctrees.js?v=' + Date.now());
+const Q = new URLSearchParams(location.search), $ = id => document.getElementById(id);
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(1); renderer.setSize(innerWidth, innerHeight); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0; document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x9fb7cf); scene.fog = new THREE.Fog(0xb9c6d2, 60, 400);
+const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.5, 2600); // the game's near and far
+scene.add(new THREE.HemisphereLight(0xc9dcf0, 0x8d7a56, 1.5));
+const sun = new THREE.DirectionalLight(0xfff0d8, 3.0); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -20, right: 20, top: 30, bottom: -10, near: 1, far: 120 }); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.04; scene.add(sun, sun.target);
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(3000, 3000), new THREE.MeshStandardMaterial({ color: 0xa08a5e, roughness: 1 })); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+let sp, v, T, tree, H, R, info;
+const atlasPlane = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ transparent: true })); atlasPlane.visible = false; scene.add(atlasPlane);
+const hour = +(Q.get('hour') || 15), az = (hour - 12) / 12 * Math.PI, el = Math.max(0.12, Math.sin((hour - 6) / 12 * Math.PI) * 1.05);
+const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js'), { DRACOLoader } = await import('three/addons/loaders/DRACOLoader.js');
+const gltf = new GLTFLoader(); gltf.setDRACOLoader(new DRACOLoader().setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/libs/draco/gltf/'));
+async function glbTree(path) { // a scanned near model (assets/nature/lod/*.glb), merged to one mesh like the game's near meshes
+  const g = await gltf.loadAsync('../assets/nature/' + path), parts = []; g.scene.updateMatrixWorld(true);
+  g.scene.traverse(o => { if (o.isMesh) parts.push(o); });
+  const deq = g0 => { const g = g0.clone(); for (const k of Object.keys(g.attributes)) { const a = g.attributes[k]; if (a.array instanceof Float32Array && !a.normalized) continue; // quantized -> float, as the game does
+      const f = new Float32Array(a.count * a.itemSize), get = ['getX', 'getY', 'getZ', 'getW']; for (let i = 0; i < a.count; i++) for (let c = 0; c < a.itemSize; c++) f[i * a.itemSize + c] = a[get[c]](i); g.setAttribute(k, new THREE.BufferAttribute(f, a.itemSize)); } return g; };
+  const grp = new THREE.Group(); for (const p of parts) { const c = p.clone(); c.geometry = deq(p.geometry).applyMatrix4(p.matrixWorld); c.position.set(0, 0, 0); c.rotation.set(0, 0, 0); c.scale.set(1, 1, 1);
+    for (const mt of [].concat(c.material)) { if (mt.map) { mt.alphaTest = 0.5; mt.side = THREE.DoubleSide; mt.transparent = false; } } c.castShadow = c.receiveShadow = true; grp.add(c); }
+  const bb = new THREE.Box3().setFromObject(grp); grp.position.y = -bb.min.y; grp.updateMatrixWorld(true); const tris = parts.reduce((t, p) => t + (p.geometry.index ? p.geometry.index.count : p.geometry.attributes.position.count) / 3, 0);
+  return { grp, bb: new THREE.Box3().setFromObject(grp), tris };
+}
+async function load(name, variant = 0) { // grow a tree and put it in place of the last one (name 'glb/<file>': a scanned model instead)
+  const t0 = performance.now(); sp = name; v = variant;
+  if (tree) { scene.remove(tree); if (tree.isMesh) { tree.geometry.dispose(); for (const m of tree.material) { m.map && m.map.dispose(); m.dispose(); } } }
+  if (name.startsWith('glb/')) { const G = await glbTree('lod/' + name.slice(4) + '.glb'); tree = G.grp; scene.add(tree); const bb = G.bb; H = bb.max.y; R = Math.max(bb.max.x - bb.min.x, bb.max.z - bb.min.z) / 2;
+    sun.target.position.set(0, H / 2, 0); Object.assign(sun.shadow.camera, { left: -R - 4, right: R + 4, top: H + 4, bottom: -6 }); sun.shadow.camera.updateProjectionMatrix();
+    info = `${name}: ${G.tris | 0} tris, ${H.toFixed(1)} m tall, ${(2 * R).toFixed(1)} m wide`; document.getElementById('hud').textContent = info; return info; }
+  T = await growOne(THREE, sp, v, { base: '../assets/pbr/atlas/', detail: +(Q.get('detail') || 1) });
+  tree = new THREE.Mesh(T.geo, T.mats); tree.castShadow = tree.receiveShadow = true; scene.add(tree); atlasPlane.material.map = T.mats[1].map; atlasPlane.material.needsUpdate = true;
+  const bb = T.geo.boundingBox; H = bb.max.y; R = Math.max(bb.max.x - bb.min.x, bb.max.z - bb.min.z) / 2;
+  sun.position.set(Math.sin(az) * Math.cos(el) * 60, Math.sin(el) * 60, -Math.cos(az) * Math.cos(el) * 60 + 20); sun.target.position.set(0, H / 2, 0);
+  Object.assign(sun.shadow.camera, { left: -R - 4, right: R + 4, top: H + 4, bottom: -6 }); sun.shadow.camera.updateProjectionMatrix();
+  info = `${sp} ${v}: ${T.stats.sprays} sprays, ${T.stats.limbs} limbs, ${(T.geo.attributes.position.count / 3) | 0} tris, ${H.toFixed(1)} m tall, ${(2 * R).toFixed(1)} m wide, grown in ${(performance.now() - t0) | 0} ms`;
+  document.getElementById('hud').textContent = info; return info;
+}
+// many at once: shoot(['oak:0', 'pepper:1'], ['full', 'crown']) posts each picture to a local receiver (?post=http://127.0.0.1:8099/)
+async function shoot(list, views = ['full'], post = Q.get('post') || 'http://127.0.0.1:8099/') {
+  const out = [];
+  for (const it of list) { const [n, i] = it.split(':'); out.push(await load(n, +(i || 0)));
+    for (const vw of views) { render(vw); await fetch(post + n + (i || 0) + '-' + vw + '.jpg', { method: 'POST', body: renderer.domElement.toDataURL('image/jpeg', 0.88) }); } }
+  return out;
+}
+// the far stand-in the game bakes from this tree (8 x 8 views): shown flat over the sky, view 'imp'
+async function imp() { const m = await speciesFrom(THREE, renderer, { [sp]: { trans: 0.2, sway: 0.01, list: [{ geo: T.geo, mats: T.mats }] } }, { cell: 112 });
+  atlasPlane.material.map = m.get(sp).alb; atlasPlane.material.premultipliedAlpha = true; atlasPlane.material.needsUpdate = true; atlasPlane.scale.set(4, 1, 1); return m.get(sp).variants[0]; }
+// a contact sheet: each tree in its cell of a cols-wide grid, labelled, as one picture
+async function grid(list, view = 'full', name = 'grid.jpg', cols = 3, post = Q.get('post') || 'http://127.0.0.1:8099/') {
+  const cw = 400, ch = 300, rows = Math.ceil(list.length / cols), c = document.createElement('canvas'); c.width = cw * cols; c.height = ch * rows; const g = c.getContext('2d');
+  g.font = '600 15px Arial'; for (let k = 0; k < list.length; k++) { const [n, i] = list[k].split(':'); await load(n, +(i || 0)); render(view);
+    g.drawImage(renderer.domElement, (k % cols) * cw, Math.floor(k / cols) * ch, cw, ch); g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect((k % cols) * cw, Math.floor(k / cols) * ch, cw, 22);
+    g.fillStyle = '#fff'; g.fillText(info.startsWith('glb/') ? info : info.split(',').slice(0, 1).concat(info.split(',').slice(3, 5)).join(','), (k % cols) * cw + 6, Math.floor(k / cols) * ch + 16); }
+  await fetch(post + name, { method: 'POST', body: c.toDataURL('image/jpeg', 0.86) }); return list.length;
+}
+function render(view = Q.get('view') || 'full') {
+  tree.visible = view !== 'atlas'; atlasPlane.visible = view === 'atlas'; ground.visible = view !== 'atlas';
+  const a = Math.atan2(sun.position.x, sun.position.z) + +(Q.get('yaw') || 0.5); // (the sunny side, a little off the sun's line)
+  if (view === 'full') { const d = Math.max(H, 2 * R) * 1.25; camera.position.set(Math.sin(a) * d, 1.7, Math.cos(a) * d); camera.lookAt(0, H * 0.48, 0); }
+  else if (view === 'crown') { const d = R + 3.5; camera.position.set(Math.sin(a) * d, H * 0.62, Math.cos(a) * d); camera.lookAt(0, H * 0.62, 0); }
+  else if (view === 'up') { camera.position.set(Math.sin(a) * R * 0.35, 1.6, Math.cos(a) * R * 0.35); camera.lookAt(0, H * 0.75, 0); }
+  else if (view === 'street') { const d = Math.max(H, 2 * R) * 2.6; camera.position.set(Math.sin(a) * d, 1.7, Math.cos(a) * d); camera.lookAt(0, H * 0.45, 0); }
+  else if (view === 'avenue') { if (!avenue) avenueOf(); camera.position.set(0, 1.7, 8); camera.lookAt(0, 3, -60); if (POST) { POST.R.dof.focus = 8; } }
+  else { atlasPlane.position.set(0, 50, 0); const w = atlasPlane.scale.x; camera.position.set(0, 50, w > 1 ? 3.4 : 1.2); camera.lookAt(0, 50, 0); }
+  if (avenue) avenue.visible = view === 'avenue'; if (view !== 'avenue') tree.visible = view !== 'atlas';
+  camera.updateMatrixWorld(); if (POST) { POST.R.reset(); POST.render(scene, camera, 0); POST.render(scene, camera, 0); } else renderer.render(scene, camera); return info;
+}
+// the game's realistic look (src/post.js) over the lab's scene: look(3, { dof: 5 }), look(0) back to plain.
+// view 'avenue': the tree repeated down a long avenue (20 m to ~1 km), for the depth of field and the far trees.
+let POST = null, avenue = null;
+async function look(level = 3, opts = {}) { const { createPost } = await import('../src/post.js?v=' + Date.now()); POST = level ? createPost(THREE, renderer, camera, level, { msaa: 4, ...opts }) : null; renderer.toneMapping = POST ? THREE.NoToneMapping : THREE.ACESFilmicToneMapping; return !!POST; }
+function avenueOf() { if (avenue) scene.remove(avenue); avenue = new THREE.Group(); const src = tree.isMesh ? [tree] : tree.children;
+  for (const z of [20, 45, 80, 130, 200, 300, 450, 650, 900]) for (const x of [-9, 9]) for (const m of src) { const c = new THREE.Mesh(m.geometry, m.material); c.position.set(x, tree.isMesh ? 0 : tree.position.y, -z); c.rotation.y = z * 0.37 + x; avenue.add(c); }
+  scene.add(avenue); return avenue.children.length; }
+await load(Q.get('sp') || 'olive', +(Q.get('v') || 0));
+window.lab = { load, render, shoot, grid, imp, look, get post() { return POST; }, png: (q = 0.88) => renderer.domElement.toDataURL('image/jpeg', q), get info() { return info; }, get T() { return T; }, scene, camera, renderer };
+render();
+</script>

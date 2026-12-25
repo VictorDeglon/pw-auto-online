@@ -74,12 +74,13 @@ function worker() {
 export function pressTextures(THREE, renderer, list) {
   const gl = renderer.getContext(), ext = gl.getExtension('EXT_texture_compression_bptc'); if (!ext || typeof OffscreenCanvas === 'undefined' || typeof createImageBitmap === 'undefined') return;
   for (const t of list) if (t && t.isTexture && !t.isDataTexture && !t.isCompressedTexture && !Q.includes(t) && t.image && t.image.width * t.image.height >= 1024 * 1024) Q.push(t);
-  if (!PRESS.busy && Q.length) run(THREE, renderer, gl, ext);
+  if (!running && Q.length) run(THREE, renderer, gl, ext);
 }
+let running = false;
 async function run(THREE, renderer, gl, ext) {
-  PRESS.busy = true; const rest = ms => new Promise(r => setTimeout(r, ms));
+  running = PRESS.busy = true; const rest = ms => new Promise(r => setTimeout(r, ms));
   while (Q.length) {
-    const t = Q.shift(), P = renderer.properties.get(t), was = P.__webglTexture, im = t.image; if (!was || !im || !worker()) { if (!was && im && W !== false && (t._wait = (t._wait || 0) + 1) < 30) { Q.push(t); await rest(1000); } continue; } // not on the card yet: later
+    const t = Q.shift(), P = renderer.properties.get(t), was = P.__webglTexture, im = t.image; if (!was || !im || !worker()) { if (!was && im && W !== false && (t._wait = (t._wait || 0) + 1) < 60) { Q.push(t); if (!Q.some(q => renderer.properties.get(q).__webglTexture)) { PRESS.busy = false; await rest(4000); PRESS.busy = true; } } continue; } // not on the card yet: later
     const srgb = t.colorSpace === THREE.SRGBColorSpace; let bmp; try { bmp = await createImageBitmap(im, { imageOrientation: t.flipY ? 'flipY' : 'none', premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); } catch (e) { continue; }
     const id = ++seq, r = await new Promise(res => { wait.set(id, res); W.postMessage({ id, im: bmp, srgb }, [bmp]); });
     if (r.error || r.db < (srgb ? MIN_DB.colour : MIN_DB.data) || P.__webglTexture !== was || t.image !== im) { PRESS.kept++; continue; } // (thrown away or changed meanwhile)
@@ -92,5 +93,5 @@ async function run(THREE, renderer, gl, ext) {
     P.__webglTexture = tx; gl.deleteTexture(was); PRESS.done++; PRESS.saved += im.width * im.height * 4 * (1.333 - 0.333);
     await rest(400);
   }
-  PRESS.busy = false;
+  running = PRESS.busy = false;
 }

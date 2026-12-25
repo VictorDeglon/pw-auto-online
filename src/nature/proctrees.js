@@ -124,6 +124,11 @@ function barkCanvas(kind, r) {
     g.fillStyle = '#7a2e1e'; g.fillRect(0, 0, 256, 512);
     for (let i = 0; i < 260; i++) { g.fillStyle = `rgba(${110 + r() * 50},${36 + r() * 24},${24 + r() * 16},${0.3 + r() * 0.4})`; g.beginPath(); g.ellipse(r() * 256, r() * 512, 6 + r() * 20, 20 + r() * 60, 0, 0, Math.PI * 2); g.fill(); }
     for (let i = 0; i < 40; i++) { g.fillStyle = `rgba(${120 + r() * 30},${112 + r() * 26},${100 + r() * 20},${0.5 + r() * 0.4})`; g.beginPath(); g.ellipse(r() * 256, r() * 512, 3 + r() * 8, 8 + r() * 26, 0, 0, Math.PI * 2); g.fill(); }
+  } else if (kind === 'grey') { // the grey-brown bark of olives, oaks and pepper trees: furrows, lighter ridges, a little lichen
+    g.fillStyle = '#7a6d5e'; g.fillRect(0, 0, 256, 512);
+    for (let i = 0; i < 520; i++) { const w = 2 + r() * 5, h = 18 + r() * 70; g.fillStyle = `rgba(${28 + r() * 30},${22 + r() * 24},${16 + r() * 18},${0.28 + r() * 0.35})`; g.fillRect(r() * 256, r() * 512, w, h); }
+    for (let i = 0; i < 380; i++) { g.fillStyle = `rgba(${165 + r() * 40},${156 + r() * 36},${140 + r() * 30},${0.12 + r() * 0.2})`; g.fillRect(r() * 256, r() * 512, 3 + r() * 9, 6 + r() * 24); }
+    for (let i = 0; i < 60; i++) { g.fillStyle = `rgba(${150 + r() * 30},${160 + r() * 30},${120 + r() * 20},${0.12 + r() * 0.15})`; g.beginPath(); g.arc(r() * 256, r() * 512, 2 + r() * 7, 0, Math.PI * 2); g.fill(); }
   } else { // smooth pale gum with peeling patches, or plain brown bark
     const gum = kind === 'gum'; g.fillStyle = gum ? '#cfc7b8' : '#5d4c3d'; g.fillRect(0, 0, 256, 512);
     for (let i = 0; i < (gum ? 140 : 900); i++) { const w = gum ? 20 + r() * 60 : 3 + r() * 6, h = gum ? 40 + r() * 140 : 20 + r() * 60;
@@ -148,6 +153,26 @@ class Builder {
       this.tri(0, A[i][0], B[i + 1][0], B[i][0], A[i][1], B[i + 1][1], B[i][1], [A[i][2], va], [B[i + 1][2], vb], [B[i][2], vb], c0, c1, c1);
     }
     return v0 + L;
+  }
+  // a limb through points pts (radii rads, shade aos per point), n sides, as one tube: each ring turned on from the last,
+  // so there are no seams where it bends
+  tube(pts, rads, n, aos, v0 = 0) {
+    const m = pts.length, rings = []; let s = null, v = v0;
+    for (let i = 0; i < m; i++) {
+      const a = pts[Math.max(0, i - 1)], c = pts[Math.min(m - 1, i + 1)], t = norm([c[0] - a[0], c[1] - a[1], c[2] - a[2]]);
+      if (!s) s = norm(cross(t, Math.abs(t[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0]));
+      else { const d = s[0] * t[0] + s[1] * t[1] + s[2] * t[2]; s = norm([s[0] - t[0] * d, s[1] - t[1] * d, s[2] - t[2] * d]); }
+      const b = cross(s, t), p = pts[i], r = rads[i], ring = [];
+      if (i > 0) v += Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1], p[2] - pts[i - 1][2]);
+      for (let k = 0; k <= n; k++) { const ang = k / n * Math.PI * 2, cs = Math.cos(ang), sn = Math.sin(ang), nn = [s[0] * cs + b[0] * sn, s[1] * cs + b[1] * sn, s[2] * cs + b[2] * sn];
+        ring.push([[p[0] + nn[0] * r, p[1] + nn[1] * r, p[2] + nn[2] * r], nn, ang * rads[0] / 0.6]); }
+      rings.push({ ring, v: v / 1.2, c: [aos[i], aos[i], aos[i]] });
+    }
+    for (let i = 0; i < m - 1; i++) { const A = rings[i], B = rings[i + 1];
+      for (let k = 0; k < n; k++) {
+        this.tri(0, A.ring[k][0], A.ring[k + 1][0], B.ring[k + 1][0], A.ring[k][1], A.ring[k + 1][1], B.ring[k + 1][1], [A.ring[k][2], A.v], [A.ring[k + 1][2], A.v], [B.ring[k + 1][2], B.v], A.c, A.c, B.c);
+        this.tri(0, A.ring[k][0], B.ring[k + 1][0], B.ring[k][0], A.ring[k][1], B.ring[k + 1][1], B.ring[k][1], [A.ring[k][2], A.v], [B.ring[k + 1][2], B.v], [B.ring[k][2], B.v], A.c, B.c, B.c);
+      } }
   }
   // a leaf card centred on p: right axis r, up axis u (both scaled to the card's half size), crown centre cc for normals
   card(p, r, u, cc, ao, uv = [0, 0, 1, 1], bend = 0.65) {
@@ -304,16 +329,311 @@ function palm(B, r, o) {
 }
 
 // ---------------------------------------------------------------- the species
-async function makeVariants(THREE, base, skip = new Set()) {
+// ---------------------------------------------------------------- street and yard trees, limb by limb
+// The broadleaf trees Poway is planted with (olive, coast live oak, scrub oak, citrus, a young street tree, jacaranda,
+// California pepper, blue gum, western sycamore) are grown limb by limb down to the twigs: a trunk (or several),
+// scaffold limbs, branches, branchlets and twigs, each reaching for the skin of a lobed crown envelope (so no two
+// crowns are the same shape) and stopping there. The twigs carry sprays: small cards, each one sprig with real-size
+// leaves cut from the scanned leaf sheets (or compound leaves built from their leaflets), 512 px a sprig, every leaf
+// its own shape with gaps between, so the limbs show through the crown. As many sprays as cover the crown's skin
+// (`cover` layers), ~1-2.6k a tree, and ~4-9k bark triangles.
+const TAU = Math.PI * 2;
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const mix3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+const clamp01 = x => Math.max(0, Math.min(1, x)), sstep = (a, b, x) => { const t = clamp01((x - a) / (b - a)); return t * t * (3 - 2 * t); };
+export const GROWN = new Set(['olive', 'oak', 'scruboak', 'citrus', 'slender', 'jacaranda', 'pepper', 'eucalyptus', 'sycamore']); // grown here, not loaded as scans
+
+// the crown's envelope: an ellipsoid (its upper and lower halves of their own height) with a few lobes
+function envelope(r, E) {
+  const c = E.c, rx = E.rx, rz = E.rx * (E.rz || (0.88 + r() * 0.24)), ru = E.ru, rl = E.rl;
+  const lobes = Array.from({ length: 6 }, () => { const a = r() * TAU; return [norm([Math.cos(a), r() * 1.4 - 0.5, Math.sin(a)]), (r() - 0.4) * (E.lump ?? 0.35)]; });
+  const lump = v => { let s = 0; for (const [l, a] of lobes) { const d = Math.max(0, dot3(v, l)); s += a * d * d * d; } return s; };
+  const inside = q => {
+    const x = q[0] - c[0], y = q[1] - c[1], z = q[2] - c[2], e = Math.sqrt((x / rx) ** 2 + (y / (y >= 0 ? ru : rl)) ** 2 + (z / rz) ** 2), l = Math.hypot(x, y, z);
+    if (E.flat != null && y > E.flat * ru) return false;
+    return l < 1e-6 || e <= 1 + lump([x / l, y / l, z / l]);
+  };
+  // how far along d from p before the ray leaves the crown, having been in it; null if it never gets in
+  const dist = (p, d, max) => {
+    let was = false; const st = 0.15;
+    for (let t = 0; t <= max; t += st) {
+      if (inside(add(p, d, t))) { was = true; continue; }
+      if (!was) continue;
+      let a = t - st, b = t; for (let k = 0; k < 5; k++) { const m = (a + b) / 2; if (inside(add(p, d, m))) a = m; else b = m; } return a;
+    }
+    return was ? max : null;
+  };
+  const half = (a, b, cc) => 4 * Math.PI * (((a * b) ** 1.6 + (a * cc) ** 1.6 + (b * cc) ** 1.6) / 3) ** (1 / 1.6) / 2; // Knud Thomsen
+  return { inside, dist, area: half(rx, ru, rz) + half(rx, rl, rz) };
+}
+
+// the bark and sprays of one tree into Builder B. P: { stems, lv: [trunk, limbs, ...], env, spray, cells, bend }
+function crown(B, r, P, detail = 1) {
+  const E = envelope(r, P.env), LV = P.lv, last = LV.length - 1, limbs = [], carriers = [];
+  const outward = q => { const h = Math.hypot(q[0], q[2]); return h < 1e-3 ? [0, 0, 0] : [q[0] / h, 0, q[2] / h]; };
+  const grow = (lv, p, d, len, rad) => {
+    const L = LV[lv], pts = [p], clip = lv >= 1 && L.clip !== false; let q = p, dir = d, wasIn = E.inside(p);
+    for (let s = 1; s <= L.segs; s++) {
+      const f = s / L.segs, o = outward(q);
+      dir = norm([dir[0] + (r() - 0.5) * L.wig + o[0] * (L.out || 0), dir[1] + (L.up || 0) - (L.grav || 0) * f + (r() - 0.5) * L.wig * 0.5, dir[2] + (r() - 0.5) * L.wig + o[2] * (L.out || 0)]);
+      let q2 = add(q, dir, len / L.segs);
+      if (clip) { // a limb that wanders out through the crown's skin stops there
+        const inn = E.inside(q2);
+        if (wasIn && !inn) { let a = 0, b = 1; for (let k = 0; k < 5; k++) { const m = (a + b) / 2; if (E.inside(mix3(q, q2, m))) a = m; else b = m; } q2 = mix3(q, q2, a); if (a > 0.05) pts.push(q2); break; }
+        if (inn) wasIn = true;
+      }
+      q = q2; pts.push(q);
+    }
+    const segs = pts.length - 1; if (segs < 1) return;
+    len = 0; for (let s = 0; s < segs; s++) len += Math.hypot(...sub(pts[s + 1], pts[s]));
+    const rTip = Math.max(0.005, rad * L.taper), radAt = t => rad + (rTip - rad) * t;
+    limbs.push([pts, pts.map((_, s) => radAt(s / segs) * (lv === 0 && s === 0 ? (L.flare || 1) : 1)), L.sides, lv]);
+    if (L.spray) carriers.push({ pts, len, from: L.spray0 ?? 0.2, tip: lv === last });
+    if (lv === last) return;
+    const K = LV[lv + 1], n = L.kids + (r() < (L.kj ?? 0.5) ? 1 : 0); let az = r() * TAU;
+    for (let k = 0; k < n; k++) {
+      const lead = k === 0 && L.lead !== false; // the first carries the limb on, near its own line (a crown fills from the middle)
+      const t = lead ? 0.995 : Math.min(0.995, L.s0 + (L.s1 - L.s0) * (n === 1 ? 0.5 : k / (n - 1)) + (r() - 0.5) * 0.6 * (L.s1 - L.s0) / n);
+      const f = t * segs, i = Math.min(segs - 1, Math.floor(f)), pos = mix3(pts[i], pts[i + 1], f - i), pd = norm(sub(pts[i + 1], pts[i]));
+      az += 2.39996 + (r() - 0.5) * 0.7;
+      let cd = rotAround(rotAround(pd, perp(pd), L.spread * (lead ? 0.3 : 0.75 + r() * 0.5)), pd, az);
+      const o = outward(pos); cd = norm([cd[0] + o[0] * (L.outK || 0), cd[1] + (L.upK || 0), cd[2] + o[2] * (L.outK || 0)]);
+      let cl = (K.len ?? len * L.ratio) * (0.7 + r() * 0.6) * (1 - (L.short || 0) * t);
+      if (K.clip !== false) { const ed = E.dist(pos, cd, cl * 1.6); cl = ed != null ? Math.min(cl * 1.3, ed * (0.82 + r() * 0.22)) : cl * 0.4; }
+      if (cl < (K.minLen ?? 0.15)) continue;
+      grow(lv + 1, pos, cd, cl, Math.max(0.006, radAt(t) * L.rr * (0.85 + r() * 0.3)));
+    }
+  };
+  const st = P.stems || { n: 1, lean: 0 }; let az0 = r() * TAU;
+  for (let s = 0; s < st.n; s++) {
+    const lean = st.n > 1 ? st.lean * (0.6 + r() * 0.8) : st.lean, a = az0 + s * TAU / st.n + (r() - 0.5) * 0.8;
+    const d = norm([Math.sin(lean) * Math.cos(a), Math.cos(lean), Math.sin(lean) * Math.sin(a)]), base = st.n > 1 ? [Math.cos(a) * 0.12, 0, Math.sin(a) * 0.12] : [0, 0, 0];
+    grow(0, base, d, LV[0].len * (st.n > 1 ? 0.8 + r() * 0.4 : 1), LV[0].r0 / Math.sqrt(st.n) * (st.n > 1 ? 1.25 : 1));
+  }
+  // the sprays: enough to cover the crown's skin `cover` times over (each card is about half leaf), along the carriers
+  const S0 = P.spray.len / Math.sqrt(Math.max(0.3, detail)), W0 = S0 * 0.5, tips = carriers.filter(c => c.tip).length;
+  const want = Math.min(2600 * detail, (P.spray.cover ?? 1) * E.area / (S0 * W0 * 0.5)), Ltot = carriers.reduce((s, c) => s + c.len * (1 - c.from), 0);
+  const gap = Math.max(S0 * (P.spray.gapMin ?? 0.12), Ltot / Math.max(1, want - tips)), sprays = []; // (no closer than that: too few twigs for the cover and sprays piled up into blobs)
+  for (const c of carriers) {
+    const pts = c.pts, segs = pts.length - 1, n = Math.floor(c.len * (1 - c.from) / gap + r()); let az = r() * TAU;
+    for (let k = 0; k <= n; k++) {
+      const tip = k === n; if (tip && !c.tip) break;
+      const t = tip ? 1 : c.from + (1 - c.from) * (k + r() * 0.8) / Math.max(1, n), f = Math.min(segs - 1e-6, t * segs), i = Math.floor(f);
+      const pos = mix3(pts[i], pts[i + 1], f - i), pd = norm(sub(pts[i + 1], pts[i])), S = S0 * (0.8 + r() * 0.4);
+      let a = pd; if (!tip) { az += 2.39996 + (r() - 0.5) * 0.8; a = rotAround(rotAround(pd, perp(pd), P.spray.ang * (0.7 + r() * 0.6)), pd, az); }
+      a = norm([a[0], a[1] - P.spray.droop * (0.6 + r() * 0.8), a[2]]);
+      const o = outward(pos), want2 = norm([o[0], P.spray.face, o[2]]);
+      let nn = sub(want2, a.map(x => x * dot3(want2, a))); nn = Math.hypot(...nn) < 1e-3 ? perp(a) : norm(nn); nn = rotAround(nn, a, (r() - 0.5) * 1.3);
+      const cells = P.cells || [0, 1, 2, 3, 4, 5, 6, 7], k2 = 0.84 + r() * 0.3, w = (r() - 0.5) * 0.12;
+      sprays.push({ p: pos, a, n: nn, S, W: S * 0.5, cell: cells[Math.floor(r() * cells.length)], tint: [k2 * (1 + w), k2, k2 * (1 - w * 1.5)] });
+    }
+  }
+  // the crown's middle and reach: deep in it the light is dim, the sunny top and rim are bright
+  let cx = 0, cy = 0, cz = 0; for (const s of sprays) { cx += s.p[0] + s.a[0] * s.S / 2; cy += s.p[1] + s.a[1] * s.S / 2; cz += s.p[2] + s.a[2] * s.S / 2; }
+  const ns = Math.max(1, sprays.length); cx /= ns; cy /= ns; cz /= ns;
+  let mx = 0.5, my = 0.5, mz = 0.5; for (const s of sprays) { mx = Math.max(mx, Math.abs(s.p[0] - cx)); my = Math.max(my, Math.abs(s.p[1] - cy)); mz = Math.max(mz, Math.abs(s.p[2] - cz)); }
+  const depth = q => Math.hypot((q[0] - cx) / mx, (q[1] - cy) / my, (q[2] - cz) / mz);
+  const aoLeaf = q => { const d = depth(q), top = clamp01((q[1] - cy) / my * 0.5 + 0.5); return (0.36 + 0.64 * sstep(0.2, 1.0, d)) * (0.8 + 0.3 * top); };
+  const aoBark = q => { const d = depth(q); return d > 1.05 ? 1.0 : 0.5 + 0.5 * sstep(0.1, 1.05, d); };
+  for (const [pts, rads, sides] of limbs) if (sides >= 3 && (detail >= 0.7 || rads[rads.length - 1] > 0.012)) B.tube(pts, rads, sides, pts.map(aoBark));
+  const bend = P.bend ?? 0.45, cc = [cx, cy - my * 0.25, cz], C = B.sprayCells;
+  for (const s of sprays) {
+    const side = norm(cross(s.a, s.n)), hw = s.W / 2, tipP = add(s.p, s.a, s.S);
+    const b0 = add(s.p, side, -hw), b1 = add(s.p, side, hw), t1 = add(tipP, side, hw), t0 = add(tipP, side, -hw);
+    const o = norm(sub(add(s.p, s.a, s.S / 2), cc)), nf = dot3(s.n, o) < 0 ? s.n.map(x => -x) : s.n;
+    const nb = k => norm([nf[0] * (1 - bend) + o[0] * bend + side[0] * k * 0.3, nf[1] * (1 - bend) + o[1] * bend + side[1] * k * 0.3 + 0.1, nf[2] * (1 - bend) + o[2] * bend + side[2] * k * 0.3]);
+    const nL = nb(-1), nR = nb(1), aB = aoLeaf(s.p), aT = aoLeaf(tipP), cB = s.tint.map(x => x * aB), cT = s.tint.map(x => x * aT);
+    const [u0, v0, u1, v1] = C[s.cell];
+    B.tri(1, b0, b1, t1, nL, nR, nR, [u0, v0], [u1, v0], [u1, v1], cB, cB, cT);
+    B.tri(1, b0, t1, t0, nL, nR, nL, [u0, v0], [u1, v1], [u0, v1], cB, cT, cT);
+  }
+  const byLv = LV.map((_, k) => limbs.filter(l => l[3] === k).length);
+  return { sprays: sprays.length, limbs: limbs.length, byLv, carriers: carriers.length };
+}
+
+// tones of a leaf sheet for one species (brightness, saturation, hue: SoCal leaves are dusty), and a few dry ones
+function sheetTones(sheet, t = {}) {
+  const W = Math.ceil(sheet.width / 2), H = Math.ceil(sheet.height / 2), make = f => { const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'); g.filter = f; g.drawImage(sheet, 0, 0, W, H); return c; };
+  const live = [], dry = [];
+  for (let k = 0; k < 6; k++) live.push(make(`brightness(${(0.72 + k / 5 * 0.42) * (t.b ?? 1)}) saturate(${(0.7 + ((k * 3) % 6) / 5 * 0.4) * (t.s ?? 1)}) hue-rotate(${(t.h ?? 0) - ((k * 5) % 6) / 5 * 8}deg)`));
+  for (let k = 0; k < 3; k++) dry.push(make(`sepia(${0.75 + k * 0.1}) saturate(${1.1 + k * 0.25}) hue-rotate(${-14 + k * 7}deg) brightness(${0.78 + k * 0.1})`));
+  return { live, dry };
+}
+// eight sprigs, 4 x 2 cells of 256 x 512 px (a sprig o.len metres from the foot of its cell to the top): a stem from the
+// foot with side stems, real-size leaves along them (o.leaf metres long), a few dry; or compound leaves (o.kind
+// 'pinnate', a pepper tree's; 'bipinnate', a jacaranda's); fruit (o.fruit) or berries (o.berries) on some
+async function sprayAtlas(sheet, blobs, r, o) {
+  const T = sheetTones(sheet, o.tone), W = 1024, H = 1024, cw = 256, ch = 512, ppm = ch / o.len, cells = [];
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d', { willReadFrequently: true });
+  g.lineCap = 'round'; g.imageSmoothingQuality = 'high';
+  let bx0 = 0, bx1 = cw, by0 = 0; const fit = (x, y, a, len) => { // shortened to stay inside its cell (a leaf cut off by the cell's edge shows as a straight line)
+    const c = Math.cos(a), s2 = Math.sin(a); let L = len;
+    if (c < -1e-3) L = Math.min(L, (x - bx0 - 8) / -c); if (c > 1e-3) L = Math.min(L, (bx1 - 8 - x) / c); if (s2 < -1e-3) L = Math.min(L, (y - by0 - 8) / -s2);
+    return Math.max(len * 0.35, L); };
+  const leaf = (x, y, a, len, wMul = 1, back = 0) => { // one leaf from the sheet, its foot at (x, y), pointing along canvas angle a
+    len = fit(x, y, a, len);
+    const b = blobs[Math.floor(r() * blobs.length)], set = r() < (o.dry || 0) ? T.dry : T.live;
+    const im = set[Math.min(set.length - 1, Math.floor(r() * set.length * (1 - back * 0.5)))], s = len / b[3], w = b[2] * s * wMul;
+    g.save(); g.translate(x, y); g.rotate(a + Math.PI / 2); if (r() < 0.5) g.scale(-1, 1);
+    g.drawImage(im, b[0] / 2, b[1] / 2, b[2] / 2, b[3] / 2, -w / 2, -len, w, len); g.restore();
+  };
+  const rachis = (x, y, a, len, w, col) => { // a curving midrib: its points
+    const N = 10, pts = []; g.strokeStyle = col; g.lineWidth = w; g.beginPath(); g.moveTo(x, y);
+    for (let i = 0; i < N; i++) { a += (r() - 0.5) * 0.08 + (o.curl || 0); x += Math.cos(a) * len / N; y += Math.sin(a) * len / N; g.lineTo(x, y); pts.push([x, y, a]); }
+    g.stroke(); return pts;
+  };
+  const compound = (x, y, a, len, back) => { // a pinnate leaf: leaflets in pairs and one at the tip; bipinnate: pinnae of leaflets
+    len = fit(x, y, a, len * 1.15) / 1.15;
+    const pairs = o.pairs || 9, pts = rachis(x, y, a, len, Math.max(1, len * 0.012), 'rgb(104,112,66)'), lf = o.leaflet * ppm;
+    for (let i = 0; i < pairs; i++) {
+      const [px, py, pa] = pts[Math.min(pts.length - 1, Math.floor((0.12 + 0.88 * i / pairs) * pts.length))], k = 1 - 0.3 * i / pairs;
+      for (const sd of [-1, 1]) {
+        if (o.kind === 'bipinnate') { const pl = len * 0.28 * k, sp = rachis(px, py, pa + sd * (o.la || 1.1), pl, 1, 'rgb(110,118,70)');
+          for (let j = 0; j < sp.length; j++) for (const s2 of [-1, 1]) leaf(sp[j][0], sp[j][1], sp[j][2] + s2 * 1.2, lf * (0.8 + r() * 0.4), o.narrow || 0.6, back); }
+        else leaf(px, py, pa + sd * (o.la || 1.0) * (0.85 + r() * 0.3), lf * k * (0.85 + r() * 0.3), o.narrow || 0.6, back);
+      }
+    }
+    const [tx, ty, ta] = pts[pts.length - 1]; leaf(tx, ty, ta, lf * 0.85, o.narrow || 0.6, back);
+  };
+  for (let k = 0; k < 8; k++) {
+    const x0 = (k % 4) * cw, y0 = Math.floor(k / 4) * ch, leaves = []; bx0 = x0; bx1 = x0 + cw; by0 = y0;
+    g.save(); g.beginPath(); g.rect(x0 + 1, y0 + 1, cw - 2, ch - 2); g.clip();
+    const stem = (x, y, a, len, w, depth) => {
+      const N = 8, pts = []; g.strokeStyle = o.stem || 'rgb(86,70,52)';
+      for (let i = 0; i < N; i++) { a += (r() - 0.5) * 0.16; const nx = x + Math.cos(a) * len / N, ny = y + Math.sin(a) * len / N;
+        g.lineWidth = Math.max(1, w * (1 - i / N * 0.7)); g.beginPath(); g.moveTo(x, y); g.lineTo(nx, ny); g.stroke(); x = nx; y = ny; pts.push([x, y, a]); }
+      const sides = depth ? 0 : (o.sides ?? 2);
+      for (let s = 0; s < sides; s++) { const [sx, sy, sa] = pts[Math.floor((0.22 + 0.5 * (s + r() * 0.6) / sides) * N)];
+        stem(sx, sy, sa + (s % 2 ? 1 : -1) * (0.38 + r() * 0.2), len * (0.34 + r() * 0.14), w * 0.6, depth + 1); }
+      const nl = Math.max(2, Math.round((o.n || 12) * len / (ch * (o.stemLen || 0.8))));
+      for (let i = 0; i < nl; i++) {
+        const t = 0.1 + 0.9 * (i + r() * 0.5) / nl, [px, py, pa] = pts[Math.min(N - 1, Math.floor(t * N))];
+        for (const sd of o.pair ? [-1, 1] : [i % 2 ? 1 : -1]) leaves.push([px, py, pa + sd * (o.ang ?? 0.7) * (0.75 + r() * 0.5), o.leaf * ppm * (0.78 + r() * 0.4) * (1 - 0.3 * t * t)]);
+      }
+      leaves.push([x, y, a + (r() - 0.5) * 0.3, o.leaf * ppm * 0.8]); // the leaf at the tip
+    };
+    stem(x0 + cw / 2 + (r() - 0.5) * 16, y0 + ch - 3, -Math.PI / 2 + (r() - 0.5) * 0.2, ch * (o.stemLen || 0.8), o.stemW || 5, 0);
+    for (let i = leaves.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [leaves[i], leaves[j]] = [leaves[j], leaves[i]]; }
+    leaves.forEach((L, i) => { const back = 1 - i / leaves.length; if (o.kind) compound(L[0], L[1], L[2], L[3], back); else leaf(L[0], L[1], L[2], L[3], o.narrow || 1, back); });
+    for (const f of o.fruit || []) if (f.cells.includes(k)) for (let i = 0, n = 2 + Math.floor(r() * 3); i < n; i++) { // citrus among the leaves
+      const L = leaves[Math.floor(r() * leaves.length)], fr = f.r * ppm * (0.85 + r() * 0.3), x = L[0] + Math.cos(L[2]) * fr * 1.2, y = L[1] + Math.sin(L[2]) * fr * 1.2 + fr * 0.6;
+      const gr = g.createRadialGradient(x - fr * 0.35, y - fr * 0.35, fr * 0.1, x, y, fr); gr.addColorStop(0, `rgb(${f.col.map(v => Math.min(255, v + 40)).join(',')})`); gr.addColorStop(0.7, `rgb(${f.col.join(',')})`); gr.addColorStop(1, `rgb(${f.col.map(v => v * 0.6 | 0).join(',')})`);
+      g.fillStyle = gr; g.beginPath(); g.arc(x, y, fr, 0, TAU); g.fill();
+    }
+    if (o.berries && o.berries.cells.includes(k)) for (let i = 0, n = 2 + Math.floor(r() * 3); i < n; i++) { // a pepper tree's pink drupes in winter, in hanging bunches
+      const L = leaves[Math.floor(r() * leaves.length)]; let x = L[0], y = L[1];
+      for (let j = 0; j < 22; j++) { x += (r() - 0.5) * 7; y += 2 + r() * 3; const c = o.berries.col.map(v => v * (0.75 + r() * 0.4) | 0);
+        g.fillStyle = `rgb(${c.join(',')})`; g.beginPath(); g.arc(x, y, 2.4 + r() * 1.4, 0, TAU); g.fill(); }
+    }
+    g.restore();
+    cells.push([x0 / W, 1 - (y0 + ch) / H, (x0 + cw) / W, 1 - y0 / H]); // (texFrom flips the rows: v up)
+    await idle();
+  }
+  return { cv, cells };
+}
+
+// the species: their leaves (sheet, atlas) and their build (make(r, variant) -> crown parameters)
+const CROWNS = {
+  olive: { n: 3, sheet: 'leafset013', bark: 'grey', trans: 0.2, sway: 0.01,
+    atlas: { len: 0.55, leaf: 0.075, n: 16, pair: true, ang: 0.62, sides: 2, narrow: 0.9, tone: { b: 1.0, s: 0.42, h: 6 }, dry: 0.04 },
+    make: (r, i) => ({ stems: { n: [1, 2, 3][i], lean: 0.17 },
+      lv: [{ len: 2.1, r0: 0.32, segs: 4, sides: 9, wig: 0.45, taper: 0.7, kids: 4, s0: 0.65, s1: 1, spread: 0.62, outK: 0.2, upK: 0.15, rr: 0.72, flare: 1.35 },
+        { len: 3.8, segs: 4, sides: 7, wig: 0.4, up: 0.06, grav: 0.08, out: 0.06, taper: 0.45, kids: 6, s0: 0.25, s1: 0.95, spread: 0.78, outK: 0.3, ratio: 0.55, rr: 0.55 },
+        { segs: 3, sides: 5, wig: 0.4, up: 0.03, grav: 0.12, taper: 0.45, kids: 6, s0: 0.2, s1: 1, spread: 0.85, outK: 0.25, ratio: 0.5, rr: 0.6, spray: true, spray0: 0.55 },
+        { segs: 2, sides: 3, wig: 0.35, grav: 0.18, taper: 0.5, minLen: 0.18, spray: true, spray0: 0.15 }],
+      env: { c: [0, 4.4, 0], rx: 3.3 * (0.9 + r() * 0.2), ru: 2.4, rl: 2.1, lump: 0.35 },
+      spray: { len: 0.55, ang: 0.7, droop: 0.12, face: 0.75, cover: 1.1 } }) },
+  oak: { n: 3, sheet: 'leafset024', bark: 'grey', trans: 0.15, sway: 0.008, // coast live oak: low, thick, sinuous limbs; a dense crown wider than it's tall
+    atlas: { len: 0.8, leaf: 0.06, n: 26, ang: 0.8, sides: 3, tone: { b: 0.72, s: 0.72, h: -8 }, dry: 0.06 },
+    make: (r, i) => ({ stems: { n: i === 2 ? 2 : 1, lean: i === 2 ? 0.3 : 0.08 },
+      lv: [{ len: [2.0, 2.6, 1.6][i], r0: 0.55, segs: 4, sides: 11, wig: 0.25, taper: 0.72, kids: 4, s0: 0.6, s1: 1, spread: 0.95, outK: 0.6, upK: 0.05, rr: 0.66, flare: 1.4 },
+        { len: 7.5, segs: 5, sides: 8, wig: 0.4, up: 0.1, grav: 0.07, out: 0.05, taper: 0.4, kids: 7, s0: 0.22, s1: 0.95, spread: 0.8, outK: 0.2, upK: 0.12, ratio: 0.48, rr: 0.5 },
+        { segs: 3, sides: 5, wig: 0.35, up: 0.06, grav: 0.08, taper: 0.4, kids: 5, s0: 0.2, s1: 1, spread: 0.8, outK: 0.15, upK: 0.1, ratio: 0.45, rr: 0.55 },
+        { segs: 2, sides: 4, wig: 0.3, grav: 0.1, taper: 0.45, kids: 3, s0: 0.3, s1: 1, spread: 0.8, ratio: 0.55, rr: 0.6, minLen: 0.3, spray: true, spray0: 0.6 },
+        { segs: 1, sides: 3, wig: 0.3, grav: 0.1, taper: 0.5, minLen: 0.2, spray: true, spray0: 0.2 }],
+      env: { c: [0, 6.6, 0], rx: 7 * (0.88 + r() * 0.24), ru: 4.2, rl: 3.2, lump: 0.4 },
+      spray: { len: 0.8, ang: 0.75, droop: 0.1, face: 0.6, cover: 1.0 } }) },
+  scruboak: { n: 2, sheet: 'leafset024', bark: 'grey', trans: 0.15, sway: 0.01, // many stems from the ground, a dense mound of small dark leaves
+    atlas: { len: 0.45, leaf: 0.045, n: 20, ang: 0.85, sides: 2, tone: { b: 0.66, s: 0.55, h: -12 }, dry: 0.1 },
+    make: (r, i) => ({ stems: { n: [4, 5][i], lean: 0.45 },
+      lv: [{ len: 1.5, r0: 0.16, segs: 3, sides: 6, wig: 0.4, taper: 0.6, kids: 3, s0: 0.45, s1: 1, spread: 0.6, outK: 0.4, upK: 0.15, rr: 0.7, flare: 1.15 },
+        { len: 2.0, segs: 3, sides: 5, wig: 0.4, up: 0.05, grav: 0.1, taper: 0.45, kids: 7, s0: 0.2, s1: 1, spread: 0.8, outK: 0.3, ratio: 0.5, rr: 0.6, spray: true, spray0: 0.5 },
+        { segs: 2, sides: 3, wig: 0.35, grav: 0.15, taper: 0.5, minLen: 0.15, spray: true, spray0: 0.15 }],
+      env: { c: [0, 2.5, 0], rx: 2.6 * (0.9 + r() * 0.2), ru: 1.8, rl: 1.9, lump: 0.4 },
+      spray: { len: 0.45, ang: 0.8, droop: 0.1, face: 0.55, cover: 1.2 }, bend: 0.5 }) },
+  citrus: { n: 2, sheet: 'leafset022', bark: 'grey', trans: 0.15, sway: 0.008, // a lemon and an orange: a short trunk, a dense dark-green dome, fruit
+    atlas: { len: 0.5, leaf: 0.1, n: 11, ang: 0.75, sides: 2, tone: { b: 0.74, s: 0.95, h: -6 }, dry: 0.02, fruit: [{ cells: [5, 6], col: [236, 206, 60], r: 0.038 }, { cells: [7], col: [238, 140, 32], r: 0.042 }] },
+    make: (r, i) => ({ cells: i ? [0, 1, 2, 3, 4, 7] : [0, 1, 2, 3, 4, 5, 6], stems: { n: 1, lean: 0.05 },
+      lv: [{ len: 0.9, r0: 0.11, segs: 2, sides: 7, wig: 0.2, taper: 0.75, kids: 4, s0: 0.7, s1: 1, spread: 0.6, outK: 0.4, upK: 0.2, rr: 0.7, flare: 1.2 },
+        { len: 2.2, segs: 3, sides: 5, wig: 0.35, up: 0.06, grav: 0.06, taper: 0.45, kids: 6, s0: 0.2, s1: 1, spread: 0.8, outK: 0.25, ratio: 0.5, rr: 0.6 },
+        { segs: 2, sides: 4, wig: 0.35, grav: 0.1, taper: 0.5, kids: 4, s0: 0.25, s1: 1, spread: 0.8, ratio: 0.5, rr: 0.6, spray: true, spray0: 0.4 },
+        { segs: 1, sides: 3, wig: 0.3, grav: 0.12, taper: 0.5, minLen: 0.12, spray: true, spray0: 0.1 }],
+      env: { c: [0, 2.4, 0], rx: 2.0, ru: 1.8, rl: 1.6, lump: 0.25 },
+      spray: { len: 0.5, ang: 0.8, droop: 0.08, face: 0.5, cover: 1.5 }, bend: 0.5 }) },
+  slender: { n: 2, sheet: 'leafset001', bark: 'grey', trans: 0.25, sway: 0.014, // a young street tree: one leader, short side branches
+    atlas: { len: 0.55, leaf: 0.085, n: 13, ang: 0.7, sides: 2, tone: { b: 0.92, s: 0.7, h: -8 }, dry: 0.05 },
+    make: (r, i) => ({ stems: { n: 1, lean: 0.04 },
+      lv: [{ len: [7.4, 9][i], r0: 0.15, segs: 5, sides: 8, wig: 0.08, taper: 0.25, kids: 11, s0: 0.3, s1: 0.97, spread: 0.95, outK: 0.2, upK: 0.25, rr: 0.6, flare: 1.2, short: 0.4 },
+        { len: 2.4, segs: 3, sides: 5, wig: 0.3, up: 0.1, grav: 0.1, taper: 0.45, kids: 5, s0: 0.2, s1: 1, spread: 0.8, outK: 0.2, ratio: 0.5, rr: 0.6, spray: true, spray0: 0.6 },
+        { segs: 2, sides: 3, wig: 0.3, grav: 0.12, taper: 0.5, minLen: 0.15, spray: true, spray0: 0.15 }],
+      env: { c: [0, [5.0, 6.2][i], 0], rx: 2.3, ru: [2.8, 3.4][i], rl: [2.4, 2.8][i], lump: 0.3 },
+      spray: { len: 0.55, ang: 0.7, droop: 0.1, face: 0.6, cover: 1.0 } }) },
+  jacaranda: { n: 2, sheet: 'leafset013', bark: 'grey', trans: 0.3, sway: 0.016, // a vase of ascending limbs, a flat-topped, airy crown of fern-like leaves
+    atlas: { len: 0.75, kind: 'bipinnate', leaf: 0.32, n: 5, ang: 0.7, sides: 1, stemLen: 0.6, pairs: 8, leaflet: 0.016, la: 1.1, narrow: 0.75, tone: { b: 1.15, s: 0.9, h: -2 }, dry: 0.05 },
+    make: (r, i) => ({ stems: { n: 1, lean: 0.08 },
+      lv: [{ len: [2.6, 3.2][i], r0: 0.28, segs: 3, sides: 9, wig: 0.15, taper: 0.7, kids: 3, s0: 0.78, s1: 1, spread: 0.5, outK: 0.4, upK: 0.15, rr: 0.72, flare: 1.3 },
+        { len: 6.5, segs: 4, sides: 7, wig: 0.3, up: 0.08, grav: 0.05, taper: 0.4, kids: 6, s0: 0.3, s1: 0.95, spread: 0.6, outK: 0.25, upK: 0.15, ratio: 0.5, rr: 0.55 },
+        { segs: 3, sides: 5, wig: 0.3, up: 0.05, grav: 0.1, taper: 0.4, kids: 7, s0: 0.25, s1: 1, spread: 0.75, ratio: 0.5, rr: 0.55, spray: true, spray0: 0.6 },
+        { segs: 2, sides: 3, wig: 0.3, grav: 0.15, taper: 0.5, minLen: 0.25, spray: true, spray0: 0.3 }],
+      env: { c: [0, 7.6, 0], rx: 5.2, ru: 3.0, rl: 2.4, lump: 0.35, flat: 0.75 },
+      spray: { len: 0.75, ang: 0.7, droop: 0.15, face: 0.7, cover: 0.65 } }) },
+  pepper: { n: 2, sheet: 'leafset013', bark: 'grey', trans: 0.25, sway: 0.018, // California pepper: a gnarled trunk, arching limbs, a curtain of hanging twigs
+    atlas: { len: 0.8, kind: 'pinnate', leaf: 0.26, n: 11, ang: 0.45, sides: 1, stemLen: 0.85, pairs: 12, leaflet: 0.055, la: 0.95, narrow: 0.72, tone: { b: 0.88, s: 0.8, h: 12 }, dry: 0.03, berries: { cells: [4, 5, 6, 7], col: [205, 80, 100] } },
+    make: (r, i) => ({ stems: { n: 1, lean: 0.12 },
+      lv: [{ len: 1.9, r0: 0.38, segs: 3, sides: 9, wig: 0.35, taper: 0.7, kids: 4, s0: 0.6, s1: 1, spread: 0.85, outK: 0.5, upK: 0.1, rr: 0.66, flare: 1.35 },
+        { len: 5.5, segs: 4, sides: 7, wig: 0.35, up: 0.12, grav: 0.18, taper: 0.4, kids: 5, s0: 0.25, s1: 0.95, spread: 0.75, outK: 0.3, upK: 0.1, ratio: 0.5, rr: 0.5 },
+        { segs: 3, sides: 4, wig: 0.3, up: 0.02, grav: 0.35, taper: 0.45, kids: 5, s0: 0.2, s1: 1, spread: 0.7, ratio: 0.6, rr: 0.55 },
+        { len: 1.6, segs: 3, sides: 3, wig: 0.2, grav: 0.9, taper: 0.5, minLen: 0.3, clip: false, spray: true, spray0: 0.05 }],
+      env: { c: [0, 5.6, 0], rx: 5.3, ru: 2.8, rl: 3.6, lump: 0.35 },
+      spray: { len: 0.8, ang: 0.4, droop: 1.3, face: 0.05, cover: 1.1 }, bend: 0.4 }) },
+  eucalyptus: { n: 3, sheet: 'leafset013', bark: 'gum', trans: 0.2, sway: 0.012, // blue gum: a tall pale trunk, irregular limbs, open clumps of hanging leaves
+    atlas: { len: 0.9, leaf: 0.17, n: 10, ang: 0.45, sides: 2, narrow: 0.8, tone: { b: 0.88, s: 0.42, h: 10 }, dry: 0.08 },
+    make: (r, i) => ({ stems: { n: 1, lean: [0.06, 0.12, 0.03][i] },
+      lv: [{ len: [21, 25, 18][i], r0: 0.5, segs: 6, sides: 10, wig: 0.1, taper: 0.2, kids: 12, s0: 0.32, s1: 0.96, spread: 0.95, outK: 0.4, upK: 0.1, rr: 0.55, flare: 1.4, short: 0.35 },
+        { len: 7, segs: 4, sides: 7, wig: 0.4, up: 0.08, grav: 0.1, taper: 0.4, kids: 6, s0: 0.3, s1: 1, spread: 0.7, outK: 0.2, upK: 0.1, ratio: 0.5, rr: 0.55 },
+        { segs: 3, sides: 4, wig: 0.35, grav: 0.2, taper: 0.45, kids: 6, s0: 0.3, s1: 1, spread: 0.7, ratio: 0.55, rr: 0.6, spray: true, spray0: 0.6 },
+        { segs: 2, sides: 3, wig: 0.3, grav: 0.45, taper: 0.5, minLen: 0.2, spray: true, spray0: 0.2 }],
+      env: { c: [0, [14, 16.5, 12][i], 0], rx: [7, 8, 6][i], ru: [7.5, 8.5, 6][i], rl: [7, 8, 6][i], lump: 0.5 },
+      spray: { len: 0.9, ang: 0.5, droop: 1.0, face: 0.1, cover: 1.2 }, bend: 0.4 }) },
+  sycamore: { n: 2, sheet: 'leafset025', bark: 'gum', trans: 0.3, sway: 0.014, // western sycamore: a leaning, forking pale trunk, crooked limbs, big lobed leaves going over in winter
+    atlas: { len: 0.9, leaf: 0.17, n: 5, ang: 0.7, sides: 2, stemLen: 0.75, tone: { b: 1.02, s: 0.6, h: -12 }, dry: 0.25 },
+    make: (r, i) => ({ stems: { n: 1, lean: [0.22, 0.36][i] },
+      lv: [{ len: [3.2, 2.4][i], r0: 0.42, segs: 4, sides: 9, wig: 0.3, taper: 0.7, kids: 3, s0: 0.55, s1: 1, spread: 0.7, outK: 0.4, upK: 0.15, rr: 0.7, flare: 1.35 },
+        { len: 8, segs: 5, sides: 7, wig: 0.5, up: 0.1, grav: 0.06, taper: 0.4, kids: 8, s0: 0.25, s1: 0.95, spread: 0.75, outK: 0.25, upK: 0.12, ratio: 0.48, rr: 0.52 },
+        { segs: 3, sides: 5, wig: 0.45, up: 0.05, grav: 0.1, taper: 0.4, kids: 7, s0: 0.25, s1: 1, spread: 0.8, ratio: 0.5, rr: 0.55, spray: true, spray0: 0.55 },
+        { segs: 2, sides: 3, wig: 0.35, grav: 0.12, taper: 0.5, minLen: 0.2, spray: true, spray0: 0.3 }],
+      env: { c: [0, 8.6, 0], rx: 7, ru: 5, rl: 5, lump: 0.45 },
+      spray: { len: 0.9, ang: 0.75, droop: 0.15, face: 0.6, cover: 0.7 } }) },
+};
+export const __crowns = { crown, CROWNS, Builder, rng }; // (for tools: grow one without a page)
+const atlasSeed = name => 1000 + name.length * 31 + name.charCodeAt(0), treeSeed = (name, i) => 2000 + i * 17 + name.charCodeAt(1) * 7;
+// one grown tree on its own, for tools/tree-lab.html: { geo, mats, atlas (the sprigs' canvas), stats }
+export async function growOne(THREE, name, i = 0, { base = 'assets/pbr/atlas/', detail = 1 } = {}) {
+  const c = CROWNS[name], sheet = await sheetImage(base, c.sheet), at = await sprayAtlas(sheet, leafBlobs(sheet), rng(atlasSeed(name)), c.atlas);
+  const leaf = texFrom(THREE, at.cv), bark = texFrom(THREE, barkCanvas(c.bark, rng({ gum: 18, grey: 23 }[c.bark] || 19)), true, true); leaf.userData.bakeCut = 0.2;
+  const r = rng(treeSeed(name, i)), B = new Builder(); B.sprayCells = at.cells; const stats = crown(B, r, c.make(r, i), detail);
+  const mats = [new THREE.MeshStandardMaterial({ map: bark, roughness: 0.95, vertexColors: true }), new THREE.MeshStandardMaterial({ map: leaf, alphaTest: 0.5, alphaToCoverage: true, roughness: 0.75, side: THREE.DoubleSide, vertexColors: true })];
+  return { geo: B.geometry(THREE), mats, atlas: at.cv, stats };
+}
+
+async function makeVariants(THREE, base, skip = new Set(), detail = 1) {
   const r0 = rng(77);
-  const [gum, pepper, oak] = await Promise.all(['leafset022', 'leafset013', 'leafset024'].map(n => sheetImage(base, n))), cyp = pepper; // cypress: the narrow leaves, small and dark
+  const names = new Set(['leafset013']); for (const [k, c] of Object.entries(CROWNS)) if (!skip.has(k)) names.add(c.sheet);
+  const sheets = new Map(await Promise.all([...names].map(async n => [n, await sheetImage(base, n)]))), cyp = sheets.get('leafset013'); // cypress, pines: the narrow leaves, small and dark
   const card = async (sheet, o, seed) => { await idle(); return texFrom(THREE, twigCard(sheet, leafBlobs(sheet), rng(seed), o)); };
   const T = {
-    gum: await card(gum, { twigs: 7, leaves: 460, size: 42, hang: 0.6 }, 11), pepper: await card(pepper, { twigs: 8, leaves: 700, size: 26, hang: 0.9 }, 12),
     cyp: await card(cyp, { twigs: 12, leaves: 1100, size: 16, dark: 0.88 }, 14),
-    oak: await card(oak, { twigs: 9, leaves: 900, size: 17, dark: 0.82, hang: 0.15 }, 31), // coast live oak: small, glossy, dark leaves
     needle: await card(cyp, { twigs: 14, leaves: 1500, size: 20, dark: 0.8 }, 41), // pine tufts: the narrow leaves, close and dark
-    syc: await card(gum, { twigs: 8, leaves: 520, size: 38, hang: 0.25 }, 43), // western sycamore: big, pale-green leaves
     barkPine: texFrom(THREE, barkCanvas('pine', rng(44)), true, true),
     fan: texFrom(THREE, palmFanLeaf(rng(15))), date: texFrom(THREE, palmPinnaLeaf(rng(16))), dead: texFrom(THREE, palmPinnaLeaf(rng(17), true)), queen: texFrom(THREE, palmPinnaLeaf(rng(22), false, true)),
     barkGum: texFrom(THREE, barkCanvas('gum', rng(18)), true, true), bark: texFrom(THREE, barkCanvas('brown', rng(19)), true, true),
@@ -321,10 +641,10 @@ async function makeVariants(THREE, base, skip = new Set()) {
   };
   const mats = (bark, leaf) => [new THREE.MeshStandardMaterial({ map: bark, roughness: 0.95 }), new THREE.MeshStandardMaterial({ map: leaf, alphaTest: 0.5, roughness: 0.75, side: THREE.DoubleSide })];
   const S = {
-    palm_fan: { trans: 0.25, sway: 0.006, list: [] }, palm_date: { trans: 0.25, sway: 0.008, list: [] }, palm_queen: { trans: 0.3, sway: 0.012, list: [] }, eucalyptus: { trans: 0.2, sway: 0.01, list: [] },
-    pepper: { trans: 0.25, sway: 0.016, list: [] }, cypress: { trans: 0.15, sway: 0.008, list: [] }, // jacarandas and the small slender trees are scans now (assets/nature)
-    oak: { trans: 0.15, sway: 0.008, list: [] }, pine: { trans: 0.12, sway: 0.007, list: [] }, sycamore: { trans: 0.25, sway: 0.012, list: [] },
+    palm_fan: { trans: 0.25, sway: 0.006, list: [] }, palm_date: { trans: 0.25, sway: 0.008, list: [] }, palm_queen: { trans: 0.3, sway: 0.012, list: [] },
+    cypress: { trans: 0.15, sway: 0.008, list: [] }, pine: { trans: 0.12, sway: 0.007, list: [] },
   };
+  for (const [k, c] of Object.entries(CROWNS)) S[k] = { trans: c.trans, sway: c.sway, list: [] };
   const jobs = [], grow = (name, fn, bark, leaf) => skip.has(name) || jobs.push(() => { const B = new Builder(); fn(B); S[name].list.push({ geo: B.geometry(THREE), mats: mats(bark, leaf) }); });
   // palms, each its own: tall leaners curving back up, trimmed ones with a boot, young bushy ones still in their skirts
   const FAN = [{ height: 22, lean: 0.12, curve: 0.3, fronds: 30, boot: 1.6 }, { height: 14, lean: 0.05, fronds: 38, skirt: 3.6 }, { height: 26, lean: 0.32, curve: 0.65, fronds: 26, boot: 1.2 },
@@ -334,19 +654,20 @@ async function makeVariants(THREE, base, skip = new Set()) {
   DATE.forEach((f, i) => { const r = rng(200 + i); grow('palm_date', B => palm(B, r, { kind: 'date', r0: 0.62, r1: 0.52, ...f }), T.barkDate, T.date); });
   const QUEEN = [{ height: 9, lean: 0.06, fronds: 16 }, { height: 12, lean: 0.16, curve: 0.5, fronds: 13, frond: 1.1 }];
   QUEEN.forEach((f, i) => { const r = rng(250 + i); grow('palm_queen', B => palm(B, r, { kind: 'queen', r0: 0.2, r1: 0.17, ...f }), T.barkFan, T.queen); });
-  for (let i = 0; i < 3; i++) { const r = rng(300 + i); grow('eucalyptus', B => broadleaf(B, r, { trunk: [6, 8, 5][i], radius: 0.42, depth: 3, kids: [3, 3, 2], spread: [0.55, 0.65, 0.7], ratio: [0.9, 0.7, 0.6], wiggle: 0.4, up: 0.22, droop: 0.35, cards: 11, card: 2.3, hang: 0.45, tall: 1.4 }), T.barkGum, T.gum); }
-  for (let i = 0; i < 2; i++) { const r = rng(500 + i); grow('pepper', B => broadleaf(B, r, { trunk: 2.2, radius: 0.36, depth: 3, kids: [4, 3, 2], spread: [0.8, 0.7, 0.6], ratio: [1.1, 0.6, 0.55], wiggle: 0.45, up: 0.05, droop: 0.6, cards: 8, card: 1.8, hang: 0.85, tall: 1.6 }), T.bark, T.pepper); }
   for (let i = 0; i < 2; i++) { const r = rng(600 + i); grow('cypress', B => cypress(B, r, [11, 14][i]), T.bark, T.cyp); }
-  // coast live oak: a short, thick trunk splitting low into big sinuous limbs; a dense, rounded crown wider than it is tall
-  for (let i = 0; i < 3; i++) { const r = rng(700 + i); grow('oak', B => broadleaf(B, r, { trunk: [1.8, 2.3, 1.5][i], radius: 0.55, depth: 3, kids: [4, 3, 3], spread: [1.0, 0.75, 0.65], ratio: [2.4, 0.62, 0.55], wiggle: 0.5, up: 0.04, droop: 0.25, cards: 11, card: 1.7, hang: 0.1, tall: 0.9 }), T.bark, T.oak); }
   // pines: a tall young Jeffrey (a cone), an old one (a rounded, open crown high on a bare trunk), a spreading Coulter or
   // Torrey pine (low, broad, wind-shaped)
   const PINE = [{ height: 22, r0: 0.42, clear: 0.32, whorl: 1.1, spread: 4.6, rise: 0.35, sag: 0.35, round: false, tufts: 3, tuft: 1.4 },
     { height: 20, r0: 0.55, clear: 0.45, whorl: 1.3, spread: 5.2, rise: 0.4, sag: 0.25, round: true, tufts: 3, tuft: 1.5 },
     { height: 12, r0: 0.4, clear: 0.2, whorl: 1.0, spread: 5.5, rise: 0.55, sag: 0.15, round: true, tufts: 3, tuft: 1.6 }];
   PINE.forEach((f, i) => { const r = rng(800 + i); grow('pine', B => pine(B, r, f), T.barkPine, T.needle); });
-  // western sycamore: a pale mottled trunk that leans and forks, big limbs reaching out over the creek, an open crown
-  for (let i = 0; i < 2; i++) { const r = rng(900 + i); grow('sycamore', B => broadleaf(B, r, { trunk: [3.2, 2.4][i], radius: 0.42, lean: [0.22, 0.38][i], depth: 3, kids: [3, 3, 2], spread: [0.75, 0.7, 0.6], ratio: [1.5, 0.7, 0.6], wiggle: 0.6, up: 0.14, droop: 0.2, cards: 9, card: 2.1, hang: 0.2, tall: 1.0 }), T.barkGum, T.syc); }
+  // the street and yard trees, limb by limb (crown): each species' sprigs painted once, its variants grown on them
+  const bark = { brown: T.bark, gum: T.barkGum, grey: texFrom(THREE, barkCanvas('grey', rng(23)), true, true) };
+  for (const [name, c] of Object.entries(CROWNS)) {
+    if (skip.has(name)) continue;
+    const sheet = sheets.get(c.sheet), at = await sprayAtlas(sheet, leafBlobs(sheet), rng(atlasSeed(name)), c.atlas), leafTex = texFrom(THREE, at.cv); leafTex.userData.bakeCut = 0.2;
+    for (let i = 0; i < c.n; i++) { const r = rng(treeSeed(name, i)); grow(name, B => { B.sprayCells = at.cells; crown(B, r, c.make(r, i), detail); }, bark[c.bark], leafTex); }
+  }
   for (const j of jobs) { await idle(); j(); } // one tree at a time between frames
   for (const k of Object.keys(S)) if (!S[k].list.length) delete S[k];
   return S;
@@ -358,15 +679,20 @@ varying vec3 vN; varying vec2 vUv2;
 void main() { vUv2 = uv; vN = normalize(mat3(modelViewMatrix) * mat3(instanceMatrix) * normal); gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); }`;
 const BAKE_NRM_FS = /* glsl */`
 uniform sampler2D map; uniform float useMap; varying vec3 vN; varying vec2 vUv2;
-void main() { if (useMap > 0.5 && texture2D(map, vUv2).a < 0.5) discard; vec3 n = normalize(vN) * (gl_FrontFacing ? 1.0 : -1.0); n.z = max(n.z, 0.05); gl_FragColor = vec4(normalize(n) * 0.5 + 0.5, 1.0); }`;
+void main() { if (useMap > 0.0 && texture2D(map, vUv2).a < useMap) discard; vec3 n = normalize(vN) * (gl_FrontFacing ? 1.0 : -1.0); n.z = max(n.z, 0.05); gl_FragColor = vec4(normalize(n) * 0.5 + 0.5, 1.0); }`;
 
 function decodeDir(fx, fy) { const ax = (fx + 0.5) / G * 2 - 1, ay = (fy + 0.5) / G * 2 - 1; const d = [(ax + ay) * 0.5, 0, (ax - ay) * 0.5]; d[1] = 1 - Math.abs(d[0]) - Math.abs(d[2]); return norm(d); }
 
 // opts.skip: species a real model now draws (assets/nature/veg.json), not grown
 export async function growTrees(THREE, renderer, base = 'assets/pbr/atlas/', opts = {}) {
-  const S = await makeVariants(THREE, base, opts.skip);
+  const S = await makeVariants(THREE, base, opts.skip, opts.detail ?? 1);
   if (!Object.keys(S).length) return new Map();
-  return speciesFrom(THREE, renderer, S, opts);
+  // baked a few species at a time: one atlas of them all held ~400 MB of multisampled targets at once
+  const out = new Map(); out.targets = []; let part = {}, nv = 0;
+  const flush = async () => { if (!nv) return; const m = await speciesFrom(THREE, renderer, part, opts); for (const [k, v] of m) out.set(k, v); out.targets.push(...m.targets); part = {}; nv = 0; };
+  for (const [k, sp] of Object.entries(S)) { if (nv && nv + sp.list.length > 8) await flush(); part[k] = sp; nv += sp.list.length; }
+  await flush();
+  return out;
 }
 // species records (vegetation library format) from { name: { trans, sway, list: [{ geo, mats }] } }, all baked into one
 // impostor atlas (src/nature/rocks.js uses it too)
@@ -382,8 +708,10 @@ export async function speciesFrom(THREE, renderer, S, opts = {}) {
     const bx = k % cols, by = Math.floor(k / cols), bb = v.geo.boundingBox, c = [(bb.min.x + bb.max.x) / 2, (bb.min.y + bb.max.y) / 2, (bb.min.z + bb.max.z) / 2];
     let R = 0; const P = v.geo.attributes.position; for (let i = 0; i < P.count; i++) R = Math.max(R, Math.hypot(P.getX(i) - c[0], P.getY(i) - c[1], P.getZ(i) - c[2]));
     R *= 1.02; v.block = [bx, by]; v.center = c; v.radius = R; v.height = bb.max.y; v.width = Math.max(bb.max.x - bb.min.x, bb.max.z - bb.min.z);
-    const matsA = v.mats.map(m => new THREE.MeshBasicMaterial({ map: m.map, vertexColors: true, alphaTest: m.alphaTest || 0, side: THREE.DoubleSide }));
-    const matsN = v.mats.map(m => new THREE.ShaderMaterial({ vertexShader: BAKE_NRM_VS, fragmentShader: BAKE_NRM_FS, side: THREE.DoubleSide, uniforms: { map: { value: m.map }, useMap: { value: m.alphaTest ? 1 : 0 } } }));
+    // (a leaf sheet can ask for a lower cut in the bake, bakeCut: a sprig shrunk to a few texels has under half cover, and at 0.5 the crown baked bare)
+    const cut = m => m.alphaTest ? (m.map && m.map.userData.bakeCut) || m.alphaTest : 0;
+    const matsA = v.mats.map(m => new THREE.MeshBasicMaterial({ map: m.map, vertexColors: true, alphaTest: cut(m), side: THREE.DoubleSide }));
+    const matsN = v.mats.map(m => new THREE.ShaderMaterial({ vertexShader: BAKE_NRM_VS, fragmentShader: BAKE_NRM_FS, side: THREE.DoubleSide, uniforms: { map: { value: m.map }, useMap: { value: cut(m) } } }));
     const iA = new THREE.InstancedMesh(v.geo, matsA, G * G), iN = new THREE.InstancedMesh(v.geo, matsN, G * G);
     const m4 = new THREE.Matrix4(), rot = new THREE.Matrix4(), sc = new THREE.Matrix4(), tr = new THREE.Matrix4(), tc = new THREE.Matrix4().makeTranslation(-c[0], -c[1], -c[2]);
     for (let fy = 0; fy < G; fy++) for (let fx = 0; fx < G; fx++) {
