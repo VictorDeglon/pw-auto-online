@@ -218,9 +218,10 @@ const TRIMS = {
   apt: { win: ['foam', 0.6], shut: 0, porch: 0, gutter: 0.5 }, civic: { win: ['foam', 0.5], shut: 0, porch: 0, gutter: 0.4 },
   estate: { win: ['wood', 0.85], shut: 0.12, porch: 0.25, gutter: 0.85 },
 };
-const TRIM_FOAM = [[0xf2efe6, 3], [0xece6d6, 2], [0xe3dcc8, 2]], TRIM_WOOD = [[0xf2efe6, 6], [0x3b332b, 2], [0x5a4636, 2]], TRIM_METAL = [[0x2a2a2c, 3], [0x3b332b, 1]];
+const SDOOR_C = [0xb5b2ac, 0x8c8a84, 0x5d6468, 0x7a5a42, 0x6f7a66, 0x9c3f30, 0x3f5568, 0xc9c0aa, 0x4a4a4a]; // steel doors and shutters behind the shops
+const TRIM_FOAM = [[0xf2efe6, 3], [0xece6d6, 2], [0xe3dcc8, 2], [0xcbb99a, 1], [0xb7b3aa, 1], [0x8d8172, 1]], TRIM_WOOD = [[0xf2efe6, 6], [0x3b332b, 2], [0x5a4636, 2], [0x4c5a5e, 1], [0x5c6a54, 1], [0x7a3b2e, 1], [0xd9cbb0, 1]], TRIM_METAL = [[0x2a2a2c, 3], [0x3b332b, 1]];
 const TRIM_ESTATE = [[0xf4f2ec, 8], [0xe6dcc6, 3], [0x3b332b, 1]]; // white vinyl, almond, now and then the original bronze aluminium
-const SHUTTERS = [[0x2f4a35, 3], [0x1f1f1f, 3], [0x6e2a22, 2], [0x233548, 2], [0xece8de, 2], [0x7d8a6a, 2], [0x4a3a2c, 1]];
+const SHUTTERS = [[0x2f4a35, 3], [0x1f1f1f, 3], [0x6e2a22, 2], [0x233548, 2], [0xece8de, 2], [0x7d8a6a, 2], [0x4a3a2c, 1], [0x3f6f7a, 1], [0x5a5f63, 1], [0xa0532e, 1], [0x3a2f45, 1]];
 // how often a street front gets a wainscot (the SoCal "stone on the front")
 const WAINS = { estate: 0.25, tract: 0.22, spanish: 0.1, ranch: 0.38, modern: 0.12, cottage: 0.05, bungalow: 0.06, strip: 0.3, shop: 0.15, civic: 0.2, row: 0.15, apartment: 0.1 };
 
@@ -551,9 +552,19 @@ export function chimney(frames, roles, g, wallTop, pitch, r) {
 // real pieces can be fitted round them. u: metres along the wall from its first corner, v: metres above the ground.
 //   openings({ style, role, len, fH, floors, seed, gBit, gSide }) -> [{ k, u0, u1, v0, v1, fl }]
 //   k: 'win' (a house, apartment or upstairs window), 'door', 'garage', 'store' (a storefront bay), 'sdoor' (a service door)
+// A building's look, 0..15: its window frames, their glazing bars and how well it's been kept. It travels in the wall's
+// seed ((look + the wall's own fraction) / 16), so the shader (surfaces.js: the same tables) and this file agree to the bit
+export const LOOKS = { frame: [0, 0, 0, 0, 0, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3], grid: [0, 1, 0, 1, 2, 0, 0, 1, 0, 0, 1, 2, 0, 0, 2, 1], age: [0.12, 0.35, 0.6, 0.86, 0.5, 0.4, 0.75, 0.96, 0.08, 0.5, 0.82, 0.3, 0.02, 0.25, 0.1, 0.45] };
+export const FRAME_C = [0xf6f5f1, 0xe3d6bb, 0x9a8d80, 0x55565a], DOOR_C = [0x8a6a4e, 0x4b4c4f, 0xb0584f, 0x617c98, 0x7f937e, 0xcfa24a, 0x4f9a9a, 0xf2f0ea, 0xb98a5a], GAR_C = [0xf5f4ee, 0xf5f4ee, 0xddcfb2, 0x8d7862, 0x6a6d70, 0xa8ae9e]; // white vinyl, almond, bronze, black; ... (sRGB)
+const LOOKS_OF = { tract: [0, 1, 2, 3, 4, 5, 6, 8, 9], spanish: [5, 8, 9, 10, 11, 2, 6], ranch: [1, 3, 2, 6, 7, 10, 4], modern: [12, 13, 14, 8, 0], cottage: [1, 3, 4, 15, 7], bungalow: [3, 2, 6, 7, 9, 10], estate: [0, 1, 8, 11, 12, 14, 15] };
+export const lookOf = (hs, r) => { const L = LOOKS_OF[hs]; return L ? L[Math.min(L.length - 1, Math.floor(r * L.length))] : Math.min(15, Math.floor(r * 16)); };
+export const wallSeed = (look, s) => (look + Math.min(0.9995, ((s % 1) + 1) % 1)) / 16;
+const half = x => { if (!(x > 0)) return 0; const s = 2 ** (Math.floor(Math.log2(x)) - 10); return Math.floor(x / s) * s; }; // as a half float keeps it (the facade attribute is stored so)
+export const ownOf = seed => { const s = half(seed) * 16; return s - Math.floor(s); }; // the wall's own fraction
+const pickN = (w, k, b, n) => { const x = w * k + b; return Math.floor((x - Math.floor(x)) * n); };
 const sH11 = n => { const x = Math.sin(n * 91.3458) * 47453.5453; return x - Math.floor(x); };
 export function openings(o) {
-  const { style, role, fH, seed } = o, floors = Math.max(1, Math.min(7, o.floors)), front = role === 1, back = role === 2, out = [];
+  const { style, role, fH } = o, own = ownOf(o.seed), floors = Math.max(1, Math.min(7, o.floors)), front = role === 1, back = role === 2, out = [];
   if (style === 0 || style === 5 || style === 7) { // a house, apartments, a hall, townhouses (a unit at a time on the street and back walls)
     const unit = style === 7 && (front || back) ? Math.max(1, Math.floor(o.len / 6.5 + 0.5)) : 1, uw = o.len / unit;
     for (let ui = 0; ui < unit; ui++) {
@@ -564,7 +575,7 @@ export function openings(o) {
       if (hasG) out.push({ k: 'garage', u0: off + gx0, u1: off + gx0 + gw, v0: 0, v1: 2.15, fl: 0 });
       if (door) out.push({ k: 'door', u0: off + dx0, u1: off + dx0 + 0.96, v0: 0, v1: 2.1, fl: 0 });
       const n = Math.floor((len - 0.6) / (front ? 3.3 : 3.9)); if (n < 1) continue;
-      const sp = len / n, sk = Math.floor(Math.fround(Math.fround(seed) * 13)); // (the shader's float32 arithmetic)
+      const sp = len / n, sk = Math.floor(own * 13);
       for (let fl = 0; fl < floors; fl++) for (let k = 0; k < n; k++) {
         const pic = front && fl === 0 && sp >= 3.2 && (k + sk) % 3 === 0, bath = !front && !back && n > 1 && (k * 2 + sk + fl) % 5 === 0;
         const slide = back && fl === 0 && style === 0 && sp >= 2.9 && k === sk % n, wide = back && fl === 0 && !slide && sp >= 3.4 && (k + sk) % 2 === 0, blank = !front && !back && n > 2 && (k + sk) % 4 === 3;
@@ -577,7 +588,7 @@ export function openings(o) {
   } else if (style === 1) { // a shop: storefront bays on the street, a service door behind, windows upstairs
     const st0 = Math.min(fH, 4.6), up = floors - 1;
     if (front) { const nb = Math.max(1, Math.floor(o.len / 7.2)), bw = o.len / nb;
-      for (let k = 0; k < nb; k++) { const isDoor = (k + Math.floor(seed * 7)) % 2 < 1; out.push({ k: 'store', u0: k * bw + 0.4, u1: (k + 1) * bw - 0.4, v0: 0.45, v1: 3.05, fl: 0, door: isDoor ? [k * bw + bw / 2 - 0.95, k * bw + bw / 2 + 0.95] : null, bw }); } }
+      for (let k = 0; k < nb; k++) { const isDoor = (k + Math.floor(own * 7)) % 2 < 1; out.push({ k: 'store', u0: k * bw + 0.4, u1: (k + 1) * bw - 0.4, v0: 0.45, v1: 3.05, fl: 0, door: isDoor ? [k * bw + bw / 2 - 0.95, k * bw + bw / 2 + 0.95] : null, bw }); } }
     else if (back) for (let k = 0; (k + 0.5) * 16 + 0.5 <= o.len; k++) out.push({ k: 'sdoor', u0: (k + 0.5) * 16 - 0.5, u1: (k + 0.5) * 16 + 0.5, v0: 0, v1: 2.1, fl: 0 });
     if (up > 0 && o.len > 3) { const st = (fH - st0) / up;
       for (let fl = 0; fl < up; fl++) for (let k = 0; (k + 0.5) * 2.4 + 0.7 <= o.len; k++) { const cx = (k + 0.5) * 2.4; out.push({ k: 'win', u0: cx - 0.7, u1: cx + 0.7, v0: st0 + fl * st + 0.9, v1: st0 + fl * st + 2.4, fl: fl + 1, shop: 1 }); } }
@@ -587,7 +598,7 @@ export function openings(o) {
   } else if (style === 6) { // a garage: sectional doors to the street, maybe a side door
     if (front && o.len > 2.4) { const nd = o.len < 7.4 ? 1 : Math.floor((o.len - 0.3) / 3.2), dw = nd < 2 ? (o.len > 5.8 ? 4.9 : Math.min(2.75, o.len - 0.5)) : 2.6, sp = o.len / nd;
       for (let k = 0; k < nd; k++) { const x0 = k * sp + (sp - dw) / 2; out.push({ k: 'garage', u0: x0, u1: x0 + dw, v0: 0, v1: 2.15, fl: 0 }); } }
-    else if (!front && !back && o.len > 3.2 && sH11(seed * 3.1 + role) < 0.5) out.push({ k: 'sdoor', u0: o.len / 2 - 0.45, u1: o.len / 2 + 0.45, v0: 0, v1: 2.05, fl: 0 });
+    else if (!front && !back && o.len > 3.2 && pickN(own, 5.3, 0.21, 2) < 1) out.push({ k: 'sdoor', u0: o.len / 2 - 0.45, u1: o.len / 2 + 0.45, v0: 0, v1: 2.05, fl: 0 });
   }
   return out;
 }
@@ -598,11 +609,16 @@ export function openings(o) {
 // casings, garage jambs, storefront mullions, gutters and downspouts, balcony rails. And the bigger ones that belong in
 // the town's own meshes (a front porch, balcony slabs), returned for index.html to draw.
 //   facadeKit(frames, roles, plan, { g, fH, floors, style, seeds (per wall), gBit (per wall), gSide, eaves, wallTop })
-//     -> { items: [{ k, x, y, z, ry, sx, sy, sz, c }], porch, balconies: [{ f, u0, u1, y, d }] }
-const box = (items, k, f, u, v, d, w, h, t, c) => items.push({ k, x: f.ax + f.tx * u + f.ox * d, y: v, z: f.az + f.tz * u + f.oz * d, ry: Math.atan2(f.ox, f.oz), sx: w, sy: h, sz: t, c });
+//        near: true for the building blocks as well
+//     -> { blocks: [{ hi, ... }], items: [{ k, x, y, z, ry, sx, sy, sz, c }], porch, balconies: [{ f, u0, u1, y, d }] }
+const HI = { box: 'board', metal: 'boardM' }; // near the camera a plain box is a bevelled, worn board
+const box = (items, k, f, u, v, d, w, h, t, c) => items.push({ k, hi: HI[k], x: f.ax + f.tx * u + f.ox * d, y: v, z: f.az + f.tz * u + f.oz * d, ry: Math.atan2(f.ox, f.oz), sx: w, sy: h, sz: t, c });
 export function facadeKit(frames, roles, P, o) {
-  const T = P.trim, items = [], balconies = [], g = o.g; let porch = null, patio = null;
-  if (!T) return { items, porch, patio, balconies };
+  const T = P.trim || {}, items = [], balconies = [], g = o.g, rec = o.recess, homey = o.style === 0 || o.style === 5 || o.style === 7; let porch = null, patio = null, served = false, taps = 0;
+  if (!P.trim && !P.box && !homey && o.style !== 6 && o.style !== 2) return { items, blocks: [], porch, patio, balconies };
+  // the building blocks (src/world/blocks.js), near the camera only, so made only when asked for (o.near): origin at the middle of the bottom edge, d metres out from the wall
+  const blocks = [], put = (hi, f, u, y, d, w, h, c, z = 1) => o.near && blocks.push({ k: null, hi, x: f.ax + f.tx * u + f.ox * d, y, z: f.az + f.tz * u + f.oz * d, ry: Math.atan2(f.ox, f.oz), sx: w, sy: h, sz: z, c });
+  const look = Math.floor(half(o.seeds[0] || 0) * 16), frameC = FRAME_C[LOOKS.frame[look]], grid = LOOKS.grid[look];
   // the footprint's walls, then any upper-storey bands (a two-storey wing: their own role, floors and seed; only their
   // upper windows count)
   const walls = frames.map((f, i) => ({ f, i, role: roles[i] || 0, seed: o.seeds[i], gBit: o.gBit[i], fH: o.fH, floors: o.floors, minV: -1e9 }))
@@ -612,6 +628,25 @@ export function facadeKit(frames, roles, P, o) {
   walls.forEach(({ f, i, role, seed, gBit, fH, floors, minV }) => {
     if (f.len < 1) return;
     const ops = openings({ style: o.style, role, len: f.len, fH, floors, seed, gBit, gSide: o.gSide }).filter(p => p.v0 >= minV);
+    const own = ownOf(seed), cut = rec && role !== 2, free = (u0, u1, v0, v1) => u0 > 0.25 && u1 < f.len - 0.25 && !ops.some(q => q.u1 + 0.2 > u0 && q.u0 - 0.2 < u1 && q.v1 + 0.15 > v0 && q.v0 - 0.15 < v1);
+    for (const p of ops) { // the real windows and doors, where the shader paints them: set back in the wall where the opening is cut
+      const w = p.u1 - p.u0, h = p.v1 - p.v0, uc = (p.u0 + p.u1) / 2, sunk = cut && p.u0 > 0.05 && p.u1 < f.len - 0.05, niche = sunk && p.k === 'door' && rec.alcove && role === 1;
+      if (p.k === 'win') { const d = (sunk ? -rec.win : 0) + 0.002, fw = p.shop ? 0.06 : 0.055; put(p.shop ? 'win0' : p.pic ? 'win3' : 'win2', f, uc, g + p.v0, d, w, h, p.shop ? 0x5a5a5a : frameC); if (!p.shop && !p.slide) put('sill', f, uc, g + p.v0 + 0.004, 0, w, 1, o.wallHex);
+        if (!p.shop && grid) { const a = p.u0 + fw, b = p.u1 - fw, lo = p.v0 + fw, hi = p.v1 - fw, us = [], vs = []; if (grid === 1) { const m = p.pic ? 3 : 2, n = Math.max(1, Math.floor((b - a) / m / 0.32 + 0.5)), r = Math.max(1, Math.floor((hi - lo) / 0.36 + 0.5)); for (let j = 1; j < m * n; j++) if (j % n) us.push(a + (b - a) * j / (m * n)); for (let j = 1; j < r; j++) vs.push(lo + (hi - lo) * j / r); } else { us.push(a + 0.16, b - 0.16); vs.push(lo + 0.16, hi - 0.16); }
+          for (const u of us) put('bar', f, u, g + lo, d, 0.022, hi - lo, frameC); for (const v of vs) put('bar', f, (a + b) / 2, g + v - 0.011, d, b - a, 0.022, frameC); }
+        if (p.slide) put('boardM', f, p.u0 + w / 2 + 0.1, g + p.v0 + 0.9, d + 0.055, 0.03, 0.25, 0xc8c8c4, 0.03); }
+      else if (p.k === 'door' && homey) { const d = (niche ? -0.9 : sunk ? -0.2 : 0) + 0.002, q = pickN(own, 11, 0, 9), kind = o.look === 'spanish' ? (own < 0.7 ? 'doorPlank' : 'door6') : o.look === 'modern' ? 'doorFlush' : ['door6', 'door6', 'doorLite', 'doorLite', 'doorFlush', 'doorPlank'][pickN(own, 7, 0.4, 6)]; put(kind, f, uc, g, d, w, h, DOOR_C[q]);
+        const ex = niche ? 0.41 : 0.21, a = p.u0 - ex - 0.2, b = p.u1 + ex + 0.2; if (free(b - 0.12, b + 0.12, 1.5, 2.1)) put('lamp', f, b, g + 1.8, 0.005, 1, 1, 0xffffff); if (own > 0.5 && free(a - 0.12, a + 0.12, 1.5, 2.1)) put('lamp', f, a, g + 1.8, 0.005, 1, 1, 0xffffff); }
+      else if (p.k === 'garage') { const q = pickN(own, 5, 0.13, 6), k = w > 3 ? 8 : 4, s = o.look === 'modern' ? 'garF' : (o.look === 'spanish' || o.look === 'cottage' || o.look === 'estate') && own < 0.6 ? 'garW' + k : own < 0.4 ? 'garG' + k : own < 0.5 ? 'garF' : 'gar' + k; put(s, f, uc, g, (sunk ? -0.17 : 0) + 0.002, w, h, GAR_C[q]); }
+      else if (p.k === 'sdoor') { put(homey || o.style === 6 ? 'door6' : 'doorSteel', f, uc, g, 0.002, w, h, o.style === 1 ? SDOOR_C[pickN(own, 9, uc * 0.061, SDOOR_C.length)] : 0xeeece4); if (o.style === 1) put('pack', f, uc, g + 2.45, 0, 1, 1, 0xffffff); }
+      else if (p.k === 'store' && p.door) put('storeDoor', f, (p.door[0] + p.door[1]) / 2, g + 0.02, 0.004, p.door[1] - p.door[0], 2.29, own < 0.6 ? 0x141415 : 0x47382a);
+      else if (p.k === 'roll') put('roll', f, uc, g, 0.004, w, h, SDOOR_C[pickN(own, 9, uc * 0.061, SDOOR_C.length)]);
+    }
+    // what a house is served by: the electric panel and the gas meter on a side wall, a hose bib front and back, the dryer's vent
+    if (homey && i >= 0 && f.len > 4) { const scan = (n, v0, v1, from = 0.4) => { for (let u = from; u + n < f.len - 0.3; u += 0.25) if (free(u, u + n, v0, v1)) return u; return -1; };
+      if (role === 0 && !served) { const u = scan(1.35, 0, 2.9); if (u >= 0) { served = true; put('meter', f, u + 0.25, g, 0, 1, 1, 0xffffff); put('gas', f, u + 0.95, g, 0, 1, 1, 0xffffff); const e = scan(0.3, 0.2, 0.6, u + 2); if (e >= 0) put('vent', f, e + 0.15, g + 0.4, 0, 1, 1, frameC); } }
+      if (role > 0 && taps < 2) { const u = scan(0.44, 0.1, 0.75, 0.6 + own); if (u >= 0) { taps++; put('bib', f, u + 0.22, g + 0.62, 0, 1, 1, 0xffffff); } } }
+    if (o.style === 1 && role === 2 && i >= 0 && !served && f.len > 5) for (let u = 0.6; u + 1.7 < f.len - 0.3; u += 0.4) if (free(u, u + 1.6, 0, 3)) { served = true; put('gear', f, u + 0.8, g, 0, 1, 1, 0xffffff); break; }
     for (const p of ops) {
       const w = p.u1 - p.u0, h = p.v1 - p.v0, uc = (p.u0 + p.u1) / 2;
       if (p.k === 'win' && T.win) { // the surround: jambs and head, the sill is the town mesh's own (index.html sills)
@@ -627,7 +662,7 @@ export function facadeKit(frames, roles, P, o) {
       } else if (p.k === 'garage') { // jambs beside the garage door (its header is drawn with the yard)
         for (const u of [p.u0 - 0.08, p.u1 + 0.08]) box(items, 'box', f, u, g - 0.02, 0.03, 0.14, 2.32, 0.06, T.winC);
       } else if (p.k === 'store') { // the storefront's aluminium: head, sill, transom and mullions between the panes
-        const c = sH11(seed * 5.1) < 0.6 ? 0x141415 : 0x47382a, m = Math.max(1, Math.floor(w / 1.55)), cw = w / (m + 1); // the shader's frame colour
+        const c = own < 0.6 ? 0x141415 : 0x47382a, m = Math.max(1, Math.floor(w / 1.55)), cw = w / (m + 1); // the shader's frame colour
         box(items, 'metal', f, uc, g + p.v1 - 0.04, 0.03, w + 0.08, 0.1, 0.06, c);
         box(items, 'metal', f, uc, g + 2.31, 0.025, w, 0.08, 0.05, c);
         if (!p.door) box(items, 'metal', f, uc, g + p.v0 - 0.06, 0.03, w + 0.08, 0.1, 0.06, c);
@@ -659,7 +694,7 @@ export function facadeKit(frames, roles, P, o) {
   if (P.box) walls.forEach(({ f, i, role, seed, gBit }) => { if (i < 0 || f.len < 14) return;
     for (const p of openings({ style: o.style, role, len: f.len, fH: o.fH, floors: o.floors, seed, gBit: o.ent2 && role === 1 ? 1 : 0, gSide: 0 })) {
       const uc = (p.u0 + p.u1) / 2, w = p.u1 - p.u0;
-      if (p.k === 'roll') { for (const u of [p.u0 - 0.18, p.u1 + 0.18]) box(items, 'box', f, u, g, 0.15, 0.36, 4.75, 0.3, 0x151515); box(items, 'box', f, uc, g + 4.3, 0.15, w + 0.72, 0.6, 0.3, 0x151515);
+      if (p.k === 'roll') { for (const u of [p.u0 - 0.18, p.u1 + 0.18]) box(items, 'box', f, u, g, 0.15, 0.36, 4.75, 0.3, 0x151515); box(items, 'box', f, uc, g + 4.3, 0.18, w + 0.72, 0.6, 0.36, 0x151515);
         for (const u of [p.u0 + 0.3, p.u1 - 0.3]) box(items, 'box', f, u, g + 0.9, 0.09, 0.26, 0.5, 0.18, 0x1c1c1c); box(items, 'metal', f, uc, g + 5.1, 0.12, 0.3, 0.15, 0.25, 0x6b6e70); }
       if (p.k === 'entry' && P.box.vestibule) for (let k = 0; k < 7; k++) box(items, 'box', f, p.u0 - 1.2 + k * (w + 2.4) / 6, g, 4.6, 0.2, 0.95, 0.2, P.box.brand && P.box.brand.bollard || (k % 2 ? 0xc8a12a : 0xb3261e)); // bollards beyond the vestibule (a chain's own colour)
     } });
@@ -668,16 +703,16 @@ export function facadeKit(frames, roles, P, o) {
     const cut = openings({ style: o.style, role: roles[i] || 0, len: f.len, fH: o.fH, floors: o.floors, seed: o.seeds[i], gBit: o.gBit[i], gSide: o.gSide }).filter(q => q.v0 < 0.3).map(q => [q.u0 - (T.alcove && roles[i] === 1 && q.k === 'door' ? 0.35 : 0.05), q.u1 + (T.alcove && roles[i] === 1 && q.k === 'door' ? 0.35 : 0.05)]).sort((a, b) => a[0] - b[0]);
     let u = 0; for (const [c0, c1] of [...cut, [f.len, f.len]]) { if (c0 - u > 0.3) box(items, 'metal', f, (u + c0) / 2, g + 0.07, 0.01, c0 - u, 0.035, 0.02, 0x8d8f8b); u = Math.max(u, c1); } });
   // louvred vents high in the gable ends
-  if (o.gables) for (const t of o.gables) { const lo = Math.min(t[0][1], t[1][1]), hi = t[2][1]; if (hi - lo < 1.3 || Math.abs(t[0][1] - t[1][1]) > 0.05) continue;
+  if (o.gables && P.trim) for (const t of o.gables) { const lo = Math.min(t[0][1], t[1][1]), hi = t[2][1]; if (hi - lo < 1.3 || Math.abs(t[0][1] - t[1][1]) > 0.05) continue;
     const mx = (t[0][0] + t[1][0]) / 2, mz = (t[0][2] + t[1][2]) / 2, n = t[6], nl = Math.hypot(n[0], n[2]) || 1, vh = Math.min(0.55, (hi - lo) * 0.3);
     items.push({ k: 'shutter', x: mx + n[0] / nl * 0.03, y: lo + (hi - lo) * 0.38, z: mz + n[2] / nl * 0.03, ry: Math.atan2(n[0], n[2]), sx: vh * 1.3, sy: vh, sz: 1, c: T.winC || 0xece8de }); }
   // gutters along the eaves and a downspout at each end (pitched roofs)
   if (T.gutter && o.eaves) for (const [a, b, n, oh] of o.eaves) {
     const L = Math.hypot(b[0] - a[0], b[2] - a[2]); if (L < 1) continue;
     const ry = Math.atan2(n[0], n[1]), mx = (a[0] + b[0]) / 2 + n[0] * 0.07, mz = (a[2] + b[2]) / 2 + n[1] * 0.07;
-    items.push({ k: 'box', x: mx, y: a[1] - 0.17, z: mz, ry, sx: L, sy: 0.12, sz: 0.13, c: T.gutter });
+    items.push({ k: 'box', hi: 'gutter', x: mx, y: a[1] - 0.17, z: mz, ry, sx: L, sy: 0.12, sz: 0.13, c: T.gutter });
     for (const p of [a, b]) { const tx = (b[0] - a[0]) / L * (p === a ? 1 : -1), tz = (b[2] - a[2]) / L * (p === a ? 1 : -1), x = p[0] + tx * (oh + 0.3) - n[0] * (oh - 0.06), z = p[2] + tz * (oh + 0.3) - n[1] * (oh - 0.06); // down the wall by the corner
-      items.push({ k: 'box', x, y: g - 0.05, z, ry, sx: 0.075, sy: Math.max(0.5, a[1] - 0.15 - g), sz: 0.075, c: T.gutter }); }
+      items.push({ k: 'box', hi: 'spout', x, y: g - 0.05, z, ry, sx: 0.075, sy: Math.max(0.5, a[1] - 0.15 - g), sz: 0.075, c: T.gutter }); }
   }
-  return { items, porch, patio, balconies };
+  return { items, blocks, porch, patio, balconies };
 }

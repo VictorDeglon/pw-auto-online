@@ -18,6 +18,7 @@
 //   5 apartment, 6 garage (sectional doors along the street side), 7 townhouse row (a unit every ~6.5 m: a front door
 //   each on the street, a garage each behind); role 0 side, 1 street front, 2 back
 import { WEAR, WEAR_BUMP } from './wear.js';
+import { LOOKS, FRAME_C, DOOR_C, GAR_C } from './bldgen.js';
 export const STYLE = { house: 0, shop: 1, big: 2, office: 3, shed: 4, apartment: 5, garage: 6, row: 7 };
 export const ROLE = { side: 0, front: 1, back: 2 };
 
@@ -55,7 +56,7 @@ flat varying vec4 vFac; varying vec2 vFuv; varying vec3 vWPos; varying vec3 vWN;
 uniform float uNight, uDayLum, uPaint, uMapLum; uniform vec2 uLit;
 ${NOISE}
 // what this fragment of wall is
-float fGlass = 0.0, fFrame = 0.0, fDoor = 0.0, fMetal = 0.0, fStreak = 0.0, fShade = 0.0, fSill = 0.0, fPanel = 0.0, fCrn = 0.0, fRel = 0.0, fChip = 0.0;
+float fGlass = 0.0, fFrame = 0.0, fDoor = 0.0, fMetal = 0.0, fStreak = 0.0, fShade = 0.0, fSill = 0.0, fPanel = 0.0, fCrn = 0.0, fRel = 0.0, fChip = 0.0, fPorch = 0.0;
 vec3 fFrameCol = vec3(0.9), fDoorCol = vec3(0.5), fRoom = vec3(0.0);
 // a room behind a window (interior mapping): wp = metres from the window's bottom-left, ws = window size,
 // sill = window bottom above the floor, ceil = ceiling above the floor, depth; rd = view ray (x along the wall, y up, z in)
@@ -95,7 +96,8 @@ void sWin(vec2 p, vec2 a, vec2 b, float fw, vec3 fc, float metal, float mull, fl
   fShade = max(fShade, (outer - opening) * (p.y > a.y ? 1.0 : 0.0));
   vec2 ia = a + fw, ib = b - fw; float glass = sRect(p, ia, ib);
   if (mull > 0.5) { float cw = (ib.x - ia.x) / (mull + 1.0); float m = abs(fract((p.x - ia.x) / cw + 0.5) - 0.5) * cw; glass *= smoothstep(fw * 0.5, fw * 0.5 + 0.01, m) ; }
-  if (grid > 0.5) { vec2 g = abs(fract((p - ia) / vec2(0.32, 0.36)) - 0.5) * vec2(0.32, 0.36); glass *= smoothstep(0.012, 0.02, min(g.x, g.y)); }
+  if (grid > 1.5) { vec2 g = min(abs(p - ia - 0.16), abs(p - ib + 0.16)); glass *= smoothstep(0.009, 0.013, min(g.x, g.y)); } else if (grid > 0.5) { vec2 gs = (ib - ia) / vec2((mull + 1.0) * max(1.0, floor((ib.x - ia.x) / (mull + 1.0) / 0.32 + 0.5)), max(1.0, floor((ib.y - ia.y) / 0.36 + 0.5))), g = abs(fract((p - ia) / gs + 0.5) - 0.5) * gs; // each pane divided evenly
+    glass *= smoothstep(0.009, 0.013, min(g.x, g.y)); }
   float frame = clamp(opening - glass, 0.0, 1.0);
   if (glass > 0.0) {
     vec2 cell = (p - ia) / max(ib - ia, vec2(0.1));
@@ -110,6 +112,10 @@ void sWin(vec2 p, vec2 a, vec2 b, float fw, vec3 fc, float metal, float mull, fl
   fGlass = max(fGlass, glass); if (frame > fFrame) { fFrame = frame; fFrameCol = fc; fMetal = metal; }
 }
 `;
+const LK = k => `const float LK_${k[0].toUpperCase()}[16] = float[16](${LOOKS[k].map(v => v.toFixed(3)).join(', ')});`; // a building's look (src/world/bldgen.js)
+const lin3 = c => { const q = [c >> 16, c >> 8 & 255, c & 255].map(v => { v /= 255; return (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4).toFixed(4); }); return `vec3(${q.join(', ')})`; };
+const COLS = (n, L) => `const vec3 ${n}[${L.length}] = vec3[${L.length}](${L.map(lin3).join(', ')});`;
+const LOOK_FS = [LK('frame'), LK('grid'), LK('age'), COLS('LK_FC', FRAME_C), COLS('LK_DC', DOOR_C), COLS('LK_GC', GAR_C)].join('\n') + '\nfloat pickN(float w, float k, float b, float n) { return floor(fract(w * k + b) * n); }\n';
 const FACADE_FS = /* glsl */`
 {
   float fLen = vFac.x, fH = vFac.y, code = vFac.z, seed = vFac.w;
@@ -119,14 +125,14 @@ const FACADE_FS = /* glsl */`
   vec3 Nw = normalize(vWN), Tw = dirS * normalize(vec3(-Nw.z, 0.0, Nw.x) + vec3(1e-5)), Vd = normalize(vWPos - cameraPosition);
   vec3 rd = vec3(dot(Vd, Tw), Vd.y, -dot(Vd, Nw));
   bool front = role > 0.5 && role < 1.5, back = role > 1.5;
-  float wid = seed * 1000.0 + role * 101.0;
+  float wid = seed * 1000.0 + role * 101.0, look = floor(seed * 16.0), own = fract(seed * 16.0); int lk = int(look); // the building's look, the wall's own number
   if (style > 6.5 && (front || back)) { // a townhouse row: the street and back walls are a row of units, each laid out on its own
     float nu = max(1.0, floor(fLen / 6.5 + 0.5)), uw = fLen / nu, ui = clamp(floor(u / uw), 0.0, nu - 1.0);
     u -= ui * uw; p.x = u; fLen = uw; wid += ui * 13.0; gBit = back ? 1.0 : 0.0; gSide = mod(ui, 2.0);
   }
   if (style < 0.5 || (style > 4.5 && style < 5.5) || style > 6.5) { // ---- a house, apartments or townhouses
     float st = max(2.6, fH / floors), fl = clamp(floor(v / st), 0.0, floors - 1.0), vy = v - fl * st;
-    vec3 fc = sH11(seed * 9.1) < 0.8 ? vec3(0.93, 0.92, 0.89) : vec3(0.32, 0.27, 0.22); // white vinyl, some bronze
+    vec3 fc = LK_FC[int(LK_F[lk])];
     float gw = fLen > 16.0 ? 4.9 : 2.75, gx0 = gSide > 0.5 ? 0.9 : fLen - 0.9 - gw;
     bool hasG = gBit > 0.5 && ((front && style < 0.5) || (back && style > 6.5));
     float dx0 = hasG ? (gx0 < 1.0 ? min(gx0 + gw + 1.7, fLen - 1.6) : max(gx0 - 2.7, 0.6)) : fLen * 0.5 - 0.48;
@@ -135,12 +141,14 @@ const FACADE_FS = /* glsl */`
       float gd = sRect(p, vec2(gx0, 0.0), vec2(gx0 + gw, 2.15));
       if (gd > 0.0) { float r = fract(v / 0.5375), pc = gw > 3.0 ? 8.0 : 4.0, c = fract((u - gx0) / (gw / pc));
         float groove = smoothstep(0.0, 0.035, r) * smoothstep(1.0, 0.965, r), panel = 1.0 - 0.12 * (1.0 - sRect(vec2(c, r), vec2(0.08, 0.18), vec2(0.92, 0.82)));
-        fDoor = gd; fDoorCol = (sH11(seed * 4.3) < 0.75 ? vec3(0.92, 0.91, 0.87) : vec3(0.52, 0.4, 0.28)) * (0.72 + 0.28 * groove) * panel; }
+        fDoor = gd; fDoorCol = LK_GC[int(pickN(own, 5.0, 0.13, 6.0))] * (0.72 + 0.28 * groove) * panel; }
       fShade = max(fShade, (sRect(p, vec2(gx0 - 0.12, 0.0), vec2(gx0 + gw + 0.12, 2.27)) - gd) * step(1.0, v));
     }
+    if (door && uNight > 0.01 && v < 5.0) { // the porch lanterns (bldgen.js facadeKit hangs them) on the wall beside the door, most of them left on
+      vec2 l = p - vec2(dx0 + 1.37, 1.76), m = p - vec2(dx0 - 0.41, 1.76); fPorch = (0.15 / (dot(l, l) + 0.05) + (own > 0.5 ? 0.15 / (dot(m, m) + 0.05) : 0.0)) * step(sH11(seed * 23.7), 0.8); }
     if (door && fl < 0.5 && v < 2.35) { // the front door, in a little shadowed recess
       float d = sRect(p, vec2(dx0, 0.0), vec2(dx0 + 0.96, 2.1));
-      if (d > 0.0) { float pick = sH11(seed * 6.6); vec3 dc = pick < 0.4 ? vec3(0.25, 0.15, 0.09) : pick < 0.6 ? vec3(0.08, 0.08, 0.09) : pick < 0.8 ? vec3(0.45, 0.1, 0.08) : vec3(0.12, 0.2, 0.32);
+      if (d > 0.0) { vec3 dc = LK_DC[int(pickN(own, 11.0, 0.0, 9.0))];
         float pn = sRect(fract(vec2((u - dx0) / 0.48, v / 0.7)), vec2(0.15), vec2(0.85));
         fDoor = max(fDoor, d); fDoorCol = dc * (0.85 + 0.15 * pn); if (length(p - vec2(dx0 + 0.82, 1.0)) < 0.035) fDoorCol = vec3(0.75, 0.62, 0.3); }
       fShade = max(fShade, sRect(p, vec2(dx0 - 0.1, 0.0), vec2(dx0 + 1.06, 2.2)) - d);
@@ -151,21 +159,21 @@ const FACADE_FS = /* glsl */`
       // which windows are which, in whole numbers only so bldgen.js openings() gets the same answer: a wide, tall picture
       // window every third bay of the street front's ground floor, a small high bathroom window now and then on the sides
       // and on the back, a sliding glass door to the yard and wide windows; on the sides, some bays left blank
-      float sk = floor(seed * 13.0); bool pic = front && fl < 0.5 && sp >= 3.2 && mod(k + sk, 3.0) < 0.5, bath = !front && !back && n > 1.0 && mod(k * 2.0 + sk + fl, 5.0) < 0.5;
+      float sk = floor(own * 13.0); bool pic = front && fl < 0.5 && sp >= 3.2 && mod(k + sk, 3.0) < 0.5, bath = !front && !back && n > 1.0 && mod(k * 2.0 + sk + fl, 5.0) < 0.5;
       bool slide = back && fl < 0.5 && style < 0.5 && sp >= 2.9 && abs(k - mod(sk, n)) < 0.5, wide = back && fl < 0.5 && !slide && sp >= 3.4 && mod(k + sk, 2.0) < 0.5, blank = !front && !back && n > 2.0 && mod(k + sk, 4.0) > 2.5;
       float ww = slide ? min(2.4, sp - 0.5) : pic ? min(2.6, sp - 0.7) : wide ? min(2.2, sp - 0.8) : bath ? 0.75 : (front && fl < 0.5) ? 1.8 : 1.5;
       float wh = slide ? 2.05 : pic ? 1.55 : wide ? 1.4 : bath ? 0.7 : fl > 0.5 ? 1.2 : 1.32, sill = (slide ? 0.04 : pic ? 0.62 : wide ? 0.85 : bath ? 1.5 : 0.92) + fl * st;
       vec2 a = vec2(cx - ww * 0.5, sill), b = vec2(cx + ww * 0.5, sill + wh);
       bool blocked = blank || (hasG && fl < 0.5 && b.x > gx0 - 0.4 && a.x < gx0 + gw + 0.4) || (door && fl < 0.5 && b.x > dx0 - 0.35 && a.x < dx0 + 1.3) || b.y > fl * st + st - 0.25;
-      if (!blocked) sWin(p, a, b, 0.055, fc, 0.0, pic ? 2.0 : 1.0, sH11(seed * 2.2) < 0.3 ? 1.0 : 0.0, sill - fl * st, st - 0.1, 3.5 + 2.0 * sH11(wid + k), rd, wid + k + fl * 37.0, 0.0);
+      if (!blocked) sWin(p, a, b, 0.055, fc, 0.0, pic ? 2.0 : 1.0, LK_G[lk], sill - fl * st, st - 0.1, 3.5 + 2.0 * sH11(wid + k), rd, wid + k + fl * 37.0, 0.0);
     }
   } else if (style < 1.5) { // ---- a shop: storefront on the street, service doors behind
     float floorsUp = floors - 1.0, st0 = min(fH, 4.6);
     if (front) {
       float nb = max(1.0, floor(fLen / 7.2)), bw = fLen / nb, k = floor(u / bw), bu = u - k * bw;
       if (v < 3.15) {
-        vec3 fc = sH11(seed * 5.1) < 0.6 ? vec3(0.07, 0.07, 0.075) : vec3(0.28, 0.22, 0.16);
-        float dc = bw * 0.5, isDoor = (abs(bu - dc) < 0.95 && mod(k + floor(seed * 7.0), 2.0) < 1.0) ? 1.0 : 0.0;
+        vec3 fc = own < 0.6 ? vec3(0.07, 0.07, 0.075) : vec3(0.28, 0.22, 0.16);
+        float dc = bw * 0.5, isDoor = (abs(bu - dc) < 0.95 && mod(k + floor(own * 7.0), 2.0) < 1.0) ? 1.0 : 0.0;
         vec2 a = vec2(k * bw + 0.4, isDoor > 0.5 && abs(bu - dc) < 0.95 ? 0.02 : 0.45), b = vec2((k + 1.0) * bw - 0.4, 3.05);
         sWin(p, a, b, 0.07, fc, 0.6, floor((b.x - a.x) / 1.55), 0.0, a.y, st0, 9.0 + 4.0 * sH11(wid + k), rd, wid + k, 1.0);
         if (abs(v - 2.35) < 0.04 && p.x > a.x && p.x < b.x) { fFrame = 1.0; fFrameCol = fc; fMetal = 0.6; fGlass = 0.0; } // transom bar
@@ -197,9 +205,9 @@ const FACADE_FS = /* glsl */`
       float gd = sRect(p, vec2(x0, 0.0), vec2(x0 + dw, 2.15));
       if (gd > 0.0) { float r = fract(v / 0.5375), pc = dw > 3.0 ? 8.0 : 4.0, c = fract((u - x0) / (dw / pc));
         float groove = smoothstep(0.0, 0.035, r) * smoothstep(1.0, 0.965, r), panel = 1.0 - 0.12 * (1.0 - sRect(vec2(c, r), vec2(0.08, 0.18), vec2(0.92, 0.82)));
-        fDoor = gd; fDoorCol = (sH11(seed * 4.3 + k * 0.37) < 0.8 ? vec3(0.92, 0.91, 0.87) : vec3(0.52, 0.4, 0.28)) * (0.72 + 0.28 * groove) * panel; }
+        fDoor = gd; fDoorCol = LK_GC[int(pickN(own, 5.0, 0.13, 6.0))] * (0.72 + 0.28 * groove) * panel; }
       fShade = max(fShade, (sRect(p, vec2(x0 - 0.12, 0.0), vec2(x0 + dw + 0.12, 2.27)) - gd) * step(1.0, v));
-    } else if (!front && !back && fLen > 3.2 && sH11(seed * 3.1 + role) < 0.5) {
+    } else if (!front && !back && fLen > 3.2 && pickN(own, 5.3, 0.21, 2.0) < 1.0) {
       float d = sRect(p, vec2(fLen * 0.5 - 0.45, 0.0), vec2(fLen * 0.5 + 0.45, 2.05));
       if (d > 0.0) { fDoor = d; fDoorCol = vec3(0.86, 0.85, 0.8) * (0.85 + 0.15 * sRect(fract(vec2(u * 2.0, v * 0.7)), vec2(0.15), vec2(0.85))); }
     }
@@ -217,7 +225,7 @@ const FACADE_FS = /* glsl */`
     // what's under it, most at knee height; the foot of the wall is nicked by the string trimmer; more on a house no one
     // keeps up. Cracks start at the corners of the openings and run; an old wall crazes. Water leaves its streaks under the
     // parapet and the sills, and the damp climbs from the ground.
-    float eAge = sH11(seed * 17.3), eCe = min(vFuv.x, vFac.x - vFuv.x), eW = (vFac.x > 1.5 && eCe >= 0.0) ? 1.0 - smoothstep(0.012, 0.2, eCe) : 0.0; vec2 wm = vFuv + vec2(seed * 37.0, seed * 11.0);
+    float eAge = LK_A[lk], eCe = min(vFuv.x, vFac.x - vFuv.x), eW = (vFac.x > 1.5 && eCe >= 0.0) ? 1.0 - smoothstep(0.012, 0.2, eCe) : 0.0; vec2 wm = vFuv + vec2(seed * 37.0, seed * 11.0);
     eW *= 1.0 - 0.7 * smoothstep(0.4, 2.3, v); eW = max(eW, (1.0 - smoothstep(0.0, 0.13, v)) * 0.6); float eP = eW * (0.3 + 0.55 * eAge), eN = wFlake(wm, 1.15), eF = wFlake(wm.yx, 0.31);
     eN = eN * 0.8 + eF * 0.2; float eChip = (1.0 - smoothstep(eP - 0.03, eP, eN)) * step(0.002, eW), eDeep = 1.0 - smoothstep(eP * 0.42 - 0.03, eP * 0.42, eN), eRim = (1.0 - smoothstep(eP, eP + 0.07, eN)) * step(0.002, eW) - eChip;
     wc = mix(wc, wUnder(fCls, eDeep, eF), eChip * fPnt); wc *= 1.0 - 0.34 * eRim * fPnt; wc *= 1.0 + 0.14 * eW * (1.0 - fPnt) - 0.45 * eDeep * eChip * (1.0 - fPnt);
@@ -304,7 +312,7 @@ function facadeMaterial(THREE, set, U, o) {
     if (arr) Object.assign(sh.uniforms, { uWA: { value: arr.A }, uWN: { value: arr.N }, uWL: { value: arr.layers }, uWScans: { value: arr.scans } });
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + FACADE_VS_HEAD + (arr ? ARR_VS_HEAD : '')).replace('#include <begin_vertex>', '#include <begin_vertex>\n' + FACADE_VS + (arr ? ARR_VS : ''));
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\n' + FACADE_FS_HEAD + WEAR_BUMP + (arr ? ARR_FS_HEAD : ''))
+      .replace('#include <common>', '#include <common>\n' + LOOK_FS + FACADE_FS_HEAD + WEAR_BUMP + (arr ? ARR_FS_HEAD : ''))
       .replace('#include <map_fragment>', arr ? ARR_MAP : `float fPnt = uPaint, fCls = 0.0;
         #ifdef USE_MAP
           vec4 texelColor = texture2D(map, vMapUv); float tl = dot(texelColor.rgb, vec3(0.299, 0.587, 0.114));
@@ -326,10 +334,10 @@ function facadeMaterial(THREE, set, U, o) {
         }`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         { float cv = clamp(dot(normalize(cameraPosition - vWPos), normalize(vWN)), 0.0, 1.0), F = 0.04 + 0.96 * pow(1.0 - cv, 5.0);
-          totalEmissiveRadiance += fRoom * fGlass * (1.0 - F); }`);
+          totalEmissiveRadiance += fRoom * fGlass * (1.0 - F) + diffuseColor.rgb * vec3(1.0, 0.68, 0.36) * min(fPorch, 1.6) * uNight * (1.0 - fGlass) * 0.6; }`);
   };
   if (arr && o.pom) m.defines = { WPOM: '' };
-  m.customProgramCacheKey = () => 'facade3' + (o.paint ? 'p' : '') + (arr ? 'A' : '') + (arr && o.pom ? 'P' : '');
+  m.customProgramCacheKey = () => 'facade4' + (o.paint ? 'p' : '') + (arr ? 'A' : '') + (arr && o.pom ? 'P' : '');
   return m;
 }
 

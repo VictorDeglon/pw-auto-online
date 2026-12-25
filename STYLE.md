@@ -13,11 +13,17 @@ Real Poway, at real scale, in sun-baked colour. Nothing toy-like, nothing plasti
 - **The grade** (`src/post.js`, the realistic look's composite, `uGrade`):
   - highlights pushed amber (×1.07, 1.0, 0.86) by hue: warm things go amber, blue things (the sky) go a touch teal, so
     the sky never turns mauve
-  - shadows lifted to a warm brown with a hint of teal
+  - shadows with a hint of warm brown and teal, but deep: black stays near black
   - greens pulled toward olive and dust
   - a filmic S-curve (0.22) and 6% bleach
-  - grain at 0.034
-  - a burnt-edged vignette (60% of the way to 0.66, 0.58, 0.50 in the corners)
+  - grain at 0.022
+  - a light vignette (35% of the way to 0.66, 0.58, 0.50 in the corners)
+- **Sun and shade:** the sun does the work. A sunlit wall is several times as bright as the same wall in shade (key 3.6,
+  the sky's diffuse share 0.34 under a clear sky, most of it under cloud), so walls, eaves, trees and cars have a lit
+  side and a dark side at every hour, and the eye adaptation holds the picture together.
+- **Contact shade** (`src/post.js`; Medium and up, 6 taps on Medium and 10 above): corners, reveals, under cars, eaves
+  and bushes go dark. It takes away sky light, not sun, so a sunlit face keeps about half of it; and light bounces
+  between coloured surfaces, so a crease in a terracotta wall goes deep terracotta, never grey.
 - **Shade:** the sky light in shade is half-saturated (`ENV.sat` 0.5 in `src/skyenv.js`) and the hemisphere fill is the
   horizon colour 55% of the way to warm white, so shadows are soft blue-grey at noon, never saturated blue or violet.
 - **Light shafts:** from the sun's bright pixels, 28 steps, warm (1, 0.82, 0.58). They fade off screen, at sunset,
@@ -349,6 +355,23 @@ horizon line, not in leather, wood, badges or emoji.
   porches and balcony slabs are part of the town's meshes.
 - Canvas is sun-faded and deep (forest, oxblood, navy, sand, rust, charcoal, plum, khaki); canopies are painted metal
   (bronze, charcoal, white, brown). Awnings and canopies are only drawn near (with the sidewalks).
+
+## Building blocks (`src/world/blocks.js`, `src/world/bldkit.js`)
+
+- Within about 50 m (Medium; 34 to 86 m by preset) a building is put together from pieces made in full detail: windows
+  with a frame, sashes, latch, glazing bars and weep holes; sloped sills with a drip; front doors of four kinds
+  (six-panel, craftsman with lights, boards with a long steel pull, planks with iron straps), each with hinges, a
+  threshold and real hardware; sectional garage doors, some with lights, some carriage-house, some ribbed; ogee gutters,
+  ribbed downspouts with elbows and straps; the electric panel, the gas meter, a hose bib with its hose, the dryer's
+  vent, lanterns by the door.
+- Shops, workshops and big boxes: glazed aluminium double doors with pulls, closers and a threshold; hollow steel service
+  doors in pressed frames with a kick plate and a caged light over them; roll-up doors with curved slats, guides and a
+  hood; a shop building's switchgear on its pad out back; docks with black seals and bumpers.
+- A piece keeps its real profile at any size: a bigger window has more glass, never a fatter frame.
+- Farther off a plain box or the wall's own shader stands in, at the same place, size and colour, so nothing jumps.
+- A house has one look: the same window frames on every wall (white vinyl, almond, bronze or black), glazing bars or
+  none, and how well it's kept. Its style picks from the looks that suit it.
+- Lanterns come on at dusk (four houses in five) and throw a warm pool on the wall by the door.
 
 ## Gun shops (`src/gunshop.js`)
 

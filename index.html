@@ -691,7 +691,7 @@ import { createWallArray } from './src/world/wallarr.js';
 import { pitchedRoof, shedRoof, mansard, roofUnits, wings as roofWings } from './src/world/roofs.js';
 import { createBldKit } from './src/world/bldkit.js';
 import { createBizSigns } from './src/world/bizsigns.js';
-import { shapeOf, planBuilding, contextIndex, facadeKit, openings, WALLS as LOOK_WALLS, wallFrames, awnings, bands, cornice, raisedFront, chimney as chimneyOf, TYPE } from './src/world/bldgen.js';
+import { shapeOf, planBuilding, contextIndex, facadeKit, openings, lookOf, wallSeed, WALLS as LOOK_WALLS, wallFrames, awnings, bands, cornice, raisedFront, chimney as chimneyOf, TYPE } from './src/world/bldgen.js';
 import { roadWidth, roadFitter } from './src/world/roadwidth.js';
 import { planYard, yardPaving, BIN_COLORS } from './src/world/yards.js';
 import { createWater } from './src/world/water.js';
@@ -893,7 +893,7 @@ const ATM = GFX.atmos ? createAtmosphere(THREE) : null; // Medium and up: height
 const BASE_FOV = 56; // a natural lens: the old 65 degrees shrank everything and bent the edges
 const camera = new THREE.PerspectiveCamera(BASE_FOV, innerWidth / innerHeight, 0.5, 2600);
 const VOL_OFF = /[?&]vol=0\b/.test(location.search); // testing: the realistic look without the light in the air (?dbg=vol: the light in the air alone, ?dbg=ao: the occlusion)
-const POST = createPost(THREE, renderer, camera, postLevel(), { msaa: GFX.aa ? GFX.msaa ?? 4 : 0, ao: !!GFX.ao, dof: /[?&]dof=0\b/.test(location.search) ? 0 : GFX.dof || 0,
+const POST = createPost(THREE, renderer, camera, postLevel(), { msaa: GFX.aa ? GFX.msaa ?? 4 : 0, ao: GFX.ao || 0, dof: /[?&]dof=0\b/.test(location.search) ? 0 : GFX.dof || 0,
   vol: GFX.vol && GFX.shadows && !VOL_OFF ? { steps: GFX.vol, div: GFX.volDiv || 2, light: () => CASC ? CASC.far : sun } : null }); // the far cascade covers ~300 m of shafts
 { const d = (location.search.match(/[?&]dbg=(\w+)/) || [])[1]; if (POST.R && (d === 'vol' || d === 'ao')) POST.R.U.CU.uDbg.value = d === 'vol' ? 2 : 1; if (d === 'biome' || d === 'slope') BIO_U.gBioDbg.value = d === 'biome' ? 1 : 2; } // ?dbg=biome, ?dbg=slope: the ground (src/nature/ground.js)
 // what grows where (src/world/biomes.js): asked for now, in by the time the ground layers and the plants are
@@ -2264,8 +2264,8 @@ function walls(ch, flat, base, top, wallC, matIdx, F) {
     const j = (i + 1) % n; const ax = flat[i * 2], az = flat[i * 2 + 1], bx = flat[j * 2], bz = flat[j * 2 + 1];
     const dx = bx - ax, dz = bz - az, len = Math.hypot(dx, dz); if (len < 0.05) continue;
     const ox = S > 0 ? dz : -dz, oz = S > 0 ? -dx : dx;
-    FAC = F ? [len, vt, F.style + 8 * (F.roles[i] || 0) + 32 * (S > 0 ? 1 : 0) + 64 * Math.min(7, F.floors) + (i === F.fi && F.gar ? 512 + 1024 * F.gar.side : 0) + (F.ent2 && F.roles[i] === 1 ? 512 : 0), (F.seed + i * 0.1371) % 1] : null; // (a big box's garage bit: two entrances)
-    const W = F && F.wains, role = F ? F.roles[i] || 0 : 0, ys = W && role === 1 && gb.m ? g + W.h : -1e9, wseed = F ? (F.seed + i * 0.1371) % 1 : 0;
+    FAC = F ? [len, vt, F.style + 8 * (F.roles[i] || 0) + 32 * (S > 0 ? 1 : 0) + 64 * Math.min(7, F.floors) + (i === F.fi && F.gar ? 512 + 1024 * F.gar.side : 0) + (F.ent2 && F.roles[i] === 1 ? 512 : 0), wallSeed(F.look || 0, F.seed + i * 0.1371)] : null; // (a big box's garage bit: two entrances)
+    const W = F && F.wains, role = F ? F.roles[i] || 0 : 0, ys = W && role === 1 && gb.m ? g + W.h : -1e9, wseed = F ? wallSeed(F.look || 0, F.seed + i * 0.1371) : 0;
     const ops = F && (F.recess || ys > -1e8) ? openings({ style: F.style, role, len, fH: vt, floors: F.floors, seed: wseed, gBit: i === F.fi && F.gar ? 1 : 0, gSide: F.gar ? F.gar.side : 0 }) : null;
     // the openings cut into the wall (street front and sides of homes): each a hole with reveals, the window, door or
     // garage door the shader paints set back in it; some front doors in a covered niche
@@ -2288,7 +2288,7 @@ function walls(ch, flat, base, top, wallC, matIdx, F) {
 // windows: the same layout, worked out here, so each sill sits under its window and throws a shadow line
 const SILLS = true;
 function sills(gb, F, i, ax, az, tx, tz, len, g, fH, wallC) {
-  const ops = openings({ style: F.style, role: F.roles[i] || 0, len, fH, floors: F.floors, seed: (F.seed + i * 0.1371) % 1, gBit: i === F.fi && F.gar ? 1 : 0, gSide: F.gar ? F.gar.side : 0 });
+  const ops = openings({ style: F.style, role: F.roles[i] || 0, len, fH, floors: F.floors, seed: wallSeed(F.look || 0, F.seed + i * 0.1371), gBit: i === F.fi && F.gar ? 1 : 0, gSide: F.gar ? F.gar.side : 0 });
   const c = wallC.clone().multiplyScalar(1.1), ox = F._S > 0 ? tz : -tz, oz = F._S > 0 ? -tx : tx; // out: walls() wound the wall so (tz, -tx) or (-tz, tx) is out
   for (const p of ops) if (p.k === 'win' && !p.shop) { const cx = (p.u0 + p.u1) / 2; obox(gb, ax + tx * cx + ox * 0.03, az + tz * cx + oz * 0.03, tx, tz, (p.u1 - p.u0) / 2 + 0.07, 0.045, g + p.v0 - 0.07, g + p.v0, c); }
 }
@@ -2483,13 +2483,14 @@ function finishPads() {
   setPadCuts(THREE, PADS.cuts());
 }
 // walls, roof and facade of a registered building into chunk ch (B.ranges: its vertices there, for collapsing)
-const ROOF_TILE = ['#8a6a52', '#7a7a76', '#a0583a', '#5a5654', '#9b7b5c', '#b06a48', '#6e5a4a'].map(c => hex(c)); // flat concrete tile
-const ROOF_SHING = ['#55555a', '#6b5d52', '#4a4846', '#7a6e62', '#3f4044'].map(c => hex(c));
+const ROOF_TILE = ['#8a6a52', '#7a7a76', '#a0583a', '#5a5654', '#9b7b5c', '#b06a48', '#6e5a4a', '#a88d70', '#8f4f38', '#666b66', '#b89a7a', '#57483c', '#7d6a66', '#94948c', '#49484a'].map(c => hex(c)); // flat concrete tile
+const ROOF_SHING = ['#55555a', '#6b5d52', '#4a4846', '#7a6e62', '#3f4044', '#8a7d6c', '#5c4a3e', '#6d6f70', '#4e5a5e', '#5f6654', '#77604e', '#8c8a84', '#6b4238'].map(c => hex(c));
+const ROOF_BLEND = [[1, 1, 1], [1.04, 0.94, 0.84], [0.84, 0.8, 0.79], [0.96, 1.02, 1.06], [1.08, 1.02, 0.92], [0.9, 0.82, 0.74], [0.78, 0.76, 0.78], [1.02, 1.08, 1.02]].map(c => new THREE.Color(...c)); // clay tile: what each maker's blend does to the scan
 const TRIM_C = ['#f2efe6', '#f2efe6', '#e8e2d2', '#6b4e3a', '#4a4440'].map(c => hex(c));
 function buildingGeom(B, ch) {
   const { b, flat, base, top, cx, cz, big, wallC, matIdx, roofC, photo } = B, kind = b[1], rs = b[3], n = flat.length / 2;
   const gbs0 = new Map(chunkGBs(ch).map(g => [g, g.p.length / 3]));
-  const ground = B.ground ?? base + 0.6, F = { ground, style: B.style ?? STYLE.shop, floors: B.floors || 1, roles: B.roles || (B.roles = shopRoles(B, wallRoles(flat, B.lotWall ?? -1))), shopHoles: B.shopHoles, seed: B.seed ?? 0.5, fi: B.yard ? B.yard.fi : -1, gar: B.yard && B.yard.gar };
+  const ground = B.ground ?? base + 0.6, F = { ground, style: B.style ?? STYLE.shop, floors: B.floors || 1, roles: B.roles || (B.roles = shopRoles(B, wallRoles(flat, B.lotWall ?? -1))), shopHoles: B.shopHoles, seed: B.seed ?? 0.5, look: lookOf(B.plan && B.plan.look, B.seed ?? 0.5), fi: B.yard ? B.yard.fi : -1, gar: B.yard && B.yard.gar };
   if (SURF && B.plan && !B.genFail) { try { genBuilding(B, ch, F); } catch (e) { B.genFail = true; console.warn('[bldgen] drawn the old way:', B.i, e); return buildingGeom(B, ch); } B.ranges = []; for (const g of chunkGBs(ch)) { const a = gbs0.get(g) || 0, e = g.p.length / 3; if (e > a) { g.k = true; B.ranges.push([g, a, e]); } } B.drawn = true; return; }
   // houses, apartments and sheds: walls to the ceiling, a pitched roof over them (src/world/roofs.js)
   const pitched = SURF && (F.style === STYLE.house || F.style === STYLE.apartment || F.style === STYLE.shed);
@@ -2613,14 +2614,15 @@ function genBuilding(B, ch, F) {
   const roles0 = F.roles; if (B.shopWalls) { F.roles = Uint8Array.from(F.roles); for (const i of B.shopWalls) F.roles[i] = 0; } // a shopping centre's storefronts are real (src/world/shops.js): the shader, the kit and the awnings leave those walls plain
   const S = walls(ch, flat, base, wallTop, wallCs, matIdx, F), fr = wallFrames(flat), roles = F.roles, vt = wallTop - g, kit = [];
   const upper = split ? upperBands(slot, flat, F, S, split, wallTop, wallCs, g) : null; // the wing's upper storey
-  F.wains = null; F.recess = null;
+  const cutIn = F.recess; F.wains = null; F.recess = null;
   // the real pieces round the openings the facade shader paints (laid out by the same rules: bldgen.js openings)
-  const FK = KIT_REACH || P.trim && P.trim.porch || P.box ? facadeKit(fr, roles, P, { g, fH: vt, floors: F.floors, style: F.style, seeds: fr.map((f, i) => (F.seed + i * 0.1371) % 1),
-    gBit: fr.map((f, i) => i === F.fi && F.gar ? 1 : 0), gSide: F.gar ? F.gar.side : 0, eaves: R && R.eaves, gables: R && R.gable, bands: upper, ent2: F.ent2, stucco: /^(stucco|plaster)/.test(P.skin || ''), wallTop, wallHex: wallCs.getHex() }) : null;
+  const FKO = { g, fH: vt, floors: F.floors, style: F.style, seeds: fr.map((f, i) => wallSeed(F.look || 0, F.seed + i * 0.1371)), look: P.look, recess: cutIn,
+    gBit: fr.map((f, i) => i === F.fi && F.gar ? 1 : 0), gSide: F.gar ? F.gar.side : 0, eaves: R && R.eaves, gables: R && R.gable, bands: upper, ent2: F.ent2, stucco: /^(stucco|plaster)/.test(P.skin || ''), wallTop, wallHex: wallCs.getHex() };
+  const FK = KIT_REACH || P.trim && P.trim.porch || P.box ? facadeKit(fr, roles, P, FKO) : null;
   if (FK && KIT_REACH) kit.push(...FK.items);
   const TRIM = TRIM_C[Math.floor(P.r2 * TRIM_C.length)], plain = (gb, q, c) => obox(gb, q[0], q[1], q[2], q[3], q[4], q[5], q[6], q[7], c);
   if (R) {
-    let gb = ch[ROOF_GB[mat]], rc = mat === 'clay' ? hex(0xffffff).multiplyScalar(0.82 + rr() * 0.22) : mat === 'tile' ? ROOF_TILE[Math.floor(rr() * ROOF_TILE.length)] : mat === 'metal' ? hex(0x9aa1a6).multiplyScalar(0.8 + rr() * 0.3) : ROOF_SHING[Math.floor(rr() * ROOF_SHING.length)];
+    let gb = ch[ROOF_GB[mat]], rc = mat === 'clay' ? varyAt(ROOF_BLEND, B.cx, B.cz).clone().multiplyScalar(0.82 + rr() * 0.22) : mat === 'tile' ? varyAt(ROOF_TILE, B.cx, B.cz) : mat === 'metal' ? hex(0x9aa1a6).multiplyScalar(0.8 + rr() * 0.3) : varyAt(ROOF_SHING, B.cx, B.cz);
     if (pc) { // the real roof's material and colour: red-orange is clay tile, very dark is shingle, the rest flat concrete tile
       const lum = 0.2126 * pc[0] + 0.7152 * pc[1] + 0.0722 * pc[2];
       gb = isClay(pc) ? ch.roofC : lum < 0.04 ? ch.roofS : ch.roofT;
@@ -2695,7 +2697,7 @@ function genBuilding(B, ch, F) {
   }
   if (arr) { slot.L = keep[0]; slot0.L = keep[1]; } // the chunk's slots back on their own layers for whatever comes next
   if (B.yard) drawYard(ch, B);
-  if (!B.kit && KIT_REACH) { B.kit = true; (BKIT || (BKIT = createBldKit(scene, { reach: () => KIT_REACH }))).add(B, kit); } // the small repeated things, instanced near the camera (src/world/bldkit.js)
+  if (!B.kit && KIT_REACH) { B.kit = true; (BKIT || (BKIT = createBldKit(scene, { reach: () => KIT_REACH, wear: { value: SURF && SURF.T.wear && SURF.T.wear.c }, night: SURF && SURF.U.uNight }))).add(B, kit, () => facadeKit(fr, roles, P, { ...FKO, near: true }).blocks); } // the small repeated things, instanced near the camera (src/world/bldkit.js)
 }
 // a canopy's posts (P.type canopy): along each edge, in from it, every 9 m (a gas station's) or 6 m (a carport's)
 function canopyPosts(flat, gas) { const out = [], inset = gas ? 1.4 : 0.35, step = gas ? 9 : 6;
@@ -2787,7 +2789,7 @@ function boxSign(S) {
 function upperBands(gb, flat, F, S, split, lo, wallC, g) {
   const { q, Wg, hi } = split, n = flat.length / 2, U = (x, z) => [x * Wg.ux + z * Wg.uz, x * Wg.vx + z * Wg.vz], tol = 0.35, out = [], rd = F.recess ? F.recess.win : 0;
   const seg = (ax, az, bx, bz, nx, nz, role, k, base) => {
-    const len = Math.hypot(bx - ax, bz - az); if (len < 1.2) return; const tx = (bx - ax) / len, tz = (bz - az) / len, dir = tx * -nz + tz * nx > 0 ? 1 : 0, seed = (F.seed + 0.5 + k * 0.1731) % 1;
+    const len = Math.hypot(bx - ax, bz - az); if (len < 1.2) return; const tx = (bx - ax) / len, tz = (bz - az) / len, dir = tx * -nz + tz * nx > 0 ? 1 : 0, seed = wallSeed(F.look || 0, F.seed + 0.5 + k * 0.1731);
     FAC = [len, hi - g, F.style + 8 * role + 32 * dir + 64 * 2, seed];
     const ops = openings({ style: F.style, role, len, fH: hi - g, floors: 2, seed, gBit: 0, gSide: 0 }).filter(p => p.k === 'win' && p.fl >= 1);
     wallFace(gb, ax, az, tx, tz, nx, nz, len, g, base - g, hi - g, rd ? ops.map(p => ({ u0: p.u0, u1: p.u1, v0: p.v0, v1: p.v1, d: rd })).filter(p => p.u0 > 0.05 && p.u1 < len - 0.05) : [], wallC, null);
@@ -2894,7 +2896,8 @@ function awningMaterial() {
 // a house's yard (src/world/yards.js): concrete drive and walks draped on the ground, block walls, the AC, the bins
 const BLOCK_C = ['#d9cdb6', '#cfc3ab', '#e3dbc9', '#c8b79a', '#bdb4a6'].map(c => hex(c));
 function drawYard(ch, B) {
-  const Y = B.yard, conc = [0.84, 0.83, 0.8];
+  // the drive and the walks: broom-finished concrete from new and pale to old and grey, some of it coloured when it was poured, and out on the ranches decomposed granite
+  const Y = B.yard, dk = ((B.seed ?? 0.5) * 53) % 1, conc = [[0.84, 0.83, 0.8], [0.72, 0.71, 0.68], [0.93, 0.92, 0.88], [0.62, 0.61, 0.59], [0.86, 0.78, 0.66], [0.78, 0.64, 0.52], [0.7, 0.72, 0.72], [0.84, 0.83, 0.8], [0.66, 0.52, 0.44]][Math.floor(dk * 9)], dirt = B.plan && B.plan.look === 'ranch' && dk * 9 % 1 < 0.3;
   const pave = (q, col, gb = ch.side, lift = 0.08) => { // a 4-corner quad, split into 2 m strips along its length so it follows the ground
     const [a, b, c, d] = q, w = Math.hypot(b[0] - a[0], b[1] - a[1]), L = Math.hypot(d[0] - a[0], d[1] - a[1]), k = Math.max(1, Math.ceil(L / 2));
     for (let i = 0; i < k; i++) { const t0 = i / k, t1 = (i + 1) / k, P = (t, s) => [a[0] + (d[0] - a[0]) * t + (b[0] - a[0]) * s, a[1] + (d[1] - a[1]) * t + (b[1] - a[1]) * s];
@@ -2902,7 +2905,7 @@ function drawYard(ch, B) {
       groundTri(gb, p00[0], p00[1], p01[0], p01[1], p11[0], p11[1], lift, col, [0, t0 * L], [w, t0 * L], [w, t1 * L]);
       groundTri(gb, p00[0], p00[1], p11[0], p11[1], p10[0], p10[1], lift, col, [0, t0 * L], [w, t1 * L], [0, t1 * L]); }
   };
-  if (Y.drive) pave(Y.drive, conc); if (Y.walk) pave(Y.walk, conc); if (Y.walk2) pave(Y.walk2, conc);
+  if (Y.drive) { if (dirt && ch.trail) pave(Y.drive, [1.0, 0.92, 0.8], ch.trail, 0.06); else pave(Y.drive, conc); } if (Y.walk) pave(Y.walk, conc); if (Y.walk2) pave(Y.walk2, conc);
   const F = Y.f, CONC = hex(0xc9c6bd), cAt = (x, z) => drapeAt(x, z);
   // planting beds along the front (bark, decomposed granite or river rock) edged with a concrete mow curb
   const BED = [[0.46, 0.33, 0.24], [1.0, 0.92, 0.8], [0.74, 0.72, 0.68]][Y.bed];
@@ -6682,11 +6685,11 @@ function updateAtmos(dt, day, night, hor, top, ld) {
     // sky light: a fraction of the map under a clear sky (the sun does the rest), most of it when it's grey. The
     // hemisphere fill steps back as soon as the sun is up (golden hour included: the low sun gives it its contrast); by
     // night the map is near black and the fill carries on, as before
-    SKYENV.diffuse = 0.4 + 0.5 * weather.cloud;
+    SKYENV.diffuse = 0.34 + 0.56 * weather.cloud;
     hemi.intensity *= lerp(1, 0.3, Math.min(1, day * 2) * (1 - weather.cloud * 0.35));
     // the env map's lower half: dry Poway ground lit by the sun (a third of it in shade) and the sky, the town's glow at night
     _sky.copy(hor).lerp(top, 0.4).multiplyScalar(Math.PI * 0.85);
-    _gN.copy(sun.color).multiplyScalar(sun.intensity * Math.max(ld.y, 0) * 0.66).add(_sky).multiply(GROUND_ALB).multiplyScalar(1 / Math.PI);
+    _gN.copy(sun.color).multiplyScalar(sun.intensity * Math.max(ld.y, 0) * 0.52).add(_sky).multiply(GROUND_ALB).multiplyScalar(1 / Math.PI);
     _gN.add(_sc.copy(SODIUM).multiplyScalar(0.012 * night));
     _gF.copy(_gN).lerp(hor, 0.35); _hz.copy(hor);
     SKYENV.setGround(_gN, _gF, _hz);
@@ -6750,7 +6753,7 @@ function updateWeather(dt) {
   // it fades out for a moment as the sun hands over so the shadows don't jump
   const ld = sy > -0.03 ? sunDir : _nightDir.set(0.2, 1, 0.35).normalize().lerp(moon.dir, moonUp).normalize();
   const nightKey = 0.12 + 0.4 * moon.lit * moonUp;
-  sun.intensity = (day * 2.8 + (1 - day) * nightKey) * (1 - weather.cloud * 0.72) * smooth(0, 0.05, Math.abs(sy + 0.03)) + flash * 2;
+  sun.intensity = (day * 3.6 + (1 - day) * nightKey) * (1 - weather.cloud * 0.72) * smooth(0, 0.05, Math.abs(sy + 0.03)) + flash * 2;
   sun.color.setRGB(1, 0.92 - dusk * 0.32, 0.82 - dusk * 0.55).lerp(_moonCol, night); // amber, low and long at golden hour; blue-white moonlight
   // fill: the sky by day; at night a faint moonlit blue from above and the town's warm light bouncing up from below,
   // about a third of the day's, so the lamps, lit windows and headlights carry the street (it used to be the day's)
@@ -6776,7 +6779,7 @@ function updateWeather(dt) {
   const lights = smooth(0.15, 0.6, night + weather.cloud * 0.25 * (weather.rain + weather.fog)); nightAmount = lights;
   const real = POST.level === 3; // realistic look: warm lit windows that bloom, not white squares
   FAR_U.uFarNight.value = lights; litShare(hour, _lit); FAR_U.uFarLit.value = _lit.x; if (SURF) SURF.U.uLit.value.copy(_lit); /* lit windows: the far proxies' (farMat) and the facades' */
-  if (SURF) { SURF.U.uNight.value = lights; SURF.U.uDayLum.value = hemi.intensity * 0.55 + sun.intensity * 0.22; } // rooms behind the glass: lit by the day, or their lamps
+  if (SURF) { SURF.U.uNight.value = lights; SURF.U.uDayLum.value = hemi.intensity * 0.55 + sun.intensity * 0.17; } // rooms behind the glass: lit by the day, or their lamps
   else for (const m of M.walls) { m.emissiveIntensity = lights * (real ? 0.6 : 0.9); m.emissive.setHex(real ? 0xffc896 : 0xffffff); }
   M.lampHead.color.setRGB(0.45 + lights * 0.55, 0.45 + lights * 0.45, 0.45 + lights * 0.2);
   if (real) M.lampHead.color.multiplyScalar(1 + lights * 5); // a real lamp is far brighter than white: it blooms

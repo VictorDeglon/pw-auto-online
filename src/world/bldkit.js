@@ -9,12 +9,16 @@
 // has moved or something fell or was rebuilt, the cells within reach fill one InstancedMesh per kind (three draw calls
 // in all). A building that is down (B.dead), dropped with its tile (B.gone) or not drawn (B.drawn false) is left out.
 //   const KIT = createBldKit(scene, { reach: () => metres })
-//   KIT.add(B, items)   items: [{ k: 'hvac' | 'dish' | 'turbine' | 'box' | 'metal' | 'shutter' | 'reja' | 'rail', x, y (bottom), z, ry,
+// Within a stone's throw the plain boxes give way to the detailed building blocks (src/world/blocks.js): an item's `hi` is
+// the block that takes its place there, with the same matrix; an item with no `k` is only ever seen that near.
+//   KIT.add(B, items)   items: [{ hi: a block's name, k: 'hvac' | 'dish' | 'turbine' | 'box' | 'metal' | 'shutter' | 'reja' | 'rail', x, y (bottom), z, ry,
 //                       sx, sy, sz, c (0xrrggbb) }]
+//   KIT.add(B, items, () => blocks)   blocks: more items, wanted only near
 //   KIT.dirty()         something fell or rose again: refill on the next update
 //   KIT.update(x, z, dt)
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { blocks, blockMaterial } from './blocks.js';
 
 const CELL = 128;
 const tint = (g, c) => { const n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = c[0]; a[i * 3 + 1] = c[1]; a[i * 3 + 2] = c[2]; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; };
@@ -72,28 +76,32 @@ export function createBldKit(scene, o = {}) {
   const kinds = { hvac: { geo: hvacGeo(), shadow: true, near: 1 }, dish: { geo: dishGeo(), shadow: false, near: 1 }, turbine: { geo: turbineGeo(), shadow: false, near: 1 },
     box: { geo: unitBox(), shadow: false, near: 0.66, mat: paint }, metal: { geo: unitBox(), shadow: false, near: 0.66, mat: iron }, shutter: { geo: shutterGeo(), shadow: false, near: 0.66, mat: paint },
     reja: { geo: rejaGeo(), shadow: false, near: 0.66, mat: iron }, rail: { geo: railGeo(), shadow: false, near: 0.66, mat: iron } };
+  if (o.wear && o.wear.value) { const bm = blockMaterial(o.wear, o.night); for (const [k, geo] of Object.entries(blocks())) kinds['+' + k] = { geo, shadow: false, near: 0, mat: bm }; }
+  const HI = kinds['+board'] ? () => Math.max(30, reach() * 0.2) : () => 0; // how near the blocks stand in: 50 m on Medium
   for (const K of Object.values(kinds)) { K.cap = 0; K.mesh = null; }
   const root = new THREE.Group(); root.name = 'BuildingKit'; root.matrixAutoUpdate = false; scene.add(root);
   let dirty = true, lastX = 1e9, lastZ = 1e9, t = 0;
   const K = { stats: { items: 0, shown: 0 }, root };
-  K.add = (B, items) => {
-    if (!items || !items.length) return; const k = key(Math.floor(B.cx / CELL), Math.floor(B.cz / CELL));
-    for (const it of items) { // each item's matrix and colour, worked out once: a refill only copies them
-      p.set(it.x, it.y, it.z); q.setFromAxisAngle(up, it.ry || 0); s.set(it.sx || 1, it.sy || 1, it.sz || 1);
-      it.m = new Float32Array(m4.compose(p, q, s).elements); col.setHex(it.c ?? 0xd0d0cc); it.r = col.r; it.g = col.g; it.b = col.b;
-    }
-    let c = cells.get(k); if (!c) cells.set(k, c = []); c.push([B, items]); K.stats.items += items.length; dirty = true;
+  const prep = items => { for (const it of items) { // each item's matrix and colour, worked out once: a refill only copies them
+    p.set(it.x, it.y, it.z); q.setFromAxisAngle(up, it.ry || 0); s.set(it.sx || 1, it.sy || 1, it.sz || 1);
+    it.m = new Float32Array(m4.compose(p, q, s).elements); col.setHex(it.c ?? 0xd0d0cc); it.r = col.r; it.g = col.g; it.b = col.b; } return items; };
+  // near: () => items, the building's blocks, made when the camera comes close and let go when it has left
+  K.add = (B, items, near) => {
+    if (!(items && items.length) && !near) return; const k = key(Math.floor(B.cx / CELL), Math.floor(B.cz / CELL));
+    prep(items); let c = cells.get(k); if (!c) cells.set(k, c = []); c.push([B, items, near, null]); K.stats.items += items.length; dirty = true;
   };
   K.dirty = () => { dirty = true; };
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), s = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), col = new THREE.Color();
   function fill(x, z) {
-    const R = reach(), lists = {}; for (const k in kinds) lists[k] = [];
+    const R = reach(), H = HI(), H2 = H * H, lists = {}; for (const k in kinds) lists[k] = [];
     for (let i = Math.floor((x - R) / CELL); i <= Math.floor((x + R) / CELL); i++) for (let j = Math.floor((z - R) / CELL); j <= Math.floor((z + R) / CELL); j++) {
       const c = cells.get(key(i, j)); if (!c) continue;
       for (let n = c.length - 1; n >= 0; n--) { // a dropped tile's buildings leave the grid for good
         const [B, items] = c[n]; if (B.gone) { c.splice(n, 1); K.stats.items -= items.length; continue; }
         const d = Math.hypot(B.cx - x, B.cz - z); if (B.dead || !B.drawn || d > R) continue;
-        for (const it of items) if (d <= R * kinds[it.k].near) lists[it.k].push(it);
+        const by = d < H + 60; // (60 m: a big building's far end)
+        if (by && c[n][2] && H) { const L = c[n][3] || (c[n][3] = prep(c[n][2]())); for (const it of L) { const x1 = it.x - x, z1 = it.z - z; if (x1 * x1 + z1 * z1 < H2) lists['+' + it.hi].push(it); } } else if (c[n][3] && d > H + 140) c[n][3] = null;
+        for (const it of items) { if (by && it.hi) { const x1 = it.x - x, z1 = it.z - z; if (x1 * x1 + z1 * z1 < H2 && lists['+' + it.hi]) { lists['+' + it.hi].push(it); continue; } } if (it.k && d <= R * kinds[it.k].near) lists[it.k].push(it); }
       }
     }
     let shown = 0;
@@ -101,7 +109,7 @@ export function createBldKit(scene, o = {}) {
       const Kd = kinds[k];
       if (L.length > Kd.cap) { // grow: a new mesh twice the size
         if (Kd.mesh) { root.remove(Kd.mesh); Kd.mesh.dispose(); }
-        Kd.cap = Math.max(64, 1 << Math.ceil(Math.log2(L.length)));
+        Kd.cap = Math.max(kinds[k].near ? 64 : 16, 1 << Math.ceil(Math.log2(L.length)));
         Kd.mesh = new THREE.InstancedMesh(Kd.geo, Kd.mat || mat, Kd.cap); Kd.mesh.castShadow = Kd.shadow; Kd.mesh.receiveShadow = true; Kd.mesh.matrixAutoUpdate = false;
         Kd.mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(Kd.cap * 3), 3); root.add(Kd.mesh);
       }
@@ -116,7 +124,7 @@ export function createBldKit(scene, o = {}) {
   }
   K.update = (x, z, dt) => {
     if ((t -= dt) > 0) return; t = 0.5;
-    if (!dirty && Math.hypot(x - lastX, z - lastZ) < 24) return;
+    if (!dirty && Math.hypot(x - lastX, z - lastZ) < (HI() ? 9 : 24)) return;
     dirty = false; lastX = x; lastZ = z; fill(x, z);
   };
   return K;

@@ -230,7 +230,7 @@ function realistic(THREE, renderer, U, O, VS) {
       float z = texture2D(tDep, uv).x * 2. - 1.; z = 2. * uP.z * uP.w / (uP.w + uP.z - z * (uP.w - uP.z));
       vec2 n = uv * 2. - 1.; return vec3(n.x * z / uP.x, n.y * z / uP.y, -z);
     }`;
-  const aoM = sm(/* glsl */`
+  const aoM = sm(`#define AO_N ${Math.max(4, Math.min(16, Math.round(O.ao) || 10))}\n` + /* glsl */`
     ${LINZ}
     uniform float uRadius;
     void main() {
@@ -245,15 +245,15 @@ function realistic(THREE, renderer, U, O, VS) {
       float rs = rad * uP.x / z * .5;                               // the radius in uv units
       float ign = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))));
       float occ = 0.;
-      for (int i = 0; i < 10; i++) {
-        float a = (float(i) + ign) / 10., th = a * 22.0 + ign * 6.2832;
+      for (int i = 0; i < AO_N; i++) {
+        float a = (float(i) + ign) / float(AO_N), th = a * 22.0 + ign * 6.2832;
         vec2 o = vec2(cos(th), sin(th) * uFull.x / uFull.y) * rs * (a * .9 + .1);
         vec3 v = vpos(uv + o) - P; float vv = dot(v, v);
         // Scalable AO (McGuire 2012): the bias grows with distance, so a flat wall at a glancing angle (where depth
         // precision runs out first) doesn't occlude itself
         occ += max(dot(v, N) - .02 - z * .0025, 0.) / (sqrt(vv) + .1) * max(1. - vv / r2, 0.);
       }
-      float ao = clamp(1. - occ / 10. * 2.2, 0., 1.);
+      float ao = clamp(1. - occ / float(AO_N) * 2.2, 0., 1.);
       ao = mix(ao, 1., smoothstep(90., 160., z));
       gl_FragColor = vec4(ao, z, 0., 1.);
     }`, aoU);
@@ -360,10 +360,14 @@ function realistic(THREE, renderer, U, O, VS) {
       float dc = uDof.x > 0. ? dCoc(dLz(texture2D(tDepC, vUv).r, uDofP), uDofP) : 0.;
       col = max(col + (col - (cE + cW + cN + cS) * .25) * sharp * (1. - dc), 0.);       // light sharpening (none where it's soft)
       if (dc * uDofP.w > .3) col = mix(col, dofAt(vUv, dc), smoothstep(.3, 1.2, dc * uDofP.w)); // depth of field
-      if (uAO > 0.) col *= mix(1., texture2D(tAO, vUv).r, uAO);
+      float ex = exp2(texture2D(tExp, vec2(.5)).r) * uExpK;
+      if (uAO > 0.) { // contact shade: it takes the sky's light, not the sun's, so a sunlit face keeps half of it; and what's lost comes
+        // back in part off the coloured surfaces round it (Jimenez et al. 2016, "Practical Realtime Strategies for Accurate Indirect Occlusion")
+        float ao = mix(1., texture2D(tAO, vUv).r, uAO); ao = mix(ao, 1., .5 * smoothstep(.3, 1.1, dot(col, vec3(.2126, .7152, .0722)) * ex));
+        vec3 al = clamp(col / max(max(col.r, max(col.g, col.b)), 1e-4), 0., 1.) * .55, a = 2.0404 * al - .3324, b = -4.7951 * al + .6417, k = 2.7552 * al + .6903;
+        col *= max(vec3(ao), ((ao * a + b) * ao + k) * ao); }
       if (uVol.x > 0.) { vec4 v = volAt(vUv); col = col * v.a + v.rgb; }                 // light in the air, and what it hides
       col = mix(col, texture2D(tBloom, vUv).rgb * uBloomN, uBloom);                     // energy-preserving bloom
-      float ex = exp2(texture2D(tExp, vec2(.5)).r) * uExpK;
       col *= ex;
       if (uCloudSh.w > .001) { // cloud shadows sweeping over the ground: the cloud deck 1.4 km up, looked up toward the sun from each point
         float dz = texture2D(tDepC, vUv).r;
@@ -396,7 +400,7 @@ function realistic(THREE, renderer, U, O, VS) {
         // teal, greens pushed to olive, a filmic S-curve; a crime drama shot in the desert at golden hour
         vec3 g = t; float gl = dot(g, vec3(.2126, .7152, .0722));
         g *= mix(vec3(.93, .99, 1.04), vec3(1.), smoothstep(.04, .3, gl));               // shadows: a little cool
-        g += vec3(.018, .009, -.002) * (1. - smoothstep(0., .25, gl));                     // lifted, warm-brown blacks
+        g += vec3(.007, .0035, -.001) * (1. - smoothstep(0., .25, gl));                     // lifted, warm-brown blacks
         float warm = clamp((g.r - g.b) / max(gl, .05) * 2.5 + .5, 0., 1.);                 // by hue: warm things go amber, the sky stays blue (orange and teal, not mauve)
         g *= mix(vec3(1.), mix(vec3(.97, 1.0, 1.03), vec3(1.07, 1.0, .86), warm), smoothstep(.35, .95, gl)); // amber highlights
         float gr = max(0., g.g - max(g.r, g.b)); g.g -= gr * .35; g.r += gr * .12;          // greens to olive and dust
@@ -405,8 +409,8 @@ function realistic(THREE, renderer, U, O, VS) {
         t = mix(t, max(g, 0.), uGrade);
       }
       t = srgb(clamp(t, 0., 1.));
-      t *= mix(vec3(1.), vec3(.66, .58, .5), (.14 + .1 * uGrade) * smoothstep(.1, .62, r2 * 1.6) / .4); // vignette, burnt at the edges
-      t += (h(vUv * uRes) - .5) * (.022 + .012 * uGrade);                                // grain (and no banding)
+      t *= mix(vec3(1.), vec3(.66, .58, .5), (.1 + .04 * uGrade) * smoothstep(.1, .62, r2 * 1.6) / .4); // vignette, burnt at the edges
+      t += (h(vUv * uRes) - .5) * (.014 + .008 * uGrade);                                // grain (and no banding)
       gl_FragColor = vec4(t, 1.);
       if (uDbg > 1.5) gl_FragColor = vec4(srgb(clamp(filmic(volAt(vUv).rgb * ex), 0., 1.)), 1.); // the light in the air alone
       else if (uDbg > 0.) gl_FragColor = vec4(vec3(uAO > 0. ? texture2D(tAO, vUv).r : 1.), 1.); // the occlusion alone
