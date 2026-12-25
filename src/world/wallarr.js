@@ -25,6 +25,9 @@ const DEPTH = { stone_ledgestone: 0.035, stone_river_rock: 0.04, cmu_split_face:
   brick_painted_white: 0.008, cmu_painted: 0.008, siding_weathered: 0.012, siding_lap: 0.014, siding_board_batten: 0.012, siding_shiplap_wood: 0.008,
   wood_fence_cedar: 0.006, metal_wall: 0.012, metal_corrugated: 0.018, garage_door_panels: 0.01, stucco_lace: 0.006, stucco_rough: 0.005,
   stucco_aged: 0.004, stucco_sand: 0.003, stucco: 0.003, stucco_fine: 0.002 };
+// metres a repeat for the finishes whose own file has them too coarse: the islands of a lace coat are a hand's width, a
+// sand coat's grain is a grain (the library's sizes made them 25 cm and 1 cm)
+const SIZE = { stucco_lace: 1.05, stucco_aged: 1.5, stucco_sand: 1.1, stucco_fine: 1.1, plaster_smooth: 1.6 };
 const LIN = new Float32Array(256).map((_, i) => { const c = i / 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); });
 
 async function pixels(url, size, cell) { // an image (or one cell of a 4 x 4 sheet) as size x size RGBA bytes
@@ -63,7 +66,7 @@ export async function createWallArray(THREE, { size = 512, aniso = 8, pbr = 'ass
   const sheetCell = i => [i % 4, Math.floor(i / 4) % 4], sheetOf = i => Math.floor(i / 16), ms = manifest.sizes.albedo.includes(size) ? size : manifest.sizes.albedo[0];
   for (const l of gen) {
     const [c, nr] = await Promise.all([pixels(`${mat}${ms}/albedo${sheetOf(l.i)}.webp`, size, sheetCell(l.i)), pixels(`${mat}512/nr${sheetOf(l.i)}.webp`, size, sheetCell(l.i))]);
-    put(k++, l.id, l.tile, GEN[l.id], c, nr, null);
+    put(k++, l.id, SIZE[l.id] || l.tile, GEN[l.id], c, nr, null);
   }
   const tex = (data, srgb) => {
     const t = new THREE.DataArrayTexture(data, size, size, n);

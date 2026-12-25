@@ -13,12 +13,15 @@
 (() => {
   const P = WebGL2RenderingContext.prototype, G = window.__gl = { skip: false, dry: false, hold: false, slow: 0, f: null, mem: { buf: 0, tex: 0, rb: 0 }, n: { buf: 0, tex: 0 }, prog: { n: 0, at: [] }, tag: '' };
   G.reset = () => { G.f = { draws: 0, tris: 0, inst: 0, use: 0, bind: 0, upBuf: 0, upTex: 0, by: new Map() }; }; G.reset();
-  let area = 0; const off = () => G.skip && (G.dry || (G.inFrame && area > 3e5));
+  let area = 0, sci = 0, sciOn = false; const off = () => G.skip && (G.dry || (G.inFrame && (sciOn ? Math.min(area, sci) : area) > 3e5)); // (a scissored tile, like the cloud map's, is small: drawn)
   const size = new WeakMap(), bound = new WeakMap(), B = gl => { let b = bound.get(gl); if (!b) bound.set(gl, b = { buf: {}, tex: {}, unit: 0, rb: null, vao: null, vaoIdx: new WeakMap() }); return b; };
   const wrap = (n, f) => { const o = P[n]; if (o) P[n] = f(o); };
   const tri = (mode, n) => mode === 4 ? n / 3 : mode === 5 || mode === 6 ? Math.max(0, n - 2) : 0;
   const count = (mode, n, k) => { const F = G.f, t = tri(mode, n) * k; F.draws++; F.tris += t; F.inst += k; if (G.tag) { let e = F.by.get(G.tag); if (!e) F.by.set(G.tag, e = [0, 0, 0]); e[0]++; e[1] += t; e[2] += k; } };
   wrap('drawElements', o => function (m, n, t, i) { count(m, n, 1); if (!off()) o.call(this, m, n, t, i); });
+  wrap('scissor', o => function (x, y, w, h) { sci = w * h; o.call(this, x, y, w, h); });
+  wrap('enable', o => function (c) { if (c === 3089) sciOn = true; o.call(this, c); });
+  wrap('disable', o => function (c) { if (c === 3089) sciOn = false; o.call(this, c); });
   wrap('viewport', o => function (x, y, w, h) { area = w * h; o.call(this, x, y, w, h); });
   wrap('drawArrays', o => function (m, i, n) { count(m, n, 1); if (!off()) o.call(this, m, i, n); });
   wrap('drawElementsInstanced', o => function (m, n, t, i, k) { count(m, n, k); if (!off()) o.call(this, m, n, t, i, k); });
