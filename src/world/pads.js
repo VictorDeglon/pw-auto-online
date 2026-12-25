@@ -29,7 +29,7 @@
 //   flight: { x, z, tx, tz (the top's centre, down the run), w, n, tread, y0, y1, side (the one cheek wall's side, or 0
 //          for both), landing: [x, z, tx, tz, y] | undefined }
 //   plants: [[species, x, z, scale (0: a tree's own size)]]
-const CELL = 16, SLOTS = 8, CAP = 3.0, CAP_POOL = 4.5, STEP = 1.5, DROP = 2.4, DECK = 1.8, SIDE = 8, BACK = 14, FLAT = 0.35, FRONT = -1.5;
+const CELL = 16, SLOTS = 8, CAP = 3.0, CAP_POOL = 4.5, STEP = 1.5, DROP = 2.4, DECK = 1.8, SIDE = 8, BACK = 14, FLAT = 0.12, FRONT = -1.5;
 const WALL_H = 1.75, GUARD_H = 1.1, OPEN_H = 1.25, RISE = 0.18, TREAD = 0.3, STAIR_W = 1.3;
 const OPEN = new Set(['iron', 'stoneIron', 'rail']);
 

@@ -11,7 +11,9 @@ export function thin(THREE, geo, keep, { min = 1500, grow = 1.6, error = 0.01 } 
   const P = geo.attributes.position, ix = geo.index, n = P.count; let nt = (ix ? ix.count : n) / 3; if (nt < min || !P.array) return null;
   const nt0 = nt, A = P.array, lay = geo.attributes.aLay, ids = simplifyIndex(geo, keep, error), at = i => ids[i]; nt = ids.length / 3; /* a leaf modelled in fifty triangles needs ten at this size */ keep = Math.min(1, keep * nt0 / nt);
   // corners at the same spot belong together (a leaf's halves meet at a texture seam)
-  const seen = new Map(), up = new Int32Array(n); for (let i = 0; i < n; i++) { const k = A[i * 3] + '|' + A[i * 3 + 1] + '|' + A[i * 3 + 2], j = seen.get(k); if (j === undefined) seen.set(k, i); up[i] = j === undefined ? i : j; }
+  const up = new Int32Array(n), bits = new Uint32Array(A.buffer, A.byteOffset, n * 3); let cap = 16; while (cap < n * 2) cap *= 2; const slot = new Int32Array(cap).fill(-1);
+  for (let i = 0; i < n; i++) { let h = Math.imul(bits[i * 3] ^ 2166136261, 16777619); h = Math.imul(h ^ h >>> 15 ^ bits[i * 3 + 1], 16777619); h = Math.imul(h ^ h >>> 15 ^ bits[i * 3 + 2], 16777619); h ^= h >>> 15;
+    for (let k = h & (cap - 1); ; k = (k + 1) & (cap - 1)) { const j = slot[k]; if (j < 0) { slot[k] = up[i] = i; break; } if (A[j * 3] === A[i * 3] && A[j * 3 + 1] === A[i * 3 + 1] && A[j * 3 + 2] === A[i * 3 + 2]) { up[i] = j; break; } } }
   const top = i => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; };
   for (let t = 0; t < nt; t++) { const a = top(at(t * 3)), b = top(at(t * 3 + 1)); up[b] = a; up[top(at(t * 3 + 2))] = a; }
   const parts = new Map(); // root -> { t: triangles, lo, hi }

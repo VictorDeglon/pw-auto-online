@@ -204,6 +204,25 @@ export function makeHuman(skin, props = {}) {
 // skin still follows them (it reads their matrices, not this flag). What's pinned on later shows its bones again (wardrobe.js).
 export function quietBones(root) { (function w(o) { let has = !!(o.isMesh || o.isSprite || o.isPoints || o.isLine || o.isLight); for (const c of o.children) if (w(c)) has = true; if (o.isBone) o.visible = has; return has; })(root); }
 
+// The bones' matrices for the skin (three's Skeleton.update), worked out in place: a world matrix times the bone's rest
+// matrix, 12 numbers of each (their last rows are always 0 0 0 1). three's own goes through two calls a bone, which the
+// browser gave up optimizing: ~3,000 bones a frame were the costliest thing in drawing, and made 0.8 MB of garbage.
+export function fastSkeletons(THREE) {
+  const I = new THREE.Matrix4();
+  THREE.Skeleton.prototype.update = function () {
+    const B = this.bones, n = B.length, F = this.boneMatrices, inv = this.boneInverses; let V = this._rest;
+    if (this._restOf !== inv || !V || V.length !== n * 12) { V = this._rest = new Float64Array(n * 12); this._restOf = inv; for (let i = 0; i < n; i++) { const e = inv[i].elements; for (let c = 0; c < 4; c++) for (let r = 0; r < 3; r++) V[i * 12 + c * 3 + r] = e[c * 4 + r]; } }
+    for (let i = 0, o = 0, v = 0; i < n; i++, o += 16, v += 12) {
+      const a = (B[i] ? B[i].matrixWorld : I).elements, a0 = a[0], a1 = a[1], a2 = a[2], a4 = a[4], a5 = a[5], a6 = a[6], a8 = a[8], a9 = a[9], a10 = a[10];
+      let x = V[v], y = V[v + 1], z = V[v + 2]; F[o] = a0 * x + a4 * y + a8 * z; F[o + 1] = a1 * x + a5 * y + a9 * z; F[o + 2] = a2 * x + a6 * y + a10 * z; F[o + 3] = 0;
+      x = V[v + 3]; y = V[v + 4]; z = V[v + 5]; F[o + 4] = a0 * x + a4 * y + a8 * z; F[o + 5] = a1 * x + a5 * y + a9 * z; F[o + 6] = a2 * x + a6 * y + a10 * z; F[o + 7] = 0;
+      x = V[v + 6]; y = V[v + 7]; z = V[v + 8]; F[o + 8] = a0 * x + a4 * y + a8 * z; F[o + 9] = a1 * x + a5 * y + a9 * z; F[o + 10] = a2 * x + a6 * y + a10 * z; F[o + 11] = 0;
+      x = V[v + 9]; y = V[v + 10]; z = V[v + 11]; F[o + 12] = a0 * x + a4 * y + a8 * z + a[12]; F[o + 13] = a1 * x + a5 * y + a9 * z + a[13]; F[o + 14] = a2 * x + a6 * y + a10 * z + a[14]; F[o + 15] = 1;
+    }
+    if (this.boneTexture !== null) this.boneTexture.needsUpdate = true;
+  };
+}
+
 // a rig that's gone for good: its skeleton's bone texture is the GPU's to free (one per character, never shared)
 export function freeHuman(r) {
   if (!r || !r.human) return;

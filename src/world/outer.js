@@ -13,6 +13,7 @@
 //   OUTER.update(dt)          stream around the player; builds run a few milliseconds a frame
 //   OUTER.terrainAt / meshAt / surfaceAt / onRoad / onAsphalt / carveAt   height and road queries (null / false
 //                             when no outer tile answers for that point)
+import { landNormals } from './landnormals.js';
 import { RoadSurface } from './roadsurface.js';
 
 // what's built and kept follows the graphics preset's view distance (Potato 750 m .. Ultra 2600 m), measured from you
@@ -210,16 +211,17 @@ export function createOuter(E) {
     t.pend = []; const on = () => { E.setSink(ch); E.holdPolys(t.pend); }, off = () => { E.setSink(null); E.holdPolys(null); };
     // terrain with the tile's photo, one mesh per piece (so pieces out of view or range aren't drawn)
     {
+      const LN = landNormals(t.hN, HN, HN, HC, HC, (i, j) => natural(t.x0 + i * HC, t.z0 + j * HC)); // past the rim: the next tile's ground, so the light crosses the seam
       const mat = E.terrainMaterial(); t.mat = mat; const per = (HN - 1) / SUB; t.terrains = [];
       for (let b = 0; b < SUB; b++) for (let a = 0; a < SUB; a++) {
-        const n = per + 1, pos = new Float32Array(n * n * 3), uv = new Float32Array(n * n * 2), idx = [];
-        for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const I = a * per + i, J = b * per + j, k = j * n + i, h = t.hM[J * HN + I]; pos[k * 3] = t.x0 + I * HC; pos[k * 3 + 1] = h; pos[k * 3 + 2] = t.z0 + J * HC; uv[k * 2] = I / (HN - 1); uv[k * 2 + 1] = 1 - J / (HN - 1); }
+        const n = per + 1, nrm = new Float32Array(n * n * 3), pos = new Float32Array(n * n * 3), uv = new Float32Array(n * n * 2), idx = [];
+        for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const I = a * per + i, J = b * per + j, k = j * n + i, h = t.hM[J * HN + I]; pos[k * 3] = t.x0 + I * HC; pos[k * 3 + 1] = h; pos[k * 3 + 2] = t.z0 + J * HC; LN.at(I, J, nrm, k * 3); uv[k * 2] = I / (HN - 1); uv[k * 2 + 1] = 1 - J / (HN - 1); }
         for (let j = 0; j < n - 1; j++) for (let i = 0; i < n - 1; i++) {
           const x = t.x0 + (a * per + i + 0.5) * HC, z = t.z0 + (b * per + j + 0.5) * HC; if (E.inCorePhoto(x, z, HC)) continue; // the core's own mesh is there
           const p0 = j * n + i, p1 = p0 + 1, p2 = p0 + n, p3 = p2 + 1; idx.push(p0, p3, p1, p0, p2, p3);
         }
         if (!idx.length) continue;
-        const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals(); geo.computeBoundingSphere();
+        const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); geo.setAttribute('normal', new THREE.BufferAttribute(nrm, 3)); geo.setIndex(idx); geo.computeBoundingSphere();
         const mesh = new THREE.Mesh(geo, mat); mesh.receiveShadow = true; mesh.matrixAutoUpdate = false; subs[b * SUB + a].group.add(mesh); t.terrains.push(mesh);
       }
       if (t.terrains.length) {

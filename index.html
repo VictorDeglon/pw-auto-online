@@ -634,6 +634,7 @@ import * as PHS from './src/phs.js'; // PHS: Poway High School campus (assets/ph
 import { loadGround, groundPatch, groundStandIn, setGround, GROUND_RELIEF, setBiomes, BIO_U } from './src/nature/ground.js';
 import { createTreeFilter } from './src/world/treeFilter.js';
 import { RoadSurface } from './src/world/roadsurface.js';
+import { landNormals } from './src/world/landnormals.js';
 import { loadVegetation, prepare, Vegetation, natureUniforms } from './src/nature/vegetation.js';
 import { makeContext, plantOne, treeRandom, palmScale, resolveSpecies, rootY, pickW, TINT } from './src/nature/placement.js';
 import { loadBiomes, BIOMES, BIOME_PLANTS } from './src/world/biomes.js';
@@ -658,7 +659,7 @@ import { updateInteract, useInteract, addInteract } from './src/interact.js';
 import { steerTo } from './src/drive.js';
 import { CLIMB, startClimb, stepClimb, climbClip, rayFoot } from './src/moves.js'; // vaulting and climbing
 import { glance } from './src/humans.js';
-import { HUMANS, loadHumans, loadCrowd, loadExtraClips, makeHuman, animHuman, pickAvatar, holdWeapon, ensureAvatar, setPlayerAvatar, splitSkin, loadSwim, ragdoll, freeHuman, plantFeet, ride, playOnce, stopOnce, hasClip } from './src/humans.js';
+import { fastSkeletons, HUMANS, loadHumans, loadCrowd, loadExtraClips, makeHuman, animHuman, pickAvatar, holdWeapon, ensureAvatar, setPlayerAvatar, splitSkin, loadSwim, ragdoll, freeHuman, plantFeet, ride, playOnce, stopOnce, hasClip } from './src/humans.js';
 import { buildTwoWheeler, TWO_COLORS } from './src/twowheel.js';
 import { loadGfx, makeScaler, makeGovernor, makeFill } from './src/gfx.js';
 import { NET, HOME, on as onNet, sendState, sendHit, feed as netFeed, sendEvent, setRuin, connectHome, serverNow } from './src/online/net.js';
@@ -847,6 +848,7 @@ const POST_KEY = 'pw-auto-online-post';
 const postLevel = () => { try { const v = localStorage.getItem(POST_KEY); if (v !== null) return +v; } catch (e) { } return GFX.look ?? 2; };
 // the canvas is multisampled only when the scene is drawn straight to it: with the post chain on it receives one
 // full-screen triangle pair, and 4 samples of colour and depth there were memory and a resolve a frame for nothing
+fastSkeletons(THREE);
 const renderer = new THREE.WebGLRenderer({ antialias: GFX.aa && postLevel() === 0, stencil: false, powerPreference: 'high-performance' });
 const scaleStep = makeScaler(GFX, r => renderer.setPixelRatio(r)); // dynamic resolution
 renderer.setSize(innerWidth, innerHeight);
@@ -1170,7 +1172,8 @@ function buildZoneGrid(img) { // terrarium-encoded DEM at 2 m (4 zone px); we ke
   const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0);
   const d = g.getImageData(0, 0, img.width, img.height).data; const step = ZCELL / ZONE.demCell;
   ZN = Math.floor((img.width - 1) / step) + 1; ZH = new Float32Array(ZN * ZN);
-  for (let j = 0; j < ZN; j++) for (let i = 0; i < ZN; i++) { const k = (Math.min(img.height - 1, j * step) * img.width + Math.min(img.width - 1, i * step)) * 4; ZH[j * ZN + i] = d[k] * 256 + d[k + 1] + d[k + 2] / 256 - 32768 - HBASE; }
+  const px = (x, y) => { const k = (Math.max(0, Math.min(img.height - 1, y)) * img.width + Math.max(0, Math.min(img.width - 1, x))) * 4; return d[k] * 256 + d[k + 1] + d[k + 2] / 256 - 32768 - HBASE; }, r = Math.max(0, Math.round(step) - 1);
+  for (let j = 0; j < ZN; j++) for (let i = 0; i < ZN; i++) { let s = 0, w = 0; for (let b = -r; b <= r; b++) for (let a = -r; a <= r; a++) { const q = (r + 1 - Math.abs(a)) * (r + 1 - Math.abs(b)); s += px(i * step + a, j * step + b) * q; w += q; } ZH[j * ZN + i] = s / w; } // each post is its surroundings' average, weighted to the middle: one odd sample made a spike
 }
 function heightAtUnused(x, z) {
   aerPx(x, z, _tmpB); const px = _tmpB[0] / CELLPX, py = _tmpB[1] / CELLPX;
@@ -1440,10 +1443,10 @@ class GB {
     g.setIndex(new THREE.BufferAttribute(n < 65536 && ix.BYTES_PER_ELEMENT === 4 ? new Uint16Array(ix) : ix, 1));
     g.setAttribute('position', new THREE.BufferAttribute(P.slice(0, n * 3), 3));
     g.setAttribute('normal', new THREE.BufferAttribute(Nq, 4, true));
-    g.setAttribute('color', new THREE.BufferAttribute(free ? C.subarray(0, n * 3) : C.slice(0, n * 3), 3)); // (an attribute that goes once uploaded takes the builder's own buffer: no copy)
-    if (U) g.setAttribute('uv', new THREE.BufferAttribute(free ? U.subarray(0, n * 2) : U.slice(0, n * 2), 2));
+    g.setAttribute('color', new THREE.BufferAttribute(C.slice(0, n * 3), 3)); // (copies cut to size: the builder's buffers grow by doubling, and a piece behind the camera holds its arrays until it's first drawn)
+    if (U) g.setAttribute('uv', new THREE.BufferAttribute(U.slice(0, n * 2), 2));
     if (F) { const H = new Uint16Array(n * 4); for (let i = 0; i < n * 4; i++) H[i] = i > 3 && F[i] === F[i - 4] ? H[i - 4] : THREE.DataUtils.toHalfFloat(F[i]); g.setAttribute('fac', new THREE.Float16BufferAttribute(H, 4)); }
-    if (W) g.setAttribute('aWL', new THREE.BufferAttribute(free ? W.subarray(0, n) : W.slice(0, n), 1));
+    if (W) g.setAttribute('aWL', new THREE.BufferAttribute(W.slice(0, n), 1));
     g.computeBoundingSphere();
     if (free) { for (const k in g.attributes) if (k !== 'position' || !this.k) g.attributes[k].onUpload(dropArray); g.index.onUpload(dropArray); } // (k: buildings keep ranges into it, so a collapse can move them)
     const m = new THREE.Mesh(g, mat); m.castShadow = shadow; m.receiveShadow = true; m.matrixAutoUpdate = false; m.updateMatrix();
@@ -4283,30 +4286,32 @@ async function buildWorld() {
   const G = 4096, CH = 1024, cellsPer = CH / CELLPX;
   const nchx = Math.ceil(AER.W / CH), nchz = Math.ceil(AER.H / CH);
   const inZ = new Uint8Array(HGW * HGH); // coarse vertices inside the detail core
-  MESHG = new Float32Array(HGW * HGH);
+  MESHG = new Float32Array(HGW * HGH); const LAND = new Float32Array(HGW * HGH); // LAND: before the roads are pressed in, for the light (landnormals.js)
   if (ZH) for (let J = 0; J < HGH; J++) for (let I = 0; I < HGW; I++) { aerInv(I * CELLPX, J * CELLPX, _tmpA); inZ[J * HGW + I] = inCore(_tmpA[0], _tmpA[1]) ? 1 : 0; }
   for (let J = 0; J < HGH; J++) for (let I = 0; I < HGW; I++) {
     aerInv(I * CELLPX, J * CELLPX, _tmpA);
     const crv = ROADS ? ROADS.carveAt(_tmpA[0], _tmpA[1], 0.18) : 0;
-    MESHG[J * HGW + I] = heightAt(_tmpA[0], _tmpA[1]) - (inZ[J * HGW + I] ? 0.35 : 0) - crv;
+    MESHG[J * HGW + I] = (LAND[J * HGW + I] = heightAt(_tmpA[0], _tmpA[1])) - (inZ[J * HGW + I] ? 0.35 : 0) - crv;
   }
   { const t0 = performance.now(), key = bakeKey('meshg', HGW, HGH, D.roads.length, D.bounds.join(','), 'sigma-by-class-4'), got = await bakeGet(key); // the terrain fitted under the roads: from the last visit when it's there (src/bakecache.js)
     if (got && got.length === MESHG.length) { MESHG.set(got); console.info('[terrain] fitted under the roads (kept from the last visit)', Math.round(performance.now() - t0), 'ms'); }
     else { const n = fitUnderRoads(MESHG, HGW, HGH, (i, j, out) => aerInv(i * CELLPX, j * CELLPX, out), 12.8, 4); console.info('[terrain] cells lowered under roads', n, Math.round(performance.now() - t0), 'ms'); bakePut(key, MESHG.slice()); }
     await tick(); }
+  const landStep = (inv, s, i, j) => { const a = [0, 0], b = [0, 0]; inv(i, j, a); inv(i + s, j + s, b); return [b[0] - a[0], b[1] - a[1]]; }; // metres between posts, east and south
+  const LN = landNormals(LAND, HGW, HGH, ...landStep(aerInv, CELLPX, AER.W / 2, AER.H / 2));
   for (let cj = 0; cj < nchz; cj++) for (let ci = 0; ci < nchx; ci++) {
     const i0 = ci * cellsPer, j0 = cj * cellsPer, i1 = Math.min(HGW - 1, i0 + cellsPer), j1 = Math.min(HGH - 1, j0 + cellsPer);
     if (i1 <= i0 || j1 <= j0) continue;
-    const W = i1 - i0 + 1, H = j1 - j0 + 1, pos = new Float32Array(W * H * 3), uv = new Float32Array(W * H * 2), idx = [];
+    const W = i1 - i0 + 1, H = j1 - j0 + 1, pos = new Float32Array(W * H * 3), nrm = new Float32Array(W * H * 3), uv = new Float32Array(W * H * 2), idx = [];
     const gi = Math.floor(ci * CH / G), gj = Math.floor(cj * CH / G);
     for (let j = 0; j <= j1 - j0; j++) for (let i = 0; i <= i1 - i0; i++) {
       const I = i0 + i, J = j0 + j; aerInv(I * CELLPX, J * CELLPX, _tmpA); const k = j * W + i;
-      pos[k * 3] = _tmpA[0]; pos[k * 3 + 1] = MESHG[J * HGW + I]; pos[k * 3 + 2] = _tmpA[1];
+      pos[k * 3] = _tmpA[0]; pos[k * 3 + 1] = MESHG[J * HGW + I]; pos[k * 3 + 2] = _tmpA[1]; LN.at(I, J, nrm, k * 3);
       uv[k * 2] = (I * CELLPX - gi * G) / G; uv[k * 2 + 1] = 1 - (J * CELLPX - gj * G) / G;
     }
     for (let j = 0; j < H - 1; j++) for (let i = 0; i < W - 1; i++) { const I = i0 + i, J = j0 + j; if (inZ[J * HGW + I] && inZ[J * HGW + I + 1] && inZ[(J + 1) * HGW + I] && inZ[(J + 1) * HGW + I + 1]) continue; const a = j * W + i, b = a + 1, c = a + W, d = c + 1; idx.push(a, d, b, a, c, d); }
     if (!idx.length) continue;
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); g.computeBoundingSphere();
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setAttribute('normal', new THREE.BufferAttribute(nrm, 3)); g.setIndex(idx); g.computeBoundingSphere();
     const mat = M.terrain[gj * AER.ground.gnx + gi] || M.outer; const mesh = new THREE.Mesh(g, mat); mesh.receiveShadow = true; scene.add(mesh);
     TERR.aer.set(cj * nchx + ci, { mesh, gi, gj });
   }
@@ -4315,21 +4320,24 @@ async function buildWorld() {
   if (ZH) {
     progress('Sculpting the detail zone…'); await tick();
     const TP = ZONE.tilePx, cells = TP / ZCELL;
-    ZMN = ZONE.tiles * cells + 1; ZMESH = new Float32Array(ZMN * ZMN);
+    ZMN = ZONE.tiles * cells + 1; ZMESH = new Float32Array(ZMN * ZMN); const ZLAND = new Float32Array(ZMN * ZMN);
     for (let j = 0; j < ZMN; j++) for (let i = 0; i < ZMN; i++) {
       zoneInv(ZONE.core0 + i * ZCELL, ZONE.core0 + j * ZCELL, _tmpA);
       const crv = ROADS ? ROADS.carveAt(_tmpA[0], _tmpA[1], 0.18) : 0;
-      ZMESH[j * ZMN + i] = heightAt(_tmpA[0], _tmpA[1]) - crv;
+      ZMESH[j * ZMN + i] = (ZLAND[j * ZMN + i] = heightAt(_tmpA[0], _tmpA[1])) - crv;
     }
     { const t0 = performance.now(), n = fitUnderRoads(ZMESH, ZMN, ZMN, (i, j, out) => zoneInv(ZONE.core0 + i * ZCELL, ZONE.core0 + j * ZCELL, out), 4, 2); console.info('[terrain] zone cells lowered under roads', n, Math.round(performance.now() - t0), 'ms'); await tick(); }
+    const ZLN = landNormals(ZLAND, ZMN, ZMN, ...landStep(zoneInv, ZCELL, (ZONE.core0 + ZONE.core1) / 2, (ZONE.core0 + ZONE.core1) / 2)), c3 = [0, 0, 0];
+    const zoneNormal = (I, J, x, z, out, o) => { ZLN.at(I, J, out, o); const e = Math.min(I, J, ZMN - 1 - I, ZMN - 1 - J); if (e >= 8) return; // the last 8 posts turn into the coarse ground's, so the two meet in the same light
+      aerPx(x, z, _tmpB); LN.blend(_tmpB[0] / CELLPX, _tmpB[1] / CELLPX, c3); const w = e / 8, k = w * w * (3 - 2 * w); let l = 0; for (let q = 0; q < 3; q++) { out[o + q] = c3[q] + (out[o + q] - c3[q]) * k; l += out[o + q] ** 2; } l = 1 / Math.sqrt(l); for (let q = 0; q < 3; q++) out[o + q] *= l; };
     for (let tj = 0; tj < ZONE.tiles; tj++) for (let ti = 0; ti < ZONE.tiles; ti++) {
-      const W = cells + 1, pos = new Float32Array(W * W * 3), uv = new Float32Array(W * W * 2), idx = [];
+      const W = cells + 1, nrm = new Float32Array(W * W * 3), pos = new Float32Array(W * W * 3), uv = new Float32Array(W * W * 2), idx = [];
       for (let j = 0; j <= cells; j++) for (let i = 0; i <= cells; i++) {
         const px = ZONE.core0 + ti * TP + i * ZCELL, py = ZONE.core0 + tj * TP + j * ZCELL; zoneInv(px, py, _tmpA); const k = j * W + i;
-        pos[k * 3] = _tmpA[0]; pos[k * 3 + 1] = ZMESH[(tj * cells + j) * ZMN + ti * cells + i]; pos[k * 3 + 2] = _tmpA[1]; uv[k * 2] = i / cells; uv[k * 2 + 1] = 1 - j / cells;
+        pos[k * 3] = _tmpA[0]; pos[k * 3 + 1] = ZMESH[(tj * cells + j) * ZMN + ti * cells + i]; pos[k * 3 + 2] = _tmpA[1]; uv[k * 2] = i / cells; uv[k * 2 + 1] = 1 - j / cells; zoneNormal(ti * cells + i, tj * cells + j, _tmpA[0], _tmpA[1], nrm, k * 3);
       }
       for (let j = 0; j < cells; j++) for (let i = 0; i < cells; i++) { const a = j * W + i, b = a + 1, c = a + W, d = c + 1; idx.push(a, d, b, a, c, d); }
-      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); g.computeBoundingSphere();
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setAttribute('normal', new THREE.BufferAttribute(nrm, 3)); g.setIndex(idx); g.computeBoundingSphere();
       const mesh = new THREE.Mesh(g, M.zoneTiles[tj * ZONE.tiles + ti] || M.outer); mesh.receiveShadow = true; scene.add(mesh);
       TERR.zone[tj * ZONE.tiles + ti] = mesh;
     }

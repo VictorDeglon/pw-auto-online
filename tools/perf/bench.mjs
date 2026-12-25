@@ -12,6 +12,7 @@
 //   node tools/perf/bench.mjs --repl 9229                 load, then answer JavaScript POSTed to 127.0.0.1:9229
 //                                                         (alloc:<js> what it allocates, prof:<js> where its time goes)
 //   node tools/perf/bench.mjs --shots                     then really draw each view (slow in software) to build/perf/
+//                                                         (--tex 512: three shrinks every picture to that, for a machine short of memory)
 //   node tools/perf/bench.mjs --compare a.json b.json     two runs side by side
 // Options: --gfx <preset> (medium), --overlay <dir> (files served in place of the repo's), --size 1280x720, --gpu, --out <dir>.
 // Draws and uploads are counted and skipped (tools/perf/glcount.js) unless --draw (or --shots, which needs the textures), so
@@ -51,13 +52,14 @@ async function main() {
     const { targetInfos } = await cdp.send('Target.getTargets'), page = targetInfos.find(t => t.type === 'page');
     const { sessionId: S } = await cdp.send('Target.attachToTarget', { targetId: page.targetId, flatten: true });
     const ev = expr => cdp.send('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true }, S).then(r => { if (r.exceptionDetails) throw new Error((r.exceptionDetails.exception && r.exceptionDetails.exception.description) || r.exceptionDetails.text); return r.result.value; });
-    const boot = [], errors = [];
+    const boot = [], errors = [], warned = new Set();
     cdp.on.set('Runtime.consoleAPICalled', p => { const t = p.args.map(a => a.value !== undefined ? (typeof a.value === 'string' ? a.value : JSON.stringify(a.value)) : a.description || a.type).join(' ');
-      if (/^\[(boot|later|freeze)\]/.test(t)) boot.push(t); if (p.type === 'error') errors.push(t.slice(0, 300)); if (/^\[(bench|boot|later)\]/.test(t) || p.type === 'error') log(t.slice(0, 300)); });
+      if (/^\[(boot|later|freeze)\]/.test(t)) boot.push(t); if (p.type === 'error') errors.push(t.slice(0, 300)); if (p.type === 'warning') { const k = t.slice(0, 200); if (!warned.has(k)) { warned.add(k); if (warned.size < 80) log('warning: ' + k); } }
+      if (/^\[(bench|boot|later|pads|terrain|roads|bldgen)\]/.test(t) || p.type === 'error') log(t.slice(0, 300)); });
     cdp.on.set('Runtime.exceptionThrown', p => { const t = (p.exceptionDetails.exception && p.exceptionDetails.exception.description || p.exceptionDetails.text || '').slice(0, 400); errors.push(t); log('exception:', t); });
     await cdp.send('Runtime.enable', {}, S); await cdp.send('Page.enable', {}, S);
     await cdp.send('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: 1, mobile: false }, S);
-    await cdp.send('Page.addScriptToEvaluateOnNewDocument', { source: `{ let s = 1; Math.random = () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }\n` + fs.readFileSync(path.join(HERE, 'glcount.js'), 'utf8') + `\nwindow.__gl.skip = ${!flag('draw')}; window.__gl.dry = ${!flag('draw') && !flag('shots')};` }, S);
+    await cdp.send('Page.addScriptToEvaluateOnNewDocument', { source: `{ let s = 1; Math.random = () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }\n` + fs.readFileSync(path.join(HERE, 'glcount.js'), 'utf8') + (opt('tex') ? `\n{ const P = WebGL2RenderingContext.prototype, g = P.getParameter; P.getParameter = function (k) { return k === 3379 ? ${+opt('tex')} : g.call(this, k); }; }` : '') + `\nwindow.__gl.skip = ${!flag('draw')}; window.__gl.dry = ${!flag('draw') && !flag('shots')};` }, S);
     const profLoad = flag('profile-load'), loadSelf = new Map(); let win = Date.now(); if (profLoad) { await cdp.send('Profiler.enable', {}, S); await cdp.send('Profiler.setSamplingInterval', { interval: 2000 }, S); await cdp.send('Profiler.start', {}, S); }
     const t0 = Date.now(), url = `${server.url}index.html?nk=firebase&packs=0&nocache&gfx=${opt('gfx', 'medium')}`; log('loading', url);
     await cdp.send('Page.navigate', { url }, S);
