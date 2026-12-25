@@ -191,6 +191,17 @@ horizon line, not in leather, wood, badges or emoji.
 - Birds go about as Poway's do in winter: starlings in flocks on lawns, parks and fields (and in murmurations at dusk),
   pigeons on the paving in town, crows in a loose few, hawks soaring alone over the open land. A flock goes up all at
   once when you come close, shoot or honk, wheels, and comes down somewhere out of your way. None at night.
+- Everything outdoors has been there a while, and shows it the same way (`src/world/wear.js`, one map for all of it):
+  - corners and edges are knocked back in flakes to what's underneath: stucco to its grey scratch coat and brown coat,
+    paint to bare wood, metal to rust, concrete to its stones. Only true corners: never a seam between two pieces
+  - cracks are thin, open and dark (they lose about four fifths of the light), with dirt round them, never grey lines.
+    They start at the corners of windows and doors, run, fork and stop. Wood and metal don't crack like this
+  - old asphalt has long cracks, tar run into some of them, and plates where the base has gone; some sidewalk slabs
+    have cracked right across; roofs have dark runs down the slope and no two tiles from one firing
+  - about a quarter of the houses are badly kept, a quarter look new, the rest are in between. Indoors: half as much
+- No two neighbours match. The houses either side and behind don't share a wall colour, and the materials are mixed:
+  creams and tans lead, as they do here, then sage, clay, ochre, slate, terracotta, charcoal and white; stucco of six
+  kinds, lap and board-and-batten siding, slump block, brick of seven kinds, dry stone, cedar and weathered planks.
 - Surfaces are scanned PBR (assets/pbr, CC0) with wear: grime at the foot of walls, streaks under sills, patched
   asphalt, stained slabs. Painted corners are chipped to the grey scratch coat at knee and bumper height (more on a
   house no one keeps up), the foot of the wall nicked by the trimmer, the doors scuffed at the bottom; natural brick and

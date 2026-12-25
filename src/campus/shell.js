@@ -20,15 +20,16 @@ function face(B, m, w, off, dir, y0, y1, holes, c, s0 = 0, s1 = w.len) {
   if (s1 - s0 < 0.01 || y1 - y0 < 0.01) return; const N = [w.n[0] * dir, 0, w.n[1] * dir], rh = (w.t[0] * N[2] - w.t[1] * N[0]) < 0; // rh: along t then up turns the wrong way for this normal
   const hs = holes.filter(h => h.s1 > s0 && h.s0 < s1 && h.y1 > y0 && h.y0 < y1), as = [...new Set([s0, s1, ...hs.flatMap(h => [h.s0, h.s1])])].filter(v => v >= s0 && v <= s1).sort((p, q) => p - q);
   for (let i = 0; i + 1 < as.length; i++) { const a = as[i], b = as[i + 1], mid = (a + b) / 2; if (b - a < 1e-4) continue; let y = y0; const over = hs.filter(h => h.s0 < mid && h.s1 > mid).sort((p, q) => p.y0 - q.y0);
-    for (const h of [...over, { y0: y1, y1 }]) { if (h.y0 > y + 1e-4) { const p = add(w.a, w.t, a, w.n, off), q = add(w.a, w.t, b, w.n, off), Y0 = y, Y1 = Math.min(h.y0, y1); if (rh) B.quad(m, [q[0], Y0, q[1]], [p[0], Y0, p[1]], [p[0], Y1, p[1]], [q[0], Y1, q[1]], N, [-b, Y0, -a, Y0, -a, Y1, -b, Y1], c); else B.quad(m, [p[0], Y0, p[1]], [q[0], Y0, q[1]], [q[0], Y1, q[1]], [p[0], Y1, p[1]], N, [a, Y0, b, Y0, b, Y1, a, Y1], c); } y = Math.max(y, h.y1); } }
+    for (const h of [...over, { y0: y1, y1 }]) { if (h.y0 > y + 1e-4) { const p = add(w.a, w.t, a, w.n, off), q = add(w.a, w.t, b, w.n, off), Y0 = y, Y1 = Math.min(h.y0, y1), at = w.at || 0, of = w.of || w.len, V = [Y0 - y0, Y1 - y0, y1 - y0]; if (rh) B.quad(m, [q[0], Y0, q[1]], [p[0], Y0, p[1]], [p[0], Y1, p[1]], [q[0], Y1, q[1]], N, [-b, Y0, -a, Y0, -a, Y1, -b, Y1], c, [at + b, at + a, of, ...V]); else B.quad(m, [p[0], Y0, p[1]], [q[0], Y0, q[1]], [q[0], Y1, q[1]], [p[0], Y1, p[1]], N, [a, Y0, b, Y0, b, Y1, a, Y1], c, [at + a, at + b, of, ...V]); } y = Math.max(y, h.y1); } }
 }
 // a slab in a wall's frame: s0..s1 along it, o0..o1 along its normal, y0..y1
 export function slab(B, m, w, s0, s1, o0, o1, y0, y1, c) {
   const P = (s, o, y) => { const p = add(w.a, w.t, s, w.n, o); return [p[0], y, p[1]]; }, T = [w.t[0], 0, w.t[1]], N = [w.n[0], 0, w.n[1]], neg = v => v.map(x => -x), rh = (w.t[0] * w.n[1] - w.t[1] * w.n[0]) < 0;
-  const q = (a, b, cc, d, n, uv) => rh ? B.quad(m, b, a, d, cc, n, [uv[2], uv[3], uv[0], uv[1], uv[6], uv[7], uv[4], uv[5]], c) : B.quad(m, a, b, cc, d, n, uv, c), L = s1 - s0, D = o1 - o0, H = y1 - y0;
-  q(P(s0, o1, y0), P(s1, o1, y0), P(s1, o1, y1), P(s0, o1, y1), N, [0, 0, L, 0, L, H, 0, H]); q(P(s1, o0, y0), P(s0, o0, y0), P(s0, o0, y1), P(s1, o0, y1), neg(N), [0, 0, L, 0, L, H, 0, H]);
-  q(P(s1, o1, y0), P(s1, o0, y0), P(s1, o0, y1), P(s1, o1, y1), T, [0, 0, D, 0, D, H, 0, H]); q(P(s0, o0, y0), P(s0, o1, y0), P(s0, o1, y1), P(s0, o0, y1), neg(T), [0, 0, D, 0, D, H, 0, H]);
-  q(P(s0, o1, y1), P(s1, o1, y1), P(s1, o0, y1), P(s0, o0, y1), [0, 1, 0], [0, 0, L, 0, L, D, 0, D]); q(P(s0, o0, y0), P(s1, o0, y0), P(s1, o1, y0), P(s0, o1, y0), [0, -1, 0], [0, 0, L, 0, L, D, 0, D]);
+  const q = (a, b, cc, d, n, uv, e) => rh ? B.quad(m, b, a, d, cc, n, [uv[2], uv[3], uv[0], uv[1], uv[6], uv[7], uv[4], uv[5]], c, e) : B.quad(m, a, b, cc, d, n, uv, c, e), L = s1 - s0, D = o1 - o0, H = y1 - y0;
+  const E = (l, h) => rh ? [l, 0, l, 0, h, h] : [0, l, l, 0, h, h];
+  q(P(s0, o1, y0), P(s1, o1, y0), P(s1, o1, y1), P(s0, o1, y1), N, [0, 0, L, 0, L, H, 0, H], E(L, H)); q(P(s1, o0, y0), P(s0, o0, y0), P(s0, o0, y1), P(s1, o0, y1), neg(N), [0, 0, L, 0, L, H, 0, H], E(L, H));
+  q(P(s1, o1, y0), P(s1, o0, y0), P(s1, o0, y1), P(s1, o1, y1), T, [0, 0, D, 0, D, H, 0, H], E(D, H)); q(P(s0, o0, y0), P(s0, o1, y0), P(s0, o1, y1), P(s0, o0, y1), neg(T), [0, 0, D, 0, D, H, 0, H], E(D, H));
+  q(P(s0, o1, y1), P(s1, o1, y1), P(s1, o0, y1), P(s0, o0, y1), [0, 1, 0], [0, 0, L, 0, L, D, 0, D], E(L, D)); q(P(s0, o0, y0), P(s1, o0, y0), P(s1, o1, y0), P(s0, o1, y0), [0, -1, 0], [0, 0, L, 0, L, D, 0, D], E(L, D));
 }
 // a flat polygon, up or down
 function flat(THREE, B, m, ring, y, up, c, k = 1) {
@@ -39,6 +40,10 @@ function flat(THREE, B, m, ring, y, up, c, k = 1) {
 const cen = r => { let u = 0, v = 0; const n = r.ring.length / 2; for (let i = 0; i < n; i++) { u += r.ring[i * 2]; v += r.ring[i * 2 + 1]; } return [u / n, v / n]; };
 export function prepare(L) { // which rooms carry another storey
   if (L.ready) return L; for (const r of L.rooms) { const c = cen(r); r.c = c; r.over = !r.fl && L.rooms.some(o => o.fl && o.type !== 'terrace' && inside(c[0], c[1], o.ring)); r.deck = !r.fl && L.rooms.some(o => o.fl && o.type === 'terrace' && inside(c[0], c[1], o.ring)); }
+  // outer walls are split room by room: `at` metres into a straight run of `of`, so that only the run's own ends are corners (src/world/wear.js)
+  const outer = L.walls.filter(w => !w.right), near = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 0.03, end = w => add(w.a, w.t, w.len, w.n, 0);
+  for (const w of outer) { if (w.of) continue; const run = [w]; for (let k = 0; k < 2; k++) for (let more = true; more;) { const e = k ? run[0] : run[run.length - 1], o = outer.find(o => !run.includes(o) && o.fl === w.fl && o.n[0] * w.n[0] + o.n[1] * w.n[1] > 0.999 && (k ? near(end(o), e.a) : near(end(e), o.a))); if (o) k ? run.unshift(o) : run.push(o); more = !!o; }
+    let at = 0; const of = run.reduce((s, o) => s + o.len, 0); for (const o of run) { o.at = at; o.of = of; at += o.len; } }
   return (L.ready = L);
 }
 

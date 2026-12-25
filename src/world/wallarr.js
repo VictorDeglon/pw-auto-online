@@ -10,9 +10,14 @@
 //   WA.depth[layer] (metres of relief, for the parallax); WA.layers (the four packed as vec4s for the shader); WA.scans: the
 //   layers below it are scans, whose detail alpha is their occlusion; the generated ones after have it baked into their
 //   colour, and their alpha is a height made from that, for the parallax only
+import { UNDER } from './wear.js';
 const SCANS = [ // name, file stem in assets/pbr, metres per repeat, painted
   ['stucco', 'stucco', 2.6, 1], ['stucco_rough', 'stucco_rough', 2.2, 1], ['tiltup', 'tiltup', 3.5, 1], ['brick', 'brick', 2.4, 0],
   ['brick_painted', 'brick_painted', 2.4, 1], ['siding_weathered', 'siding', 2.0, 0], ['metal_wall', 'metal_wall', 2.0, 1],
+  ['block_slump', 'block_slump', 2.4, 1], ['brick_mixed', 'brick_mixed', 2.2, 0], ['brick_wash', 'brick_wash', 2.4, 0], ['brick_buff', 'brick_buff', 1.9, 0], ['brick_thin', 'brick_thin', 2.6, 0],
+  ['stone_dry', 'stone_dry', 2.0, 0], ['stone_sand', 'stone_sand', 2.0, 0], ['plaster_earth', 'plaster_earth', 2.4, 0], ['plaster_red', 'plaster_red', 3.0, 0], ['plaster_old', 'plaster_old', 2.8, 1],
+  ['cedar', 'cedar', 2.0, 0], ['planks_brown', 'planks_brown', 2.2, 0], ['planks_black', 'planks_black', 2.0, 0], ['planks_peeling', 'planks_peeling', 2.0, 1], ['concrete_board', 'concrete_board', 2.8, 0],
+  ['metal_box', 'metal_box', 2.0, 1], ['metal_rust', 'metal_rust', 2.0, 0], ['panel_smooth', 'panel_smooth', 2.2, 1],
 ];
 const GEN = { // the library's layers used on walls (assets/mat/manifest.json), painted or not
   stucco_fine: 1, stucco_sand: 1, stucco_lace: 1, stucco_aged: 1, plaster_smooth: 1, siding_lap: 1, siding_board_batten: 1,
@@ -21,7 +26,8 @@ const GEN = { // the library's layers used on walls (assets/mat/manifest.json), 
   garage_door_panels: 1, metal_galvanized: 0, solar_panel: 0,
 };
 // how deep each one's relief is, in metres (the facade shader's parallax: 0 = flat enough to leave alone)
-const DEPTH = { stone_ledgestone: 0.035, stone_river_rock: 0.04, cmu_split_face: 0.016, brick: 0.012, brick_tan: 0.012, brick_painted: 0.008,
+const DEPTH = { block_slump: 0.01, brick_mixed: 0.012, brick_wash: 0.008, brick_buff: 0.014, brick_thin: 0.006, stone_dry: 0.035, stone_sand: 0.02, cedar: 0.005, planks_brown: 0.006, planks_peeling: 0.005, metal_box: 0.03, metal_rust: 0.016, panel_smooth: 0.006,
+  stone_ledgestone: 0.035, stone_river_rock: 0.04, cmu_split_face: 0.016, brick: 0.012, brick_tan: 0.012, brick_painted: 0.008,
   brick_painted_white: 0.008, cmu_painted: 0.008, siding_weathered: 0.012, siding_lap: 0.014, siding_board_batten: 0.012, siding_shiplap_wood: 0.008,
   wood_fence_cedar: 0.006, metal_wall: 0.012, metal_corrugated: 0.018, garage_door_panels: 0.01, stucco_lace: 0.006, stucco_rough: 0.005,
   stucco_aged: 0.004, stucco_sand: 0.003, stucco: 0.003, stucco_fine: 0.002 };
@@ -43,9 +49,9 @@ export async function createWallArray(THREE, { size = 512, aniso = 8, pbr = 'ass
   const manifest = await (await fetch(mat + 'manifest.json')).json();
   const gen = manifest.layers.map((l, i) => ({ ...l, i })).filter(l => l.id in GEN);
   const n = SCANS.length + gen.length, px = size * size * 4;
-  const A = new Uint8Array(n * px), N = new Uint8Array(n * px), inv = new Float32Array(64), mean = new Float32Array(64), paint = new Float32Array(64), depth = new Float32Array(64), ids = new Map();
+  const A = new Uint8Array(n * px), N = new Uint8Array(n * px), inv = new Float32Array(64), mean = new Float32Array(64), paint = new Float32Array(64), depth = new Float32Array(64), ids = new Map(), under = [];
   const put = (k, name, tile, painted, alb, nrm, arm) => {
-    A.set(alb, k * px); ids.set(name, k); inv[k] = 1 / tile; paint[k] = painted; depth[k] = DEPTH[name] || 0;
+    A.set(alb, k * px); ids.set(name, k); under[k] = UNDER[name] || 0; inv[k] = 1 / tile; paint[k] = painted; depth[k] = DEPTH[name] || 0;
     const o = k * px; let s = 0, m = 0;
     for (let i = 0; i < px; i += 4) {
       N[o + i] = nrm[i]; N[o + i + 1] = nrm[i + 1]; N[o + i + 2] = arm ? arm[i + 1] : nrm[i + 2]; N[o + i + 3] = arm ? arm[i] : 255;
@@ -76,6 +82,6 @@ export async function createWallArray(THREE, { size = 512, aniso = 8, pbr = 'ass
     t.onUpdate = () => { t.image.data = null; t.onUpdate = null; }; // the copy on the graphics card is all that's needed
     t.needsUpdate = true; return t;
   };
-  const layers = []; for (let i = 0; i < 64; i++) layers.push(new THREE.Vector4(inv[i], mean[i] || 1, paint[i], depth[i]));
+  const layers = []; for (let i = 0; i < 64; i++) layers.push(new THREE.Vector4(inv[i], mean[i] || 1, paint[i] + 2 * (under[i] || 0), depth[i]));
   return { A: tex(A, true), N: tex(N, false), inv, mean, paint, depth, layers, scans: SCANS.length, ids, count: n, id: name => ids.get(name) ?? 0 };
 }

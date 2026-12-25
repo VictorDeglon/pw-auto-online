@@ -1,8 +1,8 @@
 # Downloads the CC0 scanned materials the game uses into assets/pbr/ as WebP:
 #   <name>_c.webp (colour, sRGB), <name>_n.webp (normal, OpenGL), <name>_arm.webp (AO, roughness, metalness)
 # Poly Haven (polyhaven.com, CC0) through its public API, ambientCG (ambientcg.com, CC0) as zips.
-#   python3 tools/textures/fetch.py            (needs cwebp)
-import json, os, subprocess, sys, tempfile, urllib.request, zipfile, io
+#   python3 tools/textures/fetch.py            (needs cwebp or Pillow)
+import io, json, os, shutil, subprocess, sys, tempfile, urllib.request, zipfile
 ROOT = os.path.join(os.path.dirname(__file__), '..', '..')
 OUT = os.path.join(ROOT, 'assets', 'pbr')
 UA = {'User-Agent': 'pw-auto-online texture fetch'}
@@ -21,6 +21,13 @@ SETS = {
   # ground
   'lawn': ('acg', 'Grass004', '2K'), 'lawn_dry': ('acg', 'Grass006', '1K'), 'dg': ('ph', 'dry_ground_rocks', '1k'),
   'trail': ('ph', 'rocky_trail', '1k'), 'litter': ('ph', 'forest_ground_04', '1k'), 'dirt': ('ph', 'dirt', '1k'), 'rock_gravel': ('ph', 'gravel_stones', '1k'),
+  # more walls (src/world/wallarr.js), kept at the 512 px its array holds: '512' = the 1k scan made smaller
+  'block_slump': ('ph', 'slumped_mortar_brick', '512'), 'brick_mixed': ('ph', 'mixed_brick_wall', '512'), 'brick_wash': ('ph', 'whitewashed_brick', '512'),
+  'brick_buff': ('ph', 'brown_brick_02', '512'), 'brick_thin': ('ph', 'exterior_wall_cladding_02', '512'), 'stone_dry': ('ph', 'castle_wall_slates', '512'),
+  'stone_sand': ('ph', 'white_sandstone_bricks_03', '512'), 'plaster_earth': ('ph', 'clay_plaster', '512'), 'plaster_red': ('ph', 'red_plaster_weathered', '512'),
+  'plaster_old': ('ph', 'grey_plaster_03', '512'), 'cedar': ('ph', 'japanese_cedar_planks', '512'), 'planks_brown': ('ph', 'weathered_brown_planks', '512'),
+  'planks_black': ('ph', 'black_painted_planks', '512'), 'planks_peeling': ('ph', 'distressed_painted_planks', '512'), 'concrete_board': ('ph', 'concrete_slab_wall', '512'),
+  'metal_box': ('ph', 'box_profile_metal_sheet', '512'), 'metal_rust': ('ph', 'rusty_corrugated_iron', '512'), 'panel_smooth': ('ph', 'exterior_wall_cladding_03', '512'),
   # bark, wood
   'bark_gum': ('ph', 'bark_bluegum', '1k'), 'bark_plane': ('ph', 'bark_platanus', '1k'), 'bark': ('ph', 'bark_brown_02', '1k'), 'wood': ('ph', 'wood_planks_grey', '1k'),
 }
@@ -29,7 +36,14 @@ ATLAS = ['Foliage001', 'Foliage002', 'Foliage003', 'Foliage004', 'Foliage006', '
 
 def get(url):
     with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=120) as r: return r.read()
-def webp(src_bytes, dst, q=82, alpha=None):
+AGED = {'cedar_c.webp': (0.52, 0.86)} # the sun takes the colour out: [saturation, brightness]
+def webp(src_bytes, dst, q=82, alpha=None, size=None):
+    if size or not shutil.which('cwebp'): # Pillow: to make one smaller, or where cwebp isn't installed
+        from PIL import Image
+        im = Image.open(io.BytesIO(src_bytes)).convert('RGB'); im = im.resize((size, size), Image.LANCZOS) if size else im
+        if os.path.basename(dst) in AGED:
+            from PIL import ImageEnhance; im = ImageEnhance.Brightness(ImageEnhance.Color(im).enhance(AGED[os.path.basename(dst)][0])).enhance(AGED[os.path.basename(dst)][1])
+        im.save(dst, quality=q, method=6); return
     with tempfile.TemporaryDirectory() as td:
         a = os.path.join(td, 'in'); open(a, 'wb').write(src_bytes)
         subprocess.run(['cwebp', '-quiet', '-q', str(q), '-mt', a, '-o', dst], check=True)
@@ -39,7 +53,7 @@ def ph(name, aid, res):
         m = files.get(key) or (files.get('Rough') if key == 'arm' else None)
         if not m: print('  no', key, 'for', aid); continue
         r = m.get(res) or m.get('1k'); url = (r.get('jpg') or r.get('png'))['url']
-        webp(get(url), os.path.join(OUT, f'{name}_{suf}.webp'), q)
+        webp(get(url), os.path.join(OUT, f'{name}_{suf}.webp'), q, size=512 if res == '512' else None)
 def acg(name, aid, res):
     z = zipfile.ZipFile(io.BytesIO(get(f'https://ambientcg.com/get?file={aid}_{res}-JPG.zip')))
     pick = lambda k: next((n for n in z.namelist() if k in n), None)

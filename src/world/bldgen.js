@@ -188,24 +188,24 @@ const STRIP0 = [['tile', 42], ['metal', 30], ['canvas', 28]];
 const ACCENTS = [[0x24466e, 3], [0x1f6b6b, 2], [0x8a2a22, 2], [0x2f5a3c, 2], [0x3d3d3a, 2], [0xb5893a, 1]]; // big-box accent bands: navy, teal, red, green, charcoal, ochre
 // what the walls are clad in, by local look (houses, garages) or by type; layer names of src/world/wallarr.js
 const SKINS = {
-  tract: [['stucco', 40], ['stucco_sand', 35], ['stucco_fine', 25]],
-  spanish: [['stucco_lace', 45], ['stucco_sand', 30], ['plaster_smooth', 25]],
-  ranch: [['siding_board_batten', 30], ['stucco_sand', 30], ['siding_lap', 25], ['brick_painted', 15]],
-  modern: [['plaster_smooth', 55], ['stucco_fine', 30], ['concrete_smooth', 15]],
-  cottage: [['siding_lap', 55], ['siding_board_batten', 25], ['stucco_fine', 20]],
-  bungalow: [['stucco_aged', 45], ['stucco_sand', 30], ['siding_lap', 25]],
-  estate: [['stucco_sand', 40], ['stucco', 30], ['stucco_fine', 30]],
+  tract: [['stucco', 34], ['stucco_sand', 28], ['stucco_fine', 17], ['plaster_old', 8], ['siding_lap', 8], ['panel_smooth', 5]],
+  spanish: [['stucco_lace', 36], ['stucco_sand', 22], ['plaster_smooth', 18], ['plaster_old', 10], ['plaster_earth', 8], ['plaster_red', 6]],
+  ranch: [['siding_board_batten', 20], ['stucco_sand', 20], ['siding_lap', 16], ['block_slump', 16], ['brick_painted', 9], ['planks_brown', 7], ['brick_buff', 6], ['planks_peeling', 6]],
+  modern: [['plaster_smooth', 38], ['stucco_fine', 20], ['concrete_smooth', 10], ['concrete_board', 10], ['cedar', 10], ['planks_black', 6], ['panel_smooth', 6]],
+  cottage: [['siding_lap', 44], ['siding_board_batten', 22], ['stucco_fine', 14], ['brick_wash', 10], ['stone_dry', 6], ['planks_peeling', 4]],
+  bungalow: [['stucco_aged', 32], ['stucco_sand', 22], ['siding_lap', 20], ['block_slump', 12], ['planks_peeling', 8], ['plaster_old', 6]],
+  estate: [['stucco_sand', 32], ['stucco', 22], ['stucco_fine', 22], ['stone_sand', 8], ['stone_dry', 8], ['stucco_lace', 4], ['plaster_earth', 4]],
 };
 const SKIN_TYPE = {
-  shop: w => w === 2 ? [['brick', 50], ['brick_tan', 30], ['brick_painted', 20]] : [['stucco_rough', 40], ['stucco_sand', 30], ['cmu_painted', 20], ['plaster_smooth', 10]],
-  office: () => [['plaster_smooth', 40], ['concrete_smooth', 30], ['stucco_fine', 30]],
+  shop: w => w === 2 ? [['brick', 30], ['brick_tan', 18], ['brick_mixed', 14], ['brick_painted', 12], ['brick_buff', 12], ['brick_wash', 8], ['brick_thin', 6]] : [['stucco_rough', 32], ['stucco_sand', 22], ['cmu_painted', 14], ['plaster_smooth', 10], ['block_slump', 10], ['panel_smooth', 6], ['plaster_red', 6]],
+  office: () => [['plaster_smooth', 32], ['concrete_smooth', 22], ['stucco_fine', 22], ['brick_thin', 10], ['concrete_board', 8], ['panel_smooth', 6]],
   bigbox: () => [['tiltup', 60], ['concrete_panel', 25], ['cmu_split_face', 15]],
-  warehouse: () => [['tiltup', 40], ['metal_corrugated', 30], ['cmu_split_face', 30]],
-  civic: () => [['stucco_sand', 45], ['plaster_smooth', 30], ['cmu_split_face', 25]],
+  warehouse: () => [['tiltup', 34], ['cmu_split_face', 24], ['metal_corrugated', 18], ['metal_box', 16], ['block_slump', 5], ['metal_rust', 3]],
+  civic: () => [['stucco_sand', 36], ['plaster_smooth', 22], ['cmu_split_face', 18], ['brick_buff', 10], ['stone_sand', 8], ['block_slump', 6]],
   hall: () => [['stucco_lace', 40], ['stucco', 30], ['brick', 30]],
-  shed: () => [['siding_weathered', 40], ['metal_wall', 30], ['siding_board_batten', 30]],
+  shed: () => [['siding_weathered', 26], ['siding_board_batten', 22], ['metal_wall', 18], ['planks_brown', 14], ['metal_rust', 10], ['metal_box', 10]],
   church: () => [['stucco_lace', 35], ['stucco', 30], ['brick', 20], ['brick_tan', 15]], hotel: () => [['stucco_sand', 40], ['stucco_fine', 30], ['plaster_smooth', 30]],
-  deck: () => [['concrete_smooth', 1]], canopy: () => [['concrete_smooth', 1]], greenhouse: () => [['concrete_smooth', 1]], barn: () => [['siding_board_batten', 65], ['metal_wall', 35]],
+  deck: () => [['concrete_smooth', 1]], canopy: () => [['concrete_smooth', 1]], greenhouse: () => [['concrete_smooth', 1]], barn: () => [['siding_board_batten', 44], ['planks_peeling', 22], ['metal_wall', 18], ['metal_rust', 16]],
   apartment: (w, hs) => hs === 'spanish' ? SKINS.spanish : [['stucco_sand', 40], ['stucco', 30], ['siding_lap', 15], ['stucco_fine', 15]],
   row: (w, hs) => hs === 'spanish' ? SKINS.spanish : [['stucco_sand', 40], ['stucco', 30], ['siding_lap', 15], ['stucco_fine', 15]],
 };
@@ -417,7 +417,7 @@ export function planBuilding(S, o) {
   if (BB) { box.accent = BB.accent; if (BB.accent2) box.accent2 = BB.accent2; if (BB.entries) box.entries = BB.entries; box.brand = BB; }
   const skin = sub === 'industrial' && type === TYPE.warehouse ? pickW(r, [['metal_corrugated', 60], ['tiltup', 40]]) : sub === 'gym' && type === TYPE.warehouse ? 'tiltup' : box && box.club ? 'metal_corrugated' : box && type === TYPE.bigbox ? pickW(r, [['stucco_fine', 50], ['tiltup', 30], ['concrete_panel', 20]]) : pickW(r, SKIN_TYPE[type] ? SKIN_TYPE[type](wall, hs) : SKINS[hs]);
   const wr = r(), wp = WAINS[type === TYPE.house || type === TYPE.garage ? hs : type] || 0;
-  const wains = box && (type === TYPE.bigbox || wr < 0.5) ? { h: box.club ? 1.6 : 1.2, skin: 'cmu_split_face' } : wr < wp ? { h: 0.55 + r() * 0.25, skin: pickW(r, hs === 'spanish' ? [['stone_river_rock', 1]] : [['stone_ledgestone', 70], ['stone_river_rock', 20], ['brick_tan', 10]]) } : null;
+  const wains = box && (type === TYPE.bigbox || wr < 0.5) ? { h: box.club ? 1.6 : 1.2, skin: 'cmu_split_face' } : wr < wp ? { h: 0.55 + r() * 0.25, skin: pickW(r, hs === 'spanish' ? [['stone_river_rock', 1]] : [['stone_ledgestone', 40], ['stone_dry', 18], ['stone_river_rock', 16], ['stone_sand', 10], ['brick_mixed', 8], ['brick_wash', 8]]) } : null;
   // the trim the near kit fits round the openings and along the eaves (facadeKit, src/world/bldkit.js)
   const homeLike = type === TYPE.house || type === TYPE.garage || type === TYPE.row || type === TYPE.apartment || type === TYPE.hall || type === TYPE.civic || type === TYPE.church || type === TYPE.hotel;
   let trim = null;
@@ -454,14 +454,14 @@ export function planBuilding(S, o) {
   };
 }
 // stucco by the local look (index.html picks one by the plan's r1)
-export const WALLS = {
-  tract: ['#f1e6cf', '#e7d6b7', '#efe2cb', '#dccfb8', '#d9c7ab', '#ece2d0', '#f0d7bd', '#e4dac6', '#d2c3a8', '#e9c9b0'],
-  spanish: ['#f5efe3', '#fbf6ea', '#f2e8d5', '#efe2cb', '#f7ebd3', '#ece0c8', '#e9d8bd'],
-  ranch: ['#d8c3a0', '#c9b08a', '#e3d2b4', '#b89f7c', '#d6c5a6', '#cbb79a', '#a88f6c', '#ddd2bd'],
-  modern: ['#f4f3ef', '#ecebe6', '#d9d8d3', '#c6c5c0', '#e8e4dc', '#a9a8a3'],
-  coast: ['#f4f3ef', '#e9ecea', '#dfe6e8', '#c9d6dc', '#eae4d6', '#d6dccf', '#f2ede2', '#bfcad0', '#e6e1d8'],
-  bungalow: ['#efd9c0', '#e6d3a8', '#d8e0cc', '#e8cfc0', '#d9dfe3', '#f1e3b8', '#e2d0b6', '#cfd3c6'],
-  estate: ['#f4f1ea', '#efe9dc', '#ebe5d6', '#f2ede2', '#e4e1d8', '#ece4d2', '#e3d9c4', '#e9dfcc'],
+export const WALLS = { // (creams and tans still lead, as they do here; what a repaint brings comes after them)
+  tract: ['#f1e6cf', '#e7d6b7', '#efe2cb', '#dccfb8', '#d9c7ab', '#ece2d0', '#f0d7bd', '#e4dac6', '#d2c3a8', '#e9c9b0', '#c9b79c', '#b9a58a', '#bfc2b4', '#a9b1ad', '#c7b8a6', '#d9b99b', '#b5a99a', '#cdb27f', '#a99583', '#8f9a94', '#7f8b91', '#e8d9a9'],
+  spanish: ['#f5efe3', '#fbf6ea', '#f2e8d5', '#efe2cb', '#f7ebd3', '#ece0c8', '#e9d8bd', '#fbf3e2', '#e5c08e', '#efd9ae', '#dcb58f', '#d9a67e', '#c98f6b'],
+  ranch: ['#d8c3a0', '#c9b08a', '#e3d2b4', '#b89f7c', '#d6c5a6', '#cbb79a', '#a88f6c', '#ddd2bd', '#7b8a74', '#8a5a45', '#5f6f73', '#a3927a', '#6f7d86', '#b7c0b3', '#94705a', '#eeeae0'],
+  modern: ['#f4f3ef', '#ecebe6', '#d9d8d3', '#c6c5c0', '#e8e4dc', '#a9a8a3', '#3b3f42', '#5b6165', '#7d7a74', '#b8a68d', '#2e3436', '#cfc7ba'],
+  coast: ['#f4f3ef', '#e9ecea', '#dfe6e8', '#c9d6dc', '#eae4d6', '#d6dccf', '#f2ede2', '#bfcad0', '#e6e1d8', '#8fa7b3', '#6d8896', '#a7b9ae', '#4f6472', '#dcd2b8', '#93a79a', '#3d5468'],
+  bungalow: ['#efd9c0', '#e6d3a8', '#d8e0cc', '#e8cfc0', '#d9dfe3', '#f1e3b8', '#e2d0b6', '#cfd3c6', '#a9b98f', '#8ea3a6', '#c98d6b', '#7d8f6e', '#d9b25f', '#6b7f8c', '#b5745a', '#efe6cf'],
+  estate: ['#f4f1ea', '#efe9dc', '#ebe5d6', '#f2ede2', '#e4e1d8', '#ece4d2', '#e3d9c4', '#e9dfcc', '#d3c5ab', '#c7b497', '#bfb7a7', '#dcd3c1', '#a89f8e'],
 };
 
 // ---------------------------------------------------------------- details

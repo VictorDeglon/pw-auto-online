@@ -17,6 +17,7 @@
 //   style 0 house, 1 shop, 2 big box, 3 office, 4 shed,
 //   5 apartment, 6 garage (sectional doors along the street side), 7 townhouse row (a unit every ~6.5 m: a front door
 //   each on the street, a garage each behind); role 0 side, 1 street front, 2 back
+import { WEAR, WEAR_BUMP } from './wear.js';
 export const STYLE = { house: 0, shop: 1, big: 2, office: 3, shed: 4, apartment: 5, garage: 6, row: 7 };
 export const ROLE = { side: 0, front: 1, back: 2 };
 
@@ -26,6 +27,7 @@ export async function loadSurfaces(THREE, loadTex, base = 'assets/pbr/') {
   const T = {};
   await Promise.all([...SETS.flatMap(n => [['c', true], ['n', false], ['arm', false]].map(([k, srgb]) =>
     loadTex(`${base}${n}_${k}.webp`, srgb).then(t => { (T[n] || (T[n] = {}))[k] = t; }))),
+    loadTex(`${base}wear.webp`, false).then(t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; T.wear = { c: t }; }),
     ...[['c', true], ['n', false]].map(([k, srgb]) => loadTex(`${base}lawn_${k}.webp`, srgb).then(t => { (T.lawn || (T.lawn = {}))[k] = t; }))]);
   return createSurfaces(THREE, T);
 }
@@ -36,23 +38,24 @@ float sH21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
 float sVn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(sH21(i), sH21(i + vec2(1.0, 0.0)), f.x), mix(sH21(i + vec2(0.0, 1.0)), sH21(i + vec2(1.0, 1.0)), f.x), f.y); }
 float sFbm(vec2 p) { float s = 0.0, a = 0.5; for (int i = 0; i < 4; i++) { s += a * sVn(p); p = p * 2.03 + 17.1; a *= 0.5; } return s; }
+${WEAR}
 float sRect(vec2 p, vec2 a, vec2 b) { vec2 w = fwidth(p) * 0.75 + 1e-4; vec2 s = smoothstep(a - w, a + w, p) - smoothstep(b - w, b + w, p); return clamp(s.x * s.y, 0.0, 1.0); }
 `;
 
 // ---------------------------------------------------------------- facades
 const FACADE_VS_HEAD = /* glsl */`
 attribute vec4 fac;
-varying vec4 vFac; varying vec2 vFuv; varying vec3 vWPos; varying vec3 vWN;
+flat varying vec4 vFac; varying vec2 vFuv; varying vec3 vWPos; varying vec3 vWN; // flat: a wall's numbers reach every pixel exactly
 `;
 const FACADE_VS = /* glsl */`
 vFac = fac; vFuv = uv; vWPos = (modelMatrix * vec4(position, 1.0)).xyz; vWN = normalize(mat3(modelMatrix) * normal);
 `;
 const FACADE_FS_HEAD = /* glsl */`
-varying vec4 vFac; varying vec2 vFuv; varying vec3 vWPos; varying vec3 vWN;
+flat varying vec4 vFac; varying vec2 vFuv; varying vec3 vWPos; varying vec3 vWN;
 uniform float uNight, uDayLum, uPaint, uMapLum; uniform vec2 uLit;
 ${NOISE}
 // what this fragment of wall is
-float fGlass = 0.0, fFrame = 0.0, fDoor = 0.0, fMetal = 0.0, fStreak = 0.0, fShade = 0.0, fSill = 0.0, fPanel = 0.0;
+float fGlass = 0.0, fFrame = 0.0, fDoor = 0.0, fMetal = 0.0, fStreak = 0.0, fShade = 0.0, fSill = 0.0, fPanel = 0.0, fCrn = 0.0, fRel = 0.0, fChip = 0.0;
 vec3 fFrameCol = vec3(0.9), fDoorCol = vec3(0.5), fRoom = vec3(0.0);
 // a room behind a window (interior mapping): wp = metres from the window's bottom-left, ws = window size,
 // sill = window bottom above the floor, ceil = ceiling above the floor, depth; rd = view ray (x along the wall, y up, z in)
@@ -84,6 +87,7 @@ vec3 sRoom(vec2 wp, vec2 ws, float sill, float ceil, float depth, vec3 rd, float
 // one window: frame width fw, frame colour fc, mullions (vertical count), muntin grid; fills the f* globals
 void sWin(vec2 p, vec2 a, vec2 b, float fw, vec3 fc, float metal, float mull, float grid, float sill, float ceil, float depth, vec3 rd, float id, float shop) {
   vec2 a2 = a - vec2(0.06, 0.05), b2 = b + vec2(0.06, 0.06);
+  { vec2 q = min(abs(p - a), abs(p - b)); fCrn = max(fCrn, 1.0 - smoothstep(0.04, 1.15, length(q))); } // stucco cracks from the corners of its openings
   if (p.x < a2.x - 0.05 || p.x > b2.x + 0.05 || p.y < a2.y - 1.6 || p.y > b2.y + 0.1) return;
   if (p.y < a.y && p.x > a.x && p.x < b.x) fStreak = max(fStreak, (1.0 - smoothstep(0.0, 1.5, a.y - p.y)) * smoothstep(0.45, 0.8, sVn(vec2(p.x * 9.0, id))));
   float outer = sRect(p, a2, b2), opening = sRect(p, a, b);
@@ -209,16 +213,20 @@ const FACADE_FS = /* glsl */`
   float corner = mix(0.84, 1.0, smoothstep(0.0, 0.45, min(u, fLen - u)));
   vec3 wc = diffuseColor.rgb * blot * fine * eave * corner * (1.0 - 0.22 * fStreak) * (1.0 - 0.35 * fShade);
   wc = mix(wc, wc * vec3(0.78, 0.7, 0.58), splash * 0.75);
-  { // edge wear: a wall's corners get knocked (bins, bikes, the mower, a bumper), the paint and the finish coat chipped
-    // off in flakes to the grey scratch coat, most at knee and bumper height, and the foot of the wall nicked by the
-    // string trimmer; more on a house no one keeps up. Natural brick and stone only rub paler at the arris.
-    float eCe = min(vFuv.x, vFac.x - vFuv.x), eW = (vFac.x > 1.5 && eCe >= 0.0) ? 1.0 - smoothstep(0.015, 0.22, eCe) : 0.0;
-    eW *= 1.0 - 0.75 * smoothstep(0.3, 2.0, v); eW = max(eW, (1.0 - smoothstep(0.0, 0.1, v)) * 0.55);
-    float eAge = sH11(seed * 17.3), eN = sFbm(vec2(vFuv.x * 9.0 + seed * 31.0, v * 7.0)) * 0.75 + sVn(vec2(vFuv.x * 31.0, v * 26.0)) * 0.25;
-    float eT = 1.0 - eW * (0.4 + 0.45 * eAge), eChip = smoothstep(eT, eT + 0.025, eN) * step(0.001, eW), eRim = smoothstep(eT - 0.05, eT, eN) * step(0.001, eW) - eChip;
-    wc = mix(wc, vec3(dot(wc, vec3(0.3, 0.59, 0.11))) * vec3(0.64, 0.63, 0.6) * (0.8 + 0.35 * sVn(vec2(vFuv.x * 40.0, v * 40.0))), eChip * fPnt); // (as light as the paint, grey: the scratch coat under a cream wall)
-    wc *= 1.0 - 0.28 * eRim * fPnt; // the broken edge of the paint: a hairline of shade
-    wc *= 1.0 + 0.12 * eW * (1.0 - fPnt);
+  { // wear (src/world/wear.js). Corners get knocked (bins, bikes, the mower, a bumper): the paint goes first, in flakes, then
+    // what's under it, most at knee height; the foot of the wall is nicked by the string trimmer; more on a house no one
+    // keeps up. Cracks start at the corners of the openings and run; an old wall crazes. Water leaves its streaks under the
+    // parapet and the sills, and the damp climbs from the ground.
+    float eAge = sH11(seed * 17.3), eCe = min(vFuv.x, vFac.x - vFuv.x), eW = (vFac.x > 1.5 && eCe >= 0.0) ? 1.0 - smoothstep(0.012, 0.2, eCe) : 0.0; vec2 wm = vFuv + vec2(seed * 37.0, seed * 11.0);
+    eW *= 1.0 - 0.7 * smoothstep(0.4, 2.3, v); eW = max(eW, (1.0 - smoothstep(0.0, 0.13, v)) * 0.6); float eP = eW * (0.3 + 0.55 * eAge), eN = wFlake(wm, 1.15), eF = wFlake(wm.yx, 0.31);
+    eN = eN * 0.8 + eF * 0.2; float eChip = (1.0 - smoothstep(eP - 0.03, eP, eN)) * step(0.002, eW), eDeep = 1.0 - smoothstep(eP * 0.42 - 0.03, eP * 0.42, eN), eRim = (1.0 - smoothstep(eP, eP + 0.07, eN)) * step(0.002, eW) - eChip;
+    wc = mix(wc, wUnder(fCls, eDeep, eF), eChip * fPnt); wc *= 1.0 - 0.34 * eRim * fPnt; wc *= 1.0 + 0.14 * eW * (1.0 - fPnt) - 0.45 * eDeep * eChip * (1.0 - fPnt);
+    float stiff = fCls < 0.5 || fCls > 3.5 ? 1.0 : fCls > 1.5 && fCls < 2.5 ? 0.45 : 0.0, cA = clamp(eAge * 1.1 - 0.5, 0.0, 0.5) + fCrn * (0.08 + 0.42 * eAge); // wood and metal don't crack like this
+    vec2 ck = wCrack(wm, 3.1, cA * stiff), cz = wCraze(wm, 2.3, clamp(eAge * 2.4 - 1.75, 0.0, 0.6) * stiff * smoothstep(0.45, 0.7, wFlake(wm, 9.0))); ck = max(ck, cz * vec2(0.7, 0.6));
+    wc *= (1.0 - 0.9 * ck.x) * (1.0 - 0.2 * ck.y);
+    float run = wFlake(vec2(wm.x * 1.7, wm.y * 0.12), 1.9), under = (style > 0.5 && style < 4.5) ? 1.0 - smoothstep(0.0, 2.6, fH - v) : 0.0; wc *= 1.0 - (0.27 * under * (0.3 + 0.7 * eAge) + 0.2 * fStreak) * smoothstep(0.45, 0.85, run) * vec3(0.9, 1.0, 1.15);
+    float damp = 1.0 - smoothstep(0.05, 0.25 + 0.55 * wFlake(vec2(wm.x, 0.3), 5.0), v); wc = mix(wc, wc * vec3(0.72, 0.66, 0.56), damp * 0.5 * (0.35 + 0.65 * eAge));
+    fChip = eChip * wall; fRel = -(0.0035 * ck.x + (0.0022 + 0.004 * eDeep) * eChip) * wall;
   }
   wc = mix(wc, vec3(0.9, 0.89, 0.86), fSill * 0.8);
   if (fPanel > 0.5) wc *= 0.82;
@@ -265,7 +273,7 @@ vec3 wPerturb(vec3 eye, vec3 N, vec3 mapN, vec2 uv, float fd) { // the tangent f
   return normalize(T * (mapN.x * sc) + B * (mapN.y * sc) + N * mapN.z);
 }`;
 const ARR_MAP = /* glsl */`
-  float wL = floor(vWL + 0.5); int wI = int(wL); vec4 wP = uWL[wI]; vec2 wUv = vFuv * wP.x, wUv0 = wUv, wD1 = dFdx(wUv), wD2 = dFdy(wUv); float fPnt = wP.z;
+  float wL = floor(vWL + 0.5); int wI = int(wL); vec4 wP = uWL[wI]; vec2 wUv = vFuv * wP.x, wUv0 = wUv, wD1 = dFdx(wUv), wD2 = dFdy(wUv); float fCls = floor(wP.z * 0.5), fPnt = wP.z - 2.0 * fCls;
   #ifdef WPOM
   { // parallax occlusion: stone, brick, block, siding and corrugations have relief that shifts as you walk past (the
     // detail's alpha is the height), close up only; every map below is read at the displaced uv
@@ -285,7 +293,7 @@ const ARR_MAP = /* glsl */`
   }
   #endif
   vec4 wC = textureGrad(uWA, vec3(wUv, wL), wD1, wD2), wNR = textureGrad(uWN, vec3(wUv, wL), wD1, wD2); float wTl = dot(wC.rgb, vec3(0.2126, 0.7152, 0.0722));
-  diffuseColor.rgb *= mix(wC.rgb * clamp(0.32 / wP.y, 1.0, 2.2), vec3(wTl / wP.y), wP.z); // painted: its relief, the wall's colour; natural: its own, lifted to the town's brightness`;
+  diffuseColor.rgb *= mix(wC.rgb * clamp(0.32 / wP.y, 1.0, 2.2), vec3(wTl / wP.y), fPnt); // painted: its relief, the wall's colour; natural: its own, lifted to the town's brightness`;
 function facadeMaterial(THREE, set, U, o) {
   const arr = o.arr; // a wall array: no maps of its own, every layer from WA
   if (!arr) for (const k of ['c', 'n', 'arm']) if (set[k]) set[k].repeat.set(1 / o.tile, 1 / o.tile);
@@ -296,8 +304,8 @@ function facadeMaterial(THREE, set, U, o) {
     if (arr) Object.assign(sh.uniforms, { uWA: { value: arr.A }, uWN: { value: arr.N }, uWL: { value: arr.layers }, uWScans: { value: arr.scans } });
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + FACADE_VS_HEAD + (arr ? ARR_VS_HEAD : '')).replace('#include <begin_vertex>', '#include <begin_vertex>\n' + FACADE_VS + (arr ? ARR_VS : ''));
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\n' + FACADE_FS_HEAD + (arr ? ARR_FS_HEAD : ''))
-      .replace('#include <map_fragment>', arr ? ARR_MAP : `float fPnt = uPaint;
+      .replace('#include <common>', '#include <common>\n' + FACADE_FS_HEAD + WEAR_BUMP + (arr ? ARR_FS_HEAD : ''))
+      .replace('#include <map_fragment>', arr ? ARR_MAP : `float fPnt = uPaint, fCls = 0.0;
         #ifdef USE_MAP
           vec4 texelColor = texture2D(map, vMapUv); float tl = dot(texelColor.rgb, vec3(0.299, 0.587, 0.114));
           diffuseColor.rgb *= mix(texelColor.rgb, vec3(tl / uMapLum), uPaint); // paint: the scan's relief, the house's colour
@@ -305,7 +313,7 @@ function facadeMaterial(THREE, set, U, o) {
       .replace('#include <color_fragment>', '#include <color_fragment>\n' + FACADE_FS)
       .replace('#include <aomap_fragment>', arr ? '{ float ambientOcclusion = mix(1.0, wNR.a, wL < uWScans ? 0.6 : 0.0); reflectedLight.indirectDiffuse *= ambientOcclusion; }' : '#include <aomap_fragment>')
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>${arr ? '\n        roughnessFactor = wNR.b;' : ''}
-        roughnessFactor = mix(roughnessFactor, 0.42, fFrame); roughnessFactor = mix(roughnessFactor, 0.5, fDoor); roughnessFactor = mix(roughnessFactor, 0.04, fGlass);`)
+        roughnessFactor = mix(roughnessFactor, 0.42, fFrame); roughnessFactor = mix(roughnessFactor, 0.5, fDoor); roughnessFactor = mix(roughnessFactor, 0.04, fGlass); roughnessFactor = mix(roughnessFactor, 0.95, fChip);`)
       .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
         metalnessFactor = max(metalnessFactor, fMetal * max(fFrame, fDoor));`)
       .replace('#include <normal_fragment_maps>', `${arr ? `{ vec3 wN = vec3(wNR.xy * 2. - 1., 0.); wN.y = -wN.y; wN.xy *= 0.9; wN.z = sqrt(max(1. - dot(wN.xy, wN.xy), 0.)); normal = wPerturb(-vViewPosition, normal, wN, wUv0, faceDirection); }` : '#include <normal_fragment_maps>'}
@@ -314,13 +322,14 @@ function facadeMaterial(THREE, set, U, o) {
           float cu = vFuv.x, cl = vFac.x, ce = min(cu, cl - cu), k = (cl > 1.5 && ce >= 0.) ? 1. - smoothstep(0., .07, ce) : 0.; // real walls only (small boxes and non-facade quads carry other uvs)
           if (k > 0.) { vec3 Nw2 = normalize(vWN); float ds = mod(floor(vFac.z / 32.), 2.) * 2. - 1.; vec3 Tw2 = ds * normalize(vec3(-Nw2.z, 0., Nw2.x) + 1e-5); vec3 ot = Tw2 * (cu < cl - cu ? -1. : 1.); // 'out' is reserved in GLSL 3
             vec3 nv = normalize((viewMatrix * vec4(normalize(Nw2 + ot * k * 1.2), 0.)).xyz); normal = normalize(mix(normal, nv, k * .85)); }
+          if (length(vViewPosition) < 26.) normal = wBump(-vViewPosition, normal, fRel, faceDirection); // chips and cracks have depth
         }`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         { float cv = clamp(dot(normalize(cameraPosition - vWPos), normalize(vWN)), 0.0, 1.0), F = 0.04 + 0.96 * pow(1.0 - cv, 5.0);
           totalEmissiveRadiance += fRoom * fGlass * (1.0 - F); }`);
   };
   if (arr && o.pom) m.defines = { WPOM: '' };
-  m.customProgramCacheKey = () => 'facade2' + (o.paint ? 'p' : '') + (arr ? 'A' : '') + (arr && o.pom ? 'P' : '');
+  m.customProgramCacheKey = () => 'facade3' + (o.paint ? 'p' : '') + (arr ? 'A' : '') + (arr && o.pom ? 'P' : '');
   return m;
 }
 
@@ -334,7 +343,7 @@ function roadMaterial(THREE, set, old, U) {
     Object.assign(sh.uniforms, U, { uOld: { value: old.c } });
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + GROUND_VS_HEAD).replace('#include <begin_vertex>', '#include <begin_vertex>\n' + GROUND_VS);
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vWPos; varying vec2 vGuv; uniform sampler2D uOld;\n' + NOISE + '\nfloat gSeal = 0.0, gPatch = 0.0;')
+      .replace('#include <common>', '#include <common>\nvarying vec3 vWPos; varying vec2 vGuv; uniform sampler2D uOld;\n' + NOISE + WEAR_BUMP + '\nfloat gSeal = 0.0, gPatch = 0.0, gRel = 0.0;')
       .replace('#include <map_fragment>', `#ifdef USE_MAP
           vec2 wp = vWPos.xz;
           // the plainer scan carries the colour (the other's cracks read as drawn on); the cracked one only adds grain
@@ -347,10 +356,20 @@ function roadMaterial(THREE, set, old, U) {
           if (ph > 0.95) { vec2 f = fract(wp / vec2(9.0, 6.0)); gPatch = sRect(f, vec2(0.15 + 0.2 * sH11(ph * 7.0), 0.2), vec2(0.6 + 0.3 * sH11(ph * 3.0), 0.75)); }
           c = mix(c, c * 0.86, gPatch);
           c *= 0.93 + 0.1 * sVn(wp * 0.35);                                           // oil and wear, soft
+          { // cracks: long open ones on the older stretches, tar run into some of them by the city, and where the base has
+            // gone the plates of worn-out asphalt; dark, with dirt washed into them. A new patch has none, but its cut edge shows
+            float old = age * (1.0 - gPatch), city = smoothstep(0.52, 0.6, sFbm(wp * 0.021 + 9.0)); vec2 wq = mat2(0.94, 0.34, -0.34, 0.94) * wp;
+            vec2 ck = wCrack(wq, 7.3, old * 0.85 * (1.0 - 0.7 * city) + 0.12), cz = wCraze(wq, 3.4, smoothstep(0.56, 0.72, sFbm(wp * 0.055 + 3.0)) * old * 0.8);
+            float tar = smoothstep(0.52, 0.6, texture2D(uWear, wp.yx / 9.1 + 0.37).r) * city * (0.35 + 0.65 * old); gSeal = tar;
+            ck = max(ck, cz * vec2(0.9, 0.8)) * (1.0 - tar); c *= (1.0 - 0.88 * ck.x) * (1.0 - 0.3 * ck.y); c = mix(c, vec3(0.018, 0.018, 0.02), tar * 0.9);
+            float spill = smoothstep(0.8, 0.97, wFlake(wp, 13.0)) * 0.3; c *= 1.0 - spill; if (ph > 0.95) { vec2 f = fract(wp / vec2(9.0, 6.0)), a = vec2(0.15 + 0.2 * sH11(ph * 7.0), 0.2), b = vec2(0.6 + 0.3 * sH11(ph * 3.0), 0.75), d = min(abs(f - a), abs(f - b)) * vec2(9.0, 6.0); vec2 q = step(a, f + 0.004) * step(f, b + 0.004); c *= 1.0 - 0.6 * (1.0 - smoothstep(0.012, 0.035, min(d.x + (1.0 - q.y) * 9.0, d.y + (1.0 - q.x) * 9.0))); }
+            gRel = -0.006 * ck.x + 0.0015 * tar;
+          }
           diffuseColor.rgb *= c;
         #endif`);
   };
-  m.customProgramCacheKey = () => 'road3';
+  { const f = m.onBeforeCompile; m.onBeforeCompile = (sh, r) => { f(sh, r); sh.fragmentShader = sh.fragmentShader.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.55, gSeal);').replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif (length(vViewPosition) < 30.0) normal = wBump(-vViewPosition, normal, gRel, faceDirection);'); }; }
+  m.customProgramCacheKey = () => 'road4';
   return m;
 }
 function walkMaterial(THREE, set, stain, U) {
@@ -360,7 +379,7 @@ function walkMaterial(THREE, set, stain, U) {
     Object.assign(sh.uniforms, U, { uStain: { value: stain.c }, uWalkLum: { value: avgLum(set.c) } });
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + GROUND_VS_HEAD).replace('#include <begin_vertex>', '#include <begin_vertex>\n' + GROUND_VS);
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vWPos; varying vec2 vGuv; uniform sampler2D uStain; uniform float uWalkLum;\n' + NOISE + '\nfloat gJoint = 0.0;')
+      .replace('#include <common>', '#include <common>\nvarying vec3 vWPos; varying vec2 vGuv; uniform sampler2D uStain; uniform float uWalkLum;\n' + NOISE + WEAR_BUMP + '\nfloat gJoint = 0.0, gRel = 0.0;')
       .replace('#include <map_fragment>', `#ifdef USE_MAP
           // vGuv: metres across (x) and along (y) the walk; 5 ft slabs, tooled joints, each slab its own pour
           float along = vGuv.y, slab = floor(along / 1.524), j = abs(fract(along / 1.524 + 0.5) - 0.5) * 1.524;
@@ -372,13 +391,19 @@ function walkMaterial(THREE, set, stain, U) {
           float tl = dot(tc.rgb, vec3(0.299, 0.587, 0.114)) / uWalkLum, sl = dot(ts.rgb, vec3(0.299, 0.587, 0.114)) / uWalkLum;
           vec3 c = vec3(0.5, 0.49, 0.46) * mix(tl, sl * 0.92, 0.25 * smoothstep(0.55, 0.8, sFbm(vWPos.xz * 0.15))) * tone;
           c *= 0.9 + 0.1 * smoothstep(0.0, 0.08, edge);                               // tooled edges
-          c *= 1.0 - 0.55 * gJoint;
+          { // some slabs have cracked right across, roots and trucks; the corners and the joints spall; dirt and moss sit in both
+            float hs = sH11(slab * 1.7 + floor(vWPos.x * 0.01) * 5.0), fl = wFlake(vGuv + 3.1, 0.9), sj = fl * 0.75 + wFlake(vGuv.yx, 0.23) * 0.25, jw = 0.006 + 0.05 * smoothstep(0.35, 0.0, sj); vec2 ck = wCrack(vGuv + hs * 40.0, 2.7, hs > 0.72 ? 0.95 : hs > 0.5 ? 0.45 : 0.08);
+            float sp = (1.0 - smoothstep(jw, jw + 0.012, min(j, edge))) * step(sj, 0.3 + 0.25 * hs); c = mix(c, vec3(0.36, 0.33, 0.29) * (0.6 + 0.7 * fl), sp * 0.85); c *= (1.0 - 0.9 * ck.x) * (1.0 - 0.24 * ck.y);
+            float dirt = (1.0 - smoothstep(0.0, 0.12, j)) * 0.22 + smoothstep(0.62, 0.95, wFlake(vWPos.xz, 7.0)) * 0.2; c *= 1.0 - dirt; gRel = -0.005 * max(ck.x, sp) - 0.008 * gJoint;
+          }
+          c *= 1.0 - 0.78 * gJoint;
           float gum = step(0.985, sH21(floor(vWPos.xz * 3.0))) * (1.0 - smoothstep(0.03, 0.06, length(fract(vWPos.xz * 3.0) - 0.5) / 3.0));
           c = mix(c, c * 0.45, gum * 0.7);                                            // gum and drips
           diffuseColor.rgb *= c;
         #endif`);
   };
-  m.customProgramCacheKey = () => 'walk3';
+  { const f = m.onBeforeCompile; m.onBeforeCompile = (sh, r) => { f(sh, r); sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif (length(vViewPosition) < 24.0) normal = wBump(-vViewPosition, normal, gRel, faceDirection);'); }; }
+  m.customProgramCacheKey = () => 'walk4';
   return m;
 }
 
@@ -388,15 +413,16 @@ function roofMaterial(THREE, set, U, o) {
   for (const k of ['c', 'n', 'arm']) if (set && set[k]) set[k].repeat.set(1 / o.tile, 1 / o.tile);
   const m = new THREE.MeshStandardMaterial({ map: set ? set.c : null, normalMap: set ? set.n : null, normalScale: new THREE.Vector2(1, 1), roughnessMap: set ? set.arm : null, aoMap: set ? set.arm : null, vertexColors: true, roughness: o.rough ?? 1, metalness: 0 });
   m.onBeforeCompile = sh => {
-    Object.assign(sh.uniforms, U, { uDesat: { value: o.desat || 0 }, uDepth: { value: (o.depth || 0.03) / o.tile } });
+    Object.assign(sh.uniforms, U, { uDesat: { value: o.desat || 0 }, uDepth: { value: (o.depth || 0.03) / o.tile }, uTile: { value: o.tiles || 0 } });
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + GROUND_VS_HEAD).replace('#include <begin_vertex>', '#include <begin_vertex>\n' + GROUND_VS);
-    let fs = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWPos; varying vec2 vGuv; uniform float uDesat, uDepth;\n' + NOISE);
+    let fs = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWPos; varying vec2 vGuv; uniform float uDesat, uDepth, uTile;\n' + NOISE);
     if (o.shingle) fs = fs.replace('#include <map_fragment>', `{ // asphalt shingles: courses of tabs, granules, a slight sun fade
         vec2 q = vGuv / vec2(0.33, 0.143); float row = floor(q.y), off = sH11(row) * 0.5;
         float tab = abs(fract(q.x + off) - 0.5), course = fract(q.y);
         float gran = sH21(floor(vGuv * 220.0)) * 0.25 + sVn(vGuv * 40.0) * 0.15;
         float shade = mix(0.55, 1.0, smoothstep(0.0, 0.18, course)) * (1.0 - 0.6 * (1.0 - smoothstep(0.0, 0.012, 0.5 - tab)) * step(0.3, course));
-        diffuseColor.rgb *= (0.8 + gran) * shade * (0.9 + 0.2 * sH11(row * 3.1 + floor(q.x + off)));
+        diffuseColor.rgb *= (0.8 + gran) * shade * (0.86 + 0.28 * sH11(row * 3.1 + floor(q.x + off)));
+        diffuseColor.rgb *= 1.0 - 0.34 * smoothstep(0.55, 0.95, wFlake(vec2(vGuv.x * 1.6, vGuv.y * 0.14), 2.3)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.1, 0.1, 0.1), 0.55 * smoothstep(0.93, 0.99, wFlake(vGuv, 2.1))); // dark runs, granules worn off
       }`);
     else {
       // parallax occlusion: the scan's AO stands in for height (grooves dark), so barrel tiles have relief that shifts
@@ -420,6 +446,7 @@ function roofMaterial(THREE, set, U, o) {
           }
           vec4 texelColor = texture2D(map, pUv); float tl = dot(texelColor.rgb, vec3(0.299, 0.587, 0.114));
           diffuseColor.rgb *= mix(texelColor.rgb, vec3(tl) * 1.15, uDesat) * (0.88 + 0.2 * sFbm(vWPos.xz * 0.15));
+          { vec2 id = floor(vGuv / vec2(0.28, 0.34)); float h = sH21(id + floor(vWPos.xz * 0.02) * 7.0), run = wFlake(vec2(vGuv.x * 1.6, vGuv.y * 0.14), 2.3), l = wFlake(vGuv, 4.7); diffuseColor.rgb *= mix(vec3(1.0), vec3(0.8 + 0.42 * h, 0.82 + 0.34 * h, 0.84 + 0.26 * h), uTile); diffuseColor.rgb *= 1.0 - 0.3 * smoothstep(0.55, 0.95, run); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.62, 0.64, 0.5), 0.5 * smoothstep(0.78, 0.98, l)); } // no two tiles from one firing; streaks down the slope; lichen
         }
         #endif`)
         .replace('#include <roughnessmap_fragment>', `float roughnessFactor = roughness;
@@ -437,7 +464,7 @@ function roofMaterial(THREE, set, U, o) {
     }
     sh.fragmentShader = fs;
   };
-  m.customProgramCacheKey = () => 'roof2' + (o.shingle ? 's' : '') + (o.desat || 0);
+  m.customProgramCacheKey = () => 'roof3' + (o.shingle ? 's' : '') + (o.desat || 0);
   return m;
 }
 
@@ -462,7 +489,7 @@ function avgColor(t) {
 // every wall in one material over the wall array (src/world/wallarr.js)
 export function wallArrayMaterial(THREE, S, WA, pom) { return facadeMaterial(THREE, null, S.U, { arr: WA, pom }); } // pom: the parallax on stone, brick and siding (High and up)
 export function createSurfaces(THREE, T) {
-  const U = { uNight: { value: 0 }, uDayLum: { value: 1 }, uLit: { value: new THREE.Vector2(0.38, 0.85) } };
+  const U = { uNight: { value: 0 }, uDayLum: { value: 1 }, uLit: { value: new THREE.Vector2(0.38, 0.85) }, uWear: { value: T.wear && T.wear.c } };
   const S = { U, T };
   S.walls = [
     facadeMaterial(THREE, T.stucco, U, { tile: 2.6, paint: true, lum: avgLum(T.stucco.c), bump: 1 }),       // 0 houses: painted stucco
@@ -473,8 +500,8 @@ export function createSurfaces(THREE, T) {
   S.road = roadMaterial(THREE, T.asphalt, T.asphalt_old, U);
   S.side = walkMaterial(THREE, T.concrete, T.concrete_stain, U);
   S.roofs = {
-    clay: roofMaterial(THREE, T.roof_clay, U, { tile: 2.2, depth: 0.07 }),     // barrel tile: deep courses
-    tile: roofMaterial(THREE, T.roof_tile, U, { tile: 2.0, desat: 0.85, depth: 0.035 }),
+    clay: roofMaterial(THREE, T.roof_clay, U, { tile: 2.2, depth: 0.07, tiles: 1 }),     // barrel tile: deep courses
+    tile: roofMaterial(THREE, T.roof_tile, U, { tile: 2.0, desat: 0.85, depth: 0.035, tiles: 0.8 }),
     shingle: roofMaterial(THREE, null, U, { shingle: true, rough: 0.95 }),
     flat: roofMaterial(THREE, T.roof_flat, U, { tile: 3, desat: 0.6, depth: 0.01 }),
     gravel: roofMaterial(THREE, T.gravel, U, { tile: 2.5, desat: 0.3, depth: 0.015 }),

@@ -9,6 +9,18 @@
 //     B.add(object, x, y, z, ry, rx, rz, s)   something already modelled, baked in
 //     B.done(group, { cast })         -> the meshes
 //   K.sign(draw, w, h, px, glow)      a board drawn on a canvas; K.neon(paths, colour)  bent glass tube
+import { WEAR, WEAR_BUMP } from './wear.js';
+// how each material wears (src/world/wear.js): what's under it (0 stucco's coats, 1 wood, 2 brick, 3 metal, 4 concrete), how
+// much its edges lose, how much it cracks, how dirty it gets. Under a roof everything lasts longer. Not here: it doesn't.
+const WEARS = { stucco: [0, 0.75, 0.55, 0.3], adobe: [0, 0.85, 0.7, 0.32], brick: [2, 0.6, 0.25, 0.35], siding: [1, 0.65, 0, 0.32], wood: [1, 0.7, 0, 0.3], planks: [1, 0.65, 0, 0.3], concrete: [4, 0.65, 0.65, 0.36], cast: [4, 0.65, 0.65, 0.34], stain: [4, 0.6, 0.7, 0.36],
+  paint: [1, 0.55, 0.1, 0.22], trim: [3, 0.4, 0, 0.18], steel: [3, 0.35, 0, 0.25], iron: [3, 0.7, 0, 0.3], corr: [3, 0.6, 0, 0.4], rib: [3, 0.55, 0, 0.32], slat: [1, 0.4, 0, 0.2], clay: [2, 0.7, 0.2, 0.3], tile: [4, 0.35, 0.35, 0.22], vct: [4, 0.2, 0.15, 0.22], terrazzo: [4, 0.3, 0.3, 0.18],
+  check: [4, 0.25, 0.3, 0.22], epoxy: [4, 0.4, 0.5, 0.3], maple: [1, 0.2, 0, 0.12], flat: [4, 0.3, 0.5, 0.42], roof: [4, 0.3, 0.5, 0.42], asphalt: [4, 0.4, 0.9, 0.4], acoustic: [4, 0.2, 0, 0.15] };
+const WEAR_FS = /* glsl */`#include <color_fragment>
+{ vec4 sE = vec4(vE.x, vE.y - vE.x, vE.z, vE.w - vE.z); float sEd = min(min(sE.x, sE.y), min(sE.z, sE.w)), sW = min(0.045, 0.2 * min(vE.y, vE.w)), sN = wFlake(vM + 0.37, 0.83) * 0.72 + wFlake(vM.yx, 0.19) * 0.28, sF = wFlake(vM, 0.27);
+  float sP = vE.y > 1e-4 ? (1.0 - smoothstep(0.0, max(sW, 1e-4), sEd)) * uWr.y : 0.0; sChip = (1.0 - smoothstep(sP - 0.04, sP, sN)) * step(0.004, sP); float sDeep = 1.0 - smoothstep(sP * 0.4 - 0.03, sP * 0.4, sN), sRim = (1.0 - smoothstep(sP, sP + 0.08, sN)) * step(0.004, sP) - sChip;
+  diffuseColor.rgb = mix(diffuseColor.rgb, wUnder(uWr.x, sDeep, sF), sChip * 0.92); diffuseColor.rgb *= 1.0 - 0.32 * sRim;
+  vec2 sC = uWr.z > 0.0 ? wCrack(vM + 1.7, 3.3, uWr.z * smoothstep(0.3, 0.75, wFlake(vM, 12.7))) : vec2(0.0); diffuseColor.rgb *= (1.0 - 0.82 * sC.x) * (1.0 - 0.22 * sC.y);
+  diffuseColor.rgb *= 1.0 - uWr.w * smoothstep(0.5, 0.97, wFlake(vM, 4.3)) * vec3(0.85, 0.95, 1.1); sRel = -0.0035 * sC.x - (0.0012 + 0.0025 * sDeep) * sChip; }`;
 export function createSetKit({ THREE, T = {}, canvasTex }) {
   const M = new Map(), S = (set, tile, o = {}) => ({ set, tile, ...o });
   const DEF = { // scanned: [set, metres a tile]; the rest are drawn or plain
@@ -46,28 +58,45 @@ export function createSetKit({ THREE, T = {}, canvasTex }) {
       const white = D.white || 0; // a painted scan: its own colour taken out, so the paint is the colour given
       if (inside || white) { m.onBeforeCompile = sh => { sh.uniforms.uFill = uFill; if (inside) sh.fragmentShader = 'uniform float uFill;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', FILL); if (white) sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#ifdef USE_MAP\n vec4 mTex = texture2D(map, vMapUv); float mL = dot(mTex.rgb, vec3(0.2126, 0.7152, 0.0722)); vec3 mFar = textureLod(map, vMapUv, 9.0).rgb; float mA = max(0.05, dot(mFar, vec3(0.2126, 0.7152, 0.0722)));\n diffuseColor.rgb *= mix(mTex.rgb, vec3(clamp(mix(1.0, mL / mA, 0.75), 0.35, 1.5)), ${white.toFixed(2)});\n#endif`); }; m.customProgramCacheKey = () => `setkit-${inside ? 1 : 0}-${white}`; }
     }
+    const wr = WEARS[k]; if (wr && T.wear && !D.glow && !D.glass) { // it has been here a while
+      const f = m.onBeforeCompile, key = inside || D.white ? m.customProgramCacheKey() : 'setkit-0-0', U = { value: new THREE.Vector4(wr[0], wr[1] * (inside ? 0.45 : 1), wr[2] * (inside ? 0.6 : 1), wr[3] * (inside ? 0.6 : 1)) }, tm = (D.tile || 1).toFixed(3);
+      m.onBeforeCompile = (sh, r) => { f(sh, r); Object.assign(sh.uniforms, { uWr: U, uWear: { value: T.wear.c } }); sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aE; varying vec4 vE; varying vec2 vM;').replace('#include <begin_vertex>', `#include <begin_vertex>\nvE = aE; vM = uv * ${tm};`);
+        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec4 uWr; varying vec4 vE; varying vec2 vM; float sChip = 0.0, sRel = 0.0;\n' + WEAR + WEAR_BUMP).replace('#include <color_fragment>', WEAR_FS).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.93, sChip);').replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor *= 1.0 - 0.85 * sChip;').replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif (length(vViewPosition) < 22.0) normal = wBump(-vViewPosition, normal, sRel, faceDirection);'); };
+      m.customProgramCacheKey = () => key + '-w' + tm;
+    }
     m.name = 'set:' + name; m.userData.tile = D.tile || 1; M.set(name, m); return m;
   }
   const _c = new THREE.Color(), _v = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _q = new THREE.Quaternion(), _m = new THREE.Matrix4(), _n3 = new THREE.Matrix3(), Y = new THREE.Vector3(0, 1, 0), _e = new THREE.Euler();
 
   function begin() {
-    const bins = new Map(), bin = m => { let b = bins.get(m); if (!b) bins.set(m, b = { p: [], n: [], u: [], c: [] }); return b; };
+    const bins = new Map(), bin = m => { let b = bins.get(m); if (!b) bins.set(m, b = { p: [], n: [], u: [], c: [], e: [] }); return b; };
+    // each corner knows how far it is from its face's own edges, in metres [along, of, up, of]; what has none is far from any
+    const pad = b => { while (b.e.length < b.p.length / 3 * 4) b.e.push(9, 18, 9, 18); };
     const rgb = c => { if (Array.isArray(c)) return c; _c.setHex(c === undefined ? 0xffffff : c); return [_c.r, _c.g, _c.b]; };
     // a quad: corners in order (anticlockwise from outside), a normal, uv in metres
-    function quad(name, a, b, c, d, n, uv, col) { const m = mat(name), B = bin(m), t = 1 / m.userData.tile, C = rgb(col); for (const i of [0, 1, 2, 0, 2, 3]) { const p = i === 0 ? a : i === 1 ? b : i === 2 ? c : d; B.p.push(p[0], p[1], p[2]); B.n.push(n[0], n[1], n[2]); B.u.push(uv[i * 2] * t, uv[i * 2 + 1] * t); B.c.push(C[0], C[1], C[2]); } }
+    function quad(name, a, b, c, d, n, uv, col, e) { const m = mat(name), B = bin(m), t = 1 / m.userData.tile, C = rgb(col); pad(B); if (e) for (const i of [0, 1, 2, 0, 2, 3]) B.e.push(e[i === 0 || i === 3 ? 0 : 1], e[2], e[i < 2 ? 3 : 4], e[5]); for (const i of [0, 1, 2, 0, 2, 3]) { const p = i === 0 ? a : i === 1 ? b : i === 2 ? c : d; B.p.push(p[0], p[1], p[2]); B.n.push(n[0], n[1], n[2]); B.u.push(uv[i * 2] * t, uv[i * 2 + 1] * t); B.c.push(C[0], C[1], C[2]); } }
     const norm = (a, b, c) => { _a.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]); _b.set(c[0] - a[0], c[1] - a[1], c[2] - a[2]); _a.cross(_b).normalize(); return [_a.x, _a.y, _a.z]; };
     const B = {
       quad, bins,
       box(m, x0, x1, y0, y1, z0, z1, c) {
         if (x1 - x0 < 1e-4 || y1 - y0 < 1e-4 || z1 - z0 < 1e-4) return B;
-        quad(m, [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], [0, 0, 1], [x0, y0, x1, y0, x1, y1, x0, y1], c); quad(m, [x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], [0, 0, -1], [-x1, y0, -x0, y0, -x0, y1, -x1, y1], c);
-        quad(m, [x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [1, 0, 0], [-z1, y0, -z0, y0, -z0, y1, -z1, y1], c); quad(m, [x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], [-1, 0, 0], [z0, y0, z1, y0, z1, y1, z0, y1], c);
-        quad(m, [x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0], [0, 1, 0], [x0, -z1, x1, -z1, x1, -z0, x0, -z0], c); quad(m, [x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], [0, -1, 0], [x0, z0, x1, z0, x1, z1, x0, z1], c); return B;
+        const w = x1 - x0, h = y1 - y0, d = z1 - z0, X0 = [0, w, w, 0, h, h], Z0 = [0, d, d, 0, h, h], XT = [0, w, w, 0, d, d];
+        quad(m, [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], [0, 0, 1], [x0, y0, x1, y0, x1, y1, x0, y1], c, X0); quad(m, [x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], [0, 0, -1], [-x1, y0, -x0, y0, -x0, y1, -x1, y1], c, X0);
+        quad(m, [x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [1, 0, 0], [-z1, y0, -z0, y0, -z0, y1, -z1, y1], c, Z0); quad(m, [x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], [-1, 0, 0], [z0, y0, z1, y0, z1, y1, z0, y1], c, Z0);
+        quad(m, [x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0], [0, 1, 0], [x0, -z1, x1, -z1, x1, -z0, x0, -z0], c, XT); quad(m, [x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], [0, -1, 0], [x0, z0, x1, z0, x1, z1, x0, z1], c, XT); return B;
       },
       // a wall along x (axis 'x', thickness t0..t1 in z) or along z (axis 'z', thickness in x), with rectangular holes [a0, a1, y0, y1]
       wall(m, axis, a0, a1, y0, y1, t0, t1, holes = [], c) {
-        const as = [...new Set([a0, a1, ...holes.flatMap(h => [h[0], h[1]])])].filter(v => v >= a0 && v <= a1).sort((p, q) => p - q), ys = [...new Set([y0, y1, ...holes.flatMap(h => [h[2], h[3]])])].filter(v => v >= y0 && v <= y1).sort((p, q) => p - q);
-        for (let i = 0; i + 1 < as.length; i++) { let from = null; const u0 = as[i], u1 = as[i + 1]; for (let j = 0; j < ys.length; j++) { const solid = j + 1 < ys.length && !holes.some(h => (u0 + u1) / 2 > h[0] && (u0 + u1) / 2 < h[1] && (ys[j] + ys[j + 1]) / 2 > h[2] && (ys[j] + ys[j + 1]) / 2 < h[3]); if (solid && from === null) from = ys[j]; if (!solid && from !== null) { if (axis === 'x') B.box(m, u0, u1, from, ys[j], t0, t1, c); else B.box(m, t0, t1, from, ys[j], u0, u1, c); from = null; } } } return B;
+        // one skin: faces only where there is air, and each corner knows the whole wall's edges, so no seam shows or wears
+        const as = [...new Set([a0, a1, ...holes.flatMap(h => [h[0], h[1]])])].filter(v => v >= a0 && v <= a1).sort((p, q) => p - q), ys = [...new Set([y0, y1, ...holes.flatMap(h => [h[2], h[3]])])].filter(v => v >= y0 && v <= y1).sort((p, q) => p - q), nA = as.length - 1, nY = ys.length - 1;
+        if (t1 - t0 < 1e-4) return B; const solid = (i, j) => i >= 0 && j >= 0 && i < nA && j < nY && !holes.some(h => (as[i] + as[i + 1]) / 2 > h[0] && (as[i] + as[i + 1]) / 2 < h[1] && (ys[j] + ys[j + 1]) / 2 > h[2] && (ys[j] + ys[j + 1]) / 2 < h[3]), X = axis === 'x', W = a1 - a0, H = y1 - y0, D = t1 - t0;
+        // P: along, up, through -> the world; the faces of a wall along z are the same ones, turned
+        const P = X ? (a, y, t) => [a, y, t] : (a, y, t) => [t, y, a], N = X ? (a, y, t) => [a, y, t] : (a, y, t) => [t, y, a], Q = (p, q, r, s, n, uv, e) => X ? quad(m, p, q, r, s, n, uv, c, e) : quad(m, q, p, s, r, n, [uv[2], uv[3], uv[0], uv[1], uv[6], uv[7], uv[4], uv[5]], c, [e[1], e[0], e[2], e[3], e[4], e[5]]);
+        const span = (n, f, put) => { let s = -1; for (let k = 0; k <= n; k++) { const on = k < n && f(k); if (on && s < 0) s = k; if (!on && s >= 0) { put(s, k); s = -1; } } };
+        for (let i = 0; i < nA; i++) span(nY, j => solid(i, j), (s, e) => { const u = as[i], v = as[i + 1], b = ys[s], h = ys[e], V = [b - y0, h - y0, H]; Q(P(u, b, t1), P(v, b, t1), P(v, h, t1), P(u, h, t1), N(0, 0, 1), [u, b, v, b, v, h, u, h], [u - a0, v - a0, W, ...V]); Q(P(v, b, t0), P(u, b, t0), P(u, h, t0), P(v, h, t0), N(0, 0, -1), [-v, b, -u, b, -u, h, -v, h], [a1 - v, a1 - u, W, ...V]); });
+        for (let i = 0; i <= nA; i++) { const u = as[i]; span(nY, j => solid(i - 1, j) && !solid(i, j), (s, e) => { const b = ys[s], h = ys[e]; Q(P(u, b, t1), P(u, b, t0), P(u, h, t0), P(u, h, t1), N(1, 0, 0), [-t1, b, -t0, b, -t0, h, -t1, h], [0, D, D, 0, h - b, h - b]); }); span(nY, j => !solid(i - 1, j) && solid(i, j), (s, e) => { const b = ys[s], h = ys[e]; Q(P(u, b, t0), P(u, b, t1), P(u, h, t1), P(u, h, t0), N(-1, 0, 0), [t0, b, t1, b, t1, h, t0, h], [0, D, D, 0, h - b, h - b]); }); }
+        for (let j = 0; j <= nY; j++) { const y = ys[j]; span(nA, i => solid(i, j - 1) && !solid(i, j), (s, e) => { const u = as[s], v = as[e]; Q(P(u, y, t1), P(v, y, t1), P(v, y, t0), P(u, y, t0), [0, 1, 0], [u, -t1, v, -t1, v, -t0, u, -t0], [0, v - u, v - u, 0, D, D]); }); span(nA, i => !solid(i, j - 1) && solid(i, j), (s, e) => { const u = as[s], v = as[e]; Q(P(u, y, t0), P(v, y, t0), P(v, y, t1), P(u, y, t1), [0, -1, 0], [u, t0, v, t0, v, t1, u, t1], [0, v - u, v - u, 0, D, D]); }); }
+        return B;
       },
       // a round bar from a to b (r at a, r2 at b), its ends closed
       rod(m, a, b, r, c, seg = 10, r2 = r, caps = true) {
@@ -94,7 +123,7 @@ export function createSetKit({ THREE, T = {}, canvasTex }) {
           for (let i = 0; i < P.count; i++) { _v.fromBufferAttribute(P, i).applyMatrix4(_m); Bn.p.push(_v.x, _v.y, _v.z); if (N) _v.fromBufferAttribute(N, i).applyMatrix3(_n3).normalize(); else _v.set(0, 1, 0); Bn.n.push(_v.x, _v.y, _v.z); Bn.u.push(U ? U.getX(i) : 0, U ? U.getY(i) : 0); } }); return B;
       },
       done(group, o = {}) {
-        const out = []; for (const [m, b] of bins) { if (!b.p.length) continue; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(b.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(b.n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(b.u, 2)); if (!b.raw) g.setAttribute('color', new THREE.Float32BufferAttribute(b.c, 3)); const q = new THREE.Mesh(g, m), clear = m.transparent || m.isMeshBasicMaterial; q.castShadow = !clear && o.cast !== false; q.receiveShadow = !clear; group.add(q); out.push(q); }
+        const out = []; for (const [m, b] of bins) { if (!b.p.length) continue; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(b.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(b.n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(b.u, 2)); pad(b); if (WEARS[(m.name || '').replace(/^set:(in:)?/, '')]) g.setAttribute('aE', new THREE.Float32BufferAttribute(b.e, 4)); if (!b.raw) g.setAttribute('color', new THREE.Float32BufferAttribute(b.c, 3)); const q = new THREE.Mesh(g, m), clear = m.transparent || m.isMeshBasicMaterial; q.castShadow = !clear && o.cast !== false; q.receiveShadow = !clear; group.add(q); out.push(q); }
         bins.clear(); return out;
       },
     };
