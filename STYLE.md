@@ -30,6 +30,12 @@ Real Poway, at real scale, in sun-baked colour. Nothing toy-like, nothing plasti
   and the weather: thickest on a dawn with the marine layer (burnt off by nine), gold at golden hour, faint at a clear
   noon, heavy in fog and rain, dusty on a Santa Ana; under cloud the beams go and the mist stays. By night the moon
   lights it, faintly. It reaches 120 m on Medium and 230 m on High and Ultra (the far shadow cascade).
+- **Night:** the town's own light carries it. The sky's fill is about a third of the day's and the moon is a faint
+  blue-white key (brighter the fuller it is), so headlight pools, street lamps and lit windows are what you see by.
+  Windows light by the hour (`LIT_H` in index.html): about 60% of homes' in the evening, fewer from half past ten, a
+  few night owls at three, the early risers from five; shops 85% until nine, then a quarter with a light left on. Lit
+  rooms are bright enough to bloom. The far proxies (past `LOD_BLD`) carry the same windows on a grid of 3.2 m bays
+  and 3 m floors, so a hillside of houses twinkles instead of glowing white.
 - **Dust** (`src/fx/dust.js`): forward-scattered motes. Most visible looking into the sun, thicker over dirt than
   lawns, none in rain or at night.
 - **World palette:** stucco creams and tans, terracotta and concrete tile, grey sidewalks, mid-grey sun-bleached

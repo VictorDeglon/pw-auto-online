@@ -11,7 +11,7 @@
 //  - sidewalks, curbs and driveways: broom-finished concrete in 5 ft slabs with tooled joints, each slab its own tone,
 //    a few stains.
 //  - roofs: clay barrel tile, flat concrete tile, asphalt shingles (drawn: tab rows with granules), bitumen and gravel.
-//   const S = await loadSurfaces(THREE, loadTex)   S.U (uNight, uDayLum)   S.walls[i] S.road S.side S.roofs.{clay,tile,shingle,flat}
+//   const S = await loadSurfaces(THREE, loadTex)   S.U (uNight, uDayLum, uLit: the share of homes' and shops' windows lit)   S.walls[i] S.road S.side S.roofs.{clay,tile,shingle,flat}
 //   wall geometry needs attribute fac = [wall length, wall height, code, seed]; uv = [m along the wall, m above ground]
 //   code = style + 8 * role + 32 * (u runs along +T) + 64 * floors (< 8) + 512 * garage + 1024 * garage side (1: at u = 0.9)
 //   style 0 house, 1 shop, 2 big box, 3 office, 4 shed,
@@ -49,7 +49,7 @@ vFac = fac; vFuv = uv; vWPos = (modelMatrix * vec4(position, 1.0)).xyz; vWN = no
 `;
 const FACADE_FS_HEAD = /* glsl */`
 varying vec4 vFac; varying vec2 vFuv; varying vec3 vWPos; varying vec3 vWN;
-uniform float uNight, uDayLum, uPaint, uMapLum;
+uniform float uNight, uDayLum, uPaint, uMapLum; uniform vec2 uLit;
 ${NOISE}
 // what this fragment of wall is
 float fGlass = 0.0, fFrame = 0.0, fDoor = 0.0, fMetal = 0.0, fStreak = 0.0, fShade = 0.0, fSill = 0.0, fPanel = 0.0;
@@ -99,8 +99,8 @@ void sWin(vec2 p, vec2 a, vec2 b, float fw, vec3 fc, float metal, float mull, fl
     float bl = sH11(id * 17.3), cu = sH11(id * 23.1);
     if (shop < 0.5 && bl > 0.5) { float drop = (bl - 0.5) * 1.6; if (cell.y > 1.0 - drop) room = vec3(0.86, 0.83, 0.76) * (0.8 + 0.2 * step(0.45, fract(p.y * 24.0))) * 1.25; } // blinds
     if (shop < 0.5 && cu > 0.62) { float cw = 0.1 + 0.4 * (cu - 0.62); if (cell.x < cw || cell.x > 1.0 - cw) room = mix(vec3(0.75, 0.68, 0.58), vec3(0.45, 0.5, 0.58), sH11(id * 3.7)) * (0.8 + 0.25 * sin(p.x * 40.0)); } // curtains
-    float lit = step(sH11(id * 13.7), shop > 0.5 ? 0.85 : 0.38);
-    vec3 day = room * uDayLum * (shop > 0.5 ? 0.65 : 0.32), night = room * mix(vec3(0.004), vec3(1.0, 0.8, 0.55) * 0.9, lit);
+    float lit = step(sH11(id * 13.7), shop > 0.5 ? uLit.y : uLit.x); /* uLit: the share of homes' and shops' windows lit at this hour */
+    vec3 day = room * uDayLum * (shop > 0.5 ? 0.65 : 0.32), night = room * mix(vec3(0.004), vec3(1.0, 0.8, 0.55) * 1.7, lit);
     fRoom = mix(day, night, uNight);
   }
   fGlass = max(fGlass, glass); if (frame > fFrame) { fFrame = frame; fFrameCol = fc; fMetal = metal; }
@@ -431,7 +431,7 @@ function avgColor(t) {
 // every wall in one material over the wall array (src/world/wallarr.js)
 export function wallArrayMaterial(THREE, S, WA) { return facadeMaterial(THREE, null, S.U, { arr: WA }); }
 export function createSurfaces(THREE, T) {
-  const U = { uNight: { value: 0 }, uDayLum: { value: 1 } };
+  const U = { uNight: { value: 0 }, uDayLum: { value: 1 }, uLit: { value: new THREE.Vector2(0.38, 0.85) } };
   const S = { U, T };
   S.walls = [
     facadeMaterial(THREE, T.stucco, U, { tile: 2.6, paint: true, lum: avgLum(T.stucco.c), bump: 1 }),       // 0 houses: painted stucco

@@ -1469,6 +1469,31 @@ function farProxy(gb, flat, y0, y1, wallC, roofC) {
   const pts = []; for (let i = 0; i < n; i++) pts.push(new THREE.Vector2(flat[i * 2], flat[i * 2 + 1]));
   for (const [a, b, c] of THREE.ShapeUtils.triangulateShape(pts, [])) tri(gb, [pts[a].x, y1, pts[a].y], [pts[b].x, y1, pts[b].y], [pts[c].x, y1, pts[c].y], roofC, roofC, roofC, null, null, null, 0, 1, 0);
 }
+// The far proxies' material. By night their walls carry lit windows like the facades up close (as many on as the hour has,
+// a few cool with a screen), on a grid of 3.2 m bays and 3 m floors along each wall, so the town doesn't turn into blank
+// glowing boxes past LOD_BLD. Where a bay is under a couple of pixels the grid gives way to its average glow (no shimmer).
+const FAR_U = { uFarNight: { value: 0 }, uFarLit: { value: 0.32 } };
+function farMat() {
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 });
+  m.onBeforeCompile = s => {
+    s.uniforms.uFarNight = FAR_U.uFarNight; s.uniforms.uFarLit = FAR_U.uFarLit;
+    s.vertexShader = 'varying vec3 vFarW, vFarN;\n' + s.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+      vFarW = (modelMatrix * vec4(transformed, 1.0)).xyz; vFarN = normalize(mat3(modelMatrix) * objectNormal);`);
+    s.fragmentShader = 'uniform float uFarNight, uFarLit;\nvarying vec3 vFarW, vFarN;\n' + s.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      if (uFarNight > 0.01 && abs(vFarN.y) < 0.5) {
+        vec2 tw = normalize(vec2(-vFarN.z, vFarN.x) + 1e-5);
+        vec2 g = vec2(dot(vFarW.xz, tw) / 3.2, (vFarW.y - 0.4) / 3.0), cg = floor(g), fg = fract(g);
+        float win = step(0.28, fg.x) * step(fg.x, 0.72) * step(0.32, fg.y) * step(fg.y, 0.72);
+        float hw = fract(sin(dot(cg, vec2(12.9898, 78.233)) + dot(floor(vFarW.xz / 40.0), vec2(3.1, 7.7))) * 43758.5453);
+        vec2 fwg = fwidth(g); float blur = smoothstep(0.25, 0.7, max(fwg.x, fwg.y));
+        float e = mix(win * step(hw, uFarLit), 0.44 * 0.4 * uFarLit, blur);
+        vec3 wc = mix(vec3(1.0, 0.78, 0.52), vec3(0.78, 0.86, 1.0), step(0.88, fract(hw * 7.0)));
+        totalEmissiveRadiance += wc * e * uFarNight * 1.5;
+      }`);
+  };
+  m.customProgramCacheKey = () => 'farwin';
+  return m;
+}
 const CHUNK = 400;
 const chunks = new Map();
 // a chunk's four wall slots are views of one buffer when the wall array is loaded: each draws with its own layer (L), all
@@ -4123,7 +4148,7 @@ function* meshChunkSteps(ch, grp, out) { // one mesh per step (the outer tiles s
   const lod = out.lod;
   // the buildings (walls, roofs, facades, awnings) are lod 3: past LOD_BLD the chunk's far proxies (lod 4) stand in
   const bld = m => { if (m) { m.userData.lod = 3; if (m.castShadow) m.layers.enable(FAR_LAYER); lod.push(m); grp.add(m); } }; // (and they shadow the far cascade: src/cascades.js)
-  if (ch.far) { const m = ch.far.mesh(M.far || (M.far = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 })), false, out.free); if (m) { m.userData.lod = 4; m.visible = false; lod.push(m); grp.add(m); } ch.far = null; }
+  if (ch.far) { const m = ch.far.mesh(M.far || (M.far = farMat()), false, out.free); if (m) { m.userData.lod = 4; m.visible = false; lod.push(m); grp.add(m); } ch.far = null; }
   if (ch.wall[0].b) { bld(ch.wall[0].b.mesh(M.wallArr, true, out.free)); yield; } // every wall material in one mesh (the wall array)
   else for (let i = 0; i < ch.wall.length; i++) { bld(ch.wall[i].mesh(M.walls[i], true, out.free)); yield; }
   ch.roofP.forEach((gb, i) => bld(gb.mesh(M.roofPhoto[i], true, out.free))); ch.roofP = null;
@@ -6422,6 +6447,13 @@ const C = {
   grayTop: hex('#6d7680'), grayHor: hex('#a9b0b6'), hazeHor: hex('#d9b98a'),
 };
 const _warmFill = hex('#f4e6d2'), _wsc = new THREE.Color();
+// How many windows are lit at an hour of the night (x homes, y shops): most in the evening, people going to bed from ten,
+// a few night owls and bathrooms at three, the early risers from five. Shops close from nine; a quarter keep a light on.
+const LIT_H = [[0, 0.28, 0.25], [2, 0.1, 0.22], [4, 0.07, 0.22], [5.5, 0.18, 0.3], [7, 0.3, 0.7], [17, 0.3, 0.85], [19, 0.58, 0.85], [21, 0.6, 0.8], [22.5, 0.46, 0.4], [24, 0.28, 0.25]], _lit = new THREE.Vector2();
+function litShare(h, out) {
+  for (let i = 1; i < LIT_H.length; i++) if (h <= LIT_H[i][0]) { const a = LIT_H[i - 1], b = LIT_H[i], t = (h - a[0]) / (b[0] - a[0]); return out.set(a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t); }
+  return out.set(LIT_H[0][1], LIT_H[0][2]);
+}
 const sunDir = new THREE.Vector3(), _nightDir = new THREE.Vector3(), _moonCol = hex('#a9bde8'), _nightSky = hex('#6f86bf'), _nightGround = hex('#4a3b2c');
 let nightAmount = 0;
 // Medium and up: the sky light (src/skyenv.js) and the haze and air in front of everything (src/atmos.js). The sky
@@ -6503,12 +6535,12 @@ function updateWeather(dt) {
   // by night the key light is the moon when it's up (stronger the fuller it is), else soft light from high overhead;
   // it fades out for a moment as the sun hands over so the shadows don't jump
   const ld = sy > -0.03 ? sunDir : _nightDir.set(0.2, 1, 0.35).normalize().lerp(moon.dir, moonUp).normalize();
-  const nightKey = 0.22 + 0.55 * moon.lit * moonUp;
+  const nightKey = 0.12 + 0.4 * moon.lit * moonUp;
   sun.intensity = (day * 2.8 + (1 - day) * nightKey) * (1 - weather.cloud * 0.72) * smooth(0, 0.05, Math.abs(sy + 0.03)) + flash * 2;
   sun.color.setRGB(1, 0.92 - dusk * 0.32, 0.82 - dusk * 0.55).lerp(_moonCol, night); // amber, low and long at golden hour; blue-white moonlight
-  // fill: the sky by day; at night a moonlit blue from above and the town's warm light bouncing up from below, enough
-  // to read the street, cars and people without making it look like day
-  hemi.intensity = (0.55 + day * 0.65) * (1 - weather.cloud * 0.15) + night * (0.5 + 0.25 * moon.lit * moonUp + 0.15 * weather.cloud) + flash * 3;
+  // fill: the sky by day; at night a faint moonlit blue from above and the town's warm light bouncing up from below,
+  // about a third of the day's, so the lamps, lit windows and headlights carry the street (it used to be the day's)
+  hemi.intensity = (0.12 + day * 1.08) * (1 - weather.cloud * 0.15) + night * (0.2 + 0.2 * moon.lit * moonUp + 0.1 * weather.cloud) + flash * 3;
   hemi.color.copy(hor).lerp(_warmFill, 0.55).lerp(_nightSky, night); hemi.groundColor.setRGB(0.45 * (0.2 + day), 0.4 * (0.2 + day), 0.3 * (0.2 + day)).lerp(_nightGround, night); // the sky, softened by light bounced off warm ground and walls
   const f = focusPos();
   sun.position.set(f.x + ld.x * 300, f.y + ld.y * 300 + 20, f.z + ld.z * 300); sun.target.position.set(f.x, f.y, f.z);
@@ -6528,6 +6560,7 @@ function updateWeather(dt) {
   if (SKYENV || ATM) updateAtmos(dt, day, night, hor, top, ld);
   const lights = smooth(0.15, 0.6, night + weather.cloud * 0.25 * (weather.rain + weather.fog)); nightAmount = lights;
   const real = POST.level === 3; // realistic look: warm lit windows that bloom, not white squares
+  FAR_U.uFarNight.value = lights; litShare(hour, _lit); FAR_U.uFarLit.value = _lit.x; if (SURF) SURF.U.uLit.value.copy(_lit); /* lit windows: the far proxies' (farMat) and the facades' */
   if (SURF) { SURF.U.uNight.value = lights; SURF.U.uDayLum.value = hemi.intensity * 0.55 + sun.intensity * 0.22; } // rooms behind the glass: lit by the day, or their lamps
   else for (const m of M.walls) { m.emissiveIntensity = lights * (real ? 0.6 : 0.9); m.emissive.setHex(real ? 0xffc896 : 0xffffff); }
   M.lampHead.color.setRGB(0.45 + lights * 0.55, 0.45 + lights * 0.45, 0.45 + lights * 0.2);
