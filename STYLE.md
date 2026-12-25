@@ -22,6 +22,9 @@ Real Poway, at real scale, in sun-baked colour. Nothing toy-like, nothing plasti
   horizon colour 55% of the way to warm white, so shadows are soft blue-grey at noon, never saturated blue or violet.
 - **Light shafts:** from the sun's bright pixels, 28 steps, warm (1, 0.82, 0.58). They fade off screen, at sunset,
   under cloud and at night. Half strength where there's light in the air (below).
+- **Depth of field** (High and Ultra): the far field only. Sharp out to three times what you look at (never nearer
+  than 70 m), a little soft from there to about six times that: a lens, not a haze, and never in front of you. The
+  garage and dealer views focus on the car and let the lot behind go soft, like a car ad.
 - **Light in the air** (`src/volumetrics.js`; Medium and up): a mist lying over the land round you, lit by the sun
   only where the shadow map lets it through, so beams stream between trunks, under branches, past roofs and off
   ridges from any angle, glowing toward a low sun (a forward lobe, g 0.7, 0.82 at golden hour) and pale with the
@@ -184,6 +187,9 @@ horizon line, not in leather, wood, badges or emoji.
   - no furniture, lamps or plants in the road, nor loose in parking lots: a lot's own lights stand on concrete bases
     at its row ends and down long rows, its trees in curbed islands
 - People walk only where there's a sidewalk or trail. The crowd wears everyday clothes; uniforms only where they work.
+- Birds go about as Poway's do in winter: starlings in flocks on lawns, parks and fields (and in murmurations at dusk),
+  pigeons on the paving in town, crows in a loose few, hawks soaring alone over the open land. A flock goes up all at
+  once when you come close, shoot or honk, wheels, and comes down somewhere out of your way. None at night.
 - Surfaces are scanned PBR (assets/pbr, CC0) with wear: grime at the foot of walls, streaks under sills, patched
   asphalt, stained slabs.
 
