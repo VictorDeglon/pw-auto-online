@@ -8,6 +8,42 @@ update you ship**, and add an entry here at the same time:
 
 `0.0.0` is the first commit. The numbers below were assigned afterwards, one per day of work in the git history.
 
+## 0.15.0 (2026-12-24) Dry Season
+
+- **People walk like people:** walkers keep an ordinary pace (about 1.0 to 1.45 m/s), stay on the sidewalks and
+  trails, and gather where Poway is busy: shopping streets, not quiet cul-de-sacs. Nobody walks a street that has
+  no sidewalk. Online, a walker's legs follow how fast they really move, so they no longer break into a run at
+  every corner.
+- **Moves that blend:** walking, jogging and running blend in step, so the feet don't slide or skip as you speed
+  up or slow down, and you build up and lose speed instead of snapping to it. You lean a little into turns.
+- **Over and up:** press jump facing a fence or a low wall to vault it, a planter to step up onto it, or a ledge or
+  garden wall up to about two metres to climb it (and over a wall, down the far side). Anything higher is an
+  ordinary jump.
+- **People notice you:** townspeople standing about, chatting in a group or on the phone turn their heads to look
+  at you as you pass.
+- **Stairs and steps:** you walk down steps instead of falling off them, each foot stands on its own step, and a
+  ledge above your knee stops you instead of lifting you onto it.
+- **Solid things are solid:** Poway High's benches, tables, bins and lamp posts, and the bins, bike racks, carts and
+  barriers along the streets and in yards, can't be walked through any more.
+- **Poway's own plants:** the hills grow coastal sage scrub, chaparral, oaks along the drainages and grass on the
+  flats, in stands and gaps instead of one shrub everywhere. Brush is cleared round houses, and no plant grows on
+  a road, sidewalk, driveway, parking lot or pool.
+- **Dry-season ground:** the wild grass is cured straw and gold with bare decomposed granite between, the leaves
+  are browner, the boulders are grey-tan granite, palms stand rooted on the ground, and the grass parts only a
+  little round you. Far plants fade in instead of popping, and the same plants are there when you come back.
+- **Roads on the land:** every road sits on graded ground down to the land beside it, so country roads, service
+  roads and drives no longer float over a trench, and a road never rides more than a few metres off the land.
+  Far less ground flickers through the asphalt as you drive.
+- **Real cars only:** the 165 detailed cars stay and the low-detail ones are gone. A car in your garage or a save
+  that's gone becomes a similar one that's kept.
+- **Real car physics:** cars have proper tyres, weight that shifts as you brake and turn, real engines and gearboxes,
+  ABS, and traction and stability control (cars from before 1990 have none). Each car's top speed is within a few
+  percent of the real car's.
+- **Gamepad driving:** the left stick steers, the right trigger is the throttle, the left trigger brakes and then
+  reverses, and the right bumper is the handbrake.
+- **Traffic at the limit:** traffic drives each road's own speed limit, slows for bends and turns, and keeps to its
+  side of the road.
+
 ## 0.14.4 (2026-12-19) Signed In
 
 - **Heads up, not at the sky:** a dozen of the moves looked up or down the whole time they played (standing about,
