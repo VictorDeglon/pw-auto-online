@@ -92,7 +92,7 @@ async function main() {
       Object.assign(v, await ev(`__bench.measure(${+opt('frames', 180)})`));
       if (flag('profile')) { await cdp.send('Profiler.start', {}, S); await ev('__bench.step(90)'); v.self = selfTimes((await cdp.send('Profiler.stop', {}, S)).profile, 90); }
       if (flag('profile')) v.alloc = (await allocs('__bench.step(30)')).map(([k, kb]) => [k, +(kb / 30).toFixed(1)]); // KB a frame // frames of its own: profiling slows them
-      v.heapMB = await heap(); R.views[n] = v; log(n, JSON.stringify({ draws: v.draws, tris: v.tris, js: v.js, heap: v.heapMB }));
+      v.heapMB = await heap(); R.views[n] = v; log(n, JSON.stringify({ draws: v.draws, tris: v.tris, js: v.js, heap: v.heapMB })); fs.mkdirSync(OUT, { recursive: true }); fs.writeFileSync(path.join(OUT, R.label + '.json'), JSON.stringify(R, null, 1)); // (kept view by view: a run cut short still counts)
       if (flag('shots')) { const d = await ev(`__bench.shot()`); fs.mkdirSync(OUT, { recursive: true }); fs.writeFileSync(path.join(OUT, `${R.label}-${n}.jpg`), Buffer.from(d.slice(d.indexOf(',') + 1), 'base64')); log('shot', n); }
      } catch (e) { errors.push(`view ${n}: ${e.message}`); log('view failed:', n, e.message); }
     }

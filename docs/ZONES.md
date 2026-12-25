@@ -82,7 +82,10 @@ Poway first, from the school outward, then the ring around it, then the county.
 - **Plants:** sage scrub on the banks facing south, oaks in the draws, eucalyptus and pepper by the road, avocado rows.
 - **Do:** take out today's campus and build it again: every building from its public footprint and height, with real rooms,
   corridors, stairs and rails, doors that open, and collision from the same data; stadium, courts, pool, lots, lunch court.
-- **Known faults:** ground coming through the walk by the school; sagging striped roofs; a box-shaped tree.
+- **The school, done so far:** 20 buildings and 201 rooms on two floors, 280 doors, two staircases, the theatre with its sloping
+  floor and stage, the gym, library, shops, labs, pool, courts, stadium, lots and lunch court, on ground from the public
+  survey. `node tools/campus/walk.mjs` walks into every room and up every stair with the game's own collision.
+- **Still to do here:** the houses, one by one; the avocado rows; the banks along the road; signs; a look on foot at every side.
 
 ### 2. Old Poway and Midland Road
 

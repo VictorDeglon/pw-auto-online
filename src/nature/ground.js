@@ -59,6 +59,7 @@ export function setGround(ground, real) {
   const old = [ground.alb, ground.nrm];
   ground.alb = real.alb; ground.nrm = real.nrm;
   for (const u of ground.users || []) { u.gAlb.value = real.alb; u.gNrm.value = real.nrm; }
+  for (const u of ground.users2 || []) { u.cmAlb.value = real.alb; u.cmNrm.value = real.nrm; } // (the campus: src/campus/grounds.js)
   for (const t of old) if (t && t !== real.alb && t !== real.nrm) t.dispose();
 }
 
@@ -147,6 +148,7 @@ float poolHole(vec2 p, float m) { // m: extra margin (the grass also keeps off t
   for (int k = 0; k < 2; k++) {
     float id = (k == 0 ? c.r * 256.0 + c.g : c.b * 256.0 + c.a) - 1.0; if (id < 0.0) continue;
     int t = int(id) * 2; vec4 a = texelFetch(gHoleP, ivec2(t % 1024, t / 1024), 0), b = texelFetch(gHoleP, ivec2((t + 1) % 1024, (t + 1) / 1024), 0);
+    if (m > 1.0 && b.z > 0.5) continue; // (the grass: this place has a ground of its own)
     vec2 d = p - a.xy, l = vec2(d.x * b.x + d.y * b.y, -d.x * b.y + d.y * b.x);
     if (abs(l.x) < a.z + m && abs(l.y) < a.w + m) return 1.0;
   }
@@ -190,9 +192,9 @@ export function setPoolHoles(THREE, pools, cell = 16, margin = 0.3) {
   if (!pools.length) return;
   let x0 = 1e9, z0 = 1e9; for (const p of pools) { x0 = Math.min(x0, p[0] - 40); z0 = Math.min(z0, p[1] - 40); }
   const N = 1024, G = new Uint8Array(N * N * 4), P = new Float32Array(1024 * Math.ceil(pools.length * 2 / 1024) * 4);
-  pools.forEach(([x, z, w, d, a], i) => {
+  pools.forEach(([x, z, w, d, a, own], i) => { // own: a place with its own ground (the school), where grass may grow
     const c = Math.cos(a), s = Math.sin(a), hw = w / 2 + margin, hd = d / 2 + margin;
-    P.set([x, z, hw, hd, c, s, 0, 0], i * 8);
+    P.set([x, z, hw, hd, c, s, own ? 1 : 0, 0], i * 8);
     const ex = Math.abs(c) * hw + Math.abs(s) * hd + 1.8, ez = Math.abs(s) * hw + Math.abs(c) * hd + 1.8, id = i + 1; // + the deck, for the grass
     for (let gz = Math.floor((z - ez - z0) / cell); gz <= Math.floor((z + ez - z0) / cell); gz++) for (let gx = Math.floor((x - ex - x0) / cell); gx <= Math.floor((x + ex - x0) / cell); gx++) {
       if (gx < 0 || gz < 0 || gx >= N || gz >= N) continue; const o = (gz * N + gx) * 4;

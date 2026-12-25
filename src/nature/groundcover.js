@@ -112,7 +112,7 @@ export async function buildCoverMap(THREE, opts) {
   const landTex = new THREE.DataTexture(land, W, H, THREE.RGBAFormat, THREE.UnsignedByteType);
   landTex.magFilter = THREE.LinearFilter; landTex.minFilter = THREE.LinearFilter; landTex.flipY = false; landTex.needsUpdate = true;
   const at = (x, z) => { const i = Math.floor((x - x0) / mpp), j = Math.floor((z - z0) / mpp); if (i < 0 || j < 0 || i >= W || j >= H) return null; return out.subarray((j * W + i) * 4, (j * W + i) * 4 + 4); };
-  return { tex, landTex, x0, z0, sx: W * mpp, sz: H * mpp, at };
+  return { tex, landTex, x0, z0, sx: W * mpp, sz: H * mpp, mpp, at };
 }
 
 // ---------------------------------------------------------------- geometry: one grass tuft, one brush clump
@@ -395,7 +395,7 @@ function patch(mat, U, kind) {
           if (card.a * (1.0 + mip * 0.3) < 0.5) discard;
         }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
-        diffuseColor.rgb *= ${kind === 3 ? 'vGC * card.rgb;' : `vGC * (uCardLum > 0.0 ? vec3(dot(card.rgb, vec3(0.299, 0.587, 0.114)) / uCardLum) : card.rgb * 2.0) * mix(${kind === 0 ? '0.86, 1.08' : kind > 0.5 && kind < 1.5 ? '0.6, 1.1' : '0.55, 1.12'}, smoothstep(0.0, 0.8, vLeaf.y));`} // the scan's light and shade, darker at the root (a mown lawn hardly: its roots are in the thatch)`);
+        diffuseColor.rgb *= ${kind === 3 ? 'vGC * card.rgb;' : `vGC * (uCardLum > 0.0 ? vec3(${kind === 0 ? 'mix(1.0, min(1.5, dot(card.rgb, vec3(0.299, 0.587, 0.114)) / uCardLum), 0.38)' /* (mown turf is even: at the scan's full contrast each tuft was a dark star seen from above) */ : 'dot(card.rgb, vec3(0.299, 0.587, 0.114)) / uCardLum'}) : card.rgb * 2.0) * mix(${kind === 0 ? '0.86, 1.08' : kind > 0.5 && kind < 1.5 ? '0.6, 1.1' : '0.55, 1.12'}, smoothstep(0.0, 0.8, vLeaf.y));`} // the scan's light and shade, darker at the root (a mown lawn hardly: its roots are in the thatch)`);
   };
   mat.customProgramCacheKey = () => 'groundcover6' + kind;
 }

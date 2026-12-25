@@ -124,8 +124,9 @@ horizon line, not in leather, wood, badges or emoji.
   sea. It underlines the wordmark, tops a dialog and is the loading bar; nowhere else. Nothing else decorates: no coloured side bars, no glows, no gradients on text.
 - **Panels are slabs, flush with the screen:** the menu is one full-height plate down the left edge, the nav rail and
   the open screen side by side in it, split by a groove (a dark line with a faint light line beside it). The pause
-  card is the same slab; the garage and the car dealer are slabs down the right edge, the car in the space left of them.
-  Dialogs, the gun shop and fast travel are plates over a scrim, 12 px corners, their lists one well each.
+  card is the same slab; the garage, the gun shop and the car dealer are slabs down the right edge, what's for sale in the space left of
+  them.
+  Dialogs and fast travel are plates over a scrim, 12 px corners, their lists one well each.
   **Buttons** are keys with 8 px corners: the primary action a solid ember key with night text, the rest dusk keys;
   menu entries are rows in a well; a row of actions (the pause card's) is a well holding its keys. **Tabs:** a
   segmented control, a well track with the chosen segment a key. **Inputs, toggle tracks and slider tracks** are
@@ -338,6 +339,33 @@ horizon line, not in leather, wood, badges or emoji.
 - Canvas is sun-faded and deep (forest, oxblood, navy, sand, rust, charcoal, plum, khaki); canopies are painted metal
   (bronze, charcoal, white, brown). Awnings and canopies are only drawn near (with the sidewalks).
 
+## Gun shops (`src/gunshop.js`)
+
+- A building you walk into, never a dealer on the sidewalk. Four kinds, so no two near each other match: an adobe trading post
+  (battered walls, log beams, a timber porch), a steel outfitters (ribbed walls over a concrete foot, a heavy timber entry), a
+  brick pawn shop (big barred panes, a green and cream awning, a sign that sticks out), a western false front over a boardwalk.
+- Inside: a glass counter with handguns on felt, a wall of long guns on pegs, shelves of ammunition, a gunsmith's bench, safes,
+  coats, targets. The guns are the game's own models; no real maker's name or mark. The names over the doors are made up.
+- The gun you're looking at turns on the bench in the middle of the floor, sharp against a soft room, as a car does in the garage.
+
+## Poway High (`src/campus/`)
+
+- Built from public footprints, survey heights and aerial photos, not from a bought model. Every building is hollow: you
+  can walk into every room, and what stops you is what you see.
+- **School colors:** green (`#2a6148`; signs `#1f4636`) and gray (`#c9cfcc`), with warm off-white and tan stucco for the walls
+  and a darker band along the foot. No other bright paint outside except the courts and the track.
+- **Outside:** low, flat-roofed classroom buildings with a painted band under the parapet, steel-framed windows in strips,
+  green doors, covered walks on thin steel posts along the doors, downspouts, caged lamps by each door, rooftop units where
+  the survey shows them. Each building has its letter and name in school lettering, each room its number by the door.
+- **Ground:** pale scored concrete with a wide joint every few metres, newer pours a shade lighter; bark and low, dry-climate
+  planting in the beds (sage, ice plant, gazania, bottlebrush); lawns only where the photos show lawn. The track is a dusty
+  brick red, never orange; the field is striped in two close greens.
+- **Inside:** light walls with a dark rubber base, speckled tile or carpet, a hung ceiling with panel lights. Furniture says what
+  the room is for: a board and rows, pods or a horseshoe of desks; lab benches and hoods; saws and lifts; music risers.
+  Posters, boards and banners are our own drawings: no real sponsors, students or staff named, no real class schedules.
+- **Stairs** have a rail on every open side and are closed in underneath; you never see or walk into the back of a flight.
+- Doors open by themselves for whoever walks up. A building's glass clears, and its inside is built, as you come near.
+
 ## Water (`src/world/water.js`)
 
 - **Pools:** clear as glass: a white plaster shell, a 15 cm band of blue mosaic tile at the waterline, a shallow end
@@ -402,7 +430,7 @@ horizon line, not in leather, wood, badges or emoji.
   scrub, never an even lawn of identical tufts. Plants part round you and your car only a little: a gentle lean
   within a metre or so, never a flattened circle. The grass runs on past the near ring in
   coarser rings of wider tufts (lawn to ~75 m, wild grass to ~300 m on High), so it never ends in a circle round you.
-  Grass grows only where plants may: never on roads, tracks, courts, lots or campuses. Lawns are scanned Bermuda grass
+  Grass grows only where plants may: never on roads, tracks, courts or lots. Lawns are scanned Bermuda grass
   tufts; the wild grass mixes two scanned clumps with scanned dry stalks and brome rising out of it (golden seed heads).
   Gazania (yellow and orange daisies) in beds round some foundation shrubs and among the ice plant on lot and freeway
   banks. Grass and the ground's pebbles, stones and dead

@@ -45,10 +45,10 @@ button,a,label,input[type=checkbox],input[type=range],select,.srv,.wseg,[data-i]
 .mark.small .mark-script{font-size:52px} .mark.small .mark-sub{font-size:11px;letter-spacing:.36em}
 
 /* ---------------------------------------------------------------- panels: smoked glass; segments sit inside (STYLE.md: quiet and segmented) */
-.screen,#pause>div,#travel .tv,#cheatsheet .cs,.modal-card,#garage .gpanel,#dealer>div,#shop .shop-card,.panelw{
+.screen,#pause>div,#travel .tv,#cheatsheet .cs,.modal-card,#garage .gpanel,#dealer>div,#shop .gpanel,.panelw{
   position:relative;background:var(--glass)!important;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
   border:1px solid var(--hair)!important;border-radius:12px;box-shadow:var(--lift)!important}
-.screen::before,#pause>div::before,#travel .tv::before,#cheatsheet .cs::before,.modal-card::before,#garage .gpanel::before,#dealer>div::before,#shop .shop-card::before,.panelw::before{
+.screen::before,#pause>div::before,#travel .tv::before,#cheatsheet .cs::before,.modal-card::before,#garage .gpanel::before,#dealer>div::before,#shop .gpanel::before,.panelw::before{
   content:"";position:absolute;top:-1px;left:28px;right:28px;height:1px;background:var(--horizon);pointer-events:none}
 .screen header h2,.modal-card h2,#pause h2,#travel h2,#cheatsheet h3,#travel h3{font:600 26px/1.1 var(--ui)!important;letter-spacing:.005em!important;text-transform:none!important;color:var(--bone)!important;text-shadow:none}
 .screen header p{font:500 15px/1.4 var(--ui)!important;max-width:62ch}
@@ -239,11 +239,11 @@ input:focus,select:focus,textarea:focus{border-color:var(--ember)!important;outl
 .modal-card .err.hint{color:var(--dust)} /* the name box saying a name is yours or free: secondary text, not an error */
 
 /* ---------------------------------------------------------------- the garage: a glass side panel over the showroom */
-#garage{position:fixed;inset:0;z-index:40;display:flex;align-items:stretch;justify-content:flex-end;cursor:grab;color:var(--bone);
+#garage,#shop{position:fixed;inset:0;z-index:40;display:flex;align-items:stretch;justify-content:flex-end;cursor:grab;color:var(--bone);
   font:500 15px/1.35 var(--ui);background:linear-gradient(90deg,transparent 50%,rgb(var(--night-rgb) / .55))}
-#garage .gpanel{width:min(460px,94vw);height:100%;box-sizing:border-box;overflow:auto;cursor:default;padding:24px 24px 28px;
+#garage .gpanel,#shop .gpanel{width:min(460px,94vw);height:100%;box-sizing:border-box;overflow:auto;cursor:default;padding:24px 24px 28px;
   border-radius:0!important;border-width:0 0 0 1px!important}
-#garage .gpanel::before{left:0!important;right:0!important}
+#garage .gpanel::before,#shop .gpanel::before{left:0!important;right:0!important}
 .g-head{display:flex;justify-content:space-between;align-items:baseline;gap:16px}
 .g-head h2{margin:0;font:600 30px/1.05 var(--ui);color:var(--bone)}
 .g-money{font:400 22px/1 var(--display);font-variant-numeric:tabular-nums;color:var(--bone)}
@@ -272,6 +272,10 @@ input:focus,select:focus,textarea:focus{border-color:var(--ember)!important;outl
 .g-pips i.on{background:var(--ember);box-shadow:none}
 .g-note{margin:4px 0 8px;font:500 13px/1.35 var(--ui);color:var(--dust)}
 .g-mine{padding:10px 0;border-top:1px solid var(--hair)}
+.s-guns{display:grid;grid-template-columns:repeat(auto-fill,minmax(122px,1fr));margin:16px 0 4px}
+.s-gun{display:grid;grid-template-columns:1fr auto;gap:2px 6px;align-items:baseline;padding:8px 10px 9px;text-align:left;background:none;border:0;border-radius:8px;color:var(--bone);cursor:pointer;transition:background var(--t-hover) var(--ease)}
+.s-gun svg{grid-column:1/-1;width:100%;height:30px;opacity:.85} .s-gun b{font:600 14px/1.1 var(--ui)} .s-gun small{font:500 12px/1 var(--ui);color:var(--dust);font-variant-numeric:tabular-nums}
+.s-gun:hover{background:rgb(var(--bone-rgb) / .06)} .s-gun.on{background:var(--wash);box-shadow:inset 0 -2px 0 var(--ember)} .s-gun.on b{color:var(--flare)}
 .g-help{margin-top:18px} .g-close{margin-top:6px}
 
 /* ---------------------------------------------------------------- the gang card (Career) */
@@ -477,7 +481,7 @@ body.pad :focus{outline:2px solid var(--flare)!important;outline-offset:3px!impo
   --hud-well:rgb(var(--night-rgb) / .66);
 }
 /* plates: every panel is the same plum glass; none lifts off with a drop shadow */
-.screen,#pause>div,#travel .tv,#cheatsheet .cs,.modal-card,#garage .gpanel,#dealer>div,#shop .shop-card,.panelw{
+.screen,#pause>div,#travel .tv,#cheatsheet .cs,.modal-card,#garage .gpanel,#dealer>div,#shop .gpanel,.panelw{
   background:var(--plate)!important;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border:0!important;
   box-shadow:inset 0 1px 0 rgb(var(--bone-rgb) / .07),0 0 0 1px rgb(var(--night-rgb) / .55)!important}
 
@@ -581,12 +585,12 @@ input[type=range]::-webkit-slider-thumb{box-shadow:0 1px 2px rgb(var(--night-rgb
 
 /* ================================================================ the rest set in: fast travel, the shop, the dealer, the garage, credits */
 /* lists are one well; rows share their edges; the chosen row is a key; a focus ring sits inside the well so its clip can't cut it */
-.tv-list,#shop .shop-list,#dealer .dl-list,.shop-ups,.g-mods,.g-mines,.credits ul{background:var(--well)!important;box-shadow:var(--well-in)!important;border-radius:10px!important;
+.tv-list,.s-guns,#dealer .dl-list,.g-mods,.g-mines,.credits ul{background:var(--well)!important;box-shadow:var(--well-in)!important;border-radius:10px!important;
   border:0!important;margin:0!important;padding:0!important;overflow:auto;list-style:none}
-.tv-list>*+*,#shop .shop-list>*+*,#dealer .dl-list>*+*,.shop-ups>*+*,.g-mods>*+*,.g-mines>*+*,.credits li+li{border-top:1px solid var(--rule)!important}
-.tv-list :focus-visible,#shop .shop-list :focus-visible,#dealer .dl-list :focus-visible,.shop-ups :focus-visible,.g-mods :focus-visible,.g-mines :focus-visible,.g-opts :focus-visible,
+.tv-list>*+*,#dealer .dl-list>*+*,.g-mods>*+*,.g-mines>*+*,.credits li+li{border-top:1px solid var(--rule)!important}
+.tv-list :focus-visible,.s-guns :focus-visible,#dealer .dl-list :focus-visible,.g-mods :focus-visible,.g-mines :focus-visible,.g-opts :focus-visible,
 .seglist :focus-visible,.mgroup :focus-visible,.presets :focus-visible,.servers :focus-visible,.charitems :focus-visible,.tabs :focus-visible,.seg :focus-visible,.chips :focus-visible,
-body.pad .tv-list :focus,body.pad #shop .shop-list :focus,body.pad #dealer .dl-list :focus,body.pad .g-mods :focus,body.pad .g-opts :focus,body.pad .seglist :focus,body.pad .mgroup :focus{outline-offset:-2px!important}
+body.pad .tv-list :focus,body.pad .s-guns :focus,body.pad #dealer .dl-list :focus,body.pad .g-mods :focus,body.pad .g-opts :focus,body.pad .seglist :focus,body.pad .mgroup :focus{outline-offset:-2px!important}
 /* a key's shortcut sits beside its label, never under it */
 .mbtn:has(kbd){display:inline-flex!important;flex-direction:row!important;align-items:center;gap:8px}
 
@@ -604,21 +608,8 @@ body.pad .tv-list :focus,body.pad #shop .shop-list :focus,body.pad #dealer .dl-l
 #travel button.tvx:hover{background:color-mix(in srgb,var(--dusk),var(--bone) 7%)!important}
 
 /* the gun shop: one plate, the list and the detail side by side, split by a groove */
-#shop .shop-card{width:min(940px,94vw);overflow:hidden}
-#shop .shop-card header{border-bottom:0!important;box-shadow:inset 0 -1px 0 rgb(var(--night-rgb) / .7),0 1px 0 rgb(var(--bone-rgb) / .05)}
-#shop .shop-body{gap:0}
-#shop .shop-list{margin:14px!important;align-self:start;max-height:calc(100% - 28px)}
-#shop .shop-list button{border-radius:0!important;min-height:44px;font:600 16px/1.2 var(--ui)!important;text-transform:none!important}
-#shop .shop-list button:hover{background:rgb(var(--bone-rgb) / .04)!important}
-#shop .shop-list button.on{background:var(--key)!important;box-shadow:var(--key-out)!important;position:relative;z-index:1}
-#shop .shop-detail{box-shadow:var(--groove);gap:18px}
-#shop .shop-detail h3{font:600 26px/1.1 var(--ui)!important}
-#shop .shop-detail p{font-size:15px!important}
-.shop-stats i,#dealer .dl-bar i,.g-stat i{height:4px!important;border-radius:2px;background:rgb(var(--bone-rgb) / .12)!important;box-shadow:inset 0 1px 2px rgb(var(--night-rgb) / .8)}
-.shop-stats i b,#dealer .dl-bar i b,.g-stat i b{background:var(--ember)!important;border-radius:2px}
-#shop .shop-up{padding:12px 14px!important;border-top:0!important;gap:8px 14px}
-#shop .shop-up b{font-size:17px!important}
-#shop .shop-up .pips{margin-top:7px}
+#dealer .dl-bar i,.g-stat i{height:4px!important;border-radius:2px;background:rgb(var(--bone-rgb) / .12)!important;box-shadow:inset 0 1px 2px rgb(var(--night-rgb) / .8)}
+#dealer .dl-bar i b,.g-stat i b{background:var(--ember)!important;border-radius:2px}
 
 /* the dealer: a slab down the right edge like the garage; the cars one well; the chosen car a key */
 #dealer .dl{margin:0!important;height:100%!important;width:min(460px,100vw)!important;border-radius:0!important;padding:24px 22px 20px!important;gap:12px;
@@ -637,8 +628,8 @@ body.pad .tv-list :focus,body.pad #shop .shop-list :focus,body.pad #dealer .dl-l
 #dealer .dl-close{margin-top:0!important}
 
 /* the garage: options sit in wells as keys; the upgrades and your cars are rows in one well each */
-#garage .gpanel{box-shadow:inset 1px 0 0 rgb(var(--night-rgb) / .6),inset 2px 0 0 rgb(var(--bone-rgb) / .04)!important}
-#garage .gpanel::before{display:none}
+#garage .gpanel,#shop .gpanel{box-shadow:inset 1px 0 0 rgb(var(--night-rgb) / .6),inset 2px 0 0 rgb(var(--bone-rgb) / .04)!important}
+#garage .gpanel::before,#shop .gpanel::before{display:none}
 .g-opt{border:0!important;border-radius:8px!important;background:var(--key)!important;box-shadow:var(--key-out)!important;min-height:36px;padding:8px 13px!important;
   transition:background-color var(--t-hover) var(--ease),box-shadow var(--t-press) var(--ease)!important}
 .g-opt:hover:not([disabled]){background:color-mix(in srgb,var(--dusk),var(--bone) 7%)!important}
@@ -656,7 +647,7 @@ body.pad .tv-list :focus,body.pad #shop .shop-list :focus,body.pad #dealer .dl-l
 .g-mines .g-mine>*{margin:0!important} .g-mines .g-mine>div{flex:1 1 50%;min-width:0}
 .g-mines .g-mine>p.g-note{order:3;flex-basis:100%} .g-mines .g-mine>p.g-note:empty{display:none}
 .g-row{margin:18px 0 8px!important}
-#garage .g-close{margin-top:18px!important}
+#garage .g-close,#shop .g-close{margin-top:18px!important}
 
 /* credits: no box of its own scrolling inside the screen (the screen scrolls); sources and makers as rows in wells */
 .credits{max-height:none!important;overflow:visible!important}
@@ -667,8 +658,7 @@ body.pad .tv-list :focus,body.pad #shop .shop-list :focus,body.pad #dealer .dl-l
 .credits .fine{margin:0 0 8px 2px!important;font:500 13px/1.45 var(--ui)!important;max-width:64ch}
 .credits .creditfind{margin:18px 0 0!important;border-radius:8px!important;min-height:42px;padding:10px 14px!important;box-sizing:border-box}
 @media (prefers-reduced-motion:reduce){#travel .tv{animation:none!important}}
-@media (max-width:700px){#shop .shop-list{margin:10px!important;max-height:34vh} #shop .shop-detail{box-shadow:inset 0 1px 0 rgb(var(--night-rgb) / .7),inset 0 2px 0 rgb(var(--bone-rgb) / .05)}}
-.shop-ups,.g-mods,.g-mines,.credits ul{overflow:hidden!important;flex:none} /* a well inside a scrolling column never shrinks into a scroller of its own */
+.s-guns,.g-mods,.g-mines,.credits ul{overflow:hidden!important;flex:none} /* a well inside a scrolling column never shrinks into a scroller of its own */
 @media (max-width:640px){
   #travel .tv-list button{display:grid!important;grid-template-columns:auto 1fr;column-gap:12px;row-gap:3px}
   #travel .tv-list button kbd{grid-row:1 / span 2;align-self:center}

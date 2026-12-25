@@ -630,7 +630,9 @@ import { createSfPlacer } from './src/world/sfplace.js'; // ...and where the str
 import * as BGU from 'three/addons/utils/BufferGeometryUtils.js';
 import { createStreams } from './src/world/streams.js';
 import { buildBridges } from './src/world/bridges.js';
-import * as PHS from './src/phs.js'; // PHS: Poway High School campus (assets/phs/phs.glb + data/phs.js)
+import * as PHS from './src/campus/index.js'; // PHS: Poway High School (plans, buildings, rooms, grounds)
+import { createSetKit } from './src/world/setkit.js';
+import { createGunShops, SHOP as GSITE } from './src/gunshop.js';
 import { loadGround, groundPatch, groundStandIn, setGround, GROUND_RELIEF, setBiomes, BIO_U } from './src/nature/ground.js';
 import { createTreeFilter } from './src/world/treeFilter.js';
 import { RoadSurface } from './src/world/roadsurface.js';
@@ -1049,8 +1051,8 @@ function deckHere(x, z) { // src/world/roadsurface.js deckAt: the deck's height 
   if (HINT_Y !== HINT_Y && !HINT_FX && !HINT_FZ) return null;
   const q = ROADS.deckAt(x, z, terrainAt, undefined, HINT_Y, HINT_FX, HINT_FZ); return q ? q.h + ROAD_TOP : null; // (decks over decks: the one they're up at)
 }
-function heightAt(x, z) { // ... and on the Poway High campus, its own draped ground where that stands higher (src/phs.js)
-  const h = heightAt0(x, z), p = PHS.groundAt(x, z); return p !== null && p > h ? p : h;
+function heightAt(x, z) { // ... and on the Poway High campus, its own ground (src/campus/index.js: the terrain is cut out there)
+  const p = PHS.groundAt(x, z); return p !== null ? p : heightAt0(x, z);
 }
 function heightAt0(x, z) {
   if (x > ARENA_X0) return arenaGround(x, z); // the crew-garage worlds, far east of town (src/games)
@@ -1624,6 +1626,7 @@ function collideCircle(pos, r, withTrees = true, y) { // y: the bottom of whatev
     const bHit = BUILDER.collide(pos, r, y);
     if (bHit) hit = bHit;
   }
+  const cHit = PHS.collide(pos, r, y); if (cHit) hit = cHit; // the school's furniture
   return hit;
 }
 // first building hit along a ray (parameter t in units of the direction vector), or Infinity
@@ -3867,11 +3870,11 @@ async function plantNature() {
       if (rf() < 0.75) { const a = 2.4 + rf() * 1.8, b = (rf() - 0.5) * 2; put(rf() < 0.7 ? 'chapbig' : 'scruboak', x + nx * a + tx * b, z + nz * a + tz * b, 1.6 + rf() * 1.4, [0.85, 0.92, 0.75]); } // larger shrubs behind
       if (rf() < 0.18) { const a = 3.8 + rf() * 1.5; put('bottlebrush', x + nx * a, z + nz * a, 2.2 + rf() * 1.2, [0.95, 1, 0.9]); }
     }
-    // the trees the campus model drew as stacked boxes: grown trees in their places, a school's planting (shade oaks,
-    // jacarandas, peppers and the odd eucalyptus), each as tall as the model's
-    for (const [x, z, h, r] of (PHS.treeSpots ? PHS.treeSpots() : [])) { const sp = pickW(rf, [['oak', 5], ['jacaranda', 3], ['pepper', 2], ['olive', 2], ['eucalyptus', 1]]), L = lib.get(sp); if (!L) continue;
-      const vi = Math.floor(rf() * L.variants.length), GV = L.variants[vi], sc = Math.max(1.15 * h, 5) * (0.9 + rf() * 0.25) / Math.max(0.5, GV.height), t0 = TINT[sp] || [1, 1, 1];
-      if (V.add(sp, x, rootY(groundAt, x, z, sp, sc, GV) - 0.05, z, rf() * TAU, sc, vi, t0)) nf++; }
+    // the campus's own planting (src/campus/grounds.js says what stands where): shade trees, and low shrubs in the beds
+    for (const [x, z, h, , kind] of (PHS.treeSpots ? PHS.treeSpots() : [])) { const L = lib.get(kind); if (!L) { (NATURE.noKind ||= new Set()).add(kind); continue; }
+      const vi = Math.floor(rf() * L.variants.length), GV = L.variants[vi], sc = h * (0.9 + rf() * 0.2) / Math.max(0.2, GV.height), t0 = TINT[kind] || [1, 1, 1];
+      if (V.add(kind, x, (h > 3 ? rootY(heightAt, x, z, kind, sc, GV) : heightAt(x, z)) - 0.05, z, rf() * TAU, sc, vi, t0)) nf++;
+      if (h > 3) { const ti = treeC.length / 2; treeC.push(x, z); gridAdd(x, z, x, z, 't', ti); } }
     if (nf) { NATURE.frontage = nf; await show(); }
   }
   { // granite stones along the trails: cobbles kicked to the edges, the odd one in the path
@@ -3918,6 +3921,7 @@ async function plantNature() {
               if (offLimits(x, z, 1) || inParkingLot(x, z) || (PADS && PADS.at(x, z) !== null) || collideCircle(bp, 0.8, false)) continue;
               const lib = NATURE.lib.species.get('iceplant'), IV = lib.variants[0], s3 = (1.6 + rr2() * 1.4) / Math.max(0.2, IV.width); if (V.add('iceplant', x, groundAt(x, z) - 0.05, z, rr2() * TAU, s3, 0, [0.9 + rr2() * 0.15, 0.95, 0.85])) ni++; if (rg3() < 0.3) gazania(rg3, x, z, 3 + Math.floor(rg3() * 4), 1.6); } } }
         NATURE.iceplant = ni; NATURE.gazania = nGz; await show(); }
+      { const C = NATURE.cover, bb = PHS.state.bb; let n = 0; if (bb) for (let x = bb[0]; x < bb[2]; x += 4) for (let z = bb[1]; z < bb[3]; z += 4) { const q = C.at(x, z), X = C.x0 + (Math.floor((x - C.x0) / C.mpp) + 0.5) * C.mpp, Z = C.z0 + (Math.floor((z - C.z0) / C.mpp) + 0.5) * C.mpp; if (q && PHS.lawnAt(X, Z)) { q[0] = 255; n++; } } if (n) C.tex.needsUpdate = true; } // the school's own lawns
     } catch (e) { console.error('[nature] cover map', e); }
   }
   if (NATURE.cover) {
@@ -3926,7 +3930,7 @@ async function plantNature() {
     const gravelCard = await groundCard(THREE, gltfLoader, renderer).catch(() => null); // gravel, stones and twigs for the bare ground (phplants.js)
     const cards = await loadCards(THREE, undefined, { tall: tallCard, lawn: lawnCard, gravel: gravelCard }).catch(e => { console.warn('[nature] scanned grass cards', e); return null; });
     const before = new Set(scene.children);
-    NATURE.gc = new GroundCover(THREE, scene, NATURE.cover, groundAt, NATURE.U, { quality: GRASS_Q, cards });
+    NATURE.gc = new GroundCover(THREE, scene, NATURE.cover, (x, z) => PHS.groundAt(x, z) ?? groundAt(x, z), NATURE.U, { quality: GRASS_Q, cards });
     const gcNew = sceneSince(before); for (const m of gcNew) m.visible = false; await showCompiled(gcNew.map(m => (m.visible = true, m)));
     const C = NATURE.cover; setGroundLand(TX.ground, C.landTex, [C.x0, C.z0, C.sx, C.sz]); // lawns and dry gardens in the ground itself
     // wildlife round you (src/nature/fauna.js): hawks, ravens, rabbits, ground squirrels and their burrows, coyotes at night
@@ -4181,6 +4185,7 @@ function inParkingLot(x, z) {
   const c = LOT_BINS.get(Math.floor(x / 64) * 100003 + Math.floor(z / 64)); return !!c && c.some(q => pip(x, z, q));
 }
 function* paveRoadSteps(t, w, p, rd) {
+  if (t === 6) { const out = PHS.outside(p); if (out) { for (const q of out) yield* paveRoadSteps(t, w, q, rd); return; } } // a service road onto the campus: its own ground draws the rest
   const n = p.length / 2;
   // a dead end with a cul-de-sac (src/world/roadends.js): the curb, walk and markings stop where they meet the bulb
   const ends = rd && rd.ends, cut = (e, o) => e && e.kind === 'bulb' ? Math.max(0, Math.sqrt(Math.max(0, e.R * e.R - o * o)) - e.R * 0.55) : 0;
@@ -4414,7 +4419,7 @@ async function buildWorld() {
     console.info('[shops]', SHOP_PLAN.bays.length, 'storefronts in', SHOP_PLAN.centres.length, 'centres,', SHOP_PLAN.bays.filter(b => !b.fill).length, 'of them mapped stores,', Math.round(performance.now() - t0), 'ms'); }
   { const t0 = performance.now(); finishPads(); console.info('[pads]', PADS ? PADS.n : 0, 'terraces on graded lots: planned in', Math.round(PAD_MS), 'ms, added to the terrain in', Math.round(performance.now() - t0), 'ms'); POOL_GRID = null; }
   progress('Digging ' + (D.pools || []).length.toLocaleString() + ' pools…'); await tick();
-  { const PL = (D.pools || []).filter(p => !PHS.phsSkip(p[0], p[1])); for (const p of PL) addPool(p); setPoolHoles(THREE, PL); } // PHS has its own; the ground is cut out where each pool is
+  { const PL = (D.pools || []).filter(p => !PHS.phsSkip(p[0], p[1])); for (const p of PL) addPool(p); setPoolHoles(THREE, [...PL, ...PHS.holes()]); } // PHS has its own ground and pool; the ground is cut out where each pool is
   progress('Posting street signs…'); await tick();
   buildSignAtlas(); await buildEdgeWalls(); buildSigns(); buildMailboxes(); buildKitMeshes();
   // ---- parking lots: stalls painted in every mapped lot (src/world/parking.js)
@@ -5091,7 +5096,7 @@ function initAudio() {
   try { S2 = createSfx2(AC, master); } catch (e) { console.warn('sfx2', e); }
 }
 { // menu sounds: a tick on hover, a click on press
-  const SEL = '.mbtn, #travel button, .shop-list button, .preset, .chips button, .seg button, #mnav button'; let over = null;
+  const SEL = '.mbtn, #travel button, .s-gun, .preset, .chips button, .seg button, #mnav button'; let over = null;
   document.addEventListener('pointerover', e => { const b = e.target.closest && e.target.closest(SEL); if (b !== over) { over = b; if (b && S2 && !b.disabled) S2.ui('tick'); } });
   document.addEventListener('click', e => { const b = e.target.closest && e.target.closest(SEL); if (b && S2) S2.ui(b.disabled ? 'back' : 'click'); }, true);
 }
@@ -6865,7 +6870,7 @@ function pickSpawn() {
   SHERIFF = sheriff ? sidewalkNear(sheriff.x, sheriff.z) : spawnPt;
 }
 
-// ---- Poway High's flagpoles, just inside the front gates (the model's own stood out in Titan Way: src/phs.js): the
+// ---- Poway High's flagpoles, just inside the front gates (src/campus): the
 // Stars and Stripes on the taller pole, the California bear flag beside it, both stirring in the wind. The cloth moves
 // only when you're near enough to see it (a few hundred vertices).
 let FLAGS = null;
@@ -7771,17 +7776,18 @@ function avengerAI(v, dt) {
   steerTo(v, tx, tz, dt, { maxSpeed: v.spec.vmax });
 }
 
-// ============================================================ weapon dealers (src/ui/shop.js)
-// Four of them around town; each one runs the shop: guns, ammo and upgrades that stay with you.
-let DEALER = null; const DEALERS = [];
-const DEALER_SPOTS = [
-  ['Kirkham Kit', 32.934851, -117.039283], ['Poway Road Pawn', 32.9626, -117.0355], ['Twin Peaks Trading', 32.98334, -117.061123], ['Parkway Surplus', 32.939374, -117.050813],
+// ============================================================ gun shops (src/gunshop.js; the menu: src/ui/shop.js)
+// Buildings you walk into, each its own kind; the dealer stands behind the counter: guns, ammo, upgrades and fittings that stay with you.
+let DEALER = null, GSHOPS = null, SETKIT = null; const DEALERS = [];
+const DEALER_SPOTS = [ // name, where, kind of building
+  ['Kirkham Kit', 32.934851, -117.039283, 'metal'], ['Poway Road Pawn', 32.9626, -117.0355, 'brick'], ['Twin Peaks Trading', 32.98334, -117.061123, 'adobe'], ['Parkway Surplus', 32.939374, -117.050813, 'west'],
   // out in the wider county (src/world/outer.js): they open up when that part of the world streams in
-  ['Bayside Arms', 32.7118, -117.1596], ['Sunset Surplus', 32.7470, -117.2490], ['Mesa Armory', 32.9150, -117.1430], ['Grand Ave Outfitters', 33.1230, -117.0830],
-  ['Pier Trading Post', 33.1960, -117.3790], ['Valley Pawn', 32.7950, -116.9600], ['Southbay Supply', 32.6400, -117.0840], ['Backcountry Feed & Arms', 33.0410, -116.8700],
+  ['Bayside Arms', 32.7118, -117.1596, 'brick'], ['Sunset Surplus', 32.7470, -117.2490, 'adobe'], ['Mesa Armory', 32.9150, -117.1430, 'metal'], ['Grand Ave Outfitters', 33.1230, -117.0830, 'brick'],
+  ['Pier Trading Post', 33.1960, -117.3790, 'west'], ['Valley Pawn', 32.7950, -116.9600, 'brick'], ['Southbay Supply', 32.6400, -117.0840, 'metal'], ['Backcountry Feed & Arms', 33.0410, -116.8700, 'west'],
 ];
 const dealersWaiting = []; // outer spots not built yet: [index, name, x, z]
 function setupDealer() {
+  if (!SETKIT) return; GSHOPS = createGunShops({ THREE, scene, K: SETKIT, heightAt, addPoly, gunModel, clear: clearPlants });
   for (const [di, [name, lat, lon]] of DEALER_SPOTS.entries()) {
     const kp = ll(lat, lon); if (!kp) continue;
     if (kp.x < B.minx || kp.x > B.maxx || kp.z < B.minz || kp.z > B.maxz) { if (OUTER.ready) dealersWaiting.push([di, name, kp.x, kp.z]); continue; }
@@ -7790,18 +7796,13 @@ function setupDealer() {
 }
 function addDealer(di, name, kp) {
   {
-    const base = sidewalkNear(kp.x, kp.z); if (!base) return;
-    const ne = base.ne, tx = ne ? ne.tx : 1, tz = ne ? ne.tz : 0;
-    const q = { x: base.x + tx * 22 + tz * 4, z: base.z + tz * 22 - tx * 4 }; collideCircle(q, 0.5);
-    const rig = buildRig({ skin: '#8d5a3b', shirt: '#1d1d1d', pants: '#2b2b2b', hair: '#111111' });
-    rig.g.position.set(q.x, heightAt(q.x, q.z), q.z); rig.g.rotation.y = Math.atan2(-tz, tx); scene.add(rig.g);
-    const crate = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.7, 0.8), new THREE.MeshStandardMaterial({ color: 0x4b5a3a, roughness: 0.8 }));
-    crate.position.set(q.x + tz * 1.2, heightAt(q.x, q.z) + 0.35, q.z - tx * 1.2); crate.castShadow = true; scene.add(crate);
-    const lid = crate.clone(); lid.scale.set(1, 0.12, 1); lid.position.y += 0.42; lid.rotation.z = 0.5; scene.add(lid);
-    const D = { x: q.x, z: q.z, rig, name }; DEALERS.push(D); if (!DEALER) DEALER = D;
+    const site = garageSite(kp.x, kp.z, e => e.t >= 2 && e.t <= 5, [0, 60, 120, 190, 270], GSITE.W + 0.4, GSITE.D, GSITE.PORCH + GSITE.RAMP + 2.6); if (!site) { console.warn('[gun shops] nowhere for', name); return; }
+    const S = GSHOPS.build(site, { name, style: DEALER_SPOTS[di][3], seed: di + 1 }), rig = buildRig({ skin: '#8d5a3b', shirt: '#1d1d1d', pants: '#2b2b2b', hair: '#111111' });
+    rig.g.position.set(S.dealer.x, S.dealer.y, S.dealer.z); rig.g.rotation.y = S.dealer.rot; scene.add(rig.g);
+    const D = { x: S.x, z: S.z, rig, name, shop: S }; DEALERS.push(D); if (!DEALER) DEALER = D;
     const own = DEALER_SKINS[di % DEALER_SKINS.length]; // each dealer wears their own skin (src/reserved.js), nobody else does
     if (HUMANS.manifest) ensureAvatar(own).then(ok => { if (!ok) return; const nr = buildRig({ kind: 'civ', avatar: own }); if (!nr.human) return; nr.g.position.copy(D.rig.g.position); nr.g.rotation.copy(D.rig.g.rotation); scene.remove(D.rig.g); freeHuman(D.rig); D.rig = nr; scene.add(nr.g); });
-    addInteract({ x: q.x, z: q.z, r: 3.4, label: () => `<b>${name}</b>: guns, ammo, upgrades`, when: () => !player.inCar, onUse: () => openShop(D) });
+    addInteract({ x: S.x, z: S.z, r: 2.6, label: () => `<b>${name}</b>: guns, ammo, upgrades`, when: () => !player.inCar, onUse: () => openShop(D) });
   }
 }
 // ---- car lots and the marina (src/dealers.js): talk to the salesperson, preview on the turntable, buy
@@ -7852,9 +7853,26 @@ let shopOpen = false;
 function openShop(D) {
   if (shopOpen) return; shopOpen = true; travelOpen = true; keys.clear(); mouseDown = rightDown = false;
   if (document.pointerLockElement) document.exitPointerLock();
-  SHOP.openShop(D); sfx.cash();
+  GUNSTAGE.D = D; GUNSTAGE.dist = 1; showHud(false); SHOP.openShop(D, player.weapon ? WEAPONS[player.weapon].id : ''); sfx.cash();
 }
-function closeShop() { if (!shopOpen) return; shopOpen = false; travelOpen = false; SHOP.closeShop(); persist(); lockPointer(); }
+function closeShop() { if (!shopOpen) return; shopOpen = false; travelOpen = false; SHOP.closeShop(); GUNSTAGE.D = null; camera.clearViewOffset(); camera.updateProjectionMatrix(); if (running) showHud(true); persist(); lockPointer(); }
+// the shop's own showroom: the camera at the bench, the chosen gun turning on it in the space left of the panel (drag to turn it, scroll to come closer)
+const GUNSTAGE = { D: null, dist: 1, drag: null, last: 0 };
+function gunStage(dt) {
+  const S = GUNSTAGE.D && GUNSTAGE.D.shop; if (!S) return; if (!GUNSTAGE.drag && performance.now() - GUNSTAGE.last > 1800) S.turn += dt * 0.45;
+  GSHOPS.update(dt, player.pos); const V = GSHOPS.view(S, GUNSTAGE.dist); camera.fov = BASE_FOV; camera.position.copy(V.eye); camera.lookAt(V.at);
+  if (POST.R) { POST.R.dof.focus = V.d * 0.9; POST.R.dof.k = 2; POST.R.dof.floor = 0; }
+  const P = $('shop') && $('shop').firstElementChild, pw = P ? P.offsetWidth : 0; if (pw && pw < innerWidth * 0.8) camera.setViewOffset(innerWidth, innerHeight, pw / 2, 0, innerWidth, innerHeight); else camera.clearViewOffset(); camera.updateProjectionMatrix(); sky.position.copy(camera.position);
+}
+function gunStageInput(el) {
+  el.addEventListener('pointerdown', e => { const S = GUNSTAGE.D && GUNSTAGE.D.shop; if (e.target !== el || !S) return; GUNSTAGE.drag = { x: e.clientX, turn: S.turn }; try { el.setPointerCapture(e.pointerId); } catch (x) { } });
+  el.addEventListener('pointermove', e => { const S = GUNSTAGE.D && GUNSTAGE.D.shop; if (!GUNSTAGE.drag || !S) return; S.turn = GUNSTAGE.drag.turn + (e.clientX - GUNSTAGE.drag.x) * 0.009; GUNSTAGE.last = performance.now(); });
+  const up = () => { if (GUNSTAGE.drag) { GUNSTAGE.drag = null; GUNSTAGE.last = performance.now(); } }; el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+  el.addEventListener('wheel', e => { if (e.target !== el) return; e.preventDefault(); GUNSTAGE.dist = clamp(GUNSTAGE.dist * (e.deltaY > 0 ? 1.08 : 1 / 1.08), 0.7, 1.6); }, { passive: false });
+}
+function fitGun(id, o) { // what's fitted to a gun, saved, and on the one in your hands
+  const A = save.attach && typeof save.attach === 'object' ? save.attach : (save.attach = {}); A[id] = { ...(A[id] || {}), ...o }; if (player.rig) { equipGuns(player.rig); const w = WEAPONS[player.weapon]; showGun(player.rig, w && w.id !== 'fists' ? w.id : null); }
+}
 // effective weapon stats with the upgrades bought for it
 function upLv(w, k) { return (((save.upgrades || {})[w.id] || {})[k]) | 0; }
 function maxOf(w) { return Math.round((w.max || 0) * (1 + SHOP.UPGRADES.cap.step * upLv(w, 'cap')) * (1 + 0.15 * skill('mags'))); }
@@ -7964,7 +7982,7 @@ function initExtras() {
   }
   if (!save.upgrades || typeof save.upgrades !== 'object') save.upgrades = {};
   SHOP.initShop({ weapons: WEAPONS, money: () => save.money, spend: n => { if (save.money < n) { tone(200, 0.08, 'square', 0.2); return false; } save.money -= n; haggle(n); return true; },
-    arsenal: player.arsenal, upgrades: save.upgrades, owned, maxOf, stats: weaponStats, notify, sfx, close: closeShop,
+    arsenal: player.arsenal, upgrades: save.upgrades, owned, maxOf, stats: weaponStats, notify, sfx, close: closeShop, icons: WICONS, fitted: id => ((save.attach || {})[id]) || {}, fit: fitGun, input: gunStageInput, stage: (id, f) => { if (GSHOPS && GUNSTAGE.D) GSHOPS.stage(GUNSTAGE.D.shop, id, f); },
     onBuy: (kind, w, k, lv) => { bus.emit('shop:buy', { kind, weapon: w.id, upgrade: k, level: lv }); if (kind === 'buy') player.weapon = WEAPONS.indexOf(w); persist(); } });
   setupDealer(); setupTravel(); setupGarage(); setupCarDealers(); initRegionBanner();
   try { if (SHOP_PLAN) PLAZA = buildShops({ THREE, scene, PLAN: SHOP_PLAN, heightAt, addInteract, notify, sfx, hour: () => hour, inCar: () => player.inCar, brandCanvas: n => { const k = brandKeyOf(n), t = k && brandLogo(THREE, k, 4); return t ? t.image : null; }, interiorOpen: s => !!INTERIORS && INTERIORS.isOpen(s) });
@@ -8209,13 +8227,13 @@ function garageAt(cx, cz, rot, title, name) {
   return G;
 }
 // where a shop fits near (x0, z0): set back off a road, the whole footprint clear of buildings and roads, and flat
-function garageSite(x0, z0, filter, rings = [0, 60, 120, 180], hw = SHOP_W, depth = SHOP_D) { // hw, depth: the footprint (a shop's by default)
+function garageSite(x0, z0, filter, rings = [0, 60, 120, 180], hw = SHOP_W, depth = SHOP_D, back = 4.5) { // hw, depth: the footprint (a shop's by default); back: how far its front stands from the asphalt
   const tried = new Set(), q = { x: 0, z: 0 }, onRoad = (x, z) => (ROADS && ROADS.onRoad(x, z, 1.5)) || (OUTER.onRoad && OUTER.onRoad(x, z, 1.5));
   for (const rr of rings) for (let a = 0; a < (rr ? 8 : 1); a++) {
     const ne = nearestEdge(x0 + Math.cos(a * Math.PI / 4) * rr, z0 + Math.sin(a * Math.PI / 4) * rr, 160, filter); if (!ne || tried.has(ne.e)) continue; tried.add(ne.e);
     const e = edges[ne.e];
     for (const along of [0, 18, -18, 36, -36, 54, -54, 75, -75]) for (const side of [1, -1]) {
-      const nx = -ne.tz * side, nz = ne.tx * side, rot = Math.atan2(nx, nz), off = e.w / 2 + 4.5, cx = ne.x + ne.tx * along + nx * off, cz = ne.z + ne.tz * along + nz * off;
+      const nx = -ne.tz * side, nz = ne.tx * side, rot = Math.atan2(nx, nz), off = e.w / 2 + back, cx = ne.x + ne.tx * along + nx * off, cz = ne.z + ne.tz * along + nz * off;
       const wp = (lx, lz) => [cx + Math.cos(rot) * lx + Math.sin(rot) * lz, cz - Math.sin(rot) * lx + Math.cos(rot) * lz];
       let ok = true, lo = 1e9, hi = -1e9;
       for (const lx of [-hw, -hw / 2, 0, hw / 2, hw]) for (const lz of [1, depth * 0.3, depth * 0.53, depth * 0.77, depth]) {
@@ -8381,7 +8399,8 @@ function boundsClamp(p) { // the edge of the world: the core, or the outer world
 }
 let greetCd = 0;
 // the ground the player stands on at (x, z): a shop's level floor, the terrain, or what the builder made
-function playerGround(x, z) { const f = INTERIORS ? INTERIORS.floorAt(x, z) : null, h0 = HINT_Y; HINT_Y = player.pos.y; const hg = f ?? heightAt(x, z); HINT_Y = h0; return Math.max(hg, typeof BUILDER !== 'undefined' && BUILDER ? BUILDER.surfaceAt(x, z, player.pos.y) : -1e9); }
+function playerGround(x, z) { // (at the school: its rooms, upper floors, stairs and stands)
+  const f = INTERIORS ? INTERIORS.floorAt(x, z) : null, h0 = HINT_Y; HINT_Y = player.pos.y; const hg = f ?? PHS.floorAt(x, z, player.pos.y) ?? (GSHOPS ? GSHOPS.floorAt(x, z) : null) ?? heightAt(x, z); HINT_Y = h0; return Math.max(hg, typeof BUILDER !== 'undefined' && BUILDER ? BUILDER.surfaceAt(x, z, player.pos.y) : -1e9); }
 // what's in front, within reach, to vault or climb (src/moves.js): a wall, a fence, a bench (the collision footprints),
 // or a step in the ground itself (a terrace's retaining wall); null if nothing
 function obstacleAhead(x, z, fx, fz, feet) {
@@ -9573,7 +9592,7 @@ function campusSpot(cx, cz, rmin, rmax) {
   const poly = PHS.excludePoly(); if (!poly) return null;
   for (let t = 0; t < 16; t++) {
     const a = rand(0, TAU), r = rand(rmin, rmax), x = cx + Math.sin(a) * r, z = cz + Math.cos(a) * r;
-    if (!PHS.phsSkip(x, z) || offLimits(x, z, 1)) continue; _rp.set(x, 0, z); if (collideCircle(_rp, 0.6, true)) continue;
+    if (!PHS.phsSkip(x, z) || offLimits(x, z, 1) || PHS.indoors(x, z)) continue; _rp.set(x, 0, z); if (collideCircle(_rp, 0.6, true)) continue;
     return { x, z };
   }
   return null;
@@ -9728,15 +9747,16 @@ function updateCamera(dt) {
   const cp = Math.cos(cam.pitch), dx = Math.sin(cam.yaw) * cp, dy = Math.sin(cam.pitch), dz = Math.cos(cam.yaw) * cp;
   let d = dist;
   const isInside = ARCH_WORLD && ARCH_WORLD.isInside();
-  const curInterior = isInside ? ARCH_WORLD.currentInterior() : null, shopRoom = !isInside && INTERIORS ? INTERIORS.roomAt(player.pos.x, player.pos.z) : null;
-  if (!isInside && !shopRoom) {
+  const curInterior = isInside ? ARCH_WORLD.currentInterior() : null, shopRoom = !isInside && INTERIORS ? INTERIORS.roomAt(player.pos.x, player.pos.z) : null, schoolRoom = !isInside && !shopRoom && !inCar ? PHS.roomAt(player.pos.x, player.pos.z, player.pos.y) : null, gunRoom = !isInside && !shopRoom && !inCar && GSHOPS ? GSHOPS.roomAt(player.pos.x, player.pos.z, player.pos.y) : null;
+  if (schoolRoom || gunRoom) { const hitT = rayBuildings(tx, ty, tz, dx * dist, dy * dist, dz * dist, 1); d = Math.min(dist, gunRoom ? 3.4 : 5.5); if (hitT < 1) d = Math.min(d, Math.max(0.5, dist * hitT - 0.25)); }
+  else if (!isInside && !shopRoom) {
     const hitT = rayBuildings(tx, ty, tz, dx * dist, dy * dist, dz * dist, 1); if (hitT < 1) d = Math.max(1.2, dist * hitT - 0.4);
     const tt = rayTerrain(tx, ty, tz, dx * d, dy * d, dz * d); if (tt < 1) d = Math.max(1.2, d * tt - 0.3);
   } else {
     d = Math.min(dist, 2.2);
   }
   camPos.set(tx + dx * d, ty + dy * d, tz + dz * d);
-  if (shopRoom) INTERIORS.clampCam(shopRoom, camPos);
+  if (shopRoom) INTERIORS.clampCam(shopRoom, camPos); else if (schoolRoom) PHS.clampCam(schoolRoom, camPos); else if (gunRoom) GSHOPS.clampCam(gunRoom, camPos);
   else if (isInside && curInterior) {
     camPos.x = clamp(camPos.x, curInterior.minX + 0.35, curInterior.maxX - 0.35);
     camPos.z = clamp(camPos.z, curInterior.minZ + 0.35, curInterior.maxZ - 0.35);
@@ -10243,7 +10263,7 @@ function tick(rdt) {
   // the world holds still behind a covering screen (STYLE.md): it draws twice more (the canvas keeps the last frame), then
   // not at all until something changes it, so the menus answer at once and their glass blur costs nothing. The garage
   // and the dealer are showrooms of the car and keep drawing.
-  if (paused || mapOpen || travelOpen || CHEAT.open) { if (garageOpen && player.inCar) { showroom(rdt); VIEWHOLD.n = 0; } else if (SALES && SALES.open && SALES.target) { showroom(rdt, SALES.target, 99, 'dealer'); VIEWHOLD.n = 0; } if (VIEWHOLD.n++ < 2) drawFrame(); return; }
+  if (paused || mapOpen || travelOpen || CHEAT.open) { if (garageOpen && player.inCar) { showroom(rdt); VIEWHOLD.n = 0; } else if (SALES && SALES.open && SALES.target) { showroom(rdt, SALES.target, 99, 'dealer'); VIEWHOLD.n = 0; } else if (shopOpen && GUNSTAGE.D) { gunStage(rdt); VIEWHOLD.n = 0; } if (VIEWHOLD.n++ < 2) drawFrame(); return; }
   VIEWHOLD.n = 0;
   timeScale = player.dead ? 0.35 : WHEEL.open && !online ? 0.2 : CH.slowmo ? 0.4 : 1; GRAV = CH.moon ? 7 : 21; CARG = CH.moon ? 3.3 : GAMES.inside ? 21 : 9.81;
   const dt = rdt * timeScale; simTime += dt;
@@ -10258,7 +10278,7 @@ function tick(rdt) {
   updateInteract(); PROF.mark('planes+gangs');
   if (BUILDER) BUILDER.update(dt);
   if (ARCH_WORLD) { ARCH_WORLD.update(dt); if ((archCullT -= rdt) <= 0) { archCullT = 0.25; const f = focusPos(); cullFar(ARCH_WORLD.group, f.x, f.z, GFX.view + 150); cullFar(ARCH_WORLD.plazas && ARCH_WORLD.plazas.group, f.x, f.z, GFX.view + 150); } }
-  PROF.mark('arch'); PHS.updatePHS(dt, focusPos()); PROF.mark('phs'); // PHS
+  PROF.mark('arch'); PHS.updatePHS(dt, focusPos(), peds, nightAmount); if (GSHOPS) GSHOPS.update(dt, focusPos()); PROF.mark('phs'); // PHS
   if (PLAZA) PLAZA.update(focusPos(), nightAmount);
   if (INTERIORS) INTERIORS.update(player.pos.x, player.pos.z, !player.inCar);
   if (CLUB) CLUB.update(dt, focusPos(), nightAmount);
@@ -10324,10 +10344,8 @@ let ROOF_TEX_P = null; // the roof photos' download, started with the others (lo
     g.fillStyle = '#e9e6de'; g.fillRect(0, 0, 256, 256); g.strokeStyle = '#b9b5ab'; g.lineWidth = 3; for (let r = 0; r < 4; r++) { g.strokeRect(8, 8 + r * 60, 240, 54); for (let k = 0; k < 4; k++) g.strokeRect(14 + k * 60, 14 + r * 60, 48, 42); }
     g.fillStyle = '#5a3d2b'; g.fillRect(256, 0, 128, 256); g.fillStyle = '#7a5a40'; g.fillRect(270, 14, 100, 110); g.fillRect(270, 136, 100, 104); g.fillStyle = '#d8c48a'; g.beginPath(); g.arc(356, 130, 6, 0, TAU); g.fill();
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; M.facade = new THREE.MeshStandardMaterial({ map: t, transparent: true, alphaTest: 0.5, roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }); }
-  const phsCtx = { THREE, scene, gltfLoader, heightAt, addPoly, onAsphalt: (x, z, m) => !!ROADS && ROADS.onAsphalt(x, z, m),
-    onStreet: (x, z) => { if (!ROADS) return false; const q = ROADS.query(x, z); return !!q && ROADS.roads[q.road][1] <= 5 && q.d <= ROADS.roads[q.road][2] / 2 - 0.3 || ROADS.inFillet(x, z); }, /* a public street's asphalt (not the campus's own drives and lots) */
-    onPublic: (x, z, m = 0) => { if (!ROADS) return false; const q = ROADS.query(x, z); if (!q || ROADS.roads[q.road][1] > 5) return false; return q.d <= ROADS.roads[q.road][2] / 2 + ROADS.sw[q.road] + m || ROADS.inFillet(x, z); }, notify, LAT0, LON0, KX, KZ, aniso: Math.min(8, MAXANISO) }; // PHS
-  await PHS.initPHS(phsCtx); // PHS: campus polygon for the skips + GTP_NATURE_EXCLUDE, starts the GLB download
+  const phsCtx = { THREE, scene, K: null, T: SURF && SURF.T, ground: TX.ground, canvasTex, terrainAt: heightAt0, addPoly, polys, notify, LAT0, LON0, KX, KZ }; // PHS
+  if (SURF) SETKIT = createSetKit({ THREE, T: SURF.T, canvasTex }); if (SURF && TX.ground) { phsCtx.K = SETKIT; await PHS.initPHS(phsCtx); } // PHS: where the campus is, for the skips + GTP_NATURE_EXCLUDE; its ground's heights
   await buildWorld();
   progress('Raising commercial architecture & plazas…'); await new Promise(r => setTimeout(r, 0));
   initArchWorld();
@@ -10337,10 +10355,8 @@ let ROOF_TEX_P = null; // the roof photos' download, started with the others (lo
     for (const u of TX.ground.users || []) u.gEdgeOn.value = 0;
     loadImage('assets/world/overview.jpg').then(img => { const b = OUTER.bounds(); if (img) groundImgs.splice(0, 0, { img, x0: OUTER.idx.i0 * OUTER.idx.tile, z0: OUTER.idx.j0 * OUTER.idx.tile, x1: (OUTER.idx.i1 + 1) * OUTER.idx.tile, z1: (OUTER.idx.j1 + 1) * OUTER.idx.tile, tile: 'overview' }); photoMask = null; });
   }
-  progress('Building Poway High…'); await PHS.loadPHS(phsCtx); // PHS
+  progress('Building Poway High…'); if (phsCtx.K) await PHS.loadPHS(phsCtx); // PHS
   try { buildCampusFrontage(); } catch (e) { console.warn('[campus] frontage', e); }
-  if (PHS.state.root) PHS.state.root.traverse(o => { const m = o.isMesh && o.material; // the campus's own ground, cut from the aerial photo, is painted like the rest (src/nature/ground.js): its photo only chooses the layers
-    if (m && m.name === 'Terrain_Ortho' && !m.userData.painted) { m.userData.painted = true; m.onBeforeCompile = groundPatch(TX.ground, { photoBias: 1.5 }); m.needsUpdate = true; } });
   prepMapImages();
   pickSpawn(); plantFlagpoles(spawnPt);
   { const s0 = startSpot('solo'), core = s0.x > B.minx && s0.x < B.maxx && s0.z > B.minz && s0.z < B.maxz, p = core ? s0 : spawnPt; // where a solo game starts: the world builds round it first (placeAt puts you there, on foot, when you play)
@@ -10575,7 +10591,7 @@ requestAnimationFrame(frame);
 window.__gtpAudit = { M, SURF: () => SURF, TERR, get PADS() { return PADS; }, inParkingLot, collideCircle, meshAt, pedArea, feetAt, edges, walkable, pip, polys, cgrid, ckey, CELL, D, CHUNK, updateChunkVisibility, onSand,
   chimneys: () => ({ cells: CHIMNEYS.size, n: [...CHIMNEYS.values()].reduce((t, v) => t + v.length / 4, 0), share: fireShare(), month: clock.month, live: chimSmoke.life.filter(l => l > 0).length }),
   GFX: () => GFX, PLANT_CLEAR, GARDEN, mapAreas, standAt, builtAt, natAt, inBuilding: (x, z) => ROAD_FIT.inside(x, z) }; // (and for tools/worldcheck/check.js: the preset, the places kept clear of plants, the map's areas, the ground functions)
-window.__gtp = { PRESS, get lazyLeft() { return lazyQueue.length + (lazyJob ? 1 : 0); }, gun: { GUN, reload: () => reloadGun(), press: (fire, aim) => { mouseDown = !!fire; rightDown = !!aim; }, get shots() { return player.shots | 0; } }, GAMES, curb: { cars: curbCars, update: dt => updateCurbParking(dt) }, MYCAR, startSpot, placeAt, prof: PROF, get POWER() { return POWER; }, loadPower, get HARBOR() { return HARBOR; }, get CREEKS() { return CREEKS; }, get BRIDGES() { return BRIDGES; }, get WATER() { return WATER; }, EDGE_SPOTS, Vehicle, CAR, settleCar, get ROAD_ENDS() { return ROAD_ENDS; }, OUTER, teleport, openGarage, closeGarage, SHOW, get SALES() { return SALES; }, garageSite, lakeShore, ll, BLD, buildingsNear, SURF: () => SURF, AIRPORT_PLANES, get garageOpen() { return garageOpen; }, get BUILDER() { return BUILDER; }, edgesN: () => edges.length, polysN: () => polys.length, polysAt: i => polys[i], get PARK() { return PARK; }, get INTERIORS() { return INTERIORS; }, get SIGNALS() { return SIGNALS; }, skyU, dentCar, PROPS, fellProp, fallers, get PILOT() { return PILOT; }, FLY, spawnJet, cheat: { handle: t => CHEAT.handle(t), CHEAT, CH, JET, WW, RW, closeMenus, SCORE, nukeAt, nukeBlast, NUKE_FX, BLD_REPAIR: () => rebuilding.length }, busyAt, HOME, NET, WORLD, PROPS, fellProp, toggleMap: () => toggleMap(), toggleTravel: () => toggleTravel(), CHUNK_STATS, POST, get PLAZA() { return PLAZA; }, crowd: { groups, startPullOver, startToCar, campusWant, get campusC() { return campusC; } }, renderer, explosionAt, BLD, FX, collapseBuilding, ACH, openShop: () => openShop(DEALERS[0]), closeShop, DEALERS, pctl: { get emote() { return emote; } }, nature: NATURE, player, vehicles, peds, police, keys, cam, toggleCar, crime, setWeather, setWanted, save, persist, heightAt, groundAt, terrainAt, offLimits, boats, LAKES, get ROADS() { return ROADS; }, get DEALER() { return DEALER; }, scene, camera, THREE, chunks, aerPx, ctx, bus, clock, story: storyDebug, setPaused, HGdata: () => ({ HG, HGW, HGH, HBASE }), step: (n, dt) => { for (let i = 0; i < n; i++) tick(dt); }, buildNear: (x, z, r) => buildLazyNear(x, z, r), roofPhoto: i => ({ dark: roofPhotoDark(BLD[i]), colour: roofPhotoColor(BLD[i]) }), stepProf: (n, dt) => { for (let i = 0; i < n; i++) { PROF.start(); tick(dt); PROF.end(); } }, traffic: { inters, signalAspect, lightState, stats: trafficStats, teleport: trafficTeleport, dump: trafficDump, sim: trafficSim, TS, ctlAt, juncs, edges, get n() { return TRAFFIC_N; }, set n(k) { TRAFFIC_N = k; } }, signalAspect, get simTime() { return simTime; }, get hour() { return hour; }, set hour(h) { hour = h; } };
+window.__gtp = { PRESS, get lazyLeft() { return lazyQueue.length + (lazyJob ? 1 : 0); }, gun: { GUN, reload: () => reloadGun(), press: (fire, aim) => { mouseDown = !!fire; rightDown = !!aim; }, get shots() { return player.shots | 0; } }, GAMES, curb: { cars: curbCars, update: dt => updateCurbParking(dt) }, MYCAR, startSpot, placeAt, prof: PROF, get POWER() { return POWER; }, loadPower, get HARBOR() { return HARBOR; }, get CREEKS() { return CREEKS; }, get BRIDGES() { return BRIDGES; }, get WATER() { return WATER; }, EDGE_SPOTS, Vehicle, CAR, settleCar, get ROAD_ENDS() { return ROAD_ENDS; }, OUTER, teleport, openGarage, closeGarage, SHOW, get SALES() { return SALES; }, get GSHOPS() { return GSHOPS; }, DEALERS, openShop, closeShop, SHOP, garageSite, lakeShore, ll, BLD, buildingsNear, SURF: () => SURF, AIRPORT_PLANES, get garageOpen() { return garageOpen; }, get BUILDER() { return BUILDER; }, edgesN: () => edges.length, polysN: () => polys.length, polysAt: i => polys[i], get PARK() { return PARK; }, get INTERIORS() { return INTERIORS; }, get SIGNALS() { return SIGNALS; }, skyU, dentCar, PROPS, fellProp, fallers, get PILOT() { return PILOT; }, FLY, spawnJet, cheat: { handle: t => CHEAT.handle(t), CHEAT, CH, JET, WW, RW, closeMenus, SCORE, nukeAt, nukeBlast, NUKE_FX, BLD_REPAIR: () => rebuilding.length }, busyAt, HOME, NET, WORLD, PROPS, fellProp, toggleMap: () => toggleMap(), toggleTravel: () => toggleTravel(), CHUNK_STATS, POST, get PLAZA() { return PLAZA; }, crowd: { groups, startPullOver, startToCar, campusWant, get campusC() { return campusC; } }, renderer, explosionAt, BLD, FX, collapseBuilding, ACH, openShop: () => openShop(DEALERS[0]), closeShop, DEALERS, pctl: { get emote() { return emote; } }, nature: NATURE, player, vehicles, peds, police, keys, cam, toggleCar, crime, setWeather, setWanted, save, persist, heightAt, groundAt, terrainAt, offLimits, boats, LAKES, get ROADS() { return ROADS; }, get DEALER() { return DEALER; }, scene, camera, THREE, chunks, aerPx, ctx, bus, clock, story: storyDebug, setPaused, HGdata: () => ({ HG, HGW, HGH, HBASE }), step: (n, dt) => { for (let i = 0; i < n; i++) tick(dt); }, buildNear: (x, z, r) => buildLazyNear(x, z, r), roofPhoto: i => ({ dark: roofPhotoDark(BLD[i]), colour: roofPhotoColor(BLD[i]) }), stepProf: (n, dt) => { for (let i = 0; i < n; i++) { PROF.start(); tick(dt); PROF.end(); } }, traffic: { inters, signalAspect, lightState, stats: trafficStats, teleport: trafficTeleport, dump: trafficDump, sim: trafficSim, TS, ctlAt, juncs, edges, get n() { return TRAFFIC_N; }, set n(k) { TRAFFIC_N = k; } }, signalAspect, get simTime() { return simTime; }, get hour() { return hour; }, set hour(h) { hour = h; } };
 // ============================================================ menus and online play (src/ui/shell.js, src/online/*)
 let online = false, netT = 0, badgeT = 0, lastHit = null, SENS = 1;
 const INPUT_KEY = 'pw-auto-online-input';
