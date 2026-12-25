@@ -179,7 +179,8 @@ export function updateRemotes(dt) {
       const n = Math.min(3, ((st.shots || 0) - rem.shots + 1000) % 1000); rem.shots = st.shots || 0;
       if (show && n > 0) {
         const fx = Math.sin(p.rotY), fz = Math.cos(p.rotY), y = p.pos.y + 1.45;
-        for (let i = 0; i < n; i++) ctx.tracer(p.pos.x + fx * 0.6, y, p.pos.z + fz * 0.6, p.pos.x + fx * 60 + (Math.random() - 0.5) * 3, y + (Math.random() - 0.5) * 2, p.pos.z + fz * 60 + (Math.random() - 0.5) * 3);
+        const w = st.w || 'pistol', car = st.car ? 1 : 0; // from the muzzle, about where a gun is held (or the car window)
+        for (let i = 0; i < n; i++) ctx.tracer(p.pos.x + fx * (0.9 + car), y, p.pos.z + fz * (0.9 + car), p.pos.x + fx * 60 + (Math.random() - 0.5) * 3, y + (Math.random() - 0.5) * 2, p.pos.z + fz * 60 + (Math.random() - 0.5) * 3, w);
         if (ctx.sfx2) ctx.sfx2.gun(st.w || 'pistol', 1, d); else ctx.sfx.gun(ctx.volAt(p.pos.x, p.pos.z, 160));
       }
     }

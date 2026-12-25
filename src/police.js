@@ -509,7 +509,7 @@ function arrest(p, dt, d, armed) {
     if (d < 9 && d > 2 && P.speed > 3 && p.taserCd <= 0 && freshly(p, now())) { // runner within taser range
       p.taserCd = 5; ctx.say(p, 'Taser! Taser!', 'cop');
       const hit = Math.random() < 0.65, f = ctx.focusPos();
-      ctx.tracer(p.pos.x, p.pos.y + 1.3, p.pos.z, f.x + (hit ? 0 : rand(-1.5, 1.5)), f.y + 1.1, f.z + (hit ? 0 : rand(-1.5, 1.5)));
+      ctx.wire(p.pos.x, p.pos.y + 1.3, p.pos.z, f.x + (hit ? 0 : rand(-1.5, 1.5)), f.y + 1.1, f.z + (hit ? 0 : rand(-1.5, 1.5)));
       ctx.noise(0.6, 'highpass', 3200, 0.35); ctx.tone(1800, 0.5, 'square', 0.06, 900);
       if (hit) stunPlayer(2.4);
     }

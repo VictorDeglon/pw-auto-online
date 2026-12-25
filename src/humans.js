@@ -512,12 +512,20 @@ export function holdWeapon(r, dirW, o = {}) {
     else if (pose === 'pistol') _g.copy(_rs).lerp(_ls, 0.38).addScaledVector(_d, L * 0.82).addScaledVector(_up, -0.04);
     else _g.copy(_rs).addScaledVector(_d, L * 0.85).addScaledVector(_lf, 0.05);
     _g.addScaledVector(_d, -kick * 0.06);
+    // a reload: the gun comes in and tips over so its magazine well faces the other hand
+    const rel = o.reload, tip = rel === undefined ? 0 : o.shells ? 1 : Math.min(1, rel / 0.1, (1 - rel) / 0.12), low = pose === 'shoulder' ? 0.1 : pose === 'pistol' ? 0.12 : 0.06;
+    if (tip > 0) { _g.addScaledVector(_d, -(pose === 'pistol' ? 0.2 : 0.05) * tip).addScaledVector(_up, -low * tip).addScaledVector(_lf, 0.04 * tip); _d.addScaledVector(_up, (pose === 'long' ? 0.2 : 0.35) * tip).addScaledVector(_lf, 0.18 * tip).normalize(); }
     // right arm: elbow down, and out to the side for a long gun
     _p1.copy(_up).multiplyScalar(-1).addScaledVector(_lf, pose === 'long' || pose === 'shoulder' ? -0.9 : -0.35).addScaledVector(_d, -0.15);
     reach(B.ru, B.rf, B.rh, _t.copy(_g).addScaledVector(_d, -0.08), _p1);
     if (pose !== 'one' && B.lu && B.lf && B.lh) { // left hand under the fore-grip (or cupping the right hand on a pistol)
       _t.copy(_g).addScaledVector(_d, pose === 'pistol' ? 0.02 : (o.grip || 0.3) - 0.04).addScaledVector(_up, pose === 'pistol' ? -0.05 : -0.06);
       if (pose === 'pistol') _t.addScaledVector(_lf, 0.03);
+      if (tip > 0 && o.well) { // the left hand: to the magazine, down to the belt with it, back up with a full one, and home
+        const W = _p1.copy(_g).addScaledVector(_d, o.well.z).addScaledVector(_up, o.well.y - 0.06), k = o.shells ? (rel < 0.5 ? 1 - rel * 2 : rel * 2 - 1) : rel < 0.12 ? 0 : rel < 0.32 ? (rel - 0.12) / 0.2 : rel < 0.42 ? 1 : rel < 0.56 ? 1 - (rel - 0.42) / 0.14 : 0; // 0 at the gun, 1 at the belt
+        const e = k * k * (3 - 2 * k); r.g.localToWorld(_ls.set(0.2, 0.98, 0.16));
+        W.lerp(_ls, e); _t.lerp(W, o.shells ? 1 : Math.min(1, tip * 1.4) * (rel > 0.78 ? Math.max(0, 1 - (rel - 0.78) / 0.1) : 1));
+      }
       _p2.copy(_up).multiplyScalar(-1).addScaledVector(_lf, pose === 'pistol' ? 0.45 : 0.3);
       reach(B.lu, B.lf, B.lh, _t, _p2);
     }
@@ -530,6 +538,7 @@ export function holdWeapon(r, dirW, o = {}) {
   r.g.worldToLocal(_a); H.position.copy(_a);
   r.g.getWorldQuaternion(_q2).invert(); _b.copy(_d).applyQuaternion(_q2);
   H.quaternion.setFromUnitVectors(_z, _b);
+  if (dirW && o.reload !== undefined) H.quaternion.multiply(_q2.setFromAxisAngle(_z, -0.5 * (o.shells ? -0.7 : Math.min(1, o.reload / 0.1, (1 - o.reload) / 0.12)))); // rolled toward the working hand
   r.recoil = Math.max(0, kick - (o.dt ?? 1 / 60) * 8); // decays in time, not per frame
 }
 

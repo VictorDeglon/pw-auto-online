@@ -181,7 +181,7 @@ export const GANG = {
               if (c.isCop && !c.dead && Math.hypot(c.pos.x - s.x, c.pos.z - s.z) < 220) {
                 if (Math.random() < dt * 0.8) {
                   ctx.damageCar(c, 45, 'player');
-                  if (ctx.tracer) ctx.tracer(s.x, s.y, s.z, c.pos.x, c.pos.y + 1, c.pos.z);
+                  if (ctx.tracer) { ctx.tracer(s.x, s.y, s.z, c.pos.x, c.pos.y + 1, c.pos.z, 'sniper', true); if (ctx.sfx2) ctx.sfx2.gun('sniper', 0.8, Math.hypot(ctx.player.pos.x - s.x, ctx.player.pos.z - s.z)); }
                   if (ctx.sfx && ctx.sfx.hit) ctx.sfx.hit(0.3);
                 }
               }

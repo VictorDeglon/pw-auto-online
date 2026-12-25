@@ -134,7 +134,7 @@ export const SOCIAL = {
             if (v.isCop && !v.dead && Math.hypot(v.pos.x - c.pos.x, v.pos.z - c.pos.z) < 30) {
               if (Math.random() < dt * 1.5) {
                 ctx.damageCar(v, 25, 'player');
-                if (ctx.tracer) ctx.tracer(c.pos.x, c.pos.y + 1.4, c.pos.z, v.pos.x, v.pos.y + 0.8, v.pos.z);
+                if (ctx.tracer) { ctx.tracer(c.pos.x, c.pos.y + 1.4, c.pos.z, v.pos.x, v.pos.y + 0.8, v.pos.z, 'pistol', true); if (ctx.sfx2) ctx.sfx2.gun('npc', 0.8, 3); }
                 if (ctx.sfx && ctx.sfx.hit) ctx.sfx.hit(0.2);
               }
             }
