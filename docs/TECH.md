@@ -34,6 +34,8 @@ Both get a trial first, and stay only if they beat what's there in the benchmark
 
 ## To write ourselves, from the published method
 
+- **Coloured contact shade** (written, `src/post.js`): the multi-bounce curve from Jimenez and others, *Practical Realtime
+  Strategies for Accurate Indirect Occlusion* (2016), over the game's own half-resolution occlusion.
 - **Volumetric clouds**, at a quarter of the resolution and reused from frame to frame.
   [Cloud Atlas](https://github.com/Michalogene/cloud-atlas) (MIT, WebGL2) is the closest open example to learn from.
 - **Terrain** with one smooth set of normals and finer cells near you. No library fits: they generate made-up land, and

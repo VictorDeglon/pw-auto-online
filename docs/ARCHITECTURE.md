@@ -18,6 +18,8 @@ Numbers come from `node tools/perf/bench.mjs` (see [Measuring](#measuring)).
 | Poway High | `src/campus/` | plan, shells, rooms, grounds; its own ground, floors, stairs and collision; rooms are built as you come near |
 | Gun shops, crew garages | `src/gunshop.js`, `src/games/entrances.js` | made with the kit in `src/world/setkit.js` |
 | Houses and shops | `src/world/bldgen.js`, `roofs.js`, `shops.js`, `interiors.js` | from footprints; walls share one material through `wallarr` |
+| Doors, windows, meters and the rest on their walls | `src/world/blocks.js` (30 pieces), `bldkit.js` (drawing) | one material, instanced; see "Near pieces" |
+| Wear | `src/world/wear.js`, `assets/pbr/wear.webp` | cracks, chipped corners, grime: one shared map read by walls, roads, walks, roofs and the pieces |
 | Cars | `src/sf.js` (models), `src/carphys.js`, `buildCar` / `sfLevel` / `sfLod` | four levels: full, shell, merged, proxy |
 | People | `src/humans.js`, `src/wardrobe.js`, `src/people.js` | skinned, ~90 bones each |
 | Sky, light, shadows, picture | `src/sky.js`, `skyenv.js`, `atmos.js`, `cascades.js`, `nightlights.js`, `post.js` | two shadow maps: 34 m round you every frame, 300 m every third |
@@ -55,6 +57,17 @@ A species is typed arrays (`Plants`: 24 bytes a plant on the GPU) and two pictur
   (`packnear.js`), so a plant is one draw a pass, not 23.
 
 Shadows: the full model within 26 m, a card turned to the sun beyond it.
+
+## Near pieces
+
+`facadeKit` (`bldgen.js`) lays out a building from the same `openings()` the wall shader paints, so a real door always
+stands on the painted one. It gives two lists: plain boxes, kept for the whole reach of the kit, and full-detail pieces,
+asked for only when the camera is close and let go when it leaves (`KIT.add(B, items, near)`). A house is about 90
+pieces and 7,000 triangles, drawn as one instanced draw a kind. A piece's vertices are tied to an edge of its box plus an
+offset in metres, so one window mesh fits every opening without its frame stretching.
+
+What a wall's shader and the layout must agree on (glazing bars, frame and door colours) comes from the wall's seed
+through whole-number picks (`pickN`), never a sine hash: that gives different answers on the graphics card.
 
 ## Far stand-ins
 

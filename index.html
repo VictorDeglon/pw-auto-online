@@ -1467,6 +1467,8 @@ class GB {
 function rangeIn(g, a, e) { const M = g._at; return M ? [M[a], M[e]] : [a, e]; }
 const KEEP_ARRAYS = /[?&]audit\b/.test(location.search); // the ground audit reads every mesh's vertices (tools/audit/ground-audit.js)
 function dropArray() { if (!KEEP_ARRAYS) this.array = null; }
+// its arrays are gone, so the GPU has the only copy: never dispose it and draw it again (the chunks pinned at the start spots stay built however far you go)
+function gpuOnly(g) { if (g.index && !g.index.array) return true; for (const k in g.attributes) { const a = g.attributes[k]; if (!a.isInterleavedBufferAttribute && !a.array) return true; } return false; }
 // triangle whose winding is flipped so its normal agrees with the hint (hx,hy,hz)
 function tri(gb, a, b, c, ca, cb, cc, ua, ub, uc, hx, hy, hz) {
   const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
@@ -4948,7 +4950,7 @@ function updateChunkVisibility(fx, fz) {
   for (const ch of chunks.values()) {
     const d = Math.max(0, hyp(ch.cx - fx, ch.cz - fz) - CHUNK * 0.7), vis = d < GFX.view + 120;
     if (ch.group.visible !== vis || ch.group.matrixWorldAutoUpdate !== vis) { ch.group.visible = ch.group.matrixWorldAutoUpdate = vis; if (!vis) ch.group.updateMatrixWorld(true); } // hidden: out of the per-frame matrix pass too
-    if (!vis) { if (ch.gpu && d > GFX.view + 1500) { ch.gpu = false; ch.group.traverse(o => { if (o.geometry) o.geometry.dispose(); }); } continue; } // far: off the GPU
+    if (!vis) { if (ch.gpu && d > GFX.view + 1500) { ch.gpu = false; ch.group.traverse(o => { if (o.geometry && !gpuOnly(o.geometry)) o.geometry.dispose(); }); } continue; } // far: off the GPU
     ch.gpu = true; shown++;
     const near = d < LOD_NEAR, fine = d < LOD_FINE, bld = d < LOD_BLD, sh = d < SHADOW_NEAR; if (near) detail++;
     if (ch.lodNear === near && ch.lodFine === fine && ch.lodBld === bld && ch.shNear === sh) continue; ch.lodNear = near; ch.lodFine = fine; ch.lodBld = bld; ch.shNear = sh;

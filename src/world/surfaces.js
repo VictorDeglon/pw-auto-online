@@ -60,6 +60,16 @@ float fGlass = 0.0, fFrame = 0.0, fDoor = 0.0, fMetal = 0.0, fStreak = 0.0, fSha
 vec3 fFrameCol = vec3(0.9), fDoorCol = vec3(0.5), fRoom = vec3(0.0);
 // a room behind a window (interior mapping): wp = metres from the window's bottom-left, ws = window size,
 // sill = window bottom above the floor, ceil = ceiling above the floor, depth; rd = view ray (x along the wall, y up, z in)
+// stock on steel shelving, g metres from the unit's bottom left: each shelf its own size of thing, sorted by colour in short runs, gaps where it's sold
+const vec3 GOODS[12] = vec3[12](vec3(0.62, 0.55, 0.42), vec3(0.36, 0.23, 0.13), vec3(0.45, 0.07, 0.05), vec3(0.74, 0.72, 0.66), vec3(0.07, 0.13, 0.27), vec3(0.09, 0.2, 0.1), vec3(0.72, 0.42, 0.08), vec3(0.06, 0.06, 0.065), vec3(0.32, 0.4, 0.46), vec3(0.55, 0.3, 0.17), vec3(0.8, 0.78, 0.74), vec3(0.3, 0.33, 0.2)); // cardboard, brown, red, white, navy, green, amber, black, pale blue, terracotta, cream, olive
+vec3 sGoods(vec2 g, float id) {
+  float r = floor(g.y / 0.4), ry = fract(g.y / 0.4), w = mix(0.09, 0.34, sH11(id * 3.1 + r * 1.7)), k = floor(g.x / w), kx = fract(g.x / w), run = floor(g.x / 0.75);
+  float s = sH21(vec2(k + r * 17.0, id)), tall = 0.4 + 0.45 * sH21(vec2(run + r * 5.0, id + 2.0)), far = clamp(fwidth(g.x) / w * 1.4, 0.0, 1.0);
+  vec3 hue = GOODS[int(floor(sH21(vec2(run, r * 3.0 + id)) * 11.99))]; hue = mix(hue, GOODS[int(floor(sH21(vec2(k, r + id)) * 11.99))], step(0.72, sH21(vec2(k + 5.0, r + id)))) * (0.7 + 0.5 * s);
+  float on = step(0.09, ry) * step(ry, 0.09 + tall) * step(0.07, kx) * step(kx, 0.95) * step(0.07, s);
+  vec3 c = mix(vec3(0.42, 0.42, 0.41) * (0.55 + 0.45 * ry), hue * (0.7 + 0.3 * smoothstep(0.0, 0.25, kx) * smoothstep(1.0, 0.75, kx)), mix(on, tall * 0.8, far));
+  c = mix(c, vec3(0.78, 0.78, 0.75), step(ry, 0.09)); return mix(c, vec3(0.5), step(abs(fract(g.x / 1.22) - 0.5) * 1.22, 0.018)); // the shelf's lip and its uprights
+}
 vec3 sRoom(vec2 wp, vec2 ws, float sill, float ceil, float depth, vec3 rd, float id, float shop) {
   rd = normalize(rd + vec3(1e-4)); rd.z = max(rd.z, 0.05);
   float rw = max(ws.x + 1.8, 3.4) + shop * 6.0;
@@ -71,8 +81,11 @@ vec3 sRoom(vec2 wp, vec2 ws, float sill, float ceil, float depth, vec3 rd, float
   if (t >= tf.z - 1e-3) {
     c = wallC;
     float dx = h.x - mix(lo.x + 0.8, hi.x - 0.8, sH11(id * 2.9));
-    if (shop > 0.5) { // shelving: bands of goods
-      float row = fract((h.y - lo.y) / 0.55); c = mix(vec3(0.75, 0.75, 0.73), mix(vec3(0.6, 0.25, 0.2), vec3(0.2, 0.35, 0.6), sH21(floor(h.xy * vec2(1.3, 1.8)))), step(0.18, row) * step(h.y, lo.y + 2.2));
+    vec2 g = h.xy - lo.xy;
+    if (shop > 1.2) { // an office: desks between low partitions, a screen on each, something framed on the wall
+      float k = floor(g.x / 1.9), x = fract(g.x / 1.9) * 1.9; if (g.y < 1.25) c = mix(vec3(0.42, 0.46, 0.5), vec3(0.52, 0.47, 0.4), step(0.5, sH11(id * 2.3))) * (0.9 + 0.1 * step(0.03, x)); if (g.y < 0.74) c = vec3(0.5, 0.42, 0.33) * (0.6 + 0.4 * step(0.7, g.y));
+      if (abs(x - 0.95) < 0.27 && abs(g.y - 1.0) < 0.17) c = vec3(0.05, 0.06, 0.08) + vec3(0.1, 0.16, 0.24) * step(0.35, sH11(k + id)); if (abs(g.x - 5.3) < 0.6 && abs(g.y - 1.75) < 0.32) c = mix(vec3(0.5, 0.36, 0.22), vec3(0.25, 0.4, 0.42), sH11(id * 9.1));
+    } else if (shop > 0.5) { if (g.y < 2.05) c = sGoods(g, id); else if (g.y > 2.3 && g.y < 2.62) c = mix(vec3(0.16, 0.24, 0.2), vec3(0.42, 0.14, 0.1), sH11(id * 6.1)); // stock along the back wall, a painted band over it
     } else {
       if (abs(dx) < 0.45 && h.y < lo.y + 2.05) c = vec3(0.1, 0.09, 0.08);                         // a doorway to the next room
       else if (abs(dx - 1.4) < 0.4 && abs(h.y - lo.y - 1.55) < 0.28) c = mix(vec3(0.3, 0.35, 0.45), vec3(0.55, 0.42, 0.3), sH11(id)); // a picture
@@ -83,6 +96,8 @@ vec3 sRoom(vec2 wp, vec2 ws, float sill, float ceil, float depth, vec3 rd, float
     if (rd.y > 0.0) { c = vec3(0.9, 0.89, 0.86); float lamp = 1.0 - smoothstep(0.1, 0.5, length(h.xz - vec2((lo.x + hi.x) * 0.5, depth * 0.45))); c += lamp * (0.6 + shop); }
     else c = shop > 0.5 ? vec3(0.78, 0.77, 0.74) : mix(vec3(0.4, 0.28, 0.18), vec3(0.55, 0.52, 0.47), sH11(id * 8.3)); // wood or carpet; store tile
   } else c = wallC * 0.82;
+  if (shop > 0.5 && shop < 1.2) for (int i = 0; i < 2; i++) { // free-standing shelves in front of it, two rows with aisles between
+    float z = depth * (0.62 - 0.27 * float(i)), tz = z / rd.z; if (tz > t) continue; vec2 g = o.xy + rd.xy * tz - lo.xy; if (g.y > 0.0 && g.y < 1.3 && fract(g.x / 4.9 + sH11(id + float(i))) < 0.74) { c = sGoods(g + vec2(0.0, 0.02), id + 3.7 + float(i)); h.z = z; } }
   return c * (1.0 - 0.5 * clamp(h.z / depth, 0.0, 1.0));
 }
 // one window: frame width fw, frame colour fc, mullions (vertical count), muntin grid; fills the f* globals
@@ -175,7 +190,8 @@ const FACADE_FS = /* glsl */`
         vec3 fc = own < 0.6 ? vec3(0.07, 0.07, 0.075) : vec3(0.28, 0.22, 0.16);
         float dc = bw * 0.5, isDoor = (abs(bu - dc) < 0.95 && mod(k + floor(own * 7.0), 2.0) < 1.0) ? 1.0 : 0.0;
         vec2 a = vec2(k * bw + 0.4, isDoor > 0.5 && abs(bu - dc) < 0.95 ? 0.02 : 0.45), b = vec2((k + 1.0) * bw - 0.4, 3.05);
-        sWin(p, a, b, 0.07, fc, 0.6, floor((b.x - a.x) / 1.55), 0.0, a.y, st0, 9.0 + 4.0 * sH11(wid + k), rd, wid + k, 1.0);
+        sWin(p, a, b, 0.07, fc, 0.6, isDoor > 0.5 && v < 2.31 ? 0.0 : floor((b.x - a.x) / 1.55), 0.0, a.y, st0, 9.0 + 4.0 * sH11(wid + k), rd, wid + k, 1.0);
+        if (isDoor > 0.5 && v < 2.31) { float q = abs(bu - dc); if (q > 0.86 || q < 0.055 || v < 0.24 || v > 2.2) { fFrame = 1.0; fFrameCol = fc; fMetal = 0.6; fGlass = 0.0; } } // a pair of glazed doors
         if (abs(v - 2.35) < 0.04 && p.x > a.x && p.x < b.x) { fFrame = 1.0; fFrameCol = fc; fMetal = 0.6; fGlass = 0.0; } // transom bar
       }
       if (v > 3.2 && v < 4.3) { fPanel = 1.0; } // the sign band
@@ -198,7 +214,7 @@ const FACADE_FS = /* glsl */`
       if (d > 0.0) { fDoor = d; fDoorCol = vec3(0.62, 0.62, 0.6) * (0.85 + 0.15 * step(0.5, fract(v * 9.0))); fMetal = 0.5; } }
   } else if (style < 3.5) { // ---- an office: ribbon windows over spandrels
     float st = max(3.4, fH / floors), fl = floor(v / st), vy = v - fl * st;
-    if (vy > 0.95 && vy < st - 0.5) sWin(p, vec2(0.3, fl * st + 0.95), vec2(fLen - 0.3, fl * st + st - 0.5), 0.05, vec3(0.12, 0.13, 0.14), 0.7, floor((fLen - 0.6) / 1.5), 0.0, 0.95, st - 0.3, 8.0, rd, wid + fl * 37.0 + floor(u / 3.0), 1.0);
+    if (vy > 0.95 && vy < st - 0.5) sWin(p, vec2(0.3, fl * st + 0.95), vec2(fLen - 0.3, fl * st + st - 0.5), 0.05, vec3(0.12, 0.13, 0.14), 0.7, floor((fLen - 0.6) / 1.5), 0.0, 0.95, st - 0.3, 8.0, rd, wid + fl * 37.0 + floor(u / 3.0), 1.5);
   } else if (style > 5.5) { // ---- a garage: sectional doors to the street (one car, two, or a row of them); a side door
     if (front && fLen > 2.4) {
       float nd = fLen < 7.4 ? 1.0 : floor((fLen - 0.3) / 3.2), dw = nd < 1.5 ? (fLen > 5.8 ? 4.9 : min(2.75, fLen - 0.5)) : 2.6, sp = fLen / nd, k = clamp(floor(u / sp), 0.0, nd - 1.0), x0 = k * sp + (sp - dw) * 0.5;
@@ -337,7 +353,7 @@ function facadeMaterial(THREE, set, U, o) {
           totalEmissiveRadiance += fRoom * fGlass * (1.0 - F) + diffuseColor.rgb * vec3(1.0, 0.68, 0.36) * min(fPorch, 1.6) * uNight * (1.0 - fGlass) * 0.6; }`);
   };
   if (arr && o.pom) m.defines = { WPOM: '' };
-  m.customProgramCacheKey = () => 'facade4' + (o.paint ? 'p' : '') + (arr ? 'A' : '') + (arr && o.pom ? 'P' : '');
+  m.customProgramCacheKey = () => 'facade5' + (o.paint ? 'p' : '') + (arr ? 'A' : '') + (arr && o.pom ? 'P' : '');
   return m;
 }
 

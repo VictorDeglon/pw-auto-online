@@ -695,7 +695,7 @@ export function facadeKit(frames, roles, P, o) {
     for (const p of openings({ style: o.style, role, len: f.len, fH: o.fH, floors: o.floors, seed, gBit: o.ent2 && role === 1 ? 1 : 0, gSide: 0 })) {
       const uc = (p.u0 + p.u1) / 2, w = p.u1 - p.u0;
       if (p.k === 'roll') { for (const u of [p.u0 - 0.18, p.u1 + 0.18]) box(items, 'box', f, u, g, 0.15, 0.36, 4.75, 0.3, 0x151515); box(items, 'box', f, uc, g + 4.3, 0.18, w + 0.72, 0.6, 0.36, 0x151515);
-        for (const u of [p.u0 + 0.3, p.u1 - 0.3]) box(items, 'box', f, u, g + 0.9, 0.09, 0.26, 0.5, 0.18, 0x1c1c1c); box(items, 'metal', f, uc, g + 5.1, 0.12, 0.3, 0.15, 0.25, 0x6b6e70); }
+        for (const u of [p.u0 - 0.18, p.u1 + 0.18]) box(items, 'box', f, u, g + 0.75, 0.36, 0.28, 0.5, 0.14, 0x1c1c1c); box(items, 'metal', f, uc, g + 5.1, 0.12, 0.3, 0.15, 0.25, 0x6b6e70); }
       if (p.k === 'entry' && P.box.vestibule) for (let k = 0; k < 7; k++) box(items, 'box', f, p.u0 - 1.2 + k * (w + 2.4) / 6, g, 4.6, 0.2, 0.95, 0.2, P.box.brand && P.box.brand.bollard || (k % 2 ? 0xc8a12a : 0xb3261e)); // bollards beyond the vestibule (a chain's own colour)
     } });
   // a weep screed: the galvanized strip along the foot of stucco walls, broken at doors and garage doors
