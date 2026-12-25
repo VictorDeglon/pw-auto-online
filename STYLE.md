@@ -36,6 +36,10 @@ Real Poway, at real scale, in sun-baked colour. Nothing toy-like, nothing plasti
   few night owls at three, the early risers from five; shops 85% until nine, then a quarter with a light left on. Lit
   rooms are bright enough to bloom. The far proxies (past `LOD_BLD`) carry the same windows on a grid of 3.2 m bays
   and 3 m floors, so a hillside of houses twinkles instead of glowing white.
+- **Leaves let light through:** a leaf lit from behind glows yellow-green, most where you look toward the sun (or a
+  street lamp) through it, and only where its light isn't shaded (per light, after the shadow:
+  `RE_Direct_Leaf` in `src/nature/vegetation.js`); the whole crown passes on a soft glow toward a low sun, and the far
+  stand-ins' thin edges glow the same way. Looking into a golden-hour sun, trees are dark crowns with lit rims.
 - **Dust** (`src/fx/dust.js`): forward-scattered motes. Most visible looking into the sun, thicker over dirt than
   lawns, none in rain or at night.
 - **World palette:** stucco creams and tans, terracotta and concrete tile, grey sidewalks, mid-grey sun-bleached

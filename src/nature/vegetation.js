@@ -169,7 +169,8 @@ void main() {
   vec3 nt = (texture2D(uNrm, vUv0).xyz * vW.x + texture2D(uNrm, vUv1).xyz * vW.y + texture2D(uNrm, vUv2).xyz * vW.z + texture2D(uNrm, vUv3).xyz * vW.w) * 2.0 - 1.0;
   vec3 N = normalize(vBr * nt.x + vBu * nt.y + vBf * max(nt.z, 0.05));
   float ndl = dot(N, uSunDir);
-  vec3 irr = uSunCol * max(ndl, 0.0) + mix(uGround, uSky, 0.5 * N.y + 0.5) + uSunCol * uTrans * max(-ndl, 0.0);
+  float thru = pow(max(dot(-vBf, uSunDir), 0.0), 5.0) * (1.0 - 0.6 * abs(dot(N, vBf))); // looking toward the sun through the crown: its thin edges glow most
+  vec3 irr = uSunCol * max(ndl, 0.0) + mix(uGround, uSky, 0.5 * N.y + 0.5) + uSunCol * (uTrans * max(-ndl, 0.0) + thru * 0.9) * vec3(1.0, 1.08, 0.55);
   gl_FragColor = vec4(a.rgb * vTint * irr * RECIPROCAL_PI, cov);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -194,8 +195,8 @@ function impostorMaterial(THREE, sp, U) {
 
 // near-mesh material patch, the way Unreal shades foliage: dithered fade-out beyond uNear (the impostor fades in under
 // it), wind sway growing with height plus a flutter on the leaves, an anti-aliased alpha cut that keeps its coverage in
-// the distance, and two-sided foliage: sunlight coming through the leaves when they're backlit or you look toward the
-// sun through the crown.
+// the distance, and two-sided foliage: light coming through the leaves when they're backlit or you look toward the
+// sun (or a lamp) through the crown, after its shadow (RE_Direct_Leaf).
 function patchNear(mat, U, sway, leaf) {
   const SW = { value: sway };
   mat.onBeforeCompile = sh => {
@@ -229,13 +230,26 @@ function patchNear(mat, U, sway, leaf) {
           if (cov < 0.02) discard;
           diffuseColor.a = cov;
         }`)
+      .replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>
+        // light through the leaves, per light and after its shadow (the sun, the moon, a street lamp): a leaf lit from
+        // behind glows yellow-green, most where you look toward the light through it (the GDC 2011 fast translucency:
+        // the view against the light bent by the normal), and not at all where the crown shades it
+        void RE_Direct_Leaf(const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in PhysicalMaterial material, inout ReflectedLight reflectedLight) {
+          RE_Direct_Physical(directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
+          vec3 Lt = directLight.direction + geometryNormal * 0.3;
+          float back = max(dot(-geometryNormal, directLight.direction), 0.0), thru = pow(clamp(dot(geometryViewDir, -normalize(Lt)), 0.0, 1.0), 5.0);
+          reflectedLight.directDiffuse += directLight.color * material.diffuseColor * (back * 0.35 + thru * 1.4) * vec3(1.0, 1.08, 0.55) * RECIPROCAL_PI;
+        }
+        #undef RE_Direct
+        #define RE_Direct RE_Direct_Leaf`)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
-        { vec3 Ls = normalize((viewMatrix * vec4(uSunDir, 0.0)).xyz), V = normalize(vViewPosition);
-          float back = max(dot(-normal, Ls), 0.0), thru = pow(max(dot(-V, Ls), 0.0), 4.0);
-          reflectedLight.directDiffuse += diffuseColor.rgb * uSunCol * (back * 0.22 + thru * 0.5) * vec3(1.0, 1.06, 0.62) * RECIPROCAL_PI; }`);
+        { // and what the whole crown passes on, scattered leaf to leaf: a soft glow toward a low sun even in its own shade
+          vec3 Ls = normalize((viewMatrix * vec4(uSunDir, 0.0)).xyz), V = normalize(vViewPosition);
+          float thru = pow(max(dot(-V, Ls), 0.0), 3.0);
+          reflectedLight.directDiffuse += diffuseColor.rgb * uSunCol * thru * 0.22 * vec3(1.0, 1.08, 0.55) * RECIPROCAL_PI; }`);
     sh.fragmentShader = fs;
   };
-  mat.customProgramCacheKey = () => 'nearveg3' + (leaf ? 'leaf' : '');
+  mat.customProgramCacheKey = () => 'nearveg4' + (leaf ? 'leaf' : '');
 }
 
 // ---------------------------------------------------------------- the renderer
