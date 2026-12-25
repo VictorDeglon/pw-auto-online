@@ -642,6 +642,7 @@ import { createSF } from './src/sf.js'; // the Sketchfab models: catalogue, load
 import { createSfPlacer } from './src/world/sfplace.js'; // ...and where the street furniture, park things and people at work go
 import * as BGU from 'three/addons/utils/BufferGeometryUtils.js';
 import { createStreams } from './src/world/streams.js';
+import { buildBridges } from './src/world/bridges.js';
 import * as PHS from './src/phs.js'; // PHS: Poway High School campus (assets/phs/phs.glb + data/phs.js)
 import { loadGround, groundPatch, groundStandIn, setGround, GROUND_RELIEF, setBiomes, BIO_U } from './src/nature/ground.js';
 import { createTreeFilter } from './src/world/treeFilter.js';
@@ -895,6 +896,7 @@ const POST = createPost(THREE, renderer, camera, postLevel(), { msaa: GFX.aa ? G
 { const d = (location.search.match(/[?&]dbg=(\w+)/) || [])[1]; if (POST.R && (d === 'vol' || d === 'ao')) POST.R.U.CU.uDbg.value = d === 'vol' ? 2 : 1; if (d === 'biome' || d === 'slope') BIO_U.gBioDbg.value = d === 'biome' ? 1 : 2; } // ?dbg=biome, ?dbg=slope: the ground (src/nature/ground.js)
 // what grows where (src/world/biomes.js): asked for now, in by the time the ground layers and the plants are
 const BIOME_P = loadBiomes(); let BM = null;
+const LEVELS_P = fetch('data/roadlevels.json').then(r => r.ok ? r.json() : null).catch(() => null); // bridges: which stretches of road are decks (tools/world/coretags.py)
 const STREAMS_P = fetch('data/streams.json').then(r => r.ok ? r.json() : null).catch(() => null); let CREEKS = null; // the creeks traced from the terrain (src/world/streamtrace.js)
 const biomeAt = (x, z) => BM ? BIOMES[BM.at(x, z)] : '';
 // the performance overlay (F3, ?stats; src/ui/perfhud.js): fps, CPU and GPU time a frame and where they go
@@ -1029,17 +1031,26 @@ function zoneHeightRaw(px, py) { // px,py in zone pixels; same triangulation as 
   return h00 + (h11 - h01) * fx + (h01 - h00) * fy;
 }
 const BLEND_PX = 128; // 64 m inside the core edge: blend coarse -> fine
+let BRIDGES = null; // src/world/bridges.js: the decks' girders, barriers, bents and abutments
 let ROADS = null; // src/world/roadsurface.js: the built surface (crowned asphalt, curbs, sidewalks, shoulders)
 // ground height the game stands on: the built road surface on asphalt and sidewalks; elsewhere, once the terrain mesh
 // exists, the mesh itself (so feet, wheels, grass and houses sit on the ground you see, not on a smooth function the
 // 12.8 m triangles only approximate); before that, the road bed / terrain the mesh is built from
 let MESH_READY = false;
 const ROAD_TOP = 0.06; // asphalt sits cleanly above the road bed mesh to prevent ground poke-through
+// who is asking heightAt: a car's or a person's height (else, for a car just placed, the way it faces), so on a bridge
+// they stand on its deck and under it on the road below. NaN and no way: the ground (everything placed in the world)
+let HINT_Y = NaN, HINT_FX = 0, HINT_FZ = 0;
+function deckHere(x, z) { // src/world/roadsurface.js deckAt: the deck's height when the one asking is up at it, else null
+  if (HINT_Y !== HINT_Y && !HINT_FX && !HINT_FZ) return null;
+  const q = ROADS.deckAt(x, z, terrainAt, undefined, HINT_Y, HINT_FX, HINT_FZ); return q ? q.h + ROAD_TOP : null; // (decks over decks: the one they're up at)
+}
 function heightAt(x, z) { // ... and on the Poway High campus, its own draped ground where that stands higher (src/phs.js)
   const h = heightAt0(x, z), p = PHS.groundAt(x, z); return p !== null && p > h ? p : h;
 }
 function heightAt0(x, z) {
   if (x > ARENA_X0) return arenaGround(x, z); // the crew-garage worlds, far east of town (src/games)
+  if (ROADS && ROADS.dcells) { const d = deckHere(x, z); if (d !== null) return d; }
   if (ROADS && ROADS.onRoad(x, z, 0.2)) return builtAt(x, z) + ROAD_TOP;
   if (MESH_READY) { const g = meshAt(x, z); if (g !== null) return benchOver(x, z, g); }
   return builtAt(x, z);
@@ -1441,7 +1452,9 @@ function tri(gb, a, b, c, ca, cb, cc, ua, ub, uc, hx, hy, hz) {
   if (gb.m) gb.m.push(gb.L, gb.L, gb.L);
 }
 let FAC = null; const FAC0 = [1, 1, STYLE.shed, 0]; // the facade of the wall being drawn (walls())
+let PAVE_DECK = -1; const _pdq = {}; // the road being paved when it has a bridge (buildLazy): its deck stretches lie on the deck
 function drapeAt(x, z) {
+  if (PAVE_DECK >= 0) { const q = ROADS.deckOf(PAVE_DECK, x, z, terrainAt, _pdq); if (q) return q.h; }
   if (ROADS && ROADS.onRoad(x, z, 0.5)) return builtAt(x, z);
   const g = MESH_READY ? meshAt(x, z) : null;
   return g !== null ? benchOver(x, z, g) : builtAt(x, z);
@@ -1555,6 +1568,7 @@ function collideCircle(pos, r, withTrees = true, y) { // y: the bottom of whatev
     const c = cgrid.get(ckey(gx, gz)); if (!c) continue;
     for (const bi of c.b) {
       const P = polys[bi]; if (P.stamp === st) continue; P.stamp = st; if (P.dead || (y !== undefined && y > P.top)) continue;
+      if (P.deck) { const yb = y !== undefined ? y : pos.y; if (!(yb >= P.base - 1.2 && yb <= P.top)) continue; } // (a bridge's barrier: only for what's up on its deck, not what passes under)
       if (pos.x + r < P.minx || pos.x - r > P.maxx || pos.z + r < P.minz || pos.z - r > P.maxz) continue;
       if (P.cut && P.cut.some(c => { const dx = pos.x - c.cx, dz = pos.z - c.cz; return Math.abs(dx * c.ux + dz * c.uz) < c.hu && Math.abs(dx * c.uz - dz * c.ux) < c.hv; })) continue; // inside an open shop: its own walls hold you (src/world/interiors.js)
       const p = P.p, n = p.length / 2;
@@ -4099,7 +4113,8 @@ function* paveRoadSteps(t, w, p, rd) {
   // (src/world/roadsurface.js planJunctions; the returns themselves: paveCorner); a cul-de-sac's bulb trims them too
   const J = ri >= 0 && RS.cuts ? RS.cuts[ri] : null, Lp = polyLen(p);
   const ends2 = (a0, a1) => [...(a0 ? [[-1, a0]] : []), ...(a1 ? [[Lp - a1, Lp + 1]] : [])];
-  const sideP = sg => piecesOf(p, [...(J ? J[sg > 0 ? '1' : '-1'] : []), ...ends2(c0, c1)]);
+  const DK = ri >= 0 && RS === ROADS && ROADS.spans && ROADS.spans[ri] ? ROADS.spans[ri].map(v => [v[0] - 1, v[1] + 1]) : []; // a bridge's deck: no walk, curb, strip or shoulder (src/world/bridges.js: its barriers)
+  const sideP = sg => piecesOf(p, [...(J ? J[sg > 0 ? '1' : '-1'] : []), ...ends2(c0, c1), ...DK]);
   if (t >= 1 && t <= 5 && curb) for (const sg of [1, -1]) {
     for (const q of sideP(sg)) {
       ribbon(ch.side, q, sw - 0.06, sg * (w / 2 + 0.03 + (sw - 0.06) / 2), 0.065, [0.86, 0.85, 0.81], 1); curbFace(ch.side, q, sg * (w / 2 + 0.02), sg);
@@ -4398,7 +4413,9 @@ const lazyQueue = []; let lazyJob = null;
 function* buildLazy(L) {
   const lc = newChunk(L.ch.cx, L.ch.cz), due = lazyDue;
   CHUNK_SINK = lc;
-  L.phase = 'roads'; for (const [t, w, p0, rd] of L.roads) for (const _ of paveRoadSteps(t, w, densify(p0, 3), rd)) if (due()) { CHUNK_SINK = null; yield; CHUNK_SINK = lc; }
+  L.phase = 'roads'; for (const [t, w, p0, rd] of L.roads) { const dk = rd && rd.ri !== undefined && ROADS.spans && ROADS.spans[rd.ri] ? rd.ri : -1; PAVE_DECK = dk; // (set only while this road's own steps run)
+    for (const _ of paveRoadSteps(t, w, densify(p0, 3), rd)) if (due()) { CHUNK_SINK = null; PAVE_DECK = -1; yield; CHUNK_SINK = lc; PAVE_DECK = dk; }
+    PAVE_DECK = -1; }
   for (const c of L.corners) paveCorner(c); // the junctions' curb returns (src/world/roadsurface.js planJunctions)
   for (const m of L.medians) paveMedian(m);
   L.phase = 'buildings'; for (const B of L.blds) { if (B.dead || B.gone) { B.drawn = false; continue; } buildingGeom(B, lc); if (due()) { CHUNK_SINK = null; yield; CHUNK_SINK = lc; } }
@@ -4611,6 +4628,7 @@ function outerRoads(core) {
   o.onAsphalt = (x, z, m) => core.onAsphalt(x, z, m) || (OUTER.ready && OUTER.onAsphalt(x, z, m));
   o.surfaceAt = (x, z, ter) => { const h = core.surfaceAt(x, z, ter); return h !== null ? h : OUTER.ready ? OUTER.surfaceAt(x, z) : null; };
   o.carveAt = (x, z, d) => core.carveAt(x, z, d) || (OUTER.ready ? OUTER.carveAt(x, z, d) : 0);
+  o.deckAt = (x, z, ter, out, y, fx, fz) => core.deckAt(x, z, ter, out, y, fx, fz); o.deckOf = (ri, x, z, ter, out) => core.deckOf(ri, x, z, ter, out); // (bridges: the core's own caches)
   return o;
 }
 const OUTER = createOuter({ budget: bgBudget,
@@ -5557,7 +5575,8 @@ function addRamp(x, z, rot, o = {}) {
   r.remove = () => { const i = RAMPS.indexOf(r); if (i >= 0) RAMPS.splice(i, 1); scene.remove(m); g.dispose(); };
   return r;
 }
-function groundPose(v) {
+function groundPose(v) { const h = HINT_Y; if (v.pos.y === v.pos.y && HINT_FX === 0 && HINT_FZ === 0) HINT_Y = v.pos.y; try { return groundPose0(v); } finally { HINT_Y = h; } }
+function groundPose0(v) {
   const hf = gh(v.pos.x + v.fx * v.spec.L * 0.42, v.pos.z + v.fz * v.spec.L * 0.42), hb = gh(v.pos.x - v.fx * v.spec.L * 0.42, v.pos.z - v.fz * v.spec.L * 0.42);
   const sx = v.fz, sz = -v.fx; const hl = gh(v.pos.x + sx * v.spec.W * 0.5, v.pos.z + sz * v.spec.W * 0.5), hr = gh(v.pos.x - sx * v.spec.W * 0.5, v.pos.z - sz * v.spec.W * 0.5);
   const hc = gh(v.pos.x, v.pos.z);
@@ -5583,7 +5602,8 @@ function landClean(v, hs) {
   }
   v.rotY = back ? wrapA(dir + Math.PI) : dir; v.vel.set(Math.sin(dir) * hs, Math.cos(dir) * hs); v.steer = 0;
 }
-function settleRail(v, dt) { // traffic on rails: height and tilt follow the ground through the same soft suspension
+function settleRail(v, dt) { const h = HINT_Y; HINT_Y = v.pos.y; try { return settleRail0(v, dt); } finally { HINT_Y = h; } }
+function settleRail0(v, dt) { // traffic on rails: height and tilt follow the ground through the same soft suspension
   if (!(dt > 0) || v.air) { settleCar(v); return; }
   const cx = v.pos.x - camera.position.x, cz = v.pos.z - camera.position.z;
   if (cx * cx + cz * cz > 220 * 220 && ((v.poseN = (v.poseN || 0) + 1) & 3)) { v.pos.y = gh(v.pos.x, v.pos.z) + (v.poseDy || 0); return; } // far off: the full five-point pose every 4th frame, the height between
@@ -5592,7 +5612,10 @@ function settleRail(v, dt) { // traffic on rails: height and tilt follow the gro
   v.pos.y += (g.y - v.pos.y) * ky; if (v.pos.y < g.y - 0.03 || Math.abs(g.y - v.pos.y) > 1.5) v.pos.y = g.y;
   v.pitch += wrapA(g.p - v.pitch) * kr; v.roll += wrapA(g.r - v.roll) * kr;
 }
-function settleCar(v, dt) { // without dt: snap to the ground (spawns, rail traffic). With dt: full vertical physics
+function settleCar(v, dt) { // (the bridge hint: driving, its own height; snapped, the way it faces, as a car placed on a deck runs along it)
+  const h = HINT_Y, fx = HINT_FX, fz = HINT_FZ; if (dt > 0) HINT_Y = v.pos.y; else { HINT_Y = NaN; HINT_FX = v.fx || 0; HINT_FZ = v.fz || 0; }
+  try { return settleCar0(v, dt); } finally { HINT_Y = h; HINT_FX = fx; HINT_FZ = fz; } }
+function settleCar0(v, dt) { // without dt: snap to the ground (spawns, rail traffic). With dt: full vertical physics
   const g = groundPose(v);
   if (!(dt > 0)) { v.air = false; v.vy = 0; v.pitchV = v.rollV = 0; v.pos.y = g.y; v.pitch = g.p; v.roll = wrapA(g.r + (v.flipped ? Math.PI : 0)); return; }
   const hc = v.spec.H / 2;
@@ -8165,7 +8188,7 @@ function boundsClamp(p) { // the edge of the world: the core, or the outer world
 }
 let greetCd = 0;
 // the ground the player stands on at (x, z): a shop's level floor, the terrain, or what the builder made
-function playerGround(x, z) { const f = INTERIORS ? INTERIORS.floorAt(x, z) : null; return Math.max(f ?? heightAt(x, z), typeof BUILDER !== 'undefined' && BUILDER ? BUILDER.surfaceAt(x, z, player.pos.y) : -1e9); }
+function playerGround(x, z) { const f = INTERIORS ? INTERIORS.floorAt(x, z) : null, h0 = HINT_Y; HINT_Y = player.pos.y; const hg = f ?? heightAt(x, z); HINT_Y = h0; return Math.max(hg, typeof BUILDER !== 'undefined' && BUILDER ? BUILDER.surfaceAt(x, z, player.pos.y) : -1e9); }
 // what's in front, within reach, to vault or climb (src/moves.js): a wall, a fence, a bench (the collision footprints),
 // or a step in the ground itself (a terrace's retaining wall); null if nothing
 function obstacleAhead(x, z, fx, fz, feet) {
@@ -9187,7 +9210,7 @@ function updatePeds(dt) {
     if (p.state !== 'dead' && p.state !== 'down' && p.state !== 'fly') { if (p.downClip && p.prevState === 'down') playOnce(p.rig, 'getup', { speed: 1.3 }); p.downClip = null; p.rig.body.rotation.set(0, 0, 0); p.rig.body.position.y = 0; p.posed = false; }
     else if ((p.state === 'dead' || p.state === 'down') && !p.downClip) { const sd = p.seed; p.rig.body.rotation.set(sd < 0.5 ? -Math.PI / 2 : Math.PI / 2, 0, (sd - 0.5) * 1.1); p.rig.body.position.y = 0.17; } // face down or face up, a little onto one side
     p.prevState = p.state;
-    p.pos.y = heightAt(p.pos.x, p.pos.z) + (p.state === 'fly' ? p.air : 0);
+    HINT_Y = p.pos.y; p.pos.y = heightAt(p.pos.x, p.pos.z) + (p.state === 'fly' ? p.air : 0); HINT_Y = NaN; // (on a bridge or under it)
     p.rig.g.position.copy(p.pos); p.rig.g.rotation.y = p.rotY;
     if (!p.remote) { _fs.center.set(p.pos.x, p.pos.y + 1, p.pos.z); p.rig.g.visible = dP < GFX.pedDraw && _frus.intersectsSphere(_fs); } // entity culling
     { const sh = dP < PED_SHADOW_M * GFX.lod, R = p.rig; if (R._sh !== sh) { R._sh = sh; if (!R._ms) { R._ms = []; R.g.traverse(o => { if (o.isMesh) { o.userData.cast0 = o.castShadow; R._ms.push(o); } }); } for (const o of R._ms) o.castShadow = sh && o.userData.cast0; } } // a person's shadow only near you (a skinned body per shadow draw)
@@ -10075,8 +10098,15 @@ let ROOF_TEX_P = null; // the roof photos' download, started with the others (lo
   buildHeightGrid();
   progress('Grading the roads…'); await new Promise(r => setTimeout(r, 0));
   ROAD_ENDS = findRoadEnds(D.roads, D.buildings, D.bounds); for (const e of ROAD_ENDS) (D.roads[e.ri].ends || (D.roads[e.ri].ends = []))[e.end] = e; // cul-de-sacs and barricades (src/world/roadends.js)
-  { const core = new RoadSurface([...D.roads, ...bulbRoads(ROAD_ENDS, D.roads)], D.buildings); // the bulbs are road to drive, grade and keep clear
-    console.info('[roads] junction corners', core.planJunctions()); ROADS = outerRoads(core); D.roads.forEach((r, i) => { r.ri = i; }); } // corners and walk cuts: src/world/roadsurface.js
+  { const core = new RoadSurface([...D.roads, ...bulbRoads(ROAD_ENDS, D.roads)], D.buildings, { levels: ((await LEVELS_P) || {}).roads }); // the bulbs are road to drive, grade and keep clear; levels: the bridges
+    console.info('[roads] junction corners', core.planJunctions()); ROADS = outerRoads(core); D.roads.forEach((r, i) => { r.ri = i; }); // corners and walk cuts: src/world/roadsurface.js
+    try { BRIDGES = buildBridges(THREE, scene, core, { terrainAt, groundAt: (x, z) => heightAt(x, z) }); console.info('[roads] bridges', BRIDGES.count, core.liftStats);
+      for (const rl of BRIDGES.rails) for (let a = 0; a < rl.h.length - 1; a += 6) { // each barrier, in pieces: a wall from the deck up, only for what's up on the deck (collideCircle)
+        const b = Math.min(rl.h.length - 1, a + 6), P = rl.pts, side = [], back = []; let lo = 1e9, hi = -1e9;
+        for (let k = a; k <= b; k++) { const k0 = Math.max(0, k - 1), k1 = Math.min(rl.h.length - 1, k + 1), tx = P[k1 * 2] - P[k0 * 2], tz = P[k1 * 2 + 1] - P[k0 * 2 + 1], L = Math.hypot(tx, tz) || 1, nx = -tz / L * rl.w / 2, nz = tx / L * rl.w / 2;
+          side.push(P[k * 2] + nx, P[k * 2 + 1] + nz); back.unshift(P[k * 2] - nx, P[k * 2 + 1] - nz); lo = Math.min(lo, rl.h[k]); hi = Math.max(hi, rl.h[k]); }
+        addPoly(side.concat(back), lo, hi + 0.9); polys[polys.length - 1].deck = true; }
+    } catch (e) { console.error('[bridges]', e); } }
   computeWalks();
   if (await OUTER.init()) addOuterLandmarks(); // the outer world's tile index (assets/world), when there is one
   progress('Loading textures and models…');
@@ -10345,7 +10375,7 @@ requestAnimationFrame(frame);
 window.__gtpAudit = { M, SURF: () => SURF, TERR, get PADS() { return PADS; }, inParkingLot, collideCircle, meshAt, pedArea, feetAt, edges, walkable, pip, polys, cgrid, ckey, CELL, D, CHUNK, updateChunkVisibility, onSand,
   chimneys: () => ({ cells: CHIMNEYS.size, n: [...CHIMNEYS.values()].reduce((t, v) => t + v.length / 4, 0), share: fireShare(), month: clock.month, live: chimSmoke.life.filter(l => l > 0).length }),
   GFX: () => GFX, PLANT_CLEAR, GARDEN, mapAreas, standAt, builtAt, natAt, inBuilding: (x, z) => ROAD_FIT.inside(x, z) }; // (and for tools/worldcheck/check.js: the preset, the places kept clear of plants, the map's areas, the ground functions)
-window.__gtp = { curb: { cars: curbCars, update: dt => updateCurbParking(dt) }, MYCAR, startSpot, placeAt, prof: PROF, get POWER() { return POWER; }, loadPower, get HARBOR() { return HARBOR; }, get CREEKS() { return CREEKS; }, get WATER() { return WATER; }, EDGE_SPOTS, Vehicle, CAR, settleCar, get ROAD_ENDS() { return ROAD_ENDS; }, OUTER, teleport, openGarage, closeGarage, SHOW, get SALES() { return SALES; }, garageSite, lakeShore, ll, BLD, buildingsNear, SURF: () => SURF, AIRPORT_PLANES, get garageOpen() { return garageOpen; }, get BUILDER() { return BUILDER; }, edgesN: () => edges.length, polysN: () => polys.length, polysAt: i => polys[i], get PARK() { return PARK; }, get INTERIORS() { return INTERIORS; }, get SIGNALS() { return SIGNALS; }, skyU, dentCar, PROPS, fellProp, fallers, get PILOT() { return PILOT; }, FLY, spawnJet, cheat: { handle: t => CHEAT.handle(t), CHEAT, CH, JET, WW, RW, closeMenus, SCORE, nukeAt, nukeBlast, NUKE_FX, BLD_REPAIR: () => rebuilding.length }, busyAt, HOME, NET, WORLD, PROPS, fellProp, toggleMap: () => toggleMap(), toggleTravel: () => toggleTravel(), CHUNK_STATS, POST, get PLAZA() { return PLAZA; }, crowd: { groups, startPullOver, startToCar, campusWant, get campusC() { return campusC; } }, renderer, explosionAt, BLD, FX, collapseBuilding, ACH, openShop: () => openShop(DEALERS[0]), closeShop, DEALERS, pctl: { get emote() { return emote; } }, nature: NATURE, player, vehicles, peds, police, keys, cam, toggleCar, crime, setWeather, setWanted, save, persist, heightAt, groundAt, terrainAt, offLimits, boats, LAKES, get ROADS() { return ROADS; }, get DEALER() { return DEALER; }, scene, camera, THREE, chunks, aerPx, ctx, bus, clock, story: storyDebug, setPaused, HGdata: () => ({ HG, HGW, HGH, HBASE }), step: (n, dt) => { for (let i = 0; i < n; i++) tick(dt); }, buildNear: (x, z, r) => buildLazyNear(x, z, r), roofPhoto: i => ({ dark: roofPhotoDark(BLD[i]), colour: roofPhotoColor(BLD[i]) }), stepProf: (n, dt) => { for (let i = 0; i < n; i++) { PROF.start(); tick(dt); PROF.end(); } }, traffic: { inters, signalAspect, lightState, stats: trafficStats, teleport: trafficTeleport, dump: trafficDump, sim: trafficSim, TS, ctlAt, juncs, edges, get n() { return TRAFFIC_N; }, set n(k) { TRAFFIC_N = k; } }, signalAspect, get simTime() { return simTime; }, get hour() { return hour; }, set hour(h) { hour = h; } };
+window.__gtp = { curb: { cars: curbCars, update: dt => updateCurbParking(dt) }, MYCAR, startSpot, placeAt, prof: PROF, get POWER() { return POWER; }, loadPower, get HARBOR() { return HARBOR; }, get CREEKS() { return CREEKS; }, get BRIDGES() { return BRIDGES; }, get WATER() { return WATER; }, EDGE_SPOTS, Vehicle, CAR, settleCar, get ROAD_ENDS() { return ROAD_ENDS; }, OUTER, teleport, openGarage, closeGarage, SHOW, get SALES() { return SALES; }, garageSite, lakeShore, ll, BLD, buildingsNear, SURF: () => SURF, AIRPORT_PLANES, get garageOpen() { return garageOpen; }, get BUILDER() { return BUILDER; }, edgesN: () => edges.length, polysN: () => polys.length, polysAt: i => polys[i], get PARK() { return PARK; }, get INTERIORS() { return INTERIORS; }, get SIGNALS() { return SIGNALS; }, skyU, dentCar, PROPS, fellProp, fallers, get PILOT() { return PILOT; }, FLY, spawnJet, cheat: { handle: t => CHEAT.handle(t), CHEAT, CH, JET, WW, RW, closeMenus, SCORE, nukeAt, nukeBlast, NUKE_FX, BLD_REPAIR: () => rebuilding.length }, busyAt, HOME, NET, WORLD, PROPS, fellProp, toggleMap: () => toggleMap(), toggleTravel: () => toggleTravel(), CHUNK_STATS, POST, get PLAZA() { return PLAZA; }, crowd: { groups, startPullOver, startToCar, campusWant, get campusC() { return campusC; } }, renderer, explosionAt, BLD, FX, collapseBuilding, ACH, openShop: () => openShop(DEALERS[0]), closeShop, DEALERS, pctl: { get emote() { return emote; } }, nature: NATURE, player, vehicles, peds, police, keys, cam, toggleCar, crime, setWeather, setWanted, save, persist, heightAt, groundAt, terrainAt, offLimits, boats, LAKES, get ROADS() { return ROADS; }, get DEALER() { return DEALER; }, scene, camera, THREE, chunks, aerPx, ctx, bus, clock, story: storyDebug, setPaused, HGdata: () => ({ HG, HGW, HGH, HBASE }), step: (n, dt) => { for (let i = 0; i < n; i++) tick(dt); }, buildNear: (x, z, r) => buildLazyNear(x, z, r), roofPhoto: i => ({ dark: roofPhotoDark(BLD[i]), colour: roofPhotoColor(BLD[i]) }), stepProf: (n, dt) => { for (let i = 0; i < n; i++) { PROF.start(); tick(dt); PROF.end(); } }, traffic: { inters, signalAspect, lightState, stats: trafficStats, teleport: trafficTeleport, dump: trafficDump, sim: trafficSim, TS, ctlAt, juncs, edges, get n() { return TRAFFIC_N; }, set n(k) { TRAFFIC_N = k; } }, signalAspect, get simTime() { return simTime; }, get hour() { return hour; }, set hour(h) { hour = h; } };
 // ============================================================ menus and online play (src/ui/shell.js, src/online/*)
 let online = false, netT = 0, badgeT = 0, lastHit = null, SENS = 1;
 const INPUT_KEY = 'pw-auto-online-input';

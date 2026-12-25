@@ -113,7 +113,7 @@ function pickChunks(G, A, opts) {
 
 // ===================================================================== roads (the data and the built surface)
 async function checkRoads(ctx) {
-  const { R, G } = ctx, f = new Found('Centre lines: spike (the line doubles back on itself, over 150°), kink (over 70° between two short pieces: the ribbon folds), dup (two points within 5 cm), cross (a road crossing itself). width: a street that continues under the same name and kind with its width jumping by over 40%. Profile (every 4 m): steep (over 25% grade), hump/dip (the grade changes by over 15% within 8 m: cars take off or bottom out), high/low (the road over 6 m above or below the land under it). d: degrees, metres, or the grade.');
+  const { R, G } = ctx, f = new Found('Centre lines: spike (the line doubles back on itself, over 150°), kink (over 70° between two short pieces: the ribbon folds), dup (two points within 5 cm), cross (a road crossing itself). width: a street that continues under the same name and kind with its width jumping by over 40%. Profile (every 4 m): steep (over 25% grade), hump/dip (the grade changes by over 15% within 8 m: cars take off or bottom out), high/low (the road over 6 m above or below the land under it, past what a bridge or its approach is raised on purpose). Levels: clear (a bridge deck with under 4.6 m of headroom over the road crossing under it; d: the headroom), level (two roads crossing with no junction and no bridge: driven at grade where the real ones pass over each other; d: their height difference). d: degrees, metres, or the grade.');
   if (!R) { f.notes.push('no ROADS'); return f.out(); }
   const roads = R.roads, n = Math.min(roads.length, ctx.D.roads.length + 2000), ends = new Map(), key = (x, z) => Math.round(x * 2) + ',' + Math.round(z * 2);
   for (let i = 0; i < n; i++) {
@@ -144,7 +144,8 @@ async function checkRoads(ctx) {
     }
     for (let s = 0; s <= L; s += 12) {
       const [x, z] = pt(s), h = R.profileAt(i, s, G.terrainAt), t = G.terrainAt(x, z); if (t === null || !(h === h)) continue;
-      if (Math.abs(h - t) > 6 && !nearBridge(R, i, x, z)) f.add(h > t ? 'high' : 'low', x, z, r1(h - t), what);
+      const LF = R.LIFT && R.LIFT.get(i), lift = LF ? LF[Math.min(LF.length - 1, Math.round(s / 4))] : 0; // (raised on purpose: a bridge and its approach fill)
+      if (Math.abs(h - t - lift) > 6 && !nearBridge(R, i, x, z)) f.add(h - lift > t ? 'high' : 'low', x, z, r1(h - t - lift), what);
     }
     if ((i & 255) === 255) await wait();
   }
@@ -153,6 +154,23 @@ async function checkRoads(ctx) {
     const [a, b] = L.map(i => roads[i]); if (a[0] !== b[0] || a[1] !== b[1]) continue;
     const wa = a[2], wb = b[2]; if (Math.abs(wa - wb) / Math.min(wa, wb) > 0.4) { const p = a[3], e = key(p[0], p[1]) === key(b[3][0], b[3][1]) || key(p[0], p[1]) === key(b[3][b[3].length - 2], b[3][b[3].length - 1]) ? 0 : p.length - 2; f.add('width', p[e], p[e + 1], r1(wb - wa), `${(ctx.D.names && ctx.D.names[a[0]]) || ''} (roads ${L.join(', ')})`, `${r1(wa)} m to ${r1(wb)} m`); }
   }
+  // levels: roads crossing (not meeting at a shared point): one should be a bridge over the other, with headroom
+  if (R.spans) { const C = 50, grid = new Map(), seg = [];
+    roads.forEach((r, i) => { if (!r || r[1] === 6 || !(r[0] >= -1)) return; const p = r[3]; let cum = 0;
+      for (let k = 0; k < p.length - 2; k += 2) { const L = Math.hypot(p[k + 2] - p[k], p[k + 3] - p[k + 1]), id = seg.length; seg.push([i, p[k], p[k + 1], p[k + 2], p[k + 3], cum]); cum += L;
+        for (let gx = Math.floor(Math.min(p[k], p[k + 2]) / C); gx <= Math.floor(Math.max(p[k], p[k + 2]) / C); gx++) for (let gz = Math.floor(Math.min(p[k + 1], p[k + 3]) / C); gz <= Math.floor(Math.max(p[k + 1], p[k + 3]) / C); gz++) { const g = gx + ',' + gz; let l = grid.get(g); if (!l) grid.set(g, l = []); l.push(id); } } });
+    const seen = new Set();
+    for (const l of grid.values()) for (let a = 0; a < l.length; a++) for (let b = a + 1; b < l.length; b++) {
+      const A = seg[l[a]], B = seg[l[b]]; if (A[0] === B[0]) continue; const pk = l[a] < l[b] ? l[a] + ':' + l[b] : l[b] + ':' + l[a]; if (seen.has(pk)) continue; seen.add(pk);
+      const X = segX(A[1], A[2], A[3], A[4], B[1], B[2], B[3], B[4]); if (!X) continue;
+      if ([A, B].some(S => [[S[1], S[2]], [S[3], S[4]]].some(([px, pz]) => Math.hypot(px - X[0], pz - X[1]) < 1.5))) continue; // (at a shared point: a junction drawn as a crossing)
+      const ra = roads[A[0]], rb = roads[B[0]]; if (ra[0] >= 0 && ra[0] === rb[0]) continue;
+      const sa = A[5] + Math.hypot(X[0] - A[1], X[1] - A[2]), sb = B[5] + Math.hypot(X[0] - B[1], X[1] - B[2]);
+      const da = R.inSpan(A[0], sa, 1), db = R.inSpan(B[0], sb, 1), ha = R.profileAt(A[0], sa, G.terrainAt), hb = R.profileAt(B[0], sb, G.terrainAt); if (!(ha === ha && hb === hb)) continue;
+      const nm = roads => roads.map(r => (r[0] >= 0 && ctx.D.names ? ctx.D.names[r[0]] : '#')).join(' / ');
+      if (da !== db) { const room = (da ? ha - hb : hb - ha) - 1.5; if (room < 4.6) f.add('clear', X[0], X[1], r1(room), 'clear ' + nm([ra, rb]) + ` (roads ${A[0]}, ${B[0]})`); }
+      else if (!da) f.add('level', X[0], X[1], r1(Math.abs(ha - hb)), 'level ' + nm([ra, rb]) + ` (roads ${A[0]}, ${B[0]})`);
+    } }
   f.notes.push(`${n} roads checked`);
   return f.out(40);
 }
@@ -437,7 +455,12 @@ function makeGPU(G, A) {
       const meshes = meshesOver(cx, cz), names = matNames(A), nm = o => meshName(names, o);
       // the collision height at every texel, and where not to compare (in a building, a pool, water)
       const hd = hTex.image.data, skipT = new Uint8Array(N * N), pools = ctx.D.pools || [];
-      for (let i = 0; i < N * N; i++) { const [x, z] = at(i); hd[i * 4] = G.heightAt(x, z); hd[i * 4 + 3] = 1; if ((i & 32767) === 32767) await wait(); }
+      // (under a bridge, what's drawn on top is its deck: what you'd land on from above, the deck's top; its barriers stand
+      // over the deck by design and aren't compared)
+      const dq = {};
+      for (let i = 0; i < N * N; i++) { const [x, z] = at(i); hd[i * 4] = G.heightAt(x, z); hd[i * 4 + 3] = 1;
+        const q = RD && RD.dcells && RD.deckAt(x, z, G.terrainAt, dq, 1e9); if (q) { hd[i * 4] = Math.max(hd[i * 4], q.h + 0.06); if (q.d > RD.roads[q.road][2] / 2 + RD.sw[q.road] - 0.7) skipT[i] = 1; }
+        if ((i & 32767) === 32767) await wait(); }
       // (and the graded pads: the ground shader cuts the hill away and fills the slope out to a pad's level, src/nature/ground.js
       // padCut, which a capture with its own material can't reproduce; a pad's ground is compared nowhere else, so say so)
       const PD = A.PADS; let nPad = 0;
