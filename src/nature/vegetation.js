@@ -15,8 +15,9 @@ export const IGN = 'fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.0671105
 // ---------------------------------------------------------------- loading
 // maxTex: the impostor atlases are cut down to this many pixels on their long side (up to 3072 x 3072 each, ~290 MB of
 // GPU memory for the set; 1024 on Potato), off the main thread, and their decoded copies let go once they're up.
-export async function loadVegetation(THREE, gltfLoader, renderer, base = 'assets/nature/', { maxTex = 0 } = {}) {
+export async function loadVegetation(THREE, gltfLoader, renderer, base = 'assets/nature/', { maxTex = 0, drop = null } = {}) {
   const man = await (await fetch(base + 'veg.json')).json();
+  if (drop) for (const k of drop) delete man.species[k]; // (drop: species grown in code instead, not downloaded)
   const texLoader = new THREE.TextureLoader();
   const cut = t => { const im = t.image, s = maxTex / Math.max(im.width, im.height); if (!(s < 1) || typeof createImageBitmap === 'undefined') return t;
     return createImageBitmap(im, { resizeWidth: Math.round(im.width * s), resizeHeight: Math.round(im.height * s), resizeQuality: 'high', imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' })

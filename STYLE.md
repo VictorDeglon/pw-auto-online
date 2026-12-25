@@ -44,12 +44,17 @@ Real Poway, at real scale, in sun-baked colour. Nothing toy-like, nothing plasti
   lawns, none in rain or at night.
 - **World palette:** stucco creams and tans, terracotta and concrete tile, grey sidewalks, mid-grey sun-bleached
   asphalt, golden wild oats, olive chaparral, tan decomposed granite, warm granite boulders. Wild ground is never
-  blue-grey (`src/nature/ground.js` warms it). Jacarandas are in leaf, not purple, except in late spring. Trees and
-  shrubs are real models where a good one exists: Poly Haven scans (olive, scrub oak, jacaranda, chaparral, garden
-  shrubs) and Sketchfab's PlantCatalog and others (Mexican and California fan palms, Canary Island date palms, slender
-  date palms for the queen palms, an oak, Italian cypress, bottlebrush, lemon and orange, spineless yucca, prickly
-  pear; `assets/nature/CREDITS.md`), grown in code where not (gums, peppers, pines, sycamores). Palms stand at their
-  species' height.
+  blue-grey (`src/nature/ground.js` warms it). Jacarandas are in leaf, not purple, except in late spring.
+- **Trees, leaf by leaf:** the broadleaf trees (olive, coast live oak, scrub oak, lemon and orange, young street trees,
+  jacaranda, California pepper, blue gum, western sycamore) are grown limb by limb (`crown` in
+  `src/nature/proctrees.js`): trunk, limbs, branches and twigs out to the skin of a lobed crown, and on the twigs sprays
+  of real-size scanned leaves (or compound leaves built from their leaflets), every leaf its own shape with sky between,
+  so the limbs show through. A crown is dark inside and bright at its sunny top and rim. Each species has its habit: an
+  olive's silver-grey leaves on a gnarled, often many-stemmed trunk; a live oak low and wider than it's tall, dark;
+  a pepper tree's curtain of hanging twigs with pink berries in winter; a gum's open clumps of hanging leaves high on a
+  pale trunk; a sycamore's big lobed leaves going over to tan in winter; citrus dense and dark with fruit. Palms,
+  Italian cypress, bottlebrush, yucca, prickly pear and the chaparral are real models (Sketchfab's PlantCatalog and
+  others, `assets/nature/CREDITS.md`); pines are grown in code. Palms stand at their species' height.
 
 ## UI (`src/ui/sunset.css`, `src/ui/palette.js`, `src/ui/icons.js`)
 

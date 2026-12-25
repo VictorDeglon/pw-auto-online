@@ -651,7 +651,7 @@ import { loadBiomes, BIOMES, BIOME_PLANTS } from './src/world/biomes.js';
 import { createPerfHud } from './src/ui/perfhud.js';
 import { buildCoverMap, GroundCover, scatterShrubs, scatterOnCover, loadCards } from './src/nature/groundcover.js';
 import { loadPHPlants, grassCard, groundCard } from './src/nature/phplants.js';
-import { growTrees, growShrubs } from './src/nature/proctrees.js';
+import { growTrees, growShrubs, GROWN } from './src/nature/proctrees.js';
 import { wildPlanner } from './src/nature/wild.js';
 import { loadRocks, loadBoulders } from './src/nature/rocks.js';
 import { createFauna } from './src/nature/fauna.js';
@@ -1522,6 +1522,13 @@ const polys = []; // {p, base, top, minx,maxx,minz,maxz, stamp}
 const treeC = [];
 let stampN = 1;
 const ckey = (gx, gz) => (gx + 4000) * 10000 + (gz + 4000);
+// every chimney top the builder raises, by 100 m cell, for their wood smoke (updateChimneys)
+const CHIMNEYS = new Map(), CH_CELL = 100;
+function chimneyAt(x, y, z) {
+  const k = ckey(Math.floor(x / CH_CELL), Math.floor(z / CH_CELL)); let a = CHIMNEYS.get(k); if (!a) CHIMNEYS.set(k, a = []);
+  for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - x) < 0.5 && Math.abs(a[i + 2] - z) < 0.5) return; // a chunk built again
+  const h = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453; a.push(x, y, z, h - Math.floor(h));
+}
 function gridAdd(minx, minz, maxx, maxz, kind, idx) {
   for (let gx = Math.floor(minx / CELL); gx <= Math.floor(maxx / CELL); gx++)
     for (let gz = Math.floor(minz / CELL); gz <= Math.floor(maxz / CELL); gz++) {
@@ -2566,6 +2573,7 @@ function genBuilding(B, ch, F) {
     FAC = null;
     for (let ci = 0; ci < (P.chimneys ?? (P.chimney ? 1 : 0)); ci++) { const c = chimneyOf(fr, roles, g, wallTop, pitch, rr); if (c) { // a chase clad like the walls, its cap and the spark arrestor
       c.y1 = Math.max(wallTop + 1.1, roofTopNear(R, c.x, c.z, 3) + 0.7); /* up past the roof within 3 m of it (the code's 10 ft rule), no further */
+      chimneyAt(c.x, c.y1 + 0.45, c.z); /* where its smoke rises (updateChimneys) */
       if (arr) slot0.L = skinL; obox(ch.wall[0], c.x, c.z, c.tx, c.tz, c.hu, c.ho, c.y0, c.y1, wallCs); if (arr) slot0.L = matIdx === 0 ? skinL : keep[1];
       obox(ch.wall[3], c.x, c.z, c.tx, c.tz, c.hu + 0.07, c.ho + 0.07, c.y1, c.y1 + 0.09, hex(0x8a8580));
       obox(ch.wall[3], c.x, c.z, c.tx, c.tz, 0.2, 0.2, c.y1 + 0.09, c.y1 + 0.42, hex(0x2c2a28)); } }
@@ -3650,8 +3658,8 @@ async function plantNature() {
     const e = { p: q.flat(), x0, z0, x1, z1 }; for (let i = Math.floor(x0 / 32); i <= Math.floor(x1 / 32); i++) for (let j = Math.floor(z0 / 32); j <= Math.floor(z1 / 32); j++) { const k = i * 100003 + j; let a = paveG.get(k); if (!a) paveG.set(k, a = []); a.push(e); } } }
   const onPaving = (x, z) => { for (const e of paveG.get(Math.floor(x / 32) * 100003 + Math.floor(z / 32)) || []) if (x >= e.x0 && x <= e.x1 && z >= e.z0 && z <= e.z1 && pip(x, z, e.p)) return true; return false; };
   const yardBlocked = NATURE.yardBlocked = (x, z) => offLimits(x, z, -0.2) || (!!ROADS && ROADS.inFillet(x, z)) || inParkingLot(x, z) || inPoolAt(x, z, 0.4) || solidAt(x, z) || onPaving(x, z); // (NATURE.: for tools/worldcheck)
-  try { // the species the scans don't cover, grown in code and baked into impostors (src/nature/proctrees.js)
-    const grown = await growTrees(THREE, renderer, undefined, { skip: new Set(NATURE.lib.species.keys()) }); for (const [k, sp] of grown) NATURE.lib.species.set(k, sp); // the real models (palms, oaks, cypress) win
+  try { // the broadleaf trees, grown limb by limb with sprays of real leaves, and the species the scans don't cover, baked into impostors (src/nature/proctrees.js)
+    const grown = await growTrees(THREE, renderer, undefined, { skip: new Set(NATURE.lib.species.keys()), detail: { potato: 0.45, low: 0.6, medium: 0.8 }[GFX.id] || 1 }); for (const [k, sp] of grown) NATURE.lib.species.set(k, sp); // the scanned palms and cypress win
   } catch (e) { console.warn('[nature] grown trees', e); }
   try { // Poway's wild shrubs, grown in code: the sage scrub's and the chaparral's (src/nature/proctrees.js, planted by src/nature/wild.js)
     const grown = await growShrubs(THREE, renderer); for (const [k, sp] of grown) NATURE.lib.species.set(k, sp); nearShrubs(NATURE.lib);
@@ -4813,7 +4821,7 @@ const CHUNK_STATS = { shown: 0, detail: 0 };
 
 // ============================================================ particles
 class Particles {
-  constructor(n, additive) {
+  constructor(n, additive, op = 1) {
     this.n = n; this.i = 0;
     this.pos = new Float32Array(n * 3); this.col = new Float32Array(n * 3); this.size = new Float32Array(n); this.alpha = new Float32Array(n);
     this.vel = new Float32Array(n * 3); this.life = new Float32Array(n); this.max = new Float32Array(n); this.grow = new Float32Array(n); this.grav = new Float32Array(n); this.floor = new Float32Array(n);
@@ -4821,11 +4829,11 @@ class Particles {
     g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(this.col, 3));
     g.setAttribute('size', new THREE.BufferAttribute(this.size, 1)); g.setAttribute('alpha', new THREE.BufferAttribute(this.alpha, 1));
     this.mat = new THREE.ShaderMaterial({
-      uniforms: { map: { value: softTex }, scale: { value: innerHeight / 2 } }, transparent: true, depthWrite: false,
+      uniforms: { map: { value: softTex }, scale: { value: innerHeight / 2 }, uOp: { value: op } }, transparent: true, depthWrite: false,
       blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending, vertexColors: true,
       vertexShader: `attribute float size; attribute float alpha; varying float vA; varying vec3 vC; uniform float scale;
         void main(){ vA=alpha; vC=color; vec4 mv=modelViewMatrix*vec4(position,1.); gl_PointSize=size*scale/-mv.z; gl_Position=projectionMatrix*mv; }`,
-      fragmentShader: `uniform sampler2D map; varying float vA; varying vec3 vC; void main(){ vec4 t=texture2D(map,gl_PointCoord); gl_FragColor=vec4(vC,t.a*vA); }`,
+      fragmentShader: `uniform sampler2D map; uniform float uOp; varying float vA; varying vec3 vC; void main(){ vec4 t=texture2D(map,gl_PointCoord); gl_FragColor=vec4(vC,t.a*vA*uOp); }`,
     });
     this.pts = new THREE.Points(g, this.mat); this.pts.frustumCulled = false; scene.add(this.pts);
   }
@@ -4848,6 +4856,29 @@ class Particles {
   }
 }
 const smoke = new Particles(700, false), fire = new Particles(500, true);
+// Wood smoke from chimneys (STYLE.md "Chimney smoke"). The builder keeps every chimney top here (chimneyAt); on a cool
+// evening some have a fire going (more in winter and in the rain, few on a Santa Ana, the fire weather) and a faint wisp
+// rises and leans with the wind: the sea breeze carries it inland (east), a Santa Ana out to sea.
+const chimSmoke = new Particles(560, false, 0.3); // (the chimneys: CHIMNEYS, by ckey)
+const FIRE_MONTH = [1, 0.85, 0.5, 0.2, 0.05, 0, 0, 0, 0.02, 0.15, 0.6, 1]; // January .. December
+function fireShare() { // the share of chimneys with a fire going now
+  const h = hour, t = h >= 17 && h < 23.5 ? 0.32 : h >= 6 && h < 9.5 ? 0.12 : h < 6 || h >= 23.5 ? 0.06 : 0.015;
+  return Math.min(0.6, FIRE_MONTH[clock.month - 1] * t * (1 + weather.rain * 0.6 + weather.cloud * 0.3) * (weather.key === 'santaana' ? 0.25 : 1));
+}
+const _chimC = new THREE.Color(), _chimD = new THREE.Color(0.8, 0.79, 0.77), _chimN = new THREE.Color(0.13, 0.13, 0.15);
+function updateChimneys(dt) {
+  const share = fireShare(); if (share < 0.004) return;
+  const c = camera.position, gx = Math.floor(c.x / CH_CELL), gz = Math.floor(c.z / CH_CELL), santa = weather.key === 'santaana';
+  const w = 0.35 + 1.5 * (NATURE.U ? NATURE.U.uWind.value : 0.3), wx = (santa ? -0.85 : 1) * w, wz = (santa ? -0.5 : 0.15) * w;
+  _chimC.copy(_chimD).lerp(_chimN, nightAmount); let n = 0;
+  for (let i = gx - 2; i <= gx + 2; i++) for (let j = gz - 2; j <= gz + 2; j++) {
+    const a = CHIMNEYS.get(ckey(i, j)); if (!a) continue;
+    for (let k = 0; k < a.length && n < 32; k += 4) {
+      if (a[k + 3] > share) continue; const dx = a[k] - c.x, dz = a[k + 2] - c.z; if (dx * dx + dz * dz > 200 * 200) continue; n++;
+      if (Math.random() < dt * 2.2) chimSmoke.emit(a[k] + rand(-0.12, 0.12), a[k + 1], a[k + 2] + rand(-0.12, 0.12), wx * rand(0.25, 0.4), rand(0.6, 1), wz * rand(0.25, 0.4) + rand(-0.08, 0.08), rand(0.45, 0.7), rand(6, 8.5), _chimC.r, _chimC.g, _chimC.b, rand(0.45, 0.65));
+    }
+  }
+}
 const NUKE_FX = createNukeFX(THREE, scene, { potato: 0.35, low: 0.55, medium: 0.8, high: 1, ultra: 1 }[GFX.id] || 0.8); // the nuke's flash, shockwave and mushroom cloud (src/fx/nuke.js)
 const FX = createFX({ THREE, scene, camera, heightAt: (x, z) => heightAt(x, z), smoke, fire, quality: { potato: 0.35, low: 0.6, medium: 1, high: 1.2, ultra: 1.5 }[GFX.id] || 1 }); // src/fx/fx.js
 const SKIDS = createSkids(THREE, scene, { max: GFX.id === 'potato' ? 800 : 3000 }); // tyre marks (src/fx/skids.js), laid by wheelFx
@@ -9961,7 +9992,7 @@ function tick(rdt) {
     orbit += rdt * 0.05; simTime += rdt;
     const cx = spawnPt.x, cz = spawnPt.z, cy = heightAt(cx, cz);
     camera.position.set(cx + Math.cos(orbit) * 160, cy + 70, cz + Math.sin(orbit) * 160); camera.lookAt(cx, cy, cz); sky.position.copy(camera.position);
-    updateWeather(rdt * 0.3); updatePopulation(rdt); trafficPre(rdt); updateVehicles(rdt); updatePeds(rdt); smoke.update(rdt); fire.update(rdt);
+    updateWeather(rdt * 0.3); updatePopulation(rdt); trafficPre(rdt); updateVehicles(rdt); updatePeds(rdt); smoke.update(rdt); fire.update(rdt); chimSmoke.update(rdt);
     sigT -= rdt; if (sigT <= 0) { sigT = 0.1; updateSignals(); }
     visT -= rdt; if (visT <= 0) { visT = 1; updateChunkVisibility(cx, cz); }
     // where a solo and an online game start, built a little each frame while you're on the menu, so going in is
@@ -9998,7 +10029,7 @@ function tick(rdt) {
   if (CLUB) CLUB.update(dt, focusPos(), nightAmount);
   if (PARK && !WORLD.following) PARK.update(dt, focusPos());
   PROF.mark('plaza+park'); sigT -= rdt; if (sigT <= 0) { sigT = 0.1; updateSignals(); }
-  smoke.update(dt); fire.update(dt); NUKE_FX.update(rdt, skyU.horizon.value);
+  smoke.update(dt); fire.update(dt); updateChimneys(dt); chimSmoke.update(dt); NUKE_FX.update(rdt, skyU.horizon.value);
   for (let i = tracers.length - 1; i >= 0; i--) { tracers[i].t -= dt; if (tracers[i].t <= 0) { scene.remove(tracers[i].l); tracers[i].l.geometry.dispose(); tracers.splice(i, 1); } }
   PROF.mark('fx'); updateHold(rdt); updateCamera(rdt); updateBubbles(rdt); updateHud(rdt); PROF.mark('hud'); drawMinimap(); PROF.mark('minimap'); updateBeacons(rdt);
   if (MYCAR.v && (MYCAR.v.removed || MYCAR.v.dead || player.inCar === MYCAR.v)) MYCAR.v = null; // back in it (or it's gone): no more marker
@@ -10152,7 +10183,7 @@ async function loadLater() {
     const air = createAirTraffic(THREE, scene, AIR, { heightAt, gfx: GFX.id, onFlyby: (fl, d) => sfx.whoosh(clamp(1.2 - d / 500, 0.2, 1)) });
     await showCompiled(sceneSince(before)); await warmLoose(air.warmSet()); ctx.AIRT = AIRT = air; // the parked ones, then the first flight's models and lights
   });
-  await step('plants', async () => { NATURE.lib = await loadVegetation(THREE, gltfLoader, renderer, undefined, { maxTex: { potato: 1024, low: 1536, medium: 2048 }[GFX.id] || 0 }); nearShrubs(NATURE.lib); await plantNature(); OUTER.plantAll(); });
+  await step('plants', async () => { NATURE.lib = await loadVegetation(THREE, gltfLoader, renderer, undefined, { maxTex: { potato: 1024, low: 1536, medium: 2048 }[GFX.id] || 0, drop: GROWN }); /* the broadleaf trees are grown limb by limb instead (src/nature/proctrees.js) */ nearShrubs(NATURE.lib); await plantNature(); OUTER.plantAll(); });
   await step('power lines', loadPower);
   await step('harbor', loadHarbor);
   console.info('[later] everything in after', ((performance.now() - t0) / 1000).toFixed(1) + 's'); performance.mark('pao:later'); LATER_DONE = true;
@@ -10300,6 +10331,7 @@ $('newgame').addEventListener('click', () => {
 requestAnimationFrame(frame);
 // for the ground and collision audit (tools/audit/ground-audit.js): kept off the window.__gtp line so it doesn't conflict
 window.__gtpAudit = { M, SURF: () => SURF, TERR, get PADS() { return PADS; }, inParkingLot, collideCircle, meshAt, pedArea, feetAt, edges, walkable, pip, polys, cgrid, ckey, CELL, D, CHUNK, updateChunkVisibility, onSand,
+  chimneys: () => ({ cells: CHIMNEYS.size, n: [...CHIMNEYS.values()].reduce((t, v) => t + v.length / 4, 0), share: fireShare(), month: clock.month, live: chimSmoke.life.filter(l => l > 0).length }),
   GFX: () => GFX, PLANT_CLEAR, GARDEN, mapAreas, standAt, builtAt, natAt, inBuilding: (x, z) => ROAD_FIT.inside(x, z) }; // (and for tools/worldcheck/check.js: the preset, the places kept clear of plants, the map's areas, the ground functions)
 window.__gtp = { curb: { cars: curbCars, update: dt => updateCurbParking(dt) }, MYCAR, startSpot, placeAt, prof: PROF, get POWER() { return POWER; }, loadPower, get HARBOR() { return HARBOR; }, get WATER() { return WATER; }, EDGE_SPOTS, Vehicle, CAR, settleCar, get ROAD_ENDS() { return ROAD_ENDS; }, OUTER, teleport, openGarage, closeGarage, SHOW, get SALES() { return SALES; }, garageSite, lakeShore, ll, BLD, buildingsNear, SURF: () => SURF, AIRPORT_PLANES, get garageOpen() { return garageOpen; }, get BUILDER() { return BUILDER; }, edgesN: () => edges.length, polysN: () => polys.length, polysAt: i => polys[i], get PARK() { return PARK; }, get INTERIORS() { return INTERIORS; }, get SIGNALS() { return SIGNALS; }, skyU, dentCar, PROPS, fellProp, fallers, get PILOT() { return PILOT; }, FLY, spawnJet, cheat: { handle: t => CHEAT.handle(t), CHEAT, CH, JET, WW, RW, closeMenus, SCORE, nukeAt, nukeBlast, NUKE_FX, BLD_REPAIR: () => rebuilding.length }, busyAt, HOME, NET, WORLD, PROPS, fellProp, toggleMap: () => toggleMap(), toggleTravel: () => toggleTravel(), CHUNK_STATS, POST, get PLAZA() { return PLAZA; }, crowd: { groups, startPullOver, startToCar, campusWant, get campusC() { return campusC; } }, renderer, explosionAt, BLD, FX, collapseBuilding, ACH, openShop: () => openShop(DEALERS[0]), closeShop, DEALERS, pctl: { get emote() { return emote; } }, nature: NATURE, player, vehicles, peds, police, keys, cam, toggleCar, crime, setWeather, setWanted, save, persist, heightAt, groundAt, terrainAt, offLimits, boats, LAKES, get ROADS() { return ROADS; }, get DEALER() { return DEALER; }, scene, camera, THREE, chunks, aerPx, ctx, bus, clock, story: storyDebug, setPaused, HGdata: () => ({ HG, HGW, HGH, HBASE }), step: (n, dt) => { for (let i = 0; i < n; i++) tick(dt); }, buildNear: (x, z, r) => buildLazyNear(x, z, r), roofPhoto: i => ({ dark: roofPhotoDark(BLD[i]), colour: roofPhotoColor(BLD[i]) }), stepProf: (n, dt) => { for (let i = 0; i < n; i++) { PROF.start(); tick(dt); PROF.end(); } }, traffic: { inters, signalAspect, lightState, stats: trafficStats, teleport: trafficTeleport, dump: trafficDump, sim: trafficSim, TS, ctlAt, juncs, edges, get n() { return TRAFFIC_N; }, set n(k) { TRAFFIC_N = k; } }, signalAspect, get simTime() { return simTime; }, get hour() { return hour; }, set hour(h) { hour = h; } };
 // ============================================================ menus and online play (src/ui/shell.js, src/online/*)
