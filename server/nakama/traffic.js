@@ -1,13 +1,23 @@
 // ---------------------------------------------------------------- traffic: the room runs the cars, players only draw them
 // The road graph comes from roads.js (built by tools/traffic/build-roads.mjs). Cars live near players: spawned 140-520 m
-// out, dropped once they're 700 m from everyone. They keep to their lane at the road's speed (up to a tenth over), slow
+// out, dropped once they're 700 m from everyone. How many: the road within 520 m of the player, each kind of road at its
+// own number of cars per km (TR_DENS: a few on a country lane, many on Poway Road), by the hour of the room's shared sky
+// (TR_DAY: busy at the rushes, near empty at 3 am), up to TR.PER. They're kept to that by kind of road: a car on Poway
+// Road is soon gone (fast, and straight out of the area) while one on the side streets dawdles about, so a new car goes
+// on the kind that's furthest short (a stretch of it picked by length), and one far off on a kind that has too many goes;
+// at a junction a car keeps to the road that carries the most. They keep to their lane at the road's speed (up to a tenth over), slow
 // for bends to what a driver takes them at (sqrt of ~2.8 m/s² times the radius) and for turns to 10-13 mph, braking for
 // both ahead of time; through a turn they follow an arc from their lane into the next road's lane (the client draws
 // what it's sent five times a second: a snap at the corner cut across the kerb). They keep their distance and pick a
-// turn at random. Five times a second each player gets the cars within 560 m: new ones with
+// turn by how much each road carries. Five times a second each player gets the cars within 560 m: new ones with
 // their look, moving ones as numbers, gone ones by id. A player's hit stops a car (and can wreck it); a player who takes a
 // car gets it for their own game and it leaves the traffic. deploy.sh joins roads.js + traffic.js + index.js into one module.
-var TR = { PER: 20, MAX: 150, NEAR: 140, FAR: 520, DROP: 700, SEND: 560, EVERY: 2, HITS_PER_S: 12 };
+var TR = { PER: 36, MAX: 200, NEAR: 140, FAR: 520, DROP: 700, SEND: 560, EVERY: 2, HITS_PER_S: 12, CELL: 50 };
+// cars per km at the busiest hour, by road type: motorway, Poway Road and the like, secondary, tertiary, residential,
+// service (a one-way carriageway gets 0.6 of it; a residential road with no sidewalk, a country lane, 0.3 a km)
+var TR_DENS = [20, 14, 9, 5, 0.8, 0.2];
+// how much of that is out, by the hour (0..23; between two hours, in between)
+var TR_DAY = [0.25, 0.18, 0.12, 0.1, 0.12, 0.3, 0.6, 0.95, 1, 0.8, 0.7, 0.75, 0.8, 0.78, 0.8, 0.9, 1, 1, 0.9, 0.7, 0.55, 0.45, 0.38, 0.3];
 var TR_SPEED = [29, 20, 17, 14, 11, 7]; // m/s by road type (index.html SPEED_T)
 var TR_TYPES = ['sedan', 'sedan', 'sedan', 'suv', 'suv', 'pickup', 'van', 'sports', 'bus']; // the client gets the index
 var TR_ALAT = 2.8, TR_DEC = 2.5; // m/s²: the sideways pull drivers take bends at, and how hard they slow for them
@@ -24,11 +34,50 @@ function trGraph() {
       var ang = Math.abs(Math.atan2(ax * bz - az * bx, ax * bx + az * bz)); if (ang < 0.04) continue;
       var Rr = ((cum[k3] - cum[k3 - 1]) + (cum[k3 + 1] - cum[k3])) / 2 / ang, vc = Math.sqrt(TR_ALAT * Rr); if (vc < e.v * 1.1) e.bend.push([cum[k3], vc]);
     }
+    var wk = e.wk, cd = TR_DENS[e.t] || 0; if (e.t === 4 && !(wk && (wk[0] > 0 || wk[1] > 0))) cd = 0.3; if (e.ow) cd *= 0.6;
+    e.cd = cd; e.fl = cd * e.v; // cars per km at the busiest hour; what it carries (per km times speed: a junction's turn goes by it)
     edges.push(e); (adj[e.a] || (adj[e.a] = [])).push(i); (adj[e.b] || (adj[e.b] = [])).push(i);
     for (var k2 = 0; k2 < n; k2++) { var key = Math.floor(p[k2 * 2] / 10 / C) + ',' + Math.floor(p[k2 * 2 + 1] / 10 / C), c = grid[key] || (grid[key] = []); if (c[c.length - 1] !== i) c.push(i); }
   }
-  TRG = { edges: edges, adj: adj, grid: grid, C: C, o: { x: 0, z: 0, tx: 0, tz: 0 }, o2: { x: 0, z: 0, tx: 0, tz: 0 }, o3: { x: 0, z: 0, tx: 0, tz: 0 } }; return TRG; // o*: trPose's scratch (made here at run time: Nakama freezes objects the module makes at load)
+  // the fine grid: each edge cut into the stretches that fall in each 50 m cell, [edge, from, to] (metres along a -> b),
+  // with the cell's cars (per km at the busiest hour, summed); the people (peds.js) add theirs to the same cells
+  var F = {}, FC = TR.CELL; // a cell: { p: stretches, c: cars, ct: cars by road type }
+  for (var i2 = 0; i2 < edges.length; i2++) {
+    var g = edges[i2], gp = g.p, gc = g.cum, last = null, lastK = null;
+    for (var k4 = 1; k4 < gc.length; k4++) {
+      var L4 = gc[k4] - gc[k4 - 1], ns = Math.max(1, Math.ceil(L4 / 25));
+      for (var j4 = 0; j4 < ns; j4++) {
+        var s0 = gc[k4 - 1] + L4 * j4 / ns, s1 = gc[k4 - 1] + L4 * (j4 + 1) / ns, u = (j4 + 0.5) / ns;
+        var fx = (gp[k4 * 2 - 2] + (gp[k4 * 2] - gp[k4 * 2 - 2]) * u) / 10, fz = (gp[k4 * 2 - 1] + (gp[k4 * 2 + 1] - gp[k4 * 2 - 1]) * u) / 10, fk = trCell(Math.floor(fx / FC), Math.floor(fz / FC));
+        if (last && lastK === fk) { last[2] = s1; continue; }
+        var cell = F[fk] || (F[fk] = { p: [], c: 0, ct: [0, 0, 0, 0, 0, 0] }); last = [i2, s0, s1]; lastK = fk; cell.p.push(last);
+      }
+    }
+  }
+  for (var fk2 in F) { var fc = F[fk2]; for (var q = 0; q < fc.p.length; q++) { var qe = edges[fc.p[q][0]], qc = (fc.p[q][2] - fc.p[q][1]) / 1000 * qe.cd; fc.c += qc; fc.ct[qe.t] += qc; } }
+  TRG = { edges: edges, adj: adj, grid: grid, C: C, F: F, o: { x: 0, z: 0, tx: 0, tz: 0 }, o2: { x: 0, z: 0, tx: 0, tz: 0 }, o3: { x: 0, z: 0, tx: 0, tz: 0 } }; return TRG; // o*: trPose's scratch (made here at run time: Nakama freezes objects the module makes at load)
 }
+function trCell(cx, cz) { return (cx + 4096) * 8192 + cz + 4096; }
+function trImul(a, b) { var ah = (a >>> 16) & 0xffff, al = a & 0xffff, bh = (b >>> 16) & 0xffff, bl = b & 0xffff; return (al * bl + (((ah * bl + al * bh) << 16) >>> 0)) | 0; }
+function trSkyHash(s) { var h = 2166136261; for (var i = 0; i < s.length; i++) h = trImul(h ^ s.charCodeAt(i), 16777619); h = trImul(h ^ (h >>> 15), 0x2c1b3c6d); return ((h ^ (h >>> 12)) >>> 0) / 4294967296; } // index.html skyHash
+function trHour(state) { // the hour in this room's sky: one game hour a real minute, each room at its own time (index.html sharedSky)
+  var t = Date.now(); if (!state.hr || t - state.hr[0] > 2000) state.hr = [t, (t / 60000 + trSkyHash(String(state.sid || '')) * 24) % 24];
+  return state.hr[1];
+}
+function trDay(T, h) { var i = Math.floor(h) % 24, f = h - Math.floor(h); return T[i] + (T[(i + 1) % 24] - T[i]) * f; }
+function trArea(P, h) { // the cars this player should have round them by road type, and where new ones may go (cells 140-520 m out)
+  var C = TR.CELL, cx = Math.floor(P.p.x / C), cz = Math.floor(P.p.z / C), hq = Math.floor(h * 4), A = P.trArea;
+  if (A && A.cx === cx && A.cz === cz && A.hq === hq) return A;
+  var f = trDay(TR_DAY, h), r = Math.ceil(TR.FAR / C), tot = 0, tt = [0, 0, 0, 0, 0, 0], acc = [0, 0, 0, 0, 0, 0], cum = [[], [], [], [], [], []], cells = [[], [], [], [], [], []], t;
+  for (var a = -r; a <= r; a++) for (var b = -r; b <= r; b++) {
+    var d = Math.sqrt(a * a + b * b) * C; if (d > TR.FAR) continue; var cell = TRG.F[trCell(cx + a, cz + b)]; if (!cell || !cell.c) continue;
+    tot += cell.c; for (t = 0; t < 6; t++) { var ct = cell.ct[t]; if (!ct) continue; tt[t] += ct; if (d >= TR.NEAR) { acc[t] += ct; cum[t].push(acc[t]); cells[t].push(cell); } }
+  }
+  var raw = tot * f, k = raw > TR.PER ? TR.PER / raw : 1, want = raw * k; want = Math.floor(want) + (Math.random() < want - Math.floor(want) ? 1 : 0);
+  for (t = 0; t < 6; t++) tt[t] *= f * k; // the cars wanted on each kind
+  A = P.trArea = { cx: cx, cz: cz, hq: hq, want: want, raw: raw, tt: tt, acc: acc, cum: cum, cells: cells }; return A;
+}
+function trPick(cum, acc) { var r = Math.random() * acc, lo = 0, hi = cum.length - 1; while (lo < hi) { var m = (lo + hi) >> 1; if (cum[m] < r) lo = m + 1; else hi = m; } return lo; }
 function trAt(e, d, o) {
   d = Math.max(0, Math.min(e.len, d)); var c = e.cum, lo = 0, hi = c.length - 1;
   while (hi - lo > 1) { var m = (lo + hi) >> 1; if (c[m] <= d) lo = m; else hi = m; }
@@ -60,21 +109,24 @@ function trPose(car) {
   }
   var o = trLanePos(car.e, car.d, car.s, TRG.o); car.x = o.x; car.z = o.z; car.r = Math.atan2(o.tx, o.tz);
 }
-function trNext(car) { // a turn at the junction ahead, main roads more likely; a dead end turns round (unless one-way)
-  var e = TRG.edges[car.e], node = car.d > 0 ? e.b : e.a, opts = TRG.adj[node] || [], ch = [], tw = 0;
+function trNext(car) { // a turn at the junction ahead, by what each road carries (straight on a bit more); a dead end turns round (unless one-way)
+  var e = TRG.edges[car.e], node = car.d > 0 ? e.b : e.a, opts = TRG.adj[node] || [], ch = [], tw = 0, ep = e.p, m = ep.length;
+  var hx = car.d > 0 ? ep[m - 2] - ep[m - 4] : ep[0] - ep[2], hz = car.d > 0 ? ep[m - 1] - ep[m - 3] : ep[1] - ep[3], hl = Math.sqrt(hx * hx + hz * hz) || 1;
   for (var i = 0; i < opts.length; i++) {
     var ei = opts[i]; if (ei === car.e) continue; var n = TRG.edges[ei], dir = n.a === node ? 1 : -1; if (n.ow && dir < 0) continue;
-    var w = n.t <= 3 ? 2.2 : 1; ch.push([ei, dir, w]); tw += w;
+    var np = n.p, nm = np.length, nx = dir > 0 ? np[2] - np[0] : np[nm - 4] - np[nm - 2], nz = dir > 0 ? np[3] - np[1] : np[nm - 3] - np[nm - 1], cs = (hx * nx + hz * nz) / hl / (Math.sqrt(nx * nx + nz * nz) || 1);
+    var w = (n.fl + 0.5) * (cs > 0.85 ? 1.6 : 1); ch.push([ei, dir, w]); tw += w;
   }
   if (!ch.length) return e.ow ? null : [car.e, -car.d];
   var r = Math.random() * tw; for (var j = 0; j < ch.length; j++) { r -= ch[j][2]; if (r <= 0) return ch[j]; } return ch[0];
 }
-function trSpawn(tr, px, pz, players) {
+function trSpawn(tr, A, players, t) { // on a stretch of road of type t 140-520 m out, picked by length
+  if (!A.cells[t].length) return null;
   for (var tries = 0; tries < 6; tries++) {
-    var a = Math.random() * Math.PI * 2, d = TR.NEAR + Math.random() * (TR.FAR - TR.NEAR), x = px + Math.cos(a) * d, z = pz + Math.sin(a) * d;
-    var cell = TRG.grid[Math.floor(x / TRG.C) + ',' + Math.floor(z / TRG.C)]; if (!cell || !cell.length) continue;
-    var ei = cell[Math.floor(Math.random() * cell.length)], e = TRG.edges[ei];
-    var car = { id: ++tr.seq, e: ei, d: e.ow || Math.random() < 0.5 ? 1 : -1, s: Math.random() * e.len, v: 0, k: 0.88 + Math.random() * 0.2, // k: how this driver takes the limit (each road's own: it was the first road's for life, so a car from a 45 mph road did 45 down every side street)
+    var cell = A.cells[t][trPick(A.cum[t], A.acc[t])], r = Math.random() * cell.ct[t], pc = null;
+    for (var q = 0; q < cell.p.length; q++) { pc = cell.p[q]; var pe = TRG.edges[pc[0]]; if (pe.t !== t) continue; r -= (pc[2] - pc[1]) / 1000 * pe.cd; if (r <= 0) break; }
+    var ei = pc[0], e = TRG.edges[ei], sab = pc[1] + Math.random() * (pc[2] - pc[1]), dd = e.ow || Math.random() < 0.5 ? 1 : -1;
+    var car = { id: ++tr.seq, e: ei, d: dd, s: dd > 0 ? sab : e.len - sab, v: 0, k: 0.88 + Math.random() * 0.2, // k: how this driver takes the limit (each road's own: it was the first road's for life, so a car from a 45 mph road did 45 down every side street)
       ty: Math.floor(Math.random() * TR_TYPES.length), ti: Math.floor(Math.random() * 16), md: Math.floor(Math.random() * 8), hp: 100, stop: 0, x: 0, z: 0, r: 0 };
     if (TR_TYPES[car.ty] === 'bus' && e.t > 3) car.ty = 0; // buses keep to the bigger roads
     trPose(car);
@@ -118,10 +170,24 @@ function trafficTick(state, dispatcher, dt, tick) {
     for (k in players) { P = players[k]; if (P.p && Math.hypot(P.p.x - car.x, P.p.z - car.z) < TR.DROP) { near = true; break; } }
     if (!near) { delete tr.cars[id]; tr.n--; }
   }
-  if (tick % 5 === 0) for (k in players) {
-    P = players[k]; if (!P.p) continue; var cnt = 0;
-    for (id in tr.cars) { car = tr.cars[id]; if (Math.hypot(P.p.x - car.x, P.p.z - car.z) < TR.FAR) cnt++; }
-    if (cnt < TR.PER && tr.n < TR.MAX) trSpawn(tr, P.p.x, P.p.z, players);
+  if (tick % 5 === 0) {
+    var hr = trHour(state);
+    for (k in players) {
+      P = players[k]; if (!P.p) continue; var cnt = 0, A = trArea(P, hr), ct = [0, 0, 0, 0, 0, 0], far = [null, null, null, null, null, null], fd = [0, 0, 0, 0, 0, 0], t;
+      for (id in tr.cars) { car = tr.cars[id]; var cd2 = Math.hypot(P.p.x - car.x, P.p.z - car.z), et = TRG.edges[car.e].t; if (cd2 < TR.FAR) { cnt++; ct[et]++; } if (cd2 > 420 && cd2 > fd[et]) { fd[et] = cd2; far[et] = car; } }
+      if (cnt < A.want && tr.n < TR.MAX) { // the kind of road furthest short
+        var tw = 0, w = [0, 0, 0, 0, 0, 0]; for (t = 0; t < 6; t++) { w[t] = Math.max(0, A.tt[t] - ct[t]); tw += w[t]; }
+        if (!tw) for (t = 0; t < 6; t++) { w[t] = A.tt[t]; tw += w[t]; }
+        var rr = Math.random() * tw; for (t = 0; t < 5; t++) { rr -= w[t]; if (rr <= 0) break; }
+        trSpawn(tr, A, players, t);
+      } else { // too many on a kind (they drove into the side streets, night fell, they drove out of town): one far off goes
+        var bt = -1, bx = 0; for (t = 0; t < 6; t++) { var ex = ct[t] - A.tt[t] * 1.3 - 1; if (far[t] && ex > bx) { bx = ex; bt = t; } }
+        if (bt < 0 && cnt > A.want * 1.3 + 2) for (t = 0; t < 6; t++) if (far[t] && (bt < 0 || fd[t] > fd[bt])) bt = t;
+        var gone = bt >= 0 ? far[bt] : null, keep = false;
+        if (gone) for (var k5 in players) { var Q = players[k5]; if (Q !== P && Q.p && Math.hypot(Q.p.x - gone.x, Q.p.z - gone.z) < 420) { keep = true; break; } }
+        if (gone && !keep) { delete tr.cars[gone.id]; tr.n--; }
+      }
+    }
   }
   // send: each player the cars around them
   if (tick % TR.EVERY !== 0) return;

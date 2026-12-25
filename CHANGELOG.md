@@ -8,6 +8,20 @@ update you ship**, and add an entry here at the same time:
 
 `0.0.0` is the first commit. The numbers below were assigned afterwards, one per day of work in the git history.
 
+## 0.15.1 (2026-12-25) Dry Season
+
+- **Traffic where the traffic is:** cars fill the freeways and the main roads, and the quiet lanes and country roads
+  carry only the odd car. Poway Road, Pomerado Road and Twin Peaks Road carry about three times the traffic they
+  did, and a lane in the hills about a quarter.
+- **People where people go:** walkers gather on the sidewalks by the shops, restaurants, banks and schools, not
+  along a lone sidewalk out in the hills. They come out of shop doors and head off, cross the lot and go in, stop to
+  look in a window or step inside as they pass, wait at the school gate when the bell goes, and stroll about the
+  parks and playing fields.
+- **The time of day:** traffic and people follow the room's sky. The roads fill at the morning and evening rush and
+  empty after midnight, the shops are busy by day, the schools at the bell, and at 3 am the town is quiet.
+- **Running the right way:** a frightened walker turns and runs back along their own sidewalk instead of jumping to
+  the one across the street. Someone at a shop door runs inside, and in a park they run to the far side.
+
 ## 0.15.0 (2026-12-25) Dry Season
 
 - **People walk like people:** walkers keep an ordinary pace (about 1.0 to 1.45 m/s), stay on the sidewalks and
