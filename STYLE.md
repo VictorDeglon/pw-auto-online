@@ -191,7 +191,10 @@ horizon line, not in leather, wood, badges or emoji.
   pigeons on the paving in town, crows in a loose few, hawks soaring alone over the open land. A flock goes up all at
   once when you come close, shoot or honk, wheels, and comes down somewhere out of your way. None at night.
 - Surfaces are scanned PBR (assets/pbr, CC0) with wear: grime at the foot of walls, streaks under sills, patched
-  asphalt, stained slabs.
+  asphalt, stained slabs. Painted corners are chipped to the grey scratch coat at knee and bumper height (more on a
+  house no one keeps up), the foot of the wall nicked by the trimmer, the doors scuffed at the bottom; natural brick and
+  stone rub paler at the arris. Stone, brick, block, siding and corrugated metal have real relief close up (parallax on
+  High and Ultra): the mortar and the laps sit back and shift as you pass.
 
 ## Detail by preset (`src/gfx.js`)
 

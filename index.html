@@ -1350,7 +1350,7 @@ async function loadAssets() {
     M.roofClay = SURF.roofs.clay; M.roofShingle = SURF.roofs.shingle; M.roofFlat = SURF.roofs.gravel; M.roofTile = SURF.roofs.tile; M.roofBitumen = SURF.roofs.flat;
     M.awning = awningMaterial();
     try { // walls clad from the array: any material on any wall, one mesh a chunk (src/world/wallarr.js)
-      WALLARR = await createWallArray(THREE, { size: 512, aniso: Math.min(8, MAXANISO) }); M.wallArr = wallArrayMaterial(THREE, SURF, WALLARR);
+      WALLARR = await createWallArray(THREE, { size: 512, aniso: Math.min(8, MAXANISO) }); M.wallArr = wallArrayMaterial(THREE, SURF, WALLARR, !!GFX.pom);
       WALL_L0 = ['stucco', 'stucco_rough', 'brick', 'tiltup'].map(n => WALLARR.id(n));
     } catch (e) { console.error('[walls] the wall array failed; walls keep their four materials', e); WALLARR = null; }
   } catch (e) { console.error('[surfaces]', e); }

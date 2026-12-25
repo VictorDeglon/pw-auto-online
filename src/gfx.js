@@ -10,6 +10,7 @@
 //   csm     shadow cascades (src/cascades.js; 0 = one shadow map around the player)
 //   lod     how far detail reaches (a multiplier): cars' detail steps, street furniture, cars drawn at all
 //   dof     depth of field in the realistic look: the widest blur of the far field, in pixels at 1080p (0 = none)
+//   pom     parallax on the walls' stone, brick, block and siding, close up (src/world/surfaces.js)
 //   vol     steps of the light-in-the-air march (src/volumetrics.js; 0 = none), volDiv its resolution (1 / n)
 // With nothing chosen in Settings the preset follows the machine (makeGovernor): one that can't hold its frame rate even
 // at the lowest render scale steps down a preset, at once for what can change while playing and fully from the next
@@ -24,9 +25,9 @@ export const PRESETS = {
   medium: { label: 'Medium', note: 'Most laptops. Shadows on, grass at medium density, sky reflections, bloom and haze.',
     scale: 1, minScale: 0.7, aa: true, shadows: 1024, grass: 0.9, view: 1500, peds: 64, traffic: 48, parked: 42, pool: 12, pedDraw: 120, veg: 2000, fps: 60, look: 3, msaa: 0, ibl: 128, atmos: 1, ao: 0, csm: 0, lod: 1, vol: 12, volDiv: 4 },
   high: { label: 'High', note: 'Gaming laptops and desktops. Adds ambient occlusion and sharper shadows near you.',
-    scale: 1.5, minScale: 0.85, aa: true, shadows: 2048, grass: 1.4, view: 2300, peds: 80, traffic: 60, parked: 56, pool: 14, pedDraw: 150, veg: 2400, fps: 60, look: 3, msaa: 4, ibl: 256, atmos: 1, ao: 1, csm: 2, lod: 1.3, vol: 18, volDiv: 2, dof: 4 },
+    scale: 1.5, minScale: 0.85, aa: true, shadows: 2048, grass: 1.4, view: 2300, peds: 80, traffic: 60, parked: 56, pool: 14, pedDraw: 150, veg: 2400, fps: 60, look: 3, msaa: 4, ibl: 256, atmos: 1, ao: 1, csm: 2, lod: 1.3, vol: 18, volDiv: 2, dof: 4, pom: 1 },
   ultra: { label: 'Ultra', note: 'Strong desktop GPUs. Dense grass, crisp shadows, longest view.',
-    scale: 2, minScale: 1, aa: true, shadows: 4096, grass: 2, view: 2600, peds: 96, traffic: 72, parked: 72, pool: 20, pedDraw: 200, veg: 2600, fps: 60, look: 3, msaa: 4, ibl: 256, atmos: 1, ao: 1, csm: 2, lod: 1.6, vol: 26, volDiv: 2, dof: 5 },
+    scale: 2, minScale: 1, aa: true, shadows: 4096, grass: 2, view: 2600, peds: 96, traffic: 72, parked: 72, pool: 20, pedDraw: 200, veg: 2600, fps: 60, look: 3, msaa: 4, ibl: 256, atmos: 1, ao: 1, csm: 2, lod: 1.6, vol: 26, volDiv: 2, dof: 5, pom: 1 },
 };
 export const ORDER = ['potato', 'low', 'medium', 'high', 'ultra'];
 
