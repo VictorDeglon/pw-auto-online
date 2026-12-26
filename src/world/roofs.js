@@ -13,7 +13,7 @@
 //   wings(flat, cell) -> { rects, ux, uz, vx, vz } (rects in the main-axis frame), the footprint as rectangles
 
 export function wings(flat, cell = 0.5) { return rasterRects(flat, cell); }
-function rasterRects(flat, cell, ex) { // ex: a rectangle [u0, v0, u1, v1] in the same frame to leave out (a taller wing has its own roof)
+function rasterRects(flat, cell, ex, all = false) { // all: go on till every corner is under something (slabs: bays too small for a pitched roof); ex: a rectangle [u0, v0, u1, v1] in the same frame to leave out (a taller wing has its own roof)
   const n = flat.length / 2;
   // main axis: the longest edge, folded into 0..90 degrees
   let best = 0, ang = 0;
@@ -30,9 +30,9 @@ function rasterRects(flat, cell, ex) { // ex: a rectangle [u0, v0, u1, v1] in th
     fill[j * W + i] = ins && !(ex && pu > ex[0] && pu < ex[2] && pv > ex[1] && pv < ex[3]) ? 1 : 0;
   }
   const total = fill.reduce((s, v) => s + v, 0); if (!total) return null;
-  const cov = new Uint8Array(W * H), rects = [];
-  for (let iter = 0; iter < 5; iter++) {
-    // the largest rectangle of filled, uncovered cells (histogram method)
+  const cov = new Uint8Array(W * H), rects = [], slabs = [], left = [];
+  // the largest rectangle of filled, uncovered cells (histogram method)
+  const largest = () => {
     const hgt = new Int32Array(W); let ba = 0, br = null;
     for (let j = 0; j < H; j++) {
       for (let i = 0; i < W; i++) hgt[i] = fill[j * W + i] && !cov[j * W + i] ? hgt[i] + 1 : 0;
@@ -43,26 +43,42 @@ function rasterRects(flat, cell, ex) { // ex: a rectangle [u0, v0, u1, v1] in th
         st.push(i);
       }
     }
-    if (!br || ba * cell * cell < (rects.length ? 9 : 4)) break;
-    let [i0, j0, i1, j1] = br;
-    const full = (a0, b0, a1, b1) => { for (let j = b0; j <= b1; j++) for (let i = a0; i <= a1; i++) if (!fill[j * W + i]) return false; return true; };
-    // grow back over covered cells so this wing reaches into the body it joins
-    for (let g = 0; g < 40; g++) { let grew = false;
+    return [ba * cell * cell, br];
+  };
+  const full = (a0, b0, a1, b1) => { for (let j = b0; j <= b1; j++) for (let i = a0; i <= a1; i++) if (!fill[j * W + i]) return false; return true; };
+  // grown back over covered cells so this wing reaches into the body it joins
+  const grow = ([i0, j0, i1, j1], steps) => {
+    for (let g = 0; g < steps; g++) { let grew = false;
       if (i0 > 0 && full(i0 - 1, j0, i0 - 1, j1)) { i0--; grew = true; } if (i1 < W - 1 && full(i1 + 1, j0, i1 + 1, j1)) { i1++; grew = true; }
       if (j0 > 0 && full(i0, j0 - 1, i1, j0 - 1)) { j0--; grew = true; } if (j1 < H - 1 && full(i0, j1 + 1, i1, j1 + 1)) { j1++; grew = true; }
       if (!grew) break; }
-    if ((i1 - i0 + 1) * cell < 2.2 || (j1 - j0 + 1) * cell < 2.2) { for (let j = br[1]; j <= br[3]; j++) for (let i = br[0]; i <= br[2]; i++) cov[j * W + i] = 1; continue; }
-    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) cov[j * W + i] = 1;
-    rects.push([u0 + i0 * cell, v0 + j0 * cell, u0 + (i1 + 1) * cell, v0 + (j1 + 1) * cell]);
-    if (cov.reduce((s, v, k) => s + (v && fill[k]), 0) >= total * 0.93) break;
+    return [i0, j0, i1, j1];
+  };
+  const mark = (i0, j0, i1, j1) => { for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) cov[j * W + i] = 1; }, rect = (i0, j0, i1, j1) => [u0 + i0 * cell, v0 + j0 * cell, u0 + (i1 + 1) * cell, v0 + (j1 + 1) * cell], covered = () => { let s = 0; for (let k = 0; k < cov.length; k++) if (cov[k] && fill[k]) s++; return s; };
+  for (let iter = 0; iter < 5; iter++) {
+    const [area, br] = largest(); if (!br || area < (rects.length ? 9 : 4)) break;
+    const [i0, j0, i1, j1] = grow(br, 40);
+    if ((i1 - i0 + 1) * cell < 2.2 || (j1 - j0 + 1) * cell < 2.2) { mark(...br); if (all) left.push(br); continue; }
+    mark(i0, j0, i1, j1); rects.push(rect(i0, j0, i1, j1));
+    if (covered() >= total * 0.93) break;
   }
-  return { rects, ux, uz, vx, vz };
+  // what that leaves, a corner or a bay (they stood open to the sky): a wing of its own where there's room, or a slab. A wall that only steps out half a metre gets the slab
+  if (all && rects.length) { for (let iter = 0; iter < 16; iter++) { const [area, br] = largest(); if (!br || area < 0.7) break; mark(...br); left.push(br); }
+    for (const br of left) { const deep = Math.min(br[2] - br[0], br[3] - br[1]) * cell >= 0.7, g = deep ? grow(br, 40) : br, w = (g[2] - g[0] + 1) * cell, d = (g[3] - g[1] + 1) * cell; if (deep && Math.min(w, d) >= 2.2 && rects.length < 9) rects.push(rect(...g)); else slabs.push(rect(...grow(br, 1))); } }
+  return { rects, slabs, ux, uz, vx, vz };
 }
 
+// the small flat roofs over bays: a slab a hand proud of the walls, its edge boarded like the eaves
+function slabRoofs(R, top, out) {
+  const { ux, uz, vx, vz } = R, E = 0.28, y0 = top - 0.03, y1 = top + 0.13, W = (u, v, y) => [u * ux + v * vx, y, u * uz + v * vz], quad = (list, a, b, c, d, w, h, hint) => { list.push([a, b, c, [0, 0], [w, 0], [w, h], hint], [a, c, d, [0, 0], [w, h], [0, h], hint]); };
+  for (const [a0, b0, a1, b1] of R.slabs) { const A = a0 - E, B = b0 - E, C = a1 + E, D = b1 + E, w = C - A, d = D - B;
+    quad(out.roof, W(A, B, y1), W(C, B, y1), W(C, D, y1), W(A, D, y1), w, d, [0, 1, 0]); quad(out.trim, W(A, B, y0), W(C, B, y0), W(C, D, y0), W(A, D, y0), w, d, [0, -1, 0]);
+    for (const [p, q, l, n] of [[[A, B], [C, B], w, [-vx, 0, -vz]], [[C, B], [C, D], d, [ux, 0, uz]], [[C, D], [A, D], w, [vx, 0, vz]], [[A, D], [A, B], d, [-ux, 0, -uz]]]) quad(out.trim, W(...p, y0), W(...q, y0), W(...q, y1), W(...p, y1), l, y1 - y0, n); }
+}
 const PLATE = 0.42; // how far a wall and the rectangle its roof stands on can be apart (half the raster's cell and the wing's tolerance)
 export function pitchedRoof(flat, top, o = {}) {
   const pitch = o.pitch ?? 0.42, oh = o.overhang ?? 0.5, out = { roof: [], trim: [], gable: [], eaves: [] };
-  const R = rasterRects(flat, o.cell || 0.5, o.exclude); if (!R || !R.rects.length) return null;
+  const R = rasterRects(flat, o.cell || 0.5, o.exclude, true); if (!R || !R.rects.length) return null;
   const gables = o.gables || (o.gable ? 'main' : 'none');
   const { ux, uz, vx, vz } = R, W = (u, v, y) => [u * ux + v * vx, y, u * uz + v * vz];
   const quad = (list, a, b, c, d, ua, ub, uc, ud, hint) => { list.push([a, b, c, ua, ub, uc, hint], [a, c, d, ua, uc, ud, hint]); };
@@ -140,14 +156,14 @@ export function pitchedRoof(flat, top, o = {}) {
       { const iu = -NUV[k][0] * PLATE, iv = -NUV[k][1] * PLATE; quad(out.trim, W(ia, ja, top - 0.02), W(ia + iu, ja + iv, top - 0.02), W(ib + iu, jb + iv, top - 0.02), W(ib, jb, top - 0.02), [0, oh], [0, oh + PLATE], [L, oh + PLATE], [L, oh], [0, -1, 0]); } // (and on over the wall's top)
     });
   });
-  return out;
+  slabRoofs(R, top, out); return out;
 }
 
 // a mono-pitch roof: each rectangle slopes across its short side, high on one long side, with eaves all round; the
 // walls are filled up to the slope at the ends and along the high side
 export function shedRoof(flat, top, o = {}) {
   const pitch = o.pitch ?? 0.2, oh = o.overhang ?? 0.3, out = { roof: [], trim: [], gable: [], eaves: [] };
-  const R = rasterRects(flat, o.cell || 0.5); if (!R || !R.rects.length) return null;
+  const R = rasterRects(flat, o.cell || 0.5, undefined, true); if (!R || !R.rects.length) return null;
   const { ux, uz, vx, vz } = R, quad = (list, a, b, c, d, ua, ub, uc, ud, hint) => { list.push([a, b, c, ua, ub, uc, hint], [a, c, d, ua, uc, ud, hint]); };
   for (const [a0, b0, a1, b1] of R.rects) {
     // slope along the short side: work in (s along the ridge, t up the slope) and map back
@@ -175,7 +191,7 @@ export function shedRoof(flat, top, o = {}) {
     quad(out.trim, W(S0, T0, y(T0) - fh), W(S1, T0, y(T0) - fh), W(s1, t0, y(t0) - 0.02), W(s0, t0, y(t0) - 0.02), [0, 0], [S1 - S0, 0], [S1 - S0, oh], [0, oh], [0, -1, 0]);
     quad(out.trim, W(S0, T1, y(T1) - fh), W(s0, t1, y(t1) - 0.02), W(s1, t1, y(t1) - 0.02), W(S1, T1, y(T1) - fh), [0, 0], [0, oh], [S1 - S0, oh], [S1 - S0, 0], [0, -1, 0]);
   }
-  return out;
+  slabRoofs(R, top, out); return out;
 }
 
 // a tile mansard: a steep skirt of roof tile standing out from the walls in edges ([ax, az, bx, bz, ox, oz] each, ox/oz

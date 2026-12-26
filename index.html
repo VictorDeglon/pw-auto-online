@@ -2479,7 +2479,7 @@ function addBuilding(b, lazy, CX, bi, keep) { // lazy: true the core's, 2 an out
   if (keep) return rest; rest();
 }
 function lotWalls(lot) { // a graded lot's walls stop you
-  for (const w of lot.walls) { // each wall's solid part; a gate stands open
+  for (const w of lot.walls) { if (w.low) continue; // each wall's solid part; a gate stands open, a low edge is a step up
     let lo = 1e9, hi = -1e9; for (let k = 0; k < w.pieces.length; k += 4) { lo = Math.min(lo, w.pieces[k + 2]); hi = Math.max(hi, w.pieces[k + 3] + w.top + 0.06); } if (hi - lo < 0.5) continue;
     const soft = w.kind === 'wood' || w.kind === 'vinyl' || w.kind === 'rail'; if (w.step < 0.6) w.key = fenceKey(w.ax, w.az);
     for (const [s0, s1] of w.gate ? [[0, 0.1], [0.1 + w.gw, w.len]] : [[0, w.len]]) { if (s1 - s0 < 0.1) continue;
@@ -2890,36 +2890,36 @@ function boxSign(S) {
 // part, a wall stands on the low roof. Each band has its own facade (two floors, so the shader paints upper windows),
 // recessed windows and sills; returns the bands as frames for facadeKit.
 function upperBands(gb, flat, F, S, split, lo, wallC, g) {
-  const { q, Wg, hi } = split, n = flat.length / 2, U = (x, z) => [x * Wg.ux + z * Wg.uz, x * Wg.vx + z * Wg.vz], tol = 0.35, out = [], rd = F.recess ? F.recess.win : 0;
+  const { q, Wg, hi } = split, n = flat.length / 2, U = (x, z) => [x * Wg.ux + z * Wg.uz, x * Wg.vx + z * Wg.vz], tol = 0.35, out = [], built = [], rd = F.recess ? F.recess.win : 0;
   const seg = (ax, az, bx, bz, nx, nz, role, k, base) => {
-    const len = Math.hypot(bx - ax, bz - az); if (len < 1.2) return; const tx = (bx - ax) / len, tz = (bz - az) / len, dir = tx * -nz + tz * nx > 0 ? 1 : 0, seed = wallSeed(F.look || 0, F.seed + 0.5 + k * 0.1731);
+    const len = Math.hypot(bx - ax, bz - az); if (len < 0.08) return; const tx = (bx - ax) / len, tz = (bz - az) / len, dir = tx * -nz + tz * nx > 0 ? 1 : 0, seed = wallSeed(F.look || 0, F.seed + 0.5 + k * 0.1731);
+    if (k < 100) built.push([ax, az, bx, bz]);
     FAC = [len, hi - g, F.style + 8 * role + 32 * dir + 64 * 2, seed];
     const ops = openings({ style: F.style, role, len, fH: hi - g, floors: 2, seed, gBit: 0, gSide: 0 }).filter(p => p.k === 'win' && p.fl >= 1);
     wallFace(gb, ax, az, tx, tz, nx, nz, len, g, base - g, hi - g, rd ? ops.map(p => ({ u0: p.u0, u1: p.u1, v0: p.v0, v1: p.v1, d: rd })).filter(p => p.u0 > 0.05 && p.u1 < len - 0.05) : [], wallC, null);
     const c = wallC.clone().multiplyScalar(1.1); for (const p of ops) { const cx = (p.u0 + p.u1) / 2; obox(gb, ax + tx * cx + nx * 0.03, az + tz * cx + nz * 0.03, tx, tz, (p.u1 - p.u0) / 2 + 0.07, 0.045, g + p.v0 - 0.07, g + p.v0, c); }
     const nu = nx * Wg.ux + nz * Wg.uz, nv = nx * Wg.vx + nz * Wg.vz, gableEnd = split.gable && Math.abs((q[2] - q[0]) >= (q[3] - q[1]) ? nu : nv) > 0.9; /* the wing's ridge runs along its longer side */
-    out.push({ i: -1, ax, az, tx, tz, ox: nx, oz: nz, len, role, seed, fH: hi - g, floors: 2, minV: base - g + 0.3, gableEnd });
+    if (len >= 1.2) out.push({ i: -1, ax, az, tx, tz, ox: nx, oz: nz, len, role, seed, fH: hi - g, floors: 2, minV: base - g + 0.3, gableEnd });
   };
   // footprint walls along the wing: carry on up
   for (let i = 0; i < n; i++) {
     const j = (i + 1) % n, ax = flat[i * 2], az = flat[i * 2 + 1], bx = flat[j * 2], bz = flat[j * 2 + 1], [ua, va] = U(ax, az), [ub, vb] = U(bx, bz);
     let t0 = 0, t1 = 1; const du = ub - ua, dv = vb - va;
-    for (const [p, qq] of [[-du, ua - (q[0] - tol)], [du, (q[2] + tol) - ua], [-dv, va - (q[1] - tol)], [dv, (q[3] + tol) - va]]) { if (Math.abs(p) < 1e-9) { if (qq < 0) { t0 = 1; t1 = 0; } continue; } const r = qq / p; if (p < 0) t0 = Math.max(t0, r); else t1 = Math.min(t1, r); }
+    const main = (d, e) => Math.abs(d) > Math.abs(e), past = v => v > 0 && v <= tol ? tol : 0; // a wall that runs on past the wing stops at the wing's corner; one that ends within a hand of it is let run out
+    for (const [p, qq] of [[-du, ua - q[0] + (main(du, dv) ? past(q[0] - Math.min(ua, ub)) : tol)], [du, q[2] - ua + (main(du, dv) ? past(Math.max(ua, ub) - q[2]) : tol)], [-dv, va - q[1] + (main(dv, du) ? past(q[1] - Math.min(va, vb)) : tol)], [dv, q[3] - va + (main(dv, du) ? past(Math.max(va, vb) - q[3]) : tol)]]) { if (Math.abs(p) < 1e-9) { if (qq < 0) { t0 = 1; t1 = 0; } continue; } const r = qq / p; if (p < 0) t0 = Math.max(t0, r); else t1 = Math.min(t1, r); }
     if (t1 - t0 <= 1e-3) continue;
     const dx = bx - ax, dz = bz - az, L = Math.hypot(dx, dz) || 1, nx = (S > 0 ? dz : -dz) / L, nz = (S > 0 ? -dx : dx) / L;
     seg(ax + dx * t0, az + dz * t0, ax + dx * t1, az + dz * t1, nx, nz, F.roles[i] || 0, i, lo);
   }
-  // the wing's own sides where it rises out of the single-storey part (not along a footprint wall)
-  const nearEdge = (x, z) => { for (let i = 0; i < n; i++) { const j = (i + 1) % n, ax = flat[i * 2], az = flat[i * 2 + 1], dx = flat[j * 2] - ax, dz = flat[j * 2 + 1] - az, L2 = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L2)); if (Math.hypot(ax + dx * t - x, az + dz * t - z) < 0.45) return true; } return false; };
-  const W = (u, v) => [u * Wg.ux + v * Wg.vx, u * Wg.uz + v * Wg.vz];
+  // the wing's own sides where it rises out of the single-storey part: whatever length of them no footprint wall stands along,
+  // to the centimetre, and a post where the two don't quite meet (there were strips a door wide with nothing in them)
+  const W = (u, v) => [u * Wg.ux + v * Wg.vx, u * Wg.uz + v * Wg.vz], near = (x, z) => { let b = null, bd = 0.6; for (const [ax, az, bx, bz] of built) { const dx = bx - ax, dz = bz - az, l = dx * dx + dz * dz || 1, k = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l)), d = Math.hypot(ax + dx * k - x, az + dz * k - z); if (d < bd) { bd = d; b = [ax + dx * k, az + dz * k]; } } return b && bd > 0.02 ? b : null; };
   [[q[0], q[1], q[2], q[1], 0, -1], [q[2], q[1], q[2], q[3], 1, 0], [q[2], q[3], q[0], q[3], 0, 1], [q[0], q[3], q[0], q[1], -1, 0]].forEach(([u0, v0, u1, v1, nu, nv], side) => {
-    const L = Math.hypot(u1 - u0, v1 - v0), steps = Math.max(2, Math.round(L / 0.5)); let run = -1;
-    const nx = nu * Wg.ux + nv * Wg.vx, nz = nu * Wg.uz + nv * Wg.vz;
-    for (let k = 0; k <= steps; k++) {
-      const t = k / steps, u = u0 + (u1 - u0) * t, v = v0 + (v1 - v0) * t, [x, z] = W(u, v), inner = pip(x + nx * 0.4, z + nz * 0.4, flat) && !nearEdge(x, z);
-      if (inner && run < 0) run = t;
-      if ((!inner || k === steps) && run >= 0) { const te = inner ? t : (k - 1) / steps; if (te - run > 1e-3) { const [ax, az] = W(u0 + (u1 - u0) * run, v0 + (v1 - v0) * run), [bx, bz] = W(u0 + (u1 - u0) * te, v0 + (v1 - v0) * te); seg(ax, az, bx, bz, nx, nz, 0, 100 + side, lo - 0.3); } run = -1; }
-    }
+    const L = Math.hypot(u1 - u0, v1 - v0), du = (u1 - u0) / L, dv = (v1 - v0) / L, nx = nu * Wg.ux + nv * Wg.vx, nz = nu * Wg.uz + nv * Wg.vz, had = [];
+    for (const [ax, az, bx, bz] of built) { const [ua, va] = U(ax, az), [ub, vb] = U(bx, bz), l = Math.hypot(ub - ua, vb - va) || 1, off = Math.abs(((ua + ub) / 2 - u0) * nu + ((va + vb) / 2 - v0) * nv); if (off > 0.45 || Math.abs((ub - ua) * du + (vb - va) * dv) / l < 0.94) continue; const s0 = (ua - u0) * du + (va - v0) * dv, s1 = (ub - u0) * du + (vb - v0) * dv; had.push([Math.min(s0, s1), Math.max(s0, s1)]); }
+    had.sort((a, b) => a[0] - b[0]); let s = 0; const piece = (a, b) => { if (b - a < 0.06) return; const A = W(u0 + du * a, v0 + dv * a), E = W(u0 + du * b, v0 + dv * b); seg(...A, ...E, nx, nz, 0, 100 + side, lo - 0.3);
+      for (const [x, z] of [A, E]) { const m = near(x, z); if (!m) continue; const l = Math.hypot(m[0] - x, m[1] - z); FAC = [1, 100, STYLE.shed, 0]; obox(gb, (x + m[0]) / 2, (z + m[1]) / 2, (m[0] - x) / l, (m[1] - z) / l, l / 2 + 0.03, 0.05, lo - 0.3, hi, wallC); } };
+    for (const [a, b] of had) { piece(s, Math.min(L, a)); s = Math.max(s, b); } piece(s, L);
   });
   FAC = null; return out;
 }
@@ -3142,7 +3142,7 @@ function yardWall(ch, B, w, bc) {
   for (let k = 0; k < P.length; k += 4) {
     const s0 = P[k], s1 = P[k + 1], lo = P[k + 2], mid = P[k + 3], top = mid + w.top, f0 = mid + 0.21;
     span(s0, s1, (a, b) => { // the block: all the way up for the solid kinds, a capped course under the others
-      const yt = solid ? top : mid + 0.15; if (w.stone) stone(g => box(g, a, b, lo, yt, 0.1, STONE)); else as(blockL, g => box(g, a, b, lo, yt, 0.1, bk)); box(ch.wall[0], a - 0.015, b + 0.015, yt, yt + 0.06, 0.13, w.stone ? CAST : cap); // stone-faced on a stone-pillared lot
+      const yt = solid ? top : mid + 0.15; if (w.stone) stone(g => box(g, a, b, lo, yt, 0.1, STONE)); else as(blockL, g => box(g, a, b, lo, yt, 0.1, bk)); if (!w.bare) box(ch.wall[0], a - 0.015, b + 0.015, yt, yt + 0.06, 0.13, w.stone ? CAST : cap); // stone-faced on a stone-pillared lot
       if (kind === 'wood') { boards(a, b, f0, top, 0.015); box(ch.wood, a, b, top - 0.1, top, 0.035, WOOD.clone().multiplyScalar(0.85)); }
       else if (kind === 'vinyl') { box(ch.wall[3], a, b, f0, top, 0.02, VINYL); box(ch.wall[3], a, b, top - 0.06, top, 0.035, VINYL); }
       else if (kind === 'rail') for (const hh of [0.45, 0.85, 1.12]) box(ch.wood, a, b, mid + hh, mid + hh + 0.09, 0.03, WOOD.clone().multiplyScalar(0.9));
