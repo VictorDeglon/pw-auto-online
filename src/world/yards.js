@@ -71,6 +71,18 @@ export function planYard(flat, roles, H, rnd) {
   }
   return Y;
 }
+// the side fences cut short of whatever hit(x, z) says is another house's (its drive, its front walk, its porch)
+export function trimFences(Y, hit) {
+  const F = Y.f, out = [];
+  const run = (x0, z0, x1, z1) => { const L = Math.hypot(x1 - x0, z1 - z0); for (let s = 0; s <= L; s += 0.25) if (hit(x0 + (x1 - x0) * s / L, z0 + (z1 - z0) * s / L)) return Math.max(0, s - 0.4); return L; };
+  for (let i = 0; i < Y.fences.length; i++) {
+    const f = Y.fences[i], L = Math.hypot(f[2] - f[0], f[3] - f[1]), b = !Y.fences[i + 1] || Y.fences[i + 1][4] ? null : Y.fences[i + 1]; if (!f[4]) continue;
+    const s = run(f[0], f[1], f[2], f[3]), e = s >= L - 0.01 ? [f[2], f[3]] : [f[0] + (f[2] - f[0]) * s / L, f[1] + (f[3] - f[1]) * s / L]; if (s < 1.3) continue;
+    out.push([f[0], f[1], e[0], e[1], 1]); if (!b) continue;
+    const bl = Math.hypot(b[2] - b[0], b[3] - b[1]), ex = e[0] - F.ox * bl, ez = e[1] - F.oz * bl, q = run(e[0], e[1], ex, ez); if (q > 1.5) out.push([e[0], e[1], e[0] - F.ox * q, e[1] - F.oz * q]);
+  }
+  Y.fences = out;
+}
 // is (x, z) inside the quad q ([[x, z] x4], either winding) or within m of it
 function nearQuad(q, x, z, m) {
   let inside = false, best = Infinity;
@@ -81,6 +93,11 @@ function nearQuad(q, x, z, m) {
     best = Math.min(best, Math.hypot(ax + dx * t - x, az + dz * t - z));
   }
   return inside || best < m;
+}
+// the ground in front of a house that's its own, whoever's lot runs past: the drive, the walks, and room to stand at the door
+export function yardKeep(Y) {
+  const F = Y.f, a = Y.door - 0.35, b = Y.door + 1.31, pt = (u, d) => [F.ax + F.tx * u + F.ox * d, F.az + F.tz * u + F.oz * d];
+  return [Y.drive, Y.walk, Y.walk2, [pt(a, 0.05), pt(b, 0.05), pt(b, 3.6), pt(a, 3.6)]].filter(Boolean).map(q => q.flat());
 }
 // a yard's paving and walls as polygons for clearing the ground (driveway, walks)
 export function yardPaving(Y) { return [Y.drive, Y.walk, Y.walk2, Y.stoop, ...Y.beds].filter(Boolean).map(q => q.flat()); }

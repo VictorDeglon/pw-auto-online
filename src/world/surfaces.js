@@ -399,7 +399,7 @@ function roadMaterial(THREE, set, old, U) {
 }
 function walkMaterial(THREE, set, stain, U) {
   for (const s of [set, stain]) for (const k of ['c', 'n', 'arm']) if (s[k]) s[k].repeat.set(1 / 3, 1 / 3);
-  const m = new THREE.MeshStandardMaterial({ map: set.c, normalMap: set.n, normalScale: new THREE.Vector2(0.6, 0.6), roughnessMap: set.arm, vertexColors: true, roughness: 1, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 });
+  const m = new THREE.MeshStandardMaterial({ map: set.c, normalMap: set.n, normalScale: new THREE.Vector2(0.6, 0.6), roughnessMap: set.arm, vertexColors: true, roughness: 1, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -10 });
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, U, { uStain: { value: stain.c }, uWalkLum: { value: avgLum(set.c) } });
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vUp;\n' + GROUND_VS_HEAD).replace('#include <begin_vertex>', '#include <begin_vertex>\nvUp = normal.y; ' + GROUND_VS);

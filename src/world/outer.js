@@ -263,12 +263,14 @@ export function createOuter(E) {
     // buildings: one footprint makes both the walls you see and the polygon you hit
     t.phase = 'buildings'; on(); t.bld[0] = E.bldCount(); const p0 = E.polyCount(); t.polys = [p0, p0]; t.partial = true; // until done, unbuild drops everything added since p0
     n = 0; const CX = E.bldContext ? E.bldContext(t.blds.map(b => b[2]), t.areas) : null;
+    const keep = E.lotKeep ? E.lotKeep() : null, lots = []; // every house first, then its yard's walls, clear of the neighbours' doors and drives
     for (const b of t.blds) {
       if (b[2].length < 6) continue;
       const kind = !CX && b[1] === 0 && area(b[2]) > 450 ? 1 : b[1]; // a big "building=yes" is not a house (with surroundings, src/world/bldgen.js tells)
-      E.addBuilding([b[0], kind, b[2], kind === 0 ? 1 : 0, -1, -1, 0, 0, 0, 0, 0, 0, 0, 0, 0], E.lazyPiece ? 2 : false, CX); // drawn from its footprint and surroundings, when it's near (index.html buildLazy); its far proxy now
+      const rest = E.addBuilding([b[0], kind, b[2], kind === 0 ? 1 : 0, -1, -1, 0, 0, 0, 0, 0, 0, 0, 0, 0], E.lazyPiece ? 2 : false, CX, undefined, keep); if (rest) lots.push(rest); // drawn from its footprint and surroundings, when it's near (index.html buildLazy); its far proxy now
       n++; if (due()) { off(); yield; on(); }
     }
+    for (const f of lots) { f(); if (due()) { off(); yield; on(); } }
     off(); t.bld[1] = E.bldCount(); t.polys = [p0, E.polyCount()]; t.partial = false;
     O.stats.buildings += n;
     yield;

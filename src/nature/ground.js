@@ -345,7 +345,7 @@ export function groundPatch(ground, opts = {}) {
           lawnZ = max(land.g, land.r * lawnLot); xeri = land.r * (1.0 - lawnLot) * (1.0 - land.g);
           float wear = smoothstep(0.6, 0.78, gFbm2(vWp.xz * 0.21 + 3.7)) * (1.0 - land.g * 0.6); // worn and dried-out patches in the lawns
           xeri = max(xeri, lawnZ * wear * 0.7); lawnZ *= 1.0 - wear * 0.7;
-          mulch = smoothstep(0.42, 0.62, gFbm2(vWp.xz * 0.28 + land.a * 31.0));
+          mulch = smoothstep(0.42, 0.62, gFbm2(vWp.xz * 0.28 + lawnLot * 31.0));
           w = mix(w, vec4(1.0 - mulch, 0.0, 0.0, mulch), xeri * (1.0 - wRock));
           w = mix(w, vec4(0.0, 0.0, 1.0, 0.0), lawnZ * (1.0 - wRock));
         }

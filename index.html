@@ -693,7 +693,7 @@ import { createBldKit } from './src/world/bldkit.js';
 import { createBizSigns } from './src/world/bizsigns.js';
 import { shapeOf, planBuilding, contextIndex, facadeKit, openings, lookOf, wallSeed, WALLS as LOOK_WALLS, wallFrames, awnings, bands, cornice, raisedFront, chimney as chimneyOf, TYPE } from './src/world/bldgen.js';
 import { roadWidth, roadFitter } from './src/world/roadwidth.js';
-import { planYard, yardPaving, BIN_COLORS } from './src/world/yards.js';
+import { planYard, yardPaving, yardKeep, trimFences, BIN_COLORS } from './src/world/yards.js';
 import { createWater } from './src/world/water.js';
 import { findRoadEnds, bulbRoads } from './src/world/roadends.js';
 import { zoneAt, pickCar } from './src/world/zones.js';
@@ -1361,7 +1361,7 @@ async function loadAssets() {
   M.roofShingle = new THREE.MeshStandardMaterial({ map: shingle, vertexColors: true, roughness: 0.95 });
   M.roofFlat = new THREE.MeshStandardMaterial({ map: cwall, vertexColors: true, roughness: 1 });
   asphalt.repeat.set(1, 1); M.road = new THREE.MeshStandardMaterial({ map: asphalt, normalMap: asphaltN, normalScale: new THREE.Vector2(0.6, 0.6), vertexColors: true, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 });
-  M.side = new THREE.MeshStandardMaterial({ map: concrete, vertexColors: true, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 });
+  M.side = new THREE.MeshStandardMaterial({ map: concrete, vertexColors: true, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -10 }); // over the asphalt (-4), so the gutter pans show; under the paint (-6)
   M.line = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -12 });
   // the real surfaces: scanned materials, facades, worn asphalt, jointed concrete, tile roofs (src/world/surfaces.js)
   try {
@@ -2376,7 +2376,15 @@ function wallRoles(flat, front = -1) { // front: a wall already known to be the 
 }
 // buildings are registered once (collision, destruction record, colours) and drawn when their chunk is built; the core's
 // chunks are built near you and dropped far away (lazy), an outer tile's when the tile is (src/world/outer.js)
-function addBuilding(b, lazy, CX, bi) { // lazy: true the core's, 2 an outer tile's; CX: what's round it (contextIndex over the list it came in); bi: its index in poway-data.js (the core's), for data/bclass.json
+// what's in front of each house (yardKeep), found by place, before any lot is laid out: no neighbour's wall or fence may cross it
+function lotKeep(G = 32) {
+  const M = new Map(), k = (i, j) => (i + 4096) * 8192 + j + 4096;
+  return { add(q, own) { let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (let i = 0; i < q.length; i += 2) { x0 = Math.min(x0, q[i]); x1 = Math.max(x1, q[i]); z0 = Math.min(z0, q[i + 1]); z1 = Math.max(z1, q[i + 1]); } const e = { q, own, x0, z0, x1, z1 };
+      for (let i = Math.floor(x0 / G); i <= Math.floor(x1 / G); i++) for (let j = Math.floor(z0 / G); j <= Math.floor(z1 / G); j++) { let a = M.get(k(i, j)); if (!a) M.set(k(i, j), a = []); a.push(e); } },
+    near(x, z, r, own) { const S = new Set(); for (let i = Math.floor((x - r) / G); i <= Math.floor((x + r) / G); i++) for (let j = Math.floor((z - r) / G); j <= Math.floor((z + r) / G); j++) for (const e of M.get(k(i, j)) || []) if (e.own !== own && e.x0 < x + r && e.x1 > x - r && e.z0 < z + r && e.z1 > z - r) S.add(e.q); return [...S]; } };
+}
+// with keep (a lotKeep) it returns the rest of the work, the lot and its walls, to run once every house is up
+function addBuilding(b, lazy, CX, bi, keep) { // lazy: true the core's, 2 an outer tile's; CX: what's round it (contextIndex over the list it came in); bi: its index in poway-data.js (the core's), for data/bclass.json
   const [h, kind, flat, rs, bcol, rcol] = b; const n = flat.length / 2; if (n < 3) return;
   const [mn, mx, cx, cz] = footprintHeights(flat); const base = mn - 0.6, top = mx + h;
   const big = kind === 2 || (kind === 1 && h > 8);
@@ -2413,10 +2421,15 @@ function addBuilding(b, lazy, CX, bi) { // lazy: true the core's, 2 an outer til
   B.hp0 = B.hp; B.i = BLD.length; BLD.push(B); bldOfPoly.set(poly, B);
   if (SURF && style === STYLE.house && ROADS) { // the yard: driveway, walk, side walls, AC, bins, shrubs, a tree (src/world/yards.js)
     B.roles = wallRoles(flat);
-    const Y = planYard(flat, B.roles, { onRoad: (x, z) => ROADS.onRoad(x, z, 0), inside: ROAD_FIT.inside }, mulberry(Math.floor(B.seed * 1e6) + 11));
+    B.yard = planYard(flat, B.roles, { onRoad: (x, z) => ROADS.onRoad(x, z, 0), inside: ROAD_FIT.inside }, mulberry(Math.floor(B.seed * 1e6) + 11));
+    if (B.yard && keep) for (const q of yardKeep(B.yard)) keep.add(q, B);
+  }
+  const rest = () => {
+  if (SURF && style === STYLE.house && ROADS) {
+    const Y = B.yard;
     if (Y) {
-      B.yard = Y; for (const q of yardPaving(Y)) clearPlants(q);
-      const t0 = performance.now(), lot = PADS && inCorePhoto(cx, cz, 60) ? PADS.plan(flat, Y, { nat: (x, z) => coreMeshAt(x, z) ?? builtAt(x, z), natB: natAt, inside: ROAD_FIT.inside, mine: (x, z) => pip(x, z, flat), onRoad: (x, z) => ROADS.onRoad(x, z, 0.3), pools: poolsNear,
+      if (keep && Y.fences.length) { const K = keep.near(cx, cz, 34, B); if (K.length) trimFences(Y, (x, z) => K.some(q => pip(x, z, q))); } for (const q of yardPaving(Y)) clearPlants(q);
+      const t0 = performance.now(), lot = PADS && inCorePhoto(cx, cz, 60) ? PADS.plan(flat, Y, { nat: (x, z) => coreMeshAt(x, z) ?? builtAt(x, z), natB: natAt, inside: ROAD_FIT.inside, mine: (x, z) => pip(x, z, flat), others: keep ? (x, z, q) => { const o = keep.near(x, z, q, B); for (const N of buildingsNear(x, z, q)) if (N !== B) o.push(N.flat); return o; } : null, onRoad: (x, z) => ROADS.onRoad(x, z, 0.3), pools: poolsNear,
         rnd: mulberry(Math.floor(B.seed * 1e6) + 29), look: P && P.look, rural: (zoneHere(cx, cz) || {}).kind === 'rural' }) : null;
       PAD_MS += performance.now() - t0;
       if (lot && PADS.add(lot, padMesh)) { // a hillside lot graded level, terraced behind the house: walls round the lot lines, stairs between (src/world/pads.js)
@@ -2451,6 +2464,8 @@ function addBuilding(b, lazy, CX, bi) { // lazy: true the core's, 2 an outer til
   if (SURF && P && ROADS && !B.pad && kind === 0 && [TYPE.house, TYPE.garage, TYPE.row, TYPE.apartment].includes(P.type)) hillside(B, base, h, B.roles || wallRoles(flat));
   if (!B.canopy) farProxy(chunkAt(cx, cz).far, flat, Math.min(mn, B.base + 0.6) - 0.3, B.top, wallC, photo ? pickAt(ROOF_SHINGLE, B.seed) : roofC); // (once its level is known: a graded lot moves it)
   if (lazy) { const L = lazyOf(chunkAt(cx, cz), true); L.blds.push(B); B.lazy = L; } else buildingGeom(B, chunkAt(cx, cz));
+  };
+  if (keep) return rest; rest();
 }
 // a home on a slope with no level lot of its own (src/world/pads.js couldn't grade one): it stands level with its front, where
 // the drive or the walk meets it; where the hill stands up behind, it has another storey, so its roof clears the hill; where the
@@ -4038,7 +4053,7 @@ function paveBulb(e, curb, sw) {
   AS.sort((a, b) => a - b);
   for (let k = 0; k + 1 < AS.length; k++) { const a0 = AS[k], a1 = AS[k + 1], am = (a0 + a1) / 2; if (a1 - a0 < 1e-4 || open(am)) continue;
     const g0 = P(a0, R - 0.45), g1 = P(a1, R - 0.45), r0 = P(a0, R), r1 = P(a1, R), w0 = P(a0, R + 0.03), w1 = P(a1, R + 0.03), o0 = P(a0, R + sw), o1 = P(a1, R + sw);
-    const v0 = a0 * R, v1 = a1 * R; groundTri(ch.side, g0[0], g0[1], r0[0], r0[1], r1[0], r1[1], 0.066, [0.78, 0.77, 0.73], [0, v0], [0.45, v0], [0.45, v1]); groundTri(ch.side, g0[0], g0[1], r1[0], r1[1], g1[0], g1[1], 0.066, [0.78, 0.77, 0.73], [0, v0], [0.45, v1], [0, v1]); // gutter
+    const v0 = a0 * R, v1 = a1 * R; groundTri(ch.side, g0[0], g0[1], r0[0], r0[1], r1[0], r1[1], 0.07, [0.78, 0.77, 0.73], [0, v0], [0.45, v0], [0.45, v1]); groundTri(ch.side, g0[0], g0[1], r1[0], r1[1], g1[0], g1[1], 0.07, [0.78, 0.77, 0.73], [0, v0], [0.45, v1], [0, v1]); // gutter
     groundTri(ch.side, w0[0], w0[1], o0[0], o0[1], o1[0], o1[1], 0.067, [0.86, 0.85, 0.81], [0, v0], [sw, v0], [sw, v1]); groundTri(ch.side, w0[0], w0[1], o1[0], o1[1], w1[0], w1[1], 0.067, [0.86, 0.85, 0.81], [0, v0], [sw, v1], [0, v1]); // walk
     const y0 = drapeAt(P(a0, R - 0.1)[0], P(a0, R - 0.1)[1]) + ROAD_TOP, y1 = drapeAt(P(a1, R - 0.1)[0], P(a1, R - 0.1)[1]) + ROAD_TOP, t0 = drapeAt(w0[0], w0[1]) + 0.067, t1 = drapeAt(w1[0], w1[1]) + 0.067, c = new THREE.Color(0.82, 0.81, 0.77);
     const q0 = P(a0, R + 0.02), q1 = P(a1, R + 0.02), nx = -Math.cos(am), nz = -Math.sin(am); // curb face, looking in
@@ -4184,7 +4199,7 @@ function paveCorner(c) {
     for (let k = 0; k < N; k++) for (let m = 0; m < M; m++) { const a = pt(k, m), b = pt(k + 1, m), d = pt(k, m + 1); if (Math.abs((b[0] - a[0]) * (d[1] - a[1]) - (b[1] - a[1]) * (d[0] - a[0])) < 1e-4) continue; if (m === M - 1) groundTri(ch.road, a[0], a[1], b[0], b[1], c.qx, c.qz, ROAD_TOP, W); else { const e = pt(k + 1, m + 1); groundTri(ch.road, a[0], a[1], b[0], b[1], e[0], e[1], ROAD_TOP, W); groundTri(ch.road, a[0], a[1], e[0], e[1], d[0], d[1], ROAD_TOP, W); } } }
   if (!c.town) return;
   const ring = (gb, r0, r1, lift, col) => { for (let k = 0; k < N; k++) { const a = at(k, r0), b = at(k + 1, r0), d = at(k, r1), e = at(k + 1, r1); const wd = Math.abs(r1 - r0), v0 = Math.abs(da) * c.R * k / N, v1 = Math.abs(da) * c.R * (k + 1) / N; groundTri(gb, a[0], a[1], b[0], b[1], e[0], e[1], lift, col, [0, v0], [0, v1], [wd, v1]); groundTri(gb, a[0], a[1], e[0], e[1], d[0], d[1], lift, col, [0, v0], [wd, v1], [wd, v0]); } };
-  ring(ch.side, c.R, c.R + 0.45, 0.066, [0.78, 0.77, 0.73]);                       // the gutter pan, on the road side
+  ring(ch.side, c.R, c.R + 0.45, 0.07, [0.78, 0.77, 0.73]);                       // the gutter pan, on the road side
   // the walk, in columns round the curve; a corner with a ramp (src/world/roadsurface.js planRamp) has straight ones along the
   // ramp's sides and its flares' (sl: metres off its middle line), with rows at the curb, the ramp's top and the walk's back
   const Q = c.ramp, Ro = c.R - 0.03, Ri = Math.max(0.3, c.R - c.sw + 0.06), cols = [], WALK = [0.86, 0.85, 0.81], half = Math.abs(da) / 2, sgn = Math.sign(da) || 1;
@@ -4341,7 +4356,7 @@ function* paveRoadSteps(t, w, p, rd) {
   }
   yield;
   if (t >= 1 && t <= 5 && w >= 6 && curb) { // concrete gutters along the curb, storm drains near each end of the block
-    for (const sg of [1, -1]) { for (const q of sideP(sg)) ribbon(ch.side, q, 0.45, sg * (w / 2 - 0.225), 0.062, [0.78, 0.77, 0.73], 1); yield; }
+    for (const sg of [1, -1]) { for (const q of sideP(sg)) ribbon(ch.side, q, 0.45, sg * (w / 2 - 0.225), 0.07, [0.78, 0.77, 0.73], 1); yield; }
     const n2 = p.length / 2; if (n2 >= 2) for (const end of [0, 1]) {
       const i0 = end ? n2 - 1 : 0, i1 = end ? n2 - 2 : 1, dx = p[i1 * 2] - p[i0 * 2], dz = p[i1 * 2 + 1] - p[i0 * 2 + 1], L = Math.hypot(dx, dz); if (L < 14) continue;
       const tx = dx / L, tz = dz / L, sg = end ? -1 : 1, o = w / 2 - 0.3, x = p[i0 * 2] + tx * 12 - tz * o * sg, z = p[i0 * 2 + 1] + tz * 12 + tx * o * sg;
@@ -4495,7 +4510,9 @@ async function buildWorld() {
   if (SURF && AER.ground) PADS = createPads(PHOTO_R); // hillside houses get graded pads as they register
   { const g = new Map(); for (const p of D.pools || []) { const k = Math.floor(p[0] / 64) * 4096 + Math.floor(p[1] / 64); let a = g.get(k); if (!a) g.set(k, a = []); a.push(p); } POOL_GRID = g; }
   BCLS = await BCLASS_P; if (BCLS && BCLS.cls && BCLS.cls.length !== D.buildings.length) { console.warn('[bclass] for another poway-data.js: not used'); BCLS = null; }
-  let tB = performance.now(), bi = -1; for (const b of D.buildings) { bi++; if (PHS.phsSkipFlat(b[2])) continue; addBuilding(b, true, BCX, bi); ++count; if (performance.now() - tB > 40) { progress(`Raising buildings… ${count.toLocaleString()}`); await tick(); tB = performance.now(); } } // PHS; drawn chunk by chunk near you (lazyOf)
+  const KEEP = lotKeep(), LOTS = []; // every house first, then the lots round them
+  let tB = performance.now(), bi = -1; for (const b of D.buildings) { bi++; if (PHS.phsSkipFlat(b[2])) continue; { const f = addBuilding(b, true, BCX, bi, KEEP); if (f) LOTS.push(f); } ++count; if (performance.now() - tB > 40) { progress(`Raising buildings… ${count.toLocaleString()}`); await tick(); tB = performance.now(); } } // PHS; drawn chunk by chunk near you (lazyOf)
+  for (const f of LOTS) { f(); if (performance.now() - tB > 40) { progress('Laying out the yards…'); await tick(); tB = performance.now(); } }
   progress('Filling in ' + D.houses.length.toLocaleString() + ' houses from the photo…'); await tick();
   count = 0;
   for (const hs of D.houses) { if (PHS.phsSkip(hs[0], hs[1])) continue; addHouse(hs[0], hs[1], hs[2], hs[3], hs[4], hs[5], hs[6]); if (++count % 3000 === 0) { progress(`Building houses… ${count.toLocaleString()}`); await tick(); } } // PHS
@@ -4832,7 +4849,7 @@ const OUTER = createOuter({ budget: bgBudget,
   holdPolys: list => { POLY_HOLD = list; }, releasePolys,
   paveRoad: (t, w, p, rd) => paveRoad(t, w, p, rd), paveRoadSteps: (t, w, p, rd) => paveRoadSteps(t, w, p, rd), paveCorner: c => paveCorner(c), paveMedian: m => paveMedian(m), // rd: { rs, ri } the tile's road surface
   mapRoad: e => { const bb = bbox(e.p); mapRoads.push({ t: e.t, w: e.w, p: e.p, name: e.name }); binAdd(bb[0], bb[1], bb[2], bb[3], 'r', mapRoads.length - 1); },
-  addEdges: addOuterEdges, addBuilding, lazyPiece, dropPiece, bldContext: (flats, areas) => contextIndex(flats, areas), bldCount: () => BLD.length, polyCount: () => polys.length, dropPolys, dropBuildings,
+  addEdges: addOuterEdges, addBuilding, lotKeep, lazyPiece, dropPiece, bldContext: (flats, areas) => contextIndex(flats, areas), bldCount: () => BLD.length, polyCount: () => polys.length, dropPolys, dropBuildings,
   streetKit: outerKit, dropKit: dropOuterKit, plantTiles: plantTile, dropTrees,
   terrainMaterial: proc => { const m = new THREE.MeshStandardMaterial({ map: proc ? null : (M.outerHold || (M.outerHold = holdTex(0x8a8260))), roughness: 1 }); m.onBeforeCompile = groundPatch(TX.ground, { photoBias: 1.5, procedural: !!proc }); return m; }, // one shared stand-in until the photo's in
   loadPhoto: url => loadTex(url, true, false).then(t => { if (t) t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; return t; }),

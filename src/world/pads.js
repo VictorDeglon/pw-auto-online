@@ -125,6 +125,29 @@ export function createPads(rect) {
       PL.push(P);
     }
     for (const k of 'LRB') E[k] = Math.max(E[k], floor[k]);
+    const pull = (cand, tight) => { // cand: [side, how far it may still reach, the length of yard lost along it]: the one that costs the least
+      let best = null; for (const [k, to, span] of cand) { if (to >= E[k]) return true; if (tight && to < -0.3) continue; const loss = (E[k] - to) * span; if (!best || loss < best[2]) best = [k, to, loss]; }
+      if (!best) return false; E[best[0]] = Math.max(0.3, best[1]); floor[best[0]] = Math.min(floor[best[0]], E[best[0]]); return true;
+    };
+    // the neighbours themselves, exactly: their houses and sheds, their drives, front walks and porches (index.html LOT_KEEP).
+    // A lot's walls keep clear of all of them
+    const OB = (H.others ? H.others(...pt((uA + uB) / 2, (FRONT + dB) / 2), Math.hypot(uB - uA + E.L + E.R, FRONT - dB + E.B) / 2 + 3) : []).map(q => { const o = []; for (let i = 0; i < q.length; i += 2) { const x = q[i] - F.ax, z = q[i + 1] - F.az; o.push([x * F.tx + z * F.tz, x * F.ox + z * F.oz]); } return o; });
+    const M = 0.3;
+    for (const o of OB) {
+      const c = clipRect(o, uA - E.L - M, dB - E.B - M, uB + E.R + M, FRONT + M); if (c.length < 3) continue;
+      let a0 = 1e9, a1 = -1e9, b0 = 1e9, b1 = -1e9; for (const [u, d] of c) { a0 = Math.min(a0, u); a1 = Math.max(a1, u); b0 = Math.min(b0, d); b1 = Math.max(b1, d); }
+      if (a1 - a0 < 0.02 || b1 - b0 < 0.02) continue;
+      pull([['L', uA - a1 - M, FRONT - dB + E.B], ['R', a0 - M - uB, FRONT - dB + E.B], ['B', dB - b1 - M, uB - uA + E.L + E.R]], true);
+    }
+    // streets and lanes along the lot lines, every metre
+    let lane = false;
+    for (let it = 0; it < 6; it++) {
+      const u0 = uA - E.L, u1 = uB + E.R, d0 = dB - E.B; let hit = false; lane = false;
+      const see = (u, d) => { if (!H.onRoad(...pt(u, d))) return; lane = true; const c = []; if (u < uA) c.push(['L', uA - u - 0.8, FRONT - d0]); if (u > uB) c.push(['R', u - uB - 0.8, FRONT - d0]); if (d < dB) c.push(['B', dB - d - 0.8, u1 - u0]); const e = E.L + E.R + E.B; if (c.length && pull(c.filter(q => q[1] < E[q[0]])) && E.L + E.R + E.B < e - 0.01) hit = true; };
+      for (let d = d0; d <= FRONT && !hit; d += 1) { see(u0, d); if (!hit) see(u1, d); }
+      for (let u = u0; u <= u1 && !hit; u += 1) see(u, d0);
+      if (!hit) break;
+    }
     // anything else inside (a shed, a casita, a street's edge): the side it's on pulls in, whichever loses less yard
     for (let u = uA - E.L + 0.5; u < uB + E.R; u += 3) for (let d = dB - E.B + 0.5; d < FRONT; d += 3) {
       if (u > uA && u < uB && d > dB) continue; if (!away(...pt(u, d))) continue;
@@ -198,15 +221,23 @@ export function createPads(rect) {
       });
       // the walls along the lot lines: each piece level, stepped down the slope; a fence above the higher ground
       const [lcx, lcz] = pt((u0 + u1) / 2, (T[0].f + T[last].b) / 2);
+      const inOb = o => { let a0 = 1e9, a1 = -1e9, b0 = 1e9, b1 = -1e9; for (const [u, d] of o) { a0 = Math.min(a0, u); a1 = Math.max(a1, u); b0 = Math.min(b0, d); b1 = Math.max(b1, d); } return a0 < u1 + 0.2 && a1 > u0 - 0.2 && b0 < FRONT + 0.2 && b1 > T[last].b - 0.2; };
+      const NO = OB.filter(inOb), stop = (u, d) => { for (const o of NO) { let c = false; for (let i = 0, j = o.length - 1; i < o.length; j = i++) if ((o[i][1] > d) !== (o[j][1] > d) && u < (o[j][0] - o[i][0]) * (d - o[i][1]) / (o[j][1] - o[i][1]) + o[i][0]) c = !c; if (c) return true; } return lane && H.onRoad(...pt(u, d)); };
+      // the parts of a wall from a to b that stand clear: where the lot had no room to pull in (a house joined to the next, a
+      // shared drive) the wall opens instead of running through
+      const free = (a, b) => { if (!NO.length && !lane) return [[a, b, true]]; const L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(L / 0.35)), out = []; let s = null;
+        const at = k => [a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n];
+        for (let k = 0; k <= n; k++) { const no = stop(...at(k)); if (!no && s === null) s = k; if (s !== null && (no || k === n)) { const e = no ? k - 1 : k; if ((e - s) * L / n >= 0.5) out.push([s ? at(s) : a, e === n ? b : at(e), s === 0]); s = null; } }
+        return out; };
       const wall = (pts, ty, gate = 0) => { // a run of straight walls through (u, d) points, 9 cm inside the lot
-        for (let i = 0; i < pts.length - 1; i++) {
-          const [ax, az] = pt(...pts[i]), [bx, bz] = pt(...pts[i + 1]), len = Math.hypot(bx - ax, bz - az); if (len < 0.2) continue;
+        for (let i = 0; i < pts.length - 1; i++) for (const [pa, pb, first] of free(pts[i], pts[i + 1])) {
+          const [ax, az] = pt(...pa), [bx, bz] = pt(...pb), len = Math.hypot(bx - ax, bz - az); if (len < 0.2) continue;
           const tx = (bx - ax) / len, tz = (bz - az) / len, s = (-tz * (lcx - (ax + bx) / 2) + tx * (lcz - (az + bz) / 2)) > 0 ? 1 : -1, nx = -tz * s, nz = tx * s;
           const m = Math.max(1, Math.round(len / 3)), pieces = new Float32Array(m * 4); let step = 0, fall = 0;
           for (let j = 0; j < m; j++) { const s0 = len * j / m, s1 = len * (j + 1) / m; let a = ty, b = ty;
             for (const tt of [s0, (s0 + s1) / 2, s1]) { const h = H.nat(ax + tx * tt, az + tz * tt); a = Math.min(a, h); b = Math.max(b, h); step = Math.max(step, Math.abs(h - ty)); fall = Math.max(fall, ty - h); }
             pieces.set([s0, s1, a - 0.25, b], j * 4); }
-          const g = i === 0 && gate && len >= 0.9, kind = fall > 1 && !gate ? open : priv, top = OPEN.has(kind) ? OPEN_H : step < 0.6 ? WALL_H : GUARD_H;
+          const g = i === 0 && first && gate && len >= 0.9, kind = fall > 1 && !gate ? open : priv, top = OPEN.has(kind) ? OPEN_H : step < 0.6 ? WALL_H : GUARD_H;
           lot.walls.push({ ax: ax + nx * 0.09, az: az + nz * 0.09, tx, tz, nx, nz, len, kind, stone: priv === 'stone', top, gate: g ? 1 : 0, gw: g ? Math.min(1, len - 0.2) : 0, gy: ty, step, pieces });
         }
       };
@@ -229,7 +260,8 @@ export function createPads(rect) {
           if (us !== null) break;
         }
         const gap = us === null ? null : [us - STAIR_W / 2 - 0.05, us + STAIR_W / 2 + 0.05];
-        const inner = (ua, ub) => { if (ub - ua < 0.2) return; const [ax, az] = pt(ua, bd), [bx, bz] = pt(ub, bd), len = Math.hypot(bx - ax, bz - az), tx = (bx - ax) / len, tz = (bz - az) / len;
+        const inner = (u2, u3) => { if (u3 - u2 >= 0.2) for (const [pa, pb] of free([u2, bd], [u3, bd])) innerRun(pa, pb); };
+        const innerRun = (pa, pb) => { const [ax, az] = pt(...pa), [bx, bz] = pt(...pb), len = Math.hypot(bx - ax, bz - az), tx = (bx - ax) / len, tz = (bz - az) / len;
           lot.walls.push({ ax, az, tx, tz, nx: F.ox * dir, nz: F.oz * dir, len, kind: 'inner', stone: priv === 'stone', top: Math.abs(drop) < 0.6 ? 0.12 : 0.9, gate: 0, gw: 0, gy: hi, step: Math.abs(drop), pieces: Float32Array.from([0, len, lo - 0.25, hi]) }); };
         if (gap) { inner(u0, gap[0]); inner(gap[1], u1); } else inner(u0, u1);
         if (us === null) continue;
