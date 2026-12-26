@@ -458,8 +458,8 @@ function crown(B, r, P, detail = 1) {
   const ns = Math.max(1, sprays.length); cx /= ns; cy /= ns; cz /= ns;
   let mx = 0.5, my = 0.5, mz = 0.5; for (const s of sprays) { mx = Math.max(mx, Math.abs(s.p[0] - cx)); my = Math.max(my, Math.abs(s.p[1] - cy)); mz = Math.max(mz, Math.abs(s.p[2] - cz)); }
   const depth = q => Math.hypot((q[0] - cx) / mx, (q[1] - cy) / my, (q[2] - cz) / mz);
-  const aoLeaf = q => { const d = depth(q), top = clamp01((q[1] - cy) / my * 0.5 + 0.5); return (0.36 + 0.64 * sstep(0.2, 1.0, d)) * (0.8 + 0.3 * top); };
-  const aoBark = q => { const d = depth(q); return d > 1.05 ? 1.0 : 0.5 + 0.5 * sstep(0.1, 1.05, d); };
+  const aoLeaf = q => { const d = depth(q), top = clamp01((q[1] - cy) / my * 0.5 + 0.5); return (0.16 + 0.84 * sstep(0.3, 1.02, d)) * (0.66 + 0.42 * top); };
+  const aoBark = q => { const d = depth(q); return d > 1.05 ? 1.0 : 0.36 + 0.64 * sstep(0.1, 1.05, d); };
   for (const [pts, rads, sides] of limbs) if (sides >= 3 && (detail >= 0.7 || rads[rads.length - 1] > 0.012)) B.tube(pts, rads, sides, pts.map(aoBark));
   const bend = P.bend ?? 0.45, cc = [cx, cy - my * 0.25, cz], C = B.sprayCells;
   for (const s of sprays) {

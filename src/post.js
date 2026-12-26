@@ -404,7 +404,7 @@ function realistic(THREE, renderer, U, O, VS) {
         g += vec3(.007, .0035, -.001) * (1. - smoothstep(0., .25, gl));                     // lifted, warm-brown blacks
         float warm = clamp((g.r - g.b) / max(gl, .05) * 2.5 + .5, 0., 1.);                 // by hue: warm things go amber, the sky stays blue (orange and teal, not mauve)
         g *= mix(vec3(1.), mix(vec3(.97, 1.0, 1.03), vec3(1.07, 1.0, .86), warm), smoothstep(.35, .95, gl)); // amber highlights
-        float gr = max(0., g.g - max(g.r, g.b)); g.g -= gr * .35; g.r += gr * .12;          // greens to olive and dust
+        float gr = max(0., g.g - max(g.r, g.b)); g.g -= gr * .15; g.r += gr * .04;          // greens to olive and dust
         g = mix(g, g * g * (3. - 2. * g), .22);                                            // S-curve
         g = mix(vec3(dot(g, vec3(.2126, .7152, .0722))), g, .94);                           // a touch of bleach
         t = mix(t, max(g, 0.), uGrade);

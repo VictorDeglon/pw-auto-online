@@ -19,13 +19,13 @@ export const TREE_SPECIES = new Set(['oak', 'olive', 'scruboak', 'slender', 'cyp
 // the biomes whose canopy is trees (elsewhere a big crown in the survey is a tall shrub: scrub oak, laurel sumac)
 const WOODS = new Set(['liveoak', 'engelmann', 'riparian', 'conifer', 'blackoak', 'torreypine', 'eucalyptus', 'grove', 'cypress', 'palm']);
 const FALLBACK = { pine: 'oak', sycamore: 'oak', iceplant: 'shrub', shrub: 'chap', bottlebrush: 'shrub', avocado: 'citrus', citrus: 'olive', cypress: 'slender', eucalyptus: 'slender', palm_fan: 'slender', palm_date: 'olive', palm_queen: 'palm_fan', opuntia: 'sage', yucca: 'sage', agave: 'sage', scruboak: 'chapbig', chapbig: 'chap', chap: 'sage', sage: 'scruboak', chamise: 'chap' }; // the scrub oak scan stands in for chaparral and sage until those are baked
-// albedo tints: the scans are greener than Poway in the dry season (STYLE.md: dusty olive, grey-green, a touch of
-// brown, never lime); chaparral reads dark olive, sage grey
+// albedo tints (STYLE.md: a true, dusty green, never lime and never yellow-brown; measured against photos of Poway's trees: red about
+// three quarters of green in linear light); chaparral reads dark olive, sage grey
 export const TINT = {
-  oak: [0.76, 0.78, 0.60], olive: [0.98, 0.97, 0.86], scruboak: [0.76, 0.76, 0.58], slender: [0.94, 0.92, 0.76], cypress: [0.88, 0.89, 0.76],
-  jacaranda: [1, 0.98, 0.92], eucalyptus: [1.02, 1, 0.92], palm_fan: [0.95, 0.92, 0.78], palm_date: [0.96, 0.93, 0.80], palm_queen: [0.95, 0.92, 0.80], pepper: [1.02, 0.98, 0.88], /* the scanned palms are a touch lime for SoCal */
-  bottlebrush: [0.92, 0.92, 0.80], citrus: [0.92, 0.94, 0.82], avocado: [0.84, 0.9, 0.74], pine: [0.86, 0.90, 0.82], sycamore: [1.04, 1.02, 0.82],
-  chapbig: [0.97, 0.98, 0.84], chap: [0.93, 0.95, 0.84], sage: [1, 1, 0.97], chamise: [1, 1, 0.96], opuntia: [1, 1, 1], yucca: [1, 1, 1], agave: [1, 1, 1],
+  oak: [0.59, 0.73, 0.55], olive: [0.84, 0.90, 0.83], scruboak: [0.59, 0.71, 0.53], slender: [0.73, 0.86, 0.70], cypress: [0.69, 0.83, 0.70],
+  jacaranda: [0.78, 0.91, 0.85], eucalyptus: [0.86, 0.92, 0.88], palm_fan: [0.80, 0.86, 0.72], palm_date: [0.81, 0.86, 0.74], palm_queen: [0.80, 0.86, 0.74], pepper: [0.80, 0.91, 0.81], /* the scanned palms are a touch lime for SoCal */
+  bottlebrush: [0.72, 0.86, 0.74], citrus: [0.72, 0.87, 0.75], avocado: [0.66, 0.84, 0.68], pine: [0.72, 0.84, 0.77], sycamore: [0.81, 0.95, 0.75],
+  chapbig: [0.81, 0.91, 0.79], chap: [0.80, 0.88, 0.79], sage: [1, 1, 0.97], chamise: [1, 1, 0.96], opuntia: [1, 1, 1], yucca: [1, 1, 1], agave: [1, 1, 1],
 };
 // max height (m) a species is allowed to reach when scaled to fit the photo canopy
 const MAXH = { pine: 34, sycamore: 22, bottlebrush: 2.5, citrus: 6, avocado: 9, oak: 16, olive: 9, scruboak: 6, slender: 12, cypress: 16, jacaranda: 14, eucalyptus: 36, palm_fan: 26, palm_date: 14, palm_queen: 14, pepper: 13, chapbig: 4.2, chap: 3, sage: 1.6, opuntia: 1.6, yucca: 4, agave: 2 };

@@ -3,10 +3,13 @@
 //   tracedTrails(roads, names) -> Map(road index -> +1 | -1: the side, as ribbon offsets count)
 // Espola Road's: decomposed granite, set back from the road behind a lodge-pole fence, on the west side from Mountain Road to
 // Willow Ranch Road (City of Poway, Espola Road Safety Improvement Project)
-const TRAILS = [{ road: 'Espola Road', z0: -3756, z1: -2405, west: true }];
+// Past the school: a path of the same stuff winds through the grass on the east side, no fence (USGS aerial photo)
+const TRAILS = [{ road: 'Espola Road', z0: -3756, z1: -2405, west: true }, { road: 'Espola Road', z0: -4620, z1: -3925, west: false, bare: true }];
 export function tracedTrails(roads, names) {
-  const out = new Map();
-  roads.forEach(([nm, , , p], ri) => { const T = p && TRAILS.find(t => names[nm] === t.road); if (!T) return; const n = p.length, z = [p[1], p[n - 1]]; if (Math.min(...z) < T.z0 || Math.max(...z) > T.z1) return;
+  const out = new Map(); out.bare = new Set(); // (bare: those with no fence)
+  roads.forEach((r, ri) => { const [nm, , , p] = r; if (!p) return; const n = p.length, lo = Math.min(p[1], p[n - 1]), hi = Math.max(p[1], p[n - 1]), T = TRAILS.find(t => names[nm] === t.road && lo >= t.z0 && hi <= t.z1); if (!T) return;
+    if (r.x && r.x.o && (p[n - 1] - p[1] > 0) !== T.west) return; // half of a divided street: its other side is the median
+    if (T.bare) out.bare.add(ri);
     out.set(ri, (p[n - 1] - p[1] > 0) === T.west ? 1 : -1); }); // (+1 is the side of (-tz, tx): west, for a road drawn southward)
   return out;
 }

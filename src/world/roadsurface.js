@@ -165,6 +165,16 @@ export class RoadSurface {
     const out = []; let s = 0, on = -1; for (let k = 0; k + 3 < p.length; k += 2) { const l = Math.hypot(p[k + 2] - p[k], p[k + 3] - p[k + 1]), n = Math.max(1, Math.ceil(l / 0.4)); for (let i = 0; i < n; i++) { const f = (i + 0.5) / n, hit = this.onStreet(p[k] + (p[k + 2] - p[k]) * f, p[k + 1] + (p[k + 3] - p[k + 1]) * f, -0.5), at = s + l * i / n; if (hit && on < 0) on = at; else if (!hit && on >= 0) { out.push([on, at]); on = -1; } } s += l; }
     if (on >= 0) out.push([on, s + 1]); if (out.length && out[0][0] < 0.01) out[0][0] = -1; return out;
   }
+  // What all those cuts leave of a walk can be a scrap a metre or two long, out on the asphalt of the junction (208 of them, most under a
+  // pedestrian signal): those go too. A short piece that isn't on asphalt stays: it joins two corners
+  _dropStubs() {
+    let n = 0; this.roads.forEach((r, i) => { const C = this.cuts[i]; if (!C || !r || r[1] < 1 || r[1] > 5 || !r[3] || !this.curb[i] || !(this.sw[i] > 0)) return; const p = r[3], L = this.len[i];
+      for (const sd of [1, -1]) { const cs = C[sd > 0 ? '1' : '-1'], runs = []; let a = 0; for (const [u, v] of cs) { if (u > a + 0.01) runs.push([a, Math.min(u, L)]); a = Math.max(a, v); } if (L > a + 0.01) runs.push([a, L]);
+        for (const [u, v] of runs) { if (v - u >= 7 || v <= u) continue; let hit = 0; for (const f of [0.1, 0.5, 0.9]) { const s = u + (v - u) * f; let q = 0, k = 0; for (; k + 5 < p.length; k += 2) { const l = Math.hypot(p[k + 2] - p[k], p[k + 3] - p[k + 1]); if (q + l >= s) break; q += l; }
+            const dx = p[k + 2] - p[k], dz = p[k + 3] - p[k + 1], l = Math.hypot(dx, dz) || 1, o = (this.hw(i, s) + this.sw[i] * 0.5) * sd, x = p[k] + dx / l * (s - q) - dz / l * o, z = p[k + 1] + dz / l * (s - q) + dx / l * o; if (this.onAsphalt(x, z) || this.medianAt(x, z) || this.fillAt(x, z)) hit++; }
+          if (hit >= 2 || (hit && v - u < 2)) { cs.push([u - 0.01, v + 0.01]); n++; } }
+        cs.sort((x, y) => x[0] - y[0]); const out = []; for (const iv of cs) { const last = out[out.length - 1]; if (last && iv[0] <= last[1]) last[1] = Math.max(last[1], iv[1]); else out.push(iv); } C[sd > 0 ? '1' : '-1'] = out; } }); return n;
+  }
   // No walk where there's no room for one: across a median, or on another street's asphalt (a corner too sharp for a curb return, the
   // two halves of a divided street a metre apart). Every 2 m, its middle and its back edge.
   _trimWalks(cut) {
@@ -248,6 +258,7 @@ export class RoadSurface {
     for (const c of cuts) if (c) for (const k in c) { // merge each side's intervals
       const l = c[k].sort((p, q) => p[0] - q[0]), out = []; for (const iv of l) { const last = out[out.length - 1]; if (last && iv[0] <= last[1]) last[1] = Math.max(last[1], iv[1]); else out.push(iv.slice()); } c[k] = out;
     }
+    this.stubs = this._dropStubs();
     const grid = this._cg = new Map(); // the corners by 16 m cell, for the height and asphalt queries
     corners.forEach((c, n) => { const xs = [c.qx, c.ta[0], c.tb[0]], zs = [c.qz, c.ta[1], c.tb[1]]; if (c.ramp) for (const s of [1, -1]) { const a = c.R - c.ramp.L; xs.push(c.cx + c.ramp.ux * a - c.ramp.uz * s * 1.5); zs.push(c.cz + c.ramp.uz * a + c.ramp.ux * s * 1.5); }
       for (let gx = Math.floor(Math.min(...xs) / 16); gx <= Math.floor(Math.max(...xs) / 16); gx++) for (let gz = Math.floor(Math.min(...zs) / 16); gz <= Math.floor(Math.max(...zs) / 16); gz++) { const k = gx * 100003 + gz; let l = grid.get(k); if (!l) grid.set(k, l = []); l.push(n); } });

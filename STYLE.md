@@ -14,7 +14,8 @@ Real Poway, at real scale, in sun-baked colour. Nothing toy-like, nothing plasti
   - highlights pushed amber (×1.07, 1.0, 0.86) by hue: warm things go amber, blue things (the sky) go a touch teal, so
     the sky never turns mauve
   - shadows with a hint of warm brown and teal, but deep: black stays near black
-  - greens pulled toward olive and dust
+  - greens pulled a little toward olive (0.15), no further: leaves in the photos are a true, dusty green (hue 75 to 80), never lime
+    and never yellow-brown
   - a filmic S-curve (0.22) and 6% bleach
   - grain at 0.022
   - a light vignette (35% of the way to 0.66, 0.58, 0.50 in the corners)
@@ -26,6 +27,9 @@ Real Poway, at real scale, in sun-baked colour. Nothing toy-like, nothing plasti
   between coloured surfaces, so a crease in a terracotta wall goes deep terracotta, never grey.
 - **Shade:** the sky light in shade is half-saturated (`ENV.sat` 0.5 in `src/skyenv.js`) and the hemisphere fill is the
   horizon colour 55% of the way to warm white, so shadows are soft blue-grey at noon, never saturated blue or violet.
+- **The day sky is a strong blue**, checked against photos of Lake Poway: about (80-105, 135-150, 200-225) on screen overhead,
+  easing to a paler blue (155, 190, 220) at the horizon, never grey-white. On a clear day the high cirrus is a few thin
+  streaks, not a veil. The lights keep their own, paler sky colour, so the shade doesn't turn blue with it.
 - **Light shafts:** from the sun's bright pixels, 28 steps, warm (1, 0.82, 0.58). They fade off screen, at sunset,
   under cloud and at night. Half strength where there's light in the air (below).
 - **Depth of field** (High and Ultra): the far field only. Sharp out to three times what you look at (never nearer
@@ -52,7 +56,8 @@ Real Poway, at real scale, in sun-baked colour. Nothing toy-like, nothing plasti
 - **Dust** (`src/fx/dust.js`): forward-scattered motes. Most visible looking into the sun, thicker over dirt than
   lawns, none in rain or at night.
 - **World palette:** stucco creams and tans, terracotta and concrete tile, grey sidewalks, mid-grey sun-bleached
-  asphalt, golden wild oats, olive chaparral, tan decomposed granite, warm granite boulders. Wild ground is never
+  asphalt (darker down the middle of each lane where the oil drips, paler and smoother in the wheel tracks, dusty along the
+  gutters; cracks are black but few, long ones with quiet stretches between, never a web over the whole street), golden wild oats, olive chaparral, tan decomposed granite, warm granite boulders. Wild ground is never
   blue-grey (`src/nature/ground.js` warms it). Jacarandas are in leaf, not purple, except in late spring.
 - **Groves:** the old avocado and citrus blocks between the houses stand in rows, traced from the aerial photo
   (`src/world/groves.js`): dark, low, leaves hanging to the ground; an unwatered one has gaps and grey, half-bare trees.
@@ -75,7 +80,8 @@ Real Poway, at real scale, in sun-baked colour. Nothing toy-like, nothing plasti
   jacaranda, California pepper, blue gum, western sycamore) are grown limb by limb (`crown` in
   `src/nature/proctrees.js`): trunk, limbs, branches and twigs out to the skin of a lobed crown, and on the twigs sprays
   of real-size scanned leaves (or compound leaves built from their leaflets), every leaf its own shape with sky between,
-  so the limbs show through. A crown is dark inside and bright at its sunny top and rim. Each species has its habit: an
+  so the limbs show through. A crown is nearly black inside and bright only at its sunny top and rim (in a photo half of a tree is in
+  its own shade). Each species has its habit: an
   olive's silver-grey leaves on a gnarled, often many-stemmed trunk; a live oak low and wider than it's tall, dark;
   a pepper tree's curtain of hanging twigs with pink berries in winter; a gum's open clumps of hanging leaves high on a
   pale trunk; a sycamore's big lobed leaves going over to tan in winter; citrus dense and dark with fruit. Palms,

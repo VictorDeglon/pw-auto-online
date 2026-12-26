@@ -201,7 +201,7 @@ void main(){
     col = mix(col, ac, alto * .75 * hor);
     // high cirrus streaks
     vec2 cu = d.xz / (d.y + .06) * .55 + vec2(time * .004, 0.) + 9.;
-    float cirr = smoothstep(.58, .9, fbm(vec2(cu.x * .5, cu.y * 1.8))) * smoothstep(0., .2, d.y) * (.55 - cloud * .3);
+    float cirr = smoothstep(.58, .9, fbm(vec2(cu.x * .5, cu.y * 1.8))) * smoothstep(0., .2, d.y) * mix(.2, .4, smoothstep(.05, .3, cloud)) * (1. - cloud * .5);
     vec3 cic = mix(vec3(1.), mix(ora, mag, .4) * 1.3, dusk) * mix(1., .08, night);
     col = mix(col, cic, cirr * (1. - cov) * hor);
     col = col * (1. - cov * hor) + (vc.rgb + cc + flash * cov) * hor; // the clouds, in front of the high ones
