@@ -2,14 +2,14 @@
 // openings cut through them, frames and glass, parapets and copings, roofs with what stands on them; inside, each room's
 // own faces, floor and ceiling. What stops you comes from the same walls (blocks()), so nothing is solid that isn't drawn
 // and nothing drawn lets you through.
-import { TYPE, T_OUT, T_IN, UNITS, inside, area } from './plan.js';
+import { TYPE, T_OUT, T_IN, UNITS, PANELS, inside, area } from './plan.js';
 
 const PAR = 0.5; // a parapet's height over its roof
 const GREEN = 0x2a6148, STEEL = 0x8d9296, ALU = 0xb9bdbf;
 // each building's paint: walls, base course, band; its roof
 export const LOOK = {
   A: [0xd9c9a8, 0x9a8468, 0x5b6468, 0xcfc8ba], L: [0xd4c2a0, 0x8f7b62, GREEN, 0xc4b79f], B: [0xdccfb4, 0x9a8468, 0x5b6468, 0xc9bca6], C: [0xd2c3a6, 0x86735c, GREEN, 0xd4cebf], D: [0xcdbb98, 0x86735c, 0x5b6468, 0xb9ad99],
-  E: [0xdacbaa, 0x86735c, GREEN, 0xb7ad9c], F: [0xe0d4ba, 0x9a8468, 0x5b6468, 0xe4e2dc], J: [0xc9b694, 0x7d6b55, GREEN, 0xb09f88], H: [0xdbcdb0, 0x9a8468, 0x5b6468, 0xdedacf], K: [0xc9ad86, 0x7d6b55, GREEN, 0xb7aea0], G: [0xd7c8a8, 0x84725c, GREEN, 0xe6e4dd],
+  E: [0xdacbaa, 0x86735c, GREEN, 0xc9c0b0], F: [0xe0d4ba, 0x9a8468, 0x5b6468, 0xe4e2dc], J: [0xc9b694, 0x7d6b55, GREEN, 0xbdb09d], H: [0xdbcdb0, 0x9a8468, 0x5b6468, 0xdedacf], K: [0xc9ad86, 0x7d6b55, GREEN, 0xb7aea0], G: [0xd7c8a8, 0x84725c, GREEN, 0xe6e4dd],
   P: [0xdbcfb3, 0x9a8468, GREEN, 0xb58a6a], U: [0xcfae8a, 0x8a6a50, 0x5b6468, 0x9f7f63], W: [0xdfd6c2, 0x8f8474, GREEN, 0xf0efec], N: [0xd8c7a4, 0x8a7860, GREEN, 0xb9b3a7], S: [0xd0bf9d, 0x8a7860, GREEN, 0xb4aea2], R: [0xd8c7a4, 0x8a7860, 0x5b6468, 0xb9b3a7], M: [0xcdbb98, 0x8a7860, GREEN, 0xb9b3a7],
   Q: [0xd8c7a4, 0x8a7860, 0x5b6468, 0xb4aea2], T: [0xd3bd98, 0x8c7658, 0x4a5256, 0xc6b79c],
 };
@@ -45,6 +45,19 @@ export function prepare(L) { // which rooms carry another storey
   for (const w of outer) { if (w.of) continue; const run = [w]; for (let k = 0; k < 2; k++) for (let more = true; more;) { const e = k ? run[0] : run[run.length - 1], o = outer.find(o => !run.includes(o) && o.fl === w.fl && o.n[0] * w.n[0] + o.n[1] * w.n[1] > 0.999 && (k ? near(end(o), e.a) : near(end(e), o.a))); if (o) k ? run.unshift(o) : run.push(o); more = !!o; }
     let at = 0; const of = run.reduce((s, o) => s + o.len, 0); for (const o of run) { o.at = at; o.of = of; at += o.len; } }
   return (L.ready = L);
+}
+
+// an array of solar panels: rows running east and west, leaning ten degrees to the south, with a walkway's gap between them; a row stops where the roof changes height
+const ROW = 1.62, LEAN = Math.tan(10 * Math.PI / 180);
+function solar(B, u0, v0, u1, v1, deck) {
+  const n = Math.max(1, Math.round((v1 - v0) / ROW)), D = 1.12, NAVY = 0xffffff;
+  for (let i = 0; i < n; i++) { const vb = v0 + (i + 0.5) * (v1 - v0) / n - D / 2, vf = vb + D, runs = []; let last = null;
+    for (let u = u0; u < u1 - 0.5; u += 1) { const e = Math.min(u1, u + 1), a = deck((u + e) / 2, vb), c = deck((u + e) / 2, vf), h = a === null || c === null || Math.abs(a - c) > 0.05 ? null : a; if (h !== null && last && Math.abs(last[2] - h) < 0.05 && last[1] === u) last[1] = e; else if (h !== null) runs.push(last = [u, e, h]); else last = null; }
+    for (const [a, c, h] of runs) { if (c - a < 1.9) continue; const lo = h + 0.2, up = lo + D * LEAN, w = c - a;
+      B.sheet('solar', [a, lo, vf], [c, lo, vf], [c, up, vb], [a, up, vb], NAVY, [0, 0, w, 0, w, D, 0, D]);
+      B.quad('steel', [c, h + 0.02, vb], [a, h + 0.02, vb], [a, up - 0.01, vb], [c, up - 0.01, vb], [0, 0, -1], [0, 0, w, 0, w, 0.4, 0, 0.4], 0x8f979c);
+      B.quad('steel', [a, h + 0.12, vf], [c, h + 0.12, vf], [c, lo, vf], [a, lo, vf], [0, 0, 1], [0, 0, w, 0, w, 0.1, 0, 0.1], 0xa9b0b4);
+      for (let k = 0, m = Math.max(1, Math.round(w / 3.2)); k <= m; k++) { const x = a + 0.15 + (w - 0.3) * k / m; B.box('cast', x - 0.15, x + 0.15, h, h + 0.1, vb + 0.05, vf - 0.05, 0xb3aea3); } } }
 }
 
 // the outside of a building into B; its glass into G (one mesh a building: src/campus/index.js turns it clear up close)
@@ -128,6 +141,8 @@ export function extras(b, L, B, free) {
     const clear = (s, y0, y1, m = 0.14) => !w.holes.some(h => s > h.s0 - m && s < h.s1 + m && h.y1 > y0 && h.y0 < y1); if (w.len > 6) for (let s = 0.7; s < w.len - 0.4; s += 9.6) for (let k = 0; k < 9; k++) if (clear(s + k * 0.24, 0, 4)) { slab(B, 'paint', w, s + k * 0.24 - 0.045, s + k * 0.24 + 0.045, 0.04, 0.13, y + 0.1, y + top - 0.45, wall); break; }
     for (const h of D) for (const q of [h.s0 - 0.42, h.s1 + 0.42]) if (q > 0.2 && q < w.len - 0.2 && clear(q, 2.1, 2.5)) { slab(B, 'iron', w, q - 0.1, q + 0.1, 0.03, 0.16, y + 2.18, y + 2.42, 0x3a4144); slab(B, 'paint', w, q - 0.08, q + 0.08, 0.16, 0.165, y + 2.2, y + 2.4, 0xf3ead2); break; } }
   for (const w of sides.slice().sort((p, q) => q.len - p.len).slice(0, 8)) { if (names.length > 2) break; const W = 3.6, H = 0.72, up = w.left.over ? b.top : w.left.top, y0 = up - 1.35; if (w.len < 8 || y0 < 2.3) continue; for (const s of [w.len / 2, w.len * 0.3, w.len * 0.72, w.len * 0.15 + 2, w.len * 0.88 - 2]) { if (s < W / 2 || s > w.len - W / 2 || w.holes.some(h => h.s0 < s + W / 2 && h.s1 > s - W / 2 && h.y1 > y0 - 0.1) || !free(...O(w, s, 5))) continue; const p = O(w, s, 0.045); names.push([p[0], y + y0 + H / 2, p[1], Math.atan2(w.n[0], w.n[1]), W, H]); break; } }
-  for (const [u, v, l, d, h] of UNITS) { const r = L.rooms.find(q => !q.over && q.type !== 'terrace' && inside(u, v, q.ring)); if (!r) continue; const t = y + (r.deck ? b.fh : r.top), a = l / 2, c = d / 2; B.box('steel', u - a - 0.08, u + a + 0.08, t, t + 0.16, v - c - 0.08, v + c + 0.08, 0x8d9296); B.box('rib', u - a, u + a, t + 0.16, t + h, v - c, v + c, 0xd3d5d0); B.box('trim', u - a - 0.03, u + a + 0.03, t + h, t + h + 0.05, v - c - 0.03, v + c + 0.03, 0xb9bdbb); if (l > 1.8) { B.post('iron', u - a * 0.4, v, t + h + 0.05, t + h + 0.16, Math.min(0.42, c * 0.7), 0x4a4f52, 14); B.box('steel', u + a, u + a + 0.7, t + 0.3, t + h * 0.7, v - c * 0.5, v + c * 0.5, 0xb4b9bb); B.box('steel', u + a + 0.3, u + a + 0.7, t, t + 0.3, v - c * 0.4, v + c * 0.4, 0xb4b9bb); } }
+  const sun = PANELS[b.id] || [], deck = (u, v) => { const r = L.rooms.find(q => !q.over && q.type !== 'terrace' && inside(u, v, q.ring)); return r ? y + (r.deck ? b.fh : r.top) : null; };
+  for (const [u0, v0, u1, v1] of sun) solar(B, u0, v0, u1, v1, deck);
+  for (const [u, v, l, d, h] of UNITS) { const r = L.rooms.find(q => !q.over && q.type !== 'terrace' && inside(u, v, q.ring)); if (!r || sun.some(q => u > q[0] - l * 0.2 && u < q[2] + l * 0.2 && v > q[1] - d * 0.2 && v < q[3] + d * 0.2)) continue; const t = y + (r.deck ? b.fh : r.top), a = l / 2, c = d / 2; B.box('steel', u - a - 0.08, u + a + 0.08, t, t + 0.16, v - c - 0.08, v + c + 0.08, 0x8d9296); B.box('rib', u - a, u + a, t + 0.16, t + h, v - c, v + c, 0xd3d5d0); B.box('trim', u - a - 0.03, u + a + 0.03, t + h, t + h + 0.05, v - c - 0.03, v + c + 0.03, 0xb9bdbb); if (l > 1.8) { B.post('iron', u - a * 0.4, v, t + h + 0.05, t + h + 0.16, Math.min(0.42, c * 0.7), 0x4a4f52, 14); B.box('steel', u + a, u + a + 0.7, t + 0.3, t + h * 0.7, v - c * 0.5, v + c * 0.5, 0xb4b9bb); B.box('steel', u + a + 0.3, u + a + 0.7, t, t + 0.3, v - c * 0.4, v + c * 0.4, 0xb4b9bb); } }
   return { solids, names };
 }

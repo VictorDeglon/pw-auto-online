@@ -916,6 +916,7 @@ const POST = createPost(THREE, renderer, camera, postLevel(), { msaa: GFX.aa ? G
 const BIOME_P = loadBiomes(); let BM = null;
 const BCLASS_P = fetch('data/bclass.json').then(r => r.ok ? r.json() : null).catch(() => null); let BCLS = null; // what each core building is, its levels and roof (tools/world/coretags.py): one character per poway-data building
 const LEVELS_P = fetch('data/roadlevels.json').then(r => r.ok ? r.json() : null).catch(() => null); // bridges: which stretches of road are decks (tools/world/coretags.py)
+const FLUSH_P = fetch('data/medians.json').then(r => r.ok ? r.json() : null).catch(() => null); // divided streets whose middle is only painted, read from the aerial
 const CANOPY_P = fetch('data/canopy.json').then(r => r.ok ? r.json() : null).catch(() => null); // the trees the survey missed, read off the photo (tools/nature/canopy.py)
 const STREAMS_P = fetch('data/streams.json').then(r => r.ok ? r.json() : null).catch(() => null); let CREEKS = null; // the creeks traced from the terrain (src/world/streamtrace.js)
 const biomeAt = (x, z) => BM ? BIOMES[BM.at(x, z)] : '';
@@ -10642,7 +10643,7 @@ let ROOF_TEX_P = null; // the roof photos' download, started with the others (lo
   buildHeightGrid();
   progress('Grading the roads…'); await new Promise(r => setTimeout(r, 0));
   ROAD_ENDS = findRoadEnds(D.roads, D.buildings, D.bounds); for (const e of ROAD_ENDS) (D.roads[e.ri].ends || (D.roads[e.ri].ends = []))[e.end] = e; // cul-de-sacs and barricades (src/world/roadends.js)
-  { const core = new RoadSurface([...D.roads, ...bulbRoads(ROAD_ENDS, D.roads)], D.buildings, { levels: ((await LEVELS_P) || {}).roads }); { let k = D.roads.length; for (const e of ROAD_ENDS) if (e && e.kind === 'bulb') e.bi = k++; } // the bulbs are road to drive, grade and keep clear; levels: the bridges
+  { const core = new RoadSurface([...D.roads, ...bulbRoads(ROAD_ENDS, D.roads)], D.buildings, { levels: ((await LEVELS_P) || {}).roads, flush: ((await FLUSH_P) || {}).paint }); { let k = D.roads.length; for (const e of ROAD_ENDS) if (e && e.kind === 'bulb') e.bi = k++; } // the bulbs are road to drive, grade and keep clear; levels: the bridges
     core.traced = tracedTrails(D.roads, D.names); console.info('[roads] junction corners', core.planJunctions()); ROADS = outerRoads(core); D.roads.forEach((r, i) => { r.ri = i; }); // corners and walk cuts: src/world/roadsurface.js
     try { BRIDGES = buildBridges(THREE, scene, core, { terrainAt, groundAt: (x, z) => heightAt(x, z) }); console.info('[roads] bridges', BRIDGES.count, core.liftStats);
       for (const rl of BRIDGES.rails) for (let a = 0; a < rl.h.length - 1; a += 6) { // each barrier, in pieces: a wall from the deck up, only for what's up on the deck (collideCircle)

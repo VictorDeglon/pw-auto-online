@@ -79,7 +79,8 @@ window.__bench = (() => {
       const e = src.get(key); if (e) { e[3] += ms.size; continue; } sum += mb; const m0 = [...ms][0]; src.set(key, [r1(mb), w + 'x' + h + (d > 1 ? 'x' + d : ''), String(t.name || (im.src || '').split('/').slice(-2).join('/').slice(0, 60) || (m0 && m0.name) || (t.isRenderTargetTexture ? 'target' : '?')).slice(0, 60), ms.size]); }
     return { sumMB: r1(sum), count: src.size, top: [...src.values()].sort((a, b) => b[0] - a[0]).slice(0, n) };
   }
-  async function shot(n = 1) { step(3, 1 / 60); GL.skip = false; try { step(n, 1 / 60); return g.renderer.domElement.toDataURL('image/jpeg', 0.9); } finally { GL.skip = true; } }
+  // (the eye adapts over seconds; a shot has a few frames, so its exposure is set at once from what the first one drew. Without it every picture came out at the wrong brightness)
+  async function shot(n = 1) { step(3, 1 / 60); GL.skip = false; try { step(1, 1 / 60); if (g.POST && g.POST.R) g.POST.R.reset(); step(n, 1 / 60); return g.renderer.domElement.toDataURL('image/jpeg', 0.9); } finally { GL.skip = true; } }
   const load = () => { const m = n => { const e = performance.getEntriesByName(n)[0]; return e ? r1(e.startTime / 1000) : 0; }, res = performance.getEntriesByType('resource'); return { readyS: m('pao:ready'), allS: m('pao:later'), programs: GL.prog.n, files: res.length, MB: r1(res.reduce((a, e) => a + (e.encodedBodySize || 0), 0) / MB), bufMB: r1(GL.mem.buf / MB), texMB: r1(GL.mem.tex / MB), rtMB: r1(GL.mem.rb / MB), longTasksS: r1(g.prof.tasks.reduce((a, t) => a + t.ms, 0) / 1000) }; };
   return { VIEWS, go, measure, drive, shot, load, step, enter, textures };
 })(); 0

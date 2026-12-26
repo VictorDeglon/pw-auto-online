@@ -86,7 +86,7 @@ const inMedian = (m, x, z) => { let c = false; const n = m.L.length / 2, N = n *
 export class RoadSurface {
   // roads: D.roads ([nameIdx, type, width, pts, mph]); buildings: D.buildings
   constructor(roads, buildings, opts = {}) {
-    this.roads = roads; this.band = opts.band ?? 16;
+    this.roads = roads; this.band = opts.band ?? 16; this.flush = opts.flush && opts.flush.length ? { lines: opts.flush, grid: null } : null; // (flush: where a divided street's middle is only painted, data/medians.json)
     let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
     for (const r of roads) { const p = r[3]; for (let k = 0; k < p.length; k += 2) { x0 = Math.min(x0, p[k]); x1 = Math.max(x1, p[k]); z0 = Math.min(z0, p[k + 1]); z1 = Math.max(z1, p[k + 1]); } }
     this.x0 = x0 - 40; this.z0 = z0 - 40;
@@ -331,9 +331,14 @@ export class RoadSurface {
         const n = m.L.length; if (n) { const d = (p, o) => Math.hypot(p[n - 2] - o[0], p[n - 1] - o[1]); if (d(m.L, L) + d(m.R, R) > d(m.L, R) + d(m.R, L)) [L, R] = [R, L]; this._between(m, L, R, [r1.i, r1.j, c.i, c.j]); } r1 = c; m.L.push(...L); m.R.push(...R); m.gap.push(...g); dk1 = !!(c.deck && c.deck[1 - a]); const N = c.to[1 - a]; if (N) { c = N.r; a = N.e; } else c = null; }
       let len = 0; for (let k = 0; k + 3 < m.L.length; k += 2) len += Math.hypot(m.L[k + 2] - m.L[k], m.L[k + 3] - m.L[k + 1]);
       if (len < 7) { if (tied && m.gap.length > 1) { const f = []; for (let k = 0; k < m.gap.length; k++) f.push(this._across(m, k)); fills.push(f); } continue; } // too short to be one: where two roads brush past each other, or paved over
-      if (m.town && m.t > 0) { nose(m, 0); nose(m, 1); }
-      // in lengths of about 100 m, each drawn with the ground round it; a, b: whether the median ends there
-      const N = m.gap.length, G2 = m.gap.slice().sort((a, b) => a - b), Q = Math.max(1, Math.round(N / 26)); for (let k = 0; k < Q; k++) { const u = Math.round(k * (N - 1) / Q), v = Math.round((k + 1) * (N - 1) / Q); out.push({ ...m, L: m.L.slice(u * 2, v * 2 + 2), R: m.R.slice(u * 2, v * 2 + 2), gap: m.gap.slice(u, v + 1), a: k === 0 && !dk0, b: k === Q - 1 && !dk1, usual: G2[N >> 2], most: G2[N - 1] }); } }
+      // where the aerial shows only paint between the two halves (data/medians.json) there is no median: asphalt, flush, between the yellow lines
+      const N0 = m.gap.length, paint = new Uint8Array(N0); if (this.flush) { for (let k = 0; k < N0; k++) paint[k] = this._isFlush((m.L[k * 2] + m.R[k * 2]) / 2, (m.L[k * 2 + 1] + m.R[k * 2 + 1]) / 2) ? 1 : 0; for (let k = 0; k < N0;) { let e = k; while (e < N0 && paint[e] === paint[k]) e++; if (e - k < 4 && e - k < N0) paint.fill(k ? paint[k - 1] : paint[e], k, e); k = e; } }
+      for (let u0 = 0; u0 < N0;) { let e = u0; while (e < N0 && paint[e] === paint[u0]) e++; const u1 = Math.min(N0 - 1, e), k0 = u0; u0 = e;
+        if (paint[k0]) { const f = []; for (let k = Math.max(0, k0 - 1); k <= u1; k++) f.push(this._across(m, k)); if (f.length > 1) { fills.push(f); this.flushed = (this.flushed || 0) + (f.length - 1) * 4; } continue; }
+        const c = { ...m, L: m.L.slice(k0 * 2, e * 2), R: m.R.slice(k0 * 2, e * 2), gap: m.gap.slice(k0, e) }; if (c.gap.length < 2) continue; const d0 = k0 === 0 && dk0, d1 = e === N0 && dk1;
+        if (c.town && c.t > 0) { nose(c, 0); nose(c, 1); }
+        // in lengths of about 100 m, each drawn with the ground round it; a, b: whether the median ends there
+        const N = c.gap.length, G2 = c.gap.slice().sort((a, b) => a - b), Q = Math.max(1, Math.round(N / 26)); for (let k = 0; k < Q; k++) { const u = Math.round(k * (N - 1) / Q), v = Math.round((k + 1) * (N - 1) / Q); out.push({ ...c, L: c.L.slice(u * 2, v * 2 + 2), R: c.R.slice(u * 2, v * 2 + 2), gap: c.gap.slice(u, v + 1), a: k === 0 && !d0, b: k === Q - 1 && !d1, usual: G2[N >> 2], most: G2[N - 1] }); } } }
     this._fillGaps(fills);
     for (let k = fills.length - 1; k >= 0; k--) { const f = fills[k]; if (f.length > 34) { const o = []; for (let u = 0; u < f.length - 1; u += 26) o.push(f.slice(u, u + 27)); fills.splice(k, 1, ...o); } }
     const g = new Map(); fills.forEach((f, n) => { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const s of f) { x0 = Math.min(x0, s[0], s[2]); x1 = Math.max(x1, s[0], s[2]); z0 = Math.min(z0, s[1], s[3]); z1 = Math.max(z1, s[1], s[3]); } for (let gx = Math.floor(x0 / 16); gx <= Math.floor(x1 / 16); gx++) for (let gz = Math.floor(z0 / 16); gz <= Math.floor(z1 / 16); gz++) { const k = gx * 100003 + gz; let l = g.get(k); if (!l) g.set(k, l = []); l.push(n); } }); this._fg = g.size ? g : null;
@@ -358,6 +363,8 @@ export class RoadSurface {
         const ex = q.cx + (x - q.cx) / q.d * h, ez = q.cz + (z - q.cz) / q.d * h, sd = ((q.cx - x) * -dz + (q.cz - z) * dx > 0 ? 1 : -1) === sl ? 0 : 1; if (d < bd[sd]) { bd[sd] = d; best[sd] = [ex, ez]; } }
       if (!best[0] || !best[1]) continue; const g = Math.hypot(best[0][0] - best[1][0], best[0][1] - best[1][1]); if (g < 0.35) continue; m.L.push(...best[0]); m.R.push(...best[1]); m.gap.push(g); }
   }
+  _isFlush(x, z) { const F = this.flush; if (!F.grid) { F.grid = new Map(); for (const p of F.lines) for (let k = 0; k + 3 < p.length; k += 2) { const L = Math.hypot(p[k + 2] - p[k], p[k + 3] - p[k + 1]), n = Math.max(1, Math.ceil(L / 4)); for (let i = 0; i <= n; i++) { const a = p[k] + (p[k + 2] - p[k]) * i / n, b = p[k + 1] + (p[k + 3] - p[k + 1]) * i / n, g = Math.floor(a / 8) * 100003 + Math.floor(b / 8); let l = F.grid.get(g); if (!l) F.grid.set(g, l = []); l.push(a, b); } } }
+    const gx = Math.floor(x / 8), gz = Math.floor(z / 8); for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const l = F.grid.get((gx + i) * 100003 + gz + j); if (l) for (let k = 0; k < l.length; k += 2) if (Math.hypot(l[k] - x, l[k + 1] - z) < 5) return true; } return false; } // is this spot of a divided street's middle only painted?
   _across(r, k) { const ax = r.L[k * 2], az = r.L[k * 2 + 1], bx = r.R[k * 2], bz = r.R[k * 2 + 1], g = Math.max(0.01, Math.hypot(bx - ax, bz - az)), u = 0.5 / g; return [ax - (bx - ax) * u, az - (bz - az) * u, bx + (bx - ax) * u, bz + (bz - az) * u]; } // across the strip at sample k, half a metre into the asphalt on both sides
   _fill(A, B, fills) { const side = E => this._across(E.r, E.e ? E.r.gap.length - 1 : 0), a = side(A); let b = side(B); if (Math.hypot(a[0] - b[0], a[1] - b[1]) + Math.hypot(a[2] - b[2], a[3] - b[3]) > Math.hypot(a[0] - b[2], a[1] - b[3]) + Math.hypot(a[2] - b[0], a[3] - b[1])) b = [b[2], b[3], b[0], b[1]];
     const l = Math.max(0.01, Math.hypot(a[0] - b[0], a[1] - b[1])), tip = (E, c) => E.r.touch || !E.r.town || E.r.t < 1 ? 0 : Math.min(l * 0.4, 1.6, Math.max(0, Math.hypot(c[0] - c[2], c[1] - c[3]) - 1) / 2), ta = tip(A, a), tb = tip(B, b), n = Math.max(1, Math.ceil((l - ta - tb) / 4)), f = [], roads = this.roads, q = {};
