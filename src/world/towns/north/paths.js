@@ -12,10 +12,13 @@ export const PATHS = {
   damRoad: { w: 3.6, bank: 0.8, stony: 0.4, ruts: 1.7, big: 45 }, campRoad: { w: 3.4, bank: 0.7, stony: 0.35, ruts: 1.7 }, camp2: { w: 2.6, bank: 0.3, stony: 0.2 }, west1: { w: 1.4, bank: 0.5, stony: 0.35 }, west2: { w: 1.4, bank: 0.5, stony: 0.35 }, overlook: { w: 1.4, bank: 0.5, stony: 0.35 },
   warren: { w: 1.1, bank: 0.55, stony: 0.5, big: 24, steps: 1 }, fry: { w: 1.1, bank: 0.55, stony: 0.5, big: 20, steps: 1 }, oldFry: { w: 1.1, bank: 0.55, stony: 0.55, big: 18, steps: 1 }, coachN: { w: 2.2, bank: 0.6, stony: 0.35, logs: 1 }, ridgeA: { w: 3.2, bank: 0.7, stony: 0.35, ruts: 1.7 }, ridgeB: { w: 3.2, bank: 0.7, stony: 0.35, ruts: 1.7 }, eastRoad: { w: 3.2, bank: 0.7, stony: 0.4, ruts: 1.7, big: 60 },
 };
+// where the map's line runs over a street (metres along it): nothing is laid there. From tools: every path against every road
+const OFF = { shoreW: [[0, 10]], summitRoad: [[0, 10]], towerRoad: [[744, 753], [874, 885], [1046, 1056], [1236, 1e9]], sumac: [[614, 635], [925, 1e9]], greenValley: [[0, 22]], camp2: [[0, 6]], overlook: [[557, 1e9]], fry: [[477, 510]] };
+const runs = (id, c) => { const o = []; let a = 0; for (const [u, v] of OFF[id] || []) { const i = Math.round(u / c.step), j = Math.min(c.length - 1, Math.round(v / c.step)); if (i - a > 6) o.push([a, i]); a = j; } if (c.length - 1 - a > 6) o.push([a, c.length - 1]); return o; };
 const NEAR = 110, FAR = 560;
 
 function* close(C, id, o, i0, i1, extra) {
-  yield* granite(C.THREE); const Y = yard(C), c = course(TRACED[id]), R = rng(Math.imul(i0 + 7, 48271) % 2147483646 + 1), stones = [], w = o.w, B = Y.B, X = C.x, Z = C.z; Y.path(c, i0, i1, { ...o, open0: i0 === 0, open1: i1 >= c.length - 1 }); yield;
+  yield* granite(C.THREE); const Y = yard(C), c = course(TRACED[id]), R = rng(Math.imul(i0 + 7, 48271) % 2147483646 + 1), stones = [], w = o.w, B = Y.B, X = C.x, Z = C.z; Y.path(c, i0, i1, { ...o, open0: runs(id, c).some(r => r[0] === i0), open1: runs(id, c).some(r => r[1] === i1) }); yield;
   let log = 0, big = R() * (o.big || 1), step = null; const H = i => Y.h(c[i].x, c[i].z);
   for (let i = i0 + 2; i < i1 - 2; i++) { const q = c[i], rx = -q.tz, rz = q.tx, j = Math.min(c.length - 1, i + 4), k = Math.max(0, i - 4), grade = (H(j) - H(k)) / ((j - k) * c.step), g = Math.abs(grade), y = Y.h(q.x, q.z), cross = Math.abs(Y.h(q.x + rx * 2, q.z + rz * 2) - Y.h(q.x - rx * 2, q.z - rz * 2)) / 4, rocky = o.stony * (0.35 + 1.6 * sm(0.06, 0.4, Math.max(g, cross)) + 0.6 * noise(q.x * 0.05, q.z * 0.05)), top = y + 0.06 + 0.5 * w * cross * 0.7;
     // cobbles kicked to the sides, some still set in the tread; where it is steep, rock comes through
@@ -36,7 +39,7 @@ function strip(C, id, o, i0, i1) { const Y = yard(C), c = course(TRACED[id]), p 
 
 const EXTRA = {}; // id -> what else stands along one path: fn(Y, course, i0, i1, stones, rnd), set by the files that build those places
 export const along = (id, fn) => { (EXTRA[id] ||= []).push(fn); };
-export function pathPlaces() { const out = []; for (const [id, o] of Object.entries(PATHS)) { if (!TRACED[id]) continue; const c = course(TRACED[id]); for (const [len, far] of [[NEAR, 0], [FAR, 1]]) { const n = Math.max(1, Math.round(c.len / len)), per = Math.ceil((c.length - 1) / n); for (let k = 0; k < n; k++) { const i0 = k * per, i1 = Math.min(c.length - 1, i0 + per), m = c[(i0 + i1) >> 1]; if (i1 - i0 < 3) continue; let r = 0; for (let i = i0; i <= i1; i += 8) r = Math.max(r, Math.hypot(c[i].x - m.x, c[i].z - m.z));
-        out.push(far ? { id: `far-${id}-${k}`, x: m.x, z: m.z, r: r + 360, near: r + 400, build: C => strip(C, id, o, i0, i1) } : { id: `path-${id}-${k}`, x: m.x, z: m.z, r: r + 95, near: r + 130, build: C => close(C, id, o, i0, i1, EXTRA[id] ? (...a) => EXTRA[id].forEach(f => f(...a)) : null) }); } } } return out; }
+export function pathPlaces() { const out = []; for (const [id, o] of Object.entries(PATHS)) { if (!TRACED[id]) continue; const c = course(TRACED[id]); for (const [len, far] of [[NEAR, 0], [FAR, 1]]) { let k = 0; for (const [a, b] of runs(id, c)) { const n = Math.max(1, Math.round((b - a) * c.step / len)), per = Math.ceil((b - a) / n); for (let i0 = a; i0 < b - 2; i0 += per) { const i1 = Math.min(b, i0 + per), m = c[(i0 + i1) >> 1], s = i0, K = k++; let r = 0; for (let i = i0; i <= i1; i += 8) r = Math.max(r, Math.hypot(c[i].x - m.x, c[i].z - m.z));
+        out.push(far ? { id: `far-${id}-${K}`, x: m.x, z: m.z, r: r + 360, near: r + 400, build: C => strip(C, id, o, s, i1) } : { id: `path-${id}-${K}`, x: m.x, z: m.z, r: r + 95, near: r + 130, build: C => close(C, id, o, s, i1, EXTRA[id] ? (...q) => EXTRA[id].forEach(f => f(...q)) : null) }); } } } } return out; }
 export const pathClear = () => Object.entries(PATHS).flatMap(([id, o]) => TRACED[id] ? clearing(TRACED[id], o.w + 0.9, 20) : []);
 void clamp;

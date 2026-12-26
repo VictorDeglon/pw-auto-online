@@ -1,0 +1,8 @@
+# What is in this folder, and where it came from
+
+| File | From | Licence |
+|---|---|---|
+| `rocks.bin` | made here: `tools/towns/north/make_rocks.mjs` with the shared sculptor, `tools/nature/make_granite.mjs` | the game's own |
+| `oaklitter_c.webp`, `oaklitter_n.webp` | Poly Haven, [forest_leaves_04](https://polyhaven.com/a/forest_leaves_04), 1k, compressed | CC0 |
+| `creekbed_c.webp`, `creekbed_n.webp` | Poly Haven, [ganges_river_pebbles](https://polyhaven.com/a/ganges_river_pebbles), 1k, compressed | CC0 |
+| `burned_c.webp`, `burned_n.webp` | Poly Haven, [burned_ground_01](https://polyhaven.com/a/burned_ground_01), 1k, compressed | CC0 |

@@ -4,13 +4,14 @@
 import { pathPlaces, pathClear } from './north/paths.js';
 import { LAKE, lakeSkips, lakeClear } from './north/lake.js';
 import { ESTATES, estateClear, estatePlants } from './north/estates.js';
+import { SKY, skyClear, creekPlants } from './north/creeks.js';
 import { WOODSON, woodsonClear } from './north/woodson.js';
 
 export default {
   id: 'north', boxes: [[-1600, -5600, 100, -3500], [-1600, -8400, 1300, -5600], [1300, -7000, 7500, -4200], [2400, -4200, 5400, -600], [2200, 1300, 6500, 3300]],
   regions: ['green-valley', 'valle-verde', 'lake-poway', 'iron-mountain', 'blue-sky', 'mt-woodson', 'sycamore', 'ramona', 'julian', 'palomar', 'cuyamaca', 'alpine', 'lakeside', 'fallbrook', 'valley-center', 'safari-park', 'lake-hodges', 'mission-trails', 'backcountry', 'county'],
   skip: (flat, cx, cz) => lakeSkips(cx, cz),
-  clear: [...lakeClear(), ...woodsonClear(), ...estateClear(), ...pathClear()],
-  plants: (add, U) => { estatePlants(add, U); },
-  places: [...LAKE, ...WOODSON, ...ESTATES, ...pathPlaces()],
+  clear: [...lakeClear(), ...woodsonClear(), ...estateClear(), ...skyClear(), ...pathClear()],
+  plants: (add, U) => { estatePlants(add, U); creekPlants(add, U); },
+  places: [...LAKE, ...WOODSON, ...ESTATES, ...SKY, ...pathPlaces()],
 };
