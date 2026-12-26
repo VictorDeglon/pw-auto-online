@@ -1,6 +1,12 @@
-// North Poway, its estates and ranches, the lake, the mountains and the canyons: zones 8, 9, 10, 11 and 13 (src/world/towns/index.js says what goes here; docs/ZONES.md what stands there)
+// North Poway, its estates and ranches, the lake, the mountains and the canyons: zones 8, 9, 10, 11 and 13 (src/world/towns/index.js says what goes here; docs/ZONES.md what
+// stands there; docs/towns/north.md what is built, from what, and what is left). The places are in north/: paths.js (30 km of trails and dirt roads), lake.js (Lake Poway).
+import { pathPlaces, pathClear } from './north/paths.js';
+import { LAKE, lakeSkips, lakeClear } from './north/lake.js';
+
 export default {
   id: 'north', boxes: [[-1600, -5600, 100, -3500], [-1600, -8400, 1300, -5600], [1300, -7000, 7500, -4200], [2400, -4200, 5400, -600], [2200, 1300, 6500, 3300]],
   regions: ['green-valley', 'valle-verde', 'lake-poway', 'iron-mountain', 'blue-sky', 'mt-woodson', 'sycamore', 'ramona', 'julian', 'palomar', 'cuyamaca', 'alpine', 'lakeside', 'fallbrook', 'valley-center', 'safari-park', 'lake-hodges', 'mission-trails', 'backcountry', 'county'],
-  places: [],
+  skip: (flat, cx, cz) => lakeSkips(cx, cz),
+  clear: [...lakeClear(), ...pathClear()],
+  places: [...LAKE, ...pathPlaces()],
 };
