@@ -8,9 +8,10 @@ export const PATCHES = [
 export function townYard(o, Q) { const T = townAt(o.cx, o.cz); if (T && T.yard) try { const Y = T.yard(o, Q); if (Y) Y.T = T; return Y; } catch (e) { say(T, 'yard', e); } return null; }
 export function townDraw(B, H) { const T = B.yard.T; try { return T.draw(B, H); } catch (e) { say(T, 'draw', e); } return null; }
 export function townCol(B) { const Y = B.yard; if (Y && Y.own && Y.T.col) try { return Y.T.col(B); } catch (e) { say(Y.T, 'col', e); } return null; }
+export function townFar(B, put, y0, ground) { const Y = B.yard; if (Y && Y.own && Y.T.far) try { return Y.T.far(B, put, y0, ground); } catch (e) { say(Y.T, 'far', e); } return false; }
 export const townBlocks = () => Object.assign({}, ...TOWNS.map(T => T.blocks ? T.blocks() : {}));
 export const townRebuilt =` },
-  { file: 'index.html', from: "import { createTowns, townLook,", to: "import { createTowns, townYard, townDraw, townCol, townBlocks, townLook," },
+  { file: 'index.html', from: "import { createTowns, townLook,", to: "import { createTowns, townYard, townDraw, townCol, townFar, townBlocks, townLook," },
   { file: 'index.html', from: "    B.yard = planYard(flat, B.roles, { onRoad: (x, z) => ROADS.onRoad(x, z, 0), inside: ROAD_FIT.inside, level: builtAt }, mulberry(Math.floor(B.seed * 1e6) + 11));", to: `    B.yard = townYard({ flat, roles: B.roles, cx, cz, h, P, seed: B.seed, rural: (zoneHere(cx, cz) || {}).kind === 'rural' }, { onRoad: (x, z) => ROADS.onRoad(x, z, 0), inside: ROAD_FIT.inside, level: builtAt }) || planYard(flat, B.roles, { onRoad: (x, z) => ROADS.onRoad(x, z, 0), inside: ROAD_FIT.inside, level: builtAt }, mulberry(Math.floor(B.seed * 1e6) + 11));
     { const c = townCol(B); if (c) { B.wallC = wallC = c.wall; B.roofC = c.roof; B.col = wallC.getHex(); } }` },
   { file: 'index.html', from: "        Y.fk = fenceKind(", to: "        Y.fk ||= fenceKind(" },
@@ -32,4 +33,8 @@ export const townRebuilt =` },
   { file: 'index.html', from: "  for (const f of Y.fences) { if (BROKEN", to: "  if (!Y.own) for (const f of Y.fences) { if (BROKEN" },
   { file: 'index.html', from: "  if (Y.ac) box3(ch.wall[3]", to: "  if (!Y.own) { if (Y.ac) box3(ch.wall[3]" },
   { file: 'index.html', from: "z, 0.58, 1.05, 0.68, hex(BIN_COLORS[k]));", to: "z, 0.58, 1.05, 0.68, hex(BIN_COLORS[k])); }" },
+  // 4. from past LOD_BLD a town's house keeps its own roofs
+  { file: 'index.html', from: "  if (!B.canopy) farProxy(chunkAt(cx, cz).far, flat,", to: "  const farGb = B.canopy ? null : chunkAt(cx, cz).far; if (farGb && !townFar(B, (a, b, c, col, n) => tri(farGb, a, b, c, col, col, col, null, null, null, n[0], n[1], n[2]), Math.min(mn, B.base + 0.6) - 0.3, B.ground ?? base + 0.6)) farProxy(farGb, flat," },
+  // 5. a town's stones can say which of the sculpted ones will do: plants(add) -> add('boulder', x, z, metres across, { kinds, sunk })
+  { file: 'src/world/towns/index.js', from: "T.plants((sp, x, z, h) => add({ x, z, sp, s: h, by: 'h' }), U)", to: "T.plants((sp, x, z, h, more) => add({ x, z, sp, s: h, by: 'h', ...more }), U)" },
 ];
