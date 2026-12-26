@@ -4544,18 +4544,19 @@ async function buildWorld() {
     const pointGrid = (P, stride) => { const g = new Map(); for (let i = 0; i < P.length; i += stride) { const k = Math.floor(P[i] / 10) * 65536 + Math.floor(P[i + 1] / 10); let c = g.get(k); if (!c) g.set(k, c = []); c.push(P[i], P[i + 1]); } return g; };
     const nearPoint = (g, x, z, r) => { const gx = Math.floor(x / 10), gz = Math.floor(z / 10); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const c = g.get((gx + a) * 65536 + gz + b); if (c) for (let i = 0; i < c.length; i += 2) if ((c[i] - x) ** 2 + (c[i + 1] - z) ** 2 < r * r) return true; } return false; };
     const ENDS = pointGrid(ends, 2), HYDS = pointGrid(kitSpots.hyd, 3);
-    const _o = { x: 0, z: 0, tx: 0, tz: 0 }, endsAt = (x, z, r) => nearPoint(ENDS, x, z, r); // r up to the cell size
+    let blocked = 0; const _o = { x: 0, z: 0, tx: 0, tz: 0 }, endsAt = (x, z, r) => nearPoint(ENDS, x, z, r); // r up to the cell size
     const hydAt = (x, z) => nearPoint(HYDS, x, z, 5);
     for (const e of edges) {
       if (e.t !== 4 || e.ow || e.w < 9.5 || e.len < 30) continue;
       for (let s = 14; s < e.len - 14; s += 8 + (e.i * 13 + s) % 4) for (const side of [1, -1]) {
         edgePos(e, s, _o); const off = (e.w / 2 - 1.05) * side, x = _o.x + _o.tz * off, z = _o.z - _o.tx * off;
-        if (endsAt(x, z, 4.2) || hydAt(x, z) || nearSignal(x, z, 20)) continue;
         if (((e.i * 31 + Math.round(s) * 7 + (side > 0 ? 3 : 0)) % 5) > 1) continue; // not every space: a street, not a car park
+        if (endsAt(x, z, 4.2) || hydAt(x, z) || nearSignal(x, z, 20)) continue;
+        if (ROADS && ROADS.mouthAt) { const o2 = (e.w / 2 + 0.3) * side, cx = _o.x + _o.tz * o2, cz = _o.z - _o.tx * o2; if ([-2.7, -0.9, 0.9, 2.7].some(k => ROADS.mouthAt(cx + _o.tx * k, cz + _o.tz * k))) { blocked++; continue; } } // (nobody parks across a drive)
         extra.push({ x, z, rot: Math.atan2(_o.tx * -side, _o.tz * -side), kerb: true }); // facing the way traffic goes on that side
       }
     }
-    console.info('[parking] +', PARK.addStalls(extra) - n, 'driveway and curb spaces');
+    console.info('[parking] +', PARK.addStalls(extra) - n, 'driveway and curb spaces;', blocked, 'left clear for drives');
     TRAILERS = createTrailers(THREE, scene, tspots, { boatModel: k => buildBoat(THREE, k, { seed: Math.floor(tr() * 1e6), hull: pick(BOAT_LOOK.hull), trim: pick(BOAT_LOOK.trim), seat: pick(BOAT_LOOK.seat), canvas: pick(BOAT_LOOK.canvas), engine: pick(BOAT_LOOK.engine) }) });
     console.info('[trailers]', tspots.length, 'in the driveways');
   }

@@ -249,6 +249,8 @@ export class RoadSurface {
     }
     return v;
   }
+  // is (x, z), just behind a curb, where the walk comes down to a drive?
+  mouthAt(x, z) { const q = this.query(x, z); return !!q && !!this.curb[q.road] && this.mouthDrop(q.road, q, Math.max(0, q.d - this.roads[q.road][2] / 2)) > 0.03; }
   // A house's drive that comes down to a curbed street: the curb cut. (x, z): where its middle meets the back of the walk,
   // (dx, dz) its way out, hw half its width. False where a corner or the street's end has no room for one
   addDrive(x, z, dx, dz, hw) {
