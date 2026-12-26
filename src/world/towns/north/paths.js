@@ -26,7 +26,7 @@ function* close(C, id, o, i0, i1, extra) {
     else { step = null; if (o.logs !== 0 && g > 0.09 && i - log > 24 / c.step * (0.13 / g) && !o.ruts) { log = i; const L = w + 0.7; Y.put(q.x, q.z, face(q.tx, q.tz) + 0.45, b => { b.rod('wood', [-L / 2, 0.02, 0], [L / 2, 0.05, 0], 0.095, 0x7a6148, 8, 0.08); for (const s of [-1, 1]) b.rod('wood', [s * L * 0.38, -0.3, 0.1], [s * L * 0.38, 0.13, 0.1], 0.025, 0x8a7356, 5); }, top); } }
     if (o.big && (big -= c.step) < 0) { big = o.big * (0.4 + R() * 1.2); const s = R() < 0.5 ? -1 : 1, m = 1 + 3.4 * R() * R() * (o.big < 20 ? 1.25 : 0.8), a = s * (w / 2 + 0.7 + m * 0.55 + R() * 1.4), px = q.x + rx * a, pz = q.z + rz * a; if (!nearPath(px, pz, m * 0.5 + 0.5, id, i)) { const lo = Math.min(Y.h(px + m * 0.3, pz), Y.h(px - m * 0.3, pz), Y.h(px, pz + m * 0.3), Y.h(px, pz - m * 0.3)); stones.push({ x: px, z: pz, y: lo, w: m, sink: m * 0.06, turn: R() * 6.28, pick: R() }); for (let n = 0; n < 4; n++) { const t = R() * 6.28, d = m * (0.5 + R() * 0.35), v = 0.12 + R() * R() * 0.55; stones.push({ x: px + Math.cos(t) * d, z: pz + Math.sin(t) * d, w: v, sink: v * 0.2, turn: R() * 6.28, pick: R() }); } } }
     if ((i & 31) === 0) yield; }
-  if (extra) extra(Y, c, i0, i1, stones, R); Y.rocks(stones); yield; Y.done({}); void B; void X; void Z;
+  if (extra) extra(Y, c, i0, i1, stones, R); Y.rocks(stones, 3.2); yield; Y.done({}); void B; void X; void Z;
 }
 const nearPath = (x, z, m, id, i) => { const c = course(TRACED[id]); for (let k = Math.max(0, i - 40); k < Math.min(c.length, i + 40); k++) if (Math.hypot(c[k].x - x, c[k].z - z) < m + (PATHS[id].w) / 2) return true; return false; };
 
