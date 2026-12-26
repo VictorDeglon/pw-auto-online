@@ -13,6 +13,8 @@ README.md covers running, the emulators and the Firebase setup.
   kinks, ground vs collision, spikes, buildings, misplaced plants and blur (usage in its header; `--repl` to probe).
 - Road check: `node tools/world/roadcheck.mjs` checks every road's lanes, paint, medians and signs in Node in about ten seconds,
   and draws plans from above (usage in its header). Road data: `data/roads.json`, made by `tools/world/roadlanes.py`.
+  After changing road geometry run it with `--bare --write`: it finds the bits of bare ground junctions leave and paves them
+  (`data/medians.json`).
 - Online state: `src/online/net.js` (database), `src/online/remote.js` (other players as Peds), `database.rules.json`
   (who may write what). Change the rules and the client together, and test with two emulator clients.
 - `.gitattributes` enforces LF.

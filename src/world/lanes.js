@@ -119,8 +119,9 @@ export function planTapers(roads, signals) {
     // one road that parts into two carriageways: each starts as wide as the whole road and draws in, so the curbs run on without a step
     for (let a = 0; a < c.length; a++) { const A = roads[c[a].i]; if (A.x.o) continue; const q = c.map((_, b) => b).filter(b => roads[c[b].i].x.o && !roads[c[b].i].x.link && -(c[a].dx * c[b].dx + c[a].dz * c[b].dz) > 0.6), i = q.filter(b => c[b].e === 1), o = q.filter(b => c[b].e === 0); if (i.length !== 1 || o.length !== 1) continue;
       for (const b of [a, i[0], o[0]]) seen.add(b); if (!across(c[a], c[i[0]])) for (const b of [i[0], o[0]]) { const dw = (roads[c[b].i][2] - A[2]) / 2; if (Math.abs(dw) > 0.05) taper(c[b], dw, c[a]); } }
-    for (let a = 0; a < c.length; a++) for (let b = a + 1; b < c.length; b++) { const A = roads[c[a].i], B = roads[c[b].i], d = -(c[a].dx * c[b].dx + c[a].dz * c[b].dz); if (d > 0.8 && c[a].i !== c[b].i && !!A.x.o === !!B.x.o) P.push([d + (A[0] === B[0] ? 1 : 0), a, b]); }
+    for (let a = 0; a < c.length; a++) for (let b = a + 1; b < c.length; b++) { const A = roads[c[a].i], B = roads[c[b].i], d = -(c[a].dx * c[b].dx + c[a].dz * c[b].dz); if (d > (c[a].i === c[b].i ? 0.3 : 0.8) && !!A.x.o === !!B.x.o) P.push([d + (A[0] === B[0] ? 1 : 0), a, b]); }
     P.sort((u, v) => v[0] - u[0]);
+    // (a road that ends where it began, a roundabout's ring, runs on into itself)
     for (const [, a, b] of P) { if (seen.has(a) || seen.has(b)) continue; seen.add(a); seen.add(b); const A = roads[c[a].i], B = roads[c[b].i], dw = (A[2] - B[2]) / 2;
       for (const [p, q] of [[a, b], [b, a]]) roads[c[p].i][c[p].e ? 'j1' : 'j0'] = c[p].e ? [c[q].dx, c[q].dz] : [-c[q].dx, -c[q].dz]; // (the way the next piece runs: both end on the same line across the street, so there's no crack between them)
       for (const [p, q, r] of [[a, b, A], [b, a, B]]) { const o = roads[c[q].i]; if (r.x.pk && o.x.pk && c[p].e === 0 && c[q].e === 1) r.x = { ...r.x, back: null, pk: { ...r.x.pk, from: o.x.pk.n * o.x.pk.w } }; } // a turn lane carried on from the piece before: it's open already

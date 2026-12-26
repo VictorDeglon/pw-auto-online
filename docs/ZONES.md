@@ -85,6 +85,9 @@ Poway first, from the school outward, then the ring around it, then the county.
 - **The school, done so far:** 20 buildings and 201 rooms on two floors, 280 doors, two staircases, the theatre with its sloping
   floor and stage, the gym, library, shops, labs, pool, courts, stadium, lots and lunch court, on ground from the public
   survey. `node tools/campus/walk.mjs` walks into every room and up every stair with the game's own collision.
+- **Against the 2023 aerial, done so far:** Espola Road's middle is paint, not a planted median, from end to end (a two-way turn
+  lane by the school, double yellows north of it); the dirt path on its east side; 35 arrays of solar panels on nine of the
+  school's roofs.
 - **Still to do here:** the houses, one by one; the avocado rows; the banks along the road; signs; a look on foot at every side.
 
 ### 2. Old Poway and Midland Road
