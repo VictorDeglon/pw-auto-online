@@ -1,11 +1,11 @@
-// What a room gathers over the years, modelled: leaves the door let in, gum, a ceiling tile that came down over a leak, cords, conduit,
+// What a room gathers over the years, modelled: leaves the door let in, gum, cords, conduit,
 // a mop and its bucket. (The wear of the surfaces themselves is in the material: src/world/roommat.js.) K.wear, 0..1, says how much.
-//   age(K, lamps)     after the room is furnished and has its shell; lamps: the ceiling's, to keep clear of
+//   age(K)     after the room is furnished and has its shell (what its ceiling has been through: src/world/roomceil.js)
 import { skin as S } from './roommat.js';
 import { STEEL, BLACK, DARK, WHITE, RUBBER, TAU } from './roomparts.js';
 // the street trees' dead leaves (linear colours, as src/nature/skirts.js has them), dry side and pale side
 const DRY = [[0.17, 0.10, 0.045], [0.24, 0.16, 0.08], [0.11, 0.066, 0.032], [0.30, 0.16, 0.055], [0.27, 0.17, 0.09], [0.20, 0.17, 0.07]].map(c => S('leather', c, { bev: 0 }));
-const GUM = S('rubber', [0.035, 0.033, 0.031], { bev: 0 }), HOLE = S('acoustic', [0.012, 0.011, 0.010], { bev: 0 }), TILE = S('acoustic', [0.55, 0.47, 0.35], { bev: 0 }), YELLOW = S('plastic', 0xd9a514), STRING = S('linen', 0xb9b2a2), POLE = S('oak', 0xb08a5a), CORD = S('rubber', 0x1a1a1b, { bev: 0 });
+const GUM = S('rubber', [0.035, 0.033, 0.031], { bev: 0 }), YELLOW = S('plastic', 0xd9a514), STRING = S('linen', 0xb9b2a2), POLE = S('oak', 0xb08a5a), CORD = S('rubber', 0x1a1a1b, { bev: 0 });
 
 // one leaf lying as it dried: an oak's small cupped one, a eucalyptus's long sickle, a sycamore's five points
 export function leaf(K, kind, size, skin) {
@@ -14,7 +14,7 @@ export function leaf(K, kind, size, skin) {
   const wd = kind ? size * 0.13 : size * 0.52, sick = kind ? size * (0.25 + 0.25 * r()) : 0; K.surf((u, v) => { const s = 2 * u - 1, t = 2 * v - 1, b = Math.pow(Math.sin(Math.PI * Math.min(0.999, Math.max(0.001, v))), kind ? 0.7 : 0.55); return [s * wd * 0.5 * b + sick * (t * t - 0.5), 0.0025 + (s * s * wd * 0.42 * curl + t * t * size * 0.1 * curl + s * roll * wd * 0.3 + wd * 0.1) * 0.9, t * size * 0.5]; }, 2, 6, skin);
 }
 
-export function age(K, lamps) {
+export function age(K) {
   const { M, W, D, H, r, at, box, lathe, tube, surf } = K, L = K.look, w = K.wear, door = K.door ?? W / 2, food = /pizza|burger|mexican|wings|sandwich|sweets|asian|indian|cafe|market|liquor|cleaners|pets/.test(K.b.cat || '');
   const clear = (x, z, m = 0.05) => x > m && x < W - m && z > m && z < D - m && !K.solids.some(s => x > s[0] - m && x < s[1] + m && z > s[2] - m && z < s[3] + m);
   // leaves: thick in the doorway, a few carried further in, the rest pushed into the front corners and along the walls
@@ -22,10 +22,6 @@ export function age(K, lamps) {
     if (!clear(x, z, 0.02)) continue; const kind = r() < 0.55 ? 0 : r() < 0.6 ? 1 : 2, size = kind === 0 ? 0.035 + r() * 0.025 : kind === 1 ? 0.1 + r() * 0.07 : 0.08 + r() * 0.07; M.at(x, (Math.abs(x - door) < K.dw / 2 + 0.1 && z < 1.5 && z > 0.2 ? 0.012 : 0.001), z, r() * TAU, () => leaf(K, kind, size, K.pick(DRY))); }
   // gum trodden flat
   if (L.floor.name !== 'carpet') for (let i = 0, n = Math.round(w * w * 16 * r()); i < n; i++) { const x = door + (r() - 0.5) * 3, z = 0.4 + r() * D * 0.6; if (clear(x, z, 0.1)) { const R = 0.008 + r() * 0.009, a = r(); surf((u, v) => [x + Math.sin(u * TAU) * v * R * (1 + 0.3 * Math.sin(u * TAU * 2 + a * 9)), 0.0016 - v * v * 0.0012, z + Math.cos(u * TAU) * v * R], 9, 1, GUM); } }
-  // a tile that got wet and let go: the dark over it, its two halves hanging, a cable down through the hole
-  if ((L.ceil || 'tee') === 'tee' && w > 0.5 && r() < w * 0.75) { const q = 0.61, nx = Math.floor(W / q), nz = Math.floor(D / q), ox = (W - nx * q) / 2, oz = (D - nz * q) / 2; for (let t = 0; t < 30; t++) { const x = ox + Math.floor(r() * nx) * q, z = oz + (2 + Math.floor(r() * (nz - 2))) * q, cx = x + q / 2, cz = z + q / 2; if (cx > W - 0.4 || lamps.some(l => Math.abs(l.x - cx) < 0.62 && Math.abs(l.z - cz) < 1.0)) continue;
-    const a = 0.0125, y = H - 0.0012, drop = 0.1 + r() * 0.2, gap = 0.24 + r() * 0.2; M.face(x + a, y, z + a, [1, 0, 0], [0, 0, 1], q - 2 * a, q - 2 * a, [0, -1, 0], HOLE, 0.1); for (const e of [0, 1]) { const h = (y0, y1) => surf((u, v) => { const zz = e ? q - a - v * (q * 0.5) * (e ? 1 : 1) : a + v * (q * gap); return [x + a + u * (q - 2 * a), y0 + (y1 - y0) * v * v - Math.sin(u * 7 + e) * 0.006 * v, z + zz]; }, 6, 3, TILE); if (e) h(H - 0.006, H - 0.006 - drop); else h(H - 0.006, H - 0.02); }
-    tube([[cx + 0.1, H, cz], [cx + 0.11, H - 0.12, cz + 0.02], [cx + 0.05, H - 0.2, cz + 0.03], [cx - 0.06, H - 0.13, cz], [cx - 0.08, H, cz - 0.03]], 0.004, CORD, 5); break; } }
   // a cord down the wall and along the skirting, clipped here and there
   for (const s of [0, 1]) if (r() < 0.25 + w * 0.6) { const x = s ? W - 0.012 : 0.012, z0 = D * (0.25 + r() * 0.35), len = 1 + r() * 2.2, P = [[x, 0.38, z0], [x, 0.24, z0 + 0.02], [x + (s ? -0.012 : 0.012), 0.118, z0 + 0.05]]; for (let q = 0.3; q < len; q += 0.35) P.push([x + (s ? -0.01 : 0.01), 0.112 + (r() - 0.5) * 0.012, z0 + q]); if (z0 + len < D - 0.1) tube(P, 0.0034, r() < 0.5 ? CORD : WHITE, 5); }
   // conduit up the back wall to the ceiling, its straps and box

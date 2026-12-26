@@ -161,11 +161,11 @@ function roundElbows(D) {
 // The map's streets are strings of straight pieces: here every one of them becomes the curve it stands for (src/world/curves.js), and the
 // driving network's lines with it, point for point, so the traffic, the paint and the curbs still follow one line. A road's bridges are
 // given in metres along the old line: r.warp has both, [along the old line, along the new, ...] (roadsurface.js). -> { points, before, off }
-const DRIVE = { corner: 4.5, fine: 1.8, out: 0.35, cut: 0.4 }; // (a drive or a car park's aisle keeps to its line, and is narrow: fewer points do)
+const STREET = { fair: 0.25 }, DRIVE = { corner: 4.5, fine: 1.8, out: 0.35, cut: 0.4 }; // (a drive or a car park's aisle keeps to its line, and is narrow: fewer points do)
 function roundBends(D) {
   const roads = D.roads, seg = new Map(), key = (x, z) => Math.round(x * 100) * 16777216 + Math.round(z * 100), nodes = new Set(), before = roads.reduce((n, r) => n + r[3].length / 2, 0); for (let i = 0; i < D.nodes.length; i += 2) nodes.add(key(D.nodes[i], D.nodes[i + 1]));
   roads.forEach((r, i) => { const p = r[3]; for (let k = 0; k + 3 < p.length; k += 2) { const q = key(p[k], p[k + 1]); let l = seg.get(q); if (!l) seg.set(q, l = []); l.push(i, k / 2); } });
-  const S = smoothNet(roads.map(r => ({ p: r[3] })), { half: i => roads[i][2] / 2 + 2, more: i => roads[i][1] > 5 ? DRIVE : null, joins: (i, j) => (roads[i][1] > 5) === (roads[j][1] > 5) && (roads[i][1] === 0) === (roads[j][1] === 0), gives: (i, j) => roads[j][1] > 5 && roads[i][1] <= 5, fixed: (x, z) => nodes.has(key(x, z)) });
+  const S = smoothNet(roads.map(r => ({ p: r[3] })), { half: i => roads[i][2] / 2 + 2, more: i => roads[i][1] > 5 ? DRIVE : STREET, joins: (i, j) => (roads[i][1] > 5) === (roads[j][1] > 5) && (roads[i][1] === 0) === (roads[j][1] === 0), gives: (i, j) => roads[j][1] > 5 && roads[i][1] <= 5, fixed: (x, z) => nodes.has(key(x, z)) });
   // a piece of the driving network lies on a road's own points: from point k of road i to the next, either way
   const piece = (ax, az, bx, bz) => { for (const [x, z, u, v, back] of [[ax, az, bx, bz, false], [bx, bz, ax, az, true]]) { const l = seg.get(key(x, z)); if (l) for (let m = 0; m < l.length; m += 2) { const p = roads[l[m]][3], k = l[m + 1]; if (Math.abs(p[k * 2 + 2] - u) < 0.02 && Math.abs(p[k * 2 + 3] - v) < 0.02) return [l[m], k, back]; } } return null; };
   for (const e of D.edges) { const p = e[6], o = [p[0], p[1]]; let hit = true; for (let k = 0; k + 3 < p.length; k += 2) { const h = piece(p[k], p[k + 1], p[k + 2], p[k + 3]), s = h && S[h[0]]; if (!s) { o.push(p[k + 2], p[k + 3]); hit = false; continue; }

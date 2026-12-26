@@ -10,8 +10,8 @@
 //   S.trunks                  12 x Vector4(x, z, radius, how far out the grass thins), nearest first (the ground cover's uTrunk)
 // A model's near mesh is one draw, and so are all its trees' roots, twigs and leaves; the floor is one more for every tree there is.
 
-const REACH = 30, SLOTS = 10, WELLS = 28, TAU = Math.PI * 2;
-const TUBES = 15, TR = 8, TC = 5, STICKS = 8, SR = 4, SC = 4, LEAVES = 56;
+const REACH = 30, SLOTS = 10, WELLS = 42, STONES = 14, TAU = Math.PI * 2;
+const TUBES = 15, TR = 10, TC = 7, STICKS = 8, SR = 4, SC = 4, LEAVES = 56;
 const VERTS = TUBES * TR * (TC + 1) + STICKS * SR * (SC + 1) + LEAVES * 4;
 const WR = 6, WC = 16; // the well's rings and spokes
 const rng = seed => { let s = seed >>> 0 || 1; return () => { s = Math.imul(s ^ (s >>> 15), 1 | s); s ^= s + Math.imul(s ^ (s >>> 7), 61 | s); return ((s ^ (s >>> 14)) >>> 0) / 4294967296; }; };
@@ -87,55 +87,64 @@ export function createSkirts({ THREE, scene, veg, near, ground, groundAt, open, 
 
   const nrm = (a, b, c) => { const l = Math.hypot(a, b, c) || 1; return [a / l, b / l, c / l]; };
   // one tube along pts [x, y, z, r] into the slot's next R x (C + 1) corners; v: metres along it
-  function tube(M, o, pts, R, C, col, turns) {
-    let s = null, along = 0;
+  // foot: { x, z, R } the trunk it comes out of (in the mesh's own place): there it swells into the trunk's side and takes its shading and its shade
+  function tube(M, o, pts, R, C, col, turns, foot) {
+    let s = null, along = 0; const y0 = pts[0][1], r0 = pts[0][3];
     for (let i = 0; i < R; i++) { const p = pts[Math.min(i, pts.length - 1)], a = pts[Math.max(0, Math.min(i, pts.length - 1) - 1)], b = pts[Math.min(pts.length - 1, i + 1)], t = nrm(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
       if (!s) s = nrm(-t[2], 0, t[0]); else { const d = s[0] * t[0] + s[1] * t[1] + s[2] * t[2]; s = nrm(s[0] - t[0] * d, s[1] - t[1] * d, s[2] - t[2] * d); }
       const u = [t[1] * s[2] - t[2] * s[1], t[2] * s[0] - t[0] * s[2], t[0] * s[1] - t[1] * s[0]]; if (i && i < pts.length) along += Math.hypot(p[0] - a[0], p[1] - a[1], p[2] - a[2]);
-      for (let k = 0; k <= C; k++) { const g = k / C * TAU, c = Math.cos(g), w = Math.sin(g), nx = s[0] * c + u[0] * w, ny = s[1] * c + u[1] * w, nz = s[2] * c + u[2] * w, j = o + i * (C + 1) + k, q = 0.62 + 0.38 * Math.max(0, Math.min(1, ny * 0.7 + 0.6)); // (dark along its foot)
-        M.P.setXYZ(j, p[0] + nx * p[3], p[1] + ny * p[3], p[2] + nz * p[3]); M.N.setXYZ(j, nx, ny, nz); M.U.setXY(j, k / C * turns, along / 1.2); M.C.setXYZ(j, col[0] * q, col[1] * q, col[2] * q); }
+      for (let k = 0; k <= C; k++) { const g = k / C * TAU, c = Math.cos(g), w = Math.sin(g), j = o + i * (C + 1) + k; let nx = s[0] * c + u[0] * w, ny = s[1] * c + u[1] * w, nz = s[2] * c + u[2] * w, q = 0.5 + 0.5 * Math.max(0, Math.min(1, ny * 0.7 + 0.55)), dirt = 0; // (dark along its foot)
+        let X = p[0] + nx * p[3], Y = p[1] + ny * p[3], Z = p[2] + nz * p[3]; if (foot) { const hx = X - foot.x, hz = Z - foot.z, h = Math.hypot(hx, hz) || 1, d = h - foot.R * 0.86, K = r0 * 1.9, f = d < K ? Math.pow(1 - Math.max(0, d) / K, 1.5) : 0, t = i / (R - 1); if (f) { X += nx * r0 * 0.45 * f; Y += Math.max(0, ny) * r0 * 0.6 * f; Z += nz * r0 * 0.45 * f; const e = nrm(nx + (hx / h - nx) * f * 0.8, ny * (1 - f * 0.75), nz + (hz / h - nz) * f * 0.8); nx = e[0]; ny = e[1]; nz = e[2]; } q *= 0.56 + 0.3 * Math.min(1, t * 2.2); dirt = Math.min(1, t * 1.3 + 0.15); } // (soil on it, more the further it runs)
+        M.P.setXYZ(j, X, Y, Z); M.N.setXYZ(j, nx, ny, nz); M.U.setXY(j, k / C * turns, along / 1.2); M.C.setXYZ(j, col[0] * q * (1 - 0.06 * dirt), col[1] * q * (1 - 0.16 * dirt), col[2] * q * (1 - 0.3 * dirt)); }
     }
   }
   const flat = (M, o, n) => { for (let i = 0; i < n; i++) M.P.setXYZ(o + i, 0, -1e3, 0); };
 
+  // soil and litter lie heaped against a trunk, and against a stone: up to a hand deep at the bark, gone half a metre out
+  const heapAt = (e, d) => Math.min(0.11, e.R * (e.stone ? 0.07 : 0.24)) * Math.exp(-Math.max(0, d) / (0.16 + Math.min(0.5, e.R * 0.5)));
   function build(e) {
+    if (e.stone) { floor(e); return true; }
     const { sp, i, v } = e, a = veg.inst.get(sp), geo = veg.lib.species.get(sp).lods[v].geo, feet = geo.userData.feet, M = setOf(sp, v); if (!M) return false;
     const px = a.P[i * 4], pz = a.P[i * 4 + 2], c = Math.cos(a.P[i * 4 + 3]) * e.s, w = Math.sin(a.P[i * 4 + 3]) * e.s, r = rng((px * 97.3 | 0) * 73856093 ^ (pz * 89.7 | 0) * 19349663), tint = [a.T[i * 4] / 128, a.T[i * 4 + 1] / 128, a.T[i * 4 + 2] / 128];
+    const heap = (x, z) => heapAt(e, Math.hypot(x - px, z - pz) - e.R);
     if (!M.at) { M.at = [px, 0, pz]; const y = groundAt(px, pz); M.at[1] = y; M.mesh.position.set(px, y, pz); M.mesh.updateMatrixWorld(); }
     if (!M.free.length) return false; const slot = M.free.pop(); e.M = M; e.slot = slot; let o = slot * VERTS; const [ox, oy, oz] = M.at, H = (x, z) => groundAt(x, z) - oy;
     // -- roots: one from each ridge of the foot, the strong ones forking; a ring that would leave bare ground ends it under the edge
     let nt = 0; const forks = [], big = e.R > 0.085 && sp !== 'sapling';
-    const root = (x, z, dx, dz, len, r0, lift) => { const pts = []; let ang = Math.atan2(dz, dx), bend = (r() - 0.5) * 0.9, ph = r() * TAU, gone = false;
+    const root = (x, z, dx, dz, len, r0, lift, foot) => { const pts = []; let ang = Math.atan2(dz, dx), bend = (r() - 0.5) * 0.9, ph = r() * TAU, gone = false;
       for (let k = 0; k < TR; k++) { const t = k / (TR - 1); if (k && !gone) { ang += bend * 0.22 + (r() - 0.5) * 0.35; x += Math.cos(ang) * len / (TR - 1); z += Math.sin(ang) * len / (TR - 1); }
         if (k > 1 && !gone && !open(x, z)) gone = true; const rad = r0 * (1 - 0.8 * Math.pow(t, 0.62)), g = H(x, z);
-        pts.push([x - ox, g + rad * (0.12 - 1.45 * Math.pow(t, 0.75) + (0.42 * Math.sin(t * 9 + ph) + 0.1) * Math.sin(Math.PI * t)) + lift * Math.pow(1 - t, 7) - (k === TR - 1 ? rad : 0) - (gone ? 0.25 : 0), z - oz, gone ? 0.004 : rad]); if (k === 3 && !gone) forks.push([x, z, ang, len * 0.55, rad * 0.8]); }
-      tube(M, o + nt * TR * (TC + 1), pts, TR, TC, tint, Math.max(1, Math.round(r0 * TAU / 0.6))); nt++; };
+        pts.push([x - ox, g + rad * (0.12 - 1.4 * Math.pow(t, 1.05) + (0.26 * Math.sin(t * 7 + ph) + 0.1) * Math.sin(Math.PI * t)) + lift * Math.pow(1 - t, 6) - (k === TR - 1 ? rad : 0) - (gone ? 0.25 : 0), z - oz, gone ? 0.004 : rad]); if (k === 3 && !gone) forks.push([x, z, ang, len * 0.55, rad * 0.8]); }
+      tube(M, o + nt * TR * (TC + 1), pts, TR, TC, tint, Math.max(1, Math.round(r0 * TAU / 0.6)), foot || { x: 1e9, z: 0, R: 0 }); nt++; };
     if (big) for (const f of [...feet].sort((p, q) => q[4] * q[5] - p[4] * p[5])) { if (nt >= TUBES) break; const [cx, cz, dx, dz, R, wt, dist] = f; if (dist > 0.05 && cx * dx + cz * dz < -0.25 * dist) continue; // (between two stems of one tree)
       const Rs = R * e.s, X = px + c * (cx + dx * R * 0.55) + w * (cz + dz * R * 0.55), Z = pz - w * (cx + dx * R * 0.55) + c * (cz + dz * R * 0.55), qx = c * dx + w * dz, qz = -w * dx + c * dz;
-      if (e.tend > 0.5 && r() < 0.3) continue; root(X, Z, qx, qz, Math.min(3.2, Math.max(0.35, Rs * (1.5 + 2.3 * Math.abs(wt) * (0.5 + r())))) * (e.tend > 0.5 ? 0.7 : 1), Math.min(0.15, Rs * (0.2 + 0.16 * Math.min(1, Math.abs(wt)))), Rs * 0.3); } // (a lawn is topped up over them)
+      if (e.tend > 0.5 && r() < 0.3) continue; root(X, Z, qx, qz, Math.min(3.2, Math.max(0.35, Rs * (1.5 + 2.3 * Math.abs(wt) * (0.5 + r())))) * (e.tend > 0.5 ? 0.7 : 1), Math.min(0.24, Rs * (0.25 + 0.17 * Math.min(1, Math.abs(wt)))), Rs * 0.5, { x: px + c * cx + w * cz - ox, z: pz - w * cx + c * cz - oz, R: Rs }); } // (a lawn is topped up over them)
     for (const f of forks.sort((p, q) => q[4] - p[4])) { if (nt >= TUBES || !big) break; const s = r() < 0.5 ? -1 : 1; root(f[0], f[1], Math.cos(f[2] + s * (0.5 + r() * 0.4)), Math.sin(f[2] + s * (0.5 + r() * 0.4)), f[3], f[4], 0); }
     flat(M, o + nt * TR * (TC + 1), (TUBES - nt) * TR * (TC + 1)); o += TUBES * TR * (TC + 1);
     // -- twigs and dead branches; a tended lawn is raked
     const D = dropsOf(sp, month), rad = e.w * 0.5, ns = sp === 'sapling' || !D ? 0 : Math.round(STICKS * (e.tend > 0.5 ? 0.2 : Math.min(1, rad / 4)) * (0.6 + r() * 0.6));
     for (let k = 0; k < STICKS; k++) { const at = o + k * SR * (SC + 1); let ok = k < ns; if (ok) { const g = r() * TAU, d = e.R + 0.3 + Math.sqrt(r()) * rad * 0.9, l = (0.18 + r() * r() * 1.3) * Math.min(1, rad / 3), h = r() * TAU, sr = 0.005 + l * 0.011, x = px + Math.cos(g) * d, z = pz + Math.sin(g) * d, pts = [], b = (r() - 0.5) * 0.5;
-      for (let j = 0; j < SR; j++) { const t = j / (SR - 1) - 0.5, X = x + Math.cos(h + b * t) * l * t, Z = z + Math.sin(h + b * t) * l * t; if (!open(X, Z)) ok = false; pts.push([X - ox, H(X, Z) + sr * 0.8 + (j === SR - 1 ? r() * 0.05 * l : 0), Z - oz, sr * (1 - 0.65 * (t + 0.5))]); }
+      for (let j = 0; j < SR; j++) { const t = j / (SR - 1) - 0.5, X = x + Math.cos(h + b * t) * l * t, Z = z + Math.sin(h + b * t) * l * t; if (!open(X, Z)) ok = false; pts.push([X - ox, H(X, Z) + heap(X, Z) + sr * 0.8 + (j === SR - 1 ? r() * 0.05 * l : 0), Z - oz, sr * (1 - 0.65 * (t + 0.5))]); }
       if (ok) tube(M, at, pts, SR, SC, [tint[0] * 0.8, tint[1] * 0.78, tint[2] * 0.75], 1); } if (!ok) flat(M, at, SR * (SC + 1)); }
     o += STICKS * SR * (SC + 1);
     // -- leaves lying one by one, folded along their middle, each at its own tilt
     const nl = D ? Math.round(nLeaf * D[3] * (e.tend > 0.5 ? 0.55 : 1)) : 0;
     for (let k = 0; k < LEAVES; k++) { const at = o + k * 4; if (k >= nl) { flat(M, at, 4); continue; } const g = r() * TAU, d = e.R + Math.pow(r(), 0.75) * rad * 1.05, x = px + Math.cos(g) * d, z = pz + Math.sin(g) * d; if (!open(x, z)) { flat(M, at, 4); continue; }
-      const lobed = sp === 'sycamore', h = r() * TAU, l = D[0] * (0.7 + r() * 0.6) * (lobed ? 1.5 : 1), wd = D[1] * (0.7 + r() * 0.6) * (lobed ? 0.75 : 0.95), ch = Math.cos(h), sh = Math.sin(h), y = H(x, z) + 0.006, up = (0.1 + r() * 0.45) * wd, tip = r() * 0.3 * l, co = D[2][Math.floor(r() * D[2].length)], q = 0.75 + r() * 0.5, X = x - ox, Z = z - oz, side = r() - 0.5;
+      const lobed = sp === 'sycamore', h = r() * TAU, l = D[0] * (0.7 + r() * 0.6) * (lobed ? 1.5 : 1), wd = D[1] * (0.7 + r() * 0.6) * (lobed ? 0.75 : 0.95), ch = Math.cos(h), sh = Math.sin(h), y = H(x, z) + heap(x, z) + 0.006, up = (0.1 + r() * 0.45) * wd, tip = r() * 0.3 * l, co = D[2][Math.floor(r() * D[2].length)], q = 0.75 + r() * 0.5, X = x - ox, Z = z - oz, side = r() - 0.5;
       const P = [[-0.5, 0, 0], [0.05, 1, up * (0.7 + side)], [0.5, 0, tip], [0.05, -1, up * (0.7 - side)]]; for (let j = 0; j < 4; j++) { const [u, s, yy] = P[j]; M.P.setXYZ(at + j, X + ch * u * l - sh * s * wd, y + yy, Z + sh * u * l + ch * s * wd); const n = nrm(sh * s * 0.45, 1, -ch * s * 0.45); M.N.setXYZ(at + j, n[0], n[1], n[2]); M.U.setXY(at + j, u * 2 + (lobed ? 8 : 0), s); M.C.setXYZ(at + j, co[0] * q, co[1] * q, co[2] * q); } }
     for (const A of [M.P, M.N, M.U, M.C]) { A.addUpdateRange(slot * VERTS * A.itemSize, VERTS * A.itemSize); A.needsUpdate = true; }
     M.mesh.visible = true;
-    // -- the floor under it
-    if (wellFree.length) { const ws = e.well = wellFree.pop(), mulch = sp === 'sapling' || e.tend > 0.5, R0 = e.R, out = mulch ? R0 + (sp === 'sapling' ? 0.5 : 0.6 + R0 * 1.3) : R0 + Math.max(0.5, rad * 0.85), deep = mulch ? 0.95 : D ? D[4] : 0.3, F = [0.55, 1.02, 0, 0, 0, 0];
-      for (let k = 2; k < WR; k++) F[k] = 1.02 + (out * 1.12 / R0 - 1.02) * Math.pow((k - 1) / (WR - 2), 1.5);
-      for (let k = 0; k < WR; k++) for (let j = 0; j <= WC; j++) { const g = j / WC * TAU, d = R0 * F[k], x = px + Math.cos(g) * d, z = pz + Math.sin(g) * d, y = groundAt(x, z), t = ws * WV + k * (WC + 1) + j, on = k < 2 || open(x, z);
-        const hx = groundAt(x + 0.3, z) - y, hz = groundAt(x, z + 0.3) - y, n = nrm(-hx / 0.3, 1, -hz / 0.3); wP.set([x, y + 0.018, z], t * 3); wN.set(n, t * 3); wA.set([d - R0, out - R0, on ? deep : 0, mulch ? 1 : 0], t * 4); }
-      for (const A of Object.values(wg.attributes)) { A.addUpdateRange(ws * WV * A.itemSize, WV * A.itemSize); A.needsUpdate = true; } well.visible = true; }
-    return true;
+    floor(e, D, rad); return true;
   }
+  // -- the floor under it
+  function floor(e, D, rad) {
+    const { sp, px, pz } = e; if (wellFree.length) { const ws = e.well = wellFree.pop(), mulch = !e.stone && (sp === 'sapling' || e.tend > 0.5), R0 = e.R, out = e.stone ? R0 + 0.35 + R0 * 0.3 : mulch ? R0 + (sp === 'sapling' ? 0.5 : 0.6 + R0 * 1.3) : R0 + Math.max(0.5, rad * 0.85), deep = e.stone ? 0.2 : mulch ? 0.95 : D ? D[4] : 0.3, F = [0.55, 1.02, 0, 0, 0, 0];
+      for (let k = 2; k < WR; k++) F[k] = 1.02 + (out * 1.12 / R0 - 1.02) * Math.pow((k - 1) / (WR - 2), 1.5);
+      for (let k = 0; k < WR; k++) for (let j = 0; j <= WC; j++) { const g = j / WC * TAU, Rj = e.hull ? hullAt(e, g) : R0, d = Rj * (k < 2 ? F[k] : 1) + (k < 2 ? 0 : R0 * F[k] - R0), x = px + Math.cos(g) * d, z = pz + Math.sin(g) * d, y = groundAt(x, z), t = ws * WV + k * (WC + 1) + j, on = k < 2 || open(x, z);
+        const hx = groundAt(x + 0.3, z) - y, hz = groundAt(x, z + 0.3) - y, n = nrm(-hx / 0.3, 1, -hz / 0.3); const up = heapAt(e, d - Rj), sl = k > 0 ? up / (0.16 + Math.min(0.5, R0 * 0.5)) : 0; wP.set([x, y + 0.018 + up, z], t * 3); wN.set(nrm(n[0] + Math.cos(g) * sl, n[1], n[2] + Math.sin(g) * sl), t * 3); wA.set([d - Rj, out - R0, on ? deep : 0, mulch ? 1 : 0], t * 4); }
+      for (const A of Object.values(wg.attributes)) { A.addUpdateRange(ws * WV * A.itemSize, WV * A.itemSize); A.needsUpdate = true; } well.visible = true; }
+  }
+  const hullAt = (e, g) => { const q = ((g + e.turn) / TAU * 12 % 12 + 12) % 12, i = Math.floor(q), f = q - i; return (e.hull[i] * (1 - f) + e.hull[(i + 1) % 12] * f) * e.s * 0.97; };
   function drop(e) {
     if (e.M) { flat(e.M, e.slot * VERTS, VERTS); e.M.P.addUpdateRange(e.slot * VERTS * 3, VERTS * 3); e.M.P.needsUpdate = true; e.M.free.push(e.slot); if (e.M.free.length === SLOTS) { e.M.mesh.visible = false; e.M.at = null; } }
     if (e.well !== undefined) { const p = e.well * WV * 3; wP.fill(-1e4, p, p + WV * 3); wg.attributes.position.addUpdateRange(p, WV * 3); wg.attributes.position.needsUpdate = true; wellFree.push(e.well); well.visible = wellFree.length < WELLS; }
@@ -145,8 +154,9 @@ export function createSkirts({ THREE, scene, veg, near, ground, groundAt, open, 
     const seen = new Set(), list = [];
     for (const [sp, i, s, w, px, pz] of veg.around(x, z, reach)) { const L = veg.lib.species.get(sp), a = veg.inst.get(sp), v = a.T[i * 4 + 3], lod = L.lods[v], f = lod && lod.pack && lod.geo.userData.feet; if (!f || !f.length || sp === 'chap' || sp === 'chapbig') continue;
       let R = 0; for (const q of f) R = Math.max(R, q[6] + q[4]); R *= s; if (R < 0.03) continue; list.push({ key: sp + ':' + i, sp, i, v, s, w, R, px, pz, d: Math.hypot(px - x, pz - z) }); }
-    list.sort((p, q) => p.d - q.d); if (list.length > WELLS) list.length = WELLS;
-    queue.length = 0; for (const e of list) { seen.add(e.key + e.s); if (!want.has(e.key + e.s)) queue.push(e); }
+    { const st = [], a = veg.inst.get('boulder'), L = a && veg.lib.species.get('boulder'); if (L) for (const [sp, i, s, w, px, pz] of veg.around(x, z, reach * 0.8)) { if (sp !== 'boulder' || w < 0.7) continue; const v = L.variants[a.T[i * 4 + 3]]; if (!v || !v.hull) continue; const h = v.radii || (v.radii = Array.from({ length: 12 }, (_, k) => Math.hypot(v.hull[k * 2], v.hull[k * 2 + 1]) / 0.94)), R = h.reduce((p, q) => p + q, 0) / 12; st.push({ key: 'stone:' + i, stone: true, sp, i, s, w, R: R * s, hull: h, turn: a.P[i * 4 + 3], px, pz, d: Math.hypot(px - x, pz - z) - w / 2 }); } st.sort((p, q) => p.d - q.d); if (st.length > STONES) st.length = STONES;
+      list.sort((p, q) => p.d - q.d); if (list.length > WELLS - STONES) list.length = WELLS - STONES; for (const e of st) want.has(e.key + e.s) || (e.tend = 0); S.stones = st; }
+    queue.length = 0; for (const e of [...list, ...S.stones]) { seen.add(e.key + e.s); if (!want.has(e.key + e.s)) queue.push(e); }
     for (const [k, e] of want) if (!seen.has(k)) { drop(e); want.delete(k); }
     for (let k = 0; k < 12; k++) { const e = list[k], t = S.trunks[k]; if (!e) { t.set(0, 0, 0, 0); continue; } const tend = tended(e.px, e.pz); t.set(e.px, e.pz, e.R, tend > 0.5 || e.sp === 'sapling' ? e.R + 0.42 : e.R + e.w * 0.24); }
     S.n = list.length;

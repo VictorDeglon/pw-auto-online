@@ -356,7 +356,7 @@ const VS_BODY = /* glsl */`
 #ifdef BLADES
   // this blade: where it stands in the tuft, how tall, which way it leans and how far it droops; its width is added at the end, in metres
   float b1 = gh(hc + position.z * 1.37 + 3.1), b2 = gh(hc + position.z * 2.11 + 9.7), b3 = gh(hc + position.z * 3.07 + 21.3), b4 = gh(hc + position.z * 1.73 + 33.9);
-  float bv = position.y, stalk = min(aHead.x, 1.0), ba = b1 * 6.2831853, br = sqrt(b2) * 0.31, bl = ba + (b4 - 0.5) * 2.4, bend = (0.1 + 0.42 * b3 * b3) * mix(1.0, 0.55, stalk);
+  float bv = position.y, stalk = min(aHead.x, 1.0), ba = b1 * 6.2831853, bunch = uKind > 1.5 ? 1.0 - smoothstep(0.3, 0.8, dens) : 0.0, br = sqrt(b2) * mix(0.31, 0.045 + 0.07 * h2, bunch), bl = ba + (b4 - 0.5) * 2.4, bend = (0.1 + 0.42 * b3 * b3) * mix(1.0, 0.55, stalk) * (1.0 + bunch * 0.7);
   float bh = mix(mix(0.42, 1.0, b3), 1.12 + 0.3 * b2, stalk); vec2 bd = vec2(cos(bl), sin(bl));
   vec3 p = vec3(vec2(cos(ba), sin(ba)) * br + bd * bend * bv * bv * bh, 0.0).xzy; p.y = bh * (bv - bend * 0.55 * bv * bv);
 #else
@@ -404,14 +404,14 @@ const VS_BODY = /* glsl */`
 #ifdef BLADES
   t = aHead.x > 1.5 ? 1.0 : bv * bh;
 #endif
-  if (uKind > 2.5) vGC = vec3(0.92, 0.95, 1.0) * (0.8 + 0.35 * h3); // the scan's own colours, cooled a touch (the scanned stones are red Namaqualand granite; Poway's weathers grey-tan)
+  if (uKind > 2.5) vGC = vec3(0.66, 0.65, 0.63) * (0.8 + 0.35 * h3); // the scan's own colours, cooled a touch (the scanned stones are red Namaqualand granite; Poway's weathers grey-tan)
   else if (uKind < 0.5) { // irrigated lawn: the colour of the turf under it (ground.js TURF_GLSL), the tips catching more light
     vec2 look = wp - cameraPosition.xz; vGC = turf(wp, field, look / max(dist, 0.5), dist) * (0.88 + 0.26 * h3) * mix(0.8, 1.16, t);
   } else if (uKind > 1.5) { // wild grass in the dry season: cured oats straw to pale gold, brome red-tan, last year's thatch grey; green only where the ground stays wet
     vec3 oat = mix(vec3(0.33, 0.25, 0.12), vec3(0.38, 0.30, 0.16), h2), brm = mix(vec3(0.27, 0.185, 0.10), vec3(0.31, 0.225, 0.13), h2), old = vec3(0.29, 0.26, 0.19), green = vec3(0.12, 0.125, 0.045);
     vec3 c = mix(oat, brm, brome); c = mix(c, old, smoothstep(0.6, 0.95, h3) * 0.45);
     c = mix(c, mix(vec3(0.43, 0.36, 0.22), vec3(0.36, 0.25, 0.14), brome), t * t * 0.45); // the seed heads at the top paler than the stems (brome's redder)
-    c = mix(green, c, smoothstep(0.02, 0.28, cv.b + (h2 - 0.5) * 0.16));
+    c = mix(green, c, max(smoothstep(0.02, 0.28, cv.b + (h2 - 0.5) * 0.16), (1.0 - smoothstep(0.3, 0.7, dens)) * 0.9)); // (on ground too poor to cover it cures first)
     c = mix(c, mix(vec3(0.085, 0.14, 0.035), vec3(0.15, 0.16, 0.05), h2), sprout); // new grass: fresh green, some yellower (filaree, young brome)
     c = mix(c, vec3(0.2, 0.17, 0.13) * (0.8 + 0.4 * t), mustard); // the mustard's grey-brown stalks
     vGC = c * (0.8 + 0.35 * h3);
@@ -464,7 +464,7 @@ function patch(mat, U, kind, blades) {
       #undef RE_Direct
       #define RE_Direct RE_Direct_Blade`);
   };
-  mat.customProgramCacheKey = () => 'groundcover10' + kind + (blades ? 'b' : '');
+  mat.customProgramCacheKey = () => 'groundcover11' + kind + (blades ? 'b' : '');
 }
 
 // ---------------------------------------------------------------- the layers

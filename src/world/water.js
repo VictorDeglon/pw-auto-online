@@ -218,7 +218,10 @@ function createOcean(THREE, scene, WU, normals, seaLevel, groundAt, free, grab) 
       return D;
     };
     const toLand = dry ? dist(1) : null; yield; const toSea = dist(0); yield;
-    for (let k = 0; k < N * N; k++) { const v = land[k] ? -Math.min(toSea[k], 900) + CELL * 0.5 : (toLand ? Math.min(toLand[k], 2000) : 2000) - CELL * 0.5; F[k] = v; H16[k] = THREE.DataUtils.toHalfFloat(v); }
+    for (let k = 0; k < N * N; k++) { const v = land[k] ? -Math.min(toSea[k], 900) + CELL * 0.5 : (toLand ? Math.min(toLand[k], 2000) : 2000) - CELL * 0.5; F[k] = v; }
+    // land or sea a 16 m cell at a time draws the surf in steps: near the shore the distance is evened out with its neighbours'
+    for (let pass = 0; pass < 2; pass++, yield) { const S = F.slice(); for (let j = 1; j < N - 1; j++) for (let i = 1; i < N - 1; i++) { const k = j * N + i; if (Math.abs(S[k]) < 90) F[k] = (S[k] * 4 + (S[k - 1] + S[k + 1] + S[k - N] + S[k + N]) * 2 + S[k - N - 1] + S[k - N + 1] + S[k + N - 1] + S[k + N + 1]) / 16; } }
+    for (let k = 0; k < N * N; k++) H16[k] = THREE.DataUtils.toHalfFloat(F[k]);
     tex.needsUpdate = true; O.cx = cx; O.cz = cz; U.uFC.value.set(cx, cz);
     beach.place(cx, cz, N, CELL, F, sea);
   }

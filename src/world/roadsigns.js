@@ -3,6 +3,7 @@
 // goes by the California MUTCD: KEEP RIGHT at the end of a median, ONE WAY across from a side street on a divided road, DO NOT ENTER
 // up a freeway ramp's wrong end, BIKE LANE at the start of one, a yellow warning ahead of a signal on a fast country road.
 import { driveLanes } from './lanes.js';
+import { arrivalDir } from '../roadnet.js';
 const F = '"Barlow Condensed", Arial Narrow, sans-serif', TAU = Math.PI * 2;
 export function drawRoadSigns(g, SIGN) { // faces in x 2200..4090, y 262..690 of the 4096 atlas
   const box = (x, y, w, h, bg, fg, lw = 5, r = 10) => { g.fillStyle = bg; g.beginPath(); g.roundRect(x + 2, y + 2, w - 4, h - 4, r); g.fill(); g.strokeStyle = fg; g.lineWidth = lw; g.beginPath(); g.roundRect(x + 8, y + 8, w - 16, h - 16, r * 0.7); g.stroke(); };
@@ -37,7 +38,7 @@ export function placeRoadSigns(K) {
   const { D, edges, nodeEdges, NX, edgePos, nearestEdge, medians, SIGN, quad, post, heightAt, ok, nearSignal, line, bar, fig } = K, n = {}, tally = k => { n[k] = (n[k] || 0) + 1; }, o = { x: 0, z: 0, tx: 0, tz: 0 }, WHT = [0.92, 0.92, 0.9];
   // a sign on the right of traffic running along dir on edge e, s metres from its start; faces: [face, width, height, bottom]
   const right = (e, s, dir, faces, h, k, out = 1.3) => { edgePos(e, s, o); const tx = o.tx * dir, tz = o.tz * dir, x = o.x - tz * (e.w / 2 + out), z = o.z + tx * (e.w / 2 + out); if (!ok(x, z)) return false; const y = heightAt(x, z); for (const [f, w, fh, b] of faces) quad(x, y + b, z, -tx, -tz, w, fh, f); post(x, z, h); tally(k); return true; };
-  const way = (e, i) => { const p = e.pts, m = p.length, a = e.a === i, dx = a ? p[2] - p[0] : p[m - 4] - p[m - 2], dz = a ? p[3] - p[1] : p[m - 3] - p[m - 1], l = Math.hypot(dx, dz) || 1; return [dx / l, dz / l]; };
+  const way = (e, i) => { const [dx, dz] = arrivalDir(e, i); return [-dx, -dz]; };
   const near = (x, z, r, f) => nearestEdge(x, z, r, e => e.t <= 5 && (!f || f(e)));
   // yield: where the map has one
   for (const [x, z, h] of D.yields || []) { const q = near(x, z, 10); if (!q) continue; const e = edges[q.e], dir = Math.sin(h) * q.tx + Math.cos(h) * q.tz > 0 ? 1 : -1; if (!right(e, q.d, dir, [[SIGN.yield, 0.9, 0.81, 1.9]], 2.75, 'yield')) continue;
@@ -46,12 +47,12 @@ export function placeRoadSigns(K) {
   for (const [k, mv] of K.noTurn) { const e = edges[k >> 1], b = k & 1, nd = b ? e.b : e.a; if (!e || e.len < 14) continue; const sig = nearSignal(NX[nd * 2], NX[nd * 2 + 1], 32), f = [...new Set(mv)].filter(m => SIGN.no[m] && !(sig && m === 'U')).map((m, i) => [SIGN.no[m], 0.61, 0.61, 1.95 + i * 0.66]); if (f.length) right(e, b ? e.len - 11 : 11, b ? 1 : -1, f, 2.6 + (f.length - 1) * 0.66, 'no turn'); }
   // a median's ends: keep right, over its yellow marker
   const ends = []; for (const m of medians) { if (!m.town || m.link || m.t < 1 || m.t > 2 || m.L.length < 12) continue; const g = m.most; if (g < 1.3) continue; const N = m.L.length / 2;
-    for (const [k, j] of [[0, 5], [N - 1, N - 6]]) { if (j < 0 || j >= N || !(k ? m.b : m.a)) continue; const mx = i => (m.L[i * 2] + m.R[i * 2]) / 2, mz = i => (m.L[i * 2 + 1] + m.R[i * 2 + 1]) / 2; let dx = mx(k) - mx(j), dz = mz(k) - mz(j); const l = Math.hypot(dx, dz); if (l < 2) continue; dx /= l; dz /= l; const x = mx(k) - dx * 1.5, z = mz(k) - dz * 1.5; if (ends.some(q => (q[0] - x) ** 2 + (q[1] - z) ** 2 < 100) || !ok(x, z)) continue; ends.push([x, z]);
+    for (const k of [0, N - 1]) { if (!(k ? m.b : m.a)) continue; const mx = i => (m.L[i * 2] + m.R[i * 2]) / 2, mz = i => (m.L[i * 2 + 1] + m.R[i * 2 + 1]) / 2, st = k ? -1 : 1; let j = k + st; while (j + st >= 0 && j + st < N && Math.hypot(mx(k) - mx(j), mz(k) - mz(j)) < 4) j += st; /* the way it runs, from 4 m in: its end is round */ let dx = mx(k) - mx(j), dz = mz(k) - mz(j); const l = Math.hypot(dx, dz); if (l < 2) continue; dx /= l; dz /= l; const x = mx(k) - dx * 1.5, z = mz(k) - dz * 1.5; if (ends.some(q => (q[0] - x) ** 2 + (q[1] - z) ** 2 < 100) || !ok(x, z)) continue; ends.push([x, z]);
       const y = heightAt(x, z); quad(x, y + 1.35, z, dx, dz, 0.61, 0.76, SIGN.keepRight); quad(x, y + 0.72, z, dx, dz, 0.46, 0.46, SIGN.object); post(x, z, 2.2); tally('keep right'); } }
   for (let i = 0; i < nodeEdges.length; i++) { const es = nodeEdges[i].map(q => edges[q]); if (es.length < 3 || es[0].outer) continue; const x = NX[i * 2], z = NX[i * 2 + 1];
     const inn = es.filter(e => e.ow && e.b === i && e.t >= 1 && e.t <= 3), out = es.filter(e => e.ow && e.a === i && e.t >= 1 && e.t <= 3);
     // a side street that meets one side of a divided road: one way, across from it
-    if (inn.length === 1 && out.length === 1 && inn[0].name && inn[0].name === out[0].name) for (const e of es) { if (e.ow || e.t > 5 || e.len < 25) continue; const p = e.pts, a = e.a === i; let dx = a ? p[0] - p[2] : p[p.length - 2] - p[p.length - 4], dz = a ? p[1] - p[3] : p[p.length - 1] - p[p.length - 3]; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l; // on across the carriageway
+    if (inn.length === 1 && out.length === 1 && inn[0].name && inn[0].name === out[0].name) for (const e of es) { if (e.ow || e.t > 5 || e.len < 25) continue; const p = e.pts, a = e.a === i; const [dx, dz] = arrivalDir(e, i); // on across the carriageway
       const q = out[0].pts, fx = q[2] - q[0], fz = q[3] - q[1]; if (fx * -dz + fz * dx < 0.6 * Math.hypot(fx, fz)) continue; // (traffic runs to the right of whoever comes out)
       const w = out[0].w / 2 + (out[0].x && out[0].x.pk ? out[0].x.pk.n * out[0].x.pk.w : 0) + 0.9, sx = x + dx * w, sz = z + dz * w; if (!ok(sx, sz)) continue; const y = heightAt(sx, sz); quad(sx, y + 1.9, sz, -dx, -dz, 0.92, 0.32, SIGN.oneWay); post(sx, sz, 2.25); tally('one way'); }
     // the wrong end of a freeway ramp

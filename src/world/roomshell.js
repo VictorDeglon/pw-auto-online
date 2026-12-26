@@ -1,16 +1,17 @@
 // A shop's bare room: floor, walls and their finishes, base, ceiling with its lamps, the window wall from inside.
-//   shell(K, look) -> { lat, pan, lamps }   (call it last: mirrors and openings asked for with K.mirror are left out of the walls)
+//   shell(K, look) -> { lat, pan, lamps, air, over, cove }   (call it last: mirrors and openings asked for with K.mirror are left out of the walls)
 // look: { floor: skin, along: boards run into the room, wall: skin, lower: [height, skin, cap skin], back / left / right: that wall's own skin, base: skin,
-//   ceil: 'tee' (hung tiles, light panels), 'open' (roof deck, joists, ducts, track lights), 'flat' (plaster, downlights), over: its colour; deck: boards under the roof, beams: across it,
+//   ceil: 'tee' (hung tiles, light panels), 'open' (the roof from below, ducts, track or strip lights), 'flat' (plaster, downlights): src/world/roomceil.js, over: its colour; deck: boards under the roof, beams: across it,
 //   hung: that kind of lamp on a cord instead of downlights; roof(K, lamps, down) -> { lat, pan }: its own ceiling and lamps; mat: false, none by the door }
-import { skin as S, PAT } from './roommat.js';
-import { BLACK, WHITE, CHROME, lit } from './roomparts.js';
+import { skin as S } from './roommat.js';
+import { BLACK, WHITE } from './roomparts.js';
+import { ceiling } from './roomceil.js';
 
 // a wall's rectangle with its openings left out: [[u0, u1, v0, v1]]
 function around(w, y0, y1, holes) { let R = [[0, w, y0, y1]]; for (const h of holes) R = R.flatMap(([a, b, c, d]) => { const u0 = Math.max(a, h[0]), u1 = Math.min(b, h[1]), v0 = Math.max(c, h[2]), v1 = Math.min(d, h[3]); if (u0 >= u1 || v0 >= v1) return [[a, b, c, d]]; return [[a, u0, c, d], [u1, b, c, d], [u0, u1, c, v0], [u0, u1, v1, d]].filter(q => q[1] - q[0] > 1e-3 && q[3] - q[2] > 1e-3); }); return R; }
 
 export function shell(K, L) {
-  const { M, W, D, H, r, box, cyl, lathe, tube } = K, G = { n: 0 };
+  const { M, W, D, H, lathe } = K;
   // the floor
   const fl = L.floor; if (L.along) M.face(0, 0, 0, [0, 0, 1], [1, 0, 0], D, W, [0, 1, 0], fl, 0.1); else M.face(0, 0, 0, [1, 0, 0], [0, 0, 1], W, D, [0, 1, 0], fl, 0.1);
   // the walls. side: 0 left, 1 right, 2 back. u runs to the reader's right
@@ -21,20 +22,9 @@ export function shell(K, L) {
   if (K.openings) wallFront(K, L); else if (K.win) glassFront(K, L);
   if (K.door !== undefined && L.mat !== false) K.at(K.door, 0.85, 0, () => K.mat(Math.min(K.dw + 0.1, 1.9), 1.2, L.mat ?? 0x2b2c2d));
   // the ceiling and its lamps
-  const lamps = [], ceil = L.ceil || 'tee', over = L.over ?? (ceil === 'open' ? 0x1a1b1c : 0xf1efea), down = (sk, u0 = 0, v0 = 0, y = H) => M.face(0, y, 0, [1, 0, 0], [0, 0, 1], W, D, [0, -1, 0], sk, 0.3, u0, v0); let lat, pan;
-  const line = (len, step) => { const n = Math.max(1, Math.round(len / step - 0.15)); return [n, n > 1 ? step : 1]; };
-  if (L.roof) ({ lat, pan } = L.roof(K, lamps, down)); // (a place that builds its own: src/world/roomauto.js)
-  else if (ceil === 'tee') { const q = 0.61, nx = Math.floor(W / q), nz = Math.floor(D / q), ox = (W - nx * q) / 2, oz = (D - nz * q) / 2, [cx] = line(W, q * 4), [cz] = line(D, q * 4), tx = Math.max(0, Math.round((nx - 1 - (cx - 1) * 4) / 2)), tz = Math.max(0, Math.round((nz - 2 - (cz - 1) * 4) / 2)), X = ox + (tx + 0.5) * q, Z = oz + (tz + 1) * q; down(S('acoustic', over, { pat: PAT.tee, bev: 0 }), q - ox, q - oz); lat = [X, Z, q * 4, q * 4, cx, cz]; pan = [0.28, 0.58, 0, 5.2]; const kind = L.panel ?? (K.b && K.b.h ? Math.floor(K.b.h * 7.3) % 3 : Math.floor(r() * 3)); // tubes behind a prismatic lens, a louvre, or flat LED
-    for (let i = 0; i < cx; i++) for (let k = 0; k < cz; k++) { const x = X + i * q * 4, z = Z + k * q * 4; K.troffer(x, z, kind, false); lamps.push({ x, y: H - 0.06, z, p: 1, g: 0 }); }
-    for (let k = 0; k < Math.max(1, Math.round(W * D / 30)); k++) { const i = Math.floor(r() * nx), j = Math.floor(r() * nz); if (Math.abs((i - tx) % 4) === 0) continue; const x = ox + (i + 0.5) * q, z = oz + (j + 0.5) * q; if (k % 2) { M.face(x - 0.28, H - 0.003, z - 0.28, [1, 0, 0], [0, 0, 1], 0.56, 0.56, [0, -1, 0], S('plastic', 0xe9e7e2)); for (const e of [0.22, 0.15, 0.08]) for (const s of [-1, 1]) { M.box(x - e, x + e, H - 0.02, H - 0.003, z + s * e - 0.004, z + s * e + 0.004, WHITE, { under: true }); M.box(x + s * e - 0.004, x + s * e + 0.004, H - 0.02, H - 0.003, z - e, z + e, WHITE, { under: true }); } } else sprinkler(K, x, z, H); } }
-  else if (ceil === 'open') { const step = 2.1, [cx] = line(W, 2.4), [cz] = line(D, step), sx = W / cx, X = sx / 2, Z = (D - (cz - 1) * step) / 2, y = Math.min(H - 0.34, 3.4), deck = S('plastic', over, { pat: PAT.deck, size: 0.15, bev: 0 }), ink = S('plastic', over), rail = over === 0x1a1b1c ? BLACK : WHITE; down(deck); lat = [X, Z, sx, step, cx, cz]; pan = [0.055, 0, 1, 34];
-    if (H > 3.25) for (let z = 0.9; z < D - 0.3; z += 1.65) { for (const a of [H - 0.05, H - 0.3]) M.box(0, W, a, a + 0.035, z - 0.03, z + 0.03, ink, { under: true }); const p = []; for (let x = 0, k = 0; x <= W; x += 0.3, k++) p.push([x, k % 2 ? H - 0.05 : H - 0.28, z]); tube(p, 0.009, ink, 4); }
-    const duct = L.duct || (over === 0x1a1b1c ? S('steel', 0xb9bcbf) : WHITE), R = H > 3.4 ? 0.2 : 0.14, dx = K.b && K.b.h % 2 ? W * 0.27 : W * 0.73, dy = H - 0.32 - R * 0.6; tube([[dx, dy, 0.25], [dx, dy, D - 0.05]], R, duct, 18); for (let z = 0.8; z < D; z += 1.2) tube([[dx, dy, z - 0.02], [dx, dy, z + 0.02]], R + 0.008, duct, 18); for (let z = 1.6; z < D - 0.8; z += 2.6) { M.box(dx - 0.13, dx + 0.13, dy - R - 0.05, dy - R + 0.05, z - 0.2, z + 0.2, S('steel', 0xa5a8ab), { under: true }); } tube([[dx + (dx > W / 2 ? -1 : 1) * 0.5, H - 0.12, 0.1], [dx + (dx > W / 2 ? -1 : 1) * 0.5, H - 0.12, D]], 0.017, S('plastic', 0x9a2018), 6);
-    for (let i = 0; i < cx; i++) { const x = X + i * sx; M.box(x - 0.018, x + 0.018, y, y + 0.03, 0.4, D - 0.4, rail, { under: true }); for (let z = 0.8; z < D; z += 2.2) tube([[x, y + 0.03, z], [x, H - 0.02, z]], 0.004, rail, 4); for (let k = 0; k < cz; k++) { const z = Z + k * step, a = i % 2 ? 0.05 : -0.05; K.trackHead(x, z, y, rail, i % 2 ? 1 : -1); lamps.push({ x: x + a, y: y - 0.18, z, p: 1, g: 0 }); } } }
-  else { const step = L.hung ? 3.1 : 1.8, [cx] = line(W, step), [cz] = line(D, step), sx = W / cx, sz = D / cz, X = sx / 2, Z = sz / 2; down(L.deck || S('paint', over, { bev: 0 })); if (L.beams) for (let k = 0, n = Math.round(D / 1.9); k < n; k++) { const z = (k + 0.5) * D / n; if (L.beams.round) tube([[0, H - 0.12, z], [W, H - 0.12, z]], 0.13, L.beams.round, 12); else K.box(0, W, H - 0.24, H, z - 0.09, z + 0.09, L.beams, { under: true }); } lat = [X, Z, sx, sz, cx, cz]; pan = [0.06, 0, 1, 30]; for (let i = 0; i < cx; i++) for (let k = 0; k < cz; k++) { const x = X + i * sx, z = Z + k * sz; if (L.hung) { K.pendant(x, z, H - 0.72, L.lamp, L.hung); lamps.push({ x, y: H - 0.85, z, p: 1, g: 0 }); continue; } K.downlight(x, z); lamps.push({ x, y: H - 0.05, z, p: 1, g: 0 }); }
-    if (L.cove && W > 4) { const y = H - 0.24, d = 0.34; M.box(0, d, y, H, 0, D, L.wall, { under: true }); M.box(W - d, W, y, H, 0, D, L.wall, { under: true }); M.box(d, W - d, y, H, D - d, D, L.wall, { under: true }); for (const x of [d + 0.004, W - d - 0.004]) M.box(x - 0.004, x + 0.004, y + 0.02, y + 0.045, 0.1, D - d, lit(0xffd9a0, 2.4)); for (let z = 0.8; z < D; z += 1.4) for (const x of [d + 0.35, W - d - 0.35]) K.lamp(x, y - 0.05, z, 0.16); } for (let k = 0; k < Math.max(1, Math.round(W * D / 40)); k++) { const x = X + (Math.floor(r() * cx) + 0.5) * sx, z = Z + (Math.floor(r() * cz) + 0.5) * sz; if (x < W - 0.5 && z < D - 0.5) k % 2 ? sprinkler(K, x, z, H) : M.box(x - 0.3, x + 0.3, H - 0.006, H, z - 0.07, z + 0.07, S('plastic', 0xe4e2dd, { pat: PAT.grille, size: 0.018 }), { under: true }); } }
+  const lamps = [], ceil = L.ceil || 'tee', down = (sk, u0 = 0, v0 = 0, y = H) => M.face(0, y, 0, [1, 0, 0], [0, 0, 1], W, D, [0, -1, 0], sk, 0.3, u0, v0), { lat, pan, air = [], over = L.over ?? 0xf1efea, cove } = L.roof ? L.roof(K, lamps, down) : ceiling(K, L, lamps); // (a place that builds its own roof: src/world/roomauto.js)
   { const x = W - 0.35, z = D - 0.35, y = ceil === 'open' ? Math.min(H - 0.34, 3.2) : H; lathe(x, z, [[0, y - 0.09], [0.04, y - 0.075], [0.055, y - 0.035], [0.055, y - 0.03]], S('glaze', 0x101214), 12); lathe(x, z, [[0.07, y - 0.03], [0.07, y]], WHITE, 14); } // the camera's dome
-  return { lat, pan, lamps };
+  return { lat, pan, lamps, air, over, cove };
 }
 // a glass storefront from inside: the piers beside the glass, the wall over it, the sill, the frames
 function glassFront(K, L) {
@@ -49,4 +39,3 @@ function wallFront(K, L) {
   for (const [a, b] of [[0, dl - 0.1], [dr + 0.1, W]]) { M.box(a, b, 0, 0.1, 0, 0.014, L.base || BLACK); if (low) for (const [p, q] of K.openings.reduce((R, o) => R.flatMap(([u, v]) => o[2] > low + 0.05 || o[1] <= u || o[0] >= v ? [[u, v]] : [[u, o[0] - 0.1], [o[1] + 0.1, v]].filter(e => e[1] > e[0])), [[a, b]])) M.box(p, q, low - 0.02, low + 0.03, 0, 0.028, L.lower[2] || L.base || BLACK); }
   M.face(dl, 0, -0.3, [1, 0, 0], [0, 0, 1], dr - dl, 0.3, [0, 1, 0], L.floor, 0.1); for (const [a, b, c, d, sill] of [...K.openings.map(o => [...o, 1]), [dl, dr, 0, K.dh, 0]]) { M.box(a - 0.09, a, c, d + 0.09, 0, 0.022, tr); M.box(b, b + 0.09, c, d + 0.09, 0, 0.022, tr); M.box(a, b, d, d + 0.09, 0, 0.022, tr); if (sill) { M.box(a - 0.12, b + 0.12, c - 0.035, c, -0.02, 0.09, tr); M.box(a - 0.09, b + 0.09, c - 0.12, c - 0.035, 0, 0.018, tr); } }
 }
-function sprinkler(K, x, z, y) { K.lathe(x, z, [[0.035, y], [0.035, y - 0.005], [0.01, y - 0.012]].reverse(), CHROME, 12); K.lathe(x, z, [[0, y - 0.045], [0.014, y - 0.043], [0.014, y - 0.04], [0.004, y - 0.036], [0.004, y - 0.01]], CHROME, 8); }
