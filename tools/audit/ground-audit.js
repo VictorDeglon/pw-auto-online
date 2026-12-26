@@ -32,7 +32,7 @@ export async function audit(opts = {}) {
       void main(){ if (uSlab > 0.5) { vec2 uv = (vW.xz - uBox.xy) / uBox.zw; uv.y = 1.0 - uv.y; vec4 g = texture2D(uG, uv); if (g.a < 0.5) discard; float h = vW.y - g.r; if (h < uLo || h > uHi) discard; }
         gl_FragColor = vec4(vW.y, uId, 0.0, 1.0); }` });
   const out = { res: N, chunks: 0, clip: 0, fight: 0, walk: 0, plants: 0, trunks: 0, texel: S / N, worst: [], walkBy: {}, clipBy: {}, plantsBy: {}, trunksBy: {}, t0: performance.now() };
-  let list = [...G.chunks.values()].filter(ch => opts.only ? opts.only.some(([x, z]) => Math.abs(x - ch.cx) < S / 2 && Math.abs(z - ch.cz) < S / 2) : (ch.lazy && (ch.lazy.blds.length || ch.lazy.roads.length)) || ch.group.children.length);
+  let list = [...G.chunks.values()].filter(ch => opts.only ? opts.only.some(([x, z]) => Math.abs(x - ch.cx) < S / 2 && Math.abs(z - ch.cz) < S / 2) : ((ch.lazy || ch.lazyB) && ((ch.lazyB || ch.lazy).blds.length || ch.lazy && ch.lazy.roads.length)) || ch.group.children.length);
   if (opts.sample > 1) list = list.filter((_, k) => k % opts.sample === 0); // every n-th chunk: a town-wide sample in minutes, not hours
   if (opts.max) list = list.slice(0, opts.max);
   const wait = () => new Promise(r => setTimeout(r, 0));

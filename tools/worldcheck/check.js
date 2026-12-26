@@ -99,7 +99,7 @@ function makeCtx(G, A) {
 }
 
 function pickChunks(G, A, opts) {
-  const S = A.CHUNK, all = [...G.chunks.values()].filter(ch => ch.lazy ? (ch.lazy.blds.length || ch.lazy.roads.length) : ch.group.children.length).sort((a, b) => a.cx - b.cx || a.cz - b.cz);
+  const S = A.CHUNK, all = [...G.chunks.values()].filter(ch => ch.lazy || ch.lazyB ? ((ch.lazyB || ch.lazy).blds.length || (ch.lazy && ch.lazy.roads.length)) : ch.group.children.length).sort((a, b) => a.cx - b.cx || a.cz - b.cz);
   let list;
   if (opts.at) list = all.filter(ch => Math.abs(opts.at[0] - ch.cx) <= S / 2 && Math.abs(opts.at[1] - ch.cz) <= S / 2).slice(0, 1);
   else if (opts.full) list = all;

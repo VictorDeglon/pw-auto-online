@@ -34,6 +34,9 @@ const DEPTH = { block_slump: 0.01, brick_mixed: 0.012, brick_wash: 0.008, brick_
 // metres a repeat for the finishes whose own file has them too coarse: the islands of a lace coat are a hand's width, a
 // sand coat's grain is a grain (the library's sizes made them 25 cm and 1 cm)
 const SIZE = { stucco_lace: 1.05, stucco_aged: 1.5, stucco_sand: 1.1, stucco_fine: 1.1, plaster_smooth: 1.6 };
+// how much of its relief each finish keeps: a knock-down coat stands a few mm off the wall, and at the scans' full strength a low
+// sun made scales of it from across the street
+const RELIEF = { stucco_lace: 0.5, stucco_rough: 0.7, stucco_aged: 0.7, plaster_old: 0.7 };
 const LIN = new Float32Array(256).map((_, i) => { const c = i / 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); });
 
 async function pixels(url, size, cell) { // an image (or one cell of a 4 x 4 sheet) as size x size RGBA bytes
@@ -52,9 +55,9 @@ export async function createWallArray(THREE, { size = 512, aniso = 8, pbr = 'ass
   const A = new Uint8Array(n * px), N = new Uint8Array(n * px), inv = new Float32Array(64), mean = new Float32Array(64), paint = new Float32Array(64), depth = new Float32Array(64), ids = new Map(), under = [];
   const put = (k, name, tile, painted, alb, nrm, arm) => {
     A.set(alb, k * px); ids.set(name, k); under[k] = UNDER[name] || 0; inv[k] = 1 / tile; paint[k] = painted; depth[k] = DEPTH[name] || 0;
-    const o = k * px; let s = 0, m = 0;
+    const o = k * px, rl = RELIEF[name] ?? 1; let s = 0, m = 0;
     for (let i = 0; i < px; i += 4) {
-      N[o + i] = nrm[i]; N[o + i + 1] = nrm[i + 1]; N[o + i + 2] = arm ? arm[i + 1] : nrm[i + 2]; N[o + i + 3] = arm ? arm[i] : 255;
+      N[o + i] = 128 + (nrm[i] - 128) * rl; N[o + i + 1] = 128 + (nrm[i + 1] - 128) * rl; N[o + i + 2] = arm ? arm[i + 1] : nrm[i + 2]; N[o + i + 3] = arm ? arm[i] : 255;
       if ((i & 60) === 0) { s += 0.2126 * LIN[alb[i]] + 0.7152 * LIN[alb[i + 1]] + 0.0722 * LIN[alb[i + 2]]; m++; }
     }
     mean[k] = Math.max(0.03, s / m);
