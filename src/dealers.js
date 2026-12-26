@@ -95,7 +95,7 @@ export function createDealers(H) {
     LOTS.forEach(([name, lat, lon, kind], i) => {
       const p = H.ll(lat, lon); if (!p) return;
       if (kind === 'boat') return marina(name, p.x, p.z, i);
-      const s = H.site(p.x, p.z, e => e.t >= 1 && e.t <= 4, [0, 60, 120, 200, 300, 420, 560, 700, 900, 1150], 11, 21); if (s) carLot(name, s, i); else console.warn('[dealers] no room for', name);
+      const s = H.site(p.x, p.z, e => e.t >= 1 && e.t <= 4, [0, 60, 120, 200, 300, 420, 560, 700, 780, 860, 940, 1020, 1100, 1200, 1300, 1450, 1600], 11, 21); if (s) carLot(name, s, i); else console.warn('[dealers] no room for', name);
     });
   }
 

@@ -82,6 +82,7 @@ function nose(r, end) {
   if (end) { r.L.push(...L.flat()); r.R.push(...R.flat()); r.gap.push(...G); } else { r.L.unshift(...L.reverse().flat()); r.R.unshift(...R.reverse().flat()); r.gap.unshift(...G.reverse()); }
 }
 
+const inMedian = (m, x, z) => { let c = false; const n = m.L.length / 2, N = n * 2, px = k => k < n ? m.L[k * 2] : m.R[(N - 1 - k) * 2], pz = k => k < n ? m.L[k * 2 + 1] : m.R[(N - 1 - k) * 2 + 1]; for (let i = 0, j = N - 1; i < N; j = i++) if ((pz(i) > z) !== (pz(j) > z) && x < (px(j) - px(i)) * (z - pz(i)) / (pz(j) - pz(i)) + px(i)) c = !c; return c; };
 export class RoadSurface {
   // roads: D.roads ([nameIdx, type, width, pts, mph]); buildings: D.buildings
   constructor(roads, buildings, opts = {}) {
@@ -147,6 +148,15 @@ export class RoadSurface {
   // curb lines, centred in the block. Each street's walk, curb and gutter stop where the return starts (cuts[ri][+1|-1]:
   // arclength intervals, sides as ribbon offsets count), its lines a crosswalk short of the junction (cuts[ri][0]), and
   // the fillet between the old square corner and the return is asphalt (surfaceAt, onAsphalt). corners: what to draw.
+  // does a corner's walk lie in the roadway: on another carriageway, a median or the paving across one? (A turn lane that leaves its road
+  // inside the median meets it like a street would, and got a kerbed corner in the middle of Poway Road.) Then only its asphalt is laid.
+  _inRoadway(c) {
+    const a0 = Math.atan2(c.ta[1] - c.cz, c.ta[0] - c.cx); let da = Math.atan2(c.tb[1] - c.cz, c.tb[0] - c.cx) - a0, hit = 0; if (da > Math.PI) da -= Math.PI * 2; if (da < -Math.PI) da += Math.PI * 2;
+    if (!this._mg) { const g = this._mg = new Map(); (this.medians || []).forEach((m, n) => { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const p of [m.L, m.R]) for (let k = 0; k < p.length; k += 2) { x0 = Math.min(x0, p[k]); x1 = Math.max(x1, p[k]); z0 = Math.min(z0, p[k + 1]); z1 = Math.max(z1, p[k + 1]); } for (let i = Math.floor(x0 / 32); i <= Math.floor(x1 / 32); i++) for (let j = Math.floor(z0 / 32); j <= Math.floor(z1 / 32); j++) { const k = i * 100003 + j; let l = g.get(k); if (!l) g.set(k, l = []); l.push(n); } }); }
+    for (const f of [0.15, 0.5, 0.85]) { const a = a0 + da * f, r = Math.max(0.3, c.R - Math.min(c.sw, 2) * 0.6), x = c.cx + Math.cos(a) * r, z = c.cz + Math.sin(a) * r, q = this.query(x, z);
+      if ((q && this.roads[q.road][1] <= 5 && q.d < this.hw(q.road, q.s) - 0.3) || this.fillAt(x, z) || this.pocketAt(x, z, 0) || (this._mg.get(Math.floor(x / 32) * 100003 + Math.floor(z / 32)) || []).some(n => inMedian(this.medians[n], x, z))) hit++; }
+    return hit >= 2;
+  }
   planJunctions() {
     const roads = this.roads, at = new Map(), key = (x, z) => Math.round(x * 2) + ',' + Math.round(z * 2), cum = [];
     roads.forEach((r, i) => {
@@ -196,6 +206,7 @@ export class RoadSurface {
       }
     }
     this.planMedians(); // (its cuts are merged with the junctions')
+    this.flat = 0; for (const c of corners) if (c.town && this._inRoadway(c)) { c.town = false; c.ramp = null; c.flat = true; this.flat++; }
     for (const c of cuts) if (c) for (const k in c) { // merge each side's intervals
       const l = c[k].sort((p, q) => p[0] - q[0]), out = []; for (const iv of l) { const last = out[out.length - 1]; if (last && iv[0] <= last[1]) last[1] = Math.max(last[1], iv[1]); else out.push(iv.slice()); } c[k] = out;
     }

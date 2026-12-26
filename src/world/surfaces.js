@@ -264,6 +264,8 @@ const FACADE_FS = /* glsl */`
 // Poway's dirt trails and road shoulders (ribbons whose uv.x runs 0..1 across): compacted decomposed granite down the
 // middle, two faint worn lines where feet and hooves and bike tyres go, loose sand and granite gravel toward the edges,
 // and ragged edges where it gives way to the weeds, not a ruler line.
+// the scan of decomposed granite is orange; what lies on Poway's verges and paths is tan (STYLE.md)
+const TAN = 'vec3 tanned(vec3 c) { return mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, 0.55) * 1.32; }\n';
 function pathMaterial(THREE, T, pathN) {
   const m = new THREE.MeshStandardMaterial({ map: T.dg.c, normalMap: pathN, normalScale: new THREE.Vector2(0.9, 0.9), vertexColors: true, roughness: 1, alphaToCoverage: true,
     polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 });
@@ -272,19 +274,19 @@ function pathMaterial(THREE, T, pathN) {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vPW; varying vec2 vPU;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPW = (modelMatrix * vec4(position, 1.0)).xyz; vPU = uv;');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vPW; varying vec2 vPU; uniform sampler2D uGravel;\n' + NOISE)
+      .replace('#include <common>', '#include <common>\nvarying vec3 vPW; varying vec2 vPU; uniform sampler2D uGravel;\n' + NOISE + TAN)
       .replace('#include <map_fragment>', `
         vec2 wp = vPW.xz; float n = sFbm(wp * 0.55), n2 = sVn(wp * 2.7);
         float e = min(vPU.x, 1.0 - vPU.x) * 2.0 + (n - 0.5) * 0.5;                 // 0 at the ragged edge, ~1 down the middle
         float loose = smoothstep(0.6, 0.12, e);
-        vec3 dg = texture2D(map, wp / 2.2).rgb, gv = texture2D(uGravel, wp / 1.5).rgb;
+        vec3 dg = tanned(texture2D(map, wp / 2.2).rgb), gv = texture2D(uGravel, wp / 1.5).rgb;
         vec3 c = mix(dg * 1.06, gv * vec3(1.02, 0.97, 0.9), clamp(loose * 0.75 * (0.5 + n2), 0.0, 1.0));
         float lines = exp(-pow((abs(vPU.x - 0.5) - 0.17) / 0.06, 2.0)) * (0.55 + 0.45 * sVn(wp * vec2(0.3, 0.3)));
         c *= 1.0 - lines * 0.1; c = mix(c, c * vec3(1.06, 1.0, 0.9), 0.35 * (1.0 - n2));
         diffuseColor.rgb *= c;
         diffuseColor.a = clamp((e - 0.1) / max(fwidth(e), 1e-3) + 0.5, 0.0, 1.0); if (diffuseColor.a < 0.02) discard;`);
   };
-  m.customProgramCacheKey = () => 'path2';
+  m.customProgramCacheKey = () => 'path3';
   return m;
 }
 // the wall-array variant (src/world/wallarr.js): the layer comes per vertex (aWL), with its own repeat, paint and detail
@@ -570,6 +572,7 @@ export function createSurfaces(THREE, T) {
   rep(T.trail, 2.5); rep(T.dg, 2.2); rep(T.wood, 1.6); rep(T.lawn, 0.9);
   // planting beds and lake shores: decomposed granite (tinted to bark or river rock by the vertex colour)
   S.trail = new THREE.MeshStandardMaterial({ map: T.dg.c, normalMap: T.dg.n, roughnessMap: T.dg.arm, vertexColors: true, roughness: 1, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 });
+  S.trail.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + TAN).replace('#include <map_fragment>', '#include <map_fragment>\n  diffuseColor.rgb = tanned(diffuseColor.rgb);'); }; S.trail.customProgramCacheKey = () => 'trail-tan';
   S.path = pathMaterial(THREE, T, pathN);
   S.wood = new THREE.MeshStandardMaterial({ map: T.wood.c, normalMap: T.wood.n, roughnessMap: T.wood.arm, vertexColors: true, roughness: 1 });
   S.hedge = new THREE.MeshStandardMaterial({ map: T.lawn.c, normalMap: T.lawn.n, normalScale: new THREE.Vector2(1.5, 1.5), vertexColors: true, roughness: 0.95 });
