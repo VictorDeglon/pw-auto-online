@@ -139,5 +139,5 @@ export function createSetKit({ THREE, T = {}, canvasTex }) {
   function sign(draw, w, h, px = 128, glow = 0) { const t = canvasTex(Math.round(w * px), Math.round(h * px), draw); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.anisotropy = 8; const m = glow ? new THREE.MeshBasicMaterial({ map: t, color: new THREE.Color(glow, glow, glow), toneMapped: false, transparent: true, alphaTest: 0.02 }) : new THREE.MeshStandardMaterial({ map: t, roughness: 0.7, transparent: false }); return new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); }
   // neon: each path a list of [x, y] points in metres, bent into glass tube
   function neon(paths, hex, r = 0.012, glow = 3) { const g = new THREE.Group(), m = new THREE.MeshBasicMaterial({ color: new THREE.Color(hex).multiplyScalar(glow), toneMapped: false }); for (const p of paths) { const c = new THREE.CatmullRomCurve3(p.map(q => new THREE.Vector3(q[0], q[1], 0)), false, 'catmullrom', 0.25); g.add(new THREE.Mesh(new THREE.TubeGeometry(c, p.length * 6, r, 6), m)); } return g; }
-  return { mat, begin, sign, neon, uFill };
+  return { T, mat, begin, sign, neon, uFill };
 }
