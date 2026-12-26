@@ -682,6 +682,10 @@ import { createSky } from './src/sky.js';
 import { createClouds } from './src/clouds.js';
 import { loadAircraft, createAirTraffic, makeAircraft, parkAircraft, helipad } from './src/aircraft.js';
 import { createPilot, BOATS as BOAT_STATS } from './src/pilot.js';
+import { groveTrees, inGrove } from './src/world/groves.js'; // the avocado and citrus rows
+import { bankPlants } from './src/nature/banks.js'; // what holds the slopes beside the main roads
+import { createEntries } from './src/world/entries.js'; // a neighbourhood's name where its street leaves the main road; the avocado stall
+import { buildWaterworks, onWorks, inWorks } from './src/world/waterworks.js'; // the plant above the school: tanks, basins, the covered reservoir
 import { createContact } from './src/world/contact.js'; // the dark patch under cars and people
 import { createDealers } from './src/dealers.js';
 import * as CARPHYS from './src/carphys.js'; // how a car drives: tyres, load, engine, gearbox, brakes, aids
@@ -692,7 +696,7 @@ import { createWallArray } from './src/world/wallarr.js';
 import { pitchedRoof, shedRoof, mansard, roofUnits, wings as roofWings } from './src/world/roofs.js';
 import { createBldKit } from './src/world/bldkit.js';
 import { createBizSigns } from './src/world/bizsigns.js';
-import { shapeOf, planBuilding, contextIndex, facadeKit, openings, lookOf, wallSeed, WALLS as LOOK_WALLS, wallFrames, awnings, bands, cornice, raisedFront, chimney as chimneyOf, TYPE } from './src/world/bldgen.js';
+import { shapeOf, planBuilding, distinct, contextIndex, facadeKit, openings, lookOf, wallSeed, WALLS as LOOK_WALLS, wallFrames, awnings, bands, cornice, raisedFront, chimney as chimneyOf, TYPE } from './src/world/bldgen.js';
 import { roadWidth, roadFitter } from './src/world/roadwidth.js';
 import { planYard, yardPaving, yardKeep, trimFences, BIN_COLORS } from './src/world/yards.js';
 import { createWater } from './src/world/water.js';
@@ -2402,7 +2406,7 @@ function addBuilding(b, lazy, CX, bi, keep) { // lazy: true the core's, 2 an out
   const roofC = photo ? hex(0xffffff) : (rcol >= 0 ? hex(rcol) : (kind === 0 ? pick(reg ? REGION_ROOFS[reg] : roofK === 'C' ? ROOF_CLAY : ROOF_SHINGLE) : hex(0xb8b4ac)));
   // what it is, from its footprint, kind, height and zone (src/world/bldgen.js); its looks from a hash of where it stands,
   // so every player sees the same building (the old picks above still run: the stream of srand stays as it was)
-  const P = SURF ? planFor(flat, h, kind, cx, cz, CX, rcol, lazy === true, bi) : null;
+  const P = SURF ? planAmong(flat, h, kind, cx, cz, CX, rcol, lazy === true, bi) : null;
   if (P) {
     style = P.style; floors = P.floors; matIdx = P.wall;
     if (bcol < 0 && P.wallHex >= 0) wallC = hex(P.wallHex).multiplyScalar(0.94 + P.r1 * 0.1);
@@ -2642,11 +2646,19 @@ function varyAt(list, x, z) {
   if (!o) { const r = mulberry(nb ^ 0x51f3); o = list.map((_, i) => i); for (let i = o.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [o[i], o[j]] = [o[j], o[i]]; } VARY.set(key, o); }
   const k = (Math.floor(x / 9) * 2 + Math.floor(z / 9) * 3) % list.length; return list[o[k < 0 ? k + list.length : k]];
 }
-function planFor(flat, h, kind, cx, cz, CX, rcol, core, bi) {
+const STAND = new WeakMap(), STAND0 = {}; // the houses standing, by what they were counted with (the core's list, a tile's) and 48 m cell: distinct() compares with them
+function planAmong(flat, h, kind, cx, cz, CX, rcol, core, bi) {
+  let G = STAND.get(CX || STAND0); if (!G) STAND.set(CX || STAND0, G = new Map()); const gi = Math.floor(cx / 48), gj = Math.floor(cz / 48), near = [];
+  const [S, o] = planFor(flat, h, kind, cx, cz, CX, rcol, core, bi), plan = salt => planBuilding(S, { ...o, salt }), P0 = plan(0); if (P0.type !== TYPE.house) return P0;
+  for (let i = gi - 1; i <= gi + 1; i++) for (let j = gj - 1; j <= gj + 1; j++) for (const n of G.get(i * 100003 + j) || []) { const d = Math.hypot(n.x - cx, n.z - cz); if (d < 48) near.push({ d, P: n.P, c: n.c }); }
+  const c = new THREE.Color(), D = distinct(near, s => s ? plan(s) : P0, P => c.copy(varyAt(P.walls ? LOOK_WALLS_C[P.walls] : WALL_HOUSE, cx, cz)).convertLinearToSRGB().toArray()), k = gi * 100003 + gj;
+  let a = G.get(k); if (!a) G.set(k, a = []); a.push({ x: cx, z: cz, P: D.P, c: D.c }); D.P.alike = D.w; return D.P;
+}
+function planFor(flat, h, kind, cx, cz, CX, rcol, core, bi) { // what planBuilding asks for: [shape, the rest]
   const S = shapeOf(flat), ne = nearestEdge(cx, cz, 80, STREET), retail = core && kind === 2; // the core's kind 2 is retail, the county's civic
   const BC = core && BCLS && bi >= 0 ? BCLS : null, lev = BC ? parseInt(BC.lev[bi] || '0', 36) || 0 : 0;
-  return planBuilding(S, { h, kind: retail ? 1 : kind, retail, unsure: core && kind === 1, zone: zoneHere(cx, cz).kind, region: regionAt(cx, cz).id, x: cx, z: cz, ctx: CX ? CX.at(cx, cz, S, flat) : null, street: ne ? { t: edges[ne.e].t, d: ne.dist } : null, roofCol: rcol,
-    cls: BC ? BC.cls[bi] : null, lev, roofTag: BC && BC.roof ? BC.roof[bi] : null });
+  return [S, { h, kind: retail ? 1 : kind, retail, unsure: core && kind === 1, zone: zoneHere(cx, cz).kind, region: regionAt(cx, cz).id, x: cx, z: cz, ctx: CX ? CX.at(cx, cz, S, flat) : null, street: ne ? { t: edges[ne.e].t, d: ne.dist } : null, roofCol: rcol,
+    cls: core && inWorks(cx, cz) ? 'i' : BC ? BC.cls[bi] : null, lev, roofTag: BC && BC.roof ? BC.roof[bi] : null }];
 }
 const NOWALL = new Set(), LOW_SKIP = new Set(['meter', 'gas', 'vent', 'bib']); // (a house is served once, on its main floor)
 const ROOF_GB = { clay: 'roofC', tile: 'roofT', shingle: 'roofS', metal: 'roofB', gravel: 'roofF', membrane: 'roofB' };
@@ -3252,6 +3264,8 @@ function blastBuildings(x, z, R, by) {
 }
 let PLAZA = null, SHOP_PLAN = null, INTERIORS = null; // the shopping centres' storefronts (src/world/shops.js), the one you walk up to opened (src/world/interiors.js)
 let CLUB = null; // the Velvet Javelina (src/world/club.js)
+let ENTRIES = null; // the neighbourhoods' names at their streets' mouths (src/world/entries.js)
+let WORKS = null; // the water works above the school (src/world/waterworks.js)
 let PARK = null; // parking lots, stalls and the cars that use them (src/world/parking.js)
 // how busy a spot is (traffic, full parking lots): the plaza, Poway Road downtown, the civic centre, Poway High on school days
 function busyAt(x, z) {
@@ -3737,6 +3751,8 @@ function brushDrag(x, z) {
   const c = C.at(x, z); if (!c) return 1; const b = c[1] / 255, t = c[3] / 255;
   return 1 - Math.min(0.55, Math.max(0, b - 0.25) * 0.85 + Math.max(0, t - 0.5) * 0.15) * (1 - 0.25 * skill('offroad')); // Off-Roader
 }
+const REBUILT = [[100, -5300, 1900, -3600]]; // [x0, z0, x1, z1] of the zones done so far (docs/ZONES.md): entries, planted banks
+const SETPLANTS = []; // [{ x, z, sp, s, by: 'h' | 'w', t }]: plants somebody put in a certain place: entries' beds, road banks
 const GARDEN = []; // [species, x, z, scale (0: a tree's own size)]: shrubs and yard trees the houses planted (src/world/yards.js)
 const NATURE = { lib: null, veg: null, U: (u => (u.uFar.value = GFX.veg, u.uNear.value = clamp(GFX.veg / 28, 35, 90), u))(natureUniforms(THREE)), filter: null, counts: null, cover: null, gc: null, shrubs: 0 }; // src/nature state (uNear: real tree meshes out to ~85 m on High, impostors beyond)
 // grass and brush density: ?grass=0 turns them off, ?grass=0.5 halves them (src/nature/groundcover.js)
@@ -3919,6 +3935,9 @@ async function plantNature() {
   const rockLib = NATURE.lib.species.get('boulder');
   if (rockLib) for (const [lat, lon, size, conf] of rockList) { if (conf < 0.7 || size < 2) continue; const p = ll(lat, lon); if (p && inCorePhoto(p.x, p.z)) tileOf(p.x, p.z).rocks.push([p.x, p.z, size]); }
   for (const g of GARDEN) tileOf(g[1], g[2]).gardens.push(g);
+  for (const g of groveTrees()) (tileOf(g.x, g.z).groves ||= []).push(g);
+  if (ROADS) for (const b of bankPlants({ roads: D.roads, zones: REBUILT, side: ri => [ROADS.sw[ri] || 0, ROADS.trailSide ? ROADS.trailSide(ri) : 0], groundAt, homes: (x, z) => buildingsNear(x, z, 45).length > 0 })) SETPLANTS.push(b);
+  for (const g of SETPLANTS) (tileOf(g.x, g.z).set ||= []).push(g);
   const seedOf = (t, k) => (((t.i * 73856093) ^ (t.j * 19349663) ^ (k * 83492791)) >>> 0) % 2147483646 + 1;
   // a patch of gazania (Poly Haven, CC0: the yellow and orange daisy of SoCal front beds and banks), n clumps round x, z
   const GZ = NATURE.lib.species.get('gazania'); let nGz = 0;
@@ -3928,7 +3947,7 @@ async function plantNature() {
   const plantA = async t => { // trees, boulders and yard plants
     t.a = true; const col = []; // [x, z, species, instance] of the trees, for collision
     for (const i of t.trees) {
-      await breathe(); if (!F.keep(i)) continue;
+      await breathe(); if (!F.keep(i) || inGrove(D.trees[i * 4], D.trees[i * 4 + 1]) || onWorks(D.trees[i * 4], D.trees[i * 4 + 1])) continue;
       const got = plantOne(D, i, F.radius[i], ctx, V, treeRandom(i)); if (!got) continue;
       counts[got[0]] = (counts[got[0]] || 0) + 1; if (got[2]) col.push(D.trees[i * 4], D.trees[i * 4 + 1], got[0], got[1]);
     }
@@ -3957,6 +3976,15 @@ async function plantNature() {
         if (s && rg() < 0.28) gazania(rg, x, z, 3 + Math.floor(rg() * 4), 1.3); // a bed of gazania round some of the foundation shrubs
         if (!s) col.push(x, z, sp, idx);
       } }
+    if (t.set) { const rs = mulberry(seedOf(t, 11)); for (const g of t.set) { // what was planted on purpose: road banks (src/nature/banks.js), entries' beds (src/world/entries.js)
+      const u = [rs(), rs(), rs()]; if (keepOut(g.x, g.z, g.bed ? -0.2 : 0.3) || yardBlocked(g.x, g.z) || PHS.phsSkip(g.x, g.z)) continue; if (g.sp === 'gazania') { gazania(rs, g.x, g.z, 2 + Math.floor(u[0] * 3), 0.7); continue; }
+      const sp = NATURE.lib.species.has(g.sp) ? g.sp : resolveSpecies(NATURE.lib, g.sp), L = sp && NATURE.lib.species.get(sp); if (!L) continue; const vi = Math.floor(u[0] * L.variants.length), GV = L.variants[vi], sc = g.s / Math.max(0.2, g.by === 'w' ? GV.width : GV.height);
+      if (V.add(sp, g.x, groundAt(g.x, g.z) - 0.05, g.z, u[1] * TAU, sc, vi, g.t || [1, 1, 1])) counts.set = (counts.set || 0) + 1; } }
+    if (t.groves) for (const g of t.groves) { // the old groves' rows (src/world/groves.js)
+      const sp = resolveSpecies(NATURE.lib, g.sp), L = sp && NATURE.lib.species.get(sp); if (!L || keepOut(g.x, g.z, 1.3)) continue;
+      const rr = treeRandom(Math.floor(g.x * 13) * 7919 + Math.floor(g.z * 13)), vi = g.v >= 0 && g.v < L.variants.length ? g.v : Math.floor(rr() * L.variants.length), GV = L.variants[vi], sc = g.h / Math.max(0.5, GV.height), t0 = TINT[g.sp] || TINT[sp] || [1, 1, 1], idx = V.n(sp);
+      if (V.add(sp, g.x, rootY(groundAt, g.x, g.z, sp, sc, GV) - 0.05, g.z, rr() * TAU, sc, vi, g.t.map((v, k) => v * t0[k]))) { col.push(g.x, g.z, sp, idx); counts.grove = (counts.grove || 0) + 1; }
+    }
     for (let k = 0; k < col.length; k += 4) { const ti = treeC.length / 2; treeC.push(col[k], col[k + 1]); gridAdd(col[k], col[k + 1], col[k], col[k + 1], 't', ti); addProp({ kind: 'tree', x: col[k], z: col[k + 1], ti, veg: [col[k + 2], col[k + 3]], alive: true }); }
   };
   // ---- brush, bushes, pebbles, stones and dead branches over the cover map (the photo's brush and bare dirt)
@@ -3971,8 +3999,8 @@ async function plantNature() {
       const cx = hx0 + (gi + 0.5) * HG, cz = hz0 + (gj + 0.5) * HG, dd = Math.hypot(Math.max(0, P.minx - cx, cx - P.maxx), Math.max(0, P.minz - cz, cz - P.maxz)), lv = dd < 16 ? 2 : dd < 32 ? 1 : 0;
       if (lv > HM[gj * hnx + gi]) HM[gj * hnx + gi] = lv; } }
   const houseAt = (x, z) => { const gi = Math.floor((x - hx0) / HG), gj = Math.floor((z - hz0) / HG); return gi < 0 || gj < 0 || gi >= hnx || gj >= hnz ? 0 : HM[gj * hnx + gi]; };
-  const keepOut = (x, z, r) => offLimits(x, z, r + 0.4) || inParkingLot(x, z) || inPoolAt(x, z, r) || solidAt(x, z) || onPaving(x, z) || (PADS && PADS.at(x, z) !== null) || (!!ROADS && ROADS.inFillet(x, z)) || ROAD_FIT.inside(x, z); // a crown r across mustn't reach a road or a walk
-  const WILD = NATURE.wild = wildPlanner({ veg: V, groundAt, slopeAt, biome: biomeAt, valley: ctx.valley, house: houseAt, keepOut, density: Math.pow(Q, 0.6), breathe }); /* (fewer on smaller presets, not as few as the grass) */
+  const keepWild = (x, z, r) => inGrove(x, z) || onWorks(x, z) || keepOut(x, z, r), keepOut = (x, z, r) => offLimits(x, z, r + 0.4) || inParkingLot(x, z) || inPoolAt(x, z, r) || solidAt(x, z) || onPaving(x, z) || (PADS && PADS.at(x, z) !== null) || (!!ROADS && ROADS.inFillet(x, z)) || ROAD_FIT.inside(x, z); // a crown r across mustn't reach a road or a walk
+  const WILD = NATURE.wild = wildPlanner({ veg: V, groundAt, slopeAt, biome: biomeAt, valley: ctx.valley, house: houseAt, keepOut: keepWild, density: Math.pow(Q, 0.6), breathe }); /* (fewer on smaller presets, not as few as the grass) */
   NATURE.keepOut = keepOut; /* (for tools/worldcheck) */
   const plantB = async t => {
     t.b = true; const C = NATURE.cover, b = [t.i * TS, t.j * TS, (t.i + 1) * TS, (t.j + 1) * TS];
@@ -4560,7 +4588,7 @@ async function buildWorld() {
   { const g = new Map(); for (const p of D.pools || []) { const k = Math.floor(p[0] / 64) * 4096 + Math.floor(p[1] / 64); let a = g.get(k); if (!a) g.set(k, a = []); a.push(p); } POOL_GRID = g; }
   BCLS = await BCLASS_P; if (BCLS && BCLS.cls && BCLS.cls.length !== D.buildings.length) { console.warn('[bclass] for another poway-data.js: not used'); BCLS = null; }
   const KEEP = lotKeep(), LOTS = []; // every house first, then the lots round them
-  let tB = performance.now(), bi = -1; for (const b of D.buildings) { bi++; if (PHS.phsSkipFlat(b[2])) continue; { const f = addBuilding(b, true, BCX, bi, KEEP); if (f) LOTS.push(f); } ++count; if (performance.now() - tB > 40) { progress(`Raising buildings… ${count.toLocaleString()}`); await tick(); tB = performance.now(); } } // PHS; drawn chunk by chunk near you (lazyOf)
+  let tB = performance.now(), bi = -1; for (const b of D.buildings) { bi++; if (PHS.phsSkipFlat(b[2]) || onWorks((b[2][0] + b[2][4]) / 2, (b[2][1] + b[2][5]) / 2)) continue; /* (the plant's tanks are its own: waterworks.js) */ { const f = addBuilding(b, true, BCX, bi, KEEP); if (f) LOTS.push(f); } ++count; if (performance.now() - tB > 40) { progress(`Raising buildings… ${count.toLocaleString()}`); await tick(); tB = performance.now(); } } // PHS; drawn chunk by chunk near you (lazyOf)
   for (const f of LOTS) { f(); if (performance.now() - tB > 40) { progress('Laying out the yards…'); await tick(); tB = performance.now(); } }
   progress('Filling in ' + D.houses.length.toLocaleString() + ' houses from the photo…'); await tick();
   count = 0;
@@ -4573,6 +4601,8 @@ async function buildWorld() {
   { const PL = (D.pools || []).filter(p => !PHS.phsSkip(p[0], p[1])); for (const p of PL) addPool(p); setPoolHoles(THREE, [...PL, ...PHS.holes()]); } // PHS has its own ground and pool; the ground is cut out where each pool is
   progress('Posting street signs…'); await tick();
   buildSignAtlas(); await buildEdgeWalls(); buildSigns(); buildMailboxes(); buildKitMeshes();
+  try { WORKS = buildWaterworks({ THREE, scene, groundAt: heightAt, addPoly, onRoad: (x, z, m) => !!ROADS && ROADS.onRoad(x, z, m), merge: BGU.mergeGeometries }); } catch (e) { console.warn('waterworks:', e); }
+  try { const q = { x: 0, z: 0 }; ENTRIES = createEntries({ THREE, scene, merge: BGU.mergeGeometries, roads: D.roads, zones: REBUILT, groundAt: heightAt, addPoly, onRoad: (x, z, m) => offLimits(x, z, m), blocked: (x, z, r) => { q.x = x; q.z = z; return ROAD_FIT.inside(x, z) || !!collideCircle(q, r, false); }, plant: (sp, x, z, s) => SETPLANTS.push({ x, z, sp, s, by: 'h', bed: true }) }); console.info('[entries]', ENTRIES.list.length, 'of', ENTRIES.mouths.length, 'street mouths'); } catch (e) { console.warn('entries:', e); }
   // ---- parking lots: stalls painted in every mapped lot (src/world/parking.js)
   progress('Striping parking lots…'); await tick();
   { const _bp = { x: 0, z: 0 }; PARK = createParking({
@@ -10450,6 +10480,8 @@ function tick(rdt) {
   if (PLAZA) PLAZA.update(focusPos(), nightAmount);
   if (INTERIORS) INTERIORS.update(player.pos.x, player.pos.z, !player.inCar);
   if (CLUB) CLUB.update(dt, focusPos(), nightAmount);
+  if (WORKS) { const f = focusPos(); WORKS.update(f.x, f.z); }
+  if (ENTRIES) { const f = focusPos(); ENTRIES.update(f.x, f.z, nightAmount); }
   if (PARK && !WORLD.following) PARK.update(dt, focusPos());
   PROF.mark('plaza+park'); sigT -= rdt; if (sigT <= 0) { sigT = 0.1; updateSignals(); }
   smoke.update(dt); fire.update(dt); updateChimneys(dt); chimSmoke.update(dt); NUKE_FX.update(rdt, skyU.horizon.value);

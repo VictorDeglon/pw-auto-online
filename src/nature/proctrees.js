@@ -339,7 +339,7 @@ function palm(B, r, o) {
 
 // ---------------------------------------------------------------- the species
 // ---------------------------------------------------------------- street and yard trees, limb by limb
-// The broadleaf trees Poway is planted with (olive, coast live oak, scrub oak, citrus, a young street tree, jacaranda,
+// The broadleaf trees Poway is planted with (olive, coast live oak, scrub oak, citrus, avocado, a young street tree, jacaranda,
 // California pepper, blue gum, western sycamore) are grown limb by limb down to the twigs: a trunk (or several),
 // scaffold limbs, branches, branchlets and twigs, each reaching for the skin of a lobed crown envelope (so no two
 // crowns are the same shape) and stopping there. The twigs carry sprays: small cards, each one sprig with real-size
@@ -350,7 +350,7 @@ const TAU = Math.PI * 2;
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const mix3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 const clamp01 = x => Math.max(0, Math.min(1, x)), sstep = (a, b, x) => { const t = clamp01((x - a) / (b - a)); return t * t * (3 - 2 * t); };
-export const GROWN = new Set(['olive', 'oak', 'scruboak', 'citrus', 'slender', 'jacaranda', 'pepper', 'eucalyptus', 'sycamore', 'chapbig', 'chap', 'bottlebrush']); // grown here, not loaded as scans
+export const GROWN = new Set(['olive', 'oak', 'scruboak', 'citrus', 'avocado', 'slender', 'jacaranda', 'pepper', 'eucalyptus', 'sycamore', 'chapbig', 'chap', 'bottlebrush']); // grown here, not loaded as scans
 
 // the crown's envelope: an ellipsoid (its upper and lower halves of their own height) with a few lobes
 function envelope(r, E) {
@@ -591,6 +591,15 @@ const CROWNS = {
         { segs: 1, sides: 3, wig: 0.3, grav: 0.12, taper: 0.5, minLen: 0.12, spray: true, spray0: 0.1 }],
       env: { c: [0, 2.4, 0], rx: 2.0, ru: 1.8, rl: 1.6, lump: 0.25 },
       spray: { len: 0.5, ang: 0.8, droop: 0.08, face: 0.5, cover: 1.5 }, bend: 0.5 }) },
+  avocado: { n: 3, sheet: 'leafset022', bark: 'grey', trans: 0.18, sway: 0.01, // the hills' old crop: a leaning trunk forking low, long dark leaves hanging in whorls at the twigs' ends; the third is dying back, its limbs bare
+    atlas: { len: 0.6, leaf: 0.16, n: 9, ang: 0.95, sides: 2, narrow: 0.8, tone: { b: 0.62, s: 0.9, h: -4 }, dry: 0.09 },
+    make: (r, i) => ({ stems: { n: [1, 2, 1][i], lean: [0.12, 0.24, 0.16][i] },
+      lv: [{ len: [1.3, 1.0, 1.4][i], r0: 0.2, segs: 3, sides: 9, wig: 0.35, taper: 0.75, kids: 4, s0: 0.55, s1: 1, spread: 0.7, outK: 0.4, upK: 0.25, rr: 0.7, flare: 1.3 },
+        { len: 3.2, segs: 4, sides: 6, wig: 0.42, up: 0.1, grav: 0.08, out: 0.04, taper: 0.45, kids: 6, s0: 0.25, s1: 1, spread: 0.8, outK: 0.25, upK: 0.1, ratio: 0.5, rr: 0.58 },
+        { segs: 3, sides: 4, wig: 0.38, up: 0.04, grav: 0.14, taper: 0.45, kids: 5, s0: 0.25, s1: 1, spread: 0.85, outK: 0.2, ratio: 0.5, rr: 0.6, spray: true, spray0: 0.6 },
+        { segs: 2, sides: 3, wig: 0.3, grav: 0.2, taper: 0.5, minLen: 0.16, spray: true, spray0: 0.3 }],
+      env: { c: [0, [3.5, 3.1, 3.7][i], 0], rx: [2.5, 2.9, 2.3][i] * (0.92 + r() * 0.16), ru: [2.9, 2.2, 2.6][i], rl: [2.5, 2.2, 1.9][i], lump: [0.35, 0.4, 0.5][i] },
+      spray: { len: 0.6, ang: 0.85, droop: [0.3, 0.3, 0.45][i], face: 0.5, cover: [1.25, 1.15, 0.24][i] }, bend: 0.4 }) },
   slender: { n: 2, sheet: 'leafset001', bark: 'grey', trans: 0.25, sway: 0.014, // a young street tree: one leader, short side branches
     atlas: { len: 0.55, leaf: 0.085, n: 13, ang: 0.7, sides: 2, tone: { b: 0.92, s: 0.7, h: -8 }, dry: 0.05 },
     make: (r, i) => ({ stems: { n: 1, lean: 0.04 },

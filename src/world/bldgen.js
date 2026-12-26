@@ -11,7 +11,8 @@
 // street, rooftop units, dishes, turbine vents). Everything comes from a hash of where the building stands, so every
 // player sees the same town.
 //   shapeOf(flat) -> { A, P, n, L, W, ang, aspect, fill, convex, ortho, reflex }
-//   contextIndex(flats, areas, pois).at(x, z, S, flat) -> { near, meanA, parking, school, park, poi }
+//   contextIndex(flats, areas, pois).at(x, z, S, flat) -> { near, meanA (within 60 m), cover (the share of the ground built on within
+//        100 m), homes, big (house-sized and bigger ones there), parking, school, park, poi }
 //   planBuilding(S, o) -> plan (o and the plan: see planBuilding)
 //   rnd(x, z, salt) -> a seeded random stream for the building at (x, z)
 //   wallFrames, awnings, bands, cornice, chimney, raisedFront: detail geometry for index.html's genBuilding
@@ -130,7 +131,7 @@ export function contextIndex(flats, areas = [], pois = []) {
   return {
     lot: (x, z) => !!(areaAt(x, z) & 4), // in a mapped parking lot
     at(x, z, S, flat) {
-      let n = 0, sa = 0; cells(bg, x, z, 60, b => { const d = Math.hypot(b[0] - x, b[1] - z); if (d > 0.5 && d < 60) { n++; sa += b[2]; } });
+      let n = 0, sa = 0, ca = S.A, homes = 0, big = 0; cells(bg, x, z, 100, b => { const d = Math.hypot(b[0] - x, b[1] - z); if (d < 0.5 || d > 100) return; if (d < 60) { n++; sa += b[2]; } ca += b[2]; if (b[2] > 520) big++; else if (b[2] > 110) homes++; });
       // areas: under the middle, and just outside each side of its bounding rectangle
       const ux = Math.cos(S.ang), uz = Math.sin(S.ang), a = S.L / 2 + 9, b = S.W / 2 + 9;
       const under = areaAt(x, z); let by = 0;
@@ -138,7 +139,7 @@ export function contextIndex(flats, areas = [], pois = []) {
       let poi = null, poiName = '', pd = 1e9; // the nearest, but a big store the footprint is named for (its anchor) over the shops round it
       const better = (d, name) => { const a = ANCHOR.test(name), c = ANCHOR.test(poiName); return a === c ? d < pd : a ? d <= 0 || d < pd : pd > 0 && d < pd; };
       cells(pg, x, z, Math.max(S.L, 20), p => { const d = pipF(p[1], p[2], flat) ? 0 : Math.hypot(p[1] - x, p[2] - z) - S.L / 2; if (d < 8 && better(d, p[3])) { pd = d; poi = p[0]; poiName = p[3]; } });
-      return { near: n, meanA: n ? sa / n : 0, parking: !!(by & 4) || !!(under & 4), school: !!(under & 8), park: !!(under & 2), poi, poiName };
+      return { near: n, meanA: n ? sa / n : 0, cover: ca / 31416, homes, big, parking: !!(by & 4) || !!(under & 4), school: !!(under & 8), park: !!(under & 2), poi, poiName };
     },
   };
 }
@@ -247,7 +248,7 @@ const COMMERCE = new Set(['shop', 'restaurant', 'fast_food', 'cafe', 'bank', 'fu
 //        necessarily commercial), zone, region (id), x, z, ctx (contextIndex),
 //        street ({ t: road type 0 motorway .. 4 residential, d: metres from the middle }), roofCol (roof:colour, or -1) }
 export function planBuilding(S, o) {
-  const r = rnd(o.x, o.z, 17), h = o.h, A = S.A, zone = o.zone || 'suburb', C = o.ctx || {}, st = o.street;
+  const r = rnd(o.x, o.z, 17 + (o.salt || 0) * 211), h = o.h, A = S.A, /* (salt: another throw of the same dice, distinct) */ zone = o.zone || 'suburb', C = o.ctx || {}, st = o.street;
   const AR = ARCH_REGION[o.region] || {}, AZ = ARCH_ZONE[zone] || ARCH_ZONE.suburb;
   const wings = S.fill > 0.9 && S.reflex === 0 ? 1 : S.fill > 0.62 ? 2 : 3; // a rough count of the rectangles it is made of
   const arterial = !!(st && st.t >= 1 && st.t <= 2 && st.d < S.L / 2 + 30), sparse = C.near !== undefined && C.near <= 3; let poi = C.poi;
@@ -257,6 +258,10 @@ export function planBuilding(S, o) {
   let kind = o.kind;
   // the core's kind 1 is any mapped building that isn't a store: on a quiet residential street with nothing round it
   // that says business (no shop or office at the door, no parking lot, no main road) it is a home
+  // a custom home is big too: low, cornered, on open ground among other homes, no parking lot by it. (Measured on the 6,000
+  // buildings the map labels: flats are 7.6 m and up and mostly plain boxes, a shop stands by its lot)
+  const cornered = S.reflex >= 3 || S.fill < 0.8, custom = !poi && !C.parking && !C.school && (h < 7.7 || (h < 9 && S.reflex >= 8 && C.cover < 0.12)) && A < 1300 && S.aspect < 3.2 && C.cover < 0.24 && (C.big || 0) < 6 && (cornered ? (C.homes || 0) >= 1 || C.cover < 0.12 : C.cover < 0.14 && (C.homes || 0) >= 2);
+  if (custom && !o.retail && kind === 1) kind = 0;
   if (o.unsure && kind === 1 && !poi && !C.parking && !arterial && (!st || st.t >= 4) && A < 1500) kind = 0;
   if (kind === 0 && (COMMERCE.has(poi) || (C.parking && A > 300 && h < 8.5 && (arterial || A > 900)) || (arterial && C.parking && A > 160) || (A > 520 && C.meanA > 900))) kind = 1; // (the last: a big one among big ones, a business park)
   if (kind !== 2 && (CIVIC.has(poi) || poi === 'school' || poi === 'hospital' || (C.school && A > 150))) kind = 2;
@@ -265,8 +270,9 @@ export function planBuilding(S, o) {
     // low ones: a shed, a garage (or a block of them), and most of all single-storey houses whose height was guessed low
     if (h <= 3.6) type = A < 22 || (A < 40 && S.aspect < 1.6) ? TYPE.shed : A < 110 || S.aspect >= 3.6 ? TYPE.garage : TYPE.house;
     else if (A < 30) type = TYPE.shed;
-    else if (h >= 8.5 || A > 520) type = A > 260 && S.aspect > 2.8 && h < 12 ? TYPE.row : TYPE.apartment;
+    else if ((h >= 8.5 || A > 520) && !custom) type = A > 260 && S.aspect > 2.8 && h < 12 ? TYPE.row : TYPE.apartment;
     else if (A > 230 && S.aspect > 3.2 && S.fill > 0.75) type = TYPE.row;
+    else if (A < 62 && (C.homes || 0) >= 1) type = TYPE.garage; // too small to live in, with a house by it: its garage or workshop
     else type = TYPE.house;
     if (C.park && type !== TYPE.shed && A < 400) type = TYPE.civic; // the rec building, the restrooms
   } else if (kind === 1) {
@@ -453,6 +459,29 @@ export function planBuilding(S, o) {
     awning, mansard, raised, cornice, bands, chimney, units, kit,
     seed: r(), r1: r(), r2: r(), r3: r(),
   };
+}
+// How alike two houses look from the street, 0 (nothing in common) .. 1 (twins), by what you'd notice: the style, the
+// roof's form and material, what the walls are clad in and their colour, the entry, the trim round the windows, stone on
+// the front, shutters, the doors' and frames' look, storeys, and the size of the front.
+//   likeness(P, Q, colour distance of their walls 0..1)
+const CLAD = { stucco: 0, plaster: 0, siding: 1, planks: 1, cedar: 1, panel: 1, block: 2, brick: 2, stone: 3, concrete: 4 }, cladOf = s => CLAD[String(s || '').split('_')[0]] ?? 5;
+const entryOf = P => P.trim ? (P.trim.porch ? 2 : P.trim.alcove ? 1 : 0) : 0;
+export function likeness(P, Q, dc = 0) {
+  const a = P.trim || {}, b = Q.trim || {}, R = P.roof, S = Q.roof; let s = 0;
+  s += P.look === Q.look ? 1.2 : 0; s += R.form === S.form ? 1.2 : 0; s += R.mat === S.mat ? 0.8 : 0; s += Math.abs(R.pitch - S.pitch) < 0.04 ? 0.3 : 0;
+  s += cladOf(P.skin) === cladOf(Q.skin) ? (P.skin === Q.skin ? 1.1 : 0.7) : 0; s += Math.max(0, 1 - dc * 6) * 1.6; s += entryOf(P) === entryOf(Q) ? (entryOf(P) ? 0.9 : 0.6) : 0;
+  s += a.win === b.win ? (a.win && a.winC === b.winC ? 0.9 : 0.4) : 0; s += !P.wains === !Q.wains ? (P.wains && P.wains.skin === Q.wains.skin ? 0.8 : 0.3) : 0; s += !a.shutters === !b.shutters ? (a.shutters ? 0.6 : 0.2) : 0;
+  s += lookOf(P.look, P.seed) === lookOf(Q.look, Q.seed) ? 0.6 : 0; s += P.floors === Q.floors && !P.split === !Q.split ? 0.5 : 0; s += Math.abs(P.area - Q.area) < P.area * 0.12 ? 0.3 : 0; s += (P.chimneys || 0) === (Q.chimneys || 0) ? 0.2 : 0;
+  return s / 10.7;
+}
+// The plan for a house among its neighbours: its own first throw unless that comes out too like one of them, then the most
+// distinct of a few more. near: [{ d (metres), P, c (wall colour, sRGB 0..1) }], those already standing; plan(salt), wall(P)
+export const ALIKE = 0.5;
+export function distinct(near, plan, wall) {
+  const worst = (P, c) => { let m = 0; for (const n of near) { const dc = Math.hypot(c[0] - n.c[0], c[1] - n.c[1], c[2] - n.c[2]) / 1.732; m = Math.max(m, likeness(P, n.P, dc) * (n.d < 30 ? 1 : 1 - (n.d - 30) * 0.02)); } return m; };
+  let best = plan(0), bc = wall(best), bw = near.length ? worst(best, bc) : 0;
+  for (let k = 1; k < 6 && bw > ALIKE; k++) { const P = plan(k); if (P.type !== best.type) continue; const c = wall(P), w = worst(P, c); if (w < bw) { best = P; bc = c; bw = w; } }
+  return { P: best, c: bc, w: bw };
 }
 // stucco by the local look (index.html picks one by the plan's r1)
 export const WALLS = { // (creams and tans still lead, as they do here; what a repaint brings comes after them)

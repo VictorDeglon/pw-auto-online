@@ -54,6 +54,12 @@ Real Poway, at real scale, in sun-baked colour. Nothing toy-like, nothing plasti
 - **World palette:** stucco creams and tans, terracotta and concrete tile, grey sidewalks, mid-grey sun-bleached
   asphalt, golden wild oats, olive chaparral, tan decomposed granite, warm granite boulders. Wild ground is never
   blue-grey (`src/nature/ground.js` warms it). Jacarandas are in leaf, not purple, except in late spring.
+- **Groves:** the old avocado and citrus blocks between the houses stand in rows, traced from the aerial photo
+  (`src/world/groves.js`): dark, low, leaves hanging to the ground; an unwatered one has gaps and grey, half-bare trees.
+  No wild scrub grows inside a block.
+- **Road banks:** where a main road was cut in or built up, the slope is planted (`src/nature/banks.js`): ice plant and
+  gazania in long drifts by the houses, sagebrush, buckwheat and a yucca on the sunny faces, taller green shrubs on the
+  shaded ones. A planting runs on for thirty metres or so before it changes. Flat verges are left to weeds.
 - **Trees, leaf by leaf:** the broadleaf trees (olive, coast live oak, scrub oak, lemon and orange, young street trees,
   jacaranda, California pepper, blue gum, western sycamore) are grown limb by limb (`crown` in
   `src/nature/proctrees.js`): trunk, limbs, branches and twigs out to the skin of a lobed crown, and on the twigs sprays
@@ -213,7 +219,9 @@ horizon line, not in leather, wood, badges or emoji.
     and nothing else, and no two streets are the same age or quite the same grey. Some sidewalk slabs
     have cracked right across; curbs are chipped along the top, rubbed black by tyres and damp at the foot; roofs have dark runs down the slope and no two tiles from one firing
   - about a quarter of the houses are badly kept, a quarter look new, the rest are in between. Indoors: half as much
-- No two neighbours match. The houses either side and behind don't share a wall colour, and the materials are mixed:
+- No two neighbours match. Before a house is drawn it is compared with every one within 48 m (style, roof form, material
+  and colour, wall and finish, storeys, garage, wear); if it comes out more than half like one of them it is thrown
+  again and the least alike of six is kept. The houses either side and behind don't share a wall colour, and the materials are mixed:
   creams and tans lead, as they do here, then sage, clay, ochre, slate, terracotta, charcoal and white; stucco of six
   kinds, lap and board-and-batten siding, slump block, brick of seven kinds, dry stone, cedar and weathered planks.
 - Surfaces are scanned PBR (assets/pbr, CC0) with wear: grime at the foot of walls, streaks under sills, patched
@@ -262,7 +270,8 @@ horizon line, not in leather, wood, badges or emoji.
   coastal places; steep shingle cottages and modern boxes in the beach towns; small stucco bungalows in the working
   neighbourhoods. Out of town, big lots lean Spanish and ranch. The big 1980s estate houses on Poway's acre lots (big
   tract and ranch footprints, more where it's sparse): cross gables in flat concrete tile, light stucco, white trim,
-  often a two-storey wing, chimneys, a covered patio out back.
+  often a two-storey wing, chimneys, a covered patio out back. A big footprint with many corners standing in open
+  ground is a custom home, not flats or a shop, however large; a small box beside homes is their garage or shed.
 - **Houses:** hip roofs mostly, low ranch gables, cross gables over L and T plans; clay barrel tile low-pitched with
   short eaves, concrete tile and shingle with deeper ones; a few flat-roofed modern houses with a thin roof slab over
   deep eaves (more of them in La Jolla, the beach towns and downtown). Where the aerial photo shows the roof, its
@@ -571,6 +580,18 @@ horizon line, not in leather, wood, badges or emoji.
 - Dusk is violet overhead and orange at the horizon (`C.duskTop`, `C.duskHor` in index.html), with pink-lit clouds.
 - Palms are never ruler-straight: fan palms lean and curve back up, at mixed heights, some trimmed to a boot of leaf
   bases, some in their skirts of dead fronds (`src/nature/proctrees.js`).
+
+## Entries (`src/world/entries.js`)
+- Where a neighbourhood's street leaves a main road its name stands on one corner, clear of the walk: a stucco wall
+  between two piers, stepped ledgestone, a dressed granite boulder, or a plank under a ranch beam, turn about so no two
+  in a row match. Stucco has hairline cracks and splashed soil at its foot, granite has lichen. A bed at its foot. Names
+  are made up. After dark the lettering is dimly lit, as from a lamp in the bed.
+- One stall sells avocados on the flattest verge of a zone's main road: a plank counter, a faded awning, crates, a cash box.
+
+## The water works (`src/world/waterworks.js`)
+- Above the school: welded steel tanks on ring walls, chalked cream paint with rust run down from the seams, a caged
+  ladder and a rail at the hatch; open concrete basins with water a little under the walls; a reservoir under a tan
+  floating cover with troughs where rain gathers; chain link round it, open at its roads.
 
 ## Power lines (`src/world/power.js`)
 
