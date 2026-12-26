@@ -437,6 +437,14 @@ horizon line, not in leather, wood, badges or emoji.
 ## Streets, edges and nature
 
 - Streets end the way Poway's do: cul-de-sacs among houses, barricades with END markers elsewhere (`src/world/roadends.js`).
+  A cul-de-sac's circle is as big as the houses round it leave room for, with its walk and a bit of yard, never through a
+  house or another street; where even a small one won't fit there's a barricade.
+- **What leads to a front door is laid out before the lots are:** every house's front walk, porch, steps and drive are kept
+  clear, and each lot is fitted round its neighbours' (`lotKeep`, `src/world/pads.js`), so no yard or retaining wall ever
+  stands across a door, a drive, a house or a street.
+- **A drive meets its garage square:** the last stretch before the door is graded to the sill (`apron`), with a low concrete
+  edge where the ground beside it is lower. A front door above the ground has a stoop with steps you walk up; one below it
+  has a path cut down to it.
 - House fronts have depth: stoops, beds with mow curbs, sills, trim, lanterns, mailboxes, curb cuts, side gates.
 - Hillside lots are graded, never a house on stilts down the slope: the house and its side and back yards sit on a
   level terrace at the height where the driveway meets the garage (the front yard keeps its grade); a steep back yard

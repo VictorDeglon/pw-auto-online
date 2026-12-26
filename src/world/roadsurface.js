@@ -245,7 +245,7 @@ export class RoadSurface {
     const M = this.mouths.get(ri); if (!M) return 0; const round = this.len[ri] < 1, sw = this.sw[ri]; let v = 0, L = M;
     if (!round) { let B = M.bins; if (!B) { B = M.bins = new Map(); for (const m of M) for (let k = Math.floor((m.s - m.hw - FLARE) / 8), e = Math.floor((m.s + m.hw + FLARE) / 8); k <= e; k++) { const l = B.get(k); if (l) l.push(m); else B.set(k, [m]); } } L = B.get(Math.floor(q.s / 8)); if (!L) return 0; }
     for (const m of L) {
-      let ds; if (round) { const dx = q.x - q.cx, dz = q.z - q.cz; if (dx * m.ux + dz * m.uz < 0) continue; ds = Math.abs(dx * m.uz - dz * m.ux) - m.hw; } else { ds = Math.abs(q.s - m.s) - m.hw; if (m.side && ((q.x - q.cx) * -q.tz + (q.z - q.cz) * q.tx) * m.side < 0) continue; }
+      let ds; if (round && m.ux !== undefined) { /* a circle's drive; a lane's mouth on a stub of street under a metre long has no direction */ const dx = q.x - q.cx, dz = q.z - q.cz; if (dx * m.ux + dz * m.uz < 0) continue; ds = Math.abs(dx * m.uz - dz * m.ux) - m.hw; } else { ds = Math.abs(q.s - m.s) - m.hw; if (m.side && ((q.x - q.cx) * -q.tz + (q.z - q.cz) * q.tx) * m.side < 0) continue; }
       if (ds >= FLARE) continue; const k = m.cut ? 1 - out / sw : out > sw ? 1 - (out - sw) / 2 : 1; if (k > 0) v = Math.max(v, (m.cut ? CURB_H - 0.012 : CURB_H) * Math.min(1, k) * (1 - Math.max(0, ds) / FLARE));
     }
     return v;

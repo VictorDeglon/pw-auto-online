@@ -67,7 +67,7 @@ function api(id) {
       const p = ctx.player; if (p.inCar) dropCar();
       p.pos.set(o[0] + at[0], arenaGround(o[0] + at[0], o[1] + at[1]), o[1] + at[1]); p.rotY = at[2] || 0; ctx.cam.yaw = p.rotY + Math.PI; p.air = 0; p.vy = 0; p.fling = null;
     },
-    hold: secs => { ST.holdT = secs; }, // keep the car still (a countdown, the seeker's eyes shut)
+    hold: secs => { ST.holdTo = performance.now() + secs * 1000; }, // keep the car still (a countdown, the seeker's eyes shut): by the clock, as the lights are, so a slow computer isn't held past the green
     leave: () => leave(),
   };
 }
@@ -217,7 +217,7 @@ function update(rdt) {
   // inside
   const W = worlds[ST.g], A = W.A, f = ctx.focusPos(), lx = f.x - A.o[0], lz = f.z - A.o[1];
   if (police.wanted) resetPolice();
-  if (ST.holdT > 0) { ST.holdT -= rdt; const v = ctx.player.inCar; if (v) { v.vel.set(0, 0); v.speed = 0; } }
+  if (ST.holdTo > performance.now()) { const v = ctx.player.inCar; if (v) { v.vel.set(0, 0); v.speed = 0; } }
   W.update(rdt, t); if (t - cloakT > 2) { cloakT = t; cloak(); }
   const pv = ctx.player.inCar; // a wrecked car (a hard crash, a rocket) is replaced after 3 s: nobody is stuck in a world
   if (pv && pv.dead) { if ((ST.wreckT = (ST.wreckT || 0) + rdt) > 3) { ST.wreckT = 0; respawn(); } } else ST.wreckT = 0;

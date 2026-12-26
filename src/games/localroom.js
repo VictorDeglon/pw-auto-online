@@ -46,7 +46,7 @@ function runtime() {
     localcacheGet(k) { const e = cache.get(k); return e && e.until > Date.now() ? e.v : null; },
     localcachePut(k, v, ttl) { cache.set(k, { v, until: Date.now() + (ttl || 3600) * 1000 }); },
     localcacheDelete(k) { cache.delete(k); },
-    accountGetId: uid => ({ user: { id: uid, username: 'Player' } }),
+    accountGetId: uid => ({ user: { id: uid, username: 'Player' }, email: 'player@players.pw-auto-online.invalid' }), // the module lets in only players with an account (hasLogin); on your own computer you're one
     binaryToString: b => typeof b === 'string' ? b : new TextDecoder().decode(b),
     matchCreate: () => 'local', matchGet: () => null,
   };
