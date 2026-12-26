@@ -211,6 +211,8 @@ horizon line, not in leather, wood, badges or emoji.
     white line beside a turn lane; arrows in turn lanes; bike lanes with their rider, broken where cars cross them to turn; edge lines
     on country roads and freeways. A residential street has no paint at all, unless the map says so
   - a divided road has its median, with round ends and the turn lanes cut into it; a street that narrows eases over 24 m
+  - a median under 1.9 m is concrete; a wider one in town is planted (`src/nature/medians.js`): tan gravel or bark, never lawn, with low
+    drought-hardy plants in drifts and a row of trees from 2.6 m; nothing tall within 14 m of its ends, no tree within 24
   - signs (`src/world/roadsigns.js`) stand on the right of the traffic they're for: stops with ALL WAY where they are, yields, speed
     limits where they change, the turns a junction bans, KEEP RIGHT at a median's end, route markers, green signs at the ramps
   - crosswalks only where the map has one: two white lines, or bars; yellow by a school

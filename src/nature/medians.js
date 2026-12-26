@@ -1,0 +1,33 @@
+// What grows in the raised medians of the town's divided roads: decomposed granite or bark between the curbs, drifts of low
+// planting that need little water, taller shrubs in the middle, and a row of trees where the median is wide enough for them.
+// Nothing tall near a median's end or a turn lane's mouth: drivers have to see across it.
+//   medianGround(m) -> { bark, tint: [r, g, b] }                   the ground of one piece (index.html paveMedian)
+//   medianPlants(medians) -> { low: [{ x, z, sp, s, by, t, med }], trees: [[species, x, z, 0, null, true]] }   low: metres high ('h') or across ('w')
+const hash = (a, b, c) => { let h = Math.imul(a | 0, 73856093) ^ Math.imul(b | 0, 19349663) ^ Math.imul(c + 1, 83492791); h = Math.imul(h ^ h >>> 16, 0x45d9f3b); h = Math.imul(h ^ h >>> 16, 0x45d9f3b); return ((h ^ h >>> 16) >>> 0) / 4294967296; };
+const CELL = 900; // a stretch about this long was planted in one go and looks it
+const LOW = [ // [species, share, sized by, from, spread]
+  [['gazania', 0.42, 'w', 0.4, 0.3], ['sage', 0.28, 'h', 0.45, 0.35], ['bush', 0.3, 'h', 0.4, 0.4]],
+  [['iceplant', 0.5, 'w', 1.2, 0.8], ['shrub', 0.3, 'h', 0.6, 0.4], ['gazania', 0.2, 'w', 0.4, 0.3]],
+  [['shrub', 0.5, 'h', 0.55, 0.45], ['bush', 0.35, 'h', 0.45, 0.4], ['yucca', 0.15, 'h', 0.7, 0.5]],
+  [['sage', 0.45, 'h', 0.5, 0.4], ['yucca', 0.15, 'h', 0.7, 0.6], ['gazania', 0.4, 'w', 0.4, 0.3]] ];
+const TREES = ['jacaranda', 'pepper', 'eucalyptus', 'olive', 'jacaranda', 'oak'];
+const planted = m => m.town && m.t !== 0 && m.usual >= 1.9;
+const mid = (m, k) => [(m.L[k * 2] + m.R[k * 2]) / 2, (m.L[k * 2 + 1] + m.R[k * 2 + 1]) / 2];
+const styleOf = m => { const [x, z] = mid(m, m.gap.length >> 1), a = Math.floor(x / CELL), b = Math.floor(z / CELL); return { bark: hash(a, b, 1) < 0.45, mix: LOW[Math.floor(hash(a, b, 2) * LOW.length)], tree: TREES[Math.floor(hash(a, b, 3) * TREES.length)], v: hash(a, b, 4) }; };
+
+export function medianGround(m) { const s = styleOf(m), k = 0.92 + s.v * 0.12; return { bark: s.bark, tint: s.bark ? [0.56 * k, 0.43 * k, 0.34 * k] : [0.98 * k, 0.92 * k, 0.83 * k] }; }
+
+export function medianPlants(medians, max = 14000) {
+  const low = [], trees = [];
+  for (const m of medians) { if (!planted(m)) continue; const S = styleOf(m), n = m.gap.length, cum = [0]; for (let k = 1; k < n; k++) { const [ax, az] = mid(m, k - 1), [bx, bz] = mid(m, k); cum.push(cum[k - 1] + Math.hypot(bx - ax, bz - az)); }
+    const len = cum[n - 1]; if (len < 5) continue; const at = s => { let k = 1; while (k < n - 1 && cum[k] < s) k++; const f = Math.max(0, Math.min(1, (s - cum[k - 1]) / (cum[k] - cum[k - 1] || 1))), q = (c, i) => c[(k - 1) * 2 + i] * (1 - f) + c[k * 2 + i] * f; return { lx: q(m.L, 0), lz: q(m.L, 1), rx: q(m.R, 0), rz: q(m.R, 1), w: m.gap[k - 1] * (1 - f) + m.gap[k] * f }; };
+    const end = s => Math.min(m.a ? s : 1e9, m.b ? len - s : 1e9); // metres to where the median stops
+    for (let s = 1.2; s < len; s += 2.1) { const q = at(s); if (q.w < 1.5 || end(s) < 3) continue; const rows = q.w < 2.7 ? 1 : q.w < 4.6 ? 2 : 3;
+      for (let j = 0; j < rows; j++) { const X = Math.round(q.lx * 4), Z = Math.round(q.lz * 4), r = c => hash(X, Z, c * 5 + j); if (r(1) > 0.66) continue; // a third of the spots left bare: the ground shows
+        let u = r(2), e = S.mix[0]; for (const c of S.mix) { if ((u -= c[1]) < 0) { e = c; break; } } if (end(s) < 14 && e[2] === 'h' && e[3] + e[4] > 0.8) e = S.mix.find(c => c[2] === 'w') || ['gazania', 1, 'w', 0.4, 0.3];
+        const room = 0.62 / q.w, f = rows === 1 ? 0.5 + (r(3) - 0.5) * Math.max(0, 1 - 2 * room) * 0.7 : room + (1 - 2 * room) * (j + 0.2 + r(3) * 0.6) / rows, o = (r(4) - 0.5) * 1.2, dx = (q.lz - q.rz) / q.w, dz = (q.rx - q.lx) / q.w, v = 0.88 + r(6) * 0.18;
+        low.push({ x: q.lx + (q.rx - q.lx) * f + dx * o, z: q.lz + (q.rz - q.lz) * f + dz * o, sp: e[0], by: e[2], s: e[3] + r(5) * e[4], t: [v, v, v * 0.95], med: true }); } }
+    for (let s = 8 + S.v * 6, k = 0; s < len; k++) { const q = at(s), [x, z] = [(q.lx + q.rx) / 2, (q.lz + q.rz) / 2]; if (q.w >= 2.6 && end(s) > 24) trees.push([S.tree, x, z, 0, null, true]); s += 14 + hash(Math.round(x), Math.round(z), 9) * 6; } }
+  if (low.length > max) { const k = low.length / max; return { low: low.filter((_, i) => Math.floor(i / k) !== Math.floor((i - 1) / k)), trees, cut: low.length - max }; }
+  return { low, trees };
+}
