@@ -632,6 +632,7 @@ import { createStreams } from './src/world/streams.js';
 import { buildBridges } from './src/world/bridges.js';
 import * as PHS from './src/campus/index.js'; // PHS: Poway High School (plans, buildings, rooms, grounds)
 import { createSetKit } from './src/world/setkit.js';
+import { createGarages, GAR } from './src/garage.js';
 import { createGunShops, SHOP as GSITE } from './src/gunshop.js';
 import { loadGround, groundPatch, groundStandIn, setGround, GROUND_RELIEF, setBiomes, BIO_U } from './src/nature/ground.js';
 import { createTreeFilter } from './src/world/treeFilter.js';
@@ -1053,7 +1054,7 @@ let ROADS = null; // src/world/roadsurface.js: the built surface (crowned asphal
 // ground height the game stands on: the built road surface on asphalt and sidewalks; elsewhere, once the terrain mesh
 // exists, the mesh itself (so feet, wheels, grass and houses sit on the ground you see, not on a smooth function the
 // 12.8 m triangles only approximate); before that, the road bed / terrain the mesh is built from
-let MESH_READY = false;
+let MESH_READY = false, GARS = null; // GARS: the garages (src/garage.js), whose floors are ground too
 const ROAD_TOP = 0.06; // asphalt sits cleanly above the road bed mesh to prevent ground poke-through
 // who is asking heightAt: a car's or a person's height (else, for a car just placed, the way it faces), so on a bridge
 // they stand on its deck and under it on the road below. NaN and no way: the ground (everything placed in the world)
@@ -1062,7 +1063,8 @@ function deckHere(x, z) { // src/world/roadsurface.js deckAt: the deck's height 
   if (HINT_Y !== HINT_Y && !HINT_FX && !HINT_FZ) return null;
   const q = ROADS.deckAt(x, z, terrainAt, undefined, HINT_Y, HINT_FX, HINT_FZ); return q ? q.h + ROAD_TOP : null; // (decks over decks: the one they're up at)
 }
-function heightAt(x, z) { // ... and on the Poway High campus, its own ground (src/campus/index.js: the terrain is cut out there)
+function heightAt(x, z) { // ... and on the Poway High campus, its own ground (src/campus/index.js: the terrain is cut out there); a garage's floor and its ramp
+  if (GARS) { const f = GARS.floorAt(x, z); if (f !== null) return f; }
   const p = PHS.groundAt(x, z); return p !== null ? p : heightAt0(x, z);
 }
 function heightAt0(x, z) {
@@ -4131,7 +4133,7 @@ async function plantNature() {
     const gravelCard = await groundCard(THREE, gltfLoader, renderer).catch(() => null); // gravel, stones and twigs for the bare ground (phplants.js)
     const cards = await loadCards(THREE, undefined, { tall: tallCard, lawn: lawnCard, gravel: gravelCard }).catch(e => { console.warn('[nature] scanned grass cards', e); return null; });
     const before = new Set(scene.children);
-    const standAt = (x, z) => PHS.groundAt(x, z) ?? groundAt(x, z); NATURE.gc = new GroundCover(THREE, scene, NATURE.cover, standAt, NATURE.U, { quality: GRASS_Q, cards, mowAt: (x, z) => { if (onPaving(x, z)) return -0.3; const h = houseAt(x, z); return h >= 2 ? 0.26 : h ? 0.55 : COAST_SHORT[biomeAt(x, z)] || 1; } }); // (short toward the sea)
+    const standAt = (x, z) => PHS.groundAt(x, z) ?? groundAt(x, z); NATURE.gc = new GroundCover(THREE, scene, NATURE.cover, standAt, NATURE.U, { quality: GRASS_Q, cards, mowAt: (x, z) => { if (onPaving(x, z) || (GARS && GARS.floorAt(x, z) !== null)) return -0.3; const h = houseAt(x, z); return h >= 2 ? 0.26 : h ? 0.55 : COAST_SHORT[biomeAt(x, z)] || 1; } }); // (short toward the sea)
     const gcNew = sceneSince(before); for (const m of gcNew) m.visible = false; await showCompiled(gcNew.map(m => (m.visible = true, m)));
     const C = NATURE.cover; setGroundLand(TX.ground, C.landTex, [C.x0, C.z0, C.sx, C.sz]); // lawns and dry gardens in the ground itself
     // the same for the outer world, tile by tile as their photos come in (src/nature/landcover.js): grass and brush everywhere, not only here
@@ -8462,53 +8464,17 @@ function setupGarage() {
 // a garage bay facing the road: store, repair and tune your cars at any of them
 const GARAGES = [];
 let GARAGE_AT = null; // the one whose menu is open
-// A modern auto shop, its open front to the road (local +z runs in from the doorway at z = 0): polished floor, a
-// turntable with an LED ring for the car, glowing ceiling panels, a tool wall, a tyre rack and a two-post lift. No
-// lamps: lights in the scene cost every pixel, and a garage appearing as a tile loads would rebuild every shader.
-// The roof casts no shadow, so the sun lights the floor the way it would through skylights.
-const AUTOSHOP = (() => {
-  const T = (w, h, f, rep) => { const t = canvasTex(w, h, f); if (rep) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep[0], rep[1]); } return t; };
-  const ribs = T(128, 128, c => { c.fillStyle = '#2b2f35'; c.fillRect(0, 0, 128, 128); for (let x = 0; x < 128; x += 16) { c.fillStyle = '#353a42'; c.fillRect(x, 0, 6, 128); c.fillStyle = '#23272c'; c.fillRect(x + 6, 0, 2, 128); } }, [6, 2]);
-  const floor = T(256, 256, c => { c.fillStyle = '#a3a6a9'; c.fillRect(0, 0, 256, 256); for (let i = 0; i < 900; i++) { c.fillStyle = `rgba(${Math.random() < 0.5 ? '255,255,255' : '40,40,40'},${Math.random() * 0.05})`; c.fillRect(Math.random() * 256, Math.random() * 256, 3, 3); } c.strokeStyle = 'rgba(40,42,46,.35)'; c.lineWidth = 2; c.strokeRect(0, 0, 256, 256); }, [4, 4]);
-  const peg = T(256, 128, c => { c.fillStyle = '#d9dcdf'; c.fillRect(0, 0, 256, 128); c.fillStyle = '#9ea3a8'; for (let y = 6; y < 128; y += 12) for (let x = 6; x < 256; x += 12) c.fillRect(x, y, 3, 3); c.fillStyle = '#c4161c'; for (let i = 0; i < 9; i++) c.fillRect(20 + i * 25, 30 + (i % 3) * 22, 6, 34); c.fillStyle = '#4b5258'; for (let i = 0; i < 6; i++) c.fillRect(30 + i * 36, 92, 22, 8); });
-  return {
-    wall: new THREE.MeshStandardMaterial({ map: ribs, color: 0xffffff, roughness: 0.5, metalness: 0.6 }), inner: new THREE.MeshStandardMaterial({ color: 0xe9ebee, roughness: 0.8 }),
-    floor: new THREE.MeshStandardMaterial({ map: floor, color: 0xffffff, roughness: 0.32, metalness: 0.15, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -16 }), /* over the campus's ground layers */
-    dark: new THREE.MeshStandardMaterial({ color: 0x1b1d21, roughness: 0.4, metalness: 0.7 }),
-    steel: new THREE.MeshStandardMaterial({ color: 0x8a9098, roughness: 0.3, metalness: 0.9 }), turntable: new THREE.MeshStandardMaterial({ color: 0x17191d, roughness: 0.25, metalness: 0.7, polygonOffset: true, polygonOffsetFactor: -12, polygonOffsetUnits: -24 }), tyre: new THREE.MeshStandardMaterial({ color: 0x141414, roughness: 0.9 }), peg: new THREE.MeshStandardMaterial({ map: peg, roughness: 0.7 }),
-    panel: new THREE.MeshBasicMaterial({ color: new THREE.Color(0xf4f6ff).multiplyScalar(2.2), toneMapped: false }), amber: new THREE.MeshBasicMaterial({ color: new THREE.Color(0xf0b23a).multiplyScalar(2.5), toneMapped: false }),
-  };
-})();
-const SHOP_W = 7.25, SHOP_D = 15, SHOP_H = 6, SHOP_BAY = 7.2; // half width, depth, height; the bay's distance in from the door
+// Each is a building of its own kind with a working shop inside (src/garage.js), its door to the road: you drive in over a ramp
+// onto a level floor. What kind stands where, and what its board says; seed: its paint, and what lies about in it.
+const SHOP_W = GAR.W, SHOP_D = GAR.D; // half width, depth
+const GARAGE_LOOKS = { 'Your garage': ['steel', 'Poway Motor Garage'], 'Doc\'s Garage': ['block'], 'Salas barn': ['barn', 'Salas Barn'], 'Lake Poway boat lot': ['boat', 'Boat Lot'], 'Downtown Auto Body': ['brick'], 'Kearny Mesa Motors': ['steel'], 'Pacific Beach Garage': ['block'],
+  'Escondido Body Shop': ['block'], 'Oceanside Motor Works': ['brick'], 'El Cajon Garage': ['steel'], 'Chula Vista Auto': ['block'], 'Ramona Garage': ['barn'] };
 function garageAt(cx, cz, rot, title, name) {
-  const y = heightAt(cx, cz), g = new THREE.Group(); g.position.set(cx, y, cz); g.rotation.y = rot;
-  const box = (w, h, d, x, yy, z, m, shadow = true) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, yy, z); o.castShadow = shadow; o.receiveShadow = true; g.add(o); return o; };
-  { // the floor follows the ground (cars drive on the ground itself), 4 cm above it
-    const fg = new THREE.PlaneGeometry(SHOP_W * 2, SHOP_D, 12, 12).rotateX(-Math.PI / 2), pa = fg.attributes.position;
-    for (let k = 0; k < pa.count; k++) { const lx = pa.getX(k), lz = pa.getZ(k) + SHOP_D / 2, wx = cx + Math.cos(rot) * lx + Math.sin(rot) * lz, wz = cz - Math.sin(rot) * lx + Math.cos(rot) * lz; pa.setXYZ(k, lx, heightAt(wx, wz) - y + 0.04, lz); }
-    fg.computeVertexNormals(); const fl = new THREE.Mesh(fg, AUTOSHOP.floor); fl.receiveShadow = true; g.add(fl);
-  }
-  for (const s of [-1, 1]) { box(0.3, SHOP_H + 1.2, SHOP_D, s * SHOP_W, SHOP_H / 2 - 0.6, SHOP_D / 2, AUTOSHOP.wall); box(0.05, SHOP_H - 0.3, SHOP_D - 0.4, s * (SHOP_W - 0.18), SHOP_H / 2, SHOP_D / 2, AUTOSHOP.inner, false); }
-  box(SHOP_W * 2 + 0.3, SHOP_H + 1.2, 0.3, 0, SHOP_H / 2 - 0.6, SHOP_D, AUTOSHOP.wall);
-  box(SHOP_W * 2 + 0.6, 0.3, SHOP_D + 0.4, 0, SHOP_H + 0.15, SHOP_D / 2, AUTOSHOP.wall, false); // the roof: no shadow (skylit)
-  box(SHOP_W * 2 + 0.3, 1.3, 0.35, 0, SHOP_H - 0.65, 0, AUTOSHOP.dark); // the header over the doorway
-  const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, SHOP_W * 2 - 0.4, 20).rotateZ(Math.PI / 2), AUTOSHOP.dark); drum.position.set(0, SHOP_H - 1.6, 0.45); g.add(drum); // the rolled-up door
-  box(SHOP_W * 2 - 0.3, 0.06, 0.06, 0, SHOP_H - 1.32, -0.2, AUTOSHOP.amber, false); // an amber LED strip under the header
-  for (let i = 0; i < 3; i++) for (const s of [-1, 1]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 0.9).rotateX(Math.PI / 2), AUTOSHOP.panel); p.position.set(s * 3.2, SHOP_H - 0.02, 3 + i * 4.5); g.add(p); } // ceiling light panels
-  const bayY = heightAt(cx + Math.sin(rot) * SHOP_BAY, cz + Math.cos(rot) * SHOP_BAY) - y, tt = new THREE.Mesh(new THREE.CylinderGeometry(3.3, 3.3, 0.07, 48), AUTOSHOP.turntable); tt.position.set(0, bayY + 0.06, SHOP_BAY); tt.receiveShadow = true; g.add(tt);
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(3.32, 0.035, 8, 64).rotateX(Math.PI / 2), AUTOSHOP.amber); ring.position.set(0, bayY + 0.095, SHOP_BAY); g.add(ring);
-  const pegs = new THREE.Mesh(new THREE.PlaneGeometry(8, 2.6), AUTOSHOP.peg); pegs.position.set(0, 2.3, SHOP_D - 0.2); pegs.rotation.y = Math.PI; g.add(pegs); box(7, 0.9, 0.8, 0, 0.45, SHOP_D - 0.7, AUTOSHOP.dark); // tool wall and bench
-  for (let k = 0; k < 4; k++) for (let r = 0; r < 2; r++) { const t = new THREE.Mesh(new THREE.TorusGeometry(0.33, 0.13, 10, 22), AUTOSHOP.tyre); t.position.set(-SHOP_W + 0.55, 0.6 + r * 0.9, SHOP_D - 2.5 - k * 0.35); t.rotation.y = Math.PI / 2; t.castShadow = true; g.add(t); } // tyre rack
-  for (const z of [3.5, 7.5]) box(0.2, 3.6, 0.2, SHOP_W - 1.1, 1.8, z, AUTOSHOP.steel); box(0.18, 0.15, 4.2, SHOP_W - 1.1, 3.5, 5.5, AUTOSHOP.steel); // a two-post lift
-  const sign = new THREE.Mesh(new THREE.PlaneGeometry(7.2, 1.05), new THREE.MeshBasicMaterial({ map: canvasTex(1024, 150, c => { c.fillStyle = '#121418'; c.fillRect(0, 0, 1024, 150); c.fillStyle = '#f0b23a'; c.font = `400 ${name.length > 20 ? 60 : 78}px "Anton", "Barlow Condensed", sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(name.toUpperCase(), 512, 70); c.fillStyle = '#9aa0a8'; c.font = '600 26px "Barlow Condensed", sans-serif'; c.fillText('PERFORMANCE · PAINT · BODY · LIGHTS', 512, 128); }), toneMapped: false, color: new THREE.Color(1.6, 1.6, 1.6) }));
-  sign.position.set(0, SHOP_H - 0.65, -0.19); sign.rotation.y = Math.PI; g.add(sign);
-  scene.add(g);
-  // walls block you; the open front faces the road
-  const wpt = (lx, lz) => [cx + Math.cos(rot) * lx + Math.sin(rot) * lz, cz - Math.sin(rot) * lx + Math.cos(rot) * lz];
-  for (const [x0, z0, x1, z1] of [[-SHOP_W - 0.15, 0, -SHOP_W + 0.15, SHOP_D], [SHOP_W - 0.15, 0, SHOP_W + 0.15, SHOP_D], [-SHOP_W, SHOP_D - 0.15, SHOP_W, SHOP_D + 0.15]]) { const a = wpt(x0, z0), b = wpt(x1, z0), c = wpt(x1, z1), d = wpt(x0, z1); addPoly([...a, ...b, ...c, ...d], y, y + SHOP_H); }
-  clearPlants([...wpt(-SHOP_W - 2, -4), ...wpt(SHOP_W + 2, -4), ...wpt(SHOP_W + 2, SHOP_D + 2), ...wpt(-SHOP_W - 2, SHOP_D + 2)]); // the shop and its apron
-  const bay = wpt(0, SHOP_BAY), G = { x: bay[0], z: bay[1], rot: rot + Math.PI, door: wpt(0, -3), name, group: g, room: 6.2 };
-  addInteract({ x: bay[0], z: bay[1], r: 7.5, label: () => player.inCar ? `${name}: save / repair / tune` : `${name}: your cars`, onUse: () => openGarage(G) });
+  if (!GARS && SETKIT) GARS = createGarages({ THREE, scene, K: SETKIT, ROOMS, heightAt, addPoly, clear: clearPlants, lamps: () => LFIELD,
+    cars: (x, z, r) => { const o = []; for (const v of vehicles) if (!v.dead && Math.abs(v.pos.x - x) < r && Math.abs(v.pos.z - z) < r) o.push({ x: v.pos.x, z: v.pos.z, rot: v.rotY, L: v.spec.L, W: v.spec.W }); return o; } });
+  const [style, sign] = GARAGE_LOOKS[name] || ['steel'], S = GARS && GARS.build(cx, cz, rot, { name, sign, style, seed: GARS.list.length + 1 });
+  const bx = cx + Math.sin(rot) * GAR.BAY, bz = cz + Math.cos(rot) * GAR.BAY, G = { x: bx, z: bz, rot: rot + Math.PI, door: [cx - Math.sin(rot) * 3, cz - Math.cos(rot) * 3], name, group: S && S.group, room: 5.7, S };
+  addInteract({ x: bx, z: bz, r: 7.5, label: () => player.inCar ? `${name}: save / repair / tune` : `${name}: your cars`, onUse: () => openGarage(G) });
   return G;
 }
 // where a shop fits near (x0, z0): set back off a road, the whole footprint clear of buildings and roads, and flat
@@ -10037,6 +10003,7 @@ function updateCamera(dt) {
   let d = dist;
   const isInside = ARCH_WORLD && ARCH_WORLD.isInside();
   const curInterior = isInside ? ARCH_WORLD.currentInterior() : null, shopRoom = !isInside && INTERIORS ? INTERIORS.roomAt(player.pos.x, player.pos.z) : null, schoolRoom = !isInside && !shopRoom && !inCar ? PHS.roomAt(player.pos.x, player.pos.z, player.pos.y) : null, gunRoom = !isInside && !shopRoom && !inCar && GSHOPS ? GSHOPS.roomAt(player.pos.x, player.pos.z, player.pos.y) : null;
+  const garRoom = !isInside && !shopRoom && !schoolRoom && !gunRoom && GARS ? GARS.roomAt(player.pos.x, player.pos.z, player.pos.y) : null;
   if (schoolRoom || gunRoom) { const hitT = rayBuildings(tx, ty, tz, dx * dist, dy * dist, dz * dist, 1); d = Math.min(dist, gunRoom ? 3.4 : 5.5); if (hitT < 1) d = Math.min(d, Math.max(0.5, dist * hitT - 0.25)); }
   else if (!isInside && !shopRoom) {
     const hitT = rayBuildings(tx, ty, tz, dx * dist, dy * dist, dz * dist, 1); if (hitT < 1) d = Math.max(1.2, dist * hitT - 0.4);
@@ -10045,7 +10012,7 @@ function updateCamera(dt) {
     d = Math.min(dist, 2.2);
   }
   camPos.set(tx + dx * d, ty + dy * d, tz + dz * d);
-  if (shopRoom) INTERIORS.clampCam(shopRoom, camPos); else if (schoolRoom) PHS.clampCam(schoolRoom, camPos); else if (gunRoom) GSHOPS.clampCam(gunRoom, camPos);
+  if (shopRoom) INTERIORS.clampCam(shopRoom, camPos); else if (schoolRoom) PHS.clampCam(schoolRoom, camPos); else if (gunRoom) GSHOPS.clampCam(gunRoom, camPos); else if (garRoom && GARS.roomAt(camPos.x, camPos.z)) GARS.clampCam(garRoom, camPos);
   else if (isInside && curInterior) {
     camPos.x = clamp(camPos.x, curInterior.minX + 0.35, curInterior.maxX - 0.35);
     camPos.z = clamp(camPos.z, curInterior.minZ + 0.35, curInterior.maxZ - 0.35);
@@ -10572,7 +10539,7 @@ function tick(rdt) {
   updateInteract(); PROF.mark('planes+gangs');
   if (BUILDER) BUILDER.update(dt);
   if (ARCH_WORLD) { ARCH_WORLD.update(dt); if ((archCullT -= rdt) <= 0) { archCullT = 0.25; const f = focusPos(); cullFar(ARCH_WORLD.group, f.x, f.z, GFX.view + 150); cullFar(ARCH_WORLD.plazas && ARCH_WORLD.plazas.group, f.x, f.z, GFX.view + 150); } }
-  PROF.mark('arch'); PHS.updatePHS(dt, focusPos(), peds, nightAmount); if (GSHOPS) GSHOPS.update(dt, focusPos()); PROF.mark('phs'); // PHS
+  PROF.mark('arch'); PHS.updatePHS(dt, focusPos(), peds, nightAmount); if (GSHOPS) GSHOPS.update(dt, focusPos()); if (GARS) GARS.update(dt, focusPos()); PROF.mark('phs'); // PHS
   if (PLAZA) PLAZA.update(focusPos(), nightAmount);
   if (INTERIORS) INTERIORS.update(player.pos.x, player.pos.z, !player.inCar);
   if (CLUB) CLUB.update(dt, focusPos(), nightAmount);
@@ -10587,7 +10554,7 @@ function tick(rdt) {
   const f = focusPos(); visT -= rdt; if (visT <= 0) { visT = 0.5; updateChunkVisibility(f.x, f.z); } if (BKIT) BKIT.update(camera.position.x, camera.position.z, rdt); if (BIZ) BIZ.update(camera.position.x, camera.position.z, rdt); PROF.mark('chunkVis');
   if (bigTimer > 0) { bigTimer -= rdt; if (bigTimer <= 0) $('big').hidden = true; }
   updateSand(rdt); if (POWER) POWER.update(camera, renderer, nightAmount); if (HARBOR) HARBOR.update(camera, nightAmount); if (TOWNSIDE) TOWNSIDE.update(rdt, camera.position, nightAmount); if (TRAILERS) TRAILERS.update(camera); PROF.mark('power+harbor');
-  { const t = performance.now() / 1000; if (LAMPS) LAMPS.day(nightAmount, t, Math.min(1, 0.12 + weather.fog * 0.8 + weather.haze * 0.35 + weather.rain * 0.4)); if (LAMPS) LAMPS.around(camera.position.x, camera.position.z, lampsNear, GFX.id === 'low' ? 22 : 42); if (LFIELD) { LFIELD.around(camera.position.x, camera.position.z); LFIELD.day(nightAmount); } ROOMS.tick(t); NIGHTL.update(camera, nightAmount, lampsNear, rdt, t, 0.25 + 0.75 * Math.max(0, Math.cos((clock.month - 8) / 6 * Math.PI))); } if (FLAGS) FLAGS.update(rdt, camera.position); if (AIRT) AIRT.update(dt, nightAmount, focusPos()); // street lamps' light, aircraft
+  { const t = performance.now() / 1000; if (LAMPS) LAMPS.day(nightAmount, t, Math.min(1, 0.12 + weather.fog * 0.8 + weather.haze * 0.35 + weather.rain * 0.4)); if (LAMPS) LAMPS.around(camera.position.x, camera.position.z, lampsNear, GFX.id === 'low' ? 22 : 42); if (LFIELD) { LFIELD.around(camera.position.x, camera.position.z); LFIELD.day(nightAmount); } ROOMS.tick(t); NIGHTL.update(camera, nightAmount, lampsNear, rdt, t, 0.25 + 0.75 * Math.max(0, Math.cos((clock.month - 8) / 6 * Math.PI)), GARS && (S => S && GARS.lampsIn(S))(GARS.roomAt(camera.position.x, camera.position.z, camera.position.y))); } if (FLAGS) FLAGS.update(rdt, camera.position); if (AIRT) AIRT.update(dt, nightAmount, focusPos()); // street lamps' light, aircraft
   repT += dt; if (repT > 30) { repT = 0; if (police.wanted === 0 && save.rep < 0) save.rep += 1; }
   saveT -= rdt; if (saveT <= 0) { saveT = 10; persist(); }
   if (online) netTick(rdt);
