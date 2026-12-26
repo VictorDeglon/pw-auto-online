@@ -731,7 +731,7 @@ import * as MAPKIT from './src/ui/mapkit.js';
 import { setGroundTint, setGroundLand, setPoolHoles, setPadCuts, TRACK_U, SHORE_U } from './src/nature/ground.js';
 import { dedupePools } from './src/world/pools.js';
 import { pressTextures, PRESS } from './src/texpress.js';
-import { createPads, clipRect } from './src/world/pads.js';
+import { createPads, clipRect, fenceKind, levelWall } from './src/world/pads.js';
 import { brandLogo, brandKeyOf } from './src/world/plazas/brands.js';
 import { createTracks } from './src/world/tracks.js';
 import { updateBeacons } from './src/online/beacons.js';
@@ -2433,7 +2433,11 @@ function addBuilding(b, lazy, CX, bi) { // CX: what's round it (contextIndex ove
         for (const [sp, x, z, sc] of lot.plants) GARDEN.push([sp, x, z, sc]);
         Y.bins = Y.bins.filter(([x, z]) => !lot.flights.some(f => Math.hypot(x - f.x, z - f.z) < 1.6 + f.n * f.tread)); // the bins out of the side gate's steps
       }
-      for (const [x0, z0, x1, z1] of Y.fences) { const L = Math.hypot(x1 - x0, z1 - z0) || 1, nx = -(z1 - z0) / L * 0.12, nz = (x1 - x0) / L * 0.12; addPoly([x0 + nx, z0 + nz, x1 + nx, z1 + nz, x1 - nx, z1 - nz, x0 - nx, z0 - nz], mn - 0.3, mn + 1.8); polys[polys.length - 1].brk = { kind: 'block', str: 12, key: fenceKey(x0, z0) }; }
+      if (Y.fences.length) { // a level lot: fenced like a graded one, in what suits the house (src/world/pads.js fenceKind)
+        Y.fk = fenceKind((P && P.look) || 'tract', (zoneHere(cx, cz) || {}).kind === 'rural', mulberry(Math.floor(B.seed * 1e6) + 41)); const low = Y.fk === 'rail', soft = low || Y.fk === 'wood' || Y.fk === 'vinyl';
+        for (const [x0, z0, x1, z1, gate] of Y.fences) { const L = Math.hypot(x1 - x0, z1 - z0) || 1, tx = (x1 - x0) / L, tz = (z1 - z0) / L, nx = -tz * 0.12, nz = tx * 0.12;
+          for (const [s0, s1] of gate && L >= 1.4 ? [[0, 0.1], [1.1, L]] : [[0, L]]) { const ax = x0 + tx * s0, az = z0 + tz * s0, ex = x0 + tx * s1, ez = z0 + tz * s1; addPoly([ax + nx, az + nz, ex + nx, ez + nz, ex - nx, ez - nz, ax - nx, az - nz], mn - 0.3, mn + (low ? 1.3 : 1.8)); // (its gate stands open)
+            polys[polys.length - 1].brk = soft ? { kind: 'wood', str: 2.5, key: fenceKey(x0, z0), col: Y.fk === 'vinyl' ? 0xf1efe9 : 0x8a6a4a } : { kind: 'block', str: 12, key: fenceKey(x0, z0) }; } } }
       const yAt = (x, z) => B.pad ? B.ground : natAt(x, z);
       if (Y.ac) addPoly([Y.ac[0] - 0.45, Y.ac[1] - 0.45, Y.ac[0] + 0.45, Y.ac[1] - 0.45, Y.ac[0] + 0.45, Y.ac[1] + 0.45, Y.ac[0] - 0.45, Y.ac[1] + 0.45], yAt(Y.ac[0], Y.ac[1]) - 0.3, yAt(Y.ac[0], Y.ac[1]) + 0.9);
       for (const [x, z] of Y.bins) addPoly([x - 0.3, z - 0.35, x + 0.3, z - 0.35, x + 0.3, z + 0.35, x - 0.3, z + 0.35], yAt(x, z) - 0.3, yAt(x, z) + 1.05); // the bins out by the curb
@@ -2936,7 +2940,8 @@ function awningMaterial() {
   return new THREE.MeshStandardMaterial({ map: t, vertexColors: true, roughness: 0.85, side: THREE.DoubleSide });
 }
 // a house's yard (src/world/yards.js): concrete drive and walks draped on the ground, block walls, the AC, the bins
-const BLOCK_C = ['#d9cdb6', '#cfc3ab', '#e3dbc9', '#c8b79a', '#bdb4a6'].map(c => hex(c));
+const BLOCK_C = ['#d9cdb6', '#cfc3ab', '#e3dbc9', '#c8b79a', '#bdb4a6', '#c9b08c', '#d8bfa2', '#b9a78c', '#e6e0d2', '#a99c8b'].map(c => hex(c));
+const FENCE_WOOD = [0x8a6a4a, 0x6b5a48, 0x8a6a4a, 0x8f887b, 0x7c766b, 0x8a5a3e, 0xa07c55, 0x5e4a38, 0xb8aa92]; // new cedar, stained dark, redwood, silver grey with age, whitewashed
 // Every house's drive meets its street: its end is cut to the back of the walk along both edges, and the curb and walk come
 // down to the gutter there (src/world/roadsurface.js addDrive); with no curb it runs on over the shoulder to the asphalt.
 // Run once, when every house is up and before any street is paved
@@ -2992,22 +2997,8 @@ function drawYard(ch, B) {
     const bc = hex(white ? 0xe9e6de : 0x1a1a1a), mx = x - ex * 0.05, mz = z - ez * 0.05; // the box, with its arched top in three steps
     obox(ch.wall[3], mx, mz, ex, ez, 0.25, 0.095, y + 1.02, y + 1.18, bc); obox(ch.wall[3], mx, mz, ex, ez, 0.25, 0.075, y + 1.18, y + 1.225, bc); obox(ch.wall[3], mx, mz, ex, ez, 0.25, 0.045, y + 1.225, y + 1.25, bc);
   }
-  const bc = BLOCK_C[Math.floor(B.seed * 997) % BLOCK_C.length], H = 1.75, T = 0.1;
-  for (let [x0, z0, x1, z1, gate] of Y.fences) { // a stuccoed block wall with a cap; the side gate (wood) next to the house
-    let L = Math.hypot(x1 - x0, z1 - z0); if (L < 0.5 || BROKEN.has(fenceKey(x0, z0))) continue; const nx = -(z1 - z0) / L, nz = (x1 - x0) / L; // (knocked down: gone)
-    if (gate && L > 1.3) {
-      const tx = (x1 - x0) / L, tz = (z1 - z0) / L, gx = x0 + tx * 0.72, gz = z0 + tz * 0.72, gy = drapeAt(gx, gz), wd = hex(Math.floor(B.seed * 31) % 3 ? 0x8a6a4a : 0x6b5a48);
-      obox(ch.wood, gx, gz, tx, tz, 0.5, 0.025, gy + 0.05, gy + 1.62, wd); // boards
-      for (const h of [0.35, 1.3]) obox(ch.wood, gx + nx * 0.035, gz + nz * 0.035, tx, tz, 0.47, 0.012, gy + h, gy + h + 0.1, wd.clone().multiplyScalar(0.8)); // rails
-      obox(ch.wall[3], gx + tx * 0.42 + nx * 0.06, gz + tz * 0.42 + nz * 0.06, tx, tz, 0.03, 0.02, gy + 0.85, gy + 0.95, hex(0x1d1b19)); // latch
-      x0 += tx * 1.25; z0 += tz * 1.25; L -= 1.25;
-    }
-    const g0 = Math.min(drapeAt(x0, z0), drapeAt(x1, z1)) - 0.25, y1 = Math.max(drapeAt(x0, z0), drapeAt(x1, z1)) + H; FAC = [L, y1 - g0, STYLE.shed, B.seed];
-    for (const sg of [1, -1]) { const ax = x0 + nx * T * sg, az = z0 + nz * T * sg, bx = x1 + nx * T * sg, bz = z1 + nz * T * sg;
-      tri(ch.wall[0], [ax, g0, az], [bx, g0, bz], [bx, y1, bz], bc, bc, bc, [0, 0], [L, 0], [L, y1 - g0], nx * sg, 0, nz * sg); tri(ch.wall[0], [ax, g0, az], [bx, y1, bz], [ax, y1, az], bc, bc, bc, [0, 0], [L, y1 - g0], [0, y1 - g0], nx * sg, 0, nz * sg); }
-    const cap = bc.clone().multiplyScalar(0.92), a1 = [x0 + nx * (T + 0.03), y1 + 0.06, z0 + nz * (T + 0.03)], b1 = [x1 + nx * (T + 0.03), y1 + 0.06, z1 + nz * (T + 0.03)], a2 = [x0 - nx * (T + 0.03), y1 + 0.06, z0 - nz * (T + 0.03)], b2 = [x1 - nx * (T + 0.03), y1 + 0.06, z1 - nz * (T + 0.03)];
-    tri(ch.wall[0], a1, b1, b2, cap, cap, cap, [0, 50], [L, 50], [L, 50.2], 0, 1, 0); tri(ch.wall[0], a1, b2, a2, cap, cap, cap, [0, 50], [L, 50.2], [0, 50.2], 0, 1, 0);
-  }
+  const bc = BLOCK_C[Math.floor(B.seed * 997) % BLOCK_C.length];
+  for (const f of Y.fences) { if (BROKEN.has(fenceKey(f[0], f[1]))) continue; const w = levelWall(f, Y.fk || 'block', drapeAt); if (w) yardWall(ch, B, w, bc); } // a level lot's (knocked down: gone)
   if (B.pad) { for (const w of B.pad.walls) if (!(w.key && BROKEN.has(w.key))) yardWall(ch, B, w, bc); for (const f of B.pad.flights) yardStairs(ch, f, bc); } // a graded lot (src/world/pads.js)
   if (Y.ac) box3(ch.wall[3], Y.ac[0], drapeAt(Y.ac[0], Y.ac[1]), Y.ac[1], 0.85, 0.82, 0.85, hex(0xc8c6be));
   for (const [x, z, , k] of Y.bins) box3(ch.wall[3], x, drapeAt(x, z), z, 0.58, 1.05, 0.68, hex(BIN_COLORS[k]));
@@ -3019,16 +3010,22 @@ function drawYard(ch, B) {
 // white vinyl panels, a split rail; its gate (wood, iron or vinyl) stands open, between pillars where it has them
 function yardWall(ch, B, w, bc) {
   const P = w.pieces, cap = bc.clone().multiplyScalar(0.92), at = s => [w.ax + w.tx * s, w.az + w.tz * s], g0 = 0.1, g1 = w.gate ? 0.1 + w.gw : -1, kind = w.kind;
-  const stoneL = WALLARR && ch.wall[0].m ? WALLARR.id('stone_ledgestone') : -1, IRON = hex(0x1c1b19), WOOD = hex(Math.floor(B.seed * 31) % 3 ? 0x8a6a4a : 0x6b5a48), VINYL = hex(0xf1efe9), CAST = hex(0xe9e3d5), STONE = hex(0xf4f1ea);
+  const stoneL = WALLARR && ch.wall[0].m ? WALLARR.id('stone_ledgestone') : -1, IRON = hex(0x1c1b19), WOOD = hex(FENCE_WOOD[Math.floor(B.seed * 3121) % FENCE_WOOD.length]), VINYL = hex(Math.floor(B.seed * 1447) % 3 ? 0xf1efe9 : 0xe2d8c3), CAST = hex(0xe9e3d5), STONE = hex(0xf4f1ea);
   const box = (gb, s0, s1, y0, y1, half, col, off = 0) => { if (s1 - s0 < 0.02 || y1 - y0 < 0.01) return; const [x, z] = at((s0 + s1) / 2); obox(gb, x + w.nx * off, z + w.nz * off, w.tx, w.tz, (s1 - s0) / 2, half, y0, y1, col); };
   const stone = fn => { const g = ch.wall[0], L0 = g.L; if (stoneL >= 0) g.L = stoneL; fn(g); g.L = L0; };
+  // the wall's own make, one a house: slumpstone (the usual), split-face block, or stucco over block; boards in cedar or brown planks
+  const mk = (names, k) => { if (stoneL < 0) return -1; const id = WALLARR.id(names[Math.floor(k % 1 * names.length)]); return id === undefined ? -1 : id; };
+  const blockN = Math.floor(B.seed * 613 % 1 * 10), blockL = mk(['block_slump', 'block_slump', 'block_slump', 'block_slump', 'cmu_split_face', 'cmu_split_face', 'cmu_painted', 'stucco_sand', 'stucco_lace', 'stucco'], B.seed * 613), split = blockN === 4 || blockN === 5, boardL = mk(['wood_fence_cedar', 'wood_fence_cedar', 'planks_brown', 'wood_fence_cedar'], B.seed * 877);
+  const as = (L, fn) => { const g = ch.wall[0], L0 = g.L; if (L >= 0) g.L = L; fn(g); g.L = L0; }, bk = split && blockL >= 0 ? hex(0xf2e2c8) : bc; // (split-face keeps its own colour, warmed to the tan of the local block)
+  const stain = WOOD.clone().multiplyScalar(1 / Math.max(WOOD.r, WOOD.g, WOOD.b)).lerp(new THREE.Color(1, 1, 1), 0.45).multiplyScalar(0.72 + (B.seed * 71 % 1) * 0.28); // (the boards keep their own grain and colour under it)
+  const boards = (a, b, y0, y1, half) => { if (boardL >= 0) as(boardL, g => box(g, a, b, y0, y1, half, stain)); else box(ch.wood, a, b, y0, y1, half, WOOD); };
   const span = (s0, s1, fn) => { if (!w.gate || s1 <= g0 || s0 >= g1) return fn(s0, s1); if (s0 < g0) fn(s0, g0); if (s1 > g1) fn(g1, s1); }; // the parts off the gate
   const solid = kind === 'block' || kind === 'pilaster' || kind === 'stone' || kind === 'inner', pieceAt = s => { for (let k = 0; k < P.length; k += 4) if (s <= P[k + 1] + 1e-3) return k; return P.length - 4; };
   for (let k = 0; k < P.length; k += 4) {
     const s0 = P[k], s1 = P[k + 1], lo = P[k + 2], mid = P[k + 3], top = mid + w.top, f0 = mid + 0.21;
     span(s0, s1, (a, b) => { // the block: all the way up for the solid kinds, a capped course under the others
-      const yt = solid ? top : mid + 0.15; if (w.stone) stone(g => box(g, a, b, lo, yt, 0.1, STONE)); else box(ch.wall[0], a, b, lo, yt, 0.1, bc); box(ch.wall[0], a - 0.015, b + 0.015, yt, yt + 0.06, 0.13, w.stone ? CAST : cap); // stone-faced on a stone-pillared lot
-      if (kind === 'wood') { box(ch.wood, a, b, f0, top, 0.015, WOOD); box(ch.wood, a, b, top - 0.1, top, 0.035, WOOD.clone().multiplyScalar(0.85)); }
+      const yt = solid ? top : mid + 0.15; if (w.stone) stone(g => box(g, a, b, lo, yt, 0.1, STONE)); else as(blockL, g => box(g, a, b, lo, yt, 0.1, bk)); box(ch.wall[0], a - 0.015, b + 0.015, yt, yt + 0.06, 0.13, w.stone ? CAST : cap); // stone-faced on a stone-pillared lot
+      if (kind === 'wood') { boards(a, b, f0, top, 0.015); box(ch.wood, a, b, top - 0.1, top, 0.035, WOOD.clone().multiplyScalar(0.85)); }
       else if (kind === 'vinyl') { box(ch.wall[3], a, b, f0, top, 0.02, VINYL); box(ch.wall[3], a, b, top - 0.06, top, 0.035, VINYL); }
       else if (kind === 'rail') for (const hh of [0.45, 0.85, 1.12]) box(ch.wood, a, b, mid + hh, mid + hh + 0.09, 0.03, WOOD.clone().multiplyScalar(0.9));
       else if (kind === 'iron' || kind === 'stoneIron') { const base = kind === 'stoneIron' ? mid + 0.45 : f0;
@@ -3043,7 +3040,7 @@ function yardWall(ch, B, w, bc) {
   if (sp) { const n = Math.max(1, Math.round(w.len / sp)), S = []; for (let i = 0; i <= n; i++) S.push(w.len * i / n); if (w.gate) S.push(g1 + 0.02);
     for (const s of S) { if (w.gate && s > g0 - 0.2 && s < g1 - 0.05) continue; const k = pieceAt(s), lo = P[k + 2], mid = P[k + 3], top = mid + w.top;
       if (kind === 'stone' || kind === 'stoneIron') { stone(g => box(g, s - 0.27, s + 0.27, lo, top + 0.16, 0.27, STONE)); box(ch.wall[0], s - 0.32, s + 0.32, top + 0.16, top + 0.25, 0.32, CAST); }
-      else if (kind === 'pilaster' || kind === 'iron') { box(ch.wall[0], s - 0.21, s + 0.21, lo, top + 0.12, 0.21, bc); box(ch.wall[0], s - 0.25, s + 0.25, top + 0.12, top + 0.2, 0.25, cap); }
+      else if (kind === 'pilaster' || kind === 'iron') { as(blockL, g => box(g, s - 0.21, s + 0.21, lo, top + 0.12, 0.21, bk)); box(ch.wall[0], s - 0.25, s + 0.25, top + 0.12, top + 0.2, 0.25, cap); }
       else if (kind === 'vinyl') { box(ch.wall[3], s - 0.065, s + 0.065, mid, top + 0.05, 0.065, VINYL); box(ch.wall[3], s - 0.08, s + 0.08, top + 0.05, top + 0.1, 0.08, VINYL); }
       else box(ch.wood, s - 0.05, s + 0.05, mid, top + 0.04, 0.05, WOOD.clone().multiplyScalar(0.75)); } }
   if (!w.gate || kind === 'rail') return;

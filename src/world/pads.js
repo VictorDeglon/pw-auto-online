@@ -33,6 +33,17 @@ const CELL = 16, SLOTS = 8, CAP = 3.0, CAP_POOL = 4.5, STEP = 1.5, DROP = 2.4, D
 const WALL_H = 1.75, GUARD_H = 1.1, OPEN_H = 1.25, RISE = 0.18, TREAD = 0.3, STAIR_W = 1.3;
 const OPEN = new Set(['iron', 'stoneIron', 'rail']);
 
+// what a lot is fenced with: its house's look decides, and where it stands (index.html uses it for level lots too)
+export function fenceKind(look, rural, r) {
+  return look === 'estate' ? (r() < 0.6 ? 'stone' : 'pilaster') : look === 'spanish' ? (r() < 0.7 ? 'pilaster' : 'block') : look === 'ranch' ? (rural ? (r() < 0.6 ? 'rail' : 'wood') : r() < 0.55 ? 'wood' : 'block')
+      : look === 'cottage' || look === 'bungalow' ? (r() < 0.6 ? 'wood' : 'vinyl') : look === 'modern' ? 'block' : r() < 0.4 ? 'wood' : r() < 0.2 ? 'vinyl' : r() < 0.5 ? 'pilaster' : 'block'; // (tract yards: cedar boards most of all)
+}
+// a level lot's fence from a to b as a wall of the kind above, in 2.4 m pieces stepped with the ground (hAt)
+export function levelWall([x0, z0, x1, z1, gate], kind, hAt) {
+  const len = Math.hypot(x1 - x0, z1 - z0); if (len < 0.5) return null; const tx = (x1 - x0) / len, tz = (z1 - z0) / len, n = Math.max(1, Math.round(len / 2.4)), pieces = new Float32Array(n * 4), g = gate && len >= 1.4;
+  for (let i = 0; i < n; i++) { const s0 = len * i / n, s1 = len * (i + 1) / n, a = hAt(x0 + tx * s0, z0 + tz * s0), b = hAt(x0 + tx * s1, z0 + tz * s1); pieces.set([s0, s1, Math.min(a, b) - 0.25, Math.max(a, b)], i * 4); }
+  return { ax: x0, az: z0, tx, tz, nx: -tz, nz: tx, len, kind, stone: kind === 'stone', top: OPEN.has(kind) ? OPEN_H : WALL_H, gate: g ? 1 : 0, gw: g ? 1 : 0, gy: hAt(x0 + tx * 0.6, z0 + tz * 0.6), step: 0, pieces };
+}
 export function createPads(rect) {
   const [X0, Z0, X1, Z1] = rect, NX = Math.max(1, Math.ceil((X1 - X0) / CELL)), NZ = Math.max(1, Math.ceil((Z1 - Z0) / CELL));
   const grid = new Uint16Array(NX * NZ * SLOTS), list = [], steps = new Map(); // up to SLOTS terraces a cell, numbered from 1; the stairs by cell
@@ -167,8 +178,7 @@ export function createPads(rect) {
     function finish() {
       const r = H.rnd, look = H.look || 'tract', lot = { y, pads: [], stairs: [], walls: [], flights: [], plants: [] };
       // the fence: privacy along the neighbours, open (iron, a rail) on the side with the view
-      const priv = look === 'estate' ? (r() < 0.6 ? 'stone' : 'pilaster') : look === 'spanish' ? (r() < 0.7 ? 'pilaster' : 'block') : look === 'ranch' ? (H.rural ? (r() < 0.6 ? 'rail' : 'wood') : r() < 0.55 ? 'wood' : 'block')
-        : look === 'cottage' || look === 'bungalow' ? (r() < 0.6 ? 'wood' : 'vinyl') : look === 'modern' ? 'block' : r() < 0.2 ? 'vinyl' : r() < 0.55 ? 'pilaster' : 'block';
+      const priv = fenceKind(look, H.rural, r);
       const open = priv === 'stone' ? 'stoneIron' : priv === 'rail' || priv === 'wood' ? 'rail' : 'iron';
       // some lots round their corners in a curved wall (more of them on estates and Spanish houses)
       const rad = r() < (look === 'estate' || look === 'spanish' ? 0.55 : 0.3) ? 1.8 + r() * 2.2 : 0;

@@ -449,6 +449,9 @@ horizon line, not in leather, wood, badges or emoji.
   neighbour's house.
 - Main roads with houses backing onto them get tan split-face block walls with pilasters; country roads get white
   ranch fences; estates get stone pillars and open iron gates.
+- Every yard is fenced to suit its house, on level lots as on graded ones: cedar boards on posts (new, stained, redwood, silver
+  with age), slumpstone, split-face or stuccoed block with a cap and often pilasters, white or almond vinyl, stone, split rail out
+  in the country. No plain slab walls. The side gate stands open.
 - **Parking lots** (`src/world/parking.js`): paved in asphalt cut along the ground mesh's own triangles and laid on it,
   with 4 m round each lot, so no grass, photo or strip of ground shows through or between lots; the banks beyond are
   planted in ice plant; stalls painted; each double row of stalls ends in a curbed bark island with a tree and a light;
