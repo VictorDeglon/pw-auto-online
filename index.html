@@ -2136,6 +2136,13 @@ function ribbon(gb, p, width, off, lift, col, texW, mid, u0 = 0) { // mid: the t
 // face leaning back, and the walk level behind it. The walk is one strip, two where it isn't flat across (a drive's cut).
 // The concrete's shader (src/world/surfaces.js walkMaterial) goes by the uv's x: 0 and up, metres back from the curb's foot on a walk (4 and
 // up: any other slab); -1 to -1.46 the pan, from its flow line out to its lip; -3 to -2 a curb's face, foot to top
+// Inside a bend tighter than it lies out, an offset line runs back over itself: there its points go to where it crosses itself. V: the rows
+// along the line, V[i].r[j] = [x, y, z], (V[i].nx, V[i].nz) across it towards the street on side sg
+function unfold(V, sg) {
+  const n = V.length; for (let j = 0; j < V[0].r.length; j++) for (let i = 1; i < n; i++) { const P = k => V[k].r[j], a = P(i - 1), b = P(i), v = V[i]; if ((b[0] - a[0]) * -v.nz * sg + (b[2] - a[2]) * v.nx * sg > -1e-3) continue;
+    let hit = null; for (let l = 1; l < 60 && !hit; l++) for (let s = Math.max(0, i - 1 - l); s < i && !hit; s++) { const e = s + l + 1; if (e < i || e + 1 >= n) continue; const A = P(s), B = P(s + 1), C = P(e), D = P(e + 1), d = (B[0] - A[0]) * (D[2] - C[2]) - (B[2] - A[2]) * (D[0] - C[0]); if (Math.abs(d) < 1e-9) continue; const t = ((C[0] - A[0]) * (D[2] - C[2]) - (C[2] - A[2]) * (D[0] - C[0])) / d, u = ((C[0] - A[0]) * (B[2] - A[2]) - (C[2] - A[2]) * (B[0] - A[0])) / d; if (t >= 0 && t <= 1 && u >= 0 && u <= 1) hit = [s + 1, e, [A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t, A[2] + (B[2] - A[2]) * t]]; }
+    if (hit) { for (let k = hit[0]; k <= hit[1]; k++) V[k].r[j] = hit[2]; i = hit[1]; } else V[i].r[j] = a; }
+}
 const PAN = 0.457, BATTER = 0.05, PAN_C = [0.8, 0.79, 0.75], WALK_C = [0.86, 0.85, 0.81], CURB_C = { r: 0.8, g: 0.79, b: 0.75 };
 function curbEdge(gb, p, w2, sw, sg, pan) {
   const n = p.length / 2; if (n < 2) return; const D = [w2 - PAN, w2, w2 + BATTER, w2 + Math.min(1, sw / 2), w2 + sw - 0.03], V = []; let along = 0;
@@ -2149,7 +2156,7 @@ function curbEdge(gb, p, w2, sw, sg, pan) {
     const q = D.map(at), f = at(w2 - 0.06), b = at(w2 + 0.08), P = (k, y) => [q[k][0], y, q[k][1]], yf = drapeAt(f[0], f[1]) + 0.07, yt = Math.max(yf + 0.012, drapeAt(b[0], b[1]) + 0.066), ym = drapeAt(q[3][0], q[3][1]) + 0.066, yb = drapeAt(q[4][0], q[4][1]) + 0.066;
     V.push({ s: along, r: [P(0, pan ? drapeAt(q[0][0], q[0][1]) + 0.07 : 0), P(1, yf), P(2, yt), P(3, ym), P(4, yb)], bend: Math.abs(ym - yt - (yb - yt) * (D[3] - D[2]) / (D[4] - D[2])) > 0.006, nx: tz * sg, nz: -tx * sg });
   }
-  const C = { p: { r: PAN_C[0], g: PAN_C[1], b: PAN_C[2] }, w: { r: WALK_C[0], g: WALK_C[1], b: WALK_C[2] } }, U = [[-1 - PAN], [-1], [BATTER], [D[3] - w2], [D[4] - w2]];
+  unfold(V, sg); const C = { p: { r: PAN_C[0], g: PAN_C[1], b: PAN_C[2] }, w: { r: WALK_C[0], g: WALK_C[1], b: WALK_C[2] } }, U = [[-1 - PAN], [-1], [BATTER], [D[3] - w2], [D[4] - w2]];
   for (let i = 0; i < n - 1; i++) { const a = V[i], b = V[i + 1]; if (b.s - a.s < 1e-4) continue;
     const quad = (j, k, c, uj, uk, hx, hy, hz) => { tri(gb, a.r[j], b.r[j], b.r[k], c, c, c, [uj, a.s], [uj, b.s], [uk, b.s], hx, hy, hz); tri(gb, a.r[j], b.r[k], a.r[k], c, c, c, [uj, a.s], [uk, b.s], [uk, a.s], hx, hy, hz); };
     if (pan) quad(0, 1, C.p, U[0][0], U[1][0], 0, 1, 0);
@@ -3702,7 +3709,7 @@ function legAt(e, n, d, o) { if (e.a === n) edgePos(e, d, o); else { edgePos(e, 
 // leg, in line with the crossing street's sidewalks (yellow near a school, as in California); on each leg that has to
 // stop (junctionRules) a stop line just short of the crosswalk, and a STOP sign on its right unless a mapped one stands
 // there (mapped(x, z)). The signs to put up go to stops as [x, z, facing x, facing z].
-const STOP_SPOTS = [[2, 1.1], [4, 1.1], [0, 2.4], [3, 2.4], [7, 1.1], [7, 2.4], [0, 4], [11, 1.1]]; // [metres further back, metres off the road's edge]
+const STOP_SPOTS = [[2, 1.1], [4, 1.1], [0, 2.4], [3, 2.4], [7, 1.1], [7, 2.4], [0, 4], [11, 1.1], [0, 0.6], [15, 1.1], [15, 2.4], [20, 1.1]]; // [metres further back, metres off the road's edge]
 function junctionKit(n, stops, mapped, crossed = () => false) {
   const legs = nodeEdges[n].map(i => edges[i]).filter(e => e.a !== e.b && e.t >= 1 && e.t <= 5); if (legs.length < 3) return;
   const cx = NX[n * 2], cz = NX[n * 2 + 1]; if (nearSignal(cx, cz, 32)) return;
@@ -3791,6 +3798,7 @@ function buildSigns() {
 // ---------------- models
 const PLANT_CLEAR = []; // [flat polygon]: places with their own ground (shops, car lots): no trees, brush or grass
 function clearPlants(poly) { PLANT_CLEAR.push(poly); }
+for (const q of townClears()) clearPlants(q); // the towns' own paths, floors and tracks
 // how much the brush underfoot slows you (1: open ground). Chaparral is dense and woody: walking through it is a slog,
 // trails and roads are clear (the cover map's brush density, src/nature/groundcover.js)
 function brushDrag(x, z) {
@@ -3798,7 +3806,6 @@ function brushDrag(x, z) {
   const c = C.at(x, z); if (!c) return 1; const b = c[1] / 255, t = c[3] / 255;
   return 1 - Math.min(0.55, Math.max(0, b - 0.25) * 0.85 + Math.max(0, t - 0.5) * 0.15) * (1 - 0.25 * skill('offroad')); // Off-Roader
 }
-for (const q of townClears()) clearPlants(q); // the towns' own paths, floors and tracks
 const REBUILT = [[100, -5300, 1900, -3600], ...townRebuilt()]; // [x0, z0, x1, z1] of the zones done so far (docs/ZONES.md): entries, planted banks
 const SETPLANTS = []; // [{ x, z, sp, s, by: 'h' | 'w', t }]: plants somebody put in a certain place: entries' beds, road banks
 const GARDEN = []; // [species, x, z, scale (0: a tree's own size)]: shrubs and yard trees the houses planted (src/world/yards.js)
@@ -3965,6 +3972,11 @@ async function plantNature() {
   for (let i = 0, n = D.trees.length / 4; i < n; i++) { tileOf(D.trees[i * 4], D.trees[i * 4 + 1]).trees.push(i); if ((i & 16383) === 0) await breathe(); }
   for (let i = Math.floor(D.bounds[0] / TS); i <= Math.floor(D.bounds[2] / TS); i++) for (let j = Math.floor(D.bounds[1] / TS); j <= Math.floor(D.bounds[3] / TS); j++) tileOf(i * TS + 1, j * TS + 1);
   const rockLib = NATURE.lib.species.get('boulder');
+  // a stone set in the ground: its ground line on the lowest ground round its foot, its own shape for what stops you. w: metres across; kinds as pickStone; b: how light; solid: from what width on it stops you
+  const setStone = (x, z, w, rnd, { kinds, b = 0.94, solid = 1.1, sunk = 0, turn } = {}) => { const vi = pickStone(rockLib, w, rnd, kinds), R = rockLib.variants[vi], sc = w / R.width, y = groundAt(x, z), a = turn ?? rnd() * TAU; let lo = y; if (w > 0.7) for (let k = 0; k < 6; k++) lo = Math.min(lo, groundAt(x + Math.cos(k * 1.047) * w * 0.4, z + Math.sin(k * 1.047) * w * 0.4));
+    const by = Math.max(lo - R.foot * sc, y - R.foot * sc - (R.height - R.foot) * sc * 0.45) - sunk * (R.height - R.foot) * sc; if (!V.add('boulder', x, by, z, a, sc, vi, [b, b * 0.995, b * 0.985])) return null;
+    if (w >= solid) { const H = R.hull, P = [], c = Math.cos(a), s = Math.sin(a); for (let k = 0; k < H.length; k += 2) P.push(x + (H[k] * c + H[k + 1] * s) * sc, z + (-H[k] * s + H[k + 1] * c) * sc); addPoly(P, y - 1.5, by + R.height * sc * (R.kind === 'bed' ? 0.7 : 0.9)); }
+    return { y: by, top: by + R.height * sc, R, sc }; };
   if (rockLib) for (const [lat, lon, size, conf] of rockList) { if (conf < 0.7 || size < 2) continue; const p = ll(lat, lon); if (p && inCorePhoto(p.x, p.z)) tileOf(p.x, p.z).rocks.push([p.x, p.z, size]); }
   if (ROADS && SURF) { const mp = medianPlants(ROADS.medians || [], 22000); for (const g of mp.low) SETPLANTS.push(g); for (const g of mp.trees) if (!ROADS.onAsphalt(g[1], g[2], 0.7)) GARDEN.push(g); console.info('[nature] medians', mp.low.length, 'plants', mp.trees.length, 'trees'); }
   for (const g of GARDEN) tileOf(g[1], g[2]).gardens.push(g);
@@ -3972,11 +3984,6 @@ async function plantNature() {
   if (ROADS) for (const b of bankPlants({ roads: D.roads, zones: REBUILT, side: ri => [ROADS.sw[ri] || 0, ROADS.trailSide ? ROADS.trailSide(ri) : 0], groundAt, homes: (x, z) => buildingsNear(x, z, 45).length > 0 })) SETPLANTS.push(b);
   townPlants(q => SETPLANTS.push(q), { heightAt: groundAt, offLimits });
   for (const g of shoreStones(LAKE_LAND, (x, z, r) => !offLimits(x, z, r) && !buildingsNear(x, z, r + 2).length)) SETPLANTS.push(g); // granite along the lakes' banks
-  // a stone set in the ground: its ground line on the lowest ground round its foot, its own shape for what stops you. w: metres across; kinds as pickStone; b: how light; solid: from what width on it stops you
-  const setStone = (x, z, w, rnd, { kinds, b = 0.94, solid = 1.1, sunk = 0, turn } = {}) => { const vi = pickStone(rockLib, w, rnd, kinds), R = rockLib.variants[vi], sc = w / R.width, y = groundAt(x, z), a = turn ?? rnd() * TAU; let lo = y; if (w > 0.7) for (let k = 0; k < 6; k++) lo = Math.min(lo, groundAt(x + Math.cos(k * 1.047) * w * 0.4, z + Math.sin(k * 1.047) * w * 0.4));
-    const by = Math.max(lo - R.foot * sc, y - R.foot * sc - (R.height - R.foot) * sc * 0.45) - sunk * (R.height - R.foot) * sc; if (!V.add('boulder', x, by, z, a, sc, vi, [b, b * 0.995, b * 0.985])) return null;
-    if (w >= solid) { const H = R.hull, P = [], c = Math.cos(a), s = Math.sin(a); for (let k = 0; k < H.length; k += 2) P.push(x + (H[k] * c + H[k + 1] * s) * sc, z + (-H[k] * s + H[k + 1] * c) * sc); addPoly(P, y - 1.5, by + R.height * sc * (R.kind === 'bed' ? 0.7 : 0.9)); }
-    return { y: by, top: by + R.height * sc, R, sc }; };
   for (const g of SETPLANTS) (tileOf(g.x, g.z).set ||= []).push(g);
   const seedOf = (t, k) => (((t.i * 73856093) ^ (t.j * 19349663) ^ (k * 83492791)) >>> 0) % 2147483646 + 1;
   // a patch of gazania (Poly Haven, CC0: the yellow and orange daisy of SoCal front beds and banks), n clumps round x, z
@@ -4127,6 +4134,7 @@ async function plantNature() {
       const S = createSkirts({ THREE, scene, veg: V, near: (sp, v) => skirtMaterial(THREE, NATURE.U, NATURE.lib.species.get(sp), v), ground: TX.ground, groundAt: standAt, open: (x, z) => !yardBlocked(x, z) && !(LAKE_LAND.dist(x, z) < 0.3),
         tended: (x, z) => { const c = C.at(x, z); return houseAt(x, z) >= 2 || (c && c[0] > 110) ? 1 : 0; }, month: clock.month, q: { low: 0.3, medium: 0.7 }[GFX.id] ?? 1 });
       NATURE.gc.shared.uTrunk.value = S.trunks; await warmLoose(S.warmSet()); NATURE.skirts = S;
+      if (rockLib && GRASS_Q > 0) { const C = createScree(THREE, scene, V, { groundAt, reach: GRASS_Q > 0.7 ? 32 : 20, clear: (x, z, w) => !offLimits(x, z, w * 0.5) && !ROAD_FIT.inside(x, z) && !inParkingLot(x, z) }); if (C) { await warmLoose(C.meshes); NATURE.scree = C; } }
       // weeds in the seams of the streets, leaves in the gutters, fig and bougainvillea up the walls (src/nature/settle.js)
       const T = createSettle({ THREE, scene, U: NATURE.U, roads: () => ROADS, heightAt, veg: V, walls: wallsNear, open: (x, z) => !solidAt(x, z), paved: (x, z) => onPaving(x, z) || inParkingLot(x, z) || (!!ROADS && ROADS.onRoad(x, z)), month: clock.month, q: { low: 0.3, medium: 0.65 }[GFX.id] ?? 1 });
       await warmLoose([T.warm(), ...(LAMPS.near || [])]); NATURE.settle = T; }
@@ -4134,7 +4142,6 @@ async function plantNature() {
     const fauna = createFauna({ THREE, scene, groundAt, surfaceAt: heightAt, onRoad: (x, z) => !!ROADS && ROADS.onRoad(x, z, 1), focus: () => focusPos(), hour: () => hour, q: { potato: 0, low: 0.45, medium: 0.75, high: 1, ultra: 1.25 }[GFX.id] ?? 0.75,
       cover: (x, z) => { const c = C.at(x, z); return c ? [c[0] / 255, c[1] / 255, c[2] / 255, c[3] / 255] : null; }, built: (x, z) => Math.min(1, ctx.built(x, z) / 6) });
     await warmLoose(fauna.warmSet()); if (fauna.flocks) await warmLoose(fauna.flocks.meshes); NATURE.fauna = fauna; // the animals' shaders before the first one shows
-      if (rockLib && GRASS_Q > 0) { const C = createScree(THREE, scene, V, { groundAt, reach: GRASS_Q > 0.7 ? 32 : 20, clear: (x, z, w) => !offLimits(x, z, w * 0.5) && !ROAD_FIT.inside(x, z) && !inParkingLot(x, z) }); if (C) { await warmLoose(C.meshes); NATURE.scree = C; } }
   }
   // the rest of the map, outward from wherever you are now, while you play
   NATURE.left = (x, z, r) => { let n = 0; for (const t of tiles.values()) if (Math.hypot((t.i + 0.5) * TS - x, (t.j + 0.5) * TS - z) < r && (!t.a || (NATURE.cover && !t.b))) n++; return n; }; // tiles within r still to plant (the picture tools wait for it)
@@ -4227,11 +4234,14 @@ async function buildEdgeWalls() { // async: the walls and fences of the whole ma
       const [x0, z0] = run[i], [x1, z1] = run[i + 1], L = Math.hypot(x1 - x0, z1 - z0); if (L < 0.2) continue; const nx = -(z1 - z0) / L, nz = (x1 - x0) / L, ch = chunkAt((x0 + x1) / 2, (z0 + z1) / 2);
       const g0 = Math.min(drapeAt(x0, z0), drapeAt(x1, z1)) - 0.3, top = Math.max(drapeAt(x0, z0), drapeAt(x1, z1)) + H, vH = top - g0;
       FAC = [total + 0.01, vH, STYLE.shed, seed]; const r0 = ch.wall[3].p.length / 3;
-      for (const sg of [1, -1]) { const ax = x0 + nx * T * sg, az = z0 + nz * T * sg, bx = x1 + nx * T * sg, bz = z1 + nz * T * sg;
-        tri(ch.wall[3], [ax, g0, az], [bx, g0, bz], [bx, top, bz], c, c, c, [along, 0], [along + L, 0], [along + L, vH], nx * sg, 0, nz * sg);
-        tri(ch.wall[3], [ax, g0, az], [bx, top, bz], [ax, top, az], c, c, c, [along, 0], [along + L, vH], [along, vH], nx * sg, 0, nz * sg); }
-      FAC = null;
-      obox(ch.wall[3], (x0 + x1) / 2, (z0 + z1) / 2, (x1 - x0) / L, (z1 - z0) / L, L / 2 + 0.01, T + 0.035, top, top + 0.07, cap);
+      // round a bend the panel bends with the street: in pieces turning 3 degrees each, its faces shaded as one
+      const h0 = Math.atan2(run[i][3], run[i][2]), dh = Math.atan2(run[i][2] * run[i + 1][3] - run[i][3] * run[i + 1][2], run[i][2] * run[i + 1][2] + run[i][3] * run[i + 1][3]), K = Math.abs(dh) < 0.02 || Math.abs(dh) > 0.8 ? 1 : Math.min(6, Math.ceil(Math.abs(dh) / 0.055));
+      const at = q => { if (K === 1) return [x0 + (x1 - x0) * q, z0 + (z1 - z0) * q, nx, nz]; const h = h0 + dh * q, u = 1 - q, a = 3 * u * u * q, b = 3 * u * q * q, l = L / 3, wx = u * u * u + a, wz = b + q * q * q; return [x0 * wx + x1 * wz + (Math.cos(h0) * a - Math.cos(h0 + dh) * b) * l, z0 * wx + z1 * wz + (Math.sin(h0) * a - Math.sin(h0 + dh) * b) * l, -Math.sin(h), Math.cos(h)]; };
+      const caps = []; for (let q = 0, A = at(0); q < K; q++) { const B = at((q + 1) / K), ua = along + L * q / K, ub = along + L * (q + 1) / K; caps.push([A, B]);
+        for (const sg of [1, -1]) { const a = [A[0] + A[2] * T * sg, g0, A[1] + A[3] * T * sg], b = [B[0] + B[2] * T * sg, g0, B[1] + B[3] * T * sg], na = [A[2] * sg, 0, A[3] * sg], nb = [B[2] * sg, 0, B[3] * sg], bt = [b[0], top, b[2]];
+          triRound(ch.wall[3], a, b, bt, c, [ua, 0], [ub, 0], [ub, vH], na, nb, nb); triRound(ch.wall[3], a, bt, [a[0], top, a[2]], c, [ua, 0], [ub, vH], [ua, vH], na, nb, na); }
+        A = B; }
+      FAC = null; for (const [A, B] of caps) { const l = Math.hypot(B[0] - A[0], B[1] - A[1]) || 1; obox(ch.wall[3], (A[0] + B[0]) / 2, (A[1] + B[1]) / 2, (B[0] - A[0]) / l, (B[1] - A[1]) / l, l / 2 + 0.01, T + 0.035, top, top + 0.07, cap); }
       if (i % 3 === 0) obox(ch.wall[3], x0, z0, (x1 - x0) / L, (z1 - z0) / L, 0.24, 0.24, g0, top + 0.18, c.clone().multiplyScalar(1.04)); // pilaster
       addPoly([x0 + nx * 0.14, z0 + nz * 0.14, x1 + nx * 0.14, z1 + nz * 0.14, x1 - nx * 0.14, z1 - nz * 0.14, x0 - nx * 0.14, z0 - nz * 0.14], g0, top);
       if (i + 2 < run.length && i % 2 === 0) { const [x2, z2] = run[i + 2], q = Math.floor((x0 + x2) / 80) * 100003 + Math.floor((z0 + z2) / 80); if (Math.abs((x1 - x0) * (z2 - z1) - (z1 - z0) * (x2 - x1)) < 0.35) { let c = EDGE_WALLS.get(q); if (!c) EDGE_WALLS.set(q, c = []); c.push([x0, z0, x2, z2, polys[polys.length - 1], fr01(x0 * 12.9898 + z0 * 78.233)]); } }

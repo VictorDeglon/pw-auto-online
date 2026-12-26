@@ -23,7 +23,7 @@ export const TYPE = {
 };
 
 const rep = (n, v) => Array(n).fill(v), flip = f => { const o = []; for (let i = f.length - 2; i >= 0; i -= 2) o.push(f[i], f[i + 1]); return o; };
-const HOUSE = Array.from({ length: 13 }, (_, i) => { const t = -Math.PI / 2 + i / 12 * Math.PI; return [340 + Math.cos(t) * 13.5, -105.45 + Math.sin(t) * 13.15]; }).flat(); // the auditorium's round back wall, north to south
+const HOUSE = Array.from({ length: 13 }, (_, i) => i < 11 ? [i, i + 1 / 3, i + 2 / 3] : [i]).flat().map(i => { const t = -Math.PI / 2 + i / 12 * Math.PI; return [340 + Math.cos(t) * 13.5, -105.45 + Math.sin(t) * 13.15]; }).flat(); // the auditorium's round back wall, north to south, in pieces of a metre (all but the last, which has the lobby's doors in it)
 export const BUILDINGS = [
   { id: 'A', name: 'Administration', y: 244.25, u0: 329.4, v0: -301.6, cols: [7.6, 2.6, 5.6, 4.0], rows: [5.1, 5.5, 5, 5, 6, 5, 5, 6, 8], ceil: 2.75, top: 3.45,
     map: [['A101', 'hall', 'A110', '.'], ['A101', 'hall', 'A110', 'A110'], ['A102', 'hall', 'A111', 'A111'], ['A103', 'hall', 'A112', 'A112'], ['boys', 'hall', 'A113', 'A113'], ['girls', 'hall', 'A114', 'A114'], ['A104', 'hall', 'A115', 'A115'], ['A105', 'hall', 'A116', 'A116'], ['front', 'front', 'front', 'front']],
@@ -77,7 +77,7 @@ export const BUILDINGS = [
     map: [['dress', 'scene', 'wings', 'stage'], ['.', '.', 'wings', 'stage']], types: { dress: 'staff', scene: 'back', wings: 'back', stage: 'stage' },
     high: { scene: [8.5, 10], wings: [9.0, 10.4], stage: [18, 21] },
     poly: { house: ['house', [...HOUSE, 321.5, -92.3, 321.5, -118.6], [13, 16]],
-      lobby: ['lobby', [321.5, -92.3, ...flip(HOUSE).slice(0, 20), 351.3, -117.2, 360.5, -117.2, 360.4, -112.9, 369.9, -112.9, 366.8, -104.1, 360.8, -93.8, 353.9, -86.4, 348.1, -83.4, 348.1, -79.6, 325.1, -79.7, 325.1, -86.9, 321.5, -86.9], [8.5, 10.6]],
+      lobby: ['lobby', [321.5, -92.3, ...flip(HOUSE).slice(0, 52), 351.3, -117.2, 360.5, -117.2, 360.4, -112.9, 369.9, -112.9, 366.8, -104.1, 360.8, -93.8, 353.9, -86.4, 348.1, -83.4, 348.1, -79.6, 325.1, -79.7, 325.1, -86.9, 321.5, -86.9], [8.5, 10.6]],
       green: ['meeting', [273.1, -92.3, 273.1, -85.7, 284.3, -81.9, 295, -80.6, 295, -92.3], [3.2, 5.2]], costume: ['staff', [295, -92.3, 295, -80.6, 317.8, -79.7, 317.8, -86.9, 321.5, -86.9, 321.5, -92.3], [3.2, 5.2]] }, links: [['stage', 'house', 13.5], ['house', 'lobby', 1.9], ['wings', 'stage', 6], ['wings', 'scene', 3], ['wings', 'costume', 1.9], ['costume', 'green', 1.9], ['costume', 'lobby', 1.9], ['scene', 'dress', 1.0]] },
 ];
 
