@@ -137,8 +137,8 @@ frame rate is: the machine it runs on draws in software. JavaScript times only c
 
 ## Known faults
 
-- **A few steep junctions.** Of 660 junctions tried on the real land, 14 still climb more than 20 cm in 25 cm somewhere on
-  their asphalt (70 before), nearly all of them where three or more stubs of 10 to 20 m meet on a slope: their long profiles
+- **A few steep junctions.** In the game, 73 of 1,962 junctions still climb more than 20 cm in 25 cm somewhere on their
+  asphalt (about one in nine did before), nearly all of them where three or more stubs of 10 to 20 m meet on a slope: their long profiles
   disagree by a metre or two. The answer is to solve the heights of such a cluster together, before the profiles are drawn.
 - **Houses on the steepest slopes.** 44 still stack two or three storeys up the hill: a cut there would be over 9.5 m deep.
 - **The road list a spot looks through** (`_mixed`) is about 600,000 cells in a `Map`. A flat table would take less memory.

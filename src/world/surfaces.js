@@ -246,7 +246,7 @@ const FACADE_FS = /* glsl */`
        eN = wFlake(wm, 1.15), eF = wFlake(wm.yx, 0.31);
     eN = eN * 0.8 + eF * 0.2; float eChip = (1.0 - smoothstep(eP - 0.03, eP, eN)) * step(0.002, eW), eDeep = 1.0 - smoothstep(eP * 0.42 - 0.03, eP * 0.42, eN), eRim = (1.0 - smoothstep(eP, eP + 0.07, eN)) * step(0.002, eW) - eChip;
     wc = mix(wc, wUnder(fCls, eDeep, eF), eChip * fPnt); wc *= 1.0 - 0.34 * eRim * fPnt; wc *= 1.0 + 0.14 * eW * (1.0 - fPnt) - 0.45 * eDeep * eChip * (1.0 - fPnt);
-    float stiff = fCls < 0.5 || fCls > 3.5 ? 1.0 : fCls > 1.5 && fCls < 2.5 ? 0.45 : 0.0, cA = clamp(eAge * 1.05 - 0.32, 0.07, 0.6) + fCrn * (0.2 + 0.4 * eAge); // wood and metal don't crack like this
+    float stiff = fCls < 0.5 || fCls > 3.5 ? 1.0 : fCls > 1.5 && fCls < 2.5 ? 0.34 : 0.0, cA = min(0.68, clamp(eAge * 1.05 - 0.32, 0.07, 0.5) + fCrn * (0.2 + 0.3 * eAge)); // wood and metal don't crack like this
     vec2 ck = wCrack(wm, 3.1, cA * stiff), cz = wCraze(wm, 2.3, clamp(eAge * 2.4 - 1.75, 0.0, 0.6) * stiff * smoothstep(0.45, 0.7, wFlake(wm, 9.0))); ck = max(ck, cz * vec2(0.7, 0.6));
     wc *= (1.0 - 0.95 * ck.x) * (1.0 - 0.3 * ck.y);
     float run = wFlake(vec2(wm.x * 1.7, wm.y * 0.12), 1.9), under = (style > 0.5 && style < 4.5) ? 1.0 - smoothstep(0.0, 2.6, fH - v) : 0.0; wc *= 1.0 - (0.27 * under * (0.3 + 0.7 * eAge) + 0.2 * fStreak) * smoothstep(0.45, 0.85, run) * vec3(0.9, 1.0, 1.15);
@@ -354,7 +354,7 @@ function facadeMaterial(THREE, set, U, o) {
           totalEmissiveRadiance += fRoom * fGlass * (1.0 - F) + diffuseColor.rgb * vec3(1.0, 0.68, 0.36) * min(fPorch, 1.6) * uNight * (1.0 - fGlass) * 0.6; }`);
   };
   if (arr && o.pom) m.defines = { WPOM: '' };
-  m.customProgramCacheKey = () => 'facade8' + (o.paint ? 'p' : '') + (arr ? 'A' : '') + (arr && o.pom ? 'P' : '');
+  m.customProgramCacheKey = () => 'facade9' + (o.paint ? 'p' : '') + (arr ? 'A' : '') + (arr && o.pom ? 'P' : '');
   return m;
 }
 

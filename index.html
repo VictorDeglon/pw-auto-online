@@ -2455,7 +2455,7 @@ function addBuilding(b, lazy, CX, bi, keep) { // lazy: true the core's, 2 an out
   if (SURF && style === STYLE.house) { // one front door: the main street wall has it, the others beside it are windows (role 3)
     if (!B.roles) B.roles = wallRoles(flat); let m = B.yard ? B.yard.fi : -1; if (m < 0) { let L = 0; for (const f of wallFrames(flat)) if (B.roles[f.i] === 1 && f.len > L) { L = f.len; m = f.i; } }
     for (let i = 0; i < n; i++) if (B.roles[i] === 1 && i !== m) B.roles[i] = 3; }
-  if (SURF && P && ROADS && !B.pad && kind === 0 && [TYPE.house, TYPE.garage, TYPE.row, TYPE.apartment].includes(P.type)) hillside(B, base, h, B.roles || wallRoles(flat), keep);
+  if (SURF && P && ROADS && !B.pad && (kind === 0 || B.yard) && [TYPE.house, TYPE.garage, TYPE.row, TYPE.apartment].includes(P.type)) hillside(B, base, h, B.roles || wallRoles(flat), keep);
   if (!B.canopy) farProxy(chunkAt(cx, cz).far, flat, Math.min(mn, B.base + 0.6) - 0.3, B.top, wallC, photo ? pickAt(ROOF_SHINGLE, B.seed) : roofC); // (once its level is known: a graded lot moves it)
   if (lazy) { const L = lazyOf(chunkAt(cx, cz), true); L.blds.push(B); B.lazy = L; } else buildingGeom(B, chunkAt(cx, cz));
   };
