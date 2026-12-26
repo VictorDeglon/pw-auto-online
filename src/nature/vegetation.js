@@ -60,6 +60,9 @@ export async function prepare(THREE, renderer, species) {
 
 // a species' near models, made cheaper to draw: shared corners stored once, and a lighter copy (l.thin) for the plants
 // further off than thinFrom() (updateNear picks). A model and its copy share their material, so there's no extra program.
+// A palm is fronds on a pole, a tenth of a broadleaf tree's triangles, but as a flat picture its head is a couple of dozen
+// texels: a blob on the skyline with no trunk. Such a species (rec.tall: how many times further) stays real for longer.
+const nearU = (sp, U) => sp.near != null ? { value: sp.near } : sp.tall ? sp.uNear || (sp.uNear = { value: U.uNear.value * sp.tall }) : U.uNear;
 const thinFrom = (near, R) => near != null ? Math.max(8, near * 0.42) : Math.max(16, R * 0.4);
 export async function lighten(THREE, rec) {
   await lodReady; // (without WebAssembly only whole leaves are dropped)
@@ -248,7 +251,7 @@ function impostorMaterial(THREE, sp, U) {
     vertexShader: IMP_VS, fragmentShader: IMP_FS, fog: true, alphaToCoverage: true,
     uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {}]),
   });
-  Object.assign(m.uniforms, U, sp.hasLod || sp.lods.some(l => l) ? (sp.near != null ? { uNear: { value: sp.near } } : {}) : { uNear: { value: 0 }, uBand: { value: 1e-3 } }, { // sp.near: small plants swap to their impostor sooner
+  Object.assign(m.uniforms, U, sp.hasLod || sp.lods.some(l => l) ? { uNear: nearU(sp, U) } : { uNear: { value: 0 }, uBand: { value: 1e-3 } }, { // sp.near: small plants swap to their impostor sooner
     uAlb: { value: sp.alb }, uNrm: { value: sp.nrm }, uVar: { value: uVar }, uBlk: { value: uBlk }, uSway: { value: sp.sway ?? 0.012 },
     uBlocks: { value: new THREE.Vector2(sp.blocks[0], sp.blocks[1]) }, uG: { value: sp.G }, uTrans: { value: sp.trans ?? 0.18 }, uPremul: { value: sp.premul ? 1 : 0 },
   });
@@ -348,6 +351,7 @@ export class Vegetation {
     this.nearOf = []; // the same meshes by species index, then variant
     this.thinOf = []; // their lighter copies for the middle distance (lighten), the same way
     this.grid = new Map(); // cell -> [species index, instance index, ...]
+    this.gridTall = new Map(); // the tall species again, in cells twice the size: they're gathered from further out (nearU)
     this.last = { x: 1e9, z: 1e9, fx: 0, fz: 0, t: -1e9 };
   }
   // how many of a species are planted (the next add's index)
@@ -461,6 +465,7 @@ export class Vegetation {
       this.done.set(name, n);
       const C = this.opts.cell; // the cells the near meshes are gathered from
       for (let i = done; i < n; i++) { const k = Math.floor(a.P[i * 4] / C) * 100000 + Math.floor(a.P[i * 4 + 2] / C); let c = this.grid.get(k); if (!c) this.grid.set(k, c = []); c.push(si, i); }
+      if (this.lib.species.get(name).tall) for (let i = done; i < n; i++) { const k = Math.floor(a.P[i * 4] / C / 2) * 100000 + Math.floor(a.P[i * 4 + 2] / C / 2); let c = this.gridTall.get(k); if (!c) this.gridTall.set(k, c = []); c.push(si, i); }
       this._ensureNear(si, name, hide);
     }
     this.last.t = 1e9; // gather the near meshes again next frame
@@ -503,7 +508,7 @@ export class Vegetation {
         const m = m0.clone(); m.vertexColors = true; m.side = THREE.DoubleSide; m.roughness = leaf ? 0.75 : 0.92; m.metalness = 0;
         m.transparent = false; m.alphaTest = leaf ? 0.5 : 0; m.alphaToCoverage = leaf; m.depthWrite = true; m.envMapIntensity = 0.4; m.normalMap = null;
         m.aoMap = m.roughnessMap = m.metalnessMap = m.emissiveMap = null; // the AO is in the vertex colours; with only a colour map every species shares one leaf and one wood program
-        patchNear(m, sp.near != null ? { ...this.U, uNear: { value: sp.near } } : this.U, sp.sway ?? 0.012, leaf, lod.pack); return m;
+        patchNear(m, sp.near != null || sp.tall ? { ...this.U, uNear: nearU(sp, this.U) } : this.U, sp.sway ?? 0.012, leaf, lod.pack); return m;
       });
       const im = this._nearMesh(lod.geo, lod.pack ? mats[0] : mats, 64, `near:${name}/${v}`); if (lod.pack) im.customDepthMaterial = packDepth(THREE, lod.pack);
       if (this.opts.farLayer != null && sp.near == null) im.layers.enable(this.opts.farLayer); // a tree (not a shrub, which hands over by 30 m) shadows the far cascade too
@@ -527,21 +532,25 @@ export class Vegetation {
   updateNear(cx, cz, view = this.view) {
     const U = this.U, band = U.uBand.value + 4, R = U.uNear.value + band, C = this.opts.cell, S2 = (this.opts.shadowNear + 7) ** 2; // (+ more than you move between gathers: no plant is ever left without a shadow)
     if (!this.order) return; // not built yet
+    let far = 0; const tall = this._tall || (this._tall = []);
     const lists = this._lists || (this._lists = []), r2 = this._r2 || (this._r2 = []), t2 = this._t2 || (this._t2 = []);
     for (let si = 0; si < this.order.length; si++) {
       const name = this.order[si], sp = this.lib.species.get(name); if (sp.lods.some((l, v) => l && !(this.nearOf[si] && this.nearOf[si][v]))) this._ensureNear(si, name);
-      r2[si] = (sp && sp.near != null ? sp.near + band : R) ** 2; t2[si] = thinFrom(sp && sp.near, U.uNear.value) ** 2; const L = lists[si] || (lists[si] = []); for (const l of L) if (l) for (const k of l) k.length = 0;
+      tall[si] = sp && sp.near == null && sp.tall ? nearU(sp, U).value = U.uNear.value * sp.tall : 0; far = Math.max(far, tall[si]); r2[si] = (sp && sp.near != null ? sp.near + band : (tall[si] || U.uNear.value) + band) ** 2; t2[si] = thinFrom(sp && sp.near, U.uNear.value) ** 2; const L = lists[si] || (lists[si] = []); for (const l of L) if (l) for (const k of l) k.length = 0;
     }
-    for (let gx = Math.floor((cx - R) / C); gx <= Math.floor((cx + R) / C); gx++)
-      for (let gz = Math.floor((cz - R) / C); gz <= Math.floor((cz + R) / C); gz++) {
-        const c = this.grid.get(gx * 100000 + gz); if (!c) continue;
+    const sweep = (grid, C, R, talls) => {
+      for (let gx = Math.floor((cx - R) / C); gx <= Math.floor((cx + R) / C); gx++) for (let gz = Math.floor((cz - R) / C); gz <= Math.floor((cz + R) / C); gz++) {
+        const c = grid.get(gx * 100000 + gz); if (!c) continue;
         for (let k = 0; k < c.length; k += 2) {
-          const si = c[k], i = c[k + 1], a = this.inst.get(this.order[si]), dx = a.P[i * 4] - cx, dz = a.P[i * 4 + 2] - cz, d2 = dx * dx + dz * dz; if (d2 > r2[si] || !a.S[i]) continue;
+          const si = c[k]; if (!tall[si] === talls) continue;
+          const i = c[k + 1], a = this.inst.get(this.order[si]), dx = a.P[i * 4] - cx, dz = a.P[i * 4 + 2] - cz, d2 = dx * dx + dz * dz; if (d2 > r2[si] || !a.S[i]) continue;
           const own = d2 < S2; if (!own && view && dx * view[0] + dz * view[1] + VIEW_PAD < Math.sqrt(d2) * view[2]) continue; // behind you, and its card casts its shadow
           const v = a.T[i * 4 + 3], of = this.nearOf[si]; if (!of || !of[v]) continue;
           const L = lists[si]; (L[v] || (L[v] = [[], [], [], []]))[(own ? 0 : 1) + (d2 > t2[si] && this._thin(si, v, of[v]) ? 2 : 0)].push(i); // close: the full model; further: the lighter one
         }
       }
+    };
+    sweep(this.grid, C, R, false); if (far) sweep(this.gridTall, C * 2, far + band, true);
     for (let si = 0; si < this.nearOf.length; si++) { const of = this.nearOf[si]; if (!of) continue; const a = this.inst.get(this.order[si]);
       for (let v = 0; v < of.length; v++) { if (!of[v]) continue; const L = lists[si][v], T = this.thinOf[si];
         const m = this._fillNear(of[v], a, L && L[0], L && L[1]); if (m !== of[v]) { of[v] = m; this.near.set(`${si}/${v}`, m); }
