@@ -29,14 +29,16 @@ function vn(x, z, s) { // value noise, 0..1
 const sstep = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 // the plants: [species, variants (null: any), height range in metres, tint, low (allowed in a fuel-clearance zone)]
-// (the variants of the grown species are listed in src/nature/proctrees.js SHRUBS)
+// (the variants of the grown species, in the order growShrubs lists them in src/nature/proctrees.js)
 const PL = {
   sagebrush: ['sage', [0, 1], [0.8, 1.6], [1, 1, 0.97], 1],
-  buckwheat: ['sage', [2, 3], [0.5, 1.1], [1, 0.98, 0.95], 1],
-  whitesage: ['sage', [4], [0.8, 1.5], [1, 1, 1], 0],
-  blacksage: ['sage', [5], [0.8, 1.4], [1, 1, 0.96], 0],
-  deerweed: ['sage', [6], [0.5, 1.0], [1.02, 1, 0.94], 1],
-  yucca: ['sage', [7], [1.6, 3.0], [1, 1, 1], 1],
+  buckwheat: ['sage', [2], [0.5, 1.1], [1, 0.98, 0.95], 1],
+  coyote: ['sage', [3], [0.8, 1.6], [1, 1, 0.96], 0],
+  monkey: ['sage', [4], [0.7, 1.2], [1, 1, 0.96], 1],
+  whitesage: ['sage', [5], [0.8, 1.5], [1, 1, 1], 0],
+  blacksage: ['sage', [6], [0.8, 1.4], [1, 1, 0.96], 0],
+  deerweed: ['sage', [7], [0.5, 1.0], [1.02, 1, 0.94], 1],
+  yucca: ['sage', [8], [1.6, 3.0], [1, 1, 1], 1],
   chamise: ['chamise', [0, 1], [1.2, 2.8], [1, 1, 0.95], 0],
   ceanothus: ['chamise', [2], [1.4, 2.8], [1, 1, 0.95], 0],
   manzanita: ['chamise', [3, 4], [1.6, 3.4], [1, 1, 1], 0],
@@ -47,9 +49,9 @@ const PL = {
   pear: ['opuntia', null, [0.7, 1.5], [0.95, 0.97, 0.88], 1],
 };
 const COMM = { // each community's plants and their shares
-  sage: [['sagebrush', 30], ['buckwheat', 26], ['blacksage', 10], ['whitesage', 6], ['deerweed', 10], ['lemonade', 7], ['laurel', 4], ['yucca', 4], ['pear', 3]],
+  sage: [['sagebrush', 30], ['buckwheat', 26], ['blacksage', 10], ['whitesage', 6], ['deerweed', 8], ['monkey', 5], ['coyote', 4], ['lemonade', 7], ['laurel', 4], ['yucca', 4], ['pear', 3]],
   chap: [['chamise', 42], ['scruboak', 16], ['ceanothus', 12], ['manzanita', 10], ['laurel', 8], ['toyon', 6], ['yucca', 3], ['buckwheat', 3]],
-  wet: [['laurel', 30], ['toyon', 22], ['scruboak', 18], ['lemonade', 10], ['blacksage', 10], ['deerweed', 10]],
+  wet: [['laurel', 30], ['toyon', 22], ['scruboak', 18], ['lemonade', 10], ['blacksage', 10], ['coyote', 12], ['monkey', 6]],
   rock: [['pear', 34], ['yucca', 26], ['buckwheat', 26], ['sagebrush', 14]],
   grass: [['buckwheat', 34], ['deerweed', 28], ['sagebrush', 24], ['pear', 8], ['yucca', 6]],
   clear: [['buckwheat', 40], ['deerweed', 30], ['sagebrush', 25], ['pear', 5]], // round the houses: low and sparse
@@ -73,6 +75,21 @@ export function wildPlanner(o) {
     if (h < 0.62) { const si = Math.floor((x + 9 * hh(Math.floor(z / 18), 7, 3)) / 18), sj = Math.floor(z / 18); return pickW(list, hh(si, sj, 11 + comm.length)); }
     return pickW(list, hh(i, j, 5));
   };
+  // How the brush grows at a spot, for the shrubs drawn round you out to the far hills (src/nature/brush.js). c: the cover there (lawn, brush,
+  // dry, tall, 0..255). out: how thick 0..1, community (0 sage and chaparral, 1 grass, 2 sea bluff, 3 drainage, 4 rock) + its lean to
+  // chaparral, how big, how dry. A Poway hillside is seven or eight tenths shrub, with small tan gaps; the south faces are the thinner ones
+  function field(x, z, c, out) {
+    out[0] = 0; if (!c) return; const lawn = c[0] / 255, brush = c[1] / 255, dry = c[2] / 255, tall = c[3] / 255; if (lawn > 0.3) return;
+    const hs = o.house ? o.house(x, z) : 0; if (hs >= 2) return; const bk = o.biome ? o.biome(x, z) : 'none', B = BIO[bk] || BIO.none; if (B[0] < 0.05) return;
+    const scrub = B[0] >= 0.75, k = vn(x * 0.021, z * 0.021, 31) * 0.55 + vn(x * 0.07, z * 0.07, 32) * 0.3 + vn(x * 0.21, z * 0.21, 33) * 0.15; // stands, and the clearings between them
+    let d = Math.max(sstep(0.03, 0.3, brush), scrub ? 0.55 * sstep(0.04, 0.2, Math.max(dry, tall)) : 0) * (0.3 + 0.72 * sstep(0.27, 0.46, k)) * Math.min(1, B[0] * 1.05); if (d < 0.02) return;
+    o.slopeAt(x, z, G); const steep = Math.hypot(G[0], G[1]), south = steep > 0.02 ? -G[1] / steep * Math.min(1, steep / 0.15) : 0; d *= 1 - 0.22 * Math.max(0, south) - 0.4 * sstep(0.6, 1.1, steep);
+    const wet = sstep(-3, -12, o.valley ? o.valley(x, z) : 0), sea = bk === 'maritime' || bk === 'beach' || bk === 'torreypine', r = hh(Math.floor(x / 5), Math.floor(z / 5), 34);
+    const comm = sea ? 2 : bk === 'grass' || bk === 'field' || bk === 'engelmann' || bk === 'meadow' ? 1 : (steep > 0.55 || bk === 'rock') && r < 0.5 ? 4 : wet > 0.35 && r < wet || bk === 'riparian' || bk === 'wash' ? 3 : 0;
+    out[1] = comm + Math.max(0, Math.min(0.97, B[1] - south * 0.45 + (vn(x * 0.012, z * 0.012, 23) - 0.5) * 0.5));
+    out[2] = (0.78 + 0.5 * k) * (sea ? 0.55 : comm === 1 ? 0.8 : comm === 3 ? 1.12 : 1) * (hs ? 0.6 : 1) * (1 - 0.25 * Math.max(0, south)); out[3] = Math.min(1, dry * (0.6 + 0.4 * Math.max(0, south))); if (hs) d *= 0.25; // (cleared round a house)
+    if (o.keepOut(x, z, 1.5)) return; out[0] = Math.min(0.94, d);
+  }
   async function plant(b, cover = o.cover) { // (cover: the cover map, when it's built after the planner)
     let n = 0, it = 0;
     for (let j = Math.floor(b[1] / STEP); j < Math.ceil(b[3] / STEP); j++) for (let i = Math.floor(b[0] / STEP); i < Math.ceil(b[2] / STEP); i++) {
@@ -110,5 +127,5 @@ export function wildPlanner(o) {
     }
     stats.planted += n; return n;
   }
-  return { plant, step: STEP, stats };
+  return { plant, field, step: STEP, stats };
 }

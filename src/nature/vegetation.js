@@ -60,7 +60,7 @@ export async function prepare(THREE, renderer, species) {
 
 // a species' near models, made cheaper to draw: shared corners stored once, and a lighter copy (l.thin) for the plants
 // further off than thinFrom() (updateNear picks). A model and its copy share their material, so there's no extra program.
-const thinFrom = (near, R) => near != null ? Math.max(8, near * 0.42) : Math.max(16, R * 0.4);
+export const thinFrom = (near, R) => near != null ? Math.max(8, near * 0.42) : Math.max(16, R * 0.4);
 export async function lighten(THREE, rec) {
   await lodReady; // (without WebAssembly only whole leaves are dropped)
   for (const l of rec.lods) { if (!l || l.thin !== undefined || l.geo.groups.length > 1) continue; l.thin = null;
@@ -288,6 +288,19 @@ function impostorMaterial(THREE, sp, U) {
   if (sp.imps) sp.imps.push(m);
   return m;
 }
+// The same card for plants that are stored nowhere: `head` (GLSL) works out each one from its cell and sets iPos, iS and iTV in place(),
+// brushF (how much of it shows) and leaves the rest to the shader above (src/nature/brush.js). -> { mat, depth, shNear }
+export const IMPOSTOR = { placed(THREE, sp, U, { n, head, own, shadow, key }) {
+  const swap = (s, a, b) => { if (!s.includes(a)) throw new Error('impostor: no ' + a); return s.replace(a, b); };
+  let vs = IMP_VS.replace(/\[8\]/g, `[${n}]`); vs = swap(vs, 'attribute vec4 iPos;', 'vec4 iPos;'); vs = swap(vs, 'attribute float iS;', 'float iS;'); vs = swap(vs, 'attribute vec4 iTV;', 'vec4 iTV;');
+  vs = swap(vs, 'void main() {', head + '\nvoid main() {\n  if (!place()) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); return; }');
+  vs = swap(vs, 'vec3 toCam = uSunDir;', 'if (brushF < 0.5) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); return; } vec3 toCam = uSunDir;');
+  vs = swap(vs, 'vec3 toCam = normalize(cameraPosition - cW);', 'vFade *= brushF; vec3 toCam = normalize(cameraPosition - cW);');
+  vs = swap(vs, 'vTint = iTV.rgb / 128.0;', 'vTint = iTV.rgb / 128.0 * mix(0.55, 1.06, clamp((pW.y - iPos.y) / (R * s * 1.15), 0.0, 1.0));'); // down between the others it's dark
+  const V = sp.variants, mat = impostorMaterial(THREE, { ...sp, imps: null }, U); mat.vertexShader = vs;
+  Object.assign(mat.uniforms, { uVar: { value: V.map(v => new THREE.Vector4(v.center[0], v.center[1], v.center[2], v.radius)) }, uBlk: { value: V.map(v => new THREE.Vector2(v.block[0], v.block[1])) }, uNear: { value: 0 }, uBand: { value: 1e-3 }, uFar: { value: 1e5 }, uCam: U.uCam }, own);
+  mat.customProgramCacheKey = () => key; const shNear = { value: 0 }; let depth = null; if (shadow) { depth = impostorShadow(THREE, sp, mat, U, shNear); depth.vertexShader = vs; depth.customProgramCacheKey = () => key + 's'; } return { mat, depth, shNear };
+} };
 
 // near-mesh material patch, the way Unreal shades foliage: dithered fade-out beyond uNear (the impostor fades in under
 // it), wind sway growing with height plus a flutter on the leaves, an anti-aliased alpha cut that keeps its coverage in

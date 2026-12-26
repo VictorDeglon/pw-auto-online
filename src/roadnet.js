@@ -29,10 +29,9 @@ export function laneOffset(e, lane, dir = 1) {
 
 // Unit travel direction of the last (or first) polyline segment of edge e for traffic ARRIVING at `node`.
 export function arrivalDir(e, node) {
-  const p = e.pts, n = p.length / 2; let dx, dz;
-  if (e.b === node) { dx = p[2 * n - 2] - p[2 * n - 4]; dz = p[2 * n - 1] - p[2 * n - 3]; }
-  else { dx = p[0] - p[2]; dz = p[1] - p[3]; }
-  const l = Math.hypot(dx, dz) || 1; return [dx / l, dz / l];
+  const p = e.pts, n = p.length, s = e.b === node ? -2 : 2, i = s < 0 ? n - 2 : 0; let k = i + s;
+  while (k + s >= 0 && k + s < n && Math.hypot(p[k] - p[i], p[k + 1] - p[i + 1]) < 5) k += s; // (over its last 5 m: in a bend its points are half a metre apart, and the last two say little)
+  const dx = p[i] - p[k], dz = p[i + 1] - p[k + 1], l = Math.hypot(dx, dz) || 1; return [dx / l, dz / l];
 }
 
 // Can traffic on edge e travel INTO `node`? (two-way, or one-way a->b ending at node)
