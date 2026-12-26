@@ -11,7 +11,7 @@ Numbers come from `node tools/perf/bench.mjs` (see [Measuring](#measuring)).
 | The town's data | `poway-data.js` (generated) | roads, footprints, trees, pools; never edited by hand |
 | Town chunks, 400 m | `index.html` `buildLazy`, `planLazy`, `updateChunkVisibility` | ~25 growable buffers (`GB`) a chunk, one mesh a look; far off, one `farProxy` mesh. Two jobs a chunk: streets (`ch.lazy`) out to the view distance, buildings and yards (`ch.lazyB`) only from `LOD_BLD` + 180 m in, where they start to be drawn, dropped again 320 m past that. Outer tiles' chunks wait in the same queue (`LAZY_OUT`, `lazyPiece`, `dropPiece`) |
 | Everything past the town, out to 50 km | `src/world/outer.js` | square tiles, each with its own ground, roads, buildings and plants |
-| Ground height and what you stand on | `src/world/roadsurface.js`, `src/world/pads.js`, `heightAt` / `coarseMeshAt` | roads graded into the land, house pads cut in; at a junction the through street keeps its surface and the others ease into its edge, which is meant to leave no step (on steep land some junctions still have one: see Known faults) |
+| Ground height and what you stand on | `src/world/roadsurface.js`, `src/world/pads.js`, `heightAt` / `coarseMeshAt` | roads graded into the land, house pads cut in; at a junction the through street keeps its surface and the others ease into its edge, blended by one rule that gives the same height whichever road it is asked from (`_surf`), so there is no step where they meet (see Known faults for the few left) |
 | Ground look | `src/nature/ground.js`, `src/world/surfaces.js`, `src/world/wallarr.js` | scanned materials in texture arrays, chosen in the shader |
 | Trees, shrubs, succulents | `src/nature/placement.js` (which plant where), `vegetation.js` (drawing), `proctrees.js` (grown in code), `packnear.js` | see below |
 | Grass, brush, flowers, stones | `src/nature/groundcover.js` | rings of cells that follow the camera |
@@ -134,3 +134,10 @@ What was done. Where a gain wasn't measured by itself it says so: it's somewhere
 It counts draws, triangles, programs, GPU memory, JavaScript time, garbage and load time. It can **not** say what the
 frame rate is: the machine it runs on draws in software. JavaScript times only compare between runs pinned to the same cores
 (`taskset`): that machine has fast and slow ones. Frame rate has to be read on a real graphics card (`?stats`).
+
+## Known faults
+
+- **Junctions of very short streets on steep land.** Where three or more stubs of 10 to 20 m meet on a slope, their long
+  profiles can disagree by a metre or two at the junction. The surface no longer steps there, but it can be steep over a
+  few metres. The answer is to solve the heights of such a cluster together, before the profiles are drawn.
+- **The road list a spot looks through** (`_mixed`) is about 600,000 cells in a `Map`. A flat table would take less memory.

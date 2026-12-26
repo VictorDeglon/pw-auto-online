@@ -386,15 +386,38 @@ function roadMaterial(THREE, set, old, U) {
             float old = age * (1.0 - gPatch), city = smoothstep(0.52, 0.6, sFbm(wp * 0.021 + 9.0)); vec2 wq = mat2(0.94, 0.34, -0.34, 0.94) * wp;
             vec2 ck = wCrack(wq, 7.3, old * 0.9 * (1.0 - 0.65 * city) + 0.2), cz = wCraze(wq, 3.4, smoothstep(0.56, 0.72, sFbm(wp * 0.055 + 3.0)) * old * 0.8);
             float tar = smoothstep(0.52, 0.6, texture2D(uWear, wp.yx / 9.1 + 0.37).r) * city * (0.35 + 0.65 * old); gSeal = tar;
-            ck = max(ck, cz * vec2(0.9, 0.8)) * (1.0 - tar); c *= (1.0 - 0.96 * ck.x) * (1.0 - 0.42 * ck.y); c = mix(c, vec3(0.018, 0.018, 0.02), tar * 0.9);
+            ck = max(ck, cz * vec2(0.9, 0.8)) * (1.0 - tar); c *= (1.0 - 0.96 * ck.x) * (1.0 - 0.42 * ck.y); c = mix(c, vec3(0.012, 0.012, 0.013), tar * 0.97);
             float spill = smoothstep(0.8, 0.97, wFlake(wp, 13.0)) * 0.3; c *= 1.0 - spill; if (ph > 0.95) { vec2 f = fract(wp / vec2(9.0, 6.0)), a = vec2(0.15 + 0.2 * sH11(ph * 7.0), 0.2), b = vec2(0.6 + 0.3 * sH11(ph * 3.0), 0.75), d = min(abs(f - a), abs(f - b)) * vec2(9.0, 6.0); vec2 q = step(a, f + 0.004) * step(f, b + 0.004); c *= 1.0 - 0.6 * (1.0 - smoothstep(0.012, 0.035, min(d.x + (1.0 - q.y) * 9.0, d.y + (1.0 - q.x) * 9.0))); }
             gRel = -0.006 * ck.x + 0.0015 * tar;
+            // vGuv: metres / 7 from the street's middle (x) and along it (y). A street cracks the way it was laid: across, every
+            // 8 to 14 m, where the winters pull it apart; along the seams between the paver's passes; and in the wheel paths, where
+            // the base gives. The city pours tar in them; where it hasn't, they stand open and black
+            float ax = vGuv.x * 7.0, al = vGuv.y * 7.0, fa = fwidth(al), fx = fwidth(ax), dz = length(vViewPosition);
+            if (dz < 170.0) {
+              float n1 = sVn(vec2(ax * 0.9, al * 0.35) + 31.0), n2 = sVn(vec2(ax * 2.7, al * 2.1) + 7.0), worn = clamp(old * 0.95 + 0.3, 0.0, 1.0) * (1.0 - gPatch);
+              float id = floor(al / 11.0), h1 = sH11(id * 3.7 + 1.3), h2 = sH11(id * 5.1 + 8.9), h3 = sH11(id * 9.3 + 2.1);
+              float dA = abs(al - (id + 0.25 + 0.5 * h1) * 11.0 - (n1 - 0.5) * 1.5 - (n2 - 0.5) * 0.28 - ax * (h3 - 0.5) * 0.12);
+              float onA = step(h2, 0.3 + 0.66 * worn) * (h3 < 0.3 ? step(0.0, ax) : h3 > 0.72 ? step(ax, 0.0) : 1.0);
+              float k = floor(ax / 3.5 + 0.5), hk = sH11(k * 7.7 + floor(al / 90.0) * 1.9), dL = abs(ax - k * 3.5 - (sVn(vec2(al * 0.4, k * 9.0)) - 0.5) * 0.45 - (n2 - 0.5) * 0.12);
+              float onL = smoothstep(0.42, 0.5, sVn(vec2(al * 0.07, k * 5.3 + 2.0)) * 0.7 + worn * 0.35 + (hk - 0.5) * 0.3);
+              float seal = step(0.42, sH11(id * 2.3 + floor(sVn(wp * 0.01) * 6.0))), wA = mix(0.012 + 0.012 * n2, 0.045 + 0.02 * n1, seal), wL = mix(0.01 + 0.01 * n2, 0.04 + 0.02 * n1, city);
+              float eA = max(wA, fa * 0.75), eL = max(wL, fx * 0.75), lA = (1.0 - smoothstep(eA * 0.55, eA * 1.1, dA)) * onA * clamp(wA / eA, 0.28, 1.0), lL = (1.0 - smoothstep(eL * 0.55, eL * 1.1, dL)) * onL * clamp(wL / eL, 0.28, 1.0);
+              float grime = max((1.0 - smoothstep(wA, wA + 0.16, dA)) * onA * (1.0 - seal), (1.0 - smoothstep(wL, wL + 0.13, dL)) * onL * (1.0 - city)), line = max(lA, lL), tarred = max(lA * seal, lL * city);
+              // the wheel paths of a worn street break into plates; a trench dug across for a pipe is patched in a darker or paler strip, its edges sealed
+              float wheel = 1.0 - smoothstep(0.25, 0.6, abs(abs(fract(ax / 3.5) - 0.5) - 0.26) * 3.5), plates = wCraze(wq, 2.6, wheel * smoothstep(0.5, 0.75, sFbm(vec2(al * 0.045, k * 3.1) + 5.0)) * worn).x;
+              float it = floor(al / 53.0), ht = sH11(it * 4.3 + 0.7), hu = sH11(it * 6.9 + 3.3), dT = abs(al - (it + 0.3 + 0.4 * hu) * 53.0), hw = 0.32 + 0.3 * hu, inT = step(ht, 0.45) * step(dT, hw) * (hu < 0.4 ? step(-0.2, ax) : hu > 0.75 ? step(ax, 0.2) : 1.0);
+              c *= mix(1.0, hu > 0.5 ? 0.72 : 1.16, inT); line *= 1.0 - inT; tarred *= 1.0 - inT; float eT = step(ht, 0.45) * (1.0 - smoothstep(0.02, max(0.045, fa), abs(dT - hw))) * (hu < 0.4 ? step(-0.2, ax) : hu > 0.75 ? step(ax, 0.2) : 1.0);
+              c *= (1.0 - 0.3 * grime) * (1.0 - 0.9 * plates * (1.0 - inT)); c *= 1.0 - 0.94 * max(line * (1.0 - tarred), 0.0); c = mix(c, vec3(0.011, 0.011, 0.012), max(tarred, eT * 0.8) * 0.97);
+              gSeal = max(gSeal, max(tarred, eT * 0.7)); gRel += -0.008 * line * (1.0 - tarred) - 0.004 * plates + 0.003 * tarred;
+            }
           }
+          // no two streets the same: bluish new asphalt, brown where the granite dust has got in, a grey that has seen forty summers
+          { float w1 = sFbm(wp * 0.0045 + 3.0), w2 = sFbm(wp * 0.0032 + 41.0); c *= mix(vec3(0.95, 0.985, 1.05), vec3(1.07, 1.0, 0.9), smoothstep(0.35, 0.65, w1)) * mix(0.8, 1.16, smoothstep(0.32, 0.68, w2)); }
           diffuseColor.rgb *= c;
         #endif`);
   };
-  { const f = m.onBeforeCompile; m.onBeforeCompile = (sh, r) => { f(sh, r); sh.fragmentShader = sh.fragmentShader.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.55, gSeal);').replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif (length(vViewPosition) < 30.0) normal = wBump(-vViewPosition, normal, gRel, faceDirection);'); }; }
-  m.customProgramCacheKey = () => 'road5';
+  { const f = m.onBeforeCompile; m.onBeforeCompile = (sh, r) => { f(sh, r); sh.fragmentShader = sh.fragmentShader.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.72, gSeal);').replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif (length(vViewPosition) < 30.0) normal = wBump(-vViewPosition, normal, gRel, faceDirection);'); }; }
+  m.customProgramCacheKey = () => 'road6';
   return m;
 }
 function walkMaterial(THREE, set, stain, U) {

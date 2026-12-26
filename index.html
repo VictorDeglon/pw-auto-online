@@ -2114,7 +2114,7 @@ function densify(p, step) {
   return out;
 }
 // textured ribbon on the terrain. uvs: u across (0..1 => width/6 tiles), v along in metres/6
-function ribbon(gb, p, width, off, lift, col, texW) {
+function ribbon(gb, p, width, off, lift, col, texW, mid) { // mid: the texture's u is metres / texW from the street's middle (the asphalt's seams and cracks go by it), not from the strip's edge
   const n = p.length / 2; if (n < 2) return;
   const L = [], R = []; let along = 0; const V = [];
   for (let i = 0; i < n; i++) {
@@ -2128,10 +2128,10 @@ function ribbon(gb, p, width, off, lift, col, texW) {
     const o1 = (off + width / 2) * sc, o2 = (off - width / 2) * sc;
     L.push(p[i * 2] + nx * o1, p[i * 2 + 1] + nz * o1); R.push(p[i * 2] + nx * o2, p[i * 2 + 1] + nz * o2); V.push(along / (texW || 6));
   }
-  const uw = width / (texW || 6);
+  const ul = mid ? (off + width / 2) / (texW || 6) : 0, uw = mid ? (off - width / 2) / (texW || 6) : width / (texW || 6);
   for (let i = 0; i < n - 1; i++) {
-    groundTri(gb, L[i * 2], L[i * 2 + 1], R[i * 2], R[i * 2 + 1], L[i * 2 + 2], L[i * 2 + 3], lift, col, [0, V[i]], [uw, V[i]], [0, V[i + 1]]);
-    groundTri(gb, R[i * 2], R[i * 2 + 1], R[i * 2 + 2], R[i * 2 + 3], L[i * 2 + 2], L[i * 2 + 3], lift, col, [uw, V[i]], [uw, V[i + 1]], [0, V[i + 1]]);
+    groundTri(gb, L[i * 2], L[i * 2 + 1], R[i * 2], R[i * 2 + 1], L[i * 2 + 2], L[i * 2 + 3], lift, col, [ul, V[i]], [uw, V[i]], [ul, V[i + 1]]);
+    groundTri(gb, R[i * 2], R[i * 2 + 1], R[i * 2 + 2], R[i * 2 + 3], L[i * 2 + 2], L[i * 2 + 3], lift, col, [uw, V[i]], [uw, V[i + 1]], [ul, V[i + 1]]);
   }
 }
 // the curb: a vertical concrete face along the road edge at offset off (sg: which side), from the asphalt up to the
@@ -2435,23 +2435,17 @@ function addBuilding(b, lazy, CX, bi, keep) { // lazy: true the core's, 2 an out
       if (lot && PADS.add(lot, padMesh)) { // a hillside lot graded level, terraced behind the house: walls round the lot lines, stairs between (src/world/pads.js)
         B.pad = lot; Y.fences = []; B.ground = B.gmx = lot.y; B.base = Math.min(base, lot.y - 0.6); B.top = lot.y + h;
         const PP = polys[poly]; PP.base = B.base; PP.top = B.top + 2;
-        for (const w of lot.walls) { // each wall's solid part; a gate stands open
-          let lo = 1e9, hi = -1e9; for (let k = 0; k < w.pieces.length; k += 4) { lo = Math.min(lo, w.pieces[k + 2]); hi = Math.max(hi, w.pieces[k + 3] + w.top + 0.06); } if (hi - lo < 0.5) continue;
-          const soft = w.kind === 'wood' || w.kind === 'vinyl' || w.kind === 'rail'; if (w.step < 0.6) w.key = fenceKey(w.ax, w.az);
-          for (const [s0, s1] of w.gate ? [[0, 0.1], [0.1 + w.gw, w.len]] : [[0, w.len]]) { if (s1 - s0 < 0.1) continue;
-            const ax = w.ax + w.tx * s0, az = w.az + w.tz * s0, ex = w.ax + w.tx * s1, ez = w.az + w.tz * s1, nx = -w.tz * 0.12, nz = w.tx * 0.12;
-            addPoly([ax + nx, az + nz, ex + nx, ez + nz, ex - nx, ez - nz, ax - nx, az - nz], lo, hi);
-            if (w.key) polys[polys.length - 1].brk = soft ? { kind: 'wood', str: 2.5, key: w.key, col: w.kind === 'vinyl' ? 0xf1efe9 : 0x8a6a4a } : { kind: 'block', str: 12, key: w.key }; } // a plain yard wall goes down to a car; one holding back the hill, not
-        }
+        lotWalls(lot);
         for (const [sp, x, z, sc] of lot.plants) GARDEN.push([sp, x, z, sc]);
         Y.bins = Y.bins.filter(([x, z]) => !lot.flights.some(f => Math.hypot(x - f.x, z - f.z) < 1.6 + f.n * f.tread)); // the bins out of the side gate's steps
       }
+      if (!B.pad) { const u = Y.gar ? Y.gar.gx0 + Y.gar.gw / 2 : Y.door + 0.48; cutHouse(B, natAt(Y.f.ax + Y.f.tx * u + Y.f.ox * 0.6, Y.f.az + Y.f.tz * u + Y.f.oz * 0.6), Y.f, keep); }
       if (Y.fences.length) { // a level lot: fenced like a graded one, in what suits the house (src/world/pads.js fenceKind)
         Y.fk = fenceKind((P && P.look) || 'tract', (zoneHere(cx, cz) || {}).kind === 'rural', mulberry(Math.floor(B.seed * 1e6) + 41)); const low = Y.fk === 'rail', soft = low || Y.fk === 'wood' || Y.fk === 'vinyl';
         for (const [x0, z0, x1, z1, gate] of Y.fences) { const L = Math.hypot(x1 - x0, z1 - z0) || 1, tx = (x1 - x0) / L, tz = (z1 - z0) / L, nx = -tz * 0.12, nz = tx * 0.12;
           for (const [s0, s1] of gate && L >= 1.4 ? [[0, 0.1], [1.1, L]] : [[0, L]]) { const ax = x0 + tx * s0, az = z0 + tz * s0, ex = x0 + tx * s1, ez = z0 + tz * s1; addPoly([ax + nx, az + nz, ex + nx, ez + nz, ex - nx, ez - nz, ax - nx, az - nz], mn - 0.3, mn + (low ? 1.3 : 1.8)); // (its gate stands open)
             polys[polys.length - 1].brk = soft ? { kind: 'wood', str: 2.5, key: fenceKey(x0, z0), col: Y.fk === 'vinyl' ? 0xf1efe9 : 0x8a6a4a } : { kind: 'block', str: 12, key: fenceKey(x0, z0) }; } } }
-      const yAt = (x, z) => B.pad ? B.ground : natAt(x, z);
+      const yAt = (x, z) => B.pad ? B.ground : B.cut ? PADS.at(x, z) ?? natAt(x, z) : natAt(x, z);
       if (Y.ac) addPoly([Y.ac[0] - 0.45, Y.ac[1] - 0.45, Y.ac[0] + 0.45, Y.ac[1] - 0.45, Y.ac[0] + 0.45, Y.ac[1] + 0.45, Y.ac[0] - 0.45, Y.ac[1] + 0.45], yAt(Y.ac[0], Y.ac[1]) - 0.3, yAt(Y.ac[0], Y.ac[1]) + 0.9);
       for (const [x, z] of Y.bins) addPoly([x - 0.3, z - 0.35, x + 0.3, z - 0.35, x + 0.3, z + 0.35, x - 0.3, z + 0.35], yAt(x, z) - 0.3, yAt(x, z) + 1.05); // the bins out by the curb
       for (const sh of Y.shrubs) GARDEN.push(['scruboak', sh[0], sh[1], sh[2], B.seed]);
@@ -2461,22 +2455,40 @@ function addBuilding(b, lazy, CX, bi, keep) { // lazy: true the core's, 2 an out
   if (SURF && style === STYLE.house) { // one front door: the main street wall has it, the others beside it are windows (role 3)
     if (!B.roles) B.roles = wallRoles(flat); let m = B.yard ? B.yard.fi : -1; if (m < 0) { let L = 0; for (const f of wallFrames(flat)) if (B.roles[f.i] === 1 && f.len > L) { L = f.len; m = f.i; } }
     for (let i = 0; i < n; i++) if (B.roles[i] === 1 && i !== m) B.roles[i] = 3; }
-  if (SURF && P && ROADS && !B.pad && kind === 0 && [TYPE.house, TYPE.garage, TYPE.row, TYPE.apartment].includes(P.type)) hillside(B, base, h, B.roles || wallRoles(flat));
+  if (SURF && P && ROADS && !B.pad && kind === 0 && [TYPE.house, TYPE.garage, TYPE.row, TYPE.apartment].includes(P.type)) hillside(B, base, h, B.roles || wallRoles(flat), keep);
   if (!B.canopy) farProxy(chunkAt(cx, cz).far, flat, Math.min(mn, B.base + 0.6) - 0.3, B.top, wallC, photo ? pickAt(ROOF_SHINGLE, B.seed) : roofC); // (once its level is known: a graded lot moves it)
   if (lazy) { const L = lazyOf(chunkAt(cx, cz), true); L.blds.push(B); B.lazy = L; } else buildingGeom(B, chunkAt(cx, cz));
   };
   if (keep) return rest; rest();
+}
+function lotWalls(lot) { // a graded lot's walls stop you
+  for (const w of lot.walls) { // each wall's solid part; a gate stands open
+    let lo = 1e9, hi = -1e9; for (let k = 0; k < w.pieces.length; k += 4) { lo = Math.min(lo, w.pieces[k + 2]); hi = Math.max(hi, w.pieces[k + 3] + w.top + 0.06); } if (hi - lo < 0.5) continue;
+    const soft = w.kind === 'wood' || w.kind === 'vinyl' || w.kind === 'rail'; if (w.step < 0.6) w.key = fenceKey(w.ax, w.az);
+    for (const [s0, s1] of w.gate ? [[0, 0.1], [0.1 + w.gw, w.len]] : [[0, w.len]]) { if (s1 - s0 < 0.1) continue;
+      const ax = w.ax + w.tx * s0, az = w.az + w.tz * s0, ex = w.ax + w.tx * s1, ez = w.az + w.tz * s1, nx = -w.tz * 0.12, nz = w.tx * 0.12;
+      addPoly([ax + nx, az + nz, ex + nx, ez + nz, ex - nx, ez - nz, ax - nx, az - nz], lo, hi);
+      if (w.key) polys[polys.length - 1].brk = soft ? { kind: 'wood', str: 2.5, key: w.key, col: w.kind === 'vinyl' ? 0xf1efe9 : 0x8a6a4a } : { kind: 'block', str: 12, key: w.key }; } // a plain yard wall goes down to a car; one holding back the hill, not
+  }
+}
+// a home too steep for a graded lot is cut into the hill on its own (src/world/pads.js cutIn), at the level of its front
+function cutHouse(B, y, f, keep) {
+  if (B.cut !== undefined) return; B.cut = null; const flat = B.flat; if (!PADS || !inCorePhoto(B.cx, B.cz, 60)) return;
+  const lot = PADS.cutIn(flat, f, y, { nat: (x, z) => coreMeshAt(x, z) ?? builtAt(x, z), inside: ROAD_FIT.inside, mine: (x, z) => pip(x, z, flat), onRoad: (x, z) => ROADS.onRoad(x, z, 0.3), look: B.plan && B.plan.look,
+    others: keep ? (x, z, q) => { const o = keep.near(x, z, q, B); for (const N of buildingsNear(x, z, q)) if (N !== B) o.push(N.flat); return o; } : null });
+  if (!lot || !PADS.add(lot, padMesh)) return; B.cut = lot; lotWalls(lot); const q = lot.pads[0].corners, r = q.flatMap(p => [p[0], p[1]]); clearPlants(r);
+  const Y = B.yard; if (Y && Y.fences.length) trimFences(Y, (x, z) => pip(x, z, r));
 }
 // a home on a slope with no level lot of its own (src/world/pads.js couldn't grade one): it stands level with its front, where
 // the drive or the walk meets it; where the hill stands up behind, it has another storey, so its roof clears the hill; where the
 // ground falls away under it, the levels below show, with windows of their own (B.low: for each level down, the walls that
 // stand clear of the ground there)
 const STOREY = 2.85;
-function hillside(B, base, h, roles) {
+function hillside(B, base, h, roles, keep) {
   const flat = B.flat, fr = wallFrames(flat), Y = B.yard; let f = null; for (const q of fr) if (roles[q.i] === 1 && (!f || q.len > f.len)) f = q; if (!f) return;
-  const F = Y ? Y.f : f, u = Y ? (Y.gar ? Y.gar.gx0 + Y.gar.gw / 2 : Y.door + 0.48) : f.len / 2, y = natAt(F.ax + F.tx * u + F.ox * 0.6, F.az + F.tz * u + F.oz * 0.6);
+  const F = Y ? Y.f : f, u = Y ? (Y.gar ? Y.gar.gx0 + Y.gar.gw / 2 : Y.door + 0.48) : f.len / 2, y = natAt(F.ax + F.tx * u + F.ox * 0.6, F.az + F.tz * u + F.oz * 0.6); cutHouse(B, y, F, keep);
   let mn = y, mx = y; const hi = fr.map(q => { const L = []; for (let k = 0, n = Math.max(2, Math.ceil(q.len / 2.5)); k <= n; k++) { const s = q.len * k / n, v = natAt(q.ax + q.tx * s + q.ox * 0.3, q.az + q.tz * s + q.oz * 0.3); L.push(v); mn = Math.min(mn, v); mx = Math.max(mx, v); } return L.sort((a, b) => a - b)[Math.floor(L.length * 0.55)]; }); // (over half the wall stands clear: the rest of its windows are in the hill)
-  const add = Math.min(3, Math.max(0, Math.ceil((mx - y - 1.1) / STOREY)));
+  const add = B.cut ? 0 : Math.min(3, Math.max(0, Math.ceil((mx - y - (B.floors * STOREY - 0.7)) / STOREY))); // (cut in: the hill stops at its wall, and it keeps the storeys it has; else only what lifts its eaves clear of the hill)
   B.ground = y; B.gmx = y + add * STOREY; B.floors += add; B.base = Math.min(base, mn - 0.6); B.top = B.gmx + h; B.slope = [y - mn, mx - y];
   for (let l = 1; l < 4; l++) { const S = new Set(); for (const q of fr) if (q.len > 2.4 && hi[q.i] < y - l * STOREY + 0.75) S.add(q.i); if (!S.size) break; (B.low ||= []).push(S); }
   const PP = polys[B.poly]; PP.base = B.base; PP.top = B.top + 2;
@@ -2609,7 +2621,7 @@ function buildingGeom(B, ch) {
       }
     }
   }
-  if (B.yard) drawYard(ch, B);
+  if (B.yard) drawYard(ch, B); else if (B.cut) cutWalls(ch, B);
   if (!SURF && kind === 0 && ZONE && inCore(cx, cz)) facadeDetails(ch, flat, S, base, top, cx, cz);
   B.ranges = []; for (const g of chunkGBs(ch)) { const a = gbs0.get(g) || 0, e = g.p.length / 3; if (e > a) { g.k = true; B.ranges.push([g, a, e]); } }
   B.drawn = true;
@@ -2762,7 +2774,7 @@ function genBuilding(B, ch, F) {
     }
   }
   if (arr) { slot.L = keep[0]; slot0.L = keep[1]; } // the chunk's slots back on their own layers for whatever comes next
-  if (B.yard) drawYard(ch, B);
+  if (B.yard) drawYard(ch, B); else if (B.cut) cutWalls(ch, B);
   if (!B.kit && KIT_REACH) { B.kit = true; (BKIT || (BKIT = createBldKit(scene, { reach: () => KIT_REACH, wear: { value: SURF && SURF.T.wear && SURF.T.wear.c }, night: SURF && SURF.U.uNight }))).add(B, kit, () => facadeKit(fr, roles, P, { ...FKO, near: true }).blocks.concat(lowKit(true))); } // the small repeated things, instanced near the camera (src/world/bldkit.js)
 }
 // a canopy's posts (P.type canopy): along each edge, in from it, every 9 m (a gas station's) or 6 m (a carport's)
@@ -3057,6 +3069,7 @@ function drawYard(ch, B) {
   }
   const bc = BLOCK_C[Math.floor(B.seed * 997) % BLOCK_C.length];
   for (const f of Y.fences) { if (BROKEN.has(fenceKey(f[0], f[1]))) continue; const w = levelWall(f, Y.fk || 'block', drapeAt); if (w) yardWall(ch, B, w, bc); } // a level lot's (knocked down: gone)
+  if (B.cut) cutWalls(ch, B);
   if (B.pad) { for (const w of B.pad.walls) if (!(w.key && BROKEN.has(w.key))) yardWall(ch, B, w, bc); for (const f of B.pad.flights) yardStairs(ch, f, bc); } // a graded lot (src/world/pads.js)
   if (Y.ac) box3(ch.wall[3], Y.ac[0], drapeAt(Y.ac[0], Y.ac[1]), Y.ac[1], 0.85, 0.82, 0.85, hex(0xc8c6be));
   for (const [x, z, , k] of Y.bins) box3(ch.wall[3], x, drapeAt(x, z), z, 0.58, 1.05, 0.68, hex(BIN_COLORS[k]));
@@ -3066,6 +3079,7 @@ function drawYard(ch, B) {
 // and stepped down the slope, then the fence over the higher ground: more block (with pilasters, or between stone
 // pillars), wrought iron (on a stone base between stone pillars, or between stucco pilasters), wood boards on posts,
 // white vinyl panels, a split rail; its gate (wood, iron or vinyl) stands open, between pillars where it has them
+function cutWalls(ch, B) { const bc = BLOCK_C[Math.floor(B.seed * 997) % BLOCK_C.length]; for (const w of B.cut.walls) yardWall(ch, B, w, bc); } // what holds the hill back behind a house cut into it (cutHouse)
 function yardWall(ch, B, w, bc) {
   const P = w.pieces, cap = bc.clone().multiplyScalar(0.92), at = s => [w.ax + w.tx * s, w.az + w.tz * s], g0 = 0.1, g1 = w.gate ? 0.1 + w.gw : -1, kind = w.kind;
   const stoneL = WALLARR && ch.wall[0].m ? WALLARR.id('stone_ledgestone') : -1, IRON = hex(0x1c1b19), WOOD = hex(FENCE_WOOD[Math.floor(B.seed * 3121) % FENCE_WOOD.length]), VINYL = hex(Math.floor(B.seed * 1447) % 3 ? 0xf1efe9 : 0xe2d8c3), CAST = hex(0xe9e3d5), STONE = hex(0xf4f1ea);
@@ -4362,7 +4376,7 @@ function* paveRoadSteps(t, w, p, rd) {
   if (t === 6 && Lp < 70 && !aisle) { // a house's driveway: concrete, laid under the street's walk and gutter so they run across its mouth
     yield; ribbon(ch.side, pA, w, 0, 0.05, [0.8, 0.79, 0.76], 1);
   } else { yield; const lift = t === 6 ? 0.05 : ROAD_TOP; // (service drives and lots under the street they join)
-    if (w >= 6) { ribbon(ch.road, pA, w / 2, w / 4, lift, rc, 7); yield; ribbon(ch.road, pA, w / 2, -w / 4, lift, rc, 7); } else ribbon(ch.road, pA, w, 0, lift, rc, 7); }
+    if (w >= 6) { ribbon(ch.road, pA, w / 2, w / 4, lift, rc, 7, true); yield; ribbon(ch.road, pA, w / 2, -w / 4, lift, rc, 7, true); } else ribbon(ch.road, pA, w, 0, lift, rc, 7, true); }
   yield;
   // markings from the same lane layout traffic drives by (src/roadnet.js laneOffset): a centre gap of 2.8 m or more is
   // a two-way left-turn lane (as on Espola Road), a 1.2 m+ shoulder is a bike lane, dividers sit between real lanes

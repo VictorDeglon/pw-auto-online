@@ -207,7 +207,10 @@ horizon line, not in leather, wood, badges or emoji.
     paint to bare wood, metal to rust, concrete to its stones. Only true corners: never a seam between two pieces
   - cracks are thin, open and dark (they lose about four fifths of the light), with dirt round them, never grey lines.
     They start at the corners of windows and doors, run, fork and stop. Wood and metal don't crack like this
-  - old asphalt has long cracks, tar run into some of them, and plates where the base has gone; some sidewalk slabs
+  - asphalt cracks the way paving does: across the street every ten metres or so, and along it where two passes of the
+    paver met. Some are open and black, some sealed with a wide black band of tar; old streets have broken plates in
+    the wheel paths and a trench patch with sealed edges where a pipe went in. A new street has a few of the first kind
+    and nothing else, and no two streets are the same age or quite the same grey. Some sidewalk slabs
     have cracked right across; curbs are chipped along the top, rubbed black by tyres and damp at the foot; roofs have dark runs down the slope and no two tiles from one firing
   - about a quarter of the houses are badly kept, a quarter look new, the rest are in between. Indoors: half as much
 - No two neighbours match. The houses either side and behind don't share a wall colour, and the materials are mixed:
@@ -470,7 +473,8 @@ horizon line, not in leather, wood, badges or emoji.
   over a longer stretch than a hillside street, a lane or a drive), never a roller coaster over every bump of the
   land, and never more than a few metres off it (no road rides over a canyon on nothing); every road, curbed or not,
   stands on a graded strip of ground that runs from its edge back down (or up) to the land, so no edge of asphalt,
-  shoulder or walk ever floats over the land or sinks into it. The strip stops short of other paving (another road's
+  shoulder or walk ever floats over the land or sinks into it. Where roads meet, or run close by each other, they are
+  one surface: the lesser one eases into the greater over its last 10 m, and there is no step anywhere on the asphalt. The strip stops short of other paving (another road's
   asphalt, walk or shoulder, a corner, a parking lot) and never lies over it; a house's drive and walks lie on it.
 - **Bridges** (`src/world/bridges.js`, `data/roadlevels.json`): roads are at the level the map gives them. An overpass
   stands high enough for a truck under it (6.9 m over the road beneath, 3.6 m over a path), level across its span and
@@ -529,8 +533,9 @@ horizon line, not in leather, wood, badges or emoji.
   Coyote brush, broom baccharis, goldenbush and last year's dry brush (`bush`) on roadsides and old cuts; ice plant is a mat.
   Nothing is planted on a walk or indoors, and a crown keeps clear of both.
 - **Houses on slopes**: level with their street side. A lot is graded flat where it can be (`src/world/pads.js`); where it
-  can't, the house gains a storey against the hill and shows lower levels with windows where the ground falls away
-  (`hillside`), never a tall blank wall. Every house has one front door, on its main street wall, and windows beside it.
+  can't, the house alone is cut into the hill at its front's level (`cutIn`), with a metre of path round it and a
+  retaining wall behind, and keeps the storeys it has. Only where the cut would be over 9.5 m does it step up the hill.
+  Where the ground falls away it shows lower levels with windows (`hillside`), never a tall blank wall. Every house has one front door, on its main street wall, and windows beside it.
 - **Shade is never black**: contact shade stops at 42% of the sky's light.
 - **Granite:** boulders are weathered grey-tan granite, never orange; on rocky hillsides they lie in piles and
   clusters round the big ones the photo shows, with decomposed granite and stones round their feet. Bare dirt shows in

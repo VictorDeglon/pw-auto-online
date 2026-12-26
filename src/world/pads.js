@@ -18,6 +18,7 @@
 //   PADS.plan(flat, Y, H) -> lot | null   Y: the house's yard (src/world/yards.js); H: { nat(x, z): the ground mesh
 //     without pads, natB(x, z): the same with a street's graded bench, inside(x, z): in any building, mine(x, z): in this
 //     one, onRoad(x, z), pools(x, z, r): [[x, z, w, d, angle]] near, rnd(): this house's random stream, look, rural }
+//   PADS.cutIn(flat, F, y, H) -> lot | null   the house alone cut into the hill at level y, where plan() found no lot
 //   PADS.add(lot, ok) -> false when it can't be (ok(pad) false for a terrace, a grid cell full)
 //   PADS.at(x, z, g) -> the ground on a pad there (a stair over g, the ground beneath, never under it), or null
 //   PADS.cuts() -> { grid (RGBA8, SLOTS / 2 texels a cell), nx, nz, slots, rect: [x0, z0, cell], table (8 floats a terrace) }
@@ -320,6 +321,38 @@ export function createPads(rect) {
     for (let i = 1; i < 4; i++) { const k = Math.round((H[i] - H[0]) / 0.02); if (Math.abs(k) > 127) return null; H[i] = H[0] + k * 0.02; } // (2 cm steps from the first corner: what the ground shader is told, cuts())
     const q = { ...rectOf(pt, u0, u1, 0, len, F), h4: H, y: Math.max(...H), r: 0, rm: 0 }; q.outline = q.corners; return q;
   }
+  // a house whose slope is too steep for a graded lot: the house alone is cut into the hill at y, its front's level, with a
+  // path about a metre wide round the sides the hill stands on and a wall holding it back. (It used to be given storeys
+  // until its roof cleared the hill: 1,761 houses, most of them bungalows, stood two to four storeys tall.) Where the hill
+  // is no higher than the house's own level nothing is cut. H: as for plan(). Null where there's nothing to cut, or no room
+  const CUT_MAX = 9.5;
+  function cutIn(flat, F, y, H) {
+    const n = flat.length / 2, pt = (u, d) => [F.ax + F.tx * u + F.ox * d, F.az + F.tz * u + F.oz * d], over = (u, d) => H.nat(...pt(u, d)) - y;
+    let uA = 1e9, uB = -1e9, dB = 1e9, dF = -1e9;
+    for (let i = 0; i < n; i++) { const x = flat[i * 2] - F.ax, z = flat[i * 2 + 1] - F.az, u = x * F.tx + z * F.tz, d = x * F.ox + z * F.oz; uA = Math.min(uA, u); uB = Math.max(uB, u); dB = Math.min(dB, d); dF = Math.max(dF, d); }
+    // where the hill stands over the house's level: the part of its outline (and half a metre round it) that has to come out
+    let a0 = 1e9, a1 = -1e9, b0 = 1e9, b1 = -1e9, m = 0; const nu = Math.max(2, Math.ceil(uB - uA + 1)), nd = Math.max(2, Math.ceil(dF - dB + 1));
+    for (let i = 0; i <= nu; i++) for (let j = 0; j <= nd; j++) { const u = uA - 0.5 + (uB - uA + 1) * i / nu, d = dB - 0.5 + (dF - dB + 0.5) * j / nd, h = over(u, d); if (h < 0.15) continue; m = Math.max(m, h); a0 = Math.min(a0, u); a1 = Math.max(a1, u); b0 = Math.min(b0, d); b1 = Math.max(b1, d); }
+    if (m < 0.6 || m > CUT_MAX) return null;
+    const c = (uA + uB) / 2, OB = H.others ? H.others(...pt(c, (dB + dF) / 2), Math.hypot(uB - uA, dF - dB) / 2 + 3) : [];
+    const pin = (x, z, q) => { let k = false; for (let i = 0, j = q.length - 2; i < q.length; j = i, i += 2) if ((q[i + 1] > z) !== (q[j + 1] > z) && x < (q[j] - q[i]) * (z - q[i + 1]) / (q[j + 1] - q[i + 1]) + q[i]) k = !k; return k; };
+    const clear = (u, d) => { const [x, z] = pt(u, d); return at(x, z) === null && !H.onRoad(x, z) && !(H.inside(x, z) && !H.mine(x, z)) && !OB.some(q => pin(x, z, q)); };
+    const room = f => { let best = 0.14; for (const w of [0.35, 0.6, 0.9, 1.2]) { if (!f(w + 0.25)) break; best = w; } return best; }, along = (s0, s1, f) => { for (let s = s0; ; s += 1) { if (!f(Math.min(s, s1))) return false; if (s >= s1) return true; } };
+    const L = a0 < uA, R = a1 > uB, B = b0 < dB, dT = Math.min(dF - 0.02, b1 + 0.6);
+    const u0 = L ? uA - room(w => along(Math.max(dB, b0), dT, d => clear(uA - w, d))) : Math.max(uA + 0.05, a0 - 0.6), u1 = R ? uB + room(w => along(Math.max(dB, b0), dT, d => clear(uB + w, d))) : Math.min(uB - 0.05, a1 + 0.6);
+    const d0 = B ? dB - room(w => along(Math.max(uA, u0), Math.min(uB, u1), u => clear(u, dB - w))) : Math.max(dB + 0.05, b0 - 0.6);
+    if (u1 - u0 < 1 || dT - d0 < 1) return null;
+    const q = { ...rectOf(pt, u0, u1, d0, dT, F), y, r: 0, rm: 0 }; q.outline = q.corners; const lot = { y, pads: [q], stairs: [], walls: [], flights: [], plants: [], cut: true };
+    const [lcx, lcz] = [q.cx, q.cz], stone = H.look === 'estate';
+    const wall = (ua, da, ub, db) => { // holding the hill back from (ua, da) to (ub, db), only where there is any
+      const [ax, az] = pt(ua, da), [bx, bz] = pt(ub, db), len = Math.hypot(bx - ax, bz - az); if (len < 0.3) return; const tx = (bx - ax) / len, tz = (bz - az) / len, k = Math.max(1, Math.round(len / 2)), s = (-tz * (lcx - (ax + bx) / 2) + tx * (lcz - (az + bz) / 2)) > 0 ? 1 : -1;
+      let run = null; const end = () => { if (run) { const o = run.p[0], len = run.p[run.p.length - 3] - o; for (let i = 0; i < run.p.length; i += 4) { run.p[i] -= o; run.p[i + 1] -= o; } lot.walls.push({ ax: ax + tx * o - tz * s * 0.09, az: az + tz * o + tx * s * 0.09, tx, tz, nx: -tz * s, nz: tx * s, len, kind: run.step > 1.4 ? stone ? 'stoneIron' : 'iron' : 'inner', stone, top: run.step > 1.4 ? OPEN_H : 0.12, gate: 0, gw: 0, gy: y, step: run.step, pieces: Float32Array.from(run.p) }); run = null; } };
+      for (let i = 0; i < k; i++) { const s0 = len * i / k, s1 = len * (i + 1) / k; let hi = -1e9; for (const v of [s0, (s0 + s1) / 2, s1]) hi = Math.max(hi, H.nat(ax + tx * v, az + tz * v)); if (hi < y + 0.2) { end(); continue; } run ||= { p: [], step: 0 }; run.p.push(s0, s1, y - 0.25, hi); run.step = Math.max(run.step, hi - y); }
+      end();
+    };
+    if (L) { wall(u0, dT, u0, d0); if (over((u0 + uA) / 2, dT) > 0.3) wall(uA, dT, u0, dT); } if (B) wall(u0, d0, u1, d0); if (R) { wall(u1, d0, u1, dT); if (over((u1 + uB) / 2, dT) > 0.3) wall(uB, dT, u1, dT); }
+    return lot;
+  }
   function addStairs(L) { for (const q of L) { q.stair = true; q.corners ||= rectCorners(q.cx, q.cz, q.tx, q.tz, q.hu, q.hv); for (const c of cellsOf(q)) { let a = steps.get(c); if (!a) steps.set(c, a = []); a.push(q); } } }
   function cuts() { // for the ground shader: SLOTS / 2 RGBA8 texels a cell (two terrace numbers each, 16 bits), a table of terraces
     const W = SLOTS / 2, G = new Uint8Array(NX * NZ * W * 4), T = new Float32Array(1024 * Math.max(1, Math.ceil(list.length * 2 / 1024)) * 4);
@@ -328,7 +361,7 @@ export function createPads(rect) {
     list.forEach((q, i) => T.set([q.cx, q.cz, q.hu, q.hv, q.tx, q.tz, q.h4 ? q.h4[0] : q.y, q.h4 ? -(1 + e(q.h4, 1) + e(q.h4, 2) * 256 + e(q.h4, 3) * 65536) : q.r ? q.rm * 16 + Math.min(15.9, q.r) : 0], i * 8));
     return { grid: G, nx: NX, nz: NZ, slots: SLOTS, rect: [X0, Z0, CELL], table: T };
   }
-  return { plan, add, addStairs, apron, topOf: (q, x, z) => topOf(q, (x - q.cx) * q.tx + (z - q.cz) * q.tz, (x - q.cx) * q.tz - (z - q.cz) * q.tx), at, tread, cuts, list, get n() { return list.length; } };
+  return { plan, cutIn, add, addStairs, apron, topOf: (q, x, z) => topOf(q, (x - q.cx) * q.tx + (z - q.cz) * q.tz, (x - q.cx) * q.tz - (z - q.cz) * q.tx), at, tread, cuts, list, get n() { return list.length; } };
 }
 
 function rectCorners(cx, cz, tx, tz, hu, hv) { return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => [cx + tx * i * hu + tz * j * hv, cz + tz * i * hu - tx * j * hv]); }
