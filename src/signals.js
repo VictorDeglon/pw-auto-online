@@ -15,6 +15,7 @@
 //   during 'flash' (estimated from the previous flash when omitted). arrow null on a leftArrow approach mirrors the
 //   ball (green -> flashing yellow arrow). 'fr'/'fy' balls flash (e.g. all-way-stop flash during a power event).
 import { laneOffset, arrivalDir } from './roadnet.js';
+import { driveLanes } from './world/lanes.js';
 
 const SEC = 0.356, HWID = 0.36, HDEP = 0.24, BPM = 0.13, LENS_R = 0.15, LENS_Z = 0.13; // 12" sections
 const ARM_Y = 7.05, POLE_H = 10.4, LUM_L = 4.6, HANG = 0.32;  // mast arm centre (head bottoms 17.4-18.6 ft clear), pole, 15 ft davit
@@ -315,7 +316,7 @@ export function createSignals(THREE, ctx) {
         if (ctx.addPoly) ctx.addPoly([px - 0.25, pz - 0.25, px + 0.25, pz - 0.25, px + 0.25, pz + 0.25, px - 0.25, pz + 0.25], y, y + POLE_H);
       }
       px = m.x; pz = m.z; const y0 = m.y; const [pa, pl] = toF(F, px, pz);
-      const heads = []; for (let i = 0; i < ap.lanes; i++) heads.push({ lat: laneOffset(e, i), n: ap.leftArrow && i === 0 ? 4 : 3 });
+      const heads = []; for (let i = 0; i < ap.lanes; i++) { const t = e.x ? driveLanes(e.x, ap.dir || 1)[i].t : ''; heads.push({ lat: laneOffset(e, i, ap.dir || 1), n: ap.leftArrow && (i === 0 || /^[UL]+$/.test(t)) ? 4 : 3 }); } // over each lane, the left-turn lanes' with an arrow
       const minLat = Math.min(...heads.map(h => h.lat)), maxLat = Math.max(...heads.map(h => h.lat));
       let tip = minLat - BPM - HWID / 2 - 0.45, sign = null;
       if (ap.crossName) { // street-name sign between the pole and the first head if it fits, else past the last head
@@ -325,7 +326,7 @@ export function createSignals(THREE, ctx) {
       }
       // R3-4 NO U-TURN hung past the left-turn head on some arterial arms (as on Espola Rd)
       let noU = null;
-      if (ap.leftArrow && ap.cls <= 2 && (ap.id * 2654435761 >>> 0) % 3 === 0) { noU = (sign && sign.lat < minLat ? tip + 0.1 : minLat - BPM - HWID / 2 - 0.35) - NOU / 2; tip = Math.min(tip, noU - NOU / 2 - 0.3); }
+      if (ctx.noTurn ? ctx.noTurn(ap).includes('U') : ap.leftArrow && ap.cls <= 2 && (ap.id * 2654435761 >>> 0) % 3 === 0) { noU = (sign && sign.lat < minLat ? tip + 0.1 : minLat - BPM - HWID / 2 - 0.35) - NOU / 2; tip = Math.min(tip, noU - NOU / 2 - 0.3); }
       const L = Math.max(4.6, pl - tip), fx = -F.dx, fz = -F.dz, P0 = [px, y0, pz];
       put('arm', px, y0 + ARM_Y, pz, fx, fz, L, 1, 1);
       put('box', ...loc(P0, fx, fz, -0.16, ARM_Y, 0), fx, fz, 0.07, 0.6, 0.48); // arm flange plate
@@ -376,7 +377,7 @@ export function createSignals(THREE, ctx) {
     // pass 3: limit lines + crosswalks on every leg (approach legs, paired departing carriageways, departure-only legs)
     const usedDep = new Set();
     const legs = geo.map(({ ap, F, e }) => {
-      const spans = [[-e.w / 2, e.w / 2]], sb0 = ap.oneway ? -e.w / 2 + 0.3 : 0.3, sb1 = e.w / 2 - 0.3, own = new Set([ap.ei]);
+      const spans = [[-e.w / 2, e.w / 2]], DL = e.x && driveLanes(e.x, ap.dir || 1), sb0 = DL ? DL[0].o - DL[0].w / 2 + 0.15 : ap.oneway ? -e.w / 2 + 0.3 : 0.3, sb1 = e.w / 2 - 0.3, own = new Set([ap.ei]);
       if (ap.oneway) { // pair with the departing carriageway on the left (divided road)
         let best = null, bl = -1e9;
         for (const n of it.nodes) for (const fi of nodeEdges[n]) {
@@ -395,8 +396,9 @@ export function createSignals(THREE, ctx) {
       const [dx, dz] = arrivalDir(f, n), sb = Math.min(16, Math.max(4, crossHalf(n, dx, dz) + 2.5));
       legs.push({ F: { ox: NX[n * 2] - dx * sb, oz: NX[n * 2 + 1] - dz * sb, dx, dz, rx: -dz, rz: dx }, spans: [[-f.w / 2, f.w / 2]], setback: sb, cls: f.t, node: n, ap: null, own: new Set([fi]) });
     }
+    const marked = L => { const n = L.node, x = NX[n * 2] - L.F.dx * L.setback, z = NX[n * 2 + 1] - L.F.dz * L.setback; return ctx.crossed(x, z) || L.spans.some(([a, b]) => { const q = fromF(L.F, 1.5, (a + b) / 2); return ctx.crossed(q[0], q[1]); }); }, some = ctx.crossed && legs.some(marked); // the map has this junction's crosswalks: only the legs that have one
     for (const L of legs) {
-      const { F, spans } = L, avail = L.setback - crossHalf(L.node, F.dx, F.dz);
+      if (some && !marked(L)) continue; const { F, spans } = L, avail = L.setback - crossHalf(L.node, F.dx, F.dz);
       const cw = Math.min(3.05, Math.max(1.83, avail - 0.55)), gap = Math.min(1.2, Math.max(0.3, avail - cw - 0.25)), a0 = gap, a1 = gap + cw;
       const dd = spans.map(([l0, l1]) => [depthAt(F, (a0 + a1) / 2, (l0 + l1) / 2, L.own), clear.ei, fromF(F, (a0 + a1) / 2, (l0 + l1) / 2)]), depth = Math.min(...dd.map(v => v[0]));
       if (ctx.debug) ctx.debug.push({ it: it.id, depth, dd, own: [...L.own], ap: L.ap && L.ap.id });

@@ -162,7 +162,7 @@ export function createOuter(E) {
     t.hN = hN; O.epoch++;
     // roads: own edges then context copies, in the core's road format [name, type, width, pts, mph]
     const roads = [];
-    t.edges = (d.e || []).map(e => { const p = abs(e[6]), w = E.roadWidth ? E.roadWidth(e[2], e[3] * E.ROAD_SCALE, e[4]) : e[3] * E.ROAD_SCALE; roads.push([e[5], e[2], w, Array.from(p), e[7]]); return { a: e[0], b: e[1], t: e[2], w, ow: e[4], name: e[5] >= 0 ? d.names[e[5]] : '', p, mph: e[7], fl: e[8] }; });
+    t.edges = (d.e || []).map(e => { const p = abs(e[6]), X = E.lanesOf ? E.lanesOf(e[2], e[3], e[4], e[7]) : null, w = X ? X.w : E.roadWidth ? E.roadWidth(e[2], e[3] * E.ROAD_SCALE, e[4]) : e[3] * E.ROAD_SCALE, rd = [e[5], e[2], w, Array.from(p), e[7]]; if (X) rd.x = X; roads.push(rd); return { a: e[0], b: e[1], t: e[2], w, x: X || undefined, ow: e[4], name: e[5] >= 0 ? d.names[e[5]] : '', p, mph: e[7], fl: e[8] }; });
     t.ownN = roads.length;
     for (const x of d.x || []) roads.push([-1, x[0], E.roadWidth ? E.roadWidth(x[0], x[1] * E.ROAD_SCALE, 0) : x[1] * E.ROAD_SCALE, Array.from(abs(x[2])), 0]);
     t.roads = roads;
@@ -253,6 +253,7 @@ export function createOuter(E) {
       if (c.x < t.x0 || c.x >= t.x0 + T || c.z < t.z0 || c.z >= t.z0 + T) continue; E.paveCorner(c); if (due()) { off(); yield; on(); } }
     if (E.paveMedian && t.rs && t.rs.medians) for (const m of t.rs.medians) { // the medians whose middle is in this tile
       const k = (m.L.length >> 2) * 2, x = m.L[k], z = m.L[k + 1]; if (x < t.x0 || x >= t.x0 + T || z < t.z0 || z >= t.z0 + T) continue; E.paveMedian(m); if (due()) { off(); yield; on(); } }
+    if (E.paveFill && t.rs && t.rs.fills) for (const f of t.rs.fills) { const s = f[f.length >> 1], x = (s[0] + s[2]) / 2, z = (s[1] + s[3]) / 2; if (x < t.x0 || x >= t.x0 + T || z < t.z0 || z >= t.z0 + T) continue; E.paveFill(f); if (due()) { off(); yield; on(); } } // and the asphalt across them
     off();
     t.phase = 'graph'; for (const _ of E.addEdges(t.edges.filter(e => e.t <= 6), t, due)) yield;
     O.stats.edges += t.edges.length;

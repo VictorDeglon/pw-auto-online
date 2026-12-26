@@ -202,7 +202,18 @@ horizon line, not in leather, wood, badges or emoji.
 
 ## World rules
 
-- Real scale: people 1.75 m, cars their real size, roads their real width (`src/world/roadwidth.js`). Camera 56°.
+- Real scale: people 1.75 m, cars their real size, roads their real width. Camera 56°.
+- **Roads are the real ones, lane for lane** (`data/roads.json` from OpenStreetMap, `tools/world/roadlanes.py`; `src/world/lanes.js`).
+  One cross-section per road decides its width, paint, medians, turn lanes, the traffic's lanes and the signal heads, so they
+  can't disagree. Where the map doesn't say, it goes by the street's class; nothing wider than fits between the houses.
+  - paint (`src/world/roadpaint.js`), as Caltrans and the city do it: double yellow in the middle; a turn lane's pair, solid outside and
+    broken inside; broken white between lanes (2.1 m in 7.3, on fast roads 3.7 in 14.6), solid the last 15 m before a junction; a wide
+    white line beside a turn lane; arrows in turn lanes; bike lanes with their rider, broken where cars cross them to turn; edge lines
+    on country roads and freeways. A residential street has no paint at all, unless the map says so
+  - a divided road has its median, with round ends and the turn lanes cut into it; a street that narrows eases over 24 m
+  - signs (`src/world/roadsigns.js`) stand on the right of the traffic they're for: stops with ALL WAY where they are, yields, speed
+    limits where they change, the turns a junction bans, KEEP RIGHT at a median's end, route markers, green signs at the ramps
+  - crosswalks only where the map has one: two white lines, or bars; yellow by a school
 - Every placed thing has a reason:
   - signs face the traffic they're for
   - red curbs before stops, at hydrants and at signals

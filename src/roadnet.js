@@ -4,17 +4,22 @@
 // Conventions (same as index.html): x = east, z = south (metres), y = up. A heading (dx, dz) is a unit vector
 // in the ground plane; the right-hand side of travel is (-dz, dx). Lane 0 is the LEFTMOST lane of a direction.
 
+import { driveLanes } from './world/lanes.js';
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
 // Travel lanes in one direction of an edge. Widths in the data include shoulders/bike lanes, so be conservative.
-export function lanesPerDir(e) {
+// (An edge with its real cross-section, e.x, has the lanes the map says, turn lanes and all: src/world/lanes.js. dir: +1 along
+// the edge, -1 against it. The widths below are for edges without one.)
+export function lanesPerDir(e, dir = 1) {
+  if (e.x) return driveLanes(e.x, dir).length;
   if (e.ow) return e.w >= 18 ? 3 : e.w >= 11 ? 2 : 1;
   return e.w >= 25 ? 3 : e.w >= 15 ? 2 : 1; // index.html paveRoadSteps draws the same lanes
 }
 
 // Lateral offset (metres, + = right of travel) of the centre of `lane` for traffic on edge e.
 // Two-way roads: slack beyond the travel lanes is split between a centre gap (turn lane/median) and the shoulder.
-export function laneOffset(e, lane) {
+export function laneOffset(e, lane, dir = 1) {
+  if (e.x) { const L = driveLanes(e.x, dir); return L[Math.max(0, Math.min(L.length - 1, lane))].o; }
   const n = lanesPerDir(e);
   if (e.t === 4 && !e.ow && n === 1 && e.w >= 9.5) return 1.6; // a residential street: drive the middle, clear of the cars parked at the curb
   if (e.ow) { const lw = clamp(e.w / n, 2.8, 3.7); return (lane - (n - 1) / 2) * lw; }
@@ -74,7 +79,7 @@ export function buildIntersections({ edges, nodeEdges, NX, lightNodes, names = [
         }
         const setback = clamp((cross || e.w) / 2 + 2.5, 4, 16);
         const ap = {
-          id: aid++, inter, ei: e.i, node: n, dx, dz, nx: NX[n * 2], nz: NX[n * 2 + 1], lanes: lanesPerDir(e), width: e.w,
+          id: aid++, inter, ei: e.i, node: n, dx, dz, nx: NX[n * 2], nz: NX[n * 2 + 1], lanes: lanesPerDir(e, e.b === n ? 1 : -1), dir: e.b === n ? 1 : -1, width: e.w,
           oneway: e.ow, cls: e.t, name: e.name || '', crossName: '', setback,
           stopX: NX[n * 2] - dx * setback, stopZ: NX[n * 2 + 1] - dz * setback, axis: 0,
         };
@@ -85,7 +90,8 @@ export function buildIntersections({ edges, nodeEdges, NX, lightNodes, names = [
     assignAxes(inter);
     for (const ap of inter.approaches) {
       // multi-lane approaches on collector-or-bigger roads get a dedicated left-turn signal head (protected/permissive left)
-      ap.leftArrow = ap.lanes >= 2 && ap.cls <= 3 && inter.approaches.length >= 3;
+      const X = edges[ap.ei].x, DL = X && driveLanes(X, ap.dir);
+      ap.leftArrow = ap.cls <= 3 && inter.approaches.length >= 3 && (DL && DL.some(l => l.t) ? DL.some(l => /^[UL]+$/.test(l.t)) : ap.lanes >= 2 || !!(X && X.mid > 2.6)); // the map's own left-turn lane where it knows the lanes
       const counts = new Map();
       for (const o of inter.approaches) if (o.axis !== ap.axis && o.name && o.name !== ap.name) counts.set(o.name, (counts.get(o.name) || 0) + 1);
       let best = '', bc = 0; for (const [nm, c] of counts) if (c > bc) { best = nm; bc = c; }

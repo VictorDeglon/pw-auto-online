@@ -27,6 +27,11 @@ export function roadFitter(buildings, G = 24) {
     }
     return Math.max(w, half * 2);
   };
+  // how wide a road that wants to be `want` can be with its walk before it meets a building, never under `least` (src/world/lanes.js)
+  fit.clear = (want, least, walk, pts) => { let half = want / 2; const lo = Math.min(least, want) / 2;
+    for (let k = 0; k < pts.length - 2 && half > lo; k += 2) { const ax = pts[k], az = pts[k + 1], bx = pts[k + 2], bz = pts[k + 3], L = Math.hypot(bx - ax, bz - az); if (L < 0.01) continue; const nx = -(bz - az) / L, nz = (bx - ax) / L;
+      for (let s = 0; s <= L; s += 4) { const x = ax + (bx - ax) * s / L, z = az + (bz - az) * s / L; while (half > lo && (inside(x + nx * (half + walk), z + nz * (half + walk)) || inside(x - nx * (half + walk), z - nz * (half + walk)))) half -= 0.25; } }
+    return Math.max(lo, half) * 2; };
   fit.inside = inside; // is (x, z) inside any building (the yard planner uses it too)
   return fit;
 }
