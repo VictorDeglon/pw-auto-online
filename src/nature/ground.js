@@ -175,14 +175,15 @@ float tfH(vec2 p) { uvec2 q = uvec2(ivec2(p)); uint n = q.x * 1597334677u ^ q.y 
 float tfN(vec2 p) { vec2 i = floor(p), f = p - i; f = f * f * (3.0 - 2.0 * f); return mix(mix(tfH(i), tfH(i + vec2(1.0, 0.0)), f.x), mix(tfH(i + vec2(0.0, 1.0)), tfH(i + vec2(1.0, 1.0)), f.x), f.y); }
 vec3 turf(vec2 p, float field, vec2 look, float dist) {
   float lot = tfN(p * 0.036 + 40.1), big = tfN(p * 0.11 + 21.3), mid = tfN(p * 0.62 + 3.7), fine = tfN(p * 2.3 + 9.1);
-  vec3 c = mix(vec3(0.046, 0.094, 0.027), vec3(0.074, 0.124, 0.031), smoothstep(0.3, 0.7, lot + (big - 0.5) * 0.3));
-  c = mix(c, mix(vec3(0.175, 0.145, 0.072), vec3(0.09, 0.115, 0.036), smoothstep(0.35, 0.7, mid)), smoothstep(0.7, 0.86, lot + (big - 0.5) * 0.25) * (1.0 - field * 0.7) * 0.8);
-  c = mix(c, vec3(0.052, 0.11, 0.031), smoothstep(0.64, 0.74, mid + (fine - 0.5) * 0.25) * 0.65);
-  c = mix(c, vec3(0.19, 0.16, 0.076), smoothstep(0.66, 0.9, big + (fine - 0.5) * 0.3) * mix(0.55, 0.4, field));
+  // a watered lawn in the sun is a warm green, near (115, 140, 65) in photographs of Poway's parks; those are even, the yards each their own
+  vec3 c = mix(vec3(0.076, 0.124, 0.027), vec3(0.108, 0.156, 0.033), smoothstep(0.3, 0.7, mix(lot, 0.55, field * 0.6) + (big - 0.5) * 0.3));
+  c = mix(c, mix(vec3(0.215, 0.18, 0.088), vec3(0.13, 0.145, 0.044), smoothstep(0.35, 0.7, mid)), smoothstep(0.76, 0.9, lot + (big - 0.5) * 0.25) * (1.0 - field) * 0.75);
+  c = mix(c, vec3(0.066, 0.13, 0.031), smoothstep(0.64, 0.74, mid + (fine - 0.5) * 0.25) * mix(0.55, 0.22, field));
+  c = mix(c, vec3(0.215, 0.18, 0.086), smoothstep(0.68, 0.92, big + (fine - 0.5) * 0.3) * mix(0.42, 0.07, field));
   float w = mix(0.55, 1.9, field), a = mix(1.571, 0.35, field); vec2 along = vec2(cos(a), sin(a)), over = vec2(-along.y, along.x);
   float s = dot(p, over) / w + (mid - 0.5) * 0.12, up = smoothstep(-0.25, 0.25, sin(s * 3.14159)) * 2.0 - 1.0; // laid up the strip, then back down it
-  c *= 1.0 + up * dot(look, along) * mix(0.07, 0.2, field) * (1.0 - smoothstep(w * 35.0, w * 110.0, dist));
-  return c * (0.86 + 0.18 * big + 0.14 * fine);
+  c *= 1.0 + up * dot(look, along) * mix(0.05, 0.13, field) * (1.0 - smoothstep(w * 35.0, w * 110.0, dist));
+  return c * (0.9 + 0.12 * big + 0.1 * fine);
 }
 `;
 export const HOLE_U = { gHoles: { value: null }, gHoleP: { value: null }, gHoleR: { value: [0, 0, 16, 0] }, gHoleOn: { value: 0 } };
