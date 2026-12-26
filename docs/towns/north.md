@@ -1,0 +1,76 @@
+# The north: the lake, the mountains, the ranches and the back country
+
+Zones 8, 9, 10, 11 and 13 of [ZONES.md](../ZONES.md), then everything out to Julian and Palomar. Code: `src/world/towns/north.js` and
+`src/world/towns/north/`; assets: `assets/towns/north/` (3 MB, licences in its `LICENSE.md`); tools: `tools/towns/north/`.
+
+## What stands there
+
+| Where | What | File |
+|---|---|---|
+| Lake Poway | boat dock with rental skiffs and pedal boats, concession, fishing float, the earth dam (rock faces, crest rail, spillway under its road), the park above the shore, ranger building, trailhead boards, the camp in the oaks under the dam | `lake.js` |
+| Trails and dirt roads | 63 km in 45 lines: tread, ruts, cut bank, spill, steps where it is steep, logs across it where water would run, kicked stones, litter under oaks; nothing is laid where a line crosses a street | `paths.js`, `traced.js`, `traced2.js` |
+| Mount Woodson | the cantilevered ledge near the top, the top and its masts, the mapped boulders as one set with detail by distance, split stones with fresh faces | `woodson.js` |
+| Blue Sky and 27 creeks (21.6 km) | cobble and pebble beds, bars, drift wood, fallen trunks, deep litter, the gate, picnic ground, log circle, numbered posts | `creeks.js` |
+| Estates and ranches | rock walls, white rail fences, gated entries of five kinds, corrals with shed, trough, hay, horses, water tanks, windmills, tennis courts, 130 blocks of citrus and avocado | `estates.js` |
+| Two golf courses | nine striped greens with collars, bunkers with a grass lip on the green's side, tees, flags, 17 cart paths, carts, three ponds with rushes | `golf.js` |
+| Ramona, Julian, Fallbrook, Lakeside | main streets of 152 storefronts from one kit: false fronts, brick with a stepped parapet, stucco, adobe, gables; recessed doors, show windows with goods in them, porches, awnings, faded advertisements on the side walls | `mainstreet.js`, `street-data.js` |
+| Palomar | the great dome: drum, gallery, ribbed half sphere, two shutters that part at night while the dome turns | `backcountry.js` |
+| Cuyamaca | some 2,100 dead trunks, grey or charred, in stands on the slopes; rail fences on the meadows; the park's sign and a board about the 2003 fire | `backcountry.js` |
+| Orchards and groves | apples round Julian, citrus and avocado at Valley Center, Fallbrook and San Pasqual (49 blocks); four fruit stands, two of them with a barn; the gum trees at Ramona's western gate | `backcountry.js` |
+| Lake Hodges, Mission Trails | the foot bridge's thin ribbon in three spans, the dam of leaning arches between buttresses, the ruined mission dam in its gorge with its look-out | `waterworks.js` |
+| Everything between | which kinds of house stand where, and barns where the map only says "building" | `rules.js` |
+
+All names on boards and shops are made up; place and trail names are real.
+
+## Composing wild land
+
+The part of the craft this town works out for everybody. What the big games say in public is less than what is often repeated about them:
+
+- *Far Cry 5* ([PlayStation Blog](https://blog.playstation.com/2018/03/22/the-procedural-world-generation-of-far-cry-5/)): recipes that "react to the physical features of the land"; thicker
+  forest on slopes "protected from direct sunlight"; species that "fight for the ground"; grass by the soil's damp, laid along the wind. **Taken:** aspect and water first, then species against each other.
+- *Ghost of Tsushima* ([PlayStation Blog](https://blog.playstation.com/2020/07/09/crafting-the-world-of-tsushima/)): "limiting the types of foliage in biomes", and less noise in the textures. **Taken:** one plant rules a stand; two or
+  three others are guests. A hillside of everything everywhere reads as noise.
+- *Horizon Zero Dawn* ([slides](https://www.guerrilla-games.com/media/News/Files/GDC2017_VanMuijden_GPUBasedProceduralPlacementInHorizonZeroDawn.pdf)): placement worked out on the GPU. The slides were too big to open here, so nothing is quoted from them.
+
+What decides a spot, in this order (angles and distances by eye, from photographs and the aerial). Each question can only narrow what the one before it left:
+
+1. **Water.** Metres above and beside the nearest channel. In it: bare cobble, willow at the edge. On the bar: sycamore, leaning over the bed. First bench: coast live oak, crowns touching, 6 to 9 m apart with gaps by
+   noise. Foot of the hill: toyon and scrub oak. Above 10 m over the bed the creek has no say.
+2. **Sun.** North faces: chaparral closed to eight tenths, darker, taller, few gaps. South faces: sage and buckwheat, knee high, tan ground showing between. The line between the two follows the ridge, never a straight edge.
+3. **Slope.** Under 6 degrees: grass, single oaks. 6 to 30: brush. Over 30: brush thins and rock shows. Over 40: rock with plants only in its cracks.
+4. **Rock.** Boulders sit where the ridge narrows and on spurs, big ones first, then their children downhill of them, then grit. A boulder sheds water: the ring at its foot is the greenest on a dry slope.
+5. **People and fire.** 30 m of cleared ground round a house; a trail's downhill side open, its cut bank above; burned slopes keep standing trunks with waist-high regrowth between.
+
+And how it reads:
+
+| From | What the eye wants | What does it here |
+|---|---|---|
+| 5 m | the ground's own story: litter under this tree, pebbles in this rut, a stone sunk into the soil and not lying on it | ragged patches of litter and grit (`Y.blots`), stones sunk by a fifth of their width, tread and bank as separate materials |
+| 50 m | stands and gaps, one plant ruling each; silhouettes against the next slope; a line that leads (trail, fence, creek) | 18 m stands in `src/nature/wild.js`; trails as a plain pale strip out to half a kilometre |
+| 1 km | tone, not plants: dark north faces, tan south faces, pale rock on the skyline, the dark thread of each creek | the brush drawn by the GPU to 560 m, the aerial photo beyond it, boulders with three far shapes that keep their outline |
+
+Mistakes made here, so that nobody repeats them: boulders simplified by clustering turned into mushrooms on the skyline (keep the widest ring at the ground); trails traced from the map ran over streets;
+a rock face laid on a height grid let the ground through at every hollow (lift it by how hollow the ground is, `hollow()` in `lake.js`).
+
+## Numbers
+
+Triangles and draws of these places alone, counted in Node by `tools/towns/north/census.mjs` (no graphics card here, so no frame rate is claimed). "Round you" is the worst spot, everything drawn from there.
+
+| Places | Round you at most |
+|---|---|
+| Lake Poway | 287,000 triangles, 121 draws |
+| Woodson: ledge, top, trail | 500,000 triangles, 82 draws (it was 2.36 million and 249) |
+| Creeks | 205,000 triangles, 41 draws |
+| Estates, corrals, High Valley | 212,000 triangles, 167 draws |
+| Golf | 44,000 triangles, 142 draws |
+| Ramona's main street | 212,000 triangles, 196 draws, 34 MB |
+| Cuyamaca | 194,000 triangles, 55 draws |
+
+## Sources and licences
+
+- Trails, creeks, fences, bunkers, cart paths, ponds, the lines of the bridge and the dams: OpenStreetMap, (c) OpenStreetMap contributors, [ODbL](https://www.openstreetmap.org/copyright), through the Overpass API.
+- Aerial photos looked at, not shipped: USGS [The National Map](https://www.usgs.gov/programs/national-geospatial-program/national-map), NAIP, public domain.
+- The lake: [City of Poway](https://poway.org/739/Lake-Poway), its [boats](https://ca-poway.civicplus.com/967/Boating) and [concession](https://poway.org/432/Concession), [Wikipedia](https://en.wikipedia.org/wiki/Lake_Poway). The ledge: [Wikipedia](https://en.wikipedia.org/wiki/Potato_Chip_Rock).
+- Scans, all CC0, Poly Haven: [leaves](https://polyhaven.com/a/forest_leaves_04), [river pebbles](https://polyhaven.com/a/ganges_river_pebbles).
+- Corrals, courts, walls and gates are placed where the aerial shows something like them; their kind is a guess. Nothing about owners is known or used.
+
