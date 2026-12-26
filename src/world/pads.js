@@ -70,13 +70,15 @@ export function createPads(rect) {
     return true;
   };
   const near = q => { const s = new Set(); for (const c of cellsOf(q)) for (let k = c * SLOTS; k < c * SLOTS + SLOTS && grid[k]; k++) s.add(list[grid[k] - 1]); return s; };
+  // a terrace is level; an apron (below) has its own height at each corner: along -, along +, then the far side + and -
+  const topOf = (q, lx, ly) => { const H = q.h4; if (!H) return q.y; const a = lx / q.hu * 0.5 + 0.5, b = ly / q.hv * 0.5 + 0.5; return (H[0] * (1 - a) + H[1] * a) * (1 - b) + (H[3] * (1 - a) + H[2] * a) * b; };
   function at(x, z, g = -1e9) {
     if (!list.length) return null;
     const gx = Math.floor((x - X0) / CELL), gz = Math.floor((z - Z0) / CELL); if (gx < 0 || gz < 0 || gx >= NX || gz >= NZ) return null;
     let h = null, level = false; const c = gz * NX + gx, S2 = steps.get(c);
     for (let k = c * SLOTS, e = k + SLOTS; k < e; k++) {
       const id = grid[k]; if (!id) break; const q = list[id - 1], dx = x - q.cx, dz = z - q.cz;
-      if (within(q, dx * q.tx + dz * q.tz, dx * q.tz - dz * q.tx) && (h === null || q.y > h)) { h = q.y; level = true; }
+      const lx = dx * q.tx + dz * q.tz, ly = dx * q.tz - dz * q.tx; if (!within(q, lx, ly)) continue; const v = topOf(q, lx, ly); if (h === null || v > h) { h = v; level = true; }
     }
     if (S2) for (const q of S2) { const dx = x - q.cx, dz = z - q.cz, lx = dx * q.tx + dz * q.tz; if (!within(q, lx, dx * q.tz - dz * q.tx)) continue; const v = q.y + q.g * lx; if (h === null || v > h) h = v; }
     return h === null || level ? h : Math.max(h, g); // a stair outside the terraces stands on the ground, never under it
@@ -311,13 +313,22 @@ export function createPads(rect) {
     for (const q of lot.stairs) for (const c of cellsOf(q)) { let a = steps.get(c); if (!a) steps.set(c, a = []); a.push(q); }
     return true;
   }
+  // a strip of front yard graded from the house (y0, level across) out to whatever the ground is len metres on: a drive that
+  // meets its garage door square, a path down to a door that sits under the lawn. F: the front wall's frame, u0..u1 along it
+  function apron(F, u0, u1, len, y0, ground) {
+    const pt = (u, d) => [F.ax + F.tx * u + F.ox * d, F.az + F.tz * u + F.oz * d], a = ground(...pt(u0, len)), b = ground(...pt(u1, len)), H = F.ox * F.tz - F.oz * F.tx > 0 ? [y0, y0, b, a] : [a, b, y0, y0];
+    for (let i = 1; i < 4; i++) { const k = Math.round((H[i] - H[0]) / 0.02); if (Math.abs(k) > 127) return null; H[i] = H[0] + k * 0.02; } // (2 cm steps from the first corner: what the ground shader is told, cuts())
+    const q = { ...rectOf(pt, u0, u1, 0, len, F), h4: H, y: Math.max(...H), r: 0, rm: 0 }; q.outline = q.corners; return q;
+  }
+  function addStairs(L) { for (const q of L) { q.stair = true; q.corners ||= rectCorners(q.cx, q.cz, q.tx, q.tz, q.hu, q.hv); for (const c of cellsOf(q)) { let a = steps.get(c); if (!a) steps.set(c, a = []); a.push(q); } } }
   function cuts() { // for the ground shader: SLOTS / 2 RGBA8 texels a cell (two terrace numbers each, 16 bits), a table of terraces
     const W = SLOTS / 2, G = new Uint8Array(NX * NZ * W * 4), T = new Float32Array(1024 * Math.max(1, Math.ceil(list.length * 2 / 1024)) * 4);
     for (let c = 0; c < NX * NZ; c++) for (let k = 0; k < SLOTS; k++) { const id = grid[c * SLOTS + k]; if (!id) break; const gz = Math.floor(c / NX), gx = c % NX, o = (gz * NX * W + gx * W + (k >> 1)) * 4 + (k & 1) * 2; G[o] = id >> 8; G[o + 1] = id & 255; }
-    list.forEach((q, i) => T.set([q.cx, q.cz, q.hu, q.hv, q.tx, q.tz, q.y, q.r ? q.rm * 16 + Math.min(15.9, q.r) : 0], i * 8));
+    const e = (H, i) => Math.round((H[i] - H[0]) / 0.02) + 128; // an apron: its other corners over the first, a byte each, below zero
+    list.forEach((q, i) => T.set([q.cx, q.cz, q.hu, q.hv, q.tx, q.tz, q.h4 ? q.h4[0] : q.y, q.h4 ? -(1 + e(q.h4, 1) + e(q.h4, 2) * 256 + e(q.h4, 3) * 65536) : q.r ? q.rm * 16 + Math.min(15.9, q.r) : 0], i * 8));
     return { grid: G, nx: NX, nz: NZ, slots: SLOTS, rect: [X0, Z0, CELL], table: T };
   }
-  return { plan, add, at, tread, cuts, list, get n() { return list.length; } };
+  return { plan, add, addStairs, apron, topOf: (q, x, z) => topOf(q, (x - q.cx) * q.tx + (z - q.cz) * q.tz, (x - q.cx) * q.tz - (z - q.cz) * q.tx), at, tread, cuts, list, get n() { return list.length; } };
 }
 
 function rectCorners(cx, cz, tx, tz, hu, hv) { return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => [cx + tx * i * hu + tz * j * hv, cz + tz * i * hu - tx * j * hv]); }

@@ -2521,6 +2521,11 @@ function finishPads() {
   };
   for (const q of PADS.list) {
     const zone = inCore(q.cx, q.cz), cells = cellsFor(q, zone), y = q.y;
+    if (q.h4) { // an apron: metre-long strips, so its twist lies flat in each
+      const [A, B, C, D2] = q.corners, L = Math.max(Math.hypot(B[0] - A[0], B[1] - A[1]), 0.1), k = Math.max(1, Math.ceil(L)), at = (a, b, s) => [a[0] + (b[0] - a[0]) * s, a[1] + (b[1] - a[1]) * s], v = p => [p[0], PADS.topOf(q, p[0], p[1]), p[1]];
+      for (const [mesh, uv, x0, z0, x1, z1] of cells) for (let i = 0; i < k; i++) { const poly = clipRect([at(A, B, i / k), at(A, B, (i + 1) / k), at(D2, C, (i + 1) / k), at(D2, C, i / k)], x0, z0, x1, z1); if (poly.length < 3) continue; const a = acc(mesh); for (let j = 1; j < poly.length - 1; j++) put(a, uv, [v(poly[0]), v(poly[j]), v(poly[j + 1])], 0, 1, 0); }
+      continue;
+    }
     for (const [mesh, uv, x0, z0, x1, z1] of cells) { // the top, split where it crosses into another tile
       const poly = clipRect(q.outline, x0, z0, x1, z1); if (poly.length < 3) continue; const a = acc(mesh);
       for (let k = 1; k < poly.length - 1; k++) put(a, uv, [[poly[0][0], y, poly[0][1]], [poly[k][0], y, poly[k][1]], [poly[k + 1][0], y, poly[k + 1][1]]], 0, 1, 0);
@@ -2972,6 +2977,33 @@ function cutDrives() {
   }
   console.info('[roads] house drives', n, 'curb cuts', cut, 'no curb', open, Math.round(performance.now() - t0) + ' ms');
 }
+// The front of every house against its ground, once the drives have cut their curbs: where the hill runs across a drive it's
+// graded to meet the garage door square; a door under the lawn gets a path cut down to it; one well over it, steps to walk up
+function gradeFronts() {
+  if (!PADS || !PADS.apron) return; const t0 = performance.now(); let drives = 0, paths = 0, flights = 0;
+  for (const B of BLD) {
+    const Y = B && B.yard, y = B && B.ground; if (!Y || y === undefined || !inCorePhoto(B.cx, B.cz, 60)) continue; const F = Y.f, pt = (u, d) => [F.ax + F.tx * u + F.ox * d, F.az + F.tz * u + F.oz * d];
+    const strip = (u0, u1, len, fill) => { const a = y - drapeAt(...pt(u0 + 0.1, 0.4)), b = y - drapeAt(...pt(u1 - 0.1, 0.4)), lo = Math.min(a, b), hi = Math.max(a, b); if (!(lo < -0.12 || (fill && hi > 0.12)) || lo < -2.3 || hi > 2.3) return false;
+      const q = PADS.apron(F, u0, u1, len, y - 0.07, drapeAt); if (!q || !PADS.add({ pads: [q], stairs: [] }, padMesh)) return false; (Y.aprons ||= []).push([u0, u1, len]); return true; };
+    if (Y.gar && Y.drive) { const Q = Y.drive, G = Y.gar, len = Math.min(10, Math.hypot(Q[3][0] - Q[0][0], Q[3][1] - Q[0][1]) - 0.6, Math.hypot(Q[2][0] - Q[1][0], Q[2][1] - Q[1][1]) - 0.6); if (len > 2 && strip(G.gx0 - 0.35, G.gx0 + G.gw + 0.35, len, true)) drives++; }
+    { const uc = Y.door + 0.48, deep = Math.max(drapeAt(...pt(uc - 0.7, 0.4)), drapeAt(...pt(uc + 0.7, 0.4))) - y; if (deep > 0.12) { let d = 1; const want = Math.min(7, Math.max(2.4, deep / 0.18)); while (d < want) { const p = pt(uc, d + 0.6); if (ROADS.onRoad(p[0], p[1], 0.2) || ROAD_FIT.inside(p[0], p[1])) break; d += 0.2; } if (d > 1.4 && strip(Y.door - 0.35, Y.door + 1.31, d, false)) paths++; } }
+  }
+  for (const B of BLD) { // (every yard's ground settled)
+    const Y = B && B.yard; if (!Y || !inCorePhoto(B.cx, B.cz, 60)) continue; const s = Y.steps = frontSteps(B); if (!s) continue; const F = Y.f, run = s.n * 0.3, at = d => [s.mx + F.ox * (d - 0.65), s.mz + F.oz * (d - 0.65)], c = at(1.3 + run / 2); flights++;
+    PADS.addStairs([{ cx: s.mx, cz: s.mz, tx: F.tx, tz: F.tz, hu: 0.78, hv: 0.65, y: s.fy + 0.02, g: 0 }, { cx: c[0], cz: c[1], tx: F.ox, tz: F.oz, hu: run / 2, hv: 0.7, y: (s.fy + s.y1) / 2 + 0.01, g: -(s.fy + 0.02 - s.y1) / run }]);
+    const W = Y.walk; if (W) { const L = Math.hypot(W[3][0] - W[0][0], W[3][1] - W[0][1]), k = (1.25 + run) / L; if (k > 0.9) Y.walk = null; else { const m = (a, b) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]; Y.walk = [m(W[0], W[3]), m(W[1], W[2]), W[2], W[3]]; } } // the walk starts at their foot
+    if (Y.walk2) { const uc = Y.door + 0.48, U = Y.walk2.map(([x, z]) => (x - F.ax) * F.tx + (z - F.az) * F.tz), hi = Math.max(...U), lo = Math.min(...U), a = lo > uc - 0.2 ? Math.max(lo, uc + 0.7) : lo, b = lo > uc - 0.2 ? hi : Math.min(hi, uc - 0.7); Y.walk2 = b - a > 0.3 ? [pt2(F, a, 1.6), pt2(F, b, 1.6), pt2(F, b, 2.8), pt2(F, a, 2.8)] : null; }
+  }
+  console.info('[yards] drives graded', drives, 'sunk doors', paths, 'front steps', flights, Math.round(performance.now() - t0) + ' ms');
+}
+const pt2 = (F, u, d) => [F.ax + F.tx * u + F.ox * d, F.az + F.tz * u + F.oz * d];
+// a door more than a step up: n steps from its sill (fy) down to the ground (y1), under a porch at (mx, mz); foot: what the porch stands on
+function frontSteps(B) {
+  const Y = B.yard, F = Y.f, q = Y.stoop, fy = B.ground, mx = (q[0][0] + q[2][0]) / 2, mz = (q[0][1] + q[2][1]) / 2; if (fy == null) return null;
+  const at = d => [mx + F.ox * (d - 0.65), mz + F.oz * (d - 0.65)], up = fy - drapeAt(...at(1.35)); let n = 0, y1 = 0; if (!(up > 0.34 && up < 4)) return null;
+  for (n = 1; n < 26; n++) { const e = at(1.3 + n * 0.3); if (ROADS && ROADS.onRoad(e[0], e[1], 0.2)) return null; y1 = drapeAt(e[0], e[1]); if (fy - n * 0.172 <= y1 + 0.03) break; }
+  return n < 26 && fy - y1 > 0.3 ? { n, y1, fy, mx, mz, foot: Math.min(drapeAt(...q[0]), drapeAt(...q[1]), drapeAt(...q[2]), drapeAt(...q[3])) - 0.3 } : null;
+}
 function drawYard(ch, B) {
   // the drive and the walks: broom-finished concrete from new and pale to old and grey, some of it coloured when it was poured, and out on the ranches decomposed granite
   const Y = B.yard, dk = ((B.seed ?? 0.5) * 53) % 1, conc = [[0.84, 0.83, 0.8], [0.72, 0.71, 0.68], [0.93, 0.92, 0.88], [0.62, 0.61, 0.59], [0.86, 0.78, 0.66], [0.78, 0.64, 0.52], [0.7, 0.72, 0.72], [0.84, 0.83, 0.8], [0.66, 0.52, 0.44]][Math.floor(dk * 9)], dirt = B.plan && B.plan.look === 'ranch' && dk * 9 % 1 < 0.3;
@@ -2992,12 +3024,14 @@ function drawYard(ch, B) {
       for (let s0 = 0; s0 < L - 0.01; s0 += 2) { const s1 = Math.min(L, s0 + 2), mx = a[0] + tx * (s0 + s1) / 2, mz = a[1] + tz * (s0 + s1) / 2, y = cAt(mx, mz); obox(ch.wall[3], mx, mz, tx, tz, (s1 - s0) / 2, 0.07, y - 0.1, y + 0.1, CONC); } }
   }
   FAC = [1, 100, STYLE.shed, 0];
+  for (const [u0, u1, len] of Y.aprons || []) for (const [u, s] of [[u0, -1], [u1, 1]]) for (let k = 0, n = Math.max(1, Math.round(len)); k < n; k++) { // a graded drive's edges: a low concrete wall where the lawn stands over it, or it over the lawn
+    const d = (k + 0.5) * len / n, hd = len / n / 2, h = cAt(...pt2(F, u - s * 0.06, d)), g0 = cAt(...pt2(F, u + s * 0.2, d - hd)), g1 = cAt(...pt2(F, u + s * 0.2, d + hd)), g = (g0 + g1) / 2; if (Math.abs(h - g) < 0.07) continue;
+    const [x, z] = pt2(F, u + s * 0.06, d); obox(ch.wall[3], x, z, F.ox, F.oz, hd, 0.06, Math.min(h, g0, g1) - 0.25, g > h ? Math.max(g0, g1) + 0.05 : h + 0.1, CONC); }
   { // the step at the front door: a concrete stoop, a riser high
     const q = Y.stoop, mx = (q[0][0] + q[2][0]) / 2, mz = (q[0][1] + q[2][1]) / 2, y = Math.max(cAt(q[0][0], q[0][1]), cAt(q[1][0], q[1][1]), cAt(mx, mz));
-    const fy = B.pad ? null : B.ground, at = d => [mx + F.ox * (d - 0.65), mz + F.oz * (d - 0.65)], up = fy == null ? 0 : fy - cAt(...at(1.35)); let n = 0, y1 = 0;
-    if (up > 0.34 && up < 4) for (n = 1; n < 26; n++) { const e = at(1.3 + n * 0.3); if (ROADS && ROADS.onRoad(e[0], e[1], 0.2)) { n = 0; break; } y1 = cAt(e[0], e[1]); if (fy - n * 0.172 <= y1 + 0.03) break; }
-    if (n > 0 && n < 26 && fy - y1 > 0.3) { // a door more than a step up (a house on a slope): a porch at its sill and a flight down to the walk
-      obox(ch.wall[3], mx, mz, F.tx, F.tz, 0.78, 0.65, Math.min(y, cAt(...at(1.3))) - 0.3, fy + 0.02, CONC);
+    const at = d => [mx + F.ox * (d - 0.65), mz + F.oz * (d - 0.65)], st = Y.steps !== undefined ? Y.steps : frontSteps(B);
+    if (st) { const { n, y1, fy } = st; // a door more than a step up (a house on a slope): a porch at its sill and a flight down to the walk
+      obox(ch.wall[3], mx, mz, F.tx, F.tz, 0.78, 0.65, st.foot, fy + 0.02, CONC);
       const [sx, sz] = at(1.3); yardStairs(ch, { x: sx, z: sz, tx: F.ox, tz: F.oz, y0: fy + 0.02, y1, n, tread: 0.3, w: 1.4 }, BLOCK_C[Math.floor(B.seed * 997) % BLOCK_C.length]); FAC = [1, 100, STYLE.shed, 0];
       if (fy - y1 > 0.75) for (const sd of [-0.72, 0.72]) { const c = hex(0x1c1b19), Q = (d, o) => { const [x, z] = at(d); return [x + F.tx * sd + F.ox * o, z + F.tz * sd + F.oz * o]; }; // its handrails
         for (let k = 0; k <= n; k += Math.max(2, Math.round(n / 3))) { const [x, z] = Q(1.3 + k * 0.3, 0); obox(ch.coping, x, z, F.tx, F.tz, 0.02, 0.02, fy - k * (fy - y1) / n + 0.25, fy - k * (fy - y1) / n + 0.92, c); }
@@ -4516,7 +4550,7 @@ async function buildWorld() {
   progress('Filling in ' + D.houses.length.toLocaleString() + ' houses from the photo…'); await tick();
   count = 0;
   for (const hs of D.houses) { if (PHS.phsSkip(hs[0], hs[1])) continue; addHouse(hs[0], hs[1], hs[2], hs[3], hs[4], hs[5], hs[6]); if (++count % 3000 === 0) { progress(`Building houses… ${count.toLocaleString()}`); await tick(); } } // PHS
-  cutDrives();
+  cutDrives(); gradeFronts();
   { const t0 = performance.now(); SHOP_PLAN = planShops({ BLD, POIS, heightAt, open: (x, z) => inParkingLot(x, z) || offLimits(x, z, 0), isRetail: B => B.plan.type === 'shop' || B.plan.type === 'strip' || B.plan.type === 'bigbox', other: (x, z, B) => ROAD_FIT.inside(x, z) && !pip(x, z, B.flat) });
     console.info('[shops]', SHOP_PLAN.bays.length, 'storefronts in', SHOP_PLAN.centres.length, 'centres,', SHOP_PLAN.bays.filter(b => !b.fill).length, 'of them mapped stores,', Math.round(performance.now() - t0), 'ms'); }
   { const t0 = performance.now(); finishPads(); console.info('[pads]', PADS ? PADS.n : 0, 'terraces on graded lots: planned in', Math.round(PAD_MS), 'ms, added to the terrain in', Math.round(performance.now() - t0), 'ms'); POOL_GRID = null; }

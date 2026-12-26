@@ -175,6 +175,9 @@ float padCut(vec3 p, vec3 n) { // 1: inside a pad, and not at its level
       int t = int(id) * 2; vec4 a = texelFetch(gPadP, ivec2(t % 1024, t / 1024), 0), b = texelFetch(gPadP, ivec2((t + 1) % 1024, (t + 1) / 1024), 0);
       vec2 d = p.xz - a.xy, l = vec2(dot(d, b.xy), d.x * b.y - d.y * b.x);
       if (abs(l.x) >= a.z || abs(l.y) >= a.w) continue;
+      if (b.w < 0.0) { // an apron: a height at each corner (src/world/pads.js cuts)
+        float v = -b.w - 1.0, v2 = floor(v / 256.0), h3 = floor(v / 65536.0), h2 = v2 - h3 * 256.0, h1 = v - v2 * 256.0; vec2 s = l / a.zw * 0.5 + 0.5;
+        return abs(p.y - b.z - 0.02 * mix(mix(0.0, h1 - 128.0, s.x), mix(h3 - 128.0, h2 - 128.0, s.x), s.y)) > 0.05 ? 1.0 : 0.0; }
       float m = floor(b.w / 16.0), r = b.w - m * 16.0; // a rounded corner: radius r, the corners in the bits of m
       if (r > 0.0) { vec2 e = abs(l) - (a.zw - r); float bit = (l.x > 0.0 ? 1.0 : 0.0) + (l.y > 0.0 ? 2.0 : 0.0);
         if (e.x > 0.0 && e.y > 0.0 && mod(floor(m / exp2(bit)), 2.0) > 0.5 && dot(e, e) > r * r) continue; }
