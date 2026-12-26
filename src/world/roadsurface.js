@@ -170,7 +170,7 @@ export class RoadSurface {
   _trimWalks(cut) {
     let n = 0; this.roads.forEach((r, i) => { if (!r || r[1] < 1 || r[1] > 5 || !r[3] || !this.curb[i] || !(this.sw[i] > 0)) return; const p = r[3], sw = this.sw[i], C = this.cuts[i]; for (const sd of [1, -1]) { let s0 = 0, on = -1; const had = C ? C[sd > 0 ? '1' : '-1'].slice() : [];
       for (let k = 0; k + 3 < p.length; k += 2) { const dx = p[k + 2] - p[k], dz = p[k + 3] - p[k + 1], l = Math.hypot(dx, dz); if (l < 0.01) continue; const nx = -dz / l * sd, nz = dx / l * sd;
-        for (let d = (2 - s0 % 2) % 2; d < l; d += 2) { const s = s0 + d; let hit = false; if (!had.some(v => s > v[0] && s < v[1])) { const x = p[k] + dx / l * d, z = p[k + 1] + dz / l * d, h = this.hw(i, s); for (const o of [sw * 0.5, sw - 0.3]) if (this.onStreet(x + nx * (h + o), z + nz * (h + o), -0.25, i) || this.medianAt(x + nx * (h + o), z + nz * (h + o))) { hit = true; break; } }
+        for (let d = (2 - s0 % 2) % 2; d < l; d += 2) { const s = s0 + d; let hit = false; if (!had.some(v => s > v[0] && s < v[1])) { const x = p[k] + dx / l * d, z = p[k + 1] + dz / l * d, h = this.hw(i, s); for (const o of [sw * 0.5, sw - 0.3]) if (this.onStreet(x + nx * (h + o), z + nz * (h + o), -0.25, i) || this.medianAt(x + nx * (h + o), z + nz * (h + o)) || this.fillAt(x + nx * (h + o), z + nz * (h + o))) { hit = true; break; } }
           if (hit) { if (on < 0) on = s; } else if (on >= 0) { cut(i, sd > 0 ? '1' : '-1', on - 1, s - 1); n += s - on; on = -1; } } s0 += l; }
       if (on >= 0) { cut(i, sd > 0 ? '1' : '-1', on - 1, s0 + 1); n += s0 - on; } } }); return n;
   }
@@ -183,6 +183,16 @@ export class RoadSurface {
       if ((q && this.roads[q.road][1] <= 5 && q.d < this.hw(q.road, q.s) - 0.3) || this.fillAt(x, z) || this.pocketAt(x, z, 0) || this.medianAt(x, z)) hit++; }
     return hit >= 2;
   }
+  // Two junctions a few metres apart (a street that splits in two just short of the one it meets) each round off the same corner, and one
+  // return lay over the other, out in the road. The blunter of the two goes, with what it cut from the walks: they run on to meet
+  _oneCorner(corners, cuts) {
+    const G = 24, g = new Map(), key = (x, z) => Math.floor(x / G) * 100003 + Math.floor(z / G); for (const c of corners) { if (!c.town) continue; const k = key(c.cx, c.cz); let l = g.get(k); if (!l) g.set(k, l = []); l.push(c); }
+    const arc = c => { const a0 = Math.atan2(c.ta[1] - c.cz, c.ta[0] - c.cx); let da = Math.atan2(c.tb[1] - c.cz, c.tb[0] - c.cx) - a0; if (da > Math.PI) da -= Math.PI * 2; if (da < -Math.PI) da += Math.PI * 2; return [a0, da]; };
+    const inside = (d, x, z) => { const dx = x - d.cx, dz = z - d.cz, r = Math.hypot(dx, dz); if (r < d.R - d.sw - 0.1 || r > Math.hypot(d.qx - d.cx, d.qz - d.cz)) return false; const [a0, da] = arc(d); let a = Math.atan2(dz, dx) - a0; if (a > Math.PI) a -= Math.PI * 2; if (a < -Math.PI) a += Math.PI * 2; return da > 0 ? a > 0 && a < da : a < 0 && a > da; };
+    let n = 0; for (const c of corners) { if (!c.town || c.th < 1.9) continue; const [a0, da] = arc(c); let hit = false; for (let i = -1; i <= 1 && !hit; i++) for (let j = -1; j <= 1 && !hit; j++) for (const d of g.get(key(c.cx + i * G, c.cz + j * G)) || []) { if (d === c || d.off || d.th > c.th - 0.05 || (d.x === c.x && d.z === c.z)) continue; for (const f of [0.02, 0.5, 0.98]) for (const r of [c.R, c.R - c.sw * 0.5]) { const a = a0 + da * f; if (inside(d, c.cx + Math.cos(a) * r, c.cz + Math.sin(a) * r)) { hit = true; break; } } if (hit) break; }
+      if (hit) { c.off = true; n++; for (const [i, side, v] of c.cs) { const l = cuts[i][side], k = l.indexOf(v); if (k >= 0) l.splice(k, 1); } } }
+    let o = 0; for (const c of corners) { delete c.cs; if (!c.off) corners[o++] = c; } corners.length = o; this.doubled = n;
+  }
   planJunctions() {
     const roads = this.roads, at = new Map(), key = (x, z) => Math.round(x * 2) + ',' + Math.round(z * 2), cum = [];
     roads.forEach((r, i) => {
@@ -191,7 +201,7 @@ export class RoadSurface {
     });
     const posAt = (i, s, o) => { const p = roads[i][3], c = cum[i], n = c.length; s = Math.max(0, Math.min(c[n - 1], s)); let k = 0; while (k < n - 2 && c[k + 1] < s) k++; const L = c[k + 1] - c[k] || 1e-3, f = (s - c[k]) / L; o[0] = p[k * 2] + (p[k * 2 + 2] - p[k * 2]) * f; o[1] = p[k * 2 + 1] + (p[k * 2 + 3] - p[k * 2 + 1]) * f; return o; };
     const meets = this.meets = [], cuts = this.cuts = [], corners = this.corners = [], o = [0, 0];
-    const cut = (i, side, a, b) => { const c = cuts[i] || (cuts[i] = { '1': [], '-1': [], '0': [] }); c[side].push([a, b]); };
+    const cut = (i, side, a, b) => { const c = cuts[i] || (cuts[i] = { '1': [], '-1': [], '0': [] }), v = [a, b]; c[side].push(v); return v; };
     for (const inc of at.values()) {
       if (inc.length < 2 || inc.every(q => q[0] === inc[0][0])) continue;
       const [i0, k0] = inc[0], x = roads[i0][3][k0 * 2], z = roads[i0][3][k0 * 2 + 1], legs = [];
@@ -221,16 +231,17 @@ export class RoadSurface {
         const cx = x + (dB * A.dx + dA * B.dx) / sn, cz = z + (dB * A.dz + dA * B.dz) / sn;
         const sA = (cx - x) * A.dx + (cz - z) * A.dz, sB = (cx - x) * B.dx + (cz - z) * B.dz;
         if (sA > 45 || sB > 45 || sA > A.L * 0.9 || sB > B.L * 0.9) continue; // too sharp an angle, or a stub
-        for (const [P, sP] of [[A, sA], [B, sB]]) { // the side of P's road (as ribbon offsets count) the corner is on
+        const cs = []; for (const [P, sP] of [[A, sA], [B, sB]]) { // the side of P's road (as ribbon offsets count) the corner is on
           const tx = P.dx * P.sg, tz = P.dz * P.sg, side = (cx - x) * -tz + (cz - z) * tx > 0 ? '1' : '-1';
-          cut(P.i, side, P.sg > 0 ? P.s : P.s - sP, P.sg > 0 ? P.s + sP : P.s);
+          cs.push([P.i, side, cut(P.i, side, P.sg > 0 ? P.s : P.s - sP, P.sg > 0 ? P.s + sP : P.s)]);
         }
         const q = 1 / sn, qx = x + (B.w / 2 * A.dx + A.w / 2 * B.dx) * q, qz = z + (B.w / 2 * A.dz + A.w / 2 * B.dz) * q; // where the two curb lines met
         const ta = [x + A.dx * sA + (cx - x - A.dx * sA) * (A.w / 2) / dA, z + A.dz * sA + (cz - z - A.dz * sA) * (A.w / 2) / dA];
         const tb = [x + B.dx * sB + (cx - x - B.dx * sB) * (B.w / 2) / dB, z + B.dz * sB + (cz - z - B.dz * sB) * (B.w / 2) / dB];
-        corners.push({ x, z, cx, cz, R, qx, qz, ta, tb, town: !!(this.curb[A.i] && this.curb[B.i]), sw: Math.min(this.sw[A.i], this.sw[B.i]), ra: A.i, rb: B.i }); this.planRamp(corners[corners.length - 1]);
+        corners.push({ x, z, cx, cz, R, qx, qz, ta, tb, town: !!(this.curb[A.i] && this.curb[B.i]), sw: Math.min(this.sw[A.i], this.sw[B.i]), ra: A.i, rb: B.i, th, cs }); this.planRamp(corners[corners.length - 1]);
       }
     }
+    this._oneCorner(corners, cuts);
     this.planMedians(); // (its cuts are merged with the junctions')
     this.flat = 0; for (const c of corners) if (c.town && this._inRoadway(c)) { c.town = false; c.ramp = null; c.flat = true; this.flat++; }
     this.trimmed = this._trimWalks(cut);

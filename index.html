@@ -4367,16 +4367,15 @@ function paveCorner(c) {
   else for (let k = 0; k <= N; k++) cols.push({ t: (k / N * 2 - 1) * half });
   const cp = (q, r) => { const t = q.sl !== undefined ? Math.asin(Math.max(-0.99, Math.min(0.99, q.sl / r))) : q.t, a = a0 + da / 2 + sgn * t; return [c.cx + Math.cos(a) * r, c.cz + Math.sin(a) * r]; };
   const rows = Q ? [Ri, c.R - Q.L, Ro] : [Ri, Ro], va = q => (q.t + half) * c.R;
+  // the pad of raised domes at the ramp's foot, set into it: yellow on most, brick red on some; the oldest ramps have none (100 m and up across: the walk's shader draws it)
+  const hue = Q ? Math.abs(Math.sin(c.x * 12.9 + c.z * 78.2) * 43758.5) % 1 : 1, PAD = hue < 0.62 ? [0.86, 0.5, 0.03] : hue < 0.74 ? [0.32, 0.08, 0.05] : null;
   for (let k = 0; k + 1 < cols.length; k++) for (let r = 0; r + 1 < rows.length; r++) {
     const A = cols[k], B = cols[k + 1], r0 = rows[r], r1 = rows[r + 1], a = cp(A, r0), b = cp(B, r0), d = cp(A, r1), e = cp(B, r1), u0 = r0 - Ri, u1 = r1 - Ri, v0 = va(A), v1 = va(B);
-    if (r === 1 && B.sl !== undefined && B.sl > 0) { groundTri(ch.side, a[0], a[1], b[0], b[1], e[0], e[1], 0.065, WALK, [u0, v0], [u0, v1], [u1, v1], builtAt); groundTri(ch.side, a[0], a[1], e[0], e[1], d[0], d[1], 0.065, WALK, [u0, v0], [u1, v1], [u1, v0], builtAt); } // (the fold runs from a flare's foot to the ramp's top)
+    if (r === 1 && PAD && A.sl !== undefined && B.sl !== undefined && Math.max(Math.abs(A.sl), Math.abs(B.sl)) < Q.hw + 0.01) { // the ramp itself, in three: walk, pad, walk
+      for (const [d0, d1, pad] of [[Q.L, 0.81, 0], [0.81, 0.2, 1], [0.2, 0.03, 0]]) { const p = cp(A, c.R - d0), q = cp(B, c.R - d0), s = cp(A, c.R - d1), t = cp(B, c.R - d1), uv = (w, d, v) => pad ? [101 + w, d - 0.2] : [c.R - d - Ri, v], col = pad ? PAD : WALK;
+        groundTri(ch.side, p[0], p[1], q[0], q[1], s[0], s[1], 0.065, col, uv(A.sl, d0, v0), uv(B.sl, d0, v1), uv(A.sl, d1, v0), builtAt); groundTri(ch.side, q[0], q[1], t[0], t[1], s[0], s[1], 0.065, col, uv(B.sl, d0, v1), uv(B.sl, d1, v1), uv(A.sl, d1, v0), builtAt); } }
+    else if (r === 1 && B.sl !== undefined && B.sl > 0) { groundTri(ch.side, a[0], a[1], b[0], b[1], e[0], e[1], 0.065, WALK, [u0, v0], [u0, v1], [u1, v1], builtAt); groundTri(ch.side, a[0], a[1], e[0], e[1], d[0], d[1], 0.065, WALK, [u0, v0], [u1, v1], [u1, v0], builtAt); } // (the fold runs from a flare's foot to the ramp's top)
     else { groundTri(ch.side, a[0], a[1], b[0], b[1], d[0], d[1], 0.065, WALK, [u0, v0], [u0, v1], [u1, v0], builtAt); groundTri(ch.side, b[0], b[1], e[0], e[1], d[0], d[1], 0.065, WALK, [u0, v1], [u1, v1], [u1, v0], builtAt); }
-  }
-  if (Q) { // the pad of raised domes at its foot: yellow on most, brick red on some; the oldest ramps have none (100 m and up across: the walk's shader draws it)
-    const h = Math.abs(Math.sin(c.x * 12.9 + c.z * 78.2) * 43758.5) % 1, col = h < 0.62 ? [0.86, 0.5, 0.03] : h < 0.74 ? [0.32, 0.08, 0.05] : null;
-    const pp = (w, d) => { const a = c.R - d; return [c.cx + Q.ux * a - Q.uz * w, c.cz + Q.uz * a + Q.ux * w]; };
-    if (col) for (const [w0, w1] of [[-Q.hw + 0.01, 0], [0, Q.hw - 0.01]]) { const a = pp(w0, 0.2), b = pp(w1, 0.2), d = pp(w0, 0.81), e = pp(w1, 0.81), U = (w, y) => [101 + w, y];
-      groundTri(ch.side, a[0], a[1], b[0], b[1], e[0], e[1], 0.075, col, U(w0, 0), U(w1, 0), U(w1, 0.61), builtAt); groundTri(ch.side, a[0], a[1], e[0], e[1], d[0], d[1], 0.075, col, U(w0, 0), U(w1, 0.61), U(w0, 0.61), builtAt); }
   }
   if (AER.ground) { // the ground inside the corner, from the walk's back edge down to the block's (as apron() does along a street)
     // in rings a metre or so apart, each corner at the built ground's height (the mesh is held down under the road, so it dips here) with the ground's own slope, so it's one smooth shoulder: two wide rings made a creased, stepped fan

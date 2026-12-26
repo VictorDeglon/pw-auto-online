@@ -148,7 +148,7 @@ function discString(K, p, n, len, col) {
 // ---------------------------------------------------------------- distribution poles (12 kV), joint-use
 // local frame: x across the line (+x toward the road), z along the line, y up from the ground line
 //   kind: 'T' tangent, 'X' transformer, 'L' streetlight, 'D' dead-end (line arrives from -z, guy to +z), 'A' angle (guy to +x), 'C' telephone only
-function distPole(K, kind) {
+function distPole(K, kind, guyed = true) {
   const C = kind === 'C', H = C ? 9.4 : 11.9, r0 = C ? 0.13 : 0.155, r1 = C ? 0.095 : 0.105, rAt = y => r0 + (r1 - r0) * y / H;
   const dark = y => y < 0.75 ? 0.45 + 0.55 * y / 0.75 : 1, S = { P: [], N: [], T: [], C: [], D: [] };
   K.cyl([0, -0.05, 0], [0, H, 0], r0 + 0.004, r1, 14, ['wood', 1, 1], WOOD, dark);
@@ -208,7 +208,7 @@ function distPole(K, kind) {
     K.box([2.5, y + 0.3, 0], [0.66, 0.13, 0.3], 'paint', [0.56, 0.58, 0.59]); K.box([2.62, y + 0.225, 0], [0.42, 0.02, 0.22], 'lens', [1, 0.97, 0.9]);
     K.cyl([2.3, y + 0.365, 0], [2.3, y + 0.42, 0], 0.035, 0.03, 10, 'polymer', [0.15, 0.15, 0.16]);
   }
-  if (kind === 'D' || kind === 'A') { // the down guy: strand, fibreglass guy strain insulator, yellow guard, anchor rod
+  if (guyed && (kind === 'D' || kind === 'A')) { // the down guy: strand, fibreglass guy strain insulator, yellow guard, anchor rod
     const top = kind === 'D' ? [0, ya - 0.5, rAt(ya) + 0.02] : [rAt(ya) + 0.02, ya - 0.5, 0], anc = kind === 'D' ? [0, 0.15, 7.2] : [7.2, 0.15, 0];
     const gi = lerp3(top, anc, 0.12); K.cyl(top, gi, 0.0055, 0.0055, 5, 'hard', [0.45, 0.46, 0.47]); K.cyl(gi, lerp3(top, anc, 0.2), 0.013, 0.013, 6, 'polymer', [0.62, 0.55, 0.4]); K.cyl(lerp3(top, anc, 0.2), anc, 0.0055, 0.0055, 5, 'hard', [0.45, 0.46, 0.47]);
     const L = Math.hypot(anc[0] - top[0], anc[1] - top[1], anc[2] - top[2]); K.cyl(anc, lerp3(anc, top, 2.4 / L), 0.034, 0.03, 10, 'polymer', YELLOW, null);
@@ -346,6 +346,8 @@ const TYPES = {
   L: { build: K => distPole(K, 'L'), low: K => distLow(K, 'L'), near: 150, far: 1700, foot: [[0, 0, 0.18]], str: 19 },
   D: { build: K => distPole(K, 'D'), low: K => distLow(K, 'D'), near: 150, far: 1700, foot: [[0, 0, 0.18]], str: 21 },
   A: { build: K => distPole(K, 'A'), low: K => distLow(K, 'A'), near: 150, far: 1700, foot: [[0, 0, 0.18]], str: 21 },
+  DN: { build: K => distPole(K, 'D', false), low: K => distLow(K, 'D'), near: 150, far: 1700, foot: [[0, 0, 0.18]], str: 21 }, // the same two without a guy, where its anchor would land in the street
+  AN: { build: K => distPole(K, 'A', false), low: K => distLow(K, 'A'), near: 150, far: 1700, foot: [[0, 0, 0.18]], str: 21 },
   C: { build: K => distPole(K, 'C'), low: K => distLow(K, 'C'), near: 130, far: 1300, foot: [[0, 0, 0.15]], str: 17 },
   S: { build: subPole, low: subLow, near: 240, far: 3500, foot: [[0, 0, 0.26]], str: 27 },
   P: { build: steelPole, low: steelLow, near: 420, far: 7000, foot: [[0, 0, 0.75]], str: 0 },
@@ -504,6 +506,8 @@ export async function createPower(THREE, scene, o) {
   const S = [...mapped.supports, ...streets.supports], off = mapped.supports.length;
   const SP = [...mapped.spans, ...streets.spans.map(([a, b, g]) => [a + off, b + off, g])];
   for (let i = 0; i < S.length; i++) { const s = S[i]; s.id = i; s.y = null; s.m = null; s.scale = s.scale || (s.dist ? 0.96 + ((i * 7919) % 100) / 1000 : 1); s.lean = s.dist || s.type === 'S' ? [((i * 104729) % 200 - 100) / 100 * 0.012, ((i * 1299709) % 200 - 100) / 100 * 0.012] : [0, 0]; }
+  // a guy's anchor is 7.2 m from its pole: none where that is a street, a walk, a wall or a tree
+  if (o.blocked) for (const s of S) if (s.type === 'D' || s.type === 'A') { const r = 7.2 * s.scale, c = Math.cos(s.yaw) * r, n = Math.sin(s.yaw) * r, ax = s.x + (s.type === 'D' ? n : c), az = s.z + (s.type === 'D' ? c : -n); if (inside(ax, az) && o.blocked(ax, az, 0.1)) s.type += 'N'; }
   // service drops from the transformer poles to the nearest houses
   const drops = [];
   if (o.houseNear) for (const s of streets.supports) if (s.type === 'X') for (const hp of o.houseNear(s.x, s.z, 42, 3)) drops.push([s.id, hp]);
