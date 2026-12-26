@@ -1,19 +1,23 @@
 // The north's trails and dirt roads (traced.js): each in pieces of about 110 m, built close by with its cut bank, worn tread, timber and stones, and as a plain pale
 // strip in longer pieces out to half a kilometre. What a stretch gets follows the ground: logs across it where it climbs, steps where it is steep, more
 // stone the steeper and higher it goes, litter under the oaks.
-import { TRACED } from './traced.js';
+import { TRACED as MAIN } from './traced.js';
+import { TRACED2, OFF2 } from './traced2.js';
 import { yard, course, clearing, granite, dirtMat, noise, clamp, sm, rng, face } from './kit.js';
 
+const TRACED = { ...MAIN, ...TRACED2 };
 // w: metres wide, bank: the cut's height, stony, litter 0..1, ruts: a truck's wheels apart, logs: timber across it where it climbs, steps: where it is steep, big: boulders beside it, one in so many metres
 export const PATHS = {
   shoreW: { w: 3, bank: 0.25, stony: 0.25 }, shoreS: { w: 3.2, bank: 0.5, stony: 0.3, ruts: 1.7, logs: 0 }, shoreE: { w: 1.7, bank: 0.55, stony: 0.35, big: 42 }, shoreN: { w: 1.9, bank: 0.5, stony: 0.35, big: 55 },
   woodsonRoad: { w: 3.3, bank: 0.8, stony: 0.45, ruts: 1.7, big: 38, wash: 1 }, woodson: { w: 1.25, bank: 0.6, stony: 0.6, steps: 1, big: 13, wash: 1 }, summitRoad: { w: 3, bank: 0.5, stony: 0.5, big: 20 }, towerRoad: { w: 3.6, bank: 0.8, stony: 0.4, ruts: 1.7, big: 30 },
   sumac: { w: 1.4, bank: 0.5, stony: 0.35, big: 50 }, sumac2: { w: 1.4, bank: 0.5, stony: 0.35, big: 50 }, greenValley: { w: 4, bank: 0.7, stony: 0.3, ruts: 1.75, litter: 0.15, logs: 0 }, creekside: { w: 1.3, bank: 0.3, stony: 0.15, litter: 0.7 }, oakGrove: { w: 1.5, bank: 0.25, stony: 0.1, litter: 0.85 }, outlook: { w: 1.1, bank: 0.5, stony: 0.4, steps: 1 },
   damRoad: { w: 3.6, bank: 0.8, stony: 0.4, ruts: 1.7, big: 45 }, campRoad: { w: 3.4, bank: 0.7, stony: 0.35, ruts: 1.7 }, camp2: { w: 2.6, bank: 0.3, stony: 0.2 }, west1: { w: 1.4, bank: 0.5, stony: 0.35 }, west2: { w: 1.4, bank: 0.5, stony: 0.35 }, overlook: { w: 1.4, bank: 0.5, stony: 0.35 },
+  coachS: { w: 2.4, bank: 0.55, stony: 0.35, big: 60 }, coachM: { w: 2, bank: 0.4, stony: 0.3 }, justin: { w: 1.6, bank: 0.4, stony: 0.3 }, justin2: { w: 1.6, bank: 0.4, stony: 0.3 }, valleyA: { w: 3.2, bank: 0.5, stony: 0.3, ruts: 1.7 }, valleyB: { w: 3.2, bank: 0.5, stony: 0.3, ruts: 1.7 }, avocado: { w: 1.6, bank: 0.4, stony: 0.2 }, poniente: { w: 1.6, bank: 0.35, stony: 0.25 }, northRim: { w: 3, bank: 0.7, stony: 0.4, ruts: 1.7, big: 60 }, ridgeRoad: { w: 3, bank: 0.7, stony: 0.4, ruts: 1.7, big: 60 },
+  ironPeak: { w: 2, bank: 0.7, stony: 0.65, big: 18, steps: 1, wash: 1 }, ellie: { w: 1.2, bank: 0.6, stony: 0.6, big: 16, steps: 1 }, ridge: { w: 1.6, bank: 0.55, stony: 0.5, big: 40 }, beeler: { w: 2, bank: 0.5, stony: 0.45, big: 60 }, beeler2: { w: 2, bank: 0.5, stony: 0.45 }, goodan: { w: 3.4, bank: 0.7, stony: 0.4, ruts: 1.75, litter: 0.1 }, cardiac: { w: 3.2, bank: 0.8, stony: 0.5, ruts: 1.7, big: 50 }, western: { w: 1.4, bank: 0.5, stony: 0.45 },
   warren: { w: 1.1, bank: 0.55, stony: 0.5, big: 24, steps: 1 }, fry: { w: 1.1, bank: 0.55, stony: 0.5, big: 20, steps: 1 }, oldFry: { w: 1.1, bank: 0.55, stony: 0.55, big: 18, steps: 1 }, coachN: { w: 2.2, bank: 0.6, stony: 0.35, logs: 1 }, ridgeA: { w: 3.2, bank: 0.7, stony: 0.35, ruts: 1.7 }, ridgeB: { w: 3.2, bank: 0.7, stony: 0.35, ruts: 1.7 }, eastRoad: { w: 3.2, bank: 0.7, stony: 0.4, ruts: 1.7, big: 60 },
 };
 // where the map's line runs over a street (metres along it): nothing is laid there. From tools: every path against every road
-const OFF = { shoreW: [[0, 10]], summitRoad: [[0, 10]], towerRoad: [[744, 753], [874, 885], [1046, 1056], [1236, 1e9]], sumac: [[614, 635], [925, 1e9]], greenValley: [[0, 22]], camp2: [[0, 6]], overlook: [[557, 1e9]], fry: [[477, 510]] };
+const OFF = { ...OFF2, shoreW: [[0, 10]], summitRoad: [[0, 10]], towerRoad: [[744, 753], [874, 885], [1046, 1056], [1236, 1e9]], sumac: [[614, 635], [925, 1e9]], greenValley: [[0, 22]], camp2: [[0, 6]], overlook: [[557, 1e9]], fry: [[477, 510]] };
 const runs = (id, c) => { const o = []; let a = 0; for (const [u, v] of OFF[id] || []) { const i = Math.round(u / c.step), j = Math.min(c.length - 1, Math.round(v / c.step)); if (i - a > 6) o.push([a, i]); a = j; } if (c.length - 1 - a > 6) o.push([a, c.length - 1]); return o; };
 const NEAR = 110, FAR = 560;
 
