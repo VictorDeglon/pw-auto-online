@@ -252,12 +252,12 @@ export class RoadSurface {
   // is (x, z), just behind a curb, where the walk comes down to a drive?
   mouthAt(x, z) { const q = this.query(x, z); return !!q && !!this.curb[q.road] && this.mouthDrop(q.road, q, Math.max(0, q.d - this.roads[q.road][2] / 2)) > 0.03; }
   // A house's drive that comes down to a curbed street: the curb cut. (x, z): where its middle meets the back of the walk,
-  // (dx, dz) its way out, hw half its width. False where a corner or the street's end has no room for one
-  addDrive(x, z, dx, dz, hw) {
+  // (dx, dz) its way out, hw half its width; cut 0: across level with the gutter, as into a car park. False where a corner or the street's end has no room for one
+  addDrive(x, z, dx, dz, hw, cut = 1) {
     const q = this.query(x, z); if (!q || !this.curb[q.road]) return false; const ri = q.road, nx = x - q.cx, nz = z - q.cz, l = Math.hypot(nx, nz); if (l < 0.5) return false;
     const c = Math.abs(dx * nx + dz * nz) / l; if (c < 0.35) return false; const h = hw / c, round = this.len[ri] < 1, side = Math.sign(nx * -q.tz + nz * q.tx) || 1;
     if (!round) { if (q.s - h - FLARE < 0.2 || q.s + h + FLARE > this.len[ri] - 0.2) return false; const J = this.cuts && this.cuts[ri]; if (J) for (const g of J[side > 0 ? '1' : '-1'] || []) if (q.s + h + FLARE > g[0] && q.s - h - FLARE < g[1]) return false; }
-    let M = this.mouths.get(ri); if (!M) this.mouths.set(ri, M = []); M.bins = null; const m = { s: q.s, hw: h, side: round ? 0 : side, cut: 1, ux: nx / l, uz: nz / l }; M.push(m); return m;
+    let M = this.mouths.get(ri); if (!M) this.mouths.set(ri, M = []); M.bins = null; const m = { s: q.s, hw: h, side: round ? 0 : side, cut, ux: nx / l, uz: nz / l }; M.push(m); return m;
   }
   // A street's centre line with points where the walk on side sg starts to come down to each drive, and where it is down
   // (index.html paveRoadSteps). behind: only the service roads', which the ground behind the walk follows too
