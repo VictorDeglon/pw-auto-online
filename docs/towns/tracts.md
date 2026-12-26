@@ -130,13 +130,14 @@ node tools/towns/tracts/apply.mjs                                        # do th
   back; open garages; near against far shapes; one block in each zone from the street and from above; all thirteen places. Compared by eye with the
   photographs in the Caltrans study.
 - **By count**: every house of the three zones planned; one in four drawn with no bad numbers; neighbours; memory; the banks on the real terrain.
-- **In a browser with the real materials: nothing yet.** The first run built its block without errors, then logged a shader of the shared near kit that does
-  not compile, and had given no picture when this was written (`src/world/bldkit.js`, the light lamps throw on their wall: `aKey` is read and never declared; the one-line fix is in `asked.mjs`).
-  So no house here has been seen by day, at dusk or at night with its real surfaces, and the roof colours are worked out from the scans' measured means, not seen.
+- **In a browser with the real materials: one picture**, a Twin Peaks street at half past three. Walls, siding, stone, garage doors, fences, the open garage and its bicycle, roofs, lawn
+  and drive all draw. To correct: clay roofs are too red, shingles too pale with a wavy pattern across the courses, the stucco's streaks too strong. The run ended before
+  its other four views, so nothing has been seen at dusk or at night, nor in Rolling Hills or Garden Road. It also logged a shader of the shared near kit that does not compile
+  (`src/world/bldkit.js`, the light lamps throw on their wall: `aKey` is read and never declared; the one-line fix is in `asked.mjs`).
 - **In the game: never run.** The houses and lots appear only once the changes in `asked.mjs` are in the shared files; the rules for schools, flats and shops, the plants and the places need none.
 - The rules for schools, portables, flats and shops have only been run, not looked at.
 
 ## Left to do
 
-See the three blocks and the places with real materials by day, dusk and night, and correct; look at a school, a complex of flats and a shopping centre under
+Correct the clay, shingle and stucco colours; see the three blocks and the places with real materials by day, dusk and night (one or two views a run: a block takes over two minutes to come up here); look at a school, a complex of flats and a shopping centre under
 their rules; thin the Garden Road park from 18 draws toward 12; round windows, exposed roof beams (vigas), entry porticoes and balconies are planned by some types and not drawn.
