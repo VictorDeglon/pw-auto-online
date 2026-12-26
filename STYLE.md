@@ -509,6 +509,8 @@ horizon line, not in leather, wood, badges or emoji.
   laurel sumac a fresh green dome to the ground, its leaves folded along a red midrib, bronze at the tips, dry
   rust-brown flower heads on top; lemonade berry lower, wider, darker; manzanita grey-green on red limbs. A plant looks
   the same near and far: same colour, same light, no black crowns and no lime ones.
+- **Wild grass** stays wild: oats and brome on hills, banks, verges out of town and vacant lots. None in a yard: a front yard is a
+  mown lawn or a dry garden of gravel, granite or bark with a few plants in it.
 - **Yard shrubs** (`growShrubs`, species `shrub`): what people here plant. Indian hawthorn, boxwood, oleander, rosemary,
   lantana, bougainvillea, variegated pittosporum, red-tip photinia; a house has two kinds along its front, not one of each.
   Coyote brush, broom baccharis, goldenbush and last year's dry brush (`bush`) on roadsides and old cuts; ice plant is a mat.

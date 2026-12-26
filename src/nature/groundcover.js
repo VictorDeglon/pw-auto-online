@@ -103,6 +103,7 @@ export async function buildCoverMap(THREE, opts) {
     grass = Math.max(grass * (1 - yard * (1 - lawnLot)), park, yard * lawnLot);
     brush = brush * wild + yard * (1 - lawnLot) * 0.1;
     tall = tall * (1 - tended) * (1 - urban * 0.6);
+    if (dry > 0.04) dry = Math.max(0.06, dry * (1 - Math.max(tended, urban * 0.85))); // tended ground says so: 0.06 is dry enough for gravel and twigs, too little for wild grass (oats stood waist high in every gravel front yard)
     const m = M[k] / 255;
     out[k] = Math.round(Math.min(1, grass) * m * 255); out[k + 1] = Math.round(Math.min(1, brush) * m * 255);
     out[k + 2] = Math.round(dry * m * 255); out[k + 3] = Math.round(Math.min(1, tall) * m * 255); // (dry masked too: none on roads, roofs or lots)
@@ -301,7 +302,7 @@ const VS_BODY = /* glsl */`
     if (fl > 0.5 && dot(wp - cameraPosition.xz, f2 / fl) < -6.0) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); return; } }
   vec2 cuv = (wp - uCov.xy) / uCov.zw, cm = 300.0 / uCov.zw; // the cover map's 300 m pad: no data out there (the outer world)
   vec4 cv = texture2D(uCover, cuv);
-  float dens = uKind < 0.5 ? min(1.0, cv.r * 1.8) : uKind < 1.5 ? min(1.0, cv.g * 1.3) : uKind < 2.5 ? min(1.0, max(cv.a * 1.7 + cv.b * 0.55 * (1.0 - cv.r) * (1.0 - cv.g * 0.85) * step(0.02, cv.a), step(0.04, cv.b) * (1.0 - cv.r) * (0.6 - cv.g * 0.35)))
+  float dens = uKind < 0.5 ? min(1.0, cv.r * 1.8) : uKind < 1.5 ? min(1.0, cv.g * 1.3) : uKind < 2.5 ? min(1.0, max(cv.a * 1.7 + cv.b * 0.55 * (1.0 - cv.r) * (1.0 - cv.g * 0.85) * step(0.02, cv.a), smoothstep(0.065, 0.14, cv.b) * (1.0 - cv.r) * (0.6 - cv.g * 0.35)))
     : step(0.04, cv.b) * (1.0 - cv.r) * min(1.0, 0.2 + 1.1 * (1.0 - cv.g * 0.6) * (1.0 - cv.a * 0.7)); // 0 lawn, 1 brush, 2 wild grass (sparser dry grass on the dry ground too, little under thick brush), 3 gravel and twigs: on natural ground (B > 0: it's masked off roads, roofs and lots), most where it's bare
   dens *= step(cm.x, cuv.x) * step(cuv.x, 1.0 - cm.x) * step(cm.y, cuv.y) * step(cuv.y, 1.0 - cm.y);
   // wild ground isn't an even lawn: the grass lies in drifts with bare decomposed granite between them, the brush in

@@ -4586,7 +4586,8 @@ function* buildLazy(L) {
   const lc = newChunk(L.ch.cx, L.ch.cz), due = lazyDue;
   CHUNK_SINK = lc;
   L.phase = 'roads'; for (const [t, w, p0, rd] of L.roads) { const dk = rd && rd.ri !== undefined && ROADS.spans && ROADS.spans[rd.ri] ? rd.ri : -1; PAVE_DECK = dk; // (set only while this road's own steps run)
-    for (const _ of paveRoadSteps(t, w, densify(p0, 3), rd)) if (due()) { CHUNK_SINK = null; PAVE_DECK = -1; yield; CHUNK_SINK = lc; PAVE_DECK = dk; }
+    const RS0 = rd && (rd.rs || (rd.ri !== undefined ? ROADS : null)), p3 = densify(p0, 3), pp = RS0 && RS0.withMouths && RS0.curb[rd.ri] ? RS0.withMouths(rd.ri, p3) : p3; // (points where its walk comes down to each drive)
+    for (const _ of paveRoadSteps(t, w, pp, rd)) if (due()) { CHUNK_SINK = null; PAVE_DECK = -1; yield; CHUNK_SINK = lc; PAVE_DECK = dk; }
     PAVE_DECK = -1; }
   for (const c of L.corners) paveCorner(c); // the junctions' curb returns (src/world/roadsurface.js planJunctions)
   for (const m of L.medians) paveMedian(m);

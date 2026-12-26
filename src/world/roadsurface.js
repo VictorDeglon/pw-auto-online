@@ -28,6 +28,7 @@
 
 const CELL = 4;      // raster cell (m); the raster only decides WHICH road a point belongs to, distances are exact. Where two roads' asphalt
 // reaches into one cell the point itself decides (_pick): by cells, a side street's mouth was partly the main road's raised walk
+const FLARE = 0.9;   // beside a drive's mouth the walk comes down to it over this much (m)
 const WARP = 12;     // a side street's surface eases into the main road's edge over its last metres (_surf), its crown flattening out as they're built
 export const CROWN = 0.02, CURB_H = 0.15, LIFT = 0.0, FLAT = 14, BENCH = 0; // a 2% crown sheds water to the gutters; a real 15 cm curb where the road has one; the walk and the bench behind it sit up at curb height
 const APRON_C = [0, 1.5, 4.5, 9, 14]; // a curbed street's graded strip behind the walk (apronRings: the others')
@@ -236,6 +237,18 @@ export class RoadSurface {
     const L = Math.min(1.5, c.sw - 0.45), hw = 0.61, fl = 0.9, inner = (hw + fl) / Math.max(0.1, c.R - c.sw + 0.06); if (inner > 0.97 || Math.asin(inner) + 0.06 > Math.abs(da) / 2) return;
     c.ramp = { ux: Math.cos(a0 + da / 2), uz: Math.sin(a0 + da / 2), L, hw, fl };
   }
+  // how far below its height a street's walk is beside a drive's mouth
+  mouthDrop(ri, q) {
+    const M = this.mouths.get(ri); if (!M) return 0; let v = 0;
+    for (const m of M) { const ds = Math.abs(q.s - m.s) - m.hw; if (ds >= FLARE) continue; if (m.side && ((q.x - q.cx) * -q.tz + (q.z - q.cz) * q.tx) * m.side < 0) continue; v = Math.max(v, CURB_H * (1 - Math.max(0, ds) / FLARE)); }
+    return v;
+  }
+  // a street's centre line with points where its walk starts to come down to each drive, and where it is down (index.html paveRoadSteps)
+  withMouths(ri, p) {
+    const M = this.mouths.get(ri); if (!M) return p; const ss = []; for (const m of M) ss.push(m.s - m.hw - FLARE, m.s - m.hw, m.s + m.hw, m.s + m.hw + FLARE); ss.sort((a, b) => a - b);
+    const out = [p[0], p[1]]; let s = 0, k = 0; for (let i = 0; i < p.length - 2; i += 2) { const L = Math.hypot(p[i + 2] - p[i], p[i + 3] - p[i + 1]); let last = 0; while (k < ss.length && ss[k] < s + L - 0.05) { const f = ss[k++] - s; if (f < last + 0.05) continue; last = f; out.push(p[i] + (p[i + 2] - p[i]) * f / L, p[i + 1] + (p[i + 3] - p[i + 1]) * f / L); } out.push(p[i + 2], p[i + 3]); s += L; }
+    return out;
+  }
   // how far below the walk's height a corner's ramp is at (x, z); 0 off a ramp
   rampDrop(x, z) {
     const g = this._cg; if (!g) return 0; const l = g.get(Math.floor(x / 16) * 100003 + Math.floor(z / 16)); if (!l) return 0;
@@ -385,6 +398,9 @@ export class RoadSurface {
       for (let k = 0; k < n; k++) { if (k) s += Math.hypot(p[k * 2] - p[k * 2 - 2], p[k * 2 + 1] - p[k * 2 - 1]); const kk = Math.round(p[k * 2] * 2) * 1e6 + Math.round(p[k * 2 + 1] * 2); let l = at.get(kk); if (!l) at.set(kk, l = []);
         const a = k ? k - 1 : 0, b = k ? k : 1, dx = p[b * 2] - p[a * 2], dz = p[b * 2 + 1] - p[a * 2 + 1], dl = Math.hypot(dx, dz) || 1, sg = k ? -1 : 1; l.push({ i, s, mid: k > 0 && k < n - 1, thru: false, end: k ? 1 : 0, dx: dx / dl * sg, dz: dz / dl * sg }); } }); // (dx, dz: the way it leaves the point)
     this._gives = new Map(); const jl = [];
+    this.mouths = new Map(); // where drives and service roads cross a street's walk: [{ s along the street, hw half its width there, side +1, -1 or 0 both }]
+    const mouth = (a, b) => { if (roads[b.i][1] !== 6 || roads[a.i][1] === 6 || !this.curb[a.i]) return; const f = a.s > 0 ? -1 : 1, tx = a.dx * f, tz = a.dz * f, v = b.dx * -tz + b.dz * tx; if (Math.abs(v) < 0.3) return;
+      let m = this.mouths.get(a.i); if (!m) this.mouths.set(a.i, m = []); m.push({ s: a.s, hw: roads[b.i][2] / 2 / Math.abs(v), side: b.mid ? 0 : Math.sign(v) }); };
     for (const l of at.values()) { if (l.length < 2) continue;
       // the streets here, each with its pieces; the one that runs through goes first, then the wider, then the first in the list. By
       // street, not piece by piece: at a four-way of equals each piece could outrank the next one round
@@ -394,7 +410,7 @@ export class RoadSurface {
       two.sort((p, q) => q[0] - p[0]); for (const [, g, h] of two) { if (g.gone || h.gone || g.thru || h.thru) continue; g.m.push(h.m[0]); g.thru = true; g.w = Math.max(g.w, h.w); g.i = Math.min(g.i, h.i); h.gone = true; }
       for (let k = G.length - 1; k >= 0; k--) if (G[k].gone) G.splice(k, 1);
       G.sort((a, b) => (b.thru - a.thru) || (b.w - a.w) || (a.i - b.i));
-      for (let x = 0; x < G.length; x++) for (let y = x + 1; y < G.length; y++) for (const a of G[x].m) for (const b of G[y].m) if (a.i !== b.i) this._over.add(a.i * 65536 + b.i);
+      for (let x = 0; x < G.length; x++) for (let y = x + 1; y < G.length; y++) for (const a of G[x].m) for (const b of G[y].m) if (a.i !== b.i) { this._over.add(a.i * 65536 + b.i); mouth(a, b); }
       for (let y = 1; y < G.length; y++) for (const b of G[y].m) jl.push([b, G.slice(0, y).flatMap(g => g.m)]); }
     for (const [b, up] of jl) { const js = []; let sn = 1; for (const a of up) if (a.i !== b.i && !js.includes(a.i)) { js.push(a.i); sn = Math.min(sn, Math.abs(a.dx * b.dz - a.dz * b.dx)); } if (!js.length) continue;
         const r = Math.min(160, (Math.max(...js.map(j => roads[j][2])) / 2 + roads[b.i][2] / 2 + WARP) / Math.max(0.1, sn)) + 4;
@@ -552,7 +568,7 @@ export class RoadSurface {
     if (d <= w2) return h;
     if (d <= w2 + sw + 8 && this.inFillet(x, z)) return h; // a corner rounded off: asphalt to the curb return
     const walk = h + (this.curb[ri] ? CURB_H : 0);
-    const rd = this.curb[q.road] ? this.rampDrop(x, z) : 0; if (rd) return walk - rd;
+    if (this.curb[ri]) { const rd = Math.max(this.rampDrop(x, z), this.mouthDrop(ri, q)); if (rd) return walk - rd; }
     if (q.d <= w2 + sw) return walk;
     const bed = walk - BENCH;
     if (q.d <= w2 + sw + FLAT) return bed;
