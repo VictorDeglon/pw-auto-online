@@ -2,7 +2,7 @@
 // Every house is planned on its real footprint as one of the types that were built here in its street's years (tracts/types.js), with sixty years of its own since, and drawn from parts
 // (tracts/house.js, roof.js, extras.js; near the camera tracts/parts.js); its lot goes with it (tracts/yard.js). docs/towns/tracts.md has the whole of it.
 import * as THREE from 'three';
-import { TYPE } from '../bldgen.js'; import { drawHouse } from './tracts/house.js'; import { planLot, drawLot, homes, PLANTS } from './tracts/yard.js'; import { bankPlants } from './tracts/slopes.js'; import { lookOther, planOther } from './tracts/others.js'; import { townBlocks } from './tracts/parts.js'; import { Pen, hex, mul } from './tracts/pen.js'; import { farHouse } from './tracts/far.js'; import { PLACES, STONES, TREES, CLEAR } from './tracts/landmarks.js';
+import { TYPE } from '../bldgen.js'; import { drawHouse } from './tracts/house.js'; import { planLot, drawLot, homes, forget, PLANTS } from './tracts/yard.js'; import { bankPlants } from './tracts/slopes.js'; import { lookOther, planOther } from './tracts/others.js'; import { townBlocks } from './tracts/parts.js'; import { Pen, hex, mul } from './tracts/pen.js'; import { farHouse } from './tracts/far.js'; import { PLACES, STONES, TREES, CLEAR } from './tracts/landmarks.js';
 // the years each part was built over, and where it's country: the edges of the zones as boxes, the first that holds a point
 const PARTS = [{ b: [-1200, -3000, 1300, -1700], y: [1960, 1986] }, { b: [-3200, -3300, -1200, -600], y: [1972, 1989] }, { b: [1000, -400, 3600, 1300], y: [1959, 1982] }];
 const partAt = (x, z) => PARTS.find(p => x >= p.b[0] && x < p.b[2] && z >= p.b[1] && z < p.b[3]) || PARTS[0];
@@ -22,6 +22,6 @@ export default {
   far(B, put, y0, ground) { const H = B.yard.house, G = new Pen(H.f, ground), c = this.col(B); return farHouse(H, G, put, { y0: Math.min(-0.3, y0 - ground), wall: c.wall, roof: c.roof }) > 0; },
   look(o, S) { lookOther(o, S); }, plan(P, o, S) { planOther(P, o, S); },
   // the yards' own planting, the oaks and pines the parks were given, and what holds the banks between the lots
-  plants(add, U) { for (const [sp, x, z, h] of PLANTS) add(sp, x, z, h); for (const [sp, x, z, h] of TREES) add(sp, x, z, h); for (const [x, z, w] of STONES) add('boulder', x, z, w, { kinds: w > 3.5 ? ['big', 'bed', 'tall'] : ['stone', 'tall'] }); if (U && U.heightAt) for (const [sp, x, z, h] of bankPlants(homes(), U, (x, z) => PARTS.findIndex(p => x >= p.b[0] && x < p.b[2] && z >= p.b[1] && z < p.b[3]))) add(sp, x, z, h); },
+  plants(add, U) { for (const [sp, x, z, h] of PLANTS) add(sp, x, z, h); for (const [sp, x, z, h] of TREES) add(sp, x, z, h); for (const [x, z, w] of STONES) add('boulder', x, z, w, { kinds: w > 3.5 ? ['big', 'bed', 'tall'] : ['stone', 'tall'] }); if (U && U.heightAt) for (const [sp, x, z, h] of bankPlants(homes(), U, (x, z) => PARTS.findIndex(p => x >= p.b[0] && x < p.b[2] && z >= p.b[1] && z < p.b[3]))) add(sp, x, z, h); forget(); },
   clear: CLEAR, places: PLACES,
 };
