@@ -2376,7 +2376,7 @@ function wallRoles(flat, front = -1) { // front: a wall already known to be the 
 }
 // buildings are registered once (collision, destruction record, colours) and drawn when their chunk is built; the core's
 // chunks are built near you and dropped far away (lazy), an outer tile's when the tile is (src/world/outer.js)
-function addBuilding(b, lazy, CX, bi) { // CX: what's round it (contextIndex over the list it came in); bi: its index in poway-data.js (the core's), for data/bclass.json
+function addBuilding(b, lazy, CX, bi) { // lazy: true the core's, 2 an outer tile's; CX: what's round it (contextIndex over the list it came in); bi: its index in poway-data.js (the core's), for data/bclass.json
   const [h, kind, flat, rs, bcol, rcol] = b; const n = flat.length / 2; if (n < 3) return;
   const [mn, mx, cx, cz] = footprintHeights(flat); const base = mn - 0.6, top = mx + h;
   const big = kind === 2 || (kind === 1 && h > 8);
@@ -2393,7 +2393,7 @@ function addBuilding(b, lazy, CX, bi) { // CX: what's round it (contextIndex ove
   const roofC = photo ? hex(0xffffff) : (rcol >= 0 ? hex(rcol) : (kind === 0 ? pick(reg ? REGION_ROOFS[reg] : roofK === 'C' ? ROOF_CLAY : ROOF_SHINGLE) : hex(0xb8b4ac)));
   // what it is, from its footprint, kind, height and zone (src/world/bldgen.js); its looks from a hash of where it stands,
   // so every player sees the same building (the old picks above still run: the stream of srand stays as it was)
-  const P = SURF ? planFor(flat, h, kind, cx, cz, CX, rcol, !!lazy, bi) : null;
+  const P = SURF ? planFor(flat, h, kind, cx, cz, CX, rcol, lazy === true, bi) : null;
   if (P) {
     style = P.style; floors = P.floors; matIdx = P.wall;
     if (bcol < 0 && P.wallHex >= 0) wallC = hex(P.wallHex).multiplyScalar(0.94 + P.r1 * 0.1);
@@ -4600,6 +4600,9 @@ let OUTER_HILLS = null; // the procedural ring around the photo: replaced by the
 // many as you ever saw, cost 400 MB and most of the building work while you drove
 const lazyNew = (ch, bld) => ({ ch, bld, roads: [], corners: [], medians: [], blds: [], built: false, dirty: false, meshes: [], job: null });
 function lazyOf(ch, bld) { return bld ? ch.lazyB || (ch.lazyB = lazyNew(ch, true)) : ch.lazy || (ch.lazy = lazyNew(ch, false)); }
+const LAZY_OUT = new Set(); // the outer tiles' pieces with buildings to build: { cx, cz, r, group, lazyB } (src/world/outer.js)
+function lazyPiece(sb, L, r) { sb.L = L; L.ch = { cx: sb.cx, cz: sb.cz, r, group: sb.group, lazyB: L, lodNear: null }; L.onBuilt = () => { sb.near = null; }; LAZY_OUT.add(L.ch); }
+function dropPiece(sb) { const L = sb.L; if (!L) return; sb.L = null; LAZY_OUT.delete(L.ch); if (lazyJob && lazyJob.L === L) lazyJob = null; const k = lazyQueue.indexOf(L); if (k >= 0) lazyQueue.splice(k, 1); dropLazy(L); }
 const BLD_AHEAD = 180; // how far short of LOD_BLD a chunk's buildings start building (m)
 const lazyQueue = []; let lazyJob = null;
 function* buildLazy(L) {
@@ -4619,7 +4622,7 @@ function* buildLazy(L) {
   // been drawn a few frames on (behind the camera, or past the detail distance) is drawn once anyway (FRESH), two a
   // frame, so all of it reaches the GPU and lets go of its arrays (dropArray). Those used to keep everything.
   for (const m of L.meshes) FRESH.push([m, PROF.n + 3]);
-  L.built = true; L.dirty = false; L.ch.lodNear = null; // re-apply distance detail and shadows to the new meshes
+  L.built = true; L.dirty = false; L.ch.lodNear = null; if (L.onBuilt) L.onBuilt(); // re-apply distance detail and shadows to the new meshes
 }
 const FRESH = [], FORCED = []; // streamed meshes waiting to be on the GPU [mesh, from frame] (buildLazy); the ones drawn this frame with culling off (drawFrame)
 function forceFresh() { // up to two meshes not drawn yet, drawn this frame whatever the camera faces (no shadow: just to upload)
@@ -4652,8 +4655,8 @@ function pinLazy(k, x, z, r = 300) { const i = LAZY_PINS.findIndex(p => p.k === 
 function pinOut(ch) { let o = Infinity; for (const p of LAZY_PINS) o = Math.min(o, Math.max(0, hyp(ch.cx - p.x, ch.cz - p.z) - CHUNK * 0.7) - p.r); return o; } // <= 0: inside a pin
 function planLazy(fx, fz, want = GFX.view + 200) {
   const drop = GFX.view + 600, dropB = LOD_BLD + BLD_AHEAD + 320, wantB = Math.min(want, LOD_BLD + BLD_AHEAD), add = []; // (was + 1200: a long drive kept ~25 chunks out past the view, 120 MB of them never drawn)
-  for (const ch of chunks.values()) {
-    if (!ch.lazy && !ch.lazyB) continue; const d = Math.max(0, hyp(ch.cx - fx, ch.cz - fz) - CHUNK * 0.7), po = LAZY_PINS.length ? pinOut(ch) : Infinity;
+  for (const S of [chunks.values(), LAZY_OUT]) for (const ch of S) {
+    if (!ch.lazy && !ch.lazyB) continue; const d = Math.max(0, hyp(ch.cx - fx, ch.cz - fz) - (ch.r || CHUNK * 0.7)), po = LAZY_PINS.length ? pinOut(ch) : Infinity;
     for (const L of [ch.lazy, ch.lazyB]) { if (!L) continue;
       if (L.built && d > (L.bld ? dropB : drop) && po > 0) { if (lazyJob && lazyJob.L === L) lazyJob = null; dropLazy(L); }
       if ((!L.built || L.dirty) && !(lazyJob && lazyJob.L === L)) { if (d < (L.bld ? wantB : want)) add.push([d + (L.bld ? 60 : 0), L]); else if (po <= 0) add.push([want + 1 + po + 300, L]); } } // a dirty one is rebuilt in place: its old meshes stay until the new ones are in
@@ -4662,7 +4665,7 @@ function planLazy(fx, fz, want = GFX.view + 200) {
 }
 // at load: the streets and buildings round you, a slice at a time with the bar moving; the rest of the view streams in
 // as you play (all of it at once held the page for twenty seconds on a fast PC)
-function areaBuilt(x, z, r) { for (const ch of chunks.values()) { const L = ch.lazy, Q = ch.lazyB; if (!((L && !L.built) || (Q && !Q.built))) continue; const d = Math.max(0, hyp(ch.cx - x, ch.cz - z) - CHUNK * 0.7); if ((L && !L.built && d < r) || (Q && !Q.built && d < Math.min(r, LOD_BLD))) return false; } return true; }
+function areaBuilt(x, z, r) { for (const S of [chunks.values(), LAZY_OUT]) for (const ch of S) { const L = ch.lazy, Q = ch.lazyB; if (!((L && !L.built) || (Q && !Q.built))) continue; const d = Math.max(0, hyp(ch.cx - x, ch.cz - z) - (ch.r || CHUNK * 0.7)); if ((L && !L.built && d < r) || (Q && !Q.built && d < Math.min(r, LOD_BLD))) return false; } return true; }
 async function buildLazyNear(x, z, r = Math.min(GFX.view + 200, 380)) { // (at load: the streets you can see from the spawn; the rest streams in while you play)
   planLazy(x, z, r); let t = performance.now();
   while (lazyQueue.length || lazyJob) { updateLazy(40); if (performance.now() - t > 120) { showProgress(); await new Promise(res => setTimeout(res, 0)); t = performance.now(); } }
@@ -4829,7 +4832,7 @@ const OUTER = createOuter({ budget: bgBudget,
   holdPolys: list => { POLY_HOLD = list; }, releasePolys,
   paveRoad: (t, w, p, rd) => paveRoad(t, w, p, rd), paveRoadSteps: (t, w, p, rd) => paveRoadSteps(t, w, p, rd), paveCorner: c => paveCorner(c), paveMedian: m => paveMedian(m), // rd: { rs, ri } the tile's road surface
   mapRoad: e => { const bb = bbox(e.p); mapRoads.push({ t: e.t, w: e.w, p: e.p, name: e.name }); binAdd(bb[0], bb[1], bb[2], bb[3], 'r', mapRoads.length - 1); },
-  addEdges: addOuterEdges, addBuilding, bldContext: (flats, areas) => contextIndex(flats, areas), bldCount: () => BLD.length, polyCount: () => polys.length, dropPolys, dropBuildings,
+  addEdges: addOuterEdges, addBuilding, lazyPiece, dropPiece, bldContext: (flats, areas) => contextIndex(flats, areas), bldCount: () => BLD.length, polyCount: () => polys.length, dropPolys, dropBuildings,
   streetKit: outerKit, dropKit: dropOuterKit, plantTiles: plantTile, dropTrees,
   terrainMaterial: proc => { const m = new THREE.MeshStandardMaterial({ map: proc ? null : (M.outerHold || (M.outerHold = holdTex(0x8a8260))), roughness: 1 }); m.onBeforeCompile = groundPatch(TX.ground, { photoBias: 1.5, procedural: !!proc }); return m; }, // one shared stand-in until the photo's in
   loadPhoto: url => loadTex(url, true, false).then(t => { if (t) t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; return t; }),
@@ -8063,7 +8066,7 @@ function updateHold(dt) {
   const H = worldHold; if (!H) return; H.t += dt;
   const v = player.inCar, y = heightAt(H.x, H.z) + 2;
   if (v) { v.pos.set(H.x, y, H.z); v.vel.set(0, 0); player.pos.copy(v.pos); } else { player.pos.set(H.x, y, H.z); player.air = 0; }
-  if (OUTER.builtAt(H.x, H.z) || H.t > 30) { worldHold = null; COVER.hide(); H.then(); }
+  if ((OUTER.builtAt(H.x, H.z) && areaBuilt(H.x, H.z, 150)) || H.t > 30) { worldHold = null; COVER.hide(); H.then(); }
 }
 // jump anywhere (the travel menu, tests): onto the nearest street, once that part of the world is there
 function teleport(x, z, name) { arrive({ name: name || streetAt(x, z) || 'Somewhere', x, z, road: true }); }

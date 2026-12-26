@@ -126,7 +126,7 @@ export function createOuter(E) {
         const d = Math.max(0, Math.hypot(sb.cx - f.x, sb.cz - f.z) - T / SUB * 0.71), vis = d < view + 150;
         if (sb.group.visible !== vis || sb.group.matrixWorldAutoUpdate !== vis) { sb.group.visible = sb.group.matrixWorldAutoUpdate = vis; if (!vis) sb.group.updateMatrixWorld(true); } // hidden: out of the matrix pass
         if (!vis) continue; shown++;
-        const near = d < lodNear, fine = d < lodFine, bld = d < lodBld, sh = d < shNear; if (sb.near === near && sb.fine === fine && sb.bld === bld && sb.sh === sh) continue; sb.near = near; sb.fine = fine; sb.bld = bld; sb.sh = sh;
+        const near = d < lodNear, fine = d < lodFine, bld = d < lodBld && (!sb.L || sb.L.built), sh = d < shNear; if (sb.near === near && sb.fine === fine && sb.bld === bld && sb.sh === sh) continue; sb.near = near; sb.fine = fine; sb.bld = bld; sb.sh = sh;
         for (const m of sb.group.children) { if (m.userData.lod) { if (E.lodVis) E.lodVis(m, near, fine, bld); else m.visible = near; } if (m.userData.cast === undefined) m.userData.cast = m.castShadow; m.castShadow = m.userData.cast && sh; }
       }
       O.stats.shown = shown;
@@ -266,7 +266,7 @@ export function createOuter(E) {
     for (const b of t.blds) {
       if (b[2].length < 6) continue;
       const kind = !CX && b[1] === 0 && area(b[2]) > 450 ? 1 : b[1]; // a big "building=yes" is not a house (with surroundings, src/world/bldgen.js tells)
-      E.addBuilding([b[0], kind, b[2], kind === 0 ? 1 : 0, -1, -1, 0, 0, 0, 0, 0, 0, 0, 0, 0], false, CX); // drawn from its footprint and surroundings
+      E.addBuilding([b[0], kind, b[2], kind === 0 ? 1 : 0, -1, -1, 0, 0, 0, 0, 0, 0, 0, 0, 0], E.lazyPiece ? 2 : false, CX); // drawn from its footprint and surroundings, when it's near (index.html buildLazy); its far proxy now
       n++; if (due()) { off(); yield; on(); }
     }
     off(); t.bld[1] = E.bldCount(); t.polys = [p0, E.polyCount()]; t.partial = false;
@@ -275,10 +275,10 @@ export function createOuter(E) {
     // meshes, one builder at a time, into their pieces
     // meshes, one builder at a time, off-scene (so nothing shows before it's solid) ...
     t.phase = 'meshes'; t.staging = new THREE.Group();
-    for (const sb of subs) { const out = { lod: [], free: true }; sb.stage = new THREE.Group(); t.staging.add(sb.stage); for (const _ of E.meshChunkSteps(sb.ch, sb.stage, out)) yield; sb.ch = null; }
+    for (const sb of subs) { const out = { lod: [], free: true }; sb.stage = new THREE.Group(); t.staging.add(sb.stage); for (const _ of E.meshChunkSteps(sb.ch, sb.stage, out)) yield; sb.lb = sb.ch.lazyB || null; sb.ch = null; }
     // ... then into the scene in the same frame as the walls go solid
     t.phase = 'show';
-    for (const sb of subs) { for (const m of sb.stage.children.slice()) sb.group.add(m); sb.stage = null; } t.staging = null; t.subs = subs;
+    for (const sb of subs) { for (const m of sb.stage.children.slice()) sb.group.add(m); sb.stage = null; if (sb.lb) E.lazyPiece(sb, sb.lb, T / SUB * 0.71); } t.staging = null; t.subs = subs;
     E.releasePolys(t.pend); t.pend = null; t.built = true; O.stats.built++;
     if (t.photo && !t.trees) plant(t); // trees and brush, read off the photo (when it's in)
     t.phase = '';
@@ -310,6 +310,7 @@ export function createOuter(E) {
       O.building = null; t.job = null; E.setSink(null); E.holdPolys(null); t.pend = null;
       if (t.partial) { t.polys = [t.polys[0], E.polyCount()]; t.bld = [t.bld[0], E.bldCount()]; }
     }
+    if (E.dropPiece && t.subs) for (const sb of t.subs) E.dropPiece(sb);
     for (const G of [t.group, t.staging]) if (G) { E.scene.remove(G); G.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
     if (t.mat) t.mat.dispose(); if (t.photo) { t.photo.dispose(); E.mapPhoto(t, null); }
     E.dropPolys(t.polys); E.dropBuildings(t.bld);
