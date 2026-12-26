@@ -81,6 +81,15 @@ function twigCard(sheet, blobs, r, o = {}) {
   }
   return c;
 }
+function needleCard(r) { // a pine bough's end: a few twigs, bottlebrushes of long blue-green needles round their tips, last year's going tan behind
+  const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d', { willReadFrequently: true }), tips = []; g.lineCap = 'round';
+  for (let t = 0; t < 7; t++) { let x = 256 + (r() - 0.5) * 40, y = 506, a = -Math.PI / 2 + (t - 3) * 0.26 + (r() - 0.5) * 0.2; const L = 300 + r() * 110; g.strokeStyle = 'rgb(108,76,52)';
+    for (let s = 0; s < 12; s++) { a += (r() - 0.5) * 0.16; const nx = x + Math.cos(a) * L / 12, ny = y + Math.sin(a) * L / 12; g.lineWidth = 8 - s * 0.5; g.beginPath(); g.moveTo(x, y); g.lineTo(nx, ny); g.stroke(); x = nx; y = ny; if (s > 3) tips.push([x, y, a, s / 11]); } }
+  tips.sort((p, q) => p[3] - q[3]);
+  for (const [x, y, a, f] of tips) for (let k = 0; k < 26; k++) { const b = a + (r() - 0.5) * 2.5, L = 52 + r() * 44, old = f < 0.5 && r() < 0.16, q = (0.55 + f * 0.35) * (0.8 + r() * 0.45), col = old ? [150, 112, 66] : r() < 0.3 ? [88, 112, 74] : [62, 86, 54];
+    g.strokeStyle = `rgb(${col.map(v => v * q | 0).join(',')})`; g.lineWidth = 2.1; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + Math.cos(b) * L * 0.5, y + Math.sin(b) * L * 0.5, x + Math.cos(b) * L, y + Math.sin(b) * L + 5); g.stroke(); }
+  return c;
+}
 function palmFanLeaf(r) { // a Washingtonia fan: pleated segments radiating from the hastula, tips split and drooping
   const c = document.createElement('canvas'); c.width = 512; c.height = 512; const g = c.getContext('2d', { willReadFrequently: true });
   const cx = 256, cy = 500, n = 54;
@@ -145,7 +154,7 @@ class Builder {
   // a tapered limb from p0 to p1 (radii r0, r1), n sides; bark uv: u round in metres, v along (texture 0.6 x 1.2 m)
   limb(p0, p1, r0, r1, n, v0 = 0, ao0 = 0.55, ao1 = 0.85) {
     const d = [p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]], L = Math.hypot(...d) || 1e-3, t = d.map(v => v / L);
-    let a = Math.abs(t[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0]; let s = cross(t, a); s = norm(s); const b = cross(s, t);
+    let a = Math.abs(t[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0]; let s = cross(t, a); s = norm(s); const b = cross(t, s); // (this way round the triangles face out: the other way every trunk was lit from its far side)
     const ring = (p, r) => Array.from({ length: n + 1 }, (_, i) => { const ang = i / n * Math.PI * 2, cs = Math.cos(ang), sn = Math.sin(ang); const nn = [s[0] * cs + b[0] * sn, s[1] * cs + b[1] * sn, s[2] * cs + b[2] * sn]; return [[p[0] + nn[0] * r, p[1] + nn[1] * r, p[2] + nn[2] * r], nn, ang * r / 0.6]; });
     const A = ring(p0, r0), B = ring(p1, r1), c0 = [ao0, ao0, ao0], c1 = [ao1, ao1, ao1], va = v0 / 1.2, vb = (v0 + L) / 1.2;
     for (let i = 0; i < n; i++) {
@@ -162,7 +171,7 @@ class Builder {
       const a = pts[Math.max(0, i - 1)], c = pts[Math.min(m - 1, i + 1)], t = norm([c[0] - a[0], c[1] - a[1], c[2] - a[2]]);
       if (!s) s = norm(cross(t, Math.abs(t[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0]));
       else { const d = s[0] * t[0] + s[1] * t[1] + s[2] * t[2]; s = norm([s[0] - t[0] * d, s[1] - t[1] * d, s[2] - t[2] * d]); }
-      const b = cross(s, t), p = pts[i], r = rads[i], ring = [];
+      const b = cross(t, s), p = pts[i], r = rads[i], ring = [];
       if (i > 0) v += Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1], p[2] - pts[i - 1][2]);
       for (let k = 0; k <= n; k++) { const ang = k / n * Math.PI * 2, cs = Math.cos(ang), sn = Math.sin(ang), nn = [s[0] * cs + b[0] * sn, s[1] * cs + b[1] * sn, s[2] * cs + b[2] * sn];
         ring.push([[p[0] + nn[0] * r, p[1] + nn[1] * r, p[2] + nn[2] * r], nn, ang * rads[0] / 0.6]); }
@@ -341,7 +350,7 @@ const TAU = Math.PI * 2;
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const mix3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 const clamp01 = x => Math.max(0, Math.min(1, x)), sstep = (a, b, x) => { const t = clamp01((x - a) / (b - a)); return t * t * (3 - 2 * t); };
-export const GROWN = new Set(['olive', 'oak', 'scruboak', 'citrus', 'slender', 'jacaranda', 'pepper', 'eucalyptus', 'sycamore']); // grown here, not loaded as scans
+export const GROWN = new Set(['olive', 'oak', 'scruboak', 'citrus', 'slender', 'jacaranda', 'pepper', 'eucalyptus', 'sycamore', 'chapbig', 'chap']); // grown here, not loaded as scans
 
 // the crown's envelope: an ellipsoid (its upper and lower halves of their own height) with a few lobes
 function envelope(r, E) {
@@ -457,22 +466,30 @@ function sheetTones(sheet, t = {}) {
   const live = [], dry = [];
   for (let k = 0; k < 6; k++) live.push(make(`brightness(${(0.72 + k / 5 * 0.42) * (t.b ?? 1)}) saturate(${(0.7 + ((k * 3) % 6) / 5 * 0.4) * (t.s ?? 1)}) hue-rotate(${(t.h ?? 0) - ((k * 5) % 6) / 5 * 8}deg)`));
   for (let k = 0; k < 3; k++) dry.push(make(`sepia(${0.75 + k * 0.1}) saturate(${1.1 + k * 0.25}) hue-rotate(${-14 + k * 7}deg) brightness(${0.78 + k * 0.1})`));
-  return { live, dry };
+  const young = [0, 1, 2].map(k => make(`sepia(${0.35 + k * 0.12}) saturate(${1.25 + k * 0.2}) hue-rotate(${-34 + k * 9}deg) brightness(${(0.86 + k * 0.1) * (t.b ?? 1)})`)); // new growth: red-bronze
+  return { live, dry, young };
+}
+// a leaf sheet for leaves that stand folded along the middle (laurel sumac's 'taco' leaves): one half in the other's
+// shade, the midrib drawn in o.rib
+function foldSheet(sheet, blobs, o) {
+  const c = document.createElement('canvas'); c.width = sheet.width; c.height = sheet.height; const g = c.getContext('2d'); g.drawImage(sheet, 0, 0); g.globalCompositeOperation = 'source-atop';
+  for (const [x, y, w, h] of blobs) { g.fillStyle = `rgba(6,12,4,${o.dark})`; g.fillRect(x + w / 2, y, w / 2 + 1, h); g.fillStyle = 'rgba(255,255,226,0.13)'; g.fillRect(x + w * 0.2, y, w * 0.3, h); if (o.rib) { g.fillStyle = o.rib; g.fillRect(x + w / 2 - w * 0.022, y + h * 0.06, w * 0.044, h * 0.94); } }
+  return c;
 }
 // eight sprigs, 4 x 2 cells of 256 x 512 px (a sprig o.len metres from the foot of its cell to the top): a stem from the
 // foot with side stems, real-size leaves along them (o.leaf metres long), a few dry; or compound leaves (o.kind
 // 'pinnate', a pepper tree's; 'bipinnate', a jacaranda's); fruit (o.fruit) or berries (o.berries) on some
 async function sprayAtlas(sheet, blobs, r, o) {
-  const T = sheetTones(sheet, o.tone), W = 1024, H = 1024, cw = 256, ch = 512, ppm = ch / o.len, cells = [];
+  const T = sheetTones(o.fold ? foldSheet(sheet, blobs, o.fold) : sheet, o.tone), W = 1024, H = 1024, cw = 256, ch = 512, ppm = ch / o.len, cells = [];
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d', { willReadFrequently: true });
   g.lineCap = 'round'; g.imageSmoothingQuality = 'high';
   let bx0 = 0, bx1 = cw, by0 = 0; const fit = (x, y, a, len) => { // shortened to stay inside its cell (a leaf cut off by the cell's edge shows as a straight line)
     const c = Math.cos(a), s2 = Math.sin(a); let L = len;
     if (c < -1e-3) L = Math.min(L, (x - bx0 - 8) / -c); if (c > 1e-3) L = Math.min(L, (bx1 - 8 - x) / c); if (s2 < -1e-3) L = Math.min(L, (y - by0 - 8) / -s2);
     return Math.max(len * 0.35, L); };
-  const leaf = (x, y, a, len, wMul = 1, back = 0) => { // one leaf from the sheet, its foot at (x, y), pointing along canvas angle a
+  const leaf = (x, y, a, len, wMul = 1, back = 0, young = false) => { // one leaf from the sheet, its foot at (x, y), pointing along canvas angle a
     len = fit(x, y, a, len);
-    const b = blobs[Math.floor(r() * blobs.length)], set = r() < (o.dry || 0) ? T.dry : T.live;
+    const b = blobs[Math.floor(r() * blobs.length)], set = young ? T.young : r() < (o.dry || 0) ? T.dry : T.live;
     const im = set[Math.min(set.length - 1, Math.floor(r() * set.length * (1 - back * 0.5)))], s = len / b[3], w = b[2] * s * wMul;
     g.save(); g.translate(x, y); g.rotate(a + Math.PI / 2); if (r() < 0.5) g.scale(-1, 1);
     g.drawImage(im, b[0] / 2, b[1] / 2, b[2] / 2, b[3] / 2, -w / 2, -len, w, len); g.restore();
@@ -496,7 +513,7 @@ async function sprayAtlas(sheet, blobs, r, o) {
     const [tx, ty, ta] = pts[pts.length - 1]; leaf(tx, ty, ta, lf * 0.85, o.narrow || 0.6, back);
   };
   for (let k = 0; k < 8; k++) {
-    const x0 = (k % 4) * cw, y0 = Math.floor(k / 4) * ch, leaves = []; bx0 = x0; bx1 = x0 + cw; by0 = y0;
+    const x0 = (k % 4) * cw, y0 = Math.floor(k / 4) * ch, leaves = []; let top = [x0 + cw / 2, y0 + ch / 2, -Math.PI / 2]; bx0 = x0; bx1 = x0 + cw; by0 = y0;
     g.save(); g.beginPath(); g.rect(x0 + 1, y0 + 1, cw - 2, ch - 2); g.clip();
     const stem = (x, y, a, len, w, depth) => {
       const N = 8, pts = []; g.strokeStyle = o.stem || 'rgb(86,70,52)';
@@ -508,13 +525,17 @@ async function sprayAtlas(sheet, blobs, r, o) {
       const nl = Math.max(2, Math.round((o.n || 12) * len / (ch * (o.stemLen || 0.8))));
       for (let i = 0; i < nl; i++) {
         const t = 0.1 + 0.9 * (i + r() * 0.5) / nl, [px, py, pa] = pts[Math.min(N - 1, Math.floor(t * N))];
-        for (const sd of o.pair ? [-1, 1] : [i % 2 ? 1 : -1]) leaves.push([px, py, pa + sd * (o.ang ?? 0.7) * (0.75 + r() * 0.5), o.leaf * ppm * (0.78 + r() * 0.4) * (1 - 0.3 * t * t)]);
+        for (const sd of o.pair ? [-1, 1] : [i % 2 ? 1 : -1]) leaves.push([px, py, pa + sd * (o.ang ?? 0.7) * (0.75 + r() * 0.5), o.leaf * ppm * (0.78 + r() * 0.4) * (1 - 0.3 * t * t), !!o.young && t > 0.82 && r() < o.young]);
       }
-      leaves.push([x, y, a + (r() - 0.5) * 0.3, o.leaf * ppm * 0.8]); // the leaf at the tip
+      leaves.push([x, y, a + (r() - 0.5) * 0.3, o.leaf * ppm * 0.8, !!o.young]); if (!depth) top = [x, y, a]; // the leaf at the tip
     };
     stem(x0 + cw / 2 + (r() - 0.5) * 16, y0 + ch - 3, -Math.PI / 2 + (r() - 0.5) * 0.2, ch * (o.stemLen || 0.8), o.stemW || 5, 0);
     for (let i = leaves.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [leaves[i], leaves[j]] = [leaves[j], leaves[i]]; }
-    leaves.forEach((L, i) => { const back = 1 - i / leaves.length; if (o.kind) compound(L[0], L[1], L[2], L[3], back); else leaf(L[0], L[1], L[2], L[3], o.narrow || 1, back); });
+    leaves.forEach((L, i) => { const back = 1 - i / leaves.length; if (o.kind) compound(L[0], L[1], L[2], L[3], back); else leaf(L[0], L[1], L[2], L[3], o.narrow || 1, back, L[4]); });
+    if (o.heads && o.heads.cells.includes(k)) { // last summer's flower heads, dry: a loose cone of rust-brown crumbs standing out of the sprig's tip
+      const [hx, hy, ha] = top, hl = Math.min(o.heads.len * ppm, hy - y0 - 6), n = Math.round(hl * 3.4);
+      for (let i = 0; i < n; i++) { const f = r(), w = hl * 0.3 * (1 - f * 0.85) * Math.sqrt(r()) * (r() < 0.5 ? -1 : 1), px = hx + Math.cos(ha) * hl * f - Math.sin(ha) * w, py = hy + Math.sin(ha) * hl * f + Math.cos(ha) * w, c = o.heads.col.map(v => v * (0.65 + r() * 0.6) | 0);
+        g.fillStyle = `rgb(${c.join(',')})`; g.beginPath(); g.arc(px, py, 1.6 + r() * 2.2, 0, TAU); g.fill(); } }
     for (const f of o.fruit || []) if (f.cells.includes(k)) for (let i = 0, n = 2 + Math.floor(r() * 3); i < n; i++) { // citrus among the leaves
       const L = leaves[Math.floor(r() * leaves.length)], fr = f.r * ppm * (0.85 + r() * 0.3), x = L[0] + Math.cos(L[2]) * fr * 1.2, y = L[1] + Math.sin(L[2]) * fr * 1.2 + fr * 0.6;
       const gr = g.createRadialGradient(x - fr * 0.35, y - fr * 0.35, fr * 0.1, x, y, fr); gr.addColorStop(0, `rgb(${f.col.map(v => Math.min(255, v + 40)).join(',')})`); gr.addColorStop(0.7, `rgb(${f.col.join(',')})`); gr.addColorStop(1, `rgb(${f.col.map(v => v * 0.6 | 0).join(',')})`);
@@ -605,6 +626,25 @@ const CROWNS = {
         { segs: 2, sides: 3, wig: 0.3, grav: 0.45, taper: 0.5, minLen: 0.2, spray: true, spray0: 0.2 }],
       env: { c: [0, [14, 16.5, 12][i], 0], rx: [7, 8, 6][i], ru: [7.5, 8.5, 6][i], rl: [7, 8, 6][i], lump: 0.5 },
       spray: { len: 0.9, ang: 0.5, droop: 1.0, face: 0.1, cover: 1.2 }, bend: 0.4 }) },
+  // laurel sumac, the big green domes on every hill round town: many stems from a burl, leaves down to the ground,
+  // folded along a red midrib, bronze new growth, the summer's flower heads gone rust-brown on top
+  chapbig: { n: 3, sheet: 'leafset022', bark: 'grey', trans: 0.2, sway: 0.01,
+    atlas: { len: 0.5, leaf: 0.095, n: 15, ang: 0.72, sides: 2, stemLen: 0.72, stem: 'rgb(122,58,44)', stemW: 4, narrow: 0.92, tone: { b: 0.86, s: 0.92, h: 7 }, dry: 0.02, young: 0.3, fold: { dark: 0.3, rib: 'rgba(176,74,58,0.75)' }, heads: { cells: [2, 6], len: 0.15, col: [138, 88, 56] } },
+    make: (r, i) => { const h = [3.4, 2.7, 2.1][i], w = [2.15, 1.7, 1.2][i]; return { cells: [0, 1, 3, 4, 5, 7, 0, 1, 3, 4, 5, 7, 2, 6], stems: { n: [6, 5, 4][i], lean: 0.72 },
+      lv: [{ len: h * 0.55, r0: 0.13, segs: 3, sides: 5, wig: 0.35, up: 0.06, taper: 0.55, kids: 6, s0: 0.06, s1: 1, spread: 0.65, outK: 0.45, upK: 0.12, rr: 0.7 },
+        { len: h * 0.5, segs: 3, sides: 4, wig: 0.35, up: 0.05, grav: 0.1, taper: 0.45, kids: 6, s0: 0.2, s1: 1, spread: 0.8, outK: 0.3, ratio: 0.55, rr: 0.6, spray: true, spray0: 0.4 },
+        { segs: 2, sides: 3, wig: 0.35, grav: 0.12, taper: 0.5, minLen: 0.15, spray: true, spray0: 0.1 }],
+      env: { c: [0, h * 0.4, 0], rx: w * (0.92 + r() * 0.16), ru: h * 0.6, rl: h * 0.5, lump: 0.22 },
+      spray: { len: 0.5, ang: 0.8, droop: 0.02, face: 0.6, cover: 1.75, gapMin: 0.06 }, bend: 0.55 }; } },
+  // lemonade berry: lower, wider and darker, thick small leaves packed tight to the ground
+  chap: { n: 4, sheet: 'leafset022', bark: 'grey', trans: 0.14, sway: 0.007,
+    atlas: { len: 0.38, leaf: 0.055, n: 19, pair: false, ang: 0.8, sides: 2, stemLen: 0.8, stem: 'rgb(104,70,54)', stemW: 4, narrow: 1.15, tone: { b: 0.64, s: 0.74, h: 6 }, dry: 0.02, young: 0.2, fold: { dark: 0.16, rib: 'rgba(196,190,140,0.5)' }, heads: { cells: [5], len: 0.05, col: [150, 84, 78] } },
+    make: (r, i) => { const h = [1.9, 1.5, 2.2, 1.2][i], w = [1.45, 1.6, 1.3, 1.15][i]; return { cells: [0, 1, 2, 3, 4, 6, 7, 0, 1, 2, 3, 4, 6, 7, 5], stems: { n: [6, 7, 5, 6][i], lean: 0.75 },
+      lv: [{ len: h * 0.55, r0: 0.09, segs: 3, sides: 4, wig: 0.4, up: 0.05, taper: 0.55, kids: 6, s0: 0.05, s1: 1, spread: 0.7, outK: 0.5, upK: 0.08, rr: 0.7 },
+        { len: h * 0.55, segs: 2, sides: 3, wig: 0.35, up: 0.04, grav: 0.1, taper: 0.5, kids: 6, s0: 0.2, s1: 1, spread: 0.85, outK: 0.3, ratio: 0.55, rr: 0.6, spray: true, spray0: 0.3 },
+        { segs: 1, sides: 3, wig: 0.3, grav: 0.1, taper: 0.5, minLen: 0.12, spray: true, spray0: 0.1 }],
+      env: { c: [0, h * 0.38, 0], rx: w * (0.92 + r() * 0.16), ru: h * 0.62, rl: h * 0.5, lump: 0.28 },
+      spray: { len: 0.38, ang: 0.85, droop: 0.0, face: 0.65, cover: 1.8, gapMin: 0.05 }, bend: 0.55 }; } },
   sycamore: { n: 2, sheet: 'leafset025', bark: 'gum', trans: 0.3, sway: 0.014, // western sycamore: a leaning, forking pale trunk, crooked limbs, big lobed leaves going over in winter
     atlas: { len: 0.9, leaf: 0.17, n: 5, ang: 0.7, sides: 2, stemLen: 0.75, tone: { b: 1.02, s: 0.6, h: -12 }, dry: 0.25 },
     make: (r, i) => ({ stems: { n: 1, lean: [0.22, 0.36][i] },
@@ -633,7 +673,7 @@ async function makeVariants(THREE, base, skip = new Set(), detail = 1) {
   const card = async (sheet, o, seed) => { await idle(); return texFrom(THREE, twigCard(sheet, leafBlobs(sheet), rng(seed), o)); };
   const T = {
     cyp: await card(cyp, { twigs: 12, leaves: 1100, size: 16, dark: 0.88 }, 14),
-    needle: await card(cyp, { twigs: 14, leaves: 1500, size: 20, dark: 0.8 }, 41), // pine tufts: the narrow leaves, close and dark
+    needle: texFrom(THREE, needleCard(rng(41))),
     barkPine: texFrom(THREE, barkCanvas('pine', rng(44)), true, true),
     fan: texFrom(THREE, palmFanLeaf(rng(15))), date: texFrom(THREE, palmPinnaLeaf(rng(16))), dead: texFrom(THREE, palmPinnaLeaf(rng(17), true)), queen: texFrom(THREE, palmPinnaLeaf(rng(22), false, true)),
     barkGum: texFrom(THREE, barkCanvas('gum', rng(18)), true, true), bark: texFrom(THREE, barkCanvas('brown', rng(19)), true, true),
@@ -677,9 +717,11 @@ async function makeVariants(THREE, base, skip = new Set(), detail = 1) {
 const BAKE_NRM_VS = /* glsl */`
 varying vec3 vN; varying vec2 vUv2;
 void main() { vUv2 = uv; vN = normalize(mat3(modelViewMatrix) * mat3(instanceMatrix) * normal); gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); }`;
+// (leaf normals point out of the crown on both faces, as in the near plants (patchNear): flipping the back faces lit half of
+// every crown from the wrong side, and trees seen from above went black)
 const BAKE_NRM_FS = /* glsl */`
 uniform sampler2D map; uniform float useMap; varying vec3 vN; varying vec2 vUv2;
-void main() { if (useMap > 0.0 && texture2D(map, vUv2).a < useMap) discard; vec3 n = normalize(vN) * (gl_FrontFacing ? 1.0 : -1.0); n.z = max(n.z, 0.05); gl_FragColor = vec4(normalize(n) * 0.5 + 0.5, 1.0); }`;
+void main() { if (useMap > 0.0 && texture2D(map, vUv2).a < useMap) discard; vec3 n = normalize(vN) * (gl_FrontFacing || useMap > 0.0 ? 1.0 : -1.0); n.z = max(n.z, 0.05); gl_FragColor = vec4(normalize(n) * 0.5 + 0.5, 1.0); }`;
 
 function decodeDir(fx, fy) { const ax = (fx + 0.5) / G * 2 - 1, ay = (fy + 0.5) / G * 2 - 1; const d = [(ax + ay) * 0.5, 0, (ax - ay) * 0.5]; d[1] = 1 - Math.abs(d[0]) - Math.abs(d[2]); return norm(d); }
 
@@ -698,7 +740,7 @@ export async function growTrees(THREE, renderer, base = 'assets/pbr/atlas/', opt
 // impostor atlas (src/nature/rocks.js uses it too)
 export async function speciesFrom(THREE, renderer, S, opts = {}) {
   const all = []; for (const [name, sp] of Object.entries(S)) sp.list.forEach((v, i) => all.push({ name, i, ...v }));
-  const cell = opts.cell || 112, cols = 4, rows = Math.ceil(all.length / cols), W = cols * G * cell, H = rows * G * cell;
+  const cell = opts.cell || 112, cols = opts.cols || 4, rows = Math.ceil(all.length / cols), W = cols * G * cell, H = rows * G * cell;
   const rtA = new THREE.WebGLRenderTarget(W, H, { samples: 4, generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
   rtA.texture.colorSpace = THREE.SRGBColorSpace;
   const rtN = new THREE.WebGLRenderTarget(W / 2, H / 2, { samples: 4, generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
@@ -726,29 +768,29 @@ export async function speciesFrom(THREE, renderer, S, opts = {}) {
   // game renders in between, so the renderer's state is borrowed only for each pass and handed straight back.
   const borrow = () => ({ rt: renderer.getRenderTarget(), auto: renderer.autoClear, col: renderer.getClearColor(new THREE.Color()), a: renderer.getClearAlpha(), sh: renderer.shadowMap.enabled });
   const giveBack = k => { renderer.setRenderTarget(k.rt); renderer.autoClear = k.auto; renderer.setClearColor(k.col, k.a); renderer.shadowMap.enabled = k.sh; };
-  const pass = async (rt, list, col) => {
+  const pass = async (rt, list, col, ca) => {
     for (let i = 0; i < list.length; i++) {
       const k = borrow(); renderer.shadowMap.enabled = false; renderer.setRenderTarget(rt);
-      if (i === 0) { renderer.setClearColor(col, 0); renderer.clear(); }
+      if (i === 0) { renderer.setClearColor(col, ca); renderer.clear(); }
       renderer.autoClear = false; scene.add(list[i]); renderer.render(scene, cam); scene.remove(list[i]); giveBack(k);
       await idle();
     }
   };
-  await pass(rtA, meshesA, new THREE.Color(0, 0, 0)); // onto transparent black: premultiplied, so edges and mips carry no background colour
-  await pass(rtN, meshesN, new THREE.Color(0.5, 0.5, 1));
+  await pass(rtA, meshesA, new THREE.Color(0, 0, 0), 0); // onto transparent black: premultiplied, so edges and mips carry no background colour
+  await pass(rtN, meshesN, new THREE.Color(0.5, 0.5, 1), 1); // facing you, and opaque: three multiplies a clear colour by its alpha, and at 0 the background was black, a wrong direction every leaf edge blended with (dark rims, dark thin crowns)
   for (const m of [...meshesA, ...meshesN]) { scene.remove(m); for (const mt of [].concat(m.material)) mt.dispose(); m.dispose(); }
   // the bake is antialiased (4 samples); keeping a multisampled target alive holds 4 more copies of the atlas in GPU
   // memory for nothing, so copy each into a plain one with mipmaps and let the multisampled one go
-  const plain = (src, srgb) => {
+  const plain = (src, srgb, gain = 1) => { // gain: a thin crown shrunk to a few texels has under half cover, which the 0.5 cut in play would drop: lift it (colour with it, it's premultiplied)
     const dst = new THREE.WebGLRenderTarget(src.width, src.height, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter });
     if (srgb) dst.texture.colorSpace = THREE.SRGBColorSpace;
-    const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: { map: { value: src.texture } }, depthTest: false, depthWrite: false, blending: THREE.NoBlending,
-      vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: 'uniform sampler2D map; varying vec2 vUv; void main() { gl_FragColor = texture2D(map, vUv); }' }));
+    const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: { map: { value: src.texture }, gain: { value: gain } }, depthTest: false, depthWrite: false, blending: THREE.NoBlending,
+      vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: 'uniform sampler2D map; uniform float gain; varying vec2 vUv; void main() { vec4 t = texture2D(map, vUv); gl_FragColor = t * min(gain, 1.0 / max(t.a, 1e-3)); if (gain == 1.0) gl_FragColor = t; }' }));
     q.frustumCulled = false; const sc2 = new THREE.Scene(); sc2.add(q);
-    renderer.setRenderTarget(dst); renderer.render(sc2, cam); q.geometry.dispose(); q.material.dispose(); src.dispose(); return dst;
+    renderer.setRenderTarget(dst); renderer.render(sc2, cam); renderer.getContext().finish(); /* the copy done before its source goes: without it some drivers dropped every second one, and those trees were lit black */ q.geometry.dispose(); q.material.dispose(); src.dispose(); return dst;
   };
   const k = borrow(); renderer.autoClear = true; renderer.shadowMap.enabled = false;
-  const tA = plain(rtA, true), tN = plain(rtN, false);
+  const tA = plain(rtA, true, opts.gain ?? 1.7), tN = plain(rtN, false);
   giveBack(k);
   // species records in the vegetation library's format (veg.json + loaded textures)
   const out = new Map();
@@ -763,8 +805,9 @@ export async function speciesFrom(THREE, renderer, S, opts = {}) {
 }
 
 // ---------------------------------------------------------------- Poway's wild shrubs, grown in code
-// The scans cover scrub oak, laurel sumac and lemonadeberry; the rest of the hills' plants are grown here, each a few
-// stems out to a crown of twig cards painted for its leaf, and baked into impostors like the trees:
+// Scrub oak, laurel sumac (chapbig) and lemonade berry (chap) are grown sprig by sprig with the trees (CROWNS); the rest
+// of the hills' plants are grown here, each a few
+// stems and twigs out to sprigs painted in code for its leaf, real size, and baked into impostors like the trees:
 //   sage     coastal sage scrub: California sagebrush (grey-green threads), buckwheat (dark needles, rust seed heads),
 //            white sage (silver leaves, pale wands), black sage (dark leaves, whorls of dry seed balls), deerweed (wiry
 //            green-brown broom), chaparral yucca (a rosette of grey-green spears and last year's dry stalk)
@@ -775,39 +818,37 @@ export const SHRUBS = {
   sage: { sagebrush: [0, 1], buckwheat: [2, 3], whitesage: [4], blacksage: [5], deerweed: [6], yucca: [7] },
   chamise: { chamise: [0, 1], ceanothus: [2], manzanita: [3, 4], toyon: [5] },
 };
-// a twig card painted in code: stems rising from the foot of the card, leaves of one kind along them (o.leaf: thread,
-// needle, oval, lance, round), and flowers or fruit at the tips (o.flower)
-function sprigCard(r, o) {
-  const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d', { willReadFrequently: true });
-  g.lineCap = 'round'; const pts = [];
-  for (let t = 0; t < (o.stems ?? 7); t++) {
-    let x = 128 + (r() - 0.5) * 60, y = 254, a = -Math.PI / 2 + (r() - 0.5) * (o.spread ?? 1.2);
-    g.strokeStyle = o.stem || 'rgb(92,76,58)'; g.lineWidth = o.stemW ?? 3; g.beginPath(); g.moveTo(x, y);
-    const n = 9 + Math.floor(r() * 4);
-    for (let s = 0; s < n; s++) { a += (r() - 0.5) * (o.wig ?? 0.3); const L = (o.len ?? 22) * (0.8 + r() * 0.4); x += Math.cos(a) * L; y += Math.sin(a) * L; if (y < 8 || x < 8 || x > 248) break; g.lineTo(x, y); pts.push([x, y, a, s / n]); }
-    g.stroke();
+// eight sprigs (256 x 512 px each, o.sz metres tall) painted in code: a stem or a few from the foot, leaves of one kind
+// along them (o.leaf: thread, needle, oval, lance, round; o.size metres long), and flowers or fruit at the tips (o.flower)
+async function sprigSheet(r, o) {
+  const cv = document.createElement('canvas'); cv.width = cv.height = 1024; const g = cv.getContext('2d', { willReadFrequently: true }), cells = [], k = 512 / o.sz; g.lineCap = 'round';
+  const tone = (c, a, b) => { const q = a + r() * b; return `rgb(${c.map(v => Math.max(0, Math.min(255, v * q | 0))).join(',')})`; }, any = a => a[Math.floor(r() * a.length)];
+  for (let c = 0; c < 8; c++) {
+    const x0 = (c % 4) * 256, y0 = (c >> 2) * 512, pts = []; g.save(); g.beginPath(); g.rect(x0 + 2, y0 + 2, 252, 508); g.clip();
+    const stem = (x, y, a, len, w, d) => { const n = Math.max(5, Math.round(len / 22));
+      for (let s = 0; s < n; s++) { a += (r() - 0.5) * (o.wig ?? 0.22) - (a + Math.PI / 2) * 0.04; const nx = x + Math.cos(a) * len / n, ny = y + Math.sin(a) * len / n; if (nx < x0 + 10 || nx > x0 + 246 || ny < y0 + 12) break;
+        g.strokeStyle = o.stem || 'rgb(92,76,58)'; g.lineWidth = Math.max(1.2, w * (1 - s / n * 0.7)); g.beginPath(); g.moveTo(x, y); g.lineTo(nx, ny); g.stroke(); x = nx; y = ny; pts.push([x, y, a, 1 - (y - y0) / 512, s / n]);
+        if (d < 1 && s > 1 && r() < (o.fork ?? 0.55)) stem(x, y, a + (r() < 0.5 ? -1 : 1) * (0.35 + r() * 0.35), len * (0.3 + r() * 0.3) * (1 - s / n * 0.5), w * 0.6, d + 1); } };
+    for (let s = 0, n = o.stems ?? 2; s < n; s++) stem(x0 + 128 + (r() - 0.5) * 26, y0 + 509, -Math.PI / 2 + (s - (n - 1) / 2) * (o.spread ?? 0.32) + (r() - 0.5) * 0.2, 430 * (0.8 + r() * 0.25), (o.stemW ?? 0.006) * k, 0);
+    const L = o.size * k, shape = { lance: 0.17, round: 0.44, oval: 0.29 }[o.leaf], leaves = o.leaves ?? 260;
+    for (let i = 0; i < leaves; i++) {
+      const [px, py, pa] = any(pts), s = L * (0.65 + r() * 0.6), sd = r() < 0.5 ? -1 : 1, back = i / leaves, a = o.vert ? -Math.PI / 2 + (r() - 0.5) * 1.1 : pa + sd * (0.45 + r() * 0.75), col = any(o.col), x = px + (r() - 0.5) * 5, y = py + (r() - 0.5) * 5; // (the ones painted first lie behind, darker)
+      if (!shape) { g.strokeStyle = tone(col, 0.6 + back * 0.3, 0.35); g.lineWidth = o.lw ?? 2; const n = o.leaf === 'needle' ? 4 : 3; for (let f = 0; f < n; f++) { const b = a + (f - (n - 1) / 2) * 0.34; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + Math.cos(b) * s * 0.5, y + Math.sin(b) * s * 0.5, x + Math.cos(b + 0.15 * sd) * s, y + Math.sin(b + 0.15 * sd) * s); g.stroke(); } continue; }
+      g.save(); g.translate(x, y); g.rotate(a); const w = s * shape * (0.7 + r() * 0.5); // each leaf turned its own way to you: narrower or broader
+      g.fillStyle = tone(col, 0.55 + back * 0.3, 0.4); g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(s * 0.45, -w * 1.25, s, 0); g.quadraticCurveTo(s * 0.45, w * 1.25, 0, 0); g.fill();
+      g.fillStyle = 'rgba(255,255,235,0.13)'; g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(s * 0.45, -w * 1.25, s, 0); g.closePath(); g.fill(); // the half that catches the light
+      if (s > 12) { g.strokeStyle = o.rib || 'rgba(225,225,180,0.4)'; g.lineWidth = Math.max(0.8, s * 0.03); g.beginPath(); g.moveTo(0, 0); g.lineTo(s * 0.92, 0); g.stroke(); } g.restore();
+    }
+    const F = o.flower; if (F && c % 8 < (F.cells ?? 6)) for (let i = 0; i < F.n; i++) {
+      const [px, py, pa, h] = any(pts); if (h < (F.minT ?? 0.55)) { if (r() < 0.8) i -= 0.7; continue; }
+      if (F.kind === 'wand' || F.kind === 'whorl') { // a stalk standing out of the crown: white sage's pale wands, black sage's whorls of seed balls
+        const len = F.len * k * (0.7 + r() * 0.5), ex = px + (r() - 0.5) * 30, ey = Math.max(y0 + 6, py - len); g.strokeStyle = F.stalk; g.lineWidth = 2.4; g.beginPath(); g.moveTo(px, py); g.lineTo(ex, ey); g.stroke();
+        for (let q = 0; q < F.dots; q++) { const f = 0.2 + 0.8 * q / F.dots, x = px + (ex - px) * f, y = py + (ey - py) * f, n = F.kind === 'whorl' ? 14 : 3, w = F.dot * k; for (let e = 0; e < n; e++) { g.fillStyle = tone(any(F.col), 0.7, 0.5); g.beginPath(); g.arc(x + (r() - 0.5) * w * 2, y + (r() - 0.5) * w * 1.3, w * (0.3 + r() * 0.3), 0, TAU); g.fill(); } }
+      } else for (let d = 0; d < (F.dots ?? 10); d++) { const w = F.r * k; g.fillStyle = tone(any(F.col), 0.65, 0.55); g.beginPath(); g.arc(px + (r() - 0.5) * w * 2, py + (r() - 0.6) * w * 1.5, F.dot * k * (0.6 + r() * 0.6), 0, TAU); g.fill(); } // heads, panicles, berry clusters
+    }
+    g.restore(); cells.push([x0 / 1024, 1 - (y0 + 512) / 1024, (x0 + 256) / 1024, 1 - y0 / 1024]); await idle();
   }
-  if (!pts.length) pts.push([128, 128, -Math.PI / 2, 0.5]);
-  const leafAt = (x, y, ang, s) => {
-    if (o.leaf === 'thread') { g.lineWidth = 1.3; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(ang) * s, y + Math.sin(ang) * s); g.stroke(); }
-    else if (o.leaf === 'needle') { g.lineWidth = 1.7; for (let f = 0; f < 4; f++) { const b = ang + (f - 1.5) * 0.32; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(b) * s, y + Math.sin(b) * s); g.stroke(); } }
-    else { g.save(); g.translate(x, y); g.rotate(ang); g.beginPath(); g.ellipse(s * 0.5, 0, s * 0.5, s * (o.leaf === 'lance' ? 0.17 : o.leaf === 'round' ? 0.42 : 0.3), 0, 0, Math.PI * 2); g.fill(); g.restore(); }
-  };
-  for (let i = 0; i < (o.leaves ?? 420); i++) {
-    const [px, py, pa] = pts[Math.floor(r() * pts.length)], col = o.col[Math.floor(r() * o.col.length)], k = 0.78 + r() * 0.4;
-    g.fillStyle = g.strokeStyle = `rgb(${Math.round(col[0] * k)},${Math.round(col[1] * k)},${Math.round(col[2] * k)})`;
-    leafAt(px + (r() - 0.5) * (o.jit ?? 18), py + (r() - 0.5) * (o.jit ?? 18), (o.vert ? -Math.PI / 2 : pa) + (r() - 0.5) * (o.vert ? 0.9 : 2.6), (o.size ?? 8) * (0.7 + r() * 0.6));
-  }
-  const F = o.flower;
-  if (F) for (let i = 0; i < F.n; i++) {
-    const [px, py, pa, t] = pts[Math.floor(r() * pts.length)]; if (t < (F.minT ?? 0.55)) continue;
-    const col = () => { const q = F.col[Math.floor(r() * F.col.length)], k = 0.85 + r() * 0.3; return `rgb(${Math.round(q[0] * k)},${Math.round(q[1] * k)},${Math.round(q[2] * k)})`; };
-    if (F.kind === 'wand' || F.kind === 'whorl') { // a stalk standing out of the crown: white sage's pale wands, black sage's whorls of seed balls
-      const L = F.len * (0.7 + r() * 0.5), ex = px + (r() - 0.5) * 16, ey = Math.max(4, py - L); g.strokeStyle = F.stalk; g.lineWidth = 2; g.beginPath(); g.moveTo(px, py); g.lineTo(ex, ey); g.stroke();
-      for (let k = 0; k < F.dots; k++) { const f = 0.25 + 0.75 * k / F.dots, x = px + (ex - px) * f, y = py + (ey - py) * f; g.fillStyle = col(); g.beginPath(); g.arc(x + (r() - 0.5) * 3, y, F.dot * (0.7 + r() * 0.5), 0, Math.PI * 2); g.fill(); }
-    } else for (let d = 0; d < (F.dots ?? 8); d++) { g.fillStyle = col(); g.beginPath(); g.arc(px + (r() - 0.5) * F.r * 2, py + (r() - 0.5) * F.r * 2 - F.r * 0.4, F.dot * (0.6 + r() * 0.6), 0, Math.PI * 2); g.fill(); } // heads, panicles, berry clusters
-  }
-  return c;
+  return { cv, cells };
 }
 function yuccaLeaf(r) { // one leaf of chaparral yucca: a long stiff spear, grey-green, a dark spine at the tip
   const c = document.createElement('canvas'); c.width = 64; c.height = 512; const g = c.getContext('2d', { willReadFrequently: true });
@@ -822,26 +863,16 @@ function stalkCard(r) { // last year's yucca stalk: dry seed capsules up a pale 
   for (let y = 40; y < 300; y += 6) { const w = 34 * Math.sin((y - 40) / 260 * Math.PI) + 6; for (const s of [-1, 1]) { g.fillStyle = `rgb(${110 + r() * 40},${90 + r() * 30},${62 + r() * 20})`; g.beginPath(); g.ellipse(64 + s * w * (0.4 + r() * 0.6), y + r() * 4, 4 + r() * 3, 6 + r() * 3, 0, 0, Math.PI * 2); g.fill(); } }
   return c;
 }
-// a shrub's form: o.stems stems from the root crown to a crown of o.cards twig cards (o.card metres) filling an
-// ellipsoid o.w wide and o.h tall, most of them near its skin; o.flat squashes the top, o.lift raises the crown off
-// the ground (manzanita and toyon stand on their limbs), o.stemR the stems' radius at the foot
-function mound(B, r, o) {
-  const H = o.h, W = o.w, lift = o.lift || 0, cc = [0, lift + (H - lift) * 0.5, 0]; B.crownR = Math.max(W, H - lift) * 0.5;
-  for (let k = 0; k < o.stems; k++) {
-    const az = k / o.stems * Math.PI * 2 + r() * 0.9, out = 0.3 + r() * 0.65, tx = Math.cos(az) * W * 0.42 * out, tz = Math.sin(az) * W * 0.42 * out, ty = lift + (H - lift) * (0.45 + 0.35 * (1 - out)) * (0.85 + r() * 0.3);
-    let p = [(r() - 0.5) * 0.1, 0, (r() - 0.5) * 0.1], v = 0;
-    for (let s = 0; s < 3; s++) { const t = (s + 1) / 3, q = [tx * t + (r() - 0.5) * 0.12 * W, ty * Math.pow(t, o.twist ? 0.7 : 0.85), tz * t + (r() - 0.5) * 0.12 * W];
-      v = B.limb(p, q, o.stemR * (1 - s / 3 * 0.55), o.stemR * (1 - t * 0.55), o.stemR > 0.04 ? 5 : 4, v, 0.45, 0.7); p = q; }
-  }
-  for (let k = 0; k < o.cards; k++) {
-    const az = r() * Math.PI * 2, cy = Math.max(-0.75, r() * 2 - 1), rad = Math.pow(r(), 0.3), rr = Math.sqrt(1 - cy * cy) * rad;
-    const p = [Math.cos(az) * rr * W * 0.5, cc[1] + cy * rad * (H - lift) * 0.5 * (cy > 0 ? 1 - (o.flat || 0) * 0.35 : 1), Math.sin(az) * rr * W * 0.5];
-    p[1] = Math.max(p[1], o.card * 0.32);
-    const out = norm([p[0] - cc[0] + (r() - 0.5) * 0.3, (p[1] - cc[1]) * 0.6, p[2] - cc[2] + (r() - 0.5) * 0.3]);
-    let up = norm(add([0, 1, 0], out, o.upright ? 0.1 : 0.4)); if (Math.abs(up[0] * out[0] + up[1] * out[1] + up[2] * out[2]) > 0.95) up = [1, 0, 0];
-    const rt = norm(cross(up, out)), u2 = norm(cross(out, rt)), s = o.card * (0.75 + r() * 0.5);
-    B.card(p, rt.map(x => x * s * 0.5), u2.map(x => x * s * 0.5 * (o.tall || 1)), cc, 0.9 + r() * 0.1);
-  }
+// a shrub's form, for crown(): o.stems stems from the root, leaves from o.lift (manzanita and toyon stand on their limbs)
+// up to o.h, o.w across; o.flat squashes the top, o.up: the sprigs stand upright; o.sz a sprig's length, o.cover how thick
+function bush(r, o) {
+  const H = o.h, L = o.lift || 0, up = o.up ? 1 : 0, R = o.w / 2;
+  return { stems: { n: o.stems, lean: Math.min(1.0, Math.atan2(R * 0.75, H * 0.6)) },
+    lv: [{ len: H * 0.6, r0: o.stemR * Math.sqrt(o.stems) * 0.8, segs: 3, sides: o.stemR > 0.04 ? 6 : 4, wig: o.twist ? 0.7 : 0.4, up: 0.08, taper: 0.5, kids: 4, s0: Math.max(0.08, L / H), s1: 1, spread: 0.65, outK: 0.35, upK: 0.15 + up * 0.3, rr: 0.65, spray: !L, spray0: 0.4 },
+      { len: H * 0.45, segs: 2, sides: 3, wig: 0.4, up: 0.06 + up * 0.15, taper: 0.45, kids: 6, s0: 0.2, s1: 1, spread: 0.8 - up * 0.3, outK: 0.25, ratio: 0.6, rr: 0.6, spray: true, spray0: 0.2 },
+      { segs: 1, sides: 0, wig: 0.3, up: up * 0.2, taper: 0.5, minLen: 0.08, spray: true, spray0: 0.1 }], // (no bark on the twigs: the sprigs' own painted stems are it)
+    env: { c: [0, L + (H - L) * 0.42, 0], rx: R * (0.92 + r() * 0.16), ru: (H - L) * 0.56, rl: (H - L) * 0.46, lump: 0.32, flat: o.flat ? 1 - o.flat * 0.5 : null },
+    spray: { len: o.sz, ang: 0.8 - up * 0.45, droop: -0.12 - up * 0.25, face: 0.55, cover: o.cover ?? 1.7, gapMin: 0.05 }, bend: 0.55 };
 }
 function rosette(B, r, o) { // chaparral yucca: o.n spears from one point, a dome o.r across, and the dry stalk (o.stalk metres) beside it
   B.crownR = o.r;
@@ -856,23 +887,23 @@ function rosette(B, r, o) { // chaparral yucca: o.n spears from one point, a dom
     for (const a of [0, Math.PI / 2]) B.card(add(top, norm(lean), -o.stalk * 0.32), [Math.cos(a) * 0.22, 0, Math.sin(a) * 0.22], norm(lean).map(x => x * o.stalk * 0.3), add(top, [0, -1, 0], o.stalk * 0.3), 0.95, [0, 0, 1, 1], 0.2); }
 }
 export async function growShrubs(THREE, renderer, opts = {}) {
-  const C = [
+  const wax = 'rgb(120,112,96)', C = [ // sizes in metres
     // coastal sage scrub
-    { sp: 'sage', grow: (B, r) => mound(B, r, { h: 1.1, w: 1.4, stems: 7, cards: 34, card: 0.55, stemR: 0.025, flat: 0.2 }), tex: { leaf: 'thread', col: [[150, 160, 130], [136, 148, 118], [166, 170, 142], [128, 136, 112]], stem: 'rgb(120,112,96)', stemW: 2, size: 12, leaves: 900, jit: 14, wig: 0.4 } }, // California sagebrush
-    { sp: 'sage', grow: (B, r) => mound(B, r, { h: 1.5, w: 1.6, stems: 8, cards: 40, card: 0.6, stemR: 0.03, tall: 1.2 }), tex: { leaf: 'thread', col: [[142, 152, 124], [158, 164, 136], [124, 132, 108]], stem: 'rgb(118,108,92)', stemW: 2, size: 13, leaves: 800, jit: 16, wig: 0.45 } },
-    { sp: 'sage', grow: (B, r) => mound(B, r, { h: 0.8, w: 1.3, stems: 8, cards: 30, card: 0.5, stemR: 0.02, flat: 0.4 }), tex: { leaf: 'needle', col: [[70, 82, 50], [84, 92, 58], [96, 98, 62]], stem: 'rgb(96,80,62)', size: 7, leaves: 520, flower: { n: 140, col: [[150, 88, 55], [128, 70, 45], [168, 112, 78], [196, 166, 136]], r: 9, dot: 3.2, dots: 9, minT: 0.6 } } }, // buckwheat, its heads gone rust
-    { sp: 'sage', grow: (B, r) => mound(B, r, { h: 1.1, w: 1.7, stems: 9, cards: 40, card: 0.58, stemR: 0.024, flat: 0.35 }), tex: { leaf: 'needle', col: [[64, 76, 46], [80, 88, 54]], stem: 'rgb(96,80,62)', size: 7, leaves: 480, flower: { n: 170, col: [[140, 80, 50], [120, 66, 42], [156, 100, 66]], r: 10, dot: 3.4, dots: 10, minT: 0.55 } } },
-    { sp: 'sage', grow: (B, r) => mound(B, r, { h: 1.3, w: 1.4, stems: 7, cards: 32, card: 0.6, stemR: 0.025, upright: true, tall: 1.3 }), tex: { leaf: 'lance', col: [[196, 200, 186], [180, 188, 172], [206, 206, 194]], stem: 'rgb(170,160,140)', size: 20, leaves: 300, jit: 20, vert: true, flower: { kind: 'wand', n: 18, len: 90, stalk: 'rgb(190,180,158)', col: [[200, 192, 172], [176, 166, 146]], dot: 2.6, dots: 10, minT: 0.6 } } }, // white sage
-    { sp: 'sage', grow: (B, r) => mound(B, r, { h: 1.3, w: 1.5, stems: 8, cards: 36, card: 0.58, stemR: 0.025 }), tex: { leaf: 'lance', col: [[62, 74, 46], [74, 84, 52], [70, 72, 46]], stem: 'rgb(84,70,54)', size: 13, leaves: 420, flower: { kind: 'whorl', n: 22, len: 70, stalk: 'rgb(70,56,42)', col: [[66, 50, 38], [84, 64, 46]], dot: 5, dots: 4, minT: 0.6 } } }, // black sage
-    { sp: 'sage', grow: (B, r) => mound(B, r, { h: 0.9, w: 1.1, stems: 10, cards: 26, card: 0.5, stemR: 0.015, upright: true }), tex: { leaf: 'thread', col: [[96, 104, 58], [120, 110, 62], [140, 118, 70], [110, 96, 60]], stem: 'rgb(110,104,60)', stemW: 2, stems: 12, size: 6, leaves: 380, spread: 0.7, flower: { n: 40, col: [[190, 140, 60], [160, 100, 50]], r: 4, dot: 2, dots: 3, minT: 0.4 } } }, // deerweed
+    { sp: 'sage', form: { h: 1.1, w: 1.5, stems: 8, stemR: 0.018, flat: 0.2, sz: 0.36 }, tex: { leaf: 'thread', col: [[150, 160, 130], [136, 148, 118], [166, 170, 142], [128, 136, 112]], stem: wax, stemW: 0.004, stems: 3, size: 0.034, leaves: 520, lw: 1.8 } }, // California sagebrush: grey-green threads
+    { sp: 'sage', form: { h: 1.5, w: 1.7, stems: 9, stemR: 0.02, sz: 0.4 }, tex: { leaf: 'thread', col: [[142, 152, 124], [158, 164, 136], [124, 132, 108]], stem: wax, stemW: 0.004, stems: 3, size: 0.036, leaves: 500, lw: 1.8 } },
+    { sp: 'sage', form: { h: 0.8, w: 1.4, stems: 9, stemR: 0.014, flat: 0.4, sz: 0.32 }, tex: { leaf: 'needle', col: [[70, 82, 50], [84, 92, 58], [96, 98, 62]], stem: 'rgb(112,84,62)', stemW: 0.004, stems: 3, size: 0.013, leaves: 420, flower: { n: 9, cells: 7, col: [[150, 88, 55], [128, 70, 45], [168, 112, 78], [196, 166, 136]], r: 0.016, dot: 0.003, dots: 46, minT: 0.62 } } }, // buckwheat, its heads gone rust
+    { sp: 'sage', form: { h: 1.1, w: 1.8, stems: 10, stemR: 0.016, flat: 0.35, sz: 0.36 }, tex: { leaf: 'needle', col: [[64, 76, 46], [80, 88, 54]], stem: 'rgb(112,84,62)', stemW: 0.004, stems: 3, size: 0.013, leaves: 400, flower: { n: 10, cells: 8, col: [[140, 80, 50], [120, 66, 42], [156, 100, 66]], r: 0.018, dot: 0.0032, dots: 50, minT: 0.6 } } },
+    { sp: 'sage', form: { h: 1.3, w: 1.5, stems: 8, stemR: 0.018, up: true, sz: 0.42 }, tex: { leaf: 'lance', col: [[196, 200, 186], [180, 188, 172], [206, 206, 194]], stem: 'rgb(170,160,140)', stemW: 0.005, stems: 2, size: 0.06, leaves: 90, vert: true, rib: 'rgba(160,168,150,0.5)', flower: { kind: 'wand', cells: 5, n: 2, len: 0.2, stalk: 'rgb(190,180,158)', col: [[200, 192, 172], [176, 166, 146]], dot: 0.004, dots: 22, minT: 0.45 } } }, // white sage: silver leaves in upright tufts, pale wands
+    { sp: 'sage', form: { h: 1.3, w: 1.6, stems: 9, stemR: 0.018, sz: 0.38 }, tex: { leaf: 'lance', col: [[62, 74, 46], [74, 84, 52], [70, 72, 46]], stem: 'rgb(84,70,54)', stemW: 0.004, stems: 2, size: 0.03, leaves: 190, flower: { kind: 'whorl', cells: 5, n: 3, len: 0.16, stalk: 'rgb(70,56,42)', col: [[66, 50, 38], [84, 64, 46]], dot: 0.011, dots: 4, minT: 0.45 } } }, // black sage
+    { sp: 'sage', form: { h: 0.9, w: 1.1, stems: 12, stemR: 0.009, up: true, sz: 0.36, cover: 1.3 }, tex: { leaf: 'thread', col: [[96, 104, 58], [120, 110, 62], [140, 118, 70], [110, 96, 60]], stem: 'rgb(116,108,62)', stemW: 0.003, stems: 6, spread: 0.12, fork: 0.35, size: 0.011, leaves: 200, lw: 1.6, flower: { n: 12, col: [[190, 140, 60], [160, 100, 50]], r: 0.006, dot: 0.003, dots: 5, minT: 0.35 } } }, // deerweed: a wiry broom
     { sp: 'sage', grow: (B, r) => rosette(B, r, { n: 46, r: 0.6, stalk: 2.4 }), yucca: true }, // chaparral yucca
     // chaparral
-    { sp: 'chamise', grow: (B, r) => mound(B, r, { h: 2.0, w: 2.2, stems: 9, cards: 52, card: 0.72, stemR: 0.04, tall: 1.15 }), tex: { leaf: 'needle', col: [[64, 72, 40], [72, 78, 44], [56, 64, 36]], stem: 'rgb(86,70,54)', size: 7, leaves: 640, flower: { n: 70, col: [[112, 76, 54], [126, 88, 62], [98, 70, 50]], r: 12, dot: 2.4, dots: 12, minT: 0.7 } } }, // chamise, its flower heads gone rust-brown
-    { sp: 'chamise', grow: (B, r) => mound(B, r, { h: 2.8, w: 2.6, stems: 10, cards: 64, card: 0.8, stemR: 0.05, tall: 1.2 }), tex: { leaf: 'needle', col: [[60, 68, 38], [70, 76, 42]], stem: 'rgb(86,70,54)', size: 7, leaves: 600, flower: { n: 55, col: [[108, 74, 52], [122, 84, 60]], r: 12, dot: 2.4, dots: 12, minT: 0.7 } } },
-    { sp: 'chamise', grow: (B, r) => mound(B, r, { h: 2.2, w: 2.6, stems: 9, cards: 58, card: 0.75, stemR: 0.04, flat: 0.25 }), tex: { leaf: 'oval', col: [[46, 62, 36], [54, 70, 40], [60, 72, 44]], stem: 'rgb(80,72,62)', size: 7, leaves: 900, jit: 14 } }, // ceanothus
-    { sp: 'chamise', grow: (B, r) => mound(B, r, { h: 2.4, w: 2.8, stems: 6, cards: 46, card: 0.75, stemR: 0.07, lift: 0.5, twist: true }), bark: 'manz', tex: { leaf: 'oval', col: [[118, 132, 98], [104, 120, 88], [130, 140, 108]], stem: 'rgb(122,52,36)', stemW: 4, size: 11, leaves: 480, vert: true } }, // manzanita
-    { sp: 'chamise', grow: (B, r) => mound(B, r, { h: 3.4, w: 3.4, stems: 7, cards: 60, card: 0.85, stemR: 0.09, lift: 0.8, twist: true }), bark: 'manz', tex: { leaf: 'oval', col: [[112, 128, 94], [124, 136, 104]], stem: 'rgb(122,52,36)', stemW: 4, size: 11, leaves: 460, vert: true } },
-    { sp: 'chamise', grow: (B, r) => mound(B, r, { h: 3.6, w: 3.4, stems: 8, cards: 66, card: 0.9, stemR: 0.07, lift: 0.5 }), tex: { leaf: 'lance', col: [[50, 72, 40], [60, 82, 46], [56, 70, 42]], stem: 'rgb(90,76,60)', size: 15, leaves: 380, flower: { n: 70, col: [[170, 32, 28], [190, 52, 30], [150, 30, 26]], r: 8, dot: 3, dots: 10, minT: 0.5 } } }, // toyon, in berry for the winter
+    { sp: 'chamise', form: { h: 2.0, w: 2.3, stems: 10, stemR: 0.028, up: true, sz: 0.46 }, tex: { leaf: 'needle', col: [[64, 72, 40], [72, 78, 44], [56, 64, 36], [84, 88, 50]], stem: 'rgb(98,76,58)', stemW: 0.005, stems: 3, spread: 0.24, size: 0.012, leaves: 620, flower: { n: 9, cells: 5, col: [[112, 76, 54], [126, 88, 62], [98, 70, 50]], r: 0.022, dot: 0.0025, dots: 44, minT: 0.68 } } }, // chamise: wands of needle bundles, the flower heads gone rust-brown
+    { sp: 'chamise', form: { h: 2.8, w: 2.7, stems: 11, stemR: 0.034, up: true, sz: 0.52 }, tex: { leaf: 'needle', col: [[60, 68, 38], [70, 76, 42], [82, 86, 50]], stem: 'rgb(98,76,58)', stemW: 0.005, stems: 3, spread: 0.24, size: 0.012, leaves: 640, flower: { n: 8, cells: 4, col: [[108, 74, 52], [122, 84, 60]], r: 0.022, dot: 0.0025, dots: 44, minT: 0.68 } } },
+    { sp: 'chamise', form: { h: 2.2, w: 2.7, stems: 9, stemR: 0.03, flat: 0.25, sz: 0.4, cover: 1.9 }, tex: { leaf: 'round', col: [[46, 62, 36], [54, 70, 40], [60, 72, 44], [70, 84, 50]], stem: 'rgb(96,86,74)', stemW: 0.005, stems: 2, size: 0.017, leaves: 430 } }, // ceanothus: small round leaves on stiff grey twigs
+    { sp: 'chamise', form: { h: 2.4, w: 2.9, stems: 6, stemR: 0.06, lift: 0.5, twist: true, sz: 0.4 }, bark: 'manz', tex: { leaf: 'oval', col: [[118, 132, 98], [104, 120, 88], [130, 140, 108]], stem: 'rgb(122,52,36)', stemW: 0.006, stems: 2, size: 0.038, leaves: 120, vert: true, rib: 'rgba(190,196,150,0.45)' } }, // manzanita: grey-green leaves held edge-up on red limbs
+    { sp: 'chamise', form: { h: 3.4, w: 3.5, stems: 7, stemR: 0.08, lift: 0.8, twist: true, sz: 0.46 }, bark: 'manz', tex: { leaf: 'oval', col: [[112, 128, 94], [124, 136, 104]], stem: 'rgb(122,52,36)', stemW: 0.006, stems: 2, size: 0.04, leaves: 125, vert: true, rib: 'rgba(190,196,150,0.45)' } },
+    { sp: 'chamise', form: { h: 3.6, w: 3.5, stems: 8, stemR: 0.06, lift: 0.4, sz: 0.5 }, tex: { leaf: 'lance', col: [[50, 72, 40], [60, 82, 46], [56, 70, 42], [74, 94, 54]], stem: 'rgb(90,76,60)', stemW: 0.006, stems: 2, size: 0.075, leaves: 90, flower: { n: 3, cells: 3, col: [[170, 32, 28], [190, 52, 30], [150, 30, 26]], r: 0.03, dot: 0.0055, dots: 30, minT: 0.6 } } }, // toyon: big dark leaves, bunches of red berries for the winter
   ];
   const T = { bark: texFrom(THREE, barkCanvas('brown', rng(61)), true, true), manz: texFrom(THREE, barkCanvas('manz', rng(62)), true, true), yucca: texFrom(THREE, yuccaLeaf(rng(63))), stalk: texFrom(THREE, stalkCard(rng(64))) };
   const S = { sage: { trans: 0.22, sway: 0.014, list: [] }, chamise: { trans: 0.16, sway: 0.01, list: [] } };
@@ -882,8 +913,7 @@ export async function growShrubs(THREE, renderer, opts = {}) {
       const L = B.g[1], K = B.spears; B.g[2] = { p: L.p.splice(K * 3), n: L.n.splice(K * 3), u: L.u.splice(K * 2), c: L.c.splice(K * 3) };
       const m = [new THREE.MeshStandardMaterial({ map: T.bark, roughness: 0.95 }), new THREE.MeshStandardMaterial({ map: T.yucca, alphaTest: 0.5, roughness: 0.8, side: THREE.DoubleSide }), new THREE.MeshStandardMaterial({ map: T.stalk, alphaTest: 0.5, roughness: 0.9, side: THREE.DoubleSide, name: 'stalk_leaf' })];
       S[c.sp].list.push({ geo: B.geometry(THREE), mats: m }); continue; }
-    c.grow(B, r);
-    const leaf = texFrom(THREE, sprigCard(rng(1200 + i), c.tex));
+    const at = await sprigSheet(rng(1200 + i), { ...c.tex, sz: c.form.sz }), leaf = texFrom(THREE, at.cv); leaf.userData.bakeCut = 0.2; B.sprayCells = at.cells; crown(B, r, bush(r, c.form), opts.detail ?? 1);
     S[c.sp].list.push({ geo: B.geometry(THREE), mats: [new THREE.MeshStandardMaterial({ map: c.bark === 'manz' ? T.manz : T.bark, roughness: c.bark === 'manz' ? 0.6 : 0.95 }), new THREE.MeshStandardMaterial({ map: leaf, alphaTest: 0.5, roughness: 0.78, side: THREE.DoubleSide })] });
   }
   return speciesFrom(THREE, renderer, S, { cell: opts.cell || 80 });

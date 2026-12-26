@@ -502,6 +502,10 @@ horizon line, not in leather, wood, badges or emoji.
   edges, with gaps and clearings. Brush is cleared back ~30 m round houses (fuel clearance), and nothing wild grows
   on roads, walks, driveways, lots, pools, pads or inside a property's walls and fences; no shrub's crown hangs over a
   sidewalk. Where a plant stands is a hash of where it is: the same plants in the same places every visit.
+  Each is grown from its stems to sprigs of real-size leaves (`growShrubs`, `CROWNS` in `src/nature/proctrees.js`):
+  laurel sumac a fresh green dome to the ground, its leaves folded along a red midrib, bronze at the tips, dry
+  rust-brown flower heads on top; lemonade berry lower, wider, darker; manzanita grey-green on red limbs. A plant looks
+  the same near and far: same colour, same light, no black crowns and no lime ones.
 - **Granite:** boulders are weathered grey-tan granite, never orange; on rocky hillsides they lie in piles and
   clusters round the big ones the photo shows, with decomposed granite and stones round their feet. Bare dirt shows in
   footpaths, firebreaks and the clearings in the scrub.

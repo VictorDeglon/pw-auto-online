@@ -25,7 +25,7 @@ export const TINT = {
   oak: [0.76, 0.78, 0.60], olive: [0.98, 0.97, 0.86], scruboak: [0.76, 0.76, 0.58], slender: [0.94, 0.92, 0.76], cypress: [0.88, 0.89, 0.76],
   jacaranda: [1, 0.98, 0.92], eucalyptus: [1.02, 1, 0.92], palm_fan: [0.95, 0.92, 0.78], palm_date: [0.96, 0.93, 0.80], palm_queen: [0.95, 0.92, 0.80], pepper: [1.02, 0.98, 0.88], /* the scanned palms are a touch lime for SoCal */
   bottlebrush: [0.92, 0.92, 0.80], citrus: [0.92, 0.94, 0.82], pine: [0.86, 0.90, 0.82], sycamore: [1.04, 1.02, 0.82],
-  chapbig: [1.34, 1.4, 1.0], chap: [0.70, 0.71, 0.54], /* the laurel sumac scan is dark, a real one fresh green; the lemonade berry one bright */ sage: [1, 1, 0.97], chamise: [1, 1, 0.96], opuntia: [1, 1, 1], yucca: [1, 1, 1], agave: [1, 1, 1],
+  chapbig: [0.97, 0.98, 0.84], chap: [0.93, 0.95, 0.84], sage: [1, 1, 0.97], chamise: [1, 1, 0.96], opuntia: [1, 1, 1], yucca: [1, 1, 1], agave: [1, 1, 1],
 };
 // max height (m) a species is allowed to reach when scaled to fit the photo canopy
 const MAXH = { pine: 34, sycamore: 22, bottlebrush: 2.5, citrus: 6, oak: 16, olive: 9, scruboak: 6, slender: 12, cypress: 16, jacaranda: 14, eucalyptus: 36, palm_fan: 26, palm_date: 14, palm_queen: 14, pepper: 13, chapbig: 4.2, chap: 3, sage: 1.6, opuntia: 1.6, yucca: 4, agave: 2 };

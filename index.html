@@ -3782,7 +3782,7 @@ async function plantNature() {
     const grown = await growTrees(THREE, renderer, undefined, { skip: new Set(NATURE.lib.species.keys()), detail: { potato: 0.45, low: 0.6, medium: 0.8 }[GFX.id] || 1 }); for (const [k, sp] of grown) NATURE.lib.species.set(k, sp); // the scanned palms and cypress win
   } catch (e) { console.warn('[nature] grown trees', e); }
   try { // Poway's wild shrubs, grown in code: the sage scrub's and the chaparral's (src/nature/proctrees.js, planted by src/nature/wild.js)
-    const grown = await growShrubs(THREE, renderer); for (const [k, sp] of grown) NATURE.lib.species.set(k, sp); nearShrubs(NATURE.lib);
+    const grown = await growShrubs(THREE, renderer, { detail: { potato: 0.45, low: 0.6, medium: 0.8 }[GFX.id] || 1 }); for (const [k, sp] of grown) NATURE.lib.species.set(k, sp); nearShrubs(NATURE.lib);
   } catch (e) { console.warn('[nature] grown shrubs', e); }
   try { // scanned shrubs, wild bushes, ice plant, stones and pebbles, dead branches (src/nature/phplants.js, Poly Haven CC0)
     const NEAR = { shrub: 24, bush: 24, iceplant: 40, gazania: 22, pebbles: 14, stone: 20, branches: 14 }; // ice plant out to 40 m: the banks round the lots read as planted from the street

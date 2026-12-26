@@ -11,6 +11,7 @@
 // sage scrub in the wild (Poway's hills are shrubland; oaks only along creek bottoms), plus succulents.
 
 import { isLeaf, packDepth, packNear } from './packnear.js';
+import { crownAO } from './crownao.js';
 import { thin, weld } from './thin.js';
 import { lodReady } from '../meshlod.js';
 
@@ -38,7 +39,7 @@ export async function loadVegetation(THREE, gltfLoader, renderer, base = 'assets
     const rec = { name, ...sp, alb, nrm, lods: sp.variants.map(() => null), hasLod: sp.variants.some(v => v.lod), imps: [] };
     const in_ = sp.variants.map(() => null); let pending = sp.variants.filter(v => v.lod).length, failed = 0;
     sp.variants.forEach((v, i) => { if (v.lod) gltfLoader.loadAsync(base + v.lod).then(g => {
-      const lod = mergeLod(THREE, g.scene); in_[i] = lod; if (!lod) failed++; }).catch(e => { failed++; console.warn('[veg] near model failed:', v.lod, e && e.message || e); })
+      const lod = mergeLod(THREE, g.scene); if (lod) crownAO(lod.geo); in_[i] = lod; if (!lod) failed++; }).catch(e => { failed++; console.warn('[veg] near model failed:', v.lod, e && e.message || e); })
       .finally(() => { if (--pending) return; // all in: one texture array for the species, then they show (its textures go up now, not in the frame that first draws it)
         rec.lods = in_; try { packNear(THREE, renderer, rec); } catch (e) { console.warn('[veg] not packed:', name, e && e.message || e); }
         lighten(THREE, rec);
@@ -76,7 +77,7 @@ function noNear(rec) {
   for (const m of rec.imps) { m.uniforms.uNear = { value: 0 }; m.uniforms.uBand = { value: 1e-3 }; }
 }
 // flatten a GLB scene into one geometry with material groups
-function mergeLod(THREE, root) {
+export function mergeLod(THREE, root) {
   root.updateMatrixWorld(true);
   const geos = [], mats = [];
   root.traverse(o => {
@@ -175,6 +176,11 @@ void main() {
   vec3 vO = IROT(toCam); vO.y = max(vO.y, 0.0); vO = normalize(vO + vec3(0.0, 1e-4, 0.0));
   vec3 bu = normalize(vec3(0.0, 1.0, 0.0) - vO * vO.y); vec3 br = cross(bu, vO);
   vec3 rel = (br * position.x + bu * position.y) * R;
+  #ifdef SUN_SHADOW
+  // stood upright: slid along the sun's rays (the shadow on the ground stays the same) until it runs up the trunk. Square
+  // to the sun it lay across the plant's own foot, and trunks 26 to 55 m off went black below the crown.
+  rel += vO * (position.y * R * min(vO.y / max(length(vO.xz), 1e-3), 2.6) - 0.05 * R);
+  #endif
   vec3 pW = cW + ROT(rel) * s;
   { // the same sway as the near mesh (so the hand-over doesn't jump), each plant on its own phase, gusts rolling across the land
     float is = 1.0 / max(s, 1e-3), hgt = max(pW.y - iPos.y, 0.0) * is, ph = dot(iPos.xz, vec2(0.13, 0.17)), wave = 0.5 + 0.5 * sin(dot(iPos.xz, vec2(0.013, 0.007)) - uTime * 1.7);
@@ -204,6 +210,7 @@ void main() {
   if (${IGN} < 1.0 - vFade) discard;   // complement of the near mesh's dither
   vec4 a = texture2D(uAlb, vUv0, -0.6) * vW.x + texture2D(uAlb, vUv1, -0.6) * vW.y + texture2D(uAlb, vUv2, -0.6) * vW.z + texture2D(uAlb, vUv3, -0.6) * vW.w; // a sharper mip: leaves, not a smudge
   if (uPremul > .5) a.rgb /= max(a.a, .02); // baked premultiplied (src/nature/proctrees.js): the true leaf colour right to the edge, no dark rim against the sky
+  { vec2 px = fwidth(vUv0) * vec2(textureSize(uAlb, 0)); a.a *= 1.0 + 0.22 * max(0.0, log2(max(px.x, px.y)) - 0.6); } // smaller mips average leaves with gaps: keep the crown's cover, or trees thin out with distance
   float cov = clamp((a.a - 0.5) / max(fwidth(a.a), 1e-3) + 0.5, 0.0, 1.0);
   if (cov < 0.5) discard; // below this the fringe has no MSAA to soften it and reads as a dark halo
   vec3 nt = (texture2D(uNrm, vUv0).xyz * vW.x + texture2D(uNrm, vUv1).xyz * vW.y + texture2D(uNrm, vUv2).xyz * vW.z + texture2D(uNrm, vUv3).xyz * vW.w) * 2.0 - 1.0;

@@ -43,7 +43,7 @@ const PL = {
   toyon: ['chamise', [5], [2.2, 4.0], [1, 1, 0.95], 0],
   scruboak: ['scruboak', null, [1.6, 3.6], [0.8, 0.86, 0.66], 0],
   laurel: ['chapbig', null, [1.6, 3.6], [0.92, 0.96, 0.78], 0],
-  lemonade: ['chap', null, [1.0, 2.2], [0.66, 0.71, 0.56], 0],
+  lemonade: ['chap', null, [1.0, 2.2], [0.92, 0.95, 0.84], 0],
   pear: ['opuntia', null, [0.7, 1.5], [0.95, 0.97, 0.88], 1],
 };
 const COMM = { // each community's plants and their shares

@@ -14,4 +14,5 @@ The close-up versions of the scanned plants whose impostors are in `../imp/`. Al
 
 Built with `tools/nature/bake_all.sh` in Blender (`build_lod.py`: trees 6000-9000 leaves and 4000-6000 wood triangles,
 shrubs 1600-2500 leaves), then slimmed with `tools/nature/slim_glb.py` (16-bit positions with KHR_mesh_quantization,
-byte normals and colours, normal maps dropped). The coast live oak is grown in code (`src/nature/proctrees.js`).
+byte normals and colours, normal maps dropped). The street trees, oaks, laurel sumac and lemonade berry the game plants are
+grown in code now (`GROWN` in `src/nature/proctrees.js`); their files here are kept as a fallback and aren't downloaded.

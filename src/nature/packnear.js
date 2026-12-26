@@ -30,7 +30,7 @@ export function packNear(THREE, renderer, rec, keepImages = false) { // keepImag
   T.format = THREE.RGBAFormat; T.type = THREE.UnsignedByteType; T.colorSpace = THREE.SRGBColorSpace; T.wrapS = T.wrapT = THREE.RepeatWrapping; T.minFilter = THREE.LinearMipmapLinearFilter; T.magFilter = THREE.LinearFilter; T.anisotropy = 4; T.generateMipmaps = false; T.name = 'near:' + rec.name;
   const was = renderer.getRenderTarget(), ac = renderer.autoClear; renderer.autoClear = false;
   layers.forEach((t, i) => { B.mat.uniforms.map.value = t; renderer.setRenderTarget(rt, i); renderer.render(B.scene, B.cam); });
-  { const gl = renderer.getContext(), tx = renderer.properties.get(T).__webglTexture; renderer.setRenderTarget(null); renderer.state.bindTexture(gl.TEXTURE_2D_ARRAY, tx); gl.generateMipmap(gl.TEXTURE_2D_ARRAY); renderer.state.unbindTexture(); } // by hand: r160 generates an array target's mipmaps on the wrong binding
+  { const gl = renderer.getContext(), tx = renderer.properties.get(T).__webglTexture; renderer.setRenderTarget(null); renderer.state.bindTexture(gl.TEXTURE_2D_ARRAY, tx); gl.generateMipmap(gl.TEXTURE_2D_ARRAY); renderer.state.unbindTexture(); gl.finish(); } // by hand: r160 generates an array target's mipmaps on the wrong binding
   renderer.setRenderTarget(was); renderer.autoClear = ac; B.mat.uniforms.map.value = null;
   const pack = { tex: T, rt, uArr: { value: T } };
   lods.forEach((l, j) => {

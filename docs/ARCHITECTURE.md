@@ -56,7 +56,13 @@ A species is typed arrays (`Plants`: 24 bytes a plant on the GPU) and two pictur
 - **near**: the full model inside ~55 m (30 m for shrubs). All of its materials are packed into one texture array
   (`packnear.js`), so a plant is one draw a pass, not 23.
 
-Shadows: the full model within 26 m, a card turned to the sun beyond it.
+Shadows: the full model within 26 m, a card beyond it, seen from the sun but stood upright along the trunk (square to the
+sun it shaded its own plant's foot, and trunks 26 to 55 m off went black).
+
+Three faults that made plants black, all fixed: a baked view's copy could be dropped by the driver when its source was
+released straight after (now finished first; `speciesFrom`, `packNear`); the baked normals' background was black, so
+every leaf edge leaned the wrong way; grown limbs were wound inside out and lit from the far side. Thin crowns keep their
+cover in the far pictures and their mips. Scanned plants dim toward the heart of the crown (`crownao.js`, once at load).
 
 ## Near pieces
 
