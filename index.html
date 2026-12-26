@@ -4657,6 +4657,7 @@ async function buildWorld() {
   for (const c of ROADS.corners || []) lazyOf(chunkAt(c.x, c.z)).corners.push(c); // each junction corner with the chunk it's in
   for (const m of ROADS.medians || []) { const k = (m.L.length >> 2) * 2; lazyOf(chunkAt(m.L[k], m.L[k + 1])).medians.push(m); }
   for (const f of ROADS.fills || []) { const s = f[f.length >> 1]; lazyOf(chunkAt((s[0] + s[2]) / 2, (s[1] + s[3]) / 2)).fills.push(f); }
+  for (const q of ROADS.strips || []) { const k = (q.w.length >> 1) * 2; lazyOf(chunkAt(q.p[k], q.p[k + 1])).strips.push(q); }
   D.roads.forEach((r, ri) => {
     const [ni, t, w, p0] = r; const p = densify(p0, 3), n = p.length / 2; // 3 m: short chords follow the crowned surface (src/world/roadsurface.js)
     const mx = p[(n >> 1) * 2], mz = p[(n >> 1) * 2 + 1]; lazyOf(polyLen(p0) > LONG_ROAD ? longChunk('road' + ri, mx, mz, p0) : chunkAt(mx, mz)).roads.push([t, w, p0, r]); // paved when its chunk is near
@@ -4810,7 +4811,7 @@ let OUTER_HILLS = null; // the procedural ring around the photo: replaced by the
 // Two jobs a chunk: its streets (ch.lazy), seen as far as the view goes, and its buildings with their yards (ch.lazyB), only
 // when they're about to be drawn: past LOD_BLD the chunk shows its far proxies, and the full ones out there, 5 to 8 times as
 // many as you ever saw, cost 400 MB and most of the building work while you drove
-const lazyNew = (ch, bld) => ({ ch, bld, roads: [], corners: [], medians: [], fills: [], blds: [], built: false, dirty: false, meshes: [], job: null });
+const lazyNew = (ch, bld) => ({ ch, bld, roads: [], corners: [], medians: [], fills: [], strips: [], blds: [], built: false, dirty: false, meshes: [], job: null });
 function lazyOf(ch, bld) { return bld ? ch.lazyB || (ch.lazyB = lazyNew(ch, true)) : ch.lazy || (ch.lazy = lazyNew(ch, false)); }
 const LAZY_OUT = new Set(); // the outer tiles' pieces with buildings to build: { cx, cz, r, group, lazyB } (src/world/outer.js)
 function lazyPiece(sb, L, r) { sb.L = L; L.ch = { cx: sb.cx, cz: sb.cz, r, group: sb.group, lazyB: L, lodNear: null }; L.onBuilt = () => { sb.near = null; }; LAZY_OUT.add(L.ch); }
@@ -4824,7 +4825,7 @@ function* buildLazy(L) {
     for (const _ of paveRoadSteps(t, w, densify(p0, 3), rd)) if (due()) { CHUNK_SINK = null; PAVE_DECK = -1; yield; CHUNK_SINK = lc; PAVE_DECK = dk; }
     PAVE_DECK = -1; }
   for (const c of L.corners) paveCorner(c); // the junctions' curb returns (src/world/roadsurface.js planJunctions)
-  for (const m of L.medians) paveMedian(m); for (const f of L.fills) paveFill(f);
+  for (const m of L.medians) paveMedian(m); for (const f of L.fills) paveFill(f); for (const q of L.strips) PAINT.strip(chunkAt(q.p[0], q.p[1]).line, q);
   L.phase = 'buildings'; for (const B of L.blds) { if (B.dead || B.gone) { B.drawn = false; continue; } buildingGeom(B, lc); if (due()) { CHUNK_SINK = null; yield; CHUNK_SINK = lc; } }
   CHUNK_SINK = null;
   L.phase = 'meshes'; const tmp = new THREE.Group(); for (const _ of meshChunkSteps(lc, tmp, { lod: [], free: true })) if (due()) yield;

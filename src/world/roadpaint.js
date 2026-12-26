@@ -70,5 +70,17 @@ export function createRoadPaint({ groundTri }) {
     const P = along(p), { L } = P, k = X.pk, W = opt.width, s1 = L - (opt.L1 || 0), s0 = Math.min(L * 0.4, k.from ? 0 : 15); if (s1 - s0 < 4) return;
     const base = s => -(X.w / 2 - (opt.tp ? narrow(opt.tp, s) : 0)); line(gb, P, s0, s1, base, 0.2, WHT); for (let i = 1; i < k.n; i++) line(gb, P, s0 + 6, s1, s => base(s) - W(s) * i / k.n, 0.1, WHT, 2.13, 7.32);
   }
-  return { paint, pocketLines, fig, line, along, pos, ARROW, turned };
+  // the painted middle of a divided street (RoadSurface.strips): a two-way turn lane, or a double yellow along each side, a single one where they meet
+  function strip(gb, q) {
+    const P = along(q.p), n = q.w.length, L = P.L; for (let k = 0; k < n; k++) P.c[k] += q.s0; // (its dashes run on from the length before)
+    const half = s => { let k = 0; while (k < n - 2 && P.c[k + 1] < s) k++; const f = Math.max(0, Math.min(1, (s - P.c[k]) / (P.c[k + 1] - P.c[k] || 1e-6))); return (q.w[k] + (q.w[k + 1] - q.w[k]) * f) / 2; };
+    const a = q.s0 + (q.a === 1 ? 0.8 : 0), b = q.s0 + L - (q.b === 1 ? 0.8 : 0); if (b - a < 1) return;
+    const apart = []; for (let k = 0; k < n - 1; k++) { if (Math.min(q.w[k], q.w[k + 1]) < 0.66) continue; const u = Math.max(a, P.c[k]), v = Math.min(b, P.c[k + 1]), l = apart[apart.length - 1]; if (l && u - l[1] < 0.01) l[1] = v; else apart.push([u, v]); } // where there is room for a pair on each side
+    for (const g of [-1, 1]) {
+      line(gb, P, a, b, s => g * Math.max(0.09, half(s) - 0.05), 0.1, YEL);
+      if (q.tw) line(gb, P, a, b, s => g * (half(s) - 0.23), 0.1, YEL, 3.66, 14.63); else for (const [u, v] of apart) if (v > u) line(gb, P, u, v, s => g * (half(s) - 0.23), 0.1, YEL);
+    }
+    if (q.tw && L > 40) for (const [s, on] of [[a + 9, q.a], [b - 9, q.b]]) if (on) for (const d of [-2.4, 2.4]) { const [x, z, tx, tz] = pos(P, s + d, 0), g = d < 0 ? -1 : 1; fig(gb, x, z, tx * g, tz * g, ARROW('L'), WHT); } // one for each way
+  }
+  return { paint, pocketLines, strip, fig, line, along, pos, ARROW, turned };
 }

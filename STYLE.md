@@ -217,6 +217,9 @@ horizon line, not in leather, wood, badges or emoji.
     white line beside a turn lane; arrows in turn lanes; bike lanes with their rider, broken where cars cross them to turn; edge lines
     on country roads and freeways. A residential street has no paint at all, unless the map says so
   - a divided road has its median, with round ends and the turn lanes cut into it; a street that narrows eases over 24 m
+  - where the two halves of a street are parted only by paint (`data/medians.json`, read off the aerial: all of Espola Road, the
+    east end of Poway Road, parts of Community and Twin Peaks) the strip between is flush asphalt: a two-way turn lane from
+    2.6 m wide (yellow, solid outside and broken inside, a pair of arrows at its ends), two double yellows when narrower
   - a median under 1.9 m is concrete; a wider one in town is planted (`src/nature/medians.js`): tan gravel or bark, never lawn, with low
     drought-hardy plants in drifts and a row of trees from 2.6 m; nothing tall within 14 m of its ends, no tree within 24
   - nothing stands in a median but its plants, its KEEP RIGHT sign and the signals: hydrants, lamps, poles, boxes and painted curbs
