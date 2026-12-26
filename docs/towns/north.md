@@ -74,3 +74,13 @@ Triangles and draws of these places alone, counted in Node by `tools/towns/north
 - Scans, all CC0, Poly Haven: [leaves](https://polyhaven.com/a/forest_leaves_04), [river pebbles](https://polyhaven.com/a/ganges_river_pebbles).
 - Corrals, courts, walls and gates are placed where the aerial shows something like them; their kind is a guess. Nothing about owners is known or used.
 
+## How it was looked at, and what is left
+
+Seen in the software viewer only (`soft.mjs`: real ground, sun and shadow, plain colours, plants as round crowns). **No picture with the real materials exists yet, and the full game has not been run with any of
+this.** So bark, leaves, glass, signs, night and the dome's opening are unseen; colours are not compared with photographs.
+
+- To do first: `look.mjs` (the browser viewer) on the lake, the ledge, a creek, a corral and Ramona at several hours; compare with photographs, correct. It now reads the land beyond the core, untried.
+- Known faults: the ledge's tip has a small fork; tennis courts look dark from outside; the dock and the concession take 21 draws each; sand and valley floor show between the lower buttresses of Hodges dam.
+- Not built: Iron Mountain's gateway at the trailhead (5917, -1938) and the telescope at its top (7440, -1244); Alpine has house rules only; San Pasqual has groves and a stand only.
+- Plants beyond the core (orchards, gum trees, regrowth) and the ponds' real water wait for the shared files: requests "north (3)" and "north (4)".
+- Apple trees borrow the crape myrtle's shape; there is no apple in the plant library.
