@@ -561,13 +561,19 @@ export class RoadSurface {
   // Poway's multi-use trails: decomposed granite with a post-and-rail fence along one side of most country roads.
   // +1: on the road's positive side (as ribbon offsets count), -1 the other, 0 none
   trailSide(ri) {
+    if (this.traced && this.traced.has(ri)) return this.traced.get(ri); // a real one (src/world/trails.js)
     const t = this.roads[ri][1]; if (this.curb[ri] || t < 1 || t > 4 || this.len[ri] < 60) return 0;
     const h = Math.sin(ri * 12.9898 + 0.7) * 43758.5453, f = h - Math.floor(h); return f < 0.6 ? (f < 0.3 ? 1 : -1) : 0;
+  }
+  // on a trail, or within m of it
+  onTrail(x, z, m = 0) {
+    const q = this.query(x, z, this._qt || (this._qt = {})); if (!q) return false; const ts = this.trailSide(q.road), o = this.roads[q.road][2] / 2 + this.sw[q.road];
+    return !!ts && q.d > o - m && q.d < o + 3 + m && Math.sign((x - q.cx) * -q.tz + (z - q.cz) * q.tx) === ts;
   }
   // what a person may walk on at (x, z) by a road: { kind: 'walk' | 'trail', off (from the centre line) } or null
   walkAt(x, z) {
     const q = this.query(x, z, {}); if (!q) return null; const ri = q.road, w2 = this.roads[ri][2] / 2, sw = this.sw[ri];
-    if (this.curb[ri]) return q.d > w2 - 0.5 && q.d <= w2 + sw + 0.5 ? { kind: 'walk', off: w2 + sw / 2 } : null;
+    if (this.curb[ri] && !(q.d > w2 + sw + 0.2 && this.traced && this.traced.has(ri))) return q.d > w2 - 0.5 && q.d <= w2 + sw + 0.5 ? { kind: 'walk', off: w2 + sw / 2 } : null;
     const ts = this.trailSide(ri); if (!ts) return null;
     const side = Math.sign((x - q.cx) * -q.tz + (z - q.cz) * q.tx); if (side !== ts) return null;
     return q.d > w2 && q.d <= w2 + sw + 2.8 ? { kind: 'trail', off: w2 + sw + 1.4 } : null;

@@ -88,7 +88,7 @@ export function trailerModel(THREE, kind, o = {}) {
 
 // instanced: each distinct model once, its meshes as InstancedMeshes, refilled with the spots near the camera
 export function createTrailers(THREE, scene, spots, o = {}) {
-  const groups = new Map(), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1), up = new THREE.Vector3(0, 1, 0);
+  const groups = new Map(), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1), up = new THREE.Vector3(0, 1, 0), tilt = new THREE.Quaternion(), nrm = new THREE.Vector3();
   const variant = s => s.kind === 'boat' ? 'boat/' + s.boat : s.kind === 'travel' ? 'travel/' + (s.v % 3) : s.kind === 'horse' ? 'horse/' + (s.v % 2) : 'utility';
   const LOOK = { travel: [{ stripe: [0.25, 0.3, 0.38] }, { stripe: [0.45, 0.18, 0.12], awning: [0.5, 0.35, 0.25] }, { stripe: [0.1, 0.32, 0.36] }], horse: [{ stripe: [0.12, 0.25, 0.45] }, { stripe: [0.5, 0.1, 0.1] }] };
   for (const s of spots) {
@@ -99,7 +99,8 @@ export function createTrailers(THREE, scene, spots, o = {}) {
       g = { list: [], ims: meshes.map(m => { const geo = m.geometry.clone(); if (m.parent !== model) geo.applyMatrix4(m.matrixWorld); const im = new THREE.InstancedMesh(geo, m.material, 1); im.count = 0; im.frustumCulled = false; im.castShadow = true; im.receiveShadow = true; im.name = 'trailer:' + k; scene.add(im); return im; }), info: model.userData };
       groups.set(k, g);
     }
-    q.setFromAxisAngle(up, s.rot); g.list.push({ x: s.x, z: s.z, m: new THREE.Matrix4().compose(v.set(s.x, s.y, s.z), q, one) });
+    q.setFromAxisAngle(up, s.rot); if (s.n) q.premultiply(tilt.setFromUnitVectors(up, nrm.set(...s.n).normalize())); g.list.push( // (n: the way up of the ground under it)
+      { x: s.x, z: s.z, m: new THREE.Matrix4().compose(v.set(s.x, s.y, s.z), q, one) });
   }
   for (const g of groups.values()) for (let i = 0; i < g.ims.length; i++) { const im = g.ims[i], n = g.list.length, big = new THREE.InstancedMesh(im.geometry, im.material, n); big.count = 0; big.frustumCulled = false; big.castShadow = true; big.receiveShadow = true; big.name = im.name; scene.remove(im); scene.add(big); g.ims[i] = big; }
   // past NEAR m each one is a single light mesh in its own colours (src/meshlod.js) in place of a dozen parts

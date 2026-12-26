@@ -59,6 +59,7 @@ function rasterRects(flat, cell, ex) { // ex: a rectangle [u0, v0, u1, v1] in th
   return { rects, ux, uz, vx, vz };
 }
 
+const PLATE = 0.42; // how far a wall and the rectangle its roof stands on can be apart (half the raster's cell and the wing's tolerance)
 export function pitchedRoof(flat, top, o = {}) {
   const pitch = o.pitch ?? 0.42, oh = o.overhang ?? 0.5, out = { roof: [], trim: [], gable: [], eaves: [] };
   const R = rasterRects(flat, o.cell || 0.5, o.exclude); if (!R || !R.rects.length) return null;
@@ -84,6 +85,9 @@ export function pitchedRoof(flat, top, o = {}) {
     const inOther = (u, v) => R.rects.some((q, k) => k !== ri && u > q[0] + 0.05 && u < q[2] - 0.05 && v > q[1] + 0.05 && v < q[3] - 0.05);
     const gA = gm && !(along ? inOther(a0 + 0.3, (b0 + b1) / 2) : inOther((a0 + a1) / 2, b0 + 0.3));
     const gB = gm && !(along ? inOther(a1 - 0.3, (b0 + b1) / 2) : inOther((a0 + a1) / 2, b1 - 0.3));
+    // a gable-end wall, and a plate from its foot back over the wall under it: the footprint is squared off to these rectangles, so the two
+    // can stand a hand apart, and from the street you saw the sky between them
+    const gableEnd = (g, wide = PLATE) => { out.gable.push(g); const [a, b, , ua, ub, , h] = g, k = q => [q[0] - h[0] * wide, q[1], q[2] - h[2] * wide]; quad(out.gable, a, b, k(b), k(a), ua, ub, [ub[0], wide], [ua[0], wide], [0, -1, 0]); };
     const slopeLen = Math.hypot(span / 2, rise);
     // the eaves (gutters hang there): the long sides, and the ends that are hipped; not where they run into another rectangle
     const eave = (pa, qa, pb, qb, nu, nv) => { const mu = (pa + pb) / 2 + nu * 0.5, mv2 = (qa + qb) / 2 + nv * 0.5; if (inOther(mu, mv2)) return; out.eaves.push([W(pa, qa, ey), W(pb, qb, ey), [nu * ux + nv * vx, nu * uz + nv * vz], oh]); };
@@ -95,9 +99,9 @@ export function pitchedRoof(flat, top, o = {}) {
       quad(out.roof, W(A0, B0, ey), W(A1, B0, ey), W(rb, mv, ry), W(ra, mv, ry), [A0, 0], [A1, 0], [rb, slopeLen], [ra, slopeLen], [-vx, 1, -vz]);
       quad(out.roof, W(A1, B1, ey), W(A0, B1, ey), W(ra, mv, ry), W(rb, mv, ry), [-A1, 0], [-A0, 0], [-ra, slopeLen], [-rb, slopeLen], [vx, 1, vz]);
       // each end: a gable-end wall from the plate up to the ridge, or a hip
-      if (gA) out.gable.push([W(a0, b0, top - 0.02), W(a0, b1, top - 0.02), W(a0, mv, ry - 0.05), [b0, 0], [b1, 0], [mv, ry - top], [-ux, 0, -uz]]);
+      if (gA) gableEnd([W(a0, b0, top - 0.02), W(a0, b1, top - 0.02), W(a0, mv, ry - 0.05), [b0, 0], [b1, 0], [mv, ry - top], [-ux, 0, -uz]]);
       else out.roof.push([W(A0, B1, ey), W(A0, B0, ey), W(ra, mv, ry), [B1, 0], [B0, 0], [mv, Math.hypot(ra - A0, rise)], [-ux, 1, -uz]]);
-      if (gB) out.gable.push([W(a1, b1, top - 0.02), W(a1, b0, top - 0.02), W(a1, mv, ry - 0.05), [b1, 0], [b0, 0], [mv, ry - top], [ux, 0, uz]]);
+      if (gB) gableEnd([W(a1, b1, top - 0.02), W(a1, b0, top - 0.02), W(a1, mv, ry - 0.05), [b1, 0], [b0, 0], [mv, ry - top], [ux, 0, uz]]);
       else out.roof.push([W(A1, B0, ey), W(A1, B1, ey), W(rb, mv, ry), [-B0, 0], [-B1, 0], [-mv, Math.hypot(A1 - rb, rise)], [ux, 1, uz]]);
       // cap tiles on the ridge and down the hips
       cap(W(ra, mv, ry), W(rb, mv, ry));
@@ -107,9 +111,9 @@ export function pitchedRoof(flat, top, o = {}) {
       const mu = (A0 + A1) / 2, ra = gA ? B0 : Math.min(B0 + span / 2, (B0 + B1) / 2), rb = gB ? B1 : Math.max(B1 - span / 2, (B0 + B1) / 2);
       quad(out.roof, W(A0, B1, ey), W(A0, B0, ey), W(mu, ra, ry), W(mu, rb, ry), [B1, 0], [B0, 0], [ra, slopeLen], [rb, slopeLen], [-ux, 1, -uz]);
       quad(out.roof, W(A1, B0, ey), W(A1, B1, ey), W(mu, rb, ry), W(mu, ra, ry), [-B0, 0], [-B1, 0], [-rb, slopeLen], [-ra, slopeLen], [ux, 1, uz]);
-      if (gA) out.gable.push([W(a1, b0, top - 0.02), W(a0, b0, top - 0.02), W(mu, b0, ry - 0.05), [a1, 0], [a0, 0], [mu, ry - top], [-vx, 0, -vz]]);
+      if (gA) gableEnd([W(a1, b0, top - 0.02), W(a0, b0, top - 0.02), W(mu, b0, ry - 0.05), [a1, 0], [a0, 0], [mu, ry - top], [-vx, 0, -vz]]);
       else out.roof.push([W(A0, B0, ey), W(A1, B0, ey), W(mu, ra, ry), [A0, 0], [A1, 0], [mu, Math.hypot(ra - B0, rise)], [-vx, 1, -vz]]);
-      if (gB) out.gable.push([W(a0, b1, top - 0.02), W(a1, b1, top - 0.02), W(mu, b1, ry - 0.05), [a0, 0], [a1, 0], [mu, ry - top], [vx, 0, vz]]);
+      if (gB) gableEnd([W(a0, b1, top - 0.02), W(a1, b1, top - 0.02), W(mu, b1, ry - 0.05), [a0, 0], [a1, 0], [mu, ry - top], [vx, 0, vz]]);
       else out.roof.push([W(A1, B1, ey), W(A0, B1, ey), W(mu, rb, ry), [-A1, 0], [-A0, 0], [-mu, Math.hypot(B1 - rb, rise)], [vx, 1, vz]]);
       cap(W(mu, ra, ry), W(mu, rb, ry));
       if (!gA) { cap(W(A0, B0, ey), W(mu, ra, ry)); cap(W(A1, B0, ey), W(mu, ra, ry)); }
@@ -133,6 +137,7 @@ export function pitchedRoof(flat, top, o = {}) {
       quad(out.trim, W(pa, qa, ey - fh), W(pb, qb, ey - fh), W(pb, qb, ey + 0.02), W(pa, qa, ey + 0.02), [0, 0], [L, 0], [L, fh], [0, fh], [nx, 0, nz]);
       const [ia, ja, ib, jb] = I[k];
       quad(out.trim, W(pa, qa, ey - fh), W(ia, ja, top - 0.02), W(ib, jb, top - 0.02), W(pb, qb, ey - fh), [0, 0], [0, oh], [L, oh], [L, 0], [0, -1, 0]);
+      { const iu = -NUV[k][0] * PLATE, iv = -NUV[k][1] * PLATE; quad(out.trim, W(ia, ja, top - 0.02), W(ia + iu, ja + iv, top - 0.02), W(ib + iu, jb + iv, top - 0.02), W(ib, jb, top - 0.02), [0, oh], [0, oh + PLATE], [L, oh + PLATE], [L, oh], [0, -1, 0]); } // (and on over the wall's top)
     });
   });
   return out;
@@ -158,6 +163,9 @@ export function shedRoof(flat, top, o = {}) {
     for (const [s, sg] of [[s0, -1], [s1, 1]]) out.gable.push([W(s, t0, top - 0.02), W(s, t1, top - 0.02), W(s, hi, y(hi) - 0.04), [t0, 0], [t1, 0], [hi, y(hi) - top], [sn[0] * sg, 0, sn[2] * sg]]);
     const hn = [up[0] * dir, 0, up[2] * dir];
     out.gable.push([W(s0, hi, top - 0.02), W(s1, hi, top - 0.02), W(s1, hi, y(hi) - 0.04), [s0, 0], [s1, 0], [s1, y(hi) - top], hn], [W(s0, hi, top - 0.02), W(s1, hi, y(hi) - 0.04), W(s0, hi, y(hi) - 0.04), [s0, 0], [s1, y(hi) - top], [s0, y(hi) - top], hn]);
+    { const low = top - 0.02, d = PLATE, m = hi > (t0 + t1) / 2 ? -d : d; // plates over the walls' tops, as pitchedRoof's
+      for (const [s, k] of [[s0, d], [s1, -d]]) quad(out.gable, W(s, t0, low), W(s, t1, low), W(s + k, t1, low), W(s + k, t0, low), [t0, 0], [t1, 0], [t1, d], [t0, d], [0, -1, 0]);
+      quad(out.gable, W(s0, hi, low), W(s1, hi, low), W(s1, hi + m, low), W(s0, hi + m, low), [s0, 0], [s1, 0], [s1, d], [s0, d], [0, -1, 0]); }
     // fascia round the edge and soffits under the eaves
     const fh = 0.18, E = [[S0, T0, S1, T0, [-up[0], 0, -up[2]]], [S1, T0, S1, T1, sn], [S1, T1, S0, T1, up], [S0, T1, S0, T0, [-sn[0], 0, -sn[2]]]];
     for (const [sa, ta, sb, tb, nn] of E) {

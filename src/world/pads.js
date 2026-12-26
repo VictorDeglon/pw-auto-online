@@ -325,7 +325,7 @@ export function createPads(rect) {
   // path about a metre wide round the sides the hill stands on and a wall holding it back. (It used to be given storeys
   // until its roof cleared the hill: 1,761 houses, most of them bungalows, stood two to four storeys tall.) Where the hill
   // is no higher than the house's own level nothing is cut. H: as for plan(). Null where there's nothing to cut, or no room
-  const CUT_MAX = 9.5;
+  const CUT_MAX = 11.5;
   function cutIn(flat, F, y, H) {
     const n = flat.length / 2, pt = (u, d) => [F.ax + F.tx * u + F.ox * d, F.az + F.tz * u + F.oz * d], over = (u, d) => H.nat(...pt(u, d)) - y;
     let uA = 1e9, uB = -1e9, dB = 1e9, dF = -1e9;

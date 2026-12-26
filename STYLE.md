@@ -65,6 +65,8 @@ Real Poway, at real scale, in sun-baked colour. Nothing toy-like, nothing plasti
 - **Long drives:** a house that stands far back has a drive all the way to its street or lane (`src/world/longdrives.js`):
   one car wide, round houses, pools and steep ground, square onto the road, its mailbox at the end. Never a slab that stops
   in the brush. Fences, trails and street walls open where a drive goes through.
+- **Trails that are really there** (`src/world/trails.js`) run where they run in life: Espola Road's is decomposed granite on
+  the west side behind a lodge-pole fence. Elsewhere country roads get one by chance.
 - **Trail markers:** a squared timber post where each trail meets a street, a rider, a walker and a bicycle cut in it.
 - **Bark:** each patch has one tone (its red, green and blue move together). Blue gum is cream and blue-grey with long
   brown ribbons hanging on; sycamore is tan and grey plates on chalk white. No seam goes round a trunk.
