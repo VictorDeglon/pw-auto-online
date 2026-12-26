@@ -653,6 +653,7 @@ import { applyLanes, densityOf, inset, driveLanes, laneAllows, laneFor, section,
 import { drawRoadSigns, placeRoadSigns, guideSigns, STOP_LEGEND } from './src/world/roadsigns.js';
 import { createRoadPaint } from './src/world/roadpaint.js';
 import { createSignals } from './src/signals.js';
+import { createGps } from './src/gps.js'; // the route on the map: one-way streets, turn bans, speed limits
 import { ctx } from './src/ctx.js';
 import * as bus from './src/events.js';
 import { skill, carArmor, carRepairPerS, nitroSeconds, PROG } from './src/progress.js';
@@ -1869,7 +1870,7 @@ const MPH = 0.44704, CLASS_MPH = [65, 45, 40, 35, 25, 25, 15];
 const postedMs = e => (e.mph || CLASS_MPH[e.t] || 25) * MPH;
 for (const e of edges) { const I = inters.byNode.get(e.a); e.inI = I && e.a !== e.b && I === inters.byNode.get(e.b) && e.len < 45 ? I : null; }
 const BANNED = new Set(); // turns the map says aren't allowed: edge in, node, edge out
-const banKey = (f, n, g) => (f * 32768 + g) * 4 + (edges[f].b === n ? 2 : 0) + (edges[g].b === n ? 1 : 0), NO_TURN = new Map(); // (edge in * 2 + (at b)) -> the moves its signs forbid
+const banKey = (f, n, g) => (f * 1048576 + g) * 4 + (edges[f].b === n ? 2 : 0) + (edges[g].b === n ? 1 : 0), NO_TURN = new Map(); // (edge in * 2 + (at b)) -> the moves its signs forbid
 if (LANES) for (const [f, n, g, k] of LANES.bans) { BANNED.add(banKey(f, n, g)); if (k !== 'O') { const q = f * 2 + (edges[f].b === n ? 1 : 0); NO_TURN.set(q, (NO_TURN.get(q) || '') + k); } }
 function crossW(e, n) {
   const [dx, dz] = arrivalDir(e, n); let c = 0;
@@ -10438,10 +10439,14 @@ function clearWaypoint(quiet) { waypoint = null; wpBeam.visible = false; gps = n
   });
   bm.addEventListener('wheel', e => { e.preventDefault(); e.stopPropagation(); const k = e.deltaY > 0 ? 1.2 : 1 / 1.2; mapView.mpp = clamp(mapView.mpp * k, 0.8, OUTER.ready ? 110 : 14); drawBigMap(); }, { passive: false });
 }
+const GPS = createGps({ edges, nodeEdges, NX, nearestEdge, arrivalDir, mvOf, banned: (f, n, g) => BANNED.has(banKey(f, n, g)), noTurn: NO_TURN }); let gpsR = null, gpsTo = null, gpsWait = 0;
 function updateGps(dt) {
-  gpsT -= dt; const target = job || storyTarget() || waypoint; if (!target) { gps = null; return; }
+  gpsT -= dt; const target = job || storyTarget() || waypoint; if (!target) { gps = gpsR = gpsTo = null; return; }
   if (waypoint) { const d = hyp(waypoint.x - focusPos().x, waypoint.z - focusPos().z); if (d < 15) { clearWaypoint(true); notify('You have arrived.', 'green', 2000); return; } const w = $('wpinfo'), h = `<b>${fmtDist(d)}</b>${waypoint.name || 'Waypoint'}`; if (w.hidden) w.hidden = false; if (hudFx.wp !== h) { hudFx.wp = h; w.innerHTML = h; } }
-  if (gpsT <= 0) { gpsT = 1.5; const f = focusPos(); const path = findPath(nearestNode(f.x, f.z), nearestNode(target.x, target.z)); gps = path ? [f.x, f.z, ...path, target.x, target.z] : null; }
+  gpsWait -= dt; if (gpsT > 0) return; gpsT = 0.4; const f = focusPos(), moved = gpsTo ? hyp(gpsTo.x - target.x, gpsTo.z - target.z) : Infinity;
+  if (!(gpsR && moved < 8 && GPS.along(gpsR, f.x, f.z) < 26)) { // a new place to go, or off the route: work it out again (else it only gets shorter behind you)
+    if (moved < 60 && gpsWait > 0) return; gpsWait = 2; gpsTo = { x: target.x, z: target.z }; const c = player.inCar, go = c && c.vel && c.vel.length() > 2.5; gpsR = GPS.route(f.x, f.z, target.x, target.z, go ? c.vel.x : 0, go ? c.vel.y : 0); if (!gpsR) gpsWait = 8; }
+  gps = gpsR ? [f.x, f.z, ...gpsR.pts, target.x, target.z] : null;
 }
 
 // ============================================================ HUD

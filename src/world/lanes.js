@@ -147,9 +147,9 @@ export function applyLanes(D, R, { clear, density }) {
     for (let k = 0; k + 3 < o.length; k += 2) { const ax = o[k], az = o[k + 1], dx = o[k + 2] - ax, dz = o[k + 3] - az; if (Math.hypot(ax - x, az - z) < 0.6 || Math.hypot(ax + dx - x, az + dz - z) < 0.6) { hit = -1; break; } const u = ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1); if (u > 0 && u < 1 && Math.hypot(ax + dx * u - x, az + dz * u - z) < 0.5) hit = k + 2; }
     if (hit > 0) o.splice(hit, 0, x, z); } } }
   // and the old edge is cut there
-  const cut = new Map(); for (const [e, k, n] of A.split) { let l = cut.get(e); if (!l) cut.set(e, l = []); l.push([k, n]); }
+  const cut = new Map(); for (const [e, k, n, put] of A.split) { let l = cut.get(e); if (!l) cut.set(e, l = []); l.push([k, n, put]); } // (put: its line has no point there yet)
   const moved = new Map(); // (edge, its far node) -> the new piece, for the turn bans
-  for (const [ei, l] of cut) { const E = D.edges[ei], p = E[6], end = E[1]; l.sort((a, b) => a[0] - b[0]); let from = ei, k0 = l[0][0]; const pieces = []; E[6] = p.slice(0, k0 + 2); E[1] = l[0][1];
+  for (const [ei, l] of cut) { const E = D.edges[ei], p = E[6], end = E[1]; l.sort((a, b) => a[0] - b[0]); let more = 0; for (const c of l) { c[0] += more; if (c[2]) { p.splice(c[0], 0, D.nodes[c[1] * 2], D.nodes[c[1] * 2 + 1]); more += 2; } } let from = ei, k0 = l[0][0]; const pieces = []; E[6] = p.slice(0, k0 + 2); E[1] = l[0][1];
     l.forEach(([k, n], q) => { const k1 = q + 1 < l.length ? l[q + 1][0] : p.length - 2, b = q + 1 < l.length ? l[q + 1][1] : end; pieces.push(D.edges.length); er[D.edges.length] = er[ei]; D.edges.push([n, b, E[2], E[3], E[4], E[5], p.slice(k, k1 + 2), E[7], E[8]]); });
     moved.set(ei * 131072 + end, pieces[pieces.length - 1]); }
   const stats = { roads: 0, added: A.roads.length, squeezed: 0, pockets: 0 };

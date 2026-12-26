@@ -2,8 +2,8 @@
 # The real lanes, paint and signs of every road in the detailed town: OpenStreetMap -> data/roads.json (ODbL, see the README).
 # poway-data.js holds the roads' lines and a guess at their width; this adds, for each of its roads and graph edges, what the
 # map knows of the way it came from: lanes each way, turn lanes, bike lanes, which streets have no paint, sidewalks. And
-# the stop, yield and speed signs, signals, crosswalks, speed bumps and turn bans, and the streets inside the town's box that neither
-# poway-data.js nor the streamed tiles have (the ring round the detailed town).
+# the stop, yield and speed signs, signals, crosswalks, speed bumps and turn bans, and the streets inside the town's box that
+# poway-data.js lacks (the ring round the detailed town).
 #
 # Usage: roadlanes.py core.json      core.json: Overpass, [out:json] with "out body geom", the box of poway-data.js's bounds:
 #   (way["highway"]; node["highway"~"traffic_signals|stop|give_way|crossing"]; node["traffic_calming"]; node["traffic_sign"];
@@ -161,8 +161,7 @@ def tag(p, t):
     return rec_of(h[0]) * 2 + (h[1] < 0), h[0]
 roads = [tag(r[3], r[1]) for r in D['roads']]; edges = [tag(e[6], e[2]) for e in D['edges']]
 
-# ---- the streets nobody has: in the box, no road of poway-data.js under them, none in the tiles either
-import gzip
+# ---- the streets poway-data.js lacks in its box (the streamed tiles begin at the box's edge and join on there)
 have = collections.defaultdict(list)
 def keep(ax, az, bx, bz):
     for i in range(int((min(ax, bx) - 5) // C), int((max(ax, bx) + 5) // C) + 1):
@@ -170,15 +169,6 @@ def keep(ax, az, bx, bz):
 for r in D['roads']:
     p = r[3]
     for k in range(0, len(p) - 3, 2): keep(p[k], p[k + 1], p[k + 2], p[k + 3])
-IX = json.load(open(os.path.join(ROOT, 'assets/world/index.json')))
-for key in IX['tiles']:
-    i, j = map(int, key.split('_')); x0 = IX['bounds'][0] + (i - IX['i0']) * IX['tile']; z0 = IX['bounds'][1] + (j - IX['j0']) * IX['tile']; f = os.path.join(ROOT, 'assets/world/t', key + '.json.gz')
-    if x0 > X1 or z0 > Z1 or x0 + 2000 < X0 or z0 + 2000 < Z0 or not os.path.exists(f): continue
-    raw = open(f, 'rb').read(); d = json.loads(gzip.decompress(raw) if raw[:2] == b'\x1f\x8b' else raw)
-    for e in d.get('e', []):
-        x = z = 0; q = []
-        for k in range(0, len(e[6]), 2): x += e[6][k]; z += e[6][k + 1]; q.append((x0 + x * .1, z0 + z * .1))
-        for a, b in zip(q, q[1:]): keep(*a, *b)
 def had(x, z, tx, tz):
     for ax, az, bx, bz in have.get((int(x // C), int(z // C)), ()):
         sx, sz = bx - ax, bz - az; l2 = sx * sx + sz * sz
@@ -237,6 +227,11 @@ runs = [(wid, r) for wid, r in runs if sum(math.hypot(b[0] - a[0], b[1] - a[1]) 
 for wid, r in runs:
     for q in r: use[q] += 1
     use[r[0]] += 1; use[r[-1]] += 1
+# roads poway-data.js has paved but left out of its network (they hung on streets it lacked): edges for them too
+inGraph = {v >> 1 for v in eroad if v >= 0}; orphan = [(i, [R1((r[3][k], r[3][k + 1])) for k in range(0, len(r[3]), 2)]) for i, r in enumerate(D['roads']) if r[1] <= 5 and i not in inGraph and len(r[3]) >= 4 and r[3][:2] != r[3][-2:]]
+for i, r in orphan:
+    for q in r: use[q] += 1
+    use[r[0]] += 1; use[r[-1]] += 1
 def nid(q):
     if q not in node: node[q] = nn + len(addN) // 2; addN.extend(q)
     return node[q]
@@ -262,6 +257,45 @@ for wid, r in runs:
     for k in range(1, len(r)):
         if k == len(r) - 1 or use[r[k]] > 1 or r[k] in node:
             q = r[k0:k + 1]; addE.append([nid(q[0]), nid(q[-1]), ty, 8, o, ni, [v for c in q for v in c], mph, 0]); addRec['edges'].append((len(D['roads']) + len(addR) - 1) * 2); k0 = k
+for i, r in orphan:
+    R0 = D['roads'][i]; v = roads[i][0]; ow = recs[v >> 1].get('o', 0) if v >= 0 else 0; back = v >= 0 and v & 1 and ow
+    if back: r = r[::-1]
+    r = [snap(q) for q in r]; k0 = 0
+    for k in range(1, len(r)):
+        if k == len(r) - 1 or use[r[k]] > 1 or r[k] in node:
+            q = r[k0:k + 1]; addE.append([nid(q[0]), nid(q[-1]), R0[1], R0[2], 1 if ow else 0, R0[0], [v for c in q for v in c], R0[4] if len(R0) > 4 else 0, 0]); addRec['edges'].append(i * 2 + (1 if back else 0)); k0 = k
+print('paved roads that were not in the network', len(orphan))
+# a one-way street that stops a few metres short of its next piece (two nodes in one spot, or a piece too short to have been kept): joined along the map's own line
+AE = D['edges'] + addE; AR = eroad + addRec['edges']; posn = {}
+for q, i in node.items(): posn.setdefault(i, q)
+used = {i for e in AE if e[2] <= 5 for i in (e[0], e[1])}; at = collections.defaultdict(list)
+for i in used: at[int(posn[i][0] // 4), int(posn[i][1] // 4)].append(i)
+def nodes_at(q, r=1.5): return [i for a in range(-1, 2) for b in range(-1, 2) for i in at.get((int(q[0] // 4) + a, int(q[1] // 4) + b), ()) if math.hypot(posn[i][0] - q[0], posn[i][1] - q[1]) < r]
+outOf, into = collections.defaultdict(list), collections.defaultdict(list)
+for k, e in enumerate(AE):
+    if e[2] > 5: continue
+    outOf[e[0]].append(k); into[e[1]].append(k)
+    if not e[4]: outOf[e[1]].append(k); into[e[0]].append(k)
+joined = 0
+for wid, w in WAYS.items():
+    t = w['tags']
+    if not oneway(t): continue
+    p = w['p'] if t.get('oneway') != '-1' else w['p'][::-1]; last = None
+    for k, q in enumerate(p):
+        here = nodes_at(q)
+        if not here: continue
+        ends = [i for i in here if into[i] and not outOf[i]]; starts = [i for i in here if outOf[i] and not into[i]]
+        line = None
+        if ends and any(outOf[i] for i in here): line, a, b = [posn[ends[0]]], ends[0], next(i for i in here if outOf[i])
+        elif last and (starts or not outOf[last[1]]):
+            b = next((i for i in here if outOf[i]), None); a = last[1]
+            if b is not None and a != b and not any(AE[e][1] == b or (not AE[e][4] and AE[e][0] == b) for e in outOf[a]) and sum(math.hypot(d[0] - c[0], d[1] - c[1]) for c, d in zip(p[last[0]:k], p[last[0] + 1:k + 1])) < 45: line = [posn[a]] + [R1(c) for c in p[last[0] + 1:k]]
+        if line:
+            line.append(posn[b])
+            if math.hypot(line[0][0] - line[-1][0], line[0][1] - line[-1][1]) < 0.3: line[-1] = (line[-1][0] + 0.2, line[-1][1])
+            f = AE[(into[a] or outOf[b])[0]]; r = AR[(into[a] or outOf[b])[0]]; e = [a, b, f[2], f[3], 1, f[5], [v for c in line for v in c], f[7], 0]; addE.append(e); addRec['edges'].append(r); AE.append(e); AR.append(r); outOf[a].append(len(AE) - 1); into[b].append(len(AE) - 1); joined += 1
+        good = [i for i in here if into[i]]; last = (k, good[0]) if good else None
+print('one-way gaps joined', joined)
 # a new street that meets an old edge in its middle: that edge is cut there (split: [edge, x, z, node])
 split = []; onode = {i for e in D['edges'] for i in (e[0], e[1])}; pts = collections.defaultdict(list)
 for i, e in enumerate(D['edges']):
@@ -272,6 +306,14 @@ for i in ends_new:
     q = pos[i]
     if i >= nn or i not in onode:
         for e, k in pts.get(q, ()): split.append([e, k, i])
+        if i >= nn and ends_new[i] == 1 and q not in pts: # it ends on the old street's line where that has no point: one goes in there (the 1)
+            for e, E in enumerate(D['edges']):
+                if E[2] > 5: continue
+                p = E[6]; hit = None
+                for k in range(0, len(p) - 3, 2):
+                    dx, dz = p[k + 2] - p[k], p[k + 3] - p[k + 1]; l2 = dx * dx + dz * dz or 1e-9; u = ((q[0] - p[k]) * dx + (q[1] - p[k + 1]) * dz) / l2
+                    if 0 < u < 1 and math.hypot(p[k] + dx * u - q[0], p[k + 1] + dz * u - q[1]) < 0.5 and min(u, 1 - u) * math.sqrt(l2) > 1: hit = k + 2
+                if hit: split.append([e, hit, i, 1]); break
 
 # ---- signs, signals, crossings
 onway = collections.defaultdict(list) # node position -> (way, index)
