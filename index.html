@@ -682,6 +682,7 @@ import { createSky } from './src/sky.js';
 import { createClouds } from './src/clouds.js';
 import { loadAircraft, createAirTraffic, makeAircraft, parkAircraft, helipad } from './src/aircraft.js';
 import { createPilot, BOATS as BOAT_STATS } from './src/pilot.js';
+import { createContact } from './src/world/contact.js'; // the dark patch under cars and people
 import { createDealers } from './src/dealers.js';
 import * as CARPHYS from './src/carphys.js'; // how a car drives: tyres, load, engine, gearbox, brakes, aids
 import { VERSION } from './src/version.js';
@@ -5056,10 +5057,11 @@ function addPool(p) {
   const pp = (a, b) => [x + ux * a + vx * b, z + uz * a + vz * b];
   const ring = (a0, b0, a1, b1) => { if (a1 - a0 < 0.2 || b1 - b0 < 0.2) return; const A = pp(a0, b0), B = pp(a1, b0), C = pp(a1, b1), Dd = pp(a0, b1); groundTri(ch.side, A[0], A[1], B[0], B[1], C[0], C[1], 0.05, col); groundTri(ch.side, A[0], A[1], C[0], C[1], Dd[0], Dd[1], 0.05, col); };
   // each side goes out as far as the ground it lies on does: it stops short of a terrace's edge or a retaining wall (559 of 2,356 lay over one and down its face)
-  const o = cw - 0.04, out = (long, s) => { const L = (long ? hw : hd) + o + dw * 0.5, e = (long ? hd : hw) + o, n = Math.max(2, Math.ceil(L)); let w = 0;
-    for (; w < dw - 0.01; w += 0.1) for (let k = 0; k <= n; k++) { const l = -L + 2 * L * k / n, at = v => { const P = long ? pp(l, s * (e + v)) : pp(s * (e + v), l); return drapeAt(P[0], P[1]); }; if (Math.abs(at(w + 0.2) - at(w)) > 0.22) return Math.max(0, w - 0.05); }
-    return dw; }, bA = out(true, -1), bB = out(true, 1), aA = out(false, -1), aB = out(false, 1);
-  ring(-hw - o - aA, -hd - o - bA, hw + o + aB, -hd - o); ring(-hw - o - aA, hd + o, hw + o + aB, hd + o + bB); ring(-hw - o - aA, -hd - o, -hw - o, hd + o); ring(hw + o, -hd - o, hw + o + aB, hd + o);
+  const o = cw - 0.04, on = (a, b) => { const P = pp(a, b); return drapeAt(P[0], P[1]); }, off = h => Math.abs(h - gy) > 0.7, out = (long, s) => { const L = (long ? hw : hd) + o, e = (long ? hd : hw) + o, n = Math.max(2, Math.ceil(L * 2)); let w = 0;
+    for (; w < dw - 0.01; w += 0.1) for (let k = 0; k <= n; k++) { const l = -L + 2 * L * k / n, at = v => long ? on(l, s * (e + v)) : on(s * (e + v), l), h = at(w + 0.2); if (off(h) || Math.abs(h - at(w)) > 0.22) return Math.max(0, w - 0.05); }
+    return dw; }, bs = [out(true, -1), out(true, 1)], as = [out(false, -1), out(false, 1)];
+  const cor = (i, k) => { const a = as[i], b = bs[k]; if (a < 0.2 || b < 0.2) return 0; for (const u of [0.3, 0.65, 1]) for (const v of [0.3, 0.65, 1]) if (off(on((i ? 1 : -1) * (hw + o + a * u), (k ? 1 : -1) * (hd + o + b * v)))) return 0; return a; }; // (the corner square between two sides, where there's ground for it)
+  ring(-hw - o - cor(0, 0), -hd - o - bs[0], hw + o + cor(1, 0), -hd - o); ring(-hw - o - cor(0, 1), hd + o, hw + o + cor(1, 1), hd + o + bs[1]); ring(-hw - o - as[0], -hd - o, -hw - o, hd + o); ring(hw + o, -hd - o, hw + o + as[1], hd + o);
 }
 function buildMailboxes() {
   const n = mailboxSpots.length / 3; if (!n) return; const s0 = new THREE.Vector3(0, 0, 0);
@@ -5075,7 +5077,7 @@ let SIGNALS = null;
 // menu covers it), so the two never fight over the GPU
 const VIEWHOLD = { n: 0 }; // frames drawn since a covering screen opened (see tick)
 for (const ev of ['resize', 'change', 'input']) addEventListener(ev, () => { VIEWHOLD.n = 0; }, { passive: true }); // a new size clears the canvas; a setting may change the view
-const VEG_T = { at: 0 };
+const VEG_T = { at: 0 }; let CONTACT = null; const ON_FOOT = [null];
 function drawFrame() {
   if (SHELL.previewOpen && SHELL.previewOpen()) return;
   for (const p of peds) p.rig.g.matrixWorldAutoUpdate = p.rig.g.visible; // a hidden body's ~90 bones wait until it shows again
@@ -5083,6 +5085,7 @@ function drawFrame() {
   // what grows round you, by where the camera ended up this frame: only the grass and the near plants in the picture
   const now = performance.now(), dt = Math.min(0.1, (now - VEG_T.at) / 1000); VEG_T.at = now;
   if (NATURE.gc) NATURE.gc.view(camera); if (NATURE.veg) NATURE.veg.follow(0, camera); OUTER.vegNear(dt, camera); PROF.mark('nearVeg');
+  CONTACT ||= createContact({ THREE, scene, strong: !GFX.shadows }); ON_FOOT[0] = player.inCar || player.ride || FLY.craft ? null : player; CONTACT.update(camera.position, vehicles, peds, groundAt, ON_FOOT);
   POST.render(scene, camera, nightAmount);
   if (FORCED.length) { for (const [m, vis, sh] of FORCED) { m.frustumCulled = true; m.visible = vis; m.castShadow = sh; } FORCED.length = 0; }
 }

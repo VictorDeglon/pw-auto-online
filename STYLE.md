@@ -539,6 +539,8 @@ horizon line, not in leather, wood, badges or emoji.
   retaining wall behind, and keeps the storeys it has. Only where the cut would be over 9.5 m does it step up the hill.
   Where the ground falls away it shows lower levels with windows (`hillside`), never a tall blank wall. Every house has one front door, on its main street wall, and windows beside it.
 - **Shade is never black**: contact shade stops at 42% of the sky's light.
+- **Nothing floats**: every car and person has a soft dark patch on the ground under it (`src/world/contact.js`), on every
+  preset. Where there are no sun shadows (Low, Potato) it is stronger; it softens and fades as a car leaves the ground.
 - **Granite:** boulders are weathered grey-tan granite, never orange; on rocky hillsides they lie in piles and
   clusters round the big ones the photo shows, with decomposed granite and stones round their feet. Bare dirt shows in
   footpaths, firebreaks and the clearings in the scrub.
