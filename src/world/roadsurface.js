@@ -218,22 +218,24 @@ export class RoadSurface {
     const left = (ri, s, side) => side < 0 ? this.pocketW(ri, s) : 0; // (a turn lane is on its driver's left: the ribbon's negative side)
     for (let i = 0; i < roads.length; i++) {
       const t = roads[i][1]; if (t < 0 || t > 3 || !roads[i][3]) continue;
-      const p = roads[i][3], runs = new Map(); let acc = 0;
+      const p = roads[i][3], runs = new Map(), last = { '1': -1, '-1': -1 }; let acc = 0;
       for (let k = 0; k + 3 < p.length; k += 2) {
         const ax = p[k], az = p[k + 1], L = Math.hypot(p[k + 2] - ax, p[k + 3] - az); if (L < 0.01) continue; const tx = (p[k + 2] - ax) / L, tz = (p[k + 3] - az) / L, nx = -tz, nz = tx;
         for (let s = (4 - acc % 4) % 4; s < L; s += 4) {
           const x = ax + tx * s, z = az + tz * s, at = acc + s, h = this.hw(i, at);
           for (const sg of [1, -1]) {
             for (let d = 0.5; d <= 20; d += 1) {
-              const px = x + nx * sg * (h + d), pz = z + nz * sg * (h + d); if (owner(px, pz) < 0 || !this._query(px, pz, q)) continue; const j = q.road; if (j === i) continue; // (a cell both roads reach into: whichever the point itself is nearer)
+              const px = x + nx * sg * (h + d), pz = z + nz * sg * (h + d); if (owner(px, pz) < 0 || !this._query(px, pz, q)) continue; let j = q.road; if (j === i) continue;
+              if (this.spans && last[sg] >= 0 && Math.abs(q.tx * tx + q.tz * tz) < 0.9 && this.inSpan(j, q.s, 3) && !this.inSpan(i, at, 1)) { j = last[sg]; this._near(j, px, pz, q); } // a bridge crosses above: the other side is still the one it was // (a cell both roads reach into: whichever the point itself is nearer)
+              if (roads[j] && roads[j][1] === 6 && q.d < this.hw(j, q.s) && Math.abs(q.tx * tx + q.tz * tz) < 0.75 && !(this.spans && this.inSpan(j, q.s, 2))) { for (const [key, r] of runs) if (((key >> 1) & 1) === (sg > 0 ? 1 : 0)) r.shut = true; break; } // a drive or a crossover goes through: the median is open there
               if (j < i || !roads[j] || roads[j][1] < 0 || roads[j][1] > 3) break; // (each pair once, from the lower index)
               if (Math.abs(q.tx * tx + q.tz * tz) < 0.9) break;
               const wj = this.hw(j, q.s), sj = (x - q.cx) * -q.tz + (z - q.cz) * q.tx > 0 ? 1 : -1, bare = Math.hypot(q.cx - x, q.cz - z) - h - wj; // (sj: the median's side of road j)
               if (bare > 18 || q.s < 0.02 || q.s > this.len[j] - 0.02) break;
-              let a = left(i, at, sg), b = left(j, q.s, sj); const touch = bare < 0.4; // side by side with no room between: no median, and no walk between them either
+              last[sg] = j; let a = left(i, at, sg), b = left(j, q.s, sj); const touch = bare < 0.4; // side by side with no room between: no median, and no walk between them either
               if (!touch && bare - a - b < 0.35) { const u = Math.max(0, bare - 0.35) / (a + b); a *= u; b *= u; }
               const key = (j * 2 + (sg > 0 ? 1 : 0)) * 2 + (touch ? 1 : 0); let r = runs.get(key);
-              if (!r || at - r.s1 > 5) { if (r) all.push(r); runs.set(key, r = { a: [tx, tz], i, j, sg, sj, touch, s0: at, s1: at, j0: q.s, j1: q.s, L: [], R: [], gap: [] }); }
+              if (!r || r.shut || at - r.s1 > 5) { if (r) all.push(r); runs.set(key, r = { a: [tx, tz], i, j, sg, sj, touch, s0: at, s1: at, j0: q.s, j1: q.s, L: [], R: [], gap: [] }); }
               r.s1 = at; r.b = [tx, tz]; r.j1 = q.s; const e = h + a, f = wj + b; r.L.push(x + nx * sg * e, z + nz * sg * e); r.R.push(q.cx - q.tz * sj * f, q.cz + q.tx * sj * f); r.gap.push(bare - a - b);
               break;
             }
@@ -248,14 +250,14 @@ export class RoadSurface {
   // The map cuts a street into pieces, and a median with it: stretches that follow on from each other are one median, and where a
   // street crosses between two of them (or the two sides come together) the strip is asphalt: fills, [[Lx, Lz, Rx, Rz], ...] across it
   _joinMedians(all, out, cut) {
-    const roads = this.roads, G = 50, grid = new Map(), ends = [], q = {}, fills = this.fills = []; this._fg = null;
+    const roads = this.roads, G = 80, grid = new Map(), ends = [], q = {}, fills = this.fills = []; this._fg = null;
     for (const r of all) { const n = r.gap.length; r.t = Math.min(roads[r.i][1], roads[r.j][1]); r.town = !!(this.curb[r.i] || this.curb[r.j]); r.link = !!((roads[r.i].x && roads[r.i].x.link) || (roads[r.j].x && roads[r.j].x.link)); r.to = [null, null];
       for (const e of [0, 1]) { const k = e ? n - 1 : 0, E = { r, e, x: (r.L[k * 2] + r.R[k * 2]) / 2, z: (r.L[k * 2 + 1] + r.R[k * 2 + 1]) / 2, ux: e ? r.b[0] : -r.a[0], uz: e ? r.b[1] : -r.a[1], g: Math.max(0, r.gap[k]), used: false }; ends.push(E); const g = Math.floor(E.x / G) * 100003 + Math.floor(E.z / G); let l = grid.get(g); if (!l) grid.set(g, l = []); l.push(E); } }
-    const pairs = []; for (const A of ends) { const gx = Math.floor(A.x / G), gz = Math.floor(A.z / G); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const B of grid.get((gx + a) * 100003 + gz + b) || []) { if (B.r === A.r || (A.r.i === B.r.i && A.r.j === B.r.j && A.e === B.e) || A.ux * B.ux + A.uz * B.uz > -0.85) continue; const dx = B.x - A.x, dz = B.z - A.z, l = Math.hypot(dx, dz); if (l > 45 || (l > 4 && ((dx * A.ux + dz * A.uz) / l < 0.88 || (dx * B.ux + dz * B.uz) / l > -0.88))) continue; if (l > 0 || A.r.i <= B.r.i) pairs.push([l, A, B, l + 3 * Math.abs(A.g - B.g) + (A.r.touch !== B.r.touch ? 4 : 0)]); } }
+    const pairs = []; for (const A of ends) { const gx = Math.floor(A.x / G), gz = Math.floor(A.z / G); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const B of grid.get((gx + a) * 100003 + gz + b) || []) { if (B.r === A.r || (A.r.i === B.r.i && A.r.j === B.r.j && A.e === B.e) || A.ux * B.ux + A.uz * B.uz > -0.85) continue; const dx = B.x - A.x, dz = B.z - A.z, l = Math.hypot(dx, dz); if (l > 78 || (l > 4 && ((dx * A.ux + dz * A.uz) / l < 0.88 || (dx * B.ux + dz * B.uz) / l > -0.88))) continue; if (l > 0 || A.r.i <= B.r.i) pairs.push([l, A, B, l + 3 * Math.abs(A.g - B.g) + (A.r.touch !== B.r.touch ? 4 : 0)]); } }
     pairs.sort((a, b) => a[3] - b[3]); // the nearest, and of about the same width: not some turn lane that crosses the gap
-    for (const [l, A, B] of pairs) { if (A.used || B.used) continue; let cross = false; for (let k = 1; k < l && !cross; k++) { const x = A.x + (B.x - A.x) * k / l, z = A.z + (B.z - A.z) * k / l, h = this._query(x, z, q); cross = !!h && q.d <= this.hw(q.road, q.s) && roads[q.road][1] <= 5 && Math.abs(q.tx * A.ux + q.tz * A.uz) < 0.75; }
-      if (this.spans && [A.r.i, A.r.j, B.r.i, B.r.j].some(i => this.spans[i] && this.inSpan(i, this._near(i, (A.x + B.x) / 2, (A.z + B.z) / 2, q).s, 2))) { A.used = B.used = true; continue; } // two bridges side by side: the road under them isn't in their way, and there's nothing to pave between them
-      if (!cross && l > 16) continue; A.used = B.used = true; A.r.tied = B.r.tied = true; const plain = !cross && !A.r.touch && !B.r.touch;
+    for (const [l, A, B] of pairs) { if (A.used || B.used) continue; let cross = false, over = false; for (let k = 1; k < l && !cross; k++) { const x = A.x + (B.x - A.x) * k / l, z = A.z + (B.z - A.z) * k / l, h = this._query(x, z, q); const c = !!h && q.d <= this.hw(q.road, q.s) && roads[q.road][1] <= 6 && Math.abs(q.tx * A.ux + q.tz * A.uz) < 0.75; if (c && this.spans && this.inSpan(q.road, q.s, 3)) over = true; else cross = c; } // (over: a bridge crosses above, and the median runs on under it)
+      if (this.spans && [A.r.i, A.r.j, B.r.i, B.r.j].some(i => this.spans[i] && this.inSpan(i, this._near(i, (A.x + B.x) / 2, (A.z + B.z) / 2, q).s, 2))) { if (l <= 78) { A.used = B.used = true; (A.r.deck || (A.r.deck = []))[A.e] = (B.r.deck || (B.r.deck = []))[B.e] = true; } continue; } // two bridges side by side: the road under them isn't in their way, and there's nothing to pave between them
+      if ((cross && l > 45) || (!cross && !over && l > 16)) continue; A.used = B.used = true; A.r.tied = B.r.tied = true; const plain = !cross && !A.r.touch && !B.r.touch;
       if (plain) { A.r.to[A.e] = B; B.r.to[B.e] = A; } else this._fill(A, B, fills); }
     for (const A of ends) { if (A.used || A.r.touch) continue; let b = null, bd = 16; const gx = Math.floor(A.x / G), gz = Math.floor(A.z / G); // an end left over a few metres short of the next median, whose own end is taken: paved too
       for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const B of grid.get((gx + i) * 100003 + gz + j) || []) { if (B.r === A.r || A.ux * B.ux + A.uz * B.uz > -0.75) continue; const dx = B.x - A.x, dz = B.z - A.z, l = Math.hypot(dx, dz); if (l < bd && l > 0.5 && (dx * A.ux + dz * A.uz) / l > 0.75) { bd = l; b = B; } } if (b) { A.used = true; A.r.tied = true; this._fill(A, b, fills); } }
@@ -263,14 +265,14 @@ export class RoadSurface {
       if (r.touch && r.gap.length > 1 && r.s1 - r.s0 >= 7) { const f = []; for (let k = 0; k < r.gap.length; k++) f.push(this._across(r, k)); fills.push(f); } }
     const done = new Set();
     for (const r0 of all) { if (r0.touch || done.has(r0)) continue; let r = r0, e = 0; for (let g = 0; g < 999 && r.to[e]; g++) { const N = r.to[e]; if (N.r === r0) break; r = N.r; e = 1 - N.e; } // back to where it starts: (r, e) its first end
-      const m = { L: [], R: [], gap: [], t: r.t, town: false, link: false, i: r.i, j: r.j }; let tied = false, r1 = r;
+      const m = { L: [], R: [], gap: [], t: r.t, town: false, link: false, i: r.i, j: r.j }; let tied = false, r1 = r, dk0 = !!(r.deck && r.deck[e]), dk1 = false; // (dk0, dk1: it ends at a bridge)
       for (let c = r, a = e; c && !done.has(c);) { done.add(c); tied = tied || !!c.tied; m.town = m.town || c.town; m.link = m.link || c.link; m.t = Math.min(m.t, c.t); let L = c.L, R = c.R, g = c.gap; if (a) { const rv = p => { const o = []; for (let k = p.length - 2; k >= 0; k -= 2) o.push(p[k], p[k + 1]); return o; }; [L, R] = [rv(R), rv(L)]; g = g.slice().reverse(); }
-        const n = m.L.length; if (n) { const d = (p, o) => Math.hypot(p[n - 2] - o[0], p[n - 1] - o[1]); if (d(m.L, L) + d(m.R, R) > d(m.L, R) + d(m.R, L)) [L, R] = [R, L]; this._between(m, L, R, [r1.i, r1.j, c.i, c.j]); } r1 = c; m.L.push(...L); m.R.push(...R); m.gap.push(...g); const N = c.to[1 - a]; if (N) { c = N.r; a = N.e; } else c = null; }
+        const n = m.L.length; if (n) { const d = (p, o) => Math.hypot(p[n - 2] - o[0], p[n - 1] - o[1]); if (d(m.L, L) + d(m.R, R) > d(m.L, R) + d(m.R, L)) [L, R] = [R, L]; this._between(m, L, R, [r1.i, r1.j, c.i, c.j]); } r1 = c; m.L.push(...L); m.R.push(...R); m.gap.push(...g); dk1 = !!(c.deck && c.deck[1 - a]); const N = c.to[1 - a]; if (N) { c = N.r; a = N.e; } else c = null; }
       let len = 0; for (let k = 0; k + 3 < m.L.length; k += 2) len += Math.hypot(m.L[k + 2] - m.L[k], m.L[k + 3] - m.L[k + 1]);
       if (len < 7) { if (tied && m.gap.length > 1) { const f = []; for (let k = 0; k < m.gap.length; k++) f.push(this._across(m, k)); fills.push(f); } continue; } // too short to be one: where two roads brush past each other, or paved over
       if (m.town && m.t > 0) { nose(m, 0); nose(m, 1); }
       // in lengths of about 100 m, each drawn with the ground round it; a, b: whether the median ends there
-      const N = m.gap.length, G2 = m.gap.slice().sort((a, b) => a - b), Q = Math.max(1, Math.round(N / 26)); for (let k = 0; k < Q; k++) { const u = Math.round(k * (N - 1) / Q), v = Math.round((k + 1) * (N - 1) / Q); out.push({ ...m, L: m.L.slice(u * 2, v * 2 + 2), R: m.R.slice(u * 2, v * 2 + 2), gap: m.gap.slice(u, v + 1), a: k === 0, b: k === Q - 1, usual: G2[N >> 2], most: G2[N - 1] }); } }
+      const N = m.gap.length, G2 = m.gap.slice().sort((a, b) => a - b), Q = Math.max(1, Math.round(N / 26)); for (let k = 0; k < Q; k++) { const u = Math.round(k * (N - 1) / Q), v = Math.round((k + 1) * (N - 1) / Q); out.push({ ...m, L: m.L.slice(u * 2, v * 2 + 2), R: m.R.slice(u * 2, v * 2 + 2), gap: m.gap.slice(u, v + 1), a: k === 0 && !dk0, b: k === Q - 1 && !dk1, usual: G2[N >> 2], most: G2[N - 1] }); } }
     for (let k = fills.length - 1; k >= 0; k--) { const f = fills[k]; if (f.length > 34) { const o = []; for (let u = 0; u < f.length - 1; u += 26) o.push(f.slice(u, u + 27)); fills.splice(k, 1, ...o); } }
     const g = new Map(); fills.forEach((f, n) => { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const s of f) { x0 = Math.min(x0, s[0], s[2]); x1 = Math.max(x1, s[0], s[2]); z0 = Math.min(z0, s[1], s[3]); z1 = Math.max(z1, s[1], s[3]); } for (let gx = Math.floor(x0 / 16); gx <= Math.floor(x1 / 16); gx++) for (let gz = Math.floor(z0 / 16); gz <= Math.floor(z1 / 16); gz++) { const k = gx * 100003 + gz; let l = g.get(k); if (!l) g.set(k, l = []); l.push(n); } }); this._fg = g.size ? g : null;
   }
