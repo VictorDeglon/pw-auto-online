@@ -3572,14 +3572,16 @@ function signQuad(x, y, z, fx, fz, w, h, r, off = 0.055) {
 }
 function nearSignal(x, z, r) { for (const it of inters.list) if ((it.cx - x) ** 2 + (it.cz - z) ** 2 < r * r) return true; return false; }
 // school zone and lane-drop warning signs, fire hydrants with red curb, red curb at signalised corners, utility pedestals
-const kitSpots = { hyd: [], box: [] };
+const kitSpots = { hyd: [], box: [] }, _cpq = {};
 function buildStreetKit() {
   const o = { x: 0, z: 0, tx: 0, tz: 0 }, RED = [0.66, 0.1, 0.08];
   const post = (sx, sz, h) => signPoles.push(sx, heightAt(sx, sz), sz, h);
   const curbPaint = (e, s0, s1, side, col) => { // paint on the gutter lip along an edge from s0 to s1 (m from a), side +1 right / -1 left
     for (let s = Math.max(0, s0); s < Math.min(e.len, s1); s += 1.5) {
-      edgePos(e, s + 0.75, o); const off = (e.w / 2 - 0.1) * side, x = o.x - o.tz * off, z = o.z + o.tx * off; if (inMed(o.x - o.tz * (e.w / 2 + 0.4) * side, o.z + o.tx * (e.w / 2 + 0.4) * side)) continue; // (a median's curb isn't one to park at)
-      bar(chunkAt(x, z).line, x, z, o.tx, o.tz, Math.min(1.5, s1 - s), 0.2, 0.05, col);
+      edgePos(e, s + 0.75, o); const nx = -o.tz * side, nz = o.tx * side, q = ROADS && ROADS.query(o.x + nx * (e.w / 2 - 1), o.z + nz * (e.w / 2 - 1), _cpq); let off = e.w / 2;
+      if (q && ROADS.roads[q.road][1] <= 5 && Math.abs(q.tx * o.tx + q.tz * o.tz) > 0.97) off = ROADS.hw(q.road, q.s) + (q.cx - o.x) * nx + (q.cz - o.z) * nz; // where the street narrows, its curb does
+      const at = d => [o.x + nx * (off + d), o.z + nz * (off + d)]; if (inMed(...at(0.4)) || (ROADS && (ROADS.onAsphalt(...at(0.4)) || !ROADS.onAsphalt(...at(-0.4))))) continue; // no curb here to paint: a median's, or the corner has turned away
+      const [x, z] = at(-0.1); bar(chunkAt(x, z).line, x, z, o.tx, o.tz, Math.min(1.5, s1 - s), 0.2, 0.05, col);
     }
   };
   // school zones: a SCHOOL / AHEAD assembly ~150 m out and the 25 mph sign at the zone, on each street that passes a school

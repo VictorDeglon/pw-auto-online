@@ -154,10 +154,11 @@ export class RoadSurface {
     const l = this._mg.get(Math.floor(x / 32) * 100003 + Math.floor(z / 32)); return !!l && l.some(n => inMedian(this.medians[n], x, z));
   }
   // is (x, z) on the asphalt of a street (not a drive), m metres wider? (not: a road that doesn't count.) A bridge's deck overhead doesn't
-  onStreet(x, z, m = 0, not = -1) {
-    const gx = Math.floor((x - this.x0) / CELL), gz = Math.floor((z - this.z0) / CELL); if (gx < 0 || gz < 0 || gx >= this.nx || gz >= this.nz) return false;
-    const o = gz * this.nx + gx, a = this.cells[o] - 1; if (a < 0) return false; const M = this._multi.get(o), q = this._qs || (this._qs = {}), one = j => { const r = j === not ? null : this.roads[j]; if (!r || r[1] < 0 || r[1] > 5) return false; this._near(j, x, z, q); return q.d < this.hw(j, q.s) + m && !(this.spans && this.spans[j] && this.inSpan(j, q.s, -0.5)); };
-    return M === undefined ? one(a) : typeof M === 'number' ? one(M % 65536) || one(Math.floor(M / 65536)) : M.some(one);
+  onStreet(x, z, m = 0, not = -1) { return this.streetAt(x, z, m, not) >= 0; }
+  streetAt(x, z, m = 0, not = -1) { // (its number, or -1)
+    const gx = Math.floor((x - this.x0) / CELL), gz = Math.floor((z - this.z0) / CELL); if (gx < 0 || gz < 0 || gx >= this.nx || gz >= this.nz) return -1;
+    const o = gz * this.nx + gx, a = this.cells[o] - 1; if (a < 0) return -1; const M = this._multi.get(o), q = this._qs || (this._qs = {}), one = j => { const r = j === not ? null : this.roads[j]; if (!r || r[1] < 0 || r[1] > 5) return false; this._near(j, x, z, q); return q.d < this.hw(j, q.s) + m && !(this.spans && this.spans[j] && this.inSpan(j, q.s, -0.5)); };
+    if (M === undefined) return one(a) ? a : -1; if (typeof M === 'number') { const u = M % 65536, v = Math.floor(M / 65536); return one(u) ? u : one(v) ? v : -1; } for (const j of M) if (one(j)) return j; return -1;
   }
   // the stretches of line p that lie on a street's asphalt: a drive's concrete stops at the street's edge, half a metre in under its gutter
   driveOff(p) {
@@ -311,8 +312,20 @@ export class RoadSurface {
       if (m.town && m.t > 0) { nose(m, 0); nose(m, 1); }
       // in lengths of about 100 m, each drawn with the ground round it; a, b: whether the median ends there
       const N = m.gap.length, G2 = m.gap.slice().sort((a, b) => a - b), Q = Math.max(1, Math.round(N / 26)); for (let k = 0; k < Q; k++) { const u = Math.round(k * (N - 1) / Q), v = Math.round((k + 1) * (N - 1) / Q); out.push({ ...m, L: m.L.slice(u * 2, v * 2 + 2), R: m.R.slice(u * 2, v * 2 + 2), gap: m.gap.slice(u, v + 1), a: k === 0 && !dk0, b: k === Q - 1 && !dk1, usual: G2[N >> 2], most: G2[N - 1] }); } }
+    this._fillGaps(fills);
     for (let k = fills.length - 1; k >= 0; k--) { const f = fills[k]; if (f.length > 34) { const o = []; for (let u = 0; u < f.length - 1; u += 26) o.push(f.slice(u, u + 27)); fills.splice(k, 1, ...o); } }
     const g = new Map(); fills.forEach((f, n) => { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const s of f) { x0 = Math.min(x0, s[0], s[2]); x1 = Math.max(x1, s[0], s[2]); z0 = Math.min(z0, s[1], s[3]); z1 = Math.max(z1, s[1], s[3]); } for (let gx = Math.floor(x0 / 16); gx <= Math.floor(x1 / 16); gx++) for (let gz = Math.floor(z0 / 16); gz <= Math.floor(z1 / 16); gz++) { const k = gx * 100003 + gz; let l = g.get(k); if (!l) g.set(k, l = []); l.push(n); } }); this._fg = g.size ? g : null;
+  }
+  // Where the two halves of a divided street come together, or end at the street they meet, there is a wedge or a strip too short for a
+  // median: paved too (it was bare dirt in the middle of the junction). From each half across to the other, where no median is
+  _fillGaps(fills) {
+    let n = 0; this.roads.forEach((r, i) => { if (!r || r[1] < 1 || r[1] > 4 || !r.x || !r.x.o || r.x.link || !r[3]) return; const p = r[3]; let s0 = 0, run = null; const end = () => { if (run) { const f = run.map(v => v.slice(0, 4)), on = (v, d) => { const q = [v[0] + v[4] * d, v[1] + v[5] * d, v[2] + v[4] * d, v[3] + v[5] * d]; return [q, this.medianAt((q[0] + q[2]) / 2, (q[1] + q[3]) / 2)]; }; // (a little further at both ends: into the street, or in under the round end of the median, where the ground is the median's)
+          for (const e of [0, 1]) { const v = run[e ? run.length - 1 : 0], d = e ? 1 : -1; let [q, m] = on(v, d * 1.5); if (!m) { const w = on(v, d * 2.6); if (w[1]) [q, m] = w; } if (e) f.push(q); else f.unshift(q); f[e ? 'b' : 'a'] = m ? 1 : 0; } fills.push(f); n++; } run = null; };
+      for (let k = 0; k + 3 < p.length; k += 2) { const dx = p[k + 2] - p[k], dz = p[k + 3] - p[k + 1], l = Math.hypot(dx, dz); if (l < 0.01) continue; const tx = dx / l, tz = dz / l;
+        for (let d = (1.5 - s0 % 1.5) % 1.5; d < l; d += 1.5) { const s = s0 + d, h = this.hw(i, s), x = p[k] + tx * d, z = p[k + 1] + tz * d, at = o => [x + tz * (h + o), z - tx * (h + o)]; let row = null; // (the other half is on its left)
+          if (!(this.spans && this.spans[i] && this.inSpan(i, s, 1))) for (let o = 0.2; o < 9; o += 0.5) { const [ax, az] = at(o); if (this.medianAt(ax, az)) break; const j = this.streetAt(ax, az, 0, i); if (j < 0) continue; if (o > 0.3 && i < j && this.roads[j][0] === r[0] && this.roads[j].x && this.roads[j].x.o && Math.abs(tx * this._qs.tx + tz * this._qs.tz) > 0.5) row = [...at(-0.5), ...at(o + 0.4), tx, tz]; break; }
+          if (row) (run || (run = [])).push(row); else end(); } s0 += l; } end(); });
+    this.gaps = n;
   }
   // from a median's last sample to the first of the stretch that follows it: along the carriageways' own edges, not straight across
   _between(m, L, R, roads) {
