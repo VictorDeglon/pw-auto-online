@@ -6,10 +6,10 @@
 // Found once from the road data: an end is dead when no other road touches it.
 //   const ends = findRoadEnds(D.roads, D.buildings, bounds)
 //     -> [{ ri, end (0 first point, 1 last), x, z (the end), tx, tz (pointing out past the end), w, t, kind: 'bulb' |
-//          'bar', R, cx, cz (bulb centre), entry: [x, z, tx, tz] | null (where the street starts, for its sign) }]
+//          'bar', R, cx, cz (bulb centre), off (how far past the end it is), entry: [x, z, tx, tz] | null (where the street starts, for its sign) }]
 //   bulbRoads(ends, roads) -> extra road records ([name, t, 2R, [cx, cz, cx + tx * 0.2, cz + tz * 0.2], mph]) for the
 //     road surface (src/world/roadsurface.js), so the bulb is driven on, graded and kept clear like any road
-const CELL = 40;
+const CELL = 40, YARD = 1.7 + 2.5; // the walk round a bulb, and the least yard between it and a house
 
 export function findRoadEnds(roads, buildings, bounds) {
   const grid = new Map(), key = (gx, gz) => gx * 100003 + gz;
@@ -39,12 +39,18 @@ export function findRoadEnds(roads, buildings, bounds) {
       for (let q = 0; q < c.length && !joined; q += 2) { const j = c[q], k = c[q + 1]; if (j === i) continue; const pj = roads[j][3]; if (segD(x, z, pj[k], pj[k + 1], pj[k + 2], pj[k + 3]) < roads[j][2] / 2 + 2.5) joined = true; }
       if (joined) continue;
       // a cul-de-sac if it's a street among houses with room for the bulb
-      const bs = near(x, z, 70); let houses = 0, room = 1e9;
-      for (const bi of bs) { const bp = buildings[bi][2]; const d = polyD(x + tx * 6, z + tz * 6, bp); room = Math.min(room, d + 6); if (d < 60) houses++; }
+      const bs = near(x, z, 70), by = []; let houses = 0;
+      for (const bi of bs) { const bp = buildings[bi][2], d = polyD(x + tx * 6, z + tz * 6, bp); if (d < 60) houses++; if (d < 40) by.push(bp); }
       const e = { ri: i, end, x, z, tx, tz, w, t, kind: 'bar', R: 0, cx: x, cz: z, entry: null };
       if (t >= 4 && houses >= 3) {
-        const want = Math.min(13, Math.max(9.5, w / 2 + 5)), R = Math.min(want, room - 1.7 - 2.5);
-        if (R >= w / 2 + 2.5) { e.kind = 'bulb'; e.R = R; e.cx = x + tx * R * 0.55; e.cz = z + tz * R * 0.55; }
+        // the biggest that leaves its walk and a step of front yard before every house, as far out as it goes: past the end
+        // of the mapped line, or drawn back round it (a mapped cul-de-sac often stops at its middle)
+        const want = Math.min(13, Math.max(9.5, w / 2 + 5));
+        const st = new Set(); for (let gx = -1; gx <= 1; gx++) for (let gz = -1; gz <= 1; gz++) { const q = grid.get(key(Math.floor(x / CELL) + gx, Math.floor(z / CELL) + gz)) || []; for (let k = 0; k < q.length; k += 2) if (q[k] !== i && roads[q[k]][1] <= 5) st.add(q[k] * 65536 + q[k + 1]); }
+        const street = (cx, cz, R) => { for (const s of st) { const j = Math.floor(s / 65536), k = s % 65536, pj = roads[j][3]; if (segD(cx, cz, pj[k], pj[k + 1], pj[k + 2], pj[k + 3]) < R + roads[j][2] / 2 + 1.7) return true; } return false; }; // (another street through it)
+        for (const [yard, least] of [[YARD, 2.5], [2.5, 1.6]]) for (let R = want; R >= w / 2 + least && !e.R; R -= 0.5) for (const f of [0.55, 0.3, 0, -0.3, -0.6]) {
+          const cx = x + tx * R * f, cz = z + tz * R * f; if (by.some(p => polyD(cx, cz, p) < R + yard) || street(cx, cz, R)) continue;
+          e.kind = 'bulb'; e.R = R; e.off = R * f; e.cx = cx; e.cz = cz; break; }
       }
       if (e.kind === 'bar' && t < 3) continue; // a main road that seems to stop is a gap in the map data, not a dead end
       // the street's other end, for its NO OUTLET / DEAD END sign, if it starts at a junction

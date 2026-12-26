@@ -4286,7 +4286,7 @@ function* paveRoadSteps(t, w, p, rd) {
   if (t === 6) { const out = PHS.outside(p); if (out) { for (const q of out) yield* paveRoadSteps(t, w, q, rd); return; } } // a service road onto the campus: its own ground draws the rest
   const n = p.length / 2;
   // a dead end with a cul-de-sac (src/world/roadends.js): the curb, walk and markings stop where they meet the bulb
-  const ends = rd && rd.ends, cut = (e, o) => e && e.kind === 'bulb' ? Math.max(0, Math.sqrt(Math.max(0, e.R * e.R - o * o)) - e.R * 0.55) : 0;
+  const ends = rd && rd.ends, cut = (e, o) => e && e.kind === 'bulb' ? Math.max(0, Math.sqrt(Math.max(0, e.R * e.R - o * o)) - e.off) : 0;
   const c0 = cut(ends && ends[0], w / 2), c1 = cut(ends && ends[1], w / 2);
   const pS = c0 || c1 ? trimPoly(p, c0, c1) : p, pA = c0 || c1 ? trimPoly(p, Math.max(0, c0 - 1.5), Math.max(0, c1 - 1.5)) : p, pM = c0 || c1 ? trimPoly(p, c0 + 3, c1 + 3) : p;
   const ch = chunkAt(p[(n >> 1) * 2], p[(n >> 1) * 2 + 1]);
