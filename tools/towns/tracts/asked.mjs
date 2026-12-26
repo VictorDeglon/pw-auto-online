@@ -1,5 +1,35 @@
 // What the tract houses ask of the shared files (build/towns/requests.md has the same, with why), as exact replacements: the viewers run with them, the game once they're in.
 export const PATCHES = [
+  // 1. the near kit takes a town's own pieces, and a piece that brings its own matrix (a rafter, a panel on a slope)
   { file: 'src/world/bldkit.js', from: "Object.entries(blocks())", to: "Object.entries({ ...blocks(), ...(o.blocks ? o.blocks() : {}) })" },
-  { file: 'src/world/bldkit.js', from: "it.m = new Float32Array(m4.compose(p, q, s).elements);", to: "it.m ||= new Float32Array(m4.compose(p, q, s).elements); /* (an item may bring its own: a rafter, a panel on a slope) */" },
+  { file: 'src/world/bldkit.js', from: "it.m = new Float32Array(m4.compose(p, q, s).elements);", to: "it.m ||= new Float32Array(m4.compose(p, q, s).elements);" },
+  // 2. a town plans a house's lot and draws house and lot itself
+  { file: 'src/world/towns/index.js', from: "export const townRebuilt =", to: `// yard(o, Q): the lot of a building about to register, in the format of src/world/yards.js with own: true, or null (then the shared planner's); draw(B, T): that building into its chunk -> { items, near, tops } or null; col(B): its colours far off; blocks(): pieces for the near kit
+export function townYard(o, Q) { const T = townAt(o.cx, o.cz); if (T && T.yard) try { const Y = T.yard(o, Q); if (Y) Y.T = T; return Y; } catch (e) { say(T, 'yard', e); } return null; }
+export function townDraw(B, H) { const T = B.yard.T; try { return T.draw(B, H); } catch (e) { say(T, 'draw', e); } return null; }
+export function townCol(B) { const Y = B.yard; if (Y && Y.own && Y.T.col) try { return Y.T.col(B); } catch (e) { say(Y.T, 'col', e); } return null; }
+export const townBlocks = () => Object.assign({}, ...TOWNS.map(T => T.blocks ? T.blocks() : {}));
+export const townRebuilt =` },
+  { file: 'index.html', from: "import { createTowns, townLook,", to: "import { createTowns, townYard, townDraw, townCol, townBlocks, townLook," },
+  { file: 'index.html', from: "    B.yard = planYard(flat, B.roles, { onRoad: (x, z) => ROADS.onRoad(x, z, 0), inside: ROAD_FIT.inside, level: builtAt }, mulberry(Math.floor(B.seed * 1e6) + 11));", to: `    B.yard = townYard({ flat, roles: B.roles, cx, cz, h, P, seed: B.seed, rural: (zoneHere(cx, cz) || {}).kind === 'rural' }, { onRoad: (x, z) => ROADS.onRoad(x, z, 0), inside: ROAD_FIT.inside, level: builtAt }) || planYard(flat, B.roles, { onRoad: (x, z) => ROADS.onRoad(x, z, 0), inside: ROAD_FIT.inside, level: builtAt }, mulberry(Math.floor(B.seed * 1e6) + 11));
+    { const c = townCol(B); if (c) { B.wallC = wallC = c.wall; B.roofC = c.roof; B.col = wallC.getHex(); } }` },
+  { file: 'index.html', from: "        Y.fk = fenceKind(", to: "        Y.fk ||= fenceKind(" },
+  { file: 'index.html', from: "      for (const sh of Y.shrubs) GARDEN.push(['scruboak'", to: "      for (const [q, hi] of Y.solids || []) { const y = yAt(q[0], q[1]); addPoly(q, y - 0.3, y + hi); } // what a town keeps in a yard: a boat, a shed, a hoop's pole\n      for (const sh of Y.shrubs) GARDEN.push(['scruboak'" },
+  { file: 'index.html', from: "  const pc = roofPhotoColor(B); let form = RF.form,", to: `  if (B.yard && B.yard.own && WALLARR && ch.wall[0].b && !B.low) { // a town's own house and lot (src/world/towns/index.js)
+    const w = ch.wall[0], L0 = w.L, sv = FAC, kit = townDraw(B, { ground: g, foot: g - base, photo: (c => c && { c, clay: isClay(c), mean: SURF.roofMean })(roofPhotoColor(B)), natural: s => WALLARR.paint[WALLARR.id(s)] === 0, drape: drapeAt, gone: f => BROKEN.has(fenceKey(f[0], f[1])),
+      put: (to, skin, a, b, c, ua, ub, uc, n, col, fac) => { const s = to ? ch[to] : w, k = Array.isArray(col); if (!to) { s.L = WALLARR.id(skin); FAC = fac; } tri(s, a, b, c, k ? col[0] : col, k ? col[1] : col, k ? col[2] : col, ua, ub, uc, n[0], n[1], n[2]); } });
+    w.L = L0; FAC = sv; if (kit) { for (const [x, y, z] of kit.tops) chimneyAt(x, y, z); drawYard(ch, B); if (!B.kit && KIT_REACH) { B.kit = true; theKit().add(B, kit.items, () => kit.near); } return; } }
+  const pc = roofPhotoColor(B); let form = RF.form,` },
+  { file: 'index.html', from: "if (!B.kit && KIT_REACH) { B.kit = true; (BKIT || (BKIT = createBldKit(scene, { reach: () => KIT_REACH, wear: { value: SURF && SURF.T.wear && SURF.T.wear.c }, night: SURF && SURF.U.uNight, time: LAMPS && LAMPS.U.uLampT }))).add(B,", to: "if (!B.kit && KIT_REACH) { B.kit = true; theKit().add(B," },
+  { file: 'index.html', from: "let BKIT = null; const KIT_REACH =", to: "let BKIT = null; const theKit = () => BKIT || (BKIT = createBldKit(scene, { reach: () => KIT_REACH, blocks: townBlocks, wear: { value: SURF && SURF.T.wear && SURF.T.wear.c }, night: SURF && SURF.U.uNight, time: LAMPS && LAMPS.U.uLampT })), KIT_REACH =" },
+  // 3. a lot a town draws: drawYard leaves it the paving, the beds, the garage's lamps and what stands about; the steps and walls of a slope stay its own
+  { file: 'index.html', from: "  if (Y.drive) { if (dirt && ch.trail)", to: "  if (Y.own) { /* (drawn with the house) */ } else { if (Y.drive) { if (dirt && ch.trail)" },
+  { file: 'index.html', from: "if (Y.walk2) pave(Y.walk2, conc);", to: "if (Y.walk2) pave(Y.walk2, conc); }" },
+  { file: 'index.html', from: "  for (const q of Y.beds) {\n    pave(q, BED", to: "  if (!Y.own) for (const q of Y.beds) {\n    pave(q, BED" },
+  { file: 'index.html', from: "    } else obox(ch.wall[3], mx, mz, F.tx, F.tz, 0.78, 0.65, y - 0.3, y + 0.17, CONC);", to: "    } else if (!Y.own) obox(ch.wall[3], mx, mz, F.tx, F.tz, 0.78, 0.65, y - 0.3, y + 0.17, CONC);" },
+  { file: 'index.html', from: "  if (Y.gar) { // a trim header", to: "  if (Y.gar && !Y.own) { // a trim header" },
+  { file: 'index.html', from: "  if (Y.mail) { // a mailbox", to: "  if (Y.mail && !Y.own) { // a mailbox" },
+  { file: 'index.html', from: "  for (const f of Y.fences) { if (BROKEN", to: "  if (!Y.own) for (const f of Y.fences) { if (BROKEN" },
+  { file: 'index.html', from: "  if (Y.ac) box3(ch.wall[3]", to: "  if (!Y.own) { if (Y.ac) box3(ch.wall[3]" },
+  { file: 'index.html', from: "z, 0.58, 1.05, 0.68, hex(BIN_COLORS[k]));", to: "z, 0.58, 1.05, 0.68, hex(BIN_COLORS[k])); }" },
 ];
