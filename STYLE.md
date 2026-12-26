@@ -299,7 +299,8 @@ horizon line, not in leather, wood, badges or emoji.
 - Everything outdoors has been there a while, and shows it the same way (`src/world/wear.js`, one map for all of it):
   - corners and edges are knocked back in flakes to what's underneath: stucco to its grey scratch coat and brown coat,
     paint to bare wood, metal to rust, concrete to its stones. Only true corners: never a seam between two pieces
-  - cracks are thin, open and dark (they lose about four fifths of the light), with dirt round them, never grey lines.
+  - cracks are thin, open and dark, with dirt round them, never grey lines. They have depth: the bottom is black, the far wall
+    catches the sun and the near one doesn't, and nothing shines or mirrors the sky down inside them. The same goes for cracked soil
     They start at the corners of windows and doors, run, fork and stop. Wood and metal don't crack like this
   - asphalt cracks the way paving does: across the street every ten metres or so, and along it where two passes of the
     paver met. Some are open and black, some sealed with a wide black band of tar; old streets have broken plates in
@@ -320,7 +321,8 @@ horizon line, not in leather, wood, badges or emoji.
     split across, grout goes dark, wood is scratched and grey where the varnish has gone
   - walls: shoe marks at the foot, a rubbed band at chair height, hands round the door, hairline cracks in the plaster,
     paint chipped to white gypsum on the corners, a patch that doesn't quite match
-  - ceilings: a few tiles with a brown-rimmed water stain, dust fanned out round the vents
+  - ceilings: a few tiles with a brown-rimmed water stain (rare, and rarer on plaster than on tiles), dust fanned out round the vents.
+    No ceiling is one flat sheet: tiles, ribbed deck on joists, boards or trowelled plaster, each with its fittings. A black one is sprayed dark grey, never pure black
   - furniture: edges rubbed back to bare wood, chipboard or steel, seats creased and crazed, tops ringed and scratched, dust on
     whatever's too high to wipe; steel and glass have fingermarks. What's for sale is new
   - leaves, grit and dust lie inside the door
@@ -632,10 +634,13 @@ horizon line, not in leather, wood, badges or emoji.
   the scanned cards take over further out, grown in as the blades sink. Off on Low, which keeps its cards. No fans, no stars, no flat-bottomed cut-outs.
 - **Turf** has one colour for the ground and the blades on it (`TURF_GLSL`, `ground.js`), so no tuft stands out from the lawn
   it grows in. In the sun it is a warm green, about (115, 140, 65) on screen as in photographs of Poway's parks. **A park or a playing
-  field is clean and crisp**: cropped to five or six centimetres, unbroken, one even colour with a faint mowing stripe, worn only at a goal mouth or
-  under a tree. Yards are the ones with character: dark fescue, bright rye, and a few of Bermuda gone tan for the winter. In each: round
-  patches of clover, straw where the sprinklers miss, the brown thatch showing down between the blades, light shining
-  through them against the sun. It is mown in stripes, 1.9 m wide on parks and playing fields (and shorter there), faint
+  field is clean and crisp**: cropped to five or six centimetres, unbroken, with a faint mowing stripe, worn only at a goal mouth or
+  under a tree. **Crisp is not flat: no lawn is ever one green sheet.** Blue-green fescue, yellow-green rye and pale Bermuda grow blade by blade
+  through each other, one kind thicker here and another there. The turf stands in tufts a hand across and humps a stride across: the hollows
+  between lie in shade, the sunny sides catch the light, and the lower the sun the longer that shade. It is dark down between the
+  blades and bright at their tips. Yards have the most character: dark fescue, bright rye, and a few of Bermuda gone tan for the winter. In each: round
+  patches of clover with white heads, dandelions and small yellow daisies (few in a park), straw where the sprinklers miss, light shining
+  through the blades against the sun. The variety is fine and mixed, never blobs or camouflage. It is mown in stripes, 1.9 m wide on parks and playing fields (and shorter there), faint
   in a yard: light where the blades lie away from you, dark where they lie toward you. Turf stops where it is too steep
   to mow (parks past about 15 degrees, yards past about 25). Lawns are scanned Bermuda grass
   tufts; the wild grass mixes two scanned clumps with scanned dry stalks and brome rising out of it (golden seed heads).
@@ -705,7 +710,9 @@ horizon line, not in leather, wood, badges or emoji.
   the greenest, closest brush, the spurs between are thin and bare. The ground shows no triangles, near or far. Yards, lots, roads
   and lawns are smooth: none of it reaches them.
 - **Granite:** boulders are weathered grey-tan granite, never orange; on rocky hillsides they lie in piles and
-  clusters round the big ones the photo shows, with decomposed granite and stones round their feet. Bare dirt shows in
+  clusters round the big ones the photo shows, with decomposed granite and stones round their feet. Each is a sculpted stone in a
+  scanned skin, split along its joints, with lichen on top and soil stain at its foot. None floats or balances on its edge: it sits a fifth or more
+  in the ground, the soil banked up against it, cobbles and gravel fallen round it. Bare dirt shows in
   footpaths, firebreaks and the clearings in the scrub.
 - **Nothing pops:** grass, plants, rocks and ground layers keep their places at every distance; distant plants fade
   out over a band (dithered), never vanish at a line; grass thins by shrinking into the ground, not by blinking out;
