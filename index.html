@@ -3518,13 +3518,13 @@ function buildSignAtlas() {
   g.fillStyle = '#f3ead0'; g.font = '600 46px "Barlow Condensed", Arial Narrow, sans-serif'; g.fillText('THE CITY IN THE COUNTRY  ·  EST. 1980', 512, 592);
   // street blades 256 x 30 from y = 700, 16 per row (drawn squeezed: a blade is 6.25 times as wide as it's tall), for the names two streets meet under
   const used = new Set(); for (let n = 0; n < nodeCount; n++) { const l = nodeEdges[n]; if (l.length < 3) continue; const s = new Set(l.map(i => edges[i].name).filter(Boolean)); if (s.size > 1) for (const nm of s) used.add(nm); }
-  g.textBaseline = 'middle'; g.textAlign = 'center'; let bi = 0;
+  g.textBaseline = 'middle'; g.textAlign = 'center'; let bi = 0; const RH = Math.min(30, Math.floor(2900 / Math.ceil(used.size / 16))); // (a row's height: all of them fit)
   for (const nm of used) {
-    const x = (bi % 16) * 256, y = 700 + Math.floor(bi / 16) * 30; if (y + 30 > 3600) { console.warn('[signs] no room for', used.size - bi, 'street names'); break; } bi++;
-    g.save(); g.translate(x, y); g.scale(1, 0.75); g.fillStyle = '#1e6b3a'; g.fillRect(2, 2, 252, 36); g.strokeStyle = '#eef'; g.lineWidth = 2; g.strokeRect(5, 5, 246, 30); g.fillStyle = '#fff'; g.font = `bold 27px ${F}`;
+    const x = (bi % 16) * 256, y = 700 + Math.floor(bi / 16) * RH; if (y + RH > 3600) { console.warn('[signs] no room for', used.size - bi, 'street names'); break; } bi++;
+    g.save(); g.translate(x, y); g.scale(1, RH / 40); g.fillStyle = '#1e6b3a'; g.fillRect(2, 2, 252, 36); g.strokeStyle = '#eef'; g.lineWidth = 2; g.strokeRect(5, 5, 246, 30); g.fillStyle = '#fff'; g.font = `bold 27px ${F}`;
     const label = nm.replace(/\bRoad\b/, 'RD').replace(/\bStreet\b/, 'ST').replace(/\bAvenue\b/, 'AVE').replace(/\bDrive\b/, 'DR').replace(/\bLane\b/, 'LN').replace(/\bCourt\b/, 'CT').replace(/\bPlace\b/, 'PL').replace(/\bWay\b/, 'WAY').replace(/\bBoulevard\b/, 'BLVD').replace(/\bCircle\b/, 'CIR').replace(/\bTerrace\b/, 'TER').toUpperCase();
     if (g.measureText(label).width > 236) g.font = `bold 21px ${F}`; g.fillText(label, 128, 21, 236); g.restore();
-    SIGN.blade.set(nm, [x, y, 256, 30]);
+    SIGN.blade.set(nm, [x, y, 256, RH]);
   }
   drawRoadSigns(g, SIGN);
   // curbside regulation signs (120 x 200) from x = 2420: street sweeping, 2-hour parking, no stopping
@@ -4390,7 +4390,7 @@ function paveCorner(c) {
 // concrete when it's narrow and planted when it's wide; a freeway's gets a concrete barrier down the middle (solid to
 // cars) on a paved strip, or on dirt when it's wide; out in the country plain dirt
 // the asphalt across a divided road where its median stops for a street (src/world/roadsurface.js fills), a hair under the street's own
-function paveFill(ch, f) { for (let k = 0; k + 1 < f.length; k++) { const a = f[k], b = f[k + 1], w = Math.hypot(a[2] - a[0], a[3] - a[1]) / 7, l = Math.hypot(b[0] - a[0], b[1] - a[1]) / 7; groundTri(ch.road, a[0], a[1], b[0], b[1], b[2], b[3], ROAD_TOP - 0.006, [1, 1, 1], [0, k * l], [0, k * l + l], [w, k * l + l]); groundTri(ch.road, a[0], a[1], b[2], b[3], a[2], a[3], ROAD_TOP - 0.006, [1, 1, 1], [0, k * l], [w, k * l + l], [w, k * l]); } }
+function paveFill(f) { const s = f[f.length >> 1], ch = chunkAt((s[0] + s[2]) / 2, (s[1] + s[3]) / 2); for (let k = 0; k + 1 < f.length; k++) { const a = f[k], b = f[k + 1], w = Math.hypot(a[2] - a[0], a[3] - a[1]) / 7, l = Math.hypot(b[0] - a[0], b[1] - a[1]) / 7; groundTri(ch.road, a[0], a[1], b[0], b[1], b[2], b[3], ROAD_TOP - 0.006, [1, 1, 1], [0, k * l], [0, k * l + l], [w, k * l + l]); groundTri(ch.road, a[0], a[1], b[2], b[3], a[2], a[3], ROAD_TOP - 0.006, [1, 1, 1], [0, k * l], [w, k * l + l], [w, k * l]); } }
 function paveMedian(m) {
   const L = m.L, R = m.R, n = L.length / 2; if (n < 2) return;
   const ch = chunkAt(L[(n >> 1) * 2], L[(n >> 1) * 2 + 1]), fwy = m.t === 0, narrow = m.usual < 1.9; // (its usual width: where a turn lane is cut in it is narrower)
@@ -4810,7 +4810,7 @@ function* buildLazy(L) {
     for (const _ of paveRoadSteps(t, w, densify(p0, 3), rd)) if (due()) { CHUNK_SINK = null; PAVE_DECK = -1; yield; CHUNK_SINK = lc; PAVE_DECK = dk; }
     PAVE_DECK = -1; }
   for (const c of L.corners) paveCorner(c); // the junctions' curb returns (src/world/roadsurface.js planJunctions)
-  for (const m of L.medians) paveMedian(m); for (const f of L.fills) paveFill(L.ch, f);
+  for (const m of L.medians) paveMedian(m); for (const f of L.fills) paveFill(f);
   L.phase = 'buildings'; for (const B of L.blds) { if (B.dead || B.gone) { B.drawn = false; continue; } buildingGeom(B, lc); if (due()) { CHUNK_SINK = null; yield; CHUNK_SINK = lc; } }
   CHUNK_SINK = null;
   L.phase = 'meshes'; const tmp = new THREE.Group(); for (const _ of meshChunkSteps(lc, tmp, { lod: [], free: true })) if (due()) yield;
@@ -5028,7 +5028,7 @@ const OUTER = createOuter({ budget: bgBudget,
   view: () => GFX.view, lodNear: () => LOD_NEAR, lodFine: () => LOD_FINE, lodBld: () => LOD_BLD, lodVis: (m, near, fine, bld) => lodVis(m, near, fine, bld), shadowNear: () => SHADOW_NEAR, hurry: () => !!worldHold, idle: () => !running,
   inCorePhoto, coreTerrainAt, coreMeshAt, newChunk, meshChunk, meshChunkSteps, setSink: ch => { CHUNK_SINK = ch; },
   holdPolys: list => { POLY_HOLD = list; }, releasePolys,
-  paveRoad: (t, w, p, rd) => paveRoad(t, w, p, rd), paveRoadSteps: (t, w, p, rd) => paveRoadSteps(t, w, p, rd), paveCorner: c => paveCorner(c), paveMedian: m => paveMedian(m), paveFill: f => { const s = f[f.length >> 1]; paveFill(chunkAt((s[0] + s[2]) / 2, (s[1] + s[3]) / 2), f); }, // rd: { rs, ri } the tile's road surface
+  paveRoad: (t, w, p, rd) => paveRoad(t, w, p, rd), paveRoadSteps: (t, w, p, rd) => paveRoadSteps(t, w, p, rd), paveCorner: c => paveCorner(c), paveMedian: m => paveMedian(m), paveFill: f => paveFill(f), // rd: { rs, ri } the tile's road surface
   mapRoad: e => { const bb = bbox(e.p); mapRoads.push({ t: e.t, w: e.w, p: e.p, name: e.name }); binAdd(bb[0], bb[1], bb[2], bb[3], 'r', mapRoads.length - 1); },
   addEdges: addOuterEdges, addBuilding, lotKeep, lazyPiece, dropPiece, bldContext: (flats, areas) => contextIndex(flats, areas), bldCount: () => BLD.length, polyCount: () => polys.length, dropPolys, dropBuildings,
   streetKit: outerKit, dropKit: dropOuterKit, plantTiles: plantTile, dropTrees,

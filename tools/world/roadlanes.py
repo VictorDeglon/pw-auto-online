@@ -270,7 +270,7 @@ AE = D['edges'] + addE; AR = eroad + addRec['edges']; posn = {}
 for q, i in node.items(): posn.setdefault(i, q)
 used = {i for e in AE if e[2] <= 5 for i in (e[0], e[1])}; at = collections.defaultdict(list)
 for i in used: at[int(posn[i][0] // 4), int(posn[i][1] // 4)].append(i)
-def nodes_at(q, r=1.5): return [i for a in range(-1, 2) for b in range(-1, 2) for i in at.get((int(q[0] // 4) + a, int(q[1] // 4) + b), ()) if math.hypot(posn[i][0] - q[0], posn[i][1] - q[1]) < r]
+def nodes_at(q, r=1.5): return [i for a in range(-math.ceil(r / 4), math.ceil(r / 4) + 1) for b in range(-math.ceil(r / 4), math.ceil(r / 4) + 1) for i in at.get((int(q[0] // 4) + a, int(q[1] // 4) + b), ()) if math.hypot(posn[i][0] - q[0], posn[i][1] - q[1]) < r]
 outOf, into = collections.defaultdict(list), collections.defaultdict(list)
 for k, e in enumerate(AE):
     if e[2] > 5: continue
@@ -295,6 +295,19 @@ for wid, w in WAYS.items():
             if math.hypot(line[0][0] - line[-1][0], line[0][1] - line[-1][1]) < 0.3: line[-1] = (line[-1][0] + 0.2, line[-1][1])
             f = AE[(into[a] or outOf[b])[0]]; r = AR[(into[a] or outOf[b])[0]]; e = [a, b, f[2], f[3], 1, f[5], [v for c in line for v in c], f[7], 0]; addE.append(e); addRec['edges'].append(r); AE.append(e); AR.append(r); outOf[a].append(len(AE) - 1); into[b].append(len(AE) - 1); joined += 1
         good = [i for i in here if into[i]]; last = (k, good[0]) if good else None
+# and the ones that stop where the map has no point at all: on to the nearest street straight ahead, within 14 m
+for k in range(len(AE)):
+    e = AE[k]
+    if e[2] > 5 or not e[4] or outOf[e[1]] or not into[e[1]]: continue
+    p = e[6]; q = (p[-2], p[-1]); j = len(p) - 4; bb = D['bounds']
+    if min(q[0] - bb[0], q[1] - bb[1], bb[2] - q[0], bb[3] - q[1]) < 20: continue # (it leaves the map there)
+    while j > 0 and math.hypot(q[0] - p[j], q[1] - p[j + 1]) < 4: j -= 2
+    d = (q[0] - p[j], q[1] - p[j + 1]); l = math.hypot(*d) or 1; best = None
+    for i in nodes_at(q, 14):
+        if i in (e[0], e[1]) or not any(AE[o][2] <= 5 and AE[o][2] >= 1 for o in outOf[i]): continue
+        v = (posn[i][0] - q[0], posn[i][1] - q[1]); m = math.hypot(*v)
+        if m > 0.3 and (v[0] * d[0] + v[1] * d[1]) / m / l > 0.7 and (best is None or m < best[0]): best = (m, i)
+    if best: f = [e[1], best[1], e[2], e[3], 1, e[5], [*q, *posn[best[1]]], e[7], 0]; addE.append(f); addRec['edges'].append(AR[k]); AE.append(f); AR.append(AR[k]); outOf[f[0]].append(len(AE) - 1); into[f[1]].append(len(AE) - 1); joined += 1; print('  joined ahead', D['names'][e[5]] if 0 <= e[5] < len(D['names']) else '-', [round(v) for v in q], '%.1f m' % best[0])
 print('one-way gaps joined', joined)
 # a new street that meets an old edge in its middle: that edge is cut there (split: [edge, x, z, node])
 split = []; onode = {i for e in D['edges'] for i in (e[0], e[1])}; pts = collections.defaultdict(list)
