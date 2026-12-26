@@ -682,7 +682,7 @@ import { createSky } from './src/sky.js';
 import { createClouds } from './src/clouds.js';
 import { loadAircraft, createAirTraffic, makeAircraft, parkAircraft, helipad } from './src/aircraft.js';
 import { createPilot, BOATS as BOAT_STATS } from './src/pilot.js';
-import { groveTrees, inGrove } from './src/world/groves.js'; // the avocado and citrus rows
+import { groveTrees, inGrove, GROVES } from './src/world/groves.js'; // the avocado and citrus rows
 import { bankPlants } from './src/nature/banks.js'; // what holds the slopes beside the main roads
 import { createEntries } from './src/world/entries.js'; // a neighbourhood's name where its street leaves the main road; the avocado stall
 import { buildWaterworks, onWorks, inWorks } from './src/world/waterworks.js'; // the plant above the school: tanks, basins, the covered reservoir
@@ -698,7 +698,8 @@ import { createBldKit } from './src/world/bldkit.js';
 import { createBizSigns } from './src/world/bizsigns.js';
 import { shapeOf, planBuilding, distinct, contextIndex, facadeKit, openings, lookOf, wallSeed, WALLS as LOOK_WALLS, wallFrames, awnings, bands, cornice, raisedFront, chimney as chimneyOf, TYPE } from './src/world/bldgen.js';
 import { roadWidth, roadFitter } from './src/world/roadwidth.js';
-import { planYard, yardPaving, yardKeep, trimFences, BIN_COLORS } from './src/world/yards.js';
+import { planYard, yardPaving, yardKeep, trimFences, nearQuad, BIN_COLORS } from './src/world/yards.js';
+import { longDrive } from './src/world/longdrives.js'; // the drives of the houses that stand far back
 import { createWater } from './src/world/water.js';
 import { findRoadEnds, bulbRoads } from './src/world/roadends.js';
 import { zoneAt, pickCar } from './src/world/zones.js';
@@ -1488,6 +1489,12 @@ function tri(gb, a, b, c, ca, cb, cc, ua, ub, uc, hx, hy, hz) {
   if ((B = gb.f)) { const f = FAC || FAC0; o = B.room(12); A = B.a; for (let i = 0; i < 12; i++) A[o + i] = f[i & 3]; }
   if ((B = gb.m)) { o = B.room(3); A = B.a; A[o] = A[o + 1] = A[o + 2] = gb.L; }
 }
+// a triangle of ground, facing up, shaded with its corners' own slopes (a.n, b.n, c.n): no facets
+const WHITE3 = { r: 1, g: 1, b: 1 };
+function triSoft(gb, a, b, c, ua, ub, uc) {
+  if ((b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]) < 0) { let t = b; b = c; c = t; t = ub; ub = uc; uc = t; }
+  tri(gb, a, b, c, WHITE3, WHITE3, WHITE3, ua, ub, uc, 0, 1, 0); const A = gb.n.a, o = gb.n.length - 9; A.set(a.n, o); A.set(b.n, o + 3); A.set(c.n, o + 6);
+}
 let FAC = null; const FAC0 = [1, 1, STYLE.shed, 0]; // the facade of the wall being drawn (walls())
 let PAVE_DECK = -1; const _pdq = {}; // the road being paved when it has a bridge (buildLazy): its deck stretches lie on the deck
 function drapeAt(x, z) {
@@ -2183,13 +2190,15 @@ function apron(ch, p, off, sg, ri, RS = ROADS) { // rings, heights and stops: sr
       if (!core) { const m = meshAt(x, z), b = builtAt(x, z); return [x, k === 0 ? b + 0.055 : k === APRON.length - 1 ? (m ?? b) : Math.max(m ?? -1e9, b), z]; }
       const y = ROADS.apronY(k, APRON.length, builtAt(x, z), coreMeshAt(x, z), curb); return [x, y, z]; }));
   }
+  { const K = APRON.length, S = rows.map(r => r.map(() => [0, 0, 0])), add = (s, a, b, c) => { const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2]; let x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx; if (y < 0) { x = -x; y = -y; z = -z; } for (const q of s) { q[0] += x; q[1] += y; q[2] += z; } }; // each corner's slope: the mean of the faces round it
+    for (let i = 0; i < n - 1; i++) for (let k = 0; k < K - 1; k++) { const s = [S[i][k], S[i + 1][k], S[i + 1][k + 1], S[i][k + 1]]; add([s[0], s[1], s[2]], rows[i][k], rows[i + 1][k], rows[i + 1][k + 1]); add([s[0], s[2], s[3]], rows[i][k], rows[i + 1][k + 1], rows[i][k + 1]); }
+    for (let i = 0; i < n; i++) for (let k = 0; k < K; k++) { const q = S[i][k], l = Math.hypot(q[0], q[1], q[2]), v = rows[i][k]; if (l > 1e-9) v.n = [q[0] / l, q[1] / l, q[2] / l]; else if (!v.n) v.n = [0, 1, 0]; } }
   for (let i = 0; i < n - 1; i++) for (let k = 0; k < APRON.length - 1; k++) {
     const a = rows[i][k], b = rows[i + 1][k], c = rows[i + 1][k + 1], d = rows[i][k + 1];
     const ua = groundUV(a[0], a[2]), ub = groundUV(b[0], b[2]), uc = groundUV(c[0], c[2]), ud = groundUV(d[0], d[2]);
     if (ua[0] !== ub[0] || ua[0] !== uc[0] || ua[0] !== ud[0]) continue; // the rare quad across two photo atlases
     let gb = ch.apron.get(ua[0]); if (!gb) ch.apron.set(ua[0], gb = new GB(true));
-    const W = [1, 1, 1];
-    tri(gb, a, b, c, W, W, W, [ua[1], ua[2]], [ub[1], ub[2]], [uc[1], uc[2]], 0, 1, 0); tri(gb, a, c, d, W, W, W, [ua[1], ua[2]], [uc[1], uc[2]], [ud[1], ud[2]], 0, 1, 0);
+    triSoft(gb, a, b, c, [ua[1], ua[2]], [ub[1], ub[2]], [uc[1], uc[2]]); triSoft(gb, a, c, d, [ua[1], ua[2]], [uc[1], uc[2]], [ud[1], ud[2]]);
   }
 }
 // a country trail: 2.6 m of decomposed granite at offset off (SURF.path: compacted down the middle, loose at the
@@ -2991,6 +3000,11 @@ const FENCE_WOOD = [0x8a6a4a, 0x6b5a48, 0x8a6a4a, 0x8f887b, 0x7c766b, 0x8a5a3e, 
 // Every house's drive meets its street: its end is cut to the back of the walk along both edges, and the curb and walk come
 // down to the gutter there (src/world/roadsurface.js addDrive); with no curb it runs on over the shoulder to the asphalt.
 // Run once, when every house is up and before any street is paved
+const DRIVEWAYS = new Map(); // the houses' drives and front walks by 32 m cell: { q, B, long, box }
+function addDriveway(q, B, long = !!(B.yard && B.yard.long)) { const xs = q.map(p => p[0]), zs = q.map(p => p[1]), e = { q, B, long, x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) }; for (let i = Math.floor((e.x0 - 3) / 32); i <= Math.floor((e.x1 + 3) / 32); i++) for (let j = Math.floor((e.z0 - 3) / 32); j <= Math.floor((e.z1 + 3) / 32); j++) { const k = i * 100003 + j; let a = DRIVEWAYS.get(k); if (!a) DRIVEWAYS.set(k, a = []); a.push(e); } }
+// is (x, z) within m of a drive or a front walk (not house me's; only the long ones)
+function onDriveway(x, z, m = 0, me = null, long = false) { for (const e of DRIVEWAYS.get(Math.floor(x / 32) * 100003 + Math.floor(z / 32)) || []) if (e.B !== me && (!long || e.long) && x > e.x0 - m && x < e.x1 + m && z > e.z0 - m && z < e.z1 + m && nearQuad(e.q, x, z, Math.max(0.01, m))) return true; return false; }
+const nearFlat = (f, x, z, m) => { for (let i = 0, n = f.length / 2, j = n - 1; i < n; j = i++) { const ax = f[j * 2], az = f[j * 2 + 1], dx = f[i * 2] - ax, dz = f[i * 2 + 1] - az, l = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l)); if (Math.hypot(ax + dx * t - x, az + dz * t - z) < m) return true; } return false; };
 function cutDrives() {
   if (!ROADS || !ROADS.addDrive) return; let n = 0, cut = 0, open = 0; const t0 = performance.now();
   for (const B of BLD) {
@@ -3001,6 +3015,19 @@ function cutDrives() {
     if (!E[0] || !E[1]) continue; Y.drive = [Q[0], Q[1], E[1], E[0]]; if (!curb) { open++; continue; }
     const x = (E[0][0] + E[1][0]) / 2, z = (E[0][1] + E[1][1]) / 2, m = ROADS.addDrive(x, z, dx, dz, Math.hypot(Q[1][0] - Q[0][0], Q[1][1] - Q[0][1]) / 2); if (m) { Y.cut = m; cut++; }
   }
+  // a house that stands far back: its drive goes on to the street, round what's in the way (src/world/longdrives.js). Zone by zone
+  { const zone = (x, z) => REBUILT.some(b => x > b[0] && x < b[2] && z > b[1] && z < b[3]), L = BLD.filter(B => B && zone(B.cx, B.cz)), t1 = performance.now(), tally = { made: 0, none: 0 }; let me = null;
+    for (const B of BLD) { const Y = B && B.yard; if (Y && Y.drive) addDriveway(Y.drive, B); if (Y && Y.walk) addDriveway(Y.walk, B); }
+    const _q = {}, wet = (x, z, m) => poolsNear(x, z, 16 + m).some(p => { const c = Math.cos(p[4]), s = Math.sin(p[4]), dx = x - p[0], dz = z - p[1]; return Math.abs(dx * c + dz * s) < p[2] / 2 + m + 1 && Math.abs(-dx * s + dz * c) < p[3] / 2 + m + 1; });
+    const env = { ground: drapeAt, onRoad: (x, z) => ROADS.onRoad(x, z, 0),
+      blocked: (x, z, m) => (m > 1.8 && PADS && PADS.at(x, z) !== null) || PHS.phsSkip(x, z) || inWorks(x, z) || inGrove(x, z) || wet(x, z, m) || onDriveway(x, z, m - 0.6, me) || buildingsNear(x, z, m).some(N => pip(x, z, N.flat) || nearFlat(N.flat, x, z, m)),
+      roadAt: (x, z) => { const q = ROADS.query(x, z, _q); if (!q) return null; const r = ROADS.roads[q.road]; return r[1] < 2 || q.d > r[2] / 2 + 14 ? null : { x: q.cx, z: q.cz, half: r[2] / 2 + (ROADS.curb[q.road] ? ROADS.sw[q.road] : 0), road: q.road }; } };
+    for (const B of L) { const Y = B.yard; if (!Y || !Y.drive || !Y.gar || PHS.phsSkip(B.cx, B.cz)) continue; const Q = Y.drive, l = Math.hypot(Q[3][0] - Q[0][0], Q[3][1] - Q[0][1]) || 1, ux = (Q[3][0] - Q[0][0]) / l, uz = (Q[3][1] - Q[0][1]) / l; if (ROADS.onRoad((Q[2][0] + Q[3][0]) / 2 + ux * 0.8, (Q[2][1] + Q[3][1]) / 2 + uz * 0.8, 0.6)) continue;
+      me = B; const R = longDrive(Q, env); if (!R) { tally.none++; continue; } const curb = ROADS.curb[R.road]; if (curb) { const m = ROADS.addDrive(R.x, R.z, R.dx, R.dz, R.half + 0.2); if (!m) { tally.none++; continue; } Y.cut = m; }
+      const on = curb ? (x, z) => ROADS.onRoad(x, z, -0.04) : (x, z) => ROADS.onAsphalt(x, z, -0.04), last = R.quads[R.quads.length - 1]; for (const k of [2, 3]) { const [x, z] = last[k]; let d = -1.4; while (d < 3 && !on(x + R.dx * d, z + R.dz * d)) d += 0.1; if (d < 3) last[k] = [x + R.dx * d, z + R.dz * d]; } // both corners to the street's own edge
+      Y.long = R; for (const q of R.quads) { addDriveway(q, B); clearPlants(q.flat()); } if (Y.mail) { const s = R.half + 0.55, e = curb ? 0.5 : ROADS.sw[R.road] + 0.9; Y.mail = [R.x - R.dx * e - R.dz * s, R.z - R.dz * e + R.dx * s, Math.atan2(R.dx, R.dz), Y.mail[3]]; Y.mailTo = [R.dx, R.dz]; } tally.made++; }
+    for (const B of L) { const Y = B.yard; if (Y && Y.fences.length) trimFences(Y, (x, z) => onDriveway(x, z, 0.5, null, true)); } // nobody's side wall across a drive
+    console.info('[roads] long drives', tally.made, 'no way through', tally.none, Math.round(performance.now() - t1) + ' ms'); }
   console.info('[roads] house drives', n, 'curb cuts', cut, 'no curb', open, Math.round(performance.now() - t0) + ' ms');
 }
 // The front of every house against its ground, once the drives have cut their curbs: where the hill runs across a drive it's
@@ -3041,6 +3068,9 @@ function drawYard(ch, B) {
       groundTri(gb, p00[0], p00[1], p11[0], p11[1], p10[0], p10[1], lift, col, [0, t0 * L], [w, t1 * L], [0, t1 * L]); }
   };
   if (Y.drive) { if (dirt && ch.trail) pave(Y.drive, [1.0, 0.92, 0.8], ch.trail, 0.06); else pave(Y.drive, conc); } if (Y.walk) pave(Y.walk, conc); if (Y.walk2) pave(Y.walk2, conc);
+  if (Y.long) { const R = Y.long, rough = dirt && ch.trail, gb = rough ? ch.trail : ch.side, col = rough ? [1.0, 0.92, 0.8] : conc, lift = rough ? 0.06 : 0.08; // the long way to the street, in two strips so it lies on the ground across as well as along
+    R.quads.forEach(([a, b, c, d], i) => { const u0 = R.along[i], u1 = R.along[i + 1], w = Math.hypot(b[0] - a[0], b[1] - a[1]), v = Math.hypot(c[0] - d[0], c[1] - d[1]), m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], n = [(c[0] + d[0]) / 2, (c[1] + d[1]) / 2];
+      for (const [p, q, r, s, p0, q0, r0, s0] of [[a, m, n, d, -w / 2, 0, 0, -v / 2], [m, b, c, n, 0, w / 2, v / 2, 0]]) { groundTri(gb, p[0], p[1], q[0], q[1], r[0], r[1], lift, col, [p0, u0], [q0, u0], [r0, u1]); groundTri(gb, p[0], p[1], r[0], r[1], s[0], s[1], lift, col, [p0, u0], [r0, u1], [s0, u1]); } }); }
   const F = Y.f, CONC = hex(0xc9c6bd), cAt = (x, z) => drapeAt(x, z);
   // planting beds along the front (bark, decomposed granite or river rock) edged with a concrete mow curb
   const BED = [[0.46, 0.33, 0.24], [1.0, 0.92, 0.8], [0.74, 0.72, 0.68]][Y.bed];
@@ -3076,7 +3106,7 @@ function drawYard(ch, B) {
     }
   }
   if (Y.mail) { // a mailbox on a post where the drive meets the street
-    const [x, z, , white] = Y.mail, y = cAt(x, z), ex = F.ox, ez = F.oz;
+    const [x, z, , white] = Y.mail, y = cAt(x, z), [ex, ez] = Y.mailTo || [F.ox, F.oz];
     obox(ch.wall[3], x, z, F.tx, F.tz, 0.05, 0.05, y - 0.2, y + 1.02, hex(white ? 0xe9e6de : 0x5b4634));
     const bc = hex(white ? 0xe9e6de : 0x1a1a1a), mx = x - ex * 0.05, mz = z - ez * 0.05; // the box, with its arched top in three steps
     obox(ch.wall[3], mx, mz, ex, ez, 0.25, 0.095, y + 1.02, y + 1.18, bc); obox(ch.wall[3], mx, mz, ex, ez, 0.25, 0.075, y + 1.18, y + 1.225, bc); obox(ch.wall[3], mx, mz, ex, ez, 0.25, 0.045, y + 1.225, y + 1.25, bc);
@@ -3574,7 +3604,7 @@ function buildStreetKit() {
   for (const [x, z, heading] of (D.stops || [])) { const ne = nearestEdge(x, z, 12); if (!ne) continue; const e = edges[ne.e], hx = Math.sin(heading), hz = Math.cos(heading), dir = (hx * ne.tx + hz * ne.tz) > 0 ? 1 : -1, s = ne.d; curbPaint(e, dir > 0 ? s - 10 : s, dir > 0 ? s : s + 10, dir, RED); }
   // each house's number stencilled on the curb face where its driveway meets the street
   for (const B of BLD) {
-    const Y = B.yard; if (!Y || !Y.drive) continue; const [, , p2, p3] = Y.drive, ex = (p2[0] + p3[0]) / 2, ez = (p2[1] + p3[1]) / 2;
+    const Y = B.yard; if (!Y || !Y.drive) continue; const [, , p2, p3] = Y.long ? Y.long.quads[Y.long.quads.length - 1] : Y.drive, ex = (p2[0] + p3[0]) / 2, ez = (p2[1] + p3[1]) / 2;
     const q = ROADS.query(ex, ez, {}); if (!q || !ROADS.curb[q.road]) continue; const w2 = ROADS.roads[q.road][2] / 2;
     const sd = Math.sign((ex - q.cx) * -q.tz + (ez - q.cz) * q.tx) || 1, nx = -q.tz * sd, nz = q.tx * sd; // out from the road towards the house
     const by = Y.cut ? Y.cut.hw + 1.3 : 1.4, cx = q.cx + nx * (w2 - 0.015) + q.tx * by, cz = q.cz + nz * (w2 - 0.015) + q.tz * by, y = builtAt(cx - nx * 0.1, cz - nz * 0.1) + ROAD_TOP + 0.01;
@@ -3903,7 +3933,7 @@ async function plantNature() {
   const poolG = new Map(); for (const p of D.pools || []) { const k = Math.floor(p[0] / 32) * 100003 + Math.floor(p[1] / 32); let a = poolG.get(k); if (!a) poolG.set(k, a = []); a.push(p); }
   const inPoolAt = (x, z, m) => { const gi = Math.floor(x / 32), gj = Math.floor(z / 32); for (let a = gi - 1; a <= gi + 1; a++) for (let b = gj - 1; b <= gj + 1; b++) for (const p of poolG.get(a * 100003 + b) || []) {
     const c = Math.cos(p[4]), s = Math.sin(p[4]), dx = x - p[0], dz = z - p[1]; if (Math.abs(dx * c + dz * s) < p[2] / 2 + m && Math.abs(-dx * s + dz * c) < p[3] / 2 + m) return true; } return false; };
-  const paveG = new Map(); for (const B of BLD) { const Y = B && B.yard; if (Y) for (const q of [Y.drive, Y.walk, Y.walk2, Y.stoop]) if (q) { // the yards' paving (src/world/yards.js), by 32 m cell
+  const paveG = new Map(); for (const B of BLD) { const Y = B && B.yard; if (Y) for (const q of [Y.drive, Y.walk, Y.walk2, Y.stoop, ...(Y.long ? Y.long.quads : [])]) if (q) { // the yards' paving (src/world/yards.js), by 32 m cell
     let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity; for (const [x, z] of q) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
     const e = { p: q.flat(), x0, z0, x1, z1 }; for (let i = Math.floor(x0 / 32); i <= Math.floor(x1 / 32); i++) for (let j = Math.floor(z0 / 32); j <= Math.floor(z1 / 32); j++) { const k = i * 100003 + j; let a = paveG.get(k); if (!a) paveG.set(k, a = []); a.push(e); } } }
   const onPaving = (x, z) => { for (const e of paveG.get(Math.floor(x / 32) * 100003 + Math.floor(z / 32)) || []) if (x >= e.x0 && x <= e.x1 && z >= e.z0 && z <= e.z1 && pip(x, z, e.p)) return true; return false; };
@@ -4055,7 +4085,7 @@ async function plantNature() {
       }
     };
     try {
-      NATURE.cover = await buildCoverMap(THREE, { bounds: D.bounds, drawAerial: drawPhoto, roads: ROADS && ROADS.roads ? ROADS.roads.filter(r => r && r[3]) : D.roads, /* (the drawn roads: the cul-de-sac bulbs too, or grass grew on them) */ buildings: D.buildings, houses: D.houses, pools: D.pools || [], areas: D.areas, exclude: [...(window.GTP_NATURE_EXCLUDE || []), ...PLANT_CLEAR], streams: ((await STREAMS_P) || {}).lines });
+      NATURE.cover = await buildCoverMap(THREE, { bounds: D.bounds, drawAerial: drawPhoto, roads: ROADS && ROADS.roads ? ROADS.roads.filter(r => r && r[3]) : D.roads, /* (the drawn roads: the cul-de-sac bulbs too, or grass grew on them) */ buildings: D.buildings, houses: D.houses, pools: D.pools || [], areas: D.areas, noYard: (x, z) => inWorks(x, z) || onWorks(x, z), groves: GROVES.map(g => g[0]), exclude: [...(window.GTP_NATURE_EXCLUDE || []), ...PLANT_CLEAR], streams: ((await STREAMS_P) || {}).lines });
       for (const [d, t] of byDistance()) { if (d > NEAR) break; await plantB(t); await show(); }
       // ice plant on the freeway banks and round the parking lots
       if (NATURE.lib.species.has('iceplant')) { const rr2 = mulberry(808), rg3 = mulberry(8091); let ni = 0; // (rg3: the gazania among it, apart so the ice plant stays where it was)
@@ -4196,7 +4226,7 @@ async function buildEdgeWalls() { // async: the walls and fences of the whole ma
       for (let k = 0; k + 3 < p.length; k += 2) {
         const ax = p[k], az = p[k + 1], bx = p[k + 2], bz = p[k + 3], L = Math.hypot(bx - ax, bz - az); if (L < 0.01) continue; const tx = (bx - ax) / L, tz = (bz - az) / L, nx = -tz * sg, nz = tx * sg;
         while (next <= acc + L) { const s0 = next - acc, x = ax + tx * s0 + nx * off, z = az + tz * s0 + nz * off; next += STEP;
-          let ok = !ROADS.onRoad(x, z, kind === 'wall' ? 0.3 : 0.8) && !inBld(x, z, kind === 'wall' ? 1.2 : 2.5);
+          let ok = !ROADS.onRoad(x, z, kind === 'wall' ? 0.3 : 0.8) && !onDriveway(x, z, 1.7) && !inBld(x, z, kind === 'wall' ? 1.2 : 2.5);
           if (ok && kind === 'wall') ok = housesNear(x, z, 34).some(B => { const F = B.yard.f; return (x - B.cx) * F.ox + (z - B.cz) * F.oz < -3; }); // a back yard
           if (ok && kind === 'ranch') ok = housesNear(x, z, 80).length > 0 && Math.abs(heightAt(x, z) - heightAt(x + tx * STEP, z + tz * STEP)) < 1.4;
           if (ok) run.push([x, z, tx * sg >= 0 ? tx : tx, tz]); else flush(); }
@@ -4230,6 +4260,7 @@ async function buildEdgeWalls() { // async: the walls and fences of the whole ma
     for (let i = 0; i + 3 < p.length; i += 2) { const ax = p[i], az = p[i + 1], L = Math.hypot(p[i + 2] - ax, p[i + 3] - az); if (L < 0.01) continue; const tx = (p[i + 2] - ax) / L, tz = (p[i + 3] - az) / L;
       while (next <= along + L) { const s2 = next - along; posts.push([ax + tx * s2 - tz * fo, az + tz * s2 + tx * fo]); next += 2.8; } along += L; }
     for (let i = 1; i < posts.length; i++) { const [x0, z0] = posts[i - 1], [x1, z1] = posts[i], L = Math.hypot(x1 - x0, z1 - z0) || 1, nx = -(z1 - z0) / L * 0.08, nz = (x1 - x0) / L * 0.08, y = heightAt(x0, z0);
+      if (onDriveway(x0, z0, 0.3) || onDriveway(x1, z1, 0.3) || onDriveway((x0 + x1) / 2, (z0 + z1) / 2, 0.3)) { BROKEN.add(fenceKey(x0, z0)); continue; } // open where a drive crosses the trail
       addPoly([x0 + nx, z0 + nz, x1 + nx, z1 + nz, x1 - nx, z1 - nz, x0 - nx, z0 - nz], y - 0.3, y + 1.2); polys[polys.length - 1].brk = { kind: 'wood', str: 2.5, key: fenceKey(x0, z0), col: (ri * 7) % 10 < 4 ? 0xeceae4 : 0x9c8b74 }; }
   });
   console.info('[edges] block walls', stats.wall, 'ranch fences', stats.ranch, 'estate gates', stats.gate);
@@ -4298,13 +4329,14 @@ function paveCorner(c) {
       groundTri(ch.side, a[0], a[1], b[0], b[1], e[0], e[1], 0.075, col, U(w0, 0), U(w1, 0), U(w1, 0.61), builtAt); groundTri(ch.side, a[0], a[1], e[0], e[1], d[0], d[1], 0.075, col, U(w0, 0), U(w1, 0.61), U(w0, 0.61), builtAt); }
   }
   if (AER.ground) { // the ground inside the corner, from the walk's back edge down to the block's (as apron() does along a street)
-    const r0 = Math.max(0.3, c.R - c.sw + 0.04), rr = [r0, r0 * 0.55, 0.15], W = [1, 1, 1];
-    const pt = (k, r) => { const p = at(k, rr[r]), m = meshAt(p[0], p[1]), b = builtAt(p[0], p[1]); return [p[0], r === 0 ? b + 0.055 : r === 1 ? Math.max(m ?? -1e9, b) : (m ?? b), p[1]]; };
-    for (let k = 0; k < N; k++) for (let r = 0; r < 2; r++) {
+    // in rings a metre or so apart, each corner at the built ground's height (the mesh is held down under the road, so it dips here) with the ground's own slope, so it's one smooth shoulder: two wide rings made a creased, stepped fan
+    const r0 = Math.max(0.3, c.R - c.sw + 0.04), M = Math.max(2, Math.min(7, Math.ceil(r0 / 1.1))), yAt = (x, z) => { const m = meshAt(x, z), b = builtAt(x, z); return m === null || m === undefined ? b : Math.max(b, m); };
+    const memo = new Map(), pt = (k, r) => { const q = k * 16 + r; let v = memo.get(q); if (v) return v; const p = at(k, r0 + (0.15 - r0) * r / M), h = 0.7, y = yAt(p[0], p[1]); v = [p[0], r === 0 ? builtAt(p[0], p[1]) + 0.055 : y, p[1]]; const gx = (yAt(p[0] + h, p[1]) - yAt(p[0] - h, p[1])) / (2 * h), gz = (yAt(p[0], p[1] + h) - yAt(p[0], p[1] - h)) / (2 * h), l = Math.hypot(gx, 1, gz); v.n = [-gx / l, 1 / l, -gz / l]; memo.set(q, v); return v; };
+    for (let k = 0; k < N; k++) for (let r = 0; r < M; r++) {
       const A = pt(k, r), B = pt(k + 1, r), C = pt(k + 1, r + 1), D = pt(k, r + 1), ua = groundUV(A[0], A[2]), ub = groundUV(B[0], B[2]), uc = groundUV(C[0], C[2]), ud = groundUV(D[0], D[2]);
       if (ua[0] !== ub[0] || ua[0] !== uc[0] || ua[0] !== ud[0]) continue;
       let gb = ch.apron.get(ua[0]); if (!gb) ch.apron.set(ua[0], gb = new GB(true));
-      tri(gb, A, B, C, W, W, W, [ua[1], ua[2]], [ub[1], ub[2]], [uc[1], uc[2]], 0, 1, 0); tri(gb, A, C, D, W, W, W, [ua[1], ua[2]], [uc[1], uc[2]], [ud[1], ud[2]], 0, 1, 0);
+      triSoft(gb, A, B, C, [ua[1], ua[2]], [ub[1], ub[2]], [uc[1], uc[2]]); triSoft(gb, A, C, D, [ua[1], ua[2]], [uc[1], uc[2]], [ud[1], ud[2]]);
     }
   }
   const col = hex(0xdcdad3);
@@ -4604,7 +4636,7 @@ async function buildWorld() {
   progress('Posting street signs…'); await tick();
   buildSignAtlas(); await buildEdgeWalls(); buildSigns(); buildMailboxes(); buildKitMeshes();
   try { WORKS = buildWaterworks({ THREE, scene, groundAt: heightAt, addPoly, onRoad: (x, z, m) => !!ROADS && ROADS.onRoad(x, z, m), merge: BGU.mergeGeometries }); } catch (e) { console.warn('waterworks:', e); }
-  try { const q = { x: 0, z: 0 }; ENTRIES = createEntries({ THREE, scene, merge: BGU.mergeGeometries, roads: D.roads, zones: REBUILT, groundAt: heightAt, addPoly, onRoad: (x, z, m) => offLimits(x, z, m), blocked: (x, z, r) => { q.x = x; q.z = z; return ROAD_FIT.inside(x, z) || !!collideCircle(q, r, false); }, plant: (sp, x, z, s) => SETPLANTS.push({ x, z, sp, s, by: 'h', bed: true }) }); console.info('[entries]', ENTRIES.list.length, 'of', ENTRIES.mouths.length, 'street mouths'); } catch (e) { console.warn('entries:', e); }
+  try { const q = { x: 0, z: 0 }; ENTRIES = createEntries({ THREE, scene, merge: BGU.mergeGeometries, roads: D.roads, zones: REBUILT, groundAt: heightAt, addPoly, onRoad: (x, z, m) => offLimits(x, z, m), blocked: (x, z, r) => { q.x = x; q.z = z; return ROAD_FIT.inside(x, z) || onDriveway(x, z, r + 0.2) || !!collideCircle(q, r, false); }, plant: (sp, x, z, s) => SETPLANTS.push({ x, z, sp, s, by: 'h', bed: true }), trailOf: ri => { const ts = ROADS && ROADS.trailSide ? ROADS.trailSide(ri) : 0; return ts ? ts * (D.roads[ri][2] / 2 + ROADS.sw[ri] + 1.4) : 0; } }); console.info('[entries]', ENTRIES.list.length, 'of', ENTRIES.mouths.length, 'street mouths'); } catch (e) { console.warn('entries:', e); }
   // ---- parking lots: stalls painted in every mapped lot (src/world/parking.js)
   progress('Striping parking lots…'); await tick();
   { const _bp = { x: 0, z: 0 }; PARK = createParking({

@@ -115,13 +115,20 @@ function palmPinnaLeaf(r, dead = false, queen = false) { // a date-palm frond se
 }
 function barkCanvas(kind, r) {
   const c = document.createElement('canvas'); c.width = 256; c.height = 512; const g = c.getContext('2d', { willReadFrequently: true });
+  // what crosses an edge comes in again at the other: no seam up the trunk. A patch has one tone: its three channels move together
+  const tone = (f, k, a) => `rgba(${f.map(v => Math.round(Math.min(255, v * k))).join(',')},${a})`, wrap = (x, y, a, b, f) => { for (const X of [x - 256, x, x + 256]) for (const Y of [y - 512, y, y + 512]) if (X + a > 0 && X - a < 256 && Y + b > 0 && Y - b < 512) f(X, Y); };
+  const box = (x, y, w, h, fill) => { g.fillStyle = fill; wrap(x, y, w, h, (X, Y) => g.fillRect(X, Y, w, h)); }, ell = (x, y, a, b, fill) => { g.fillStyle = fill; wrap(x, y, a, b, (X, Y) => { g.beginPath(); g.ellipse(X, Y, a, b, 0, 0, Math.PI * 2); g.fill(); }); };
+  const poly = (x, y, P, fill) => { g.fillStyle = fill; wrap(x, y, 60, 60, (X, Y) => { g.beginPath(); for (let i = 0; i < P.length; i += 2) g.lineTo(X + P[i], Y + P[i + 1]); g.closePath(); g.fill(); }); };
   if (kind === 'fan') { // grey with leaf-scar rings
     g.fillStyle = '#7d756a'; g.fillRect(0, 0, 256, 512);
-    for (let y = 0; y < 512; y += 6 + r() * 6) { g.fillStyle = `rgba(${40 + r() * 30},${36 + r() * 25},${30 + r() * 20},${0.25 + r() * 0.35})`; g.fillRect(0, y, 256, 2 + r() * 3); }
+    for (let y = 0; y < 512; y += 6 + r() * 6) { g.fillStyle = tone([55, 48, 40], 0.7 + r() * 0.6, 0.25 + r() * 0.35); g.fillRect(0, y, 256, 2 + r() * 3); }
     for (let i = 0; i < 2500; i++) { g.fillStyle = `rgba(${r() < 0.5 ? '255,255,255' : '0,0,0'},${r() * 0.07})`; g.fillRect(r() * 256, r() * 512, 2 + r() * 6, 1 + r() * 2); }
-  } else if (kind === 'date') { // diamond leaf bases
-    g.fillStyle = '#6b4f34'; g.fillRect(0, 0, 256, 512);
-    for (let y = -32; y < 544; y += 32) for (let x = -32; x < 288; x += 32) { const ox = (Math.floor(y / 32) % 2) * 16; g.fillStyle = `rgb(${120 + r() * 40},${86 + r() * 30},${52 + r() * 20})`; g.beginPath(); g.moveTo(x + ox, y); g.lineTo(x + ox + 15, y + 16); g.lineTo(x + ox, y + 32); g.lineTo(x + ox - 15, y + 16); g.closePath(); g.fill(); g.strokeStyle = 'rgba(40,28,18,0.8)'; g.lineWidth = 2; g.stroke(); }
+  } else if (kind === 'date') { // the stubs of cut fronds in a diamond net: each a weathered grey-brown face, lit along its upper edges, dark and stringy under them
+    g.fillStyle = '#3d3024'; g.fillRect(0, 0, 256, 512);
+    for (let j = 0; j < 32; j++) for (let i = 0; i < 8; i++) { const x = i * 32 + (j % 2) * 16, y = j * 16 + 8, k = 0.8 + r() * 0.34, f = r() < 0.7 ? [132, 112, 88] : [146, 116, 82], d = (s, u = 0) => [0, -17 * s + u, 15 * s, u, 0, 15 * s + u, -15 * s, u];
+      poly(x, y, d(1), tone([92, 74, 54], k, 1)); poly(x, y, d(0.8, -2.4), tone(f, k, 1)); poly(x, y, [0, -15, 12, -2.4, 8, -2.4, 0, -11, -8, -2.4, -12, -2.4], tone([196, 176, 146], k, 0.5)); poly(x, y, [-12, 1, 12, 1, 0, 13], 'rgba(42,30,20,0.34)');
+      for (let q = 0; q < 7; q++) { const u = (r() - 0.5) * 16, l = 9 - Math.abs(u) * 0.8; box(x + u, y + 2, 1, Math.max(2, l + r() * 5), r() < 0.5 ? 'rgba(178,150,112,0.4)' : 'rgba(30,22,15,0.5)'); } }
+    for (let i = 0; i < 700; i++) box(r() * 256, r() * 512, 1 + r() * 2, 1 + r() * 4, r() < 0.5 ? `rgba(30,22,15,${r() * 0.2})` : `rgba(226,210,182,${r() * 0.14})`);
   } else if (kind === 'pine') { // Jeffrey pine: cinnamon-orange plates split by dark fissures
     g.fillStyle = '#2e2018'; g.fillRect(0, 0, 256, 512);
     for (let y = -20; y < 512; y += 14 + r() * 22) for (let x = -10; x < 256; x += 18 + r() * 26) {
@@ -135,14 +142,23 @@ function barkCanvas(kind, r) {
     for (let i = 0; i < 40; i++) { g.fillStyle = `rgba(${120 + r() * 30},${112 + r() * 26},${100 + r() * 20},${0.5 + r() * 0.4})`; g.beginPath(); g.ellipse(r() * 256, r() * 512, 3 + r() * 8, 8 + r() * 26, 0, 0, Math.PI * 2); g.fill(); }
   } else if (kind === 'grey') { // the grey-brown bark of olives, oaks and pepper trees: furrows, lighter ridges, a little lichen
     g.fillStyle = '#7a6d5e'; g.fillRect(0, 0, 256, 512);
-    for (let i = 0; i < 520; i++) { const w = 2 + r() * 5, h = 18 + r() * 70; g.fillStyle = `rgba(${28 + r() * 30},${22 + r() * 24},${16 + r() * 18},${0.28 + r() * 0.35})`; g.fillRect(r() * 256, r() * 512, w, h); }
-    for (let i = 0; i < 380; i++) { g.fillStyle = `rgba(${165 + r() * 40},${156 + r() * 36},${140 + r() * 30},${0.12 + r() * 0.2})`; g.fillRect(r() * 256, r() * 512, 3 + r() * 9, 6 + r() * 24); }
+    for (let i = 0; i < 520; i++) { const w = 2 + r() * 5, h = 18 + r() * 70; box(r() * 256, r() * 512, w, h, tone([43, 34, 25], 0.65 + r() * 0.7, 0.28 + r() * 0.35)); }
+    for (let i = 0; i < 380; i++) box(r() * 256, r() * 512, 3 + r() * 9, 6 + r() * 24, tone([185, 174, 155], 0.9 + r() * 0.2, 0.12 + r() * 0.2));
     for (let i = 0; i < 60; i++) { g.fillStyle = `rgba(${150 + r() * 30},${160 + r() * 30},${120 + r() * 20},${0.12 + r() * 0.15})`; g.beginPath(); g.arc(r() * 256, r() * 512, 2 + r() * 7, 0, Math.PI * 2); g.fill(); }
-  } else { // smooth pale gum with peeling patches, or plain brown bark
-    const gum = kind === 'gum'; g.fillStyle = gum ? '#cfc7b8' : '#5d4c3d'; g.fillRect(0, 0, 256, 512);
-    for (let i = 0; i < (gum ? 140 : 900); i++) { const w = gum ? 20 + r() * 60 : 3 + r() * 6, h = gum ? 40 + r() * 140 : 20 + r() * 60;
-      g.fillStyle = gum ? `rgba(${120 + r() * 80},${105 + r() * 70},${85 + r() * 50},${0.35 + r() * 0.4})` : `rgba(${20 + r() * 40},${15 + r() * 30},${10 + r() * 20},${0.3 + r() * 0.4})`;
-      g.beginPath(); g.ellipse(r() * 256, r() * 512, w / 2, h / 2, 0, 0, Math.PI * 2); g.fill(); }
+  } else if (kind === 'gum') { // blue gum: smooth cream and blue-grey, streaked down its length, the old bark hanging on in long brown ribbons
+    g.fillStyle = '#c9bfab'; g.fillRect(0, 0, 256, 512);
+    for (let i = 0; i < 46; i++) ell(r() * 256, r() * 512, 10 + r() * 26, 70 + r() * 150, tone([[216, 207, 190], [164, 168, 163], [186, 163, 132], [198, 176, 150], [150, 146, 134]][i % 5], 0.9 + r() * 0.16, 0.16 + r() * 0.24));
+    for (let i = 0; i < 700; i++) box(r() * 256, r() * 512, 1 + r() * 1.6, 12 + r() * 70, r() < 0.55 ? `rgba(70,58,44,${0.04 + r() * 0.12})` : `rgba(240,232,214,${0.05 + r() * 0.12})`);
+    for (let i = 0; i < 15; i++) { const x = r() * 256, y = r() * 512, w = 3 + r() * 9, h = 90 + r() * 260, k = 0.8 + r() * 0.4; let u = 0; for (let v = 0; v < h; v += 5) { u += (r() - 0.5) * 1.6; const q = w * Math.sin(Math.PI * Math.min(1, (v + 6) / h)) + 0.6; box(x + u - 1.6, y + v, q + 3, 5.6, 'rgba(48,36,24,0.34)'); box(x + u, y + v, q, 5.6, tone([132, 98, 66], k * (0.9 + r() * 0.2), 0.92)); box(x + u, y + v, 1, 5.6, 'rgba(214,180,138,0.35)'); } }
+    for (let i = 0; i < 12; i++) { const x = r() * 256, y = r() * 512, a = 3 + r() * 6; ell(x, y, a, a * 0.55, 'rgba(66,52,38,0.7)'); ell(x, y - a * 0.5, a * 1.5, a * 0.35, 'rgba(110,96,76,0.5)'); } // where a branch was shed
+  } else if (kind === 'syc') { // western sycamore: jigsaw plates of tan and grey flaking off a chalk-white skin
+    g.fillStyle = '#d9d3c5'; g.fillRect(0, 0, 256, 512);
+    for (let i = 0; i < 190; i++) { const x = r() * 256, y = r() * 512, R = 7 + r() * r() * 34, f = [[202, 190, 168], [170, 154, 128], [146, 136, 116], [228, 224, 213], [186, 178, 160]][Math.floor(r() * 5)], a = 0.75 + r() * 0.25, P = []; for (let k = 0; k < 9; k++) { const t = k / 9 * Math.PI * 2, q = R * (0.6 + r() * 0.55); P.push(Math.cos(t) * q * 0.72, Math.sin(t) * q * 1.3); }
+      poly(x + 1.4, y + 1.8, P, 'rgba(64,54,40,0.34)'); poly(x, y, P, tone(f, 0.94 + r() * 0.1, a)); }
+    for (let i = 0; i < 500; i++) box(r() * 256, r() * 512, 1 + r() * 3, 1 + r() * 5, r() < 0.5 ? `rgba(60,50,38,${r() * 0.18})` : `rgba(255,252,242,${r() * 0.16})`);
+  } else { // plain brown bark
+    g.fillStyle = '#5d4c3d'; g.fillRect(0, 0, 256, 512);
+    for (let i = 0; i < 900; i++) ell(r() * 256, r() * 512, (3 + r() * 6) / 2, (20 + r() * 60) / 2, tone([40, 30, 20], 0.6 + r() * 0.8, 0.3 + r() * 0.4));
   }
   return c;
 }
@@ -654,7 +670,7 @@ const CROWNS = {
         { segs: 1, sides: 3, wig: 0.3, grav: 0.1, taper: 0.5, minLen: 0.12, spray: true, spray0: 0.1 }],
       env: { c: [0, h * 0.38, 0], rx: w * (0.92 + r() * 0.16), ru: h * 0.62, rl: h * 0.5, lump: 0.28 },
       spray: { len: 0.38, ang: 0.85, droop: 0.0, face: 0.65, cover: 1.8, gapMin: 0.05 }, bend: 0.55 }; } },
-  sycamore: { n: 2, sheet: 'leafset025', bark: 'gum', trans: 0.3, sway: 0.014, // western sycamore: a leaning, forking pale trunk, crooked limbs, big lobed leaves going over in winter
+  sycamore: { n: 2, sheet: 'leafset025', bark: 'syc', trans: 0.3, sway: 0.014, // western sycamore: a leaning, forking pale trunk, crooked limbs, big lobed leaves going over in winter
     atlas: { len: 0.9, leaf: 0.17, n: 5, ang: 0.7, sides: 2, stemLen: 0.75, tone: { b: 1.02, s: 0.6, h: -12 }, dry: 0.25 },
     make: (r, i) => ({ stems: { n: 1, lean: [0.22, 0.36][i] },
       lv: [{ len: [3.2, 2.4][i], r0: 0.42, segs: 4, sides: 9, wig: 0.3, taper: 0.7, kids: 3, s0: 0.55, s1: 1, spread: 0.7, outK: 0.4, upK: 0.15, rr: 0.7, flare: 1.35 },
@@ -669,7 +685,7 @@ const atlasSeed = name => 1000 + name.length * 31 + name.charCodeAt(0), treeSeed
 // one grown tree on its own, for tools/tree-lab.html: { geo, mats, atlas (the sprigs' canvas), stats }
 export async function growOne(THREE, name, i = 0, { base = 'assets/pbr/atlas/', detail = 1 } = {}) {
   const c = CROWNS[name], sheet = await sheetImage(base, c.sheet), at = await sprayAtlas(sheet, leafBlobs(sheet), rng(atlasSeed(name)), c.atlas);
-  const leaf = texFrom(THREE, at.cv), bark = texFrom(THREE, barkCanvas(c.bark, rng({ gum: 18, grey: 23 }[c.bark] || 19)), true, true); leaf.userData.bakeCut = 0.2;
+  const leaf = texFrom(THREE, at.cv), bark = texFrom(THREE, barkCanvas(c.bark, rng({ gum: 18, grey: 23, syc: 29 }[c.bark] || 19)), true, true); leaf.userData.bakeCut = 0.2;
   const r = rng(treeSeed(name, i)), B = new Builder(); B.sprayCells = at.cells; const stats = crown(B, r, c.make(r, i), detail);
   const mats = [new THREE.MeshStandardMaterial({ map: bark, roughness: 0.95, vertexColors: true }), new THREE.MeshStandardMaterial({ map: leaf, alphaTest: 0.5, alphaToCoverage: true, roughness: 0.75, side: THREE.DoubleSide, vertexColors: true })];
   return { geo: B.geometry(THREE), mats, atlas: at.cv, stats };

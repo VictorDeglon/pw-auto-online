@@ -26,6 +26,7 @@ import { BG } from '../budget.js';
 // game for seconds right after it started)
 const idle = () => new Promise(r => setTimeout(r, 0));
 function slicer(ms) { let t = performance.now(); return async () => { if (performance.now() - t > (ms ?? BG.slice)) { await idle(); t = performance.now(); } }; } // BG.slice: what the frames leave (src/budget.js)
+const inPoly = (x, z, p) => { let c = false; for (let i = 0, n = p.length / 2, j = n - 1; i < n; j = i++) { const zi = p[i * 2 + 1], zj = p[j * 2 + 1]; if (zi > z !== zj > z && x < (p[j * 2] - p[i * 2]) * (z - zi) / (zj - zi) + p[i * 2]) c = !c; } return c; };
 export async function buildCoverMap(THREE, opts) {
   const slice = slicer();
   const pad = 300, x0 = opts.bounds[0] - pad, z0 = opts.bounds[1] - pad, x1 = opts.bounds[2] + pad, z1 = opts.bounds[3] + pad;
@@ -56,7 +57,7 @@ export async function buildCoverMap(THREE, opts) {
   const hsh = v => { const t = Math.sin(v * 12.9898) * 43758.5453; return t - Math.floor(t); };
   const ly = mk(); ly.fillStyle = '#000'; ly.fillRect(x0, z0, x1 - x0, z1 - z0); ly.lineJoin = 'round'; ly.lineWidth = 22;
   for (const b of opts.buildings) if (b[1] === 0 && b[0] < 8.5) {
-    const p = b[2]; let cx = 0, cz = 0; for (let i = 0; i < p.length; i += 2) { cx += p[i]; cz += p[i + 1]; } cx /= p.length / 2; cz /= p.length / 2;
+    const p = b[2]; let cx = 0, cz = 0; for (let i = 0; i < p.length; i += 2) { cx += p[i]; cz += p[i + 1]; } cx /= p.length / 2; cz /= p.length / 2; if (opts.noYard && opts.noYard(cx, cz)) continue;
     ly.fillStyle = ly.strokeStyle = hsh(Math.round(cx) * 0.137 + Math.round(cz) * 0.311) < 0.6 ? 'rgb(255,0,0)' : 'rgb(110,0,0)'; // ~6 in 10 yards are lawn
     ly.beginPath(); ly.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) ly.lineTo(p[i], p[i + 1]); ly.closePath(); ly.stroke(); ly.fill();
   }
@@ -108,6 +109,14 @@ export async function buildCoverMap(THREE, opts) {
     const m = M[k] / 255;
     out[k] = Math.round(Math.min(1, grass) * m * 255); out[k + 1] = Math.round(Math.min(1, brush) * m * 255);
     out[k + 2] = Math.round(dry * m * 255); out[k + 3] = Math.round(Math.min(1, tall) * m * 255); // (dry masked too: none on roads, roofs or lots)
+  }
+  // an orchard's floor: leaf litter and raked soil, no wild growth (land's alpha 64 marks it for the ground shader; a lawn is 255)
+  for (const p of opts.groves || []) {
+    let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (let i = 0; i < p.length; i += 2) { a = Math.min(a, p[i]); c = Math.max(c, p[i]); b = Math.min(b, p[i + 1]); d = Math.max(d, p[i + 1]); }
+    for (let j = Math.max(0, Math.floor((b - z0) / mpp)); j < H && z0 + j * mpp < d; j++) for (let i = Math.max(0, Math.floor((a - x0) / mpp)); i < W && x0 + i * mpp < c; i++) {
+      if (!inPoly(x0 + (i + 0.5) * mpp, z0 + (j + 0.5) * mpp, p)) continue; const k = (j * W + i) * 4;
+      land[k] = land[k + 1] = 0; land[k + 3] = 64; out[k] = out[k + 1] = out[k + 3] = 0; out[k + 2] = Math.min(out[k + 2], 15);
+    }
   }
   const tex = new THREE.DataTexture(out, W, H, THREE.RGBAFormat, THREE.UnsignedByteType);
   tex.magFilter = THREE.LinearFilter; tex.minFilter = THREE.LinearFilter; tex.flipY = false; tex.needsUpdate = true;

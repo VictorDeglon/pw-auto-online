@@ -347,6 +347,8 @@ export function groundPatch(ground, opts = {}) {
           float lawnLot = step(0.5, land.a);
           float astray = w.z * (1.0 - min(1.0, land.r + land.g + smoothstep(0.05, 0.25, land.b))); w.z -= astray; w.w += astray * 0.75; w.y += astray * 0.25; // bright green away from any yard or park is a treetop in the sun, not a lawn
           lawnZ = max(land.g, land.r * lawnLot); xeri = land.r * (1.0 - lawnLot) * (1.0 - land.g);
+          float orch = smoothstep(0.1, 0.2, land.a) * (1.0 - smoothstep(0.3, 0.45, land.a)) * (1.0 - smoothstep(0.3, 0.7, (land.r + land.g) / max(land.a, 0.01))); // (a lawn's own edge passes through the same values, but with land.r beside it) an orchard's floor: deep leaf litter, raked soil showing through
+          w = mix(w, vec4(0.62, 0.0, 0.0, 0.38) + vec4(-0.5, 0.0, 0.0, 0.5) * smoothstep(0.38, 0.6, gFbm2(vWp.xz * 0.24 + 17.0)), orch * (1.0 - wRock));
           float wear = smoothstep(0.6, 0.78, gFbm2(vWp.xz * 0.21 + 3.7)) * (1.0 - land.g * 0.6); // worn and dried-out patches in the lawns
           xeri = max(xeri, lawnZ * wear * 0.7); lawnZ *= 1.0 - wear * 0.7;
           mulch = smoothstep(0.42, 0.62, gFbm2(vWp.xz * 0.28 + lawnLot * 31.0));

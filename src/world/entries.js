@@ -3,6 +3,7 @@
 //   const E = createEntries({ THREE, scene, merge, roads, zones, groundAt, onRoad, blocked, addPoly, plant })
 //   roads: poway-data's [name, type, width, flat points]; zones: [[x0, z0, x1, z1], ...] done so far
 //   onRoad(x, z, margin), blocked(x, z, r) -> true where something stands; plant(species, x, z, size)
+//   trailOf(road index) -> how far the trail runs from the road's middle, its sign the side; 0: none
 //   E.update(x, z, night)  E.list -> [{ x, z, nx, nz, name, kind }]
 const NAMES = ['Hollow Oak', 'Quail Lantern', 'Stonepepper Ranch', 'Granite Wren', 'Vista del Tomillo', 'Lemonleaf Terrace', 'Old Flume Estates', 'Coyote Brush Glen', 'Sombra Alta', 'Tin Bucket Farms', 'Manzanita Bench', 'Towhee Hollow'];
 const SUBS = ['ESTATES', 'EST. 1974', '', 'A COUNTRY COMMUNITY', 'EST. 1986', '', '', 'PRIVATE DRIVES BEYOND', '', 'EST. 1961', '', 'EQUESTRIAN TRAILS'];
@@ -21,7 +22,7 @@ export function mouthsOf(roads, zones) {
   return out;
 }
 
-export function createEntries({ THREE, scene, merge, roads, zones, groundAt, onRoad, blocked, addPoly, plant }) {
+export function createEntries({ THREE, scene, merge, roads, zones, groundAt, onRoad, blocked, addPoly, plant, trailOf }) {
   const list = [], P = { stucco: [], stone: [], rock: [], wood: [], sign: [], fruit: [], shade: [] };
   const cv = document.createElement('canvas'); cv.width = 1024; cv.height = SHEET; const G = cv.getContext('2d'); let row = 0;
   const tex = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; };
@@ -72,6 +73,27 @@ export function createEntries({ THREE, scene, merge, roads, zones, groundAt, onR
     for (const [cx, cy, cz] of [[-0.78, 0.88, 0.08], [-0.1, 0.88, 0.12], [0.5, 0.88, 0.02], [-0.5, 0.3, 0]]) { for (const s of [-1, 1]) { box('wood', M, 0.54, 0.2, 0.02, cx, cy + 0.1, cz + s * 0.19); box('wood', M, 0.02, 0.2, 0.38, cx + s * 0.27, cy + 0.1, cz); } for (let k = 0; k < 20; k++) P.fruit.push(flat(new THREE.SphereGeometry(0.047, 7, 5).scale(1, 1.32, 1).rotateZ(r() * 3).rotateY(r() * 3).translate(cx - 0.21 + (k % 5) * 0.105, cy + 0.13 + r() * 0.05 + (k > 14 ? 0.05 : 0), cz - 0.13 + (Math.floor(k / 5) % 4) * 0.088).applyMatrix4(M))); }
     box('wood', M, 0.2, 0.16, 0.14, 0.98, 0.96, 0.1); box('wood', M, 1.9, 0.5, 0.03, 0, 2.38, 0.52); const w = words('AVOCADOS', '6 FOR $5 · HONOR BOX', HAND, '#f6efd9', 'rgba(20,34,12,0.8)'); letters(M, 1.86, 0.46, 0, 2.38, 0.54, g => { g.fillStyle = '#3f6130'; g.fillRect(8, 6, 1008, 116); w(g); }); addPoly(quad(x, z, nx, nz, 2.5, 1.2), lo - 0.4, hi + 2.2); list.push({ x, z, nx, nz, name: 'Avocados', kind: 'stall' }); };
   { let best = null; for (const [, t, w, p] of roads) { if (t !== 2 && t !== 3) continue; for (let k = 0; k + 3 < p.length; k += 2) { const L = Math.hypot(p[k + 2] - p[k], p[k + 3] - p[k + 1]) || 1, tx = (p[k + 2] - p[k]) / L, tz = (p[k + 3] - p[k + 1]) / L; for (let s = 0; s < L; s += 6) { const cx = p[k] + tx * s, cz = p[k + 1] + tz * s; if (!zones.some(b => cx > b[0] + 60 && cx < b[2] - 60 && cz > b[1] + 60 && cz < b[3] - 60) || mouths.some(m => Math.hypot(m.x - cx, m.z - cz) < 40)) continue; for (const sg of [-1, 1]) for (const o of [5.5, 7.5]) { const nx = tz * sg, nz = -tx * sg, x = cx - nx * (w / 2 + o), z = cz - nz * (w / 2 + o); if (!clear(x, z, nx, nz, 3.4, 1.4, 0.7)) continue; const [lo, hi] = level(x, z, nx, nz, 6), v = Math.abs(groundAt(cx, cz) - lo) + (hi - lo) * 3 + o * 0.1; if (!best || v < best.v) best = { v, x, z, nx, nz }; } } } } if (best && best.v < 4) stall(best.x, best.z, best.nx, best.nz); } // (the flattest clear verge on the main road)
+
+  // ---- trail markers: a squared post with a rider, a walker and a bicycle cut in it, where each trail meets a street
+  const markers = []; if (trailOf) {
+    const r0 = row++, face = r0 * ROW < SHEET; if (face) { G.save(); G.beginPath(); G.rect(0, r0 * ROW, 1024, ROW); G.clip(); G.translate(0, r0 * ROW); G.strokeStyle = G.fillStyle = '#f2e6c4'; G.lineWidth = 7; G.lineCap = G.lineJoin = 'round';
+      const line = (...p) => { G.beginPath(); G.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) G.lineTo(p[i], p[i + 1]); G.stroke(); }, dot = (x, y, a, b = a) => { G.beginPath(); G.ellipse(x, y, a, b, 0, 0, 7); G.fill(); }, ring = (x, y, a) => { G.beginPath(); G.arc(x, y, a, 0, 7); G.stroke(); };
+      const icon = (u, f) => { G.save(); G.translate(u, ROW / 2); G.rotate(Math.PI / 2); f(); G.restore(); }; // the post stands up: its face is drawn lying down
+      icon(900, () => { line(0, 34, 0, -34); line(-22, -10, 0, -34, 22, -10); });
+      icon(790, () => { dot(-2, 4, 24, 11); line(18, 0, 30, -22, 40, -14); line(-20, 8, -24, 36); line(-10, 10, -8, 36); line(12, 10, 10, 36); line(20, 6, 28, 34); line(-25, 0, -36, 18); line(0, -4, -2, -26); dot(-1, -36, 7); line(0, -20, 14, -12); });
+      icon(670, () => { dot(2, -34, 8); line(0, -22, -4, 4); line(-4, 4, -16, 36); line(-4, 4, 12, 16, 14, 36); line(0, -18, 18, -2); line(22, -14, 26, 36); });
+      icon(550, () => { ring(-20, 14, 17); ring(22, 14, 17); line(-20, 14, -8, -12, 14, -12, 0, 14, -20, 14); line(0, 14, -10, -18); line(22, 14, 12, -20, 22, -22); line(-16, -19, -4, -19); });
+      G.restore(); }
+    roads.forEach(([, , , p], ri) => { const off = trailOf(ri); if (!off || p.length < 4) return; const n = p.length / 2, sg = Math.sign(off);
+      for (const e of [0, 1]) { let i = e ? n - 1 : 0, L = 0, x, z, tx, tz; const s = e ? -1 : 1; // eight metres in from the end, on the fence's line
+        while (i + s >= 0 && i + s < n) { const ax = p[i * 2], az = p[i * 2 + 1], bx = p[(i + s) * 2], bz = p[(i + s) * 2 + 1], l = Math.hypot(bx - ax, bz - az) || 1e-6; tx = (bx - ax) / l; tz = (bz - az) / l; if (L + l >= 8) { x = ax + tx * (8 - L); z = az + tz * (8 - L); break; } L += l; i += s; }
+        if (x === undefined || !zones.some(b => x > b[0] && x < b[2] && z > b[1] && z < b[3])) continue;
+        const rx = -tz * s, rz = tx * s, px = x + rx * (off + sg * 1.95), pz = z + rz * (off + sg * 1.95); if (onRoad(px, pz, 0.3) || blocked(px, pz, 0.35) || markers.some(m => Math.hypot(m.x - px, m.z - pz) < 14)) continue;
+        const M = at(px, pz, -tx, -tz, groundAt(px, pz)); box('wood', M, 0.17, 1.72, 0.15, 0, 0.46, 0, 0.9); box('wood', M, 0.2, 0.05, 0.18, 0, 1.34, 0, 0.5);
+        if (face) for (const q of [0, 1]) { const g = new THREE.PlaneGeometry(1.2, 0.15), uv = g.attributes.uv; for (let k = 0; k < uv.count; k++) uv.setY(k, 1 - (r0 + 1 - uv.getY(k)) * ROW / SHEET); g.rotateZ(Math.PI / 2); g.translate(0, 0.66, 0.0765); if (q) g.rotateY(Math.PI); P.sign.push(flat(g.applyMatrix4(M))); }
+        addPoly(quad(px, pz, -tx, -tz, 0.17, 0.15), groundAt(px, pz) - 0.3, groundAt(px, pz) + 1.36); markers.push({ x: px, z: pz }); list.push({ x: px, z: pz, nx: -tx, nz: -tz, name: 'trail', kind: 5 }); }
+    });
+  }
 
   const meshes = []; sheet.needsUpdate = true; for (const k in P) { if (!P[k].length) continue; const g = merge(P[k]); g.computeBoundingSphere(); const m = new THREE.Mesh(g, MAT[k]); m.name = 'entries-' + k; m.castShadow = k !== 'sign'; m.receiveShadow = true; m.matrixAutoUpdate = false; scene.add(m); meshes.push(m); }
   return { list, meshes, mouths, update(x, z, night = 0) { let on = false; for (const e of list) if (Math.abs(e.x - x) < 420 && Math.abs(e.z - z) < 420) { on = true; break; } for (const m of meshes) m.visible = on; MAT.sign.emissiveIntensity = night * 0.32; } };

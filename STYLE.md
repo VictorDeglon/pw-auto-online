@@ -56,12 +56,18 @@ Real Poway, at real scale, in sun-baked colour. Nothing toy-like, nothing plasti
   blue-grey (`src/nature/ground.js` warms it). Jacarandas are in leaf, not purple, except in late spring.
 - **Groves:** the old avocado and citrus blocks between the houses stand in rows, traced from the aerial photo
   (`src/world/groves.js`): dark, low, leaves hanging to the ground; an unwatered one has gaps and grey, half-bare trees.
-  No wild scrub grows inside a block.
+  No wild scrub grows inside a block: its floor is deep leaf litter with raked soil showing through.
 - **Road banks:** where a main road was cut in or built up, the slope is planted (`src/nature/banks.js`): ice plant and
   gazania in long drifts by the houses, sagebrush, buckwheat and a yucca on the sunny faces, taller green shrubs on the
   shaded ones. A planting runs on for thirty metres or so before it changes. Flat verges are left to weeds.
 - **Woods:** where the photo shows closed canopy the trees stand crown to crown (`tools/nature/canopy.py` finds the ones the
   tree survey missed), in stands of mostly one kind: gums along the old roads, live oaks in the draws and on the hills.
+- **Long drives:** a house that stands far back has a drive all the way to its street or lane (`src/world/longdrives.js`):
+  one car wide, round houses, pools and steep ground, square onto the road, its mailbox at the end. Never a slab that stops
+  in the brush. Fences, trails and street walls open where a drive goes through.
+- **Trail markers:** a squared timber post where each trail meets a street, a rider, a walker and a bicycle cut in it.
+- **Bark:** each patch has one tone (its red, green and blue move together). Blue gum is cream and blue-grey with long
+  brown ribbons hanging on; sycamore is tan and grey plates on chalk white. No seam goes round a trunk.
 - **Chain link** is thin wire you see through: blended, never cut out, and it casts no shadow of its own.
 - **Trees, leaf by leaf:** the broadleaf trees (olive, coast live oak, scrub oak, lemon and orange, young street trees,
   jacaranda, California pepper, blue gum, western sycamore) are grown limb by limb (`crown` in

@@ -90,7 +90,7 @@ export function trimFences(Y, hit) {
   Y.fences = out;
 }
 // is (x, z) inside the quad q ([[x, z] x4], either winding) or within m of it
-function nearQuad(q, x, z, m) {
+export function nearQuad(q, x, z, m) {
   let inside = false, best = Infinity;
   for (let i = 0, j = q.length - 1; i < q.length; j = i++) {
     const [ax, az] = q[j], [bx, bz] = q[i];
