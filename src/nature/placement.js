@@ -85,7 +85,10 @@ export function plantOne(D, i, r, ctx, veg, rnd) {
   const resolve = n => resolveSpecies(veg.lib, n);
   const urban = ctx.built(x, z) >= 3, area = ctx.areaKind(x, z), bk = ctx.biome ? ctx.biome(x, z) : '', BP = BIOME_PLANTS[bk];
   let sp, bt = null; // bt: the biome's tint
-  if (area === 6) sp = pickW(rnd, [['eucalyptus', 6], ['oak', 3], ['scruboak', 1]]);              // groves (kind 2 is parking: nothing grows there)
+  if (kind === 4) { // the woods, read off the photo (data/canopy.json): stands of one kind, gums along the old roads, oaks in the draws and on the hills
+    const s = Math.sin(Math.floor(x / 58) * 127.1 + Math.floor(z / 58) * 311.7) * 43758.5453, st = s - Math.floor(s), low = ctx.valley(x, z) < -3; if (BP && !urban) bt = BP.tint;
+    sp = pickW(rnd, bk === 'chamise' || bk === 'sage' ? [['scruboak', 5], ['oak', 3], ['chapbig', 4]] : low ? [['oak', 7], ['sycamore', 2], ['eucalyptus', 1]] : st < 0.45 ? [['eucalyptus', 8], ['oak', 1], ['pepper', 1]] : st < 0.8 ? [['oak', 7], ['pepper', 2], ['olive', 1]] : [['pepper', 4], ['eucalyptus', 3], ['oak', 3]]);
+  } else if (area === 6) sp = pickW(rnd, [['eucalyptus', 6], ['oak', 3], ['scruboak', 1]]);              // groves (kind 2 is parking: nothing grows there)
   else if (urban || area === 1 || area === 3) {                                                     // planted
     if (kind === 3) sp = pickW(rnd, [['chap', 5], ['olive', 2], ['slender', 1], ['agave', 1]]);
     else if (kind === 0) sp = pickW(rnd, [['olive', 18], ['jacaranda', 14], ['slender', 8], ['palm_fan', 18], ['pepper', 12], ['oak', 10], ['scruboak', 6], ['eucalyptus', 6], ['palm_date', 6], ['palm_queen', 7], ['citrus', 6]]);

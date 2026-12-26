@@ -20,7 +20,7 @@
 import { surfboardGeometry, boardMaterial, surfShack, BOARD_COLORS } from './surf.js';
 import { createWrack } from './wrack.js';
 const NOISE = /* glsl */`
-float wH21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float wH21(vec2 p) { uvec2 q = uvec2(ivec2(floor(p * 64.0 + 0.5))); uint n = q.x * 1597334677u ^ q.y * 3812015801u; n ^= n >> 15; n *= 2246822519u; n ^= n >> 13; n *= 3266489917u; n ^= n >> 16; return float(n >> 8) * (1.0 / 16777216.0); }
 vec2 wH22(vec2 p) { return fract(sin(vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)))) * 43758.5453); }
 float wVn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(wH21(i), wH21(i + vec2(1.0, 0.0)), f.x), mix(wH21(i + vec2(0.0, 1.0)), wH21(i + vec2(1.0, 1.0)), f.x), f.y); }
@@ -70,7 +70,7 @@ function poolMaterials(THREE, WU, normals) {
         totalEmissiveRadiance += diffuseColor.rgb * caus * uSunCol * 0.42 * uDay * (0.4 + 0.6 * isFloor);
         totalEmissiveRadiance += vec3(0.02, 0.2, 0.3) * uNight * lightOn * step(0.12, d) * (0.45 + 0.55 * smoothstep(1.6, 0.4, d));`);
   };
-  shell.customProgramCacheKey = () => 'poolshell1';
+  shell.customProgramCacheKey = () => 'poolshell2';
   // the water: no colour of its own, a Fresnel mirror over the shell (premultiplied: the reflection adds, the shell shows
   // through by 1 - F)
   const water = new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0x0a2a30, emissiveIntensity: 0.25, roughness: 0.03, metalness: 0,

@@ -35,7 +35,7 @@ export async function loadSurfaces(THREE, loadTex, base = 'assets/pbr/') {
 
 const NOISE = /* glsl */`
 float sH11(float n) { return fract(sin(n * 91.3458) * 47453.5453); }
-float sH21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float sH21(vec2 p) { uvec2 q = uvec2(ivec2(floor(p * 64.0 + 0.5))); uint n = q.x * 1597334677u ^ q.y * 3812015801u; n ^= n >> 15; n *= 2246822519u; n ^= n >> 13; n *= 3266489917u; n ^= n >> 16; return float(n >> 8) * (1.0 / 16777216.0); }
 float sVn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(sH21(i), sH21(i + vec2(1.0, 0.0)), f.x), mix(sH21(i + vec2(0.0, 1.0)), sH21(i + vec2(1.0, 1.0)), f.x), f.y); }
 float sFbm(vec2 p) { float s = 0.0, a = 0.5; for (int i = 0; i < 4; i++) { s += a * sVn(p); p = p * 2.03 + 17.1; a *= 0.5; } return s; }
@@ -284,7 +284,7 @@ function pathMaterial(THREE, T, pathN) {
         diffuseColor.rgb *= c;
         diffuseColor.a = clamp((e - 0.1) / max(fwidth(e), 1e-3) + 0.5, 0.0, 1.0); if (diffuseColor.a < 0.02) discard;`);
   };
-  m.customProgramCacheKey = () => 'path1';
+  m.customProgramCacheKey = () => 'path2';
   return m;
 }
 // the wall-array variant (src/world/wallarr.js): the layer comes per vertex (aWL), with its own repeat, paint and detail
@@ -354,7 +354,7 @@ function facadeMaterial(THREE, set, U, o) {
           totalEmissiveRadiance += fRoom * fGlass * (1.0 - F) + diffuseColor.rgb * vec3(1.0, 0.68, 0.36) * min(fPorch, 1.6) * uNight * (1.0 - fGlass) * 0.6; }`);
   };
   if (arr && o.pom) m.defines = { WPOM: '' };
-  m.customProgramCacheKey = () => 'facade9' + (o.paint ? 'p' : '') + (arr ? 'A' : '') + (arr && o.pom ? 'P' : '');
+  m.customProgramCacheKey = () => 'facade10' + (o.paint ? 'p' : '') + (arr ? 'A' : '') + (arr && o.pom ? 'P' : '');
   return m;
 }
 
@@ -417,7 +417,7 @@ function roadMaterial(THREE, set, old, U) {
         #endif`);
   };
   { const f = m.onBeforeCompile; m.onBeforeCompile = (sh, r) => { f(sh, r); sh.fragmentShader = sh.fragmentShader.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.72, gSeal);').replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif (length(vViewPosition) < 30.0) normal = wBump(-vViewPosition, normal, gRel, faceDirection);'); }; }
-  m.customProgramCacheKey = () => 'road6';
+  m.customProgramCacheKey = () => 'road7';
   return m;
 }
 function walkMaterial(THREE, set, stain, U) {
@@ -461,7 +461,7 @@ function walkMaterial(THREE, set, stain, U) {
         #endif`);
   };
   { const f = m.onBeforeCompile; m.onBeforeCompile = (sh, r) => { f(sh, r); sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif (length(vViewPosition) < 24.0) normal = wBump(-vViewPosition, normal, gRel, faceDirection);'); }; }
-  m.customProgramCacheKey = () => 'walk7';
+  m.customProgramCacheKey = () => 'walk8';
   return m;
 }
 
@@ -522,7 +522,7 @@ function roofMaterial(THREE, set, U, o) {
     }
     sh.fragmentShader = fs;
   };
-  m.customProgramCacheKey = () => 'roof3' + (o.shingle ? 's' : '') + (o.desat || 0);
+  m.customProgramCacheKey = () => 'roof4' + (o.shingle ? 's' : '') + (o.desat || 0);
   return m;
 }
 

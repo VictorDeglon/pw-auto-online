@@ -344,13 +344,13 @@ export function createPads(rect) {
     if (u1 - u0 < 1 || dT - d0 < 1) return null;
     const q = { ...rectOf(pt, u0, u1, d0, dT, F), y, r: 0, rm: 0 }; q.outline = q.corners; const lot = { y, pads: [q], stairs: [], walls: [], flights: [], plants: [], cut: true };
     const [lcx, lcz] = [q.cx, q.cz], stone = H.look === 'estate';
-    const wall = (ua, da, ub, db) => { // holding the hill back from (ua, da) to (ub, db), only where there is any
-      const [ax, az] = pt(ua, da), [bx, bz] = pt(ub, db), len = Math.hypot(bx - ax, bz - az); if (len < 0.3) return; const tx = (bx - ax) / len, tz = (bz - az) / len, k = Math.max(1, Math.round(len / 2)), s = (-tz * (lcx - (ax + bx) / 2) + tx * (lcz - (az + bz) / 2)) > 0 ? 1 : -1;
+    const wall = (ua, da, ub, db) => { // holding the hill back from (ua, da) to (ub, db), or the terrace up where the ground falls away under it (it was open there: you saw through the world), only where there is any and the house's own wall isn't there
+      const [ax, az] = pt(ua, da), [bx, bz] = pt(ub, db), len = Math.hypot(bx - ax, bz - az); if (len < 0.3) return; const tx = (bx - ax) / len, tz = (bz - az) / len, k = Math.max(1, Math.round(len / 1.2)), s = (-tz * (lcx - (ax + bx) / 2) + tx * (lcz - (az + bz) / 2)) > 0 ? 1 : -1;
       let run = null; const end = () => { if (run) { const o = run.p[0], len = run.p[run.p.length - 3] - o; for (let i = 0; i < run.p.length; i += 4) { run.p[i] -= o; run.p[i + 1] -= o; } lot.walls.push({ ax: ax + tx * o - tz * s * 0.09, az: az + tz * o + tx * s * 0.09, tx, tz, nx: -tz * s, nz: tx * s, len, kind: run.step > 1.4 ? stone ? 'stoneIron' : 'iron' : 'inner', stone, top: run.step > 1.4 ? OPEN_H : 0.12, gate: 0, gw: 0, gy: y, step: run.step, pieces: Float32Array.from(run.p) }); run = null; } };
-      for (let i = 0; i < k; i++) { const s0 = len * i / k, s1 = len * (i + 1) / k; let hi = -1e9; for (const v of [s0, (s0 + s1) / 2, s1]) hi = Math.max(hi, H.nat(ax + tx * v, az + tz * v)); if (hi < y + 0.2) { end(); continue; } run ||= { p: [], step: 0 }; run.p.push(s0, s1, y - 0.25, hi); run.step = Math.max(run.step, hi - y); }
+      for (let i = 0; i < k; i++) { const s0 = len * i / k, s1 = len * (i + 1) / k; let hi = -1e9, lo = 1e9; for (const v of [s0, (s0 + s1) / 2, s1]) { const g = H.nat(ax + tx * v, az + tz * v); hi = Math.max(hi, g); lo = Math.min(lo, g); } if (hi < y + 0.2 && lo > y - 0.2) { end(); continue; } const mx = ax + tx * (s0 + s1) / 2, mz = az + tz * (s0 + s1) / 2; if (H.mine(mx, mz) && H.mine(ax + tx * s0, az + tz * s0) && H.mine(ax + tx * s1, az + tz * s1)) { end(); continue; } run ||= { p: [], step: 0 }; run.p.push(s0, s1, Math.min(y, lo) - 0.25, Math.max(y, hi)); run.step = Math.max(run.step, hi - y, y - lo); }
       end();
     };
-    if (L) { wall(u0, dT, u0, d0); if (over((u0 + uA) / 2, dT) > 0.3) wall(uA, dT, u0, dT); } if (B) wall(u0, d0, u1, d0); if (R) { wall(u1, d0, u1, dT); if (over((u1 + uB) / 2, dT) > 0.3) wall(uB, dT, u1, dT); }
+    wall(u0, dT, u0, d0); wall(u0, d0, u1, d0); wall(u1, d0, u1, dT); wall(u1, dT, u0, dT);
     return lot;
   }
   function addStairs(L) { for (const q of L) { q.stair = true; q.corners ||= rectCorners(q.cx, q.cz, q.tx, q.tz, q.hu, q.hv); for (const c of cellsOf(q)) { let a = steps.get(c); if (!a) steps.set(c, a = []); a.push(q); } } }

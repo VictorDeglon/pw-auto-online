@@ -100,6 +100,7 @@ export async function buildCoverMap(THREE, opts) {
     land[k] = Math.round(yard * 255); land[k + 1] = Math.round(park * 255); land[k + 2] = Math.round(urban * 255); land[k + 3] = lawnLot * 255;
     // town: yards are lawns or dry gardens, parks and fields are mown turf; wild brush and tall grass only out of town
     const tended = Math.min(1, yard + park), wild = (1 - tended) * (1 - urban * 0.85);
+    const astray = grass * (1 - Math.min(1, yard + park + ss(0.05, 0.25, urban))); grass -= astray; brush = Math.min(1, brush + astray * 0.6); // bright green away from any yard or park is a treetop in the sun, not a lawn (ground.js does the same)
     grass = Math.max(grass * (1 - yard * (1 - lawnLot)), park, yard * lawnLot);
     brush = brush * wild + yard * (1 - lawnLot) * 0.1;
     tall = tall * (1 - tended) * (1 - urban * 0.6);
@@ -273,7 +274,8 @@ uniform sampler2D uCover; uniform vec4 uCov;
 uniform highp sampler2D uHgt; uniform vec4 uHg; // x0, z0, metres per texel, texels
 uniform vec4 uPush[3];
 varying vec3 vGC; varying float vFade; varying vec2 vLeaf; varying float vSeed;
-float gh(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+// whole-number hash: fract(sin(...)) runs out of a float's digits a few kilometres from the map's middle, and the tufts stood in rows
+float gh(vec2 p) { uvec2 q = uvec2(ivec2(floor(p * 64.0 + 0.5))); uint n = q.x * 1597334677u ^ q.y * 3812015801u; n ^= n >> 15; n *= 2246822519u; n ^= n >> 13; n *= 3266489917u; n ^= n >> 16; return float(n >> 8) * (1.0 / 16777216.0); }
 float vn(vec2 p) { vec2 i = floor(p), f = p - i; f = f * f * (3.0 - 2.0 * f); // value noise over the world: drifts, gaps and patches that don't follow the cells
   return mix(mix(gh(i), gh(i + vec2(1.0, 0.0)), f.x), mix(gh(i + vec2(0.0, 1.0)), gh(i + vec2(1.0, 1.0)), f.x), f.y); }
 float hgtAt(vec2 xz) {
@@ -282,6 +284,10 @@ float hgtAt(vec2 xz) {
   float h00 = texelFetch(uHgt, ivec2(a.x, a.y), 0).r, h10 = texelFetch(uHgt, ivec2(b.x, a.y), 0).r;
   float h01 = texelFetch(uHgt, ivec2(a.x, b.y), 0).r, h11 = texelFetch(uHgt, ivec2(b.x, b.y), 0).r;
   return mix(mix(h00, h10, f.x), mix(h01, h11, f.x), f.y);
+}
+float mowAt(vec2 xz) { // how tall what grows here may stand: 1 out in the open, stubble round the houses, below 0 on paving
+  vec2 t = (xz - uHg.xy) / uHg.z, i = floor(t), f = t - i; int n = int(uHg.w) - 1; ivec2 a = clamp(ivec2(i), ivec2(0), ivec2(n)), b = clamp(ivec2(i) + 1, ivec2(0), ivec2(n));
+  return mix(mix(texelFetch(uHgt, a, 0).g, texelFetch(uHgt, ivec2(b.x, a.y), 0).g, f.x), mix(texelFetch(uHgt, ivec2(a.x, b.y), 0).g, texelFetch(uHgt, b, 0).g, f.x), f.y);
 }
 `;
 const VS_BODY = /* glsl */`
@@ -315,6 +321,7 @@ const VS_BODY = /* glsl */`
   float thin = uKind > 2.5 ? 1.0 - smoothstep(uR * 0.5, uR, dist) * 0.5 : uKind < 0.5 || uKind > 1.5 ? mix(1.0, uR0 > 0.0 ? 0.6 : 0.35, smoothstep(uR0 > 0.0 ? uR0 : uR * 0.3, uR, dist)) : 1.0;
   float keep = dens * thin - h3;
   if (keep <= 0.0 || poolHole(wp, 1.6) > 0.5) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); return; } // nothing grows in a pool or on its deck
+  float mow = mowAt(wp); if (mow <= 0.0) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); return; } // a drive, a walk, a porch's steps
   // a tuft near its turn to go is small: as the grass thins (with distance, toward a drift's edge) tufts shrink into the
   // ground one by one instead of blinking out, so nothing pops as you move
   float kg = smoothstep(0.0, max(0.03, 0.25 * dens * thin), keep);
@@ -331,12 +338,12 @@ const VS_BODY = /* glsl */`
     float h5 = gh(hc + 59.93); sprout = step(1.0 - uGreen * mix(0.15, 0.75, vn(wp * 0.07 + 19.0)) * (1.0 - cv.b * 0.5), h5);
     // and here and there a dead stalk of black mustard standing over the rest
     mustard = (1.0 - sprout) * step(0.965, h5) * step(0.45, drift) * step(uBig, 1.5);
-    sc = (0.5 + 0.8 * h4) * tk * mix(0.6, 1.0, dens) * sink * mix(1.0, uBig, 0.15) * mix(1.0, 0.32 + 0.18 * h2, sprout) * (1.0 + mustard * 1.6);
+    sc = (0.5 + 0.8 * h4) * tk * mix(0.6, 1.0, dens) * sink * mix(1.0, uBig, 0.15) * mix(1.0, 0.32 + 0.18 * h2, sprout) * (1.0 + mustard * 1.6) * clamp(mow * (0.8 + 0.4 * h2), 0.12, 1.0); // (brush is cleared round a house: mown to stubble)
     p.xz *= 0.75 * (0.8 + 0.4 * h2) * uBig * mix(1.0, 1.15, brome) * mix(1.0, 0.55, mustard); p.y *= sc;
     // lodged: the oats lie over in patches all one way, where the wind and the rain have laid them
     vec2 lodge = (vec2(vn(wp * 0.035 + 2.3), vn(wp * 0.035 + 8.9)) - 0.5) * 1.2 * smoothstep(0.55, 0.8, vn(wp * 0.05 + 14.1)) * (1.0 - sprout) * (1.0 - mustard);
     p.x += ((h4 - 0.5) * 0.3 + lodge.x) * p.y; p.z += lodge.y * p.y; p.y *= 1.0 - length(lodge) * 0.35; } // wild oats and brome (uBig: a far ring's wider clumps), each leaning its own way
-  else { sc = (0.3 + 0.42 * h4) * (0.6 + 0.5 * dens) * sink; p *= sc; p.y *= 0.8; } // the scrub's low litter and seedlings, knee-high at most: the shrubs themselves are src/nature/wild.js's
+  else { sc = (0.3 + 0.42 * h4) * (0.6 + 0.5 * dens) * sink * min(1.0, 0.35 + mow); p *= sc; p.y *= 0.8; } // the scrub's low litter and seedlings, knee-high at most: the shrubs themselves are src/nature/wild.js's
   p = vec3(cs * p.x + sn * p.z, p.y, -sn * p.x + cs * p.z);
   // wind: gusts roll across the field as waves (a travelling noise), the blades bend with height
   float hy = max(p.y, 0.0), ph = dot(wp, vec2(0.21, 0.17));
@@ -398,7 +405,7 @@ function patch(mat, U, kind) {
       .replace('#include <color_fragment>', `#include <color_fragment>
         diffuseColor.rgb *= ${kind === 3 ? 'vGC * card.rgb;' : `vGC * (uCardLum > 0.0 ? vec3(${kind === 0 ? 'mix(1.0, min(1.5, dot(card.rgb, vec3(0.299, 0.587, 0.114)) / uCardLum), 0.38)' /* (mown turf is even: at the scan's full contrast each tuft was a dark star seen from above) */ : 'dot(card.rgb, vec3(0.299, 0.587, 0.114)) / uCardLum'}) : card.rgb * 2.0) * mix(${kind === 0 ? '0.86, 1.08' : kind > 0.5 && kind < 1.5 ? '0.6, 1.1' : '0.55, 1.12'}, smoothstep(0.0, 0.8, vLeaf.y));`} // the scan's light and shade, darker at the root (a mown lawn hardly: its roots are in the thatch)`);
   };
-  mat.customProgramCacheKey = () => 'groundcover6' + kind;
+  mat.customProgramCacheKey = () => 'groundcover7' + kind;
 }
 
 // ---------------------------------------------------------------- the layers
@@ -422,8 +429,8 @@ export class GroundCover {
     if (C && C.gravel) this.layers.push({ kind: 3, s: 0.7 / Math.sqrt(q), R: 26, geo: flatCard(THREE) });
     // height texture around the camera: past the far ring, with room to move before it's re-centred
     this.HM = 2.6; this.HN = Math.ceil((farR + 75) * 2 / this.HM / 8) * 8; // texels, metres per texel
-    this.hData = new Float32Array(this.HN * this.HN);
-    this.hTex = new THREE.DataTexture(this.hData, this.HN, this.HN, THREE.RedFormat, THREE.FloatType);
+    this.mowAt = opts.mowAt || (() => 1); this.hData = new Float32Array(this.HN * this.HN * 2); // height, and how tall what grows there may stand (mowAt)
+    this.hTex = new THREE.DataTexture(this.hData, this.HN, this.HN, THREE.RGFormat, THREE.FloatType);
     this.hTex.magFilter = this.hTex.minFilter = THREE.NearestFilter; this.hTex.needsUpdate = true;
     this.hCenter = { x: 1e9, z: 1e9 };
     this.shared = {
@@ -492,16 +499,16 @@ export class GroundCover {
   season(month) { this.shared.uGreen.value = [0.55, 0.85, 1, 0.75, 0.3, 0.05, 0, 0, 0, 0.02, 0.12, 0.3][((month | 0) + 11) % 12] ?? 0.3; }
   refreshHeights(cx, cz) {
     const N = this.HN, M = this.HM, x0 = cx - N * M / 2, z0 = cz - N * M / 2;
-    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) this.hData[j * N + i] = this.terrainAt(x0 + i * M, z0 + j * M);
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const k = (j * N + i) * 2, x = x0 + i * M, z = z0 + j * M; this.hData[k] = this.terrainAt(x, z); this.hData[k + 1] = this.mowAt(x, z); }
     this.hTex.needsUpdate = true; this.shared.uHg.value.set(x0, z0, M, N); this.hCenter.x = cx; this.hCenter.z = cz; this.hJob = null;
   }
   // the same, a few rows a frame into a second buffer, swapped in when it's done (the whole grid in one frame, every
   // 40 m you moved, hitched the drive)
   stepHeights(cx, cz, ms) {
     const N = this.HN, M = this.HM;
-    let J = this.hJob; if (!J || J.cx !== cx || J.cz !== cz) J = this.hJob = { cx, cz, x0: cx - N * M / 2, z0: cz - N * M / 2, j: 0, buf: (this.hJob && this.hJob.buf) || new Float32Array(N * N) };
+    let J = this.hJob; if (!J || J.cx !== cx || J.cz !== cz) J = this.hJob = { cx, cz, x0: cx - N * M / 2, z0: cz - N * M / 2, j: 0, buf: (this.hJob && this.hJob.buf) || new Float32Array(N * N * 2) };
     const t0 = performance.now();
-    while (J.j < N && performance.now() - t0 < ms) { const j = J.j++; for (let i = 0; i < N; i++) J.buf[j * N + i] = this.terrainAt(J.x0 + i * M, J.z0 + j * M); }
+    while (J.j < N && performance.now() - t0 < ms) { const j = J.j++; for (let i = 0; i < N; i++) { const k = (j * N + i) * 2, x = J.x0 + i * M, z = J.z0 + j * M; J.buf[k] = this.terrainAt(x, z); J.buf[k + 1] = this.mowAt(x, z); } }
     if (J.j < N) return;
     this.hData.set(J.buf); this.hTex.needsUpdate = true; this.shared.uHg.value.set(J.x0, J.z0, M, N); this.hCenter.x = cx; this.hCenter.z = cz; this.hJob = null;
   }

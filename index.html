@@ -905,6 +905,7 @@ const POST = createPost(THREE, renderer, camera, postLevel(), { msaa: GFX.aa ? G
 const BIOME_P = loadBiomes(); let BM = null;
 const BCLASS_P = fetch('data/bclass.json').then(r => r.ok ? r.json() : null).catch(() => null); let BCLS = null; // what each core building is, its levels and roof (tools/world/coretags.py): one character per poway-data building
 const LEVELS_P = fetch('data/roadlevels.json').then(r => r.ok ? r.json() : null).catch(() => null); // bridges: which stretches of road are decks (tools/world/coretags.py)
+const CANOPY_P = fetch('data/canopy.json').then(r => r.ok ? r.json() : null).catch(() => null); // the trees the survey missed, read off the photo (tools/nature/canopy.py)
 const STREAMS_P = fetch('data/streams.json').then(r => r.ok ? r.json() : null).catch(() => null); let CREEKS = null; // the creeks traced from the terrain (src/world/streamtrace.js)
 const biomeAt = (x, z) => BM ? BIOMES[BM.at(x, z)] : '';
 // the performance overlay (F3, ?stats; src/ui/perfhud.js): fps, CPU and GPU time a frame and where they go
@@ -2422,7 +2423,7 @@ function addBuilding(b, lazy, CX, bi, keep) { // lazy: true the core's, 2 an out
     B.canopy = { gas, y1, y0: y1 - (gas ? 0.9 : 0.22), posts: canopyPosts(flat, gas) }; const PP = polys[poly]; PP.deck = true; PP.base = B.canopy.y0; PP.top = y1 + 0.3; B.top = y1;
     const r = gas ? 0.3 : 0.08; for (const [x, z] of B.canopy.posts) addPoly([x - r, z - r, x + r, z - r, x + r, z + r, x - r, z + r], base, y1);
   }
-  if (P && P.sign) (BIZ || (BIZ = createBizSigns(THREE, scene, { spotOf: signSpot }))).add(B); // its name over its door (src/world/bizsigns.js), drawn near
+  if (P && P.sign && !(lazy === true && inWorks(cx, cz))) (BIZ || (BIZ = createBizSigns(THREE, scene, { spotOf: signSpot }))).add(B); // its name over its door (src/world/bizsigns.js), drawn near
   B.hp0 = B.hp; B.i = BLD.length; BLD.push(B); bldOfPoly.set(poly, B);
   if (SURF && style === STYLE.house && ROADS) { // the yard: driveway, walk, side walls, AC, bins, shrubs, a tree (src/world/yards.js)
     B.roles = wallRoles(flat);
@@ -3924,6 +3925,7 @@ async function plantNature() {
   } catch (e) { console.warn('[nature] boulders', e); }
   await prepare(THREE, renderer, NATURE.lib.species.values()); // one draw a plant, and lighter copies for the middle distance
   const V = NATURE.veg = new Vegetation(THREE, NATURE.lib, scene, NATURE.U, { farLayer: FAR_LAYER, reach: true }); // reach: only the plants within view of you are in the buffers
+  { const cj = await CANOPY_P, L = cj && cj.trees; if (L && !D.canopy) { D.canopy = L.length / 3; for (let i = 0; i < L.length; i += 3) D.trees.push(L[i] / 10, L[i + 1] / 10, 4, L[i + 2] / 10); } }
   const treeKey = bakeKey('trees', D.trees.length, PLANT_CLEAR.length, D.buildings.length, (D.pools || []).length, 'paved'), treePre = await bakeGet(treeKey); // which trees pass the cleanup: from the last visit when it's there
   const ctx = makeContext(D, w), F = createTreeFilter(D.trees, w, treePre), Q = Math.min(1, GRASS_Q), counts = NATURE.counts = {}; NATURE.filter = F.stats; NATURE.treeFilter = F;
   let tY = performance.now(); const breathe = async () => { if (performance.now() - tY > BG.slice) { await tick(); tY = performance.now(); } }; // BG.slice: what the frames leave (src/budget.js)
@@ -4084,7 +4086,7 @@ async function plantNature() {
     const gravelCard = await groundCard(THREE, gltfLoader, renderer).catch(() => null); // gravel, stones and twigs for the bare ground (phplants.js)
     const cards = await loadCards(THREE, undefined, { tall: tallCard, lawn: lawnCard, gravel: gravelCard }).catch(e => { console.warn('[nature] scanned grass cards', e); return null; });
     const before = new Set(scene.children);
-    NATURE.gc = new GroundCover(THREE, scene, NATURE.cover, (x, z) => PHS.groundAt(x, z) ?? groundAt(x, z), NATURE.U, { quality: GRASS_Q, cards });
+    NATURE.gc = new GroundCover(THREE, scene, NATURE.cover, (x, z) => PHS.groundAt(x, z) ?? groundAt(x, z), NATURE.U, { quality: GRASS_Q, cards, mowAt: (x, z) => { if (onPaving(x, z)) return -0.3; const h = houseAt(x, z); return h >= 2 ? 0.26 : h ? 0.55 : 1; } });
     const gcNew = sceneSince(before); for (const m of gcNew) m.visible = false; await showCompiled(gcNew.map(m => (m.visible = true, m)));
     const C = NATURE.cover; setGroundLand(TX.ground, C.landTex, [C.x0, C.z0, C.sx, C.sz]); // lawns and dry gardens in the ground itself
     // wildlife round you (src/nature/fauna.js): hawks, ravens, rabbits, ground squirrels and their burrows, coyotes at night
@@ -9862,10 +9864,10 @@ function buildCampusFrontage() {
   }
   if (!FRONT.fences.length) return;
   // the fence: galvanized posts every 2.5 m with a top rail, chain-link between them (a drawn diamond mesh, cut out)
-  const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); g.strokeStyle = 'rgba(196,200,204,1)'; g.lineWidth = 3;
+  const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); g.strokeStyle = 'rgba(196,200,204,1)'; g.lineWidth = 1.7; // (blended, not cut out: cut out, its far copies went solid)
   for (let k = -64; k <= 64; k += 16) { g.beginPath(); g.moveTo(k, 0); g.lineTo(k + 64, 64); g.stroke(); g.beginPath(); g.moveTo(k + 64, 0); g.lineTo(k, 64); g.stroke(); }
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
-  const metal = new THREE.MeshStandardMaterial({ color: 0x9aa0a5, roughness: 0.45, metalness: 0.7 }), mesh = new THREE.MeshStandardMaterial({ map: t, color: 0xb8bcc0, roughness: 0.5, metalness: 0.6, alphaTest: 0.35, side: THREE.DoubleSide });
+  const metal = new THREE.MeshStandardMaterial({ color: 0x9aa0a5, roughness: 0.45, metalness: 0.7 }), mesh = new THREE.MeshStandardMaterial({ map: t, color: 0xb8bcc0, roughness: 0.5, metalness: 0.6, transparent: true, depthWrite: false, alphaTest: 0.02, side: THREE.DoubleSide });
   const posts = [], panel = { p: [], n: [], uv: [] }, H = 1.83, post = new THREE.CylinderGeometry(0.035, 0.035, H + 0.05, 6).translate(0, (H + 0.05) / 2, 0);
   for (const run of FRONT.fences) for (let i = 0; i < run.length; i += 4) {
     const x = run[i], z = run[i + 1], y = heightAt(x, z); posts.push(post.clone().translate(x, y, z));
@@ -9878,7 +9880,7 @@ function buildCampusFrontage() {
   }
   const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.Float32BufferAttribute(panel.p, 3)); pg.setAttribute('normal', new THREE.Float32BufferAttribute(panel.n, 3)); pg.setAttribute('uv', new THREE.Float32BufferAttribute(panel.uv, 2)); pg.computeBoundingSphere();
   const mp = new THREE.Mesh(BGU.mergeGeometries(posts), metal), mm = new THREE.Mesh(pg, mesh);
-  for (const m of [mp, mm]) { m.castShadow = true; m.receiveShadow = true; m.matrixAutoUpdate = false; m.name = 'campus-fence'; scene.add(m); }
+  for (const m of [mp, mm]) { m.castShadow = m === mp; m.receiveShadow = true; m.matrixAutoUpdate = false; m.name = 'campus-fence'; scene.add(m); }
   console.info('[campus] fence runs', FRONT.fences.length, 'curbs kept parked', FRONT.curb.size);
 }
 let CURB_OFFS = null;

@@ -60,6 +60,9 @@ Real Poway, at real scale, in sun-baked colour. Nothing toy-like, nothing plasti
 - **Road banks:** where a main road was cut in or built up, the slope is planted (`src/nature/banks.js`): ice plant and
   gazania in long drifts by the houses, sagebrush, buckwheat and a yucca on the sunny faces, taller green shrubs on the
   shaded ones. A planting runs on for thirty metres or so before it changes. Flat verges are left to weeds.
+- **Woods:** where the photo shows closed canopy the trees stand crown to crown (`tools/nature/canopy.py` finds the ones the
+  tree survey missed), in stands of mostly one kind: gums along the old roads, live oaks in the draws and on the hills.
+- **Chain link** is thin wire you see through: blended, never cut out, and it casts no shadow of its own.
 - **Trees, leaf by leaf:** the broadleaf trees (olive, coast live oak, scrub oak, lemon and orange, young street trees,
   jacaranda, California pepper, blue gum, western sycamore) are grown limb by limb (`crown` in
   `src/nature/proctrees.js`): trunk, limbs, branches and twigs out to the skin of a lobed crown, and on the twigs sprays
@@ -506,7 +509,9 @@ horizon line, not in leather, wood, badges or emoji.
   scrub, never an even lawn of identical tufts. Plants part round you and your car only a little: a gentle lean
   within a metre or so, never a flattened circle. The grass runs on past the near ring in
   coarser rings of wider tufts (lawn to ~75 m, wild grass to ~300 m on High), so it never ends in a circle round you.
-  Grass grows only where plants may: never on roads, tracks, courts or lots. Lawns are scanned Bermuda grass
+  Grass grows only where plants may: never on roads, tracks, courts or lots, nor up through a drive, a walk or steps.
+  Round a house the brush is cleared, as the fire code asks: stubble by the walls, half height across the lot. No growth
+  stands in rows. Lawns are watered ground in yards, parks and fields; bright green anywhere else is a treetop. Lawns are scanned Bermuda grass
   tufts; the wild grass mixes two scanned clumps with scanned dry stalks and brome rising out of it (golden seed heads).
   Gazania (yellow and orange daisies) in beds round some foundation shrubs and among the ice plant on lot and freeway
   banks. Grass and the ground's pebbles, stones and dead

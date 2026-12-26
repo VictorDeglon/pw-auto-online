@@ -345,6 +345,7 @@ export function groundPatch(ground, opts = {}) {
           vec2 warp = vec2(gFbm2(vWp.xz * 0.33) - 0.5, gFbm2(vWp.xz * 0.33 + 7.3) - 0.5) * 2.4; // ragged, not ruled: lawns and gardens fray at their edges
           vec4 land = texture2D(gLand, (vWp.xz + warp - gLandR.xy) / gLandR.zw);
           float lawnLot = step(0.5, land.a);
+          float astray = w.z * (1.0 - min(1.0, land.r + land.g + smoothstep(0.05, 0.25, land.b))); w.z -= astray; w.w += astray * 0.75; w.y += astray * 0.25; // bright green away from any yard or park is a treetop in the sun, not a lawn
           lawnZ = max(land.g, land.r * lawnLot); xeri = land.r * (1.0 - lawnLot) * (1.0 - land.g);
           float wear = smoothstep(0.6, 0.78, gFbm2(vWp.xz * 0.21 + 3.7)) * (1.0 - land.g * 0.6); // worn and dried-out patches in the lawns
           xeri = max(xeri, lawnZ * wear * 0.7); lawnZ *= 1.0 - wear * 0.7;
