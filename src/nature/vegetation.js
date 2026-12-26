@@ -60,7 +60,7 @@ export async function prepare(THREE, renderer, species) {
 
 // a species' near models, made cheaper to draw: shared corners stored once, and a lighter copy (l.thin) for the plants
 // further off than thinFrom() (updateNear picks). A model and its copy share their material, so there's no extra program.
-const thinFrom = (near, R) => near != null ? Math.max(8, near * 0.42) : Math.max(16, R * 0.4);
+export const thinFrom = (near, R) => near != null ? Math.max(8, near * 0.42) : Math.max(16, R * 0.4);
 export async function lighten(THREE, rec) {
   await lodReady; // (without WebAssembly only whole leaves are dropped)
   for (const l of rec.lods) { if (!l || l.thin !== undefined || l.geo.groups.length > 1) continue; l.thin = null;
@@ -288,6 +288,19 @@ function impostorMaterial(THREE, sp, U) {
   if (sp.imps) sp.imps.push(m);
   return m;
 }
+// The same card for plants that are stored nowhere: `head` (GLSL) works out each one from its cell and sets iPos, iS and iTV in place(),
+// brushF (how much of it shows) and leaves the rest to the shader above (src/nature/brush.js). -> { mat, depth, shNear }
+export const IMPOSTOR = { placed(THREE, sp, U, { n, head, own, shadow, key }) {
+  const swap = (s, a, b) => { if (!s.includes(a)) throw new Error('impostor: no ' + a); return s.replace(a, b); };
+  let vs = IMP_VS.replace(/\[8\]/g, `[${n}]`); vs = swap(vs, 'attribute vec4 iPos;', 'vec4 iPos;'); vs = swap(vs, 'attribute float iS;', 'float iS;'); vs = swap(vs, 'attribute vec4 iTV;', 'vec4 iTV;');
+  vs = swap(vs, 'void main() {', head + '\nvoid main() {\n  if (!place()) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); return; }');
+  vs = swap(vs, 'vec3 toCam = uSunDir;', 'if (brushF < 0.5) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); return; } vec3 toCam = uSunDir;');
+  vs = swap(vs, 'vec3 toCam = normalize(cameraPosition - cW);', 'vFade *= brushF; vec3 toCam = normalize(cameraPosition - cW);');
+  vs = swap(vs, 'vTint = iTV.rgb / 128.0;', 'vTint = iTV.rgb / 128.0 * mix(0.55, 1.06, clamp((pW.y - iPos.y) / (R * s * 1.15), 0.0, 1.0));'); // down between the others it's dark
+  const V = sp.variants, mat = impostorMaterial(THREE, { ...sp, imps: null }, U); mat.vertexShader = vs;
+  Object.assign(mat.uniforms, { uVar: { value: V.map(v => new THREE.Vector4(v.center[0], v.center[1], v.center[2], v.radius)) }, uBlk: { value: V.map(v => new THREE.Vector2(v.block[0], v.block[1])) }, uNear: { value: 0 }, uBand: { value: 1e-3 }, uFar: { value: 1e5 }, uCam: U.uCam }, own);
+  mat.customProgramCacheKey = () => key; const shNear = { value: 0 }; let depth = null; if (shadow) { depth = impostorShadow(THREE, sp, mat, U, shNear); depth.vertexShader = vs; depth.customProgramCacheKey = () => key + 's'; } return { mat, depth, shNear };
+} };
 
 // near-mesh material patch, the way Unreal shades foliage: dithered fade-out beyond uNear (the impostor fades in under
 // it), wind sway growing with height plus a flutter on the leaves, an anti-aliased alpha cut that keeps its coverage in
@@ -375,8 +388,11 @@ function patchNear(mat, U, sway, leaf, pack = null) { // pack: leaves and wood i
       .replace('#include <alphatest_fragment>', `if (${LEAF}) { // keep thin leaves from thinning out with the mip level, then cut at 0.5
           vec2 tsz = ${pack ? 'vLay.zw' : 'vec2(textureSize(map, 0))'}; vec2 dx = dFdx(vMapUv * tsz), dy = dFdy(vMapUv * tsz);
           float mip = max(0.0, 0.5 * log2(max(dot(dx, dx), dot(dy, dy))));
-          diffuseColor.a *= 1.0 + mip * 0.25;
+          float a0 = diffuseColor.a; diffuseColor.a *= 1.0 + mip * 0.25;
           float cov = clamp((diffuseColor.a - 0.5) / max(fwidth(diffuseColor.a), 1e-3) + 0.5, 0.0, 1.0); // alpha to coverage: MSAA-smooth leaf edges
+          // further off a twig of leaves is a few pixels and its cut-out one solid lump: there it covers as much of a pixel as its leaves do,
+          // the samples picked by a noise (after Wyman and McGuire's hashed alpha testing), so a crown stays feathery and the sky shows through it
+          cov = mix(cov, clamp(a0 * 1.25 + (${IGN} - 0.5) * 0.3, 0.0, 1.0), smoothstep(1.3, 3.2, mip));
           if (cov < 0.02) discard;
           diffuseColor.a = cov;
         }`)
@@ -407,7 +423,7 @@ function patchNear(mat, U, sway, leaf, pack = null) { // pack: leaves and wood i
     }
     sh.fragmentShader = fs;
   };
-  mat.customProgramCacheKey = () => 'nearveg10' + (pack ? 'pack' : leaf ? 'leaf' : '');
+  mat.customProgramCacheKey = () => 'nearveg11' + (pack ? 'pack' : leaf ? 'leaf' : '');
 }
 
 // a packed model's bark for what isn't an instance of it: the roots and twigs laid on the ground round its trees (skirts.js)
@@ -566,7 +582,7 @@ export class Vegetation {
     mesh.frustumCulled = false; mesh.renderOrder = 1; mesh.name = 'impostors:' + name;
     if (this.opts.nearShadows && !sp.noShadow) {
       const near = { value: 0 }; mesh.castShadow = true; mat.shadowSide = THREE.DoubleSide; mesh.customDepthMaterial = impostorShadow(THREE, sp, mat, U, near); mesh.userData.shNear = near;
-      if (this.opts.farLayer != null && sp.near == null) mesh.layers.enable(this.opts.farLayer); // a tree (not a shrub) shadows the far cascade too
+      if (this.opts.farLayer != null && (sp.near == null || sp.big)) mesh.layers.enable(this.opts.farLayer); // a tree (not a shrub) shadows the far cascade too
       mesh.onBeforeRender = () => { if (a.rings) mesh.geometry.instanceCount = a.nIn; };
       mesh.onBeforeShadow = (r, o, cam, sc) => { // only the cells its square can take in: longer on the ground when the sun is low
         const R = a.rings; if (!R) return; const h = (sc.right - sc.left) / 2, D = h * (0.6 + 1.45 / Math.max(0.3, U.uSunDir.value.y)) + 95; let k = 0;
@@ -587,20 +603,24 @@ export class Vegetation {
     for (const v of this.lib.species.get(name).variants) r = Math.max(r, (v.radius || 1) * 2); r *= a.maxS || 1;
     g.boundingSphere.center.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); g.boundingSphere.radius = Math.hypot(x1 - x0, y1 - y0, z1 - z0) / 2 + r;
   }
+  // a near model's material: the kit's own, with the fade between levels and the wind
+  nearMat(m0, sp, lod) { const { THREE } = this;
+        const leaf = !!lod.pack || isLeaf(m0);
+        const m = m0.clone(); m.vertexColors = true; m.side = THREE.DoubleSide; m.roughness = leaf ? 0.75 : 0.92; m.metalness = 0;
+        m.transparent = false; m.alphaTest = leaf ? 0.5 : 0; m.alphaToCoverage = leaf; m.depthWrite = true; m.envMapIntensity = 0.4; m.normalMap = null;
+        m.aoMap = m.roughnessMap = m.metalnessMap = m.emissiveMap = null; // the AO is in the vertex colours; with only a colour map every species shares one leaf and one wood program
+        patchNear(m, sp.near != null ? { ...this.U, uNear: { value: sp.near } } : this.U, sp.sway ?? 0.012, leaf, lod.pack);
+        if (m0.userData.over) { const under = m.onBeforeCompile, key = m.customProgramCacheKey; m.onBeforeCompile = sh => { under(sh); m0.userData.over(sh); }; m.customProgramCacheKey = () => key() + m0.userData.overKey; m.side = THREE.FrontSide; m.envMapIntensity = 1; } // a skin of its own (granite.js)
+        return m;
+  }
   // near meshes, one InstancedMesh per variant whose LOD has loaded (they load in the background: loadVegetation)
   _ensureNear(si, name, hide) {
     const { THREE } = this, sp = this.lib.species.get(name), of = this.nearOf[si] || (this.nearOf[si] = []); let made = false;
     sp.lods.forEach((lod, v) => {
       if (!lod || of[v]) return; made = true;
-      const mats = lod.mats.map(m0 => {
-        const leaf = !!lod.pack || isLeaf(m0);
-        const m = m0.clone(); m.vertexColors = true; m.side = THREE.DoubleSide; m.roughness = leaf ? 0.75 : 0.92; m.metalness = 0;
-        m.transparent = false; m.alphaTest = leaf ? 0.5 : 0; m.alphaToCoverage = leaf; m.depthWrite = true; m.envMapIntensity = 0.4; m.normalMap = null;
-        m.aoMap = m.roughnessMap = m.metalnessMap = m.emissiveMap = null; // the AO is in the vertex colours; with only a colour map every species shares one leaf and one wood program
-        patchNear(m, sp.near != null ? { ...this.U, uNear: { value: sp.near } } : this.U, sp.sway ?? 0.012, leaf, lod.pack); return m;
-      });
+      const mats = lod.mats.map(m0 => this.nearMat(m0, sp, lod));
       const im = this._nearMesh(lod.geo, lod.pack ? mats[0] : mats, 64, `near:${name}/${v}`); if (lod.pack) im.customDepthMaterial = packDepth(THREE, lod.pack, { U: this.U, sway: sp.sway ?? 0.012, glsl: WIND_GLSL + SWAY_GLSL });
-      if (this.opts.farLayer != null && sp.near == null) im.layers.enable(this.opts.farLayer); // a tree (not a shrub, which hands over by 30 m) shadows the far cascade too
+      if (this.opts.farLayer != null && (sp.near == null || sp.big)) im.layers.enable(this.opts.farLayer); // a tree (not a shrub, which hands over by 30 m) shadows the far cascade too
       if (hide) im.visible = false; this.scene.add(im); of[v] = im; this.near.set(`${si}/${v}`, im); if (this.added) this.added.push(im);
     });
     return made;
@@ -619,12 +639,12 @@ export class Vegetation {
   // gather plants within the near radius into the near InstancedMeshes (cheap; runs when the camera moved or turned).
   // view: [forward x, forward z, cos of the picture's half width on the ground], null for all round
   updateNear(cx, cz, view = this.view) {
-    const U = this.U, band = U.uBand.value + 4, R = U.uNear.value + band, C = this.opts.cell, S2 = (this.opts.shadowNear + 7) ** 2; // (+ more than you move between gathers: no plant is ever left without a shadow)
+    let far = this.U.uNear.value; for (const n of this.order || []) far = Math.max(far, this.lib.species.get(n).near || 0); /* (boulders keep their model further out than trees) */ const U = this.U, band = U.uBand.value + 4, R = far + band, R0 = U.uNear.value + band, C = this.opts.cell, S2 = (this.opts.shadowNear + 7) ** 2; // (+ more than you move between gathers: no plant is ever left without a shadow)
     if (!this.order) return; // not built yet
     const lists = this._lists || (this._lists = []), r2 = this._r2 || (this._r2 = []), t2 = this._t2 || (this._t2 = []);
     for (let si = 0; si < this.order.length; si++) {
       const name = this.order[si], sp = this.lib.species.get(name); if (sp.lods.some((l, v) => l && !(this.nearOf[si] && this.nearOf[si][v]))) this._ensureNear(si, name);
-      r2[si] = (sp && sp.near != null ? sp.near + band : R) ** 2; t2[si] = thinFrom(sp && sp.near, U.uNear.value) ** 2; const L = lists[si] || (lists[si] = []); for (const l of L) if (l) for (const k of l) k.length = 0;
+      r2[si] = (sp && sp.near != null ? sp.near + band : R0) ** 2; t2[si] = thinFrom(sp && sp.near, U.uNear.value) ** 2; const L = lists[si] || (lists[si] = []); for (const l of L) if (l) for (const k of l) k.length = 0;
     }
     for (let gx = Math.floor((cx - R) / C); gx <= Math.floor((cx + R) / C); gx++)
       for (let gz = Math.floor((cz - R) / C); gz <= Math.floor((cz + R) / C); gz++) {

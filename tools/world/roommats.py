@@ -49,24 +49,24 @@ def tile_of(marks, base, dark, fine): # a mineral-fibre tile: what's cut or dril
     c = blend((h.point(lambda v: int(dark + (base - dark) * (v / 255) ** 1.3)), 1), (lo, .10), (noise(4, 42), .035), (noise(23, 43), .03)); return grey(c), Image.merge('RGB', (nx, ny, Image.new('L', (S, S), 240)))
 def acoustic(): # fissured: worm tracks all running more or less one way, and pinholes between them
     q = random.Random(4); im = Image.new('L', (S, S), 255); d = ImageDraw.Draw(im)
-    for _ in range(620):
-        x, y, a, n, w0, v = q.random() * S, q.random() * S, q.gauss(0, .42), q.randrange(3, 13), q.choice([1.2, 1.6, 2.2, 3.0, 3.8]), q.randrange(20, 110)
+    for _ in range(560):
+        x, y, a, n, w0, v = q.random() * S, q.random() * S, q.gauss(0, .42), q.randrange(3, 11), q.choice([0.7, 1.0, 1.3, 1.8, 2.5]), q.randrange(20, 120)
         for k in range(n):
-            a += q.gauss(0, .5) - a * .12; w = w0 * math.sin(math.pi * (k + .8) / (n + .6)) * q.uniform(.7, 1.2) / 2 + .35; x += math.cos(a) * 2.6; y += math.sin(a) * 2.6
+            a += q.gauss(0, .5) - a * .12; w = w0 * math.sin(math.pi * (k + .8) / (n + .6)) * q.uniform(.7, 1.2) / 2 + .35; x += math.cos(a) * 2.0; y += math.sin(a) * 2.0
             for ox in (-S, 0, S):
                 for oy in (-S, 0, S):
                     if -4 < x + ox < S + 4 and -4 < y + oy < S + 4: d.ellipse((x + ox - w * 1.3, y + oy - w, x + ox + w * 1.3, y + oy + w), fill=v)
     for _ in range(3000): x, y, r = q.randrange(S), q.randrange(S), q.choice([0, 0, 0, 1]); d.ellipse((x, y, x + r, y + r), fill=q.randrange(40, 150))
-    return tile_of(im, 244, 66, .10)
+    return tile_of(im, 244, 104, .10)
 def pinhole(): # drilled: holes of two sizes in uneven rows, a sanded face
     q = random.Random(44); im = Image.new('L', (S, S), 255); d = ImageDraw.Draw(im); n = 46
     for j in range(n):
         for i in range(n):
             if q.random() < .1: continue
             x, y, r = (i + .5 + q.uniform(-.33, .33)) * S / n, (j + .5 + q.uniform(-.33, .33)) * S / n, 1.75 if q.random() < .3 else .85; d.ellipse((x - r, y - r, x + r, y + r), fill=q.randrange(8, 60))
-    return tile_of(im, 246, 60, .16)
+    return tile_of(im, 246, 96, .16)
 def galv(): # galvanised sheet: the zinc's crystals, each turned its own way
-    q = random.Random(45); n = 34; P = [[(i + q.random(), j + q.random(), q.randrange(256), q.randrange(-26, 27), q.randrange(-26, 27)) for i in range(n)] for j in range(n)]; c, nx, ny = [], [], []
+    q = random.Random(45); n = 34; P = [[(i + q.random(), j + q.random(), q.randrange(256), q.randrange(-15, 16), q.randrange(-15, 16)) for i in range(n)] for j in range(n)]; c, nx, ny = [], [], []
     for y in range(S):
         fy = y * n / S; j0 = int(fy)
         for x in range(S):
@@ -77,7 +77,7 @@ def galv(): # galvanised sheet: the zinc's crystals, each turned its own way
                     if m < best: best = m; e = s
             c.append(e[2]); nx.append(128 + e[3]); ny.append(128 + e[4])
     def im(v): o = Image.new('L', (S, S)); o.putdata(v); return o
-    k = blend((im(c), .20), (noise(5, 46), .16), (noise(90, 47), .05)); f = ImageFilter.GaussianBlur(.6); return grey(tone(k, 150, 262).point(lambda v: min(255, v)).filter(f)), Image.merge('RGB', (im(nx).filter(f), im(ny).filter(f), blend((im(c), .16), (noise(7, 48), .22)).point(lambda v: v - 8)))
+    k = blend((im(c), .11), (noise(5, 46), .16), (noise(90, 47), .05)); f = ImageFilter.GaussianBlur(.6); return grey(tone(k, 150, 262).point(lambda v: min(255, v)).filter(f)), Image.merge('RGB', (im(nx).filter(f), im(ny).filter(f), blend((im(c), .10), (noise(7, 48), .20)).point(lambda v: v + 6)))
 def tin(): # a pressed panel, 24 in: rope border, an ogee frame, leaves in the corners, a rosette in a ring on a hammered ground
     ham = noise(74, 49).load(); H = []; st = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(max(0.0, min(1.0, (x - a) / (b - a)))); hump = lambda x, m, w: math.sqrt(max(0.0, 1 - ((x - m) / w) ** 2))
     for y in range(S):

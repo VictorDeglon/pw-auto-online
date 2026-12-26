@@ -51,7 +51,7 @@ export function buildWaterworks({ THREE, scene, groundAt, addPoly, onRoad, merge
     put('plate', scaleUV(new THREE.CylinderGeometry(r, r, h, n, 1, true), reps, 1).translate(x, y0 + h / 2, z));
     put('plate', scaleUV(new THREE.ConeGeometry(r + 0.16, r * 0.085, n), 3, 0.2).translate(x, y0 + h + r * 0.0425 + 0.1, z)); // a low cone, its lip over the shell
     put('plate', scaleUV(new THREE.CylinderGeometry(r + 0.16, r + 0.16, 0.2, n, 1, true), reps, 0.05).translate(x, y0 + h, z));
-    put('steel', new THREE.CylinderGeometry(0.34, 0.34, 0.5, 12).translate(x, y0 + h + r * 0.085 + 0.3, z)); put('steel', new THREE.CylinderGeometry(0.55, 0.55, 0.1, 12).translate(x, y0 + h + r * 0.085 + 0.6, z)); // the vent
+    put('steel', new THREE.CylinderGeometry(0.34, 0.34, 0.5, 12).translate(x, y0 + h + r * 0.085 + 0.3, z)); put('steel', new THREE.CylinderGeometry(0.55, 0.55, 0.1, 20).translate(x, y0 + h + r * 0.085 + 0.6, z)); // the vent
     const a0 = -2.2, P = (rr, y, a = a0) => [x + Math.cos(a) * rr, y, z + Math.sin(a) * rr], da = 0.23 / r, top = y0 + h + 1.05; // the ladder, its safety hoops, and rails round the hatch
     for (const s of [-1, 1]) rod(P(r + 0.2, y0 + 0.3, a0 + s * da), P(r + 0.2, top, a0 + s * da), 0.028); for (let y = y0 + 0.6; y < y0 + h; y += 0.3) rod(P(r + 0.2, y, a0 - da), P(r + 0.2, y, a0 + da), 0.014, 4);
     for (let y = y0 + 2.4; y < y0 + h + 0.8; y += 1.1) put('steel', new THREE.TorusGeometry(0.36, 0.018, 4, 14).rotateX(Math.PI / 2).translate(...P(r + 0.52, y)));

@@ -15,6 +15,7 @@
 //   const W = lakeWater(THREE, scene, L, { WU, normals, grab, ground, facets })     W.update(camera)
 //     facets([x0, z0, x1, z1], f): calls f([p00, p10, p01, p11], flip) for each fine facet pair of the terrain in there (flip: split p10-p01)
 import { GRAB_GLSL } from './waterfx.js';
+import { smoothLine } from './curves.js';
 const RIM = 24, BIN = 16, FAR = 99;
 
 function hh(i, j) { let h = Math.imul(i | 0, 0x27d4eb2d) ^ Math.imul(j | 0, 0x165667b1); h = Math.imul(h ^ (h >>> 15), 0x85ebca6b); h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
@@ -25,7 +26,8 @@ function inside(x, z, p) { let c = false; for (let i = 0, n = p.length / 2, j = 
 export function planLakes(areas, natural) {
   const list = [], bins = new Map(), key = (i, j) => i * 65536 + j;
   for (const a of areas) {
-    if (a[0] !== 0) continue; const p = a[1], n = p.length / 2; if (n < 3) continue;
+    if (a[0] !== 0 || a[1].length < 6) continue; // the map's outline is straight pieces; the shore, its beds, the water and whatever asks for the outline later all go by its curve
+    const p0 = a[1], m0 = p0.length, shut = Math.hypot(p0[0] - p0[m0 - 2], p0[1] - p0[m0 - 1]) < 0.01, p = a[1] = smoothLine(shut ? p0.slice(0, m0 - 2) : p0, { closed: true, out: 0.6, cut: 1, corner: 6, fine: 2.4 }).p, n = p.length / 2;
     let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9, area = 0; for (let i = 0, j = n - 1; i < n; j = i++) { x0 = Math.min(x0, p[i * 2]); x1 = Math.max(x1, p[i * 2]); z0 = Math.min(z0, p[i * 2 + 1]); z1 = Math.max(z1, p[i * 2 + 1]); area += (p[j * 2] + p[i * 2]) * (p[j * 2 + 1] - p[i * 2 + 1]); }
     // the level: the elevation data lies flat over open water, so the middle of what it says inside is the water it saw
     const hs = [], st = Math.max(2, Math.sqrt((x1 - x0) * (z1 - z0) / 900)); for (let z = z0 + st / 2; z < z1; z += st) for (let x = x0 + st / 2; x < x1; x += st) if (inside(x, z, p)) hs.push(natural(x, z));
@@ -40,28 +42,32 @@ export function planLakes(areas, natural) {
     }
   }
   const out = { d: FAR, L: null };
-  // the distance to the waterline, which isn't the map's straight-sided outline: it wanders a metre or so either way
+  // the distance to the waterline, which isn't the map's straight-sided outline: it wanders a metre or so either way, in
+  // bays no tighter than the ground's facets can follow
   function at(x, z) {
     out.d = FAR; out.L = null; const B = bins.get(key(Math.floor(x / BIN), Math.floor(z / BIN))); if (!B) return out;
     for (const b of B) { let d = -FAR; if (b.e) { let m = 1e18; for (let i = 0; i < b.e.length; i += 4) { const ax = b.e[i], az = b.e[i + 1], dx = b.e[i + 2] - ax, dz = b.e[i + 3] - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1e-6))), q = (ax + dx * t - x) ** 2 + (az + dz * t - z) ** 2; if (q < m) m = q; }
-      d = (inside(x, z, b.L.p) ? -1 : 1) * Math.sqrt(m) + (vn(x / 11, z / 11) - 0.5) * 2.4 + (vn(x / 3.3 + 7, z / 3.3) - 0.5) * 0.8; } if (!out.L || d < out.d) { out.d = d; out.L = b.L; } }
+      d = (inside(x, z, b.L.p) ? -1 : 1) * Math.sqrt(m) + (vn(x / 13, z / 13) - 0.5) * 2.3 + (vn(x / 6.1 + 7, z / 6.1) - 0.5) * 0.7; } if (!out.L || d < out.d) { out.d = d; out.L = b.L; } }
     return out;
   }
   const bed = (L, s) => Math.min(L.deep, s * (0.2 + 0.012 * s)); // s metres out from the waterline: how deep
+  // The ground is drawn in facets a couple of metres wide, and the waterline is where they cut the water: on both sides of it, as far as one
+  // facet reaches, the ground runs at one slope (foot, for the spot), so that is where the line is and not up to 40 cm beside it
+  const REACH = 2.4, foot = k => 0.1 + 0.09 * k;
   function shape(x, z, h) {
     const q = at(x, z), L = q.L, d = q.d; if (!L) return h;
-    if (d <= 0) return Math.min(h, L.y - Math.max(0.02, bed(L, -d))); if (d >= RIM) return h;
-    const k = vn(x / 38 + 3, z / 38 + 9), lo = L.y + 0.03 + Math.min(d, 5) * (0.09 + 0.16 * k), hi = L.y + 0.12 + d * (0.3 + 1.1 * k * k); // a beach where k is low, a cut bank where it's high
+    if (d <= 0) { const s = -d, t = sst(REACH, REACH * 3, s), f = L.y - s * foot(vn(x / 38 + 3, z / 38 + 9)); return t > 0 ? f + (Math.min(h, L.y - bed(L, s)) - f) * t : f; } if (d >= RIM) return h; // (the land's own data may lie under the water's level right at its edge: a step there drew the shore in teeth)
+    const k = vn(x / 38 + 3, z / 38 + 9), e = foot(k), out = Math.max(0, d - REACH), lo = L.y + Math.min(d, REACH) * e + Math.min(out, 2.6) * (0.09 + 0.16 * k), hi = L.y + Math.min(d, REACH) * e + out * (0.3 + 1.1 * k * k); // a beach where k is low, a cut bank where it's high
     if (h < lo) return h + (lo - h) * (1 - sst(9, RIM, d));                // land lower than the water beside it (the data's own error, or a dam's far side): banked up
     return h > hi ? h - (h - hi) * (1 - sst(3, 15, d)) : h;                // land standing over it: laid back
   }
   return { list, dist: (x, z) => at(x, z).d, at, shape, bed,
     // the terrain cells the waterline runs through, cut n x n finer. pos(i, j, out) -> world x, z of a post of the grid
     // (fractions too); G, nx, ny: its heights; skip(x, z): not here (a road's own ground). -> Map k -> heights (n + 1)^2
-    refine({ G, nx, ny, pos, n = 5, cell, skip }) {
+    refine({ G, nx, ny, pos, n = 7, cell, skip }) {
       const M = new Map(), P = [0, 0], lerp = (a, b, t) => a + (b - a) * t;
       for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
-        pos(i + 0.5, j + 0.5, P); if (Math.abs(at(P[0], P[1]).d) > cell * 0.75 + 4) continue; let bad = false;
+        pos(i + 0.5, j + 0.5, P); if (Math.abs(at(P[0], P[1]).d) > cell * 0.75 + 2) continue; let bad = false;
         for (let b = 0; b <= 2 && !bad; b++) for (let a = 0; a <= 2 && !bad; a++) { pos(i + a / 2, j + b / 2, P); bad = skip(P[0], P[1]); } if (!bad) M.set(j * nx + i, null);
       }
       for (const k of M.keys()) {
