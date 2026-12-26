@@ -10,18 +10,26 @@
 //   const C = createStreams(THREE, scene, WU, normals, data, { groundAt, q, grab })   (WU: src/world/water.js's uniforms)
 //   C.update(dt, camera, month)   C.count (lines) C.km
 import { mirror } from './waterfx.js';
+import { smoothLine } from './curves.js';
 const TILE = 500;
 
+// a traced line ([x, z, level, width] in decimetres, a point every 6 m) as the curve it follows, with its level and width between the points
+export function creekCurve(L) {
+  const n = L.length / 4, p = []; for (let i = 0; i < n; i++) p.push(L[i * 4] / 10, L[i * 4 + 1] / 10); if (n < 3) return L;
+  const s = smoothLine(p, { out: 0.6, cut: 0.9, corner: 6, half: 2, fine: 2.2, fair: 0.8 }), q = s.p, m = q.length / 2, cum = [0], out = []; for (let i = 1; i < m; i++) cum.push(cum[i - 1] + Math.hypot(q[i * 2] - q[i * 2 - 2], q[i * 2 + 1] - q[i * 2 - 1]));
+  for (let i = 0, k = 0; i < m; i++) { while (k < n - 2 && s.at[k + 1] <= i) k++; const a = cum[s.at[k]], b = cum[s.at[k + 1]], t = b > a ? Math.max(0, Math.min(1, (cum[i] - a) / (b - a))) : 0; out.push(q[i * 2] * 10, q[i * 2 + 1] * 10, L[k * 4 + 2] + (L[k * 4 + 6] - L[k * 4 + 2]) * t, L[k * 4 + 3] + (L[k * 4 + 7] - L[k * 4 + 3]) * t); }
+  return out;
+}
 export function createStreams(THREE, scene, WU, normals, data, o) {
   const q = o.q ?? 1, groundAt = o.groundAt;
   const U = { uFlow: { value: 1 }, uWN: { value: normals } };
   // ---- the ribbons, a mesh per tile
   const tiles = new Map(), spots = []; let km = 0;
   const tileOf = (x, z) => { const k = Math.floor(x / TILE) + ',' + Math.floor(z / TILE); let t = tiles.get(k); if (!t) tiles.set(k, t = { P: [], UV: [], F: [], N: [], T: [], I: [], cx: (Math.floor(x / TILE) + 0.5) * TILE, cz: (Math.floor(z / TILE) + 0.5) * TILE }); return t; };
-  for (const L of data.lines) {
-    const n = L.length / 4; if (n < 2) continue;
+  for (const L0 of data.lines) {
+    const L = creekCurve(L0), n = L.length / 4; if (n < 2) continue;
     const X = i => L[i * 4] / 10, Z = i => L[i * 4 + 1] / 10, Y = i => L[i * 4 + 2] / 10, W = i => L[i * 4 + 3] / 10;
-    let along = 0;
+    let along = 0, wet = 0, all = 0; for (let i = 1; i < n; i++) all += Math.hypot(X(i) - X(i - 1), Z(i) - Z(i - 1));
     // each line goes into the tile of its first point (a creek's ribbon is long; its own bounding box culls it)
     const t = tileOf(X(0), Z(0)), base = t.P.length / 3, COLS = [-2.2, -1.05, 0, 1.05, 2.2]; // across, in half-widths: the bank, the water's edge, the middle
     for (let i = 0; i < n; i++) {
@@ -32,10 +40,10 @@ export function createStreams(THREE, scene, WU, normals, data, o) {
         const x = X(i) - tz * hw * c, z = Z(i) + tx * hw * c, g = groundAt(x, z);
         t.P.push(x, Math.abs(c) > 2 ? g + 0.04 : Y(i), z); t.UV.push(c, along); t.T.push(tx, tz);
         { const nl = Math.hypot(slope * tx, 1, slope * tz); t.N.push(slope * tx / nl, 1 / nl, slope * tz / nl); } // (the water's own tilt down the bed)
-        t.F.push(hw, slope, Math.min(1, Math.min(i, n - 1 - i) / 3)); // (fading out over the last 18 m where it goes into a culvert)
+        t.F.push(hw, slope, Math.min(1, Math.min(along, all - along) / 18)); // (fading out over the last 18 m where it goes into a culvert)
       }
       if (i) for (let c = 0; c < 4; c++) { const k = base + (i - 1) * 5 + c, k2 = k + 5; t.I.push(k, k + 1, k2, k + 1, k2 + 1, k2); } // (facing up)
-      if (q >= 0.5 && slope > 0.06 && i % 2 === 0 && spots.length < 1500) spots.push([X(i), Y(i), Z(i), hw, tx, tz, slope]); // spray where it drops
+      if (q >= 0.5 && slope > 0.06 && along >= wet && spots.length < 1500) { wet = along + 12; spots.push([X(i), Y(i), Z(i), hw, tx, tz, slope]); } // spray where it drops
     }
     km += along / 1000;
   }

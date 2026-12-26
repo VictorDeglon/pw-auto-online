@@ -112,7 +112,7 @@ export function buildPlaneModel(type, THREE) {
   if (type === 'prop') {
     // Single-Engine Stunt / Sport Plane
     // Fuselage
-    const fuse = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.4, 6.2, 10).rotateX(Math.PI / 2), white);
+    const fuse = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.4, 6.2, 24).rotateX(Math.PI / 2), white);
     fuse.position.set(0, 1.1, 0); g.add(fuse); body.push(fuse);
     // Canopy
     const can = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.6, 1.8), glass);
@@ -130,25 +130,25 @@ export function buildPlaneModel(type, THREE) {
     prop.position.set(0, 1.1, 3.15); g.add(prop);
     g.userData.prop = prop;
     // Wheels
-    const wGeo = new THREE.CylinderGeometry(0.3, 0.3, 0.2, 8).rotateZ(Math.PI / 2);
+    const wGeo = new THREE.CylinderGeometry(0.3, 0.3, 0.2, 16).rotateZ(Math.PI / 2);
     const wL = new THREE.Mesh(wGeo, dark); wL.position.set(-1.1, 0.3, 0.8); g.add(wL);
     const wR = new THREE.Mesh(wGeo, dark); wR.position.set(1.1, 0.3, 0.8); g.add(wR);
-    const wT = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.12, 8).rotateZ(Math.PI / 2), dark);
+    const wT = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.12, 12).rotateZ(Math.PI / 2), dark);
     wT.position.set(0, 0.2, -2.8); g.add(wT);
   } else if (type === 'jet') {
     // Executive Twin-Turbine Private Jet
-    const fuse = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 0.6, 12.0, 12).rotateX(Math.PI / 2), white);
+    const fuse = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 0.6, 12.0, 28).rotateX(Math.PI / 2), white);
     fuse.position.set(0, 1.6, 0); g.add(fuse); body.push(fuse);
     // Gold cheatline stripe
-    const stripe = new THREE.Mesh(new THREE.CylinderGeometry(1.12, 0.62, 0.6, 12).rotateX(Math.PI / 2), gold);
+    const stripe = new THREE.Mesh(new THREE.CylinderGeometry(1.12, 0.62, 0.6, 28).rotateX(Math.PI / 2), gold);
     stripe.position.set(0, 1.6, 1.2); g.add(stripe);
     // Swept Wings
     const wing = new THREE.Mesh(new THREE.BoxGeometry(14.8, 0.22, 2.8), white);
     wing.position.set(0, 1.2, -0.6); wing.rotation.y = 0.15; g.add(wing); body.push(wing);
     // Engines on rear fuselage
-    const engL = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.45, 2.6, 10).rotateX(Math.PI / 2), dark);
+    const engL = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.45, 2.6, 20).rotateX(Math.PI / 2), dark);
     engL.position.set(-1.6, 2.0, -3.2); g.add(engL);
-    const engR = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.45, 2.6, 10).rotateX(Math.PI / 2), dark);
+    const engR = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.45, 2.6, 20).rotateX(Math.PI / 2), dark);
     engR.position.set(1.6, 2.0, -3.2); g.add(engR);
     // T-Tail
     const fin = new THREE.Mesh(new THREE.BoxGeometry(0.18, 2.6, 2.2), white);

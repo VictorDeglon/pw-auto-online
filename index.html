@@ -639,6 +639,8 @@ import { RoadSurface } from './src/world/roadsurface.js';
 import { landNormals } from './src/world/landnormals.js';
 import { loadErosion } from './src/world/erosion.js';
 import { loadVegetation, prepare, Vegetation, natureUniforms, skirtMaterial } from './src/nature/vegetation.js';
+import { createBrush } from './src/nature/brush.js';
+import { createLandCover, COAST_SHORT } from './src/nature/landcover.js';
 import { createSkirts } from './src/nature/skirts.js';
 import { createSettle } from './src/nature/settle.js';
 import { makeContext, plantOne, treeRandom, palmScale, resolveSpecies, rootY, TINT } from './src/nature/placement.js';
@@ -648,7 +650,7 @@ import { buildCoverMap, GroundCover, scatterOnCover, loadCards } from './src/nat
 import { loadPHPlants, grassCard, groundCard } from './src/nature/phplants.js';
 import { growTrees, growShrubs, GROWN } from './src/nature/proctrees.js';
 import { wildPlanner } from './src/nature/wild.js';
-import { loadRocks, loadBoulders } from './src/nature/rocks.js';
+import { loadRocks, loadBoulders, pickStone, createScree } from './src/nature/rocks.js';
 import { createFauna } from './src/nature/fauna.js';
 import { createDust } from './src/fx/dust.js';
 import { lanesPerDir, laneOffset, arrivalDir, canArrive, buildIntersections } from './src/roadnet.js';
@@ -692,7 +694,7 @@ import { createPilot, BOATS as BOAT_STATS } from './src/pilot.js';
 import { groveTrees, inGrove, GROVES } from './src/world/groves.js'; // the avocado and citrus rows
 import { medianGround, medianPlants } from './src/nature/medians.js'; // the divided roads' planted medians
 import { bankPlants } from './src/nature/banks.js'; // what holds the slopes beside the main roads
-import { createTowns, townLook, townPlan, townSkips, townPlants, townRebuilt } from './src/world/towns/index.js'; // each town's own houses, plants and landmarks, one file a town
+import { createTowns, townLook, townPlan, townSkips, townPlants, townRebuilt, townClears } from './src/world/towns/index.js'; // each town's own houses, plants and landmarks, one file a town
 import { createEntries } from './src/world/entries.js'; // a neighbourhood's name where its street leaves the main road; the avocado stall
 import { buildWaterworks, onWorks, inWorks } from './src/world/waterworks.js'; // the plant above the school: tanks, basins, the covered reservoir
 import { createContact } from './src/world/contact.js'; // the dark patch under cars and people
@@ -1114,6 +1116,7 @@ function terrainAt(x, z) { // natural terrain only
   if (OUTER.ready && !inCorePhoto(x, z)) { const h = OUTER.terrainAt(x, z); if (h !== null) return h; }
   return coreTerrainAt(x, z);
 }
+let TOWNSIDE = null; // the towns' own places (src/world/towns), once they stand
 let LAKE_LAND = null; // the lakes' beds and banks (src/world/lakes.js), once the ground's data is in
 function coreTerrainAt(x, z) { const h = coreTerrainRaw(x, z); return LAKE_LAND ? LAKE_LAND.shape(x, z, h) : h; }
 function coreTerrainRaw(x, z) { // the ground as measured
@@ -1139,10 +1142,11 @@ function offLimits(x, z, margin = 1) { return !!ROADS && ROADS.onRoad(x, z, marg
 function groundAt(x, z) { const g = meshAt(x, z); return g !== null ? benchOver(x, z, g) : builtAt(x, z); }
 // the surface a foot actually lands on: the asphalt and walk ribbons sit a few cm over the road surface; elsewhere the
 // rendered ground mesh (not the smooth height, which a 4 m mesh only approximates)
+const townFloor = (x, z, y) => TOWNSIDE ? TOWNSIDE.floorAt(x, z, y) ?? -1e9 : -1e9; // a porch, a deck, a dock, a footbridge
 function standAt(x, z) {
-  if (ROADS && ROADS.onRoad(x, z, 0)) return heightAt(x, z) + 0.063;
+  if (ROADS && ROADS.onRoad(x, z, 0)) { const h = heightAt(x, z) + 0.063; return Math.max(h, townFloor(x, z, h + 0.6)); }
   const b = typeof BUILDER !== 'undefined' && BUILDER ? BUILDER.surfaceAt(x, z, heightAt(x, z) + 2) : -1e9;
-  return Math.max(groundAt(x, z) + 0.01, b);
+  const g = groundAt(x, z) + 0.01; return Math.max(g, b, townFloor(x, z, g + 0.6));
 }
 function feetAt(x, z) { // where a foot rests: as standAt, but on a flight of stairs the step itself (standAt: the slope through their noses)
   const s = standAt(x, z), t = PADS && PADS.tread ? PADS.tread(x, z) : null;
@@ -2136,6 +2140,13 @@ function ribbon(gb, p, width, off, lift, col, texW, mid, u0 = 0) { // mid: the t
 // face leaning back, and the walk level behind it. The walk is one strip, two where it isn't flat across (a drive's cut).
 // The concrete's shader (src/world/surfaces.js walkMaterial) goes by the uv's x: 0 and up, metres back from the curb's foot on a walk (4 and
 // up: any other slab); -1 to -1.46 the pan, from its flow line out to its lip; -3 to -2 a curb's face, foot to top
+// Inside a bend tighter than it lies out, an offset line runs back over itself: there its points go to where it crosses itself. V: the rows
+// along the line, V[i].r[j] = [x, y, z], (V[i].nx, V[i].nz) across it towards the street on side sg
+function unfold(V, sg) {
+  const n = V.length; for (let j = 0; j < V[0].r.length; j++) for (let i = 1; i < n; i++) { const P = k => V[k].r[j], a = P(i - 1), b = P(i), v = V[i]; if ((b[0] - a[0]) * -v.nz * sg + (b[2] - a[2]) * v.nx * sg > -1e-3) continue;
+    let hit = null; for (let l = 1; l < 60 && !hit; l++) for (let s = Math.max(0, i - 1 - l); s < i && !hit; s++) { const e = s + l + 1; if (e < i || e + 1 >= n) continue; const A = P(s), B = P(s + 1), C = P(e), D = P(e + 1), d = (B[0] - A[0]) * (D[2] - C[2]) - (B[2] - A[2]) * (D[0] - C[0]); if (Math.abs(d) < 1e-9) continue; const t = ((C[0] - A[0]) * (D[2] - C[2]) - (C[2] - A[2]) * (D[0] - C[0])) / d, u = ((C[0] - A[0]) * (B[2] - A[2]) - (C[2] - A[2]) * (B[0] - A[0])) / d; if (t >= 0 && t <= 1 && u >= 0 && u <= 1) hit = [s + 1, e, [A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t, A[2] + (B[2] - A[2]) * t]]; }
+    if (hit) { for (let k = hit[0]; k <= hit[1]; k++) V[k].r[j] = hit[2]; i = hit[1]; } else V[i].r[j] = a; }
+}
 const PAN = 0.457, BATTER = 0.05, PAN_C = [0.8, 0.79, 0.75], WALK_C = [0.86, 0.85, 0.81], CURB_C = { r: 0.8, g: 0.79, b: 0.75 };
 function curbEdge(gb, p, w2, sw, sg, pan) {
   const n = p.length / 2; if (n < 2) return; const D = [w2 - PAN, w2, w2 + BATTER, w2 + Math.min(1, sw / 2), w2 + sw - 0.03], V = []; let along = 0;
@@ -2149,7 +2160,7 @@ function curbEdge(gb, p, w2, sw, sg, pan) {
     const q = D.map(at), f = at(w2 - 0.06), b = at(w2 + 0.08), P = (k, y) => [q[k][0], y, q[k][1]], yf = drapeAt(f[0], f[1]) + 0.07, yt = Math.max(yf + 0.012, drapeAt(b[0], b[1]) + 0.066), ym = drapeAt(q[3][0], q[3][1]) + 0.066, yb = drapeAt(q[4][0], q[4][1]) + 0.066;
     V.push({ s: along, r: [P(0, pan ? drapeAt(q[0][0], q[0][1]) + 0.07 : 0), P(1, yf), P(2, yt), P(3, ym), P(4, yb)], bend: Math.abs(ym - yt - (yb - yt) * (D[3] - D[2]) / (D[4] - D[2])) > 0.006, nx: tz * sg, nz: -tx * sg });
   }
-  const C = { p: { r: PAN_C[0], g: PAN_C[1], b: PAN_C[2] }, w: { r: WALK_C[0], g: WALK_C[1], b: WALK_C[2] } }, U = [[-1 - PAN], [-1], [BATTER], [D[3] - w2], [D[4] - w2]];
+  unfold(V, sg); const C = { p: { r: PAN_C[0], g: PAN_C[1], b: PAN_C[2] }, w: { r: WALK_C[0], g: WALK_C[1], b: WALK_C[2] } }, U = [[-1 - PAN], [-1], [BATTER], [D[3] - w2], [D[4] - w2]];
   for (let i = 0; i < n - 1; i++) { const a = V[i], b = V[i + 1]; if (b.s - a.s < 1e-4) continue;
     const quad = (j, k, c, uj, uk, hx, hy, hz) => { tri(gb, a.r[j], b.r[j], b.r[k], c, c, c, [uj, a.s], [uj, b.s], [uk, b.s], hx, hy, hz); tri(gb, a.r[j], b.r[k], a.r[k], c, c, c, [uj, a.s], [uk, b.s], [uk, a.s], hx, hy, hz); };
     if (pan) quad(0, 1, C.p, U[0][0], U[1][0], 0, 1, 0);
@@ -3702,7 +3713,7 @@ function legAt(e, n, d, o) { if (e.a === n) edgePos(e, d, o); else { edgePos(e, 
 // leg, in line with the crossing street's sidewalks (yellow near a school, as in California); on each leg that has to
 // stop (junctionRules) a stop line just short of the crosswalk, and a STOP sign on its right unless a mapped one stands
 // there (mapped(x, z)). The signs to put up go to stops as [x, z, facing x, facing z].
-const STOP_SPOTS = [[2, 1.1], [4, 1.1], [0, 2.4], [3, 2.4], [7, 1.1], [7, 2.4], [0, 4], [11, 1.1]]; // [metres further back, metres off the road's edge]
+const STOP_SPOTS = [[2, 1.1], [4, 1.1], [0, 2.4], [3, 2.4], [7, 1.1], [7, 2.4], [0, 4], [11, 1.1], [0, 0.6], [15, 1.1], [15, 2.4], [20, 1.1]]; // [metres further back, metres off the road's edge]
 function junctionKit(n, stops, mapped, crossed = () => false) {
   const legs = nodeEdges[n].map(i => edges[i]).filter(e => e.a !== e.b && e.t >= 1 && e.t <= 5); if (legs.length < 3) return;
   const cx = NX[n * 2], cz = NX[n * 2 + 1]; if (nearSignal(cx, cz, 32)) return;
@@ -3791,6 +3802,7 @@ function buildSigns() {
 // ---------------- models
 const PLANT_CLEAR = []; // [flat polygon]: places with their own ground (shops, car lots): no trees, brush or grass
 function clearPlants(poly) { PLANT_CLEAR.push(poly); }
+for (const q of townClears()) clearPlants(q); // the towns' own paths, floors and tracks
 // how much the brush underfoot slows you (1: open ground). Chaparral is dense and woody: walking through it is a slog,
 // trails and roads are clear (the cover map's brush density, src/nature/groundcover.js)
 function brushDrag(x, z) {
@@ -3942,14 +3954,14 @@ async function plantNature() {
   } catch (e) { console.warn('[nature] grown trees', e); }
   try { // Poway's wild shrubs, grown in code: the sage scrub's and the chaparral's (src/nature/proctrees.js, planted by src/nature/wild.js)
     const grown = await growShrubs(THREE, renderer, { detail: { potato: 0.45, low: 0.6, medium: 0.8 }[GFX.id] || 1 }); for (const [k, sp] of grown) NATURE.lib.species.set(k, sp); nearShrubs(NATURE.lib);
-  } catch (e) { console.warn('[nature] grown shrubs', e); }
+  } catch (e) { console.error('[nature] grown shrubs', e); }
   try { // scanned shrubs, wild bushes, ice plant, stones and pebbles, dead branches (src/nature/phplants.js, Poly Haven CC0)
     const NEAR = { gazania: 22, pebbles: 14, stone: 20, branches: 14 };
     const ph = await loadPHPlants(THREE, gltfLoader, renderer); for (const [k, sp] of ph) { sp.near = NEAR[k] ?? 20; NATURE.lib.species.set(k, sp); }
   } catch (e) { console.warn('[nature] scanned plants', e); }
   let rockList = [];
   try { // granite boulders and slabs where the aerial photo shows them, out of town (src/nature/rocks.js)
-    const [rocks, list] = await Promise.all([loadRocks(THREE, gltfLoader, renderer), loadBoulders()]);
+    const [rocks, list] = await Promise.all([loadRocks(THREE, renderer, { near: GFX.id === 'potato' || GFX.id === 'low' ? 60 : GFX.id === 'ultra' ? 160 : 110 }), loadBoulders()]);
     for (const [k, sp] of rocks) NATURE.lib.species.set(k, sp); rockList = list;
   } catch (e) { console.warn('[nature] boulders', e); }
   await prepare(THREE, renderer, NATURE.lib.species.values()); // one draw a plant, and lighter copies for the middle distance
@@ -3964,6 +3976,11 @@ async function plantNature() {
   for (let i = 0, n = D.trees.length / 4; i < n; i++) { tileOf(D.trees[i * 4], D.trees[i * 4 + 1]).trees.push(i); if ((i & 16383) === 0) await breathe(); }
   for (let i = Math.floor(D.bounds[0] / TS); i <= Math.floor(D.bounds[2] / TS); i++) for (let j = Math.floor(D.bounds[1] / TS); j <= Math.floor(D.bounds[3] / TS); j++) tileOf(i * TS + 1, j * TS + 1);
   const rockLib = NATURE.lib.species.get('boulder');
+  // a stone set in the ground: its ground line on the lowest ground round its foot, its own shape for what stops you. w: metres across; kinds as pickStone; b: how light; solid: from what width on it stops you
+  const setStone = (x, z, w, rnd, { kinds, b = 0.94, solid = 1.1, sunk = 0, turn } = {}) => { const vi = pickStone(rockLib, w, rnd, kinds), R = rockLib.variants[vi], sc = w / R.width, y = groundAt(x, z), a = turn ?? rnd() * TAU; let lo = y; if (w > 0.7) for (let k = 0; k < 6; k++) lo = Math.min(lo, groundAt(x + Math.cos(k * 1.047) * w * 0.4, z + Math.sin(k * 1.047) * w * 0.4));
+    const by = Math.max(lo - R.foot * sc, y - R.foot * sc - (R.height - R.foot) * sc * 0.45) - sunk * (R.height - R.foot) * sc; if (!V.add('boulder', x, by, z, a, sc, vi, [b, b * 0.995, b * 0.985])) return null;
+    if (w >= solid) { const H = R.hull, P = [], c = Math.cos(a), s = Math.sin(a); for (let k = 0; k < H.length; k += 2) P.push(x + (H[k] * c + H[k + 1] * s) * sc, z + (-H[k] * s + H[k + 1] * c) * sc); addPoly(P, y - 1.5, by + R.height * sc * (R.kind === 'bed' ? 0.7 : 0.9)); }
+    return { y: by, top: by + R.height * sc, R, sc }; };
   if (rockLib) for (const [lat, lon, size, conf] of rockList) { if (conf < 0.7 || size < 2) continue; const p = ll(lat, lon); if (p && inCorePhoto(p.x, p.z)) tileOf(p.x, p.z).rocks.push([p.x, p.z, size]); }
   if (ROADS && SURF) { const mp = medianPlants(ROADS.medians || [], 22000); for (const g of mp.low) SETPLANTS.push(g); for (const g of mp.trees) if (!ROADS.onAsphalt(g[1], g[2], 0.7)) GARDEN.push(g); console.info('[nature] medians', mp.low.length, 'plants', mp.trees.length, 'trees'); }
   for (const g of GARDEN) tileOf(g[1], g[2]).gardens.push(g);
@@ -3988,15 +4005,10 @@ async function plantNature() {
     if (rockLib && t.rocks.length) { const rr = mulberry(seedOf(t, 1));
       for (const [x, z, size] of t.rocks) {
         if (ctx.built(x, z) >= 2 || offLimits(x, z, 2) || ROAD_FIT.inside(x, z)) continue;
-        const vi = Math.floor(rr() * rockLib.variants.length), RV = rockLib.variants[vi], wdt = size * (0.7 + rr() * 0.35), sc = wdt / Math.max(0.3, RV.width);
-        const y = groundAt(x, z), sink = RV.height * sc * (0.18 + rr() * 0.15), b = 0.8 + rr() * 0.22;
-        if (!V.add('boulder', x, y - sink, z, rr() * Math.PI * 2, sc, vi, [b * 0.9, b * 0.9, b * 0.88])) continue; // weathered granite: grey-tan, never orange (STYLE.md)
-        if (wdt >= 2.5) { const r = wdt * 0.38, P = []; for (let k = 0; k < 6; k++) P.push(x + Math.cos(k * Math.PI / 3) * r, z + Math.sin(k * Math.PI / 3) * r); addPoly(P, y - 1, y - sink + RV.height * sc * 0.9); }
-        counts.boulder = (counts.boulder || 0) + 1;
-        if (wdt >= 3.2) { const rp = mulberry(((Math.floor(x * 7) * 73856093) ^ (Math.floor(z * 7) * 19349663)) >>> 0 || 1), np = 1 + (rp() < 0.5 ? 1 : 0) + (wdt >= 4.5 ? 1 : 0); // a pile: smaller boulders round its foot, by its own place
-          for (let k = 0; k < np; k++) { const a = rp() * Math.PI * 2, dd = wdt * (0.45 + rp() * 0.6), px = x + Math.cos(a) * dd, pz = z + Math.sin(a) * dd, w2 = wdt * (0.2 + rp() * 0.32), vj = Math.floor(rp() * rockLib.variants.length), RJ = rockLib.variants[vj], s2 = w2 / Math.max(0.3, RJ.width), b2 = 0.78 + rp() * 0.22;
-            if (offLimits(px, pz, w2 * 0.5 + 0.5) || ctx.built(px, pz) >= 2 || inParkingLot(px, pz)) continue;
-            if (V.add('boulder', px, groundAt(px, pz) - RJ.height * s2 * (0.2 + rp() * 0.2), pz, rp() * Math.PI * 2, s2, vj, [b2 * 0.9, b2 * 0.89, b2 * 0.86])) counts.boulder++; } }
+        const wdt = size * (0.72 + rr() * 0.35), rp = mulberry(((Math.floor(x * 7) * 73856093) ^ (Math.floor(z * 7) * 19349663)) >>> 0 || 1), steep = Math.abs(groundAt(x + 2, z) - groundAt(x - 2, z)) + Math.abs(groundAt(x, z + 2) - groundAt(x, z - 2)); // weathered granite: grey-tan, never orange (STYLE.md)
+        const S0 = setStone(x, z, wdt, rr, { b: 0.86 + rr() * 0.2, kinds: wdt > 4 && steep < 1.6 && rp() < 0.3 ? ['bed'] : wdt > 3 && rp() < 0.6 ? ['big'] : ['stone', 'tall', 'big'] }); if (!S0) continue; counts.boulder = (counts.boulder || 0) + 1;
+        if (wdt >= 3.2) for (let k = 0, np = 1 + (rp() < 0.5 ? 1 : 0) + (wdt >= 4.5 ? 1 : 0); k < np; k++) { const a = rp() * TAU, w2 = wdt * (0.2 + rp() * 0.34), dd = wdt * (0.42 + rp() * 0.5), px = x + Math.cos(a) * dd, pz = z + Math.sin(a) * dd; // a pile round the big ones; the cobbles at every foot are rocks.js createScree's
+          if (offLimits(px, pz, w2 * 0.5 + 0.5) || ctx.built(px, pz) >= 2 || inParkingLot(px, pz)) continue; if (setStone(px, pz, w2, rp, { b: 0.84 + rp() * 0.22, kinds: ['stone'], sunk: rp() * 0.25 })) counts.boulder++; }
       } }
     if (t.gardens.length) { const rr = mulberry(seedOf(t, 2)), rg = mulberry(seedOf(t, 9)); // foundation shrubs and a front-yard tree each (src/world/yards.js); gazania beds by some
       for (const [want, x, z, s, hs, med] of t.gardens) {
@@ -4013,8 +4025,7 @@ async function plantNature() {
     if (t.set) { const rs = mulberry(seedOf(t, 11)); for (const g of t.set) { // what was planted on purpose: road banks (src/nature/banks.js), entries' beds (src/world/entries.js)
       const u = [rs(), rs(), rs()]; if (g.med ? ROADS.onAsphalt(g.x, g.z, 0.2) : keepOut(g.x, g.z, g.bed ? -0.2 : 0.3) || yardBlocked(g.x, g.z) || PHS.phsSkip(g.x, g.z)) continue; /* (a median lies within a walk's width of its road) */ if (g.sp === 'gazania') { gazania(rs, g.x, g.z, 2 + Math.floor(u[0] * 3), 0.7); continue; }
       const sp = NATURE.lib.species.has(g.sp) ? g.sp : resolveSpecies(NATURE.lib, g.sp), L = sp && NATURE.lib.species.get(sp); if (!L) continue; const vi = Math.floor(u[0] * L.variants.length), GV = L.variants[vi], sc = g.s / Math.max(0.2, g.by === 'w' ? GV.width : GV.height);
-      if (sp === 'boulder') { const y = groundAt(g.x, g.z), top = GV.height * sc, b = 0.76 + u[2] * 0.2; if (!V.add(sp, g.x, y - top * (0.2 + 0.18 * u[2]), g.z, u[1] * TAU, sc, vi, [b, b, b * 0.97])) continue; counts.set = (counts.set || 0) + 1; // a stone lies in the ground, not on it
-        if (g.s > 1.1) { const r = g.s * 0.38, P = []; for (let k = 0; k < 6; k++) P.push(g.x + Math.cos(k * Math.PI / 3) * r, g.z + Math.sin(k * Math.PI / 3) * r); addPoly(P, y - 1, y + top * 0.65); } continue; }
+      if (sp === 'boulder') { if (setStone(g.x, g.z, g.s, rs, { b: 0.82 + u[2] * 0.2, kinds: g.kinds || ['stone'], sunk: 0.15 * u[1] })) counts.set = (counts.set || 0) + 1; continue; } // a stone lies in the ground, not on it
       if (V.add(sp, g.x, groundAt(g.x, g.z) - 0.05, g.z, u[1] * TAU, sc, vi, g.t || [1, 1, 1])) counts.set = (counts.set || 0) + 1; } }
     if (t.groves) for (const g of t.groves) { // the old groves' rows (src/world/groves.js)
       const sp = resolveSpecies(NATURE.lib, g.sp), L = sp && NATURE.lib.species.get(sp); if (!L || keepOut(g.x, g.z, 1.3)) continue;
@@ -4073,8 +4084,8 @@ async function plantNature() {
       let acc = 0; for (let k = 0; k + 3 < p0.length; k += 2) { const ax = p0[k], az = p0[k + 1], bx = p0[k + 2], bz = p0[k + 3], L = Math.hypot(bx - ax, bz - az); if (L < 0.01) continue; const tx = (bx - ax) / L, tz = (bz - az) / L;
         for (let s2 = (3 - acc % 3); s2 < L; s2 += 2.2) { if (rr() > 0.42) continue; const side = rr() < 0.5 ? -1 : 1, edge = rr() < 0.88, o = off + (edge ? side * (1.15 + rr() * 0.5) : (rr() - 0.5) * 1.6);
           const x = ax + tx * s2 - tz * o, z = az + tz * s2 + tx * o; if (offLimits(x, z, 0.2) && !edge) continue;
-          const vi = Math.floor(rr() * lib.variants.length), RV = lib.variants[vi], wdt = edge ? 0.14 + rr() * rr() * 0.55 : 0.07 + rr() * 0.1, s3 = wdt / Math.max(0.3, RV.width), b = 0.82 + rr() * 0.2;
-          if (V.add('boulder', x, groundAt(x, z) - RV.height * s3 * 0.35, z, rr() * Math.PI * 2, s3, vi, [b * 1.02, b * 0.95, b * 0.85])) ns++; }
+          const wdt = edge ? 0.14 + rr() * rr() * 0.55 : 0.07 + rr() * 0.1;
+          if (setStone(x, z, wdt, rr, { b: 0.86 + rr() * 0.2, kinds: ['stone'] })) ns++; }
         acc += L; } });
     NATURE.trailStones = ns; await show();
   }
@@ -4120,16 +4131,23 @@ async function plantNature() {
     const gravelCard = await groundCard(THREE, gltfLoader, renderer).catch(() => null); // gravel, stones and twigs for the bare ground (phplants.js)
     const cards = await loadCards(THREE, undefined, { tall: tallCard, lawn: lawnCard, gravel: gravelCard }).catch(e => { console.warn('[nature] scanned grass cards', e); return null; });
     const before = new Set(scene.children);
-    const standAt = (x, z) => PHS.groundAt(x, z) ?? groundAt(x, z); NATURE.gc = new GroundCover(THREE, scene, NATURE.cover, standAt, NATURE.U, { quality: GRASS_Q, cards, mowAt: (x, z) => { if (onPaving(x, z)) return -0.3; const h = houseAt(x, z); return h >= 2 ? 0.26 : h ? 0.55 : 1; } });
+    const standAt = (x, z) => PHS.groundAt(x, z) ?? groundAt(x, z); NATURE.gc = new GroundCover(THREE, scene, NATURE.cover, standAt, NATURE.U, { quality: GRASS_Q, cards, mowAt: (x, z) => { if (onPaving(x, z)) return -0.3; const h = houseAt(x, z); return h >= 2 ? 0.26 : h ? 0.55 : COAST_SHORT[biomeAt(x, z)] || 1; } }); // (short toward the sea)
     const gcNew = sceneSince(before); for (const m of gcNew) m.visible = false; await showCompiled(gcNew.map(m => (m.visible = true, m)));
     const C = NATURE.cover; setGroundLand(TX.ground, C.landTex, [C.x0, C.z0, C.sx, C.sz]); // lawns and dry gardens in the ground itself
+    // the same for the outer world, tile by tile as their photos come in (src/nature/landcover.js): grass and brush everywhere, not only here
+    const LC = NATURE.land = createLandCover({ THREE, core: C, bounds: PHOTO_R, biome: biomeAt, slopeAt: (x, z) => Math.hypot(groundAt(x + 4, z) - groundAt(x - 4, z), groundAt(x, z + 4) - groundAt(x, z - 4)) / 8, heightAt: groundAt, sea: OUTER.seaLevel(), clear: () => PLANT_CLEAR, ready: c => { NATURE.gc.setCover(c); setGroundLand(TX.ground, c.landTex, [c.x0, c.z0, c.sx, c.sz]); } });
+    if (GFX.id !== 'potato') for (const t of OUTER.tiles.values()) if (t.trees && t.photo) LC.add(t, t.photo.image);
     if (GFX.id !== 'potato') { // the roots, twigs, fallen leaves and litter that tie the trees near you to the ground (src/nature/skirts.js)
       const S = createSkirts({ THREE, scene, veg: V, near: (sp, v) => skirtMaterial(THREE, NATURE.U, NATURE.lib.species.get(sp), v), ground: TX.ground, groundAt: standAt, open: (x, z) => !yardBlocked(x, z) && !(LAKE_LAND.dist(x, z) < 0.3),
         tended: (x, z) => { const c = C.at(x, z); return houseAt(x, z) >= 2 || (c && c[0] > 110) ? 1 : 0; }, month: clock.month, q: { low: 0.3, medium: 0.7 }[GFX.id] ?? 1 });
       NATURE.gc.shared.uTrunk.value = S.trunks; await warmLoose(S.warmSet()); NATURE.skirts = S;
+      if (rockLib && GRASS_Q > 0) { const C = createScree(THREE, scene, V, { groundAt, reach: GRASS_Q > 0.7 ? 32 : 20, clear: (x, z, w) => !offLimits(x, z, w * 0.5) && !ROAD_FIT.inside(x, z) && !inParkingLot(x, z) }); if (C) { await warmLoose(C.meshes); NATURE.scree = C; } }
       // weeds in the seams of the streets, leaves in the gutters, fig and bougainvillea up the walls (src/nature/settle.js)
       const T = createSettle({ THREE, scene, U: NATURE.U, roads: () => ROADS, heightAt, veg: V, walls: wallsNear, open: (x, z) => !solidAt(x, z), paved: (x, z) => onPaving(x, z) || inParkingLot(x, z) || (!!ROADS && ROADS.onRoad(x, z)), month: clock.month, q: { low: 0.3, medium: 0.65 }[GFX.id] ?? 1 });
       await warmLoose([T.warm(), ...(LAMPS.near || [])]); NATURE.settle = T; }
+    if (GRASS_Q > 0) { // the brush that covers the hills, near and far: worked out plant by plant on the GPU round you (src/nature/brush.js)
+      const B = createBrush({ THREE, scene, veg: V, U: NATURE.U, field: (x, z, o) => WILD.field(x, z, LC.at(x, z), o), groundAt: standAt, fine: NATURE.gc.shared, reach: { low: 230, medium: 360, high: 560 }[GFX.id] ?? 760, q: { low: 0.4, medium: 0.8, high: 1.2 }[GFX.id] ?? 1.6, shadow: GFX.shadows > 0 });
+      if (B) { await warmLoose(B.meshes); NATURE.brush = B; } }
     // wildlife round you (src/nature/fauna.js): hawks, ravens, rabbits, ground squirrels and their burrows, coyotes at night
     const fauna = createFauna({ THREE, scene, groundAt, surfaceAt: heightAt, onRoad: (x, z) => !!ROADS && ROADS.onRoad(x, z, 1), focus: () => focusPos(), hour: () => hour, q: { potato: 0, low: 0.45, medium: 0.75, high: 1, ultra: 1.25 }[GFX.id] ?? 0.75,
       cover: (x, z) => { const c = C.at(x, z); return c ? [c[0] / 255, c[1] / 255, c[2] / 255, c[3] / 255] : null; }, built: (x, z) => Math.min(1, ctx.built(x, z) / 6) });
@@ -4226,11 +4244,14 @@ async function buildEdgeWalls() { // async: the walls and fences of the whole ma
       const [x0, z0] = run[i], [x1, z1] = run[i + 1], L = Math.hypot(x1 - x0, z1 - z0); if (L < 0.2) continue; const nx = -(z1 - z0) / L, nz = (x1 - x0) / L, ch = chunkAt((x0 + x1) / 2, (z0 + z1) / 2);
       const g0 = Math.min(drapeAt(x0, z0), drapeAt(x1, z1)) - 0.3, top = Math.max(drapeAt(x0, z0), drapeAt(x1, z1)) + H, vH = top - g0;
       FAC = [total + 0.01, vH, STYLE.shed, seed]; const r0 = ch.wall[3].p.length / 3;
-      for (const sg of [1, -1]) { const ax = x0 + nx * T * sg, az = z0 + nz * T * sg, bx = x1 + nx * T * sg, bz = z1 + nz * T * sg;
-        tri(ch.wall[3], [ax, g0, az], [bx, g0, bz], [bx, top, bz], c, c, c, [along, 0], [along + L, 0], [along + L, vH], nx * sg, 0, nz * sg);
-        tri(ch.wall[3], [ax, g0, az], [bx, top, bz], [ax, top, az], c, c, c, [along, 0], [along + L, vH], [along, vH], nx * sg, 0, nz * sg); }
-      FAC = null;
-      obox(ch.wall[3], (x0 + x1) / 2, (z0 + z1) / 2, (x1 - x0) / L, (z1 - z0) / L, L / 2 + 0.01, T + 0.035, top, top + 0.07, cap);
+      // round a bend the panel bends with the street: in pieces turning 3 degrees each, its faces shaded as one
+      const h0 = Math.atan2(run[i][3], run[i][2]), dh = Math.atan2(run[i][2] * run[i + 1][3] - run[i][3] * run[i + 1][2], run[i][2] * run[i + 1][2] + run[i][3] * run[i + 1][3]), K = Math.abs(dh) < 0.02 || Math.abs(dh) > 0.8 ? 1 : Math.min(6, Math.ceil(Math.abs(dh) / 0.055));
+      const at = q => { if (K === 1) return [x0 + (x1 - x0) * q, z0 + (z1 - z0) * q, nx, nz]; const h = h0 + dh * q, u = 1 - q, a = 3 * u * u * q, b = 3 * u * q * q, l = L / 3, wx = u * u * u + a, wz = b + q * q * q; return [x0 * wx + x1 * wz + (Math.cos(h0) * a - Math.cos(h0 + dh) * b) * l, z0 * wx + z1 * wz + (Math.sin(h0) * a - Math.sin(h0 + dh) * b) * l, -Math.sin(h), Math.cos(h)]; };
+      const caps = []; for (let q = 0, A = at(0); q < K; q++) { const B = at((q + 1) / K), ua = along + L * q / K, ub = along + L * (q + 1) / K; caps.push([A, B]);
+        for (const sg of [1, -1]) { const a = [A[0] + A[2] * T * sg, g0, A[1] + A[3] * T * sg], b = [B[0] + B[2] * T * sg, g0, B[1] + B[3] * T * sg], na = [A[2] * sg, 0, A[3] * sg], nb = [B[2] * sg, 0, B[3] * sg], bt = [b[0], top, b[2]];
+          triRound(ch.wall[3], a, b, bt, c, [ua, 0], [ub, 0], [ub, vH], na, nb, nb); triRound(ch.wall[3], a, bt, [a[0], top, a[2]], c, [ua, 0], [ub, vH], [ua, vH], na, nb, na); }
+        A = B; }
+      FAC = null; for (const [A, B] of caps) { const l = Math.hypot(B[0] - A[0], B[1] - A[1]) || 1; obox(ch.wall[3], (A[0] + B[0]) / 2, (A[1] + B[1]) / 2, (B[0] - A[0]) / l, (B[1] - A[1]) / l, l / 2 + 0.01, T + 0.035, top, top + 0.07, cap); }
       if (i % 3 === 0) obox(ch.wall[3], x0, z0, (x1 - x0) / L, (z1 - z0) / L, 0.24, 0.24, g0, top + 0.18, c.clone().multiplyScalar(1.04)); // pilaster
       addPoly([x0 + nx * 0.14, z0 + nz * 0.14, x1 + nx * 0.14, z1 + nz * 0.14, x1 - nx * 0.14, z1 - nz * 0.14, x0 - nx * 0.14, z0 - nz * 0.14], g0, top);
       if (i + 2 < run.length && i % 2 === 0) { const [x2, z2] = run[i + 2], q = Math.floor((x0 + x2) / 80) * 100003 + Math.floor((z0 + z2) / 80); if (Math.abs((x1 - x0) * (z2 - z1) - (z1 - z0) * (x2 - x1)) < 0.35) { let c = EDGE_WALLS.get(q); if (!c) EDGE_WALLS.set(q, c = []); c.push([x0, z0, x2, z2, polys[polys.length - 1], fr01(x0 * 12.9898 + z0 * 78.233)]); } }
@@ -4840,7 +4861,6 @@ function cullCore(dt) {
   if (far === coreFar) return; coreFar = far;
   const wide = [KIT_ROOT, SIGNMESH, SIGNALS && SIGNALS.group];
   if (NATURE.veg && NATURE.veg.meshes) wide.push(...NATURE.veg.meshes.values());
-  if (NATURE.gc) for (const L of NATURE.gc.layers) wide.push(L.mesh);
   for (const m of wide) if (m) m.visible = !far;
 }
 const PHOTO_R = photoRect();
@@ -5007,7 +5027,7 @@ function plantTile(t, img) {
   const N = 256, C = 2000 / N, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0, N, N);
   const px = g.getImageData(0, 0, N, N).data, veg = new Vegetation(THREE, NATURE.lib, scene, NATURE.U, { farLayer: FAR_LAYER }), probe = { x: 0, z: 0 };
   const dens = new Map(); for (const b of t.blds) { const k = Math.floor(b[2][0] / 125) * 100000 + Math.floor(b[2][1] / 125); dens.set(k, (dens.get(k) || 0) + 1); }
-  const kit = { veg, ti: [], props: [] }; let nt = 0, ns = 0;
+  const kit = { tile: t, veg, ti: [], props: [] }; let nt = 0, ns = 0;
   const RN = mulberry(((Math.floor(t.x0) * 73856093) ^ (Math.floor(t.z0) * 19349663) ^ 0x5bd1e995) >>> 0 || 1), rnd = (a, b) => a + RN() * (b - a); // the tile's own numbers: a tile dropped and planted again grows the same plants
   const pickE = list => { let tw = 0; for (const e of list) tw += e[1]; let q = RN() * tw; for (const e of list) { q -= e[1]; if (q <= 0) return e; } return list[0]; }; // [species, weight, heights?]
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
@@ -5036,9 +5056,11 @@ function plantTile(t, img) {
     }
   }
   veg.build(); for (const m of veg.all()) { m.matrixAutoUpdate = false; m.updateMatrix(); }
+  if (NATURE.land && GFX.id !== 'potato') NATURE.land.add(t, img).then(() => { if (NATURE.brush && t.trees) NATURE.brush.refresh(t.x0, t.z0, t.x0 + 2000, t.z0 + 2000); });
   return kit;
 }
 function dropTrees(kit) {
+  if (NATURE.land && kit.tile) NATURE.land.drop(kit.tile);
   for (const ti of kit.ti) { treeDead.add(ti); const x = treeC[ti * 2], z = treeC[ti * 2 + 1], c = cgrid.get(ckey(Math.floor(x / CELL), Math.floor(z / CELL))); if (c) { const j = c.t.indexOf(ti); if (j >= 0) c.t.splice(j, 1); } }
   dropOuterKit({ props: kit.props, meshes: [] });
   kit.veg.dispose();
@@ -5169,7 +5191,7 @@ function drawFrame() {
   if (FRESH.length) forceFresh();
   // what grows round you, by where the camera ended up this frame: only the grass and the near plants in the picture
   const now = performance.now(), dt = Math.min(0.1, (now - VEG_T.at) / 1000); VEG_T.at = now;
-  if (ERO_CLIP) { aerPx(camera.position.x, camera.position.z, _tmpA); ERO_CLIP.update(_tmpA[0] / CELLPX, _tmpA[1] / CELLPX); } if (NATURE.gc) NATURE.gc.view(camera); if (NATURE.veg) NATURE.veg.follow(0, camera); OUTER.vegNear(dt, camera); PROF.mark('nearVeg');
+  if (ERO_CLIP) { aerPx(camera.position.x, camera.position.z, _tmpA); ERO_CLIP.update(_tmpA[0] / CELLPX, _tmpA[1] / CELLPX); } if (NATURE.gc) NATURE.gc.view(camera); if (NATURE.brush) NATURE.brush.view(camera); if (NATURE.veg) NATURE.veg.follow(0, camera); OUTER.vegNear(dt, camera); PROF.mark('nearVeg');
   CONTACT ||= createContact({ THREE, scene, strong: !GFX.shadows }); ON_FOOT[0] = player.inCar || player.ride || FLY.craft ? null : player; CONTACT.update(camera.position, vehicles, peds, groundAt, ON_FOOT);
   POST.render(scene, camera, nightAmount);
   if (FORCED.length) { for (const [m, vis, sh] of FORCED) { m.frustumCulled = true; m.visible = vis; m.castShadow = sh; } FORCED.length = 0; }
@@ -6918,7 +6940,7 @@ let nightAmount = 0;
 // (and keeps the night fill that makes the streets readable); the impostor trees keep lighting themselves with the full
 // amount, as their near meshes get the sky from the map.
 const _hz = new THREE.Color(), _air = new THREE.Color(), _sc = new THREE.Color(), _gN = new THREE.Color(), _gF = new THREE.Color(), _sky = new THREE.Color();
-const SODIUM = hex('#ff9a5c'), GROUND_ALB = hex('#6a5640'); // sun-baked decomposed granite, stucco and dry grass
+const RAIN_AIR = hex('#8fa3b5'), SODIUM = hex('#ff9a5c'), GROUND_ALB = hex('#6a5640'); // sun-baked decomposed granite, stucco and dry grass
 function updateAtmos(dt, day, night, hor, top, ld) {
   vegHemi.color.copy(hemi.color); vegHemi.groundColor.copy(hemi.groundColor); vegHemi.intensity = hemi.intensity;
   if (CLOUDS) { CLOUDS.update(dt, camera); POST.U.tCsh.value = CLOUDS.shadow.tex.value; POST.U.uCsC.value.copy(CLOUDS.shadow.uC.value); }
@@ -6939,14 +6961,16 @@ function updateAtmos(dt, day, night, hor, top, ld) {
   }
   if (ATM) {
     const fc = scene.fog.color, l = fc.r * 0.2126 + fc.g * 0.7152 + fc.b * 0.0722;
+    const F = weather.fog, dawnK = Math.exp(-((hour - 6.9) ** 2) / 1.6) * (1 - weather.rain * 0.4), wU = NATURE.U; // what each kind of weather does to the distance: STYLE.md, "Distance"
     _hz.copy(fc).lerp(_sky.setScalar(l), 0.12).add(_sc.copy(SODIUM).multiplyScalar(0.02 * night * skyU.glow.value)); // haze: lit by the sky
-    _air.copy(fc).lerp(top, 0.3);                                                                                      // air: blue-grey
+    _air.copy(fc).lerp(top, 0.3 + 0.12 * day * (1 - weather.cloud)); if (weather.rain > 0.01) _air.lerp(_gN.copy(RAIN_AIR).multiplyScalar(l * 1.6), weather.rain * 0.5); // air: blue-grey, slate in rain
     _sc.copy(sun.color).multiplyScalar(sun.intensity * 0.12);
     ATM.update({
       sunDir: ld, sunCol: _sc, haze: _hz, air: _air,
-      hazeDensity: 0.00024 + Math.pow(weather.fog, 1.6) * 0.014 + weather.rain * 0.0016 + weather.haze * 0.0007 + weather.cloud * 0.00015,
-      hazeScale: 150 + weather.fog * 260 + weather.rain * 120, airDensity: 0.00013 + weather.rain * 0.0003 + weather.haze * 0.0002,
-      glow: 1 - weather.cloud * 0.8, mieG: 0.72 + skyU.dusk.value * 0.08,
+      hazeDensity: 0.00026 + Math.pow(F, 1.6) * 0.0056 + weather.rain * 0.0013 + weather.haze * 0.0007 + weather.cloud * 0.00015 + skyU.dusk.value * 0.0003,
+      hazeScale: 150 + F * 260 + weather.rain * 120, airDensity: 0.0002 + weather.rain * 0.00025 + weather.haze * 0.0001,
+      glow: (1 - weather.cloud * 0.8) * (1 + 0.35 * skyU.dusk.value), mieG: 0.72 + skyU.dusk.value * 0.08, clear: 60 * (1 - F) * (1 - weather.rain * 0.6),
+      bank: ATM.weather(dt, { fog: F, rain: weather.rain, haze: weather.haze, cloud: weather.cloud, dawn: dawnK, dusk: skyU.dusk.value, night }, camera.position.x, camera.position.z, heightAt, { x: wU.uWindDir.value.x, z: wU.uWindDir.value.y, speed: 1.5 + 3.5 * wU.uWindBase.value }, _hz, C.hazeHor),
     });
   }
   { // how hard it blows, and which way: inland off the sea, out to sea on a Santa Ana (the trees, the grass: src/nature/vegetation.js)
@@ -6996,7 +7020,7 @@ function updateWeather(dt) {
   if (weather.storm > 0.5) { lightningT -= dt; if (lightningT <= 0) { lightningT = rand(4, 14); const d = rand(300, 5000); flash = clamp(1.4 - d / 4500, 0.35, 1); sfx.thunder(clamp(1.25 - d / 5000, 0.3, 1), d); } } // the flash, then the thunder a second per 343 m later
   flash = Math.max(0, flash - dt * 4); skyU.flash.value = flash * 0.5;
   scene.fog.color.copy(hor).lerp(hex('#e98a52'), skyU.dusk.value * 0.35); scene.background = null; POST.U.uDusk.value = skyU.dusk.value;
-  const far = Math.min(GFX.view, lerp(2300, 140, Math.pow(weather.fog, 0.8))) * (1 - weather.rain * 0.3) * (1 - weather.haze * 0.25);
+  const far = Math.min(GFX.view, lerp(2300, ATM ? 950 : 140, Math.pow(weather.fog, 0.8))) * (1 - weather.rain * 0.3) * (1 - weather.haze * 0.25);
   scene.fog.far = far; scene.fog.near = far * (ATM ? 0.5 : weather.fog > 0.5 ? 0.05 : 0.22); // with ATM the near/far pair is only the fade at the end of the view (a long one: no hard edge)
   const cfar = Math.min(2600, far + 200); if (Math.abs(camera.far - cfar) > 30) { camera.far = cfar; camera.updateProjectionMatrix(); }
   // by night the key light is the moon when it's up (stronger the fuller it is), else soft light from high overhead;
@@ -8661,7 +8685,7 @@ function boundsClamp(p) { // the edge of the world: the core, or the outer world
 let greetCd = 0;
 // the ground the player stands on at (x, z): a shop's level floor, the terrain, or what the builder made
 function playerGround(x, z) { // (at the school: its rooms, upper floors, stairs and stands)
-  const f = INTERIORS ? INTERIORS.floorAt(x, z) : null, h0 = HINT_Y; HINT_Y = player.pos.y; const hg = f ?? PHS.floorAt(x, z, player.pos.y) ?? (GSHOPS ? GSHOPS.floorAt(x, z) : null) ?? heightAt(x, z); HINT_Y = h0; return Math.max(hg, typeof BUILDER !== 'undefined' && BUILDER ? BUILDER.surfaceAt(x, z, player.pos.y) : -1e9); }
+  const f = INTERIORS ? INTERIORS.floorAt(x, z) : null, h0 = HINT_Y; HINT_Y = player.pos.y; const hg = f ?? PHS.floorAt(x, z, player.pos.y) ?? (GSHOPS ? GSHOPS.floorAt(x, z) : null) ?? heightAt(x, z); HINT_Y = h0; return Math.max(hg, typeof BUILDER !== 'undefined' && BUILDER ? BUILDER.surfaceAt(x, z, player.pos.y) : -1e9, townFloor(x, z, player.pos.y)); }
 // what's in front, within reach, to vault or climb (src/moves.js): a wall, a fence, a bench (the collision footprints),
 // or a step in the ground itself (a terrace's retaining wall); null if nothing
 function obstacleAhead(x, z, fx, fz, feet) {
@@ -8871,7 +8895,7 @@ function updatePlayer(dt) {
     r.body.rotation.z = player.dead || player.air > 0.05 || player.climb || player.rollT > 0 || player.slideT > 0 ? 0 : clamp(-player.turn * speed * 0.018, -0.16, 0.16);
   }
   if (r.human && !player.dead && player.air <= 0.01 && !(player.rollT > 0) && !(player.slideT > 0) && !player.climb && !CH.fly) { // feet on the ground you can see
-    const gy0 = standAt(player.pos.x, player.pos.z); r.g.position.y = gy0; plantFeet(r, feetAt, gy0, dt); // (on stairs, each foot on its step)
+    const gy0 = Math.max(standAt(player.pos.x, player.pos.z), townFloor(player.pos.x, player.pos.z, player.pos.y)); r.g.position.y = gy0; plantFeet(r, feetAt, gy0, dt); // (on stairs, each foot on its step)
   }
   player.mode = pmode;
   r.gun.visible = player.weapon > 0;
@@ -10501,9 +10525,10 @@ function tick(rdt) {
   TUNE.glow(player.inCar, nightAmount);
   scaleStep(rdt);
   if (!worldReady) return;
-  PROF.mark('pre'); if (NATURE.veg) NATURE.veg.update(rdt, camera, sun, SKYENV ? vegHemi : hemi); if (NATURE.skirts) NATURE.skirts.update(rdt, camera); if (NATURE.settle) NATURE.settle.update(camera); PROF.mark('veg');
+  PROF.mark('pre'); if (NATURE.veg) NATURE.veg.update(rdt, camera, sun, SKYENV ? vegHemi : hemi); if (NATURE.skirts) NATURE.skirts.update(rdt, camera); if (NATURE.scree) NATURE.scree.update(camera.position.x, camera.position.z); if (NATURE.settle) NATURE.settle.update(camera); PROF.mark('veg');
   WATER_T.value += rdt; updateBoats(rdt);
   if (NATURE.gc) { const v = player.inCar; if (NATURE.gc.month !== clock.month) NATURE.gc.season(NATURE.gc.month = clock.month); NATURE.gc.update(camera, v ? [[v.pos.x, v.pos.z, v.spec.L / 2 + 0.6]] : [[player.pos.x, player.pos.z, 0.9]]); }
+  if (NATURE.land) NATURE.land.update(camera.position.x, camera.position.z); if (NATURE.brush) NATURE.brush.update(camera, 1.2);
   PROF.mark('grass'); if (NATURE.fauna) NATURE.fauna.update(rdt);
   { // dust motes in the sun (src/fx/dust.js): by day, dry weather; thicker out in the dirt and brush than over lawns and asphalt
     DUST = DUST || createDust(THREE, scene);
@@ -10614,7 +10639,7 @@ let ROOF_TEX_P = null; // the roof photos' download, started with the others (lo
   }
   progress('Building Poway High…'); if (phsCtx.K) await PHS.loadPHS(phsCtx); // PHS
   if (SURF && SURF.T.wear && GFX.id !== 'potato') { LFIELD = createLampField(THREE, scene, { wear: { value: SURF.T.wear.c }, night: SURF.U.uNight, time: LAMPS.U.uLampT }); const SL = PHS.state.lamps; if (SL) { LFIELD.add('jelly', SL.jelly); LFIELD.add('flood', SL.flood); for (const q of SL.pitches) LFIELD.pitch(q, heightAt, SL.flood); } }
-  if (SETKIT) TOWNSIDE = createTowns({ THREE, scene, K: SETKIT, ROOMS, heightAt, addPoly, polyCount: () => polys.length, dropPolys, night: SURF.U.uNight, lamps: () => LFIELD, ready: (x, z) => inCorePhoto(x, z) || !OUTER.ready || !!OUTER.meshAt(x, z) });
+  if (SETKIT) TOWNSIDE = createTowns({ THREE, scene, K: SETKIT, ROOMS, heightAt, addPoly, polyCount: () => polys.length, dropPolys, night: SURF.U.uNight, lamps: () => LFIELD, water: (x, z) => { const q = LAKE_LAND && LAKE_LAND.at(x, z); return q && q.L ? { d: q.d, y: q.L.y } : null; }, ready: (x, z) => inCorePhoto(x, z) || !OUTER.ready || !!OUTER.meshAt(x, z) });
   try { buildCampusFrontage(); } catch (e) { console.warn('[campus] frontage', e); }
   prepMapImages();
   pickSpawn(); plantFlagpoles(spawnPt);
@@ -10732,7 +10757,7 @@ async function loadPower() {
   console.info('[power]', POWER.count, 'supports,', POWER.spans, 'spans');
 }
 // ---- the waterfront (src/world/harbor.js): marina docks and their boats, the piers, the breakwaters
-let HARBOR = null, TRAILERS = null, TOWNSIDE = null;
+let HARBOR = null, TRAILERS = null;
 async function loadHarbor() {
   const data = await fetch('assets/world/harbor.json').then(r => r.ok ? r.json() : null).catch(() => null); if (!data) return;
   const stage = new THREE.Group(); stage.visible = false; scene.add(stage); // what it adds while it's built (the boats, between pauses) stays undrawn until its shaders are in

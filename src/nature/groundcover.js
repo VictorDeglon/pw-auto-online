@@ -30,7 +30,7 @@ function slicer(ms) { let t = performance.now(); return async () => { if (perfor
 const inPoly = (x, z, p) => { let c = false; for (let i = 0, n = p.length / 2, j = n - 1; i < n; j = i++) { const zi = p[i * 2 + 1], zj = p[j * 2 + 1]; if (zi > z !== zj > z && x < (p[j * 2] - p[i * 2]) * (z - zi) / (zj - zi) + p[i * 2]) c = !c; } return c; };
 export async function buildCoverMap(THREE, opts) {
   const slice = slicer();
-  const pad = 300, x0 = opts.bounds[0] - pad, z0 = opts.bounds[1] - pad, x1 = opts.bounds[2] + pad, z1 = opts.bounds[3] + pad;
+  const pad = opts.pad ?? 300, x0 = opts.bounds[0] - pad, z0 = opts.bounds[1] - pad, x1 = opts.bounds[2] + pad, z1 = opts.bounds[3] + pad;
   let mpp = opts.mpp || 4; while ((x1 - x0) / mpp > 4096 || (z1 - z0) / mpp > 4096) mpp *= 1.25;
   const W = Math.ceil((x1 - x0) / mpp), H = Math.ceil((z1 - z0) / mpp);
   const mk = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d', { willReadFrequently: true }); g.setTransform(1 / mpp, 0, 0, 1 / mpp, -x0 / mpp, -z0 / mpp); return g; };
@@ -125,7 +125,7 @@ export async function buildCoverMap(THREE, opts) {
   const landTex = new THREE.DataTexture(land, W, H, THREE.RGBAFormat, THREE.UnsignedByteType);
   landTex.magFilter = THREE.LinearFilter; landTex.minFilter = THREE.LinearFilter; landTex.flipY = false; landTex.needsUpdate = true;
   const at = (x, z) => { const i = Math.floor((x - x0) / mpp), j = Math.floor((z - z0) / mpp); if (i < 0 || j < 0 || i >= W || j >= H) return null; return out.subarray((j * W + i) * 4, (j * W + i) * 4 + 4); };
-  return { tex, landTex, x0, z0, sx: W * mpp, sz: H * mpp, mpp, at };
+  return { tex, landTex, x0, z0, sx: W * mpp, sz: H * mpp, mpp, at, data: out, land, W, H };
 }
 
 // ---------------------------------------------------------------- geometry: one grass tuft, one brush clump
@@ -290,7 +290,7 @@ function brushLeaves(g, r) {
 // ---------------------------------------------------------------- shader patch
 const VS_HEAD = /* glsl */`
 uniform highp sampler2D uCells; uniform ivec4 uRun; // the ring's cells in the order they're drawn; uRun: how many of the first are always drawn, where this frame's run of the rest starts, how many the rest are, the table's width
-uniform vec2 uBase; uniform float uS, uR, uR0, uIn, uBig, uKind, uTime, uWind, uGust; uniform vec4 uTrunk[12]; // the nearest trunks: x, z, how thick, how wide a well of bare soil or litter it stands in
+uniform vec2 uBase; uniform float uS, uR, uR0, uIn, uBig, uKind, uTime, uWind, uGust; uniform vec4 uTrunk[12]; uniform float uPad; // the nearest trunks: x, z, how thick, how wide a well of bare soil or litter it stands in
 ${GUST_GLSL}
 uniform vec2 uSeed; uniform float uFill; // an infill layer: its own cells (uSeed), the share of them grown so far (uFill)
 uniform float uGreen; // the winter's new grass coming up under last year's straw: 0 in the dry months, 1 in March
@@ -324,13 +324,19 @@ const VS_BODY = /* glsl */`
   }
   float h1 = gh(hc), h2 = gh(hc + 17.31), h3 = gh(hc + 41.77), h4 = gh(hc + 73.13);
   vec2 wp = (cell + vec2(h1, h2)) * uS;
+  // wild grass stands in clumps: each tuft belongs to the nearest of a scatter of centres and is drawn in toward it, and shares its height,
+  // its lean, its tone and its luck (Voronoi clumps, as in the grass of Ghost of Tsushima, GDC 2021)
+  float ck = 0.5, ck2 = 0.5, ckA = 0.0;
+  if (uKind > 1.5 && uKind < 2.5) { float cs2 = 0.85 * mix(1.0, uBig, 0.8); vec2 q = wp / cs2, i0 = floor(q - 0.5), bc = i0, bp = wp; float bd = 1e9;
+    for (int k = 0; k < 4; k++) { vec2 c = i0 + vec2(k & 1, k >> 1), o = (c + 0.5 + (vec2(gh(c + 5.13), gh(c + 31.7)) - 0.5) * 0.8) * cs2; float d = dot(wp - o, wp - o); if (d < bd) { bd = d; bc = c; bp = o; } }
+    ck = gh(bc + 77.3); ck2 = gh(bc + 12.9); ckA = gh(bc + 51.1) * 6.2831853; wp += (bp - wp) * (0.22 + 0.2 * ck2); }
   float dist = distance(wp, cameraPosition.xz);
   vFade = (1.0 - smoothstep(uR * 0.6, uR, dist)) * (uR0 > 0.0 ? smoothstep(uR0, uR0 + uIn, dist) : 1.0); // a far ring grows up out of the ground where the near one sinks into it
   // a tuft that isn't there stops here, before the reads the ones that are need (every vertex of a tuft does this work)
   if (vFade < 0.001) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); return; }
   { vec2 f2 = -vec2(viewMatrix[0].z, viewMatrix[2].z); float fl = length(f2); // behind the camera (half of every ring round you) stops here too, unless you look nearly straight down
     if (fl > 0.5 && dot(wp - cameraPosition.xz, f2 / fl) < -6.0) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); return; } }
-  vec2 cuv = (wp - uCov.xy) / uCov.zw, cm = 300.0 / uCov.zw; // the cover map's 300 m pad: no data out there (the outer world)
+  vec2 cuv = (wp - uCov.xy) / uCov.zw, cm = uPad / uCov.zw; // the cover map's margin: no data out there
   vec4 cv = texture2D(uCover, cuv);
   float dens = uKind < 0.5 ? min(1.0, cv.r * 1.8) : uKind < 1.5 ? min(1.0, cv.g * 1.3) : uKind < 2.5 ? min(1.0, max(cv.a * 1.7 + cv.b * 0.55 * (1.0 - cv.r) * (1.0 - cv.g * 0.85) * step(0.02, cv.a), smoothstep(0.065, 0.14, cv.b) * (1.0 - cv.r) * (0.6 - cv.g * 0.35)))
     : step(0.04, cv.b) * (1.0 - cv.r) * min(1.0, 0.2 + 1.1 * (1.0 - cv.g * 0.6) * (1.0 - cv.a * 0.7)); // 0 lawn, 1 brush, 2 wild grass (sparser dry grass on the dry ground too, little under thick brush), 3 gravel and twigs: on natural ground (B > 0: it's masked off roads, roofs and lots), most where it's bare
@@ -338,11 +344,15 @@ const VS_BODY = /* glsl */`
   // wild ground isn't an even lawn: the grass lies in drifts with bare decomposed granite between them, the brush in
   // stands and clearings, the stones and twigs thickest in the gaps (noise over the world, the same at every distance)
   float drift = uKind > 0.5 ? vn(wp * 0.045) * 0.62 + vn(wp * 0.14 + 7.3) * 0.38 : 0.5;
-  if (uKind > 1.5 && uKind < 2.5) dens = min(1.0, dens * mix(0.1, 1.35, smoothstep(0.3, 0.72, drift)) * (1.0 - smoothstep(0.3, 0.6, cv.r))); // (none on a watered lawn)
+  if (uKind > 1.5 && uKind < 2.5) { dens = min(1.0, dens * mix(0.45, 1.5, smoothstep(0.26, 0.6, drift)) * (1.0 - smoothstep(0.3, 0.6, cv.r))); dens = clamp((dens * 1.12 - ck * 0.8) * 3.0 + 0.32, 0.0, 1.0) * step(0.02, dens); } // (none on a watered lawn) thick or not at all, a clump at a time: thin ground has fewer clumps, never lone hairs
   else if (uKind > 0.5 && uKind < 1.5) dens = min(1.0, dens * mix(0.2, 0.9, smoothstep(0.35, 0.65, drift)));
   else if (uKind > 2.5) dens = min(1.0, dens * mix(1.35, 0.65, smoothstep(0.3, 0.72, drift)));
   // thin out with distance so the far ring is cheaper to look at, then fade out at the edge
+#ifdef BLADES
+  float thin = uKind < 0.5 ? mix(1.0, 0.8, smoothstep(uR * 0.5, uR, dist)) : mix(1.0, 0.55, smoothstep(uR * 0.4, uR, dist));
+#else
   float thin = uKind > 2.5 ? 1.0 - smoothstep(uR * 0.5, uR, dist) * 0.5 : uKind < 0.5 || uKind > 1.5 ? mix(1.0, uBig > 1.5 ? 0.6 : 0.35, smoothstep(uBig > 1.5 ? uR0 : uR * 0.3, uR, dist)) : 1.0;
+#endif
   float keep = dens * thin - h3;
   if (keep <= 0.0 || poolHole(wp, 1.6) > 0.5) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); return; } // nothing grows in a pool or on its deck
   float mow = mowAt(wp); if (mow <= 0.0) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); return; } // a drive, a walk, a porch's steps
@@ -356,7 +366,7 @@ const VS_BODY = /* glsl */`
 #ifdef BLADES
   // this blade: where it stands in the tuft, how tall, which way it leans and how far it droops; its width is added at the end, in metres
   float b1 = gh(hc + position.z * 1.37 + 3.1), b2 = gh(hc + position.z * 2.11 + 9.7), b3 = gh(hc + position.z * 3.07 + 21.3), b4 = gh(hc + position.z * 1.73 + 33.9);
-  float bv = position.y, stalk = min(aHead.x, 1.0), ba = b1 * 6.2831853, br = sqrt(b2) * 0.31, bl = ba + (b4 - 0.5) * 2.4, bend = (0.1 + 0.42 * b3 * b3) * mix(1.0, 0.55, stalk);
+  float bv = position.y, stalk = min(aHead.x, 1.0), ba = b1 * 6.2831853, wildB = step(1.5, uKind), br = sqrt(b2) * 0.31, bl = mix(ba + (b4 - 0.5) * 2.4, ckA - ang + (b4 - 0.5) * 2.0, wildB * 0.45), bend = (0.1 + 0.42 * b3 * b3) * mix(1.0, 0.55, stalk) * (1.0 + wildB * 0.35 * ck2);
   float bh = mix(mix(0.42, 1.0, b3), 1.12 + 0.3 * b2, stalk); vec2 bd = vec2(cos(bl), sin(bl));
   vec3 p = vec3(vec2(cos(ba), sin(ba)) * br + bd * bend * bv * bv * bh, 0.0).xzy; p.y = bh * (bv - bend * 0.55 * bv * bv);
 #else
@@ -366,11 +376,11 @@ const VS_BODY = /* glsl */`
   // the edge of the ring: clumps sink into the ground instead of dithering away
   float sink = smoothstep(0.0, 1.0, vFade) * grow * kg;
   float field = 0.0, brome = 0.0, sprout = 0.0, mustard = 0.0; // wild grass: patches of brome (lower, redder) among the oats (taller, paler); the new green; dead mustard
-  if (uKind < 0.5) { field = smoothstep(0.3, 0.6, texture2D(uLand, cuv).g); sc = (0.055 + 0.06 * h4) * mix(1.0, 0.7, field) * (0.8 + 0.5 * tfN(wp * 0.62 + 3.7)) * sink * mix(1.0, uBig, 0.3) * (1.0 + unmown * 0.9 * h2); p.xz *= 0.42 * (0.8 + 0.4 * h2) * uBig; p.y *= sc; }                     // mown lawn
+  if (uKind < 0.5) { field = smoothstep(0.3, 0.6, texture2D(uLand, cuv).g); sc = mix((0.055 + 0.05 * h4) * (0.8 + 0.5 * tfN(wp * 0.62 + 3.7)), 0.05 + 0.02 * h4, field) * sink * mix(1.0, uBig, 0.22) * (1.0 + unmown * 0.9 * h2) * min(1.0, 0.7 + 0.3 * mow); p.xz *= 0.42 * (0.8 + 0.4 * h2) * uBig; p.y *= sc; }                     // mown lawn
   else if (uKind > 2.5) { sc = (0.55 + 0.6 * h4) * sink; p.xz *= sc; } // a patch of gravel or twigs, half a metre to a metre across
   else if (uKind > 1.5) { brome = step(0.5, vn(wp * 0.06 + 11.0) * 0.8 + h4 * 0.2 + (cv.b - 0.5) * 0.15); float tk = (0.72 + 0.56 * vn(wp * 0.08 + 3.1)) * mix(1.0, 0.62, brome);
     // the new grass: short green tufts among the straw after the rains, thickest in the hollows and on the cooler ground
-    float h5 = gh(hc + 59.93); sprout = step(1.0 - uGreen * mix(0.15, 0.75, vn(wp * 0.07 + 19.0)) * (1.0 - cv.b * 0.5), h5);
+    tk *= 0.72 + 0.56 * ck2; float h5 = gh(hc + 59.93); sprout = step(1.0 - uGreen * mix(0.15, 0.75, vn(wp * 0.07 + 19.0)) * (1.0 - cv.b * 0.5), h5);
     // and here and there a dead stalk of black mustard standing over the rest
     mustard = (1.0 - sprout) * step(0.965, h5) * step(0.45, drift) * step(uBig, 1.5);
     sc = (0.5 + 0.8 * h4) * tk * mix(0.6, 1.0, dens) * sink * mix(1.0, uBig, 0.15) * mix(1.0, 0.32 + 0.18 * h2, sprout) * (1.0 + mustard * 1.6) * clamp(mow * (0.8 + 0.4 * h2), 0.12, 1.0); // (brush is cleared round a house: mown to stubble)
@@ -385,12 +395,16 @@ const VS_BODY = /* glsl */`
   float wave = windGust(wp) * 0.65 + 0.35 * (0.5 + 0.5 * sin(dot(wp, uWindDir) * 0.4 - uTime * 2.3 + 3.0 * vn(wp * 0.11)));
   float sw = uWind * (uKind < 0.5 ? 0.25 : uKind > 1.5 ? 0.22 : 0.04) * hy * (uKind > 1.5 ? 1.0 : hy) * (0.6 + uGust * wave);
   p.xz += (vec2(sin(uTime * 1.9 + ph), cos(uTime * 1.5 + ph * 1.3)) * 0.35 + uWindDir * (0.25 + wave * uGust * 1.2)) * sw; // the trees' own wind and gusts (vegetation.js)
+#ifndef BLADES
+  if (uKind < 2.5) { float down = clamp(viewMatrix[1].z, 0.0, 1.0); p.xz += -vec2(viewMatrix[0].z, viewMatrix[2].z) * p.y * down * 0.7; } // looked down on, a card would be a line: it lies back from you, and the gaps stay shut (Horizon Zero Dawn does the same)
+#endif
 #ifdef BLADES
   { // its width: a few millimetres, never much under a pixel (far ones wider and fewer), turned any way, its faces lit a little apart
-    float half_ = max(uKind < 0.5 ? 0.0019 : 0.0024, dist * 0.00062) * mix(1.0, 0.5, stalk) * (0.75 + 0.5 * b2) * (uKind < 0.5 ? 1.0 : 1.0 + brome * 0.25 + sprout * 0.5), fa = bl + ang + 1.5708 + (b2 - 0.5) * 1.6; vec2 fd = vec2(cos(fa), -sin(fa));
+    float half_ = max((uKind < 0.5 ? 0.0021 : 0.0027) * mix(1.0, uBig, 0.6), dist * 0.00056) * mix(1.0, 0.5, stalk) * (0.75 + 0.5 * b2) * (uKind < 0.5 ? 1.0 : 1.0 + brome * 0.25 + sprout * 0.5), fa = bl + ang + 1.5708 + (b2 - 0.5) * 1.6; vec2 fd = vec2(cos(fa), -sin(fa));
+    { vec2 ey = (wp - cameraPosition.xz) / max(dist, 0.1), pr = vec2(-ey.y, ey.x); float on = dot(fd, pr); fd = normalize(fd + pr * (on < 0.0 ? -1.0 : 1.0) * max(0.0, 0.55 - abs(on)) * 1.4); } // one seen edge-on is turned a little, so it never thins to nothing
     if (aHead.x > 1.5) { float n = aHead.z, sd = fract(n * 0.5) < 0.25 ? 1.0 : -1.0, L = (0.016 + 0.012 * gh(hc + n * 5.3 + position.z)) * (1.0 - sprout); p.xz += fd * sd * (0.004 + 0.02 * (1.0 - bv)); p.y -= aHead.y * L; p.xz += fd.yx * vec2(1.0, -1.0) * position.x * max(0.0036, dist * 0.0009) * (1.0 - sprout); }
     else p.xz += fd * position.x * half_ * (1.0 - 0.55 * bv);
-    vNormal = normalize(normalMatrix * normalize(vec3(0.0, 1.0, 0.0) + vec3(-fd.y, 0.15, fd.x) * (b3 > 0.5 ? 0.42 : -0.42) + vec3(fd.x, 0.0, fd.y) * position.x * 0.3));
+    vNormal = normalize(normalMatrix * normalize(vec3(0.0, 1.0, 0.0) + vec3(-fd.y, 0.15, fd.x) * (b3 > 0.5 ? 0.42 : -0.42) * (1.0 - 0.75 * smoothstep(7.0, 32.0, dist)) + vec3(fd.x, 0.0, fd.y) * position.x * 0.3 * (1.0 - smoothstep(7.0, 32.0, dist)))); // (further out the lawn takes the light as one surface, like the ground it fades into)
   }
 #endif
   // pushed aside by the player and cars
@@ -404,17 +418,17 @@ const VS_BODY = /* glsl */`
 #ifdef BLADES
   t = aHead.x > 1.5 ? 1.0 : bv * bh;
 #endif
-  if (uKind > 2.5) vGC = vec3(0.92, 0.95, 1.0) * (0.8 + 0.35 * h3); // the scan's own colours, cooled a touch (the scanned stones are red Namaqualand granite; Poway's weathers grey-tan)
+  if (uKind > 2.5) vGC = vec3(0.66, 0.65, 0.63) * (0.8 + 0.35 * h3); // the scan's own colours, cooled a touch (the scanned stones are red Namaqualand granite; Poway's weathers grey-tan)
   else if (uKind < 0.5) { // irrigated lawn: the colour of the turf under it (ground.js TURF_GLSL), the tips catching more light
-    vec2 look = wp - cameraPosition.xz; vGC = turf(wp, field, look / max(dist, 0.5), dist) * (0.88 + 0.26 * h3) * mix(0.8, 1.16, t);
+    vec2 look = wp - cameraPosition.xz; vGC = turf(wp, field, look / max(dist, 0.5), dist) * (0.92 + 0.16 * h3) * mix(0.84, 1.14, t);
   } else if (uKind > 1.5) { // wild grass in the dry season: cured oats straw to pale gold, brome red-tan, last year's thatch grey; green only where the ground stays wet
     vec3 oat = mix(vec3(0.33, 0.25, 0.12), vec3(0.38, 0.30, 0.16), h2), brm = mix(vec3(0.27, 0.185, 0.10), vec3(0.31, 0.225, 0.13), h2), old = vec3(0.29, 0.26, 0.19), green = vec3(0.12, 0.125, 0.045);
     vec3 c = mix(oat, brm, brome); c = mix(c, old, smoothstep(0.6, 0.95, h3) * 0.45);
     c = mix(c, mix(vec3(0.43, 0.36, 0.22), vec3(0.36, 0.25, 0.14), brome), t * t * 0.45); // the seed heads at the top paler than the stems (brome's redder)
-    c = mix(green, c, smoothstep(0.02, 0.28, cv.b + (h2 - 0.5) * 0.16));
+    c = mix(green, c, max(smoothstep(0.02, 0.28, cv.b + (h2 - 0.5) * 0.16), (1.0 - smoothstep(0.3, 0.7, dens)) * 0.9)); // (on ground too poor to cover it cures first)
     c = mix(c, mix(vec3(0.085, 0.14, 0.035), vec3(0.15, 0.16, 0.05), h2), sprout); // new grass: fresh green, some yellower (filaree, young brome)
     c = mix(c, vec3(0.2, 0.17, 0.13) * (0.8 + 0.4 * t), mustard); // the mustard's grey-brown stalks
-    vGC = c * (0.8 + 0.35 * h3);
+    vGC = c * (0.8 + 0.35 * h3) * (0.82 + 0.36 * ck);
   } else { // brush by community (patches over the land): olive-black chaparral, grey-green sage, rust where buckwheat and chamise have gone to seed, dry brown in places
     float comm = vn(wp * 0.018 + 5.7);
     vec3 chap = vec3(0.10, 0.105, 0.058), sage = vec3(0.20, 0.205, 0.15), rust = vec3(0.24, 0.14, 0.075), dryb = vec3(0.23, 0.19, 0.11); // sunlit olive, not black
@@ -423,7 +437,7 @@ const VS_BODY = /* glsl */`
     vGC = c * (0.85 + 0.3 * h3);
   }
 #ifdef BLADES
-  vGC *= mix(0.72, 1.28, b4) * (aHead.x > 1.5 ? 1.12 : 1.0); if (uKind < 0.5) vGC = mix(vGC, vec3(0.2, 0.165, 0.08), step(0.93, b2) * 0.7); // each blade its own tone; in a lawn the odd one gone to straw
+  vGC *= mix(uKind < 0.5 ? 0.8 : 0.72, uKind < 0.5 ? 1.2 : 1.28, b4) * (aHead.x > 1.5 ? 1.12 : 1.0); if (uKind < 0.5) vGC = mix(vGC, vec3(0.23, 0.19, 0.09), step(mix(0.94, 0.985, field), b2) * 0.65); // each blade its own tone; in a lawn the odd one gone to straw (hardly any on a park's)
   vLeaf = vec2(position.x * 0.5 + 0.5, aHead.x > 1.5 ? 0.95 : bv); vSeed = h4;
 #else
   vLeaf = uKind > 2.5 ? vec2(uv.x * 0.5 + step(1.0 - 0.15 - 0.6 * cv.g, h2) * 0.5, uv.y) : vec2(h2 > 0.5 ? 1.0 - uv.x : uv.x, uv.y); vSeed = h4; // (grass and brush: half the tufts mirrored, so the clumps don't all repeat one silhouette) // (3: the card's right half is twigs, more of them under brush)
@@ -453,18 +467,19 @@ function patch(mat, U, kind, blades) {
           if (card.a * (1.0 + mip * 0.3) < 0.5) discard;
         }`)
       .replace('#include <color_fragment>', blades ? `#include <color_fragment>
-        diffuseColor.rgb *= vGC * mix(${kind === 0 ? '0.66, 1.16' : '0.36, 1.14'}, smoothstep(0.0, 0.75, vLeaf.y)) * (0.86 + 0.28 * abs(vLeaf.x * 2.0 - 1.0)); // dark down in the tuft, the fold along its middle in shade` : `#include <color_fragment>
+        diffuseColor.rgb *= vGC * mix(${kind === 0 ? '0.68, 1.14' : '0.38, 1.14'}, smoothstep(0.0, 0.75, vLeaf.y)) * (0.86 + 0.28 * abs(vLeaf.x * 2.0 - 1.0)); // dark down in the tuft, the fold along its middle in shade` : `#include <color_fragment>
         diffuseColor.rgb *= ${kind === 3 ? 'vGC * card.rgb;' : `vGC * (uCardLum > 0.0 ? vec3(${kind === 0 ? 'mix(1.0, min(1.5, dot(card.rgb, vec3(0.299, 0.587, 0.114)) / uCardLum), 0.38)' /* (mown turf is even: at the scan's full contrast each tuft was a dark star seen from above) */ : 'dot(card.rgb, vec3(0.299, 0.587, 0.114)) / uCardLum'}) : card.rgb * 2.0) * mix(${kind === 0 ? '0.86, 1.08' : kind > 0.5 && kind < 1.5 ? '0.6, 1.1' : '0.55, 1.12'}, smoothstep(0.0, 0.8, vLeaf.y));`} // the scan's light and shade, darker at the root (a mown lawn hardly: its roots are in the thatch)`);
     if (kind === 0 || kind === 2) sh.fragmentShader = sh.fragmentShader.replace('#include <lights_lambert_pars_fragment>', `#include <lights_lambert_pars_fragment>
       // a blade is thin: with the sun behind it, it glows (yellower than it reflects), most toward the tip
       void RE_Direct_Blade(const in IncidentLight l, const in vec3 p, const in vec3 n, const in vec3 v, const in vec3 c, const in LambertMaterial m, inout ReflectedLight r) {
         RE_Direct_Lambert(l, p, n, v, c, m, r); float through = max(dot(-v, l.direction), 0.0); through *= through;
         r.directDiffuse += l.color * m.diffuseColor * vec3(1.15, 1.1, 0.5) * RECIPROCAL_PI * through * smoothstep(0.1, 0.9, vLeaf.y) * ${kind === 0 ? '0.7' : '0.9'};
+        r.directDiffuse += l.color * pow(max(dot(n, normalize(l.direction + v)), 0.0), 18.0) * ${kind === 0 ? '0.012' : '0.01'} * smoothstep(0.2, 0.9, vLeaf.y); // a blade's skin is waxy: a soft shine across the lawn toward the sun
       }
       #undef RE_Direct
       #define RE_Direct RE_Direct_Blade`);
   };
-  mat.customProgramCacheKey = () => 'groundcover10' + kind + (blades ? 'b' : '');
+  mat.customProgramCacheKey = () => 'groundcover12' + kind + (blades ? 'b' : '');
 }
 
 // ---------------------------------------------------------------- the layers
@@ -474,17 +489,17 @@ export class GroundCover {
     this.THREE = THREE; this.cover = cover; this.terrainAt = terrainAt; this.U = U;
     const q = opts.quality ?? 1, C = opts.cards;
     const qf = Math.min(1, q), farR = 170 + 130 * qf, near = q >= 0.6 ? 1 : 0; // the far ring of wild grass: out to 300 m on High
-    this.layers = [
-      { kind: 0, s: 0.26 / Math.sqrt(q), R: 32, r0: near * 5, in: 6, geo: grassTuft(THREE) },  // mown lawn, dense and short
-      { kind: 1, s: 3.2 / Math.sqrt(q), R: 200, geo: brushClump(THREE) }, // shrubs
-      { kind: 2, s: 0.38 / Math.sqrt(q), R: 60, r0: near * 11, in: 9, geo: grassTuft(THREE) },  // tall wild grass, thick: the dirt only shows through in gaps (all natural ground has some, not just where the photo reads as grass); out to 60 m, where the coarse ring has long taken over (from 90 m it cost a sixth of the frame in overdraw)
-      // and past them, coarser rings of wider clumps on two cards, so the grass runs on to the hills instead of ending
-      // in a circle round you (each one a ring of cells: none drawn inside it)
-      { kind: 0, s: 0.7 / Math.sqrt(q), R: 45 + 30 * qf, r0: 24, big: 2.2, geo: grassTuft(THREE, 2) },
-      { kind: 2, s: 1.4 / Math.sqrt(q), R: farR, r0: 55, big: 2.7, geo: grassTuft(THREE, 2) },
-    ];
-    // and at your feet, blades one by one instead of cards (off on Low)
-    if (near) this.layers.push({ kind: 0, s: 0.16 / Math.sqrt(q), R: 11, blades: true, geo: bladeTuft(THREE, 22, 2) }, { kind: 2, s: 0.29 / Math.sqrt(q), R: 22, blades: true, geo: bladeTuft(THREE, 24, 3, 2) });
+    const k = 1 / Math.sqrt(q), wild = [
+      { kind: 1, s: 3.2 * k, R: 90, geo: brushClump(THREE) }, // the scrub's low litter and seedlings (the shrubs themselves: wild.js and brush.js)
+      { kind: 2, s: 0.38 * k, R: 60, r0: near * 13, in: 9, geo: grassTuft(THREE) },  // tall wild grass, thick: out to 60 m, where the coarse ring has long taken over (from 90 m it cost a sixth of the frame in overdraw)
+      // and past them a coarser ring of wider clumps on two cards, so the grass runs on to the hills instead of ending in a circle round you
+      { kind: 2, s: 1.4 * k, R: farR, r0: 52, big: 2.7, geo: grassTuft(THREE, 2) }];
+    // Turf is blades all the way, not cards: crisp, and nothing to see through. Whole ones at your feet, then one triangle each, wider and
+    // fewer, out to where a blade is under a pixel; from there the ground carries the same colour (TURF_GLSL). Low keeps its cards.
+    this.layers = near ? [
+      { kind: 0, s: 0.15 * k, R: 12, blades: true, geo: bladeTuft(THREE, 22, 2) }, { kind: 0, s: 0.27 * k, R: 27, r0: 8.5, in: 4, big: 1.5, blades: true, geo: bladeTuft(THREE, 13, 1) }, { kind: 0, s: 0.46 * k, R: 40 + 18 * qf, r0: 22, in: 8, big: 2.5, blades: true, geo: bladeTuft(THREE, 11, 1) },
+      { kind: 2, s: 0.29 * k, R: 22, blades: true, geo: bladeTuft(THREE, 24, 3, 2) }, ...wild,
+    ] : [{ kind: 0, s: 0.26 * k, R: 32, geo: grassTuft(THREE) }, { kind: 0, s: 0.7 * k, R: 45 + 30 * qf, r0: 24, big: 2.2, geo: grassTuft(THREE, 2) }, ...wild];
     // gravel, stones and dead twigs lying on the dirt round you (a scanned card, phplants.js groundCard): the bare ground
     // between the tufts was one flat, blurry texture
     if (C && C.gravel) this.layers.push({ kind: 3, s: 0.7 / Math.sqrt(q), R: 26, geo: flatCard(THREE) });
@@ -499,7 +514,7 @@ export class GroundCover {
       uHgt: { value: this.hTex }, uHg: { value: new THREE.Vector4(0, 0, this.HM, this.HN) },
       uTime: U.uTime, uWindDir: U.uWindDir, uWind: U.uWind, uGust: U.uGust || { value: 0.6 },
       uPush: { value: [new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4()] },
-      uTrunk: { value: Array.from({ length: 12 }, () => new THREE.Vector4()) }, uGreen: { value: 0.35 }, uSkyAmb: { value: new THREE.Color(0, 0, 0) }, // the open sky's light on flat ground, as the environment gives it to standard materials (index.html updateAtmos)
+      uTrunk: { value: Array.from({ length: 12 }, () => new THREE.Vector4()) }, uPad: { value: 300 }, uGreen: { value: 0.35 }, uSkyAmb: { value: new THREE.Color(0, 0, 0) }, // the open sky's light on flat ground, as the environment gives it to standard materials (index.html updateAtmos)
     };
     const cards = C ? [C.lawn, C.brush, C.oats, C.gravel] : [cardTexture(THREE, grassBlades), cardTexture(THREE, brushLeaves), cardTexture(THREE, grassBlades)];
     for (const L of this.layers) {
@@ -513,7 +528,7 @@ export class GroundCover {
       const mat = new THREE.MeshLambertMaterial({ color: 0xffffff, side: THREE.DoubleSide });
       patch(mat, U2, L.kind, L.blades);
       const mesh = new THREE.Mesh(L.geo, mat); mesh.frustumCulled = false; mesh.receiveShadow = true; mesh.castShadow = false;
-      mesh.name = ['groundcover:lawn', 'groundcover:brush', 'groundcover:tall', 'groundcover:gravel'][L.kind] + (L.big ? ':far' : L.blades ? ':blades' : ''); scene.add(mesh); L.mesh = mesh;
+      mesh.name = ['groundcover:lawn', 'groundcover:brush', 'groundcover:tall', 'groundcover:gravel'][L.kind] + (L.blades ? ':blades' : '') + (L.big ? ':far' : ''); scene.add(mesh); L.mesh = mesh;
     }
     this.instances = this.layers.reduce((n, L) => n + L.geo.instanceCount, 0);
     // Infill: a second set of tufts in the same rings, on cells of their own (other hashes), for the lawn, wild grass
@@ -548,6 +563,7 @@ export class GroundCover {
     if (h > 0.3 && k > 0.05) { half = Math.atan2(tv * camera.aspect, k) + 0.26; mid = Math.atan2(fz, fx); } // + a tuft's own width and the camera's place in its cell, seen from 7 m
     for (const L of this.layers) {
       const B = L.from.length - 1, rest = L.n - L.near; let n = rest, a = 0;
+      if (L.off) { L.run.y = 0; L.geo.instanceCount = 0; continue; } // none of its kind near enough
       if (half < 2.6) { const b0 = Math.floor(((mid - half) / (Math.PI * 2) + 0.5) * B), b1 = Math.floor(((mid + half) / (Math.PI * 2) + 0.5) * B) + 1, w = b => ((b % B) + B) % B; a = L.from[w(b0)]; const z = L.from[w(b1)]; n = z >= a ? z - a : rest - a + z; }
       L.run.y = a; L.geo.instanceCount = L.near + n;
     }
@@ -579,11 +595,22 @@ export class GroundCover {
     if (d > 150) this.refreshHeights(Math.round(p.x / this.HM) * this.HM, Math.round(p.z / this.HM) * this.HM); // a jump (teleport, fast travel): now
     else if (d > 30 || this.hJob) { const J = this.hJob, c = J && Math.hypot(p.x - J.cx, p.z - J.cz) < 60 ? J : { cx: Math.round(p.x / this.HM) * this.HM, cz: Math.round(p.z / this.HM) * this.HM }; this.stepHeights(c.cx, c.cz, 1.5); }
     for (const L of this.layers) L.U.uBase.value.set(Math.floor(p.x / L.s), Math.floor(p.z / L.s));
+    if (this.cover.at && Math.hypot(p.x - (this.sAt || p).x, p.z - (this.sAt || p).z) > 5 || !this.sAt) this.sense(p.x, p.z);
     { const now = performance.now(), dt = Math.min(0.1, (now - (this.fillT || now)) / 1000), w = this.fillWant || 0; this.fillT = now;
       if (w !== this.fill) { this.fill = w > this.fill ? Math.min(w, this.fill + dt * 0.15) : Math.max(w, this.fill - dt * 0.5); for (const T of this.twins) T.U.uFill.value = this.fill * 1.12; } } // (1.12: a tuft is fully grown 0.12 past its turn)
     for (const T of this.twins) T.m.visible = this.fill > 0.01 && T.L.mesh.visible; // infill goes where its layer goes (hidden far from town, indoors)
     for (let k = 0; k < 3; k++) { const q = pushes[k]; this.shared.uPush.value[k].set(q ? q[0] : 0, q ? q[1] : 0, q ? q[2] : 0, 0); }
   }
+  // how far off the nearest lawn, brush, wild grass and bare ground are: a ring with none of its own in it isn't drawn at all (in a park the
+  // wild grass, on the hills the turf: each was worked out blade by blade only to be thrown away)
+  sense(x, z) {
+    this.sAt = { x, z }; const at = this.cover.at; if (!at) return; const near = [1e9, 1e9, 1e9, 1e9]; let far = 0; for (const L of this.layers) far = Math.max(far, L.R);
+    for (let s = 4, r0 = 0; r0 < far; s *= 2) { const r1 = Math.min(far, s * 14); for (let b = -r1; b <= r1; b += s) for (let a = -r1; a <= r1; a += s) { const d = Math.hypot(a, b); if (d < r0 || d > r1) continue; const c = at(x + a, z + b); if (!c) continue;
+      if (c[0] > 12 && d < near[0]) near[0] = d; if (c[1] > 10 && d < near[1]) near[1] = d; if ((c[3] > 6 || c[2] > 14) && d < near[2]) near[2] = d; if (c[2] > 8 && d < near[3]) near[3] = d; } r0 = r1; }
+    for (const L of this.layers) L.off = near[L.kind] > L.R + 14;
+  }
+  // another cover map (the window over the outer world's tiles: src/nature/landcover.js)
+  setCover(c) { if (this.cover === c) return; this.cover = c; const S = this.shared; S.uCover.value = c.tex; S.uLand.value = c.landTex; S.uCov.value.set(c.x0, c.z0, c.sx, c.sz); S.uPad.value = c.pad ?? 300; this.sAt = null; }
   setVisible(on) { for (const L of this.layers) L.mesh.visible = on; for (const T of this.twins) T.m.visible = on && this.fill > 0.01; }
 }
 
