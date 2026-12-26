@@ -341,6 +341,11 @@ void leafRelief(vec2 uv) {
   barkG = (U * (hu - h0) / e.x + W * (hv - h0) / e.y) * 0.004 * on; float g = length(barkG); barkG *= min(1.0, 0.7 / max(g, 1e-3));
 }
 `;
+// a leaf on the ground by its outline: u -1 its foot .. 1 its tip, s across (u + 8: five-lobed, a sycamore's); the rib and its veins, the edge gone browner
+const FALLEN_GLSL = /* glsl */`
+vec4 fallen(vec2 q) { float lob = step(4.0, q.x), u = q.x - 8.0 * lob, s = abs(q.y), w = 0.54 * pow(max(0.0, 1.0 - u * u), 0.75); if (lob > 0.5) { float a = atan(s, u + 0.5), r = length(vec2(u + 0.5, s)); w = s + (0.58 + 0.46 * pow(abs(cos(a * 2.45)), 1.6) - 0.2 * a) * 0.8 - r; }
+  float rim = max(0.0, w - s), stem = step(s, 0.02) * step(u, -0.6); if (rim <= 0.0 && stem < 0.5) discard; float rib = 1.0 - smoothstep(0.012, 0.04, s), vein = 1.0 - smoothstep(0.0, 0.14, abs(fract((u - s * 0.9) * 4.5) - 0.5)); return vec4(vec3(1.0) * (0.72 + 0.28 * smoothstep(0.0, 0.12, rim)) * (1.0 + 0.35 * rib + 0.1 * vein), 1.0); }
+`;
 function patchNear(mat, U, sway, leaf, pack = null) { // pack: leaves and wood in one mesh, the texture by layer (packnear.js)
   const LEAF = pack ? 'vLay.y > 0.5' : 'true';
   const SW = { value: sway };
@@ -395,14 +400,14 @@ function patchNear(mat, U, sway, leaf, pack = null) { // pack: leaves and wood i
     if (pack) {
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aLay; flat varying vec4 vLay; varying vec3 vWood;').replace('#include <begin_vertex>', 'vLay = aLay; vWood = position;\n#ifdef SKIRT\nvWood.y = 0.3 + position.y * 0.02;\n#endif\n#include <begin_vertex>');
       fs = fs.replace('#include <common>', '#include <common>\nprecision mediump sampler2DArray; uniform sampler2DArray uArr; flat varying vec4 vLay; varying vec3 vWood;')
-        .replace('#include <normal_pars_fragment>', `#include <normal_pars_fragment>\n${BARK_GLSL}`)
-        .replace('#include <map_fragment>', '{ vec4 t; if (vLay.y > 0.5) { t = texture(uArr, vec3(vMapUv, vLay.x)); leafRelief(vMapUv); } else t = vLay.z < 0.5 ? vec4(1.0) : bark(vMapUv); diffuseColor *= t; }' /* (vLay.z 0: a fallen leaf, its colour in the vertices) */)
+        .replace('#include <normal_pars_fragment>', `#include <normal_pars_fragment>\n${BARK_GLSL}\n${FALLEN_GLSL}`)
+        .replace('#include <map_fragment>', '{ vec4 t; if (vLay.y > 0.5) { t = texture(uArr, vec3(vMapUv, vLay.x)); leafRelief(vMapUv); } else t = vLay.z < 0.5 ? fallen(vMapUv) : bark(vMapUv); diffuseColor *= t; }' /* (vLay.z 0: a fallen leaf, its colour in the vertices) */)
         .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(normal - barkG);')
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vLay.y > 0.5 ? mix(0.75, 0.56, step(1e-5, dot(barkG, barkG))) : 0.9;');
     }
     sh.fragmentShader = fs;
   };
-  mat.customProgramCacheKey = () => 'nearveg9' + (pack ? 'pack' : leaf ? 'leaf' : '');
+  mat.customProgramCacheKey = () => 'nearveg10' + (pack ? 'pack' : leaf ? 'leaf' : '');
 }
 
 // a packed model's bark for what isn't an instance of it: the roots and twigs laid on the ground round its trees (skirts.js)

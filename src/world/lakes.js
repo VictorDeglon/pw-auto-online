@@ -12,7 +12,8 @@
 //   const L = planLakes(areas, natural)     areas: D.areas (kind 0 = water); natural(x, z): the ground before any lake
 //   L.list -> [{ p, y, bb, area }]          L.dist(x, z) -> metres from the waterline (under 0 in the water), FAR away from any
 //   L.shape(x, z, h) -> the ground there    L.refine(o) -> the finer cells, see there
-//   const W = lakeWater(THREE, scene, L, { WU, normals, grab, groundAt })     W.update(camera)
+//   const W = lakeWater(THREE, scene, L, { WU, normals, grab, ground, facets })     W.update(camera)
+//     facets([x0, z0, x1, z1], f): calls f([p00, p10, p01, p11], flip) for each fine facet pair of the terrain in there (flip: split p10-p01)
 import { GRAB_GLSL } from './waterfx.js';
 const RIM = 24, BIN = 16, FAR = 99;
 
@@ -97,13 +98,13 @@ function waterMaterial(THREE, WU, normals, grab) {
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.05, metalness: 0, envMapIntensity: 1, transparent: true });
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, WU, grab.U, { uWN: { value: normals } });
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aD; varying vec3 vD; varying vec3 vWP; uniform float uTime, uWind;\n' + WAVE_GLSL)
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aD; varying vec4 vD; varying vec3 vWP; uniform float uTime, uWind;\n' + WAVE_GLSL)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-        vD = aD; vWP = (modelMatrix * vec4(position, 1.0)).xyz; { float w = smoothstep(260.0, 120.0, distance(vWP, cameraPosition)); if (w > 0.0) transformed.y += lakeWave(vWP.xz, aD.x, uWind, uTime, aD.yz).x * w; }`);
+        vD = aD; vWP = (modelMatrix * vec4(position, 1.0)).xyz; { float w = smoothstep(260.0, 120.0, distance(vWP, cameraPosition)); if (w > 0.0) transformed.y += lakeWave(vWP.xz, aD.x, uWind * (0.4 + 0.6 * aD.w), uTime, aD.yz).x * w; }`);
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vD; varying vec3 vWP; uniform sampler2D uWN; uniform float uTime, uWind, uDay, uRain;\n' + NOISE + WAVE_GLSL + GRAB_GLSL)
+      .replace('#include <common>', '#include <common>\nvarying vec4 vD; varying vec3 vWP; uniform sampler2D uWN; uniform float uTime, uWind, uDay, uRain;\n' + NOISE + WAVE_GLSL + GRAB_GLSL)
       .replace('#include <color_fragment>', `#include <color_fragment>
-        vec2 lp = vWP.xz; float lDist = vViewPosition.z, w = clamp(uWind, 0.2, 2.2);
+        vec2 lp = vWP.xz; float lDist = vViewPosition.z, w = clamp(uWind * (0.45 + 0.55 * vD.w), 0.12, 2.2);
         // gusts: patches of ripples crossing with the wind, slicks of still water between them
         float gust = smoothstep(0.3, 0.75, lF(lp * 0.017 - vec2(0.35, 0.9) * uTime * 0.05 * w)), slick = smoothstep(0.62, 0.8, lN(lp * vec2(0.012, 0.045) + 3.7)) * (1.0 - smoothstep(0.9, 1.5, w));
         float rk = (0.35 + 0.85 * gust) * (1.0 - 0.75 * slick) * (0.45 + 0.5 * w) * mix(0.45, 1.0, smoothstep(0.0, -12.0, vD.x)); // (sheltered along the shore)
@@ -116,13 +117,14 @@ function waterMaterial(THREE, WU, normals, grab) {
         // what's under it: the bed on screen, or by the distance to the shore when there's no copy of the picture
         float depth = vD.x > 0.0 ? 0.03 : max(0.02, -vD.x * (0.2 - 0.012 * vD.x)); vec3 under = vec3(0.1, 0.075, 0.045) * (0.3 + 0.7 * uDay) * (0.75 + 0.5 * lN(lp * 1.7)); float path = depth / max(0.12, abs(normalize(vWP - cameraPosition).y));
         if (uGrab.z > 0.5) { vec4 g = gRefract(slope, lDist); under = g.rgb; path = g.w; }
-        vec3 through = exp(-path * vec3(0.95, 0.52, 0.74));                                                    // red goes first, blue in the green water next
+        vec3 through = exp(-path * mix(vec3(1.25, 1.0, 1.75), vec3(0.95, 0.55, 0.78), vD.w));                    // a pond is full of silt and tannin (blue goes first), the reservoir clearer (red does)
         // foam: whitecaps in a blow, and the thin line that comes and goes where the water laps the bank
         float cap = smoothstep(0.66, 0.82, lF(lp * 0.33 - uTime * vec2(0.1, 0.24)) + gust * 0.12) * smoothstep(1.15, 1.9, w) * smoothstep(-8.0, -30.0, vD.x);
         float lap = 0.5 + 0.5 * sin(vD.x * 1.5 - uTime * 1.9 + sin(dot(lp, vec2(0.11, 0.07))) * 1.4), shallow = min(path * 0.35, depth);
-        float edge = (1.0 - smoothstep(0.015, 0.07 + 0.09 * lap, shallow)) * smoothstep(0.32, 0.62, lF(lp * 2.3 + vec2(uTime * 0.12, -uTime * 0.09))) * (0.35 + 0.4 * w);
-        float foam = clamp(cap * 0.8 + edge * 0.55, 0.0, 0.9);
-        diffuseColor.rgb = mix(mix(vec3(0.03, 0.05, 0.036), vec3(0.012, 0.034, 0.034), smoothstep(0.4, 4.0, depth)), vec3(0.8, 0.82, 0.8), foam); // green over the shallows' silt, black-green over the deep`)
+        float bub = smoothstep(0.35, 0.75, lN(lp * 38.0 + uTime * 0.3)) * 0.6 + smoothstep(0.45, 0.8, lN(lp * 91.0 - uTime * 0.2)) * 0.4;
+        float edge = (1.0 - smoothstep(0.004, 0.014 + 0.022 * lap, shallow)) * smoothstep(0.38, 0.66, lF(lp * 1.7 + vec2(uTime * 0.12, -uTime * 0.09))) * bub * w * (0.25 + 0.75 * vD.w);
+        float foam = clamp(cap * 0.8 + edge * 0.6, 0.0, 0.8);
+        diffuseColor.rgb = mix(mix(mix(vec3(0.036, 0.038, 0.018), vec3(0.024, 0.036, 0.026), vD.w), mix(vec3(0.014, 0.02, 0.011), vec3(0.009, 0.024, 0.026), vD.w), smoothstep(0.4, 4.0, depth)), vec3(0.62, 0.62, 0.58), foam); // green over the shallows' silt, black-green over the deep`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(0.04 + 0.05 * rk + min(0.16, lDist * 0.00022), 0.7, foam);') // (far off, the ripples too small to see spread the light)
       .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(normalize(vec3(-slope.x, 1.0, -slope.y)), 0.0)).xyz);')
       .replace('#include <opaque_fragment>', `
@@ -134,26 +136,49 @@ function waterMaterial(THREE, WU, normals, grab) {
           outgoingLight = body * (1.0 - T) + under * T + spec; diffuseColor.a = 1.0 - smoothstep(0.0, 1.2, vD.x) * step(uGrab.z, 0.5); }
         #include <opaque_fragment>`);
   };
-  m.customProgramCacheKey = () => 'lake1'; return m;
+  m.customProgramCacheKey = () => 'lake2'; return m;
 }
 
-function shoreMaterial(THREE, WU) { // the band the water has worked: laid over the ground's own colour, clear at its upper edge
-  const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, metalness: 0, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+// The band the water has worked, laid on the terrain's own facets over the ground's colour and clear at its upper edge: scanned
+// decomposed granite, mud that dries into plates, pebbles sorted by size toward the water, a line of drift where it last stood higher.
+// aS: metres from the waterline (under 0: in it), metres over the water. ground: the scanned layers (src/nature/ground.js)
+function shoreMaterial(THREE, WU, ground) {
+  const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, metalness: 0, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -8, envMapIntensity: 0.6 });
+  const U = { gAlb: { value: ground.alb }, gNrm: { value: ground.nrm } }; (ground.users || (ground.users = [])).push(U);
   m.onBeforeCompile = sh => {
-    Object.assign(sh.uniforms, WU);
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aS; varying float vS; varying vec3 vWP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvS = aS; vWP = (modelMatrix * vec4(position, 1.0)).xyz;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vS; varying vec3 vWP; uniform float uTime, uWind;\n' + NOISE)
+    Object.assign(sh.uniforms, WU, { gAlb: U.gAlb, gNrm: U.gNrm });
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aS; varying vec2 vS; varying vec3 vWP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvS = aS; vWP = (modelMatrix * vec4(position, 1.0)).xyz;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+        precision mediump sampler2DArray; uniform sampler2DArray gAlb, gNrm; varying vec2 vS; varying vec3 vWP; uniform float uTime, uWind; vec3 shN; float shR, shAO;
+        ${NOISE}
+        vec2 lH2(vec2 p) { return vec2(lH(p), lH(p + 31.7)); }
+        // rounded stones a cell of the grid each, where there is one: xy the way its face leans, z how high it stands (0: none), w its own number
+        vec4 pebbles(vec2 p, float some) { vec4 o = vec4(0.0); vec2 c = floor(p), f = p - c; for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec2 g = vec2(i, j), k = c + g; float n = lH(k + 5.1); if (n > some) continue;
+            vec2 d = g + 0.25 + 0.5 * lH2(k) - f; float a = n * 40.0, R = 0.2 + 0.28 * lH(k + 9.7); d = vec2(cos(a) * d.x + sin(a) * d.y, cos(a) * d.y - sin(a) * d.x) * vec2(1.0, 1.25 + 0.5 * lH(k + 2.2)); float r = length(d) / R * (1.0 + 0.12 * sin(atan(d.y, d.x) * 3.0 + n * 50.0)), h = sqrt(max(0.0, 1.0 - r * r)) * R; if (h > o.z) o = vec4(vec2(cos(a) * d.x - sin(a) * d.y, sin(a) * d.x + cos(a) * d.y) * -1.0 / R, h, lH(k + 77.0)); } return o; }
+        // the plates of dried mud: how far from the nearest crack (0: in it), and the plate's number
+        vec2 plates(vec2 p) { vec2 c = floor(p), f = p - c; float a = 9.0, b = 9.0, n = 0.0; for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec2 g = vec2(i, j), d = g + lH2(c + g) * 0.86 - f; float r = dot(d, d); if (r < a) { b = a; a = r; n = lH(c + g + 3.0); } else if (r < b) b = r; } return vec2(sqrt(b) - sqrt(a), n); }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
-        vec2 lp = vWP.xz; float big = lF(lp * 0.21), fine = lF(lp * 3.1), wide = 1.6 + 3.6 * lN(lp * 0.05 + 4.0), s = vS + (big - 0.5) * 1.2;
-        float dry = smoothstep(wide * 0.35, wide, s), run = 0.35 + 0.18 * sin(uTime * 1.9 * 0.5 + lp.x * 0.13 + lp.y * 0.09), wet = 1.0 - smoothstep(run, run + 0.9 + big, s);
-        float stone = smoothstep(0.66, 0.74, lN(lp * 5.3)) * smoothstep(0.35, 0.6, big), grit = lH(floor(lp * 55.0));
-        vec3 dg = mix(vec3(0.3, 0.235, 0.165), vec3(0.4, 0.33, 0.245), fine) * (0.86 + 0.28 * grit), mud = vec3(0.115, 0.09, 0.062) * (0.8 + 0.4 * fine);
-        vec3 c = mix(dg, mud, smoothstep(0.55, 0.35, big) * (1.0 - dry)); c = mix(c, vec3(0.34, 0.33, 0.31) * (0.7 + 0.5 * lH(floor(lp * 5.3))), stone);
-        float drift = (1.0 - smoothstep(0.1, 0.45, abs(s - wide * 0.62 - (lN(lp * 0.4) - 0.5)))) * smoothstep(0.45, 0.6, lF(lp * vec2(1.7, 2.3))); c = mix(c, vec3(0.09, 0.07, 0.045), drift * 0.75); // reeds, bark and twigs left by higher water
-        c *= mix(1.0, 0.46, wet); diffuseColor.rgb = c; diffuseColor.a = (1.0 - smoothstep(wide * 0.7, wide * 1.15, s + (fine - 0.5) * 0.9)) * smoothstep(-5.5, -2.5, vS);`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(0.95, 0.32, wet * (1.0 - stone * 0.4));');
+        vec2 lp = vWP.xz; float lDist = vViewPosition.z, near = 1.0 - smoothstep(16.0, 34.0, lDist), big = lF(lp * 0.21), fine = lF(lp * 3.1), wide = 1.8 + 3.4 * lN(lp * 0.05 + 4.0), s = vS.x + (big - 0.5) * 1.2, up = vS.y;
+        float run = 0.025 + 0.03 * uWind * (0.5 + 0.5 * sin(uTime * 0.95 + lp.x * 0.13 + lp.y * 0.09)), wet = 1.0 - smoothstep(run, run + 0.07 + 0.12 * big, up), damp = 1.0 - smoothstep(0.1, 0.42, up + (fine - 0.5) * 0.16);
+        // scanned sand and soil, each turned to the colours of Poway's own: pale tan where dry, grey-brown silt in the hollows
+        vec2 q1 = lp / 2.4, q2 = lp * mat2(0.8, -0.6, 0.6, 0.8) / 1.7; vec3 sa = texture(gAlb, vec3(q1, 5.0)).rgb / vec3(0.2993, 0.2221, 0.1269), so = texture(gAlb, vec3(q2, 0.0)).rgb / vec3(0.2968, 0.1629, 0.0735);
+        float mud = smoothstep(0.56, 0.4, big) * (1.0 - smoothstep(wide * 0.45, wide * 0.95, s)); vec3 c = mix(sa * vec3(0.345, 0.275, 0.2), so * vec3(0.2, 0.158, 0.112), mud) * (0.85 + 0.3 * fine);
+        vec3 nt = mix(texture(gNrm, vec3(q1, 5.0)).xyz, texture(gNrm, vec3(q2, 0.0)).xyz, mud) * 2.0 - 1.0; shN = vec3(nt.x, 0.0, nt.y) * 0.9; shR = 0.95; shAO = 1.0;
+        if (near > 0.0) { // cracked where the mud has dried
+          vec2 pl = plates(lp * 6.5 + (vec2(lN(lp * 9.0), lN(lp * 9.0 + 4.0)) - 0.5) * 0.7); float dryMud = mud * smoothstep(0.55, 0.05, damp) * near, ck = (1.0 - smoothstep(0.02, 0.09, pl.x)) * dryMud; c *= mix(1.0, 0.88 + 0.3 * pl.y, dryMud); c = mix(c, c * 0.22, ck); shAO *= 1.0 - 0.5 * ck; }
+        // the drift line: reeds, bark and leaves left where the water last stood higher
+        vec4 L = texture(gAlb, vec3(lp / 1.3, 3.0)); float dr = (1.0 - smoothstep(0.08, 0.5, abs(s - wide * 0.62 - (lN(lp * 0.4) - 0.5)))) * smoothstep(0.35, 0.62, lF(lp * vec2(1.7, 2.3))), dl = smoothstep(0.0, 0.2, L.a - (1.0 - dr * 1.15)); c = mix(c, L.rgb * 0.8, dl);
+        // pebbles, washed clean and thickest at the water's edge, half sunk
+        float bed2 = smoothstep(0.42, 0.62, lN(lp * 0.33 + 11.0)) * (1.0 - smoothstep(0.4, wide * 0.8, s)) * (1.0 - dl);
+        if (near > 0.0 && bed2 > 0.02) for (int i = 0; i < 2; i++) { float sc = i == 0 ? 24.0 : 8.0; vec4 b = pebbles(lp * sc + float(i) * 7.3, bed2 * (i == 0 ? 0.75 : 0.42)); float on = smoothstep(0.03, 0.09, b.z) * near; shAO *= 1.0 - 0.45 * near * smoothstep(0.0, 0.03, b.z) * (1.0 - on);
+          vec3 g = mix(vec3(0.3, 0.285, 0.265), vec3(0.36, 0.3, 0.235), fract(b.w * 7.0)) * (0.55 + 0.75 * b.w) * (0.8 + 0.4 * lH(floor(lp * 260.0))); g = mix(g, vec3(0.46, 0.44, 0.41), step(0.93, b.w)); c = mix(c, g, on); shN = mix(shN, vec3(b.x, 0.0, b.y) * -0.85, on); shR = mix(shR, 0.72, on); }
+        c = mix(c, c * vec3(0.62, 0.72, 0.42), (1.0 - smoothstep(0.0, 0.05, abs(up - 0.01))) * 0.5); // the green line of algae at the water
+        c *= mix(1.0, 0.62, max(damp * 0.7, wet)) * mix(1.0, 0.72, wet); shR = mix(shR, 0.3 + 0.25 * fine, wet); diffuseColor.rgb = c; diffuseColor.a = (1.0 - smoothstep(wide * 0.6, wide * 1.2, s + (fine - 0.5) * 1.6)) * smoothstep(-5.5, -2.5, vS.x);`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = shR;')
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(normal + mat3(viewMatrix) * shN * (1.0 - smoothstep(20.0, 90.0, vViewPosition.z)));')
+      .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= shAO; reflectedLight.directDiffuse *= 0.5 + 0.5 * shAO;');
   };
-  m.customProgramCacheKey = () => 'shore1'; return m;
+  m.customProgramCacheKey = () => 'shore2'; return m;
 }
 
 function reedGeometry(THREE) { // a clump of tules: round green stems a centimetre or two thick, leaning out, brown at the foot, each tapering to a point with a loose brown tuft hanging just under it
@@ -184,23 +209,22 @@ export function shoreStones(L, clear) {
 }
 
 export function lakeWater(THREE, scene, L, o) {
-  const mat = waterMaterial(THREE, o.WU, o.normals, o.grab), shoreMat = shoreMaterial(THREE, o.WU), reedGeo = reedGeometry(THREE), meshes = [], reeds = [];
+  const mat = waterMaterial(THREE, o.WU, o.normals, o.grab), shoreMat = shoreMaterial(THREE, o.WU, o.ground), reedGeo = reedGeometry(THREE), meshes = [], reeds = [];
   const reedMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, side: THREE.DoubleSide });
   reedMat.onBeforeCompile = sh => { sh.uniforms.uTime = o.WU.uTime; sh.uniforms.uWind = o.WU.uWind; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime, uWind;').replace('#include <begin_vertex>', `#include <begin_vertex>
     { vec3 b = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz; float k = position.y * position.y * 0.035 * uWind; transformed.xz += vec2(sin(uTime * 1.7 + b.x * 0.4 + b.z * 0.3), cos(uTime * 1.3 + b.z * 0.5)) * k; }`); }; reedMat.customProgramCacheKey = () => 'tule1';
   const mesh = (P, attr, I, mt, name) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); const n = new Float32Array(P.length); for (let k = 1; k < n.length; k += 3) n[k] = 1; g.setAttribute('normal', new THREE.BufferAttribute(n, 3)); for (const [k, a, s] of attr) g.setAttribute(k, new THREE.Float32BufferAttribute(a, s)); g.setIndex(I); g.computeBoundingSphere(); const m = new THREE.Mesh(g, mt); m.name = name; m.matrixAutoUpdate = false; m.receiveShadow = true; scene.add(m); meshes.push(m); return m; };
   for (const q of L.list) {
     // the surface: a grid of 4 m posts, a little past the waterline (the bank covers its edge), each with its distance to the shore and the way there
-    const S = 4, [x0, z0, x1, z1] = q.bb, i0 = Math.floor((x0 - 6) / S), j0 = Math.floor((z0 - 6) / S), nx = Math.ceil((x1 + 6) / S) - i0 + 1, nz = Math.ceil((z1 + 6) / S) - j0 + 1, D = new Float32Array(nx * nz);
+    const S = 4, [x0, z0, x1, z1] = q.bb, i0 = Math.floor((x0 - 6) / S), j0 = Math.floor((z0 - 6) / S), nx = Math.ceil((x1 + 6) / S) - i0 + 1, nz = Math.ceil((z1 + 6) / S) - j0 + 1, D = new Float32Array(nx * nz), open = sst(3.6, 5.3, Math.log10(q.area)); // (4,000 m2: a pond; 200,000: the reservoir)
     for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const a = L.at((i0 + i) * S, (j0 + j) * S); D[j * nx + i] = a.L === q ? a.d : FAR; }
-    const id = new Int32Array(nx * nz).fill(-1), P = [], A = [], I = [], put = (i, j) => { const k = j * nx + i; if (id[k] >= 0) return id[k]; const d = v => Math.max(-FAR, Math.min(FAR, D[v])), gx = d(k + (i < nx - 1 ? 1 : 0)) - d(k - (i ? 1 : 0)), gz = d(k + (j < nz - 1 ? nx : 0)) - d(k - (j ? nx : 0)), l = Math.hypot(gx, gz) || 1; P.push((i0 + i) * S, q.y, (j0 + j) * S); A.push(Math.max(-60, Math.min(12, D[k])), gx / l, gz / l); return id[k] = P.length / 3 - 1; };
+    const id = new Int32Array(nx * nz).fill(-1), P = [], A = [], I = [], put = (i, j) => { const k = j * nx + i; if (id[k] >= 0) return id[k]; const d = v => Math.max(-FAR, Math.min(FAR, D[v])), gx = d(k + (i < nx - 1 ? 1 : 0)) - d(k - (i ? 1 : 0)), gz = d(k + (j < nz - 1 ? nx : 0)) - d(k - (j ? nx : 0)), l = Math.hypot(gx, gz) || 1; P.push((i0 + i) * S, q.y, (j0 + j) * S); A.push(Math.max(-60, Math.min(12, D[k])), gx / l, gz / l, open); return id[k] = P.length / 3 - 1; };
     for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) { const k = j * nx + i, m = Math.min(D[k], D[k + 1], D[k + nx], D[k + nx + 1]); if (m > 0.4) continue; const a = put(i, j), b = put(i + 1, j), c = put(i, j + 1), d = put(i + 1, j + 1); I.push(a, c, b, b, c, d); }
-    if (I.length) { const m = q.mesh = mesh(P, [['aD', A, 3]], I, mat, 'lake'); m.renderOrder = -1; m.onBeforeRender = o.grab.before; }
-    // the shore: 1.6 m posts laid on the ground from just under water to a few metres up the bank
-    { const S = 1.6, i0 = Math.floor((x0 - 9) / S), j0 = Math.floor((z0 - 9) / S), nx = Math.ceil((x1 + 9) / S) - i0 + 1, nz = Math.ceil((z1 + 9) / S) - j0 + 1, id = new Map(), P = [], A = [], I = [], dv = new Map(), dd = (i, j) => { const k = j * nx + i; let v = dv.get(k); if (v === undefined) { const a = L.at((i0 + i) * S, (j0 + j) * S); dv.set(k, v = a.L === q ? a.d : FAR); } return v; };
-      const put = (i, j) => { const k = j * nx + i; let v = id.get(k); if (v === undefined) { const x = (i0 + i) * S, z = (j0 + j) * S; P.push(x, o.groundAt(x, z) + 0.02, z); A.push(dd(i, j)); id.set(k, v = P.length / 3 - 1); } return v; };
-      for (let j = 0; j < nz - 1; j += 4) for (let i = 0; i < nx - 1; i += 4) { if (Math.abs(dd(i + 2, j + 2)) > 13) continue; for (let b = j; b < Math.min(nz - 1, j + 4); b++) for (let a = i; a < Math.min(nx - 1, i + 4); a++) { const m = [dd(a, b), dd(a + 1, b), dd(a, b + 1), dd(a + 1, b + 1)]; if (Math.min(...m) > 6.5 || Math.max(...m) < -5.5) continue; if (o.skip && o.skip((i0 + a + 0.5) * S, (j0 + b + 0.5) * S)) continue; const v = [put(a, b), put(a + 1, b), put(a, b + 1), put(a + 1, b + 1)]; I.push(v[0], v[3], v[1], v[0], v[2], v[3]); } }
-      if (I.length) { const m = mesh(P, [['aS', A, 1]], I, shoreMat, 'shore'); m.geometry.computeVertexNormals(); m.renderOrder = -2; } }
+    if (I.length) { const m = q.mesh = mesh(P, [['aD', A, 4]], I, mat, 'lake'); m.renderOrder = -1; m.onBeforeRender = o.grab.before; }
+    // the shore: the terrain's own facets from just under water to a few metres up the bank, so neither shows through the other
+    { const P = [], A = [], I = [], id = new Map(), v = [0, 0, 0, 0], put = p => { const k = Math.round(p[0] * 50) * 4194304 + Math.round(p[2] * 50); let e = id.get(k); if (e === undefined) { const a = L.at(p[0], p[2]); P.push(p[0], p[1] + 0.012, p[2]); A.push(a.L === q ? a.d : FAR, p[1] - q.y); id.set(k, e = P.length / 3 - 1); } return e; };
+      o.facets([x0 - 9, z0 - 9, x1 + 9, z1 + 9], (p, flip) => { const cx = (p[0][0] + p[3][0]) / 2, cz = (p[0][2] + p[3][2]) / 2, a = L.at(cx, cz); if (a.L !== q || a.d > 9 || a.d < -7.5 || (o.skip && o.skip(cx, cz))) return; for (let k = 0; k < 4; k++) v[k] = put(p[k]); flip ? I.push(v[0], v[2], v[1], v[1], v[2], v[3]) : I.push(v[0], v[3], v[1], v[0], v[2], v[3]); });
+      if (I.length) { const m = mesh(P, [['aS', A, 2]], I, shoreMat, 'shore'); m.geometry.computeVertexNormals(); m.renderOrder = -2; } }
     // the reeds: stands in the quiet stretches, thickest just out from the bank
     { const sp = new Map(), S = 0.9; for (let i = Math.floor((x0 - 3) / S); i <= (x1 + 3) / S; i++) for (let j = Math.floor((z0 - 3) / S); j <= (z1 + 3) / S; j++) { const x = (i + hh(i, j)) * S, z = (j + hh(j + 91, i)) * S, st = vn(x / 27 + 40, z / 27); if (st < 0.6) continue; const a = L.at(x, z); if (a.L !== q || a.d > 0.5 || a.d < -2.6 || hh(i + 5, j + 3) > (st - 0.6) * 3.2) continue; const k = Math.floor(x / 90) * 4096 + Math.floor(z / 90); let l = sp.get(k); if (!l) sp.set(k, l = []); l.push([x, Math.max(L.shape(x, z, 1e6), q.y - 0.8) - 0.05, z, hh(i, j + 7)]); }
       const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3(), sc = new THREE.Vector3();

@@ -2,7 +2,7 @@
 //   shell(K, look) -> { lat, pan, lamps }   (call it last: mirrors and openings asked for with K.mirror are left out of the walls)
 // look: { floor: skin, along: boards run into the room, wall: skin, lower: [height, skin, cap skin], back / left / right: that wall's own skin, base: skin,
 //   ceil: 'tee' (hung tiles, light panels), 'open' (roof deck, joists, ducts, track lights), 'flat' (plaster, downlights), over: its colour; deck: boards under the roof, beams: across it,
-//   hung: that kind of lamp on a cord instead of downlights }
+//   hung: that kind of lamp on a cord instead of downlights; roof(K, lamps, down) -> { lat, pan }: its own ceiling and lamps; mat: false, none by the door }
 import { skin as S, PAT } from './roommat.js';
 import { BLACK, WHITE, CHROME, lit } from './roomparts.js';
 
@@ -19,11 +19,12 @@ export function shell(K, L) {
     const put = (y0, y1, sk) => { for (const [a, b, c, d] of around(w, y0, y1, holes)) { const p = P(a, c); M.face(p[0], p[1], p[2], T, [0, 1, 0], b - a, d - c, N, sk, 0.2, a, c); } }; if (low) put(0, low, L.lower[1]); put(low, H, own || L.wall);
     const bar = (y0, y1, d, sk) => { if (key === 'L') M.box(0, d, y0, y1, 0, D, sk); else if (key === 'R') M.box(W - d, W, y0, y1, 0, D, sk); else M.box(0, W, y0, y1, D - d, D, sk); }; bar(0, 0.1, 0.014, L.base || BLACK); if (low) bar(low - 0.02, low + 0.03, 0.028, L.lower[2] || L.base || BLACK); }
   if (K.openings) wallFront(K, L); else if (K.win) glassFront(K, L);
-  if (K.door !== undefined) K.at(K.door, 0.85, 0, () => K.mat(Math.min(K.dw + 0.1, 1.9), 1.2, L.mat ?? 0x2b2c2d));
+  if (K.door !== undefined && L.mat !== false) K.at(K.door, 0.85, 0, () => K.mat(Math.min(K.dw + 0.1, 1.9), 1.2, L.mat ?? 0x2b2c2d));
   // the ceiling and its lamps
   const lamps = [], ceil = L.ceil || 'tee', over = L.over ?? (ceil === 'open' ? 0x1a1b1c : 0xf1efea), down = (sk, u0 = 0, v0 = 0, y = H) => M.face(0, y, 0, [1, 0, 0], [0, 0, 1], W, D, [0, -1, 0], sk, 0.3, u0, v0); let lat, pan;
   const line = (len, step) => { const n = Math.max(1, Math.round(len / step - 0.15)); return [n, n > 1 ? step : 1]; };
-  if (ceil === 'tee') { const q = 0.61, nx = Math.floor(W / q), nz = Math.floor(D / q), ox = (W - nx * q) / 2, oz = (D - nz * q) / 2, [cx] = line(W, q * 4), [cz] = line(D, q * 4), tx = Math.max(0, Math.round((nx - 1 - (cx - 1) * 4) / 2)), tz = Math.max(0, Math.round((nz - 2 - (cz - 1) * 4) / 2)), X = ox + (tx + 0.5) * q, Z = oz + (tz + 1) * q; down(S('acoustic', over, { pat: PAT.tee, bev: 0 }), q - ox, q - oz); lat = [X, Z, q * 4, q * 4, cx, cz]; pan = [0.28, 0.58, 0, 5.2]; const kind = L.panel ?? (K.b && K.b.h ? Math.floor(K.b.h * 7.3) % 3 : Math.floor(r() * 3)); // tubes behind a prismatic lens, a louvre, or flat LED
+  if (L.roof) ({ lat, pan } = L.roof(K, lamps, down)); // (a place that builds its own: src/world/roomauto.js)
+  else if (ceil === 'tee') { const q = 0.61, nx = Math.floor(W / q), nz = Math.floor(D / q), ox = (W - nx * q) / 2, oz = (D - nz * q) / 2, [cx] = line(W, q * 4), [cz] = line(D, q * 4), tx = Math.max(0, Math.round((nx - 1 - (cx - 1) * 4) / 2)), tz = Math.max(0, Math.round((nz - 2 - (cz - 1) * 4) / 2)), X = ox + (tx + 0.5) * q, Z = oz + (tz + 1) * q; down(S('acoustic', over, { pat: PAT.tee, bev: 0 }), q - ox, q - oz); lat = [X, Z, q * 4, q * 4, cx, cz]; pan = [0.28, 0.58, 0, 5.2]; const kind = L.panel ?? (K.b && K.b.h ? Math.floor(K.b.h * 7.3) % 3 : Math.floor(r() * 3)); // tubes behind a prismatic lens, a louvre, or flat LED
     for (let i = 0; i < cx; i++) for (let k = 0; k < cz; k++) { const x = X + i * q * 4, z = Z + k * q * 4; K.troffer(x, z, kind, false); lamps.push({ x, y: H - 0.06, z, p: 1, g: 0 }); }
     for (let k = 0; k < Math.max(1, Math.round(W * D / 30)); k++) { const i = Math.floor(r() * nx), j = Math.floor(r() * nz); if (Math.abs((i - tx) % 4) === 0) continue; const x = ox + (i + 0.5) * q, z = oz + (j + 0.5) * q; if (k % 2) { M.face(x - 0.28, H - 0.003, z - 0.28, [1, 0, 0], [0, 0, 1], 0.56, 0.56, [0, -1, 0], S('plastic', 0xe9e7e2)); for (const e of [0.22, 0.15, 0.08]) for (const s of [-1, 1]) { M.box(x - e, x + e, H - 0.02, H - 0.003, z + s * e - 0.004, z + s * e + 0.004, WHITE, { under: true }); M.box(x + s * e - 0.004, x + s * e + 0.004, H - 0.02, H - 0.003, z - e, z + e, WHITE, { under: true }); } } else sprinkler(K, x, z, H); } }
   else if (ceil === 'open') { const step = 2.1, [cx] = line(W, 2.4), [cz] = line(D, step), sx = W / cx, X = sx / 2, Z = (D - (cz - 1) * step) / 2, y = Math.min(H - 0.34, 3.4), deck = S('plastic', over, { pat: PAT.deck, size: 0.15, bev: 0 }), ink = S('plastic', over), rail = over === 0x1a1b1c ? BLACK : WHITE; down(deck); lat = [X, Z, sx, step, cx, cz]; pan = [0.055, 0, 1, 34];

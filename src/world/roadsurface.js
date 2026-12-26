@@ -26,7 +26,7 @@
 // to it. Before this, such a profile kept whatever the fallback guessed (80 m off in places) for good, and every side
 // street pinned to it rose to meet it: ramps that threw cars into the air.
 
-import { narrow, TAPER } from './lanes.js';
+import { narrow, TAPER, warped } from './lanes.js';
 
 const CELL = 4;      // raster cell (m); the raster only decides WHICH road a point belongs to, distances are exact. Where two roads' asphalt
 // reaches into one cell the point itself decides (_pick): by cells, a side street's mouth was partly the main road's raised walk
@@ -79,7 +79,8 @@ function pointAlong(p, s, out) {
 function nose(r, end) {
   const n = r.gap.length, k = end ? n - 1 : 0, o = end ? n - 2 : 1; if (n < 2) return; const P = c => [c[k * 2], c[k * 2 + 1]], Q = c => [c[o * 2], c[o * 2 + 1]], a = P(r.L), b = P(r.R), a1 = Q(r.L), b1 = Q(r.R);
   const mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2; let dx = mx - (a1[0] + b1[0]) / 2, dz = mz - (a1[1] + b1[1]) / 2; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l; const hw = Math.hypot(b[0] - a[0], b[1] - a[1]) / 2, d = Math.min(hw, 1.6), L = [], R = [], G = [];
-  for (const f of [35, 62, 82, 89]) { const c = Math.cos(f * Math.PI / 180), s = Math.sin(f * Math.PI / 180), x = mx + dx * d * s, z = mz + dz * d * s; L.push([x + (a[0] - mx) * c, z + (a[1] - mz) * c]); R.push([x + (b[0] - mx) * c, z + (b[1] - mz) * c]); G.push(r.gap[k] * c); }
+  const N = Math.max(5, Math.min(14, Math.ceil(Math.PI / 2 / Math.sqrt(0.08 / Math.max(0.3, hw))))), F = []; for (let i = 1; i < N; i++) F.push(90 * i / N); F.push(88.5); // (round to a centimetre)
+  for (const f of F) { const c = Math.cos(f * Math.PI / 180), s = Math.sin(f * Math.PI / 180), x = mx + dx * d * s, z = mz + dz * d * s; L.push([x + (a[0] - mx) * c, z + (a[1] - mz) * c]); R.push([x + (b[0] - mx) * c, z + (b[1] - mz) * c]); G.push(r.gap[k] * c); }
   if (end) { r.L.push(...L.flat()); r.R.push(...R.flat()); r.gap.push(...G); } else { r.L.unshift(...L.reverse().flat()); r.R.unshift(...R.reverse().flat()); r.gap.unshift(...G.reverse()); }
 }
 
@@ -124,7 +125,7 @@ export class RoadSurface {
     this.spans = new Array(n).fill(null); this.dcells = null;
     if (opts.levels) {
       for (const [k, list] of Object.entries(opts.levels)) { const i = +k; if (!(i < n) || !roads[i]) continue;
-        const sp = list.filter(v => v[3] === 'b' && v[2] >= 1).map(v => [Math.max(0, v[0]), Math.min(this.len[i], v[1]), v[2]]).filter(v => v[1] - v[0] >= 4).sort((a, b) => a[0] - b[0]);
+        const sp = list.filter(v => v[3] === 'b' && v[2] >= 1).map(v => [Math.max(0, warped(roads[i], v[0])), Math.min(this.len[i], warped(roads[i], v[1])), v[2]]).filter(v => v[1] - v[0] >= 4).sort((a, b) => a[0] - b[0]);
         const m = []; for (const v of sp) { const l = m[m.length - 1]; if (l && v[0] <= l[1] + 2) { l[1] = Math.max(l[1], v[1]); l[2] = Math.max(l[2], v[2]); } else m.push(v); } // ([s0, s1, OSM layer])
         if (m.length) this.spans[i] = m; }
       this._extendSpans(); // (a road that is all bridge: a shoulder and a barrier, no curb; a long road keeps its walks off the deck)
@@ -219,6 +220,19 @@ export class RoadSurface {
       c.xg = { a: mc, b: md, R1: c.R, R2: d.R, n1, n2 }; n++; } }
     return n;
   }
+  // The curb return of radius R between legs A and B of the junction at (x, z) (planJunctions), tangent to both curbs where it leaves them: from
+  // the straight answer (its ends sA and sB metres along them) by a few rounds of taking each leg's line where the return meets it. posAt(i, s, o): the point s metres along
+  // road i. -> { cx, cz, sA, sB, th, ta, tb, qx, qz (where the two curbs cross) }, null where they give none
+  _tangentCorner(x, z, A, B, sA, sB, R, posAt) {
+    if (sA < 0.5 || sB < 0.5) return null; const o = [0, 0], line = (P, d) => { // P's line d metres out from the junction: a point, the way it goes (outward), half the street's width there
+      d = Math.max(0.05, Math.min(d, (P.sg > 0 ? P.L - P.s : P.s) - 0.05)); const h = Math.min(0.8, d); posAt(P.i, P.s + P.sg * (d - h), o); const ax = o[0], az = o[1]; posAt(P.i, P.s + P.sg * (d + h), o); const l = Math.hypot(o[0] - ax, o[1] - az) || 1, dx = (o[0] - ax) / l, dz = (o[1] - az) / l; posAt(P.i, P.s + P.sg * d, o); return { x: o[0], z: o[1], dx, dz, d, w: this.hw(P.i, P.s + P.sg * d) }; };
+    // where the lines e and f metres in from a's and b's middle lines cross (B lies to A's side at +90 degrees)
+    const cross = (a, b, e, f) => { const s = a.dx * b.dz - a.dz * b.dx; if (s < 0.2) return null; const ax = a.x - a.dz * e, az = a.z + a.dx * e, bx = b.x + b.dz * f, bz = b.z - b.dx * f, t = ((bx - ax) * b.dz - (bz - az) * b.dx) / s; return [ax + a.dx * t, az + a.dz * t]; };
+    let a, b, c = null; for (let n = 0; n < 12; n++) { a = line(A, sA); b = line(B, sB); c = cross(a, b, a.w + R, b.w + R); if (!c) return null; const u = (c[0] - a.x) * a.dx + (c[1] - a.z) * a.dz, v = (c[0] - b.x) * b.dx + (c[1] - b.z) * b.dz; if (a.d + u < 0.3 || b.d + v < 0.3 || a.d + u > 45 || b.d + v > 45 || a.d + u > A.L * 0.9 || b.d + v > B.L * 0.9) return null; sA = a.d + u; sB = b.d + v; if (Math.abs(u) + Math.abs(v) < 0.004) break; }
+    const th = Math.atan2(a.dx * b.dz - a.dz * b.dx, a.dx * b.dx + a.dz * b.dz); if (th > Math.PI * 0.94) return null; let q = null, p = Math.max(0.05, sA - R), r = Math.max(0.05, sB - R); // (the crossing of the curbs themselves, which bend with their streets)
+    for (let n = 0; n < 8; n++) { const e = line(A, p), f = line(B, r); q = cross(e, f, e.w, f.w); if (!q) return null; p = Math.max(0.05, Math.min(sA, e.d + (q[0] - e.x) * e.dx + (q[1] - e.z) * e.dz)); r = Math.max(0.05, Math.min(sB, f.d + (q[0] - f.x) * f.dx + (q[1] - f.z) * f.dz)); }
+    const [cx, cz] = c; return { cx, cz, sA, sB, th, ta: [cx + a.dz * R, cz - a.dx * R], tb: [cx - b.dz * R, cz + b.dx * R], qx: q[0], qz: q[1] };
+  }
   planJunctions() {
     const roads = this.roads, at = new Map(), key = (x, z) => Math.round(x * 2) + ',' + Math.round(z * 2), cum = [];
     roads.forEach((r, i) => {
@@ -254,16 +268,19 @@ export class RoadSurface {
         if (A.i === B.i && th > Math.PI * 0.75) continue; // one street bending a little through the junction
         const town = this.curb[A.i] || this.curb[B.i], t = Math.min(roads[A.i][1], roads[B.i][1]);
         const R = town ? (t <= 2 ? 7 : t === 3 ? 6 : 4.5) : 3, sn = Math.sin(th), dA = A.w / 2 + R, dB = B.w / 2 + R;
-        const cx = x + (dB * A.dx + dA * B.dx) / sn, cz = z + (dB * A.dz + dA * B.dz) / sn;
-        const sA = (cx - x) * A.dx + (cz - z) * A.dz, sB = (cx - x) * B.dx + (cz - z) * B.dz;
+        let cx = x + (dB * A.dx + dA * B.dx) / sn, cz = z + (dB * A.dz + dA * B.dz) / sn;
+        let sA = (cx - x) * A.dx + (cz - z) * A.dz, sB = (cx - x) * B.dx + (cz - z) * B.dz;
         if (sA > 45 || sB > 45 || sA > A.L * 0.9 || sB > B.L * 0.9) continue; // too sharp an angle, or a stub
+        // a street that bends away from the junction: the return has to run into its curb where it starts, not into the line its first metres
+        // point along (the two stood up to a metre apart, or met at an angle)
+        const T = this._tangentCorner(x, z, A, B, sA, sB, R, posAt); if (T) { cx = T.cx; cz = T.cz; sA = T.sA; sB = T.sB; th = T.th; }
         const cs = []; for (const [P, sP] of [[A, sA], [B, sB]]) { // the side of P's road (as ribbon offsets count) the corner is on
           const tx = P.dx * P.sg, tz = P.dz * P.sg, side = (cx - x) * -tz + (cz - z) * tx > 0 ? '1' : '-1';
           cs.push([P.i, side, cut(P.i, side, P.sg > 0 ? P.s : P.s - sP, P.sg > 0 ? P.s + sP : P.s)]);
         }
-        const q = 1 / sn, qx = x + (B.w / 2 * A.dx + A.w / 2 * B.dx) * q, qz = z + (B.w / 2 * A.dz + A.w / 2 * B.dz) * q; // where the two curb lines met
-        const ta = [x + A.dx * sA + (cx - x - A.dx * sA) * (A.w / 2) / dA, z + A.dz * sA + (cz - z - A.dz * sA) * (A.w / 2) / dA];
-        const tb = [x + B.dx * sB + (cx - x - B.dx * sB) * (B.w / 2) / dB, z + B.dz * sB + (cz - z - B.dz * sB) * (B.w / 2) / dB];
+        const q = 1 / sn; let qx = x + (B.w / 2 * A.dx + A.w / 2 * B.dx) * q, qz = z + (B.w / 2 * A.dz + A.w / 2 * B.dz) * q; // where the two curb lines met
+        const ta = T ? T.ta : [x + A.dx * sA + (cx - x - A.dx * sA) * (A.w / 2) / dA, z + A.dz * sA + (cz - z - A.dz * sA) * (A.w / 2) / dA];
+        const tb = T ? T.tb : [x + B.dx * sB + (cx - x - B.dx * sB) * (B.w / 2) / dB, z + B.dz * sB + (cz - z - B.dz * sB) * (B.w / 2) / dB]; if (T) { qx = T.qx; qz = T.qz; }
         corners.push({ x, z, cx, cz, R, qx, qz, ta, tb, town: !!(this.curb[A.i] && this.curb[B.i]), sw: Math.min(this.sw[A.i], this.sw[B.i]), ra: A.i, rb: B.i, th, cs }); this.planRamp(corners[corners.length - 1]);
       }
     }
@@ -481,7 +498,8 @@ export class RoadSurface {
     // where it meets a deck its ground ends square (a round end would lie out over the road under the bridge's end)
     const dEnd = e => { if (!this.dcells) return false; const c = this._cont(i, e); if (c < 0) return false; const j = c >> 1, sj = this.spans[j]; return !!sj && ((c & 1) ? sj[sj.length - 1][1] >= this.len[j] - 1 : sj[0][0] <= 1); };
     const cut0 = dEnd(0), cut1 = dEnd(1), last = p.length - 4;
-    if (!sp) { for (let k = 0; k < p.length - 2; k += 2) this._paintSeg(i, p[k], p[k + 1], p[k + 2], p[k + 3], w2, r, this.cells, this.score, k === 0 && cut0, k === last && cut1); return; }
+    // (a bend's points are half a metre apart: painted by stretches straight to 5 cm, as each one goes over every cell of the corridor)
+    if (!sp) { for (let k = 0, e; k < p.length - 2; k = e) { e = k + 2; while (e < p.length - 2 && this._straight(p, k, e + 2, 0.05)) e += 2; this._paintSeg(i, p[k], p[k + 1], p[e], p[e + 1], w2 + (e > k + 2 ? 0.05 : 0), r, this.cells, this.score, k === 0 && cut0, e - 2 === last && cut1); } return; }
     // a road with a bridge: its ground stretches as any road, its deck into the deck raster (asphalt, shoulder and
     // barrier only: what's beside and under it belongs to the ground and the road below)
     for (let k = 0, cum = 0; k < p.length - 2; k += 2) {
@@ -494,6 +512,12 @@ export class RoadSurface {
       if (s0 < cum + L) { const P = at(s0); this._paintSeg(i, P[0], P[1], bx, bz, w2, r, this.cells, this.score, s0 > cum, k === last && cut1); }
       cum += L;
     }
+  }
+  // is polyline p from point a to b (indices) within e metres of the straight between them, and no longer than 24 m?
+  _straight(p, a, b, e) {
+    const dx = p[b] - p[a], dz = p[b + 1] - p[a + 1], L = Math.hypot(dx, dz); if (L > 24 || L < 0.01) return false;
+    for (let k = a + 2; k < b; k += 2) { const x = p[k] - p[a], z = p[k + 1] - p[a + 1], t = (x * dx + z * dz) / L; if (t < 0 || t > L || Math.abs(x * dz - z * dx) > e * L) return false; }
+    return true;
   }
   // every road's centre-line pieces on a 50 m grid (for the crossings)
   _xgrid() {
@@ -547,11 +571,10 @@ export class RoadSurface {
     {
       const gx0 = Math.max(0, Math.floor((Math.min(ax, bx) - r - this.x0) / CELL)), gx1 = Math.min(this.nx - 1, Math.floor((Math.max(ax, bx) + r - this.x0) / CELL));
       const gz0 = Math.max(0, Math.floor((Math.min(az, bz) - r - this.z0) / CELL)), gz1 = Math.min(this.nz - 1, Math.floor((Math.max(az, bz) + r - this.z0) / CELL));
-      const c = this._c || (this._c = { x: 0, z: 0, t: 0 });
+      if (!this._c) this._c = { x: 0, z: 0, t: 0 }; const sx = bx - ax, sz = bz - az, L2 = sx * sx + sz * sz, r2 = r * r; // (segClosest written out: millions of cells)
       for (let gz = gz0; gz <= gz1; gz++) for (let gx = gx0; gx <= gx1; gx++) {
-        const x = this.x0 + (gx + 0.5) * CELL, z = this.z0 + (gz + 0.5) * CELL;
-        segClosest(x, z, ax, az, bx, bz, c);
-        const d = Math.hypot(c.x - x, c.z - z); if (d > r || (cutA && c.t <= 1e-6) || (cutB && c.t >= 1 - 1e-6)) continue;
+        const x = this.x0 + (gx + 0.5) * CELL, z = this.z0 + (gz + 0.5) * CELL; let t = L2 ? ((x - ax) * sx + (z - az) * sz) / L2 : 0; t = t < 0 ? 0 : t > 1 ? 1 : t;
+        const hx = ax + sx * t - x, hz = az + sz * t - z, d2 = hx * hx + hz * hz; if (d2 > r2 || (cutA && t <= 1e-6) || (cutB && t >= 1 - 1e-6)) continue; const d = Math.sqrt(d2);
         const sc = d - w2, o = gz * this.nx + gx;
         if (sc < MIX + CELL * 0.71) { const M = this._mixed, pr = cells[o] - 1, m = M.get(o); if (m === undefined) { if (pr >= 0 && pr !== i && score[o] < MIX + CELL * 0.71) M.set(o, pr * 65536 + i); } else if (typeof m === 'number') { const a = Math.floor(m / 65536), b = m % 65536; if (a !== i && b !== i) M.set(o, [a, b, i]); } else if (!m.includes(i)) m.push(i); }
         if (sc < CELL * 0.71) { const M = this._multi, pr = cells[o] - 1, m = M.get(o); if (m === undefined) { if (pr >= 0 && pr !== i && score[o] < CELL * 0.71) M.set(o, pr * 65536 + i); } else if (typeof m === 'number') { const a = Math.floor(m / 65536), b = m % 65536; if (a !== i && b !== i) M.set(o, [a, b, i]); } else if (!m.includes(i)) m.push(i); }

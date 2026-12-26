@@ -460,12 +460,14 @@ function crown(B, r, P, detail = 1) {
       sprays.push({ ph: c.ph, f: c.f0 + c.st * c.len * t, p: pos, a, n: nn, S, W: S * 0.5, cell: cells[Math.floor(r() * cells.length)], tint: [k2 * (1 + w), k2, k2 * (1 - w * 1.5)] });
     }
   }
+  // the heart of it: big shaded sprigs well inside, each across the way in, so a dense crown is closed where you'd look through it and lacy only at its rim
+  if (P.core && detail >= 0.5) for (let k = 0, n = Math.round(P.core * 90 * Math.sqrt(detail)); k < n; k++) { const v = norm([r() - 0.5, (r() - 0.42) * 0.9, r() - 0.5]), ed = E.dist(P.env.c, v, P.env.rx * 2.2); if (ed == null) continue; const o = norm(add(v, [r() - 0.5, r() - 0.5, r() - 0.5], 0.7)), S = S0 * (1.5 + r() * 0.7), a = rotAround(perp(o), o, r() * TAU), p = add(add(P.env.c, v, ed * (0.38 + 0.34 * r())), a, -S / 2), c = 0.62 + r() * 0.16, cells = P.cells || [0, 1, 2, 3, 4, 5, 6, 7]; if (P.floor && p[1] < P.floor * 1.2) continue; sprays.push({ ph: 0.2, f: 0.02, p, a, n: o, S, W: S * 0.62, cell: cells[Math.floor(r() * cells.length)], tint: [c, c, c * 0.96] }); }
   // the crown's middle and reach: deep in it the light is dim, the sunny top and rim are bright
   let cx = 0, cy = 0, cz = 0; for (const s of sprays) { cx += s.p[0] + s.a[0] * s.S / 2; cy += s.p[1] + s.a[1] * s.S / 2; cz += s.p[2] + s.a[2] * s.S / 2; }
   const ns = Math.max(1, sprays.length); cx /= ns; cy /= ns; cz /= ns;
   let mx = 0.5, my = 0.5, mz = 0.5; for (const s of sprays) { mx = Math.max(mx, Math.abs(s.p[0] - cx)); my = Math.max(my, Math.abs(s.p[1] - cy)); mz = Math.max(mz, Math.abs(s.p[2] - cz)); }
   const depth = q => Math.hypot((q[0] - cx) / mx, (q[1] - cy) / my, (q[2] - cz) / mz);
-  const aoLeaf = q => { const d = depth(q), top = clamp01((q[1] - cy) / my * 0.5 + 0.5); return (0.16 + 0.84 * sstep(0.3, 1.02, d)) * (0.66 + 0.42 * top); };
+  const aoLeaf = q => { const d = depth(q), top = clamp01((q[1] - cy) / my * 0.5 + 0.5); return (0.27 + 0.73 * sstep(0.25, 1.0, d)) * (0.72 + 0.34 * top); }; // (leaves pass light on to the ones behind: the heart of a crown is dim, never black)
   const aoBark = q => { const d = depth(q); return d > 1.05 ? 1.0 : 0.36 + 0.64 * sstep(0.1, 1.05, d); };
   B.feet = B.feet || [];
   for (const [pts, rads, sides, lv, ph, f0, k] of limbs) if (sides >= 3 && (detail >= 0.7 || rads[rads.length - 1] > 0.012)) { B.wnd = { ph, f0, k, at: pts[0], tip: 0, lp: 0 };
@@ -602,7 +604,7 @@ const CROWNS = {
       env: { c: [0, 4.4, 0], rx: 3.3 * (0.9 + r() * 0.2), ru: 2.4, rl: 2.1, lump: 0.35 },
       spray: { len: 0.55, ang: 0.7, droop: 0.12, face: 0.75, cover: 1.1 }, flute: 0.34, scars: 5, snags: 1, gaps: 0.24 }) },
   oak: { n: 3, sheet: 'leafset024', bark: 'grey', trans: 0.15, sway: 0.008, // coast live oak: low, thick, sinuous limbs; a dense crown wider than it's tall
-    atlas: { len: 0.8, leaf: 0.06, n: 26, ang: 0.8, sides: 3, tone: { b: 0.72, s: 0.72, h: -8 }, dry: 0.06 },
+    atlas: { len: 1.05, leaf: 0.062, n: 46, ang: 0.8, sides: 4, tone: { b: 0.84, s: 0.74, h: -8 }, dry: 0.06 },
     make: (r, i) => ({ stems: { n: i === 2 ? 2 : 1, lean: i === 2 ? 0.3 : 0.08 },
       lv: [{ len: [2.0, 2.6, 1.6][i], r0: 0.55, segs: 4, sides: 11, wig: 0.25, taper: 0.72, kids: 4, s0: 0.6, s1: 1, spread: 0.95, outK: 0.6, upK: 0.05, rr: 0.66, flare: 1.4 },
         { len: 7.5, segs: 5, sides: 8, wig: 0.4, up: 0.1, grav: 0.07, out: 0.05, taper: 0.4, kids: 7, s0: 0.22, s1: 0.95, spread: 0.8, outK: 0.2, upK: 0.12, ratio: 0.48, rr: 0.5 },
@@ -610,15 +612,15 @@ const CROWNS = {
         { segs: 2, sides: 4, wig: 0.3, grav: 0.1, taper: 0.45, kids: 3, s0: 0.3, s1: 1, spread: 0.8, ratio: 0.55, rr: 0.6, minLen: 0.3, spray: true, spray0: 0.6 },
         { segs: 1, sides: 3, wig: 0.3, grav: 0.1, taper: 0.5, minLen: 0.2, spray: true, spray0: 0.2 }],
       env: { c: [0, 6.6, 0], rx: 7 * (0.88 + r() * 0.24), ru: 4.2, rl: 3.2, lump: 0.4 },
-      spray: { len: 0.8, ang: 0.75, droop: 0.1, face: 0.6, cover: 1.0 }, flute: 0.2, scars: 5, snags: 4, gaps: 0.22, limber: 0.8 }) },
+      spray: { len: 1.05, ang: 0.75, droop: 0.1, face: 0.6, cover: 1.75 }, flute: 0.2, scars: 5, snags: 4, gaps: 0.1, core: 1.3, limber: 0.8 }) },
   scruboak: { n: 2, sheet: 'leafset024', bark: 'grey', trans: 0.15, sway: 0.01, // many stems from the ground, a dense mound of small dark leaves
-    atlas: { len: 0.45, leaf: 0.045, n: 20, ang: 0.85, sides: 2, tone: { b: 0.66, s: 0.55, h: -12 }, dry: 0.1 },
+    atlas: { len: 0.5, leaf: 0.045, n: 32, ang: 0.85, sides: 3, tone: { b: 0.76, s: 0.56, h: -12 }, dry: 0.1 },
     make: (r, i) => ({ stems: { n: [4, 5][i], lean: 0.45 },
       lv: [{ len: 1.5, r0: 0.16, segs: 3, sides: 6, wig: 0.4, taper: 0.6, kids: 3, s0: 0.45, s1: 1, spread: 0.6, outK: 0.4, upK: 0.15, rr: 0.7, flare: 1.15 },
         { len: 2.0, segs: 3, sides: 5, wig: 0.4, up: 0.05, grav: 0.1, taper: 0.45, kids: 7, s0: 0.2, s1: 1, spread: 0.8, outK: 0.3, ratio: 0.5, rr: 0.6, spray: true, spray0: 0.5 },
         { segs: 2, sides: 3, wig: 0.35, grav: 0.15, taper: 0.5, minLen: 0.15, spray: true, spray0: 0.15 }],
       env: { c: [0, 2.5, 0], rx: 2.6 * (0.9 + r() * 0.2), ru: 1.8, rl: 1.9, lump: 0.4 },
-      spray: { len: 0.45, ang: 0.8, droop: 0.1, face: 0.55, cover: 1.2 }, bend: 0.5 }) },
+      spray: { len: 0.5, ang: 0.8, droop: 0.1, face: 0.55, cover: 1.5 }, bend: 0.5, core: 0.7 }) },
   citrus: { n: 2, sheet: 'leafset022', bark: 'grey', trans: 0.15, sway: 0.008, // a lemon and an orange: a short trunk, a dense dark-green dome, fruit
     atlas: { len: 0.5, leaf: 0.1, n: 11, ang: 0.75, sides: 2, tone: { b: 0.74, s: 0.95, h: -6 }, dry: 0.02, fruit: [{ cells: [5, 6], col: [236, 206, 60], r: 0.038 }, { cells: [7], col: [238, 140, 32], r: 0.042 }] },
     make: (r, i) => ({ cells: i ? [0, 1, 2, 3, 4, 7] : [0, 1, 2, 3, 4, 5, 6], stems: { n: 1, lean: 0.05 },

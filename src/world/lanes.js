@@ -17,6 +17,7 @@
 //     bikes    [{ o, d, k }] (d: +1 along the road, -1 against)
 //     pk       { n, w }: turn lanes in the median on the left (one-way roads)
 //     park     width at each curb where cars park
+import { smoothNet } from './curves.js';
 const LW = [3.66, 3.55, 3.5, 3.4, 3.3, 3.2], TURN = 3.2, BIKE = 1.7, BUF = 0.8;
 const leftOnly = t => t !== '' && /^[UL]+$/.test(t), rightOnly = t => t === 'R';
 export function section(rec, t, opt = {}) {
@@ -152,11 +153,30 @@ function roundElbows(D) {
     const k0 = c.e[0][1] ? P[0].length - 2 : 0, X = P[0][k0], Z = P[0][k0 + 1], u = P.map((p, j) => { const b = back(p, c.e[j][1], 3); return [(b.x - X) / 3, (b.z - Z) / 3]; }), turn = Math.acos(Math.max(-1, Math.min(1, -(u[0][0] * u[1][0] + u[0][1] * u[1][1])))); if (turn < 0.62 || turn > 2.3) continue;
     const h = turn / 2; let d = Math.min(12, L * 0.45, Math.max(4, 6.6 * Math.sin(h) / Math.cos(h) ** 2)), E = null; const node = nodes.get(q);
     if (node !== undefined) { if (!ends) { ends = new Map(); D.edges.forEach((e, i) => { for (const w of [0, 1]) { let l = ends.get(e[w]); if (!l) ends.set(e[w], l = []); l.push([i, w === 1]); } }); } const l = ends.get(node) || []; if (l.length === 2 && l[0][0] !== l[1][0]) { E = l; d = Math.min(d, ...l.map(([i]) => len(D.edges[i][6]) * 0.45)); } }
-    if (d < 3) continue; const half = (A, B) => { const M = [(A.x + 2 * X + B.x) / 4, (A.z + 2 * Z + B.z) / 4], m = [(A.x + X) / 2, (A.z + Z) / 2]; return [0.25, 0.5, 0.75, 1].map(t => [A.x * (1 - t) ** 2 + 2 * m[0] * t * (1 - t) + M[0] * t * t, A.z * (1 - t) ** 2 + 2 * m[1] * t * (1 - t) + M[1] * t * t]); };
-    const round = list => { const A = list.map(([p, last]) => back(p, last, d)), C = [half(A[0], A[1]), half(A[1], A[0])]; list.forEach(([p, last], j) => bend(p, last, A[j], C[j])); return C[0][3]; };
+    if (d < 3) continue; const half = (A, B) => { const M = [(A.x + 2 * X + B.x) / 4, (A.z + 2 * Z + B.z) / 4], m = [(A.x + X) / 2, (A.z + Z) / 2]; return [1, 2, 3, 4, 5, 6, 7, 8].map(k => k / 8).map(t => [A.x * (1 - t) ** 2 + 2 * m[0] * t * (1 - t) + M[0] * t * t, A.z * (1 - t) ** 2 + 2 * m[1] * t * (1 - t) + M[1] * t * t]); };
+    const round = list => { const A = list.map(([p, last]) => back(p, last, d)), C = [half(A[0], A[1]), half(A[1], A[0])]; list.forEach(([p, last], j) => bend(p, last, A[j], C[j])); return C[0].at(-1); };
     const M = round(c.e.map(([, last], j) => [P[j], last])); if (E) { round(E.map(([i, last]) => [D.edges[i][6], last])); D.nodes[node * 2] = M[0]; D.nodes[node * 2 + 1] = M[1]; } n++; }
   return n;
 }
+// The map's streets are strings of straight pieces: here every one of them becomes the curve it stands for (src/world/curves.js), and the
+// driving network's lines with it, point for point, so the traffic, the paint and the curbs still follow one line. A road's bridges are
+// given in metres along the old line: r.warp has both, [along the old line, along the new, ...] (roadsurface.js). -> { points, before, off }
+const DRIVE = { corner: 4.5, fine: 1.8, out: 0.35, cut: 0.4 }; // (a drive or a car park's aisle keeps to its line, and is narrow: fewer points do)
+function roundBends(D) {
+  const roads = D.roads, seg = new Map(), key = (x, z) => Math.round(x * 100) * 16777216 + Math.round(z * 100), nodes = new Set(), before = roads.reduce((n, r) => n + r[3].length / 2, 0); for (let i = 0; i < D.nodes.length; i += 2) nodes.add(key(D.nodes[i], D.nodes[i + 1]));
+  roads.forEach((r, i) => { const p = r[3]; for (let k = 0; k + 3 < p.length; k += 2) { const q = key(p[k], p[k + 1]); let l = seg.get(q); if (!l) seg.set(q, l = []); l.push(i, k / 2); } });
+  const S = smoothNet(roads.map(r => ({ p: r[3] })), { half: i => roads[i][2] / 2 + 2, more: i => roads[i][1] > 5 ? DRIVE : null, joins: (i, j) => (roads[i][1] > 5) === (roads[j][1] > 5) && (roads[i][1] === 0) === (roads[j][1] === 0), gives: (i, j) => roads[j][1] > 5 && roads[i][1] <= 5, fixed: (x, z) => nodes.has(key(x, z)) });
+  // a piece of the driving network lies on a road's own points: from point k of road i to the next, either way
+  const piece = (ax, az, bx, bz) => { for (const [x, z, u, v, back] of [[ax, az, bx, bz, false], [bx, bz, ax, az, true]]) { const l = seg.get(key(x, z)); if (l) for (let m = 0; m < l.length; m += 2) { const p = roads[l[m]][3], k = l[m + 1]; if (Math.abs(p[k * 2 + 2] - u) < 0.02 && Math.abs(p[k * 2 + 3] - v) < 0.02) return [l[m], k, back]; } } return null; };
+  for (const e of D.edges) { const p = e[6], o = [p[0], p[1]]; let hit = true; for (let k = 0; k + 3 < p.length; k += 2) { const h = piece(p[k], p[k + 1], p[k + 2], p[k + 3]), s = h && S[h[0]]; if (!s) { o.push(p[k + 2], p[k + 3]); hit = false; continue; }
+      const a = s.at[h[1]], b = s.at[h[1] + 1]; if (k === 0) { const u = (h[2] ? b : a) * 2; o[0] = s.p[u]; o[1] = s.p[u + 1]; } if (h[2]) for (let u = b - 1; u >= a; u--) o.push(s.p[u * 2], s.p[u * 2 + 1]); else for (let u = a + 1; u <= b; u++) o.push(s.p[u * 2], s.p[u * 2 + 1]); } if (hit || o.length > p.length) e[6] = o; if (e[6].length < 4) e[6] = p; }
+  const run = p => { const c = [0]; for (let k = 2; k < p.length; k += 2) c.push(c[c.length - 1] + Math.hypot(p[k] - p[k - 2], p[k + 1] - p[k - 1])); return c; }; let points = 0, off = 0;
+  roads.forEach((r, i) => { const s = S[i]; if (!s) return; if (s.p.length !== r[3].length) { const a = run(r[3]), b = run(s.p); r.warp = a.flatMap((v, k) => [v, b[s.at[k]]]); } for (let k = 0; k < s.at.length; k++) off = Math.max(off, Math.hypot(s.p[s.at[k] * 2] - r[3][k * 2], s.p[s.at[k] * 2 + 1] - r[3][k * 2 + 1])); r[3] = s.p; points += s.p.length / 2; });
+  if (S.moved.length) { const to = new Map(S.moved.map(([x, z, u, v]) => [key(x, z), [u, v]])), mv = (p, k) => { const t = to.get(key(p[k], p[k + 1])); if (t) { p[k] = t[0]; p[k + 1] = t[1]; } }; for (const r of roads) if (r[1] > 5) for (let k = 0; k < r[3].length; k += 2) mv(r[3], k); for (let k = 0; k < D.nodes.length; k += 2) mv(D.nodes, k); for (const e of D.edges) { mv(e[6], 0); mv(e[6], e[6].length - 2); } }
+  return { points, before, off, moved: S.moved.length };
+}
+// metres along a road's old line to metres along its curve
+export function warped(r, s) { const w = r && r.warp; if (!w) return s; let k = 0; while (k + 4 < w.length && w[k + 2] < s) k += 2; const a = w[k], b = w[k + 2] - a; return b > 0 ? w[k + 1] + (w[k + 3] - w[k + 1]) * (s - a) / b : w[k + 1]; }
 export function applyLanes(D, R, { clear, density }) {
   const A = R.add, nR = D.roads.length, nE = D.edges.length;
   for (const [i, v] of Object.entries(R.fix || {})) D.names[i] = v;
@@ -173,7 +193,7 @@ export function applyLanes(D, R, { clear, density }) {
   for (const [ei, l] of cut) { const E = D.edges[ei], p = E[6], end = E[1]; l.sort((a, b) => a[0] - b[0]); let more = 0; for (const c of l) { c[0] += more; if (c[2]) { p.splice(c[0], 0, D.nodes[c[1] * 2], D.nodes[c[1] * 2 + 1]); more += 2; } } let from = ei, k0 = l[0][0]; const pieces = []; E[6] = p.slice(0, k0 + 2); E[1] = l[0][1];
     l.forEach(([k, n], q) => { const k1 = q + 1 < l.length ? l[q + 1][0] : p.length - 2, b = q + 1 < l.length ? l[q + 1][1] : end; pieces.push(D.edges.length); er[D.edges.length] = er[ei]; D.edges.push([n, b, E[2], E[3], E[4], E[5], p.slice(k, k1 + 2), E[7], E[8]]); });
     moved.set(ei * 131072 + end, pieces[pieces.length - 1]); }
-  const stats = { roads: 0, added: A.roads.length, squeezed: 0, pockets: 0, elbows: roundElbows(D) };
+  const stats = { roads: 0, added: A.roads.length, squeezed: 0, pockets: 0, elbows: roundElbows(D), bends: roundBends(D) };
   D.roads.forEach((r, i) => { const v = rr[i]; if (r[1] > 5) return; const base = v >= 0 ? R.recs[v >> 1] : { f: [''], b: [''] }, t = r[1], p = r[3], m = (p.length >> 2) * 2, s = base.s;
     const dens = Math.max(density(p[m], p[m + 1]), density(p[0], p[1]), density(p[p.length - 2], p[p.length - 1])), town = t >= 1 && (dens >= 2.5 || (t <= 2 && dens >= 1.2) || !!(s && (s[0] || s[1]))), opt = { town, sep: R.sep[i] || 0, fast: (r[4] || 0) >= 50 };
     let X = section(base, t, opt); if (clear) { const w = clear(X.w, (X.F.length + X.B.length) * 2.7 + 0.4, t <= 2 ? 3.1 : 2.6, p); if (w < X.w - 0.01) { X = section(base, t, { ...opt, room: w }); stats.squeezed++; } }

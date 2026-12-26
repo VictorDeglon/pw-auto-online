@@ -249,7 +249,7 @@ const COMMERCE = new Set(['shop', 'restaurant', 'fast_food', 'cafe', 'bank', 'fu
 //        street ({ t: road type 0 motorway .. 4 residential, d: metres from the middle }), roofCol (roof:colour, or -1) }
 export function planBuilding(S, o) {
   const r = rnd(o.x, o.z, 17 + (o.salt || 0) * 211), h = o.h, A = S.A, /* (salt: another throw of the same dice, distinct) */ zone = o.zone || 'suburb', C = o.ctx || {}, st = o.street;
-  const AR = ARCH_REGION[o.region] || {}, AZ = ARCH_ZONE[zone] || ARCH_ZONE.suburb;
+  const AR = o.arch || ARCH_REGION[o.region] || {}, AZ = ARCH_ZONE[zone] || ARCH_ZONE.suburb;
   const wings = S.fill > 0.9 && S.reflex === 0 ? 1 : S.fill > 0.62 ? 2 : 3; // a rough count of the rectangles it is made of
   const arterial = !!(st && st.t >= 1 && st.t <= 2 && st.d < S.L / 2 + 30), sparse = C.near !== undefined && C.near <= 3; let poi = C.poi;
   // what the map calls it, corrected by what's round it: an untagged footprint (most of Poway's come from Microsoft's

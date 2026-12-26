@@ -1,0 +1,48 @@
+// The towns: what makes each place itself, one file a town (or a group of towns alike), so that no two people building them ever touch the
+// same code. What every place shares (roads, walls, roofs, plants, rooms, lamps, rock, ground) stays in its own files; a town picks from it, and adds.
+//
+// A town file's default export, every part of it optional but id and where it is:
+//   { id: 'old-poway', boxes: [[x0, z0, x1, z1], ...],         metres in the game's frame: x east, z south
+//     regions: ['la-jolla', ...],                               and/or whole neighbourhoods by their id in src/world/regions.js
+//     rebuilt: [[x0, z0, x1, z1], ...],                         streets here get neighbourhood entries and planted banks (docs/ZONES.md, done places only)
+//     look(o, S)      before a building is planned: o as planBuilding (src/world/bldgen.js) takes it, S its shape. Change o, or set
+//                     o.arch = { house: [['bungalow', 60], ...], strip: [['canvas', 50], ...] } to weigh this street's styles its own way
+//     plan(P, o, S)   after: P is the finished plan (type, floors, roof, walls ...): change it in place
+//     skip(flat, cx, cz) -> true: this footprint is not drawn; a landmark of yours stands there instead (give it its own collision)
+//     plants(add, U)  the core's plants somebody put in a certain place: add(species, x, z, height in metres)
+//     places: [{ id, x, z, r (how far out it is seen, m), near (how close it is built, default r + 60), build(C) }, ...] }
+//   build(C): draw a place into C.group (world coordinates less C.x, C.z: group stands at (x, 0, z)), once, when you come near; it goes when you leave.
+//     C = { THREE, group, x, z, K (setkit), ROOMS, heightAt(wx, wz), solid(flat, y0, y1) (flat in world coordinates), lamp(kind, m4) (m4 in world coordinates; kinds: src/world/lampfield.js), night, rnd,
+//     each(fn): fn(dt, night, you) every frame while it stands } ; may be a generator (function*): a yield is a breath between frames.
+// One mesh a material for a whole place (merge, or instances), nothing drawn past r, textures shared through K: docs/ARCHITECTURE.md has the budget.
+import { regionAt } from '../regions.js';
+import oldPoway from './old-poway.js'; import tracts from './tracts.js'; import north from './north.js'; import ring from './ring.js'; import coast from './coast.js'; import city from './city.js';
+
+export const TOWNS = [oldPoway, tracts, north, ring, coast, city];
+const inside = (T, x, z) => { for (const b of T.boxes || []) if (x >= b[0] && x < b[2] && z >= b[1] && z < b[3]) return true; return false; };
+let BY = null; const byRegion = id => (BY ||= new Map(TOWNS.flatMap(T => (T.regions || []).map(r => [r, T])))).get(id) || null;
+const APART = [[100, -5300, 1900, -3600]]; // Poway High and Espola Road (zone 1): built in the shared files, no town's
+export const townAt = (x, z) => APART.some(b => x >= b[0] && x < b[2] && z >= b[1] && z < b[3]) ? null : TOWNS.find(T => inside(T, x, z)) || byRegion(regionAt(x, z).id); // a box first (Poway's zones), else the neighbourhood's name
+const say = (T, what, e) => { if (!(T.said ||= new Set()).has(what)) { T.said.add(what); console.warn('[towns]', T.id, what, e); } }; // one town's mistake never stops the world
+export function townLook(o, S) { const T = townAt(o.x, o.z); if (T && T.look) try { T.look(o, S); } catch (e) { say(T, 'look', e); } return T; }
+export function townPlan(P, o, S) { const T = townAt(o.x, o.z); if (T && T.plan) try { T.plan(P, o, S); } catch (e) { say(T, 'plan', e); } return P; }
+export function townSkips(flat) { const n = flat.length / 2; let x = 0, z = 0; for (let i = 0; i < n; i++) { x += flat[i * 2] / n; z += flat[i * 2 + 1] / n; } const T = townAt(x, z); if (T && T.skip) try { return !!T.skip(flat, x, z); } catch (e) { say(T, 'skip', e); } return false; }
+export function townPlants(add, U) { for (const T of TOWNS) if (T.plants) try { T.plants((sp, x, z, h) => add({ x, z, sp, s: h, by: 'h' }), U); } catch (e) { say(T, 'plants', e); } }
+export const townRebuilt = () => TOWNS.flatMap(T => T.rebuilt || []);
+
+const rng = s => () => (s = Math.imul(s ^ s >>> 15, 0x2c1b3c6d) + 0x9e3779b9 | 0, ((s ^ s >>> 13) >>> 0) / 4294967296);
+// E: { THREE, scene, K, ROOMS, heightAt, addPoly(flat, y0, y1), polyCount(), dropPolys([from, to]), night: { value }, ready(x, z) -> the ground there has arrived, lamps() }
+export function createTowns(E) {
+  const { THREE, scene } = E, P = []; let job = null, t = 0;
+  for (const T of TOWNS) for (const p of T.places || []) P.push({ T, p, on: null, near: p.near ?? p.r + 60 });
+  function start(q) { const { T, p } = q, group = new THREE.Group(); group.position.set(p.x, 0, p.z); group.name = 'town:' + T.id + '/' + p.id; group.visible = false; const on = q.on = { group, solids: [], each: [], done: false }, night = E.night || { value: 0 };
+    const C = { THREE, group, x: p.x, z: p.z, K: E.K, ROOMS: E.ROOMS, heightAt: E.heightAt, night, rnd: rng(Math.imul(p.x | 0, 73856093) ^ Math.imul(p.z | 0, 19349663) | 1), solid: (flat, y0, y1) => { on.solids.push(E.polyCount()); E.addPoly(flat, y0, y1); }, lamp: (kind, m) => { const L = E.lamps && E.lamps(); if (L && !q.lit) L.add(kind, [m]); /* (the field keeps them for good) */ }, each: f => on.each.push(f) };
+    let it = null; try { const r = p.build(C); it = r && typeof r.next === 'function' ? r : null; } catch (e) { say(T, p.id, e); } job = { q, it }; }
+  function finish(q) { const on = q.on; on.done = q.lit = true; on.group.traverse(o => { o.matrixAutoUpdate = false; o.updateMatrix(); }); scene.add(on.group); on.group.updateMatrixWorld(true); on.group.visible = true; }
+  function drop(q) { const on = q.on; q.on = null; if (job && job.q === q) job = null; scene.remove(on.group); on.group.traverse(o => { if (o.isInstancedMesh) o.dispose(); if (o.geometry && !o.geometry.userData.shared) o.geometry.dispose(); }); for (const i of on.solids) E.dropPolys([i, i + 1]); }
+  return { list: P,
+    update(dt, you, night) { t -= dt;
+      if (t <= 0) { t = 0.4; let best = null, bd = 1e9; for (const q of P) { const d = Math.hypot(q.p.x - you.x, q.p.z - you.z); if (q.on) { if (d > q.near + 80) drop(q); else if (q.on.done) q.on.group.visible = d < q.p.r; } else if (d < q.near && d < bd && (!E.ready || E.ready(q.p.x, q.p.z))) { best = q; bd = d; } } if (best && !job) start(best); }
+      if (job) { const t0 = performance.now(); let end = !job.it; try { while (!end && performance.now() - t0 < 3) end = job.it.next().done; } catch (e) { say(job.q.T, job.q.p.id, e); end = true; } if (end) { finish(job.q); job = null; } }
+      for (const q of P) if (q.on && q.on.done && q.on.group.visible) for (const f of q.on.each) try { f(dt, night, you); } catch (e) { say(q.T, q.p.id + ' each', e); } } };
+}
