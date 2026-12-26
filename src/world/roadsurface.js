@@ -148,13 +148,38 @@ export class RoadSurface {
   // curb lines, centred in the block. Each street's walk, curb and gutter stop where the return starts (cuts[ri][+1|-1]:
   // arclength intervals, sides as ribbon offsets count), its lines a crosswalk short of the junction (cuts[ri][0]), and
   // the fillet between the old square corner and the return is asphalt (surfaceAt, onAsphalt). corners: what to draw.
+  // is (x, z) in a median?
+  medianAt(x, z) {
+    if (!this._mg) { const g = this._mg = new Map(); (this.medians || []).forEach((m, n) => { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const p of [m.L, m.R]) for (let k = 0; k < p.length; k += 2) { x0 = Math.min(x0, p[k]); x1 = Math.max(x1, p[k]); z0 = Math.min(z0, p[k + 1]); z1 = Math.max(z1, p[k + 1]); } for (let i = Math.floor(x0 / 32); i <= Math.floor(x1 / 32); i++) for (let j = Math.floor(z0 / 32); j <= Math.floor(z1 / 32); j++) { const k = i * 100003 + j; let l = g.get(k); if (!l) g.set(k, l = []); l.push(n); } }); }
+    const l = this._mg.get(Math.floor(x / 32) * 100003 + Math.floor(z / 32)); return !!l && l.some(n => inMedian(this.medians[n], x, z));
+  }
+  // is (x, z) on the asphalt of a street (not a drive), m metres wider? (not: a road that doesn't count.) A bridge's deck overhead doesn't
+  onStreet(x, z, m = 0, not = -1) {
+    const gx = Math.floor((x - this.x0) / CELL), gz = Math.floor((z - this.z0) / CELL); if (gx < 0 || gz < 0 || gx >= this.nx || gz >= this.nz) return false;
+    const o = gz * this.nx + gx, a = this.cells[o] - 1; if (a < 0) return false; const M = this._multi.get(o), q = this._qs || (this._qs = {}), one = j => { const r = j === not ? null : this.roads[j]; if (!r || r[1] < 0 || r[1] > 5) return false; this._near(j, x, z, q); return q.d < this.hw(j, q.s) + m && !(this.spans && this.spans[j] && this.inSpan(j, q.s, -0.5)); };
+    return M === undefined ? one(a) : typeof M === 'number' ? one(M % 65536) || one(Math.floor(M / 65536)) : M.some(one);
+  }
+  // the stretches of line p that lie on a street's asphalt: a drive's concrete stops at the street's edge, half a metre in under its gutter
+  driveOff(p) {
+    const out = []; let s = 0, on = -1; for (let k = 0; k + 3 < p.length; k += 2) { const l = Math.hypot(p[k + 2] - p[k], p[k + 3] - p[k + 1]), n = Math.max(1, Math.ceil(l / 0.4)); for (let i = 0; i < n; i++) { const f = (i + 0.5) / n, hit = this.onStreet(p[k] + (p[k + 2] - p[k]) * f, p[k + 1] + (p[k + 3] - p[k + 1]) * f, -0.5), at = s + l * i / n; if (hit && on < 0) on = at; else if (!hit && on >= 0) { out.push([on, at]); on = -1; } } s += l; }
+    if (on >= 0) out.push([on, s + 1]); if (out.length && out[0][0] < 0.01) out[0][0] = -1; return out;
+  }
+  // No walk where there's no room for one: across a median, or on another street's asphalt (a corner too sharp for a curb return, the
+  // two halves of a divided street a metre apart). Every 2 m, its middle and its back edge.
+  _trimWalks(cut) {
+    let n = 0; this.roads.forEach((r, i) => { if (!r || r[1] < 1 || r[1] > 5 || !r[3] || !this.curb[i] || !(this.sw[i] > 0)) return; const p = r[3], sw = this.sw[i], C = this.cuts[i]; for (const sd of [1, -1]) { let s0 = 0, on = -1; const had = C ? C[sd > 0 ? '1' : '-1'].slice() : [];
+      for (let k = 0; k + 3 < p.length; k += 2) { const dx = p[k + 2] - p[k], dz = p[k + 3] - p[k + 1], l = Math.hypot(dx, dz); if (l < 0.01) continue; const nx = -dz / l * sd, nz = dx / l * sd;
+        for (let d = (2 - s0 % 2) % 2; d < l; d += 2) { const s = s0 + d; let hit = false; if (!had.some(v => s > v[0] && s < v[1])) { const x = p[k] + dx / l * d, z = p[k + 1] + dz / l * d, h = this.hw(i, s); for (const o of [sw * 0.5, sw - 0.3]) if (this.onStreet(x + nx * (h + o), z + nz * (h + o), -0.25, i) || this.medianAt(x + nx * (h + o), z + nz * (h + o))) { hit = true; break; } }
+          if (hit) { if (on < 0) on = s; } else if (on >= 0) { cut(i, sd > 0 ? '1' : '-1', on - 1, s - 1); n += s - on; on = -1; } } s0 += l; }
+      if (on >= 0) { cut(i, sd > 0 ? '1' : '-1', on - 1, s0 + 1); n += s0 - on; } } }); return n;
+  }
   // does a corner's walk lie in the roadway: on another carriageway, a median or the paving across one? (A turn lane that leaves its road
   // inside the median meets it like a street would, and got a kerbed corner in the middle of Poway Road.) Then only its asphalt is laid.
   _inRoadway(c) {
+    if (this.onStreet(c.cx, c.cz, 2.5)) return true; // (its middle is a kerb return's radius from its own two streets: a third one closer than that, and it's the tip of the island between the halves of a divided side street)
     const a0 = Math.atan2(c.ta[1] - c.cz, c.ta[0] - c.cx); let da = Math.atan2(c.tb[1] - c.cz, c.tb[0] - c.cx) - a0, hit = 0; if (da > Math.PI) da -= Math.PI * 2; if (da < -Math.PI) da += Math.PI * 2;
-    if (!this._mg) { const g = this._mg = new Map(); (this.medians || []).forEach((m, n) => { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const p of [m.L, m.R]) for (let k = 0; k < p.length; k += 2) { x0 = Math.min(x0, p[k]); x1 = Math.max(x1, p[k]); z0 = Math.min(z0, p[k + 1]); z1 = Math.max(z1, p[k + 1]); } for (let i = Math.floor(x0 / 32); i <= Math.floor(x1 / 32); i++) for (let j = Math.floor(z0 / 32); j <= Math.floor(z1 / 32); j++) { const k = i * 100003 + j; let l = g.get(k); if (!l) g.set(k, l = []); l.push(n); } }); }
     for (const f of [0.15, 0.5, 0.85]) { const a = a0 + da * f, r = Math.max(0.3, c.R - Math.min(c.sw, 2) * 0.6), x = c.cx + Math.cos(a) * r, z = c.cz + Math.sin(a) * r, q = this.query(x, z);
-      if ((q && this.roads[q.road][1] <= 5 && q.d < this.hw(q.road, q.s) - 0.3) || this.fillAt(x, z) || this.pocketAt(x, z, 0) || (this._mg.get(Math.floor(x / 32) * 100003 + Math.floor(z / 32)) || []).some(n => inMedian(this.medians[n], x, z))) hit++; }
+      if ((q && this.roads[q.road][1] <= 5 && q.d < this.hw(q.road, q.s) - 0.3) || this.fillAt(x, z) || this.pocketAt(x, z, 0) || this.medianAt(x, z)) hit++; }
     return hit >= 2;
   }
   planJunctions() {
@@ -207,6 +232,7 @@ export class RoadSurface {
     }
     this.planMedians(); // (its cuts are merged with the junctions')
     this.flat = 0; for (const c of corners) if (c.town && this._inRoadway(c)) { c.town = false; c.ramp = null; c.flat = true; this.flat++; }
+    this.trimmed = this._trimWalks(cut);
     for (const c of cuts) if (c) for (const k in c) { // merge each side's intervals
       const l = c[k].sort((p, q) => p[0] - q[0]), out = []; for (const iv of l) { const last = out[out.length - 1]; if (last && iv[0] <= last[1]) last[1] = Math.max(last[1], iv[1]); else out.push(iv.slice()); } c[k] = out;
     }
@@ -226,9 +252,10 @@ export class RoadSurface {
     const cut = (i, side, a, b) => { const c = cuts[i] || (cuts[i] = { '1': [], '-1': [], '0': [] }); c[side].push([Math.min(a, b), Math.max(a, b)]); };
     const owner = (x, z) => { const gx = Math.floor((x - this.x0) / CELL), gz = Math.floor((z - this.z0) / CELL); return gx < 0 || gz < 0 || gx >= this.nx || gz >= this.nz ? -1 : this.cells[gz * this.nx + gx] - 1; };
     roads.forEach((r, i) => { if (r && r.x && r.x.pk && this._pg) cut(i, '-1', 0, this.len[i]); }); // no walk along a turn lane
+    const half = r => r[1] >= 0 && (r[1] <= 3 || (r[1] === 4 && !!r.x && !!r.x.o)); // (a small street only where the map draws it as two one-way halves: the planted island at the way in to a neighbourhood)
     const left = (ri, s, side) => side < 0 ? this.pocketW(ri, s) : 0; // (a turn lane is on its driver's left: the ribbon's negative side)
     for (let i = 0; i < roads.length; i++) {
-      const t = roads[i][1]; if (t < 0 || t > 3 || !roads[i][3]) continue;
+      if (!roads[i] || !half(roads[i]) || !roads[i][3]) continue; const small = roads[i][1] > 3;
       const p = roads[i][3], runs = new Map(), last = { '1': -1, '-1': -1 }; let acc = 0;
       for (let k = 0; k + 3 < p.length; k += 2) {
         const ax = p[k], az = p[k + 1], L = Math.hypot(p[k + 2] - ax, p[k + 3] - az); if (L < 0.01) continue; const tx = (p[k + 2] - ax) / L, tz = (p[k + 3] - az) / L, nx = -tz, nz = tx;
@@ -239,7 +266,7 @@ export class RoadSurface {
               const px = x + nx * sg * (h + d), pz = z + nz * sg * (h + d); if (owner(px, pz) < 0 || !this._query(px, pz, q)) continue; let j = q.road; if (j === i) continue;
               if (this.spans && last[sg] >= 0 && Math.abs(q.tx * tx + q.tz * tz) < 0.9 && this.inSpan(j, q.s, 3) && !this.inSpan(i, at, 1)) { j = last[sg]; this._near(j, px, pz, q); } // a bridge crosses above: the other side is still the one it was // (a cell both roads reach into: whichever the point itself is nearer)
               if (roads[j] && roads[j][1] === 6 && q.d < this.hw(j, q.s) && Math.abs(q.tx * tx + q.tz * tz) < 0.75 && !(this.spans && this.inSpan(j, q.s, 2))) { for (const [key, r] of runs) if (((key >> 1) & 1) === (sg > 0 ? 1 : 0)) r.shut = true; break; } // a drive or a crossover goes through: the median is open there
-              if (j < i || !roads[j] || roads[j][1] < 0 || roads[j][1] > 3) break; // (each pair once, from the lower index)
+              if (j < i || !roads[j] || !half(roads[j]) || ((small || roads[j][1] > 3) && roads[i][0] !== roads[j][0])) break; // (each pair once, from the lower index)
               if (Math.abs(q.tx * tx + q.tz * tz) < 0.9) break;
               const wj = this.hw(j, q.s), sj = (x - q.cx) * -q.tz + (z - q.cz) * q.tx > 0 ? 1 : -1, bare = Math.hypot(q.cx - x, q.cz - z) - h - wj; // (sj: the median's side of road j)
               if (bare > 18 || q.s < 0.02 || q.s > this.len[j] - 0.02) break;

@@ -1155,6 +1155,7 @@ let PADS = null; // graded house pads (src/world/pads.js): inside one, the groun
 const TERR = { zone: [], aer: new Map(), nchx: 0, CH: 1024, G: 4096 }; // the terrain tile meshes, for adding the pads' tops (finishPads)
 function tri3(h00, h10, h01, h11, fx, fy) { return fx > fy ? h00 + (h10 - h00) * fx + (h11 - h10) * fy : h00 + (h11 - h01) * fx + (h01 - h00) * fy; }
 // nothing planted or placed on a road, its sidewalk / shoulder, or a metre either side
+function inMed(x, z) { return !!ROADS && !!ROADS.medianAt && ROADS.medianAt(x, z); }
 function signOk(x, z) { return !ROADS || !ROADS.onAsphalt(x, z, 0.5); } // poles off any carriageway
 function offLimits(x, z, margin = 1) { return !!ROADS && ROADS.onRoad(x, z, margin); }
 function groundAt(x, z) { const g = meshAt(x, z); return g !== null ? benchOver(x, z, g) : builtAt(x, z); }
@@ -3577,7 +3578,7 @@ function buildStreetKit() {
   const post = (sx, sz, h) => signPoles.push(sx, heightAt(sx, sz), sz, h);
   const curbPaint = (e, s0, s1, side, col) => { // paint on the gutter lip along an edge from s0 to s1 (m from a), side +1 right / -1 left
     for (let s = Math.max(0, s0); s < Math.min(e.len, s1); s += 1.5) {
-      edgePos(e, s + 0.75, o); const off = (e.w / 2 - 0.1) * side, x = o.x - o.tz * off, z = o.z + o.tx * off;
+      edgePos(e, s + 0.75, o); const off = (e.w / 2 - 0.1) * side, x = o.x - o.tz * off, z = o.z + o.tx * off; if (inMed(o.x - o.tz * (e.w / 2 + 0.4) * side, o.z + o.tx * (e.w / 2 + 0.4) * side)) continue; // (a median's curb isn't one to park at)
       bar(chunkAt(x, z).line, x, z, o.tx, o.tz, Math.min(1.5, s1 - s), 0.2, 0.05, col);
     }
   };
@@ -3619,7 +3620,7 @@ function buildStreetKit() {
     if (e.t < 1 || e.t > 5 || e.len < 60 || !e.walkOff || (e.walkP && !e.walkN) || (!e.walkP && e.walkN)) continue; // curbed both sides
     const side = (e.i & 1) ? 1 : -1, res = e.t >= 4;
     for (let s = 25 + (e.i * 17) % 40; s < e.len - 20; s += res ? 170 : 90) {
-      edgePos(e, s, o); const off = (e.w / 2 + 0.45) * side, x = o.x - o.tz * off, z = o.z + o.tx * off; if (!signOk(x, z) || nearSignal(x, z, 25)) continue;
+      edgePos(e, s, o); if (inMed(o.x - o.tz * (e.w / 2 + 0.6) * side, o.z + o.tx * (e.w / 2 + 0.6) * side)) continue; const off = (e.w / 2 + 0.45) * side, x = o.x - o.tz * off, z = o.z + o.tx * off; if (!signOk(x, z) || nearSignal(x, z, 25)) continue;
       const y = heightAt(x, z), fx = -o.tx * side, fz = -o.tz * side; // facing drivers coming along that curb
       if (res) { signQuad(x, y + 1.55, z, fx, fz, 0.3, 0.5, SIGN.sweep); post(x, z, 2.1); continue; }
       const shops = shopNear(x, z); if (!shops) continue;
@@ -3641,9 +3642,9 @@ function buildStreetKit() {
   for (const e of edges) {
     if (e.t < 2 || e.t > 5 || e.len < 50) continue; let side = (e.i & 1) ? 1 : -1;
     for (let s = 30 + (e.i * 37) % 60; s < e.len - 15; s += 120) {
-      edgePos(e, s, o); const off = (e.w / 2 + 0.55) * side, x = o.x - o.tz * off, z = o.z + o.tx * off;
+      edgePos(e, s, o); if (inMed(o.x - o.tz * (e.w / 2 + 0.6) * side, o.z + o.tx * (e.w / 2 + 0.6) * side)) side = -side; const off = (e.w / 2 + 0.55) * side, x = o.x - o.tz * off, z = o.z + o.tx * off;
       if (signOk(x, z) && !nearSignal(x, z, 18)) { kitSpots.hyd.push(x, z, Math.atan2(o.tx, o.tz)); curbPaint(e, s - 3.5, s + 3.5, side, RED); }
-      if ((s / 120 | 0) % 2 === 0) { const off2 = (e.w / 2 + 2.6) * -side, bx = o.x + o.tz * off2 + o.tx * 9, bz = o.z - o.tx * off2 + o.tz * 9; if (signOk(bx, bz) && !offLimits(bx, bz, 1.2)) kitSpots.box.push(bx, bz, Math.atan2(o.tx, o.tz)); }
+      if ((s / 120 | 0) % 2 === 0) { const off2 = (e.w / 2 + 2.6) * -side, bx = o.x + o.tz * off2 + o.tx * 9, bz = o.z - o.tx * off2 + o.tz * 9; if (signOk(bx, bz) && !offLimits(bx, bz, 1.2) && !inMed(bx, bz)) kitSpots.box.push(bx, bz, Math.atan2(o.tx, o.tz)); }
       side = -side;
     }
   }
@@ -4404,7 +4405,7 @@ function paveMedian(m) {
   const L = m.L, R = m.R, n = L.length / 2; if (n < 2) return;
   const ch = chunkAt(L[(n >> 1) * 2], L[(n >> 1) * 2 + 1]), fwy = m.t === 0, narrow = m.usual < 1.9; // (its usual width: where a turn lane is cut in it is narrower)
   const top = fwy ? (narrow || m.most < 6 ? ch.road : ch.path) : !m.town ? ch.path : narrow || !SURF ? ch.side : ch.trail;
-  const col = top === ch.side ? [0.84, 0.83, 0.79] : top === ch.road ? [0.92, 0.92, 0.92] : top === ch.trail ? medianGround(m).tint : [1, 1, 1], lift = top === ch.road ? ROAD_TOP : 0.064;
+  const col = top === ch.side ? [0.74, 0.73, 0.69] : top === ch.road ? [0.92, 0.92, 0.92] : top === ch.trail ? medianGround(m).tint : [1, 1, 1], lift = top === ch.road ? ROAD_TOP : 0.064;
   const ins = (k, chain, e) => { const o = chain === L ? R : L, dx = o[k * 2] - chain[k * 2], dz = o[k * 2 + 1] - chain[k * 2 + 1], l = Math.hypot(dx, dz) || 1; return [chain[k * 2] + dx / l * e, chain[k * 2 + 1] + dz / l * e]; };
   const edge = m.town && !fwy ? 0.32 : 0; // the curbs' tops: a concrete band along each edge of a planted median
   for (let k = 0; k < n - 1; k++) {
@@ -4503,10 +4504,11 @@ function* paveRoadSteps(t, w, p, rd) {
   // the asphalt in two halves: the crown along the middle sheds rain to the gutters (src/world/roadsurface.js CROWN)
   const rc = t === 6 ? [0.7, 0.7, 0.7] : [1, 1, 1];
   let aisle = false; if (t === 6 && Lp < 70) for (let k = 0; k < n * 2 - 1 && !aisle; k++) { const a = k >> 1, b = Math.min(n - 1, a + (k & 1)), x = (p[a * 2] + p[b * 2]) / 2, z = (p[a * 2 + 1] + p[b * 2 + 1]) / 2; aisle = inParkingLot(x, z) || inParkingLot(x + 5, z) || inParkingLot(x - 5, z) || inParkingLot(x, z + 5) || inParkingLot(x, z - 5); } // a drive aisle in a mapped lot, or the drive in to one from the street: asphalt, not a house's concrete driveway
+  const off6 = q => { const cs = t === 6 && RS && RS.driveOff ? RS.driveOff(q) : null; return cs && cs.length ? piecesOf(q, cs) : [q]; };
   if (t === 6 && Lp < 70 && !aisle) { // a house's driveway: concrete, laid under the street's walk and gutter so they run across its mouth
-    yield; ribbon(ch.side, pA, w, 0, 0.05, [0.8, 0.79, 0.76], 1);
-  } else { yield; const lift = t === 6 ? 0.05 : ROAD_TOP; // (service drives and lots under the street they join)
-    if (w >= 6) { ribbon(ch.road, pA, w / 2, w / 4, lift, rc, 7, true); yield; ribbon(ch.road, pA, w / 2, -w / 4, lift, rc, 7, true); } else ribbon(ch.road, pA, w, 0, lift, rc, 7, true); }
+    yield; for (const q of off6(pA)) ribbon(ch.side, q, w, 0, 0.05, [0.8, 0.79, 0.76], 1);
+  } else { yield; const lift = t === 6 ? 0.05 : ROAD_TOP; // (service drives and lots stop at the edge of the street they join)
+    for (const q of off6(pA)) { if (w >= 6) { ribbon(ch.road, q, w / 2, w / 4, lift, rc, 7, true); yield; ribbon(ch.road, q, w / 2, -w / 4, lift, rc, 7, true); } else ribbon(ch.road, q, w, 0, lift, rc, 7, true); } }
   yield;
   const X = rd && (rd.x || (rd.rs && rd.ri >= 0 && rd.rs.roads[rd.ri] && rd.rs.roads[rd.ri].x)) || null;
   if (X && t <= 5) { // its real lanes: the paint, and the turn lanes cut into its median (src/world/roadpaint.js)
@@ -4667,7 +4669,7 @@ async function buildWorld() {
       for (let k = 0; k < p0.length / 2 - 1; k++) {
         const ax = p0[k * 2], az = p0[k * 2 + 1], bx = p0[k * 2 + 2], bz = p0[k * 2 + 3], l = Math.hypot(bx - ax, bz - az); if (l < 0.1) continue;
         const tx = (bx - ax) / l, tz = (bz - az) / l;
-        while (acc < l) { const o = (w / 2 + 2.6) * side; lampSpots.push(ax + tx * acc - tz * o, az + tz * acc + tx * o, Math.atan2(tz * side, -tx * side)); side = -side; acc += 42; }
+        while (acc < l) { if (inMed(ax + tx * acc - tz * (w / 2 + 0.6) * side, az + tz * acc + tx * (w / 2 + 0.6) * side)) side = -side; const o = (w / 2 + 2.6) * side; lampSpots.push(ax + tx * acc - tz * o, az + tz * acc + tx * o, Math.atan2(tz * side, -tx * side)); side = -side; acc += 42; }
         acc -= l;
       }
     }
@@ -10450,7 +10452,7 @@ function clearWaypoint(quiet) { waypoint = null; wpBeam.visible = false; gps = n
 }
 const GPS = createGps({ edges, nodeEdges, NX, nearestEdge, arrivalDir, mvOf, banned: (f, n, g) => BANNED.has(banKey(f, n, g)), noTurn: NO_TURN }); let gpsR = null, gpsTo = null, gpsWait = 0;
 function updateGps(dt) {
-  gpsT -= dt; const target = job || storyTarget() || waypoint; if (!target) { gps = gpsR = gpsTo = null; return; }
+  gpsT -= dt; const target = job || waypoint || storyTarget(); if (!target) { gps = gpsR = gpsTo = null; return; }
   if (waypoint) { const d = hyp(waypoint.x - focusPos().x, waypoint.z - focusPos().z); if (d < 15) { clearWaypoint(true); notify('You have arrived.', 'green', 2000); return; } const w = $('wpinfo'), h = `<b>${fmtDist(d)}</b>${waypoint.name || 'Waypoint'}`; if (w.hidden) w.hidden = false; if (hudFx.wp !== h) { hudFx.wp = h; w.innerHTML = h; } }
   gpsWait -= dt; if (gpsT > 0) return; gpsT = 0.4; const f = focusPos(), moved = gpsTo ? hyp(gpsTo.x - target.x, gpsTo.z - target.z) : Infinity;
   if (!(gpsR && moved < 8 && GPS.along(gpsR, f.x, f.z) < 26)) { // a new place to go, or off the route: work it out again (else it only gets shorter behind you)
@@ -10784,7 +10786,7 @@ async function loadPower() {
   };
   const probe = { x: 0, z: 0 }, before = new Set(scene.children);
   const pw = await createPower(THREE, scene, { data, heightAt, roads: D.roads, sidewalks: ROADS && ROADS.sw, onAsphalt: (x, z, m) => !!ROADS && ROADS.onAsphalt(x, z, m),
-    blocked: (x, z, r) => { probe.x = x; probe.z = z; return !!collideCircle(probe, r + 0.4, true) || offLimits(x, z, 0.2); } /* clear of walls, buildings and tree trunks */, density, houseNear, U: NATURE.U,
+    blocked: (x, z, r) => { probe.x = x; probe.z = z; return !!collideCircle(probe, r + 0.4, true) || offLimits(x, z, 0.2) || inMed(x, z); } /* clear of walls, buildings and tree trunks */, density, houseNear, U: NATURE.U,
     heightReady: (x, z) => inCorePhoto(x, z) || (OUTER.ready && OUTER.terrainAt(x, z) !== null) });
   for (const s of pw.supports) { const c = Math.cos(s.yaw), sn = Math.sin(s.yaw);
     for (const [fx, fz] of s.foot) { const x = s.x + (fx * c + fz * sn) * s.scale, z = s.z + (-fx * sn + fz * c) * s.scale, ti = treeC.length / 2; treeC.push(x, z); gridAdd(x, z, x, z, 't', ti);
