@@ -1,0 +1,22 @@
+# Where these came from
+
+All photo scans are from Poly Haven (https://polyhaven.com), released under CC0 (public domain). `tools/textures/coast.py` fetches and packs them:
+`_c` colour, `_n` normal in red and green with the height in blue, `_arm` shade, roughness, metal.
+
+| Files | Poly Haven id |
+| --- | --- |
+| `sand_dry_*` | sand_03 |
+| `sand_pack_*` | dense_sand |
+| `sand_wet_*` | damp_beach_sand |
+| `cobble_*` | low_tide_rocks |
+| `sandstone_*` | worn_rock_natural_01 |
+| `bluff_*` | sandstone_cracks |
+| `reef_*` | seaside_rock |
+| `rockwhite_*` | rock_boulder_dry |
+| `rust_*` | rusty_metal_04 |
+| `beam_*` | rough_wood |
+
+`foam.webp` is made by `tools/world/foam.mjs` (ours, no source picture).
+
+The shoreline in `data/towns/coast/shore.json` is made by `tools/world/shore.mjs` from OpenStreetMap, © OpenStreetMap contributors, under the Open Database License
+(https://www.openstreetmap.org/copyright).
