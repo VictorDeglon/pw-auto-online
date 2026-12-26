@@ -1,0 +1,72 @@
+// Old Poway by rule: which footprints of the map my own buildings replace, the ground they stand on, the car parks the map lacks, and what
+// the streets between them are made of: cottages round the old town, 1960s and 70s homes behind the shops, and along Poway Road a
+// different kind of small centre every block or so.
+import MAP from './parkmap.js';
+import { LOOP, SPURS } from './rail.js';
+import { TYPE } from '../../bldgen.js';
+import TREES, { VERGE } from '../../../../data/towns/old-poway/trees.js';
+const box = (x0, x1, z0, z1) => [x0, z0, x1, z0, x1, z1, x0, z1];
+const turned = (cx, cz, t, x0, x1, z0, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]].flatMap(([x, z]) => [cx + x * Math.cos(t) + z * Math.sin(t), cz - x * Math.sin(t) + z * Math.cos(t)]);
+const front = (p, q, d, w = 2.2) => { const L = Math.hypot(q[0] - p[0], q[1] - p[1]), nx = -(q[1] - p[1]) / L, nz = (q[0] - p[0]) / L; return [p[0] + nx * w, p[1] + nz * w, q[0] + nx * w, q[1] + nz * w, q[0] - nx * d, q[1] - nz * d, p[0] - nx * d, p[1] - nz * d]; }; // a row of shops from p to q, d deep, with its walk
+const way = (pts, w, closed) => { const out = []; for (let i = 0; i < pts.length - (closed ? 0 : 1); i++) { const a = pts[i], b = pts[(i + 1) % pts.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 0.4) continue; const x = (b[0] - a[0]) / L, z = (b[1] - a[1]) / L, e = 0.4, h = w / 2; out.push([a[0] - x * e - z * h, a[1] - z * e + x * h, b[0] + x * e - z * h, b[1] + z * e + x * h, b[0] + x * e + z * h, b[1] + z * e - x * h, a[0] - x * e + z * h, a[1] - z * e - x * h]); } return out; };
+
+// ---- the map's footprints that my own buildings stand on, by their middle (the mean of their corners); 1: walls all round, so it is solid from the start
+const MINE = [[-133.5, -1172.3], [-171.6, -1128.2], [-157, -1137.8, 1], [-153.7, -1137.9, 1], [-126.2, -1131.5, 1], [-129.9, -1113.3, 1], [-190.4, -1097.6], [-179.8, -1071.4], [-126.2, -1074.7],
+  [-88.3, -1005.8, 1], [-70.2, -1006.3, 1], [-82.5, -1000.5, 1], [-76.9, -971.2, 1], [-88.8, -909.5, 1], [-61.3, -885.5], [-81.9, -1204.2, 1],
+  [-1055.2, 534.7, 1], [-1041, 441.8], [-704.9, 666.6], [-668.4, 686.2, 1], [-584.1, 637.9, 1], [-1271.9, 752.8], [-1202, 737.9], [-1209.4, 696.6],
+  [-2979.3, 895.9], [-2976.8, 935.2], [-3038.3, 969.3], [-2904.2, 905], [-2832.6, 841.5, 1], [-2615.2, 944.9, 1], [-2609.2, 927.4], [-2633.2, 868.8, 1], [-2890.2, 1012],
+  [-725.2, 462.9, 1], [-663, 327.8, 1], [-665.7, 360.2, 1], [-386.7, 365.4, 1], [-386.8, 357.6], [-124.6, 313.7, 1]];
+export const skip = (flat, x, z) => { const m = MINE.find(m => Math.abs(m[0] - x) < 1.5 && Math.abs(m[1] - z) < 1.5); return m ? (m[2] ? 'solid' : true) : false; };
+
+// ---- what stands there: nobody parks in it, nothing grows through it
+export const STAND = [
+  ...[[-171.55, -1128.15, 11, 16], [-157, -1138, 11, 8], [-126.2, -1131.4, 3.6, 5.2], [-129.95, -1113.2, 7, 7.6], [-190.45, -1097.6, 6.4, 6.4]].map(([x, z, a, b]) => box(x - a, x + a, z - b, z + b)), box(-211, -164, -1071, -1054.5), box(-137, -115.5, -1092, -1057), box(-145, -120.5, -1187, -1159.5),
+  box(-98, -64.5, -1016, -994), box(-98.8, -67, -993, -946.5), box(-101.8, -81.5, -934, -890.5), box(-70, -45.5, -940, -846), box(-97, -69, -1223, -1168),
+  box(-1066, -962, 420, 469), box(-1083, -1037, 509, 555), box(-729, -688, 615, 697), box(-690, -650, 672, 702), box(-609, -566, 603, 657), turned(-1227, 726, -0.62, -34, 28, -37, 20), turned(-1309, 764, 0.265, -36, 36, -24, 24), turned(-1272, 649, 0.26, -9.6, 9.6, -18.7, 18.7), turned(-1251.6, 643.6, 0.26, -9.6, 9.6, -18.7, 18.7),
+  front([-3059.3, 942.3], [-2936.8, 879.6], 21.5, 2), front([-2927.5, 881.2], [-2890.6, 874.1], 22.5, 2), turned(-2976.8, 935.2, 0.476, -11, 17.5, -12, 14), turned(-2901.5, 905.4, -0.17, -12, 12, -12.5, 14.5), turned(-3036.8, 966.6, 0.49, -14.5, 14.5, -10, 12),
+  front([-2848.8, 866.9], [-2806.8, 825.8], 22.5), box(-2860.5, -2855.5, 836.5, 839.5), front([-2904.4, 969.5], [-2895.2, 1007], 15.5), front([-2895.6, 1008.2], [-2894.4, 1039.5], 17.5), box(-2885, -2879, 1044, 1048),
+  box(-2654, -2621, 860.5, 887.5), box(-2616, -2591.5, 919, 936), box(-2627.5, -2603, 937, 952.5), box(-2632, -2628.5, 917.5, 922.5),
+  front([-714.6, 505.8], [-713.8, 420.4], 21), front([-659.8, 367.6], [-657.4, 305.6], 13.5, 3.2), box(-401.5, -364, 357, 375.5), box(-404, -370, 349, 353.2), front([-112.8, 335.6], [-112, 275.8], 20)];
+const PAVED = [...way(LOOP, 3.4, true), ...SPURS.flatMap(s => way(s, 3.2)), ...MAP.paths.flatMap(([k, ...f]) => { const p = []; for (let i = 0; i < f.length; i += 2) p.push([f[i], f[i + 1]]); return way(p, 2.4); }),
+  Array.from({ length: 16 }, (_, i) => [-154.9 + Math.cos(i / 16 * 6.2832) * 10.2, -1098.4 + Math.sin(i / 16 * 6.2832) * 10.2]).flat(), box(-119.3, -114.4, -1207, -1151), box(-119.3, -114.4, -1146, -1043.5), box(-119.3, -114.4, -1016, -957), box(-601, -574, 592, 667), box(-2633.5, -2589, 918, 961)];
+export const CLEAR = [...STAND, ...PAVED];
+// ---- car parks the map doesn't have, off the aerial: behind Midland's shops, and the big one beside the auto court
+export const LOTS = [[-64, -1010, -46.5, -1010, -46.5, -940, -68, -940, -68, -852, -98, -852, -98, -889.5, -80.5, -889.5, -80.5, -939, -98, -939, -98, -946, -64, -946], [-110, 268, -52, 268, -52, 376, -72, 376, -72, 353, -140, 353, -140, 337.5, -110, 337.5]];
+
+// ---- the streets between
+const pick = (r, list) => { let t = 0; for (const q of list) t += q[1]; r *= t; for (const [k, w] of list) if ((r -= w) <= 0) return k; return list[0][0]; };
+const hash = (a, b, c = 0) => { const s = Math.sin(a * 127.1 + b * 311.7 + c * 74.7) * 43758.5453; return s - Math.floor(s); };
+const oldTown = (x, z) => x > -420 && x < 130 && z > -1420 && z < -640, shopRow = (x, z) => { const t = (x + 3150) / 4150, c = x < -2560 ? 940 - (x + 3150) * 0.03 : x < -2160 ? 890 : x < -1720 ? 640 : 392; return t > 0 && t < 1.02 && Math.abs(z - c) < (x < -1720 ? 230 : 190); };
+// the kinds of small centre Poway Road is made of, and the years they come from; one kind to a stretch of about 130 m, never the same as next door
+const KINDS = ['arcade', 'mansard', 'box', 'sixties', 'timber', 'block'];
+const kindAt = (x, z) => { const i = Math.floor(x / 130), j = Math.floor((z + 60) / 170); let k = Math.floor(hash(i, j) * 6), a = Math.floor(hash(i - 1, j) * 6); if (a === k) k = (k + 1 + Math.floor(hash(i, j, 3) * 4)) % 6; return KINDS[k]; };
+export function look(o) { const { x, z } = o;
+  if (oldTown(x, z)) o.arch = { house: [['cottage', 34], ['bungalow', 34], ['ranch', 27], ['spanish', 5]], strip: [['canvas', 60], ['metal', 40]] };
+  else if (z < -100 && x > -900) o.arch = { house: [['ranch', 58], ['bungalow', 14], ['tract', 20], ['spanish', 8]], strip: [['canvas', 50], ['metal', 30], ['tile', 20]] }; // the first tracts, 1958 to 1965
+  else o.arch = { house: x < -900 ? [['ranch', 48], ['tract', 36], ['spanish', 10], ['bungalow', 6]] : [['ranch', 42], ['tract', 36], ['bungalow', 12], ['spanish', 10]], strip: [['tile', 34], ['metal', 33], ['canvas', 33]], civicClay: 0.8 }; }
+const COTTAGE = [0xeee6d2, 0xd9dccb, 0xc9d3d2, 0xe9d3a6, 0xb7c1a6, 0xd6b9a0, 0x9fb1b3, 0xe6dcc6, 0x8a9a86, 0xc98f74], OCHRE = [0xdcc49a, 0xe3d2ae, 0xd2b98e, 0xe8dabb, 0xcfae80, 0xd9b48a], BRICKS = ['brick', 'brick_tan', 'block_slump', 'brick_painted'];
+export function plan(P, o, S) { const { x, z } = o, h = k => hash(x * 0.71, z * 0.53, k + (o.salt || 0) * 5.3);
+  if (P.type === TYPE.house) {
+    if (oldTown(x, z)) { // cottages of 1900 to 1945: boards, a porch, a steep roof, paint that has had time
+      if (P.look !== 'spanish') { P.skin = pick(h(1), [['siding_lap', 40], ['siding_board_batten', 24], ['planks_peeling', 16], ['stucco_aged', 14], ['siding_weathered', 6]]); if (P.trim) { P.trim.win = 'wood'; P.trim.porch = P.roof.form !== 'flat' && h(2) < 0.72; P.trim.alcove = false; if (h(3) < 0.4) P.trim.shutters = null; } P.solar = P.solar && h(4) < 0.4; P.split = null;
+        if (P.roof.form !== 'flat' && P.roof.form !== 'shed') { P.roof.mat = h(5) < 0.24 ? 'metal' : 'shingle'; P.roof.pitch = Math.max(P.roof.pitch, 0.44 + h(6) * 0.2); P.roof.over = 0.35 + h(7) * 0.15; } P.wains = h(8) < 0.18 ? { h: 0.5, skin: 'stone_river_rock' } : null; }
+    } else if (P.look === 'ranch' || P.look === 'bungalow') { // 1958 to 1972: long and low, deep eaves, a band of slump block or used brick under the front window
+      P.roof.pitch = Math.min(P.roof.pitch, 0.25 + h(1) * 0.07); P.roof.over = Math.max(P.roof.over, 0.65 + h(2) * 0.25); if (P.roof.mat === 'clay') P.roof.mat = 'shingle'; if (!P.wains && h(3) < 0.5) P.wains = { h: 0.75 + h(4) * 0.2, skin: pick(h(5), [['brick_wash', 24], ['brick_mixed', 26], ['stone_ledgestone', 26], ['stone_sand', 24]]) }; }
+    return; }
+  if (P.type !== TYPE.strip && P.type !== TYPE.shop) return;
+  const R = P.roof;
+  if (oldTown(x, z)) { P.skin = pick(h(1), [['siding_board_batten', 34], ['siding_lap', 26], ['brick', 16], ['planks_peeling', 14], ['stucco_aged', 10]]); if (/^(siding|planks)/.test(P.skin)) { P.wall = 1; P.wallHex = COTTAGE[Math.floor(h(2) * COTTAGE.length)]; } P.mansard = 0; P.awning = h(3) < 0.55 ? 'canvas' : 'metal'; P.raised = h(4) < 0.6 ? 1 : P.raised; P.cornice = true; P.wains = null; return; }
+  if (!shopRow(x, z)) return;
+  switch (kindAt(x, z)) {
+    case 'arcade': P.mansard = 1.5 + h(1) * 0.4; P.awning = null; P.cornice = false; P.wall = 1; P.skin = pick(h(2), [['stucco_lace', 40], ['plaster_smooth', 30], ['stucco_sand', 30]]); P.wallHex = OCHRE[Math.floor(h(3) * 6)]; P.raised = S.L > 34 ? 1 : 0; break;
+    case 'mansard': P.mansard = 1.7; P.awning = null; P.cornice = false; P.raised = 0; P.wall = 1; P.skin = pick(h(1), [['block_slump', 60], ['cmu_painted', 40]]); P.wallHex = [0xb29a78, 0xa88d6a, 0xc2ab88][Math.floor(h(2) * 3)]; break;
+    case 'box': P.mansard = 0; P.cornice = true; P.raised = S.L > 26 ? 1 : 0; P.awning = h(1) < 0.7 ? 'canvas' : 'metal'; P.wall = 1; P.skin = 'stucco_sand'; P.wallHex = [0xd9b48a, 0xc9a07a, 0xe2cfa6, 0xcf9a76][Math.floor(h(2) * 4)]; P.wains = { h: 0.8, skin: 'stone_ledgestone' }; break;
+    case 'sixties': P.mansard = 0; P.cornice = false; P.raised = 0; P.awning = 'metal'; P.wall = 2; P.skin = BRICKS[Math.floor(h(1) * 4)]; if (R.form === 'flat') { R.parapet = 0.35; } P.wallHex = -1; break;
+    case 'timber': P.mansard = 0; P.cornice = false; P.raised = h(1) < 0.6 ? 1 : 0; P.awning = 'metal'; P.wall = 1; P.skin = pick(h(2), [['cedar', 45], ['planks_black', 25], ['metal_corrugated', 30]]); P.wallHex = P.skin === 'cedar' ? 0xb98a5c : 0x54585a; P.wains = null; break;
+    default: P.mansard = 0; P.cornice = h(1) < 0.4; P.raised = 0; P.awning = h(2) < 0.5 ? 'metal' : null; P.wall = 1; P.skin = 'cmu_painted'; P.wallHex = [0xcabb9a, 0xd8d0ba, 0xb9b4a0, 0x9fae9f][Math.floor(h(3) * 4)]; } }
+
+// ---- the trees the survey missed (tools/towns/old-poway/trees.py read them off the aerial), by what grows there: sycamores along the creek and Midland,
+// oaks on the open ground, gums and peppers round the civic lawns; and what somebody planted at the foot of things
+export function plants(add) { for (let i = 0; i < TREES.length; i += 3) { const x = TREES[i] / 10, z = TREES[i + 1] / 10, r = TREES[i + 2] / 10, h = hash(x, z), park = x > -250 && x < -112 && z < -1040; const sp = park ? pick(h, [['sycamore', 40], ['oak', 34], ['eucalyptus', 12], ['pepper', 14]]) : x > -112 && x < 60 && z < -820 ? (z < -1030 ? 'oak' : pick(h, [['sycamore', 50], ['pepper', 22], ['oak', 16], ['crape', 12]])) : x < -900 && x > -1500 ? pick(h, [['oak', 30], ['eucalyptus', 26], ['sycamore', 18], ['pepper', 14], ['pine', 12]]) : pick(h, [['pepper', 26], ['eucalyptus', 22], ['palm_queen', 18], ['olive', 14], ['jacaranda', 12], ['oak', 8]]); add(sp, x, z, sp === 'eucalyptus' ? 9 + r * 2.2 : sp === 'crape' || sp === 'olive' ? 3.6 + r * 0.6 : sp === 'palm_queen' ? 7 + h * 4 : 4.6 + r * 1.5); }
+  for (let i = 0; i < VERGE.length; i += 2) { const x = VERGE[i] / 10, z = VERGE[i + 1] / 10, h = hash(x, z), k = Math.floor(x / 210); const sp = ['jacaranda', 'crape', 'palm_queen', 'eucalyptus', 'olive'][Math.floor(hash(k, 5) * 5)]; add(sp, x, z, sp === 'eucalyptus' ? 11 + h * 5 : sp === 'crape' ? 3.4 + h * 1.6 : sp === 'olive' ? 4 + h * 1.5 : 6 + h * 3.4); for (let j = 0; j < 3; j++) add(['agave', 'sage', 'gazania', 'bottlebrush'][Math.floor(hash(x, z, j) * 4)], x + (hash(x, z, j + 5) - 0.5) * 3, z + (hash(x, z, j + 9) - 0.5) * 1.1, 0.4 + hash(x, z, j + 13) * 0.5); }
+  for (const [x, z, sp, h] of [[-92.5, -1092, 'oak', 9.5], [-58.5, -1096, 'oak', 9], [-66.5, -1074, 'oak', 9.5], [-75, -1062, 'oak', 10.5], [-104.6, -992, 'sycamore', 11.5], [-104.4, -976, 'sycamore', 12], [-104.8, -915, 'sycamore', 12], [-104.4, -871, 'sycamore', 10]]) if (!TREES.some((v, i) => i % 3 === 0 && Math.hypot(v / 10 - x, TREES[i + 1] / 10 - z) < 6)) add(sp, x, z, h); }

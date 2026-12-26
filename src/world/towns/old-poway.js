@@ -6,6 +6,7 @@ import { hall, bandstand, plaza, museum, parking, nelson, porter, pottery, walks
 import { mercantile, rowN, rowS, packing, clinic, lot } from './old-poway/midland.js';
 import { library, sheriff, cityHall, fire, centre, pool, courts } from './old-poway/civic.js';
 import { west, westB, westLot, yard, station, teller, village, town, star, bucks, auto } from './old-poway/roadside.js';
+import { skip, look, plan, plants, CLEAR, STAND, LOTS } from './old-poway/rules.js';
 const place = (id, x, z, r, fn, near, main, o = {}) => ({ id, x, z, r, near: r + 25, build(C) { const P = partsFor(C, id); fn(P); P.done({ near, main }); }, ...o });
 const PLACES = [{ id: 'depot', x: -126.2, z: -1074.7, r: 260, near: 330, build(C) { const P = partsFor(C, 'depot'); depot(P, 0, 0); P.done(); } },
     { id: 'barn', x: -132.5, z: -1178, r: 300, near: 360, build(C) { const P = partsFor(C, 'barn'); barn(P, C); P.done({ near: 60 }); } },
@@ -24,7 +25,7 @@ const PLACES = [{ id: 'depot', x: -126.2, z: -1074.7, r: 260, near: 330, build(C
     place('library', -1013, 445, 480, library, 70, 210), place('sheriff', -1050, 535, 460, sheriff, 70, 200), place('city-hall', -700, 655, 460, cityHall, 70, 200), place('fire', -588, 630, 440, fire, 70, 190),
     place('centre', -1227, 726, 440, centre, 65, 190), place('pool', -1300, 762, 400, pool, 80, 200), place('courts', -1262, 646, 300, courts, 80, 300),
     // Poway Road, west to east
-    place('west', -2998, 911, 460, west, 60, 190), place('west-b', -2940, 925, 460, westB, 65, 190), place('west-lot', -2985, 940, 260, westLot, 110, 300), place('yard', -2828, 846, 460, yard, 60, 190), place('village', -2895, 1003, 460, village, 60, 190),
+    place('west', -2998, 911, 460, west, 60, 190), place('west-b', -2940, 925, 460, westB, 65, 190), place('west-signs', -2985, 960, 420, westLot, 90, 420), place('yard', -2828, 846, 460, yard, 60, 190), place('village', -2895, 1003, 460, village, 60, 190),
     place('teller', -2636, 873, 440, teller, 60, 190), place('station', -2615, 935, 440, station, 65, 190), place('town', -714, 463, 480, town, 65, 200), place('star', -658, 336, 460, star, 60, 190), place('bucks', -384, 365, 420, bucks, 60, 190), place('auto', -122, 305, 440, auto, 65, 190)];
 // several places at once, for the drawing tools only
 const together = (id, x, z, ids) => ({ id: id + '-all', x, z, r: 900, build(C) { for (const p of PLACES.filter(p => ids.includes(p.id))) { const group = new C.THREE.Group(); group.position.set(p.x - x, 0, p.z - z); C.group.add(group); p.build({ ...C, group, x: p.x, z: p.z, all: true }); } } });
@@ -32,5 +33,7 @@ export default {
   id: 'old-poway',
   boxes: [[-900, -1700, 600, -100], [-3200, -600, -900, 1000], [-900, -100, 1000, 1200]],
   regions: ['old-poway', 'town-center', 'civic-center'],
-  places: [...PLACES, ...(preview() ? [together('midland', -84, -960, ['mercantile', 'row-n', 'row-s', 'packing', 'market']), together('park', -165, -1100, ['depot', 'barn', 'loop', 'train', 'hall', 'green', 'museum', 'market'])] : [])],
+  look, plan, skip, plants,
+  clear: CLEAR, stand: STAND, lots: LOTS, // (stand: the game's car parks lay no stall there; lots: car parks the map lacks. Both asked for in the notes, harmless until then)
+  places: [...PLACES, ...(preview() ? [together('midland', -84, -960, ['mercantile', 'row-n', 'row-s', 'packing', 'market']), together('park', -165, -1100, ['depot', 'barn', 'loop', 'train', 'hall', 'green', 'museum', 'market']), together('road', -658, 380, ['town', 'star', 'bucks', 'auto']), together('west', -2850, 930, ['west', 'west-b', 'west-signs', 'yard', 'village', 'teller', 'station']), together('civic', -1000, 500, ['library', 'sheriff', 'city-hall', 'fire', 'centre', 'pool', 'courts'])] : [])],
 };
