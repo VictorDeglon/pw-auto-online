@@ -508,6 +508,15 @@ horizon line, not in leather, wood, badges or emoji.
   coats, targets. The guns are the game's own models; no real maker's name or mark. The names over the doors are made up.
 - The gun you're looking at turns on the bench in the middle of the floor, sharp against a soft room, as a car does in the garage.
 
+## Garages (`src/garage.js`)
+
+- Where you keep, mend and tune your cars is a real shop, and no two are one kind: ribbed steel on a concrete foot, painted block with a
+  thin canopy (1962), a red barn of boards and battens under a rusting gambrel roof, a cedar and white boat house at the lake, an old brick motor
+  works with a stepped parapet and its ghost sign. Each has a painted board with its own name, lamps over it, yellow bollards, a meter, tyres and pallets left outside.
+- You drive in up a short poured ramp onto a level slab; the slatted door rolls up as you come near. The floor never follows the hill.
+- Inside is a working shop: a lift, benches, tool chests, an engine on its stand, drums, a parts counter. Oil on the floor, the paint worn along the
+  way in. The room's own lamps light the car, by day and by night. No turntable, no glowing ring, no LED strips.
+
 ## Crew garages (`src/games/entrances.js`)
 
 - Each one is its own building, told apart from the end of the street by its outline: the raceway a white pit building with a

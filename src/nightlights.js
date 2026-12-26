@@ -16,10 +16,13 @@ export function createNightLights(THREE, scene, n, { lamps = null, moths = true 
     scene.add(l, l.target); lights.push(l);
   }
   const fwd = new THREE.Vector3(), now = Array(n).fill(null), st = {}, moth = moths && n ? createMoths(THREE, scene) : null, heads = [];
-  let t = 0;
+  let t = 0, inRoom = false;
   return {
     lights,
-    update(camera, night, lampsNear, dt = 0.1, time = 0, warm = 0.4) {
+    // room: the lamps of the garage the camera is in ([{ x, y, z }]): they light the car on its floor by day and by night, and the street's go out
+    update(camera, night, lampsNear, dt = 0.1, time = 0, warm = 0.4, room = null) {
+      if (room && n) { for (let i = 0; i < n; i++) { const l = lights[i], q = room[i]; now[i] = null; heads[i] = null; l.intensity = q ? 26 * Math.min(1, 4 / Math.min(n, room.length)) : 0; if (q) { l.color.setRGB(1, 0.95, 0.86); l.position.set(q.x, q.y, q.z); l.target.position.set(q.x, q.y - 4, q.z); l.target.updateMatrixWorld(); } } inRoom = true; t = 0; return; }
+      if (inRoom) { inRoom = false; t = 0; for (const l of lights) { l.intensity = 0; l.color.set(0xffd9a8); } }
       if (n && night > 0.02) { for (let i = 0; i < n; i++) { const L = now[i], l = lights[i]; if (!L) continue; if (lamps) { lamps.state(L.x, L.z, st); l.color.setRGB(st.r, st.g, st.b); l.intensity = 38 * st.k; if (heads[i]) Object.assign(heads[i], st); } else l.intensity = 34 * night; } if (moth) moth.update(heads, time, warm); } else if (moth) moth.mesh.visible = false;
       t -= dt; if (t > 0 && night > 0.02) return; t = 0.25;
       if (!n) return;
