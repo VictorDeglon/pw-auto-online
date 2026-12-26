@@ -4,7 +4,7 @@
 //     name:px,pz,up,tx,tz,ty[,hour[,fov]] ...   or   name=N,side,back,up[,hour[,fov[,look]]]   the Nth house of the block with a yard, from `back` m in front of it
 import { mkdirSync } from 'fs'; import { resolve, join } from 'path'; import { pathToFileURL } from 'url'; 
 import { ROOT, load, use } from './esm.mjs'; import { blockCode } from './blockcode.mjs'; import { patched } from './pagecode.mjs'; import { softRender, kitInto, pack, MAT } from './soft.mjs';
-const args = process.argv.slice(2), take = (n, d) => { const i = args.indexOf(n); return i >= 0 ? args.splice(i, 2)[1] : d; }, flag = n => { const i = args.indexOf(n); return i >= 0 ? !!args.splice(i, 1) : false; };
+const args = process.argv.slice(2).flatMap(a => /^--[a-z]+=/.test(a) ? [a.slice(0, a.indexOf('=')), a.slice(a.indexOf('=') + 1)] : [a]), take = (n, d) => { const i = args.indexOf(n); return i >= 0 ? args.splice(i, 2)[1] : d; }, flag = n => { const i = args.indexOf(n); return i >= 0 ? !!args.splice(i, 1) : false; };
 const at = take('--at', '1057,-4063').split(',').map(Number), OUT = resolve(take('--out', '.')), W = +take('--w', 1100), H = +take('--h', 660), JS = take('--js', ''), SLOPE = +take('--slope', 0.02), KITR = +take('--kit', 250), BARE = flag('--bare'); mkdirSync(OUT, { recursive: true });
 const PATCHES = []; for (let f; (f = take('--asked', null));) PATCHES.push(...(await import(pathToFileURL(resolve(f)))).PATCHES);
 const BC = blockCode({ at, slope: SLOPE, kit: KITR, bare: BARE, patches: PATCHES, need: { openings: 'world/bldgen' } });

@@ -3,13 +3,14 @@
 // place, side fences and gates in what each owner could afford, and what people keep beside a garage.
 //   planLot({ flat, roles, cx, cz, h, P, seed, span, rural }, { onRoad, inside, level })   -> Y | null   (Y.own: drawn here; Y.house: the house's plan)
 //   drawLot(H, Y, T)   T: { put, drape(x, z), near, items, cond(fence) }        PLANTS: [species, x, z, metres high] of every lot planned so far, for the town's plants()
-import { hex, mul, rng, PLAIN } from './pen.js'; import { planHouse } from './house.js';
+import { hex, mul, rng, PLAIN } from './pen.js'; import { planHouse } from './house.js'; import { inYard, planLife } from './life.js';
 export const PLANTS = [];
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), hsh = v => { const t = Math.sin(v * 12.9898) * 43758.5453; return t - Math.floor(t); };
 // houses placed so far, so that no two near each other come out alike; and fence panels, so that two neighbours never build the same line twice
 const HOMES = new Map(), PANELS = new Map(), cellOf = (x, z, s) => Math.floor(x / s) * 65537 + Math.floor(z / s);
 const alike = (x, z) => { const L = []; for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const q of HOMES.get(cellOf(x + i * 60, z + j * 60, 60)) || []) { const d = Math.hypot(q.x - x, q.z - z); if (d < 58) L.push([q, d]); } return id => L.reduce((s, [q, d]) => s + (q.id === id ? 2.2 * (1 - d / 70) : 0), 0); };
 const panelAt = (x, z, tx, tz) => { for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const q of PANELS.get(cellOf(x + i * 3, z + j * 3, 3)) || []) { const dx = x - q[0], dz = z - q[1], a = Math.abs(dx * q[2] + dz * q[3]), o = Math.abs(dx * q[3] - dz * q[2]); if (a < 1.5 && o < 0.9 && Math.abs(tx * q[2] + tz * q[3]) > 0.8) return true; } return false; };
+export const homes = () => [...HOMES.values()].flat(); // where every house planned so far stands
 export const forget = () => { HOMES.clear(); PANELS.clear(); PLANTS.length = 0; }; // (a test's fresh start)
 
 export function planLot(o, Q) {
@@ -31,7 +32,7 @@ export function planLot(o, Q) {
   for (const e of H.fronts || []) { const [a, b, w] = e, d0 = line - w; if (b - a < 1.3 || !clear(pt((a + b) / 2, d0 + 1.15)) || !clear(pt(a + 0.1, d0 + 1.15)) || !clear(pt(b - 0.1, d0 + 1.15))) continue; if (!H.planterAt || Math.abs(H.planterAt - a) > 0.1) { if (kind !== 'juniper' || r() < 0.3) Y.beds.push([pt(a + 0.05, d0), pt(b - 0.05, d0), pt(b - 0.05, d0 + 1.15), pt(a + 0.05, d0 + 1.15)]); } const st = kind === 'hedge' ? 0.62 : 1.0; for (let u = a + 0.45; u < b - 0.3; u += st + r() * (kind === 'hedge' ? 0.08 : 0.8)) { const s = FOOT[Math.floor(r() * FOOT.length)], p = pt(u, d0 + 0.6 + r() * (kind === 'hedge' ? 0.05 : 0.3)); if (r() < 0.86 && offPave(p, 0.25)) plant(s[0], p, s[1] * (0.75 + r() * 0.5)); } }
   const fr = u => { const d = reach(u, -line, 26); return d > 0 ? d : 0; }, deep = fr((u0 + u1) / 2) || Y.front || 0; Y.deep = deep;
   if (deep > 4) { const m = kind === 'gravel' ? 5 : kind === 'juniper' ? 9 : kind === 'dg' ? 8 : kind === 'bark' ? 6 : r() < 0.3 ? 2 : 0; for (let k = 0; k < m; k++) { const u = u0 - 1 + r() * (u1 - u0 + 2), d = 2 + r() * (Math.min(deep, 11) - 3), p = pt(u, d); if (!clear(p) || !offPave(p, 0.7)) continue; const s = FOOT[Math.floor(r() * FOOT.length)]; plant(s[0], p, s[1] * (0.8 + r() * 0.6)); if (kind === 'gravel' && r() < 0.5) (Y.rocks ||= []).push([p[0] + 0.5, p[1] - 0.4, 0.3 + r() * 0.4, r()]); }
-    const T = lawn ? ['pepper', 'jacaranda', 'birch', 'crape', 'citrus', 'olive', 'palm_queen', 'pine', 'jacaranda', 'slender', 'citrus', 'palm_fan'] : ['olive', 'palm_fan', 'pepper', 'crape', 'palm_queen', 'citrus', 'cypress', 'palm_date', 'oak']; if (r() < 0.66 && deep > 5.5) for (const u of [Y.door > (u0 + u1) / 2 ? u0 + (u1 - u0) * 0.2 : u1 - (u1 - u0) * 0.2, (u0 + u1) / 2]) { const p = pt(u, Math.min(deep, 14) * 0.52); if (clear(p) && offPave(p, 1.5)) { Y.tree = [p[0], p[1], o.rural && r() < 0.5 ? 'oak' : T[Math.floor(r() * T.length)]]; break; } } }
+    const T = lawn ? ['pepper', 'jacaranda', 'birch', 'crape', 'citrus', 'olive', 'palm_queen', 'pine', 'jacaranda', 'slender', 'citrus', 'palm_fan'] : ['olive', 'palm_fan', 'pepper', 'crape', 'palm_queen', 'citrus', 'cypress', 'palm_date', 'oak']; if (r() < 0.66 && deep > 5.5) for (const u of [Y.door > (u0 + u1) / 2 ? u0 + (u1 - u0) * 0.2 : u1 - (u1 - u0) * 0.2, (u0 + u1) / 2]) { const p = pt(u, Math.min(deep, 14) * 0.52); if (clear(p) && offPave(p, 1.5)) { Y.tree = [p[0], p[1], (o.rural && r() < 0.5) || (o.oaks && r() < 0.42) ? 'oak' : T[Math.floor(r() * T.length)]]; break; } } }
   if (Y.drive && r() < 0.72) { const d = G.len, um = de > G.u0 + 1 ? G.u0 + G.w + 0.78 : G.u0 - 0.78, p = pt(um, d - 0.55); if (clear(p)) Y.mail = [p[0], p[1], Math.atan2(F.ox, F.oz), r() < 0.35]; }
   // ---- the fences: a gate beside the house each side, back along the line half way to the neighbour's, across the back half way to whoever's behind
   const K = r(), fk = Y.fk = o.rural && K < 0.5 ? 'rail' : K < 0.52 ? 'wood' : K < 0.88 ? 'block' : 'vinyl', side = [], back = B.w1; Y.gaps = [0, 0];
@@ -47,6 +48,8 @@ export function planLot(o, Q) {
   if (Y.drive && G.len > 6 && r() < 0.24) { const u = de > G.u0 + 1 ? G.u0 - 0.75 : G.u0 + G.w + 0.75, p = pt(u, 3.2), s = de > G.u0 + 1 ? 1 : -1; if (clear(p) && offPave(p, 0.2)) { Y.hoop = [p[0], p[1], Math.atan2(F.tx * s, F.tz * s)]; Y.solids.push([[p[0] - 0.08, p[1] - 0.08, p[0] + 0.08, p[1] - 0.08, p[0] + 0.08, p[1] + 0.08, p[0] - 0.08, p[1] + 0.08], 3.1]); } }
   if (Y.back > 6 && r() < 0.36) { const s = r() < 0.5 ? 0 : 1, c = s ? u1 - 1.8 : u0 + 1.8, q = [[c - 1.5, 1.2], [c + 1.5, 1.2], [c + 1.5, 3.6], [c - 1.5, 3.6]].map(([u, d]) => W(u, -(back + Y.back - d))); if (q.every(clear)) { Y.shed = { c, w: back + Y.back - 3.6, k: r() }; Y.solids.push([q.flat(), 2.4]); } }
   if (Y.back > 5) { const m = 2 + Math.floor(r() * 4), L = ['citrus', 'citrus', 'shrub', 'bush', 'bottlebrush', 'scruboak', 'palm_queen', 'avocado', 'citrus']; for (let k = 0; k < m; k++) { const s = L[Math.floor(r() * L.length)], p = W(u0 + r() * (u1 - u0), -(back + Y.back - 0.9 - r() * 1.2)); if (clear(p) && !(Y.shed && Math.hypot(p[0] - W(Y.shed.c, 0)[0], p[1] - W(Y.shed.c, 0)[1]) < 2.6)) plant(s, p, { citrus: 2.6, avocado: 4.5, palm_queen: 7, bottlebrush: 2.2, scruboak: 1.6 }[s] || 0.9); } }
+  planLife(H, Y, r, W, clear);
+  if (o.oaks && Y.back > 9 && r() < 0.3) { const p = W(u0 + r() * (u1 - u0), -(back + Y.back - 2.5 - r() * 2)); if (clear(p)) plant('oak', p, 7 + r() * 4.5); } // the oaks the graders went round
   return Y;
 }
 // is (x, z) in the quad, or within m of it
@@ -82,6 +85,7 @@ export function drawLot(H, Y, T) {
   // ---- what stands about
   if (Y.ac) one('condenser', Y.ac[0], Y.ac[1], drape(Y.ac[0], Y.ac[1]) + 0.02, Y.ac[2] + Math.PI / 2, 0xaaa89e, 'box', 0.84, 0.84, 0.84); for (const [x, z, a, k] of Y.bins) one('bin', x, z, drape(x, z) + 0.01, a + (r() - 0.5) * 0.3, [0x1c1d1f, 0x1f4f9e, 0x2f6b34][k], 'box', 0.58, 1.02, 0.7);
   if (Y.mail) { const [x, z, , w] = Y.mail, c = w ? 0xe9e6de : [0x1c1c1c, 0x2c3a2e, 0x6b6e70][H.sk % 3]; one('mailbox', x, z, drape(x, z) + 0.02, ry, c, 'metal', 0.1, 1.3, 0.1); } if (Y.hoop) one('hoop', Y.hoop[0], Y.hoop[1], drape(Y.hoop[0], Y.hoop[1]), Y.hoop[2], 0x202020, 'metal', 0.1, 3.3, 0.1);
+  inYard(H, Y, T, one);
   for (const [x, z, s, k] of Y.rocks || []) one(k < 0.5 ? 'rockA' : 'rockB', x, z, drape(x, z) - 0.06, k * 40, [0xb8a58c, 0x9c8f7c, 0xc4b49c][Math.floor(k * 3)], null, s, s, s);
 }
 // a low edging or curb along the ground from p to q
