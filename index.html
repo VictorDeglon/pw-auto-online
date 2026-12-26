@@ -3990,7 +3990,7 @@ async function plantNature() {
   await prepare(THREE, renderer, NATURE.lib.species.values()); // one draw a plant, and lighter copies for the middle distance
   const V = NATURE.veg = new Vegetation(THREE, NATURE.lib, scene, NATURE.U, { farLayer: FAR_LAYER, reach: true }); // reach: only the plants within view of you are in the buffers
   { const cj = await CANOPY_P, L = cj && cj.trees; if (L && !D.canopy) { D.canopy = L.length / 3; for (let i = 0; i < L.length; i += 3) D.trees.push(L[i] / 10, L[i + 1] / 10, 4, L[i + 2] / 10); } }
-  const treeKey = bakeKey('trees', D.trees.length, PLANT_CLEAR.length, D.buildings.length, (D.pools || []).length, 'paved'), treePre = await bakeGet(treeKey); // which trees pass the cleanup: from the last visit when it's there
+  const treeKey = bakeKey('trees', D.trees.length, PLANT_CLEAR.length, D.buildings.length, (D.pools || []).length, 'lanes-2'), treePre = await bakeGet(treeKey); // which trees pass the cleanup: from the last visit when it's there
   const ctx = makeContext(D, w), F = createTreeFilter(D.trees, w, treePre), Q = Math.min(1, GRASS_Q), counts = NATURE.counts = {}; NATURE.filter = F.stats; NATURE.treeFilter = F;
   let tY = performance.now(); const breathe = async () => { if (performance.now() - tY > BG.slice) { await tick(); tY = performance.now(); } }; // BG.slice: what the frames leave (src/budget.js)
   for (const _ of F.prepare()) await breathe();
@@ -4575,7 +4575,7 @@ async function buildWorld() {
     const crv = ROADS ? ROADS.carveAt(_tmpA[0], _tmpA[1], 0.18) : 0;
     MESHG[J * HGW + I] = (LAND[J * HGW + I] = heightAt(_tmpA[0], _tmpA[1])) - (inZ[J * HGW + I] ? 0.35 : 0) - crv;
   }
-  { const t0 = performance.now(), key = bakeKey('meshg', HGW, HGH, D.roads.length, D.bounds.join(','), 'real-lanes-1'), got = await bakeGet(key); // the terrain fitted under the roads: from the last visit when it's there (src/bakecache.js)
+  { const t0 = performance.now(), key = bakeKey('meshg', HGW, HGH, D.roads.length, D.bounds.join(','), 'real-lanes-2'), got = await bakeGet(key); // the terrain fitted under the roads: from the last visit when it's there (src/bakecache.js)
     if (got && got.length === MESHG.length) { MESHG.set(got); console.info('[terrain] fitted under the roads (kept from the last visit)', Math.round(performance.now() - t0), 'ms'); }
     else { const n = fitUnderRoads(MESHG, HGW, HGH, (i, j, out) => aerInv(i * CELLPX, j * CELLPX, out), 12.8, 4); console.info('[terrain] cells lowered under roads', n, Math.round(performance.now() - t0), 'ms'); bakePut(key, MESHG.slice()); }
     await tick(); }
