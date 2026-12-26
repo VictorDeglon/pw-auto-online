@@ -37,4 +37,6 @@ export const townRebuilt =` },
   { file: 'index.html', from: "  if (!B.canopy) farProxy(chunkAt(cx, cz).far, flat,", to: "  const farGb = B.canopy ? null : chunkAt(cx, cz).far; if (farGb && !townFar(B, (a, b, c, col, n) => tri(farGb, a, b, c, col, col, col, null, null, null, n[0], n[1], n[2]), Math.min(mn, B.base + 0.6) - 0.3, B.ground ?? base + 0.6)) farProxy(farGb, flat," },
   // 5. a town's stones can say which of the sculpted ones will do: plants(add) -> add('boulder', x, z, metres across, { kinds, sunk })
   { file: 'src/world/towns/index.js', from: "T.plants((sp, x, z, h) => add({ x, z, sp, s: h, by: 'h' }), U)", to: "T.plants((sp, x, z, h, more) => add({ x, z, sp, s: h, by: 'h', ...more }), U)" },
+  // 6. the light a lamp throws on its wall: LAMP_ON (blocks.js) reads aKey, which this shader never declared, so it did not compile (seen in the browser; not a tract matter)
+  { file: 'src/world/bldkit.js', from: "vertexShader: `attribute float aW; uniform float uKN, uKT;", to: "vertexShader: `attribute float aW; attribute vec3 aKey; uniform float uKN, uKT;" },
 ];
