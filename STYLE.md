@@ -445,6 +445,8 @@ horizon line, not in leather, wood, badges or emoji.
 - **What leads to a front door is laid out before the lots are:** every house's front walk, porch, steps and drive are kept
   clear, and each lot is fitted round its neighbours' (`lotKeep`, `src/world/pads.js`), so no yard or retaining wall ever
   stands across a door, a drive, a house or a street.
+- **A garage has a drive** a car can use, however short, or the house has no garage on the street (nor has one where a
+  street close by climbs across the door).
 - **A drive meets its garage square:** the last stretch before the door is graded to the sill (`apron`), with a low concrete
   edge where the ground beside it is lower. A front door above the ground has a stoop with steps you walk up; one below it
   has a path cut down to it.
@@ -452,7 +454,7 @@ horizon line, not in leather, wood, badges or emoji.
 - Hillside lots are graded, never a house on stilts down the slope: the house and its side and back yards sit on a
   level terrace at the height where the driveway meets the garage (the front yard keeps its grade); a steep back yard
   steps down (or up) in up to three terraces, no wall between them over 2.4 m, every one reached by stairs, every side
-  yard by a gate (with steps where the ground beyond is higher or lower). A pool sits whole on one terrace. Walls along
+  yard by a gate (with steps where the ground beyond is higher or lower). A pool sits whole on one terrace, and its deck stops where the terrace does. Walls along
   the lot lines, stepped down the slope, hold up to 3 m of ground (more only to keep a pool level), with the fence over
   the higher side by neighbourhood: stuccoed block, block with pilasters, stone pillars with cast caps, wood boards,
   white vinyl, a split rail in the country; open wrought iron on the side with the view. Some lots round a corner in a

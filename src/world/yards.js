@@ -23,11 +23,17 @@ export function planYard(flat, roles, H, rnd) {
   const Y = { fi, len: fl, f: { ax, az, tx, tz, ox, oz }, gar: null, fences: [], bins: [], shrubs: [], tree: null, beds: [], bed: Math.floor(rnd() * 3), mail: null };
   const wings = roles.filter ? roles.filter(q => q === 1).length : 1; // (a garage-forward house: the garage and the door on one wing, the windows on the other)
   if (rnd() < 0.93 && (fl > 8.5 || (fl > 6.1 && wings > 1))) { const gw = fl > 11 ? 4.9 : 2.75, side = rnd() < 0.5 ? 1 : 0; Y.gar = { gw, side, gx0: side ? 0.9 : fl - 0.9 - gw }; }
-  const G = Y.gar; Y.door = G ? (G.gx0 < 1 ? Math.min(G.gx0 + G.gw + (fl < 12.5 ? 0.5 : 1.7), fl - 1.6) : Math.max(G.gx0 - (fl < 12.5 ? 1.46 : 2.7), 0.6)) : fl < 9.5 ? 0.75 : fl * 0.5 - 0.48;
   // how far straight out from the wall at u the street is (0: none within reach, or something's in the way)
   const reach = (u, max = 30) => { for (let d = 0.5; d < max; d += 0.5) { const p = pt(u, d); if (H.onRoad(p[0], p[1])) return d; if (H.inside(p[0], p[1])) return 0; } return 0; };
-  if (G) { const d = reach(G.gx0 + G.gw / 2); if (d > 1.5) Y.drive = [pt(G.gx0 - 0.35, 0.02), pt(G.gx0 + G.gw + 0.35, 0.02), pt(G.gx0 + G.gw + 0.35, d), pt(G.gx0 - 0.35, d)];
-    else { let e = 0; for (let k = 1; k <= 20; k++) { if ([0, 0.5, 1].some(s => !clear(pt(G.gx0 + G.gw * s, k * 0.5)))) break; e = k * 0.5; } if (e >= 4.5) Y.drive = [pt(G.gx0 - 0.35, 0.02), pt(G.gx0 + G.gw + 0.35, 0.02), pt(G.gx0 + G.gw + 0.35, e), pt(G.gx0 - 0.35, e)]; } } // (far from any street: an apron to turn on in front of the garage)
+  // the drive a garage at gx0 can have, how long: to the street, or (far from any) an apron to turn on in front of it. 0: no car
+  // gets there, or the street is right at the door and climbs across it (the sill would stand half a metre off the walk)
+  const driveAt = (gx0, gw) => { const d = reach(gx0 + gw / 2);
+    if (d > 0) { if (d > 2.6 || !H.level) return d; const a = H.level(...pt(gx0, 0.6)), b = H.level(...pt(gx0 + gw, 0.6)); return Math.abs(a - b) > 0.3 ? 0 : d; }
+    let e = 0; for (let k = 1; k <= 20; k++) { if ([0, 0.5, 1].some(s => !clear(pt(gx0 + gw * s, k * 0.5)))) break; e = k * 0.5; } return e >= 4.5 ? e : 0; };
+  let G = Y.gar;
+  if (G) { let d = driveAt(G.gx0, G.gw); if (!d) { G.side = 1 - G.side; G.gx0 = G.side ? 0.9 : fl - 0.9 - G.gw; d = driveAt(G.gx0, G.gw); } // the other end of the front, then; else a house with no garage on the street
+    if (d) Y.drive = [pt(G.gx0 - 0.35, 0.02), pt(G.gx0 + G.gw + 0.35, 0.02), pt(G.gx0 + G.gw + 0.35, d), pt(G.gx0 - 0.35, d)]; else G = Y.gar = null; }
+  Y.door = G ? (G.gx0 < 1 ? Math.min(G.gx0 + G.gw + (fl < 12.5 ? 0.5 : 1.7), fl - 1.6) : Math.max(G.gx0 - (fl < 12.5 ? 1.46 : 2.7), 0.6)) : fl < 9.5 ? 0.75 : fl * 0.5 - 0.48;
   { const uc = Y.door + 0.48, d = reach(uc); // the walk: straight to the street, or across to the driveway if that's nearer
     const toDrive = Y.drive && Math.abs(uc - (G.gx0 + G.gw / 2)) < 7;
     if (toDrive) { const de = G.gx0 < 1 ? G.gx0 + G.gw + 0.35 : G.gx0 - 0.35, a = Math.min(uc, de), b = Math.max(uc, de); Y.walk = [pt(uc - 0.6, 0.02), pt(uc + 0.6, 0.02), pt(uc + 0.6, 2.2), pt(uc - 0.6, 2.2)]; Y.walk2 = [pt(a, 1.6), pt(b, 1.6), pt(b, 2.8), pt(a, 2.8)]; }

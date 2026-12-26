@@ -2421,7 +2421,7 @@ function addBuilding(b, lazy, CX, bi, keep) { // lazy: true the core's, 2 an out
   B.hp0 = B.hp; B.i = BLD.length; BLD.push(B); bldOfPoly.set(poly, B);
   if (SURF && style === STYLE.house && ROADS) { // the yard: driveway, walk, side walls, AC, bins, shrubs, a tree (src/world/yards.js)
     B.roles = wallRoles(flat);
-    B.yard = planYard(flat, B.roles, { onRoad: (x, z) => ROADS.onRoad(x, z, 0), inside: ROAD_FIT.inside }, mulberry(Math.floor(B.seed * 1e6) + 11));
+    B.yard = planYard(flat, B.roles, { onRoad: (x, z) => ROADS.onRoad(x, z, 0), inside: ROAD_FIT.inside, level: builtAt }, mulberry(Math.floor(B.seed * 1e6) + 11));
     if (B.yard && keep) for (const q of yardKeep(B.yard)) keep.add(q, B);
   }
   const rest = () => {
@@ -2981,7 +2981,7 @@ function cutDrives() {
   if (!ROADS || !ROADS.addDrive) return; let n = 0, cut = 0, open = 0; const t0 = performance.now();
   for (const B of BLD) {
     const Y = B && B.yard; if (!Y || !Y.drive) continue; const Q = Y.drive, L = Math.hypot(Q[3][0] - Q[0][0], Q[3][1] - Q[0][1]), dx = (Q[3][0] - Q[0][0]) / L, dz = (Q[3][1] - Q[0][1]) / L, mx = (Q[2][0] + Q[3][0]) / 2, mz = (Q[2][1] + Q[3][1]) / 2;
-    if (!(L > 1) || !ROADS.onRoad(mx + dx * 0.1, mz + dz * 0.1, 0)) continue; n++;
+    if (!(L > 0.4) || !ROADS.onRoad(mx + dx * 0.1, mz + dz * 0.1, 0)) continue; n++;
     const q = ROADS.query(mx + dx * 0.1, mz + dz * 0.1, {}); if (!q) continue; const curb = ROADS.curb[q.road], on = curb ? (x, z) => ROADS.onRoad(x, z, -0.04) : (x, z) => ROADS.onAsphalt(x, z, -0.04), E = [];
     for (const k of [0, 1]) { const o = Q[k], far = Math.min(L + 7, L + (curb ? 3 : ROADS.sw[q.road] + 3)); let hi = Math.max(0.5, L - 4); while (hi < far && !on(o[0] + dx * hi, o[1] + dz * hi)) hi += 0.4; if (hi >= far) { E.push(null); continue; } let lo = Math.max(0, hi - 0.4); for (let i = 0; i < 7; i++) { const m = (lo + hi) / 2; if (on(o[0] + dx * m, o[1] + dz * m)) hi = m; else lo = m; } E.push([o[0] + dx * hi, o[1] + dz * hi]); }
     if (!E[0] || !E[1]) continue; Y.drive = [Q[0], Q[1], E[1], E[0]]; if (!curb) { open++; continue; }
@@ -5053,8 +5053,13 @@ function addPool(p) {
     const P = c(cx2, cz2, 0); obox(ch.coping, P[0], P[2], tx, tz, hu, cw / 2, gy - 0.12, gy + 0.05, CP);
   }
   const dw = pub ? 2.4 : 1.3, col = [1.0, 0.97, 0.9]; // the deck: broom-finished concrete with tooled joints, light
-  const ring = (a0, b0, a1, b1) => { const pp = (a, b) => [x + ux * a + vx * b, z + uz * a + vz * b]; const A = pp(a0, b0), B = pp(a1, b0), C = pp(a1, b1), Dd = pp(a0, b1); groundTri(ch.side, A[0], A[1], B[0], B[1], C[0], C[1], 0.05, col); groundTri(ch.side, A[0], A[1], C[0], C[1], Dd[0], Dd[1], 0.05, col); };
-  const o = cw - 0.04; ring(-hw - o - dw, -hd - o - dw, hw + o + dw, -hd - o); ring(-hw - o - dw, hd + o, hw + o + dw, hd + o + dw); ring(-hw - o - dw, -hd - o, -hw - o, hd + o); ring(hw + o, -hd - o, hw + o + dw, hd + o);
+  const pp = (a, b) => [x + ux * a + vx * b, z + uz * a + vz * b];
+  const ring = (a0, b0, a1, b1) => { if (a1 - a0 < 0.2 || b1 - b0 < 0.2) return; const A = pp(a0, b0), B = pp(a1, b0), C = pp(a1, b1), Dd = pp(a0, b1); groundTri(ch.side, A[0], A[1], B[0], B[1], C[0], C[1], 0.05, col); groundTri(ch.side, A[0], A[1], C[0], C[1], Dd[0], Dd[1], 0.05, col); };
+  // each side goes out as far as the ground it lies on does: it stops short of a terrace's edge or a retaining wall (559 of 2,356 lay over one and down its face)
+  const o = cw - 0.04, out = (long, s) => { const L = (long ? hw : hd) + o + dw * 0.5, e = (long ? hd : hw) + o, n = Math.max(2, Math.ceil(L)); let w = 0;
+    for (; w < dw - 0.01; w += 0.1) for (let k = 0; k <= n; k++) { const l = -L + 2 * L * k / n, at = v => { const P = long ? pp(l, s * (e + v)) : pp(s * (e + v), l); return drapeAt(P[0], P[1]); }; if (Math.abs(at(w + 0.2) - at(w)) > 0.22) return Math.max(0, w - 0.05); }
+    return dw; }, bA = out(true, -1), bB = out(true, 1), aA = out(false, -1), aB = out(false, 1);
+  ring(-hw - o - aA, -hd - o - bA, hw + o + aB, -hd - o); ring(-hw - o - aA, hd + o, hw + o + aB, hd + o + bB); ring(-hw - o - aA, -hd - o, -hw - o, hd + o); ring(hw + o, -hd - o, hw + o + aB, hd + o);
 }
 function buildMailboxes() {
   const n = mailboxSpots.length / 3; if (!n) return; const s0 = new THREE.Vector3(0, 0, 0);
