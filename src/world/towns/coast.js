@@ -1,14 +1,19 @@
 // The coast: Oceanside to Imperial Beach, La Jolla, Coronado, the bays, and Rancho Santa Fe behind it. What the hooks are: docs/TOWNS.md. What is here: docs/towns/coast.md.
 import { oceanside, OCEANSIDE, scripps, SCRIPPS } from './coast/piers.js';
+import { oceanBeach, OB, crystal, CRYSTAL, imperial, IMPERIAL, pierSkip } from './coast/piers2.js';
 import { sunsetDrive, drivePlants, driveSkip, DRIVE } from './coast/drive.js';
 const at = (P, s) => { const l = Math.hypot(P.ux, P.uz), p = [P.ox + P.ux / l * s, P.oz + P.uz / l * s]; return { x: p[0], z: p[1] }; };
 export default {
   id: 'coast', regions: ['point-loma', 'ocean-beach', 'mission-beach', 'mission-bay', 'pacific-beach', 'la-jolla', 'torrey-pines', 'del-mar', 'solana-beach', 'rancho-santa-fe', 'encinitas', 'carlsbad', 'oceanside', 'camp-pendleton', 'coronado', 'imperial-beach', 'pacific'],
-  skip: (flat, cx, cz) => driveSkip(cx, cz),
+  skip: (flat, cx, cz) => driveSkip(cx, cz) || pierSkip(cx, cz),
   plants(add, U) { drivePlants(add, U); },
+  cars: [DRIVE.car], // parked for whoever finds the spot (asked for in requests.md; the viewer draws it)
   places: [
     { id: 'oceanside-pier', ...at(OCEANSIDE, 190), r: 1500, near: 1300, build: oceanside },
     { id: 'scripps-pier', ...at(SCRIPPS, 160), r: 1500, near: 1300, build: scripps },
+    { id: 'ob-pier', ...at(OB, 260), r: 1600, near: 1400, build: oceanBeach },
+    { id: 'crystal-pier', ...at(CRYSTAL, 110), r: 1300, near: 1100, build: crystal },
+    { id: 'imperial-pier', ...at(IMPERIAL, 220), r: 1500, near: 1300, build: imperial },
     { id: 'sunset-drive', ...at(DRIVE, 110), r: 700, near: 600, build: sunsetDrive },
   ],
 };

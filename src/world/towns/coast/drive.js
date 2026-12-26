@@ -3,12 +3,13 @@
 // house with its lamps lit on the bank above, fan palms down both sides and one great date palm close by on the right, the guardrail over the drop, a black muscle car.
 // Best seen from DRIVE.eye toward DRIVE.look at DRIVE.hour. Axes: s down the road, t to its right (the sea's side).
 import { pierFrame } from './piers.js';
+import { smoothLine } from '../../curves.js';
 import { stoneWall, coastStock } from './kit.js';
 import { windowIn, bulbs, bench, signSheet, board, V } from './parts.js';
 export const LINE = [[-20204.8, 9844.4], [-20213.9, 9856], [-20218.3, 9862.4], [-20224, 9880.1], [-20227.3, 9913.3], [-20230.9, 9947.5], [-20240.3, 10044.2], [-20243.3, 10067.4], [-20259.2, 10143.3]];
-export const DRIVE = { ox: -20218.3, oz: 9862.4, ux: -36, uz: 241, hour: 17.55, eye: [-20219.5, 9868, 1.5], look: [-20262, 10060, 0], car: { model: 'american-muscle-car-35d0e4.glb', plate: 'POWAY', x: -20222.6, z: 9879, heading: 188 } };
+export const DRIVE = { ox: -20218.3, oz: 9862.4, ux: -36, uz: 241, hour: 17.55, eye: [-20219.5, 9868, 1.5], look: [-20262, 10060, 0], car: { model: 'american-muscle-car-35d0e4.glb', plate: 'POWAY', x: -20220.2, z: 9878.5, heading: 189, length: 4.9 } };
 const U = (() => { const l = Math.hypot(DRIVE.ux, DRIVE.uz); return [DRIVE.ux / l, DRIVE.uz / l]; })(), loc = p => { const x = p[0] - DRIVE.ox, z = p[1] - DRIVE.oz; return [x * U[0] + z * U[1], -x * U[1] + z * U[0]]; }, wld = (s, t) => [DRIVE.ox + U[0] * s - U[1] * t, DRIVE.oz + U[1] * s + U[0] * t];
-const PATH = LINE.map(loc); // the road's middle, in (s, t)
+const PATH = (p => Array.from({ length: p.length / 2 }, (_, i) => loc([p[i * 2], p[i * 2 + 1]])))(smoothLine(LINE.flat(), { half: 6.2, fair: 0.25 }).p); // the road's middle as the game bends it, in (s, t)
 // where the road's middle is at s, and its direction; off: to its right
 function along(s, off = 0) { let i = 0; while (i + 2 < PATH.length && PATH[i + 1][0] < s) i++; const a = PATH[i], b = PATH[i + 1], k = (s - a[0]) / (b[0] - a[0]), l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = [-(b[1] - a[1]) / l, (b[0] - a[0]) / l]; return [s + n[0] * off, a[1] + (b[1] - a[1]) * k + n[1] * off]; }
 const ss = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -62,6 +63,8 @@ export function* sunsetDrive(C) {
 export function drivePlants(add, U) { let sd = 11; const H = U && U.heightAt, rnd = () => (sd = sd * 16807 % 2147483647) / 2147483647, put = (sp, s, off, h) => { const p = wld(...along(s, off)); add(sp, p[0], p[1], h, off < -7 && H ? bankAt(H, s, -off) - 0.05 : undefined); };
   for (const [s, off, h] of [[-9, -9.6, 19], [3, -10.4, 17], [7.5, -9.3, 20.5], [16.5, -10, 15], [29, -9.7, 18.5], [44, -10.6, 14], [58, -9.4, 19], [73, -9.8, 16.5], [92, -9.6, 20], [112, -10.2, 15.5], [134, -9.8, 18], [160, -10.4, 17], [188, -9.7, 19], [216, -10, 16], [240, -10.5, 18]]) put('palm_fan', s, off, h);
   put('palm_date', 13.5, 10.2, 12.5); put('palm_date', 1, 14, 10); for (const [s, off, h] of [[38, 9.3, 16], [52, 10.6, 13], [69, 9.2, 17.5], [88, 10.4, 14], [104, 9.6, 18.5], [127, 10.2, 15], [149, 9.4, 17], [176, 10.8, 14], [203, 9.8, 18], [231, 10.2, 16], [60, 22, 12], [97, 26, 13], [140, 24, 11], [185, 27, 14]]) put('palm_fan', s, off, h);
+  // the bank as in the picture: thick with lemonade berry and sage, ice plant hanging over the wall
+  for (let i = 0; i < 170; i++) { const s = WALL[0] + 2 + rnd() * (WALL[1] - WALL[0] - 6), off = 7.7 + rnd() ** 0.8 * 7.5, h = HOUSES.find(h => s > h[0] - 1.5 && s < h[1] + 1.5); if (h && off > -h[3] - 3) continue; const k = rnd(), low = off < 9.2; put(low ? (k < 0.6 ? 'iceplant' : 'sage') : k < 0.55 ? 'shrub' : k < 0.85 ? 'sage' : 'chamise', s, -off, low ? 0.35 + rnd() * 0.35 : 0.9 + rnd() * 1.5); }
   for (let i = 0; i < 150; i++) { const s = -16 + rnd() * 262, l = rnd() < 0.55, off = l ? -(8.2 + rnd() * 6) : 7.6 + rnd() * 26; if (l && HOUSES.some(h => s > h[0] - 2 && s < h[1] + 2 && off < h[3] + 3)) continue; const k = rnd(); put(k < 0.3 ? 'sage' : k < 0.5 ? 'chamise' : k < 0.72 ? 'shrub' : 'iceplant', s, off, k < 0.5 ? 0.7 + rnd() * 0.6 : k < 0.72 ? 1 + rnd() * 1.4 : 0.35 + rnd() * 0.2); }
   for (const h of HOUSES) for (let i = 0; i < 6; i++) put(['shrub', 'yucca', 'sage'][i % 3], h[0] + (h[1] - h[0]) * (i + 0.5) / 6, h[3] + 3 + rnd() * 1.2, 0.8 + rnd() * 0.7); }
 // the mapped buildings the pavilions stand for

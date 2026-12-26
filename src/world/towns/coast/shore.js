@@ -21,6 +21,7 @@ export function createShore(J) {
   J.lines.forEach((L, li) => { const P = []; let x = 0, z = 0; for (let i = 0; i < L.length; i += 2) { x += L[i]; z += L[i + 1]; P.push([x / 10, z / 10]); } const i0 = ax.length, loop = P[0][0] === P.at(-1)[0] && P[0][1] === P.at(-1)[1]; let run = li * 100000;
     for (let i = 0; i + 1 < P.length; i++) { const [p, q] = [P[i], P[i + 1]], l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1e-6; ax.push(p[0]); az.push(p[1]); bx.push(q[0]); bz.push(q[1]); K.push(+J.k[li][i]); E.push([+J.e[li][i] / 9, +J.e[li][i + 1] / 9]); W.push([J.w[li][i], J.w[li][i + 1]]); A.push(run); run += l; nx.push(-(q[1] - p[1]) / l); nz.push((q[0] - p[0]) / l); first.push(i ? ax.length - 2 : loop ? -2 : -1); last.push(i + 2 < P.length ? ax.length : loop ? i0 : -1); }
     if (loop) first[i0] = ax.length - 1; });
+  const raw = J.lines.map(L => { const P = []; let x = 0, z = 0; for (let i = 0; i < L.length; i += 2) { x += L[i]; z += L[i + 1]; P.push([x / 10, z / 10]); } return P; }); // the lines themselves (bluff.js follows them)
   const n = ax.length, G = new Map(), key = (i, j) => i * 65536 + j;
   for (let i = 0; i < n; i++) for (let u = Math.floor(Math.min(ax[i], bx[i]) / KM); u <= Math.floor(Math.max(ax[i], bx[i]) / KM); u++) for (let v = Math.floor(Math.min(az[i], bz[i]) / KM); v <= Math.floor(Math.max(az[i], bz[i]) / KM); v++) { const k = key(u, v); let c = G.get(k); if (!c) G.set(k, c = []); c.push(i); }
   let T = 0; // how far along the segment the last answer lay
@@ -61,5 +62,5 @@ export function createShore(J) {
     const O = { s: 2000, b: -20, q: 2000, e: 0, k: 0 }; F.at = (x, z) => { const fx = (x - F.cx) / C + N / 2 - 0.5, fz = (z - F.cz) / C + N / 2 - 0.5; if (!(fx >= 0 && fz >= 0 && fx < N - 1 && fz < N - 1) || !F.wet) return null; const i = fx | 0, j = fz | 0, u = fx - i, v = fz - j, k = j * N + i, L = A0 => (A0[k] * (1 - u) + A0[k + 1] * u) * (1 - v) + (A0[k + N] * (1 - u) + A0[k + N + 1] * u) * v; O.s = L(fd.S); O.b = L(fd.B); O.q = L(fd.Q); O.e = L(fd.E); O.k = fd.K[(fz + 0.5 | 0) * N + (fx + 0.5 | 0)]; O.sheet = Y[((fz + 0.5 | 0) * N + (fx + 0.5 | 0)) * 4] > 0; return O; };
     return F;
   }
-  return { near, ground, height, flat, field, count: n };
+  return { near, ground, height, flat, field, count: n, lines: raw };
 }
