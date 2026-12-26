@@ -681,7 +681,7 @@ async function makeVariants(THREE, base, skip = new Set(), detail = 1) {
   };
   const mats = (bark, leaf) => [new THREE.MeshStandardMaterial({ map: bark, roughness: 0.95 }), new THREE.MeshStandardMaterial({ map: leaf, alphaTest: 0.5, roughness: 0.75, side: THREE.DoubleSide })];
   const S = {
-    palm_fan: { trans: 0.25, sway: 0.006, tall: 3, list: [] }, palm_date: { trans: 0.25, sway: 0.008, tall: 2.2, list: [] }, palm_queen: { trans: 0.3, sway: 0.012, tall: 2.6, list: [] },
+    palm_fan: { trans: 0.25, sway: 0.006, list: [] }, palm_date: { trans: 0.25, sway: 0.008, list: [] }, palm_queen: { trans: 0.3, sway: 0.012, list: [] },
     cypress: { trans: 0.15, sway: 0.008, list: [] }, pine: { trans: 0.12, sway: 0.007, list: [] },
   };
   for (const [k, c] of Object.entries(CROWNS)) S[k] = { trans: c.trans, sway: c.sway, list: [] };
@@ -796,7 +796,7 @@ export async function speciesFrom(THREE, renderer, S, opts = {}) {
   const out = new Map();
   for (const [name, sp] of Object.entries(S)) {
     const vs = all.filter(v => v.name === name);
-    out.set(name, { name, G, cell, blocks: [cols, rows], trans: sp.trans, sway: sp.sway, tall: sp.tall, alb: tA.texture, nrm: tN.texture, procedural: true, premul: true,
+    out.set(name, { name, G, cell, blocks: [cols, rows], trans: sp.trans, sway: sp.sway, alb: tA.texture, nrm: tN.texture, procedural: true, premul: true,
       variants: vs.map(v => ({ name: name + v.i, block: v.block, center: v.center, radius: v.radius, height: v.height, width: v.width, lod: true })),
       lods: vs.map(v => ({ geo: v.geo, mats: v.mats })) });
   }
