@@ -4,7 +4,7 @@
 //   tower(Y, F, x, z, a, o)      a bell tower       fountain(Y, x, z, r)      skirt(Y, F, H, o)      clay tile round a flat roof
 // o of mission: { floors, storey, sides: e => 'arcade' | 'balcony' | 'plain', roof: 'hip' | 'skirt', col, clay, sign }
 import { N, GLASS, lin, tone, rng, pick } from './kit.js';
-import { inset, inPoly, roof } from './tiltup.js';
+import { inset, inPoly, roof, dims } from './tiltup.js';
 import { pitchedRoof } from '../../roofs.js';
 export const CLAY = [0xc8795a, 0xbf6d4c, 0xd08763, 0xb8684c], STUCCO = [0xe6d6b8, 0xeadfc9, 0xdcc4a0, 0xe2cdb0, 0xf0e8d8, 0xd9b894];
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], crs = (u, v) => [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
@@ -41,7 +41,7 @@ export function mission(Y, F, H, o = {}) {
         if (f > 0 && (kind === 'balcony' ? i % 2 === 0 : i % 5 === 2) && !arch) balcony(Y, F, c, y, ww + 0.9, wood); else if (!door && !big && r() < 0.2) for (const s of [-1, 1]) { const a = c + s * (ww / 2 + 0.3); F.B.box('planks', a - 0.25, a + 0.25, y0, y1, 0.004, 0.045, 0x5a6a5c); for (let q = 0; q < 9; q++) F.B.box('planks', a - 0.2, a + 0.2, y0 + 0.08 + q * (y1 - y0 - 0.1) / 9, y0 + 0.11 + q * (y1 - y0 - 0.1) / 9, 0.045, 0.06, 0x64766a); } }); }
     Y.along(e, FL, () => F.along(e, FL, () => { Y.face(m, 0, e.L, bot, wh, 0, col, holes, [0, e.L, Math.max(bot, g(e.L / 2)), wh]); if (e.L > 3 && kind !== 'arcade') Y.B.quad(m, [0, bot, 0.035], [e.L, bot, 0.035], [e.L, g(e.L / 2) + 0.5, 0.035], [0, g(e.L / 2) + 0.5, 0.035], [0, 0, 1], [0, bot, e.L, bot, e.L, 0.5, 0, 0.5], tone(col, 0.7)), Y.B.quad(m, [0, g(e.L / 2) + 0.5, 0.035], [e.L, g(e.L / 2) + 0.5, 0.035], [e.L, g(e.L / 2) + 0.54, 0], [0, g(e.L / 2) + 0.54, 0], [0, 0.7, 0.7], [0, 0, e.L, 0, e.L, 0.05, 0, 0.05], tone(col, 0.74)); put.forEach(f => f()); }));
     if (kind === 'arcade' && e.L > 6) arcade(Y, F, e, e.v0 === -1 ? 3.6 : 0.5, e.v1 === -1 ? e.L - 3.6 : e.L - 0.5, { r, col, clay, FL, depth: o.depth, high: Math.min(3.25, n > 1 ? S - 0.35 : wh - 0.9) }); }
-  if (o.roof === 'skirt' || !clayRoof(Y, F, H, wh, col, clay, wood, r, o)) skirt(Y, F, H, { wh, col, clay, wood, r }); C.solid(H.flat, FL - 6, H.top); return H;
+  if (o.roof === 'skirt' || (dims(H).W > 26 && dims(H).fill > 0.62 && o.roof !== 'hip') || !clayRoof(Y, F, H, wh, col, clay, wood, r, o)) skirt(Y, F, H, { wh, col, clay, wood, r }); C.solid(H.flat, FL - 6, H.top); return H;
 }
 function balcony(Y, F, c, y, w, wood) { Y.soft('planks', c - w / 2, c + w / 2, y - 0.12, y + 0.02, 0.0, 1.05, 0.015, wood); for (const s of [-1, 0, 1]) Y.B.box('planks', c + s * (w / 2 - 0.12) - 0.06, c + s * (w / 2 - 0.12) + 0.06, y - 0.32, y - 0.12, 0, 0.85, wood); const ir = 0x211e1b; for (const h of [0.12, 1.02]) { Y.B.rod('iron', [c - w / 2 + 0.03, y + h, 1.0], [c + w / 2 - 0.03, y + h, 1.0], 0.016, ir, 4, 0.016, false); for (const s of [-1, 1]) Y.B.rod('iron', [c + s * (w / 2 - 0.03), y + h, 0], [c + s * (w / 2 - 0.03), y + h, 1.0], 0.016, ir, 4, 0.016, false); } const n = Math.round(w / 0.13); for (let i = 0; i <= n; i++) F.B.rod('iron', [c - w / 2 + 0.03 + (w - 0.06) * i / n, y + 0.12, 1.0], [c - w / 2 + 0.03 + (w - 0.06) * i / n, y + 1.02, 1.0], 0.008, ir, 3, 0.008, false); for (const s of [-1, 1]) for (let q = 0.12; q < 1; q += 0.13) F.B.rod('iron', [c + s * (w / 2 - 0.03), y + 0.12, q], [c + s * (w / 2 - 0.03), y + 1.02, q], 0.008, ir, 3, 0.008, false); }
 

@@ -1,4 +1,4 @@
-// Rancho Bernardo: the office campuses of the eighties and nineties, the big stucco house with its court in the town centre, the inn by the golf course.
+// Rancho Bernardo: the office campuses of the eighties and nineties, the big stucco house with its court in the town centre, the swim and tennis club with its walled pool.
 import { SITES } from './sites.js';
 import { cellsOf, farPlace } from './park.js';
 import { office, farOffice } from './office.js';
@@ -15,10 +15,10 @@ export function flags(Y, e, u, o) { for (let i = 0; i < 3; i++) { const [x, z] =
 export const rbOffices = SITES['rb-offices'], rbCells = cellsOf(rbOffices, { id: 'rb-campus', make: (Y, F, h) => office(Y, F, h, OFF), grounds: lawns, size: 330 });
 export const rbFar = farPlace('rb-campus-far', rbOffices, rbCells, { far: farOffice(OFF) });
 
-// ---- the town centre's great house round its court, and the inn
-const HOUSE = SITES['rb-center'].filter(s => s[0] === 21002), INN = SITES['rb-inn'] || [];
+// ---- the town centre's great house round its court, and the club
+const HOUSE = SITES['rb-center'].filter(s => s[0] === 21002), CLUB = (SITES['rb-inn'] || []).filter(s => s[0] === 17249); // (the inn itself lies north of where the map has streets)
 const farMission = (B, H, cx, cz, G) => { const c = lin(STUCCO[H.id % STUCCO.length]), k = lin(CLAY[H.id % CLAY.length]); for (const e of H.E) { const p = e.at(0), q = e.at(e.L), g = Math.min(G(...p), G(...q)) - 0.6; B.quad([p[0] - cx, g, p[1] - cz], [q[0] - cx, g, q[1] - cz], [q[0] - cx, H.top, q[1] - cz], [p[0] - cx, H.top, p[1] - cz], [-e.tz, 0, e.tx], c); } B.tri(H.P.map(p => [p[0] - cx, p[1] - cz]), H.top + 1.2, k); };
 export const centre = cellsOf(HOUSE, { id: 'rb-house', make: (Y, F, h) => mission(Y, F, h, { floors: 3, storey: 3.2, roof: 'skirt', col: STUCCO[1], clay: CLAY[0], sides: e => e.L > 17 ? 'balcony' : e.L > 9 ? 'arch' : 'plain' }), grounds() { }, size: 900 });
-export const inn = cellsOf(INN, { id: 'rb-inn', make: (Y, F, h) => mission(Y, F, h, { floors: h.A > 4000 ? 2 : 1, storey: 3.5, col: STUCCO[2], clay: CLAY[1], sides: e => e === h.front || e.L > 26 ? 'arcade' : e.L > 13 ? 'balcony' : 'plain' }), grounds() { }, size: 1200 });
-export const missionFar = [farPlace('rb-house-far', HOUSE, centre, { far: farMission }), ...(INN.length ? [farPlace('rb-inn-far', INN, inn, { far: farMission })] : [])];
-export const taken = [...rbOffices, ...HOUSE, ...INN];
+export const inn = cellsOf(CLUB, { id: 'rb-club', make: (Y, F, h) => mission(Y, F, h, { floors: 1, storey: 3.9, col: STUCCO[2], clay: CLAY[1], sides: e => e === h.front || e.L > 26 ? 'arcade' : e.L > 13 ? 'balcony' : 'plain' }), grounds() { }, size: 1200 });
+export const missionFar = [farPlace('rb-house-far', HOUSE, centre, { far: farMission }), farPlace('rb-club-far', CLUB, inn, { far: farMission })];
+export const taken = [...rbOffices, ...HOUSE, ...CLUB];

@@ -67,6 +67,8 @@ def square(f, least):  # f: corners with only right angles, in cells. The shorte
     return [tuple(p) for p in f]
 area = lambda f: abs(sum(f[i][0] * f[(i + 1) % len(f)][1] - f[(i + 1) % len(f)][0] * f[i][1] for i in range(len(f)))) / 2
 
+inside = lambda x, z, f: sum(1 for i in range(0, len(f), 2) if (f[i + 1] > z) != (f[i - 1] > z) and x < (f[i - 2] - f[i]) * (z - f[i + 1]) / (f[i - 1] - f[i + 1]) + f[i]) % 2 == 1
+
 lots = []; done = []
 for line in open(os.path.join(DIR, 'index.txt')).read().split():
     name, x, z, w = line.split(','); x, z, w = float(x), float(z), float(w); p = os.path.join(DIR, name + '.jpg')
@@ -109,15 +111,15 @@ for line in open(os.path.join(DIR, 'index.txt')).read().split():
             nm = [((f[(i + 1) % k][1] - f[i][1]) * sg, -(f[(i + 1) % k][0] - f[i][0]) * sg) for i in range(k)]; nm = [(np.sign(a), np.sign(b)) for a, b in nm]; f = [(f[i][0] - IN * (nm[i][0] + nm[i - 1][0]), f[i][1] - IN * (nm[i][1] + nm[i - 1][1])) for i in range(k)]
             f = [((u0 + p[0] * C) * ca - (v0 + p[1] * C) * sa + x0, (u0 + p[0] * C) * sa + (v0 + p[1] * C) * ca + z0) for p in f]; cx, cz = sum(p[0] for p in f) / len(f), sum(p[1] for p in f) / len(f)
             chk = Image.new('L', (M, M)); ImageDraw.Draw(chk).polygon([(a - x0, c - z0) for a, c in f], fill=1); c1 = np.asarray(chk) == 1
-            if c1.sum() == 0 or (c1 & (np.asarray(road) == 1)).sum() > 0.12 * c1.sum(): continue  # (squared up over a street)
-            if any(abs(cx - o[0]) < 26 and abs(cz - o[1]) < 26 and abs(area(f) - o[2]) < 0.5 * max(area(f), o[2]) for o in done): continue  # (seen in the picture beside)
-            done.append((cx, cz, area(f))); lots.append((name, f))
+            if c1.sum() == 0 or (c1 & (np.asarray(road) == 1)).sum() > 0.05 * c1.sum(): continue  # (squared up over a street)
+            ff = [v for p in f for v in p]; bx = (min(ff[::2]), min(ff[1::2]), max(ff[::2]), max(ff[1::2])); pts = [(px, pz) for px in np.arange(bx[0] + 1.7, bx[2], 3.4) for pz in np.arange(bx[1] + 1.7, bx[3], 3.4) if inside(px, pz, ff)]; rest = [o for o in done if o[0][0] < bx[2] and o[0][2] > bx[0] and o[0][1] < bx[3] and o[0][3] > bx[1]]
+            if pts and sum(any(inside(px, pz, o[1]) for o in rest) for px, pz in pts) > 0.08 * len(pts): continue  # (seen in the picture beside)
+            done.append((bx, ff)); lots.append((name, f))
     if SHOW:
         v = Image.open(p).convert('RGB').resize((M * 2, M * 2)); d2 = ImageDraw.Draw(v); [d2.line([((a - x0) * 2, (c - z0) * 2) for a, c in f + f[:1]], fill=(255, 40, 40), width=3) for n, f in lots if n == name]; v.resize((1000, 1000)).save(os.path.join(DIR, 'lots_' + name + '.png'))
     print(name, sum(1 for n, f in lots if n == name), 'lots')
 # ---- a sign by the street for the halls and offices that have the room: between the walk and the front, facing the street
 STREET = [(q[2], next(v for v in q if isinstance(v, list))) for q in D['roads'] if q[1] <= 5]; signs = {}; put = []
-inside = lambda x, z, f: sum(1 for i in range(0, len(f), 2) if (f[i + 1] > z) != (f[i - 1] > z) and x < (f[i - 2] - f[i]) * (z - f[i + 1]) / (f[i - 1] - f[i + 1]) + f[i]) % 2 == 1
 def nearest(x, z, lim):
     best = None
     for w, f in STREET:

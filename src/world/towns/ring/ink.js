@@ -1,7 +1,7 @@
 // Every word on the ring's walls, on one sheet: company names with their marks (all made up here), dock numbers, yard notices, place names.
 //   INK.cell(key) -> { u0, v0, u1, v1, w, h }     key: 'n' + i a company, light letters; 'd' + i the same, dark letters; or a small one by its text
 //   drawInk(ctx, w, h) draws the sheet once (src/world/towns/ring/kit.js)
-const W = 2048, H = 2048, CW = 512, CH = 128;
+export const W = 2048, H = 2560; const CW = 512, CH = 128;
 // name, second line, mark, typeface, colour on a dark wall, colour on a light one
 export const FIRMS = [
   ['ALDERPOINT', 'INSTRUMENTS', 'peak', 'g', '#f4f2ec', '#1f3a5a'], ['Verrano', 'Medical Systems', 'leaf', 'r', '#f4f2ec', '#1c6a62'], ['KESTREL', 'AERO WORKS', 'wing', 'c', '#ffffff', '#9c2a1e'], ['Quarry & Finch', 'Cabinet Makers', 'sq', 's', '#f0e6d2', '#4a3020'],
@@ -18,10 +18,12 @@ const NOTES = [
   ...Array.from({ length: 24 }, (_, i) => ['' + (i + 1), 1, 1, 'num']), ['RECEIVING', 3, 1, 'blue'], ['VISITOR', 2, 1, 'plain'], ['NO PARKING|FIRE LANE', 2, 2, 'red'], ['CAUTION|TRUCKS BACKING', 3, 2, 'yellow'], ['FDC', 1, 1, 'red'], ['HIGH VOLTAGE', 2, 1, 'yellow'], ['AUTHORIZED|VEHICLES ONLY', 2, 2, 'white'], ['SHIPPING', 3, 1, 'blue'], ['12\'-6"', 1, 1, 'yellow'],
   ['NORTHLINE', 4, 1, 'truck'], ['OCOTILLO FOODS', 4, 1, 'truck2'], ['PALISADE', 4, 1, 'truck3'], ['FOR LEASE', 3, 2, 'lease'], ['HOME|GUEST', 5, 2, 'board'],
   ['RANCHO BERNARDO', 6, 1, 'bronze'], ['BERNARDO HEIGHTS', 6, 1, 'bronze'], ['CARMEL MOUNTAIN', 6, 1, 'bronze'], ['SABRE SPRINGS', 6, 1, 'bronze'], ['SCRIPPS RANCH', 6, 1, 'gold'], ['4S RANCH', 4, 1, 'gold'], ['PEÑASQUITOS', 5, 1, 'bronze'], ['CARMEL VALLEY', 6, 1, 'gold'], ['TIERRASANTA', 5, 1, 'gold'], ['SPORTSPARK', 5, 1, 'bronze'], ['BUSINESS PARK', 6, 1, 'bronze'], ['THE COMMONS', 5, 1, 'bronze'], ['MERCADO', 4, 1, 'bronze'], ['THE INN', 4, 1, 'bronze'], ['MESA COLLEGE', 5, 1, 'bronze'],
+  ...['NINE HERONS PHO', 'MOON JAR BBQ', 'PAPER LANTERN', 'TIN CUP RAMEN', 'MESA DONUT', 'LACQUER NAILS', 'LITTLE OX GRILL', 'PLUM & BARLEY', 'TEA PAVILION', 'SUDS LAUNDRY', 'VACUUM & SEW', 'MERIDIAN MOTORS'].map((t, i) => [t, 4, 1, ['shop', 'shop2', 'shop3'][i % 3]]),
   ['MARKET', 4, 2, 'shop'], ['PHARMACY', 4, 2, 'shop2'], ['CINEMA', 4, 2, 'shop3'], ['HARDWARE', 4, 2, 'shop'], ['BOOKS', 3, 2, 'shop2'], ['BAKERY', 3, 2, 'shop3'], ['NOODLES', 3, 2, 'shop'], ['CYCLES', 3, 2, 'shop2'], ['PETS', 3, 2, 'shop3'], ['MOTORS', 4, 2, 'shop'],
 ];
 const Y0 = Math.ceil(FIRMS.length / 4) * CH; // the names in white, four across (their colour comes with the face: INK.tint); the small ones under them
 const PLACE = new Map(); { let x = 0, y = Y0; for (const h of [1, 2]) { for (const [t, w, q, k] of NOTES) { if (q !== h) continue; if (x + w * 128 > W) { x = 0; y += h * 64; } PLACE.set(t, { x, y, w: w * 128, h: h * 64, k }); x += w * 128; } x = 0; y += h * 64; } if (y > H) throw new Error('ring ink: the sheet is full'); }
+export const SHOPS = NOTES.filter(n => n[3].startsWith('shop')).map(n => n[0]);
 export const INK = { cell(k) { let q = PLACE.get(k); if (!q) { const i = +k.slice(1) % FIRMS.length; q = { x: (i % 4) * CW, y: (i / 4 | 0) * CH, w: CW, h: CH }; } return { u0: (q.x + 1) / W, u1: (q.x + q.w - 1) / W, v0: 1 - (q.y + q.h - 1) / H, v1: 1 - (q.y + 1) / H, w: q.w, h: q.h }; },
   tint: k => PLACE.has(k) ? '#ffffff' : FIRMS[+k.slice(1) % FIRMS.length][k[0] === 'd' ? 5 : 4] };
 

@@ -8,7 +8,7 @@
 // The glass is one opaque surface that works the room out for itself (interior mapping: J. van Dongen, 2008): where the line of sight meets the
 // floor, the ceiling and its light panels, the walls, a desk; blinds let down by the pane; the sky's reflection over it, each pane tilted a hair
 // from the next, as they are when they are glazed in. Its `color` holds three numbers instead: kind + seed, room width / 20, storey / 10.
-import { drawInk, INK } from './ink.js';
+import { drawInk, INK, W as IW, H as IH } from './ink.js';
 export const N = { panel: 'cast', slab: 'concrete', glass: 'dark', decal: 'felt', ink: 'gloss', wash: 'leather' }; // (setkit materials this file swaps for its own when the meshes are made)
 export const GLASS = { shop: 0, grey: 1, bronze: 2, green: 3, silver: 4, blue: 5 };
 export const lin = h => { const f = v => (v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; return [f(h >> 16 & 255), f(h >> 8 & 255), f(h & 255)]; };
@@ -71,7 +71,7 @@ function surfaces(C) {
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n{ float gk = floor(vD.x); vec3 rd = normalize(vWp - cameraPosition); float cf = pow(1.0 - clamp(-dot(rd, normalize(vWn)), 0.0, 1.0), 5.0), f = gF0(gk) + (1.0 - gF0(gk)) * cf; totalEmissiveRadiance += gRoom(vG, rd, normalize(vWn), vD.yz * vec2(20.0, 10.0), fract(vD.x), gk) * gTint(gk) * (1.0 - f); diffuseColor.rgb += 0.02 * gDust; }'); };
   g.customProgramCacheKey = () => 'ring-glass';
   const tex = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; return t; };
-  const ink = tex(2048, 2048, drawInk), m = S.gloss = new THREE.MeshStandardMaterial({ map: ink, vertexColors: true, roughness: 0.42, alphaTest: 0.5, emissive: 0xffffff, emissiveMap: ink }); m.name = 'ring:ink'; m.userData = { tile: 1, patina: false };
+  const ink = tex(IW, IH, drawInk), m = S.gloss = new THREE.MeshStandardMaterial({ map: ink, vertexColors: true, roughness: 0.42, alphaTest: 0.5, emissive: 0xffffff, emissiveMap: ink }); m.name = 'ring:ink'; m.userData = { tile: 1, patina: false };
   m.onBeforeCompile = sh => { sh.uniforms.uN = C.night; sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uN;').replace('#include <color_fragment>', 'float iLit = step(1.5, vColor.r); vec3 iCol = vColor.rgb - 2.0 * iLit; diffuseColor.rgb *= iCol;')
     .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= iCol * iLit * uN * 1.7;'); }; m.customProgramCacheKey = () => 'ring-ink'; // (a face lit from inside carries its colour + 2)
   S.felt = new THREE.MeshStandardMaterial({ map: tex(1024, 1024, drawDecals), vertexColors: true, roughness: 0.93, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 }); S.felt.name = 'ring:decal'; S.felt.userData = { tile: 1, patina: false };

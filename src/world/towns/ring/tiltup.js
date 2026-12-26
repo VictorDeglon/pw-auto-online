@@ -19,12 +19,15 @@ export const inPoly = (x, z, P) => { let k = false; for (let i = 0, j = P.length
 // an outline moved in by d (out if d < 0), its corners mitred
 export function inset(P, d) { const n = P.length; return P.map((b, i) => { const a = P[(i + n - 1) % n], c = P[(i + 1) % n], l1 = Math.hypot(b[0] - a[0], b[1] - a[1]), l2 = Math.hypot(c[0] - b[0], c[1] - b[1]), n1 = [-(b[1] - a[1]) / l1, (b[0] - a[0]) / l1], n2 = [-(c[1] - b[1]) / l2, (c[0] - b[0]) / l2], k = 1 + n1[0] * n2[0] + n1[1] * n2[1], m = d / Math.max(0.35, k); return [b[0] + (n1[0] + n2[0]) * m, b[1] + (n1[1] + n2[1]) * m]; }); }
 
+// a footprint's length and width along its longest wall, and how much of that rectangle it fills
+const size = new Map(); export function dims(H) { let q = size.get(H.id); if (q) return q; const e = H.E.reduce((a, b) => b.L > a.L ? b : a); let a = 1e9, b = -1e9, c = 1e9, d = -1e9; for (const p of H.P) { const u = p[0] * e.tx + p[1] * e.tz, v = p[0] * -e.tz + p[1] * e.tx; a = Math.min(a, u); b = Math.max(b, u); c = Math.min(c, v); d = Math.max(d, v); } q = { L: Math.max(b - a, d - c), W: Math.min(b - a, d - c), fill: H.A / ((b - a) * (d - c)) }; size.set(H.id, q); return q; }
+
 export function hallOf(s, G) {
   const f = s[6], P = []; for (let i = 0; i < f.length; i += 2) P.push([f[i], f[i + 1]]); const n = P.length, r = rng(s[0] * 7919 + 13), E = P.map((a, i) => { const b = P[(i + 1) % n], L = Math.hypot(b[0] - a[0], b[1] - a[1]), tx = -(b[0] - a[0]) / L, tz = -(b[1] - a[1]) / L; return { i, x: b[0], z: b[1], tx, tz, L, at: (u, o = 0) => [b[0] + tx * u - tz * o, b[1] + tz * u + tx * o] }; });
   E.forEach((e, i) => { const q = E[(i + 1) % n]; e.next = q; q.prev = e; const c = -(q.tx * -e.tz + q.tz * e.tx); e.v0 = c < -0.2 ? 1 : c > 0.2 ? -1 : 0; q.v1 = e.v0; }); // v0, v1: the corner at x = 0 and at x = L: 1 sticks out, -1 goes in
   const gs = []; for (const e of E) for (let u = 0; u <= e.L; u += Math.max(4, e.L / 6)) gs.push(G(...e.at(u, 0.4))); gs.sort((a, b) => a - b); const fr = E[s[4]] || E[0], FL = Math.max(gs[gs.length >> 1], G(...fr.at(fr.L / 2, 1))) + 0.12, A = Math.abs(area2(P)), docks = new Set(s[5].map(d => d[0])), H = Math.max(5.4, Math.min(14.5, s[1] + 0.3));
   const look = LOOKS[(r() * LOOKS.length) | 0], long = fr.L > 52 && H < 8.8, kind = docks.size && H > 7 ? 'works' : A > 2600 && H > 8.4 && r() < 0.5 ? 'head' : long ? 'flex' : A < 900 ? 'small' : 'works';
-  return { id: s[0], P, E, A, FL, depth: new Map(s[5]), H, top: FL + H, front: fr, docks, look, kind, r, name: (r() * FIRMS.length) | 0, pattern: (r() * 4) | 0, tex: 0.94 + r() * 0.1, flat: f, cx: P.reduce((q, p) => q + p[0], 0) / n, cz: P.reduce((q, p) => q + p[1], 0) / n };
+  return { id: s[0], tall: s[1], P, E, A, FL, depth: new Map(s[5]), H, top: FL + H, front: fr, docks, look, kind, r, name: (r() * FIRMS.length) | 0, pattern: (r() * 4) | 0, tex: 0.94 + r() * 0.1, flat: f, cx: P.reduce((q, p) => q + p[0], 0) / n, cz: P.reduce((q, p) => q + p[1], 0) / n };
 }
 
 // ---------------------------------------------------------------- what goes in walls. x along, y over the floor, all in the wall's own metres

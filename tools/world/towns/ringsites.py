@@ -38,6 +38,31 @@ def ground(x, z):
     la, lo = LAT0 - z / KZ, LON0 + x / KX; mx, my = math.radians(lo) * R, math.log(math.tan(math.pi / 4 + math.radians(la) / 2)) * R
     return float(bil(G, np.float64((mx - A['X0']) / A['PX'] / CELL), np.float64((A['Y1'] - my) / A['PX'] / CELL)))
 
+# ---- beyond the core: the county's 2 km tiles (assets/world/t), read as src/world/outer.js reads them, in place of poway-data.js
+SETF = args[args.index('--sets') + 1] if '--sets' in args else 'ringsites.json'; TO = args[args.index('--to') + 1] if '--to' in args else 'sites.js'
+SETS = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), SETF)))
+if '--outer' in args:
+    import gzip
+    TT, tiles, core = 2000, {}, ground
+    def tile(i, j):
+        if (i, j) not in tiles:
+            f = os.path.join(ROOT, f'assets/world/t/{i}_{j}.json.gz'); t = json.loads(gzip.open(f).read()) if os.path.exists(f) else None
+            if t: t['h'] = np.asarray(t['h'], np.float64).reshape(65, 65).cumsum(1) * 0.1 * 1.12
+            tiles[(i, j)] = t
+        return tiles[(i, j)]
+    def ground(x, z):
+        i, j = int(x // TT), int(z // TT); t = tile(i, j)
+        return float(bil(t['h'], np.float64((x - i * TT) / 31.25), np.float64((z - j * TT) / 31.25))) if t else 0.0
+    def absolute(i, j, a): c = np.asarray(a, np.float64).reshape(-1, 2).cumsum(0) * 0.1 + [i * TT, j * TT]; return [round(float(v), 1) for v in c.ravel()]
+    need = {(i, j) for q in SETS.values() for i in range(int((q['box'][0] - 200) // TT), int((q['box'][2] + 200) // TT) + 1) for j in range(int((q['box'][1] - 200) // TT), int((q['box'][3] + 200) // TT) + 1)}
+    D['buildings'], D['roads'] = [], []
+    for i, j in sorted(need):
+        t = tile(i, j)
+        if not t: continue
+        base = ((i + 40) * 100 + j + 40) * 1000  # a number of its own for every footprint: tile, then place in it
+        for n, b in enumerate(t.get('b', [])): D['buildings'].append([b[0], b[1], absolute(i, j, b[2]), 0, base + n])
+        for e in t.get('e', []): D['roads'].append([-1, e[2], e[3], absolute(i, j, e[6])])
+
 # ---- streets: every segment a car drives, in 64 m squares
 ROADS = {}
 for r in D['roads']:
@@ -84,7 +109,7 @@ def tidy(f):
         p = o if len(o) >= 4 else p
     return [round(v, 1) for q in p for v in q]
 
-B = [(i, b[0], b[1], b[2], abs(area(b[2]))) for i, b in enumerate(D['buildings'])]; NEAR = {}
+B = [(b[4] if len(b) == 5 and '--outer' in args else i, b[0], b[1], b[2], abs(area(b[2]))) for i, b in enumerate(D['buildings'])]; NEAR = {}
 for b in B: NEAR.setdefault((int(b[3][0] // 128), int(b[3][1] // 128)), []).append(b)
 def others(x, z, me):
     for i in (-1, 0, 1):
@@ -127,13 +152,12 @@ def drains(box, step=5.0):
         got.append([v for q in line for v in q])
     return got
 
-SETS = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'ringsites.json')))
 out = {}; CUTS = {}; docks = 0
 for name, q in SETS.items():
     x0, z0, x1, z1 = q['box']; L = []
     for i, h, kind, f, a in B:
         cx, cz = sum(f[0::2]) / (len(f) // 2), sum(f[1::2]) / (len(f) // 2)
-        if not (x0 <= cx < x1 and z0 <= cz < z1) or a < q.get('min', 300) or i in q.get('not', ()) or (kind == 0 and a < q.get('home', 520)): continue
+        if not (x0 <= cx < x1 and z0 <= cz < z1) or a < q.get('min', 300) or h < q.get('tall', 0) or i in q.get('not', ()) or (kind == 0 and a < q.get('home', 520)): continue
         g = tidy(f)
         if area(g) < 0: g = [v for k in range(len(g) - 2, -1, -2) for v in g[k:k + 2]]     # one way round for all: outward is (-tz, tx) turned below
         m = len(g) // 2; E = []
@@ -147,7 +171,7 @@ for name, q in SETS.items():
                 clear = c
             lum = [v for c in (6, 10, 14, 18) for u in (-.35, -.2, -.05, .1, .25, .4) if (v := pale(mx + tx_ * u * l + ox * c, mz + tz_ * u * l + oz * c)) is not None]
             E.append(dict(l=l, d=d, face=face, clear=clear, lum=sum(lum) / len(lum) if len(lum) > 12 else None))
-        fr = max(range(m), key=lambda k: (E[k]['face'] > .45) * 100 + min(E[k]['l'], 60) - E[k]['d'] * .7)
+        fr = max(range(m), key=lambda k: (E[k]['face'] > .45) * 100 + min(E[k]['l'], 60) * 1.5 - E[k]['d'] * .6)
         dk = []
         for k, e in enumerate(E):
             if k == fr or e['l'] < 16 or e['clear'] < 21: continue
@@ -159,7 +183,7 @@ for name, q in SETS.items():
         L.append([i, h, round(min(gs), 1), round(max(gs), 1), fr, dk, g])
     if q.get('drains'): CUTS[name] = drains(q['box']); print(name, len(CUTS[name]), 'drains,', sum(len(c) // 2 * 5 for c in CUTS[name]), 'm')
     out[name] = L; print(f'{name}: {len(L)} buildings, {sum(1 for l in L if l[5])} with a loading side, ground under one differs by {np.median([l[3] - l[2] for l in L]) if L else 0:.1f} m (middle), {max([l[3] - l[2] for l in L] or [0]):.1f} m at most')
-w = os.path.join(ROOT, 'src/world/towns/ring/sites.js')
+w = os.path.join(ROOT, 'src/world/towns/ring', TO)
 with open(w, 'w', encoding='utf8', newline='\n') as o:
     o.write('// Written by tools/world/towns/ringsites.py: the footprints the ring builds on. (c) OpenStreetMap contributors and Microsoft, ODbL.\n// [index in poway-data.js, height, lowest and highest ground under it, the edge on the street, the edges with a loading yard as [edge, how far out its slab runs], outline (x, z ...; outward is right of the way round)]\nexport const SITES = {\n')
     for k, L in out.items(): o.write(f"  '{k}': [\n" + ''.join('    ' + json.dumps(l, separators=(',', ':')) + ',\n' for l in L) + '  ],\n')
