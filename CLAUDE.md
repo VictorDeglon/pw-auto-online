@@ -11,6 +11,8 @@ README.md covers running, the emulators and the Firebase setup.
 - `poway-data.js` is generated data; don't regenerate it by hand.
 - World check: `node tools/worldcheck/run.mjs` loads the game headless and reports overlapping layers, road ledges and
   kinks, ground vs collision, spikes, buildings, misplaced plants and blur (usage in its header; `--repl` to probe).
+- Road check: `node tools/world/roadcheck.mjs` checks every road's lanes, paint, medians and signs in Node in about ten seconds,
+  and draws plans from above (usage in its header). Road data: `data/roads.json`, made by `tools/world/roadlanes.py`.
 - Online state: `src/online/net.js` (database), `src/online/remote.js` (other players as Peds), `database.rules.json`
   (who may write what). Change the rules and the client together, and test with two emulator clients.
 - `.gitattributes` enforces LF.

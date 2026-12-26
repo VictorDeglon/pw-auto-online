@@ -142,7 +142,11 @@ export function applyLanes(D, R, { clear, density }) {
   D.names.push(...A.names); D.nodes.push(...A.nodes);
   for (const r of A.roads) D.roads.push(r); for (const e of A.edges) D.edges.push(e);
   const er = [...R.edges, ...A.er], rr = [...R.roads, ...A.rr];
-  // a new street that meets an old one in its middle: the old edge is cut there
+  // a new street that meets an old one in its middle: the old road gets a point there (junctions are found by the points they share)
+  for (const r of A.roads) { if (r[1] > 5) continue; const p = r[3]; for (const e of [0, p.length - 2]) { const x = p[e], z = p[e + 1]; for (let j = 0; j < nR; j++) { const q = D.roads[j], o = q[3]; if (q[1] > 5) continue; let hit = -1;
+    for (let k = 0; k + 3 < o.length; k += 2) { const ax = o[k], az = o[k + 1], dx = o[k + 2] - ax, dz = o[k + 3] - az; if (Math.hypot(ax - x, az - z) < 0.6 || Math.hypot(ax + dx - x, az + dz - z) < 0.6) { hit = -1; break; } const u = ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1); if (u > 0 && u < 1 && Math.hypot(ax + dx * u - x, az + dz * u - z) < 0.5) hit = k + 2; }
+    if (hit > 0) o.splice(hit, 0, x, z); } } }
+  // and the old edge is cut there
   const cut = new Map(); for (const [e, k, n] of A.split) { let l = cut.get(e); if (!l) cut.set(e, l = []); l.push([k, n]); }
   const moved = new Map(); // (edge, its far node) -> the new piece, for the turn bans
   for (const [ei, l] of cut) { const E = D.edges[ei], p = E[6], end = E[1]; l.sort((a, b) => a[0] - b[0]); let from = ei, k0 = l[0][0]; const pieces = []; E[6] = p.slice(0, k0 + 2); E[1] = l[0][1];
