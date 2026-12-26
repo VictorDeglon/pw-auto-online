@@ -1583,6 +1583,12 @@ function chunkAt(x, z) {
   if (!c) { c = newChunk((Math.floor(x / CHUNK) + 0.5) * CHUNK, (Math.floor(z / CHUNK) + 0.5) * CHUNK); chunks.set(k, c); }
   return c;
 }
+// a road longer than this gets a piece of its own, near you when any part of it is (reach: points along it, 120 m apart at most). In
+// the chunk its middle lies in, it went by that chunk's distance: Route 67 lost its paint 600 m from there, and further on its asphalt
+const LONG_ROAD = 500;
+function reachOf(p) { const o = [p[0], p[1]]; for (let i = 2; i < p.length; i += 2) { const dx = p[i] - p[i - 2], dz = p[i + 1] - p[i - 1], n = Math.ceil(hyp(dx, dz) / 120); for (let k = 1; k <= n; k++) { const x = p[i - 2] + dx * k / n, z = p[i - 1] + dz * k / n, m = o.length; if (k < n || i === p.length - 2 || hyp(x - o[m - 2], z - o[m - 1]) > 60) o.push(x, z); } } return o; }
+function chunkOff(ch, x, z, r = CHUNK * 0.7) { const q = ch.reach; if (!q) return Math.max(0, hyp(ch.cx - x, ch.cz - z) - r); let b = Infinity; for (let i = 0; i < q.length; i += 2) b = Math.min(b, (q[i] - x) ** 2 + (q[i + 1] - z) ** 2); return Math.max(0, Math.sqrt(b) - 60); }
+function longChunk(k, x, z, p) { const c = newChunk(x, z); c.reach = reachOf(p); chunks.set(k, c); return c; }
 
 // ============================================================ collision world
 const CELL = 32;
@@ -1922,7 +1928,7 @@ const stopKeys = new Set(), stopD = new Map(), stopLoose = []; // key = edge * 2
       }
     }
     if (best >= 0) { stopKeys.add(best); stopD.set(best, bd); }
-    else if (atNode >= 0) { const es = nodeEdges[atNode].map(i => edges[i]), mt = Math.min(...es.map(e => e.t)); for (const e of es) if (canArrive(e, atNode) && (e.t > mt || es.every(f => f.t === mt))) { if (LANES) { const [ax, az] = arrivalDir(e, atNode); if (ax * hx + az * hz < 0.6) continue; } stopKeys.add(e.i * 2 + (e.b === atNode ? 1 : 0)); } }
+    else if (atNode >= 0) { const es = nodeEdges[atNode].map(i => edges[i]), mt = Math.min(...es.map(e => e.t)); for (const e of es) if (canArrive(e, atNode) && (LANES || e.t > mt || es.every(f => f.t === mt))) { if (LANES) { const [ax, az] = arrivalDir(e, atNode); if (ax * hx + az * hz < 0.6) continue; } stopKeys.add(e.i * 2 + (e.b === atNode ? 1 : 0)); } }
     else stopLoose.push([x, z, h]); // at no junction the game knows: a gate, a crossing
   }
 }
@@ -2075,7 +2081,7 @@ function findPath(s, g) {
     const [, u] = pop(); if (u === g) break; if (closed.has(u)) continue; closed.add(u);
     for (const ei of nodeEdges[u]) {
       const e = edges[ei]; const v = e.a === u ? e.b : e.a;
-      const ng = gs.get(u) + e.len * (e.t <= 2 ? 0.8 : 1);
+      const ng = gs.get(u) + e.len * (e.t <= 2 ? 0.8 : 1) * (e.ow && e.b === u && e.a !== u ? 5 : 1); // (up a one-way street the wrong way: only when there's hardly another)
       if (ng < (gs.get(v) ?? Infinity)) { gs.set(v, ng); came.set(v, { u, ei }); const [vx, vz] = nodeXZ(v); push(ng + Math.hypot(vx - gx, vz - gz) * 0.8, v); }
     }
   }
@@ -3721,18 +3727,19 @@ function legAt(e, n, d, o) { if (e.a === n) edgePos(e, d, o); else { edgePos(e, 
 // leg, in line with the crossing street's sidewalks (yellow near a school, as in California); on each leg that has to
 // stop (junctionRules) a stop line just short of the crosswalk, and a STOP sign on its right unless a mapped one stands
 // there (mapped(x, z)). The signs to put up go to stops as [x, z, facing x, facing z].
+const STOP_SPOTS = [[2, 1.1], [4, 1.1], [0, 2.4], [3, 2.4], [7, 1.1], [7, 2.4], [0, 4], [11, 1.1]]; // [metres further back, metres off the road's edge]
 function junctionKit(n, stops, mapped, crossed = () => false) {
   const legs = nodeEdges[n].map(i => edges[i]).filter(e => e.a !== e.b && e.t >= 1 && e.t <= 5); if (legs.length < 3) return;
   const cx = NX[n * 2], cz = NX[n * 2 + 1]; if (nearSignal(cx, cz, 32)) return;
   const col = inSchoolZone(cx, cz) ? [0.96, 0.78, 0.08] : [0.93, 0.93, 0.9], WHT = [0.93, 0.93, 0.9], o = { x: 0, z: 0, tx: 0, tz: 0 };
   for (const e of legs) {
-    if (e.w < 5.5) continue;
-    const hw = Math.max(...legs.filter(f => f !== e).map(f => f.w / 2)), d0 = hw + 1.2, CW = 3.0; if (e.len < d0 + CW + 3) continue;
+    const hw = Math.max(...legs.filter(f => f !== e).map(f => f.w / 2)), d0 = hw + 1.2, CW = 3.0, tight = e.w < 5.5 || e.len < d0 + CW + 3; if (tight && !(LANES && stopKeys.has(e.i * 2 + (e.b === n ? 1 : 0)))) continue; // (a narrow or a very short street: no crosswalk, and a stop only where the map has one)
     legAt(e, n, d0 + CW / 2, o); const nx = -o.tz, nz = o.tx, town = curbAt(o.x + nx * (e.w / 2 + 1), o.z + nz * (e.w / 2 + 1)) || curbAt(o.x - nx * (e.w / 2 + 1), o.z - nz * (e.w / 2 + 1));
-    const zebra = LANES && !e.outer ? crossed(o.x, o.z) : town; if (zebra && !(LANES && !e.outer) && !crossed(o.x, o.z)) { const gb = chunkAt(o.x, o.z).line; for (let s = -e.w / 2 + 0.5; s <= e.w / 2 - 0.45; s += 1.2) bar(gb, o.x + nx * s, o.z + nz * s, o.tx, o.tz, CW, 0.6, 0.065, col); } // (unless a mapped crossing is painted here)
+    const zebra = !tight && (LANES && !e.outer ? crossed(o.x, o.z) : town); if (zebra && !(LANES && !e.outer) && !crossed(o.x, o.z)) { const gb = chunkAt(o.x, o.z).line; for (let s = -e.w / 2 + 0.5; s <= e.w / 2 - 0.45; s += 1.2) bar(gb, o.x + nx * s, o.z + nz * s, o.tx, o.tz, CW, 0.6, 0.065, col); } // (unless a mapped crossing is painted here)
     const c = ctlAt.get(e.i * 2 + (e.b === n ? 1 : 0)); if (!c || c.k !== 'stop' || !canArrive(e, n)) continue;
-    { const at = d0 + (zebra ? CW + 0.9 : 1.5); legAt(e, n, LANES && !e.outer && c.sd ? clamp(c.sd, d0 + 0.6, Math.min(at + 5, e.len - 1)) : at, o); } const rx = o.tz, rz = -o.tx; // right of the traffic coming in (it runs against t)
-    const sx = o.x + rx * (e.w / 2 + 1.1), sz = o.z + rz * (e.w / 2 + 1.1); if (mapped(sx, sz)) continue; // its own sign and line are up
+    const at = tight ? Math.min(d0 + 0.5, e.len * 0.6) : LANES && !e.outer && c.sd ? clamp(c.sd, d0 + 0.6, Math.min(d0 + (zebra ? CW + 0.9 : 1.5) + 5, e.len - 1)) : d0 + (zebra ? CW + 0.9 : 1.5); legAt(e, n, at, o); const rx = o.tz, rz = -o.tx; // right of the traffic coming in (it runs against t)
+    let sx = o.x + rx * (e.w / 2 + 1.1), sz = o.z + rz * (e.w / 2 + 1.1); if (mapped(sx, sz)) continue; // its own sign and line are up
+    if (!signOk(sx, sz)) for (const [b, s] of STOP_SPOTS) { const q = legAt(e, n, Math.min(at + b, e.len * 0.9), { x: 0, z: 0, tx: 0, tz: 0 }), x = q.x + q.tz * (e.w / 2 + s), z = q.z - q.tx * (e.w / 2 + s); if (signOk(x, z)) { sx = x; sz = z; break; } } // (that spot's on the other street's asphalt, where they meet at a slant)
     const gb = chunkAt(o.x, o.z).line; if (e.x) stopLine(e, o, e.b === n ? 1 : -1, e.t <= 4 ? 1 : 0); else if (e.ow) bar(gb, o.x, o.z, rx, rz, e.w - 0.6, 0.45, 0.066, WHT); else bar(gb, o.x + rx * e.w / 4, o.z + rz * e.w / 4, rx, rz, e.w / 2 - 0.5, 0.45, 0.066, WHT);
     if (signOk(sx, sz)) stops.push([sx, sz, o.tx, o.tz, c.all]);
   }
@@ -4645,7 +4652,7 @@ async function buildWorld() {
   for (const f of ROADS.fills || []) { const s = f[f.length >> 1]; lazyOf(chunkAt((s[0] + s[2]) / 2, (s[1] + s[3]) / 2)).fills.push(f); }
   D.roads.forEach((r, ri) => {
     const [ni, t, w, p0] = r; const p = densify(p0, 3), n = p.length / 2; // 3 m: short chords follow the crowned surface (src/world/roadsurface.js)
-    lazyOf(chunkAt(p[(n >> 1) * 2], p[(n >> 1) * 2 + 1])).roads.push([t, w, p0, r]); // paved when its chunk is near
+    const mx = p[(n >> 1) * 2], mz = p[(n >> 1) * 2 + 1]; lazyOf(polyLen(p0) > LONG_ROAD ? longChunk('road' + ri, mx, mz, p0) : chunkAt(mx, mz)).roads.push([t, w, p0, r]); // paved when its chunk is near
     const bb = bbox(p0); mapRoads.push({ t, w, p: p0, name: NAMES[ni] || '' }); binAdd(bb[0], bb[1], bb[2], bb[3], 'r', ri);
     for (let k = 0; k < p0.length / 2 - 1; k++) {
       const mx = Math.min(p0[k * 2], p0[k * 2 + 2]), Mx = Math.max(p0[k * 2], p0[k * 2 + 2]), mz = Math.min(p0[k * 2 + 1], p0[k * 2 + 3]), Mz = Math.max(p0[k * 2 + 1], p0[k * 2 + 3]);
@@ -4850,11 +4857,11 @@ function updateLazy(budget) { // every frame: run the nearest pending chunk buil
 // instant. Their chunks queue after the ones round you, and aren't dropped for being far.
 const LAZY_PINS = []; // { x, z, r, k }
 function pinLazy(k, x, z, r = 300) { const i = LAZY_PINS.findIndex(p => p.k === k); if (i >= 0) LAZY_PINS.splice(i, 1); if (Number.isFinite(x)) LAZY_PINS.push({ k, x, z, r }); }
-function pinOut(ch) { let o = Infinity; for (const p of LAZY_PINS) o = Math.min(o, Math.max(0, hyp(ch.cx - p.x, ch.cz - p.z) - CHUNK * 0.7) - p.r); return o; } // <= 0: inside a pin
+function pinOut(ch) { let o = Infinity; for (const p of LAZY_PINS) o = Math.min(o, chunkOff(ch, p.x, p.z) - p.r); return o; } // <= 0: inside a pin
 function planLazy(fx, fz, want = GFX.view + 200) {
   const drop = GFX.view + 600, dropB = LOD_BLD + BLD_AHEAD + 320, wantB = Math.min(want, LOD_BLD + BLD_AHEAD), add = []; // (was + 1200: a long drive kept ~25 chunks out past the view, 120 MB of them never drawn)
   for (const S of [chunks.values(), LAZY_OUT]) for (const ch of S) {
-    if (!ch.lazy && !ch.lazyB) continue; const d = Math.max(0, hyp(ch.cx - fx, ch.cz - fz) - (ch.r || CHUNK * 0.7)), po = LAZY_PINS.length ? pinOut(ch) : Infinity;
+    if (!ch.lazy && !ch.lazyB) continue; const d = chunkOff(ch, fx, fz, ch.r || CHUNK * 0.7), po = LAZY_PINS.length ? pinOut(ch) : Infinity;
     for (const L of [ch.lazy, ch.lazyB]) { if (!L) continue;
       if (L.built && d > (L.bld ? dropB : drop) && po > 0) { if (lazyJob && lazyJob.L === L) lazyJob = null; dropLazy(L); }
       if ((!L.built || L.dirty) && !(lazyJob && lazyJob.L === L)) { if (d < (L.bld ? wantB : want)) add.push([d + (L.bld ? 60 : 0), L]); else if (po <= 0) add.push([want + 1 + po + 300, L]); } } // a dirty one is rebuilt in place: its old meshes stay until the new ones are in
@@ -4863,7 +4870,7 @@ function planLazy(fx, fz, want = GFX.view + 200) {
 }
 // at load: the streets and buildings round you, a slice at a time with the bar moving; the rest of the view streams in
 // as you play (all of it at once held the page for twenty seconds on a fast PC)
-function areaBuilt(x, z, r) { for (const S of [chunks.values(), LAZY_OUT]) for (const ch of S) { const L = ch.lazy, Q = ch.lazyB; if (!((L && !L.built) || (Q && !Q.built))) continue; const d = Math.max(0, hyp(ch.cx - x, ch.cz - z) - (ch.r || CHUNK * 0.7)); if ((L && !L.built && d < r) || (Q && !Q.built && d < Math.min(r, LOD_BLD))) return false; } return true; }
+function areaBuilt(x, z, r) { for (const S of [chunks.values(), LAZY_OUT]) for (const ch of S) { const L = ch.lazy, Q = ch.lazyB; if (!((L && !L.built) || (Q && !Q.built))) continue; const d = chunkOff(ch, x, z, ch.r || CHUNK * 0.7); if ((L && !L.built && d < r) || (Q && !Q.built && d < Math.min(r, LOD_BLD))) return false; } return true; }
 async function buildLazyNear(x, z, r = Math.min(GFX.view + 200, 380)) { // (at load: the streets you can see from the spawn; the rest streams in while you play)
   planLazy(x, z, r); let t = performance.now();
   while (lazyQueue.length || lazyJob) { updateLazy(40); if (performance.now() - t > 120) { showProgress(); await new Promise(res => setTimeout(res, 0)); t = performance.now(); } }
@@ -5025,7 +5032,7 @@ function outerRoads(core) {
 }
 const OUTER = createOuter({ budget: bgBudget,
   THREE, scene, M, ROAD_SCALE, roadWidth, lanesOf: LANES ? (t, w, ow, mph) => t > 5 ? null : section(recordFromWidth(t, w, ow), t, { town: t >= 2, fast: (mph || 0) >= 50 }) : null, exag, HBASE: () => HBASE, focus: () => focusPos(),
-  view: () => GFX.view, lodNear: () => LOD_NEAR, lodFine: () => LOD_FINE, lodBld: () => LOD_BLD, lodVis: (m, near, fine, bld) => lodVis(m, near, fine, bld), shadowNear: () => SHADOW_NEAR, hurry: () => !!worldHold, idle: () => !running,
+  view: () => GFX.view, longRoad: p => polyLen(p) > LONG_ROAD, reachOf: p => reachOf(p), chunkOff: (c, x, z, r) => chunkOff(c, x, z, r), lodNear: () => LOD_NEAR, lodFine: () => LOD_FINE, lodBld: () => LOD_BLD, lodVis: (m, near, fine, bld) => lodVis(m, near, fine, bld), shadowNear: () => SHADOW_NEAR, hurry: () => !!worldHold, idle: () => !running,
   inCorePhoto, coreTerrainAt, coreMeshAt, newChunk, meshChunk, meshChunkSteps, setSink: ch => { CHUNK_SINK = ch; },
   holdPolys: list => { POLY_HOLD = list; }, releasePolys,
   paveRoad: (t, w, p, rd) => paveRoad(t, w, p, rd), paveRoadSteps: (t, w, p, rd) => paveRoadSteps(t, w, p, rd), paveCorner: c => paveCorner(c), paveMedian: m => paveMedian(m), paveFill: f => paveFill(f), // rd: { rs, ri } the tile's road surface
@@ -5235,7 +5242,7 @@ const lodVis = (m, near, fine, bld) => { const L = m.userData.lod; m.visible = L
 function updateChunkVisibility(fx, fz) {
   let shown = 0, detail = 0; planLazy(fx, fz, running ? undefined : -1); // on the menu: only the places you'll start (LAZY_PINS)
   for (const ch of chunks.values()) {
-    const d = Math.max(0, hyp(ch.cx - fx, ch.cz - fz) - CHUNK * 0.7), vis = d < GFX.view + 120;
+    const d = chunkOff(ch, fx, fz), vis = d < GFX.view + 120;
     if (ch.group.visible !== vis || ch.group.matrixWorldAutoUpdate !== vis) { ch.group.visible = ch.group.matrixWorldAutoUpdate = vis; if (!vis) ch.group.updateMatrixWorld(true); } // hidden: out of the per-frame matrix pass too
     if (!vis) { if (ch.gpu && d > GFX.view + 1500) { ch.gpu = false; ch.group.traverse(o => { if (o.geometry && !gpuOnly(o.geometry)) o.geometry.dispose(); }); } continue; } // far: off the GPU
     ch.gpu = true; shown++;
@@ -10902,7 +10909,7 @@ requestAnimationFrame(frame);
 window.__gtpAudit = { M, SURF: () => SURF, TERR, get PADS() { return PADS; }, inParkingLot, collideCircle, meshAt, pedArea, feetAt, edges, walkable, pip, polys, cgrid, ckey, CELL, D, CHUNK, updateChunkVisibility, onSand,
   chimneys: () => ({ cells: CHIMNEYS.size, n: [...CHIMNEYS.values()].reduce((t, v) => t + v.length / 4, 0), share: fireShare(), month: clock.month, live: chimSmoke.life.filter(l => l > 0).length }),
   GFX: () => GFX, PLANT_CLEAR, GARDEN, mapAreas, standAt, builtAt, natAt, inBuilding: (x, z) => ROAD_FIT.inside(x, z) }; // (and for tools/worldcheck/check.js: the preset, the places kept clear of plants, the map's areas, the ground functions)
-window.__gtp = { PRESS, get lazyLeft() { return lazyQueue.length + (lazyJob ? 1 : 0); }, gun: { GUN, reload: () => reloadGun(), press: (fire, aim) => { mouseDown = !!fire; rightDown = !!aim; }, get shots() { return player.shots | 0; } }, GAMES, curb: { cars: curbCars, update: dt => updateCurbParking(dt) }, MYCAR, startSpot, placeAt, prof: PROF, get POWER() { return POWER; }, loadPower, get HARBOR() { return HARBOR; }, get CREEKS() { return CREEKS; }, get BRIDGES() { return BRIDGES; }, get WATER() { return WATER; }, EDGE_SPOTS, Vehicle, CAR, settleCar, get ROAD_ENDS() { return ROAD_ENDS; }, OUTER, teleport, openGarage, closeGarage, SHOW, get SALES() { return SALES; }, get GSHOPS() { return GSHOPS; }, SHOP, garageSite, lakeShore, ll, BLD, buildingsNear, SURF: () => SURF, AIRPORT_PLANES, get garageOpen() { return garageOpen; }, get BUILDER() { return BUILDER; }, edgesN: () => edges.length, polysN: () => polys.length, polysAt: i => polys[i], get PARK() { return PARK; }, get INTERIORS() { return INTERIORS; }, get SIGNALS() { return SIGNALS; }, skyU, dentCar, PROPS, fellProp, fallers, get PILOT() { return PILOT; }, FLY, spawnJet, cheat: { handle: t => CHEAT.handle(t), CHEAT, CH, JET, WW, RW, closeMenus, SCORE, nukeAt, nukeBlast, NUKE_FX, BLD_REPAIR: () => rebuilding.length }, busyAt, HOME, NET, WORLD, PROPS, fellProp, toggleMap: () => toggleMap(), toggleTravel: () => toggleTravel(), CHUNK_STATS, POST, get PLAZA() { return PLAZA; }, crowd: { groups, startPullOver, startToCar, campusWant, get campusC() { return campusC; } }, renderer, explosionAt, BLD, FX, collapseBuilding, ACH, openShop: D => openShop(D || DEALERS[0]), closeShop, DEALERS, pctl: { get emote() { return emote; } }, nature: NATURE, player, vehicles, peds, police, keys, cam, toggleCar, crime, setWeather, setWanted, save, persist, heightAt, groundAt, terrainAt, offLimits, boats, LAKES, get ROADS() { return ROADS; }, get DEALER() { return DEALER; }, scene, camera, THREE, chunks, aerPx, ctx, bus, clock, story: storyDebug, setPaused, HGdata: () => ({ HG, HGW, HGH, HBASE }), step: (n, dt) => { for (let i = 0; i < n; i++) tick(dt); }, buildNear: (x, z, r) => buildLazyNear(x, z, r), roofPhoto: i => ({ dark: roofPhotoDark(BLD[i]), colour: roofPhotoColor(BLD[i]) }), stepProf: (n, dt) => { for (let i = 0; i < n; i++) { PROF.start(); tick(dt); PROF.end(); } }, traffic: { inters, signalAspect, lightState, stats: trafficStats, teleport: trafficTeleport, dump: trafficDump, sim: trafficSim, TS, ctlAt, juncs, edges, get n() { return TRAFFIC_N; }, set n(k) { TRAFFIC_N = k; } }, signalAspect, get simTime() { return simTime; }, get hour() { return hour; }, set hour(h) { hour = h; } };
+window.__gtp = { PRESS, get gps() { return { route: gpsR, line: gps }; }, get lazyLeft() { return lazyQueue.length + (lazyJob ? 1 : 0); }, gun: { GUN, reload: () => reloadGun(), press: (fire, aim) => { mouseDown = !!fire; rightDown = !!aim; }, get shots() { return player.shots | 0; } }, GAMES, curb: { cars: curbCars, update: dt => updateCurbParking(dt) }, MYCAR, startSpot, placeAt, prof: PROF, get POWER() { return POWER; }, loadPower, get HARBOR() { return HARBOR; }, get CREEKS() { return CREEKS; }, get BRIDGES() { return BRIDGES; }, get WATER() { return WATER; }, EDGE_SPOTS, Vehicle, CAR, settleCar, get ROAD_ENDS() { return ROAD_ENDS; }, OUTER, teleport, openGarage, closeGarage, SHOW, get SALES() { return SALES; }, get GSHOPS() { return GSHOPS; }, SHOP, garageSite, lakeShore, ll, BLD, buildingsNear, SURF: () => SURF, AIRPORT_PLANES, get garageOpen() { return garageOpen; }, get BUILDER() { return BUILDER; }, edgesN: () => edges.length, polysN: () => polys.length, polysAt: i => polys[i], get PARK() { return PARK; }, get INTERIORS() { return INTERIORS; }, get SIGNALS() { return SIGNALS; }, skyU, dentCar, PROPS, fellProp, fallers, get PILOT() { return PILOT; }, FLY, spawnJet, cheat: { handle: t => CHEAT.handle(t), CHEAT, CH, JET, WW, RW, closeMenus, SCORE, nukeAt, nukeBlast, NUKE_FX, BLD_REPAIR: () => rebuilding.length }, busyAt, HOME, NET, WORLD, PROPS, fellProp, toggleMap: () => toggleMap(), toggleTravel: () => toggleTravel(), CHUNK_STATS, POST, get PLAZA() { return PLAZA; }, crowd: { groups, startPullOver, startToCar, campusWant, get campusC() { return campusC; } }, renderer, explosionAt, BLD, FX, collapseBuilding, ACH, openShop: D => openShop(D || DEALERS[0]), closeShop, DEALERS, pctl: { get emote() { return emote; } }, nature: NATURE, player, vehicles, peds, police, keys, cam, toggleCar, crime, setWeather, setWanted, save, persist, heightAt, groundAt, terrainAt, offLimits, boats, LAKES, get ROADS() { return ROADS; }, get DEALER() { return DEALER; }, scene, camera, THREE, chunks, aerPx, ctx, bus, clock, story: storyDebug, setPaused, HGdata: () => ({ HG, HGW, HGH, HBASE }), step: (n, dt) => { for (let i = 0; i < n; i++) tick(dt); }, buildNear: (x, z, r) => buildLazyNear(x, z, r), roofPhoto: i => ({ dark: roofPhotoDark(BLD[i]), colour: roofPhotoColor(BLD[i]) }), stepProf: (n, dt) => { for (let i = 0; i < n; i++) { PROF.start(); tick(dt); PROF.end(); } }, traffic: { inters, signalAspect, lightState, stats: trafficStats, teleport: trafficTeleport, dump: trafficDump, sim: trafficSim, TS, ctlAt, juncs, edges, get n() { return TRAFFIC_N; }, set n(k) { TRAFFIC_N = k; } }, signalAspect, get simTime() { return simTime; }, get hour() { return hour; }, set hour(h) { hour = h; } };
 // ============================================================ menus and online play (src/ui/shell.js, src/online/*)
 let online = false, netT = 0, badgeT = 0, lastHit = null, SENS = 1;
 const INPUT_KEY = 'pw-auto-online-input';

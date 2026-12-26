@@ -123,7 +123,7 @@ export function createOuter(E) {
     if ((cullT -= dt) <= 0) {
       cullT = 0.5; const lodNear = E.lodNear(), lodFine = E.lodFine ? E.lodFine() : lodNear, lodBld = E.lodBld ? E.lodBld() : 1e9, shNear = E.shadowNear(); let shown = 0;
       for (const t of O.tiles.values()) if (t.subs) for (const sb of t.subs) {
-        const d = Math.max(0, Math.hypot(sb.cx - f.x, sb.cz - f.z) - T / SUB * 0.71), vis = d < view + 150;
+        const d = E.chunkOff(sb, f.x, f.z, T / SUB * 0.71), vis = d < view + 150;
         if (sb.group.visible !== vis || sb.group.matrixWorldAutoUpdate !== vis) { sb.group.visible = sb.group.matrixWorldAutoUpdate = vis; if (!vis) sb.group.updateMatrixWorld(true); } // hidden: out of the matrix pass
         if (!vis) continue; shown++;
         const near = d < lodNear, fine = d < lodFine, bld = d < lodBld && (!sb.L || sb.L.built), sh = d < shNear; if (sb.near === near && sb.fine === fine && sb.bld === bld && sb.sh === sh) continue; sb.near = near; sb.fine = fine; sb.bld = bld; sb.sh = sh;
@@ -206,7 +206,7 @@ export function createOuter(E) {
     if (t.rs && t.rs.hadProv) { t.rs.prof = []; t.rs.prov = []; t.rs.hadProv = false; yield* carve(t); } // some road heights were guesses (a neighbour's ground hadn't come): now it has
     const d = t.d, g = new THREE.Group(), C = T / SUB; t.group = g; t.phase = 'terrain'; g.matrixAutoUpdate = false; // static: matrices once, not every frame
     const subs = []; for (let b = 0; b < SUB; b++) for (let a = 0; a < SUB; a++) { const cx = t.x0 + (a + 0.5) * C, cz = t.z0 + (b + 0.5) * C, sg = new THREE.Group(); sg.matrixAutoUpdate = false; g.add(sg); subs.push({ cx, cz, ch: E.newChunk(cx, cz), group: sg, near: null, sh: null }); }
-    const ch = (x, z) => subs[Math.min(SUB - 1, Math.max(0, Math.floor((z - t.z0) / C))) * SUB + Math.min(SUB - 1, Math.max(0, Math.floor((x - t.x0) / C)))].ch; // the chunk sink: the piece under (x, z)
+    let own = null; const ch = (x, z) => own || subs[Math.min(SUB - 1, Math.max(0, Math.floor((z - t.z0) / C))) * SUB + Math.min(SUB - 1, Math.max(0, Math.floor((x - t.x0) / C)))].ch; // the chunk sink: the piece under (x, z)
     // while this tile's builders run: meshes go to its pieces, and anything solid waits (t.pend) until it's drawn
     t.pend = []; const on = () => { E.setSink(ch); E.holdPolys(t.pend); }, off = () => { E.setSink(null); E.holdPolys(null); };
     // terrain with the tile's photo, one mesh per piece (so pieces out of view or range aren't drawn)
@@ -244,9 +244,10 @@ export function createOuter(E) {
     let n = 0;
     for (const e of t.edges) {
       const rd = t.rs ? { rs: t.rs, ri: n } : null; // its walk, curb and junction cuts: the tile's road surface (own roads come first there)
+      if (E.longRoad && E.longRoad(e.p)) { const m = (e.p.length >> 2) * 2, sg = new THREE.Group(); sg.matrixAutoUpdate = false; g.add(sg); subs.push({ cx: e.p[m], cz: e.p[m + 1], reach: E.reachOf(e.p), ch: own = E.newChunk(e.p[m], e.p[m + 1]), group: sg, near: null, sh: null }); } // (a long one: a piece of its own, by its own distance)
       if (E.paveRoadSteps) { for (const _ of E.paveRoadSteps(e.t, e.w, densify(e.p, 3), rd)) if (due()) { off(); yield; on(); } } // a long road pauses part way
       else E.paveRoad(e.t, e.w, densify(e.p, 3), rd);
-      E.mapRoad(e);
+      own = null; E.mapRoad(e);
       n++; if (due()) { off(); yield; on(); }
     }
     if (E.paveCorner && t.rs && t.rs.corners) for (const c of t.rs.corners) { // the curb returns of the junctions in this tile
