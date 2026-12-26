@@ -2979,7 +2979,16 @@ function drawYard(ch, B) {
   FAC = [1, 100, STYLE.shed, 0];
   { // the step at the front door: a concrete stoop, a riser high
     const q = Y.stoop, mx = (q[0][0] + q[2][0]) / 2, mz = (q[0][1] + q[2][1]) / 2, y = Math.max(cAt(q[0][0], q[0][1]), cAt(q[1][0], q[1][1]), cAt(mx, mz));
-    obox(ch.wall[3], mx, mz, F.tx, F.tz, 0.78, 0.65, y - 0.3, y + 0.17, CONC);
+    const fy = B.pad ? null : B.ground, at = d => [mx + F.ox * (d - 0.65), mz + F.oz * (d - 0.65)], up = fy == null ? 0 : fy - cAt(...at(1.35)); let n = 0, y1 = 0;
+    if (up > 0.34 && up < 4) for (n = 1; n < 26; n++) { const e = at(1.3 + n * 0.3); if (ROADS && ROADS.onRoad(e[0], e[1], 0.2)) { n = 0; break; } y1 = cAt(e[0], e[1]); if (fy - n * 0.172 <= y1 + 0.03) break; }
+    if (n > 0 && n < 26 && fy - y1 > 0.3) { // a door more than a step up (a house on a slope): a porch at its sill and a flight down to the walk
+      obox(ch.wall[3], mx, mz, F.tx, F.tz, 0.78, 0.65, Math.min(y, cAt(...at(1.3))) - 0.3, fy + 0.02, CONC);
+      const [sx, sz] = at(1.3); yardStairs(ch, { x: sx, z: sz, tx: F.ox, tz: F.oz, y0: fy + 0.02, y1, n, tread: 0.3, w: 1.4 }, BLOCK_C[Math.floor(B.seed * 997) % BLOCK_C.length]); FAC = [1, 100, STYLE.shed, 0];
+      if (fy - y1 > 0.75) for (const sd of [-0.72, 0.72]) { const c = hex(0x1c1b19), Q = (d, o) => { const [x, z] = at(d); return [x + F.tx * sd + F.ox * o, z + F.tz * sd + F.oz * o]; }; // its handrails
+        for (let k = 0; k <= n; k += Math.max(2, Math.round(n / 3))) { const [x, z] = Q(1.3 + k * 0.3, 0); obox(ch.coping, x, z, F.tx, F.tz, 0.02, 0.02, fy - k * (fy - y1) / n + 0.25, fy - k * (fy - y1) / n + 0.92, c); }
+        const [ax, az] = Q(1.25, 0), [bx, bz] = Q(1.3 + n * 0.3, 0), h0 = fy + 0.93, h1 = y1 + 0.93, wx = F.tx * 0.022, wz = F.tz * 0.022; for (const s of [1, -1]) { tri(ch.coping, [ax + wx * s, h0 - 0.05, az + wz * s], [bx + wx * s, h1 - 0.05, bz + wz * s], [bx + wx * s, h1, bz + wz * s], c, c, c, [0, 0], [1, 0], [1, 0.05], F.tx * s, 0, F.tz * s); tri(ch.coping, [ax + wx * s, h0 - 0.05, az + wz * s], [bx + wx * s, h1, bz + wz * s], [ax + wx * s, h0, az + wz * s], c, c, c, [0, 0], [1, 0.05], [0, 0.05], F.tx * s, 0, F.tz * s); }
+        tri(ch.coping, [ax - wx, h0, az - wz], [bx - wx, h1, bz - wz], [bx + wx, h1, bz + wz], c, c, c, [0, 0], [1, 0], [1, 0.05], 0, 1, 0); tri(ch.coping, [ax - wx, h0, az - wz], [bx + wx, h1, bz + wz], [ax + wx, h0, az + wz], c, c, c, [0, 0], [1, 0.05], [0, 0.05], 0, 1, 0); }
+    } else obox(ch.wall[3], mx, mz, F.tx, F.tz, 0.78, 0.65, y - 0.3, y + 0.17, CONC);
   }
   if (Y.gar) { // a trim header over the garage door and a coach light each side
     const G = Y.gar, gy = B.ground ?? B.base, hu = G.gw / 2 + 0.16, gc = B.wallC.clone().multiplyScalar(1.08), u = G.gx0 + G.gw / 2, x = F.ax + F.tx * u + F.ox * 0.04, z = F.az + F.tz * u + F.oz * 0.04;
