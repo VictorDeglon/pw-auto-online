@@ -98,8 +98,11 @@ float gFbm2(vec2 p) { return 0.5 * gNoise(p) + 0.25 * gNoise(p * 2.03 + 17.1) + 
 vec2 gDx, gDy; // how far xz moves to the next pixel (kept from before any branch, and from before the view sank in)
 float gCav;    // the last layer's hollows: 1 on top, darker down between the stones
 const mat2 gTurn = mat2(0.8, -0.6, 0.6, 0.8);
-float gScale2(int k) { return k == 2 ? 0.83 : k == 1 ? 0.6 : k == 6 ? 0.8 : k == 9 ? 0.75 : k == 8 ? 0.45 : 0.27; } // (blades of grass, cracks and leaves hardly larger than life: at 0.27 they were as wide as a hand)
+float gScale2(int k) { return k == 2 ? 0.83 : k == 1 ? 0.6 : k == 6 ? 0.8 : k == 9 ? 0.75 : k == 8 ? 0.7 : 0.78; } // the second copy, turned and a little larger, that breaks up the tiling: hardly over life size (at 0.27 pebbles were as big as a fist, and blurred)
+const float gCoarse = 0.27; // and a third, for the relief of the ground far off, where the fine ones average out
 float gPick(int k, vec2 xz) { float n = gNoise(xz * 0.11 + float(k) * 7.3); return k == 6 ? smoothstep(0.485, 0.515, n) : smoothstep(0.35, 0.65, n); } // (one set of cracks or the other, never both)
+// a scan over its own mean, to lay on another colour: its bright stones held back (chips stood out white as plastic), its hues muted to s
+vec3 gTone(vec3 d, float s) { float l = dot(d, vec3(0.2126, 0.7152, 0.0722)), o = max(l - 1.0, 0.0); d *= (min(l, 1.0) + o / (1.0 + o * 1.5)) / max(l, 1e-3); return mix(vec3(dot(d, vec3(0.2126, 0.7152, 0.0722))), d, s); }
 vec4 gLayer(int k, vec2 xz, out vec3 nTS) {
   float it = 1.0 / gTile[k], s2 = gScale2(k), fk = float(k); mat2 R = gTurn * s2;
   vec2 uv = vec2(xz.x, -xz.y) * it, ux = vec2(gDx.x, -gDx.y) * it, uy = vec2(gDy.x, -gDy.y) * it, uv2 = R * uv + 0.31, vx = R * ux, vy = R * uy;
@@ -110,8 +113,9 @@ vec4 gLayer(int k, vec2 xz, out vec3 nTS) {
   if (dist < 40.0) { float hb = mix(textureLod(gAlb, vec3(uv, fk), 4.6).a, textureLod(gAlb, vec3(uv2, fk), 4.6).a, m); gCav = 1.0 - clamp((hb - c.a) * 1.9, 0.0, 0.72) * (1.0 - smoothstep(20.0, 40.0, dist)); }
   float far = smoothstep(12.0, 60.0, dist);
   if (far > 0.0) { // the coarse sample's relief over the averaged-out fine one
+    mat2 Q = gTurn * gCoarse; vec2 uv3 = Q * uv + 0.67; b = textureGrad(gAlb, vec3(uv3, fk), Q * ux, Q * uy); nb = textureGrad(gNrm, vec3(uv3, fk), Q * ux, Q * uy).xyz * 2.0 - 1.0;
     float lb = dot(b.rgb, vec3(0.2126, 0.7152, 0.0722)) / max(dot(gMean[k], vec3(0.2126, 0.7152, 0.0722)), 1e-3);
-    c.rgb *= mix(1.0, clamp(lb, 0.55, 1.6), far * (1.0 - m) * 0.85);
+    c.rgb *= mix(1.0, clamp(lb, 0.55, 1.6), far * 0.85);
     n = mix(n, nb, far * 0.6);
   }
   nTS = normalize(vec3(n.xy * 1.5, n.z)); // a little deeper than the scans: the ground reads as relief, not paint
@@ -171,14 +175,15 @@ float tfH(vec2 p) { uvec2 q = uvec2(ivec2(p)); uint n = q.x * 1597334677u ^ q.y 
 float tfN(vec2 p) { vec2 i = floor(p), f = p - i; f = f * f * (3.0 - 2.0 * f); return mix(mix(tfH(i), tfH(i + vec2(1.0, 0.0)), f.x), mix(tfH(i + vec2(0.0, 1.0)), tfH(i + vec2(1.0, 1.0)), f.x), f.y); }
 vec3 turf(vec2 p, float field, vec2 look, float dist) {
   float lot = tfN(p * 0.036 + 40.1), big = tfN(p * 0.11 + 21.3), mid = tfN(p * 0.62 + 3.7), fine = tfN(p * 2.3 + 9.1);
-  vec3 c = mix(vec3(0.046, 0.094, 0.027), vec3(0.074, 0.124, 0.031), smoothstep(0.3, 0.7, lot + (big - 0.5) * 0.3));
-  c = mix(c, mix(vec3(0.175, 0.145, 0.072), vec3(0.09, 0.115, 0.036), smoothstep(0.35, 0.7, mid)), smoothstep(0.7, 0.86, lot + (big - 0.5) * 0.25) * (1.0 - field * 0.7) * 0.8);
-  c = mix(c, vec3(0.052, 0.11, 0.031), smoothstep(0.64, 0.74, mid + (fine - 0.5) * 0.25) * 0.65);
-  c = mix(c, vec3(0.19, 0.16, 0.076), smoothstep(0.66, 0.9, big + (fine - 0.5) * 0.3) * mix(0.55, 0.4, field));
+  // a watered lawn in the sun is a warm green, near (115, 140, 65) in photographs of Poway's parks; those are even, the yards each their own
+  vec3 c = mix(vec3(0.076, 0.124, 0.027), vec3(0.108, 0.156, 0.033), smoothstep(0.3, 0.7, mix(lot, 0.55, field * 0.6) + (big - 0.5) * 0.3));
+  c = mix(c, mix(vec3(0.215, 0.18, 0.088), vec3(0.13, 0.145, 0.044), smoothstep(0.35, 0.7, mid)), smoothstep(0.76, 0.9, lot + (big - 0.5) * 0.25) * (1.0 - field) * 0.75);
+  c = mix(c, vec3(0.066, 0.13, 0.031), smoothstep(0.64, 0.74, mid + (fine - 0.5) * 0.25) * mix(0.55, 0.22, field));
+  c = mix(c, vec3(0.215, 0.18, 0.086), smoothstep(0.68, 0.92, big + (fine - 0.5) * 0.3) * mix(0.42, 0.07, field));
   float w = mix(0.55, 1.9, field), a = mix(1.571, 0.35, field); vec2 along = vec2(cos(a), sin(a)), over = vec2(-along.y, along.x);
   float s = dot(p, over) / w + (mid - 0.5) * 0.12, up = smoothstep(-0.25, 0.25, sin(s * 3.14159)) * 2.0 - 1.0; // laid up the strip, then back down it
-  c *= 1.0 + up * dot(look, along) * mix(0.07, 0.2, field) * (1.0 - smoothstep(w * 35.0, w * 110.0, dist));
-  return c * (0.86 + 0.18 * big + 0.14 * fine);
+  c *= 1.0 + up * dot(look, along) * mix(0.05, 0.13, field) * (1.0 - smoothstep(w * 35.0, w * 110.0, dist));
+  return c * (0.9 + 0.12 * big + 0.1 * fine);
 }
 `;
 export const HOLE_U = { gHoles: { value: null }, gHoleP: { value: null }, gHoleR: { value: [0, 0, 16, 0] }, gHoleOn: { value: 0 } };
@@ -491,8 +496,8 @@ export function groundPatch(ground, opts = {}) {
           }
           vec3 sC = vec3(0.0);
           if (w.x > 0.01) { L0 = wSand < 0.99 ? gLayer(0, pp, n0) : vec4(0); v0 = gCav; if (wSand > 0.01) { vec3 nS; vec4 S = gLayer(5, pp, nS); L0 = mix(L0, S, wSand); n0 = normalize(mix(n0, nS, wSand)); }
-            sC = cSoil * L0.rgb / mix(gMean[0], gMean[5], wSand);
-            #define DIRT(K, kk, sat) if (kk > 0.01) { vec3 nk; vec4 Lk = gLayer(K, pp, nk); float t = clamp((kk * 2.0 - 1.0 + (Lk.a - L0.a) * 0.6) * 3.0 + 0.5, 0.0, 1.0); vec3 dk = Lk.rgb / gMean[K]; sC = mix(sC, cSoil * mix(vec3(dot(dk, vec3(0.333))), dk, sat), t); L0.a = mix(L0.a, Lk.a, t); n0 = normalize(mix(n0, nk, t)); v0 = mix(v0, gCav, t); }
+            sC = cSoil * gTone(L0.rgb / mix(gMean[0], gMean[5], wSand), 0.45);
+            #define DIRT(K, kk, sat) if (kk > 0.01) { vec3 nk; vec4 Lk = gLayer(K, pp, nk); float t = clamp((kk * 2.0 - 1.0 + (Lk.a - L0.a) * 0.6) * 3.0 + 0.5, 0.0, 1.0); sC = mix(sC, cSoil * gTone(Lk.rgb / gMean[K], sat), t); L0.a = mix(L0.a, Lk.a, t); n0 = normalize(mix(n0, nk, t)); v0 = mix(v0, gCav, t); }
             DIRT(8, kClod, 0.8) DIRT(7, kStony, 0.6) DIRT(6, kCrack, 0.7)
             if (kCrack > 0.01) { float dk = kCrack * (1.0 - smoothstep(24.0, 60.0, dd) * 0.5); sC *= mix(1.0, mix(0.13, 1.0, smoothstep(0.1, 0.46, L0.a)), dk); } } // the cracks go down into the dark
           if (w.y > 0.01) { L1 = gLayer(1, pp, n1); v1 = gCav; }

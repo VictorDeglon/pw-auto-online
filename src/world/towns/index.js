@@ -14,6 +14,8 @@
 //     places: [{ id, x, z, r (how far out it is seen, m), near (how close it is built, default r + 60), build(C) }, ...] }
 //   build(C): draw a place into C.group (world coordinates less C.x, C.z: group stands at (x, 0, z)), once, when you come near; it goes when you leave.
 //     C = { THREE, group, x, z, K (setkit), ROOMS, heightAt(wx, wz), solid(flat, y0, y1) (flat in world coordinates), lamp(kind, m4) (m4 in world coordinates, its +z out of the wall; kinds: src/world/lampfield.js), night, rnd,
+//     floor(flat, y, y2?, dir?): ground that carries you, flat in world coordinates: a porch, a deck, a dock, a bridge (one a tread for steps), level at y, or rising
+//     from y to y2 along dir [x, z]; you step up onto it from up to 0.7 m below, and walk under one that is higher. water(wx, wz) -> { d: metres from the waterline, under 0 in it, y: its level } or null,
 //     each(fn): fn(dt, night, you) every frame while it stands } ; may be a generator (function*): a yield is a breath between frames.
 // One mesh a material for a whole place (merge, or instances), nothing drawn past r, textures shared through K: docs/ARCHITECTURE.md has the budget.
 import { regionAt } from '../regions.js';
@@ -37,12 +39,17 @@ const rng = s => () => (s = Math.imul(s ^ s >>> 15, 0x2c1b3c6d) + 0x9e3779b9 | 0
 export function createTowns(E) {
   const { THREE, scene } = E, P = []; let job = null, t = 0;
   for (const T of TOWNS) for (const p of T.places || []) P.push({ T, p, on: null, near: p.near ?? p.r + 60 });
-  function start(q) { const { T, p } = q, group = new THREE.Group(); group.position.set(p.x, 0, p.z); group.name = 'town:' + T.id + '/' + p.id; group.visible = false; const on = q.on = { group, solids: [], each: [], done: false }, night = E.night || { value: 0 };
-    const C = { THREE, group, x: p.x, z: p.z, K: E.K, ROOMS: E.ROOMS, heightAt: E.heightAt, night, rnd: rng(Math.imul(p.x | 0, 73856093) ^ Math.imul(p.z | 0, 19349663) | 1), solid: (flat, y0, y1) => { on.solids.push(E.polyCount()); E.addPoly(flat, y0, y1); }, lamp: (kind, m) => { const L = E.lamps && E.lamps(), e = m.elements; if (L && !q.lit) L.add(kind, [[e[12], e[13], e[14], e[8], e[10]]]); /* (the field keeps them for good) */ }, each: f => on.each.push(f) };
+  function start(q) { const { T, p } = q, group = new THREE.Group(); group.position.set(p.x, 0, p.z); group.name = 'town:' + T.id + '/' + p.id; group.visible = false; const on = q.on = { group, solids: [], floors: [], box: [1e9, 1e9, -1e9, -1e9], each: [], done: false }, night = E.night || { value: 0 };
+    const C = { THREE, group, x: p.x, z: p.z, K: E.K, ROOMS: E.ROOMS, heightAt: E.heightAt, night, rnd: rng(Math.imul(p.x | 0, 73856093) ^ Math.imul(p.z | 0, 19349663) | 1), solid: (flat, y0, y1) => { on.solids.push(E.polyCount()); E.addPoly(flat, y0, y1); }, lamp: (kind, m) => { const L = E.lamps && E.lamps(), e = m.elements; if (L && !q.lit) L.add(kind, [[e[12], e[13], e[14], e[8], e[10]]]); /* (the field keeps them for good) */ }, each: f => on.each.push(f), water: E.water || (() => null),
+      floor: (p, y, y2 = y, dir = null) => { let a = 1e9, b = 1e9, c = -1e9, d = -1e9, s0 = 1e9, s1 = -1e9; for (let i = 0; i < p.length; i += 2) { a = Math.min(a, p[i]); c = Math.max(c, p[i]); b = Math.min(b, p[i + 1]); d = Math.max(d, p[i + 1]); if (dir) { const s = p[i] * dir[0] + p[i + 1] * dir[1]; s0 = Math.min(s0, s); s1 = Math.max(s1, s); } } const B = on.box; B[0] = Math.min(B[0], a); B[1] = Math.min(B[1], b); B[2] = Math.max(B[2], c); B[3] = Math.max(B[3], d); on.floors.push({ p, a, b, c, d, y, y2, dir, s0, s1 }); } };
     let it = null; try { const r = p.build(C); it = r && typeof r.next === 'function' ? r : null; } catch (e) { say(T, p.id, e); } job = { q, it }; }
   function finish(q) { const on = q.on; on.done = q.lit = true; on.group.traverse(o => { o.matrixAutoUpdate = false; o.updateMatrix(); }); scene.add(on.group); on.group.updateMatrixWorld(true); on.group.visible = true; }
   function drop(q) { const on = q.on; q.on = null; if (job && job.q === q) job = null; scene.remove(on.group); on.group.traverse(o => { if (o.isInstancedMesh) o.dispose(); if (o.geometry && !o.geometry.userData.shared) o.geometry.dispose(); }); for (const i of on.solids) E.dropPolys([i, i + 1]); }
-  return { list: P,
+  // the highest floor of a town's under (x, z) that somebody at height y can be standing on or step up to; null where there is none
+  function floorAt(x, z, y = 1e9) { let h = null; for (const q of P) { const on = q.on; if (!on || !on.done || !on.floors.length || x < on.box[0] || x > on.box[2] || z < on.box[1] || z > on.box[3]) continue;
+    for (const f of on.floors) { if (x < f.a || x > f.c || z < f.b || z > f.d) continue; const p = f.p; let n = false; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) if (p[i + 1] > z !== p[j + 1] > z && x < (p[j] - p[i]) * (z - p[i + 1]) / (p[j + 1] - p[i + 1]) + p[i]) n = !n;
+      if (!n) continue; const v = f.dir ? f.y + (f.y2 - f.y) * (x * f.dir[0] + z * f.dir[1] - f.s0) / (f.s1 - f.s0 || 1) : f.y; if (v < y + 0.7 && (h === null || v > h)) h = v; } } return h; }
+  return { list: P, floorAt,
     update(dt, you, night) { t -= dt;
       if (t <= 0) { t = 0.4; let best = null, bd = 1e9; for (const q of P) { const d = Math.hypot(q.p.x - you.x, q.p.z - you.z); if (q.on) { if (d > q.near + 80) drop(q); else if (q.on.done) q.on.group.visible = d < q.p.r; } else if (d < q.near && d < bd && (!E.ready || E.ready(q.p.x, q.p.z))) { best = q; bd = d; } } if (best && !job) start(best); }
       if (job) { const t0 = performance.now(); let end = !job.it; try { while (!end && performance.now() - t0 < 3) end = job.it.next().done; } catch (e) { say(job.q.T, job.q.p.id, e); end = true; } if (end) { finish(job.q); job = null; } }
