@@ -383,21 +383,40 @@ nE = len(D['edges']); allE = [(e[0], e[1], e[4], w) for e, (_, w) in zip(D['edge
 allE += [(e[0], e[1], e[4], None) for e in addE]
 at = collections.defaultdict(list)
 for i, e in enumerate(allE): at[e[0]].append(i); at[e[1]].append(i)
-bans = []; miss = 0; KIND = {'no_u_turn': 'U', 'no_left_turn': 'L', 'no_right_turn': 'R', 'no_straight_on': 'S'}
+geo = [e[6] for e in D['edges']] + [e[6] for e in addE]
+def leaves(p, q, back=9): # which way a line runs from its end at q
+    if math.hypot(p[0][0] - q[0], p[0][1] - q[1]) > math.hypot(p[-1][0] - q[0], p[-1][1] - q[1]): p = p[::-1]
+    k = 1
+    while k < len(p) - 1 and math.hypot(p[k][0] - p[0][0], p[k][1] - p[0][1]) < back: k += 1
+    dx, dz = p[k][0] - p[0][0], p[k][1] - p[0][1]; l = math.hypot(dx, dz) or 1; return dx / l, dz / l
+def legs_of(n, ref, q): # the edges at node n that are way ref: by its number, else (a street added here, or one the map has cut elsewhere) by the way it leaves the junction
+    g = [i for i in at[n] if allE[i][3] == ref]
+    if g or ref not in WAYS: return g
+    w = WAYS[ref]['p']; k = min(range(len(w)), key=lambda k: math.hypot(w[k][0] - q[0], w[k][1] - q[1])); best = None
+    if math.hypot(w[k][0] - q[0], w[k][1] - q[1]) > 1: return []
+    for part in (w[k:], w[:k + 1][::-1]):
+        if len(part) < 2: continue
+        a = leaves(part, q)
+        for i in at[n]:
+            e = geo[i]; b = leaves([(e[j], e[j + 1]) for j in range(0, len(e), 2)], q); d = a[0] * b[0] + a[1] * b[1]
+            if d > 0.94 and (best is None or d > best[0]): best = (d, i)
+    return [best[1]] if best else []
+bans = []; miss = 0; other = collections.Counter(); KIND = {'no_u_turn': 'U', 'no_left_turn': 'L', 'no_right_turn': 'R', 'no_straight_on': 'S'}
 for e in EL:
     if e['type'] != 'relation' or e.get('tags', {}).get('type') != 'restriction': continue
     rs = e['tags'].get('restriction', ''); m = {q['role']: q for q in e['members']}
-    if not {'from', 'via', 'to'} <= set(m) or m['via']['type'] != 'node': continue
-    n = node.get(R1(P(m['via'])))
-    if n is None: continue
-    fr = [i for i in at[n] if allE[i][3] == m['from']['ref']]; to = [i for i in at[n] if allE[i][3] == m['to']['ref']]
-    if not fr or not to: miss += 1; continue
+    if not {'from', 'via', 'to'} <= set(m) or m['via']['type'] != 'node': other['goes over a way, not a point'] += 1; continue
+    q = R1(P(m['via'])); n = node.get(q)
+    if n is None: other['its junction is not one here'] += 1; continue
+    fr, to = legs_of(n, m['from']['ref'], q), legs_of(n, m['to']['ref'], q)
+    if not fr or not to: miss += 1; other['a leg is a drive or path' if not {m['from']['ref'], m['to']['ref']} <= set(WAYS) or any(WAYS[m[r]['ref']]['tags'].get('highway') == 'service' for r in ('from', 'to')) else 'no street here runs that way'] += 1; continue
     for f in fr:
         if rs in KIND: bans += [[f, n, g, KIND[rs]] for g in to]
         elif rs.startswith('only_'): bans += [[f, n, g, 'O'] for g in at[n] if g not in to and g != f]
 
 # ---- how far apart the two sides of a divided road are
 seg = collections.defaultdict(list)
+print('turn bans not placed:', dict(other))
 for i, r in enumerate(D['roads'] + addR):
     rec = (roads[i][0] if i < len(roads) else addRec['roads'][i - len(roads)])
     if r[1] > 5 or rec < 0 or not recs[rec >> 1].get('o'): continue
