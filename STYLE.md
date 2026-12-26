@@ -43,6 +43,12 @@ Real Poway, at real scale, in sun-baked colour. Nothing toy-like, nothing plasti
   and the weather: thickest on a dawn with the marine layer (burnt off by nine), gold at golden hour, faint at a clear
   noon, heavy in fog and rain, dusty on a Santa Ana; under cloud the beams go and the mist stays. By night the moon
   lights it, faintly. It reaches 120 m on Medium and 230 m on High and Ultra (the far shadow cascade).
+- **Distance** (`src/atmos.js`; Medium and up): the air is part of the picture, and each weather has its own. The first fifty metres or so are always
+  crisp; behind them every ridge is a step paler and bluer than the one before, never one flat grey, and never a wall. *Clear:* four or five
+  separate ridges, the last a blue-grey shape. *Dawn:* mist lies in the low ground, ten or fifteen metres deep, in drifting banks with roofs and treetops
+  standing out of it. *Golden hour:* the haze glows amber on the sun's side and stays blue on the other. *Marine layer:* a deck of cloud cuts the hilltops off
+  and the street below is grey, soft and clear for a few hundred metres. *Rain:* slate blue, in curtains that cross the hills. *Santa Ana:* hard clear light
+  over torn, low tan dust. Low and Potato keep a plain fade.
 - **Night:** the town's own light carries it. The sky's fill is about a third of the day's and the moon is a faint
   blue-white key (brighter the fuller it is), so headlight pools, street lamps and lit windows are what you see by.
   Windows light by the hour (`LIT_H` in index.html): about 60% of homes' in the evening, fewer from half past ten, a
@@ -293,7 +299,8 @@ horizon line, not in leather, wood, badges or emoji.
 - Everything outdoors has been there a while, and shows it the same way (`src/world/wear.js`, one map for all of it):
   - corners and edges are knocked back in flakes to what's underneath: stucco to its grey scratch coat and brown coat,
     paint to bare wood, metal to rust, concrete to its stones. Only true corners: never a seam between two pieces
-  - cracks are thin, open and dark (they lose about four fifths of the light), with dirt round them, never grey lines.
+  - cracks are thin, open and dark, with dirt round them, never grey lines. They have depth: the bottom is black, the far wall
+    catches the sun and the near one doesn't, and nothing shines or mirrors the sky down inside them. The same goes for cracked soil
     They start at the corners of windows and doors, run, fork and stop. Wood and metal don't crack like this
   - asphalt cracks the way paving does: across the street every ten metres or so, and along it where two passes of the
     paver met. Some are open and black, some sealed with a wide black band of tar; old streets have broken plates in
@@ -314,7 +321,8 @@ horizon line, not in leather, wood, badges or emoji.
     split across, grout goes dark, wood is scratched and grey where the varnish has gone
   - walls: shoe marks at the foot, a rubbed band at chair height, hands round the door, hairline cracks in the plaster,
     paint chipped to white gypsum on the corners, a patch that doesn't quite match
-  - ceilings: a few tiles with a brown-rimmed water stain, dust fanned out round the vents
+  - ceilings: a few tiles with a brown-rimmed water stain (rare, and rarer on plaster than on tiles), dust fanned out round the vents.
+    No ceiling is one flat sheet: tiles, ribbed deck on joists, boards or trowelled plaster, each with its fittings. A black one is sprayed dark grey, never pure black
   - furniture: edges rubbed back to bare wood, chipboard or steel, seats creased and crazed, tops ringed and scratched, dust on
     whatever's too high to wipe; steel and glass have fingermarks. What's for sale is new
   - leaves, grit and dust lie inside the door
@@ -500,6 +508,15 @@ horizon line, not in leather, wood, badges or emoji.
   coats, targets. The guns are the game's own models; no real maker's name or mark. The names over the doors are made up.
 - The gun you're looking at turns on the bench in the middle of the floor, sharp against a soft room, as a car does in the garage.
 
+## Garages (`src/garage.js`)
+
+- Where you keep, mend and tune your cars is a real shop, and no two are one kind: ribbed steel on a concrete foot, painted block with a
+  thin canopy (1962), a red barn of boards and battens under a rusting gambrel roof, a cedar and white boat house at the lake, an old brick motor
+  works with a stepped parapet and its ghost sign. Each has a painted board with its own name, lamps over it, yellow bollards, a meter, tyres and pallets left outside.
+- You drive in up a short poured ramp onto a level slab; the slatted door rolls up as you come near. The floor never follows the hill.
+- Inside is a working shop: a lift, benches, tool chests, an engine on its stand, drums, a parts counter. Oil on the floor, the paint worn along the
+  way in. The room's own lamps light the car, by day and by night. No turntable, no glowing ring, no LED strips.
+
 ## Crew garages (`src/games/entrances.js`)
 
 - Each one is its own building, told apart from the end of the street by its outline: the raceway a white pit building with a
@@ -612,21 +629,27 @@ horizon line, not in leather, wood, badges or emoji.
   some on every patch of natural ground, not only where the photo reads as grass), bushes in clumped stands, pebbles
   and stones; lawn and garden edges fray and lawns have worn patches. It is the dry season: the wild grass is cured
   straw, gold and red-tan (brome lower and redder, oats taller and paler), green only down the drainages, and it grows
-  in drifts and clumps with bare decomposed granite between them, thinning on steep rocky ground and under thick
-  scrub, never an even lawn of identical tufts. Plants part round you and your car only a little: a gentle lean
+  thick, in clumps: each clump shares its height, its lean and its tone, and where the ground is thin there are fewer
+  clumps, never lone hairs. Bare decomposed granite shows between the drifts, on steep rocky ground and under thick
+  scrub. Plants part round you and your car only a little: a gentle lean
   within a metre or so, never a flattened circle. The grass runs on past the near ring in
-  coarser rings of wider tufts (lawn to ~75 m, wild grass to ~300 m on High), so it never ends in a circle round you.
+  coarser rings of wider tufts (lawn to ~55 m, where a blade is under a pixel and the ground has its colour; wild grass to ~300 m on High), so it never ends in a circle round you.
   Grass grows only where plants may: never on roads, tracks, courts or lots, nor up through a drive, a walk or steps.
   Round a house the brush is cleared, as the fire code asks: stubble by the walls, half height across the lot. No growth
   stands in rows. Lawns are watered ground in yards, parks and fields; bright green anywhere else is a treetop.
-- **Grass at your feet is blades, not cards** (`bladeTuft`, `groundcover.js`): out to about 10 m on a lawn and 20 m on wild ground every blade is its
-  own strip, tapered, bent and leaning its own way, a few millimetres wide, each a little lighter or darker than the next, dark at the
-  root, glowing with the sun behind it. Wild oats stand over the rest on thin stalks with spikelets hanging from them. The scanned
-  cards take over further out, grown in as the blades sink. Off on Low, which keeps its cards. No fans, no stars, no flat-bottomed cut-outs.
+- **Grass is blades, not cards** (`bladeTuft`, `groundcover.js`): all of a lawn, out to where a blade is under a pixel (whole ones to about 10 m, then
+  one triangle each, wider and fewer), and wild ground to 20 m. Every blade is its own strip, tapered, bent and leaning its own way, a few millimetres wide, each a little lighter or darker than the next, dark at the
+  root, glowing with the sun behind it. Wild oats stand over the rest on thin stalks with spikelets hanging from them. On wild ground
+  the scanned cards take over further out, grown in as the blades sink. Off on Low, which keeps its cards. No fans, no stars, no flat-bottomed cut-outs.
 - **Turf** has one colour for the ground and the blades on it (`TURF_GLSL`, `ground.js`), so no tuft stands out from the lawn
-  it grows in. No two yards match: dark fescue, bright rye, and a few of Bermuda gone tan for the winter. In each: round
-  patches of clover, straw where the sprinklers miss, the brown thatch showing down between the blades, light shining
-  through them against the sun. It is mown in stripes, 1.9 m wide on parks and playing fields (and shorter there), faint
+  it grows in. In the sun it is a warm green, about (115, 140, 65) on screen as in photographs of Poway's parks. **A park or a playing
+  field is clean and crisp**: cropped to five or six centimetres, unbroken, with a faint mowing stripe, worn only at a goal mouth or
+  under a tree. **Crisp is not flat: no lawn is ever one green sheet.** Blue-green fescue, yellow-green rye and pale Bermuda grow blade by blade
+  through each other, one kind thicker here and another there. The turf stands in tufts a hand across and humps a stride across: the hollows
+  between lie in shade, the sunny sides catch the light, and the lower the sun the longer that shade. It is dark down between the
+  blades and bright at their tips. Yards have the most character: dark fescue, bright rye, and a few of Bermuda gone tan for the winter. In each: round
+  patches of clover with white heads, dandelions and small yellow daisies (few in a park), straw where the sprinklers miss, light shining
+  through the blades against the sun. The variety is fine and mixed, never blobs or camouflage. It is mown in stripes, 1.9 m wide on parks and playing fields (and shorter there), faint
   in a yard: light where the blades lie away from you, dark where they lie toward you. Turf stops where it is too steep
   to mow (parks past about 15 degrees, yards past about 25). Lawns are scanned Bermuda grass
   tufts; the wild grass mixes two scanned clumps with scanned dry stalks and brome rising out of it (golden seed heads).
@@ -653,8 +676,10 @@ horizon line, not in leather, wood, badges or emoji.
   chaparral yucca rosettes) on the dry south faces and the low hills; chaparral (olive-black chamise with rust flower
   heads, dark ceanothus, red-barked manzanita, scrub oak, toyon with its winter berries, laurel sumac, lemonadeberry) on
   north faces and higher up; oaks, toyon and laurel sumac down the drainages; prickly pear and yucca on rocky ground;
-  golden grass and bare dirt on the flats. Each grows in patches of its own kind, thick in stands and thin at their
-  edges, with gaps and clearings. Brush is cleared back ~30 m round houses (fuel clearance), and nothing wild grows
+  golden grass and bare dirt on the flats. Each grows in patches of its own kind.
+  **The hills are covered** (`src/nature/brush.js`): seven or eight tenths of a brushy slope is shrub, waist to head high, with small tan gaps and
+  the odd clearing, the south faces a little thinner, as in photographs of the Elfin Forest and Lake Poway; and it goes on that thick to the far
+  ridges, never a sprinkle of dots. On the sea bluffs it is low, dense and dark, clipped by the wind, with sand showing between. Brush is cleared back ~30 m round houses (fuel clearance), and nothing wild grows
   on roads, walks, driveways, lots, pools, pads or inside a property's walls and fences; no shrub's crown hangs over a
   sidewalk. Where a plant stands is a hash of where it is: the same plants in the same places every visit.
   Each is grown from its stems to sprigs of real-size leaves (`growShrubs`, `CROWNS` in `src/nature/proctrees.js`):
@@ -694,10 +719,13 @@ horizon line, not in leather, wood, badges or emoji.
   the greenest, closest brush, the spurs between are thin and bare. The ground shows no triangles, near or far. Yards, lots, roads
   and lawns are smooth: none of it reaches them.
 - **Granite:** boulders are weathered grey-tan granite, never orange; on rocky hillsides they lie in piles and
-  clusters round the big ones the photo shows, with decomposed granite and stones round their feet. Bare dirt shows in
+  clusters round the big ones the photo shows, with decomposed granite and stones round their feet. Each is a sculpted stone in a
+  scanned skin, split along its joints, with lichen on top and soil stain at its foot. None floats or balances on its edge: it sits a fifth or more
+  in the ground, the soil banked up against it, cobbles and gravel fallen round it. Bare dirt shows in
   footpaths, firebreaks and the clearings in the scrub.
 - **Nothing pops:** grass, plants, rocks and ground layers keep their places at every distance; distant plants fade
   out over a band (dithered), never vanish at a line; grass thins by shrinking into the ground, not by blinking out;
+  a shrub's model, its card and the further card trade places through a dither over several metres, each plant at its own moment;
   no two ground layers lie in the same plane (no flicker).
 - **What grows where** (`src/world/biomes.js`, baked by `tools/world/biome.mjs`): the whole box, core and 50 km round
   it, follows the real plant communities, from the vegetation map of western San Diego County (CDFW ds2964) and,

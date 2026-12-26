@@ -1047,7 +1047,7 @@ export async function growShrubs(THREE, renderer, opts = {}) {
   for (let i = 0; i < C.length; i++) {
     await idle(); const c = C[i], r = rng(1100 + i), B = new Builder();
     if (c.yucca) { c.grow(B, r); // the stalk's capsule cards went into the leaves after the spears: split them into a third group of their own
-      const L = B.g[1], K = B.spears; B.g[2] = { p: L.p.splice(K * 3), n: L.n.splice(K * 3), u: L.u.splice(K * 2), c: L.c.splice(K * 3) };
+      const L = B.g[1], K = B.spears; B.g[2] = { p: L.p.splice(K * 3), n: L.n.splice(K * 3), u: L.u.splice(K * 2), c: L.c.splice(K * 3), w: L.w.splice(K * 4) };
       const m = [new THREE.MeshStandardMaterial({ map: T.bark, roughness: 0.95 }), new THREE.MeshStandardMaterial({ map: T.yucca, alphaTest: 0.5, roughness: 0.8, side: THREE.DoubleSide }), new THREE.MeshStandardMaterial({ map: T.stalk, alphaTest: 0.5, roughness: 0.9, side: THREE.DoubleSide, name: 'stalk_leaf' })];
       S[c.sp].list.push({ geo: B.geometry(THREE), mats: m }); continue; }
     let photo = null; if (c.tex.sheet) try { const sh = await sheetImage(base, c.tex.sheet); photo = { tones: toneSheets(sh, c.tex.dark || 1), blobs: leafBlobs(sh) }; } catch (e) { /* the drawn leaves, then */ }
