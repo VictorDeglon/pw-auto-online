@@ -300,7 +300,8 @@ horizon line, not in leather, wood, badges or emoji.
   - corners and edges are knocked back in flakes to what's underneath: stucco to its grey scratch coat and brown coat,
     paint to bare wood, metal to rust, concrete to its stones. Only true corners: never a seam between two pieces
   - cracks are thin, open and dark, with dirt round them, never grey lines. They have depth: the bottom is black, the far wall
-    catches the sun and the near one doesn't, and nothing shines or mirrors the sky down inside them. The same goes for cracked soil
+    catches the sun and the near one doesn't, and nothing shines or mirrors the sky down inside them. The same goes for cracked soil:
+    big plates put together from small ones, no two level, rims curled up and rusty, hair cracks across them, cracks that thin out and end, crumbs in the bottom
     They start at the corners of windows and doors, run, fork and stop. Wood and metal don't crack like this
   - asphalt cracks the way paving does: across the street every ten metres or so, and along it where two passes of the
     paver met. Some are open and black, some sealed with a wide black band of tar; old streets have broken plates in
@@ -649,7 +650,7 @@ horizon line, not in leather, wood, badges or emoji.
   between lie in shade, the sunny sides catch the light, and the lower the sun the longer that shade. It is dark down between the
   blades and bright at their tips. Yards have the most character: dark fescue, bright rye, and a few of Bermuda gone tan for the winter. In each: round
   patches of clover with white heads, dandelions and small yellow daisies (few in a park), straw where the sprinklers miss, light shining
-  through the blades against the sun. The variety is fine and mixed, never blobs or camouflage. It is mown in stripes, 1.9 m wide on parks and playing fields (and shorter there), faint
+  through the blades against the sun. The variety is fine and mixed, never blobs or camouflage. Over that lies what use has done to it, painted by rule as an artist would by hand (`src/nature/paint.js`): short cuts worn to the earth, goal mouths, dry clipped edges along paving, darker rings round a leaking sprinkler, dog spots, gopher mounds, longer grass against walls. It is mown in stripes, 1.9 m wide on parks and playing fields (and shorter there), faint
   in a yard: light where the blades lie away from you, dark where they lie toward you. Turf stops where it is too steep
   to mow (parks past about 15 degrees, yards past about 25). Lawns are scanned Bermuda grass
   tufts; the wild grass mixes two scanned clumps with scanned dry stalks and brome rising out of it (golden seed heads).

@@ -57,7 +57,8 @@ and contributors (MIT), drawn into pictures by `tools/nature/pack_sprigs.mjs`. B
 | --- | --- |
 | soil, boulder rock, beach sand | [Poly Haven](https://polyhaven.com) `gravelly_sand`, `rock_boulder_dry`, `dense_sand` |
 | dry grass, lawn, litter | [ambientCG](https://ambientcg.com) `Grass003`, `Grass004`, `Ground023` |
-| cracked clay, stony dirt, clods, fallen leaves | Poly Haven `mud_cracked_dry_03`, `dry_ground_rocks`, `brown_mud_dry`, `dry_decay_leaves` |
+| cracked clay | ours, `tools/nature/bake_cracks.mjs`; its fine grain from Poly Haven `dry_ground_01` |
+| stony dirt, clods, fallen leaves | Poly Haven `dry_ground_rocks`, `brown_mud_dry`, `dry_decay_leaves` |
 
 # Granite
 

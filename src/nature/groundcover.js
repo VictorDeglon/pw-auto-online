@@ -18,6 +18,7 @@
 //    into the ground at the edge of the ring instead of dithering them away.
 // Beyond the brush radius the wild shrubs are real plants (src/nature/wild.js, impostors far off: src/nature/vegetation.js).
 import { HOLE_U, HOLE_GLSL, TURF_GLSL, BLADES_ON } from './ground.js';
+import { PAINT_U, PAINT_GLSL } from './paint.js';
 import { BG } from '../budget.js';
 import { GUST_GLSL } from './vegetation.js';
 
@@ -347,6 +348,8 @@ const VS_BODY = /* glsl */`
   if (uKind > 1.5 && uKind < 2.5) { dens = min(1.0, dens * mix(0.45, 1.5, smoothstep(0.26, 0.6, drift)) * (1.0 - smoothstep(0.3, 0.6, cv.r))); dens = clamp((dens * 1.12 - ck * 0.8) * 3.0 + 0.32, 0.0, 1.0) * step(0.02, dens); } // (none on a watered lawn) thick or not at all, a clump at a time: thin ground has fewer clumps, never lone hairs
   else if (uKind > 0.5 && uKind < 1.5) dens = min(1.0, dens * mix(0.2, 0.9, smoothstep(0.35, 0.65, drift)));
   else if (uKind > 2.5) dens = min(1.0, dens * mix(1.35, 0.65, smoothstep(0.3, 0.72, drift)));
+  vec4 pt = uKind < 2.5 && dens > 0.0 ? paintAt(wp) : vec4(0.0); // painted here (src/nature/paint.js): how much, how long, how well, and bare earth
+  dens *= clamp(1.0 + pt.x, 0.0, 1.5) * (1.0 - smoothstep(0.3, 0.75, pt.w));
   // thin out with distance so the far ring is cheaper to look at, then fade out at the edge
 #ifdef BLADES
   float thin = uKind < 0.5 ? mix(1.0, 0.8, smoothstep(uR * 0.5, uR, dist)) : mix(1.0, 0.55, smoothstep(uR * 0.4, uR, dist));
@@ -367,16 +370,17 @@ const VS_BODY = /* glsl */`
   // this blade: where it stands in the tuft, how tall, which way it leans and how far it droops; its width is added at the end, in metres
   float b1 = gh(hc + position.z * 1.37 + 3.1), b2 = gh(hc + position.z * 2.11 + 9.7), b3 = gh(hc + position.z * 3.07 + 21.3), b4 = gh(hc + position.z * 1.73 + 33.9);
   // a lawn's tufts differ: clover in patches (leaves on thin stems), and over it a thin layer of flowers: white clover heads, yellow daisies and dandelions, most of them in yards
-  float lawn = 1.0 - step(0.5, uKind), flw = 0.0; if (lawn > 0.5) { float fl = smoothstep(0.3, 0.6, texture2D(uLand, cuv).g); clv = step(0.5, tfClover(wp, fl)) * step(0.12, h4); stand = tfStand(wp, dist);
+  float lawn = 1.0 - step(0.5, uKind), flw = 0.0; if (lawn > 0.5) { float fl = smoothstep(0.3, 0.6, texture2D(uLand, cuv).g); clv = step(0.5, tfClover(wp, fl)) * step(0.12, h4); stand = clamp(tfStand(wp, dist) + pt.y * 0.28, 0.0, 1.0);
   #ifdef FLOWERS
     flw = 1.0; if (h2 < (clv > 0.5 ? 0.25 : 0.97 - 0.3 * smoothstep(0.58, 0.8, tfN(tfT(wp, 0.33, 71.0)))) || fl * h1 > 0.45) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); return; }
   #endif
   }
-  float bv = position.y, stalk = min(aHead.x, 1.0) * max(flw, 1.0 - lawn), ba = b1 * 6.2831853, wildB = step(1.5, uKind), br = sqrt(b2) * 0.31, bl = mix(ba + (b4 - 0.5) * 2.4, ckA - ang + (b4 - 0.5) * 2.0, wildB * 0.45), bend = (uKind < 0.5 ? mix(0.22 + 0.62 * b2 * b3, 0.75, clv * (1.0 - stalk)) : 0.1 + 0.42 * b3 * b3) * mix(1.0, 0.55, stalk) * (1.0 + wildB * 0.35 * ck2);
-  float bh = mix(mix(uKind < 0.5 ? 0.62 : 0.42, 1.0, b3), 1.12 + 0.3 * b2, stalk); vec2 bd = vec2(cos(bl), sin(bl));
+  float bv = position.y, stalk = min(aHead.x, 1.0) * max(flw, 1.0 - lawn), ba = b1 * 6.2831853, wildB = step(1.5, uKind), br = sqrt(b2) * 0.31, bl = mix(ba + (b4 - 0.5) * 2.4, ckA - ang + (b4 - 0.5) * 2.0, wildB * 0.45), tight = lawn * (1.0 - clv) * step(0.52, h1), bend = (uKind < 0.5 ? mix(mix(0.22 + 0.62 * b2 * b3, br * 1.5 + 0.08 * b3, tight), 0.75, clv * (1.0 - stalk)) : 0.1 + 0.42 * b3 * b3) * mix(1.0, 0.55, stalk) * (1.0 + wildB * 0.35 * ck2);
+  bl += tight * 3.14159; // (a hair system's clump: some tufts draw their tips together, the others fall open, with a gap of shade between)
+  float bh = mix(mix(uKind < 0.5 ? 0.62 : 0.42, 1.0, b3), 1.12 + 0.3 * b2, stalk) * (1.0 + lawn * (1.0 - stalk) * 0.55 * step(0.955, b4)); vec2 bd = vec2(cos(bl), sin(bl)); // one in twenty the mower laid over and missed
   vec3 p = vec3(vec2(cos(ba), sin(ba)) * br + bd * bend * bv * bv * bh, 0.0).xzy; p.y = bh * (bv - bend * 0.55 * bv * bv);
 #else
-  if (uKind < 0.5) stand = tfStand(wp, dist);
+  if (uKind < 0.5) stand = clamp(tfStand(wp, dist) + pt.y * 0.28, 0.0, 1.0);
   vec3 p = position;
 #endif
   float sc;
@@ -396,6 +400,7 @@ const VS_BODY = /* glsl */`
     vec2 lodge = (vec2(vn(wp * 0.035 + 2.3), vn(wp * 0.035 + 8.9)) - 0.5) * 1.2 * smoothstep(0.55, 0.8, vn(wp * 0.05 + 14.1)) * (1.0 - sprout) * (1.0 - mustard);
     p.x += ((h4 - 0.5) * 0.3 + lodge.x) * p.y; p.z += lodge.y * p.y; p.y *= 1.0 - length(lodge) * 0.35; } // wild oats and brome (uBig: a far ring's wider clumps), each leaning its own way
   else { sc = (0.3 + 0.42 * h4) * (0.6 + 0.5 * dens) * sink * min(1.0, 0.35 + mow); p *= sc; p.y *= 0.8; } // the scrub's low litter and seedlings, knee-high at most: the shrubs themselves are src/nature/wild.js's
+  { float tl = pt.y > 0.0 ? 1.0 + 1.15 * pt.y : 1.0 + 0.62 * pt.y; p.y *= tl; p.xz *= mix(1.0, tl, uKind < 0.5 ? 0.35 : 0.6); }
   p = vec3(cs * p.x + sn * p.z, p.y, -sn * p.x + cs * p.z);
   // wind: gusts roll across the field as waves (a travelling noise), the blades bend with height
   float hy = max(p.y, 0.0), ph = dot(wp, vec2(0.21, 0.17));
@@ -434,7 +439,7 @@ const VS_BODY = /* glsl */`
 #else
       h3,
 #endif
-      stand) * (0.9 + 0.2 * h3) * mix(mix(0.62, 0.85, smoothstep(8.0, 30.0, dist)), mix(1.3, 1.13, smoothstep(8.0, 30.0, dist)), t);
+      stand, pt.z) * (0.9 + 0.2 * h3) * mix(mix(0.62, 0.85, smoothstep(8.0, 30.0, dist)), mix(1.3, 1.13, smoothstep(8.0, 30.0, dist)), t);
   } else if (uKind > 1.5) { // wild grass in the dry season: cured oats straw to pale gold, brome red-tan, last year's thatch grey; green only where the ground stays wet
     vec3 oat = mix(vec3(0.33, 0.25, 0.12), vec3(0.38, 0.30, 0.16), h2), brm = mix(vec3(0.27, 0.185, 0.10), vec3(0.31, 0.225, 0.13), h2), old = vec3(0.29, 0.26, 0.19), green = vec3(0.12, 0.125, 0.045);
     vec3 c = mix(oat, brm, brome); c = mix(c, old, smoothstep(0.6, 0.95, h3) * 0.45);
@@ -463,9 +468,9 @@ const CEN = '#ifdef BLADES\n#define CEN centroid\n#else\n#define CEN\n#endif\n';
 function patch(mat, U, kind, blades) {
   if (blades) mat.defines = blades > 1 ? { BLADES: '', FLOWERS: '' } : { BLADES: '' };
   mat.onBeforeCompile = sh => {
-    Object.assign(sh.uniforms, U, HOLE_U); sh.uniforms.uKind = { value: kind };
+    Object.assign(sh.uniforms, U, HOLE_U, PAINT_U); sh.uniforms.uKind = { value: kind };
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\n' + (blades ? 'attribute vec3 aHead;\n' : '') + CEN + HOLE_GLSL + TURF_GLSL + VS_HEAD)
+      .replace('#include <common>', '#include <common>\n' + (blades ? 'attribute vec3 aHead;\n' : '') + CEN + HOLE_GLSL + PAINT_GLSL + TURF_GLSL + VS_HEAD)
       .replace('#include <beginnormal_vertex>', kind !== 1
         ? 'vec3 objectNormal = normalize(vec3(0.0, 1.0, 0.0) + 0.18 * normal);' // lit like the ground it grows from
         : 'vec3 objectNormal = normalize(vec3(position.x, position.y - 0.35, position.z) + vec3(0.0, 0.4, 0.0));')
@@ -495,7 +500,7 @@ function patch(mat, U, kind, blades) {
       #undef RE_Direct
       #define RE_Direct RE_Direct_Blade`);
   };
-  mat.customProgramCacheKey = () => 'groundcover15' + kind + (blades ? 'b' + +blades : '');
+  mat.customProgramCacheKey = () => 'groundcover16' + kind + (blades ? 'b' + +blades : '');
 }
 
 // ---------------------------------------------------------------- the layers
