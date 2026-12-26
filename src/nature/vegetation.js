@@ -124,10 +124,45 @@ export function natureUniforms(THREE) {
   return {
     uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color(1, 1, 1) },
     uSky: { value: new THREE.Color(0.5, 0.6, 0.7) }, uGround: { value: new THREE.Color(0.3, 0.28, 0.2) },
-    uTime: { value: 0 }, uWind: { value: 1 }, uWindBase: { value: 1 }, uGust: { value: 0.5 }, uNear: { value: 55 }, uBand: { value: 3 }, uFar: { value: 2400 },
+    uTime: { value: 0 }, uWindDir: { value: new THREE.Vector2(0.92, 0.39) }, uWind: { value: 1 }, uWindBase: { value: 1 }, uGust: { value: 0.5 }, uNear: { value: 55 }, uBand: { value: 3 }, uFar: { value: 2400 },
     uCam: { value: new THREE.Vector3() }, // where you look from (the shadow pass's own camera is the sun)
   };
 }
+
+// ---------------------------------------------------------------- the wind
+// One wind for the whole map (uWindDir, the way it blows: inland by day, out to sea on a Santa Ana), its gusts rolling across the land as
+// waves you can follow from tree to tree. A plant gives to it in three orders:
+//   the trunk    bends downwind and rocks about that lean, more the higher up (sway: its species' share)
+//   the limbs    each main limb, with all that grows on it, swings on a phase of its own, up and down more than sideways, a willow's whips far
+//                more than an oak's limb (aWnd.y: how far this corner swings, set as the tree is grown: src/nature/proctrees.js)
+//   the leaves   each sprig flutters about its own foot (aWnd.z), quickly and only a little; a gust sets more of them going
+// All of it dies down to a stir in still air. The far cards take the trunk's part alone (it is all that shows from there), the shadows all of it.
+//   vec2 windLean(root, hgt, gust): the trunk's shift in world metres a metre of sway      aWnd: limb's phase, its swing, flutter, sprig's phase
+export const GUST_GLSL = /* glsl */`
+uniform vec2 uWindDir;
+float windGust(vec2 r) { float a = dot(r, uWindDir) * 0.021, b = dot(r, vec2(-uWindDir.y, uWindDir.x)) * 0.009; return 0.5 + 0.32 * sin(a - uTime * 1.15 + sin(b) * 1.4) + 0.18 * sin(a * 2.7 - uTime * 1.9 + b * 3.0); }
+`; // (the grass uses it too: groundcover.js)
+const WIND_GLSL = GUST_GLSL + /* glsl */`
+vec2 windLean(vec2 r, float hgt, float gust) {
+  float ph = dot(r, vec2(0.13, 0.17)), sw = uWind * uSway * hgt * hgt / (1.0 + hgt) * (0.45 + uGust * 1.1 * gust);
+  return (uWindDir * (0.62 + 0.5 * sin(uTime * (1.05 + 0.3 * fract(ph * 1.7)) + ph)) + vec2(-uWindDir.y, uWindDir.x) * 0.34 * sin(uTime * 0.83 + ph * 1.9)) * sw;
+}
+`;
+const SWAY_GLSL = /* glsl */`
+attribute vec4 aWnd;
+vec3 plantSway(vec3 p, vec3 n, mat4 im, float leaf) { // in the plant's own axes and size
+  vec3 X = im[0].xyz, Z = im[2].xyz; float s = max(length(X), 1e-3); X /= s; Z /= s; vec2 r = im[3].xz; float hgt = max(p.y, 0.0), gust = windGust(r), ph = dot(r, vec2(0.13, 0.17));
+  vec2 w = windLean(r, hgt, gust), D = uWindDir; vec3 along = vec3(D.x * X.x + D.y * X.z, 0.0, D.x * Z.x + D.y * Z.z), across = vec3(-along.z, 0.0, along.x);
+  vec3 o = vec3(w.x * X.x + w.y * X.z, 0.0, w.x * Z.x + w.y * Z.z);
+  if (aWnd.w < 0.998) {
+    float a = aWnd.x * 18.8496 + ph * 2.3, blow = uWind * (0.25 + 1.15 * uGust * gust), f = aWnd.y * blow * 0.9, slow = 1.0 / (1.0 + aWnd.y * 1.2); // (a long limb swings slower)
+    o += f * (along * (0.3 + 0.42 * sin(uTime * 2.1 * slow + a)) + vec3(0.0, 1.0, 0.0) * (0.5 * sin(uTime * 2.7 * slow + a * 1.7) - 0.12) + across * 0.3 * sin(uTime * 1.6 * slow + a * 2.3));
+    float b = aWnd.w * 6.2832 * 5.0 + a, busy = smoothstep(0.15, 0.9, blow * (0.6 + 0.4 * sin(uTime * 0.9 + b * 3.1)));
+    o += aWnd.z * (0.006 + 0.03 * busy) * (n * sin(uTime * 7.3 + b * 2.0) + across * 0.7 * sin(uTime * 5.9 + b * 3.0) + vec3(0.0, 0.5, 0.0) * sin(uTime * 9.1 + b));
+  } else if (leaf > 0.5) o += n * sin(uTime * 6.3 + dot(p, vec3(3.1, 1.7, 2.3)) + ph) * 0.02 * uWind * min(hgt, 1.0);
+  return o;
+}
+`;
 
 // ---------------------------------------------------------------- impostor material
 const IMP_VS = /* glsl */`
@@ -138,6 +173,7 @@ attribute float iS;    // scale
 attribute vec4 iTV;    // tint x 128 (r, g, b), variant
 varying vec2 vUv0; varying vec2 vUv1; varying vec2 vUv2; varying vec2 vUv3; varying vec4 vW;
 varying vec3 vTint; varying float vFade; varying vec3 vBr; varying vec3 vBu; varying vec3 vBf;
+${WIND_GLSL}
 #include <fog_pars_vertex>
 vec3 decodeDir(vec2 f) {
   vec2 ab = (f + 0.5) / uG * 2.0 - 1.0;
@@ -182,11 +218,8 @@ void main() {
   rel += vO * (position.y * R * min(vO.y / max(length(vO.xz), 1e-3), 2.6) - 0.05 * R);
   #endif
   vec3 pW = cW + ROT(rel) * s;
-  { // the same sway as the near mesh (so the hand-over doesn't jump), each plant on its own phase, gusts rolling across the land
-    float is = 1.0 / max(s, 1e-3), hgt = max(pW.y - iPos.y, 0.0) * is, ph = dot(iPos.xz, vec2(0.13, 0.17)), wave = 0.5 + 0.5 * sin(dot(iPos.xz, vec2(0.013, 0.007)) - uTime * 1.7);
-    float sw = uWind * uSway * hgt * hgt / (1.0 + hgt) * (0.6 + uGust * wave); // in the model's own units and axes, as the mesh does, then turned and scaled like it
-    float dx = sin(uTime * 1.3 + ph + hgt * 0.4) * sw, lx = IROT(pW - iPos.xyz).x * is + dx;
-    pW += ROT(vec3(dx, 0.0, cos(uTime * 1.1 + ph * 1.3 + lx * 0.4) * sw * 0.7)) * s; }
+  { // the same lean as the near mesh's trunk (so the hand-over doesn't jump)
+    float is = 1.0 / max(s, 1e-3), hgt = max(pW.y - iPos.y, 0.0) * is; vec2 w = windLean(iPos.xz, hgt, windGust(iPos.xz)); pW.xz += w * s; }
   vec3 n = vO / (abs(vO.x) + abs(vO.y) + abs(vO.z));
   vec2 g = clamp((vec2(n.x + n.z, n.x - n.z) * 0.5 + 0.5) * uG - 0.5, 0.0, uG - 1.0);
   vec2 f0 = floor(g), fr = g - f0, f1 = min(f0 + 1.0, uG - 1.0);
@@ -260,26 +293,73 @@ function impostorMaterial(THREE, sp, U) {
 // it), wind sway growing with height plus a flutter on the leaves, an anti-aliased alpha cut that keeps its coverage in
 // the distance, and two-sided foliage: light coming through the leaves when they're backlit or you look toward the
 // sun (or a lamp) through the crown, after its shadow (RE_Direct_Leaf).
+// bark up close: the height in its texture (or its light and dark) cut into the wood. Within a few metres the view is
+// marched down into the furrows; further out they only turn the light, and are gone by 60 m. barkG: the slope to take from the
+// normal, in view space.
+const BARK_GLSL = /* glsl */`
+// No stretch of a trunk repeats another: the texture is taken at two places of its own, by a slow noise through the wood
+// (vWood, the point in the tree), crossing from one pair to the next. A gum's skin is painted on top: long ribbons of old brown bark, blue-grey and cream.
+vec3 barkG = vec3(0.0); vec2 bkA = vec2(0.0), bkB = vec2(0.0); float bkM = 0.0, bkLich = 0.0; vec3 bkCol = vec3(0.0);
+float bkH(vec3 p) { p = fract(p * 0.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
+#define BKH(o) bkH(i + o)
+float bkN(vec3 p) { vec3 i = floor(p), f = p - i; f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(BKH(vec3(0,0,0)), BKH(vec3(1,0,0)), f.x), mix(BKH(vec3(0,1,0)), BKH(vec3(1,1,0)), f.x), f.y), mix(mix(BKH(vec3(0,0,1)), BKH(vec3(1,0,1)), f.x), mix(BKH(vec3(0,1,1)), BKH(vec3(1,1,1)), f.x), f.y), f.z); }
+#define BARKT(q) mix(textureGrad(uArr, vec3((q) + bkA, vLay.x), gx, gy), textureGrad(uArr, vec3((q) + bkB, vLay.x), gx, gy), bkM)
+#define BARKH(q) (vLay.y < 0.5 ? vLay.w > 0.5 ? textureGrad(uArr, vec3((q) + (bkM < 0.5 ? bkA : bkB), vLay.x), gx, gy).a : dot(BARKT(q).rgb, vec3(0.5, 1.0, 0.3)) : dot(textureGrad(uArr, vec3(q, vLay.x), gx, gy).rgb, vec3(0.5, 1.0, 0.3)))
+vec4 bark(vec2 uv) {
+  float dist = length(vViewPosition), on = 1.0 - smoothstep(35.0, 60.0, dist); vec2 gx = dFdx(uv), gy = dFdy(uv);
+  { float k = bkN(vWood * vec3(1.7, 1.1, 1.7)) * 7.0, i = floor(k), f = k - i; bkA = fract(vec2(i * 0.377, i * 0.619)); bkB = fract(vec2((i + 1.0) * 0.377, (i + 1.0) * 0.619)); bkM = smoothstep(0.32, 0.68, f); }
+  vec3 skin = vec3(1.0); if (vLay.w > 1.5 && vLay.w < 2.5) { // the gum
+    float rib = bkN(vWood * vec3(7.0, 0.5, 7.0)) * 0.65 + bkN(vWood * vec3(17.0, 1.3, 17.0) + 9.0) * 0.35, low = 1.0 - smoothstep(0.6, 3.2, vWood.y), pale = bkN(vWood * vec3(2.3, 0.7, 2.3) + 31.0);
+    skin = mix(vec3(1.06, 1.03, 0.98), vec3(0.74, 0.78, 0.79), smoothstep(0.42, 0.68, pale)); skin = mix(skin, vec3(0.6, 0.46, 0.33), smoothstep(0.62, 0.7, rib + low * 0.16)); }
+  // lichen in grey-green and ochre crusts on the shaded north side of the rough-barked ones, a little moss down by the ground
+  float lich = 0.0; if (vLay.w > 0.5 && abs(vLay.w - 2.0) > 0.5 && vLay.w < 6.5) { float north = dot(vNormal * (gl_FrontFacing ? 1.0 : -1.0), viewMatrix[2].xyz) * -1.0, low2 = exp(-max(vWood.y, 0.0) * 0.9);
+    lich = smoothstep(0.52, 0.66, bkN(vWood * 5.3 + 3.0) * 0.6 + bkN(vWood * 16.0) * 0.4 + north * 0.1 + low2 * 0.05) * smoothstep(-0.45, 0.6, north) * (vLay.w > 2.5 && vLay.w < 4.5 ? 0.35 : 0.75);
+    vec3 crust = mix(vec3(0.33, 0.36, 0.27), vec3(0.42, 0.34, 0.12), smoothstep(0.62, 0.7, bkN(vWood * 3.1 + 40.0))); crust = mix(crust, vec3(0.1, 0.135, 0.035), smoothstep(0.35, 0.75, low2 * (0.55 + 0.45 * north)));
+    bkCol = crust; }
+  bkLich = lich; if (on <= 0.0) return vec4(mix(BARKT(uv).rgb * skin, bkCol, lich * 0.8), 1.0);
+  vec3 N = normalize(vNormal) * (gl_FrontFacing ? 1.0 : -1.0), p1 = dFdx(-vViewPosition), p2 = dFdy(-vViewPosition), r1 = cross(p2, N), r2 = cross(N, p1); float det = dot(p1, r1); det = abs(det) < 1e-12 ? 1e-12 : det;
+  vec3 U = (r1 * gx.x + r2 * gy.x) / det, W = (r1 * gx.y + r2 * gy.y) / det;               // how u and v change a metre along the bark
+  float deep = min(vLay.z * 1e-4, 0.03 / max(length(U), 1e-3)), near = 1.0 - smoothstep(4.0, 9.0, dist); // (a twig's bark is thinner)
+  if (near > 0.0 && vLay.w > 0.5) {                                                         // into the furrows
+    vec3 V = normalize(vViewPosition), s = -(V - N * dot(V, N)) / max(dot(V, N), 0.3) * deep * near; vec2 st = vec2(dot(s, U), dot(s, W)) / 9.0; float h = 1.0, was = 1.0, b = BARKH(uv), pb = b;
+    for (int i = 0; i < 9 && b < h; i++) { was = h; pb = b; h -= 1.0 / 9.0; uv += st; b = BARKH(uv); }
+    float k = (b - h) / max((b - h) + (was - pb), 1e-3); uv -= st * clamp(k, 0.0, 1.0);
+  }
+  vec2 e = max(vec2(1.0 / 512.0, 1.0 / 1024.0), vec2(length(vec2(gx.x, gy.x)), length(vec2(gx.y, gy.y))) * 0.7);
+  float h0 = BARKH(uv), hu = BARKH(uv + vec2(e.x, 0.0)), hv = BARKH(uv + vec2(0.0, e.y));
+  barkG = (U * (hu - h0) / e.x + W * (hv - h0) / e.y) * deep * on; float g = length(barkG); barkG *= min(1.0, 2.2 / max(g, 1e-3));
+  vec4 t = vec4(BARKT(uv).rgb * skin, 1.0); if (vLay.w > 0.5) t.rgb *= mix(1.0, 0.5 + 0.62 * smoothstep(0.08, 0.62, h0), on); // dark down in the cracks
+  t.rgb = mix(t.rgb, bkCol * (0.72 + 0.5 * h0), bkLich * smoothstep(0.2, 0.5, h0) * 0.85); return t; // (it grows on the ridges)
+}
+// a leaf's own shape: its veins and curl, read from its light and dark, within 20 m
+void leafRelief(vec2 uv) {
+  float dist = length(vViewPosition), on = 1.0 - smoothstep(10.0, 20.0, dist); if (on <= 0.0) return; vec2 gx = dFdx(uv), gy = dFdy(uv);
+  vec3 N = normalize(vNormal), p1 = dFdx(-vViewPosition), p2 = dFdy(-vViewPosition), r1 = cross(p2, N), r2 = cross(N, p1); float det = dot(p1, r1); det = abs(det) < 1e-12 ? 1e-12 : det;
+  vec3 U = (r1 * gx.x + r2 * gy.x) / det, W = (r1 * gx.y + r2 * gy.y) / det; vec2 e = max(1.5 / vLay.zw, vec2(length(vec2(gx.x, gy.x)), length(vec2(gx.y, gy.y))) * 0.7);
+  float h0 = BARKH(uv), hu = BARKH(uv + vec2(e.x, 0.0)), hv = BARKH(uv + vec2(0.0, e.y));
+  barkG = (U * (hu - h0) / e.x + W * (hv - h0) / e.y) * 0.004 * on; float g = length(barkG); barkG *= min(1.0, 0.7 / max(g, 1e-3));
+}
+`;
 function patchNear(mat, U, sway, leaf, pack = null) { // pack: leaves and wood in one mesh, the texture by layer (packnear.js)
   const LEAF = pack ? 'vLay.y > 0.5' : 'true';
   const SW = { value: sway };
   mat.onBeforeCompile = sh => {
-    for (const k of ['uNear', 'uBand', 'uTime', 'uWind', 'uGust', 'uSunDir', 'uSunCol']) sh.uniforms[k] = U[k];
+    for (const k of ['uNear', 'uBand', 'uTime', 'uWind', 'uWindDir', 'uGust', 'uSunDir', 'uSunCol']) sh.uniforms[k] = U[k];
     if (pack) sh.uniforms.uArr = pack.uArr;
     sh.uniforms.uSway = SW; // a uniform, not a constant: every species shares the same two programs (each one costs half a second to compile on Windows)
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nuniform float uNear, uBand, uTime, uWind, uGust, uSway; varying float vNearFade;')
+      .replace('#include <common>', `#include <common>\nuniform float uNear, uBand, uTime, uWind, uGust, uSway; varying float vNearFade;\n${WIND_GLSL}${SWAY_GLSL}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         #ifdef USE_INSTANCING
           vec3 ipos = vec3(instanceMatrix[3]);
           vNearFade = 1.0 - smoothstep(uNear, uNear + uBand, distance(ipos, cameraPosition));
-          float hgt = max(transformed.y, 0.0), ph = dot(ipos.xz, vec2(0.13, 0.17));
-          float wave = 0.5 + 0.5 * sin(dot(ipos.xz, vec2(0.013, 0.007)) - uTime * 1.7), sw = uWind * uSway * hgt * hgt / (1.0 + hgt) * (0.6 + uGust * wave); // gusts roll across as waves
-          transformed.x += sin(uTime * 1.3 + ph + transformed.y * 0.4) * sw;
-          transformed.z += cos(uTime * 1.1 + ph * 1.3 + transformed.x * 0.4) * sw * 0.7;
-          ${pack ? 'if (aLay.y > 0.5) ' : ''}${leaf ? 'transformed += objectNormal * sin(uTime * 6.3 + dot(transformed, vec3(3.1, 1.7, 2.3)) + ph) * 0.025 * uWind * min(hgt, 1.0);' : ''}
+          transformed += plantSway(transformed, objectNormal, instanceMatrix, ${pack ? 'aLay.y' : leaf ? '1.0' : '0.0'});
         #else
           vNearFade = 1.0;
+          #ifdef SKIRT
+            vNearFade = 1.0 - smoothstep(24.0, 29.0, distance((modelMatrix * vec4(position, 1.0)).xyz, cameraPosition)); // roots and twigs (skirts.js)
+          #endif
         #endif`);
     let fs = sh.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying float vNearFade; uniform vec3 uSunDir, uSunCol;')
@@ -313,14 +393,23 @@ function patchNear(mat, U, sway, leaf, pack = null) { // pack: leaves and wood i
           float thru = pow(max(dot(-V, Ls), 0.0), 3.0);
           reflectedLight.directDiffuse += diffuseColor.rgb * uSunCol * thru * 0.22 * vec3(1.0, 1.08, 0.55) * RECIPROCAL_PI; }`);
     if (pack) {
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aLay; flat varying vec4 vLay;').replace('#include <begin_vertex>', 'vLay = aLay;\n#include <begin_vertex>');
-      fs = fs.replace('#include <common>', '#include <common>\nprecision mediump sampler2DArray; uniform sampler2DArray uArr; flat varying vec4 vLay;')
-        .replace('#include <map_fragment>', '{ vec4 t = texture(uArr, vec3(vMapUv, vLay.x)); if (vLay.y < 0.5) t.a = 1.0; diffuseColor *= t; }')
-        .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vLay.y > 0.5 ? 0.75 : 0.92;');
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aLay; flat varying vec4 vLay; varying vec3 vWood;').replace('#include <begin_vertex>', 'vLay = aLay; vWood = position;\n#ifdef SKIRT\nvWood.y = 0.3 + position.y * 0.02;\n#endif\n#include <begin_vertex>');
+      fs = fs.replace('#include <common>', '#include <common>\nprecision mediump sampler2DArray; uniform sampler2DArray uArr; flat varying vec4 vLay; varying vec3 vWood;')
+        .replace('#include <normal_pars_fragment>', `#include <normal_pars_fragment>\n${BARK_GLSL}`)
+        .replace('#include <map_fragment>', '{ vec4 t; if (vLay.y > 0.5) { t = texture(uArr, vec3(vMapUv, vLay.x)); leafRelief(vMapUv); } else t = vLay.z < 0.5 ? vec4(1.0) : bark(vMapUv); diffuseColor *= t; }' /* (vLay.z 0: a fallen leaf, its colour in the vertices) */)
+        .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(normal - barkG);')
+        .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vLay.y > 0.5 ? mix(0.75, 0.56, step(1e-5, dot(barkG, barkG))) : 0.9;');
     }
     sh.fragmentShader = fs;
   };
-  mat.customProgramCacheKey = () => 'nearveg5' + (pack ? 'pack' : leaf ? 'leaf' : '');
+  mat.customProgramCacheKey = () => 'nearveg9' + (pack ? 'pack' : leaf ? 'leaf' : '');
+}
+
+// a packed model's bark for what isn't an instance of it: the roots and twigs laid on the ground round its trees (skirts.js)
+export function skirtMaterial(THREE, U, rec, v) {
+  const lod = rec.lods[v]; if (!lod || !lod.pack) return null; if (lod.pack.skirt) return lod.pack.skirt;
+  const m = lod.mats[0].clone(); m.vertexColors = true; m.side = THREE.DoubleSide; m.roughness = 0.92; m.metalness = 0; m.alphaTest = 0.5; m.alphaToCoverage = true; m.envMapIntensity = 0.4; m.defines = { ...m.defines, SKIRT: 1 };
+  patchNear(m, U, 0, true, lod.pack); m.name = 'skirt:' + rec.name; return lod.pack.skirt = m;
 }
 
 // ---------------------------------------------------------------- the renderer
@@ -505,7 +594,7 @@ export class Vegetation {
         m.aoMap = m.roughnessMap = m.metalnessMap = m.emissiveMap = null; // the AO is in the vertex colours; with only a colour map every species shares one leaf and one wood program
         patchNear(m, sp.near != null ? { ...this.U, uNear: { value: sp.near } } : this.U, sp.sway ?? 0.012, leaf, lod.pack); return m;
       });
-      const im = this._nearMesh(lod.geo, lod.pack ? mats[0] : mats, 64, `near:${name}/${v}`); if (lod.pack) im.customDepthMaterial = packDepth(THREE, lod.pack);
+      const im = this._nearMesh(lod.geo, lod.pack ? mats[0] : mats, 64, `near:${name}/${v}`); if (lod.pack) im.customDepthMaterial = packDepth(THREE, lod.pack, { U: this.U, sway: sp.sway ?? 0.012, glsl: WIND_GLSL + SWAY_GLSL });
       if (this.opts.farLayer != null && sp.near == null) im.layers.enable(this.opts.farLayer); // a tree (not a shrub, which hands over by 30 m) shadows the far cascade too
       if (hide) im.visible = false; this.scene.add(im); of[v] = im; this.near.set(`${si}/${v}`, im); if (this.added) this.added.push(im);
     });

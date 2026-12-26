@@ -27,3 +27,23 @@ ElectroNick.
 | `imp/yucca_*`, `lod/yucca_b.glb` | spineless yucca | [Realistic HD Spineless yucca (28/30)](https://sketchfab.com/3d-models/none-4c979638fb514601ba1207814d1e54c8) | PlantCatalog |
 | `imp/opuntia_*`, `lod/opuntia_a.glb` | prickly pear | [Realistic HD Barbary fig (23/54)](https://sketchfab.com/3d-models/none-fcedb45ec316450f96309ace6b636195) | PlantCatalog |
 | `imp/opuntia_*`, `lod/opuntia_b.glb` | prickly pear | [Realistic HD Barbary fig (36/54)](https://sketchfab.com/3d-models/none-1bf72033680c41508b1ae259b6d61e65) | PlantCatalog |
+
+# Bark and leaves
+
+`bark.webp` is packed and recoloured by `tools/nature/pack_bark.py` from:
+
+| Bark | Source | Licence |
+| --- | --- | --- |
+| oak, olive, pepper (`bark_willow_02`), blue gum (`eucalyptus_bark`), pines (`pine_bark`) | [Poly Haven](https://polyhaven.com) | CC0 |
+| sycamore (`american_sycamore`), scrub stems (`sagebrush_branch`) | [SeedThree](https://github.com/SkyeShark/SeedThree) by SkyeShark | MIT |
+| manzanita (a red, peeling bark) | [higgs-foliage](https://github.com/jalexiscv/higgs-foliage) by jalexiscv | MIT |
+
+`../pbr/atlas/leaf_sycamore_*` and `leaf_willow_*` (the oleanders' leaves) are SeedThree's leaf sheets (MIT), cut to 512 px and toned
+down. SeedThree says some of its pictures were made with an image generator; the others come from CC0 photographs.
+
+# Scrub sprigs
+
+`sprig_*.webp` (chamise, buckwheat, black sage, coyote brush, monkeyflower, oleander, rosemary, boxwood; California sagebrush from its rosemary and white
+sage from its brittlebush, recoloured) are clippings of plants grown with
+[PolyPlant](https://github.com/henry-luo/polyplant) by Henry Luo (MIT), which ports [TreeGen](https://github.com/SamG-Coder/ProcThreeTree) by SamG-Coder
+and contributors (MIT), drawn into pictures by `tools/nature/pack_sprigs.mjs`. Both licences: `LICENSE-bark-leaves.md`.

@@ -155,4 +155,3 @@ function show(r, sec) {
   el.innerHTML = `<div class="rb-d">${r.district}<span class="rb-s">${sec}</span></div><div class="rb-n">${r.name}</div><div class="rb-l"></div><div class="rb-t">${r.tag}</div>`;
   el.hidden = false; void el.offsetWidth; hideT = 3.6;
 }
-export function currentRegion() { return cur; }

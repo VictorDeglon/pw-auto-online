@@ -69,7 +69,6 @@ export function fadeTo(k) { ensureUI().fade.style.opacity = String(k); }
 function card(html) { const c = ensureUI().card; if (html) { c.innerHTML = html; c.style.opacity = '1'; } else c.style.opacity = '0'; }
 
 // ------------------------------------------------------------------ camera
-const V3 = () => new ctx.THREE.Vector3();
 export const CINE = {
   get active() { return C.active; }, get beat() { return C.active ? C.i : -1; },
   camera(camera, dt) {

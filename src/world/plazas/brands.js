@@ -9,8 +9,6 @@ const SANS = '"Archivo Black", "Arial Black", sans-serif', KANIT = '"Kanit", "Ar
 const SERIF = '"Playfair Display", Georgia, serif', GARA = '"Cormorant Garamond", Georgia, serif', RYE = '"Rye", Georgia, serif', NUNITO = '"Nunito Sans", Arial, sans-serif';
 const LILITA = '"Lilita One", "Arial Black", sans-serif', MONT = '"Montserrat", Arial, sans-serif', ARVO = '"Arvo", Georgia, serif', JOSE = '"Josefin Sans", Arial, sans-serif';
 const PACI = '"Pacifico", cursive', LOB = '"Lobster", cursive', LORA = '"Lora", Georgia, serif', OSW = '"Oswald", "Arial Narrow", sans-serif';
-export const BRAND_FONTS = ['Archivo Black', 'Kanit:ital,wght@1,800', 'Poppins:wght@600;700', 'Playfair Display:ital,wght@0,800;1,800', 'Cormorant Garamond:wght@700', 'Nunito Sans:wght@800;900',
-  'Lilita One', 'Montserrat:wght@800', 'Arvo:wght@700', 'Josefin Sans:wght@700', 'Pacifico', 'Lobster', 'Lora:ital,wght@1,700', 'Oswald:wght@600'];
 const LOAD = ['400 40px "Archivo Black"', 'italic 800 40px "Kanit"', '700 40px "Poppins"', '800 40px "Playfair Display"', 'italic 800 40px "Playfair Display"', '700 40px "Cormorant Garamond"', '900 40px "Nunito Sans"',
   '400 40px "Lilita One"', '800 40px "Montserrat"', '700 40px "Arvo"', '700 40px "Josefin Sans"', '400 40px "Pacifico"', '400 40px "Lobster"', 'italic 700 40px "Lora"', '600 40px "Oswald"', '400 40px "Rye"'];
 
@@ -135,7 +133,6 @@ export function brandLogo(THREE, key, aspect = 4.4) {
   if (!fontsReady) whenFonts().then(() => draw(rec));
   return tex;
 }
-export function brandName(key) { return BRANDS[key] ? BRANDS[key].name : null; }
 let fontP = null;
 function whenFonts() {
   if (fontP) return fontP;

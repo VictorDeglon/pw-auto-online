@@ -120,7 +120,7 @@ class Kit {
 const add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
 const lerp3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 
-const WOOD = [1, 1, 1], ARMC = [1, 1, 1], GALV = [1, 1, 1], GLAZE_G = [0.8, 0.8, 0.77], GLAZE_B = [0.42, 0.27, 0.17], POLY = [0.5, 0.52, 0.52], BLACK = [0.05, 0.05, 0.055], HARD = [0.7, 0.71, 0.72], CAN = [0.6, 0.62, 0.6], YELLOW = [0.95, 0.75, 0.08];
+const WOOD = [1, 1, 1], ARMC = [1, 1, 1], GALV = [1, 1, 1], GLAZE_G = [0.8, 0.8, 0.77], GLAZE_B = [0.42, 0.27, 0.17], POLY = [0.5, 0.52, 0.52], HARD = [0.7, 0.71, 0.72], CAN = [0.6, 0.62, 0.6], YELLOW = [0.95, 0.75, 0.08];
 
 // a porcelain pin insulator (15 kV) standing on its steel pin at p: three skirts and a crown with the tie groove
 function pinInsulator(K, p, col) {

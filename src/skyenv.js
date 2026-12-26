@@ -10,8 +10,7 @@
 // reflections keep the sky as bright as it looks: three's IBL irradiance is patched to multiply by it.
 //   const ENV = createSkyEnv(THREE, renderer, SKYFX, 128)   scene.environment = ENV.texture
 //   ENV.update(dt)   every frame (cheap unless it's refreshing)   ENV.diffuse = k   ENV.sat = k
-export function createSkyEnv(THREE, renderer, SKYFX, size = 128) {
-  const U = SKYFX.U;
+export function patchSkyLight(THREE) { // three's own use of an environment, changed for every standard material (once, before any is compiled)
   // Rough surfaces also lose most of their reflection to their own micro-shadowing (Unreal takes it from AO as
   // "specular occlusion"); without that a dry road or hillside seen at a low angle turns sky-coloured.
   // Shade isn't lit by the open sky alone: light bounced off sunny walls, ground and trees mixes in, so the sky light in
@@ -28,6 +27,10 @@ export function createSkyEnv(THREE, renderer, SKYFX, size = 128) {
     if (parameters.uniforms) { parameters.uniforms.envDiffuse = DIFF; parameters.uniforms.envRough = ROUGH; parameters.uniforms.envSat = SAT; }
     return base.call(this, object, parameters, r);
   };
+  return { DIFF, ROUGH, SAT };
+}
+export function createSkyEnv(THREE, renderer, SKYFX, size = 128) {
+  const U = SKYFX.U, { DIFF, ROUGH, SAT } = patchSkyLight(THREE);
   const cubeRT = new THREE.WebGLCubeRenderTarget(size, { type: THREE.HalfFloatType, generateMipmaps: false });
   const cubeCam = new THREE.CubeCamera(1, 1000, cubeRT);
   const scene = new THREE.Scene();

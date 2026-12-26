@@ -45,13 +45,6 @@ export function roadEdgeDist(w, x, z, out) {
   out[0] = best; out[1] = bt; return out;
 }
 
-export function filterTrees(trees, w) { const it = filterTreesSteps(trees, w); let r; while (!(r = it.next()).done); return r.value; }
-// the same a few milliseconds at a time between the game's frames (in one go it held the game for two seconds)
-export async function filterTreesAsync(trees, w, ms = 6) {
-  const it = filterTreesSteps(trees, w); let t = performance.now(), r;
-  while (!(r = it.next()).done) if (performance.now() - t > ms) { await new Promise(res => setTimeout(res, 0)); t = performance.now(); }
-  return r.value;
-}
 // a tree's own tests (roads and sidewalks, buildings, pools, water, parking and playing fields, excluded places):
 // treeTests(trees, w, radius, stats) -> test(i) -> KEEP or DROP; it sets radius[i] (capped where a canopy overhangs a road)
 function treeTests(trees, w, radius, stats) {

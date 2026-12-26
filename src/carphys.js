@@ -139,7 +139,7 @@ export function settleHit(v, hard = 1) {
   S.tc = 1; S.shift = 0; S.ax *= 0.3; S.ay *= 0.3; S.calm = Math.max(S.calm || 0, clamp(hard, 0.3, 1));
   if (!P.ev && S.gear > 0) { let g = 1; for (let i = 0; i < P.gears.length; i++) { g = i + 1; if (Math.abs(w) * P.gears[i] * RPM < P.red * 0.7) break; } S.gear = g; }
 }
-const _F = [0, 0], _W = { x: 0, y: 0 }, _w0 = [0, 0, 0, 0];
+const _F = [0, 0], _w0 = [0, 0, 0, 0];
 // One frame of driving. inp: { thr -1..1 (S brakes, then reverses), steer -1..1 (+ left), brake (a held stop),
 // hand (handbrake), dt }. env: { mu (surface x weather x tyres), crr, power (x damage, x upgrades), grip, vmax (a
 // governor), slope (sin of the pitch, + downhill), player, aids }. Moves v.pos, v.vel, v.rotY; sets v.speed, v.steer.

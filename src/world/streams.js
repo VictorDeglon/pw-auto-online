@@ -7,8 +7,9 @@
 //  - riffles: white water where the bed drops (foam streaked out along the flow), and spray thrown up at the steepest
 //    drops; a band of dark wet sand and gravel either side.
 //  - the season: winter's rains fill them; by summer most are a thread of water in a dry bed (uFlow, from the month).
-//   const C = createStreams(THREE, scene, WU, normals, data, { groundAt, q })   (WU: src/world/water.js's uniforms)
+//   const C = createStreams(THREE, scene, WU, normals, data, { groundAt, q, grab })   (WU: src/world/water.js's uniforms)
 //   C.update(dt, camera, month)   C.count (lines) C.km
+import { mirror } from './waterfx.js';
 const TILE = 500;
 
 export function createStreams(THREE, scene, WU, normals, data, o) {
@@ -93,8 +94,9 @@ export function createStreams(THREE, scene, WU, normals, data, o) {
         { vec3 wT = normalize(vec3(vT.x, 0.0, vT.y)), wB = vec3(-wT.z, 0.0, wT.x);        // the ripples in the channel's frame (across, along) on its real tilt
           vec3 gW = normalize((vec4(normal, 0.0) * viewMatrix).xyz);
           normal = normalize((viewMatrix * vec4(normalize(gW + wB * rip.x + wT * rip.y), 0.0)).xyz); }`);
+    mirror(mat, sh, o.grab, 'water * (1.0 - foam)');
   };
-  mat.customProgramCacheKey = () => 'creek2';
+  mat.customProgramCacheKey = () => 'creek3';
   const meshes = [];
   for (const t of tiles.values()) {
     const g = new THREE.BufferGeometry();

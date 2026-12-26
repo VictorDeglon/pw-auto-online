@@ -591,7 +591,6 @@ export const wallSeed = (look, s) => (look + Math.min(0.9995, ((s % 1) + 1) % 1)
 const half = x => { if (!(x > 0)) return 0; const s = 2 ** (Math.floor(Math.log2(x)) - 10); return Math.floor(x / s) * s; }; // as a half float keeps it (the facade attribute is stored so)
 export const ownOf = seed => { const s = half(seed) * 16; return s - Math.floor(s); }; // the wall's own fraction
 const pickN = (w, k, b, n) => { const x = w * k + b; return Math.floor((x - Math.floor(x)) * n); };
-const sH11 = n => { const x = Math.sin(n * 91.3458) * 47453.5453; return x - Math.floor(x); };
 export function openings(o) {
   const { style, role, fH } = o, own = ownOf(o.seed), floors = Math.max(1, Math.min(7, o.floors)), main = role === 1, front = main || role === 3, back = role === 2, out = []; // (3: a street wall beside the main one, windows but no door)
   if (style === 0 || style === 5 || style === 7) { // a house, apartments, a hall, townhouses (a unit at a time on the street and back walls)

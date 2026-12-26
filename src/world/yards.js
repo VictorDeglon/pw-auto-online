@@ -69,7 +69,7 @@ export function planYard(flat, roles, H, rnd) {
   // a front-yard tree, halfway out, off the drive and the walk
   if (rnd() < 0.6) {
     const d = reach(Y.door > fl / 2 ? fl * 0.2 : fl * 0.8, 40); const u = Y.door > fl / 2 ? fl * 0.2 : fl * 0.8;
-    if (d > 6) { const sp = ['jacaranda', 'jacaranda', 'pepper', 'pepper', 'palm_fan', 'palm_fan', 'olive', 'olive', 'palm_date', 'slender', 'palm_queen', 'palm_queen', 'citrus', 'citrus', 'yucca'][Math.floor(rnd() * 15)];
+    if (d > 6) { const sp = ['jacaranda', 'crape', 'pepper', 'birch', 'palm_fan', 'palm_fan', 'olive', 'crape', 'palm_date', 'sapling', 'palm_queen', 'palm_queen', 'citrus', 'citrus', 'yucca'][Math.floor(rnd() * 15)];
       // on a narrow lot the far end can be where the driveway is: then the other end, or no tree (no rnd() here, so the
       // rest of the yard and the town after it come out as before)
       const paved = [Y.drive, Y.walk, Y.walk2, Y.stoop].filter(Boolean), off = p => clear(p) && !paved.some(q => nearQuad(q, p[0], p[1], 1.4));

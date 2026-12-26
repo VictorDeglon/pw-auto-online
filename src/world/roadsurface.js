@@ -31,7 +31,8 @@ import { narrow, TAPER } from './lanes.js';
 const CELL = 4;      // raster cell (m); the raster only decides WHICH road a point belongs to, distances are exact. Where two roads' asphalt
 // reaches into one cell the point itself decides (_pick): by cells, a side street's mouth was partly the main road's raised walk
 const EDGE = 0.01;    // the curb line itself is the gutter's (m): what's drawn along it, asphalt and gutter, asks for points right on it, and rounding sent 4 in 10 up onto the walk
-const FLARE = 0.9;   // beside a drive's mouth the walk comes down to it over this much (m)
+const FLARE = 0.9;   // beside a drive's mouth the walk comes down to it over this much (m): the standard's 3 ft wings
+export const APRON_L = 1.0, LIP = 0.025; // a house's drive climbs from its 1 in lip at the gutter to the walk's height in its first metre; the walk behind that stays level
 const JOIN = 10, MIX_R = 5; // where two streets meet, the one that gives way eases into the other's edge over its last JOIN metres; roads that only pass each other (carriageways side by side, a ramp along a road) over MIX_R (_surf)
 const MIX = JOIN;    // how far off its asphalt a road is still looked at for that (m; no less than JOIN, or its say would end at a cell's edge): which roads those are is kept by raster cell
 export const CROWN = 0.02, CURB_H = 0.15, LIFT = 0.0, FLAT = 14, BENCH = 0; // a 2% crown sheds water to the gutters; a real 15 cm curb where the road has one; the walk and the bench behind it sit up at curb height
@@ -208,6 +209,16 @@ export class RoadSurface {
       if (hit) { c.off = true; n++; for (const [i, side, v] of c.cs) { const l = cuts[i][side], k = l.indexOf(v); if (k >= 0) l.splice(k, 1); } } }
     let o = 0; for (const c of corners) { delete c.cs; if (!c.off) corners[o++] = c; } corners.length = o; this.doubled = n;
   }
+  // Where a residential street comes in between two curb returns: the ends of the line its cross gutter follows (index.html crossGutter lays it, if the
+  // ground falls the right way). Kept on the first of the two corners as xg
+  _planCross() {
+    const by = new Map(); let n = 0; for (const c of this.corners) { if (!c.town || c.flat) continue; const k = c.x.toFixed(1) + ',' + c.z.toFixed(1); let l = by.get(k); if (!l) by.set(k, l = []); l.push(c); }
+    for (const l of by.values()) for (let i = 0; i < l.length; i++) for (let j = i + 1; j < l.length; j++) { const c = l[i], d = l[j]; for (const s of [c.ra, c.rb]) { if (c.xg || (s !== d.ra && s !== d.rb) || this.roads[s][1] !== 4) continue;
+      const mc = s === c.ra ? c.tb : c.ta, md = s === d.ra ? d.tb : d.ta, o1 = s === c.ra ? c.rb : c.ra, o2 = s === d.ra ? d.rb : d.ra; if (o1 === s || o2 === s || this.roads[o1][1] < 3 || this.roads[o2][1] < 3) continue;
+      const n1 = [(c.cx - mc[0]) / c.R, (c.cz - mc[1]) / c.R], n2 = [(d.cx - md[0]) / d.R, (d.cz - md[1]) / d.R], L = Math.hypot(md[0] - mc[0], md[1] - mc[1]); if (L < 8 || L > 40 || n1[0] * n2[0] + n1[1] * n2[1] < 0.97 || Math.abs((md[0] - mc[0]) * n1[0] + (md[1] - mc[1]) * n1[1]) > 0.4) continue; // (both on the same straight side of the street it comes out on)
+      c.xg = { a: mc, b: md, R1: c.R, R2: d.R, n1, n2 }; n++; } }
+    return n;
+  }
   planJunctions() {
     const roads = this.roads, at = new Map(), key = (x, z) => Math.round(x * 2) + ',' + Math.round(z * 2), cum = [];
     roads.forEach((r, i) => {
@@ -263,9 +274,9 @@ export class RoadSurface {
     for (const c of cuts) if (c) for (const k in c) { // merge each side's intervals
       const l = c[k].sort((p, q) => p[0] - q[0]), out = []; for (const iv of l) { const last = out[out.length - 1]; if (last && iv[0] <= last[1]) last[1] = Math.max(last[1], iv[1]); else out.push(iv.slice()); } c[k] = out;
     }
-    this.stubs = this._dropStubs();
+    this.stubs = this._dropStubs(); this.crossed = this._planCross();
     const grid = this._cg = new Map(); // the corners by 16 m cell, for the height and asphalt queries
-    corners.forEach((c, n) => { const xs = [c.qx, c.ta[0], c.tb[0]], zs = [c.qz, c.ta[1], c.tb[1]]; if (c.ramp) for (const s of [1, -1]) { const a = c.R - c.ramp.L; xs.push(c.cx + c.ramp.ux * a - c.ramp.uz * s * 1.5); zs.push(c.cz + c.ramp.uz * a + c.ramp.ux * s * 1.5); }
+    corners.forEach((c, n) => { const xs = [c.qx, c.ta[0], c.tb[0], c.cx], zs = [c.qz, c.ta[1], c.tb[1], c.cz]; if (c.ramp) for (const s of [1, -1]) { const a = c.R - c.ramp.L; xs.push(c.cx + c.ramp.ux * a - c.ramp.uz * s * 1.5); zs.push(c.cz + c.ramp.uz * a + c.ramp.ux * s * 1.5); }
       for (let gx = Math.floor(Math.min(...xs) / 16); gx <= Math.floor(Math.max(...xs) / 16); gx++) for (let gz = Math.floor(Math.min(...zs) / 16); gz <= Math.floor(Math.max(...zs) / 16); gz++) { const k = gx * 100003 + gz; let l = grid.get(k); if (!l) grid.set(k, l = []); l.push(n); } });
     return corners.length;
   }
@@ -413,13 +424,13 @@ export class RoadSurface {
   }
   // How far below its height a street's walk is where a drive crosses it, and in the flares beside. out: metres from the
   // curb. A service road crosses level with the gutter, and the ground behind the walk eases back up over 2 m; a house's
-  // drive has the usual cut, the walk itself sloping from the gutter up to its back edge
+  // drive has the usual cut: an apron over the first metre from the curb, the walk level behind it
   mouthDrop(ri, q, out) {
     const M = this.mouths.get(ri); if (!M) return 0; const round = this.len[ri] < 1, sw = this.sw[ri]; let v = 0, L = M;
     if (!round) { let B = M.bins; if (!B) { B = M.bins = new Map(); for (const m of M) for (let k = Math.floor((m.s - m.hw - FLARE) / 8), e = Math.floor((m.s + m.hw + FLARE) / 8); k <= e; k++) { const l = B.get(k); if (l) l.push(m); else B.set(k, [m]); } } L = B.get(Math.floor(q.s / 8)); if (!L) return 0; }
     for (const m of L) {
       let ds; if (round && m.ux !== undefined) { /* a circle's drive; a lane's mouth on a stub of street under a metre long has no direction */ const dx = q.x - q.cx, dz = q.z - q.cz; if (dx * m.ux + dz * m.uz < 0) continue; ds = Math.abs(dx * m.uz - dz * m.ux) - m.hw; } else { ds = Math.abs(q.s - m.s) - m.hw; if (m.side && ((q.x - q.cx) * -q.tz + (q.z - q.cz) * q.tx) * m.side < 0) continue; }
-      if (ds >= FLARE) continue; const k = m.cut ? 1 - out / sw : out > sw ? 1 - (out - sw) / 2 : 1; if (k > 0) v = Math.max(v, (m.cut ? CURB_H - 0.012 : CURB_H) * Math.min(1, k) * (1 - Math.max(0, ds) / FLARE));
+      if (ds >= FLARE) continue; const k = m.cut ? 1 - out / Math.min(sw, APRON_L) : out > sw ? 1 - (out - sw) / 2 : 1; if (k > 0) v = Math.max(v, (m.cut ? CURB_H - LIP : CURB_H) * Math.min(1, k) * (1 - Math.max(0, ds) / FLARE));
     }
     return v;
   }
@@ -812,6 +823,25 @@ export class RoadSurface {
       end = t >= 1; cum += l; }
     return best;
   }
+  // The level a curb, its walk and the ground behind are built from at (x, z): the gutter's, straight across from there. So a walk
+  // is level from curb to back and its curb the same height all along, whatever lies behind it (it used to take its height from a
+  // blend of every road near, and leaned toward a car park's lane or an alley lower down). Round a corner it is the return's gutter,
+  // straight out from its centre. Behind the walk it eases into that blend (h) over 2.5 m; so it does in a median, and close by
+  // another street's asphalt where no corner is rounded off
+  _beside(ri, q, x, z, terrainAt, h) {
+    const w2 = this.hw(ri, q.s), g = this._bq || (this._bq = {}); let k = 1, e = q.d - w2, sw = this.sw[ri], gx = 0, gz = 0, ring = false;
+    const l = this._cg && this._cg.get(Math.floor(x / 16) * 100003 + Math.floor(z / 16));
+    if (l) for (const n of l) { const c = this.corners[n]; if (!c.town) continue; const dx = x - c.cx, dz = z - c.cz, r = Math.sqrt(dx * dx + dz * dz); if (r > c.R) continue;
+      const ax = c.ta[0] - c.cx, az = c.ta[1] - c.cz, bx = c.tb[0] - c.cx, bz = c.tb[1] - c.cz, D = ax * bz - az * bx; if (Math.abs(D) < 1e-3 || (dx * bz - dz * bx) / D < 0 || (ax * dz - az * dx) / D < 0) continue;
+      if (r < 0.05) return h; gx = c.cx + dx / r * c.R; gz = c.cz + dz / r * c.R; e = c.R - r; sw = c.sw; k = ease(r / Math.min(1.2, c.R)); ring = true; break; }
+    if (!ring) { if (q.d < 0.05 || this.medianAt(x, z)) return h; const f = w2 / q.d; gx = q.cx + (x - q.cx) * f; gz = q.cz + (z - q.cz) * f;
+      const cx = Math.floor((x - this.x0) / CELL), cz = Math.floor((z - this.z0) / CELL), M = cx < 0 || cz < 0 || cx >= this.nx || cz >= this.nz ? undefined : this._mixed.get(cz * this.nx + cx);
+      if (M !== undefined) { const pair = typeof M === 'number', o = this._bn || (this._bn = {}); for (let i = 0, K = pair ? 2 : M.length; i < K; i++) { const j = pair ? (i ? M % 65536 : Math.floor(M / 65536)) : M[i]; if (j === ri || !this.roads[j] || this.roads[j][1] > 5) continue;
+        this._near(j, x, z, o); if (o.s < 0.01 || o.s > this.len[j] - 0.01) continue; const m = o.d - this.hw(j, o.s); if (m < 3) k = Math.min(k, ease((m - 0.4) / 2.6)); } } }
+    if (e > sw) k *= 1 - ease((e - sw) / 2.5); if (k <= 0) return h;
+    let own = ri, qg = g; if (ring) { qg = this.query(gx, gz, g); if (!qg) return h; own = qg.road; } else { Object.assign(g, q); g.d = w2; g.x = gx; g.z = gz; }
+    const v = this._surf(own, qg, gx, gz, terrainAt); return v === v ? v * k + h * (1 - k) : h;
+  }
   // height of the built surface at (x, z) given the natural terrain function; null when off any corridor
   surfaceAt(x, z, terrainAt) {
     const q = this.query(x, z); if (!q) return null;
@@ -821,7 +851,7 @@ export class RoadSurface {
     if (d <= w2 + sw + 8 && this.inFillet(x, z)) return h; // a corner rounded off: asphalt to the curb return
     if (this._fg && this.fillAt(x, z)) return h; // paved between two carriageways
     const pk = this._pg && this.pocketAt(x, z); if (pk) return this._surf(pk.road, pk, x, z, terrainAt); // a turn lane cut into the median
-    const walk = h + (this.curb[ri] ? CURB_H : 0);
+    const walk = this.curb[ri] ? this._beside(ri, q, x, z, terrainAt, h) + CURB_H : h;
     const rd = this.curb[ri] ? Math.max(this.rampDrop(x, z), this.mouthDrop(ri, q, d - w2)) : 0;
     if (q.d <= w2 + sw) return walk - rd;
     const bed = walk - BENCH - rd;

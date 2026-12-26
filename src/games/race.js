@@ -7,7 +7,7 @@
 // where your car crossed the line). The boards keep each driver's best time per course.
 import { ctx } from '../ctx.js';
 import { DEFS } from './defs.js';
-import { canvasTex, concreteTex, instanced, baseBox, rectPoly, wallPoly, createScreen, screenStand, textSign, speckle, rng, FONT_D } from './kit.js';
+import { canvasTex, concreteTex, instanced, baseBox, rectPoly, wallPoly, createScreen, screenStand, textSign, speckle, rng } from './kit.js';
 import { buildTunnels, flatGround, gridGround, groundMat, horizon, fence, arrival } from './base.js';
 import { createCrowd, standSeats, CHEER } from './crowd.js';
 import { HUD, lapTime } from './hud.js';

@@ -9,7 +9,6 @@
 // { seat, bars, pegs, stand, crank } } with the front wheel's pivot carrying the fork and the bars (it steers).
 //   const m = buildTwoWheeler(THREE, 'bike', tint)
 
-const lin = h => new Array(3).fill(0).map((_, i) => ((h >> (16 - i * 8)) & 255) / 255);
 
 function tube(THREE, a, b, r, mat, sides = 8) {
   const d = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]), L = d.length(), g = new THREE.CylinderGeometry(r, r, L, sides);

@@ -107,7 +107,7 @@ function matchLines(X, Y) {
 export function planTapers(roads, signals) {
   const at = new Map(), key = (x, z) => Math.round(x * 2) * 1e6 + Math.round(z * 2), wayOff = (p, k, d) => { const x = p[k], z = p[k + 1]; let q = k + d; while (q + d >= 0 && q + d < p.length && Math.hypot(p[q] - x, p[q + 1] - z) < 3) q += d; const dx = p[q] - x, dz = p[q + 1] - z, l = Math.hypot(dx, dz) || 1; return [dx / l, dz / l]; };
   roads.forEach((r, i) => { if (!r || r[1] > 5 || !r.x) return; const p = r[3], n = p.length; r.tp = r.j0 = r.j1 = null;
-    for (const e of [0, 1]) { const k = e ? n - 2 : 0, q = key(p[k], p[k + 1]), d = wayOff(p, k, e ? -2 : 2); let c = at.get(q); if (!c) at.set(q, c = []); c.push({ i, e, dx: d[0], dz: d[1] }); } });
+    for (const e of [0, 1]) { const k = e ? n - 2 : 0, q = key(p[k], p[k + 1]), d = wayOff(p, k, e ? -2 : 2), b = e ? k - 2 : 2, l = Math.hypot(p[b] - p[k], p[b + 1] - p[k + 1]) || 1; let c = at.get(q); if (!c) at.set(q, c = []); c.push({ i, e, dx: d[0], dz: d[1], sx: (p[b] - p[k]) / l, sz: (p[b + 1] - p[k + 1]) / l }); } }); // (sx, sz: the way of its very last piece)
   roads.forEach((r, i) => { if (!r || r[1] > 5 || !r.x) return; const p = r[3]; for (let k = 2; k < p.length - 2; k += 2) { const c = at.get(key(p[k], p[k + 1])); if (c) { const d = wayOff(p, k, 2); (c.mid || (c.mid = [])).push({ i, dx: d[0], dz: d[1] }); } } });
   const lit = signals && new Set(signals.flatMap(([x, z]) => { const o = []; for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) o.push((Math.floor(x / 12) + a) * 1e5 + Math.floor(z / 12) + b); return o; }));
   let n = 0; const len = p => { let L = 0; for (let k = 0; k + 3 < p.length; k += 2) L += Math.hypot(p[k + 2] - p[k], p[k + 3] - p[k + 1]); return L; };
@@ -123,7 +123,7 @@ export function planTapers(roads, signals) {
     P.sort((u, v) => v[0] - u[0]);
     // (a road that ends where it began, a roundabout's ring, runs on into itself)
     for (const [, a, b] of P) { if (seen.has(a) || seen.has(b)) continue; seen.add(a); seen.add(b); const A = roads[c[a].i], B = roads[c[b].i], dw = (A[2] - B[2]) / 2;
-      for (const [p, q] of [[a, b], [b, a]]) roads[c[p].i][c[p].e ? 'j1' : 'j0'] = c[p].e ? [c[q].dx, c[q].dz] : [-c[q].dx, -c[q].dz]; // (the way the next piece runs: both end on the same line across the street, so there's no crack between them)
+      for (const [p, q] of [[a, b], [b, a]]) roads[c[p].i][c[p].e ? 'j1' : 'j0'] = c[p].e ? [c[q].sx, c[q].sz] : [-c[q].sx, -c[q].sz]; // (the way the next piece runs: both end on the same line across the street, so there's no crack between them)
       for (const [p, q, r] of [[a, b, A], [b, a, B]]) { const o = roads[c[q].i]; if (r.x.pk && o.x.pk && c[p].e === 0 && c[q].e === 1) r.x = { ...r.x, back: null, pk: { ...r.x.pk, from: o.x.pk.n * o.x.pk.w } }; } // a turn lane carried on from the piece before: it's open already
       if (Math.abs(dw) < 0.05 || across(c[a], c[b])) continue; if (dw > 0) taper(c[a], dw, c[b]); else taper(c[b], -dw, c[a]); } }
   return n;
@@ -137,6 +137,26 @@ export function lineSpan(tp, k, s0, s1) { return tp ? [tp.m0 && tp.m0[k] === nul
 // ---- the town's data with the map's lanes in it: D as poway-data.js has it, R data/roads.json; clear(want, least, walk, pts): how
 // wide the buildings along a road let it be. Fills D.roads[i][2] and .x, adds the streets D lacks, and returns
 //   { edge(i): [section along edge i, its width], bans, stats }
+
+// Where one street runs on into another round a bend (a tract's streets change name at the corner), each used to end square and
+// the outside of the bend lay open. The last metres of both are bent into one curve, wide enough for the walk inside it, and
+// they meet in its middle; the driving network's lines and their node go with them. -> how many
+function roundElbows(D) {
+  const at = new Map(), key = (x, z) => Math.round(x * 2) * 1e6 + Math.round(z * 2), hyp = Math.hypot, len = p => { let L = 0; for (let k = 0; k + 3 < p.length; k += 2) L += hyp(p[k + 2] - p[k], p[k + 3] - p[k + 1]); return L; };
+  D.roads.forEach((r, i) => { if (r[1] < 1 || r[1] > 5) return; const p = r[3], n = p.length - 2; for (let k = 0; k <= n; k += 2) { const q = key(p[k], p[k + 1]); let c = at.get(q); if (!c) at.set(q, c = { e: [], mid: 0 }); if (k === 0 || k === n) c.e.push([i, k > 0]); else c.mid++; } });
+  // the point d metres from line p's end, and the line with everything after it turned into the half curve [q1, q2, q3]
+  const back = (p, last, d) => { let k = last ? p.length - 2 : 0; const s = last ? -2 : 2; for (;;) { const l = hyp(p[k + s] - p[k], p[k + s + 1] - p[k + 1]); if (l >= d) return { k: k + s, x: p[k] + (p[k + s] - p[k]) * d / l, z: p[k + 1] + (p[k + s + 1] - p[k + 1]) * d / l }; d -= l; k += s; } };
+  const bend = (p, last, A, C) => { if (last) p.splice(A.k + 2, p.length, A.x, A.z, ...C.flat()); else p.splice(0, A.k, ...C.slice().reverse().flat(), A.x, A.z); };
+  const nodes = new Map(); for (let i = 0; i < D.nodes.length; i += 2) nodes.set(key(D.nodes[i], D.nodes[i + 1]), i / 2); let n = 0, ends = null;
+  for (const [q, c] of at) { if (c.e.length !== 2 || c.mid || c.e[0][0] === c.e[1][0]) continue; const P = c.e.map(([i]) => D.roads[i][3]), L = Math.min(...P.map(len)); if (L < 7) continue;
+    const k0 = c.e[0][1] ? P[0].length - 2 : 0, X = P[0][k0], Z = P[0][k0 + 1], u = P.map((p, j) => { const b = back(p, c.e[j][1], 3); return [(b.x - X) / 3, (b.z - Z) / 3]; }), turn = Math.acos(Math.max(-1, Math.min(1, -(u[0][0] * u[1][0] + u[0][1] * u[1][1])))); if (turn < 0.62 || turn > 2.3) continue;
+    const h = turn / 2; let d = Math.min(12, L * 0.45, Math.max(4, 6.6 * Math.sin(h) / Math.cos(h) ** 2)), E = null; const node = nodes.get(q);
+    if (node !== undefined) { if (!ends) { ends = new Map(); D.edges.forEach((e, i) => { for (const w of [0, 1]) { let l = ends.get(e[w]); if (!l) ends.set(e[w], l = []); l.push([i, w === 1]); } }); } const l = ends.get(node) || []; if (l.length === 2 && l[0][0] !== l[1][0]) { E = l; d = Math.min(d, ...l.map(([i]) => len(D.edges[i][6]) * 0.45)); } }
+    if (d < 3) continue; const half = (A, B) => { const M = [(A.x + 2 * X + B.x) / 4, (A.z + 2 * Z + B.z) / 4], m = [(A.x + X) / 2, (A.z + Z) / 2]; return [0.25, 0.5, 0.75, 1].map(t => [A.x * (1 - t) ** 2 + 2 * m[0] * t * (1 - t) + M[0] * t * t, A.z * (1 - t) ** 2 + 2 * m[1] * t * (1 - t) + M[1] * t * t]); };
+    const round = list => { const A = list.map(([p, last]) => back(p, last, d)), C = [half(A[0], A[1]), half(A[1], A[0])]; list.forEach(([p, last], j) => bend(p, last, A[j], C[j])); return C[0][3]; };
+    const M = round(c.e.map(([, last], j) => [P[j], last])); if (E) { round(E.map(([i, last]) => [D.edges[i][6], last])); D.nodes[node * 2] = M[0]; D.nodes[node * 2 + 1] = M[1]; } n++; }
+  return n;
+}
 export function applyLanes(D, R, { clear, density }) {
   const A = R.add, nR = D.roads.length, nE = D.edges.length;
   for (const [i, v] of Object.entries(R.fix || {})) D.names[i] = v;
@@ -153,7 +173,7 @@ export function applyLanes(D, R, { clear, density }) {
   for (const [ei, l] of cut) { const E = D.edges[ei], p = E[6], end = E[1]; l.sort((a, b) => a[0] - b[0]); let more = 0; for (const c of l) { c[0] += more; if (c[2]) { p.splice(c[0], 0, D.nodes[c[1] * 2], D.nodes[c[1] * 2 + 1]); more += 2; } } let from = ei, k0 = l[0][0]; const pieces = []; E[6] = p.slice(0, k0 + 2); E[1] = l[0][1];
     l.forEach(([k, n], q) => { const k1 = q + 1 < l.length ? l[q + 1][0] : p.length - 2, b = q + 1 < l.length ? l[q + 1][1] : end; pieces.push(D.edges.length); er[D.edges.length] = er[ei]; D.edges.push([n, b, E[2], E[3], E[4], E[5], p.slice(k, k1 + 2), E[7], E[8]]); });
     moved.set(ei * 131072 + end, pieces[pieces.length - 1]); }
-  const stats = { roads: 0, added: A.roads.length, squeezed: 0, pockets: 0 };
+  const stats = { roads: 0, added: A.roads.length, squeezed: 0, pockets: 0, elbows: roundElbows(D) };
   D.roads.forEach((r, i) => { const v = rr[i]; if (r[1] > 5) return; const base = v >= 0 ? R.recs[v >> 1] : { f: [''], b: [''] }, t = r[1], p = r[3], m = (p.length >> 2) * 2, s = base.s;
     const dens = Math.max(density(p[m], p[m + 1]), density(p[0], p[1]), density(p[p.length - 2], p[p.length - 1])), town = t >= 1 && (dens >= 2.5 || (t <= 2 && dens >= 1.2) || !!(s && (s[0] || s[1]))), opt = { town, sep: R.sep[i] || 0, fast: (r[4] || 0) >= 50 };
     let X = section(base, t, opt); if (clear) { const w = clear(X.w, (X.F.length + X.B.length) * 2.7 + 0.4, t <= 2 ? 3.1 : 2.6, p); if (w < X.w - 0.01) { X = section(base, t, { ...opt, room: w }); stats.squeezed++; } }

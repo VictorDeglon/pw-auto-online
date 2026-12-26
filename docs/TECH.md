@@ -38,9 +38,24 @@ Both get a trial first, and stay only if they beat what's there in the benchmark
   Strategies for Accurate Indirect Occlusion* (2016), over the game's own half-resolution occlusion.
 - **Volumetric clouds**, at a quarter of the resolution and reused from frame to frame.
   [Cloud Atlas](https://github.com/Michalogene/cloud-atlas) (MIT, WebGL2) is the closest open example to learn from.
-- **Terrain** with one smooth set of normals and finer cells near you. No library fits: they generate made-up land, and
-  this map is a real place.
+- **Terrain** (written, `src/world/landnormals.js`, `src/world/erosion.js`) with one smooth set of normals and finer cells near
+  you. No library fits: they generate made-up land, and this map is a real place.
 - **Plants by ecotope**, as above.
+
+## Eight methods, and where each lives
+
+| Method | Where | State |
+|---|---|---|
+| Hydraulic erosion | `tools/world/erode.mjs` (once, offline), `src/world/erosion.js` | Rain over the real terrain on a 3.2 m grid: water gathers downhill and cuts (stream power, after Braun and Willett; hollows filled after Barnes), then single drops carve the rills (after Beyer). Two small maps come out: how far the ground moved, and where water runs. Nothing near a road, house, lot, lawn, creek or lake moves, and nothing more than 2.4 m. The map's middle only, not the hills beyond the photo |
+| Geometry clipmaps | `src/world/erosion.js` `clipmap()` | Two nested grids centred on the camera, 3.2 m triangles to 256 m and 6.4 m to 512 m, heights read from textures in the vertex shader ([Losasso and Hoppe 2004](https://hhoppe.com/proj/geomclipmap/), in the form of [Asirvatham and Hoppe 2005](https://developer.nvidia.com/gpugems/gpugems2/part-i-geometric-complexity/chapter-2-terrain-rendering-using-gpu-based-geometry)). Only over open hillside; the tiles' own mesh draws the rest, and everything past 512 m |
+| Texture splatting | `src/nature/ground.js` | Soil, dry grass, lawn, litter, rock and sand, blended by height; now also by the erosion's water map (washed grit in a gully, closed brush in the hollows, thin spurs) |
+| Rayleigh scattering | `src/atmosphere.js`, `src/sky.js` | Air, haze and ozone worked out along the view into a small table, after [Hillaire 2020](https://diglib.eg.org/handle/10.1111/cgf14050) |
+| Image based lighting | `src/skyenv.js` | The sky as drawn lights everything, redone as the sun moves |
+| Crepuscular rays | `src/post.js`, `src/volumetrics.js` | Screen-space shafts from the sun, and mist lit through the cloud and tree shadows |
+| Wave function collapse | `src/world/wfc.js`, `src/world/floorplans.js` | Lays out the shops' floors: tables and chairs, shelf runs, racks. The tiled kind from [Gumin's WaveFunctionCollapse](https://github.com/mxgmn/WaveFunctionCollapse) (MIT; written afresh, none of its code), with dead ends opened again a few cells at a time |
+| Interior mapping | `src/world/surfaces.js`, `src/world/shops.js` | Rooms behind the windows, drawn in the wall's own shader, until you walk up and the real room is built |
+
+Nanite is Unreal's own and can't run in a browser; the game's levels of detail do its job here.
 
 ## Looked at and left out
 
@@ -53,6 +68,23 @@ Both get a trial first, and stay only if they beat what's there in the benchmark
 | [ez-tree](https://github.com/dgreenheck/ez-tree) 1.1.0 (MIT) | Needs three.js 0.167 and a 24 MB package. The trees grown in `src/nature/proctrees.js` are already limb by limb, and of Poway's own species |
 | [Rapier](https://github.com/dimforge/rapier.js) 0.21.0 (Apache-2.0) | Good, but one physics engine is enough, and Jolt is the one Horizon uses |
 | [instanced-mesh](https://github.com/agargaro/instanced-mesh) 0.3.16 (MIT) | The game's own plant store already picks what's in view, with less memory a plant |
+
+## Plants from other engines
+
+What GitHub has for vegetation, and what came of it. Unreal's `.uasset` and Unity's `.fbx` files were read with small converters
+of our own (textures to WebP, meshes to glTF), so none of the engines is needed.
+
+| Source | Engine | Licence | Used for |
+| --- | --- | --- | --- |
+| [SeedThree](https://github.com/SkyeShark/SeedThree) | three.js | MIT | Sycamore and scrub-stem bark, sycamore and willow leaves (`assets/nature/CREDITS.md`). Its README says some pictures were made with an image generator |
+| [higgs-foliage](https://github.com/jalexiscv/higgs-foliage) | Godot | MIT | The red peeling bark, on the manzanitas |
+| [Poly Haven](https://polyhaven.com) | any | CC0 | Oak, gum and pine bark, each with its height map |
+| [PolyPlant](https://github.com/henry-luo/polyplant) | three.js | MIT | Chamise, buckwheat, black sage, coyote brush and monkeyflower on the hills, oleander, rosemary and boxwood in the yards; its rosemary and brittlebush recoloured stand for California sagebrush and white sage. A grown bush has 48,000 to 157,000 triangles, so `tools/nature/pack_sprigs.mjs` cuts clippings off it and draws them into the pictures on our own light bushes. Its oak, blue gum and pepper were tried too: their leaves are several times life size, so those trees stay our own. Over 1,500 more species to pick from |
+| [CARLA's content](https://bitbucket.org/carla-simulator/carla-content) | Unreal | CC BY 4.0 | Converted and compared: below what `proctrees.js` grows |
+| [MTree](https://github.com/Warwlock/MTree) | Unity | MIT | Converted and compared: its barks are plainer than the ones above |
+
+No open source had California sagebrush, white sage, toyon, manzanita, laurel sumac, scrub oak or chaparral yucca. The first two are look-alikes,
+the rest are still grown in `proctrees.js`. Left out: packs with Megascans or other paid assets inside, and any that forbid commercial use.
 
 ## Upgrading three.js
 

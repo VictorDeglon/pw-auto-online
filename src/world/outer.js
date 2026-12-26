@@ -179,7 +179,7 @@ export function createOuter(E) {
     yield* carve(t);
     t.ready = true; O.stats.data++;
   }
-  // the ground mesh: natural terrain, pushed under the asphalt and walks (as the core's clampUnderRoads does)
+  // the ground mesh: natural terrain, pushed under the asphalt and walks
   function* carve(t) {
     const hN = t.hN, x0 = t.x0, z0 = t.z0; t.phase = 'carve'; const hM = hN.slice();
     if (t.rs) {

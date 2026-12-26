@@ -15,6 +15,9 @@ README.md covers running, the emulators and the Firebase setup.
   and draws plans from above (usage in its header). Road data: `data/roads.json`, made by `tools/world/roadlanes.py`.
   After changing road geometry run it with `--bare --write`: it finds the bits of bare ground junctions leave and paves them
   (`data/medians.json`).
+- Quick looks, about a minute each instead of ten for the whole game: `node tools/world/streetview.mjs` draws one place's streets,
+  `node tools/nature/natureview.mjs` trees, turf and a pond, `node tools/world/roomview.mjs` the shops' rooms, all with the game's own code (usage in their headers).
+- The hills' gullies are baked: after roads or buildings change, `node tools/world/erode.mjs` (three and a half minutes; `--try` for one window).
 - Online state: `src/online/net.js` (database), `src/online/remote.js` (other players as Peds), `database.rules.json`
   (who may write what). Change the rules and the client together, and test with two emulator clients.
 - `.gitattributes` enforces LF.

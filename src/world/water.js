@@ -3,22 +3,22 @@
 //    shallow end to the deep end, with steps; the water takes the light by depth (turquoise in the deep end) and the
 //    sun's caustics dance on the floor. Some are lit at night. The surface is a Fresnel mirror: you see straight down
 //    into it, and the sky off it at a low angle.
-//  - lakes and reservoirs: dark, cold, choppy. Opaque green-black water whose chop follows the wind, whitecaps in a
-//    blow.
+//  - lakes and reservoirs: src/world/lakes.js.
 //  - the sea: a grid that follows you near the coast, with the Pacific swell coming in. Within a few hundred metres of
 //    the shore the crests line up with the beach (they read their distance to land from a field worked out round you),
 //    build as they shoal, break, and run up the sand as whitewater. heightAt() gives the same surface to swimmers,
 //    boards and boats.
 //  - fountains: tiered cast-stone fountains with water sheeting off each bowl, a jet, spray and ripples where it lands.
 //
-//   const W = createWater(THREE, scene, { normals, seaLevel, groundAt })
+//   const W = createWater(THREE, scene, { normals, seaLevel, groundAt, grab })   (grab: src/world/waterfx.js)
 //   W.pool.water / W.pool.shell     materials for the pools' meshes (vertex colour codes the shell, see addPool)
-//   W.lake / W.sea                  materials for lakes and the far sea
+//   W.sea                           the far sea's material
 //   W.fountain(x, y, z, size)       a working fountain
 //   W.update(dt, camera, { sunDir, sunCol, night, day, wind })
 //   W.ocean.heightAt(x, z)          the sea surface (null where there's no sea near)
 import { surfboardGeometry, boardMaterial, surfShack, BOARD_COLORS } from './surf.js';
 import { createWrack } from './wrack.js';
+import { mirror } from './waterfx.js';
 const NOISE = /* glsl */`
 float wH21(vec2 p) { uvec2 q = uvec2(ivec2(floor(p * 64.0 + 0.5))); uint n = q.x * 1597334677u ^ q.y * 3812015801u; n ^= n >> 15; n *= 2246822519u; n ^= n >> 13; n *= 3266489917u; n ^= n >> 16; return float(n >> 8) * (1.0 / 16777216.0); }
 vec2 wH22(vec2 p) { return fract(sin(vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)))) * 43758.5453); }
@@ -42,7 +42,7 @@ float wCaustic(vec2 p, float t) {
 `;
 
 // ---------------------------------------------------------------- pools
-function poolMaterials(THREE, WU, normals) {
+function poolMaterials(THREE, WU, normals, grab) {
   // the shell: vertex colour r = depth below the coping / 4 m, g = 1 on the floor and step treads, b = 1 if its light
   // is on at night (+0.5 on a lane line); uv = metres (along the wall, down; or across the floor)
   const shell = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6, metalness: 0, vertexColors: true });
@@ -91,12 +91,13 @@ function poolMaterials(THREE, WU, normals) {
           diffuseColor.a = clamp(0.06 + F, 0.0, 1.0); }
         #include <opaque_fragment>`)
       .replace('#include <premultiplied_alpha_fragment>', '');
+    mirror(water, sh, grab);
   };
-  water.customProgramCacheKey = () => 'poolwater1';
+  water.customProgramCacheKey = () => 'poolwater2';
   return { shell, water };
 }
 
-// ---------------------------------------------------------------- lakes and the far sea
+// ---------------------------------------------------------------- the far sea
 function darkWater(THREE, WU, normals, o) {
   const m = new THREE.MeshStandardMaterial({ color: o.color, roughness: o.rough ?? 0.07, metalness: 0, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -3 });
   m.onBeforeCompile = sh => {
@@ -147,7 +148,7 @@ float oceanWave(vec2 p, float t, out float br, out float ww, out float cr) {
   return y;
 }`;
 
-function createOcean(THREE, scene, WU, normals, seaLevel, groundAt, free) {
+function createOcean(THREE, scene, WU, normals, seaLevel, groundAt, free, grab) {
   const N = 160, CELL = 16, FS = N * CELL; // the field: 2.56 km round you
   const F = new Float32Array(N * N), H16 = new Uint16Array(N * N);
   const tex = new THREE.DataTexture(H16, N, N, THREE.RedFormat, THREE.HalfFloatType); tex.magFilter = tex.minFilter = THREE.LinearFilter; tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
@@ -193,9 +194,10 @@ function createOcean(THREE, scene, WU, normals, seaLevel, groundAt, free) {
         { // light through the face of a wave as it stands up (the green glow in a backlit wave)
           vec3 V = normalize(cameraPosition - vWP); float face = smoothstep(0.35, 0.8, cr) * br * (1.0 - foam);
           totalEmissiveRadiance += vec3(0.05, 0.2, 0.16) * face * pow(max(dot(-V, uSunDir), 0.0), 2.0) * 0.6; }`);
+    mirror(mat, sh, grab, '1.0 - foam');
   };
-  mat.customProgramCacheKey = () => 'ocean1';
-  const mesh = new THREE.Mesh(geo, mat); mesh.frustumCulled = false; mesh.visible = false; mesh.receiveShadow = true; mesh.name = 'ocean:near'; scene.add(mesh);
+  mat.customProgramCacheKey = () => 'ocean2';
+  const mesh = new THREE.Mesh(geo, mat); mesh.frustumCulled = false; mesh.visible = false; mesh.receiveShadow = true; mesh.name = 'ocean:near'; mesh.renderOrder = 1; scene.add(mesh); // after the land: its mirror looks in the picture so far
   const O = { mesh, U, active: false, cx: 1e9, cz: 1e9, wet: false, retry: 0, job: null };
   const isSea = (x, z, sea) => { const h = groundAt(x, z); return !(h === null || h === undefined || h > sea + 0.3); };
   // is there sea in the field round (cx, cz) at all? A look every 128 m: inland (all of Poway) that is the whole job
@@ -398,16 +400,15 @@ function createFountains(THREE, scene, WU, poolWater) {
 }
 
 export function createWater(THREE, scene, o) {
-  const WU = { uTime: { value: 0 }, uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color(1, 1, 1) }, uNight: { value: 0 }, uDay: { value: 1 }, uWind: { value: 1 }, uHole: { value: new THREE.Vector4() } };
-  const pool = poolMaterials(THREE, WU, o.normals);
-  const lake = darkWater(THREE, WU, o.normals, { color: new THREE.Color(0.012, 0.035, 0.036), rough: 0.1, s1: '0.045', s2: '0.13', s3: '0.31', k: '0.24' });
+  const WU = { uTime: { value: 0 }, uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color(1, 1, 1) }, uNight: { value: 0 }, uDay: { value: 1 }, uWind: { value: 1 }, uRain: { value: 0 }, uHole: { value: new THREE.Vector4() } };
+  const pool = poolMaterials(THREE, WU, o.normals, o.grab);
   const sea = darkWater(THREE, WU, o.normals, { color: new THREE.Color(0.012, 0.045, 0.065), s1: '0.012', s2: '0.05', s3: '0.15', k: '0.14', hole: true });
-  const ocean = createOcean(THREE, scene, WU, o.normals, o.seaLevel, o.groundAt, o.free);
+  const ocean = createOcean(THREE, scene, WU, o.normals, o.seaLevel, o.groundAt, o.free, o.grab);
   const fountain = createFountains(THREE, scene, WU, pool.water);
   return {
-    WU, pool, lake, sea, ocean, fountain,
+    WU, pool, sea, ocean, fountain,
     update(dt, cam, e) {
-      WU.uTime.value += dt; WU.uSunDir.value.copy(e.sunDir); WU.uSunCol.value.copy(e.sunCol); WU.uNight.value = e.night; WU.uDay.value = e.day; WU.uWind.value = e.wind;
+      WU.uTime.value += dt; WU.uSunDir.value.copy(e.sunDir); WU.uSunCol.value.copy(e.sunCol); WU.uNight.value = e.night; WU.uDay.value = e.day; WU.uWind.value = e.wind; WU.uRain.value = e.rain || 0;
       ocean.update(cam, WU.uTime.value); const h = ocean.hole(); WU.uHole.value.set(h[0], h[1], h[2], h[3]);
     },
   };

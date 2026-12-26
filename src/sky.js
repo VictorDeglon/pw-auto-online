@@ -1,7 +1,8 @@
 // The sky dome. index.html decides the hour and the weather (updateWeather, sharedSky, the Settings lock) and feeds
 // the colours and amounts in through the uniforms; this only draws them:
-//   - the day gradient with a living sunset: gold -> orange -> red -> magenta bands toward the sun, the pink belt of
-//     Venus over the blue shadow of the Earth on the far side, a Mie halo and a limb-darkened disc, crepuscular rays
+//   - the clear sky's colours from the air itself (src/atmosphere.js: Rayleigh, haze and ozone, looked up in a small table),
+//     with a living sunset laid over them: gold -> orange -> red -> magenta bands toward the sun, a halo and a limb-darkened
+//     disc, crepuscular rays. As the weather or the night fills in, the day gradient of index.html (top, horizon) takes over
 //   - cumulus: domain-warped noise on a cloud plane, lit by marching a few steps toward the sun (or the moon), with a
 //     powdery dark core, bright silver edges toward the light and undersides on fire at golden hour; an overcast deck
 //     when the weather fills in; high cirrus streaks above
@@ -11,15 +12,21 @@
 //   const SKY = createSky(THREE)   scene.add(SKY.mesh)   SKY.U.* = the uniforms   SKY.celestial(date, hour, sunPh)
 // The uniforms keep the names the old inline shader had (top, horizon, sunDir, ...), so index.html sets them as before.
 
+import { createAtmosphere, AIR_SIZE } from './atmosphere.js';
+
 const SYNODIC = 29.530588853, NEW_MOON_2000 = Date.UTC(2000, 0, 6, 18, 14); // a known new moon, 2000-01-06 18:14 UTC
 const LAT = 32.96 * Math.PI / 180; // Poway: the pole star sits 33 degrees up in the north
 
 export function createSky(THREE) {
+  const A = createAtmosphere(), half = new Uint16Array(A.W * A.H * 4), tAir = new THREE.DataTexture(half, A.W, A.H, THREE.RGBAFormat, THREE.HalfFloatType);
+  tAir.minFilter = tAir.magFilter = THREE.LinearFilter;
+  const fill = () => { for (let k = 0; k < half.length; k++) half[k] = THREE.DataUtils.toHalfFloat(A.table[k]); tAir.needsUpdate = true; };
   const U = {
     top: { value: new THREE.Color(0x4a8fd8) }, horizon: { value: new THREE.Color(0xbfd8ee) }, sunDir: { value: new THREE.Vector3(0, 1, 0) },
     sunCol: { value: new THREE.Color(0xfff0c0) }, cloud: { value: 0.1 }, time: { value: 0 }, night: { value: 0 }, flash: { value: 0 }, dusk: { value: 0 },
     moonDir: { value: new THREE.Vector3(0, -1, 0) }, moonLit: { value: 1 }, starAng: { value: 0 }, glow: { value: 1 }, rain: { value: 0 }, fog: { value: 0 },
     tCloudA: { value: null }, tCloudB: { value: null }, uCloudO: { value: new THREE.Vector4() }, uCloudK: { value: new THREE.Vector2(0, 0) }, // the sky maps of src/clouds.js, when it's on
+    tAir: { value: tAir }, uAir: { value: new THREE.Vector2(0, 0) }, // the clear sky: how bright, and how much of it shows
     env: { value: 0 }, // 1 while src/skyenv.js renders the sky into the environment map: no sun disc
   };
   const mesh = new THREE.Mesh(new THREE.SphereGeometry(50, 48, 24), new THREE.ShaderMaterial({
@@ -44,12 +51,22 @@ export function createSky(THREE) {
     U.starAng.value = ((hour + doy * 24 / 365.2422) / 23.9345 * Math.PI * 2) % (Math.PI * 2);
     return { dir: _md, phase, lit };
   }
-  return { mesh, U, celestial };
+  // every frame: the sine of the sun's height, the haze (1 = a clear day), how bright the sky is and how much of it is clear. A few rows
+  // of the table a frame; all of it at once the first time and after a jump in time
+  let at = NaN;
+  function air(sy, haze, bright, clear) {
+    U.uAir.value.set(bright, clear); if (clear <= 0) return false;
+    if (!(Math.abs(sy - at) < 0.12)) { A.now(sy, haze); at = sy; fill(); return true; }
+    if (!A.step(sy, haze, 3)) return false;
+    at = sy; fill(); return true;
+  }
+  return { mesh, U, celestial, air, A };
 }
 
+const { W: AW, H: AH } = AIR_SIZE;
 const FRAG = /* glsl */`
 uniform vec3 top, horizon, sunDir, sunCol, moonDir; uniform float cloud, time, night, flash, dusk, moonLit, starAng, glow, rain, fog, env;
-uniform sampler2D tCloudA, tCloudB; uniform vec4 uCloudO; uniform vec2 uCloudK;
+uniform sampler2D tCloudA, tCloudB, tAir; uniform vec2 uAir; uniform vec4 uCloudO; uniform vec2 uCloudK;
 varying vec3 vDir;
 float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float hash3(vec3 p){ p = fract(p * vec3(.1031, .1030, .0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
@@ -84,15 +101,19 @@ void main(){
 
   // ---- base gradient, with a thicker warm horizon the lower the sun
   vec3 col = mix(horizon, top, pow(h, .45 + dusk * .25));
+  if (uAir.y > 0.) { // the clear sky: by the angle round from the sun and the height, both denser near nought
+    vec2 q = sqrt(vec2(acos(clamp(dot(sh, dh), -1., 1.)) / 3.14159265, asin(min(h, 1.)) / 1.57079633)), n = vec2(${AW}., ${AH}.);
+    col = mix(col, texture2D(tAir, (q * (n - 1.) + .5) / n).rgb * uAir.x, uAir.y);
+  }
   // sunset palette, banded by height above the horizon and spread round toward the sun
   float g = clamp(sy * 4. + .25, 0., 1.);
   vec3 gold = vec3(1., .72, .32), ora = vec3(1., .42, .12), red = vec3(.85, .16, .08), mag = vec3(.55, .18, .42);
   vec3 band = mix(mix(red, ora, smoothstep(0., .06, h)), mix(gold, mag * .6 + top * .4, smoothstep(.12, .45, h)), smoothstep(.04, .2, h));
   band = mix(band, mix(red, mag, .5), (1. - g) * .45 * smoothstep(0., .3, h));
   float spread = pow(az, 1.6 + 2. * g) * exp(-h * (3.2 - dusk * 1.4));
-  col = mix(col, band * 1.25, clamp(dusk * spread * 1.35, 0., 1.) * (1. - cloud * .6));
+  col = mix(col, band * 1.25, clamp(dusk * spread * 1.35 * (1. - .5 * uAir.y), 0., 1.) * (1. - cloud * .6));
   // anti-solar side: belt of Venus over the Earth's shadow
-  float anti = pow(1. - az, 2.);
+  float anti = pow(1. - az, 2.) * (1. - uAir.y); // (the air has its own)
   col = mix(col, vec3(.86, .55, .62), dusk * anti * smoothstep(.02, .1, h) * (1. - smoothstep(.1, .32, h)) * .55 * (1. - cloud * .7));
   col = mix(col, vec3(.24, .3, .46), dusk * anti * (1. - smoothstep(0., .06, h)) * .6 * (1. - cloud * .7));
 
@@ -106,7 +127,7 @@ void main(){
   if (d.y < 0.) col = mix(horizon * .85, col, exp(d.y * 14.));
 
   // ---- sun: Mie halo, aureole and a disc that grows and reddens toward the horizon
-  float mie = hg(cs, .76 + dusk * .12) * (.35 + dusk * 1.6);
+  float mie = hg(cs, .76 + dusk * .12) * (.35 + dusk * 1.6) * (1. - .55 * uAir.y);
   vec3 sc = mix(sunCol, vec3(1., .38, .12), dusk * .8);
   col += sc * mie * (1. - cloud * .8) * (1. - night * .9);
   float disc = smoothstep(.9994 - dusk * .0006, .99975 - dusk * .0003, cs);

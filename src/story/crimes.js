@@ -20,7 +20,7 @@ import { svg as icon } from '../ui/icons.js';
 import { ctx } from '../ctx.js';
 import { on, emit } from '../events.js';
 import { addInteract, removeInteract } from '../interact.js';
-import { police, crime, setWanted, witness, silence, addWatcher, sawIt } from '../police.js';
+import { police, crime, setWanted, witness, silence, addWatcher } from '../police.js';
 import { isUnlocked } from './unlocks.js';
 import { driveTo } from '../drive.js';
 import { skill } from '../progress.js';
@@ -207,7 +207,7 @@ on('shot:fired', e => {
 on('explosion', e => { for (const c of CAMS.values()) if (hyp(c.x - e.x, c.z - e.z) < (e.R || 6) * 1.4) breakCam(c); });
 
 // ------------------------------------------------------------------ witnesses: markers, the corner count, intimidation, the scanner
-let eyeMat = null, witT = 0, scanT = 0, intim = { p: null, t: 0 };
+let eyeMat = null, scanT = 0, intim = { p: null, t: 0 };
 function eye() {
   if (eyeMat) return eyeMat;
   const t = ctx.canvasTex(64, 64, g => { g.fillStyle = '#ffb020'; g.beginPath(); g.arc(32, 32, 28, 0, TAU); g.fill(); g.fillStyle = '#16120a'; g.beginPath(); g.ellipse(32, 33, 19, 11, 0, 0, TAU); g.fill(); g.fillStyle = '#ffb020'; g.beginPath(); g.arc(32, 33, 7, 0, TAU); g.fill(); g.fillStyle = '#16120a'; g.beginPath(); g.arc(32, 33, 3.4, 0, TAU); g.fill(); });
@@ -336,7 +336,7 @@ function burgle(h) {
 }
 
 // parked cars: lockpicking, catalytic converters; cars in driveways
-let lockIt = null, catIt = null, pocketIt = null, carT = 0, nearCar = null;
+let lockIt = null, catIt = null, pocketIt = null, nearCar = null;
 function parkedNear() {
   const P = ctx.player; let best = null, bd = 2.9;
   for (const v of ctx.vehicles) { if (!v.parked || v.mine || v.dead || v.isCop || v.driver || v.mission) continue; const d = hyp(v.pos.x - P.pos.x, v.pos.z - P.pos.z) - v.spec.W / 2; if (d < bd) { bd = d; best = v; } }
@@ -371,7 +371,7 @@ function updateDriveways(f) {
 }
 
 // people: pickpocketing, mugging
-let mark = null, pocketT = 0;
+let mark = null;
 function pocketIts(dt) {
   if (!pocketIt) pocketIt = addInteract({ x: 0, z: 0, r: 2.4, when: () => !!mark && onFoot() && !H && !off() && isUnlocked('crime:pickpocket'),
     label: () => '<b>Pick their pocket</b> (hold E)',
@@ -417,8 +417,7 @@ function muggedAI(p, dt) {
 }
 
 // ------------------------------------------------------------------ places: the fence, the chop shop, Doc's repo list, Nina's coolers
-const PLACES = {}; let placeIts = false;
-// a story place, moved `along` metres down the sidewalk (so a counter doesn't sit on top of the person who gives the missions there)
+const PLACES = {}; // a story place, moved `along` metres down the sidewalk (so a counter doesn't sit on top of the person who gives the missions there)
 function placeSpot(key, along = 0) {
   const p = ctx.storyPlace && ctx.storyPlace(key); if (!p) return null; if (!along) return { x: p.x, z: p.z };
   const ne = ctx.nearestEdge(p.x, p.z, 60, e => e.t >= 1 && e.t <= 5); return ne ? { x: p.x + ne.tx * along, z: p.z + ne.tz * along } : { x: p.x, z: p.z };

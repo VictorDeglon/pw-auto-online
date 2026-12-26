@@ -20,7 +20,6 @@ import { skill } from '../progress.js';
 import { driveTo } from '../drive.js';
 import { COMPANIONS } from '../social.js';
 
-const TAU = Math.PI * 2;
 const rand = (a, b) => a + Math.random() * (b - a);
 const randi = (a, b) => Math.floor(rand(a, b + 1));
 const pick = a => a[Math.floor(Math.random() * a.length)];

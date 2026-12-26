@@ -88,18 +88,18 @@ export const BIOME_DEBUG = { none: [0, 0, 0], urban: [150, 150, 150], grove: [40
 // (placement.js FALLBACK). The towns' street trees are chosen by region, not biome (index.html REGION_TREES).
 const P = (trees, brush, treeK = 1, brushK = 1, tint = [1, 1, 1]) => ({ trees, brush, treeK, brushK, tint });
 export const BIOME_PLANTS = {
-  none: P([['oak', 6], ['eucalyptus', 2]], [['scruboak', 3], ['chapbig', 2], ['chap', 2]]),
+  none: P([['chapbig', 5, [1.8, 3.4]], ['scruboak', 2, [1.8, 3.6]]], [['scruboak', 3], ['chapbig', 2], ['chap', 2]]),
   urban: P([['oak', 4], ['eucalyptus', 3], ['pepper', 2]], [['scruboak', 2], ['chapbig', 1]], 1, 0.6),
   grove: P([['citrus', 8, [4, 7]], ['olive', 2]], [['citrus', 3, [2.5, 4]]], 1.1, 0.6, [0.86, 1.02, 0.86]), // avocados, lemons and oranges in rows
   field: P([['eucalyptus', 4], ['oak', 4], ['pepper', 1]], [['shrub', 1]], 0.5, 0.2),
-  grass: P([['oak', 6], ['eucalyptus', 1]], [['sage', 3], ['chap', 1], ['opuntia', 1]], 0.7, 0.45),
-  sage: P([['oak', 2], ['eucalyptus', 1]], [['sage', 10], ['chap', 4], ['chapbig', 2], ['opuntia', 2], ['yucca', 1]], 0.4, 1.1, [1.08, 1.04, 0.95]),
-  maritime: P([['pine', 1, [7, 12]], ['eucalyptus', 1]], [['chapbig', 4], ['opuntia', 4], ['sage', 4], ['yucca', 1]], 0.3, 1.0, [1.05, 1.06, 0.98]),
-  chamise: P([['scruboak', 4], ['oak', 1]], [['chamise', 8], ['chap', 2], ['chapbig', 2], ['scruboak', 2]], 0.7, 1.2, [0.92, 0.9, 0.84]),
-  chaparral: P([['scruboak', 5], ['oak', 3]], [['chamise', 5], ['scruboak', 5], ['chapbig', 3], ['chap', 2]], 0.9, 1.2),
+  grass: P([['oak', 2, [7, 12]], ['chapbig', 5, [1.6, 3]]], [['sage', 3], ['chap', 1], ['opuntia', 1]], 0.4, 0.45), // (a tree in the scrub is a tall shrub: STYLE.md)
+  sage: P([['chapbig', 5, [1.8, 3.4]], ['scruboak', 2, [1.8, 3.6]]], [['sage', 10], ['chap', 4], ['chapbig', 2], ['opuntia', 2], ['yucca', 1]], 0.4, 1.1, [1.08, 1.04, 0.95]),
+  maritime: P([['chapbig', 5, [1.8, 3.4]], ['scruboak', 2, [1.8, 3.6]]], [['chapbig', 4], ['opuntia', 4], ['sage', 4], ['yucca', 1]], 0.3, 1.0, [1.05, 1.06, 0.98]),
+  chamise: P([['scruboak', 5, [1.8, 3.8]], ['chapbig', 4, [1.8, 3.6]], ['chamise', 3, [1.6, 3]]], [['chamise', 8], ['chap', 2], ['chapbig', 2], ['scruboak', 2]], 0.7, 1.2, [0.92, 0.9, 0.84]),
+  chaparral: P([['scruboak', 5, [1.8, 3.8]], ['chapbig', 4, [1.8, 3.6]], ['chamise', 3, [1.6, 3]]], [['chamise', 5], ['scruboak', 5], ['chapbig', 3], ['chap', 2]], 0.9, 1.2),
   liveoak: P([['oak', 12], ['sycamore', 1]], [['scruboak', 2], ['chapbig', 2], ['shrub', 1]], 1.25, 0.8),
   engelmann: P([['oak', 12, [8, 14]]], [['sage', 2], ['scruboak', 1]], 1.0, 0.4, [1.04, 1.04, 1.12]), // the Engelmann oak's blue-grey leaves
-  riparian: P([['sycamore', 6], ['oak', 4], ['pepper', 2, [6, 10]], ['eucalyptus', 1]], [['shrub', 3], ['scruboak', 1], ['chapbig', 1]], 1.3, 1.0, [1.02, 1.1, 0.96]), // weeping pepper stands in for the willows
+  riparian: P([['sycamore', 6], ['arroyo', 6, [3.5, 7.5]], ['oak', 4], ['willow', 1, [8, 13]], ['eucalyptus', 1]], [['arroyo', 2, [1.8, 3.4]], ['shrub', 3], ['scruboak', 1], ['chapbig', 1]], 1.3, 1.0, [1.02, 1.08, 0.96]), // arroyo willow in thickets along the water, sycamores over it
   conifer: P([['pine', 12, [16, 32]], ['oak', 3, [9, 16]]], [['chapbig', 2], ['scruboak', 2]], 1.3, 0.7),
   blackoak: P([['oak', 8, [9, 16]], ['pine', 4, [14, 28]]], [['scruboak', 2], ['chapbig', 1]], 1.2, 0.8, [1.04, 1.1, 0.96]),
   cypress: P([['scruboak', 4, [3, 6]], ['cypress', 2, [5, 9]]], [['chap', 3], ['scruboak', 2]], 1.0, 1.1, [0.85, 0.9, 0.84]),
@@ -108,8 +108,8 @@ export const BIOME_PLANTS = {
   marsh: P([['pepper', 1]], [['shrub', 2, [0.5, 1.2]]], 0.1, 0.5, [1.0, 0.92, 0.78]),
   water: P([], [], 0, 0),
   beach: P([], [['iceplant', 1]], 0, 0.1),
-  rock: P([['scruboak', 1]], [['chap', 2], ['yucca', 1], ['opuntia', 1]], 0.3, 0.6),
-  wash: P([['sycamore', 2], ['oak', 1]], [['shrub', 2], ['chapbig', 1]], 0.7, 0.8),
+  rock: P([['scruboak', 1, [1.6, 3]]], [['chap', 2], ['yucca', 1], ['opuntia', 1]], 0.3, 0.6),
+  wash: P([['sycamore', 2], ['arroyo', 2, [2.5, 5]], ['oak', 1]], [['shrub', 2], ['chapbig', 1]], 0.7, 0.8),
   desert: P([['scruboak', 1, [2, 4]]], [['sage', 4], ['opuntia', 4], ['yucca', 3]], 0.1, 0.9, [1.1, 1.05, 0.88]), // creosote and brittlebush, cholla, ocotillo and agave stand-ins
   pinyon: P([['pine', 4, [4, 8]], ['scruboak', 3]], [['chap', 3], ['yucca', 2], ['opuntia', 1]], 0.8, 0.9, [0.92, 0.96, 0.92]),
   meadow: P([['pine', 2, [16, 28]], ['oak', 1]], [['shrub', 1]], 0.3, 0.2),

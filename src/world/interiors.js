@@ -6,9 +6,12 @@
 // gym's racks; an office's desks. Its walls stop you, its floor is level, and the camera keeps inside it. A room is only
 // built when you're on foot at its door (OPEN_M), two stores at most are open at once, and one closes again (its meshes
 // and collision freed) once you've walked CLOSE_M off.
+// The tables and chairs, the shelf runs and the racks are laid out by wave function collapse (src/world/floorplans.js): no two rooms alike, a
+// clear way from the door to every seat and shelf, and the same room for everyone online.
 //   const INT = createInteriors({ THREE, scene, SHOPS, heightAt, addPoly, polys, poly(B) })
 //   INT.update(px, pz, onFoot)   INT.floorAt(x, z) -> the floor's height in an open store, or null
 //   INT.roomAt(x, z) -> the open store you're in, or null   INT.clampCam(room, v3)   INT.isOpen(store)
+import { dining, store as storeFloor } from './floorplans.js';
 const GLASS_BACK = 0.3; // the room starts just behind the storefront's glass (the wall's thickness)
 const OPEN_M = 7, CLOSE_M = 15; // a room is built when you come within OPEN_M of its storefront, and goes past CLOSE_M
 
@@ -63,7 +66,7 @@ export function createInteriors(o) {
     for (let x = 0.3; x < W - 0.8; x += 1.4) { box(x, x + 1.1, 0, 2.2, D - 0.7, D - 0.1, 0x5a6470); for (const y of [0.1, 0.8, 1.5]) for (let q = 0; q < 3; q++) box(x + 0.05 + q * 0.35, x + 0.37 + q * 0.35, y, y + 0.32 + r() * 0.2, D - 0.65, D - 0.2, [0.62 + r() * 0.1, 0.5 + r() * 0.08, 0.36]); }
     solid(0, W, back - 0.02, back + 0.14); // (the stockroom's door is staff only)
     // ---- the trade's room
-    const F = FURNISH[pal.kind] || FURNISH.shop; F({ box, cyl, quad, P, N, G, L, W, D: back, H, r, hue, rgb, solid, b, pal });
+    const F = FURNISH[pal.kind] || FURNISH.shop; const K = { box, cyl, quad, P, N, G, L, W, D: back, H, r, hue, rgb, solid, b, pal, door: b.dc - u0 }; K.plant = (x, z, h) => plant(K, x, z, h); F(K);
     // the inside of the storefront: the glass (clear now), its mullions from behind, the door standing open
     const gl = b.gw, gx0 = W / 2 - gl / 2, dx = b.dc - u0, yb = b.base - fy; // (the storefront stands on the ground at its door)
     // ---- meshes
@@ -134,19 +137,16 @@ const ROOM_LOOK = {
 // helpers in K: box(x0,x1, y0,y1, z0,z1, colour, [L for lit]), cyl(x, z, y0, y1, r, colour), solid(x0,x1, z0,z1) for
 // collision, r() random, hue(h, s, l)
 const STUDIO = /yoga|pilates|barre|dance|ballet|karate|martial|taekwondo|jiu|judo|kung fu|kickbox|boxing|mma|cycle|spin/i; // a fitness tenant that teaches classes: a studio, not a weight room
-const DARK = 0x1c1b1a, STEEL = 0xa9adb2, WOOD = 0x7a5a3a, WHITE = 0xf2f0ea;
+const DARK = 0x1c1b1a, STEEL = 0xa9adb2, WHITE = 0xf2f0ea;
 function chair(K, x, z, rot, c) { const { box } = K, s = rot ? -1 : 1; box(x - 0.21, x + 0.21, 0.44, 0.48, z - 0.21, z + 0.21, c); box(x - 0.21, x + 0.21, 0.48, 0.92, z + s * 0.17, z + s * 0.21, c); for (const [a, b2] of [[-0.18, -0.18], [0.18, -0.18], [-0.18, 0.18], [0.18, 0.18]]) box(x + a - 0.015, x + a + 0.015, 0, 0.44, z + b2 - 0.015, z + b2 + 0.015, DARK); }
 function table(K, x, z, w, d, top, h = 0.76) { const { box } = K; box(x - w / 2, x + w / 2, h - 0.04, h, z - d / 2, z + d / 2, top); box(x - 0.04, x + 0.04, 0, h - 0.04, z - 0.04, z + 0.04, DARK); box(x - 0.25, x + 0.25, 0, 0.03, z - 0.25, z + 0.25, DARK); }
 function menuBoards(K, x0, x1, y0, c, z) { const { box } = K, n = Math.max(1, Math.floor((x1 - x0) / 1.3)), w = (x1 - x0) / n; for (let k = 0; k < n; k++) { const a = x0 + k * w + 0.05, bb = a + w - 0.1; box(a, bb, y0, y0 + 0.75, z - 0.04, z, c, K.L); for (let r = 0; r < 6; r++) box(a + 0.08, a + 0.08 + (bb - a) * (0.4 + K.r() * 0.4), y0 + 0.1 + r * 0.1, y0 + 0.13 + r * 0.1, z - 0.045, z - 0.04, 0xffffff, K.L); } }
 function register(K, x, y, z) { const { box } = K; box(x - 0.2, x + 0.2, y, y + 0.08, z - 0.15, z + 0.15, 0x2a2a2a); box(x - 0.17, x + 0.17, y + 0.08, y + 0.36, z + 0.02, z + 0.05, 0x111111); box(x - 0.15, x + 0.15, y + 0.1, y + 0.34, z + 0.0, z + 0.02, 0x3a7ab8, K.L); }
 function plant(K, x, z, h = 1.2) { const { box, cyl, hue } = K; cyl(x, z, 0, 0.4, 0.2, 0x8a6a4a); for (let k = 0; k < 5; k++) box(x - 0.2 + K.r() * 0.2, x + K.r() * 0.25, 0.4 + k * h * 0.12, 0.6 + k * h * 0.14, z - 0.2 + K.r() * 0.15, z + K.r() * 0.2, hue(0.3 + K.r() * 0.05, 0.5, 0.25 + K.r() * 0.1)); }
 function products(K, x0, x1, y, z0, z1, h, n, sat = 0.6) { const { box, hue } = K, w = (x1 - x0) / n; for (let k = 0; k < n; k++) { const hh = h * (0.6 + K.r() * 0.4); box(x0 + k * w + 0.01, x0 + (k + 1) * w - 0.01, y, y + hh, z0, z0 + (z1 - z0) * (0.7 + K.r() * 0.3), hue(K.r(), sat * (0.5 + K.r() * 0.5), 0.35 + K.r() * 0.3)); } }
-function gondola(K, x, z0, z1, h = 1.6) { // a shelf run, both faces stocked, its long axis along z
-  const { box, solid } = K; box(x - 0.45, x + 0.45, 0, 0.12, z0, z1, 0x3a3a3a); box(x - 0.03, x + 0.03, 0.12, h, z0, z1, 0xd8d4cc); box(x - 0.45, x + 0.45, h - 0.04, h, z0, z1, 0xd8d4cc);
-  for (const y of [0.15, 0.55, 0.95, 1.3]) { if (y > h - 0.25) continue; for (const s of [-1, 1]) { box(s < 0 ? x - 0.45 : x + 0.03, s < 0 ? x - 0.03 : x + 0.45, y, y + 0.025, z0, z1, 0xbdb8ae); const L = z1 - z0, n = Math.max(2, Math.floor(L / 0.16)); for (let k = 0; k < n; k++) { const hh = 0.18 + K.r() * 0.16; box(s < 0 ? x - 0.42 : x + 0.06, s < 0 ? x - 0.06 : x + 0.42, y + 0.025, y + 0.025 + hh, z0 + k * L / n + 0.01, z0 + (k + 1) * L / n - 0.01, K.hue(K.r(), 0.4 + K.r() * 0.5, 0.3 + K.r() * 0.35)); } } }
-  solid(x - 0.45, x + 0.45, z0, z1, h); }
 function counterRun(K, x0, x1, z, d, h, c, top) { const { box, solid } = K; box(x0, x1, 0, h - 0.04, z, z + d, c); box(x0 - 0.03, x1 + 0.03, h - 0.04, h, z - 0.04, z + d + 0.02, top); box(x0, x1, 0, 0.1, z + 0.03, z + d, 0x1c1b1a); solid(x0, x1, z, z + d, h); }
 
+// (dining rooms and shop floors: src/world/floorplans.js)
 const FURNISH = {
   diner(K) { const { W, D, box, r, b, pal } = K, cz = Math.max(3.4, D - 3.0), red = pal.floor[0]; // the counter toward the back, the kitchen behind it, the dining room filling the front
     counterRun(K, 0.6, W - 0.6, cz, 0.7, 1.05, red, 0x2a2a2a); register(K, W * 0.35, 1.05, cz + 0.2); register(K, W * 0.65, 1.05, cz + 0.2);
@@ -157,10 +157,7 @@ const FURNISH = {
     else { box(0.6, 2.2, 0, 0.9, D - 0.9, D - 0.1, STEEL); box(0.6, 2.2, 0.9, 0.95, D - 0.9, D - 0.1, 0x2a2a2a); for (let k = 0; k < 4; k++) cyl2(K, 0.9 + k * 0.4, D - 0.5, 0.95, 1.05, 0.14, 0x1a1a1a); }
     box(W - 1.6, W - 0.6, 0, 2.0, D - 0.75, D - 0.1, 0x2a2a2a); box(W - 1.55, W - 0.65, 0.1, 1.9, D - 0.78, D - 0.75, 0xcfe7f0, K.L); for (let y = 0.25; y < 1.8; y += 0.38) K.box && products(K, W - 1.5, W - 0.7, y, D - 0.7, D - 0.3, 0.26, 6, 0.9);
     box(W - 2.6, W - 1.8, 0, 1.2, cz - 0.7, cz - 0.1, 0xb5121b); for (let k = 0; k < 3; k++) box(W - 2.5 + k * 0.25, W - 2.32 + k * 0.25, 1.0, 1.15, cz - 0.6, cz - 0.4, 0x2a2a2a); // the soda fountain
-    // the dining room: tables of two and four, booths along a wall
-    const rows = Math.floor((cz - 1.2) / 1.6), cols = Math.max(1, Math.floor((W - 2.2) / 2.2));
-    for (let i = 0; i < rows; i++) for (let j = 0; j < cols; j++) { const x = 1.6 + j * 2.2, z = 1.2 + i * 1.6; if (x > W - 1.2) continue; table(K, x, z, 0.8, 0.8, i % 2 ? 0xe9e5dc : 0x2b2b2b); chair(K, x - 0.6, z, 0, pal.wall[0] === 0x2b2b2b ? 0xb5121b : 0x2b2b2b); chair(K, x + 0.6, z, 1, 0x2b2b2b); }
-    if (W > 5) for (let i = 0; i < rows; i++) booth(K, W - 0.55, 1.2 + i * 1.6, red);
+    dining(K, { x0: 0.05, x1: W - 0.05, z0: 0.3, z1: cz - 0.15, door: K.door, keep: [[W - 2.7, W - 1.7, cz - 0.8, cz]], look: { chair: pal.wall[0] === 0x2b2b2b ? [red] : [0x2b2b2b, red], seat: red, wood: 0x4a3424, top: K.r() < 0.5 ? 0xe9e5dc : 0x3a2a20, bench: 1.6 } });
     box(0.05, 0.12, 1.2, 2.2, 1, 1 + Math.min(4, cz - 1.5), 0xd8c49a); // a long picture on the wall
   },
   counter(K) { const { W, D, box, b, pal } = K, cz = Math.max(2.8, D - 2.8);
@@ -169,7 +166,7 @@ const FURNISH = {
     box(0.8, W - 1.8, 1.0, 1.42, cz - 0.02, cz + 0.6, 0xcfe7f0); for (let x = 0.9; x < W - 1.9; x += 0.22) for (const y of [1.05, 1.24]) box(x, x + 0.16, y, y + 0.07, cz + 0.08, cz + 0.4, K.hue(b.cat === 'sweets' ? 0.08 + K.r() * 0.9 : 0.25 + K.r() * 0.1, 0.6, 0.55));
     menuBoards(K, 0.8, W - 0.8, 2.3, b.cat === 'sweets' ? 0xe4007c : 0x1f3a2b, D - 0.06);
     box(0.6, 2.0, 0, 1.8, D - 0.7, D - 0.1, STEEL); box(W - 1.6, W - 0.6, 0, 2.0, D - 0.7, D - 0.1, 0x2a2a2a); products(K, W - 1.5, W - 0.7, 0.3, D - 0.68, D - 0.4, 0.3, 5, 0.9); products(K, W - 1.5, W - 0.7, 0.8, D - 0.68, D - 0.4, 0.3, 5, 0.9); products(K, W - 1.5, W - 0.7, 1.3, D - 0.68, D - 0.4, 0.3, 5, 0.9);
-    for (let z = 1.1; z < cz - 1.2; z += 1.6) for (let j = 0; j < Math.max(1, Math.floor((W - 1.6) / 1.8)); j++) { const x = 1.2 + j * 1.8; table(K, x, z, 0.7, 0.7, 0xeeeeee); chair(K, x - 0.55, z, 0, pal.wall[0] === 0xf7d7e4 ? 0xe4007c : 0x2f6b34); chair(K, x + 0.55, z, 1, 0x2b2b2b); }
+    dining(K, { x0: 0.05, x1: W - 0.05, z0: 0.3, z1: cz - 0.2, door: K.door, look: { chair: [b.cat === 'sweets' ? 0xe4007c : 0x2f6b34, 0xd9d6cf], frame: 0xb8bcc0, seat: b.cat === 'sweets' ? 0xf29ac0 : 0x3a6b3f, wood: 0xb99a72, top: 0xf0eee8, round: K.r() < 0.5, bench: 0.8 } });
   },
   restaurant(K) { const { W, D, box, b, pal } = K, host = Math.min(1.6, W * 0.25);
     box(W - host - 0.6, W - 0.6, 0, 1.1, 0.8, 1.3, 0x3a2a20); box(W - host - 0.6, W - 0.6, 1.1, 1.14, 0.78, 1.32, 0x2a2a2a); // the host stand
@@ -177,10 +174,7 @@ const FURNISH = {
     for (let x = 0.9; x < W - 0.8; x += 0.65) { cyl2(K, x, bz - 0.35, 0, 0.72, 0.03, DARK); cyl2(K, x, bz - 0.35, 0.72, 0.78, 0.18, 0x7a1f2b); } // stools
     for (let x = 0.7; x < W - 0.7; x += 0.25) box(x, x + 0.12, 1.4, 1.6, D - 0.35, D - 0.2, K.hue(K.r(), 0.4, 0.45)); // bottles, dishes on the back shelf
     box(0.5, W - 0.5, 1.75, 1.8, D - 0.45, D - 0.1, 0x3a2a20);
-    for (let x = 0.9; x < W - 0.5; x += 1.6) { box(x - 0.15, x + 0.15, 2.3, 2.6, 1.2, 1.5, 0xffc880, K.L); box(x - 0.01, x + 0.01, 2.6, K.H, 1.34, 1.36, DARK); } // pendant lamps
-    const rows = Math.floor((bz - 2.6) / 1.7), cols = Math.max(1, Math.floor((W - 1.6) / 2.1));
-    for (let i = 0; i < rows; i++) for (let j = 0; j < cols; j++) { const x = 1.2 + j * 2.1, z = 2.2 + i * 1.7; table(K, x, z, 0.9, 0.9, 0xf2ede2); for (const [dx, rot] of [[-0.65, 0], [0.65, 1]]) chair(K, x + dx, z, rot, 0x3a2a20); box(x - 0.05, x + 0.05, 0.76, 0.9, z - 0.05, z + 0.05, 0xffffff); }
-    if (W > 4) booth(K, 0.55, 2.2, pal.wall[0]); plant(K, 0.5, 0.6);
+    dining(K, { x0: 0.05, x1: W - 0.05, z0: 0.3, z1: bz - 0.55, door: K.door, keep: [[W - host - 0.7, W - 0.5, 0.6, 1.5]], look: { chair: [0x3a2a20], frame: 0x2a1e16, seat: pal.wall[0] === 0xd9c7a8 ? 0x7a1f2b : pal.wall[0], wood: 0x3a2a20, top: b.cat === 'indian' ? 0xf2ede2 : 0x5a3a26, laid: true, lamp: 0xb5562a, bench: 1.5, long: 0.9 } });
   },
   cafe(K) { const { W, D, box, b, pal } = K, cz = Math.max(3.0, D - 3.0);
     counterRun(K, 0.6, W - 0.6, cz, 0.7, 1.0, 0x4a3020, 0xd8d0c0); register(K, W - 1.1, 1.0, cz + 0.2);
@@ -189,9 +183,8 @@ const FURNISH = {
     for (let x = 0.8; x < W - 0.8; x += 0.12) box(x, x + 0.08, 1.9, 2.0, D - 0.3, D - 0.2, 0xffffff); box(0.6, W - 0.6, 1.88, 1.9, D - 0.35, D - 0.1, 0x4a3020); // cups on the back shelf
     menuBoards(K, 0.8, W - 0.8, 2.25, 0x1b1b1b, D - 0.06);
     box(0.1, 0.6, 0, 1.0, 0.8, 2.0, 0x4a3020); box(0.1, 0.6, 1.0, 1.04, 0.8, 2.0, 0xd8d0c0); for (let k = 0; k < 4; k++) cyl2(K, 0.35, 0.95 + k * 0.28, 1.04, 1.25, 0.05, k % 2 ? STEEL : 0x6b4a32); K.solid(0.1, 0.6, 0.8, 2.0, 1.0); // the condiment bar
-    const n = Math.max(1, Math.floor((W - 1.4) / 1.5)); for (let j = 0; j < n; j++) for (let i = 0; i < Math.floor((cz - 1.4) / 1.4); i++) { const x = 1.4 + j * 1.5, z = 1.0 + i * 1.4; table(K, x, z, 0.6, 0.6, 0x2b2b2b, 0.74); chair(K, x - 0.5, z, 0, 0x1b1b1b); chair(K, x + 0.5, z, 1, 0x1b1b1b); }
+    dining(K, { x0: 0.05, x1: W - 0.05, z0: 0.3, z1: cz - 0.2, door: K.door, keep: [[0, 0.75, 0.6, 2.2], ...(W > 4.5 ? [[W - 1.5, W, 0.6, 2.8]] : [])], look: { chair: [0x1b1b1b, 0x8a6a4a], frame: 0x1b1b1b, seat: 0x6b4a32, wood: 0x6b4a32, top: K.r() < 0.5 ? 0x8a6a4a : 0xe6e2da, round: K.r() < 0.6, lamp: 0x1b1b1b, bench: 1.2, long: 1.4 } });
     if (W > 4.5) { box(W - 1.4, W - 0.2, 0, 0.45, 0.8, 2.6, 0x6b4a32); box(W - 1.4, W - 0.2, 0.45, 0.5, 0.8, 2.6, 0x8a6a4a); K.solid(W - 1.4, W - 0.2, 0.8, 2.6, 0.5); } // a lounge bench
-    plant(K, 0.5, 0.5);
   },
   barber(K) { stations(K, 0x7a1f1f, true); },
   salon(K) { stations(K, 0x1b1b1b, false); const { W, D, box } = K; for (let k = 0; k < Math.min(3, Math.floor((W - 1) / 1.1)); k++) { const x = 1 + k * 1.1; box(x - 0.35, x + 0.35, 0, 0.85, D - 0.7, D - 0.1, 0xf2f2f2); cyl2(K, x, D - 0.4, 0.85, 0.95, 0.25, 0x1b1b1b); box(x - 0.3, x + 0.3, 0.45, 0.5, D - 1.3, D - 0.8, 0x1b1b1b); } }, // shampoo bowls at the back
@@ -218,16 +211,16 @@ const FURNISH = {
     box(0.02, 0.06, 1.6, 2.3, 2.9, 4.1, 0x111111); box(0.06, 0.07, 1.65, 2.25, 2.95, 4.05, 0x2a5a8a, K.L); // the rates screen
     box(0.05, 0.6, 0, 1.6, 0.25, 0.85, 0x3a3a3a); box(0.6, 0.62, 1.0, 1.35, 0.35, 0.75, 0x3a7ab8, K.L); K.solid(0.05, 0.6, 0.25, 0.85, 1.6); // the ATM by the door
     plant(K, lx - 0.5, 0.5, 1.4); plant(K, 0.5, tz - 0.6); },
-  market(K) { const { W, D, box, b } = K; const n = Math.max(1, Math.floor((W - 1.4) / 2.1));
-    for (let k = 0; k < n; k++) gondola(K, 1.4 + k * 2.1, 3.2, D - 1.0, 1.7);
+  market(K) { const { W, D, box, b } = K;
+    storeFloor(K, { x0: 0.05, x1: W - 0.05, z0: b.cat === 'market' ? 3.0 : 2.0, z1: D - 0.85, door: K.door, none: ['rack'], keep: b.cat === 'pharmacy' ? [[W - 3.4, W, D - 2.9, D]] : [], look: { h: 1.75, island: 0.5, bottles: 0.3, sign: b.cat === 'pharmacy' ? 0xa81c22 : 0x2f6b34 } });
     for (let x = 0.6; x < W - 0.6; x += 1.2) { box(x, x + 1.1, 0, 1.9, D - 0.75, D - 0.1, 0x2a2a2a); box(x + 0.05, x + 1.05, 0.1, 1.8, D - 0.78, D - 0.75, 0xcfe7f0, K.L); for (let y = 0.2; y < 1.7; y += 0.32) products(K, x + 0.08, x + 1.0, y, D - 0.7, D - 0.3, 0.24, 7, 0.9); } // coolers along the back
-    const lanes = Math.max(1, Math.floor((W - 1) / 2.4)); for (let k = 0; k < lanes; k++) { const x = 0.8 + k * 2.4; box(x, x + 1.6, 0, 0.9, 1.4, 1.9, 0x5a5a5a); box(x + 0.05, x + 1.55, 0.9, 0.92, 1.45, 1.85, 0x1b1b1b); register(K, x + 1.3, 0.92, 1.65); box(x + 1.6, x + 1.75, 0, 1.4, 1.5, 1.8, 0x3a3a3a); box(x + 1.62, x + 1.73, 1.4, 1.8, 1.55, 1.75, 0xc8102e, K.L); K.solid(x, x + 1.6, 1.4, 1.9, 0.92); } // checkouts with their lane lights
+    const lanes = Math.max(1, Math.floor((W - 1) / 2.4)); for (let k = 0; k < lanes; k++) { const x = 0.8 + k * 2.4; if (Math.abs(x + 0.9 - K.door) < 1.5) continue; box(x, x + 1.6, 0, 0.9, 1.4, 1.9, 0x5a5a5a); box(x + 0.05, x + 1.55, 0.9, 0.92, 1.45, 1.85, 0x1b1b1b); register(K, x + 1.3, 0.92, 1.65); box(x + 1.6, x + 1.75, 0, 1.4, 1.5, 1.8, 0x3a3a3a); box(x + 1.62, x + 1.73, 1.4, 1.8, 1.55, 1.75, 0xc8102e, K.L); K.solid(x, x + 1.6, 1.4, 1.9, 0.92); } // checkouts with their lane lights
     if (b.cat === 'market') for (let k = 0; k < 2; k++) { const x = 1.5 + k * 2.5; if (x > W - 1.5) break; box(x - 0.9, x + 0.9, 0, 0.75, 2.4, 3.0, 0x7a5a3a); for (let q = 0; q < 12; q++) box(x - 0.85 + (q % 6) * 0.29, x - 0.6 + (q % 6) * 0.29, 0.75, 0.88, 2.45 + Math.floor(q / 6) * 0.28, 2.7 + Math.floor(q / 6) * 0.28, [[0.85, 0.15, 0.1], [0.95, 0.65, 0.1], [0.35, 0.6, 0.15], [0.9, 0.85, 0.2]][q % 4]); K.solid(x - 0.9, x + 0.9, 2.4, 3.0, 0.9); } // the produce tables
     if (b.cat === 'pharmacy') { box(W - 3.2, W - 0.4, 0, 1.1, D - 2.0, D - 1.3, 0xffffff); box(W - 3.0, W - 0.6, 2.2, 2.6, D - 0.08, D - 0.02, 0xcc0000, K.L); }
   },
   liquor(K) { const { W, D, box, hue, r } = K;
     for (let x = 0.5; x < W - 0.5; x += 1.15) { box(x, x + 1.1, 0, 2.1, D - 0.8, D - 0.1, 0x1b1b1b); box(x + 0.05, x + 1.05, 0.1, 2.0, D - 0.83, D - 0.8, 0xbfe0f0, K.L); for (let y = 0.2; y < 1.9; y += 0.35) for (let q = 0; q < 8; q++) cyl2(K, x + 0.12 + q * 0.12, D - 0.5, y, y + 0.24 + r() * 0.08, 0.04, hue(r() < 0.5 ? 0.08 : r(), 0.6, 0.3 + r() * 0.3), 6); }
-    const n = Math.max(1, Math.floor((W - 1.6) / 2.0)); for (let k = 0; k < n; k++) { const x = 1.5 + k * 2.0, z0 = 2.6, z1 = D - 1.4; gondola(K, x, z0, z1, 1.5); for (let z = z0 + 0.1; z < z1 - 0.1; z += 0.12) for (const s of [-1, 1]) cyl2(K, x + s * 0.3, z, 1.5, 1.82, 0.045, hue(r(), 0.5, 0.35), 6); } // wine bottles up top
+    storeFloor(K, { x0: 0.05, x1: W - 0.05, z0: 0.3, z1: D - 0.9, door: K.door, none: ['rack'], keep: [[0.3, 2.9, 0.3, 2.5]], look: { h: 1.45, bottles: 0.92, goods: [0x2f4a22, 0x5a2a1a, 0x7a4a1a, 0xd8c890, 0x3a1a22, 0xb8c8c0, 0xa8631f], wood: 0x6b4a2c, sign: 0x2c2a28 } });
     counterRun(K, 0.5, 2.6, 0.9, 0.7, 1.0, 0x3a3532, 0x1b1b1b); register(K, 1.2, 1.0, 1.1); for (let x = 0.6; x < 2.5; x += 0.12) box(x, x + 0.1, 1.8, 2.3, 1.55, 1.6, hue(r(), 0.6, 0.45)); // the cigarettes behind the till
     box(0.5, 2.6, 1.0, 1.1, 0.8, 0.88, 0xe4002b, K.L); // the lottery sign
   },
@@ -236,10 +229,9 @@ const FURNISH = {
     for (let x = 0.6; x < W - 1.2; x += 1.3) { box(x, x + 1.0, 0, 1.1, D - 1.0, D - 0.1, WHITE); box(x + 0.1, x + 0.9, 0.3, 0.9, D - 1.02, D - 1.0, 0x2a2a2a); } }, // the machines
   shop(K) { const { W, D, box, hue, r, b } = K;
     counterRun(K, W - 2.6, W - 0.5, 1.0, 0.7, 1.0, 0x3a3a3a, 0xeeeeee); register(K, W - 1.2, 1.0, 1.2);
-    for (let z = 1.0; z < D - 0.4; z += 0.9) { box(0.05, 0.45, 0, 2.2, z, z + 0.85, 0xd8d4cc); for (let y = 0.2; y < 2.1; y += 0.4) products(K, 0.08, 0.42, y, z, z + 0.85, 0.3, 4); } // wall shelves
+    if (b.cat === 'phone') { for (let z = 1.0; z < D - 0.4; z += 0.9) { box(0.05, 0.45, 0, 2.2, z, z + 0.85, 0xd8d4cc); for (let y = 0.2; y < 2.1; y += 0.4) products(K, 0.08, 0.42, y, z, z + 0.85, 0.3, 4); } }
     if (b.cat === 'phone') for (let k = 0; k < Math.floor((W - 3) / 1.6); k++) { const x = 1.5 + k * 1.6; table(K, x, 3.0, 1.2, 0.6, 0xffffff, 0.95); for (let q = 0; q < 4; q++) box(x - 0.45 + q * 0.28, x - 0.3 + q * 0.28, 0.95, 1.12, 2.95, 2.98, 0x111111); }
-    else { const n = Math.max(1, Math.floor((W - 1.4) / 2.2)); for (let k = 0; k < n; k++) { const x = 1.2 + k * 2.2; if (x > W - 3) break; gondola(K, x, 2.4, D - 1.0, 1.5); } }
-    for (let k = 0; k < 2; k++) { const x = 1.5 + k * 1.6; if (x > W - 2.8) break; cyl2(K, x, 1.4, 0, 1.4, 0.03, STEEL); box(x - 0.5, x + 0.5, 1.35, 1.38, 1.39, 1.41, STEEL); for (let q = 0; q < 8; q++) box(x - 0.45 + q * 0.12, x - 0.38 + q * 0.12, 0.6, 1.35, 1.3, 1.5, hue(r(), 0.5, 0.45)); } // a garment rack or two
+    else storeFloor(K, { x0: 0.05, x1: W - 0.05, z0: 0.3, z1: D - 0.15, door: K.door, none: b.cat === 'pets' ? ['rack'] : [], keep: [[W - 2.8, W, 0.8, 2.7]], look: { h: 1.45, rack: b.cat === 'retail' ? 2.2 : 0.5, island: 1.6, wood: 0xb08a5c, sign: K.hue(K.r(), 0.3, 0.3) } });
   },
   gym(K) { const { W, D, box } = K; box(0.03, 0.06, 0.3, 2.4, 0.5, D - 0.5, 0x9ab0bf); // the mirror wall
     const n = Math.max(1, Math.floor((W - 1) / 1.1)); for (let k = 0; k < n; k++) { const x = 0.8 + k * 1.1; box(x - 0.35, x + 0.35, 0, 0.25, 1.0, 2.8, 0x111111); box(x - 0.3, x + 0.3, 0.25, 0.28, 1.1, 2.6, 0x2a2a2a); box(x - 0.05, x + 0.05, 0.25, 1.3, 2.6, 2.7, 0x1b1b1b); box(x - 0.3, x + 0.3, 1.25, 1.45, 2.55, 2.75, 0x111111); box(x - 0.2, x + 0.2, 1.3, 1.42, 2.54, 2.55, 0x3a7ab8, K.L); K.solid(x - 0.35, x + 0.35, 1.0, 2.8, 1.4); } // treadmills
@@ -265,7 +257,6 @@ const FURNISH = {
     for (let k = 0; k < 3; k++) cyl2(K, W * 0.6 + k * 0.4, D * 0.4, 0, 0.4, 0.15, k ? 0xe4e4e0 : 0xe87722); box(0.2, 1.4, 0, 0.02, 1.0, 2.2, 0x6b6b6b); box(W - 1.4, W - 0.2, 0, 1.2, D - 1.2, D - 0.2, 0xd8d4cc); }, // paint buckets, a drop cloth, drywall
 };
 function cyl2(K, x, z, y0, y1, r, c, seg = 8) { K.cyl(x, z, y0, y1, r, c, seg); }
-function booth(K, x, z, c) { const { box, solid } = K, s = x > 1 ? -1 : 1; box(x - 0.3, x + 0.3, 0.42, 0.5, z - 0.6, z + 0.6, c); box(x - s * 0.25 - 0.06, x - s * 0.25 + 0.06, 0.5, 1.15, z - 0.6, z + 0.6, c); table(K, x + s * 0.75, z, 0.7, 1.1, 0xe9e5dc); solid(x - 0.3, x + 0.3, z - 0.6, z + 0.6, 0.5); }
 function stations(K, chairC, barber) { const { W, D, box } = K, sides = W > 4.2 ? [0, 1] : [0];
   for (const side of sides) for (let z = 2.2; z < D - 0.9; z += 1.6) { const x = side ? W - 0.05 : 0.05, s = side ? -1 : 1; // a mirror on the wall, its counter and bottles, the chair facing it
     box(Math.min(x, x + s * 0.04), Math.max(x, x + s * 0.04), 0.85, 1.95, z - 0.45, z + 0.45, 0x9ab0bf); box(Math.min(x, x + s * 0.08), Math.max(x, x + s * 0.08), 1.95, 2.05, z - 0.5, z + 0.5, 0x1b1b1b); box(Math.min(x, x + s * 0.45), Math.max(x, x + s * 0.45), 0, 0.85, z - 0.5, z + 0.5, 0xe9e4da);

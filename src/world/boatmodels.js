@@ -178,7 +178,7 @@ function wheel(K, x, y, z, tilt) { // a destroyer-style helm wheel
 }
 function cleat(K, x, y, z, ry = 0) { K.box('steel', [x, y + 0.03, z], [0.16, 0.025, 0.03], [1, 1, 1], ry); K.box('steel', [x, y + 0.01, z], [0.05, 0.04, 0.03], [1, 1, 1], ry); }
 function navLights(K, H, o) { const zf = o.L / 2 - 0.35, yf = H.sheerAt(1 - 0.35 / o.L) + 0.05; K.box('lamp', [-0.06, yf, zf], [0.06, 0.04, 0.08], [1, 0.05, 0.05]); K.box('lamp', [0.06, yf, zf], [0.06, 0.04, 0.08], [0.05, 1, 0.1]); }
-function regNumbers(K, H, o, text, side) { void K; void H; void o; void text; void side; } // drawn as decals by the caller when it has a canvas helper
+ // drawn as decals by the caller when it has a canvas helper
 
 // ---------------------------------------------------------------- the types
 const BUILD = {
@@ -350,7 +350,6 @@ const BUILD = {
     return { L, W, draft: 0.95, helm: [0.6, s0 + 2.95, -0.6] };
   },
 };
-export const BOAT_KINDS = Object.keys(BUILD);
 
 export function boatModel(THREE, kind, o = {}) {
   const f = BUILD[kind] || BUILD.runabout, K = new B(THREE), r = rng(o.seed ?? 1);

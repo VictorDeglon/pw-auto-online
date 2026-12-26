@@ -13,6 +13,7 @@
 // chaparral on it). Outside the photo coverage ("outer hills") the same layers are driven by procedural chaparral /
 // grassland patches instead of the photo.
 import { imagePixels } from '../pixels.js';
+import { ERO_U, ERO_GLSL } from '../world/erosion.js';
 import { BIOMES, BIOME_LOOK, BIOME_DEBUG } from '../world/biomes.js';
 
 export const GROUND_LAYERS = ['soil', 'dry', 'lawn', 'litter', 'rock', 'sand'];
@@ -69,7 +70,12 @@ uniform highp sampler2DArray gAlb; uniform highp sampler2DArray gNrm;
 uniform vec3 gMean[6]; uniform float gTile[6]; uniform float gPhotoBias; uniform float gNear; uniform float gFar; uniform float gProcedural; uniform float gDetail; uniform float gRelief;
 uniform float gEdgeOn; uniform vec4 gEdge; uniform float gEdgeW; uniform sampler2D gTint; uniform float gTintOn;
 uniform sampler2D gLand; uniform float gLandOn; uniform vec4 gLandR;
+#ifdef CORE_LAND
+${ERO_GLSL}
+float gWash; float gCut; // how much water runs here; how far the ground is cut below the hillside round it (src/world/erosion.js)
+#else // (the map's middle has no beach, and the shader no room for one texture more)
 uniform sampler2D gShore; uniform vec4 gShoreR; uniform float gSea;
+#endif
 varying vec3 vWp; varying vec3 vWn;
 // (an arithmetic hash, not sin's: the ground runs some fifty of these a pixel)
 float gHash(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
@@ -85,7 +91,7 @@ float gFbm2(vec2 p) { return 0.5 * gNoise(p) + 0.25 * gNoise(p * 2.03 + 17.1) + 
 // growing with distance: the ground keeps its clumps, stones and ruts out to the edge of the detail range.
 vec4 gLayer(int k, vec2 xz, out vec3 nTS) {
   vec2 uv = vec2(xz.x, -xz.y) / gTile[k];
-  vec2 uv2 = mat2(0.8, -0.6, 0.6, 0.8) * uv * 0.27 + 0.31;
+  vec2 uv2 = mat2(0.8, -0.6, 0.6, 0.8) * uv * (k == 2 ? 0.83 : k == 1 ? 0.6 : 0.27) + 0.31; // (blades of grass hardly larger than life: at 0.27 they were as wide as a hand)
   vec4 a = texture(gAlb, vec3(uv, float(k))), b = texture(gAlb, vec3(uv2, float(k)));
   float m = smoothstep(0.35, 0.65, gNoise(xz * 0.11 + float(k) * 7.3));
   vec3 na = texture(gNrm, vec3(uv, float(k))).xyz * 2.0 - 1.0, nb = texture(gNrm, vec3(uv2, float(k))).xyz * 2.0 - 1.0;
@@ -128,6 +134,26 @@ export function setGroundLand(ground, tex, rect) {
 // (and the grass on it) skips its fragments inside each pool, looked up from a grid texture (RGBA8: two pool numbers
 // per 16 m cell) and a table of the pools' rectangles. The pool's coping and deck cover the cut's edge.
 //   setPoolHoles(pools, cell)   pools: [[x, z, w, d, angle]]
+// turf: the colour of a lawn at p (linear), one function for the ground and for the blades standing on it, so the two never
+// part. field: 1 on parks and playing fields, 0 in a yard; look: the view's direction over the ground; dist: metres off.
+// Yards differ: dark fescue, bright rye, and here and there Bermuda gone tan and dormant for the winter. Clover and
+// broad-leaved weeds in round patches, straw where the sprinklers miss, dark rings where they drip. Mown in stripes, wide
+// on a field and faint in a yard: blades laid away from you catch the sky, blades laid toward you show their shade.
+export const TURF_GLSL = /* glsl */`
+float tfH(vec2 p) { uvec2 q = uvec2(ivec2(p)); uint n = q.x * 1597334677u ^ q.y * 3812015801u; n ^= n >> 15; n *= 2246822519u; n ^= n >> 13; return float(n >> 8) * (1.0 / 16777216.0); }
+float tfN(vec2 p) { vec2 i = floor(p), f = p - i; f = f * f * (3.0 - 2.0 * f); return mix(mix(tfH(i), tfH(i + vec2(1.0, 0.0)), f.x), mix(tfH(i + vec2(0.0, 1.0)), tfH(i + vec2(1.0, 1.0)), f.x), f.y); }
+vec3 turf(vec2 p, float field, vec2 look, float dist) {
+  float lot = tfN(p * 0.036 + 40.1), big = tfN(p * 0.11 + 21.3), mid = tfN(p * 0.62 + 3.7), fine = tfN(p * 2.3 + 9.1);
+  vec3 c = mix(vec3(0.046, 0.094, 0.027), vec3(0.074, 0.124, 0.031), smoothstep(0.3, 0.7, lot + (big - 0.5) * 0.3));
+  c = mix(c, mix(vec3(0.175, 0.145, 0.072), vec3(0.09, 0.115, 0.036), smoothstep(0.35, 0.7, mid)), smoothstep(0.7, 0.86, lot + (big - 0.5) * 0.25) * (1.0 - field * 0.7) * 0.8);
+  c = mix(c, vec3(0.052, 0.11, 0.031), smoothstep(0.64, 0.74, mid + (fine - 0.5) * 0.25) * 0.65);
+  c = mix(c, vec3(0.19, 0.16, 0.076), smoothstep(0.66, 0.9, big + (fine - 0.5) * 0.3) * mix(0.55, 0.4, field));
+  float w = mix(0.55, 1.9, field), a = mix(1.571, 0.35, field); vec2 along = vec2(cos(a), sin(a)), over = vec2(-along.y, along.x);
+  float s = dot(p, over) / w + (mid - 0.5) * 0.12, up = smoothstep(-0.25, 0.25, sin(s * 3.14159)) * 2.0 - 1.0; // laid up the strip, then back down it
+  c *= 1.0 + up * dot(look, along) * mix(0.07, 0.2, field) * (1.0 - smoothstep(w * 35.0, w * 110.0, dist));
+  return c * (0.86 + 0.18 * big + 0.14 * fine);
+}
+`;
 export const HOLE_U = { gHoles: { value: null }, gHoleP: { value: null }, gHoleR: { value: [0, 0, 16, 0] }, gHoleOn: { value: 0 } };
 // tracks pressed into soft sand (src/world/tracks.js): a texture following the player, R the dent, G the sand pushed up
 // beside it; the ground darkens in the dents and takes their slopes
@@ -253,7 +279,6 @@ void bioLook(vec2 p) {
 
 // the far relief (the scrub canopy's lumps, the thatch's tussocks): off on the lowest presets. setGroundRelief(ground, on)
 export const GROUND_RELIEF = { on: 1 };
-export function setGroundRelief(ground, on) { GROUND_RELIEF.on = on ? 1 : 0; for (const u of ground.users || []) u.gRelief.value = GROUND_RELIEF.on; }
 
 // onBeforeCompile patch for MeshStandardMaterial terrain. opts: { photoBias, procedural, edge: [x0, z0, x1, z1], edgeW }
 // edge: the photo's rectangle in world x/z, for the photo terrain (see setGroundTint)
@@ -264,7 +289,7 @@ export function groundPatch(ground, opts = {}) {
     gTile: { value: TILE }, gPhotoBias: { value: opts.photoBias ?? 1.5 }, gNear: { value: opts.near ?? 140 }, gFar: { value: opts.far ?? 520 }, // detail out to here: nearer, the photo's smear showed past the first street
     gProcedural: { value: opts.procedural ? 1 : 0 }, gDetail: { value: opts.detail ?? 1 }, gRelief: { value: GROUND_RELIEF.on },
     gEdgeOn: { value: opts.edge ? 1 : 0 }, gEdge: { value: opts.edge || [0, 0, 0, 0] }, gEdgeW: { value: opts.edgeW ?? 300 }, gTint: { value: null }, gTintOn: { value: 0 },
-    gLand: { value: null }, gLandOn: { value: 0 }, gLandR: { value: [0, 0, 1, 1] }, ...HOLE_U, ...PAD_U, ...TRACK_U, ...SHORE_U, ...BIO_U,
+    gLand: { value: null }, gLandOn: { value: 0 }, gLandR: { value: [0, 0, 1, 1] }, ...HOLE_U, ...PAD_U, ...TRACK_U, ...SHORE_U, ...BIO_U, ...ERO_U, gTileAt: { value: opts.tileAt || [0, 0] },
   };
   (ground.users || (ground.users = [])).push(uniforms); // so setGround can swap the layers in later
   return sh => {
@@ -273,13 +298,26 @@ export function groundPatch(ground, opts = {}) {
       .replace('#include <common>', '#include <common>\nvarying vec3 vWp; varying vec3 vWn;')
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWp = (modelMatrix * vec4(transformed, 1.0)).xyz; vWn = normalize(mat3(modelMatrix) * objectNormal);');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\n' + COMMON + '\nvec3 gNormalW; float gF; float gSandWet;\n' + HOLE_GLSL + PAD_GLSL + TRACK_GLSL + BIO_GLSL)
+      .replace('#include <common>', '#include <common>\n' + COMMON + '\nvec3 gNormalW; float gF; float gSandWet;\n' + HOLE_GLSL + PAD_GLSL + TRACK_GLSL + BIO_GLSL + TURF_GLSL)
       .replace('#include <map_fragment>', /* glsl */`
       if (poolHole(vWp.xz, 0.0) > 0.5) discard; // a pool here (setPoolHoles)
       if (padCut(vWp, vWn) > 0.5) discard; // cut away or filled over for a graded pad (setPadCuts)
+      #ifdef CORE_LAND
+        vec2 gCell = (gTileAt + vec2(vMapUv.x, 1.0 - vMapUv.y)) * 320.0; // 320 cells to a photo tile
+        #ifdef CLIPMAP // the nested grids: this photo tile's part of them, and only the cells the rain reached
+          if (vMapUv.x < 0.0 || vMapUv.y < 0.0 || vMapUv.x > 1.0 || vMapUv.y > 1.0 || !eroOn(gCell)) discard;
+        #else // the tile's own mesh: all but those (a hair inside their edge, so nothing shows between the two)
+          if (gEroN.z > 0.5) { vec2 a = gCell - 0.003, b = gCell + 0.003; if (a.x > gClip.x && a.y > gClip.y && b.x < gClip.z && b.y < gClip.w && eroOn(a) && eroOn(b) && eroOn(vec2(a.x, b.y)) && eroOn(vec2(b.x, a.y))) discard; }
+        #endif
+      #endif
       #include <map_fragment>
       {
-        vec3 Nw = normalize(vWn); float dd = length(vWp - cameraPosition); gOct = dd > 1400.0 ? 2 : dd > 450.0 ? 3 : 4;
+        vec3 Nw = normalize(vWn);
+        #ifdef CORE_LAND // the gullies turn the light, near and far, whichever mesh is under them
+          gWash = 0.0; gCut = 0.0; if (gEroN.z > 0.5) { vec2 f = gCell * 4.0; vec2 eg = vec2(eroD(f + vec2(1.0, 0.0)) - eroD(f - vec2(1.0, 0.0)), eroD(f + vec2(0.0, 1.0)) - eroD(f - vec2(0.0, 1.0))) / 6.4;
+            Nw = normalize(Nw - vec3(eg.x, 0.0, eg.y) * max(Nw.y, 0.3)); gCut = clamp(-eroD(f) / 1.6, -0.5, 1.0); gWash = max(0.0, texture2D(gEro, (f + 0.5) / gEroN.xy).g - 0.004); }
+        #endif
+        float dd = length(vWp - cameraPosition); gOct = dd > 1400.0 ? 2 : dd > 450.0 ? 3 : 4;
         bioLook(vWp.xz); // what grows here (setBiomes)
         gF = (1.0 - smoothstep(gNear, gFar, dd)) * gDetail;     // 1 near the camera, 0 far away
         vec3 photo = diffuseColor.rgb;
@@ -330,6 +368,7 @@ export function groundPatch(ground, opts = {}) {
         // in the bluffs, the boulder piles of the desert slopes)
         wRock = max(wRock, smoothstep(0.0, 0.07, gFbm2(vWp.xz * 0.03 + 4.4) + gNoise(vWp.xz * 0.21) * 0.12 - (0.92 - 0.36 * bA.a)) * smoothstep(0.05, 0.3, 1.0 - Nw.y) * step(0.01, bA.a) * (1.0 - wLawn));
         float wSand = 0.0, sdShore = 1e4; gSandWet = 0.0;
+        #ifndef CORE_LAND
         if (gShoreR.w > 0.5) { // the beach: low ground within ~60 m of the waterline, bright in the photo, not a rock face
           vec2 suv = (vWp.xz - gShoreR.xy) / gShoreR.z + 0.5;
           if (suv.x > 0.0 && suv.y > 0.0 && suv.x < 1.0 && suv.y < 1.0) {
@@ -337,16 +376,22 @@ export function groundPatch(ground, opts = {}) {
             wSand = smoothstep(-95.0, -50.0, sd) * (1.0 - smoothstep(8.0, 15.0, above)) * smoothstep(0.035, 0.07, lum) * (1.0 - steep);
           }
         }
+        #endif
         wRock *= 1.0 - wSand;
         vec4 w = vec4(wSoil, wDry, wLawn, wLit) * (1.0 - wRock);
         w = mix(w, vec4(1.0, 0.0, 0.0, 0.0), wSand); // on the beach the soil layer is sand
-        float lawnZ = 0.0, xeri = 0.0, mulch = 0.0;
+        float washK = 0.0, dampK = 0.0;
+        #ifdef CORE_LAND // where the rain runs: a gully's floor is washed sand and gravel, its sides and the hollows hold the deepest brush, the spurs between are thin
+          washK = smoothstep(0.4, 0.66, gWash + (gNoise(vWp.xz * 0.35) - 0.5) * 0.16) * (1.0 - wLawn); dampK = smoothstep(0.08, 0.6, gCut) * (1.0 - washK) * (1.0 - wLawn);
+          w.w += dampK * 0.55 * (1.0 - wRock); w.x += smoothstep(0.06, 0.3, -gCut) * 0.3 * (1.0 - wRock) * (1.0 - wLawn); w = mix(w, vec4(1.0, 0.0, 0.0, 0.0), washK * 0.85); wRock *= 1.0 - washK * 0.7;
+        #endif
+        float lawnZ = 0.0, xeri = 0.0, mulch = 0.0, field = 0.0;
         if (gLandOn > 0.5) { // tended ground: lawn yards, parks and fields; dry gardens of granite and mulch
           vec2 warp = vec2(gFbm2(vWp.xz * 0.33) - 0.5, gFbm2(vWp.xz * 0.33 + 7.3) - 0.5) * 2.4; // ragged, not ruled: lawns and gardens fray at their edges
           vec4 land = texture2D(gLand, (vWp.xz + warp - gLandR.xy) / gLandR.zw);
           float lawnLot = step(0.5, land.a);
           float astray = w.z * (1.0 - min(1.0, land.r + land.g + smoothstep(0.05, 0.25, land.b))); w.z -= astray; w.w += astray * 0.75; w.y += astray * 0.25; // bright green away from any yard or park is a treetop in the sun, not a lawn
-          lawnZ = max(land.g, land.r * lawnLot); xeri = land.r * (1.0 - lawnLot) * (1.0 - land.g);
+          field = smoothstep(0.3, 0.6, land.g); lawnZ = max(land.g, land.r * lawnLot); xeri = land.r * (1.0 - lawnLot) * (1.0 - land.g);
           float orch = smoothstep(0.1, 0.2, land.a) * (1.0 - smoothstep(0.3, 0.45, land.a)) * (1.0 - smoothstep(0.3, 0.7, (land.r + land.g) / max(land.a, 0.01))); // (a lawn's own edge passes through the same values, but with land.r beside it) an orchard's floor: deep leaf litter, raked soil showing through
           w = mix(w, vec4(0.62, 0.0, 0.0, 0.38) + vec4(-0.5, 0.0, 0.0, 0.5) * smoothstep(0.38, 0.6, gFbm2(vWp.xz * 0.24 + 17.0)), orch * (1.0 - wRock));
           float wear = smoothstep(0.6, 0.78, gFbm2(vWp.xz * 0.21 + 3.7)) * (1.0 - land.g * 0.6); // worn and dried-out patches in the lawns
@@ -360,18 +405,24 @@ export function groundPatch(ground, opts = {}) {
         float macro2 = gFbm2(vWp.xz * 0.045 + 5.1), urb = 0.0;
         if (gLandOn > 0.5) urb = texture2D(gLand, (vWp.xz - gLandR.xy) / gLandR.zw).b;
         vec3 cSoil = mix(vec3(0.30, 0.22, 0.13), mix(vec3(0.25, 0.165, 0.09), vec3(0.34, 0.275, 0.185), macro2), smoothstep(0.3, 0.7, gFbm2(vWp.xz * 0.021 + 2.3))) * (0.88 + 0.24 * macro) * bC.rgb; // decomposed granite: tan, redder or paler in places (the biome's soil)
+        cSoil *= mix(vec3(1.0), vec3(1.03, 0.9, 0.86), smoothstep(0.04, 0.16, 1.0 - Nw.y) * (1.0 - lawnZ) * (1.0 - xeri)); // redder on the slopes, where the granite weathers fresh
         cSoil = mix(cSoil, vec3(0.46, 0.36, 0.24) * (0.88 + 0.24 * macro), wSand); // beach sand
+        cSoil = mix(cSoil, vec3(0.37, 0.295, 0.2) * (0.86 + 0.28 * gNoise(vWp.xz * 1.3)), washK * 0.8); // a wash's pale grit
         float greenish = smoothstep(0.55, 0.8, macro2), pale = smoothstep(0.62, 0.85, gFbm2(vWp.xz * 0.06 + 9.7));
         vec3 cDry = mix(mix(vec3(0.25, 0.18, 0.08), vec3(0.15, 0.135, 0.06), greenish), vec3(0.33, 0.26, 0.135), pale * (1.0 - greenish)) * (0.85 + 0.3 * macro) * bB.rgb; // golden thatch, olive where it's greener, straw in the sun
-        float tired = smoothstep(0.45, 0.75, gFbm2(vWp.xz * 0.09 + 11.0));
-        vec3 cLawn = mix(vec3(0.062, 0.115, 0.026), vec3(0.11, 0.12, 0.045), tired * 0.6) * (0.85 + 0.3 * macro); // a watered lawn, patchy in the heat
+        vec3 cLawn = vec3(0.0); if (w.z > 0.0) { vec2 look = vWp.xz - cameraPosition.xz; cLawn = turf(vWp.xz, field, look / max(length(look), 0.5), dd); }
         float chapK = smoothstep(25.0, 220.0, dd) * (1.0 - urb) * (1.0 - xeri) * (1.0 - lawnZ); // past the first few metres, dark wild ground is the chaparral standing on it, not its litter
         // the scrub seen from off: a lumpy canopy, dark in the gaps between the shrubs, grey-green sage among them
         // (the biome says how much sage and its colours: grey-green coastal sage, olive-black chamise, blue-green pines)
         float canopy = gFbm(vWp.xz * 0.45 + 3.1), sT = 0.71 - (bC.a - 0.3) * 0.6, sageK = smoothstep(sT - 0.09, sT + 0.09, gNoise(vWp.xz * 0.21 + 1.7));
-        vec3 chapC = mix(vec3(0.048, 0.054, 0.03), vec3(0.10, 0.105, 0.07), sageK * 0.7) * (0.8 + 0.4 * macro2) * mix(0.5, 1.3, smoothstep(0.25, 0.72, canopy)) * bA.rgb;
+        // (and its lie: thin and rusty on the sun's side, the soil showing in the gaps; dark, green and closed on the north faces)
+        float south = clamp(dot(Nw.xz, vec2(-0.45, 0.89)) * 2.6 + 0.45, 0.0, 1.0), rustK = smoothstep(0.42, 0.66, gFbm2(vWp.xz * 0.017 + 31.0) * 0.55 + gNoise(vWp.xz * 0.31 + 2.9) * 0.42);
+        vec3 chapC = mix(vec3(0.052, 0.054, 0.03), vec3(0.112, 0.112, 0.076), sageK * 0.7); chapC = mix(chapC, vec3(0.172, 0.108, 0.064), rustK * mix(0.25, 0.75, south));
+        chapC = mix(chapC, vec3(0.05, 0.06, 0.03), dampK * 0.55); // greener and closed where the water lingers
+        chapC *= (0.8 + 0.4 * macro2) * mix(0.55, 1.3, smoothstep(0.25, 0.72, canopy)) * bA.rgb;
+        chapC = mix(chapC, cSoil * vec3(0.82, 0.74, 0.7), (1.0 - smoothstep(0.24, 0.5, canopy)) * mix(0.2, 0.9, south));
         vec3 cLitFar = mix(gMean[3] * 0.85, chapC, chapK);
-        vec3 cRock = gMean[4] * vec3(1.02, 0.98, 0.92) * (0.9 + 0.2 * macro) * bD.rgb;
+        vec3 cRock = gMean[4] * vec3(1.0, 1.08, 1.24) * (0.9 + 0.2 * macro) * bD.rgb;
         vec3 col = (w.x * cSoil + w.y * cDry + w.z * cLawn + w.w * cLitFar + wRock * cRock) / max(w.x + w.y + w.z + w.w + wRock, 1e-3);
         gNormalW = Nw;
         if (gF > 0.002) {
@@ -390,7 +441,8 @@ export function groundPatch(ground, opts = {}) {
           // each layer's texture over its own colour: the texture divided by its mean colour adds the structure
           vec3 dS = L0.rgb / mix(gMean[0], gMean[5], wSand), dD = L1.rgb / gMean[1], dL = L2.rgb / gMean[2], dR = LR.rgb / gMean[4];
           float lumD = dot(dD, vec3(0.2126, 0.7152, 0.0722)), lumL = dot(dL, vec3(0.2126, 0.7152, 0.0722));
-          vec3 near = b.x * cSoil * dS + b.y * cDry * mix(vec3(lumD), dD, 0.25) + b.z * cLawn * mix(vec3(lumL), dL, 0.5) + br * cRock * mix(vec3(dot(dR, vec3(0.333))), dR, 0.4);
+          vec3 cTurf = mix(vec3(0.125, 0.095, 0.05), cLawn, smoothstep(0.12, 0.34, L2.a)) * mix(0.55, 1.12, smoothstep(0.1, 0.5, L2.a)); // the brown thatch down between the blades, in their shade
+          vec3 near = b.x * cSoil * dS + b.y * cDry * mix(vec3(lumD), dD, 0.25) + b.z * cTurf * pow(max(lumL, 0.05), 0.75) * mix(vec3(1.0), clamp(dL / max(lumL, 0.05), 0.7, 1.35), 0.25) + br * cRock * mix(vec3(dot(dR, vec3(0.333))), dR, 0.4);
           near += b.w * mix(L3.rgb * 0.85, cLitFar, chapK); // leaf litter and mulch in their own colour
           col = mix(col, near, gF);
           vec3 nT = normalize(n0 * b.x + n1 * b.y + n2 * b.z + n3 * b.w + vec3(0, 0, 1) * br);

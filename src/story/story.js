@@ -104,26 +104,18 @@ function summit(below) {
   const ne = ctx.nearestEdge(_summit.x, _summit.z, 900, () => true); return ne ? { x: ne.x, z: ne.z } : { x: _summit.x, z: _summit.z };
 }
 // The Reyes house (fictional): the nearest real house to where the game starts, a few streets from Poway High, with
-// Rosa on the sidewalk out front. Without the detail zone's data the same search runs around the spawn point.
+// Rosa on the sidewalk out front. (The search runs around the spawn point.)
 function homeSpot() {
-  const sp = ctx.spawnPt, Z = ctx.ZONE;
-  if (sp && !(Z && Z.cx != null)) {
-    let best = null, bd = Infinity;
-    for (const b of ctx.D.buildings) {
-      if (b[1] !== 0) continue; const f = b[2], d0 = hyp(f[0] - sp.x, f[1] - sp.z); if (d0 < 230 || d0 > 1600 || d0 >= bd) continue;
-      let cx = 0, cz = 0; const n = f.length / 2; for (let i = 0; i < n; i++) { cx += f[i * 2]; cz += f[i * 2 + 1]; } cx /= n; cz /= n;
-      const ne = ctx.nearestEdge(cx, cz, 32, e => e.t >= 4 && e.t <= 5); if (!ne) continue;
-      bd = d0; best = { cx, cz, ne };
-    }
-    if (best) { const { cx, cz, ne } = best, e = ctx.edges[ne.e], nx = -ne.tz, nz = ne.tx, sd = (cx - ne.x) * nx + (cz - ne.z) * nz >= 0 ? 1 : -1, o = ctx.walkOff(e); return { x: ne.x + nx * o * sd, z: ne.z + nz * o * sd }; }
-    return { x: sp.x, z: sp.z };
+  const sp = ctx.spawnPt;
+  let best = null, bd = Infinity;
+  for (const b of ctx.D.buildings) {
+    if (b[1] !== 0) continue; const f = b[2], d0 = hyp(f[0] - sp.x, f[1] - sp.z); if (d0 < 230 || d0 > 1600 || d0 >= bd) continue;
+    let cx = 0, cz = 0; const n = f.length / 2; for (let i = 0; i < n; i++) { cx += f[i * 2]; cz += f[i * 2 + 1]; } cx /= n; cz /= n;
+    const ne = ctx.nearestEdge(cx, cz, 32, e => e.t >= 4 && e.t <= 5); if (!ne) continue;
+    bd = d0; best = { cx, cz, ne };
   }
-  if (!Z || Z.cx == null) return { x: ctx.spawnPt.x, z: ctx.spawnPt.z };
-  let best = null, bd = 1e9;
-  for (const b of ctx.D.buildings) { const f = b[2], d = hyp(f[0] - Z.cx, f[1] - Z.cz); if (d < bd) { bd = d; best = f; } }
-  let hx = Z.cx, hz = Z.cz;
-  if (best) { hx = 0; hz = 0; for (let i = 0; i < best.length; i += 2) { hx += best[i]; hz += best[i + 1]; } hx /= best.length / 2; hz /= best.length / 2; }
-  const s = ctx.sidewalkNear(hx, hz); return { x: s.x, z: s.z };
+  if (best) { const { cx, cz, ne } = best, e = ctx.edges[ne.e], nx = -ne.tz, nz = ne.tx, sd = (cx - ne.x) * nx + (cz - ne.z) * nz >= 0 ? 1 : -1, o = ctx.walkOff(e); return { x: ne.x + nx * o * sd, z: ne.z + nz * o * sd }; }
+  return { x: sp.x, z: sp.z };
 }
 function curbAt(pt, names) {
   const ne = ctx.nearestEdge(pt.x, pt.z, 150, names ? (e => names.includes(e.name)) : (e => e.t >= 2 && e.t <= 5)) || ctx.nearestEdge(pt.x, pt.z, 150, e => e.t <= 5);

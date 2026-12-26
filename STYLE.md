@@ -76,6 +76,14 @@ Real Poway, at real scale, in sun-baked colour. Nothing toy-like, nothing plasti
 - **Bark:** each patch has one tone (its red, green and blue move together). Blue gum is cream and blue-grey with long
   brown ribbons hanging on; sycamore is tan and grey plates on chalk white. No seam goes round a trunk.
 - **Chain link** is thin wire you see through: blended, never cut out, and it casts no shadow of its own.
+- **A tree belongs to its spot** (`src/nature/skirts.js`): near you, roots run out from the foot of an old trunk and sink into the soil; its own
+  leaves lie round it, folded and curled, in its own colours and the month's, with twigs; the soil is darker against the bark; grass thins
+  under the crown and stands unmown in a ring at the trunk. In a paved place it has a well of mulch instead. Lichen grows on the north side of rough bark.
+- **Wind has one direction and one gust** (`GUST_GLSL`, `WIND_GLSL` in `vegetation.js`): it crosses the land as a wave, and grass, brush and
+  trees answer the same one. A trunk leans a little downwind, limbs sway each at their own pace, leaves flutter. On a calm day only the leaves
+  move; in a storm the limbs do. Nothing swings like a pendulum.
+- **More kinds:** willows hang over ponds, arroyo willow fills the washes, white birch and crape myrtle stand in yards and in town, and
+  young trees are saplings tied to two stakes. Birch, crape myrtle and sycamore turn and thin out by the month; oak, olive, gum, pepper and citrus never do.
 - **Trees, leaf by leaf:** the broadleaf trees (olive, coast live oak, scrub oak, lemon and orange, young street trees,
   jacaranda, California pepper, blue gum, western sycamore) are grown limb by limb (`crown` in
   `src/nature/proctrees.js`): trunk, limbs, branches and twigs out to the skin of a lobed crown, and on the twigs sprays
@@ -231,12 +239,23 @@ horizon line, not in leather, wood, badges or emoji.
     limits where they change, the turns a junction bans, KEEP RIGHT at a median's end, route markers, green signs at the ramps
   - crosswalks only where the map has one: two white lines, or bars; yellow by a school
 - Every placed thing has a reason:
-  - signs face the traffic they're for
+  - signs face the traffic they're for; each face has had its own years in the sun (a little faded, dusty, streaked under its
+    bolts); at night sign faces and lane lines shine back in your own headlights, as sheeting and glass beads do, and in nobody else's
   - red curbs before stops, at hydrants and at signals
   - a wheelchair ramp in the middle of every town corner with room for one: 1 in 10 down to the gutter, flared sides, a pad
     of raised domes at its foot (yellow on most, brick red on some, none on the oldest)
-  - every house's drive cuts the curb: the walk slopes from the gutter up to its back edge there, with a 0.9 m flare each side;
-    a service road crosses the walk level with the gutter. With no curb, a drive runs on over the shoulder to the asphalt
+  - curbs are poured as the San Diego regional standard drawings have them (G-2, G-3): 15 cm high, the face leaning back a third
+    of that, its top edge rounded off, a trowelled 15 cm top with a groove behind it, then the walk; an 18 in concrete gutter pan
+    tipped toward the curb, with a seam where the asphalt meets it. Joints every 5 ft across a walk, every 15 ft in curb and
+    gutter. Sand, leaves and a dark line of old water lie along the flow line. A median's curb leans back more and has no gutter
+  - a walk is level from its curb to its back edge, never leaning toward a lot or an alley beside it, and no ground shows
+    through it; its curb stands the same height over the gutter all along. The road is never level with the walk but at ramps and drives
+  - every house's drive cuts the curb (G-14): from a 1 in lip at the gutter up to the walk's height in its first metre, with a 0.9 m
+    flare each side, and the walk level behind; a service road crosses the walk level with the gutter. With no curb, a drive runs on over the shoulder to the asphalt
+  - where a side street climbs away from the one it meets, a 10 ft concrete cross gutter carries the water over its mouth (G-12),
+    filled out to the curb returns on both sides
+  - storm drains are slots in the curb's face under a concrete deck with a steel edge and a lid. Red, yellow and white curbs are
+    painted on the face and the top, never on the gutter, and wear off along the edge
   - yellow loading zones by shops; white passenger zones at schools
   - a side street's crown flattens out as it reaches the street it joins, and meets it at the gutter, level: no bump, no dip
   - street sweeping signs on curbed residential streets
@@ -344,6 +363,8 @@ horizon line, not in leather, wood, badges or emoji.
   map puts by a banked wall moves to the building's level side. Signs are set in real typefaces by trade (scripts for
   salons and nail bars, serifs for banks and offices, rounded and slab faces for food, heavy sans for stores and gyms;
   `FACES` in src/world/shops.js), never the browser's plain Arial.
+- **Shop floors** (`src/world/floorplans.js`): no two rooms are laid out alike. Chairs face their tables, benches back onto the walls, shelf
+  runs stand in line with a display at each end and a cross aisle in a long store, and a clear way leads from the door to every seat and shelf.
 - **Shop interiors** (`src/world/interiors.js`): walk up to a storefront and its room is built behind the glass, the glass
   turns clear, and you walk in through the door. A ceiling of tiles and light panels, a stockroom wall at the back with
   its door and EXIT light, racks of boxes behind it. The trade furnishes the room to its full depth: a pizza or burger
@@ -472,8 +493,14 @@ horizon line, not in leather, wood, badges or emoji.
   with steps sloping to the deep end; the water itself is a Fresnel mirror over the shell, which turns turquoise with
   depth and carries the sun's caustics. Some are lit at night. Cast coping, a light concrete deck, the ground and grass
   cut out round each pool (`setPoolHoles`, `src/nature/ground.js`).
-- **Lakes:** dark, cold and choppy, never bright blue; whitecaps when it blows; a band of wet decomposed granite and
-  mud at the shore, not lawn to the waterline.
+- **Lakes** (`src/world/lakes.js`): dark, cold and choppy, never bright blue. Waves cross it with the wind, smaller in the
+  lee and near the shore, with gusts darkening it in patches and calm slicks between them; whitecaps when it blows, rings
+  where rain lands, foam lapping along the edge. The land always meets the water in a bank: the ground slopes down
+  under it with no gap, step or water standing proud. From the water out: the bed seen through clear shallows, wet dark
+  decomposed granite and mud, stones, a drift line of dry reed and twigs, then brush. Never lawn to the waterline.
+  Tules stand in the shallows in patches, granite boulders here and there along the bank.
+- **Water mirrors what is there** (`src/world/waterfx.js`): the far bank, the trees, a boat, the lights at night, broken up
+  by the ripples; where nothing on screen answers, the sky. Lakes, creeks, pools and the sea alike.
 - **The sea:** swell lines up with the shore (it reads the distance to land), builds, breaks and runs up the sand as
   whitewater; Pacific blue-black offshore, green over the sand. Beaches get lifeguard towers, umbrellas, towels, boards.
 - **Fountains:** tiered cast stone, water sheeting off each bowl, a jet, spray, on a round paved court.
@@ -535,7 +562,10 @@ horizon line, not in leather, wood, badges or emoji.
 - The aerial photo never shows on the ground (`src/nature/ground.js`): it only decides which ground lies where. Each
   ground is painted in its own colour, near and far: tan decomposed granite, golden thatch (olive where it's greener,
   straw in the sun), lawn, leaf litter and bark mulch, warm granite, beach sand. Past the first few metres, dark wild
-  ground takes the olive of the chaparral standing on it.
+  ground takes the colours of the brush standing on it, and from off the hills read as they do in photos of Lake Poway and Iron Mountain:
+  a warm brown-tan on the whole, not a grey-green. South and west faces are the thinner: olive brush, rust-brown where the
+  buckwheat and chamise have gone to seed, reddish granite soil showing in every gap. North faces are darker, greener and closed.
+  Granite is pale grey, hardly tan, in clumps and slabs.
 - Ground never shows bare and flat: lawns are dense, wild ground is golden oats and brome (knee to thigh high, and
   some on every patch of natural ground, not only where the photo reads as grass), bushes in clumped stands, pebbles
   and stones; lawn and garden edges fray and lawns have worn patches. It is the dry season: the wild grass is cured
@@ -546,7 +576,17 @@ horizon line, not in leather, wood, badges or emoji.
   coarser rings of wider tufts (lawn to ~75 m, wild grass to ~300 m on High), so it never ends in a circle round you.
   Grass grows only where plants may: never on roads, tracks, courts or lots, nor up through a drive, a walk or steps.
   Round a house the brush is cleared, as the fire code asks: stubble by the walls, half height across the lot. No growth
-  stands in rows. Lawns are watered ground in yards, parks and fields; bright green anywhere else is a treetop. Lawns are scanned Bermuda grass
+  stands in rows. Lawns are watered ground in yards, parks and fields; bright green anywhere else is a treetop.
+- **Grass at your feet is blades, not cards** (`bladeTuft`, `groundcover.js`): out to about 10 m on a lawn and 20 m on wild ground every blade is its
+  own strip, tapered, bent and leaning its own way, a few millimetres wide, each a little lighter or darker than the next, dark at the
+  root, glowing with the sun behind it. Wild oats stand over the rest on thin stalks with spikelets hanging from them. The scanned
+  cards take over further out, grown in as the blades sink. Off on Low, which keeps its cards. No fans, no stars, no flat-bottomed cut-outs.
+- **Turf** has one colour for the ground and the blades on it (`TURF_GLSL`, `ground.js`), so no tuft stands out from the lawn
+  it grows in. No two yards match: dark fescue, bright rye, and a few of Bermuda gone tan for the winter. In each: round
+  patches of clover, straw where the sprinklers miss, the brown thatch showing down between the blades, light shining
+  through them against the sun. It is mown in stripes, 1.9 m wide on parks and playing fields (and shorter there), faint
+  in a yard: light where the blades lie away from you, dark where they lie toward you. Turf stops where it is too steep
+  to mow (parks past about 15 degrees, yards past about 25). Lawns are scanned Bermuda grass
   tufts; the wild grass mixes two scanned clumps with scanned dry stalks and brome rising out of it (golden seed heads).
   Gazania (yellow and orange daisies) in beds round some foundation shrubs and among the ice plant on lot and freeway
   banks. Grass and the ground's pebbles, stones and dead
@@ -554,7 +594,9 @@ horizon line, not in leather, wood, badges or emoji.
   dense again where the machine has time to spare (Detail by preset); none is drawn behind the camera.
   Near you (~25 m) the bare ground carries scanned stones and dead twigs lying on it, thickest where it's bare.
 - A school campus meets its street behind a galvanized chain-link fence at the back of the sidewalk, with brush and
-  bigger shrubs behind it, never bare dirt; the curb in front is lined with parked cars.
+  bigger shrubs behind it, never bare dirt; where the street has room for it, the curb in front is lined with parked cars.
+- Nobody parks where there's no room between the lane and the curb (Espola and Poway Roads have none), at a painted
+  curb, a drive, a corner or a signal; never a wheel on the walk.
 - Where you start: on foot, never in a car. A first game (solo or online) starts at Poway High's front gates by the
   flagpoles, facing the school; after that, solo and online each put you back where you last were in that mode (kept
   apart, so a server never moves your solo game). The car you left in is parked at the curb beside you.
@@ -577,6 +619,21 @@ horizon line, not in leather, wood, badges or emoji.
   laurel sumac a fresh green dome to the ground, its leaves folded along a red midrib, bronze at the tips, dry
   rust-brown flower heads on top; lemonade berry lower, wider, darker; manzanita grey-green on red limbs. A plant looks
   the same near and far: same colour, same light, no black crowns and no lime ones.
+- **Leaves are not flat paint**: up close each is modelled by its own light and shade, waxy side to the sun, glowing yellow-green
+  against it; further off the crown as a whole has its lit side and its dark heart.
+- **Bark has depth.** Every grown tree wears a scanned bark in its own colour (`tools/nature/pack_bark.py`): oak, olive and
+  pepper grey-brown and furrowed; blue gum smooth cream and blue-grey under hanging brown ribbons; sycamore chalk white
+  with grey and tan plates; pine cinnamon plates; manzanita red and peeling; scrub stems stringy. Its height map cuts the
+  furrows up to 2 cm deep near you (`vegetation.js`): they shift as you walk past, are darker inside, and take the sun
+  on their edges. The bark goes a whole number of times round a trunk: no seam.
+- **The scrub is real species**: chamise, buckwheat, the sages, coyote brush and monkeyflower are clippings of grown plants
+  (`tools/nature/pack_sprigs.mjs`), as are oleander, rosemary and boxwood in the yards; the rest are drawn to match them: true leaf shapes, forking twigs, light in front and shade
+  behind. It is winter: chamise and buckwheat carry last summer's flower heads dried rust-brown, black sage its dark seed
+  balls; coyote brush is the bright green one. Nothing blooms white or lilac before spring
+- **No trees in the scrub**: on sage scrub, chaparral, grass and rock the dark crowns in the photo are shrubs (laurel sumac, scrub oak, toyon,
+  lemonade berry), under 4 m. A tree grows wild only where water gathers: live oaks down the draws and canyon floors, sycamores along the
+  creeks, and in the woodlands the vegetation map shows. Eucalyptus, pepper and pine are there because someone planted them: by a house, a
+  ranch or an old road, never alone on a ridge.
 - **Wild grass** stays wild: oats and brome on hills, banks, verges out of town and vacant lots. None in a yard: a front yard is a
   mown lawn or a dry garden of gravel, granite or bark with a few plants in it.
 - **Yard shrubs** (`growShrubs`, species `shrub`): what people here plant. Indian hawthorn, boxwood, oleander, rosemary,
@@ -590,6 +647,10 @@ horizon line, not in leather, wood, badges or emoji.
 - **Shade is never black**: contact shade stops at 42% of the sky's light.
 - **Nothing floats**: every car and person has a soft dark patch on the ground under it (`src/world/contact.js`), on every
   preset. Where there are no sun shadows (Low, Potato) it is stronger; it softens and fades as a car leaves the ground.
+- **Rain shaped the hills** (`data/erosion.webp`, `src/world/erosion.js`): every open slope is cut by ravines, gullies and rills that branch
+  and join downhill, over the measured shape and never more than 2.4 m from it. A gully's floor is pale washed grit, its sides hold
+  the greenest, closest brush, the spurs between are thin and bare. The ground shows no triangles, near or far. Yards, lots, roads
+  and lawns are smooth: none of it reaches them.
 - **Granite:** boulders are weathered grey-tan granite, never orange; on rocky hillsides they lie in piles and
   clusters round the big ones the photo shows, with decomposed granite and stones round their feet. Bare dirt shows in
   footpaths, firebreaks and the clearings in the scrub.

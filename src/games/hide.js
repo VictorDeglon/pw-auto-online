@@ -9,7 +9,7 @@
 import { ctx } from '../ctx.js';
 import { DEFS } from './defs.js';
 import { REMOTES } from '../online/remote.js';
-import { canvasTex, concreteTex, instanced, baseBox, rectPoly, wallPoly, createScreen, screenStand, textSign, rng, FONT_D, FONT_U } from './kit.js';
+import { canvasTex, concreteTex, instanced, baseBox, rectPoly, wallPoly, createScreen, screenStand, rng } from './kit.js';
 import { buildTunnels, horizon, arrival } from './base.js';
 import { createCrowd, standSeats, CHEER } from './crowd.js';
 import { HUD, clock } from './hud.js';

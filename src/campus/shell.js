@@ -2,10 +2,10 @@
 // openings cut through them, frames and glass, parapets and copings, roofs with what stands on them; inside, each room's
 // own faces, floor and ceiling. What stops you comes from the same walls (blocks()), so nothing is solid that isn't drawn
 // and nothing drawn lets you through.
-import { TYPE, T_OUT, T_IN, UNITS, PANELS, inside, area } from './plan.js';
+import { T_OUT, T_IN, UNITS, PANELS, inside, area } from './plan.js';
 
 const PAR = 0.5; // a parapet's height over its roof
-const GREEN = 0x2a6148, STEEL = 0x8d9296, ALU = 0xb9bdbf;
+const GREEN = 0x2a6148, ALU = 0xb9bdbf;
 // each building's paint: walls, base course, band; its roof
 export const LOOK = {
   A: [0xd9c9a8, 0x9a8468, 0x5b6468, 0xcfc8ba], L: [0xd4c2a0, 0x8f7b62, GREEN, 0xc4b79f], B: [0xdccfb4, 0x9a8468, 0x5b6468, 0xc9bca6], C: [0xd2c3a6, 0x86735c, GREEN, 0xd4cebf], D: [0xcdbb98, 0x86735c, 0x5b6468, 0xb9ad99],

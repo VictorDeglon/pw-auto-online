@@ -6,7 +6,7 @@
 import { inside } from './plan.js';
 import { box, slab } from './shell.js';
 
-const WOOD = 0xc39a68, DARK = 0x33373a, GREY = 0x9ba1a5, PALE = 0xe4e2da, GREEN = 0x1f5a41, BLACK = 0x1c1e20, SKY = 0x55748f, RUST = 0xa4573a, SAND = 0xcdb68e, WHITE = 0xf4f4f0;
+const WOOD = 0xc39a68, DARK = 0x33373a, GREY = 0x9ba1a5, PALE = 0xe4e2da, GREEN = 0x1f5a41, BLACK = 0x1c1e20, SKY = 0x55748f, RUST = 0xa4573a, WHITE = 0xf4f4f0;
 const legs = (w, d, h, t, c) => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => [a * (w / 2 - t), b * (d / 2 - t), t, h, t, c]).map(([x, z, r, hh, q, col]) => [x - r / 2, x + r / 2, 0, hh, z - q / 2, z + q / 2, col]);
 const chair = (z, c, y = 0.45) => [[-0.21, 0.21, y - 0.03, y, z - 0.2, z + 0.2, c], [-0.2, 0.2, y + 0.14, y + 0.42, z + 0.19, z + 0.22, c], ...legs(0.42, 0.4, y - 0.03, 0.025, GREY).map(b => [b[0], b[1], b[2], b[3], b[4] + z, b[5] + z, b[6]]), [-0.2, -0.175, y, y + 0.16, z + 0.185, z + 0.21, GREY], [0.175, 0.2, y, y + 0.16, z + 0.185, z + 0.21, GREY]];
 const books = (w, y, z, seed) => { const o = []; let x = -w / 2 + 0.03, k = seed; const C = [0x7a3b30, 0x2f4f6a, 0x3f6a4a, 0xb08a3c, 0x5c4a78, 0x8c8a80, 0x24303a, 0xa86a3a]; while (x < w / 2 - 0.1) { k = (k * 16807 + 11) % 2147483647; const t = 0.05 + (k % 97) / 97 * 0.12, h = 0.2 + (k % 31) / 31 * 0.08; if (k % 9) o.push([x, x + t - 0.006, y, y + h, z - 0.1, z + 0.09, C[k % 8]]); x += t; } return o; };

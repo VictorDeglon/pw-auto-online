@@ -15,23 +15,26 @@
 import { pointInPoly } from '../world/treeFilter.js';
 import { BIOME_PLANTS } from '../world/biomes.js';
 
-export const TREE_SPECIES = new Set(['oak', 'olive', 'scruboak', 'slender', 'cypress', 'jacaranda', 'eucalyptus', 'palm_fan', 'palm_date', 'palm_queen', 'pepper', 'citrus', 'avocado', 'pine', 'sycamore']);
+export const TREE_SPECIES = new Set(['oak', 'olive', 'scruboak', 'slender', 'cypress', 'jacaranda', 'eucalyptus', 'palm_fan', 'palm_date', 'palm_queen', 'pepper', 'citrus', 'avocado', 'pine', 'sycamore', 'willow', 'arroyo', 'birch', 'crape', 'sapling']);
 // the biomes whose canopy is trees (elsewhere a big crown in the survey is a tall shrub: scrub oak, laurel sumac)
 const WOODS = new Set(['liveoak', 'engelmann', 'riparian', 'conifer', 'blackoak', 'torreypine', 'eucalyptus', 'grove', 'cypress', 'palm']);
-const FALLBACK = { pine: 'oak', sycamore: 'oak', iceplant: 'shrub', shrub: 'chap', bottlebrush: 'shrub', avocado: 'citrus', citrus: 'olive', cypress: 'slender', eucalyptus: 'slender', palm_fan: 'slender', palm_date: 'olive', palm_queen: 'palm_fan', opuntia: 'sage', yucca: 'sage', agave: 'sage', scruboak: 'chapbig', chapbig: 'chap', chap: 'sage', sage: 'scruboak', chamise: 'chap' }; // the scrub oak scan stands in for chaparral and sage until those are baked
+// a biome of low, dry growth: no tree stands in it but where water gathers, or where someone lives and planted one
+const LOW = new Set(['sage', 'maritime', 'chamise', 'chaparral', 'rock', 'desert', 'grass', 'wash', 'none', 'beach', 'marsh', '']), SHRUB_MAX = 3.8;
+const FALLBACK = { willow: 'pepper', arroyo: 'scruboak', birch: 'slender', crape: 'olive', sapling: 'slender', pine: 'oak', sycamore: 'oak', iceplant: 'shrub', shrub: 'chap', bottlebrush: 'shrub', avocado: 'citrus', citrus: 'olive', cypress: 'slender', eucalyptus: 'slender', palm_fan: 'slender', palm_date: 'olive', palm_queen: 'palm_fan', opuntia: 'sage', yucca: 'sage', agave: 'sage', scruboak: 'chapbig', chapbig: 'chap', chap: 'sage', sage: 'scruboak', chamise: 'chap' }; // the scrub oak scan stands in for chaparral and sage until those are baked
 // albedo tints (STYLE.md: a true, dusty green, never lime and never yellow-brown; measured against photos of Poway's trees: red about
 // three quarters of green in linear light); chaparral reads dark olive, sage grey
 export const TINT = {
   oak: [0.59, 0.73, 0.55], olive: [0.84, 0.90, 0.83], scruboak: [0.59, 0.71, 0.53], slender: [0.73, 0.86, 0.70], cypress: [0.69, 0.83, 0.70],
   jacaranda: [0.78, 0.91, 0.85], eucalyptus: [0.86, 0.92, 0.88], palm_fan: [0.80, 0.86, 0.72], palm_date: [0.81, 0.86, 0.74], palm_queen: [0.80, 0.86, 0.74], pepper: [0.80, 0.91, 0.81], /* the scanned palms are a touch lime for SoCal */
   bottlebrush: [0.72, 0.86, 0.74], citrus: [0.72, 0.87, 0.75], avocado: [0.66, 0.84, 0.68], pine: [0.72, 0.84, 0.77], sycamore: [0.81, 0.95, 0.75],
+  willow: [0.82, 0.93, 0.76], arroyo: [0.76, 0.86, 0.73], birch: [0.80, 0.92, 0.74], crape: [0.76, 0.87, 0.73], sapling: [0.78, 0.89, 0.73],
   chapbig: [0.81, 0.91, 0.79], chap: [0.80, 0.88, 0.79], sage: [1, 1, 0.97], chamise: [1, 1, 0.96], opuntia: [1, 1, 1], yucca: [1, 1, 1], agave: [1, 1, 1],
 };
 // max height (m) a species is allowed to reach when scaled to fit the photo canopy
-const MAXH = { pine: 34, sycamore: 22, bottlebrush: 2.5, citrus: 6, avocado: 9, oak: 16, olive: 9, scruboak: 6, slender: 12, cypress: 16, jacaranda: 14, eucalyptus: 36, palm_fan: 26, palm_date: 14, palm_queen: 14, pepper: 13, chapbig: 4.2, chap: 3, sage: 1.6, opuntia: 1.6, yucca: 4, agave: 2 };
+const MAXH = { willow: 15, arroyo: 7.5, birch: 13, crape: 6.5, sapling: 4.2, pine: 34, sycamore: 22, bottlebrush: 2.5, citrus: 6, avocado: 9, oak: 16, olive: 9, scruboak: 6, slender: 12, cypress: 16, jacaranda: 14, eucalyptus: 36, palm_fan: 26, palm_date: 14, palm_queen: 14, pepper: 13, chapbig: 4.2, chap: 3, sage: 1.6, opuntia: 1.6, yucca: 4, agave: 2 };
 const MINS = { chap: 1.0 }; // the scans of these are small; never shrink them further
 // mature heights (m): a street tree here is usually full grown; the photo's canopy can understate it
-const MINH = { pine: 10, sycamore: 8, citrus: 3.5, avocado: 4, eucalyptus: 18, oak: 9, olive: 5.5, jacaranda: 9, pepper: 8, slender: 7, cypress: 9, scruboak: 3 };
+const MINH = { willow: 8, arroyo: 3.6, birch: 6.5, crape: 3.4, sapling: 2.2, pine: 10, sycamore: 8, citrus: 3.5, avocado: 4, eucalyptus: 18, oak: 9, olive: 5.5, jacaranda: 9, pepper: 8, slender: 7, cypress: 9, scruboak: 3 };
 
 // palms grow to their species' height, whatever the model's own: Mexican fan palms tower over the houses
 const PALMH = { palm_fan: [10, 22], palm_date: [7, 13], palm_queen: [8, 13] };
@@ -74,7 +77,7 @@ function buildContext(D, w) {
     for (const ai of c.a) { const A = w.areas[ai]; if (A.k !== 0 && pointInPoly(x, z, A.p)) return A.k; }
     return -1;
   };
-  return { built, valley, areaKind, biome: w.biome || null, heightAt: w.groundAt || w.heightAt, slopeAt: w.slopeAt, reject: w.reject };
+  return { built, valley, areaKind, biome: w.biome || null, heightAt: w.groundAt || w.heightAt, slopeAt: w.slopeAt, reject: w.reject, water: w.water || null };
 }
 
 // one detection i (radius r) to a plant: picks the species, size and tint and adds it to veg. rnd: random numbers for this
@@ -84,21 +87,30 @@ export function plantOne(D, i, r, ctx, veg, rnd) {
   if (ctx.reject && ctx.reject(x, z)) return null; // on a road, sidewalk or shoulder
   const resolve = n => resolveSpecies(veg.lib, n);
   const urban = ctx.built(x, z) >= 3, area = ctx.areaKind(x, z), bk = ctx.biome ? ctx.biome(x, z) : '', BP = BIOME_PLANTS[bk];
-  let sp, bt = null; // bt: the biome's tint
+  let sp, bt = null, low = false; // bt: the biome's tint; low: a shrub, whatever the size of the crown
+  if (!urban && area !== 1 && area !== 3 && area !== 6 && LOW.has(bk || '')) { // scrub and grass (STYLE.md: no trees in the scrub)
+    const v = ctx.valley(x, z); ctx.slopeAt(x, z, sl); const steep = Math.hypot(sl[0], sl[1]), crown = kind !== 3 && r > 1.9, near = ctx.water ? ctx.water(x, z) : 1e9, water = (v < -4 || near < 12) && steep < 0.5; if (BP) bt = BP.tint;
+    if (crown && water) sp = pickW(rnd, near < 12 ? [['arroyo', 7], ['sycamore', 2], ['oak', 1]] : v < -8 ? [['oak', 6], ['sycamore', 4], ['arroyo', 4]] : [['oak', 7], ['sycamore', 1], ['scruboak', 2], ['arroyo', 1]]);          // the creek bottoms and draws
+    else if (crown && r > 2.6 && ctx.built(x, z) >= 1) sp = pickW(rnd, [['pepper', 4], ['eucalyptus', 4], ['oak', 4], ['olive', 2]]);        // round a ranch
+    else if (crown && bk === 'grass' && r > 3.4 && steep < 0.3 && v < 0) sp = 'oak';                                                         // a lone oak in the hollow of a pasture
+    else { low = true; sp = r > 1.3 ? pickW(rnd, bk === 'sage' || bk === 'maritime' || bk === 'grass' ? [['chapbig', 6], ['chap', 4], ['scruboak', 1]] : [['chapbig', 4], ['scruboak', 5], ['chamise', 3]]) : pickW(rnd, BP && BP.brush.length ? BP.brush : [['chap', 40], ['sage', 34], ['chapbig', 14], ['opuntia', 8], ['yucca', 4]]); }
+  } else
   if (kind === 4) { // the woods, read off the photo (data/canopy.json): stands of one kind, gums along the old roads, oaks in the draws and on the hills
     const s = Math.sin(Math.floor(x / 58) * 127.1 + Math.floor(z / 58) * 311.7) * 43758.5453, st = s - Math.floor(s), low = ctx.valley(x, z) < -3; if (BP && !urban) bt = BP.tint;
     sp = pickW(rnd, bk === 'chamise' || bk === 'sage' ? [['scruboak', 5], ['oak', 3], ['chapbig', 4]] : low ? [['oak', 7], ['sycamore', 2], ['eucalyptus', 1]] : st < 0.45 ? [['eucalyptus', 8], ['oak', 1], ['pepper', 1]] : st < 0.8 ? [['oak', 7], ['pepper', 2], ['olive', 1]] : [['pepper', 4], ['eucalyptus', 3], ['oak', 3]]);
   } else if (area === 6) sp = pickW(rnd, [['eucalyptus', 6], ['oak', 3], ['scruboak', 1]]);              // groves (kind 2 is parking: nothing grows there)
   else if (urban || area === 1 || area === 3) {                                                     // planted
-    if (kind === 3) sp = pickW(rnd, [['chap', 5], ['olive', 2], ['slender', 1], ['agave', 1]]);
-    else if (kind === 0) sp = pickW(rnd, [['olive', 18], ['jacaranda', 14], ['slender', 8], ['palm_fan', 18], ['pepper', 12], ['oak', 10], ['scruboak', 6], ['eucalyptus', 6], ['palm_date', 6], ['palm_queen', 7], ['citrus', 6]]);
+    const near = ctx.water ? ctx.water(x, z) : 1e9;
+    if (near < 16 && kind !== 3) sp = pickW(rnd, r > 1.6 ? [['willow', 6], ['sycamore', 3], ['oak', 1]] : [['birch', 3], ['arroyo', 2], ['sapling', 1]]); // round a park's pond
+    else if (kind === 3) sp = pickW(rnd, [['chap', 5], ['olive', 2], ['slender', 1], ['agave', 1]]);
+    else if (kind === 0) sp = pickW(rnd, r < 1.2 ? [['sapling', 9], ['crape', 5], ['citrus', 5], ['slender', 3], ['olive', 3]] : [['crape', 13], ['birch', 6], ['olive', 15], ['jacaranda', 13], ['slender', 5], ['palm_fan', 18], ['pepper', 12], ['oak', 10], ['scruboak', 6], ['eucalyptus', 6], ['palm_date', 6], ['palm_queen', 7], ['citrus', 6]]);
     else sp = pickW(rnd, [['oak', 24], ['jacaranda', 16], ['eucalyptus', 26], ['pepper', 14], ['scruboak', 6], ['olive', 6], ['palm_fan', 8]]);
   } else {                                                                                          // wild
     const v = ctx.valley(x, z); ctx.slopeAt(x, z, sl); const steep = Math.hypot(sl[0], sl[1]);
     if (BP) bt = BP.tint;
     if (BP && WOODS.has(bk) && kind !== 3 && BP.trees.length) sp = pickW(rnd, BP.trees);           // a woodland's own trees
     else if (BP && kind === 3 && BP.brush.length) sp = pickW(rnd, BP.brush);                        // the scrub's own shrubs
-    else if (v < -6 && steep < 0.35 && kind !== 3) sp = pickW(rnd, [['oak', 7], ['sycamore', 2], ['scruboak', 2], ['chapbig', 1]]); // creek bottoms
+    else if (v < -6 && steep < 0.35 && kind !== 3) sp = pickW(rnd, [['oak', 7], ['sycamore', 2], ['arroyo', 2], ['scruboak', 2], ['chapbig', 1]]); // creek bottoms
     else if (kind === 3) sp = pickW(rnd, [['chap', 40], ['sage', 34], ['chapbig', 14], ['opuntia', 8], ['yucca', 4]]);
     else if (kind === 0) sp = pickW(rnd, [['chapbig', 55], ['chap', 30], ['scruboak', 12], ['oak', 3]]);
     else sp = pickW(rnd, [['chapbig', 55], ['scruboak', 30], ['oak', 15]]);
@@ -106,15 +118,15 @@ export function plantOne(D, i, r, ctx, veg, rnd) {
   const want = sp; sp = resolve(sp); if (!sp) return null; // shrubs drawn with a stand-in scan stay drive-through
   const lib = veg.lib.species.get(sp), vi = Math.floor(rnd() * lib.variants.length), V = lib.variants[vi];
   let scale = TREE_SPECIES.has(sp) && sp.startsWith('palm') ? palmScale(want, V, rnd) : (2 * r) / Math.max(0.3, V.width);
-  scale = Math.min(scale, (MAXH[want] || MAXH[sp] || 12) / Math.max(0.3, V.height));
-  if (MINH[want] && TREE_SPECIES.has(want)) scale = Math.max(scale, (MINH[want] * (0.85 + rnd() * 0.5)) / Math.max(0.3, V.height));
+  scale = Math.min(scale, (low ? Math.min(SHRUB_MAX, MAXH[want] || SHRUB_MAX) : MAXH[want] || MAXH[sp] || 12) / Math.max(0.3, V.height));
+  if (!low && MINH[want] && TREE_SPECIES.has(want)) scale = Math.max(scale, (MINH[want] * (0.85 + rnd() * 0.5)) / Math.max(0.3, V.height));
   scale = Math.max(scale, MINS[sp] || 0.5) * (0.92 + rnd() * 0.16);
-  if (!TREE_SPECIES.has(want) && ctx.reject && ctx.reject(x, z, V.width * scale * 0.5 + 0.3)) return null; // a shrub's crown mustn't reach over a road or a walk
+  if ((low || !TREE_SPECIES.has(want)) && ctx.reject && ctx.reject(x, z, V.width * scale * 0.5 + 0.3)) return null; // a shrub's crown mustn't reach over a road or a walk
   const t0 = TINT[want] || TINT[sp] || [1, 1, 1], tint = bt ? [t0[0] * bt[0], t0[1] * bt[1], t0[2] * bt[2]] : t0, b = 0.88 + rnd() * 0.24, h = rnd() * 0.08 - 0.04;
   const y = rootY(ctx.heightAt, x, z, sp, scale, V) - 0.08 * scale;
   const instIdx = veg.n(sp);
   veg.add(sp, x, y, z, rnd() * Math.PI * 2, scale, vi, [tint[0] * b * (1 + h), tint[1] * b, tint[2] * b * (1 - h)]);
-  return [sp, instIdx, TREE_SPECIES.has(want)];
+  return [sp, instIdx, !low && TREE_SPECIES.has(want)];
 }
 // where a plant's foot goes: the lowest ground under its trunk, so no trunk stands on air on a slope. A palm's trunk
 // can lean out from its model's origin, and a scan can start a little above it (BASE: the model's own lift, by height)
