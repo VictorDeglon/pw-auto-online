@@ -506,6 +506,51 @@ horizon line, not in leather, wood, badges or emoji.
   coats, targets. The guns are the game's own models; no real maker's name or mark. The names over the doors are made up.
 - The gun you're looking at turns on the bench in the middle of the floor, sharp against a soft room, as a car does in the garage.
 
+## Guns (`src/guns/`)
+
+Tried out on paper, steel and clay. Nothing here adds blood or wounds; what a hit shows is dust, chips, splinters, sparks and holes in things.
+
+- **Machined, not moulded in one piece.** Every edge is broken by a small chamfer that catches the light; slides have cut serrations, an
+  ejection port with the bolt or barrel hood and a round showing in it, a front and a rear sight with dots; receivers have pins, screws with
+  slots or hex sockets, a selector, a magazine catch, sling loops. Magazines show their top rounds and have witness holes. Triggers,
+  hammers, slides, bolts, pumps and magazines are parts of their own and move. All original designs: no real maker's name, model, logo or
+  copied trade dress. The small engraving (calibre, serial number, a made-up maker) is cut into the metal, filled with old oil, never white print.
+- **Metals are their measured colours** (linear reflectance): steel 0.56 0.55 0.52, nickel 0.70 0.64 0.56, aluminium 0.91 0.92 0.92, brass 0.91 0.78 0.42,
+  gold 1.0 0.72 0.31, copper 0.95 0.64 0.54, lead 0.63 0.64 0.69. What we see of a gun is mostly what's on the metal:
+  - *blued* steel: a dark blue-black mirror gone soft (roughness 0.22 to 0.35), plum-brown where it thins
+  - *black oxide and nitride*: near-black, satin (0.4 to 0.5); *parkerized*: grey-green, dry, almost no shine (0.6 to 0.7)
+  - *anodized aluminium*: flat black or tan with a grey sheen, silver where it's cut through
+  - *bare steel*: brushed along the part or turned round it, straw and blue heat colours only near a muzzle
+  - *nickel* warm and bright, *gold plate* deep yellow and never evenly shiny, *brass* yellow going brown where hands don't rub it
+  - *polymer*: charcoal, not black, with a fine moulded grain; no metal shine, it goes glossy where it is held
+  - *walnut*: solid timber (its grain runs through the part, rings show where it is cut), oiled, darker round the grip, dented, pale at a bruise
+  - *rubber*: dull, dusty
+- **Wear has a reason.** The finish goes first where something rubs: slide and muzzle edges and the front sight (a holster), the mag well's
+  mouth, the bolt's track, the charging handle, under a sling loop, the high corners of a receiver. First it thins and goes brown or grey, then bright metal
+  shows in a narrow broken line, never a clean stripe along a whole edge. Carbon greys the port, the bolt face and the muzzle; oil darkens the
+  seams; dust sits in corners and serrations; finger marks and hairlines show only in the reflection. A flat stays mostly whole. Each copy is
+  worn a little differently, from nearly new to old. A dark gun is never one flat black.
+- **It moves on springs.** A shot drives the gun back into the hands and up about the grip in under 20 ms, and it comes back past the middle once and
+  settles: quick and light for a small calibre, slow and heavy for a big one. The slide is back and home in about 60 ms, the trigger, hammer, case
+  and slide keep their order. Empty, it locks open. Standing still, it breathes and sways a little.
+- **Muzzle fire is burning gas** (drawn on the GPU): a white-yellow core that lasts a frame, a dull red disc a hand's width out, then
+  orange gas that rolls and is gone in two or three frames. Its colour comes from its temperature (1600 K at the muzzle, 2500 K where it burns in
+  the air). Its shape comes from the muzzle: a ball from a bare barrel, three to five thin tongues from a flash hider, two
+  sideways fans from a brake, almost nothing from a suppressor. No two are alike, one shot in four shows hardly any. Never a drawn star, never a
+  cartoon tongue. By day it is small and pale; at night it lights what's near for a frame or two.
+- **Smoke is thin**, blue-grey against dark, warm where the sun is in it; it leaves fast, stops within a metre and drifts with the wind. A hot barrel trails a
+  thread of it and the air over it shakes. Sparks are few, short and straight.
+- **Brass** leaves spinning, glints, rings when it lands, rolls and lies there. Rifle cases have a neck and a shoulder, shotgun hulls are ribbed
+  plastic with a brass head.
+- **Every material answers a bullet its own way:** paper a small grey-rimmed hole with a tear or two; painted steel a round splash of bare grey metal with
+  paint gone in a ring; concrete a pale crater, dust and chips; wood a dark hole with pale splinters along the grain; sheet metal a dent
+  with a bright lip; glass a hole in a web of cracks; dirt a low brown spout; water a thin white one. Holes are at real size (a hand's width at
+  most), so they are found by looking, not seen from across the street.
+- **Ranges** (`src/guns/range.js`): used places. Indoors: scuffed lane dividers, a shelf with dents, paper on a carrier, lead-grey streaks towards the
+  trap, cool tubes, one of them tired. Outdoors: a timber and steel roof over worn concrete, benches with carved edges, sandbags, brass in the
+  cracks, dug earth berms with bald faces where the bullets go in, plates with their paint shot off, hand-painted distance boards that don't stand
+  quite straight. The names are made up. Low and Potato have the same places with fewer cases, chips and puffs, and no heat shimmer.
+
 ## Crew garages (`src/games/entrances.js`)
 
 - Each one is its own building, told apart from the end of the street by its outline: the raceway a white pit building with a
@@ -837,4 +882,6 @@ downtown).
   about three seconds while the song comes up under it), and joining a server keeps the theme playing until you're in.
 - On foot the game's exploring songs take turns with silence, so the place can be heard: birds and a hawk by day,
   crickets and coyotes at night, wind gusts outdoors. In a car it's the radio; a supercar comes on to *Out of Pocket*.
+- A shot is layers: the action, the crack, the body, then the place answering (a valley rolls for a second, an indoor range slaps back hard and short). Steel
+  rings at its size's own pitch, brass tinkles late. On a range the ear muffs are on: the crack goes, the thump and the ring stay.
 - Thunder follows lightning by the speed of sound. Rain and wind are muffled indoors and in cars.
