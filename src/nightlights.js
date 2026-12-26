@@ -6,18 +6,21 @@
 //   NL.carLights(model, night, brake)                    // per car: lamp materials (brake: the tail lamps bright) and the headlight pool
 //   headlightBeam(THREE, length, width)                 // the headlight pool mesh buildCar hangs on each car
 
-export function createNightLights(THREE, scene, n) {
+import { createMoths } from './world/lamps.js';
+// lamps: src/world/lamps.js, whose bulbs say what each light gives this very moment (one that's striking lights the road in stutters)
+export function createNightLights(THREE, scene, n, { lamps = null, moths = true } = {}) {
   const lights = [];
   for (let i = 0; i < n; i++) {
     // LED street light: warm white, a wide cone straight down, gone by 26 m
     const l = new THREE.SpotLight(0xffd9a8, 0, 26, 1.05, 0.75, 1.6); l.castShadow = false;
     scene.add(l, l.target); lights.push(l);
   }
-  const fwd = new THREE.Vector3();
+  const fwd = new THREE.Vector3(), now = Array(n).fill(null), st = {}, moth = moths && n ? createMoths(THREE, scene) : null, heads = [];
   let t = 0;
   return {
     lights,
-    update(camera, night, lampsNear, dt = 0.1) {
+    update(camera, night, lampsNear, dt = 0.1, time = 0, warm = 0.4) {
+      if (n && night > 0.02) { for (let i = 0; i < n; i++) { const L = now[i], l = lights[i]; if (!L) continue; if (lamps) { lamps.state(L.x, L.z, st); l.color.setRGB(st.r, st.g, st.b); l.intensity = 38 * st.k; if (heads[i]) Object.assign(heads[i], st); } else l.intensity = 34 * night; } if (moth) moth.update(heads, time, warm); } else if (moth) moth.mesh.visible = false;
       t -= dt; if (t > 0 && night > 0.02) return; t = 0.25;
       if (!n) return;
       if (night < 0.02) { for (const l of lights) l.intensity = 0; return; }
@@ -28,10 +31,11 @@ export function createNightLights(THREE, scene, n) {
       list.sort((a, b) => a.score - b.score);
       for (let i = 0; i < n; i++) {
         const l = lights[i], L = list[i];
-        if (!L) { l.intensity = 0; continue; }
+        now[i] = L || null; heads[i] = null; if (!L) { l.intensity = 0; continue; }
         const hx = L.x + Math.sin(L.rot) * 1.6, hz = L.z + Math.cos(L.rot) * 1.6;
+        heads[i] = { x: L.x + Math.sin(L.rot) * 1.76, y: L.y + 6.98, z: L.z + Math.cos(L.rot) * 1.76, near: Math.hypot(L.x - p.x, L.z - p.z) < 38, k: 0 };
         l.position.set(hx, L.y + 6.8, hz); l.target.position.set(hx, L.y, hz); l.target.updateMatrixWorld();
-        l.intensity = 34 * night; // ~1.5 under the lamp, ~0.5 at the edge of its pool (moonlight is ~0.3)
+        // ~1.5 under the lamp, ~0.5 at the edge of its pool (moonlight is ~0.3)
       }
     },
     carLights(m, night, brake) {

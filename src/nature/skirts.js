@@ -26,7 +26,7 @@ const DROPS = {
   avocado: [0.17, 0.065, [[0.17, 0.09, 0.04], [0.23, 0.14, 0.06], [0.13, 0.075, 0.035]], 1, 1], citrus: [0.075, 0.036, [[0.3, 0.22, 0.05], [0.15, 0.1, 0.04]], 0.35, 0.2],
   jacaranda: [0.045, 0.006, BROWN, 0.5, 0.2], crape: [0.05, 0.028, BROWN, 0.5, 0.2], slender: [0.06, 0.036, BROWN, 0.4, 0.2], pine: [0.16, 0.003, [[0.3, 0.16, 0.06], [0.22, 0.115, 0.045]], 1, 1],
 };
-const dropsOf = (sp, month) => {
+export const dropsOf = (sp, month) => {
   if (sp === 'jacaranda' && (month === 5 || month === 6)) return [0.042, 0.026, [[0.27, 0.2, 0.62], [0.34, 0.27, 0.7], [0.2, 0.14, 0.45]], 1, 0.15]; // its purple carpet
   if (sp === 'crape' && month >= 6 && month <= 9) return [0.022, 0.02, [[0.72, 0.16, 0.34], [0.8, 0.3, 0.46]], 1, 0.15]; // petals
   const d = DROPS[sp] || (/pine/.test(sp) ? DROPS.pine : null); if (!d) return null;

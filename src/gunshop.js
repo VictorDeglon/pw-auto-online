@@ -1,6 +1,6 @@
-// Gun shops you walk into: a building of its own style on each site, real inside. The guns on the wall are the game's own
-// models, the one you're looking at turns on the bench, and what stops you is what you see.
-//   const G = createGunShops({ THREE, scene, K (src/world/setkit.js), heightAt, addPoly, gunModel, clear })
+// Gun shops you walk into: a building of its own style on each site, real inside (src/world/roomguns.js fits it out). The guns on the wall are
+// the game's own models, the one you're looking at turns on the bench, and what stops you is what you see.
+//   const G = createGunShops({ THREE, scene, K (src/world/setkit.js), ROOMS (src/world/rooms.js), heightAt, addPoly, gunModel, clear })
 //   G.build(site, { name, style, seed })    site: { x, z, rot } from garageSite (its front to the road, +z runs in)
 //     -> { name, x, z (the counter), dealer: { x, y, z, rot }, door, y }
 //   G.update(dt, pos, night)   shows, builds and drops the insides (a few milliseconds at a time)
@@ -8,26 +8,27 @@
 //   G.stage(shop, id, fitted)  puts a gun on the bench (null: takes it off)     G.view(shop) where a camera looks at it
 // Styles: adobe (a trading post), metal (a steel and timber outfitters), brick (a pawn shop), west (a false front).
 // Local metres: x across, z in from the front wall, y over the floor. Seen from the street, +x is to the left.
+import { roomMatrix } from './world/rooms.js';
+import { GUN_LOOKS, GR, gunroom } from './world/roomguns.js';
+import { putModel } from './world/roommodel.js';
 export const SHOP = { W: 6.2, D: 12.6, PORCH: 2.0, RAMP: 1.7 };
-const { W, D, PORCH, RAMP } = SHOP, T = 0.28, H = 3.3, DOOR = 0.98, DH = 2.35, BENCH = [0.1, 6.5], IN = 40, OUT = 140, SEE = 750;
+const { W, D, PORCH, RAMP } = SHOP, T = 0.28, H = 3.3, DOOR = 0.98, DH = 2.35, IN = 48, OUT = 140, SEE = 750, IN_X = W - T - 0.015, IN_Z = T + 0.015; // the room's corner: its x runs the other way, seen from the street left to right
 
 const LOOK = {
-  adobe: { wall: ['adobe', 0xc9a077], in: 0xe9dcc4, trim: 0x5b3b25, floor: ['in:tile', 0xb5764f], counter: 0x6b4426, felt: 0x2f4a3c, slat: 0x8a6440, roof: 4.15, beams: 1 },
-  metal: { wall: ['rib', 0x6d7a70], in: 0xdfe1dc, trim: 0x2b3034, floor: ['in:epoxy', 0xb9bcbd], counter: 0x2d3338, felt: 0x26313a, slat: 0x9b8a6d, roof: 4.3 },
-  brick: { wall: ['brick', 0xffffff], in: 0xd9d2c3, trim: 0x2c3a33, floor: ['in:check', 0xe6e2d8], counter: 0x5a3323, felt: 0x5a2020, slat: 0x7c6a55, roof: 4.7 },
-  west: { wall: ['planks', 0xb08a63], in: 0xcfae84, trim: 0x4a2f1d, floor: ['in:planks', 0xa98258], counter: 0x5c3a22, felt: 0x33452e, slat: 0x94704a, roof: 4.0, beams: 1 },
+  adobe: { wall: ['adobe', 0xc9a077], trim: 0x5b3b25, roof: 4.15 },
+  metal: { wall: ['rib', 0x6d7a70], trim: 0x2b3034, roof: 4.3 },
+  brick: { wall: ['brick', 0xffffff], trim: 0x2c3a33, roof: 4.7 },
+  west: { wall: ['planks', 0xb08a63], trim: 0x4a2f1d, roof: 4.0 },
 };
-const rng = s => () => (s = s * 16807 % 2147483647) / 2147483647;
+const BENCH = [IN_X - GR.BENCH[0], GR.BENCH[1] + IN_Z];
 
-export function createGunShops({ THREE, scene, K, heightAt, addPoly, gunModel, clear }) {
-  const list = [], lit = new Map(); let job = null, scan = 0;
-  // a gun under a roof: its own materials, lifted by the room's lamps
-  const indoors = m => { let n = lit.get(m); if (!n) { n = m.clone(); if (n.emissive) { n.emissive.copy(m.color).multiplyScalar(m.metalness > 0.5 ? 0.42 : 0.3); if (m.map) n.emissiveMap = m.map; } lit.set(m, n); } return n; };
+export function createGunShops({ THREE, scene, K, ROOMS, heightAt, addPoly, gunModel, clear }) {
+  const list = []; let job = null, scan = 0; const fits = gunroom(gunModel);
   const local = (S, x, z) => { const dx = x - S.cx, dz = z - S.cz; return [dx * S.c - dz * S.s, dx * S.s + dz * S.c]; };
   const world = (S, lx, lz) => [S.cx + S.c * lx + S.s * lz, S.cz - S.s * lx + S.c * lz];
 
   function build(site, o) {
-    const S = { name: o.name, style: LOOK[o.style] ? o.style : 'metal', L: LOOK[o.style] || LOOK.metal, seed: o.seed || 1, cx: site.x, cz: site.z, rot: site.rot, c: Math.cos(site.rot), s: Math.sin(site.rot), inside: null, steps: [], gun: null, turn: 0 };
+    const S = { name: o.name, style: LOOK[o.style] ? o.style : 'metal', L: LOOK[o.style] || LOOK.metal, seed: o.seed || 1, cx: site.x, cz: site.z, rot: site.rot, c: Math.cos(site.rot), s: Math.sin(site.rot), inside: null, gun: null, turn: 0 };
     let hi = -1e9, lo = 1e9; for (let i = 0; i <= 6; i++) for (let j = 0; j <= 8; j++) { const h = heightAt(...world(S, -W + i * W / 3, -0.2 + j * (D + 0.2) / 8)); hi = Math.max(hi, h); lo = Math.min(lo, h); }
     S.y = hi + 0.06; S.low = lo - S.y - 0.5; const [rx, rz] = world(S, 0, -PORCH - RAMP); S.foot = heightAt(rx, rz) - S.y;
     const g = S.group = new THREE.Group(); g.position.set(S.cx, S.y, S.cz); g.rotation.y = S.rot; g.name = 'gunshop:' + o.name;
@@ -37,7 +38,7 @@ export function createGunShops({ THREE, scene, K, heightAt, addPoly, gunModel, c
     // what stops you: walls with the doorway left open, the counters, the bench, the posts
     const solid = (x0, z0, x1, z1, y0, y1) => addPoly([...world(S, x0, z0), ...world(S, x1, z0), ...world(S, x1, z1), ...world(S, x0, z1)], S.y + y0, S.y + y1), R = S.L.roof, low = S.low;
     solid(-W, 0, -DOOR, T, low, R); solid(DOOR, 0, W, T, low, R); solid(-W, 0, -W + T, D, low, R); solid(W - T, 0, W, D, low, R); solid(-W, D - T, W, D, low, R);
-    for (const [x0, z0, x1, z1, h] of SOLID) solid(x0, z0, x1, z1, 0, h); for (const [x, z, r] of S.posts) solid(x - r, z - r, x + r, z + r, low, 2.8); for (const [x0, z0, x1, z1, h] of S.rails) solid(x0, z0, x1, z1, 0, h);
+    S.solid = solid; for (const [x, z, r] of S.posts) solid(x - r, z - r, x + r, z + r, low, 2.8); for (const [x0, z0, x1, z1, h] of S.rails) solid(x0, z0, x1, z1, 0, h);
     if (clear) clear([...world(S, -W - 1.5, -PORCH - RAMP - 1), ...world(S, W + 1.5, -PORCH - RAMP - 1), ...world(S, W + 1.5, D + 1.5), ...world(S, -W - 1.5, D + 1.5)]);
     const [x, z] = world(S, -0.6, 9.2), [dx, dz] = world(S, -0.6, 11.35), door = world(S, 0, -PORCH - RAMP - 1); Object.assign(S, { x, z, dealer: { x: dx, y: S.y, z: dz, rot: S.rot + Math.PI }, door }); list.push(S); return S;
   }
@@ -96,71 +97,37 @@ export function createGunShops({ THREE, scene, K, heightAt, addPoly, gunModel, c
     q.position.set(x, y, z - 0.055); q.rotation.y = Math.PI; g.add(q);
   }
 
-  // ---------------------------------------------------------------- inside: [x0, z0, x1, z1, height] of what stops you
-  const SOLID = [[-5.0, 9.95, 3.1, 10.65, 1.05], [3.1, 10.2, 3.95, 10.36, 1.0], [4.6, 4.42, W - T, 4.58, 1.0], [-W + T, 10.0, -5.0, 10.3, 1.05], [3.95, 4.4, 4.6, 10.65, 1.05], [-W + T, 4.6, -5.15, 8.6, 1.0], [BENCH[0] - 0.55, BENCH[1] - 0.55, BENCH[0] + 0.55, BENCH[1] + 0.55, 1.0], [-5.4, 1.1, -3.6, 1.75, 1.6], [4.9, 1.0, W - T, 2.9, 1.75], [-3.1, 3.3, -2.0, 4.1, 0.9]];
+  // ---------------------------------------------------------------- inside
   function* fit(S) {
-    const { L } = S, g = new THREE.Group(), B = K.begin(), r = rng(S.seed * 7919 + 13), dk = L.trim, x0 = -W + T, x1 = W - T, z0 = T, z1 = D - T, e = 0.012; g.name = 'gunshop:inside'; g.visible = false;
-    B.box(L.floor[0], x0, x1, -0.1, 0.004, z0, z1, L.floor[1]); B.box(L.beams ? 'in:planks' : 'in:acoustic', x0, x1, H, H + 0.1, z0, z1, L.beams ? 0x8a6a48 : 0xf0efe9);
-    // the walls, lined; the front one round its windows
-    for (const s of [-1, 1]) { B.box('in:paint', s > 0 ? x1 - e : x0, s > 0 ? x1 : x0 + e, 0, H, z0, z1, L.in); B.box('in:wood', s > 0 ? x1 - 0.03 : x0, s > 0 ? x1 : x0 + 0.03, 0, 0.95, z0, z1, L.counter); } B.box('in:paint', x0, x1, 0, H, z1 - e, z1, L.in); B.wall('in:paint', 'x', x0, x1, 0, H, z0, z0 + e, [[-DOOR - 0.02, DOOR + 0.02, 0, DH], ...windows(S)], L.in);
-    if (L.beams) for (let z = 1.4; z < z1; z += 1.9) B.box('in:wood', x0, x1, H - 0.24, H, z - 0.1, z + 0.1, 0x6b4a2c); const lamps = [[-3, 3.2], [3, 3.2], [-3, 7.4], [3, 7.4], [0, 10.9], [-3.4, 10.9]];
-    for (const [x, z] of lamps) if (L.beams) { B.rod('in:iron', [x, H, z], [x, H - 0.62, z], 0.01, 0x202427, 5); B.lathe('in:iron', x, H - 0.8, z, [[0.24, 0], [0.12, 0.12], [0.04, 0.2]], 0x2b4a3c, 14); B.ball('glow', x, H - 0.76, z, 0.07, 0xffe6b8, 8); } else { B.box('glow', x - 0.6, x + 0.6, H - 0.02, H - 0.005, z - 0.16, z + 0.16, 0xf4f3ea); B.box('in:trim', x - 0.64, x + 0.64, H - 0.03, H, z - 0.2, z - 0.16, 0xffffff); B.box('in:trim', x - 0.64, x + 0.64, H - 0.03, H, z + 0.16, z + 0.2, 0xffffff); } yield;
-    // the gun wall behind the counter
-    B.box('in:slat', -5.2, 4.4, 1.0, 2.95, z1 - 0.06, z1 - 0.012, L.slat); B.box('in:wood', -5.3, 4.5, 2.95, 3.05, z1 - 0.14, z1, dk); B.box('in:wood', -5.3, 4.5, 0.86, 1.0, z1 - 0.5, z1, dk); for (let i = 0; i < 8; i++) { const x = -5.2 + i * 1.2; B.box('in:wood', x, x + 1.16, 0.02, 0.86, z1 - 0.46, z1, L.counter); B.box('in:chrome', x + 0.5, x + 0.66, 0.6, 0.62, z1 - 0.49, z1 - 0.46, 0xd9dcdf); }
-    const hang = (id, x, y, s, o = {}) => { const q = gunModel(id, o); B.add(q, x, y, z1 - 0.13, Math.PI / 2, 0, 0, s); for (const d of o.pegs || [-0.12, 0.2]) B.rod('in:chrome', [x + d * s, y - 0.012, z1 - 0.05], [x + d * s, y - 0.012, z1 - 0.17], 0.006, 0xd9dcdf, 5); };
-    const racks = [['rifle', -4.6, 2.58, { finish: 0 }], ['rifle', -4.6, 2.2, { finish: 1, optic: 1, grip: 1 }], ['rifle', -4.6, 1.82, { finish: 2, muzzle: 1 }], ['shotgun', -3.25, 2.58, {}], ['shotgun', -3.25, 2.24, { finish: 4 }], ['shotgun', -3.25, 1.9, { finish: 3, laser: 1 }], ['sniper', -1.65, 2.55, {}], ['sniper', -1.65, 2.12, { finish: 1 }], ['smg', 0.1, 2.58, {}], ['smg', 0.1, 2.16, { finish: 1, muzzle: 1 }], ['smg', 0.1, 1.74, { finish: 5, mag: 1 }], ['gl', 1.55, 2.5, {}], ['rpg', 2.2, 1.98, {}], ['gl', 1.55, 1.5, { finish: 2 }]];
-    for (const [id, x, y, o] of racks) { hang(id, x, y, 1, o); yield; } for (let i = 0; i < 5; i++) { hang('pistol', 3.1 + (i % 2) * 0.42, 2.62 - Math.floor(i / 2) * 0.3, 1, { finish: [0, 3, 1, 5, 4][i], pegs: [0.05] }); } yield;
-    // the long counter: a glass case on a panelled front, handguns and knives on felt
-    const cs = (a, b, z, d, along) => { const P = (...k) => along === 'x' ? B.box(k[0], k[1], k[2], k[3], k[4], k[5], k[6], k[7]) : B.box(k[0], k[5], k[6], k[3], k[4], k[1], k[2], k[7]); P('in:wood', a, b, 0.08, 0.6, z, z + d, L.counter); P('in:paint', a, b, 0, 0.08, z + 0.05, z + d - 0.05, 0x1b1d1f); P('in:felt', a + 0.03, b - 0.03, 0.6, 0.62, z + 0.03, z + d - 0.03, L.felt); P('glass', a, b, 0.62, 1.0, z, z + 0.008); P('glass', a, b, 0.62, 1.0, z + d - 0.008, z + d); P('glass', a, b, 1.0, 1.012, z, z + d); for (const [u, v] of [[a, a + 0.025], [b - 0.025, b]]) P('in:trim', u, v, 0.6, 1.02, z, z + d, 0xb9bcc0); for (const q of [z, z + d - 0.022]) { P('in:trim', a, b, 0.995, 1.02, q, q + 0.022, 0xb9bcc0); P('in:trim', a, b, 0.6, 0.625, q, q + 0.022, 0xb9bcc0); } for (let u = a + 0.02; u + 0.7 < b; u += 0.8) { P('in:wood', u + 0.06, u + 0.7, 0.16, 0.52, z - 0.012, z, dk); } P('glow', a + 0.05, b - 0.05, 0.975, 0.985, z + 0.03, z + 0.05, 0xfff2d8); };
-    cs(-5.0, 3.1, 9.95, 0.7, 'x'); cs(4.4, 10.65, 3.95, 0.65, 'z'); yield;
-    for (let i = 0; i < 9; i++) { const x = -4.5 + i * 0.62; B.add(gunModel('pistol', { finish: [0, 3, 1, 2, 5, 4, 0, 3, 1][i], muzzle: i === 3 ? 1 : 0, optic: i === 6 ? 1 : 0 }), x, 0.645, 10.3, Math.PI / 2 + 0.25, 0, Math.PI / 2, 1); B.box('in:paint', x - 0.1, x - 0.02, 0.622, 0.626, 10.02, 10.07, 0xf4f1e6); if (i % 3 === 2) yield; }
-    for (let i = 0; i < 6; i++) { const z = 4.8 + i * 0.5, k = i % 3; if (k === 0) for (let j = 0; j < 4; j++) B.rod('in:chrome', [4.1 + j * 0.09, 0.63, z - 0.08], [4.1 + j * 0.09, 0.63, z + 0.1], 0.009, 0xd9dcdf, 6, 0.002); else if (k === 1) for (let j = 0; j < 3; j++) B.rod('in:iron', [4.12 + j * 0.13, 0.65, z - 0.09], [4.12 + j * 0.13, 0.65, z + 0.09], 0.022, 0x17191b, 10, 0.028); else for (let j = 0; j < 3; j++) { B.add(gunModel(j === 1 ? 'sticky' : 'grenade', {}), 4.14 + j * 0.14, 0.68, z, j, 0, 0, 1); } } yield;
-    { const x = 1.9, z = 10.3; B.box('in:paint', x - 0.2, x + 0.2, 1.02, 1.16, z - 0.2, z + 0.18, 0x2a2d30); B.box('in:paint', x - 0.16, x + 0.16, 1.16, 1.4, z + 0.06, z + 0.1, 0x17191b); B.box('glow', x - 0.13, x + 0.13, 1.19, 1.37, z + 0.1, z + 0.104, 0x4f86a8); B.box('in:rubber', -0.9, 0.3, 1.02, 1.03, 10.06, 10.5, 0x20252a); B.add(gunModel('rifle', { finish: 1, optic: 1 }), -0.55, 1.055, 10.3, Math.PI / 2, 0, Math.PI / 2, 1); B.box('in:paint', 0.55, 0.77, 1.02, 1.035, 10.1, 10.4, 0xf2eee2); }
-    B.box('in:wood', 3.13, 3.92, 0.2, 0.96, 10.26, 10.3, dk); B.box('in:chrome', 3.13, 3.17, 0.3, 0.42, 10.24, 10.26, 0xc9cdd0); B.box('in:wood', x0, -5.0, 0, 1.02, 10.05, 10.25, L.counter); // the swinging gate that closes the counter, and its other end
-    B.box('in:wood', 4.63, x1 - 0.03, 0.2, 0.96, 4.48, 4.52, dk);
-    // shells and cartridges on the wall by the long case, boxes by the dozen
-    const BOX = [0x8a2f26, 0x2f5a44, 0xc9a13c, 0x2c4a6b, 0xd8d2c2, 0x4b5a3a, 0xb0562a]; for (let k = 0; k < 4; k++) { const y = 1.05 + k * 0.5; B.box('in:wood', x1 - 0.36, x1 - 0.012, y - 0.03, y, 4.2, 10.7, dk); for (let z = 4.3; z < 10.55;) { const w = 0.1 + Math.floor(r() * 3) * 0.05, n = 1 + Math.floor(r() * 3), h = 0.07 + r() * 0.04, c = BOX[Math.floor(r() * BOX.length)]; if (r() < 0.12) { z += 0.16; continue; } for (let j = 0; j < n; j++) { B.box('in:paint', x1 - 0.3, x1 - 0.06, y + j * h, y + (j + 1) * h - 0.004, z, z + w - 0.008, c); B.box('in:paint', x1 - 0.302, x1 - 0.3, y + j * h + 0.02, y + (j + 1) * h - 0.02, z + 0.02, z + w - 0.03, 0xf0ead8); } z += w; } } yield;
-    // the gunsmith's bench: a plank top, a vise, tools on the board, a lamp
-    B.box('in:planks', x0 + 0.01, -5.15, 0.92, 1.0, 4.6, 8.6, 0xb08a5c); for (const z of [4.7, 6.6, 8.4]) B.box('in:wood', x0 + 0.05, -5.25, 0, 0.92, z, z + 0.1, 0x7a5a36); B.box('in:wood', x0 + 0.05, -5.25, 0.3, 0.34, 4.7, 8.5, 0x7a5a36); B.box('in:mesh', x0 + 0.03, x0 + 0.05, 1.2, 2.5, 4.7, 8.5, 0xa7abac); B.box('in:paint', x0 + 0.012, x0 + 0.03, 1.15, 2.55, 4.65, 8.55, 0x46545a);
-    B.box('in:iron', -5.45, -5.2, 1.0, 1.08, 6.3, 6.5, 0x2f4f6b); B.box('in:iron', -5.5, -5.42, 1.08, 1.2, 6.28, 6.52, 0x2f4f6b); B.box('in:iron', -5.3, -5.22, 1.08, 1.2, 6.28, 6.52, 0x2f4f6b); B.rod('in:chrome', [-5.2, 1.13, 6.4], [-4.98, 1.13, 6.4], 0.014, 0xc9cdd0, 8); B.rod('in:chrome', [-5.0, 1.02, 6.4], [-5.0, 1.24, 6.4], 0.008, 0xc9cdd0, 6);
-    for (let i = 0; i < 12; i++) { const z = 4.95 + i * 0.29, y = 2.2 - (i % 3) * 0.12, h = 0.16 + (i * 7 % 5) * 0.03; B.rod('in:chrome', [x0 + 0.075, y - h, z], [x0 + 0.075, y, z], 0.007, 0xc9cdd0, 5); B.rod('in:paint', [x0 + 0.075, y - h - 0.1, z], [x0 + 0.075, y - h, z], 0.014, [0xb03a22, 0xc9a13c, 0x2b2f33][i % 3], 7); } for (let i = 0; i < 6; i++) B.box('in:paint', x0 + 0.05, x0 + 0.3, 0.36, 0.56, 4.9 + i * 0.6, 5.35 + i * 0.6, [0x4b5a3a, 0x8a6236, 0x3a4144][i % 3]); B.rod('in:iron', [x0 + 0.1, 1.0, 5.4], [-5.5, 1.55, 5.4], 0.012, 0x2b2f33, 6); B.rod('in:iron', [-5.5, 1.55, 5.4], [-5.3, 1.42, 5.5], 0.012, 0x2b2f33, 6); B.lathe('in:iron', -5.3, 1.32, 5.5, [[0.09, 0], [0.03, 0.12]], 0x2f5a44, 12); B.ball('glow', -5.3, 1.34, 5.5, 0.035, 0xffe6b8, 8); yield;
-    B.add(gunModel('shotgun', {}), -5.42, 1.03, 7.5, 0.1, 0, Math.PI / 2, 1);
-    // the bench in the middle of the floor: what you've chosen turns on it
-    { const [x, z] = BENCH; B.box('in:wood', x - 0.5, x + 0.5, 0.06, 0.9, z - 0.5, z + 0.5, L.counter); B.box('in:paint', x - 0.44, x + 0.44, 0, 0.06, z - 0.44, z + 0.44, 0x17191b); for (const s of [-1, 1]) { B.box('in:wood', x - 0.4, x + 0.4, 0.16, 0.8, z + s * 0.5 - 0.012, z + s * 0.5 + 0.012, dk); B.box('in:wood', x + s * 0.5 - 0.012, x + s * 0.5 + 0.012, 0.16, 0.8, z - 0.4, z + 0.4, dk); } B.box('in:wood', x - 0.56, x + 0.56, 0.9, 0.95, z - 0.56, z + 0.56, dk); B.box('in:felt', x - 0.52, x + 0.52, 0.95, 0.956, z - 0.52, z + 0.52, L.felt); B.post('in:chrome', x, z, 0.956, 0.985, 0.26, 0xb9bcc0, 32); B.post('in:rubber', x, z, 0.985, 0.99, 0.235, 0x17191b, 32); }
-    // coats and boots by the door, safes across from them, a stack of cases, what hangs on the walls
-    { B.rod('in:iron', [-5.3, 1.55, 1.42], [-3.7, 1.55, 1.42], 0.018, 0x2b2f33, 8); for (const x of [-5.3, -3.7]) { B.rod('in:iron', [x, 0.04, 1.42], [x, 1.55, 1.42], 0.02, 0x2b2f33, 8); B.rod('in:iron', [x, 0.04, 1.15], [x, 0.04, 1.7], 0.02, 0x2b2f33, 8); } for (let i = 0; i < 11; i++) { const x = -5.18 + i * 0.135, c = [0x4b5a3a, 0x7a5a36, 0x5b6468, 0x8a3a22, 0x39424a, 0x9b8560][Math.floor(r() * 6)]; B.box('in:felt', x - 0.035, x + 0.035, 0.7 + r() * 0.12, 1.42, 1.2, 1.66, c); B.box('in:felt', x - 0.04, x + 0.04, 0.95, 1.4, 1.14, 1.2, c); B.box('in:felt', x - 0.04, x + 0.04, 0.95, 1.4, 1.66, 1.72, c); } }
-    for (let i = 0; i < 2; i++) { const z = 1.05 + i * 0.95, h = i ? 1.5 : 1.75; B.box('in:trim', 4.92, x1 - 0.04, 0.03, h, z, z + 0.88, i ? 0x3a4a42 : 0x24282b); B.box('in:trim', 4.9, 4.92, 0.09, h - 0.06, z + 0.05, z + 0.83, i ? 0x45584e : 0x2e3337); for (let k = 0; k < 3; k++) { const a = k * 2.0944; B.rod('in:chrome', [4.86, h * 0.55, z + 0.3], [4.86, h * 0.55 + Math.cos(a) * 0.12, z + 0.3 + Math.sin(a) * 0.12], 0.012, 0xd2a83c, 6); } B.rod('in:chrome', [4.92, h * 0.55, z + 0.3], [4.84, h * 0.55, z + 0.3], 0.025, 0xd2a83c, 10); B.rod('in:iron', [4.92, h * 0.7, z + 0.3], [4.87, h * 0.7, z + 0.3], 0.045, 0x17191b, 14); }
-    for (let i = 0; i < 3; i++) { B.box('in:planks', -3.1, -2.0, i * 0.29, i * 0.29 + 0.26, 3.32, 4.08, [0x6f7a4c, 0x8a6a42, 0x6f7a4c][i]); for (const x of [-2.95, -2.2]) B.box('in:iron', x, x + 0.05, i * 0.29, i * 0.29 + 0.265, 3.31, 4.09, 0x3a3f42); } for (let i = 0; i < 5; i++) B.box('in:paint', -2.95 + i * 0.17, -2.82 + i * 0.17, 0.87, 0.95 + (i % 2) * 0.05, 3.5, 3.75, BOX[i]); yield;
-    const pic = (draw, w, h, x, y, z, ry, glow = 0) => { const q = K.sign(draw, w, h, 160, glow); q.position.set(x, y, z); q.rotation.y = ry; if (!glow && q.material.emissive) { q.material.emissive.setRGB(1, 1, 1); q.material.emissiveMap = q.material.map; q.material.emissiveIntensity = 0.3; } g.add(q); };
-    const target = (c, w, h) => { c.fillStyle = '#efe9da'; c.fillRect(0, 0, w, h); c.strokeStyle = '#1d1d1b'; for (let i = 7; i > 0; i--) { c.beginPath(); c.arc(w / 2, h * 0.46, w * 0.062 * i, 0, 7); c.lineWidth = 2; if (i < 5) { c.fillStyle = i === 1 ? '#c2452c' : '#1d1d1b'; if (i === 4 || i === 1) c.fill(); c.strokeStyle = '#efe9da'; } c.stroke(); c.strokeStyle = '#1d1d1b'; } for (let i = 0; i < 9; i++) { c.fillStyle = '#8d8574'; c.beginPath(); c.arc(w / 2 + (r() - 0.5) * w * 0.4, h * 0.46 + (r() - 0.5) * w * 0.4, 4, 0, 7); c.fill(); } }, words = (a, bg, fg) => (c, w, h) => { c.fillStyle = bg; c.fillRect(0, 0, w, h); c.strokeStyle = fg; c.lineWidth = 5; c.strokeRect(9, 9, w - 18, h - 18); c.fillStyle = fg; c.textAlign = 'center'; c.textBaseline = 'middle'; a.forEach((t, i) => { c.font = `700 ${h / (a.length + 1.2) * (i ? 0.6 : 0.95)}px "Barlow Condensed", sans-serif`; c.fillText(t, w / 2, h * (i + 0.8) / (a.length + 0.6), w * 0.88); }); };
-    pic(target, 0.5, 0.7, x0 + 0.02, 1.95, 2.6, Math.PI / 2); pic(target, 0.5, 0.7, x0 + 0.02, 1.95, 3.25, Math.PI / 2); pic(words(['TREAT EVERY GUN', 'AS IF IT IS LOADED'], '#8a2f26', '#f4ecd8'), 1.3, 0.55, -3.5, 2.7, z0 + 0.02, 0); pic(words(['NO LOITERING', 'NO REFUNDS ON ROCKETS'], '#1f3a2e', '#f1e6c8'), 1.3, 0.55, 3.5, 2.75, z0 + 0.02, 0); pic(words(['RANGE', 'STAFF ONLY'], '#23272a', '#e9e4d6'), 0.8, 0.4, x0 + 0.02, 2.4, 10.6, Math.PI / 2);
-    B.box('in:paint', x0 + 0.012, x0 + 0.05, 0.02, 2.1, 10.1, 11.1, dk); B.box('in:chrome', x0 + 0.05, x0 + 0.09, 1.0, 1.04, 10.18, 10.32, 0xc9cdd0); // the door to the range
-    const tube = (t, col) => (c, w, h) => { c.clearRect(0, 0, w, h); c.font = `600 ${h * 0.62}px "Barlow Condensed", sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'; for (const [lw, a] of [[h * 0.2, 0.1], [h * 0.12, 0.22], [h * 0.05, 1]]) { c.lineWidth = lw; c.strokeStyle = col.replace('A', a); c.strokeText(t, w / 2, h / 2, w * 0.86); } }; const wn = windows(S); pic(tube('OPEN', 'rgba(255,70,50,A)'), 1.1, 0.46, (wn[1][0] + wn[1][1]) / 2, wn[1][3] - 0.36, 0.24, Math.PI, 1.7); pic(tube('GUNS & AMMO', 'rgba(90,200,255,A)'), 1.7, 0.46, (wn[0][0] + wn[0][1]) / 2, wn[0][3] - 0.36, 0.24, Math.PI, 1.7); yield;
-    const out = B.done(g, { cast: false }); for (const q of out || []) if (q.material && !(q.material.name || '').startsWith('set:')) q.material = indoors(q.material); g.traverse(q => { if (q.isMesh) { q.castShadow = false; q.receiveShadow = !!q.material.isMeshStandardMaterial; } }); yield;
-    S.group.add(g); g.updateMatrixWorld(true); g.traverse(q => { q.matrixAutoUpdate = false; }); S.inside = g;
+    const wins = windows(S).map(w => [IN_X - w[1], IN_X - w[0], w[2], w[3]]).sort((a, b) => a[0] - b[0]), o = world(S, IN_X, IN_Z), look = GUN_LOOKS[S.style], turn = new THREE.Matrix4().makeRotationY(S.rot).setPosition(S.cx, S.y, S.cz), m = roomMatrix(THREE, [o[0], S.y + 0.004, o[1]], -S.c, S.s, -S.s, -S.c);
+    const R = yield* ROOMS.build({ ...GR, look, fit: fits, seed: S.seed * 7919 + 13, b: { h: S.seed }, openings: wins, door: IN_X, dw: DOOR * 2, dh: DH, matrix: turn.clone().invert().multiply(m), world: m, name: 'gunshop:inside' });
+    if (!S.stopped) { S.stopped = true; for (const [x0, x1, z0, z1, h] of R.solids) S.solid(IN_X - x1, z0 + IN_Z, IN_X - x0, z1 + IN_Z, 0, h); } // (it's fitted out the same way every time)
+    R.group.visible = false; S.group.add(R.group); R.group.updateMatrixWorld(true); S.inside = R; if (S.want) stage(S, ...S.want);
   }
-  function drop(S) { if (!S.inside) return; S.group.remove(S.inside); S.inside.traverse(q => { if (q.isMesh) { q.geometry.dispose(); const m = q.material; if (m && m.map && !(m.name || '').startsWith('set:') && ![...lit.values()].includes(m)) { m.map.dispose(); m.dispose(); } } }); S.inside = null; S.gun = null; }
+  function drop(S) { if (!S.inside) return; if (S.gun) S.gun.free(); S.gun = null; ROOMS.free(S.inside); S.inside = null; }
 
   // ---------------------------------------------------------------- the bench
-  function stage(S, id, fitted) {
-    if (S.gun) { S.group.remove(S.gun); S.gun = null; } if (!id) return; const q = gunModel(id, fitted || {}), box = new THREE.Box3().setFromObject(q), c = box.getCenter(new THREE.Vector3()), s = box.getSize(new THREE.Vector3()), g = new THREE.Group(), k = Math.min(1.35, 0.95 / Math.max(s.z, 0.2)) * (s.z < 0.35 ? 1.6 : 1);
-    q.position.sub(c); g.add(q); g.scale.setScalar(k); g.position.set(BENCH[0], 1.02 + s.y * k * 0.5 + 0.09, BENCH[1]); g.rotation.y = S.turn; q.traverse(m => { if (m.isMesh) m.material = indoors(m.material); }); S.group.add(g); S.gun = g; S.long = Math.max(s.z, s.y) * k;
+  function stage(S, id, fitted) { // the chosen gun, turned about its middle, in the room's own light
+    if (S.gun) { S.gun.free(); S.gun = null; } S.want = id ? [id, fitted] : null; if (!id || !S.inside) return;
+    const q = gunModel(id, fitted || {}), box = new THREE.Box3().setFromObject(q), c = box.getCenter(new THREE.Vector3()), s = box.getSize(new THREE.Vector3()), k = Math.min(1.35, 0.95 / Math.max(s.z, 0.2)) * (s.z < 0.35 ? 1.6 : 1);
+    S.gun = ROOMS.prop(S.inside, M => putModel(M, q, [0, 0, -1], [-1, 0, 0], [c.z * k, -c.y * k, c.x * k], k)); S.gunY = 1.02 + s.y * k * 0.5 + 0.09; S.long = Math.max(s.z, s.y) * k; spin(S);
   }
+  const spin = S => S.gun.set(GR.BENCH[0], S.gunY, GR.BENCH[1], S.turn);
   const _v = new THREE.Vector3(), _e = new THREE.Vector3();
   function view(S, dist = 1) { // from the door's side of the bench, over its edge
-    const [x, z] = world(S, BENCH[0], BENCH[1]), d = Math.max(0.62, (S.long || 0.7) * 1.25) * dist, [ex, ez] = world(S, BENCH[0] + 0.28 * d, BENCH[1] - d), y = S.y + (S.gun ? S.gun.position.y : 1.2); return { at: _v.set(x, y, z), eye: _e.set(ex, y + 0.24 * d + 0.03, ez), d };
+    const [x, z] = world(S, BENCH[0], BENCH[1]), d = Math.max(0.62, (S.long || 0.7) * 1.25) * dist, [ex, ez] = world(S, BENCH[0] + 0.28 * d, BENCH[1] - d), y = S.y + (S.gun ? S.gunY : 1.2); return { at: _v.set(x, y, z), eye: _e.set(ex, y + 0.24 * d + 0.03, ez), d };
   }
 
   // ---------------------------------------------------------------- every frame, and where you stand
   function update(dt, pos) {
-    if (job) { const t = performance.now(); while (performance.now() - t < 3) if (job.it.next().done) { job = null; scan = 0; break; } }
-    for (const S of list) if (S.gun) S.gun.rotation.y = S.turn;
+    ROOMS.step(3); if (job && ROOMS.ready) { const t = performance.now(); while (performance.now() - t < 3) { const q = job.it.next(); if (q.value === 'wait') break; if (q.done) { job = null; scan = 0; break; } } }
+    for (const S of list) if (S.gun) spin(S);
     if ((scan -= dt) > 0) return; scan = 0.2;
-    for (const S of list) { const d = Math.hypot(pos.x - S.x, pos.z - S.z), on = d < SEE; if (S.group.visible !== on) { S.group.visible = on; S.group.matrixWorldAutoUpdate = on; } if (!on) { if (S.inside) drop(S); continue; } if (!S.inside && !job && d < IN + 12) job = { S, it: fit(S) }; else if (S.inside && d > OUT && !S.gun) drop(S); if (S.inside) S.inside.visible = d < IN + 20; S.far.visible = !(S.inside && S.inside.visible); }
+    for (const S of list) { const d = Math.hypot(pos.x - S.x, pos.z - S.z), on = d < SEE; if (S.group.visible !== on) { S.group.visible = on; S.group.matrixWorldAutoUpdate = on; } if (!on) { if (S.inside) drop(S); continue; } if (!S.inside && d < IN + 40) ROOMS.want(); if (!S.inside && !job && d < IN + 12) job = { S, it: fit(S) }; else if (S.inside && d > OUT && !S.gun) drop(S); if (S.inside) S.inside.group.visible = d < IN + 20; S.far.visible = !(S.inside && S.inside.group.visible); }
   }
   const near = (x, z) => { for (const S of list) { const dx = x - S.cx, dz = z - S.cz; if (dx * dx + dz * dz < 400) return S; } return null; };
   function floorAt(x, z) { const S = near(x, z); if (!S) return null; const [u, v] = local(S, x, z), wide = S.style === 'metal' || S.style === 'brick' ? 2.6 : W; if (Math.abs(u) <= W && v >= 0 && v <= D) return S.y; if (Math.abs(u) <= wide && v >= -PORCH && v < 0) return S.y; if (Math.abs(u) <= 1.5 && v < -PORCH && v > -PORCH - RAMP) return S.y + S.foot * (-PORCH - v) / RAMP; return null; }
   function roomAt(x, z, y) { const S = near(x, z); if (!S) return null; const [u, v] = local(S, x, z); return Math.abs(u) < W - T && v > T * 0.5 && v < D - T && (y === undefined || (y > S.y - 1 && y < S.y + H)) ? S : null; }
   function clampCam(S, v) { v.y = Math.max(S.y + 0.3, Math.min(S.y + H - 0.25, v.y)); }
-  return { build, update, floorAt, roomAt, clampCam, stage, view, list, finish: S => { const it = fit(S); while (!it.next().done); } };
+  return { build, update, floorAt, roomAt, clampCam, stage, view, list };
 }

@@ -161,7 +161,7 @@ const FACADE_FS = /* glsl */`
       fShade = max(fShade, (sRect(p, vec2(gx0 - 0.12, 0.0), vec2(gx0 + gw + 0.12, 2.27)) - gd) * step(1.0, v));
     }
     if (door && uNight > 0.01 && v < 5.0) { // the porch lanterns (bldgen.js facadeKit hangs them) on the wall beside the door, most of them left on
-      vec2 l = p - vec2(dx0 + 1.37, 1.76), m = p - vec2(dx0 - 0.41, 1.76); fPorch = (0.15 / (dot(l, l) + 0.05) + (own > 0.5 ? 0.15 / (dot(m, m) + 0.05) : 0.0)) * step(sH11(seed * 23.7), 0.8); }
+      vec2 l = p - vec2(dx0 + 1.37, 1.76), m = p - vec2(dx0 - 0.41, 1.76); fPorch = (0.15 / (dot(l, l) + 0.05) + (own > 0.5 ? 0.15 / (dot(m, m) + 0.05) : 0.0)) * step(sH11(seed * 23.7), 0.8) * smoothstep(24.0, 44.0, length(vViewPosition)); } // (near by, each lamp throws its own: bldkit.js)
     if (door && fl < 0.5 && v < 2.35) { // the front door, in a little shadowed recess
       float d = sRect(p, vec2(dx0, 0.0), vec2(dx0 + 0.96, 2.1));
       if (d > 0.0) { vec3 dc = LK_DC[int(pickN(own, 11.0, 0.0, 9.0))];
@@ -327,7 +327,7 @@ function facadeMaterial(THREE, set, U, o) {
   if (!arr) for (const k of ['c', 'n', 'arm']) if (set[k]) set[k].repeat.set(1 / o.tile, 1 / o.tile);
   const m = arr ? new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0 })
     : new THREE.MeshStandardMaterial({ map: set.c, normalMap: set.n, normalScale: new THREE.Vector2(o.bump ?? 0.8, o.bump ?? 0.8), roughnessMap: set.arm, aoMap: set.arm, aoMapIntensity: 0.6, vertexColors: true, roughness: 1, metalness: 0 });
-  m.onBeforeCompile = sh => {
+  m.userData.patina = { style: 'none', grain: 0.45, dust: 0.2, hair: 0.1 }; m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, U, { uPaint: { value: o.paint ? 1 : 0 }, uMapLum: { value: o.lum || 0.55 } });
     if (arr) Object.assign(sh.uniforms, { uWA: { value: arr.A }, uWN: { value: arr.N }, uWL: { value: arr.layers }, uWScans: { value: arr.scans } });
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + FACADE_VS_HEAD + (arr ? ARR_VS_HEAD : '')).replace('#include <begin_vertex>', '#include <begin_vertex>\n' + FACADE_VS + (arr ? ARR_VS : ''));
@@ -357,7 +357,7 @@ function facadeMaterial(THREE, set, U, o) {
           totalEmissiveRadiance += fRoom * fGlass * (1.0 - F) + diffuseColor.rgb * vec3(1.0, 0.68, 0.36) * min(fPorch, 1.6) * uNight * (1.0 - fGlass) * 0.6; }`);
   };
   if (arr && o.pom) m.defines = { WPOM: '' };
-  m.customProgramCacheKey = () => 'facade10' + (o.paint ? 'p' : '') + (arr ? 'A' : '') + (arr && o.pom ? 'P' : '');
+  m.customProgramCacheKey = () => 'facade11' + (o.paint ? 'p' : '') + (arr ? 'A' : '') + (arr && o.pom ? 'P' : '');
   return m;
 }
 
@@ -457,9 +457,9 @@ function walkMaterial(THREE, set, stain, U) {
           float X = vGuv.x, along = vGuv.y; bool pan = X < -0.5 && X > -1.9, face = X < -1.9 && X > -3.5, paintF = X < -3.5 && X > -5.5, paintT = X < -5.5 && X > -8.0, xgut = X < -8.0 && X > -20.0;
           float hk = face ? X + 3.0 : paintF ? X + 5.0 : 0.0, m = pan ? -1.0 - X : 9.0, px = max(fwidth(along), 1e-4), len = pan || face ? 4.572 : xgut ? 3.048 : 1.524; // 5 ft slabs, tooled joints, each its own pour; curb and gutter every 15 ft
           float slab = floor(along / len + 0.5 * step(len, 4.0)), j = abs(fract(along / len + (len < 4.0 ? 0.5 : 0.0)) - (len < 4.0 ? 0.5 : 0.0)); j = len < 4.0 ? j * len : min(j, 1.0 - j) * len;
-          float wide = mod(slab, 9.0) < 0.5 && X > 0.0 && X < 4.0 ? 1.7 : 1.0, jw0 = max(0.012 * wide, 0.8 * px); gJoint = (1.0 - smoothstep(jw0 * 0.35, jw0, j)) * clamp(0.034 * wide / jw0, 0.0, 1.0); // (a joint thinner than a pixel is a pixel wide and paler, not gone; every ninth is an expansion joint, wider)
+          float wide = mod(slab, 9.0) < 0.5 && X > 0.0 && X < 4.0 ? 1.7 : 1.0, jw0 = max(0.008 * wide, 0.8 * px); gJoint = (1.0 - smoothstep(jw0 * 0.35, jw0, j)) * clamp(0.011 * wide / jw0, 0.0, 1.0); // (a joint thinner than a pixel is a pixel wide and paler, not gone; every ninth is an expansion joint, wider)
           bool top = X >= 0.0 && X < 0.205; float gx = max(fwidth(X), 1e-4), edge = X >= 0.0 && X < 4.0 ? abs(X - 0.205) : 1.0;
-          if (X > 0.1 && X < 0.3) { float w = max(0.007, 0.8 * gx); gJoint = max(gJoint, (1.0 - smoothstep(w * 0.4, w, edge)) * clamp(0.016 / w, 0.0, 0.9)); } // the groove behind the curb's top
+          if (X > 0.1 && X < 0.3) { float w = max(0.006, 0.8 * gx); gJoint = max(gJoint, (1.0 - smoothstep(w * 0.4, w, edge)) * clamp(0.008 / w, 0.0, 0.8)); } // the groove behind the curb's top
           vec4 tc = texture2D(map, vMapUv), ts = texture2D(uStain, vMapUv * 0.7 + 0.13);
           float tone = 0.93 + 0.12 * sH11(slab + floor(vWPos.x * 0.01) * 13.0);
           // light broom-finished concrete: the scan's relief at a set albedo (sidewalks read lighter than the asphalt)
@@ -468,8 +468,8 @@ function walkMaterial(THREE, set, stain, U) {
           if (X >= 0.205 && X < 4.0) { float br = sin(along * 420.0 + 3.0 * wFlake(vGuv, 0.6)) * (1.0 - smoothstep(0.002, 0.006, px)); c *= 1.0 + 0.045 * br; gRel += 0.0004 * br; } // broomed across
           c *= 0.9 + 0.1 * smoothstep(0.0, 0.05, edge) * smoothstep(0.0, 0.05, j);                               // tooled edges
           { // some slabs have cracked right across, roots and trucks; the corners and the joints spall; dirt and moss sit in both
-            float hs = sH11(slab * 1.7 + floor(vWPos.x * 0.01) * 5.0), fl = wFlake(vGuv + 3.1, 0.9), sj = fl * 0.75 + wFlake(vGuv.yx, 0.23) * 0.25, jw = 0.006 + 0.05 * smoothstep(0.35, 0.0, sj); vec2 ck = wCrack(vec2(pan || face ? m * 0.6 + hk * 0.15 : X, along) + hs * 40.0, 2.7, (hs > 0.72 ? 0.95 : hs > 0.5 ? 0.45 : 0.08) * (face ? 0.6 : 1.0));
-            float sp = (1.0 - smoothstep(jw, jw + 0.012, min(j, edge))) * step(sj, 0.3 + 0.25 * hs); c = mix(c, vec3(0.36, 0.33, 0.29) * (0.6 + 0.7 * fl), sp * 0.85); c *= (1.0 - 0.95 * ck.x) * (1.0 - 0.34 * ck.y);
+            float hs = sH11(slab * 1.7 + floor(vWPos.x * 0.01) * 5.0), fl = wFlake(vGuv + 3.1, 0.9), sj = fl * 0.75 + wFlake(vGuv.yx, 0.23) * 0.25, jw = 0.006 + 0.05 * smoothstep(0.35, 0.0, sj); vec2 ck = wCrack(vec2(pan || face ? m * 0.6 + hk * 0.15 : X, along) + hs * 40.0, 2.7, (hs > 0.9 ? 0.85 : hs > 0.76 ? 0.36 : 0.03) * (face ? 0.3 : 1.0));
+            float sp = (1.0 - smoothstep(jw, jw + 0.012, min(j, edge))) * step(sj, 0.3 + 0.25 * hs); c = mix(c, vec3(0.36, 0.33, 0.29) * (0.6 + 0.7 * fl), sp * 0.85); c *= (1.0 - 0.8 * ck.x) * (1.0 - 0.26 * ck.y);
             float dirt = (1.0 - smoothstep(0.0, 0.12, j)) * 0.22 + smoothstep(0.62, 0.95, wFlake(vWPos.xz, 7.0)) * 0.2; c *= 1.0 - dirt; gRel += -0.006 * max(ck.x, sp) - 0.009 * gJoint;
           }
           float n1 = wFlake(vec2(along, hk * 0.3 + X * 0.4), 0.8), n2 = wFlake(vec2(along * 0.3, hk * 0.45 + X), 1.3);
@@ -488,7 +488,7 @@ function walkMaterial(THREE, set, stain, U) {
           }
           if (xgut) { float o = -10.0 - X, v = abs(o - 1.524); gRel += 0.015 * v; float st = wFlake(vec2(along * 0.16, o * 0.5), 1.1); c *= 1.0 - 0.4 * (1.0 - smoothstep(0.05, 0.25 + 0.5 * st, v)); c *= 1.0 - 0.3 * smoothstep(0.55, 0.85, wFlake(vec2(along, o * 0.12), 3.1)); // tyres have greyed it
             float w = max(0.01, 0.9 * fwidth(o)), e = min(o, 3.05 - o); c *= 1.0 - 0.75 * (1.0 - smoothstep(w * 0.3, w, e)) * clamp(0.016 / w, 0.0, 1.0); }
-          c *= 1.0 - 0.78 * gJoint;
+          c *= 1.0 - 0.64 * gJoint; // (a groove a few millimetres wide, dirt in it: a grey line, not ink)
           if (paintF || paintT) { // curb paint, coat over coat: knocked off along the edge, rubbed by tyres, faded on top; its colour is the vertex colour's
             float k = paintF ? smoothstep(0.55, 1.0, hk) : 1.0 - smoothstep(0.0, 0.05, X + 7.0), a = wFlake(vWPos.xz + vWPos.y, 0.7), b = wFlake(vWPos.zx * 0.4 + vWPos.y, 1.3); float gone = smoothstep(0.0, 0.05, 0.12 + 0.34 * k - a);
             vec3 pc = diffuseColor.rgb * (paintT ? 1.12 : 0.95) * (0.82 + 0.3 * b); pc = mix(pc, vec3(dot(pc, vec3(0.3, 0.6, 0.1))), 0.16); pc *= 1.0 - 0.6 * smoothstep(0.62, 0.84, b) * (paintF ? smoothstep(0.1, 0.35, hk) : 0.3); pc *= paintF ? 0.6 + 0.4 * smoothstep(0.0, 0.4, hk) : 1.0;
@@ -504,7 +504,7 @@ function walkMaterial(THREE, set, stain, U) {
         #endif`);
   };
   { const f = m.onBeforeCompile; m.onBeforeCompile = (sh, r) => { f(sh, r); sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n{ float dv = length(vViewPosition); if (dv < 60.0) normal = normalize(mix(wBump(-vViewPosition, normal, gRel, faceDirection), normal, smoothstep(36.0, 60.0, dv))); }').replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.22, gWet); roughnessFactor -= gGloss;'); }; }
-  m.customProgramCacheKey = () => 'walk9';
+  m.customProgramCacheKey = () => 'walk10';
   return m;
 }
 

@@ -18,7 +18,13 @@
 //   KIT.update(x, z, dt)
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { blocks, blockMaterial } from './blocks.js';
+import { blocks, blockMaterial, LAMP_ON } from './blocks.js';
+
+// the light a lamp throws on its own wall, laid over it at night (additive). kind 0 a lantern: all round; 1 up and down; 2 a shade: only below it
+const washGeo = kind => { const g = new THREE.PlaneGeometry(3.4, 4.2).translate(0, -0.35, 0.007); g.setAttribute('aW', new THREE.Float32BufferAttribute(new Float32Array(4).fill(kind), 1)); return g; };
+const washMat = (uNight, uTime) => new THREE.ShaderMaterial({ name: 'lamp-wash', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4, uniforms: { uKN: uNight, uKT: uTime }, vertexShader: `attribute float aW; uniform float uKN, uKT; varying vec2 vQ; varying vec4 vOn; varying float vW;
+  void main() { vec3 iw = (modelMatrix * instanceMatrix[3]).xyz; ${LAMP_ON} vQ = position.xy; vW = aW; gl_Position = vOn.a < 0.01 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * viewMatrix * modelMatrix * instanceMatrix * vec4(position, 1.0); }`,
+  fragmentShader: `varying vec2 vQ; varying vec4 vOn; varying float vW; void main() { vec2 q = vQ; float e; if (vW < 0.5) { float r2 = dot(q, q); e = 0.95 / pow(1.0 + r2 / 0.075, 1.25); } else { float y = vW > 1.5 ? -q.y + 0.02 : abs(q.y) - 0.1, w = vW > 1.5 ? 0.9 : 0.5, c = q.x / (max(y, 0.0) * w + 0.07); e = smoothstep(0.0, 0.07, y) * exp(-c * c * 1.6) * 0.95 / (1.0 + y * y * 2.4); } e *= smoothstep(1.7, 1.0, abs(q.x)) * smoothstep(2.4, 1.6, abs(q.y + 0.35)); gl_FragColor = vec4(vOn.rgb * vOn.a * e * 0.62, 1.0); }` });
 
 const CELL = 128;
 const tint = (g, c) => { const n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = c[0]; a[i * 3 + 1] = c[1]; a[i * 3 + 2] = c[2]; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; };
@@ -76,7 +82,7 @@ export function createBldKit(scene, o = {}) {
   const kinds = { hvac: { geo: hvacGeo(), shadow: true, near: 1 }, dish: { geo: dishGeo(), shadow: false, near: 1 }, turbine: { geo: turbineGeo(), shadow: false, near: 1 },
     box: { geo: unitBox(), shadow: false, near: 0.66, mat: paint }, metal: { geo: unitBox(), shadow: false, near: 0.66, mat: iron }, shutter: { geo: shutterGeo(), shadow: false, near: 0.66, mat: paint },
     reja: { geo: rejaGeo(), shadow: false, near: 0.66, mat: iron }, rail: { geo: railGeo(), shadow: false, near: 0.66, mat: iron } };
-  if (o.wear && o.wear.value) { const bm = blockMaterial(o.wear, o.night); for (const [k, geo] of Object.entries(blocks())) kinds['+' + k] = { geo, shadow: false, near: 0, mat: bm }; }
+  if (o.wear && o.wear.value) { const bm = blockMaterial(o.wear, o.night, o.time); if (o.night) { const wm = washMat(o.night, o.time || { value: 0 }); for (const k of [0, 1, 2]) kinds['+wash' + k] = { geo: washGeo(k), shadow: false, near: 0, mat: wm }; } for (const [k, geo] of Object.entries(blocks())) kinds['+' + k] = { geo, shadow: false, near: 0, mat: bm }; }
   const HI = kinds['+board'] ? () => Math.max(30, reach() * 0.2) : () => 0; // how near the blocks stand in: 50 m on Medium
   for (const K of Object.values(kinds)) { K.cap = 0; K.mesh = null; }
   const root = new THREE.Group(); root.name = 'BuildingKit'; root.matrixAutoUpdate = false; scene.add(root);

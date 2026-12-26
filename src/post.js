@@ -2,7 +2,8 @@
 //   0 off        render straight to the screen (three's own ACES), fastest
 //   1 clean      ACES, a little extra saturation, teal shadows / warm highlights, light sharpening, vignette, grain
 //   2 stylized   clean + ink outlines where depth jumps (within ~150 m) and a hint of cel banding: half cartoon
-//   3 realistic  no ink, no banding. Bloom from a mip chain at half resolution (lamps, headlights, sun glints glow),
+//   3 realistic  no ink, no banding. Bloom from a mip chain at half resolution (lamps, headlights, sun glints glow), a fine
+//                star of glare on what's several times brighter than white (a bulb, a headlight, sun on chrome),
 //                eye adaptation (the exposure follows the average brightness of the frame, smoothly, worked out on
 //                the GPU so nothing is read back), Unreal's filmic curve, a light grade, vignette and grain.
 //                Optional half-resolution ambient occlusion from the depth buffer (High and Ultra), and light in
@@ -191,6 +192,20 @@ function realistic(THREE, renderer, U, O, VS) {
       gl_FragColor = vec4(s / 16., 0.);
     }`, upU, { blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor });
 
+  // ---- glare: what a lens or an eye does with something far too bright. At an eighth of the size, only what is over T times white
+  // goes along six short rays, its colours parting a little on the way out. One pass, 49 reads at 1/64 of the pixels.
+  const glareU = { tSrc: { value: null }, tExp: { value: null }, uTx: { value: new THREE.Vector2() }, uT: { value: 6 }, uExpK: { value: 1 } };
+  const glareM = sm(/* glsl */`
+    uniform sampler2D tSrc, tExp; uniform vec2 uTx; uniform float uT, uExpK; float ex;
+    vec3 hot(vec2 uv) { vec3 c = min(texture2D(tSrc, uv).rgb * ex, vec3(26.)); float l = max(c.r, max(c.g, c.b)); return c * max(l - uT, 0.) / max(l, 1e-4); }
+    void main() {
+      ex = exp2(texture2D(tExp, vec2(.5)).r) * uExpK; vec3 s = hot(vUv) * .5;
+      for (int k = 0; k < 3; k++) { float a = .26 + float(k) * 1.0472; vec2 d = vec2(cos(a), sin(a)) * uTx * 1.2;
+        for (int i = 1; i <= 8; i++) { float f = float(i), t = f / 8.; vec3 w = exp(-f * (k == 0 ? .52 : .74)) * mix(vec3(1.), vec3(1.25 - .8 * t, .95, .55 + 1.1 * t), t); s += (hot(vUv + d * f) + hot(vUv - d * f)) * w; } }
+      gl_FragColor = vec4(s / ex, 1.);
+    }`, glareU);
+  let glareT = null;
+
   // ---- eye adaptation: the mean log luminance of a small mip (centre-weighted), and an exposure that eases toward it.
   // Partial (the base exposure the game sets for day and night still counts) and limited, so night stays night.
   const FT = renderer.extensions.has('EXT_color_buffer_float') ? THREE.FloatType : HF;
@@ -304,7 +319,7 @@ function realistic(THREE, renderer, U, O, VS) {
 
   // ---- composite
   const CU = {
-    tCol: U.tCol, uRes: U.uRes, uTime: U.uTime, uNight: U.uNight, uDusk: U.uDusk, tBloom: { value: null }, tExp: { value: null }, tAO: { value: null },
+    tCol: U.tCol, uRes: U.uRes, uTime: U.uTime, uNight: U.uNight, uDusk: U.uDusk, tBloom: { value: null }, tGlare: { value: null }, uGlare: { value: 0 }, tExp: { value: null }, tAO: { value: null },
     uBloom: { value: 0.05 }, uBloomN: { value: 1 / MIPS }, uExpK: { value: 1 }, uAO: { value: 0 }, uDbg: { value: 0 }, uAA: { value: 0 },
     uSun: U.uSun, uGrade: U.uGrade, tDepC: { value: null }, uIPV: { value: new THREE.Matrix4() }, uCloudSh: U.uCloudSh, uCloudT: U.uCloudT, uCloudCov: U.uCloudCov, tCsh: U.tCsh, uCsC: U.uCsC,
     tVol: { value: null }, uVol: { value: new THREE.Vector4(0, 1, 0.1, 1000) }, // on, resolution x, y, ...: near and far in uVolZ
@@ -313,7 +328,7 @@ function realistic(THREE, renderer, U, O, VS) {
   };
   const comp = sm(/* glsl */`
     uniform sampler2D tCsh; uniform vec4 uCsC; // the shadows of the clouds with depth (src/clouds.js): centre x and z, width, on
-    uniform sampler2D tCol, tBloom, tExp, tAO, tDepC, tVol, tDof; uniform vec4 uDof, uDofP; uniform vec2 uRes, uVolZ; uniform float uTime, uNight, uDusk, uBloom, uBloomN, uExpK, uAO, uDbg, uAA, uGrade, uCloudT, uCloudCov; uniform vec3 uSun; uniform vec4 uCloudSh, uVol; uniform mat4 uIPV;
+    uniform sampler2D tCol, tBloom, tGlare, tExp, tAO, tDepC, tVol, tDof; uniform vec4 uDof, uDofP; uniform vec2 uRes, uVolZ; uniform float uTime, uNight, uDusk, uBloom, uGlare, uBloomN, uExpK, uAO, uDbg, uAA, uGrade, uCloudT, uCloudCov; uniform vec3 uSun; uniform vec4 uCloudSh, uVol; uniform mat4 uIPV;
     float lz(float d) { float z = d * 2. - 1.; return 2. * uVolZ.x * uVolZ.y / (uVolZ.y + uVolZ.x - z * (uVolZ.y - uVolZ.x)); }
     vec4 volAt(vec2 uv) { // the mist's low-resolution result brought up to this pixel: bilinear, but each of the 4 texels
       // counts only as much as its depth matches this pixel's, so a trunk against a lit shaft keeps a clean edge
@@ -369,6 +384,7 @@ function realistic(THREE, renderer, U, O, VS) {
         col *= max(vec3(ao), ((ao * a + b) * ao + k) * ao); }
       if (uVol.x > 0.) { vec4 v = volAt(vUv); col = col * v.a + v.rgb; }                 // light in the air, and what it hides
       col = mix(col, texture2D(tBloom, vUv).rgb * uBloomN, uBloom);                     // energy-preserving bloom
+      col += texture2D(tGlare, vUv).rgb * uGlare;                                       // and the star on what's far too bright
       col *= ex;
       if (uCloudSh.w > .001) { // cloud shadows sweeping over the ground: the cloud deck 1.4 km up, looked up toward the sun from each point
         float dz = texture2D(tDepC, vUv).r;
@@ -426,6 +442,7 @@ function realistic(THREE, renderer, U, O, VS) {
     for (let i = 0; i < MIPS; i++) mips.push(new THREE.WebGLRenderTarget(Math.max(1, w >> i), Math.max(1, h >> i), { type: HF, depthBuffer: false }));
     if (aoT) for (const t of aoT) t.dispose(); aoT = null;
     if (O.ao) aoT = [0, 1].map(() => new THREE.WebGLRenderTarget(w, h, { type: HF, depthBuffer: false }));
+    if (glareT) glareT.dispose(); glareT = new THREE.WebGLRenderTarget(mips[2].width, mips[2].height, { type: HF, depthBuffer: false });
     if (dofT) dofT.dispose(); dofT = O.dof ? new THREE.WebGLRenderTarget(w, h, { type: HF, depthBuffer: false }) : null;
   }
   return {
@@ -444,6 +461,7 @@ function realistic(THREE, renderer, U, O, VS) {
       adaptU.tLum.value = mips[MIPS - 2].texture; adaptU.tPrev.value = expT[expI].texture; adaptU.uDt.value = dt; adaptU.uReset.value = reset ? 1 : 0;
       adaptU.uBase.value = Math.log2(renderer.toneMappingExposure * 1.05); adaptU.uHi.value = 1.6 - 1.25 * night; // night stays night
       expI ^= 1; pass(adapt, expT[expI]); reset = false;
+      glareU.tSrc.value = mips[1].texture; glareU.tExp.value = expT[expI].texture; glareU.uTx.value.set(1 / mips[2].width, 1 / mips[2].height); glareU.uExpK.value = CU.uExpK.value; pass(glareM, glareT);
       // bloom chain up
       for (let i = MIPS - 2; i >= 0; i--) { upU.tSrc.value = mips[i + 1].texture; upU.uTx.value.set(1 / mips[i + 1].width, 1 / mips[i + 1].height); pass(up, mips[i], false); }
       // ambient occlusion
@@ -460,7 +478,7 @@ function realistic(THREE, renderer, U, O, VS) {
         const vt = VOL.render(rt.depthTexture, cam, size, L);
         CU.tVol.value = vt.texture; CU.uVol.value.set(1, vt.width, vt.height, 0); CU.uVolZ.value.set(cam.near, cam.far);
       } else CU.uVol.value.x = 0;
-      CU.uBloom.value = 0.045 + night * 0.035;
+      CU.uBloom.value = 0.05 + night * 0.06; CU.tGlare.value = glareT.texture; CU.uGlare.value = 0.03 + night * 0.022;
       pass(comp, null);
     },
     // what the eye adaptation sees (reads back its 1x1 target: for tests, never every frame)

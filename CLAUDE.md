@@ -16,7 +16,7 @@ README.md covers running, the emulators and the Firebase setup.
   After changing road geometry run it with `--bare --write`: it finds the bits of bare ground junctions leave and paves them
   (`data/medians.json`).
 - Quick looks, about a minute each instead of ten for the whole game: `node tools/world/streetview.mjs` draws one place's streets,
-  `node tools/nature/natureview.mjs` trees, turf and a pond, `node tools/world/roomview.mjs` the shops' rooms, all with the game's own code (usage in their headers).
+  `node tools/nature/natureview.mjs` trees, turf and a pond, `node tools/world/roomview.mjs` the shops' rooms, `node tools/world/matview.mjs` lamps, materials and a car by any light, all with the game's own code (usage in their headers).
 - The hills' gullies are baked: after roads or buildings change, `node tools/world/erode.mjs` (three and a half minutes; `--try` for one window).
 - Online state: `src/online/net.js` (database), `src/online/remote.js` (other players as Peds), `database.rules.json`
   (who may write what). Change the rules and the client together, and test with two emulator clients.

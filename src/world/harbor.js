@@ -124,7 +124,7 @@ function buildCell(T, items, mats, scene, r) {
 // ---------------------------------------------------------------- moored boats, instanced and bobbing
 const SLIP_KINDS = [[7, ['runabout', 'center', 'center']], [9.5, ['center', 'speedboat', 'sailboat', 'sailboat']], [13, ['sailboat', 'sailboat', 'center', 'yacht']], [99, ['yacht', 'yacht', 'sailboat']]];
 const PAINTS = [{ hull: 0xf7f7f3, trim: 0x0c2340, canvas: 0x0f2238 }, { hull: 0xf7f7f3, trim: 0x2d6e8a, canvas: 0x2f4d3a }, { hull: 0xeef1f2, trim: 0x111111, canvas: 0x6b6257 }];
-function bob(mat, U) { // heave, roll and pitch from the instance's position: no two boats in step
+function bob(mat, U) { mat.userData.patina = mat.userData.patina || {}; // heave, roll and pitch from the instance's position: no two boats in step
   mat.onBeforeCompile = sh => {
     sh.uniforms.uTime = U.uTime;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime;').replace('#include <begin_vertex>', `#include <begin_vertex>

@@ -257,6 +257,7 @@ export function buildShops(o) {
       for (let k = 0; k < 8; k++) { const a0 = k / 8 * Math.PI * 2, a1 = (k + 1) / 8 * Math.PI * 2, p0 = P(t + Math.cos(a0) * r, d + Math.sin(a0) * r, y0), p1 = P(t + Math.cos(a1) * r, d + Math.sin(a1) * r, y0);
         const cc = k % 2 ? c : c.map(v => Math.min(1, v * 1.25 + 0.15)); for (const p of [p0, p1, top]) B[buf].push(p[0], p[1], p[2], 0, 1, 0, 0, 0, cc[0], cc[1], cc[2]); for (const p of [p1, p0, top]) B[buf].push(p[0], p[1], p[2], 0, -1, 0, 0, 0, cc[0] * 0.7, cc[1] * 0.7, cc[2] * 0.7); }
     };
+    const goosed = C.goosed = new Map(), goose = (Bd, l) => { if (!goosed.has(Bd)) goosed.set(Bd, []); goosed.get(Bd).push(l); }; // the lamps over its signs, by building
     const mark = () => { const m = {}; for (const k in B) m[k] = B[k].length / 11; return m; };
     const close = (Bd, m) => { const r = ranges.get(Bd) || {}; for (const k in B) (r[k] || (r[k] = [])).push([C, m[k], B[k].length / 11]); ranges.set(Bd, r); };
 
@@ -287,7 +288,7 @@ export function buildShops(o) {
       const face = b.cat === 'vacant' ? '600 {s}px "Oswald"' : signFace(b.cat, h);
       const uv = bc ? brand(bc) : sign(b.cat === 'vacant' ? 'FOR LEASE' : SCRIPT_FACE.test(face) ? b.name : b.name.toUpperCase(), bg, '#ffffff', style, b.cat === 'vacant' ? 'RETAIL · 2,400 SQ FT' : '', face);
       if (uv && signH > 0.45) { const sw = Math.min(width * 0.86, signH * 4 * 0.98); if (style === 'cabinet' || bc) box(B.frame, w, c, 0.1, signY0 + signH / 2, sw + 0.14, signH + 0.12, 0.16, DARK); panel(B.sign, w, c, style === 'cabinet' || bc ? 0.19 : 0.06, signY0 + signH / 2, sw, signH, uv);
-        if (style === 'cabinet' && !bc) for (const k of [-1, 0, 1]) { box(B.frame, w, c + k * sw * 0.33, 0.35, signY0 + signH + 0.22, 0.05, 0.05, 0.5, DARK); box(B.frame, w, c + k * sw * 0.33, 0.6, signY0 + signH + 0.12, 0.22, 0.08, 0.14, DARK); } } // gooseneck lamps
+        if (style === 'cabinet' && !bc) for (const k of [-1, 0, 1]) { const a = c + k * sw * 0.33; goose(Bd, [w.ax + w.ux * a + w.nx * 0.05, signY0 + signH + 0.17, w.az + w.uz * a + w.nz * 0.05, w.nx, w.nz]); } } // (src/world/lampfield.js)
       // over the glass: an awning in the sign's colour, or a lit soffit
       const ac = rgb(bg);
       if (aw) { const ad = 1.2, ay = base + gh + 0.32, P = (a, bb, e) => [w.ax + w.ux * a + w.nx * bb, e, w.az + w.uz * a + w.nz * bb]; // a sloped fabric awning with a valance
@@ -349,14 +350,14 @@ export function buildShops(o) {
       const mat = k === 'sign' ? signMat : k === 'neon' ? neonMat : k === 'glass' ? glassMat : mats[k];
       const mesh = new THREE.Mesh(geo, mat); mesh.receiveShadow = true; mesh.castShadow = k === 'awning' || k === 'prop'; mesh.matrixAutoUpdate = false; group.add(mesh); meshes[k] = mesh;
     }
-    scene.add(group);
+    scene.add(group); if (o.lamps && o.lamps()) for (const [Bd, L] of goosed) if (!Bd.dead) o.lamps().add('sign', L, Bd);
     C.built = { group, meshes, tex, signMat, neonMat, glassMat };
     // the doors: knock-only until the store's interior opens (src/world/interiors.js)
     if (o.addInteract) for (const s of C.stores || []) if (!doorsOn.has(s)) { doorsOn.add(s); o.addInteract({ x: s.x, z: s.z, r: s.type === 'cinema' ? 5 : 2.4, when: () => !s.B.dead && !(o.inCar && o.inCar()) && !(o.interiorOpen && o.interiorOpen(s)),
       label: () => s.type === 'vacant' ? 'Vacant storefront' : `<b>${s.name}</b> · ${isOpen(s, o.hour()) ? 'open' : 'closed'}`,
       onUse: () => { if (o.sfx) o.sfx.punch(0.25); const open = isOpen(s, o.hour()); o.notify(s.type === 'vacant' ? 'Nobody\'s home. The sign says to call a leasing agent.' : s.type === 'cinema' ? (open ? 'Every showing is sold out tonight. Try the late show.' : 'The AMC is closed. The last show let out a while ago.') : open ? `${s.name} is open: walk on in.` : `${s.name} is closed. Hours are on the door.`, '', 2600); } }); }
   }
-  function dropCentre(C) { const b = C.built; if (!b) return; scene.remove(b.group); for (const m of Object.values(b.meshes)) m.geometry.dispose(); b.tex.dispose(); b.signMat.dispose(); b.neonMat.dispose(); b.glassMat.dispose(); C.built = null;
+  function dropCentre(C) { const b = C.built; if (!b) return; scene.remove(b.group); if (o.lamps && o.lamps()) for (const Bd of C.goosed.keys()) o.lamps().drop(Bd); for (const m of Object.values(b.meshes)) m.geometry.dispose(); b.tex.dispose(); b.signMat.dispose(); b.neonMat.dispose(); b.glassMat.dispose(); C.built = null;
     for (const s of C.stores || []) { const i = stores.indexOf(s); if (i >= 0) stores.splice(i, 1); } C.stores = []; for (const [Bd, r] of ranges) for (const k in r) if (Array.isArray(r[k])) r[k] = r[k].filter(e => e[0] !== C); }
   const isOpen = (s, hour) => s.type === 'cinema' ? hour >= 10 || hour < 0.5 : s.cat === 'bank' ? hour >= 9 && hour < 17 : s.type === 'fast_food' || s.cat === 'cafe' || s.cat === 'sweets' ? hour >= 6 && hour < 22 : s.cat === 'liquor' ? hour >= 7 || hour < 1 : hour >= 9.5 && hour < 21;
   let t = 0;
@@ -369,10 +370,10 @@ export function buildShops(o) {
       mats.light.color.setScalar(0.55 + nightAmt * 0.45);
     },
     onCollapse(Bd) { // its storefronts go with it (kept aside, so they come back when the building is rebuilt)
-      const r = ranges.get(Bd); if (!r || r.saved) return; r.saved = [];
+      const r = ranges.get(Bd); if (!r || r.saved) return; r.saved = []; if (o.lamps && o.lamps()) o.lamps().drop(Bd);
       for (const k in r) { if (k === 'saved') continue; for (const [C, a, e] of r[k]) { const m = C.built && C.built.meshes[k]; if (!m) continue; const pos = m.geometry.attributes.position; r.saved.push([m, a, pos.array.slice(a * 3, e * 3)]); for (let i = a; i < e; i++) pos.setXYZ(i, 0, -1000, 0); pos.needsUpdate = true; } }
     },
-    onRepair(Bd) { const r = ranges.get(Bd); if (!r || !r.saved) return; for (const [m, a, arr] of r.saved) { m.geometry.attributes.position.array.set(arr, a * 3); m.geometry.attributes.position.needsUpdate = true; } r.saved = null; },
+    onRepair(Bd) { const r = ranges.get(Bd); if (!r || !r.saved) return; if (o.lamps && o.lamps()) for (const C of PLAN.centres) if (C.built && C.goosed.has(Bd)) o.lamps().add('sign', C.goosed.get(Bd), Bd); for (const [m, a, arr] of r.saved) { m.geometry.attributes.position.array.set(arr, a * 3); m.geometry.attributes.position.needsUpdate = true; } r.saved = null; },
     paintedGlass(b, show) { // a bay's painted room on (closed) or off (its real room is open behind clear glass)
       const m = b.C && b.C.built && b.C.built.meshes.glass; if (!m || !b.glass) return; const pos = m.geometry.attributes.position, [a, e] = b.glass;
       if (!show) { if (b.savedGlass) return; b.savedGlass = pos.array.slice(a * 3, e * 3); for (let i = a; i < e; i++) pos.setXYZ(i, 0, -1000, 0); }

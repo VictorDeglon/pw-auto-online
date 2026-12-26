@@ -49,6 +49,31 @@ Real Poway, at real scale, in sun-baked colour. Nothing toy-like, nothing plasti
   few night owls at three, the early risers from five; shops 85% until nine, then a quarter with a light left on. Lit
   rooms are bright enough to bloom. The far proxies (past `LOD_BLD`) carry the same windows on a grid of 3.2 m bays
   and 3 m floors, so a hillside of houses twinkles instead of glowing white.
+- **Lamps are lamps** (`src/post.js`, `src/nightlights.js`, `src/world/roommat.js`): every light you can see has a bulb, a tube or a
+  lens in it that is far brighter than what it lights, and the eye does the rest:
+  - bloom: about 5% of the light spreads out by day, 11% at night. What's brighter than about four times white (a bulb, a
+    headlight, the sun on chrome or water) also throws a faint, short six-pointed star, soft enough to miss, a little coloured at its tips.
+    White walls, clouds and signs never do
+  - street lamps are cobra heads: most streets white LED (4000 K), older ones amber sodium behind a glass bowl. They don't come on
+    together: each strikes when its own cell says it's dark, stutters, and warms up over some seconds, sodium from a dull pink.
+    About one in fifty is failing and cycles. The light they throw does what the bulb does. A few moths at each on warm nights
+  - indoors: clear bulbs with a filament you can see, frosted ones, tubes behind their lens, neon in bent glass. Neon hums (a few
+    percent) and now and then stutters; in a run-down shop one panel in fifteen or so flickers. Fires move. Everything else is steady: a
+    light that moves must have a reason
+  - a lamp is modelled as it's made (`src/world/lampwork.js`, `src/world/roomlamps.js`): a canopy or a base plate with its screws, an arm that is
+    bent and not jointed, a socket, a shade enamelled white inside with a rolled rim, a bulb with its filament. Never a box with a bright side
+  - a house has the lantern its style calls for: a coach lantern on ranch and estate fronts, hammered amber glass on Spanish ones, a straight
+    up-and-down tube on modern ones, a barn shade on cottages; a caged jar at side doors. Shops have goosenecks over a painted sign, bronze
+    packs over loading doors, the school caged jars by its doors and banks of floodlights that light the grass (they multiply what's there: a
+    chalk line stays a chalk line). One house lamp in six is off, one in thirty flickers
+  - filaments are warm (2700 K), packs and floodlights cold; a lamp you can walk up to throws its own light on its wall
+- **Everything has been used** (`src/patina.js`; indoors `src/world/roommat.js`): no surface is one flat colour. Every material carries a layer
+  scanned from real ones: fine grain, hairline scratches, dust with lint in it, finger marks, what rain has run down. How much depends on what it is:
+  brushed steel shows its lines, car paint only hairlines when the sun is near them, galvanised poles their streaks, rubber and stone almost nothing
+  but grain. Dust lies on what faces up, scratches change the shine more than the colour, and none of it can be read as a pattern from two metres
+  - rain wets it: a film on what faces up, beads on upright metal and glass, dark soaked patches on plaster, wood and concrete
+  - cracks are hairlines, pale in plaster, grey in concrete, few: one or two to a wall. Black scribbles are wrong
+- **Curved panels are curved** (`src/smooth.js`): a car's door reflects as one sheet; its triangles never show.
 - **Leaves let light through:** a leaf lit from behind glows yellow-green, most where you look toward the sun (or a
   street lamp) through it, and only where its light isn't shaded (per light, after the shadow:
   `RE_Direct_Leaf` in `src/nature/vegetation.js`); the whole crown passes on a soft glow toward a low sun, and the far
@@ -275,7 +300,24 @@ horizon line, not in leather, wood, badges or emoji.
     the wheel paths and a trench patch with sealed edges where a pipe went in. A new street has a few of the first kind
     and nothing else, and no two streets are the same age or quite the same grey. Some sidewalk slabs
     have cracked right across; curbs are chipped along the top, rubbed black by tyres and damp at the foot; roofs have dark runs down the slope and no two tiles from one firing
-  - about a quarter of the houses are badly kept, a quarter look new, the rest are in between. Indoors: half as much
+  - about a quarter of the houses are badly kept, a quarter look new, the rest are in between.
+  - nothing in the game is a stand-in and nothing is factory-new: every surface is modelled, then aged by what happens to
+    it (feet, hands, chairs, water, sun, roots), and the plants have moved in where a real one would let them
+- **Nature takes the edges:** weeds and grass in the joints of walks, lots and gutters, more where no one walks; leaves
+  blown into corners, along curbs and in at open doors; bougainvillea, creeping fig and ivy up some walls, with the
+  brown marks where some was pulled off; moss and algae on the north side where a sprinkler hits it; soil splashed up
+  the foot of a wall. It thins to nothing on the lanes and paths people use.
+- **Indoors ages by use** (`src/world/roommat.js`, the same wear map), as much as the trade would: a bank or a spa a
+  little, a pizza place, a liquor store or a repair shop a lot (`wear` in `LOOKS`), and no two shops the same:
+  - floors: the finish is dull and worn along the way from the door to the counter and still shines under the tables;
+    dirt lies along the walls and round legs; heel marks; concrete is cracked and stained, a tile here and there has
+    split across, grout goes dark, wood is scratched and grey where the varnish has gone
+  - walls: shoe marks at the foot, a rubbed band at chair height, hands round the door, hairline cracks in the plaster,
+    paint chipped to white gypsum on the corners, a patch that doesn't quite match
+  - ceilings: a few tiles with a brown-rimmed water stain, dust fanned out round the vents
+  - furniture: edges rubbed back to bare wood, chipboard or steel, seats creased and crazed, tops ringed and scratched, dust on
+    whatever's too high to wipe; steel and glass have fingermarks. What's for sale is new
+  - leaves, grit and dust lie inside the door
 - No two neighbours match. Before a house is drawn it is compared with every one within 48 m (style, roof form, material
   and colour, wall and finish, storeys, garage, wear); if it comes out more than half like one of them it is thrown
   again and the least alike of six is kept. The houses either side and behind don't share a wall colour, and the materials are mixed:
