@@ -191,6 +191,8 @@ horizon line, not in leather, wood, badges or emoji.
   - red curbs before stops, at hydrants and at signals
   - a wheelchair ramp in the middle of every town corner with room for one: 1 in 10 down to the gutter, flared sides, a pad
     of raised domes at its foot (yellow on most, brick red on some, none on the oldest)
+  - every house's drive cuts the curb: the walk slopes from the gutter up to its back edge there, with a 0.9 m flare each side;
+    a service road crosses the walk level with the gutter. With no curb, a drive runs on over the shoulder to the asphalt
   - yellow loading zones by shops; white passenger zones at schools
   - a side street's crown flattens out as it reaches the street it joins, and meets it at the gutter, level: no bump, no dip
   - street sweeping signs on curbed residential streets

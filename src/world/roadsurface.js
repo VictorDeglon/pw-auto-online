@@ -237,18 +237,35 @@ export class RoadSurface {
     const L = Math.min(1.5, c.sw - 0.45), hw = 0.61, fl = 0.9, inner = (hw + fl) / Math.max(0.1, c.R - c.sw + 0.06); if (inner > 0.97 || Math.asin(inner) + 0.06 > Math.abs(da) / 2) return;
     c.ramp = { ux: Math.cos(a0 + da / 2), uz: Math.sin(a0 + da / 2), L, hw, fl };
   }
-  // how far below its height a street's walk is beside a drive's mouth
-  mouthDrop(ri, q) {
-    const M = this.mouths.get(ri); if (!M) return 0; let v = 0;
-    for (const m of M) { const ds = Math.abs(q.s - m.s) - m.hw; if (ds >= FLARE) continue; if (m.side && ((q.x - q.cx) * -q.tz + (q.z - q.cz) * q.tx) * m.side < 0) continue; v = Math.max(v, CURB_H * (1 - Math.max(0, ds) / FLARE)); }
+  // How far below its height a street's walk is where a drive crosses it, and in the flares beside. out: metres from the
+  // curb. A service road crosses level with the gutter, and the ground behind the walk eases back up over 2 m; a house's
+  // drive has the usual cut, the walk itself sloping from the gutter up to its back edge
+  mouthDrop(ri, q, out) {
+    const M = this.mouths.get(ri); if (!M) return 0; const round = this.len[ri] < 1, sw = this.sw[ri]; let v = 0, L = M;
+    if (!round) { let B = M.bins; if (!B) { B = M.bins = new Map(); for (const m of M) for (let k = Math.floor((m.s - m.hw - FLARE) / 8), e = Math.floor((m.s + m.hw + FLARE) / 8); k <= e; k++) { const l = B.get(k); if (l) l.push(m); else B.set(k, [m]); } } L = B.get(Math.floor(q.s / 8)); if (!L) return 0; }
+    for (const m of L) {
+      let ds; if (round) { const dx = q.x - q.cx, dz = q.z - q.cz; if (dx * m.ux + dz * m.uz < 0) continue; ds = Math.abs(dx * m.uz - dz * m.ux) - m.hw; } else { ds = Math.abs(q.s - m.s) - m.hw; if (m.side && ((q.x - q.cx) * -q.tz + (q.z - q.cz) * q.tx) * m.side < 0) continue; }
+      if (ds >= FLARE) continue; const k = m.cut ? 1 - out / sw : out > sw ? 1 - (out - sw) / 2 : 1; if (k > 0) v = Math.max(v, (m.cut ? CURB_H - 0.012 : CURB_H) * Math.min(1, k) * (1 - Math.max(0, ds) / FLARE));
+    }
     return v;
   }
-  // a street's centre line with points where its walk starts to come down to each drive, and where it is down (index.html paveRoadSteps)
-  withMouths(ri, p) {
-    const M = this.mouths.get(ri); if (!M) return p; const ss = []; for (const m of M) ss.push(m.s - m.hw - FLARE, m.s - m.hw, m.s + m.hw, m.s + m.hw + FLARE); ss.sort((a, b) => a - b);
+  // A house's drive that comes down to a curbed street: the curb cut. (x, z): where its middle meets the back of the walk,
+  // (dx, dz) its way out, hw half its width. False where a corner or the street's end has no room for one
+  addDrive(x, z, dx, dz, hw) {
+    const q = this.query(x, z); if (!q || !this.curb[q.road]) return false; const ri = q.road, nx = x - q.cx, nz = z - q.cz, l = Math.hypot(nx, nz); if (l < 0.5) return false;
+    const c = Math.abs(dx * nx + dz * nz) / l; if (c < 0.35) return false; const h = hw / c, round = this.len[ri] < 1, side = Math.sign(nx * -q.tz + nz * q.tx) || 1;
+    if (!round) { if (q.s - h - FLARE < 0.2 || q.s + h + FLARE > this.len[ri] - 0.2) return false; const J = this.cuts && this.cuts[ri]; if (J) for (const g of J[side > 0 ? '1' : '-1'] || []) if (q.s + h + FLARE > g[0] && q.s - h - FLARE < g[1]) return false; }
+    let M = this.mouths.get(ri); if (!M) this.mouths.set(ri, M = []); M.bins = null; const m = { s: q.s, hw: h, side: round ? 0 : side, cut: 1, ux: nx / l, uz: nz / l }; M.push(m); return m;
+  }
+  // A street's centre line with points where the walk on side sg starts to come down to each drive, and where it is down
+  // (index.html paveRoadSteps). behind: only the service roads', which the ground behind the walk follows too
+  withMouths(ri, p, sg = 0, behind = false) {
+    const M = this.mouths.get(ri); if (!M || this.len[ri] < 1) return p; const ss = []; for (const m of M) if (!(sg && m.side && m.side !== sg) && !(behind && m.cut)) ss.push(m.s - m.hw - FLARE, m.s - m.hw, m.s + m.hw, m.s + m.hw + FLARE); if (!ss.length) return p; ss.sort((a, b) => a - b);
     const out = [p[0], p[1]]; let s = 0, k = 0; for (let i = 0; i < p.length - 2; i += 2) { const L = Math.hypot(p[i + 2] - p[i], p[i + 3] - p[i + 1]); let last = 0; while (k < ss.length && ss[k] < s + L - 0.05) { const f = ss[k++] - s; if (f < last + 0.05) continue; last = f; out.push(p[i] + (p[i + 2] - p[i]) * f / L, p[i + 1] + (p[i + 3] - p[i + 1]) * f / L); } out.push(p[i + 2], p[i + 3]); s += L; }
     return out;
   }
+  // the angles round a cul-de-sac's bulb where its walk starts and stops coming down to each drive
+  bulbStops(ri) { const M = this.mouths.get(ri), o = []; if (M) { const r = this.roads[ri][2] / 2 + 0.03; for (const m of M) { const a = Math.atan2(m.uz, m.ux); for (const v of [m.hw, m.hw + FLARE]) if (v < r) { const d = Math.asin(v / r); o.push(a - d, a + d); } } } return o; }
   // how far below the walk's height a corner's ramp is at (x, z); 0 off a ramp
   rampDrop(x, z) {
     const g = this._cg; if (!g) return 0; const l = g.get(Math.floor(x / 16) * 100003 + Math.floor(z / 16)); if (!l) return 0;
@@ -568,9 +585,9 @@ export class RoadSurface {
     if (d <= w2) return h;
     if (d <= w2 + sw + 8 && this.inFillet(x, z)) return h; // a corner rounded off: asphalt to the curb return
     const walk = h + (this.curb[ri] ? CURB_H : 0);
-    if (this.curb[ri]) { const rd = Math.max(this.rampDrop(x, z), this.mouthDrop(ri, q)); if (rd) return walk - rd; }
-    if (q.d <= w2 + sw) return walk;
-    const bed = walk - BENCH;
+    const rd = this.curb[ri] ? Math.max(this.rampDrop(x, z), this.mouthDrop(ri, q, d - w2)) : 0;
+    if (q.d <= w2 + sw) return walk - rd;
+    const bed = walk - BENCH - rd;
     if (q.d <= w2 + sw + FLAT) return bed;
     const t = Math.min(1, (q.d - w2 - sw - FLAT) / this.band), s = t * t * (3 - 2 * t), n = terrainAt(x, z);
     return n === null || n === undefined ? bed : bed + (n - bed) * s;

@@ -2937,6 +2937,21 @@ function awningMaterial() {
 }
 // a house's yard (src/world/yards.js): concrete drive and walks draped on the ground, block walls, the AC, the bins
 const BLOCK_C = ['#d9cdb6', '#cfc3ab', '#e3dbc9', '#c8b79a', '#bdb4a6'].map(c => hex(c));
+// Every house's drive meets its street: its end is cut to the back of the walk along both edges, and the curb and walk come
+// down to the gutter there (src/world/roadsurface.js addDrive); with no curb it runs on over the shoulder to the asphalt.
+// Run once, when every house is up and before any street is paved
+function cutDrives() {
+  if (!ROADS || !ROADS.addDrive) return; let n = 0, cut = 0, open = 0; const t0 = performance.now();
+  for (const B of BLD) {
+    const Y = B && B.yard; if (!Y || !Y.drive) continue; const Q = Y.drive, L = Math.hypot(Q[3][0] - Q[0][0], Q[3][1] - Q[0][1]), dx = (Q[3][0] - Q[0][0]) / L, dz = (Q[3][1] - Q[0][1]) / L, mx = (Q[2][0] + Q[3][0]) / 2, mz = (Q[2][1] + Q[3][1]) / 2;
+    if (!(L > 1) || !ROADS.onRoad(mx + dx * 0.1, mz + dz * 0.1, 0)) continue; n++;
+    const q = ROADS.query(mx + dx * 0.1, mz + dz * 0.1, {}); if (!q) continue; const curb = ROADS.curb[q.road], on = curb ? (x, z) => ROADS.onRoad(x, z, -0.04) : (x, z) => ROADS.onAsphalt(x, z, -0.04), E = [];
+    for (const k of [0, 1]) { const o = Q[k], far = Math.min(L + 7, L + (curb ? 3 : ROADS.sw[q.road] + 3)); let hi = Math.max(0.5, L - 4); while (hi < far && !on(o[0] + dx * hi, o[1] + dz * hi)) hi += 0.4; if (hi >= far) { E.push(null); continue; } let lo = Math.max(0, hi - 0.4); for (let i = 0; i < 7; i++) { const m = (lo + hi) / 2; if (on(o[0] + dx * m, o[1] + dz * m)) hi = m; else lo = m; } E.push([o[0] + dx * hi, o[1] + dz * hi]); }
+    if (!E[0] || !E[1]) continue; Y.drive = [Q[0], Q[1], E[1], E[0]]; if (!curb) { open++; continue; }
+    const x = (E[0][0] + E[1][0]) / 2, z = (E[0][1] + E[1][1]) / 2, m = ROADS.addDrive(x, z, dx, dz, Math.hypot(Q[1][0] - Q[0][0], Q[1][1] - Q[0][1]) / 2); if (m) { Y.cut = m; cut++; }
+  }
+  console.info('[roads] house drives', n, 'curb cuts', cut, 'no curb', open, Math.round(performance.now() - t0) + ' ms');
+}
 function drawYard(ch, B) {
   // the drive and the walks: broom-finished concrete from new and pale to old and grey, some of it coloured when it was poured, and out on the ranches decomposed granite
   const Y = B.yard, dk = ((B.seed ?? 0.5) * 53) % 1, conc = [[0.84, 0.83, 0.8], [0.72, 0.71, 0.68], [0.93, 0.92, 0.88], [0.62, 0.61, 0.59], [0.86, 0.78, 0.66], [0.78, 0.64, 0.52], [0.7, 0.72, 0.72], [0.84, 0.83, 0.8], [0.66, 0.52, 0.44]][Math.floor(dk * 9)], dirt = B.plan && B.plan.look === 'ranch' && dk * 9 % 1 < 0.3;
@@ -2969,18 +2984,6 @@ function drawYard(ch, B) {
       obox(ch.wall[3], bx, bz, F.tx, F.tz, 0.06, 0.02, gy + 1.68, gy + 2.02, hex(0x1d1b19));
       obox(ch.wall[3], lx, lz, F.tx, F.tz, 0.075, 0.075, gy + 1.72, gy + 1.94, hex(0xd8b27a));
       obox(ch.wall[3], lx, lz, F.tx, F.tz, 0.095, 0.095, gy + 1.94, gy + 1.99, hex(0x1d1b19)); obox(ch.wall[3], lx, lz, F.tx, F.tz, 0.05, 0.05, gy + 1.99, gy + 2.04, hex(0x1d1b19));
-    }
-  }
-  if (Y.drive && Y.gar && ROADS) { // the curb cut: the drive's apron slopes from the walk down across the curb to the gutter
-    const G = Y.gar, uc = G.gx0 + G.gw / 2, at = d => [F.ax + F.tx * uc + F.ox * d, F.az + F.tz * uc + F.oz * d];
-    let lo = Math.hypot(Y.drive[3][0] - Y.drive[0][0], Y.drive[3][1] - Y.drive[0][1]) - 0.6, hi = lo + 0.6;
-    if (!ROADS.onRoad(...at(lo), 0) && ROADS.onRoad(...at(hi), 0)) {
-      for (let k = 0; k < 7; k++) { const m = (lo + hi) / 2; if (ROADS.onRoad(...at(m), 0)) hi = m; else lo = m; }
-      const hw = G.gw / 2 + 0.55, P = (d, s2) => [F.ax + F.tx * (uc + s2 * hw) + F.ox * d, F.az + F.tz * (uc + s2 * hw) + F.oz * d];
-      const b0 = P(hi - 0.1, -1), b1 = P(hi - 0.1, 1), f0 = P(hi + 0.62, -1), f1 = P(hi + 0.62, 1), yb = Math.max(drapeAt(b0[0], b0[1]), drapeAt(b1[0], b1[1])) + 0.085;
-      const yf0 = drapeAt(f0[0], f0[1]) + ROAD_TOP + 0.012, yf1 = drapeAt(f1[0], f1[1]) + ROAD_TOP + 0.012, c = new THREE.Color(0.8, 0.79, 0.75);
-      if (yb > Math.max(yf0, yf1)) { const A = [b0[0], yb, b0[1]], Bq = [b1[0], yb, b1[1]], C = [f1[0], yf1, f1[1]], D = [f0[0], yf0, f0[1]];
-        tri(ch.side, A, Bq, C, c, c, c, [0, 0.3], [2 * hw, 0.3], [2 * hw, 1.1], 0, 1, 0); tri(ch.side, A, C, D, c, c, c, [0, 0.3], [2 * hw, 1.1], [0, 1.1], 0, 1, 0); }
     }
   }
   if (Y.mail) { // a mailbox on a post where the drive meets the street
@@ -3489,7 +3492,7 @@ function buildStreetKit() {
     const Y = B.yard; if (!Y || !Y.drive) continue; const [, , p2, p3] = Y.drive, ex = (p2[0] + p3[0]) / 2, ez = (p2[1] + p3[1]) / 2;
     const q = ROADS.query(ex, ez, {}); if (!q || !ROADS.curb[q.road]) continue; const w2 = ROADS.roads[q.road][2] / 2;
     const sd = Math.sign((ex - q.cx) * -q.tz + (ez - q.cz) * q.tx) || 1, nx = -q.tz * sd, nz = q.tx * sd; // out from the road towards the house
-    const cx = q.cx + nx * (w2 - 0.015) + q.tx * 1.4, cz = q.cz + nz * (w2 - 0.015) + q.tz * 1.4, y = builtAt(cx - nx * 0.1, cz - nz * 0.1) + ROAD_TOP + 0.01;
+    const by = Y.cut ? Y.cut.hw + 1.3 : 1.4, cx = q.cx + nx * (w2 - 0.015) + q.tx * by, cz = q.cz + nz * (w2 - 0.015) + q.tz * by, y = builtAt(cx - nx * 0.1, cz - nz * 0.1) + ROAD_TOP + 0.01;
     signQuad(cx, y, cz, -nx, -nz, 0.42, 0.105, SIGN.num[Math.floor(B.seed * 1e6) % SIGN.num.length], 0);
   }
   // fire hydrants (behind the curb every ~120 m, red curb either side) and telecom / power pedestals further back
@@ -4025,8 +4028,9 @@ function paveBulb(e, curb, sw) {
   const P = (a, r) => { const c = Math.cos(a), s = Math.sin(a), k = c * e.tx + s * e.tz > 0 ? 0.2 : 0; return [cx + e.tx * k + c * r, cz + e.tz * k + s * r]; }, open = a => { let d = Math.abs(((a - back) % (2 * Math.PI) + 3 * Math.PI) % (2 * Math.PI) - Math.PI); return d < mouth; };
   for (let k = 0; k < N; k++) { const a0 = k / N * 2 * Math.PI, a1 = (k + 1) / N * 2 * Math.PI, A = P(a0, R), B = P(a1, R);
     groundTri(ch.road, cx, cz, A[0], A[1], B[0], B[1], ROAD_TOP + 0.004, [1, 1, 1]); }
-  if (!curb) return;
-  for (let k = 0; k < N; k++) { const a0 = k / N * 2 * Math.PI, a1 = (k + 1) / N * 2 * Math.PI, am = (a0 + a1) / 2; if (open(am)) continue;
+  if (!curb) return; const T2 = 2 * Math.PI, AS = [0, T2]; for (let k = 1; k < N; k++) AS.push(k / N * T2); if (e.bi !== undefined && ROADS && ROADS.bulbStops) for (const a of ROADS.bulbStops(e.bi)) AS.push((a % T2 + T2) % T2); // (and where the walk comes down to each drive)
+  AS.sort((a, b) => a - b);
+  for (let k = 0; k + 1 < AS.length; k++) { const a0 = AS[k], a1 = AS[k + 1], am = (a0 + a1) / 2; if (a1 - a0 < 1e-4 || open(am)) continue;
     const g0 = P(a0, R - 0.45), g1 = P(a1, R - 0.45), r0 = P(a0, R), r1 = P(a1, R), w0 = P(a0, R + 0.03), w1 = P(a1, R + 0.03), o0 = P(a0, R + sw), o1 = P(a1, R + sw);
     const v0 = a0 * R, v1 = a1 * R; groundTri(ch.side, g0[0], g0[1], r0[0], r0[1], r1[0], r1[1], 0.066, [0.78, 0.77, 0.73], [0, v0], [0.45, v0], [0.45, v1]); groundTri(ch.side, g0[0], g0[1], r1[0], r1[1], g1[0], g1[1], 0.066, [0.78, 0.77, 0.73], [0, v0], [0.45, v1], [0, v1]); // gutter
     groundTri(ch.side, w0[0], w0[1], o0[0], o0[1], o1[0], o1[1], 0.067, [0.86, 0.85, 0.81], [0, v0], [sw, v0], [sw, v1]); groundTri(ch.side, w0[0], w0[1], o1[0], o1[1], w1[0], w1[1], 0.067, [0.86, 0.85, 0.81], [0, v0], [sw, v1], [0, v1]); // walk
@@ -4279,11 +4283,12 @@ function* paveRoadSteps(t, w, p, rd) {
   const J = ri >= 0 && RS.cuts ? RS.cuts[ri] : null, Lp = polyLen(p);
   const ends2 = (a0, a1) => [...(a0 ? [[-1, a0]] : []), ...(a1 ? [[Lp - a1, Lp + 1]] : [])];
   const DK = ri >= 0 && RS === ROADS && ROADS.spans && ROADS.spans[ri] ? ROADS.spans[ri].map(v => [v[0] - 1, v[1] + 1]) : []; // a bridge's deck: no walk, curb, strip or shoulder (src/world/bridges.js: its barriers)
-  const sideP = sg => piecesOf(p, [...(J ? J[sg > 0 ? '1' : '-1'] : []), ...ends2(c0, c1), ...DK]);
+  const sideP = (sg, line = p) => piecesOf(line, [...(J ? J[sg > 0 ? '1' : '-1'] : []), ...ends2(c0, c1), ...DK]);
   if (t >= 1 && t <= 5 && curb) for (const sg of [1, -1]) {
-    for (const q of sideP(sg)) {
+    const M = ri >= 0 && RS.withMouths, pk = M ? sideP(sg, RS.withMouths(ri, p, sg)) : sideP(sg), pb = M ? sideP(sg, RS.withMouths(ri, p, sg, true)) : pk; // (points where the walk comes down to each drive)
+    for (const q of pb) apron(ch, q, sg * (w / 2 + sw - 0.05), sg, ri, RS); // the graded ground behind the walk, up to walk height
+    for (const q of pk) {
       ribbon(ch.side, q, sw - 0.06, sg * (w / 2 + 0.03 + (sw - 0.06) / 2), 0.065, [0.86, 0.85, 0.81], 1); curbFace(ch.side, q, sg * (w / 2 + 0.02), sg);
-      apron(ch, q, sg * (w / 2 + sw - 0.05), sg, ri, RS); // the graded ground behind the walk, up to walk height
     }
     yield;
   }
@@ -4487,6 +4492,7 @@ async function buildWorld() {
   progress('Filling in ' + D.houses.length.toLocaleString() + ' houses from the photo…'); await tick();
   count = 0;
   for (const hs of D.houses) { if (PHS.phsSkip(hs[0], hs[1])) continue; addHouse(hs[0], hs[1], hs[2], hs[3], hs[4], hs[5], hs[6]); if (++count % 3000 === 0) { progress(`Building houses… ${count.toLocaleString()}`); await tick(); } } // PHS
+  cutDrives();
   { const t0 = performance.now(); SHOP_PLAN = planShops({ BLD, POIS, heightAt, open: (x, z) => inParkingLot(x, z) || offLimits(x, z, 0), isRetail: B => B.plan.type === 'shop' || B.plan.type === 'strip' || B.plan.type === 'bigbox', other: (x, z, B) => ROAD_FIT.inside(x, z) && !pip(x, z, B.flat) });
     console.info('[shops]', SHOP_PLAN.bays.length, 'storefronts in', SHOP_PLAN.centres.length, 'centres,', SHOP_PLAN.bays.filter(b => !b.fill).length, 'of them mapped stores,', Math.round(performance.now() - t0), 'ms'); }
   { const t0 = performance.now(); finishPads(); console.info('[pads]', PADS ? PADS.n : 0, 'terraces on graded lots: planned in', Math.round(PAD_MS), 'ms, added to the terrain in', Math.round(performance.now() - t0), 'ms'); POOL_GRID = null; }
@@ -4586,8 +4592,7 @@ function* buildLazy(L) {
   const lc = newChunk(L.ch.cx, L.ch.cz), due = lazyDue;
   CHUNK_SINK = lc;
   L.phase = 'roads'; for (const [t, w, p0, rd] of L.roads) { const dk = rd && rd.ri !== undefined && ROADS.spans && ROADS.spans[rd.ri] ? rd.ri : -1; PAVE_DECK = dk; // (set only while this road's own steps run)
-    const RS0 = rd && (rd.rs || (rd.ri !== undefined ? ROADS : null)), p3 = densify(p0, 3), pp = RS0 && RS0.withMouths && RS0.curb[rd.ri] ? RS0.withMouths(rd.ri, p3) : p3; // (points where its walk comes down to each drive)
-    for (const _ of paveRoadSteps(t, w, pp, rd)) if (due()) { CHUNK_SINK = null; PAVE_DECK = -1; yield; CHUNK_SINK = lc; PAVE_DECK = dk; }
+    for (const _ of paveRoadSteps(t, w, densify(p0, 3), rd)) if (due()) { CHUNK_SINK = null; PAVE_DECK = -1; yield; CHUNK_SINK = lc; PAVE_DECK = dk; }
     PAVE_DECK = -1; }
   for (const c of L.corners) paveCorner(c); // the junctions' curb returns (src/world/roadsurface.js planJunctions)
   for (const m of L.medians) paveMedian(m);
@@ -10390,7 +10395,7 @@ let ROOF_TEX_P = null; // the roof photos' download, started with the others (lo
   buildHeightGrid();
   progress('Grading the roads…'); await new Promise(r => setTimeout(r, 0));
   ROAD_ENDS = findRoadEnds(D.roads, D.buildings, D.bounds); for (const e of ROAD_ENDS) (D.roads[e.ri].ends || (D.roads[e.ri].ends = []))[e.end] = e; // cul-de-sacs and barricades (src/world/roadends.js)
-  { const core = new RoadSurface([...D.roads, ...bulbRoads(ROAD_ENDS, D.roads)], D.buildings, { levels: ((await LEVELS_P) || {}).roads }); // the bulbs are road to drive, grade and keep clear; levels: the bridges
+  { const core = new RoadSurface([...D.roads, ...bulbRoads(ROAD_ENDS, D.roads)], D.buildings, { levels: ((await LEVELS_P) || {}).roads }); { let k = D.roads.length; for (const e of ROAD_ENDS) if (e && e.kind === 'bulb') e.bi = k++; } // the bulbs are road to drive, grade and keep clear; levels: the bridges
     console.info('[roads] junction corners', core.planJunctions()); ROADS = outerRoads(core); D.roads.forEach((r, i) => { r.ri = i; }); // corners and walk cuts: src/world/roadsurface.js
     try { BRIDGES = buildBridges(THREE, scene, core, { terrainAt, groundAt: (x, z) => heightAt(x, z) }); console.info('[roads] bridges', BRIDGES.count, core.liftStats);
       for (const rl of BRIDGES.rails) for (let a = 0; a < rl.h.length - 1; a += 6) { // each barrier, in pieces: a wall from the deck up, only for what's up on the deck (collideCircle)
