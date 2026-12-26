@@ -22,10 +22,11 @@ export function planYard(flat, roles, H, rnd) {
   const clear = p => !H.inside(p[0], p[1]) && !H.onRoad(p[0], p[1]);
   const Y = { fi, len: fl, f: { ax, az, tx, tz, ox, oz }, gar: null, fences: [], bins: [], shrubs: [], tree: null, beds: [], bed: Math.floor(rnd() * 3), mail: null };
   if (fl > 8.5 && rnd() < 0.93) { const gw = fl > 16 ? 4.9 : 2.75, side = rnd() < 0.5 ? 1 : 0; Y.gar = { gw, side, gx0: side ? 0.9 : fl - 0.9 - gw }; }
-  const G = Y.gar; Y.door = G ? (G.gx0 < 1 ? Math.min(G.gx0 + G.gw + 1.7, fl - 1.6) : Math.max(G.gx0 - 2.7, 0.6)) : fl * 0.5 - 0.48;
+  const G = Y.gar; Y.door = G ? (G.gx0 < 1 ? Math.min(G.gx0 + G.gw + (fl < 12.5 ? 0.5 : 1.7), fl - 1.6) : Math.max(G.gx0 - (fl < 12.5 ? 1.46 : 2.7), 0.6)) : fl < 9.5 ? 0.75 : fl * 0.5 - 0.48;
   // how far straight out from the wall at u the street is (0: none within reach, or something's in the way)
   const reach = (u, max = 30) => { for (let d = 0.5; d < max; d += 0.5) { const p = pt(u, d); if (H.onRoad(p[0], p[1])) return d; if (H.inside(p[0], p[1])) return 0; } return 0; };
-  if (G) { const d = reach(G.gx0 + G.gw / 2); if (d > 1.5) Y.drive = [pt(G.gx0 - 0.35, 0.02), pt(G.gx0 + G.gw + 0.35, 0.02), pt(G.gx0 + G.gw + 0.35, d), pt(G.gx0 - 0.35, d)]; }
+  if (G) { const d = reach(G.gx0 + G.gw / 2); if (d > 1.5) Y.drive = [pt(G.gx0 - 0.35, 0.02), pt(G.gx0 + G.gw + 0.35, 0.02), pt(G.gx0 + G.gw + 0.35, d), pt(G.gx0 - 0.35, d)];
+    else { let e = 0; for (let k = 1; k <= 20; k++) { if ([0, 0.5, 1].some(s => !clear(pt(G.gx0 + G.gw * s, k * 0.5)))) break; e = k * 0.5; } if (e >= 4.5) Y.drive = [pt(G.gx0 - 0.35, 0.02), pt(G.gx0 + G.gw + 0.35, 0.02), pt(G.gx0 + G.gw + 0.35, e), pt(G.gx0 - 0.35, e)]; } } // (far from any street: an apron to turn on in front of the garage)
   { const uc = Y.door + 0.48, d = reach(uc); // the walk: straight to the street, or across to the driveway if that's nearer
     const toDrive = Y.drive && Math.abs(uc - (G.gx0 + G.gw / 2)) < 7;
     if (toDrive) { const de = G.gx0 < 1 ? G.gx0 + G.gw + 0.35 : G.gx0 - 0.35, a = Math.min(uc, de), b = Math.max(uc, de); Y.walk = [pt(uc - 0.6, 0.02), pt(uc + 0.6, 0.02), pt(uc + 0.6, 2.2), pt(uc - 0.6, 2.2)]; Y.walk2 = [pt(a, 1.6), pt(b, 1.6), pt(b, 2.8), pt(a, 2.8)]; }

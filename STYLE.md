@@ -506,6 +506,14 @@ horizon line, not in leather, wood, badges or emoji.
   laurel sumac a fresh green dome to the ground, its leaves folded along a red midrib, bronze at the tips, dry
   rust-brown flower heads on top; lemonade berry lower, wider, darker; manzanita grey-green on red limbs. A plant looks
   the same near and far: same colour, same light, no black crowns and no lime ones.
+- **Yard shrubs** (`growShrubs`, species `shrub`): what people here plant. Indian hawthorn, boxwood, oleander, rosemary,
+  lantana, bougainvillea, variegated pittosporum, red-tip photinia; a house has two kinds along its front, not one of each.
+  Coyote brush, broom baccharis, goldenbush and last year's dry brush (`bush`) on roadsides and old cuts; ice plant is a mat.
+  Nothing is planted on a walk or indoors, and a crown keeps clear of both.
+- **Houses on slopes**: level with their street side. A lot is graded flat where it can be (`src/world/pads.js`); where it
+  can't, the house gains a storey against the hill and shows lower levels with windows where the ground falls away
+  (`hillside`), never a tall blank wall. Every house has one front door, on its main street wall, and windows beside it.
+- **Shade is never black**: contact shade stops at 42% of the sky's light.
 - **Granite:** boulders are weathered grey-tan granite, never orange; on rocky hillsides they lie in piles and
   clusters round the big ones the photo shows, with decomposed granite and stones round their feet. Bare dirt shows in
   footpaths, firebreaks and the clearings in the scrub.

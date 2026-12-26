@@ -1,18 +1,15 @@
-// Scanned plants and stones from Poly Haven (assets/nature/polyhaven, CC0): garden shrubs for the house fronts, a
-// fine-leaved wild bush that reads as California buckwheat and sage among the chaparral, ice plant for the banks along
-// the freeways, stones and pebble scatters for the bare dirt, and dead branches under the oaks. Each model is merged
+// Scanned plants and stones from Poly Haven (assets/nature/polyhaven, CC0): gazania, stones and pebble scatters for the
+// bare dirt, and dead branches under the oaks. (The garden shrubs, the wild bush and the ice plant were scans too: a few
+// loose sprigs each once cut out, so they're grown now, src/nature/proctrees.js growShrubs.) Each model is merged
 // into one geometry (a material group per part, standing on y = 0, centred) and baked into impostors with the grown
 // trees' baker (src/nature/proctrees.js speciesFrom), so thousands of them cost a handful of instanced draws. Gazania,
 // the yellow and orange daisy every SoCal bank and front bed is planted with, comes as one model of eight plants: each
 // is a variant of its own (split).
-//   const lib3 = await loadPHPlants(THREE, gltfLoader, renderer)   -> Map(name -> species): shrub, bush, iceplant,
-//                                                                    gazania, pebbles, stone, branches
+//   const lib3 = await loadPHPlants(THREE, gltfLoader, renderer)   -> Map(name -> species): gazania, pebbles, stone,
+//                                                                    branches
 import { speciesFrom } from './proctrees.js';
 
 const SETS = {
-  shrub: { ids: ['shrub_02', 'shrub_03', 'shrub_04'], trans: 0.2, sway: 0.01 },
-  bush: { ids: ['wild_rooibos_bush'], trans: 0.25, sway: 0.014 },
-  iceplant: { ids: ['crystalline_iceplant'], trans: 0.1, sway: 0 },
   gazania: { ids: ['flower_gazania'], trans: 0.15, sway: 0.006, split: 8 },
   pebbles: { ids: ['namaqualand_stones_01'], trans: 0, sway: 0 },
   stone: { ids: ['stone_01', 'rock_07'], trans: 0, sway: 0 },

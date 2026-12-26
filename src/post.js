@@ -364,6 +364,7 @@ function realistic(THREE, renderer, U, O, VS) {
       if (uAO > 0.) { // contact shade: it takes the sky's light, not the sun's, so a sunlit face keeps half of it; and what's lost comes
         // back in part off the coloured surfaces round it (Jimenez et al. 2016, "Practical Realtime Strategies for Accurate Indirect Occlusion")
         float ao = mix(1., texture2D(tAO, vUv).r, uAO); ao = mix(ao, 1., .5 * smoothstep(.3, 1.1, dot(col, vec3(.2126, .7152, .0722)) * ex));
+        ao = ao > .6 ? ao : .42 + .3 * ao; // never blacker than that: between blades of grass and leaves every lookup hits something, and a lawn in the shade of a house went black
         vec3 al = clamp(col / max(max(col.r, max(col.g, col.b)), 1e-4), 0., 1.) * .55, a = 2.0404 * al - .3324, b = -4.7951 * al + .6417, k = 2.7552 * al + .6903;
         col *= max(vec3(ao), ((ao * a + b) * ao + k) * ao); }
       if (uVol.x > 0.) { vec4 v = volAt(vUv); col = col * v.a + v.rgb; }                 // light in the air, and what it hides

@@ -564,20 +564,20 @@ export const ownOf = seed => { const s = half(seed) * 16; return s - Math.floor(
 const pickN = (w, k, b, n) => { const x = w * k + b; return Math.floor((x - Math.floor(x)) * n); };
 const sH11 = n => { const x = Math.sin(n * 91.3458) * 47453.5453; return x - Math.floor(x); };
 export function openings(o) {
-  const { style, role, fH } = o, own = ownOf(o.seed), floors = Math.max(1, Math.min(7, o.floors)), front = role === 1, back = role === 2, out = [];
+  const { style, role, fH } = o, own = ownOf(o.seed), floors = Math.max(1, Math.min(7, o.floors)), main = role === 1, front = main || role === 3, back = role === 2, out = []; // (3: a street wall beside the main one, windows but no door)
   if (style === 0 || style === 5 || style === 7) { // a house, apartments, a hall, townhouses (a unit at a time on the street and back walls)
     const unit = style === 7 && (front || back) ? Math.max(1, Math.floor(o.len / 6.5 + 0.5)) : 1, uw = o.len / unit;
     for (let ui = 0; ui < unit; ui++) {
       const off = ui * uw, len = uw, gBit = style === 7 && (front || back) ? (back ? 1 : 0) : o.gBit, gSide = style === 7 && (front || back) ? ui % 2 : o.gSide;
       const st = Math.max(2.6, fH / floors), gw = len > 16 ? 4.9 : 2.75, gx0 = gSide ? 0.9 : len - 0.9 - gw;
-      const hasG = gBit && ((front && style === 0) || (back && style === 7)), door = front && len > 3;
-      const dx0 = hasG ? (gx0 < 1 ? Math.min(gx0 + gw + 1.7, len - 1.6) : Math.max(gx0 - 2.7, 0.6)) : len * 0.5 - 0.48;
+      const hasG = gBit && ((front && style === 0) || (back && style === 7)), door = main && len > 3;
+      const dx0 = hasG ? (gx0 < 1 ? Math.min(gx0 + gw + (len < 12.5 ? 0.5 : 1.7), len - 1.6) : Math.max(gx0 - (len < 12.5 ? 1.46 : 2.7), 0.6)) : len < 9.5 ? 0.75 : len * 0.5 - 0.48;
       if (hasG) out.push({ k: 'garage', u0: off + gx0, u1: off + gx0 + gw, v0: 0, v1: 2.15, fl: 0 });
       if (door) out.push({ k: 'door', u0: off + dx0, u1: off + dx0 + 0.96, v0: 0, v1: 2.1, fl: 0 });
       const n = Math.floor((len - 0.6) / (front ? 3.3 : 3.9)); if (n < 1) continue;
       const sp = len / n, sk = Math.floor(own * 13);
       for (let fl = 0; fl < floors; fl++) for (let k = 0; k < n; k++) {
-        const pic = front && fl === 0 && sp >= 3.2 && (k + sk) % 3 === 0, bath = !front && !back && n > 1 && (k * 2 + sk + fl) % 5 === 0;
+        const hp = Math.min(2.6, sp - 0.7) * 0.5, pic = front && fl === 0 && sp >= 3.2 && (k + sk) % 3 === 0 && !(door && (k + 0.5) * sp + hp > dx0 - 0.35 && (k + 0.5) * sp - hp < dx0 + 1.3), bath = !front && !back && n > 1 && (k * 2 + sk + fl) % 5 === 0;
         const slide = back && fl === 0 && style === 0 && sp >= 2.9 && k === sk % n, wide = back && fl === 0 && !slide && sp >= 3.4 && (k + sk) % 2 === 0, blank = !front && !back && n > 2 && (k + sk) % 4 === 3;
         const cx = (k + 0.5) * sp, ww = slide ? Math.min(2.4, sp - 0.5) : pic ? Math.min(2.6, sp - 0.7) : wide ? Math.min(2.2, sp - 0.8) : bath ? 0.75 : front && fl === 0 ? 1.8 : 1.5;
         const wh = slide ? 2.05 : pic ? 1.55 : wide ? 1.4 : bath ? 0.7 : fl > 0 ? 1.2 : 1.32, sill = (slide ? 0.04 : pic ? 0.62 : wide ? 0.85 : bath ? 1.5 : 0.92) + fl * st, a = cx - ww / 2, b = cx + ww / 2;
@@ -654,7 +654,7 @@ export function facadeKit(frames, roles, P, o) {
         for (const u of [p.u0 - 0.06 - tw / 2, p.u1 + 0.06 + tw / 2]) box(items, k, f, u, g + p.v0 - 0.02, td / 2, tw, h + 0.1 + tw, td, c);
         box(items, k, f, uc, g + p.v1 + 0.08, td / 2 + (T.win === 'foam' ? 0.01 : 0), w + 0.12 + tw * 2 + (T.win === 'foam' ? 0.08 : 0), T.win === 'foam' ? tw * 1.3 : tw, td + (T.win === 'foam' ? 0.02 : 0), c);
         if (T.shutters && !p.shop && w < 2) for (const [u, s] of [[p.u0 - 0.06 - tw - w * 0.21 - 0.02, -1], [p.u1 + 0.06 + tw + w * 0.21 + 0.02, 1]]) box(items, 'shutter', f, u, g + p.v0 - 0.02, 0.025, w * 0.42, h + 0.08, 1, T.shutters);
-        if (T.rejas && p.fl === 0 && role === 1) box(items, 'reja', f, uc, g + p.v0 - 0.05, 0.09, w + 0.1, h + 0.12, 1, 0x232120);
+        if (T.rejas && p.fl === 0 && role & 1) box(items, 'reja', f, uc, g + p.v0 - 0.05, 0.09, w + 0.1, h + 0.12, 1, 0x232120);
       } else if (p.k === 'door' && T.win) { // a casing round the front door, or round its covered niche
         const tw = 0.11, ex = T.alcove && role === 1 ? 0.3 : 0.1, top = T.alcove && role === 1 ? 2.57 : 2.2;
         for (const u of [p.u0 - ex - tw / 2, p.u1 + ex + tw / 2]) box(items, 'box', f, u, g - 0.02, 0.03, tw, top + 0.12, 0.06, T.winC);

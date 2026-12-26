@@ -2267,8 +2267,9 @@ function walls(ch, flat, base, top, wallC, matIdx, F) {
     const dx = bx - ax, dz = bz - az, len = Math.hypot(dx, dz); if (len < 0.05) continue;
     const ox = S > 0 ? dz : -dz, oz = S > 0 ? -dx : dx;
     FAC = F ? [len, vt, F.style + 8 * (F.roles[i] || 0) + 32 * (S > 0 ? 1 : 0) + 64 * Math.min(7, F.floors) + (i === F.fi && F.gar ? 512 + 1024 * F.gar.side : 0) + (F.ent2 && F.roles[i] === 1 ? 512 : 0), wallSeed(F.look || 0, F.seed + i * 0.1371)] : null; // (a big box's garage bit: two entrances)
-    const W = F && F.wains, role = F ? F.roles[i] || 0 : 0, ys = W && role === 1 && gb.m ? g + W.h : -1e9, wseed = F ? wallSeed(F.look || 0, F.seed + i * 0.1371) : 0;
-    const ops = F && (F.recess || ys > -1e8) ? openings({ style: F.style, role, len, fH: vt, floors: F.floors, seed: wseed, gBit: i === F.fi && F.gar ? 1 : 0, gSide: F.gar ? F.gar.side : 0 }) : null;
+    const bare = !!(F && F.only && !F.only.has(i)); if (bare) FAC = [1000, 1000, STYLE.shed, 0.5]; // a level that's in the hill on this side: plain
+    const W = F && F.wains, role = F ? F.roles[i] || 0 : 0, ys = W && role & 1 && gb.m ? g + W.h : -1e9, wseed = F ? wallSeed(F.look || 0, F.seed + i * 0.1371) : 0;
+    const ops = F && !bare && (F.recess || ys > -1e8) ? openings({ style: F.style, role, len, fH: vt, floors: F.floors, seed: wseed, gBit: i === F.fi && F.gar ? 1 : 0, gSide: F.gar ? F.gar.side : 0 }) : null;
     // the openings cut into the wall (street front and sides of homes): each a hole with reveals, the window, door or
     // garage door the shader paints set back in it; some front doors in a covered niche
     const holes = F && F.recess && role !== 2 && ops ? ops.filter(q => q.k === 'win' || q.k === 'door' || q.k === 'garage').map(q => q.k === 'door' && F.recess.alcove && role === 1
@@ -2281,7 +2282,7 @@ function walls(ch, flat, base, top, wallC, matIdx, F) {
       let u = -0.03; for (const [c0, c1] of [...cut, [len + 0.03, len + 1]]) { if (c0 - u > 0.2) obox(gb, ax + tx * (u + c0) / 2 + nx * 0.035, az + tz * (u + c0) / 2 + nz * 0.035, tx, tz, (c0 - u) / 2, 0.05, ys - 0.02, ys + 0.05, W.c); u = Math.max(u, c1); }
       gb.L = L0;
     }
-    if (F && (F.style === STYLE.house || F.style === STYLE.apartment || F.style === STYLE.row) && SILLS) sills(gb, F, i, ax, az, dx / len, dz / len, len, g, vt, wallC);
+    if (F && (F.style === STYLE.house || F.style === STYLE.apartment || F.style === STYLE.row) && SILLS && !bare) sills(gb, F, i, ax, az, dx / len, dz / len, len, g, vt, wallC);
   }
   FAC = null;
   return S;
@@ -2341,6 +2342,18 @@ function lotWall(flat, CX) {
   for (const w of pool) { const sc = w.hit ? 1e6 + w.hit * Math.sqrt(w.len) : w.open * w.len; if (!best || sc > best.sc) best = { i: w.i, sc }; }
   return best ? best.i : -1;
 }
+// a building set back from every street still has a front: the wall that looks toward the nearest street (as far as 160 m),
+// or with none, its long open wall, the one with the view (the ground falling away before it) first
+function farFront(flat, E) {
+  const n = flat.length / 2; let best = -1, bs = 1e9;
+  for (const pass of [0, 1]) { for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n, [ox, oz, len] = E[i], mx = (flat[i * 2] + flat[j * 2]) / 2, mz = (flat[i * 2 + 1] + flat[j * 2 + 1]) / 2; if (len < 4) continue;
+    let sc = 0; for (const d of [2, 5, 9]) { const x = mx + ox * d, z = mz + oz * d; if (ROAD_FIT.inside(x, z)) sc += 40; } // something stands in front of it
+    if (!pass) { const ne = nearestEdge(mx + ox * 2, mz + oz * 2, 160, STREET); if (!ne) continue; const vx = ne.x - mx, vz = ne.z - mz, vd = Math.hypot(vx, vz) || 1, facing = (vx * ox + vz * oz) / vd; if (facing < 0.35) continue; sc += vd / facing - Math.min(len, 20) * 2; }
+    else sc -= Math.min(len, 24) + clamp(heightAt(mx, mz) - heightAt(mx + ox * 12, mz + oz * 12), -2, 3) * 2;
+    if (sc < bs) { bs = sc; best = i; } } if (best >= 0) break; }
+  return best;
+}
 function wallRoles(flat, front = -1) { // front: a wall already known to be the front (a big box's, facing its lot)
   const n = flat.length / 2, roles = new Uint8Array(n), E = [];
   let S = 0; for (let i = 0; i < n; i++) { const j = (i + 1) % n; S += flat[i * 2] * flat[j * 2 + 1] - flat[j * 2] * flat[i * 2 + 1]; }
@@ -2355,6 +2368,7 @@ function wallRoles(flat, front = -1) { // front: a wall already known to be the 
     if (sc < bs) { bs = sc; best = i; }
   }
   if (front >= 0) { best = front; E[front][3] = 0; }
+  if (best < 0) best = farFront(flat, E);
   if (best < 0) return roles;
   const [fx, fz] = E[best];
   for (let i = 0; i < n; i++) { const [ox, oz, len, d] = E[i], c = ox * fx + oz * fz; if (i === best || (c > 0.96 && len > 3 && d < E[best][3] + 5)) roles[i] = ROLE.front; else if (c < -0.85) roles[i] = ROLE.back; }
@@ -2397,7 +2411,6 @@ function addBuilding(b, lazy, CX, bi) { // CX: what's round it (contextIndex ove
   }
   if (P && P.sign) (BIZ || (BIZ = createBizSigns(THREE, scene, { spotOf: signSpot }))).add(B); // its name over its door (src/world/bizsigns.js), drawn near
   B.hp0 = B.hp; B.i = BLD.length; BLD.push(B); bldOfPoly.set(poly, B);
-  if (!B.canopy) farProxy(chunkAt(cx, cz).far, flat, mn - 0.3, top, wallC, photo ? pickAt(ROOF_SHINGLE, B.seed) : roofC);
   if (SURF && style === STYLE.house && ROADS) { // the yard: driveway, walk, side walls, AC, bins, shrubs, a tree (src/world/yards.js)
     B.roles = wallRoles(flat);
     const Y = planYard(flat, B.roles, { onRoad: (x, z) => ROADS.onRoad(x, z, 0), inside: ROAD_FIT.inside }, mulberry(Math.floor(B.seed * 1e6) + 11));
@@ -2421,13 +2434,33 @@ function addBuilding(b, lazy, CX, bi) { // CX: what's round it (contextIndex ove
         Y.bins = Y.bins.filter(([x, z]) => !lot.flights.some(f => Math.hypot(x - f.x, z - f.z) < 1.6 + f.n * f.tread)); // the bins out of the side gate's steps
       }
       for (const [x0, z0, x1, z1] of Y.fences) { const L = Math.hypot(x1 - x0, z1 - z0) || 1, nx = -(z1 - z0) / L * 0.12, nz = (x1 - x0) / L * 0.12; addPoly([x0 + nx, z0 + nz, x1 + nx, z1 + nz, x1 - nx, z1 - nz, x0 - nx, z0 - nz], mn - 0.3, mn + 1.8); polys[polys.length - 1].brk = { kind: 'block', str: 12, key: fenceKey(x0, z0) }; }
-      if (Y.ac) addPoly([Y.ac[0] - 0.45, Y.ac[1] - 0.45, Y.ac[0] + 0.45, Y.ac[1] - 0.45, Y.ac[0] + 0.45, Y.ac[1] + 0.45, Y.ac[0] - 0.45, Y.ac[1] + 0.45], B.ground - 0.3, B.ground + 0.9);
-      for (const [x, z] of Y.bins) addPoly([x - 0.3, z - 0.35, x + 0.3, z - 0.35, x + 0.3, z + 0.35, x - 0.3, z + 0.35], B.ground - 0.3, B.ground + 1.05); // the bins out by the curb
-      for (const sh of Y.shrubs) GARDEN.push(['scruboak', sh[0], sh[1], sh[2]]);
+      const yAt = (x, z) => B.pad ? B.ground : natAt(x, z);
+      if (Y.ac) addPoly([Y.ac[0] - 0.45, Y.ac[1] - 0.45, Y.ac[0] + 0.45, Y.ac[1] - 0.45, Y.ac[0] + 0.45, Y.ac[1] + 0.45, Y.ac[0] - 0.45, Y.ac[1] + 0.45], yAt(Y.ac[0], Y.ac[1]) - 0.3, yAt(Y.ac[0], Y.ac[1]) + 0.9);
+      for (const [x, z] of Y.bins) addPoly([x - 0.3, z - 0.35, x + 0.3, z - 0.35, x + 0.3, z + 0.35, x - 0.3, z + 0.35], yAt(x, z) - 0.3, yAt(x, z) + 1.05); // the bins out by the curb
+      for (const sh of Y.shrubs) GARDEN.push(['scruboak', sh[0], sh[1], sh[2], B.seed]);
       if (Y.tree) GARDEN.push([Y.tree[2], Y.tree[0], Y.tree[1], 0]);
     }
   }
+  if (SURF && style === STYLE.house) { // one front door: the main street wall has it, the others beside it are windows (role 3)
+    if (!B.roles) B.roles = wallRoles(flat); let m = B.yard ? B.yard.fi : -1; if (m < 0) { let L = 0; for (const f of wallFrames(flat)) if (B.roles[f.i] === 1 && f.len > L) { L = f.len; m = f.i; } }
+    for (let i = 0; i < n; i++) if (B.roles[i] === 1 && i !== m) B.roles[i] = 3; }
+  if (SURF && P && ROADS && !B.pad && kind === 0 && [TYPE.house, TYPE.garage, TYPE.row, TYPE.apartment].includes(P.type)) hillside(B, base, h, B.roles || wallRoles(flat));
+  if (!B.canopy) farProxy(chunkAt(cx, cz).far, flat, Math.min(mn, B.base + 0.6) - 0.3, B.top, wallC, photo ? pickAt(ROOF_SHINGLE, B.seed) : roofC); // (once its level is known: a graded lot moves it)
   if (lazy) { const L = lazyOf(chunkAt(cx, cz)); L.blds.push(B); B.lazy = L; } else buildingGeom(B, chunkAt(cx, cz));
+}
+// a home on a slope with no level lot of its own (src/world/pads.js couldn't grade one): it stands level with its front, where
+// the drive or the walk meets it; where the hill stands up behind, it has another storey, so its roof clears the hill; where the
+// ground falls away under it, the levels below show, with windows of their own (B.low: for each level down, the walls that
+// stand clear of the ground there)
+const STOREY = 2.85;
+function hillside(B, base, h, roles) {
+  const flat = B.flat, fr = wallFrames(flat), Y = B.yard; let f = null; for (const q of fr) if (roles[q.i] === 1 && (!f || q.len > f.len)) f = q; if (!f) return;
+  const F = Y ? Y.f : f, u = Y ? (Y.gar ? Y.gar.gx0 + Y.gar.gw / 2 : Y.door + 0.48) : f.len / 2, y = natAt(F.ax + F.tx * u + F.ox * 0.6, F.az + F.tz * u + F.oz * 0.6);
+  let mn = y, mx = y; const hi = fr.map(q => { let m = -1e9; for (let k = 0, n = Math.max(2, Math.ceil(q.len / 2.5)); k <= n; k++) { const s = q.len * k / n, v = natAt(q.ax + q.tx * s + q.ox * 0.3, q.az + q.tz * s + q.oz * 0.3); m = Math.max(m, v); mn = Math.min(mn, v); mx = Math.max(mx, v); } return m; });
+  const add = Math.min(3, Math.max(0, Math.ceil((mx - y - 1.1) / STOREY)));
+  B.ground = y; B.gmx = y + add * STOREY; B.floors += add; B.base = Math.min(base, mn - 0.6); B.top = B.gmx + h; B.slope = [y - mn, mx - y];
+  for (let l = 1; l < 4; l++) { const S = new Set(); for (const q of fr) if (q.len > 2.4 && hi[q.i] < y - l * STOREY + 0.75) S.add(q.i); if (!S.size) break; (B.low ||= []).push(S); }
+  const PP = polys[B.poly]; PP.base = B.base; PP.top = B.top + 2;
 }
 let PAD_MS = 0, POOL_GRID = null; // the time spent planning pads; the mapped pools by 64 m cell while the buildings register
 function poolsNear(x, z, r) {
@@ -2578,6 +2611,7 @@ function planFor(flat, h, kind, cx, cz, CX, rcol, core, bi) {
   return planBuilding(S, { h, kind: retail ? 1 : kind, retail, unsure: core && kind === 1, zone: zoneHere(cx, cz).kind, region: regionAt(cx, cz).id, x: cx, z: cz, ctx: CX ? CX.at(cx, cz, S, flat) : null, street: ne ? { t: edges[ne.e].t, d: ne.dist } : null, roofCol: rcol,
     cls: BC ? BC.cls[bi] : null, lev, roofTag: BC && BC.roof ? BC.roof[bi] : null });
 }
+const NOWALL = new Set(), LOW_SKIP = new Set(['meter', 'gas', 'vent', 'bib']); // (a house is served once, on its main floor)
 const ROOF_GB = { clay: 'roofC', tile: 'roofT', shingle: 'roofS', metal: 'roofB', gravel: 'roofF', membrane: 'roofB' };
 const AWN_C = ['#2f5a3c', '#7a2a24', '#23384f', '#b49a6c', '#8a4a2a', '#3d3d3a', '#5a2f4a', '#c2ae84'].map(c => hex(c)); // canvas: forest, oxblood, navy, sand, rust, charcoal, plum, khaki
 const CANOPY_C = ['#3b332b', '#2f3134', '#e6e3db', '#6b5a48'].map(c => hex(c)); // painted metal: bronze, charcoal, white, brown
@@ -2614,7 +2648,10 @@ function genBuilding(B, ch, F) {
   const homey = P.type === TYPE.house || P.type === TYPE.garage || P.type === TYPE.row || P.type === TYPE.apartment; // their openings are cut into the wall
   F.recess = homey ? { win: P.trim && P.trim.win === 'stucco' ? 0.24 : 0.13, alcove: !!(P.trim && P.trim.alcove) } : null; F.ent2 = !!(P.box && P.box.entries === 2);
   const roles0 = F.roles; if (B.shopWalls) { F.roles = Uint8Array.from(F.roles); for (const i of B.shopWalls) F.roles[i] = 0; } // a shopping centre's storefronts are real (src/world/shops.js): the shader, the kit and the awnings leave those walls plain
-  const S = walls(ch, flat, base, wallTop, wallCs, matIdx, F), fr = wallFrames(flat), roles = F.roles, vt = wallTop - g, kit = [];
+  const low = B.low ? B.low.map((only, k) => ({ ...F, ground: g - STOREY * (k + 1), floors: 1, roles: new Uint8Array(n), fi: -1, gar: null, ent2: false, wains: null, shopHoles: null, only })) : null; // a hillside home's lower levels (hillside)
+  const S = walls(ch, flat, low ? g : base, wallTop, wallCs, matIdx, F), fr = wallFrames(flat), roles = F.roles, vt = wallTop - g, kit = [];
+  if (low) { for (const q of low) walls(ch, flat, q.ground, q.ground + STOREY, wallCs, matIdx, q); const y0 = g - STOREY * low.length; if (y0 > base + 0.02) walls(ch, flat, base, y0, wallCs, matIdx, { ...low[0], ground: y0, only: NOWALL });
+    FAC = [1, 100, STYLE.shed, 0]; for (const f of fr) if (low[0].only.has(f.i)) obox(slot0, f.ax + f.tx * f.len / 2 + f.ox * 0.03, f.az + f.tz * f.len / 2 + f.oz * 0.03, f.tx, f.tz, f.len / 2 + 0.03, 0.05, g - 0.16, g + 0.05, wallCs.clone().multiplyScalar(1.08)); FAC = null; } // a belly band at the floor line
   const upper = split ? upperBands(slot, flat, F, S, split, wallTop, wallCs, g) : null; // the wing's upper storey
   const cutIn = F.recess; F.wains = null; F.recess = null;
   // the real pieces round the openings the facade shader paints (laid out by the same rules: bldgen.js openings)
@@ -2622,6 +2659,9 @@ function genBuilding(B, ch, F) {
     gBit: fr.map((f, i) => i === F.fi && F.gar ? 1 : 0), gSide: F.gar ? F.gar.side : 0, eaves: R && R.eaves, gables: R && R.gable, bands: upper, ent2: F.ent2, stucco: /^(stucco|plaster)/.test(P.skin || ''), wallTop, wallHex: wallCs.getHex() };
   const FK = KIT_REACH || P.trim && P.trim.porch || P.box ? facadeKit(fr, roles, P, FKO) : null;
   if (FK && KIT_REACH) kit.push(...FK.items);
+  const lowKit = near => { const out = []; if (low) for (const q of low) { const f2 = fr.filter(f => q.only.has(f.i)), z = f2.map(() => 0), K = facadeKit(f2, z, { ...P, split: null, trim: P.trim && { ...P.trim, porch: false, patio: false, balcony: false, alcove: false } }, { ...FKO, g: q.ground, fH: STOREY, floors: 1, wallTop: g, seeds: f2.map(f => FKO.seeds[f.i]), gBit: z, eaves: null, gables: null, bands: null, ent2: false, near });
+    out.push(...(near ? K.blocks.filter(b => !LOW_SKIP.has(b.hi)) : K.items)); } return out; };
+  if (low && KIT_REACH) kit.push(...lowKit(false));
   const TRIM = TRIM_C[Math.floor(P.r2 * TRIM_C.length)], plain = (gb, q, c) => obox(gb, q[0], q[1], q[2], q[3], q[4], q[5], q[6], q[7], c);
   if (R) {
     let gb = ch[ROOF_GB[mat]], rc = mat === 'clay' ? varyAt(ROOF_BLEND, B.cx, B.cz).clone().multiplyScalar(0.82 + rr() * 0.22) : mat === 'tile' ? varyAt(ROOF_TILE, B.cx, B.cz) : mat === 'metal' ? hex(0x9aa1a6).multiplyScalar(0.8 + rr() * 0.3) : varyAt(ROOF_SHING, B.cx, B.cz);
@@ -2699,7 +2739,7 @@ function genBuilding(B, ch, F) {
   }
   if (arr) { slot.L = keep[0]; slot0.L = keep[1]; } // the chunk's slots back on their own layers for whatever comes next
   if (B.yard) drawYard(ch, B);
-  if (!B.kit && KIT_REACH) { B.kit = true; (BKIT || (BKIT = createBldKit(scene, { reach: () => KIT_REACH, wear: { value: SURF && SURF.T.wear && SURF.T.wear.c }, night: SURF && SURF.U.uNight }))).add(B, kit, () => facadeKit(fr, roles, P, { ...FKO, near: true }).blocks); } // the small repeated things, instanced near the camera (src/world/bldkit.js)
+  if (!B.kit && KIT_REACH) { B.kit = true; (BKIT || (BKIT = createBldKit(scene, { reach: () => KIT_REACH, wear: { value: SURF && SURF.T.wear && SURF.T.wear.c }, night: SURF && SURF.U.uNight }))).add(B, kit, () => facadeKit(fr, roles, P, { ...FKO, near: true }).blocks.concat(lowKit(true))); } // the small repeated things, instanced near the camera (src/world/bldkit.js)
 }
 // a canopy's posts (P.type canopy): along each edge, in from it, every 9 m (a gas station's) or 6 m (a carport's)
 function canopyPosts(flat, gas) { const out = [], inset = gas ? 1.4 : 0.35, step = gas ? 9 : 6;
@@ -2866,7 +2906,7 @@ function porchGeom(ch, p, gb, rc, trimC, g, trimL) {
   tri(ch.wall[0], s0, s1, s2, trimC, trimC, trimC, [0, 50], [1, 50], [1, 51], 0, -1, 0); tri(ch.wall[0], s0, s2, s3, trimC, trimC, trimC, [0, 50], [1, 51], [0, 51], 0, -1, 0);
   const um = (p.u0 + p.u1) / 2, bm = at(um, p.depth, 0); obox(ch.wall[0], bm[0], bm[2], f.tx, f.tz, (u1 - u0) / 2, 0.09, p.yEave - 0.32, p.yEave - 0.1, trimC); // the beam
   const posts = p.u1 - p.u0 > 5 ? [p.u0 + 0.15, um, p.u1 - 0.15] : [p.u0 + 0.15, p.u1 - 0.15];
-  for (const u of posts) { const q = at(u, p.depth, 0); obox(ch.wall[0], q[0], q[2], f.tx, f.tz, 0.085, 0.085, g - 0.1, p.yEave - 0.3, trimC); }
+  for (const u of posts) { const q = at(u, p.depth, 0); obox(ch.wall[0], q[0], q[2], f.tx, f.tz, 0.085, 0.085, Math.min(g, heightAt(q[0], q[2])) - 0.1, p.yEave - 0.3, trimC); } // (down to the ground, wherever that is)
   FAC = null; ch.wall[0].L = sv;
 }
 // a flat roof's deep eaves: the deck carried out past the walls, a fascia at its edge, a painted soffit under it
@@ -3629,7 +3669,7 @@ const NATURE = { lib: null, veg: null, U: (u => (u.uFar.value = GFX.veg, u.uNear
 // grass and brush density: ?grass=0 turns them off, ?grass=0.5 halves them (src/nature/groundcover.js)
 // the scanned shrubs' real meshes are heavy (a scrub oak is 16,000 triangles, all alpha-tested leaves) and by 25 m one
 // is a few dozen pixels: they hand over to their impostors there, not at the trees' 50-85 m
-const SHRUB_SCANS = ['scruboak', 'chapbig', 'chap', 'bottlebrush', 'citrus', 'opuntia', 'yucca', 'sage', 'chamise']; /* sage, chamise: the wild shrubs grown in code */
+const SHRUB_SCANS = ['scruboak', 'chapbig', 'chap', 'bottlebrush', 'citrus', 'opuntia', 'yucca', 'sage', 'chamise', 'shrub', 'bush', 'iceplant']; /* sage, chamise, shrub, bush: grown in code */
 function nearShrubs(lib) { const r = GFX.id === 'potato' || GFX.id === 'low' ? 14 : GFX.id === 'ultra' ? 30 : 22; for (const k of SHRUB_SCANS) { const sp = lib.species.get(k); if (sp && (sp.near == null || sp.near > r)) sp.near = r; } }
 const GRASS_Q = (() => { const q = new URLSearchParams(location.search).get('grass'); return q === null ? GFX.grass : clamp(+q || 0, 0, 2); })();
 function mergeModel(root, scale, tint) { // flatten a GLB into one geometry with vertex colours
@@ -3785,7 +3825,7 @@ async function plantNature() {
     const grown = await growShrubs(THREE, renderer, { detail: { potato: 0.45, low: 0.6, medium: 0.8 }[GFX.id] || 1 }); for (const [k, sp] of grown) NATURE.lib.species.set(k, sp); nearShrubs(NATURE.lib);
   } catch (e) { console.warn('[nature] grown shrubs', e); }
   try { // scanned shrubs, wild bushes, ice plant, stones and pebbles, dead branches (src/nature/phplants.js, Poly Haven CC0)
-    const NEAR = { shrub: 24, bush: 24, iceplant: 40, gazania: 22, pebbles: 14, stone: 20, branches: 14 }; // ice plant out to 40 m: the banks round the lots read as planted from the street
+    const NEAR = { gazania: 22, pebbles: 14, stone: 20, branches: 14 };
     const ph = await loadPHPlants(THREE, gltfLoader, renderer); for (const [k, sp] of ph) { sp.near = NEAR[k] ?? 20; NATURE.lib.species.set(k, sp); }
   } catch (e) { console.warn('[nature] scanned plants', e); }
   let rockList = [];
@@ -3833,11 +3873,11 @@ async function plantNature() {
             if (V.add('boulder', px, groundAt(px, pz) - RJ.height * s2 * (0.2 + rp() * 0.2), pz, rp() * Math.PI * 2, s2, vj, [b2 * 0.9, b2 * 0.89, b2 * 0.86])) counts.boulder++; } }
       } }
     if (t.gardens.length) { const rr = mulberry(seedOf(t, 2)), rg = mulberry(seedOf(t, 9)); // foundation shrubs and a front-yard tree each (src/world/yards.js); gazania beds by some
-      for (const [want, x, z, s] of t.gardens) {
-        const want2 = want === 'scruboak' ? (NATURE.lib.species.has('bottlebrush') && rr() < 0.2 ? 'bottlebrush' : NATURE.lib.species.has('shrub') ? 'shrub' : want) : want; // foundation shrubs: the scanned garden ones, a bottlebrush among them
+      for (const [want, x, z, s, hs] of t.gardens) {
+        const want2 = want === 'scruboak' ? (NATURE.lib.species.has('bottlebrush') && rr() < 0.2 ? 'bottlebrush' : NATURE.lib.species.has('shrub') ? 'shrub' : want) : want; // foundation shrubs: the garden ones (growShrubs), a bottlebrush among them
         const sp = NATURE.lib.species.has(want2) ? want2 : 'olive', lib = NATURE.lib.species.get(sp); if (!lib) continue;
-        const vi = Math.floor(rr() * lib.variants.length), GV = lib.variants[vi], idx = V.n(sp);
-        const scale = s && sp === 'shrub' ? (0.7 + rr() * 0.75) / Math.max(0.2, GV.height) : s && sp === 'bottlebrush' ? (1 + rr() * 0.9) / Math.max(0.2, GV.height) : s || (sp.startsWith('palm') ? palmScale(sp, GV, rr) : sp === 'citrus' ? (3.5 + rr() * 2) / Math.max(0.5, GV.height) : sp === 'yucca' ? (2.5 + rr() * 2) / Math.max(0.5, GV.height) : (7 + rr() * 6) / Math.max(0.5, GV.height)); // a front-yard tree is a mature one: 7-13 m (a lemon or orange 3.5-5.5, a spineless yucca 2.5-4.5)
+        const v0 = rr(), nv = lib.variants.length, vi = s && sp === 'shrub' && hs != null ? Math.floor((v0 < 0.68 ? hs * 97.3 : hs * 431.7) % 1 * nv) : Math.floor(v0 * nv), GV = lib.variants[vi], idx = V.n(sp); // (a house plants two kinds along its front, not one of everything)
+        const scale = s && sp === 'shrub' ? 0.58 + rr() * 0.38 : s && sp === 'bottlebrush' ? (1 + rr() * 0.9) / Math.max(0.2, GV.height) : s || (sp.startsWith('palm') ? palmScale(sp, GV, rr) : sp === 'citrus' ? (3.5 + rr() * 2) / Math.max(0.5, GV.height) : sp === 'yucca' ? (2.5 + rr() * 2) / Math.max(0.5, GV.height) : (7 + rr() * 6) / Math.max(0.5, GV.height)); // a front-yard tree is a mature one: 7-13 m (a lemon or orange 3.5-5.5, a spineless yucca 2.5-4.5)
         const tint = sp === 'scruboak' ? [0.78 + rr() * 0.1, 0.86, 0.66] : sp === 'shrub' || sp === 'bottlebrush' ? [0.95 + rr() * 0.1, 1.0, 0.9] : [1, 1, 1];
         if (yardBlocked(x, z)) { rr(); continue; } // (its turn's draw, so the next plant comes out as before)
         if (!V.add(sp, x, (s ? groundAt(x, z) : rootY(groundAt, x, z, sp, scale, GV)) - 0.05, z, rr() * Math.PI * 2, scale, vi, tint)) continue; // a tree stands on the lowest ground under its trunk
@@ -3877,7 +3917,7 @@ async function plantNature() {
   { // Poway High's frontage (buildCampusFrontage): brush along the fence, bigger shrubs and the odd bottlebrush behind
     const rf = mulberry(5150), lib = NATURE.lib.species, P = PHS.excludePoly && PHS.excludePoly(), pr = { x: 0, z: 0 }; let nf = 0;
     const put = (sp, x, z, h, tint) => { const L = lib.get(sp); if (!L) return; pr.x = x; pr.z = z; if ((P && !pip(x, z, P)) || collideCircle(pr, 0.6, false) || offLimits(x, z, 0.3)) return;
-      const vi = Math.floor(rf() * L.variants.length), GV = L.variants[vi]; if (V.add(sp, x, groundAt(x, z) - 0.05, z, rf() * TAU, h / Math.max(0.2, GV.height), vi, tint)) nf++; };
+      const vi = Math.floor(rf() * L.variants.length), GV = L.variants[vi], s = h / Math.max(0.2, GV.height), R = Math.max(0.3, GV.width * s * 0.45), room = PHS.roomFor ? PHS.roomFor(x, z, R) : R; if (room && V.add(sp, x, groundAt(x, z) - 0.05, z, rf() * TAU, s * room / R, vi, tint)) nf++; }; // (never on the campus's walks or its floors)
     for (const run of FRONT.fences) for (let i = 0; i < run.length; i += 4) { const x = run[i], z = run[i + 1], nx = run[i + 2], nz = run[i + 3], tx = -nz, tz = nx;
       for (let k = 0; k < 2; k++) { const a = 0.7 + rf() * 1.2, b = (rf() - 0.5) * 2.2; put(rf() < 0.6 ? 'bush' : 'shrub', x + nx * a + tx * b, z + nz * a + tz * b, 0.6 + rf() * 0.7, [0.95, 1, 0.9]); } // brush against the fence
       if (rf() < 0.75) { const a = 2.4 + rf() * 1.8, b = (rf() - 0.5) * 2; put(rf() < 0.7 ? 'chapbig' : 'scruboak', x + nx * a + tx * b, z + nz * a + tz * b, 1.6 + rf() * 1.4, [0.85, 0.92, 0.75]); } // larger shrubs behind

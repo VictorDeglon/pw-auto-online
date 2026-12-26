@@ -139,7 +139,7 @@ const FACADE_FS = /* glsl */`
   float u = vFuv.x, v = vFuv.y; vec2 p = vec2(u, v);
   vec3 Nw = normalize(vWN), Tw = dirS * normalize(vec3(-Nw.z, 0.0, Nw.x) + vec3(1e-5)), Vd = normalize(vWPos - cameraPosition);
   vec3 rd = vec3(dot(Vd, Tw), Vd.y, -dot(Vd, Nw));
-  bool front = role > 0.5 && role < 1.5, back = role > 1.5;
+  bool main = role > 0.5 && role < 1.5, front = main || role > 2.5, back = role > 1.5 && role < 2.5; // (3: a street wall beside the main one, windows but no door)
   float wid = seed * 1000.0 + role * 101.0, look = floor(seed * 16.0), own = fract(seed * 16.0); int lk = int(look); // the building's look, the wall's own number
   if (style > 6.5 && (front || back)) { // a townhouse row: the street and back walls are a row of units, each laid out on its own
     float nu = max(1.0, floor(fLen / 6.5 + 0.5)), uw = fLen / nu, ui = clamp(floor(u / uw), 0.0, nu - 1.0);
@@ -150,8 +150,8 @@ const FACADE_FS = /* glsl */`
     vec3 fc = LK_FC[int(LK_F[lk])];
     float gw = fLen > 16.0 ? 4.9 : 2.75, gx0 = gSide > 0.5 ? 0.9 : fLen - 0.9 - gw;
     bool hasG = gBit > 0.5 && ((front && style < 0.5) || (back && style > 6.5));
-    float dx0 = hasG ? (gx0 < 1.0 ? min(gx0 + gw + 1.7, fLen - 1.6) : max(gx0 - 2.7, 0.6)) : fLen * 0.5 - 0.48;
-    bool door = front && fLen > 3.0;
+    float dx0 = hasG ? (gx0 < 1.0 ? min(gx0 + gw + (fLen < 12.5 ? 0.5 : 1.7), fLen - 1.6) : max(gx0 - (fLen < 12.5 ? 1.46 : 2.7), 0.6)) : fLen < 9.5 ? 0.75 : fLen * 0.5 - 0.48; // (a short front: the door to one side, a window beside it)
+    bool door = main && fLen > 3.0;
     if (hasG && v < 2.4) { // a sectional garage door
       float gd = sRect(p, vec2(gx0, 0.0), vec2(gx0 + gw, 2.15));
       if (gd > 0.0) { float r = fract(v / 0.5375), pc = gw > 3.0 ? 8.0 : 4.0, c = fract((u - gx0) / (gw / pc));
@@ -174,7 +174,7 @@ const FACADE_FS = /* glsl */`
       // which windows are which, in whole numbers only so bldgen.js openings() gets the same answer: a wide, tall picture
       // window every third bay of the street front's ground floor, a small high bathroom window now and then on the sides
       // and on the back, a sliding glass door to the yard and wide windows; on the sides, some bays left blank
-      float sk = floor(own * 13.0); bool pic = front && fl < 0.5 && sp >= 3.2 && mod(k + sk, 3.0) < 0.5, bath = !front && !back && n > 1.0 && mod(k * 2.0 + sk + fl, 5.0) < 0.5;
+      float sk = floor(own * 13.0), hp = min(2.6, sp - 0.7) * 0.5; bool pic = front && fl < 0.5 && sp >= 3.2 && mod(k + sk, 3.0) < 0.5 && !(door && cx + hp > dx0 - 0.35 && cx - hp < dx0 + 1.3), bath = !front && !back && n > 1.0 && mod(k * 2.0 + sk + fl, 5.0) < 0.5;
       bool slide = back && fl < 0.5 && style < 0.5 && sp >= 2.9 && abs(k - mod(sk, n)) < 0.5, wide = back && fl < 0.5 && !slide && sp >= 3.4 && mod(k + sk, 2.0) < 0.5, blank = !front && !back && n > 2.0 && mod(k + sk, 4.0) > 2.5;
       float ww = slide ? min(2.4, sp - 0.5) : pic ? min(2.6, sp - 0.7) : wide ? min(2.2, sp - 0.8) : bath ? 0.75 : (front && fl < 0.5) ? 1.8 : 1.5;
       float wh = slide ? 2.05 : pic ? 1.55 : wide ? 1.4 : bath ? 0.7 : fl > 0.5 ? 1.2 : 1.32, sill = (slide ? 0.04 : pic ? 0.62 : wide ? 0.85 : bath ? 1.5 : 0.92) + fl * st;
@@ -353,7 +353,7 @@ function facadeMaterial(THREE, set, U, o) {
           totalEmissiveRadiance += fRoom * fGlass * (1.0 - F) + diffuseColor.rgb * vec3(1.0, 0.68, 0.36) * min(fPorch, 1.6) * uNight * (1.0 - fGlass) * 0.6; }`);
   };
   if (arr && o.pom) m.defines = { WPOM: '' };
-  m.customProgramCacheKey = () => 'facade5' + (o.paint ? 'p' : '') + (arr ? 'A' : '') + (arr && o.pom ? 'P' : '');
+  m.customProgramCacheKey = () => 'facade6' + (o.paint ? 'p' : '') + (arr ? 'A' : '') + (arr && o.pom ? 'P' : '');
   return m;
 }
 

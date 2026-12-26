@@ -13,7 +13,7 @@
 import { THETA, BUILDINGS, layout, inside } from './plan.js';
 import { prepare, shell, extras, room, blocks, box, finish } from './shell.js';
 import { MODELS, furnish } from './rooms.js';
-import { GRID, MASK, surfaceAt, surfaces, groundMaterial, furnishGrounds, fieldCanvas, shrubs } from './grounds.js';
+import { GRID, MASK, surfaceAt, surfaces, groundMaterial, furnishGrounds, fieldCanvas, shrubs, plantRoom } from './grounds.js';
 import { boardSheet } from './boards.js';
 
 const FRAME = { lat: 32.99612, lon: -117.0280522, kx: 93457.30494178346, kz: 110904.38805247867 }; // the site's corner; metres a degree
@@ -68,6 +68,7 @@ function gy(u, v) { // on the mesh's own triangles
 export function groundAt(x, z) { if (!S.Y || x < S.bb[0] || x > S.bb[2] || z < S.bb[1] || z > S.bb[3]) return null; const [u, v] = toLocal(x, z); if (S.ready) for (const b of S.B) { const r = footprint(b, u, v); if (r) return b.y + (r.floor ? r.floor(u, v) : r.y); } return gy(u, v); } // (indoors, the ground floor)
 export const lawnAt = (x, z) => { if (!S.ready || x < S.bb[0] || x > S.bb[2] || z < S.bb[1] || z > S.bb[3]) return false; const [u, v] = toLocal(x, z); return inG(u, v) && [[0, 0], [2.4, 0], [-2.4, 0], [0, 2.4], [0, -2.4]].every(([a, b]) => surfaceAt(u + a, v + b) === 'turf' && !S.B.some(q => footprint(q, u + a, v + b))); }; // mown grass here and a couple of metres round?
 export const indoors = (x, z) => { if (!S.ready || x < S.bb[0] || x > S.bb[2] || z < S.bb[1] || z > S.bb[3]) return false; const [u, v] = toLocal(x, z); return S.B.some(b => footprint(b, u, v)); };
+export const roomFor = (x, z, r) => { if (!S.ready) return r; const [u, v] = toLocal(x, z); return inG(u, v) ? plantRoom(u, v, r, (a, b) => S.B.some(q => footprint(q, a, b)), true) : r; }; // the crown radius a plant can have here, up to r: 0 on a walk or indoors
 function groundMesh(THREE, mat) { // about a hundred metres a piece, a skirt round the outside
   const out = [], P = 48, nr = (i, j) => { const h = (a, b) => { const q = a < 0 || b < 0 || a >= NU || b >= NV ? NaN : S.Y[b * NU + a]; return q === q ? q : S.Y[j * NU + i]; }; const a = h(i - 1, j) - h(i + 1, j), b = h(i, j - 1) - h(i, j + 1), l = Math.hypot(a, 2 * ST, b); return [a / l, 2 * ST / l, b / l]; };
   for (let J = 0; J < NV - 1; J += P) for (let I = 0; I < NU - 1; I += P) { const pos = [], nor = [], idx = [], id = new Map(), at = (i, j, d = 0) => { const k = (j * NU + i) * 2 + (d ? 1 : 0); let q = id.get(k); if (q === undefined) { id.set(k, q = pos.length / 3); pos.push(G0[0] + i * ST, S.Y[j * NU + i] - d, G0[1] + j * ST); nor.push(...nr(i, j)); } return q; }, ok = (i, j) => i >= 0 && j >= 0 && i < NU - 1 && j < NV - 1 && [0, 1, NU, NU + 1].every(d => { const y = S.Y[j * NU + i + d]; return y === y; });
