@@ -160,6 +160,8 @@ function barkCanvas(kind, r) { // the palms', drawn (they stand in only when the
 }
 
 // ---------------------------------------------------------------- geometry
+// how far p is from the skin of a limb { pts, rads }, and which way out of it that is
+function skinOf(p, w) { let best = 1e9, out = [0, 1, 0]; for (let i = 0; i < w.pts.length - 1; i++) { const a = w.pts[i], b = w.pts[i + 1], e = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l2 = e[0] * e[0] + e[1] * e[1] + e[2] * e[2] || 1e-9, t = Math.max(0, Math.min(1, ((p[0] - a[0]) * e[0] + (p[1] - a[1]) * e[1] + (p[2] - a[2]) * e[2]) / l2)), o = [p[0] - a[0] - e[0] * t, p[1] - a[1] - e[1] * t, p[2] - a[2] - e[2] * t], l = Math.hypot(...o), d = l - (w.rads[i] + (w.rads[i + 1] - w.rads[i]) * t); if (d < best) { best = d; out = l > 1e-6 ? o.map(v => v / l) : out; } } return [best, out]; }
 class Builder {
   // wnd: how what's being built moves in the wind (aWnd, src/nature/vegetation.js): { ph: its limb's phase (0..1), at: where it starts,
   // f0: how far it swings there (m, in a strong wind), k: how much more a metre on, tip: a leaf card's flutter a metre from its foot, lp: its phase }
@@ -180,8 +182,9 @@ class Builder {
     return v0 + L;
   }
   // a limb through points pts (radii rads, shade aos per point), n sides, as one tube: each ring turned on from the last,
-  // so there are no seams where it bends
-  tube(pts, rads, n, aos, v0 = 0) {
+  // so there are no seams where it bends. weld { pts, rads }: the limb it comes out of. Near that one's skin it swells toward it, most in the
+  // crotch where the two are closest, and its shading turns into the parent's, so the joint is grown wood and not a pipe pushed into another
+  tube(pts, rads, n, aos, v0 = 0, weld = null) {
     const m = pts.length, rings = [], turns = Math.max(1, Math.round(rads[0] * Math.PI * 2 / 0.6)); let s = null, v = v0;
     for (let i = 0; i < m; i++) {
       const a = pts[Math.max(0, i - 1)], c = pts[Math.min(m - 1, i + 1)], t = norm([c[0] - a[0], c[1] - a[1], c[2] - a[2]]);
@@ -191,12 +194,13 @@ class Builder {
       if (i > 0) v += Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1], p[2] - pts[i - 1][2]);
       for (let k = 0; k <= n; k++) { const ang = k / n * Math.PI * 2, cs = Math.cos(ang), sn = Math.sin(ang), nn = [s[0] * cs + b[0] * sn, s[1] * cs + b[1] * sn, s[2] * cs + b[2] * sn];
         ring.push([[p[0] + nn[0] * r, p[1] + nn[1] * r, p[2] + nn[2] * r], nn, k / n * turns]); }
-      rings.push({ ring, v: v / 1.2, c: [aos[i], aos[i], aos[i]] });
+      if (weld) { const K = Math.max(rads[0] * 1.25, 0.012); let any = false; for (const q of ring) { const [d, o] = skinOf(q[0], weld); if (d >= K) { q[3] = 1; continue; } any = true; const f = sstep(0, 1, 1 - Math.max(0, d) / K), up = d > 0 ? f * f : Math.max(0, 1 + d / (K * 0.35)); q[0] = add(q[0], q[1], rads[0] * 0.3 * up); q[1] = norm(mix3(q[1], o, f * 0.85)); q[3] = 1 - 0.16 * f; } if (!any && i > 1) weld = null; }
+      const C = q => { const k = aos[i] * (q[3] ?? 1); return [k, k, k]; }; rings.push({ ring, v: v / 1.2, c: ring.map(C) });
     }
     for (let i = 0; i < m - 1; i++) { const A = rings[i], B = rings[i + 1];
       for (let k = 0; k < n; k++) {
-        this.tri(0, A.ring[k][0], A.ring[k + 1][0], B.ring[k + 1][0], A.ring[k][1], A.ring[k + 1][1], B.ring[k + 1][1], [A.ring[k][2], A.v], [A.ring[k + 1][2], A.v], [B.ring[k + 1][2], B.v], A.c, A.c, B.c);
-        this.tri(0, A.ring[k][0], B.ring[k + 1][0], B.ring[k][0], A.ring[k][1], B.ring[k + 1][1], B.ring[k][1], [A.ring[k][2], A.v], [B.ring[k + 1][2], B.v], [B.ring[k][2], B.v], A.c, B.c, B.c);
+        this.tri(0, A.ring[k][0], A.ring[k + 1][0], B.ring[k + 1][0], A.ring[k][1], A.ring[k + 1][1], B.ring[k + 1][1], [A.ring[k][2], A.v], [A.ring[k + 1][2], A.v], [B.ring[k + 1][2], B.v], A.c[k], A.c[k + 1], B.c[k + 1]);
+        this.tri(0, A.ring[k][0], B.ring[k + 1][0], B.ring[k][0], A.ring[k][1], B.ring[k + 1][1], B.ring[k][1], [A.ring[k][2], A.v], [B.ring[k + 1][2], B.v], [B.ring[k][2], B.v], A.c[k], B.c[k + 1], B.c[k]);
       } }
   }
   // a trunk isn't a pipe: its section is ridged (the ridges run down into the roots, deepest at the ground), a little lumpy and flat, with
@@ -399,7 +403,7 @@ function crown(B, r, P, detail = 1) {
   const E = envelope(r, P.env), LV = P.lv, last = LV.length - 1, limbs = [], carriers = [];
   const outward = q => { const h = Math.hypot(q[0], q[2]); return h < 1e-3 ? [0, 0, 0] : [q[0] / h, 0, q[2] / h]; };
   const STIFF = [0, 0.016, 0.04, 0.085, 0.13].map(k => k * (P.limber ?? 1)); // m a limb of each order gives a metre of its length, in a strong wind
-  const grow = (lv, p, d, len, rad, ph = 0, f0 = 0, pr = 0) => { // pr: how thick its parent is there (0: it carries its parent on)
+  const grow = (lv, p, d, len, rad, ph = 0, f0 = 0, pr = 0, weld = null) => { // pr: how thick its parent is there (0: it carries its parent on)
     const L = LV[lv], pts = [p], clip = lv >= 1 && L.clip !== false; let q = p, dir = d, wasIn = E.inside(p);
     for (let s = 1; s <= L.segs; s++) {
       const f = s / L.segs, o = outward(q);
@@ -418,8 +422,8 @@ function crown(B, r, P, detail = 1) {
     const rTip = Math.max(0.005, rad * L.taper), radAt = t => rad + (rTip - rad) * t;
     const st = STIFF[Math.min(4, lv)], rs = pts.map((_, s) => radAt(s / segs)); let ps = pts;
     if (lv && pr && rad > 0.02) { // the collar: thickest where it comes out of its parent's side
-      const l1 = Math.hypot(...sub(pts[1], pts[0])), k = Math.min(1, l1 * 0.92 / (pr * 2.1)), at = [0.75, 1.3, 2.1].map(x => mix3(pts[0], pts[1], x * pr * k / l1)), k2 = rad / Math.max(rad, pr * 0.5); ps = [pts[0], ...at, ...pts.slice(1)]; rs.splice(0, 1, rad * 0.9, rad * (1.16 + 0.26 * k2), rad * 1.12, rad * 1.01); }
-    limbs.push([ps, rs, L.sides, lv, ph, f0, st]);
+      const l1 = Math.hypot(...sub(pts[1], pts[0])), k = Math.min(1, l1 * 0.92 / (pr * 2.1)), at = (rad > 0.045 ? [0.6, 0.9, 1.15, 1.45, 1.85, 2.4] : [0.75, 1.3, 2.1]).map(x => mix3(pts[0], pts[1], x * pr * k / l1)), k2 = rad / Math.max(rad, pr * 0.5); ps = [pts[0], ...at, ...pts.slice(1)]; rs.splice(0, 1, rad * 0.9, ...(rad > 0.045 ? [1.0, 1.04, 1.06 + 0.04 * k2, 1.05, 1.02, 1.0] : [1.06 + 0.1 * k2, 1.06, 1.0]).map(x => rad * x)); }
+    const self = { pts: ps.slice(), rads: rs.slice() }; limbs.push([ps, rs, L.sides, lv, ph, f0, st, rad > 0.018 ? weld : null]);
     if (L.spray) carriers.push({ pts, len, from: L.spray0 ?? 0.2, tip: lv === last, ph, f0, st });
     if (lv === last) return;
     const K = LV[lv + 1], n = L.kids + (r() < (L.kj ?? 0.5) ? 1 : 0); let az = r() * TAU;
@@ -433,7 +437,7 @@ function crown(B, r, P, detail = 1) {
       let cl = (K.len ?? len * L.ratio) * (0.7 + r() * 0.6) * (1 - (L.short || 0) * t);
       if (K.clip !== false) { const ed = E.dist(pos, cd, cl * 1.6); cl = ed != null ? Math.min(cl * 1.3, ed * (0.82 + r() * 0.22)) : cl * 0.4; }
       if (cl < (K.minLen ?? 0.15)) continue;
-      grow(lv + 1, pos, cd, cl, Math.max(0.006, radAt(t) * (lead ? Math.max(L.rr, lv ? 0.8 : 0.94) : L.rr) * (0.85 + r() * (lead ? 0.15 : 0.3))), lv ? ph : (limbs.length * 0.618034) % 0.98, f0 + st * len * t, lead ? 0 : radAt(t)); // (all that grows on a main limb swings with it)
+      grow(lv + 1, pos, cd, cl, Math.max(0.006, radAt(t) * (lead ? Math.max(L.rr, lv ? 0.8 : 0.94) : L.rr) * (0.85 + r() * (lead ? 0.15 : 0.3))), lv ? ph : (limbs.length * 0.618034) % 0.98, f0 + st * len * t, lead ? 0 : radAt(t), lead ? null : self); // (all that grows on a main limb swings with it)
     }
   };
   const st = P.stems || { n: 1, lean: 0 }; let az0 = r() * TAU;
@@ -470,8 +474,8 @@ function crown(B, r, P, detail = 1) {
   const aoLeaf = q => { const d = depth(q), top = clamp01((q[1] - cy) / my * 0.5 + 0.5); return (0.27 + 0.73 * sstep(0.25, 1.0, d)) * (0.72 + 0.34 * top); }; // (leaves pass light on to the ones behind: the heart of a crown is dim, never black)
   const aoBark = q => { const d = depth(q); return d > 1.05 ? 1.0 : 0.36 + 0.64 * sstep(0.1, 1.05, d); };
   B.feet = B.feet || [];
-  for (const [pts, rads, sides, lv, ph, f0, k] of limbs) if (sides >= 3 && (detail >= 0.7 || rads[rads.length - 1] > 0.012)) { B.wnd = { ph, f0, k, at: pts[0], tip: 0, lp: 0 };
-    if (lv === 0) B.bole(pts, rads, Math.max(sides, detail >= 1 ? 14 : 9), pts.map(aoBark), r, { flare: LV[0].flare || 1.2, flute: P.flute ?? 0.12, scars: P.scars ?? 2 }); else { const m = pts.length - 1, w = rads[m]; if (w > 0.014) { const d = norm(sub(pts[m], pts[m - 1])); pts.push(add(pts[m], d, w * 0.6), add(pts[m], d, w * 0.75)); rads.push(w * 0.7, 0.001); } B.tube(pts, rads, sides, pts.map(aoBark)); } } // (a limb that ends thick, healed over: no open pipe)
+  for (const [pts, rads, sides, lv, ph, f0, k, weld] of limbs) if (sides >= 3 && (detail >= 0.7 || rads[rads.length - 1] > 0.012)) { B.wnd = { ph, f0, k, at: pts[0], tip: 0, lp: 0 };
+    if (lv === 0) B.bole(pts, rads, Math.max(sides, detail >= 1 ? (rads[0] > 0.22 ? 22 : 14) : 9), pts.map(aoBark), r, { flare: 1 + ((LV[0].flare || 1.2) - 1) * 1.7, flute: P.flute ?? 0.12, scars: P.scars ?? 2 }); else { const m = pts.length - 1, w = rads[m]; if (w > 0.014) { const d = norm(sub(pts[m], pts[m - 1])); pts.push(add(pts[m], d, w * 0.6), add(pts[m], d, w * 0.75)); rads.push(w * 0.7, 0.001); } B.tube(pts, rads, detail >= 1 && rads[0] > 0.09 ? Math.max(sides, 10) : sides, pts.map(aoBark), 0, weld); } } // (a limb that ends thick, healed over: no open pipe)
   // dead limbs the tree has shaded out: bare, grey, forking once or twice, still on the trunk and the big limbs' undersides
   for (let q = 0; q < (P.snags || 0); q++) {
     const low = limbs.filter(l => l[3] <= 1), [pts, rads, , lv, ph, f0, k] = low[Math.floor(r() * low.length)], t = lv ? 0.25 + r() * 0.5 : 0.5 + r() * 0.45, f = t * (pts.length - 1), i = Math.min(pts.length - 2, Math.floor(f)), at = mix3(pts[i], pts[i + 1], f - i), rad = rads[i] * (0.1 + r() * 0.12), a = r() * TAU;
@@ -858,7 +862,7 @@ export async function speciesFrom(THREE, renderer, S, opts = {}) {
     R *= 1.02; v.block = [bx, by]; v.center = c; v.radius = R; v.height = bb.max.y; v.width = Math.max(bb.max.x - bb.min.x, bb.max.z - bb.min.z);
     // (a leaf sheet can ask for a lower cut in the bake, bakeCut: a sprig shrunk to a few texels has under half cover, and at 0.5 the crown baked bare)
     const cut = m => m.alphaTest ? (m.map && m.map.userData.bakeCut) || m.alphaTest : 0;
-    const matsA = v.mats.map(m => new THREE.MeshBasicMaterial({ map: m.map, vertexColors: true, alphaTest: cut(m), side: THREE.DoubleSide }));
+    const matsA = v.mats.map(m => m.userData.bake ? m.userData.bake() : new THREE.MeshBasicMaterial({ map: m.map, vertexColors: true, alphaTest: cut(m), side: THREE.DoubleSide }));
     const matsN = v.mats.map(m => new THREE.ShaderMaterial({ vertexShader: BAKE_NRM_VS, fragmentShader: BAKE_NRM_FS, side: THREE.DoubleSide, uniforms: { map: { value: m.map }, useMap: { value: cut(m) } } }));
     const iA = new THREE.InstancedMesh(v.geo, matsA, G * G), iN = new THREE.InstancedMesh(v.geo, matsN, G * G);
     const m4 = new THREE.Matrix4(), rot = new THREE.Matrix4(), sc = new THREE.Matrix4(), tr = new THREE.Matrix4(), tc = new THREE.Matrix4().makeTranslation(-c[0], -c[1], -c[2]);
@@ -904,7 +908,7 @@ export async function speciesFrom(THREE, renderer, S, opts = {}) {
     const vs = all.filter(v => v.name === name);
     out.set(name, { name, G, cell, blocks: [cols, rows], trans: sp.trans, sway: sp.sway, alb: tA.texture, nrm: tN.texture, procedural: true, premul: true,
       variants: vs.map(v => ({ name: name + v.i, block: v.block, center: v.center, radius: v.radius, height: v.height, width: v.width, lod: true })),
-      lods: vs.map(v => ({ geo: v.geo, mats: v.mats })) });
+      lods: vs.map(v => ({ geo: v.geo, mats: v.mats, ...(v.lo ? { thin: v.lo } : {}) })) });
   }
   out.targets = [tA, tN];
   return out;

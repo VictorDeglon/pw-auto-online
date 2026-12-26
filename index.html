@@ -648,7 +648,7 @@ import { buildCoverMap, GroundCover, scatterOnCover, loadCards } from './src/nat
 import { loadPHPlants, grassCard, groundCard } from './src/nature/phplants.js';
 import { growTrees, growShrubs, GROWN } from './src/nature/proctrees.js';
 import { wildPlanner } from './src/nature/wild.js';
-import { loadRocks, loadBoulders } from './src/nature/rocks.js';
+import { loadRocks, loadBoulders, pickStone, createScree } from './src/nature/rocks.js';
 import { createFauna } from './src/nature/fauna.js';
 import { createDust } from './src/fx/dust.js';
 import { lanesPerDir, laneOffset, arrivalDir, canArrive, buildIntersections } from './src/roadnet.js';
@@ -692,7 +692,7 @@ import { createPilot, BOATS as BOAT_STATS } from './src/pilot.js';
 import { groveTrees, inGrove, GROVES } from './src/world/groves.js'; // the avocado and citrus rows
 import { medianGround, medianPlants } from './src/nature/medians.js'; // the divided roads' planted medians
 import { bankPlants } from './src/nature/banks.js'; // what holds the slopes beside the main roads
-import { createTowns, townLook, townPlan, townSkips, townPlants, townRebuilt } from './src/world/towns/index.js'; // each town's own houses, plants and landmarks, one file a town
+import { createTowns, townLook, townPlan, townSkips, townPlants, townRebuilt, townClears } from './src/world/towns/index.js'; // each town's own houses, plants and landmarks, one file a town
 import { createEntries } from './src/world/entries.js'; // a neighbourhood's name where its street leaves the main road; the avocado stall
 import { buildWaterworks, onWorks, inWorks } from './src/world/waterworks.js'; // the plant above the school: tanks, basins, the covered reservoir
 import { createContact } from './src/world/contact.js'; // the dark patch under cars and people
@@ -3798,6 +3798,7 @@ function brushDrag(x, z) {
   const c = C.at(x, z); if (!c) return 1; const b = c[1] / 255, t = c[3] / 255;
   return 1 - Math.min(0.55, Math.max(0, b - 0.25) * 0.85 + Math.max(0, t - 0.5) * 0.15) * (1 - 0.25 * skill('offroad')); // Off-Roader
 }
+for (const q of townClears()) clearPlants(q); // the towns' own paths, floors and tracks
 const REBUILT = [[100, -5300, 1900, -3600], ...townRebuilt()]; // [x0, z0, x1, z1] of the zones done so far (docs/ZONES.md): entries, planted banks
 const SETPLANTS = []; // [{ x, z, sp, s, by: 'h' | 'w', t }]: plants somebody put in a certain place: entries' beds, road banks
 const GARDEN = []; // [species, x, z, scale (0: a tree's own size)]: shrubs and yard trees the houses planted (src/world/yards.js)
@@ -3949,7 +3950,7 @@ async function plantNature() {
   } catch (e) { console.warn('[nature] scanned plants', e); }
   let rockList = [];
   try { // granite boulders and slabs where the aerial photo shows them, out of town (src/nature/rocks.js)
-    const [rocks, list] = await Promise.all([loadRocks(THREE, gltfLoader, renderer), loadBoulders()]);
+    const [rocks, list] = await Promise.all([loadRocks(THREE, renderer, { near: GFX.id === 'potato' || GFX.id === 'low' ? 60 : GFX.id === 'ultra' ? 160 : 110 }), loadBoulders()]);
     for (const [k, sp] of rocks) NATURE.lib.species.set(k, sp); rockList = list;
   } catch (e) { console.warn('[nature] boulders', e); }
   await prepare(THREE, renderer, NATURE.lib.species.values()); // one draw a plant, and lighter copies for the middle distance
@@ -3971,6 +3972,11 @@ async function plantNature() {
   if (ROADS) for (const b of bankPlants({ roads: D.roads, zones: REBUILT, side: ri => [ROADS.sw[ri] || 0, ROADS.trailSide ? ROADS.trailSide(ri) : 0], groundAt, homes: (x, z) => buildingsNear(x, z, 45).length > 0 })) SETPLANTS.push(b);
   townPlants(q => SETPLANTS.push(q), { heightAt: groundAt, offLimits });
   for (const g of shoreStones(LAKE_LAND, (x, z, r) => !offLimits(x, z, r) && !buildingsNear(x, z, r + 2).length)) SETPLANTS.push(g); // granite along the lakes' banks
+  // a stone set in the ground: its ground line on the lowest ground round its foot, its own shape for what stops you. w: metres across; kinds as pickStone; b: how light; solid: from what width on it stops you
+  const setStone = (x, z, w, rnd, { kinds, b = 0.94, solid = 1.1, sunk = 0, turn } = {}) => { const vi = pickStone(rockLib, w, rnd, kinds), R = rockLib.variants[vi], sc = w / R.width, y = groundAt(x, z), a = turn ?? rnd() * TAU; let lo = y; if (w > 0.7) for (let k = 0; k < 6; k++) lo = Math.min(lo, groundAt(x + Math.cos(k * 1.047) * w * 0.4, z + Math.sin(k * 1.047) * w * 0.4));
+    const by = Math.max(lo - R.foot * sc, y - R.foot * sc - (R.height - R.foot) * sc * 0.45) - sunk * (R.height - R.foot) * sc; if (!V.add('boulder', x, by, z, a, sc, vi, [b, b * 0.995, b * 0.985])) return null;
+    if (w >= solid) { const H = R.hull, P = [], c = Math.cos(a), s = Math.sin(a); for (let k = 0; k < H.length; k += 2) P.push(x + (H[k] * c + H[k + 1] * s) * sc, z + (-H[k] * s + H[k + 1] * c) * sc); addPoly(P, y - 1.5, by + R.height * sc * (R.kind === 'bed' ? 0.7 : 0.9)); }
+    return { y: by, top: by + R.height * sc, R, sc }; };
   for (const g of SETPLANTS) (tileOf(g.x, g.z).set ||= []).push(g);
   const seedOf = (t, k) => (((t.i * 73856093) ^ (t.j * 19349663) ^ (k * 83492791)) >>> 0) % 2147483646 + 1;
   // a patch of gazania (Poly Haven, CC0: the yellow and orange daisy of SoCal front beds and banks), n clumps round x, z
@@ -3988,15 +3994,10 @@ async function plantNature() {
     if (rockLib && t.rocks.length) { const rr = mulberry(seedOf(t, 1));
       for (const [x, z, size] of t.rocks) {
         if (ctx.built(x, z) >= 2 || offLimits(x, z, 2) || ROAD_FIT.inside(x, z)) continue;
-        const vi = Math.floor(rr() * rockLib.variants.length), RV = rockLib.variants[vi], wdt = size * (0.7 + rr() * 0.35), sc = wdt / Math.max(0.3, RV.width);
-        const y = groundAt(x, z), sink = RV.height * sc * (0.18 + rr() * 0.15), b = 0.8 + rr() * 0.22;
-        if (!V.add('boulder', x, y - sink, z, rr() * Math.PI * 2, sc, vi, [b * 0.9, b * 0.9, b * 0.88])) continue; // weathered granite: grey-tan, never orange (STYLE.md)
-        if (wdt >= 2.5) { const r = wdt * 0.38, P = []; for (let k = 0; k < 6; k++) P.push(x + Math.cos(k * Math.PI / 3) * r, z + Math.sin(k * Math.PI / 3) * r); addPoly(P, y - 1, y - sink + RV.height * sc * 0.9); }
-        counts.boulder = (counts.boulder || 0) + 1;
-        if (wdt >= 3.2) { const rp = mulberry(((Math.floor(x * 7) * 73856093) ^ (Math.floor(z * 7) * 19349663)) >>> 0 || 1), np = 1 + (rp() < 0.5 ? 1 : 0) + (wdt >= 4.5 ? 1 : 0); // a pile: smaller boulders round its foot, by its own place
-          for (let k = 0; k < np; k++) { const a = rp() * Math.PI * 2, dd = wdt * (0.45 + rp() * 0.6), px = x + Math.cos(a) * dd, pz = z + Math.sin(a) * dd, w2 = wdt * (0.2 + rp() * 0.32), vj = Math.floor(rp() * rockLib.variants.length), RJ = rockLib.variants[vj], s2 = w2 / Math.max(0.3, RJ.width), b2 = 0.78 + rp() * 0.22;
-            if (offLimits(px, pz, w2 * 0.5 + 0.5) || ctx.built(px, pz) >= 2 || inParkingLot(px, pz)) continue;
-            if (V.add('boulder', px, groundAt(px, pz) - RJ.height * s2 * (0.2 + rp() * 0.2), pz, rp() * Math.PI * 2, s2, vj, [b2 * 0.9, b2 * 0.89, b2 * 0.86])) counts.boulder++; } }
+        const wdt = size * (0.72 + rr() * 0.35), rp = mulberry(((Math.floor(x * 7) * 73856093) ^ (Math.floor(z * 7) * 19349663)) >>> 0 || 1), steep = Math.abs(groundAt(x + 2, z) - groundAt(x - 2, z)) + Math.abs(groundAt(x, z + 2) - groundAt(x, z - 2)); // weathered granite: grey-tan, never orange (STYLE.md)
+        const S0 = setStone(x, z, wdt, rr, { b: 0.86 + rr() * 0.2, kinds: wdt > 4 && steep < 1.6 && rp() < 0.3 ? ['bed'] : wdt > 3 && rp() < 0.6 ? ['big'] : ['stone', 'tall', 'big'] }); if (!S0) continue; counts.boulder = (counts.boulder || 0) + 1;
+        if (wdt >= 3.2) for (let k = 0, np = 1 + (rp() < 0.5 ? 1 : 0) + (wdt >= 4.5 ? 1 : 0); k < np; k++) { const a = rp() * TAU, w2 = wdt * (0.2 + rp() * 0.34), dd = wdt * (0.42 + rp() * 0.5), px = x + Math.cos(a) * dd, pz = z + Math.sin(a) * dd; // a pile round the big ones; the cobbles at every foot are rocks.js createScree's
+          if (offLimits(px, pz, w2 * 0.5 + 0.5) || ctx.built(px, pz) >= 2 || inParkingLot(px, pz)) continue; if (setStone(px, pz, w2, rp, { b: 0.84 + rp() * 0.22, kinds: ['stone'], sunk: rp() * 0.25 })) counts.boulder++; }
       } }
     if (t.gardens.length) { const rr = mulberry(seedOf(t, 2)), rg = mulberry(seedOf(t, 9)); // foundation shrubs and a front-yard tree each (src/world/yards.js); gazania beds by some
       for (const [want, x, z, s, hs, med] of t.gardens) {
@@ -4013,8 +4014,7 @@ async function plantNature() {
     if (t.set) { const rs = mulberry(seedOf(t, 11)); for (const g of t.set) { // what was planted on purpose: road banks (src/nature/banks.js), entries' beds (src/world/entries.js)
       const u = [rs(), rs(), rs()]; if (g.med ? ROADS.onAsphalt(g.x, g.z, 0.2) : keepOut(g.x, g.z, g.bed ? -0.2 : 0.3) || yardBlocked(g.x, g.z) || PHS.phsSkip(g.x, g.z)) continue; /* (a median lies within a walk's width of its road) */ if (g.sp === 'gazania') { gazania(rs, g.x, g.z, 2 + Math.floor(u[0] * 3), 0.7); continue; }
       const sp = NATURE.lib.species.has(g.sp) ? g.sp : resolveSpecies(NATURE.lib, g.sp), L = sp && NATURE.lib.species.get(sp); if (!L) continue; const vi = Math.floor(u[0] * L.variants.length), GV = L.variants[vi], sc = g.s / Math.max(0.2, g.by === 'w' ? GV.width : GV.height);
-      if (sp === 'boulder') { const y = groundAt(g.x, g.z), top = GV.height * sc, b = 0.76 + u[2] * 0.2; if (!V.add(sp, g.x, y - top * (0.2 + 0.18 * u[2]), g.z, u[1] * TAU, sc, vi, [b, b, b * 0.97])) continue; counts.set = (counts.set || 0) + 1; // a stone lies in the ground, not on it
-        if (g.s > 1.1) { const r = g.s * 0.38, P = []; for (let k = 0; k < 6; k++) P.push(g.x + Math.cos(k * Math.PI / 3) * r, g.z + Math.sin(k * Math.PI / 3) * r); addPoly(P, y - 1, y + top * 0.65); } continue; }
+      if (sp === 'boulder') { if (setStone(g.x, g.z, g.s, rs, { b: 0.82 + u[2] * 0.2, kinds: g.kinds || ['stone'], sunk: 0.15 * u[1] })) counts.set = (counts.set || 0) + 1; continue; } // a stone lies in the ground, not on it
       if (V.add(sp, g.x, groundAt(g.x, g.z) - 0.05, g.z, u[1] * TAU, sc, vi, g.t || [1, 1, 1])) counts.set = (counts.set || 0) + 1; } }
     if (t.groves) for (const g of t.groves) { // the old groves' rows (src/world/groves.js)
       const sp = resolveSpecies(NATURE.lib, g.sp), L = sp && NATURE.lib.species.get(sp); if (!L || keepOut(g.x, g.z, 1.3)) continue;
@@ -4073,8 +4073,8 @@ async function plantNature() {
       let acc = 0; for (let k = 0; k + 3 < p0.length; k += 2) { const ax = p0[k], az = p0[k + 1], bx = p0[k + 2], bz = p0[k + 3], L = Math.hypot(bx - ax, bz - az); if (L < 0.01) continue; const tx = (bx - ax) / L, tz = (bz - az) / L;
         for (let s2 = (3 - acc % 3); s2 < L; s2 += 2.2) { if (rr() > 0.42) continue; const side = rr() < 0.5 ? -1 : 1, edge = rr() < 0.88, o = off + (edge ? side * (1.15 + rr() * 0.5) : (rr() - 0.5) * 1.6);
           const x = ax + tx * s2 - tz * o, z = az + tz * s2 + tx * o; if (offLimits(x, z, 0.2) && !edge) continue;
-          const vi = Math.floor(rr() * lib.variants.length), RV = lib.variants[vi], wdt = edge ? 0.14 + rr() * rr() * 0.55 : 0.07 + rr() * 0.1, s3 = wdt / Math.max(0.3, RV.width), b = 0.82 + rr() * 0.2;
-          if (V.add('boulder', x, groundAt(x, z) - RV.height * s3 * 0.35, z, rr() * Math.PI * 2, s3, vi, [b * 1.02, b * 0.95, b * 0.85])) ns++; }
+          const wdt = edge ? 0.14 + rr() * rr() * 0.55 : 0.07 + rr() * 0.1;
+          if (setStone(x, z, wdt, rr, { b: 0.86 + rr() * 0.2, kinds: ['stone'] })) ns++; }
         acc += L; } });
     NATURE.trailStones = ns; await show();
   }
@@ -4134,6 +4134,7 @@ async function plantNature() {
     const fauna = createFauna({ THREE, scene, groundAt, surfaceAt: heightAt, onRoad: (x, z) => !!ROADS && ROADS.onRoad(x, z, 1), focus: () => focusPos(), hour: () => hour, q: { potato: 0, low: 0.45, medium: 0.75, high: 1, ultra: 1.25 }[GFX.id] ?? 0.75,
       cover: (x, z) => { const c = C.at(x, z); return c ? [c[0] / 255, c[1] / 255, c[2] / 255, c[3] / 255] : null; }, built: (x, z) => Math.min(1, ctx.built(x, z) / 6) });
     await warmLoose(fauna.warmSet()); if (fauna.flocks) await warmLoose(fauna.flocks.meshes); NATURE.fauna = fauna; // the animals' shaders before the first one shows
+      if (rockLib && GRASS_Q > 0) { const C = createScree(THREE, scene, V, { groundAt, reach: GRASS_Q > 0.7 ? 32 : 20, clear: (x, z, w) => !offLimits(x, z, w * 0.5) && !ROAD_FIT.inside(x, z) && !inParkingLot(x, z) }); if (C) { await warmLoose(C.meshes); NATURE.scree = C; } }
   }
   // the rest of the map, outward from wherever you are now, while you play
   NATURE.left = (x, z, r) => { let n = 0; for (const t of tiles.values()) if (Math.hypot((t.i + 0.5) * TS - x, (t.j + 0.5) * TS - z) < r && (!t.a || (NATURE.cover && !t.b))) n++; return n; }; // tiles within r still to plant (the picture tools wait for it)
@@ -10501,7 +10502,7 @@ function tick(rdt) {
   TUNE.glow(player.inCar, nightAmount);
   scaleStep(rdt);
   if (!worldReady) return;
-  PROF.mark('pre'); if (NATURE.veg) NATURE.veg.update(rdt, camera, sun, SKYENV ? vegHemi : hemi); if (NATURE.skirts) NATURE.skirts.update(rdt, camera); if (NATURE.settle) NATURE.settle.update(camera); PROF.mark('veg');
+  PROF.mark('pre'); if (NATURE.veg) NATURE.veg.update(rdt, camera, sun, SKYENV ? vegHemi : hemi); if (NATURE.skirts) NATURE.skirts.update(rdt, camera); if (NATURE.scree) NATURE.scree.update(camera.position.x, camera.position.z); if (NATURE.settle) NATURE.settle.update(camera); PROF.mark('veg');
   WATER_T.value += rdt; updateBoats(rdt);
   if (NATURE.gc) { const v = player.inCar; if (NATURE.gc.month !== clock.month) NATURE.gc.season(NATURE.gc.month = clock.month); NATURE.gc.update(camera, v ? [[v.pos.x, v.pos.z, v.spec.L / 2 + 0.6]] : [[player.pos.x, player.pos.z, 0.9]]); }
   PROF.mark('grass'); if (NATURE.fauna) NATURE.fauna.update(rdt);
