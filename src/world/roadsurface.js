@@ -28,6 +28,7 @@
 
 const CELL = 4;      // raster cell (m); the raster only decides WHICH road a point belongs to, distances are exact. Where two roads' asphalt
 // reaches into one cell the point itself decides (_pick): by cells, a side street's mouth was partly the main road's raised walk
+const EDGE = 0.01;    // the curb line itself is the gutter's (m): what's drawn along it, asphalt and gutter, asks for points right on it, and rounding sent 4 in 10 up onto the walk
 const FLARE = 0.9;   // beside a drive's mouth the walk comes down to it over this much (m)
 const WARP = 12;     // a side street's surface eases into the main road's edge over its last metres (_surf), its crown flattening out as they're built
 export const CROWN = 0.02, CURB_H = 0.15, LIFT = 0.0, FLAT = 14, BENCH = 0; // a 2% crown sheds water to the gutters; a real 15 cm curb where the road has one; the walk and the bench behind it sit up at curb height
@@ -282,7 +283,7 @@ export class RoadSurface {
   inFillet(x, z) {
     const g = this._cg; if (!g) return false; const l = g.get(Math.floor(x / 16) * 100003 + Math.floor(z / 16)); if (!l) return false;
     for (const n of l) {
-      const c = this.corners[n]; if ((x - c.cx) ** 2 + (z - c.cz) ** 2 <= c.R * c.R) continue;
+      const c = this.corners[n]; if ((x - c.cx) ** 2 + (z - c.cz) ** 2 <= (c.R - EDGE) ** 2) continue;
       const s1 = (c.ta[0] - c.qx) * (z - c.qz) - (c.ta[1] - c.qz) * (x - c.qx), s2 = (c.tb[0] - c.ta[0]) * (z - c.ta[1]) - (c.tb[1] - c.ta[1]) * (x - c.ta[0]), s3 = (c.qx - c.tb[0]) * (z - c.tb[1]) - (c.qz - c.tb[1]) * (x - c.tb[0]);
       if ((s1 >= 0 && s2 >= 0 && s3 >= 0) || (s1 <= 0 && s2 <= 0 && s3 <= 0)) return true;
     }
@@ -584,7 +585,7 @@ export class RoadSurface {
     const q = this.query(x, z); if (!q) return null;
     const w2 = this.roads[q.road][2] / 2, sw = this.sw[q.road];
     const ri = q.road, d = q.d, h = this._surf(ri, q, x, z, terrainAt, 0); if (!(h === h)) return null; // a road whose ground hasn't arrived
-    if (d <= w2) return h;
+    if (d <= w2 + EDGE) return h;
     if (d <= w2 + sw + 8 && this.inFillet(x, z)) return h; // a corner rounded off: asphalt to the curb return
     const walk = h + (this.curb[ri] ? CURB_H : 0);
     const rd = this.curb[ri] ? Math.max(this.rampDrop(x, z), this.mouthDrop(ri, q, d - w2)) : 0;

@@ -4174,10 +4174,11 @@ function paveCorner(c) {
   const ch = chunkAt(c.x, c.z), a0 = Math.atan2(c.ta[1] - c.cz, c.ta[0] - c.cx); let da = Math.atan2(c.tb[1] - c.cz, c.tb[0] - c.cx) - a0;
   if (da > Math.PI) da -= Math.PI * 2; if (da < -Math.PI) da += Math.PI * 2; // the short way round: the side facing the junction
   const N = Math.max(4, Math.ceil(Math.abs(da) * c.R / 1.2)), at = (k, r) => { const a = a0 + da * k / N; return [c.cx + Math.cos(a) * r, c.cz + Math.sin(a) * r]; };
-  for (let k = 0; k < N; k++) { const p0 = at(k, c.R), p1 = at(k + 1, c.R); groundTri(ch.road, c.qx, c.qz, p0[0], p0[1], p1[0], p1[1], ROAD_TOP, [1, 1, 1]); }
+  { const far = Math.hypot(c.ta[0] - c.qx, c.ta[1] - c.qz), M = Math.max(1, Math.min(6, Math.ceil(far / 1.6))), W = [1, 1, 1], pt = (k, m) => { const p = at(k, c.R), t = m / M; return [p[0] + (c.qx - p[0]) * t, p[1] + (c.qz - p[1]) * t]; }; // (in rows out from the return, so it follows the junction's surface and the gutter lies on it)
+    for (let k = 0; k < N; k++) for (let m = 0; m < M; m++) { const a = pt(k, m), b = pt(k + 1, m), d = pt(k, m + 1); if (Math.abs((b[0] - a[0]) * (d[1] - a[1]) - (b[1] - a[1]) * (d[0] - a[0])) < 1e-4) continue; if (m === M - 1) groundTri(ch.road, a[0], a[1], b[0], b[1], c.qx, c.qz, ROAD_TOP, W); else { const e = pt(k + 1, m + 1); groundTri(ch.road, a[0], a[1], b[0], b[1], e[0], e[1], ROAD_TOP, W); groundTri(ch.road, a[0], a[1], e[0], e[1], d[0], d[1], ROAD_TOP, W); } } }
   if (!c.town) return;
   const ring = (gb, r0, r1, lift, col) => { for (let k = 0; k < N; k++) { const a = at(k, r0), b = at(k + 1, r0), d = at(k, r1), e = at(k + 1, r1); const wd = Math.abs(r1 - r0), v0 = Math.abs(da) * c.R * k / N, v1 = Math.abs(da) * c.R * (k + 1) / N; groundTri(gb, a[0], a[1], b[0], b[1], e[0], e[1], lift, col, [0, v0], [0, v1], [wd, v1]); groundTri(gb, a[0], a[1], e[0], e[1], d[0], d[1], lift, col, [0, v0], [wd, v1], [wd, v0]); } };
-  ring(ch.side, c.R, c.R + 0.45, 0.062, [0.78, 0.77, 0.73]);                       // the gutter pan, on the road side
+  ring(ch.side, c.R, c.R + 0.45, 0.066, [0.78, 0.77, 0.73]);                       // the gutter pan, on the road side
   // the walk, in columns round the curve; a corner with a ramp (src/world/roadsurface.js planRamp) has straight ones along the
   // ramp's sides and its flares' (sl: metres off its middle line), with rows at the curb, the ramp's top and the walk's back
   const Q = c.ramp, Ro = c.R - 0.03, Ri = Math.max(0.3, c.R - c.sw + 0.06), cols = [], WALK = [0.86, 0.85, 0.81], half = Math.abs(da) / 2, sgn = Math.sign(da) || 1;
