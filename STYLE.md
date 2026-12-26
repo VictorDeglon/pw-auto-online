@@ -189,7 +189,10 @@ horizon line, not in leather, wood, badges or emoji.
 - Every placed thing has a reason:
   - signs face the traffic they're for
   - red curbs before stops, at hydrants and at signals
+  - a wheelchair ramp in the middle of every town corner with room for one: 1 in 10 down to the gutter, flared sides, a pad
+    of raised domes at its foot (yellow on most, brick red on some, none on the oldest)
   - yellow loading zones by shops; white passenger zones at schools
+  - a side street's crown flattens out as it reaches the street it joins, and meets it at the gutter, level: no bump, no dip
   - street sweeping signs on curbed residential streets
   - no furniture, lamps or plants in the road, nor loose in parking lots: a lot's own lights stand on concrete bases
     at its row ends and down long rows, its trees in curbed islands
@@ -203,7 +206,7 @@ horizon line, not in leather, wood, badges or emoji.
   - cracks are thin, open and dark (they lose about four fifths of the light), with dirt round them, never grey lines.
     They start at the corners of windows and doors, run, fork and stop. Wood and metal don't crack like this
   - old asphalt has long cracks, tar run into some of them, and plates where the base has gone; some sidewalk slabs
-    have cracked right across; roofs have dark runs down the slope and no two tiles from one firing
+    have cracked right across; curbs are chipped along the top, rubbed black by tyres and damp at the foot; roofs have dark runs down the slope and no two tiles from one firing
   - about a quarter of the houses are badly kept, a quarter look new, the rest are in between. Indoors: half as much
 - No two neighbours match. The houses either side and behind don't share a wall colour, and the materials are mixed:
   creams and tans lead, as they do here, then sage, clay, ochre, slate, terracotta, charcoal and white; stucco of six

@@ -13,15 +13,18 @@ export const WEAR = /* glsl */`
 uniform sampler2D uWear;
 // where a crack runs and where it has stopped: slow waves over metres. The same waves swap two cuts of the map, so none repeats
 float wWave(vec2 m) { return 0.5 + 0.5 * sin(m.x * 0.83 + 1.3 * sin(m.y * 0.57)) * sin(m.y * 0.71 + 1.7 + sin(m.x * 0.31)); }
+// the texture level a spot is really read at (1024 px a tile): anisotropic filtering goes by the short side, up to 8 to 1, so a
+// road running away from you stays far sharper than its long side says
+float wFar(vec2 q) { float a = length(dFdx(q)), b = length(dFdy(q)); return max(0.0, log2(max(max(min(a, b), max(a, b) / 8.0) * 1024.0, 1e-6))); }
 vec2 wLines(float t, float far, float amt, float n) {
   float on = smoothstep(0.0, 0.3, amt * 1.3 - n), th = mix(0.97, 0.8, clamp(amt, 0.0, 1.0)) + (1.0 - on) * 0.2; th /= 1.0 + 0.13 * far; // it narrows to nothing at its ends; far off the map has blurred it
-  return vec2(smoothstep(th - 0.04, th + 0.05, t) / (1.0 + 0.22 * far), smoothstep(th - 0.42, th, t) * 0.55 / (1.0 + 0.5 * far)) * step(0.004, on);
+  return vec2(smoothstep(th - 0.04, th + 0.05, t) / (1.0 + 0.1 * far), smoothstep(th - 0.42, th, t) * 0.55 / (1.0 + 0.5 * far)) * step(0.004, on);
 }
 vec2 wCrack(vec2 m, float tile, float amt) {
-  vec2 q = m / tile; float far = max(0.0, log2(max(length(dFdx(q)), length(dFdy(q))) * 1024.0)), s = smoothstep(0.4, 0.6, wWave(m.yx * 1.7 + 4.0)), t = mix(texture2D(uWear, q).r, texture2D(uWear, vec2(-q.y, q.x) * 0.87 + 0.31).r, s);
+  vec2 q = m / tile; float far = wFar(q), s = smoothstep(0.4, 0.6, wWave(m.yx * 1.7 + 4.0)), t = mix(texture2D(uWear, q).r, texture2D(uWear, vec2(-q.y, q.x) * 0.87 + 0.31).r, s);
   return wLines(t * (1.0 - 0.8 * s * (1.0 - s) * 4.0 * 0.5), far, amt, wWave(m * 1.3));
 }
-vec2 wCraze(vec2 m, float tile, float amt) { vec2 q = m / tile; float far = max(0.0, log2(max(length(dFdx(q)), length(dFdy(q))) * 1024.0)); return wLines(texture2D(uWear, q).g, far, amt, wWave(m + 7.0)); }
+vec2 wCraze(vec2 m, float tile, float amt) { vec2 q = m / tile; float far = wFar(q); return wLines(texture2D(uWear, q).g, far, amt, wWave(m + 7.0)); }
 float wFlake(vec2 m, float tile) { return texture2D(uWear, m / tile).b; }
 vec3 wUnder(float k, float deep, float n) {
   vec3 a = k < 0.5 ? vec3(0.40, 0.39, 0.37) : k < 1.5 ? vec3(0.45, 0.35, 0.24) : k < 2.5 ? vec3(0.42, 0.21, 0.14) : k < 3.5 ? vec3(0.30, 0.13, 0.05) : vec3(0.43, 0.40, 0.36);

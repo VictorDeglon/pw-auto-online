@@ -569,7 +569,7 @@ export function openings(o) {
     const unit = style === 7 && (front || back) ? Math.max(1, Math.floor(o.len / 6.5 + 0.5)) : 1, uw = o.len / unit;
     for (let ui = 0; ui < unit; ui++) {
       const off = ui * uw, len = uw, gBit = style === 7 && (front || back) ? (back ? 1 : 0) : o.gBit, gSide = style === 7 && (front || back) ? ui % 2 : o.gSide;
-      const st = Math.max(2.6, fH / floors), gw = len > 16 ? 4.9 : 2.75, gx0 = gSide ? 0.9 : len - 0.9 - gw;
+      const st = Math.max(2.6, fH / floors), gw = len > 11 ? 4.9 : 2.75, gx0 = gSide ? 0.9 : len - 0.9 - gw;
       const hasG = gBit && ((front && style === 0) || (back && style === 7)), door = main && len > 3;
       const dx0 = hasG ? (gx0 < 1 ? Math.min(gx0 + gw + (len < 12.5 ? 0.5 : 1.7), len - 1.6) : Math.max(gx0 - (len < 12.5 ? 1.46 : 2.7), 0.6)) : len < 9.5 ? 0.75 : len * 0.5 - 0.48;
       if (hasG) out.push({ k: 'garage', u0: off + gx0, u1: off + gx0 + gw, v0: 0, v1: 2.15, fl: 0 });
