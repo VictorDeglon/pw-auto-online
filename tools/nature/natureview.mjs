@@ -8,7 +8,7 @@ import { mkdirSync } from 'fs';
 import { join, resolve } from 'path';
 import { openPage, importmap } from '../viewer.mjs';
 const args = process.argv.slice(2), take = (n, d) => { const i = args.indexOf(n); return i >= 0 ? args.splice(i, 2)[1] : d; };
-const sc = args.indexOf('--scrub'), scrub = sc >= 0 && !!args.splice(sc, 1); const OUT = resolve(take('--out', '.')), w = +take('--w', 1100), h = +take('--h', 700), limit = +take('--limit', 150), month = +take('--month', 6), sp = take('--sp', 'eucalyptus,sycamore,pepper'), views = args.filter(a => a.includes(':')); mkdirSync(OUT, { recursive: true });
-const V = await openPage(`<!doctype html><meta charset="utf8"><style>body{margin:0}</style>${importmap()}<script>window.VIEW = ${JSON.stringify({ w, h, scrub, month, sp: sp.split(',').filter(Boolean) })}</script><script type="module" src="/tools/nature/natureview.page.js"></script>`, { w, h, limit });
+const sc = args.indexOf('--scrub'), scrub = sc >= 0 && !!args.splice(sc, 1); const OUT = resolve(take('--out', '.')), w = +take('--w', 1100), h = +take('--h', 700), limit = +take('--limit', 150), month = +take('--month', 6), rocks = take('--rocks', ''), sp = take('--sp', 'eucalyptus,sycamore,pepper'), views = args.filter(a => a.includes(':')); mkdirSync(OUT, { recursive: true });
+const V = await openPage(`<!doctype html><meta charset="utf8"><style>body{margin:0}</style>${importmap()}<script>window.VIEW = ${JSON.stringify({ w, h, scrub, month, rocks, sp: sp.split(',').filter(Boolean) })}</script><script type="module" src="/tools/nature/natureview.page.js"></script>`, { w, h, limit });
 for (const v of views) { const [n, a] = v.split(':'), r = await V.ev(`shoot(${a})`); await V.shot(join(OUT, n + '.jpg')); V.log(n, JSON.stringify(r)); }
 V.quit(0);
