@@ -1,6 +1,6 @@
 """Hair cards from the person's own strands: every lock becomes one to three strips that follow it, wearing pictures drawn from real locks; brows and lashes become strips on the brow and the lids.
 make(folder, d, k) -> dict(P, N, UV, F, tex): one mesh, one RGBA picture (colour already in it)."""
-import numpy as np, cv2
+import os, numpy as np, cv2
 _n = lambda v: v / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-12)
 SEG = ((.055, 6), (.036, 5), (.022, 4), (.012, 3), (0, 2))  # a card's pieces by its length (m): short hair at the sides hardly bends
 def tone(mel, red):
@@ -17,6 +17,19 @@ def tile(U, W, shade, w, h, thick, S=3):
 def strip(C, side, half, nrm, v):
     """A ribbon along C: points, normals, uv (0..1), triangles; v: how far along the lock each point is."""
     n = len(C); P = np.stack([C - side * half[:, None], C + side * half[:, None]], 1).reshape(-1, 3); UV = np.stack([np.c_[np.zeros(n), v], np.c_[np.ones(n), v]], 1).reshape(-1, 2); i = np.arange(n - 1) * 2; F = np.concatenate([np.c_[i, i + 1, i + 3], np.c_[i, i + 3, i + 2]]); return P, np.repeat(nrm, 2, 0), UV, F
+FUZZ = .0127  # metres in the file's largest number
+def fuzz(D, P):
+    """Hair too short for strips, and the short beginnings under them: for each point of the skin where the hairs around it lead (direction times length, metres) and how densely they stand (0..1).
+    The game draws it as a stack of thin shells with a dot for every hair (looks.js). Hair over 22 mm keeps a third: strips take over there."""
+    from scipy.spatial import cKDTree
+    out = np.zeros((len(P), 4))
+    for f, least in (('hair', 0.), ('beard', .0018)):
+        if not os.path.exists(D + f + '.npz'): continue
+        S = np.load(D + f + '.npz')['P'].astype(float)
+        if len(S) < 50: continue
+        s = np.linalg.norm(np.diff(S, axis=1), axis=2).cumsum(1); L = s[:, -1]; at = np.minimum((s < .008).sum(1), S.shape[1] - 2); way = _n(S[np.arange(len(S)), at + 1] - S[:, 0]); r, j = cKDTree(S[:, 0]).query(P, 16); full = 16 / np.pi / np.median(cKDTree(S[:, 0]).query(S[::97, 0], 16)[0][:, -1]) ** 2
+        den = np.clip(16 / np.pi / np.maximum(r[:, -1], 1e-4) ** 2 / full * 1.25 - .12, 0, 1); l = L[j].mean(1); l = np.minimum(.011, l) * np.where(l > .022, .35, 1); den[l < least] = 0; w = np.c_[_n(way[j].mean(1)) * l[:, None], den]; use = den > out[:, 3]; out[use] = w[use]
+    out[out[:, 3] < .03] = 0; return out
 def make(D, d, lod=0, res=1024):
     z = np.load(D + 'hair.npz'); P, lock = z['P'].astype(float), z['lock']; b = np.load(D + 'body.npz'); L = b['L']; V = b['V']; C0 = np.array([0, L[27, 1] + .045, V[:, 2].mean() * 0 + (L[27, 2] + V[V[:, 1] > L[27, 1]][:, 2].min()) / 2]); hd = d.get('hair', {}); rng = np.random.default_rng(3); col = tone(hd.get('melanin', .8), hd.get('redness', .3)); k = P.shape[1]
     img = np.zeros((res, res, 4), np.float32); TW, TH, COL = res // 8, res // 4, 8; out = [[], [], [], []]; tan = []; follow = []; nv = 0; groups = []
@@ -30,7 +43,7 @@ def make(D, d, lod=0, res=1024):
     for g in groups:
         m = P[g].mean(0); t = _n(np.gradient(m, axis=0)); up = _n(m - C0); sd = _n(np.cross(t, up)); sd = _n(sd + sd.mean(0) * .5); ac = ((P[g] - m) * sd).sum(-1); half = np.clip(np.percentile(np.abs(ac), 88, axis=0) * 1.12, .0012, .020); G.append((g, m, up, sd, ac, half, np.linalg.norm(np.diff(m, axis=0), axis=1).sum()))
     # sixteen pictures from locks of every length; a card wears the one whose lock is most like its own
-    ln = np.array([x[6] for x in G]); ex = np.argsort(ln)[np.linspace(len(G) * .04, len(G) * .96, 16).astype(int)]; exl = ln[ex]
+    ln = np.array([x[6] for x in G]); ex = np.argsort(ln)[np.linspace(len(G) * .04, len(G) * .96, 16).astype(int)] if G else np.zeros(0, int); exl = ln[ex] if G else ln  # (none: a shaved head, which fuzz() below covers)
     # no card ends in a straight line: its strands start and stop at their own places, the outer ones soonest
     for i, e in enumerate(ex):
         g, m, up, sd, ac, half, l = G[e]; g2 = g[rng.permutation(len(g))[:170]]; ac2 = ((P[g2] - m) * sd).sum(-1) / half * .46 + .5; sq = np.clip(np.abs(ac2[:, :1] - .5) * 2, 0, 1) ** 2; r0 = (.03 + .15 * sq) * rng.uniform(.0, 1.0, (len(g2), 1)) ** .7 + .05 * sq; r1 = 1 - (.04 + .24 * sq) * rng.uniform(.2, 1.0, (len(g2), 1)) - .06 * rng.random((len(g2), 1)); al = r0 + np.linspace(0, 1, k)[None] * (r1 - r0);  sh = rng.uniform(.30, 1.5, len(g2)); s, c = tile(np.clip(ac2, .01, .99), .012 + al * .97, sh, TW, TH, (1.15 * TW / (half.mean() * 2000) * .10 + .55) * .72); v = np.linspace(0, 1, TH)[:, None]; c = c * np.clip((1 - v) / .10, 0, 1) ** .5; s = s * (.62 + .45 * v); x, y = (i % 8) * TW, (i // 8) * TH; img[y:y + TH, x:x + TW, :3] = s[..., None] * col * (1 + .25 * v[..., None] * np.array([1.2, .9, .5])); img[y:y + TH, x:x + TW, 3] = c

@@ -268,6 +268,8 @@ The two lower levels (`--lod 1`, `--lod 2`) come to 13,793 and 4,987 triangles, 
 
 **Soft edges that never arrived.** Hair, brows and lashes looked cut out with scissors. The shader worked out how much of a pixel each hair covers, but three.js 0.160 sets the alpha of every material that isn't `transparent` back to 1 just before it is written (`OPAQUE`), so the graphics card counted every touched pixel as full. `looks.js` now takes that switch out for hair. Where a pixel has only one sample, hairs cover a share of the pixels instead.
 
+**Hair too short for strips.** Buzz cuts, beards, shaved necks and the first millimetres under longer hair are not cards but fuzz: each point of the skin says where the hairs around it lead and how densely they stand (`_FUZZ`, read off the strands by `cards.fuzz`), and `looks.js` draws ten thin shells over those triangles with a dot for every hair that reaches them. One draw call more, up close only. Marco has it at his sides and neck; Curtis, shaved and bearded, comes to 29,736 triangles instead of 39,448.
+
 ## The character editor
 
 `tools/character-editor/` is a page: a person to turn round, about a hundred sliders and colour fields in seven tabs, day, evening and studio light, undo, shuffle, five people to start from. *Download character* gives `NAME.character.json`, which is the very description the builder reads. Open it with `python3 -m http.server 8642` at `/tools/character-editor/`, or make a folder that stands alone with `pack.mjs OUT`.
@@ -283,6 +285,6 @@ node tools/character-editor/check.mjs --out DIR numbers frames marco:Marco,face,
 
 **More than measures.** Fourteen shapes come from the CC0 Vitruvian head, read off its surface the way the masculine sculpt is (`measure.MORE`; `"more": {"eye_bags": .5}` in a description): sagging, eye bags, hooded lids, no lid fold, brow bone, cleft chin, double chin, hollow cheeks, jaw corners, Adam's apple, nostrils, flat below the nose, size and lobes of the ears. Age now sinks the face by itself from 36 on (`measure.aged`), so a person of 71 has jowls and not only spots.
 
-**What it cannot show.** Clothes keep the folds of the person they were draped on (the builder drapes them anew). The game file of a person with a buzz cut or a beard isn't solved: `cards.py` only knows longer hair.
+**What it cannot show.** Clothes keep the folds of the person they were draped on (the builder drapes them anew).
 
 New in the builder for this: long hair that parts, goes over the ears and lies on neck and shoulders; grey drawn strand by strand; freckles and moles that stay where they are while you change their number (`skin.marks`); bald heads and beards of any length.
