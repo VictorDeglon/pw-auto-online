@@ -67,6 +67,10 @@ where the car stands and grow weeds; some are brick, some widened with a strip o
 leans and greys, with a side gate. Behind: patios with lattice or solid covers, table and chairs, a grill, string lights that come on at dusk, trampolines, sheds,
 trailers. In front: bins, mailboxes, a hoop on a pole.
 
+Schools: classroom wings of block or stucco under one deep flat eave, each campus in its own material and trim, with a door and framed windows; portables in
+grooved plywood; gyms and halls with blank walls; bands of glass only on two storeys. Flats and row houses keep one builder's colours over a whole
+complex. Shops of the seventies get their shingled or tiled mansard and a wainscot.
+
 The banks between Rolling Hills' benches are planted as they were once planted, in whole pieces: ice plant in sheets, rosemary, lantana, a line of
 eucalyptus or pine; toward Garden Road and Twin Peaks sage, buckwheat and scrub oak take over, and coast live oaks stand where the graders went round
 them. 22,000 plants, the steepest banks first; the rest stays dry grass.
