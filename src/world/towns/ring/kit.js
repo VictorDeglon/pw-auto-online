@@ -13,8 +13,8 @@ import { leafMaterial, swayOf } from './green.js'; import { reflects, watch, pro
 import { drawn } from './drawn.js'; import { floorMaterial } from './floors.js';
 import { lineMaterial } from './courts.js';
 import { drawInk, INK, W as IW, H as IH } from './ink.js';
-import { signMaterial } from './signs.js';
-export const N = { panel: 'cast', slab: 'concrete', glass: 'dark', decal: 'felt', ink: 'gloss', wash: 'leather', leaf: 'acoustic', paver: 'vct', domes: 'vct', court: 'epoxy', lines: 'maple', sign: 'check' }; // (setkit materials this file swaps for its own when the meshes are made)
+import { signMaterial } from './signs.js'; import { skin } from './plaster.js';
+export const N = { panel: 'cast', slab: 'concrete', glass: 'dark', decal: 'felt', ink: 'gloss', wash: 'leather', leaf: 'acoustic', paver: 'vct', domes: 'vct', court: 'epoxy', lines: 'maple', sign: 'check', sand: 'asphalt' }; // (setkit materials this file swaps for its own when the meshes are made)
 export const GLASS = { shop: 0, grey: 1, bronze: 2, green: 3, silver: 4, blue: 5 };
 export const lin = h => { const f = v => (v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; return [f(h >> 16 & 255), f(h >> 8 & 255), f(h & 255)]; };
 export const tone = (h, k) => { const c = Array.isArray(h) ? h : lin(h); return [c[0] * k, c[1] * k, c[2] * k]; };
@@ -45,9 +45,9 @@ const AGED = (chalk, rust, dust) => /* glsl */`{ vec3 aN = normalize((vec4(vNorm
 const CLAYED = /* glsl */`{ vec2 tc = floor(vM / vec2(0.213, 0.377)); float th = fract(sin(dot(tc, vec2(127.1, 311.7))) * 43758.5453), tk = fract(th * 17.3), li = smoothstep(0.55, 0.9, wFlake(vM + 5.0, 6.1) * 0.65 + wFlake(vM, 0.43) * 0.35); diffuseColor.rgb *= 0.8 + 0.42 * th; diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.16, 0.98, 0.78), step(0.8, tk)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.075, 0.07, 0.06), 0.62 * li); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.36, 0.37, 0.28), 0.5 * smoothstep(0.86, 0.97, wFlake(vM * 1.3, 0.31)) * li); }
 `;
 const GLASS_V = /* glsl */`#include <common>
-attribute vec3 color; varying vec3 vD, vWp, vWn; varying vec2 vG;`;
+attribute vec3 color; flat varying vec3 vD; varying vec3 vWp, vWn; varying vec2 vG;`;
 const GLASS_F = /* glsl */`#include <common>
-varying vec3 vD, vWp, vWn; varying vec2 vG; uniform float uN;
+flat varying vec3 vD; varying vec3 vWp, vWn; varying vec2 vG; uniform float uN; // (vD is one pane's: smoothed across it, its last digit wavered on some chips, and every hash of it in the room behind with it)
 float gH(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
 float gBox(vec2 q, vec2 a, vec2 b, vec2 w) { vec2 s = smoothstep(a - w, a + w, q) - smoothstep(b - w, b + w, q); return clamp(s.x * s.y, 0.0, 1.0); }
 // the room behind: rd the line of sight, n out of the glass, R room width and storey, kind 0 a shop, else an office. How much one pixel covers in there is worked out from the glass, not from the
@@ -99,7 +99,7 @@ function surfaces(C) {
   // a material of the kit with this file's lines added; wr: how much it has chipped, cracked and stained (painted walls that are looked after: hardly), flat: how much of the scan's own light and dark is left
   const over = (name, id, glsl, wr, flat = 1, set) => { const b = K.mat(name), m = b.clone(); if (set) set(m); m.name = 'ring:' + id; m.userData.tile = b.userData.tile; const U = wr && { value: new THREE.Vector4(...wr) }; m.onBeforeCompile = (sh, r) => { b.onBeforeCompile(sh, r); if (!sh.fragmentShader.includes('uniform sampler2D uWear')) return; if (U) sh.uniforms.uWr = U; if (flat < 1) sh.fragmentShader = sh.fragmentShader.replace('mL / mA, 0.75)', `mL / mA, ${(0.75 * flat).toFixed(3)})`); if (glsl) sh.fragmentShader = sh.fragmentShader.replace('#include <roughnessmap_fragment>', glsl + '#include <roughnessmap_fragment>'); }; m.customProgramCacheKey = () => b.customProgramCacheKey() + (glsl ? '-ring-' + id : flat < 1 ? '-ringflat' + flat : ''); return m; };
   const scan = (k, n) => m => { const t = K.mat(k); m.map = t.map; m.normalMap = t.normalMap; m.roughnessMap = t.roughnessMap; m.normalScale = new THREE.Vector2(n, n); };
-  S.cast = over('cast', 'panel', RUNS, [4, 0.1, 0.1, 0.07], 0.34, scan('tiltup', 0.55)); S.stucco = over('stucco', 'stucco', FEW, [0, 0.14, 0.16, 0.08], 0.6); S.adobe = over('adobe', 'adobe', FEW, [0, 0.2, 0.2, 0.1], 0.6);
+  S.cast = over('cast', 'panel', RUNS, [4, 0.1, 0.1, 0.07]); S.stucco = over('stucco', 'stucco', FEW, [0, 0.14, 0.16, 0.08]); S.adobe = over('adobe', 'adobe', FEW, [0, 0.16, 0.18, 0.08]); S.asphalt = over('stucco', 'sand', FEW, [0, 0.1, 0.14, 0.08]); for (const [k, n] of [['cast', 'precast'], ['stucco', 'lace'], ['adobe', 'trowel'], ['asphalt', 'sand']]) skin(THREE, S[k], n); // (their depth: plaster.js)
   S.concrete = over('cast', 'slab', JOINTS, [4, 0.3, 0.55, 0.2], 0.6, m => { m.polygonOffset = true; m.polygonOffsetFactor = -1; m.polygonOffsetUnits = -2; }); S.paint = over('paint', 'paint', AGED(0.4, 0.0, 0.5), [1, 0.16, 0.02, 0.05]); S.trim = over('trim', 'trim', AGED(0.45, 0.42, 0.5), [3, 0.14, 0, 0.05]); S.iron = over('iron', 'iron', AGED(0.3, 0.62, 0.45), [3, 0.3, 0, 0.1]); S.clay = over('clay', 'clay', CLAYED, [2, 0.5, 0.2, 0.22], 1, m => { const s = (K.mat('clay').userData.tile || 1) / 4.9; for (const k of ['map', 'normalMap', 'roughnessMap']) if (m[k]) { const t = m[k].clone(); t.repeat.set(s, s); t.needsUpdate = true; m[k] = t; } });
   { const c = S.clay, f = c.onBeforeCompile, key = c.customProgramCacheKey; c.userData = { ...c.userData, soft: { white: 0.74 } }; c.onBeforeCompile = (sh, r) => { f(sh, r); sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#ifdef USE_MAP\n vec4 cT = texture2D(map, vMapUv); vec3 cF = textureLod(map, vMapUv, 11.0).rgb; const vec3 cL = vec3(0.2126, 0.7152, 0.0722);\n diffuseColor.rgb *= mix(cT.rgb, vec3(clamp(dot(cT.rgb, cL) / max(0.05, dot(cF, cL)), 0.3, 1.7)), 0.74);\n#endif`); }; c.customProgramCacheKey = () => key() + '-own'; } // (the scan is a roof of bright orange tiles, 23 by 13 of them: most of its colour is taken out, so that a roof is the clay it was given, and a tile is a hand and a half wide)
   S.roof = over('roof', 'roof', '', [4, 0.08, 0.2, 0.16]);
@@ -150,7 +150,7 @@ function drawDecals(c, W, H) {
 }
 
 // ---------------------------------------------------------------- the yard
-const DARK = /glass|glow|lamp|felt|decal|gloss|water/i; // (what has light or a picture of its own: Y.gloom leaves it alone)
+const PAVED = /:vct$/, DARK = /glass|glow|lamp|felt|decal|gloss|water/i; // (what has light or a picture of its own: Y.gloom leaves it alone)
 export function yard(C) {
   const { THREE, K } = C, B = K.begin(), S = surfaces(C), marks = () => { const m = new Map(); for (const [k, b] of B.bins) m.set(k, b.p.length); return m; }, binOf = new Map();
   // whatever fn draws at the origin, moved: local x toward (tx, tz), z to its right-hand side seen from above ((x, y, z) right-handed)
@@ -159,7 +159,7 @@ export function yard(C) {
     // a quad with a colour for each corner: where light falls off toward one side of it
     fade(m, a, b, c, d, n, uv, cs) { const g = B.bins.get(binOf.get(m)), was = g ? 0 : new Map([...B.bins].map(([k, q]) => [k, q.c.length])); B.quad(m, a, b, c, d, n, uv, cs[0]); let q = g; if (!q) for (const [k, v] of B.bins) if (v.c.length !== was.get(k)) { q = v; binOf.set(m, k); } const s = q.c.length - 18; [0, 1, 2, 0, 2, 3].forEach((k, i) => { for (let j = 0; j < 3; j++) q.c[s + i * 3 + j] = cs[k][j]; }); },
     // the shade under a roof on piers: everything built since `from` (Y.since()) that stands in it, darkened by how little of the sky it can see through the openings. at(x, y, z) -> 0..1, or -1 outside
-    since: marks, gloom(from, at) { for (const [m, b] of B.bins) { if (b.raw || DARK.test(m.name)) continue; const p = b.p, c = b.c; for (let i = from.get(m) || 0; i < p.length; i += 9) { if (at((p[i] + p[i + 3] + p[i + 6]) / 3, (p[i + 1] + p[i + 4] + p[i + 7]) / 3, (p[i + 2] + p[i + 5] + p[i + 8]) / 3) < 0) continue; for (let j = i; j < i + 9; j += 3) { const k = Math.abs(at(p[j], p[j + 1], p[j + 2], true)); c[j] *= k; c[j + 1] *= 0.975 * k + 0.025 * k * k; c[j + 2] *= 0.93 * k + 0.07 * k * k; } } } },
+    since: marks, gloom(from, at) { for (const [m, b] of B.bins) { if (b.raw || DARK.test(m.name)) continue; const p = b.p, c = b.c; for (let i = from.get(m) || 0; i < p.length; i += 9) { if (at((p[i] + p[i + 3] + p[i + 6]) / 3, (p[i + 1] + p[i + 4] + p[i + 7]) / 3, (p[i + 2] + p[i + 5] + p[i + 8]) / 3) < 0) continue; for (let j = i; j < i + 9; j += 3) { const k = Math.abs(at(p[j], p[j + 1], p[j + 2], true)), q = [k, 0.975 * k + 0.025 * k * k, 0.93 * k + 0.07 * k * k]; for (let g = 0; g < 3; g++) { const n = PAVED.test(m.name) ? Math.floor(c[j + g] + 1e-4) : 0; c[j + g] = n + (c[j + g] - n) * q[g]; } /* (the whole part of a floor's colour says how it is laid: floors.js) */ } } } },
     // a face at depth z with rectangular openings [u0, u1, y0, y1, depth of its sides]; edge: [u0, u1, y0, y1] the whole wall's, so water runs from its top and dirt stands at its foot
     face(m, u0, u1, y0, y1, z, col, holes = [], edge = null) {
       const H = holes.filter(h => h[0] < u1 - 1e-3 && h[1] > u0 + 1e-3 && h[2] < y1 - 1e-3 && h[3] > y0 + 1e-3), E = edge || [u0, u1, y0, y1], cut = (a, b, i) => [...new Set([a, b, ...H.flatMap(h => [h[i], h[i + 1]])])].filter(v => v >= a && v <= b).sort((p, q) => p - q), X = cut(u0, u1, 0), V = cut(y0, y1, 2);
