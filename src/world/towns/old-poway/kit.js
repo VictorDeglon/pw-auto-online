@@ -8,6 +8,7 @@
 //   T.lamp...                   a lamp with its bulb and the light it throws
 //   T.done()
 import { townMats, preview, ROOM } from './mats.js';
+import { LAMP_HEAD, LAMP_VERT, LAMP_LIT } from './lamps.js';
 export { ROOM, preview };
 export const rng = s => () => (s = Math.imul(s ^ s >>> 15, 0x2c1b3c6d) + 0x9e3779b9 | 0, ((s ^ s >>> 13) >>> 0) / 4294967296);
 const SHEETS = new Map(), lin = v => v < 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
@@ -16,13 +17,13 @@ export const C = { cream: 0xe6d7ae, white: 0xe9e4d6, buff: 0xd8bd84, sage: 0x748
 
 export function townKit(Cx, name) {
   const { THREE, group } = Cx, M = townMats(THREE, Cx.K, Cx.night), rnd = Cx.rnd, R = (a, b) => a + rnd() * (b - a), pick = a => a[Math.floor(rnd() * a.length)];
-  const LV = [new Map(), new Map(), new Map()]; let lv = 1; // 0 far, 1 main, 2 near
+  const LV = [new Map(), new Map(), new Map()]; let lv = 1, SKY = null; // 0 far, 1 main, 2 near; how much of the sky reaches a point (under)
   let m = [1, 0, 0, 0, 0, 0]; // cos, sin, x, y, z, (turn): the bench
   const px = p => [m[0] * p[0] + m[1] * p[2] + m[2], p[1] + m[3], -m[1] * p[0] + m[0] * p[2] + m[4]], nx = n => [m[0] * n[0] + m[1] * n[2], n[1], -m[1] * n[0] + m[0] * n[2]];
-  const bin = k => { const L = LV[lv]; let b = L.get(k); if (!b) L.set(k, b = { p: [], n: [], u: [], c: [], e: [], w: [], r: [], i: [] }); return b; };
+  const bin = k => { const L = LV[lv]; let b = L.get(k); if (!b) L.set(k, b = { sk: k === 'wood' || k === 'hard' || k === 'soft', p: [], n: [], u: [], c: [], e: [], w: [], r: [], i: [] }); return b; };
   const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], len = a => Math.hypot(a[0], a[1], a[2]), nrm = a => { const l = len(a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
   const FAR9 = [9, 18, 9, 18];
-  function vert(b, p, n, u, v, c, e, w, a = 1, r) { const q = px(p), k = nx(n);  if (globalThis.OPNAN && !(q[0] + q[1] + q[2] + k[0] + k[1] + k[2] + u + v + c[0] + w[0] + w[1] + w[2] + w[3] > -1e30)) { globalThis.OPNAN--; console.log(new Error('NaN ' + JSON.stringify([p, n, u, v, c, w])).stack.split('\n').slice(0, 7).join('\n')); } b.p.push(q[0], q[1], q[2]); b.n.push(k[0], k[1], k[2]); b.u.push(u, v); b.c.push(c[0], c[1], c[2], a); b.e.push(e[0], e[1], e[2], e[3]); b.w.push(w[0], w[1], w[2], w[3]); if (r) b.r.push(r[0], r[1], r[2], r[3]); return b.p.length / 3 - 1; }
+  function vert(b, p, n, u, v, c, e, w, a = 1, r) { const q = px(p), k = nx(n);  if (globalThis.OPNAN && !(q[0] + q[1] + q[2] + k[0] + k[1] + k[2] + u + v + c[0] + w[0] + w[1] + w[2] + w[3] > -1e30)) { globalThis.OPNAN--; console.log(new Error('NaN ' + JSON.stringify([p, n, u, v, c, w])).stack.split('\n').slice(0, 7).join('\n')); } b.p.push(q[0], q[1], q[2]); b.n.push(k[0], k[1], k[2]); b.u.push(u, v); b.c.push(c[0], c[1], c[2], SKY && b.sk ? a * SKY(q) : a); b.e.push(e[0], e[1], e[2], e[3]); b.w.push(w[0], w[1], w[2], w[3]); if (r) b.r.push(r[0], r[1], r[2], r[3]); return b.p.length / 3 - 1; }
   // a face given with the way it looks is turned round if its corners run the other way
   const turned = (g, p, q) => { const t = g[0] * (p[0] + q[0]) + g[1] * (p[1] + q[1]) + g[2] * (p[2] + q[2]) < 0; if (t && globalThis.OPNAN) globalThis.OPTURN = (globalThis.OPTURN || 0) + 1; return t; };
   // four corners anticlockwise from outside; ns: one normal or four; E: [width, height] of the face, its corners at 0,0 w,0 w,h 0,h; or four corners' own [along, of, up, of]
@@ -68,8 +69,8 @@ export function townKit(Cx, name) {
   // ---- a sheet of signs, one a place, drawn once and kept
   let SH = SHEETS.get(name); const fresh = !SH; if (fresh) { SH = { n: 0, x: 0, y: 0, h: 0, at: new Map(), W: 2048, H: 2048, jobs: [], tex: null, mat: null }; SHEETS.set(name, SH);
     const cv = document.createElement('canvas'); cv.width = SH.W; cv.height = SH.H; SH.g = cv.getContext('2d'); SH.g.fillStyle = '#7a6a54'; SH.g.fillRect(0, 0, SH.W, SH.H); const t = SH.tex = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
-    const mt = SH.mat = new THREE.MeshStandardMaterial({ map: t, vertexColors: true, roughness: 0.62, metalness: 0 }); mt.name = 'op:signs'; mt.onBeforeCompile = sh => { Object.assign(sh.uniforms, { uNt: Cx.night, uWear: { value: M.wear } }); sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aW; varying vec4 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = aW;');
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vW; uniform float uNt; uniform sampler2D uWear;').replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(roughness, 0.12, vW.y);').replace('#include <color_fragment>', '#include <color_fragment>\n{ vec2 q = vMapUv * vec2(9.0, 9.0); float f = texture2D(uWear, q).b * 0.6 + texture2D(uWear, q.yx * 3.7).b * 0.4; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.33, 0.29, 0.24), smoothstep(vW.z * 0.42, vW.z * 0.42 - 0.05, f) * 0.85); diffuseColor.rgb *= 0.9 + 0.14 * f; }')
+    const mt = SH.mat = new THREE.MeshStandardMaterial({ map: t, vertexColors: true, roughness: 0.62, metalness: 0 }); mt.name = 'op:signs'; mt.onBeforeCompile = sh => { Object.assign(sh.uniforms, { uNt: Cx.night, uWear: { value: M.wear } }, M.book.U); sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aW; varying vec4 vW; varying vec3 vPw;').replace(...LAMP_VERT).replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = aW;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + LAMP_HEAD + 'varying vec4 vW; uniform float uNt; uniform sampler2D uWear;').replace('#include <lights_fragment_end>', '#include <lights_fragment_end>' + LAMP_LIT).replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(roughness, 0.12, vW.y);').replace('#include <color_fragment>', '#include <color_fragment>\n{ vec2 q = vMapUv * vec2(9.0, 9.0); float f = texture2D(uWear, q).b * 0.6 + texture2D(uWear, q.yx * 3.7).b * 0.4; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.33, 0.29, 0.24), smoothstep(vW.z * 0.42, vW.z * 0.42 - 0.05, f) * 0.85); diffuseColor.rgb *= 0.9 + 0.14 * f; }')
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += texture2D(map, vMapUv).rgb * (vW.x > 0.5 ? (vW.x - 0.5) * 2.0 * mix(1.5, 2.1, smoothstep(0.12, 0.5, uNt)) : vW.x * 2.0 * 1.7 * smoothstep(0.12, 0.5, uNt));'); }; mt.customProgramCacheKey = () => 'op-signs'; mt.userData.patina = { style: 'paint', edge: 0, hair: 0.3, dust: 0.6 }; M['atlas:' + name] = mt; }
   // room on the sheet for a picture of w x h metres; the same key gives the same picture. px: dots a metre
   function art(key, w, h, draw, px = 150) { let a = SH.at.get(key); if (a) return a; let W = Math.min(1020, Math.max(16, Math.round(w * px))), H = Math.min(1020, Math.max(16, Math.round(h * px))); if (SH.x + W + 4 > SH.W) { SH.x = 0; SH.y += SH.h + 4; SH.h = 0; } if (SH.y + H + 4 > SH.H) { console.warn('[old-poway] sign sheet full', name, key); return [0, 0, 0.01, 0.01]; }
@@ -86,7 +87,7 @@ export function townKit(Cx, name) {
   const gy = (x, z) => { const q = px([x, 0, z]); return Cx.heightAt(q[0] + Cx.x, q[2] + Cx.z) - m[3]; }, wflat = f => { const o = []; for (let i = 0; i < f.length; i += 2) { const q = px([f[i], 0, f[i + 1]]); o.push(q[0] + Cx.x, q[2] + Cx.z); } return o; };
   const solid = (f, y0, y1) => Cx.solid(wflat(f), y0 + m[3], y1 + m[3]), block = (x0, x1, z0, z1, y0, y1) => solid([x0, z0, x1, z0, x1, z1, x0, z1], y0, y1), floor = (f, y) => Cx.floor && Cx.floor(wflat(f), y + m[3]);
   const level = (v, fn) => { const o = lv; lv = v; try { fn(); } finally { lv = o; } };
-  const P = { THREE, C: Cx, M, R, pick, rnd, name, at, near: f => level(2, f), far: f => level(0, f), main: f => level(1, f), gy, solid, block, floor, quad, tri, board, box, rod, tube, lathe, prism, face, sign, art, add, sub, cross, nrm, len, get lv() { return lv; } };
+  const P = { px, nx, lamps: [], skin: '', under: (f, fn) => { const o = SKY; SKY = f; try { fn(); } finally { SKY = o; } }, THREE, C: Cx, M, R, pick, rnd, name, at, near: f => level(2, f), far: f => level(0, f), main: f => level(1, f), gy, solid, block, floor, quad, tri, board, box, rod, tube, lathe, prism, face, sign, art, add, sub, cross, nrm, len, get lv() { return lv; } };
   // light on a surface: o its middle, a and b half its two sides
   P.pool = (o, a, b, c, k = 1) => { const q = rgb(c, k), n = nrm(cross(a, b)); quad('pool', sub(sub(o, a), b), sub(add(o, a), b), add(add(o, a), b), add(sub(o, a), b), n, [0, 0, 1, 0, 1, 1, 0, 1], q, [0, 0, 0, 0]); };
   // a stain (mats.js M.stain) on any face: o the middle, a and b half its width and height as vectors, c the colour it multiplies by, k how strong, kind 0 blot 1 runs 2 dragged 3 splash
@@ -98,6 +99,7 @@ export function townKit(Cx, name) {
 
   // ---- done: three groups of merged meshes, and the ranges they show at
   P.done = (o = {}) => {
+    if (P.lamps.length && name !== 'train') { const pl = { seen: 0, lamps: P.lamps.map(l => ({ ...l, x: l.x + Cx.x, z: l.z + Cx.z })) }; M.book.places.add(pl); Cx.each((dt, night, you) => { M.book.places.add(pl); M.book.tick(pl, you); }); }
     const G = LV.map((L, i) => { const g = new THREE.Group(); g.name = ['far', 'main', 'near'][i]; for (const [k, b] of L) { if (!b.i.length) continue; const geo = new THREE.BufferGeometry(), nv = b.p.length / 3, i8 = new Int8Array(nv * 4), c8 = new Uint8Array(nv * 4), w8 = new Uint8Array(nv * 4); for (let j = 0; j < nv; j++) { for (let q = 0; q < 3; q++) i8[j * 4 + q] = Math.max(-127, Math.min(127, Math.round(b.n[j * 3 + q] * 127))); for (let q = 0; q < 4; q++) { w8[j * 4 + q] = Math.max(0, Math.min(255, Math.round(b.w[j * 4 + q] * 255))); } }
         const kit = k.startsWith('k:'), pl = k === 'pool', mat = kit ? Cx.K.mat(k.slice(2)) : M[k]; if (!mat) { console.warn('[old-poway] no material', k); continue; }
         geo.setAttribute('position', new THREE.Float32BufferAttribute(b.p, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(i8, 4, true));

@@ -5,15 +5,18 @@
 //   room   window glass with a room behind it: the ray through the glass is followed to the walls of a box, its floor and a row of things standing half way in
 //          (after van Dongen, Interior Mapping, 2008; the way big city games furnish thousands of windows with no geometry at all)
 //   soft   cloth, leaves, grass: two-sided, the light comes through
+//   bulb   the clear glass of a lamp, its filament in it (lamps.js)
 //   pool   what a lamp throws on what's near it: it multiplies what is drawn there already, so planks stay planks, only lit
 // aE: how far a corner is from its face's edges, metres [along, of, up, of]. aW: four small numbers, wood: peel, bare, grime, seed; hard: roughness, metal, rust, glow
-// (glow under a half: burns by night only; over: by day too).
+// (glow under a half: burns by night only; over: by day too). The corners' alpha on wood, hard and soft: how much of the sky reaches it (kit.js P.under), so a hall is dark by day.
+// peel.webp: how readily each spot lets go of its paint, from two scans (red and blue, evenly spread: a share t of the face is under t), and in green its hairline cracks (LICENSE.md beside it)
 import { WEAR, WEAR_BUMP } from '../../wear.js';
+import { LAMP_HEAD, LAMP_VERT, LAMP_LIT, lampBook, bulbGlass } from './lamps.js';
 const HERE = import.meta.url, PBR = n => new URL('../../../../assets/pbr/' + n, HERE).href, BY = new WeakMap();
 export const preview = () => typeof window === 'undefined' || !!globalThis.VIEW || !globalThis.document?.body; // the drawing tools, not the game
 
-const HEAD_V = '#include <common>\nattribute vec4 aE; attribute vec4 aW; varying vec4 vE; varying vec4 vW; varying vec2 vM;';
-const HEAD_F = '#include <common>\nvarying vec4 vE; varying vec4 vW; varying vec2 vM; uniform float uNt; float gRel = 0.0, gBare = 0.0, gChip = 0.0;\n' + WEAR + WEAR_BUMP + /* glsl */`
+const HEAD_V = '#include <common>\nattribute vec4 aE; attribute vec4 aW; varying vec4 vE; varying vec4 vW; varying vec2 vM; varying vec3 vPw;';
+const HEAD_F = '#include <common>\n' + LAMP_HEAD + 'uniform sampler2D uPeel; varying vec4 vE; varying vec4 vW; varying vec2 vM; uniform float uNt; float gRel = 0.0, gBare = 0.0, gChip = 0.0;\n' + WEAR + WEAR_BUMP + /* glsl */`
 float eD(vec4 e) { return min(min(e.x, e.y - e.x), min(e.z, e.w - e.z)); }
 float eRound(float d, float r) { float q = clamp(r - d, 0.0, r); return sqrt(max(r * r - q * q, 0.0)) - r; } // a planed edge: a small quarter round
 float nearK() { return 1.0 - smoothstep(9.0, 20.0, length(vViewPosition)); }`;
@@ -23,26 +26,30 @@ export function townMats(THREE, K, night) {
   let M = BY.get(K); if (M) return M; BY.set(K, M = {});
   const tl = new THREE.TextureLoader(), T = K.T || {};
   const load = (n, srgb, blank) => { const t = tl.load(PBR(n), undefined, undefined, () => { }); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
-  const scan = (n, k) => T[n] && T[n][k] || load(`${n}_${k}.webp`, k === 'c'), wear = T.wear && T.wear.c || load('wear.webp', false);
+  const scan = (n, k) => T[n] && T[n][k] || load(`${n}_${k}.webp`, k === 'c'), wear = T.wear && T.wear.c || load('wear.webp', false), peel = tl.load(new URL('../../../../assets/towns/old-poway/peel.webp', HERE).href, undefined, undefined, () => { }); peel.wrapS = peel.wrapT = THREE.RepeatWrapping; peel.anisotropy = 8;
+  const book = M.book = lampBook(THREE, night);
   const canvas = (w, h, draw, srgb = true) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
   M.canvas = canvas; M.wear = wear; M.scan = scan;
-  const own = (m, key, edit) => { m.onBeforeCompile = sh => { Object.assign(sh.uniforms, { uWear: { value: wear }, uNt: night }); sh.vertexShader = sh.vertexShader.replace('#include <common>', HEAD_V).replace('#include <begin_vertex>', '#include <begin_vertex>\nvE = aE; vW = aW; vM = uv;'); sh.fragmentShader = sh.fragmentShader.replace('#include <common>', HEAD_F).replace('#include <normal_fragment_maps>', BUMP); edit(sh); }; m.customProgramCacheKey = () => 'op-' + key; m.name = 'op:' + key; return m; };
+  const own = (m, key, edit) => { m.onBeforeCompile = sh => { Object.assign(sh.uniforms, { uWear: { value: wear }, uPeel: { value: peel }, uNt: night }, book.U); sh.vertexShader = sh.vertexShader.replace('#include <common>', HEAD_V).replace(...LAMP_VERT).replace('#include <begin_vertex>', '#include <begin_vertex>\nvE = aE; vW = aW; vM = uv;'); sh.fragmentShader = sh.fragmentShader.replace('#include <common>', HEAD_F).replace('#include <normal_fragment_maps>', BUMP); edit(sh); sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>' + LAMP_LIT); if (key === 'wood' || key === 'hard' || key === 'soft') sh.fragmentShader = sh.fragmentShader.replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.indirectDiffuse *= vColor.a; reflectedLight.indirectSpecular *= vColor.a;'); }; m.customProgramCacheKey = () => 'op-' + key; m.name = 'op:' + key; return m; };
 
   // ---- wood. uv: across the board and along it, in metres; the scan's planks are 0.32 m wide in a 1.6 m tile, a board keeps inside one of them
   M.wood = own(new THREE.MeshStandardMaterial({ map: scan('wood', 'c'), normalMap: scan('wood', 'n'), vertexColors: true, roughness: 1, metalness: 0 }), 'wood', sh => {
     sh.vertexShader = sh.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\nfloat pk = floor(fract(aW.w * 13.7) * 5.0); vMapUv = vec2((pk + 0.09 + 0.82 * fract(clamp(uv.x, 0.0, 0.3) / 0.3001)) / 5.0, uv.y / 1.6 + aW.w * 3.1); vNormalMapUv = vMapUv;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '').replace('#include <color_fragment>', /* glsl */`
 { vec3 g = texture2D(map, vMapUv).rgb, a = textureLod(map, vMapUv, 9.0).rgb; float L = clamp(dot(g, vec3(0.3, 0.6, 0.1)) / max(0.01, dot(a, vec3(0.3, 0.6, 0.1))), 0.25, 2.2), far = 1.0 - nearK(), d = eD(vE), sd = vW.w * 17.0; gBare = vW.y;
-  float n = wFlake(vM * vec2(1.0, 0.33) + sd, 0.62) * 0.6 + wFlake(vM.yx * vec2(0.4, 1.0) + sd * 1.7, 0.15) * 0.4, big = wFlake(vM * vec2(0.5, 0.3) + sd * 0.3, 2.9), lim = vW.x * (0.06 + 0.66 * smoothstep(0.42, 0.95, big)) + vW.x * 0.3 * (1.0 - smoothstep(0.0, 0.02, d)) * (1.0 - far);
-  gChip = (1.0 - smoothstep(lim - 0.05, lim, n)) * step(0.01, vW.x) * (1.0 - vW.y); float rim = ((1.0 - smoothstep(lim, lim + 0.07, n)) * (1.0 - vW.y) - gChip) * step(0.01, vW.x);
-  vec3 grey = mix(vec3(0.33, 0.29, 0.245), vec3(0.23, 0.19, 0.15), wFlake(vM.yx + sd, 1.1)) * L, col = vColor.rgb; float fd = wFlake(vM.yx * 0.31 + sd * 0.7, 3.7), rub = (1.0 - smoothstep(0.002, 0.016, d)) * smoothstep(0.35, 0.7, n) * (1.0 - far); vec3 paint = mix(col, dot(col, vec3(0.4, 0.45, 0.15)) * vec3(1.2, 1.0, 0.8) + vec3(0.02, 0.016, 0.01), 0.1 + 0.24 * big) * mix(1.0, L, 0.2 + 0.2 * (1.0 - far)) * (0.84 + 0.32 * fd); paint = mix(paint, paint * 1.35 + vec3(0.03, 0.025, 0.018), rub * 0.6);
-  paint *= 1.0 - 0.3 * smoothstep(0.4, 0.92, max(paint.r, max(paint.g, paint.b))); // (white paint out of doors is never white)
-  float ck = smoothstep(0.74, 0.9, wFlake(vec2(vM.x * 2.6 + sd * 2.3, vM.y * 0.07 + sd), 0.42)) * min(1.0, vW.x * 1.6) * (1.0 - far); paint *= 1.0 - 0.5 * ck; // hairline splits along the grain
-  vec3 bare = mix(col, grey, 0.16 + 0.3 * smoothstep(0.55, 0.95, big)) * mix(0.35, 1.0, clamp(L, 0.0, 1.0)) * (0.82 + 0.3 * L);
-  diffuseColor.rgb = mix(mix(paint, grey, gChip), bare, vW.y); diffuseColor.rgb *= 1.0 - 0.3 * max(rim, 0.0);
+  // where the paint lets go: one of two scans a board, turned to run along it; far off, where flakes are smaller than a dot, only their share is left
+  float two = step(0.55, fract(vW.w * 7.31)); vec2 pu = vec2(vM.x + sd * 0.731, vM.y + sd * 1.37) / mix(0.762, 1.1, two); vec3 pe = texture2D(uPeel, pu).rgb; float fl = mix(pe.r, pe.b, two), ft = smoothstep(0.004, 0.05, max(length(dFdx(pu)), length(dFdy(pu)))), on = step(0.01, vW.x) * (1.0 - vW.y), crk = smoothstep(0.3, 0.85, pe.g) * (1.0 - ft);
+  float n = wFlake(vM * vec2(1.0, 0.33) + sd, 0.62), big = wFlake(vM * vec2(0.5, 0.3) + sd * 0.3, 2.9), lim = min(0.96, vW.x * (0.04 + 0.86 * smoothstep(0.24, 0.9, big * 0.72 + n * 0.28)) + vW.x * 0.34 * (1.0 - smoothstep(0.0, 0.024, d)) * (1.0 - far));
+  gChip = mix(1.0 - smoothstep(lim - 0.02, lim + 0.014, fl), lim, ft) * on; float coat = max(0.0, mix(1.0 - smoothstep(lim + 0.055, lim + 0.085, fl), min(1.0, lim + 0.07), ft) * on - gChip), lip = (smoothstep(lim - 0.01, lim + 0.02, fl) - smoothstep(lim + 0.02, lim + 0.06, fl)) * on * (1.0 - ft), nook = smoothstep(lim - 0.09, lim, fl) * gChip * (1.0 - ft);
+  vec3 grey = mix(vec3(0.33, 0.29, 0.245), vec3(0.21, 0.175, 0.14), wFlake(vM.yx + sd, 1.1)) * L, col = vColor.rgb; float lm = dot(col, vec3(0.4, 0.45, 0.15)), fd = wFlake(vM.yx * 0.31 + sd * 0.7, 3.7); vec3 paint = mix(col, lm * vec3(1.16, 1.0, 0.82) + vec3(0.016, 0.013, 0.008), 0.12 + 0.3 * big) * mix(1.0, L, 0.2 + 0.2 * (1.0 - far)) * (0.78 + 0.34 * fd);
+  paint *= 1.0 - 0.34 * smoothstep(0.36, 0.9, max(paint.r, max(paint.g, paint.b))); // (white paint out of doors is never white)
+  paint = mix(paint, mix(vec3(0.34, 0.325, 0.275), vec3(0.19, 0.205, 0.16), smoothstep(0.3, 0.5, lm)) * (0.75 + 0.5 * n), min(1.0, coat)); // under the last coat, an older one: a pale primer, or a green
+  paint *= (1.0 - 0.62 * crk * min(1.0, vW.x * 1.7)) * (1.0 + 0.4 * lip); // split along the grain; a lifted edge catches the light
+  float keep = mix(smoothstep(0.24, 0.66, fl), 0.5, ft); vec3 bare = mix(mix(col * 1.05, grey, 0.34 + 0.36 * smoothstep(0.42, 0.92, big)), col * vec3(0.74, 0.7, 0.66), keep) * mix(0.35, 1.0, clamp(L, 0.0, 1.0)) * (0.8 + 0.3 * L) * (1.0 - 0.6 * crk); // stained boards: silver where the weather took the stain, dark where it holds, checked along the grain
+  diffuseColor.rgb = mix(mix(paint, grey * (1.0 - 0.5 * nook) * (1.0 - 0.45 * crk), gChip), bare, vW.y);
   float run = wFlake(vec2(vM.x * 1.3 + sd, vM.y * 0.12), 1.3); diffuseColor.rgb *= 1.0 - vW.z * (0.18 + 0.62 * smoothstep(0.45, 0.95, run)) * vec3(0.62, 0.7, 0.82);
   float lin = 1.0 - smoothstep(0.0, 0.004, d); diffuseColor.rgb *= 1.0 - 0.35 * lin * (1.0 - far);
-  gRel = eRound(d, 0.006) - 0.0011 * gChip + 0.0009 * (L - 1.0) * vW.y - 0.0009 * ck * (1.0 - vW.y); }`)
+  gRel = eRound(d, 0.006) - 0.0011 * gChip - 0.0004 * coat + 0.0006 * lip + 0.0009 * (L - 1.0) * vW.y - 0.0011 * crk; }`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(0.68 + 0.14 * vW.x, 0.9, max(gChip, vW.y));')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(mix(nonPerturbedNormal, normal, max(gBare, gChip) * 0.72 + 0.26));'); });
   M.wood.userData.patina = { style: 'rough', hair: 0, edge: 0, grain: 0.35, dust: 0.7, runs: 0.35 };
@@ -80,7 +87,7 @@ export function townMats(THREE, K, night) {
   // ---- what lies on the ground: scans with an edge that thins out (the corners' alpha), so a path ends in dust and not in a line
   const laid = (name, set, tile, o = {}) => { const m = own(new THREE.MeshStandardMaterial({ map: scan(set, 'c'), normalMap: scan(set, 'n'), vertexColors: true, roughness: 0.95, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4, ...o }), name, sh => {
     sh.vertexShader = sh.vertexShader.replace('#include <uv_vertex>', `#include <uv_vertex>\nvMapUv = uv / ${tile.toFixed(2)}; vNormalMapUv = vMapUv;`);
-    sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', /* glsl */`diffuseColor.rgb *= vColor.rgb * (0.8 + 0.4 * wFlake(vM, 6.3)); { float a = vColor.a, n = wFlake(vM, 0.9) * 0.65 + wFlake(vM.yx, 0.23) * 0.35; diffuseColor.a = smoothstep(n * 0.75, n * 0.75 + 0.22, a); if (diffuseColor.a < 0.02) discard; gRel = 0.0; }`); }); m.userData.patina = { style: 'rough', hair: 0, edge: 0, runs: 0 }; return m; };
+    sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', /* glsl */`diffuseColor.rgb *= vColor.rgb * (0.72 + 0.46 * wFlake(vM, 6.3)); { float e1 = smoothstep(0.42, 0.95, wFlake(vM * 0.8 + 4.7, 2.7) * 0.6 + wFlake(vM.yx, 0.7) * 0.4); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.15, 0.115, 0.08) * (0.7 + 0.6 * wFlake(vM, 0.19)), 0.62 * e1); } { float a = vColor.a, n = wFlake(vM, 0.9) * 0.65 + wFlake(vM.yx, 0.23) * 0.35; diffuseColor.a = smoothstep(n * 0.75, n * 0.75 + 0.22, a); if (diffuseColor.a < 0.02) discard; gRel = 0.0; }`); }); m.userData.patina = { style: 'rough', hair: 0, edge: 0, runs: 0 }; return m; };
   M.dg = laid('dg', 'dg', 2.2);
 
   // ---- brick laid flat in herringbone, sand in the joints, each brick its own colour and tilt; and split stone. A bump map drawn from the same height
@@ -116,6 +123,7 @@ export function townMats(THREE, K, night) {
         else { float t = (vU.y + 1.0) * 0.5; a = smoothstep(0.95, 0.0, t + (n - 0.5) * 0.75); a *= a * smoothstep(1.0, 0.98, abs(vU.x)); }
         a = clamp(a, 0.0, 1.0) * vC.a * (1.0 - smoothstep(38.0, 58.0, vD)); if (a < 0.012) discard; gl_FragColor = vec4(mix(vec3(1.0), vC.rgb, a), 1.0); }` });
 
+  M.bulb = bulbGlass(THREE, night);
   M.room = roomGlass(THREE, canvas, wear, night);
   return M;
 }
