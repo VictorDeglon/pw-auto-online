@@ -45,7 +45,7 @@ float cloudAt(vec3 p, bool fine) { // extinction a metre
   float hf = (alt(p) - ${BASE.toFixed(1)}) / ${THICK.toFixed(1)}; if (hf <= 0. || hf >= 1.) return 0.;
   vec3 q = vec3(p.xz + uCam.xz - uWindO, hf * ${THICK.toFixed(1)}).xzy; q.xz += hf * 260.; // the tops lean downwind
   // the weather: where there's cloud at all, in patches some kilometres across
-  float w = texture(tShape, vec3(q.xz / 26000., .31 + uT * .00012)).g * .62 + texture(tShape, vec3(q.zx / 9700., .77)).g * .38;
+  float w = texture(tShape, vec3(q.xz / 26000., .31 + uT * .00012)).g * .8 + texture(tShape, vec3(q.zx / 9700., .77)).g * .2; // (more of the small one leaves single balls of cloud about the sky)
   // (few clouds: small patches, each a whole cloud inside a narrow edge, not scraps of big ones)
   float lo = .86 - uCov * .92, e0 = smoothstep(lo, lo + mix(.11, .32, sat(uCov * 1.8)), w + .12), c = e0 * mix(.74, .97, uCov); if (c <= .01) return 0.;
   // cumulus: flat feet, round shoulders, the bigger the cover the taller; an overcast is a thick low deck

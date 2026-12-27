@@ -24,7 +24,7 @@ const fbm = (x, y, o = 4) => { let r = 0, a = 0.5, t = 0; for (let i = 0; i < o;
 export async function studio() {
   const home = [join(ROOT, 'build/softshot'), ...(existsSync(resolve(ROOT, '..')) ? readdirSync(resolve(ROOT, '..')).map(d => resolve(ROOT, '..', d, 'build/softshot')) : [])].find(d => existsSync(join(d, 'node_modules/@napi-rs/canvas')) && existsSync(join(d, 'node_modules/three')));
   if (!home) throw new Error('first: npm i --prefix build/softshot @napi-rs/canvas three@0.160.0');
-  const { createCanvas, loadImage, Image } = createRequire(join(home, 'x.js'))('@napi-rs/canvas');
+  const { createCanvas, loadImage, Image, GlobalFonts } = createRequire(join(home, 'x.js'))('@napi-rs/canvas'); for (const f of ['Overpass']) for (const d of [join(ROOT, 'build/softshot'), home]) if (existsSync(join(d, f + '.ttf'))) { GlobalFonts.registerFromPath(join(d, f + '.ttf'), f); break; } // (the road signs' lettering; the browser has it from Google Fonts)
   // the game's modules are .js without a package.json, and import 'three' by name: a copy that says so, next to the library
   const TMP = mkdtempSync(join(tmpdir(), 'softshot-')); process.on('exit', () => rmSync(TMP, { recursive: true, force: true })); cpSync(ROOT + '/src', TMP + '/src', { recursive: true }); writeFileSync(TMP + '/package.json', '{"type":"module"}'); symlinkSync(join(home, 'node_modules'), TMP + '/node_modules');
   writeFileSync(TMP + '/three.js', "export * from 'three';"); const THREE = await import(pathToFileURL(TMP + '/three.js').href), game = f => import(pathToFileURL(join(TMP, f)).href), file = u => join(ROOT, String(u).replace(/^(\.\/|\/)/, '').replace(/[?#].*/, ''));
@@ -145,7 +145,7 @@ export async function studio() {
     if (out) writeFileSync(out, /\.png$/.test(out) ? await C.encode('png') : await C.encode('jpeg', quality)); console.log(`[softshot] ${out || ''} ${tris | 0} triangles, ${((performance.now() - t0) / 1000).toFixed(1)} s${odd.size ? '; not drawn (a shader of its own, give it userData.soft): ' + [...odd].join(', ') : ''}`); return C;
   }
   const photo = async f => { try { const i = await img(join(ROOT, f)), c = createCanvas(i.width, i.height), g = c.getContext('2d'); g.drawImage(i, 0, 0); return { w: i.width, h: i.height, d: g.getImageData(0, 0, i.width, i.height).data }; } catch (e) { return null; } }; // a picture's pixels, or null
-  return { photo, THREE, T, game, canvasTex, ground, groundMat, turf, tree, shoot, createCanvas, loadImage, root: ROOT };
+  return { home, photo, THREE, T, game, canvasTex, ground, groundMat, turf, tree, shoot, createCanvas, loadImage, root: ROOT };
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
