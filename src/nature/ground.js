@@ -192,10 +192,10 @@ float tfClover(vec2 p, float field) { return smoothstep(0.57, 0.72, tfN(tfT(p, 0
 vec3 turf(vec2 p, float field, vec2 look, float dist, vec2 sun, float pick, float h, float well) { // well: how it does here, -1 straw .. 1 lush (paint.js)
   float lot = tfN(p * 0.036 + 40.1), big = tfN(tfT(p, 0.13, 21.3)), mid = tfN(tfT(p, 0.62, 3.7)), kin = tfN(tfT(p, 0.9, 61.7));
   // a watered lawn in the sun is a warm green, near (115, 140, 65) in photographs of Poway's parks; those are the more even, the yards each their own
-  vec3 c = mix(vec3(0.138, 0.205, 0.052), vec3(0.178, 0.242, 0.062), smoothstep(0.3, 0.7, mix(lot, 0.55, field * 0.6) + (big - 0.5) * 0.3));
+  vec3 c = mix(vec3(0.186, 0.226, 0.126), vec3(0.22, 0.256, 0.144), smoothstep(0.3, 0.7, mix(lot, 0.55, field * 0.6) + (big - 0.5) * 0.3));
   // never one grass: fine blue-green fescue, broad yellow-green rye, pale creeping Bermuda, blade by blade through each other, one kind or another thicker in places
   float k = kin * 0.5 + pick * 0.75 - 0.125;
-  c = mix(c, vec3(0.104, 0.178, 0.054), smoothstep(0.54, 0.66, k) * 0.75); c = mix(c, vec3(0.222, 0.27, 0.074), smoothstep(0.42, 0.3, k) * 0.72); c = mix(c, vec3(0.25, 0.262, 0.12), smoothstep(0.2, 0.12, k) * 0.7);
+  c = mix(c, vec3(0.14, 0.192, 0.112), smoothstep(0.54, 0.66, k) * 0.75); c = mix(c, vec3(0.252, 0.28, 0.15), smoothstep(0.42, 0.3, k) * 0.72); c = mix(c, vec3(0.25, 0.262, 0.12), smoothstep(0.2, 0.12, k) * 0.7);
   c = mix(c, mix(vec3(0.3, 0.25, 0.125), vec3(0.2, 0.22, 0.075), smoothstep(0.35, 0.7, mid)), smoothstep(0.76, 0.9, lot + (big - 0.5) * 0.25 + (pick - 0.5) * 0.1) * (1.0 - field) * 0.75);
   c = mix(c, vec3(0.092, 0.17, 0.058), tfClover(p, field) * 0.7);
   c = mix(c, vec3(0.3, 0.25, 0.122), smoothstep(0.62, 0.95, big + (pick - 0.5) * 0.5) * mix(0.5, 0.16, field)); // straw where the sprinklers miss
@@ -425,7 +425,7 @@ export function groundPatch(ground, opts = {}) {
         // dry grass = golden mid-tones; soil = bright or grey (trails, graded lots, DG yards);
         // rock = steep, or bright neutral spots on slopes (granite outcrops)
         float wLawn = smoothstep(0.10, 0.20, green) * smoothstep(0.065, 0.095, lum);
-        float wLit = max(1.0 - smoothstep(0.03, 0.055, lum), smoothstep(0.03, 0.12, green) * (1.0 - smoothstep(0.06, 0.085, lum))) * (1.0 - wLawn);
+        float scK = smoothstep(0.5, 0.6, bB.a), wLit = max(1.0 - smoothstep(0.03 + 0.03 * scK, 0.055 + 0.045 * scK, lum), smoothstep(0.03, 0.12, green) * (1.0 - smoothstep(0.06, 0.085, lum))) * (1.0 - wLawn);
         float wDry = smoothstep(0.14, 0.24, yellow + 0.1 * (macro - 0.5)) * smoothstep(0.05, 0.075, lum) * (1.0 - smoothstep(0.14, 0.19, lum))
                    * (1.0 - smoothstep(0.04, 0.1, green)) * (1.0 - wLawn) * (1.0 - wLit);
         float wSoil = max(0.0, 1.0 - wLawn - wLit - wDry);
@@ -475,10 +475,10 @@ export function groundPatch(ground, opts = {}) {
           hollow = gCut;
         #endif
         { float br = smoothstep(0.57, 0.68, gFbm2(vWp.xz * 0.29 + 5.7) + (gNoise(vWp.xz * 1.1 + 2.0) - 0.5) * 0.16) * w.y * 0.7; w.y -= br; w.x += br; } // the thatch is worn through in places
-        // which dirt it is: split clay on the flats and in the hollows, stones on the slopes and spurs, crumbs between the plants
-        float kCrack = 0.5 * smoothstep(0.7, 0.88, gFbm2(vWp.xz * 0.083 + 61.3) + (gNoise(vWp.xz * 0.47 + 12.9) - 0.5) * 0.2 + clamp(hollow, 0.0, 0.4) * 0.6) * (1.0 - smoothstep(0.012, 0.07, 1.0 - Nw.y)) * (1.0 - xeri) * (1.0 - washK) * (1.0 - wSand);
-        float kStony = smoothstep(0.47, 0.6, gFbm2(vWp.xz * 0.15 + 33.1) + (gNoise(vWp.xz * 0.9 + 3.0) - 0.5) * 0.24 + smoothstep(0.02, 0.2, 1.0 - Nw.y) * 0.2 + thin * 0.4 + washK * 0.5) * (1.0 - kCrack) * (1.0 - wSand) * (1.0 - xeri * 0.6);
-        float kClod = smoothstep(0.06, 0.45, w.w + w.y * 0.8) * smoothstep(0.36, 0.56, gNoise(vWp.xz * 0.61 + 80.0)) * (1.0 - kCrack) * (1.0 - kStony) * (1.0 - wSand) * (1.0 - xeri);
+        // which dirt it is: split clay on the flats and in the hollows, stones on spurs and in washes, crumbs between the plants and on every slope (the stony scan has fine cracks in it: not on a bank)
+        float kCrack = 0.4 * smoothstep(0.04, 0.2, hollow) * smoothstep(0.7, 0.88, gFbm2(vWp.xz * 0.083 + 61.3) + (gNoise(vWp.xz * 0.47 + 12.9) - 0.5) * 0.2 + clamp(hollow, 0.0, 0.4) * 0.6) * (1.0 - smoothstep(0.012, 0.07, 1.0 - Nw.y)) * (1.0 - xeri) * (1.0 - washK) * (1.0 - wSand);
+        float kStony = smoothstep(0.47, 0.6, gFbm2(vWp.xz * 0.15 + 33.1) + (gNoise(vWp.xz * 0.9 + 3.0) - 0.5) * 0.24 + smoothstep(0.02, 0.2, 1.0 - Nw.y) * 0.2 + washK * 0.5) * (1.0 - smoothstep(0.1, 0.4, rise)) * 0.7 * (1.0 - kCrack) * (1.0 - wSand) * (1.0 - xeri * 0.6);
+        float kClod = max(smoothstep(0.06, 0.45, w.w + w.y * 0.8) * smoothstep(0.36, 0.56, gNoise(vWp.xz * 0.61 + 80.0)), smoothstep(0.12, 0.5, rise) * smoothstep(0.2, 0.5, gFbm2(vWp.xz * 0.21 + 14.0))) * (1.0 - kCrack) * (1.0 - kStony) * (1.0 - wSand) * (1.0 - xeri);
         { float crumb = bare * smoothstep(0.72, 0.95, pt.w) * (1.0 - dent), tread = dent * smoothstep(0.55, 0.9, pt.w); kClod = max(kClod * (1.0 - tread), max(crumb * 0.9, rim * smoothstep(0.34, 0.6, gNoise(vWp.xz * 2.3 + 7.0)))); kStony = max(kStony * (1.0 - bare * 0.7), rim * smoothstep(0.42, 0.66, gNoise(vWp.xz * 1.7 + 19.0))); kCrack = max(kCrack * (1.0 - crumb), lawnBare * smoothstep(0.55, 0.8, gNoise(vWp.xz * 0.9 + 51.0)) * (1.0 - crumb) * (1.0 - dent) * 0.35); } // fresh crumbs where it was thrown up; a path is packed smooth, its crumbs and stones at the edges
         float kLeaf = smoothstep(0.42, 0.6, gNoise(vWp.xz * 0.43 + 27.0) + (gNoise(vWp.xz * 1.9) - 0.5) * 0.3);
         // the painted ground: every layer in its own colour, near and far. The photo only says which layer goes where
@@ -491,7 +491,7 @@ export function groundPatch(ground, opts = {}) {
         cSoil = mix(cSoil, vec3(0.37, 0.295, 0.2) * (0.86 + 0.28 * gNoise(vWp.xz * 1.3)), washK * 0.8); // a wash's pale grit
         cSoil *= mix(vec3(1.0), vec3(1.2, 1.24, 1.3), kCrack * 0.85) * mix(1.0, 0.74, kClod) * (1.0 + 0.13 * dent * smoothstep(0.6, 0.95, pt.w) - 0.2 * rim); // clay bakes pale, crumbs lie dark
         float greenish = smoothstep(0.55, 0.8, macro2), pale = smoothstep(0.62, 0.85, gFbm2(vWp.xz * 0.06 + 9.7));
-        vec3 cDry = mix(mix(vec3(0.25, 0.18, 0.08), vec3(0.15, 0.135, 0.06), greenish), vec3(0.33, 0.26, 0.135), pale * (1.0 - greenish)) * (0.85 + 0.3 * macro) * bB.rgb; // golden thatch, olive where it's greener, straw in the sun
+        vec3 cDry = mix(mix(vec3(0.27, 0.182, 0.092), vec3(0.155, 0.138, 0.066), greenish), vec3(0.35, 0.262, 0.148), pale * (1.0 - greenish)) * (0.85 + 0.3 * macro) * bB.rgb; // golden thatch, olive where it's greener, straw in the sun
         vec3 cLawn = vec3(0.0); if (w.z > 0.0) { vec2 look = vWp.xz - cameraPosition.xz; vec2 sH = vec2(0.6, 0.3);
           #if NUM_DIR_LIGHTS > 0
             vec3 sW = (vec4(directionalLights[0].direction, 0.0) * viewMatrix).xyz; sH = sW.xz / max(sW.y, 0.2);
@@ -540,7 +540,7 @@ export function groundPatch(ground, opts = {}) {
             if (kCrack > 0.01) { float dk = kCrack * (1.0 - smoothstep(24.0, 60.0, dd) * 0.5); float up = smoothstep(0.16, 0.52, L0.a); sC *= mix(1.0, mix(0.28, 1.0, up), dk); gPit = dk * (1.0 - up); } } // the cracks go down into the dark
           if (w.y > 0.01) { L1 = gLayer(1, pp, n1); v1 = gCav; }
           if (w.z > 0.01) L2 = gLayer(2, pp, n2);
-          if (w.w > 0.01) { L3 = gLayer(3, pp, n3); v3 = gCav; float kl = kLeaf * (1.0 - xeri); if (kl > 0.01) { vec3 nk; vec4 Lk = gLayer(9, pp, nk); float t = clamp((kl * 2.0 - 1.0 + (Lk.a - L3.a) * 0.7) * 3.0 + 0.5, 0.0, 1.0); L3 = mix(L3, vec4(Lk.rgb * vec3(0.86, 1.02, 1.12), Lk.a), t); n3 = normalize(mix(n3, nk, t)); v3 = mix(v3, gCav, t); } }
+          if (w.w > 0.01) { L3 = gLayer(3, pp, n3); v3 = gCav; float kl = kLeaf * (1.0 - xeri); if (kl > 0.01) { vec3 nk; vec4 Lk = gLayer(9, pp, nk); float t = clamp((kl * 2.0 - 1.0 + (gNoise(pp * 2.7 + 5.0) - 0.5) * 0.8) * 0.8 + (Lk.a - L3.a) * 1.3 + 0.5, 0.0, 1.0); L3 = mix(L3, vec4(mix(Lk.rgb / gMean[9] * gMean[3], Lk.rgb * vec3(0.86, 1.02, 1.12), 0.33), Lk.a), t); n3 = normalize(mix(n3, nk, t)); v3 = mix(v3, gCav, t); } }
           if (wRock > 0.01) LR = gRock(vWp, Nw, nR);
           // height blend: the layer whose texture stands higher wins at the transition
           vec4 h4 = vec4(L0.a, L1.a, L2.a, L3.a) * 0.6 + w * 1.0; float hr = LR.a * 0.6 + wRock;

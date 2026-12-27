@@ -38,7 +38,7 @@ const NOU = 0.76; // R3-4 NO U-TURN, 30" square
 export function createSignals(THREE, ctx) {
   const { inters, edges, nodeEdges, NX } = ctx;
   const heightAt = ctx.heightAt || (() => 0), mats = ctx.materials || {}, walkMode = ctx.walkMode || 'parallel';
-  const FONT = ctx.signFont || '"Barlow Condensed", "Arial Narrow", Arial, sans-serif';
+  const FONT = ctx.signFont || 'Overpass, "Barlow Condensed", "Arial Narrow", Arial, sans-serif';
   const LINE_Y = ctx.lineY != null ? ctx.lineY : 0.18, school = ctx.school || (() => false), XW_SCHOOL = [0.96, 0.78, 0.08];
   const V3 = THREE.Vector3, UP = new V3(0, 1, 0);
 

@@ -49,7 +49,7 @@ vec3 wUnder(float k, float deep, float n) {
 export const WEAR_BUMP = /* glsl */`
 vec3 wBump(vec3 eye, vec3 N, float h, float fd) {
   vec3 sx = dFdx(eye), sy = dFdy(eye), r1 = cross(sy, N), r2 = cross(N, sx); float det = dot(sx, r1) * fd;
-  vec3 g = sign(det) * (dFdx(h) * r1 + dFdy(h) * r2); return normalize(abs(det) * N - g);
+  vec3 g = sign(det) * (dFdx(h) * r1 + dFdy(h) * r2); g *= min(1.0, 0.9 * abs(det) / max(length(g), 1e-20)); return normalize(abs(det) * N - g);
 }
 `;
 export const WEAR_PIT = 'reflectedLight.indirectDiffuse *= 1.0 - 0.7 * wPit; reflectedLight.indirectSpecular *= 1.0 - wPit; reflectedLight.directSpecular *= 1.0 - wPit;';

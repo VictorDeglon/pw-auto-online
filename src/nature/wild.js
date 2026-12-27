@@ -43,9 +43,9 @@ const PL = {
   ceanothus: ['chamise', [2], [1.4, 2.8], [1, 1, 0.95], 0],
   manzanita: ['chamise', [3, 4], [1.6, 3.4], [1, 1, 1], 0],
   toyon: ['chamise', [5], [2.2, 4.0], [1, 1, 0.95], 0],
-  scruboak: ['scruboak', null, [1.6, 3.6], [0.8, 0.86, 0.66], 0],
-  laurel: ['chapbig', null, [1.6, 3.6], [0.92, 0.96, 0.78], 0],
-  lemonade: ['chap', null, [1.0, 2.2], [0.92, 0.95, 0.84], 0],
+  scruboak: ['scruboak', null, [1.6, 3.6], [0.78, 0.74, 0.6], 0],
+  laurel: ['chapbig', null, [1.6, 3.6], [0.88, 0.8, 0.68], 0],
+  lemonade: ['chap', null, [1.0, 2.2], [0.88, 0.8, 0.72], 0],
   pear: ['opuntia', null, [0.7, 1.5], [0.95, 0.97, 0.88], 1],
 };
 const COMM = { // each community's plants and their shares

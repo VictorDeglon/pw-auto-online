@@ -1,7 +1,8 @@
 {
-  "note": "Outlaws: rigged characters from Sketchfab, fitted by tools/humans/fit_outlaw.py (scaled to a height, decimated, textures resized to WebP, main bones renamed to the Rocketbox Biped's) and animated with the Rocketbox clips (src/humans.js retarget). CC BY 4.0: each is credited here and in the README. player: the default skin of a new player.",
-  "player": "Outlaw_Cowboy",
+  "note": "Outlaws: rigged characters from Sketchfab, fitted by tools/humans/fit_outlaw.py (scaled to a height, decimated, textures resized to WebP, main bones renamed to the Rocketbox Biped's) and animated with the Rocketbox clips (src/humans.js retarget). CC BY 4.0: each is credited here and in the README. player: the default skin of a new player. Hero_Marco is made here (tools/humans/people, licences in hero/LICENSE.md): lods are the same body with less detail, live means his face moves (src/people).",
+  "player": "Hero_Marco",
   "avatars": [
+    { "name": "Hero_Marco", "file": "hero/marco.glb", "lods": ["hero/marco_1.glb", "hero/marco_2.glb"], "live": true, "sex": "m", "label": "Marco Reyes", "role": "The Espola Kid" },
     { "name": "Outlaw_Cowboy", "file": "outlaws/cowboy.glb", "sex": "m", "label": "Drifter", "role": "Outlaw",
       "credit": { "title": "Western Cowboy (Rigged)", "author": "stevedaman", "licence": "CC-BY-4.0", "url": "https://sketchfab.com/3d-models/160bf043b71c458984c81c717b7483c9" } },
     { "name": "Outlaw_Gunslinger", "file": "outlaws/gunslinger.glb", "sex": "m", "label": "Tommy \"Lightning\" Reyes", "role": "Dust Devil",
