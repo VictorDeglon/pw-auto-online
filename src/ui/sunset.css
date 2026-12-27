@@ -367,6 +367,11 @@ body.pad :focus{outline:2px solid var(--flare)!important;outline-offset:3px!impo
 .journal h3{font:500 11px/1 var(--caps)!important;letter-spacing:.22em!important;color:var(--dust)!important;margin:16px 0 6px!important}
 .journal b{font-weight:600!important}
 
+/* the shooting ranges' card: score, group, splits (index.html rangeCard) */
+#topright>#rcard{position:static;margin-top:8px;background:var(--hud-well);box-shadow:var(--well-in);border-radius:8px;padding:8px 12px;text-align:right;font:500 13px/1.35 var(--ui);color:var(--bone)}
+#rcard i{display:block;font:600 11px/1.2 var(--ui);font-style:normal;letter-spacing:.08em;color:var(--ember)}
+#rcard b{font:400 22px/1.05 var(--display);letter-spacing:.02em;font-variant-numeric:tabular-nums;margin-right:4px}
+
 /* ---------------------------------------------------------------- the HUD in small glass segments */
 .gone{display:none!important}
 #topright{gap:2px!important}

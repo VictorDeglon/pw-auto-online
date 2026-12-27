@@ -422,6 +422,7 @@ button.mini{align-self:flex-start;font:700 12px/1 var(--ui);letter-spacing:.08em
   <div id="job" class="hud" hidden></div>
   <div id="wpinfo" class="hud" hidden></div>
   <div id="mstat" class="hud" hidden></div>
+  <div id="rcard" class="hud" hidden></div>
 </div>
 <div id="mapwrap" class="hud" hidden>
   <canvas id="minimap" width="210" height="210"></canvas>
@@ -686,6 +687,7 @@ import { createGunFX } from './src/guns/fx.js'; // muzzle flash, brass, tracers,
 import { createGunModels } from './src/guns/models.js';
 import { GUNS, tune, magOf } from './src/guns/specs.js'; // magazines, recoil, what a shop fits
 import { createAction } from './src/guns/action.js';
+import { createRanges, IN as RANGE_IN, OUT_AT as RANGE_AT } from './src/guns/range.js'; // the shooting ranges
 import { createSkids } from './src/fx/skids.js';
 import { createNukeFX, WAVE_SPEED as NUKE_WAVE_SPEED } from './src/fx/nuke.js';
 import { createSky } from './src/sky.js';
@@ -7881,7 +7883,7 @@ const FLIGHT = [];
 function flyShot(b, muzzle) {
   const seg = Math.min(b.left, b.gone ? 80 : 60), hit = hitscan(b.o, b.d, seg, player.inCar ? 'player' : null), first = b.gone === 0; let hp = b.o.clone().addScaledVector(b.d, hit.t); const struck = RANGES && RANGES.ray(b.o, b.d, hit.t);
   if (first && b.k === 0 && b.G && b.G.tracer && player.shots % b.G.tracer === 0) GFXG.tracer(muzzle, struck ? struck.p : hit.t < seg - 0.01 ? hp : b.o.clone().addScaledVector(b.d, Math.min(b.left, 260)), b.v);
-  if (struck) { RANGES.hit(struck, b); return; } if (hit.t < seg - 0.01) { landShot(b, hit, hp); return; }
+  if (struck) { if (b.k === 0 && struck.it) hitMarker(false); if (RANGES.hit(struck, b)) { const t = struck.t + 0.02; b.o.addScaledVector(b.d, t); b.gone += t; b.left -= t; b.v *= 0.96; if (b.left > 1) { b.t = 0; FLIGHT.push(b); } } else if (b.k === 0) bus.emit('shot:fired', { from: 'player', hit }); return; } if (hit.t < seg - 0.01) { landShot(b, hit, hp); return; }
   b.o.copy(hp); b.o.y -= 4.9 * (seg / b.v) ** 2; b.d.y -= 9.8 * seg / (b.v * b.v); b.d.normalize(); b.gone += seg; b.left -= seg; b.t = seg / b.v; if (b.left > 1) FLIGHT.push(b); else if (b.k === 0) bus.emit('shot:fired', { from: 'player', hit });
 }
 function stepShots(dt) { for (let i = FLIGHT.length - 1; i >= 0; i--) { const b = FLIGHT[i]; if ((b.t -= dt) <= 0) { FLIGHT.splice(i, 1); flyShot(b, null); } } }
@@ -7926,8 +7928,8 @@ function playerShoot() {
     flyShot({ w, G, T, o: o.clone(), d, v, left: w.range * T.range, gone: 0, k, t: 0 }, muzzle);
   }
   const gm = player.rig.guns && player.rig.guns[w.id], dev = gm ? gm.userData.device : 'bare'; GFXG.muzzle(muzzle, _sd, (G ? G.flash : 0.5) * (quiet ? 1 : T.flash), quiet, dev, gm); if (G && G.casing) GUN.brass = ACT.ejectAt(G, gm && gm.userData);
-  if (S2) S2.gun(w.id, 1, 0, quiet); else sfx.gun(w.id === 'sniper' || w.id === 'shotgun' ? 1.4 : w.id === 'minigun' || w.id === 'smg' ? 0.6 : 1);
-  if (!quiet || peds.some(p => p.state !== 'dead' && hyp(p.pos.x - player.pos.x, p.pos.z - player.pos.z) < 9)) { crime('gunfire', player.pos.x, player.pos.z, 1); if (NATURE.fauna) NATURE.fauna.startle(player.pos.x, player.pos.z, quiet ? 25 : 90); } /* the birds go up */ // suppressed, only someone close by hears it
+  const onRange = RANGES && RANGES.on(player.pos, _sd); if (onRange) RANGES.shot(); if (S2) { S2.place = RANGES ? RANGES.place(player.pos) : null; S2.ears = !!S2.place; S2.gun(w.id, 1, 0, quiet); } else sfx.gun(w.id === 'sniper' || w.id === 'shotgun' ? 1.4 : w.id === 'minigun' || w.id === 'smg' ? 0.6 : 1);
+  if (!onRange && !quiet || !onRange && peds.some(p => p.state !== 'dead' && hyp(p.pos.x - player.pos.x, p.pos.z - player.pos.z) < 9)) { crime('gunfire', player.pos.x, player.pos.z, 1); if (NATURE.fauna) NATURE.fauna.startle(player.pos.x, player.pos.z, quiet ? 25 : 90); } /* the birds go up */ // suppressed, only someone close by hears it
 }
 // once a frame: the reload, the kick, the spread closing up, the action and the barrels
 function updateGun(dt) {
@@ -8100,6 +8102,20 @@ function setupDealer() {
     if (kp.x < B.minx || kp.x > B.maxx || kp.z < B.minz || kp.z > B.maxz) { if (OUTER.ready) dealersWaiting.push([di, name, kp.x, kp.z]); continue; }
     addDealer(di, name, kp);
   }
+  setupRanges();
+}
+// the shooting ranges (src/guns/range.js): one built onto the first gun shop with room beside it, one out in the back country
+const RCARD = { t: 0 }, RSOUND = { glass: 'glassy' };
+function rangeCard(title, lines) { const el = $('rcard'); clearTimeout(RCARD.t); el.hidden = !title; if (!title) return; el.innerHTML = `<i>${escName(title)}</i>` + lines.map(([n, t]) => `<div><b>${escName(n)}</b> ${escName(t)}</div>`).join(''); RCARD.t = setTimeout(() => { el.hidden = true; }, 9000); }
+function setupRanges() {
+  if (RANGES || !SETKIT) return; try {
+    RANGES = createRanges({ THREE, scene, K: SETKIT, ROOMS, X: GFXG, heightAt, addPoly, clear: clearPlants, quality: { potato: 0, low: 0.6, medium: 1, high: 1.2, ultra: 1.5 }[GFX.id] ?? 1, card: rangeCard, say(name, vol, p, rate = 1) { if (!S2) return; const d = p ? camera.position.distanceTo(p) : 0; if (d < 420) S2.clip(RSOUND[name] || name, vol, d, 0, rate); } });
+    const q = { x: 0, z: 0 }, { HW, D } = RANGE_IN, free = (x, z, r) => { q.x = x; q.z = z; return !collideCircle(q, r, false) && !(ROADS && ROADS.onRoad(x, z, 1)) && !offLimits(x, z, 1); };
+    let at = null; for (const { shop: S } of DEALERS) { const c = Math.cos(S.rot), s = Math.sin(S.rot); for (const side of [-1, 1]) { const w = (lx, lz) => [S.cx + c * lx + s * lz, S.cz - s * lx + c * lz], mid = side * (GSITE.W + HW + 0.05); let ok = true, lo = 1e9, hi = -1e9, front = heightAt(...w(mid + 2.6, -2)); for (let i = 0; i < 5 && ok; i++) for (let j = 0; j < 8; j++) { const [x, z] = w(mid + side * (-HW + 1.2 + i * (HW * 2 - 0.6) / 4), -1.5 + j * (D + 2) / 7), h = heightAt(x, z); lo = Math.min(lo, h); hi = Math.max(hi, h); if (!free(x, z, 0.6)) { ok = false; break; } } if (ok && hi - lo < 1.8 && hi - front < 0.8) { const [x, z] = w(mid, 0.9); at = { x, z, rot: S.rot }; break; } } if (at) break; }
+    if (!at && DEALERS[0]) at = garageSite(DEALERS[0].x, DEALERS[0].z, e => e.t >= 2 && e.t <= 5, [0, 60, 120, 190, 270, 380], HW + 0.4, D, 5); // no shop has the room: the nearest frontage that does
+    if (at) RANGES.indoor(at); else console.warn('[ranges] nowhere for the indoor one'); RANGES.outdoor(RANGE_AT);
+    for (const p of RANGES.spots) addInteract({ x: p.x, z: p.z, r: p.r, label: p.label, when: () => !player.inCar && p.label() !== null, onUse: p.use });
+  } catch (e) { console.warn('[ranges]', e); RANGES = null; }
 }
 function addDealer(di, name, kp) {
   {
@@ -8709,7 +8725,7 @@ function boundsClamp(p) { // the edge of the world: the core, or the outer world
 let greetCd = 0;
 // the ground the player stands on at (x, z): a shop's level floor, the terrain, or what the builder made
 function playerGround(x, z) { // (at the school: its rooms, upper floors, stairs and stands)
-  const f = INTERIORS ? INTERIORS.floorAt(x, z) : null, h0 = HINT_Y; HINT_Y = player.pos.y; const hg = f ?? PHS.floorAt(x, z, player.pos.y) ?? (GSHOPS ? GSHOPS.floorAt(x, z) : null) ?? heightAt(x, z); HINT_Y = h0; return Math.max(hg, typeof BUILDER !== 'undefined' && BUILDER ? BUILDER.surfaceAt(x, z, player.pos.y) : -1e9, townFloor(x, z, player.pos.y)); }
+  const f = INTERIORS ? INTERIORS.floorAt(x, z) : null, h0 = HINT_Y; HINT_Y = player.pos.y; const hg = f ?? PHS.floorAt(x, z, player.pos.y) ?? (GSHOPS ? GSHOPS.floorAt(x, z) : null) ?? (RANGES ? RANGES.floorAt(x, z, player.pos.y) : null) ?? heightAt(x, z); HINT_Y = h0; return Math.max(hg, typeof BUILDER !== 'undefined' && BUILDER ? BUILDER.surfaceAt(x, z, player.pos.y) : -1e9, townFloor(x, z, player.pos.y)); }
 // what's in front, within reach, to vault or climb (src/moves.js): a wall, a fence, a bench (the collision footprints),
 // or a step in the ground itself (a terrace's retaining wall); null if nothing
 function obstacleAhead(x, z, fx, fz, feet) {
@@ -10598,7 +10614,7 @@ function tick(rdt) {
   updateInteract(); PROF.mark('planes+gangs');
   if (BUILDER) BUILDER.update(dt);
   if (ARCH_WORLD) { ARCH_WORLD.update(dt); if ((archCullT -= rdt) <= 0) { archCullT = 0.25; const f = focusPos(); cullFar(ARCH_WORLD.group, f.x, f.z, GFX.view + 150); cullFar(ARCH_WORLD.plazas && ARCH_WORLD.plazas.group, f.x, f.z, GFX.view + 150); } }
-  PROF.mark('arch'); PHS.updatePHS(dt, focusPos(), peds, nightAmount); if (GSHOPS) GSHOPS.update(dt, focusPos()); PROF.mark('phs'); // PHS
+  PROF.mark('arch'); PHS.updatePHS(dt, focusPos(), peds, nightAmount); if (GSHOPS) GSHOPS.update(dt, focusPos()); if (RANGES) RANGES.update(dt, focusPos()); PROF.mark('phs'); // PHS
   if (PLAZA) PLAZA.update(focusPos(), nightAmount);
   if (INTERIORS) INTERIORS.update(player.pos.x, player.pos.z, !player.inCar);
   if (CLUB) CLUB.update(dt, focusPos(), nightAmount);
