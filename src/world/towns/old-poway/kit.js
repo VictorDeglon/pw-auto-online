@@ -11,7 +11,7 @@ import { townMats, preview, ROOM, calm, CHROMA } from './mats.js';
 import { LAMP_HEAD, LAMP_VERT, LAMP_LIT } from './lamps.js';
 export { ROOM, preview };
 export const rng = s => () => (s = Math.imul(s ^ s >>> 15, 0x2c1b3c6d) + 0x9e3779b9 | 0, ((s ^ s >>> 13) >>> 0) / 4294967296);
-const SKYED = new Set(['wood', 'hard', 'soft', 'paver', 'flag']); // the materials that know how much of the sky reaches a corner (mats.js)
+const SKYED = new Set(['wood', 'hard', 'gloss', 'soft', 'paver', 'flag']); // the materials that know how much of the sky reaches a corner (mats.js)
 const SHEETS = new Map(), lin = v => v < 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
 export const rgb = (h, k = 1) => Array.isArray(h) ? h.map(v => v * k) : [lin((h >> 16 & 255) / 255) * k, lin((h >> 8 & 255) / 255) * k, lin((h & 255) / 255) * k];
 export const C = { cream: 0xe6d7ae, white: 0xe9e4d6, buff: 0xd8bd84, sage: 0x74836a, green: 0x3e5646, dark: 0x26302b, red: 0x7c2f26, barn: 0x5d3a28, ox: 0x6a2b25, blue: 0x5c7788, slate: 0x4a545c, tan: 0xb39b74, brown: 0x5a4330, black: 0x1d1e1f, iron: 0x26282a, galv: 0x9ea3a4, brass: 0xb58a3e, cedar: 0x9a6a40, deck: 0x8d7a62, fir: 0xb98b56, grey: 0x8f8a80, mustard: 0xc28f2e, rust: 0x74492f };
@@ -33,7 +33,7 @@ export function townKit(Cx, name) {
     const i0 = vert(B, a, f(0), uv[0], uv[1], cc(0), e ? e[0] : FAR9, w, A(0), r), i1 = vert(B, b, f(1), uv[2], uv[3], cc(1), e ? e[1] : FAR9, w, A(1), r), i2 = vert(B, c, f(2), uv[4], uv[5], cc(2), e ? e[2] : FAR9, w, A(2), r), i3 = vert(B, d, f(3), uv[6], uv[7], cc(3), e ? e[3] : FAR9, w, A(3), r); if (ns && turned(cross(sub(c, a), sub(d, b)), f(0), f(2))) B.i.push(i0, i2, i1, i0, i3, i2); else B.i.push(i0, i1, i2, i0, i2, i3);
   }
   const tri = (k, a, b, c, n, uv, col, w) => { const B = bin(k), N = n || nrm(cross(sub(b, a), sub(c, a))), i = vert(B, a, N, uv[0], uv[1], col, FAR9, w); vert(B, b, N, uv[2], uv[3], col, FAR9, w); vert(B, c, N, uv[4], uv[5], col, FAR9, w); if (n && turned(cross(sub(b, a), sub(c, a)), N, N)) B.i.push(i, i + 2, i + 1); else B.i.push(i, i + 1, i + 2); };
-  const woodW = o => { const sd = o.seed ?? rnd(); return [(o.peel ?? 0.35) * (0.45 + 1.1 * (sd * 5.31 % 1)), +(o.bare || 0), o.grime ?? 0.25, sd]; } /* one board lets go of its paint sooner than the next */, hardW = o => [o.rough ?? 0.5, o.metal ?? 0, o.rust ?? 0, o.glow ?? 0], what = o => { const k = o.mat || (o.rough !== undefined || o.metal !== undefined || o.glow !== undefined || o.rust !== undefined ? 'hard' : 'wood'); return [k, k === 'wood' ? woodW(o) : k === 'hard' ? hardW(o) : k === 'soft' ? [o.thru ?? 1, 0, o.grime ?? 0.3, rnd()] : k === 'roof' ? [o.moss ?? 0.2, 0, o.stain ?? 0.6, rnd()] : [0, 0, 0, rnd()]]; };
+  const woodW = o => { const sd = o.seed ?? rnd(); return [(o.peel ?? 0.35) * (0.45 + 1.1 * (sd * 5.31 % 1)), +(o.bare || 0), o.grime ?? 0.25, sd]; } /* one board lets go of its paint sooner than the next */, hardW = o => [o.rough ?? 0.5, o.metal ?? 0, o.rust ?? 0, o.glow ?? 0], what = o => { const k = o.mat || (o.rough !== undefined || o.metal !== undefined || o.glow !== undefined || o.rust !== undefined ? 'hard' : 'wood'); return [k, k === 'wood' ? woodW(o) : k === 'hard' || k === 'gloss' ? hardW(o) : k === 'soft' ? [o.thru ?? 1, 0, o.grime ?? 0.3, rnd()] : k === 'roof' ? [o.moss ?? 0.2, 0, o.stain ?? 0.6, rnd()] : [0, 0, 0, rnd()]]; };
   const tone = (c, o) => { const v = o.vary === 0 ? 1 : 1 + (rnd() - 0.5) * (o.vary ?? (o.bare ? 0.34 : 0.07)); return rgb(c, v); };
 
   // a board from a to b: w across (along 'side'), t through (along 'up')
