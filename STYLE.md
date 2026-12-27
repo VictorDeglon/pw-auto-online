@@ -14,7 +14,7 @@ Real Poway, at real scale, in sun-baked colour. Nothing toy-like, nothing plasti
   be: white, milky, hazy up close, or soft. If a picture looks washed out, the light is wrong before the grade is
 - **The light has two colours.** The sun is warm (about 4900 K at noon, amber when it's low) and the shade is blue: it is lit by the sky, and by
   what the sun bounces off walls and ground beside it. A white wall is cream in the sun and pale blue in the shade; next to terracotta its shade is
-  orange. The sky light keeps nine tenths of its own colour (`ENV.sat` in `src/skyenv.js`). All the numbers for the hour and the weather: `src/daylight.js`
+  orange. The sky light keeps half of its own colour (`ENV.sat` in `src/skyenv.js`): shaded concrete is a cool grey, never navy. All the numbers for the hour and the weather: `src/daylight.js`
 - **The sun does the work:** a sunlit wall is about four times as bright as the same wall in shade, so everything has a lit side and a dark side, and
   you can still see into the dark side: shade is a colour, never a black hole. The eye adaptation holds the picture together
 - **Shadows** (`src/cascades.js`; Medium and up): crisp where a thing stands and softer the further they fall. Poles, wires' posts, signs and people
@@ -305,6 +305,13 @@ horizon line, not in leather, wood, badges or emoji.
   - storm drains are slots in the curb's face under a concrete deck with a steel edge and a lid. Red, yellow and white curbs are
     painted on the face and the top, never on the gutter, and wear off along the edge
   - yellow loading zones by shops; white passenger zones at schools
+  - roads are flat to drive (`tools/world/check/bumps.mjs`): no ledge, ridge or dip over 3 cm where streets meet, on a bend or in a cul-de-sac;
+    a crest or a dip is long enough for the speed driven there
+  - asphalt is one surface (`src/world/asphalt.js`): its grain, stains and colour are measured in the world, not along each strip, so nothing
+    shows where two pieces meet. Here and there it is worn out: broken into plates with real gaps, sunk and shaded by the sun, a few holes
+    down to the base. About one part in a hundred, mostly in the wheel tracks; the rest is whole
+  - paint lies on the stones: it never floats, shifts or shines through as you pass. It is worn where wheels cross it (the road shows through,
+    not a paler paint), its edges are ragged, and a grey film of rubber and dust covers it, more in some places than others
   - a side street's crown flattens out as it reaches the street it joins, and meets it at the gutter, level: no bump, no dip
   - street sweeping signs on curbed residential streets
   - no furniture, lamps or plants in the road, nor loose in parking lots: a lot's own lights stand on concrete bases

@@ -46,7 +46,7 @@ export function createPost(THREE, renderer, camera, level = 2, opts = {}) {
     uniforms: U, depthTest: false, depthWrite: false,
     vertexShader: VS,
     fragmentShader: /* glsl */`
-      precision highp float;
+      precision highp float; precision highp sampler2D;
       uniform sampler2D tCol, tDep; uniform vec2 uRes; uniform float uTime, uNear, uFar, uExp, uInk, uFx, uNight, uDusk, uDbg; varying vec2 vUv;
       float lin(vec2 uv){ float d = texture2D(tDep, uv).x; float z = d * 2. - 1.; return 2. * uNear * uFar / (uFar + uNear - z * (uFar - uNear)); }
       vec3 aces(vec3 x){ // three.js ACESFilmicToneMapping
@@ -147,7 +147,7 @@ function realistic(THREE, renderer, U, O, VS) {
   const fsq = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); fsq.frustumCulled = false;
   const qs = new THREE.Scene(); qs.add(fsq); const qc = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   const pass = (m, target, clear = true) => { fsq.material = m; renderer.setRenderTarget(target); const ac = renderer.autoClear; renderer.autoClear = clear; renderer.render(qs, qc); renderer.autoClear = ac; };
-  const sm = (fs, uniforms, extra = {}) => new THREE.ShaderMaterial({ uniforms, vertexShader: VS, fragmentShader: 'precision highp float;\nvarying vec2 vUv;\n' + fs, depthTest: false, depthWrite: false, ...extra });
+  const sm = (fs, uniforms, extra = {}) => new THREE.ShaderMaterial({ uniforms, vertexShader: VS, fragmentShader: 'precision highp float; precision highp sampler2D;\nvarying vec2 vUv;\n' + fs, depthTest: false, depthWrite: false, ...extra });
 
   // ---- bloom mip chain: mip 0 is half resolution. Its alpha carries log2 luminance down the chain for the exposure.
   const MIPS = 6;
@@ -359,7 +359,7 @@ function realistic(THREE, renderer, U, O, VS) {
       if (uGrade > 0.) { // the Sunset Western grade (STYLE.md): sun-warm highlights, rich warm-brown shadows with a hint of
         // teal, greens pushed to olive, a filmic S-curve; a crime drama shot in the desert at golden hour
         vec3 g = t; float gl = dot(g, vec3(.2126, .7152, .0722));
-        g *= mix(vec3(.92, .985, 1.07), vec3(1.), smoothstep(.03, .32, gl));               // shadows: a little blue
+        g *= mix(vec3(.965, .99, 1.03), vec3(1.), smoothstep(.03, .32, gl));              // shadows: a breath of blue
         float warm = clamp((g.r - g.b) / max(gl, .05) * 2.5 + .5, 0., 1.);                 // by hue: warm things go amber, the sky stays blue (orange and teal, not mauve)
         g *= mix(vec3(1.), mix(vec3(.96, 1.0, 1.04), vec3(1.05, 1.0, .94), warm), smoothstep(.35, .95, gl)); // amber highlights
         float gr = max(0., g.g - max(g.r, g.b)); g.g -= gr * .05; g.r += gr * .02;          // greens: a hair toward olive

@@ -668,7 +668,7 @@ import * as bus from './src/events.js';
 import { skill, carArmor, carRepairPerS, nitroSeconds, PROG } from './src/progress.js';
 import { initCareer, fetchBoard } from './src/ui/career.js';
 import { createBillboards } from './src/world/billboards.js';
-import { VERGE, patchy, createRoadside } from './src/world/verge.js'; import { cliffMaterial, crackWeeds, createCliffField, sandAt, rockAt } from './src/world/cliffs.js'; import { graniteScans } from './src/nature/granite.js'; // the steep ground: bare rock
+import { VERGE, patchy, createRoadside } from './src/world/verge.js'; import { seams, paintEdges } from './src/world/asphalt.js'; import { cliffMaterial, crackWeeds, createCliffField, sandAt, rockAt } from './src/world/cliffs.js'; import { graniteScans } from './src/nature/granite.js'; // the steep ground: bare rock
 import { clock, climate, laMonth } from './src/clock.js';
 import { police, crime, setWanted, reportCall, updatePolice, resetPolice, copPedAI, rammedCop, aimedAtCop, drawPoliceMap, initPolice } from './src/police.js';
 import { updateInteract, useInteract, addInteract } from './src/interact.js';
@@ -1072,7 +1072,7 @@ let ROADS = null; // src/world/roadsurface.js: the built surface (crowned asphal
 // exists, the mesh itself (so feet, wheels, grass and houses sit on the ground you see, not on a smooth function the
 // 12.8 m triangles only approximate); before that, the road bed / terrain the mesh is built from
 let MESH_READY = false, GARS = null; // GARS: the garages (src/garage.js), whose floors are ground too
-const ROAD_TOP = 0.06; // asphalt sits cleanly above the road bed mesh to prevent ground poke-through
+const PAINT_TOP = 0.062, ROAD_TOP = 0.06; // asphalt sits cleanly above the road bed mesh to prevent ground poke-through
 // who is asking heightAt: a car's or a person's height (else, for a car just placed, the way it faces), so on a bridge
 // they stand on its deck and under it on the road below. NaN and no way: the ground (everything placed in the world)
 let HINT_Y = NaN, HINT_FX = 0, HINT_FZ = 0;
@@ -1429,16 +1429,16 @@ class GB {
   // together about half the memory, and a third fewer corners for the card to work out.
   mesh(mat, shadow = true, free = false) { // free: nothing but a building's positions stays in memory once it's on the GPU (see dropArray)
     const V = this.p.length / 3; if (!V) return null;
-    const P = this.p.a, N = this.n.a, C = this.c.a, U = this.uv && this.uv.a, F = this.f && this.f.a, W = this.m && this.m.a, at = new Uint32Array(V + 1), ix = V < 65536 ? new Uint16Array(V) : new Uint32Array(V); let n = 0;
+    const P = this.p.a, N = this.n.a, C = this.c.a, U = this.uv && this.uv.a, F = this.f && this.f.a, W = this.m && this.m.a, ED = mat.userData.paint ? paintEdges(this) : null, at = new Uint32Array(V + 1), ix = V < 65536 ? new Uint16Array(V) : new Uint32Array(V); let n = 0;
     for (let i = 0; i < V; i++) { // (packed in place: n never passes i)
       let j = -1; const t = i - i % 3, i3 = i * 3;
       for (let q = t - 3; q < t && q >= 0; q++) { const o = at[q], o3 = o * 3;
         if (P[o3] !== P[i3] || P[o3 + 2] !== P[i3 + 2] || P[o3 + 1] !== P[i3 + 1] || N[o3] !== N[i3] || N[o3 + 1] !== N[i3 + 1] || N[o3 + 2] !== N[i3 + 2] || C[o3] !== C[i3] || C[o3 + 1] !== C[i3 + 1] || C[o3 + 2] !== C[i3 + 2]) continue;
-        if (U && (U[o * 2] !== U[i * 2] || U[o * 2 + 1] !== U[i * 2 + 1])) continue; if (W && W[o] !== W[i]) continue;
+        if (U && (U[o * 2] !== U[i * 2] || U[o * 2 + 1] !== U[i * 2 + 1])) continue; if (W && W[o] !== W[i]) continue; if (ED && (ED[o * 3] !== ED[i * 3] || ED[o * 3 + 1] !== ED[i * 3 + 1] || ED[o * 3 + 2] !== ED[i * 3 + 2])) continue;
         if (F && (F[o * 4] !== F[i * 4] || F[o * 4 + 1] !== F[i * 4 + 1] || F[o * 4 + 2] !== F[i * 4 + 2] || F[o * 4 + 3] !== F[i * 4 + 3])) continue;
         j = o; break; }
       if (j < 0) { j = n++; if (j !== i) { const j3 = j * 3; P[j3] = P[i3]; P[j3 + 1] = P[i3 + 1]; P[j3 + 2] = P[i3 + 2]; N[j3] = N[i3]; N[j3 + 1] = N[i3 + 1]; N[j3 + 2] = N[i3 + 2]; C[j3] = C[i3]; C[j3 + 1] = C[i3 + 1]; C[j3 + 2] = C[i3 + 2];
-        if (U) { U[j * 2] = U[i * 2]; U[j * 2 + 1] = U[i * 2 + 1]; } if (W) W[j] = W[i]; if (F) for (let c = 0; c < 4; c++) F[j * 4 + c] = F[i * 4 + c]; } }
+        if (U) { U[j * 2] = U[i * 2]; U[j * 2 + 1] = U[i * 2 + 1]; } if (W) W[j] = W[i]; if (ED) { ED[j3] = ED[i3]; ED[j3 + 1] = ED[i3 + 1]; ED[j3 + 2] = ED[i3 + 2]; } if (F) for (let c = 0; c < 4; c++) F[j * 4 + c] = F[i * 4 + c]; } }
       ix[i] = at[i] = j;
     }
     at[V] = n; this._at = this.k ? at : null; // where each corner went, for the ranges buildings keep (rangeIn)
@@ -1450,6 +1450,7 @@ class GB {
     if (U) g.setAttribute('uv', new THREE.BufferAttribute(U.slice(0, n * 2), 2));
     if (F) { const H = new Uint16Array(n * 4); for (let i = 0; i < n * 4; i++) H[i] = i > 3 && F[i] === F[i - 4] ? H[i - 4] : THREE.DataUtils.toHalfFloat(F[i]); g.setAttribute('fac', new THREE.Float16BufferAttribute(H, 4)); }
     if (W) g.setAttribute('aWL', new THREE.BufferAttribute(W.slice(0, n), 1));
+    if (ED) g.setAttribute('aEd', new THREE.BufferAttribute(ED.slice(0, n * 3), 3));
     g.computeBoundingSphere();
     if (free) { for (const k in g.attributes) if (k !== 'position' || !this.k) g.attributes[k].onUpload(dropArray); g.index.onUpload(dropArray); } // (k: buildings keep ranges into it, so a collapse can move them)
     const m = new THREE.Mesh(g, mat); m.castShadow = shadow; m.receiveShadow = true; m.matrixAutoUpdate = false; m.updateMatrix();
@@ -2134,7 +2135,7 @@ function densify(p, step) {
   return out;
 }
 // textured ribbon on the terrain. uvs: u across (0..1 => width/6 tiles), v along in metres/6
-function ribbon(gb, p, width, off, lift, col, texW, mid, u0 = 0) { // mid: the texture's u is metres / texW from the street's middle (the asphalt's seams and cracks go by it), not from the strip's edge
+function ribbon(gb, p, width, off, lift, col, texW, mid, u0 = 0, hw = 0) { // hw: half the asphalt's width, for the road's own strips (src/world/asphalt.js seams). mid: the texture's u is metres / texW from the street's middle (the asphalt's seams and cracks go by it), not from the strip's edge
   const n = p.length / 2; if (n < 2) return;
   const L = [], R = []; let along = 0; const V = [];
   for (let i = 0; i < n; i++) {
@@ -2149,12 +2150,15 @@ function ribbon(gb, p, width, off, lift, col, texW, mid, u0 = 0) { // mid: the t
     const T = p.tp, sT = (p.s0 || 0) + along, o1 = (T ? inset(T, sT, off + width / 2) : off + width / 2) * sc, o2 = (T ? inset(T, sT, off - width / 2) : off - width / 2) * sc; // (tp: where the street eases into a narrower piece of itself, src/world/lanes.js)
     L.push(p[i * 2] + nx * o1, p[i * 2 + 1] + nz * o1); R.push(p[i * 2] + nx * o2, p[i * 2 + 1] + nz * o2); V.push(((mid && p.s0 || 0) + along) / (texW || 6));
   }
-  const ul = mid ? (off + width / 2) / (texW || 6) : u0, uw = mid ? (off - width / 2) / (texW || 6) : u0 + width / (texW || 6);
+  const ul = mid ? (off + width / 2) / (texW || 6) : u0, uw = mid ? (off - width / 2) / (texW || 6) : u0 + width / (texW || 6), from = gb.p.length / 3;
   for (let i = 0; i < n - 1; i++) {
     groundTri(gb, L[i * 2], L[i * 2 + 1], R[i * 2], R[i * 2 + 1], L[i * 2 + 2], L[i * 2 + 3], lift, col, [ul, V[i]], [uw, V[i]], [ul, V[i + 1]]);
     groundTri(gb, R[i * 2], R[i * 2 + 1], R[i * 2 + 2], R[i * 2 + 3], L[i * 2 + 2], L[i * 2 + 3], lift, col, [uw, V[i]], [uw, V[i + 1]], [ul, V[i + 1]]);
   }
+  if (hw) seams(gb, from, hw, V[0] * texW, along);
 }
+// where the asphalt's strips part: down the middle, and 2 m to each side of it, where its round crown goes over into the straight fall (roadsurface.js CREST)
+const crowned = (u0, u1) => { const c = [u0, ...[-2, 0, 2].filter(v => v > u0 + 0.6 && v < u1 - 0.6), u1]; return c.slice(1).map((v, i) => [c[i], v]); };
 // A curbed street's edge on side sg of the line p, as the regional standard drawings pour it (STYLE.md): the gutter pan, the curb's
 // face leaning back, and the walk level behind it. The walk is one strip, two where it isn't flat across (a drive's cut).
 // The concrete's shader (src/world/surfaces.js walkMaterial) goes by the uv's x: 0 and up, metres back from the curb's foot on a walk (4 and
@@ -3569,7 +3573,7 @@ function buildSignAtlas() {
   M.sign.onBeforeCompile = sh => {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSW = (modelMatrix * vec4(position, 1.0)).xyz;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec3 vSW; float sH(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+      varying vec3 vSW; float sH(vec2 p) { uvec2 q = uvec2(ivec2(floor(p * 16.0 + 0.5))); uint n = q.x * 1597334677u ^ q.y * 3812015801u; n ^= n >> 15; n *= 2246822519u; n ^= n >> 13; n *= 3266489917u; n ^= n >> 16; return float(n >> 8) * (1.0 / 16777216.0); }
       float sN(vec2 p) { vec2 i = floor(p), f = p - i; f = f * f * (3.0 - 2.0 * f); return mix(mix(sH(i), sH(i + vec2(1.0, 0.0)), f.x), mix(sH(i + vec2(0.0, 1.0)), sH(i + vec2(1.0, 1.0)), f.x), f.y); }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
       if (!gl_FrontFacing) diffuseColor.rgb = vec3(0.47, 0.48, 0.49) * (0.9 + 0.1 * fract(sin(dot(floor(vMapUv * 900.0), vec2(12.9898, 78.233))) * 43758.5453)); // the back: bare galvanised aluminium
@@ -3747,19 +3751,19 @@ function junctionKit(n, stops, mapped, crossed = () => false) {
   for (const e of legs) {
     const hw = Math.max(...legs.filter(f => f !== e).map(f => f.w / 2)), d0 = hw + 1.2, CW = 3.0, tight = e.w < 5.5 || e.len < d0 + CW + 3; if (tight && !(LANES && stopKeys.has(e.i * 2 + (e.b === n ? 1 : 0)))) continue; // (a narrow or a very short street: no crosswalk, and a stop only where the map has one)
     legAt(e, n, d0 + CW / 2, o); const nx = -o.tz, nz = o.tx, town = curbAt(o.x + nx * (e.w / 2 + 1), o.z + nz * (e.w / 2 + 1)) || curbAt(o.x - nx * (e.w / 2 + 1), o.z - nz * (e.w / 2 + 1));
-    const zebra = !tight && (LANES && !e.outer ? crossed(o.x, o.z) : town); if (zebra && !(LANES && !e.outer) && !crossed(o.x, o.z)) { const gb = chunkAt(o.x, o.z).line; for (let s = -e.w / 2 + 0.5; s <= e.w / 2 - 0.45; s += 1.2) bar(gb, o.x + nx * s, o.z + nz * s, o.tx, o.tz, CW, 0.6, 0.065, col); } // (unless a mapped crossing is painted here)
+    const zebra = !tight && (LANES && !e.outer ? crossed(o.x, o.z) : town); if (zebra && !(LANES && !e.outer) && !crossed(o.x, o.z)) { const gb = chunkAt(o.x, o.z).line; for (let s = -e.w / 2 + 0.5; s <= e.w / 2 - 0.45; s += 1.2) bar(gb, o.x + nx * s, o.z + nz * s, o.tx, o.tz, CW, 0.6, PAINT_TOP, col); } // (unless a mapped crossing is painted here)
     const c = ctlAt.get(e.i * 2 + (e.b === n ? 1 : 0)); if (!c || c.k !== 'stop' || !canArrive(e, n)) continue;
     const at = tight ? Math.min(d0 + 0.5, e.len * 0.6) : LANES && !e.outer && c.sd ? clamp(c.sd, d0 + 0.6, Math.min(d0 + (zebra ? CW + 0.9 : 1.5) + 5, e.len - 1)) : d0 + (zebra ? CW + 0.9 : 1.5); legAt(e, n, at, o); const rx = o.tz, rz = -o.tx; // right of the traffic coming in (it runs against t)
     let sx = o.x + rx * (e.w / 2 + 1.1), sz = o.z + rz * (e.w / 2 + 1.1); if (mapped(sx, sz)) continue; // its own sign and line are up
     if (!signOk(sx, sz)) for (const [b, s] of STOP_SPOTS) { const q = legAt(e, n, Math.min(at + b, e.len * 0.9), { x: 0, z: 0, tx: 0, tz: 0 }), x = q.x + q.tz * (e.w / 2 + s), z = q.z - q.tx * (e.w / 2 + s); if (signOk(x, z)) { sx = x; sz = z; break; } } // (that spot's on the other street's asphalt, where they meet at a slant)
-    const gb = chunkAt(o.x, o.z).line; if (e.x) stopLine(e, o, e.b === n ? 1 : -1, e.t <= 4 ? 1 : 0); else if (e.ow) bar(gb, o.x, o.z, rx, rz, e.w - 0.6, 0.45, 0.066, WHT); else bar(gb, o.x + rx * e.w / 4, o.z + rz * e.w / 4, rx, rz, e.w / 2 - 0.5, 0.45, 0.066, WHT);
+    const gb = chunkAt(o.x, o.z).line; if (e.x) stopLine(e, o, e.b === n ? 1 : -1, e.t <= 4 ? 1 : 0); else if (e.ow) bar(gb, o.x, o.z, rx, rz, e.w - 0.6, 0.45, PAINT_TOP, WHT); else bar(gb, o.x + rx * e.w / 4, o.z + rz * e.w / 4, rx, rz, e.w / 2 - 0.5, 0.45, PAINT_TOP, WHT);
     if (signOk(sx, sz)) stops.push([sx, sz, o.tx, o.tz, c.all]);
   }
 }
 // the limit line across the lanes of edge e that run in dir, at o (a point of its centre line); word: STOP painted before it
 function stopLine(e, o, dir, word) {
   const L = e.x ? driveLanes(e.x, e.ow ? 1 : dir) : [{ o: e.ow ? 0 : e.w / 4, w: e.ow ? e.w - 0.6 : e.w / 2 - 0.4 }], q = nearestEdge(o.x, o.z, 4, f => f === e) || o, tx = q.tx * dir, tz = q.tz * dir, a = L[0].o - L[0].w / 2 + 0.15, b = e.w / 2 - 0.35, m = (a + b) / 2, gb = chunkAt(q.x, q.z).line; if (b - a < 1) return;
-  bar(gb, q.x - tz * m, q.z + tx * m, -tz, tx, b - a, 0.35, 0.082, [0.93, 0.93, 0.9]); if (word) for (const l of L) { const x = q.x - tz * l.o - tx * 4.6, z = q.z + tx * l.o - tz * 4.6; PAINT.fig(gb, x, z, tx, tz, STOP_LEGEND, [0.92, 0.92, 0.89]); }
+  bar(gb, q.x - tz * m, q.z + tx * m, -tz, tx, b - a, 0.35, PAINT_TOP, [0.93, 0.93, 0.9]); if (word) for (const l of L) { const x = q.x - tz * l.o - tx * 4.6, z = q.z + tx * l.o - tz * 4.6; PAINT.fig(gb, x, z, tx, tz, STOP_LEGEND, [0.92, 0.92, 0.89]); }
 }
 function buildSigns() {
   const stopR = [0, 0, 256, 256];
@@ -3777,8 +3781,8 @@ function buildSigns() {
     const cc = Math.cos(ang), cs = Math.sin(ang), ne = nearestEdge(x, z, 9, e => !e.outer && e.t <= 5), on = ne && (!LANES || Math.abs(ne.tx * cc + ne.tz * cs) > 0.8); if (LANES && !on) continue;
     const e = LANES ? edges[ne.e] : null, tx = e ? ne.tx : cc, tz = e ? ne.tz : cs, nx = -tz, nz = tx, gb = chunkAt(x, z).line, col = inSchoolZone(x, z) ? [0.96, 0.78, 0.08] : [0.93, 0.93, 0.9]; // w: its kind, 0 two lines, 1 bars
     const px0 = e ? ne.x : x, pz0 = e ? ne.z : z, a = e ? -e.w / 2 - (e.x && e.x.pk ? e.x.pk.n * e.x.pk.w : 0) : -w / 2, b = e ? e.w / 2 : w / 2;
-    if (!e || w === 1) for (let s = a + 0.5; s < b - 0.4; s += 1.1) bar(gb, px0 + nx * s, pz0 + nz * s, tx, tz, 2.9, 0.55, 0.082, col);
-    if (e && w !== 1) for (const k of [-1.55, 1.55]) bar(gb, px0 + nx * (a + b) / 2 + tx * k, pz0 + nz * (a + b) / 2 + tz * k, nx, nz, b - a - 0.4, 0.3, 0.082, col);
+    if (!e || w === 1) for (let s = a + 0.5; s < b - 0.4; s += 1.1) bar(gb, px0 + nx * s, pz0 + nz * s, tx, tz, 2.9, 0.55, PAINT_TOP, col);
+    if (e && w !== 1) for (const k of [-1.55, 1.55]) bar(gb, px0 + nx * (a + b) / 2 + tx * k, pz0 + nz * (a + b) / 2 + tz * k, nx, nz, b - a - 0.4, 0.3, PAINT_TOP, col);
     for (const [px, pz, fx, fz] of midBlockSigns(x, z, e => !e.outer)) { const y = heightAt(px, pz); signQuad(px, y + 2.35, pz, fx, fz, 0.76, 0.76, SIGN.ped); signQuad(px, y + 1.8, pz, fx, fz, 0.46, 0.25, SIGN.pedArrow); signPoles.push(px, y, pz, 2.8); }
   }
   { // every other junction in town: crosswalks on each leg, and a stop line and STOP sign where a side street stops
@@ -4173,6 +4177,10 @@ async function plantNature() {
       NATURE.gc.shared.uTrunk.value = S.trunks; await warmLoose(S.warmSet()); NATURE.skirts = S;
       if (GFX.id !== 'potato') NATURE.cliffs = createCliffField(THREE, { scene, bounds: PHOTO_R, ground: groundAt, sand: sandAt, ...cliffKit(), reach: LOD_NEAR, fine: (x, z) => offLimits(x, z, 45), // the steep ground's rock (src/world/cliffs.js), off the roads, walks, trails, houses and lots
         clear: (x, z) => offLimits(x, z, 0.3) || inParkingLot(x, z) || (ROADS.onTrail && ROADS.onTrail(x, z, 0.4)) || LAKE_LAND.dist(x, z) < 0.5 || buildingsNear(x, z, 3).length ? 0 : offLimits(x, z, 1.4) ? 1 : offLimits(x, z, 3) ? 2 : 12 });
+      if (ROADS) { // dry grass, stones and litter along the roads that have no curb (src/world/verge.js)
+        const Q = {}, R = createRoadside({ THREE, scene, q: { low: 0.3, medium: 0.65 }[GFX.id] ?? 1, time: NATURE.U && NATURE.U.uTime, sand: sandAt, ground: standAt, open: (x, z) => !inParkingLot(x, z) && !(LAKE_LAND.dist(x, z) < 1) && !buildingsNear(x, z, 4).length,
+          edge: (x, z) => { if (!inCorePhoto(x, z)) return OUTER.ready ? OUTER.edgeAt(x, z) : null; const q = ROADS.query(x, z, Q); return q && ROADS.roads[q.road][1] <= 5 ? { d: q.d - ROADS.hw(q.road, q.s), t: ROADS.roads[q.road][1], curb: !!ROADS.curb[q.road], deck: !!(ROADS.spans && ROADS.spans[q.road] && ROADS.inSpan(q.road, q.s, 1)) } : null; } });
+        await warmLoose(Object.values(R.kinds)); NATURE.roadside = R; }
       if (rockLib && GRASS_Q > 0) { const C = createScree(THREE, scene, V, { groundAt, reach: GRASS_Q > 0.7 ? 32 : 20, clear: (x, z, w) => !offLimits(x, z, w * 0.5) && !ROAD_FIT.inside(x, z) && !inParkingLot(x, z) }); if (C) { await warmLoose(C.meshes); NATURE.scree = C; } }
       // weeds in the seams of the streets, leaves in the gutters, fig and bougainvillea up the walls (src/nature/settle.js)
       const T = createSettle({ THREE, scene, U: NATURE.U, roads: () => ROADS, heightAt, veg: V, walls: wallsNear, open: (x, z) => !solidAt(x, z), paved: (x, z) => onPaving(x, z) || inParkingLot(x, z) || (!!ROADS && ROADS.onRoad(x, z)), month: clock.month, q: { low: 0.3, medium: 0.65 }[GFX.id] ?? 1 });
@@ -4416,14 +4424,14 @@ function goreBars(rows, dir, ch) {
   const M = rows.map(q => [(q[0] + q[2]) / 2, (q[1] + q[3]) / 2]), C = [0.88, 0.88, 0.85]; let left = 2;
   for (let k = 0; k + 1 < M.length; k++) { const dx = M[k + 1][0] - M[k][0], dz = M[k + 1][1] - M[k][1], l = hyp(dx, dz); if (l < 0.01) continue; const s = dir && dx * dir[0] + dz * dir[1] < 0 ? -1 : 1, ux = dx / l * s, uz = dz / l * s;
     for (; left < l; left += 6) { const f = left / l, e = i => rows[k][i] + (rows[k + 1][i] - rows[k][i]) * f, A = [e(0), e(1)], B = [e(2), e(3)], w = hyp(B[0] - A[0], B[1] - A[1]); if (w < 1.5 || w > 9) continue; const mx = (A[0] + B[0]) / 2, mz = (A[1] + B[1]) / 2;
-      for (const E of [A, B]) { const q = 1 - 0.75 / (w / 2), x = mx + (E[0] - mx) * q, z = mz + (E[1] - mz) * q, b = Math.min(2.2, w * 0.42) * q, p = [mx - ux * b, mz - uz * b]; groundTri(ch.line, p[0], p[1], x, z, x + ux * 0.4, z + uz * 0.4, 0.082, C); groundTri(ch.line, p[0], p[1], x + ux * 0.4, z + uz * 0.4, p[0] + ux * 0.55, p[1] + uz * 0.55, 0.082, C); } }
+      for (const E of [A, B]) { const q = 1 - 0.75 / (w / 2), x = mx + (E[0] - mx) * q, z = mz + (E[1] - mz) * q, b = Math.min(2.2, w * 0.42) * q, p = [mx - ux * b, mz - uz * b]; groundTri(ch.line, p[0], p[1], x, z, x + ux * 0.4, z + uz * 0.4, PAINT_TOP, C); groundTri(ch.line, p[0], p[1], x + ux * 0.4, z + uz * 0.4, p[0] + ux * 0.55, p[1] + uz * 0.55, 0.082, C); } }
     left -= l; } }
 const MCURB = 0.1; // a median's curb leans back this much over its height (G-6 type B-1), 5 in across the top
 function paveMedian(m) {
   const L = m.L, R = m.R, n = L.length / 2; if (n < 2) return;
   const ch = chunkAt(L[(n >> 1) * 2], L[(n >> 1) * 2 + 1]), fwy = m.t === 0, narrow = m.usual < 1.9; // (its usual width: where a turn lane is cut in it is narrower)
   const top = fwy ? (narrow || m.most < 6 ? ch.road : ch.path) : !m.town ? ch.path : narrow || !SURF ? ch.side : ch.trail;
-  const col = top === ch.side ? [0.74, 0.73, 0.69] : top === ch.road ? [0.92, 0.92, 0.92] : top === ch.trail ? medianGround(m).tint : fwy ? [0.74, 0.61, 0.46] : [1, 1, 1], lift = top === ch.road ? ROAD_TOP : 0.064;
+  const col = top === ch.side ? [0.74, 0.73, 0.69] : top === ch.road ? [1, 1, 1] : top === ch.trail ? medianGround(m).tint : fwy ? [0.74, 0.61, 0.46] : [1, 1, 1], lift = top === ch.road ? ROAD_TOP : 0.064;
   const S = [0]; for (let k = 1; k < n; k++) S.push(S[k - 1] + Math.hypot(L[k * 2] - L[k * 2 - 2], L[k * 2 + 1] - L[k * 2 - 1]));
   const ins = (k, chain, e) => { const o = chain === L ? R : L, dx = o[k * 2] - chain[k * 2], dz = o[k * 2 + 1] - chain[k * 2 + 1], l = Math.hypot(dx, dz) || 1; return [chain[k * 2] + dx / l * e, chain[k * 2 + 1] + dz / l * e]; };
   const GR = [], edge = m.town && !fwy ? (narrow ? MCURB : 0.26) : 0; // the curbs' tops: a concrete band along each edge of a planted median
@@ -4475,8 +4483,8 @@ function pocketStrip(gb, p, X, W, col) {
 }
 // A carriageway with shoulders: the lanes worn pale, or in concrete slabs (those have coordinates of their own in the uv, src/world/surfaces.js PCC: 40 + half the lanes from the left), and either side the darker, smoother asphalt nobody drives on
 function* laneStrips(gb, p, w, X, slab) {
-  const L = [...X.F, ...X.B].sort((a, b) => a.o - b.o), l = L[0], r = L[L.length - 1], a = Math.max(-w / 2, l.o - l.w / 2 - 0.12), b = Math.min(w / 2, r.o + r.w / 2 + (slab ? 0.3 : 0.12)), N = Math.max(1, Math.round((b - a) / 3.66)), one = [1, 1, 1], old = [0.72, 0.72, 0.74];
-  const strip = (u0, u1, on) => { if (u1 - u0 < 0.05) return; for (const [c, d] of u0 < 0 && u1 > 0 ? [[u0, 0], [0, u1]] : [[u0, u1]]) { const k = gb.uv.length; ribbon(gb, p, d - c, (c + d) / 2, ROAD_TOP, on ? one : old, 7, true); if (on && slab) for (let i = k, U = gb.uv.a; i < gb.uv.length; i += 2) U[i] = 40 + (U[i] * 7 - a) / (b - a) * N / 2; } };
+  const L = [...X.F, ...X.B].sort((a, b) => a.o - b.o), l = L[0], r = L[L.length - 1], a = Math.max(-w / 2, l.o - l.w / 2 - 0.12), b = Math.min(w / 2, r.o + r.w / 2 + (slab ? 0.3 : 0.12)), N = Math.max(1, Math.round((b - a) / 3.66)), one = [1, 1, 1], old = [0.86, 0.86, 0.86];
+  const strip = (u0, u1, on) => { if (u1 - u0 < 0.05) return; for (const [c, d] of crowned(u0, u1)) { const k = gb.uv.length; ribbon(gb, p, d - c, (c + d) / 2, ROAD_TOP, on ? one : old, 7, true, 0, w / 2); if (on && slab) for (let i = k, U = gb.uv.a; i < gb.uv.length; i += 2) U[i] = 40 + (U[i] * 7 - a) / (b - a) * N / 2; } };
   strip(a, b, true); yield; strip(-w / 2, a); strip(b, w / 2);
 }
 // The edge of a road without a curb (src/world/verge.js): from an arm's length in on the asphalt, out over the crushed rock to where the grass takes over. sg: which side; wide: how far the rock goes, m
@@ -4548,7 +4556,7 @@ function* paveRoadSteps(t, w, p, rd) {
     yield; for (const q of off6(pA)) ribbon(ch.side, q, w, 0, 0.05, [0.8, 0.79, 0.76], 1, false, 4);
   } else if (pcc || shoulders) { yield; for (const _ of laneStrips(ch.road, pA, w, pcc || row.x, !!pcc)) yield; // its lanes, and the shoulders beside them
   } else { yield; const lift = t === 6 ? 0.05 : ROAD_TOP; // (service drives and lots stop at the edge of the street they join)
-    for (const q of off6(pA)) { if (w >= 6) { ribbon(ch.road, q, w / 2, w / 4, lift, rc, 7, true); yield; ribbon(ch.road, q, w / 2, -w / 4, lift, rc, 7, true); } else ribbon(ch.road, q, w, 0, lift, rc, 7, true); } }
+    for (const q of off6(pA)) for (const [a, b] of w >= 6 ? crowned(-w / 2, w / 2) : [[-w / 2, w / 2]]) { ribbon(ch.road, q, b - a, (a + b) / 2, lift, rc, 7, true, 0, w / 2); yield; } }
   yield;
   const X = rd && (rd.x || (rd.rs && rd.ri >= 0 && rd.rs.roads[rd.ri] && rd.rs.roads[rd.ri].x)) || null;
   if (X && t <= 5) { // its real lanes: the paint, and the turn lanes cut into its median (src/world/roadpaint.js)
@@ -4563,14 +4571,14 @@ function* paveRoadSteps(t, w, p, rd) {
   if (t <= 3 && w >= 9) {
     const n = w >= 25 ? 3 : w >= 15 ? 2 : 1, lw = clamp(w / 2 / n, 2.8, 3.7), base = Math.max(0, w / 2 - n * lw) * 0.5, sh = w / 2 - base - n * lw;
     for (const sg of [1, -1]) {
-      if (base >= 1.4) { dashesM(0.14, sg * base, 0.08, YEL, 1, 0, 9); dashesM(0.12, sg * (base - 0.3), 0.08, YEL, 3, 6, 9); } // turn lane: solid outside, broken inside
-      else dashesM(0.16, sg * 0.14, 0.08, YEL, 1, 0, 9); // double yellow
-      for (let k = 1; k < n; k++) dashesM(0.12, sg * (base + k * lw), 0.08, WHT, 3, 6, 9);
-      if (sh >= 1.2) dashesM(0.15, sg * (w / 2 - sh + 0.1), 0.08, WHT, 1, 0, 9); // bike lane / shoulder line
-      else if (!curb) dashesM(0.12, sg * (w / 2 - 0.25), 0.08, WHT, 1, 0, 9); // a country road's edge line
+      if (base >= 1.4) { dashesM(0.14, sg * base, PAINT_TOP, YEL, 1, 0, 9); dashesM(0.12, sg * (base - 0.3), PAINT_TOP, YEL, 3, 6, 9); } // turn lane: solid outside, broken inside
+      else dashesM(0.16, sg * 0.14, PAINT_TOP, YEL, 1, 0, 9); // double yellow
+      for (let k = 1; k < n; k++) dashesM(0.12, sg * (base + k * lw), PAINT_TOP, WHT, 3, 6, 9);
+      if (sh >= 1.2) dashesM(0.15, sg * (w / 2 - sh + 0.1), PAINT_TOP, WHT, 1, 0, 9); // bike lane / shoulder line
+      else if (!curb) dashesM(0.12, sg * (w / 2 - 0.25), PAINT_TOP, WHT, 1, 0, 9); // a country road's edge line
       yield;
     }
-  } else if (t === 4 && w >= 11) dashesM(0.12, 0, 0.08, [0.8, 0.62, 0.15], 2.5, 5, 10); // the narrow neighbourhood streets have no centre line
+  } else if (t === 4 && w >= 11) dashesM(0.12, 0, PAINT_TOP, [0.8, 0.62, 0.15], 2.5, 5, 10); // the narrow neighbourhood streets have no centre line
   }
   yield;
   if (t >= 1 && t <= 5 && w >= 6 && curb && n >= 2) for (const end of [0, 1]) { // a storm drain near each end of the block
@@ -4592,7 +4600,7 @@ function* meshChunkSteps(ch, grp, out) { // one mesh per step (the outer tiles s
   ch.roofP.forEach((gb, i) => bld(gb.mesh(M.roofPhoto[i], true, out.free))); ch.roofP = null;
   if (ch.awn) { bld(ch.awn.mesh(M.awning, true, out.free)); ch.awn = null; } // shop awnings and canopies
   for (const [key, mat, sh] of [['roofC', M.roofClay, true], ['roofT', M.roofTile || M.roofClay, true], ['roofB', M.roofBitumen || M.roofFlat, true], ['roofS', M.roofShingle, true], ['roofF', M.roofFlat, true], ['side', M.side, false], ['road', M.road, false], ['line', M.line, false], ['pool', M.pool, false], ['poolWall', M.poolWall, false], ['coping', M.coping, false]]) {
-    const m = ch[key].mesh(mat, sh, out.free); if (m) { if (key[0] === 'r' && key[1] === 'o' && key !== 'road') { bld(m); ch[key] = null; yield; continue; } if (LOD_KEYS.has(key)) { m.userData.lod = LOD_FINE_KEYS.has(key) ? 2 : 1; lod.push(m); } grp.add(m); } ch[key] = null; yield;
+    const m = ch[key].mesh(mat, sh, out.free); if (m) { if (key === 'line' && mat.transparent) m.renderOrder = -1; /* (the paint before anything else you can see through) */ if (key[0] === 'r' && key[1] === 'o' && key !== 'road') { bld(m); ch[key] = null; yield; continue; } if (LOD_KEYS.has(key)) { m.userData.lod = LOD_FINE_KEYS.has(key) ? 2 : 1; lod.push(m); } grp.add(m); } ch[key] = null; yield;
   }
   for (const [gi, gb] of ch.apron) { const m = gb.mesh(M.terrain[gi] || M.outer, false, out.free); if (m) { m.receiveShadow = true; m.name = 'apron'; grp.add(m); } } ch.apron = null; // (an outer tile dresses them in its own ground: src/world/outer.js)
   if (SURF) for (const [key, mat] of [['trail', SURF.trail], ['path', SURF.path], ['verge', SURF.verge], ['wood', SURF.wood], ['hedge', SURF.hedge]]) { const m = ch[key].mesh(mat, key !== 'trail' && key !== 'path' && key !== 'verge', out.free); if (m) { m.receiveShadow = true; grp.add(m); } ch[key] = null; }
@@ -5066,7 +5074,7 @@ const OUTER = createOuter({ budget: bgBudget,
   mapPhoto: (t, img) => { const i = groundImgs.findIndex(g => g.tile === t.k); if (i >= 0) groundImgs.splice(i, 1); if (img) groundImgs.splice(groundImgs[0] && groundImgs[0].tile === 'overview' ? 1 : 0, 0, { img, x0: t.x0, z0: t.z0, x1: t.x0 + 2000, z1: t.z0 + 2000, tile: t.k }); }, // over the overview, under the core's photos
   seaLevel: () => exag(0) - HBASE, seaMat: () => M.sea || (M.sea = waterMat(0x1d4a66, 0.012, 0.35)),
 });
-OUTER.onBuilt = t => outerSpots(t);
+OUTER.onBuilt = t => { outerSpots(t); if (NATURE.roadside) NATURE.roadside.reset(); };
 // an outer tile's trees and brush, read off its photo (dark green canopy, olive-brown chaparral), never on a road or in a
 // building; trees are solid and can be knocked down, like the core's
 // is (x, z) on ground a town has built on or paved? (its outlines, in 32 m bins)
@@ -10541,7 +10549,7 @@ function tick(rdt) {
   TUNE.glow(player.inCar, nightAmount);
   scaleStep(rdt);
   if (!worldReady) return;
-  PROF.mark('pre'); if (NATURE.veg) NATURE.veg.update(rdt, camera, sun, SKYENV ? vegHemi : hemi); if (NATURE.skirts) NATURE.skirts.update(rdt, camera); if (NATURE.scree) NATURE.scree.update(camera.position.x, camera.position.z); if (NATURE.cliffs) NATURE.cliffs.update(camera.position.x, camera.position.z, bgBudget(2.5)); if (NATURE.settle) NATURE.settle.update(camera); PROF.mark('veg');
+  PROF.mark('pre'); if (NATURE.veg) NATURE.veg.update(rdt, camera, sun, SKYENV ? vegHemi : hemi); if (NATURE.skirts) NATURE.skirts.update(rdt, camera); if (NATURE.scree) NATURE.scree.update(camera.position.x, camera.position.z); if (NATURE.roadside) NATURE.roadside.update(camera.position, bgBudget(1.5)); if (NATURE.cliffs) NATURE.cliffs.update(camera.position.x, camera.position.z, bgBudget(2.5)); if (NATURE.settle) NATURE.settle.update(camera); PROF.mark('veg');
   WATER_T.value += rdt; updateBoats(rdt);
   if (NATURE.gc) { const v = player.inCar; if (NATURE.gc.month !== clock.month) NATURE.gc.season(NATURE.gc.month = clock.month); NATURE.gc.update(camera, grassPushes(v)); }
   if (NATURE.land) NATURE.land.update(camera.position.x, camera.position.z); if (NATURE.paint) NATURE.paint.update(camera.position.x, camera.position.z, 0.9); if (NATURE.brush) NATURE.brush.update(camera, 1.2);

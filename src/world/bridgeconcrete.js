@@ -9,7 +9,7 @@
 //   4 the underside: sheets of plywood, no rain, soot, and square pale patches where the forms were hung
 //   bridgeMaterial(THREE, T, U)      T.concrete, T.concrete_stain: the scans (surfaces.js)
 const LIB = `
-float bH(vec2 p){ vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+float bH(vec2 p) { uvec2 q = uvec2(ivec2(floor(p * 16.0 + 0.5))); uint n = q.x * 1597334677u ^ q.y * 3812015801u; n ^= n >> 15; n *= 2246822519u; n ^= n >> 13; n *= 3266489917u; n ^= n >> 16; return float(n >> 8) * (1.0 / 16777216.0); }
 float bN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(bH(i), bH(i + vec2(1, 0)), f.x), mix(bH(i + vec2(0, 1)), bH(i + vec2(1, 1)), f.x), f.y); }
 float bF(vec2 p){ return bN(p) * 0.5 + bN(p * 2.07 + 5.3) * 0.3 + bN(p * 4.3 + 9.1) * 0.2; }
 float bLine(float d, float w, float px){ float a = max(w, 0.75 * px); return (1.0 - smoothstep(a * 0.35, a, d)) * clamp(w / a, 0.0, 1.0); }`;

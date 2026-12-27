@@ -86,6 +86,7 @@ export function createOuter(E) {
   O.slopeAt = (x, z, out) => { const t = tileOf(x, z); return !!(t && t.fine) && fineSlope(t.fine, HC, x - t.x0, z - t.z0, out); }; // which way the ground there faces
   O.deckOf = (rs, ri, x, z, out) => rs.deckOf(ri, x, z, natural, out);
   O.apronAt = (x, z, lotAt) => { const t = tileOf(x, z); return t && t.rs && t.fine ? t.rs.apronAt(x, z, natural, O.meshAt, lotAt) : null; }; // the graded strip beside a road, over the ground's mesh
+  O.edgeAt = (x, z) => { const t = tileOf(x, z); if (!t || !t.built || !t.rs) return null; const rs = t.rs, q = rs.query(x, z, {}); return q && rs.roads[q.road][1] <= 5 ? { d: q.d - rs.hw(q.road, q.s), t: rs.roads[q.road][1], curb: !!rs.curb[q.road], deck: !!(rs.spans && rs.spans[q.road] && rs.inSpan(q.road, q.s, 1)) } : null; }; // how far off the nearest road's asphalt, and which kind of road (src/world/verge.js)
   O.curbAt = (x, z) => { const t = tileOf(x, z); if (!t || !t.rs) return false; const q = t.rs.query(x, z, {}); return !!(q && t.rs.curb[q.road]); }; // a town street here?
   O.loadedAt = (x, z) => { const t = tileOf(x, z); return !!(t && t.ready); };
   O.streetAt = (x, z) => { // the named road you're on or next to, from the tile's road surface
