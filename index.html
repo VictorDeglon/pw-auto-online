@@ -695,7 +695,7 @@ import { createPilot, BOATS as BOAT_STATS } from './src/pilot.js';
 import { groveTrees, inGrove, GROVES } from './src/world/groves.js'; // the avocado and citrus rows
 import { medianGround, medianPlants } from './src/nature/medians.js'; // the divided roads' planted medians
 import { bankPlants } from './src/nature/banks.js'; // what holds the slopes beside the main roads
-import { createTowns, townLook, townPlan, townSkips, townPlants, townRebuilt, townClears } from './src/world/towns/index.js'; // each town's own houses, plants and landmarks, one file a town
+import { createTowns, townLook, townPlan, townSkips, townPlants, townRebuilt, townClears, townPaint } from './src/world/towns/index.js'; // each town's own houses, plants and landmarks, one file a town
 import { createEntries } from './src/world/entries.js'; // a neighbourhood's name where its street leaves the main road; the avocado stall
 import { buildWaterworks, onWorks, inWorks } from './src/world/waterworks.js'; // the plant above the school: tanks, basins, the covered reservoir
 import { createContact } from './src/world/contact.js'; // the dark patch under cars and people
@@ -756,6 +756,7 @@ import { createWheel, ICONS as WICONS } from './src/ui/wheel.js';
 import { storyUnlocked, initStory, updateStory, storyMapMarks, storyTarget, storyJournal, abandonMission, storyBusy, storySkip, storyDebug } from './src/story/story.js';
 import * as MAPKIT from './src/ui/mapkit.js';
 import { setGroundTint, setGroundLand, setPoolHoles, setPadCuts, TRACK_U, SHORE_U } from './src/nature/ground.js';
+import { createPaint } from './src/nature/paint.js'; // worn paths, dry edges, gopher mounds: the masks painted over the grass
 import { dedupePools } from './src/world/pools.js';
 import { pressTextures, PRESS } from './src/texpress.js';
 import { createPads, clipRect, fenceKind, levelWall } from './src/world/pads.js';
@@ -4138,6 +4139,10 @@ async function plantNature() {
     const C = NATURE.cover; setGroundLand(TX.ground, C.landTex, [C.x0, C.z0, C.sx, C.sz]); // lawns and dry gardens in the ground itself
     // the same for the outer world, tile by tile as their photos come in (src/nature/landcover.js): grass and brush everywhere, not only here
     const LC = NATURE.land = createLandCover({ THREE, core: C, bounds: PHOTO_R, biome: biomeAt, slopeAt: (x, z) => Math.hypot(groundAt(x + 4, z) - groundAt(x - 4, z), groundAt(x, z + 4) - groundAt(x, z - 4)) / 8, heightAt: groundAt, sea: OUTER.seaLevel(), clear: () => PLANT_CLEAR, ready: c => { NATURE.gc.setCover(c); setGroundLand(TX.ground, c.landTex, [c.x0, c.z0, c.sx, c.sz]); } });
+    if (GFX.id !== 'potato' && GFX.id !== 'low') { // painted over it all: where the grass is worn, watered, dug up, left long (src/nature/paint.js)
+      const P = createPaint({ THREE, renderer, at: LC.at, land: LC.landAt, paved: (x, z) => onPaving(x, z) || inParkingLot(x, z) || (inCorePhoto(x, z) ? !!ROADS && ROADS.onRoad(x, z) : !!OUTER.onRoad(x, z)),
+        lines: (x, z, R) => { const o = []; for (const B of buildingsNear(x, z, R)) if (B.yard && B.yard.fences) for (const f of B.yard.fences) if (Math.abs((f[0] + f[2]) / 2 - x) < R && Math.abs((f[1] + f[3]) / 2 - z) < R) o.push(f); return o; } });
+      P.add({ areas: D.areas }); await show(); for (let i = 0; i < D.buildings.length; i += 3000) { P.add({ buildings: D.buildings.slice(i, i + 3000) }); await show(); } townPaint(P); NATURE.paint = P; }
     if (GFX.id !== 'potato') for (const t of OUTER.tiles.values()) if (t.trees && t.photo) LC.add(t, t.photo.image);
     if (GFX.id !== 'potato') { // the roots, twigs, fallen leaves and litter that tie the trees near you to the ground (src/nature/skirts.js)
       const S = createSkirts({ THREE, scene, veg: V, near: (sp, v) => skirtMaterial(THREE, NATURE.U, NATURE.lib.species.get(sp), v), ground: TX.ground, groundAt: standAt, open: (x, z) => !yardBlocked(x, z) && !(LAKE_LAND.dist(x, z) < 0.3),
@@ -5058,7 +5063,7 @@ function plantTile(t, img) {
     }
   }
   veg.build(); for (const m of veg.all()) { m.matrixAutoUpdate = false; m.updateMatrix(); }
-  if (NATURE.land && GFX.id !== 'potato') NATURE.land.add(t, img).then(() => { if (NATURE.brush && t.trees) NATURE.brush.refresh(t.x0, t.z0, t.x0 + 2000, t.z0 + 2000); });
+  if (NATURE.land && GFX.id !== 'potato') NATURE.land.add(t, img).then(() => { if (NATURE.brush && t.trees) NATURE.brush.refresh(t.x0, t.z0, t.x0 + 2000, t.z0 + 2000); if (NATURE.paint && !t.painted) { t.painted = true; NATURE.paint.add({ areas: t.areas || [], buildings: t.blds || [] }); NATURE.paint.redo(t.x0, t.z0, t.x0 + 2000, t.z0 + 2000); } });
   return kit;
 }
 function dropTrees(kit) {
@@ -10495,7 +10500,7 @@ function tick(rdt) {
   PROF.mark('pre'); if (NATURE.veg) NATURE.veg.update(rdt, camera, sun, SKYENV ? vegHemi : hemi); if (NATURE.skirts) NATURE.skirts.update(rdt, camera); if (NATURE.scree) NATURE.scree.update(camera.position.x, camera.position.z); if (NATURE.settle) NATURE.settle.update(camera); PROF.mark('veg');
   WATER_T.value += rdt; updateBoats(rdt);
   if (NATURE.gc) { const v = player.inCar; if (NATURE.gc.month !== clock.month) NATURE.gc.season(NATURE.gc.month = clock.month); NATURE.gc.update(camera, v ? [[v.pos.x, v.pos.z, v.spec.L / 2 + 0.6]] : [[player.pos.x, player.pos.z, 0.9]]); }
-  if (NATURE.land) NATURE.land.update(camera.position.x, camera.position.z); if (NATURE.brush) NATURE.brush.update(camera, 1.2);
+  if (NATURE.land) NATURE.land.update(camera.position.x, camera.position.z); if (NATURE.paint) NATURE.paint.update(camera.position.x, camera.position.z, 0.9); if (NATURE.brush) NATURE.brush.update(camera, 1.2);
   PROF.mark('grass'); if (NATURE.fauna) NATURE.fauna.update(rdt);
   { // dust motes in the sun (src/fx/dust.js): by day, dry weather; thicker out in the dirt and brush than over lawns and asphalt
     DUST = DUST || createDust(THREE, scene);
