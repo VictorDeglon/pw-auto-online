@@ -300,8 +300,8 @@ horizon line, not in leather, wood, badges or emoji.
   - corners and edges are knocked back in flakes to what's underneath: stucco to its grey scratch coat and brown coat,
     paint to bare wood, metal to rust, concrete to its stones. Only true corners: never a seam between two pieces
   - cracks are thin, open and dark, with dirt round them, never grey lines. They have depth: the bottom is black, the far wall
-    catches the sun and the near one doesn't, and nothing shines or mirrors the sky down inside them. The same goes for cracked soil:
-    big plates put together from small ones, no two level, rims curled up and rusty, hair cracks across them, cracks that thin out and end, crumbs in the bottom
+    catches the sun and the near one doesn't, and nothing shines or mirrors the sky down inside them. Soil is different:
+    Poway's ground is packed sandy earth, crumbs and small stones. It doesn't split into plates; only where a puddle has dried is there a faint net of fine cracks
     They start at the corners of windows and doors, run, fork and stop. Wood and metal don't crack like this
   - asphalt cracks the way paving does: across the street every ten metres or so, and along it where two passes of the
     paver met. Some are open and black, some sealed with a wide black band of tar; old streets have broken plates in
@@ -454,6 +454,9 @@ horizon line, not in leather, wood, badges or emoji.
   when low; a regular grid of windows, no balconies.
 - **Parking structures:** open decks, no windows: a concrete spandrel about a metre tall at every level (one every
   3.1 m) with the dark open floor showing between, and a parapet round the top deck.
+- **Petrol stations** (`src/world/forecourt.js`): under a station's canopy stand pump islands with their pumps, hoses, lit displays and
+  bollards, on concrete with oil and tyre marks; lights in the soffit, the brand's band round the canopy, air and water, the tanks' lids and
+  vents, a price sign by the street. All five brands are made up.
 - **Canopies and carports:** a roof on posts and no walls, that you drive and walk under: a gas station's canopy is a
   deep white fascia about 5 m up on square columns; a carport or a school's walk cover a thin metal roof 2.6 to 3 m up
   on slim posts.
@@ -547,6 +550,23 @@ horizon line, not in leather, wood, badges or emoji.
 - **Stairs** have a rail on every open side and are closed in underneath; you never see or walk into the back of a flight.
 - Doors open by themselves for whoever walks up. A building's glass clears, and its inside is built, as you come near.
 
+## The small things of a street (`src/world/streetkit.js`, `streetmodels.js`, `streetlife.js`, `streetplan.js`)
+
+- **No bare street.** Every length of street has what a real one has: manholes, valve covers and utility lids, oil where
+  cars park, the utilities' paint, what's been dropped in the gutter. Every house has its bins, meters, mailbox and AC unit,
+  and some of what people leave about: a mat, pots, a hose, a hoop, chairs, a scooter. Every shop front has something on
+  its walk, and behind the shops stand the skip, pallets, crates and boxes.
+- **Placed by reason, not by dice alone:** bins at the garage corner or at the curb on collection day; litter thick by shops
+  and main roads, thin on quiet streets, next to none in the country; trolleys at a grocer's, racks at a cycle shop. A door,
+  a drive and a walk stay clear. The same spot always has the same things.
+- **Nothing soft is geometric.** Bags slump on a flat foot, fold and are tied in a knot; paper is crumpled, cans are
+  crushed, boxes sag and their flaps hang, bins are warped and grimy with lids that don't quite shut. No straight edge or
+  flat face on anything that's thrown away.
+- **Everything is worn:** paint lost at the edges to primer or rust, dirt at the foot, a scanned surface under the colour.
+  Colours are faded, never pure.
+- **Every name is invented,** and printed on one sheet (`streetkit.js`). No real maker, shop or utility.
+- **Cost:** one material for all of it, one draw for each kind at each of three levels of detail, fading in and out by dither.
+
 ## Water (`src/world/water.js`)
 
 - **Pools:** clear as glass: a white plaster shell, a 15 cm band of blue mosaic tile at the waterline, a shallow end
@@ -605,6 +625,10 @@ horizon line, not in leather, wood, badges or emoji.
   lights down long rows; a concrete apron straight off the curb where a lot meets its street. The drive aisles the map
   draws through a lot are asphalt like the lot, never a house driveway's concrete.
 - Trails are decomposed granite (`SURF.path`): compacted down the middle, loose at ragged edges, stones along them.
+- **A path lies in the ground, never on it** (`treadAt` in `src/world/trails.js`, `path()` in `src/nature/paint.js`): one line with a width and
+  a soft fall at each side, as a landscape spline has, and everything goes by the distance from it. The tread is worn into a shallow trough, bare,
+  pale and smooth; what's kicked out of it lies along the edges as crumbs and stones in a low, broken bank; beside that the grass grows
+  longer, since nobody treads or mows there. A track that's driven has two ruts and short grass between. No path has a straight edge.
 - Roads are graded like real ones (`src/world/roadsurface.js`): long, smooth grades (a parkway or arterial evened out
   over a longer stretch than a hillside street, a lane or a drive), never a roller coaster over every bump of the
   land, and never more than a few metres off it (no road rides over a canyon on nothing); every road, curbed or not,

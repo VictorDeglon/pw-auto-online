@@ -49,7 +49,7 @@ export async function studio() {
   }
   const px = new Float64Array(4); function sample(t, L, u, v, lod) { // bilinear in the copy that suits: px = 0..255
     if (t.repeat && (t.repeat.x !== 1 || t.repeat.y !== 1 || t.rotation || t.offset.x || t.offset.y)) { if (t.matrixAutoUpdate) t.updateMatrix(); const m = t.matrix.elements, a = m[0] * u + m[3] * v + m[6]; v = m[1] * u + m[4] * v + m[7]; u = a; }
-    if (t.flipY !== false && !(t.image && t.image.data)) v = 1 - v; const M = L[clamp(Math.round(lod), 0, L.length - 1)], w = M.w, h = M.h, wrS = t.wrapS === THREE.RepeatWrapping || t.wrapS === THREE.MirroredRepeatWrapping, wrT = t.wrapT === THREE.RepeatWrapping || t.wrapT === THREE.MirroredRepeatWrapping; const x = u * w - 0.5, y = v * h - 0.5, i = Math.floor(x), j = Math.floor(y), a = x - i, b = y - j;
+    if (t.flipY !== false && !(t.image && ArrayBuffer.isView(t.image.data))) v = 1 - v; const M = L[clamp(Math.round(lod), 0, L.length - 1)], w = M.w, h = M.h, wrS = t.wrapS === THREE.RepeatWrapping || t.wrapS === THREE.MirroredRepeatWrapping, wrT = t.wrapT === THREE.RepeatWrapping || t.wrapT === THREE.MirroredRepeatWrapping; const x = u * w - 0.5, y = v * h - 0.5, i = Math.floor(x), j = Math.floor(y), a = x - i, b = y - j;
     const X = q => wrS ? ((q % w) + w) % w : clamp(q, 0, w - 1), Y = q => wrT ? ((q % h) + h) % h : clamp(q, 0, h - 1), x0 = X(i), x1 = X(i + 1), y0 = Y(j) * w, y1 = Y(j + 1) * w, d = M.d, p = (y0 + x0) * 4, q = (y0 + x1) * 4, r = (y1 + x0) * 4, s = (y1 + x1) * 4;
     for (let k = 0; k < 4; k++) px[k] = (d[p + k] * (1 - a) + d[q + k] * a) * (1 - b) + (d[r + k] * (1 - a) + d[s + k] * a) * b; return px;
   }
