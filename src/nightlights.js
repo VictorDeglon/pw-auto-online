@@ -23,7 +23,8 @@ export function createNightLights(THREE, scene, n, { lamps = null, moths = true 
     update(camera, night, lampsNear, dt = 0.1, time = 0, warm = 0.4, room = null) {
       if (room && n) { for (let i = 0; i < n; i++) { const l = lights[i], q = room[i]; now[i] = null; heads[i] = null; l.intensity = q ? 26 * Math.min(1, 4 / Math.min(n, room.length)) : 0; if (q) { l.color.setRGB(1, 0.95, 0.86); l.position.set(q.x, q.y, q.z); l.target.position.set(q.x, q.y - 4, q.z); l.target.updateMatrixWorld(); } } inRoom = true; t = 0; return; }
       if (inRoom) { inRoom = false; t = 0; for (const l of lights) { l.intensity = 0; l.color.set(0xffd9a8); } }
-      if (n && night > 0.02) { for (let i = 0; i < n; i++) { const L = now[i], l = lights[i]; if (!L) continue; if (L.up) { l.color.setRGB(1, 0.97, 0.92); l.intensity = 34 * night; continue; } if (lamps) { lamps.state(L.x, L.z, st); l.color.setRGB(st.r, st.g, st.b); l.intensity = 38 * st.k; if (heads[i]) Object.assign(heads[i], st); } else l.intensity = 34 * night; } if (moth) moth.update(heads, time, warm); } else if (moth) moth.mesh.visible = false;
+      if (n && night > 0.02) { for (let i = 0; i < n; i++) { const L = now[i], l = lights[i]; if (!L) continue; if (L.up) { l.color.setRGB(1, 0.97, 0.92); l.intensity = 34 * night; continue; } if (lamps) { lamps.state(L.x, L.z, st); l.color.setRGB(st.r, st.g * 0.93, st.b * 0.78); l.intensity = 27 * st.k; // (on the ground the glass and the dust in the air have warmed it)
+        if (heads[i]) Object.assign(heads[i], st); } else l.intensity = 34 * night; } if (moth) moth.update(heads, time, warm); } else if (moth) moth.mesh.visible = false;
       t -= dt; if (t > 0 && night > 0.02) return; t = 0.25;
       if (!n) return;
       if (night < 0.02) { for (const l of lights) l.intensity = 0; return; }

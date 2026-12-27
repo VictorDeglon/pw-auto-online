@@ -111,7 +111,7 @@ export function createSignals(THREE, ctx) {
     [plane(0.48, 0.13).rotateX(-Math.PI / 2).translate(0, 0.44, 0.165), HOUS], [plane(0.13, 0.44).rotateY(Math.PI / 2).translate(0.235, 0.22, 0.165), HOUS], [plane(0.13, 0.44).rotateY(Math.PI / 2).translate(-0.235, 0.22, 0.165), HOUS]]);
   G.pb = merge([[box(0.11, 0.17, 0.07, 0, 0, 0.035), [0.16, 0.16, 0.16]], [cyl(0.03, 0.03, 0.03, 8, 0, 0, 0).rotateX(Math.PI / 2).translate(0, -0.02, 0.08), [0.75, 0.75, 0.72]],
     [plane(0.22, 0.29, 0, 0.26, 0.012), [0.92, 0.92, 0.9]], [plane(0.15, 0.025, 0, 0.2, 0.014), [0.05, 0.05, 0.05]], [plane(0.05, 0.1, 0, 0.3, 0.014), [0.05, 0.05, 0.05]]]);
-  G.ball = new THREE.CircleGeometry(LENS_R, 12);
+  G.ball = new THREE.CircleGeometry(LENS_R, 24);
   { const s = new THREE.Shape(); s.moveTo(0.115, 0.026); s.lineTo(-0.015, 0.026); s.lineTo(-0.015, 0.078); s.lineTo(-0.118, 0); s.lineTo(-0.015, -0.078); s.lineTo(-0.015, -0.026); s.lineTo(0.115, -0.026); s.closePath(); G.arrow = new THREE.ShapeGeometry(s); }
   G.glow = new THREE.PlaneGeometry(1, 1);
   G.reg = new THREE.PlaneGeometry(REG_W, REG_H);
@@ -169,6 +169,12 @@ export function createSignals(THREE, ctx) {
   const concrete = new THREE.MeshStandardMaterial({ color: 0xbab4a7, roughness: 0.95 });
   const headMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.1, side: THREE.DoubleSide });
   const lensMat = new THREE.MeshBasicMaterial({ color: 0xffffff, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+  // a lit lens is a disc of LEDs behind clear plastic: rows of points up close, one bright colour from down the street, several times brighter than white paper by day too (so it
+  // stands out in the sun and glows: src/post.js); a dark one shows the same rows faintly
+  const LENS = { uGain: { value: 3 } }; lensMat.name = 'signal-lens'; lensMat.onBeforeCompile = sh => { sh.uniforms.uGain = LENS.uGain; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vLp;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLp = position.xy;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vLp; uniform float uGain;').replace('#include <opaque_fragment>', `{ vec2 g = vLp / 0.0172; g.x += 0.5 * mod(floor(g.y), 2.0); float dd = length(fract(g) - 0.5), far = clamp(max(fwidth(vLp.x), fwidth(vLp.y)) / 0.0172 * 1.3, 0.0, 1.0), led = mix(smoothstep(0.5, 0.16, dd) * 2.1, 0.78, far), on = step(0.3, max(outgoingLight.r, max(outgoingLight.g, outgoingLight.b)));
+      outgoingLight *= mix(0.7 + 0.45 * led, uGain * led, on); }
+      #include <opaque_fragment>`); }; lensMat.customProgramCacheKey = () => 'signal-lens1';
   const glyphMat = new THREE.MeshBasicMaterial({ map: pedTex, transparent: true, alphaTest: 0.35, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
   glyphMat.onBeforeCompile = sh => {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aCell;')
@@ -556,8 +562,8 @@ export function createSignals(THREE, ctx) {
     }
     if (Math.abs(night - lastNight) > 0.02) {
       lastNight = night; force = true; dimK = 1 - 0.75 * night;
-      glowMat.uniforms.opacity.value = 0.85 * night; glowMat.uniforms.dayOp.value = DAY_GLOW * (1 - night); glowMat.uniforms.size.value = 1.35;
-      lumLensMat.color.setRGB(0.47 + night * 1.25, 0.47 + night * 1.15, 0.47 + night * 0.9); lumGlowMat.opacity = 0.55 * night;
+      LENS.uGain.value = 3.2 - 1.3 * night; glyphMat.color.setScalar(2.4 - 0.9 * night); glowMat.uniforms.opacity.value = 0.4 * night; glowMat.uniforms.dayOp.value = DAY_GLOW * (1 - night); glowMat.uniforms.size.value = 1.35;
+      lumLensMat.color.setRGB(0.47 + night * 9, 0.47 + night * 7.6, 0.47 + night * 5.4); lumGlowMat.opacity = 0.55 * night;
       signMat.emissiveIntensity = 1.1 * night;
     }
     for (const ii of vis) {

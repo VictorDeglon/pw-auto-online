@@ -3,6 +3,7 @@
 //   const C = await county({ paths: true })
 //   C.E      [{ a, b (graph nodes; 's...': joins a street of the core), t (class), w (drawn width), ow, n (name), p (x, z, ...), L (length), mph, f (1 bridge, 2 tunnel), ti, tj, k (its number in the tile) }]
 //   C.land(x, z)   the natural ground (index.html terrainAt: the core's own inside its photo, the tiles' posts beyond)
+//   await C.roads()   the core's own road surface (src/world/roadsurface.js), as the game builds it: ten seconds more. profileAt(road, metres along, C.land) is a road's height
 //   C.tiles  Map 'i_j' -> { h (posts), x: the copies of neighbours' streets, [class, width, points, mark] }   C.sea  the sea's height   C.core  poway-data.js
 import { readFileSync, readdirSync, mkdtempSync, cpSync, rmSync, writeFileSync } from 'node:fs';
 import { gunzipSync, inflateSync } from 'node:zlib';
@@ -40,5 +41,7 @@ export async function county({ paths = false, load = gameModules() } = {}) {
     (d.e || []).forEach((e, k) => { if (e[2] > 5 && !paths) return; const p = absPts(e[6], i * T, j * T); E.push({ a: e[0], b: e[1], t: e[2], w: width(e[2], e[3], e[4], e[7]), ow: e[4], n: e[5] >= 0 ? d.names[e[5]] : '', p, L: lenOf(p), mph: e[7], f: e[8] || 0, ti: i, tj: j, k }); }); }
   let lk = '', lt = null; const land = (x, z) => { if (CL.inside(x, z)) return CL.at(x, z); const i = Math.floor(x / T), j = Math.floor(z / T), k = i + '_' + j; if (k !== lk) { lk = k; lt = tiles.get(k); } if (!lt) { let b = null, bd = 1e18; for (const [q, v] of tiles) { const [u, w] = q.split('_').map(Number), d = Math.hypot(Math.max(u * T - x, 0, x - u * T - T), Math.max(w * T - z, 0, z - w * T - T)); if (d < bd) { bd = d; b = [v, u, w]; } } if (bd > 300) return CL.at(x, z); const h = b[0].h, g = Math.round(Math.max(0, Math.min(HN - 1, (x - b[1] * T) / HC))), r = Math.round(Math.max(0, Math.min(HN - 1, (z - b[2] * T) / HC))); return h[r * HN + g]; } /* (past the map's edge: the nearest ground there is) */
     const gx = (x - i * T) / HC, gz = (z - j * T) / HC, a = Math.min(HN - 2, Math.max(0, Math.floor(gx))), b = Math.min(HN - 2, Math.max(0, Math.floor(gz))), fx = gx - a, fy = gz - b, h = lt.h, o = b * HN + a; return fx > fy ? h[o] + (h[o + 1] - h[o]) * fx + (h[o + HN + 1] - h[o + 1]) * fy : h[o] + (h[o + HN + 1] - h[o + HN]) * fx + (h[o + HN] - h[o]) * fy; };
-  return { E, tiles, spikes, land, sea: CL.game(0), core: D, coreLand: CL, load };
+  const json = f => JSON.parse(readFileSync(ROOT + f, 'utf8')), roads = async () => { const { applyLanes, densityOf } = await load('src/world/lanes.js'), { roadFitter } = await load('src/world/roadwidth.js'), { RoadSurface } = await load('src/world/roadsurface.js'), { evenGrades } = await load('src/world/towns/coast/evengrade.js'), { findRoadEnds, bulbRoads } = await load('src/world/roadends.js');
+    applyLanes(D, json('/data/roads.json'), { clear: roadFitter(D.buildings).clear, density: densityOf(D.buildings) }); evenGrades(RoadSurface); const MID = json('/data/medians.json'), ends = findRoadEnds(D.roads, D.buildings, D.bounds); return new RoadSurface([...D.roads, ...bulbRoads(ends, D.roads)], D.buildings, { levels: json('/data/roadlevels.json').roads, flush: MID.paint, pave: MID.pave }); };
+  return { E, tiles, spikes, land, sea: CL.game(0), core: D, coreLand: CL, load, roads };
 }
