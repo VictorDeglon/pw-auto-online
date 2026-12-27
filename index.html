@@ -688,6 +688,7 @@ import { createGunModels } from './src/guns/models.js';
 import { GUNS, ATTACH, magOf, has } from './src/guns/specs.js'; // magazines, recoil, what a shop fits
 import { createSkids } from './src/fx/skids.js';
 import { createNukeFX, WAVE_SPEED as NUKE_WAVE_SPEED } from './src/fx/nuke.js';
+import { createDaylight } from './src/daylight.js';
 import { createSky } from './src/sky.js';
 import { createClouds } from './src/clouds.js';
 import { loadAircraft, createAirTraffic, makeAircraft, parkAircraft, helipad } from './src/aircraft.js';
@@ -738,7 +739,7 @@ import { createSkyEnv } from './src/skyenv.js';
 import { createPatina } from './src/patina.js';
 import { createLampField } from './src/world/lampfield.js';
 import { smoothPanels } from './src/smooth.js';
-import { createCascades, attachShade, FAR_LAYER, SHADE_LAYER } from './src/cascades.js';
+import { patchMirrors } from './src/rays.js'; import { createCascades, attachShade, FAR_LAYER, SHADE_LAYER } from './src/cascades.js';
 import { createComposer, procSongs } from './src/audio/composer.js';
 import { createSfx2 } from './src/audio/sfx2.js';
 import { planShops, buildShops, shopRoles, PLAZA_CENTER } from './src/world/shops.js';
@@ -978,8 +979,9 @@ sun.castShadow = GFX.shadows > 0; sun.shadow.mapSize.set(GFX.shadows || 1024, GF
 Object.assign(sun.shadow.camera, { left: -120, right: 120, top: 120, bottom: -120, near: 1, far: 900 });
 sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.08;
 scene.add(sun, sun.target);
-// High and Ultra: a sharp shadow map near the camera and a coarse one out to 300 m (src/cascades.js)
-const CASC = GFX.csm && GFX.shadows ? createCascades(THREE, scene, sun, { near: Math.min(2048, GFX.shadows), far: GFX.shadows }) : null;
+// a sharp shadow map near the camera and a coarse one further out, both soft (src/cascades.js)
+const CASC = GFX.csm && GFX.shadows ? createCascades(THREE, scene, sun, { near: Math.min(2048, GFX.shadows), far: GFX.shadows, ...(GFX.casc || {}) }) : null;
+patchMirrors(THREE); if (POST.R) { POST.R.sun.near = GFX.shadows ? sun : null; POST.R.sun.far = CASC ? CASC.far : null; } // (src/rays.js: whose maps say where the sun shines)
 if (CASC) CASC.attach(renderer); attachShade(THREE, renderer); // the far map's own pass: only the buildings and trees (FAR_LAYER)
 
 // sky dome (src/sky.js): sunset bands, lit cumulus and cirrus, a real star field and Milky Way, the moon at its phase,
@@ -3069,7 +3071,7 @@ function gradeFronts() {
     const Y = B && B.yard, y = B && B.ground; if (!Y || y === undefined || !inCorePhoto(B.cx, B.cz, 60)) continue; const F = Y.f, pt = (u, d) => [F.ax + F.tx * u + F.ox * d, F.az + F.tz * u + F.oz * d];
     const strip = (u0, u1, len, fill) => { const a = y - drapeAt(...pt(u0 + 0.1, 0.4)), b = y - drapeAt(...pt(u1 - 0.1, 0.4)), lo = Math.min(a, b), hi = Math.max(a, b); if (!(lo < -0.12 || (fill && hi > 0.12)) || lo < -2.3 || hi > 2.3) return false;
       const q = PADS.apron(F, u0, u1, len, y - 0.07, drapeAt); if (!q || !PADS.add({ pads: [q], stairs: [] }, padMesh)) return false; (Y.aprons ||= []).push([u0, u1, len]); return true; };
-    if (Y.gar && Y.drive) { const Q = Y.drive, G = Y.gar, len = Math.min(10, Math.hypot(Q[3][0] - Q[0][0], Q[3][1] - Q[0][1]) - 0.6, Math.hypot(Q[2][0] - Q[1][0], Q[2][1] - Q[1][1]) - 0.6); if (len > 2 && strip(G.gx0 - 0.35, G.gx0 + G.gw + 0.35, len, true)) drives++; }
+    if (Y.gar && Y.drive && gradeDrive(B, Y)) drives++; else if (Y.gar && Y.drive) { const Q = Y.drive, G = Y.gar, len = Math.min(10, Math.hypot(Q[3][0] - Q[0][0], Q[3][1] - Q[0][1]) - 0.6, Math.hypot(Q[2][0] - Q[1][0], Q[2][1] - Q[1][1]) - 0.6); if (len > 2 && strip(G.gx0 - 0.35, G.gx0 + G.gw + 0.35, len, true)) drives++; }
     { const uc = Y.door + 0.48, deep = Math.max(drapeAt(...pt(uc - 0.7, 0.4)), drapeAt(...pt(uc + 0.7, 0.4))) - y; if (deep > 0.12) { let d = 1; const want = Math.min(7, Math.max(2.4, deep / 0.18)); while (d < want) { const p = pt(uc, d + 0.6); if (ROADS.onRoad(p[0], p[1], 0.2) || ROAD_FIT.inside(p[0], p[1])) break; d += 0.2; } if (d > 1.4 && strip(Y.door - 0.35, Y.door + 1.31, d, false)) paths++; } }
   }
   for (const B of BLD) { // (every yard's ground settled)
@@ -3079,6 +3081,18 @@ function gradeFronts() {
     if (Y.walk2) { const uc = Y.door + 0.48, U = Y.walk2.map(([x, z]) => (x - F.ax) * F.tx + (z - F.az) * F.tz), hi = Math.max(...U), lo = Math.min(...U), a = lo > uc - 0.2 ? Math.max(lo, uc + 0.7) : lo, b = lo > uc - 0.2 ? hi : Math.min(hi, uc - 0.7); Y.walk2 = b - a > 0.3 ? [pt2(F, a, 1.6), pt2(F, b, 1.6), pt2(F, b, 2.8), pt2(F, a, 2.8)] : null; }
   }
   console.info('[yards] drives graded', drives, 'sunk doors', paths, 'front steps', flights, Math.round(performance.now() - t0) + ' ms');
+}
+// A drive is poured on a graded bed: one straight ramp from the garage's sill to the back of the walk (two, with a rounded brow, where the ground between bulges
+// or dips), never the lawn's own lumps. It lay on the ground as it was, creased every two metres, and dropped 6 cm where it met the walk. Y.ramp: the slab's height, d metres
+// out from the garage at u across it (drawYard draws it; what you drive on is the graded strip under it, 2 cm lower)
+const SLAB = 0.02;
+function gradeDrive(B, Y) {
+  const F = Y.f, G = Y.gar, Q = Y.drive, u0 = G.gx0 - 0.35, u1 = G.gx0 + G.gw + 0.35, L0 = Math.hypot(Q[3][0] - Q[0][0], Q[3][1] - Q[0][1]), L1 = Math.hypot(Q[2][0] - Q[1][0], Q[2][1] - Q[1][1]), len = Math.min(L0, L1) - 0.15; if (!(len > 1.5) || len > 40) return false;
+  const pt = (u, d) => pt2(F, u, d), edge = (u, d) => { const [x, z] = pt(u, d + 0.05); return (ROADS.onRoad(x, z, 0.2) ? builtAt(x, z) + ROAD_TOP : drapeAt(x, z)) + 0.008; }, sill = B.ground + 0.012, e0 = edge(u0, L0), e1 = edge(u1, L1), rise = Math.max(Math.abs(e0 - sill), Math.abs(e1 - sill)); if (rise > 2.45 || rise / len > 0.3) return false;
+  const line = (u, d) => { const k = clamp((u - u0) / (u1 - u0), 0, 1), a = d / L0, b = d / L1; return sill + (e0 - sill) * a * (1 - k) + (e1 - sill) * b * k; }; let dev = 0, at = len / 2; for (let d = 1.5; d < len - 1; d += 1) { const m = drapeAt(...pt((u0 + u1) / 2, d)) - line((u0 + u1) / 2, d); if (Math.abs(m) > Math.abs(dev)) { dev = m; at = d; } }
+  let top = line, cuts = [0, len]; if (Math.abs(dev) > 0.4 && len > 7) { const m = clamp(dev, -1, 1) * 0.75, k = clamp(at, 3, len - 3), r = Math.min(2.2, k * 0.6, (len - k) * 0.6), bend = d => { const t = d < k ? d / k : (len - d) / (len - k), c = Math.max(0, r - Math.abs(d - k)); return m * (Math.max(0, t) - c * c / (4 * r) * (1 / k + 1 / (len - k))); }; top = (u, d) => line(u, d) + bend(d); cuts = [0, k - r, k - r / 3, k + r / 3, k + r, len]; } // (the brow rounded over a few metres)
+  const pads = []; for (let i = 0; i + 1 < cuts.length; i++) { const h = (x, z) => { const u = (x - F.ax) * F.tx + (z - F.az) * F.tz, d = (x - F.ax) * F.ox + (z - F.az) * F.oz; return top(u, d) - SLAB; }, q = PADS.apron(F, u0, u1, cuts[i + 1], top(u0, cuts[i]) - SLAB, h, cuts[i], top(u1, cuts[i]) - SLAB); if (!q) return false; pads.push(q); }
+  if (!PADS.add({ pads, stairs: [] }, padMesh)) return false; Y.ramp = { top, u0, u1, L0, L1, len }; (Y.aprons ||= []).push([u0, u1, len]); return true;
 }
 const pt2 = (F, u, d) => [F.ax + F.tx * u + F.ox * d, F.az + F.tz * u + F.oz * d];
 // a door more than a step up: n steps from its sill (fy) down to the ground (y1), under a porch at (mx, mz); foot: what the porch stands on
@@ -3098,7 +3112,16 @@ function drawYard(ch, B) {
       groundTri(gb, p00[0], p00[1], p01[0], p01[1], p11[0], p11[1], lift, col, [4, t0 * L], [4 + w, t0 * L], [4 + w, t1 * L]);
       groundTri(gb, p00[0], p00[1], p11[0], p11[1], p10[0], p10[1], lift, col, [4, t0 * L], [4 + w, t1 * L], [4, t1 * L]); }
   };
-  if (Y.own) { /* (drawn with the house) */ } else { if (Y.drive) { if (dirt && ch.trail) pave(Y.drive, [1.0, 0.92, 0.8], ch.trail, 0.06); else pave(Y.drive, conc); } if (Y.walk) pave(Y.walk, conc); if (Y.walk2) pave(Y.walk2, conc); }
+  const slab = (Y, col) => { // a graded drive: the ramp itself, true from side to side, its edges down into the lawn; where the lawn stands higher, a low concrete edge holds it
+    const F = Y.f, { top, u0, u1, L0, L1 } = Y.ramp, w = u1 - u0, k = Math.max(2, Math.ceil(Math.max(L0, L1) / 1.5)), c3 = { r: col[0], g: col[1], b: col[2] }, P = (i, s) => { const d = (L0 + (L1 - L0) * s) * i / k, u = u0 + w * s, [x, z] = pt2(F, u, d); return { x, z, d, u, y: top(u, d) }; }, v = p => [p.x, p.y, p.z], up = [0, 1, 0];
+    const nrm = (a, b, c) => { const ux = b.x - a.x, uy = b.y - a.y, uz = b.z - a.z, vx = c.x - a.x, vy = c.y - a.y, vz = c.z - a.z; let x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx; if (y < 0) { x = -x; y = -y; z = -z; } const l = Math.hypot(x, y, z) || 1; return [x / l, y / l, z / l]; };
+    const N = []; for (let i = 0; i <= k; i++) { const a = P(Math.max(0, i - 1), 0), b = P(Math.min(k, i + 1), 0), c = P(i, 1); N.push(nrm(a, b, c)); }
+    for (let i = 0; i < k; i++) { const a = P(i, 0), b = P(i, 1), c = P(i + 1, 1), d = P(i + 1, 0); triRound(ch.side, v(a), v(b), v(c), c3, [4, a.d], [4 + w, b.d], [4 + w, c.d], N[i], N[i], N[i + 1]); triRound(ch.side, v(a), v(c), v(d), c3, [4, a.d], [4 + w, c.d], [4, d.d], N[i], N[i + 1], N[i + 1]);
+      for (const s of [0, 1]) { const o = s ? 1 : -1, p = P(i, s), q = P(i + 1, s), g = r => { const [x, z] = pt2(F, r.u + o * 0.16, r.d); return drapeAt(x, z); }, gp = g(p), gq = g(q), n = [F.tx * o, 0, F.tz * o], hi = Math.max(gp - p.y, gq - q.y), E = (r, du, y) => { const [x, z] = pt2(F, r.u + o * du, r.d); return [x, y, z]; }, uv = (r, h) => [9 + h, r.d];
+        if (hi > 0.03 && hi < 1.6) { const yp = Math.max(gp, p.y) + 0.035, yq = Math.max(gq, q.y) + 0.035, m = [-n[0], 0, -n[2]], f = (A, B, C, D, nn) => { triRound(ch.side, A, B, C, c3, uv(p, 0), uv(q, 0), uv(q, 0.2), nn, nn, nn); triRound(ch.side, A, C, D, c3, uv(p, 0), uv(q, 0.2), uv(p, 0.2), nn, nn, nn); }; f(E(p, 0, p.y - 0.02), E(q, 0, q.y - 0.02), E(q, 0, yq), E(p, 0, yp), m); f(E(p, 0, yp), E(q, 0, yq), E(q, 0.13, yq), E(p, 0.13, yp), up); f(E(p, 0.13, yp), E(q, 0.13, yq), E(q, 0.13, Math.min(gq, q.y) - 0.1), E(p, 0.13, Math.min(gp, p.y) - 0.1), n); }
+        else { triRound(ch.side, v(p), v(q), E(q, 0.01, Math.min(gq, q.y) - 0.12), c3, uv(p, 0), uv(q, 0), uv(q, 0.12), n, n, n); triRound(ch.side, v(p), E(q, 0.01, Math.min(gq, q.y) - 0.12), E(p, 0.01, Math.min(gp, p.y) - 0.12), c3, uv(p, 0), uv(q, 0.12), uv(p, 0.12), n, n, n); } } }
+  };
+  if (Y.own) { /* (drawn with the house) */ } else { if (Y.drive) { if (dirt && ch.trail) pave(Y.drive, [1.0, 0.92, 0.8], ch.trail, 0.06); else if (Y.ramp) slab(Y, conc); else pave(Y.drive, conc); } if (Y.walk) pave(Y.walk, conc); if (Y.walk2) pave(Y.walk2, conc); }
   if (Y.long) { const R = Y.long, rough = dirt && ch.trail, gb = rough ? ch.trail : ch.side, col = rough ? [1.0, 0.92, 0.8] : conc, lift = rough ? 0.06 : 0.08; // the long way to the street, in two strips so it lies on the ground across as well as along
     R.quads.forEach(([a, b, c, d], i) => { const u0 = R.along[i], u1 = R.along[i + 1], w = Math.hypot(b[0] - a[0], b[1] - a[1]), v = Math.hypot(c[0] - d[0], c[1] - d[1]), o = 5.65 - w / 2, e = 5.65 - v / 2, m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], n = [(c[0] + d[0]) / 2, (c[1] + d[1]) / 2];
       for (const [p, q, r, s, p0, q0, r0, s0] of [[a, m, n, d, o, 5.65, 5.65, e], [m, b, c, n, 5.65, o + w, e + v, 5.65]]) /* (4 m and up across: no curb near, to the slab shader) */ { groundTri(gb, p[0], p[1], q[0], q[1], r[0], r[1], lift, col, [p0, u0], [q0, u0], [r0, u1]); groundTri(gb, p[0], p[1], r[0], r[1], s[0], s[1], lift, col, [p0, u0], [r0, u1], [s0, u1]); } }); }
@@ -3111,7 +3134,7 @@ function drawYard(ch, B) {
       for (let s0 = 0; s0 < L - 0.01; s0 += 2) { const s1 = Math.min(L, s0 + 2), mx = a[0] + tx * (s0 + s1) / 2, mz = a[1] + tz * (s0 + s1) / 2, y = cAt(mx, mz); obox(ch.wall[3], mx, mz, tx, tz, (s1 - s0) / 2, 0.07, y - 0.1, y + 0.1, CONC); } }
   }
   FAC = [1, 100, STYLE.shed, 0];
-  for (const [u0, u1, len] of Y.aprons || []) for (const [u, s] of [[u0, -1], [u1, 1]]) for (let k = 0, n = Math.max(1, Math.round(len)); k < n; k++) { // a graded drive's edges: a low concrete wall where the lawn stands over it, or it over the lawn
+  for (const [u0, u1, len] of Y.aprons || []) for (const [u, s] of Y.ramp && u0 === Y.ramp.u0 ? [] : [[u0, -1], [u1, 1]]) for (let k = 0, n = Math.max(1, Math.round(len)); k < n; k++) { // a graded drive's edges: a low concrete wall where the lawn stands over it, or it over the lawn
     const d = (k + 0.5) * len / n, hd = len / n / 2, h = cAt(...pt2(F, u - s * 0.06, d)), g0 = cAt(...pt2(F, u + s * 0.2, d - hd)), g1 = cAt(...pt2(F, u + s * 0.2, d + hd)), g = (g0 + g1) / 2; if (Math.abs(h - g) < 0.07) continue;
     const [x, z] = pt2(F, u + s * 0.06, d); obox(ch.wall[3], x, z, F.ox, F.oz, hd, 0.06, Math.min(h, g0, g1) - 0.25, g > h ? Math.max(g0, g1) + 0.05 : h + 0.1, CONC); }
   { // the step at the front door: a concrete stoop, a riser high
@@ -3535,6 +3558,9 @@ function buildSignAtlas() {
   plate(2550, '#f6f5f0', '#1e6b3a', [['2', 44, 52], ['HOUR', 84, 26], ['PARKING', 108, 22], ['8AM - 6PM', 140, 18, '#111'], ['EXCEPT', 162, 16, '#111'], ['SUNDAY', 180, 16, '#111']]); SIGN.twoHr = [2550, 0, 120, 200];
   plate(2680, '#f6f5f0', '#b51f1f', [['NO', 44, 30], ['STOPPING', 80, 24], ['ANY', 118, 24], ['TIME', 150, 24]]); SIGN.noStop = [2680, 0, 120, 200];
   plate(2810, '#f6f5f0', '#1f3fae', [['LOADING', 50, 22], ['ZONE', 78, 26], ['COMMERCIAL', 116, 16, '#111'], ['VEHICLES', 136, 16, '#111'], ['30 MIN', 166, 20, '#111']]); SIGN.loading = [2810, 0, 120, 200];
+  plate(3300, '#f6f5f0', '#1e6b3a', [['20', 44, 48], ['MINUTE', 84, 24], ['PARKING', 110, 22], ['8AM - 6PM', 142, 18, '#111'], ['MON - SAT', 164, 17, '#111']]); SIGN.mins = [3300, 0, 120, 200];
+  { const x = 3430; g.fillStyle = '#123f9e'; g.fillRect(x + 2, 2, 116, 196); g.strokeStyle = '#f4f6fa'; g.lineWidth = 4; g.strokeRect(x + 7, 7, 106, 186); g.fillStyle = '#f4f6fa'; g.beginPath(); g.arc(x + 52, 34, 9, 0, TAU); g.fill(); g.lineWidth = 9; g.lineCap = 'round'; g.lineJoin = 'round'; g.beginPath(); g.moveTo(x + 53, 48); g.lineTo(x + 56, 82); g.lineTo(x + 78, 82); g.lineTo(x + 88, 108); g.moveTo(x + 55, 62); g.lineTo(x + 74, 62); g.stroke(); g.lineWidth = 7; g.beginPath(); g.arc(x + 55, 92, 26, 1.0, 4.1); g.stroke(); g.lineCap = 'butt'; g.lineJoin = 'miter'; // (a wheelchair)
+    g.textAlign = 'center'; g.textBaseline = 'middle'; [['PARKING', 138, 22], ['ONLY', 162, 20], ['$250 FINE', 182, 13]].forEach(([t, y, sz]) => { g.font = `bold ${sz}px ${F}`; g.fillText(t, x + 60, y, 100); }); SIGN.blue = [x, 0, 120, 200]; }
   pedSign(g, 2950, 0); SIGN.ped = [2950, 0, 200, 200]; SIGN.pedArrow = [3160, 0, 120, 64]; // W11-2 and its W16-7P arrow plaque
   // house numbers stencilled on the curb (white panel, black digits), 128 x 32, from y = 3600, 32 per row
   SIGN.num = []; g.textAlign = 'center'; g.textBaseline = 'middle';
@@ -3577,7 +3603,7 @@ function nearSignal(x, z, r) { for (const it of inters.list) if ((it.cx - x) ** 
 // school zone and lane-drop warning signs, fire hydrants with red curb, red curb at signalised corners, utility pedestals
 const kitSpots = { hyd: [], box: [] }, _cpq = {}, NOPARK = new Map(); // NOPARK: an edge's side (edge x 2, + 1 for the right) -> its painted curbs, [from, to]
 function buildStreetKit() {
-  const o = { x: 0, z: 0, tx: 0, tz: 0 }, RED = [0.66, 0.1, 0.08];
+  const o = { x: 0, z: 0, tx: 0, tz: 0 }, RED = [0.62, 0.035, 0.03], YELLOW = [0.88, 0.5, 0.02], WHITE = [0.9, 0.9, 0.86], GREEN = [0.03, 0.3, 0.1], BLUE = [0.02, 0.13, 0.5]; // California's five: no stopping, loading, passengers and mail, a few minutes, disabled
   const post = (sx, sz, h) => signPoles.push(sx, heightAt(sx, sz), sz, h);
   const curbPaint = (e, s0, s1, side, col) => { // paint on the curb's face and top along an edge from s0 to s1 (m from a), side +1 right / -1 left
     { const k = e.i * 2 + (side > 0 ? 1 : 0), a = NOPARK.get(k); if (a) a.push([s0, s1]); else NOPARK.set(k, [[s0, s1]]); }
@@ -3585,6 +3611,7 @@ function buildStreetKit() {
       edgePos(e, s + 0.75, o); const nx = -o.tz * side, nz = o.tx * side, q = ROADS && ROADS.query(o.x + nx * (e.w / 2 - 1), o.z + nz * (e.w / 2 - 1), _cpq); let off = e.w / 2;
       if (q && ROADS.roads[q.road][1] <= 5 && Math.abs(q.tx * o.tx + q.tz * o.tz) > 0.97) off = ROADS.hw(q.road, q.s) + (q.cx - o.x) * nx + (q.cz - o.z) * nz; // where the street narrows, its curb does
       const at = d => [o.x + nx * (off + d), o.z + nz * (off + d)]; if (inMed(...at(0.4)) || (ROADS && (ROADS.onAsphalt(...at(0.4)) || !ROADS.onAsphalt(...at(-0.4))))) continue; // no curb here to paint: a median's, or the corner has turned away
+      const c0 = at(-0.1), c1 = at(0.12); if (drapeAt(c1[0], c1[1]) - drapeAt(c0[0], c0[1]) < 0.09) continue; // (down at a drive: nothing to paint)
       const h = Math.min(1.5, s1 - s) / 2; onCurb(chunkAt(o.x, o.z).side, o.x, o.z, o.tx, o.tz, off, side, -h, h, 0.04, 1, 0.13, col, -5);
     }
   };
@@ -3617,11 +3644,13 @@ function buildStreetKit() {
     const e = edges[ap.ei], atB = e.b === ap.node, s0 = ap.setback - 4, s1 = ap.setback + 10;
     for (const side of [1, -1]) curbPaint(e, atB ? e.len - s1 : s0, atB ? e.len - s0 : s1, side, RED);
   }
+  // and round the corner itself, where the big streets meet: the return between its two red legs (not across its ramp)
+  for (const c of (ROADS && ROADS.corners) || []) { if (!c.town || c.R < 2 || !nearSignal(c.x, c.z, 26)) continue; const a0 = Math.atan2(c.ta[1] - c.cz, c.ta[0] - c.cx); let da = Math.atan2(c.tb[1] - c.cz, c.tb[0] - c.cx) - a0; if (da > Math.PI) da -= Math.PI * 2; if (da < -Math.PI) da += Math.PI * 2; const n = Math.max(3, Math.ceil(Math.abs(da) * c.R / 0.5)), sg = Math.sign(da) || 1, h = Math.abs(da) * c.R / n / 2;
+    for (let k = 0; k < n; k++) { const a = a0 + da * (k + 0.5) / n, ca = Math.cos(a), sa = Math.sin(a), x = c.cx + ca * c.R, z = c.cz + sa * c.R; if (drapeAt(x - ca * 0.14, z - sa * 0.14) - drapeAt(x + ca * 0.1, z + sa * 0.1) < 0.1) continue; onCurb(chunkAt(x, z).side, x, z, -sa * sg, ca * sg, 0, sg, -h, h, 0.04, 1, 0.13, RED, -5); } }
   // curbside signs, with their reasons: street sweeping on residential streets with curbs (the city sweeps them monthly),
   // 2-hour parking and a commercial loading zone (yellow curb) on streets lined with shops, a white passenger zone at
   // each school's frontage, red before every stop sign
   const shopNear = (x, z) => { let k = 0; for (const B of buildingsNear(x, z, 40)) if (B.style === STYLE.shop || B.style === STYLE.big) k++; return k; };
-  const WHITE = [0.92, 0.92, 0.88], YELLOW = [0.9, 0.72, 0.1];
   for (const e of edges) {
     if (e.t < 1 || e.t > 5 || e.len < 60 || !e.walkOff || (e.walkP && !e.walkN) || (!e.walkP && e.walkN)) continue; // curbed both sides
     const side = (e.i & 1) ? 1 : -1, res = e.t >= 4;
@@ -3631,6 +3660,7 @@ function buildStreetKit() {
       if (res) { signQuad(x, y + 1.55, z, fx, fz, 0.3, 0.5, SIGN.sweep); post(x, z, 2.1); continue; }
       const shops = shopNear(x, z); if (!shops) continue;
       if ((s / 90 | 0) % 3 === 0) { signQuad(x, y + 1.55, z, fx, fz, 0.3, 0.5, SIGN.loading); post(x, z, 2.1); curbPaint(e, s - 9, s + 1, side, YELLOW); }
+      else if ((s / 90 | 0) % 3 === 1) { signQuad(x, y + 1.55, z, fx, fz, 0.3, 0.5, SIGN.mins); post(x, z, 2.1); curbPaint(e, s - 13, s - 0.5, side, GREEN); if (e.i % 2) { curbPaint(e, s + 1, s + 7.5, side, BLUE); const u = edgePos(e, s + 7.2, o) || o, bx = o.x - o.tz * off, bz = o.z + o.tx * off; if (signOk(bx, bz)) { signQuad(bx, heightAt(bx, bz) + 1.55, bz, -o.tx * side, -o.tz * side, 0.3, 0.5, SIGN.blue); post(bx, bz, 2.1); } } } // a few minutes at the door, and beside it the disabled space
       else { signQuad(x, y + 1.55, z, fx, fz, 0.3, 0.5, SIGN.twoHr); post(x, z, 2.1); }
     }
   }
@@ -3815,7 +3845,7 @@ function brushDrag(x, z) {
 const REBUILT = [[100, -5300, 1900, -3600], ...townRebuilt()]; // [x0, z0, x1, z1] of the zones done so far (docs/ZONES.md): entries, planted banks
 const SETPLANTS = []; // [{ x, z, sp, s, by: 'h' | 'w', t }]: plants somebody put in a certain place: entries' beds, road banks
 const GARDEN = []; // [species, x, z, scale (0: a tree's own size)]: shrubs and yard trees the houses planted (src/world/yards.js)
-const NATURE = { lib: null, veg: null, U: (u => (u.uFar.value = GFX.veg, u.uNear.value = clamp(GFX.veg / 28, 35, 90), u))(natureUniforms(THREE)), filter: null, counts: null, cover: null, gc: null, shrubs: 0 }; // src/nature state (uNear: real tree meshes out to ~85 m on High, impostors beyond)
+const NATURE = { lib: null, veg: null, U: (u => (u.uFar.value = GFX.veg, u.uNear.value = clamp(GFX.veg / 28, 35, 90), u.uSamples.value = GFX.aa && GFX.look === 3 ? GFX.msaa ?? 4 : 4, u))(natureUniforms(THREE)), filter: null, counts: null, cover: null, gc: null, shrubs: 0 }; // src/nature state (uNear: real tree meshes out to ~85 m on High, impostors beyond)
 // grass and brush density: ?grass=0 turns them off, ?grass=0.5 halves them (src/nature/groundcover.js)
 // the scanned shrubs' real meshes are heavy (a scrub oak is 16,000 triangles, all alpha-tested leaves) and by 25 m one
 // is a few dozen pixels: they hand over to their impostors there, not at the trees' 50-85 m
@@ -6897,11 +6927,8 @@ for (let i = 0; i < RAIN_N; i++) { const x = rand(-40, 40), y = rand(0, 35), z =
 rainGeo.setAttribute('position', new THREE.BufferAttribute(rainPos, 3));
 const rain = new THREE.LineSegments(rainGeo, new THREE.LineBasicMaterial({ color: 0xaab6c4, transparent: true, opacity: 0.45 }));
 rain.frustumCulled = false; scene.add(rain);
-const C = {
-  dayTop: hex('#1a56b8'), dayHor: hex('#93bde3'), litTop: hex('#3f86d6'), litHor: hex('#c4dcef'), /* lit: the paler sky the lights are tinted by */ duskTop: hex('#4f4683'), duskHor: hex('#f09a55'), nightTop: hex('#070d1d'), nightHor: hex('#1b263b'), // dusk: violet overhead, orange at the horizon (STYLE.md)
-  grayTop: hex('#6d7680'), grayHor: hex('#a9b0b6'), hazeHor: hex('#d9b98a'),
-};
-const _warmFill = hex('#f4e6d2'), _wsc = new THREE.Color();
+const DAY = createDaylight(THREE, SKYFX), C = DAY.C; // how bright the sun, the sky and the shade are, by the hour (src/daylight.js)
+const _wsc = new THREE.Color();
 // How many windows are lit at an hour of the night (x homes, y shops): most in the evening, people going to bed from ten,
 // a few night owls and bathrooms at three, the early risers from five. Shops close from nine; a quarter keep a light on.
 const LIT_H = [[0, 0.28, 0.25], [2, 0.1, 0.22], [4, 0.07, 0.22], [5.5, 0.18, 0.3], [7, 0.3, 0.7], [17, 0.3, 0.85], [19, 0.58, 0.85], [21, 0.6, 0.8], [22.5, 0.46, 0.4], [24, 0.28, 0.25]], _lit = new THREE.Vector2();
@@ -6909,7 +6936,7 @@ function litShare(h, out) {
   for (let i = 1; i < LIT_H.length; i++) if (h <= LIT_H[i][0]) { const a = LIT_H[i - 1], b = LIT_H[i], t = (h - a[0]) / (b[0] - a[0]); return out.set(a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t); }
   return out.set(LIT_H[0][1], LIT_H[0][2]);
 }
-const _sunRGB = [1, 1, 1], sunDir = new THREE.Vector3(), _nightDir = new THREE.Vector3(), _moonCol = hex('#a9bde8'), _nightSky = hex('#6f86bf'), _nightGround = hex('#4a3b2c');
+const sunDir = new THREE.Vector3(), _nightDir = new THREE.Vector3();
 let nightAmount = 0;
 // Medium and up: the sky light (src/skyenv.js) and the haze and air in front of everything (src/atmos.js). The sky
 // environment map now lights the scene from above, so by day the hemisphere light drops back to the part the map lacks
@@ -6921,11 +6948,7 @@ function updateAtmos(dt, day, night, hor, top, ld) {
   vegHemi.color.copy(hemi.color); vegHemi.groundColor.copy(hemi.groundColor); vegHemi.intensity = hemi.intensity;
   if (CLOUDS) { CLOUDS.update(dt, camera); POST.U.tCsh.value = CLOUDS.shadow.tex.value; POST.U.uCsC.value.copy(CLOUDS.shadow.uC.value); }
   if (SKYENV) {
-    // sky light: a fraction of the map under a clear sky (the sun does the rest), most of it when it's grey. The
-    // hemisphere fill steps back as soon as the sun is up (golden hour included: the low sun gives it its contrast); by
-    // night the map is near black and the fill carries on, as before
-    SKYENV.diffuse = 0.34 + 0.56 * weather.cloud;
-    hemi.intensity *= lerp(1, 0.3, Math.min(1, day * 2) * (1 - weather.cloud * 0.35));
+    SKYENV.diffuse = DAY.ambient(hemi, weather); // the sky light in the shade, the fill stepped back for it
     // the env map's lower half: dry Poway ground lit by the sun (a third of it in shade) and the sky, the town's glow at night
     _sky.copy(hor).lerp(top, 0.4).multiplyScalar(Math.PI * 0.85);
     _gN.copy(sun.color).multiplyScalar(sun.intensity * Math.max(ld.y, 0) * 0.52).add(_sky).multiply(GROUND_ALB).multiplyScalar(1 / Math.PI);
@@ -6958,7 +6981,7 @@ function updateAtmos(dt, day, night, hor, top, ld) {
     // heavy in fog and rain; Santa Anas fill it with dust. Lit by the sun (or the moon) through the shadow map, and by the sky
     const V = VOL.U, f = focusPos(), gold = skyU.dusk.value, dawn = Math.exp(-((hour - 6.9) ** 2) / 1.6) * (1 - weather.rain * 0.4);
     V.uMed.value.set(0.0005 + 0.003 * dawn + 0.0015 * gold + weather.haze * 0.0012 + Math.pow(weather.fog, 1.3) * 0.005 + weather.rain * 0.0018 + night * 0.0004,
-      1 / (30 + 45 * dawn + 25 * gold + 60 * weather.fog), heightAt(f.x, f.z) - 6, CASC ? 230 : 120); // as far as the shadow map reaches
+      1 / (30 + 45 * dawn + 25 * gold + 60 * weather.fog), heightAt(f.x, f.z) - 6, CASC ? CASC.reach : 120); // as far as the shadow map reaches
     V.uSunDir.value.copy(ld); V.uSunCol.value.copy(sun.color).multiplyScalar(sun.intensity);
     V.uAmb.value.copy(ATM ? _hz : scene.fog.color).multiplyScalar(0.3 + 0.4 * weather.cloud); V.uG.value = 0.7 + 0.12 * gold; // the sky's light on it: dim under a clear sky (the sun does the work), most of it when it's grey
     const santa = weather.key === 'santaana', v = (1.2 + 3 * NATURE.U.uWind.value) * dt * V.uNoise.value.x; // the sea breeze drifts it inland (east), a Santa Ana out to sea
@@ -6982,17 +7005,8 @@ function updateWeather(dt) {
   skyMode = mode;
   const ph = (hour - 6) / 12 * Math.PI;
   sunDir.set(Math.cos(ph), Math.sin(ph) * 0.94, Math.sin(ph) * 0.34).normalize();
-  const sy = sunDir.y, day = smooth(-0.08, 0.25, sy), dusk = Math.exp(-sy * sy * 40) * (1 - weather.cloud * 0.7), night = 1 - day;
-  const moon = SKYFX.celestial(clock.date, hour, ph), moonUp = smooth(-0.02, 0.12, moon.dir.y); skyU.rain.value = weather.rain; skyU.fog.value = weather.fog;
-  const top = C.nightTop.clone().lerp(C.dayTop, day).lerp(C.duskTop, dusk * 0.5).lerp(C.grayTop.clone().multiplyScalar(0.15 + 0.85 * day), weather.cloud * 0.85);
-  const hor = C.nightHor.clone().lerp(C.dayHor, day).lerp(C.duskHor, dusk * 0.8).lerp(C.grayHor.clone().multiplyScalar(0.15 + 0.85 * day), Math.max(weather.cloud * 0.8, weather.fog)).lerp(C.hazeHor, weather.haze * 0.5 * day);
-  const dayK = day * (1 - weather.cloud * 0.8) * (1 - dusk * 0.8), litTop = top.clone().add(C.litTop.clone().sub(C.dayTop).multiplyScalar(dayK)), litHor = hor.clone().add(C.litHor.clone().sub(C.dayHor).multiplyScalar(dayK * (1 - weather.fog) * (1 - weather.haze * 0.5))); // (what the sky was before it was made as blue as it is in the photos)
-  { // the clear sky's own colours (src/atmosphere.js): as bright as the palette says for the hour, giving way to it under cloud, in fog and at night
-    const lum = c => c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722, L = lum(top) * 0.6 + lum(hor) * 0.23, k = smooth(-0.17, -0.05, sy) * (1 - smooth(0.15, 0.8, weather.cloud)) * (1 - weather.fog);
-    SKYFX.air(sy, 1 + weather.haze * 5, L, k); const z = SKYFX.A.horizon; hor.lerp(_sc.setRGB(z[0] * L, z[1] * L, z[2] * L), k * 0.85);
-  }
-  skyU.top.value.copy(top); skyU.horizon.value.copy(hor); skyU.sunDir.value.copy(sunDir); skyU.cloud.value = weather.cloud; skyU.night.value = night; skyU.time.value = simTime;
-  skyU.sunCol.value.setRGB(1, 0.85 - dusk * 0.3, 0.6 - dusk * 0.3); skyU.dusk.value = smooth(-0.12, 0.02, sy) * (1 - smooth(0.05, 0.32, sy)) * (1 - weather.cloud * 0.6) * (1 - weather.fog * 0.6);
+  const sy = sunDir.y, { day, dusk, night, top, hor, litTop, litHor } = DAY.sky(sunDir, weather);
+  const moon = SKYFX.celestial(clock.date, hour, ph), moonUp = smooth(-0.02, 0.12, moon.dir.y); skyU.time.value = simTime;
   if (weather.storm > 0.5) { lightningT -= dt; if (lightningT <= 0) { lightningT = rand(4, 14); const d = rand(300, 5000); flash = clamp(1.4 - d / 4500, 0.35, 1); sfx.thunder(clamp(1.25 - d / 5000, 0.3, 1), d); } } // the flash, then the thunder a second per 343 m later
   flash = Math.max(0, flash - dt * 4); skyU.flash.value = flash * 0.5;
   scene.fog.color.copy(hor).lerp(hex('#e98a52'), skyU.dusk.value * 0.35); scene.background = null; POST.U.uDusk.value = skyU.dusk.value;
@@ -7002,13 +7016,7 @@ function updateWeather(dt) {
   // by night the key light is the moon when it's up (stronger the fuller it is), else soft light from high overhead;
   // it fades out for a moment as the sun hands over so the shadows don't jump
   const ld = sy > -0.03 ? sunDir : _nightDir.set(0.2, 1, 0.35).normalize().lerp(moon.dir, moonUp).normalize();
-  const nightKey = 0.12 + 0.4 * moon.lit * moonUp;
-  sun.intensity = (day * 3.6 + (1 - day) * nightKey) * (1 - weather.cloud * 0.72) * smooth(0, 0.05, Math.abs(sy + 0.03)) + flash * 2;
-  sun.color.setRGB(1, 0.92 - dusk * 0.32, 0.82 - dusk * 0.55); if (sy > 0) { const a = SKYFX.A.sun(sy, _sunRGB); sun.color.lerp(_sc.setRGB(a[0], a[1], a[2]), 0.45); } sun.color.lerp(_moonCol, night); // half by rule, half what the air lets through; // amber, low and long at golden hour; blue-white moonlight
-  // fill: the sky by day; at night a faint moonlit blue from above and the town's warm light bouncing up from below,
-  // about a third of the day's, so the lamps, lit windows and headlights carry the street (it used to be the day's)
-  hemi.intensity = (0.12 + day * 1.08) * (1 - weather.cloud * 0.15) + night * (0.2 + 0.2 * moon.lit * moonUp + 0.1 * weather.cloud) + flash * 3;
-  hemi.color.copy(litHor).lerp(_warmFill, 0.55).lerp(_nightSky, night); hemi.groundColor.setRGB(0.45 * (0.2 + day), 0.4 * (0.2 + day), 0.3 * (0.2 + day)).lerp(_nightGround, night); // the sky, softened by light bounced off warm ground and walls
+  DAY.lamps(sun, hemi, weather, { moonLit: moon.lit, moonUp, flash }); // the key light, and the fill in its shade
   const f = focusPos();
   sun.position.set(f.x + ld.x * 300, f.y + ld.y * 300 + 20, f.z + ld.z * 300); sun.target.position.set(f.x, f.y, f.z);
   { // where the sun sits on screen, for the light shafts (src/post.js); they fade as it leaves the frame, sets or clouds over
@@ -7020,7 +7028,7 @@ function updateWeather(dt) {
     const fair = 0.09 * Math.sin(simTime * 0.0071) + 0.06 * Math.sin(simTime * 0.0173 + 1.3), cov = clamp(weather.cloud + Math.max(0, fair + 0.05) * (1 - weather.cloud), 0, 1);
     POST.U.uCloudSh.value.set(ld.x, ld.y, ld.z, sy > 0.04 ? day * (1 - weather.cloud * 0.8) * clamp((ld.y - 0.04) * 6, 0, 1) : 0); POST.U.uCloudT.value = simTime; POST.U.uCloudCov.value = lerp(0.78, 0.18, cov);
   }
-  if (CASC) CASC.update(camera, ld);
+  if (CASC) CASC.update(camera, ld); if (POST.R) { POST.R.sun.dir.copy(ld); POST.R.sun.k = clamp(sun.intensity / 2.4, 0, 1); }
   if (CREEKS) CREEKS.update(dt, camera, clock.month);
   if (WATER) WATER.update(dt, camera, { sunDir: ld, sunCol: _wsc.copy(sun.color).multiplyScalar(sun.intensity), night: nightAmount, day, wind: 0.7 + weather.rain * 0.5 + weather.storm * 0.9 + weather.cloud * 0.2, rain: weather.rain }); if (LAKEW) LAKEW.update(camera);
   if (WATER) { const O = WATER.ocean, R = SHORE_U.gShoreR.value; SHORE_U.gShore.value = O.U.uField.value; R[0] = O.U.uFC.value.x; R[1] = O.U.uFC.value.y; R[2] = O.U.uFS.value; R[3] = O.active ? 1 : 0; SHORE_U.gSea.value = O.U.uSea.value; } // the beaches' sand in the ground (src/nature/ground.js)

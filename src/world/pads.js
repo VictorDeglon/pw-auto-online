@@ -324,10 +324,11 @@ export function createPads(rect) {
   }
   // a strip of front yard graded from the house (y0, level across) out to whatever the ground is len metres on: a drive that
   // meets its garage door square, a path down to a door that sits under the lawn. F: the front wall's frame, u0..u1 along it
-  function apron(F, u0, u1, len, y0, ground) {
-    const pt = (u, d) => [F.ax + F.tx * u + F.ox * d, F.az + F.tz * u + F.oz * d], a = ground(...pt(u0, len)), b = ground(...pt(u1, len)), H = F.ox * F.tz - F.oz * F.tx > 0 ? [y0, y0, b, a] : [a, b, y0, y0];
+  // (from d0 metres out, where it is y0 at u0 and y1 at u1: a long drive over a brow is laid in two)
+  function apron(F, u0, u1, len, y0, ground, d0 = 0, y1 = y0) {
+    const pt = (u, d) => [F.ax + F.tx * u + F.ox * d, F.az + F.tz * u + F.oz * d], a = ground(...pt(u0, len)), b = ground(...pt(u1, len)), H = F.ox * F.tz - F.oz * F.tx > 0 ? [y0, y1, b, a] : [a, b, y1, y0];
     for (let i = 1; i < 4; i++) { const k = Math.round((H[i] - H[0]) / 0.02); if (Math.abs(k) > 127) return null; H[i] = H[0] + k * 0.02; } // (2 cm steps from the first corner: what the ground shader is told, cuts())
-    const q = { ...rectOf(pt, u0, u1, 0, len, F), h4: H, y: Math.max(...H), r: 0, rm: 0 }; q.outline = q.corners; return q;
+    const q = { ...rectOf(pt, u0, u1, d0, len, F), h4: H, y: Math.max(...H), r: 0, rm: 0 }; q.outline = q.corners; return q;
   }
   // a house whose slope is too steep for a graded lot: the house alone is cut into the hill at y, its front's level, with a
   // path about a metre wide round the sides the hill stands on and a wall holding it back. (It used to be given storeys

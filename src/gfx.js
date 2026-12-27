@@ -7,7 +7,7 @@
 //   ibl     size of the sky environment map cube (src/skyenv.js), 0 = none (hemisphere light only)
 //   atmos   exponential height fog + aerial perspective (src/atmos.js) instead of linear fog
 //   ao      ambient occlusion in the realistic look (half resolution, from depth)
-//   csm     shadow cascades (src/cascades.js; 0 = one shadow map around the player)
+//   csm     shadow cascades (src/cascades.js; 0 = one shadow map around the player), casc: their maps' sizes, half their widths (m) and the taps of the soft edge
 //   lod     how far detail reaches (a multiplier): cars' detail steps, street furniture, cars drawn at all
 //   dof     depth of field in the realistic look: the widest blur of the far field, in pixels at 1080p (0 = none)
 //   clouds  clouds with depth (src/clouds.js): the width of their sky maps in pixels (none: flat ones, drawn in the sky's shader)
@@ -24,7 +24,7 @@ export const PRESETS = {
   low: { label: 'Low', note: 'Integrated graphics. Light grass, no shadows.',
     scale: 0.8, minScale: 0.55, aa: false, shadows: 0, grass: 0.35, view: 1100, peds: 44, traffic: 34, parked: 26, pool: 8, pedDraw: 100, veg: 1400, fps: 60, look: 1, ibl: 0, atmos: 0, ao: 0, csm: 0, lod: 0.8, vol: 0 },
   medium: { label: 'Medium', note: 'Most laptops. Shadows on, contact shade, grass at medium density, sky reflections, bloom and haze.',
-    scale: 1, minScale: 0.7, aa: true, shadows: 1024, grass: 0.9, view: 1500, peds: 64, traffic: 48, parked: 42, pool: 12, pedDraw: 120, veg: 2000, fps: 60, look: 3, msaa: 0, ibl: 128, atmos: 1, ao: 6, csm: 0, lod: 1, vol: 12, volDiv: 4, clouds: 1024 },
+    scale: 1, minScale: 0.7, aa: true, shadows: 1024, grass: 0.9, view: 1500, peds: 64, traffic: 48, parked: 42, pool: 12, pedDraw: 120, veg: 2000, fps: 60, look: 3, msaa: 0, ibl: 128, atmos: 1, ao: 6, csm: 2, casc: { near: 1024, far: 1536, nearHalf: 30, farHalf: 200, taps: [6, 10] }, lod: 1, vol: 12, volDiv: 4, clouds: 1024 },
   high: { label: 'High', note: 'Gaming laptops and desktops. Adds finer contact shade and sharper shadows near you.',
     scale: 1.5, minScale: 0.85, aa: true, shadows: 2048, grass: 1.4, view: 2300, peds: 80, traffic: 60, parked: 56, pool: 14, pedDraw: 150, veg: 2400, fps: 60, look: 3, msaa: 4, ibl: 256, atmos: 1, ao: 10, csm: 2, lod: 1.3, vol: 18, volDiv: 2, dof: 4, pom: 1, clouds: 1536 },
   ultra: { label: 'Ultra', note: 'Strong desktop GPUs. Dense grass, crisp shadows, longest view.',

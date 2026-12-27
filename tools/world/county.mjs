@@ -31,13 +31,14 @@ export function coreLand(D) {
     at: (x, z) => { const q = px(x, z), i = clamp(Math.floor(q[0]), 0, gw - 2), j = clamp(Math.floor(q[1]), 0, gh - 2), fx = clamp(q[0] - i, 0, 1), fy = clamp(q[1] - j, 0, 1), k = j * gw + i; return fx > fy ? G[k] + (G[k + 1] - G[k]) * fx + (G[k + gw + 1] - G[k + 1]) * fy : G[k] + (G[k + gw + 1] - G[k + gw]) * fx + (G[k + gw] - G[k]) * fy; } };
 }
 export async function county({ paths = false, load = gameModules() } = {}) {
-  const { section, recordFromWidth } = await load('src/world/lanes.js'), D = core(), CL = coreLand(D), tiles = new Map(), E = [], W = new Map();
+  const { section, recordFromWidth } = await load('src/world/lanes.js'), { mendPosts } = await load('src/world/posts.js'), D = core(), CL = coreLand(D), tiles = new Map(), E = [], W = new Map(), spikes = [];
   const width = (t, w, ow, mph) => { if (t > 5) return w; const k = t + '|' + w + '|' + ow + '|' + (mph >= 50); let v = W.get(k); if (v === undefined) W.set(k, v = section(recordFromWidth(t, w, ow), t, { town: t >= 2, fast: (mph || 0) >= 50 }).w); return v; };
   for (const f of readdirSync(ROOT + '/assets/world/t')) { const [i, j] = f.split('.')[0].split('_').map(Number), d = JSON.parse(gunzipSync(readFileSync(ROOT + '/assets/world/t/' + f))), h = new Float32Array(HN * HN);
-    for (let b = 0; b < HN; b++) { let v = 0; for (let a = 0; a < HN; a++) { v += d.h[b * HN + a]; const x = i * T + a * HC, z = j * T + b * HC; h[b * HN + a] = CL.inside(x, z) ? CL.at(x, z) : CL.game(v * 0.1); } }
+    for (let b = 0; b < HN; b++) for (let a = 1; a < HN; a++) d.h[b * HN + a] += d.h[b * HN + a - 1]; const bad = mendPosts(d.h, HN); if (bad) spikes.push([i + '_' + j, bad]);
+    for (let b = 0; b < HN; b++) { for (let a = 0; a < HN; a++) { const v = d.h[b * HN + a], x = i * T + a * HC, z = j * T + b * HC; h[b * HN + a] = CL.inside(x, z) ? CL.at(x, z) : CL.game(v * 0.1); } }
     tiles.set(i + '_' + j, { h, x: (d.x || []).map(e => [e[0], e[1], absPts(e[2], i * T, j * T), e[3]]), n: (d.e || []).length });
     (d.e || []).forEach((e, k) => { if (e[2] > 5 && !paths) return; const p = absPts(e[6], i * T, j * T); E.push({ a: e[0], b: e[1], t: e[2], w: width(e[2], e[3], e[4], e[7]), ow: e[4], n: e[5] >= 0 ? d.names[e[5]] : '', p, L: lenOf(p), mph: e[7], f: e[8] || 0, ti: i, tj: j, k }); }); }
   let lk = '', lt = null; const land = (x, z) => { if (CL.inside(x, z)) return CL.at(x, z); const i = Math.floor(x / T), j = Math.floor(z / T), k = i + '_' + j; if (k !== lk) { lk = k; lt = tiles.get(k); } if (!lt) { let b = null, bd = 1e18; for (const [q, v] of tiles) { const [u, w] = q.split('_').map(Number), d = Math.hypot(Math.max(u * T - x, 0, x - u * T - T), Math.max(w * T - z, 0, z - w * T - T)); if (d < bd) { bd = d; b = [v, u, w]; } } if (bd > 300) return CL.at(x, z); const h = b[0].h, g = Math.round(Math.max(0, Math.min(HN - 1, (x - b[1] * T) / HC))), r = Math.round(Math.max(0, Math.min(HN - 1, (z - b[2] * T) / HC))); return h[r * HN + g]; } /* (past the map's edge: the nearest ground there is) */
     const gx = (x - i * T) / HC, gz = (z - j * T) / HC, a = Math.min(HN - 2, Math.max(0, Math.floor(gx))), b = Math.min(HN - 2, Math.max(0, Math.floor(gz))), fx = gx - a, fy = gz - b, h = lt.h, o = b * HN + a; return fx > fy ? h[o] + (h[o + 1] - h[o]) * fx + (h[o + HN + 1] - h[o + 1]) * fy : h[o] + (h[o + HN + 1] - h[o + HN]) * fx + (h[o + HN] - h[o]) * fy; };
-  return { E, tiles, land, sea: CL.game(0), core: D, coreLand: CL, load };
+  return { E, tiles, spikes, land, sea: CL.game(0), core: D, coreLand: CL, load };
 }
