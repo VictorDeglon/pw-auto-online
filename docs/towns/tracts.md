@@ -75,6 +75,8 @@ grass nobody has edged leans over the drive and the walk.
 A fence, a wall's top or a rail runs on the grade with its bumps ironed out (`evenLine` in `pen.js`), its posts down to the ground; block walls stand level and step a course
 at a time. Where the door is far from the drive a walk of its own bends out to the street.
 
+Houses from before 1983 have been mended: a patch of shingles or tiles of another year, its ends stepped like the courses, a few tabs the wind has lifted, stucco floated over where a window unit was.
+
 Drives crack along their joints, stain
 where the car stands and grow weeds; some are brick, some widened with a strip of gravel for the boat. Fences are split block, slumpstone or cedar that
 leans and greys, with a side gate. Behind: patios with lattice or solid covers, table and chairs, a grill, string lights that come on at dusk, trampolines, sheds,
