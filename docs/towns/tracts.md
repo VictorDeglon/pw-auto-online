@@ -10,12 +10,13 @@ been looked at.
 | `tracts/types.js` | the sixteen house types: years, roofs, fronts, windows, porches, doors |
 | `tracts/mass.js` | the real footprint squared up into something a carpenter could frame |
 | `tracts/house.js`, `roof.js`, `extras.js` | a house planned and drawn |
-| `tracts/parts.js`, `life.js` | the 57 near pieces; what people hang on a house and leave about |
+| `tracts/parts.js`, `trimwork.js`, `life.js` | the 61 near pieces; what people hang on a house and leave about |
 | `tracts/yard.js` | the lot: drive, walk, fences, beds, what's kept there |
 | `tracts/slopes.js` | what holds the banks between the lots |
 | `tracts/others.js` | schools, portables, flats, shops |
 | `tracts/landmarks.js` | the parks, ball fields, school grounds, centre signs, the two summits |
 | `tracts/far.js` | a house from past where its parts are drawn |
+| `tools/towns/blocksoft.mjs`, `scans.mjs`, `placeshot.mjs` | any real block, or a town's place, drawn without a browser; `--scans`: with the real textures |
 | `tools/towns/tracts/` | the viewers and checks, and `asked.mjs`: the changes to shared files this needs |
 
 ## How a house comes about
@@ -23,12 +24,13 @@ been looked at.
 1. **The footprint is the real one.** Its walls are turned square to the street front, jogs under 75 cm taken out, and the outline cut into rectangles,
    the biggest first. A round or skewed plan is left to the shared builder (198 of the 4,351).
 2. **A street is a tract.** Houses within about 230 m share a year, give or take two, and choose among the types sold that year. A type close by counts
-   against choosing it again. Over 3,712 pairs of houses within 32 m of each other, 76 share a type, 4 a type and a wall colour, and none a type, colour,
-   roofing and garage side.
+   against choosing it again. Over 3,712 pairs of houses within 32 m of each other, 77 share a type and none a type and a wall colour: a house that comes
+   out like one in sight of it is planned again.
 3. **The plan follows the front.** The garage goes on the wing nearest the street that a drive can reach, the door beside it or in the crook behind, the
    porch let into the corner between. Windows go by room: a wide one for the living room, small and high for baths, a sliding door to the patio.
 4. **Sixty years pass.** Repainted or not, vinyl windows or the first aluminium ones, a new garage door, a reroof in flat tile, solar, an added room, a
-   patio cover (seven in ten), a swamp cooler, bars, a security door, a dish nobody took down.
+   patio cover (seven in ten), a swamp cooler, bars, a security door, a dish nobody took down. A house's walls are all one age: just painted, kept,
+   tired or let go.
 5. **The lot is planned with it** and what stands in it stops you.
 
 ### The sixteen types
@@ -54,7 +56,8 @@ been looked at.
 
 Up close: rafter tails, fascia, gutters with brackets and downspouts with their elbows, frieze vents, plumbing vents, furnace flues, turbines, meters
 with their mast, gas meters, hose bibs, porch lights, house numbers, planter walls, chimneys with caps and arrestors, window trim with sills that throw a
-shadow, eight kinds of garage door (four sectional, four that tilt). One garage in twelve stands open: tracks, torsion springs wound on their shaft, the opener and its rail, a water heater
+shadow, eight kinds of garage door (four sectional, four that tilt). Only on some types: scallops under the barge
+boards, a round window in the gable, arched heads over the windows, an iron balcony, the horns of a Japanese ridge, three hot-water panels. One garage in twelve stands open: tracks, torsion springs wound on their shaft, the opener and its rail, a water heater
 strapped to the wall, a bench with a pegboard, shelves, a bicycle.
 
 ### The lots
@@ -89,8 +92,8 @@ Business names on the signs are made up; the names of places and schools are the
 | ... within 50 m | 226 near pieces, instanced |
 | A house farther off | 27 triangles (the flat-lidded block it replaces: 19) |
 | Near kit of a 70 m view | 140,000 to 280,000 triangles, all towns' pieces together |
-| The pieces, once | 57, 18,600 triangles |
-| A lot kept in memory | 7 KB (a planned house is 14 KB more, so it is planned again when drawn; the same to the last window, checked on 2,163) |
+| The pieces, once | 61, 19,100 triangles |
+| A lot kept in memory | 7 KB (a planned house is 14 KB more, so it is planned again when drawn; the same to the last window, checked on all 4,153) |
 | Planning a lot | about 3.5 ms on the ARM server under load, all of it while the map loads |
 | Drawing a house | about 10 ms there, inside the lazy chunks |
 | A park, school ground or sign | 7 to 18 draws, 700 to 39,000 triangles, only within its radius |
