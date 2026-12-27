@@ -27,7 +27,7 @@ export function createSand(THREE, scene, { WU, sea, tex }) {
         // ribs the backwash has left along the foot of the beach, a few centimetres apart, and grains that catch the light
         vec2 g = vec2(fieldAt(wp + vec2(5.0, 0.0)).b - fieldAt(wp - vec2(5.0, 0.0)).b, fieldAt(wp + vec2(0.0, 5.0)).b - fieldAt(wp - vec2(0.0, 5.0)).b); g /= max(length(g), 0.01);
         float near = smoothstep(26.0, 6.0, dist), rb = sin((dot(xz, g) + (sN(xz / 0.8) - 0.5) * 0.22) * 78.0) * smoothstep(0.62, 0.8, sN(xz / 6.0 + 4.0)) * (1.0 - firm) * near; sl += g * rb * 0.16;
-        vec3 dry = vec3(0.455, 0.372, 0.268), tone = dry * (0.9 + 0.22 * sN(xz / 17.0)) * mix(1.0, 0.9 + 0.2 * sN(xz / 0.31), near); // Southern California's: pale, a bit pink, dark flecks of mica and ironsand in lines the water sorted
+        vec3 dry = vec3(0.442, 0.386, 0.303), tone = dry * (0.9 + 0.22 * sN(xz / 17.0)) * mix(1.0, 0.9 + 0.2 * sN(xz / 0.31), near); // Southern California's: pale, a bit pink, dark flecks of mica and ironsand in lines the water sorted
         float fleck = smoothstep(0.62, 0.95, sN(vec2(dot(xz, g) * 2.6, dot(xz, vec2(-g.y, g.x)) * 0.35) + sN(xz / 3.0) * 1.5)) * (1.0 - soft) * 0.3; tone = mix(tone, vec3(0.12, 0.105, 0.09), fleck);
         c *= tone * mix(1.0, 0.68 + 0.55 * ht, soft * 0.8 + 0.15); 
         if (kd.b > 0.02 || h > 1.2) { vec4 q = sdTwo(tCc, tCn, xz, 2.17, vec3(1.0), s4); float ck = max(smoothstep(0.35, 0.8, kd.b + (sN(xz / 7.0) - 0.5) * 0.6), 0.0); c = mix(c, q.rgb * 1.5, ck); sl = mix(sl, s4 * 1.4, ck); }

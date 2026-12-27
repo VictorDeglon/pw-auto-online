@@ -12,11 +12,12 @@
 import { createShore } from './shore.js';
 import { createBluffs } from './bluff.js';
 import { SHAPES, under, onFloor } from './floors.js';
+import { setLots } from './lotland.js';
 import { createSea } from './sea.js';
 import { createSand, loadSand } from './sand.js';
 import { coastAir } from './air.js';
 export async function createCoast({ THREE, sea, loadJSON = u => fetch(u).then(r => r.ok ? r.json() : null) }) {
-  const J = await loadJSON('data/towns/coast/shore.json').catch(() => null); if (!J) return null; const S = createShore(J), L = createBluffs(S), CELL = 256, REACH = 460, by = new Map();
+  const J = await loadJSON('data/towns/coast/shore.json').catch(() => null); if (!J) return null; setLots(await loadJSON('data/towns/coast/lots.json').catch(() => null)); const S = createShore(J), L = createBluffs(S), CELL = 256, REACH = 460, by = new Map();
   // is there a shore round here at all? A look a cell, kept: inland that is the whole job
   const coastal = (x, z) => { const i = Math.floor(x / CELL), j = Math.floor(z / CELL), k = i * 65536 + j; let v = by.get(k); if (v === undefined) by.set(k, v = !!S.near((i + 0.5) * CELL, (j + 0.5) * CELL, CELL * 0.71 + REACH)); return v; };
   const O = { S, L, raw: null, ocean: null, coastal, drop: () => L.forget() }; L.dem = (x, z) => { const h = O.raw ? O.raw(x, z) : null; return h === null || h === undefined ? null : h - sea(); };

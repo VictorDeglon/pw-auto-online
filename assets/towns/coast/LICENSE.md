@@ -20,3 +20,5 @@ All photo scans are from Poly Haven (https://polyhaven.com), released under CC0 
 
 The shoreline in `data/towns/coast/shore.json` is made by `tools/world/shore.mjs` from OpenStreetMap, © OpenStreetMap contributors, under the Open Database License
 (https://www.openstreetmap.org/copyright).
+
+`icemat_c.webp` and `icemat_n.webp` are made by `tools/world/coastmats.mjs` from our own modelled leaves (ours, no source picture).

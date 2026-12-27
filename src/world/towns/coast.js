@@ -36,7 +36,7 @@ export default {
     { id: 'ob-pier', ...at(OB, 260), r: 1600, near: 1400, build: one(oceanBeach) },
     { id: 'crystal-pier', ...at(CRYSTAL, 110), r: 1300, near: 1100, build: one(crystal) },
     { id: 'imperial-pier', ...at(IMPERIAL, 220), r: 1500, near: 1300, build: one(imperial) },
-    { id: 'sunset-drive', ...at(DRIVE, 110), r: 700, near: 600, build: one(sunsetDrive, { rubber: 'felt', leather: 'felt', iron: 'steel', chrome: 'steel', paint: 'trim' }) },
+    { id: 'sunset-drive', ...at(DRIVE, 110), r: 700, near: 600, build: one(sunsetDrive, { rubber: 'felt', leather: 'felt', iron: 'steel', chrome: 'steel', paint: 'trim', gloss: 'trim', dark: 'trim', gravel: 'cast', clay: 'cast', wood: 'planks', 'in:maple': 'in:planks', 'in:wood': 'in:planks', 'in:trim': 'in:paint', 'in:leather': 'in:felt' }) },
     { id: 'la-jolla-cove', ...COVE, r: 620, near: 420, build: one(cove, { carpet: 'felt', rubber: 'felt', 'in:gloss': 'trim', 'in:paint': 'trim', paint: 'trim', roof: 'wood', siding: 'wood', planks: 'wood', iron: 'steel' }) },
     ...WALKRUNS.map(w => ({ id: 'walk-' + w.i, x: w.x, z: w.z, r: 560, near: 330, build: one(C => walkRun(C, w)) })),
     ...RINGSITES.map(q => ({ ...q, r: 700, near: 460, build: one(fireRings) })),

@@ -12,6 +12,7 @@ import { coronetFloor, coronetYard } from './coronet.js';
 import { OCEANSIDE, SCRIPPS } from './piers.js';
 import { OB, CRYSTAL, IMPERIAL } from './piers2.js';
 import { laidAt, laidBoxes, laidOurs, laidLand } from './laid.js';
+import { lotLand } from './lotland.js';
 const LINES = [ // [points, metres of floor on its left, on its right, how far down, bare strip beyond]   left: as WALKLINE's normal, toward the sea
   { P: WALKLINE, a: -6.4, b: 3.2, d: 0.35, bare: 5 }, { P: WALK, a: -1.4, b: 1.4, d: 0.3, bare: 0.5 }, { P: EAST, a: -1.5, b: 1.5, d: 0.3, bare: 0.5 },
 ].map(L => { const xs = L.P.map(p => p[0]), zs = L.P.map(p => p[1]); return { ...L, box: [Math.min(...xs) - 12, Math.min(...zs) - 12, Math.max(...xs) + 12, Math.max(...zs) + 12] }; });
@@ -35,4 +36,4 @@ export const onFloor = (x, z, m = 0) => under(x, z, m) > 0 || DECKS.some(([P, a,
 // SHAPES: the ground brought up to what stands on it, (x, z, y) -> y. The piers' heads: the map's heights are smoothed down toward the beach there, and a street would meet the deck at a step.
 const sm = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const HEADS = [[SCRIPPS, 10.26, 16, 44, 18, 62], [CRYSTAL, 8.12, 9, 22, 26, 44]]; // [pier, level, flat to either side, gone by, flat landward, gone by]
-export const SHAPES = [laidLand, (x, z, y) => { for (const [P, lv, t0, t1, s0, s1] of HEADS) { if (Math.abs(x - P.ox) > 90 || Math.abs(z - P.oz) > 90) continue; const [s, t] = st(P, x, z); const w = (1 - sm(t0, t1, Math.abs(t))) * (1 - sm(s0, s1, -s)) * (P === CRYSTAL ? 1 - sm(-22, -14, s) : 1 - sm(0.2, 3.5, s)); if (w > 0 && y < lv) y += (lv - y) * w; } return y; }];
+export const SHAPES = [lotLand, laidLand, (x, z, y) => { for (const [P, lv, t0, t1, s0, s1] of HEADS) { if (Math.abs(x - P.ox) > 90 || Math.abs(z - P.oz) > 90) continue; const [s, t] = st(P, x, z); const w = (1 - sm(t0, t1, Math.abs(t))) * (1 - sm(s0, s1, -s)) * (P === CRYSTAL ? 1 - sm(-22, -14, s) : 1 - sm(0.2, 3.5, s)); if (w > 0 && y < lv) y += (lv - y) * w; } return y; }];
