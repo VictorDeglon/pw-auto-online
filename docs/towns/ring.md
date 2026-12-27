@@ -42,8 +42,8 @@ Leaves are 8 scanned sprigs and 5 drawn blades on one sheet; they sway. Close be
 ## Lamps (`lamps.js`)
 - `Y.lamp(kind, x, y, z, nx, nz, k)` in the frame being built. `spanish coach barn updown jelly sign pack` are the game's own (`src/world/lampwork.js`); `hung` (an iron lantern on a rod), `bulb` (under a wire) and `can` (under a ceiling) are made the same way here. The nearest 14 of a kind within 24 m are whole, the rest a light copy.
 - A bulb is traced behind its glass at some forty times white (three times what the shared lamps have), and that is what the picture's bloom takes up. A flat shape a little over white (what all of these were) does not bloom. What glows with no bulb to see is `Y.B` material `glow`; its red says how: over 1.4 it burns by day too, under 0.6 a lit panel, between them a lens, grey by day and five times as bright at night.
-- One lamp in fourteen is out, by where it stands in the world (`burns(x, z)`), and a dead one lights nothing: ask before drawing its light.
-- Light on things is `Y.wash` sheets: `Y.pour` over the floor under a lamp, `Y.beam` on the wall it hangs on (it fades out before its own edge). Keep a sheet within a centimetre of the floor: whatever stands behind it glows at the foot. They add up: under a row of lamps keep each near 0.13, a wall near 0.3.
+- One lamp in fourteen is out, by its number in its place. `Y.lamp` gives back whether it burns: `if (Y.lamp(...)) Y.pour(...)`. (Asking again by position went wrong: a hand's breadth between lamp and light, and a dead lamp lit its wall.)
+- Light on things is `Y.wash` sheets: `Y.pour` over the floor under a lamp, `Y.beam` on the wall it hangs on (it fades out before its own edge). Keep a sheet within a centimetre of the floor and its depth offset small: both draw it over the foot of whatever stands behind it. They add up: under a row of lamps keep each near 0.13, a wall near 0.3.
 - Geometry kept from one place to the next has `userData.shared`, or the game frees it as you leave.
 
 ## Reflections (`reflect.js`)
@@ -58,9 +58,10 @@ Glass, steel, chrome, terrazzo and the lake mirror what is round you: a cube of 
 ## Looking at it
 - `ringshot.mjs PLACE name:x,up,z,tx,ty,tz,hour,fov`: a textured picture in Node, no browser, by day only. It does not draw what a material's own shader adds: rooms behind glass, reflections, rain streaks, waves, slab joints.
 - `ringview.mjs ring/PLACE --out DIR ...`: the browser, for those; `--round 200` for the buildings round it.
-- `ringgame.mjs --out DIR --at PLACE ...`: the running game, with what the ring asks of shared code laid over it. `--under x,z/x,z`: what lies over what at a spot. It also names shaders that do not link: the game hides those, and their things are simply not drawn. Needs 12 GB free, five to eight minutes; run nothing heavy beside it.
+  `--game` puts the game's own light loops, haze and shadow maps in; `--try FILE` runs a list of [name, script, undo script] on the page and draws each view again after it: the quick way to ask which light or map is at fault.
+- `ringgame.mjs --out DIR --at PLACE ...`: the running game, with what the ring asks of shared code laid over it. `--under x,z/x,z`: what lies over what at a spot. It also names shaders that do not link: the game hides those, and their things are simply not drawn. Needs 12 GB free, five to eight minutes; run nothing at all beside it, not even a build check: under 2 GB free it stops itself (exit 3).
 - `ringglsl.mjs`: puts every material's shader through a real compiler, once as the viewers have it and once with what the game patches into three.js. Run it after touching a shader: paving that looked right in both viewers was missing in the game, because the game's cascades add sun code outside three's own loop.
-- `ringbuild.mjs [--part 0/3]`: builds all 946 places and names the ones that fail. `ringwalls.mjs`: the walls' tops, in numbers. `patiocheck.mjs PLACE`: does any furniture touch.
+- `ringbuild.mjs [--part 0/3]`: builds all 946 places and names the ones that fail; `--lamps` lists the lamps. `ringwalls.mjs`: the walls' tops, in numbers. `patiocheck.mjs PLACE`: does any furniture touch.
 - `ringsquares.mjs`: writes the two maps below from `ringseen.json`.
 
 ## What was looked at
@@ -148,9 +149,9 @@ Outside the core, squares of 1 km (first column: z of the square's north side; t
 <!-- /squares -->
 
 ## Not done or not known
-- The full game has been run twice, by day, before the paving was mended: the walk's and the pool's floors, now mended, have not been seen in it since. The flat of the clay roofs is far too dark there, and right in the one-place viewer; why is not known yet.
+- The full game has been run twice, by day, before the paving was mended: the walk's and the pool's floors, now mended, have not been seen in it since. The flat of the clay roofs is far too dark there, and right in the one-place viewer, also with `--game`: so it is neither the light loops nor the haze nor the shadow maps by themselves. Why is not known yet.
 - The lake's waves, the moving cloth and the fountain's falling water have not been seen. The shaders compile offline (30 materials), as the viewer and as the game have them.
-- The lamps have been built everywhere (3,570 of them) and not yet looked at by night.
+- The lamps (3,570 of them) have been looked at by night in the one-place viewer, on the walk, at an arcade and at a mall; nowhere in the full game, and not in the other places.
 - The weathered wood and the duller brick have not been drawn yet.
 - Waiting on shared code (`build/towns/requests.md`, ring 2 to 6): the empty strip north of z = -6690, where the inn and its course are; reflections on cars and house windows; swimming and boats on the lake; blue courts dug as swimming pools (51 of them); the two missing pools; putting out the corrals.
 - The wavy paved ribbon in Rancho Bernardo's medians is not built: the shared median planting would grow through it.
