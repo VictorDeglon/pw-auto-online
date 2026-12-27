@@ -53,6 +53,7 @@ Glass, steel, chrome, terrazzo and the lake mirror what is round you: a cube of 
 - `ringshot.mjs PLACE name:x,up,z,tx,ty,tz,hour,fov`: a textured picture in Node, no browser, by day only. It does not draw what a material's own shader adds: rooms behind glass, reflections, rain streaks, waves, slab joints.
 - `ringview.mjs ring/PLACE --out DIR ...`: the browser, for those; `--round 200` for the buildings round it.
 - `ringgame.mjs --out DIR --at PLACE ...`: the running game, with what the ring asks of shared code laid over it. `--under x,z/x,z`: what lies over what at a spot. It also names shaders that do not link: the game hides those, and their things are simply not drawn. Needs 12 GB free, five to eight minutes; run nothing heavy beside it.
+- `ringglsl.mjs`: puts every material's shader through a real compiler, once as the viewers have it and once with what the game patches into three.js. Run it after touching a shader: paving that looked right in both viewers was missing in the game, because the game's cascades add sun code outside three's own loop.
 - `ringbuild.mjs [--part 0/3]`: builds all 946 places and names the ones that fail. `ringwalls.mjs`: the walls' tops, in numbers. `patiocheck.mjs PLACE`: does any furniture touch.
 - `ringsquares.mjs`: writes the two maps below from `ringseen.json`.
 
