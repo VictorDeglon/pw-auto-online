@@ -4,6 +4,7 @@
 import MAP from './parkmap.js';
 import { BEDLAND, bedPlants } from './beds.js';
 import { LOOP, SPURS } from './rail.js';
+import { YARD, STATION } from './yard.js';
 import { TYPE } from '../../bldgen.js';
 import TREES, { VERGE } from '../../../../data/towns/old-poway/trees.js';
 const box = (x0, x1, z0, z1) => [x0, z0, x1, z0, x1, z1, x0, z1];
@@ -30,7 +31,7 @@ export const STAND = [
   front([-714.6, 505.8], [-713.8, 420.4], 21), front([-659.8, 367.6], [-657.4, 305.6], 13.5, 3.2), box(-401.5, -364, 357, 375.5), box(-404, -370, 349, 353.2), front([-112.8, 335.6], [-112, 275.8], 20)];
 const PAVED = [...way(LOOP, 3.4, true), ...SPURS.flatMap(s => way(s, 3.2)), ...MAP.paths.flatMap(([k, ...f]) => { const p = []; for (let i = 0; i < f.length; i += 2) p.push([f[i], f[i + 1]]); return way(p, 2.4); }),
   Array.from({ length: 16 }, (_, i) => [-154.9 + Math.cos(i / 16 * 6.2832) * 10.2, -1098.4 + Math.sin(i / 16 * 6.2832) * 10.2]).flat(), box(-119.3, -114.4, -1207, -1151), box(-119.3, -114.4, -1146, -1043.5), box(-119.3, -114.4, -1016, -957), box(-601, -574, 592, 667), box(-2633.5, -2589, 918, 961)];
-export const CLEAR = [...STAND, ...PAVED, ...BEDLAND];
+export const CLEAR = [...STAND, ...PAVED, ...BEDLAND, YARD, STATION];
 // ---- car parks the map doesn't have, off the aerial: behind Midland's shops, and the big one beside the auto court
 export const LOTS = [[-64, -1010, -46.5, -1010, -46.5, -940, -68, -940, -68, -852, -98, -852, -98, -889.5, -80.5, -889.5, -80.5, -939, -98, -939, -98, -946, -64, -946], [-110, 268, -52, 268, -52, 376, -72, 376, -72, 353, -140, 353, -140, 337.5, -110, 337.5]];
 
@@ -90,6 +91,8 @@ export function plan(P, o, S) { const { x, z } = o, h = k => hash(x * 0.71, z * 
 
 // ---- the trees the survey missed (tools/towns/old-poway/trees.py read them off the aerial), by what grows there: sycamores along the creek and Midland,
 // oaks on the open ground, gums and peppers round the civic lawns; and what somebody planted at the foot of things
-export function plants(add) { bedPlants(add); for (let i = 0; i < TREES.length; i += 3) { const x = TREES[i] / 10, z = TREES[i + 1] / 10, r = TREES[i + 2] / 10, h = hash(x, z), park = x > -250 && x < -112 && z < -1040; const sp = park ? pick(h, [['sycamore', 40], ['oak', 34], ['eucalyptus', 12], ['pepper', 14]]) : x > -112 && x < 60 && z < -820 ? (z < -1030 ? 'oak' : pick(h, [['sycamore', 50], ['pepper', 22], ['oak', 16], ['crape', 12]])) : x < -900 && x > -1500 ? pick(h, [['oak', 30], ['eucalyptus', 26], ['sycamore', 18], ['pepper', 14], ['pine', 12]]) : pick(h, [['pepper', 26], ['eucalyptus', 22], ['palm_queen', 18], ['olive', 14], ['jacaranda', 12], ['oak', 8]]); add(sp, x, z, sp === 'eucalyptus' ? 9 + r * 2.2 : sp === 'crape' || sp === 'olive' ? 3.6 + r * 0.6 : sp === 'palm_queen' ? 7 + h * 4 : 4.6 + r * 1.5); }
+// the big trees of the barn's yard and the station's, stood where the photographs have them: the map leaves them out
+const YTREES = [['pepper', -121.9, -1149.4, 8.6], ['pepper', -145.8, -1147.6, 9.4], ['sycamore', -149.8, -1167.4, 13], ['oak', -152, -1177.5, 10.5], ['eucalyptus', -147.4, -1194.6, 18], ['sycamore', -140.2, -1197.4, 14], ['sycamore', -121.8, -1190.4, 11.5], ['eucalyptus', -140.6, -1213, 20], ['oak', -112.4, -1171, 9], ['pepper', -147.5, -1129.6, 8], ['sycamore', -129.2, -1096.6, 12.5], ['eucalyptus', -122.4, -1100.5, 19], ['oak', -129.6, -1045.4, 9.5], ['sycamore', -120.9, -1053.2, 12], ['pepper', -143, -1059.5, 9]];
+export function plants(add) { bedPlants(add); for (const t of YTREES) add(...t); for (let i = 0; i < TREES.length; i += 3) { const x = TREES[i] / 10, z = TREES[i + 1] / 10, r = TREES[i + 2] / 10, h = hash(x, z), park = x > -250 && x < -112 && z < -1040; const sp = park ? pick(h, [['sycamore', 40], ['oak', 34], ['eucalyptus', 12], ['pepper', 14]]) : x > -112 && x < 60 && z < -820 ? (z < -1030 ? 'oak' : pick(h, [['sycamore', 50], ['pepper', 22], ['oak', 16], ['crape', 12]])) : x < -900 && x > -1500 ? pick(h, [['oak', 30], ['eucalyptus', 26], ['sycamore', 18], ['pepper', 14], ['pine', 12]]) : pick(h, [['pepper', 26], ['eucalyptus', 22], ['palm_queen', 18], ['olive', 14], ['jacaranda', 12], ['oak', 8]]); add(sp, x, z, sp === 'eucalyptus' ? 9 + r * 2.2 : sp === 'crape' || sp === 'olive' ? 3.6 + r * 0.6 : sp === 'palm_queen' ? 7 + h * 4 : 4.6 + r * 1.5); }
   for (let i = 0; i < VERGE.length; i += 2) { const x = VERGE[i] / 10, z = VERGE[i + 1] / 10, h = hash(x, z), k = Math.floor(x / 210); const sp = ['jacaranda', 'crape', 'palm_queen', 'eucalyptus', 'olive'][Math.floor(hash(k, 5) * 5)]; add(sp, x, z, sp === 'eucalyptus' ? 11 + h * 5 : sp === 'crape' ? 3.4 + h * 1.6 : sp === 'olive' ? 4 + h * 1.5 : 6 + h * 3.4); for (let j = 0; j < 3; j++) add(['agave', 'sage', 'gazania', 'bottlebrush'][Math.floor(hash(x, z, j) * 4)], x + (hash(x, z, j + 5) - 0.5) * 3, z + (hash(x, z, j + 9) - 0.5) * 1.1, 0.4 + hash(x, z, j + 13) * 0.5); }
   for (const [x, z, sp, h] of [[-92.5, -1092, 'oak', 9.5], [-58.5, -1096, 'oak', 9], [-66.5, -1074, 'oak', 9.5], [-75, -1062, 'oak', 10.5], [-104.6, -992, 'sycamore', 11.5], [-104.4, -976, 'sycamore', 12], [-104.8, -915, 'sycamore', 12], [-104.4, -871, 'sycamore', 10]]) if (!TREES.some((v, i) => i % 3 === 0 && Math.hypot(v / 10 - x, TREES[i + 1] / 10 - z) < 6)) add(sp, x, z, h); }
