@@ -98,6 +98,11 @@ The banks between Rolling Hills' benches are planted as they were once planted, 
 eucalyptus or pine; toward Garden Road and Twin Peaks sage, buckwheat and scrub oak take over, and coast live oaks stand where the graders went round
 them. 22,000 plants, the steepest banks first; the rest stays dry grass.
 
+### Dry fronts: gravel, granite, bark
+
+`drawLot` lays them from the house to the sidewalk. **Whose ground a spot is** the nearest footprint decides (`ownGround`), and the sheet is cut along that line: before, two fronts on a bend or a corner lay over each other, one dry front in five, and showed as hard-edged shards. Where the
+ground meets concrete it lies over the edge in a ragged lip, a hand wide here and nothing there, with loose stones or chips on it (`pebA` to `chipF` in `parts.js`, near the camera only). The larger stones are the hills' own scanned granite. `alike.mjs` counts what still lies over a neighbour's.
+
 ### On the street
 
 `tracts/curbside.js` puts a lot's own marks on its street. A number is painted on the curb beside the drive, on about 86 % of houses, and the same number stands on the wall. **Every number is made up**, counted along the street from above the range
