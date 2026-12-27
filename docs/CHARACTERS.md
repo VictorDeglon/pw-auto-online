@@ -1,0 +1,126 @@
+# People
+
+How the people in Poway Automobile Online are to be made: what the big studios do, what of it works in our browser renderer, which tools and scans we may publish, and how the scripts in `tools/humans/people/` turn a small description into a person.
+
+- [What AAA games do](#what-aaa-games-do)
+- [What works in three.js 0.160](#what-works-in-threejs-0160)
+- [Tools and licences](#tools-and-licences)
+- [What we use](#what-we-use)
+- [How a person is built](#how-a-person-is-built)
+- [What was downloaded](#what-was-downloaded)
+- [Rounds](#rounds)
+
+## What AAA games do
+
+### Shape and budgets
+
+A hero is one continuous skin over a scanned or sculpted head, with edge loops round eyes and mouth so that they can close and stretch.
+
+| | Head vertices | Hair vertices | Face joints | Blendshapes |
+|---|---|---|---|---|
+| MetaHuman LOD0 | 24,000 | 30,000 | 713 | 669 |
+| LOD1 | 12,000 | 15,000 | 529 | 0 |
+| LOD2 | 6,000 | 10,000 | 397 | 0 |
+| LOD3 (where phones start, 2K maps) | 2,500 | 3,000 | 283 | 0 |
+| LOD5 | 560 | 500 | 70 | 0 |
+| LOD7 | 130 | 100 | 26 | 0 |
+
+Source: [Epic's LOD table](https://dev.epicgames.com/documentation/en-us/metahuman/platform-support-and-lod-specifications-for-metahumans). Kratos in 2018 was about 80,000 polygons, 32,000 of them in the face ([PlayStation Blog](https://blog.playstation.com/2019/12/16/the-polygonal-evolution-of-5-iconic-playstation-characters/)). Digital Ira was about 18,000 triangles with 4K maps ([FaceWorks](https://reedbeta.com/talks/faceworks/gtc-2014-faceworks.pdf)): past a point the realism is in the maps and the light. Horizon Forbidden West made 168 heads and bakes a separate normal map for each LOD ([Game Developer](https://gamedeveloper.com/gdc2022/creating-and-integrating-the-many-faces-of-horizon-forbidden-west)). Figures quoted online for The Last of Us Part II, Uncharted 4 and Red Dead Redemption 2 could not be traced to the studios, so none are given here.
+
+### Skin
+
+- **Shine.** Skin reflects 2.8% head on (index 1.4) ([GPU Gems 3](https://developer.nvidia.com/gpugems/GPUGems3/gpugems3_ch14.html)). One lobe looks like plastic. Two do not: 85% broad, 15% tight for the oil ([Jimenez, GDC 2013](https://www.iryoku.com/downloads/Next-Generation-Character-Rendering-v6.pptx)).
+- **Roughness changes over the face.** From measurements ([Weyrich 2006](https://cdfg.csail.mit.edu/pdf/journal/2006-weyrich-analysis-of-human-faces-using-a-measurement-based-skin.pdf)), converted here to game roughness: cheeks .51, nose .47, lips .36, ears .64, lower lid .25.
+- **Light under the skin.** Red travels furthest, so shadow edges turn red and pores fill in. Done as a blur of the lit skin ([separable SSS](https://www.iryoku.com/separable-sss/downloads/Separable-Subsurface-Scattering.pdf), [Burley's profile](https://www.advances.realtimerendering.com/s2018/Efficient%20screen%20space%20subsurface%20scattering%20Siggraph%202018.pdf)) or looked up from the skin's curvature ([pre-integrated](https://blog.selfshadow.com/publications/s2013-shading-course/rad/s2013_pbs_rad_notes.pdf)). Ears and nostrils glow by thickness.
+- **Detail in layers.** A 4K map for the face, and a tiling map of cells and pores, one tile about 2 cm, for close-ups.
+- **Blood moves.** Wrinkle maps blend in with the expression, and so does colour: a pressed lip pales, a raised brow reddens ([Jimenez 2010](https://www.iryoku.com/skincolor/), [MetaHuman's animated maps](https://dev.epicgames.com/documentation/metahuman/metahuman-materials-and-textures?lang=en-US)).
+
+### Eyes
+
+An eyeball is 24 mm across, the cornea a tighter bulge of 7.8 mm radius, the iris 11.7 mm wide and behind it. Games build it in layers: a clear shell with the bulge, an iris seen through it (refracted), a white that is not white, a tear line along the lower lid, and darkening where the lids shade the ball ([Jimenez](https://www.iryoku.com/downloads/Next-Generation-Character-Rendering-v6.pptx), [Naughty Dog, SIGGRAPH 2020](https://s3.amazonaws.com/nd.images/research/2020_siggraph/NaughtyDog_TechArt_TLOU2-final.pptx)). The lid shading matters most: without it a perfect eye stares.
+
+### Hair
+
+Hair is mostly still cards: 500 to 1,000 ribbons, 18,000 to 55,000 triangles, in four or five layers from a dense under-layer to loose strays, with maps for coverage, strand id, depth, root and direction ([80.lv](https://80.lv/articles/making-hair-and-beards-for-aaa-games/), [Epic](https://dev.epicgames.com/documentation/unreal-engine/creating-hair-cards-and-lods-using-hair-card-generator)). It has two highlights, one white and one tinted, both shifted along the strand ([Scheuermann](https://history.siggraph.org/wp-content/uploads/2022/12/2004-Talks-Scheuermann_Practical-Real-Time-Hair-Rendering-and-Shading.pdf), [Karis](https://blog.selfshadow.com/publications/s2016-shading-course/karis/s2016_pbs_epic_hair.pdf)). Self-shadowing is what stops it glowing. Lashes, brows and stubble are bound to the skin so they follow the face ([Unity's digital human](https://github.com/Unity-Technologies/com.unity.demoteam.digital-human)).
+
+### Teeth, cloth, faces
+
+- **Teeth** are ivory, get the eye's wet shine, and are darkened strongly toward the back of the mouth ([Unity, Gawain](https://unity.com/blog/technology/making-of-the-heretic-digital-human-character-gawain)).
+- **Clothes** are cut and draped as real patterns, then baked down. Tiling weave plus a wear layer that changes colour, bumps and shine together ([Banishers](https://80.lv/articles/don-t-nod-s-banishers-character-art-workflows-digital-outfits-creation)).
+- **Faces** move by blendshapes named after muscles: [ARKit's 52](https://docs.unity3d.com/Packages/com.unity.xr.arkit-face-tracking@1.0/api/UnityEngine.XR.ARKit.ARKitBlendShapeCoefficient.html), and [15 mouth shapes](https://developers.meta.com/horizon/documentation/unity/audio-ovrlipsync-viseme-reference/) for speech. [Rhubarb](https://github.com/DanielSWolf/rhubarb-lip-sync) gets by with nine.
+
+### Crowds
+
+Hitman 2 has up to 1,700 people a level and 700 on screen, with hard caps: 25 at full detail within 7 m, 75 within 15 m, 300 within 22 m ([IO Interactive](https://www.intel.com/content/dam/develop/external/us/en/documents/06-create-a-scalable-and-destructible-world-in-hitman2-807276.pdf)). Variety comes from parts and tints, not from unique people ([MetaHuman crowds](https://dev.epicgames.com/documentation/metahuman/create-metahuman-crowds-in-unreal-engine)).
+
+### What gives a computer person away
+
+Skin without pores. Eyes with no reflection, or with no shade from the lids. A black ring painted round the iris at every distance. White eyeballs and white teeth. Grey shadows in the creases, where skin goes red. One hard shine. A hard shadow edge. A sweaty face from across the street. A hairline like a helmet's edge. Perfect symmetry. Cloth with no thickness at its hems. Everyone blinking together. The rounds below are judged against this list.
+
+## What works in three.js 0.160
+
+| Technique | Here | How, or what stands in |
+|---|---|---|
+| 2.8% reflection, roughness map, sheen | works | `MeshPhysicalMaterial` with `ior: 1.4` |
+| Two shines | works | a second lobe patched into the light loop |
+| Light under the skin | works | curvature lookup (pre-integrated); a real blur needs extra passes, only worth it for portraits |
+| Ear glow | works | thickness map in the light loop |
+| Refracted iris, soft iris edge | works | parallax in the eye's shader. Not `.transmission`: it redraws the scene |
+| Lid shadow on the eye | works | darkening baked by angle, moved with the blink |
+| Hair cards | works | alpha test plus `alphaToCoverage`, patched, as three discards before coverage |
+| Single hairs | no | too much geometry; Blender only |
+| Wrinkle and blood maps | works | weights fed from the blendshapes |
+| Blendshapes | works | float textures, 32 bytes a vertex a shape, no limit of eight |
+| Crowd on one draw call | stands in | skeleton in a texture plus instancing; today each person is their own |
+| Ray tracing | no | |
+
+## Tools and licences
+
+The repository and the site are both public, so anything we ship can be downloaded by anyone. That is the first test for every tool.
+
+| Tool | Version | Licence | May we publish it? | Good | Bad |
+|---|---|---|---|---|---|
+| [GNM Body](https://huggingface.co/google/gnm-v4) | v4 | Apache 2.0 | yes | the most lifelike heads; one mesh with hands, eyes, teeth and tongue; 352 shape and 383 expression controls; edge loops fit for film | no skin maps, no hair, no clothes; eyeballs too large |
+| [Vitruvian](https://github.com/Upliner/CharMorph) (CharMorph) | 1.6.1 | CC0 by its own config | yes, except its sclera and tear corner | photographic 4K skin, light and dark, with pores and age folds | the head is one man's; soft shapes when changed |
+| [MPFB2 / MakeHuman](https://static.makehumancommunity.org/mpfb.html) | 2.0.18 | code GPL 3, assets CC0 | yes | runs headless, full wardrobe, one click to a person | faces look like dolls; skin is a flat photograph |
+| [Blender Studio base meshes](https://www.blender.org/download/demo-files/) | 1.4.1 | CC0 | yes | a fine sculpted head, clean loops | one head, no controls, no skin |
+| [ICT-FaceKit](https://github.com/ICT-VGL/ICT-FaceKit) | light | MIT | yes | scanned faces, 53 expressions | head only, no pores |
+| [Meta MHR](https://github.com/facebookresearch/MHR) | 1.2.2 | Apache 2.0 | yes | good bodies | no eyeballs, no teeth |
+| [Human Generator](https://www.humgen3d.com/) | 4.0.38 | code GPL 3, content its own | **no** | not run, see below | |
+| [MetaHuman](https://www.metahuman.com/) | | Epic's | not safely | the best ready-made people there are | needs Unreal; part of the content is for Unreal only |
+| MB-Lab | | AGPL | no | | |
+| FLAME, SMPL-X, FaceScape, Digital Emily, paid scans | | research only or no redistribution | no | | |
+
+### Human Generator
+
+- **Price.** [68 USD Personal, 128 USD Commercial](https://www.humgen3d.com/pricing), once. Games need Commercial. It supports Blender 4.2 and later.
+- **Trial.** Free, about 270 MB (one human, one outfit, one hairstyle, four poses), sent to an email address. That needs somebody's address, so it was not fetched. The add-on's open code does nothing without its content.
+- **Licence.** "License does not allow sharing/selling the digital assets in a way they can be extracted and re-used, this includes any modified digital asset" ([asset licence](https://www.humgen3d.com/docs/faq/human-generator-asset-license)). A model in a public repository can be extracted by anyone, so exported people can't go in this game as it stands. It would take written permission from its makers.
+- **What it would add.** Ready hairstyles and outfits, and a face to measure ours against. Good for reference renders, not for anything we ship.
+
+## What we use
+
+GNM for shape, hands, teeth and face movement. Vitruvian's photographed skin, carried over to GNM. Everything else (eyes, lashes, hair, clothes, boots, shaders) is made by our own scripts, with CC0 cloth scans where a weave is wanted. Every part may be published.
+
+One caution. Vitruvian's skin is plainly photographic, and its author declares it CC0. Who the photographs are of, and on what terms they were taken, can't be checked further than that statement. Its sclera and tear-corner maps are marked "Free" and not CC0 by another author, so ours are painted from scratch.
+
+## How a person is built
+
+A person is a JSON file in `tools/humans/people/people/`: age, height, build, face, skin, eyes, hair, clothes, wear. Face and build are asked for in words with a strength in standard deviations (`"jaw_width": 1.2`), solved for the most natural face that has them; the seed decides the rest.
+
+```
+gnm.py       the base body and its 68 face shapes
+measure.py   words to shape: landmarks, measurements, the solve
+wrap.py      once: fits GNM over Vitruvian          carry.py  once: resamples the skin
+skin.py      tone, sun, blood, freckles, moles, stubble shadow, scars, pores, shine
+eyes.py      cornea, iris, white, tear line, tear corner, lashes
+hair.py      hair, brows, beard, down: strands combed over the skull
+person.py    runs the above for one description
+scene.py     Blender: puts the person together, renders the fixed set (stage.py), develop.py finishes the pictures
+soft.py      a quick look in seconds without Blender: python3 look.py NAME OUT.jpg
+```
+
+**Tone.** The scans come very light and very dark. A tone in between is their product (`light^(1-m) * dark^m`), the way pigment absorbs, and is then brought to the tone asked for. A plain mix of the two turns grey.
+
+**The studio** never changes, so rounds can be compared: one CC0 sky, one sun 34 degrees up from the front left, or open shade; face front, three-quarter and profile at 85 mm, eye, hands, full figure; one exposure and Blender's AgX view.
+
