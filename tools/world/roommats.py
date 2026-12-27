@@ -141,9 +141,10 @@ CELLS = [ # name, metres a repeat, 1: takes its colour from the piece (grey kept
   ('jersey', 0.264, 1, lambda: scan('cotton_jersey', deep=3.0, grey_=True)), ('denim', 0.273, 1, lambda: scan('denim_fabric_04', deep=3.0, grey_=True)), ('cord', 0.266, 1, lambda: scan('ribbed_corduroy', deep=1.6, grey_=True)), ('melange', 0.29, 1, lambda: scan('jersey_melange', deep=1.8, grey_=True)),
 ]
 lin = lambda v: v / 12.92 / 255 if v / 255 <= 0.04045 else ((v / 255 + 0.055) / 1.055) ** 2.4
-C, N = Image.new('RGB', (S * 4, S * 7)), Image.new('RGB', (S * 4, S * 7)); rows = []
+C, N = Image.new('RGB', (S * 4, S * 8)), Image.new('RGB', (S * 4, S * 8)); rows = []
 for i, (name, m, tint, make) in enumerate(CELLS):
     c, n = make(); at = ((i % 4) * S, (i // 4) * S); C.paste(c, at); N.paste(n, at); px = list(c.resize((64, 64), Image.BOX).getdata()); mean = [sum(lin(p[k]) for p in px) / len(px) for k in range(3)]; rough = ImageStat.Stat(n.split()[2]).mean[0] / 255
     rows.append(f"  {name}: [{m}, {tint}, {mean[0]:.3f}, {mean[1]:.3f}, {mean[2]:.3f}], // roughness {rough:.2f}")
-os.makedirs(OUT, exist_ok=True); C.save(f'{OUT}/rooms_c.webp', quality=84, method=6); N.save(f'{OUT}/rooms_n.webp', quality=88, method=6)
+os.makedirs(OUT, exist_ok=True); W = S * 4 # (the last row, the cloths, is a sheet of its own)
+for im, k, q in ((C, 'c', 84), (N, 'n', 88)): im.crop((0, 0, W, S * 7)).save(f'{OUT}/rooms_{k}.webp', quality=q, method=6); im.crop((0, S * 7, W, S * 8)).save(f'{OUT}/rooms_cloth_{k}.webp', quality=q, method=6)
 print('\n'.join(rows)); print(os.path.getsize(f'{OUT}/rooms_c.webp') // 1024, os.path.getsize(f'{OUT}/rooms_n.webp') // 1024, 'KB')

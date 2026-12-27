@@ -261,9 +261,9 @@ void main() {
   vec3 N0 = normalize(vBr * nt.x + vBu * nt.y + vBf * max(nt.z, 0.05)), N = normalize(N0 + (vBr * tip.x + vBu * tip.y) * 0.75);
   float ndl = dot(N, uSunDir), lit = smoothstep(-0.35, 0.3, dot(N0, uSunDir) + (g.a - 0.6) * 0.7 * leaf); // the crown's own shade starts leaf by leaf, not along a line
   float toSun = max(dot(-vBf, uSunDir), 0.0), thru = pow(toSun, 4.0) * (0.25 + 0.75 * thin);
-  vec3 sunny = uSunCol * max(ndl, 0.0) * mix(1.0, lit, leaf), glow = uSunCol * leaf * (uTrans * 1.9 * max(-ndl, 0.0) * mix(0.45, 1.0, lit) + 0.055 + thru * 0.75 * mix(0.35, 1.0, g.r)) * vec3(1.0, 1.1, 0.42); // light through a leaf: yellow-green
+  vec3 sunny = uSunCol * max(ndl, 0.0) * mix(1.0, lit, leaf), glow = uSunCol * leaf * (uTrans * 1.9 * max(-ndl, 0.0) * mix(0.45, 1.0, lit) + 0.055 + thru * 0.75 * mix(0.35, 1.0, g.r)) * vec3(1.0, 1.05, 0.66); // light through a leaf: yellow-green
   vec3 irr = sunny + glow + mix(uGround, uSky, 0.5 * N.y + 0.5) * mix(1.0, 0.5 + 0.75 * g.a, leaf);
-  a.rgb *= mix(vec3(1.0), (0.62 + 0.76 * g.r) * (0.55 + 0.6 * g.a) * mix(vec3(1.0), vec3(1.12, 1.04, 0.78), smoothstep(0.72, 1.0, g.r)), leaf); // each leaf's own tone, a few yellower
+  if (leaf > 0.5) { float lY = dot(a.rgb, vec3(0.2126, 0.7152, 0.0722)), lM = max(max(a.rgb.r, a.rgb.b), 1e-4), lG = smoothstep(0.72, 0.95, a.rgb.g / lM), lS = 1.0 - min(a.rgb.r, min(a.rgb.g, a.rgb.b)) / max(a.rgb.g, lM); a.rgb = mix(a.rgb, lY * vec3(1.07, 1.0, 0.8), lG * (0.3 + 0.42 * smoothstep(0.55, 0.92, lS))) * (1.0 + 0.2 * lG); } a.rgb *= mix(vec3(1.0), (0.62 + 0.76 * g.r) * (0.55 + 0.6 * g.a) * mix(vec3(1.0), vec3(1.12, 1.04, 0.78), smoothstep(0.72, 1.0, g.r)), leaf); // each leaf's own tone, a few yellower
   gl_FragColor = vec4(a.rgb * vTint * irr * RECIPROCAL_PI, cov);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -325,7 +325,7 @@ export const IMPOSTOR = { placed(THREE, sp, U, { n, head, own, shadow, key }) {
 const BARK_GLSL = /* glsl */`
 // No stretch of a trunk repeats another: the texture is taken at two places of its own, by a slow noise through the wood
 // (vWood, the point in the tree), crossing from one pair to the next. A gum's skin is painted on top: long ribbons of old brown bark, blue-grey and cream.
-vec3 barkG = vec3(0.0); vec2 bkA = vec2(0.0), bkB = vec2(0.0); float bkM = 0.0, bkLich = 0.0; vec3 bkCol = vec3(0.0);
+vec3 barkG = vec3(0.0), barkL = vec3(0.0); float barkSun = 1.0, barkAo = 1.0; vec2 bkA = vec2(0.0), bkB = vec2(0.0); float bkM = 0.0, bkLich = 0.0; vec3 bkCol = vec3(0.0);
 float bkH(vec3 p) { p = fract(p * 0.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
 #define BKH(o) bkH(i + o)
 float bkN(vec3 p) { vec3 i = floor(p), f = p - i; f = f * f * (3.0 - 2.0 * f);
@@ -346,16 +346,22 @@ vec4 bark(vec2 uv) {
   bkLich = lich; if (on <= 0.0) return vec4(mix(BARKT(uv).rgb * skin, bkCol, lich * 0.8), 1.0);
   vec3 N = normalize(vNormal) * (gl_FrontFacing ? 1.0 : -1.0), p1 = dFdx(-vViewPosition), p2 = dFdy(-vViewPosition), r1 = cross(p2, N), r2 = cross(N, p1); float det = dot(p1, r1); det = abs(det) < 1e-12 ? 1e-12 : det;
   vec3 U = (r1 * gx.x + r2 * gy.x) / det, W = (r1 * gx.y + r2 * gy.y) / det;               // how u and v change a metre along the bark
-  float deep = min(vLay.z * 1e-4, 0.03 / max(length(U), 1e-3)), near = 1.0 - smoothstep(4.0, 9.0, dist); // (a twig's bark is thinner)
+  float deep = min(vLay.z * 1e-4, 0.045 / max(length(U), 1e-3)), near = 1.0 - smoothstep(9.0, 18.0, dist);  // (a twig's bark is thinner)
   if (near > 0.0 && vLay.w > 0.5) {                                                         // into the furrows
-    vec3 V = normalize(vViewPosition), s = -(V - N * dot(V, N)) / max(dot(V, N), 0.3) * deep * near; vec2 st = vec2(dot(s, U), dot(s, W)) / 9.0; float h = 1.0, was = 1.0, b = BARKH(uv), pb = b;
-    for (int i = 0; i < 9 && b < h; i++) { was = h; pb = b; h -= 1.0 / 9.0; uv += st; b = BARKH(uv); }
-    float k = (b - h) / max((b - h) + (was - pb), 1e-3); uv -= st * clamp(k, 0.0, 1.0);
+    vec3 V = normalize(vViewPosition), s = N * dot(V, N) - V; float sl = max(length(s), 1e-3), L = min(sl / max(dot(V, N), 0.05), 5.0), dp = deep * near; s /= sl; vec2 su = vec2(dot(s, U), dot(s, W));
+    float kap = min(length((dot(s, r1) * dFdx(N) + dot(s, r2) * dFdy(N)) / det), 40.0), q = 1.0 / (L * L) - 2.0 * kap * dp, X = q > 0.0 ? (1.0 / L - sqrt(q)) / max(kap, 1e-3) : 2.0 / (kap * L); if (kap < 0.02) X = L * dp; // (how the trunk curves away along the line of sight, and how far that runs inside the bark)
+    float n = dist < 3.0 ? 20.0 : dist < 8.0 ? 12.0 : 7.0, x = 0.0, h = 1.0, was = 1.0, b = BARKH(uv), pb = b; vec2 u0 = uv; for (int i = 0; i < 20; i++) { if (b >= h || x >= X) break; was = h; pb = b; x += X / n; h = 1.0 - (x / L - 0.5 * kap * x * x) / dp; uv = u0 + su * x; b = BARKH(uv); }
+    uv -= su * X / n * clamp((b - h) / max((b - h) + (was - pb), 1e-3), 0.0, 1.0);
   }
   vec2 e = max(vec2(1.0 / 512.0, 1.0 / 1024.0), vec2(length(vec2(gx.x, gy.x)), length(vec2(gx.y, gy.y))) * 0.7);
   float h0 = BARKH(uv), hu = BARKH(uv + vec2(e.x, 0.0)), hv = BARKH(uv + vec2(0.0, e.y));
-  barkG = (U * (hu - h0) / e.x + W * (hv - h0) / e.y) * deep * on; float g = length(barkG); barkG *= min(1.0, 2.2 / max(g, 1e-3));
-  vec4 t = vec4(BARKT(uv).rgb * skin, 1.0); if (vLay.w > 0.5) t.rgb *= mix(1.0, 0.5 + 0.62 * smoothstep(0.08, 0.62, h0), on); // dark down in the cracks
+  barkG = (U * (hu - h0) / e.x + W * (hv - h0) / e.y) * deep * on; float fine = 1.0 - smoothstep(2.0, 5.0, dist), grain = 0.0; if (fine > 0.0 && vLay.w > 0.5) { // the wood's own grain, a hand's breadth away
+    vec2 q = uv * vec2(3.7, 2.9) + 0.37, d = e * 2.0;
+#define BARKF(o) textureGrad(uArr, vec3(q + (o), vLay.x), gx * 3.7, gy * 3.7).a
+    grain = BARKF(vec2(0.0)); barkG += (U * (BARKF(vec2(d.x, 0.0)) - grain) / d.x * 3.7 + W * (BARKF(vec2(0.0, d.y)) - grain) / d.y * 2.9) * deep * 0.07 * fine; grain = (grain - 0.5) * fine; }
+  if (near > 0.0 && vLay.w > 0.5) { barkL = normalize((viewMatrix * vec4(uSunDir, 0.0)).xyz); float lz = dot(barkL, N); if (lz > 0.03) { vec3 lt = (barkL - N * lz) / max(lz, 0.16) * deep; vec2 lu = vec2(dot(lt, U), dot(lt, W)); float sh = 0.0; for (int i = 1; i <= 6; i++) { float r = float(i) / 6.0 * (1.0 - h0); sh = max(sh, (BARKH(uv + lu * r) - h0 - r) * 3.2 / (0.35 + 2.0 * r)); } barkSun = 1.0 - 0.78 * clamp(sh, 0.0, 1.0) * near * smoothstep(0.03, 0.4, lz); } } // the ridges' shadows in the cracks
+  barkAo = vLay.w > 0.5 ? mix(1.0, 0.46 + 0.58 * smoothstep(0.0, 0.6, h0), on) : 1.0; float g = length(barkG) * (vLay.w > 0.5 ? 1.5 : 1.0); barkG *= min(1.0, 2.2 / max(g, 1e-3));
+  vec4 t = vec4(BARKT(uv).rgb * skin, 1.0); if (vLay.w > 0.5) t.rgb *= mix(1.0, mix(0.5 + 0.62 * smoothstep(0.08, 0.62, h0), 1.12 - 0.22 * h0 + 0.3 * grain, near), on); // dark down in the cracks
   t.rgb = mix(t.rgb, bkCol * (0.72 + 0.5 * h0), bkLich * smoothstep(0.2, 0.5, h0) * 0.85); return t; // (it grows on the ridges)
 }
 // a leaf's own shape: its veins and curl, read from its light and dark, within 20 m
@@ -393,14 +399,14 @@ function patchNear(mat, U, sway, leaf, pack = null) { // pack: leaves and wood i
           #endif
         #endif`);
     let fs = sh.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying float vNearFade; uniform vec3 uSunDir, uSunCol; uniform float uSamples; vec4 lfG = vec4(0.5, 0.5, 0.5, 0.75); float lfOn = 0.0;\n${leaf ? GRAIN_GLSL : ''}`)
-      .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\nif (${IGN} >= vNearFade) discard;`)
+      .replace('#include <common>', `#include <common>\nvarying float vNearFade; uniform vec3 uSunDir, uSunCol; uniform float uSamples; vec2 lgx, lgy; vec4 lfG = vec4(0.5, 0.5, 0.5, 0.75); float lfOn = 0.0;\n${leaf ? GRAIN_GLSL : ''}`)
+      .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\n#ifdef USE_MAP\nlgx = dFdx(vMapUv); lgy = dFdy(vMapUv);\n#endif\nif (${IGN} >= vNearFade) discard;`)
       .replace('#include <normal_fragment_begin>', leaf ? `#include <normal_fragment_begin>
         if (${LEAF}) { normal = normalize(vNormal); // leaf normals point out of the crown on both faces: a flipped back face lit the inside
           vec3 lfU = normalize(cross(vec3(0.0, 1.0, 0.0), normal) + vec3(1e-4, 0.0, 0.0)); normal = normalize(normal + (lfU * (lfG.g - 0.5) + cross(normal, lfU) * (lfG.b - 0.5)) * 1.5 * lfOn); } // and each leaf tips its own way` : '#include <normal_fragment_begin>');
     if (leaf) fs = fs
       .replace('#include <alphatest_fragment>', `if (${LEAF}) { // keep thin leaves from thinning out with the mip level, then cut at 0.5
-          vec2 tsz = ${pack ? 'vLay.zw' : 'vec2(textureSize(map, 0))'}; vec2 dx = dFdx(vMapUv * tsz), dy = dFdy(vMapUv * tsz);
+          vec2 tsz = ${pack ? 'vLay.zw' : 'vec2(textureSize(map, 0))'}; vec2 dx = lgx * tsz, dy = lgy * tsz;
           float mip = max(0.0, 0.5 * log2(max(dot(dx, dx), dot(dy, dy))));
           float a0 = diffuseColor.a; diffuseColor.a *= 1.0 + mip * 0.25;
           float cov = clamp((diffuseColor.a - 0.5) / max(fwidth(diffuseColor.a), 1e-3) + 0.5, 0.0, 1.0); // alpha to coverage: MSAA-smooth leaf edges
@@ -409,7 +415,7 @@ function patchNear(mat, U, sway, leaf, pack = null) { // pack: leaves and wood i
           lfOn = smoothstep(-0.6, 1.2, mip); lfG = leafGrain(vMapUv * tsz, dx, dy, 34.0);
           { float t = a0 * (1.12 + 0.1 * mip) + (lfG.r - 0.5) * 0.7 * smoothstep(0.03, 0.25, a0), c2 = clamp((t - 0.5) / max(fwidth(t), 1e-3) + 0.5, 0.0, 1.0); cov = mix(cov, c2, smoothstep(0.7, 2.0, mip)); }
           if (cov < (uSamples < 1.0 ? 0.5 : 0.02)) discard; // (with one sample a pixel, a faint edge would be drawn solid: every leaf grew a rim and ran into the next)
-          diffuseColor.rgb *= mix(vec3(1.0), (0.66 + 0.68 * lfG.r) * (0.6 + 0.54 * lfG.a) * mix(vec3(1.0), vec3(1.1, 1.03, 0.8), smoothstep(0.75, 1.0, lfG.r)), lfOn);
+          diffuseColor.rgb *= mix(vec3(1.0), (0.66 + 0.68 * lfG.r) * (0.6 + 0.54 * lfG.a) * mix(vec3(1.0), vec3(1.1, 1.03, 0.8), smoothstep(0.75, 1.0, lfG.r)), lfOn); { float lY = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722)), lM = max(max(diffuseColor.rgb.r, diffuseColor.rgb.b), 1e-4), lG = smoothstep(0.72, 0.95, diffuseColor.rgb.g / lM), lS = 1.0 - min(diffuseColor.rgb.r, min(diffuseColor.rgb.g, diffuseColor.rgb.b)) / max(diffuseColor.rgb.g, lM); diffuseColor.rgb = mix(diffuseColor.rgb, lY * vec3(1.07, 1.0, 0.8), lG * (0.3 + 0.42 * smoothstep(0.55, 0.92, lS))) * (1.0 + 0.2 * lG); }
           diffuseColor.a = cov;
         }`)
       .replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>
@@ -417,29 +423,31 @@ function patchNear(mat, U, sway, leaf, pack = null) { // pack: leaves and wood i
         // behind glows yellow-green, most where you look toward the light through it (the GDC 2011 fast translucency:
         // the view against the light bent by the normal), and not at all where the crown shades it
         void RE_Direct_Leaf(const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in PhysicalMaterial material, inout ReflectedLight reflectedLight) {
+          ${pack ? 'if (vLay.y < 0.5) { IncidentLight bl = directLight; if (dot(bl.direction, barkL) > 0.999) bl.color *= barkSun; bl.color *= 0.8 + 0.2 * barkAo; RE_Direct_Physical(bl, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight); return; }' : ''}
           RE_Direct_Physical(directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight); if (!(${LEAF})) return;
           vec3 Lt = directLight.direction + geometryNormal * 0.3;
           float back = max(dot(-geometryNormal, directLight.direction), 0.0), thru = pow(clamp(dot(geometryViewDir, -normalize(Lt)), 0.0, 1.0), 5.0);
-          reflectedLight.directDiffuse += directLight.color * material.diffuseColor * (back * 0.5 + thru * 1.6 * mix(0.6, 1.0, lfG.r)) * vec3(1.0, 1.1, 0.42) * RECIPROCAL_PI;
+          reflectedLight.directDiffuse += directLight.color * material.diffuseColor * (back * 0.5 + thru * 1.6 * mix(0.6, 1.0, lfG.r)) * vec3(1.0, 1.05, 0.66) * RECIPROCAL_PI;
         }
         #undef RE_Direct
         #define RE_Direct RE_Direct_Leaf`)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+        ${pack ? 'reflectedLight.indirectDiffuse *= barkAo; reflectedLight.indirectSpecular *= barkAo * barkAo;' : ''}
         if (${LEAF}) { // and what the whole crown passes on, scattered leaf to leaf: a soft glow toward a low sun even in its own shade
           vec3 Ls = normalize((viewMatrix * vec4(uSunDir, 0.0)).xyz), V = normalize(vViewPosition);
           float thru = pow(max(dot(-V, Ls), 0.0), 3.0);
-          reflectedLight.directDiffuse += diffuseColor.rgb * uSunCol * (thru * 0.4 + 0.17) * vec3(1.0, 1.1, 0.42) * RECIPROCAL_PI; reflectedLight.indirectDiffuse *= vec3(1.75, 1.8, 1.45); }`); // (and some of it all round: the inside of a crown in the sun is green, not black)
+          reflectedLight.directDiffuse += diffuseColor.rgb * uSunCol * (thru * 0.4 + 0.17) * vec3(1.0, 1.05, 0.66) * RECIPROCAL_PI; reflectedLight.indirectDiffuse *= vec3(1.75, 1.8, 1.45); }`); // (and some of it all round: the inside of a crown in the sun is green, not black)
     if (pack) {
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aLay; flat varying vec4 vLay; varying vec3 vWood;').replace('#include <begin_vertex>', 'vLay = aLay; vWood = position;\n#ifdef SKIRT\nvWood.y = 0.3 + position.y * 0.02;\n#endif\n#include <begin_vertex>');
       fs = fs.replace('#include <common>', '#include <common>\nprecision mediump sampler2DArray; uniform sampler2DArray uArr; flat varying vec4 vLay; varying vec3 vWood;')
         .replace('#include <normal_pars_fragment>', `#include <normal_pars_fragment>\n${BARK_GLSL}\n${FALLEN_GLSL}`)
-        .replace('#include <map_fragment>', '{ vec4 t; if (vLay.y > 0.5) { t = texture(uArr, vec3(vMapUv, vLay.x)); leafRelief(vMapUv); } else t = vLay.z < 0.5 ? fallen(vMapUv) : bark(vMapUv); diffuseColor *= t; }' /* (vLay.z 0: a fallen leaf, its colour in the vertices) */)
+        .replace('#include <map_fragment>', '{ vec4 t; if (vLay.y > 0.5) { t = textureGrad(uArr, vec3(vMapUv, vLay.x), lgx, lgy); leafRelief(vMapUv); } else t = vLay.z < 0.5 ? fallen(vMapUv) : bark(vMapUv); diffuseColor *= t; }' /* (vLay.z 0: a fallen leaf, its colour in the vertices) */)
         .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(normal - barkG);')
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vLay.y > 0.5 ? mix(0.75, 0.56, step(1e-5, dot(barkG, barkG))) : 0.9;');
     }
     sh.fragmentShader = fs;
   };
-  mat.customProgramCacheKey = () => 'nearveg12' + (pack ? 'pack' : leaf ? 'leaf' : '');
+  mat.customProgramCacheKey = () => 'nearveg13' + (pack ? 'pack' : leaf ? 'leaf' : '');
 }
 
 // a packed model's bark for what isn't an instance of it: the roots and twigs laid on the ground round its trees (skirts.js)

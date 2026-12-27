@@ -18,7 +18,7 @@ const idle = () => new Promise(r => setTimeout(r, 0));
 function rng(seed) { let a = seed >>> 0; return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 
 // ---------------------------------------------------------------- the layout
-function layout(data, waterY) {
+function layout(data, waterY, skip = null) { // skip(x, z): a town has built its own pier there
   const docks = [], slips = [], piers = [], breaks = [];
   const inMarina = (x, z) => data.marinas.some(m => pip(x, z, m, 1));
   // walkways and fingers: a short dock with an end on another dock is a finger
@@ -35,7 +35,7 @@ function layout(data, waterY) {
   const R = rng(9137);
   lines.forEach((d, i) => {
     if (d.y === undefined) return;
-    if (!d.marina) { piers.push({ p: d.p, w: d.w || 5, y: d.y }); return; }
+    if (!d.marina) { if (skip) { let n = 0; for (let k = 0; k < d.p.length; k += 2) if (skip(d.p[k], d.p[k + 1])) n++; if (n * 2 >= d.p.length / 2) return; } piers.push({ p: d.p, w: d.w || 5, y: d.y }); return; }
     const w = d.w || (d.finger ? 1.0 : 2.4); docks.push({ p: d.p, w, y: d.y, finger: !!d.finger });
     if (d.finger) { // a boat along one side of the finger, bow in toward the walkway
       const n = d.p.length, a0 = touches(d.p[0], d.p[1], i) >= 0, [ax, az, bx, bz] = a0 ? [d.p[0], d.p[1], d.p[n - 2], d.p[n - 1]] : [d.p[n - 2], d.p[n - 1], d.p[0], d.p[1]];
@@ -55,7 +55,7 @@ function layout(data, waterY) {
     }
   });
   for (const [w, e, ...p] of data.breaks) { const y = waterY(e, p[0], p[1]); if (y !== null) breaks.push({ p, w: w || 8, y }); }
-  for (const [e, ...p] of data.decks) { const y = waterY(e, p[0], p[1]); if (y !== null) piers.push({ poly: p, y }); }
+  for (const [e, ...p] of data.decks) { const y = waterY(e, p[0], p[1]); if (y !== null && !(skip && skip(p[0], p[1]))) piers.push({ poly: p, y }); }
   return { docks, slips, piers, breaks };
 }
 function pip(x, z, m, off) { let ins = false; const n = (m.length - off) / 2; for (let i = 0, j = n - 1; i < n; j = i++) { const xi = m[off + i * 2], zi = m[off + i * 2 + 1], xj = m[off + j * 2], zj = m[off + j * 2 + 1]; if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) ins = !ins; } return ins; }
@@ -140,7 +140,7 @@ function bob(mat, U) { mat.userData.patina = mat.userData.patina || {}; // heave
 export async function createHarbor(THREE, scene, o) {
   const data = o.data; if (!data) return null;
   const U = o.U || { uTime: { value: 0 } }, R = rng(5150);
-  const L = layout(data, o.waterY); await idle();
+  const L = layout(data, o.waterY, o.skip); await idle();
   // materials
   const S = THREE.MeshStandardMaterial, mats = {
     deck: new S({ color: 0xffffff, roughness: 0.92, vertexColors: true }), float: new S({ color: 0xffffff, roughness: 0.85, vertexColors: true }), wood: new S({ color: 0x8a6e52, roughness: 0.85, vertexColors: true }),

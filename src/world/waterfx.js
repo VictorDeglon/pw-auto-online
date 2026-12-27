@@ -8,7 +8,7 @@
 //   Object.assign(shader.uniforms, G.U)     and GRAB_GLSL in its fragment shader
 //   G.stats -> { taken, off }               frames with a copy, and frames that had to do without
 export const GRAB_GLSL = /* glsl */`
-uniform sampler2D tGrab, tGrabD; uniform mat4 uGP; uniform vec4 uGrab; // uGrab: near, far, is there a copy, steps
+uniform highp sampler2D tGrab, tGrabD; uniform mat4 uGP; uniform vec4 uGrab; // uGrab: near, far, is there a copy, steps
 float gLin(float d) { float z = d * 2.0 - 1.0; return 2.0 * uGrab.x * uGrab.y / (uGrab.y + uGrab.x - z * (uGrab.y - uGrab.x)); }
 vec2 gUv(vec3 p) { vec4 c = uGP * vec4(p, 1.0); return c.xy / c.w * 0.5 + 0.5; }
 float gHash(vec2 p) { uvec2 q = uvec2(ivec2(floor(p * 16.0 + 0.5))); uint n = q.x * 1597334677u ^ q.y * 3812015801u; n ^= n >> 15; n *= 2246822519u; n ^= n >> 13; n *= 3266489917u; n ^= n >> 16; return float(n >> 8) * (1.0 / 16777216.0); }

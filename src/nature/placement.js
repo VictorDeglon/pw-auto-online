@@ -77,7 +77,8 @@ function buildContext(D, w) {
     for (const ai of c.a) { const A = w.areas[ai]; if (A.k !== 0 && pointInPoly(x, z, A.p)) return A.k; }
     return -1;
   };
-  return { built, valley, areaKind, biome: w.biome || null, heightAt: w.groundAt || w.heightAt, slopeAt: w.slopeAt, reject: w.reject, water: w.water || null };
+  return { built, valley, areaKind, biome: w.biome || null, heightAt: w.groundAt || w.heightAt, slopeAt: w.slopeAt, reject: w.reject, water: w.water || null,
+    room(x, z, far) { let m = far; if (!w.cgrid || !w.polys) return m; const seen = new Set(); for (let a = Math.floor((x - far) / w.CELL); a <= Math.floor((x + far) / w.CELL); a++) for (let b = Math.floor((z - far) / w.CELL); b <= Math.floor((z + far) / w.CELL); b++) { const c = w.cgrid.get(w.ckey(a, b)); if (c) for (const i of c.b) { if (seen.has(i)) continue; seen.add(i); const P = w.polys[i], p = P.p; if (!p || x < P.minx - m || x > P.maxx + m || z < P.minz - m || z > P.maxz + m) continue; for (let k = 0, j = p.length - 2; k < p.length; j = k, k += 2) { const dx = p[k] - p[j], dz = p[k + 1] - p[j + 1], t = Math.max(0, Math.min(1, ((x - p[j]) * dx + (z - p[j + 1]) * dz) / (dx * dx + dz * dz || 1))); m = Math.min(m, Math.hypot(x - p[j] - dx * t, z - p[j + 1] - dz * t)); } } } return m; } }; // metres to the nearest building, as far as `far`
 }
 
 // one detection i (radius r) to a plant: picks the species, size and tint and adds it to veg. rnd: random numbers for this
@@ -88,7 +89,8 @@ export function plantOne(D, i, r, ctx, veg, rnd) {
   const resolve = n => resolveSpecies(veg.lib, n);
   const urban = ctx.built(x, z) >= 3, area = ctx.areaKind(x, z), bk = ctx.biome ? ctx.biome(x, z) : '', BP = BIOME_PLANTS[bk];
   let sp, bt = null, low = false; // bt: the biome's tint; low: a shrub, whatever the size of the crown
-  if (!urban && area !== 1 && area !== 3 && area !== 6 && LOW.has(bk || '')) { // scrub and grass (STYLE.md: no trees in the scrub)
+  const wild = area === 1 && !!bk && bk !== 'grass' && LOW.has(bk) && (ctx.slopeAt(x, z, sl), Math.hypot(sl[0], sl[1]) > 0.14); // (a park's hillside)
+  if (!urban && (area !== 1 || wild) && area !== 3 && area !== 6 && LOW.has(bk || '')) { // scrub and grass (STYLE.md: no trees in the scrub)
     const v = ctx.valley(x, z); ctx.slopeAt(x, z, sl); const steep = Math.hypot(sl[0], sl[1]), crown = kind !== 3 && r > 1.9, near = ctx.water ? ctx.water(x, z) : 1e9, water = (v < -4 || near < 12) && steep < 0.5; if (BP) bt = BP.tint;
     if (crown && water) sp = pickW(rnd, near < 12 ? [['arroyo', 7], ['sycamore', 2], ['oak', 1]] : v < -8 ? [['oak', 6], ['sycamore', 4], ['arroyo', 4]] : [['oak', 7], ['sycamore', 1], ['scruboak', 2], ['arroyo', 1]]);          // the creek bottoms and draws
     else if (crown && r > 2.6 && ctx.built(x, z) >= 1) sp = pickW(rnd, [['pepper', 4], ['eucalyptus', 4], ['oak', 4], ['olive', 2]]);        // round a ranch
@@ -122,6 +124,7 @@ export function plantOne(D, i, r, ctx, veg, rnd) {
   if (!low && MINH[want] && TREE_SPECIES.has(want)) scale = Math.max(scale, (MINH[want] * (0.85 + rnd() * 0.5)) / Math.max(0.3, V.height));
   scale = Math.max(scale, MINS[sp] || 0.5) * (0.92 + rnd() * 0.16);
   if ((low || !TREE_SPECIES.has(want)) && ctx.reject && ctx.reject(x, z, V.width * scale * 0.5 + 0.3)) return null; // a shrub's crown mustn't reach over a road or a walk
+  if (ctx.room && !low && TREE_SPECIES.has(want)) { const R = V.width * scale * 0.43, d = ctx.room(x, z, R + 0.7) - 0.7; if (d < R) { scale *= Math.max(0, d) / R; if (V.height * scale < Math.min(2.2, 0.6 * (MINH[want] || 4))) return null; } } // (0.7: the eaves)
   const t0 = TINT[want] || TINT[sp] || [1, 1, 1], tint = bt ? [t0[0] * bt[0], t0[1] * bt[1], t0[2] * bt[2]] : t0, b = 0.88 + rnd() * 0.24, h = rnd() * 0.08 - 0.04;
   const y = rootY(ctx.heightAt, x, z, sp, scale, V) - 0.08 * scale;
   const instIdx = veg.n(sp);

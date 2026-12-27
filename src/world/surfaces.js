@@ -451,7 +451,7 @@ function lineMaterial(THREE, U, set, old) {
       .replace('#include <project_vertex>', '#include <project_vertex>\n{ float up = cameraPosition.y - vWPos.y; if (gl_Position.w > 0.3 && up > 0.1) { vec4 q = projectionMatrix * viewMatrix * vec4(mix(vWPos, cameraPosition, min(0.4, 0.03 / up)), 1.0); if (q.w > 0.1) gl_Position.z = q.z / q.w * gl_Position.w; } }');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWPos, vEd; varying vec2 vGuv;\n' + NOISE + ROAD_WEAR + WEAR_BUMP + ASPHALT + '\nfloat gRel = 0.0, gRough = 0.0, gBead = 0.0; vec3 gTilt = vec3(0.0);')
       .replace('#include <color_fragment>', `#include <color_fragment>
-        { vec2 wp = vWPos.xz; vec3 c = diffuseColor.rgb, rw = rWear(wp); float lum = max(c.r, c.g), dz = length(vViewPosition), a = 1.0, px = fwidth(wp.x) + fwidth(wp.y);
+        { vec2 wp = vWPos.xz + step(200.0, vGuv.x) * vec2(0.71, -0.71) * vWPos.y; vec3 c = diffuseColor.rgb, rw = rWear(wp); float lum = max(c.r, c.g), dz = length(vViewPosition), a = 1.0, px = fwidth(wp.x) + fwidth(wp.y);
           if (lum > 0.4) {
             float stone; asScan(wp, dz, stone); float ax = vGuv.x * 7.0, al = vGuv.y * 7.0, road = step(vGuv.x, 100.0), lp = abs(fract(ax / 3.5) - 0.5) * 3.5, track = mix(0.6, smoothstep(0.4, 0.7, lp) * (1.0 - smoothstep(1.1, 1.5, lp)), road), fade = smoothstep(5.0, 30.0, dz); // (far off, the flakes' average)
             // how thick it still lies: thin where tyres run and where it is old, gone from the tips of the stones first
@@ -555,9 +555,9 @@ function roofMaterial(THREE, set, U, o) {
     if (o.shingle) fs = fs.replace('#include <map_fragment>', `{ // asphalt shingles: courses of tabs, granules, a slight sun fade
         vec2 q = vGuv / vec2(0.33, 0.143); float row = floor(q.y), off = sH11(row) * 0.5;
         float tab = abs(fract(q.x + off) - 0.5), course = fract(q.y);
-        float gran = sH21(floor(vGuv * 220.0)) * 0.25 + sVn(vGuv * 40.0) * 0.15;
-        float shade = mix(0.55, 1.0, smoothstep(0.0, 0.18, course)) * (1.0 - 0.6 * (1.0 - smoothstep(0.0, 0.012, 0.5 - tab)) * step(0.3, course));
-        diffuseColor.rgb *= (0.8 + gran) * shade * (0.86 + 0.28 * sH11(row * 3.1 + floor(q.x + off)));
+        vec2 fw = fwidth(vGuv); float fm = max(fw.x, fw.y), kc = 1.0 - smoothstep(0.03, 0.1, fw.y), kt = 1.0 - smoothstep(0.012, 0.05, fw.x), gran = mix(0.125, sH21(floor(vGuv * 220.0)) * 0.25, 1.0 - smoothstep(0.003, 0.012, fm)) + mix(0.075, sVn(vGuv * 40.0) * 0.15, 1.0 - smoothstep(0.012, 0.04, fm));
+        float shade = mix(0.96, mix(0.55, 1.0, smoothstep(0.0, 0.18, course)), kc) * (1.0 - 0.6 * mix(0.018, (1.0 - smoothstep(0.0, 0.012, 0.5 - tab)) * step(0.3, course), kt));
+        diffuseColor.rgb *= (0.8 + gran) * shade * mix(1.0, 0.86 + 0.28 * sH11(row * 3.1 + floor(q.x + off)), 1.0 - smoothstep(0.09, 0.3, fm));
         diffuseColor.rgb *= 1.0 - 0.3 * smoothstep(0.38, 0.82, sVn(vWPos.xz * 0.13 + 5.0)) * smoothstep(0.5, 0.95, wFlake(vec2(vGuv.x * 0.61 + 0.4 * sVn(vec2(vGuv.x * 1.3, 2.0)), vGuv.y * 0.14), 2.3)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.1, 0.1, 0.1), 0.55 * smoothstep(0.93, 0.99, wFlake(vGuv, 2.1))); // dark runs, granules worn off
       }`);
     else {
@@ -636,8 +636,8 @@ export function createSurfaces(THREE, T) {
   S.road = roadMaterial(THREE, T.asphalt, T.asphalt_old, U);
   S.side = walkMaterial(THREE, T.concrete, T.concrete_stain, U); S.line = lineMaterial(THREE, U, T.asphalt, T.asphalt_old);
   S.roofs = {
-    clay: roofMaterial(THREE, T.roof_clay, U, { tile: 2.2, depth: 0.07, tiles: 1 }),     // barrel tile: deep courses
-    tile: roofMaterial(THREE, T.roof_tile, U, { tile: 2.0, desat: 0.85, depth: 0.035, tiles: 0.8 }),
+    clay: roofMaterial(THREE, T.roof_clay, U, { tile: 4.6, depth: 0.07, tiles: 1 }),     // barrel tile: deep courses
+    tile: roofMaterial(THREE, T.roof_tile, U, { tile: 4.4, desat: 0.85, depth: 0.035, tiles: 0.8 }),
     shingle: roofMaterial(THREE, null, U, { shingle: true, rough: 0.95 }),
     flat: roofMaterial(THREE, T.roof_flat, U, { tile: 3, desat: 0.6, depth: 0.01 }),
     gravel: roofMaterial(THREE, T.gravel, U, { tile: 2.5, desat: 0.3, depth: 0.015 }),
@@ -647,6 +647,7 @@ export function createSurfaces(THREE, T) {
   const pathN = T.dg.n.clone(); pathN.repeat.set(1, 1); pathN.wrapS = pathN.wrapT = THREE.RepeatWrapping; pathN.needsUpdate = true;
   rep(T.trail, 2.5); rep(T.dg, 2.2); rep(T.wood, 1.6); rep(T.lawn, 0.9);
   // planting beds and lake shores: decomposed granite (tinted to bark or river rock by the vertex colour)
+  S.lip = roofMaterial(THREE, T.gravel, U, { tile: 2.5, desat: 0.3, depth: 0.015 }); Object.assign(S.lip, { polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -12 }); // loose ground over a walk's edge
   S.trail = new THREE.MeshStandardMaterial({ map: T.dg.c, normalMap: T.dg.n, roughnessMap: T.dg.arm, vertexColors: true, roughness: 1, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 });
   S.trail.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + TAN).replace('#include <map_fragment>', '#include <map_fragment>\n  diffuseColor.rgb = tanned(diffuseColor.rgb);'); }; S.trail.customProgramCacheKey = () => 'trail-tan';
   S.path = pathMaterial(THREE, T, pathN); S.verge = vergeMaterial(THREE, T, NOISE, avgLum); // (the edge of a road without a curb: src/world/verge.js)
