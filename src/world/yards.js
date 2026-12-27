@@ -22,7 +22,7 @@ export function planYard(flat, roles, H, rnd) {
   const clear = p => !H.inside(p[0], p[1]) && !H.onRoad(p[0], p[1]);
   const Y = { fi, len: fl, f: { ax, az, tx, tz, ox, oz }, gar: null, fences: [], bins: [], shrubs: [], tree: null, beds: [], bed: Math.floor(rnd() * 3), mail: null };
   const wings = roles.filter ? roles.filter(q => q === 1).length : 1; // (a garage-forward house: the garage and the door on one wing, the windows on the other)
-  if (rnd() < 0.93 && (fl > 8.5 || (fl > 6.1 && wings > 1))) { const gw = fl > 11 ? 4.9 : 2.75, side = rnd() < 0.5 ? 1 : 0; Y.gar = { gw, side, gx0: side ? 0.9 : fl - 0.9 - gw }; }
+  if (rnd() < (H.garage ?? 0.93) && (fl > 8.5 || (fl > 6.1 && wings > 1))) { const gw = fl > 11 && !H.oneCar ? 4.9 : 2.75, side = rnd() < 0.5 ? 1 : 0; Y.gar = { gw, side, gx0: side ? 0.9 : fl - 0.9 - gw }; }
   // how far straight out from the wall at u the street is (0: none within reach, or something's in the way)
   const reach = (u, max = 30) => { for (let d = 0.5; d < max; d += 0.5) { const p = pt(u, d); if (H.onRoad(p[0], p[1])) return d; if (H.inside(p[0], p[1])) return 0; } return 0; };
   // the drive a garage at gx0 can have, how long: to the street, or (far from any) an apron to turn on in front of it. 0: no car
