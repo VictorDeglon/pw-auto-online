@@ -11,7 +11,7 @@ import { BIG, ROW, INK } from './ink.js';
 
 export const LOOKS = {
   carmel: { walls: [0xe0cfae, 0xd2b592, 0xeae0cd, 0xc49873, 0xdcc8a6, 0xe6d8bd, 0xcdb596], stone: 0xa3927c, metal: 0x46564d, trim: 0xeee5d4, roof: 0x7b7f7c, pave: 0xc49a84, band: 0xc9beab, wood: 0x6b4d36, glass: 'grey' },
-  bernardo: { walls: [0xece2ce, 0xe4d3b4, 0xf0e8d8, 0xdcc6a4], stone: 0xb59d7e, metal: 0x3b2f28, trim: 0xf2ebdc, roof: 0xb8684c, pave: 0xc08a6a, band: 0xd8ccb8, wood: 0x4f3626, glass: 'grey', clay: 0xc07250 },
+  bernardo: { walls: [0xece2ce, 0xe4d3b4, 0xf0e8d8, 0xdcc6a4], stone: 0xb59d7e, metal: 0x3b2f28, trim: 0xf2ebdc, roof: 0xa67059, pave: 0xc08a6a, band: 0xd8ccb8, wood: 0x4f3626, glass: 'grey', clay: 0xad785f },
 };
 const ratio = k => { const q = INK.cell(k); return q.w / q.h; };
 const DARK = ['#6b1f1a', '#1d3f63', '#23482f', '#2b2b2d', '#5a3a22', '#7a4a16'], LIT = ['#ffffff', '#fff1d8', '#ffd9a0', '#ffffff'];

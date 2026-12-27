@@ -6,7 +6,7 @@
 import { N, GLASS, lin, tone, rng, pick } from './kit.js';
 import { inset, inPoly, roof, dims } from './tiltup.js'; import { ownFloor } from './floors.js';
 import { pitchedRoof } from '../../roofs.js';
-export const CLAY = [0xc8795a, 0xbf6d4c, 0xd08763, 0xb8684c], STUCCO = [0xe6d6b8, 0xeadfc9, 0xdcc4a0, 0xe2cdb0, 0xf0e8d8, 0xd9b894];
+export const CLAY = [0xb5806a, 0xa9745c, 0xbd8d72, 0x9f7160], STUCCO = [0xe6d6b8, 0xeadfc9, 0xdcc4a0, 0xe2cdb0, 0xf0e8d8, 0xd9b894];
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], crs = (u, v) => [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
 
 // tile ends along an eave: a to b (local), out: [nx, nz], the slope's rise a metre. Half-round caps sticking out a hand's breadth over the board, one lapped course up from it
