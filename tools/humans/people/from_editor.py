@@ -8,7 +8,8 @@ def check(d):
     import hair; bad = []; num = lambda v: isinstance(v, (int, float)) and not isinstance(v, bool) and v == v and abs(v) < 1e6; o = {'name': re.sub(r'[^a-z0-9_]', '_', str(d.get('name', 'someone')).lower())[:40] or 'someone', 'build_in_face': .1, 'seed': int(d.get('seed', 1))}
     for k, (a, b) in RANGE.items():
         if num(d.get(k)): o[k] = min(b, max(a, d[k]))
-    for part, m in (('face', 6), ('build', 4), ('expression', 1.2)): o[part] = {k: min(m, max(-m if part != 'expression' else 0, v)) for k, v in d.get(part, {}).items() if num(v) and re.fullmatch('[a-z_]+', k)}
+    for part, m in (('face', 6), ('build', 4), ('more', 1.6), ('expression', 1.2)): o[part] = {k: min(m, max(-m if part != 'expression' else 0, v)) for k, v in d.get(part, {}).items() if num(v) and re.fullmatch('[a-z_]+', k)}
+    import measure; o['more'] = {k: v for k, v in o['more'].items() if k in measure.MORE}
     o['skin'] = {k: v for k, v in d.get('skin', {}).items() if num(v) or k in ('tone', 'scars')}; o['eyes'] = d.get('eyes', {}); h = o['hair'] = dict(d.get('hair', {})); o['clothes'] = d.get('clothes', [])
     if h.get('style') not in hair.STYLES: bad.append(f"no hairstyle {h.get('style')!r}: short instead"); h['style'] = 'short'
     for q in [o['skin'].get('tone', '#b98563')] + [o['eyes'].get(k, '#000000') for k in ('inner', 'outer', 'rim')] + [g[k] for g in o['clothes'] for k in ('colour', 'collar', 'belt') if k in g]:

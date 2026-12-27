@@ -19,6 +19,7 @@ def lines():
     add('masculine', masculine=1.); V, J = raw(base(masculine=2.)); D['masculine+'] = (V - V0 - 2 * D['masculine'][0], J - J0 - 2 * D['masculine'][1]); add('masculine-', -1., masculine=-1.); D['masculine-'] = tuple(a - b for a, b in zip(D['masculine-'], D['masculine'])); add('lip_bow', lip_bow=1.)
     for e in SIDES: [add(f'expression.{e}_{s}', expression={f'{e}_{s}': 1.}) for s in 'lr']
     for e in WHOLE: add('expression.' + e, expression={e: 1.})
+    for n in measure.MORE: add('more.' + n, more={n: 1.})
     for s in SEEDS:  # a seed is a stranger's build and small things (fixed), and their face (as much of it as `character` says)
         V, J = raw(base(seed=s)); W, K = raw(base(seed=s, character=1.)); D[f'seed.{s}'] = (V - V0, J - J0); D[f'character.{s}'] = (W - V, K - J)
     return V0, J0, {k: v for k, v in D.items() if np.abs(v[0]).max() > 2e-6}
@@ -137,7 +138,7 @@ def main():
     cp, cn_ = np.concatenate(PP), np.concatenate(NN); ok = (cp[:, 1] > J0[jn('neck'), 1] - .42) & (np.abs(cp[:, 0]) < .26) & np.isin(np.concatenate(ID), [G.index(x) for x in ('jacket', 'collar', 'henley') if x in G]); ci = np.where(ok)[0]; ci = ci[spread(cp[ci], 520)]; SC = vstack(SS).tocsr()[ci]; put('drape.P', cp[ci], 'q2'); put('drape.N', cn_[ci], 'q2'); mv = [k for k in body_only if np.abs(SC @ D[k][0]).max() > 5e-5]; [put('drape/' + k, SC @ D[k][0], 'q2') for k in mv]; INDEX['drape.moves'] = mv
     INDEX['styles'] = {k: {**v, 'length': list(v['length']), 'height': list(v['height']), 'wave': list(v['wave']), 'hairline': list(v['hairline'])} for k, v in hair.STYLES.items()}
     if not quick: INDEX['mean'] = {str(k): np.log(np.asarray(v, float)).tolist() for k, v in MEAN.items()}
-    INDEX['faces'] = SEEDS; 
+    INDEX['faces'] = SEEDS; INDEX['more'] = list(measure.MORE)
     # what this person's own description leaves open, so that the page starts from the very same face
     INDEX['owner'] = fill(own)
     json.dump(dict(index=INDEX, data=base64.b64encode(gzip.compress(b''.join(B), 9)).decode()), open(out + '/data.json', 'w'), separators=(',', ':')); print('data.json', os.path.getsize(out + '/data.json') // 1024, 'KB; all', sum(os.path.getsize(f'{out}/{f}') for f in os.listdir(out)) // 1024, 'KB')

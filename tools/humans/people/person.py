@@ -27,6 +27,7 @@ def figure(d):
     if bow:
         L = measure.lm(V); sk = gnm.body()['G']['skin_exterior'] > .5
         for i, r, mv in ((50, 4.2, (0, .9, .35)), (52, 4.2, (0, .9, .35)), (51, 2.6, (0, -.75, -.1)), (57, 7.0, (0, -.25, .35)), (49, 4., (0, -.25, 0)), (53, 4., (0, -.25, 0))): V = V + (np.exp(-(np.linalg.norm(V - L[i], axis=1) / r * 1000) ** 2) * sk)[:, None] * np.array(mv) * bow / 1000
+    for n, w in {**d.get('more', {}), 'aged': d.get('more', {}).get('aged', 0.) + measure.aged(d.get('age', 30))}.items(): V = V + w * measure.more(n) if w else V
     k = d.get('height', 1.75) / (V[:, 1].max() - V[:, 1].min()); V, J = V * k, J * k; y = V[:, 1].min(); V[:, 1] -= y; J[:, 1] -= y; return V.astype(np.float64), J.astype(np.float64), k
 def main():
     d = json.load(open(sys.argv[1])); fast = '--fast' in sys.argv; out = f"{OUT}/{d['name']}"; os.makedirs(out, exist_ok=True); t = time.time(); say = lambda s: print(f'{time.time() - t:6.1f}s {s}', flush=True); only = next((a[7:].split(',') for a in sys.argv if a.startswith('--only=')), None); do = lambda s: only is None or s in only

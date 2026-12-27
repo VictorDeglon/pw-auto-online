@@ -270,7 +270,7 @@ The two lower levels (`--lod 1`, `--lod 2`) come to 13,793 and 4,987 triangles, 
 
 ## The character editor
 
-`tools/character-editor/` is a page: a person to turn round, 82 sliders and colour fields in seven tabs, day, evening and studio light, undo, shuffle, five people to start from. *Download character* gives `NAME.character.json`, which is the very description the builder reads. Open it with `python3 -m http.server 8642` at `/tools/character-editor/`, or make a folder that stands alone with `pack.mjs OUT`.
+`tools/character-editor/` is a page: a person to turn round, about a hundred sliders and colour fields in seven tabs, day, evening and studio light, undo, shuffle, five people to start from. *Download character* gives `NAME.character.json`, which is the very description the builder reads. Open it with `python3 -m http.server 8642` at `/tools/character-editor/`, or make a folder that stands alone with `pack.mjs OUT`.
 
 ```
 python3 from_editor.py NAME.character.json            the full person, as Marco was made (add --fast for a first look)
@@ -279,8 +279,10 @@ python3 editor_data.py marco_r4o ../../character-editor/data   the page's data a
 node tools/character-editor/check.mjs --out DIR numbers frames marco:Marco,face,day,24     the page in a headless browser
 ```
 
-**Why the page can be quick and still tell the truth.** In the builder every measure moves each point of the body along a fixed line, so shapes add up: the page holds 69 such movements and adds them. Skin colour is a product of layers, so the page holds the layers as pictures and multiplies them on the graphics card; a colour slider only changes a number. Hair is grown again by the same rules, with a few locks where the builder draws every strand. Checked on five people: face and body lie within 0.08 mm of the builder's, except 34 points inside the mouth, which are moved on purpose to close the teeth.
+**Why the page can be quick and still tell the truth.** In the builder every measure moves each point of the body along a fixed line, so shapes add up: the page holds 83 such movements and adds them. Skin colour is a product of layers, so the page holds the layers as pictures and multiplies them on the graphics card; a colour slider only changes a number. Hair is grown again by the same rules, with a few locks where the builder draws every strand. Checked on five people: face and body lie within 0.08 mm of the builder's, except 34 points inside the mouth, which are moved on purpose to close the teeth.
 
-**What it cannot show.** Clothes keep the folds of the person they were draped on (the builder drapes them anew). Age changes the skin, not yet the sag of the face. The game file of a person with a buzz cut or a beard isn't solved: `cards.py` only knows longer hair.
+**More than measures.** Fourteen shapes come from the CC0 Vitruvian head, read off its surface the way the masculine sculpt is (`measure.MORE`; `"more": {"eye_bags": .5}` in a description): sagging, eye bags, hooded lids, no lid fold, brow bone, cleft chin, double chin, hollow cheeks, jaw corners, Adam's apple, nostrils, flat below the nose, size and lobes of the ears. Age now sinks the face by itself from 36 on (`measure.aged`), so a person of 71 has jowls and not only spots.
+
+**What it cannot show.** Clothes keep the folds of the person they were draped on (the builder drapes them anew). The game file of a person with a buzz cut or a beard isn't solved: `cards.py` only knows longer hair.
 
 New in the builder for this: long hair that parts, goes over the ears and lies on neck and shoulders; grey drawn strand by strand; freckles and moles that stay where they are while you change their number (`skin.marks`); bald heads and beards of any length.

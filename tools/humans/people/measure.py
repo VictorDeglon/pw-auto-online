@@ -48,6 +48,24 @@ def masculine():
         for part, ids in (('left_eye', range(42, 48)), ('right_eye', range(36, 42)), ('upper_teeth_and_gums', range(48, 55)), ('lower_teeth_and_gums', range(54, 60)), ('tongue', range(54, 60)), ('mouth_sock', range(48, 60))): D[g[part] > .5] = lm(D)[list(ids)].mean(0)
         t = np.clip((y - (L[8, 1] - .115)) / .075, 0, 1); D *= (t * t * (3 - 2 * t))[:, None]; np.save(f, D.astype(np.float32))
     return np.load(f)
+# What the measures can't say, borrowed from the same CC0 head's own shapes: one unit is that shape in full. {our name: (file, times)}
+MORE = dict(aged=('Age_Old.npy', .8), eye_bags=('Eyes_EyeBagsProminence', 1), hooded=('Eyes_Eyelid_Hooded', 1), monolid=('Eyes_Eyelid_Monolid', 1), brow_ridge=('Face_FrontalBone_BrowRidge', 1), chin_cleft=('Chin_ChinCleft', 1), double_chin=('Fat_DoubleChin', .8), hollow=('Cheeks_BuccalFat', -1),
+    jaw_corners=('Jaw_Mandible_GonialAngle', 1), adams_apple=('Neck_AdamsApple', 1), nostrils=('Nose_NostrilSize', 1), nose_flat=('Nose_BottomFlatness', 1), ear_size=('Ears_Height', 1), ear_lobes=('Ears_Lobe', 1))
+def aged(age): return min(1.2, max(0., (age - 36) / 40))  # how far a face has sunk at that age
+@__import__('functools').lru_cache(None)
+def more(name):
+    """One of MORE as a movement of the body's vertices (metres), read off the scan's surface as masculine() is. Eyes stay where they are."""
+    from scipy.spatial import cKDTree
+    f, k = MORE[name]; M = f'{gnm.SRC}/vitruvian/x/Vitruvian/morphs/L2/'; yup = lambda P: np.asarray(P, float)[:, [0, 2, 1]] * [1, 1, -1]; co = np.load(f'{gnm.LIB}/vit.npz')['co']; X = np.load(f'{gnm.LIB}/wrapped.npz')['X'].astype(float); r, j = cKDTree(yup(co)).query(X, 6); w = 1 / (r + 2e-4); w /= w.sum(1, keepdims=True); b = gnm.body(); g = b['G']; T = b['template_vertex_positions']; L = lm(T)
+    if f.endswith('.npy'): A = np.load(M + f)
+    else: z = np.load(M + f + '.npz'); A = np.zeros_like(co); A[z['idx']] = z['delta']
+    D = (yup(A)[j] * w[..., None]).sum(1)
+    if f.endswith('.npy'): # a whole other body: size and place taken out by the eyes, the nose and the brows, and nothing below the neck
+        p, q = lm(X)[27:48], lm(X + D)[27:48]; a, c = p.mean(0), q.mean(0); U, S, Vt = np.linalg.svd((q - c).T @ (p - a)); R = (U @ np.diag([1, 1, np.sign(np.linalg.det(U @ Vt))]) @ Vt).T; D = (X + D - c) @ R.T * (S.sum() / ((q - c) ** 2).sum()) + a - X; t = np.clip((T[:, 1] - (L[8, 1] - .115)) / .075, 0, 1); D *= (t * t * (3 - 2 * t))[:, None]
+    D = .5 * (D + D[b['mirror_indices']] * [-1, 1, 1])
+    for part, ids in (('upper_teeth_and_gums', range(48, 55)), ('lower_teeth_and_gums', range(54, 60)), ('tongue', range(54, 60)), ('mouth_sock', range(48, 60))): D[g[part] > .5] = lm(D)[list(ids)].mean(0)
+    for e in ('left_eye', 'right_eye'): D[g[e] > .5] = 0
+    return D * k
 def solve(comp, measures, want, seed=0, character=.6, first=100, sculpt=None, base=None):
     """Coefficients of the components `comp` ('face' or 'body') that reach `want`, plus the person's own noise in every other direction.
     `sculpt`: movements put on top afterwards; `base`: those of the average person `want` is counted from. What the sculpt already does to a measurement is taken off, so asking for a wide jaw on a masculine face doesn't widen it twice."""

@@ -17,7 +17,7 @@ async function read(url, tell) {
 /** How much of each movement a description asks for. */
 export function weights(d) {
   const w = {}, m = d.masculine || 0; for (const k in d.face || {}) w['face.' + k] = d.face[k]; for (const k in d.build || {}) w['build.' + k] = d.build[k]; w.masculine = m; if (m > 1) w['masculine+'] = m - 1; if (m < 0) w['masculine-'] = m; w.lip_bow = d.lip_bow || 0; w['seed.' + d.seed] = 1; w['character.' + d.seed] = d.character ?? 0.7;
-  for (const [k, v] of Object.entries(d.expression || {})) if (/_[lr]$/.test(k) || k === 'cheek_suck' || k === 'lip_pressor') w['expression.' + k] = v; else { w[`expression.${k}_l`] = v; w[`expression.${k}_r`] = v; } return w;
+  for (const [k, v] of Object.entries(d.expression || {})) if (/_[lr]$/.test(k) || k === 'cheek_suck' || k === 'lip_pressor') w['expression.' + k] = v; else { w[`expression.${k}_l`] = v; w[`expression.${k}_r`] = v; } for (const k in d.more || {}) w['more.' + k] = d.more[k]; w['more.aged'] = (d.more?.aged || 0) + Math.min(1.2, Math.max(0, ((d.age ?? 30) - 36) / 40)); return w; // (measure.aged)
 }
 const FRAME = `
   mat2x3 pplFrame(vec3 N, vec2 uv) { vec3 p = -vViewPosition, q0 = dFdx(p), q1 = dFdy(p), a = cross(q1, N), b = cross(N, q0); vec2 s0 = dFdx(uv), s1 = dFdy(uv); vec3 T = a * s0.x + b * s1.x, B = a * s0.y + b * s1.y; float k = inversesqrt(max(max(dot(T, T), dot(B, B)), 1e-20)); return mat2x3(T * k, B * k); }`;
