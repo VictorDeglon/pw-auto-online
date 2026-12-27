@@ -151,7 +151,7 @@ NAIP (public domain); the painted medians in `data/medians.json` and the school'
 aerial (public domain). Terrain: Mapzen / AWS Terrain Tiles, USGS 3DEP. Textures and trees: Poly Haven (CC0). Scratches, dust and finger marks: ambientCG (CC0). Bark, some leaves and the scrub's sprigs: SeedThree by SkyeShark,
 higgs-foliage by jalexiscv and PolyPlant by Henry Luo (MIT, see `assets/nature/LICENSE-bark-leaves.md`; what each is for: `assets/nature/CREDITS.md`). Cars:
 Sketchfab artists (CC BY and CC0; each model, its author, its link and its licence are in `assets/sf/CREDITS.md`). Aircraft: Poly by Google, Vojtěch Balák, Gilang Romadhan and jeremy via Poly Pizza (CC BY
-3.0, see `assets/aircraft/LICENSE.md`). People: Microsoft Rocketbox Avatar Library (MIT, see `assets/humans/LICENSE-Rocketbox.md`); their animations are from Mixamo by Adobe, re-aimed onto the Rocketbox skeleton by `tools/humans/mixamo.mjs` (the clips are listed in `tools/humans/mixamo.json`). Outlaws: rigged characters from Sketchfab by
+3.0, see `assets/aircraft/LICENSE.md`). People: Marco is made here from Google's GNM body (Apache 2.0) and CC0 skin and cloth photographs (see `assets/humans/hero/LICENSE.md`); the others are the Microsoft Rocketbox Avatar Library (MIT, see `assets/humans/LICENSE-Rocketbox.md`); their animations are from Mixamo by Adobe, re-aimed onto the Rocketbox skeleton by `tools/humans/mixamo.mjs` (the clips are listed in `tools/humans/mixamo.json`). Outlaws: rigged characters from Sketchfab by
 renderpeople and others (CC BY 4.0; each model, its author, its link and what was changed are in `assets/humans/outlaws.json`). Music: Kevin
 MacLeod, incompetech.com (CC BY 4.0). Firebase JS SDK (Apache-2.0). meshoptimizer by Arseny Kapoulkine (MIT).
 

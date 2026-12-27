@@ -1,0 +1,12 @@
+{ "name": "marco", "seed": 204, "age": 33, "height": 1.83, "character": 0.45, "masculine": 1.8, "build_in_face": 0.1, "lip_bow": 1.3,
+  "face": { "jaw_width": 3.1, "chin_width": 1.7, "face_width": -0.2, "cheek_full": -3.8, "cheekbones": 1.7, "face_height": 1.5, "chin_height": 1.0, "chin_forward": 1.7, "brow_forward": 2.7, "brow_height": -1.7, "philtrum": -1.0, "nose_width": -1.1, "nose_bridge": 1.6, "nose_length": -0.1, "nose_tip_up": 0.3, "mouth_width": 0.5, "lips": -0.5, "lip_upper": -0.1, "eye_gap": -0.7, "eye_width": 1.7, "eye_open": 0.8, "eye_tilt": 0.6, "jaw_drop": 0.4 },
+  "expression": { "lid_tightener_l": 0.46, "lid_tightener_r": 0.30, "brow_lowerer_l": 0.34, "brow_lowerer_r": 0.14, "cheek_raiser_l": 0.14, "cheek_raiser_r": 0.06, "lip_corner_puller_l": 0.24, "lip_corner_puller_r": 0.15, "cheek_suck": 0.18, "lip_pressor": 0.05 },
+  "build": { "waist": -0.6, "chest": 1.3, "shoulders": 1.7, "arms": 1.3, "neck": 1.2, "belly": -1.0 },
+  "skin": { "tone": "#a67a65", "melanin": 0.44, "sun": 0.36, "redness": 0.25, "spots": 0.7, "freckles": 0.10, "moles": 11, "pores": 1.35, "oil": 0.22, "mottle": 0.7, "tired": 0.12, "weathered": 0.4, "lip_tint": 0.0, "lip_dark": 0.95, "lip_natural": 0.7, "lash_line": 0.8, "scars": [[19, [6, 7], 14, 62, 0.6]] },
+  "eyes": { "inner": "#5a3c20", "outer": "#332c1c", "rim": "#17110b", "pupil": 1.5, "white": 0.78, "red": 0.42, "lashes": 1.0 },
+  "hair": { "style": "quiff", "melanin": 0.78, "redness": 0.36, "stubble": 1.6, "brows": { "density": 1.7, "thick": 1.12, "flat": 0.5 } },
+  "clothes": [
+    { "kind": "henley", "colour": "#cfc3a6", "wear": 0.5, "dust": 0.2 },
+    { "kind": "boots", "colour": "#5a3823", "belt": "#4a2b19", "wear": 0.7, "dust": 0.7 },
+    { "kind": "jeans", "folds": 1.3, "hem": 0.024, "stack": 0.1, "break": 0.1, "colour": "#2f3f5c", "wear": 0.75, "dust": 0.5 },
+    { "kind": "jacket", "colour": "#7a4a2a", "collar": "#3b2516", "wear": 0.65, "dust": 0.3 } ] }
