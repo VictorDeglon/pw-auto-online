@@ -63,6 +63,7 @@ What makes a surface look flat is that its colour, its height and its light do n
 - **Bricks underfoot.** The map only has the brick's face and joint. Its colour comes from the brick's place in the world, so no pattern of colours comes round again.
 - **Walls.** Plaster, block and concrete get waves of the trowel in height and in tone; plaster's scan is mixed with itself turned a quarter, so its repeat is lost.
 - All of it fades out with distance (parallax by 20 m, shade by 38 m).
+- Shade is not blue. Lit by the sky alone, grey rock and concrete turned lilac; each ground carries what the boards and the tan earth throw back into it (`shade` in `relief`, the platform's in `calm`).
 - **Track.** The rail is 14 cm high with a head 8 cm wide, heavier than so small a railway needs, because a lighter one reads as wire from ten metres. Sleepers are half sunk in the rock with their tops clear. No grass grows in the
   track or for a stride beside it: the crew keeps it clean, and tufts between the rails read as neglect of the game, not of the line.
 
