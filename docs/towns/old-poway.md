@@ -48,6 +48,16 @@ rooms behind glass), `parts.js`, `frame.js`.
 - The same point measured in the photograph and in the running game, from the same camera: sunlit redwood boards 0.35 saturation against 0.83 (and much lighter in the photograph), yard ground 0.17 to 0.40 against 0.58, the far hill 0.26 against 0.28. Sun, sky and
   grade each add colour, so what is painted here has to be duller than what is seen: `CHROMA` in `mats.js`, one number a material. If the shared light changes, change those and nothing else.
 
+## Craft: surfaces with depth, and no repeat
+
+What makes a surface look flat is that its colour, its height and its light do not belong together, and what makes it look cheap is that the eye finds the tile. `tools/towns/old-poway/surfaces.py` draws colour and height as one thing; `mats.js` uses them together.
+
+- **Boards.** Eight planks, each 0.3 m by 2.4 m: flat sawn, quarter sawn and side cut, with rings, knots, splits and saw marks. Every board takes one of them at its own height, either way round, leans a degree or two of its own, and keeps its own tone. Paint fills the grain but not all of it, so the grain still shows in raking light. Paint is lost in a few places and first along the edges; the crackle is mostly relief, hardly a line. (An earlier version showed one scan with crossing scratches on every board and chips all over: it read as scratched, not old.)
+- **Ground.** `relief(o)`: the look goes on into the height until it meets it, so a stone stands up and hides what is behind it; from there it is followed toward the sun, so stones and ridges shade each other (`oSun`, the sun's light only). Slow waves number the ground into patches, each number has its own cut and turn of the map, and where two meet the higher grain wins, so no tile comes back. Hollows and rises of two to three centimetres are in the mesh itself, and loose stones of two to five centimetres are real and throw real shadows, more of them at the edges where nobody walks.
+- **Bricks underfoot.** The map only has the brick's face and joint. Its colour comes from the brick's place in the world, so no pattern of colours comes round again.
+- **Walls.** Plaster, block and concrete get waves of the trowel in height and in tone; plaster's scan is mixed with itself turned a quarter, so its repeat is lost.
+- All of it fades out with distance (parallax by 20 m, shade by 38 m).
+
 ## Reference
 Forms checked against Wikimedia Commons photographs (looked at only, nothing copied into the game): "Heritage Museum", "Old Poway Park Speeder" (CC BY-SA 4.0), "Poway Midland Railroad, November 2024" (CC BY-SA 2.0),
 "September 2007" and "Poway midland railroad" (CC BY 2.0), "Poway Depot", "Poway Midland Railroad" (CC BY-SA 3.0). Aerials: USGS NAIP, public domain. Park furniture, paths and track: OpenStreetMap contributors, ODbL.

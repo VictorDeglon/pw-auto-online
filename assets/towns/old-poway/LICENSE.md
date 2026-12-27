@@ -4,3 +4,5 @@
 
 - Wood Peeling Paint Weathered, https://polyhaven.com/a/wood_peeling_paint_weathered
 - Weathered Peeling Timber, https://polyhaven.com/a/weathered_peeling_timber
+
+`boards_c.webp`, `boards_h.webp` (eight sawn planks: how the wood's colour strays from the board's own, and its height) and `yard_c.webp`, `yard_h.webp` (trodden decomposed granite with loose stones: colour and height) are drawn from scratch by `tools/towns/old-poway/surfaces.py`. No scan or photograph went into them.
