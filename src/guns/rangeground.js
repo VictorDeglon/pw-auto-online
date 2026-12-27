@@ -36,9 +36,9 @@ const EARTH_COL = /* glsl */`
   float big = ef(vEp.xz * 0.31 + vEp.y * 0.2), run = 0.0; // stones lie in drifts, and gather where water has run
   if (steep > 0.02) { float u = vS.x * 1.55 + 0.7 * en(vec2(vS.x * 0.7, vS.y * 0.9)); run = (1.0 - smoothstep(0.0, 0.2, abs(en(vec2(u, vS.y * 0.33 + 4.0)) - 0.5))) * steep * smoothstep(0.05, 0.5, vS.y) * (1.0 - 0.7 * vG.x); }
   float k = smoothstep(0.42, 0.66, big + 0.5 * (b.g / bm.g - 1.0) * 0.4 + run * 0.35 - vG.z * 0.22); vec3 t = mix(clamp(a / am, 0.3, 2.2), clamp(b / bm, 0.25, 2.4), k), c = vColor.rgb * t * (0.8 + 0.42 * big) * mix(1.0, arm.r, 0.75);
-  float g = smoothstep(0.35, 0.75, vG.y + (ef(vEp.xz * 1.9 + 11.0) - 0.5) * 0.7); c = mix(c, vec3(0.33, 0.262, 0.135) * (0.55 + 0.6 * t) * (0.75 + 0.5 * en(vEp.xz * 7.0)), g * 0.8); // last year's grass, lying flat
+  float g = smoothstep(0.35, 0.75, vG.y + (ef(vEp.xz * 1.9 + 11.0) - 0.5) * 0.7); c = mix(c, vec3(0.25, 0.192, 0.098) * (0.4 + 0.75 * t) * (0.7 + 0.6 * en(vEp.xz * 7.0)), g * (0.5 + 0.35 * en(vEp.xz * 2.7 + 5.0))); // last year's grass, lying flat
   if (vG.x > 0.03 && close > 0.0) { float s = vG.x * close; eH += (ePit(vS * 6.5) * 0.11 + ePit(vS * 2.6 + 9.0) * 0.17) * s; }
-  c = mix(c, vec3(dot(c, vec3(0.33))) * vec3(1.2, 1.02, 0.8) * 1.16 + 0.012, vG.x * (0.45 + 0.4 * en(vS * 1.7))); c *= clamp(1.0 + eH * 7.5, 0.42, 1.14); // where they go in: fresh, pale, and dark down the holes
+  c = mix(c, vec3(dot(c, vec3(0.33))) * vec3(1.2, 1.02, 0.8) * 1.12 + 0.01, vG.x * (0.45 + 0.4 * en(vS * 1.7))); c *= clamp(1.0 + eH * 7.5, 0.42, 1.14); // where they go in: fresh, pale, and dark down the holes
   eH -= run * 0.045 * close; c *= 1.0 - 0.3 * run; eH += (k * (b.g / bm.g - 1.0) * 0.012 + (en(vEp.xz * 11.0) - 0.5) * 0.004) * (1.0 - vG.z * 0.6) * close;
   c = mix(c, c * 1.1 + 0.008, vG.z * 0.6); if (uWet > 0.01) { float low = vG.z * 0.62 + clamp(-eH * 9.0, 0.0, 0.5); eQ = smoothstep(0.0, 0.1, uWet * 1.05 - 0.42 - 0.62 * ef(vEp.xz * 0.9 + 5.0) + low - 0.12) * smoothstep(0.965, 0.992, n0.y); c *= mix(mix(1.0, 0.52, uWet), 0.3, eQ); } // wet earth is half as light
   eR = mix(mix(0.97, 0.78, vG.z), arm.g, 0.4); eR = mix(eR, 0.62, uWet * 0.6); eR = mix(eR, 0.035, eQ);
@@ -58,11 +58,11 @@ export function earthMaterial(THREE, T, W, { rot = 0, fine = true, patch = false
   m.onBeforeCompile = s => { Object.assign(s.uniforms, { eA: { value: A.c || grey }, eAn: { value: A.n || flat }, eAr: { value: A.arm || one(255, 230, 0) }, eB: { value: B.c || grey }, eBn: { value: B.n || flat }, uWet: W.uWet, uRain: W.uRain, uTime: W.uTime, uRot: { value: new THREE.Vector2(Math.cos(rot), Math.sin(rot)) } });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aG; attribute vec2 aS; varying vec4 vG; varying vec2 vS; varying vec3 vEp, vEn, vEv;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvG = aG; vS = aS; vEp = position; vEn = normal; vEv = transpose(mat3(modelMatrix)) * (cameraPosition - (modelMatrix * vec4(position, 1.0)).xyz);');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + EARTH).replace('#include <color_fragment>', EARTH_COL).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = eR;').replace('#include <normal_fragment_maps>', EARTH_NRM); };
-  m.customProgramCacheKey = () => 'range-earth-1' + (fine ? 'f' : '') + (patch ? 'p' : ''); return m;
+  m.customProgramCacheKey = () => 'range-earth-2' + (fine ? 'f' : '') + (patch ? 'p' : ''); return m;
 }
 
 // a patch laid over the ground: rows of points, each [x, z, trodden, how much], joined up; a little above it, and drawn a little toward you. A part can lie on something of its own (rows.on(x, z))
-export function drape(THREE, parts, ground, mat, tone = [0.4, 0.31, 0.205]) {
+export function drape(THREE, parts, ground, mat, tone = [0.345, 0.262, 0.17]) {
   const P = [], C = [], G = [], S = [], I = [], N = []; for (const rows of parts) { const n = rows[0].length, o = P.length / 3, height = rows.on || ground; for (const r of rows) for (const [x, z, t, a, g = 0, k = 1] of r) { const e = 0.3; P.push(x, height(x, z) + 0.022, z); C.push(tone[0] * k, tone[1] * k, tone[2] * k); G.push(0, g, t, a); S.push(x, 0); const nx = height(x - e, z) - height(x + e, z), nz = height(x, z - e) - height(x, z + e), l = Math.hypot(nx, 2 * e, nz); N.push(nx / l, 2 * e / l, nz / l); }
     for (let j = 0; j + 1 < rows.length; j++) for (let i = 0; i + 1 < n; i++) { const a = o + j * n + i, b = a + 1, c = a + n, d = c + 1, ux = P[b * 3] - P[a * 3], uz = P[b * 3 + 2] - P[a * 3 + 2], vx = P[c * 3] - P[a * 3], vz = P[c * 3 + 2] - P[a * 3 + 2]; if (Math.max(G[a * 4 + 3], G[b * 4 + 3], G[c * 4 + 3], G[d * 4 + 3]) < 0.02) continue; if (uz * vx - ux * vz > 0) I.push(a, b, c, b, d, c); else I.push(a, c, b, b, c, d); } }
   const g = new THREE.BufferGeometry(), f = (k, a, n) => g.setAttribute(k, new THREE.Float32BufferAttribute(a, n)); f('position', P, 3); f('normal', N, 3); f('color', C, 3); f('aG', G, 4); f('aS', S, 2); g.setIndex(I); const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.renderOrder = 1; return m;

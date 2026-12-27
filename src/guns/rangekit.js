@@ -5,7 +5,7 @@
 import { skin as S } from '../world/roommat.js';
 // timber out in the weather. The wood scan is a dark one, it sends back a seventeenth of the light, and a colour laid over it goes to coal: here the colour asked for is the colour it ends up, silvered by the sun, no two pieces the same
 const SCAN = [0.062, 0.059, 0.051], lin = v => v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); let cut = 7;
-export function timber(c, old = 0.42) { cut = cut * 16807 % 2147483647; const r = cut / 2147483647, q = r * 7 % 1, a = [16, 8, 0].map(k => lin((c >> k & 255) / 255)), g = (a[0] * 0.3 + a[1] * 0.59 + a[2] * 0.11) * 1.12, t = old * (0.45 + q), v = 0.8 + r * 0.42; return a.map((e, k) => (e + (g * [1.05, 1, 0.92][k] - e) * t) * v / SCAN[k]); }
+export function timber(c, old = 0.42) { cut = cut * 16807 % 2147483647; const r = cut / 2147483647, q = r * 7 % 1, a = [16, 8, 0].map(k => lin((c >> k & 255) / 255)), g = (a[0] * 0.3 + a[1] * 0.59 + a[2] * 0.11) * 1.12, t = old * (0.45 + q), v = 0.98 + r * 0.46; return a.map((e, k) => (e + (g * [1.05, 1, 0.92][k] - e) * t) * v / SCAN[k]); }
 const AT = { box: 6, rod: 3, prism: 4, sheet: 4, lathe: 4, ball: 4 };
 export function timbered(B) { for (const k in AT) { const f = B[k], i = AT[k]; B[k] = (m, ...a) => { if (m === 'wood' && !Array.isArray(a[i])) a[i] = timber(a[i] ?? 0x8a7056); return f(m, ...a); }; } return B; }
 // turned parts with an inside: the outline goes up the outside, over the rim and down the inside, and every face looks the way it should. prof: [[radius, along], ...]; its ends are closed unless loop
@@ -134,11 +134,11 @@ uniform sampler2D tR; varying vec2 vR, vU; float gK = 0.0;
 float rL(vec2 p) { return dot(texture2D(tR, p).rgb, vec3(0.3, 0.59, 0.11)); }`).replace('#include <color_fragment>', `
 { float m0 = max(dot(textureLod(tR, vec2(0.5), 9.0).rgb, vec3(0.3, 0.59, 0.11)), 0.02), a = rL(vU * 0.31) / m0, b = rL(vU * vec2(1.7, 0.42) + 0.3) / m0, c = rL(vU * 2.3 + 0.7) / m0, n = a * 0.45 + b * 0.35 + c * 0.2;
   gK = smoothstep(0.42, 0.66, vR.x + (n - 1.0) * 0.55); float run = smoothstep(0.2, 0.5, vR.x + (b - 1.0) * 0.7) * (1.0 - gK);
-  vec3 zinc = vec3(0.33, 0.335, 0.33) * (0.72 + 0.3 * c), rust = mix(vec3(0.115, 0.055, 0.03), vec3(0.25, 0.118, 0.052), clamp(c - 0.4, 0.0, 1.0)) * (0.6 + 0.5 * a);
-  diffuseColor.rgb = mix(mix(mix(zinc, vec3(0.27, 0.2, 0.14), run * 0.6), rust, gK), vec3(0.36, 0.42, 0.24) * (0.6 + 0.4 * a), vR.y); }`)
+  vec3 under = gl_FrontFacing ? vec3(1.0) : vec3(1.7, 1.6, 1.45), zinc = vec3(0.33, 0.335, 0.33) * (0.72 + 0.3 * c), rust = mix(vec3(0.115, 0.055, 0.03), vec3(0.25, 0.118, 0.052), clamp(c - 0.4, 0.0, 1.0)) * (0.6 + 0.5 * a);
+  diffuseColor.rgb = mix(mix(mix(zinc, vec3(0.27, 0.2, 0.14), run * 0.6), rust, gK) * under, vec3(0.36, 0.42, 0.24) * (0.6 + 0.4 * a), vR.y); }`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(mix(0.5, 0.95, gK), 0.55, vR.y);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = mix(0.55, 0.05, gK) * (1.0 - vR.y);').replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
 #if NUM_DIR_LIGHTS > 0
   if (vR.y > 0.5) reflectedLight.directDiffuse += diffuseColor.rgb * directionalLights[0].color * max(dot(-normal, directionalLights[0].direction), 0.0) * 0.16; // the day comes through the fibreglass
 #endif`); };
-  m.customProgramCacheKey = () => 'range-sheet-1'; const mesh = new THREE.Mesh(g, m); mesh.name = 'range:roof'; mesh.castShadow = mesh.receiveShadow = true; return mesh;
+  m.customProgramCacheKey = () => 'range-sheet-2'; const mesh = new THREE.Mesh(g, m); mesh.name = 'range:roof'; mesh.castShadow = mesh.receiveShadow = true; return mesh;
 }
