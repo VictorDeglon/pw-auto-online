@@ -39,4 +39,8 @@ export const townRebuilt =` },
   { file: 'src/world/towns/index.js', from: "T.plants((sp, x, z, h) => add({ x, z, sp, s: h, by: 'h' }), U)", to: "T.plants((sp, x, z, h, more) => add({ x, z, sp, s: h, by: 'h', ...more }), U)" },
   // 6. the light a lamp throws on its wall: LAMP_ON (blocks.js) reads aKey, which this shader never declared, so it did not compile (seen in the browser; not a tract matter)
   { file: 'src/world/bldkit.js', from: "vertexShader: `attribute float aW; uniform float uKN, uKT;", to: "vertexShader: `attribute float aW; attribute vec3 aKey; uniform float uKN, uKT;" },
+  // 7. shingles: the dark runs repeated every 1.44 m across every roof in the game, and read as waves; now wider apart, bent, and only on parts of some roofs (seen in the browser)
+  { file: 'src/world/surfaces.js', from: "diffuseColor.rgb *= 1.0 - 0.34 * smoothstep(0.55, 0.95, wFlake(vec2(vGuv.x * 1.6, vGuv.y * 0.14), 2.3)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.1, 0.1, 0.1)", to: "diffuseColor.rgb *= 1.0 - 0.3 * smoothstep(0.38, 0.82, sVn(vWPos.xz * 0.13 + 5.0)) * smoothstep(0.5, 0.95, wFlake(vec2(vGuv.x * 0.61 + 0.4 * sVn(vec2(vGuv.x * 1.3, 2.0)), vGuv.y * 0.14), 2.3)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.1, 0.1, 0.1)" },
+  // 8. flat roofs: a shingle's dark colour times a scan whose mean is 0.045 is black; what lies on them here is pale grey and tan cap sheet
+  { file: 'index.html', from: "    else if (mat === 'tile') rc = new THREE.Color(...rc.toArray()", to: "    else if (mat === 'membrane') rc = rc.clone().lerp(hex(0xb4afa3), 0.75).multiplyScalar(1 / 0.045); // (the scan is nearly black: 0.045)\n    else if (mat === 'tile') rc = new THREE.Color(...rc.toArray()" },
 ];

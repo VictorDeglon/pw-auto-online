@@ -2,13 +2,13 @@
 // Every house is planned on its real footprint as one of the types that were built here in its street's years (tracts/types.js), with sixty years of its own since, and drawn from parts
 // (tracts/house.js, roof.js, extras.js; near the camera tracts/parts.js); its lot goes with it (tracts/yard.js). docs/towns/tracts.md has the whole of it.
 import * as THREE from 'three';
-import { TYPE } from '../bldgen.js'; import { drawHouse } from './tracts/house.js'; import { planLot, drawLot, homes, forget, PLANTS } from './tracts/yard.js'; import { bankPlants } from './tracts/slopes.js'; import { lookOther, planOther } from './tracts/others.js'; import { townBlocks } from './tracts/parts.js'; import { Pen, hex, mul } from './tracts/pen.js'; import { farHouse } from './tracts/far.js'; import { PLACES, STONES, TREES, CLEAR } from './tracts/landmarks.js';
+import { TYPE } from '../bldgen.js'; import { drawHouse } from './tracts/house.js'; import { CLAY } from './tracts/types.js'; import { planLot, drawLot, homes, forget, PLANTS } from './tracts/yard.js'; import { bankPlants } from './tracts/slopes.js'; import { lookOther, planOther } from './tracts/others.js'; import { townBlocks } from './tracts/parts.js'; import { Pen, hex, mul } from './tracts/pen.js'; import { farHouse } from './tracts/far.js'; import { PLACES, STONES, TREES, CLEAR, WORN } from './tracts/landmarks.js';
 // the years each part was built over, and where it's country: the edges of the zones as boxes, the first that holds a point
 const PARTS = [{ b: [-1200, -3000, 1300, -1700], y: [1960, 1986] }, { b: [-3200, -3300, -1200, -600], y: [1972, 1989] }, { b: [1000, -400, 3600, 1300], y: [1959, 1982] }];
 const partAt = (x, z) => PARTS.find(p => x >= p.b[0] && x < p.b[2] && z >= p.b[1] && z < p.b[3]) || PARTS[0];
 // the aerial photo's word on a roof: clay is clay, else the type's own roofing in the photo's colour (held to what that roofing comes in)
-const photoRoof = (H, q) => { if (!q) return null; const mat = q.clay ? 'C' : H.T.roof.mat === 'C' ? 'T' : H.T.roof.mat, mean = q.mean[mat === 'C' ? 'clay' : mat === 'S' ? 'shingle' : 'tile'], k = mat === 'C' ? [0.7, 1.35] : [0.45, 2.2]; if (mat === 'F' || mat === 'B') return null; const c = hex(0xffffff); c.setRGB(...q.c.map((v, i) => Math.min(k[1], Math.max(k[0], v / mean[i])))); return { mat, rc: c }; };
-const CLAY = hex(0xffffff).setRGB(0.33, 0.115, 0.05); // the clay tile's scan on average
+const photoRoof = (H, q) => { if (!q) return null; const mat = q.clay ? 'C' : H.T.roof.mat === 'C' ? 'T' : H.T.roof.mat, mean = q.mean[mat === 'S' ? 'shingle' : 'tile'], k = [0.45, 2.2]; if (mat === 'F' || mat === 'B') return null; const c = hex(0xffffff); if (mat === 'C') { const t = hex(0xa4694f), y = v => 0.299 * v[0] + 0.587 * v[1] + 0.114 * v[2], g = Math.min(1.35, Math.max(0.6, y(q.c) / y(t.toArray()))); c.setRGB(...t.toArray().map((v, i) => (v * g * 0.6 + q.c[i] * 0.4) / CLAY[i])); } // (the photo's haze would turn terracotta pink: it says how light, and a part of the hue)
+  else c.setRGB(...q.c.map((v, i) => Math.min(k[1], Math.max(k[0], v / mean[i])))); return { mat, rc: c }; };
 export default {
   id: 'tracts', boxes: PARTS.map(p => p.b), rebuilt: PARTS.map(p => p.b),
   regions: ['starridge', 'silverset', 'twin-peaks', 'meadowbrook', 'arbolitos', 'garden-road', 'poway-oaks', 'pomerado'],
@@ -16,12 +16,13 @@ export default {
   yard(o, Q) { if (!o.P || o.P.type !== TYPE.house || o.P.split) return null; const p = partAt(o.cx, o.cz); return planLot({ ...o, span: p.y, rural: !!o.rural, oaks: p === PARTS[2] }, Q); },
   // ... and drawn with its chunk. T: see index.js
   draw(B, T) { const Y = B.yard, H = Y.house, G = new Pen(H.f, T.ground), o = drawHouse(H, G, { natural: T.natural, photo: photoRoof(H, T.photo), foot: T.foot, solar: undefined }); G.flush(T.put); const near = o.near, items = o.items; drawLot(H, Y, { ...T, near, items }); return { items, near, tops: o.tops.map(t => G.at(...t)) }; },
-  col(B) { const H = B.yard.house, m = H.T.roof.mat; return { wall: hex(H.paint.wall).multiplyScalar(H.paint.k), roof: m === 'C' ? hex(H.roofC).multiply(CLAY) : mul(hex(H.roofC), m === 'F' ? 0.4 : m === 'S' ? 1.3 : 0.95) }; }, // (as they look, the scans' own colour in them)
+  col(B) { const H = B.yard.house, m = H.T.roof.mat; return { wall: hex(H.paint.wall).multiplyScalar(H.paint.k), roof: mul(hex(H.roofC), m === 'F' ? 0.4 : m === 'S' ? 1.3 : 0.95) }; }, // (as they look, the scans' own colour in them)
   blocks: townBlocks,
   // the house from far off, in its colours (put(a, b, c, colour, normal); y0: where its walls start, in the world)
   far(B, put, y0, ground) { const H = B.yard.house, G = new Pen(H.f, ground), c = this.col(B); return farHouse(H, G, put, { y0: Math.min(-0.3, y0 - ground), wall: c.wall, roof: c.roof }) > 0; },
   look(o, S) { lookOther(o, S); }, plan(P, o, S) { planOther(P, o, S); },
   // the yards' own planting, the oaks and pines the parks were given, and what holds the banks between the lots
   plants(add, U) { for (const [sp, x, z, h] of PLANTS) add(sp, x, z, h); for (const [sp, x, z, h] of TREES) add(sp, x, z, h); for (const [x, z, w] of STONES) add('boulder', x, z, w, { kinds: w > 3.5 ? ['big', 'bed', 'tall'] : ['stone', 'tall'] }); if (U && U.heightAt) for (const [sp, x, z, h] of bankPlants(homes(), U, (x, z) => PARTS.findIndex(p => x >= p.b[0] && x < p.b[2] && z >= p.b[1] && z < p.b[3]))) add(sp, x, z, h); forget(); },
+  paint(P) { for (const [pts, r, k, o] of WORN) P.brush(pts, r, k, o); }, // the grass worn round tables, benches, swings and dugouts
   clear: CLEAR, places: PLACES,
 };
