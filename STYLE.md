@@ -605,6 +605,8 @@ Tried out on paper, steel and clay. Nothing here adds blood or wounds; what a hi
   - *Outdoors, depth:* the range is a draw between granite, not a field. From the bench you look past something at every distance: scrap and a bank of tyres at twenty metres, a car under its tarp, knolls that step in
     from the left and the right by turns, each with its own boulders and a tree behind it, down to the big stones either side of the last bank. The lanes between stay open: nothing taller than a knee stands in a line of fire.
     Rocks lie in the ground, never on it: soil splashed up their feet, small ones gathered round big ones, grass where the mower can't go. The same few scans never show the same side twice in one view.
+    The first step down range is near the line: tyres dug in to their middles down both sides of the lanes, no two at one height, low backs of granite the grader went round, a planter at each end of the slab.
+    All the granite is one granite: grey-tan, no stone near white.
   - *Outdoors, scrap:* what people drag out to a range because it was free. Tyres hold up the earth, a stove, a television, drums, a bed frame and wheel rims lie in one corner, each shot at from the line and rusting from the holes;
     dust on everything that lies flat, weeds through whatever has a hole in it. In one corner and along the edges, not strewn about: the lanes are kept clear. No real makers' marks.
   - *Outdoors, what grows:* live oaks at the edges and over the tables, laurel sumac, sage and buckwheat behind the banks and between the rocks: the map's own plants. None in a lane, none on a face that is shot at.
