@@ -363,6 +363,7 @@ function realistic(THREE, renderer, U, O, VS) {
         g *= mix(vec3(.92, .985, 1.07), vec3(1.), smoothstep(.03, .32, gl));               // shadows: a little blue
         float warm = clamp((g.r - g.b) / max(gl, .05) * 2.5 + .5, 0., 1.);                 // by hue: warm things go amber, the sky stays blue (orange and teal, not mauve)
         g *= mix(vec3(1.), mix(vec3(.96, 1.0, 1.04), vec3(1.05, 1.0, .94), warm), smoothstep(.35, .95, gl)); // amber highlights
+        float shade = (1. - uNight) * (1. - .5 * uDusk) * (1. - clamp((g.b - g.r) / max(gl, .05) * 1.6 - .12, 0., 1.)) * (1. - smoothstep(.03, .3, gl)); g = mix(vec3(dot(g, vec3(.2126, .7152, .0722))), g, 1. - .1 * shade) * (1. + .3 * shade); // by day the shade is open, and never without its blue (STYLE.md)
         float gr = max(0., g.g - max(g.r, g.b)); g.g -= gr * .05; g.r += gr * .02;          // greens: a hair toward olive
         { float mg = max(0., min(g.r, g.b) - g.g); g.g += mg * .65; g.b -= mg * .1; float mx = max(g.r, max(g.g, g.b)), sat = (mx - min(g.r, min(g.g, g.b))) / max(mx, 1e-3); g.b -= max(0., g.b - .84 * g.g) * smoothstep(0., .05, g.r - g.b) * (1. - smoothstep(.2, .45, sat)) * .75; }           // no mauve: what the pink of dusk leaves in the greys goes warm
         g = mix(g, g * g * (3. - 2. * g), .28);                                            // S-curve

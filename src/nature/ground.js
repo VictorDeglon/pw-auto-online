@@ -192,10 +192,10 @@ float tfClover(vec2 p, float field) { return smoothstep(0.57, 0.72, tfN(tfT(p, 0
 vec3 turf(vec2 p, float field, vec2 look, float dist, vec2 sun, float pick, float h, float well) { // well: how it does here, -1 straw .. 1 lush (paint.js)
   float lot = tfN(p * 0.036 + 40.1), big = tfN(tfT(p, 0.13, 21.3)), mid = tfN(tfT(p, 0.62, 3.7)), kin = tfN(tfT(p, 0.9, 61.7));
   // a watered lawn in the sun is a warm green, near (115, 140, 65) in photographs of Poway's parks; those are the more even, the yards each their own
-  vec3 c = mix(vec3(0.138, 0.205, 0.052), vec3(0.178, 0.242, 0.062), smoothstep(0.3, 0.7, mix(lot, 0.55, field * 0.6) + (big - 0.5) * 0.3));
+  vec3 c = mix(vec3(0.186, 0.226, 0.126), vec3(0.22, 0.256, 0.144), smoothstep(0.3, 0.7, mix(lot, 0.55, field * 0.6) + (big - 0.5) * 0.3));
   // never one grass: fine blue-green fescue, broad yellow-green rye, pale creeping Bermuda, blade by blade through each other, one kind or another thicker in places
   float k = kin * 0.5 + pick * 0.75 - 0.125;
-  c = mix(c, vec3(0.104, 0.178, 0.054), smoothstep(0.54, 0.66, k) * 0.75); c = mix(c, vec3(0.222, 0.27, 0.074), smoothstep(0.42, 0.3, k) * 0.72); c = mix(c, vec3(0.25, 0.262, 0.12), smoothstep(0.2, 0.12, k) * 0.7);
+  c = mix(c, vec3(0.14, 0.192, 0.112), smoothstep(0.54, 0.66, k) * 0.75); c = mix(c, vec3(0.252, 0.28, 0.15), smoothstep(0.42, 0.3, k) * 0.72); c = mix(c, vec3(0.25, 0.262, 0.12), smoothstep(0.2, 0.12, k) * 0.7);
   c = mix(c, mix(vec3(0.3, 0.25, 0.125), vec3(0.2, 0.22, 0.075), smoothstep(0.35, 0.7, mid)), smoothstep(0.76, 0.9, lot + (big - 0.5) * 0.25 + (pick - 0.5) * 0.1) * (1.0 - field) * 0.75);
   c = mix(c, vec3(0.092, 0.17, 0.058), tfClover(p, field) * 0.7);
   c = mix(c, vec3(0.3, 0.25, 0.122), smoothstep(0.62, 0.95, big + (pick - 0.5) * 0.5) * mix(0.5, 0.16, field)); // straw where the sprinklers miss
@@ -491,7 +491,7 @@ export function groundPatch(ground, opts = {}) {
         cSoil = mix(cSoil, vec3(0.37, 0.295, 0.2) * (0.86 + 0.28 * gNoise(vWp.xz * 1.3)), washK * 0.8); // a wash's pale grit
         cSoil *= mix(vec3(1.0), vec3(1.2, 1.24, 1.3), kCrack * 0.85) * mix(1.0, 0.74, kClod) * (1.0 + 0.13 * dent * smoothstep(0.6, 0.95, pt.w) - 0.2 * rim); // clay bakes pale, crumbs lie dark
         float greenish = smoothstep(0.55, 0.8, macro2), pale = smoothstep(0.62, 0.85, gFbm2(vWp.xz * 0.06 + 9.7));
-        vec3 cDry = mix(mix(vec3(0.25, 0.18, 0.08), vec3(0.15, 0.135, 0.06), greenish), vec3(0.33, 0.26, 0.135), pale * (1.0 - greenish)) * (0.85 + 0.3 * macro) * bB.rgb; // golden thatch, olive where it's greener, straw in the sun
+        vec3 cDry = mix(mix(vec3(0.27, 0.182, 0.092), vec3(0.155, 0.138, 0.066), greenish), vec3(0.35, 0.262, 0.148), pale * (1.0 - greenish)) * (0.85 + 0.3 * macro) * bB.rgb; // golden thatch, olive where it's greener, straw in the sun
         vec3 cLawn = vec3(0.0); if (w.z > 0.0) { vec2 look = vWp.xz - cameraPosition.xz; vec2 sH = vec2(0.6, 0.3);
           #if NUM_DIR_LIGHTS > 0
             vec3 sW = (vec4(directionalLights[0].direction, 0.0) * viewMatrix).xyz; sH = sW.xz / max(sW.y, 0.2);

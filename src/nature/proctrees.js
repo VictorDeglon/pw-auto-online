@@ -376,6 +376,7 @@ function envelope(r, E) {
   const lump = v => { let s = 0; for (const [l, a] of lobes) { const d = Math.max(0, dot3(v, l)); s += a * d * d * d; } return s; };
   const inside = q => {
     const x = q[0] - c[0], y = q[1] - c[1], z = q[2] - c[2], e = Math.sqrt((x / rx) ** 2 + (y / (y >= 0 ? ru : rl)) ** 2 + (z / rz) ** 2), l = Math.hypot(x, y, z);
+    if (E.clip) { const t = (y + rl) / (ru + rl), a = Math.hypot(x, z) / rx; return t > 0 && t < 1 && (E.clip === 'cone' ? a <= Math.min(1, 0.7 + t * 2.4) * Math.pow(1 - t, 0.6) : Math.pow(Math.abs(x / rx), 7) + Math.pow(Math.abs(z / rz), 7) + Math.pow(Math.abs(t * 2 - 1), 7) <= 1); }
     if (E.flat != null && y > E.flat * ru) return false;
     return l < 1e-6 || e <= 1 + lump([x / l, y / l, z / l]);
   };
@@ -989,7 +990,7 @@ function bush(r, o) {
     lv: [{ len: H * 0.6, r0: o.stemR * Math.sqrt(o.stems) * 0.8, segs: 3, sides: o.stemR > 0.04 ? 6 : 4, wig: o.twist ? 0.7 : 0.4, up: 0.08, taper: 0.5, kids: 4, s0: Math.max(0.08, L / H), s1: 1, spread: 0.65, outK: 0.35, upK: 0.15 + up * 0.3, rr: 0.65, spray: !L, spray0: 0.4 },
       { len: H * 0.45, segs: 2, sides: 3, wig: 0.4, up: 0.06 + up * 0.15, taper: 0.45, kids: 6, s0: 0.2, s1: 1, spread: 0.8 - up * 0.3, outK: 0.25, ratio: 0.6, rr: 0.6, spray: true, spray0: 0.2 },
       { segs: 1, sides: 0, wig: 0.3, up: up * 0.2, taper: 0.5, minLen: 0.08, spray: true, spray0: 0.1 }], // (no bark on the twigs: the sprigs' own painted stems are it)
-    env: { c: [0, L + (H - L) * 0.42, 0], rx: R * (0.92 + r() * 0.16), ru: (H - L) * 0.56, rl: (H - L) * 0.46, lump: 0.32, flat: o.flat ? 1 - o.flat * 0.5 : null },
+    env: { c: [0, L + (H - L) * 0.42, 0], rx: R * (0.92 + r() * 0.16), ru: (H - L) * 0.56, rl: (H - L) * 0.46, lump: o.lump ?? 0.32, clip: o.clip, rz: o.rz, flat: o.flat ? 1 - o.flat * 0.5 : null },
     spray: { len: o.sz, ang: 0.8 - up * 0.45, droop: -0.12 - up * 0.25, face: 0.55, cover: o.cover ?? 1.7, gapMin: 0.05 }, bend: 0.55, plain: true };
 }
 function rosette(B, r, o) { // chaparral yucca: o.n spears from one point, a dome o.r across, and the dry stalk (o.stalk metres) beside it
@@ -1041,9 +1042,13 @@ export async function growShrubs(THREE, renderer, opts = {}) {
     { sp: 'bottlebrush', form: { h: 3.3, w: 2.7, stems: 4, stemR: 0.055, lift: 0.9, sz: 0.5, cover: 1.8 }, tex: { leaf: 'lance', col: [[88, 108, 64], [102, 120, 74]], stem: 'rgb(118,98,76)', stemW: 0.0045, stems: 3, size: 0.08, leaves: 170, flower: { kind: 'spike', n: 2, cells: 5, len: 0.11, r: 0.032, col: [[200, 34, 36], [180, 26, 32]], minT: 0.55 } } },
     { sp: 'iceplant', form: { h: 0.26, w: 1.5, stems: 16, stemR: 0.006, flat: 0.5, sz: 0.2, cover: 2.2 }, tex: { leaf: 'thread', col: [[104, 126, 66], [122, 142, 78], [138, 150, 90], [158, 112, 76]], stem: 'rgb(140,110,80)', stemW: 0.004, stems: 3, size: 0.05, leaves: 110, lw: 6, flower: { n: 5, cells: 5, col: [[206, 58, 150], [226, 96, 176]], r: 0.013, dot: 0.0055, dots: 18, minT: 0.35 } } }, // ice plant: a mat of fat fingers, magenta daisies
     { sp: 'iceplant', form: { h: 0.32, w: 1.2, stems: 14, stemR: 0.006, flat: 0.4, sz: 0.2, cover: 2.2 }, tex: { leaf: 'thread', col: [[96, 118, 60], [114, 134, 72], [150, 100, 70]], stem: 'rgb(140,110,80)', stemW: 0.004, stems: 3, size: 0.055, leaves: 105, lw: 6 } },
+    // kept in shape with shears
+    { sp: 'clipped', form: { h: 1.5, w: 0.86, stems: 11, stemR: 0.012, up: true, sz: 0.2, cover: 3.4, clip: 'cone' }, tex: { grown: 'rosemary', leaf: 'needle', col: [[96, 118, 50], [112, 134, 58], [84, 104, 44]], stem: 'rgb(110,92,62)', stemW: 0.004, stems: 4, spread: 0.2, size: 0.021, leaves: 460 } },
+    { sp: 'clipped', form: { h: 1.2, w: 1.35, stems: 12, stemR: 0.013, sz: 0.2, cover: 3.4, lump: 0.05 }, tex: { grown: 'boxwood', leaf: 'round', col: [[84, 112, 46], [100, 128, 54], [118, 142, 62]], stem: 'rgb(110,96,72)', stemW: 0.003, stems: 3, size: 0.06, leaves: 210, sheet: 'leafset002', dark: 0.95 } },
+    { sp: 'clipped', form: { h: 0.8, w: 1.04, stems: 14, stemR: 0.011, sz: 0.18, cover: 3.2, clip: 'box', rz: 0.62 }, tex: { grown: 'boxwood', leaf: 'round', col: [[70, 98, 46], [84, 112, 52], [98, 124, 60]], stem: 'rgb(110,96,72)', stemW: 0.003, stems: 3, size: 0.06, leaves: 210, sheet: 'leafset002', dark: 0.85 } },
   ];
   const base = opts.base || 'assets/pbr/atlas/', T = { bark: await barkMat(THREE, base, 'brown'), manz: await barkMat(THREE, base, 'manz'), yucca: texFrom(THREE, yuccaLeaf(rng(63))), stalk: texFrom(THREE, stalkCard(rng(64))) };
-  const S = { sage: { trans: 0.22, sway: 0.014, list: [] }, chamise: { trans: 0.16, sway: 0.01, list: [] }, shrub: { trans: 0.2, sway: 0.008, list: [] }, bush: { trans: 0.2, sway: 0.014, list: [] }, bottlebrush: { trans: 0.2, sway: 0.014, list: [] }, iceplant: { trans: 0.18, sway: 0.002, list: [] } };
+  const S = { sage: { trans: 0.22, sway: 0.014, list: [] }, chamise: { trans: 0.16, sway: 0.01, list: [] }, shrub: { trans: 0.2, sway: 0.008, list: [] }, bush: { trans: 0.2, sway: 0.014, list: [] }, bottlebrush: { trans: 0.2, sway: 0.014, list: [] }, iceplant: { trans: 0.18, sway: 0.002, list: [] }, clipped: { trans: 0.14, sway: 0.003, list: [] } };
   for (let i = 0; i < C.length; i++) {
     await idle(); const c = C[i], r = rng(1100 + i), B = new Builder();
     if (c.yucca) { c.grow(B, r); // the stalk's capsule cards went into the leaves after the spears: split them into a third group of their own
