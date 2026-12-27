@@ -530,6 +530,18 @@ Tried out on paper, steel and clay. Nothing here adds blood or wounds; what a hi
   shows in a narrow broken line, never a clean stripe along a whole edge. Carbon greys the port, the bolt face and the muzzle; oil darkens the
   seams; dust sits in corners and serrations; finger marks and hairlines show only in the reflection. A flat stays mostly whole. Each copy is
   worn a little differently, from nearly new to old. A dark gun is never one flat black.
+- **Built from parts.** A gun is a body with mounts, and each mount takes one of several real parts: barrels, muzzles, sights, a grip or bipod
+  underneath, a side rail, magazines, stocks (`src/guns/specs.js` SLOTS). A part is clamped, screwed or threaded on where you can see it, sits
+  flush, and changes how the gun handles for a reason you can read. Nothing overlaps, floats or stands in the sights: `tools/guns/combos.mjs`
+  tries every combination, and two parts that can't go together are never offered together.
+- **Paint is paint.** The shop's finishes are a coat on the metal with its own sheen, worn through where hands and holsters rub: tan, forest, graphite,
+  navy, bronze, oxblood; nickel, bare steel, brass; case-hardened steel in brown and blue clouds; four camouflages with soft, sprayed edges
+  that run on across the gun's parts. Rubber, glass and bare steel stay what they are.
+- **Metal shows what is round it.** Outdoors the sky, the land and the line between them; what is on the screen behind the gun shows in its
+  glancing sides; indoors the lamps run along it as long soft streaks. A corner reflects the corner beside it, not the sky. Without a
+  reflection a dark gun is a hole in the picture, so even Low gets a plain sky and ground.
+- **Relief is depth, not print.** Chequering, knurling, stippling and engraving are seen into from the side: the near walls hide the far ones and the
+  bottoms go dark with oil and dust. Cast and blasted parts have a fine grain, milled ones their cutter's passes, and scratches are grooves.
 - **It moves on springs.** A shot drives the gun back into the hands and up about the grip in under 20 ms, and it comes back past the middle once and
   settles: quick and light for a small calibre, slow and heavy for a big one. The slide is back and home in about 60 ms, the trigger, hammer, case
   and slide keep their order. Empty, it locks open. Standing still, it breathes and sways a little.

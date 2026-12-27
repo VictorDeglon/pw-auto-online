@@ -303,6 +303,8 @@ export function createGunModels(THREE, { patina = null, fine = true } = {}) {
     if (held) P.vox = FN.block(SH[1].fill(L.flatMap(({ made, z }) => Object.values(made).map(q => ({ s: q.skin, z }))))); P.ms = performance.now() - t0; stats.ms += P.ms; whole.set(k, P);
     if (whole.size > 60) { const [k0, O] = whole.entries().next().value; whole.delete(k0); for (const l of Object.values(O.geo)) for (const g of l) if (g.userData.welded) g.dispose(); if (O.vox) FN.drop(O.vox); } return P; // the one not asked for the longest goes
   }
+  // the same work a piece at a time, for between frames: for (const _ of prepare(id, att)) ...
+  function* prepare(id, att = {}) { if (!DEF[id]) return; body(id, 1); yield; const w = worn(id, att); for (const s of ['barrel', 'muzzle', 'optic', 'iron', 'grip', 'laser', 'mag', 'stock']) if (!pieces.has([id, s, w[s], 1].join())) { piece(id, s, w[s], 1); yield; } parts(id, att, true); }
   // the see-through window of a reflex sight, its dot, a laser's beam
   const glassM = new THREE.MeshStandardMaterial({ color: 0x7fa6b8, roughness: 0.03, metalness: 0.2, transparent: true, opacity: 0.16, depthWrite: false, envMapIntensity: 1.6, side: THREE.DoubleSide }), dotM = new THREE.MeshBasicMaterial({ color: new THREE.Color(5, 0.28, 0.14), toneMapped: false, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }), beamM = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 0.12, 0.08), toneMapped: false, transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending });
   const pane = new THREE.PlaneGeometry(1, 1), dotG = new THREE.CircleGeometry(1, 16).rotateY(Math.PI), beamG = new THREE.CylinderGeometry(0.0009, 0.0009, 9, 4, 1, true).rotateX(Math.PI / 2).translate(0, 0, 4.5); let nth = 0;
@@ -319,5 +321,5 @@ export function createGunModels(THREE, { patina = null, fine = true } = {}) {
   }
   const rounds = new Map();
   function cartridge(kind, spent = true, hi = true) { const k = kind + (spent ? 1 : 0) + (hi ? 1 : 0); let g = rounds.get(k); if (g) return g; const B = SH[hi ? 1 : 0].bench(), L = AMMO[kind][0]; round(B, kind, 0, 0, -L / 2, { spent, seg: hi ? 20 : 14 }); g = B.shape(FN.id); g.userData.r = AMMO[kind][1]; g.userData.l = L; rounds.set(k, g); return g; }
-  return { build, round: cartridge, finish: FN, material: FN.material, MAT: { get steel() { return FN.plain('steel'); }, get brass() { return FN.plain('brass'); }, get wood() { return FN.plain('walnut'); } }, FIN, AMMO, ids: Object.keys(DEF), stats, shop: SH[1], body, piece, raw, worn, KEYS };
+  return { build, round: cartridge, finish: FN, material: FN.material, MAT: { get steel() { return FN.plain('steel'); }, get brass() { return FN.plain('brass'); }, get wood() { return FN.plain('walnut'); } }, FIN, AMMO, ids: Object.keys(DEF), stats, shop: SH[1], body, piece, raw, worn, prepare, KEYS };
 }

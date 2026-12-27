@@ -107,16 +107,22 @@ export function createGunShops({ THREE, scene, K, ROOMS, heightAt, addPoly, gunM
   function drop(S) { if (!S.inside) return; if (S.gun) S.gun.free(); S.gun = null; ROOMS.free(S.inside); S.inside = null; }
 
   // ---------------------------------------------------------------- the bench
-  function stage(S, id, fitted) { // the chosen gun, turned about its middle, in the room's own light
+  function stage(S, id, fitted) { // the chosen gun as it is in your hands, turned about its middle, in the room's own light (probe below)
     if (S.gun) { S.gun.free(); S.gun = null; } S.want = id ? [id, fitted] : null; if (!id || !S.inside) return;
-    const q = gunModel(id, fitted || {}), box = new THREE.Box3().setFromObject(q), c = box.getCenter(new THREE.Vector3()), s = box.getSize(new THREE.Vector3()), k = Math.min(1.35, 0.95 / Math.max(s.z, 0.2)) * (s.z < 0.35 ? 1.6 : 1);
-    S.gun = ROOMS.prop(S.inside, M => putModel(M, q, [0, 0, -1], [-1, 0, 0], [c.z * k, -c.y * k, c.x * k], k)); S.gunY = 1.02 + s.y * k * 0.5 + 0.09; S.long = Math.max(s.z, s.y) * k; spin(S);
+    const q = gunModel(id, { ...(fitted || {}), held: true, copy: 0 }), box = new THREE.Box3().setFromObject(q), c = box.getCenter(new THREE.Vector3()), s = box.getSize(new THREE.Vector3()), k = Math.min(1.35, 0.95 / Math.max(s.z, 0.2)) * (s.z < 0.35 ? 1.6 : 1), g = new THREE.Group(), U = q.userData;
+    q.position.copy(c).negate(); const h = new THREE.Group(); h.scale.setScalar(k); h.add(q); g.add(h); scene.add(g); const [x, z] = world(S, BENCH[0], BENCH[1]), [ex, ez] = world(S, BENCH[0], BENCH[1] - 1), face = Math.atan2(z - ez, ex - x);
+    S.gun = { set(turn) { g.position.set(x, S.y + S.gunY, z); g.rotation.y = face + turn; }, free() { scene.remove(g); }, g }; S.gunY = 1.02 + s.y * k * 0.5 + 0.09; S.long = Math.max(s.z, s.y) * k;
+    // where each mount is, from the gun's middle: what the camera goes to when you choose a part for it
+    const at = (z, y) => [(z - c.z) * k, (y - c.y) * k], m = U.muzzle || c, b = box; S.mounts = { muzzle: at(m.z - 0.02, m.y), barrel: at(m.z - 0.12, m.y), optic: U.sight ? at(U.sight[1] + 0.09, U.sight[0]) : at(c.z, b.max.y), grip: U.hand ? at(U.hand[0], U.hand[1]) : at(c.z, b.min.y), laser: U.hand ? at(U.hand[0] + 0.03, m.y) : at(m.z * 0.7, m.y - 0.03), mag: U.well ? at(U.well.z, U.well.y) : at(0.1, 0), stock: at(id === 'pistol' ? -0.02 : b.min.z + 0.12, id === 'pistol' ? -0.03 : m.y - 0.02) }; spin(S);
   }
-  const spin = S => S.gun.set(GR.BENCH[0], S.gunY, GR.BENCH[1], S.turn);
+  const spin = S => S.gun.set(S.turn);
   const _v = new THREE.Vector3(), _e = new THREE.Vector3();
-  function view(S, dist = 1) { // from the door's side of the bench, over its edge
-    const [x, z] = world(S, BENCH[0], BENCH[1]), d = Math.max(0.62, (S.long || 0.7) * 1.25) * dist, [ex, ez] = world(S, BENCH[0] + 0.28 * d, BENCH[1] - d), y = S.y + (S.gun ? S.gunY : 1.2); return { at: _v.set(x, y, z), eye: _e.set(ex, y + 0.24 * d + 0.03, ez), d };
+  function view(S, dist = 1, look = null, near = 0) { // from the door's side of the bench, over its edge; near (0..1): how far it has gone to a mount of the gun
+    const [x, z] = world(S, BENCH[0], BENCH[1]), d = Math.max(0.62, (S.long || 0.7) * 1.25) * dist * (1 - 0.46 * near), [ex, ez] = world(S, BENCH[0] + 0.28 * d, BENCH[1] - d), y = S.y + (S.gun ? S.gunY : 1.2), m = near > 0 && look && S.gun ? look : [0, 0], a = S.gun ? S.gun.g.rotation.y : 0, dx = Math.sin(a) * m[0] * near, dz = Math.cos(a) * m[0] * near, dy = m[1] * near; return { at: _v.set(x + dx, y + dy, z + dz), eye: _e.set(ex + dx, y + dy + (0.24 - 0.08 * near) * d + 0.03, ez + dz), d };
   }
+  // the room as the guns see it (src/guns/finish.js room): its size, what its walls send out, its lamps in two rows
+  const TINT = { adobe: [0.36, 0.3, 0.22], metal: [0.27, 0.28, 0.28], brick: [0.3, 0.25, 0.21], west: [0.27, 0.2, 0.14] };
+  function probe(S) { if (S.probe) return S.probe; const [x, z] = world(S, 0, D / 2), t = TINT[S.style] || TINT.metal; return (S.probe = { matrix: new THREE.Matrix4().makeRotationY(S.rot).setPosition(x, S.y + H / 2, z), size: [2 * W, H, D], wall: t, floor: t.map(v => v * 0.55), ceil: t.map(v => v * 1.15), lamps: [[-W * 0.5, -D * 0.22, 0.3, 0.6], [W * 0.5, -D * 0.22, 0.3, 0.6], [-W * 0.5, D * 0.2, 0.3, 0.6], [W * 0.5, D * 0.2, 0.3, 0.6], [0, -D * 0.02, 0.3, 0.6]], glow: 5 }); }
 
   // ---------------------------------------------------------------- every frame, and where you stand
   function update(dt, pos) {
@@ -129,5 +135,5 @@ export function createGunShops({ THREE, scene, K, ROOMS, heightAt, addPoly, gunM
   function floorAt(x, z) { const S = near(x, z); if (!S) return null; const [u, v] = local(S, x, z), wide = S.style === 'metal' || S.style === 'brick' ? 2.6 : W; if (Math.abs(u) <= W && v >= 0 && v <= D) return S.y; if (Math.abs(u) <= wide && v >= -PORCH && v < 0) return S.y; if (Math.abs(u) <= 1.5 && v < -PORCH && v > -PORCH - RAMP) return S.y + S.foot * (-PORCH - v) / RAMP; return null; }
   function roomAt(x, z, y) { const S = near(x, z); if (!S) return null; const [u, v] = local(S, x, z); return Math.abs(u) < W - T && v > T * 0.5 && v < D - T && (y === undefined || (y > S.y - 1 && y < S.y + H)) ? S : null; }
   function clampCam(S, v) { v.y = Math.max(S.y + 0.3, Math.min(S.y + H - 0.25, v.y)); }
-  return { build, update, floorAt, roomAt, clampCam, stage, view, list };
+  return { build, update, floorAt, roomAt, clampCam, stage, view, probe, list };
 }

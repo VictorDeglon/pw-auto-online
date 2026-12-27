@@ -265,6 +265,9 @@ input:focus,select:focus,textarea:focus{border-color:var(--ember)!important;outl
 .g-stat{display:grid;grid-template-columns:78px 1fr 34px;align-items:center;gap:10px;margin:6px 0;color:var(--dust)}
 .g-stat i{height:3px;border-radius:2px;background:var(--dusk);overflow:hidden}
 .g-stat i b{display:block;height:100%;background:linear-gradient(90deg,var(--ember),var(--flare))}
+/* what a gun part would change (src/ui/shop.js): the stretch it would gain or lose */
+.g-stat i{display:flex} .g-stat i u{display:block;height:100%} .g-stat i u.up{background:var(--flare)} .g-stat i u.down{background:repeating-linear-gradient(90deg,var(--dust) 0 2px,transparent 2px 4px)}
+.s-num{position:sticky;top:-24px;z-index:1;padding:10px 0 2px;background:inherit}
 .g-stat em{font:400 15px/1 var(--display);font-style:normal;text-align:right;color:var(--bone);font-variant-numeric:tabular-nums}
 .g-mod{margin:14px 0}
 .g-mod>div{display:flex;align-items:center;gap:10px} .g-mod b{font-weight:600}

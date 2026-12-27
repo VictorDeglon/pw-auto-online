@@ -670,7 +670,7 @@ import { updateInteract, useInteract, addInteract } from './src/interact.js';
 import { steerTo } from './src/drive.js';
 import { CLIMB, startClimb, stepClimb, climbClip, rayFoot } from './src/moves.js'; // vaulting and climbing
 import { glance } from './src/humans.js';
-import { fastSkeletons, HUMANS, loadHumans, loadCrowd, loadExtraClips, makeHuman, animHuman, pickAvatar, holdWeapon, ensureAvatar, setPlayerAvatar, splitSkin, loadSwim, ragdoll, freeHuman, plantFeet, ride, playOnce, stopOnce, hasClip } from './src/humans.js';
+import { fastSkeletons, HUMANS, loadHumans, loadCrowd, loadExtraClips, makeHuman, animHuman, pickAvatar, holdWeapon, bones, ensureAvatar, setPlayerAvatar, splitSkin, loadSwim, ragdoll, freeHuman, plantFeet, ride, playOnce, stopOnce, hasClip } from './src/humans.js';
 import { buildTwoWheeler, TWO_COLORS } from './src/twowheel.js';
 import { loadGfx, makeScaler, makeGovernor, makeFill } from './src/gfx.js';
 import { NET, HOME, on as onNet, sendState, sendHit, feed as netFeed, sendEvent, setRuin, connectHome, serverNow } from './src/online/net.js';
@@ -684,7 +684,8 @@ import * as SHELL from './src/ui/shell.js';
 import { createFX } from './src/fx/fx.js';
 import { createGunFX } from './src/guns/fx.js'; // muzzle flash, brass, tracers, bullet holes
 import { createGunModels } from './src/guns/models.js';
-import { GUNS, ATTACH, magOf, has } from './src/guns/specs.js'; // magazines, recoil, what a shop fits
+import { GUNS, tune, magOf } from './src/guns/specs.js'; // magazines, recoil, what a shop fits
+import { createAction } from './src/guns/action.js';
 import { createSkids } from './src/fx/skids.js';
 import { createNukeFX, WAVE_SPEED as NUKE_WAVE_SPEED } from './src/fx/nuke.js';
 import { createSky } from './src/sky.js';
@@ -5325,8 +5326,10 @@ function updateGore(dt) {
   for (let i = pools.length - 1; i >= 0; i--) { const P = pools[i]; P.t += dt; const k = Math.min(1, P.t / P.dur); P.m.scale.setScalar(P.r * (0.15 + 0.85 * (1 - (1 - k) * (1 - k)))); if (k >= 1 || !P.m.parent) pools.splice(i, 1); }
 }
 function sparks(x, y, z, n = 6) { for (let i = 0; i < n; i++) fire.emit(x, y, z, rand(-4, 4), rand(0, 4), rand(-4, 4), rand(0.08, 0.18), rand(0.15, 0.35), 1, 0.75, 0.3, 0, 15); }
-const GFXG = createGunFX({ THREE, scene, camera, heightAt: (x, z) => heightAt(x, z), smoke, fire, FX, quality: { potato: 0.35, low: 0.6, medium: 1, high: 1.2, ultra: 1.5 }[GFX.id] || 1,
-  onCase: (x, y, z, hull, n) => { if (S2) S2.clip(hull ? 'hull' : 'brass', n ? 0.05 : 0.11, Math.hypot(x - camera.position.x, z - camera.position.z)); } }); // src/guns/fx.js
+const GUNWIND = {}; let RANGES = null; // the ranges: src/guns/range.js
+const GFXG = createGunFX({ THREE, scene, camera, sun, hemi, quality: { potato: 0, low: 0.6, medium: 1, high: 1.2, ultra: 1.5 }[GFX.id] ?? 1, flash: (x, y, z, p, t) => FX.flash(x, y, z, p, t, 1),
+  floorAt: (x, z, y) => (RANGES && RANGES.floorAt(x, z, y)) ?? (GSHOPS && GSHOPS.floorAt(x, z)) ?? standAt(x, z), get post() { return POST.R; }, get wind() { return NATURE.U && (GUNWIND.dir = NATURE.U.uWindDir, GUNWIND.base = NATURE.U.uWindBase, GUNWIND); },
+  onCase: (x, y, z, hull, n, v = 2) => { if (S2) S2.clip(hull ? 'hull' : 'brass', Math.min(0.14, 0.05 * v), Math.hypot(x - camera.position.x, z - camera.position.z)); } }); // src/guns/fx.js
 // someone else's shot: the flash at their gun, the odd tracer from an automatic, dust where it lands, and if it comes
 // close to you the snap of it going past. (ax, ay, az): the muzzle; (bx, by, bz): where it's going
 const _ta = new THREE.Vector3(), _tb = new THREE.Vector3(), _td = new THREE.Vector3(), _tn = new THREE.Vector3(0, 1, 0); let snapT = 0;
@@ -7748,14 +7751,19 @@ const HOLD = { pistol: { twoHand: true, grip: 0.06, kick: 0.6 }, smg: { twoHand:
 const MOVES = { roll: { from: 0.08, to: 0.85, speed: 1.2 }, slide: { from: 0.12, to: 0.75, speed: 1.28 }, jump: { from: 0.45, speed: 1 }, runjump: { from: 0.66, speed: 1 },
   land: { speed: 1.4, out: 0.25 }, hardland: { from: 0.3, speed: 1.2, out: 0.25 } };
 const ROLL_T = 0.75, ROLL_V = 6.2, HITS = ['hit', 'hitgut', 'hithead']; // a dodge roll: seconds, m/s
-const GMOD = createGunModels(THREE);
+const GMOD = createGunModels(THREE, { patina: PATINA, fine: !!PATINA });
 function gunModel(id, att) { return GMOD.build(id, att || {}); } // src/guns/models.js: +Z the muzzle, the origin in the hand
-function equipGuns(rig) { // swap the holder's contents for one model per weapon
+function equipGuns(rig) { // an empty holder: each gun is built the first time it is drawn (showGun)
   if (!rig || !rig.gun || !rig.gun.isGroup) return;
-  rig.gun.clear(); rig.guns = {};
-  for (const w of WEAPONS) if (w.id !== 'fists') { const m = gunModel(w.id, attOf(w)); m.visible = false; rig.gun.add(m); rig.guns[w.id] = m; }
+  rig.gun.clear(); rig.guns = {}; if (rig === player.rig || !player.rig) GUNPREP.t = 0;
 }
-function showGun(rig, id) { rig.longGun = !!(id && HOLD[id] && (HOLD[id].grip || 0) >= 0.15); if (!rig.guns) return; for (const k in rig.guns) rig.guns[k].visible = k === id; }
+function showGun(rig, id) { rig.longGun = !!(id && HOLD[id] && (HOLD[id].grip || 0) >= 0.15); if (!rig.guns) return; if (id && id !== 'fists' && !rig.guns[id]) { const mine = rig === player.rig, m = gunModel(id, { ...attOf({ id }), held: mine, copy: mine ? 0 : undefined }); rig.gun.add(m); rig.guns[id] = m; } for (const k in rig.guns) rig.guns[k].visible = k === id; } // yours close up, everyone else's in the shop's plainer version
+// the guns you own, got ready a piece at a time while nothing else is going on, so drawing one doesn't stop the game
+const GUNPREP = { t: 0, it: null, done: new Set() };
+function prepGuns(dt) {
+  if ((GUNPREP.t += dt) < 4 || GAMES.inside) return; if (GUNPREP.it) { if (GUNPREP.it.next().done) GUNPREP.it = null; GUNPREP.t = 3.75; return; }
+  for (const w of WEAPONS) { if (w.id === 'fists' || player.arsenal[w.id] === undefined) continue; const k = w.id + JSON.stringify(attOf(w)); if (GUNPREP.done.has(k)) continue; GUNPREP.done.add(k); GUNPREP.it = GMOD.prepare(w.id, { ...attOf(w), copy: 0 }); return; } GUNPREP.t = -6;
+}
 function selectWeapon(i) {
   if (!WEAPONS[i]) return;
   if (!owned(i)) {
@@ -7764,8 +7772,8 @@ function selectWeapon(i) {
     return;
   }
   if (player.weapon !== i) { GUN.rel = null; GUN.brass = 0; GUN.spin = 0; }
-  player.weapon = i; player.shootCd = Math.max(player.shootCd, i ? 0.28 : 0.15);
-  if (S2) { if (i) { S2.clip('draw', 0.4); S2.warmGun(WEAPONS[i].id, has(attOf(WEAPONS[i]), 'muzzle')); } } else tone(1200, 0.03, 'sine', 0.15);
+  player.weapon = i; player.shootCd = Math.max(player.shootCd, i ? 0.28 * tuneOf(WEAPONS[i]).draw : 0.15); ACT.still();
+  if (S2) { if (i) { S2.clip('draw', 0.4); S2.warmGun(WEAPONS[i].id, tuneOf(WEAPONS[i]).quiet); } } else tone(1200, 0.03, 'sine', 0.15);
   if (player.rig) { const w = WEAPONS[player.weapon]; showGun(player.rig, w.id); }
   {
     const w = WEAPONS[player.weapon];
@@ -7831,13 +7839,14 @@ let hitT = 0;
 function hitMarker(head) { const c = $('cross'); c.classList.remove('hit', 'head'); void c.offsetWidth; c.classList.add('hit'); if (head) c.classList.add('head'); clearTimeout(hitT); hitT = setTimeout(() => c.classList.remove('hit', 'head'), 180); if (S2) S2.clip('mark', head ? 0.6 : 0.35); }
 // ---- the gun in your hands (src/guns/specs.js): rounds in the magazine (player.arsenal counts every round you have,
 // these included), the reload under way, the spread opening up, the kick still settling, the action cycling
-const GUN = { mag: {}, rel: null, bloom: 0, up: 0, cu: 0, side: 0, cs: 0, drift: 0, spin: 0, cyc: 99, brass: 0, down: false };
-const gunSpec = w => (w && GUNS[w.id]) || null, attOf = w => ((save.attach || {})[w.id]) || {}, magSize = w => magOf(w.id, attOf(w));
+const GUN = { mag: {}, rel: null, bloom: 0, spin: 0, cyc: 99, brass: 0, down: false };
+const ACT = createAction({ THREE, drop: (m, g) => GFXG.dropMag && GFXG.dropMag(m, g) }); // src/guns/action.js: the kick, the slide, the magazine in the hand
+const gunSpec = w => (w && GUNS[w.id]) || null, attOf = w => ((save.attach || {})[w.id]) || {}, magSize = w => magOf(w.id, attOf(w)), tuneOf = w => tune(w.id, attOf(w));
 function inMag(w) { const n = magSize(w), all = player.arsenal[w.id] | 0; if (!n) return all; const m = GUN.mag[w.id]; return Math.min(all, m === undefined ? n : m); }
 function reloadGun(auto) {
   const w = WEAPONS[player.weapon], G = gunSpec(w), n = w && G && G.mag ? magSize(w) : 0; if (!n || GUN.rel || GAMES.noShoot()) return false;
   const have = inMag(w), need = Math.min(n, player.arsenal[w.id] | 0) - have; if (need <= 0) { if (!auto && S2) S2.clip('dry', 0.25); return false; }
-  const quick = (1 - 0.08 * upLv(w, 'rate')) * (player.inCar ? 1.15 : 1);
+  const quick = (1 - 0.08 * upLv(w, 'rate')) * (player.inCar ? 1.15 : 1) * tuneOf(w).reload;
   GUN.rel = { id: w.id, t: 0, dur: (G.shell ? G.shell * need + G.reload : G.reload) * quick, shell: G.shell ? G.shell * quick : 0, put: 0, need, step: 0, empty: have === 0 }; return true;
 }
 function stepReload(dt) {
@@ -7846,7 +7855,7 @@ function stepReload(dt) {
   if (R.shell) { while (R.put < R.need && R.t >= (R.put + 0.8) * R.shell) { R.put++; GUN.mag[w.id] = inMag(w) + 1; if (S2) S2.clip('shell', 0.5); } if (R.t > R.shell * R.need + 0.12 && !R.racked) { R.racked = true; GUN.cyc = 0; GUN.dryCyc = true; if (S2) S2.clip('rack', 0.55); } }
   else if (w.id === 'rpg' || w.id === 'gl') { cue(0.22, 'magout', 0.4); cue(0.62, 'tube', 0.6); }
   else { cue(0.14, 'magout', 0.5); cue(0.56, 'magin', 0.6); if (R.empty || w.id === 'sniper') cue(0.8, 'rack', 0.55); }
-  if (k >= 1) { GUN.mag[w.id] = Math.min(magSize(w), player.arsenal[w.id] | 0); GUN.rel = null; }
+  if (k >= 1) { GUN.mag[w.id] = Math.min(magSize(w) + (R.empty || R.shell || w.id === 'rpg' || w.id === 'gl' ? 0 : 1), player.arsenal[w.id] | 0); GUN.rel = null; } // not run dry: one more stays in the chamber
 }
 // a point on the gun as it's held (its muzzle, its ejection port), in the world; from the car, the window
 const _gunp = new THREE.Vector3();
@@ -7867,61 +7876,73 @@ function bulletHit(o, d, hit, hp, k, first) { // what the round does where it la
   else if (hit.ped) snd('flesh', 0.5);
 }
 function throwBrass(w, G) { const p = !player.inCar && G.casing && gunPoint('eject'); if (!p) return; const m = player.rig.guns[w.id], s = new THREE.Vector3(-1, 0, 0).applyQuaternion(m.getWorldQuaternion(new THREE.Quaternion())), back = w.id === 'minigun' ? 0 : 0.7; GFXG.casing(p, s.multiplyScalar(rand(1.7, 2.8)).add(_sp.set(-_sd.x * back + rand(-.3, .3), w.id === 'minigun' ? rand(-1, 0) : rand(1.2, 2.2), -_sd.z * back + rand(-.3, .3))), G.casing[0], G.casing[1], G.casing[2] || 0); }
+// a round on its way: what is near is hit at once, what is far when it gets there, a little lower (g over the time it took)
+const FLIGHT = [];
+function flyShot(b, muzzle) {
+  const seg = Math.min(b.left, b.gone ? 80 : 60), hit = hitscan(b.o, b.d, seg, player.inCar ? 'player' : null), first = b.gone === 0; let hp = b.o.clone().addScaledVector(b.d, hit.t); const struck = RANGES && RANGES.ray(b.o, b.d, hit.t);
+  if (first && b.k === 0 && b.G && b.G.tracer && player.shots % b.G.tracer === 0) GFXG.tracer(muzzle, struck ? struck.p : hit.t < seg - 0.01 ? hp : b.o.clone().addScaledVector(b.d, Math.min(b.left, 260)), b.v);
+  if (struck) { RANGES.hit(struck, b); return; } if (hit.t < seg - 0.01) { landShot(b, hit, hp); return; }
+  b.o.copy(hp); b.o.y -= 4.9 * (seg / b.v) ** 2; b.d.y -= 9.8 * seg / (b.v * b.v); b.d.normalize(); b.gone += seg; b.left -= seg; b.t = seg / b.v; if (b.left > 1) FLIGHT.push(b); else if (b.k === 0) bus.emit('shot:fired', { from: 'player', hit });
+}
+function stepShots(dt) { for (let i = FLIGHT.length - 1; i >= 0; i--) { const b = FLIGHT[i]; if ((b.t -= dt) <= 0) { FLIGHT.splice(i, 1); flyShot(b, null); } } }
+function landShot(b, hit, hp) {
+  const { w, G, T, o, d, k } = b, fall = clamp(1.2 - 0.6 * (b.gone + hit.t) / (w.range * T.range), 0.55, 1); // it loses its punch on the way
+  bulletHit(o, d, hit, hp, w.pellets ? 0.45 : 1, k === 0);
+  if (hit.ped && k === 0) { hitMarker(hit.head); if (hit.head) ACH.bump('headshots'); }
+  if (CH.boom && k === 0) explosionAt(hp.x, hp.y, hp.z, 4.5, 'player');
+  if (hit.ped) {
+    const p = hit.ped, dmg = (hit.head ? Math.max(150, w.dmg[1] * 2) : rand(w.dmg[0], w.dmg[1]) * fall) * dmgMul(w) * T.dmg, wasCop = p.isCop; p.hitDir = d;
+    if (w.push && p.state !== 'dead') p.knock(d.x * w.push, 3, d.z * w.push, dmg, 'player'); else p.damage(dmg, 'player');
+    if (p.state !== 'dead') crime('assault', p.pos.x, p.pos.z, wasCop ? 3 : 2, p);
+  } else if (hit.car) {
+    damageCar(hit.car, w.car, 'player');
+    if (hit.car.driver === 'ai' && Math.random() < 0.3) { const pd = ejectDriver(hit.car, false); pd.scare(player.pos.x, player.pos.z, 'gun'); }
+    if (hit.car.isCop) crime('assault', hp.x, hp.z, 2);
+  } else if (hit.heli) hit.heli.health -= w.car * 1.3;
+  if (k === 0) bus.emit('shot:fired', { from: 'player', hit });
+}
 function playerShoot() {
   if (GAMES.noShoot()) return; // crew garages: only the seeker has a weapon
-  const w = WEAPONS[player.weapon]; if (!w || !w.id || w.id === 'fists') return; const G = gunSpec(w), A = attOf(w);
+  const w = WEAPONS[player.weapon]; if (!w || !w.id || w.id === 'fists') return; const G = gunSpec(w), T = tuneOf(w);
   if ((player.arsenal[w.id] | 0) <= 0) { if (S2) S2.clip('dry', 0.5); notify(`Out of ${w.name.toLowerCase()} ammo.`, '', 1600); player.shootCd = 0.4; cycleWeapon(-1); return; }
   if (GUN.rel) { if (GUN.rel.shell && inMag(w) > 0) GUN.rel = null; else return; } // a shotgun fires with what's in it
   if (G && G.mag && inMag(w) <= 0) { if (S2) S2.clip('dry', 0.5); player.shootCd = 0.25; reloadGun(true); return; }
   if (G && G.spin && GUN.spin < 1) return; // the barrels come up to speed first
   if (G && G.mag) GUN.mag[w.id] = inMag(w) - 1;
-  const steady = (has(A, 'grip') ? ATTACH.grip.kick : 1) * (player.aiming ? 0.8 : 1) * (player.crouch ? 0.8 : 1), quiet = has(A, 'muzzle');
-  player.arsenal[w.id]--; player.shootCd = cdOf(w); player.shots = (player.shots || 0) + 1; player.rig.punch = 0; player.rig.recoil = Math.min(2, (player.rig.recoil || 0) + ((HOLD[w.id] || {}).kick ?? 0.5) * steady); GUN.cyc = 0; GUN.dryCyc = false;
+  const steady = (player.aiming ? 0.8 : 1) * (player.crouch ? 0.8 : 1), quiet = T.quiet;
+  player.arsenal[w.id]--; player.shootCd = cdOf(w); player.shots = (player.shots || 0) + 1; player.rig.punch = 0; if (!G) player.rig.recoil = Math.min(2, (player.rig.recoil || 0) + ((HOLD[w.id] || {}).kick ?? 0.5) * steady); GUN.cyc = 0; GUN.dryCyc = false;
   camera.getWorldDirection(_sd);
   const o = camera.position.clone().addScaledVector(_sd, cam.dist * 0.9), muzzle = gunPoint('muzzle');
   if (G) { // the kick: up and a little to one side, most of it settling back, some of it yours to pull down
-    const up = G.up * steady * rand(0.85, 1.15); GUN.up += up; GUN.drift += up * 0.28; GUN.side += rand(-1, 1) * G.side * steady; shake = Math.max(shake, G.shake * (quiet ? 0.7 : 1));
+    ACT.fire(G, T, steady); shake = Math.max(shake, G.shake * (quiet ? 0.7 : 1));
   }
   const snapped = CH.aimbot && aimbotDir(o, _sd, w.range || 300);
-  if (w.proj) { if (G) GFXG.muzzle(muzzle, _sd, G.flash, w.id === 'gl'); launchProjectile(w.proj, muzzle, _sd.clone()); return; }
-  const move = player.inCar ? 1 : 1 + Math.min(1, player.speed / 6) * 0.6 + (player.air > 0.1 ? 1.2 : 0), hipK = has(A, 'laser') ? ATTACH.laser.hip : 1, aimK = has(A, 'optic') ? ATTACH.optic.aim : 1;
+  if (w.proj) { if (G) GFXG.muzzle(muzzle, _sd, G.flash, w.id === 'gl', w.id === 'gl' ? 'can' : 'tube'); launchProjectile(w.proj, muzzle, _sd.clone()); return; }
+  const move = player.inCar ? 1 : 1 + Math.min(1, player.speed / 6) * 0.6 + (player.air > 0.1 ? 1.2 : 0), hipK = T.hip, aimK = T.aim;
   const spread = snapped ? 0 : (player.aiming ? w.aim * aimK : w.spread * hipK * move) * accMul(w) * (w.pellets ? 1 : 1 + GUN.bloom); if (G) GUN.bloom = Math.min(G.bloom[1] - 1, GUN.bloom + G.bloom[0]);
   for (let k = 0; k < (w.pellets || 1); k++) {
     const d = _sd.clone().add(_sp.set(rand(-spread, spread), rand(-spread, spread), rand(-spread, spread))).normalize();
-    const hit = hitscan(o, d, w.range, player.inCar ? 'player' : null), hp = o.clone().addScaledVector(d, hit.t), fall = clamp(1.2 - 0.6 * hit.t / w.range, 0.55, 1); // it loses its punch on the way
-    if (G && G.tracer && player.shots % G.tracer === 0) GFXG.tracer(muzzle, hp, G.v);
-    if (hit.t < w.range - 0.5) bulletHit(o, d, hit, hp, w.pellets ? 0.45 : 1, k === 0);
-    if (hit.ped && k === 0) { hitMarker(hit.head); if (hit.head) ACH.bump('headshots'); }
-    if (CH.boom && k === 0 && hit.t < w.range - 1) explosionAt(hp.x, hp.y, hp.z, 4.5, 'player');
-    if (hit.ped) {
-      const p = hit.ped, dmg = (hit.head ? Math.max(150, w.dmg[1] * 2) : rand(w.dmg[0], w.dmg[1]) * fall) * dmgMul(w) * (quiet ? ATTACH.muzzle.dmg : 1), wasCop = p.isCop; p.hitDir = d;
-      if (w.push && p.state !== 'dead') p.knock(d.x * w.push, 3, d.z * w.push, dmg, 'player'); else p.damage(dmg, 'player');
-      if (p.state !== 'dead') crime('assault', p.pos.x, p.pos.z, wasCop ? 3 : 2, p);
-    } else if (hit.car) {
-      damageCar(hit.car, w.car, 'player');
-      if (hit.car.driver === 'ai' && Math.random() < 0.3) { const pd = ejectDriver(hit.car, false); pd.scare(player.pos.x, player.pos.z, 'gun'); }
-      if (hit.car.isCop) crime('assault', hp.x, hp.z, 2);
-    } else if (hit.heli) hit.heli.health -= w.car * 1.3;
-    if (k === 0) bus.emit('shot:fired', { from: 'player', hit });
+    const v = (G ? G.v : 400) * T.v; d.y += 4.9 * (v > 600 ? 100 : 25) / (v * v); // sighted in at a hundred metres, a handgun at twenty-five
+    flyShot({ w, G, T, o: o.clone(), d, v, left: w.range * T.range, gone: 0, k, t: 0 }, muzzle);
   }
-  GFXG.muzzle(muzzle, _sd, G ? G.flash : 0.5, quiet); if (G && G.casing) { if (G.cycle) GUN.brass = G.cycle; else throwBrass(w, G); }
+  const gm = player.rig.guns && player.rig.guns[w.id], dev = gm ? gm.userData.device : 'bare'; GFXG.muzzle(muzzle, _sd, (G ? G.flash : 0.5) * (quiet ? 1 : T.flash), quiet, dev, gm); if (G && G.casing) GUN.brass = ACT.ejectAt(G, gm && gm.userData);
   if (S2) S2.gun(w.id, 1, 0, quiet); else sfx.gun(w.id === 'sniper' || w.id === 'shotgun' ? 1.4 : w.id === 'minigun' || w.id === 'smg' ? 0.6 : 1);
   if (!quiet || peds.some(p => p.state !== 'dead' && hyp(p.pos.x - player.pos.x, p.pos.z - player.pos.z) < 9)) { crime('gunfire', player.pos.x, player.pos.z, 1); if (NATURE.fauna) NATURE.fauna.startle(player.pos.x, player.pos.z, quiet ? 25 : 90); } /* the birds go up */ // suppressed, only someone close by hears it
 }
 // once a frame: the reload, the kick, the spread closing up, the action and the barrels
 function updateGun(dt) {
   const w = WEAPONS[player.weapon], G = gunSpec(w), m = G && player.rig.guns && player.rig.guns[w.id]; stepReload(dt);
-  const settle = G ? G.settle : 8, f = Math.min(1, dt * 26); GUN.up *= Math.exp(-settle * dt); GUN.side *= Math.exp(-settle * dt);
-  { const a = (GUN.up - GUN.cu) * f, b = (GUN.side - GUN.cs) * f, c = GUN.drift * f; GUN.cu += a; GUN.cs += b; GUN.drift -= c; if (Math.abs(a) + Math.abs(b) + c > 1e-6) { cam.pitch = clamp(cam.pitch - a - c, -0.35, 1.25); cam.yaw += b; } }
+  stepShots(dt); prepGuns(dt);
   GUN.bloom = Math.max(0, GUN.bloom - dt * 4.5); { const c = $('cross'), s = (1 + GUN.bloom * 0.35).toFixed(2); if (hudFx.bloom !== s) { hudFx.bloom = s; c.style.scale = s; } }
   if (GUN.brass > 0 && (GUN.brass -= dt) <= 0 && G && G.cycle && !player.dead) { camera.getWorldDirection(_sd); throwBrass(w, G); }
   const spinning = G && G.spin && mouseDown && !player.dead && (player.arsenal[w.id] | 0) > 0 && !GAMES.noShoot(); if (spinning && !GUN.down && S2) S2.clip('spin', 0.5); GUN.down = !!spinning; GUN.spin = clamp(GUN.spin + (spinning ? dt / G.spin : -dt / 1.4), 0, 1);
-  GUN.cyc += dt; if (m && m.visible) {
-    const U = m.userData, R = GUN.rel; if (U.barrels) U.barrels.rotation.z += GUN.spin * 34 * dt;
-    if (U.slide) { const t = GUN.cyc - (G.cycle && !GUN.dryCyc ? G.cycle : 0), T = G.cycle ? 0.24 : Math.min(0.085, w.cd * 0.8 || 0.08), k = t > 0 && t < T ? Math.sin(Math.PI * Math.pow(t / T, 0.7)) : 0; U.slide.position.z = -U.travel * Math.max(k, G.mag && !G.cycle && inMag(w) === 0 && !R ? 1 : R && R.empty && !R.shell && R.t / R.dur < 0.84 && !G.cycle ? 1 : 0); } // locked back when it's empty
-    if (U.mag && G.mag) { const k = R && !R.shell ? R.t / R.dur : 1, out = k < 0.14 ? 0 : k < 0.26 ? (k - 0.14) / 0.12 : k < 0.44 ? 1 : k < 0.56 ? 1 - (k - 0.44) / 0.12 : 0; if (w.id === 'rpg') { U.mag.visible = R ? k > 0.44 : inMag(w) > 0; U.mag.position.z = out * 0.35; } else { U.mag.visible = !(out >= 1); U.mag.position.y = -out * 0.13; } }
-    if (U.laser) U.laser.visible = player.aiming || mouseDown; GFXG.barrelSmoke(m.localToWorld(_gunp.copy(U.muzzle)), dt);
-  }
+  GUN.cyc += dt; { const live = G && m && m.visible, U = live ? m.userData : null, R = GUN.rel, T = G ? tuneOf(w) : null;
+    ACT.step(dt, { G, T, U, cyc: GUN.cyc, dry: GUN.dryCyc, R, rounds: G ? inMag(w) : 1, down: mouseDown && !player.dead, aiming: player.aiming, still: clamp(1 - player.speed / 5, 0, 1), low: player.crouch, cd: w.cd });
+    const V = ACT.view; if (Math.abs(V.up) + Math.abs(V.side) > 1e-7) { cam.pitch = clamp(cam.pitch - V.up, -0.35, 1.25); cam.yaw += V.side; } if (G) player.rig.recoil = ACT.arm;
+    if (U) { if (U.barrels) U.barrels.rotation.z += GUN.spin * 34 * dt;
+      if (U.mag && (w.id === 'rpg' || w.id === 'gl')) { const k = R ? R.t / R.dur : 1, out = k < 0.14 ? 0 : k < 0.26 ? (k - 0.14) / 0.12 : k < 0.44 ? 1 : k < 0.56 ? 1 - (k - 0.44) / 0.12 : 0; if (w.id === 'rpg') { U.mag.visible = R ? k > 0.44 : inMag(w) > 0; U.mag.position.z = out * 0.35; } else { U.mag.visible = out < 1; U.mag.position.y = -out * 0.13; } }
+      if (U.laser) U.laser.visible = player.aiming || mouseDown; if (U.material) { const h = Math.max(0, GFXG.heat - 0.9) * 1.1; U.material.userData.u.uHot.value = h; } GFXG.barrelSmoke(m.localToWorld(_gunp.copy(U.muzzle)), dt, U.device); } }
+  { const S = GSHOPS && !player.inCar && GSHOPS.roomAt(player.pos.x, player.pos.z, player.pos.y); GMOD.finish.room(S ? GSHOPS.probe(S) : RANGES ? RANGES.probe(player.pos) : null); GMOD.finish.see(PATINA && POST.R ? POST.R.last : null, camera); } // what the metal reflects: the room, and what was on the screen
   GFXG.update(dt);
 }
 const gunText = w => { const G = gunSpec(w), all = player.arsenal[w.id] | 0; if (!G || !G.mag) return `${w.name} ${all}`; return GUN.rel ? `${w.name} reloading` : `${w.name} ${inMag(w)} / ${all - inMag(w)}`; };
@@ -8139,14 +8160,15 @@ let shopOpen = false;
 function openShop(D) {
   if (shopOpen) return; shopOpen = true; travelOpen = true; keys.clear(); mouseDown = rightDown = false;
   if (document.pointerLockElement) document.exitPointerLock();
-  GUNSTAGE.D = D; GUNSTAGE.dist = 1; showHud(false); SHOP.openShop(D, player.weapon ? WEAPONS[player.weapon].id : ''); sfx.cash();
+  GUNSTAGE.D = D; GUNSTAGE.dist = 1; GUNSTAGE.look = null; showHud(false); SHOP.openShop(D, player.weapon ? WEAPONS[player.weapon].id : ''); sfx.cash();
 }
 function closeShop() { if (!shopOpen) return; shopOpen = false; travelOpen = false; SHOP.closeShop(); GUNSTAGE.D = null; camera.clearViewOffset(); camera.updateProjectionMatrix(); if (running) showHud(true); persist(); lockPointer(); }
 // the shop's own showroom: the camera at the bench, the chosen gun turning on it in the space left of the panel (drag to turn it, scroll to come closer)
-const GUNSTAGE = { D: null, dist: 1, drag: null, last: 0 };
+const GUNSTAGE = { D: null, dist: 1, drag: null, last: 0, look: null, at: [0, 0], near: 0 }, MOUNT_TURN = { barrel: 0.4, muzzle: 0.75, optic: -0.35, grip: 0.3, laser: Math.PI - 0.5, mag: 0.15, stock: -0.6 }; // which way it turns to show you a mount
 function gunStage(dt) {
-  const S = GUNSTAGE.D && GUNSTAGE.D.shop; if (!S) return; if (!GUNSTAGE.drag && performance.now() - GUNSTAGE.last > 1800) S.turn += dt * 0.45;
-  GSHOPS.update(dt, player.pos); const V = GSHOPS.view(S, GUNSTAGE.dist); camera.fov = BASE_FOV; camera.position.copy(V.eye); camera.lookAt(V.at);
+  const S = GUNSTAGE.D && GUNSTAGE.D.shop; if (!S) return; const L = GUNSTAGE.look, f = Math.min(1, dt * 6), M = L && S.mounts && S.mounts[L]; if (!GUNSTAGE.drag && performance.now() - GUNSTAGE.last > 1800) { if (M) S.turn += wrapA(MOUNT_TURN[L] - S.turn) * Math.min(1, dt * 4.5); else S.turn += dt * 0.45; }
+  if (M) { GUNSTAGE.at[0] += (M[0] - GUNSTAGE.at[0]) * f; GUNSTAGE.at[1] += (M[1] - GUNSTAGE.at[1]) * f; } GUNSTAGE.near += ((M ? 1 : 0) - GUNSTAGE.near) * f; GMOD.finish.room(GSHOPS.probe(S)); GMOD.finish.see(PATINA && POST.R ? POST.R.last : null, camera);
+  GSHOPS.update(dt, player.pos); const V = GSHOPS.view(S, GUNSTAGE.dist, GUNSTAGE.at, GUNSTAGE.near); camera.fov = BASE_FOV; camera.position.copy(V.eye); camera.lookAt(V.at);
   if (POST.R) { POST.R.dof.focus = V.d * 0.9; POST.R.dof.k = 2; POST.R.dof.floor = 0; }
   const P = $('shop') && $('shop').firstElementChild, pw = P ? P.offsetWidth : 0; if (pw && pw < innerWidth * 0.8) camera.setViewOffset(innerWidth, innerHeight, pw / 2, 0, innerWidth, innerHeight); else camera.clearViewOffset(); camera.updateProjectionMatrix(); sky.position.copy(camera.position);
 }
@@ -8167,9 +8189,11 @@ function cdOf(w) { return (w.cd || 0.3) * (1 - SHOP.UPGRADES.rate.step * upLv(w,
 function accMul(w) { return (1 - SHOP.UPGRADES.acc.step * upLv(w, 'acc')) * (1 - 0.1 * skill('steady')) * (player.inCar ? 1 - 0.15 * skill('driveby') : 1); }
 // skills that only count against NPCs (other players' damage is capped by the room, server/nakama/index.js): Dead Eye, Outlaw
 function npcDmgMul() { return (skill('deadeye') && player.aiming && !player.inCar && player.speed < 0.5 ? 1.3 : 1) * (skill('outlaw') && police.wanted > 0 ? 1.15 : 1); }
-function weaponStats(w) {
+function weaponStats(w, att = attOf(w)) {
+  const T = tune(w.id, att), G = gunSpec(w);
   const per = w.dmg ? (w.dmg[0] + w.dmg[1]) / 2 * (w.pellets || 1) : w.id === 'airstrike' ? 900 : 320;
-  return { dmg: per * dmgMul(w) / 300, rate: Math.min(1, 0.05 / cdOf(w)), acc: w.spread ? 1 - w.spread * accMul(w) * 9 : 0.5, cap: maxOf(w) / ((w.max || 1) * 1.9) };
+  return { dmg: per * dmgMul(w) * T.dmg / 300, rate: Math.min(1, 0.05 / cdOf(w)), acc: w.spread ? 1 - (w.spread * (0.4 + 0.6 * T.hip) * 0.5 + w.aim * T.aim * 2.4) * accMul(w) * 9 : 0.5, cap: maxOf(w) / ((w.max || 1) * 1.9),
+    control: G ? 1 - Math.sqrt(G.up * T.kick / 0.09) * 0.95 : undefined, reach: w.range ? Math.sqrt(w.range * T.range / 800) : undefined, handling: G ? clamp(1.25 - 0.5 * T.draw * (0.6 + (HOLD[w.id].grip || 0)) - G.reload * T.reload * 0.09, 0, 1) : undefined, quiet: G ? clamp(1.08 - G.heard * T.heard / 130, 0, 1) : undefined, mag: G && G.mag ? Math.sqrt(magOf(w.id, att) / 90) : undefined, rounds: magOf(w.id, att) };
 }
 // ============================================================ fast travel (K)
 let travelOpen = false, TRAVEL = [], TESTER_FAST_TRAVEL = false;
@@ -8268,7 +8292,7 @@ function initExtras() {
   }
   if (!save.upgrades || typeof save.upgrades !== 'object') save.upgrades = {};
   SHOP.initShop({ weapons: WEAPONS, money: () => save.money, spend: n => { if (save.money < n) { tone(200, 0.08, 'square', 0.2); return false; } save.money -= n; haggle(n); return true; },
-    arsenal: player.arsenal, upgrades: save.upgrades, owned, maxOf, stats: weaponStats, notify, sfx, close: closeShop, icons: WICONS, fitted: id => ((save.attach || {})[id]) || {}, fit: fitGun, input: gunStageInput, stage: (id, f) => { if (GSHOPS && GUNSTAGE.D) GSHOPS.stage(GUNSTAGE.D.shop, id, f); },
+    arsenal: player.arsenal, upgrades: save.upgrades, owned, maxOf, stats: weaponStats, notify, sfx, close: closeShop, icons: WICONS, fitted: id => ((save.attach || {})[id]) || {}, fit: fitGun, look: k => { GUNSTAGE.look = k; GUNSTAGE.last = 0; }, click: () => { if (S2) S2.clip('magin', 0.35); }, input: gunStageInput, stage: (id, f) => { if (GSHOPS && GUNSTAGE.D) GSHOPS.stage(GUNSTAGE.D.shop, id, f); },
     onBuy: (kind, w, k, lv) => { bus.emit('shop:buy', { kind, weapon: w.id, upgrade: k, level: lv }); if (kind === 'buy') player.weapon = WEAPONS.indexOf(w); persist(); } });
   setupDealer(); setupTravel(); setupGarage(); setupCarDealers(); initRegionBanner();
   try { if (SHOP_PLAN) PLAZA = buildShops({ THREE, scene, PLAN: SHOP_PLAN, heightAt, addInteract, notify, sfx, hour: () => hour, inCar: () => player.inCar, brandCanvas: n => { const k = brandKeyOf(n), t = k && brandLogo(THREE, k, 4); return t ? t.image : null; }, interiorOpen: s => !!INTERIORS && INTERIORS.isOpen(s), lamps: () => LFIELD });
@@ -8901,7 +8925,8 @@ function updatePlayer(dt) {
   r.gun.visible = player.weapon > 0;
   if (r.human) { // the Rocketbox player: real gun models, arms posed along the camera's aim
     r.ownAim = true; const w = WEAPONS[player.weapon]; showGun(r, w.id);
-    if (player.weapon > 0) { const aim = player.aiming || mouseDown, R = GUN.rel; if (aim) camera.getWorldDirection(_v3); else if (R) _v3.set(Math.sin(player.rotY), -0.12, Math.cos(player.rotY)).normalize(); const m = r.guns && r.guns[w.id]; holdWeapon(r, aim || R ? _v3 : null, { ...(HOLD[w.id] || {}), dt, reload: R ? (R.shell ? (R.t / R.shell) % 1 : R.t / R.dur) : undefined, shells: !!(R && R.shell), well: m && m.userData.well }); }
+    if (player.weapon > 0) { const aim = player.aiming || mouseDown, R = GUN.rel; if (aim) camera.getWorldDirection(_v3); else if (R) _v3.set(Math.sin(player.rotY), -0.12, Math.cos(player.rotY)).normalize(); const m = r.guns && r.guns[w.id]; holdWeapon(r, aim || R ? _v3 : null, { ...(HOLD[w.id] || {}), dt, reload: R ? (R.shell ? (R.t / R.shell) % 1 : R.t / R.dur) : undefined, shells: !!(R && R.shell), well: m && m.userData.well, ...(m && m.userData.hand && (HOLD[w.id].grip || 0) >= 0.15 ? { grip: m.userData.hand[0] - (m.userData.pump ? m.userData.travel * ACT.back : 0) } : {}) });
+      if (m && (aim || R)) { r.gun.rotateX(-ACT.flip); r.gun.rotateZ(ACT.roll); } const B = m && bones(r); if (B && B.lh) { if (R) r.g.updateMatrixWorld(true); ACT.hands(m, B.lh, R); } }
   }
 }
 
@@ -10029,7 +10054,7 @@ function updateCamera(dt) {
     if (simTime - cam.lastMouse > 1.5 && sp > 2) { const want = Math.atan2(inCar.vel.x, inCar.vel.y) + Math.PI; const back = inCar.speed < -1 ? inCar.rotY : want; cam.yaw += wrapA(back - cam.yaw) * Math.min(1, dt * 2.5); cam.pitch = lerp(cam.pitch, 0.22, dt); }
     camera.fov = lerp(camera.fov, BASE_FOV + clamp(sp * 0.4, 0, 18), dt * 2); camera.updateProjectionMatrix();
     dist = 9 + clamp(sp * 0.06, 0, 3);
-  } else { const want = aiming ? [48, 30, 14][scope] : BASE_FOV; if (Math.abs(camera.fov - want) > 0.1) { camera.fov = lerp(camera.fov, want, Math.min(1, dt * 10)); camera.updateProjectionMatrix(); } }
+  } else { const glass = aiming && scope ? tuneOf(WEAPONS[player.weapon]).zoom || (WEAPONS[player.weapon].id === 'sniper' ? 10 : 0) : 0, want = aiming ? [48, 30, glass ? 48 / (1 + (glass - 1) * 0.27) : 14][scope] : BASE_FOV; if (Math.abs(camera.fov - want) > 0.1) { camera.fov = lerp(camera.fov, want, Math.min(1, dt * 10)); camera.updateProjectionMatrix(); } }
   $('scope').hidden = !(aiming && scope === 2); document.body.classList.toggle('scoped', !!(aiming && scope));
   const ty = f.y + (inCar ? 2.0 : (player.dead ? 0.5 : 1.65));
   const tx = f.x + (aiming ? Math.cos(cam.yaw) * 0.6 : 0), tz = f.z + (aiming ? -Math.sin(cam.yaw) * 0.6 : 0);
@@ -10060,7 +10085,8 @@ function updateCamera(dt) {
   if (shake > 0) { camera.position.x += rand(-1, 1) * shake * 0.4; camera.position.y += rand(-1, 1) * shake * 0.3; shake = Math.max(0, shake - dt * 2); }
   sky.position.copy(camera.position);
   if (inCar && nightAmount > 0.3) { headlight.intensity = 400; headlight.position.set(inCar.pos.x + inCar.fx * 2.4, inCar.pos.y + 1.0, inCar.pos.z + inCar.fz * 2.4); headlight.target.position.set(inCar.pos.x + inCar.fx * 25, inCar.pos.y, inCar.pos.z + inCar.fz * 25); }
-  else headlight.intensity = 0;
+  else { const w = WEAPONS[player.weapon], gm = !player.dead && player.weapon > 0 && player.rig.guns && player.rig.guns[w.id], U = gm && gm.visible && gm.userData; // on foot it is the light on your gun, when it's dark or you aim
+    if (U && U.light && (player.aiming || mouseDown || nightAmount > 0.35)) { headlight.intensity = 90; gm.localToWorld(headlight.position.copy(U.light)); gm.localToWorld(headlight.target.position.copy(U.light).setZ(U.light.z + 20)); } else headlight.intensity = 0; }
 }
 
 // ============================================================ minimap + big map (aerial photo underlay)
