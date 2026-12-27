@@ -264,4 +264,23 @@ Two tools for trying things quickly: `shadercheck.mjs` compiles the patched shad
 
 The two lower levels (`--lod 1`, `--lod 2`) come to 13,793 and 4,987 triangles, so inside the budget, but both still use 4 draws, and 14.1 and 3.5 MB of textures, a little over it. Coarse layers of clothes get more room between them so that they don't poke through each other. They have only been checked in the small preview, not in a browser.
 
-Not done: he is not in the game yet (no entry in the loader), and he has only been drawn on the viewer's bare ground.
+**In the game's code.** He is the default player (`Hero_Marco` in `assets/humans/outlaws.json`): `src/humans.js` loads the close file first and the two others behind it, and shows one of them by distance (8 and 26 m); `src/people/life.js` moves the face, `src/story/story.js` gives him the words of the subtitles. Whoever isn't near keeps still faces. `peopleview.mjs --moves=...` draws him with the game's own loader and clips.
+
+**Soft edges that never arrived.** Hair, brows and lashes looked cut out with scissors. The shader worked out how much of a pixel each hair covers, but three.js 0.160 sets the alpha of every material that isn't `transparent` back to 1 just before it is written (`OPAQUE`), so the graphics card counted every touched pixel as full. `looks.js` now takes that switch out for hair. Where a pixel has only one sample, hairs cover a share of the pixels instead.
+
+## The character editor
+
+`tools/character-editor/` is a page: a person to turn round, 82 sliders and colour fields in seven tabs, day, evening and studio light, undo, shuffle, five people to start from. *Download character* gives `NAME.character.json`, which is the very description the builder reads. Open it with `python3 -m http.server 8642` at `/tools/character-editor/`, or make a folder that stands alone with `pack.mjs OUT`.
+
+```
+python3 from_editor.py NAME.character.json            the full person, as Marco was made (add --fast for a first look)
+python3 from_editor.py NAME.character.json --game OUT.glb    and the game file
+python3 editor_data.py marco_r4o ../../character-editor/data   the page's data again, after the builder changed (--quick: shape only)
+node tools/character-editor/check.mjs --out DIR numbers frames marco:Marco,face,day,24     the page in a headless browser
+```
+
+**Why the page can be quick and still tell the truth.** In the builder every measure moves each point of the body along a fixed line, so shapes add up: the page holds 69 such movements and adds them. Skin colour is a product of layers, so the page holds the layers as pictures and multiplies them on the graphics card; a colour slider only changes a number. Hair is grown again by the same rules, with a few locks where the builder draws every strand. Checked on five people: face and body lie within 0.08 mm of the builder's, except 34 points inside the mouth, which are moved on purpose to close the teeth.
+
+**What it cannot show.** Clothes keep the folds of the person they were draped on (the builder drapes them anew). Age changes the skin, not yet the sag of the face. The game file of a person with a buzz cut or a beard isn't solved: `cards.py` only knows longer hair.
+
+New in the builder for this: long hair that parts, goes over the ears and lies on neck and shoulders; grey drawn strand by strand; freckles and moles that stay where they are while you change their number (`skin.marks`); bald heads and beards of any length.
