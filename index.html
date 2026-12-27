@@ -8183,7 +8183,7 @@ function closeShop() { if (!shopOpen) return; shopOpen = false; travelOpen = fal
 const GUNSTAGE = { D: null, dist: 1, drag: null, last: 0, look: null, at: [0, 0], near: 0 }, MOUNT_TURN = { barrel: 0.4, muzzle: 0.75, optic: -0.35, grip: 0.3, laser: Math.PI - 0.5, mag: 0.15, stock: -0.6 }; // which way it turns to show you a mount
 function gunStage(dt) {
   const S = GUNSTAGE.D && GUNSTAGE.D.shop; if (!S) return; const L = GUNSTAGE.look, f = Math.min(1, dt * 6), M = L && S.mounts && S.mounts[L]; if (!GUNSTAGE.drag && performance.now() - GUNSTAGE.last > 1800) { if (M) S.turn += wrapA(MOUNT_TURN[L] - S.turn) * Math.min(1, dt * 4.5); else S.turn += dt * 0.45; }
-  if (M) { GUNSTAGE.at[0] += (M[0] - GUNSTAGE.at[0]) * f; GUNSTAGE.at[1] += (M[1] - GUNSTAGE.at[1]) * f; } GUNSTAGE.near += ((M ? 1 : 0) - GUNSTAGE.near) * f; GMOD.finish.room(GSHOPS.probe(S)); GMOD.finish.see(PATINA && POST.R ? POST.R.last : null, camera);
+  if (M) { GUNSTAGE.at[0] += (M[0] - GUNSTAGE.at[0]) * f; GUNSTAGE.at[1] += (M[1] - GUNSTAGE.at[1]) * f; } GUNSTAGE.near += ((M ? 1 : 0) - GUNSTAGE.near) * f; GMOD.finish.room(GSHOPS.probe(S)); GMOD.finish.hold(0); GMOD.finish.see(PATINA && POST.R ? POST.R.last : null, camera);
   GSHOPS.update(dt, player.pos); const V = GSHOPS.view(S, GUNSTAGE.dist, GUNSTAGE.at, GUNSTAGE.near); camera.fov = BASE_FOV; camera.position.copy(V.eye); camera.lookAt(V.at);
   if (POST.R) { POST.R.dof.focus = V.d * 0.9; POST.R.dof.k = 2; POST.R.dof.floor = 0; }
   const P = $('shop') && $('shop').firstElementChild, pw = P ? P.offsetWidth : 0; if (pw && pw < innerWidth * 0.8) camera.setViewOffset(innerWidth, innerHeight, pw / 2, 0, innerWidth, innerHeight); else camera.clearViewOffset(); camera.updateProjectionMatrix(); sky.position.copy(camera.position);

@@ -544,7 +544,8 @@ Tried out on paper, steel and clay. Nothing here adds blood or wounds; what a hi
   the highlight is drawn out across the cutter's lines, not a round spot. A film of oil lies over the metal and over oiled walnut: a second, sharp,
   faint shine on top of the soft one, strongest at a glancing angle, gone where there is dust or soot. In corners the parts light each other with
   their own colour instead of going black. Whoever holds it stands in its reflection, so the back of a gun is darker than the front. Coated glass
-  turns from violet to green as it tilts. Bright wear is grey steel with a soft edge, not chalk.
+  turns from violet to green as it tilts. Indoors each lamp lights wood and plastic from where it hangs, and a sight or a stock throws a soft shadow
+  on the part below it. Bright wear is grey steel with a soft edge, not chalk.
 - **Triggers** are hollow at the front where the finger lies, the tip curling forward, crowned or ribbed, a narrower web behind, hung on the pin you can
   see, through a slot in the frame, with 5 mm of room under the tip.
 - **Relief is depth, not print.** Chequering, knurling, stippling and engraving are seen into from the side: the near walls hide the far ones and the
