@@ -11,7 +11,7 @@ const V = 'src/nature/vegetation.js', P = 'src/nature/proctrees.js', I = 'index.
 export const bark = [
   [P, 'grey: [0, 0.02], gum: [1, 0.005], syc: [2, 0.006], manz: [3, 0.008], brown: [4, 0.012], pine: [5, 0.022], birch: [1, 0.004]', 'grey: [0, 0.03], gum: [1, 0.007], syc: [2, 0.009], manz: [3, 0.011], brown: [4, 0.019], pine: [5, 0.034], birch: [1, 0.005]'],
   [V, 'vec3 barkG = vec3(0.0); vec2 bkA', 'vec3 barkG = vec3(0.0), barkL = vec3(0.0); float barkSun = 1.0, barkAo = 1.0; vec2 bkA'],
-  [V, `min(vLay.z * 1e-4, 0.03 / max(length(U), 1e-3)), near = 1.0 - smoothstep(4.0, 9.0, dist);`, `min(vLay.z * 1e-4, 0.045 / max(length(U), 1e-3)), near = 1.0 - smoothstep(9.0, 18.0, dist);`],
+  [V, `min(vLay.z * 1e-4, 0.03 / max(length(U), 1e-3)), near = 1.0 - smoothstep(4.0, 9.0, dist);`, `min(vLay.z * 1e-4, 0.045 / max(length(U), 1e-3)), near = 1.0 - smoothstep(9.0, 18.0, dist); if (!gl_FrontFacing && near > 0.0 && vLay.w > 0.5) discard; /* the trunk's far inside must not show, black, where the ridges cut its edge */`],
   [V, `    vec3 V = normalize(vViewPosition), s = -(V - N * dot(V, N)) / max(dot(V, N), 0.3) * deep * near; vec2 st = vec2(dot(s, U), dot(s, W)) / 9.0; float h = 1.0, was = 1.0, b = BARKH(uv), pb = b;
     for (int i = 0; i < 9 && b < h; i++) { was = h; pb = b; h -= 1.0 / 9.0; uv += st; b = BARKH(uv); }
     float k = (b - h) / max((b - h) + (was - pb), 1e-3); uv -= st * clamp(k, 0.0, 1.0);
@@ -25,10 +25,10 @@ export const bark = [
     vec2 q = uv * vec2(3.7, 2.9) + 0.37, d = e * 2.0;
 #define BARKF(o) textureGrad(uArr, vec3(q + (o), vLay.x), gx * 3.7, gy * 3.7).a
     grain = BARKF(vec2(0.0)); barkG += (U * (BARKF(vec2(d.x, 0.0)) - grain) / d.x * 3.7 + W * (BARKF(vec2(0.0, d.y)) - grain) / d.y * 2.9) * deep * 0.07 * fine; grain = (grain - 0.5) * fine; }
-  if (near > 0.0 && vLay.w > 0.5) { barkL = normalize((viewMatrix * vec4(uSunDir, 0.0)).xyz); float lz = dot(barkL, N); if (lz > 0.03) { vec3 lt = (barkL - N * lz) / max(lz, 0.16) * deep; vec2 lu = vec2(dot(lt, U), dot(lt, W)); float sh = 0.0; for (int i = 1; i <= 6; i++) { float r = float(i) / 6.0 * (1.0 - h0); sh = max(sh, (BARKH(uv + lu * r) - h0 - r) * 5.0 / (0.35 + 2.0 * r)); } barkSun = 1.0 - clamp(sh, 0.0, 1.0) * near; } } // the ridges' shadows in the cracks
-  barkAo = vLay.w > 0.5 ? mix(1.0, 0.3 + 0.75 * smoothstep(0.02, 0.7, h0), on) : 1.0; float g = length(barkG);`],
+  if (near > 0.0 && vLay.w > 0.5) { barkL = normalize((viewMatrix * vec4(uSunDir, 0.0)).xyz); float lz = dot(barkL, N); if (lz > 0.03) { vec3 lt = (barkL - N * lz) / max(lz, 0.16) * deep; vec2 lu = vec2(dot(lt, U), dot(lt, W)); float sh = 0.0; for (int i = 1; i <= 6; i++) { float r = float(i) / 6.0 * (1.0 - h0); sh = max(sh, (BARKH(uv + lu * r) - h0 - r) * 3.2 / (0.35 + 2.0 * r)); } barkSun = 1.0 - 0.78 * clamp(sh, 0.0, 1.0) * near; } } // the ridges' shadows in the cracks
+  barkAo = vLay.w > 0.5 ? mix(1.0, 0.46 + 0.58 * smoothstep(0.0, 0.6, h0), on) : 1.0; float g = length(barkG);`],
   [V, `if (vLay.w > 0.5) t.rgb *= mix(1.0, 0.5 + 0.62 * smoothstep(0.08, 0.62, h0), on);`, `if (vLay.w > 0.5) t.rgb *= mix(1.0, mix(0.5 + 0.62 * smoothstep(0.08, 0.62, h0), 1.12 - 0.22 * h0 + 0.3 * grain, near), on);`],
-  [V, `          RE_Direct_Physical(directLight, geometryPosition,`, `          \${pack ? 'if (vLay.y < 0.5) { IncidentLight bl = directLight; if (dot(bl.direction, barkL) > 0.999) bl.color *= barkSun; bl.color *= 0.6 + 0.4 * barkAo; RE_Direct_Physical(bl, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight); return; }' : ''}
+  [V, `          RE_Direct_Physical(directLight, geometryPosition,`, `          \${pack ? 'if (vLay.y < 0.5) { IncidentLight bl = directLight; if (dot(bl.direction, barkL) > 0.999) bl.color *= barkSun; bl.color *= 0.8 + 0.2 * barkAo; RE_Direct_Physical(bl, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight); return; }' : ''}
           RE_Direct_Physical(directLight, geometryPosition,`],
   [V, `      .replace('#include <lights_fragment_end>', \`#include <lights_fragment_end>\n`, `      .replace('#include <lights_fragment_end>', \`#include <lights_fragment_end>\n        \${pack ? 'reflectedLight.indirectDiffuse *= barkAo; reflectedLight.indirectSpecular *= barkAo * barkAo;' : ''}\n`],
   [V, `'nearveg11'`, `'nearveg12'`],
