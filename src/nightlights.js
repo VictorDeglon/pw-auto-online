@@ -23,7 +23,7 @@ export function createNightLights(THREE, scene, n, { lamps = null, moths = true 
     update(camera, night, lampsNear, dt = 0.1, time = 0, warm = 0.4, room = null) {
       if (room && n) { for (let i = 0; i < n; i++) { const l = lights[i], q = room[i]; now[i] = null; heads[i] = null; l.intensity = q ? 26 * Math.min(1, 4 / Math.min(n, room.length)) : 0; if (q) { l.color.setRGB(1, 0.95, 0.86); l.position.set(q.x, q.y, q.z); l.target.position.set(q.x, q.y - 4, q.z); l.target.updateMatrixWorld(); } } inRoom = true; t = 0; return; }
       if (inRoom) { inRoom = false; t = 0; for (const l of lights) { l.intensity = 0; l.color.set(0xffd9a8); } }
-      if (n && night > 0.02) { for (let i = 0; i < n; i++) { const L = now[i], l = lights[i]; if (!L) continue; if (L.up) { l.color.setRGB(1, 0.97, 0.92); l.intensity = 34 * night; continue; } if (lamps) { lamps.state(L.x, L.z, st); l.color.setRGB(st.r, st.g * 0.93, st.b * 0.78); l.intensity = 30 * st.k; // (on the ground the glass and the dust in the air have warmed it)
+      if (n && night > 0.02) { for (let i = 0; i < n; i++) { const L = now[i], l = lights[i]; if (!L) continue; if (L.up) { l.color.setRGB(1, 0.97, 0.92); l.intensity = 34 * night; continue; } if (lamps) { lamps.state(L.x, L.z, st); l.color.setRGB(st.r, st.g * 0.93, st.b * 0.78); l.intensity = (L.low ? 15 : 30) * st.k; // (on the ground the glass and the dust in the air have warmed it)
         if (heads[i]) Object.assign(heads[i], st); } else l.intensity = 34 * night; } if (moth) moth.update(heads, time, warm); } else if (moth) moth.mesh.visible = false;
       t -= dt; if (t > 0 && night > 0.02) return; t = 0.25;
       if (!n) return;
@@ -37,9 +37,9 @@ export function createNightLights(THREE, scene, n, { lamps = null, moths = true 
         const l = lights[i], L = list[i];
         now[i] = L || null; heads[i] = null; if (!L) { l.intensity = 0; continue; }
         if (L.up) { heads[i] = null; l.position.set(L.x, L.y + L.up, L.z); l.target.position.set(L.x, L.y, L.z); l.target.updateMatrixWorld(); continue; } // straight down, from a canopy's soffit
-        const hx = L.x + Math.sin(L.rot) * 1.6, hz = L.z + Math.cos(L.rot) * 1.6;
-        heads[i] = { x: L.x + Math.sin(L.rot) * 1.76, y: L.y + 6.98, z: L.z + Math.cos(L.rot) * 1.76, near: Math.hypot(L.x - p.x, L.z - p.z) < 38, k: 0 };
-        l.position.set(hx, L.y + 6.8, hz); l.target.position.set(hx, L.y, hz); l.target.updateMatrixWorld();
+        st.out = 1.76; st.up = 6.98; if (lamps) lamps.state(L.x, L.z, st); const out = st.out, up = st.up, sn = Math.sin(L.rot), cs = Math.cos(L.rot), hx = L.x + sn * Math.max(0, out - 0.18), hz = L.z + cs * Math.max(0, out - 0.18); L.low = up < 5; // (a globe on its post hangs over its own foot, and lower)
+        heads[i] = { x: L.x + sn * out, y: L.y + up, z: L.z + cs * out, near: Math.hypot(L.x - p.x, L.z - p.z) < 38, k: 0 };
+        l.position.set(hx, L.y + up - 0.18, hz); l.target.position.set(hx, L.y, hz); l.target.updateMatrixWorld();
         // ~1.5 under the lamp, ~0.5 at the edge of its pool (moonlight is ~0.3)
       }
     },
