@@ -14,7 +14,7 @@ export default {
   id: 'tracts', boxes: PARTS.map(p => p.b), rebuilt: PARTS.map(p => p.b),
   regions: ['starridge', 'silverset', 'twin-peaks', 'meadowbrook', 'arbolitos', 'garden-road', 'poway-oaks', 'pomerado'],
   // a house and its lot, planned when it registers
-  yard(o, Q) { if (!o.P || o.P.type !== TYPE.house || o.P.split) return null; const p = partAt(o.cx, o.cz); return planLot({ ...o, span: p.y, rural: !!o.rural, oaks: p === PARTS[2] }, Q); },
+  yard(o, Q) { if (!o.P || o.P.type !== TYPE.house) return null; const p = partAt(o.cx, o.cz), Y = planLot({ ...o, span: p.y, rural: !!o.rural, oaks: p === PARTS[2] }, Q); if (Y) o.P.split = null; return Y; }, // (where a second floor goes is this town's own choice: the shared plan's raised wing went to the old builder, one large house in five)
   // ... and drawn with its chunk. T: see index.js
   draw(B, T) { const Y = B.yard, H = Y.house, G = new Pen(H.f, T.ground), o = drawHouse(H, G, { natural: T.natural, photo: photoRoof(H, T.photo), foot: T.foot, solar: undefined }); const put = once(T.put); G.flush(put); const near = o.near, items = o.items; drawLot(H, Y, { ...T, flat: B.flat, put, near, items }); return { items, near, tops: o.tops.map(t => G.at(...t)) }; },
   col(B) { const H = B.yard.house, m = H.T.roof.mat; return { wall: hex(H.paint.wall).multiplyScalar(H.paint.k), roof: mul(hex(H.roofC), m === 'F' ? 0.4 : m === 'S' ? 1.3 : 0.95) }; }, // (as they look, the scans' own colour in them)

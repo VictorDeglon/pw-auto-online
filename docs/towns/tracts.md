@@ -105,11 +105,11 @@ the city uses, so none is anybody's address. Under half the lots have a pipe thr
 
 ### The colour: a soft, warm gold
 
-Poway's light is in `STYLE.md` (Colour), with the values measured in a photograph of Twin Peaks. The houses' part of it is `PAINT` in `types.js`: cream, sand, butter, peach, tan and dusty sage, greys that lean to stone and blues to dust, no cold white. The sun, the
-shade, the dust low in the sky, the grade and the grass are shared by all of Poway: changes 18 to 21 in `tools/towns/tracts/asked.mjs`. `tools/towns/gamelook.mjs` is the game's own film curve, eye and grade for pictures made without a browser.
-They sit on top of the shared sharp and saturated look, whose sun is warm enough already: they touch only what the sun doesn't reach (walls in the shade, the horizon, the turf). `node tools/towns/lightcheck.mjs [--asked tools/towns/tracts/asked.mjs]` prints
-walls, roofs, road, turf and sky as the game would show them beside the photographs' colours, in half a second; `blocksoft.mjs --scans --plain` draws a street without the gold. In those pictures a garage door in the shade goes from (76, 92, 102) to
-(106, 104, 95), the photograph's is (100, 87, 83); not seen in the running game yet.
+Poway's light is in `STYLE.md` (Colour), with the values measured in a photograph of Twin Peaks. The houses' part of it is `PAINT` in `types.js`: cream, sand, butter, peach, tan and dusty sage, greys that lean to stone and blues to dust, no cold white. What all of
+Poway shares is asked for in `tools/towns/tracts/asked.mjs`: 19 (gold dust low in the sky), 20 (by day the deepest shade a third more open and less coloured) and 21 (turf dustier). They sit inside the shared sharp and saturated look and leave everything in the sun as it was.
+Walls in the shade were never blue in the game: the light thrown back off the ground is warm already (a garage door there is (115, 108, 73), the photograph's (100, 87, 83)). A change that warmed the sky's light in the shade (18) made them too yellow and was taken out again.
+`node tools/towns/lightcheck.mjs [--asked tools/towns/tracts/asked.mjs]` prints walls, roofs, road, turf and sky in the sun as the game would show them beside the photographs' colours, in half a second; **shade can only be measured in a picture of the running game**.
+`tools/towns/gamelook.mjs` is the game's own film curve, eye and grade for pictures made without a browser; `blocksoft.mjs --scans --plain` draws a street without the gold.
 
 ## The landmarks
 
@@ -194,18 +194,17 @@ node tools/towns/tracts/apply.mjs                                        # do th
   (a dark ledge round the clay, a slit at the drive's edge): that was the viewer, corrected since and not drawn again.
 - **In flat software viewers** (shapes and shadow only): all sixteen types from front, side and back, one block in each zone, all thirteen places.
 - **By count**: every house of the three zones planned, one lot in seven drawn whole with every piece and number checked, surfaces in one place, neighbours alike; every place built, no bad numbers.
-- **In a browser with the real materials**: one picture early on, a Twin Peaks street in the afternoon.
-- **Not seen at all**: anything at dusk or at night; Rolling Hills with real materials; the schools, flats and shops under their rules.
-- **In the running game**: two pictures of one Garden Road house from the street, by day, with every change in `asked.mjs` as it was then. They showed what no viewer had: shaded walls gone brown, black blocks along curbs and
-  walk joints, two numbers painted on one curb, bare ground through the edges of graded drives. Each has been changed since (`asked.mjs` 20, 22, 23; `curbside.js`; `yard.js`), and every street and lot material links in the
-  game's own set-up, but none of it has been looked at in the game again.
-- **Changed since, by count only**: rafter tails and cap tiles at hips, the number beside a front door, the tables outside the Twin Peaks corner's coffee place and grill (`ring/patio`, `ring/floors.js`: every town's, never changed here).
+- **In the running game** (`tools/towns/gameview.mjs`), with every change in `asked.mjs`: house fronts in all three towns, a street in Twin Peaks along its walk, the gravel, granite and bark fronts, the Twin Peaks corner's tables, a yard drain and a number on the curb
+  close up, one street at dusk and one at night. They showed what no viewer had, and each of these was changed after: a front path running through the walls of a sunken door's cut, bars across the curb's number, rows of black chips on garage doors, a coffee
+  place's tables off the level of the shops' walk, and about one house in ten (one in seven in Twin Peaks) drawn by the shared builder on a bare yard: the large ones the shared plan had given a raised wing. `alike.mjs` now plans with the shared plan, so its count of houses "left to the shared builder" is the game's.
+- **Not seen at all**: the schools, flats and shops under their rules.
 
 ## Left to do
 
 - Lawns still end in a line at the concrete from ten metres; the grass beyond the parks is empty to the horizon.
-- Sidewalks, their cracks and the rolled curb are the coast's shared ones (`slabs.js`, `walkway.js`, `curbs.js`); not seen in the game in their present version (5012d3b, cracks with depth on drives too) or with `asked.mjs` 22, which should end the black blocks along them.
+- Sidewalks, their cracks and the rolled curb are the coast's shared ones (`slabs.js`, `walkway.js`, `curbs.js`), here in their version of c83d7386. A shopping centre's walk is still the plain one of `shops.js`, and burns out white in the sun.
+- A house on ground that falls more than a storey across it (99 at most, 4 % in Twin Peaks, 1 to 2 % elsewhere) gets lower rooms from the shared builder (`index.html` `hillside`), and with them its plain walls: `drawHouse` has no lower floor yet.
 - Tree leaves are large and angular close up: the new plant builder (`docs/VEGETATION.md`) belongs to the world branch and is not in the game yet.
 - Clover on the pitches.
-- A school, a complex of flats and a shopping centre under their rules; night.
+- A school, a complex of flats and a shopping centre under their rules.
 - Thin the Garden Road park from 20 draws toward 12; exposed roof beams (vigas), entry porticoes and balconies are planned by some types and not drawn.
