@@ -34,6 +34,8 @@ export function clearing(line, w, every = 16) { const c = course(line), n = Math
 
 // ---- the ground's own materials, shared by every place
 const M = new Map(); let TL = null; const URL0 = typeof location !== 'undefined' ? new URL('../../../../assets/', import.meta.url).href : null;
+// a small file of bytes, once: null until it has come
+const RAW = new Map(); export function bytes(f) { let q = RAW.get(f); if (!q) { RAW.set(f, q = { d: null }); if (URL0) fetch(URL0 + f).then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(b => { q.d = b; }).catch(() => {}); } return q.d; } export function setBytes(f, d) { RAW.set(f, { d }); } // (or hand it in)
 export function tex(THREE, f, srgb) { TL ||= new THREE.TextureLoader(); const t = URL0 ? TL.load(URL0 + f) : new THREE.Texture(); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; }
 const NOISE = /* glsl */`float nH(vec2 p) { vec3 q = fract(p.xyx * vec3(0.1031, 0.1030, 0.0973)); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float nV(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(nH(i), nH(i + vec2(1, 0)), f.x), mix(nH(i + vec2(0, 1)), nH(i + vec2(1, 1)), f.x), f.y); }
