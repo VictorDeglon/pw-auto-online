@@ -124,3 +124,39 @@ soft.py      a quick look in seconds without Blender: python3 look.py NAME OUT.j
 
 **The studio** never changes, so rounds can be compared: one CC0 sky, one sun 34 degrees up from the front left, or open shade; face front, three-quarter and profile at 85 mm, eye, hands, full figure; one exposure and Blender's AgX view.
 
+The denoiser is Intel's Open Image Denoise network. Its own library stops with an illegal instruction on our ARM board, so `denoise.py` runs the published weights in PyTorch.
+
+**Cloth.** `cloth.py` cuts a shell round the body along pattern lines, flattens each piece the way a tailor's pattern lies on a table, and drapes it with its own solver (a jacket takes about 20 seconds). `clothes.py` holds the wardrobe, `weave.py` the maps. As every edge of a flattened piece is a real seam or hem, stitches, puckers and worn edges only need the distance to the nearest edge.
+
+## What was downloaded
+
+All from their makers' own pages, kept outside the repository. Nothing was bought and no account was made.
+
+| What | From | Size | Licence | Used for |
+|---|---|---|---|---|
+| Blender 5.3.1, ARM build | Debian packages | 1.9 GB unpacked | GPL (renders and exports are ours) | rendering |
+| GNM v4 | huggingface.co/google/gnm-v4 | 166 MB | Apache 2.0 | body, hands, teeth, face shapes |
+| Vitruvian 1.6.1 | github.com/Upliner/CharMorph-db | 1.1 GB | CC0 | skin maps |
+| Open Image Denoise weights | github.com/RenderKit/oidn-weights | 1.8 MB | Apache 2.0 | clean renders |
+| MPFB2 2.0.18 and its asset packs | makehumancommunity.org | 390 MB | GPL code, CC0 assets | comparison |
+| Blender Studio base meshes 1.4.1 | blender.org | 51 MB | CC0 | comparison |
+| ICT-FaceKit | github.com/ICT-VGL/ICT-FaceKit | see its page | MIT | comparison |
+| Meta MHR 1.2.2 | github.com/facebookresearch/MHR | 24 MB | Apache 2.0 | comparison |
+| camdeboo_road, goegap_road, suburban_garden | polyhaven.com | 2K skies | CC0 | studio light |
+| denim_fabric, denim_fabric_04, ribbed_corduroy, cotton_jersey, brown_leather, fabric_leather_02, rough_linen, scuba_suede | polyhaven.com | 260 MB | CC0 | weaves |
+
+## Rounds
+
+Each round's pictures stay in `~/pw-characters/rounds/`. Every one is rendered from the same cameras in the same light.
+
+### Round 0: the first whole person
+
+Marco, 26: 1.80 m, lean and broad in the shoulder, a sun-browned face, black hair combed back, stubble. Cream henley, rust canvas jacket with a corduroy collar, faded jeans, belt and buckle, roper boots.
+
+What holds up: the shape of the head, the skin's colour and shine, the layered eyes, the folds in the sleeves.
+
+The three worst things:
+
+1. **Hair** is a soft dark cap. No locks, no shine along the strands, a blurred hairline.
+2. **Clothes** give themselves away. Seams wander across the sleeves, there is a hole at the shirt's neckline, and the jeans hang without folds at knee and hem.
+3. **Eyes** are too amber and too bright for a man with dark brown ones, and the brows are thin.

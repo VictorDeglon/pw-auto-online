@@ -25,7 +25,7 @@ def make(V, N, d, part, size, rng):
     # sun: what faces up and out is darker and redder; under the jaw, the folds and what clothes cover stay paler
     sun = k.get('sun', .3); lit = np.clip(NN[..., 1] * .65 + NN[..., 2] * .45 + .15, 0, 1); hot = near(P, [L[29], L[30], L[28]], .017) * .9 + near(P, [L[1] * .42 + L[31] * .58 + [0, .012, 0], L[15] * .42 + L[35] * .58 + [0, .012, 0]], .02) * .8 + near(P, [(L[21] + L[22]) / 2 + [0, .035, 0]], .035) * .35 if part == 'head' else 0 * y
     covered = 1 - smooth(L[8, 1] - .13, L[8, 1] - .085, y) * (1 if part == 'head' else 1); hand = np.maximum(g[..., 4], g[..., 5]); covered = np.clip(covered - hand, 0, 1)
-    s = up(np.clip(lit * .55 + hot * .5 - .35 * covered + hand * .3, -.4, 1.2) + .10 * fbm((M, M), 90, rng, 3)); a *= np.exp(-sun * s[..., None] * np.array([.42, .72, .95], np.float32)); a[..., 0] *= np.exp(sun * .16 * up(hot))
+    s = up(np.clip(lit * .55 + hot * .5 - .35 * covered + hand * .3, -.4, 1.2) + .10 * fbm((M, M), 90, rng, 3)); a *= np.exp(-sun * s[..., None] * np.array([.44, .64, .74], np.float32)); a[..., 0] *= np.exp(sun * .16 * up(hot))
     red = k.get('redness', .3); r = up(np.clip(hot + g[..., 3] * .5 + near(P, [L[33]], .012) * .4 if part == 'head' else hand * .25, 0, 1.4) * (1 + .5 * fbm((M, M), 26, rng, 3))); a *= np.exp(red * r[..., None] * np.array([.05, -.26, -.20], np.float32))
     # broad unevenness, finer mottling
     a *= np.exp(k.get('mottle', .5) * (.05 * up(fbm((M, M), 60, rng, 3)) + .05 * up(fbm((M, M), 12, rng, 2)))[..., None] * np.array([.6, 1., 1.2], np.float32))
