@@ -493,7 +493,7 @@ function swing(bone, tip, dirW) { // rotate `bone` so the bone->tip vector point
   bone.parent.getWorldQuaternion(_q3).invert(); bone.quaternion.copy(_q3.multiply(_q2));
   bone.updateMatrixWorld(true);
 }
-function bones(r) {
+export function bones(r) {
   if (r.bones) return r.bones;
   const n = s => r.inst.getObjectByName(s);
   r.bones = { ru: n('Bip01_R_UpperArm'), rf: n('Bip01_R_Forearm'), rh: n('Bip01_R_Hand'), lu: n('Bip01_L_UpperArm'), lf: n('Bip01_L_Forearm'), lh: n('Bip01_L_Hand'), sh: n('Bip01_R_Clavicle'), sp: n('Bip01_Spine2') || n('Bip01_Spine1') };
