@@ -578,7 +578,7 @@ Tried out on paper, steel and clay. Nothing here adds blood or wounds; what a hi
   - *Outdoors, the place:* a timber and rusty steel roof over worn concrete, benches with carved edges and carpet on them, sandbags, a spotting scope on its tripod, ammunition boxes,
     staples and target paper under a stone, a notice board, a shed, a water tank, a wire fence with a gate, tyres and sleepers, plates with their paint shot off, distance boards that don't stand quite straight.
   - *Outdoors, what moves:* everything answers the one wind of the map (a hot-range flag, a ribbon on a stake at each distance so a shooter can read it, the shade cloth, paper at its corners,
-    grass, the cups on the mast), gusts lift dust off the bare ground, and in a strong wind a tumbleweed comes through. Rain runs off the roof in a row of drops and drips on after it.
+    grass, the cups on the mast, the rules board on its chains), gusts lift dust off the bare ground, and in a strong wind a tumbleweed comes through. Rain runs off the roof in a row of drops and drips on after it.
     At night caged lamps burn under the roof. Hawks, ground squirrels and small birds are the map's own, and leave when it gets loud.
   - *Indoors, the room:* foam wedges with real depth, a shelf with dents, ply baffles full of holes, lead-grey streaks on the trap, conduit, red sprinkler pipe, an exit sign, a wash basin for the lead, posters,
     bins, racks of target paper. Black scuffs behind every lane, brass where it rolled.
