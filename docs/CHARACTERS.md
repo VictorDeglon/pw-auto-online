@@ -213,7 +213,7 @@ An outside review gave round 1 six out of ten: skin like wax, stubble as strokes
 | Stubble | already dots and 1 to 2 mm hairs; the strokes were a fault of the quick preview (fixed). Now full on chin and lip, thin on the cheek, none on the cheekbone or the lips |
 | Hair | fine hairs in front of the line, scalp showing at the parting, more strays, stronger relief between locks, lighter ends |
 | Life | one eye narrower, one brow lower, one cheek raised a little |
-| Clothes | not started: jeans need knee, crotch and hem folds; the jacket needs weight at pockets and cuffs; the boots need a welt, laces and creases |
+| Clothes | done in round 4: folds in the jeans, boots with a welt, laces and creases. Still open: the jacket needs weight at pockets and cuffs |
 
 Rendered on 27 December. The stubble, the squint and the uneven spots of colour made the biggest difference so far. The three worst things in it: lips like rubber, brows with a drawn edge, and a white line round the iris.
 
@@ -231,7 +231,11 @@ Rendered on 27 December. The stubble, the squint and the uneven spots of colour 
 
 **The stance.** `pose.py NAME NEWNAME` bends the body at its joints, carries the clothes along and drapes them again for two thirds of a second, so folds come where the pose makes them. The jacket now feels the belt and the jeans. Forearms turn about their own length and fingers curl about their own knuckles, read off the person's joints, so it works for any body. About 15 seconds.
 
-## The game version (first try, not yet seen in a browser)
+**Boots and jeans.** The boots were slip-ons without a feature. `boots.py` builds lace-up work boots on one last: shaft, tongue, quarters with eyelets, a vamp that creases where the toes bend, a stitched toe cap, crossed laces, a welt with its row of stitches, sole and stacked heel, all in one mesh with one painted map (`"style": "roper"` still gives the old pair). The jeans' hem is now cut to rise over the instep, slides on a smooth last instead of the laces, and gets a few stacked folds of its own above the boot (`hem`, `stack`, `break`, `folds`). Cloth has no collision with itself, so tucks at the hem are smoothed out after the drape (`untuck`).
+
+`weave.py` paints in two processes: 30 seconds instead of 59, and every map comes out the same byte for byte. `WEAVE_JOBS=1` turns that off.
+
+## The game version
 
 `game.py NAME OUT.glb [--lod 0|1|2]` makes one file from the same folder: shape simplified with meshoptimizer 1.3.0 (MIT, npm), folds, seams and pores baked into normal maps, strands turned into cards that wear pictures of the person's own locks (`cards.py`), bones named as the game's Biped. `src/people/looks.js` patches three.js's standard shader for skin, hair and eyes. `tools/humans/peopleview.mjs` draws the file in the game's own light.
 
@@ -242,7 +246,20 @@ Rendered on 27 December. The stubble, the squint and the uneven spots of colour 
 | Bones | 54 | 54 | 54 |
 | Textures on the GPU, uncompressed | 45 MB | 12 MB | 3 MB |
 
-Marco, up close: 39,250 triangles (skin 12,298, clothes 16,424, hair 9,864, eyes 664), 29,818 vertices, 4 draws, 54 bones, 44.0 MB of textures, 1.9 MB to download. The first try had 48,596: a hair card now has two to six pieces by its length, and the collar could not be simplified until its picture was mended. For comparison, the outlaws have 18,000 triangles, 1 to 5 draws and 6 to 84 MB. No face shapes in the file yet. Shadows draw each part once more.
+Marco, up close: 39,457 triangles (skin 12,631, clothes 16,178, hair 9,984, eyes 664), 29,768 vertices, 4 draws, 54 bones, 44.0 MB of textures, 2.35 MB to download. The first try had 48,596: a hair card now has two to six pieces by its length, and the collar could not be simplified until its picture was mended. For comparison, the outlaws have 18,000 triangles, 1 to 5 draws and 6 to 84 MB. Shadows draw each part once more.
 
 Two tools for trying things quickly: `shadercheck.mjs` compiles the patched shaders in a second without a browser, and `peopleview.mjs --hold FILE` keeps its page open and reads the shaders and the model anew when told to.
 
+**A face that moves.** The file carries fifteen face shapes (blink left and right, squint, wide, down, brows up and down, smile, frown, jaw, ee, oo, press, f/v, sneer), 0.35 MB together because only the points that move are stored. `src/people/life.js` plays them: `live(root)` gives blinks, eyes that jump from point to point with the head after them, breath, moods and a mouth that follows words (`say`). `glbface.py FILE.glb OUT.jpg smile blink_l=1+blink_r=1` draws the shapes without a browser.
+
+**First look in a browser** (27 December, the game's own sky, sun and grading). Skin, eyes, clothes and the face shapes worked at once. What did not:
+
+| Seen | Cause | Fix |
+|---|---|---|
+| Hair in square blocks | every card began in a straight line, and the shader worked out the strand's direction per triangle, so each facet had its own shade | strands start and stop at their own places, the outer ones soonest; the direction comes with the mesh (tangents), smooth along a lock |
+| Brows only two thin lines | the card was flat and the ridge of the brow stood through it | five rows across, each laid on the skin |
+| Lashes like mascara, blue from the sky | strands too wide; sky mirrored at a flat angle | thinner, partly see-through, no mirror |
+| Red band at the edge of shadow, forehead like glass | too much wrap and oil | about half of each |
+| White, gappy teeth when he talks | teeth as bright as in daylight | darker, as inside a mouth. Gaps between them still show |
+
+Not done: he is not in the game yet (no entry in the loader, no lower detail levels), and he has only been drawn on the viewer's bare ground.

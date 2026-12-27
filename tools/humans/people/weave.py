@@ -1,6 +1,6 @@
 """The maps of a garment, painted on its own pattern pieces: woven scan in true size, seams with rows of stitches along every edge, puckers, fading, dirt, dust, wax and grease.
 Every edge of a flattened piece is a real seam or hem, so distance to the edge is all the stitching needs."""
-import os, numpy as np, cv2, cloth
+import os, numpy as np, cv2, cloth, boots
 from gnm import SRC
 from raster import paint, fbm
 from skin import smooth as ss, lin
@@ -50,8 +50,13 @@ USE = dict(jacket=('canvas', 4096), jeans=('denim', 4096), henley=('jersey', 204
 def make(d, V, J, out, say=print, fast=False, only=None):
     from person import srgb; import gnm
     ji = lambda n: J[gnm.body()['joints'].index(n)][1]; body = dict(knee=ji('left_knee'), hip=ji('left_leg'), hem=ji('hips') + .045); want = {g['kind']: g for g in d.get('clothes', [])}; src = dict(collar='jacket', flaps='jacket', loops='jeans', belt='boots')
+    if only is None and not fast and os.environ.get('WEAVE_JOBS', '2') != '1':  # the jacket takes as long as the rest together
+        from concurrent.futures import ProcessPoolExecutor
+        with ProcessPoolExecutor(2) as pool: [say(x) for f in [pool.submit(_part, d, V, J, out, fast, o) for o in (['jacket', 'collar', 'flaps'], [k for k in USE if k not in ('jacket', 'collar', 'flaps')])] for x in f.result()]
+        return
     for name, (kind, n) in USE.items():
         f = f'{out}/cloth_{name}.npz'
         if not os.path.exists(f) or (only and name not in only): continue
         z = np.load(f); r = {k: z[k] for k in z.files}; r['F'] = r['Q']; g = want.get(name) or want.get(src.get(name), {}); kind = g.get('cloth', kind) if name in want else kind; t = lin(g['colour']) if 'colour' in g else r['tint']; t = lin(g[name]) if name in g else t; n = n // 2 if fast else n
-        m = maps(r, kind, t, n, np.random.default_rng(sum(map(ord, name)) + d.get('seed', 0)), g, body); cv2.imwrite(f'{out}/{name}_colour.png', srgb(m['colour'])); cv2.imwrite(f'{out}/{name}_height.png', np.uint16(np.clip(m['height'] / 4 + .5, 0, 1) * 65535)); cv2.imwrite(f'{out}/{name}_orm.png', np.uint8(np.clip(m['orm'], 0, 1) * 255 + .5)[..., ::-1]); say(f'maps {name} {n}')
+        rg = np.random.default_rng(sum(map(ord, name)) + d.get('seed', 0)); m = boots.paint_map(r, t, n, rg, g, scan, paint, fbm, KIND['leather']) if 'plan' in r else maps(r, kind, t, n, rg, g, body); cv2.imwrite(f'{out}/{name}_colour.png', srgb(m['colour'])); cv2.imwrite(f'{out}/{name}_height.png', np.uint16(np.clip(m['height'] / 4 + .5, 0, 1) * 65535)); cv2.imwrite(f'{out}/{name}_orm.png', np.uint8(np.clip(m['orm'], 0, 1) * 255 + .5)[..., ::-1]); say(f'maps {name} {n}')
+def _part(d, V, J, out, fast, only): o = []; make(d, V, J, out, o.append, fast, only); return o

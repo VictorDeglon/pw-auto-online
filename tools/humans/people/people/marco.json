@@ -8,5 +8,5 @@
   "clothes": [
     { "kind": "henley", "colour": "#cfc3a6", "wear": 0.5, "dust": 0.2 },
     { "kind": "boots", "colour": "#5a3823", "belt": "#4a2b19", "wear": 0.7, "dust": 0.7 },
-    { "kind": "jeans", "colour": "#2f3f5c", "wear": 0.75, "dust": 0.5 },
+    { "kind": "jeans", "folds": 1.5, "hem": 0.024, "stack": 0.1, "break": 0.1, "colour": "#2f3f5c", "wear": 0.75, "dust": 0.5 },
     { "kind": "jacket", "colour": "#7a4a2a", "collar": "#3b2516", "wear": 0.65, "dust": 0.3 } ] }

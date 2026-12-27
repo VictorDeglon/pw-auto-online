@@ -16,7 +16,7 @@ def dressed(D):
         if os.path.exists(p(f + '.npz')): c = np.load(p(f + '.npz')); P = c['P']; len(P) and bl.curves(f, bl.UP(P.reshape(-1, 3)).reshape(P.shape), c['R'], m, tp)
     for f in cl:
         c = np.load(p(f)); n = f[6:-4]; has = os.path.exists(p(n + '_colour.png')); m = bl.cloth(n, p(n + '_colour.png'), p(n + '_height.png'), p(n + '_orm.png')) if has else bl.metal(n, dict(buckle=(.62, .56, .46), buttons=(.50, .33, .17))[n]) if n in ('buckle', 'buttons') else bl.plain(n, c['tint']); o = bl.mesh(n, bl.UP(c['V']), c['Q'], uv=c['uv'], mats=[m]); s2 = o.modifiers.new('thick', 'SOLIDIFY'); s2.thickness = .0016; s2.offset = 1; s2.use_rim = True
-    L = bl.UP(z['L']); J = z['J']; mid = lambda i: L[list(i)].mean(0); return {'face': L[33] + [0, .10, .030], 'eye': mid(range(42, 48)), 'mouth': mid(range(48, 68)), 'hand': bl.UP(J[[53 - 17]])[0] if len(J) < 40 else bl.UP(J[[35, 44]]).mean(0), 'body': np.array([0, 0, V[:, 2].max() / 2]), 'chest': L[33] + [0, .10, -.10]}
+    L = bl.UP(z['L']); J = z['J']; mid = lambda i: L[list(i)].mean(0); return {'face': L[33] + [0, .10, .030], 'eye': mid(range(42, 48)), 'mouth': mid(range(48, 68)), 'hand': bl.UP(J[[53 - 17]])[0] if len(J) < 40 else bl.UP(J[[35, 44]]).mean(0), 'body': np.array([0, 0, V[:, 2].max() / 2]), 'chest': L[33] + [0, .10, -.10], 'feet': np.array([0, -.03, .10])}
 bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene; light = opt('--light', 'sun'); stage.sky(sc, HDR, light); at = dressed(D); g = bpy.data.objects.get('ground'); g.location.z = float(opt('--floor', '0'))
 if '--save' in A: bpy.ops.file.pack_all(); bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(opt('--save', '')))
 for o in list(bpy.data.objects):

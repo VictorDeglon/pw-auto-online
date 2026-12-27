@@ -41,6 +41,9 @@ def smooth_border(P, F, it=12):
     e = border(F); n = len(P); c = np.zeros(n); np.add.at(c, e.ravel(), 1); m = c == 2; P = P.copy()
     for _ in range(it): s = np.zeros_like(P); np.add.at(s, e[:, 0], P[e[:, 1]]); np.add.at(s, e[:, 1], P[e[:, 0]]); P[m] = P[m] * .5 + s[m] * .25
     return P
+def clean_edges(P, F, it=60):
+    """After draping: every open edge as one even curve, and the cloth just inside it follows."""
+    q = smooth_border(P, F, it); b = np.unique(border(F)); from_ = P[b]; d, j = cKDTree(from_).query(P, 6); w = np.exp(-(d / .006) ** 2); m = ((q[b] - from_)[j] * w[..., None]).sum(1) / np.maximum(w.sum(1, keepdims=True), 1e-9) * np.exp(-(d[:, :1] / .010) ** 2); o = P + m; o[b] = q[b]; return o
 def neighbours(F):
     """Pairs of triangles that share an edge, and that edge."""
     e = F[:, [0, 1, 1, 2, 2, 0]].reshape(-1, 2); k = np.sort(e, 1); fi = np.repeat(np.arange(len(F)), 3); o = np.lexsort((k[:, 1], k[:, 0])); s = (k[o][1:] == k[o][:-1]).all(1); return fi[o][:-1][s], fi[o][1:][s], k[o][1:][s]
