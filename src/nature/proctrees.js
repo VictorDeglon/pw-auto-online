@@ -831,7 +831,7 @@ void main() { vUv2 = uv; vN = normalize(mat3(modelViewMatrix) * mat3(instanceMat
 // every crown from the wrong side, and trees seen from above went black)
 const BAKE_NRM_FS = /* glsl */`
 uniform sampler2D map; uniform float useMap; varying vec3 vN; varying vec2 vUv2;
-void main() { if (useMap > 0.0 && texture2D(map, vUv2).a < useMap) discard; vec3 n = normalize(vN) * (gl_FrontFacing || useMap > 0.0 ? 1.0 : -1.0); n.z = max(n.z, 0.05); gl_FragColor = vec4(normalize(n) * 0.5 + 0.5, 1.0); }`;
+void main() { if (useMap > 0.0 && texture2D(map, vUv2).a < useMap) discard; vec3 n = normalize(vN) * (gl_FrontFacing || useMap > 0.0 ? 1.0 : -1.0); n.z = max(n.z, 0.05); gl_FragColor = vec4(normalize(n) * 0.5 + 0.5, useMap > 0.0 ? 1.0 : 0.0); }`; // (a: leaf, or wood and stone: vegetation.js draws them differently from afar)
 
 function decodeDir(fx, fy) { const ax = (fx + 0.5) / G * 2 - 1, ay = (fy + 0.5) / G * 2 - 1; const d = [(ax + ay) * 0.5, 0, (ax - ay) * 0.5]; d[1] = 1 - Math.abs(d[0]) - Math.abs(d[2]); return norm(d); }
 
