@@ -418,7 +418,8 @@ export function groundPatch(ground, opts = {}) {
         float lum = dot(soft, vec3(0.2126, 0.7152, 0.0722));
         float green = (soft.g - max(soft.r, soft.b)) / (lum + 0.02);
         float yellow = ((soft.r + soft.g) * 0.5 - soft.b) / (lum + 0.02);
-        float steep = smoothstep(0.28, 0.6, 1.0 - Nw.y);
+        float rise = length(Nw.xz) / max(Nw.y, 0.05), thin = smoothstep(0.42, 0.8, rise + (gFbm2(vWp.xz * 0.12 + 71.0) - 0.5) * 0.3); // metres up in one across; and how far the soil has thinned on it: stones first, then the rock itself (the cliffs, src/world/cliffs.js, stand where rise passes 0.72)
+        float steep = smoothstep(0.6, 1.0, rise + (gFbm2(vWp.xz * 0.16 + 13.0) - 0.5) * 0.42);
         // layer weights from the photo (thresholds calibrated on the NAIP tiles, tools/nature/README.md):
         // lawn = bright saturated green; litter = dark or olive (chaparral, oak canopy, shade);
         // dry grass = golden mid-tones; soil = bright or grey (trails, graded lots, DG yards);
@@ -444,6 +445,7 @@ export function groundPatch(ground, opts = {}) {
         #endif
         wRock *= 1.0 - wSand;
         vec4 w = vec4(wSoil, wDry, wLawn, wLit) * (1.0 - wRock);
+        { float t = thin * (1.0 - wLawn) * 0.8; w.x += (w.y + w.w) * t; w.y *= 1.0 - t; w.w *= 1.0 - t; } // too steep to hold a plant's soil: bare earth and stones
         w = mix(w, vec4(1.0, 0.0, 0.0, 0.0), wSand); // on the beach the soil layer is sand
         float washK = 0.0, dampK = 0.0;
         #ifdef CORE_LAND // where the rain runs: a gully's floor is washed sand and gravel, its sides and the hollows hold the deepest brush, the spurs between are thin
@@ -475,7 +477,7 @@ export function groundPatch(ground, opts = {}) {
         { float br = smoothstep(0.57, 0.68, gFbm2(vWp.xz * 0.29 + 5.7) + (gNoise(vWp.xz * 1.1 + 2.0) - 0.5) * 0.16) * w.y * 0.7; w.y -= br; w.x += br; } // the thatch is worn through in places
         // which dirt it is: split clay on the flats and in the hollows, stones on the slopes and spurs, crumbs between the plants
         float kCrack = 0.5 * smoothstep(0.7, 0.88, gFbm2(vWp.xz * 0.083 + 61.3) + (gNoise(vWp.xz * 0.47 + 12.9) - 0.5) * 0.2 + clamp(hollow, 0.0, 0.4) * 0.6) * (1.0 - smoothstep(0.012, 0.07, 1.0 - Nw.y)) * (1.0 - xeri) * (1.0 - washK) * (1.0 - wSand);
-        float kStony = smoothstep(0.47, 0.6, gFbm2(vWp.xz * 0.15 + 33.1) + (gNoise(vWp.xz * 0.9 + 3.0) - 0.5) * 0.24 + smoothstep(0.02, 0.2, 1.0 - Nw.y) * 0.2 + washK * 0.5) * (1.0 - kCrack) * (1.0 - wSand) * (1.0 - xeri * 0.6);
+        float kStony = smoothstep(0.47, 0.6, gFbm2(vWp.xz * 0.15 + 33.1) + (gNoise(vWp.xz * 0.9 + 3.0) - 0.5) * 0.24 + smoothstep(0.02, 0.2, 1.0 - Nw.y) * 0.2 + thin * 0.4 + washK * 0.5) * (1.0 - kCrack) * (1.0 - wSand) * (1.0 - xeri * 0.6);
         float kClod = smoothstep(0.06, 0.45, w.w + w.y * 0.8) * smoothstep(0.36, 0.56, gNoise(vWp.xz * 0.61 + 80.0)) * (1.0 - kCrack) * (1.0 - kStony) * (1.0 - wSand) * (1.0 - xeri);
         { float crumb = bare * smoothstep(0.72, 0.95, pt.w) * (1.0 - dent), tread = dent * smoothstep(0.55, 0.9, pt.w); kClod = max(kClod * (1.0 - tread), max(crumb * 0.9, rim * smoothstep(0.34, 0.6, gNoise(vWp.xz * 2.3 + 7.0)))); kStony = max(kStony * (1.0 - bare * 0.7), rim * smoothstep(0.42, 0.66, gNoise(vWp.xz * 1.7 + 19.0))); kCrack = max(kCrack * (1.0 - crumb), lawnBare * smoothstep(0.55, 0.8, gNoise(vWp.xz * 0.9 + 51.0)) * (1.0 - crumb) * (1.0 - dent) * 0.35); } // fresh crumbs where it was thrown up; a path is packed smooth, its crumbs and stones at the edges
         float kLeaf = smoothstep(0.42, 0.6, gNoise(vWp.xz * 0.43 + 27.0) + (gNoise(vWp.xz * 1.9) - 0.5) * 0.3);
@@ -507,6 +509,7 @@ export function groundPatch(ground, opts = {}) {
         chapC = mix(chapC, cSoil * vec3(0.82, 0.74, 0.7), (1.0 - smoothstep(0.24, 0.5, canopy)) * mix(0.2, 0.9, south));
         vec3 cLitFar = mix(gMean[3] * 0.85, chapC, chapK);
         vec3 cRock = gMean[4] * vec3(1.0, 1.08, 1.24) * (0.9 + 0.2 * macro) * bD.rgb;
+        { float bx = vWp.z < 0.0 ? -500.0 + vWp.z * 0.7 : -500.0 + vWp.z * 0.2375; cRock = mix(cRock, vec3(0.37, 0.265, 0.15) * (0.82 + 0.36 * gNoise(vec2(vWp.x * 0.02 + vWp.z * 0.02, vWp.y * 1.7))), (1.0 - smoothstep(-900.0, 900.0, vWp.x - bx)) * 0.85); } // the mesas' sandstone, west of the granite (cliffs.js sandAt)
         vec3 col = (w.x * cSoil + w.y * cDry + w.z * cLawn + w.w * cLitFar + wRock * cRock) / max(w.x + w.y + w.z + w.w + wRock, 1e-3);
         if (dd < 220.0) { // lumpy, everywhere but on tended turf and sand
           float hk = (1.0 - lawnZ) * (1.0 - wSand) * (1.0 - urb * 0.5) * (1.0 - smoothstep(90.0, 220.0, dd));

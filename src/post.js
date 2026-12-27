@@ -351,7 +351,8 @@ function realistic(THREE, renderer, U, O, VS) {
       col *= mix(vec3(1.), vec3(1.1, 1., .86), uDusk);                                   // golden-hour white balance
       vec3 t = filmic(col);
       float l = dot(t, vec3(.2126, .7152, .0722));
-      { float mx = max(t.r, max(t.g, t.b)), sat = (mx - min(t.r, min(t.g, t.b))) / max(mx, 1e-3); t = max(mix(vec3(l), t, mix(1., 1.42 - .24 * sat, 1. - .75 * uNight * (1. - smoothstep(.05, .3, l)))), 0.); } // colour: more for what is dull than for what is strong already
+      { float mx = max(t.r, max(t.g, t.b)), sat = (mx - min(t.r, min(t.g, t.b))) / max(mx, 1e-3); float warmK = smoothstep(0., .35, (t.r - t.b) / max(mx, 1e-3)) * smoothstep(-.1, .12, (t.r - t.g) / max(mx, 1e-3)), blueK = smoothstep(.05, .4, (t.b - t.r) / max(mx, 1e-3));
+        t = max(mix(vec3(l), t, mix(1., 1.38 - .2 * sat - warmK * (.06 + .26 * smoothstep(.35, .85, sat)) - blueK * .22, 1. - .75 * uNight * (1. - smoothstep(.05, .3, l)))), 0.); } // colour: more for what is dull than for what is strong already, least for strong warm ones and the sky
       // after dark the eye sees less colour and shifts blue (Purkinje); at golden hour the highlights warm a touch
       t = mix(t, vec3(l) * vec3(.86, .96, 1.18), uNight * .3 * (1. - smoothstep(.04, .35, l)));
       t *= mix(vec3(1.), vec3(1.05, 1., .93), uDusk * smoothstep(.15, .8, l));
@@ -360,7 +361,7 @@ function realistic(THREE, renderer, U, O, VS) {
         vec3 g = t; float gl = dot(g, vec3(.2126, .7152, .0722));
         g *= mix(vec3(.92, .985, 1.07), vec3(1.), smoothstep(.03, .32, gl));               // shadows: a little blue
         float warm = clamp((g.r - g.b) / max(gl, .05) * 2.5 + .5, 0., 1.);                 // by hue: warm things go amber, the sky stays blue (orange and teal, not mauve)
-        g *= mix(vec3(1.), mix(vec3(.96, 1.0, 1.04), vec3(1.05, 1.0, .91), warm), smoothstep(.35, .95, gl)); // amber highlights
+        g *= mix(vec3(1.), mix(vec3(.96, 1.0, 1.04), vec3(1.05, 1.0, .94), warm), smoothstep(.35, .95, gl)); // amber highlights
         float gr = max(0., g.g - max(g.r, g.b)); g.g -= gr * .05; g.r += gr * .02;          // greens: a hair toward olive
         { float mg = max(0., min(g.r, g.b) - g.g); g.g += mg * .65; g.b -= mg * .1; float mx = max(g.r, max(g.g, g.b)), sat = (mx - min(g.r, min(g.g, g.b))) / max(mx, 1e-3); g.b -= max(0., g.b - .84 * g.g) * smoothstep(0., .05, g.r - g.b) * (1. - smoothstep(.2, .45, sat)) * .75; }           // no mauve: what the pink of dusk leaves in the greys goes warm
         g = mix(g, g * g * (3. - 2. * g), .28);                                            // S-curve

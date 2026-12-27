@@ -40,3 +40,18 @@ export const clock = {
     return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
   },
 };
+
+// ---- San Diego's weather, by the month and the hour: what the sky does in a spell of a few hours. About forty days a year have any rain, nearly all of them from November to March and
+// most of them for an hour or three; from May to September it hardly ever rains. May and June are grey in the mornings (the marine layer in from the sea at night, burnt off by eleven); the
+// Santa Anas blow from October to January, dry and hot off the desert. A thunderstorm is a thing you remember: the summer monsoon over the mountains, or a winter front.
+// month: 1..12; r: 0..1, evenly spread
+const RAIN = [0.075, 0.085, 0.065, 0.03, 0.01, 0.004, 0.003, 0.003, 0.006, 0.018, 0.04, 0.065], STORM = [0.004, 0.005, 0.004, 0.002, 0.001, 0, 0.004, 0.005, 0.004, 0.003, 0.003, 0.004];
+const MARINE = [0.1, 0.12, 0.16, 0.24, 0.5, 0.56, 0.34, 0.26, 0.24, 0.2, 0.13, 0.1], SANTA = [0.07, 0.03, 0.02, 0.005, 0, 0, 0, 0, 0.02, 0.09, 0.11, 0.1];
+const CLOUDY = [0.14, 0.14, 0.13, 0.1, 0.07, 0.05, 0.05, 0.05, 0.06, 0.09, 0.11, 0.14];
+export function climate(r, month, hour) {
+  const m = Math.max(0, Math.min(11, month - 1)), h = ((hour % 24) + 24) % 24, sea = h < 9 ? 1 : h < 11.5 ? 0.45 : h < 19 ? 0.02 : h < 22 ? 0.3 : 0.75; // the marine layer keeps its own hours
+  for (const [k, p] of [['rain', RAIN[m]], ['storm', STORM[m]], ['santaana', SANTA[m]], ['fog', MARINE[m] * sea * 0.45], ['overcast', MARINE[m] * sea * 0.55 + RAIN[m] * 0.35], ['cloudy', CLOUDY[m]]]) { if (r < p) return k; r -= p; }
+  return r < 0.33 ? 'sunny' : 'clear'; // (a few fair-weather clouds, or none)
+}
+let _mon = 0, _monAt = -1;
+export function laMonth(t = Date.now()) { const d = Math.floor(t / 36e5); if (d !== _monAt) { _monAt = d; _mon = +new Intl.DateTimeFormat('en-US', { timeZone: LA, month: 'numeric' }).format(new Date(t)); } return _mon; } // the month it really is: one season for everyone on a server
