@@ -416,6 +416,23 @@ horizon line, not in leather, wood, badges or emoji.
   `FACES` in src/world/shops.js), never the browser's plain Arial.
 - **Shop floors** (`src/world/floorplans.js`): no two rooms are laid out alike. Chairs face their tables, benches back onto the walls, shelf
   runs stand in line with a display at each end and a cross aisle in a long store, and a clear way leads from the door to every seat and shelf.
+- **A room is lit by its own lamps, unevenly** (`roommat.js` bake, `roomparts.js` K.fitting): light falls in pools, brightest under each lamp, and is let go
+  between them and into the corners; fill from walls and floor is there to be felt, not seen. No two lamps match: one a little weaker, one warmer because
+  its tube was changed last year, in a worn room one dim or dead. Whites stay under the shoulder of the curve: enamel, tiles and paper are never blown out.
+- **Muck** (`roommat.js`, "how it has aged"): dirt gathers where a mop or a cloth doesn't get: joints, corners, under counters, round feet. A film lies where
+  people walk, with the arcs a mop dried in, heel marks, old spills with their rim; hands leave grease at doors, edges and switches. Floor tiles each lie a hair
+  off level and differ in tone, one or two replaced. Nothing plastic, painted or tiled shines like new: a gleam is broken by smears, or it's wiped daily.
+- **Leather and vinyl have been sat on**: gathers run in from every seam, long folds cross the seat, the middle is polished and faded, fine cracks open along the
+  folds and show the pale backing, dirt sits along the welt, now and then a strip of tape.
+- **No copies** (`roomparts.js` K.loose, K.askew, K.sway): what is one of a row is still its own: 1 to 4 cm out of line, 1 to 7 degrees turned, its colour a little
+  faded, its seat pumped to another height, other things on its counter. Frames hang half a degree off, a lamp on its cord isn't plumb. Never enough to notice, always enough to miss.
+- **What's for sale is loose** (`src/world/roomgoods.js`, `roomlive.js`): every packet, tin, bottle and folded shirt is its own thing, put down by hand:
+  a few leaning, turned, fallen over or pushed to the back, a gap where somebody took one, a pile that has slumped; how much by the trade (`mess`:
+  a bank hardly, a clothes shop a lot). Walk into a shelf or shoot it and what you hit falls and lies where it lands. Never a row of copies.
+- **Cloth is cloth** (`roomcloth.js`, `roomwear.js`): shirts, dresses, jeans and curtains are draped by a simulation, woven or knitted from scans, creased,
+  hemmed, printed with designs of our own; they swing along the rail when you brush past.
+- **People work there** (`roomdress.js`): a cork board gone over with notes, posters held by tape, coats on hooks, a step stool, a carton half
+  unpacked in the aisle, a hand truck, a broom, a cup by the till. Nothing stands where people walk.
 - **Shop interiors** (`src/world/interiors.js`): walk up to a storefront and its room is built behind the glass, the glass
   turns clear, and you walk in through the door. A ceiling of tiles and light panels, a stockroom wall at the back with
   its door and EXIT light, racks of boxes behind it. The trade furnishes the room to its full depth: a pizza or burger
