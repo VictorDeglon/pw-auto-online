@@ -4,11 +4,11 @@ Zones 12 and 14, and the other planned places in `ring.js`'s `regions`. Code: `s
 
 ## What stands there
 - **Business Park**: 246 tilt-up halls on their real footprints (docks, courts, trailers, signs, slope drains), the sports park.
-- **Rancho Bernardo**: 42 offices, the great house in the town centre, the old town centre with its arcades and hanging boards, the swim club with its pool deck, twelve shuffleboard lanes between two tiled shelters and the bare bowling green, the golf course at the Heights (21 greens, 59 bunkers, 56 tees).
+- **Rancho Bernardo**: 42 offices, the great house in the town centre, the old town centre with its arcades (their floors follow the street) and, behind it, a brick walk between the shops (`paseo.js`: tiled fountain, painted signs, awnings, lamps that light the ground, a food cart, the market's name on a beam), the swim club with its pool deck, twelve shuffleboard lanes between two tiled shelters and the bare bowling green, the golf course at the Heights (21 greens, 59 bunkers, 56 tees).
 - **Carmel Mountain's plaza**: shop rows, big stores, pads, two eight-sided pavilions, the square and its fountain, the freight terminal with its doors and trucks, the blue curved wall over the west mall's door, the small green, 67 cart corrals on real stalls.
 - **The lake above Scripps Ranch** (Miramar Reservoir): water, dam, intake tower, dock and hire hut, three coves; the water works beside it (the covered reservoir with its solar panels, the filters, the settling tanks).
 - **Ball courts**: 395 tennis, pickleball and basketball courts in 217 yards, from the map, painted in the colours the air photo shows.
-- **Community walls and gate monuments** (`walls.js`): ten communities, each with its own wall, on lines traced between the big roads and the first row of houses, planted at the foot.
+- **Community walls and gate monuments** (`walls.js`): ten communities, each with its own wall, on lines traced between the big roads and the first row of houses, planted at the foot. Tops keep one even line over the land (`even.js`), a course up or down where it has gone one, never up and straight back: `ringwalls.mjs` counts it on all 2,809 of them.
 - **Mesa places** (`mesa.js`): Kearny Mesa's strip malls, showrooms and halls, University City's towers and the campus library, Sorrento Valley's labs, Miramar Road, the air station's hangars and control tower, offices at Carmel Valley and Scripps Ranch.
 - **House rules** (`rules.js`): roof, paint and cladding for thirteen communities.
 
@@ -37,7 +37,8 @@ Leaves are 8 scanned sprigs and 5 drawn blades on one sheet; they sway. Close be
 - **`ring/floors.js`**: 15 patterns (bricks, setts, flagstone, slate, saltillo, hexagons, pebbles, boards, broomed concrete, pool deck, ramp domes) in one material and one draw. `pave('basket', 0x977160, 'plum')` makes the vertex colour, `floorMesh(THREE, [...])` lays any outline. The shader looks down into the joints and shades them. The pictures take 15.7 MB plus their smaller copies, made in a worker.
 - Brick and clay are kept dull on purpose: fired clay in the sun is nearer brown than red.
 - To look: `patioview.mjs VIEW` without a browser (joints there are real bumps, not the shader's), `patiolive.mjs VIEW` in one.
-- Deeper tree bark is a request, not applied: `ringasked.mjs`.
+- Deeper tree bark is a request, not applied: `ringasked.mjs` (seen in a browser on oak, pepper and gum: good).
+- Lamps light what is under them with `Y.wash` sheets. They add up: under a row of lamps keep each near 0.13, a wall near 0.3.
 
 ## Reflections (`reflect.js`)
 Glass, steel, chrome, terrazzo and the lake mirror what is round you: a cube of the scene, 160 px a side, one face a frame, from where the camera is, only near places. Where it is empty the sky shows as before. It times itself and thins out when a face costs too much.
@@ -50,7 +51,9 @@ Glass, steel, chrome, terrazzo and the lake mirror what is round you: a cube of 
 
 ## Looking at it
 - `ringshot.mjs PLACE name:x,up,z,tx,ty,tz,hour,fov`: a textured picture in Node, no browser, by day only. It does not draw what a material's own shader adds: rooms behind glass, reflections, rain streaks, waves, slab joints.
-- `ringview.mjs`: the browser, for those.
+- `ringview.mjs ring/PLACE --out DIR ...`: the browser, for those; `--round 200` for the buildings round it.
+- `ringgame.mjs --out DIR --at PLACE ...`: the running game, with what the ring asks of shared code laid over it. `--under x,z/x,z`: what lies over what at a spot. It also names shaders that do not link: the game hides those, and their things are simply not drawn. Needs 12 GB free, five to eight minutes; run nothing heavy beside it.
+- `ringbuild.mjs [--part 0/3]`: builds all 946 places and names the ones that fail. `ringwalls.mjs`: the walls' tops, in numbers. `patiocheck.mjs PLACE`: does any furniture touch.
 - `ringsquares.mjs`: writes the two maps below from `ringseen.json`.
 
 ## What was looked at
