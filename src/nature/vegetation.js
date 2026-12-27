@@ -10,6 +10,7 @@
 // Placement (assignPlants) turns the aerial tree detections into species: planted trees in town, chaparral and
 // sage scrub in the wild (Poway's hills are shrubland; oaks only along creek bottoms), plus succulents.
 
+import { leafGrain, GRAIN_GLSL } from './leafgrain.js';
 import { isLeaf, packDepth, packNear } from './packnear.js';
 import { crownAO } from './crownao.js';
 import { thin, weld } from './thin.js';
@@ -126,6 +127,7 @@ export function natureUniforms(THREE) {
     uSky: { value: new THREE.Color(0.5, 0.6, 0.7) }, uGround: { value: new THREE.Color(0.3, 0.28, 0.2) },
     uTime: { value: 0 }, uWindDir: { value: new THREE.Vector2(0.92, 0.39) }, uWind: { value: 1 }, uWindBase: { value: 1 }, uGust: { value: 0.5 }, uNear: { value: 55 }, uBand: { value: 3 }, uFar: { value: 2400 },
     uCam: { value: new THREE.Vector3() }, // where you look from (the shadow pass's own camera is the sun)
+    uGrain: { value: leafGrain(THREE) }, uSamples: { value: 4 }, // the leaves' grain (leafgrain.js); how many samples a pixel has (0: none, an edge is there or not)
   };
 }
 
@@ -172,7 +174,7 @@ attribute vec4 iPos;   // base x, y, z, rotation about Y
 attribute float iS;    // scale
 attribute vec4 iTV;    // tint x 128 (r, g, b), variant
 varying vec2 vUv0; varying vec2 vUv1; varying vec2 vUv2; varying vec2 vUv3; varying vec4 vW;
-varying vec3 vTint; varying float vFade; varying vec3 vBr; varying vec3 vBu; varying vec3 vBf;
+varying vec3 vTint; varying float vFade; varying vec3 vBr; varying vec3 vBu; varying vec3 vBf; varying vec4 vCard;
 ${WIND_GLSL}
 #include <fog_pars_vertex>
 vec3 decodeDir(vec2 f) {
@@ -227,30 +229,41 @@ void main() {
   vUv0 = frameUv(f0, rel, R, blk); vUv1 = frameUv(vec2(f1.x, f0.y), rel, R, blk);
   vUv2 = frameUv(vec2(f0.x, f1.y), rel, R, blk); vUv3 = frameUv(f1, rel, R, blk);
   vW = vec4((1.0 - fr.x) * (1.0 - fr.y), fr.x * (1.0 - fr.y), (1.0 - fr.x) * fr.y, fr.x * fr.y);
-  vBr = ROT(br); vBu = ROT(bu); vBf = ROT(vO); vTint = iTV.rgb / 128.0;
+  vBr = ROT(br); vBu = ROT(bu); vBf = ROT(vO); vTint = iTV.rgb / 128.0; vCard = vec4(position.xy * R * s, fract(iPos.xz * 0.37) * 9.0); // (metres on the card, and a start of its own)
   vec4 mvPosition = viewMatrix * vec4(pW, 1.0);
   gl_Position = projectionMatrix * mvPosition;
   #include <fog_vertex>
 }`;
+// Far leaves. The crown's picture from the four nearest of the baked directions used to be mixed: four crowns a little apart, one smooth lump. Here
+// every leaf of the grain takes one of them (the nearest most often), tips its own way in the light, has its own tone, and at the rim is there or not.
 const IMP_FS = /* glsl */`
 uniform sampler2D uAlb; uniform sampler2D uNrm;
-uniform vec3 uSunDir; uniform vec3 uSunCol; uniform vec3 uSky; uniform vec3 uGround; uniform float uTrans, uPremul;
+uniform vec3 uSunDir; uniform vec3 uSunCol; uniform vec3 uSky; uniform vec3 uGround; uniform float uTrans, uPremul, uSamples;
 varying vec2 vUv0; varying vec2 vUv1; varying vec2 vUv2; varying vec2 vUv3; varying vec4 vW;
-varying vec3 vTint; varying float vFade; varying vec3 vBr; varying vec3 vBu; varying vec3 vBf;
+varying vec3 vTint; varying float vFade; varying vec3 vBr; varying vec3 vBu; varying vec3 vBf; varying vec4 vCard;
 #include <common>
 #include <fog_pars_fragment>
+${GRAIN_GLSL}
 void main() {
   if (${IGN} < 1.0 - vFade) discard;   // complement of the near mesh's dither
-  vec4 a = texture2D(uAlb, vUv0, -0.6) * vW.x + texture2D(uAlb, vUv1, -0.6) * vW.y + texture2D(uAlb, vUv2, -0.6) * vW.z + texture2D(uAlb, vUv3, -0.6) * vW.w; // a sharper mip: leaves, not a smudge
+  vec2 gx = dFdx(vUv0), gy = dFdy(vUv0), px = (abs(gx) + abs(gy)) * vec2(textureSize(uAlb, 0)); float far = log2(max(px.x, px.y)); // (how many of the picture's texels a pixel covers)
+  vec4 g = leafGrain(vCard.xy + vCard.zw, dFdx(vCard.xy), dFdy(vCard.xy), 0.085);
+  vec4 w = vW * vW; w /= w.x + w.y + w.z + w.w; vec2 uvM = vW.x > 0.5 || (vW.x >= vW.y && vW.x >= vW.z && vW.x >= vW.w) ? vUv0 : vW.y >= vW.z && vW.y >= vW.w ? vUv1 : vW.z >= vW.w ? vUv2 : vUv3;
+  float k = fract(g.r * 5.0 + g.g * 0.5); vec2 uv = k < w.x ? vUv0 : k < w.x + w.y ? vUv1 : k < w.x + w.y + w.z ? vUv2 : vUv3;
+  float wood = 1.0 - textureGrad(uNrm, uvM, gx, gy).a; if (wood > 0.5) uv = uvM; // the trunk and the limbs (and stones) from the nearest alone: whole
+  vec4 a = textureGrad(uAlb, uv, gx * 0.62, gy * 0.62), n4 = textureGrad(uNrm, uv, gx * 0.8, gy * 0.8); float leaf = n4.a * (1.0 - step(0.5, wood));
   if (uPremul > .5) a.rgb /= max(a.a, .02); // baked premultiplied (src/nature/proctrees.js): the true leaf colour right to the edge, no dark rim against the sky
-  { vec2 px = fwidth(vUv0) * vec2(textureSize(uAlb, 0)); a.a *= 1.0 + 0.22 * max(0.0, log2(max(px.x, px.y)) - 0.6); } // smaller mips average leaves with gaps: keep the crown's cover, or trees thin out with distance
+  a.a *= 1.0 + 0.22 * max(0.0, far - 0.6); // smaller mips average leaves with gaps: keep the crown's cover, or trees thin out with distance
+  a.a += leaf * (g.r - 0.5) * 0.75 * smoothstep(0.02, 0.2, a.a); // where the picture is half leaves, half sky: this leaf or that
   float cov = clamp((a.a - 0.5) / max(fwidth(a.a), 1e-3) + 0.5, 0.0, 1.0);
   if (cov < 0.5) discard; // below this the fringe has no MSAA to soften it and reads as a dark halo
-  vec3 nt = (texture2D(uNrm, vUv0).xyz * vW.x + texture2D(uNrm, vUv1).xyz * vW.y + texture2D(uNrm, vUv2).xyz * vW.z + texture2D(uNrm, vUv3).xyz * vW.w) * 2.0 - 1.0;
-  vec3 N = normalize(vBr * nt.x + vBu * nt.y + vBf * max(nt.z, 0.05));
-  float ndl = dot(N, uSunDir);
-  float thru = pow(max(dot(-vBf, uSunDir), 0.0), 5.0) * (1.0 - 0.6 * abs(dot(N, vBf))); // looking toward the sun through the crown: its thin edges glow most
-  vec3 irr = uSunCol * max(ndl, 0.0) + mix(uGround, uSky, 0.5 * N.y + 0.5) + uSunCol * (uTrans * max(-ndl, 0.0) + thru * 0.9) * vec3(1.0, 1.08, 0.55);
+  vec3 nt = n4.xyz * 2.0 - 1.0; vec2 tip = (g.gb - 0.5) * 2.0 * leaf; float thin = 1.0 - clamp(nt.z, 0.0, 1.0); // (thin: near the crown's rim, seen edge on)
+  vec3 N0 = normalize(vBr * nt.x + vBu * nt.y + vBf * max(nt.z, 0.05)), N = normalize(N0 + (vBr * tip.x + vBu * tip.y) * 0.75);
+  float ndl = dot(N, uSunDir), lit = smoothstep(-0.35, 0.3, dot(N0, uSunDir) + (g.a - 0.6) * 0.7 * leaf); // the crown's own shade starts leaf by leaf, not along a line
+  float toSun = max(dot(-vBf, uSunDir), 0.0), thru = pow(toSun, 4.0) * (0.25 + 0.75 * thin);
+  vec3 sunny = uSunCol * max(ndl, 0.0) * mix(1.0, lit, leaf), glow = uSunCol * leaf * (uTrans * 1.9 * max(-ndl, 0.0) * mix(0.45, 1.0, lit) + 0.055 + thru * 0.75 * mix(0.35, 1.0, g.r)) * vec3(1.0, 1.1, 0.42); // light through a leaf: yellow-green
+  vec3 irr = sunny + glow + mix(uGround, uSky, 0.5 * N.y + 0.5) * mix(1.0, 0.5 + 0.75 * g.a, leaf);
+  a.rgb *= mix(vec3(1.0), (0.62 + 0.76 * g.r) * (0.55 + 0.6 * g.a) * mix(vec3(1.0), vec3(1.12, 1.04, 0.78), smoothstep(0.72, 1.0, g.r)), leaf); // each leaf's own tone, a few yellower
   gl_FragColor = vec4(a.rgb * vTint * irr * RECIPROCAL_PI, cov);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -363,7 +376,7 @@ function patchNear(mat, U, sway, leaf, pack = null) { // pack: leaves and wood i
   const LEAF = pack ? 'vLay.y > 0.5' : 'true';
   const SW = { value: sway };
   mat.onBeforeCompile = sh => {
-    for (const k of ['uNear', 'uBand', 'uTime', 'uWind', 'uWindDir', 'uGust', 'uSunDir', 'uSunCol']) sh.uniforms[k] = U[k];
+    for (const k of ['uNear', 'uBand', 'uTime', 'uWind', 'uWindDir', 'uGust', 'uSunDir', 'uSunCol', 'uGrain', 'uSamples']) sh.uniforms[k] = U[k];
     if (pack) sh.uniforms.uArr = pack.uArr;
     sh.uniforms.uSway = SW; // a uniform, not a constant: every species shares the same two programs (each one costs half a second to compile on Windows)
     sh.vertexShader = sh.vertexShader
@@ -380,20 +393,23 @@ function patchNear(mat, U, sway, leaf, pack = null) { // pack: leaves and wood i
           #endif
         #endif`);
     let fs = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying float vNearFade; uniform vec3 uSunDir, uSunCol;')
+      .replace('#include <common>', `#include <common>\nvarying float vNearFade; uniform vec3 uSunDir, uSunCol; uniform float uSamples; vec4 lfG = vec4(0.5, 0.5, 0.5, 0.75); float lfOn = 0.0;\n${leaf ? GRAIN_GLSL : ''}`)
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\nif (${IGN} >= vNearFade) discard;`)
       .replace('#include <normal_fragment_begin>', leaf ? `#include <normal_fragment_begin>
-        if (${LEAF}) normal = normalize(vNormal); // leaf normals point out of the crown on both faces: a flipped back face lit the inside` : '#include <normal_fragment_begin>');
+        if (${LEAF}) { normal = normalize(vNormal); // leaf normals point out of the crown on both faces: a flipped back face lit the inside
+          vec3 lfU = normalize(cross(vec3(0.0, 1.0, 0.0), normal) + vec3(1e-4, 0.0, 0.0)); normal = normalize(normal + (lfU * (lfG.g - 0.5) + cross(normal, lfU) * (lfG.b - 0.5)) * 1.5 * lfOn); } // and each leaf tips its own way` : '#include <normal_fragment_begin>');
     if (leaf) fs = fs
       .replace('#include <alphatest_fragment>', `if (${LEAF}) { // keep thin leaves from thinning out with the mip level, then cut at 0.5
           vec2 tsz = ${pack ? 'vLay.zw' : 'vec2(textureSize(map, 0))'}; vec2 dx = dFdx(vMapUv * tsz), dy = dFdy(vMapUv * tsz);
           float mip = max(0.0, 0.5 * log2(max(dot(dx, dx), dot(dy, dy))));
           float a0 = diffuseColor.a; diffuseColor.a *= 1.0 + mip * 0.25;
           float cov = clamp((diffuseColor.a - 0.5) / max(fwidth(diffuseColor.a), 1e-3) + 0.5, 0.0, 1.0); // alpha to coverage: MSAA-smooth leaf edges
-          // further off a twig of leaves is a few pixels and its cut-out one solid lump: there it covers as much of a pixel as its leaves do,
-          // the samples picked by a noise (after Wyman and McGuire's hashed alpha testing), so a crown stays feathery and the sky shows through it
-          cov = mix(cov, clamp(a0 * 1.25 + (${IGN} - 0.5) * 0.3, 0.0, 1.0), smoothstep(1.3, 3.2, mip));
-          if (cov < 0.02) discard;
+          // further off a twig of leaves is a few pixels and its cut-out one solid lump: there the grain (leafgrain.js) says which leaves are there, so a crown stays
+          // feathery and the sky shows through it, and gives each its own tone and tilt
+          lfOn = smoothstep(-0.6, 1.2, mip); lfG = leafGrain(vMapUv * tsz, dx, dy, 34.0);
+          { float t = a0 * (1.12 + 0.1 * mip) + (lfG.r - 0.5) * 0.7 * smoothstep(0.03, 0.25, a0), c2 = clamp((t - 0.5) / max(fwidth(t), 1e-3) + 0.5, 0.0, 1.0); cov = mix(cov, c2, smoothstep(0.7, 2.0, mip)); }
+          if (cov < (uSamples < 1.0 ? 0.5 : 0.02)) discard; // (with one sample a pixel, a faint edge would be drawn solid: every leaf grew a rim and ran into the next)
+          diffuseColor.rgb *= mix(vec3(1.0), (0.66 + 0.68 * lfG.r) * (0.6 + 0.54 * lfG.a) * mix(vec3(1.0), vec3(1.1, 1.03, 0.8), smoothstep(0.75, 1.0, lfG.r)), lfOn);
           diffuseColor.a = cov;
         }`)
       .replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>
@@ -404,7 +420,7 @@ function patchNear(mat, U, sway, leaf, pack = null) { // pack: leaves and wood i
           RE_Direct_Physical(directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight); if (!(${LEAF})) return;
           vec3 Lt = directLight.direction + geometryNormal * 0.3;
           float back = max(dot(-geometryNormal, directLight.direction), 0.0), thru = pow(clamp(dot(geometryViewDir, -normalize(Lt)), 0.0, 1.0), 5.0);
-          reflectedLight.directDiffuse += directLight.color * material.diffuseColor * (back * 0.35 + thru * 1.4) * vec3(1.0, 1.08, 0.55) * RECIPROCAL_PI;
+          reflectedLight.directDiffuse += directLight.color * material.diffuseColor * (back * 0.5 + thru * 1.6 * mix(0.6, 1.0, lfG.r)) * vec3(1.0, 1.1, 0.42) * RECIPROCAL_PI;
         }
         #undef RE_Direct
         #define RE_Direct RE_Direct_Leaf`)
@@ -412,7 +428,7 @@ function patchNear(mat, U, sway, leaf, pack = null) { // pack: leaves and wood i
         if (${LEAF}) { // and what the whole crown passes on, scattered leaf to leaf: a soft glow toward a low sun even in its own shade
           vec3 Ls = normalize((viewMatrix * vec4(uSunDir, 0.0)).xyz), V = normalize(vViewPosition);
           float thru = pow(max(dot(-V, Ls), 0.0), 3.0);
-          reflectedLight.directDiffuse += diffuseColor.rgb * uSunCol * thru * 0.22 * vec3(1.0, 1.08, 0.55) * RECIPROCAL_PI; }`);
+          reflectedLight.directDiffuse += diffuseColor.rgb * uSunCol * (thru * 0.4 + 0.17) * vec3(1.0, 1.1, 0.42) * RECIPROCAL_PI; reflectedLight.indirectDiffuse *= vec3(1.75, 1.8, 1.45); }`); // (and some of it all round: the inside of a crown in the sun is green, not black)
     if (pack) {
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aLay; flat varying vec4 vLay; varying vec3 vWood;').replace('#include <begin_vertex>', 'vLay = aLay; vWood = position;\n#ifdef SKIRT\nvWood.y = 0.3 + position.y * 0.02;\n#endif\n#include <begin_vertex>');
       fs = fs.replace('#include <common>', '#include <common>\nprecision mediump sampler2DArray; uniform sampler2DArray uArr; flat varying vec4 vLay; varying vec3 vWood;')
@@ -423,7 +439,7 @@ function patchNear(mat, U, sway, leaf, pack = null) { // pack: leaves and wood i
     }
     sh.fragmentShader = fs;
   };
-  mat.customProgramCacheKey = () => 'nearveg11' + (pack ? 'pack' : leaf ? 'leaf' : '');
+  mat.customProgramCacheKey = () => 'nearveg12' + (pack ? 'pack' : leaf ? 'leaf' : '');
 }
 
 // a packed model's bark for what isn't an instance of it: the roots and twigs laid on the ground round its trees (skirts.js)
