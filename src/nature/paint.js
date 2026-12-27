@@ -7,6 +7,8 @@
 //   const P = createPaint({ THREE, renderer, at, land, paved: (x, z) => bool, lines: (x, z, R) => [[x0, z0, x1, z1]] })   at, land: the cover and land-use texels there (groundcover.js buildCoverMap), null where not known yet
 //   P.add({ areas, buildings, trails })   a map's parks and fields, footprints, paths [[x, z, ...]]: the core's, then each outer tile's
 //   P.brush(points, radius, [how much, how long, how well, dirt], { soft, rag, freq, grit, ring })   one more, by hand: metres in the world; a town's paint(P) hook lays its own (src/world/towns/index.js)
+//   P.path(points, width, { ruts, wear })   a trodden path, or a track's two ruts: the tool Unreal calls a landscape spline. One line, and everything goes by the
+//     distance from it: the bare tread lying low (ground.js reads a poorly, bare place as trodden in), crumbs and stones pushed to its edges, long grass beside it
 //   P.update(x, z, ms)     once a frame: near tiles first, about ms of work     P.redo(x0, z0, x1, z1)   what's known there has changed
 // PAINT_U: the uniforms; PAINT_GLSL: vec4 paintAt(vec2 p): the three masks -1..1, and dirt 0..1
 export const PAINT_U = { gPaint: { value: null }, gPaintW: { value: [0, 0, 256, 0] } };
@@ -30,6 +32,11 @@ export function createPaint({ THREE, renderer = null, at, land: landAt, paved = 
     const S = { p: pts, r, k: paint, soft: Math.max(0.04, soft * r), rag: rag * r * 2, freq, grit, ring, taper, o: (pts[0] * 7.31 + pts[1] * 3.17) % 97 }; bin(S, x0 - e, z0 - e, x1 + e, z1 + e); return S;
   }
   const turfAt = (x, z) => { const c = at(x, z); return !!c && c[0] > 96; }, parkAt = (x, z) => { const l = landAt(x, z); return !!l && l[1] > 110; };
+  function path(pts, w = 1, { ruts = 0, wear = 1 } = {}) {
+    if (ruts) { const n = pts.length / 2, side = s => { const o = []; for (let i = 0; i < n; i++) { const a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1), dx = pts[b * 2] - pts[a * 2], dz = pts[b * 2 + 1] - pts[a * 2 + 1], l = Math.hypot(dx, dz) || 1; o.push(pts[i * 2] - dz / l * s, pts[i * 2 + 1] + dx / l * s); } return o; };
+      brush(pts, ruts * 0.7, [-0.4, -0.55, -0.35, 0.22], { soft: 0.8, rag: 0.4, freq: 0.8, grit: 0.6 }); for (const s of [-1, 1]) brush(side(s * ruts / 2), w / 2, [-1.1, -0.9, -0.5, wear], { soft: 0.65, rag: 0.35, freq: 1.1, grit: 0.2 }); brush(pts, ruts / 2 + w / 2 + 0.5, [0.2, 0.85, 0.1, 0], { soft: 0.5, rag: 0.4, freq: 1.1, grit: 0.4, ring: 0.32 }); return; }
+    brush(pts, w / 2, [-1 * wear, -0.8, -0.5, wear], { soft: 0.7, rag: 0.45, freq: 1.2, grit: 0.22 }); brush(pts, w / 2 + 0.42, [0.16 * wear, 0.75 * wear, 0.08, 0], { soft: 0.5, rag: 0.45, freq: 1.3, grit: 0.45, ring: 0.26 });
+  }
   // a walked line: straight by intention, wandering by foot
   const wander = (x0, z0, x1, z1, r, amp) => { const L = Math.hypot(x1 - x0, z1 - z0), n = Math.max(2, Math.ceil(L / 3)), nx = -(z1 - z0) / L, nz = (x1 - x0) / L, o = [], a = r() * 6.28, b = r() * 6.28; for (let i = 0; i <= n; i++) { const t = i / n, e = Math.sin(t * Math.PI), w = (Math.sin(t * L * 0.11 + a) * 0.7 + Math.sin(t * L * 0.31 + b) * 0.3) * amp * e; o.push(x0 + (x1 - x0) * t + nx * w, z0 + (z1 - z0) * t + nz * w); } return o; };
 
@@ -46,8 +53,8 @@ export function createPaint({ THREE, renderer = null, at, land: landAt, paved = 
       brush([ox, oz], 3.2, [-0.5, -0.4, -0.35, 0.4], { soft: 0.8, rag: 0.4, freq: 0.6, grit: 0.6 }); for (const s of [-1, 1]) brush([ox - lx * L * 0.3 - lz * s * (W / 2 - 1.2), oz - lz * L * 0.3 + lx * s * (W / 2 - 1.2), ox + lx * L * 0.3 - lz * s * (W / 2 - 1.2), oz + lz * L * 0.3 + lx * s * (W / 2 - 1.2)], 0.7, [-0.4, -0.35, -0.3, 0.3], { soft: 0.8, rag: 0.6, freq: 0.8, grit: 0.6 }); }
     else if (A > 1800) { // the short cuts people take across it, corner to corner, instead of the path round it
       const gates = [], k = Math.min(7, 2 + Math.round(P / 160)); for (let i = 0, t = r() * n; i < k; i++, t += n / k + r() * 0.8) { const a = Math.floor(t) % n, b = (a + 1) % n, f = r(); gates.push([p[a * 2] + (p[b * 2] - p[a * 2]) * f, p[a * 2 + 1] + (p[b * 2 + 1] - p[a * 2 + 1]) * f]); }
-      for (let i = 0; i < k; i++) for (let j = i + 2; j < k; j++) { const a = gates[i], b = gates[j], D = Math.hypot(a[0] - b[0], a[1] - b[1]); if (D < 18 || D > 260 || r() < 0.25) continue; let ok = true; for (let t = 0.08; t < 0.95 && ok; t += 0.12) ok = inside(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t); if (!ok) continue; const L2 = wander(...a, ...b, r, 1.6), q = 0.55 + r() * 0.45; brush(L2, 0.26 + 0.12 * r(), [-0.95 * q, -0.7, -0.45, 0.85 * q], { soft: 0.7, rag: 0.55, freq: 1.4, grit: 0.35 }); brush(L2, 0.95, [-0.28, -0.45, -0.28, 0.12], { soft: 0.95, rag: 0.4, freq: 0.7, grit: 0.6 }); } } }
-  for (const t of trails) brush(t, 0.55, [-1, -0.8, -0.3, 1], { soft: 0.4, rag: 0.35, freq: 0.9, grit: 0.15 }); }
+      for (let i = 0; i < k; i++) for (let j = i + 2; j < k; j++) { const a = gates[i], b = gates[j], D = Math.hypot(a[0] - b[0], a[1] - b[1]); if (D < 18 || D > 260 || r() < 0.25) continue; let ok = true; for (let t = 0.08; t < 0.95 && ok; t += 0.12) ok = inside(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t); if (!ok) continue; const L2 = wander(...a, ...b, r, 1.6), q = 0.55 + r() * 0.45; path(L2, 0.55 + 0.25 * r(), { wear: 0.9 * q + 0.08 }); brush(L2, 0.95, [-0.28, -0.45, -0.28, 0.12], { soft: 0.95, rag: 0.4, freq: 0.7, grit: 0.6 }); } } }
+  for (const t of trails) path(t, 1.15); }
 
   // ---- laid as you come near: what water, dogs, gophers and the mower do
   function* plan(ci, cj) {
@@ -67,7 +74,7 @@ export function createPaint({ THREE, renderer = null, at, land: landAt, paved = 
     if (r() < 0.16) any(1, (x, z, c) => { if (!c || c[0] < 96 || !parkAt(x, z)) return; const q = 1 + r() * 2.2; brush([x, z], q, [0.15, 0.5, 0.95, 0], { soft: 0.12, rag: 0.12, freq: 0.8, grit: 0.5, ring: 0.2 }); brush([x, z], q - 0.3, [-0.2, -0.2, -0.3, 0], { soft: 0.1, rag: 0.12, freq: 0.8, grit: 0.5, ring: 0.16 }); }); // a fairy ring
     any(5, (x, z) => { if (!turfAt(x, z) || !parkAt(x, z)) return; const L = 5 + r() * 14; brush([x, z, x + Math.cos(0.35) * L, z + Math.sin(0.35) * L], 0.07, [0.1, 0.75, 0.15, 0], { soft: 0.6, rag: 0.8, freq: 1.2, grit: 0.75 }); }); // the strip between two passes of the mower
     yield; // out in the wild: the runs of rabbits and coyotes between the brush, burrows with their spoil thrown out in front
-    for (let i = 0; i < 3; i++) { let x = X + r() * CH, z = Z + r() * CH, a = r() * 6.28; const c = at(x, z); if (!c || c[0] > 40 || c[2] < 30) continue; const o = [x, z], n = 7 + Math.floor(r() * 8); for (let j = 0; j < n; j++) { a += (r() - 0.5) * 0.9; x += Math.cos(a) * 3; z += Math.sin(a) * 3; o.push(x, z); } brush(o, 0.13 + r() * 0.1, [-1.1, -0.8, -0.2, 0.85], { soft: 0.7, rag: 0.6, freq: 1.6, grit: 0.3 }); }
+    for (let i = 0; i < 3; i++) { let x = X + r() * CH, z = Z + r() * CH, a = r() * 6.28; const c = at(x, z); if (!c || c[0] > 40 || c[2] < 30) continue; const o = [x, z], n = 7 + Math.floor(r() * 8); for (let j = 0; j < n; j++) { a += (r() - 0.5) * 0.9; x += Math.cos(a) * 3; z += Math.sin(a) * 3; o.push(x, z); } path(o, 0.3 + r() * 0.2, { wear: 0.88 }); }
     any(4, (x, z, c) => { if (!c || c[0] > 40 || c[2] < 30) return; const a = r() * 6.28; for (let i = 0; i < 3; i++) brush([x + Math.cos(a) * i * 0.3, z + Math.sin(a) * i * 0.3], 0.24 + i * 0.13, [-1.2, -0.6, 0, 1 - i * 0.2], { soft: 0.8, rag: 0.4, freq: 3, grit: 0.1 }); });
     // along a wall: nothing where the eaves drip, long and dark right against it where no mower reaches
     for (const p of bldBin.get(k0) || []) { const n = p.length / 2; let A = 0; for (let i = 0, j = n - 1; i < n; j = i++) A += p[j * 2] * p[i * 2 + 1] - p[i * 2] * p[j * 2 + 1]; const s = A > 0 ? 1 : -1; for (let i = 0, j = n - 1; i < n; j = i++) { const dx = p[i * 2] - p[j * 2], dz = p[i * 2 + 1] - p[j * 2 + 1], l = Math.hypot(dx, dz); if (l < 1.5) continue; const nx = dz / l * s, nz = -dx / l * s, off = d => [p[j * 2] + nx * d, p[j * 2 + 1] + nz * d, p[i * 2] + nx * d, p[i * 2 + 1] + nz * d]; if (!turfAt((p[j * 2] + p[i * 2]) / 2 + nx * 4, (p[j * 2 + 1] + p[i * 2 + 1]) / 2 + nz * 4)) continue; brush(off(0.14), 0.22, [0.2, 1.1, 0.25, 0.1], { soft: 0.6, rag: 0.7, freq: 2.3, grit: 0.4 }); brush(off(0.62), 0.16, [-0.7, -0.3, -0.1, 0.6], { soft: 0.8, rag: 0.6, freq: 2.7, grit: 0.45 }); } }
@@ -106,5 +113,5 @@ export function createPaint({ THREE, renderer = null, at, land: landAt, paved = 
     return queue.length + (job ? 1 : 0);
   }
   function redo(x0 = -1e9, z0 = -1e9, x1 = 1e9, z1 = 1e9) { const inR = (i, j, s) => (i + 1) * s > x0 && i * s < x1 && (j + 1) * s > z0 && j * s < z1; for (const k of [...local]) if (inR(Math.floor(k / 8192) - 4096, k % 8192 - 4096, CH)) local.delete(k); has.forEach((h, i) => { if (!h) return; const [a, b] = h.split(',').map(Number); if (inR(a, b, TM)) has[i] = ''; }); qx = 1e9; }
-  return { update, brush, add, raster, redo, tex, chunks, get left() { return queue.length; } };
+  return { update, brush, path, add, raster, redo, tex, chunks, get left() { return queue.length; } };
 }

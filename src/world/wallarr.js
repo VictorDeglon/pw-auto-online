@@ -39,7 +39,7 @@ const SIZE = { stucco_lace: 1.05, stucco_aged: 1.5, stucco_sand: 1.1, stucco_fin
 const RELIEF = { stucco_lace: 0.5, stucco_rough: 0.7, stucco_aged: 0.7, plaster_old: 0.7 };
 const LIN = new Float32Array(256).map((_, i) => { const c = i / 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); });
 
-async function pixels(url, size, cell) { // an image (or one cell of a 4 x 4 sheet) as size x size RGBA bytes
+export async function pixels(url, size, cell) { // an image (or one cell of a 4 x 4 sheet) as size x size RGBA bytes
   const bmp = await createImageBitmap(await (await fetch(url)).blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
   const c = document.createElement('canvas'); c.width = c.height = size; const g = c.getContext('2d', { willReadFrequently: true });
   g.imageSmoothingQuality = 'high';
