@@ -14,7 +14,7 @@ Real Poway, at real scale, in sun-baked colour. Nothing toy-like, nothing plasti
   be: white, milky, hazy up close, or soft. If a picture looks washed out, the light is wrong before the grade is
 - **The light has two colours.** The sun is warm (about 4900 K at noon, amber when it's low) and the shade is blue: it is lit by the sky, and by
   what the sun bounces off walls and ground beside it. A white wall is cream in the sun and pale blue in the shade; next to terracotta its shade is
-  orange. The sky light keeps nine tenths of its own colour at dusk and at night, a little over half on a clear day (`ENV.sat`): the rest is tan ground. All the numbers for the hour and the weather: `src/daylight.js`
+  orange. The sky light keeps nine tenths of its own colour (`ENV.sat` in `src/skyenv.js`). All the numbers for the hour and the weather: `src/daylight.js`
 - **The sun does the work:** a sunlit wall is about four times as bright as the same wall in shade, so everything has a lit side and a dark side, and
   you can still see into the dark side: shade is a colour, never a black hole. The eye adaptation holds the picture together
 - **Shadows** (`src/cascades.js`; Medium and up): crisp where a thing stands and softer the further they fall. Poles, wires' posts, signs and people
@@ -31,10 +31,11 @@ Real Poway, at real scale, in sun-baked colour. Nothing toy-like, nothing plasti
     (100, 87, 83) [1.20]
   - dry grass on the slopes (191, 146, 108) to (201, 158, 126) [1.6 to 1.8]
   - lawn between olive (127, 124, 79) and, watered in a park, warm green (125, 152, 69) [1.6 to 1.8]; trees a dusty grey-green (77, 82, 68)
-  - **How:** the warm sun is enough for what stands in it; the gold is in the rest. Walls in the shade are lit by tan ground as well as by the sky, so they come out
-    warm, while a road or a walk in the shade, which sees only sky, stays cool. A thin band of gold dust lies low in the sky and in the distance;
-    overhead the sky keeps its strong blue. By day the grade opens the deepest shade by a third, because the film curve's toe closes it.
-    It is a hue, not a veil: nothing gets paler or softer for it, white trim stays the lightest thing in the picture, black stays near black.
+  - **How:** the light is the shared one: its sun is warm, and the ground it falls on throws it back on walls in the shade, so they are warm too, while a road in the
+    shade sees only sky and stays neutral. Three things are Poway's: a thin band of gold dust low in the sky and in the distance (overhead the sky keeps its
+    strong blue), turf with dust in its green, and by day a deepest shade that is a third more open and no more coloured than the sunny side, because the film
+    curve's toe closes it blue first: leaves in the shade are a dusty grey-green, never black-green or brown.
+    It is a hue, not a veil: nothing the sun is on gets paler or softer for it, white trim stays the lightest thing in the picture, black stays near black.
     It gives way at night, and at dusk to the golden hour's own amber.
   - **House paint** in the tracts is cream, sand, butter, peach, tan and dusty sage. Greys lean to stone, blues to dust; no paint is a cold white.
 - **Edges** (`src/post.js`, the last pass): smoothed along their length only, then sharpened by contrast (what is flat stays quiet, what is fine gets
