@@ -120,24 +120,28 @@ wider than a clod). Painted trim had a broken black line along every edge, and p
 Mountain and Lake Poway with its dam; 2 of 50,509 on half the trails. Then the rest: 0 of 74,343 along the creeks, 0 of 16,444 on Ramona's dam, 2 of 50,306 on the other half of the trails (pebbles of 10 and
 30 cm, a quarter buried where it should be a third). All 1,062 places at once: 5 of 229,514 wrong, all small cobbles; they go a little deeper now: 0 wrong.
 
-**Looked at on 27 December.** In the studio: Iron Mountain's gate (weathered timber, the path's edge thins out; the boulder beside it is too white; the gate's look is a guess, the [guide](https://hikingguy.com/hikes/iron-mountain-poway/)
-only says there is one) and top (the path one even brown, its right edge still a clean cut), a guard rail (one even line), Julian's first corner (goods in the windows; a strip of bare dirt between boardwalk and sidewalk, the
-sidewalk plain grey), an emergency phone in the back country (a shrub grew through its foot: phones, mile posts and mailboxes now keep the ground before them clear). In the browser, two views of the thin ledge on Mount Woodson: the settling of stones had laid it along the slope like a ramp. It is set by
-hand again (level, its root 5 m in the ground, measured by `stonecheck.mjs`), **not looked at since**.
+**Seen in the browser, 27 December** (one place at a time, `look.mjs --asked`):
 
-**Not yet looked at since they were changed:** the blocks of both dams (eight worn shapes, each pushed askew its own way, lichen above, soil below). Two studio views of Mount Woodson were aimed badly (one inside a bush, one at a bare
-slope) and show nothing.
+- Lake Poway's dam from the trail, nine rounds beside "Mount Woodson Trail and Lake Poway 09.jpg" (Wikimedia Commons). Willow, slope, trail, beach, boats, boom and brightness agree with the photograph. The hills are too gold (blue is a
+  third to a half too low, from the shared grade), the ripples one even train of waves.
+- Trails in Blue Sky, on Mount Woodson and above Lake Poway: no edge shows, stones, shoots and grass stand in and beside them; a who-yields sign with its wear.
+- Ramona's dam from across the canyon: sound, its road benched over it. Its rock was one even sheet and the fill bare; both changed since.
+- The thin ledge on Mount Woodson: level and rooted. A pasture with cattle (its tank had a lid: open now), a corral, Julian's first corner (the page draws a plain street there, so how lots meet asphalt is judged in the game only).
 
-**Found on the way.** The porches of the old main streets asked for a coach lamp, which the lamp field cannot place: in the game the place would have stopped half built. They have jelly-jar lamps now, and `census.mjs` fails on a lamp the
-field does not know.
+**Seen in the running game, 27 December** (one run, no errors): Lake Poway, the canyon under Ramona's dam, the ledge. Too much blue haze on the far hills, and the depth of field left whole pictures soft.
+
+**Seen in the studio only:** the scatter round trailheads, camp, picnic ground, shelter, stage stop and Iron Mountain; the open fire rings and tanks; the earth shoulders of Ramona's service road.
+
+**What went wrong on the way, so that it isn't repeated**
+
+- The browser page never drew the full plants, set shrubs and boulders within 55 m: they are gathered in the vegetation's `follow()`, which the page did not call. Every earlier picture lacked them, and the bare ovals of soil under them looked
+  like a fault of the ground.
+- "Rocks in the air" at Ramona's dam: the camera stood under the dam's own face. The game's ground there is the canyon; the dam stands over it. Stand where `ramonaLand` and the ground agree.
+- The porches of the old main streets asked for a coach lamp, which the lamp field cannot place: in the game the place would have stopped half built. `census.mjs` fails on a lamp the field does not know.
 
 **Left, in this order**
 
-1. One view finished beside a photograph: Lake Poway's dam from the trail.
-2. The cattle: `make_beasts.mjs` holds a new cow in four stances (stand, graze, look round, lie), in the right proportions but not finished: the ribs read as a box, the hip bone as a ball, the tail breaks. `beasts.bin` still has the old
-   ones. Then white markings with ragged borders, hair in the light, mud to the knee, and never five in a row.
-3. The horse yards' ground: churned mud at gate and trough, ruts, dung, straw, grass left at the posts, a damp ring at the tank. Materials that drew magenta there.
-4. Bare squares: Trailwind Road, Blue Sage Road, Jimmy Way, Cloudcroft Drive, Garden Road and the service roads.
-5. Browser pictures at several hours (`look.mjs`). Lake Poway's dam, Julian and a corral stopped on two errors of the page and the lamp, both mended since; not run again.
-6. The numbers above are the first ones. Since: Lake Poway's dam 423,000 triangles and 82 draws, Mount Woodson's stones 447,000 and 41, old main streets up to 659,000 and 203 round you, roadsides 242,000 and 61. The dams and
-   the streets are over the budget.
+1. The scatter round the places, and Julian's lots, in the running game.
+2. What the north asks of the shared files (`tools/towns/north/asked.mjs`, `requests.md` north 7): litter without red islands, leaves' texture level, wild park hillsides, far brush, edge wear, dirt on walls, cliffs off cleared ground.
+3. 31 squares of 250 m with nothing of the north's own: private service roads and single houses (`squares.mjs --bare 40`).
+4. The numbers: Lake Poway's dam 329,000 triangles and 56 draws with you on it, Ramona's 365,000 and 59, Julian's main street 504,000 and 154 round you. The street is over the budget.
