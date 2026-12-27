@@ -1,0 +1,37 @@
+// The coast handed to the game in one piece: the land's shape by the shoreline and the cliffs, the sea and the sand in place of the plain ocean, what the places need to know, the air. The shared files ask this and nothing else of the coast's modules.
+//   const COAST = await createCoast({ THREE, sea: () => the sea's level in the game's metres, loadJSON })      null when its data is missing: the game goes on as before
+//   COAST.land(x, z, h) -> h      the natural ground (outer.js terrainAt); h: what the height data says there, in the game's metres
+//   COAST.post(x, z, h) -> h      a post of the drawn ground (outer.js carve, before the roads): under the cliffs' rock, the sheet of sand and the floors the places lay
+//   COAST.stand(x, z, m, h)       what a foot lands on (outer.js meshAt): m the drawn mesh there, h the height data
+//   COAST.raw = (x, z) -> h       set by outer.js: the height data itself, null where a tile has not come; COAST.drop() when one does
+//   COAST.tile(x0, z0, T)         is any of this tile the coast's?
+//   COAST.wet(points)             does most of this path lie over the sea (footpaths mapped along a pier)?
+//   COAST.water(W, { scene, normals, grab, loadTex, groundAt })     takes the place of W.ocean, once its pictures are in
+//   COAST.more()                  what C gets on top for build(C): sea, bluffs, below, waveAt, walk
+//   COAST.air(o)                  coastAir (air.js) for where you stand
+import { createShore } from './shore.js';
+import { createBluffs } from './bluff.js';
+import { SHAPES, under, onFloor } from './floors.js';
+import { setLots } from './lotland.js';
+import { createSea } from './sea.js';
+import { createSand, loadSand } from './sand.js';
+import { coastAir } from './air.js';
+export async function createCoast({ THREE, sea, loadJSON = u => fetch(u).then(r => r.ok ? r.json() : null) }) {
+  const J = await loadJSON('data/towns/coast/shore.json').catch(() => null); if (!J) return null; setLots(await loadJSON('data/towns/coast/lots.json').catch(() => null)); const S = createShore(J), L = createBluffs(S), CELL = 256, REACH = 460, by = new Map();
+  // is there a shore round here at all? A look a cell, kept: inland that is the whole job
+  const coastal = (x, z) => { const i = Math.floor(x / CELL), j = Math.floor(z / CELL), k = i * 65536 + j; let v = by.get(k); if (v === undefined) by.set(k, v = !!S.near((i + 0.5) * CELL, (j + 0.5) * CELL, CELL * 0.71 + REACH)); return v; };
+  const O = { S, L, raw: null, ocean: null, coastal, drop: () => L.forget() }; L.dem = (x, z) => { const h = O.raw ? O.raw(x, z) : null; return h === null || h === undefined ? null : h - sea(); };
+  O.land = (x, z, h) => { const lo = h - sea() < 3; if (!coastal(x, z) && !lo) return h; const s = sea(); let y = L.land(x, z, h - s); for (const f of SHAPES) y = f(x, z, y); return y + s; }; // (low ground far from the shore may be sea all the same: the height data's water lies anywhere)
+  const sand = (x, z) => { const q = S.near(x, z, 220); return q && S.flat(q) ? q : null; };
+  O.post = (x, z, h, half = 15.7) => { if (!coastal(x, z)) return h - sea() < 3 ? O.land(x, z, h) : h; const s = sea(), d = h - s; let y = L.under(x, z, d); for (const f of SHAPES) y = Math.max(y, f(x, z, y)); if (sand(x, z)) y = Math.min(y, S.ground(x, z, d) - 0.38); return y - under(x, z, half) + s; };
+  O.stand = (x, z, m, h) => { if (!coastal(x, z)) return m; const q = S.near(x, z, 220); return q && (S.flat(q) || L.kindAt(x, z) >= 0 && q.s > -200) ? Math.max(m, O.land(x, z, h)) : m; };
+  O.tile = (x0, z0, T) => { for (let x = x0 + CELL / 2; x < x0 + T; x += CELL) for (let z = z0 + CELL / 2; z < z0 + T; z += CELL) if (coastal(x, z)) return true; return false; };
+  O.wet = p => { let n = 0; for (let i = 0; i < p.length; i += 2) { const q = S.near(p[i], p[i + 1], 300); if (q && q.s > 6) n++; } return n * 2 > p.length / 2; };
+  O.onFloor = onFloor; O.inland = (x, z) => { if (!coastal(x, z)) { const q = S.near(x, z, 6000); return q ? -q.s : 1e9; } const q = S.near(x, z, 900); return q ? -q.s : 900; };
+  O.more = () => ({ sea: sea(), bluffs: L, below: (x, z, m) => under(x, z, m), waveAt: (x, z, t) => O.ocean ? O.ocean.waveAt(x, z, t) : { y: 0, s: 2000, br: 0, ww: 0, crest: 0 } });
+  O.air = e => coastAir(e);
+  O.water = async (W, { scene, normals, grab, loadTex }) => { const [foam, tex] = await Promise.all([loadTex('assets/towns/coast/foam.webp', false), loadSand(THREE, loadTex)]); if (!foam || Object.values(tex).some(t => !t.c)) return false; const old = W.ocean, beach = old.beach;
+    const N = createSea(THREE, scene, { WU: W.WU, normals, foam, seaLevel: sea, shore: S, demAt: (x, z) => L.dem(x, z) ?? -8, land: (x, z, d) => L.land(x, z, d), grab, beach }), B = createSand(THREE, scene, { WU: W.WU, sea: N, tex }), up = N.update;
+    let D = null; N.onField = F => { if (!beach || !beach.place) return; const M = F.N * F.N; D ||= new Float32Array(M); const at = (i, j) => F.at(F.cx + (i + 0.5 - F.N / 2) * F.C, F.cz + (j + 0.5 - F.N / 2) * F.C); for (let j = 0; j < F.N; j++) for (let i = 0; i < F.N; i++) { const o = at(i, j); D[j * F.N + i] = o ? o.s : 2000; } beach.place(F.cx, F.cz, F.N, F.C, D, sea()); };
+    N.update = (cam, t) => { up(cam, t); B.update(cam); }; N.sand = B; N.beach = beach; scene.remove(old.mesh); old.mesh.geometry.dispose(); old.mesh.material.dispose(); W.ocean = O.ocean = N; return true; };
+  return O; }
