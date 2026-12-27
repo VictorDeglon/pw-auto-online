@@ -16,12 +16,12 @@ export function evenGrades(RoadSurface, { bend = BEND } = {}) {
   const Q = RoadSurface.prototype; if (Q.evenGrades) return; Q.evenGrades = true; const first = Q.profileAt, plan = Q.planJunctions;
   Q.planJunctions = function (...a) { const n = plan.apply(this, a); for (const c of this.corners) { c.swa = this.sw[c.ra]; c.swb = this.sw[c.rb]; } this.curbEnds = closeCurbs(this); return n; }; // (how wide each street's walk comes into the corner: roundwalk.js)
   const fresh = (R, ri) => { const P = R.prof && R.prof[ri]; return P && !(R.prov[ri] !== undefined && R.epoch && R.prov[ri] !== R.epoch()) ? P : null; };
-  Q.profileAt = function (ri, s, ter) { const E = this._even || (this._even = new Map()); let P = fresh(this, ri); // (E: the profiles made even, by the array itself: one built anew isn't)
+  Q.profileAt = function (ri, s, ter) { if (this.given && this.given[ri]) return first.call(this, ri, s, ter); /* (worked out beforehand: src/world/grades.js) */ const E = this._even || (this._even = new Map()); let P = fresh(this, ri); // (E: the profiles made even, by the array itself: one built anew isn't)
     if (P && (E.get(ri) === P || E.get(ri) === 1)) { const n = P.length, x = Math.max(0, Math.min(n - 1.001, this.len[ri] > 0 ? s / this.len[ri] * (n - 1) : 0)), i = Math.floor(x); return P[i] + (P[i + 1] - P[i]) * (x - i); }
     if (E.get(ri) === 1) return first.call(this, ri, s, ter); // being made: as it was, for whoever asks meanwhile
     this._line(ri, ter, E); return first.call(this, ri, s, ter); };
   // the street ri is a piece of: [[piece, whether it runs backwards], ...] in order
-  Q._street = function (ri) { const own = j => this.len[j] > 0 && !(this.spans && this.spans[j]), out = [[ri, 0]], seen = new Set([ri]); if (!own(ri)) return null;
+  Q._street = function (ri) { const own = j => this.len[j] > 0 && !(this.spans && this.spans[j]) && !(this.given && this.given[j]), out = [[ri, 0]], seen = new Set([ri]); if (!own(ri)) return null;
     for (const way of [1, 0]) { let cur = ri, end = way, L = 0; while (L < 2500) { const c = this._next(cur, end); if (c < 0) break; const j = c >> 1, e = c & 1; if (seen.has(j) || !own(j)) break; const back = this._next(j, e); if (back >> 1 !== cur) break; /* (both ways the same: a fork's third arm is its own street) */ seen.add(j); L += this.len[j]; way ? out.push([j, e]) : out.unshift([j, 1 - e]); cur = j; end = 1 - e; } }
     return out; };
   Q._line = function (ri, ter, E) {

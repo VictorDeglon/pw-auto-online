@@ -33,7 +33,7 @@ const SCRIPT = /Lobster|Yellowtail|italic.*Lora/;
 export function createBizSigns(THREE, scene, { spotOf }) {
   const cv = document.createElement('canvas'); cv.width = SW * COLS; cv.height = SH * Math.ceil(SLOTS / COLS);
   const cx = cv.getContext('2d'), tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
-  const mat = new THREE.MeshStandardMaterial({ map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.22, roughness: 0.55, alphaTest: 0.5, side: THREE.FrontSide });
+  const mat = new THREE.MeshStandardMaterial({ map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.15, roughness: 0.55, alphaTest: 0.5, side: THREE.FrontSide });
   const pos = new Float32Array(SLOTS * 4 * 3), nor = new Float32Array(SLOTS * 4 * 3), uv = new Float32Array(SLOTS * 4 * 2), idx = [];
   for (let k = 0; k < SLOTS; k++) { const b = k * 4; idx.push(b, b + 2, b + 1, b, b + 3, b + 2); } // (wound to face out of the wall)
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
@@ -61,7 +61,7 @@ export function createBizSigns(THREE, scene, { spotOf }) {
   }
   function hide(k) { pos.fill(0, k * 12, k * 12 + 12); }
 
-  return {
+  return { mat,
     add(B) { const k = Math.floor(B.cx / CELL) * 65536 + Math.floor(B.cz / CELL); let l = grid.get(k); if (!l) grid.set(k, l = []); l.push(B); },
     drop(B) { const k = slotOf.get(B); if (k === undefined) return; slotOf.delete(B); free.push(k); hide(k); geo.attributes.position.needsUpdate = true; },
     update(x, z, dt) {
