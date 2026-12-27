@@ -703,7 +703,7 @@ import { createPilot, BOATS as BOAT_STATS } from './src/pilot.js';
 import { groveTrees, inGrove, GROVES } from './src/world/groves.js'; // the avocado and citrus rows
 import { medianGround, medianPlants } from './src/nature/medians.js'; // the divided roads' planted medians
 import { bankPlants } from './src/nature/banks.js'; // what holds the slopes beside the main roads
-import { createTowns, townYard, townDraw, townCol, townFar, townBlocks, townLook, townPlan, townSkips, townPlants, townRebuilt, townClears, townPaint, townLots, townStands, townCut, townDress, townKeeps, townFloored, TOWNS } from './src/world/towns/index.js'; // each town's own houses, plants and landmarks, one file a town
+import { createTowns, townYard, townDraw, townCol, townFar, townBlocks, townLook, townPlan, townSkips, townPlants, townRebuilt, townThings, townClears, townPaint, townLots, townStands, townPools, townCut, townDress, townKeeps, townFloored, TOWNS } from './src/world/towns/index.js'; // each town's own houses, plants and landmarks, one file a town
 import { createEntries } from './src/world/entries.js'; // a neighbourhood's name where its street leaves the main road; the avocado stall
 import { buildWaterworks, onWorks, inWorks } from './src/world/waterworks.js'; // the plant above the school: tanks, basins, the covered reservoir
 import { createContact } from './src/world/contact.js'; // the dark patch under cars and people
@@ -797,6 +797,7 @@ const D = window.POWAY_DATA; for (const p of townLots()) D.areas.push([2, p]); /
 // the pools were found by their blue in the air photos, and so were blue-painted tennis courts: one inside a pitch is a court, not a hole in the ground
 if (D.pools && D.areas) { const A = D.areas.filter(a => a[0] === 3).map(a => { const p = a[1]; let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (let i = 0; i < p.length; i += 2) { x0 = Math.min(x0, p[i]); x1 = Math.max(x1, p[i]); z0 = Math.min(z0, p[i + 1]); z1 = Math.max(z1, p[i + 1]); } return { p, x0, z0, x1, z1 }; }), inP = (x, z, p) => { let n = false; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) if (p[i + 1] > z !== p[j + 1] > z && x < (p[j] - p[i]) * (z - p[i + 1]) / (p[j + 1] - p[i + 1]) + p[i]) n = !n; return n; };
   D.pools = D.pools.filter(q => !A.some(a => q[0] > a.x0 && q[0] < a.x1 && q[1] > a.z0 && q[1] < a.z1 && inP(q[0], q[1], a.p))); }
+for (const p of townPools()) (D.pools ||= []).push(p);
 if (D.pools) { const P = dedupePools(D.pools); if (P.dropped) { console.info('[pools]', P.dropped, 'traced twice (or a spa over its pool): the smaller of each dropped'); D.pools = P; } } // (src/world/pools.js)
 // K-12 schools (OpenStreetMap POIs): school zones get yellow crosswalks, SCHOOL signs and 25 mph "when children are present"
 const SCHOOLS = (D.pois || []).filter(p => p[1] === 'school' && /Elementary|Middle School|High School|Christian School|Saint/.test(p[0]) && !/Preschool/.test(p[0])).map(p => [p[2], p[3]]);
@@ -10813,7 +10814,7 @@ async function loadStreetLife() {
   const PLAN = planStreets(LIFE, { edges, edgePos, ROADS, BLD, trade: B => (B.style === STYLE.shop || B.style === STYLE.big) && !B.canopy && !PHS.phsSkip(B.cx, B.cz), lots: PARK ? PARK.lots : [], kitSpots, shopNear, nearSignal, signOk, offLimits, onDriveway, inside: ROAD_FIT.inside, inMed, nearestEdge, zone: zoneHere,
     blocked: (x, z, r) => { _slp.x = x; _slp.z = z; return !!collideCircle(_slp, r, true); }, poles: (x0, z0) => poles.get(Math.floor(x0 / 48 + 0.01) * 65536 + Math.floor(z0 / 48 + 0.01)) || [],
     porch: B => { const Y = B.yard, q = Y.stoop; if (!q || B.gone) return null; const st = Y.steps !== undefined ? Y.steps : frontSteps(B); return st ? st.fy + 0.022 : Math.max(drapeAt(q[0][0], q[0][1]), drapeAt(q[1][0], q[1][1]), drapeAt((q[0][0] + q[2][0]) / 2, (q[0][1] + q[2][1]) / 2)) + 0.172; } });
-  LIFE.solid((P, y0, y1) => addPoly(P, y0, y1)); for (const b of STLIFE_Q.splice(0)) PLAN.store(b); LIFE.warm(camera.position.x, camera.position.z); LIFE.update(camera); await showCompiled(sceneSince(before));
+  LIFE.solid((P, y0, y1) => addPoly(P, y0, y1)); for (const b of STLIFE_Q.splice(0)) PLAN.store(b); for (const q of townThings()) LIFE.put(...q); LIFE.warm(camera.position.x, camera.position.z); LIFE.update(camera); await showCompiled(sceneSince(before));
   STLIFE = { LIFE, PLAN, KIT }; console.info('[street things]', JSON.stringify(PLAN.counts()), KIT.names.length, 'kinds');
 }
 // ---- power lines (src/world/power.js): the mapped transmission lines and the street lines laid along the roads; every
