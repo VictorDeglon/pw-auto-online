@@ -17,6 +17,7 @@
 //   style 0 house, 1 shop, 2 big box, 3 office, 4 shed,
 //   5 apartment, 6 garage (sectional doors along the street side), 7 townhouse row (a unit every ~6.5 m: a front door
 //   each on the street, a garage each behind); role 0 side, 1 street front, 2 back
+import { vergeMaterial } from './verge.js';
 import { retro } from './retro.js';
 import { WEAR, WEAR_BUMP, WEAR_PIT, WEAR_SUN, ROAD_WEAR } from './wear.js';
 import { LOOKS, FRAME_C, DOOR_C, GAR_C } from './bldgen.js';
@@ -365,6 +366,26 @@ function facadeMaterial(THREE, set, U, o) {
 // ---------------------------------------------------------------- ground: roads, walks, driveways
 const GROUND_VS_HEAD = 'varying vec3 vWPos; varying vec2 vGuv;';
 const GROUND_VS = 'vWPos = (modelMatrix * vec4(position, 1.0)).xyz; vGuv = uv;';
+// Concrete freeway lanes, as Caltrans poured them from the sixties on (Standard Plans P-sheets; I-805, I-5, CA 52): slabs 12, 13, 14 and 15 ft long in turn, their joints sawn a little
+// askew across every lane, each slab its own grey; dark down the middle of a lane from forty years of drips, the wheels' two tracks polished; grooves sawn along the road against
+// the rain. Some slabs have cracked across and been sealed, some have been broken out and poured new, some joints have spalled and were filled with asphalt
+const PCC = `
+  float pccJoint(float a, out float id) { const float P = 16.46; float b = floor(a / P), f = a - b * P, s; vec4 e = vec4(3.66, 7.62, 11.89, 16.46); float k = f < e.x ? 0.0 : f < e.y ? 1.0 : f < e.z ? 2.0 : 3.0; id = b * 4.0 + k; vec2 g = k < 0.5 ? vec2(0.0, e.x) : k < 1.5 ? e.xy : k < 2.5 ? e.yz : e.zw; return min(f - g.x, g.y - f); }
+  vec3 pccLook(vec2 wp, float u, float al, float dz, float grain) { // u: lanes from the left edge; al: metres along
+    float ln = floor(u), x = fract(u) * 3.66, id, j = pccJoint(al + x * 0.166 + ln * 0.61, id), h = sH21(vec2(id, ln + 3.0)), h2 = sH21(vec2(ln * 7.0 + 1.0, id + 31.0)), m = abs(x - 1.83);
+    vec3 c = vec3(0.37, 0.358, 0.33) * (0.86 + 0.2 * h) * (0.9 + 0.2 * smoothstep(0.02, 0.12, grain)); float fresh = step(0.955, h2); c = mix(c, vec3(0.47, 0.46, 0.43), fresh * 0.8);
+    float run = sFbm(vec2(al * 0.004, ln * 3.1)), drip = exp(-m * m * 5.5) * (0.6 + 0.5 * sVn(vec2(x * 1.4, al * 0.05) + ln * 9.0)), tr = exp(-pow((m - 0.88) * 3.2, 2.0)), st = sVn(vec2(x * 5.0 + ln * 17.0, al * 0.03));
+    c *= (1.0 - (0.3 + 0.16 * run) * drip * (1.0 - 0.7 * fresh)) * (1.0 - 0.1 * tr) * (0.95 + 0.1 * st) * (0.92 + 0.16 * sFbm(wp * 0.21)); c *= mix(vec3(1.0), vec3(1.05, 1.0, 0.92), sFbm(wp * 0.008 + 7.0));
+    float spot = smoothstep(0.86, 0.95, wFlake(vec2(x, al), 2.7)) * (1.0 - smoothstep(0.35, 0.95, m)); c *= 1.0 - 0.5 * spot; gShine = 0.16 * tr + 0.1 * drip + 0.22 * spot;
+    float fa = fwidth(al) + 0.002, fx = fwidth(u) * 3.66 + 0.002, lj = min(x, 3.66 - x), sp = smoothstep(0.55, 0.8, sVn(vec2(x * 7.0, id * 5.3 + ln * 3.0))) * step(0.55, h); // (joints: a sawn line, wider where its lip has broken away)
+    float cut = (1.0 - smoothstep(0.004, 0.004 + fa, j - 0.022 * sp)) * min(1.0, 0.016 / fa + 0.25), cutL = (1.0 - smoothstep(0.005, 0.005 + fx, lj)) * min(1.0, 0.018 / fx + 0.25), halo = exp(-j * 16.0) * 0.16 + exp(-lj * 14.0) * 0.12;
+    c *= 1.0 - halo; vec3 dirt = vec3(0.035, 0.031, 0.026); c = mix(c, dirt, max(cut, cutL) * 0.92); gSeal = max(cut, cutL) * step(0.4, h) * 0.8;
+    if (dz < 140.0 && h2 < 0.17 && fresh < 0.5) { float w = (sFbm(vec2(x * 1.7, id * 9.0)) - 0.5) * 1.3 + (sVn(vec2(x * 9.0, id * 3.0)) - 0.5) * 0.12, d = h2 < 0.1 ? abs(j - 1.7 - w * 0.6) : abs(x - 0.9 - 1.8 * h - (sFbm(vec2(al * 1.3, id)) - 0.5) * 0.9), sealed = step(h, 0.55), fw = max(fa, fx); // a crack across, or down the slab; sealed in black, or open
+      float k = (1.0 - smoothstep(0.003 + 0.013 * sealed, 0.003 + 0.013 * sealed + fw, d)) * min(1.0, (0.012 + 0.03 * sealed) / fw + 0.12); c = mix(c, vec3(0.018), k * 0.9); gSeal = max(gSeal, k * sealed); }
+    float pat = step(0.982, h) * step(j, 0.5 + 0.2 * sVn(wp * 3.0)) * step(0.4, x) * step(x, 2.9); c = mix(c, vec3(0.06, 0.06, 0.063) * (0.8 + 0.5 * grain * 6.0), pat); // cold mix where a joint let go
+    if (dz < 16.0) { float gv = sin(x * 330.7), q = (1.0 - smoothstep(5.0, 16.0, dz)) * (1.0 - smoothstep(0.002, 0.007, fwidth(x))); c *= 1.0 - 0.16 * q * smoothstep(0.55, 0.95, gv) * (1.0 - pat); }
+    return c; }
+`;
 function roadMaterial(THREE, set, old, U) {
   // the road ribbons' uv is already in 7 m units
   const m = new THREE.MeshStandardMaterial({ map: set.c, normalMap: set.n, normalScale: new THREE.Vector2(0.7, 0.7), roughnessMap: set.arm, vertexColors: true, roughness: 1, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 });
@@ -372,20 +393,22 @@ function roadMaterial(THREE, set, old, U) {
     Object.assign(sh.uniforms, U, { uOld: { value: old.c } });
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + GROUND_VS_HEAD).replace('#include <begin_vertex>', '#include <begin_vertex>\n' + GROUND_VS);
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vWPos; varying vec2 vGuv; uniform sampler2D uOld;\n' + NOISE + ROAD_WEAR + WEAR_BUMP + '\nfloat gSeal = 0.0, gPatch = 0.0, gRel = 0.0, gShine = 0.0; vec3 gTilt = vec3(0.0);')
+      .replace('#include <common>', '#include <common>\nvarying vec3 vWPos; varying vec2 vGuv; uniform sampler2D uOld;\n' + NOISE + ROAD_WEAR + WEAR_BUMP + '\nfloat gSeal = 0.0, gPatch = 0.0, gRel = 0.0, gShine = 0.0; vec3 gTilt = vec3(0.0);' + PCC)
       .replace('#include <map_fragment>', `#ifdef USE_MAP
           vec2 wp = vWPos.xz;
           // the plainer scan carries the colour (the other's cracks read as drawn on); the cracked one only adds grain
           vec4 tn = texture2D(map, vMapUv * 0.61 + 0.17), to = texture2D(uOld, vMapUv);
           float tl = dot(tn.rgb, vec3(0.299, 0.587, 0.114));
-          vec3 c = to.rgb * vec3(0.78, 0.78, 0.8) * (0.92 + 0.16 * smoothstep(0.02, 0.12, tl));
+          vec3 c = to.rgb * vec3(0.85, 0.80, 0.77) * (0.92 + 0.16 * smoothstep(0.02, 0.12, tl));
           vec3 rw = rWear(wp); float age = rw.x;                                      // newer, darker stretches and sun-bleached old ones
           c *= mix(0.82, 1.08, age);
           vec2 pc = floor(wp / vec2(9.0, 6.0)); float ph = sH21(pc);                   // patches: cut-in rectangles of newer asphalt
           if (ph > 0.95) { vec2 f = fract(wp / vec2(9.0, 6.0)); gPatch = sRect(f, vec2(0.15 + 0.2 * sH11(ph * 7.0), 0.2), vec2(0.6 + 0.3 * sH11(ph * 3.0), 0.75)); }
           c = mix(c, c * 0.86, gPatch);
           c *= 0.93 + 0.1 * sVn(wp * 0.35);                                           // oil and wear, soft
-          { // cracks: long open ones on the older stretches, tar run into some of them by the city, and where the base has
+          bool slab = vGuv.x > 20.0 && vGuv.x < 80.0; // a freeway's lanes of Portland cement concrete (index.html slabs()): vGuv.x = 40 + lanes from the left / 2, .y metres / 7 along
+          if (slab) { gPatch = 0.0; c = pccLook(wp, (vGuv.x - 40.0) * 2.0, vGuv.y * 7.0, length(vViewPosition), tl); }
+          else { // cracks: long open ones on the older stretches, tar run into some of them by the city, and where the base has
             // gone the plates of worn-out asphalt; dark, with dirt washed into them. A new patch has none, but its cut edge shows
             float old = age * (1.0 - gPatch), city = rw.y; vec2 wq = mat2(0.94, 0.34, -0.34, 0.94) * wp;
             float quiet = rw.z; // long stretches have hardly a crack; the bad ones are the exception
@@ -393,7 +416,7 @@ function roadMaterial(THREE, set, old, U) {
             float tar = smoothstep(0.52, 0.6, texture2D(uWear, wp.yx / 9.1 + 0.37).r) * city * (0.2 + 0.6 * old) * quiet; gSeal = tar;
             float dz = length(vViewPosition); vec3 V = vWPos - cameraPosition; ${WEAR_SUN}
             vec2 vh = V.xz / max(length(V.xz), 1e-3), sh = wSunW.xz / max(wSunW.y, 0.12); mat2 mq = mat2(0.94, 0.34, -0.34, 0.94); vec3 c0 = c; float only = ck.x * (1.0 - tar);
-            ck = max(ck, cz * vec2(0.9, 0.8)) * (1.0 - tar); c *= 1.0 - 0.42 * ck.y; c = mix(c, dz < 45.0 && only > 0.01 ? wHole(wq, 7.3, mq * vh, length(V.xz) / max(-V.y, 0.05), mq * sh, c0) : c0 * 0.03, ck.x); wPit = ck.x; c = mix(c, vec3(0.012, 0.012, 0.013), tar * 0.97);
+            ck = max(ck, cz * vec2(0.9, 0.8)) * (1.0 - tar); c *= 1.0 - 0.42 * ck.y; c = mix(c, dz < 45.0 && only > 0.01 ? wHole(wq, 7.3, mq * vh, length(V.xz) / max(-V.y, 0.05), mq * sh, c0) : c0 * 0.03, ck.x); wPit = ck.x; c = mix(c, vec3(0.031, 0.029, 0.027), tar * 0.9);
             float spill = smoothstep(0.8, 0.97, wFlake(wp, 13.0)) * 0.3; c *= 1.0 - spill; if (ph > 0.95) { vec2 f = fract(wp / vec2(9.0, 6.0)), a = vec2(0.15 + 0.2 * sH11(ph * 7.0), 0.2), b = vec2(0.6 + 0.3 * sH11(ph * 3.0), 0.75), d = min(abs(f - a), abs(f - b)) * vec2(9.0, 6.0); vec2 q = step(a, f + 0.004) * step(f, b + 0.004); c *= 1.0 - 0.6 * (1.0 - smoothstep(0.012, 0.035, min(d.x + (1.0 - q.y) * 9.0, d.y + (1.0 - q.x) * 9.0))); }
             gRel = -0.006 * ck.x + 0.0015 * tar;
             // vGuv: metres / 7 from the street's middle (x) and along it (y). A street cracks the way it was laid (src/world/wear.js ROAD_WEAR). The city
@@ -408,17 +431,17 @@ function roadMaterial(THREE, set, old, U) {
               float drop = smoothstep(0.9, 0.97, wFlake(vec2(ax, al), 2.3)) * (1.0 - smoothstep(0.3, 0.8, lp)); // (drips where cars stand)
               c *= (1.0 - 0.17 * drip) * (1.0 + 0.07 * track) * (1.0 + 0.1 * streak) * (1.0 - 0.45 * drop); gShine = 0.1 * track + 0.12 * drip + 0.3 * drop;
               cr *= 1.0 - inT; c *= mix(tone, hu > 0.5 ? 0.72 : 1.16, inT); float eT = step(ht, 0.45) * (1.0 - smoothstep(0.02, max(0.045, fa), abs(dT - hw))) * side;
-              float fill = 0.55 * smoothstep(0.62, 0.88, wFlake(wp, 0.9)); vec3 far = c * (0.1 + 0.6 * wWallL.y); c *= 1.0 - 0.95 * cr.w; c = mix(c, mix(mix(vec3(0.0016), far, wWallL.x * (1.0 - smoothstep(30.0, 60.0, dz))), vec3(0.07, 0.054, 0.035), fill), 0.98 * cr.x); wPit = max(wPit, max(cr.x * (1.0 - 0.8 * fill), 0.8 * cr.w)); c = mix(c, vec3(0.011, 0.011, 0.012), max(cr.y, eT * 0.8) * 0.97); // (dust and dead grass have filled some)
+              float fill = 0.55 * smoothstep(0.62, 0.88, wFlake(wp, 0.9)); vec3 far = c * (0.1 + 0.6 * wWallL.y); c *= 1.0 - 0.95 * cr.w; c = mix(c, mix(mix(vec3(0.0016), far, wWallL.x * (1.0 - smoothstep(30.0, 60.0, dz))), vec3(0.07, 0.054, 0.035), fill), 0.98 * cr.x); wPit = max(wPit, max(cr.x * (1.0 - 0.8 * fill), 0.8 * cr.w)); c = mix(c, vec3(0.022, 0.021, 0.02), max(cr.y, eT * 0.8) * 0.95); // (dust and dead grass have filled some)
               gSeal = max(gSeal, max(cr.y, eT * 0.7)); gRel += -0.004 * cr.w; if (dz < 60.0) gTilt = rSlope(g * (1.0 - inT) * (1.0 - smoothstep(30.0, 60.0, dz)), ax, al, vWPos);
             }
           }
-          // no two streets the same: bluish new asphalt, brown where the granite dust has got in, a grey that has seen forty summers
-          { float w1 = sFbm(wp * 0.0045 + 3.0), w2 = sFbm(wp * 0.0032 + 41.0); c *= mix(vec3(0.95, 0.985, 1.05), vec3(1.07, 1.0, 0.9), smoothstep(0.35, 0.65, w1)) * mix(0.8, 1.16, smoothstep(0.32, 0.68, w2)); }
+          if (!slab) // no two streets the same: near-neutral new asphalt (measured in the sun on CA-78: 75, 66, 72; its lanes 101, 93, 99), brown where the granite dust has got in, a grey that has seen forty summers
+          { float w1 = sFbm(wp * 0.0045 + 3.0), w2 = sFbm(wp * 0.0032 + 41.0); c *= mix(vec3(0.985, 0.99, 1.0), vec3(1.05, 1.0, 0.92), smoothstep(0.35, 0.65, w1)) * mix(0.8, 1.16, smoothstep(0.32, 0.68, w2)); }
           diffuseColor.rgb *= c;
         #endif`);
   };
-  { const f = m.onBeforeCompile; m.onBeforeCompile = (sh, r) => { f(sh, r); sh.fragmentShader = sh.fragmentShader.replace('#include <aomap_fragment>', '#include <aomap_fragment>\n' + WEAR_PIT).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor - gShine, 0.62, gSeal);').replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif (length(vViewPosition) < 36.0) normal = wBump(-vViewPosition, normal, gRel, faceDirection);\nnormal = normalize(normal + mat3(viewMatrix) * gTilt);'); }; }
-  m.customProgramCacheKey = () => 'road10';
+  { const f = m.onBeforeCompile; m.onBeforeCompile = (sh, r) => { f(sh, r); sh.fragmentShader = sh.fragmentShader.replace('#include <aomap_fragment>', '#include <aomap_fragment>\n' + WEAR_PIT).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor - gShine, 0.8, gSeal);').replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif (length(vViewPosition) < 36.0) normal = wBump(-vViewPosition, normal, gRel, faceDirection);\nnormal = normalize(normal + mat3(viewMatrix) * gTilt);'); }; }
+  m.customProgramCacheKey = () => 'road11';
   return m;
 }
 // what lies on the asphalt: paint (its colour is the vertex colour's), and the iron lids and grates (dark ones). Paint wears where the wheels run, comes off in
@@ -623,7 +646,7 @@ export function createSurfaces(THREE, T) {
   // planting beds and lake shores: decomposed granite (tinted to bark or river rock by the vertex colour)
   S.trail = new THREE.MeshStandardMaterial({ map: T.dg.c, normalMap: T.dg.n, roughnessMap: T.dg.arm, vertexColors: true, roughness: 1, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 });
   S.trail.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + TAN).replace('#include <map_fragment>', '#include <map_fragment>\n  diffuseColor.rgb = tanned(diffuseColor.rgb);'); }; S.trail.customProgramCacheKey = () => 'trail-tan';
-  S.path = pathMaterial(THREE, T, pathN);
+  S.path = pathMaterial(THREE, T, pathN); S.verge = vergeMaterial(THREE, T, NOISE, avgLum); // (the edge of a road without a curb: src/world/verge.js)
   S.wood = new THREE.MeshStandardMaterial({ map: T.wood.c, normalMap: T.wood.n, roughnessMap: T.wood.arm, vertexColors: true, roughness: 1 });
   S.hedge = new THREE.MeshStandardMaterial({ map: T.lawn.c, normalMap: T.lawn.n, normalScale: new THREE.Vector2(1.5, 1.5), vertexColors: true, roughness: 0.95 });
   // what a roof material shows on average (linear), so a roof can be tinted to the colour of the real roof in the photo

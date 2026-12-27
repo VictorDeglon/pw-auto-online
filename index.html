@@ -668,7 +668,7 @@ import * as bus from './src/events.js';
 import { skill, carArmor, carRepairPerS, nitroSeconds, PROG } from './src/progress.js';
 import { initCareer, fetchBoard } from './src/ui/career.js';
 import { createBillboards } from './src/world/billboards.js';
-import { cliffMaterial, crackWeeds, createCliffField, sandAt, rockAt } from './src/world/cliffs.js'; import { graniteScans } from './src/nature/granite.js'; // the steep ground: bare rock
+import { VERGE, patchy, createRoadside } from './src/world/verge.js'; import { cliffMaterial, crackWeeds, createCliffField, sandAt, rockAt } from './src/world/cliffs.js'; import { graniteScans } from './src/nature/granite.js'; // the steep ground: bare rock
 import { clock, climate, laMonth } from './src/clock.js';
 import { police, crime, setWanted, reportCall, updatePolice, resetPolice, copPedAI, rammedCop, aimedAtCop, drawPoliceMap, initPolice } from './src/police.js';
 import { updateInteract, useInteract, addInteract } from './src/interact.js';
@@ -1564,7 +1564,7 @@ class GBV {
 }
 const wallSlots = () => { if (!WALLARR) return [new GB(true, true), new GB(true, true), new GB(true, true), new GB(true, true)]; const b = new GB(true, true); return WALL_L0.map(L => new GBV(b, L)); };
 function newChunk(cx, cz) {
-  return { cx, cz, far: new GB(false), wall: wallSlots(), roofP: [new GB(true), new GB(true), new GB(true)], roofC: new GB(true), roofT: new GB(true), roofB: new GB(true), awn: new GB(true), apron: new Map(), trail: new GB(true), path: new GB(true), wood: new GB(true), hedge: new GB(true), roofS: new GB(true), roofF: new GB(true), poolWall: new GB(true), coping: new GB(true), side: Object.assign(new GB(true), { slab: true }), road: new GB(true), line: Object.assign(new GB(true), { figure: true }), pool: new GB(), trees: [], group: new THREE.Group(), roofGs: new Map(), roofG(i) { let g = this.roofGs.get(i); if (!g) { g = new GB(true); this.roofGs.set(i, g); } return g; } };
+  return { cx, cz, far: new GB(false), wall: wallSlots(), roofP: [new GB(true), new GB(true), new GB(true)], roofC: new GB(true), roofT: new GB(true), roofB: new GB(true), awn: new GB(true), apron: new Map(), trail: new GB(true), path: new GB(true), verge: new GB(true), wood: new GB(true), hedge: new GB(true), roofS: new GB(true), roofF: new GB(true), poolWall: new GB(true), coping: new GB(true), side: Object.assign(new GB(true), { slab: true }), road: new GB(true), line: Object.assign(new GB(true), { figure: true }), pool: new GB(), trees: [], group: new THREE.Group(), roofGs: new Map(), roofG(i) { let g = this.roofGs.get(i); if (!g) { g = new GB(true); this.roofGs.set(i, g); } return g; } };
 }
 let CHUNK_SINK = null; // while an outer-world tile is being built (src/world/outer.js), every chunk asked for is that tile's
 function chunkAt(x, z) {
@@ -4473,6 +4473,22 @@ function pocketStrip(gb, p, X, W, col) {
     if (a && b) { const u = o => o / 7, v = q => q / 7; groundTri(gb, a[0][0], a[0][1], b[0][0], b[0][1], b[1][0], b[1][1], ROAD_TOP, col, [u(-a[3]), v(a[2])], [u(-b[3]), v(b[2])], [u(-b[3] - b[4]), v(b[2])]); groundTri(gb, a[0][0], a[0][1], b[1][0], b[1][1], a[1][0], a[1][1], ROAD_TOP, col, [u(-a[3]), v(a[2])], [u(-b[3] - b[4]), v(b[2])], [u(-a[3] - a[4]), v(a[2])]); }
     a = b; }
 }
+// A carriageway with shoulders: the lanes worn pale, or in concrete slabs (those have coordinates of their own in the uv, src/world/surfaces.js PCC: 40 + half the lanes from the left), and either side the darker, smoother asphalt nobody drives on
+function* laneStrips(gb, p, w, X, slab) {
+  const L = [...X.F, ...X.B].sort((a, b) => a.o - b.o), l = L[0], r = L[L.length - 1], a = Math.max(-w / 2, l.o - l.w / 2 - 0.12), b = Math.min(w / 2, r.o + r.w / 2 + (slab ? 0.3 : 0.12)), N = Math.max(1, Math.round((b - a) / 3.66)), one = [1, 1, 1], old = [0.72, 0.72, 0.74];
+  const strip = (u0, u1, on) => { if (u1 - u0 < 0.05) return; for (const [c, d] of u0 < 0 && u1 > 0 ? [[u0, 0], [0, u1]] : [[u0, u1]]) { const k = gb.uv.length; ribbon(gb, p, d - c, (c + d) / 2, ROAD_TOP, on ? one : old, 7, true); if (on && slab) for (let i = k, U = gb.uv.a; i < gb.uv.length; i += 2) U[i] = 40 + (U[i] * 7 - a) / (b - a) * N / 2; } };
+  strip(a, b, true); yield; strip(-w / 2, a); strip(b, w / 2);
+}
+// The edge of a road without a curb (src/world/verge.js): from an arm's length in on the asphalt, out over the crushed rock to where the grass takes over. sg: which side; wide: how far the rock goes, m
+function vergeStrip(gb, p, off, sg, wide, RS, ri) {
+  const n = p.length / 2; if (n < 2) return; const rows = [], K = VERGE.length; let along = p.s0 || 0, L = 0; for (let i = 1; i < n; i++) L += Math.hypot(p[i * 2] - p[i * 2 - 2], p[i * 2 + 1] - p[i * 2 - 1]); let at = 0;
+  for (let i = 0; i < n; i++) { let tx = 0, tz = 0; if (i > 0) { const dx = p[i * 2] - p[i * 2 - 2], dz = p[i * 2 + 1] - p[i * 2 - 1], l = Math.hypot(dx, dz) || 1; tx += dx / l; tz += dz / l; along += l; at += l; } if (i < n - 1) { const dx = p[i * 2 + 2] - p[i * 2], dz = p[i * 2 + 3] - p[i * 2 + 1], l = Math.hypot(dx, dz) || 1; tx += dx / l; tz += dz / l; } { const j = i === 0 ? p.j0 : i === n - 1 ? p.j1 : null; if (j) { tx += j[0]; tz += j[1]; } }
+    const tl = Math.hypot(tx, tz) || 1, nx = -tz / tl * sg, nz = tx / tl * sg, o = sg * (p.tp ? inset(p.tp, along, off) : off), fade = Math.min(1, Math.min(at, L - at) / 5); let stop = null;
+    const x0 = p[i * 2], z0 = p[i * 2 + 1], sand = sandAt(x0, z0), g = patchy(x0 * 0.03, z0 * 0.03); let prev = null;
+    rows.push(VERGE.map((d, k) => { if (stop) return stop; const x = x0 + nx * (o + d), z = z0 + nz * (o + d); if (k > 1 && (RS && RS.apronStop ? RS.apronStop(x, z, ri, inParkingLot) : ROADS.onAsphalt(x, z, 0.3))) return (stop = { ...prev, u: 9 });
+      const y = k < 2 ? drapeAt(x, z) + ROAD_TOP + 0.004 : Math.max(benchOver(x, z, meshAt(x, z) ?? builtAt(x, z)), k === 2 ? drapeAt(x, z) - 0.02 : -1e9) + 0.012; return (prev = { x, y, z, u: d, f: fade, c: { r: Math.min(1, wide * (0.55 + 0.9 * g) / 2.5), g: sand, b: Math.min(1, 0.35 + g) } }); })); }
+  for (let i = 0; i < n - 1; i++) for (let k = 0; k < K - 1; k++) { const a = rows[i][k], b = rows[i + 1][k], c = rows[i + 1][k + 1], d = rows[i][k + 1], P = q => [q.x, q.y, q.z]; if (a.u > 8 && b.u > 8) continue; for (const [u, v, w2] of [[a, b, c], [a, c, d]]) tri(gb, P(u), P(v), P(w2), u.c, v.c, w2.c, [u.u, u.f], [v.u, v.f], [w2.u, w2.f], 0, 1, 0); }
+}
 function paveRoad(t, w, p, rd) { for (const _ of paveRoadSteps(t, w, p, rd)); }
 // the same in steps (the lazy chunk builder pauses between them: one long road paved in a single go hitched the drive)
 // a mapped parking lot at (x, z)? (D.areas kind 2, binned on a 64 m grid the first time it's asked)
@@ -4520,14 +4536,17 @@ function* paveRoadSteps(t, w, p, rd) {
   // no curb: the graded ground from under the asphalt's edge out to the land, so the road and its shoulder stand on
   // ground instead of over the trench the terrain is carved into under it
   if (!curb && ri >= 0 && RS.hasApron && RS.hasApron(ri)) { for (const sg of [1, -1]) for (const q of sideP(sg)) apron(ch, q, sg * (w / 2 - 0.1), sg, ri, RS); yield; }
-  // a country road's dirt shoulders: compacted gravel and sand from the asphalt's edge, not lawn
-  if (SURF && !curb && t >= 1 && t <= 5 && w >= 5) for (const sg of [1, -1]) for (const q of sideP(sg)) ribbon(ch.path, q, sw + 0.4, sg * (w / 2 + sw / 2 + 0.1), 0.035, [0.9, 0.84, 0.76], sw + 0.4);
+  // where a road has no curb its asphalt ends ragged, under crushed rock and blown dust, and the grass begins past that (STYLE.md, "Where a road ends")
+  if (SURF && !curb && t >= 0 && t <= 5 && w >= 5) for (const sg of [1, -1]) for (const q of sideP(sg)) { vergeStrip(ch.verge, q, sg * w / 2, sg, t <= 1 ? 1.7 : Math.max(0.8, sw * 0.75), RS, ri); yield; }
   // the asphalt in two halves: the crown along the middle sheds rain to the gutters (src/world/roadsurface.js CROWN)
   const rc = t === 6 ? [0.7, 0.7, 0.7] : [1, 1, 1];
+  const row = rd && rd.rs && rd.ri >= 0 ? rd.rs.roads[rd.ri] : rd, pcc = row && row.x && row.x.F.length && t <= 1 && (row.pcc || (!(rd && rd.rs) && t === 0 && !row.x.link && row.x.F.length > 2)) ? row.x : null;
+  const shoulders = !pcc && !curb && t <= 5 && row && row.x && row.x.F.length + row.x.B.length && !row.x.pk && w / 2 - Math.max(...[...row.x.F, ...row.x.B].map(l => Math.abs(l.o) + l.w / 2)) > 0.7;
   let aisle = false; if (t === 6 && Lp < 70) for (let k = 0; k < n * 2 - 1 && !aisle; k++) { const a = k >> 1, b = Math.min(n - 1, a + (k & 1)), x = (p[a * 2] + p[b * 2]) / 2, z = (p[a * 2 + 1] + p[b * 2 + 1]) / 2; aisle = inParkingLot(x, z) || inParkingLot(x + 5, z) || inParkingLot(x - 5, z) || inParkingLot(x, z + 5) || inParkingLot(x, z - 5); } // a drive aisle in a mapped lot, or the drive in to one from the street: asphalt, not a house's concrete driveway
   const off6 = q => { const cs = t === 6 && RS && RS.driveOff ? RS.driveOff(q) : null; return cs && cs.length ? piecesOf(q, cs) : [q]; };
   if (t === 6 && Lp < 70 && !aisle) { // a house's driveway: concrete, laid under the street's walk and gutter so they run across its mouth
     yield; for (const q of off6(pA)) ribbon(ch.side, q, w, 0, 0.05, [0.8, 0.79, 0.76], 1, false, 4);
+  } else if (pcc || shoulders) { yield; for (const _ of laneStrips(ch.road, pA, w, pcc || row.x, !!pcc)) yield; // its lanes, and the shoulders beside them
   } else { yield; const lift = t === 6 ? 0.05 : ROAD_TOP; // (service drives and lots stop at the edge of the street they join)
     for (const q of off6(pA)) { if (w >= 6) { ribbon(ch.road, q, w / 2, w / 4, lift, rc, 7, true); yield; ribbon(ch.road, q, w / 2, -w / 4, lift, rc, 7, true); } else ribbon(ch.road, q, w, 0, lift, rc, 7, true); } }
   yield;
@@ -4563,7 +4582,7 @@ function* paveRoadSteps(t, w, p, rd) {
 // a chunk's geometry -> meshes in grp; returns the small stuff (hidden far away) as lod
 function meshChunk(ch, grp) { const out = { lod: [] }; for (const _ of meshChunkSteps(ch, grp, out)); return out; }
 function* meshChunkSteps(ch, grp, out) { // one mesh per step (the outer tiles spread them over frames)
-  for (const k of ['road', 'path']) if (ch[k] && ch[k].p && ch[k].p.length) { soften(ch[k]); yield; } // asphalt shaded as one surface
+  for (const k of ['road', 'path', 'verge']) if (ch[k] && ch[k].p && ch[k].p.length) { soften(ch[k]); yield; } // asphalt shaded as one surface
   const lod = out.lod;
   // the buildings (walls, roofs, facades, awnings) are lod 3: past LOD_BLD the chunk's far proxies (lod 4) stand in
   const bld = m => { if (m) { m.userData.lod = 3; if (m.castShadow) m.layers.enable(FAR_LAYER); lod.push(m); grp.add(m); } }; // (and they shadow the far cascade: src/cascades.js)
@@ -4575,8 +4594,8 @@ function* meshChunkSteps(ch, grp, out) { // one mesh per step (the outer tiles s
   for (const [key, mat, sh] of [['roofC', M.roofClay, true], ['roofT', M.roofTile || M.roofClay, true], ['roofB', M.roofBitumen || M.roofFlat, true], ['roofS', M.roofShingle, true], ['roofF', M.roofFlat, true], ['side', M.side, false], ['road', M.road, false], ['line', M.line, false], ['pool', M.pool, false], ['poolWall', M.poolWall, false], ['coping', M.coping, false]]) {
     const m = ch[key].mesh(mat, sh, out.free); if (m) { if (key[0] === 'r' && key[1] === 'o' && key !== 'road') { bld(m); ch[key] = null; yield; continue; } if (LOD_KEYS.has(key)) { m.userData.lod = LOD_FINE_KEYS.has(key) ? 2 : 1; lod.push(m); } grp.add(m); } ch[key] = null; yield;
   }
-  for (const [gi, gb] of ch.apron) { const m = gb.mesh(M.terrain[gi] || M.outer, false, out.free); if (m) { m.receiveShadow = true; grp.add(m); } } ch.apron = null;
-  if (SURF) for (const [key, mat] of [['trail', SURF.trail], ['path', SURF.path], ['wood', SURF.wood], ['hedge', SURF.hedge]]) { const m = ch[key].mesh(mat, key !== 'trail' && key !== 'path', out.free); if (m) { m.receiveShadow = true; grp.add(m); } ch[key] = null; }
+  for (const [gi, gb] of ch.apron) { const m = gb.mesh(M.terrain[gi] || M.outer, false, out.free); if (m) { m.receiveShadow = true; m.name = 'apron'; grp.add(m); } } ch.apron = null; // (an outer tile dresses them in its own ground: src/world/outer.js)
+  if (SURF) for (const [key, mat] of [['trail', SURF.trail], ['path', SURF.path], ['verge', SURF.verge], ['wood', SURF.wood], ['hedge', SURF.hedge]]) { const m = ch[key].mesh(mat, key !== 'trail' && key !== 'path' && key !== 'verge', out.free); if (m) { m.receiveShadow = true; grp.add(m); } ch[key] = null; }
   for (const [gi, gb] of ch.roofGs) { const mat = M.terrain[gi]; bld(gb.mesh(mat ? new THREE.MeshStandardMaterial({ map: mat.map, roughness: 0.95 }) : M.roofShingle, true, out.free)); }
   ch.wall = null; ch.roofGs = null;
 }
@@ -5032,7 +5051,7 @@ function outerRoads(core) {
   o.deckAt = (x, z, ter, out, y, fx, fz) => core.deckAt(x, z, ter, out, y, fx, fz) || (OUTER.ready ? OUTER.deckAt(x, z, out, y, fx, fz) : null); o.deckOf = (ri, x, z, ter, out) => core.deckOf(ri, x, z, ter, out); // (bridges: the core's own caches)
   return o;
 }
-let CLIFFS = null; const cliffKit = () => CLIFFS || (CLIFFS = { mat: cliffMaterial(THREE, graniteScans(THREE).U), weeds: crackWeeds(THREE) }); // bare rock (src/world/cliffs.js)
+let CLIFFS = null; const cliffKit = () => CLIFFS || (CLIFFS = { mat: cliffMaterial(THREE, graniteScans(THREE).U, GFX.id === 'low' ? { sink: 7, sun: 0 } : GFX.id === 'medium' ? { sink: 11, sun: 4 } : undefined), weeds: crackWeeds(THREE) }); // bare rock (src/world/cliffs.js)
 const OUTER = createOuter({ budget: bgBudget,
   THREE, scene, M, ROAD_SCALE, roadWidth, lanesOf: LANES ? (t, w, ow, mph) => t > 5 ? null : section(recordFromWidth(t, w, ow), t, { town: t >= 2, fast: (mph || 0) >= 50 }) : null, exag, HBASE: () => HBASE, focus: () => focusPos(),
   view: () => GFX.view, longRoad: p => polyLen(p) > LONG_ROAD, reachOf: p => reachOf(p), chunkOff: (c, x, z, r) => chunkOff(c, x, z, r), lodNear: () => LOD_NEAR, lodFine: () => LOD_FINE, lodBld: () => LOD_BLD, lodVis: (m, near, fine, bld) => lodVis(m, near, fine, bld), shadowNear: () => SHADOW_NEAR, hurry: () => !!worldHold, idle: () => !running,

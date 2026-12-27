@@ -145,7 +145,7 @@ export async function studio() {
     if (out) writeFileSync(out, /\.png$/.test(out) ? await C.encode('png') : await C.encode('jpeg', quality)); console.log(`[softshot] ${out || ''} ${tris | 0} triangles, ${((performance.now() - t0) / 1000).toFixed(1)} s${odd.size ? '; not drawn (a shader of its own, give it userData.soft): ' + [...odd].join(', ') : ''}`); return C;
   }
   const photo = async f => { try { const i = await img(join(ROOT, f)), c = createCanvas(i.width, i.height), g = c.getContext('2d'); g.drawImage(i, 0, 0); return { w: i.width, h: i.height, d: g.getImageData(0, 0, i.width, i.height).data }; } catch (e) { return null; } }; // a picture's pixels, or null
-  return { photo, THREE, T, game, canvasTex, ground, groundMat, turf, tree, shoot, createCanvas, loadImage, root: ROOT };
+  return { home, photo, THREE, T, game, canvasTex, ground, groundMat, turf, tree, shoot, createCanvas, loadImage, root: ROOT };
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

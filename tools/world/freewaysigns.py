@@ -3,7 +3,7 @@
 
 Usage: python3 tools/world/freewaysigns.py [--fetch]     (--fetch: the ramps and freeways again from Overpass, kept in build/osm/)
 Each piece of freeway or ramp in assets/world/t/*.json.gz is found again in OpenStreetMap by the node ids at its two ends. Written per tile, by the piece's place in its list:
-  [route, exit number, [what its sign says, most important first], lanes, which lanes are for carpools (bits, the leftmost lane first), lane arrows, where its through lanes go]
+  [route, exit number, [what its sign says, most important first], lanes, which lanes are for carpools (bits, the leftmost lane first), lane arrows, where its through lanes go, 1: paved in concrete]
 and 'ads': where billboards stand (build/osm/side.json: nodes advertising=billboard), [x, z] in the game's metres
 Data (c) OpenStreetMap contributors, ODbL."""
 import glob, gzip, json, os, re, sys, urllib.parse, urllib.request
@@ -43,6 +43,13 @@ def through(t):  # what hangs over the lanes that go on
         if v and v != 'none' and not (i < len(T) and re.match(r'(slight_)?(right|left)$', T[i])) and not re.search(r'(Road|Street|Avenue|Boulevard|Drive|Parkway|Way|Lane|Freeway)$', v): return v
     v = (t.get('destination') or '').split(';')[0]
     return '' if re.search(r'(Road|Street|Avenue|Boulevard|Drive|Parkway|Way|Lane|Freeway)$', v) else v
+PAVED = {}  # what each route is mostly paved with, for the stretches nobody has said it of
+for w in ways:
+    t = w['tags']; s = t.get('surface', '')
+    if s in ('asphalt', 'concrete', 'concrete:plates'): PAVED.setdefault(route(t), [0, 0])[s != 'asphalt'] += 1
+def pcc(t):
+    s = t.get('surface', ''); a, c = PAVED.get(route(t), [1, 0])
+    return int(s.startswith('concrete') or (s != 'asphalt' and bool(route(t)) and c > a))
 tiles = {}; n = sign = 0; diff = {}
 for f in sorted(glob.glob(os.path.join(ROOT, 'assets/world/t/*.json.gz'))):
     d = json.load(gzip.open(f)); o = {}
@@ -50,7 +57,7 @@ for f in sorted(glob.glob(os.path.join(ROOT, 'assets/world/t/*.json.gz'))):
         if e[2] > 1 or not e[4]: continue
         A = {id(w): i0 for w, i0 in at.get(e[0], [])}; m = [w for w, j in at.get(e[1], []) if id(w) in A and A[id(w)] < j]
         if not m: continue
-        w = m[0]; t = w['tags']; ramp = t['highway'].endswith('_link'); r = [route(t), (t.get('junction:ref') or J.get(e[0], '')) if ramp else '', says(t) if ramp else [], lanes(t), hov(t), t.get('turn:lanes', ''), '' if ramp else through(t)]
+        w = m[0]; t = w['tags']; ramp = t['highway'].endswith('_link'); r = [route(t), (t.get('junction:ref') or J.get(e[0], '')) if ramp else '', says(t) if ramp else [], lanes(t), hov(t), t.get('turn:lanes', ''), '' if ramp else through(t), pcc(t)]
         k = (lanes(t), max(1, round((e[3] * 1.15 - 3) / 3.7))); diff[k] = diff.get(k, 0) + 1 if not ramp else diff.get(k, 0)
         while r and not r[-1]: r.pop()
         if r: o[i] = r; n += 1; sign += bool(len(r) > 2 and r[2])

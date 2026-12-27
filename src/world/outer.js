@@ -184,7 +184,7 @@ export function createOuter(E) {
     t.hN = hN; O.epoch++;
     // roads: own edges then context copies, in the core's road format [name, type, width, pts, mph]
     const roads = [];
-    t.edges = (d.e || []).map(e => { const p = abs(e[6]), X = E.lanesOf ? E.lanesOf(e[2], e[3], e[4], e[7]) : null, w = X ? X.w : E.roadWidth ? E.roadWidth(e[2], e[3] * E.ROAD_SCALE, e[4]) : e[3] * E.ROAD_SCALE, rd = [e[5], e[2], w, Array.from(p), e[7]]; if (X) rd.x = X; roads.push(rd); return { a: e[0], b: e[1], t: e[2], w, x: X || undefined, ow: e[4], name: e[5] >= 0 ? d.names[e[5]] : '', p, mph: e[7], fl: e[8] }; }); if (t.sg) for (const k in t.sg) if (t.edges[k]) t.edges[k].sg = t.sg[k];
+    t.edges = (d.e || []).map(e => { const p = abs(e[6]), X = E.lanesOf ? E.lanesOf(e[2], e[3], e[4], e[7]) : null, w = X ? X.w : E.roadWidth ? E.roadWidth(e[2], e[3] * E.ROAD_SCALE, e[4]) : e[3] * E.ROAD_SCALE, rd = [e[5], e[2], w, Array.from(p), e[7]]; if (X) rd.x = X; roads.push(rd); return { a: e[0], b: e[1], t: e[2], w, x: X || undefined, ow: e[4], name: e[5] >= 0 ? d.names[e[5]] : '', p, mph: e[7], fl: e[8] }; }); if (t.sg) for (const k in t.sg) if (t.edges[k]) { t.edges[k].sg = t.sg[k]; if (t.sg[k][7]) roads[k].pcc = 1; }
     t.ownN = roads.length;
     // the neighbours' streets near the border: as they are where that tile is here already (the copies are rough, up to half a metre off, and a street that lay twice was a bump at every border), else the copy
     const ends = p => [Math.round(p[0]), Math.round(p[1]), Math.round(p[p.length - 2]), Math.round(p[p.length - 1])], real = new Map(), four = (a, b, c, e) => a + ',' + b + ',' + c + ',' + e; t.border = [];
@@ -325,7 +325,7 @@ export function createOuter(E) {
     for (const sb of subs) { const out = { lod: [], free: true }; sb.stage = new THREE.Group(); t.staging.add(sb.stage); for (const _ of E.meshChunkSteps(sb.ch, sb.stage, out)) yield; sb.lb = sb.ch.lazyB || null; sb.ch = null; }
     // ... then into the scene in the same frame as the walls go solid
     t.phase = 'show';
-    for (const sb of subs) { for (const m of sb.stage.children.slice()) sb.group.add(m); sb.stage = null; if (sb.lb) E.lazyPiece(sb, sb.lb, T / SUB * 0.71); } t.staging = null; t.subs = subs;
+    for (const sb of subs) { for (const m of sb.stage.children.slice()) { if (m.name === 'apron' && t.mat && t.terrains) { const P = m.geometry.attributes.position, U = m.geometry.attributes.uv; for (let i = 0; i < P.count; i++) U.setXY(i, (P.getX(i) - t.x0) / T, 1 - (P.getZ(i) - t.z0) / T); U.needsUpdate = true; m.material = t.mat; t.terrains.push(m); } sb.group.add(m); } /* a road's graded strips wear the ground beside them, photo and all: in one of their own they lay along every road as a band */ sb.stage = null; if (sb.lb) E.lazyPiece(sb, sb.lb, T / SUB * 0.71); } t.staging = null; t.subs = subs;
     E.releasePolys(t.pend); t.pend = null; t.built = true; O.stats.built++;
     if (t.photo && !t.trees) plant(t); // trees and brush, read off the photo (when it's in)
     t.phase = '';
