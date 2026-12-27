@@ -83,8 +83,16 @@ the old streets' walks), `stonecheck.mjs` (no stone hangs in the air), `squares.
 **Stones.** Each leans with its slope and goes down until its underside touches and a third of its height is buried (`settle` in `kit.js`, `bed` in `dams.js`). Before, 15,397 of 85,587 failed. After: 0 of 26,776 on Mount Woodson, Iron
 Mountain and Lake Poway with its dam; 2 of 50,509 on half the trails. The other half of the trails, most creeks and Ramona's dam want one more run.
 
-**Not yet looked at since they were changed:** the dams' blocks (eight worn shapes, each pushed askew its own way, lichen above, soil below), the trails' new banks and thinning edges, Iron Mountain's gate and top (`iron.js`; the gate's
-look is a guess, the [guide](https://hikingguy.com/hikes/iron-mountain-poway/) only says there is one).
+**Looked at on 27 December.** In the studio: Iron Mountain's gate (weathered timber, the path's edge thins out; the boulder beside it is too white; the gate's look is a guess, the [guide](https://hikingguy.com/hikes/iron-mountain-poway/)
+only says there is one) and top (the path one even brown, its right edge still a clean cut), a guard rail (one even line), Julian's first corner (goods in the windows; a strip of bare dirt between boardwalk and sidewalk, the
+sidewalk plain grey), an emergency phone in the back country (a shrub grows through its foot). In the browser, two views of the thin ledge on Mount Woodson: the settling of stones had laid it along the slope like a ramp. It is set by
+hand again (level, its root 5 m in the ground, measured by `stonecheck.mjs`), **not looked at since**.
+
+**Not yet looked at since they were changed:** the blocks of both dams (eight worn shapes, each pushed askew its own way, lichen above, soil below). Two studio views of Mount Woodson were aimed badly (one inside a bush, one at a bare
+slope) and show nothing.
+
+**Found on the way.** The porches of the old main streets asked for a coach lamp, which the lamp field cannot place: in the game the place would have stopped half built. They have jelly-jar lamps now, and `census.mjs` fails on a lamp the
+field does not know.
 
 **Left, in this order**
 
@@ -93,6 +101,6 @@ look is a guess, the [guide](https://hikingguy.com/hikes/iron-mountain-poway/) o
    ones. Then white markings with ragged borders, hair in the light, mud to the knee, and never five in a row.
 3. The horse yards' ground: churned mud at gate and trough, ruts, dung, straw, grass left at the posts, a damp ring at the tank. Materials that drew magenta there.
 4. Bare squares: Trailwind Road, Blue Sage Road, Jimmy Way, Cloudcroft Drive, Garden Road and the service roads.
-5. Browser pictures at several hours (`look.mjs`, which now reads grown plants from the cache; untried since).
+5. Browser pictures at several hours (`look.mjs`). Lake Poway's dam, Julian and a corral stopped on two errors of the page and the lamp, both mended since; not run again.
 6. The numbers above are the first ones. Since: Lake Poway's dam 423,000 triangles and 82 draws, Mount Woodson's stones 447,000 and 41, old main streets up to 659,000 and 203 round you, roadsides 242,000 and 61. The dams and
    the streets are over the budget.
