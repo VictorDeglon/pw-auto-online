@@ -3,7 +3,7 @@
 // place, side fences and gates in what each owner could afford, and what people keep beside a garage.
 //   planLot({ flat, roles, cx, cz, h, P, seed, span, rural }, { onRoad, inside, level })   -> Y | null   (Y.own: drawn here; Y.house: the house's plan)
 //   drawLot(H, Y, T)   T: { put, drape(x, z), near, items, cond(fence) }        PLANTS, WEAR: what planting.js planted and wore away on every lot planned so far, for the town's plants() and paint()
-import { evenLine, hex, mul, rng, PLAIN } from './pen.js'; import { planHouse } from './house.js'; import { inYard, planLife } from './life.js'; import { plantFront, wear, PLANTS, WEAR } from './planting.js';
+import { evenLine, hex, mul, rng, PLAIN } from './pen.js'; import { planHouse } from './house.js'; import { inYard, planLife } from './life.js'; import { plantFront, wear, PLANTS, WEAR } from './planting.js'; import { curbside } from './curbside.js';
 export { PLANTS, WEAR };
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), hsh = v => { const t = Math.sin(v * 12.9898) * 43758.5453; return t - Math.floor(t); };
 // houses placed so far, so that no two near each other come out alike; and fence panels, so that two neighbours never build the same line twice
@@ -100,7 +100,7 @@ export function drawLot(H, Y, T) {
   if (Y.strip) { const S = Y.strip, k = { r: 0.8, g: 0.78, b: 0.74 }; sheet('trail', S.q, 0.045, 1.6, () => k, (u, v) => [S.q[0][0] / 6 + u / 6, S.q[0][1] / 6 + v / 6]); if (S.L) { const m = S.a + S.L / 2, [x, z] = pt(S.c, m), y = drape(x, z) + 0.05, P = (u, v, w) => { const q = pt(S.c + u, m + w); return [q[0], y + v, q[1]]; }; ({ boat, util, camper, wood })[S.what](P, (u, v, w) => [F.tx * u + F.ox * w, v, F.tz * u + F.oz * w], put, r, H.sk); } }
   if (Y.shed) shed(H, Y, T, r);
   // ---- what stands about (the bins, the air conditioner, the mailbox, meters, mats and hoses are the street kit's: src/world/streetplan.js reads Y)
-  inYard(H, Y, T, one);
+  inYard(H, Y, T, one); curbside(H, Y, T);
   for (const [x, z, s, k] of Y.rocks || []) one(k < 0.5 ? 'rockA' : 'rockB', x, z, drape(x, z) - 0.06, k * 40, [0xb8a58c, 0x9c8f7c, 0xc4b49c][Math.floor(k * 3)], null, s, s, s);
 }
 // a low edging or curb along the ground from p to q
