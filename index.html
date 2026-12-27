@@ -8195,7 +8195,7 @@ function gunStageInput(el) {
   el.addEventListener('wheel', e => { if (e.target !== el) return; e.preventDefault(); GUNSTAGE.dist = clamp(GUNSTAGE.dist * (e.deltaY > 0 ? 1.08 : 1 / 1.08), 0.7, 1.6); }, { passive: false });
 }
 function fitGun(id, o) { // what's fitted to a gun, saved, and on the one in your hands
-  const A = save.attach && typeof save.attach === 'object' ? save.attach : (save.attach = {}); A[id] = { ...(A[id] || {}), ...o }; if (player.rig) { equipGuns(player.rig); const w = WEAPONS[player.weapon]; showGun(player.rig, w && w.id !== 'fists' ? w.id : null); }
+  const A = save.attach && typeof save.attach === 'object' ? save.attach : (save.attach = {}); A[id] = { ...(A[id] || {}), ...o }; if (GUN.mag[id] !== undefined && 'mag' in o) GUN.mag[id] = Math.min(GUN.mag[id], magOf(id, A[id])); if (GUN.rel && GUN.rel.id === id) GUN.rel = null; /* a smaller magazine holds what it holds */ if (player.rig) { equipGuns(player.rig); const w = WEAPONS[player.weapon]; showGun(player.rig, w && w.id !== 'fists' ? w.id : null); }
 }
 // effective weapon stats with the upgrades bought for it
 function upLv(w, k) { return (((save.upgrades || {})[w.id] || {})[k]) | 0; }
