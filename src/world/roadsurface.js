@@ -331,7 +331,7 @@ export class RoadSurface {
               last[sg] = j; let a = left(i, at, sg), b = left(j, q.s, sj); const touch = bare < 0.4; // side by side with no room between: no median, and no walk between them either
               if (!touch && bare - a - b < 0.35) { const u = Math.max(0, bare - 0.35) / (a + b); a *= u; b *= u; }
               const key = (j * 2 + (sg > 0 ? 1 : 0)) * 2 + (touch ? 1 : 0); let r = runs.get(key);
-              if (!r || r.shut || at - r.s1 > 5) { if (r) all.push(r); runs.set(key, r = { a: [tx, tz], i, j, sg, sj, touch, s0: at, s1: at, j0: q.s, j1: q.s, L: [], R: [], gap: [] }); }
+              if (!r || r.shut || at - r.s1 > 5) { if (r) all.push(r); runs.set(key, r = { a: [tx, tz], along: q.tx * tx + q.tz * tz, i, j, sg, sj, touch, s0: at, s1: at, j0: q.s, j1: q.s, L: [], R: [], gap: [] }); }
               r.s1 = at; r.b = [tx, tz]; r.j1 = q.s; const e = h + a, f = wj + b; r.L.push(x + nx * sg * e, z + nz * sg * e); r.R.push(q.cx - q.tz * sj * f, q.cz + q.tx * sj * f); r.gap.push(bare - a - b);
               break;
             }
@@ -347,7 +347,7 @@ export class RoadSurface {
   // street crosses between two of them (or the two sides come together) the strip is asphalt: fills, [[Lx, Lz, Rx, Rz], ...] across it
   _joinMedians(all, out, cut) {
     const roads = this.roads, G = 80, grid = new Map(), ends = [], q = {}, fills = this.fills = []; this.strips = []; this._fg = null;
-    for (const r of all) { const n = r.gap.length; r.t = Math.min(roads[r.i][1], roads[r.j][1]); r.town = !!(this.curb[r.i] || this.curb[r.j]); r.link = !!((roads[r.i].x && roads[r.i].x.link) || (roads[r.j].x && roads[r.j].x.link)); r.to = [null, null];
+    for (const r of all) { const n = r.gap.length; r.t = Math.min(roads[r.i][1], roads[r.j][1]); r.same = !!(roads[r.i].x && roads[r.i].x.o && roads[r.j].x && roads[r.j].x.o) && r.along > 0; r.town = !!(this.curb[r.i] || this.curb[r.j]); r.link = !!((roads[r.i].x && roads[r.i].x.link) || (roads[r.j].x && roads[r.j].x.link)); r.to = [null, null];
       for (const e of [0, 1]) { const k = e ? n - 1 : 0, E = { r, e, x: (r.L[k * 2] + r.R[k * 2]) / 2, z: (r.L[k * 2 + 1] + r.R[k * 2 + 1]) / 2, ux: e ? r.b[0] : -r.a[0], uz: e ? r.b[1] : -r.a[1], g: Math.max(0, r.gap[k]), used: false }; ends.push(E); const g = Math.floor(E.x / G) * 100003 + Math.floor(E.z / G); let l = grid.get(g); if (!l) grid.set(g, l = []); l.push(E); } }
     const pairs = []; for (const A of ends) { const gx = Math.floor(A.x / G), gz = Math.floor(A.z / G); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const B of grid.get((gx + a) * 100003 + gz + b) || []) { if (B.r === A.r || (A.r.i === B.r.i && A.r.j === B.r.j && A.e === B.e) || A.ux * B.ux + A.uz * B.uz > -0.85) continue; const dx = B.x - A.x, dz = B.z - A.z, l = Math.hypot(dx, dz); if (l > 78 || (l > 4 && ((dx * A.ux + dz * A.uz) / l < 0.88 || (dx * B.ux + dz * B.uz) / l > -0.88))) continue; if (l > 0 || A.r.i <= B.r.i) pairs.push([l, A, B, l + 3 * Math.abs(A.g - B.g) + (A.r.touch !== B.r.touch ? 4 : 0)]); } }
     pairs.sort((a, b) => a[3] - b[3]); // the nearest, and of about the same width: not some turn lane that crosses the gap
@@ -361,7 +361,7 @@ export class RoadSurface {
       if (r.touch && r.gap.length > 1 && r.s1 - r.s0 >= 7) { const f = []; for (let k = 0; k < r.gap.length; k++) f.push(this._across(r, k)); fills.push(f); } }
     const done = new Set();
     for (const r0 of all) { if (r0.touch || done.has(r0)) continue; let r = r0, e = 0; for (let g = 0; g < 999 && r.to[e]; g++) { const N = r.to[e]; if (N.r === r0) break; r = N.r; e = 1 - N.e; } // back to where it starts: (r, e) its first end
-      const m = { L: [], R: [], gap: [], t: r.t, town: false, link: false, i: r.i, j: r.j }; let tied = false, r1 = r, dk0 = !!(r.deck && r.deck[e]), dk1 = false; // (dk0, dk1: it ends at a bridge)
+      const m = { L: [], R: [], gap: [], t: r.t, town: false, link: false, i: r.i, j: r.j, same: r.same }; let tied = false, r1 = r, dk0 = !!(r.deck && r.deck[e]), dk1 = false; // (dk0, dk1: it ends at a bridge)
       for (let c = r, a = e; c && !done.has(c);) { done.add(c); tied = tied || !!c.tied; m.town = m.town || c.town; m.link = m.link || c.link; m.t = Math.min(m.t, c.t); let L = c.L, R = c.R, g = c.gap; if (a) { const rv = p => { const o = []; for (let k = p.length - 2; k >= 0; k -= 2) o.push(p[k], p[k + 1]); return o; }; [L, R] = [rv(R), rv(L)]; g = g.slice().reverse(); }
         const n = m.L.length; if (n) { const d = (p, o) => Math.hypot(p[n - 2] - o[0], p[n - 1] - o[1]); if (d(m.L, L) + d(m.R, R) > d(m.L, R) + d(m.R, L)) [L, R] = [R, L];
           if (n > 2) { const M = (P, Q, k) => [(P[k] + Q[k]) / 2, (P[k + 1] + Q[k + 1]) / 2], q = M(m.L, m.R, n - 2), o = M(m.L, m.R, n - 4), l = Math.hypot(q[0] - o[0], q[1] - o[1]) || 1; let k = 0; for (; k + 1 < g.length; k++) { const v = M(L, R, k * 2); if (((v[0] - q[0]) * (q[0] - o[0]) + (v[1] - q[1]) * (q[1] - o[1])) / l > 0.5) break; } if (k) { L = L.slice(k * 2); R = R.slice(k * 2); g = g.slice(k); } } // (two stretches can overlap by a few metres: the next one goes on from where this one ends, not back over it)

@@ -18,7 +18,7 @@ import { bridgeMaterial } from './bridgeconcrete.js';
 export function buildBridges(THREE, scene, R, o) {
   const terrainAt = o.terrainAt, groundAt = o.groundAt, meshes = [];
   const mat = o.mat || (o.T && o.T.concrete ? bridgeMaterial(THREE, o.T) : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88, metalness: 0 }));
-  const roads = R.roads, qq = {}, tq = {}, rails = [], posts = []; let count = 0; // rails: each barrier's line and heights, for the collision (index.html)
+  const roads = R.roads, qq = {}, tq = {}, rails = [], posts = [], noses = []; let count = 0; // rails: each barrier's line and heights, for the collision (index.html)
   // the road under a point, if its asphalt or shoulder is there (a bent may not stand on it)
   const onLower = (x, z, ri) => { const q = R.query(x, z, qq); return !!q && q.road !== ri && q.d <= roads[q.road][2] / 2 + R.sw[q.road] + 1.2; };
   // is this end of a piece run on from by more deck? the piece beyond (its number doubled, plus which end of it meets), or -1
@@ -102,6 +102,7 @@ export function buildBridges(THREE, scene, R, o) {
             quad(A(sg * (ma - M), -0.02), A(sg * (ma - T), BARRIER_H), B(sg * (mb - T), BARRIER_H), B(sg * (mb - M), -0.02), BAR, IN);
             quad(A(sg * (ma - T), BARRIER_H), A(sg * (ma + T), BARRIER_H), B(sg * (mb + T), BARRIER_H), B(sg * (mb - T), BARRIER_H), BAR, UP);
             quad(A(sg * (ma + T), BARRIER_H), A(sg * (ma + M), -0.02), B(sg * (mb + M), -0.02), B(sg * (mb + T), BARRIER_H), BAR, [OUT[0], 0.4, OUT[2]]);
+            for (const e of [0, 1]) if (i === (e ? S.length - 2 : 0) && on(ri, e) < 0) { const Q = e ? B : A, m = e ? mb : ma, v = e ? b : a, f = e ? 1 : -1, w = [v[2] * f, 0, v[3] * f]; quad(Q(sg * (m - M), -0.3), Q(sg * (m - T), BARRIER_H), Q(sg * (m + T), BARRIER_H), Q(sg * (m + M), -0.3), BAR, w); const q = Q(sg * m, 0); noses.push([q[0], q[1], q[2], w[0], w[2]]); } // its bare end: a crash cushion stands before it (freeway.js)
             if (!run[k].length || run[k][0][3] !== 2 * M) { flush(k); run[k].push([a[0] + an[0] * sg * ma, a[1] + an[1] * sg * ma, a[4], 2 * M]); }
             run[k].push([b[0] + bn[0] * sg * mb, b[1] + bn[1] * sg * mb, b[4], 2 * M]);
           } else flush(k);
@@ -145,7 +146,7 @@ export function buildBridges(THREE, scene, R, o) {
       const m = new THREE.Mesh(geo, mat); m.name = 'bridge'; m.castShadow = m.receiveShadow = true; scene.add(m); meshes.push(m); count++;
     }
   }
-  return { count, meshes, rails, posts, mat };
+  return { count, meshes, rails, posts, noses, mat }; // noses: where a median barrier begins or ends in the open, and which way it looks
 }
 
 // the point s metres along polyline p into out [x, z, tx, tz]
