@@ -246,7 +246,7 @@ Rendered on 27 December. The stubble, the squint and the uneven spots of colour 
 | Bones | 54 | 54 | 54 |
 | Textures on the GPU, uncompressed | 45 MB | 12 MB | 3 MB |
 
-Marco, up close: 39,457 triangles (skin 12,631, clothes 16,178, hair 9,984, eyes 664), 29,768 vertices, 4 draws, 54 bones, 44.0 MB of textures, 2.35 MB to download. The first try had 48,596: a hair card now has two to six pieces by its length, and the collar could not be simplified until its picture was mended. For comparison, the outlaws have 18,000 triangles, 1 to 5 draws and 6 to 84 MB. Shadows draw each part once more.
+Marco, up close: 39,448 triangles (skin 12,621, clothes 16,179, hair 9,984, eyes 664), 29,870 vertices, 4 draws, 54 bones, 44.0 MB of textures, 2.35 MB to download. The first try had 48,596: a hair card now has two to six pieces by its length, and the collar could not be simplified until its picture was mended. For comparison, the outlaws have 18,000 triangles, 1 to 5 draws and 6 to 84 MB. Shadows draw each part once more.
 
 Two tools for trying things quickly: `shadercheck.mjs` compiles the patched shaders in a second without a browser, and `peopleview.mjs --hold FILE` keeps its page open and reads the shaders and the model anew when told to.
 
@@ -260,6 +260,8 @@ Two tools for trying things quickly: `shadercheck.mjs` compiles the patched shad
 | Brows only two thin lines | the card was flat and the ridge of the brow stood through it | five rows across, each laid on the skin |
 | Lashes like mascara, blue from the sky | strands too wide; sky mirrored at a flat angle | thinner, partly see-through, no mirror |
 | Red band at the edge of shadow, forehead like glass | too much wrap and oil | about half of each |
-| White, gappy teeth when he talks | teeth as bright as in daylight | darker, as inside a mouth. Gaps between them still show |
+| White, gappy teeth when he talks | teeth as bright as in daylight, and the body's teeth really stand apart | darker, as inside a mouth; each tooth widened until it meets the next; triangles kept for the ones that show |
 
-Not done: he is not in the game yet (no entry in the loader, no lower detail levels), and he has only been drawn on the viewer's bare ground.
+The two lower levels (`--lod 1`, `--lod 2`) come to 13,793 and 4,987 triangles, so inside the budget, but both still use 4 draws, and 14.1 and 3.5 MB of textures, a little over it. Coarse layers of clothes get more room between them so that they don't poke through each other. They have only been checked in the small preview, not in a browser.
+
+Not done: he is not in the game yet (no entry in the loader), and he has only been drawn on the viewer's bare ground.

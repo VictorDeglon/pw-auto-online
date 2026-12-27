@@ -39,7 +39,7 @@ def make(D, d, lod=0, res=1024):
         nonlocal nv; follow.append(np.full((len(p), 3), np.nan) if on is None else on)
         uv = uv * [1 - 2 * pad, 1 - 2 * pad] + pad; out[0].append(p); out[1].append(n); out[2].append((uv * [w, h] + [x, y]) / res); out[3].append(f + nv); nv += len(p)
     for i, (g, m, up, sd, ac, half, l) in enumerate(G):
-        seg = max(1, next(q for a, q in SEG if l >= a) - lod); pick = np.round(np.linspace(0, 1, seg + 1) * (k - 1)).astype(int); c = m[pick]; h = half[pick]; near = np.argsort(np.abs(np.log(exl / l)))[:4]; e = int(near[rng.integers(len(near))]); tg = _n(np.gradient(m, axis=0)); tan.append(np.repeat(tg[pick], 2, 0)); p, n, uv, f = strip(c, sd[pick], h, _n(up[pick] * .75 + _n(np.gradient(c, axis=0)) * .0 + np.array([0, .15, 0])), pick / (k - 1)); uv[:, 0] = 1 - uv[:, 0] if rng.random() < .5 else uv[:, 0]; put(p, n, uv, f, (e % 8) * TW, (e // 8) * TH, TW, TH)
+        seg = max(1, next(q for a, q in SEG if l >= a) - 2 * lod); pick = np.round(np.linspace(0, 1, seg + 1) * (k - 1)).astype(int); c = m[pick]; h = half[pick]; near = np.argsort(np.abs(np.log(exl / l)))[:4]; e = int(near[rng.integers(len(near))]); tg = _n(np.gradient(m, axis=0)); tan.append(np.repeat(tg[pick], 2, 0)); p, n, uv, f = strip(c, sd[pick], h, _n(up[pick] * .75 + _n(np.gradient(c, axis=0)) * .0 + np.array([0, .15, 0])), pick / (k - 1)); uv[:, 0] = 1 - uv[:, 0] if rng.random() < .5 else uv[:, 0]; put(p, n, uv, f, (e % 8) * TW, (e // 8) * TH, TW, TH)
     nh = sum(len(f) for f in out[3])
     # brows and lashes: a ribbon through the strands' own middle line, carrying a picture of exactly those strands
     y0 = 2 * TH; W2, H2 = res // 2, res // 8

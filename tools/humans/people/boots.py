@@ -65,7 +65,9 @@ def build(w, d, Bag, grid):
         slab(o, [(plus(gw, -.006), plus(ys, -.0006)), (plus(gw, -.0010), plus(ys, -.0008)), (plus(gw, -.0002), plus(ys, -.0018)), (plus(gw, -.0002), plus(ys, -.0050)), (plus(gw, -.0006), plus(ys, -.0078)), (plus(gw, -.0022), plus(ys, -.0088))], 'sole', 2)
         ah = at_(.285); hm = o[:, 0] < ah; r0 = np.where(hm & ~np.roll(hm, 1))[0][0]; hs = np.roll(o, -r0, 0)[:hm.sum()]; e0, e1 = hs[-1], hs[0]; fr = np.linspace(0, 1, 14)[1:-1, None]; hb = np.concatenate([hs, e0 * (1 - fr) + e1 * fr - np.c_[.006 * np.sin(fr * np.pi), 0 * fr]]); gh = lambda a: np.full(len(a), .0014); mix = lambda z: (lambda a: (ys(a) - .0084) * (1 - z) - .0300 * z)
         slab(hb, [(plus(gh, -.004), mix(0)), (gh, mix(.0)), (plus(gh, -.0002), mix(.30)), (plus(gh, -.0008), mix(.62)), (plus(gh, -.0014), mix(.93)), (plus(gh, -.0026), mix(1.))], 'heel', 2)
-    r = B.done(w, 'boots'); r['plan'] = plan; r['metres'] = M; r.update(zip(('last_i', 'last_P', 'last_N'), (np.concatenate(x) for x in zip(*last)))); return r
+    r = B.done(w, 'boots'); r['plan'] = plan; r['metres'] = M; r.update(zip(('last_i', 'last_P', 'last_N'), (np.concatenate(x) for x in zip(*last))))
+    _, one, inv = np.unique(np.round(r['P'] * 2e5).astype(np.int64), axis=0, return_index=True, return_inverse=True); inv = inv.ravel(); F = inv[r['F']]; ok = (F[:, 0] != F[:, 1]) & (F[:, 1] != F[:, 2]) & (F[:, 0] != F[:, 2])  # closed all round: an open seam shows as a crack
+    r.update(P=r['P'][one], F=F[ok], uv=r['uv'][ok], panel=r['panel'][ok], S=r['S'][one], n0=len(one), last_i=inv[r['last_i']]); r.update(F0=r['F'], uv0=r['uv']); return r
 def paint_map(r, tint, n, rng, d, scan, paint, fbm, kind):
     """Colour, height (mm) and ambient/rough/metal of the map above."""
     import cv2
@@ -73,9 +75,9 @@ def paint_map(r, tint, n, rng, d, scan, paint, fbm, kind):
     main = r['panel'] == 0; att, _ = paint(np.c_[F, F[:, 2]][main], np.concatenate([uv, uv[:, 2:]], 1)[main], np.c_[P[:, 1:2]], m); y = up(att[..., 0]); big, mid_, fine = (up(fbm((m, m), z, rng, 4)) for z in (120, 34, 9)); scr = up(fbm((m, m), 5, rng, 3)); drag = cv2.GaussianBlur(np.float32(rng.standard_normal((n, n))), (0, 0), sigmaX=9, sigmaY=.7); drag /= drag.std()
     dc, dq, along, wo = pattern(s, q, c); val, swell = creases(s, q, c); sv, sc = c[:2]; aq = np.abs(q); ton = (dq < 0) & (aq < wo + .002) & (s < sv + .004)
     toe = ss(sc - .010, sc + .030, s); lowr = ss(.018, -.014, y); a = tint * np.power(np.maximum(col, .05), .55); a = a * np.exp(.10 * big + .05 * mid_)[..., None]; pull = np.clip(.55 * swell + .30 * toe * ss(.4, 1.4, big + 1) + .22 * ss(.2, 1.2, mid_), 0, 1) * w; light = np.clip(tint * 2.0 + np.array([.030, .018, .008]), 0, .5); a = a * (1 - .55 * pull[..., None]) + light * np.power(np.maximum(col, .05), .4) * .55 * pull[..., None]
-    rough = np.clip(.40 + .12 * (ro - 1) + .05 * mid_, .25, .8); height = h * .16 - .75 * val + .10 * swell
+    rough = np.clip(.40 + .12 * (ro - 1) + .05 * mid_, .25, .8); height = h * .12 * (1 - .5 * toe) - .75 * val + .10 * swell
     # rubbed: fine scratches along the toe, bare spots where it meets kerbs
-    rub = np.clip((drag - 1.5) * .8, 0, 1) * (.25 + .75 * toe) * ss(-.2, .8, mid_) + .9 * ss(1.15, 1.7, scr + .9 * toe * ss(.020, -.006, y) + .25 * mid_); rub = np.clip(rub, 0, 1) * w * .75; bare = np.array(lin('#9a7350'), np.float32); a = a * (1 - rub[..., None]) + bare * rub[..., None]; rough += .25 * rub; height -= .05 * rub
+    rub = np.clip((drag - 1.5) * .8, 0, 1) * (.30 - .18 * toe) * ss(-.2, .8, mid_) + .9 * ss(1.15, 1.7, scr + .9 * toe * ss(.020, -.006, y) + .25 * mid_); rub = np.clip(rub, 0, 1) * w * .75; bare = np.array(lin('#9a7350'), np.float32); a = a * (1 - rub[..., None]) + bare * rub[..., None]; rough += .25 * rub; height -= .05 * rub
     dark = lambda f: 1 - f[..., None]; a = a * dark(.50 * val) * dark(.45 * np.exp(-((y + .019) / .006) ** 2)); a[ton] *= .62; ao = 1 - .45 * val - .35 * np.exp(-((y + .019) / .005) ** 2) - .25 * ton; th = np.array(lin(d.get('thread', '#b08d5c')), np.float32)
     for D, ar, rows in ((dc, q, (2.4, 4.9)), (dq, along, (2.4, 4.9))):
         live = (D > -4) & (D < 9) & ~((D is dc) & (dq > 0)); cut = np.exp(-(D / .55) ** 2) * live; under = np.exp(-(np.minimum(D, 0) / 1.4) ** 2) * (D < 0) * live; a = a * dark(.55 * cut) * dark(.50 * under); height += -.45 * under + .20 * ss(2.2, 0, D) * -1 * (D > 0) * live; ao = ao - .35 * under

@@ -54,7 +54,7 @@ def hem_over(w, P, hem):
             for z in (-.012, 0, .008): dd = np.hypot(qf - np.cos(a) * (R[i] + z), qs - np.sin(a) * (R[i] + z)); o = dd < .009; h[i] = max(h[i], q[o, 1].max() + A[1] + .009) if o.any() else h[i]
         ker = np.hanning(9)[1:-1]; ker /= ker.sum(); h = np.maximum(np.convolve(np.r_[h[-3:], h, h[:3]], ker, 'valid'), hem); H[m] = np.interp(ph, ring, h, period=2 * np.pi)
     return H
-def untuck(x, F, cp, cn, gap, y0=.19, y1=.10, it=22, rounds=5, folds=1., seed=11):
+def untuck(x, F, cp, cn, gap, y0=.19, y1=.10, it=22, rounds=5, folds=1., upto=1., seed=11):
     """The lowest hand's breadth of a trouser leg, where cloth has slipped under itself: smoothed until the tucks are gone, and kept off what is worn below. Broad folds stay."""
     from scipy.spatial import cKDTree
     w_ = ss(y0, y1, x[:, 1:2]); T = cKDTree(cp); b = np.unique(cloth.border(F))
@@ -66,6 +66,7 @@ def untuck(x, F, cp, cn, gap, y0=.19, y1=.10, it=22, rounds=5, folds=1., seed=11
     for sg in (1, -1):
         m = (x[:, 0] * sg > 0) & (x[:, 1] < .40); c = x[m & (x[:, 1] < .25)].mean(0); ph = np.arctan2((x[m, 0] - c[0]) * sg, x[m, 2] - c[2]); y = x[m, 1]
         for i, at in enumerate((.105, .137, .172, .205, .245, .290)):
+            if at > upto: continue
             f0 = (0, 2.6, -.9, 1.2, -2.4, .3)[i] + rng.normal() * .35; dl = (ph - f0 + np.pi) % (2 * np.pi) - np.pi; w_ = np.exp(-(dl / (1.05 + .3 * rng.random())) ** 2); u = y - at - rng.normal() * .005 - .022 * np.cos(ph + rng.normal() * .5) * (.5 + .5 * rng.random()) - .010 * np.abs(dl); wd = .0085 + .003 * rng.random(); o[m] += (.0062, .0055, .0050, .0045, .0038, .0030)[i] * folds * w_ * (np.exp(-(u / wd) ** 2) - .55 * np.exp(-((u + 1.7 * wd) / wd) ** 2))
     return x + n * o[:, None]
 def jeans(w, d):
