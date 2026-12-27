@@ -25,7 +25,7 @@ function glassRing(Y, H, y0, y1, d, o) {
 // its style, floors and top, the same for the near form and the far one
 export function officeOf(H, o = {}) { const r = rng(H.id * 131 + 5), K = o.look || LOOKS[(r() * LOOKS.length) | 0], st = typeof o.style === 'function' ? o.style(H, r) : o.style || pick(r, ['ribbon', 'ribbon', 'grid', 'curtain']), S = o.storey || 4.05, n = Math.max(1, (typeof o.floors === 'function' ? o.floors(H) : o.floors) || Math.round((H.H - 0.8) / S)), T = n * S + (st === 'curtain' ? 0.7 : 1.15); return { r, K, st, S, n, T }; }
 export function office(Y, F, H, o = {}) {
-  const { C } = Y, { r, K, st, S, n, T } = officeOf(H, o), skin = lin(K.skin), trim = lin(K.trim), metal = lin(K.metal), seed = H.id % 89 / 89, mat = o.mat || (r() < 0.4 ? 'stucco' : N.panel), e = H.front; H.top = H.FL + T; H.H = T;
+  const { C } = Y, { r, K, st, S, n, T } = officeOf(H, o), skin = lin(K.skin), trim = lin(K.trim), metal = lin(K.metal), seed = H.id % 89 / 89, mat = o.mat || (r() < 0.4 ? N.sand : N.panel), e = H.front; H.top = H.FL + T; H.H = T;
   const gmin = Math.min(...H.P.map(p => C.heightAt(...p))) - H.FL - 0.6, g = { glass: K.glass, metal, r, seed, storey: S, room: 4.6, pane: 1.52 };
   if (st === 'curtain') { ring(Y, H, N.panel, Math.min(gmin, -0.3), 0.34, 0.2, 0, trim, { foot: false }); const rails = []; for (let f = 0; f < n; f++) rails.push(f * S + 0.95, f * S + 3.1); rails.push(n * S); glassRing(Y, H, 0.34, n * S + 0.1, 0.12, { ...g, rails, bar: 0.032, out: 0.075, storey: S }); ring(Y, H, 'trim', n * S + 0.1, T, 0.25, -0.02, metal); }
   else { const base = st === 'lab' ? 2 : 0, wd = -0.2; ring(Y, H, mat, Math.min(gmin, -0.3), 0.55, 0.3, st === 'ribbon' ? -0.12 : wd, trim, { foot: false, vary: 1 });

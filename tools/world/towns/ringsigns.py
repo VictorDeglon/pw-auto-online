@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The signs of Rancho Bernardo's town centre, designed and carved here: every one is a relief first (letters, rails, grain, bolts), then paint, gold leaf and a little age.
-  python3 tools/world/towns/ringsigns.py FONTS [--look OUT.png]     FONTS: a folder with Cinzel, CormorantSC-Bold, Playfair, Marcellus, Tangerine-Bold, Overpass (.ttf, all SIL OFL)
+  python3 tools/world/towns/ringsigns.py FONTS [--look OUT.png] [--letters: only the gold as cast shapes, ringletters.py]     FONTS: a folder with Cinzel, CormorantSC-Bold, Playfair, Marcellus, Tangerine-Bold, Overpass (.ttf, all SIL OFL)
 Writes assets/world/ringsigns_c.webp (colour), _n.webp (slopes), _m.webp (roughness in green, metal in blue) and src/world/towns/ring/signdata.js (where each lies on the sheet, and its outline).
 All the names are made up. They are kept well: gold a little rubbed at the edges, paint paler to the top, a faint run under what stands proud, dust on the ledges. About ten seconds on four cores."""
 import sys, json, math, os, zlib
@@ -176,12 +176,18 @@ sign('directory', 800, 1792, 256, 256, 'round', '#24392d', direct, {'flat': '#ea
 for i, (a, b, ic, col, ink) in enumerate((('Bernardo', 'TOWN CENTER', 'agave', '#2c5a5c', '#f0e2bd'), ('Farmers', 'MARKET', 'sprig', '#7c3b26', '#f3e3bf'), ('Art', 'ON THE GREEN', 'sun', '#b0772a', '#fbf0d6'), ('Summer', 'CONCERTS', 'moon', '#2f3f63', '#f0e2bd'))):
     def ban(u, f, a=a, b=b, ic=ic): icon(f, ic, 128, 150, 74); f.text(a, 128, 318, 98, 'script', 182); f.text(b, 128, 384, 28, 'marc', 190, 0.12); flourish(f, 128, 424, 150); f.line([(16, 16), (240, 16), (240, 496), (16, 496), (16, 16)], 2.4)
     sign('banner' + str(i), i * 256, 2048, 256, 512, 'square', col, ban, {'m': 1, 'rail': 0, 'pin': 0, 'flat': ink, 'wood': 0.25, 'age': 0.35})
-# ---- what stands at the entrance: cast letters on plaster, so only the letters are here (the wall is built)
-def mon(u, f, a, b): u.text(a, 512, 104, 128, 'cinzel', 930, 0.06); f.text(b, 512, 206, 46, 'marc', 760, 0.2)
-sign('mon:center', 1024, 2048, 1024, 256, 'square', '#e9dfc9', lambda u, f: mon(u, f, 'BERNARDO', 'TOWN CENTER'), {'m': 1, 'rail': 0, 'pin': 0, 'flat': '#6b4a26', 'wood': 0.3, 'bevel': 8})
-sign('mon:park', 1024, 2304, 1024, 256, 'square', '#e9dfc9', lambda u, f: mon(u, f, 'BERNARDO', 'CORPORATE CENTER'), {'m': 1, 'rail': 0, 'pin': 0, 'flat': '#4d4a44', 'ink': '#5b5148', 'wood': 0.3, 'bevel': 8})
+# ---- what stands at the entrance: gold on a slab of dark stone let into the plaster (the wall is built)
+def mon(u, f, a, b): u.text(a, 512, 104, 128, 'cinzel', 930, 0.06); u.text(b, 512, 206, 46, 'marc', 760, 0.2)
+sign('mon:center', 1024, 2048, 1024, 256, 'square', '#1d2b26', lambda u, f: mon(u, f, 'BERNARDO', 'TOWN CENTER'), {'m': 1, 'rail': 0, 'pin': 0, 'wood': 0.1, 'bevel': 8, 'age': 0.5})
+sign('mon:park', 1024, 2304, 1024, 256, 'square', '#25282b', lambda u, f: mon(u, f, 'BERNARDO', 'CORPORATE CENTER'), {'m': 1, 'rail': 0, 'pin': 0, 'wood': 0.1, 'bevel': 8, 'age': 0.5})
 
 JOBS_BY = {j[0]: j for j in JOBS}
+if '--letters' in sys.argv: # the gold as real shapes instead (ringletters.py); names that stand on a wall by themselves have a drawing of their own
+    import ringletters; cast = lambda k: ((2.2, 5.0), 5.0, 0.3) if k[:4] == 'mon:' else ((1.7, 3.7), 2.2, 0.45) if k[0] == '=' else ((1.9,), 0, 0.6) # (steps in, how thick, how fine: a blade's are small)
+    J = [(j[0], j[3], j[4], j[7], *cast(j[0])) for j in JOBS if (j[0][0] in '=m' or j[0][0].isupper()) and 'ink' not in (j[8] if len(j) > 8 else {})]
+    one = lambda t, face, px=120: ('@' + t, 1024, 160, lambda u, f: u.text(t, 512, 80, px, face, 1000, 0.05), (2.0, 4.8), 4.5, 0.34)
+    J += [one(t, 'play') for t in ('RANCHO BERNARDO', 'BERNARDO HEIGHTS', 'CARMEL MOUNTAIN', 'SABRE SPRINGS', 'SCRIPPS RANCH', '4S RANCH', 'CARMEL VALLEY', 'TIERRASANTA', 'SPORTSPARK', 'BUSINESS PARK', 'THE COMMONS', 'MERCADO', 'THE INN', 'MESA COLLEGE')] + [one(t, face) for t, _, _, _, _, face in BLADES if '=' + t not in JOBS_BY]
+    ringletters.write(FONTS, F, J, ROOT); sys.exit()
 with get_context('fork').Pool(4) as pool:
     for key, x, y, w, h, c, n, m, P in pool.imap(paint, range(len(JOBS))): C[y:y + h, x:x + w], N[y:y + h, x:x + w], M[y:y + h, x:x + w] = c, n, m; CELL[key] = {'r': [x, y, w, h], 'p': [[round(a / w, 4), round(1 - b / h, 4)] for a, b in P], 'c': int(JOBS_BY[key][6][1:], 16)}
 out = lambda n: os.path.join(ROOT, 'assets/world/ringsigns_%s.webp' % n); to8 = lambda a: (np.clip(a, 0, 1) * 255 + 0.5).astype(np.uint8); one = np.ones((H, W), np.float32)

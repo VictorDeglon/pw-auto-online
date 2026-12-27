@@ -56,7 +56,7 @@ export function createStreams(THREE, scene, WU, normals, data, o) {
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
         varying vec3 vF; varying vec2 vR; varying vec3 vWP; varying vec2 vT; uniform sampler2D uWN; uniform float uTime, uFlow, uDay;
-        float cH(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); } // (no sin(): along runs to kilometres)
+        float cH(vec2 p) { uvec2 q = uvec2(ivec2(floor(p * 16.0 + 0.5))); uint n = q.x * 1597334677u ^ q.y * 3812015801u; n ^= n >> 15; n *= 2246822519u; n ^= n >> 13; n *= 3266489917u; n ^= n >> 16; return float(n >> 8) * (1.0 / 16777216.0); } // (no sin(): along runs to kilometres)
         float cN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(cH(i), cH(i + vec2(1, 0)), f.x), mix(cH(i + vec2(0, 1)), cH(i + vec2(1, 1)), f.x), f.y); }
         float cF(vec2 p) { return cN(p) * 0.55 + cN(p * 2.1 + 7.3) * 0.3 + cN(p * 4.3 + 1.9) * 0.15; }
         float cFo(vec2 p) { return cF(vec2(p.x * 1.6, p.y * 1.1)) * 0.7 + cF(vec2(p.x * 3.4, p.y * 2.6) + 3.7) * 0.3; }`)

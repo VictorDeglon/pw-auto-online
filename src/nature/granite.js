@@ -5,7 +5,7 @@
 //   const G = await loadGranite(THREE, base)   G.list: [{ name, kind, fit, foot, geo, lo, mats: [material] }]   a vertex carries aRock: sky, depth in a joint, freshness
 export const GRANITE = /* glsl */`
 uniform sampler2D uGc0, uGn0, uGc1, uGn1;
-float gH(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
+float gH(vec3 p) { uvec3 q = uvec3(ivec3(floor(p * 16.0 + 0.5))); uint n = q.x * 1597334677u ^ q.y * 3812015801u ^ q.z * 2798796415u; n ^= n >> 15; n *= 2246822519u; n ^= n >> 13; n *= 3266489917u; n ^= n >> 16; return float(n >> 8) * (1.0 / 16777216.0); }
 float gN(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(mix(gH(i), gH(i + vec3(1, 0, 0)), f.x), mix(gH(i + vec3(0, 1, 0)), gH(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(gH(i + vec3(0, 0, 1)), gH(i + vec3(1, 0, 1)), f.x), mix(gH(i + vec3(0, 1, 1)), gH(i + vec3(1, 1, 1)), f.x), f.y), f.z); }
 // a scan laid on from the sides that face it (one or two, three only at a corner): its colour (about its mean), its normal bent into n, its height
 vec4 gLay(sampler2D c, sampler2D nm, vec3 p, float per, vec3 n, float deep, inout vec3 bent, vec3 dx, vec3 dy) {
