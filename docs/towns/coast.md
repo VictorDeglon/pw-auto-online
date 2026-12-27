@@ -55,6 +55,8 @@ the rose hotel (`resort.js`), the loading screen's drive (`drive.js`), the board
 | --- | --- |
 | every shader compiles, every change found its place | `tools/world/glslcheck.mjs` (needs glslangValidator) |
 | solids and floors at the right height over the sea | `tools/world/coastsea.mjs` |
+| a tile with the coast in it: ground through streets, and the coast's meshes lying over one | `tools/world/coastlevels.mjs x,z --over` |
+| the sand's sheet against the rock under it: ledges, rock showing through | `tools/world/coastrim.mjs "x,z"` |
 | faces turned inside out, faces that flicker | `tools/world/coastfaces.mjs`, `tools/world/coastclash.mjs` |
 | roads after a change to curbs or corners | `tools/world/roadcheck.mjs` |
 | a picture without a browser | `tools/world/coastshot.mjs` |
