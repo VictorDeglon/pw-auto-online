@@ -23,9 +23,10 @@ let CH = null; const chunkAt = () => CH, LAZY = { blds: [] }, lazyOf = () => LAZ
 ${C.code.replace(/^const BLD = /m, 'const BLD = window.BLDS = ')}
 M.awning = awningMaterial(); if (typeof BKIT !== 'undefined') { }
 CH = newChunk(at[0], at[1]); const err = [], tryIt = (w, f) => { try { return f(); } catch (e) { err.push(w + ' ' + (e.stack || e).slice(0, 700)); } };
+const KEEP = lotKeep(), LOTS = []; for (const [b, bi] of ALL) tryIt('add ' + bi, () => { const f = addBuilding(b, true, BCX, bi, KEEP); if (f) LOTS.push(f); }); for (const f of LOTS) tryIt('lot', f); tryIt('drives', cutDrives); tryIt('fronts', gradeFronts); took('planned ' + BLD.length);
+// (the streets after the houses, as the game does: by then each drive has cut its curb)
 ${BARE ? '' : `D.roads.forEach((r, ri) => tryIt('road ' + ri, () => { const p = r[3]; p.j0 = r.j0; p.j1 = r.j1; const q = r.x || r[1] <= 5 ? Object.assign(densify(p, 3), { tp: r.tp, s0: 0, j0: r.j0, j1: r.j1 }) : p; for (const _ of paveRoadSteps(r[1], r[2], q, Object.assign([...r], { x: r.x, rec: r.rec, tp: r.tp, j0: r.j0, j1: r.j1, ri }))); }));
 for (const c of ROADS.corners) tryIt('corner', () => paveCorner(c)); for (const m of ROADS.medians) tryIt('median', () => paveMedian(m)); for (const f of ROADS.fills || []) paveFill(f); for (const k of ['road', 'path']) if (CH[k] && CH[k].p.length) tryIt('soften', () => soften(CH[k])); took('paved');`}
-const KEEP = lotKeep(), LOTS = []; for (const [b, bi] of ALL) tryIt('add ' + bi, () => { const f = addBuilding(b, true, BCX, bi, KEEP); if (f) LOTS.push(f); }); for (const f of LOTS) tryIt('lot', f); tryIt('drives', cutDrives); tryIt('fronts', gradeFronts); took('planned ' + BLD.length);
 const g0 = () => chunkGBs(CH).reduce((a, g) => a + g.p.length / 9, 0), before = g0(); for (const B of LAZY.blds) tryIt('build ' + B.i, () => buildingGeom(B, CH)); const housesTris = Math.round((g0() - before) / Math.max(1, LAZY.blds.length)); took('built, ' + housesTris + ' triangles a house');`;
   return { C, imports, pre, build };
 }
