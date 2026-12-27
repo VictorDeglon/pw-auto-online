@@ -2,13 +2,15 @@
 //   0 off        render straight to the screen (three's own ACES), fastest
 //   1 clean      ACES, a little extra saturation, teal shadows / warm highlights, light sharpening, vignette, grain
 //   2 stylized   clean + ink outlines where depth jumps (within ~150 m) and a hint of cel banding: half cartoon
-//   3 realistic  no ink, no banding. Bloom from a mip chain at half resolution (lamps, headlights, sun glints glow), a fine
-//                star of glare on what's several times brighter than white (a bulb, a headlight, sun on chrome),
-//                eye adaptation (the exposure follows the average brightness of the frame, smoothly, worked out on
-//                the GPU so nothing is read back), Unreal's filmic curve, a light grade, vignette and grain.
-//                Optional half-resolution ambient occlusion from the depth buffer (High and Ultra), and light in
-//                the air: shafts through a shadow-mapped mist (src/volumetrics.js; Medium and up). Depth of field
-//                (High and up): what's far off goes a little soft, what you're near stays sharp (R.dof).
+//   3 realistic  no ink, no banding (STYLE.md: sharp and saturated). Rays through the picture for the shade in corners, the
+//                colour that bounces, contact shadows and reflections (src/rays.js; Medium and up). What's brighter than
+//                white glows in its own colour, from a mip chain at half resolution, and nothing else does; a fine star of
+//                glare on what's several times brighter (a bulb, a headlight, sun on chrome), eye adaptation (the exposure
+//                follows the average brightness of the frame, smoothly, worked out on the GPU so nothing is read back),
+//                Unreal's filmic curve, the grade and a vignette; then a last pass for the edges: smoothed along their
+//                length, sharpened by contrast. Light in the air: shafts through a shadow-mapped mist (src/volumetrics.js;
+//                Medium and up). Depth of field (High and up): what's far off goes a little soft, what you're near stays
+//                sharp (R.dof).
 //   const post = createPost(THREE, renderer, camera, level, { msaa, ao })   post.render(scene, camera, night)
 //   vol: { steps, div, light() } the mist's march (steps, 1 / resolution) and the light whose shadow map it reads
 //   dof: the widest blur of the far field in full-resolution pixels (0 = none). R.dof.focus: metres to what the camera
@@ -18,6 +20,7 @@
 //   instead (Medium: 4x MSAA cost ~2.5 ms a frame on the dev Mac, the edge AA a fraction of that).
 //   post.setLevel(n)   post.U.* (uniforms index.html sets: uDusk)   post.debug() -> what the eye adaptation sees
 import { createVolumetrics } from './volumetrics.js';
+import { createRays } from './rays.js';
 export function createPost(THREE, renderer, camera, level = 2, opts = {}) {
   const O = { msaa: 4, ao: false, vol: null, dof: 0, ...opts };
   const size = new THREE.Vector2();
@@ -134,7 +137,7 @@ const FILM = (() => {
       ${shoulderMatch < toeMatch ? 't = 1. - t;' : ''}
       t = (3. - 2. * t) * t * t;
       vec3 tone = mix(toeC, shC, t);
-      tone = mix(vec3(dot(tone, vec3(.2722287, .6740818, .0536895))), tone, .93); // Unreal's post desaturate
+      // (Unreal takes 7% of the colour out here; we want it)
       return max(fromAP1 * max(tone, 0.), 0.);
     }`;
 })();
@@ -170,11 +173,13 @@ function realistic(THREE, renderer, U, O, VS) {
       float ll = (log2(lu(E) + 1e-4) + log2(lu(J) + 1e-4) + log2(lu(K) + 1e-4) + log2(lu(L) + 1e-4) + log2(lu(M) + 1e-4)) * .2;
       gl_FragColor = vec4(s, ll);
     }`, down0U);
-  const downU = { tSrc: { value: null }, uTx: { value: new THREE.Vector2() } };
+  const downU = { tSrc: { value: null }, uTx: { value: new THREE.Vector2() }, tExp: { value: null }, uExpK: { value: 1 }, uOver: { value: -1 } }; // uOver: only what's this many times brighter than white goes on (the first step; below 0: all of it)
   const down = sm(/* glsl */`
-    uniform sampler2D tSrc; uniform vec2 uTx;
-    #define TAP(x, y) texture2D(tSrc, vUv + uTx * vec2(x, y)).rgb
+    uniform sampler2D tSrc, tExp; uniform vec2 uTx; uniform float uExpK, uOver; float ex;
+    vec3 hot(vec3 c) { if (uOver < 0.) return c; float l = max(c.r, max(c.g, c.b)) * ex, k = max(l - uOver, 0.); return c * (k * k / (k + .35)) / max(l, 1e-4); } // (by its strongest colour: a red lamp glows as well as a white one)
+    #define TAP(x, y) hot(texture2D(tSrc, vUv + uTx * vec2(x, y)).rgb)
     void main() {
+      ex = uOver < 0. ? 1. : exp2(texture2D(tExp, vec2(.5)).r) * uExpK;
       ${TAPS}
       float aE = texture2D(tSrc, vUv).a, aJ = texture2D(tSrc, vUv + uTx * vec2(-1., 1.)).a, aK = texture2D(tSrc, vUv + uTx * vec2(1., 1.)).a;
       float aL = texture2D(tSrc, vUv + uTx * vec2(-1., -1.)).a, aM = texture2D(tSrc, vUv + uTx * vec2(1., -1.)).a;
@@ -182,19 +187,19 @@ function realistic(THREE, renderer, U, O, VS) {
       gl_FragColor = vec4(s, (aJ + aK + aL + aM) * .2 + aE * .2);
     }`, downU);
   // upsample: a 3x3 tent of the smaller mip added onto the bigger one (alpha left alone: it's the luminance)
-  const upU = { tSrc: { value: null }, uTx: { value: new THREE.Vector2() } };
+  const upU = { tSrc: { value: null }, uTx: { value: new THREE.Vector2() }, uK: { value: 0.72 } }; // uK: how much of the wider glow each step keeps (tight round the source, a faint skirt)
   const up = sm(/* glsl */`
-    uniform sampler2D tSrc; uniform vec2 uTx;
+    uniform sampler2D tSrc; uniform vec2 uTx; uniform float uK;
     void main() {
       vec3 s = texture2D(tSrc, vUv).rgb * 4.;
       s += (texture2D(tSrc, vUv + vec2(uTx.x, 0.)).rgb + texture2D(tSrc, vUv - vec2(uTx.x, 0.)).rgb + texture2D(tSrc, vUv + vec2(0., uTx.y)).rgb + texture2D(tSrc, vUv - vec2(0., uTx.y)).rgb) * 2.;
       s += texture2D(tSrc, vUv + uTx).rgb + texture2D(tSrc, vUv - uTx).rgb + texture2D(tSrc, vUv + vec2(uTx.x, -uTx.y)).rgb + texture2D(tSrc, vUv + vec2(-uTx.x, uTx.y)).rgb;
-      gl_FragColor = vec4(s / 16., 0.);
+      gl_FragColor = vec4(s * uK / 16., 0.);
     }`, upU, { blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor });
 
   // ---- glare: what a lens or an eye does with something far too bright. At an eighth of the size, only what is over T times white
   // goes along six short rays, its colours parting a little on the way out. One pass, 49 reads at 1/64 of the pixels.
-  const glareU = { tSrc: { value: null }, tExp: { value: null }, uTx: { value: new THREE.Vector2() }, uT: { value: 6 }, uExpK: { value: 1 } };
+  const glareU = { tSrc: { value: null }, tExp: { value: null }, uTx: { value: new THREE.Vector2() }, uT: { value: 4.5 }, uExpK: { value: 1 } };
   const glareM = sm(/* glsl */`
     uniform sampler2D tSrc, tExp; uniform vec2 uTx; uniform float uT, uExpK; float ex;
     vec3 hot(vec2 uv) { vec3 c = min(texture2D(tSrc, uv).rgb * ex, vec3(26.)); float l = max(c.r, max(c.g, c.b)); return c * max(l - uT, 0.) / max(l, 1e-4); }
@@ -211,7 +216,7 @@ function realistic(THREE, renderer, U, O, VS) {
   const FT = renderer.extensions.has('EXT_color_buffer_float') ? THREE.FloatType : HF;
   const expT = [0, 1].map(() => new THREE.WebGLRenderTarget(1, 1, { type: FT, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false }));
   let expI = 0, reset = true, lastT = 0;
-  const adaptU = { tLum: { value: null }, tPrev: { value: null }, uDt: { value: 0 }, uReset: { value: 1 }, uBase: { value: 0 }, uKey: { value: Math.log2(0.16) }, uAdapt: { value: 0.65 }, uLo: { value: -1.4 }, uHi: { value: 1.6 } };
+  const adaptU = { tLum: { value: null }, tPrev: { value: null }, uDt: { value: 0 }, uReset: { value: 1 }, uBase: { value: 0 }, uKey: { value: Math.log2(0.185) }, uAdapt: { value: 0.65 }, uLo: { value: -1.4 }, uHi: { value: 1.6 } };
   const adapt = sm(/* glsl */`
     uniform sampler2D tLum, tPrev; uniform float uDt, uReset, uBase, uKey, uAdapt, uLo, uHi;
     void main() {
@@ -231,58 +236,8 @@ function realistic(THREE, renderer, U, O, VS) {
       gl_FragColor = vec4(ev, L, tgt, 1.);
     }`, adaptU);
 
-  // ---- ambient occlusion (optional): half resolution, from the depth buffer only, then a depth-aware blur
-  let aoT = null;
-  const aoU = { tDep: { value: null }, uFull: { value: new THREE.Vector2() }, uP: { value: new THREE.Vector4() }, uRadius: { value: 1.6 } };
-  // every lookup snaps to the centre of a full-resolution depth texel, and the position is rebuilt at that same centre.
-  // A half-resolution pixel's centre sits exactly on the corner of four depth texels: left to rounding, the texel picked
-  // flips in bands across the screen and the rebuilt normals tilt, which shades flat walls. Each AO pixel takes the
-  // top-left texel of its 2x2 instead.
-  const LINZ = /* glsl */`
-    uniform sampler2D tDep; uniform vec4 uP; uniform vec2 uFull; // P[0][0], P[1][1], near, far; depth texture size
-    vec3 vpos(vec2 uv) {
-      uv = (floor(uv * uFull) + .5) / uFull;
-      float z = texture2D(tDep, uv).x * 2. - 1.; z = 2. * uP.z * uP.w / (uP.w + uP.z - z * (uP.w - uP.z));
-      vec2 n = uv * 2. - 1.; return vec3(n.x * z / uP.x, n.y * z / uP.y, -z);
-    }`;
-  const aoM = sm(`#define AO_N ${Math.max(4, Math.min(16, Math.round(O.ao) || 10))}\n` + /* glsl */`
-    ${LINZ}
-    uniform float uRadius;
-    void main() {
-      vec2 uv = (floor(gl_FragCoord.xy) * 2. + .5) / uFull; // this pixel's own depth texel (top-left of its 2x2)
-      vec3 P = vpos(uv); float z = -P.z;
-      if (z > 160.) { gl_FragColor = vec4(1., z, 0., 1.); return; }
-      vec2 px = 1. / uFull;
-      vec3 pr = vpos(uv + vec2(px.x, 0.)), pl = vpos(uv - vec2(px.x, 0.)), pu = vpos(uv + vec2(0., px.y)), pd = vpos(uv - vec2(0., px.y));
-      vec3 dx = abs(pr.z - P.z) < abs(P.z - pl.z) ? pr - P : P - pl, dy = abs(pu.z - P.z) < abs(P.z - pd.z) ? pu - P : P - pd;
-      vec3 N = normalize(cross(dx, dy));
-      float rad = min(uRadius * (1. + z * .012), 4.), r2 = rad * rad;
-      float rs = rad * uP.x / z * .5;                               // the radius in uv units
-      float ign = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))));
-      float occ = 0.;
-      for (int i = 0; i < AO_N; i++) {
-        float a = (float(i) + ign) / float(AO_N), th = a * 22.0 + ign * 6.2832;
-        vec2 o = vec2(cos(th), sin(th) * uFull.x / uFull.y) * rs * (a * .9 + .1);
-        vec3 v = vpos(uv + o) - P; float vv = dot(v, v);
-        // Scalable AO (McGuire 2012): the bias grows with distance, so a flat wall at a glancing angle (where depth
-        // precision runs out first) doesn't occlude itself
-        occ += max(dot(v, N) - .02 - z * .0025, 0.) / (sqrt(vv) + .1) * max(1. - vv / r2, 0.);
-      }
-      float ao = clamp(1. - occ / float(AO_N) * 2.2, 0., 1.);
-      ao = mix(ao, 1., smoothstep(90., 160., z));
-      gl_FragColor = vec4(ao, z, 0., 1.);
-    }`, aoU);
-  const blurU = { tAO: { value: null }, uTx: { value: new THREE.Vector2() } };
-  const blurM = sm(/* glsl */`
-    uniform sampler2D tAO; uniform vec2 uTx;
-    void main() { // 4x4 taps around the pixel, each weighted by how close its depth is
-      vec2 c = texture2D(tAO, vUv).rg; float s = 0., w = 0.;
-      for (int y = -2; y < 2; y++) for (int x = -2; x < 2; x++) {
-        vec2 q = texture2D(tAO, vUv + (vec2(float(x), float(y)) + .5) * uTx).rg;
-        float k = max(0., 1. - abs(q.y - c.y) / (c.y * .06 + .15)); s += q.x * k; w += k;
-      }
-      gl_FragColor = vec4(w > 0. ? s / w : c.x, c.y, 0., 1.);
-    }`, blurU);
+  // ---- rays through the picture (src/rays.js): the shade in corners and the colour that bounces, contact shadows, reflections
+  const RAYS = O.ao && renderer.capabilities.isWebGL2 ? createRays(THREE, pass, sm, { n: O.ao }) : null, sun = { near: null, far: null, dir: new THREE.Vector3(0, 1, 0), k: 1 }; // sun: whose shadow maps (index.html sets it), k: how much of the light on a sunlit thing is the sun's
 
   // ---- light in the air (src/volumetrics.js): needs the depth and the sun's shadow map
   const VOL = O.vol && renderer.capabilities.isWebGL2 ? createVolumetrics(THREE, renderer, O.vol) : null;
@@ -319,8 +274,8 @@ function realistic(THREE, renderer, U, O, VS) {
 
   // ---- composite
   const CU = {
-    tCol: U.tCol, uRes: U.uRes, uTime: U.uTime, uNight: U.uNight, uDusk: U.uDusk, tBloom: { value: null }, tGlare: { value: null }, uGlare: { value: 0 }, tExp: { value: null }, tAO: { value: null },
-    uBloom: { value: 0.05 }, uBloomN: { value: 1 / MIPS }, uExpK: { value: 1 }, uAO: { value: 0 }, uDbg: { value: 0 }, uAA: { value: 0 },
+    tCol: U.tCol, uRes: U.uRes, uTime: U.uTime, uNight: U.uNight, uDusk: U.uDusk, tBloom: { value: null }, tGlare: { value: null }, uGlare: { value: 0 }, tExp: { value: null }, tAO: { value: null }, tSunR: { value: null }, tMir: { value: null }, uRays: { value: new THREE.Vector4(0, 0, 0, 0) },
+    uBloom: { value: 0.5 }, uBloomTx: { value: new THREE.Vector2() }, uExpK: { value: 1 }, uAO: { value: 0 }, uDbg: { value: 0 }, uAA: { value: 0 },
     uSun: U.uSun, uGrade: U.uGrade, tDepC: { value: null }, uIPV: { value: new THREE.Matrix4() }, uCloudSh: U.uCloudSh, uCloudT: U.uCloudT, uCloudCov: U.uCloudCov, tCsh: U.tCsh, uCsC: U.uCsC,
     tVol: { value: null }, uVol: { value: new THREE.Vector4(0, 1, 0.1, 1000) }, // on, resolution x, y, ...: near and far in uVolZ
     tDof: { value: null }, uDof: { value: new THREE.Vector4(0, 0, 0, 0) }, uDofP: dofU.uP, // on, half-res size; near, far, focus, blur
@@ -328,7 +283,7 @@ function realistic(THREE, renderer, U, O, VS) {
   };
   const comp = sm(/* glsl */`
     uniform sampler2D tCsh; uniform vec4 uCsC; // the shadows of the clouds with depth (src/clouds.js): centre x and z, width, on
-    uniform sampler2D tCol, tBloom, tGlare, tExp, tAO, tDepC, tVol, tDof; uniform vec4 uDof, uDofP; uniform vec2 uRes, uVolZ; uniform float uTime, uNight, uDusk, uBloom, uGlare, uBloomN, uExpK, uAO, uDbg, uAA, uGrade, uCloudT, uCloudCov; uniform vec3 uSun; uniform vec4 uCloudSh, uVol; uniform mat4 uIPV;
+    uniform sampler2D tCol, tBloom, tGlare, tExp, tAO, tSunR, tMir, tDepC, tVol, tDof; uniform vec4 uRays; uniform vec2 uBloomTx; uniform vec4 uDof, uDofP; uniform vec2 uRes, uVolZ; uniform float uTime, uNight, uDusk, uBloom, uGlare, uExpK, uAO, uDbg, uGrade, uCloudT, uCloudCov; uniform vec3 uSun; uniform vec4 uCloudSh, uVol; uniform mat4 uIPV;
     float lz(float d) { float z = d * 2. - 1.; return 2. * uVolZ.x * uVolZ.y / (uVolZ.y + uVolZ.x - z * (uVolZ.y - uVolZ.x)); }
     vec4 volAt(vec2 uv) { // the mist's low-resolution result brought up to this pixel: bilinear, but each of the 4 texels
       // counts only as much as its depth matches this pixel's, so a trunk against a lit shaft keeps a clean edge
@@ -358,32 +313,19 @@ function realistic(THREE, renderer, U, O, VS) {
       vec2 px = 1. / uRes, c = vUv - .5; float r2 = dot(c, c);
       #define CTAP(o) clamp(texture2D(tCol, vUv + (o)).rgb, 0., 60.)
       vec3 col = CTAP(vec2(0.));
-      vec3 cE = CTAP(vec2(px.x, 0.)), cW = CTAP(-vec2(px.x, 0.)), cN = CTAP(vec2(0., px.y)), cS = CTAP(-vec2(0., px.y));
-      float sharp = .18;
-      if (uAA > 0.) { // without MSAA: where the contrast says there's an edge, blend along it (FXAA's idea, the cheap way)
-        float lM = lt(col), lN = lt(cN), lS = lt(cS), lE = lt(cE), lW = lt(cW);
-        float lMin = min(lM, min(min(lN, lS), min(lE, lW))), lMax = max(lM, max(max(lN, lS), max(lE, lW))), rng = lMax - lMin;
-        if (rng > max(.03, lMax * .12)) {
-          vec2 t = normalize(vec2(lS - lN, lE - lW) + 1e-5) * px;                       // along the edge
-          vec3 a = (CTAP(t * .5) + CTAP(-t * .5)) * .5;
-          vec3 b = (a + (CTAP(t * 1.75) + CTAP(-t * 1.75)) * .5) * .5;
-          float lb = lt(b);
-          col = mix(col, lb < lMin || lb > lMax ? a : b, .8);
-          sharp = 0.;
-        }
-      }
       float dc = uDof.x > 0. ? dCoc(dLz(texture2D(tDepC, vUv).r, uDofP), uDofP) : 0.;
-      col = max(col + (col - (cE + cW + cN + cS) * .25) * sharp * (1. - dc), 0.);       // light sharpening (none where it's soft)
       if (dc * uDofP.w > .3) col = mix(col, dofAt(vUv, dc), smoothstep(.3, 1.2, dc * uDofP.w)); // depth of field
       float ex = exp2(texture2D(tExp, vec2(.5)).r) * uExpK;
-      if (uAO > 0.) { // contact shade: it takes the sky's light, not the sun's, so a sunlit face keeps half of it; and what's lost comes
-        // back in part off the coloured surfaces round it (Jimenez et al. 2016, "Practical Realtime Strategies for Accurate Indirect Occlusion")
-        float ao = mix(1., texture2D(tAO, vUv).r, uAO); ao = mix(ao, 1., .5 * smoothstep(.3, 1.1, dot(col, vec3(.2126, .7152, .0722)) * ex));
-        ao = ao > .6 ? ao : .42 + .3 * ao; // never blacker than that: between blades of grass and leaves every lookup hits something, and a lawn in the shade of a house went black
-        vec3 al = clamp(col / max(max(col.r, max(col.g, col.b)), 1e-4), 0., 1.) * .55, a = 2.0404 * al - .3324, b = -4.7951 * al + .6417, k = 2.7552 * al + .6903;
-        col *= max(vec3(ao), ((ao * a + b) * ao + k) * ao); }
+      if (uAO > 0.) { // what the rays found (src/rays.js). Corners lose the sky's light, not the sun's, so a sunlit face keeps half of it; and they get back what the
+        // things round them throw on them, in their colour (the surface's own colour comes back too: Jimenez et al. 2016, "Practical Realtime Strategies for Accurate Indirect Occlusion")
+        vec4 g = texture2D(tAO, vUv); float ao = mix(1., g.a, uAO), sunny = smoothstep(.35, 1.2, dot(col, vec3(.2126, .7152, .0722)) * ex); ao = mix(ao, 1., .5 * sunny);
+        ao = ao > .55 ? ao : .36 + .345 * ao; // never blacker than that: between blades of grass and leaves every ray hits something, and a lawn in the shade of a house went black
+        vec3 al = clamp(col / max(max(col.r, max(col.g, col.b)), 1e-4), 0., 1.), am = al * .55, a = 2.0404 * am - .3324, b = -4.7951 * am + .6417, k = 2.7552 * am + .6903;
+        if (uRays.y > 0.) col *= mix(vec3(1.), vec3(.3, .36, .46), texture2D(tSunR, vUv).r * uRays.y); // the contact shadow: down to what the sky gives
+        col = col * max(vec3(ao), ((ao * a + b) * ao + k) * ao) + g.rgb * al * uRays.x;
+        if (uRays.z > 0.) { vec4 m = texture2D(tMir, vUv); col = col * (1. - m.a * uRays.z) + m.rgb * uRays.z; } }
       if (uVol.x > 0.) { vec4 v = volAt(vUv); col = col * v.a + v.rgb; }                 // light in the air, and what it hides
-      col = mix(col, texture2D(tBloom, vUv).rgb * uBloomN, uBloom);                     // energy-preserving bloom
+      { vec2 b = uBloomTx * .5; col += (texture2D(tBloom, vUv + b).rgb + texture2D(tBloom, vUv - b).rgb + texture2D(tBloom, vUv + vec2(b.x, -b.y)).rgb + texture2D(tBloom, vUv + vec2(-b.x, b.y)).rgb) * .25 * uBloom; } // the lights' glow, on top
       col += texture2D(tGlare, vUv).rgb * uGlare;                                       // and the star on what's far too bright
       col *= ex;
       if (uCloudSh.w > .001) { // cloud shadows sweeping over the ground: the cloud deck 1.4 km up, looked up toward the sun from each point
@@ -409,45 +351,71 @@ function realistic(THREE, renderer, U, O, VS) {
       col *= mix(vec3(1.), vec3(1.1, 1., .86), uDusk);                                   // golden-hour white balance
       vec3 t = filmic(col);
       float l = dot(t, vec3(.2126, .7152, .0722));
-      t = max(mix(vec3(l), t, 1.12 + .06 * uDusk), 0.);                                 // a little more colour
+      { float mx = max(t.r, max(t.g, t.b)), sat = (mx - min(t.r, min(t.g, t.b))) / max(mx, 1e-3); float warmK = smoothstep(0., .35, (t.r - t.b) / max(mx, 1e-3)) * smoothstep(-.1, .12, (t.r - t.g) / max(mx, 1e-3)), blueK = smoothstep(.05, .4, (t.b - t.r) / max(mx, 1e-3));
+        t = max(mix(vec3(l), t, mix(1., 1.38 - .2 * sat - warmK * (.06 + .26 * smoothstep(.35, .85, sat)) - blueK * .22, 1. - .75 * uNight * (1. - smoothstep(.05, .3, l)))), 0.); } // colour: more for what is dull than for what is strong already, least for strong warm ones and the sky
       // after dark the eye sees less colour and shifts blue (Purkinje); at golden hour the highlights warm a touch
       t = mix(t, vec3(l) * vec3(.86, .96, 1.18), uNight * .3 * (1. - smoothstep(.04, .35, l)));
       t *= mix(vec3(1.), vec3(1.05, 1., .93), uDusk * smoothstep(.15, .8, l));
       if (uGrade > 0.) { // the Sunset Western grade (STYLE.md): sun-warm highlights, rich warm-brown shadows with a hint of
         // teal, greens pushed to olive, a filmic S-curve; a crime drama shot in the desert at golden hour
         vec3 g = t; float gl = dot(g, vec3(.2126, .7152, .0722));
-        g *= mix(vec3(.93, .99, 1.04), vec3(1.), smoothstep(.04, .3, gl));               // shadows: a little cool
-        g += vec3(.007, .0035, -.001) * (1. - smoothstep(0., .25, gl));                     // lifted, warm-brown blacks
+        g *= mix(vec3(.92, .985, 1.07), vec3(1.), smoothstep(.03, .32, gl));               // shadows: a little blue
         float warm = clamp((g.r - g.b) / max(gl, .05) * 2.5 + .5, 0., 1.);                 // by hue: warm things go amber, the sky stays blue (orange and teal, not mauve)
-        g *= mix(vec3(1.), mix(vec3(.97, 1.0, 1.03), vec3(1.07, 1.0, .86), warm), smoothstep(.35, .95, gl)); // amber highlights
-        float gr = max(0., g.g - max(g.r, g.b)); g.g -= gr * .15; g.r += gr * .04;          // greens to olive and dust
-        g = mix(g, g * g * (3. - 2. * g), .22);                                            // S-curve
-        g = mix(vec3(dot(g, vec3(.2126, .7152, .0722))), g, .94);                           // a touch of bleach
+        g *= mix(vec3(1.), mix(vec3(.96, 1.0, 1.04), vec3(1.05, 1.0, .94), warm), smoothstep(.35, .95, gl)); // amber highlights
+        float gr = max(0., g.g - max(g.r, g.b)); g.g -= gr * .05; g.r += gr * .02;          // greens: a hair toward olive
+        { float mg = max(0., min(g.r, g.b) - g.g); g.g += mg * .65; g.b -= mg * .1; float mx = max(g.r, max(g.g, g.b)), sat = (mx - min(g.r, min(g.g, g.b))) / max(mx, 1e-3); g.b -= max(0., g.b - .84 * g.g) * smoothstep(0., .05, g.r - g.b) * (1. - smoothstep(.2, .45, sat)) * .75; }           // no mauve: what the pink of dusk leaves in the greys goes warm
+        g = mix(g, g * g * (3. - 2. * g), .28);                                            // S-curve
         t = mix(t, max(g, 0.), uGrade);
       }
       t = srgb(clamp(t, 0., 1.));
-      t *= mix(vec3(1.), vec3(.66, .58, .5), (.1 + .04 * uGrade) * smoothstep(.1, .62, r2 * 1.6) / .4); // vignette, burnt at the edges
-      t += (h(vUv * uRes) - .5) * (.014 + .008 * uGrade);                                // grain (and no banding)
+      t *= 1. - .16 * smoothstep(.12, .62, r2 * 1.6);                                    // a light vignette
       gl_FragColor = vec4(t, 1.);
       if (uDbg > 1.5) gl_FragColor = vec4(srgb(clamp(filmic(volAt(vUv).rgb * ex), 0., 1.)), 1.); // the light in the air alone
-      else if (uDbg > 0.) gl_FragColor = vec4(vec3(uAO > 0. ? texture2D(tAO, vUv).r : 1.), 1.); // the occlusion alone
+      else if (uDbg > 0.) gl_FragColor = vec4(uDbg < .6 ? texture2D(tAO, vUv).rgb * ex : uDbg < .8 ? texture2D(tSunR, vUv).rrr : uDbg < .9 ? texture2D(tMir, vUv).rgb * ex : vec3(uAO > 0. ? texture2D(tAO, vUv).a : 1.), 1.); // the occlusion alone (0.5: what bounces, 0.7: contact shadows, 0.85: reflections)
     }`, CU);
+
+  // ---- the edges, on the finished picture: without MSAA each is followed to its ends and blended by how far along it is (Lottes' FXAA 3.11, eight
+  // steps), so a gutter line or a wire is straight; then sharpened by contrast (AMD's FidelityFX CAS: most where there's little, none where it would clip)
+  const finU = { tSrc: { value: null }, uTx: { value: new THREE.Vector2() }, uAA: { value: 0 }, uCrisp: { value: 0.75 }, uTime: U.uTime, uGrain: { value: 0.006 } };
+  const fin = sm(/* glsl */`
+    uniform sampler2D tSrc; uniform vec2 uTx; uniform float uAA, uCrisp, uTime, uGrain;
+    #define S(o) texture2D(tSrc, vUv + (o) * uTx).rgb
+    float lu(vec3 c) { return dot(c, vec3(.299, .587, .114)); }
+    float h(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233)) + uTime * 7.31) * 43758.5453); }
+    void main() {
+      vec3 e = S(vec2(0.)), b = S(vec2(0., 1.)), d = S(vec2(-1., 0.)), f = S(vec2(1., 0.)), g = S(vec2(0., -1.)), c = e; float crisp = uCrisp;
+      if (uAA > 0.) {
+        float M = lu(e), n = lu(b), s = lu(g), w = lu(d), t = lu(f), hi = max(M, max(max(n, s), max(w, t))), lo = min(M, min(min(n, s), min(w, t))), r = hi - lo;
+        if (r > max(.035, hi * .11)) {
+          float nw = lu(S(vec2(-1., 1.))), ne = lu(S(vec2(1., 1.))), sw = lu(S(vec2(-1., -1.))), se = lu(S(vec2(1., -1.)));
+          bool hz = (abs(n + s - 2. * M) * 2. + abs(nw + sw - 2. * w) + abs(ne + se - 2. * t)) >= (abs(w + t - 2. * M) * 2. + abs(nw + ne - 2. * n) + abs(sw + se - 2. * s));
+          float A = hz ? n : w, B = hz ? s : t, gA = abs(A - M), gB = abs(B - M); vec2 st = hz ? vec2(0., 1.) : vec2(-1., 0.); float av = .5 * (A + M), gr = gA; if (gB > gA) { st = -st; av = .5 * (B + M); gr = gB; } gr *= .25;
+          vec2 al = hz ? vec2(1., 0.) : vec2(0., 1.), p1 = st * .5, p2 = p1; float e1 = 0., e2 = 0., l1 = 0., l2 = 0.; bool d1 = false, d2 = false;
+          for (int i = 0; i < 8; i++) { float q = i < 3 ? 1. : i < 6 ? 2. : 4.; if (!d1) { p1 -= al * q; l1 += q; e1 = lu(S(p1)) - av; d1 = abs(e1) >= gr; } if (!d2) { p2 += al * q; l2 += q; e2 = lu(S(p2)) - av; d2 = abs(e2) >= gr; } if (d1 && d2) break; }
+          float near = min(l1, l2), end = l1 < l2 ? e1 : e2, o = ((M - av < 0.) != (end < 0.)) ? .5 - near / (l1 + l2) : 0.;
+          float sub = clamp(abs((2. * (n + s + w + t) + nw + ne + sw + se) / 12. - M) / r, 0., 1.); sub = sub * sub * (3. - 2. * sub); o = max(o, sub * sub * .32); c = S(st * o); crisp *= .6;
+        }
+      }
+      vec3 mn = min(e, min(min(b, d), min(f, g))), mx = max(e, max(max(b, d), max(f, g))), am = sqrt(clamp(min(mn, 1. - mx) / max(mx, 1e-3), 0., 1.)), k = am * -(.05 + .13 * crisp);
+      c = clamp((c + (b + d + f + g) * k) / (1. + 4. * k), 0., 1.);
+      gl_FragColor = vec4(c + (h(gl_FragCoord.xy) - .5) * uGrain, 1.);
+    }`, finU);
+  let outT = null;
 
   const _v4 = new THREE.Vector4();
   let aoK = 0.85;
   function ensure(size) {
     const w = Math.max(1, size.x >> 1), h = Math.max(1, size.y >> 1);
-    if (mips.length && mips[0].width === w && mips[0].height === h && !O.ao === !aoT && !O.dof === !dofT) return;
+    if (mips.length && mips[0].width === w && mips[0].height === h && !O.dof === !dofT) return;
     for (const m of mips) m.dispose(); mips.length = 0;
     for (let i = 0; i < MIPS; i++) mips.push(new THREE.WebGLRenderTarget(Math.max(1, w >> i), Math.max(1, h >> i), { type: HF, depthBuffer: false }));
-    if (aoT) for (const t of aoT) t.dispose(); aoT = null;
-    if (O.ao) aoT = [0, 1].map(() => new THREE.WebGLRenderTarget(w, h, { type: HF, depthBuffer: false }));
     if (glareT) glareT.dispose(); glareT = new THREE.WebGLRenderTarget(mips[2].width, mips[2].height, { type: HF, depthBuffer: false });
+    if (outT) outT.dispose(); outT = new THREE.WebGLRenderTarget(size.x, size.y, { depthBuffer: false });
     if (dofT) dofT.dispose(); dofT = O.dof ? new THREE.WebGLRenderTarget(w, h, { type: HF, depthBuffer: false }) : null;
   }
   return {
     reset() { reset = true; },
-    set ao(k) { aoK = k; }, get ao() { return aoK; }, dof,
+    set ao(k) { aoK = k; }, get ao() { return aoK; }, dof, sun,
     render(rt, cam, size, night) {
       ensure(size);
       const now = performance.now(), dt = lastT ? Math.min(0.25, (now - lastT) / 1000) : 0; lastT = now;
@@ -456,30 +424,29 @@ function realistic(THREE, renderer, U, O, VS) {
       const dofR = dofT && rt.depthTexture ? O.dof * 0.5 * dof.k * Math.min(1, size.y / 1080) : 0; // half-res pixels, scaled to the screen
       if (dofR > 0.3) { dofU.tSrc.value = mips[0].texture; dofU.tDep.value = rt.depthTexture; dofU.uTx.value.set(1 / mips[0].width, 1 / mips[0].height);
         dofU.uP.value.set(cam.near, cam.far, Math.max(1, dof.focus * 3, dof.floor), dofR); pass(dofM, dofT); CU.tDof.value = dofT.texture; CU.uDof.value.set(1, dofT.width, dofT.height, 0); } else CU.uDof.value.x = 0;
-      for (let i = 1; i < MIPS; i++) { downU.tSrc.value = mips[i - 1].texture; downU.uTx.value.set(1 / mips[i - 1].width, 1 / mips[i - 1].height); pass(down, mips[i]); }
+      downU.tExp.value = expT[expI].texture; downU.uExpK.value = CU.uExpK.value;
+      for (let i = 1; i < MIPS; i++) { downU.uOver.value = i === 1 ? 1.7 - 0.85 * night : -1; downU.tSrc.value = mips[i - 1].texture; downU.uTx.value.set(1 / mips[i - 1].width, 1 / mips[i - 1].height); pass(down, mips[i]); }
       // exposure, from the second smallest mip (about 40 x 20)
       adaptU.tLum.value = mips[MIPS - 2].texture; adaptU.tPrev.value = expT[expI].texture; adaptU.uDt.value = dt; adaptU.uReset.value = reset ? 1 : 0;
       adaptU.uBase.value = Math.log2(renderer.toneMappingExposure * 1.05); adaptU.uHi.value = 1.6 - 1.25 * night; // night stays night
       expI ^= 1; pass(adapt, expT[expI]); reset = false;
       glareU.tSrc.value = mips[1].texture; glareU.tExp.value = expT[expI].texture; glareU.uTx.value.set(1 / mips[2].width, 1 / mips[2].height); glareU.uExpK.value = CU.uExpK.value; pass(glareM, glareT);
       // bloom chain up
-      for (let i = MIPS - 2; i >= 0; i--) { upU.tSrc.value = mips[i + 1].texture; upU.uTx.value.set(1 / mips[i + 1].width, 1 / mips[i + 1].height); pass(up, mips[i], false); }
-      // ambient occlusion
-      if (aoT && rt.depthTexture) {
-        const e = cam.projectionMatrix.elements;
-        aoU.tDep.value = rt.depthTexture; aoU.uFull.value.set(size.x, size.y); aoU.uP.value.copy(_v4.set(e[0], e[5], cam.near, cam.far)); pass(aoM, aoT[0]);
-        blurU.tAO.value = aoT[0].texture; blurU.uTx.value.set(1 / aoT[0].width, 1 / aoT[0].height); pass(blurM, aoT[1]);
-        CU.tAO.value = aoT[1].texture; CU.uAO.value = aoK;
-      } else CU.uAO.value = 0;
-      CU.tBloom.value = mips[0].texture; CU.tExp.value = expT[expI].texture; CU.uAA.value = rt.samples ? 0 : 1;
+      for (let i = MIPS - 2; i >= 1; i--) { upU.tSrc.value = mips[i + 1].texture; upU.uTx.value.set(1 / mips[i + 1].width, 1 / mips[i + 1].height); pass(up, mips[i], false); }
+      // rays: ambient occlusion
+      if (RAYS && rt.depthTexture) {
+        RAYS.render(rt, mips[0].texture, cam, size, { near: sun.near, far: sun.far, sunDir: sun.dir, mirrors: true, exp: expT[expI].texture, expK: CU.uExpK.value });
+        CU.tAO.value = RAYS.gi.texture; CU.uAO.value = aoK; CU.uRays.value.set(0.5, RAYS.sun ? sun.k : 0, RAYS.mirror ? 1 : 0, 0); if (RAYS.sun) CU.tSunR.value = RAYS.sun.texture; if (RAYS.mirror) CU.tMir.value = RAYS.mirror.texture;
+      } else { CU.uAO.value = 0; CU.uRays.value.set(0, 0, 0, 0); }
+      CU.tBloom.value = mips[1].texture; CU.uBloomTx.value.set(1 / mips[1].width, 1 / mips[1].height); CU.tExp.value = expT[expI].texture; finU.uAA.value = rt.samples ? 0 : 1;
       CU.tDepC.value = rt.depthTexture || null; if (!rt.depthTexture) CU.uCloudSh.value.w = 0; else CU.uIPV.value.copy(cam.matrixWorld).multiply(cam.projectionMatrixInverse);
       const L = VOL && rt.depthTexture && O.vol.light && O.vol.light();
       if (L && L.castShadow && L.shadow.map && VOL.U.uMed.value.x > 1e-6) {
         const vt = VOL.render(rt.depthTexture, cam, size, L);
         CU.tVol.value = vt.texture; CU.uVol.value.set(1, vt.width, vt.height, 0); CU.uVolZ.value.set(cam.near, cam.far);
       } else CU.uVol.value.x = 0;
-      CU.uBloom.value = 0.05 + night * 0.06; CU.tGlare.value = glareT.texture; CU.uGlare.value = 0.03 + night * 0.022;
-      pass(comp, null);
+      CU.uBloom.value = 0.42 + night * 0.65; CU.tGlare.value = glareT.texture; CU.uGlare.value = 0.03 + night * 0.022;
+      pass(comp, outT); finU.tSrc.value = outT.texture; finU.uTx.value.set(1 / size.x, 1 / size.y); pass(fin, null);
     },
     // what the eye adaptation sees (reads back its 1x1 target: for tests, never every frame)
     debug() {
@@ -487,6 +454,6 @@ function realistic(THREE, renderer, U, O, VS) {
       const f = half ? THREE.DataUtils.fromHalfFloat : x => x;
       return { ev: +f(b[0]).toFixed(3), meanLog2Lum: +f(b[1]).toFixed(3), target: +f(b[2]).toFixed(3), base: +adaptU.uBase.value.toFixed(3) };
     },
-    U: { CU, adaptU, aoU }, VOL,
+    U: { CU, adaptU, finU, downU, upU }, VOL, RAYS,
   };
 }

@@ -1,6 +1,6 @@
 // A page of the repo's own drawn in a headless browser, for the small viewers (world/streetview.mjs, nature/natureview.mjs):
 //   const V = await openPage(html, { w, h, limit });   the page sets window.ready = {...} when it can be drawn
-//   await V.ev('js')   await V.shot('file.jpg')   V.log(...)   V.quit(code)
+//   await V.ev('js')   await V.shot('file.jpg')   await V.reload() (after changing files)   V.log(...)   V.quit(code)
 // three.js comes from the CDN as in the game (V.importmap); everything else is served from the repo. It ends itself after `limit` seconds.
 import { createServer } from 'http';
 import { readFileSync, writeFileSync, existsSync, mkdtempSync, rmSync } from 'fs';
@@ -25,6 +25,6 @@ export async function openPage(html, { w = 1280, h = 760, limit = 100 } = {}) {
   cdp.on.set('Runtime.exceptionThrown', p => log('[error]', (p.exceptionDetails.exception && p.exceptionDetails.exception.description || p.exceptionDetails.text || '').slice(0, 900), p.exceptionDetails.lineNumber));
   await send('Runtime.enable'); await send('Page.enable'); await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false }); await send('Page.navigate', { url: `http://127.0.0.1:${srv.address().port}/` });
   const ev = async e => { const r = await send('Runtime.evaluate', { expression: e, awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception && r.exceptionDetails.exception.description || r.exceptionDetails.text); return r.result.value; };
-  for (;;) { await new Promise(r => setTimeout(r, 400)); if (await ev('!!window.ready')) break; } log(await ev('JSON.stringify(ready)'));
-  return { ev, log, quit, shot: async file => { const { data } = await send('Page.captureScreenshot', { format: 'jpeg', quality: 88 }); writeFileSync(file, Buffer.from(data, 'base64')); } };
+  const ready = async () => { for (;;) { await new Promise(r => setTimeout(r, 400)); if (await ev('!!window.ready').catch(() => false)) break; } log(await ev('JSON.stringify(ready)')); }; await ready();
+  return { ev, log, quit, reload: async () => { await ev('window.ready = null'); await send('Page.reload', { ignoreCache: true }); await new Promise(r => setTimeout(r, 300)); await ready(); }, shot: async file => { const { data } = await send('Page.captureScreenshot', { format: 'jpeg', quality: 88 }); writeFileSync(file, Buffer.from(data, 'base64')); } };
 }

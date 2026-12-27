@@ -10,26 +10,34 @@ Real Poway, at real scale, in sun-baked colour. Nothing toy-like, nothing plasti
 
 ## Colour
 
+- **Sharp and saturated.** The picture is crisp to the last leaf and full of colour, like a good photo on a clear October afternoon. What it must never
+  be: white, milky, hazy up close, or soft. If a picture looks washed out, the light is wrong before the grade is
+- **The light has two colours.** The sun is warm (about 4900 K at noon, amber when it's low) and the shade is blue: it is lit by the sky, and by
+  what the sun bounces off walls and ground beside it. A white wall is cream in the sun and pale blue in the shade; next to terracotta its shade is
+  orange. The sky light keeps nine tenths of its own colour (`ENV.sat` in `src/skyenv.js`). All the numbers for the hour and the weather: `src/daylight.js`
+- **The sun does the work:** a sunlit wall is about four times as bright as the same wall in shade, so everything has a lit side and a dark side, and
+  you can still see into the dark side: shade is a colour, never a black hole. The eye adaptation holds the picture together
+- **Shadows** (`src/cascades.js`; Medium and up): crisp where a thing stands and softer the further they fall. Poles, wires' posts, signs and people
+  all throw one. The sun comes through a crown in round spots
 - **The grade** (`src/post.js`, the realistic look's composite, `uGrade`):
-  - highlights pushed amber (×1.07, 1.0, 0.86) by hue: warm things go amber, blue things (the sky) go a touch teal, so
-    the sky never turns mauve
-  - shadows with a hint of warm brown and teal, but deep: black stays near black
-  - greens pulled a little toward olive (0.15), no further: leaves in the photos are a true, dusty green (hue 75 to 80), never lime
-    and never yellow-brown
-  - a filmic S-curve (0.22) and 6% bleach
-  - grain at 0.022
-  - a light vignette (35% of the way to 0.66, 0.58, 0.50 in the corners)
-- **Sun and shade:** the sun does the work. A sunlit wall is several times as bright as the same wall in shade (key 3.6,
-  the sky's diffuse share 0.34 under a clear sky, most of it under cloud), so walls, eaves, trees and cars have a lit
-  side and a dark side at every hour, and the eye adaptation holds the picture together.
-- **Contact shade** (`src/post.js`; Medium and up, 6 taps on Medium and 10 above): corners, reveals, under cars, eaves
+  - colour up by about a third where it is dull, by a seventh in the sky, and hardly at all where a warm colour is strong already: paint and plants
+    sing, but wood, terracotta and skin stay the colour they are (measured against photographs: they had come out twice as strong as real)
+  - highlights a little amber by hue (warm things only: the sky stays blue), shadows a little blue, black near black
+  - greens stay green: a hair toward olive, never lime, never brown
+  - a filmic S-curve (0.28), no bleach; grain so faint you have to look for it (0.006); a light vignette
+- **Edges** (`src/post.js`, the last pass): smoothed along their length only, then sharpened by contrast (what is flat stays quiet, what is fine gets
+  crisp). Nothing is blurred to hide a jag
+- **Rays** (`src/rays.js`; Medium and up): from every point of the picture rays are cast through what the camera sees:
+  - all round, for how much sky it can see and what colour the things in the way are: corners, eaves and the undersides of cars go dark, and a red
+    car reddens the kerb beside it
+  - toward the sun, for the thin contact shadow no map is fine enough for: under a kerb's nose, a wiper, a door handle, a leaf on the ground
+  - along the mirror, on whatever is smooth (wet asphalt, glass, polished floors, still water): it shows the street that is there, lamps and all
+- **Contact shade** (`src/rays.js`; Medium and up): corners, reveals, under cars, eaves
   and bushes go dark. It takes away sky light, not sun, so a sunlit face keeps about half of it; and light bounces
   between coloured surfaces, so a crease in a terracotta wall goes deep terracotta, never grey.
-- **Shade:** the sky light in shade is half-saturated (`ENV.sat` 0.5 in `src/skyenv.js`) and the hemisphere fill is the
-  horizon colour 55% of the way to warm white, so shadows are soft blue-grey at noon, never saturated blue or violet.
 - **The day sky is a strong blue**, checked against photos of Lake Poway: about (80-105, 135-150, 200-225) on screen overhead,
   easing to a paler blue (155, 190, 220) at the horizon, never grey-white. On a clear day the high cirrus is a few thin
-  streaks, not a veil. The lights keep their own, paler sky colour, so the shade doesn't turn blue with it.
+  streaks, not a veil. The lights keep their own, slightly paler sky colour.
 - **Light shafts:** from the sun's bright pixels, 28 steps, warm (1, 0.82, 0.58). They fade off screen, at sunset,
   under cloud and at night. Half strength where there's light in the air (below).
 - **Depth of field** (High and Ultra): the far field only. Sharp out to three times what you look at (never nearer
@@ -57,9 +65,9 @@ Real Poway, at real scale, in sun-baked colour. Nothing toy-like, nothing plasti
   and 3 m floors, so a hillside of houses twinkles instead of glowing white.
 - **Lamps are lamps** (`src/post.js`, `src/nightlights.js`, `src/world/roommat.js`): every light you can see has a bulb, a tube or a
   lens in it that is far brighter than what it lights, and the eye does the rest:
-  - bloom: about 5% of the light spreads out by day, 11% at night. What's brighter than about four times white (a bulb, a
-    headlight, the sun on chrome or water) also throws a faint, short six-pointed star, soft enough to miss, a little coloured at its tips.
-    White walls, clouds and signs never do
+  - bloom belongs to lights: only what is brighter than white glows (a bulb, a lens, a tail lamp, neon, a lit sign, the sun on chrome or water), in its
+    own colour, tight round the source with a wide faint skirt, by day as by night. It never lies over the rest of the picture as a veil: a wall, a cloud
+    or a white car doesn't bloom. What's many times brighter also throws a short six-pointed star, a little coloured at its tips
   - street lamps are cobra heads: most streets white LED (4000 K), older ones amber sodium behind a glass bowl. They don't come on
     together: each strikes when its own cell says it's dark, stutters, and warms up over some seconds, sodium from a dull pink.
     About one in fifty is failing and cycles. The light they throw does what the bulb does. A few moths at each on warm nights
@@ -782,6 +790,13 @@ horizon line, not in leather, wood, badges or emoji.
   inland, darker loam and needles under the pines, pale and varnished on the desert side. Biome edges fray and wander;
   they never follow the 31 m cells. `?dbg=biome` paints each biome flat, `?dbg=slope` the ground's rock / grass /
   scrub split.
+- **Steep ground is rock** (`src/world/cliffs.js`): from about 34 degrees the soil thins and stones show, from 38 the first ledges stand out,
+  past 48 it is all cliff: upright faces, ledges, blocks along the rock's joints, modelled. Granite inland, tan sandstone with bands of
+  cobble toward the coast. Shrubs, trees and grass thin out over the same range; on the rock itself only dry moss and dead tufts in the cracks.
+- **The weather is San Diego's** (`climate` in `src/clock.js`): rain is rare and falls from November to March, hardly ever from May to
+  September; grey mornings in May and June, burnt off by eleven; Santa Anas from October to January. The hills green only faintly in March.
+- **Freeway roadsides** (`src/world/freeway.js`): what the signs say is what the real ones say (`assets/world/signs.json.gz`, from OpenStreetMap):
+  exit numbers, routes, streets. Guard rail where the bank falls away, sound walls before houses, chain link at the outer edge only.
 - Everything outdoors moves in the wind, each plant on its own phase, with gusts rolling across the land as waves:
   grass, shrubs and trees near and far (the far trees sway like the near ones, so the hand-over doesn't jump).
 - Fences and walls are physical: cars smash through wood fences easily and block walls only fast, and pay for it.

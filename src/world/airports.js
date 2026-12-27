@@ -103,7 +103,7 @@ const planeMats = THREE => MATS || (MATS = {
   red: new THREE.MeshStandardMaterial({ color: 0xd9383a, roughness: 0.4 }),
   glass: new THREE.MeshStandardMaterial({ color: 0x1d283a, roughness: 0.1, metalness: 0.8, transparent: true, opacity: 0.85 }),
   gold: new THREE.MeshStandardMaterial({ color: 0xd4af37, metalness: 0.85, roughness: 0.2 }),
-  flame: new THREE.MeshBasicMaterial({ color: 0xff6622 }),
+  flame: new THREE.MeshBasicMaterial({ color: new THREE.Color(5, 1.3, 0.25) }),
 });
 export function buildPlaneModel(type, THREE) {
   const g = new THREE.Group(), body = []; // body: fuselage and wings, the only parts that cast shadows
