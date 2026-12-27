@@ -100,6 +100,8 @@ let COB = null; function cobbles(THREE) { return [3, 17, 58].map((seed, n) => { 
 // The kit's scans of wood and concrete are dark things (5 and 9 % of the light): a tint on them is a black post. Its 'maple' and 'cast' are the same two scans with their own colour taken out, so the paint is the colour
 // given. All of the north's timber and concrete goes through here. (as: for what is drawn white and coloured by the instance)
 const PAINTED = { wood: ['maple', 0x8b7961], concrete: ['cast', 0xb6ada0] }, WHERE = { box: 7, sheet: 5, rod: 4, lathe: 5, ball: 5, prism: 5, post: 6, wall: 9 }; export const painted = (m, c) => { const q = PAINTED[m]; return q ? [q[0], c === undefined || c === 0xffffff ? q[1] : m === 'concrete' && typeof c === 'number' ? grey(c) : c] : [m, c]; };
+// a small round thing (a bulb, an apple, a pie's cherry): four bands instead of six
+export const dot = (B, m, x, y, z, r, c, seg = 6) => B.lathe(m, x, y, z, [[0.001, -r], [0.8 * r, -0.6 * r], [r, 0], [0.8 * r, 0.6 * r], [0.001, r]], c, seg);
 export function paints(B, white) { for (const f in WHERE) { const g = B[f], k = WHERE[f]; if (g) B[f] = (...a) => { if (PAINTED[a[0]]) { const [m, c] = painted(a[0], a[k]); a[0] = m; a[k] = white && (a[k] === undefined || a[k] === 0xffffff) ? 0xffffff : c; } return g.apply(B, a); }; } return B; }
 // poured concrete is grey, however white the paint chip: tints near white are brought down to it
 const grey = c => { const a = [c >> 16 & 255, c >> 8 & 255, c & 255], m = Math.max(...a), f = m > 176 ? (176 + (m - 176) * 0.22) / m : 1; return (Math.round(a[0] * f) << 16) | (Math.round(a[1] * f) << 8) | Math.round(a[2] * f); };
