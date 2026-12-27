@@ -41,7 +41,12 @@ rooms behind glass), `parts.js`, `frame.js`.
   for which kinds stand on Midland and on Poway Road, one kind to a stretch.
 - Colour in the aerial says the kind: an oak is dark and blue-green, a sycamore or gum pale and greyish, a pepper or cottonwood yellow-green. Within 13 m of the creek it is sycamore, cottonwood and willow.
 - A tree is as tall as one of its kind is whose crown is that wide (`FORM`). Nine kinds are the town's own (`trees.js`); their leaves turn with the month.
-- Where a photograph shows open ground, no crown is planted, whatever the aerial says: before the station it is bare.
+- Where a photograph shows open ground, no crown is planted, whatever the aerial says: before the station it is bare, but it lies in the shade of trees beside and behind whoever took the picture, and those stand
+  (a tall sycamore, two oaks, two old peppers).
+- Midland Road is a street under trees, and no aerial shows them singly: their crowns close over walk and shops. `MIDLAND` sets them as the street has them, 41 large ones a dozen strides apart, no two alike side by side
+  and none in line: peppers first, then camphor, evergreen oak and sweet gum. By the shops they stand in wells in the paving, with a curb of old brick and an iron grate (`wells`).
+- `oldpepper` is the town's signature: a leaning trunk like a knot, a crown fifteen metres wide on ten and a half of height, strings hanging to head height over roofs, walks and yard, pink with peppercorns from October to February.
+- A tree on purpose in ground the town has cleared (paving, a yard) is added with `med: true`; without it the game drops it silently.
 - Small plants by the station's rail and the barn's fence are the game's leaf-by-leaf ones (`verdure.js`): the full plant within 75 m, a thin one inside it farther off.
 
 ## Craft: colour
@@ -57,6 +62,8 @@ What makes a surface look flat is that its colour, its height and its light do n
 - **Bricks underfoot.** The map only has the brick's face and joint. Its colour comes from the brick's place in the world, so no pattern of colours comes round again.
 - **Walls.** Plaster, block and concrete get waves of the trowel in height and in tone; plaster's scan is mixed with itself turned a quarter, so its repeat is lost.
 - All of it fades out with distance (parallax by 20 m, shade by 38 m).
+- **Track.** The rail is 14 cm high with a head 8 cm wide, heavier than so small a railway needs, because a lighter one reads as wire from ten metres. Sleepers are half sunk in the rock with their tops clear. No grass grows in the
+  track or for a stride beside it: the crew keeps it clean, and tufts between the rails read as neglect of the game, not of the line.
 
 ## Reference
 Forms checked against Wikimedia Commons photographs (looked at only, nothing copied into the game): "Heritage Museum", "Old Poway Park Speeder" (CC BY-SA 4.0), "Poway Midland Railroad, November 2024" (CC BY-SA 2.0),
