@@ -1,8 +1,8 @@
 { "name": "marco", "seed": 204, "age": 33, "height": 1.83, "character": 0.45, "masculine": 1.8, "build_in_face": 0.1,
   "face": { "jaw_width": 3.1, "chin_width": 1.7, "face_width": -0.2, "cheek_full": -3.8, "cheekbones": 1.7, "face_height": 1.5, "chin_height": 1.0, "chin_forward": 1.7, "brow_forward": 2.7, "brow_height": -1.7, "philtrum": -1.0, "nose_width": -1.1, "nose_bridge": 1.6, "nose_length": -0.1, "nose_tip_up": 0.3, "mouth_width": 0.5, "lips": -0.5, "lip_upper": -0.1, "eye_gap": -0.7, "eye_width": 1.7, "eye_open": 0.8, "eye_tilt": 0.6, "jaw_drop": 0.4 },
-  "expression": { "lid_tightener": 0.24, "brow_lowerer": 0.18, "lip_corner_puller_l": 0.10, "lip_corner_puller_r": 0.04, "cheek_suck": 0.18, "lip_pressor": 0.15 },
+  "expression": { "lid_tightener_l": 0.46, "lid_tightener_r": 0.30, "brow_lowerer_l": 0.34, "brow_lowerer_r": 0.14, "cheek_raiser_l": 0.14, "cheek_raiser_r": 0.06, "lip_corner_puller_l": 0.12, "lip_corner_puller_r": 0.03, "cheek_suck": 0.18, "lip_pressor": 0.15 },
   "build": { "waist": -0.6, "chest": 1.3, "shoulders": 1.7, "arms": 1.3, "neck": 1.2, "belly": -1.0 },
-  "skin": { "tone": "#ad7b60", "melanin": 0.44, "sun": 0.36, "redness": 0.14, "freckles": 0.10, "moles": 6, "pores": 1.35, "oil": 0.22, "mottle": 0.7, "tired": 0.12, "weathered": 0.4, "lip_tint": 0.0, "lip_dark": 0.92, "scars": [[19, [6, 7], 14, 62, 0.6]] },
+  "skin": { "tone": "#a67a65", "melanin": 0.44, "sun": 0.36, "redness": 0.30, "spots": 0.7, "freckles": 0.10, "moles": 11, "pores": 1.35, "oil": 0.22, "mottle": 0.7, "tired": 0.12, "weathered": 0.4, "lip_tint": 0.0, "lip_dark": 0.92, "scars": [[19, [6, 7], 14, 62, 0.6]] },
   "eyes": { "inner": "#5a3c20", "outer": "#332c1c", "rim": "#17110b", "pupil": 1.5, "white": 0.88, "red": 0.25, "lashes": 1.0 },
   "hair": { "style": "quiff", "melanin": 0.78, "redness": 0.36, "stubble": 1.6, "brows": { "density": 1.7, "thick": 1.12, "flat": 0.5 } },
   "clothes": [

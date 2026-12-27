@@ -200,3 +200,32 @@ Asked for: "look at what is making him look so ugly and make him look more good 
 | Belt showing on top of the jacket behind, hem arched up at the back | the sides of the waist no longer count as arm when the hem is cut; the jacket is lifted clear of what is under it |
 
 A first try had full lips, light stubble and yellow eyes. It was handsome but boyish, so it was sent back.
+
+### Round 3: a strict review (unfinished)
+
+An outside review gave round 1 six out of ten: skin like wax, stubble as strokes, hair like a cap, no life, clothes like tubes, and nothing in the game yet.
+
+| Point | State |
+|---|---|
+| Shine | roughness by zone: forehead, nose and chin about 0.41, cheeks 0.56, broken up by pores and lines |
+| Colour | less orange; red at the nose, nostrils and lids; small uneven spots; blue-grey under the stubble |
+| Stubble | already dots and 1 to 2 mm hairs; the strokes were a fault of the quick preview (fixed). Now full on chin and lip, thin on the cheek, none on the cheekbone or the lips |
+| Hair | fine hairs in front of the line, scalp showing at the parting, more strays, stronger relief between locks, lighter ends |
+| Life | one eye narrower, one brow lower, one cheek raised a little |
+| Clothes | not started: jeans need knee, crotch and hem folds; the jacket needs weight at pockets and cuffs; the boots need a welt, laces and creases |
+
+Built and checked in the quick preview only. Not yet rendered in Blender.
+
+## The game version (first try, not yet seen in a browser)
+
+`game.py NAME OUT.glb [--lod 0|1|2]` makes one file from the same folder: shape simplified with meshoptimizer 1.3.0 (MIT, npm), folds, seams and pores baked into normal maps, strands turned into cards that wear pictures of the person's own locks (`cards.py`), bones named as the game's Biped. `src/people/looks.js` patches three.js's standard shader for skin, hair and eyes. `tools/humans/peopleview.mjs` draws the file in the game's own light.
+
+| Budget for one person | Up close | At a distance | Crowd |
+|---|---|---|---|
+| Triangles | 40,000 | 14,000 | 5,000 |
+| Draw calls | 4 | 3 | 2 |
+| Bones | 54 | 54 | 54 |
+| Textures on the GPU, uncompressed | 45 MB | 12 MB | 3 MB |
+
+First file, up close: 48,596 triangles (skin 13,915, clothes 20,292, hair 13,524, eyes 865), 43,041 vertices, 4 draws, 54 bones, 56.3 MB of textures, 2.8 MB to download. Over budget: hair cards and the jacket collar are the first to trim. For comparison, the outlaws have 18,000 triangles, 1 to 5 draws and 6 to 84 MB. No face shapes in the file yet. Shadows draw each part once more.
+

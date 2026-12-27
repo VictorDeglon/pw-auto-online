@@ -1,0 +1,48 @@
+// How a person made by tools/humans/people looks up close: skin that lets light through, hair lit along its strands, eyes with depth.
+// dress(root) finds the materials by name (skin, hair, eye, cloth) and patches three.js's own standard shader, so sun, sky, shadows, lamps and fog stay the game's.
+import * as THREE from 'three';
+const PARS = '#include <lights_physical_pars_fragment>', SIG = 'const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in PhysicalMaterial material, inout ReflectedLight reflectedLight';
+const put = (s, a, b) => { if (!s.includes(a)) console.warn('people/looks: no ' + a); return s.replace(a, b); };
+const patch = (m, key, f) => { const old = m.onBeforeCompile; m.onBeforeCompile = (s, r) => { if (old) old.call(m, s, r); s.fragmentShader = f(s.fragmentShader); }; m.customProgramCacheKey = () => 'people-' + key; m.needsUpdate = true; };
+
+// Skin: red light travels furthest under it, so red wraps past the edge of shadow and ignores the pores, blue does neither; two shines (skin and the oil on it); ears glow with the sun behind them (the map's blue channel).
+function skin(m) {
+  m.envMapIntensity = 0.5;
+  patch(m, 'skin', f => put(put(f, PARS, `${PARS}
+    vec3 pplN; float pplThin;
+    void RE_Direct_Skin(${SIG}) {
+      vec3 L = directLight.direction; float nd = dot(geometryNormal, L), ng = dot(pplN, L); vec3 n = mix(vec3(ng), vec3(nd), vec3(0.35, 0.75, 0.9)), w = vec3(0.30, 0.115, 0.06), d = clamp((n + w) / (1.0 + w), 0.0, 1.0);
+      reflectedLight.directDiffuse += (d + vec3(0.9, 0.16, 0.05) * pplThin * pow(saturate(dot(geometryViewDir, -normalize(L + pplN * 0.35))), 2.5) * 0.8) * directLight.color * BRDF_Lambert(material.diffuseColor);
+      PhysicalMaterial oil = material; oil.roughness = max(0.16, material.roughness * 0.62); vec3 s = BRDF_GGX(L, geometryViewDir, geometryNormal, material) * 0.80 + BRDF_GGX(L, geometryViewDir, normalize(geometryNormal + pplN), oil) * 0.16;
+      reflectedLight.directSpecular += saturate(nd) * directLight.color * s;
+    }
+    #undef RE_Direct
+    #define RE_Direct RE_Direct_Skin`), '#include <lights_fragment_begin>', `pplN = nonPerturbedNormal; pplThin = texelRoughness.b; material.specularColor *= 0.8;
+    #include <lights_fragment_begin>`));
+}
+// Hair: a strand shines in a ring round itself, not at a point: a pale ring from its surface and a wider one tinted by its inside, shifted apart (Kajiya, Marschner). The strand runs along the picture's v.
+function hair(m) {
+  m.envMapIntensity = 0.22; m.alphaToCoverage = true; m.side = THREE.DoubleSide; m.forceSinglePass = true;
+  patch(m, 'hair', f => put(put(put(f, PARS, `${PARS}
+    vec3 pplT; float pplR;
+    void RE_Direct_Hair(${SIG}) {
+      vec3 L = directLight.direction, H = normalize(L + geometryViewDir), N = geometryNormal; float tl = dot(pplT, L), sh = (pplR - 0.5) * 0.22, a = dot(normalize(pplT + N * (0.07 + sh)), H), b = dot(normalize(pplT - N * (0.12 - sh)), H);
+      float s1 = pow(max(0.0, 1.0 - a * a), 55.0), s2 = pow(max(0.0, 1.0 - b * b), 11.0), wrap = saturate((dot(N, L) + 0.35) / 1.35), side = sqrt(max(0.0, 1.0 - tl * tl));
+      reflectedLight.directDiffuse += directLight.color * material.diffuseColor * RECIPROCAL_PI * wrap * (0.35 + 0.65 * side);
+      reflectedLight.directSpecular += directLight.color * wrap * (vec3(0.018) * s1 + material.diffuseColor * 0.55 * s2) * (0.55 + 0.9 * pplR);
+    }
+    #undef RE_Direct
+    #define RE_Direct RE_Direct_Hair`), '#include <alphatest_fragment>', `diffuseColor.a = saturate((diffuseColor.a - alphaTest) / max(fwidth(diffuseColor.a), 0.02) + 0.5); if (diffuseColor.a < 0.04) discard;`), '#include <lights_fragment_begin>', `{ vec3 q0 = dFdx(-vViewPosition), q1 = dFdy(-vViewPosition); vec2 u0 = dFdx(vMapUv), u1 = dFdy(vMapUv); vec3 t = (q1 * u0.x - q0 * u1.x) * sign(u0.x * u1.y - u1.x * u0.y); pplT = normalize(t - normal * dot(t, normal) + 1e-6); pplR = fract(sin(floor(vMapUv.x * 700.0) * 12.9898) * 43758.5453); }
+    material.specularColor *= 0.35;
+    #include <lights_fragment_begin>`));
+}
+// Eyes: the iris lies behind the clear bulge in front, so its picture slides as you look from the side; the wet surface mirrors sun and sky. Vertex colour: the shade of the lids.
+function eye(m) {
+  m.envMapIntensity = 0.9;
+  patch(m, 'eye', f => put(put(f, '#include <map_fragment>', `vec2 euv = vMapUv; float er = length(euv - 0.5) * 2.0 * 75.0, em = 1.0 - smoothstep(19.0, 24.0, er);
+    { vec3 N = normalize(vNormal), q0 = dFdx(-vViewPosition), q1 = dFdy(-vViewPosition); vec2 u0 = dFdx(vMapUv), u1 = dFdy(vMapUv); vec3 a = cross(q1, N), b = cross(N, q0), T = a * u0.x + b * u1.x, B = a * u0.y + b * u1.y; float k = inversesqrt(max(dot(T, T), dot(B, B)) + 1e-12); vec3 V = normalize(vViewPosition); vec2 v = vec2(dot(V, T), dot(V, B)) * k; euv -= v / max(0.45, dot(V, N)) * 0.030 * em; }
+    vec4 sampledDiffuseColor = texture2D(map, euv); diffuseColor *= sampledDiffuseColor; diffuseColor.rgb *= mix(1.0, 1.25, em);`), '#include <lights_fragment_end>', `#include <lights_fragment_end>
+    reflectedLight.indirectSpecular *= vColor.r * vColor.r; reflectedLight.directSpecular *= smoothstep(0.15, 0.7, vColor.r);`));
+}
+const HOW = { skin, hair, eye, cloth: m => { m.envMapIntensity = 0.5; } };
+export function dress(root) { const done = new Set(); root.traverse(o => { if (!o.isMesh) return; for (const m of [].concat(o.material)) { const n = (m.name || '').split('.')[0]; if (!done.has(m) && HOW[n]) { done.add(m); HOW[n](m); for (const t of [m.map, m.normalMap, m.roughnessMap]) if (t) t.anisotropy = 8; } } if (o.name === 'eyes') o.castShadow = false; }); return done.size; }

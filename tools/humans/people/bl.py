@@ -52,6 +52,7 @@ def hair(name, melanin, red=.4, rough=.28, tint=None):
     N = Nodes(name); i = N('ShaderNodeHairInfo') if hasattr(bpy.types, 'ShaderNodeHairInfo') else None; p = N('ShaderNodeBsdfHairPrincipled', dict(parametrization='MELANIN')); a = {x.name for x in p.inputs}
     for k, v in (('Melanin', melanin), ('Melanin Redness', red), ('Roughness', rough), ('Radial Roughness', .35), ('Coat', .0), ('Random Color', .25), ('Random Roughness', .2), ('Offset', .05)):
         if k in a: p.inputs[k].default_value = v
+    if i and 'Intercept' in i.outputs and 'Melanin' in a and melanin < .96: N.t.links.new(N.math('MULTIPLY', N.math('SUBTRACT', 1.12, N.math('MULTIPLY', i.outputs['Intercept'], .24)), melanin), p.inputs['Melanin'])  # the sun has bleached the ends
     if i and 'Random' in i.outputs and 'Random' in a: N.t.links.new(i.outputs['Random'], p.inputs['Random'])
     return N.surface(p.outputs[0])
 def curves(name, P, R, mat, taper=.35, scene=None):

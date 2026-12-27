@@ -1,0 +1,60 @@
+"""Hair cards from the person's own strands: every lock becomes one to three strips that follow it, wearing pictures drawn from real locks; brows and lashes become strips on the brow and the lids.
+make(folder, d, k) -> dict(P, N, UV, F, tex): one mesh, one RGBA picture (colour already in it)."""
+import numpy as np, cv2
+_n = lambda v: v / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-12)
+SEG = 6
+def tone(mel, red):
+    """Linear colour of hair in bulk: from blond at melanin .2 to black at 1, along pigment's own (logarithmic) scale."""
+    t = np.clip((mel - .2) / .8, 0, 1); return np.exp(np.log([.36, .23, .115]) * (1 - t) + np.log([.014, .010, .0085]) * t) * [1 + .45 * red, 1, 1 - .25 * red]
+def tile(U, W, shade, w, h, thick, S=3):
+    """Draws strands given as (across, along) in 0..1 into a w by h picture: (shade, coverage)."""
+    a = np.zeros((h * S, w * S), np.float32); c = np.zeros_like(a); o = np.argsort(shade + np.random.default_rng(0).normal(size=len(shade)) * .1)
+    for i in o:
+        p = np.int32(np.c_[U[i] * w * S, W[i] * h * S] * 16); t = max(1, int(round(thick * S))); cv2.polylines(c, [p[:, None]], False, 1., t, cv2.LINE_AA, 4); cv2.polylines(a, [p[:, None]], False, float(shade[i]), t, cv2.LINE_8, 4)
+    c = cv2.resize(c, (w, h), interpolation=cv2.INTER_AREA); m = (a > 0).astype(np.float32); s = cv2.resize(a, (w, h), interpolation=cv2.INTER_AREA) / np.maximum(cv2.resize(m, (w, h), interpolation=cv2.INTER_AREA), .02); hole = cv2.resize(m, (w, h), interpolation=cv2.INTER_AREA) < .02
+    if hole.any() and not hole.all(): s = np.float32(cv2.inpaint(np.uint8(np.clip(s, 0, 1.6) / 1.6 * 255), np.uint8(hole), 3, cv2.INPAINT_TELEA)) / 255 * 1.6
+    return s, np.clip(c, 0, 1)
+def strip(C, side, half, nrm):
+    """A ribbon along C: points, normals, uv (0..1), triangles."""
+    n = len(C); P = np.stack([C - side * half[:, None], C + side * half[:, None]], 1).reshape(-1, 3); v = np.linspace(0, 1, n); UV = np.stack([np.c_[np.zeros(n), v], np.c_[np.ones(n), v]], 1).reshape(-1, 2); i = np.arange(n - 1) * 2; F = np.concatenate([np.c_[i, i + 1, i + 3], np.c_[i, i + 3, i + 2]]); return P, np.repeat(nrm, 2, 0), UV, F
+def make(D, d, lod=0, res=1024):
+    z = np.load(D + 'hair.npz'); P, lock = z['P'].astype(float), z['lock']; b = np.load(D + 'body.npz'); L = b['L']; V = b['V']; C0 = np.array([0, L[27, 1] + .045, V[:, 2].mean() * 0 + (L[27, 2] + V[V[:, 1] > L[27, 1]][:, 2].min()) / 2]); hd = d.get('hair', {}); rng = np.random.default_rng(3); col = tone(hd.get('melanin', .8), hd.get('redness', .3)); k = P.shape[1]
+    img = np.zeros((res, res, 4), np.float32); TW, TH, COL = res // 8, res // 4, 8; ts = np.linspace(0, 1, SEG + 1); pick = np.round(ts * (k - 1)).astype(int); out = [[], [], [], []]; nv = 0; groups = []
+    ids = [i for i in np.unique(lock) if i >= 0]; order = np.argsort(lock, kind='stable'); st = np.searchsorted(lock[order], ids); en = np.r_[st[1:], len(lock)]
+    for a, e in zip(st, en):
+        s = order[a:e]
+        if len(s) < 12: continue
+        m = P[s].mean(0); t = _n(np.gradient(m, axis=0)); up = _n(m - C0); sd = _n(np.cross(t, up)); q = P[s] - m; ac = (q * sd).sum(-1); hh = (q * up).sum(-1).mean(1); parts = 3 if len(s) > 150 and lod == 0 else 2 if lod < 2 else 1; r = np.argsort(np.argsort(hh)) * parts // len(s)
+        for j in range(parts): g = s[r == j]; len(g) > 6 and groups.append(g)
+    G = []
+    for g in groups:
+        m = P[g].mean(0); t = _n(np.gradient(m, axis=0)); up = _n(m - C0); sd = _n(np.cross(t, up)); sd = _n(sd + sd.mean(0) * .5); ac = ((P[g] - m) * sd).sum(-1); half = np.clip(np.percentile(np.abs(ac), 88, axis=0) * 1.12, .0012, .020); G.append((g, m, up, sd, ac, half, np.linalg.norm(np.diff(m, axis=0), axis=1).sum()))
+    # sixteen pictures from locks of every length; a card wears the one whose lock is most like its own
+    ln = np.array([x[6] for x in G]); ex = np.argsort(ln)[np.linspace(len(G) * .04, len(G) * .96, 16).astype(int)]; exl = ln[ex]
+    for i, e in enumerate(ex):
+        g, m, up, sd, ac, half, l = G[e]; g2 = g[rng.permutation(len(g))[:170]]; ac2 = ((P[g2] - m) * sd).sum(-1) / half * .46 + .5; al = np.linspace(0, 1, k)[None] * rng.uniform(.80, 1.0, (len(g2), 1)); sh = rng.uniform(.45, 1.35, len(g2)); s, c = tile(np.clip(ac2, .01, .99), .012 + al * .97, sh, TW, TH, 1.15 * TW / (half.mean() * 2000) * .10 + .55); v = np.linspace(0, 1, TH)[:, None]; c = c * np.clip((1 - v) / .10, 0, 1) ** .5; s = s * (.62 + .45 * v); x, y = (i % 8) * TW, (i // 8) * TH; img[y:y + TH, x:x + TW, :3] = s[..., None] * col * (1 + .25 * v[..., None] * np.array([1.2, .9, .5])); img[y:y + TH, x:x + TW, 3] = c
+    pad = 1.5 / TW
+    def put(p, n, uv, f, x, y, w, h):
+        nonlocal nv
+        uv = uv * [1 - 2 * pad, 1 - 2 * pad] + pad; out[0].append(p); out[1].append(n); out[2].append((uv * [w, h] + [x, y]) / res); out[3].append(f + nv); nv += len(p)
+    for i, (g, m, up, sd, ac, half, l) in enumerate(G):
+        c = m[pick]; h = half[pick]; near = np.argsort(np.abs(np.log(exl / l)))[:4]; e = int(near[rng.integers(len(near))]); p, n, uv, f = strip(c, sd[pick], h, _n(up[pick] * .75 + _n(np.gradient(c, axis=0)) * .0 + np.array([0, .15, 0]))); uv[:, 0] = 1 - uv[:, 0] if rng.random() < .5 else uv[:, 0]; put(p, n, uv, f, (e % 8) * TW, (e // 8) * TH, TW, TH)
+    nh = sum(len(f) for f in out[3])
+    # brows and lashes: a ribbon through the strands' own middle line, carrying a picture of exactly those strands
+    y0 = 2 * TH; W2, H2 = res // 2, res // 8
+    for f, sh in (('brows', .75), ('lashes', .28)):
+        z = np.load(D + f + '.npz'); B = z['P'].astype(float); sgn = np.sign(B[:, 0, 0]); up_ = None
+        for si in (1, -1):
+            S = B[sgn == si]; parts = [S] if f == 'brows' else [S[S[:, -1, 1] >= S[:, 0, 1] - .0004], S[S[:, -1, 1] < S[:, 0, 1] - .0004]]
+            for pi, s in enumerate(parts):
+                if len(s) < 8: continue
+                n = 11; x = s[:, 0, 0] * si; xs = np.linspace(x.min() - .0008, x.max() + .0012, n); R0 = s[:, 0]; T0 = s[:, -1]; fit = lambda A, dg: np.stack([np.polyval(np.polyfit(x, A[:, a], dg), xs) for a in range(3)], 1); root, tip = fit(R0, 4), fit(T0, 3)
+                if f == 'brows': c = (root + tip) / 2; sd = _n(np.array([0, 1., 0]) - 0 * c); lo = c - sd * .0085; hi = c + sd * .0085; from scipy.spatial import cKDTree; tr = cKDTree(V); nn = b['N']; lo, hi = (q_ + 0 for q_ in (lo, hi)); 
+                else: d_ = tip - root; lo = root - d_ * .06; hi = root + d_ * 1.12
+                if f == 'brows':
+                    for q_ in (lo, hi): dd, jj = tr.query(q_, 4); q_ += nn[jj].mean(1) * ((V[jj].mean(1) - q_) * nn[jj].mean(1)).sum(1, keepdims=True) + nn[jj].mean(1) * .0011
+                X = (s[..., 0] * si - xs[0]) / (xs[-1] - xs[0]); it = lambda A, u: np.stack([np.interp(u, np.linspace(0, 1, n), A[:, a]) for a in range(3)], -1); u = np.clip(X, 0, 1)
+                for _ in range(2): A, Bv = it(lo, u), it(hi, u) - it(lo, u); vv = ((s - A) * Bv).sum(-1) / (Bv ** 2).sum(-1); on = A + Bv * vv[..., None]; u = np.clip(u + (s - on)[..., 0] * si / (xs[-1] - xs[0]), 0, 1)
+                sr, cv = tile(np.clip(u, .003, .997), np.clip(1 - vv, .003, .997), rng.uniform(.6, 1.2, len(s)), W2, H2, 1.5 if f == 'brows' else 2.2); X0, Y0 = (0 if si > 0 else W2), y0 + (0 if f == 'brows' else H2 * (1 + pi)); img[Y0:Y0 + H2, X0:X0 + W2, :3] = sr[..., None] * col * sh; img[Y0:Y0 + H2, X0:X0 + W2, 3] = np.clip(cv * (1.25 if f == 'brows' else 1.5), 0, 1)
+                p = np.stack([lo, hi], 1).reshape(-1, 3); uu = np.linspace(0, 1, n); uv = np.stack([np.c_[uu, np.ones(n)], np.c_[uu, np.zeros(n)]], 1).reshape(-1, 2); i = np.arange(n - 1) * 2; F = np.concatenate([np.c_[i, i + 2, i + 3], np.c_[i, i + 3, i + 1]]); F = F if si > 0 else F[:, ::-1]; nr = np.tile([.0, .25, 1.], (len(p), 1)); put(p, _n(nr), uv, F, X0, Y0, W2, H2)
+    return dict(P=np.concatenate(out[0]), N=np.concatenate(out[1]), UV=np.concatenate(out[2]), F=np.concatenate(out[3]), tex=img, cards=len(G), hair_tris=nh)
