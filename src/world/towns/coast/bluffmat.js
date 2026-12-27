@@ -89,8 +89,8 @@ const DEPTH = /* glsl */`
 const shared = new WeakMap();
 export function bluffStock(THREE) {
   if (shared.has(THREE)) return shared.get(THREE); const { FRAG, tex, NOISE, LIT, LAMPS } = coastStock(THREE);
-  const make = (key, maps, frag) => FRAG(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, side: THREE.DoubleSide }), sh => {
-    for (const [k, n, s] of [...maps, ['tDc', 'sand_dry_c', true], ['tDn', 'sand_dry_n']]) sh.uniforms[k] = { value: n.isTexture ? n : tex(n, s) };
+  const all = {}, make = (key, maps, frag) => { const own = [...maps, ['tDc', 'sand_dry_c', true], ['tDn', 'sand_dry_n']].map(([k, n, s]) => [k, n.isTexture ? n : all[n] ||= tex(n, s)]); /* (asked for now, not when the shader is made: the wall was black for a moment) */ return FRAG(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, side: THREE.DoubleSide }), sh => {
+    for (const [k, value] of own) sh.uniforms[k] = { value };
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aRock; varying vec4 vRk; varying vec3 vWP, vWN;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRk = aRock; vWP = (modelMatrix * vec4(position, 1.0)).xyz; vWN = normal;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
         varying vec4 vRk; varying vec3 vWP, vWN; uniform sampler2D tRk, tRn, tKc, tKn, tSc, tSn, tDc, tDn, tBd; uniform vec4 uLP[${LAMPS}]; uniform float uKN, uSea; vec3 kDn = vec3(0.0); float kR = 0.95;\n` + NOISE + `
@@ -98,5 +98,5 @@ export function bluffStock(THREE) {
         vec4 kTri(sampler2D c, sampler2D n, vec3 p, vec3 w, vec3 mean, float g, inout vec3 d) { vec4 nx = texture2D(n, p.zy), ny = texture2D(n, p.xz), nz = texture2D(n, p.xy); d += g * (w.x * vec3(0.0, nx.y * 2.0 - 1.0, nx.x * 2.0 - 1.0) + w.y * vec3(ny.x * 2.0 - 1.0, 0.0, ny.y * 2.0 - 1.0) + w.z * vec3(nz.x * 2.0 - 1.0, nz.y * 2.0 - 1.0, 0.0));
           return vec4((texture2D(c, p.zy).rgb * w.x + texture2D(c, p.xz).rgb * w.y + texture2D(c, p.xy).rgb * w.z) / mean, nx.b * w.x + ny.b * w.y + nz.b * w.z); }`).replace('#include <lights_pars_begin>', '#include <lights_pars_begin>\n' + DEPTH)
       .replace('#include <color_fragment>', frag)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = kR;').replace('#include <normal_fragment_maps>', 'normal = normalize(normal + (viewMatrix * vec4(kDn, 0.0)).xyz * 1.25);').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + LIT); }, key);
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = kR;').replace('#include <normal_fragment_maps>', 'normal = normalize(normal + (viewMatrix * vec4(kDn, 0.0)).xyz * 1.25);').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + LIT); }, key); };
   const bd = ['tBd', bedTexture(THREE)], R = { rock: make('rock7', [bd, ['tRk', 'rockwhite_c', true], ['tRn', 'rockwhite_n'], ['tKc', 'strata_c', true], ['tKn', 'strata_n']], ROCK), soft: make('sandbluff6', [bd, ['tRk', 'sand_loose_c', true], ['tRn', 'sand_loose_n'], ['tKc', 'strata_c', true], ['tKn', 'strata_n']], SOFT) }; R.rock.name ||= 'coast:rock'; R.soft.name ||= 'coast:sandbluff'; shared.set(THREE, R); return R; }
