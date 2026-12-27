@@ -579,6 +579,12 @@ Tried out on paper, steel and clay. Nothing here adds blood or wounds; what a hi
     staples and target paper under a stone, a notice board, a shed, a water tank, a wire fence with a gate, tyres and sleepers, plates with their paint shot off, distance boards that don't stand quite straight.
     Timber is silver-brown, never black; the slab is stained and dirt has blown onto it; no two roof sheets are the same rust, one is fibreglass and lets a green light through; every bench has its own seat,
     one of them on its side. What is shot at has been shot at before: old holes under tape, plywood round the paper peppered, plates grey in the middle and rusty at the rim, the banks behind them eaten hollow.
+  - *Outdoors, depth:* the range is a draw between granite, not a field. From the bench you look past something at every distance: scrap and a bank of tyres at twenty metres, a car under its tarp, knolls that step in
+    from the left and the right by turns, each with its own boulders and a tree behind it, down to the big stones either side of the last bank. The lanes between stay open: nothing taller than a knee stands in a line of fire.
+    Rocks lie in the ground, never on it: soil splashed up their feet, small ones gathered round big ones, grass where the mower can't go. The same few scans never show the same side twice in one view.
+  - *Outdoors, scrap:* what people drag out to a range because it was free. Tyres hold up the earth, a stove, a television, drums, a bed frame and wheel rims lie in one corner, each shot at from the line and rusting from the holes;
+    dust on everything that lies flat, weeds through whatever has a hole in it. In one corner and along the edges, not strewn about: the lanes are kept clear. No real makers' marks.
+  - *Outdoors, what grows:* live oaks at the edges and over the tables, laurel sumac, sage and buckwheat behind the banks and between the rocks: the map's own plants. None in a lane, none on a face that is shot at.
   - *Outdoors, what moves:* everything answers the one wind of the map (a hot-range flag, a ribbon on a stake at each distance so a shooter can read it, the shade cloth, paper at its corners,
     grass, the cups on the mast, the rules board on its chains), gusts lift dust off the bare ground, and in a strong wind a tumbleweed comes through. Rain runs off the roof in a row of drops and drips on after it.
     At night caged lamps burn under the roof. Hawks, ground squirrels and small birds are the map's own, and leave when it gets loud.
