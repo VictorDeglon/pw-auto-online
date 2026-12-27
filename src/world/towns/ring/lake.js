@@ -39,6 +39,8 @@ function* sheet(C) { // squares of 10 m wherever the ground is under the level; 
   const g = new THREE.BufferGeometry(), n = new Float32Array(P.length); for (let i = 1; i < n.length; i += 3) n[i] = 1; g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(n, 3)); g.setAttribute('aD', new THREE.Float32BufferAttribute(A, 1)); g.setIndex(X); g.computeBoundingSphere();
   const W = water(C), m = new THREE.Mesh(g, W.m); m.name = 'ring:lake'; m.receiveShadow = true; watch(m, C); C.group.add(m); C.each(() => { W.u.uT.value = performance.now() / 1000 % 7200; }); C.each(probeOf(C).tick);
 }
+// small still water in the same colours (tanks, basins): q [x0, z0, x1, z1, y, how deep it looks] in the place's own metres
+export function still(C, q) { const { THREE } = C, P = [], A = [], X = []; for (const [x0, z0, x1, z1, y, d] of q) { const k = P.length / 3; P.push(x0, y, z0, x1, y, z0, x0, y, z1, x1, y, z1); A.push(d, d, d, d); X.push(k, k + 2, k + 1, k + 1, k + 2, k + 3); } const g = new THREE.BufferGeometry(), n = new Float32Array(P.length); for (let i = 1; i < n.length; i += 3) n[i] = 1; g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(n, 3)); g.setAttribute('aD', new THREE.Float32BufferAttribute(A, 1)); g.setIndex(X); g.computeBoundingSphere(); const W = water(C), m = new THREE.Mesh(g, W.m); m.name = 'ring:lake'; watch(m, C); C.group.add(m); C.each(() => { W.u.uT.value = performance.now() / 1000 % 7200; }); }
 const level = C => LAKE.y ?? (LAKE.y = C.heightAt(...LAKE.in) + 0.42), wetAt = (C, x, z) => C.heightAt(x, z) < level(C) - 0.03;
 
 // ---------------------------------------------------------------- what floats

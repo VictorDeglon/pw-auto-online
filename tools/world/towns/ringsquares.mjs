@@ -1,0 +1,10 @@
+// The ring's ground cut into squares, 250 m in the core and 1 km outside it, and which of them somebody has looked at in a picture.
+//   node tools/world/towns/ringsquares.mjs        prints the two maps for docs/towns/ring.md; add to SEEN after looking: [x, z, 'v' (textured viewer) or 'b' (browser), picture]
+import { openRingLand } from './ringland.mjs'; import { readFileSync, writeFileSync } from 'fs';
+const SEEN = JSON.parse(readFileSync(new URL('./ringseen.json', import.meta.url), 'utf8'));
+const L = await openRingLand(), { townAt } = await L.mod('src/world/towns/index.js'), core = (x, z) => x > -5969 && x < 7461 && z > -8391 && z < 3275, out = [];
+const mine = (x, z, s) => { let n = 0; for (const a of [0.25, 0.75]) for (const b of [0.25, 0.75]) { const T = townAt(x + a * s, z + b * s); if (T && T.id === 'ring') n++; } return n >= 2; };
+for (const [name, s, x0, z0, x1, z1, inside] of [['Core, squares of 250 m', 250, -6000, -8500, 2250, 3250, true], ['Outside the core, squares of 1 km', 1000, -19000, -9000, -2000, 17000, false]]) { let all = 0, v = 0, b = 0; const rows = [];
+  for (let z = z0; z < z1; z += s) { let q = ''; for (let x = x0; x < x1; x += s) { if (core(x + s / 2, z + s / 2) !== inside || !mine(x, z, s)) { q += ' '; continue; } all++; const e = SEEN.filter(p => p[0] >= x && p[0] < x + s && p[1] >= z && p[1] < z + s); if (e.some(p => p[2] === 'b')) { b++; q += '#'; } else if (e.length) { v++; q += '+'; } else q += '.'; } if (q.trim()) rows.push(String(z).padStart(6) + ' ' + q.trimEnd()); }
+  out.push(`${name} (first column: z of the square's north side; the map starts at x = ${x0}). ${all} squares, ${b} looked at in a browser (#), ${v} in the textured viewer only (+), ${all - b - v} not yet (.)`, '```', ...rows, '```', ''); }
+const doc = 'docs/towns/ring.md', t = readFileSync(doc, 'utf8'), a = '<!-- squares -->', z = '<!-- /squares -->'; if (t.includes(a)) writeFileSync(doc, t.slice(0, t.indexOf(a) + a.length) + '\n' + out.join('\n') + t.slice(t.indexOf(z))); console.log(out.join('\n'));

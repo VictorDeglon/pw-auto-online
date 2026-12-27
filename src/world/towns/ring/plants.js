@@ -5,6 +5,8 @@ import { SIGNS, LOTS } from './lots.js';
 import { WALLS } from './walldata.js';
 import { bankPlants } from '../../../nature/banks.js';
 import { rng, pick } from './kit.js';
+import { ALONG } from './beddata.js';
+import { SITES as MESA } from './sites2.js';
 export const ringPlants = (halls, offices) => (add, U) => {
   const G = U.heightAt, bed = (H, r, office) => {
     const kind = r(), tree = office ? pick(r, ['pine', 'eucalyptus', 'eucalyptus', 'crape', 'jacaranda']) : pick(r, ['crape', 'jacaranda', 'eucalyptus', 'palm_queen', 'pine', 'olive']);
@@ -14,6 +16,16 @@ export const ringPlants = (halls, offices) => (add, U) => {
   };
   for (const s of halls) bed(hallOf(s, G), rng(s[0] * 71 + 9), false); for (const s of offices) bed(hallOf(s, G), rng(s[0] * 71 + 9), true);
 };
+
+// Outside the core, where the air survey counted no trees: wherever the photo shows a deep green strip along a building (beddata.js), a row of what is planted in that place,
+// a few of another kind, one missing here and there, shrubs under them.
+const STREET = { // [the kinds, commonest first], how tall, give or take, how far apart
+  utc: [['eucalyptus', 'eucalyptus', 'pine', 'jacaranda'], 13, 6, 9], library: [['eucalyptus'], 19, 6, 7], sorrento: [['eucalyptus', 'sycamore', 'pine'], 11, 5, 10], kearny: [['palm_queen', 'jacaranda', 'crape', 'eucalyptus'], 7, 3, 12], 'miramar-road': [['palm_fan', 'eucalyptus', 'pepper'], 9, 4, 15], 'air-station': [['eucalyptus', 'pine'], 12, 5, 19], 'carmel-valley': [['jacaranda', 'sycamore', 'olive', 'palm_queen'], 7.5, 3, 9], 'scripps-offices': [['eucalyptus', 'eucalyptus', 'eucalyptus', 'pine'], 17, 7, 8] };
+export function alongPlants(add, U) {
+  let n = 0; for (const k in MESA) { const [kinds, tall, more, gap] = STREET[k] || STREET.kearny; for (const s of MESA[k]) { const A = ALONG[s[0]]; if (!A) continue; const W = A.split(','), H = hallOf(s, () => 0), r = rng(s[0] * 37 + 11), own = kinds[Math.min(kinds.length - 1, r() * r() * kinds.length | 0)];
+    for (const e of H.E) { const w = W[e.i] || '', c = e.L / Math.max(1, w.length); if (!w || H.docks.has(e.i)) continue; let next = 2 + r() * gap; for (let u = 1; u < e.L - 1; u += 1.7 + r() * 0.8) { const q = w[Math.min(w.length - 1, u / c | 0)]; if (q !== '2') continue; const at = o => e.at(u, o), door = e === H.front && Math.abs(u - e.L / 2) < 4; if (u > next && !door) { next = u + gap * (0.75 + r() * 0.6); if (r() < 0.92) { const sp = r() < 0.8 ? own : pick(r, kinds), p = at(4.6 + r() * 2); if (!U.offLimits(...p, 0.8)) { add(sp, ...p, Math.max(3, (sp === 'crape' || sp === 'olive' ? 4.6 : tall) + (r() - 0.45) * more)); n++; } } } if (r() < 0.42) { const p = at(3.2 + r() * 2.6); if (!U.offLimits(...p, 0.5)) { add(pick(r, ['shrub', 'shrub', 'bush', 'rosemary', 'gazania']), ...p, 0.35 + r() * 0.6); n++; } } } } } }
+  return n;
+}
 
 // ---------------------------------------------------------------- the ground between: banks, car park edges, the slopes cut and filled to make level pads
 // The city asks for a hedge between a car park and what lies next to it, high enough to hide a bumper; where the pad stands above or below its neighbour there is a slope

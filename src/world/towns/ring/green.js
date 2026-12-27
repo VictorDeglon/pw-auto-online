@@ -5,6 +5,7 @@
 //   drawBeds(Y, H, beds, r)                                bark, curb, plants
 //   leaf(Y, kind, x, y, z, h, r)                           one plant h metres high, its foot at (x, y, z) in the yard's metres
 //   leafMaterial(C)                                        kit.js hands it out as N.leaf
+import { ALONG } from './beddata.js';
 import { lin, tone, rng, pick } from './kit.js';
 
 // ---------------------------------------------------------------- the picture: eight sheets of clippings, and a strip of blades drawn here
@@ -64,12 +65,22 @@ const TILE = 0.6; // (what the kit divides acoustic's metres by)
 
 // ---------------------------------------------------------------- where the beds are
 // o.front, o.side, o.back: how much of such a wall has one (0..1); o.lot(e): metres to the car park it looks over, 0 for none; o.skip(e)
+// where the aerial photo tells what lies along a wall (beddata.js), that decides: green a bed, earth a dry one, paving none
 export function bedsOf(H, o = {}) {
+  const A = ALONG[H.id]; if (A !== undefined && !o.free) return A ? along(H, A.split(','), o) : [];
   const out = [], r = rng(H.id * 131 + 5), F = o.front ?? 1, S = o.side ?? 0.7, K = o.back ?? 0.35, theme = r();
   for (const e of H.E) { if (e.L < 6 || H.docks.has(e.i) || o.skip && o.skip(e)) continue; const front = e === H.front, side = e === H.front.next || e === H.front.prev, d = front ? 1.9 + r() * 0.9 : 1.3 + r() * 0.8, want = front ? F : side ? S : K; if (r() > want) continue;
     const doors = front ? [[e.L / 2 - 3.2, e.L / 2 + 3.2], [-1, e.v0 === 1 ? Math.min(e.L * 0.45, 8.4) : 0.4], [e.v1 === 1 ? e.L - Math.min(e.L * 0.45, 8.4) : e.L - 0.4, e.L + 1]] : [[e.L * 0.28 - 1.4, e.L * 0.28 + 1.4]]; let u = 0.5; const cuts = doors.sort((a, b) => a[0] - b[0]);
     const add = (a, b) => { if (b - a < 2.2) return; for (let n = Math.max(1, Math.round((b - a) / 26)), i = 0; i < n; i++) { const w = (b - a) / n; if (!front && r() < 0.18) continue; out.push({ e, u0: a + i * w + (i ? 0.4 : 0), u1: a + (i + 1) * w - (i < n - 1 ? 0.4 : 0), z0: 0.12, z1: d, kind: front ? 'show' : side ? 'hedge' : 'screen', theme, dry: r() < (front ? 0.06 : 0.24) }); } };
     for (const [a, b] of cuts) { if (a > u) add(u, Math.min(a, e.L - 0.5)); u = Math.max(u, b); } if (u < e.L - 0.5) add(u, e.L - 0.5); }
+  return out;
+}
+function along(H, W, o) {
+  const out = [], r = rng(H.id * 131 + 5), theme = r();
+  for (const e of H.E) { const w = W[e.i] || '', m = w.length; if (!m || e.L < 3.5 || H.docks.has(e.i) || o.skip && o.skip(e) || o.front === 0 && e === H.front) continue; const front = e === H.front, side = e === H.front.next || e === H.front.prev, c = e.L / m, gap = front ? [e.L / 2 - 2.6, e.L / 2 + 2.6] : e.L > 14 ? [e.L * 0.28 - 1.3, e.L * 0.28 + 1.3] : null; // (its door)
+    for (let i = 0; i < m;) { let j = i; while (j < m && w[j] !== '0') j++; if (j === i) { i++; continue; } const g = w.slice(i, j), deep = (g.match(/2/g) || []).length > g.length / 2, dry = (g.match(/3/g) || []).length > g.length / 2, d = (deep ? 2.1 : 1.35) + r() * 0.8, ends = [i ? i * c : 0.45, j < m ? j * c : e.L - 0.45]; i = j;
+      const add = (a, b) => { if (b - a < 1.8) return; for (let n = Math.max(1, Math.round((b - a) / 24)), k = 0; k < n; k++) { const q = (b - a) / n; if (r() < (dry ? 0.3 : 0.05)) continue; out.push({ e, u0: a + k * q + (k ? 0.35 : 0), u1: a + (k + 1) * q - (k < n - 1 ? 0.35 : 0), z0: 0.12, z1: d, kind: front || deep && r() < 0.5 ? 'show' : side || deep ? 'hedge' : r() < 0.5 ? 'hedge' : 'screen', theme: (theme + (k + e.i) * 0.137) % 1, dry: dry || r() < 0.08 }); } };
+      if (gap && gap[0] < ends[1] && gap[1] > ends[0]) { add(ends[0], gap[0]); add(gap[1], ends[1]); } else add(...ends); } }
   return out;
 }
 export const bedPoly = b => [...b.e.at(b.u0, b.z0), ...b.e.at(b.u1, b.z0), ...b.e.at(b.u1, b.z1 + 0.12), ...b.e.at(b.u0, b.z1 + 0.12)];

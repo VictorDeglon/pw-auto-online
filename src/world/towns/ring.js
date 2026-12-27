@@ -11,8 +11,10 @@ import { courtPlaces, courtClear } from './ring/courts.js';
 import { lakePlaces } from './ring/lake.js';
 import { mesaPlaces, mesaTaken, TOWER } from './ring/mesa.js';
 import { plazaPlaces, plazaTaken, plazaStand } from './ring/plaza.js';
+import { morePlaces, morePools, moreClear, moreTrees, morePaint } from './ring/more.js';
+import { THINGS, CORRALS } from './ring/things.js';
 import { look, plan, FOURS } from './ring/rules.js';
-import { ringPlants, edgePlants, ringPaint } from './ring/plants.js';
+import { ringPlants, edgePlants, alongPlants, ringPaint } from './ring/plants.js';
 import { LOTS } from './ring/lots.js';
 import { sportspark, SPORT_CLEAR } from './ring/sportspark.js';
 
@@ -25,8 +27,8 @@ export default {
   regions: ['south-poway', 'sportspark', 'highland-ranch', 'rancho-bernardo', 'bernardo-heights', 'high-country', 'westwood', 'rolling-hills', 'cm-plaza', 'carmel-mountain', 'sabre-springs', 'penasquitos', 'scripps-ranch', 'mira-mesa', 'miramar', 'kearny-mesa', 'utc', 'sorrento-valley', 'carmel-valley', 'tierrasanta', 'clairemont'],
   // a footprint is ours if its corners are (tidying dropped a few and rounded the rest, so most of them is enough). 'solid': what stands there stops you like the building did
   skip: (flat, cx, cz) => { if (Math.hypot(cx - TOWER[0], cz - TOWER[1]) < 6) return 'solid'; let k = 0; const n = flat.length / 2; for (let i = 0; i < n; i++) { const x = Math.round(flat[i * 2]), z = Math.round(flat[i * 2 + 1]); let on = false; for (let a = -1; a < 2 && !on; a++) for (let b = -1; b < 2 && !on; b++) on = mine.has((x + a) + ',' + (z + b)); if (on) k++; } return k >= 3 && k > n * 0.45 ? 'solid' : false; },
-  clear: [...SPORT_CLEAR, ...golfClear(), ...bedClears(), ...courtClear()], lots: LOTS, stand: plazaStand, // (parking the map lacks, traced from the air: tools/world/towns/ringlots.py)
-  plants: (add, U) => { ringPlants(park, SITES['rb-offices'])(add, U); wallPlants(add, U); edgePlants(add, U); },
-  paint: ringPaint,
-  places: [...parkCells, sportspark, farPlace('park-far', park, parkCells), ...rbCells, rbFar, ...centre, ...inn, ...missionFar, ...mesaPlaces, ...plazaPlaces, ...golfPlaces(), ...lakePlaces, ...courtPlaces(), ...communityWalls()],
+  clear: [...SPORT_CLEAR, ...golfClear(), ...bedClears(), ...courtClear(), ...moreClear], lots: LOTS, stand: [...plazaStand, ...CORRALS], pools: morePools, things: THINGS, // (parking the map lacks, traced from the air: tools/world/towns/ringlots.py)
+  plants: (add, U) => { ringPlants(park, SITES['rb-offices'])(add, U); wallPlants(add, U); edgePlants(add, U); alongPlants(add, U); moreTrees(add); },
+  paint: P => { ringPaint(P); morePaint(P); },
+  places: [...parkCells, sportspark, farPlace('park-far', park, parkCells), ...rbCells, rbFar, ...centre, ...inn, ...missionFar, ...mesaPlaces, ...plazaPlaces, ...golfPlaces(), ...lakePlaces, ...courtPlaces(), ...morePlaces, ...communityWalls()],
 };
