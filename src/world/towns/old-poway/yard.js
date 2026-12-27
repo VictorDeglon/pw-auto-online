@@ -3,7 +3,7 @@
 import { C, rgb } from './parts.js';
 import { mottle, leaves, drip } from './stains.js';
 import { boiler } from './rail.js';
-export const YARD = [-147.2, -1171.4, -137.3, -1171.4, -137.3, -1162, -121, -1162, -121, -1153.2, -124.8, -1152.7, -128.3, -1147.4, -132.9, -1138.2, -135.2, -1130.5, -141.6, -1129.6, -141.4, -1140, -141.6, -1151, -144.4, -1161];
+export const YARD = [-148.6, -1171.2, -140.9, -1171.2, -140.9, -1170.8, -137.3, -1170.8, -137.3, -1162, -124.5, -1162, -124.5, -1168, -121, -1168, -121, -1153.2, -124.8, -1152.7, -128.3, -1147.4, -132.9, -1138.2, -135.2, -1130.5, -143.4, -1129.6, -143.8, -1140, -143.6, -1151, -146, -1161];
 export const FENCE = [[-119.7, -1152.5], [-124.4, -1152.4], [-127.8, -1147.1], [-132.3, -1138], [-134.3, -1131.6]];
 // how far a point is inside a closed line (negative: outside)
 export const depth = (p, x, z) => { let c = false, d = 1e9; for (let i = 0, n = p.length, j = n - 2; i < n; j = i, i += 2) { const ax = p[j], az = p[j + 1], bx = p[i], bz = p[i + 1], dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))); d = Math.min(d, Math.hypot(ax + dx * t - x, az + dz * t - z)); if (bz > z !== az > z && x < (ax - bx) * (z - bz) / (az - bz) + bx) c = !c; } return c ? d : -d; };
@@ -17,7 +17,7 @@ export function capFence(P, pts, o = {}) { const T = [0x8f7f6a, 0x9c8c76, 0x8575
     const f = [nx * 0.13, nz * 0.13], y = Math.min(p[1], q[1]); P.solid([p[0] + f[0], p[2] + f[1], q[0] + f[0], q[2] + f[1], q[0] - f[0], q[2] - f[1], p[0] - f[0], p[2] - f[1]], y - 0.3, y + h); }); }
 export function barnYard(P) { const X = x => x - P.C.x, Z = z => z - P.C.z, on = l => l.map(([x, z]) => [X(x), Z(z)]); gravel(P, YARD); capFence(P, on(FENCE), { side: 1 }); capFence(P, on([[-119.7, -1155.6], [-119.7, -1184]]), { side: -1 }); capFence(P, on([[-119.7, -1187], [-119.7, -1193]]), { side: -1 });
   // moss and damp where the shade lies, rust under the rails, dust by the fence; weeds where nobody walks
-  mottle(P, X(-140), X(-122.5), Z(-1160.5), Z(-1144), 26, 0.052, { k: 1.15 }); P.near(() => { for (const [x, z, r] of [[-134.5, -1160.5, 0.9], [-130.7, -1160, 0.8], [-127.6, -1159.6, 0.9], [-134.7, -1155, 0.7], [-131.6, -1156.4, 0.6]]) P.blot(X(x), Z(z), r, 0x3a3026, 0.5, { h: 0.055, long: 1.7, turn: 1.5 }); for (let i = 0; i + 1 < FENCE.length; i++) P.weeds([X(FENCE[i][0]), Z(FENCE[i][1])], [X(FENCE[i + 1][0]), Z(FENCE[i + 1][1])], { per: 2.6, dry: 0.5 }); });
+  mottle(P, X(-140), X(-122.5), Z(-1160.5), Z(-1144), 26, 0.052, { k: 1.15 }); P.near(() => { for (const [x, z, r] of [[-135.2, -1160.5, 0.9], [-130.7, -1160, 0.8], [-127.5, -1159.6, 0.9], [-135.1, -1155, 0.7], [-131, -1156.4, 0.6]]) P.blot(X(x), Z(z), r, 0x3a3026, 0.5, { h: 0.055, long: 1.7, turn: 1.5 }); for (let i = 0; i + 1 < FENCE.length; i++) P.weeds([X(FENCE[i][0]), Z(FENCE[i][1])], [X(FENCE[i + 1][0]), Z(FENCE[i + 1][1])], { per: 2.6, dry: 0.5 }); });
   leaves(P, X(-133), X(-121.5), Z(-1158), Z(-1140), 150, 0.05, { to: 'x1' }); leaves(P, X(-141), X(-136), Z(-1158), Z(-1134), 60, 0.05, { to: 'x0' }); }
 // before the station's south end: beaten decomposed granite, an old boiler laid down as a bench for children, bins and barrels, a low rail along the track with tall grass behind it
 export const STATION = [-133.6, -1063.4, -120.2, -1063.4, -119.8, -1052, -119.9, -1041.6, -128, -1039.8, -138, -1039.2, -139.8, -1044, -136.6, -1050.5, -134, -1057];

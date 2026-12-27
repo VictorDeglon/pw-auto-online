@@ -1,7 +1,7 @@
 // The old town's carpenter, roofer, smith and sign painter: parts at their real sizes, put together into one mesh a material and three ranges.
 //   const T = townKit(C)        T.at(x, y, z, turn, fn) moves the bench (turn about y, radians), as deep as you like; T.gy(x, z): the ground there, in the place's own metres
 //   T.near(fn)  T.far(fn)       what's drawn in fn is only there close by (bolts, weeds, pickets), or only far off (plain masses); the rest at every range up to r
-//   T.board(a, b, w, t, colour, o)      a planed board or beam from a to b, w across, t thick, its grain along it. o: { up, peel, bare, grime, seed }
+//   T.board(a, b, w, t, colour, o)      a planed board or beam from a to b, w across, t thick, its grain along it. o: { up, peel, bare (0.5: stained, but kept from the weather), grime, seed }
 //   T.box / rod / tube / lathe / prism / quad         o: { mat, rough, metal, rust, glow } or wood's
 //   T.siding(...) T.battens(...) T.gable...           walls of real boards; T.window T.door T.shingles T.post T.rail T.picket T.steps ...
 //   T.sign(draw, w, h, o)       a board painted on the place's one sign sheet
@@ -11,6 +11,7 @@ import { townMats, preview, ROOM } from './mats.js';
 import { LAMP_HEAD, LAMP_VERT, LAMP_LIT } from './lamps.js';
 export { ROOM, preview };
 export const rng = s => () => (s = Math.imul(s ^ s >>> 15, 0x2c1b3c6d) + 0x9e3779b9 | 0, ((s ^ s >>> 13) >>> 0) / 4294967296);
+const SKYED = new Set(['wood', 'hard', 'soft', 'paver', 'flag']); // the materials that know how much of the sky reaches a corner (mats.js)
 const SHEETS = new Map(), lin = v => v < 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
 export const rgb = (h, k = 1) => Array.isArray(h) ? h.map(v => v * k) : [lin((h >> 16 & 255) / 255) * k, lin((h >> 8 & 255) / 255) * k, lin((h & 255) / 255) * k];
 export const C = { cream: 0xe6d7ae, white: 0xe9e4d6, buff: 0xd8bd84, sage: 0x74836a, green: 0x3e5646, dark: 0x26302b, red: 0x7c2f26, barn: 0x5d3a28, ox: 0x6a2b25, blue: 0x5c7788, slate: 0x4a545c, tan: 0xb39b74, brown: 0x5a4330, black: 0x1d1e1f, iron: 0x26282a, galv: 0x9ea3a4, brass: 0xb58a3e, cedar: 0x9a6a40, deck: 0x8d7a62, fir: 0xb98b56, grey: 0x8f8a80, mustard: 0xc28f2e, rust: 0x74492f };
@@ -20,7 +21,7 @@ export function townKit(Cx, name) {
   const LV = [new Map(), new Map(), new Map()]; let lv = 1, SKY = null; // 0 far, 1 main, 2 near; how much of the sky reaches a point (under)
   let m = [1, 0, 0, 0, 0, 0]; // cos, sin, x, y, z, (turn): the bench
   const px = p => [m[0] * p[0] + m[1] * p[2] + m[2], p[1] + m[3], -m[1] * p[0] + m[0] * p[2] + m[4]], nx = n => [m[0] * n[0] + m[1] * n[2], n[1], -m[1] * n[0] + m[0] * n[2]];
-  const bin = k => { const L = LV[lv]; let b = L.get(k); if (!b) L.set(k, b = { sk: k === 'wood' || k === 'hard' || k === 'soft', p: [], n: [], u: [], c: [], e: [], w: [], r: [], i: [] }); return b; };
+  const bin = k => { const L = LV[lv]; let b = L.get(k); if (!b) L.set(k, b = { sk: SKYED.has(k), p: [], n: [], u: [], c: [], e: [], w: [], r: [], i: [] }); return b; };
   const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], len = a => Math.hypot(a[0], a[1], a[2]), nrm = a => { const l = len(a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
   const FAR9 = [9, 18, 9, 18];
   function vert(b, p, n, u, v, c, e, w, a = 1, r) { const q = px(p), k = nx(n);  if (globalThis.OPNAN && !(q[0] + q[1] + q[2] + k[0] + k[1] + k[2] + u + v + c[0] + w[0] + w[1] + w[2] + w[3] > -1e30)) { globalThis.OPNAN--; console.log(new Error('NaN ' + JSON.stringify([p, n, u, v, c, w])).stack.split('\n').slice(0, 7).join('\n')); } b.p.push(q[0], q[1], q[2]); b.n.push(k[0], k[1], k[2]); b.u.push(u, v); b.c.push(c[0], c[1], c[2], SKY && b.sk ? a * SKY(q) : a); b.e.push(e[0], e[1], e[2], e[3]); b.w.push(w[0], w[1], w[2], w[3]); if (r) b.r.push(r[0], r[1], r[2], r[3]); return b.p.length / 3 - 1; }
@@ -32,7 +33,7 @@ export function townKit(Cx, name) {
     const i0 = vert(B, a, f(0), uv[0], uv[1], cc(0), e ? e[0] : FAR9, w, A(0), r), i1 = vert(B, b, f(1), uv[2], uv[3], cc(1), e ? e[1] : FAR9, w, A(1), r), i2 = vert(B, c, f(2), uv[4], uv[5], cc(2), e ? e[2] : FAR9, w, A(2), r), i3 = vert(B, d, f(3), uv[6], uv[7], cc(3), e ? e[3] : FAR9, w, A(3), r); if (ns && turned(cross(sub(c, a), sub(d, b)), f(0), f(2))) B.i.push(i0, i2, i1, i0, i3, i2); else B.i.push(i0, i1, i2, i0, i2, i3);
   }
   const tri = (k, a, b, c, n, uv, col, w) => { const B = bin(k), N = n || nrm(cross(sub(b, a), sub(c, a))), i = vert(B, a, N, uv[0], uv[1], col, FAR9, w); vert(B, b, N, uv[2], uv[3], col, FAR9, w); vert(B, c, N, uv[4], uv[5], col, FAR9, w); if (n && turned(cross(sub(b, a), sub(c, a)), N, N)) B.i.push(i, i + 2, i + 1); else B.i.push(i, i + 1, i + 2); };
-  const woodW = o => [o.peel ?? 0.35, o.bare ? 1 : 0, o.grime ?? 0.25, o.seed ?? rnd()], hardW = o => [o.rough ?? 0.5, o.metal ?? 0, o.rust ?? 0, o.glow ?? 0], what = o => { const k = o.mat || (o.rough !== undefined || o.metal !== undefined || o.glow !== undefined || o.rust !== undefined ? 'hard' : 'wood'); return [k, k === 'wood' ? woodW(o) : k === 'hard' ? hardW(o) : k === 'soft' ? [o.thru ?? 1, 0, o.grime ?? 0.3, rnd()] : k === 'roof' ? [o.moss ?? 0.2, 0, o.stain ?? 0.6, rnd()] : [0, 0, 0, rnd()]]; };
+  const woodW = o => [o.peel ?? 0.35, +(o.bare || 0), o.grime ?? 0.25, o.seed ?? rnd()], hardW = o => [o.rough ?? 0.5, o.metal ?? 0, o.rust ?? 0, o.glow ?? 0], what = o => { const k = o.mat || (o.rough !== undefined || o.metal !== undefined || o.glow !== undefined || o.rust !== undefined ? 'hard' : 'wood'); return [k, k === 'wood' ? woodW(o) : k === 'hard' ? hardW(o) : k === 'soft' ? [o.thru ?? 1, 0, o.grime ?? 0.3, rnd()] : k === 'roof' ? [o.moss ?? 0.2, 0, o.stain ?? 0.6, rnd()] : [0, 0, 0, rnd()]]; };
   const tone = (c, o) => { const v = o.vary === 0 ? 1 : 1 + (rnd() - 0.5) * (o.vary ?? (o.bare ? 0.34 : 0.07)); return rgb(c, v); };
 
   // a board from a to b: w across (along 'side'), t through (along 'up')
@@ -88,6 +89,9 @@ export function townKit(Cx, name) {
   const solid = (f, y0, y1) => Cx.solid(wflat(f), y0 + m[3], y1 + m[3]), block = (x0, x1, z0, z1, y0, y1) => solid([x0, z0, x1, z0, x1, z1, x0, z1], y0, y1), floor = (f, y) => Cx.floor && Cx.floor(wflat(f), y + m[3]);
   const level = (v, fn) => { const o = lv; lv = v; try { fn(); } finally { lv = o; } };
   const P = { px, nx, lamps: [], skin: '', under: (f, fn) => { const o = SKY; SKY = f; try { fn(); } finally { SKY = o; } }, THREE, C: Cx, M, R, pick, rnd, name, at, near: f => level(2, f), far: f => level(0, f), main: f => level(1, f), gy, solid, block, floor, quad, tri, board, box, rod, tube, lathe, prism, face, sign, art, add, sub, cross, nrm, len, get lv() { return lv; } };
+  // for P.under: a roof over the bench, half sizes a (x) and b (z), its eave at ye, rising inwards at slope sl. What stands above it sees the whole sky; under it a floor or a wall sees what is left between the
+  // eave and the ground, and what the bright ground outside throws in
+  P.eaves = (a, b, ye, sl, o = {}) => { const M0 = m, low = o.low ?? 0.22; return q => { const dx = q[0] - M0[2], dz = q[2] - M0[4], x = M0[0] * dx - M0[1] * dz, z = M0[1] * dx + M0[0] * dz, y = q[1] - M0[3], d = Math.min(a - Math.abs(x), b - Math.abs(z)); if (d < 0.03 || y > ye + d * sl - 0.03) return 1; const u = Math.atan2(Math.max(0, ye - y), d); return Math.min(1, low + (1 - low) * (1 - Math.cos(u)) * 1.25); }; };
   // light on a surface: o its middle, a and b half its two sides
   P.pool = (o, a, b, c, k = 1) => { const q = rgb(c, k), n = nrm(cross(a, b)); quad('pool', sub(sub(o, a), b), sub(add(o, a), b), add(add(o, a), b), add(sub(o, a), b), n, [0, 0, 1, 0, 1, 1, 0, 1], q, [0, 0, 0, 0]); };
   // a stain (mats.js M.stain) on any face: o the middle, a and b half its width and height as vectors, c the colour it multiplies by, k how strong, kind 0 blot 1 runs 2 dragged 3 splash

@@ -16,9 +16,9 @@ export function crossGable(P, Z, ye, hw, gs, sl, o = {}) {
 // ---- the depot: a low hipped roof on posts all round a yellow building, a gable to the tracks and one to the road, name boards under two lamps
 export function depot(P, cx, cz) {
   const [g0, g1] = ground(P, cx - 6, cx + 6, cz - 11, cz + 11), fl = g1 + 0.16, YEL = 0xcfae6c, TR = 0x5d7065, ROOF = 0x6b594a, POST = 0xcbab6c, w = 3.6, d = 8.6, X = 5.9, Z = 11, h = 3.55, sl = 0.46;
-  P.at(cx, fl, cz, 0, () => {
+  P.at(cx, fl, cz, 0, () => P.under(P.eaves(X, Z, h - (X - w) * sl + 0.03, sl), () => {
     // the platform: brick on a concrete edge, a worn timber lip to the track side
-    P.box(-X - 0.2, X + 0.2, g0 - fl - 0.4, -0.002, -Z - 0.2, Z + 0.2, 0xb9ab95, { mat: 'k:cast', skip: 'y-y+' }); P.quad('paver', [-X - 0.2, 0, Z + 0.2], [X + 0.2, 0, Z + 0.2], [X + 0.2, 0, -Z - 0.2], [-X - 0.2, 0, -Z - 0.2], [0, 1, 0], [0, 0, 12.2, 0, 12.2, 22.4, 0, 22.4], rgb(0xf2e2d2), [0, 0, 0, 0], [12.2, 22.4]); P.floor([-X - 0.2, -Z - 0.2, X + 0.2, -Z - 0.2, X + 0.2, Z + 0.2, -X - 0.2, Z + 0.2], 0);
+    P.box(-X - 0.2, X + 0.2, g0 - fl - 0.4, -0.002, -Z - 0.2, Z + 0.2, 0xb9ab95, { mat: 'k:cast', skip: 'y-y+' }); { const A = X + 0.2, B = Z + 0.2, xs = [-A, -X, -X + 0.8, -w, 0, w, X - 0.8, X, A], n = 16; for (let i = 0; i + 1 < xs.length; i++) for (let j = 0; j < n; j++) { const a = xs[i], b = xs[i + 1], e = B - 2 * B * j / n, f = B - 2 * B * (j + 1) / n; P.quad('paver', [a, 0, e], [b, 0, e], [b, 0, f], [a, 0, f], [0, 1, 0], [a + A, B - e, b + A, B - e, b + A, B - f, a + A, B - f], rgb(0xf2e2d2), [0, 0, 0, 0]); } } P.floor([-X - 0.2, -Z - 0.2, X + 0.2, -Z - 0.2, X + 0.2, Z + 0.2, -X - 0.2, Z + 0.2], 0);
     for (let i = 0; i < 7; i++) P.board([-X - 0.12, 0.03, -Z + i * 3.15 + 0.02], [-X - 0.12, 0.03, -Z + i * 3.15 + 3.13], 0.24, 0.09, C.deck, { bare: 1, grime: 0.6 });
     const HR = { kind: ROOM.hall, w: 7, h: 3.4, d: 6, x: -0.3, y: 0, blind: 0, night: 0.9, day: 0.6 }, WO = { trim: TR, sash: 0xe8e2d0, lights: [2, 4], room: HR, spill: 0 };
     const S = [ // each side: its windows [x, w], doors [x, kind]
@@ -47,7 +47,7 @@ export function depot(P, cx, cz) {
     P.at(-4.5, 0, 0.6, Math.PI / 2 + 0.08, () => cart(P)); for (const [x, z] of [[-4.0, -2.4], [-4.28, -2.15], [-3.95, -2.0]]) can(P, x, z); P.tub(4.9, 9.6, { y: 0 }); P.tub(4.9, -9.6, { y: 0 }); P.tub(-4.9, 9.6, { y: 0, whole: 1 }); P.trash(4.95, 1.9, { y: 0 });
     // the arm that says the line is clear, beside the platform's south end
     P.at(-X - 0.05, 0, Z + 0.9, 0, () => { const m = { rough: 0.5, metal: 0.6, rust: 0.4 }, y = P.gy(0, 0); P.lathe(0, y - 0.1, 0, [[0.2, 0], [0.2, 0.16], [0.08, 0.22], [0.065, 1.4], [0.05, 5.4], [0.07, 5.45], [0.001, 5.6]], C.iron, { ...m, seg: 10 }); P.board([0.02, 4.95, 0.08], [-1.15, 5.45, 0.08], 0.03, 0.17, 0xb23a28, { rough: 0.5, rust: 0.2, up: [0.4, 0.9, 0] }); P.box(-1.0, -0.86, 5.23, 5.52, 0.093, 0.099, 0xefe6d2, { rough: 0.6, vary: 0 }); P.lathe(0.17, 4.8, 0.06, [[0.05, 0], [0.09, 0.05], [0.09, 0.22], [0.05, 0.3], [0.001, 0.32]], C.iron, m); P.lathe(0.17, 4.87, 0.15, [[0.001, 0], [0.05, 0.02], [0.05, 0.09], [0.001, 0.11]], 0x49c06a, { rough: 0.15, glow: 0.4 }); for (let i = 0; i < 14; i++) P.rod([-0.13, y + 0.7 + i * 0.3, -0.1], [0.13, y + 0.7 + i * 0.3, -0.1], 0.01, C.iron, { ...m, seg: 5 }); for (const s of [-0.13, 0.13]) P.rod([s, y + 0.4, -0.1], [s, y + 4.9, -0.1], 0.011, C.iron, { ...m, seg: 5 }); P.solid([-0.15, -0.15, 0.15, -0.15, 0.15, 0.15, -0.15, 0.15], y, 3); });
-  });
+  }));
   stationYard(P);
   P.weeds([cx - X - 0.3, cz - Z], [cx - X - 0.3, cz + Z], { per: 1.4 }); P.weeds([cx - X, cz + Z + 0.3], [cx + X, cz + Z + 0.3], { per: 1.2 }); P.leaves(cx - X, cx + X, cz - Z, cz + Z, 90, { y: fl });
 }
