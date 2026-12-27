@@ -50,6 +50,7 @@ export function createOuter(E) {
 
   O.init = async () => {
     try {
+    O.fill = fetch('assets/world/f/list.json').then(r => r.ok ? r.json() : null).then(l => new Set(l || [])).catch(() => null);
     O.signs = Promise.all([fetch('assets/world/signs.json.gz'), fontsReady()]).then(v => v[0]).then(r => r.ok ? gunzipJSON(r) : null).then(j => j && j.tiles).catch(() => null); // what the freeways' signs say, by tile and road (tools/world/freewaysigns.py)
       const r = await fetch('assets/world/index.json'); if (!r.ok) return false;
       const idx = await r.json(); O.idx = idx;
@@ -164,7 +165,8 @@ export function createOuter(E) {
     try {
       const gp = fetch(`assets/world/g/${t.k}.json.gz`).then(r => r.ok ? gunzipJSON(r) : null).catch(() => null); // its roads' heights (tools/world/grades.mjs); without them it works them out itself, and has no bridges
       const r = await fetch(`assets/world/t/${t.k}.json.gz`); if (!r.ok) throw new Error(r.status); t.sg = ((await O.signs) || {})[t.k];
-      const d = await gunzipJSON(r), g = await gp; if (!O.tiles.has(t.k)) return; t.gd = g;
+      const fp = ((await O.fill) || new Set()).has(t.k) ? fetch(`assets/world/f/${t.k}.json.gz`).then(r => r.ok ? gunzipJSON(r) : null).catch(() => null) : null; // the houses the map leaves out on its streets (tools/world/footprints.py)
+      const d = await gunzipJSON(r), g = await gp, f = await fp; if (!O.tiles.has(t.k)) return; t.gd = g; if (f) { d.b ||= []; for (const b of f.b) d.b.push([b[0] * 0.1, b[2] || 0, b[1], 0]); }
       t.d = d; t.prep = prepare(t); O.preps.push(t); tries.delete(t.k); // run a few milliseconds a frame in update()
     } catch (e) {
       console.warn('[outer] tile', t.k, e); t.failed = true;

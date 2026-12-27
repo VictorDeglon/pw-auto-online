@@ -807,6 +807,8 @@ function inSchoolZone(x, z, r = 380) { for (const [sx, sz] of SCHOOLS) if ((sx -
 // game scale (GTA does the same): cars 15% bigger than life, roads and lanes widened to match; buildings, terrain and
 // people stay true to size
 const CAR_SCALE = 1.0, ROAD_SCALE = 1.15; // cars at their real size; roads at least 1.15x the data's, and as wide as the real ones (src/world/roadwidth.js)
+// the houses the map has no word of inside the core, on the streets data/roads.json adds round it (data/corefill.json, tools/world/footprints.py: real outlines): as any other of the core's from here on
+const CORE_FILL = await fetch('data/corefill.json').then(r => r.ok ? r.json() : null).catch(() => null); if (CORE_FILL) for (const b of CORE_FILL.b) D.buildings.push([b[0], 0, b.slice(1), 1, -1, -1, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
 const ROAD_FIT = roadFitter(D.buildings); // a road widens to its real width only as far as the buildings along it allow
 // what the map knows of each road: its lanes, turn lanes, bike lanes and paint, the signs on it, the turns it bans, and the streets
 // round the town poway-data.js left out (data/roads.json, src/world/lanes.js). null (no such file): the old widths by class
@@ -3606,7 +3608,7 @@ function kitCells(name, n, xOf, zOf, parts, place, far, shadowFar) {
   const cells = new Map(), C = 160, where = new Array(n);
   for (let i = 0; i < n; i++) { const k = Math.floor(xOf(i) / C) * 100003 + Math.floor(zOf(i) / C); let c = cells.get(k); if (!c) cells.set(k, c = []); c.push(i); }
   for (const ids of cells.values()) {
-    const meshes = parts.map(P => { const m = new THREE.InstancedMesh(P.geo, P.mat, ids.length); m.name = name; m.castShadow = !!P.cast; m.receiveShadow = true; m.matrixAutoUpdate = false; m.userData.cast = !!P.cast; m.userData.night = !!P.night; return m; });
+    const meshes = parts.map(P => { const m = new THREE.InstancedMesh(P.geo, P.mat, ids.length); m.name = name; m.castShadow = !!P.cast; m.receiveShadow = true; if (P.depth) m.customDepthMaterial = P.depth; m.matrixAutoUpdate = false; m.userData.cast = !!P.cast; m.userData.night = !!P.night; return m; });
     let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
     ids.forEach((i, j) => { place(i, j, meshes); where[i] = [meshes, j]; const x = xOf(i), z = zOf(i); x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); });
     for (const m of meshes) { m.instanceMatrix.needsUpdate = true; m.computeBoundingSphere(); KIT_ROOT.add(m); }
@@ -4592,7 +4594,7 @@ async function buildWorld() {
   const BCX = contextIndex(D.buildings.map(b => b[2]), D.areas, D.pois.map(p => [p[1], p[2], p[3], p[0]])); // what's round each one (src/world/bldgen.js)
   if (SURF && AER.ground) PADS = createPads(PHOTO_R); // hillside houses get graded pads as they register
   { const g = new Map(); for (const p of D.pools || []) { const k = Math.floor(p[0] / 64) * 4096 + Math.floor(p[1] / 64); let a = g.get(k); if (!a) g.set(k, a = []); a.push(p); } POOL_GRID = g; }
-  BCLS = await BCLASS_P; if (BCLS && BCLS.cls && BCLS.cls.length !== D.buildings.length) { console.warn('[bclass] for another poway-data.js: not used'); BCLS = null; }
+  BCLS = await BCLASS_P; if (BCLS && BCLS.cls && CORE_FILL && BCLS.cls.length + CORE_FILL.b.length === D.buildings.length) for (const k of ['cls', 'lev', 'roof']) if (BCLS[k]) BCLS[k] += (k === 'lev' ? '0' : '.').repeat(CORE_FILL.b.length); /* (the filled-in ones: nothing known) */ if (BCLS && BCLS.cls && BCLS.cls.length !== D.buildings.length) { console.warn('[bclass] for another poway-data.js: not used'); BCLS = null; }
   const KEEP = lotKeep(), LOTS = []; // every house first, then the lots round them
   let tB = performance.now(), bi = -1; for (const b of D.buildings) { bi++; if (PHS.phsSkipFlat(b[2]) || onWorks((b[2][0] + b[2][4]) / 2, (b[2][1] + b[2][5]) / 2)) continue; /* (the plant's tanks are its own: waterworks.js) */ { const f = addBuilding(b, true, BCX, bi, KEEP); if (f) LOTS.push(f); } ++count; if (performance.now() - tB > 40) { progress(`Raising buildings… ${count.toLocaleString()}`); await tick(); tB = performance.now(); } } // PHS; drawn chunk by chunk near you (lazyOf)
   for (const f of LOTS) { f(); if (performance.now() - tB > 40) { progress('Laying out the yards…'); await tick(); tB = performance.now(); } }
@@ -4679,7 +4681,7 @@ async function buildWorld() {
   if (ROADS) { let o = 0; for (let i = 0; i < lampSpots.length; i += 3) if (!ROADS.onAsphalt(lampSpots[i], lampSpots[i + 1], 1.2)) { lampSpots[o++] = lampSpots[i]; lampSpots[o++] = lampSpots[i + 1]; lampSpots[o++] = lampSpots[i + 2]; } lampSpots.length = o; }
   {
     const n = lampSpots.length / 3;
-    const where = kitCells('lamps', n, i => lampSpots[i * 3], i => lampSpots[i * 3 + 1], [{ geo: LAMPS.geo.pole, mat: M.lampPole, cast: true }, { geo: LAMPS.geo.head, mat: M.lampHead }, { geo: LAMPS.geo.glow, mat: M.lampGlow, night: true }, { geo: LAMPS.geo.halo, mat: M.lampHalo, night: true }], (i, j, meshes) => {
+    const where = kitCells('lamps', n, i => lampSpots[i * 3], i => lampSpots[i * 3 + 1], [{ geo: LAMPS.geo.pole, mat: M.lampPole, cast: true, depth: LAMPS.mat.shade }, { geo: LAMPS.geo.head, mat: M.lampHead }, { geo: LAMPS.geo.glow, mat: M.lampGlow, night: true }, { geo: LAMPS.geo.halo, mat: M.lampHalo, night: true }], (i, j, meshes) => {
       q.setFromAxisAngle(up, lampSpots[i * 3 + 2]); const x = lampSpots[i * 3], z = lampSpots[i * 3 + 1]; m4.compose(v.set(x, heightAt(x, z), z), q, s.set(1, 1, 1));
       for (const m of meshes) m.setMatrixAt(j, m4);
     }, 700, 110); // 7 m poles read from a long way off (and their heads light up at night)
@@ -4861,7 +4863,7 @@ function* outerKit(t, d, kit, due) {
   if (n) {
     const poles = new THREE.InstancedMesh(LAMPS.geo.pole, M.lampPole, n), heads = new THREE.InstancedMesh(LAMPS.geo.head, M.lampHead, n), glows = new THREE.InstancedMesh(LAMPS.geo.glow, M.lampGlow, n), halos = new THREE.InstancedMesh(LAMPS.geo.halo, M.lampHalo, n);
     for (let i = 0; i < n; i++) { const x = lamps[i * 3], z = lamps[i * 3 + 1]; _kq.setFromAxisAngle(_ku, lamps[i * 3 + 2]); _km.compose(_kv.set(x, heightAt(x, z), z), _kq, _ks); poles.setMatrixAt(i, _km); heads.setMatrixAt(i, _km); glows.setMatrixAt(i, _km); halos.setMatrixAt(i, _km); }
-    poles.castShadow = true; for (const m of [poles, heads, glows, halos]) { m.computeBoundingSphere(); m.matrixAutoUpdate = false; kit.meshes.push(m); t.group.add(m); } // drawn as they become props
+    poles.castShadow = true; poles.customDepthMaterial = LAMPS.mat.shade; for (const m of [poles, heads, glows, halos]) { m.computeBoundingSphere(); m.matrixAutoUpdate = false; kit.meshes.push(m); t.group.add(m); } // drawn as they become props
     for (let i = 0; i < n; i++) { const pr = { kind: 'lamp', x: lamps[i * 3], z: lamps[i * 3 + 1], rot: lamps[i * 3 + 2], i, inst: [poles, heads, glows, halos], alive: true }; addProp(pr); kit.props.push(pr); }
     glows.userData.lod = halos.userData.lod = 1;
   }
