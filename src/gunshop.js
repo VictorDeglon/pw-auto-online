@@ -10,7 +10,6 @@
 // Local metres: x across, z in from the front wall, y over the floor. Seen from the street, +x is to the left.
 import { roomMatrix } from './world/rooms.js';
 import { GUN_LOOKS, GR, gunroom } from './world/roomguns.js';
-import { putModel } from './world/roommodel.js';
 export const SHOP = { W: 6.2, D: 12.6, PORCH: 2.0, RAMP: 1.7 };
 const { W, D, PORCH, RAMP } = SHOP, T = 0.28, H = 3.3, DOOR = 0.98, DH = 2.35, IN = 48, OUT = 140, SEE = 750, IN_X = W - T - 0.015, IN_Z = T + 0.015; // the room's corner: its x runs the other way, seen from the street left to right
 
