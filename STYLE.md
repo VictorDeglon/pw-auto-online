@@ -34,8 +34,9 @@ Real Poway, at real scale, in sun-baked colour. Nothing toy-like, nothing plasti
   - lawn between olive (127, 124, 79) and, watered in a park, warm green (125, 152, 69) [1.6 to 1.8]; trees a dusty grey-green (77, 82, 68)
   - **How:** the light is the shared one: its sun is warm, and the ground it falls on throws it back on walls in the shade, so they are warm too, while a road in the
     shade sees only sky and stays neutral. Three things are Poway's: a thin band of gold dust low in the sky and in the distance (overhead the sky keeps its
-    strong blue), turf with dust in its green, and by day a deepest shade that is a third more open and no more coloured than the sunny side, because the film
-    curve's toe closes it blue first: leaves in the shade are a dusty grey-green, never black-green or brown.
+    strong blue), turf with dust in its green, and by day a deepest shade that is about a third more open, because the film curve's toe closes it blue first and a third of the
+    shade had no blue left at all: leaves in the shade are a deep, rich green, never black-green or brown. **Its colour stays:** a tenth less, no more. Taking
+    out as much as the photograph's dull trees ask for made the whole picture grey.
     It is a hue, not a veil: nothing the sun is on gets paler or softer for it, white trim stays the lightest thing in the picture, black stays near black.
     It gives way at night, and at dusk to the golden hour's own amber.
   - **House paint** in the tracts is cream, sand, butter, peach, tan and dusty sage. Greys lean to stone, blues to dust; no paint is a cold white.

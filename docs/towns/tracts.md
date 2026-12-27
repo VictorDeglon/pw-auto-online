@@ -102,6 +102,9 @@ them. 22,000 plants, the steepest banks first; the rest stays dry grass.
 
 `drawLot` lays them from the house to the sidewalk. **Whose ground a spot is** the nearest footprint decides (`ownGround`), and the sheet is cut along that line: before, two fronts on a bend or a corner lay over each other, one dry front in five, and showed as hard-edged shards. Where the
 ground meets concrete it lies over the edge in a ragged lip, a hand wide here and nothing there, with loose stones or chips on it (`pebA` to `chipF` in `parts.js`, near the camera only). The larger stones are the hills' own scanned granite. `alike.mjs` counts what still lies over a neighbour's.
+The lip has a layer of its own (`put('lip', ...)`, asked.mjs 25): walks and drives are drawn a little nearer than they are, so in the game nothing a centimetre above them showed, though it did in the browser-free pictures, which know no such offset.
+
+**A court in front of a sunken door** (`src/world/pads.js` `cutIn`, asked.mjs 26): the wall along its front ran straight across the front path, at up to 939 of the 4,126 homes (counted on the bare height grid, level lots not taken off). It opens at the door now, with steps where the ground beyond is lower; 11 are left, where another wall of the same court meets the path at a corner.
 
 ### On the street
 
