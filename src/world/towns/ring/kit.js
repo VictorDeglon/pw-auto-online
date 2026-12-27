@@ -13,8 +13,8 @@ import { leafMaterial, swayOf } from './green.js'; import { reflects, watch, pro
 import { drawn } from './drawn.js'; import { floorMaterial } from './floors.js';
 import { lineMaterial } from './courts.js';
 import { drawInk, INK, W as IW, H as IH } from './ink.js';
-import { signMaterial } from './signs.js'; import { skin } from './plaster.js';
-export const N = { panel: 'cast', slab: 'concrete', glass: 'dark', decal: 'felt', ink: 'gloss', wash: 'leather', leaf: 'acoustic', paver: 'vct', domes: 'vct', court: 'epoxy', lines: 'maple', sign: 'check', sand: 'asphalt' }; // (setkit materials this file swaps for its own when the meshes are made)
+import { signMaterial } from './signs.js'; import { skin } from './plaster.js'; import { goldMaterial, words, has, GOLD } from './letters.js';
+export const N = { panel: 'cast', slab: 'concrete', glass: 'dark', decal: 'felt', ink: 'gloss', wash: 'leather', leaf: 'acoustic', paver: 'vct', domes: 'vct', court: 'epoxy', lines: 'maple', sign: 'check', sand: 'asphalt', gold: 'tiltup' }; // (setkit materials this file swaps for its own when the meshes are made)
 export const GLASS = { shop: 0, grey: 1, bronze: 2, green: 3, silver: 4, blue: 5 };
 export const lin = h => { const f = v => (v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; return [f(h >> 16 & 255), f(h >> 8 & 255), f(h & 255)]; };
 export const tone = (h, k) => { const c = Array.isArray(h) ? h : lin(h); return [c[0] * k, c[1] * k, c[2] * k]; };
@@ -124,7 +124,7 @@ function surfaces(C) {
     .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= iCol * iLit * uN * 2.6;'); }; m.customProgramCacheKey = () => 'ring-ink'; // (a face lit from inside carries its colour + 2)
   // what glows without a bulb to be seen. By its colour's red: over 1.4 it burns by day too; under 0.6 a lit panel; between, a lamp behind a lens, grey by day and by night well over white, for the bloom
   { const q = S.glow = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }); q.name = 'ring:glow'; q.userData = { tile: 1, patina: false }; q.onBeforeCompile = sh => { sh.uniforms.uN = C.night; sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uN;').replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= vColor.r > 1.4 ? mix(1.6, 3.6, uN) : vColor.r < 0.6 ? mix(1.0, 2.4, uN) : mix(0.34, 5.0, uN);'); }; q.customProgramCacheKey = () => 'ring-glow'; }
-  S.maple = lineMaterial(THREE, tex); S.check = signMaterial(THREE); // (carved and painted boards: signs.js)
+  S.maple = lineMaterial(THREE, tex); S.check = signMaterial(THREE); S.tiltup = goldMaterial(THREE, C); S.tiltup.userData.sees = true; // (carved and painted boards: signs.js)
   S.felt = new THREE.MeshStandardMaterial({ map: tex(1024, 1024, drawDecals), vertexColors: true, roughness: 0.93, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 }); S.felt.name = 'ring:decal'; S.felt.userData = { tile: 1, patina: false };
   return S;
 }
@@ -150,7 +150,7 @@ function drawDecals(c, W, H) {
 }
 
 // ---------------------------------------------------------------- the yard
-const PAVED = /:vct$/, DARK = /glass|glow|lamp|felt|decal|gloss|water/i; // (what has light or a picture of its own: Y.gloom leaves it alone)
+const PAVED = /:vct$/, DARK = /glass|glow|lamp|felt|decal|gloss|water|tiltup/i; // (what has light or a picture of its own: Y.gloom leaves it alone)
 export function yard(C) {
   const { THREE, K } = C, B = K.begin(), S = surfaces(C), marks = () => { const m = new Map(); for (const [k, b] of B.bins) m.set(k, b.p.length); return m; }, binOf = new Map();
   // whatever fn draws at the origin, moved: local x toward (tx, tz), z to its right-hand side seen from above ((x, y, z) right-handed)
@@ -194,7 +194,7 @@ export function yard(C) {
       const R = Math.min(9, y * 1.9), n = 3; for (let i = 0; i < n; i++) for (let j = 0; j < n - 1; j++) { const a0 = -R + 2 * R * i / n, a1 = a0 + 2 * R / n, d0 = 0.04 + R * j / (n - 1), d1 = d0 + R / (n - 1); Y.wash(p(u + a0, d1), p(u + a1, d1), p(u + a1, d0), p(u + a0, d0), [a0, d1, a1, d1, a1, d0, a0, d0], Math.max(1.6, y * 0.8), k * 0.8, w); } },
     decal(k, a, b, c, d, col = [1, 1, 1]) { const q = DECAL[k]; B.sheet(N.decal, a, b, c, d, col, [q[0], q[1], q[2], q[1], q[2], q[3], q[0], q[3]]); },
     // lettering w metres wide, its lower left corner at (x, y): deep > 0 stands off the wall as cut letters do, their sides dark
-    ink(k, x, y, z, w, o = {}) { const q = INK.cell(k), h = w * q.h / q.w, T = tone(parseInt((o.col || INK.tint(k)).slice(1), 16), 1), uv = [q.u0, q.v0, q.u1, q.v0, q.u1, q.v1, q.u0, q.v1], n = o.deep ? 4 : 1; for (let i = 0; i < n; i++) { const f = i === n - 1, zz = z + (o.deep || 0) * (n > 1 ? i / (n - 1) : 1), c = f ? o.lit ? T.map(v => v + 2) : T : [0.12, 0.12, 0.13]; B.sheet(N.ink, [x, y, zz], [x + w, y, zz], [x + w, y + h, zz], [x, y + h, zz], c, uv); } return h; },
+    ink(k, x, y, z, w, o = {}) { const q = INK.cell(k), h = w * q.h / q.w; if (o.deep && has('@' + k)) { words(B, N.gold, K.mat(N.gold), '@' + k, x + w / 2, y + h / 2, z, w * 0.96, { metal: o.metal || GOLD }); return h; } /* (a name on a wall: cast) */ const T = tone(parseInt((o.col || INK.tint(k)).slice(1), 16), 1), uv = [q.u0, q.v0, q.u1, q.v0, q.u1, q.v1, q.u0, q.v1], n = o.deep ? 4 : 1; for (let i = 0; i < n; i++) { const f = i === n - 1, zz = z + (o.deep || 0) * (n > 1 ? i / (n - 1) : 1), c = f ? o.lit ? T.map(v => v + 2) : T : [0.12, 0.12, 0.13]; B.sheet(N.ink, [x, y, zz], [x + w, y, zz], [x + w, y + h, zz], [x, y + h, zz], c, uv); } return h; },
     done(group, o = {}) { // every four-cornered face keeps four corners, not six
       hangLamps(C, B, S); const out = []; for (const [m0, b] of B.bins) { const nV = b.p.length / 3; if (!nV) continue; const id = m0.name.replace(/^set:/, ''), m = S[id] || m0, wants = !b.raw && m !== S.acoustic && /-w\d/.test(m0.customProgramCacheKey()) /* (it wears: src/world/setkit.js) */, P = [], Nn = [], U = [], Cc = [], E = [], I = [];
         const same = (i, j) => { for (let k = 0; k < 3; k++) if (b.p[i * 3 + k] !== b.p[j * 3 + k] || b.n[i * 3 + k] !== b.n[j * 3 + k]) return false; return b.u[i * 2] === b.u[j * 2] && b.u[i * 2 + 1] === b.u[j * 2 + 1]; }, put = i => { P.push(b.p[i * 3] , b.p[i * 3 + 1], b.p[i * 3 + 2]); Nn.push(b.n[i * 3] * 127, b.n[i * 3 + 1] * 127, b.n[i * 3 + 2] * 127, 0); U.push(b.u[i * 2], b.u[i * 2 + 1]); if (!b.raw) Cc.push(b.c[i * 3], b.c[i * 3 + 1], b.c[i * 3 + 2]); if (wants) { const e = i * 4; if (e + 3 < b.e.length) E.push(b.e[e], b.e[e + 1], b.e[e + 2], b.e[e + 3]); else E.push(9, 18, 9, 18); } return P.length / 3 - 1; };
