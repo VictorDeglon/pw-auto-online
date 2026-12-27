@@ -1,6 +1,10 @@
 // Small things the coast's places share, made with the set kit B in local metres: roofs with real shingles, lamp posts, benches, bins, sinks, viewers, signs on one sheet.
 // Every function takes B first; x, z are the place's own axes (a pier: along it, and to its right), y over the sea.
 export const V = (a, b, t) => a + (b - a) * t;
+import { even } from './evengrade.js';
+// the even line a rail, a wall's top or a walk runs at over ground that isn't: pts [[x, z], ...], ground(x, z) -> y. Answers (x, z) -> y, by the nearest place on the line. wave: how long a hump may be and still be ironed out (m)
+export function evenLine(pts, ground, wave = 70) { const st = 1, P = [], c = [0]; for (let i = 0; i + 1 < pts.length; i++) c.push(c[i] + Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1])); const L = c[c.length - 1], n = Math.max(3, Math.round(L / st)); for (let i = 0, k = 0; i <= n; i++) { const s = i / n * L; while (k + 2 < c.length && c[k + 1] < s) k++; const f = (s - c[k]) / (c[k + 1] - c[k] || 1); P.push([V(pts[k][0], pts[k + 1][0], f), V(pts[k][1], pts[k + 1][1], f)]); }
+  const lam = (1 / (2 * Math.sin(Math.PI * (L / n) / wave))) ** 4, Y = even(P.map(p => ground(...p)), P.map(() => 1), lam); return (x, z) => { let b = 0, bd = 1e9; for (let i = 0; i < P.length; i++) { const d = (P[i][0] - x) ** 2 + (P[i][1] - z) ** 2; if (d < bd) { bd = d; b = i; } } let y = Y[b]; for (const j of [b - 1, b + 1]) if (P[j]) { const u = P[j][0] - P[b][0], v = P[j][1] - P[b][1], t = ((x - P[b][0]) * u + (z - P[b][1]) * v) / (u * u + v * v || 1); if (t > 0) y = V(Y[b], Y[j], Math.min(1, t)); } return y; }; }
 // a hipped roof in courses of shingles, each row lapped over the one below; ridge along the longer side. Returns the ridge's height
 export function hipRoof(B, m, x0, x1, z0, z1, y, slope, over, { c = 0x8a7d6c, course = 0.16, thick = 0.022, trim = 0xe9e6dc, soffit = 0xd8d4c8, cs = null } = {}) {
   const X0 = x0 - over, X1 = x1 + over, Z0 = z0 - over, Z1 = z1 + over, run = Math.min(X1 - X0, Z1 - Z0) / 2, rise = run * slope, n = Math.max(2, Math.round(Math.hypot(run, rise) / course)), base = y - over * slope * 0.35;

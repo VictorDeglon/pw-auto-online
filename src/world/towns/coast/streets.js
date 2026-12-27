@@ -4,7 +4,7 @@
 //   coastLook(o, S)     before a building is planned: which styles this street is made of
 //   coastPlan(P, o, S)  after: its walls, roof, trim and age
 import { TYPE } from '../../bldgen.js';
-import { inland } from './seaside.js';
+import { inland } from './seaside.js'; import { beachTown } from './where.js';
 const pick = (r, L) => { let t = 0; for (const q of L) t += q[1]; let x = r * t; for (const q of L) { x -= q[1]; if (x <= 0) return q[0]; } return L[0][0]; }, fr = (v, k) => { const s = Math.sin(v * 1297.13 + k * 78.233) * 43758.5453; return s - Math.floor(s); };
 const mixC = (a, b, t) => { let o = 0; for (const s of [16, 8, 0]) o |= Math.round(((a >> s) & 255) * (1 - t) + ((b >> s) & 255) * t) << s; return o; };
 // what is painted: [colour, how often]
@@ -32,10 +32,10 @@ const T = {
   'camp-pendleton': { house: [['ranch', 60], ['tract', 40]], strip: [['metal', 70], ['canvas', 30]], shop: SANDS, flats: SANDS, old: 0.4 },
 };
 T.pacific = T['mission-beach'];
-export function coastLook(o, S) { const t = T[o.region]; if (!t) return; let house = t.house; const d = inland(o.x, o.z); if (d < 260 && !t.covenant && o.region !== 'coronado') house = house.map(([k, w]) => [k, k === 'modern' ? w * 1.7 : k === 'cottage' ? w * 1.25 : k === 'ranch' || k === 'tract' ? w * 0.4 : w]); /* the first rows are the dear ones: rebuilt in glass, or never touched */ o.arch = { house, strip: t.strip, civicClay: t.covenant ? 1 : 0.6 }; if (t.covenant && o.zone !== 'rich') o.zone = 'rich'; }
+export function coastLook(o, S) { const rg = beachTown(o.x, o.z, o.region), t = T[rg]; if (!t) return; let house = t.house; const d = inland(o.x, o.z); if (d < 260 && !t.covenant && rg !== 'coronado') house = house.map(([k, w]) => [k, k === 'modern' ? w * 1.7 : k === 'cottage' ? w * 1.25 : k === 'ranch' || k === 'tract' ? w * 0.4 : w]); /* the first rows are the dear ones: rebuilt in glass, or never touched */ o.arch = { house, strip: t.strip, civicClay: t.covenant ? 1 : 0.6 }; if (t.covenant && o.zone !== 'rich') o.zone = 'rich'; }
 const CLAY = [[0xb5694a, 4], [0xa65b3f, 3], [0xc27f5c, 3], [0x94533c, 2]], SILVER = [[0x9a958a, 4], [0x857f74, 3], [0xa8a294, 2], [0x6f6a62, 2]], PALE = [[0xd9d6cc, 3], [0xc2beb2, 2], [0xe6e3da, 2]];
 export function coastPlan(P, o, S) {
-  const t = T[o.region]; if (!t || P.cls === 'v') return; const d = inland(o.x, o.z), salt = Math.max(0, 1 - d / 700), r = k => fr(P.seed + (o.salt || 0), k), home = P.type === TYPE.house || P.type === TYPE.garage, flat = P.type === TYPE.apartment || P.type === TYPE.row, shop = P.type === TYPE.shop || P.type === TYPE.strip, age = Math.min(1, t.old * (0.6 + 0.8 * r(1)) + salt * 0.5), L = P.look, TR = P.trim;
+  const rg = beachTown(o.x, o.z, o.region), t = T[rg]; if (!t || P.cls === 'v') return; const d = inland(o.x, o.z), salt = Math.max(0, 1 - d / 700), r = k => fr(P.seed + (o.salt || 0), k), home = P.type === TYPE.house || P.type === TYPE.garage, flat = P.type === TYPE.apartment || P.type === TYPE.row, shop = P.type === TYPE.shop || P.type === TYPE.strip, age = Math.min(1, t.old * (0.6 + 0.8 * r(1)) + salt * 0.5), L = P.look, TR = P.trim;
   let c = -1;
   if (t.covenant && (home || flat || shop || P.type === TYPE.civic || P.type === TYPE.office)) { // Lilian Rice's village and everything after it: white or cream adobe, low clay roofs, dark wood
     c = pick(r(2), WHITES); P.skin = pick(r(3), [['stucco_lace', 5], ['plaster_smooth', 4], ['plaster_old', 2]]); P.wains = null; if (P.type !== TYPE.garage && S.ortho >= 0.45 && P.area < 2200) { if (P.roof.form === 'flat') Object.assign(P.roof, { form: 'hip', mat: 'clay', pitch: 0.29 + r(4) * 0.05, over: 0.55, parapet: 0, eave: 0, gables: 'none' }); P.mansard = 0; P.raised = 0; P.cornice = false; P.units = 0; } if (P.roof.form !== 'flat') { P.roof.mat = 'clay'; if (P.roof.col < 0) P.roof.col = pick(r(5), CLAY); } if (shop) P.wall = 1; if (TR) { TR.win = 'stucco'; TR.winC = 0x4a3728; if (TR.shutters !== undefined && home) TR.shutters = r(6) < 0.3 ? 0x3f5a4c : null; TR.gutter = null; TR.rejas = home && r(7) < 0.45; TR.rail = 0x232323; }

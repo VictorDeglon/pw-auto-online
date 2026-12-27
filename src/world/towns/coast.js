@@ -6,6 +6,8 @@ import { RUNS } from './coast/bluffruns.js';
 import { cliffs, CAVES } from './coast/cliffs.js';
 import { comber, COMBER, missionSkip } from './coast/mission.js';
 import { walkRun, walkPlants, WALKRUNS, fireRings, RINGSITES } from './coast/boardwalk.js';
+import { BOXES } from './coast/boxes.js';
+import { coastYard } from './coast/yards.js';
 import { under, keep, ours, cut, onFloor, SHAPES } from './coast/floors.js';
 import { coronet, coronetPlants, coronetSkip, CORONET } from './coast/coronet.js';
 import { gather, fewer } from './coast/kit.js';
@@ -15,8 +17,10 @@ import { sunsetDrive, drivePlants, driveSkip, DRIVE } from './coast/drive.js';
 const at = (P, s) => { const l = Math.hypot(P.ux, P.uz), p = [P.ox + P.ux / l * s, P.oz + P.uz / l * s]; return { x: p[0], z: p[1] }; };
 const one = (build, as) => function* (C) { if (as) C = Object.assign(Object.create(C), { K: fewer(C.K, as) }); const it = build(C); if (it && it.next) yield* it; yield* gather(C); deepen(C.THREE, C.group); }; // built, then one mesh a material, then given its depth
 export default {
-  id: 'coast', regions: ['point-loma', 'ocean-beach', 'mission-beach', 'mission-bay', 'pacific-beach', 'la-jolla', 'torrey-pines', 'del-mar', 'solana-beach', 'rancho-santa-fe', 'encinitas', 'carlsbad', 'oceanside', 'camp-pendleton', 'coronado', 'imperial-beach', 'pacific'],
+  id: 'coast', boxes: BOXES, // (shore streets no neighbourhood names)
+  regions: ['point-loma', 'ocean-beach', 'mission-beach', 'mission-bay', 'pacific-beach', 'la-jolla', 'torrey-pines', 'del-mar', 'solana-beach', 'rancho-santa-fe', 'encinitas', 'carlsbad', 'oceanside', 'camp-pendleton', 'coronado', 'imperial-beach', 'pacific'],
   look: coastLook, plan: coastPlan, // what each beach town builds, paints and lets the salt have (streets.js)
+  yard: coastYard, // a house's front yard made the coast's, right after the game planned it
   shapes: SHAPES, onFloor, // the ground at the piers' heads; is there a floor of ours at (x, z)
   cutRoad: cut, // (name, points) -> [points, ...]: a street or path runs up to the floors laid here and stops there; [] when all of it is ours
   skipRoad: ours, // (name, points): the boardwalk, the pier decks and the Cove's walk are laid here, wall, sand and all
