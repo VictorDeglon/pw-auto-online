@@ -5,10 +5,11 @@ import { TRACED as MAIN } from './traced.js';
 import { TRACED2, OFF2 } from './traced2.js';
 import { yard, course, clearing, granite, dirtMat, noise, clamp, sm, rng, face } from './kit.js';
 
-const TRACED = { ...MAIN, ...TRACED2, rangeRoad: [5866, -1669.5, 5874, -1673, 5886, -1683, 5906, -1694, 5930, -1701, 5950, -1706.5, 5961, -1706] }; // (the last: off Route 67 to the outdoor range's parking, invented)
+const TRACED = { ...MAIN, ...TRACED2, rangeRoad: [5866, -1669.5, 5874, -1673, 5886, -1683, 5906, -1694, 5930, -1701, 5950, -1706.5, 5961, -1706],
+  shoreView: [2414, -4868.3, 2408, -4870.4, 2400.2, -4874, 2394.6, -4879.6, 2389.6, -4891.4, 2385.2, -4901.8, 2380.4, -4911.4, 2377, -4919.6, 2371.6, -4925.7, 2366, -4928.4] }; // (the last: off Route 67 to the outdoor range's parking, invented)
 // w: metres wide, bank: the cut's height, stony, litter 0..1, ruts: a truck's wheels apart, logs: timber across it where it climbs, steps: where it is steep, big: boulders beside it, one in so many metres
 export const PATHS = {
-  shoreW: { w: 3, bank: 0.25, stony: 0.25 }, shoreS: { w: 3.2, bank: 0.5, stony: 0.3, ruts: 1.7, logs: 0 }, shoreE: { w: 1.7, bank: 0.55, stony: 0.35, big: 42 }, shoreN: { w: 1.9, bank: 0.5, stony: 0.35, big: 55 },
+  shoreW: { w: 3, bank: 0.25, stony: 0.25 }, shoreS: { w: 3.2, bank: 0.5, stony: 0.3, ruts: 1.7, logs: 0 }, shoreView: { w: 1.15, bank: 0.5, stony: 0.25, tone: 'clay' }, shoreE: { w: 1.7, bank: 0.55, stony: 0.35, big: 42 }, shoreN: { w: 1.9, bank: 0.5, stony: 0.35, big: 55 },
   woodsonRoad: { w: 3.3, bank: 0.8, stony: 0.45, ruts: 1.7, big: 38, wash: 1 }, woodson: { w: 1.25, bank: 0.6, stony: 0.6, steps: 1, big: 13, wash: 1 }, summitRoad: { w: 3, bank: 0.5, stony: 0.5, big: 20 }, towerRoad: { w: 3.6, bank: 0.8, stony: 0.4, ruts: 1.7, big: 30 },
   sumac: { w: 1.4, bank: 0.5, stony: 0.35, big: 50 }, sumac2: { w: 1.4, bank: 0.5, stony: 0.35, big: 50 }, greenValley: { w: 4, bank: 0.7, stony: 0.3, ruts: 1.75, litter: 0.15, logs: 0 }, creekside: { w: 1.3, bank: 0.3, stony: 0.15, litter: 0.7 }, oakGrove: { w: 1.5, bank: 0.25, stony: 0.1, litter: 0.85 }, outlook: { w: 1.1, bank: 0.5, stony: 0.4, steps: 1 },
   damRoad: { w: 3.6, bank: 0.8, stony: 0.4, ruts: 1.7, big: 45 }, campRoad: { w: 3.4, bank: 0.7, stony: 0.35, ruts: 1.7 }, camp2: { w: 2.6, bank: 0.3, stony: 0.2 }, west1: { w: 1.4, bank: 0.5, stony: 0.35 }, west2: { w: 1.4, bank: 0.5, stony: 0.35 }, overlook: { w: 1.4, bank: 0.5, stony: 0.35 },
@@ -19,12 +20,12 @@ export const PATHS = {
   warren: { w: 1.1, bank: 0.55, stony: 0.5, big: 24, steps: 1 }, fry: { w: 1.1, bank: 0.55, stony: 0.5, big: 20, steps: 1 }, oldFry: { w: 1.1, bank: 0.55, stony: 0.55, big: 18, steps: 1 }, coachN: { w: 2.2, bank: 0.6, stony: 0.35, logs: 1 }, ridgeA: { w: 3.2, bank: 0.7, stony: 0.35, ruts: 1.7 }, ridgeB: { w: 3.2, bank: 0.7, stony: 0.35, ruts: 1.7 }, eastRoad: { w: 3.2, bank: 0.7, stony: 0.4, ruts: 1.7, big: 60 },
 };
 // where the map's line runs over a street (metres along it): nothing is laid there. From tools: every path against every road
-const OFF = { ...OFF2, ramonaRoad: [[0, 390]], ramonaSpur: [[172, 240]], ramonaEast: [[504, 1e9]], shoreW: [[0, 10]], summitRoad: [[0, 10]], towerRoad: [[744, 753], [874, 885], [1046, 1056], [1236, 1e9]], sumac: [[614, 635], [925, 1e9]], greenValley: [[0, 22], [400, 1e9]], camp2: [[0, 6]], overlook: [[557, 1e9]], fry: [[477, 510]] };
+const OFF = { ...OFF2, shoreS: [[149, 228]], ramonaRoad: [[0, 390]], ramonaSpur: [[172, 240]], ramonaEast: [[504, 1e9]], shoreW: [[0, 10]], summitRoad: [[0, 10]], towerRoad: [[744, 753], [874, 885], [1046, 1056], [1236, 1e9]], sumac: [[614, 635], [925, 1e9]], greenValley: [[0, 22], [400, 1e9]], camp2: [[0, 6]], overlook: [[557, 1e9]], fry: [[477, 510]] };
 const runs = (id, c) => { const o = []; let a = 0; for (const [u, v] of OFF[id] || []) { const i = Math.round(u / c.step), j = Math.min(c.length - 1, Math.round(v / c.step)); if (i - a > 6) o.push([a, i]); a = j; } if (c.length - 1 - a > 6) o.push([a, c.length - 1]); return o; };
 const NEAR = 110, FAR = 560;
 
 function* close(C, id, o, i0, i1, extra) {
-  yield* granite(C.THREE); const Y = yard(C), c = course(TRACED[id]), R = rng(Math.imul(i0 + 7, 48271) % 2147483646 + 1), stones = [], w = o.w, B = Y.B, X = C.x, Z = C.z; Y.path(c, i0, i1, { ...o, open0: runs(id, c).some(r => r[0] === i0), open1: runs(id, c).some(r => r[1] === i1) }); yield;
+  yield* granite(C.THREE); const Y = yard(C), c = course(TRACED[id]), R = rng(Math.imul(i0 + 7, 48271) % 2147483646 + 1), stones = [], w = o.w, B = Y.B, X = C.x, Z = C.z; Y.tone = o.tone || ''; Y.path(c, i0, i1, { ...o, open0: runs(id, c).some(r => r[0] === i0), open1: runs(id, c).some(r => r[1] === i1) }); yield;
   let log = 0, big = R() * (o.big || 1), step = null; const H = i => Y.h(c[i].x, c[i].z);
   for (let i = i0 + 2; i < i1 - 2; i++) { const q = c[i], rx = -q.tz, rz = q.tx, j = Math.min(c.length - 1, i + 4), k = Math.max(0, i - 4), grade = (H(j) - H(k)) / ((j - k) * c.step), g = Math.abs(grade), y = Y.h(q.x, q.z), cross = Math.abs(Y.h(q.x + rx * 2, q.z + rz * 2) - Y.h(q.x - rx * 2, q.z - rz * 2)) / 4, rocky = o.stony * (0.35 + 1.6 * sm(0.06, 0.4, Math.max(g, cross)) + 0.6 * noise(q.x * 0.05, q.z * 0.05)), LY = Y.lies(q, o), top = LY.y;
     // cobbles kicked to the sides, some still set in the tread; where it is steep, rock comes through
@@ -41,12 +42,12 @@ const nearPath = (x, z, m, id, i) => { const c = course(TRACED[id]); for (let k 
 
 // the same path from far off: a strip of two quads a step, its rim as ragged; the near piece lies over it
 function strip(C, id, o, i0, i1) { const Y = yard(C), c = course(TRACED[id]), p = [], uv = [], col = [], ix = []; let r = 0; for (let i = i0; i <= i1; i += 4) { const q = c[Math.min(i, c.length - 1)], w = o.w * 0.5 + 0.45, base = p.length / 3; for (const [a, e] of [[-w, 0], [-w * 0.55, 1], [w * 0.55, 1], [w, 0]]) { const x = q.x - q.tz * a, z = q.z + q.tx * a; p.push(x, Y.h(x, z) + (e ? 0.03 : -0.02), z); uv.push(a / o.w, q.s); col.push((o.litter || 0) * 0.6, o.stony * 0.7, e); } if (r++) for (let j = 0; j < 3; j++) ix.push(base - 4 + j, base - 3 + j, base + 1 + j, base - 4 + j, base + 1 + j, base + j); }
-  Y.skin(dirtMat(C.THREE, C.K.T), p, uv, col, ix, 'path-far'); }
+  Y.skin(dirtMat(C.THREE, C.K.T, o.tone), p, uv, col, ix, 'path-far'); }
 
 const EXTRA = {}; // id -> what else stands along one path: fn(Y, course, i0, i1, stones, rnd), set by the files that build those places
 export const along = (id, fn) => { (EXTRA[id] ||= []).push(fn); };
 export function pathPlaces() { const out = []; for (const [id, o] of Object.entries(PATHS)) { if (!TRACED[id]) continue; const c = course(TRACED[id]); for (const [len, far] of [[NEAR, 0], [FAR, 1]]) { let k = 0; for (const [a, b] of runs(id, c)) { const n = Math.max(1, Math.round((b - a) * c.step / len)), per = Math.ceil((b - a) / n); for (let i0 = a; i0 < b - 2; i0 += per) { const i1 = Math.min(b, i0 + per), m = c[(i0 + i1) >> 1], s = i0, K = k++; let r = 0; for (let i = i0; i <= i1; i += 8) r = Math.max(r, Math.hypot(c[i].x - m.x, c[i].z - m.z));
         out.push(far ? { id: `far-${id}-${K}`, x: m.x, z: m.z, r: r + 360, near: r + 400, build: C => strip(C, id, o, s, i1) } : { id: `path-${id}-${K}`, x: m.x, z: m.z, r: r + 95, near: r + 130, build: C => close(C, id, o, s, i1, EXTRA[id] ? (...q) => EXTRA[id].forEach(f => f(...q)) : null) }); } } } } return out; }
 export const lineOf = id => TRACED[id] || null, offOf = id => OFF[id] || [];
-export const pathClear = () => Object.entries(PATHS).flatMap(([id, o]) => TRACED[id] ? clearing(TRACED[id], o.w + 0.9, 20) : []);
+export const pathClear = () => Object.entries(PATHS).flatMap(([id, o]) => !TRACED[id] ? [] : id === 'shoreS' ? runs(id, course(TRACED[id])).flatMap(([a, b]) => { const c = course(TRACED[id]), l = []; for (let i = a; i < b; i += 8) l.push(c[i].x, c[i].z); l.push(c[b].x, c[b].z); return clearing(l, o.w + 0.9, 20); }) : clearing(TRACED[id], o.w + 0.9, 20));
 void clamp;

@@ -7,9 +7,11 @@ import { CORRALS, FENCES, GATES, TANKS } from './estates-data.js';
 import { CARTPATHS, BUNKERS } from './golf-data.js';
 import { RAMONA_SHORE } from './dam-data.js';
 import { POWAY, FACE } from './dams.js';
+import { shorePaint } from './shore.js';
 const h1 = (a, b, c = 0) => { const s = Math.sin(a * 12.9898 + b * 78.233 + c * 37.7) * 43758.5453; return s - Math.floor(s); };
 
 export function northPaint(P) {
+  shorePaint(P); // Lake Poway's shore (shore.js)
   // ---- the trails: the tread bare, the grass beside it short, dusty and thin for a step or so either side
   for (const [id, o] of Object.entries(PATHS)) { const line = lineOf(id); if (!line) continue; const c = course(line), skip = offOf(id), N = Math.round(48 / c.step), w = o.w / 2, far = i => { const s = i * c.step; return skip.some(r => s > r[0] && s < r[1]); };
     for (let i = 0; i < c.length - 1; i += N) { if (far(i + 1)) continue; const p = []; for (let k = i; k <= Math.min(c.length - 1, i + N + 1); k += 4) p.push(c[k].x, c[k].z); if (p.length < 4) continue; const busy = 0.7 + 0.5 * noise(c[i].x * 0.01, c[i].z * 0.01); if (P.path) P.path(p, o.ruts ? 0.62 : w * 2, o.ruts ? { ruts: o.ruts } : {}); else P.brush(p, w + 0.35, [-1, -0.8, -0.2, 0.92], { soft: 0.35, rag: 0.22, freq: 1.3, grit: 0.12 }); if (o.ruts) P.brush(p, w + 0.2, [-0.75, -0.8, -0.3, 0.6], { soft: 0.5, rag: 0.3, freq: 1.1, grit: 0.3 }); P.brush(p, w + 1.7 * busy, [-0.35, -0.5, -0.45, 0.2], { soft: 0.8, rag: 0.4, freq: 0.7, grit: 0.5 }); }

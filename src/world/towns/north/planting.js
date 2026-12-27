@@ -8,6 +8,7 @@ import { PATHS, lineOf, offOf } from './paths.js';
 import { CORRALS } from './estates-data.js';
 import { POWAY, FACE } from './dams.js';
 import { RAMONA_SHORE } from './dam-data.js';
+import { shorePlants } from './shore.js';
 const h1 = (a, b, c = 0) => { const s = Math.sin(a * 12.9898 + b * 78.233 + c * 37.7) * 43758.5453; return s - Math.floor(s); };
 const inside = (p, x, z) => { let c = false; for (let i = 0, n = p.length, j = n - 2; i < n; j = i, i += 2) if (p[i + 1] > z !== p[j + 1] > z && x < (p[j] - p[i]) * (z - p[i + 1]) / (p[j + 1] - p[i + 1]) + p[i]) c = !c; return c; };
 // how a spot lies: north 1 .. south -1 (by how steep it is), and how steep
@@ -20,7 +21,7 @@ function ground(clear) { const G = 50, cb = new Map(), pb = new Map(), k = (i, j
 
 export function northPlants(add, U, clear) { const G = ground(clear), off = (x, z, r) => U.offLimits && U.offLimits(x, z, r);
   // one plant, if there is room for its crown (r) and its foot is on nobody's path
-  const set = (sp, x, z, h, r, foot = 0.35) => { if (G.cleared(x, z) || G.cleared(x + foot, z) || G.cleared(x - foot, z) || G.cleared(x, z + foot) || G.cleared(x, z - foot) || !G.room(x, z, r) || off(x, z, r > 3 ? 2.6 : 1.2)) return false; G.take(x, z, r); add(sp, x, z, h); return true; };
+  const set = (sp, x, z, h, r, foot = 0.35, more) => { if (G.cleared(x, z) || G.cleared(x + foot, z) || G.cleared(x - foot, z) || G.cleared(x, z + foot) || G.cleared(x, z - foot) || !G.room(x, z, r) || off(x, z, r > 3 ? 2.6 : 1.2)) return false; G.take(x, z, r); add(sp, x, z, h, more); return true; };
   // brush for a spot: by how it lies, how dense the stand is (0..1) and the dice
   const brush = (x, z, k, u, v) => { const { n, s } = lie(U, x, z), cool = n * 0.6 + (k - 0.5) * 0.9; if (cool > 0.32) return u < 0.42 ? ['scruboak', 2.3 + v * 2.1, 1.7] : u < 0.72 ? ['chapbig', 2.2 + v * 1.7, 1.5] : ['chamise', 1.9 + v * 1.3, 1.2]; if (cool > -0.12) return u < 0.4 ? ['chamise', 1.3 + v * 1.1, 1.0] : u < 0.62 ? ['chapbig', 1.7 + v * 1.2, 1.3] : u < 0.8 ? ['chap', 1.1 + v * 0.9, 1.0] : ['sage', 0.8 + v * 0.7, 0.8]; return u < 0.5 ? ['sage', 0.55 + v * 0.65, 0.75] : u < 0.86 ? ['chamise', 0.9 + v * 0.8, 0.85] : u < 0.93 && s > 0.2 ? ['yucca', 1.1 + v * 1.1, 0.9] : ['chap', 0.9 + v * 0.7, 0.9]; };
 
@@ -33,6 +34,7 @@ export function northPlants(add, U, clear) { const G = ground(clear), off = (x, 
     [3385, -6914, 8.5, 'oak'], [3372, -6905, 9.5, 'oak'], [3360, -6893, 10, 'sycamore'], [3398, -6907, 7.5, 'oak'], [3346, -6884, 9, 'oak'], [3411, -6903, 6.5, 'oak'], [3368, -6884, 8, 'sycamore'], [3377, -6893, 5.5, 'arroyo'], [3352, -6901, 5, 'arroyo'], [3390, -6899, 4.6, 'arroyo'], [3334, -6871, 8, 'oak'], [3355, -6871, 9, 'oak']]) set(sp, x, z, h, sp === 'arroyo' ? 2.4 : 4.6, 1.2);
   rim(POWAY, (x, z) => { const q = 0.36 * (x - 2140) - (z + 5542) * 1; return q < -6 && x > 2136 && x < 2412; }, 0.35); rim(FACE, pond, 0.75);
 
+  shorePlants(set, h1, brush, U, add); // Lake Poway's (shore.js)
   // ---- Lake Ramona's shore: bare, washed ground round most of it (the level goes up and down); where a gully comes in, or the bank turns away from the wind, willow and mulefat at the water's edge
   { const P = RAMONA_SHORE, n = P.length / 2; let run = 0; for (let i = 0; i < n; i++) { const ax = P[i * 2], az = P[i * 2 + 1], j = (i + 1) % n, bx = P[j * 2], bz = P[j * 2 + 1], l = Math.hypot(bx - ax, bz - az) || 1, tx = (bx - ax) / l, tz = (bz - az) / l, s = inside(P, (ax + bx) / 2 - tz * 0.5, (az + bz) / 2 + tx * 0.5) ? -1 : 1; for (let t = 0; t < l; t += 1.7) { const x0 = ax + tx * t, z0 = az + tz * t; let c = 0; for (const e of [22, 34]) { const m = Math.max(2, Math.round(e / 6)), p = P[((i - m + n) % n) * 2], q = P[((i - m + n) % n) * 2 + 1], v = P[((i + m) % n) * 2], w = P[((i + m) % n) * 2 + 1]; c += ((p + v) / 2 - x0) * tz * s - ((q + w) / 2 - z0) * tx * s; } // (a cove: the shore either side lies further out into the lake)
         const head = sm(-7950, -8190, z0), wet = sm(1.5, 9, c) * 0.8 + head * 0.75 + 0.5 * sm(0.62, 0.8, noise(x0 * 0.02, z0 * 0.02)); for (let k = 0; k < 3; k++) { const u = h1(x0, z0, k), v = h1(z0, x0, k + 3); if (u > wet * (0.8 - k * 0.2)) continue; const d = 0.7 + k * 2.3 + v * 1.9, x = x0 - tz * s * d, z = z0 + tx * s * d; if (pond(x, z)) continue; const tall = head > 0.5 && v > 0.55; set('arroyo', x, z, tall ? 3.8 + u * 3.5 : 1.5 + v * 1.7, tall ? 2.2 : 1.1); }
