@@ -300,26 +300,11 @@ export function buildShops(o) {
       if (cat && cat.neon && (h >>> 9) % 3 !== 0) { const nc = ['#ff2d55', '#ff3b30', '#ff9500', '#34c759', '#00c7ff', '#bf5af2'][(h >>> 11) % 6], nu = neonUV(cat.neon, nc); if (nu) panel(B.neon, w, c + (dc > c ? -1 : 1) * Math.min(gw / 2 - 0.9, 1.6), 0.03, base + 1.75, 1.3, 0.33, nu); }
       // the trade's things out front
       const out = cat ? cat.out : [], wd = w.nx, sgn = dc > c ? -1 : 1;
-      if (out.includes('patio') || out.includes('bistro') || out.includes('umbrellas')) { // tables and chairs on the walk, umbrellas over some
-        const n = Math.max(1, Math.min(3, Math.floor((width - 2.2) / 2.4))), tc = out.includes('bistro') ? DARK : (h >>> 13) % 2 ? WHITE : DARK;
-        for (let k = 0; k < n; k++) { const tt = Math.max(c - width / 2 + 0.9, Math.min(c + width / 2 - 0.9, c - sgn * width / 2 + sgn * (1.2 + k * 2.3)));
-          if (Math.abs(tt - dc) < 1.3) continue; const dd = 2.2;
-          box(B.prop, w, tt, dd, base + 0.74, 0.75, 0.04, 0.75, tc); box(B.prop, w, tt, dd, base + 0.36, 0.06, 0.72, 0.06, DARK);
-          for (const [ox, oz, r] of [[-0.62, 0, 0], [0.62, 0, Math.PI]]) { box(B.prop, w, tt + ox, dd + oz, base + 0.45, 0.42, 0.04, 0.42, tc); box(B.prop, w, tt + ox + (r ? 0.2 : -0.2), dd, base + 0.72, 0.04, 0.5, 0.4, tc); for (const lx of [-0.17, 0.17]) for (const lz of [-0.17, 0.17]) box(B.prop, w, tt + ox + lx, dd + lz, base + 0.22, 0.03, 0.44, 0.03, DARK); }
-          if (out.includes('umbrellas') || (out.includes('patio') && (h >>> (15 + k)) & 1)) { box(B.prop, w, tt, dd, base + 1.25, 0.04, 2.5, 0.04, WHITE); cone('prop', w, tt, dd, base + 2.15, base + 2.55, 1.15, rgb(pal[(h + k) % pal.length])); } }
-        if (out.includes('patio') && width >= 7) for (let k = 0; k <= 4; k++) { const tt = c - width / 2 + 0.3 + k * (width - 0.6) / 4; box(B.prop, w, tt, 3.2, base + 0.45, 0.05, 0.9, 0.05, DARK); } // the patio's rail posts
-        if (out.includes('patio') && width >= 7) { box(B.prop, w, c, 3.2, base + 0.88, width - 0.6, 0.04, 0.04, DARK); box(B.prop, w, c, 3.2, base + 0.5, width - 0.6, 0.03, 0.03, DARK); }
-      }
-      if (out.includes('aframe')) { const tt = dc + sgn * -1.4; box(B.prop, w, tt, 1.5, base + 0.5, 0.6, 1.0, 0.06, DARK, 0.15); panel(B.prop, w, tt, 1.54, base + 0.55, 0.5, 0.7, null, [0.12, 0.14, 0.12]); }
-      if (out.includes('bikes')) for (let k = 0; k < 3; k++) { const tt = c - sgn * (width / 2 - 0.6 - k * 0.5); box(B.prop, w, tt, 1.0, base + 0.42, 0.05, 0.84, 0.6, [0.55, 0.57, 0.6]); }
+      if (out.includes('patio') && width >= 7) { for (let k = 0; k <= 4; k++) { const tt = c - width / 2 + 0.3 + k * (width - 0.6) / 4; box(B.prop, w, tt, 3.45, base + 0.45, 0.05, 0.9, 0.05, DARK); } box(B.prop, w, c, 3.45, base + 0.88, width - 0.6, 0.04, 0.04, DARK); box(B.prop, w, c, 3.45, base + 0.5, width - 0.6, 0.03, 0.03, DARK); } // the patio's rail
       if (out.includes('pole')) { const tt = dc + sgn * (dw / 2 + 0.35); box(B.prop, w, tt, 0.18, base + 1.9, 0.16, 0.9, 0.16, WHITE); for (let k = 0; k < 4; k++) box(B.prop, w, tt, 0.27, base + 1.55 + k * 0.22, 0.17, 0.08, 0.02, k % 2 ? [0.1, 0.25, 0.65] : [0.75, 0.08, 0.08]); box(B.prop, w, tt, 0.18, base + 2.4, 0.2, 0.1, 0.2, ALU); box(B.prop, w, tt, 0.18, base + 1.4, 0.2, 0.1, 0.2, ALU); }
       if (out.includes('atm')) { const tt = c + (dc > c ? -1 : 1) * Math.min(gw / 2 - 0.6, 2.2); box(B.prop, w, tt, 0.18, base + 1.15, 0.9, 1.5, 0.3, [0.26, 0.28, 0.3]); panel(B.light, w, tt, 0.34, base + 1.45, 0.35, 0.25, null, [0.35, 0.65, 1]); box(B.prop, w, tt, 0.36, base + 1.1, 0.5, 0.12, 0.08, DARK); box(B.prop, w, tt, 0.25, base + 2.05, 1.1, 0.3, 0.45, rgb(bg)); }
-      if (out.includes('ice')) { const tt = c - sgn * (width / 2 - 0.8); box(B.prop, w, tt, 0.6, base + 0.75, 1.2, 1.5, 0.75, WHITE); panel(B.prop, w, tt, 0.98, base + 1.2, 0.8, 0.35, null, [0.1, 0.4, 0.85]); box(B.prop, w, tt + 0.62, 0.9, base + 0.55, 0.45, 1.1, 0.55, [0.85, 0.12, 0.12]); }
-      if (out.includes('carts')) { const tt = c - sgn * (width / 2 - 1.2); for (let k = 0; k < 6; k++) { box(B.prop, w, tt, 1.0 + k * 0.32, base + 0.75, 0.55, 0.45, 0.85, [0.6, 0.62, 0.65]); box(B.prop, w, tt, 1.0 + k * 0.32, base + 0.35, 0.5, 0.06, 0.8, DARK); } }
       if (out.includes('produce')) for (let k = 0; k < 3; k++) { const tt = c + sgn * (1.6 + k * 1.1); if (Math.abs(tt - dc) < 1.2) continue; box(B.prop, w, tt, 0.9, base + 0.4, 0.9, 0.8, 0.7, WOOD); box(B.prop, w, tt, 0.9, base + 0.84, 0.85, 0.1, 0.65, [[0.85, 0.15, 0.1], [0.95, 0.65, 0.1], [0.35, 0.6, 0.15]][k]); }
-      if (out.includes('bench')) { const tt = c - sgn * (width / 2 - 1.4); box(B.prop, w, tt, 1.6, base + 0.45, 1.6, 0.06, 0.45, WOOD); for (const s of [-0.7, 0.7]) box(B.prop, w, tt + s, 1.6, base + 0.22, 0.06, 0.44, 0.4, DARK); }
-      if ((h >>> 17) % 3 === 0) { const tt = c + (h & 1 ? 1 : -1) * (width / 2 - 0.25); box(B.prop, w, tt, 1.1, base + 0.45, 0.5, 0.9, 0.5, [0.32, 0.3, 0.27]); box(B.prop, w, tt, 1.1, base + 0.93, 0.56, 0.06, 0.56, DARK); } // a trash can
-      if (b.cat !== 'vacant' && (h >>> 19) % 2 === 0) { const tt = c + (h & 4 ? 1 : -1) * (width / 2 - 0.5); box(B.prop, w, tt, 0.6, base + 0.3, 0.7, 0.6, 0.7, [0.55, 0.42, 0.3]); box(B.prop, w, tt, 0.6, base + 0.68, 0.62, 0.18, 0.62, GREEN); } // a planter
+      if (o.things && !b.put) { b.put = true; b.out = out; o.things(b); } // tables, trolleys, bins, planters, boards: real models (src/world/streetplan.js)
       close(Bd, m);
       const s = { name: b.name, type: b.cat === 'vacant' ? 'vacant' : b.type, cat: b.cat, x: b.x, z: b.z, B: Bd, bay: b }; stores.push(s); C.stores = (C.stores || []).concat(s);
     }
