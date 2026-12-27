@@ -7,20 +7,21 @@
 //   const F = createFinish(THREE, { patina, fine, sheet })   patina: createPatina's result (its scans), or null   fine: false on Low and Potato
 //   F.material(fin, copy, vox)   fin: the shop's paint (FIN below), copy: 0..7, how this one has worn, vox: F.block(shop.fill(...))     F.id(name)   F.plain(name, fin)  a stock material
 //   F.see(POST.R.last, camera)  each frame: reflections of what is on the screen      F.room({...})  the room the guns are in, or null
+//   F.hold(k)   1: somebody holds them (their dark shape stands in the metal), 0: nobody
 //   F.CELL   where each engraving is on the sheet
 // Patterns (aP.y * 255): 1 chequered, 2 stippled, 3 brushed along the gun, 4 turned, 5 moulded grain, 6 engraved, 7 heat colours, 8 knurled
 // Wear is in STYLE.md, "Guns".
 const T = { // colour, metal, rough, under (0 itself, 1 steel, 2 aluminium, 3 brass, 4 pale wood), how fast it wears, thin colour
-  nitride: [[0.058, 0.059, 0.062], 0.94, 0.38, 1, 0.75, [0.17, 0.165, 0.155]], blued: [[0.062, 0.070, 0.092], 1, 0.25, 1, 1, [0.13, 0.095, 0.08]], park: [[0.105, 0.109, 0.1], 0.6, 0.56, 1, 0.8, [0.2, 0.2, 0.19]],
-  anod: [[0.05, 0.05, 0.053], 0.78, 0.43, 2, 0.85, [0.24, 0.24, 0.245]], steel: [[0.56, 0.55, 0.52], 1, 0.3, 0, 0.3, [0.5, 0.48, 0.44]], pin: [[0.2, 0.2, 0.2], 1, 0.34, 1, 1, [0.4, 0.39, 0.37]], bright: [[0.62, 0.6, 0.57], 1, 0.2, 0, 0.3, [0.55, 0.53, 0.5]],
+  nitride: [[0.108, 0.110, 0.116], 0.94, 0.36, 1, 0.75, [0.2, 0.195, 0.185]], blued: [[0.112, 0.124, 0.158], 1, 0.24, 1, 1, [0.18, 0.14, 0.12]], park: [[0.138, 0.144, 0.134], 0.6, 0.55, 1, 0.8, [0.23, 0.23, 0.22]],
+  anod: [[0.088, 0.088, 0.093], 0.78, 0.42, 2, 0.85, [0.26, 0.26, 0.265]], steel: [[0.56, 0.55, 0.52], 1, 0.3, 0, 0.3, [0.5, 0.48, 0.44]], pin: [[0.2, 0.2, 0.2], 1, 0.34, 1, 1, [0.4, 0.39, 0.37]], bright: [[0.62, 0.6, 0.57], 1, 0.2, 0, 0.3, [0.55, 0.53, 0.5]],
   brass: [[0.83, 0.63, 0.27], 1, 0.27, 3, 0.5, [0.55, 0.37, 0.14]], copper: [[0.8, 0.46, 0.3], 1, 0.3, 0, 0.4, [0.5, 0.26, 0.15]], gold: [[1, 0.72, 0.31], 1, 0.19, 1, 0.55, [0.8, 0.6, 0.36]], nickel: [[0.7, 0.64, 0.56], 1, 0.17, 3, 0.35, [0.6, 0.55, 0.48]], alu: [[0.8, 0.81, 0.82], 1, 0.36, 0, 0.4, [0.7, 0.7, 0.71]], lead: [[0.3, 0.31, 0.34], 1, 0.55, 0, 0.3, [0.4, 0.41, 0.44]],
-  polymer: [[0.03, 0.03, 0.0315], 0, 0.5, 0, 0.5, [0.035, 0.035, 0.036]], olive: [[0.068, 0.076, 0.044], 0, 0.6, 0, 0.5, [0.1, 0.108, 0.07]], paint: [[0.058, 0.066, 0.038], 0.05, 0.58, 1, 0.95, [0.12, 0.12, 0.1]], tan: [[0.32, 0.235, 0.145], 0.05, 0.55, 1, 0.8, [0.42, 0.33, 0.22]], tanp: [[0.29, 0.215, 0.135], 0, 0.58, 0, 0.5, [0.36, 0.28, 0.19]],
+  polymer: [[0.038, 0.038, 0.0395], 0, 0.48, 0, 0.5, [0.043, 0.043, 0.044]], olive: [[0.068, 0.076, 0.044], 0, 0.6, 0, 0.5, [0.1, 0.108, 0.07]], paint: [[0.058, 0.066, 0.038], 0.05, 0.58, 1, 0.95, [0.12, 0.12, 0.1]], tan: [[0.32, 0.235, 0.145], 0.05, 0.55, 1, 0.8, [0.42, 0.33, 0.22]], tanp: [[0.29, 0.215, 0.135], 0, 0.58, 0, 0.5, [0.36, 0.28, 0.19]],
   green: [[0.052, 0.07, 0.042], 0.05, 0.55, 1, 0.85, [0.1, 0.12, 0.085]], greenp: [[0.05, 0.063, 0.038], 0, 0.58, 0, 0.5, [0.085, 0.1, 0.066]], ox: [[0.105, 0.018, 0.015], 0.1, 0.45, 1, 0.85, [0.22, 0.07, 0.055]], ebony: [[0.017, 0.013, 0.011], 0, 0.4, 0, 0.5, [0.04, 0.03, 0.022]],
   graphite: [[0.075, 0.077, 0.08], 0.2, 0.5, 1, 0.8, [0.17, 0.17, 0.17]], brushed: [[0.56, 0.55, 0.53], 1, 0.33, 0, 0.3, [0.5, 0.48, 0.45]], navy: [[0.022, 0.034, 0.066], 0.1, 0.48, 1, 0.85, [0.07, 0.085, 0.12]], bronze: [[0.23, 0.145, 0.075], 0.45, 0.42, 1, 0.8, [0.33, 0.24, 0.15]],
   cased: [[0.42, 0.36, 0.28], 1, 0.27, 1, 0.45, [0.4, 0.38, 0.35], 5], // case-hardened: straw, brown and blue clouds
   camoW: [[0.062, 0.078, 0.04], 0.05, 0.56, 1, 0.8, [0.15, 0.1, 0.055], 4], camoWp: [[0.062, 0.078, 0.04], 0, 0.58, 0, 0.5, [0.15, 0.1, 0.055], 4], camoA: [[0.36, 0.27, 0.17], 0.05, 0.56, 1, 0.8, [0.17, 0.125, 0.075], 4], camoAp: [[0.36, 0.27, 0.17], 0, 0.58, 0, 0.5, [0.17, 0.125, 0.075], 4], // camouflage: its ground, its second colour; the third is the ground, dark
   camoU: [[0.24, 0.245, 0.25], 0.05, 0.54, 1, 0.8, [0.46, 0.46, 0.45], 4], camoUp: [[0.24, 0.245, 0.25], 0, 0.56, 0, 0.5, [0.46, 0.46, 0.45], 4], camoT: [[0.21, 0.165, 0.08], 0.05, 0.56, 1, 0.8, [0.075, 0.095, 0.045], 6], camoTp: [[0.21, 0.165, 0.08], 0, 0.58, 0, 0.5, [0.075, 0.095, 0.045], 6],
-  walnut: [[0.165, 0.074, 0.032], 0, 0.42, 4, 0.8, [0.26, 0.135, 0.065]], pearl: [[0.74, 0.725, 0.67], 0, 0.16, 0, 0.2, [0.6, 0.57, 0.5], 3], rubber: [[0.016, 0.016, 0.0165], 0, 0.86, 0, 0.3, [0.03, 0.03, 0.031]], hole: [[0.0035, 0.0035, 0.004], 0, 0.95, 0, 0, [0.004, 0.004, 0.004]],
+  walnut: [[0.225, 0.103, 0.046], 0, 0.42, 4, 0.8, [0.31, 0.165, 0.08]], pearl: [[0.74, 0.725, 0.67], 0, 0.16, 0, 0.2, [0.6, 0.57, 0.5], 3], rubber: [[0.016, 0.016, 0.0165], 0, 0.86, 0, 0.3, [0.03, 0.03, 0.031]], hole: [[0.0035, 0.0035, 0.004], 0, 0.95, 0, 0, [0.004, 0.004, 0.004]],
   white: [[0.76, 0.75, 0.7], 0, 0.42, 0, 0.6, [0.5, 0.49, 0.45]], red: [[0.55, 0.022, 0.014], 0, 0.35, 0, 0.5, [0.4, 0.05, 0.04]], fibre: [[0.1, 0.62, 0.08], 0, 0.2, 0, 0.1, [0.1, 0.5, 0.08]], lens: [[0.05, 0.035, 0.08], 0.9, 0.035, 0, 0, [0.05, 0.04, 0.08]], hull: [[0.36, 0.018, 0.014], 0, 0.36, 0, 0.4, [0.42, 0.06, 0.05]], cloth: [[0.09, 0.085, 0.06], 0, 0.95, 0, 0.3, [0.13, 0.12, 0.09]],
 };
 const NAMES = Object.keys(T);
@@ -56,7 +57,7 @@ attribute vec4 aM, aP; flat varying int gK; varying vec4 gE, gU; varying vec3 gP
   const MV = /* glsl */`#include <begin_vertex>
 { gK = int(aM.x * 255.0 + 0.5); gE = vec4(aM.yzw, aP.z); gP = position; gN = normal; gU = vec4(uv, aP.y * 255.0, aP.x); gV = (vec4(-(modelViewMatrix * vec4(position, 1.0)).xyz, 0.0) * modelViewMatrix).xyz; }`;
   const PF = /* glsl */`#include <common>
-uniform sampler2D uSheet; uniform highp sampler2D uTab; uniform vec4 uUse; uniform float uHot; uniform mediump sampler3D uVox; uniform vec4 uVoxAt; uniform vec3 uVoxN; uniform mat4 modelViewMatrix; uniform sampler2D uLast; uniform vec4 uLastK; uniform vec4 uRoom; uniform mat4 uRoomM; uniform vec3 uRoomC[3]; uniform vec4 uRoomL[6]; flat varying int gK; varying vec4 gE, gU; varying vec3 gP, gN, gV; float gAO = 1.0, gRO = 1.0; float gCell(vec3 p, float l) { return textureLod(uVox, (p - uVoxAt.xyz) * uVoxAt.w / uVoxN, l).r; } // uUse: how worn, its own offsets, oil
+uniform sampler2D uSheet; uniform highp sampler2D uTab; uniform vec4 uUse; uniform float uHot; uniform mediump sampler3D uVox; uniform vec4 uVoxAt; uniform vec3 uVoxN; uniform mat4 modelViewMatrix; uniform sampler2D uLast; uniform vec4 uLastK; uniform vec4 uRoom; uniform mat4 uRoomM; uniform vec3 uRoomC[3]; uniform vec4 uRoomL[6]; flat varying int gK; varying vec4 gE, gU; varying vec3 gP, gN, gV; uniform vec4 uHold; uniform vec3 uSelf; float gAO = 1.0, gRO = 1.0, gAnis = 0.0, gOil = 0.0, gFilmA = 0.022; vec3 gTan = vec3(0.0, 0.0, 1.0), gBent = vec3(0.0), gShine = vec3(0.0); float gCell(vec3 p, float l) { return textureLod(uVox, (p - uVoxAt.xyz) * uVoxAt.w / uVoxN, l).r; } // uUse: how worn, its own offsets, oil
 float gh(vec3 p) { p = fract(p * 0.3183099 + vec3(0.71, 0.113, 0.419)); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float gn(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(mix(mix(gh(i), gh(i + vec3(1, 0, 0)), f.x), mix(gh(i + vec3(0, 1, 0)), gh(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(gh(i + vec3(0, 0, 1)), gh(i + vec3(1, 0, 1)), f.x), mix(gh(i + vec3(0, 1, 1)), gh(i + vec3(1, 1, 1)), f.x), f.y), f.z); }
 // a room round the gun: walls where they are, lamps as soft bright strips on its ceiling. rough: how far their edges are smeared
@@ -98,9 +99,9 @@ vec3 gBump(vec3 eye, vec3 n, float h, float fd) { vec3 sx = dFdx(eye), sy = dFdy
   if (pat == 3 || pat == 4) { float s3 = (pat == 4 ? gP.z : an.x > an.y ? P.y : P.x), l = gn(vec3(s3 * 5200.0, pat == 4 ? 0.0 : P.z * 24.0, gU.w * 9.0)) * 0.6 + gn(vec3(s3 * 12000.0, pat == 4 ? 1.0 : P.z * 40.0, 2.0)) * 0.4, k = 1.0 - smoothstep(0.00006, 0.00035, px); h += (l - 0.5) * 0.000018 * k; rough += (l - 0.5) * 0.16 * k + 0.05 * (1.0 - k); col *= 1.0 + (l - 0.5) * 0.14 * k; }
   // wear: thin first, then through to what is under it. High where it is exposed or handled; scanned scratches and a slow noise break it up
   float brk = gn(P * vec3(260.0, 260.0, 95.0) + 21.0), w0 = edge * edge * (0.36 + 0.3 * brk) + rub * 0.26 + (big - 0.5) * 0.66 + (mid - 0.5) * 0.42 + sA.g * 0.14 + (use - 0.5) * 0.62; w0 *= gR.z * smoothstep(0.0, 0.35, edge * 0.75 + rub * 0.75) ; float soft = 0.05 + px * 40.0;
-  float thin = smoothstep(0.34, 0.66, w0), bare = smoothstep(0.71 - soft, 0.76 + soft, w0 + (small - 0.5) * 0.26 + (brk - 0.5) * 0.2), scr = sA.g * smoothstep(0.35, 0.75, big + 0.35 * use) * kF; int under = int(gR.y + 0.5);
+  float thin = smoothstep(0.34, 0.66, w0), bare = smoothstep(0.75 - soft, 0.82 + soft, w0 + (small - 0.5) * 0.26 + (brk - 0.5) * 0.2), scr = sA.g * smoothstep(0.35, 0.75, big + 0.35 * use) * kF; int under = int(gR.y + 0.5);
   col = mix(col, gT.rgb, thin * 0.62 * (1.0 - wood * 0.3)); rough += thin * (poly > 0.5 ? -0.16 : wood > 0.5 ? 0.12 : 0.05);
-  if (under > 0) { vec3 u = under == 1 ? vec3(0.52, 0.505, 0.48) : under == 2 ? vec3(0.78, 0.785, 0.79) : under == 3 ? vec3(0.72, 0.52, 0.24) : vec3(0.36, 0.215, 0.115); float um = under == 4 ? 0.0 : 1.0, sc = under == 4 ? 0.0 : smoothstep(0.55, 0.95, scr * (0.7 + 0.6 * thin)) * 0.55, b = max(bare, sc); u *= (0.86 + 0.2 * small) * (0.7 + 0.3 * smoothstep(0.7, 0.95, w0)); col = mix(col, u, b); metal = mix(metal, um, b); rough = mix(rough, under == 4 ? 0.62 : 0.3 + 0.14 * mid, b); h -= bare * 0.00002; }
+  if (under > 0) { vec3 u = under == 1 ? vec3(0.45, 0.437, 0.415) : under == 2 ? vec3(0.62, 0.625, 0.63) : under == 3 ? vec3(0.72, 0.52, 0.24) : vec3(0.36, 0.215, 0.115); float um = under == 4 ? 0.0 : 1.0, sc = under == 4 ? 0.0 : smoothstep(0.55, 0.95, scr * (0.7 + 0.6 * thin)) * 0.55, b = max(bare, sc); u *= (0.86 + 0.2 * small) * (0.7 + 0.3 * smoothstep(0.7, 0.95, w0)); col = mix(col, u, b); metal = mix(metal, um, b); rough = mix(rough, under == 4 ? 0.62 : 0.34 + 0.16 * mid, b); h -= bare * 0.00002; }
   // tarnish on brass, copper and silver: brown where nothing rubs
   if (metal > 0.9 && under != 1 && under != 2) { float tn = smoothstep(0.4, 0.75, big * 0.6 + mid * 0.4 + (1.0 - ao) * 0.5 - edge * 0.35 - rub * 0.2); col = mix(col, gT.rgb, tn * 0.45); rough += tn * 0.12; }
   if (pat == 7) { float t = clamp((gU.x), 0.0, 1.0) + (mid - 0.5) * 0.12; vec3 hc = mix(vec3(0.56, 0.5, 0.4), vec3(0.62, 0.4, 0.16), smoothstep(0.1, 0.35, t)); hc = mix(hc, vec3(0.34, 0.13, 0.2), smoothstep(0.35, 0.55, t)); hc = mix(hc, vec3(0.1, 0.16, 0.36), smoothstep(0.55, 0.75, t)); hc = mix(hc, vec3(0.22, 0.27, 0.32), smoothstep(0.75, 1.0, t)); col = mix(col, hc, 0.75 * (1.0 - bare * 0.5)); metal = 1.0; }
@@ -110,22 +111,46 @@ vec3 gBump(vec3 eye, vec3 n, float h, float fd) { vec3 sx = dFdx(eye), sy = dFdy
   float seam = smoothstep(0.75, 0.3, ao); if (poly < 0.5 && wood < 0.5) { col *= 1.0 - 0.35 * seam; rough = mix(rough, rough * 0.72, seam * 0.7); }
   float upw = (vec4(normal, 0.0) * viewMatrix).y, dust = (sB.r * 0.5 + 0.3) * (0.1 * smoothstep(0.3, 0.9, upw) + 0.42 * smoothstep(0.62, 0.25, ao)) * (0.4 + 0.9 * use) * smoothstep(0.35, 0.7, big + 0.2); col = mix(col, vec3(0.27, 0.235, 0.19), dust * 0.55); rough = mix(rough, 0.9, dust * 0.8); metal *= 1.0 - 0.7 * dust;
   float marks = sB.b * (0.35 + 0.65 * smoothstep(0.35, 0.65, gn(P * 24.0 + 5.0))); rough += marks * 0.13 * (1.0 - smoothstep(0.4, 0.75, rough)) + (sA.b - 0.5) * 0.12 + scr * 0.1 + (big - 0.5) * 0.09; h -= scr * 0.00003 + (1.0 - smoothstep(0.3, 0.7, mid)) * 0.000006 * metal; col *= 0.94 + 0.12 * mid;
+  if (gK == ${id('lens')}) col = mix(vec3(0.075, 0.03, 0.12), vec3(0.03, 0.1, 0.055), pow(1.0 - clamp(dot(vO, gN), 0.0, 1.0), 1.6) + 0.35 * (big - 0.5)); // the coating
   if (uHot > 0.0) { float hz = uHot * smoothstep(0.35, 0.8, soot); totalEmissiveRadiance += vec3(1.0, 0.13, 0.02) * hz * hz * 0.5; }
-  diffuseColor.rgb = max(col, vec3(0.0)); roughnessFactor = clamp(rough + 0.25 * smoothstep(0.0003, 0.003, px) * metal * 0.4, 0.05, 1.0); metalnessFactor = clamp(metal, 0.0, 1.0); normal = gBump(-vViewPosition, normal, h, faceDirection); gAO = clamp(ao, 0.0, 1.0); }
+  diffuseColor.rgb = max(col, vec3(0.0)); roughnessFactor = clamp(rough + 0.25 * smoothstep(0.0003, 0.003, px) * metal * 0.4, 0.05, 1.0); metalnessFactor = clamp(metal, 0.0, 1.0); normal = gBump(-vViewPosition, normal, h, faceDirection); gAO = clamp(ao, 0.0, 1.0);
+  { bool turned = pat == 4; vec3 td = turned ? cross(vec3(0.0, 0.0, 1.0), gN) : an.z > 0.92 ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0); td = (modelViewMatrix * vec4(td, 0.0)).xyz; td -= normal * dot(normal, td); float tl = length(td), clean = (1.0 - s4) * (1.0 - dust); gTan = tl > 1e-4 ? td / tl : vec3(0.0); gAnis = tl > 1e-4 ? metal * clean * (pat == 3 || turned ? 0.78 : gR.x < 0.37 ? 0.42 : 0.18) : 0.0; // which way it was cut
+    gOil = poly > 0.5 ? 0.12 * rub : gR.x > 0.8 || metal < 0.02 && wood < 0.5 ? 0.0 : clean * (wood > 0.5 ? 0.5 : 0.42 + 0.33 * seam + 0.5 * (big - 0.5)); gOil = clamp(gOil * (1.0 - 0.5 * scr), 0.0, 1.0); gFilmA = 0.014 + 0.03 * marks + 0.02 * (1.0 - kF); } }
 #include <normal_fragment_maps>`; // (the rain of src/patina.js lies over it)
+  // light on machined and oiled metal: a highlight drawn out across the cutter's lines (gAnis, along gTan), and the thin sharp shine of the oil over it (gOil)
+  const GD = /* glsl */`#include <lights_physical_pars_fragment>
+float gFilm(float c) { return 0.04 + 0.96 * pow(1.0 - c, 5.0); }
+void gDirect(const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 N, const in vec3 V, const in vec3 geometryClearcoatNormal, const in PhysicalMaterial m, inout ReflectedLight r) {
+  vec3 L = directLight.direction; float nl = saturate(dot(N, L)); if (nl <= 0.0) return; vec3 ir = nl * directLight.color, H = normalize(L + V), sp; float vh = saturate(dot(V, H)), nh = saturate(dot(N, H)), nv = saturate(dot(N, V)) + 1e-4, a = max(m.roughness * m.roughness, 0.0025); r.directDiffuse += ir * BRDF_Lambert(m.diffuseColor);
+  if (gAnis > 0.01) { vec3 b = cross(N, gTan); float at = max(a * (1.0 - gAnis), 0.002), ab = min(a * (1.0 + gAnis), 1.0), x = dot(gTan, H) / at, y = dot(b, H) / ab, d = x * x + y * y + nh * nh; sp = F_Schlick(m.specularColor, m.specularF90, vh) * min(RECIPROCAL_PI / max(at * ab * d * d, 1e-6), 400.0) * 0.5 / (nl * length(vec3(at * dot(gTan, V), ab * dot(b, V), nv)) + nv * length(vec3(at * dot(gTan, L), ab * dot(b, L), nl)) + 1e-4); }
+  else sp = BRDF_GGX(L, V, N, m);
+  if (gOil > 0.01) { float f = gOil * gFilm(vh); sp = sp * (1.0 - f) + f * min(D_GGX(gFilmA, nh), 400.0) * V_GGX_SmithCorrelated(gFilmA, nl, nv); }
+  r.directSpecular += ir * sp; }
+#undef RE_Direct
+#define RE_Direct gDirect`;
+  // what the corners keep back, they give in the colour of the parts round them
   const AF = /* glsl */`#include <aomap_fragment>
-{ float nv = saturate(dot(geometryNormal, geometryViewDir)), so = clamp(pow(nv + gAO, exp2(-16.0 * material.roughness - 1.0)) - 1.0 + gAO, 0.0, 1.0); reflectedLight.indirectDiffuse *= gAO; reflectedLight.indirectSpecular *= min(so, mix(gRO, 1.0, 0.06)); }`;
-  // what it reflects: the room it is in, or the sky (three's own), and in its glancing sides what is on the screen behind it
-  const RF = /* glsl */`#include <lights_fragment_maps>
+{ float nv = saturate(dot(geometryNormal, geometryViewDir)), so = clamp(pow(nv + gAO, exp2(-16.0 * material.roughness - 1.0)) - 1.0 + gAO, 0.0, 1.0), oc = min(so, mix(gRO, 1.0, 0.06)); vec3 al = material.diffuseColor, near = (irradiance + iblIrradiance) * RECIPROCAL_PI * uSelf;
+#if NUM_DIR_LIGHTS > 0
+  near += directionalLights[0].color * uSelf * 0.07;
+#endif
+  reflectedLight.indirectDiffuse *= max(vec3(gAO), ((gAO * (2.0404 * al - 0.3324) + (-4.7951 * al + 0.6417)) * gAO + (2.7552 * al + 0.6903)) * gAO); reflectedLight.indirectSpecular = reflectedLight.indirectSpecular * oc + material.specularColor * near * (1.0 - oc) + gShine * oc; }`;
+  // what it reflects: the room it is in, or the sky (three's own), and in its glancing sides what is on the screen behind it; whoever holds it stands in the way
+  const RF = () => /* glsl */`{ vec3 at = cross(gTan, geometryViewDir), bn = cross(at, gTan); float k = gAnis * saturate(5.0 * material.roughness) * 0.6; gBent = k > 0.005 ? normalize(mix(geometryNormal, normalize(bn + geometryNormal * 1e-3), k)) : geometryNormal; }
+${THREE.ShaderChunk.lights_fragment_maps.replace(/getIBLRadiance\(\s*geometryViewDir,\s*geometryNormal,\s*material\.roughness\s*\)/, 'getIBLRadiance( geometryViewDir, gBent, material.roughness )')}
 #ifdef RE_IndirectSpecular
-{ vec3 rv = reflect(-geometryViewDir, geometryNormal); rv = normalize(mix(rv, geometryNormal, material.roughness * material.roughness)); vec3 rw = inverseTransformDirection(rv, viewMatrix), nw = inverseTransformDirection(geometryNormal, viewMatrix);
+{ vec3 r0 = reflect(-geometryViewDir, geometryNormal), rv = reflect(-geometryViewDir, gBent); rv = normalize(mix(rv, gBent, material.roughness * material.roughness)); vec3 rw = inverseTransformDirection(rv, viewMatrix), nw = inverseTransformDirection(geometryNormal, viewMatrix); float film = gOil * gFilm(saturate(dot(geometryNormal, geometryViewDir))); vec3 sharp = vec3(0.0);
 #ifndef USE_ENVMAP
 #if NUM_HEMI_LIGHTS > 0
-  radiance += mix(hemisphereLights[0].groundColor, hemisphereLights[0].skyColor, smoothstep(-0.12 - material.roughness * 0.5, 0.12 + material.roughness * 0.5, rw.y)) * 1.4;
+  radiance += mix(hemisphereLights[0].groundColor, hemisphereLights[0].skyColor, smoothstep(-0.12 - material.roughness * 0.5, 0.12 + material.roughness * 0.5, rw.y)) * 1.4; sharp = radiance;
 #endif
+#else
+  if (film > 0.004 && uRoom.x <= 0.0) sharp = getIBLRadiance(geometryViewDir, geometryNormal, 0.16);
 #endif
-  if (uRoom.x > 0.0) { vec3 wp = cameraPosition + transpose(mat3(viewMatrix)) * -vViewPosition; radiance = gRoomSee(wp, rw, material.roughness); iblIrradiance = PI * mix(mix(uRoomC[0], uRoomC[1], smoothstep(0.1, -0.9, nw.y)), uRoomC[2] + vec3(uRoom.w * 0.06), smoothstep(-0.3, 0.9, nw.y)); }
-  if (uLastK.x > 0.0 && rv.z < -0.02) { vec2 s = rv.xy * uLastK.yz / -rv.z, e = smoothstep(vec2(1.0), vec2(0.72), abs(s)); float k = e.x * e.y * smoothstep(0.02, 0.3, -rv.z) * uLastK.w; radiance = mix(radiance, texture2D(uLast, s * 0.5 + 0.5).rgb * uLastK.x, k); } }
+  if (uRoom.x > 0.0) { vec3 wp = cameraPosition + transpose(mat3(viewMatrix)) * -vViewPosition; radiance = gRoomSee(wp, rw, material.roughness); if (film > 0.004) sharp = gRoomSee(wp, inverseTransformDirection(r0, viewMatrix), 0.14); iblIrradiance = PI * mix(mix(uRoomC[0], uRoomC[1], smoothstep(0.1, -0.9, nw.y)), uRoomC[2] + vec3(uRoom.w * 0.06), smoothstep(-0.3, 0.9, nw.y)); }
+  if (uLastK.x > 0.0 && rv.z < -0.02) { vec2 s = rv.xy * uLastK.yz / -rv.z, e = smoothstep(vec2(1.0), vec2(0.72), abs(s)); float k = e.x * e.y * smoothstep(0.02, 0.3, -rv.z) * uLastK.w; vec3 seen = texture2D(uLast, s * 0.5 + 0.5).rgb * uLastK.x; radiance = mix(radiance, seen, k); sharp = mix(sharp, seen, k); }
+  if (uHold.w > 0.0) { vec3 d = normalize((vec4(rv, 0.0) * modelViewMatrix).xyz); vec2 c = uHold.xy - gP.xz; float dd = max(dot(d.xz, d.xz), 1e-3), t = dot(c, d.xz) / dd, y = gP.y + d.y * t, k = uHold.w * step(0.0, t) * (1.0 - smoothstep(uHold.z * 0.55, uHold.z * 1.2 + material.roughness * 0.3, length(c - d.xz * t))) * smoothstep(0.6, 0.3, y); vec3 dim = (irradiance + iblIrradiance) * 0.035; radiance = mix(radiance, dim, k); sharp = mix(sharp, dim, k); float away = 1.0 - 0.4 * uHold.w * saturate(dot(normalize(vec3(c.x, 0.0, c.y)), gN)); irradiance *= away; iblIrradiance *= away; }
+  gShine = sharp * film; radiance *= 1.0 - film; }
 #endif`;
   // the sun (the first lamp far off) is followed through the cells: soft where the gun shades itself
   const LF = THREE.ShaderChunk.lights_fragment_begin.replace(/getDirectionalLightInfo\(\s*directionalLight,\s*directLight\s*\);/, m => m + `
@@ -135,20 +160,23 @@ vec3 gBump(vec3 eye, vec3 n, float h, float fd) { vec3 sx = dFdx(eye), sy = dFdy
 `);
 
   let blocks = 0; const mats = new Map(), USE = [0.42, 0.3, 0.56, 0.36, 0.5, 0.66, 0.24, 0.47];
-  const black = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); black.needsUpdate = true; const seen = { uLast: { value: black }, uLastK: { value: new THREE.Vector4() }, uRoom: { value: new THREE.Vector4() }, uRoomM: { value: new THREE.Matrix4() }, uRoomC: { value: [new THREE.Color(), new THREE.Color(), new THREE.Color()] }, uRoomL: { value: Array.from({ length: 6 }, () => new THREE.Vector4()) } };
+  const black = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); black.needsUpdate = true; const seen = { uLast: { value: black }, uLastK: { value: new THREE.Vector4() }, uRoom: { value: new THREE.Vector4() }, uHold: { value: new THREE.Vector4() }, uRoomM: { value: new THREE.Matrix4() }, uRoomC: { value: [new THREE.Color(), new THREE.Color(), new THREE.Color()] }, uRoomL: { value: Array.from({ length: 6 }, () => new THREE.Vector4()) } };
   const none = block({ data: new Uint8Array(1), n: [1, 1, 1], lo: [-9, -9, -9], cell: 1 });
   function block(v) { const t = new THREE.Data3DTexture(v.data, ...v.n); t.format = THREE.RedFormat; t.type = THREE.UnsignedByteType; t.minFilter = v.n[0] > 1 ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = v.n[0] > 1; t.unpackAlignment = 1; t.needsUpdate = true; return { tex: t, at: new THREE.Vector4(...v.lo, 1 / v.cell), n: new THREE.Vector3(...v.n), id: v.n[0] > 1 ? ++blocks : 0 }; }
+  const self = fin => { const q = T[fin ? FIN[fin][0] : 'nitride'][0], f = fin ? FIN[fin][1] : 'polymer', w = (T[f] || T.polymer)[0]; return new THREE.Color(q[0] * 0.65 + w[0] * 0.35 + 0.03, q[1] * 0.65 + w[1] * 0.35 + 0.03, q[2] * 0.65 + w[2] * 0.35 + 0.03); }; // the colour its parts throw on each other
   function material(fin = 0, copy = 0, vox = none) {
     const k = vox.id * 1024 + fin * 8 + (copy & 7); let m = mats.get(k); if (m) return m;
     m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 1 }); m.name = 'gun'; if (fine) m.defines.GUN_FINE = 1; m.userData.patina = { style: 'none' }; m.envMapIntensity = 1.25;
-    const u = m.userData.u = { uTab: { value: table(fin) }, uSheet: { value: sheet }, uUse: { value: new THREE.Vector4(USE[copy & 7], copy * 0.73, copy * 1.31, copy * 0.41) }, uHot: { value: 0 }, uVox: { value: vox.tex }, uVoxAt: { value: vox.at }, uVoxN: { value: vox.n }, ...seen };
-    m.onBeforeCompile = s => { Object.assign(s.uniforms, u); s.vertexShader = s.vertexShader.replace('#include <common>', PV).replace('#include <begin_vertex>', MV); s.fragmentShader = s.fragmentShader.replace('#include <common>', PF).replace('#include <normal_fragment_maps>', MF).replace('#include <lights_fragment_begin>', LF).replace('#include <lights_fragment_maps>', RF).replace('#include <aomap_fragment>', AF); };
-    m.customProgramCacheKey = () => 'gun-finish-3' + (fine ? 'f' : ''); mats.set(k, m); return m;
+    const u = m.userData.u = { uTab: { value: table(fin) }, uSheet: { value: sheet }, uUse: { value: new THREE.Vector4(USE[copy & 7], copy * 0.73, copy * 1.31, copy * 0.41) }, uHot: { value: 0 }, uSelf: { value: self(fin) }, uVox: { value: vox.tex }, uVoxAt: { value: vox.at }, uVoxN: { value: vox.n }, ...seen };
+    m.onBeforeCompile = s => { Object.assign(s.uniforms, u); s.vertexShader = s.vertexShader.replace('#include <common>', PV).replace('#include <begin_vertex>', MV); s.fragmentShader = s.fragmentShader.replace('#include <common>', PF).replace('#include <normal_fragment_maps>', MF).replace('#include <lights_fragment_begin>', LF).replace('#include <lights_fragment_maps>', RF()).replace('#include <lights_physical_pars_fragment>', GD).replace('#include <aomap_fragment>', AF); };
+    m.customProgramCacheKey = () => 'gun-finish-4' + (fine ? 'f' : ''); mats.set(k, m); return m;
   }
   // once a frame: what is on the screen (POST.R.last, the frame before) and the camera it was seen with; null: nothing
   function see(last, cam, k = 0.85) { const K = seen.uLastK.value; if (!last || !cam) { K.x = 0; return; } seen.uLast.value = last.tex; const e = cam.projectionMatrix.elements; K.set(last.k, e[0], e[5], k); }
   // the room the guns are in, or null: { matrix (room to world, its origin in the middle), size [w, h, d], wall, floor, ceil (what they send out, linear), lamps [[x, z, half width, half length]...] on the ceiling, glow }
   function room(q) { const R = seen.uRoom.value; if (!q) { R.x = 0; return; } R.set(q.size[0] / 2, q.size[1] / 2, q.size[2] / 2, q.glow ?? 6); seen.uRoomM.value.copy(q.matrix).invert(); seen.uRoomC.value[0].setRGB(...q.wall); seen.uRoomC.value[1].setRGB(...q.floor); seen.uRoomC.value[2].setRGB(...q.ceil); seen.uRoomL.value.forEach((v, i) => { const l = q.lamps[i]; if (l) v.set(...l); else v.set(0, 0, 0, 0); }); }
+  // somebody holds them: a body behind and a little to the left, in the gun's own metres; k 0: they lie on a bench
+  function hold(k = 1, x = 0.1, z = -0.44, r = 0.21) { seen.uHold.value.set(x, z, r, k); }
   // stock materials of the same colours, for whoever puts the guns into a light of its own (src/world/roommodel.js)
   const plains = new Map(); let grain = null;
   function plain(name, fin = 0) {
@@ -156,6 +184,6 @@ vec3 gBump(vec3 eye, vec3 n, float h, float fd) { vec3 sx = dFdx(eye), sy = dFdy
     if (n === 'walnut') { if (!grain) { const c = document.createElement('canvas'); c.width = c.height = 4; const g = c.getContext('2d'); g.fillStyle = '#7a4a2a'; g.fillRect(0, 0, 4, 4); grain = new THREE.CanvasTexture(c); } m.map = grain; } plains.set(n, m); return m;
   }
   function drop(vox) { if (!vox.id) return; for (const [k, m] of mats) if ((k / 1024 | 0) === vox.id) { m.dispose(); mats.delete(k); } vox.tex.dispose(); } // a gun nobody has any more
-  return { id, material, see, room, block, drop, plain, CELL, NAMES, table: T, sheet, glsl: { PV, MV, PF, MF, AF, RF } };
+  return { id, material, see, room, hold, block, drop, plain, CELL, NAMES, table: T, sheet, glsl: { PV, MV, PF, MF, AF, RF, GD } };
 }
 export { FIN, NAMES };

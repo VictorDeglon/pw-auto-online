@@ -7944,7 +7944,7 @@ function updateGun(dt) {
     if (U) { if (U.barrels) U.barrels.rotation.z += GUN.spin * 34 * dt;
       if (U.mag && (w.id === 'rpg' || w.id === 'gl')) { const k = R ? R.t / R.dur : 1, out = k < 0.14 ? 0 : k < 0.26 ? (k - 0.14) / 0.12 : k < 0.44 ? 1 : k < 0.56 ? 1 - (k - 0.44) / 0.12 : 0; if (w.id === 'rpg') { U.mag.visible = R ? k > 0.44 : inMag(w) > 0; U.mag.position.z = out * 0.35; } else { U.mag.visible = out < 1; U.mag.position.y = -out * 0.13; } }
       if (U.laser) U.laser.visible = player.aiming || mouseDown; if (U.material) { const h = Math.max(0, GFXG.heat - 0.9) * 1.1; U.material.userData.u.uHot.value = h; } GFXG.barrelSmoke(m.localToWorld(_gunp.copy(U.muzzle)), dt, U.device); } }
-  { const S = GSHOPS && !player.inCar && GSHOPS.roomAt(player.pos.x, player.pos.z, player.pos.y); GMOD.finish.room(S ? GSHOPS.probe(S) : RANGES ? RANGES.probe(player.pos) : null); GMOD.finish.see(PATINA && POST.R ? POST.R.last : null, camera); } // what the metal reflects: the room, and what was on the screen
+  { const S = GSHOPS && !player.inCar && GSHOPS.roomAt(player.pos.x, player.pos.z, player.pos.y); GMOD.finish.room(S ? GSHOPS.probe(S) : RANGES ? RANGES.probe(player.pos) : null); GMOD.finish.see(PATINA && POST.R ? POST.R.last : null, camera); GMOD.finish.hold(GUNSTAGE.D ? 0 : 1); } // what the metal reflects: the room, and what was on the screen
   GFXG.update(dt);
 }
 const gunText = w => { const G = gunSpec(w), all = player.arsenal[w.id] | 0; if (!G || !G.mag) return `${w.name} ${all}`; return GUN.rel ? `${w.name} reloading` : `${w.name} ${inMag(w)} / ${all - inMag(w)}`; };

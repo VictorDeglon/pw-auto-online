@@ -540,6 +540,13 @@ Tried out on paper, steel and clay. Nothing here adds blood or wounds; what a hi
 - **Metal shows what is round it.** Outdoors the sky, the land and the line between them; what is on the screen behind the gun shows in its
   glancing sides; indoors the lamps run along it as long soft streaks. A corner reflects the corner beside it, not the sky. Without a
   reflection a dark gun is a hole in the picture, so even Low gets a plain sky and ground.
+- **How light falls on a gun.** A black gun is dark grey steel that throws back a tenth of the sky, never a hole. On ground, brushed and turned metal
+  the highlight is drawn out across the cutter's lines, not a round spot. A film of oil lies over the metal and over oiled walnut: a second, sharp,
+  faint shine on top of the soft one, strongest at a glancing angle, gone where there is dust or soot. In corners the parts light each other with
+  their own colour instead of going black. Whoever holds it stands in its reflection, so the back of a gun is darker than the front. Coated glass
+  turns from violet to green as it tilts. Bright wear is grey steel with a soft edge, not chalk.
+- **Triggers** are hollow at the front where the finger lies, the tip curling forward, crowned or ribbed, a narrower web behind, hung on the pin you can
+  see, through a slot in the frame, with 5 mm of room under the tip.
 - **Relief is depth, not print.** Chequering, knurling, stippling and engraving are seen into from the side: the near walls hide the far ones and the
   bottoms go dark with oil and dust. Cast and blasted parts have a fine grain, milled ones their cutter's passes, and scratches are grooves.
 - **It moves on springs.** A shot drives the gun back into the hands and up about the grip in under 20 ms, and it comes back past the middle once and
