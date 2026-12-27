@@ -47,8 +47,8 @@ Over on triangles: the park green and the west centre. Over on draws: nearly all
 
 ## What was seen, and where
 - **In the running game (a real graphics chip, afternoon light, 27 December):** the station from the places of three photographs, the barn from two, the barn at night, the train, Midland Road's north row, the library's back. The shapes of the station and the barn match their photographs closely. The shade under eaves was far too dark and blue, paint peeled evenly like camouflage, the yard was too orange, the lamps by the barn's name threw almost no light.
-- **Without a browser, with the real scans, sun and shadows (the software renderer):** what was corrected after that: the barn's front with its new name board, the new engine and the orange cars, City Hall's entrance, the sheriff's arcade, the bank, both shop rows, the library.
-- **Written after both and not seen yet:** sunlight thrown back into shade, the stronger lamps and how they are picked, the calmer yard ground (shader changes: all of the town's materials compile in Node with the game's own patches in three.js, but no browser has drawn them), the calmer stucco and the paler roof tiles, the fire station's hose rack.
+- **Without a browser, with the real scans, sun and shadows (the software renderer):** what was corrected after that: the barn's front with its new name board, the new engine and the orange cars, City Hall's entrance, the sheriff's arcade, the fire station, the bank, both shop rows, the library.
+- **Written after both and not seen yet:** sunlight thrown back into shade, the stronger lamps and how they are picked, the calmer yard ground (shader changes: all of the town's materials compile in Node with the game's own patches in three.js, but no browser has drawn them), how much calmer the stucco's dirt is there. The software renderer draws cloth grey (awnings, hoses): that is the renderer, the game has their colours.
 - **By numbers only:** every other place on Poway Road, the park's hall, green and museum with the new materials; the rules over about 4,600 footprints.
 
 ## Not done
