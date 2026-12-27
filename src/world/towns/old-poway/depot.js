@@ -5,6 +5,7 @@
 import { ground, ROOM, C, rgb } from './parts.js';
 import { weather, mottle } from './stains.js';
 import { stationYard } from './yard.js';
+import { waterTower } from './rail.js';
 const YEL = 0xd9b678, CRM = 0xdac79c, TR = 0x4d6355, RED = 0x5c2326, ROOF = 0x84766a, POST = 0xd2ac6c, SLAB = 0xd2b8a8, CEIL = [0xd2a468, 0xc6965a, 0xdcb074, 0xbd8e54], IRON = { rough: 0.55, metal: 0.4, rust: 0.35 };
 const X = 5.9, S = 11, N = -12.6, YE = 3.1, SL = 0.473, Q = 2.2, W = 3.07, Z1 = 8.8, Z0 = -2, YR = YE + X * SL, Y1 = YE + Q * SL, ROWS = [-5.04, -8.04, -11.04], BAY = [1.6, 2.27, 4.73, 5.4], BX = 4.02;
 const plane = d => YE + d * SL, soffit = d => plane(d) - 0.17;
@@ -13,7 +14,7 @@ export function depot(P, cx, cz) {
   const [g0, g1] = ground(P, cx - 6, cx + 7, cz - 13, cz + 12), fl = g1 + 0.07;
   const sky = q => { const x = q[0] - cx, y = q[1] - fl, z = q[2] - cz, d = Math.min(X - Math.abs(x), S - z, z - N); if (d < 0.02 || y > plane(d) - 0.06) return 1; const u = Math.atan2(Math.max(0, YE - y), d); return Math.min(1, 0.5 + 0.62 * (1 - Math.cos(u))); };
   P.at(cx, fl, cz, 0, () => P.under(sky, () => { slab(P, g0 - fl, sky, cx, fl, cz); room(P); roof(P); shed(P); names(P); things(P); }));
-  stationYard(P);
+  stationYard(P); waterTower(P, -139.9 - P.C.x, -1066.5 - P.C.z);
   P.leaves(cx - X, cx + X, cz + N, cz + S, 90, { y: fl }); P.weeds([cx - 6.5, cz + N], [cx - 6.5, cz + S], { per: 1.6 });
 }
 

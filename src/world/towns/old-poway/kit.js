@@ -18,7 +18,7 @@ export const C = { cream: 0xe6d7ae, white: 0xe9e4d6, buff: 0xd8bd84, sage: 0x748
 
 export function townKit(Cx, name) {
   const { THREE, group } = Cx, M = townMats(THREE, Cx.K, Cx.night), rnd = Cx.rnd, R = (a, b) => a + rnd() * (b - a), pick = a => a[Math.floor(rnd() * a.length)];
-  const LV = [new Map(), new Map(), new Map()]; let lv = 1, SKY = null; // 0 far, 1 main, 2 near; how much of the sky reaches a point (under)
+  const ROOFS = [], LV = [new Map(), new Map(), new Map()]; let lv = 1, SKY = null; // 0 far, 1 main, 2 near; how much of the sky reaches a point (under)
   let m = [1, 0, 0, 0, 0, 0]; // cos, sin, x, y, z, (turn): the bench
   const px = p => [m[0] * p[0] + m[1] * p[2] + m[2], p[1] + m[3], -m[1] * p[0] + m[0] * p[2] + m[4]], nx = n => [m[0] * n[0] + m[1] * n[2], n[1], -m[1] * n[0] + m[0] * n[2]];
   const bin = k => { const L = LV[lv]; let b = L.get(k); if (!b) L.set(k, b = { sk: SKYED.has(k), p: [], n: [], u: [], c: [], e: [], w: [], r: [], i: [] }); return b; };
@@ -89,9 +89,9 @@ export function townKit(Cx, name) {
   const solid = (f, y0, y1) => Cx.solid(wflat(f), y0 + m[3], y1 + m[3]), block = (x0, x1, z0, z1, y0, y1) => solid([x0, z0, x1, z0, x1, z1, x0, z1], y0, y1), floor = (f, y) => Cx.floor && Cx.floor(wflat(f), y + m[3]);
   const level = (v, fn) => { const o = lv; lv = v; try { fn(); } finally { lv = o; } };
   const P = { px, nx, lamps: [], skin: '', under: (f, fn) => { const o = SKY; SKY = f; try { fn(); } finally { SKY = o; } }, THREE, C: Cx, M, R, pick, rnd, name, at, near: f => level(2, f), far: f => level(0, f), main: f => level(1, f), gy, solid, block, floor, quad, tri, board, box, rod, tube, lathe, prism, face, sign, art, add, sub, cross, nrm, len, get lv() { return lv; } };
-  // for P.under: a roof over the bench, half sizes a (x) and b (z), its eave at ye, rising inwards at slope sl. What stands above it sees the whole sky; under it a floor or a wall sees what is left between the
-  // eave and the ground, and what the bright ground outside throws in
-  P.eaves = (a, b, ye, sl, o = {}) => { const M0 = m, low = o.low ?? 0.22; return q => { const dx = q[0] - M0[2], dz = q[2] - M0[4], x = M0[0] * dx - M0[1] * dz, z = M0[1] * dx + M0[0] * dz, y = q[1] - M0[3], d = Math.min(a - Math.abs(x), b - Math.abs(z)); if (d < 0.03 || y > ye + d * sl - 0.03) return 1; const u = Math.atan2(Math.max(0, ye - y), d); return Math.min(1, low + (1 - low) * (1 - Math.cos(u)) * 1.25); }; };
+  // a roof that leans on a wall: on the bench, from x0 to x1, from the wall at z0 out to its eave at z1, its underside at ye there and yw at the wall. Whatever the place has under it, whoever built it,
+  // sees less of the sky, the deeper in and the higher up the less (done)
+  P.roofed = (x0, x1, z0, z1, ye, yw) => { ROOFS.push([...m, x0, x1, z0, z1, ye, yw]); };
   // light on a surface: o its middle, a and b half its two sides
   P.pool = (o, a, b, c, k = 1) => { const q = rgb(c, k), n = nrm(cross(a, b)); quad('pool', sub(sub(o, a), b), sub(add(o, a), b), add(add(o, a), b), add(sub(o, a), b), n, [0, 0, 1, 0, 1, 1, 0, 1], q, [0, 0, 0, 0]); };
   // a stain (mats.js M.stain) on any face: o the middle, a and b half its width and height as vectors, c the colour it multiplies by, k how strong, kind 0 blot 1 runs 2 dragged 3 splash
@@ -104,6 +104,7 @@ export function townKit(Cx, name) {
   // ---- done: three groups of merged meshes, and the ranges they show at
   P.done = (o = {}) => {
     if (P.lamps.length && name !== 'train') { const pl = { seen: 0, lamps: P.lamps.map(l => ({ ...l, x: l.x + Cx.x, z: l.z + Cx.z })) }; M.book.places.add(pl); Cx.each((dt, night, you) => { M.book.places.add(pl); M.book.tick(pl, you); }); }
+    for (const [mc, ms, tx, ty, tz, , x0, x1, z0, z1, ye, yw] of ROOFS) for (const L of LV) for (const b of L.values()) { if (!b.sk) continue; for (let j = 0, n = b.p.length / 3; j < n; j++) { const dx = b.p[j * 3] - tx, dz = b.p[j * 3 + 2] - tz, x = mc * dx - ms * dz, z = ms * dx + mc * dz; if (x < x0 - 0.02 || x > x1 + 0.02 || z < z0 - 0.06 || z > z1 - 0.02) continue; const y = b.p[j * 3 + 1] - ty; if (y > yw + (ye - yw) * (z - z0) / (z1 - z0) - 0.012) continue; const k = 0.46 + 0.6 * (1 - Math.cos(Math.atan2(Math.max(0, ye - y), z1 - z))); if (k < b.c[j * 4 + 3]) b.c[j * 4 + 3] = k; } }
     const G = LV.map((L, i) => { const g = new THREE.Group(); g.name = ['far', 'main', 'near'][i]; for (const [k, b] of L) { if (!b.i.length) continue; const geo = new THREE.BufferGeometry(), nv = b.p.length / 3, i8 = new Int8Array(nv * 4), c8 = new Uint8Array(nv * 4), w8 = new Uint8Array(nv * 4); for (let j = 0; j < nv; j++) { for (let q = 0; q < 3; q++) i8[j * 4 + q] = Math.max(-127, Math.min(127, Math.round(b.n[j * 3 + q] * 127))); for (let q = 0; q < 4; q++) { w8[j * 4 + q] = Math.max(0, Math.min(255, Math.round(b.w[j * 4 + q] * 255))); } }
         const kit = k.startsWith('k:'), pl = k === 'pool', mat = kit ? Cx.K.mat(k.slice(2)) : M[k]; if (!mat) { console.warn('[old-poway] no material', k); continue; }
         geo.setAttribute('position', new THREE.Float32BufferAttribute(b.p, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(i8, 4, true));
