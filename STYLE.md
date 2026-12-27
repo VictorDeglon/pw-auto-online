@@ -38,6 +38,8 @@ Real Poway, at real scale, in sun-baked colour. Nothing toy-like, nothing plasti
   between coloured surfaces, so a crease in a terracotta wall goes deep terracotta, never grey.
 - **Shade:** the sky light in shade is a third saturated (`ENV.sat` 0.32 on a clear day in `src/skyenv.js`) and the hemisphere fill is the
   horizon colour 72% of the way to warm white, so shadows are a soft neutral grey at noon, never saturated blue or violet.
+  By day the grade opens the shade (up to 60 % lighter, a quarter less coloured; nothing blue, nothing at night): the film curve's toe takes blue away first, and left
+  alone it turns every shaded wall dark brown. Red over blue in the shade stays about what it is in the sun beside it; black stays near black.
 - **The day sky is a strong blue**, checked against photos of Lake Poway: about (80-105, 135-150, 200-225) on screen overhead,
   easing to a paler blue (155, 190, 220) at the horizon, never grey-white. On a clear day the high cirrus is a few thin
   streaks, not a veil. The lights keep their own, paler sky colour, so the shade doesn't turn blue with it.
