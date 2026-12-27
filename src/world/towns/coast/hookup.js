@@ -17,6 +17,7 @@ import { createSea } from './sea.js';
 import { createSand, loadSand } from './sand.js';
 import { coastAir } from './air.js';
 import { createStrew, beachLayers, climbs, bumps } from './strew.js';
+import { loadRocks } from './rocks.js';
 import { coastStock } from './kit.js';
 export async function createCoast({ THREE, sea, loadJSON = u => fetch(u).then(r => r.ok ? r.json() : null) }) {
   const J = await loadJSON('data/towns/coast/shore.json').catch(() => null); if (!J) return null; setLots(await loadJSON('data/towns/coast/lots.json').catch(() => null)); const S = createShore(J), L = createBluffs(S), CELL = 256, REACH = 460, by = new Map();
@@ -42,6 +43,6 @@ export async function createCoast({ THREE, sea, loadJSON = u => fetch(u).then(r 
     const N = createSea(THREE, scene, { WU: W.WU, normals, foam, seaLevel: sea, shore: S, demAt: (x, z) => L.dem(x, z) ?? -8, land: (x, z, d) => L.bed(x, z, d), grab, beach }), B = createSand(THREE, scene, { WU: W.WU, sea: N, tex }), up = N.update;
     let D = null; N.onField = F => { if (!beach || !beach.place) return; const M = F.N * F.N; D ||= new Float32Array(M); const at = (i, j) => F.at(F.cx + (i + 0.5 - F.N / 2) * F.C, F.cz + (j + 0.5 - F.N / 2) * F.C); for (let j = 0; j < F.N; j++) for (let i = 0; i < F.N; i++) { const o = at(i, j); D[j * F.N + i] = o ? o.s : 2000; } beach.place(F.cx, F.cz, F.N, F.C, D, sea()); };
     // what lies loose on the beaches: stones under the cliffs, cobbles, driftwood, dune grass
-    const lie = (x, z) => { let d = L.dem(x, z); if (d === null) { blind = true; d = 3; } return L.land(x, z, d); }, T = O.strew = beachLayers(createStrew(THREE, scene, { tex: coastStock(THREE).tex, roam: true, name: 'coast:strew' }), { shore: S, cliff: climbs(S, lie, L.talus), ground: (x, z) => { const y = lie(x, z); const q = sand(x, z), sh = q && q.s < 0 ? L.sheet(x, z) : null, t = sh === null ? y : L.isSoft(x, z) ? Math.max(sh, L.over(y, sh)) : sh; return q && t < 3.4 ? t + bumps(x, z, t) : t; }, keep: (x, z) => under(x, z, 0.4) > 0 || !!(O.road && O.road(x, z, 0.6)) });
+    const lie = (x, z) => { let d = L.dem(x, z); if (d === null) { blind = true; d = 3; } return L.land(x, z, d); }, T = O.strew = beachLayers(createStrew(THREE, scene, { tex: coastStock(THREE).tex, roam: true, name: 'coast:strew', rocks: loadRocks() }), { shore: S, cliff: climbs(S, lie, L.talus), ground: (x, z) => { const y = lie(x, z); const q = sand(x, z), sh = q && q.s < 0 ? L.sheet(x, z) : null, t = sh === null ? y : L.isSoft(x, z) ? Math.max(sh, L.over(y, sh)) : sh; return q && t < 3.4 ? t + bumps(x, z, t) : t; }, keep: (x, z) => under(x, z, 0.4) > 0 || !!(O.road && O.road(x, z, 0.6)) });
     N.update = (cam, t) => { up(cam, t); B.update(cam); const p = cam.position, on = coastal(p.x, p.z); T.group.visible = on; if (on) { T.group.position.y = sea(); T.update(cam); } }; N.sand = B; N.beach = beach; scene.remove(old.mesh); old.mesh.geometry.dispose(); old.mesh.material.dispose(); W.ocean = O.ocean = N; return true; };
   return O; }
