@@ -13,6 +13,7 @@
 //     Y.done()                              last: makes the meshes
 // Everything of one material is one mesh. World metres: x east, z south; turn: about the vertical, so that the front (+z) looks along (sin turn, cos turn).
 import { readGranite, loadGranite } from '../../../nature/granite.js';
+import { treadAt } from '../../trails.js'; // (how a trodden way lies, the same for every path in the game)
 
 export const rng = s => () => (s = s * 16807 % 2147483647) / 2147483647;
 export const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t, sm = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -95,7 +96,7 @@ export function yard(C) {
       const row = [], put = (a, y, litter, stony, edge) => row.push([a, y, litter, stony, edge]), lit = o.litter || 0, sto = o.stony ?? 0.3;
       const side = s => { const e = w / 2, a2 = e + 0.17 + wig * s * 0.3, a3 = e + 0.46 + 0.2 * noise(q.s * 0.5, s * 7 + 9), a4 = e + 1.05 + 0.4 * noise(q.s * 0.3, s * 5 + 2), g2 = at(a2 * s), g3 = at(a3 * s), g4 = at(a4 * s), b = clamp((g3 - at(0)) / a3 * 2.4 - 0.25, 0, 1), rough = 0.6 + 0.8 * noise(q.s * 0.7, s * 3 + 5), ye = y0 + k * e * s, y2 = Math.max(g2 + 0.03, ye + 0.03 + b * bankH * 0.62 * rough), y3 = Math.max(g3 + 0.05 + b * bankH * 0.42 * rough, (y2 + g4) / 2);
         return [[a2 * s, y2, lit * 0.8 + 0.12 * b, sto + 0.35, 1], [a3 * s, y3, lit + 0.2 * b, sto + 0.25, 0.72], [a4 * s, Math.min(g4 - 0.05, y3), lit + 0.3, sto, 0]]; };
-      const L = side(-1).reverse(), R = side(1); for (const r of L) put(...r); A.forEach((a, j) => { const u = Math.abs(a) / (w / 2), rut = o.ruts ? -0.05 * Math.exp(-(((Math.abs(a) - o.ruts / 2) / 0.24) ** 2)) + 0.03 * Math.exp(-((a / 0.4) ** 2)) : -0.03 * Math.exp(-(((u - 0.3) / 0.3) ** 2)), wash = o.wash ? -0.05 * Math.exp(-(((a - Math.sin(q.s * 0.13) * w * 0.25) / 0.14) ** 2)) * noise(q.s * 0.05, 1) : 0; put(a, y0 + k * a + rut + wash + (noise(q.s * 1.7 + j * 5, a * 3) - 0.5) * 0.035, lit * (0.3 + 0.5 * u), sto * (0.5 + 0.8 * u), 1); }); for (const r of R) put(...r);
+      const L = side(-1).reverse(), R = side(1); for (const r of L) put(...r); A.forEach((a, j) => { const u = Math.abs(a) / (w / 2), rut = o.ruts ? -0.05 * Math.exp(-(((Math.abs(a) - o.ruts / 2) / 0.24) ** 2)) + 0.03 * Math.exp(-((a / 0.4) ** 2)) : treadAt(a, q.s, w / 2, q.x * 0.01 % 7)[0] - 0.045, wash = o.wash ? -0.05 * Math.exp(-(((a - Math.sin(q.s * 0.13) * w * 0.25) / 0.14) ** 2)) * noise(q.s * 0.05, 1) : 0; put(a, y0 + k * a + rut + wash + (noise(q.s * 1.7 + j * 5, a * 3) - 0.5) * 0.035, lit * (0.3 + 0.5 * u), sto * (0.5 + 0.8 * u), 1); }); for (const r of R) put(...r);
       const end = Math.min(1, (o.open0 ? i * c.step / 1.5 : 9), (o.open1 ? (c.length - 1 - i) * c.step / 1.5 : 9)); for (const [a, y, l, st, e] of row) { P.p.push(q.x + rx * a, y, q.z + rz * a); P.uv.push(a / w, q.s); P.c.push(l, st, e * end); }
       if (i > i0) { const r1 = base + (i - i0) * n, r0 = r1 - n; for (let j = 0; j + 1 < n; j++) P.i.push(r0 + j, r0 + j + 1, r1 + j + 1, r0 + j, r1 + j + 1, r1 + j); } } };
   Y.tread = (c, i) => { const q = c[Math.max(0, Math.min(c.length - 1, i))]; return { ...q, y: Y.h(q.x, q.z) + 0.05, turn: face(q.tx, q.tz) }; };
