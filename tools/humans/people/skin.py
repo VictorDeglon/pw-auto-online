@@ -41,8 +41,10 @@ def make(V, N, d, part, size, rng):
         x = (P[..., 0] - L[62, 0]) * 1000; y_ = (P[..., 1] - L[62, 1]) * 1000; fan = x / (1 + .035 * np.abs(y_)); q = rn.normal(size=(3, 512)).astype(np.float32); wob = .35 * fbm((M, M), 30, rn, 2); ln = sum(np.interp(fan + wob * w1, np.linspace(-34, 34, 512)[::st], G3(q[j:j + 1], 1.)[0][::st]) * w1 for j, (st, w1) in enumerate(((1, .35), (3, .75), (6, .35)))); ln = np.clip(-ln / (np.std(ln[lm_ > .5]) + 1e-6), -.4, 2.2) * smooth(.45, .95, lm_); lines = up(ln); disp_lip = -lines * .075 * k.get('lip_lines', 1.); a *= np.exp(-np.clip(lines, 0, 2)[..., None] * .10 * nat * np.array([.8, 1., 1.], np.float32))
         # the roots of the lashes darken the rim of the upper lid, and the skin shows darker through the brows
         import eyes; lid = [V[lp[:int(np.argmax(np.abs(V[lp][:, 0]))) + 1]] for lp, _, _ in eyes.lid_loops()]; lid = [np.stack([np.interp(np.linspace(0, len(c) - 1, 90), np.arange(len(c)), c[:, i]) for i in range(3)], 1) for c in lid]; rim = up(near(P, list(np.concatenate(lid)), .0010)); a *= np.exp(-.75 * k.get('lash_line', .8) * rim[..., None] * np.array([.8, 1., 1.05], np.float32))
+    if 'marks' in k and part == 'head':  # each has its place in a row, so asking for more adds some and moves none (the editor's way)
+        fr, mo = marks(P, NN, hit, L, M, k, size); a *= np.exp(-.55 * fr[..., None] * np.array([.55, .95, 1.15], np.float32) - 1.1 * mo[..., None] * np.array([.55, .95, 1.15], np.float32)); disp = disp + mo * .16
     for kind, count, r0, amt in (('freckles', int(2600 * k.get('freckles', 0)), (.35, .9), .55), ('moles', k.get('moles', 6), (.6, 1.3), 1.1)):
-        if not count or part != 'head': continue
+        if not count or part != 'head' or 'marks' in k: continue
         w = (hit * np.clip(hot * 1.0 + .12 if kind == 'freckles' else .25 + 0 * hot, 0, 1) * (NN[..., 2] > -.1) * (y > L[8, 1] - .06) * (1 - np.clip(near(P, list(L[36:48]), .006) + near(P, list(L[48:68]), .006), 0, 1))).ravel(); w /= w.sum(); idx = rng.choice(M * M, count, p=w); mm = float(np.median(np.linalg.norm(np.diff(P[M // 2 - 60:M // 2 + 60, M // 2 - 60:M // 2 + 60], axis=1), axis=-1))) * 1000 * M / size
         lay = np.zeros((size, size), np.float32)
         for i in idx: c = ((np.array([i % M, i // M]) + rng.random(2)) * size / M); rr = rng.uniform(*r0) / mm; cv2.ellipse(lay, (tuple(c), (rr * 2, rr * 2 * rng.uniform(.7, 1.3)), rng.uniform(0, 180)), float(rng.uniform(.35, 1)), -1, cv2.LINE_AA)
@@ -50,7 +52,7 @@ def make(V, N, d, part, size, rng):
         if kind == 'moles': disp = disp + lay * .16
     if part == 'head' and d.get('hair'): # the scalp is dark between dark roots, and fades out at the hairline
         import hair as hr
-        st = {**hr.STYLES[d['hair'].get('style', 'short')], **d['hair'].get('set', {})}; H = hr.Head(V, N, gnm.body()['quads']); sc = cv2.GaussianBlur(np.float32(H.mask(P + np.array([0, -.004 * st.get('soft', 1.), 0], np.float32), st) * (hit > 0)), (0, 0), 3.5 + 4 * (st.get('soft', 1.) - 1)); dk = np.clip(d['hair'].get('melanin', .9), 0, 1) * (1 - d['hair'].get('grey', 0)); a *= np.exp(-1.2 * dk * up(sc)[..., None] * np.array([1.0, .85, .70], np.float32))
+        st = {**hr.STYLES[d['hair'].get('style', 'short')], **d['hair'].get('set', {})}; H = hr.Head(V, N, gnm.body()['quads']); sc = cv2.GaussianBlur(np.float32(H.mask(P + np.array([0, -.004 * st.get('soft', 1.), 0], np.float32), st) * (hit > 0)), (0, 0), 3.5 + 4 * (st.get('soft', 1.) - 1)); dk = np.clip(d['hair'].get('melanin', .9), 0, 1) * (1 - d['hair'].get('grey', 0)) * min(1, d['hair'].get('thin', 1)); a *= np.exp(-1.2 * dk * up(sc)[..., None] * np.array([1.0, .85, .70], np.float32))
     # small uneven spots: faint red and brown marks a few millimetres wide, never a pattern
     sp = fbm((M, M), 9, rng, 2); sp2 = fbm((M, M), 14, rng, 2); a *= np.exp(k.get('spots', .5) * (up(np.clip(sp - 1.1, 0, 1.5))[..., None] * np.array([.02, -.16, -.12], np.float32) + up(np.clip(sp2 - 1.2, 0, 1.5))[..., None] * np.array([-.10, -.13, -.15], np.float32)))
     beard = beard_mask(P, NN, L, d) if part == 'head' else None
@@ -69,6 +71,17 @@ def make(V, N, d, part, size, rng):
     if part == 'head': rough = rough * (1 - lipm) + lipm * (.41 + .1 * (1 - k.get('oil', .5)) + .05 * np.clip(lines, 0, 2))
     return dict(colour=np.clip(a, .003, .9), height=H.astype(np.float32), orm=np.stack([np.clip(.55 + .45 * cav * 1.3, 0, 1), rough, up(np.clip(g[..., 3] + g[..., 2] * .3, 0, 1)) if part == 'head' else up(hand * .3)], -1))
 
+MOLES = 30
+def hot_(P, L): return near(P, [L[29], L[30], L[28]], .017) * .9 + near(P, [L[1] * .42 + L[31] * .58 + [0, .012, 0], L[15] * .42 + L[35] * .58 + [0, .012, 0]], .02) * .8 + near(P, [(L[21] + L[22]) / 2 + [0, .035, 0]], .035) * .35
+def marks(P, NN, hit, L, M, k, size, rank=False):
+    """Freckles and moles in a fixed row (`marks` is its seed): how dark they make the skin; with `rank` also whose number in the row (0..1) each spot has."""
+    out = []; mm = float(np.median(np.linalg.norm(np.diff(P[M // 2 - 60:M // 2 + 60, M // 2 - 60:M // 2 + 60], axis=1), axis=-1))) * 1000 * M / size; hot = hot_(P, L)
+    for j, (kind, top, r0) in enumerate((('freckles', 2600, (.35, .9)), ('moles', MOLES, (.6, 1.3)))):
+        rn = np.random.default_rng([int(k.get('marks', 1)), j]); w = (hit * np.clip(hot + .12 if j == 0 else .25 + 0 * hot, 0, 1) * (NN[..., 2] > -.1) * (P[..., 1] > L[8, 1] - .06) * (1 - np.clip(near(P, list(L[36:48]), .006) + near(P, list(L[48:68]), .006), 0, 1))).ravel().astype(np.float64); w /= w.sum(); at = rn.choice(M * M, top, p=w); jit, rr, asp, turn, dark = rn.random((top, 2)), rn.uniform(*r0, top) / mm, rn.uniform(.7, 1.3, top), rn.uniform(0, 180, top), rn.uniform(.35, 1, top); lay = np.zeros((size, size), np.float32); rk = np.ones((size, size), np.float32); n = min(top, int(top * k.get(kind, 0)) if j == 0 else int(k.get(kind, 0)))
+        for i in range(n)[::-1]:
+            c = (np.array([at[i] % M, at[i] // M]) + jit[i]) * size / M; box = lambda q: (tuple(float(v) for v in c), (float((rr[i] + q) * 2), float((rr[i] * asp[i] + q) * 2)), float(turn[i])); cv2.ellipse(lay, box(0), float(dark[i]), -1, cv2.LINE_AA); rank and cv2.ellipse(rk, box(2.5), i / top, -1)
+        lay = G3(lay, max(.6, .16 / mm)); out.append((lay, rk) if rank else lay)
+    return out
 def beard_mask(P, NN, L, d):
     """How thick a beard grows: full on chin and lip, less along the jaw, thin and patchy up the cheek, none on the cheekbone or the lips; down the throat to a neckline, up to a sideburn."""
     x, y, z = np.abs(P[..., 0]), P[..., 1], P[..., 2]; jx = abs(L[12, 0]); my, cy, ny = L[62, 1], L[8, 1], L[33, 1]; line = my + .004 + (L[1, 1] - my + .004) * smooth(jx * .50, jx * 1.05, x) ** 1.6

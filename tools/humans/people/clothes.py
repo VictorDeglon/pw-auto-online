@@ -155,7 +155,7 @@ def trims(w, d, out):
             c = np.unique(J['F'][(J['rest'][J['F']][:, :, 0].mean(1) * sg > 0)]); v = np.intersect1d(fe, c); v = v[np.argsort(P[v, 1])]; side[sg] = P[v]
         ed = side[1]; y0, y1 = ed[:, 1].min() + .022, ed[:, 1].max() - .018
         for y in np.linspace(y0, y1, 6):
-            i = np.argmin(np.abs(ed[:, 1] - y)); p0 = ed[i]; m_ = (np.abs(P[:, 1] - y) < .006) & (np.linalg.norm(P - p0, axis=1) < .026) & (N[:, 2] > -.2); a = P[m_]; j = np.argmin(np.abs(np.linalg.norm(a - p0, axis=1) - .017)); B.add(*disc(a[j], N[m_][j], .0085, .0030), 0)
+            i = np.argmin(np.abs(ed[:, 1] - y)); p0 = ed[i]; m_ = next(q for q in ((np.abs(P[:, 1] - y) < .006 * r) & (np.linalg.norm(P - p0, axis=1) < .026 * r) & (N[:, 2] > -.2 * r) for r in (1, 1.5, 2.5, 6, 30)) if q.any()); a = P[m_]; j = np.argmin(np.abs(np.linalg.norm(a - p0, axis=1) - .017)); B.add(*disc(a[j], N[m_][j], .0085, .0030), 0)
         for q in w.flaps: g = q[9, 7]; nn = _n(np.cross(q[10, 7] - q[8, 7], q[9, 8] - q[9, 6])); nn *= np.sign(nn[2]); B.add(*disc(g + nn * .0026, nn, .0078, .0028), 0)
         made.append(B.done(w, 'buttons'))
     H = G.get('henley')
