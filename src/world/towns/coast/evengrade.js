@@ -12,7 +12,8 @@ export function even(d, w, lam) { const n = d.length; if (n < 3) return Float64A
   for (let i = 0; i < n; i++) { if (i + 1 < n) { const m = B[i] / A[i]; A[i + 1] -= m * B[i]; if (i + 2 < n) B[i + 1] -= m * C[i]; y[i + 1] -= m * y[i]; } if (i + 2 < n) { const m = C[i] / A[i]; A[i + 2] -= m * C[i]; y[i + 2] -= m * y[i]; } }
   for (let i = n - 1; i >= 0; i--) y[i] = (y[i] - (i + 1 < n ? B[i] * y[i + 1] : 0) - (i + 2 < n ? C[i] * y[i + 2] : 0)) / A[i]; return y; }
 export function evenGrades(RoadSurface, { bend = BEND } = {}) {
-  const Q = RoadSurface.prototype; if (Q.evenGrades) return; Q.evenGrades = true; const first = Q.profileAt;
+  const Q = RoadSurface.prototype; if (Q.evenGrades) return; Q.evenGrades = true; const first = Q.profileAt, plan = Q.planJunctions;
+  Q.planJunctions = function (...a) { const n = plan.apply(this, a); for (const c of this.corners) { c.swa = this.sw[c.ra]; c.swb = this.sw[c.rb]; } return n; }; // (how wide each street's walk comes into the corner: roundwalk.js)
   const fresh = (R, ri) => { const P = R.prof && R.prof[ri]; return P && !(R.prov[ri] !== undefined && R.epoch && R.prov[ri] !== R.epoch()) ? P : null; };
   Q.profileAt = function (ri, s, ter) { const E = this._even || (this._even = new Map()); let P = fresh(this, ri); // (E: the profiles made even, by the array itself: one built anew isn't)
     if (P && (E.get(ri) === P || E.get(ri) === 1)) { const n = P.length, x = Math.max(0, Math.min(n - 1.001, this.len[ri] > 0 ? s / this.len[ri] * (n - 1) : 0)), i = Math.floor(x); return P[i] + (P[i + 1] - P[i]) * (x - i); }
