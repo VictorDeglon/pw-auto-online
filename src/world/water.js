@@ -408,11 +408,11 @@ export function createWater(THREE, scene, o) {
   const sea = darkWater(THREE, WU, o.normals, { color: new THREE.Color(0.012, 0.045, 0.065), s1: '0.012', s2: '0.05', s3: '0.15', k: '0.14', hole: true });
   const ocean = createOcean(THREE, scene, WU, o.normals, o.seaLevel, o.groundAt, o.free, o.grab);
   const fountain = createFountains(THREE, scene, WU, pool.water);
-  return {
+  const W = { // (ocean: the coast's own takes its place once its pictures are in, src/world/towns/coast/hookup.js)
     WU, pool, sea, ocean, fountain,
     update(dt, cam, e) {
       WU.uTime.value += dt; WU.uSunDir.value.copy(e.sunDir); WU.uSunCol.value.copy(e.sunCol); WU.uNight.value = e.night; WU.uDay.value = e.day; WU.uWind.value = e.wind; WU.uRain.value = e.rain || 0;
-      ocean.update(cam, WU.uTime.value); const h = ocean.hole(); WU.uHole.value.set(h[0], h[1], h[2], h[3]);
+      W.ocean.update(cam, WU.uTime.value); const h = W.ocean.hole(); WU.uHole.value.set(h[0], h[1], h[2], h[3]);
     },
-  };
+  }; return W;
 }
