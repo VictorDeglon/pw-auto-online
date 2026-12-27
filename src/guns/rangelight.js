@@ -25,6 +25,6 @@ export function indoorLight(THREE, { matrix, rows, size }) {
   const n = rows.length, U = { rlM: { value: matrix.clone().invert() }, rlRow: { value: rows.map(r => new THREE.Vector3(...r)) }, rlSize: { value: new THREE.Vector3(...size) } }, one = { value: 1 }, done = new WeakSet();
   return { U, patch(m, on = one) {
     if (!m || !m.isMeshStandardMaterial || done.has(m)) return m; done.add(m); const was = m.onBeforeCompile, key = m.customProgramCacheKey();
-    m.onBeforeCompile = function (s, r) { was.call(this, s, r); Object.assign(s.uniforms, U, { rlOn: on }); s.fragmentShader = s.fragmentShader.replace('#include <lights_physical_pars_fragment>', '#include <lights_physical_pars_fragment>\n' + GLSL(n)).replace('#include <lights_fragment_maps>', USE); };
-    m.customProgramCacheKey = () => key + 'range-light-1/' + n; m.needsUpdate = true; return m; } };
+    m.onBeforeCompile = function (s, r) { was.call(this, s, r); Object.assign(s.uniforms, U, { rlOn: on }); s.fragmentShader = s.fragmentShader.replace('#include <lights_physical_pars_fragment>', '#include <lights_physical_pars_fragment>\n' + GLSL(n)).replace('#include <lights_fragment_maps>', USE).replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directSpecular = clamp(reflectedLight.directSpecular, 0.0, 6.0); reflectedLight.indirectSpecular = clamp(reflectedLight.indirectSpecular, 0.0, 6.0);'); }; // one pixel on a sliver of an edge could throw back a thousand lamps, and the glow made a ball of it
+    m.customProgramCacheKey = () => key + 'range-light-2/' + n; m.needsUpdate = true; return m; } };
 }
