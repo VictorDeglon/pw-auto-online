@@ -10,7 +10,7 @@
 //   G.stats -> { taken, off }               frames with a copy, and frames that had to do without
 import { createWaves } from './waves.js';
 export const GRAB_GLSL = /* glsl */`
-uniform sampler2D tGrab, tGrabD; uniform mat4 uGP; uniform vec4 uGrab; // uGrab: near, far, is there a copy, steps
+uniform highp sampler2D tGrab, tGrabD; uniform mat4 uGP; uniform vec4 uGrab; // uGrab: near, far, is there a copy, steps
 float gLin(float d) { float z = d * 2.0 - 1.0; return 2.0 * uGrab.x * uGrab.y / (uGrab.y + uGrab.x - z * (uGrab.y - uGrab.x)); }
 vec2 gUv(vec3 p) { vec4 c = uGP * vec4(p, 1.0); return c.xy / c.w * 0.5 + 0.5; }
 float gHash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }

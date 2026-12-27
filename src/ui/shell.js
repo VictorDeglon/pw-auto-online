@@ -361,7 +361,7 @@ function openSettings() {
     box.append(b);
   }
   $('gfxnote').textContent = G.auto ? `Picked “${PRESETS[G.id].label}” for this computer. Change it if the game feels slow or looks rough.` : `Using “${PRESETS[G.id].label}”.`;
-  $('dynres').checked = G.dynamic; $('voiceson').checked = H.voices();
+  $('dynres').checked = G.dynamic; $('voiceson').checked = H.voices(); $('mblur').checked = H.blur();
   for (const b of $('fpsseg').children) { b.classList.toggle('on', +b.dataset.f === H.fps()); b.onclick = () => { H.setFps(+b.dataset.f); openSettings(); }; }
   for (const b of $('lookseg').children) { b.classList.toggle('on', +b.dataset.l === H.look()); b.onclick = () => { H.setLook(+b.dataset.l); openSettings(); }; }
   $('sens').value = H.sens(); $('sensv').textContent = (+H.sens()).toFixed(2) + '×';
@@ -450,6 +450,7 @@ export function initShell(hooks) {
   for (const b of $('charsex').children) b.onclick = () => { csex = b.dataset.s; for (const x of $('charsex').children) x.classList.toggle('on', x === b); renderSkins(); };
   $('wearbtn').onclick = wear;
   $('dynres').onchange = () => openSettings();
+  $('mblur').onchange = () => H.setBlur($('mblur').checked);
   $('voiceson').onchange = () => H.setVoices($('voiceson').checked);
   onShownChange(() => { // the bad-words setting changed: redraw what's on screen
     for (const d of [...$('chatlog').children, ...$('killfeed').children]) if (d._html) d.innerHTML = d._html();

@@ -520,6 +520,7 @@ button.mini{align-self:flex-start;font:700 12px/1 var(--ui);letter-spacing:.08em
       <div class="presets" id="presets"></div>
       <div class="seglist">
         <label class="check tile"><span>Dynamic resolution</span><input type="checkbox" id="dynres"></label>
+        <label class="check tile"><span>Motion blur</span><input type="checkbox" id="mblur"></label>
         <div class="row look tile"><span>Look</span><div class="seg" id="lookseg"><button data-l="3">Realistic</button><button data-l="2">Stylized</button><button data-l="1">Clean</button><button data-l="0">Off</button></div></div>
         <div class="row look tile"><span>Frame rate</span><div class="seg" id="fpsseg"><button data-f="30">30</button><button data-f="60">60</button><button data-f="0">Max</button></div></div>
       </div>
@@ -943,9 +944,10 @@ const ATM = GFX.atmos ? createAtmosphere(THREE) : null; // Medium and up: height
 const BASE_FOV = 56; // a natural lens: the old 65 degrees shrank everything and bent the edges
 const camera = new THREE.PerspectiveCamera(BASE_FOV, innerWidth / innerHeight, 0.5, 2600);
 const VOL_OFF = /[?&]vol=0\b/.test(location.search); // testing: the realistic look without the light in the air (?dbg=vol: the light in the air alone, ?dbg=ao: the occlusion)
-const POST = createPost(THREE, renderer, camera, postLevel(), { msaa: GFX.aa ? GFX.msaa ?? 4 : 0, ao: GFX.ao || 0, dof: /[?&]dof=0\b/.test(location.search) ? 0 : GFX.dof || 0,
+const POST = createPost(THREE, renderer, camera, postLevel(), { msaa: GFX.aa ? GFX.msaa ?? 4 : 0, ao: GFX.ao || 0, blur: /[?&]blur=0\b/.test(location.search) ? 0 : GFX.blur || 0, dof: /[?&]dof=0\b/.test(location.search) ? 0 : GFX.dof || 0,
   vol: GFX.vol && GFX.shadows && !VOL_OFF ? { steps: GFX.vol, div: GFX.volDiv || 2, light: () => CASC ? CASC.far : sun } : null }); // the far cascade covers ~300 m of shafts
 { const d = (location.search.match(/[?&]dbg=(\w+)/) || [])[1]; if (POST.R && (d === 'vol' || d === 'ao')) POST.R.U.CU.uDbg.value = d === 'vol' ? 2 : 1; if (d === 'biome' || d === 'slope') BIO_U.gBioDbg.value = d === 'biome' ? 1 : 2; } // ?dbg=biome, ?dbg=slope: the ground (src/nature/ground.js)
+const BLUR_KEY = 'pw-auto-online-blur'; let blurOn = !matchMedia('(prefers-reduced-motion: reduce)').matches; try { const v = localStorage.getItem(BLUR_KEY); if (v !== null) blurOn = v === '1'; } catch (e) { } if (POST.R) POST.R.blur.on = blurOn; // motion blur: Settings
 // what grows where (src/world/biomes.js): asked for now, in by the time the ground layers and the plants are
 const BIOME_P = loadBiomes(); let BM = null;
 const BCLASS_P = fetch('data/bclass.json').then(r => r.ok ? r.json() : null).catch(() => null); let BCLS = null; // what each core building is, its levels and roof (tools/world/coretags.py): one character per poway-data building
@@ -5258,6 +5260,8 @@ function drawFrame() {
   const now = performance.now(), dt = Math.min(0.1, (now - VEG_T.at) / 1000); VEG_T.at = now;
   if (ERO_CLIP) { aerPx(camera.position.x, camera.position.z, _tmpA); ERO_CLIP.update(_tmpA[0] / CELLPX, _tmpA[1] / CELLPX); } if (NATURE.gc) NATURE.gc.view(camera); if (NATURE.brush) NATURE.brush.view(camera); if (NATURE.veg) NATURE.veg.follow(0, camera); OUTER.vegNear(dt, camera); PROF.mark('nearVeg');
   CONTACT ||= createContact({ THREE, scene, strong: !GFX.shadows }); ON_FOOT[0] = player.inCar || player.ride || FLY.craft ? null : player; CONTACT.update(camera.position, vehicles, peds, groundAt, ON_FOOT);
+  if (POST.R && POST.R.blur.on) { const B = POST.R.blur, near = (p, r) => (p.x - camera.position.x) ** 2 + (p.z - camera.position.z) ** 2 < r * r; // what moves by itself stays sharp (or streaks by its own way)
+    if (!player.inCar) B.of(player, player.pos.x, player.pos.y + 0.95, player.pos.z, 1.25, player.pos.y + 0.03); for (const v of vehicles) if (v === player.inCar || (!v.parked && Math.abs(v.speed) > 1 && near(v.pos, 70))) B.of(v, v.pos.x, v.pos.y + 0.8, v.pos.z, 2.7, v.pos.y + 0.12); }
   POST.render(scene, camera, nightAmount);
   if (FORCED.length) { for (const [m, vis, sh] of FORCED) { m.frustumCulled = true; m.visible = vis; m.castShadow = sh; } FORCED.length = 0; }
 }
@@ -7027,13 +7031,13 @@ function updateAtmos(dt, day, night, hor, top, ld) {
   if (ATM) {
     const fc = scene.fog.color, l = fc.r * 0.2126 + fc.g * 0.7152 + fc.b * 0.0722;
     const F = weather.fog, dawnK = Math.exp(-((hour - 6.9) ** 2) / 1.6) * (1 - weather.rain * 0.4), wU = NATURE.U; // what each kind of weather does to the distance: STYLE.md, "Distance"
-    _hz.copy(fc).lerp(_sky.setScalar(l), 0.12).add(_sc.copy(SODIUM).multiplyScalar(0.02 * night * skyU.glow.value)); // haze: lit by the sky
-    _air.copy(fc).lerp(top, 0.3 + 0.12 * day * (1 - weather.cloud)); if (weather.rain > 0.01) _air.lerp(_gN.copy(RAIN_AIR).multiplyScalar(l * 1.6), weather.rain * 0.5); // air: blue-grey, slate in rain
+    _hz.copy(fc).lerp(_sky.setScalar(l), 0.12 + 0.4 * day).add(_sc.copy(SODIUM).multiplyScalar(0.02 * night * skyU.glow.value)); // haze: lit by the sky
+    _air.copy(fc).lerp(top, 0.3 - 0.12 * day * (1 - weather.cloud)); if (weather.rain > 0.01) _air.lerp(_gN.copy(RAIN_AIR).multiplyScalar(l * 1.6), weather.rain * 0.5); // air: blue-grey, slate in rain
     _sc.copy(sun.color).multiplyScalar(sun.intensity * 0.12);
     ATM.update({
       sunDir: ld, sunCol: _sc, haze: _hz, air: _air,
-      hazeDensity: 0.00026 + Math.pow(F, 1.6) * 0.0056 + weather.rain * 0.0013 + weather.haze * 0.0007 + weather.cloud * 0.00015 + skyU.dusk.value * 0.0003 + (CA ? CA.haze : 0),
-      hazeScale: (150 + F * 260 + weather.rain * 120) * (CA ? CA.hazeScale : 1), airDensity: 0.0002 + weather.rain * 0.00025 + weather.haze * 0.0001,
+      hazeDensity: 0.00056 + Math.pow(F, 1.6) * 0.0056 + weather.rain * 0.0013 + weather.haze * 0.0007 + weather.cloud * 0.00015 + skyU.dusk.value * 0.0003 + (CA ? CA.haze : 0),
+      hazeScale: (200 + F * 260 + weather.rain * 120) * (CA ? CA.hazeScale : 1), airDensity: 0.00013 + weather.rain * 0.00025 + weather.haze * 0.0001,
       glow: (1 - weather.cloud * 0.8) * (1 + 0.35 * skyU.dusk.value) * (CA ? CA.glow : 1), mieG: 0.72 + skyU.dusk.value * 0.08, clear: 60 * (1 - F) * (1 - weather.rain * 0.6),
       bank: ATM.weather(dt, { fog: F, rain: weather.rain, haze: weather.haze, cloud: weather.cloud, dawn: dawnK, dusk: skyU.dusk.value, night }, camera.position.x, camera.position.z, heightAt, { x: wU.uWindDir.value.x, z: wU.uWindDir.value.y, speed: 1.5 + 3.5 * wU.uWindBase.value }, _hz, C.hazeHor),
     });
@@ -11118,6 +11122,7 @@ SHELL.initShell({
   startOnline, startOffline, toMenu: () => toMenu(), toMenuScreen, wear: wearSkin, cheat: t => CHEAT.handle(t), credits: el => renderCredits(el, SF),
   closet: { money: () => save.money, spend: n => { if (save.money < n) return false; save.money -= n; persist(); sfx.cash && sfx.cash(); return true; }, // the wardrobe (src/wardrobe.js)
     ach: id => !!(save.ach && save.ach[id]), level: () => (PROG.me && PROG.me.lvl) || 0, wardrobe: () => save.wardrobe || (save.wardrobe = { owned: {}, look: '' }), persist },
+  blur: () => blurOn, setBlur: on => { blurOn = on; if (POST.R) POST.R.blur.on = on; try { localStorage.setItem(BLUR_KEY, on ? '1' : '0'); } catch (e) { } },
   voices: () => voices, setVoices: on => { voices = on; persist(); },
   fps: () => FPS_CAP, setFps: n => setFpsCap(n), notify,
   look: () => POST.level, setLook: n => { POST.setLevel(n); try { localStorage.setItem(POST_KEY, String(n)); } catch (e) { } },

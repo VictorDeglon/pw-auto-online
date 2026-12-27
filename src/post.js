@@ -11,24 +11,27 @@
 //                length, sharpened by contrast. Light in the air: shafts through a shadow-mapped mist (src/volumetrics.js;
 //                Medium and up). Depth of field (High and up): what's far off goes a little soft, what you're near stays
 //                sharp (R.dof).
+//                sharp from one moving thing to the next: motion blur (R.blur), the short streak a film camera's shutter leaves.
 //   const post = createPost(THREE, renderer, camera, level, { msaa, ao })   post.render(scene, camera, night)
 //   vol: { steps, div, light() } the mist's march (steps, 1 / resolution) and the light whose shadow map it reads
 //   dof: the widest blur of the far field in full-resolution pixels (0 = none). R.dof.focus: metres to what the camera
 //   looks at (index.html sets it each frame), R.dof.k: how strong (1 in play, more for the showroom's car-ad look),
 //   R.dof.floor: the blur never starts nearer than this (70 m in play, so the road ahead stays sharp).
+//   blur: how many looks along a streak (0 = no motion blur). R.blur.on, .shutter (s), .turn (how much turning on the spot counts), .max (the longest streak, of the picture's height); R.blur.of(key, x, y, z, r, floor): something
+//   that moves by itself: a ball round it, down to its floor (so the road under a car is not the car), every frame before render.
 //   msaa: samples for the realistic look's HDR target (4 on High+). 0 = no MSAA, edge-directed AA in the composite
 //   instead (Medium: 4x MSAA cost ~2.5 ms a frame on the dev Mac, the edge AA a fraction of that).
 //   post.setLevel(n)   post.U.* (uniforms index.html sets: uDusk)   post.debug() -> what the eye adaptation sees
 import { createVolumetrics } from './volumetrics.js';
 import { createRays } from './rays.js';
 export function createPost(THREE, renderer, camera, level = 2, opts = {}) {
-  const O = { msaa: 4, ao: false, vol: null, dof: 0, ...opts };
+  const O = { msaa: 4, ao: false, vol: null, dof: 0, blur: 0, ...opts };
   const size = new THREE.Vector2();
   const webgl2 = renderer.capabilities.isWebGL2;
   let rt = null, rtKind = '';
   // ink and ambient occlusion read the depth texture. Ink has always run without MSAA (the outlines hide most of the
   // jaggies); the realistic look keeps 4x MSAA and three resolves the depth into the depth texture with the colour.
-  function wantKind() { return level === 3 ? (O.msaa && webgl2 ? 'm' + O.msaa : 's') + (O.ao || O.vol || O.dof ? 'd' : '') : level === 2 ? 'sd' : 'm4'; }
+  function wantKind() { return level === 3 ? (O.msaa && webgl2 ? 'm' + O.msaa : 's') + (O.ao || O.vol || O.dof || O.blur ? 'd' : '') : level === 2 ? 'sd' : 'm4'; }
   function makeTarget(kind) {
     renderer.getDrawingBufferSize(size);
     const t = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples: kind[0] === 'm' && webgl2 ? parseInt(kind.slice(1)) : 0 });
@@ -404,7 +407,51 @@ function realistic(THREE, renderer, U, O, VS) {
     }`, finU);
   let outT = null;
 
-  const _v4 = new THREE.Vector4();
+  // ---- motion blur: how far each dot moved on the screen since the last picture, as much of it as a film camera's shutter is open for. First the speed map, at half resolution: every dot is put back where it was, by its depth and the last
+  // picture's camera. What has a way of its own (your car, the traffic round you) is said each frame, as balls that moved so far (blur.of): so the car you follow stays sharp and the road streaks past under it. Then the picture is averaged
+  // along that way; a dot that didn't move doesn't smear onto its neighbours. Turning on the spot counts for less than driving: you look round quicker than a cameraman pans. In light, not in display values, so a lamp draws a bright streak.
+  const WHO = 8, blur = { on: true, shutter: 1 / 100, turn: 0.4, max: 0.02, dt: 0, who: [], of(key, x, y, z, r, floor = -1e3) { blur.who.push([key, x, y, z, r, floor]); } }, mv4 = () => Array.from({ length: WHO }, () => new THREE.Vector4());
+  const mvU = { tDep: { value: null }, uIR: { value: new THREE.Matrix4() }, uPR: { value: new THREE.Matrix4() }, uShift: { value: new THREE.Vector3() }, uK: { value: new THREE.Vector4(1, 0.02, 0.4, 1) }, uWho: { value: mv4() }, uHow: { value: mv4() } };
+  const mvM = sm(/* glsl */`
+    uniform highp sampler2D tDep; uniform mat4 uIR, uPR; uniform vec3 uShift; uniform vec4 uK, uWho[${WHO}], uHow[${WHO}]; // uK: share of the frame, longest streak (of the height), turning, width over height
+    void main() {
+      vec4 p = uIR * vec4(vec3(vUv, texture2D(tDep, vUv).r) * 2. - 1., 1.); vec3 P = p.xyz / p.w, Q = P + uShift; // from this camera, and where the last one saw it
+      for (int i = 0; i < ${WHO}; i++) { vec4 b = uWho[i]; if (b.w <= 0.) break; vec3 e = P - b.xyz; if (dot(e, e) < b.w * b.w && P.y > uHow[i].w) { Q -= uHow[i].xyz; break; } }
+      vec4 a = uPR * vec4(Q, 1.), r = uPR * vec4(P, 1.); vec2 v = vec2(0.);
+      if (a.w > 0. && r.w > 0.) { v = vUv - (a.xy / a.w * .5 + .5); vec2 t = vUv - (r.xy / r.w * .5 + .5); float lt = length(t), lr = length(v - t);
+        v *= uK.x * mix(1., uK.z, lt / (lt + lr + 1e-6)); float l = length(v * vec2(uK.w, 1.)); v *= min(1., uK.y / max(l, 1e-6)); }
+      gl_FragColor = vec4(v, 0., 1.);
+    }`, mvU);
+  const mbU = { tSrc: { value: null }, tVel: { value: null }, uTx: finU.uTx };
+  const mbM = sm(/* glsl */`
+    uniform sampler2D tSrc, tVel; uniform vec2 uTx;
+    void main() {
+      vec2 v = texture2D(tVel, vUv).xy; vec3 c = texture2D(tSrc, vUv).rgb; float vv = dot(v, v), n = length(v / uTx);
+      if (n > 1.) { float j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) - .5, w = 1.; vec3 s = c * c;
+        for (int i = 0; i < ${O.blur || 8}; i++) { vec2 q = clamp(vUv + v * ((float(i) + .5 + j) / ${(O.blur || 8).toFixed(1)} - .5), 0., 1.); float k = clamp(dot(texture2D(tVel, q).xy, v) / vv * 1.6 - .3, 0., 1.); vec3 t = texture2D(tSrc, q).rgb; s += t * t * k; w += k; }
+        c = mix(c, sqrt(s / w), smoothstep(1., 2.5, n)); }
+      gl_FragColor = vec4(c, 1.);
+    }`, mbU);
+  let velT = null, blurT = null, was = new Map(); const eye = new THREE.Vector3(), eye0 = new THREE.Vector3(), rot = new THREE.Matrix4(), PV0 = new THREE.Matrix4(); let eyeOf = null;
+  // -> the picture to go on with: blurred, or as it came when nothing moved enough to show
+  function shutter(rt, cam, size, dt) {
+    const who = blur.who, now = new Map(); blur.who = []; if (blur.dt) dt = blur.dt; eye.setFromMatrixPosition(cam.matrixWorld); let go = !!(O.blur && blur.on && rt.depthTexture) && eyeOf === cam && dt > 0 && dt < 0.12 && eye.distanceToSquared(eye0) < 64; // (a cut, a stall: no streaks)
+    for (const q of who) now.set(q[0], q);
+    if (go) {
+      mvU.uShift.value.copy(eye).sub(eye0); mvU.uPR.value.copy(PV0); rot.extractRotation(cam.matrixWorld); mvU.uIR.value.copy(rot).multiply(cam.projectionMatrixInverse); mvU.uK.value.set(Math.min(1, blur.shutter / dt), blur.max, blur.turn, size.x / size.y); let n = 0;
+      who.sort((a, b) => (a[1] - eye.x) ** 2 + (a[3] - eye.z) ** 2 - (b[1] - eye.x) ** 2 - (b[3] - eye.z) ** 2); // (the nearest eight, where the camera is not inside)
+      for (const [k, x, y, z, r, f] of who) { const p = was.get(k); if (n >= WHO) break; if (!p || Math.abs(x - p[1]) + Math.abs(z - p[3]) > 8) continue; mvU.uWho.value[n].set(x - eye.x, y - eye.y, z - eye.z, r); mvU.uHow.value[n++].set(x - p[1], y - p[2], z - p[3], f - eye.y); }
+      if (n < WHO) mvU.uWho.value[n].w = 0;
+      mvU.tDep.value = rt.depthTexture; const w = Math.max(1, size.x >> 1), h = Math.max(1, size.y >> 1);
+      if (!velT || velT.width !== w || velT.height !== h) { if (velT) { velT.dispose(); blurT.dispose(); } velT = new THREE.WebGLRenderTarget(w, h, { type: HF, depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }); blurT = new THREE.WebGLRenderTarget(size.x, size.y, { depthBuffer: false }); }
+      // nothing to see when neither the camera nor anything near it moved a dot's width
+      const still = mvU.uShift.value.lengthSq() < 1e-6 && (_m4.multiplyMatrices(cam.projectionMatrix, _m5.copy(rot).transpose()), PV0.elements.every((v, i) => Math.abs(v - _m4.elements[i]) < 2e-4)) && !who.some(q => { const p = was.get(q[0]); return p && Math.abs(q[1] - p[1]) + Math.abs(q[3] - p[3]) > 0.02; });
+      if (still) go = false; else { pass(mvM, velT); mbU.tSrc.value = outT.texture; mbU.tVel.value = velT.texture; pass(mbM, blurT); }
+    }
+    was = now; eyeOf = cam; eye0.copy(eye); rot.extractRotation(cam.matrixWorld); PV0.multiplyMatrices(cam.projectionMatrix, rot.transpose()); return go ? blurT : outT;
+  }
+
+  const _v4 = new THREE.Vector4(), _m4 = new THREE.Matrix4(), _m5 = new THREE.Matrix4();
   let aoK = 0.85;
   function ensure(size) {
     const w = Math.max(1, size.x >> 1), h = Math.max(1, size.y >> 1);
@@ -417,7 +464,7 @@ function realistic(THREE, renderer, U, O, VS) {
   }
   return {
     reset() { reset = true; },
-    set ao(k) { aoK = k; }, get ao() { return aoK; }, dof, sun,
+    set ao(k) { aoK = k; }, get ao() { return aoK; }, dof, sun, blur,
     render(rt, cam, size, night) {
       ensure(size);
       const now = performance.now(), dt = lastT ? Math.min(0.25, (now - lastT) / 1000) : 0; lastT = now;
@@ -448,7 +495,7 @@ function realistic(THREE, renderer, U, O, VS) {
         CU.tVol.value = vt.texture; CU.uVol.value.set(1, vt.width, vt.height, 0); CU.uVolZ.value.set(cam.near, cam.far);
       } else CU.uVol.value.x = 0;
       CU.uBloom.value = 0.42 + night * 0.65; CU.tGlare.value = glareT.texture; CU.uGlare.value = 0.03 + night * 0.022;
-      pass(comp, outT); finU.tSrc.value = outT.texture; finU.uTx.value.set(1 / size.x, 1 / size.y); pass(fin, null);
+      pass(comp, outT); finU.uTx.value.set(1 / size.x, 1 / size.y); finU.tSrc.value = shutter(rt, cam, size, dt).texture; pass(fin, null);
     },
     // what the eye adaptation sees (reads back its 1x1 target: for tests, never every frame)
     debug() {

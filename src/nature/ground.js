@@ -561,6 +561,10 @@ export function groundPatch(ground, opts = {}) {
           gNormalW = normalize(mix(Nw, normalize(nGround * (1.0 - br) + nR * br), gF));
         }
         diffuseColor.rgb = col;
+        { float afar = smoothstep(90.0, 620.0, dd) * (1.0 - urb) * (1.0 - wSand) * (1.0 - clamp(w.z, 0.0, 1.0)) * (1.0 - lawnZ); // the wild hills from afar: grey-brown brush, pale granite between it
+          float cliff = clamp(wRock, 0.0, 1.0) * smoothstep(50.0, 240.0, dd) * (1.0 - urb); if (max(afar, cliff) > 0.0) { float gran = smoothstep(-900.0, 900.0, vWp.x + 500.0 - vWp.z * (vWp.z < 0.0 ? 0.7 : 0.2375)), lit = dot(col, vec3(0.2126, 0.7152, 0.0722)), crop = smoothstep(0.58, 0.72, gFbm2(vWp.xz * 0.055 + 90.0) * 0.6 + gNoise(vWp.xz * 0.23 + 8.0) * 0.4 + min(0.1, rise * 0.16));
+            vec3 g = mix(col, lit * mix(vec3(1.14, 0.985, 0.77), vec3(1.24, 0.98, 0.6), smoothstep(400.0, 1300.0, dd)), mix(0.4, 0.74, gran)); g = mix(g, mix(vec3(0.235, 0.203, 0.178), vec3(0.098, 0.09, 0.064), smoothstep(0.4, 0.6, gFbm2(vWp.xz * 0.11 + 47.0))) * (0.85 + 0.3 * macro), clamp(wRock, 0.0, 1.0) * 0.86 * gran);
+            g = mix(g, vec3(0.33, 0.302, 0.28) * (0.8 + 0.4 * macro), crop * 0.5 * gran * (1.0 - clamp(wRock, 0.0, 1.0))); diffuseColor.rgb = mix(col, g, max(afar, cliff)); } }
         { // relief where there's no texture to give it: the scrub canopy's lumps (about a metre), the thatch's tussocks, lit by the sun
           float kC = chapK * w.w, kD = w.y * smoothstep(60.0, 300.0, dd), fade = (1.0 - smoothstep(900.0, 2200.0, dd)) * gRelief;
           if ((kC + kD) * fade > 0.03) {
