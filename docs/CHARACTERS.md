@@ -81,7 +81,7 @@ The repository and the site are both public, so anything we ship can be download
 | Tool | Version | Licence | May we publish it? | Good | Bad |
 |---|---|---|---|---|---|
 | [GNM Body](https://huggingface.co/google/gnm-v4) | v4 | Apache 2.0 | yes | the most lifelike heads; one mesh with hands, eyes, teeth and tongue; 352 shape and 383 expression controls; edge loops fit for film | no skin maps, no hair, no clothes; eyeballs too large |
-| [Vitruvian](https://github.com/Upliner/CharMorph) (CharMorph) | 1.6.1 | CC0 by its own config | yes, except its sclera and tear corner | photographic 4K skin, light and dark, with pores and age folds | the head is one man's; soft shapes when changed |
+| [Vitruvian](https://github.com/seenbuklee/CharMorph-Vitruvian) (for CharMorph) | 1.6.1 | CC0 by its own config | yes, except its sclera and tear corner | photographic 4K skin, light and dark, with pores and age folds | the head is one man's; soft shapes when changed |
 | [MPFB2 / MakeHuman](https://static.makehumancommunity.org/mpfb.html) | 2.0.18 | code GPL 3, assets CC0 | yes | runs headless, full wardrobe, one click to a person | faces look like dolls; skin is a flat photograph |
 | [Blender Studio base meshes](https://www.blender.org/download/demo-files/) | 1.4.1 | CC0 | yes | a fine sculpted head, clean loops | one head, no controls, no skin |
 | [ICT-FaceKit](https://github.com/ICT-VGL/ICT-FaceKit) | light | MIT | yes | scanned faces, 53 expressions | head only, no pores |
@@ -136,7 +136,7 @@ All from their makers' own pages, kept outside the repository. Nothing was bough
 |---|---|---|---|---|
 | Blender 5.3.1, ARM build | Debian packages | 1.9 GB unpacked | GPL (renders and exports are ours) | rendering |
 | GNM v4 | huggingface.co/google/gnm-v4 | 166 MB | Apache 2.0 | body, hands, teeth, face shapes |
-| Vitruvian 1.6.1 | github.com/Upliner/CharMorph-db | 1.1 GB | CC0 | skin maps |
+| Vitruvian 1.6.1 | github.com/seenbuklee/CharMorph-Vitruvian | 1.1 GB | CC0 | skin maps |
 | Open Image Denoise weights | github.com/RenderKit/oidn-weights | 1.8 MB | Apache 2.0 | clean renders |
 | MPFB2 2.0.18 and its asset packs | makehumancommunity.org | 390 MB | GPL code, CC0 assets | comparison |
 | Blender Studio base meshes 1.4.1 | blender.org | 51 MB | CC0 | comparison |
