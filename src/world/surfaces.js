@@ -472,16 +472,16 @@ function walkMaterial(THREE, set, stain, U) {
           if (X >= 0.205 && X < 4.0) { float br = sin(along * 420.0 + 3.0 * wFlake(vGuv, 0.6)) * (1.0 - smoothstep(0.002, 0.006, px)); c *= 1.0 + 0.045 * br; gRel += 0.0004 * br; } // broomed across
           c *= 0.9 + 0.1 * smoothstep(0.0, 0.05, edge) * smoothstep(0.0, 0.05, j);                               // tooled edges
           { // some slabs have cracked right across, roots and trucks; the corners and the joints spall; dirt and moss sit in both
-            float hs = sH11(slab * 1.7 + floor(vWPos.x * 0.01) * 5.0), fl = wFlake(vGuv + 3.1, 0.9), sj = fl * 0.75 + wFlake(vGuv.yx, 0.23) * 0.25, jw = 0.006 + 0.05 * smoothstep(0.35, 0.0, sj); vec2 ck = wCrack(vec2(pan || face ? m * 0.6 + hk * 0.15 : X, along) + hs * 40.0, 2.7, (hs > 0.9 ? 0.85 : hs > 0.76 ? 0.36 : 0.03) * (face ? 0.3 : 1.0));
+            float hs = sH11(slab * 1.7 + floor(vWPos.x * 0.01) * 5.0), fl = wFlake(vGuv + 3.1, 0.9), sj = fl * 0.75 + wFlake(vGuv.yx, 0.23) * 0.25, jw = 0.006 + 0.05 * smoothstep(0.35, 0.0, sj); vec2 ck = wCrack(vec2(pan || face ? m * 0.6 + hk * 0.15 : X, along) + hs * 40.0, 2.7, (hs > 0.95 ? 0.7 : hs > 0.87 ? 0.3 : 0.0) * (face ? 0.3 : 1.0));
             float sp = (1.0 - smoothstep(jw, jw + 0.012, min(j, edge))) * step(sj, 0.3 + 0.25 * hs); c = mix(c, vec3(0.36, 0.33, 0.29) * (0.6 + 0.7 * fl), sp * 0.85); ${WEAR_SUN} vec3 V = vWPos - cameraPosition; vec2 vX = vec2(dFdx(X), dFdy(X)), vL = vec2(dFdx(along), dFdy(along)); vec3 qx = dFdx(vWPos), qy = dFdy(vWPos), qn = cross(qx, qy); float q2 = max(dot(qn, qn), 1e-20); vec3 ga = cross(qy, qn), gb = cross(qn, qx), gX = (vX.x * ga + vX.y * gb) / q2, gL = (vL.x * ga + vL.y * gb) / q2; // (which way back from the curb and along it run, in the world)
             vec2 vh = vec2(dot(gX, V), dot(gL, V)), su = vec2(dot(gX, wSunW), dot(gL, wSunW)) / max(wSunW.y, 0.12); float vl = max(length(vh), 1e-3); vec3 c0 = c; c *= 1.0 - 0.3 * ck.y;
-            c = mix(c, !(pan || face) && ck.x > 0.01 && length(V) < 32.0 ? wHole(vec2(X, along) + hs * 40.0, 2.7, vh / vl, vl / max(-V.y, 0.05), su, c0) : c0 * 0.05, ck.x); wPit = ck.x;
+            c = mix(c, !(pan || face) && ck.x > 0.01 && length(V) < 32.0 ? wHole(vec2(X, along) + hs * 40.0, 2.7, vh / vl, vl / max(-V.y, 0.05), su, c0) : c0 * 0.2, ck.x); wPit = ck.x;
             float dirt = (1.0 - smoothstep(0.0, 0.12, j)) * 0.22 + smoothstep(0.62, 0.95, wFlake(vWPos.xz, 7.0)) * 0.2; c *= 1.0 - dirt; gRel += -0.006 * max(ck.x, sp) - 0.009 * gJoint;
           }
           float n1 = wFlake(vec2(along, hk * 0.3 + X * 0.4), 0.8), n2 = wFlake(vec2(along * 0.3, hk * 0.45 + X), 1.3);
           if (face) { // a curb's face, foot (0) to top (1): its top edge rounded off and chipped back to the stones by wheels and trash trucks,
             // tyres rubbed along it, its foot damp and dirty from the gutter
-            c *= 0.5 + 0.5 * smoothstep(0.0, 0.5, hk + 0.3 * (n1 - 0.5)); float rub = smoothstep(0.6, 0.82, n2) * smoothstep(0.12, 0.35, hk) * (1.0 - smoothstep(0.85, 1.0, hk)); c *= 1.0 - 0.68 * rub;
+            c *= vec3(0.97, 0.95, 0.9) * (0.5 + 0.5 * smoothstep(0.0, 0.5, hk + 0.3 * (n1 - 0.5))); c *= 1.0 - 0.22 * smoothstep(0.55, 0.85, wFlake(vec2(along * 1.7, hk * 0.12), 0.8)); float rub = smoothstep(0.6, 0.82, n2) * smoothstep(0.12, 0.35, hk) * (1.0 - smoothstep(0.85, 1.0, hk)); c *= 1.0 - 0.68 * rub;
             float ch = smoothstep(0.0, 0.03, 0.34 * smoothstep(0.5, 1.0, hk) - n1); c = mix(c, vec3(0.36, 0.33, 0.29) * (0.55 + 0.7 * n2), ch * 0.9); gRel -= 0.012 * ch;
             float r = clamp((hk - 0.9) / 0.1, 0.0, 1.0); gRel -= 0.013 * (1.0 - sqrt(max(0.0, 1.0 - r * r))); float q = clamp(1.0 - hk / 0.16, 0.0, 1.0); gRel += 0.016 * (1.0 - sqrt(max(0.0, 1.0 - q * q)));
           }
@@ -494,11 +494,14 @@ function walkMaterial(THREE, set, stain, U) {
           }
           if (xgut) { float o = -10.0 - X, v = abs(o - 1.524); gRel += 0.015 * v; float st = wFlake(vec2(along * 0.16, o * 0.5), 1.1); c *= 1.0 - 0.4 * (1.0 - smoothstep(0.05, 0.25 + 0.5 * st, v)); c *= 1.0 - 0.3 * smoothstep(0.55, 0.85, wFlake(vec2(along, o * 0.12), 3.1)); // tyres have greyed it
             float w = max(0.01, 0.9 * fwidth(o)), e = min(o, 3.05 - o); c *= 1.0 - 0.75 * (1.0 - smoothstep(w * 0.3, w, e)) * clamp(0.016 / w, 0.0, 1.0); }
-          c *= 1.0 - 0.78 * gJoint; wPit = max(wPit, 0.6 * gJoint); // (a groove a few millimetres wide, dirt in it: dark, its floor grey with it)
-          if (paintF || paintT) { // curb paint, coat over coat: knocked off along the edge, rubbed by tyres, faded on top; its colour is the vertex colour's
-            float k = paintF ? smoothstep(0.55, 1.0, hk) : 1.0 - smoothstep(0.0, 0.05, X + 7.0), a = wFlake(vWPos.xz + vWPos.y, 0.7), b = wFlake(vWPos.zx * 0.4 + vWPos.y, 1.3); float gone = smoothstep(0.0, 0.05, 0.12 + 0.34 * k - a);
-            vec3 pc = diffuseColor.rgb * (paintT ? 1.12 : 0.95) * (0.82 + 0.3 * b); pc = mix(pc, vec3(dot(pc, vec3(0.3, 0.6, 0.1))), 0.16); pc *= 1.0 - 0.6 * smoothstep(0.62, 0.84, b) * (paintF ? smoothstep(0.1, 0.35, hk) : 0.3); pc *= paintF ? 0.6 + 0.4 * smoothstep(0.0, 0.4, hk) : 1.0;
-            diffuseColor.rgb = vec3(1.0); c = mix(pc, c * 0.85, gone); gRel = 0.0015 * (1.0 - gone); gGloss = 0.35 * (1.0 - gone);
+          c = mix(c, vec3(0.13, 0.11, 0.09), 0.62 * gJoint); wPit = max(wPit, 0.45 * gJoint); // (a groove a few millimetres wide with dirt in it: brown, never ink)
+          if (paintF || paintT) { // curb paint, coat over coat, each stretch its own years: chipped to the concrete along the edge and in flakes, an older coat's shade where the newest has gone, tyres
+            // rubbed black along the face, grit dulling the foot, chalky where the sun has had it; its colour is the vertex colour's
+            float yrs = sH11(floor(dot(vWPos.xz, vec2(0.043, 0.061))) + 3.0), k = paintF ? smoothstep(0.55, 1.0, hk) : 1.0 - smoothstep(0.0, 0.05, X + 7.0), a = wFlake(vWPos.xz + vWPos.y, 0.7), b = wFlake(vWPos.zx * 0.4 + vWPos.y, 1.3), f2 = wFlake(vWPos.xz * 1.7 - vWPos.y, 0.31), wear = 0.04 + 0.2 * yrs + (0.22 + 0.22 * yrs) * k;
+            float gone = smoothstep(0.0, 0.03, wear - (a * 0.72 + f2 * 0.28)), older = smoothstep(0.0, 0.03, wear + 0.17 - (a * 0.72 + f2 * 0.28)) * (1.0 - gone);
+            vec3 pc = diffuseColor.rgb * (paintT ? 1.1 : 1.0) * (0.86 + 0.24 * b); float pl = dot(pc, vec3(0.3, 0.6, 0.1)); pc = mix(pc, vec3(pl) + pc * 0.45, (paintT ? 0.3 : 0.12) * (0.4 + yrs)); pc = mix(pc, pc * 0.62 + vec3(0.05, 0.045, 0.04), older); // (sun-chalked on top; the coat under it)
+            float rub = paintF ? smoothstep(0.58, 0.78, n2) * smoothstep(0.12, 0.35, hk) * (1.0 - smoothstep(0.88, 1.0, hk)) : 0.0; pc *= 1.0 - 0.7 * rub; pc = mix(pc, vec3(0.2, 0.17, 0.13), paintF ? 0.5 * (1.0 - smoothstep(0.0, 0.32 + 0.2 * b, hk)) : 0.12 * smoothstep(0.5, 0.9, b));
+            diffuseColor.rgb = vec3(1.0); c = mix(pc, c * 0.85, gone); gRel = 0.0018 * (1.0 - gone) - 0.0007 * older; gGloss = 0.3 * (1.0 - gone) * (1.0 - 0.7 * yrs) * (1.0 - rub);
           }
           if (X < -90.0) { // a ramp's warning pad: rows of raised domes 6 cm apart, their colour worn off the tops, dirt between them; far off, their average
             vec2 q = (fract(vec2(-X - 100.0, vGuv.y) / 0.061) - 0.5) * 0.061; float rd = length(q), px = max(fwidth(vGuv.y), fwidth(X)), near = 1.0 - smoothstep(0.012, 0.04, px), dome = 1.0 - smoothstep(0.009, 0.0165 + px * 0.5, rd), wn = wFlake(vWPos.xz, 0.7);
@@ -510,7 +513,7 @@ function walkMaterial(THREE, set, stain, U) {
         #endif`);
   };
   { const f = m.onBeforeCompile; m.onBeforeCompile = (sh, r) => { f(sh, r); sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n{ float dv = length(vViewPosition); if (dv < 60.0) normal = normalize(mix(wBump(-vViewPosition, normal, gRel, faceDirection), normal, smoothstep(36.0, 60.0, dv))); }').replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.22, gWet); roughnessFactor -= gGloss;'); }; }
-  m.customProgramCacheKey = () => 'walk11';
+  m.customProgramCacheKey = () => 'walk12';
   return m;
 }
 
