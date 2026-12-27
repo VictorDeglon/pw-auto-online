@@ -9,6 +9,7 @@
 //     Y.copies(fn, [{ x, z, turn, y, s }])  one model drawn many times (instances)
 //     Y.plate(w, h, px, draw)               a painted board: all of a place's share one picture. -> what Y.face(B, plate, x, y, z) hangs, facing +z
 //     Y.solid(x, z, turn, [x0, z0, x1, z1], y0, y1)   Y.floor(...)   what stops you, what carries you
+//     tex(THREE, file, srgb)                a picture out of assets/, repeating
 //     Y.done()                              last: makes the meshes
 // Everything of one material is one mesh. World metres: x east, z south; turn: about the vertical, so that the front (+z) looks along (sin turn, cos turn).
 import { readGranite, loadGranite } from '../../../nature/granite.js';
@@ -33,7 +34,7 @@ export function clearing(line, w, every = 16) { const c = course(line), n = Math
 
 // ---- the ground's own materials, shared by every place
 const M = new Map(); let TL = null; const URL0 = typeof location !== 'undefined' ? new URL('../../../../assets/', import.meta.url).href : null;
-function tex(THREE, f, srgb) { TL ||= new THREE.TextureLoader(); const t = URL0 ? TL.load(URL0 + f) : new THREE.Texture(); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; }
+export function tex(THREE, f, srgb) { TL ||= new THREE.TextureLoader(); const t = URL0 ? TL.load(URL0 + f) : new THREE.Texture(); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; }
 const NOISE = /* glsl */`float nH(vec2 p) { vec3 q = fract(p.xyx * vec3(0.1031, 0.1030, 0.0973)); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float nV(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(nH(i), nH(i + vec2(1, 0)), f.x), mix(nH(i + vec2(0, 1)), nH(i + vec2(1, 1)), f.x), f.y); }
 float nF(vec2 p) { return nV(p) * 0.55 + nV(p * 2.1 + 9.0) * 0.3 + nV(p * 4.3 + 3.0) * 0.15; }\n`;

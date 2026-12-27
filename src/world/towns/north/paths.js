@@ -17,7 +17,7 @@ export const PATHS = {
   warren: { w: 1.1, bank: 0.55, stony: 0.5, big: 24, steps: 1 }, fry: { w: 1.1, bank: 0.55, stony: 0.5, big: 20, steps: 1 }, oldFry: { w: 1.1, bank: 0.55, stony: 0.55, big: 18, steps: 1 }, coachN: { w: 2.2, bank: 0.6, stony: 0.35, logs: 1 }, ridgeA: { w: 3.2, bank: 0.7, stony: 0.35, ruts: 1.7 }, ridgeB: { w: 3.2, bank: 0.7, stony: 0.35, ruts: 1.7 }, eastRoad: { w: 3.2, bank: 0.7, stony: 0.4, ruts: 1.7, big: 60 },
 };
 // where the map's line runs over a street (metres along it): nothing is laid there. From tools: every path against every road
-const OFF = { ...OFF2, shoreW: [[0, 10]], summitRoad: [[0, 10]], towerRoad: [[744, 753], [874, 885], [1046, 1056], [1236, 1e9]], sumac: [[614, 635], [925, 1e9]], greenValley: [[0, 22]], camp2: [[0, 6]], overlook: [[557, 1e9]], fry: [[477, 510]] };
+const OFF = { ...OFF2, shoreW: [[0, 10]], summitRoad: [[0, 10]], towerRoad: [[744, 753], [874, 885], [1046, 1056], [1236, 1e9]], sumac: [[614, 635], [925, 1e9]], greenValley: [[0, 22], [400, 1e9]], camp2: [[0, 6]], overlook: [[557, 1e9]], fry: [[477, 510]] };
 const runs = (id, c) => { const o = []; let a = 0; for (const [u, v] of OFF[id] || []) { const i = Math.round(u / c.step), j = Math.min(c.length - 1, Math.round(v / c.step)); if (i - a > 6) o.push([a, i]); a = j; } if (c.length - 1 - a > 6) o.push([a, c.length - 1]); return o; };
 const NEAR = 110, FAR = 560;
 

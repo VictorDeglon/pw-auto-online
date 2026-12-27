@@ -1,6 +1,7 @@
 // Lake Poway (zone 11's park): the boat dock and the concession, the fishing float, the dam with its spillway, the park above the shore, the camp below the dam.
 // Sizes and places from the aerial photo and OpenStreetMap; the lake and its bed are src/world/lakes.js's. World metres; the water stands at 208.15.
-import { yard, granite, course, face, rng, noise, sm, clamp, lerp, routed, kiosk, guide, table, bench, grill, bin, firering, shelter, float, pile, skiff, pedal, fence, pipegate, roof, win, door, riprapMat, log, GALV, DARKWOOD } from './kit.js';
+import { yard, granite, course, face, rng, noise, sm, clamp, lerp, routed, kiosk, guide, table, bench, grill, bin, firering, shelter, float, pile, skiff, pedal, fence, pipegate, roof, win, door, log, GALV, DARKWOOD } from './kit.js';
+import { powayRock } from './dams.js';
 import { TRACED } from './traced.js';
 import { along } from './paths.js';
 const WL = 208.15, water = Y => { const q = Y.lake(2300, -5250); return q ? q.y : WL; };
@@ -94,16 +95,13 @@ function boom(C) { const Y = yard(C), W = water(Y), L = [2146, -5236, 2186, -526
 // ---- 4. the dam: rock dumped on both faces, the crest road's rails, and the spillway at its east end
 const CREST = [[2131, -5551.5], [2417, -5456]];
 function* dam(C) {
-  yield* granite(C.THREE); const Y = yard(C), W = water(Y), R = rng(77), m = riprapMat(C.THREE, C.K.T), B = Y.B, u = [(CREST[1][0] - CREST[0][0]), (CREST[1][1] - CREST[0][1])], len = Math.hypot(...u); u[0] /= len; u[1] /= len; const nx = u[1], nz = -u[0]; // (nx, nz): down the dry side, north
-  const P = (l, s) => [CREST[0][0] + u[0] * l + nx * s, CREST[0][1] + u[1] * l + nz * s], N = [], U = [], CO = [], I = [];
-  // the faces: posts every 3 m, each a stone's height off the next, over the graded slope; the rim follows the abutments as the photo has it
+  yield* granite(C.THREE); const Y = yard(C), W = water(Y), R = rng(77), B = Y.B, u = [(CREST[1][0] - CREST[0][0]), (CREST[1][1] - CREST[0][1])], len = Math.hypot(...u); u[0] /= len; u[1] /= len; const nx = u[1], nz = -u[0]; // (nx, nz): down the dry side, north
+  const P = (l, s) => [CREST[0][0] + u[0] * l + nx * s, CREST[0][1] + u[1] * l + nz * s];
+  // the faces: quarried rock, dumped (dams.js); the rim follows the abutments as the photo has it
   const toe = l => { const t = l / len; return 3.5 + 128 * Math.pow(Math.sin(Math.PI * clamp(0.06 + t * 0.9, 0, 1)), 1.15) * (t < 0.42 ? sm(0, 0.42, t) * 0.75 + 0.25 : 1); };
-  const hollow = (x, z) => { let e = 0, h = Y.h(x, z); for (const [a, b] of [[1.6, 0], [0, 1.6], [1.1, 1.1], [1.1, -1.1]]) e = Math.max(e, (Y.h(x + a, z + b) + Y.h(x - a, z - b)) / 2 - h, (Y.h(x + a * 0.5, z + b * 0.5) + Y.h(x - a * 0.5, z - b * 0.5)) / 2 - h); return clamp(e * 1.4, 0, 0.7); }; // (where the ground dips between two bumps the sheet has to stand over them)
-  const face1 = (s0, sEnd, dl, ds, lift, bump) => { const nl = Math.round(len / dl), base = N.length / 3, rows = 40; let cols = 0; const id = []; for (let i = 0; i <= nl; i++) { const l = i * len / nl, e = sEnd(l), k = Math.max(2, Math.round(Math.abs(e - s0) / ds)); id.push([]); for (let j = 0; j <= rows; j++) { const f = j / rows, s = lerp(s0, e, f), [x, z] = P(l, s), y = Y.h(x, z) + hollow(x, z), n = noise(x * 0.9, z * 0.9) + noise(x * 0.33, z * 0.33) * 0.8 - 0.9, rim = Math.min(1, Math.min(j, rows - j) / 1.5, Math.min(i, nl - i) / 1.5); N.push(x, y + (rim ? lift + n * bump * rim : -0.25), z); U.push(l / 5.2, s / 5.2); const v = 0.9 + 0.2 * noise(x * 0.05, z * 0.05); CO.push(v, v, v); id[i].push(base + i * (rows + 1) + j); } void k; } for (let i = 0; i < nl; i++) for (let j = 0; j < rows; j++) { const a = id[i][j], b = id[i + 1][j], c = id[i + 1][j + 1], d = id[i][j + 1]; if (s0 > 0) I.push(a, b, c, a, c, d); else I.push(a, c, b, a, d, c); } void cols; };
-  face1(3.4, toe, 3, 3, 0.16, 0.34); face1(-3.4, () => -13, 2.4, 1, 0.14, 0.3); const f = []; for (let i = 0; i < I.length; i += 3) f.push(I[i], I[i + 2], I[i + 1]); // (seen from above)
-  const g = Y.skin(m, N, U, CO, up(N, I) ? I : f, 'riprap'); g.castShadow = false; yield;
-  // stones you can tell apart: along the crest's edges, at the waterline, strewn where the face meets the hill
-  const st = []; for (let i = 0; i < 620; i++) { const l = R() * len, k = R(), s = k < 0.42 ? -4 - R() * 7.5 : k < 0.7 ? 4 + R() * 6 : 6 + R() * (toe(l) - 5), [x, z] = P(l, s), w = 0.35 + R() * R() * 0.95; st.push({ x, z, w, y: Y.h(x, z) + 0.2, sink: w * 0.25, turn: R() * 6.28, tip: [R() - 0.5, R() - 0.5], pick: R(), stop: false, cob: w < 0.95 }); } for (let i = 0; i < 90; i++) { const l = R() * len, [x, z] = P(l, toe(l) + (R() - 0.4) * 4), w = 0.5 + R() * 1.3; st.push({ x, z, w, sink: w * 0.2, turn: R() * 6.28, tip: [R() * 0.6 - 0.3, R() * 0.6 - 0.3], pick: R() }); } Y.rocks(st); yield;
+  yield* powayRock(Y, C); yield;
+  // boulders of the hill's own granite, where the rock meets it and along the waterline
+  const st = []; for (let i = 0; i < 130; i++) { const l = R() * len, dry = R() < 0.75, [x, z] = P(l, dry ? toe(l) + (R() - 0.35) * 7 : -10 - R() * 4), w = 0.6 + R() * R() * 1.9; st.push({ x, z, w, sink: w * 0.22, turn: R() * 6.28, tip: [R() * 0.6 - 0.3, R() * 0.6 - 0.3], pick: R() }); } Y.rocks(st); yield;
   // the crest: a guard of posts and cable on the dry side, survey monuments, the staff gauge in the water
   const line = []; for (let i = 0; i <= 12; i++) line.push(...P(3 + i * (len - 6) / 12, 2.9)); fence(Y, line, 'pipe', { c: 0x9ea3a5, h: 1.05, step: 3 }); for (const l of [40, 110, 180, 250]) Y.put(...P(l, -2.7), 0, b => { b.lathe('concrete', 0, -0.2, 0, [[0.16, 0], [0.15, 0.42], [0.001, 0.43]], 0xffffff, 12); b.ball('steel', 0, 0.23, 0, 0.03, 0xb89a4a, 8); });
   // the spillway: a broad concrete weir under the road, wing walls, and its chute away to the north
@@ -116,7 +114,6 @@ function* dam(C) {
   const CH = [2438, -5463, 2441, -5490, 2445, -5520, 2449, -5560], cc = course(CH, 3.5), W0 = i => lerp(15, 7.5, sm(0, 9, i)); for (let i = 0; i + 1 < cc.length; i++) { const a = cc[i], b = cc[i + 1], q = (p, s, k) => [p.x - p.tz * s, Math.min(sill - 0.1, Y.h(p.x, p.z) + 0.35) + k, p.z + p.tx * s].map((v, n) => n === 0 ? v - C.x : n === 2 ? v - C.z : v), w0 = W0(i), w1 = W0(i + 1), cl = i % 2 ? 0xeae6dc : 0xe2ddd2; B.sheet('concrete', q(a, w0, 0), q(b, w1, 0), q(b, -w1, 0), q(a, -w0, 0), cl); for (const s of [-1, 1]) { const o = (p, w, k, t) => q(p, s * (w + t), k); const S = (...v) => B.sheet('concrete', ...(s > 0 ? v : [v[1], v[0], v[3], v[2]]), 0xf0ece4); S(o(b, w1, -0.4, 0), o(a, w0, -0.4, 0), o(a, w0, 1.7, 0), o(b, w1, 1.7, 0)); S(o(a, w0, -3, 0.35), o(b, w1, -3, 0.35), o(b, w1, 1.7, 0.35), o(a, w0, 1.7, 0.35)); S(o(b, w1, 1.7, 0), o(a, w0, 1.7, 0), o(a, w0, 1.7, 0.35), o(b, w1, 1.7, 0.35)); } if ((i & 3) === 3) yield; }
   const s1 = Y.plate(1.1, 0.7, 180, notice('DAM', ['Vehicles: staff only', 'Stay on the road', 'No fishing from the spillway'])); Y.put(...P(1.5, -2.6), face(-u[0], -u[1]) + 0.2, b => { for (const s of [-0.45, 0.45]) b.box('wood', s - 0.045, s + 0.045, -0.4, 1.75, -0.045, 0.045, DARKWOOD); b.box('wood', -0.57, 0.57, 0.98, 1.74, 0.045, 0.075, DARKWOOD); Y.face(b, s1, 0, 1.01, 0.078); }); Y.put(...P(4, 0), face(...u), b => pipegate(Y, b, 5.4, 0xe0c23a, 0)); Y.done({});
 }
-const up = (N, I) => { let s = 0; for (let i = 0; i < Math.min(I.length, 900); i += 3) { const [a, b, c] = [I[i] * 3, I[i + 1] * 3, I[i + 2] * 3], ux = N[b] - N[a], uz = N[b + 2] - N[a + 2], vx = N[c] - N[a], vz = N[c + 2] - N[a + 2]; s += uz * vx - ux * vz; } return s > 0; };
 
 // ---- 5. the park above the shore: a pavilion under solar panels, a gazebo, tables and grills under the oaks, restrooms, the ranger's office
 function hut(Y, x, z, t, o) { // a small block building: o { w, d, h, wall, roof, doors: [[side, at, colour]], vents }
