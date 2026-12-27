@@ -9,7 +9,7 @@
 //   lawn   irrigated turf (ambientCG Grass004)                     bright green yards, parks, fairways
 //   litter leaf litter in shade (ambientCG Ground023)              under oaks and chaparral (photo shows canopy)
 //   rock   weathered granite (Poly Haven rock_boulder_dry)         steep slopes and bright outcrops, triplanar
-//   crack  clay dried and split (Poly Haven mud_cracked_dry_03)    bare flats and hollows where puddles stood
+//   crack  clay dried and split (ours: tools/nature/bake_cracks.mjs)    bare flats and hollows where puddles stood
 //   stony  dirt with stones in it (Poly Haven dry_ground_rocks)    slopes, spurs, washes, worn ground
 //   clod   crumbled earth (Poly Haven brown_mud_dry)               between the tussocks and under the brush
 //   leaves a floor of dry leaves (Poly Haven dry_decay_leaves)     in the litter
@@ -20,12 +20,13 @@
 // grassland patches instead of the photo.
 import { imagePixels } from '../pixels.js';
 import { ERO_U, ERO_GLSL } from '../world/erosion.js';
+import { PAINT_U, PAINT_GLSL } from './paint.js';
 import { BIOMES, BIOME_LOOK, BIOME_DEBUG } from '../world/biomes.js';
 
 export const GROUND_LAYERS = ['soil', 'dry', 'lawn', 'litter', 'rock', 'sand', 'crack', 'stony', 'clod', 'leaves'];
 // linear mean colour of each layer (tools/nature/pack_ground.py), used to turn a layer into a photo-tinted detail
-const MEANS = { soil: [0.2968, 0.1629, 0.0735], dry: [0.0525, 0.0676, 0.0102], lawn: [0.1268, 0.1625, 0.0306], litter: [0.1539, 0.1129, 0.0738], rock: [0.4071, 0.3452, 0.2771], sand: [0.2993, 0.2221, 0.1269], crack: [0.6419, 0.4108, 0.2291], stony: [0.3216, 0.1873, 0.084], clod: [0.1964, 0.12, 0.0541], leaves: [0.1754, 0.0742, 0.0315] };
-const TILE = [2.6, 1.6, 1.4, 1.8, 3.4, 2.4, 1.7, 3.1, 1.5, 1.9]; // metres per texture repeat
+const MEANS = { soil: [0.2968, 0.1629, 0.0735], dry: [0.0525, 0.0676, 0.0102], lawn: [0.1268, 0.1625, 0.0306], litter: [0.1539, 0.1129, 0.0738], rock: [0.4071, 0.3452, 0.2771], sand: [0.2993, 0.2221, 0.1269], crack: [0.5146, 0.3652, 0.2318], stony: [0.3216, 0.1873, 0.084], clod: [0.1964, 0.12, 0.0541], leaves: [0.1754, 0.0742, 0.0315] };
+const TILE = [2.6, 1.6, 1.4, 1.8, 3.4, 2.4, 2.4, 3.1, 1.5, 1.9]; // metres per texture repeat
 
 async function loadArray(THREE, renderer, url, layers, srgb) {
   const img = await imagePixels(url); // decoded and read back in a worker (src/pixels.js)
@@ -74,8 +75,14 @@ export function setGround(ground, real) {
 const COMMON = /* glsl */`
 uniform highp sampler2DArray gAlb; uniform highp sampler2DArray gNrm;
 uniform vec3 gMean[10]; uniform float gTile[10]; uniform float gPhotoBias; uniform float gNear; uniform float gFar; uniform float gProcedural; uniform float gDetail; uniform float gRelief;
-uniform float gEdgeOn; uniform vec4 gEdge; uniform float gEdgeW; uniform sampler2D gTint; uniform float gTintOn;
+uniform float gEdgeOn; uniform vec4 gEdge; uniform float gEdgeW; uniform float gTintOn;
 uniform sampler2D gLand; uniform float gLandOn; uniform vec4 gLandR;
+#ifndef USE_MAP // (ground with no photo of its own: its colours from the map's middle, nothing painted)
+uniform sampler2D gTint;
+vec4 paintAt(vec2 p) { return vec4(0.0); }
+#else
+${PAINT_GLSL}
+#endif
 #ifdef CORE_LAND
 ${ERO_GLSL}
 float gWash; float gCut; // how much water runs here; how far the ground is cut below the hillside round it (src/world/erosion.js)
@@ -182,7 +189,7 @@ float tfStand(vec2 p, float dist) {
 }
 float tfClover(vec2 p, float field) { return smoothstep(0.57, 0.72, tfN(tfT(p, 0.72, 15.3)) + (tfN(tfT(p, 5.1, 4.4)) - 0.5) * 0.34) * (1.0 - 0.7 * field); } // round patches of it, ragged at the edge
 // sun: the way to it over the ground, longer the lower it stands; pick: 0..1, this blade's own luck (0.5 where blades are too far to tell apart); h: tfStand there
-vec3 turf(vec2 p, float field, vec2 look, float dist, vec2 sun, float pick, float h) {
+vec3 turf(vec2 p, float field, vec2 look, float dist, vec2 sun, float pick, float h, float well) { // well: how it does here, -1 straw .. 1 lush (paint.js)
   float lot = tfN(p * 0.036 + 40.1), big = tfN(tfT(p, 0.13, 21.3)), mid = tfN(tfT(p, 0.62, 3.7)), kin = tfN(tfT(p, 0.9, 61.7));
   // a watered lawn in the sun is a warm green, near (115, 140, 65) in photographs of Poway's parks; those are the more even, the yards each their own
   vec3 c = mix(vec3(0.138, 0.205, 0.052), vec3(0.178, 0.242, 0.062), smoothstep(0.3, 0.7, mix(lot, 0.55, field * 0.6) + (big - 0.5) * 0.3));
@@ -192,6 +199,8 @@ vec3 turf(vec2 p, float field, vec2 look, float dist, vec2 sun, float pick, floa
   c = mix(c, mix(vec3(0.3, 0.25, 0.125), vec3(0.2, 0.22, 0.075), smoothstep(0.35, 0.7, mid)), smoothstep(0.76, 0.9, lot + (big - 0.5) * 0.25 + (pick - 0.5) * 0.1) * (1.0 - field) * 0.75);
   c = mix(c, vec3(0.092, 0.17, 0.058), tfClover(p, field) * 0.7);
   c = mix(c, vec3(0.3, 0.25, 0.122), smoothstep(0.62, 0.95, big + (pick - 0.5) * 0.5) * mix(0.5, 0.16, field)); // straw where the sprinklers miss
+  c = mix(c, mix(vec3(0.315, 0.262, 0.13), vec3(0.235, 0.232, 0.088), smoothstep(0.75, 0.2, -well + (pick - 0.5) * 0.7)), smoothstep(0.06, 0.8, -well + (pick - 0.5) * 0.35) * 0.85); // it yellows blade by blade, then goes to straw
+  c = mix(c, vec3(0.088, 0.186, 0.048), smoothstep(0.05, 0.95, well + (pick - 0.5) * 0.2) * 0.7); // well fed and watered: deep, blue-green
   float w = mix(0.55, 1.9, field), a = mix(1.571, 0.35, field); vec2 along = vec2(cos(a), sin(a)), over = vec2(-along.y, along.x);
   float s = dot(p, over) / w + (mid - 0.5) * 0.12, up = smoothstep(-0.25, 0.25, sin(s * 3.14159)) * 2.0 - 1.0; // laid up the strip, then back down it
   c *= 1.0 + up * dot(look, along) * mix(0.05, 0.13, field) * (1.0 - smoothstep(w * 35.0, w * 110.0, dist));
@@ -337,7 +346,7 @@ export function groundPatch(ground, opts = {}) {
     gTile: { value: TILE }, gPhotoBias: { value: opts.photoBias ?? 1.5 }, gNear: { value: opts.near ?? 140 }, gFar: { value: opts.far ?? 520 }, // detail out to here: nearer, the photo's smear showed past the first street
     gProcedural: { value: opts.procedural ? 1 : 0 }, gDetail: { value: opts.detail ?? 1 }, gRelief: { value: GROUND_RELIEF.on },
     gEdgeOn: { value: opts.edge ? 1 : 0 }, gEdge: { value: opts.edge || [0, 0, 0, 0] }, gEdgeW: { value: opts.edgeW ?? 300 }, gTint: { value: null }, gTintOn: { value: 0 },
-    gLand: { value: null }, gLandOn: { value: 0 }, gLandR: { value: [0, 0, 1, 1] }, gBlades: BLADES_ON, ...HOLE_U, ...PAD_U, ...TRACK_U, ...SHORE_U, ...BIO_U, ...ERO_U, gTileAt: { value: opts.tileAt || [0, 0] },
+    gLand: { value: null }, gLandOn: { value: 0 }, gLandR: { value: [0, 0, 1, 1] }, gBlades: BLADES_ON, ...PAINT_U, ...HOLE_U, ...PAD_U, ...TRACK_U, ...SHORE_U, ...BIO_U, ...ERO_U, gTileAt: { value: opts.tileAt || [0, 0] },
   };
   (ground.users || (ground.users = [])).push(uniforms); // so setGround can swap the layers in later
   return sh => {
@@ -392,6 +401,7 @@ export function groundPatch(ground, opts = {}) {
           vec3 chap = vec3(0.034, 0.040, 0.024) * bA.rgb, grass = vec3(0.150, 0.112, 0.060) * bB.rgb;
           vec3 proc = mix(grass, chap, shrub) * (0.75 + 0.5 * gFbm(vWp.xz * 0.11));
           proc = mix(proc, chap * 0.7, smoothstep(0.55, 0.65, gNoise(vWp.xz * 0.07 + 2.2) + bD.a * 0.45 - 0.2) * min(1.0, bD.a * 1.5));
+          #ifndef USE_MAP
           if (gTintOn > 0.5) {                                    // near the photo: its colours, with the mosaic's light and shade
             vec2 q = vWp.xz, uv = clamp((q - gEdge.xy) / (gEdge.zw - gEdge.xy), 0.0, 1.0);
             vec3 tc = texture2D(gTint, vec2(uv.x, 1.0 - uv.y)).rgb;
@@ -399,6 +409,7 @@ export function groundPatch(ground, opts = {}) {
             float pl = dot(proc, vec3(0.2126, 0.7152, 0.0722)) / dot(mix(grass, chap, 0.45), vec3(0.2126, 0.7152, 0.0722));
             proc = mix(proc, tc * mix(1.0, pl, 0.5), 1.0 - smoothstep(500.0, 4500.0, outside));
           }
+          #endif
           soft = mix(soft, proc, pW); photo = mix(photo, proc, pW);
         }
         { // the photo's odd hues (teal, violet: pool covers, tarps, processing) become earth: blue never beats the red-green mean
@@ -454,6 +465,9 @@ export function groundPatch(ground, opts = {}) {
           w = mix(w, vec4(1.0 - mulch, 0.0, 0.0, mulch), xeri * (1.0 - wRock));
           w = mix(w, vec4(0.0, 0.0, 1.0, 0.0), lawnZ * (1.0 - wRock));
         }
+        // what was painted here (src/nature/paint.js): where the turf is worn it's earth, thatch at its edges; a run through the wild grass is trodden bare
+        vec4 pt = dd < 130.0 ? paintAt(vWp.xz) : vec4(0.0); float bare = clamp(pt.w + max(0.0, -pt.x) * 0.3, 0.0, 1.0); bare = smoothstep(0.22, 0.72, bare + (gNoise(vWp.xz * 6.3) - 0.5) * 0.36 + (gNoise(vWp.xz * 17.0 + 4.0) - 0.5) * 0.2) * (1.0 - wRock); float lawnBare = bare * lawnZ;
+        if (bare > 0.0) { w = mix(w, vec4(0.86, 0.1, 0.0, 0.04), bare * max(lawnZ, step(0.01, pt.w) * (1.0 - xeri))); if (pt.w > 0.02) { float e = 0.16, k = 0.055 * (1.0 - smoothstep(20.0, 60.0, dd)); Nw = normalize(Nw + vec3(pt.w - paintAt(vWp.xz + vec2(e, 0.0)).w, 0.0, pt.w - paintAt(vWp.xz + vec2(0.0, e)).w) / e * k); } } // (loose earth stands up a little: a gopher's mound)
         float hollow = 0.0;
         #ifdef CORE_LAND
           hollow = gCut;
@@ -463,6 +477,7 @@ export function groundPatch(ground, opts = {}) {
         float kCrack = smoothstep(0.52, 0.6, gFbm2(vWp.xz * 0.083 + 61.3) + (gNoise(vWp.xz * 0.47 + 12.9) - 0.5) * 0.2 + clamp(hollow, 0.0, 0.4) * 0.35) * (1.0 - smoothstep(0.012, 0.07, 1.0 - Nw.y)) * (1.0 - xeri) * (1.0 - washK) * (1.0 - wSand);
         float kStony = smoothstep(0.47, 0.6, gFbm2(vWp.xz * 0.15 + 33.1) + (gNoise(vWp.xz * 0.9 + 3.0) - 0.5) * 0.24 + smoothstep(0.02, 0.2, 1.0 - Nw.y) * 0.2 + washK * 0.5) * (1.0 - kCrack) * (1.0 - wSand) * (1.0 - xeri * 0.6);
         float kClod = smoothstep(0.06, 0.45, w.w + w.y * 0.8) * smoothstep(0.36, 0.56, gNoise(vWp.xz * 0.61 + 80.0)) * (1.0 - kCrack) * (1.0 - kStony) * (1.0 - wSand) * (1.0 - xeri);
+        { float crumb = bare * smoothstep(0.72, 0.95, pt.w); kClod = max(kClod, crumb * 0.9); kStony *= 1.0 - bare * 0.7; kCrack = max(kCrack * (1.0 - crumb), lawnBare * smoothstep(0.35, 0.6, gNoise(vWp.xz * 0.9 + 51.0)) * (1.0 - crumb) * 0.9); } // fresh crumbs where it was thrown up; worn clay in a lawn dries and splits
         float kLeaf = smoothstep(0.42, 0.6, gNoise(vWp.xz * 0.43 + 27.0) + (gNoise(vWp.xz * 1.9) - 0.5) * 0.3);
         // the painted ground: every layer in its own colour, near and far. The photo only says which layer goes where
         // (its colours, shadows, cars and smears never show), so nothing of it seeps through at any distance.
@@ -479,7 +494,7 @@ export function groundPatch(ground, opts = {}) {
           #if NUM_DIR_LIGHTS > 0
             vec3 sW = (vec4(directionalLights[0].direction, 0.0) * viewMatrix).xyz; sH = sW.xz / max(sW.y, 0.2);
           #endif
-          cLawn = turf(vWp.xz, field, look / max(length(look), 0.5), dd, sH, mix(tfN(tfT(vWp.xz, 47.0, 3.0)), 0.5, smoothstep(5.0, 22.0, dd)), tfStand(vWp.xz, dd)); }
+          cLawn = turf(vWp.xz, field, look / max(length(look), 0.5), dd, sH, mix(tfN(tfT(vWp.xz, 47.0, 3.0)), 0.5, smoothstep(5.0, 22.0, dd)), clamp(tfStand(vWp.xz, dd) + pt.y * 0.28, 0.0, 1.0), pt.z); }
         float chapK = smoothstep(25.0, 220.0, dd) * (1.0 - urb) * (1.0 - xeri) * (1.0 - lawnZ); // past the first few metres, dark wild ground is the chaparral standing on it, not its litter
         // the scrub seen from off: a lumpy canopy, dark in the gaps between the shrubs, grey-green sage among them
         // (the biome says how much sage and its colours: grey-green coastal sage, olive-black chamise, blue-green pines)
@@ -507,7 +522,7 @@ export function groundPatch(ground, opts = {}) {
           float sinkF = (1.0 - smoothstep(9.0, 17.0, dd)) * gRelief;
           if (sinkF > 0.01) { // up close the view sinks into whichever of them lies thickest here
             float s0 = w.x * (1.0 - wSand * 0.5), c6 = s0 * kCrack, c7 = s0 * kStony, c8 = s0 * kClod, c0 = s0 * (1.0 - kCrack) * (1.0 - kStony) * (1.0 - kClod), c9 = w.w * kLeaf, c3 = w.w - c9, best = max(max(max(c0, c3), max(c6, c7)), max(c8, c9));
-            if (best > 0.2 && best > max(w.z, wRock)) { int k = best == c6 ? 6 : best == c7 ? 7 : best == c8 ? 8 : best == c9 ? 9 : best == c3 ? 3 : 0; float D = k == 6 ? 0.075 : k == 7 ? 0.05 : k == 8 ? 0.045 : k == 9 ? 0.03 : k == 3 ? 0.035 : 0.014;
+            if (best > 0.2 && best > max(w.z, wRock)) { int k = best == c6 ? 6 : best == c7 ? 7 : best == c8 ? 8 : best == c9 ? 9 : best == c3 ? 3 : 0; float D = k == 6 ? 0.058 : k == 7 ? 0.05 : k == 8 ? 0.045 : k == 9 ? 0.03 : k == 3 ? 0.035 : 0.014;
               vec3 V = normalize(cameraPosition - vWp), L = vec3(0.3, 0.8, 0.5);
               #if NUM_DIR_LIGHTS > 0
                 L = (vec4(directionalLights[0].direction, 0.0) * viewMatrix).xyz;
@@ -519,7 +534,7 @@ export function groundPatch(ground, opts = {}) {
             sC = cSoil * gTone(L0.rgb / mix(gMean[0], gMean[5], wSand), 0.45);
             #define DIRT(K, kk, sat) if (kk > 0.01) { vec3 nk; vec4 Lk = gLayer(K, pp, nk); float t = clamp((kk * 2.0 - 1.0 + (Lk.a - L0.a) * 0.6) * 3.0 + 0.5, 0.0, 1.0); sC = mix(sC, cSoil * gTone(Lk.rgb / gMean[K], sat), t); L0.a = mix(L0.a, Lk.a, t); n0 = normalize(mix(n0, nk, t)); v0 = mix(v0, gCav, t); }
             DIRT(8, kClod, 0.8) DIRT(7, kStony, 0.6) DIRT(6, kCrack, 0.7)
-            if (kCrack > 0.01) { float dk = kCrack * (1.0 - smoothstep(24.0, 60.0, dd) * 0.5); float up = smoothstep(0.1, 0.46, L0.a); sC *= mix(1.0, mix(0.05, 1.0, up), dk); gPit = dk * (1.0 - up); } } // the cracks go down into the dark
+            if (kCrack > 0.01) { float dk = kCrack * (1.0 - smoothstep(24.0, 60.0, dd) * 0.5); float up = smoothstep(0.16, 0.52, L0.a); sC *= mix(1.0, mix(0.05, 1.0, up), dk); gPit = dk * (1.0 - up); } } // the cracks go down into the dark
           if (w.y > 0.01) { L1 = gLayer(1, pp, n1); v1 = gCav; }
           if (w.z > 0.01) L2 = gLayer(2, pp, n2);
           if (w.w > 0.01) { L3 = gLayer(3, pp, n3); v3 = gCav; float kl = kLeaf * (1.0 - xeri); if (kl > 0.01) { vec3 nk; vec4 Lk = gLayer(9, pp, nk); float t = clamp((kl * 2.0 - 1.0 + (Lk.a - L3.a) * 0.7) * 3.0 + 0.5, 0.0, 1.0); L3 = mix(L3, vec4(Lk.rgb * vec3(0.86, 1.02, 1.12), Lk.a), t); n3 = normalize(mix(n3, nk, t)); v3 = mix(v3, gCav, t); } }
