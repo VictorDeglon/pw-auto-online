@@ -1,5 +1,5 @@
 # Puts a built person together in Blender and photographs the fixed set:
-#   blender -b --factory-startup --python scene.py -- PERSON_DIR HDRI OUT_DIR [--shots front,threeq] [--light sun|shade] [--size 560x690] [--samples 48] [--threads 6] [--save x.blend] [--naked-head]
+#   blender -b --factory-startup --python scene.py -- PERSON_DIR HDRI OUT_DIR [--shots front,threeq] [--light sun|shade] [--size 560x690] [--samples 48] [--threads 6] [--save x.blend] [--crop x0,x1,y0,y1 (0..1, y from below)] [--without cornea,tear: leaves these objects out, to find what causes something]
 import bpy, sys, os, numpy as np; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import stage, bl
 A = sys.argv[sys.argv.index('--') + 1:]; D, HDR, OUT = [os.path.abspath(a) for a in A[:3]]; opt = lambda n, d: A[A.index(n) + 1] if n in A else d
 def dressed(D):
@@ -19,4 +19,7 @@ def dressed(D):
     L = bl.UP(z['L']); J = z['J']; mid = lambda i: L[list(i)].mean(0); return {'face': L[33] + [0, .10, .030], 'eye': mid(range(42, 48)), 'mouth': mid(range(48, 68)), 'hand': bl.UP(J[[53 - 17]])[0] if len(J) < 40 else bl.UP(J[[35, 44]]).mean(0), 'body': np.array([0, 0, V[:, 2].max() / 2]), 'chest': L[33] + [0, .10, -.13]}
 bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene; light = opt('--light', 'sun'); stage.sky(sc, HDR, light); at = dressed(D); g = bpy.data.objects.get('ground'); g.location.z = float(opt('--floor', '0'))
 if '--save' in A: bpy.ops.file.pack_all(); bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(opt('--save', '')))
+for o in list(bpy.data.objects):
+    if o.name.split('.')[0] in opt('--without', '').split(','): bpy.data.objects.remove(o)
+if '--crop' in A: r = sc.render; r.use_border = r.use_crop_to_border = True; r.border_min_x, r.border_max_x, r.border_min_y, r.border_max_y = map(float, opt('--crop', '').split(','))
 w, h = map(int, opt('--size', '560x690').split('x')); stage.shoot(sc, OUT, opt('--shots', 'front,threeq').split(','), at, (w, h), int(opt('--samples', '48')), int(opt('--threads', '6')), light + '_')

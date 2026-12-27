@@ -6,7 +6,7 @@ from raster import paint
 from person import OUT, normals
 HERE = os.path.dirname(os.path.abspath(__file__)); _n = lambda v: v / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-12)
 #           triangles: head, hands and neck, clothes, eye;  textures: skin colour, skin normal, clothes colour, clothes normal, hair
-LODS = [dict(head=8300, hands=3500, cloth=15600, small=2000, skin=1024, skinN=1024, cloths=2048, clothN=1024, hair=1024, eye=512), dict(head=3000, hands=1400, cloth=6500, small=700, skin=512, skinN=512, cloths=1024, clothN=512, hair=512, eye=256), dict(head=1100, hands=500, cloth=2700, small=200, skin=256, skinN=256, cloths=512, clothN=256, hair=256, eye=128)]
+LODS = [dict(head=8300, hands=3500, cloth=15600, small=2000, skin=1024, skinN=1024, cloths=1536, clothN=1024, hair=1024, eye=512), dict(head=3000, hands=1400, cloth=6500, small=700, skin=512, skinN=512, cloths=1024, clothN=512, hair=512, eye=256), dict(head=1100, hands=500, cloth=2700, small=200, skin=256, skinN=256, cloths=512, clothN=256, hair=256, eye=128)]
 TEX = {'jacket': (0, 0, .5, .5), 'jeans': (.5, 0, .5, .5), 'henley': (0, .5, .5, .5), 'boots': (.5, .5, .25, .25), 'collar': (.75, .5, .25, .125), 'flaps': (.75, .625, .125, .0625), 'belt': (.5, .75, .25, .0625), 'loops': (.875, .625, .0625, .0625)}  # x, y, w, h in the clothes' one picture; hard parts share plain swatches below
 SWATCH = {'buttons': (.80, .80), 'buckle': (.85, .80), 'studs': (.90, .80)}
 BONES = {'hips': 'Bip01 Pelvis', 'spine_1': 'Bip01 Spine', 'spine_2': 'Bip01 Spine1', 'spine_3': 'Bip01 Spine2', 'neck': 'Bip01 Neck', 'head': 'Bip01 Head', 'left_eye': 'EyeL', 'right_eye': 'EyeR'}

@@ -2,7 +2,7 @@
 import numpy as np, cv2, gnm
 from raster import fbm
 smooth = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1))
-PROFILE = np.array([[0, 16.19], [4, 16.12], [8, 15.93], [12, 15.63], [16, 15.26], [20, 14.92], [24, 14.68], [28, 14.60], [40, 14.60], [180, 14.60]]) # GNM's own cornea: angle off the axis, radius (mm)
+PROFILE = np.array([[0, 16.19], [4, 16.12], [8, 15.93], [12, 15.63], [16, 15.28], [20, 14.98], [24, 14.79], [28, 14.68], [33, 14.62], [40, 14.60], [180, 14.60]]) # GNM's own cornea: angle off the axis, radius (mm); its foot runs out wider than GNM's, or the groove round the iris catches the sun as a white line
 LIMBUS = 23.0; R_IRIS = 14.62 * np.sin(np.radians(LIMBUS)); DEPTH = 12.95 # mm
 
 def eyeball(pupil=2.0):
@@ -37,7 +37,7 @@ def iris_map(d, rng, n=1024):
 def sclera_map(d, rng, n=1024):
     """The white of an eye is ivory, pinker and yellower toward the corners, with veins that wander in from the edges and stop short of the iris."""
     e = d.get('eyes', {}); X, Y = np.meshgrid((np.arange(n) + .5) / n * 2 - 1, 1 - (np.arange(n) + .5) / n * 2); R = np.hypot(X, Y) * 110; side = np.abs(X) / np.maximum(np.hypot(X, Y), 1e-4); a = np.ones((n, n, 3), np.float32) * np.array([.70, .635, .575], np.float32) * e.get('white', 1.0)
-    cor = (smooth(28, 62, R) * (.35 + .65 * side ** 2))[..., None]; a = a * (1 - cor) + a * np.array([1.0, .80, .72], np.float32) * cor; red = e.get('red', .35); S = 4; lay = np.zeros((n * S // 2, n * S // 2), np.float32); s2 = n * S // 2
+    cor = (smooth(26, 52, R) * (.35 + .65 * side ** 2))[..., None]; a = a * (1 - cor) + a * np.array([.97, .72, .63], np.float32) * cor; red = e.get('red', .35); S = 4; lay = np.zeros((n * S // 2, n * S // 2), np.float32); s2 = n * S // 2
     def vein(p, ang, w, L): 
         for _ in range(int(L)):
             ang += rng.normal() * .32; q = p + np.array([np.cos(ang), np.sin(ang)]) * .010

@@ -1,0 +1,23 @@
+// Do the people's shaders compile? In a second, without a browser: puts src/people/looks.js's patches into three.js's own shader, as WebGLProgram would for a person's materials, and gives the result to glslangValidator.
+//   THREE_JS=/path/to/three.module.js GLSLANG=glslangValidator node tools/humans/shadercheck.mjs
+import { readFileSync, writeFileSync, mkdtempSync } from 'fs';
+import { spawnSync } from 'child_process';
+import { join, dirname } from 'path';
+import { tmpdir } from 'os';
+import { fileURLToPath, pathToFileURL } from 'url';
+const three = process.env.THREE_JS, bin = process.env.GLSLANG || 'glslangValidator', T = await import(pathToFileURL(three)), dir = mkdtempSync(join(tmpdir(), 'ppl-'));
+const src = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../../src/people/looks.js'), 'utf8').replace(/from 'three'/, `from '${pathToFileURL(three)}'`), f0 = join(dir, 'looks.mjs'); writeFileSync(f0, src);
+const { dress } = await import(pathToFileURL(f0)), inc = s => s.replace(/^[ \t]*#include +<([\w\d./]+)>/gm, (_, n) => { if (!(n in T.ShaderChunk)) throw new Error('no chunk ' + n); return inc(T.ShaderChunk[n]); });
+const unroll = s => s.replace(/#pragma unroll_loop_start\s+for\s*\(\s*int\s+i\s*=\s*(\d+)\s*;\s*i\s*<\s*(\d+)\s*;\s*i\s*\+\+\s*\)\s*{([\s\S]+?)}\s+#pragma unroll_loop_end/g, (_, a, b, body) => { let o = ''; for (let i = +a; i < +b; i++) o += body.replace(/\[\s*i\s*\]/g, `[ ${i} ]`).replace(/UNROLLED_LOOP_INDEX/g, i); return o; });
+const NUM = { NUM_DIR_LIGHTS: 1, NUM_POINT_LIGHTS: 2, NUM_SPOT_LIGHTS: 0, NUM_HEMI_LIGHTS: 1, NUM_RECT_AREA_LIGHTS: 0, NUM_DIR_LIGHT_SHADOWS: 1, NUM_POINT_LIGHT_SHADOWS: 0, NUM_SPOT_LIGHT_SHADOWS: 0, NUM_SPOT_LIGHT_MAPS: 0, NUM_SPOT_LIGHT_COORDS: 0, NUM_SPOT_LIGHT_SHADOWS_WITH_MAPS: 0, NUM_CLIPPING_PLANES: 0, UNION_CLIPPING_PLANES: 0 };
+let bad = 0; const warn = console.warn; console.warn = (...a) => { bad++; warn(...a); };
+for (const name of ['skin', 'hair', 'eye', 'cloth']) {
+  const m = new T.MeshStandardMaterial({ name }), root = new T.Group(), t = new T.Texture(); m.map = t; if (name === 'skin' || name === 'cloth') { m.normalMap = t; m.roughnessMap = t; m.metalnessMap = t; m.aoMap = t; } if (name === 'hair') m.alphaTest = 0.35; if (name === 'eye') m.vertexColors = true; root.add(new T.Mesh(new T.BufferGeometry(), m)); dress(root);
+  const s = { uniforms: {}, vertexShader: T.ShaderLib.standard.vertexShader, fragmentShader: T.ShaderLib.standard.fragmentShader }; m.onBeforeCompile(s, null);
+  const def = { USE_MAP: 1, MAP_UV: 'uv', USE_UV: 1, USE_SKINNING: 1, USE_SHADOWMAP: 1, SHADOWMAP_TYPE_PCF_SOFT: 1, USE_ENVMAP: 1, ENVMAP_TYPE_CUBE_UV: 1, ENVMAP_MODE_REFLECTION: 1, ENVMAP_BLENDING_NONE: 1, CUBEUV_TEXEL_WIDTH: '0.0013', CUBEUV_TEXEL_HEIGHT: '0.0009', CUBEUV_MAX_MIP: '8.0', USE_FOG: 1, STANDARD: 1, ...(m.normalMap ? { USE_NORMALMAP: 1, USE_NORMALMAP_TANGENTSPACE: 1, NORMALMAP_UV: 'uv', USE_ROUGHNESSMAP: 1, ROUGHNESSMAP_UV: 'uv', USE_METALNESSMAP: 1, METALNESSMAP_UV: 'uv', USE_AOMAP: 1, AOMAP_UV: 'uv' } : {}), ...(name === 'eye' ? { USE_COLOR: 1 } : {}), ...(name === 'hair' ? { USE_ALPHATEST: 1, DOUBLE_SIDED: 1, ALPHA_TO_COVERAGE: 1 } : {}) }, D = Object.entries(def).map(([k, v]) => `#define ${k} ${v === 1 ? '' : v}`).join('\n');
+  const num = x => { for (const [k, v] of Object.entries(NUM)) x = x.replaceAll(new RegExp('\\b' + k + '\\b', 'g'), v); return x; }, body = x => unroll(num(inc(x))).replace(/\btexture2D\b/g, 'texture').replace(/\btextureCube\b/g, 'texture');
+  const common = `precision highp float;\nprecision highp int;\nprecision highp sampler2DShadow;\nuniform mat4 viewMatrix;\nuniform vec3 cameraPosition;\nuniform bool isOrthographic;\n`; let frag = `#version 300 es\n#define varying in\n${D}\n${common}layout(location = 0) out highp vec4 pc_fragColor;\n#define gl_FragColor pc_fragColor\n#define OPAQUE\n${T.ShaderChunk.colorspace_pars_fragment}\nvec4 linearToOutputTexel(vec4 v) { return LinearTransferOETF(v); }\n` + body(s.fragmentShader);
+  const file = join(dir, name + '.frag'); frag = frag.replace(/\baverage\b/g, 'average3'); writeFileSync(file, frag); /* glslang keeps the name average for itself */ const r = spawnSync(bin, [file], { encoding: 'utf8' }), L = frag.split('\n'), E = r.stdout.split('\n').filter(l => /ERROR/.test(l) && !/compilation errors/.test(l));
+  console.log(name, E.length || r.status ? 'FAILS' : 'compiles', `(${L.length} lines)`); if (E.length || r.status) { bad++; for (const e of E.slice(0, 6)) { console.log('  ', e); const n = +(e.match(/:(\d+):/) || [])[1]; if (n) console.log('     >', (L[n - 1] || '').trim().slice(0, 220)); } if (!E.length) console.log(r.stdout.slice(0, 500), r.stderr, r.error || ''); }
+}
+process.exit(bad ? 1 : 0);
