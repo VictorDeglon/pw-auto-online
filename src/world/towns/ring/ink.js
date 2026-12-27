@@ -1,7 +1,7 @@
 // Every word on the ring's walls, on one sheet: company names with their marks (all made up here), dock numbers, yard notices, place names.
 //   INK.cell(key) -> { u0, v0, u1, v1, w, h }     key: 'n' + i a company, light letters; 'd' + i the same, dark letters; or a small one by its text
 //   drawInk(ctx, w, h) draws the sheet once (src/world/towns/ring/kit.js)
-export const W = 2048, H = 2560; const CW = 512, CH = 128;
+export const W = 2048, H = 3072; const CW = 512, CH = 128;
 // name, second line, mark, typeface, colour on a dark wall, colour on a light one
 export const FIRMS = [
   ['ALDERPOINT', 'INSTRUMENTS', 'peak', 'g', '#f4f2ec', '#1f3a5a'], ['Verrano', 'Medical Systems', 'leaf', 'r', '#f4f2ec', '#1c6a62'], ['KESTREL', 'AERO WORKS', 'wing', 'c', '#ffffff', '#9c2a1e'], ['Quarry & Finch', 'Cabinet Makers', 'sq', 's', '#f0e6d2', '#4a3020'],
@@ -19,11 +19,15 @@ const NOTES = [
   ['NORTHLINE', 4, 1, 'truck'], ['OCOTILLO FOODS', 4, 1, 'truck2'], ['PALISADE', 4, 1, 'truck3'], ['FOR LEASE', 3, 2, 'lease'], ['HOME|GUEST', 5, 2, 'board'],
   ['RANCHO BERNARDO', 6, 1, 'bronze'], ['BERNARDO HEIGHTS', 6, 1, 'bronze'], ['CARMEL MOUNTAIN', 6, 1, 'bronze'], ['SABRE SPRINGS', 6, 1, 'bronze'], ['SCRIPPS RANCH', 6, 1, 'gold'], ['4S RANCH', 4, 1, 'gold'], ['PEÑASQUITOS', 5, 1, 'bronze'], ['CARMEL VALLEY', 6, 1, 'gold'], ['TIERRASANTA', 5, 1, 'gold'], ['SPORTSPARK', 5, 1, 'bronze'], ['BUSINESS PARK', 6, 1, 'bronze'], ['THE COMMONS', 5, 1, 'bronze'], ['MERCADO', 4, 1, 'bronze'], ['THE INN', 4, 1, 'bronze'], ['MESA COLLEGE', 5, 1, 'bronze'],
   ...['NINE HERONS PHO', 'MOON JAR BBQ', 'PAPER LANTERN', 'TIN CUP RAMEN', 'MESA DONUT', 'LACQUER NAILS', 'LITTLE OX GRILL', 'PLUM & BARLEY', 'TEA PAVILION', 'SUDS LAUNDRY', 'VACUUM & SEW', 'MERIDIAN MOTORS'].map((t, i) => [t, 4, 1, ['shop', 'shop2', 'shop3'][i % 3]]),
+  // the shopping centres: the big shops, then the row shops, the places to eat, the small print by a door
+  ...[['HOLLIS & VANE', 's'], ['NORTHGATE GOODS', 'g'], ['BIG POPPY CRAFTS', 'r'], ['HARBOR SPORT', 'c'], ['The Paperhouse', 's'], ['RUGBY\'S PETS', 'r'], ['LINEN ROW', 'g'], ['PENNYWISE', 'c'], ['GREENBASKET', 'r'], ['TALLY WAREHOUSE', 'c']].map(([t, f]) => [t, 6, 2, 'name:' + f]),
+  ...[['COPPER KETTLE', 's'], ['SUNDIAL SHOES', 'g'], ['TACO LUNA', 'c'], ['BAGEL & RYE', 's'], ['OPTIQUE', 'g'], ['VERDE JUICE', 'r'], ['TWO BIRDS BAKERY', 's'], ['CLAY OVEN', 'c'], ['BLUE AGAVE', 'r'], ['FIRST MESA BANK', 's'], ['KITE & KEY', 'g'], ['MOSS & THREAD', 's'], ['BRIGHT SMILES DENTAL', 'r'], ['SALT & SMOKE', 'c'], ['PARCEL POINT', 'g'], ['COMB & CO.', 's'], ['LUCKY FINCH', 'r'], ['THE SLEEP LOFT', 'g'], ['CEDAR GRILL', 's'], ['POKE HARBOR', 'c'], ['HILLTOP CLEANERS', 'g'], ['PEAK YOGA', 'r'], ['ORCHARD TEA', 's'], ['CRISP BURGER', 'c']].map(([t, f]) => [t, 5, 1, 'name:' + f]),
+  ['OPEN', 2, 1, 'neon'], ['ORDER HERE', 3, 1, 'blue'], ['PICK UP', 2, 1, 'blue'], ['ENTER', 2, 1, 'plain'], ['EXIT ONLY', 2, 1, 'red'], ['CLEARANCE 9\'-0"', 3, 1, 'yellow'], ['RETURN CARTS HERE', 4, 1, 'blue'], ['MON-SAT 9-9|SUNDAY 10-7', 2, 2, 'white'],
   ['MARKET', 4, 2, 'shop'], ['PHARMACY', 4, 2, 'shop2'], ['CINEMA', 4, 2, 'shop3'], ['HARDWARE', 4, 2, 'shop'], ['BOOKS', 3, 2, 'shop2'], ['BAKERY', 3, 2, 'shop3'], ['NOODLES', 3, 2, 'shop'], ['CYCLES', 3, 2, 'shop2'], ['PETS', 3, 2, 'shop3'], ['MOTORS', 4, 2, 'shop'],
 ];
 const Y0 = Math.ceil(FIRMS.length / 4) * CH; // the names in white, four across (their colour comes with the face: INK.tint); the small ones under them
-const PLACE = new Map(); { let x = 0, y = Y0; for (const h of [1, 2]) { for (const [t, w, q, k] of NOTES) { if (q !== h) continue; if (x + w * 128 > W) { x = 0; y += h * 64; } PLACE.set(t, { x, y, w: w * 128, h: h * 64, k }); x += w * 128; } x = 0; y += h * 64; } if (y > H) throw new Error('ring ink: the sheet is full'); }
-export const SHOPS = NOTES.filter(n => n[3].startsWith('shop')).map(n => n[0]);
+const PLACE = new Map(); { let y = Y0; for (const h of [1, 2]) { const rows = []; for (const [t, w, q, k] of NOTES.filter(n => n[2] === h).sort((a, b) => b[1] - a[1])) { let R = rows.find(v => v.x + w * 128 <= W); if (!R) { rows.push(R = { x: 0, y }); y += h * 64; } PLACE.set(t, { x: R.x, y: R.y, w: w * 128, h: h * 64, k }); R.x += w * 128; } } if (y > H) throw new Error('ring ink: the sheet is full: ' + y); } // widest first, each in the first row with room
+export const SHOPS = NOTES.filter(n => n[3].startsWith('shop')).map(n => n[0]), BIG = NOTES.filter(n => n[3].startsWith('name:') && n[2] === 2).map(n => n[0]), ROW = NOTES.filter(n => n[3].startsWith('name:') && n[2] === 1).map(n => n[0]);
 export const INK = { cell(k) { let q = PLACE.get(k); if (!q) { const i = +k.slice(1) % FIRMS.length; q = { x: (i % 4) * CW, y: (i / 4 | 0) * CH, w: CW, h: CH }; } return { u0: (q.x + 1) / W, u1: (q.x + q.w - 1) / W, v0: 1 - (q.y + q.h - 1) / H, v1: 1 - (q.y + 1) / H, w: q.w, h: q.h }; },
   tint: k => PLACE.has(k) ? '#ffffff' : FIRMS[+k.slice(1) % FIRMS.length][k[0] === 'd' ? 5 : 4] };
 
@@ -48,6 +52,6 @@ export function drawInk(c) {
   const PAINT = { num: ['#e8c64a', '#17181a'], blue: ['#1d4c86', '#ffffff'], plain: ['#f3f1ea', '#23272b'], red: ['#f4f2ec', '#b01f18'], yellow: ['#edc22e', '#17181a'], white: ['#f1efe8', '#24282c'], lease: ['#f4f2ec', '#174a7c'] };
   for (const [t, q] of PLACE) { const { x, y, w, h, k } = q, L = t.split('|'), P = PAINT[k]; if (k === 'board') continue; c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip(); c.textAlign = 'center';
     if (P) { c.fillStyle = P[0]; c.fillRect(x + 1, y + 1, w - 2, h - 2); c.strokeStyle = P[1]; c.lineWidth = 3; c.strokeRect(x + 5, y + 5, w - 10, h - 10); c.fillStyle = P[1]; L.forEach((s, i) => { const px = h / L.length * 0.62; fit(c, s, w - 26, px, FACE.c); c.fillText(s, x + w / 2, y + h * (i + 0.5) / L.length + px * 0.35); }); for (let i = 0; i < w * h / 160; i++) { c.fillStyle = `rgba(70,60,48,${(i * 37 % 10) / 90})`; c.fillRect(x + i * 73 % w, y + i * 131 % h, 1 + i % 3, 1 + i % 2); } }
-    else { const S = { bronze: '#3a2c1e', gold: '#c49a4a', truck: '#1d4e89', truck2: '#a8431c', truck3: '#1f6b46', shop: '#ffffff', shop2: '#ffd9a0', shop3: '#d6f0ff' }[k] || '#ffffff', F = k === 'bronze' || k === 'gold' ? FACE.s : k.startsWith('truck') ? FACE.g : FACE.r; c.fillStyle = S; const px = h * 0.74; fit(c, t, w - 14, px, F); c.fillText(t, x + w / 2, y + h * 0.5 + px * 0.34); }
+    else { const S = { bronze: '#3a2c1e', gold: '#c49a4a', truck: '#1d4e89', truck2: '#a8431c', truck3: '#1f6b46', shop: '#ffffff', shop2: '#ffd9a0', shop3: '#d6f0ff', neon: '#ff6a52' }[k] || '#ffffff', F = k.startsWith('name:') ? FACE[k.slice(5)] : k === 'bronze' || k === 'gold' ? FACE.s : k.startsWith('truck') ? FACE.g : FACE.r; c.fillStyle = S; const px = h * 0.74; fit(c, t, w - 14, px, F); c.fillText(t, x + w / 2, y + h * 0.5 + px * 0.34); }
     c.restore(); }
 }

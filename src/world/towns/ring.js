@@ -8,6 +8,7 @@ import { rbCells, rbFar, centre, inn, missionFar, taken } from './ring/bernardo.
 import { communityWalls, wallPlants } from './ring/walls.js';
 import { golfPlaces, golfClear } from './ring/golf.js';
 import { mesaPlaces, mesaTaken, TOWER } from './ring/mesa.js';
+import { plazaPlaces, plazaTaken, plazaStand } from './ring/plaza.js';
 import { look, plan, FOURS } from './ring/rules.js';
 import { ringPlants } from './ring/plants.js';
 import { LOTS } from './ring/lots.js';
@@ -15,14 +16,14 @@ import { sportspark, SPORT_CLEAR } from './ring/sportspark.js';
 
 const HILL = 9; // (three warehouses newer than the ground survey: the map still has a hill where they stand, so they stay as the game makes them)
 const park = SITES.park.filter(s => s[3] - s[2] < HILL), parkCells = cellsOf(park, { id: 'park', drains: 'park' }), mine = new Set();
-const key = (x, z) => Math.round(x) + ',' + Math.round(z); for (const s of [...park, ...taken, ...mesaTaken]) { const f = s[6]; for (let i = 0; i < f.length; i += 2) mine.add(key(f[i], f[i + 1])); }
+const key = (x, z) => Math.round(x) + ',' + Math.round(z); for (const s of [...park, ...taken, ...mesaTaken, ...plazaTaken]) { const f = s[6]; for (let i = 0; i < f.length; i += 2) mine.add(key(f[i], f[i + 1])); }
 
 export default {
   id: 'ring', boxes: [[-1600, 1400, 2200, 3300], FOURS], look, plan,
   regions: ['south-poway', 'sportspark', 'highland-ranch', 'rancho-bernardo', 'bernardo-heights', 'high-country', 'westwood', 'rolling-hills', 'cm-plaza', 'carmel-mountain', 'sabre-springs', 'penasquitos', 'scripps-ranch', 'mira-mesa', 'miramar', 'kearny-mesa', 'utc', 'sorrento-valley', 'carmel-valley', 'tierrasanta', 'clairemont'],
   // a footprint is ours if its corners are (tidying dropped a few and rounded the rest, so most of them is enough). 'solid': what stands there stops you like the building did
   skip: (flat, cx, cz) => { if (Math.hypot(cx - TOWER[0], cz - TOWER[1]) < 6) return 'solid'; let k = 0; const n = flat.length / 2; for (let i = 0; i < n; i++) { const x = Math.round(flat[i * 2]), z = Math.round(flat[i * 2 + 1]); let on = false; for (let a = -1; a < 2 && !on; a++) for (let b = -1; b < 2 && !on; b++) on = mine.has((x + a) + ',' + (z + b)); if (on) k++; } return k >= 3 && k > n * 0.45 ? 'solid' : false; },
-  clear: [...SPORT_CLEAR, ...golfClear()], lots: LOTS, // (parking the map lacks, traced from the air: tools/world/towns/ringlots.py)
+  clear: [...SPORT_CLEAR, ...golfClear()], lots: LOTS, stand: plazaStand, // (parking the map lacks, traced from the air: tools/world/towns/ringlots.py)
   plants: (add, U) => { ringPlants(park, SITES['rb-offices'])(add, U); wallPlants(add, U); },
-  places: [...parkCells, sportspark, farPlace('park-far', park, parkCells), ...rbCells, rbFar, ...centre, ...inn, ...missionFar, ...mesaPlaces, ...golfPlaces(), ...communityWalls()],
+  places: [...parkCells, sportspark, farPlace('park-far', park, parkCells), ...rbCells, rbFar, ...centre, ...inn, ...missionFar, ...mesaPlaces, ...plazaPlaces, ...golfPlaces(), ...communityWalls()],
 };

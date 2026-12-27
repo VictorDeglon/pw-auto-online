@@ -16,6 +16,8 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), 
 D = json.loads((lambda t: t[t.index('{'):t.rindex('}') + 1])(open(os.path.join(ROOT, 'poway-data.js'), encoding='utf8').read()))
 src = open(os.path.join(ROOT, 'src/world/towns/ring/sites.js'), encoding='utf8').read(); SITES = json.loads(re.sub(r',(\s*[\]}])', r'\1', re.sub(r'(?m)^\s*\'?([\w-]+)\'?:', r'"\1":', src[src.index('SITES = ') + 8:src.index(';\n', src.index('SITES = '))])))
 OWN = {s[0]: s for k in ('park', 'rb-offices') for s in SITES[k]}
+if os.path.exists(os.path.join(ROOT, 'src/world/towns/ring/sites3.js')):  # the shopping centres whose car parks the map lacks
+    src = open(os.path.join(ROOT, 'src/world/towns/ring/sites3.js'), encoding='utf8').read(); MORE = json.loads(re.sub(r',(\s*[\]}])', r'\1', re.sub(r'(?m)^\s*\'?([\w-]+)\'?:', r'"\1":', src[src.index('SITES = ') + 8:src.index(';\n', src.index('SITES = '))]))); OWN.update({s[0]: s for k in ('rb-town', 'rb-court', 'rb-east') for s in MORE.get(k, ())})
 def box(a, r):  # mean over (2r+1) squares, edges held
     p = np.pad(a.astype(np.float64), r + 1, mode='edge'); c = p.cumsum(0).cumsum(1); k = 2 * r + 1; n = a.shape
     return (c[k:k + n[0], k:k + n[1]] - c[:n[0], k:k + n[1]] - c[k:k + n[0], :n[1]] + c[:n[0], :n[1]]) / (k * k)

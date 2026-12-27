@@ -152,12 +152,26 @@ def drains(box, step=5.0):
         got.append([v for q in line for v in q])
     return got
 
-out = {}; CUTS = {}; docks = 0
+# ---- shopping centres ("shops": true on a set): the walls that look over a car park, the walls that lean on a neighbour, footprints the map has twice
+LOTS = [a[1] for a in D.get('areas', []) if a[0] == 2] if '--outer' not in args else []
+if any(q.get('shops') for q in SETS.values()): t = open(os.path.join(ROOT, 'src/world/towns/ring/lots.js'), encoding='utf8').read(); t = t[t.index('LOTS = ') + 7:]; LOTS += json.loads(__import__('re').sub(r',(\s*\])', r'\1', t[:t.index(';')]))  # (and what tools/world/towns/ringlots.py has traced)
+LB = [(min(p[0::2]), min(p[1::2]), max(p[0::2]), max(p[1::2]), p) for p in LOTS]
+def parked(x, z): return any(b[0] <= x <= b[2] and b[1] <= z <= b[3] and inside(x, z, b[4]) for b in LB)
+def twice(b, L):
+    f = b[3]; n = len(f) // 2; cx, cz = sum(f[0::2]) / n, sum(f[1::2]) / n
+    for q in L:
+        if q[0] == b[0] or q[4] < b[4] or (q[4] == b[4] and q[0] > b[0]): continue
+        if inside(cx, cz, q[3]) and sum(inside(cx + (f[i] - cx) * .8, cz + (f[i + 1] - cz) * .8, q[3]) for i in range(0, 2 * n, 2)) > n * .7: return True
+    return False
+
+out = {}; CUTS = {}; docks = 0; GONE = []
 for name, q in SETS.items():
-    x0, z0, x1, z1 = q['box']; L = []
+    x0, z0, x1, z1 = q['box']; L = []; shops = q.get('shops')
+    here = [b for b in B if x0 - 150 <= b[3][0] < x1 + 150 and z0 - 150 <= b[3][1] < z1 + 150] if shops else []
     for i, h, kind, f, a in B:
         cx, cz = sum(f[0::2]) / (len(f) // 2), sum(f[1::2]) / (len(f) // 2)
-        if not (x0 <= cx < x1 and z0 <= cz < z1) or a < q.get('min', 300) or h < q.get('tall', 0) or i in q.get('not', ()) or (kind == 0 and a < q.get('home', 520)): continue
+        if not (x0 <= cx < x1 and z0 <= cz < z1) or a < q.get('min', 300) or h < q.get('tall', 0) or i in q.get('not', ()) or (kind == 0 and a < q.get('home', 520)) or any(c[0] <= cx < c[2] and c[1] <= cz < c[3] for c in q.get('cut', ())): continue
+        if shops and twice((i, h, kind, f, a), here): GONE.append(f); continue
         g = tidy(f)
         if area(g) < 0: g = [v for k in range(len(g) - 2, -1, -2) for v in g[k:k + 2]]     # one way round for all: outward is (-tz, tx) turned below
         m = len(g) // 2; E = []
@@ -180,12 +194,22 @@ for name, q in SETS.items():
             elif e['face'] < .3 and e['l'] > 26: dk.append(k)
         dk = [[k, court(g, k, i)] for k in sorted(dk, key=lambda k: -E[k]['l'])[:2]]; dk = [q for q in dk if q[1] >= 9]; docks += len(dk)
         gs = [ground(g[k], g[k + 1]) for k in range(0, 2 * m, 2)] + [ground(cx, cz)]
-        L.append([i, h, round(min(gs), 1), round(max(gs), 1), fr, dk, g])
+        row = [i, h, round(min(gs), 1), round(max(gs), 1), fr, dk, g]
+        if shops:
+            lot, near = [], []
+            for k in range(m):
+                ax, az, bx, bz = *g[k * 2:k * 2 + 2], *g[(k * 2 + 2) % (2 * m):(k * 2 + 2) % (2 * m) + 2]; l = E[k]['l']; tx_, tz_ = (bx - ax) / l, (bz - az) / l; us = [l * v for v in (.12, .3, .5, .7, .88)]
+                gap = [next((c for c in range(1, 27) if parked(ax + tx_ * u + tz_ * c, az + tz_ * u - tx_ * c)), 0) if not any(others(ax + tx_ * u + tz_ * c, az + tz_ * u - tx_ * c, i) for c in (1.2, 4, 7)) else 0 for u in us]; gap = [c for c in gap if c]
+                lot.append(int(sorted(gap)[len(gap) // 2]) if len(gap) > 1 else 0); near.append(round(sum(others(ax + tx_ * u + tz_ * 1.2, az + tz_ * u - tx_ * 1.2, i) for u in us) / 5, 1))
+            if max(lot): row[4] = max(range(m), key=lambda k: (lot[k] > 0) * min(E[k]['l'], 60)); row[5] = [d for d in dk if d[0] != row[4] and not lot[d[0]]]
+            row += [lot, near]
+        L.append(row)
     if q.get('drains'): CUTS[name] = drains(q['box']); print(name, len(CUTS[name]), 'drains,', sum(len(c) // 2 * 5 for c in CUTS[name]), 'm')
     out[name] = L; print(f'{name}: {len(L)} buildings, {sum(1 for l in L if l[5])} with a loading side, ground under one differs by {np.median([l[3] - l[2] for l in L]) if L else 0:.1f} m (middle), {max([l[3] - l[2] for l in L] or [0]):.1f} m at most')
 w = os.path.join(ROOT, 'src/world/towns/ring', TO)
 with open(w, 'w', encoding='utf8', newline='\n') as o:
     o.write('// Written by tools/world/towns/ringsites.py: the footprints the ring builds on. (c) OpenStreetMap contributors and Microsoft, ODbL.\n// [index in poway-data.js, height, lowest and highest ground under it, the edge on the street, the edges with a loading yard as [edge, how far out its slab runs], outline (x, z ...; outward is right of the way round)]\nexport const SITES = {\n')
+    if GONE: out['gone'] = GONE
     for k, L in out.items(): o.write(f"  '{k}': [\n" + ''.join('    ' + json.dumps(l, separators=(',', ':')) + ',\n' for l in L) + '  ],\n')
-    o.write('};\n// concrete ditches along the made slopes: x, z ... every five metres\nexport const DRAINS = ' + json.dumps(CUTS, separators=(',', ':')) + ';\n')
+    o.write('};\n// (shopping centres have two more: how far each edge is from the car park it looks over (0: none), how much of it leans on a neighbour; gone: footprints the map has twice)\n// concrete ditches along the made slopes: x, z ... every five metres\nexport const DRAINS = ' + json.dumps(CUTS, separators=(',', ':')) + ';\n')
 print(w, os.path.getsize(w) // 1024, 'KB,', docks, 'loading sides')
