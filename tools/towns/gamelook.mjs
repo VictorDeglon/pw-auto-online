@@ -1,5 +1,5 @@
 // The game's own film curve, eye and colour grade (src/post.js, the realistic look), term for term, for pictures made without a browser: what the picture tools draw is then the colour the game would show.
-//   const G = gamelook({ gold: 0.6 })   G.tone([r, g, b]) linear light, exposed -> sRGB 0..1     G.eye(light, W, H) -> the exposure the eye settles at     gold 0.6, key 0.19: as asked.mjs 20 has it; gold 0, key 0.16: as it was before
+//   const G = gamelook({ gold: 0.6 })   G.tone([r, g, b]) linear light, exposed -> sRGB 0..1     G.eye(light, W, H) -> the exposure the eye settles at     gold 0.6, key 0.19: as asked.mjs 20 has it, the day's shade opened with it; gold 0, key 0.16: as it was before
 const ss = (a, b, v) => { v = Math.min(1, Math.max(0, (v - a) / (b - a))); return v * v * (3 - 2 * v); }, mix = (a, b, t) => a + (b - a) * t, L = v => v[0] * 0.2126 + v[1] * 0.7152 + v[2] * 0.0722;
 export const srgb = v => { v = Math.min(1, Math.max(0, v)); return v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055; };
 export const film = (() => { const slope = 0.88, toe = 0.55, sh = 0.26, black = 0, white = 0.04, tS = 1 + black - toe, sS = 1 + white - sh, bt = (0.18 + black) / tS - 1, tM = Math.log10(0.18) - 0.5 * Math.log((1 + bt) / (1 - bt)) * (tS / slope), sM = (1 - toe) / slope - tM, hM = sh / slope - sM;
@@ -9,7 +9,7 @@ export function gamelook({ gold = 0, key = KEY, base = 0.95, tint = GOLD } = {})
   const n = L(tint), T = tint.map(v => v / n);
   function grade(t) { const l = L(t); t = t.map(v => Math.max(0, mix(l, v, 1.12))); const gl = L(t), k = ss(0.04, 0.3, gl), d = 1 - ss(0, 0.25, gl); let g = t.map((v, i) => v * mix([0.93, 0.99, 1.04][i], 1, k) + [0.007, 0.0035, -0.001][i] * d);
     const warm = Math.min(1, Math.max(0, (g[0] - g[2]) / Math.max(gl, 0.05) * 2.5 + 0.5)), hi = ss(0.35, 0.95, gl); g = g.map((v, i) => v * mix(1, mix([0.97, 1, 1.03][i], [1.07, 1, 0.86][i], warm), hi));
-    if (gold) { const sky = Math.min(1, Math.max(0, (g[2] - g[0]) / Math.max(gl, 0.05) * 1.6 - 0.12)), m = gold * (1 - sky) * ss(0.012, 0.14, gl); g = g.map((v, i) => v * mix(1, T[i], m)); }
+    if (gold) { const sky = Math.min(1, Math.max(0, (g[2] - g[0]) / Math.max(gl, 0.05) * 1.6 - 0.12)), m = gold * (1 - sky) * ss(0.012, 0.14, gl); g = g.map((v, i) => v * mix(1, T[i], m)); const sh = (1 - sky) * (1 - ss(0.03, 0.3, gl)), q = L(g); g = g.map(v => mix(q, v, 1 - 0.28 * sh) * (1 + 0.6 * sh)); }
     const gr = Math.max(0, g[1] - Math.max(g[0], g[2])); g[1] -= gr * 0.15; g[0] += gr * 0.04; g = g.map(v => { v = Math.min(1, Math.max(0, v)); return mix(v, v * v * (3 - 2 * v), 0.22); }); const m = L(g); return g.map(v => mix(m, v, 0.94)); }
   return { tone: c => grade(film(c)).map(srgb), grade, eye(I, W, H) { let s = 0, w = 0; for (let y = 0; y < H; y += 6) for (let x = 0; x < W; x += 6) { const k = Math.exp(-(((x + 0.5) / W - 0.5) ** 2 + ((y + 0.5) / H - 0.55) ** 2) * 6), o = (y * W + x) * 3; s += Math.log2(Math.max(1e-4, I[o] * 0.2126 + I[o + 1] * 0.7152 + I[o + 2] * 0.0722)) * k; w += k; } const b = Math.log2(base * 1.05); return 2 ** Math.min(b + 1.6, Math.max(b - 1.4, b + (Math.log2(key) - s / w - b) * 0.65)); } };
 }
