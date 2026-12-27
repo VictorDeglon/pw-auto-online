@@ -7,6 +7,7 @@ import { mercantile, rowN, rowS, packing, clinic, lot } from './old-poway/midlan
 import { library, sheriff, cityHall, fire, centre, pool, courts } from './old-poway/civic.js';
 import { west, westB, westLot, yard, station, teller, village, town, star, bucks, auto } from './old-poway/roadside.js';
 import { skip, look, plan, plants, CLEAR, STAND, LOTS } from './old-poway/rules.js';
+import { paint } from './old-poway/worn.js';
 const place = (id, x, z, r, fn, near, main, o = {}) => ({ id, x, z, r, near: r + 25, build(C) { const P = partsFor(C, id); fn(P); P.done({ near, main }); }, ...o });
 const PLACES = [{ id: 'depot', x: -126.2, z: -1074.7, r: 260, near: 330, build(C) { const P = partsFor(C, 'depot'); depot(P, 0, 0); P.done(); } },
     { id: 'barn', x: -132.5, z: -1178, r: 300, near: 360, build(C) { const P = partsFor(C, 'barn'); barn(P, C); P.done({ near: 60 }); } },
@@ -33,7 +34,7 @@ export default {
   id: 'old-poway',
   boxes: [[-900, -1700, 600, -100], [-3200, -600, -900, 1000], [-900, -100, 1000, 1200]],
   regions: ['old-poway', 'town-center', 'civic-center'],
-  look, plan, skip, plants,
+  look, plan, skip, plants, paint,
   clear: CLEAR, stand: STAND, lots: LOTS, // (stand: the game's car parks lay no stall there; lots: car parks the map lacks. Both asked for in the notes, harmless until then)
   places: [...PLACES, ...(preview() ? [together('midland', -84, -960, ['mercantile', 'row-n', 'row-s', 'packing', 'market']), together('park', -165, -1100, ['depot', 'barn', 'loop', 'train', 'hall', 'green', 'museum', 'market']), together('road', -658, 380, ['town', 'star', 'bucks', 'auto']), together('west', -2850, 930, ['west', 'west-b', 'west-signs', 'yard', 'village', 'teller', 'station']), together('civic', -1000, 500, ['library', 'sheriff', 'city-hall', 'fire', 'centre', 'pool', 'courts'])] : [])],
 };

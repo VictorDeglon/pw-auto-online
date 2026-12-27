@@ -48,6 +48,7 @@ const COTTAGE = [0xeee6d2, 0xd9dccb, 0xc9d3d2, 0xe9d3a6, 0xb7c1a6, 0xd6b9a0, 0x9
 export function plan(P, o, S) { const { x, z } = o, h = k => hash(x * 0.71, z * 0.53, k + (o.salt || 0) * 5.3);
   if (P.type === TYPE.house) {
     if (oldTown(x, z)) { // cottages of 1900 to 1945: boards, a porch, a steep roof, paint that has had time
+      P.garage = P.look === 'ranch' ? 0.6 : 0.12; P.oneCar = true; // (asked for in the notes: src/world/yards.js)
       if (P.look !== 'spanish') { P.skin = pick(h(1), [['siding_lap', 40], ['siding_board_batten', 24], ['planks_peeling', 16], ['stucco_aged', 14], ['siding_weathered', 6]]); if (P.trim) { P.trim.win = 'wood'; P.trim.porch = P.roof.form !== 'flat' && h(2) < 0.72; P.trim.alcove = false; if (h(3) < 0.4) P.trim.shutters = null; } P.solar = P.solar && h(4) < 0.4; P.split = null;
         if (P.roof.form !== 'flat' && P.roof.form !== 'shed') { P.roof.mat = h(5) < 0.24 ? 'metal' : 'shingle'; P.roof.pitch = Math.max(P.roof.pitch, 0.44 + h(6) * 0.2); P.roof.over = 0.35 + h(7) * 0.15; } P.wains = h(8) < 0.18 ? { h: 0.5, skin: 'stone_river_rock' } : null; }
     } else if (P.look === 'ranch' || P.look === 'bungalow') { // 1958 to 1972: long and low, deep eaves, a band of slump block or used brick under the front window

@@ -4,6 +4,7 @@
 //       bays, room, over: 'awning' | 'porch' | 'canopy' | 'arcade' | none, A, B (its colours), up: upper windows, hang: a hanging sign's word, stuff: what stands outside }
 import { house, porch, clad, cuts, chimney, lit, rect, ROOM, C, rgb } from './frame.js';
 import { ground } from './parts.js';
+import { lived, doorX } from './lived.js';
 import { chair, stall, stop } from './green.js';
 const F2 = 2.95; // where the shop windows end
 
@@ -21,6 +22,7 @@ function front(P, s, w, d, g, i, n, o) { const col = s.col, tr = s.trim ?? 0xe6d
   // the wall over and beside the shop window, up to where its crown begins
   const base = top === 'gable' ? h - w * (s.slope ?? 0.24) : top === 'step' ? h - 0.75 : top === 'arch' || top === 'mission' ? h - 1.1 : top === 'mansard' ? 3.75 : top === 'hip' ? 3.6 : h, open = [{ x0, x1, y0: -0.05, y1: F2 }, ...(s.up || []).map(q => ({ x0: q[0] * w - q[2] / 2, x1: q[0] * w + q[2] / 2, y0: q[1], y1: q[1] + q[3] }))], wall = (a, b, y0, y1, ex = {}) => clad(P, K, a, b, y0, y1, col, { open, reveal: 0.12, peel: wo.peel, grime: 0.3, ...ex }); wall(0, w, g - 0.3, base, top === 'gable' ? { gable: { y: base, h: h - base, w, x: 0 } } : {});
   for (const q of s.up || []) P.win(q[0] * w, q[1], q[2], q[3], { lights: [2, 4], trim: timber ? tr : 0x6a5a48, cas: timber ? 0.1 : 0, deep: 0.11, room: lit(ROOM.home, { blind: P.rnd() < 0.5 ? 0.4 : 0 }), sash: s.sash ?? tr }); P.shopfront(x0, x1, 0, F2, { col: s.door ?? C.green, trim: s.ft ?? s.door ?? C.green, bays: s.bays || 'gdg', bulk: s.bulk ?? 0.55, transom: s.transom ?? 0.5, z: -0.09, room: { kind: s.room ?? ROOM.store }, dw: s.dw ?? 1.02 });
+  lived(P, { name: s.name[0][0] }, x0, x1, { i, item: 0, glass: -0.09, top: F2, walk: 2.3, wood: s.over === 'porch', door: doorX(s.bays || 'gdg', x0, x1, s.dw ?? 1.02) });
   P.box(x0, x1, -0.06, -0.002, -0.2, 0.02, 0xa89c86, { mat: 'k:cast' }); P.pool([w / 2, 0.02, 1.3], [w * 0.55, 0, 0], [0, 0, -1.5], 0xffcf96, 0.4);
   if (timber) { for (const [a, b] of [[0.0, pier], [w - pier, w]]) P.box(a, b, g - 0.2, F2 + 0.1, -0.02, 0.05, tr, { ...wo, skip: 'z-' }); P.box(0, w, F2, F2 + 0.16, -0.02, 0.06, tr, { ...wo, skip: 'z-', grain: 'x' }); for (const [a, b] of [[0, 0.13], [w - 0.13, w]]) P.box(a, b, F2 + 0.16, base, -0.02, 0.04, tr, { ...wo, skip: 'z-' }); }
   // its crown
