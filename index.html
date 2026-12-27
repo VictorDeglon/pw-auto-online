@@ -7919,9 +7919,12 @@ function wallNormal(o, d, t) {
   if (Math.abs(a - t) < 0.4 && Math.abs(b - t) < 0.4) { _w1.copy(_wr).multiplyScalar(e).addScaledVector(d, a - t); _w2.copy(_wu).multiplyScalar(e).addScaledVector(d, b - t); const n = new THREE.Vector3().crossVectors(_w1, _w2).normalize(); if (n.dot(d) > 0) n.negate(); if (n.lengthSq() > 0.5) return n; }
   return new THREE.Vector3(-d.x, 0, -d.z).normalize();
 }
+// how high the water stands over a point of the ground, or null
+function waterOver(x, z, y) { for (const lk of LAKES) if (lk.y > y && x >= lk.bb[0] && x <= lk.bb[2] && z >= lk.bb[1] && z <= lk.bb[3] && pip(x, z, lk.p)) return lk.y; const s = WATER && OUTER.ready && !inCorePhoto(x, z) ? OUTER.seaLevel() : null; return s !== null && y < s - 0.05 ? s : null; }
 function bulletHit(o, d, hit, hp, k, first) { // what the round does where it lands
   const far = Math.hypot(hp.x - player.pos.x, hp.z - player.pos.z), snd = (n, v) => { if (S2 && first) S2.clip(n, v, far); };
   if (hit.wall) { GFXG.impact(hp, wallNormal(o, d, hit.t), 'wall', d, k); snd('stone', 0.4); if (S2 && first && Math.random() < 0.07) S2.ricochet(0.35); }
+  else if (hit.ground && d.y < -1e-3 && waterOver(hp.x, hp.z, hp.y) !== null) { const s = (waterOver(hp.x, hp.z, hp.y) - hp.y) / -d.y, p = hp.clone().addScaledVector(d, -s); GFXG.impact(p, new THREE.Vector3(0, 1, 0), 'water', d, k); if (WATER && WATER.waves) WATER.waves.drop(p.x, p.z, 0.15, 0.6, 0.3); snd('drip', 0.9); } // into a lake or the sea: a spout where it goes in, and rings
   else if (hit.ground) { const road = ROADS && ROADS.onRoad(hp.x, hp.z, 0.5), e = 0.3, n = new THREE.Vector3(heightAt(hp.x - e, hp.z) - heightAt(hp.x + e, hp.z), 2 * e, heightAt(hp.x, hp.z - e) - heightAt(hp.x, hp.z + e)).normalize(); GFXG.impact(hp, n, road ? 'asphalt' : 'dirt', d, k); snd(road ? 'stone' : 'dirt', 0.4); if (S2 && first && road && Math.random() < 0.12) S2.ricochet(0.4); }
   else if (hit.car) { const v = hit.car, n = new THREE.Vector3(hp.x - v.pos.x, 0, hp.z - v.pos.z).normalize(); GFXG.impact(hp, n, 'metal', d, k); snd('metal', 0.45); if (Math.random() < 0.25) dentCar(v, hp.x, hp.y, hp.z, d.x, d.y, d.z, 0.02, 0.35); }
   else if (hit.heli) { GFXG.impact(hp, new THREE.Vector3(-d.x, 0, -d.z), 'metal', d, k); snd('metal', 0.4); }
@@ -8071,7 +8074,8 @@ function explosionAt(x, y, z, R, by) {
   if (by === 'player' || by === 'chain') bus.emit('explosion', { x, z, R });
   if (online && by === 'player') sendEvent('boom', { x, y, z, R });
   FX.explosion(x, y, z, R); // fireballs, shockwave, flash, embers, smoke column, flying dirt (src/fx/fx.js)
-  decal(x, z, R * 0.55, scorchMat);
+  const wet = waterOver(x, z, Math.min(y, heightAt(x, z))); if (wet !== null && y < wet + R * 0.5) { if (WATER && WATER.waves) WATER.waves.drop(x, z, Math.min(3, R * 0.2), 6, 1); const p = new THREE.Vector3(x, wet, z), n = new THREE.Vector3(0, 1, 0); for (let i = 0; i < 5; i++) GFXG.impact(p, n, 'water', new THREE.Vector3(0, -1, 0), 3); } // on the water: a column of it, and a ring that runs out
+  else decal(x, z, R * 0.55, scorchMat);
   blastBuildings(x, z, R, by);
   if (typeof BUILDER !== 'undefined' && BUILDER) BUILDER.onExplosion(x, y, z, R, by);
   { // trees, street lights and sign posts in the blast go down
@@ -8169,7 +8173,7 @@ function setupRanges() {
 }
 function addDealer(di, name, kp) {
   {
-    const site = garageSite(kp.x, kp.z, e => e.t >= 2 && e.t <= 5, [0, 60, 120, 190, 270], GSITE.W + 0.4, GSITE.D, GSITE.PORCH + GSITE.RAMP + 2.6); if (!site) { console.warn('[gun shops] nowhere for', name); return; }
+    const site = garageSite(kp.x, kp.z, e => e.t >= 2 && e.t <= 5, [0, 60, 120, 190, 270, 360, 460, 580], GSITE.W + 0.4, GSITE.D, GSITE.PORCH + GSITE.RAMP + 2.6); if (!site) { console.warn('[gun shops] nowhere for', name); return; }
     const S = GSHOPS.build(site, { name, style: DEALER_SPOTS[di][3], seed: di + 1 }), rig = buildRig({ skin: '#8d5a3b', shirt: '#1d1d1d', pants: '#2b2b2b', hair: '#111111' });
     rig.g.position.set(S.dealer.x, S.dealer.y, S.dealer.z); rig.g.rotation.y = S.dealer.rot; scene.add(rig.g);
     const D = { x: S.x, z: S.z, rig, name, shop: S }; DEALERS.push(D); if (!DEALER) DEALER = D;
