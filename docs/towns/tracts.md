@@ -72,7 +72,8 @@ ties. A clipped ball stands by some drives, a row along some side lines, low pla
 bed of flowers.
 
 Without a lawn the front is laid, from the house's own outline to the sidewalk and half way to each neighbour, with crushed rock (six colours), decomposed granite
-or bark: `Y.earth`, a sheet in cells about a metre, drawn under the paving. Its plants stand in drifts of one kind, three to nine together, longer along the
+or bark: `Y.earth`, a sheet in cells about a metre, drawn under the paving, browner under the tree where leaves lie. The drive and the path have their own thickness down into the ground
+(`hem` in `yard.js`): without it one looks under the slab from the street, a black line where it meets the sidewalk. Its plants stand in drifts of one kind, three to nine together, longer along the
 street than deep, something tall beside each and stones at its foot; an even scatter reads as bare ground however many there are. The planting has dice of its own, so
 planting more never moves a fence. The ground is painted with what sixty years do to it: bare soil under the eaves where the rain
 never gets, dry patches the sprinklers miss, the short cut from drive to gate, the corner every car cuts, a hand's breadth of straw beside the concrete. Close up,
@@ -196,7 +197,9 @@ node tools/towns/tracts/apply.mjs                                        # do th
 
 ## Left to do
 
-The Garden Road view's own faults: the bare gardens are one orange sheet (paler, with gravel, leaf litter and tyre marks) and planted too thinly; the curb does not dip at the drives; lawns still end in a line at the
-concrete from ten metres; the grass beyond the parks is empty to the horizon. A path, a fence and shade trees for the playgrounds; clover and faded lines on the pitches; hip tiles whose
-ends overlap. Then a view of Rolling Hills; dusk and night; a school, a complex of flats and a shopping centre
-under their rules; thin the Garden Road park from 21 draws toward 12; exposed roof beams (vigas), entry porticoes and balconies are planned by some types and not drawn.
+- Lawns still end in a line at the concrete from ten metres; the grass beyond the parks is empty to the horizon.
+- Joints of the sidewalk come out as black strings and the curb's rolled edge has a broken black line: shared, being finished by the coast's session (`slabs.js`, `walkway.js`, `curbs.js`).
+- Tree leaves are large and angular close up: the new plant builder (`docs/VEGETATION.md`) belongs to the world branch and is not in the game yet.
+- Clover on the pitches; where two hips meet a ridge, three tiles run into each other.
+- A school, a complex of flats and a shopping centre under their rules; night.
+- Thin the Garden Road park from 20 draws toward 12; exposed roof beams (vigas), entry porticoes and balconies are planned by some types and not drawn.
