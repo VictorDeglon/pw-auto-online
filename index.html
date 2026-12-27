@@ -695,7 +695,7 @@ import { createPilot, BOATS as BOAT_STATS } from './src/pilot.js';
 import { groveTrees, inGrove, GROVES } from './src/world/groves.js'; // the avocado and citrus rows
 import { medianGround, medianPlants } from './src/nature/medians.js'; // the divided roads' planted medians
 import { bankPlants } from './src/nature/banks.js'; // what holds the slopes beside the main roads
-import { createTowns, townLook, townPlan, townSkips, townPlants, townRebuilt, townClears, townPaint } from './src/world/towns/index.js'; // each town's own houses, plants and landmarks, one file a town
+import { createTowns, townYard, townDraw, townCol, townFar, townBlocks, townLook, townPlan, townSkips, townPlants, townRebuilt, townClears, townPaint, townLots, townStands, TOWNS } from './src/world/towns/index.js'; // each town's own houses, plants and landmarks, one file a town
 import { createEntries } from './src/world/entries.js'; // a neighbourhood's name where its street leaves the main road; the avocado stall
 import { buildWaterworks, onWorks, inWorks } from './src/world/waterworks.js'; // the plant above the school: tanks, basins, the covered reservoir
 import { createContact } from './src/world/contact.js'; // the dark patch under cars and people
@@ -714,7 +714,8 @@ import { planYard, yardPaving, yardKeep, trimFences, nearQuad } from './src/worl
 import { createStreetKit } from './src/world/streetkit.js'; // bins, hydrants, lids, mailboxes, bus stops, trolleys, litter: the models...
 import { createStreetLife } from './src/world/streetlife.js'; // ...drawing them...
 import { planStreets } from './src/world/streetplan.js'; // ...and what stands where
-import { tracedTrails } from './src/world/trails.js'; // the trails that are really there
+import { createForecourts } from './src/world/forecourt.js'; // what stands under a petrol station's canopy
+import { tracedTrails, treadAt, TREAD_D } from './src/world/trails.js'; // the trails that are really there
 import { longDrive } from './src/world/longdrives.js'; // the drives of the houses that stand far back
 import { createWater } from './src/world/water.js';
 import { planLakes, lakeWater, shoreStones } from './src/world/lakes.js';
@@ -783,7 +784,7 @@ window.__AIRPORTS = AIRPORTS;
 import { GAMES, ARENA_X0, arenaGround, arenaOnRoad } from './src/games/games.js'; // crew garages: the community games online
 
 await window.PAO_DATA; // poway-data.js (PACKS, at the top of the page)
-const D = window.POWAY_DATA;
+const D = window.POWAY_DATA; for (const p of townLots()) D.areas.push([2, p]); // (the towns' own parking lots)
 if (D.pools) { const P = dedupePools(D.pools); if (P.dropped) { console.info('[pools]', P.dropped, 'traced twice (or a spa over its pool): the smaller of each dropped'); D.pools = P; } } // (src/world/pools.js)
 // K-12 schools (OpenStreetMap POIs): school zones get yellow crosswalks, SCHOOL signs and 25 mph "when children are present"
 const SCHOOLS = (D.pois || []).filter(p => p[1] === 'school' && /Elementary|Middle School|High School|Christian School|Saint/.test(p[0]) && !/Preschool/.test(p[0])).map(p => [p[2], p[3]]);
@@ -1043,6 +1044,7 @@ function buildHeightGrid() {
   // relief exaggeration: hills a little taller, valleys a little deeper, about the town's mean height
   let sum = 0; for (let i = 0; i < HG.length; i++) sum += HG[i]; HMEAN = sum / HG.length; HBASE = exag(mn) - 2;
   for (let i = 0; i < HG.length; i++) HG[i] = HMEAN + (HG[i] - HMEAN) * RELIEF - HBASE;
+  const own = TOWNS.flatMap(T => T.land || []); if (own.length) { const H1 = HG.slice(); for (let j = 0; j < HGH; j++) for (let i = 0; i < HGW; i++) { aerInv(i * CELLPX, j * CELLPX, _tmpA); const x = _tmpA[0], z = _tmpA[1]; for (const q of own) if (x > q.box[0] && z > q.box[1] && x < q.box[2] && z < q.box[3]) H1[j * HGW + i] = q.h(x, z, HG[j * HGW + i], coarseHeightAt); } HG = H1; } // a dam the elevation data has never heard of (src/world/towns: land)
 }
 function coarseHeightAt(x, z) {
   if (!HG) return 0;
@@ -2207,12 +2209,30 @@ function apron(ch, p, off, sg, ri, RS = ROADS) { // rings, heights and stops: sr
     triSoft(gb, a, b, c, [ua[1], ua[2]], [ub[1], ub[2]], [uc[1], uc[2]]); triSoft(gb, a, c, d, [ua[1], ua[2]], [uc[1], uc[2]], [ud[1], ud[2]]);
   }
 }
+// a trodden way along p: a shallow trough with a low bank at each side that sinks into the ground (treadAt, src/world/trails.js)
+function treadRibbon(gb, p, hw, off, seed, col) {
+  const n = p.length / 2; let s = 0, prev = null; if (n < 2) return; const K = TREAD_D.length, W = hw * 1.38 * 2;
+  const row = (x, z, tx, tz, s) => { const o = p.tp ? inset(p.tp, (p.s0 || 0) + s, off) : off, nx = -tz, nz = tx, y = [-1.38, -0.6, 0, 0.6, 1.38].map(f => drapeAt(x + nx * (o + f * hw), z + nz * (o + f * hw))), at = [-1.38, -0.6, 0, 0.6, 1.38], R = [];
+    for (let k = 0; k < K; k++) { const f = TREAD_D[k], i = f < -0.6 ? 0 : f < 0 ? 1 : f < 0.6 ? 2 : 3, t = (f - at[i]) / (at[i + 1] - at[i]), g = y[i] + (y[i + 1] - y[i]) * t, [h, l] = treadAt(f * hw, s, hw, seed); R.push({ p: [x + nx * (o + f * hw), g + h, z + nz * (o + f * hw)], h, l, u: [(f + 1.38) / 2.76, s / W] }); }
+    for (let k = 0; k < K; k++) { const a = R[Math.max(0, k - 1)], b = R[Math.min(K - 1, k + 1)], w = Math.hypot(b.p[0] - a.p[0], b.p[2] - a.p[2]) || 1, m = (b.p[1] - a.p[1]) / w, e = (treadAt(TREAD_D[k] * hw, s + 0.3, hw, seed)[0] - treadAt(TREAD_D[k] * hw, s - 0.3, hw, seed)[0]) / 0.6, q = Math.hypot(m, e, 1); R[k].n = [(-nx * m - tx * e) / q, 1 / q, (-nz * m - tz * e) / q]; }
+    return R; };
+  const put = (a, b, c) => triRound3(gb, a, b, c, col);
+  const T = i => { let tx = 0, tz = 0; for (const [a, b] of [[i - 1, i], [i, i + 1]]) { if (a < 0 || b >= n) continue; const dx = p[b * 2] - p[a * 2], dz = p[b * 2 + 1] - p[a * 2 + 1], l = Math.hypot(dx, dz) || 1; tx += dx / l; tz += dz / l; } const l = Math.hypot(tx, tz) || 1; return [tx / l, tz / l]; };
+  for (let i = 0; i < n - 1; i++) { const ax = p[i * 2], az = p[i * 2 + 1], bx = p[i * 2 + 2], bz = p[i * 2 + 3], L = Math.hypot(bx - ax, bz - az); if (L < 0.01) continue; const m = Math.max(1, Math.ceil(L / 1.1)), t0 = T(i), t1 = T(i + 1);
+    for (let j = prev ? 1 : 0; j <= m; j++) { const f = j / m, tx = t0[0] + (t1[0] - t0[0]) * f, tz = t0[1] + (t1[1] - t0[1]) * f, l = Math.hypot(tx, tz) || 1, R = row(ax + (bx - ax) * f, az + (bz - az) * f, tx / l, tz / l, s + L * f);
+      if (prev) for (let k = 0; k + 1 < K; k++) { put(prev[k], prev[k + 1], R[k]); put(prev[k + 1], R[k + 1], R[k]); } prev = R; }
+    s += L; }
+}
+function triRound3(gb, a, b, c, col) { // one triangle of it, facing up, each corner with its own slope and shade
+  if ((b.p[2] - a.p[2]) * (c.p[0] - a.p[0]) - (b.p[0] - a.p[0]) * (c.p[2] - a.p[2]) < 0) { const t = b; b = c; c = t; }
+  put9(gb.p, ...a.p, ...b.p, ...c.p); put9(gb.n, ...a.n, ...b.n, ...c.n); put9(gb.c, col[0] * a.l, col[1] * a.l, col[2] * a.l, col[0] * b.l, col[1] * b.l, col[2] * b.l, col[0] * c.l, col[1] * c.l, col[2] * c.l); gb.uv.push(...a.u, ...b.u, ...c.u);
+}
 // a country trail: 2.6 m of decomposed granite at offset off (SURF.path: compacted down the middle, loose at the
 // ragged edges), a post-and-rail fence on its outer edge (white vinyl or weathered lodgepole, by road), now and then a
 // clipped hedge behind the fence; granite stones along its edges come with the nature (trailStones)
 const trailFence = ri => ROADS.traced && ROADS.traced.has(ri) ? -1.5 : 1.5; // the traced trails' fences keep walkers from the traffic; the others' mark the lot line
 function trail(ch, p, off, sg, ri) {
-  ribbon(ch.path, p, 2.6, off, 0.045, [1.0, 0.95, 0.88], 2.6); if (ROADS.traced && ROADS.traced.bare && ROADS.traced.bare.has(ri)) return;
+  treadRibbon(ch.path, p, 1.3, off, ri % 97, [1.0, 0.95, 0.88]); if (ROADS.traced && ROADS.traced.bare && ROADS.traced.bare.has(ri)) return;
   const white = (ri * 7) % 10 < 4 && !(ROADS.traced && ROADS.traced.has(ri)), col = white ? hex(0xeceae4) : hex(0xa08d72).multiplyScalar(0.92), n = p.length / 2, fo = off + sg * trailFence(ri);
   const posts = []; let along = 0, next = 0;
   for (let i = 0; i < n - 1; i++) {
@@ -2408,7 +2428,7 @@ function lotKeep(G = 32) {
 }
 // with keep (a lotKeep) it returns the rest of the work, the lot and its walls, to run once every house is up
 function addBuilding(b, lazy, CX, bi, keep) { // lazy: true the core's, 2 an outer tile's; CX: what's round it (contextIndex over the list it came in); bi: its index in poway-data.js (the core's), for data/bclass.json
-  const [h, kind, flat, rs, bcol, rcol] = b; const n = flat.length / 2; if (n < 3 || townSkips(flat)) return;
+  const [h, kind, flat, rs, bcol, rcol] = b; const n = flat.length / 2; if (n < 3) return; { const sk = townSkips(flat); if (sk) { if (sk === 'solid') { let lo = 1e9; for (let i = 0; i < n; i++) lo = Math.min(lo, heightAt(flat[i * 2], flat[i * 2 + 1])); addPoly(flat, lo - 3, lo + h); } return; } } // (a town's landmark: drawn there; its walls stop you from the start)
   const [mn, mx, cx, cz] = footprintHeights(flat); const base = mn - 0.6, top = mx + h;
   const big = kind === 2 || (kind === 1 && h > 8);
   let area0 = 0; for (let i = 0, j = n - 1; i < n; j = i++) area0 += (flat[j * 2] + flat[i * 2]) * (flat[j * 2 + 1] - flat[i * 2 + 1]); area0 = Math.abs(area0) / 2;
@@ -2438,13 +2458,14 @@ function addBuilding(b, lazy, CX, bi, keep) { // lazy: true the core's, 2 an out
   if (P && P.type === TYPE.canopy) { // a roof on posts: you drive and walk under it, only its posts and the roof itself stop you
     const gas = P.poi === 'fuel' || (P.cls === 'v' && area > 150 && h > 4.2), y1 = mx + (gas ? Math.max(5.2, Math.min(h, 6.2)) : Math.max(2.6, Math.min(h, 3.4)));
     B.canopy = { gas, y1, y0: y1 - (gas ? 0.9 : 0.22), posts: canopyPosts(flat, gas) }; const PP = polys[poly]; PP.deck = true; PP.base = B.canopy.y0; PP.top = y1 + 0.3; B.top = y1;
-    const r = gas ? 0.3 : 0.08; for (const [x, z] of B.canopy.posts) addPoly([x - r, z - r, x + r, z - r, x + r, z + r, x - r, z + r], base, y1);
+    const r = gas ? 0.3 : 0.08; for (const [x, z] of B.canopy.posts) addPoly([x - r, z - r, x + r, z - r, x + r, z + r, x - r, z + r], base, y1); if (gas) gasStation(B);
   }
   if (P && P.sign && !(lazy === true && inWorks(cx, cz))) (BIZ || (BIZ = createBizSigns(THREE, scene, { spotOf: signSpot }))).add(B); // its name over its door (src/world/bizsigns.js), drawn near
   B.hp0 = B.hp; B.i = BLD.length; BLD.push(B); bldOfPoly.set(poly, B);
   if (SURF && style === STYLE.house && ROADS) { // the yard: driveway, walk, side walls, AC, bins, shrubs, a tree (src/world/yards.js)
     B.roles = wallRoles(flat);
-    B.yard = planYard(flat, B.roles, { onRoad: (x, z) => ROADS.onRoad(x, z, 0), inside: ROAD_FIT.inside, level: builtAt }, mulberry(Math.floor(B.seed * 1e6) + 11));
+    B.yard = townYard({ flat, roles: B.roles, cx, cz, h, P, seed: B.seed, rural: (zoneHere(cx, cz) || {}).kind === 'rural' }, { onRoad: (x, z) => ROADS.onRoad(x, z, 0), inside: ROAD_FIT.inside, level: builtAt }) || planYard(flat, B.roles, { garage: B.plan && B.plan.garage, oneCar: B.plan && B.plan.oneCar, onRoad: (x, z) => ROADS.onRoad(x, z, 0), inside: ROAD_FIT.inside, level: builtAt }, mulberry(Math.floor(B.seed * 1e6) + 11));
+    { const c = townCol(B); if (c) { B.wallC = wallC = c.wall; B.roofC = c.roof; B.col = wallC.getHex(); } }
     if (B.yard && keep) for (const q of yardKeep(B.yard)) keep.add(q, B);
   }
   const rest = () => {
@@ -2464,11 +2485,12 @@ function addBuilding(b, lazy, CX, bi, keep) { // lazy: true the core's, 2 an out
       }
       if (!B.pad) { const u = Y.gar ? Y.gar.gx0 + Y.gar.gw / 2 : Y.door + 0.48; cutHouse(B, natAt(Y.f.ax + Y.f.tx * u + Y.f.ox * 0.6, Y.f.az + Y.f.tz * u + Y.f.oz * 0.6), Y.f, keep); }
       if (Y.fences.length) { // a level lot: fenced like a graded one, in what suits the house (src/world/pads.js fenceKind)
-        Y.fk = fenceKind((P && P.look) || 'tract', (zoneHere(cx, cz) || {}).kind === 'rural', mulberry(Math.floor(B.seed * 1e6) + 41)); const low = Y.fk === 'rail', soft = low || Y.fk === 'wood' || Y.fk === 'vinyl';
+        Y.fk ||= fenceKind((P && P.look) || 'tract', (zoneHere(cx, cz) || {}).kind === 'rural', mulberry(Math.floor(B.seed * 1e6) + 41)); const low = Y.fk === 'rail', soft = low || Y.fk === 'wood' || Y.fk === 'vinyl';
         for (const [x0, z0, x1, z1, gate] of Y.fences) { const L = Math.hypot(x1 - x0, z1 - z0) || 1, tx = (x1 - x0) / L, tz = (z1 - z0) / L, nx = -tz * 0.12, nz = tx * 0.12;
           for (const [s0, s1] of gate && L >= 1.4 ? [[0, 0.1], [1.1, L]] : [[0, L]]) { const ax = x0 + tx * s0, az = z0 + tz * s0, ex = x0 + tx * s1, ez = z0 + tz * s1; addPoly([ax + nx, az + nz, ex + nx, ez + nz, ex - nx, ez - nz, ax - nx, az - nz], mn - 0.3, mn + (low ? 1.3 : 1.8)); // (its gate stands open)
             polys[polys.length - 1].brk = soft ? { kind: 'wood', str: 2.5, key: fenceKey(x0, z0), col: Y.fk === 'vinyl' ? 0xf1efe9 : 0x8a6a4a } : { kind: 'block', str: 12, key: fenceKey(x0, z0) }; } } }
       const yAt = (x, z) => B.pad ? B.ground : B.cut ? PADS.at(x, z) ?? natAt(x, z) : natAt(x, z);
+      for (const [q, hi] of Y.solids || []) { const y = yAt(q[0], q[1]); addPoly(q, y - 0.3, y + hi); } // what a town keeps in a yard: a boat, a shed, a hoop's pole
       for (const sh of Y.shrubs) GARDEN.push(['scruboak', sh[0], sh[1], sh[2], B.seed]);
       if (Y.tree) GARDEN.push([Y.tree[2], Y.tree[0], Y.tree[1], 0]);
     }
@@ -2477,7 +2499,7 @@ function addBuilding(b, lazy, CX, bi, keep) { // lazy: true the core's, 2 an out
     if (!B.roles) B.roles = wallRoles(flat); let m = B.yard ? B.yard.fi : -1; if (m < 0) { let L = 0; for (const f of wallFrames(flat)) if (B.roles[f.i] === 1 && f.len > L) { L = f.len; m = f.i; } }
     for (let i = 0; i < n; i++) if (B.roles[i] === 1 && i !== m) B.roles[i] = 3; }
   if (SURF && P && ROADS && !B.pad && (kind === 0 || B.yard) && [TYPE.house, TYPE.garage, TYPE.row, TYPE.apartment].includes(P.type)) hillside(B, base, h, B.roles || wallRoles(flat), keep);
-  if (!B.canopy) farProxy(chunkAt(cx, cz).far, flat, Math.min(mn, B.base + 0.6) - 0.3, B.top, wallC, photo ? pickAt(ROOF_SHINGLE, B.seed) : roofC); // (once its level is known: a graded lot moves it)
+  const farGb = B.canopy ? null : chunkAt(cx, cz).far; if (farGb && !townFar(B, (a, b, c, col, n) => tri(farGb, a, b, c, col, col, col, null, null, null, n[0], n[1], n[2]), Math.min(mn, B.base + 0.6) - 0.3, B.ground ?? base + 0.6)) farProxy(farGb, flat, Math.min(mn, B.base + 0.6) - 0.3, B.top, wallC, photo ? pickAt(ROOF_SHINGLE, B.seed) : roofC); // (once its level is known: a graded lot moves it)
   if (lazy) { const L = lazyOf(chunkAt(cx, cz), true); L.blds.push(B); B.lazy = L; } else buildingGeom(B, chunkAt(cx, cz));
   };
   if (keep) return rest; rest();
@@ -2685,6 +2707,10 @@ function genBuilding(B, ch, F) {
   const mx = B.gmx ?? (B.gmx = footprintHeights(flat)[1]), cell = Math.max(0.5, Math.sqrt(P.area) / 90);
   if (P.type === TYPE.canopy && B.canopy) return canopyGeom(B, ch); // a roof on posts, no walls
   // the aerial photo has the last word on the roof where it shows one: a tile roof is pitched, its colour is the roof's
+  if (B.yard && B.yard.own && WALLARR && ch.wall[0].b && !B.low) { // a town's own house and lot (src/world/towns/index.js)
+    const w = ch.wall[0], L0 = w.L, sv = FAC, kit = townDraw(B, { ground: g, foot: g - base, photo: (c => c && { c, clay: isClay(c), mean: SURF.roofMean })(roofPhotoColor(B)), natural: s => WALLARR.paint[WALLARR.id(s)] === 0, drape: drapeAt, gone: f => BROKEN.has(fenceKey(f[0], f[1])),
+      put: (to, skin, a, b, c, ua, ub, uc, n, col, fac) => { const s = to ? ch[to] : w, k = Array.isArray(col); if (!to) { s.L = WALLARR.id(skin); FAC = fac; } tri(s, a, b, c, k ? col[0] : col, k ? col[1] : col, k ? col[2] : col, ua, ub, uc, n[0], n[1], n[2]); } });
+    w.L = L0; FAC = sv; if (kit) { for (const [x, y, z] of kit.tops) chimneyAt(x, y, z); drawYard(ch, B); if (!B.kit && KIT_REACH) { B.kit = true; theKit().add(B, kit.items, () => kit.near); } return; } }
   const pc = roofPhotoColor(B); let form = RF.form, mat = RF.mat, pitch = RF.pitch, over = RF.over, gables = RF.gables;
   if (pc && isClay(pc) && form === 'flat' && (P.type === TYPE.house || (P.type === TYPE.shop && P.area < 1500))) { form = 'hip'; mat = 'clay'; pitch = 0.32; over = P.type === TYPE.house ? 0.4 : 0.7; gables = 'none'; }
   let wallTop = top, R = null, split = null;
@@ -2735,6 +2761,7 @@ function genBuilding(B, ch, F) {
       const mean = SURF.roofMean[gb === ch.roofC ? 'clay' : gb === ch.roofS ? 'shingle' : 'tile'];
       rc = new THREE.Color(...pc.map((v, k) => clamp(v * 1.1 / mean[k], 0.25, 1.9)));
     } else if (RF.col >= 0) rc = hex(RF.col); // a mapped roof:colour
+    else if (mat === 'membrane') rc = rc.clone().lerp(hex(0xb4afa3), 0.75).multiplyScalar(1 / 0.045); // (the scan is nearly black: 0.045)
     else if (mat === 'tile') rc = new THREE.Color(...rc.toArray().map(v => clamp(v * 1.1 / SURF.roofMean.tile[0], 0.25, 1.9))); /* the palette is how the roof looks: undo the scan's own darkness, as the photo roofs do */
     for (const t of R.roof) tri(gb, t[0], t[1], t[2], rc, rc, rc, t[3], t[4], t[5], t[6][0], t[6][1], t[6][2]);
     if (FK && FK.porch) porchGeom(ch, FK.porch, gb, rc, TRIM, g, arr ? trimL : null);
@@ -2756,7 +2783,7 @@ function genBuilding(B, ch, F) {
     if (P.kit.dish) { const c = fr.filter(f => roles[f.i] !== 1 && f.len > 3); if (c.length) { const f = c[Math.floor(P.r2 * c.length)]; kit.push({ k: 'dish', x: f.ax + f.tx * f.len * 0.3 + f.ox * 0.12, y: wallTop - 0.45, z: f.az + f.tz * f.len * 0.3 + f.oz * 0.12, ry: (P.r3 - 0.5) * 0.8, c: 0xe8e8e4 }); } } // on the fascia, facing south
   } else {
     // flat: the deck (gravel on the big ones, membrane on the rest), behind a parapet or under deep eaves
-    const roofG = ch[ROOF_GB[mat]] || ch.roofB, rcol = hex(0xffffff).multiplyScalar(0.85 + P.r2 * 0.2);
+    const roofG = ch[ROOF_GB[mat]] || ch.roofB, rcol = mat === 'membrane' ? hex(0xb4afa3).multiplyScalar((0.7 + P.r2 * 0.35) / 0.045) : hex(0xffffff).multiplyScalar(0.85 + P.r2 * 0.2);
     const contour = []; for (let i = 0; i < n; i++) contour.push(new THREE.Vector2(flat[i * 2], flat[i * 2 + 1]));
     let tris; try { tris = THREE.ShapeUtils.triangulateShape(contour, []); } catch (e) { tris = []; }
     for (const t of tris) tri(roofG, [contour[t[0]].x, top, contour[t[0]].y], [contour[t[1]].x, top, contour[t[1]].y], [contour[t[2]].x, top, contour[t[2]].y], rcol, rcol, rcol, [contour[t[0]].x, contour[t[0]].y], [contour[t[1]].x, contour[t[1]].y], [contour[t[2]].x, contour[t[2]].y], 0, 1, 0);
@@ -2803,13 +2830,21 @@ function genBuilding(B, ch, F) {
   }
   if (arr) { slot.L = keep[0]; slot0.L = keep[1]; } // the chunk's slots back on their own layers for whatever comes next
   if (B.yard) drawYard(ch, B); else if (B.cut) cutWalls(ch, B);
-  if (!B.kit && KIT_REACH) { B.kit = true; (BKIT || (BKIT = createBldKit(scene, { reach: () => KIT_REACH, wear: { value: SURF && SURF.T.wear && SURF.T.wear.c }, night: SURF && SURF.U.uNight, time: LAMPS && LAMPS.U.uLampT }))).add(B, kit, () => facadeKit(fr, roles, P, { ...FKO, near: true }).blocks.concat(lowKit(true))); } // the small repeated things, instanced near the camera (src/world/bldkit.js)
+  if (!B.kit && KIT_REACH) { B.kit = true; theKit().add(B, kit, () => facadeKit(fr, roles, P, { ...FKO, near: true }).blocks.concat(lowKit(true))); } // the small repeated things, instanced near the camera (src/world/bldkit.js)
 }
 // a canopy's posts (P.type canopy): along each edge, in from it, every 9 m (a gas station's) or 6 m (a carport's)
 function canopyPosts(flat, gas) { const out = [], inset = gas ? 1.4 : 0.35, step = gas ? 9 : 6;
   for (const f of wallFrames(flat)) { if (f.len < 2 * inset + 0.5) continue; const n = Math.max(1, Math.ceil((f.len - 2 * inset) / step));
     for (let k = 0; k < n; k++) { const u = inset + (f.len - 2 * inset) * k / n; out.push([f.ax + f.tx * u - f.ox * inset, f.az + f.tz * u - f.oz * inset]); } }
   return out; }
+// under a petrol station's canopy: pumps, islands, its lights and its price sign by the street (src/world/forecourt.js)
+let FORE = null; function gasStation(B) {
+  if (!SETKIT || GFX.id === 'potato') return; const C = B.canopy;
+  if (!FORE) FORE = createForecourts({ THREE, scene, K: SETKIT, canvasTex, heightAt, addPoly, clear: clearPlants, night: SURF.U.uNight,
+    signAt: (x, z) => { const ne = nearestEdge(x, z, 70, e => e.t >= 1 && e.t <= 4); if (!ne) return null; const e = edges[ne.e], L = Math.hypot(x - ne.x, z - ne.z) || 1, nx = (x - ne.x) / L, nz = (z - ne.z) / L, q = ROADS ? ROADS.query(ne.x, ne.z, {}) : null, o = (q ? ROADS.hw(q.road, q.s) + (ROADS.sw[q.road] || 0) : e.w / 2 + 1.5) + 1.7;
+      for (const a of [0, 6, -6, 12, -12, 18, -18]) { const px = ne.x + nx * o + ne.tx * a, pz = ne.z + nz * o + ne.tz * a; if (offLimits(px, pz, 0.5) || onDriveway(px, pz, 1) || ROAD_FIT.inside(px, pz) || nearSignal(px, pz, 9)) continue; return { x: px, z: pz, rot: Math.atan2(ne.tx, ne.tz) }; } return null; } });
+  try { FORE.add({ flat: B.flat, y0: C.y0, y1: C.y1, posts: C.posts }); } catch (e) { console.warn('[petrol station]', e); }
+}
 // a roof on posts and no walls: the roof, its soffit and fascia (a gas station's deep and white, a carport's thin), the posts
 function canopyGeom(B, ch) {
   const C = B.canopy, flat = B.flat, n = flat.length / 2, col = B.wallC, soff = col.clone().multiplyScalar(0.8), gb = ch.wall[3];
@@ -2851,7 +2886,7 @@ function signSpot(B) {
   const y = P.floors >= 2 ? B.top - (flat ? 0.2 : 1.1) - h / 2 : flat ? B.top + Math.min(0.4, P.roof.parapet * 0.5) - h / 2 : mx + Math.min(2.9 + h / 2, H * 0.62);
   const u = f.len / 2; return { x: f.ax + f.tx * u, y, z: f.az + f.tz * u, nx: f.ox, nz: f.oz, w, h }; }
 let LFIELD = null; // the lamps over shop signs, at the school's doors and round its fields (src/world/lampfield.js)
-let BKIT = null; const KIT_REACH = { potato: 0, low: 170, medium: 250, high: 330, ultra: 430 }[GFX.id] ?? 250;
+let BKIT = null; const theKit = () => BKIT || (BKIT = createBldKit(scene, { reach: () => KIT_REACH, blocks: townBlocks, wear: { value: SURF && SURF.T.wear && SURF.T.wear.c }, night: SURF && SURF.U.uNight, time: LAMPS && LAMPS.U.uLampT })), KIT_REACH = { potato: 0, low: 170, medium: 250, high: 330, ultra: 430 }[GFX.id] ?? 250;
 // a big box's front (P.box): a tower over each entrance the facade shader paints, a glass vestibule out under the canopy,
 // pilasters on the panel joints, an accent band under the parapet (two on a warehouse club), on its street walls
 function bigBoxGeom(slot, P, F, fr, roles, g, top, lip, wallC, WA, arr) {
@@ -3073,14 +3108,14 @@ function drawYard(ch, B) {
       groundTri(gb, p00[0], p00[1], p01[0], p01[1], p11[0], p11[1], lift, col, [4, t0 * L], [4 + w, t0 * L], [4 + w, t1 * L]);
       groundTri(gb, p00[0], p00[1], p11[0], p11[1], p10[0], p10[1], lift, col, [4, t0 * L], [4 + w, t1 * L], [4, t1 * L]); }
   };
-  if (Y.drive) { if (dirt && ch.trail) pave(Y.drive, [1.0, 0.92, 0.8], ch.trail, 0.06); else pave(Y.drive, conc); } if (Y.walk) pave(Y.walk, conc); if (Y.walk2) pave(Y.walk2, conc);
+  if (Y.own) { /* (drawn with the house) */ } else { if (Y.drive) { if (dirt && ch.trail) pave(Y.drive, [1.0, 0.92, 0.8], ch.trail, 0.06); else pave(Y.drive, conc); } if (Y.walk) pave(Y.walk, conc); if (Y.walk2) pave(Y.walk2, conc); }
   if (Y.long) { const R = Y.long, rough = dirt && ch.trail, gb = rough ? ch.trail : ch.side, col = rough ? [1.0, 0.92, 0.8] : conc, lift = rough ? 0.06 : 0.08; // the long way to the street, in two strips so it lies on the ground across as well as along
     R.quads.forEach(([a, b, c, d], i) => { const u0 = R.along[i], u1 = R.along[i + 1], w = Math.hypot(b[0] - a[0], b[1] - a[1]), v = Math.hypot(c[0] - d[0], c[1] - d[1]), o = 5.65 - w / 2, e = 5.65 - v / 2, m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], n = [(c[0] + d[0]) / 2, (c[1] + d[1]) / 2];
       for (const [p, q, r, s, p0, q0, r0, s0] of [[a, m, n, d, o, 5.65, 5.65, e], [m, b, c, n, 5.65, o + w, e + v, 5.65]]) /* (4 m and up across: no curb near, to the slab shader) */ { groundTri(gb, p[0], p[1], q[0], q[1], r[0], r[1], lift, col, [p0, u0], [q0, u0], [r0, u1]); groundTri(gb, p[0], p[1], r[0], r[1], s[0], s[1], lift, col, [p0, u0], [r0, u1], [s0, u1]); } }); }
   const F = Y.f, CONC = hex(0xc9c6bd), cAt = (x, z) => drapeAt(x, z);
   // planting beds along the front (bark, decomposed granite or river rock) edged with a concrete mow curb
   const BED = [[0.46, 0.33, 0.24], [1.0, 0.92, 0.8], [0.74, 0.72, 0.68]][Y.bed];
-  for (const q of Y.beds) {
+  if (!Y.own) for (const q of Y.beds) {
     pave(q, BED, ch.trail, 0.05);
     for (const [a, b] of [[q[3], q[2]], [q[0], q[3]], [q[1], q[2]]]) { const L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 0.2) continue; const tx = (b[0] - a[0]) / L, tz = (b[1] - a[1]) / L;
       for (let s0 = 0; s0 < L - 0.01; s0 += 2) { const s1 = Math.min(L, s0 + 2), mx = a[0] + tx * (s0 + s1) / 2, mz = a[1] + tz * (s0 + s1) / 2, y = cAt(mx, mz); obox(ch.wall[3], mx, mz, tx, tz, (s1 - s0) / 2, 0.07, y - 0.1, y + 0.1, CONC); } }
@@ -3099,9 +3134,9 @@ function drawYard(ch, B) {
         for (let k = 0; k <= n; k += Math.max(2, Math.round(n / 3))) { const [x, z] = Q(1.3 + k * 0.3, 0); obox(ch.coping, x, z, F.tx, F.tz, 0.02, 0.02, fy - k * (fy - y1) / n + 0.25, fy - k * (fy - y1) / n + 0.92, c); }
         const [ax, az] = Q(1.25, 0), [bx, bz] = Q(1.3 + n * 0.3, 0), h0 = fy + 0.93, h1 = y1 + 0.93, wx = F.tx * 0.022, wz = F.tz * 0.022; for (const s of [1, -1]) { tri(ch.coping, [ax + wx * s, h0 - 0.05, az + wz * s], [bx + wx * s, h1 - 0.05, bz + wz * s], [bx + wx * s, h1, bz + wz * s], c, c, c, [0, 0], [1, 0], [1, 0.05], F.tx * s, 0, F.tz * s); tri(ch.coping, [ax + wx * s, h0 - 0.05, az + wz * s], [bx + wx * s, h1, bz + wz * s], [ax + wx * s, h0, az + wz * s], c, c, c, [0, 0], [1, 0.05], [0, 0.05], F.tx * s, 0, F.tz * s); }
         tri(ch.coping, [ax - wx, h0, az - wz], [bx - wx, h1, bz - wz], [bx + wx, h1, bz + wz], c, c, c, [0, 0], [1, 0], [1, 0.05], 0, 1, 0); tri(ch.coping, [ax - wx, h0, az - wz], [bx + wx, h1, bz + wz], [ax + wx, h0, az + wz], c, c, c, [0, 0], [1, 0.05], [0, 0.05], 0, 1, 0); }
-    } else obox(ch.wall[3], mx, mz, F.tx, F.tz, 0.78, 0.65, y - 0.3, y + 0.17, CONC);
+    } else if (!Y.own) obox(ch.wall[3], mx, mz, F.tx, F.tz, 0.78, 0.65, y - 0.3, y + 0.17, CONC);
   }
-  if (Y.gar) { // a trim header over the garage door and a coach light each side
+  if (Y.gar && !Y.own) { // a trim header over the garage door and a coach light each side
     const G = Y.gar, gy = B.ground ?? B.base, hu = G.gw / 2 + 0.16, gc = B.wallC.clone().multiplyScalar(1.08), u = G.gx0 + G.gw / 2, x = F.ax + F.tx * u + F.ox * 0.04, z = F.az + F.tz * u + F.oz * 0.04;
     obox(ch.wall[B.matIdx], x, z, F.tx, F.tz, hu, 0.06, gy + 2.15, gy + 2.33, gc);
     for (const uu of [G.gx0 - 0.32, G.gx0 + G.gw + 0.32]) { // a lantern: backplate, seeded-glass body, cap
@@ -3112,7 +3147,7 @@ function drawYard(ch, B) {
     }
   }
   const bc = BLOCK_C[Math.floor(B.seed * 997) % BLOCK_C.length];
-  for (const f of Y.fences) { if (BROKEN.has(fenceKey(f[0], f[1]))) continue; const w = levelWall(f, Y.fk || 'block', drapeAt); if (w) yardWall(ch, B, w, bc); } // a level lot's (knocked down: gone)
+  if (!Y.own) for (const f of Y.fences) { if (BROKEN.has(fenceKey(f[0], f[1]))) continue; const w = levelWall(f, Y.fk || 'block', drapeAt); if (w) yardWall(ch, B, w, bc); } // a level lot's (knocked down: gone)
   if (B.cut) cutWalls(ch, B);
   if (B.pad) { for (const w of B.pad.walls) if (!(w.key && BROKEN.has(w.key))) yardWall(ch, B, w, bc); for (const f of B.pad.flights) yardStairs(ch, f, bc); } // a graded lot (src/world/pads.js)
   FAC = null;
@@ -3965,7 +4000,7 @@ async function plantNature() {
   if (ROADS) for (const b of bankPlants({ roads: D.roads, zones: REBUILT, side: ri => [ROADS.sw[ri] || 0, ROADS.trailSide ? ROADS.trailSide(ri) : 0], groundAt, homes: (x, z) => buildingsNear(x, z, 45).length > 0 })) SETPLANTS.push(b);
   townPlants(q => SETPLANTS.push(q), { heightAt: groundAt, offLimits });
   for (const g of shoreStones(LAKE_LAND, (x, z, r) => !offLimits(x, z, r) && !buildingsNear(x, z, r + 2).length)) SETPLANTS.push(g); // granite along the lakes' banks
-  for (const g of SETPLANTS) (tileOf(g.x, g.z).set ||= []).push(g);
+  for (const g of SETPLANTS) if (inCorePhoto(g.x, g.z)) (tileOf(g.x, g.z).set ||= []).push(g); // (the others go in with their outer tile: plantTile)
   const seedOf = (t, k) => (((t.i * 73856093) ^ (t.j * 19349663) ^ (k * 83492791)) >>> 0) % 2147483646 + 1;
   // a patch of gazania (Poly Haven, CC0: the yellow and orange daisy of SoCal front beds and banks), n clumps round x, z
   const GZ = NATURE.lib.species.get('gazania'); let nGz = 0;
@@ -4665,13 +4700,14 @@ async function buildWorld() {
   try { const q = { x: 0, z: 0 }; ENTRIES = createEntries({ THREE, scene, merge: BGU.mergeGeometries, roads: D.roads, zones: REBUILT, groundAt: heightAt, addPoly, onRoad: (x, z, m) => offLimits(x, z, m), blocked: (x, z, r) => { q.x = x; q.z = z; return ROAD_FIT.inside(x, z) || onDriveway(x, z, r + 0.2) || !!collideCircle(q, r, false); }, plant: (sp, x, z, s) => SETPLANTS.push({ x, z, sp, s, by: 'h', bed: true }), trailOf: ri => { const ts = ROADS && ROADS.trailSide ? ROADS.trailSide(ri) : 0; return ts ? ts * (D.roads[ri][2] / 2 + ROADS.sw[ri] + 1.4) : 0; } }); console.info('[entries]', ENTRIES.list.length, 'of', ENTRIES.mouths.length, 'street mouths'); } catch (e) { console.warn('entries:', e); }
   // ---- parking lots: stalls painted in every mapped lot (src/world/parking.js)
   progress('Striping parking lots…'); await tick();
-  { const _bp = { x: 0, z: 0 }; PARK = createParking({
+  { const STANDS = townStands().map(p => { const xs = p.filter((_, i) => !(i & 1)), zs = p.filter((_, i) => i & 1); return { p, b: [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)] }; }), stands = (x, z, r) => STANDS.some(q => x > q.b[0] - r && x < q.b[2] + r && z > q.b[1] - r && z < q.b[3] + r && (pip(x, z, q.p) || (r > 0 && [[r, 0], [-r, 0], [0, r], [0, -r]].some(([a, b]) => pip(x + a, z + b, q.p)))));
+    const _bp = { x: 0, z: 0 }; PARK = createParking({
     paint: (x, z, tx, tz, len, wid) => { const n = Math.ceil(len / 3), s = len / n; for (let k = 0; k < n; k++) { const o = s * (k + 0.5) - len / 2; bar(chunkAt(x, z).line, x + tx * o, z + tz * o, tx, tz, s, wid, 0.06, [0.9, 0.9, 0.87]); } }, // in 3 m pieces, so a long line follows the lot
-    surface: poly => lotAsphalt(poly), island: (x, z, ux, uz, len, wid) => lotIsland(x, z, ux, uz, len, wid), pole: (x, z) => lotPole(x, z),
+    surface: poly => lotAsphalt(poly), island: (x, z, ux, uz, len, wid) => { for (const k of [-0.4, 0, 0.4]) if (stands(x + ux * len * k, z + uz * len * k, wid / 2)) return; lotIsland(x, z, ux, uz, len, wid); }, pole: (x, z) => { if (!stands(x, z, 0.5)) lotPole(x, z); },
     tree: (x, z, rnd) => { GARDEN.push([['jacaranda', 'palm_queen', 'olive', 'pepper', 'palm_queen'][Math.floor(rnd() * 5)], x, z, 0]); GARDEN.push(['scruboak', x + 0.6, z + 0.3, 0.4], ['scruboak', x - 0.5, z - 0.4, 0.38]); },
     drive: (x0, z0, x1, z1, wid) => { const L = Math.hypot(x1 - x0, z1 - z0) || 1, dx = (x1 - x0) / L, dz = (z1 - z0) / L; if (ROADS && ROADS.addDrive) for (let d = 1; d < 4.5; d += 0.5) { const q = ROADS.query(x0 + dx * d, z0 + dz * d, {}); if (q && q.d > ROADS.roads[q.road][2] / 2 + 0.2) { ROADS.addDrive(x0 + dx * d, z0 + dz * d, dx, dz, wid / 2, 0); break; } } // (the curb and the walk down level with the gutter there)
       const gb = chunkAt((x0 + x1) / 2, (z0 + z1) / 2).side, n = Math.ceil(L / 1.5), s = L / n; for (let k = 0; k < n; k++) { const o = s * (k + 0.5); bar(gb, x0 + dx * o, z0 + dz * o, dx, dz, s, wid, ROAD_TOP + 0.03, [0.83, 0.82, 0.79]); } }, // (in short pieces, so it follows the gutter, the walk and the lot)
-    onRoad: (x, z, m) => offLimits(x, z, m), blocked: (x, z, r) => { _bp.x = x; _bp.z = z; return !!collideCircle(_bp, r, false); },
+    onRoad: (x, z, m) => offLimits(x, z, m), blocked: (x, z, r) => { if (stands(x, z, r)) return true; _bp.x = x; _bp.z = z; return !!collideCircle(_bp, r, false); },
     nearestRoad: (x, z) => { const ne = nearestEdge(x, z, 140, e => e.t >= 1 && e.t <= 5); if (!ne) return null; const e = edges[ne.e]; let nx = x - ne.x, nz = z - ne.z; const L = Math.hypot(nx, nz) || 1; nx /= L; nz /= L; const o = Math.max(1.5, e.w / 2 - 1.8); return { x: ne.x + nx * o, z: ne.z + nz * o, tx: ne.tx, tz: ne.tz }; },
     spawnParked: (x, z, rot, st) => { const v = seeded(st ? st.i * 7919 + 17 : Math.round(x * 10) * 73856093 ^ Math.round(z * 10), () => new Vehicle(pickCar(zoneHere(x, z)), x, z, rot)); v.parked = true; v.mode = 'free'; settleCar(v); return v; },
     traffic: en => { let best = null, bd = 160; for (const v of vehicles) { if (v.mode !== 'rail' || v.driver !== 'ai' || v.keep || v.dead || v.isCop || v.speed < 2 || v.spec.L > 6.5) continue; const d = hyp(v.pos.x - en.x, v.pos.z - en.z); if (d < bd) { bd = d; best = v; } } return best; },
@@ -4994,6 +5030,8 @@ const OUTER = createOuter({ budget: bgBudget,
 OUTER.onBuilt = t => outerSpots(t);
 // an outer tile's trees and brush, read off its photo (dark green canopy, olive-brown chaparral), never on a road or in a
 // building; trees are solid and can be knocked down, like the core's
+// is (x, z) on ground a town has built on or paved? (its outlines, in 32 m bins)
+const TOWN_CLEAR = { M: null, at(x, z) { if (!this.M) { const M = this.M = new Map(); for (const q of townClears()) { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let i = 0; i < q.length; i += 2) { x0 = Math.min(x0, q[i]); x1 = Math.max(x1, q[i]); z0 = Math.min(z0, q[i + 1]); z1 = Math.max(z1, q[i + 1]); } for (let i = Math.floor(x0 / 32); i <= Math.floor(x1 / 32); i++) for (let j = Math.floor(z0 / 32); j <= Math.floor(z1 / 32); j++) { const k = i * 100003 + j; (M.get(k) || M.set(k, []).get(k)).push(q); } } } const c = this.M.get(Math.floor(x / 32) * 100003 + Math.floor(z / 32)); return !!c && c.some(q => pip(x, z, q)); } };
 function plantTile(t, img) {
   if (!NATURE.lib || !NATURE.veg) return null; // the species are still arriving: OUTER.plantAll() plants it once they're in
   const N = 256, C = 2000 / N, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0, N, N);
@@ -5008,7 +5046,7 @@ function plantTile(t, img) {
     if (!tree && !brush) continue;
     const x = t.x0 + (i + RN()) * C, z = t.z0 + (j + RN()) * C, BP = BIOME_PLANTS[biomeAt(x, z)]; // what grows here (src/world/biomes.js): how much, and which
     if (!(tree && RN() < 0.55 * (BP ? BP.treeK : 1)) && !(brush && RN() < 0.28 * (BP ? BP.brushK : 1))) continue;
-    if (inCorePhoto(x, z, -20) || offLimits(x, z, 2)) continue; // any road, the core's too (they reach past its edge)
+    if (inCorePhoto(x, z, -20) || offLimits(x, z, 2) || TOWN_CLEAR.at(x, z)) continue; // any road, the core's too (they reach past its edge)
     probe.x = x; probe.z = z; if (collideCircle(probe, tree ? 2.2 : 1.2, false)) continue;
     const y = groundAt(x, z); if (y < OUTER.seaLevel() + 0.3) continue;
     const bt = BP ? BP.tint : [1, 1, 1];
@@ -5027,6 +5065,10 @@ function plantTile(t, img) {
       if (veg.add(sp, x, y, z, rnd(0, TAU), s2, vi, [rnd(0.85, 1.05) * bt[0], rnd(0.9, 1.05) * bt[1], rnd(0.85, 1) * bt[2]])) ns++;
     }
   }
+  for (const g of SETPLANTS) { if (g.x < t.x0 || g.x >= t.x0 + 2000 || g.z < t.z0 || g.z >= t.z0 + 2000 || inCorePhoto(g.x, g.z)) continue; // what the towns planted in a certain place
+    const sp = resolveSpecies(NATURE.lib, g.sp), lib = sp && NATURE.lib.species.get(sp); if (!lib || !lib.variants || !lib.variants.length) continue; const vi = Math.floor(RN() * lib.variants.length), V = lib.variants[vi], s2 = g.by === 'w' ? g.s / Math.max(0.3, V.width) : g.s / Math.max(0.3, V.height);
+    if (!veg.add(sp, g.x, groundAt(g.x, g.z), g.z, rnd(0, TAU), s2, vi, [rnd(0.92, 1.04), rnd(0.94, 1.05), rnd(0.9, 1)])) continue;
+    if (g.s > 3.5 && TREE_H[sp] && sp !== 'scruboak') { const ti = treeC.length / 2; treeC.push(g.x, g.z); gridAdd(g.x, g.z, g.x, g.z, 't', ti); kit.ti.push(ti); const pr = { kind: 'tree', x: g.x, z: g.z, ti, veg: [sp, veg.n(sp) - 1], vegObj: veg, alive: true }; addProp(pr); kit.props.push(pr); } }
   veg.build(); for (const m of veg.all()) { m.matrixAutoUpdate = false; m.updateMatrix(); }
   if (NATURE.land && GFX.id !== 'potato') NATURE.land.add(t, img).then(() => { if (NATURE.brush && t.trees) NATURE.brush.refresh(t.x0, t.z0, t.x0 + 2000, t.z0 + 2000); if (NATURE.paint && !t.painted) { t.painted = true; NATURE.paint.add({ areas: t.areas || [], buildings: t.blds || [] }); NATURE.paint.redo(t.x0, t.z0, t.x0 + 2000, t.z0 + 2000); } });
   return kit;
@@ -7056,6 +7098,7 @@ function lampsNear(x, z, r) {
   for (let gx = Math.floor((x - r) / PG); gx <= Math.floor((x + r) / PG); gx++) for (let gz = Math.floor((z - r) / PG); gz <= Math.floor((z + r) / PG); gz++) {
     const c = propGrid.get(gx * 100000 + gz); if (c) for (const p of c) if (p.kind === 'lamp' && p.alive && (p.x - x) ** 2 + (p.z - z) ** 2 < r * r) out.push({ x: p.x, y: heightAt(p.x, p.z), z: p.z, rot: p.rot });
   }
+  if (FORE) FORE.lamps(x, z, r, out);
   return out;
 }
 
@@ -10534,7 +10577,7 @@ function tick(rdt) {
   CARMARK.update(camera, MYCAR.v && running && !paused && $('menu').hidden && !worldHold ? MYCAR.v : null, player.pos);
   const f = focusPos(); visT -= rdt; if (visT <= 0) { visT = 0.5; updateChunkVisibility(f.x, f.z); } if (BKIT) BKIT.update(camera.position.x, camera.position.z, rdt); if (BIZ) BIZ.update(camera.position.x, camera.position.z, rdt); PROF.mark('chunkVis');
   if (bigTimer > 0) { bigTimer -= rdt; if (bigTimer <= 0) $('big').hidden = true; }
-  updateSand(rdt); if (POWER) POWER.update(camera, renderer, nightAmount); if (STLIFE) STLIFE.LIFE.update(camera); if (HARBOR) HARBOR.update(camera, nightAmount); if (TOWNSIDE) TOWNSIDE.update(rdt, camera.position, nightAmount); if (TRAILERS) TRAILERS.update(camera); PROF.mark('power+harbor');
+  updateSand(rdt); if (POWER) POWER.update(camera, renderer, nightAmount); if (STLIFE) STLIFE.LIFE.update(camera); if (FORE) FORE.update(rdt, camera.position); if (HARBOR) HARBOR.update(camera, nightAmount); if (TOWNSIDE) TOWNSIDE.update(rdt, camera.position, nightAmount); if (TRAILERS) TRAILERS.update(camera); PROF.mark('power+harbor');
   { const t = performance.now() / 1000; if (LAMPS) LAMPS.day(nightAmount, t, Math.min(1, 0.12 + weather.fog * 0.8 + weather.haze * 0.35 + weather.rain * 0.4)); if (LAMPS) LAMPS.around(camera.position.x, camera.position.z, lampsNear, GFX.id === 'low' ? 22 : 42); if (LFIELD) { LFIELD.around(camera.position.x, camera.position.z); LFIELD.day(nightAmount); } ROOMS.tick(t); NIGHTL.update(camera, nightAmount, lampsNear, rdt, t, 0.25 + 0.75 * Math.max(0, Math.cos((clock.month - 8) / 6 * Math.PI)), GARS && (S => S && GARS.lampsIn(S))(GARS.roomAt(camera.position.x, camera.position.z, camera.position.y))); } if (FLAGS) FLAGS.update(rdt, camera.position); if (AIRT) AIRT.update(dt, nightAmount, focusPos()); // street lamps' light, aircraft
   repT += dt; if (repT > 30) { repT = 0; if (police.wanted === 0 && save.rep < 0) save.rep += 1; }
   saveT -= rdt; if (saveT <= 0) { saveT = 10; persist(); }
@@ -10558,7 +10601,8 @@ let ROOF_TEX_P = null; // the roof photos' download, started with the others (lo
   const tim = await timP;
   if (tim) { const c = document.createElement('canvas'); c.width = tim.width; c.height = tim.height; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(tim, 0, 0); terData = g.getImageData(0, 0, tim.width, tim.height).data; terW = tim.width; terH = tim.height; }
   else { terData = new Uint8ClampedArray(4 * 4 * 4).fill(128); terW = terH = 4; }
-  buildHeightGrid(); LAKE_LAND = planLakes(D.areas, coreTerrainRaw);
+  const TL = TOWNS.flatMap(T => T.lakes || []), inTL = (x, z) => TL.find(q => [[0, 0], [3, 0], [-3, 0], [0, 3], [0, -3]].some(([a, b]) => pip(x + a, z + b, q.p))); for (const q of TL) D.areas.push([0, q.p.slice()]); // (a town's lakes come with their level)
+  buildHeightGrid(); LAKE_LAND = planLakes(D.areas, (x, z) => { const q = TL.length && inTL(x, z); return q ? q.y - 0.1 : coreTerrainRaw(x, z); });
   progress('Grading the roads…'); await new Promise(r => setTimeout(r, 0));
   ROAD_ENDS = findRoadEnds(D.roads, D.buildings, D.bounds); for (const e of ROAD_ENDS) (D.roads[e.ri].ends || (D.roads[e.ri].ends = []))[e.end] = e; // cul-de-sacs and barricades (src/world/roadends.js)
   { const core = new RoadSurface([...D.roads, ...bulbRoads(ROAD_ENDS, D.roads)], D.buildings, { levels: ((await LEVELS_P) || {}).roads, flush: ((await MIDDLES_P) || {}).paint, pave: ((await MIDDLES_P) || {}).pave }); { let k = D.roads.length; for (const e of ROAD_ENDS) if (e && e.kind === 'bulb') e.bi = k++; } // the bulbs are road to drive, grade and keep clear; levels: the bridges
