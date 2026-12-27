@@ -10,6 +10,7 @@ import { BOXES } from './coast/boxes.js';
 import { coastYard } from './coast/yards.js';
 import { under, keep, ours, cut, onFloor, SHAPES } from './coast/floors.js';
 import { coronet, coronetPlants, coronetSkip, CORONET } from './coast/coronet.js';
+import { coralina, coralinaPlants, coralinaSkip, CORALINA } from './coast/resort.js';
 import { gather, fewer } from './coast/kit.js';
 import { deepen } from './coast/depth.js';
 import { BLOCKS } from './coast/blocks.js';
@@ -25,8 +26,8 @@ export default {
   shapes: SHAPES, onFloor, // the ground at the piers' heads; is there a floor of ours at (x, z)
   cutRoad: cut, // (name, points) -> [points, ...]: a street or path runs up to the floors laid here and stops there; [] when all of it is ours
   skipRoad: ours, // (name, points): the boardwalk, the pier decks and the Cove's walk are laid here, wall, sand and all
-  skip: (flat, cx, cz) => driveSkip(cx, cz) || pierSkip(cx, cz) || missionSkip(flat, cx, cz) || coronetSkip(flat, cx, cz),
-  plants(add, U) { drivePlants(add, U); covePlants(add, U); walkPlants(add); coronetPlants(add); },
+  skip: (flat, cx, cz) => driveSkip(cx, cz) || pierSkip(cx, cz) || missionSkip(flat, cx, cz) || coronetSkip(flat, cx, cz) || coralinaSkip(cx, cz),
+  plants(add, U) { drivePlants(add, U); covePlants(add, U); walkPlants(add); coronetPlants(add); coralinaPlants(add); },
   under, keep, // where the drawn ground passes below a floor of ours, and where nothing grows (floors.js; outer.js and the planters have to ask, see requests.md)
   cars: [DRIVE.car], // parked for whoever finds the spot (asked for in requests.md; the viewer draws it)
   places: [
@@ -42,6 +43,7 @@ export default {
     ...BLOCKS.map(b => ({ ...b, r: 330, near: 290, build: one(b.build, { iron: 'steel', leather: 'gloss', rubber: 'dark' }) })), // the car parks, shop fronts and beds of every block (blocks.js)
     { id: 'comber', ...COMBER, r: 1500, near: 520, build: one(comber, { rubber: 'leather', gloss: 'trim', chrome: 'steel', iron: 'steel', roof: 'siding' }) },
     { id: 'coronet', ...CORONET, r: 1700, near: 900, build: one(coronet, { iron: 'steel', brick: 'brick' }) },
+    { id: 'coralina', x: CORALINA.x, z: CORALINA.z, r: 1100, near: 520, build: one(coralina, { chrome: 'steel', iron: 'steel', paint: 'trim' }) },
     // the sea cliffs, 240 m at a time: a coarse wall far off, the real one as you come near (needs the game to hand over C.bluffs, see requests.md)
     ...RUNS.map((q, i) => ({ id: 'cliff-' + i, x: q[3], z: q[4], r: 1900, near: 1800, build: C => cliffs(C, q, CAVES) })),
   ],
