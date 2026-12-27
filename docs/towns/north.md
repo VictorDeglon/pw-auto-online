@@ -8,6 +8,8 @@ Zones 8, 9, 10, 11 and 13 of [ZONES.md](../ZONES.md), then everything out to Jul
 | Where | What | File |
 |---|---|---|
 | Lake Poway | boat dock with rental skiffs and pedal boats, concession, fishing float, the earth dam (rock faces, crest rail, spillway under its road), the park above the shore, ranger building, trailhead boards, the camp in the oaks under the dam | `lake.js` |
+| Lake Poway's shore | what the trail sees across the lake: a sand shoal with a snag, the bare band the falling water leaves, five skiffs with people, the boom of bleached foam logs, willows and laurel sumac where a photograph has them | `shore.js` |
+| Ramona's dam and canyon | rock dam with its roads, crest and valve house (`dams.js`); the boulders the game's own list lacks, each where the USGS aerial shows one, with what broke off at their feet | `dams.js`, `canyon.js` |
 | Trails and dirt roads | 63 km in 45 lines: tread, ruts, cut bank, spill, steps where it is steep, logs across it where water would run, kicked stones, litter under oaks; nothing is laid where a line crosses a street | `paths.js`, `traced.js`, `traced2.js` |
 | Mount Woodson | the cantilevered ledge near the top, the top and its masts, the mapped boulders as one set with detail by distance, split stones with fresh faces | `woodson.js` |
 | Blue Sky and 27 creeks (21.6 km) | cobble and pebble beds, bars, drift wood, fallen trunks, deep litter, the gate, picnic ground, log circle, numbered posts | `creeks.js` |
@@ -58,7 +60,8 @@ Triangles and draws of these places alone, counted in Node by `tools/towns/north
 
 | Places | Round you at most |
 |---|---|
-| Lake Poway | 287,000 triangles, 121 draws |
+| Lake Poway (its dam alone: 333,000 and 88, it was 451,000 and 82) | about 480,000 triangles, 212 draws, Ramona's dam across the hills not counted |
+| Ramona's dam and its boulders | 398,000 triangles, 115 draws |
 | Woodson: ledge, top, trail | 500,000 triangles, 82 draws (it was 2.36 million and 249) |
 | Creeks | 205,000 triangles, 41 draws |
 | Estates, corrals, High Valley | 212,000 triangles, 167 draws |

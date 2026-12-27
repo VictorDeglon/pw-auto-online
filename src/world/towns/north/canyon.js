@@ -1,4 +1,4 @@
-// The canyon round Ramona's dam: its hillsides are strewn with pale granite, every stone of two metres and more where the USGS aerial (NAIP, public domain) shows one.
+// The canyon round Ramona's dam: its hillsides are strewn with pale granite, the game sets some from data/boulders.js, these are the rest that the USGS aerial (NAIP, public domain) shows.
 import { yard, granite } from './kit.js'; import { RAMONA_STONES } from './dam-data.js'; import { RAM } from './dams.js';
 const h1 = (a, b) => { const s = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return s - Math.floor(s); };
 export const stoneList = () => { const S = RAMONA_STONES, st = []; for (let i = 0; i < S.length; i += 3) { const x = S[i], z = S[i + 1], w = S[i + 2], u = h1(x, z), v = h1(z, x + 3), t = u * 6.283;
