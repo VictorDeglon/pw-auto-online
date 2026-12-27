@@ -10,7 +10,8 @@ been looked at.
 | `tracts/types.js` | the sixteen house types: years, roofs, fronts, windows, porches, doors |
 | `tracts/mass.js` | the real footprint squared up into something a carpenter could frame |
 | `tracts/house.js`, `roof.js`, `extras.js` | a house planned and drawn |
-| `tracts/parts.js`, `trimwork.js`, `life.js` | the 53 near pieces; what people hang on a house and leave about |
+| `tracts/pen.js` | the triangles, and `once()`: never two surfaces in one place |
+| `tracts/parts.js`, `trimwork.js`, `life.js` | the 56 near pieces; what people hang on a house and leave about |
 | `tracts/yard.js` | the lot: drive, walk, fences, beds, what's kept there |
 | `tracts/planting.js` | what grows in front of a house, and where the ground is bare, worn or dry |
 | `tracts/slopes.js` | what holds the banks between the lots |
@@ -68,7 +69,8 @@ In front, one of nine gardens. Where the lawn was kept: clipped (cones beside th
 or worn out. Where it came out: gravel with yucca and prickly pear, junipers, decomposed granite, bark. Beds follow the wall between the windows, tall
 things only where there is no glass behind them; the edge bends, heaped a little, with a curb of concrete, brick or ties. A clipped ball stands by some
 drives, a row along some side lines, a tree on three lots in four. The ground is painted with what sixty years do to it: bare soil under the eaves where the rain
-never gets, dry patches the sprinklers miss, the short cut from drive to gate, the corner every car cuts.
+never gets, dry patches the sprinklers miss, the short cut from drive to gate, the corner every car cuts, a hand's breadth of straw beside the concrete. Close up,
+grass nobody has edged leans over the drive and the walk.
 
 A fence, a wall's top or a rail runs on the grade with its bumps ironed out (`evenLine` in `pen.js`), its posts down to the ground; block walls stand level and step a course
 at a time. Where the door is far from the drive a walk of its own bends out to the street.
@@ -94,6 +96,8 @@ them. 22,000 plants, the steepest banks first; the rest stays dry grass.
   shopping corner's sign and its tables.
 - **Rolling Hills and Arbolitos**: the lit ball fields (goals, a skinned infield with backstop and dugout, 24 flood lamps on six poles), the shopping
   centre's two signs, three small parks.
+- **Everywhere**: play structures and swings stand in wood chips inside a poured curb, dug hollow where feet land and kicked over the edge; a ball field's clay (three of them) is one
+  shape, skin, mound and cut-outs, its rim ragged and sunk into the turf, with a plate, a rubber and what is left of the chalk.
 - **Garden Road**: the park under the oaks (shelter, tables, grills, play structure, swings that move), and the canyon's mouth with its map board, split rails and
   boulders.
 
@@ -102,6 +106,13 @@ a bed of lantana, rosemary, yucca and sage. Chain link is woven (50 mm diamonds,
 veil far off instead of breaking up.
 
 Business names on the signs are made up; the names of places and schools are the real ones.
+
+## Never two surfaces in one place
+
+A house is put together from wings, porches and rooms that share walls and slopes. Two faces in one plane flicker through each other as the camera moves: dark bands
+across a roof. Counted on 136 Garden Road lots, every one had some, 176 m2 of it shingle roof. Now every face goes through `once()` (`pen.js`): what already lies there in the same stuff is cut
+away, another stuff over it comes 6 mm out, undersides of slabs are left out. `doubled.mjs` counts what is left, and `alike.mjs` prints it: 0.1 to 0.4 m2 in 135 to 285 lots, a gate's boards on
+their frame.
 
 ## What it costs
 
@@ -114,11 +125,11 @@ Business names on the signs are made up; the names of places and schools are the
 | Painted ground | 17,500 brushes, read by place |
 | A house farther off | 27 triangles (the flat-lidded block it replaces: 19) |
 | Near kit of a 70 m view | 140,000 to 280,000 triangles, all towns' pieces together |
-| The pieces, once | 53 |
+| The pieces, once | 56 |
 | A lot kept in memory | 7 KB (a planned house is 14 KB more, so it is planned again when drawn; the same to the last window, checked on all 4,153) |
 | Planning a lot | 3.5 to 5.5 ms on the ARM server under load, all of it while the map loads |
 | Drawing a house and its lot | 15 to 30 ms there, inside the lazy chunks |
-| A park, school ground or sign | 7 to 18 draws, 700 to 39,000 triangles, only within its radius |
+| A park, school ground or sign | 7 to 21 draws, 80 to 41,000 triangles, only within its radius |
 
 No frame rate is given: there is no GPU on the machine these were made on.
 
@@ -130,6 +141,7 @@ Read for what was built when, and what to look for:
   photographs were looked at, not used): the types, their years, what tells them apart.
 - City of San Diego: Mira Mesa historic context statement (draft, 2022), University community survey report (2022), Clairemont historic context statement (2025):
   the same builders' years in the valleys next door, contemporary, mansard and styled ranches.
+- Looked at beside these pictures, not used in the game: photographs of ranch houses on Wikimedia Commons (`RANCHHOUSE2.JPG`, `RANCHHOUSE6.JPG`, `RANCHHOUSE8.JPG`, public domain).
 - The game's own map data: OpenStreetMap footprints and names (ODbL), USGS elevation and the aerial photograph the roofs take their colour from.
 
 For the craft: Embark Studios on building THE FINALS' houses in Houdini (sidefx.com, 2026): a block-out gives the shape, one node adds each part, decals hide the joins.
@@ -153,18 +165,16 @@ node tools/towns/tracts/apply.mjs                                        # do th
 
 ## What was looked at, and what was not
 
-- **In the software viewers** (shapes, colours, sun and shadow; no scans, no reflections, no plants, no sign lettering, no night): all sixteen types from front, side and
-  back; open garages; near against far shapes; one block in each zone from the street and from above; all thirteen places. Compared by eye with the
-  photographs in the Caltrans study.
-- **By count**: every house of the three zones planned; one in four drawn with no bad numbers; neighbours; memory; the banks on the real terrain.
-- **In a browser with the real materials: one picture**, a Twin Peaks street at half past three. Walls, siding, stone, garage doors, fences, the open garage and its bicycle, roofs, lawn
-  and drive all draw. To correct: clay roofs are too red, shingles too pale with a wavy pattern across the courses, the stucco's streaks too strong. The run ended before
-  its other four views, so nothing has been seen at dusk or at night, nor in Rolling Hills or Garden Road. It also logged a shader of the shared near kit that does not compile
-  (`src/world/bldkit.js`, the light lamps throw on their wall: `aKey` is read and never declared; the one-line fix is in `asked.mjs`).
-- **In the game: never run.** The houses and lots appear only once the changes in `asked.mjs` are in the shared files; the rules for schools, flats and shops, the plants and the places need none.
-- The rules for schools, portables, flats and shops have only been run, not looked at.
+- **With the real scans, grown plants, turf, road and shadows, without a browser** (`blocksoft.mjs --scans`, `placeshot.mjs`), by day only: one cream ranch in Twin Peaks from across its street, twice, beside a
+  photograph; the Garden Road park's sign; the Arbolitos ball field's backstop. What they showed is corrected (the backs of signs were blank, their curbs hung in the air, clay ended in straight cuts, fences
+  turned from tan to near black at 50 m, mats lay at the step's edge, windows wore one shutter) and **not all of it drawn again yet**.
+- **In flat software viewers** (shapes and shadow only): all sixteen types from front, side and back, one block in each zone, all thirteen places.
+- **By count**: every house of the three zones planned, one lot in seven drawn whole with every piece and number checked, surfaces in one place, neighbours alike; every place built, no bad numbers.
+- **In a browser with the real materials**: one picture early on, a Twin Peaks street in the afternoon.
+- **Not seen at all**: anything at dusk or at night; Rolling Hills with real materials; the schools, flats and shops under their rules.
+- **In the game: never run.** The houses and lots go through hooks that are in the shared files now; the fourteen changes in `asked.mjs` (roof tile sizes, where mats and meters go, clipped shrubs) are not yet.
 
 ## Left to do
 
-Correct the clay, shingle and stucco colours; see the three blocks and the places with real materials by day, dusk and night (one or two views a run: a block takes over two minutes to come up here); look at a school, a complex of flats and a shopping centre under
-their rules; thin the Garden Road park from 18 draws toward 12; round windows, exposed roof beams (vigas), entry porticoes and balconies are planned by some types and not drawn.
+Finish one view of four neighbouring houses and their street beside a photograph, then a view each of Garden Road and Rolling Hills; dusk and night; a school, a complex of flats and a shopping centre
+under their rules; thin the Garden Road park from 21 draws toward 12; exposed roof beams (vigas), entry porticoes and balconies are planned by some types and not drawn.
