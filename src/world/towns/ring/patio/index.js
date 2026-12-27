@@ -33,7 +33,7 @@ float ed = vPS.w / 255., nz = (n2 - .47) * 1.5 + (n0 - .44) * 1.6; if (!cloth &&
 float dust = max(vPUp, 0.) * smoothstep(.36, .54, n1 * .5 + n0 * .5) * (cloth ? .12 : .2) + (1. - smoothstep(.0, .16, vPP.y - uPY)) * .22 * smoothstep(.3, .5, n0); al = mix(al, vec3(.35, .3, .235), dust); al *= .86 + .32 * n1; pRough = clamp(mix(pRough, .95, dust) + (n0 - .44) * .25, .05, 1.); diffuseColor.rgb = al; }`.replace('vPP.y - uPY', 'vPY'))
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = pRough;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = pMetal;')
       .replace('#include <normal_fragment_maps>', `if (dot(pN, pN) > 1e-5) { vec3 p1 = dFdx(-vViewPosition), p2 = dFdy(-vViewPosition); vec2 u1 = dFdx(vPU), u2 = dFdy(vPU); vec3 q2 = cross(p2, normal), q1 = cross(normal, p1), T = q2 * u1.x + q1 * u2.x, B = q2 * u1.y + q1 * u2.y; float k = max(dot(T, T), dot(B, B)); if (k > 0.) normal = normalize(normal + (T * pN.x + B * pN.y) * inversesqrt(k) * 1.35); }`)
-      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += diffuseColor.rgb * pGlow * (.05 + 2.4 * uPN);')
+      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += diffuseColor.rgb * pGlow * (.05 + mix(3.4, 11., smoothstep(.22, .4, diffuseColor.g)) * uPN);')
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
 #if NUM_DIR_LIGHTS > 0
 if (pThin > 0.) { float thru = max(0., -dot(normal, directionalLights[0].direction)); // the sun comes through canvas: a red umbrella glows red from below
