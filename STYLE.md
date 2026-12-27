@@ -25,6 +25,21 @@ Real Poway, at real scale, in sun-baked colour. Nothing toy-like, nothing plasti
   - highlights a little amber by hue (warm things only: the sky stays blue), shadows a little blue, black near black
   - greens stay green: a hair toward olive, never lime, never brown
   - a filmic S-curve (0.28), no bleach; grain so faint you have to look for it (0.006); a light vignette
+- **Poway's own light is a soft, warm gold, at every hour of the day, not only at the golden one.** The sun comes through dry, dusty air and off tan ground,
+  so nothing it falls on is neutral grey or white. Measured in a daylight photograph of Twin Peaks and its tracts from the hill above
+  (middle values on screen; red over blue in brackets):
+  - a sunlit cream wall (248, 225, 204) [1.22]; asphalt in the sun (139, 134, 121) [1.15]; a clay roof (214, 166, 136) [1.57]; a wall in the shade
+    (100, 87, 83) [1.20]
+  - dry grass on the slopes (191, 146, 108) to (201, 158, 126) [1.6 to 1.8]
+  - lawn between olive (127, 124, 79) and, watered in a park, warm green (125, 152, 69) [1.6 to 1.8]; trees a dusty grey-green (77, 82, 68)
+  - **How:** the light is the shared one: its sun is warm, and the ground it falls on throws it back on walls in the shade, so they are warm too, while a road in the
+    shade sees only sky and stays neutral. Three things are Poway's: a thin band of gold dust low in the sky and in the distance (overhead the sky keeps its
+    strong blue), turf with dust in its green, and by day a deepest shade that is about a third more open, because the film curve's toe closes it blue first and a third of the
+    shade had no blue left at all: leaves in the shade are a deep, rich green, never black-green or brown. **Its colour stays:** a tenth less, no more. Taking
+    out as much as the photograph's dull trees ask for made the whole picture grey.
+    It is a hue, not a veil: nothing the sun is on gets paler or softer for it, white trim stays the lightest thing in the picture, black stays near black.
+    It gives way at night, and at dusk to the golden hour's own amber.
+  - **House paint** in the tracts is cream, sand, butter, peach, tan and dusty sage. Greys lean to stone, blues to dust; no paint is a cold white.
 - **Edges** (`src/post.js`, the last pass): smoothed along their length only, then sharpened by contrast (what is flat stays quiet, what is fine gets
   crisp). Nothing is blurred to hide a jag
 - **Rays** (`src/rays.js`; Medium and up): from every point of the picture rays are cast through what the camera sees:
@@ -708,7 +723,7 @@ horizon line, not in leather, wood, badges or emoji.
   root, glowing with the sun behind it. Wild oats stand over the rest on thin stalks with spikelets hanging from them. On wild ground
   the scanned cards take over further out, grown in as the blades sink. Off on Low, which keeps its cards. No fans, no stars, no flat-bottomed cut-outs.
 - **Turf** has one colour for the ground and the blades on it (`TURF_GLSL`, `ground.js`), so no tuft stands out from the lawn
-  it grows in. In the sun it is a warm green, about (115, 140, 65) on screen as in photographs of Poway's parks. **A park or a playing
+  it grows in. In the sun it is a warm green, about (122, 132, 64) on screen, dusty, as in photographs of Poway's parks. **A park or a playing
   field is clean and crisp**: cropped to five or six centimetres, unbroken, with a faint mowing stripe, worn only at a goal mouth or
   under a tree. **Crisp is not flat: no lawn is ever one green sheet.** Blue-green fescue, yellow-green rye and pale Bermuda grow blade by blade
   through each other, one kind thicker here and another there. The turf stands in tufts a hand across and humps a stride across: the hollows
