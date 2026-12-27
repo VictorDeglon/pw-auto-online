@@ -70,6 +70,9 @@ things only where there is no glass behind them; the edge bends, heaped a little
 drives, a row along some side lines, a tree on three lots in four. The ground is painted with what sixty years do to it: bare soil under the eaves where the rain
 never gets, dry patches the sprinklers miss, the short cut from drive to gate, the corner every car cuts.
 
+A fence, a wall's top or a rail runs on the grade with its bumps ironed out (`evenLine` in `pen.js`), its posts down to the ground; block walls stand level and step a course
+at a time. Where the door is far from the drive a walk of its own bends out to the street.
+
 Drives crack along their joints, stain
 where the car stands and grow weeds; some are brick, some widened with a strip of gravel for the boat. Fences are split block, slumpstone or cedar that
 leans and greys, with a side gate. Behind: patios with lattice or solid covers, table and chairs, a grill, string lights that come on at dusk, trampolines, sheds,
@@ -104,15 +107,17 @@ Business names on the signs are made up; the names of places and schools are the
 
 | | |
 |---|---|
-| A house to 420 m (medium) | 645 triangles in the chunk's own buffers, no draw of its own |
-| ... to 165 m | 58 instanced items |
-| ... within 50 m | 226 near pieces, instanced |
+| A house with its lot to 420 m (medium) | 1,670 triangles in the chunk's own buffers (the house 610 of them), no draw of its own |
+| ... to 165 m | 50 instanced items |
+| ... within 50 m | 250 near pieces, instanced |
+| Plants | 11 a lot, 47,000 in all, instanced with the rest of the town's |
+| Painted ground | 17,500 brushes, read by place |
 | A house farther off | 27 triangles (the flat-lidded block it replaces: 19) |
 | Near kit of a 70 m view | 140,000 to 280,000 triangles, all towns' pieces together |
-| The pieces, once | 61, 19,100 triangles |
+| The pieces, once | 53 |
 | A lot kept in memory | 7 KB (a planned house is 14 KB more, so it is planned again when drawn; the same to the last window, checked on all 4,153) |
-| Planning a lot | about 3.5 ms on the ARM server under load, all of it while the map loads |
-| Drawing a house | about 10 ms there, inside the lazy chunks |
+| Planning a lot | 3.5 to 5.5 ms on the ARM server under load, all of it while the map loads |
+| Drawing a house and its lot | 15 to 30 ms there, inside the lazy chunks |
 | A park, school ground or sign | 7 to 18 draws, 700 to 39,000 triangles, only within its radius |
 
 No frame rate is given: there is no GPU on the machine these were made on.
@@ -138,9 +143,9 @@ No photograph, scan or model was added for these zones: every surface is one of 
 ```
 node tools/towns/tracts/housesoft.mjs --stats --zone twin --every 4     # houses planned and drawn, triangles, bad numbers
 node tools/towns/tracts/housesoft.mjs --out DIR --type ranch,hip --view front name     # look at types (also --far, --mods open,cooler)
-node tools/towns/tracts/alike.mjs [twin|roll|gard]                       # neighbours alike, what the lots hold, time and memory
+node tools/towns/tracts/alike.mjs [twin|roll|gard]                       # neighbours alike, what the lots hold; draws every seventh whole; --find lists the houses that fit
 node tools/towns/blocksoft.mjs --at=X,Z,70 --asked tools/towns/tracts/asked.mjs --out DIR name=1,6,15,3,15.5     # a real block, no browser
-node tools/towns/blocksoft.mjs --scans ...the same...                    # with the real scans, soft shadows, turf; no browser, about a minute; daylight only
+node tools/towns/blocksoft.mjs --scans ...the same...                    # with the real scans, plants, street things, painted ground, soft shadows; no browser; daylight only
 node tools/towns/placeshot.mjs tracts/PLACE --out DIR name:px,py,pz,tx,ty,tz,hour      # a park, a school ground, a sign the same way
 node tools/towns/blockview.mjs --at=X,Z,70 --asked tools/towns/tracts/asked.mjs --out DIR --pose a:1,6,15,1.7,15.5     # the same with real materials
 node tools/towns/tracts/apply.mjs                                        # do the shared-file changes still fit?

@@ -10,6 +10,7 @@ export const PATCHES = [
   { file: 'src/world/streetplan.js', from: "...pt(Y.door + 0.95, 0.55), out + 0.3,", to: "...pt(Y.door + 0.95, dd + 0.55), out + 0.3," },
   // 10b. a town's own lot may leave its bins, bags, meters, air conditioner, mailbox and chairs to the street kit (Y.byKit): the tract lots do, they only say where
   { file: 'src/world/streetplan.js', from: "const own = !!Y.own;", to: "const own = !!Y.own && !Y.byKit;" },
+  { file: 'src/world/streetplan.js', from: "if (!own) { const u = G && !G.side ? Y.len + 0.03 : -0.03,", to: "if (!own && Y.meters) put('meters', Y.meters[0], Y.meters[1], Y.meters[2], {}); else if (!own) { const u = G && !G.side ? Y.len + 0.03 : -0.03," }, // (a lot that knows which stretch of its side wall is free)
   // 11. a town's plants can say which form of a species (src/nature/proctrees.js growShrubs: shrub 0 hawthorn, 1 boxwood, 2 oleander, 3 rosemary, 4 lantana, 5 bougainvillea, 6 pittosporum, 7 photinia): plants(add) -> add('shrub', x, z, high, { v: 4 })
   { file: 'index.html', from: "const vi = Math.floor(u[0] * L.variants.length), GV = L.variants[vi], sc = g.s /", to: "const vi = g.v >= 0 ? g.v % L.variants.length : Math.floor(u[0] * L.variants.length), GV = L.variants[vi], sc = g.s /" },
   { file: 'index.html', from: "if (V.add(sp, g.x, groundAt(g.x, g.z) - 0.05, g.z, u[1] * TAU, sc, vi, g.t || [1, 1, 1])) counts.set", to: "if (V.add(sp, g.x, groundAt(g.x, g.z) - 0.05, g.z, g.a ?? u[1] * TAU, sc, vi, g.t || [1, 1, 1])) counts.set" }, // (a: turned that way, a hedge along its wall)
