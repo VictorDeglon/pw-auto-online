@@ -16,6 +16,7 @@
 import { landNormals } from './landnormals.js';
 import { RoadSurface } from './roadsurface.js';
 import { netSteps } from './curves.js';
+import { mendPosts } from './posts.js';
 
 // what's built and kept follows the graphics preset's view distance (Potato 750 m .. Ultra 2600 m), measured from you
 // to the nearest edge of a tile: built within view + 300 m, data a tile further out (so roads crossing in have heights)
@@ -154,6 +155,7 @@ export function createOuter(E) {
     const d = t.d, x0 = t.x0, z0 = t.z0, s = 0.1; t.phase = 'parse';
     const abs = a => { const out = new Float32Array(a.length); let x = 0, z = 0; for (let k = 0; k < a.length; k += 2) { x += a[k]; z += a[k + 1]; out[k] = x0 + x * s; out[k + 1] = z0 + z * s; } return out; }; // delta-coded decimetres
     for (let j = 0, h = d.h; j < HN; j++) for (let i = 1; i < HN; i++) h[j * HN + i] += h[j * HN + i - 1]; // the posts: steps along each row
+    mendPosts(d.h, HN); // (holes in the elevation data)
     // terrain: raw metres -> the game's exaggerated relief; inside the core photo, the core's own ground
     const hN = new Float32Array(HN * HN);
     for (let j = 0; j < HN; j++) for (let i = 0; i < HN; i++) {
@@ -165,7 +167,13 @@ export function createOuter(E) {
     const roads = [];
     t.edges = (d.e || []).map(e => { const p = abs(e[6]), X = E.lanesOf ? E.lanesOf(e[2], e[3], e[4], e[7]) : null, w = X ? X.w : E.roadWidth ? E.roadWidth(e[2], e[3] * E.ROAD_SCALE, e[4]) : e[3] * E.ROAD_SCALE, rd = [e[5], e[2], w, Array.from(p), e[7]]; if (X) rd.x = X; roads.push(rd); return { a: e[0], b: e[1], t: e[2], w, x: X || undefined, ow: e[4], name: e[5] >= 0 ? d.names[e[5]] : '', p, mph: e[7], fl: e[8] }; });
     t.ownN = roads.length;
-    for (const x of d.x || []) roads.push([-1, x[0], E.roadWidth ? E.roadWidth(x[0], x[1] * E.ROAD_SCALE, 0) : x[1] * E.ROAD_SCALE, Array.from(abs(x[2])), 0]);
+    // the neighbours' streets near the border: as they are where that tile is here already (the copies are rough, up to half a metre off, and a street that lay twice was a bump at every border), else the copy
+    const ends = p => [Math.round(p[0]), Math.round(p[1]), Math.round(p[p.length - 2]), Math.round(p[p.length - 1])], real = new Map(), four = (a, b, c, e) => a + ',' + b + ',' + c + ',' + e; t.border = [];
+    for (const r of roads) { const p = r[3], e = Math.min(p[0], p[p.length - 2]) - x0 < 90 || x0 + T - Math.max(p[0], p[p.length - 2]) < 90 || Math.min(p[1], p[p.length - 1]) - z0 < 90 || z0 + T - Math.max(p[1], p[p.length - 1]) < 90; if (e) t.border.push([r[2], p.slice()]); }
+    for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) { const n = (a || b) && O.tiles.get(key(t.i + a, t.j + b)); if (n && n.border) for (const q of n.border) real.set(four(...ends(q[1])), q); }
+    const near = (p, q) => { for (let k = 0; k < p.length; k += 2) { let m = 1e9; for (let s = 0; s + 3 < q.length; s += 2) { const ux = q[s + 2] - q[s], uz = q[s + 3] - q[s + 1], u = Math.max(0, Math.min(1, ((p[k] - q[s]) * ux + (p[k + 1] - q[s + 1]) * uz) / (ux * ux + uz * uz || 1))); m = Math.min(m, Math.hypot(q[s] + ux * u - p[k], q[s + 1] + uz * u - p[k + 1])); } if (m > 1.5) return false; } return true; }; // (two streets between the same two corners: the other one isn't it)
+    const same = p => { const [a, b, c, e] = ends(p); for (let i = 0; i < 81; i++) { const q = real.get(four(a + i % 3 - 1, b + (i / 3 | 0) % 3 - 1, c + (i / 9 | 0) % 3 - 1, e + (i / 27 | 0) % 3 - 1)); if (q && near(p, q[1])) return q; } return null; };
+    for (const x of d.x || []) { const p = Array.from(abs(x[2])), q = same(p); roads.push([-1, x[0], q ? q[0] : E.roadWidth ? E.roadWidth(x[0], x[1] * E.ROAD_SCALE, 0) : x[1] * E.ROAD_SCALE, q ? q[1].slice() : p, 0]); }
     // the streets as curves, as in the core (lanes.js roundBends): the ends stay, and the neighbours' roads are in here too, so a street goes over a tile's edge without a kink
     // (drives keep their straight pieces, and the points where they meet a street stay)
     { const pt = (x, z) => Math.round(x * 10) * 4194304 + Math.round(z * 10), pins = new Set(); for (const r of roads) if (r[1] > 5) for (let k = 0; k < r[3].length; k += 2) pins.add(pt(r[3][k], r[3][k + 1]));
