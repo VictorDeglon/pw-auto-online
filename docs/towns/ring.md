@@ -28,6 +28,17 @@ Leaves are 8 scanned sprigs and 5 drawn blades on one sheet; they sway. Close be
 - Drawn dot by dot, colour and relief from one sum (`drawn.js`): herringbone pavers, ramp domes, awning cloth, court acrylic. No scan of these was to be had.
 - Wear with a cause (`kit.js`): paint chalks where the sun is, rain streaks from the top of a wall, dirt at its foot, rust at the edges of iron, moss and soot on tiles.
 
+## Patio furniture and paved floors (any town may use them)
+- **`ring/patio/index.js`**: 16 chairs, 8 benches, tables, picnic tables, umbrellas, loungers, heaters, awnings, banners. `X = mixer(seed)`, `S = X.next('coffee')` gives a shop its own way of furnishing and does not repeat a colour near by; `P.set(x, y, z, S, { umbrella: true })` puts down a table with its chairs. Usage is at the top of the file.
+- Nothing is put into anything else: `P.block`, `P.wall` and `P.eave` say what stands there already, and a piece that finds no room is left out. `patiocheck.mjs PLACE` tests it in cells of 2 cm.
+- Cloth is made of threads that hang under their own weight (`cloth.js`); within 15 m it moves in the wind.
+- Wood weathers by the piece, from oiled to silver, and by the board within it.
+- Three copies of each piece: to 12 m, to 27 m, to 120 m.
+- **`ring/floors.js`**: 15 patterns (bricks, setts, flagstone, slate, saltillo, hexagons, pebbles, boards, broomed concrete, pool deck, ramp domes) in one material and one draw. `pave('basket', 0x977160, 'plum')` makes the vertex colour, `floorMesh(THREE, [...])` lays any outline. The shader looks down into the joints and shades them. The pictures take 15.7 MB plus their smaller copies, made in a worker.
+- Brick and clay are kept dull on purpose: fired clay in the sun is nearer brown than red.
+- To look: `patioview.mjs VIEW` without a browser (joints there are real bumps, not the shader's), `patiolive.mjs VIEW` in one.
+- Deeper tree bark is a request, not applied: `ringasked.mjs`.
+
 ## Reflections (`reflect.js`)
 Glass, steel, chrome, terrazzo and the lake mirror what is round you: a cube of the scene, 160 px a side, one face a frame, from where the camera is, only near places. Where it is empty the sky shows as before. It times itself and thins out when a face costs too much.
 
@@ -128,7 +139,8 @@ Outside the core, squares of 1 km (first column: z of the square's north side; t
 
 ## Not done or not known
 - The full game has not been run with any of this.
-- The reflections, the lake's waves and everything at dusk and night have not been seen: the shaders compile offline (26 materials), no more than that.
+- The reflections, the lake's waves, the floors' depth, the moving cloth and everything at dusk and night have not been seen: the shaders compile offline (29 materials), no more than that.
+- The weathered wood and the duller brick have not been drawn yet.
 - Waiting on shared code (`build/towns/requests.md`, ring 2 to 6): the empty strip north of z = -6690, where the inn and its course are; reflections on cars and house windows; swimming and boats on the lake; blue courts dug as swimming pools (51 of them); the two missing pools; putting out the corrals.
 - The wavy paved ribbon in Rancho Bernardo's medians is not built: the shared median planting would grow through it.
 - Mira Mesa, Clairemont and Tierrasanta have house rules, walls and courts, and no landmarks of their own.

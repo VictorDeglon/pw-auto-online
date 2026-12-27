@@ -44,7 +44,7 @@ export const FLOORS = [
   { name: 'slate', m: [1.8, 1.8], D: 0.01, rough: 0.6, f(x, y, o) { const [id, lx, ly, w, h] = find(SLT, x, y, 1.8); block(o, id, lx, ly, w, h, 0.01, 0.004, 0.004, 0.0035, x, y); if (o.j < 0.5) { const l = vn(x * 9 / 1.8 + o.a * 9, y * 14 / 1.8, 9, 14) + 0.25 * vn(x * 40 / 1.8, y * 40 / 1.8, 40), s = Math.floor(l * 6) / 6 + st(0.6, 1, l * 6 % 1) / 6; o.h = 0.01 * o.f * (0.6 + 0.3 * s + 0.05 * o.n); o.t = 0.38 + 0.14 * (o.a - 0.5) + 0.16 * (s - 0.5) + 0.1 * o.n; o.m = st(0.5, 0.9, vn(x * 6 / 1.8, y * 6 / 1.8, 6) * 0.7 + o.b * 0.5); } } },
 ];
 const NAMES = FLOORS.map(f => f.name), SECOND = ['auto', 'cream', 'char', 'rust', 'buff', 'grey', 'olive', 'plum'], JOINT = ['sand', 'dark', 'white', 'grey'], lin1 = v => (v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
-const TWO = [[0, 0, 0], [0.62, 0.52, 0.38], [0.055, 0.052, 0.05], [0.3, 0.1, 0.045], [0.42, 0.3, 0.17], [0.27, 0.265, 0.25], [0.14, 0.15, 0.08], [0.12, 0.05, 0.055]], SEAM = [[0.33, 0.27, 0.19], [0.07, 0.062, 0.052], [0.55, 0.53, 0.48], [0.25, 0.24, 0.225]];
+const TWO = [[0, 0, 0], [0.62, 0.52, 0.38], [0.055, 0.052, 0.05], [0.205, 0.098, 0.056], [0.42, 0.3, 0.17], [0.27, 0.265, 0.25], [0.14, 0.15, 0.08], [0.12, 0.05, 0.055]], SEAM = [[0.33, 0.27, 0.19], [0.07, 0.062, 0.052], [0.55, 0.53, 0.48], [0.25, 0.24, 0.225]];
 export const pave = (name, c, two = 'auto', joint = 'sand') => { const q = Array.isArray(c) ? c : [lin1(c >> 16 & 255), lin1(c >> 8 & 255), lin1(c & 255)], k = [NAMES.indexOf(name), SECOND.indexOf(two), JOINT.indexOf(joint)]; return q.map((v, i) => Math.max(0, k[i]) + Math.min(0.98, Math.max(0, v))); };
 export const unpave = c => ({ layer: Math.floor(c[0] + 1e-4), two: Math.floor(c[1] + 1e-4), joint: Math.floor(c[2] + 1e-4), tint: c.map(v => v - Math.floor(v + 1e-4)) });
 let sheet = null; const done = new Array(FLOORS.length).fill(0);
@@ -84,11 +84,11 @@ export function floorMesh(THREE, list, o = {}) { const P = [], N = [], U = [], C
 // what each kind of place is paved with: [pattern, colour, the odd ones' colour, the joints']. walk: along the shops, the same for a whole row; own: a shop's or a cafe's own ground, by its number
 const P = (n, c, two, j) => pave(n, c, two, j);
 export const PAVED = {
-  carmel: { walk: P('herring', 0xb58a70, 'cream'), own: [P('ashlar', 0xa99880, 'buff'), P('running', 0xa2553c, 'char'), P('slate', 0x6b7174, 'rust', 'grey'), P('hex', 0xa79f93, 'rust', 'grey'), P('pebble', 0x9b8e7a, 'buff', 'grey'), P('flag', 0xa89377, 'rust', 'grey'), P('boards', 0x8a6a4c, 'grey', 'dark'), P('basket', 0x9b5b48, 'plum')] },
-  bernardo: { walk: P('basket', 0xa8694e, 'plum'), own: [P('saltillo', 0xb5673e, 'buff', 'grey'), P('flag', 0xb09a7c, 'buff', 'sand'), P('running', 0xa45c42, 'auto', 'white'), P('ashlar', 0xb09f86, 'cream'), P('saltillo', 0xa75c3a, 'rust', 'sand')] },
-  square: { walk: P('running', 0x9f5f49, 'cream'), ring: P('setts', 0x77736d, 'char', 'sand'), own: [] }, green: { walk: P('flag', 0xab9677, 'rust', 'sand'), own: [] },
+  carmel: { walk: P('herring', 0xb58a70, 'cream'), own: [P('ashlar', 0xa99880, 'buff'), P('running', 0x8e5f4c, 'char'), P('slate', 0x6b7174, 'rust', 'grey'), P('hex', 0xa79f93, 'rust', 'grey'), P('pebble', 0x9b8e7a, 'buff', 'grey'), P('flag', 0xa89377, 'rust', 'grey'), P('boards', 0x8a6a4c, 'grey', 'dark'), P('basket', 0x8a6051, 'plum')] },
+  bernardo: { walk: P('basket', 0x977160, 'plum'), own: [P('saltillo', 0xa57453, 'buff', 'grey'), P('flag', 0xb09a7c, 'buff', 'sand'), P('running', 0x926550, 'auto', 'white'), P('ashlar', 0xb09f86, 'cream'), P('saltillo', 0x996a4d, 'rust', 'sand')] },
+  square: { walk: P('running', 0x8d6756, 'cream'), ring: P('setts', 0x77736d, 'char', 'sand'), own: [] }, green: { walk: P('flag', 0xab9677, 'rust', 'sand'), own: [] },
   office: { own: [P('pebble', 0xa3957f, 'buff', 'grey'), P('slabs', 0xb9b3a6, 'grey', 'dark'), P('ashlar', 0xa39a8c, 'grey'), P('slabs', 0xa8a093, 'buff', 'dark'), P('hex', 0xb0a797, 'grey', 'grey')] },
-  court: { own: [P('saltillo', 0xb5673e, 'buff', 'grey'), P('flag', 0xb09a7c, 'rust', 'sand'), P('pebble', 0xa08c70, 'rust', 'grey')] },
+  court: { own: [P('saltillo', 0xa57453, 'buff', 'grey'), P('flag', 0xb09a7c, 'rust', 'sand'), P('pebble', 0xa08c70, 'rust', 'grey')] },
 };
 export const DOMES = P('domes', 0xd3a332, 'cream', 'grey'), BROOM = P('broom', 0xb6b1a5, 'buff', 'grey');
 export const ownFloor = (set, n) => { const L = PAVED[set].own; return L[(n * 2654435761 >>> 0) % L.length]; };
