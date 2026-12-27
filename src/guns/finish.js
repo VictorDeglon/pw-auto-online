@@ -57,7 +57,7 @@ attribute vec4 aM, aP; flat varying int gK; varying vec4 gE, gU; varying vec3 gP
   const MV = /* glsl */`#include <begin_vertex>
 { gK = int(aM.x * 255.0 + 0.5); gE = vec4(aM.yzw, aP.z); gP = position; gN = normal; gU = vec4(uv, aP.y * 255.0, aP.x); gV = (vec4(-(modelViewMatrix * vec4(position, 1.0)).xyz, 0.0) * modelViewMatrix).xyz; }`;
   const PF = /* glsl */`#include <common>
-uniform sampler2D uSheet; uniform highp sampler2D uTab; uniform vec4 uUse; uniform float uHot; uniform mediump sampler3D uVox; uniform vec4 uVoxAt; uniform vec3 uVoxN; uniform mat4 modelViewMatrix; uniform sampler2D uLast; uniform vec4 uLastK; uniform vec4 uRoom; uniform mat4 uRoomM; uniform vec3 uRoomC[3]; uniform vec4 uRoomL[6]; flat varying int gK; varying vec4 gE, gU; varying vec3 gP, gN, gV; uniform vec4 uHold; uniform vec3 uSelf; float gAO = 1.0, gRO = 1.0, gAnis = 0.0, gOil = 0.0, gFilmA = 0.022; vec3 gTan = vec3(0.0, 0.0, 1.0), gBent = vec3(0.0), gShine = vec3(0.0); float gCell(vec3 p, float l) { return textureLod(uVox, (p - uVoxAt.xyz) * uVoxAt.w / uVoxN, l).r; } // uUse: how worn, its own offsets, oil
+uniform sampler2D uSheet; uniform highp sampler2D uTab; uniform vec4 uUse; uniform float uHot; uniform mediump sampler3D uVox; uniform vec4 uVoxAt; uniform vec3 uVoxN; uniform mat4 modelViewMatrix; uniform sampler2D uLast; uniform vec4 uLastK; uniform vec4 uRoom; uniform mat4 uRoomM; uniform vec3 uRoomC[3]; uniform vec4 uRoomL[6]; flat varying int gK; varying vec4 gE, gU; varying vec3 gP, gN, gV; uniform vec4 uHold; uniform vec3 uSelf; float gAO = 1.0, gRO = 1.0, gAnis = 0.0, gOil = 0.0, gFilmA = 0.022; vec3 gTan = vec3(0.0, 0.0, 1.0), gBent = vec3(0.0), gShine = vec3(0.0), gLens = vec3(0.0), gTube = vec3(0.0); float gCell(vec3 p, float l) { return textureLod(uVox, (p - uVoxAt.xyz) * uVoxAt.w / uVoxN, l).r; } // uUse: how worn, its own offsets, oil
 float gh(vec3 p) { p = fract(p * 0.3183099 + vec3(0.71, 0.113, 0.419)); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float gn(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(mix(mix(gh(i), gh(i + vec3(1, 0, 0)), f.x), mix(gh(i + vec3(0, 1, 0)), gh(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(gh(i + vec3(0, 0, 1)), gh(i + vec3(1, 0, 1)), f.x), mix(gh(i + vec3(0, 1, 1)), gh(i + vec3(1, 1, 1)), f.x), f.y), f.z); }
 // a room round the gun: walls where they are, lamps as soft bright strips on its ceiling. rough: how far their edges are smeared
@@ -113,12 +113,14 @@ vec3 gBump(vec3 eye, vec3 n, float h, float fd) { vec3 sx = dFdx(eye), sy = dFdy
   float seam = smoothstep(0.75, 0.3, ao); if (poly < 0.5 && wood < 0.5) { col *= 1.0 - 0.35 * seam; rough = mix(rough, rough * 0.72, seam * 0.7); }
   float upw = (vec4(normal, 0.0) * viewMatrix).y, dust = (sB.r * 0.5 + 0.3) * (0.1 * smoothstep(0.3, 0.9, upw) + 0.42 * smoothstep(0.62, 0.25, ao)) * (0.4 + 0.9 * use) * smoothstep(0.35, 0.7, big + 0.2); col = mix(col, vec3(0.27, 0.235, 0.19), dust * 0.55); rough = mix(rough, 0.9, dust * 0.8); metal *= 1.0 - 0.7 * dust;
   float marks = sB.b * (0.35 + 0.65 * smoothstep(0.35, 0.65, gn(P * 24.0 + 5.0))); rough += marks * 0.13 * (1.0 - smoothstep(0.4, 0.75, rough)) + (sA.b - 0.5) * 0.12 + scr * 0.1 + (big - 0.5) * 0.09; h -= scr * 0.00003 + (1.0 - smoothstep(0.3, 0.7, mid)) * 0.000006 * metal; col *= 0.94 + 0.12 * mid;
-  if (gK == ${id('lens')}) col = mix(vec3(0.075, 0.03, 0.12), vec3(0.03, 0.1, 0.055), pow(1.0 - clamp(dot(vO, gN), 0.0, 1.0), 1.6) + 0.35 * (big - 0.5)); // the coating
+  // glass with a tube behind it: what is a little behind shifts as you move. The ring that holds the next glass, its wall, and far down the small bright round of daylight
+  if (gK == ${id('lens')}) { float tilt = pow(1.0 - clamp(dot(vO, gN), 0.0, 1.0), 1.6); col = mix(vec3(0.06, 0.022, 0.1), vec3(0.022, 0.085, 0.045), tilt + 0.35 * (big - 0.5)); rough = 0.03 + 0.05 * marks; scr = 0.0;
+    if (pat == 9) { vec2 q = gU.xy, m = -vO.xy / max(abs(vO.z), 0.2) / 1.4; float r1 = length(q + m * 0.5), r2 = length(q + m * 1.3), r3 = length(q + m * 6.0), ring = smoothstep(0.78, 0.8, r1), wall = smoothstep(0.6, 0.63, r2); gLens = vec3(1.0, (1.0 - ring) * (1.0 - wall) * (1.0 - smoothstep(0.24, 0.34, r3)), 1.0 - ring); gTube = vec3(0.012) * (1.0 - ring) * wall * (0.6 + 0.4 * smoothstep(0.4, 0.6, abs(fract(r2 * 9.0) - 0.5) * 2.0)) + vec3(0.05) * smoothstep(0.79, 0.81, r1) * (1.0 - smoothstep(0.82, 0.9, r1)) + vec3(0.02) * smoothstep(0.86, 0.92, r1); } }
   if (uHot > 0.0) { float hz = uHot * smoothstep(0.35, 0.8, soot); totalEmissiveRadiance += vec3(1.0, 0.13, 0.02) * hz * hz * 0.5; }
   diffuseColor.rgb = max(col, vec3(0.0)); roughnessFactor = clamp(rough + 0.25 * smoothstep(0.0003, 0.003, px) * metal * 0.4, 0.05, 1.0); metalnessFactor = clamp(metal, 0.0, 1.0); vec3 n0 = normal; normal = gBump(-vViewPosition, normal, h, faceDirection); gAO = clamp(ao, 0.0, 1.0); float gRag;
   { vec3 dn = normal - n0, nx = dFdx(normal), ny = dFdy(normal); gRag = min(0.25 * (dot(nx, nx) + dot(ny, ny)) + 0.6 * dot(dn, dn) * smoothstep(0.00008, 0.0006, px), 0.16); float a2 = roughnessFactor * roughnessFactor; roughnessFactor = sqrt(sqrt(min(a2 * a2 + gRag, 1.0))); } // slopes finer than a pixel are roughness, not glitter
   { bool turned = pat == 4; vec3 td = turned ? cross(vec3(0.0, 0.0, 1.0), gN) : an.z > 0.92 ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0); td = (modelViewMatrix * vec4(td, 0.0)).xyz; td -= normal * dot(normal, td); float tl = length(td), clean = (1.0 - s4) * (1.0 - dust); gTan = tl > 1e-4 ? td / tl : vec3(0.0); gAnis = tl > 1e-4 ? metal * clean * (pat == 3 || turned ? 0.78 : gR.x < 0.37 ? 0.42 : 0.18) : 0.0; // which way it was cut
-    gOil = poly > 0.5 ? 0.12 * rub : gR.x > 0.8 || metal < 0.02 && wood < 0.5 ? 0.0 : clean * (wood > 0.5 ? 0.5 : 0.42 + 0.33 * seam + 0.5 * (big - 0.5)); gOil = clamp(gOil * (1.0 - 0.5 * scr), 0.0, 1.0); gFilmA = 0.014 + 0.03 * marks + 0.02 * (1.0 - kF); gFilmA = sqrt(gFilmA * gFilmA + gRag); } }
+    gOil = poly > 0.5 ? 0.12 * rub : gR.x > 0.8 || metal < 0.02 && wood < 0.5 ? 0.0 : clean * (wood > 0.5 ? 0.5 : 0.42 + 0.33 * seam + 0.5 * (big - 0.5)); gOil = gLens.x > 0.0 ? 0.0 : clamp(gOil * (1.0 - 0.5 * scr), 0.0, 1.0); gFilmA = 0.014 + 0.03 * marks + 0.02 * (1.0 - kF); gFilmA = sqrt(gFilmA * gFilmA + gRag); } }
 #include <normal_fragment_maps>`; // (the rain of src/patina.js lies over it)
   // light on machined and oiled metal: a highlight drawn out across the cutter's lines (gAnis, along gTan), and the thin sharp shine of the oil over it (gOil)
   const GD = /* glsl */`#include <lights_physical_pars_fragment>
@@ -159,7 +161,19 @@ ${THREE.ShaderChunk.lights_fragment_maps.replace(/getIBLRadiance\(\s*geometryVie
     iblIrradiance += lit; }
   if (uLastK.x > 0.0 && rv.z < -0.02) { vec2 s = rv.xy * uLastK.yz / -rv.z, e = smoothstep(vec2(1.0), vec2(0.72), abs(s)); float k = e.x * e.y * smoothstep(0.02, 0.3, -rv.z) * uLastK.w; vec3 seen = texture2D(uLast, s * 0.5 + 0.5).rgb * uLastK.x; radiance = mix(radiance, seen, k); sharp = mix(sharp, seen, k); }
   if (uHold.w > 0.0) { vec3 d = normalize((vec4(rv, 0.0) * modelViewMatrix).xyz); vec2 c = uHold.xy - gP.xz; float dd = max(dot(d.xz, d.xz), 1e-3), t = dot(c, d.xz) / dd, y = gP.y + d.y * t, k = uHold.w * step(0.0, t) * (1.0 - smoothstep(uHold.z * 0.55, uHold.z * 1.2 + material.roughness * 0.3, length(c - d.xz * t))) * smoothstep(0.6, 0.3, y); vec3 dim = (irradiance + iblIrradiance) * 0.035; radiance = mix(radiance, dim, k); sharp = mix(sharp, dim, k); float away = 1.0 - 0.4 * uHold.w * saturate(dot(normalize(vec3(c.x, 0.0, c.y)), gN)); irradiance *= away; iblIrradiance *= away; }
-  gShine = sharp * film; radiance *= 1.0 - film; }
+  gShine = sharp * film; radiance *= 1.0 - film;
+#ifdef GUN_FINE
+  if (gLens.x > 0.0) { // the glasses behind the first throw it back too, each in its own colour: one flat, one hollow; and straight down the tube there is light
+    vec3 ax = normalize(mat3(modelViewMatrix) * vec3(0.0, 0.0, 1.0)); if (dot(ax, geometryViewDir) < 0.0) ax = -ax; vec3 n1 = normalize(mix(geometryNormal, ax, 0.85)), n2 = normalize(2.6 * dot(geometryNormal, ax) * ax - geometryNormal), n3 = normalize(cross(geometryViewDir, vec3(0.31, 0.9, 0.2))), a1, a2, a3;
+    if (uRoom.x > 0.0) { vec3 wp = cameraPosition + transpose(mat3(viewMatrix)) * -vViewPosition; a1 = gRoomSee(wp, inverseTransformDirection(reflect(-geometryViewDir, n1), viewMatrix), 0.1); a2 = gRoomSee(wp, inverseTransformDirection(reflect(-geometryViewDir, n2), viewMatrix), 0.14); a3 = gRoomSee(wp, inverseTransformDirection(-geometryViewDir, viewMatrix), 0.3); }
+#ifdef USE_ENVMAP
+    else { a1 = getIBLRadiance(geometryViewDir, n1, 0.1); a2 = getIBLRadiance(geometryViewDir, n2, 0.14); a3 = getIBLRadiance(geometryViewDir, n3, 0.25); }
+#else
+    else { a1 = a2 = a3 = radiance; }
+#endif
+    gShine += (a1 * vec3(0.055, 0.03, 0.012) + a2 * vec3(0.012, 0.05, 0.03)) * gLens.z + a3 * vec3(0.5, 0.52, 0.42) * gLens.y + gTube * (irradiance + iblIrradiance); }
+#endif
+  }
 #endif`;
   // the sun (the first lamp far off) is followed through the cells: soft where the gun shades itself
   const LF = THREE.ShaderChunk.lights_fragment_begin.replace(/getDirectionalLightInfo\(\s*directionalLight,\s*directLight\s*\);/, m => m + `
@@ -178,7 +192,7 @@ ${THREE.ShaderChunk.lights_fragment_maps.replace(/getIBLRadiance\(\s*geometryVie
     m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 1 }); m.name = 'gun'; if (fine) m.defines.GUN_FINE = 1; m.userData.patina = { style: 'none' }; m.envMapIntensity = 1.25;
     const u = m.userData.u = { uTab: { value: table(fin) }, uSheet: { value: sheet }, uUse: { value: new THREE.Vector4(USE[copy & 7], copy * 0.73, copy * 1.31, copy * 0.41) }, uHot: { value: 0 }, uSelf: { value: self(fin) }, uVox: { value: vox.tex }, uVoxAt: { value: vox.at }, uVoxN: { value: vox.n }, ...seen };
     m.onBeforeCompile = s => { Object.assign(s.uniforms, u); s.vertexShader = s.vertexShader.replace('#include <common>', PV).replace('#include <begin_vertex>', MV); s.fragmentShader = s.fragmentShader.replace('#include <common>', PF).replace('#include <normal_fragment_maps>', MF).replace('#include <lights_fragment_begin>', LF).replace('#include <lights_fragment_maps>', RF()).replace('#include <lights_physical_pars_fragment>', GD).replace('#include <aomap_fragment>', AF); };
-    m.customProgramCacheKey = () => 'gun-finish-6' + (fine ? 'f' : ''); mats.set(k, m); return m;
+    m.customProgramCacheKey = () => 'gun-finish-7' + (fine ? 'f' : ''); mats.set(k, m); return m;
   }
   // once a frame: what is on the screen (POST.R.last, the frame before) and the camera it was seen with; null: nothing
   function see(last, cam, k = 0.85) { const K = seen.uLastK.value; if (!last || !cam) { K.x = 0; return; } seen.uLast.value = last.tex; const e = cam.projectionMatrix.elements; K.set(last.k, e[0], e[5], k); }

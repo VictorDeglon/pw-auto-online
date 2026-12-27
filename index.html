@@ -136,9 +136,8 @@ html,body{height:100%;margin:0;overflow:hidden;background:var(--night);color:var
 #cross.hot::before,#cross.hot::after{background:var(--blood)}
 #cross.hit{animation:hitp .18s ease-out} #cross.hit::before,#cross.hit::after{background:var(--bone);box-shadow:0 0 6px var(--bone)} #cross.head::before,#cross.head::after{background:var(--flare)}
 @keyframes hitp{from{transform:scale(1.4)}}
-#scope{inset:0;background:radial-gradient(circle at 50% 50%,transparent 0 31vmin,rgb(var(--night-rgb) / .92) 31.4vmin);pointer-events:none}
-#scope::before{content:"";position:absolute;left:50%;top:50%;width:62vmin;height:62vmin;transform:translate(-50%,-50%);border-radius:50%;box-shadow:inset 0 0 40px rgb(var(--night-rgb) / .6);background:linear-gradient(transparent calc(50% - .5px),rgb(var(--night-rgb) / .85) calc(50% - .5px) calc(50% + .5px),transparent 0),linear-gradient(90deg,transparent calc(50% - .5px),rgb(var(--night-rgb) / .85) calc(50% - .5px) calc(50% + .5px),transparent 0)}
-body.scoped #cross{opacity:.5}
+#scope{inset:0;pointer-events:none;overflow:hidden} /* drawn by src/guns/scopeview.js */
+body.scoped #cross{opacity:.5} body.glass #cross{opacity:0}
 #job{top:calc(150px + env(safe-area-inset-top,0px));right:18px;text-align:right;font:600 18px/1.3 var(--ui)}
 #wpinfo{top:calc(215px + env(safe-area-inset-top,0px));right:18px;text-align:right;font:600 18px/1.3 var(--ui);color:var(--flare)}
 #wpinfo b{color:var(--bone);font:400 26px/1 var(--display);display:block}
@@ -687,6 +686,7 @@ import { createGunFX } from './src/guns/fx.js'; // muzzle flash, brass, tracers,
 import { createGunModels } from './src/guns/models.js';
 import { GUNS, tune, magOf } from './src/guns/specs.js'; // magazines, recoil, what a shop fits
 import { createAction } from './src/guns/action.js';
+import { createScopeView, scopeFov } from './src/guns/scopeview.js'; // what you see through one
 import { createRanges, IN as RANGE_IN, OUT_AT as RANGE_AT } from './src/guns/range.js'; // the shooting ranges
 import { createSkids } from './src/fx/skids.js';
 import { createNukeFX, WAVE_SPEED as NUKE_WAVE_SPEED } from './src/fx/nuke.js';
@@ -7529,7 +7529,7 @@ addEventListener('wheel', e => { // mouse wheel or two-finger scroll: steps thro
 addEventListener('mousemove', e => {
   if (WHEEL.open) { const W = WHEEL.cur(); if (document.pointerLockElement) W.move(e.movementX, e.movementY); else W.hover(e.clientX, e.clientY); return; }
   if (!running || paused || mapOpen || travelOpen) return;
-  const s = (player.aiming ? 0.0016 * [1, 0.6, 0.3][scope] : 0.0026) * SENS;
+  const s = (player.aiming ? 0.0016 * [1, 0.6, Math.min(0.45, camera.fov / 48)][scope] : 0.0026) * SENS;
   cam.yaw -= e.movementX * s; cam.pitch = clamp(cam.pitch + e.movementY * s, -0.35, 1.25); cam.lastMouse = simTime;
 });
 document.addEventListener('pointerlockchange', () => {
@@ -10061,6 +10061,7 @@ function updatePopulation(dt) {
 
 // ============================================================ camera
 const camPos = new THREE.Vector3(); let timeScale = 1;
+const SCOPE = createScopeView($('scope'), { tint: getComputedStyle(document.documentElement).getPropertyValue('--night-rgb').trim() || undefined }), SCOPE_AT = [0, 0], glassOn = () => { const w = WEAPONS[player.weapon]; return w ? tuneOf(w).zoom || (w.id === 'sniper' ? 10 : 0) : 0; }; // how strong the glass on this gun is, 0: none
 function updateCamera(dt) {
   if (CINE.camera(camera, dt)) { sky.position.copy(camera.position); headlight.intensity = 0; return; } // a cutscene has it (src/story/cutscene.js)
   const f = focusPos(); const inCar = player.inCar; const aiming = player.aiming;
@@ -10070,8 +10071,8 @@ function updateCamera(dt) {
     if (simTime - cam.lastMouse > 1.5 && sp > 2) { const want = Math.atan2(inCar.vel.x, inCar.vel.y) + Math.PI; const back = inCar.speed < -1 ? inCar.rotY : want; cam.yaw += wrapA(back - cam.yaw) * Math.min(1, dt * 2.5); cam.pitch = lerp(cam.pitch, 0.22, dt); }
     camera.fov = lerp(camera.fov, BASE_FOV + clamp(sp * 0.4, 0, 18), dt * 2); camera.updateProjectionMatrix();
     dist = 9 + clamp(sp * 0.06, 0, 3);
-  } else { const glass = aiming && scope ? tuneOf(WEAPONS[player.weapon]).zoom || (WEAPONS[player.weapon].id === 'sniper' ? 10 : 0) : 0, want = aiming ? [48, 30, glass ? 48 / (1 + (glass - 1) * 0.27) : 14][scope] : BASE_FOV; if (Math.abs(camera.fov - want) > 0.1) { camera.fov = lerp(camera.fov, want, Math.min(1, dt * 10)); camera.updateProjectionMatrix(); } }
-  $('scope').hidden = !(aiming && scope === 2); document.body.classList.toggle('scoped', !!(aiming && scope));
+  } else { const glass = glassOn(), want = aiming ? [48, 30, glass ? scopeFov(glass) : 22][scope] : BASE_FOV; if (Math.abs(camera.fov - want) > 0.1) { camera.fov = lerp(camera.fov, want, Math.min(1, dt * 10)); camera.updateProjectionMatrix(); } }
+  { const z = aiming && !inCar && scope === 2 ? glassOn() : 0; SCOPE.show(!!z, z, z ? scopeFov(z) : 0, nightAmount); SCOPE.move(dt, wrapA(cam.yaw - SCOPE_AT[0]), cam.pitch - SCOPE_AT[1], GUN.cyc < 0.045 ? dt * 25 : 0, clamp(1 - player.speed / 4, 0, 1)); SCOPE_AT[0] = cam.yaw; SCOPE_AT[1] = cam.pitch; document.body.classList.toggle('scoped', !!(aiming && scope)); document.body.classList.toggle('glass', !!z); }
   const ty = f.y + (inCar ? 2.0 : (player.dead ? 0.5 : 1.65));
   const tx = f.x + (aiming ? Math.cos(cam.yaw) * 0.6 : 0), tz = f.z + (aiming ? -Math.sin(cam.yaw) * 0.6 : 0);
   const cp = Math.cos(cam.pitch), dx = Math.sin(cam.yaw) * cp, dy = Math.sin(cam.pitch), dz = Math.cos(cam.yaw) * cp;

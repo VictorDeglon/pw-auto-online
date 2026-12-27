@@ -546,6 +546,11 @@ Tried out on paper, steel and clay. Nothing here adds blood or wounds; what a hi
   their own colour instead of going black. Whoever holds it stands in its reflection, so the back of a gun is darker than the front. Coated glass
   turns from violet to green as it tilts. Indoors each lamp lights wood and plastic from where it hangs, and a sight or a stock throws a soft shadow
   on the part below it. Bright wear is grey steel with a soft edge, not chalk.
+- **Sights are for looking through.** A red-dot is an open frame with a coated pane: clear from behind, red and gold from the front. A scope has glass at both
+  ends with a dark tube, a second glass and a small round of daylight behind it. It sits as low as its front bell allows, in round rings on a claw; bells swell out
+  of the tube in one soft curve; knobs are grooved, marked and slotted. `gunsoft.mjs --check` looks through every one from both ends.
+- **Through a scope** (`src/guns/scopeview.js`): only a gun with glass on it shows this. A round picture with a dark, slightly coloured edge inside a black eyepiece; marks as
+  fine as hairs, true in mils, each scope with its own; a small lit point. The shade slides in when you turn fast or fire, and opens as the eye comes to the glass.
 - **Triggers** are hollow at the front where the finger lies, the tip curling forward, crowned or ribbed, a narrower web behind, hung on the pin you can
   see, through a slot in the frame, with 5 mm of room under the tip.
 - **Relief is depth, not print.** Chequering, knurling, stippling and engraving are seen into from the side: the near walls hide the far ones and the
