@@ -665,7 +665,8 @@ import * as bus from './src/events.js';
 import { skill, carArmor, carRepairPerS, nitroSeconds, PROG } from './src/progress.js';
 import { initCareer, fetchBoard } from './src/ui/career.js';
 import { createBillboards } from './src/world/billboards.js';
-import { clock } from './src/clock.js';
+import { cliffMaterial, crackWeeds, createCliffField, sandAt, rockAt } from './src/world/cliffs.js'; import { graniteScans } from './src/nature/granite.js'; // the steep ground: bare rock
+import { clock, climate, laMonth } from './src/clock.js';
 import { police, crime, setWanted, reportCall, updatePolice, resetPolice, copPedAI, rammedCop, aimedAtCop, drawPoliceMap, initPolice } from './src/police.js';
 import { updateInteract, useInteract, addInteract } from './src/interact.js';
 import { steerTo } from './src/drive.js';
@@ -2170,7 +2171,7 @@ function curbEdge(gb, p, w2, sw, sg, pan) { walkRound().edge(gb, p, w2, sw, sg, 
 // slope (src/world/roadsurface.js benchAt) in between, so there's no pit and no wall between the sidewalk and the yards
 // (an outer tile's curbed road (RS its own surface, ri its own index) keeps the strip it always had: walk height, then
 // the terrain mesh or the walk's height, whichever is higher, down to the mesh 14 m out; heightAt has no strip there)
-const APRON_OUT = [0, 1.5, 4.5, 9, 14];
+const APRON_OUT = [0, 1.5, 4.5, 9, 14], _apN = [0, 1, 0];
 function apron(ch, p, off, sg, ri, RS = ROADS) { // (RS: an outer tile's road surface, or ROADS) rings, heights and stops: src/world/roadsurface.js apronRings, apronY, apronStop (as apronAt answers them)
   const n = p.length / 2; if (n < 2 || !AER.ground || !ROADS) return;
   const core = ri >= 0 && !!RS.apronRings, APRON = core ? RS.apronRings(ri) : APRON_OUT, curb = !core || !!RS.curb[ri], under = RS === ROADS ? coreMeshAt : (x, z) => OUTER.meshAt(x, z), rows = []; let along = p.s0 || 0;
@@ -2189,7 +2190,8 @@ function apron(ch, p, off, sg, ri, RS = ROADS) { // (RS: an outer tile's road su
   }
   { const K = APRON.length, S = rows.map(r => r.map(() => [0, 0, 0])), add = (s, a, b, c) => { const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2]; let x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx; if (y < 0) { x = -x; y = -y; z = -z; } for (const q of s) { q[0] += x; q[1] += y; q[2] += z; } }; // each corner's slope: the mean of the faces round it
     for (let i = 0; i < n - 1; i++) for (let k = 0; k < K - 1; k++) { const s = [S[i][k], S[i + 1][k], S[i + 1][k + 1], S[i][k + 1]]; add([s[0], s[1], s[2]], rows[i][k], rows[i + 1][k], rows[i + 1][k + 1]); add([s[0], s[2], s[3]], rows[i][k], rows[i + 1][k + 1], rows[i][k + 1]); }
-    for (let i = 0; i < n; i++) for (let k = 0; k < K; k++) { const q = S[i][k], l = Math.hypot(q[0], q[1], q[2]), v = rows[i][k]; if (l > 1e-9) v.n = [q[0] / l, q[1] / l, q[2] / l]; else if (!v.n) v.n = [0, 1, 0]; } }
+    for (let i = 0; i < n; i++) for (let k = 0; k < K; k++) { const q = S[i][k], l = Math.hypot(q[0], q[1], q[2]), v = rows[i][k]; if (l > 1e-9) v.n = [q[0] / l, q[1] / l, q[2] / l]; else if (!v.n) v.n = [0, 1, 0];
+      if (RS !== ROADS && k > 0 && OUTER.slopeAt(v[0], v[2], _apN)) v.n = k > 1 ? [_apN[0], _apN[1], _apN[2]] : [(v.n[0] + _apN[0]) / 2, (v.n[1] + _apN[1]) / 2, (v.n[2] + _apN[2]) / 2]; } } // (outside Poway: lit as the ground it runs into, so where one dips under the other nothing shows)
   for (let i = 0; i < n - 1; i++) for (let k = 0; k < APRON.length - 1; k++) {
     const a = rows[i][k], b = rows[i + 1][k], c = rows[i + 1][k + 1], d = rows[i][k + 1];
     const ua = groundUV(a[0], a[2]), ub = groundUV(b[0], b[2]), uc = groundUV(c[0], c[2]), ud = groundUV(d[0], d[2]);
@@ -4177,6 +4179,8 @@ async function plantNature() {
       const S = createSkirts({ THREE, scene, veg: V, near: (sp, v) => skirtMaterial(THREE, NATURE.U, NATURE.lib.species.get(sp), v), ground: TX.ground, groundAt: standAt, open: (x, z) => !yardBlocked(x, z) && !(LAKE_LAND.dist(x, z) < 0.3),
         tended: (x, z) => { const c = C.at(x, z); return houseAt(x, z) >= 2 || (c && c[0] > 110) ? 1 : 0; }, month: clock.month, q: { low: 0.3, medium: 0.7 }[GFX.id] ?? 1 });
       NATURE.gc.shared.uTrunk.value = S.trunks; await warmLoose(S.warmSet()); NATURE.skirts = S;
+      if (GFX.id !== 'potato') NATURE.cliffs = createCliffField(THREE, { scene, bounds: PHOTO_R, ground: groundAt, sand: sandAt, ...cliffKit(), reach: LOD_NEAR, fine: (x, z) => offLimits(x, z, 45), // the steep ground's rock (src/world/cliffs.js), off the roads, walks, trails, houses and lots
+        clear: (x, z) => offLimits(x, z, 0.3) || inParkingLot(x, z) || (ROADS.onTrail && ROADS.onTrail(x, z, 0.4)) || LAKE_LAND.dist(x, z) < 0.5 || buildingsNear(x, z, 3).length ? 0 : offLimits(x, z, 1.4) ? 1 : offLimits(x, z, 3) ? 2 : 12 });
       if (rockLib && GRASS_Q > 0) { const C = createScree(THREE, scene, V, { groundAt, reach: GRASS_Q > 0.7 ? 32 : 20, clear: (x, z, w) => !offLimits(x, z, w * 0.5) && !ROAD_FIT.inside(x, z) && !inParkingLot(x, z) }); if (C) { await warmLoose(C.meshes); NATURE.scree = C; } }
       // weeds in the seams of the streets, leaves in the gutters, fig and bougainvillea up the walls (src/nature/settle.js)
       const T = createSettle({ THREE, scene, U: NATURE.U, roads: () => ROADS, heightAt, veg: V, walls: wallsNear, open: (x, z) => !solidAt(x, z), paved: (x, z) => onPaving(x, z) || inParkingLot(x, z) || (!!ROADS && ROADS.onRoad(x, z)), month: clock.month, q: { low: 0.3, medium: 0.65 }[GFX.id] ?? 1 });
@@ -4426,7 +4430,9 @@ function paveMedian(m) {
   const edge = m.town && !fwy ? (narrow ? MCURB : 0.26) : 0; // the curbs' tops: a concrete band along each edge of a planted median
   for (let k = 0; k < n - 1; k++) {
     const a = ins(k, L, edge), b = ins(k + 1, L, edge), c = ins(k + 1, R, edge), d = ins(k, R, edge);
-    groundTri(top, a[0], a[1], b[0], b[1], c[0], c[1], lift, col); groundTri(top, a[0], a[1], c[0], c[1], d[0], d[1], lift, col);
+    const wd = Math.max(hyp(L[k * 2] - R[k * 2], L[k * 2 + 1] - R[k * 2 + 1]), hyp(L[k * 2 + 2] - R[k * 2 + 2], L[k * 2 + 3] - R[k * 2 + 3])), gore = fwy && m.same && wd < 5.5, T1 = gore ? ch.road : top, l1 = gore ? ROAD_TOP : lift; // (where a ramp parts from its freeway the wedge is asphalt while it is narrow, with bars painted across it)
+    groundTri(T1, a[0], a[1], b[0], b[1], c[0], c[1], l1, gore ? [0.92, 0.92, 0.92] : col); groundTri(T1, a[0], a[1], c[0], c[1], d[0], d[1], l1, gore ? [0.92, 0.92, 0.92] : col);
+    if (gore && wd > 1.1 && k % 2 === 0) { const M = [(a[0] + d[0]) / 2, (a[1] + d[1]) / 2], N = [(b[0] + c[0]) / 2, (b[1] + c[1]) / 2], q = hyp(N[0] - M[0], N[1] - M[1]) || 1, ux = (N[0] - M[0]) / q, uz = (N[1] - M[1]) / q; for (const e of [a, d]) { const p = [M[0] + (e[0] - M[0]) * 0.9, M[1] + (e[1] - M[1]) * 0.9], o = [p[0] + ux * 0.45, p[1] + uz * 0.45], n1 = [M[0] + ux * 1.3, M[1] + uz * 1.3], n0 = [M[0] + ux * 0.85, M[1] + uz * 0.85]; groundTri(ch.line, p[0], p[1], n0[0], n0[1], n1[0], n1[1], 0.082, [0.88, 0.88, 0.85]); groundTri(ch.line, p[0], p[1], n1[0], n1[1], o[0], o[1], 0.082, [0.88, 0.88, 0.85]); } }
     if (edge > MCURB) for (const [ch0, e0, e1] of [[L, MCURB, edge], [R, MCURB, edge]]) { const p0 = ins(k, ch0, e0), p1 = ins(k + 1, ch0, e0), p2 = ins(k + 1, ch0, e1), p3 = ins(k, ch0, e1); groundTri(ch.side, p0[0], p0[1], p1[0], p1[1], p2[0], p2[1], 0.066, WALK_C, [0.05, S[k]], [0.05, S[k + 1]], [0.18, S[k + 1]]); groundTri(ch.side, p0[0], p0[1], p2[0], p2[1], p3[0], p3[1], 0.066, WALK_C, [0.05, S[k]], [0.18, S[k + 1]], [0.18, S[k]]); }
   }
   if (m.town && !fwy) { // the curb faces, from each carriageway's gutter up to the median's top
@@ -4438,7 +4444,7 @@ function paveMedian(m) {
       triRound(ch.side, a3, [b[0], bb, b[1]], b3, CURB_C, [-3, S[k]], [-3, S[k + 1]], [-2, S[k + 1]], na, nb, nb); triRound(ch.side, a3, b3, [at[0], ta, at[1]], CURB_C, [-3, S[k]], [-2, S[k + 1]], [-2, S[k]], na, nb, na);
     }
   }
-  if (fwy && m.most < 14) { // a K-rail down the middle: 0.81 m tall, 0.6 m at the foot, 0.15 at the top
+  if (fwy && m.most < 14 && !m.same) { // a K-rail down the middle: 0.81 m tall, 0.6 m at the foot, 0.15 at the top
     const cc = hex(0xc9c6bd), mid = k => [(L[k * 2] + R[k * 2]) / 2, (L[k * 2 + 1] + R[k * 2 + 1]) / 2], prof = [[-0.3, 0], [-0.2, 0.08], [-0.08, 0.81], [0.08, 0.81], [0.2, 0.08], [0.3, 0]];
     for (let k = 0; k < n - 1; k++) {
       const a = mid(k), b = mid(k + 1), dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz); if (l < 0.1) continue; const nx = -dz / l, nz = dx / l, ya = drapeAt(a[0], a[1]), yb = drapeAt(b[0], b[1]);
@@ -5019,12 +5025,13 @@ function outerRoads(core) {
   o.deckAt = (x, z, ter, out, y, fx, fz) => core.deckAt(x, z, ter, out, y, fx, fz) || (OUTER.ready ? OUTER.deckAt(x, z, out, y, fx, fz) : null); o.deckOf = (ri, x, z, ter, out) => core.deckOf(ri, x, z, ter, out); // (bridges: the core's own caches)
   return o;
 }
+let CLIFFS = null; const cliffKit = () => CLIFFS || (CLIFFS = { mat: cliffMaterial(THREE, graniteScans(THREE).U), weeds: crackWeeds(THREE) }); // bare rock (src/world/cliffs.js)
 const OUTER = createOuter({ budget: bgBudget,
   THREE, scene, M, ROAD_SCALE, roadWidth, lanesOf: LANES ? (t, w, ow, mph) => t > 5 ? null : section(recordFromWidth(t, w, ow), t, { town: t >= 2, fast: (mph || 0) >= 50 }) : null, exag, HBASE: () => HBASE, focus: () => focusPos(),
   view: () => GFX.view, longRoad: p => polyLen(p) > LONG_ROAD, reachOf: p => reachOf(p), chunkOff: (c, x, z, r) => chunkOff(c, x, z, r), lodNear: () => LOD_NEAR, lodFine: () => LOD_FINE, lodBld: () => LOD_BLD, lodVis: (m, near, fine, bld) => lodVis(m, near, fine, bld), shadowNear: () => SHADOW_NEAR, hurry: () => !!worldHold, idle: () => !running,
   inCorePhoto, coreTerrainAt, coreMeshAt, newChunk, meshChunk, meshChunkSteps, setSink: ch => { CHUNK_SINK = ch; },
   holdPolys: list => { POLY_HOLD = list; }, releasePolys,
-  paveRoad: (t, w, p, rd) => paveRoad(t, w, p, rd), paveRoadSteps: (t, w, p, rd) => outerPave(t, w, p, rd), bridgeMat: () => BRIDGES && BRIDGES.mat, addRails: rails => addRails(rails), paveCorner: c => paveCorner(c), paveMedian: m => paveMedian(m), paveFill: f => paveFill(f), // rd: { rs, ri } the tile's road surface
+  paveRoad: (t, w, p, rd) => paveRoad(t, w, p, rd), paveRoadSteps: (t, w, p, rd) => outerPave(t, w, p, rd), bridgeMat: () => BRIDGES && BRIDGES.mat, scans: () => SURF && SURF.T, cliffs: () => cliffKit(), addRails: rails => addRails(rails), paveCorner: c => paveCorner(c), paveMedian: m => paveMedian(m), paveFill: f => paveFill(f), // rd: { rs, ri } the tile's road surface
   mapRoad: e => { const bb = bbox(e.p); mapRoads.push({ t: e.t, w: e.w, p: e.p, name: e.name }); binAdd(bb[0], bb[1], bb[2], bb[3], 'r', mapRoads.length - 1); },
   addEdges: addOuterEdges, addBuilding, lotKeep, lazyPiece, dropPiece, bldContext: (flats, areas) => contextIndex(flats, areas), bldCount: () => BLD.length, polyCount: () => polys.length, dropPolys, dropBuildings,
   streetKit: outerKit, dropKit: dropOuterKit, plantTiles: plantTile, dropTrees,
@@ -5038,6 +5045,7 @@ OUTER.onBuilt = t => outerSpots(t);
 // building; trees are solid and can be knocked down, like the core's
 // is (x, z) on ground a town has built on or paved? (its outlines, in 32 m bins)
 const TOWN_CLEAR = { M: null, at(x, z) { if (!this.M) { const M = this.M = new Map(); for (const q of townClears()) { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let i = 0; i < q.length; i += 2) { x0 = Math.min(x0, q[i]); x1 = Math.max(x1, q[i]); z0 = Math.min(z0, q[i + 1]); z1 = Math.max(z1, q[i + 1]); } for (let i = Math.floor(x0 / 32); i <= Math.floor(x1 / 32); i++) for (let j = Math.floor(z0 / 32); j <= Math.floor(z1 / 32); j++) { const k = i * 100003 + j; (M.get(k) || M.set(k, []).get(k)).push(q); } } } const c = this.M.get(Math.floor(x / 32) * 100003 + Math.floor(z / 32)); return !!c && c.some(q => pip(x, z, q)); } };
+const _slo = [0, 0];
 function plantTile(t, img) {
   if (!NATURE.lib || !NATURE.veg) return null; // the species are still arriving: OUTER.plantAll() plants it once they're in
   const N = 256, C = 2000 / N, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0, N, N);
@@ -5055,6 +5063,7 @@ function plantTile(t, img) {
     if (inCorePhoto(x, z, -20) || offLimits(x, z, 2) || TOWN_CLEAR.at(x, z)) continue; // any road, the core's too (they reach past its edge)
     probe.x = x; probe.z = z; if (collideCircle(probe, tree ? 2.2 : 1.2, false)) continue;
     const y = groundAt(x, z); if (y < OUTER.seaLevel() + 0.3) continue;
+    { slopeAt(x, z, _slo); const st = Math.hypot(_slo[0], _slo[1]); if (st > (tree ? 0.55 : 0.6) && RN() < rockAt(st + (tree ? 0.3 : 0.2)) * 0.97) continue; } // rock: nothing much holds on there
     const bt = BP ? BP.tint : [1, 1, 1];
     if (tree && nt < 5000) {
       const town = (dens.get(Math.floor(x / 125) * 100000 + Math.floor(z / 125)) || 0) >= 3, R = REGION_TREES[socalRegion(x, z, y)];
@@ -6919,7 +6928,7 @@ const weather = { key: 'clear', cloud: 0.06, rain: 0, fog: 0, haze: 0, storm: 0,
 let hour = clock.hour; // time of day; the calendar date lives in src/clock.js
 let flash = 0, shake = 0, lightningT = 5;
 function setWeather(k, quiet) { weather.key = k; weather.nextT = rand(180, 360); if (!quiet) notify('Weather: ' + WEATHERS[k].name, '', 2500); }
-const pickWeather = r => r < 0.35 ? 'clear' : r < 0.55 ? 'sunny' : r < 0.67 ? 'cloudy' : r < 0.75 ? 'overcast' : r < 0.84 ? 'fog' : r < 0.92 ? 'rain' : r < 0.96 ? 'storm' : 'santaana';
+const pickWeather = (r, h = hour) => climate(r, clock.month, h); // San Diego's own year (src/clock.js)
 // ---- whose time and weather. Online, every game on a server works the hour and the weather out from the server clock
 // and the server's name, so everyone there shares one sky without sending anything. "Lock my time and weather"
 // (Settings) overrides that on this screen only. Offline and unlocked, the hour runs and the weather wanders on its own.
@@ -6932,7 +6941,8 @@ const saveSky = () => { try { localStorage.setItem(SKY_KEY, JSON.stringify(SKY))
 const skyHash = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d); return ((h ^ (h >>> 12)) >>> 0) / 4294967296; };
 const SKY_SLOT = 270e3; // one shared weather lasts 4.5 real minutes
 function sharedSky(sid, t) { // 1 game hour per real minute, each server at its own time of day
-  return { hour: (t / 60000 + skyHash(sid) * 24) % 24, weather: pickWeather(skyHash(sid + ':' + Math.floor(t / SKY_SLOT))) };
+  const h = (t / 60000 + skyHash(sid) * 24) % 24, n = Math.floor(t / SKY_SLOT), h0 = (n * SKY_SLOT / 60000 + skyHash(sid) * 24) % 24; // (by the hour the spell began: one answer for the whole of it)
+  return { hour: h, weather: climate(skyHash(sid + ':' + n), laMonth(n * SKY_SLOT), h0) };
 }
 let skyMode = ''; // 'lock' | 'shared' | 'own'
 const RAIN_N = 6000;
@@ -10503,7 +10513,7 @@ function tick(rdt) {
   TUNE.glow(player.inCar, nightAmount);
   scaleStep(rdt);
   if (!worldReady) return;
-  PROF.mark('pre'); if (NATURE.veg) NATURE.veg.update(rdt, camera, sun, SKYENV ? vegHemi : hemi); if (NATURE.skirts) NATURE.skirts.update(rdt, camera); if (NATURE.scree) NATURE.scree.update(camera.position.x, camera.position.z); if (NATURE.settle) NATURE.settle.update(camera); PROF.mark('veg');
+  PROF.mark('pre'); if (NATURE.veg) NATURE.veg.update(rdt, camera, sun, SKYENV ? vegHemi : hemi); if (NATURE.skirts) NATURE.skirts.update(rdt, camera); if (NATURE.scree) NATURE.scree.update(camera.position.x, camera.position.z); if (NATURE.cliffs) NATURE.cliffs.update(camera.position.x, camera.position.z, bgBudget(2.5)); if (NATURE.settle) NATURE.settle.update(camera); PROF.mark('veg');
   WATER_T.value += rdt; updateBoats(rdt);
   if (NATURE.gc) { const v = player.inCar; if (NATURE.gc.month !== clock.month) NATURE.gc.season(NATURE.gc.month = clock.month); NATURE.gc.update(camera, grassPushes(v)); }
   if (NATURE.land) NATURE.land.update(camera.position.x, camera.position.z); if (NATURE.paint) NATURE.paint.update(camera.position.x, camera.position.z, 0.9); if (NATURE.brush) NATURE.brush.update(camera, 1.2);

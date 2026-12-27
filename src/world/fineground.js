@@ -33,6 +33,13 @@ export function fineAt(F, HC, x, z) {
   const px = Math.min(1, Math.max(0, gx - i)) * s, pz = Math.min(1, Math.max(0, gz - j)) * s, a = Math.min(s - 1, Math.floor(px)), b = Math.min(s - 1, Math.floor(pz)), fx = px - a, fz = pz - b, k = (j * R + b * r) * W + i * R + a * r, h00 = H[k], h11 = H[k + r * W + r];
   return fx > fz ? h00 + (H[k + r] - h00) * fx + (h11 - H[k + r]) * fz : h00 + (h11 - H[k + r * W]) * fx + (H[k + r * W] - h00) * fz;
 }
+// which way the built ground faces at a point, as fineMesh lights it (before it is pressed down): a strip laid over the ground takes the same, so no edge shows where the two meet
+export function fineSlope(F, HC, x, z, out) {
+  const { S, H, B, n, W } = F, b = (x, z) => { const gx = x / HC, gz = z / HC, i = Math.min(n - 1, Math.max(0, Math.floor(gx))), j = Math.min(n - 1, Math.max(0, Math.floor(gz))), s = S[j * n + i], r = R / s, px = Math.min(1, Math.max(0, gx - i)) * s, pz = Math.min(1, Math.max(0, gz - j)) * s, a = Math.min(s - 1, Math.floor(px)), c = Math.min(s - 1, Math.floor(pz)), k = (j * R + c * r) * W + i * R + a * r, fx = px - a, fz = pz - c, h = q => B[q] === B[q] ? B[q] : H[q];
+    return (h(k) * (1 - fx) + h(k + r) * fx) * (1 - fz) + (h(k + r * W) * (1 - fx) + h(k + r * W + r) * fx) * fz; };
+  const i = Math.min(n - 1, Math.max(0, Math.floor(x / HC))), j = Math.min(n - 1, Math.max(0, Math.floor(z / HC))), e = HC / S[j * n + i]; if (S[j * n + i] < 2) return false;
+  const sx = (b(x + e, z) - b(x - e, z)) / (2 * e), sz = (b(x, z + e) - b(x, z - e)) / (2 * e), l = 1 / Math.sqrt(1 + sx * sx + sz * sz); if (!(l > 0)) return false; out[0] = -sx * l; out[1] = l; out[2] = -sz * l; return true;
+}
 // o: { x0, z0, HC, HN, LN (landNormals of the posts), natural, skip(x, z) -> no ground of ours in that cell, hole(x, z) -> none in that triangle (a tunnel's mouth) }
 export function fineMesh(F, a, b, per, o) {
   const { S, H, B, n, W } = F, d = o.HC / R, pos = [], nrm = [], uv = [], idx = [], at = new Map(), N = [0, 1, 0];
