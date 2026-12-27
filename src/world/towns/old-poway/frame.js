@@ -8,7 +8,8 @@ import { rect, cuts, crossGable } from './park.js';
 export { rect, cuts, crossGable, ROOM, C, rgb };
 export const lit = (kind, o = {}) => ({ kind, blind: 0, night: 0.95, day: 0.55, ...o });
 
-export function clad(P, k, x0, x1, y0, y1, col, o) { if (k === 'lap') P.lap(x0, x1, y0, y1, col, o); else if (k === 'drop') P.lap(x0, x1, y0, y1, col, { e: 0.16, th: 0.012, ...o }); else if (k === 'batten') P.batten(x0, x1, y0, y1, col, o); else if (k === 'board') P.batten(x0, x1, y0, y1, col, { bw: 0, pitch: 0.19, ...o }); else if (k === 'shake') P.shakes(x0, x1, y0, y1, col, o); else P.plain(k, x0, x1, y0, y1, col, { reveal: 0.1, ...o }); }
+import { weather } from './stains.js';
+export function clad(P, k, x0, x1, y0, y1, col, o) { if (k === 'lap') P.lap(x0, x1, y0, y1, col, o); else if (k === 'drop') P.lap(x0, x1, y0, y1, col, { e: 0.16, th: 0.012, ...o }); else if (k === 'batten') P.batten(x0, x1, y0, y1, col, o); else if (k === 'board') P.batten(x0, x1, y0, y1, col, { bw: 0, pitch: 0.19, ...o }); else if (k === 'shake') P.shakes(x0, x1, y0, y1, col, o); else P.plain(k, x0, x1, y0, y1, col, { reveal: 0.1, ...o }); if (!o?.gable || y1 > y0) weather(P, k, x0, x1, y0, y1, o); }
 
 export function house(P, o, more) { const [g0, g1] = o.g || (() => { let r; P.at(o.x || 0, 0, o.z || 0, o.turn || 0, () => { r = ground(P, -o.w / 2, o.w / 2, -o.d / 2, o.d / 2); }); return r; })(), fl = o.y ?? g1 + (o.up ?? 0.45), g = g0 - fl, w = o.w / 2, d = o.d / 2, h = o.h ?? 2.9, tr = o.trim ?? C.white, kd = o.clad || 'lap', R = o.roof || {}, timber = ['lap', 'drop', 'batten', 'board', 'shake'].includes(kd), base = o.base || 'skirt', pw = { peel: o.peel ?? 0.4, grime: 0.32 };
   P.at(o.x || 0, fl, o.z || 0, o.turn || 0, () => { const b = { g, w, d, h, fl, tr }, sides = [o.S, o.E, o.N, o.W], ax = R.type === 'gable' ? [1, 3] : R.type === 'gableZ' ? [0, 2] : [], y0 = base === 'none' ? g - 0.3 : -0.08;

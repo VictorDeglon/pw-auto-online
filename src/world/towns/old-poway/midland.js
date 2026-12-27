@@ -1,6 +1,7 @@
 // The old shops of Midland Road, on their real footprints: the mercantile on the corner with its gallery, two rows of false fronts, the packing house behind them, the clinic by the
 // garden at the north end, and the round garden itself. Names and trades are made up.
 import { house, porch, clad, cuts, chimney, lit, rect, ROOM, C, rgb } from './frame.js';
+import { cracks, mottle, leaves } from './stains.js';
 import { row, down, crates, cafe } from './shopfronts.js';
 import { ground } from './parts.js';
 import { stop } from './green.js';
@@ -34,7 +35,7 @@ export const ROW_S = [
   { w: 8.2, name: [["ROSIE'S PIE KITCHEN", 'lil'], ['open till the pie is gone', 'yel', 0.5]], bg: '#b5382c', fg: '#f6e8c4', col: 0xeadfbe, trim: 0xb5382c, door: 0xb5382c, clad: 'stucco', top: 'mansard', tile: 1, h: 5.3, room: ROOM.diner, stuff: 'cb', bays: 'gdgg', today: 'Boysenberry' },
   { w: 7.6, name: [['Bell & Thistle', 'yel'], ['FLOWERS', 'osw', 0.5]], bg: '#e6e2cc', fg: '#3f5a44', col: 0x5f7a68, trim: 0xe9e2ca, door: 0x5f7a68, clad: 'drop', top: 'hip', roofCol: 0x6a5a48, h: 5.5, eave: 1.3, room: ROOM.boutique, stuff: 'tag', bays: 'gdg', today: 'Dahlias are in' }];
 // a courtyard walk in front of a row: brick, a low wall with gaps, lamps
-function forecourt(P, x0, x1, z0, z1) { const X = x => x - P.C.x, Z = z => z - P.C.z; P.patch('paver', X(x0), X(x1), Z(z0), Z(z1), 0xdfc3ac, { h: 0.1, cell: 2.4 }); P.patch('k:concrete', X(x0 - 2.0), X(x0), Z(z0), Z(z1), 0xc7b697, { h: 0.12, cell: 2.4 }); }
+function forecourt(P, x0, x1, z0, z1) { const X = x => x - P.C.x, Z = z => z - P.C.z; P.patch('paver', X(x0), X(x1), Z(z0), Z(z1), 0xdfc3ac, { h: 0.1, cell: 2.4 }); P.patch('k:concrete', X(x0 - 2.0), X(x0), Z(z0), Z(z1), 0xc7b697, { h: 0.12, cell: 2.4 }); const A = (x1 - x0) * (z1 - z0); mottle(P, X(x0), X(x1), Z(z0), Z(z1), Math.min(40, A / 9), 0.112); mottle(P, X(x0 - 2), X(x0), Z(z0), Z(z1), (z1 - z0) / 2.4, 0.132); cracks(P, X(x0 - 2), X(x0), Z(z0), Z(z1), Math.round((z1 - z0) / 7), 0.133); leaves(P, X(x0), X(x1), Z(z0), Z(z1), Math.min(260, A * 0.7), 0.106, { to: 'x1' }); leaves(P, X(x0 - 2), X(x0), Z(z0), Z(z1), (z1 - z0) * 2, 0.128, { to: 'x0' }); }
 export function rowN(P) { const X = x => x - P.C.x, Z = z => z - P.C.z; forecourt(P, -96.6, -86.5, -992, -947); row(P, [X(-86.8), Z(-991.1)], [X(-86.8), Z(-948)], ROW_N, { d: 17.5, side: 0xcdbd9c, sideWin: [5, 10.5], hw: 3.9 }); const f = ground(P, X(-90), X(-88), Z(-992), Z(-948))[1];
   for (const [x, z, t] of [[-95.8, -984, -1.57], [-95.8, -968, -1.57], [-95.8, -955, -1.57]]) P.streetLamp(X(x), Z(z), t, { arms: 2 }); for (const z of [-980, -972, -962, -950]) { planter(P, X(-94.4), Z(z), 1.0, 4.2); } P.bench(X(-92.9), Z(-976), Math.PI / 2); P.bench(X(-92.9), Z(-959), Math.PI / 2); P.trash(X(-92.8), Z(-966)); }
 // a raised bed with stone sides

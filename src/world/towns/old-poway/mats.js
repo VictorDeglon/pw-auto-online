@@ -94,6 +94,20 @@ export function townMats(THREE, K, night) {
     vertexShader: 'attribute vec3 color; varying vec2 vU; varying vec3 vC; void main() { vU = uv * 2.0 - 1.0; vC = color; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: 'uniform float uNt; varying vec2 vU; varying vec3 vC; void main() { float r2 = dot(vU, vU), f = max(0.0, 1.0 - r2); f = f * f / (0.16 + r2 * 1.9) * 0.2; if (uNt < 0.1) discard; gl_FragColor = vec4(vC * f * 26.0 * smoothstep(0.1, 0.5, uNt), 1.0); }' });
 
+  // ---- what darkens a surface, whatever it is made of: it multiplies what lies under it, so the grain stays. aW.x the kind (quarters): 0 a blot, 1 runs down a wall from its top edge,
+  // 2 a mark dragged along u, 3 splash up from the foot; aW.y a seed; the corners' alpha how strong; aE metres, so the broken edges keep one size
+  M.stain = new THREE.ShaderMaterial({ name: 'op:stain', transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.DstColorFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
+    vertexShader: 'attribute vec4 color; attribute vec4 aE; attribute vec4 aW; varying vec2 vU; varying vec4 vC; varying vec2 vMt; varying vec2 vK; varying float vD; void main() { vU = uv * 2.0 - 1.0; vC = color; vMt = vec2(aE.x, aE.z); vK = aW.xy; vec4 mv = modelViewMatrix * vec4(position, 1.0); vD = -mv.z; gl_Position = projectionMatrix * mv; }',
+    fragmentShader: `varying vec2 vU; varying vec4 vC; varying vec2 vMt; varying vec2 vK; varying float vD;
+      float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+      float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h21(i), h21(i + vec2(1.0, 0.0)), f.x), mix(h21(i + vec2(0.0, 1.0)), h21(i + vec2(1.0, 1.0)), f.x), f.y); }
+      void main() { vec2 m = vMt + floor(vK.y * 255.0) * 7.31; float n = vn(m * 3.1) * 0.5 + vn(m * 8.7) * 0.3 + vn(m * 27.0) * 0.2, k = floor(vK.x * 4.0 + 0.5), a;
+        if (k < 0.5) a = smoothstep(1.0, 0.22, length(vU) + (n - 0.5) * 0.95);
+        else if (k < 1.5) { float c = vn(vec2(m.x * 8.0, 3.0)) * 0.6 + vn(vec2(m.x * 29.0, 7.0)) * 0.4, l = 0.2 + c * 1.0, t = (1.0 - vU.y) * 0.5; a = smoothstep(l, l * 0.3, t) * smoothstep(0.3, 0.72, c) * (1.0 - pow(abs(vU.x), 4.0)) * (0.65 + 0.6 * n); }
+        else if (k < 2.5) a = smoothstep(1.0, 0.45, abs(vU.y) + (n - 0.5) * 0.6) * smoothstep(1.0, 0.55, abs(vU.x)) * smoothstep(0.28, 0.6, vn(vec2(m.x * 1.7, m.y * 46.0)) + 0.18);
+        else { float t = (vU.y + 1.0) * 0.5; a = smoothstep(0.95, 0.0, t + (n - 0.5) * 0.75); a *= a * smoothstep(1.0, 0.98, abs(vU.x)); }
+        a = clamp(a, 0.0, 1.0) * vC.a * (1.0 - smoothstep(38.0, 58.0, vD)); if (a < 0.012) discard; gl_FragColor = vec4(mix(vec3(1.0), vC.rgb, a), 1.0); }` });
+
   M.room = roomGlass(THREE, canvas, wear, night);
   return M;
 }
