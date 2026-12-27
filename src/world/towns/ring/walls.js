@@ -5,7 +5,7 @@ import { WALLS } from './walldata.js';
 import { yard, N, lin, tone, rng, pick } from './kit.js';
 import { nameWall, slabSign } from './site.js';
 import { tower, CLAY } from './mission.js';
-import { leaf, vine } from './green.js';
+import { leaf, vine } from './green.js'; import { overLand, courses } from './even.js';
 
 // face: the wall's stuff; h: its height; cap: brick | stone | none; pier: every so many bays of 3.66 m, its stuff, how far it stands out and up
 const STYLE = {
@@ -21,16 +21,16 @@ const STYLE = {
   tierra: { m: 'cmu', col: [0xa98a68, 0xb29472], h: 1.75, cap: 'brick', capCol: 0x7f5440, every: 6, pier: 'cmu', pcol: 0xa08160, up: 0.1 },
 };
 const BAY = 3.66;
-export function wallRun(Y, F, P, side, S, r) { // P: [[x, z] ...]; one height a bay, stepping with the ground as masons build it
-  const { C } = Y, G = C.heightAt, B = Y.B, w = S.m === 'boards' ? 0.05 : 0.1, shade = 0.93 + r() * 0.12; let bay = 0; const col = tone(pick(r, S.col), shade), cap = S.capCol && lin(S.capCol); let last = null;
-  for (let i = 0; i + 1 < P.length; i++) { const [xa, za] = P[i], [xb, zb] = P[i + 1], L = Math.hypot(xb - xa, zb - za), n = Math.max(1, Math.round(L / BAY)), tx = (xb - xa) / L, tz = (zb - za) / L; Y.at(xa - C.x, 0, za - C.z, tx, tz, () => F.at(xa - C.x, 0, za - C.z, tx, tz, () => {
-    for (let k = 0; k < n; k++, bay++) { const u0 = L * k / n, u1 = L * (k + 1) / n, g = [0, 0.5, 1].map(t => G(xa + tx * (u0 + (u1 - u0) * t), za + tz * (u0 + (u1 - u0) * t))), step = S.m === 'cmu' ? 0.203 : 0.1; let top = Math.ceil((Math.max(...g) + S.h) / step) * step; if (last !== null && Math.abs(top - last) < 0.31) top = last; last = top; const bot = Math.min(...g) - 0.35, c = tone(col, 0.96 + r() * 0.08), low = Math.min(g[0], g[2]);
+export function wallRun(Y, F, P, side, S, r) { // P: [[x, z] ...]; its top on the street's even line, a course up or down where that has climbed one; its foot in the ground
+  const { C } = Y, G = C.heightAt, B = Y.B, w = S.m === 'boards' ? 0.05 : 0.1, shade = 0.93 + r() * 0.12; let bay = 0; const col = tone(pick(r, S.col), shade), cap = S.capCol && lin(S.capCol); const E = overLand(G, P, BAY), step = S.m === 'cmu' ? 0.203 : 0.1, tops = courses(E, S.h, step);
+  for (let i = 0; i + 1 < P.length; i++) { const [xa, za] = P[i], [xb, zb] = P[i + 1], L = Math.hypot(xb - xa, zb - za), n = E.n[i], b0 = bay, tx = (xb - xa) / L, tz = (zb - za) / L; Y.at(xa - C.x, 0, za - C.z, tx, tz, () => F.at(xa - C.x, 0, za - C.z, tx, tz, () => {
+    for (let k = 0; k < n; k++, bay++) { const u0 = L * k / n, u1 = L * (k + 1) / n, g = [0, 0.5, 1].map(t => G(xa + tx * (u0 + (u1 - u0) * t), za + tz * (u0 + (u1 - u0) * t))), top = tops[bay], bot = Math.min(...g) - 0.35, c = tone(col, 0.96 + r() * 0.08), low = Math.min(g[0], g[2]);
       if (S.m === 'boards') { for (const z of [-1, 1]) B.quad('planks', ...(z > 0 ? [[u0, low + 0.04, 0.035], [u1, low + 0.04, 0.035], [u1, top, 0.035], [u0, top, 0.035]] : [[u1, low + 0.04, -0.035], [u0, low + 0.04, -0.035], [u0, top, -0.035], [u1, top, -0.035]]), [0, 0, z], [0, u0, top - low, u0, top - low, u1, 0, u1], c); B.box('planks', u0, u1, top, top + 0.045, -0.07, 0.07, tone(c, 0.9)); for (const y of [low + 0.35, top - 0.3]) B.box('planks', u0, u1, y, y + 0.09, side > 0 ? -0.08 : 0.035, side > 0 ? -0.035 : 0.08, tone(c, 0.85)); if (r() < 0.05) F.B.box('planks', u0 + 0.8, u0 + 0.94, low, top + 0.12, 0.03, 0.055, tone(c, 1.35)); }
       else for (const z of [-1, 1]) { const zz = z * w; B.quad(S.m, ...(z > 0 ? [[u0, bot, zz], [u1, bot, zz], [u1, top, zz], [u0, top, zz]] : [[u1, bot, zz], [u0, bot, zz], [u0, top, zz], [u1, top, zz]]), [0, 0, z], [u0, bot, u1, bot, u1, top, u0, top], c); }
       if (S.m !== 'boards') { if (S.cap === 'brick') B.box('brick', u0, u1, top, top + 0.07, -0.13, 0.13, cap); else if (S.cap === 'stone') B.box(N.panel, u0 - 0.004, u1 + 0.004, top, top + 0.085, -0.15, 0.15, cap); else B.quad(S.m, [u0, top, w], [u1, top, w], [u1, top, -w], [u0, top, -w], [0, 1, 0], [u0, 0, u1, 0, u1, 0.2, u0, 0.2], tone(c, 1.05));
         if (r() < 0.02) F.B.quad('paint', [u0 + 0.7, g[1] + 0.35, (w + 0.004) * side], [u0 + 2.3, g[1] + 0.35, (w + 0.004) * side], [u0 + 2.3, g[1] + 1.15, (w + 0.004) * side], [u0 + 0.7, g[1] + 1.15, (w + 0.004) * side], [0, 0, side], [0, 0, 1.6, 0, 1.6, 0.8, 0, 0.8], tone(c, 1.13)); } // (where somebody's name was painted out, not quite in the wall's colour)
       if (S.every && bay % S.every === 0) { const q = S.m === 'boards' ? 0.26 : 0.24, h = top + S.up; B.box(S.pier, u0 - q, u0 + q, bot, h, -q, q, S.pcol); if (S.cap === 'brick') B.box('brick', u0 - q - 0.04, u0 + q + 0.04, h, h + 0.08, -q - 0.04, q + 0.04, cap); else B.box(N.panel, u0 - q - 0.06, u0 + q + 0.06, h, h + 0.1, -q - 0.06, q + 0.06, cap || tone(S.pcol, 1.1)); } } }));
-    const nx = -tz * w, nz = tx * w, g0 = Math.min(G(xa, za), G(xb, zb)), g1 = Math.max(G(xa, za), G(xb, zb)); C.solid([xa + nx, za + nz, xb + nx, zb + nz, xb - nx, zb - nz, xa - nx, za - nz], g0 - 0.5, g1 + S.h); }
+    const nx = -tz * w, nz = tx * w, g0 = Math.min(G(xa, za), G(xb, zb)), g1 = Math.max(...tops.slice(b0, bay)); C.solid([xa + nx, za + nz, xb + nx, zb + nz, xb - nx, zb - nz, xa - nx, za - nz], g0 - 0.5, g1 + 0.1); }
 }
 // the monument at a gate, as each town had it made
 export function monument(Y, F, town, x, z, a, words) {

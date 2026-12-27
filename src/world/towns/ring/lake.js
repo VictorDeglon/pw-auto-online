@@ -5,7 +5,7 @@
 import { yard, lin, tone, rng, pick } from './kit.js';
 import { reflects, watch, probeOf } from './reflect.js';
 import { leaf } from './green.js';
-import { bench } from './retail.js';
+import { terraceOf, finishTerrace } from './terrace.js';
 
 export const LAKE = { x0: -6860, z0: 4240, x1: -4900, z1: 5270, in: [-6300, 4960] }; // round it, and a spot in the middle
 const DAM = [[-6784, 4872], [-6768, 4930], [-6738, 4990], [-6702, 5054], [-6664, 5120], [-6634, 5180], [-6604, 5226], [-6560, 5244], [-6490, 5236], [-6400, 5226], [-6300, 5208]]; // the crest, north to east
@@ -86,7 +86,7 @@ function* dam(C) { // riprap at the waterline, posts and a cable along the crest
 const toWater = (C, x, z, a0 = 0) => { let best = null; for (let i = 0; i < 24; i++) { const a = a0 + i / 24 * 6.283, c = Math.cos(a), s = Math.sin(a); for (let d = 0; d < 60; d += 1.5) if (wetAt(C, x + c * d, z + s * d) && wetAt(C, x + c * (d + 6), z + s * (d + 6))) { if (!best || d < best.d) best = { d, c, s }; break; } } return best; };
 function floatAt(C, Y, F, x, z, l, r) { // from dry land (x, z): a gangway and a float with a T at its end
   const w = level(C), q = toWater(C, x, z); if (!q) return null; const X = x + q.c * (q.d + 5), Z = z + q.s * (q.d + 5); Y.at(X - C.x, w, Z - C.z, q.s, -q.c, () => { gangway(Y, 0.5, C.heightAt(X - q.c * 7.5, Z - q.s * 7.5) - w + 0.1, 7.5); float(Y, l, 1.9, r, [[-0.9, 0.2, -0.9, l - 0.1], [0.9, 0.2, 0.9, l - 0.1]]); }); Y.at(X + q.c * (l + 1.2) - C.x, w, Z + q.s * (l + 1.2) - C.z, q.c, q.s, () => Y.at(0, 0, -4.4, 1, 0, () => float(Y, 8.8, 2.4, r, [[1.1, 0.1, 1.1, 8.7], [-1.1, 0.1, 1.1, 0.1], [-1.1, 8.7, 1.1, 8.7]])));
-  F.at(X + q.c * (l + 1) - C.x, w + 0.42, Z + q.s * (l + 1) - C.z, q.s, -q.c, () => bench(F, { wood: 0x8c7f6c })); return q;
+  const T = terraceOf(C), [k, v] = T.bench; T.P.bench(k, X + q.c * (l + 0.8) - C.x, w + 0.42, Z + q.s * (l + 0.8) - C.z, Math.atan2(q.c, q.s) + (r() - 0.5) * 0.1, v); return q;
 }
 function* marina(C) {
   const Y = yard(C), F = yard(C), r = rng(1966), w = level(C), G = C.heightAt, f = new C.THREE.Group(); const q = toWater(C, DOCK[0], DOCK[1] + 46) || { d: 20, c: -0.3, s: -0.95 }, X = DOCK[0] + q.c * (q.d + 5), Z = DOCK[1] + 46 + q.s * (q.d + 5), put = (u, o, fn, up = 0) => { const x = X + q.c * o - q.s * u, z = Z + q.s * o + q.c * u; Y.at(x - C.x, up === null ? G(x, z) : w + up, z - C.z, q.s, -q.c, () => fn(x, z)); }; // u along the shore, o out into the lake
@@ -102,7 +102,7 @@ function* marina(C) {
   for (let i = 0; i < 90; i++) { const u = -60 + r() * 130, o = -4.5 - r() * 5, x = X + q.c * o - q.s * u, z = Z + q.s * o + q.c * u; if (Math.abs(u) < 4 || Math.abs(u - 9) < 4 || wetAt(C, x, z)) continue; F.at(x - C.x, G(x, z), z - C.z, 1, 0, () => leaf(F, pick(r, ['coyote', 'grass', 'grass', 'buckwheat', 'dead']), 0, 0, 0, 0.45 + r() * 0.6, r)); }
   Y.done(C.group); F.done(f); f.visible = false; C.group.add(f); C.each((dt, night, you) => { f.visible = !!you && Math.hypot(you.x - X, you.z - Z) < 170; });
 }
-function* coves(C) { const Y = yard(C), F = yard(C), r = rng(5); for (const [x, z] of FLOATS) { floatAt(C, Y, F, x, z, 11, r); yield; } Y.done(C.group); F.done(C.group); }
+function* coves(C) { const Y = yard(C), F = yard(C), r = rng(5); for (const [x, z] of FLOATS) { floatAt(C, Y, F, x, z, 11, r); yield; } Y.done(C.group); F.done(C.group); yield* finishTerrace(C); }
 
 const mid = [(LAKE.x0 + LAKE.x1) / 2, (LAKE.z0 + LAKE.z1) / 2];
 export const lakePlaces = [{ id: 'lake', x: mid[0], z: mid[1], r: 2600, near: 3000, build: sheet }, { id: 'lake-dam', x: -6560, z: 5090, r: 900, near: 950, build: dam }, { id: 'lake-dock', x: DOCK[0], z: DOCK[1] + 30, r: 560, near: 620, build: marina }, { id: 'lake-coves', x: -5980, z: 4800, r: 620, near: 680, build: coves }];
