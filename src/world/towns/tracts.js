@@ -2,7 +2,7 @@
 // Every house is planned on its real footprint as one of the types that were built here in its street's years (tracts/types.js), with sixty years of its own since, and drawn from parts
 // (tracts/house.js, roof.js, extras.js; near the camera tracts/parts.js); its lot goes with it (tracts/yard.js). docs/towns/tracts.md has the whole of it.
 import * as THREE from 'three';
-import { TYPE } from '../bldgen.js'; import { drawHouse } from './tracts/house.js'; import { CLAY } from './tracts/types.js'; import { planLot, drawLot, homes, forget, PLANTS, WEAR } from './tracts/yard.js'; import { bankPlants } from './tracts/slopes.js'; import { lookOther, planOther } from './tracts/others.js'; import { townBlocks } from './tracts/parts.js'; import { Pen, hex, mul } from './tracts/pen.js'; import { farHouse } from './tracts/far.js'; import { PLACES, STONES, TREES, CLEAR, WORN } from './tracts/landmarks.js';
+import { TYPE } from '../bldgen.js'; import { drawHouse } from './tracts/house.js'; import { CLAY } from './tracts/types.js'; import { planLot, drawLot, homes, forget, PLANTS, WEAR } from './tracts/yard.js'; import { bankPlants } from './tracts/slopes.js'; import { lookOther, planOther } from './tracts/others.js'; import { townBlocks } from './tracts/parts.js'; import { Pen, hex, mul, once } from './tracts/pen.js'; import { farHouse } from './tracts/far.js'; import { PLACES, STONES, TREES, CLEAR, WORN } from './tracts/landmarks.js';
 // the years each part was built over, and where it's country: the edges of the zones as boxes, the first that holds a point
 const PARTS = [{ b: [-1200, -3000, 1300, -1700], y: [1960, 1986] }, { b: [-3200, -3300, -1200, -600], y: [1972, 1989] }, { b: [1000, -400, 3600, 1300], y: [1959, 1982] }];
 const partAt = (x, z) => PARTS.find(p => x >= p.b[0] && x < p.b[2] && z >= p.b[1] && z < p.b[3]) || PARTS[0];
@@ -15,7 +15,7 @@ export default {
   // a house and its lot, planned when it registers
   yard(o, Q) { if (!o.P || o.P.type !== TYPE.house || o.P.split) return null; const p = partAt(o.cx, o.cz); return planLot({ ...o, span: p.y, rural: !!o.rural, oaks: p === PARTS[2] }, Q); },
   // ... and drawn with its chunk. T: see index.js
-  draw(B, T) { const Y = B.yard, H = Y.house, G = new Pen(H.f, T.ground), o = drawHouse(H, G, { natural: T.natural, photo: photoRoof(H, T.photo), foot: T.foot, solar: undefined }); G.flush(T.put); const near = o.near, items = o.items; drawLot(H, Y, { ...T, near, items }); return { items, near, tops: o.tops.map(t => G.at(...t)) }; },
+  draw(B, T) { const Y = B.yard, H = Y.house, G = new Pen(H.f, T.ground), o = drawHouse(H, G, { natural: T.natural, photo: photoRoof(H, T.photo), foot: T.foot, solar: undefined }); const put = once(T.put); G.flush(put); const near = o.near, items = o.items; drawLot(H, Y, { ...T, put, near, items }); return { items, near, tops: o.tops.map(t => G.at(...t)) }; },
   col(B) { const H = B.yard.house, m = H.T.roof.mat; return { wall: hex(H.paint.wall).multiplyScalar(H.paint.k), roof: mul(hex(H.roofC), m === 'F' ? 0.4 : m === 'S' ? 1.3 : 0.95) }; }, // (as they look, the scans' own colour in them)
   blocks: townBlocks,
   // the house from far off, in its colours (put(a, b, c, colour, normal); y0: where its walls start, in the world)
