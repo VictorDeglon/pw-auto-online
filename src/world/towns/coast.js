@@ -5,14 +5,16 @@ import { cove, covePlants, COVE } from './coast/lajolla.js';
 import { RUNS } from './coast/bluffruns.js';
 import { cliffs, CAVES } from './coast/cliffs.js';
 import { comber, COMBER, missionSkip } from './coast/mission.js';
-import { walkRun, WALKRUNS, fireRings, RINGSITES } from './coast/boardwalk.js';
+import { walkRun, walkPlants, WALKRUNS, fireRings, RINGSITES } from './coast/boardwalk.js';
+import { under, keep } from './coast/floors.js';
 import { sunsetDrive, drivePlants, driveSkip, DRIVE } from './coast/drive.js';
 const at = (P, s) => { const l = Math.hypot(P.ux, P.uz), p = [P.ox + P.ux / l * s, P.oz + P.uz / l * s]; return { x: p[0], z: p[1] }; };
 export default {
   id: 'coast', regions: ['point-loma', 'ocean-beach', 'mission-beach', 'mission-bay', 'pacific-beach', 'la-jolla', 'torrey-pines', 'del-mar', 'solana-beach', 'rancho-santa-fe', 'encinitas', 'carlsbad', 'oceanside', 'camp-pendleton', 'coronado', 'imperial-beach', 'pacific'],
   skipRoad: name => name === 'Ocean Front Walk', // the walk is built here, wall, sand and all
   skip: (flat, cx, cz) => driveSkip(cx, cz) || pierSkip(cx, cz) || missionSkip(flat, cx, cz),
-  plants(add, U) { drivePlants(add, U); covePlants(add, U); },
+  plants(add, U) { drivePlants(add, U); covePlants(add, U); walkPlants(add); },
+  under, keep, // where the drawn ground passes below a floor of ours, and where nothing grows (floors.js; outer.js and the planters have to ask, see requests.md)
   cars: [DRIVE.car], // parked for whoever finds the spot (asked for in requests.md; the viewer draws it)
   places: [
     { id: 'oceanside-pier', ...at(OCEANSIDE, 190), r: 1500, near: 1300, build: oceanside },

@@ -5,7 +5,7 @@ import { hipRoof, windowIn, bench, bin, viewer, lifeRing, signSheet, board, V, b
 import { createAnimals } from './animals.js';
 import { bluffStock } from './bluffmat.js';
 export const COVE = { x: -22205, z: 12118 };
-const WALK = [[-22279, 12154], [-22262, 12146], [-22246, 12140], [-22235, 12135], [-22241, 12127], [-22248, 12116], [-22252, 12107], [-22256, 12098], [-22255, 12085], [-22247, 12073], [-22242, 12061], [-22244, 12050]];
+export const WALK = [[-22279, 12154], [-22262, 12146], [-22246, 12140], [-22235, 12135], [-22241, 12127], [-22248, 12116], [-22252, 12107], [-22256, 12098], [-22255, 12085], [-22247, 12073], [-22242, 12061], [-22244, 12050]];
 export const EAST = [[-22232, 12137], [-22214, 12142], [-22188, 12145], [-22160, 12146], [-22128, 12148], [-22098, 12153], [-22078, 12160]]; // the pavement over the beach, going up toward the caves
 // where the big ones lie: out on the flat rock east of the beach, and on the point west of it
 export const HAULED = [[-22162, 12121, 9, 5, 13], [-22140, 12117, 8, 5, 11], [-22214, 12094, 6, 9, 10], [-22218, 12070, 6, 8, 8]];
