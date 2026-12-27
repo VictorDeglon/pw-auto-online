@@ -144,7 +144,8 @@ export async function studio() {
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let a = 0, b = 0, c = 0; for (let j = 0; j < SS; j++) for (let i = 0; i < SS; i++) { const o = ((y * SS + j) * W + x * SS + i) * 3, q = film(I3[o], I3[o + 1], I3[o + 2]); a += q[0]; b += q[1]; c += q[2]; } const o = (y * w + x) * 4, n = SS * SS; D.data[o] = a / n * 255; D.data[o + 1] = b / n * 255; D.data[o + 2] = c / n * 255; D.data[o + 3] = 255; } g.putImageData(D, 0, 0);
     if (out) writeFileSync(out, /\.png$/.test(out) ? await C.encode('png') : await C.encode('jpeg', quality)); console.log(`[softshot] ${out || ''} ${tris | 0} triangles, ${((performance.now() - t0) / 1000).toFixed(1)} s${odd.size ? '; not drawn (a shader of its own, give it userData.soft): ' + [...odd].join(', ') : ''}`); return C;
   }
-  return { THREE, T, game, canvasTex, ground, groundMat, turf, tree, shoot, createCanvas, loadImage, root: ROOT };
+  const photo = async f => { try { const i = await img(join(ROOT, f)), c = createCanvas(i.width, i.height), g = c.getContext('2d'); g.drawImage(i, 0, 0); return { w: i.width, h: i.height, d: g.getImageData(0, 0, i.width, i.height).data }; } catch (e) { return null; } }; // a picture's pixels, or null
+  return { photo, THREE, T, game, canvasTex, ground, groundMat, turf, tree, shoot, createCanvas, loadImage, root: ROOT };
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

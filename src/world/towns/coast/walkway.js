@@ -36,10 +36,10 @@ const WORN = /* glsl */`
             vec3 bc = mix(vec3(0.27, 0.245, 0.215), vec3(0.50, 0.47, 0.42), smoothstep(0.35, 0.72, ag)); bc = mix(bc, vec3(0.33, 0.24, 0.17), 0.5 * step(0.86, ag)) * (0.62 + 0.55 * nb) * (1.0 - 0.45 * lipB); if (paintF || paintT) diffuseColor.rgb = vec3(1.0);
             c = mix(c, bc, in0); gRel -= in0 * (0.013 + 0.011 * (1.0 - ag)); gGloss *= 1.0 - in0; }
           float kSd = kSandAt(vWPos.xz); if (kSd > 0.01) { // sand off the beach, carried in on feet and wind
-            float gr = wFlake(vWPos.xz, 0.21), g2 = wFlake(vWPos.zx, 0.047), dr = sFbm(vec2(vWPos.x * 0.42, vWPos.z * 1.05)) + 0.2 * (gr - 0.5), trod = X > 0.2 && X < 4.0 ? 1.0 - smoothstep(0.28, 0.62, abs(X - 0.98 + 0.12 * sin(along * 0.31))) : X >= 4.0 ? 0.35 : 0.0;
-            float side = X > 0.2 && X < 4.0 ? 0.10 * smoothstep(0.75, 0.2, X) : pan ? 0.22 : 0.0, lay = smoothstep(0.66 - 0.2 * kSd - side, 0.78 - 0.16 * kSd - side, dr) * (1.0 - 0.72 * trod) * (face || paintF ? 0.0 : 1.0), dust = kSd * (0.2 + 0.22 * dr) * (1.0 - 0.35 * trod) * (face || paintF ? 0.4 : 1.0);
+            float gr = wFlake(vWPos.xz, 0.21), g2 = wFlake(vWPos.zx, 0.047), dr = sFbm(vec2(vWPos.x * 0.42, vWPos.z * 1.05)) + 0.13 * (gr - 0.5), kFw = max(px, gx), trod = X > 0.2 && X < 4.0 ? 1.0 - smoothstep(0.28, 0.62, abs(X - 0.98 + 0.12 * sin(along * 0.31))) : X >= 4.0 ? 0.35 : 0.0;
+            float side = X > 0.2 && X < 4.0 ? 0.10 * smoothstep(0.75, 0.2, X) : pan ? 0.22 : 0.0, lay = smoothstep(0.64 - 0.2 * kSd - side - 6.0 * kFw, 0.80 - 0.16 * kSd - side + 6.0 * kFw, dr) * (1.0 - 0.72 * trod) * (face || paintF ? 0.0 : 1.0), dust = kSd * (0.2 + 0.22 * dr) * (1.0 - 0.35 * trod) * (face || paintF ? 0.4 : 1.0);
             vec3 sc = vec3(0.43, 0.352, 0.255) * (0.78 + 0.34 * g2) * (0.92 + 0.16 * gr); float fill = gJoint * smoothstep(0.05, 0.5, kSd); c = mix(c, sc * 0.72, fill * 0.85); wPit *= 1.0 - 0.8 * fill; c = mix(c, sc, clamp(dust + lay * min(1.0, 0.55 + kSd), 0.0, 0.94));
-            c *= 1.0 - 0.05 * trod * kSd; gRel += lay * (0.0035 + 0.0006 * g2) + 0.004 * fill + 0.00018 * dust * g2; gGloss = mix(gGloss, 0.0, lay) + 0.13 * trod * kSd * (1.0 - lay); wPit *= 1.0 - lay; }
+            c *= 1.0 - 0.05 * trod * kSd; gRel += lay * (0.0035 + 0.0006 * g2) * (1.0 - smoothstep(0.0012, 0.006, kFw)) + 0.004 * fill + 0.00018 * dust * g2; gGloss = mix(gGloss, 0.0, lay) + 0.13 * trod * kSd * (1.0 - lay); wPit *= 1.0 - lay; }
           `;
 export const GLSL = { HEAD, PAINT, WORN };
 export function weatherWalk(THREE, m, { sand = null, box = [-36000, -32000, 30000, 78000] } = {}) {
@@ -48,7 +48,7 @@ export function weatherWalk(THREE, m, { sand = null, box = [-36000, -32000, 3000
   m.onBeforeCompile = (sh, r) => { f.call(m, sh, r); Object.assign(sh.uniforms, U); let s = sh.fragmentShader; const a = s.indexOf('if (paintF || paintT) {'), b = s.indexOf('gGloss = ', a), e = s.indexOf('}', b), g = s.indexOf('float gum = step(', e);
     if (a < 0 || b < 0 || g < 0) { console.warn('[coast] the walk material has changed: its paint and sand are left as they are'); return; }
     s = crisp(s.slice(0, a) + PAINT + s.slice(e + 1, g) + WORN + s.slice(g)); sh.fragmentShader = s.replace('float gJoint = 0.0', HEAD + SLABS + '\nfloat gJoint = 0.0'); };
-  m.customProgramCacheKey = () => key + '-coast6'; return m; }
+  m.customProgramCacheKey = () => key + '-coast9'; return m; }
 export function sandMap(THREE, url = 'assets/towns/coast/sandmap.webp') { const t = new THREE.TextureLoader().load(url); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; return t; }
 // ---------------------------------------------------------------- the curb's shape where it is broken
 export function breakCurb(p, w2, sg) { const n = p.length / 2; if (n < 2) return p; const o = [], at = (x, z, tx, tz) => curbBite(x - tz * sg * (w2 + 0.03), z + tx * sg * (w2 + 0.03)); let hit = false; for (let i = 0; i + 1 < n; i++) { const x = p[i * 2], z = p[i * 2 + 1], dx = p[i * 2 + 2] - x, dz = p[i * 2 + 3] - z, l = Math.hypot(dx, dz), m = Math.floor(l / 0.22); o.push(x, z); if (l < 0.5) continue; const tx = dx / l, tz = dz / l; let was = 0;

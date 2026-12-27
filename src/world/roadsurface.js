@@ -765,12 +765,12 @@ export class RoadSurface {
   // stands clearly over the mesh and well under the mesh where it doesn't (so they cross in a line, not a band): so the strip never lies in the mesh's plane
   // (the two fought, a shimmer along every curbed street) and no road edge stands over a ditch. It stops short of other
   // paving (apronStop). apronAt answers the height of the same strip at a point, so what you stand on is what is drawn.
-  apronRings(ri) { const sw = this.sw[ri], t = this.roads[ri][1]; return this.curb[ri] ? APRON_C : t === 6 ? [0, sw + 0.2, sw + 1.2, sw + 3] : [0, sw + 0.3, sw + 1.5, sw + 4, sw + 8]; }
+  apronRings(ri) { const sw = this.sw[ri], t = this.roads[ri][1]; return this.curb[ri] ? (this.shelf ? [0, 1.5, 3.5, 6.5] : APRON_C) : t === 6 ? [0, sw + 0.2, sw + 1.2, sw + 3] : [0, sw + 0.3, sw + 1.5, sw + 4, sw + 8]; }
   apronEdge(ri, s) { const w2 = s === undefined ? this.roads[ri][2] / 2 : this.hw(ri, s); return this.curb[ri] ? w2 + this.sw[ri] - 0.05 : w2 - 0.1; }
   hasApron(ri) { const t = this.roads[ri][1]; return t >= 0 && t <= 6; }
   apronY(k, n, b, m, curb) { // ring k of n: b the built surface there, m the terrain mesh (null: none)
     if (b === null || b === undefined) return m; if (k === 0) return b + (curb ? 0.055 : 0.01); if (m === null || m === undefined) return b;
-    return k === n - 1 || b <= m + 0.1 ? m - 0.5 : b; // well under, not just: a shallow crossing is a band where the two fight
+    return k === n - 1 || (!this.shelf && b <= m + 0.1) ? m - 0.5 : b; // well under, not just: a shallow crossing is a band where the two fight
   }
   // where road ri's strip stops (drawn up to the ring before): on another road's paving (its asphalt, walk or shoulder),
   // a corner's fillet, or a parking lot (lotAt: index.html lays a lot on the terrain mesh itself, so the strip over it
@@ -780,14 +780,17 @@ export class RoadSurface {
     if (q && q.road !== ri && q.d <= this.hw(q.road, q.s) + this.sw[q.road] + 0.3) return true; if (this.pocketAt(x, z, 0.3)) return true;
     return this.inFillet(x, z) || (!!lotAt && lotAt(x, z));
   }
+  // outside Poway a strip that is stopped runs on to the very edge of what stops it (the ground between two carriageways, or a road and its frontage road): how far out that is
+  apronCut(px, pz, ux, uz, R, j, ri, lotAt) { let a = R[j - 1] + 0.05, b = R[j]; for (let i = 0; i < 5; i++) { const m = (a + b) / 2; if (this.apronStop(px + ux * m, pz + uz * m, ri, lotAt)) b = m; else a = m; } return a; } // (px, pz: where the strip starts, ux, uz: the way out)
   apronAt(x, z, terrainAt, meshAt, lotAt) {
     const q = this.query(x, z); if (!q) return null;
     const ri = q.road; if (!this.hasApron(ri)) return null;
     const R = this.apronRings(ri), dd = q.d - this.apronEdge(ri, q.s); if (dd < 0 || dd > R[R.length - 1]) return null;
     const cx = q.cx, cz = q.cz, d = q.d || 1, ux = (x - cx) / d, uz = (z - cz) / d, e = this.apronEdge(ri, q.s), curb = !!this.curb[ri]; // (copied: the calls below move this._q)
     let k = 0; while (k < R.length - 2 && dd > R[k + 1]) k++;
-    for (let j = 1; j <= k + 1; j++) if (this.apronStop(cx + ux * (e + R[j]), cz + uz * (e + R[j]), ri, lotAt)) return null; // stopped on the way out: no strip here
+    let cut = -1; for (let j = 1; j <= k + 1 && cut < 0; j++) if (this.apronStop(cx + ux * (e + R[j]), cz + uz * (e + R[j]), ri, lotAt)) { if (!this.shelf) return null; cut = this.apronCut(cx + ux * e, cz + uz * e, ux, uz, R, j, ri, lotAt); if (dd > cut) return null; k = j - 1; } // stopped on the way out: no strip here
     const at = j => { const px = cx + ux * (e + R[j]), pz = cz + uz * (e + R[j]); return this.apronY(j, R.length, this.surfaceAt(px, pz, terrainAt) ?? terrainAt(px, pz), meshAt(px, pz), curb); };
+    if (cut >= 0) { const px = cx + ux * (e + cut), pz = cz + uz * (e + cut), h = this.surfaceAt(px, pz, terrainAt) ?? terrainAt(px, pz), a = at(k); return h === null || a === null ? null : a + (h + 0.04 - a) * (dd - R[k]) / Math.max(0.01, cut - R[k]); }
     const a = at(k), b = at(k + 1); if (a === null || b === null || a === undefined || b === undefined) return null;
     const f = (dd - R[k]) / (R[k + 1] - R[k]); return a + (b - a) * f;
   }
@@ -1200,6 +1203,7 @@ export class RoadSurface {
     const q = this.query(x, z); if (!q) return 0;
     const edge = this.hw(q.road, q.s) + this.sw[q.road];
     if (q.d <= edge) return depth;
+    if (this.shelf && this.hasApron(q.road)) { const R = this.apronRings(q.road), n = R.length, e = this.apronEdge(q.road, q.s), a = e + R[n - 2] + 0.4, b = e + R[n - 1] - 0.4; return q.d <= a ? depth : Math.max(0, depth * (1 - (q.d - a) / (b - a))); } // (outside Poway the mesh lies low under the whole graded strip, which carries the bank's true shape)
     return Math.max(0, depth * (1 - (q.d - edge) / 1.5));
   }
 }

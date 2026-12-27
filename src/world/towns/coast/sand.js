@@ -17,6 +17,7 @@ export function createSand(THREE, scene, { WU, sea, tex }) {
       .replace('#include <begin_vertex>', `float k = texture2D(uKinds, (xz - uFC.xy) / uFC.z + 0.5).r, dry = smoothstep(0.7, 1.5, fd.g); float lump = (sN(xz / 5.2) - 0.5) * 0.16 + (sN(xz / 1.7 + 9.0) - 0.5) * 0.07; // wind and feet
         float y = fd.g + lump * dry - (1.0 - smoothstep(0.25, 0.8, k)) * 0.7; if (k < 0.004 || abs(xz.x - uFC.x) > uFC.z * 0.49 || abs(xz.y - uFC.y) > uFC.z * 0.49) y = -400.0;
         vec3 transformed = vec3(lo.x, y, lo.y); vL = lo + uOff; vWP = vec3(xz.x, uSea + y, xz.y);`);
+    sh.vertexShader = sh.vertexShader.replace('#include <shadowmap_vertex>', '#if defined( USE_SHADOWMAP )\n worldPosition.y += max(0.0, 0.05 - lump * dry); // shadows as on the smooth beach: its dimples dip toward what lies buried under it\n#endif\n#include <shadowmap_vertex>');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
         varying vec3 vWP; varying vec2 vL; uniform sampler2D uKinds, tDc, tDn, tPc, tPn, tWc, tWn, tCc, tCn; uniform float uTime, uRain; vec3 gN; float gR = 0.95;\n` + SEA_GLSL + TWICE)
       .replace('#include <color_fragment>', `
@@ -35,7 +36,7 @@ export function createSand(THREE, scene, { WU, sea, tex }) {
         diffuseColor.rgb = c; gN = normalize(vec3(sl.x, 1.35, -sl.y)); float gAO = mix(1.0, 0.72 + 0.28 * smoothstep(0.2, 0.7, ht), soft); diffuseColor.rgb *= gAO;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gR;')
       .replace('#include <normal_fragment_maps>', '{ vec3 b = normalize((vec4(normal, 0.0) * viewMatrix).xyz); normal = normalize((viewMatrix * vec4(normalize(b * gN.y + vec3(gN.x, 0.0, gN.z)), 0.0)).xyz); }'); };
-  mat.customProgramCacheKey = () => 'coastsand1';
+  mat.customProgramCacheKey = () => 'coastsand2';
   const mesh = new THREE.Mesh(geo, mat); mesh.frustumCulled = false; mesh.receiveShadow = true; mesh.visible = false; mesh.name = 'coast:sand'; scene.add(mesh);
   return { mesh, update(cam) { mesh.visible = sea.active; if (!sea.active) return; const m = sea.mesh.position; mesh.position.copy(m); mesh.updateMatrixWorld(); } };
 }
