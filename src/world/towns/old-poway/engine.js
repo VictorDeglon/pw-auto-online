@@ -1,7 +1,7 @@
 // The park's little four-wheeler and its tender, from two photographs of the engine that runs there: a cab of golden varnished oak, a straight steel stack, a white bolted smokebox, black jackets under
 // brass bands, an oak beam and step in front. No maker's or owner's name on it. Along x, its nose at +x, y from the head of the rail.
 import { rgb } from './parts.js';
-const K = 0x141516, OAK = 0xc67d2e, OAK2 = 0xb56e26, B = 0xc39a4c, WH = 0xd3d4d4, ST = 0xb9bdc0, IR = 0x232220;
+const K = 0x141516, OAK = 0xca8c3c, OAK2 = 0xb87a30, B = 0xc39a4c, WH = 0xd3d4d4, ST = 0xb9bdc0, IR = 0x232220;
 const gl = { rough: 0.16, metal: 0.25, rust: 0.02 }, ir = { rough: 0.55, metal: 0.5, rust: 0.22 }, br = { rough: 0.2, metal: 1 }, wh = { rough: 0.4, metal: 0.08, rust: 0.05 }, V = { peel: 0, grime: 0.14, vary: 0.1 };
 export const R = 0.47, YB = 1.27, DRIVERS = [-0.52, 0.62], DR = 0.38; // the smokebox's radius, its middle; the driving wheels and their radius
 const both = f => { for (const s of [-1, 1]) f(s); }, side = (P, s, f) => P.at(0, 0, 0, s > 0 ? 0 : Math.PI, () => f(s)); // f draws on +z; x runs s times ahead
