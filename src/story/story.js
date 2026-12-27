@@ -46,7 +46,7 @@ import { unlockList } from './unlocks.js';
 import { initFog, updateFog, fogStats, fogDebug } from '../ui/fog.js';
 import { initGarages, updateGarages, GARAGES } from '../world/garages.js';
 import { tip, untip, updateTips, tipsJournal } from './tips.js';
-import { freeHuman, HUMANS } from '../humans.js';
+import { freeHuman, HUMANS, speak as lips } from '../humans.js';
 
 const TAU = Math.PI * 2;
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -181,6 +181,7 @@ const sub = {
     const tag = l.style === 'phone' ? '<small>PHONE</small> ' : l.style === 'vm' ? '<small>VOICEMAIL</small> ' : '';
     el.className = 'hud' + (l.style === 'vm' ? ' vm' : ''); el.innerHTML = `${tag}<b style="color:var(--flare)">${c.name}</b>${l.text}`; el.hidden = false;
     const f = ctx.focusPos(), ent = l.style || l.who === 'marco' ? null : speakerEntity(l.who);
+    if (l.who === 'marco') lips(ctx.player && ctx.player.rig, l.text); else if (ent) lips(ent.rig, l.text); // whoever has a face that moves
     ctx.speak(l.text, ent ? ent.pos.x : f.x, ent ? ent.pos.z : f.z, c.voice || 1);
   },
   skip() { if (!this.cur) return false; this.t = 0; return true; },

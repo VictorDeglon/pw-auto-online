@@ -671,7 +671,7 @@ import { police, crime, setWanted, reportCall, updatePolice, resetPolice, copPed
 import { updateInteract, useInteract, addInteract } from './src/interact.js';
 import { steerTo } from './src/drive.js';
 import { CLIMB, startClimb, stepClimb, climbClip, rayFoot } from './src/moves.js'; // vaulting and climbing
-import { glance } from './src/humans.js';
+import { glance, speak as lips } from './src/humans.js';
 import { fastSkeletons, HUMANS, loadHumans, loadCrowd, loadExtraClips, makeHuman, animHuman, pickAvatar, holdWeapon, ensureAvatar, setPlayerAvatar, splitSkin, loadSwim, ragdoll, freeHuman, plantFeet, ride, playOnce, stopOnce, hasClip } from './src/humans.js';
 import { buildTwoWheeler, TWO_COLORS } from './src/twowheel.js';
 import { loadGfx, makeScaler, makeGovernor, makeFill } from './src/gfx.js';
@@ -5530,7 +5530,7 @@ function say(ent, text, kind = '', speakIt = true) {
   const el = document.createElement('div'); el.className = 'bub ' + kind; el.textContent = text; $('bubbles').appendChild(el);
   ent.bub = { el, ent, t: 3.2 }; bubbles.push(ent.bub);
   if (bubbles.length > 7) { const b = bubbles.shift(); b.el.remove(); b.ent.bub = null; }
-  if (speakIt) speak(text, ent.pos.x, ent.pos.z, ent.isCop ? 0.7 : ent.voice || 1);
+  lips(ent.rig, text); if (speakIt) speak(text, ent.pos.x, ent.pos.z, ent.isCop ? 0.7 : ent.voice || 1);
 }
 const _v3 = new THREE.Vector3();
 function updateBubbles(dt) {
@@ -10671,7 +10671,7 @@ let ROOF_TEX_P = null; // the roof photos' download, started with the others (lo
   if (renderer.compileAsync) await renderer.compileAsync(scene, camera).catch(() => { });
   await warmShadows(scene.children, f => { DL.msg = `Preparing the shadows… ${Math.round(f * 100)}%`; showProgress(); });
   await warmVehicles();
-  await warmCrowd(); HUMANS.prepare = root => warmLoose([root]); // the avatars in so far, then every one fetched from now on (the crowd, a uniform, swimwear, another player's skin): its shaders before anyone wears it
+  HUMANS.view = { scene, camera }; await warmCrowd(); HUMANS.prepare = root => warmLoose([root]); // the avatars in so far, then every one fetched from now on (the crowd, a uniform, swimwear, another player's skin): its shaders before anyone wears it
   drawFrame(); // one frame behind the loading screen: the post chain's passes (src/post.js) build their programs here, not in the first frame you see
   keepAll();
   console.info('[boot]', BOOT_T.msg, ((performance.now() - BOOT_T.t) / 1000).toFixed(1) + 's;', 'ready after', (performance.now() / 1000).toFixed(1) + 's');

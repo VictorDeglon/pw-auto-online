@@ -14,12 +14,14 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as skClone } from 'three/addons/utils/SkeletonUtils.js';
 import { person, nameAll } from './people.js';
+import { dress as looks } from './people/looks.js'; // people made by tools/humans/people (Marco): their skin, hair and eyes,
+import { live } from './people/life.js';            // and what moves their faces
 import { splitSkin, dress } from './wardrobe.js'; // a skin can carry a look: "Male_Adult_18~a2104…" (src/wardrobe.js)
 export { splitSkin };
 
 const BASE = 'assets/humans/';
 import { RESERVED, SWIM } from './reserved.js';
-export const HUMANS = { ready: false, manifest: null, proto: new Map(), clips: { m: {}, f: {} }, pools: { civ: [], police: [], plain: [], swim: [] }, player: null, prepare: null, once: new Set(), mx: null };
+export const HUMANS = { ready: false, manifest: null, proto: new Map(), clips: { m: {}, f: {} }, pools: { civ: [], police: [], plain: [], swim: [] }, player: null, prepare: null, once: new Set(), mx: null, view: null }; // view: { scene, camera } the game draws with, for the levels of detail
 
 function prep(scene) {
   // stand on y = 0, face +Z, about 1.75 m tall whatever the export units were
@@ -118,10 +120,28 @@ const fileOf = a => BASE + (a && a.file || (a ? a.name : '') + '.glb');
 // the bodies tools/humans/mixamo.mjs re-aimed the clips onto: outlaws take their clips from these (sourceRig). Another
 // Rocketbox body stands a little differently at rest, and through one an outlaw's back leaned up to 14° another way.
 const REF = { m: 'Male_Adult_01', f: 'Female_Adult_01' };
-function protoOf(g, a) { return { root: prep(g.scene), sex: (a || {}).sex || 'm', retarget: !!(a && a.file), clips: {} }; }
+function protoOf(g, a) { const P = { root: prep(g.scene), sex: (a || {}).sex || 'm', retarget: !!(a && a.file), clips: {} }; if (a && a.live) { P.live = true; looks(P.root); P.root.traverse(o => { if (o.isMesh) o.receiveShadow = true; }); } return P; }
+// A person with levels of detail (outlaws.json "lods": the same body with fewer triangles and smaller pictures): their meshes
+// move into the first one's body and follow its bones, so one skeleton is animated whichever is drawn (level, below).
+async function addLevels(P, a) {
+  if (!a || !a.lods) return P; const bone = new Map(); let home = null; P.root.traverse(o => { if (o.isBone) bone.set(o.name, o); if (o.isSkinnedMesh) { o.userData.level = 0; home = home || o.parent; } });
+  await Promise.all(a.lods.map(async (f, i) => { try {
+    const g = await new GLTFLoader().loadAsync(BASE + f), ms = []; g.scene.traverse(o => { if (o.isSkinnedMesh) ms.push(o); }); if (a.live) looks(g.scene);
+    for (const m of ms) { const S = m.skeleton, B = S.bones.map(b => bone.get(b.name)); if (B.some(b => !b)) throw new Error('a bone is missing in ' + f); if (!S.pw) S.pw = new THREE.Skeleton(B, S.boneInverses); m.userData.level = i + 1; m.castShadow = m.name !== 'eyes'; m.receiveShadow = true; m.frustumCulled = false; home.add(m); m.bind(S.pw, m.bindMatrix); }
+    P.levels = Math.max(P.levels || 0, i + 1);
+  } catch (e) { console.warn('[humans] level', f, e); } }));
+  return P;
+}
+// how large they are on the screen decides: up close, across the street (over 8 m at the usual field of view), or far off (over 26 m)
+const FAR = [8, 26];
+function level(r) {
+  const v = HUMANS.view; let k = 0;
+  if (v && r.g.parent === v.scene) { const d = v.camera.position.distanceTo(r.g.position) * Math.tan(v.camera.fov * Math.PI / 360) * 1.6; while (k < r.proto.levels && d > FAR[k] * (r.level > k ? 0.9 : 1)) k++; } // (a little give, so nobody flickers between two)
+  if (k !== r.level) { r.level = k; for (const m of r.tiers) m.visible = m.userData.level === k; }
+}
 async function loadAvatar(loader, n) {
   const a = HUMANS.manifest.avatars.find(x => x.name === n);
-  try { const g = await loader.loadAsync(fileOf(a || { name: n })); HUMANS.proto.set(n, protoOf(g, a)); }
+  try { const g = await loader.loadAsync(fileOf(a || { name: n })); HUMANS.proto.set(n, await addLevels(protoOf(g, a), a)); }
   catch (e) { console.warn('[humans] avatar', n, e); }
 }
 function fillPools(skip) {
@@ -147,7 +167,7 @@ export function ensureAvatar(name) {
   if (pending.has(name)) return pending.get(name);
   const info = HUMANS.manifest.avatars.find(a => a.name === name);
   const ref = info.file && REF[info.sex || 'm'] !== name ? ensureAvatar(REF[info.sex || 'm']) : null; // an outlaw: the body its clips come from, in first
-  const p = new GLTFLoader().loadAsync(fileOf(info)).then(async g => { const P = protoOf(g, info); if (HUMANS.prepare) await HUMANS.prepare(P.root); if (ref) await ref; HUMANS.proto.set(name, P); return true; }) // prepare: index.html builds its shaders first
+  const p = new GLTFLoader().loadAsync(fileOf(info)).then(async g => { const P = await addLevels(protoOf(g, info), info); if (HUMANS.prepare) await HUMANS.prepare(P.root); if (ref) await ref; HUMANS.proto.set(name, P); return true; }) // prepare: index.html builds its shaders first
     .catch(e => { console.warn('[humans] avatar', name, e); return false; }).finally(() => pending.delete(name));
   pending.set(name, p); return p;
 }
@@ -194,6 +214,10 @@ export function makeHuman(skin, props = {}) {
   const holder = new THREE.Group(); holder.add(r.gun); r.gun.position.set(0, 0, 0.08); r.gun.rotation.set(0, 0, 0); g.add(holder); r.gun = holder; // placed by holdWeapon
   r.phone.position.set(0.05, 0, 0.03); armR.add(r.phone);
   r.proto = P; warmProto(P);
+  if (P.live || P.levels) { // one skeleton for all the meshes that share one (clone gives each its own, and each would send its bones to the graphics card), a face that moves, a level of detail
+    const by = new Map(); r.tiers = []; inst.traverse(o => { if (!o.isSkinnedMesh) return; const S = by.get(o.skeleton.boneInverses); if (S) o.bind(S, o.bindMatrix); else by.set(o.skeleton.boneInverses, o.skeleton); if (P.levels) r.tiers.push(o); });
+    if (P.levels) level(r); if (P.live) r.life = live(inst, { seed: 1 + Math.floor(Math.random() * 1e6) });
+  }
   setAction(r, 'idle', 0); r.mixer.setTime(Math.random() * 3); quietBones(inst);
   if (look) try { dress(THREE, r, P.root, look); } catch (e) { console.warn('[wardrobe]', e); } // hats, glasses, chains, bags; height and build
   return r;
@@ -223,6 +247,8 @@ export function fastSkeletons(THREE) {
   };
 }
 
+// they say this: their lips move with the words, if they have lips that can (seconds it takes, or 0)
+export function speak(r, text) { return r && r.life ? r.life.say(text) : 0; }
 // a rig that's gone for good: its skeleton's bone texture is the GPU's to free (one per character, never shared)
 export function freeHuman(r) {
   if (!r || !r.human) return;
@@ -335,6 +361,7 @@ export function animHuman(r, speed, dt, mode) {
   }
   if (r.loco2 && r.loco2 !== k2) { letGo(r); const a = r.actions[r.cur]; if (a && a.weight !== 1) a.weight = 1; }
   r.mixer.update(dt);
+  if (r.tiers) level(r); if (r.life) { r.life.out(!!(r.once && r.once.hold && /^die/.test(r.once.k))); r.life.update(dt, !r.level); } // blinks, breath, glances, words (src/people/life.js)
   r.phone.visible = mode === 'phone';
   if (r.punch > 0) r.punch -= dt;
   if (r.ownAim) return; // the player's arms are posed by the game with the camera's aim

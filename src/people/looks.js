@@ -20,11 +20,14 @@ function skin(m) {
     #define RE_Direct RE_Direct_Skin`), '#include <lights_fragment_begin>', `pplN = nonPerturbedNormal; pplThin = texelRoughness.b; material.specularColor *= 0.8;
     #include <lights_fragment_begin>`));
 }
+// How many samples a pixel of the picture being drawn has: with several, a hair covers a share of them (alphaToCoverage); with one, a share of the pixels.
+const many = r => { const gl = r.getContext(); let own = -1; return { get value() { const t = r.getRenderTarget(); return (t ? t.samples > 0 : (own < 0 ? own = gl.getParameter(gl.SAMPLES) : own) > 1) ? 1 : 0; } }; };
 // Hair: a strand shines in a ring round itself, not at a point: a pale ring from its surface and a wider one tinted by its inside, shifted apart (Kajiya, Marschner). The strand's direction comes with the mesh (its tangents), smooth along a lock.
 function hair(m) {
   m.envMapIntensity = 0.5; m.alphaToCoverage = true; m.side = THREE.DoubleSide; m.forceSinglePass = true;
-  patch(m, 'hair', f => put(put(put(f, PARS, `${PARS}
-    varying vec3 vStrand; vec3 pplT; float pplR;
+  patch(m, 'hair', f => put(put(put(put(f, '#include <opaque_fragment>', '#undef OPAQUE\n#include <opaque_fragment>'), PARS, // (three.js would call every pixel solid here)
+     `${PARS}
+    uniform float pplMany; varying vec3 vStrand; vec3 pplT; float pplR;
     void RE_Direct_Hair(${SIG}) {
       vec3 L = directLight.direction, H = normalize(L + geometryViewDir), N = geometryNormal; float tl = dot(pplT, L), sh = (pplR - 0.5) * 0.22, a = dot(normalize(pplT + N * (0.07 + sh)), H), b = dot(normalize(pplT - N * (0.12 - sh)), H);
       float s1 = pow(max(0.0, 1.0 - a * a), 55.0), s2 = pow(max(0.0, 1.0 - b * b), 11.0), wrap = saturate((dot(N, L) + 0.35) / 1.35), side = sqrt(max(0.0, 1.0 - tl * tl));
@@ -32,7 +35,7 @@ function hair(m) {
       reflectedLight.directSpecular += directLight.color * wrap * (vec3(0.018) * s1 + material.diffuseColor * 0.55 * s2) * (0.55 + 0.9 * pplR) * (vMapUv.y > 0.5 ? 0.06 : 1.0);
     }
     #undef RE_Direct
-    #define RE_Direct RE_Direct_Hair`), '#include <alphatest_fragment>', `{ float g = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5; diffuseColor.a = vMapUv.y > 0.5 ? saturate(diffuseColor.a * (vMapUv.y > 0.625 ? 0.46 : 0.56) + g * 0.24 * step(0.06, diffuseColor.a)) : saturate((diffuseColor.a - alphaTest) / max(fwidth(diffuseColor.a), 0.02) + 0.5 + g * 0.2); } if (diffuseColor.a < 0.04) discard;`), '#include <lights_fragment_begin>', `{ pplT = normalize(vStrand - normal * dot(vStrand, normal) + 1e-6); pplR = fract(sin(floor(vMapUv.x * 700.0) * 12.9898) * 43758.5453); }
+    #define RE_Direct RE_Direct_Hair`), '#include <alphatest_fragment>', `{ float g = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5; diffuseColor.a = vMapUv.y > 0.5 ? saturate(diffuseColor.a * (vMapUv.y > 0.625 ? 0.80 : 0.95) + g * 0.24 * step(0.06, diffuseColor.a)) : saturate((diffuseColor.a - alphaTest) / max(fwidth(diffuseColor.a), 0.02) + 0.5 + g * 0.2); if (diffuseColor.a < (pplMany > 0.5 ? 0.04 : 0.5 + g * 0.9)) discard; }`), '#include <lights_fragment_begin>', `{ pplT = normalize(vStrand - normal * dot(vStrand, normal) + 1e-6); pplR = fract(sin(floor(vMapUv.x * 700.0) * 12.9898) * 43758.5453); }
     material.specularColor *= vMapUv.y > 0.5 ? 0.02 : 0.35; material.specularF90 = vMapUv.y > 0.5 ? 0.0 : 0.35;
     #include <lights_fragment_begin>`), v => put(put(v, '#include <common>', `#include <common>
     attribute vec4 tangent; varying vec3 vStrand;`), '#include <defaultnormal_vertex>', `#include <defaultnormal_vertex>
@@ -40,7 +43,7 @@ function hair(m) {
     #ifdef USE_SKINNING
     st = skinMatrix * st;
     #endif
-    vStrand = normalMatrix * st.xyz; }`));
+    vStrand = normalMatrix * st.xyz; }`)); const old = m.onBeforeCompile; m.onBeforeCompile = (s, r) => { old(s, r); s.uniforms.pplMany = r ? many(r) : { value: 1 }; };
 }
 // Eyes: the iris lies behind the clear bulge in front, so its picture slides as you look from the side; the wet surface mirrors sun and sky. Vertex colour: the shade of the lids.
 function eye(m) {
