@@ -1,4 +1,5 @@
 // the page tools/nature/natureview.mjs draws (see there)
+import { simpleSky } from '/tools/world/simplesky.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { growOne, growShrubs } from '/src/nature/proctrees.js';
@@ -6,7 +7,10 @@ import { packNear } from '/src/nature/packnear.js';
 import { Vegetation, natureUniforms, skirtMaterial } from '/src/nature/vegetation.js';
 import { createSkirts } from '/src/nature/skirts.js';
 import { TINT } from '/src/nature/placement.js';
+import { createBrush } from '/src/nature/brush.js';
+import { wildPlanner } from '/src/nature/wild.js';
 import { loadGround, groundPatch, setGroundLand } from '/src/nature/ground.js';
+import { createPaint } from '/src/nature/paint.js';
 import { GroundCover, loadCards } from '/src/nature/groundcover.js';
 import { grassCard } from '/src/nature/phplants.js';
 import { planLakes, lakeWater } from '/src/world/lakes.js';
@@ -21,12 +25,13 @@ const rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, sample
 const out = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: { t: { value: rt.texture } }, depthTest: false, vertexShader: 'varying vec2 u; void main() { u = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: 'uniform sampler2D t; varying vec2 u; void main() { gl_FragColor = vec4(texture2D(t, u).rgb, 1.0);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' })); out.frustumCulled = false; const oscene = new THREE.Scene(); oscene.add(out);
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.95;
 // sun, sky, and the sky as an environment
-const sunDir = new THREE.Vector3(), sun = new THREE.DirectionalLight(0xfff0dc, 3.6), dome = new THREE.Mesh(new THREE.SphereGeometry(1500, 32, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: { s: { value: sunDir } }, vertexShader: 'varying vec3 p; void main() { p = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-  fragmentShader: 'varying vec3 p; uniform vec3 s; void main() { vec3 d = normalize(p); float y = max(d.y, 0.0); vec3 c = mix(vec3(0.62, 0.74, 0.88), vec3(0.09, 0.22, 0.52), pow(y, 0.55)); if (d.y < 0.0) c = vec3(0.2, 0.17, 0.12); float k = max(dot(d, s), 0.0); c += vec3(1.0, 0.85, 0.6) * (pow(k, 40.0) * 0.5 + pow(k, 1500.0) * 40.0); gl_FragColor = vec4(c, 1.0); }' }));
+const sunDir = new THREE.Vector3(), sun = new THREE.DirectionalLight(0xfff0dc, 3.6), dome = simpleSky(THREE, sunDir);
 scene.add(dome, sun, sun.target, new THREE.HemisphereLight(0xdde4ea, 0xbdb29b, 0.36)); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.04; Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, near: 1, far: 220 });
 const pm = new THREE.PMREMGenerator(renderer), env = new Map(), U = natureUniforms(THREE); U.uNear.value = 400; U.uWind.value = 1;
 // the land: flat turf, rising behind the pond; the pond as the game cuts it
-const natural = (x, z) => 20 + (z < -40 ? 0.8 * Math.sin(x / 17) + 0.7 : 0.8 * Math.sin(x / 17) * Math.max(0, -z - 20) / 20) + Math.max(0, -z - 95) * 0.28, pond = []; for (let i = 0; i < 26; i++) { const a = i / 26 * Math.PI * 2, k = 1 + 0.16 * Math.sin(a * 3 + 1); pond.push(Math.cos(a) * 30 * k, -70 + Math.sin(a) * 22 * k); }
+// (with --hills the slope behind the pond runs up into ridges a kilometre off)
+const HILLS = !!window.VIEW.hills, sst = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); }, ridge = (x, z) => HILLS && z < -150 ? sst(-150, -900, z) * (150 + 60 * Math.sin(x / 260 + 1) + 34 * Math.sin(x / 97 + z / 180) - 40 * Math.abs(Math.sin(x / 130 + z / 240))) + 7 * sst(-150, -300, z) * Math.sin(x / 41 + z / 57) - Math.max(0, -z - 150) * 0.28 : 0;
+const natural = (x, z) => ridge(x, z) + 20 + (z < -40 ? 0.8 * Math.sin(x / 17) + 0.7 : 0.8 * Math.sin(x / 17) * Math.max(0, -z - 20) / 20) + Math.max(0, -z - 95) * 0.28, pond = []; for (let i = 0; i < 26; i++) { const a = i / 26 * Math.PI * 2, k = 1 + 0.16 * Math.sin(a * 3 + 1); pond.push(Math.cos(a) * 30 * k, -70 + Math.sin(a) * 22 * k); }
 const L = planLakes([[0, pond]], natural), land = (x, z) => L.shape(x, z, natural(x, z));
 const ground = await loadGround(THREE, renderer), R = 160, N = 400, gm = new THREE.MeshStandardMaterial({ map: photo(), roughness: 1 }), gg = new THREE.PlaneGeometry(R * 2, R * 2, N, N); gg.rotateX(-Math.PI / 2);
 { const P = gg.attributes.position; for (let i = 0; i < P.count; i++) P.setY(i, land(P.getX(i), P.getZ(i))); gg.computeVertexNormals(); }
@@ -37,9 +42,13 @@ function photo() { const n = 64, d = new Uint8Array(n * n * 4); for (let j = 0; 
 function solid(c) { const t = new THREE.DataTexture(new Uint8Array([...c.map(v => 255 * v), 255]), 1, 1); t.needsUpdate = true; return t; }
 gm.onBeforeCompile = groundPatch(ground, {}); const gmesh = new THREE.Mesh(gg, gm); gmesh.receiveShadow = true; scene.add(gmesh);
 // what the cover map says: turf south of z = -38 (a yard to the west, a field to the east), wild grass round the pond
-const G = 80, C = new Uint8Array(G * G * 4), D = new Uint8Array(G * G * 4); for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) { const x = -R + (i + 0.5) * 4, z = -R + (j + 0.5) * 4, k = (j * G + i) * 4, turf = z > -38, d = L.dist(x, z); if (turf) { C[k] = 255; D[k] = x < 0 ? 255 : 0; D[k + 1] = x < 0 ? 0 : 255; D[k + 3] = 255; C[k + 2] = 15; } else if (d > 3 && x > 14) { C[k + 2] = 25; C[k + 3] = 30; } else if (d > 3) { C[k + 2] = 200; C[k + 3] = 190; C[k + 1] = 40; } }
+const G = 80, C = new Uint8Array(G * G * 4), D = new Uint8Array(G * G * 4); for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) { const x = -R + (i + 0.5) * 4, z = -R + (j + 0.5) * 4, k = (j * G + i) * 4, turf = z > -38, d = L.dist(x, z); if (turf) { C[k] = 255; D[k] = x < 0 ? 255 : 0; D[k + 1] = x < 0 ? 0 : 255; D[k + 3] = 255; C[k + 2] = 15; } else if (d > 3 && x > 14) { C[k + 2] = 25; C[k + 3] = 30; } else if (d > 3) { C[k + 2] = 200; C[k + 3] = 190; C[k + 1] = HILLS && z < -84 ? 170 : 40; } }
 const map = d => { const t = new THREE.DataTexture(d, G, G); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t; }, cover = { tex: map(C), landTex: map(D), x0: -R, z0: -R, sx: 2 * R, sz: 2 * R, mpp: 4 };
 setGroundLand(ground, cover.landTex, [-R, -R, 2 * R, 2 * R]);
+{ // the painted masks, all at once: a path across the field, a goal mouth, and what the brushes lay by themselves
+  const tex = d => (x, z) => { const i = Math.floor((x + R) / 4), j = Math.floor((z + R) / 4); return i < 0 || j < 0 || i >= G || j >= G ? null : d.subarray((j * G + i) * 4, (j * G + i) * 4 + 4); }, P = createPaint({ THREE, renderer, at: tex(C), land: tex(D) });
+  P.brush([4, 40, 14, 22, 30, 4, 44, -20], 0.3, [-0.95, -0.7, -0.45, 0.85], { soft: 0.7, rag: 0.55, freq: 1.4, grit: 0.35 }); P.brush([4, 40, 14, 22, 30, 4, 44, -20], 0.95, [-0.28, -0.45, -0.28, 0.12], { soft: 0.95, rag: 0.4, freq: 0.7, grit: 0.6 });
+  P.brush([26, 26, 31, 29], 1.7, [-1, -0.6, -0.5, 0.95], { soft: 0.6, rag: 0.45, freq: 0.9, grit: 0.4 }); P.update(0, -20, 1e9); window.PAINT = P; }
 const gl = new GLTFLoader(), cards = await loadCards(THREE, '/assets/pbr/atlas/', { tall: await grassCard(THREE, gl, renderer, ['grass_medium_01', 'grass_medium_02'], 512, 256, '/assets/nature/polyhaven/').catch(e => null), lawn: await grassCard(THREE, gl, renderer, 'grass_bermuda_01', 512, 256, '/assets/nature/polyhaven/', 46).catch(e => null) });
 const GC = new GroundCover(THREE, scene, { ...cover, sx: 2 * R, sz: 2 * R }, at, U, { quality: 1, cards }); GC.shared.uSkyAmb.value.setRGB(0.29, 0.38, 0.52); for (const l of GC.layers) l.U.uCov.value.set(-R - 300, -R - 300, 2 * R + 600, 2 * R + 600);
 { // (the cover map's 300 m of margin, which the grass keeps out of)
@@ -68,11 +77,24 @@ if (window.VIEW.rocks) { const { loadGranite } = await import('/src/nature/grani
 const SK = createSkirts({ THREE, scene, veg, near: (k, v) => skirtMaterial(THREE, U, lib.species.get(k), v), ground, groundAt: at, open: (x, z) => L.dist(x, z) > 0.3, tended: (x, z) => z > -38 ? 1 : 0, month: window.VIEW.month || 6, q: 1 }); GC.shared.uTrunk.value = SK.trunks;
 if (window.VIEW.scrub) { const S = await growShrubs(THREE, renderer, { base: '/assets/pbr/atlas/', raw: true }), all = [...S.sage.list.map((v, i) => ['sage' + i, v]), ...S.chamise.list.map((v, i) => ['chamise' + i, v]), ...S.shrub.list.map((v, i) => ['yard' + i, v])]; // the scrub, then the yards' shrubs: a column of each kind, three deep, nine kinds to a row
   all.forEach(([n, v], i) => put(n, v.geo, v.mats, 0.012, [0, 1, 2].map(k => [-40 - (i % 9) * 3.1 - k * 0.5, -58 - Math.floor(i / 9) * 11 - k * 3.2, 0.9 + ((i * 7 + k * 3) % 5) * 0.05, i + k * 2.1]))); window.scrub = all.map(a => a[0] + ' ' + a[1].geo.index.count / 3); }
+// the brush of the hills (src/nature/brush.js) and the far land it stands on: --hills
+let BR = null; if (HILLS) {
+  const M = 280, g2 = new THREE.PlaneGeometry(2800, 2800, M, M).rotateX(-Math.PI / 2), P = g2.attributes.position; g2.translate(0, 0, -900); for (let i = 0; i < P.count; i++) { const x = P.getX(i), z = P.getZ(i); P.setY(i, land(x, z) - (Math.max(Math.abs(x), Math.abs(z)) < R - 1 ? 6 : 0)); } g2.computeVertexNormals();
+  const n = 700, d = new Uint8Array(n * n * 4); let s = 9; const rnd = () => (s = s * 16807 % 2147483647) / 2147483647, nz = (x, z) => Math.sin(x / 23 + Math.sin(z / 31) * 2) * Math.sin(z / 27 + Math.sin(x / 37) * 2); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const b = rnd() < 0.62 + 0.3 * nz(i * 4, j * 4), v = 0.8 + rnd() * 0.4, c = b ? [0.044 * v, 0.047 * v, 0.029 * v] : [0.19 * v, 0.145 * v, 0.095 * v]; d.set([...c.map(q => 255 * q), 255], (j * n + i) * 4); }
+  const ph = new THREE.DataTexture(d, n, n); ph.magFilter = THREE.LinearFilter; ph.minFilter = THREE.LinearMipmapLinearFilter; ph.generateMipmaps = true; ph.needsUpdate = true; const m2 = new THREE.MeshStandardMaterial({ map: ph, roughness: 1 }); m2.onBeforeCompile = groundPatch(ground, {}); const far = new THREE.Mesh(g2, m2); far.receiveShadow = true; scene.add(far);
+  const grown = await growShrubs(THREE, renderer, { base: '/assets/pbr/atlas/' }), V2 = { THREE, lib: { species: grown }, nearOf: [], order: [], U, opts: { nearShadows: true }, scene }; for (const k of ['_nearMesh', 'nearMat', '_view']) V2[k] = Vegetation.prototype[k]; for (const [, sp] of grown) { sp.near = 22; }
+  const { prepare } = await import('/src/nature/vegetation.js'); await prepare(THREE, renderer, grown.values());
+  const sl = (x, z, o) => { o[0] = (natural(x + 4, z) - natural(x - 4, z)) / 8; o[1] = (natural(x, z + 4) - natural(x, z - 4)) / 8; }, WP = wildPlanner({ veg: V2, slopeAt: sl, biome: (x, z) => z < -420 ? 'chamise' : 'sage', valley: () => 0, house: () => 0, keepOut: () => false }), cv = [0, 0, 0, 0];
+  const cover = (x, z) => { const i = Math.floor((x + R) / 4), j = Math.floor((z + R) / 4); if (i >= 0 && j >= 0 && i < G && j < G) { const k = (j * G + i) * 4; return C.subarray(k, k + 4); } cv[0] = 0; cv[1] = z < 0 ? 175 : 40; cv[2] = 170; cv[3] = 120; return cv; };
+  BR = createBrush({ THREE, scene, veg: V2, U: { ...U, uNear: { value: 22 } }, field: (x, z, o) => WP.field(x, z, cover(x, z), o), groundAt: (x, z) => at(x, z), fine: GC.shared, reach: 560, q: 1.4 });
+}
+// --press: a car has just crossed the lawn and someone has walked over it (src/nature/press.js)
+let PR = null; if (window.VIEW.press) { const { createPress } = await import('/src/nature/press.js'); PR = createPress({ THREE, renderer }); PR.update(26, 14, 100); for (let k = 0; k <= 260; k++) { const s = k * 0.12, x = 16 + s, z = 21 - s * 0.42 + Math.sin(s * 0.22) * 1.4, a = Math.atan2(-0.42 + Math.cos(s * 0.22) * 0.31, 1), c = Math.cos(a), n = Math.sin(a); [[1.35, 0.72], [1.35, -0.72], [-1.35, 0.72], [-1.35, -0.72]].forEach(([u, v], i) => PR.mark('w' + i, x + c * u - n * v, z + n * u + c * v, 0.15, 0.96, 100)); } for (let k = 0; k <= 120; k++) PR.mark('me', 24 + k * 0.05, 25 - k * 0.12, 0.2, 0.7, 100); for (let i = 0; i < 30; i++) PR.update(26, 14, 101.5); }
 window.shoot = (px, pz, up, tx, tz, ty, hour = 15, fov = 55) => {
   const a = (hour - 6) / 12 * Math.PI, c = new THREE.PerspectiveCamera(fov, w / h, 0.1, 2500); sunDir.set(Math.cos(a), Math.max(0.12, Math.sin(a) * 0.85), 0.45).normalize();
   if (!env.has(hour)) { const s = new THREE.Scene(); s.add(dome); env.set(hour, pm.fromScene(s, 0, 1, 3000).texture); scene.add(dome); } scene.environment = env.get(hour);
   c.position.set(px, Math.max(at(px, pz), L.list[0].y - 9) + up, pz); c.lookAt(tx, at(tx, tz) + ty, tz); c.updateMatrixWorld(); const f = new THREE.Vector3(px + (tx - px) * 0.5, at(px, pz), pz + (tz - pz) * 0.5); sun.target.position.copy(f); sun.position.copy(f).addScaledVector(sunDir, 110);
-  U.uSunDir.value.copy(sunDir); U.uSunCol.value.copy(sun.color).multiplyScalar(3.6); U.uTime.value = window.VIEW.time || 3; U.uCam.value.copy(c.position); W.update(3, c, { sunDir, sunCol: U.uSunCol.value, night: 0, day: 1, wind: 0.8, rain: 0 }); LW.update(c); SK.update(9, c); while (SK.left()) SK.update(0, c); GC.update(c); GC.view(c);
+  U.uSunDir.value.copy(sunDir); U.uSunCol.value.copy(sun.color).multiplyScalar(3.6); U.uTime.value = window.VIEW.time || 3; U.uCam.value.copy(c.position); W.update(3, c, { sunDir, sunCol: U.uSunCol.value, night: 0, day: 1, wind: 0.8, rain: 0 }); LW.update(c); SK.update(9, c); while (SK.left()) SK.update(0, c); GC.update(c); GC.view(c); if (BR) { while (BR.update(c, 50)); BR.view(c); }
   renderer.setRenderTarget(rt); renderer.render(scene, c); const n = renderer.info.render.triangles; renderer.setRenderTarget(null); renderer.render(oscene, c); renderer.getContext().finish(); return { n, grab: grab.stats };
 };
-window.S = { THREE, scene, L, veg, GC, W, LW, SK }; window.ready = { lakes: L.list.map(l => +l.y.toFixed(2)), trees: sp, scrub: window.scrub };
+window.S = { THREE, scene, L, veg, GC, W, LW, SK, BR }; window.ready = { lakes: L.list.map(l => +l.y.toFixed(2)), trees: sp, scrub: window.scrub };

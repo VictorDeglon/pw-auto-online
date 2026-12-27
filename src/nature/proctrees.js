@@ -849,7 +849,7 @@ export async function growTrees(THREE, renderer, base = 'assets/pbr/atlas/', opt
 // species records (vegetation library format) from { name: { trans, sway, list: [{ geo, mats }] } }, all baked into one
 // impostor atlas (src/nature/rocks.js uses it too)
 export async function speciesFrom(THREE, renderer, S, opts = {}) {
-  const all = []; for (const [name, sp] of Object.entries(S)) sp.list.forEach((v, i) => all.push({ name, i, ...v }));
+  const all = []; for (const [name, sp] of Object.entries(S)) sp.list.forEach((v, i) => all.push({ ...v, name, i })); // (the species' name, not the model's own: a stone is called round1)
   const cell = opts.cell || 112, cols = opts.cols || 4, rows = Math.ceil(all.length / cols), W = cols * G * cell, H = rows * G * cell;
   const rtA = new THREE.WebGLRenderTarget(W, H, { samples: 4, generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
   rtA.texture.colorSpace = THREE.SRGBColorSpace;
@@ -1047,7 +1047,7 @@ export async function growShrubs(THREE, renderer, opts = {}) {
   for (let i = 0; i < C.length; i++) {
     await idle(); const c = C[i], r = rng(1100 + i), B = new Builder();
     if (c.yucca) { c.grow(B, r); // the stalk's capsule cards went into the leaves after the spears: split them into a third group of their own
-      const L = B.g[1], K = B.spears; B.g[2] = { p: L.p.splice(K * 3), n: L.n.splice(K * 3), u: L.u.splice(K * 2), c: L.c.splice(K * 3) };
+      const L = B.g[1], K = B.spears; B.g[2] = { p: L.p.splice(K * 3), n: L.n.splice(K * 3), u: L.u.splice(K * 2), c: L.c.splice(K * 3), w: L.w.splice(K * 4) };
       const m = [new THREE.MeshStandardMaterial({ map: T.bark, roughness: 0.95 }), new THREE.MeshStandardMaterial({ map: T.yucca, alphaTest: 0.5, roughness: 0.8, side: THREE.DoubleSide }), new THREE.MeshStandardMaterial({ map: T.stalk, alphaTest: 0.5, roughness: 0.9, side: THREE.DoubleSide, name: 'stalk_leaf' })];
       S[c.sp].list.push({ geo: B.geometry(THREE), mats: m }); continue; }
     let photo = null; if (c.tex.sheet) try { const sh = await sheetImage(base, c.tex.sheet); photo = { tones: toneSheets(sh, c.tex.dark || 1), blobs: leafBlobs(sh) }; } catch (e) { /* the drawn leaves, then */ }
