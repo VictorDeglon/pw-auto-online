@@ -9,7 +9,7 @@ UA = {'User-Agent': 'texture-fetch/1.0'}
 SETS = { # name: (Poly Haven id, pixels)
   'sand_dry': ('sand_03', 1024), 'sand_pack': ('dense_sand', 1024), 'sand_wet': ('damp_beach_sand', 1024), 'cobble': ('low_tide_rocks', 512),
   'sandstone': ('worn_rock_natural_01', 1024), 'bluff': ('sandstone_cracks', 1024), 'reef': ('seaside_rock', 1024), 'rockwhite': ('rock_boulder_dry', 512),
-  'rust': ('rusty_metal_04', 1024), 'beam': ('rough_wood', 1024) } # (beam: one sawn face half a metre across, no seams: every pile, cap, stringer and plank of the piers is cut from it)
+  'crumble': ('excavated_soil_wall', 1024), 'sand_loose': ('gravelly_sand', 1024), 'rust': ('rusty_metal_04', 1024), 'beam': ('rough_wood', 1024) } # (beam: one sawn face half a metre across, no seams: every pile, cap, stringer and plank of the piers is cut from it)
 def get(u):
     with urllib.request.urlopen(urllib.request.Request(u, headers=UA), timeout=120) as r: return r.read()
 def one(n):

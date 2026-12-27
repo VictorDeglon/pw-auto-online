@@ -13,6 +13,8 @@ All photo scans are from Poly Haven (https://polyhaven.com), released under CC0 
 | `bluff_*` | sandstone_cracks |
 | `reef_*` | seaside_rock |
 | `rockwhite_*` | rock_boulder_dry |
+| `crumble_*` | excavated_soil_wall |
+| `sand_loose_*` | gravelly_sand |
 | `rust_*` | rusty_metal_04 |
 | `beam_*` | rough_wood |
 
