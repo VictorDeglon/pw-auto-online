@@ -81,11 +81,12 @@ the browser, and the full game has not been run with any of this.** Checks that 
 the old streets' walks), `stonecheck.mjs` (no stone hangs in the air), `squares.mjs` (what stands in each 250 m square).
 
 **Stones.** Each leans with its slope and goes down until its underside touches and a third of its height is buried (`settle` in `kit.js`, `bed` in `dams.js`). Before, 15,397 of 85,587 failed. After: 0 of 26,776 on Mount Woodson, Iron
-Mountain and Lake Poway with its dam; 2 of 50,509 on half the trails. The other half of the trails, most creeks and Ramona's dam want one more run.
+Mountain and Lake Poway with its dam; 2 of 50,509 on half the trails. Then the rest: 0 of 74,343 along the creeks, 0 of 16,444 on Ramona's dam, 2 of 50,306 on the other half of the trails (pebbles of 10 and
+30 cm, a quarter buried where it should be a third).
 
 **Looked at on 27 December.** In the studio: Iron Mountain's gate (weathered timber, the path's edge thins out; the boulder beside it is too white; the gate's look is a guess, the [guide](https://hikingguy.com/hikes/iron-mountain-poway/)
 only says there is one) and top (the path one even brown, its right edge still a clean cut), a guard rail (one even line), Julian's first corner (goods in the windows; a strip of bare dirt between boardwalk and sidewalk, the
-sidewalk plain grey), an emergency phone in the back country (a shrub grows through its foot). In the browser, two views of the thin ledge on Mount Woodson: the settling of stones had laid it along the slope like a ramp. It is set by
+sidewalk plain grey), an emergency phone in the back country (a shrub grew through its foot: phones, mile posts and mailboxes now keep the ground before them clear). In the browser, two views of the thin ledge on Mount Woodson: the settling of stones had laid it along the slope like a ramp. It is set by
 hand again (level, its root 5 m in the ground, measured by `stonecheck.mjs`), **not looked at since**.
 
 **Not yet looked at since they were changed:** the blocks of both dams (eight worn shapes, each pushed askew its own way, lichen above, soil below). Two studio views of Mount Woodson were aimed badly (one inside a bush, one at a bare
