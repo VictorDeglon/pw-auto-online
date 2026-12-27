@@ -85,7 +85,7 @@ export function furnish(R, { THREE, K, B, G, sign, words, Q }) {
 
 // ---------------------------------------------------------------- indoors
 export function plumbing(K, F) {
-  const { box, tube, cyl, W, H } = K, r = K.r, RED = S('plastic', 0x9c2a1e, { bev: 0 }), GALV = S('galv', 0xb9bdbf), DARK = S('steel', 0x2c2e30), WHITE = S('glaze', 0xdfe2e0), BRASS = S('steel', 0xb08a4a), paint = c => S('paint', c, { bev: 0 }), L = F.line, wall = (s, d) => s ? W - d : d;
+  const { box, tube, cyl, W, H } = K, r = K.r, RED = S('paint', 0x6b2a21, { bev: 0 }), GALV = S('galv', 0xb9bdbf), DARK = S('steel', 0x2c2e30), WHITE = S('glaze', 0xdfe2e0), BRASS = S('steel', 0xb08a4a), paint = c => S('paint', c, { bev: 0 }), L = F.line, wall = (s, d) => s ? W - d : d;
   // the sprinkler main down the room, a branch over every other lane, a head on each
   tube([[W * 0.5 + 0.31, H - 0.1, 0.2], [W * 0.5 + 0.31, H - 0.1, F.back - 0.3]], 0.03, RED, 10); for (let z = 1.6; z < F.back - 0.5; z += 3.1) { tube([[0.7, H - 0.13, z], [W - 0.7, H - 0.13, z]], 0.017, RED, 8); for (const x of [0.7, W * 0.32, W * 0.68, W - 0.7]) { cyl(x, z, H - 0.215, H - 0.13, 0.011, BRASS, 8); cyl(x, z, H - 0.225, H - 0.219, 0.024, BRASS, 10, { under: true }); } }
   // conduit up the wall to a grey box, along the ceiling to the lamps
