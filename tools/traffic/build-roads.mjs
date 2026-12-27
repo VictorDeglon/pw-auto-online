@@ -25,10 +25,10 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 export async function gameRoads() {
   const R0 = resolve(dirname(fileURLToPath(import.meta.url)), '../..'), TMP = mkdtempSync(join(tmpdir(), 'gameroads-')); process.on('exit', () => rmSync(TMP, { recursive: true, force: true }));
   cpSync(R0 + '/src', TMP + '/src', { recursive: true }); writeFileSync(TMP + '/package.json', '{"type":"module"}'); const load = f => import(pathToFileURL(join(TMP, f)).href), json = f => JSON.parse(readFileSync(R0 + f, 'utf8'));
-  const { applyLanes, densityOf, driveLanes, inset } = await load('src/world/lanes.js'), { roadFitter } = await load('src/world/roadwidth.js'), { RoadSurface } = await load('src/world/roadsurface.js'), { findRoadEnds, bulbRoads } = await load('src/world/roadends.js'), { tracedTrails } = await load('src/world/trails.js');
+  const { applyLanes, densityOf, driveLanes, inset } = await load('src/world/lanes.js'), { roadFitter } = await load('src/world/roadwidth.js'), { RoadSurface } = await load('src/world/roadsurface.js'), { evenGrades } = await load('src/world/towns/coast/evengrade.js'), { findRoadEnds, bulbRoads } = await load('src/world/roadends.js'), { tracedTrails } = await load('src/world/trails.js');
   const src = readFileSync(R0 + '/poway-data.js', 'utf8'), D = JSON.parse(src.slice(src.indexOf('{'), src.lastIndexOf('}') + 1)), LA = applyLanes(D, json('/data/roads.json'), { clear: roadFitter(D.buildings).clear, density: densityOf(D.buildings) });
   const ends = findRoadEnds(D.roads, D.buildings, D.bounds); for (const e of ends) (D.roads[e.ri].ends || (D.roads[e.ri].ends = []))[e.end] = e;
-  const MID = json('/data/medians.json'), RS = new RoadSurface([...D.roads, ...bulbRoads(ends, D.roads)], D.buildings, { levels: json('/data/roadlevels.json').roads, flush: MID.paint, pave: MID.pave }); RS.traced = tracedTrails(D.roads, D.names); RS.planJunctions();
+  evenGrades(RoadSurface); const MID = json('/data/medians.json'), RS = new RoadSurface([...D.roads, ...bulbRoads(ends, D.roads)], D.buildings, { levels: json('/data/roadlevels.json').roads, flush: MID.paint, pave: MID.pave }); RS.traced = tracedTrails(D.roads, D.names); RS.planJunctions();
   return { D, LA, RS, driveLanes, inset };
 }
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
