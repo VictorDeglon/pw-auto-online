@@ -8,6 +8,7 @@
 //   COAST.wet(points)             does most of this path lie over the sea (footpaths mapped along a pier)?
 //   COAST.water(W, { scene, normals, grab, loadTex, groundAt })     takes the place of W.ocean, once its pictures are in
 //   COAST.more()                  what C gets on top for build(C): sea, bluffs, below, waveAt, walk
+//   COAST.fence(pos)             the wall in the sea, 100 feet out (fence.js), after every step of whoever walks, swims or drives
 //   COAST.air(o)                  coastAir (air.js) for where you stand
 import { createShore } from './shore.js';
 import { createBluffs } from './bluff.js';
@@ -18,7 +19,7 @@ import { createSand, loadSand } from './sand.js';
 import { coastAir } from './air.js';
 import { createStrew, beachLayers, climbs } from './strew.js'; import { bumps } from './loose.js';
 import { loadRocks } from './rocks.js';
-import { coastStock } from './kit.js';
+import { coastStock } from './kit.js'; import { createFar } from './far.js'; import { createFence } from './fence.js';
 export async function createCoast({ THREE, sea, loadJSON = u => fetch(u).then(r => r.ok ? r.json() : null) }) {
   const J = await loadJSON('data/towns/coast/shore.json').catch(() => null); if (!J) return null; setLots(await loadJSON('data/towns/coast/lots.json').catch(() => null)); const S = createShore(J), L = createBluffs(S), CELL = 256, REACH = 460, by = new Map();
   // is there a shore round here at all? A look a cell, kept: inland that is the whole job
@@ -43,11 +44,12 @@ export async function createCoast({ THREE, sea, loadJSON = u => fetch(u).then(r 
   // the brush on the bluffs, for the game's own shrubs (src/nature/brush.js asks spot by spot): wild() says what the land's cover grows; on a cliff by the sea ours goes over it: thick on the rim, clumps down the loose slopes, the wall bare. keep(x, z, r): roads, houses, walks
   const how = { size: 1 }; O.brush = (x, z, out, wild, keep) => { wild(); if (!coastal(x, z)) return; if (O.bare(x, z) && L.kindAt(x, z) < 0) { out[0] = 0; return; } const t = L.brushAt(x, z, how); if (t < 0) return; if (t === 0 || (keep && keep(x, z, 1.5)) || under(x, z, 1.5) > 0) { out[0] = 0; return; } out[0] = Math.min(0.94, t); out[1] = 2.35; out[2] = 0.72 * how.size; out[3] = 0.34; };
   O.rocky = (x, z) => { if (!coastal(x, z)) return false; const q = L.look(x, z); return !!q && q.k >= 0 && q.s > -150; }; // a cliff of ours stands here: no other rock on it (cliffs.js in outer.js)
-  O.air = e => coastAir(e);
-  O.water = async (W, { scene, normals, grab, loadTex }) => { const [foam, tex] = await Promise.all([loadTex('assets/towns/coast/foam.webp', false), loadSand(THREE, loadTex)]); if (!foam || Object.values(tex).some(t => !t.c)) return false; const old = W.ocean, beach = old.beach;
+  O.air = e => coastAir(e); { const hold = createFence({ shore: S, sea }); O.fence = p => coastal(p.x, p.z) || p.y < sea() + 2 ? hold(p) : false; }
+  O.water = async (W, { scene, normals, grab, loadTex }) => { const [foam, tex, FJ] = await Promise.all([loadTex('assets/towns/coast/foam.webp', false), loadSand(THREE, loadTex), loadJSON('data/towns/coast/far.json').catch(() => null)]); if (!foam || Object.values(tex).some(t => !t.c)) return false; const old = W.ocean, beach = old.beach;
     const N = createSea(THREE, scene, { WU: W.WU, normals, foam, seaLevel: sea, shore: S, demAt: (x, z) => L.dem(x, z) ?? -8, land: (x, z, d) => L.bed(x, z, d), grab, beach }), B = createSand(THREE, scene, { WU: W.WU, sea: N, tex, bed: (x, z) => { const q = S.near(x, z, 220); return q && (q.k === 1 || q.k === 3) && q.s < 12 ? L.sheet(x, z) : null; } }), up = N.update;
     let D = null; N.onField = F => { if (!beach || !beach.place) return; const M = F.N * F.N; D ||= new Float32Array(M); const at = (i, j) => F.at(F.cx + (i + 0.5 - F.N / 2) * F.C, F.cz + (j + 0.5 - F.N / 2) * F.C); for (let j = 0; j < F.N; j++) for (let i = 0; i < F.N; i++) { const o = at(i, j); D[j * F.N + i] = o ? o.s : 2000; } beach.place(F.cx, F.cz, F.N, F.C, D, sea()); };
     // what lies loose on the beaches: stones under the cliffs, cobbles, driftwood, dune grass
     const lie = (x, z) => { let d = L.dem(x, z); if (d === null) { blind = true; d = 3; } return L.land(x, z, d); }, T = O.strew = beachLayers(createStrew(THREE, scene, { tex: coastStock(THREE).tex, roam: true, name: 'coast:strew', rocks: loadRocks() }), { shore: S, cliff: climbs(S, lie, L.talus), ground: (x, z) => { const y = lie(x, z); const q = sand(x, z), sh = q && q.s < 0 ? L.sheet(x, z) : null, t = sh === null ? y : L.kindAt(x, z) >= 0 ? Math.max(sh, L.over(y, sh)) : sh; return q && t < 3.4 ? t + bumps(x, z, t) : t; }, keep: (x, z) => under(x, z, 0.4) > 0 || !!(O.road && O.road(x, z, 0.6)) });
-    N.update = (cam, t) => { up(cam, t); B.update(cam); const p = cam.position, on = coastal(p.x, p.z); T.group.visible = on; if (on) { T.group.position.y = sea(); T.update(cam); } }; N.sand = B; N.beach = beach; scene.remove(old.mesh); old.mesh.geometry.dispose(); old.mesh.material.dispose(); W.ocean = O.ocean = N; return true; };
+    const FAR = N.far = FJ ? createFar(THREE, scene, { J: FJ, WU: W.WU, normals, seaLevel: sea, near: () => N.active ? N.mesh : null }) : null;
+    N.update = (cam, t) => { up(cam, t); if (FAR) FAR.update(cam); B.update(cam); const p = cam.position, on = coastal(p.x, p.z); T.group.visible = on; if (on) { T.group.position.y = sea(); T.update(cam); } }; N.sand = B; N.beach = beach; scene.remove(old.mesh); old.mesh.geometry.dispose(); old.mesh.material.dispose(); W.ocean = O.ocean = N; return true; };
   return O; }
