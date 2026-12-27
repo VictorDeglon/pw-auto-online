@@ -19,4 +19,6 @@ export const PATCHES = [
   // 6. shapes in the ground: under wild brush two scans of litter meet, one brick red (sRGB 116 78 53), one grey-brown (108 95 79), each in its raw colour, over a band a sixth as wide as the noise that parts them: red islands with an
   //    outline. Every other layer is brought to a common tone first; so are these now (the leaves keep a third of their own hue), and they go over into each other three times as slowly, broken up by what stands higher
   { file: 'src/nature/ground.js', from: "float t = clamp((kl * 2.0 - 1.0 + (Lk.a - L3.a) * 0.7) * 3.0 + 0.5, 0.0, 1.0); L3 = mix(L3, vec4(Lk.rgb * vec3(0.86, 1.02, 1.12), Lk.a), t);", to: "float t = clamp((kl * 2.0 - 1.0 + (gNoise(pp * 2.7 + 5.0) - 0.5) * 0.8) * 0.8 + (Lk.a - L3.a) * 1.3 + 0.5, 0.0, 1.0); L3 = mix(L3, vec4(mix(Lk.rgb / gMean[9] * gMean[3], Lk.rgb * vec3(0.86, 1.02, 1.12), 0.33), Lk.a), t);" },
+  // 7. the steep ground's rock keeps off what a town has cleared: out in the county it does (index.html, TOWN_CLEAR), in the core it asks only the roads, so ledges could stand on a town's own trail (Blue Sky's upper canyon, under Lake Ramona's dam)
+  { file: 'index.html', from: "clear: (x, z) => offLimits(x, z, 0.3) || inParkingLot(x, z) || (ROADS.onTrail", to: "clear: (x, z) => offLimits(x, z, 0.3) || TOWN_CLEAR.at(x, z) || inParkingLot(x, z) || (ROADS.onTrail" },
 ];
