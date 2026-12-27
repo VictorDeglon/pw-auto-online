@@ -2,14 +2,15 @@
 // The colour belongs to the curb as it was poured: roundwalk.js asks for it while it lays the curb, so paint bends with the curb, goes round a corner's curve, and ends where the curb comes down to a ramp or a drive.
 // (It was laid afterwards, in straight pieces measured from the middle of the street: at every corner the red ran on into the junction while the curb had turned away from it.)
 //   const T = curbTints({ roads, shops, cuts, corners, hw, seed });   T(x, z) -> [r, g, b] | null      at the curb's foot
+//     corner: the share of corners kept red (0.46 by the beach, where every space is fought over)
 //     roads: [[name, type, width, points]]; shops: [[x, z], ...] their middles; cuts, corners: RoadSurface's (planJunctions); hw(ri, s) half the width there
 import { curbPlan, CURB } from './walkway.js';
 const STEP = 0.5, h1 = (x, z) => { const v = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453; return v - Math.floor(v); };
-export function curbTints({ roads, shops = [], cuts = [], corners = [], hw, seed = 11 }) {
+export function curbTints({ roads, shops = [], cuts = [], corners = [], hw, seed = 11, corner = 0.46 }) {
   const G = new Map(), S = new Map(), T = new Map(), k2 = (x, z) => Math.floor(x / 2) * 131072 + Math.floor(z / 2), k16 = (x, z) => Math.floor(x / 16) * 65536 + Math.floor(z / 16), add = (M, k, v) => { const l = M.get(k); l ? l.push(v) : M.set(k, [v]); }; let rs = seed; const rnd = () => (rs = rs * 16807 % 2147483647) / 2147483647, mark = (x, z, c) => add(G, k2(x, z), [x, z, c]);
   for (const b of shops) add(S, k16(b[0], b[1]), b); const shop = (x, z) => { for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const q of S.get(k16(x + a * 16, z + b * 16)) || []) if (Math.hypot(q[0] - x, q[1] - z) < 13) return true; return false; };
   // which corners are kept clear, all the way round to the ramp
-  for (const c of corners) { if (!c.town) continue; const red = c.R > 4 && h1(c.cx, c.cz) < 0.46; add(T, k2(...c.ta), [...c.ta, red]); add(T, k2(...c.tb), [...c.tb, red]); if (!red) continue; const a0 = Math.atan2(c.ta[1] - c.cz, c.ta[0] - c.cx); let da = Math.atan2(c.tb[1] - c.cz, c.tb[0] - c.cx) - a0; if (da > Math.PI) da -= Math.PI * 2; if (da < -Math.PI) da += Math.PI * 2; const n = Math.max(2, Math.ceil(Math.abs(da) * c.R / STEP)), gap = c.ramp ? c.ramp.hw + c.ramp.fl + 0.1 : -1;
+  for (const c of corners) { if (!c.town) continue; const red = c.R > 4 && h1(c.cx, c.cz) < corner; add(T, k2(...c.ta), [...c.ta, red]); add(T, k2(...c.tb), [...c.tb, red]); if (!red) continue; const a0 = Math.atan2(c.ta[1] - c.cz, c.ta[0] - c.cx); let da = Math.atan2(c.tb[1] - c.cz, c.tb[0] - c.cx) - a0; if (da > Math.PI) da -= Math.PI * 2; if (da < -Math.PI) da += Math.PI * 2; const n = Math.max(2, Math.ceil(Math.abs(da) * c.R / STEP)), gap = c.ramp ? c.ramp.hw + c.ramp.fl + 0.1 : -1;
     for (let i = 0; i <= n; i++) { const a = a0 + da * i / n; if (Math.abs(da * (i / n - 0.5)) * c.R > gap) mark(c.cx + Math.cos(a) * c.R, c.cz + Math.sin(a) * c.R, CURB.red); } }
   const kept = (x, z) => { for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const q of T.get(k2(x + a * 2, z + b * 2)) || []) if (Math.hypot(q[0] - x, q[1] - z) < 0.6) return q[2]; return false; };
   roads.forEach((r, ri) => { if (r[1] < 2 || r[1] > 4 || r[2] < 6) return; const p = r[3], cum = [0]; for (let k = 0; k + 3 < p.length; k += 2) cum.push(cum[cum.length - 1] + Math.hypot(p[k + 2] - p[k], p[k + 3] - p[k + 1])); const len = cum[cum.length - 1]; if (len < 12) return;
