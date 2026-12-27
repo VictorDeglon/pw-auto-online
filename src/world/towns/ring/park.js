@@ -3,7 +3,7 @@
 //   cellsOf(sites, { id, size, extra })  -> places for src/world/towns/index.js     farPlace(id, sites, cells)
 import { yard, rng, lin, tone, pick } from './kit.js';
 import { hallOf, hall, farHall, inPoly } from './tiltup.js';
-import { SIGNS } from './lots.js';
+import { SIGNS, LOTS } from './lots.js';
 import { DRAINS } from './sites.js';
 import { bedsOf, bedPoly, drawBeds } from './green.js';
 import { finishTerrace } from './terrace.js';
@@ -42,9 +42,12 @@ function grounds(Y, F, h, r, o) {
       const here = need > 0 && m() < need / left; left--; if (L && x - last > 3.4 && here) { need--; last = x; const kind = pick(r, ['van', 'van', 'van', 'reefer', 'box']), on = d > 22 && r() < 0.3, t = { kind, len: L, r, on, name: kind === 'box' ? null : pick(r, names) }, yy = Math.max(G(X, Z), G(...e.at(x, L * 0.8))) + 0.09; Y.at(X - C.x, yy, Z - C.z, e.tx, e.tz, () => F.at(X - C.x, yy, Z - C.z, e.tx, e.tz, () => trailer(Y, F, t))); C.solid(box(e, x, 0.36 + L / 2, 1.3, L / 2), y - 0.3, y + 4.1); if (on) { const [tx, tz] = e.at(x, 0.36 + L - 1.6), ty = G(...e.at(x, 0.36 + L + 1)) + 0.09; Y.at(tx - C.x, ty, tz - C.z, e.tx, e.tz, () => F.at(tx - C.x, ty, tz - C.z, e.tx, e.tz, () => tractor(Y, F, { r }))); C.solid(box(e, x, 0.36 + L + 2.2, 1.3, 3.0), ty - 0.3, ty + 3.6); } } }
     if (q.free) { const u = q.free > e.L / 2 ? Math.min(e.L - 3.4, q.free + 1.5) : Math.max(3.4, q.free - 1.5), far = D.length && D.every(p => Math.abs(p[0] - u) > 4.4); if (far) { clutter(Y, F, e, u, 2.6, pick(r, ['pallets', 'drums', 'pallets']), r); } } if (d > 13) binPen(Y, F, e, q.docks.length && q.docks[0][0] < e.L / 2 ? e.L - 2.6 : 2.6, d - 2.0, h.look.base, r); if (r() < 0.6 && D.length > 1) clutter(Y, F, e, (D[0][0] + D[1][0]) / 2, 5.2, 'cones', r); if (d > 9) clutter(Y, F, e, q.free > e.L / 2 ? 2.2 : e.L - 2.2, d > 13 ? 3.2 : 5, 'power', r); }
   for (const q of h.court || []) { const d = h.depth.get(q.e.i) || 9; court(Y, F, q.e, -1, q.e.L + 1, d, d + 9.5, 0xe4e1da, 0.07, 'asphalt'); } // the yard the trucks turn in
-  for (const [e, u] of (h.entries || []).slice(0, 5)) { const d = Math.min(7, clearOf(h, e, u, C)); if (d > 1.6) court(Y, F, e, u - 1.7, u + 1.7, 0.03, d, 0xc2beb3, 0.075); } // the walk to the door
+  for (const [e, u] of (h.entries || []).slice(0, 5)) { const d = Math.min(7, clearOf(h, e, u, C)), k = kerbOf(h, e, u), c = 0xaaa69b; if (k > 4.6) { court(Y, F, e, u - 1.7, u + 1.7, 0.03, 3.4, c, 0.075); court(Y, F, e, u - 0.95, u + 0.95, 3.4, k, tone(lin(c), 0.96), 0.07); } else if (k) court(Y, F, e, u - 1.7, u + 1.7, 0.03, k, c, 0.075); else if (d > 1.6) court(Y, F, e, u - 1.7, u + 1.7, 0.03, d, c, 0.075); } // the walk to the door: an apron, then on to where the cars are, if there is a lot in front
   const g = SIGNS[h.id]; if (g) slabSign(Y, F, g[0], g[1], g[2], h.name, 10000 + (h.id * 37 % 4200) - h.id % 5, { col: r() < 0.6 ? tone(h.look.base, 1) : lin(0x8e8a80), trim: lin(h.look.accent || h.look.trim), r });
 }
+// how far out from the door the nearest car park begins, metres; 0: none in front, or the building is in the way
+let lotGrid = null; const inLot = (x, z) => { if (!lotGrid) { lotGrid = new Map(); for (const f of LOTS) { const P = []; let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (let i = 0; i < f.length; i += 2) { P.push([f[i], f[i + 1]]); a = Math.min(a, f[i]); c = Math.max(c, f[i]); b = Math.min(b, f[i + 1]); d = Math.max(d, f[i + 1]); } for (let i = Math.floor(a / 64); i <= Math.floor(c / 64); i++) for (let j = Math.floor(b / 64); j <= Math.floor(d / 64); j++) { const k = i * 65536 + j; (lotGrid.get(k) || lotGrid.set(k, []).get(k)).push(P); } } } return (lotGrid.get(Math.floor(x / 64) * 65536 + Math.floor(z / 64)) || []).some(P => inPoly(x, z, P)); };
+const kerbOf = (h, e, u) => { for (let d = 1.4; d < 24; d += 0.3) { const p = e.at(u, d); if (inPoly(...p, h.P)) return 0; if (inLot(...p)) return d + 0.05; } return 0; };
 const clearOf = (h, e, u, C) => { let d = 1; while (d < 8 && !inPoly(...e.at(u, d + 0.5), h.P)) d += 1; return d; };
 
 // ---------------------------------------------------------------- the far form of them all

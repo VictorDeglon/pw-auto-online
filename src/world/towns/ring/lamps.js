@@ -1,15 +1,15 @@
 // The ring's lamps: the ones the rest of the town has (src/world/lampwork.js), and three more made the same way, for a place built in a yard (kit.js):
 //   Y.lamp(kind, x, y, z, nx, nz, k)      in the frame of whatever is being built; (nx, nz) the way out of the wall, k its size
 //     on a wall: spanish coach barn updown jelly sign pack      hung: its foot at the point, over it a hook     bulb: under a wire     can: under a ceiling
-//   burns(x, z)                           false for a lamp standing there that has given out: it lights no wall either
-// Dark by day, each on at its own moment in the dusk, one in six of the warm ones out. A bulb is traced behind its glass, some ten times as bright as white paper, so the picture's bloom takes it up (src/post.js).
+//   burns(x, z)                           false for a lamp at that place in the world that has given out, one in fourteen: it lights no wall either
+// Dark by day, each on at its own moment in the dusk. A bulb is traced behind its glass, forty times as bright as white paper and more, so the picture's bloom and its star of glare take it up (src/post.js).
 // The nearest dozen of a kind are the whole thing; farther off a light copy of the same outline, as bright.
 import { lampBlocks, farLamps } from '../../lampwork.js';
 import { blockMaterial } from '../../blocks.js';
 export const LAMP = { name: 'set:ring-lamp', customProgramCacheKey: () => '' }; // the bin of a yard the lamps' places are kept in: moved about with everything else that is built there
 const KIND = ['spanish', 'coach', 'barn', 'updown', 'jelly', 'sign', 'pack', 'hung', 'bulb', 'can'], NEAR = 24, MOST = 14, TAU = Math.PI * 2;
 export const lampAt = (B, kind, x, y, z, nx = 0, nz = 1, k = 1) => { let b = B.bins.get(LAMP); if (!b) B.bins.set(LAMP, b = { p: [], n: [], c: [], u: [], e: [], raw: true }); b.p.push(x, y, z); b.n.push(nx, 0, nz); b.c.push(KIND.indexOf(kind), k, 0); b.u.push(0, 0); };
-export const burns = (x, z) => { const q = x * 0.317 + z * 0.731; return q - Math.floor(q) >= 0.16; }; // (blocks.js LAMP_ON)
+export const burns = (x, z) => { const q = Math.round(x * 20) * 0.317 + Math.round(z * 20) * 0.731; return q - Math.floor(q) >= 0.07; };
 
 // the same parts lampwork.js is made of, as much of them as is wanted here
 const PAINT = 0, METAL = 1, RUBBER = 2, LIGHT = 5, PANE = 6, LIT = 7, IRON = [0.045, 0.043, 0.041], RUB = [0.025, 0.025, 0.027], PORC = [0.80, 0.78, 0.72], BRASS = [0.60, 0.44, 0.19], BRONZE = [0.085, 0.06, 0.042];
@@ -36,7 +36,7 @@ const NEW = {
     return F.is(PORC, PAINT, 0.1).lathe([[0.0145, y0], [0.0145, 0.104], [0.018, 0.107]], 10); },
   bulb() { // an amber glass bulb in a rubber socket clipped to the wire; hard to break and never all of them out: they are put up new every spring
     const F = new Bench(), b = [0, -0.092, 0]; F.is(RUB, RUBBER, 0.2).lathe([[0.0155, -0.052], [0.0175, -0.047], [0.0165, -0.02], [0.012, -0.008], [0.0125, 0.002], [0.007, 0.009], [0, 0.0095]], 10); F.is(BRASS, METAL, 0.2).lathe([[0.0125, -0.059], [0.0138, -0.0555], [0.0128, -0.052]], 10);
-    return F.is([0.5, 0.017, 0.0052], PANE, 1, b).lathe([[0, -0.1405], [0.012, -0.1385], [0.0225, -0.129], [0.0282, -0.114], [0.0275, -0.099], [0.021, -0.08], [0.0145, -0.066], [0.0125, -0.057]], 14); },
+    return F.is([0.5, 0.019, 0.0095], PANE, 0, b).lathe([[0, -0.1405], [0.012, -0.1385], [0.0225, -0.129], [0.0282, -0.114], [0.0275, -0.099], [0.021, -0.08], [0.0145, -0.066], [0.0125, -0.057]], 14); },
   can() { // a short tube under a ceiling, its lamp set back in a bright cone
     const F = new Bench(), b = [0, -0.026, 0]; F.is(BRONZE, METAL, 0.3).lathe([[0.061, -0.0755], [0.066, -0.0775], [0.0705, -0.0755], [0.071, -0.07], [0.071, -0.004], [0.079, -0.003], [0.079, 0.001]], 20);
     F.is([0.66, 0.65, 0.62], LIT, 0, b).lathe([[0.036, -0.03], [0.047, -0.052], [0.061, -0.0755]], 20);
@@ -45,7 +45,7 @@ const NEW = {
 const FAR = { // forty to ninety triangles each
   cage: (y0, y1, r0, r1, z, up) => { const F = new Bench().to(0, 0, z); F.is(IRON).lathe([[0, y0 - 0.02], [r0 * 1.12, y0 - 0.006], [r0 * 1.1, y0]], 6, true).lathe([[r1, y1], [r1 * 1.3, y1], [0.02, y1 + up]], 6, true); F.is([1.5, 1.0, 0.62], LIGHT, 0).lathe([[r0, y0], [r1, y1]], 6, true); if (z) F.to(0, 0, 0).is(IRON).rod([0, 0.165, 0], [0, 0.168, z], 0.008, 4).rod([0, -0.08, 0.004], [0, 0.2, 0.004], 0.018, 4); return F; },
   spanish: () => FAR.cage(-0.175, 0.045, 0.058, 0.082, 0.17, 0.064), coach: () => { const F = FAR.cage(-0.135, 0.055, 0.06, 0.09, 0.13, 0.1); return F; }, hung: () => FAR.cage(0.03, 0.3, 0.078, 0.108, 0, 0.12),
-  bulb: () => new Bench().is(RUB, RUBBER, 0).lathe([[0.016, -0.055], [0.013, 0.006]], 5).is([3.1, 1.6, 0.5], LIGHT, 1).lathe([[0, -0.14], [0.026, -0.122], [0.026, -0.098], [0.014, -0.06]], 6),
+  bulb: () => new Bench().is(RUB, RUBBER, 0).lathe([[0.016, -0.055], [0.013, 0.006]], 5).is([6.5, 4.6, 2.4], LIGHT, 0).lathe([[0, -0.14], [0.026, -0.122], [0.026, -0.098], [0.014, -0.06]], 6),
   can: () => new Bench().is(BRONZE).lathe([[0.071, -0.076], [0.071, 0]], 8).is([2.6, 2.4, 2.1], LIGHT, 0).lathe([[0, -0.074], [0.062, -0.0755]], 8),
   barn: () => new Bench().is([0.055, 0.06, 0.058]).rod([0, 0, 0], [0, 0.17, 0.1], 0.0105, 4).rod([0, 0.17, 0.1], [0, 0.1, 0.262], 0.0105, 4).to(0, 0.06, 0.262).lathe([[0.128, -0.12], [0.05, -0.05], [0.02, 0.01]], 8).is([3.0, 2.2, 1.4], LIGHT, 0).lathe([[0, -0.108], [0.118, -0.115]], 8),
   updown: () => new Bench().is([0.05, 0.05, 0.052]).to(0, 0, 0.085).lathe([[0.046, -0.1145], [0.046, 0.1145]], 8).is([2.4, 2.2, 1.9], LIGHT, 0).lathe([[0, -0.112], [0.04, -0.1125]], 8).lathe([[0.04, 0.1125], [0, 0.112]], 8),
@@ -54,15 +54,17 @@ const sized = (THREE, g, k) => { if (k === 1) return g; const q = g.clone(), a =
 const own = (THREE, g, k) => { const q = k === 1 ? g.clone() : sized(THREE, g, k); q.userData = { shared: true }; return q; }; // (kept from one place to the next: src/world/towns/index.js throws the rest away as you leave)
 const model = (THREE, S, kind, k, far) => { const m = S.lampKinds || (S.lampKinds = new Map()), id = kind + '|' + k + '|' + far; if (!m.has(id)) m.set(id, own(THREE, far ? FAR[kind] ? FAR[kind]().done(THREE) : farLamps()[kind] : NEW[kind] ? NEW[kind]().done(THREE) : lampBlocks()[kind], k)); return m.get(id); };
 
+// the town's lamp material with its bulbs as hot as bulbs are; which of them are out is said by `burns`, not by it
+const hot = (m, on) => { const f = m.onBeforeCompile, key = m.customProgramCacheKey; m.onBeforeCompile = (sh, r) => { f(sh, r); sh.vertexShader = sh.vertexShader.replace('step(0.16, q)', '1.0').replace('step(0.03, q)', '1.0'); sh.fragmentShader = sh.fragmentShader.replace('vOn.a * 2.2', 'vOn.a * 6.0').replace('b.x * (rib > 0.5 ? 9.0 : 14.0) + b.y * 1.5', 'b.x * (rib > 0.5 ? 22.0 : 48.0) + b.y * 2.1'); }; m.customProgramCacheKey = () => key.call(m) + '-hot' + on; m.name = 'ring:lamp'; return m; };
 // the lamps of a place, whichever of its yards they were put up in: two meshes a kind, handed out again as you walk
 export function hangLamps(C, B, S) {
   const b = B.bins.get(LAMP); if (!b) return; B.bins.delete(LAMP); const Q = C.ringLamps || (C.ringLamps = street(C, S));
-  for (let i = 0; i < b.p.length; i += 3) { const kind = KIND[b.c[i]], k = b.c[i + 1], id = kind + '|' + k, l = Math.hypot(b.n[i], b.n[i + 2]) || 1; let s = Q.sets.get(id); if (!s) Q.sets.set(id, s = { kind, k, at: [] }); s.at.push({ x: b.p[i], y: b.p[i + 1], z: b.p[i + 2], nx: b.n[i] / l, nz: b.n[i + 2] / l, d: 0 }); } Q.stale = true;
+  for (let i = 0; i < b.p.length; i += 3) { const kind = KIND[b.c[i]], k = b.c[i + 1], out = !burns(C.x + b.p[i], C.z + b.p[i + 2]), id = kind + '|' + k + (out ? '|out' : ''), l = Math.hypot(b.n[i], b.n[i + 2]) || 1; let s = Q.sets.get(id); if (!s) Q.sets.set(id, s = { kind, k, out, at: [] }); s.at.push({ x: b.p[i], y: b.p[i + 1], z: b.p[i + 2], nx: b.n[i] / l, nz: b.n[i + 2] / l, d: 0 }); } Q.stale = true;
 }
 function street(C, S) {
-  const { THREE, K, group } = C, time = S.lampTime || (S.lampTime = { value: 0 }), mat = S.lampMat || (S.lampMat = blockMaterial({ value: K.T && K.T.wear ? K.T.wear.c : null }, C.night, time)), Q = { sets: new Map(), stale: true }, M = new THREE.Matrix4(); let was = [1e9, 1e9];
+  const { THREE, K, group } = C, time = S.lampTime || (S.lampTime = { value: 0 }), mat = S.lampMat || (S.lampMat = hot(blockMaterial({ value: K.T && K.T.wear ? K.T.wear.c : null }, C.night, time), 1)), dead = S.lampDead || (S.lampDead = hot(blockMaterial({ value: K.T && K.T.wear ? K.T.wear.c : null }, { value: 0 }, time), 0)), Q = { sets: new Map(), stale: true }, M = new THREE.Matrix4(); let was = [1e9, 1e9];
   const put = () => { const ball = new THREE.Box3(), v = new THREE.Vector3(); for (const s of Q.sets.values()) for (const q of s.at) ball.expandByPoint(v.set(q.x, q.y, q.z)); const round = ball.getBoundingSphere(new THREE.Sphere()); round.radius += 1;
-    for (const s of Q.sets.values()) for (const far of [0, 1]) { const k = far ? 'B' : 'A'; if (s[k]) { group.remove(s[k]); s[k].dispose(); } const m = s[k] = new THREE.InstancedMesh(model(THREE, S, s.kind, s.k, far), mat, far ? s.at.length : Math.min(MOST, s.at.length)); m.name = 'ring:lamp:' + s.kind + (far ? ':far' : ''); m.boundingSphere = round; m.receiveShadow = true; group.add(m); } Q.stale = false; };
+    for (const s of Q.sets.values()) for (const far of [0, 1]) { const k = far ? 'B' : 'A'; if (s[k]) { group.remove(s[k]); s[k].dispose(); } const m = s[k] = new THREE.InstancedMesh(model(THREE, S, s.kind, s.k, far), s.out ? dead : mat, far ? s.at.length : Math.min(MOST, s.at.length)); m.name = 'ring:lamp:' + s.kind + (far ? ':far' : ''); m.boundingSphere = round; m.receiveShadow = true; group.add(m); } Q.stale = false; };
   const deal = (x, y, z) => { was = [x, z]; for (const s of Q.sets.values()) { for (const q of s.at) q.d = Math.hypot(q.x - x, q.y - y, q.z - z); s.at.sort((p, q) => p.d - q.d); let a = 0, n = 0; const most = Math.min(MOST, s.at.length); for (const q of s.at) { M.set(q.nz, 0, q.nx, q.x, 0, 1, 0, q.y, -q.nx, 0, q.nz, q.z, 0, 0, 0, 1); if (q.d < NEAR && a < most) s.A.setMatrixAt(a++, M); else s.B.setMatrixAt(n++, M); }
     for (const [m, c] of [[s.A, a], [s.B, n]]) { m.count = c; m.visible = c > 0; m.instanceMatrix.needsUpdate = true; } } };
   C.each((dt, n, you) => { time.value = performance.now() / 1000 % 3600; if (!you) return; const x = you.x - C.x, z = you.z - C.z; if (Q.stale) { put(); was = [1e9, 1e9]; } if (Math.hypot(x - was[0], z - was[1]) > 3) deal(x, you.y ?? 0, z); }); return Q;

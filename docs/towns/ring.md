@@ -41,9 +41,9 @@ Leaves are 8 scanned sprigs and 5 drawn blades on one sheet; they sway. Close be
 
 ## Lamps (`lamps.js`)
 - `Y.lamp(kind, x, y, z, nx, nz, k)` in the frame being built. `spanish coach barn updown jelly sign pack` are the game's own (`src/world/lampwork.js`); `hung` (an iron lantern on a rod), `bulb` (under a wire) and `can` (under a ceiling) are made the same way here. The nearest 14 of a kind within 24 m are whole, the rest a light copy.
-- A bulb is traced behind its glass at ten times white or more, and that is what the picture's bloom takes up. A flat shape a little over white (what all of these were) does not bloom. What glows with no bulb to see is `Y.B` material `glow`; its red says how: over 1.4 it burns by day too, under 0.6 a lit panel, between them a lens, grey by day and five times as bright at night.
-- One in six of the warm lamps is out, by where it stands (`burns(x, z)`), and a dead one lights nothing: ask before drawing its light.
-- Light on things is `Y.wash` sheets: `Y.pour` over the floor under a lamp, `Y.beam` on the wall it hangs on. They add up: under a row of lamps keep each near 0.13, a wall near 0.3.
+- A bulb is traced behind its glass at some forty times white (three times what the shared lamps have), and that is what the picture's bloom takes up. A flat shape a little over white (what all of these were) does not bloom. What glows with no bulb to see is `Y.B` material `glow`; its red says how: over 1.4 it burns by day too, under 0.6 a lit panel, between them a lens, grey by day and five times as bright at night.
+- One lamp in fourteen is out, by where it stands in the world (`burns(x, z)`), and a dead one lights nothing: ask before drawing its light.
+- Light on things is `Y.wash` sheets: `Y.pour` over the floor under a lamp, `Y.beam` on the wall it hangs on (it fades out before its own edge). Keep a sheet within a centimetre of the floor: whatever stands behind it glows at the foot. They add up: under a row of lamps keep each near 0.13, a wall near 0.3.
 - Geometry kept from one place to the next has `userData.shared`, or the game frees it as you leave.
 
 ## Reflections (`reflect.js`)
