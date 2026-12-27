@@ -4,7 +4,7 @@ export const PATCHES = [
   // 9. tiles at their true size: the clay scan has some 25 tiles across and 12 courses, the concrete one 16 and 13; at 2.2 and 2.0 m a repeat a tile was 9 to 12 cm wide. The shader's own tone per tile (0.28 by 0.34 m) now falls on the scan's tiles
   { file: 'src/world/surfaces.js', from: "clay: roofMaterial(THREE, T.roof_clay, U, { tile: 2.2,", to: "clay: roofMaterial(THREE, T.roof_clay, U, { tile: 4.6," },
   { file: 'src/world/surfaces.js', from: "tile: roofMaterial(THREE, T.roof_tile, U, { tile: 2.0,", to: "tile: roofMaterial(THREE, T.roof_tile, U, { tile: 4.4," },
-  // 10. the street kit's mat and pots at a door that stands back from the frame's line (Y.doorD: how far behind it, a town's own lots say)
+  // 10. the street kit's mat and pots at a door that stands back from the frame's line (Y.doorD: where the door is out from it, under 0 behind, a town's own lots say)
   { file: 'src/world/streetplan.js', from: "const py = H.porch(B), P = pt(Y.door + 0.48, 0.5);", to: "const py = H.porch(B), dd = Y.doorD || 0, P = pt(Y.door + 0.48, dd + 0.5);" },
   { file: 'src/world/streetplan.js', from: "put('pots', ...pt(Y.door - 0.05, 0.42), r() * 6,", to: "put('pots', ...pt(Y.door - 0.05, dd + 0.42), r() * 6," },
   { file: 'src/world/streetplan.js', from: "...pt(Y.door + 0.95, 0.55), out + 0.3,", to: "...pt(Y.door + 0.95, dd + 0.55), out + 0.3," },
