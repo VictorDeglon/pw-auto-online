@@ -1,5 +1,7 @@
 // The materials of the old town, shared by every place in it (one of each for the whole game, made once): what a timber street is made of.
 //   wood   painted or bare boards. Paint peels to grey wood along the grain, first at edges, at the foot and where the weather gets it; a drawn-on corner is never sharp
+//   oak    the train's varnished oak: wood's grain through a clear coat that has yellowed, gone brown in patches and worn off where hands, boots and rain get it (peel: how much of it)
+//   gloss  the train's metal, worn by where on the engine it is (corner positions are the car's own metres): soot from the stack back along the top, oil round the rods, road dirt low down, chips to primer and rust
 //   hard   everything of metal, enamel and plastic, each corner with its own shine, rust and glow, so a whole street's ironwork is one mesh
 //   roof   composition shingles: tabs, slots and grit on courses that are really stepped (kit.js shingles)
 //   room   window glass with a room behind it: the ray through the glass is followed to the walls of a box, its floor and a row of things standing half way in
@@ -18,7 +20,7 @@ export const preview = () => typeof window === 'undefined' || !!globalThis.VIEW 
 const HEAD_V = '#include <common>\nattribute vec4 aE; attribute vec4 aW; varying vec4 vE; varying vec4 vW; varying vec2 vM; varying vec3 vPw;';
 // how much of its own colour each kind of thing keeps, after the photographs measured against the running game (docs/towns/old-poway.md, "Light and colour"): sun, sky and grade add theirs on top, so what is
 // painted here has to be duller than what is seen. The shared light belongs to all of Poway; if it changes, change these
-export const CHROMA = { wood: 0.78, hard: 0.86, gloss: 1, soft: 0.88, paver: 0.8, flag: 0.78, dg: 0.6, ballast: 0.55, kit: 0.86 };
+export const CHROMA = { wood: 0.78, hard: 0.86, gloss: 1, oak: 1, soft: 0.88, paver: 0.8, flag: 0.78, dg: 0.6, ballast: 0.55, kit: 0.86 };
 const HEAD_F = '#include <common>\n' + LAMP_HEAD + 'uniform sampler2D uPeel; varying vec4 vE; varying vec4 vW; varying vec2 vM; uniform float uNt, uChroma; float oSun = 1.0, oAo = 1.0, oH = 0.0; vec3 oTint = vec3(1.0); float gVarn = 0.0; float gRel = 0.0, gBare = 0.0, gChip = 0.0;\n' + WEAR + WEAR_BUMP + /* glsl */`
 float eD(vec4 e) { return min(min(e.x, e.y - e.x), min(e.z, e.w - e.z)); }
 float eRound(float d, float r) { float q = clamp(r - d, 0.0, r); return sqrt(max(r * r - q * q, 0.0)) - r; } // a planed edge: a small quarter round
@@ -65,7 +67,7 @@ reflectedLight.indirectDiffuse *= vColor.a * mix(vec3(1.16, 1.0, 0.82), vec3(1.0
 
   // ---- wood. uv: across the board and along it, in metres. Every board is cut from one of eight planks (tools/towns/old-poway/surfaces.py: rings, knots, splits, 0.3 m by 2.4 m each), at its own height and either way round;
   // map: how the wood's own colour strays from the board's, normalMap: not a normal but its height, 4 mm deep. The grain, the splits and the board's own small tilt catch the sun and shade each other
-  M.wood = own(new THREE.MeshStandardMaterial({ map: mine('boards_c', false), normalMap: mine('boards_h', false), vertexColors: true, roughness: 1, metalness: 0 }), 'wood', sh => {
+  const woody = oak => sh => {
     sh.vertexShader = sh.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\nfloat pk = floor(fract(aW.w * 13.7) * 8.0), px = clamp(uv.x, 0.0, 0.3) / 0.3; vMapUv = vec2((pk + 0.03 + 0.94 * (fract(aW.w * 29.3) > 0.5 ? 1.0 - px : px)) / 8.0, uv.y / 2.4 + aW.w * 3.1); vNormalMapUv = vMapUv;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '').replace('#include <color_fragment>', /* glsl */`
 { vec3 g = texture2D(map, vMapUv).rgb * 2.0; float L = clamp(dot(g, vec3(0.3, 0.6, 0.1)), 0.2, 1.7), far = 1.0 - nearK(), d = eD(vE), sd = vW.w * 17.0; gBare = vW.y; oH = texture2D(normalMap, vMapUv).r; vec3 hue = g / max(0.15, L); float split = 1.0 - smoothstep(0.18, 0.62, oH);
@@ -80,14 +82,13 @@ reflectedLight.indirectDiffuse *= vColor.a * mix(vec3(1.16, 1.0, 0.82), vec3(1.0
   float keep = mix(smoothstep(0.24, 0.66, fl), 0.5, ft); vec3 bare = mix(mix(col * 1.08, grey * mix(1.0, clamp(lm * 4.2, 0.2, 1.0), 0.8), 0.24 + 0.36 * smoothstep(0.42, 0.92, big)), col * vec3(0.86, 0.81, 0.76), keep) * mix(0.35, 1.0, clamp(L, 0.0, 1.0)) * (0.8 + 0.3 * L) * mix(vec3(1.0), hue, 0.85) * (1.0 - 0.25 * crk); // stained boards: silver where the weather took the stain (no lighter than the stain lets it be), dark where it holds, in long streaks down the grain, checked along it
   diffuseColor.rgb = mix(mix(paint, mix(grey, paint * 0.7, 0.35) * (1.0 - 0.4 * nook) * (1.0 - 0.3 * crk), gChip), bare, vW.y);
   float run = wFlake(vec2(vM.x * 1.3 + sd, vM.y * 0.12), 1.3); diffuseColor.rgb *= 1.0 - vW.z * (0.18 + 0.62 * smoothstep(0.45, 0.95, run)) * vec3(0.62, 0.7, 0.82);
-  // varnished (a peel below nothing says so: the train's oak): the grain shines through the colour, all of it kept, and it takes a soft light
-  if (vW.x < -0.005) { gVarn = 1.0; diffuseColor.rgb = col * mix(0.55, 1.0, clamp(L, 0.0, 1.0)) * (0.82 + 0.26 * L) * mix(vec3(1.0), hue, 0.5) * (1.0 - 0.45 * split) * (0.9 + 0.2 * fd) * (1.0 - vW.z * smoothstep(0.45, 0.95, run)); }
+  //VARNISH
   // nailed to its studs: two heads every 0.61 m, never quite in line, each in its dent; iron stains bare wood black along the grain and paint a thin brown
   vec2 nq = vec2(min(vE.x, vE.y - vE.x) - 0.019 - 0.007 * fract(vW.w * 53.1), abs(fract((vE.z - 0.05 - 0.03 * fract(vW.w * 19.7)) / 0.61 + 0.5) - 0.5) * 0.61); float nl = step(0.075, vE.y) * step(vE.y, 0.33) * step(0.45, vE.w) * step(0.004, vW.x + vW.y) * (1.0 - far), nr = length(nq), head = nl * (1.0 - smoothstep(0.0027, 0.0041, nr)), dent = nl * (1.0 - smoothstep(0.0036, 0.0075, nr)), seep = nl * exp(-nq.x * nq.x / 2.6e-5 - nq.y * nq.y / 0.0013) * (0.35 + 0.65 * fract(vW.w * 71.3 + floor(vE.z / 0.61) * 0.37));
   diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * mix(vec3(0.62, 0.42, 0.28), vec3(0.3, 0.29, 0.31), vW.y), seep * mix(0.45, 0.8, vW.y)); diffuseColor.rgb = mix(diffuseColor.rgb * (1.0 - 0.45 * dent), vec3(0.1, 0.075, 0.06), head * mix(0.55, 0.9, vW.y));
   float lin = 1.0 - smoothstep(0.0, 0.004, d); diffuseColor.rgb *= 1.0 - 0.35 * lin * (1.0 - far); oAo = (1.0 - 0.75 * split) * (1.0 - 0.3 * (1.0 - smoothstep(0.0, 0.016, d)) * (1.0 - far));
   gRel = eRound(d, 0.007) - 0.0009 * gChip - 0.0003 * coat + 0.0003 * lip - 0.0004 * crk - 0.0009 * dent + 0.0004 * head; }`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(mix(0.68 + 0.14 * vW.x, 0.9, max(gChip, vW.y)), 0.34, gVarn);')
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(mix(0.68 + 0.14 * vW.x, 0.9, max(gChip, vW.y)), mix(0.3 + 0.24 * wFlake(vM.yx * 0.7, 0.9), 0.88, gBare), gVarn);')
       .replace('#include <normal_fragment_maps>', /* glsl */`
 { float k = 1.0 - smoothstep(16.0, 40.0, length(vViewPosition)), e = max(1.0 / 2048.0, 0.5 * max(length(dFdx(vMapUv)), length(dFdy(vMapUv)))), amp = mix(0.55, 1.5, max(gBare, gChip)) * k; vec3 bT = tbn[0], bB = tbn[1], bN = tbn[2]; // (paint fills the grain, but not all of it)
   vec2 g = vec2(texture2D(normalMap, vMapUv + vec2(e, 0.0)).r - oH, texture2D(normalMap, vMapUv + vec2(0.0, e)).r - oH) * (0.004 / (e * 2.4)) * amp, lean = (fract(vec2(vW.w * 41.3, vW.w * 97.1)) - 0.5) * vec2(0.09, 0.03) * step(0.0001, vW.w);
@@ -95,7 +96,12 @@ reflectedLight.indirectDiffuse *= vColor.a * mix(vec3(1.16, 1.0, 0.82), vec3(1.0
 #if NUM_DIR_LIGHTS > 0
   if (k > 0.02) { vec3 S = directionalLights[0].direction; vec2 s = vec2(dot(bT, S), dot(bB, S)); float sl = length(s), sn = dot(bN, S), q = 0.0; if (sn > 0.0 && sl > 0.05) { s /= sl; for (int i = 1; i < 4; i++) { float w = 0.0011 * float(i * i); q = max(q, (texture2D(normalMap, vMapUv + s * w / 2.4).r - oH) * 0.004 - w * sn / sl); } oSun = 1.0 - min(0.8, k * amp) * smoothstep(0.0, 0.0008, q); } }
 #endif
-}`); });
+}`);
+    sh.fragmentShader = sh.fragmentShader.replace('  //VARNISH', oak ? /* glsl */`  { gVarn = 1.0; gChip = 0.0; coat = 0.0; lip = 0.0; crk *= 0.25; float rim = (1.0 - smoothstep(0.0, 0.02, d)) * (1.0 - far), wl = vW.x * (0.05 + 0.95 * smoothstep(0.42, 0.95, big * 0.6 + n * 0.4) + 0.5 * rim), gone = mix(1.0 - smoothstep(wl - 0.16, wl + 0.12, fl * 0.35 + n * 0.65), wl, ft) * step(0.01, vW.x), age = smoothstep(0.42, 0.95, wFlake(vM * vec2(0.9, 0.2) + sd * 0.41, 1.7));
+    vec3 oakC = col * mix(0.42, 1.0, clamp(L, 0.0, 1.0)) * (0.78 + 0.32 * L) * mix(vec3(1.0), hue, 0.55) * (1.0 - 0.55 * split) * (0.8 + 0.36 * fd) * mix(vec3(1.0), vec3(0.6, 0.47, 0.36), 0.6 * age), dry = mix(col * vec3(0.72, 0.68, 0.66), grey * 1.15, 0.5) * (0.5 + 0.5 * L) * (1.0 - 0.55 * split); gBare = gone;
+    diffuseColor.rgb = mix(oakC, dry, 0.85 * gone); diffuseColor.rgb *= 1.0 - min(0.9, vW.z * (0.25 + 0.9 * smoothstep(0.45, 0.95, run))) * vec3(0.7, 0.78, 0.88); } // (it wears thin before it is gone: no hard edge to it)` : ''); };
+  const planks = () => new THREE.MeshStandardMaterial({ map: mine('boards_c', false), normalMap: mine('boards_h', false), vertexColors: true, roughness: 1, metalness: 0 });
+  M.wood = own(planks(), 'wood', woody(false)); M.oak = own(planks(), 'oak', woody(true)); M.oak.userData.patina = { style: 'rough', hair: 0, edge: 0, grain: 0.1, dust: 0.12, runs: 0.1 };
   M.wood.userData.patina = { style: 'rough', hair: 0, edge: 0, grain: 0.35, dust: 0.7, runs: 0.35 };
 
   // ---- hard
@@ -109,8 +115,35 @@ reflectedLight.indirectDiffuse *= vColor.a * mix(vec3(1.16, 1.0, 0.82), vec3(1.0
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nif (vW.w > 0.01) totalEmissiveRadiance += vColor.rgb * (vW.w > 0.5 ? (vW.w - 0.5) * 2.0 * 6.0 : vW.w * 2.0 * 14.0 * smoothstep(0.12, 0.5, uNt));'); };
   M.hard = own(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1 }), 'hard', hardly);
   M.hard.userData.patina = { style: 'metalpaint', edge: 0, hair: 0.5 };
-  // enamel a crew wipes down every morning: the engine's. (The weathering all painted metal gets lays pale dust on what faces up, and a black boiler went grey-blue with it)
-  M.gloss = own(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1 }), 'gloss', hardly); M.gloss.userData.patina = { style: 'metalpaint', edge: 0, hair: 0.2, dust: 0.05, runs: 0.05, marks: 0.6 };
+  // the train's metal, and its wear by where it is: x along the car, y up from the rail (kit.js: on the train 'hard' means this). The weathering all painted metal gets elsewhere lays pale dust on what
+  // faces up, and a black boiler went grey-blue with it: what lies on an engine is soot, oil and brown road dirt
+  M.gloss = own(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1 }), 'gloss', sh => {
+    sh.vertexShader = sh.vertexShader.replace('attribute vec4 aE;', 'varying vec3 vLp; varying vec3 vLn; attribute vec4 aE;').replace('vE = aE;', 'vE = aE; vLp = position; vLn = normal;');
+    sh.fragmentShader = sh.fragmentShader.replace('varying vec4 vE;', 'varying vec3 vLp; varying vec3 vLn; float gRo = 0.5, gMe = 0.0; float gV1(vec2 i) { return fract(sin(dot(i, vec2(127.1, 311.7))) * 43758.5453); } float gV(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(gV1(i), gV1(i + vec2(1.0, 0.0)), f.x), mix(gV1(i + vec2(0.0, 1.0)), gV1(i + 1.0), f.x), f.y); } varying vec4 vE;').replace('#include <color_fragment>', /* glsl */`
+{ float d = eD(vE), up = vLn.y, side = 1.0 - smoothstep(0.55, 0.95, abs(up)); vec3 p = vLp, c = vColor.rgb; float lum = dot(c, vec3(0.3, 0.6, 0.1)); vec2 s = vec2(p.x + p.z * 0.61, p.y + p.z * 0.37); gMe = vW.y; gRo = vW.x; bool lit = vW.w > 0.01;
+  float big = gV(s * 1.3 + 7.0) * 0.65 + gV(s * 2.9 + 3.0) * 0.35, mid = gV(s * 7.0 + 1.0) * 0.6 + gV(s * 17.0) * 0.4, fine = wFlake(s * 1.3, 0.13), fl = wFlake(s.yx + 0.37, 0.53), lane = mix(p.x, p.z, step(0.7, abs(vLn.x))), run = wFlake(vec2(lane + 0.3, p.y * 0.05 + big * 0.02), 0.6), thin = wFlake(vec2(lane * 2.7, p.y * 0.1 + 0.6), 0.61);
+  diffuseColor.rgb = c * (0.82 + 0.34 * big) * (0.97 + 0.06 * fine); gRo += 0.14 * (big - 0.4) + 0.08 * (mid - 0.5);
+  // metal goes brown in the air, bright again where it is rubbed; a little green in brass's corners
+  float brass = step(c.b * 1.5, c.r) * gMe, tarn = (0.25 + 0.75 * smoothstep(0.3, 0.75, big * 0.6 + mid * 0.4)) * smoothstep(0.35, 0.7, gMe); diffuseColor.rgb *= mix(vec3(1.0), vec3(0.5, 0.39, 0.28), 0.8 * tarn); gRo += 0.2 * tarn; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.09, 0.17, 0.12), brass * 0.4 * (1.0 - smoothstep(0.0, 0.014, d)) * fine);
+  // enamel chipped to primer, then rust: in clusters and along edges
+  float lim = vW.z * (0.85 * smoothstep(0.55, 0.82, big) + 0.6 * (1.0 - smoothstep(0.0, 0.014, d)) * smoothstep(0.35, 0.7, mid)), n = fine * 0.35 + fl * 0.65, on = step(0.02, lim) * (1.0 - brass); gChip = (1.0 - smoothstep(lim - 0.05, lim, n)) * on; float ring = (1.0 - smoothstep(lim, lim + 0.05, n)) * on;
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.2, 0.105, 0.07) * (0.7 + 0.6 * fine), 0.75 * ring); diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.3, 0.13, 0.05), vec3(0.1, 0.05, 0.03), wFlake(s, 0.31)), gChip * 0.94); gMe *= 1.0 - gChip; gRo = mix(gRo, 0.9, max(gChip, 0.6 * ring));
+  if (!lit) {
+  // rust weeps from bolts and seams; chalk where the dome's valves spit and the injector drips
+  float weep = side * smoothstep(0.58, 0.92, thin) * (0.35 + 0.65 * step(0.2, lum)) * min(1.0, 0.25 + vW.z * 1.6); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.22, 0.105, 0.045), 0.72 * weep); gRo = mix(gRo, 0.75, 0.6 * weep);
+  float chalk = side * smoothstep(0.5, 0.85, run) * exp(-(p.x + 0.36) * (p.x + 0.36) * 7.0) * smoothstep(0.7, 1.1, p.y) * (1.0 - smoothstep(2.3, 2.7, p.y)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.36, 0.33, 0.27), 0.42 * chalk); gRo = mix(gRo, 0.8, 0.6 * chalk);
+  // soot: thick by the stack and thinner back along the top, washed down the sides in streaks
+  float drift = 0.28 + 0.72 * exp(-abs(p.x - 1.3) * 0.6), top = smoothstep(0.2, 0.85, up), soot = max(top * drift * (0.35 + 0.65 * smoothstep(0.2, 0.7, big * 0.6 + mid * 0.4)), side * smoothstep(0.3, 0.95, run) * smoothstep(1.0, 1.75, p.y) * drift * 0.85), pipe = step(length(vec2(p.x - 1.74, p.z)), 0.175) * step(1.72, p.y);
+  float h = clamp((p.y - 1.75) / 1.6, 0.0, 1.0); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * mix(mix(vec3(0.78, 0.55, 0.28), vec3(0.5, 0.36, 0.42), smoothstep(0.03, 0.2, h + 0.1 * (mid - 0.5))), mix(vec3(0.5, 0.56, 0.68), vec3(1.0), smoothstep(0.24, 0.5, h)), smoothstep(0.14, 0.3, h + 0.08 * (big - 0.5))), 0.7 * pipe); soot = max(soot, pipe * smoothstep(0.72, 1.0, h + 0.3 * (run - 0.45)) * 0.9); // a hot pipe: straw, violet, blue, and its lip black
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.03, 0.027, 0.024) * (0.7 + 0.7 * fine), min(0.92, soot)); gMe *= 1.0 - 0.9 * soot; gRo = mix(gRo, 0.9, soot);
+  // brown dirt thrown up from the road bed, and dust lying on what faces up low down
+  float dirt = clamp((1.0 - smoothstep(0.2, 1.05, p.y)) * (0.18 + 0.95 * smoothstep(0.3, 0.75, mid * 0.5 + big * 0.5)) + top * (1.0 - smoothstep(0.9, 1.2, p.y)) * 0.6 * mid, 0.0, 0.86); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.15, 0.107, 0.07) * (0.8 + 0.4 * fine), dirt * 0.8); gMe *= 1.0 - 0.8 * dirt; gRo = mix(gRo, 0.93, dirt);
+  // black oil, wet, slung about by the rods
+  float oil = (1.0 - smoothstep(0.55, 1.05, p.y)) * smoothstep(0.56, 0.72, gV(s * 3.1 + 9.0) * 0.6 + gV(s * 9.0 + 2.0) * 0.4); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.018, 0.015, 0.013), 0.82 * oil); gRo = mix(gRo, 0.16, oil); gMe *= 1.0 - oil; }
+  gRel = eRound(d, 0.004) - 0.0005 * gChip + 0.0011 * gV(s * vec2(3.0, 4.0) + 5.0) + 0.0001 * mid; } // rolled plate is never true: its shine wavers`)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(gRo, 0.06, 1.0);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = clamp(gMe, 0.0, 1.0);')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nif (vW.w > 0.01) totalEmissiveRadiance += vColor.rgb * (vW.w > 0.5 ? (vW.w - 0.5) * 2.0 * 6.0 : vW.w * 2.0 * 14.0 * smoothstep(0.12, 0.5, uNt));'); });
+  M.gloss.userData.patina = { style: 'metalpaint', edge: 0, hair: 0.2, dust: 0.03, runs: 0.03, marks: 0.7 };
 
   // ---- shingles: eight tabs a course, eight courses, grit; the roof's colour comes with the corners
   M.roof = own(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.96, map: canvas(1024, 512, (c, w, h) => { let s = 5; const r = () => (s = s * 16807 % 2147483647) / 2147483647, tw = w / 8, th = h / 4;
