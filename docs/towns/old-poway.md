@@ -1,7 +1,7 @@
 # Old Poway and Poway Road
 
-Zones 2, 3 and 4 of [ZONES.md](../ZONES.md). Code: `src/world/towns/old-poway.js` and `src/world/towns/old-poway/`; trees: `data/towns/old-poway/trees.js`, made by
-`tools/towns/old-poway/trees.py`. No downloaded models or textures: everything is built in code on the game's own scans.
+Zones 2, 3 and 4 of [ZONES.md](../ZONES.md). Code: `src/world/towns/old-poway.js` and `src/world/towns/old-poway/`; trees: `data/towns/old-poway/parktrees.js` and `trees.js`, made by
+`tools/towns/old-poway/parktrees.py` and `trees.py`. No downloaded models or textures: everything is built in code on the game's own scans.
 
 ## What stands there
 
@@ -13,7 +13,7 @@ Zones 2, 3 and 4 of [ZONES.md](../ZONES.md). Code: `src/world/towns/old-poway.js
 | Midland Road | mercantile with a two-floor porch, two rows of shops with a different front each, packing house with a water tower, clinic, back lot | `shopfronts.js`, `midland.js` |
 | Civic centre | library, sheriff's station, city hall, fire station; community centre, pool, courts | `stucco.js`, `civic.js` |
 | Poway Road, west to east | tiled arcade (1986) with its pads, timber and steel remodel (2019), mansard (1974), bank with drive-up, filling station, stucco box (1994), folded-roof glass front (1961), drive-through, auto court (1978); each with its own sign and a service side of doors, meters, pipes, bins | `strips.js`, `roadside.js` |
-| Everything between | cottages by the old town, low 1958-72 ranches, small centres of six kinds along Poway Road; 355 trees traced from the public aerial, 93 on the verge | `rules.js` |
+| Everything between | cottages by the old town, low 1958-72 ranches, small centres of six kinds along Poway Road; trees traced from the public aerial, 93 on Poway Road's verge | `rules.js`, `planting.js` |
 
 Shop names and brands are made up; street and place names are real. Shared pieces: `kit.js` (sheet for signs, automatic winding, near/main groups), `mats.js` (wood that peels along the grain, iron that rusts, stepped shingles,
 rooms behind glass), `parts.js`, `frame.js`.
@@ -35,6 +35,19 @@ rooms behind glass), `parts.js`, `frame.js`.
   measurements. Heights then come from the picture itself. One photograph alone was up to 0.4 m out.
 - The game is then drawn from that same camera at the hour whose sun falls the same way, and put beside the photograph.
 
+## Craft: what grows, and where
+- Three sources, in this order (`planting.js`): the photographs, for the trees that make their pictures (the big pine over the station, the grey gum at its corner, the pepper over the barn's fence), stood by the solved
+  cameras; the aerial, for every crown of the park with its width and colour (169 of them: a crown is ground that is greener than red and blue and darker than a lawn; largest circle first); the city's street tree list,
+  for which kinds stand on Midland and on Poway Road, one kind to a stretch.
+- Colour in the aerial says the kind: an oak is dark and blue-green, a sycamore or gum pale and greyish, a pepper or cottonwood yellow-green. Within 13 m of the creek it is sycamore, cottonwood and willow.
+- A tree is as tall as one of its kind is whose crown is that wide (`FORM`). Nine kinds are the town's own (`trees.js`); their leaves turn with the month.
+- Where a photograph shows open ground, no crown is planted, whatever the aerial says: before the station it is bare.
+- Small plants by the station's rail and the barn's fence are the game's leaf-by-leaf ones (`verdure.js`): the full plant within 75 m, a thin one inside it farther off.
+
+## Craft: colour
+- The same point measured in the photograph and in the running game, from the same camera: sunlit redwood boards 0.35 saturation against 0.83 (and much lighter in the photograph), yard ground 0.17 to 0.40 against 0.58, the far hill 0.26 against 0.28. Sun, sky and
+  grade each add colour, so what is painted here has to be duller than what is seen: `CHROMA` in `mats.js`, one number a material. If the shared light changes, change those and nothing else.
+
 ## Reference
 Forms checked against Wikimedia Commons photographs (looked at only, nothing copied into the game): "Heritage Museum", "Old Poway Park Speeder" (CC BY-SA 4.0), "Poway Midland Railroad, November 2024" (CC BY-SA 2.0),
 "September 2007" and "Poway midland railroad" (CC BY 2.0), "Poway Depot", "Poway Midland Railroad" (CC BY-SA 3.0). Aerials: USGS NAIP, public domain. Park furniture, paths and track: OpenStreetMap contributors, ODbL.
@@ -48,7 +61,7 @@ Over on triangles: the park green and the west centre. Over on draws: nearly all
 ## What was seen, and where
 - **In the running game (a real graphics chip, afternoon light, 27 December):** the station from the places of three photographs, the barn from two, the barn at night, the train, Midland Road's north row, the library's back. The shapes of the station and the barn match their photographs closely. The shade under eaves was far too dark and blue, paint peeled evenly like camouflage, the yard was too orange, the lamps by the barn's name threw almost no light.
 - **Without a browser, with the real scans, sun and shadows (the software renderer):** what was corrected after that: the barn's front with its new name board, the new engine and the orange cars, City Hall's entrance, the sheriff's arcade, the fire station, the bank, both shop rows, the library.
-- **Written after both and not seen yet:** sunlight thrown back into shade, the stronger lamps and how they are picked, the calmer yard ground (shader changes: all of the town's materials compile in Node with the game's own patches in three.js, but no browser has drawn them), how much calmer the stucco's dirt is there. The software renderer draws cloth grey (awnings, hoses): that is the renderer, the game has their colours.
+- **Written after both and not seen yet:** sunlight thrown back into shade, the stronger lamps and how they are picked, the calmer yard ground (shader changes: all of the town's materials compile in Node with the game's own patches in three.js, but no browser has drawn them), how much calmer the stucco's dirt is there.
 - **By numbers only:** every other place on Poway Road, the park's hall, green and museum with the new materials; the rules over about 4,600 footprints.
 
 ## Not done

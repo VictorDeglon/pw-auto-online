@@ -7,7 +7,7 @@ import { CAR, wheelset, yard } from './rail.js';
 import { barnYard } from './yard.js';
 import { barnGreen } from './verdure.js';
 const TR = 0x5e2320, RF = 0x4a433c, BR = 0x5a3a25, STRAP = 0xb9bbb2, ENAMEL = 0xa9c4ae;
-const RED = [0xb27f52, 0x9a6b45, 0xc08f5e, 0x7e563b, 0xa67450, 0xcb9b6a, 0x8a6142, 0xb58a5a], DRK = [0x70452d, 0x5b3826, 0x7e5135, 0x663e28], HON = [0xb8844e, 0xa87340, 0xc4945c, 0x9c6a3a];
+const RED = [0xcca27a, 0xb28a68, 0xdab48c, 0x91694d, 0xbf946e, 0xe4c098, 0xa2785b, 0xd0aa80], DRK = [0x70452d, 0x5b3826, 0x7e5135, 0x663e28], HON = [0xdcae7a, 0xca9966, 0xe8c08c, 0xb88758];
 const STEEL = { rough: 0.62, metal: 0.3, rust: 0.22 }, OLD = { bare: 1, grime: 0.6 };
 
 export function barn(P, C0) {
@@ -22,7 +22,7 @@ export function barn(P, C0) {
   const holes = [...S.filter(d => d[4]).map(d => [d[0], d[1], d[2], g.z1, 1]), ...N.filter(d => d[4]).map(d => [d[0], d[1], d[2], g.z0, -1])];
   const share = q => { const [x, y0, z] = q, y = y0 - fl; if (z > g.z1 - 0.02 || z < g.z0 + 0.02) return 1; let s = 0.008 + (x < g.b && z < g.zw ? 0.02 : 0); for (const [dx, w, h, dz, n] of holes) { const e = (dz - z) * n, u = Math.max(0, Math.abs(x - dx) - w * 0.3), v = Math.max(0, y - h * 0.7), d2 = e * e + u * u + v * v; s += w * h * e / (6.28 * Math.pow(d2 + 0.7, 1.5)); } return Math.min(0.6, s); };
   P.at(0, fl, 0, 0, () => {
-    const wo = { bare: 0.62, peel: 0, grime: 0.42, pitch: 0.29, tones: RED, vary: 0.24 }, put = (L, y0, y1, o = {}) => { P.batten(0, L, y0, y1, BR, { ...wo, dusk: [2.4, y1 + (o.gable ? o.gable.h : 0), 0.42], ...o }); weather(P, 'batten', 0, L, y0, y1, { open: o.open, weather: 1.2 }); };
+    const wo = { bare: 0.62, peel: 0, grime: 0.32, pitch: 0.29, tones: RED, vary: 0.24 }, put = (L, y0, y1, o = {}) => { P.batten(0, L, y0, y1, BR, { ...wo, dusk: [2.4, y1 + (o.gable ? o.gable.h : 0), 0.42], ...o }); weather(P, 'batten', 0, L, y0, y1, { open: o.open, weather: 1.2 }); };
     const back = (p, q, y0, y1, o = {}) => P.under(share, () => P.wall(q, p, 0, L => P.batten(0, L, y0, y1, 0x3f3226, { bare: 1, grime: 0.6, bw: 0, pitch: 0.29, z: 0.035, gable: o.gable && { ...o.gable, shed: o.gable.shed ? -o.gable.shed : 0 }, open: (o.open || []).map(v => ({ ...v, x0: L - v.x1, x1: L - v.x0 })) })));
     const wall = (p, q, y1, o = {}, fn) => { P.wall(p, q, 0, L => { put(L, o.y0 ?? lo, y1, o); if (o.gable && o.wet !== 0) tongues(P, L, y1, o.gable, o.open); if (fn) fn(L); }); if (o.back !== 0) back(p, q, o.y0 ?? lo, y1, o); };
     const corner = (x, y1, z = 0.036) => P.board([x, lo, z], [x, y1, z], 0.17, 0.045, BR, { bare: 1, grime: 0.6, up: [0, 0, 1] }), fixed = (x, y, w, h, l) => P.win(x, y, w, h, { trim: TR, sash: TR, lights: l, style: 'fixed', peel: 0.18, room: { kind: ROOM.hall, night: 0.3, day: 0.12, blind: 0 } });

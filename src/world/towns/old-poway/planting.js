@@ -6,7 +6,7 @@
 import './trees.js';
 import { CREEK } from './green.js';
 import { LOOP } from './rail.js';
-import { STATION } from './yard.js';
+import { YARD, depth } from './yard.js';
 import PARK from '../../../../data/towns/old-poway/parktrees.js';
 import TREES, { VERGE } from '../../../../data/towns/old-poway/trees.js';
 import { bedPlants } from './beds.js';
@@ -21,7 +21,7 @@ const tall = (sp, r, h) => { const f = FORM[sp] || [1.2, 5, 12]; return Math.max
 // grey gum at the station's street corner (w02, w11), the pepper that hangs over the barn's fence (w08, w10), the small orange pistache by the rail and the red one behind the tower (w02),
 // the dense light-green wall left of the barn's tracks and the tall ones behind it (w10)
 export const BY_PHOTO = [['parkpine', -136, -1127, 28], ['eucalyptus', -116.7, -1072.6, 15.5], ['schinus', -121.4, -1147.6, 9.2], ['pistache', -144.9, -1049.6, 4.4], ['pistache', -152.6, -1099.8, 5.6],
-  ['schinus', -150.2, -1158.6, 8.4], ['cottonwood', -152.4, -1168.4, 13.5], ['oak', -155.8, -1174, 10.5], ['cottonwood', -145.6, -1191.6, 16], ['cottonwood', -139.8, -1199.6, 15], ['grove', -131.4, -1204.6, 14], ['schinus', -145.4, -1126.4, 8.6], ['oak', -123.2, -1037.4, 10.5], ['schinus', -117.4, -1045.6, 9]];
+  ['schinus', -150.2, -1158.6, 8.4], ['cottonwood', -152.4, -1168.4, 13.5], ['oak', -155.8, -1174, 10.5], ['cottonwood', -145.6, -1191.6, 16], ['cottonwood', -139.8, -1199.6, 15], ['grove', -131.4, -1204.6, 14], ['schinus', -145.4, -1126.4, 8.6], ['schinus', -117.4, -1045.6, 9]];
 
 // the park, crown by crown. In the aerial an oak is dark and blue-green; a sycamore and a gum are pale and greyish; a pepper, a cottonwood and a camphor are yellow-green
 const ofPark = (x, z, r, R, G, B) => { const L = 0.3 * R + 0.59 * G + 0.11 * B, warm = (G - B) / L, grey = (G - R) / L, wet = lineD(CREEK, x, z), h = hash(x, z, 1);
@@ -36,7 +36,7 @@ export const STANDS = (() => { const out = []; const put = (sp, x, z, h, r) => o
   // before the station the photograph (w02) shows open ground; the shade on it falls from trees beside and behind whoever took it
   const open = (x, z) => x > -139 && x < -121.5 && z > -1062 && z < -1033;
   const free = (x, z, r) => out.every(q => Math.hypot(q[1] - x, q[2] - z) > Math.max(3.2, (q[4] + r) * 0.62));
-  for (let i = 0; i < PARK.length; i += 6) { const [x, z, r] = [PARK[i] / 10, PARK[i + 1] / 10, PARK[i + 2] / 10]; if (open(x, z) || !free(x, z, r)) continue; const sp = ofPark(x, z, r, PARK[i + 3], PARK[i + 4], PARK[i + 5]); put(sp, x, z, tall(sp, r, hash(x, z, 2)), r); }
+  for (let i = 0; i < PARK.length; i += 6) { const [x, z, r] = [PARK[i] / 10, PARK[i + 1] / 10, PARK[i + 2] / 10]; if (open(x, z) || depth(YARD, x, z) > -r * 0.6 || !free(x, z, r)) continue; const sp = ofPark(x, z, r, PARK[i + 3], PARK[i + 4], PARK[i + 5]); put(sp, x, z, tall(sp, r, hash(x, z, 2)), r); }
   for (let i = 0; i < TREES.length; i += 3) { const [x, z, r] = [TREES[i] / 10, TREES[i + 1] / 10, TREES[i + 2] / 10]; if (inPark(x, z) || lineD(LOOP, x, z, true) < 2.4) continue; const h = hash(x, z);
     const sp = x > -112 && x < 60 && z < -820 ? (z < -1030 ? pick(h, [['oak', 70], ['camphor', 14], ['schinus', 16]]) : pick(h, [['camphor', 26], ['sweetgum', 26], ['pistache', 22], ['oak', 26]])) : x < -900 && x > -1500 ? pick(h, [['oak', 28], ['sweetgum', 16], ['eucalyptus', 16], ['schinus', 14], ['fernpine', 10], ['pine', 10], ['crape', 6]]) : pick(h, [['schinus', 20], ['oak', 20], ['eucalyptus', 16], ['camphor', 12], ['fernpine', 10], ['palm_queen', 10], ['olive', 7], ['jacaranda', 5]]);
     put(sp, x, z, tall(sp, r, hash(x, z, 2)), r); }
