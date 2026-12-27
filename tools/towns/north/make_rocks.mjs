@@ -9,10 +9,11 @@ const blade = o => (x, y, z, info) => { const L = o.x1 - o.x0, t = Math.max(-0.2
 const KINDS = {
   // Potato Chip Rock, after a photograph (Commons, "Potato Chip Rock.jpg", CC BY-SA 4.0): one great smooth dome, parted by an upright joint, hairline cracks where its skin is loosening; and a sheet of that skin which has
   // come away: it lies along the dome's back, follows its curve up, and runs on alone into the air, levelling out to a hand's thickness at the tip
-  chip: ['chip', [8, 16], 0.35, 2.75, both([
-    stone({ c: [0, -1.2, 0], h: [2.95, 3.35, 2.2], r: 1, turn: [0.0, 0.03, 0.0], seed: 92, chips: 0, shells: 0.014, joints: 2, split: [1, 0.12, 0.8, 0.018, -1] }), stone({ c: [0.08, -1.5, 0.05], h: [2.95, 3.35, 2.2], r: 1, turn: [0.0, 0.03, 0.0], seed: 92, chips: 0, shells: 0.03, joints: 1, split: [1, 0.12, 0.74, 0.018, 1] }),
-    stone({ c: [-2.0, -0.5, 1.4], h: [1.5, 1.0, 1.0], r: 1, turn: [0.5, 0.1, 0.05], seed: 95, chips: 1, shells: 0.04, joints: 1 }), stone({ c: [1.6, -0.45, -1.4], h: [1.2, 0.9, 1.0], r: 1, turn: [1.3, 0.05, 0.1], seed: 97, chips: 1, shells: 0.04, joints: 1 }),
-    blade({ x0: -1.75, x1: 1.45, y: c => 1.53 + 3.2 * (0.7 * c - 0.375 * c * c), th: c => 0.027 + 0.105 * (1 - c), half: c => 0.86 - 0.3 * c - 0.3 * c * c, lean: 0.05, cup: -0.06 })], 0.012)],
+  // (it stands on a slope that falls half a metre for each: the ground runs from 4.1 at its uphill end to 1.1 at the other, so the dome goes all the way down to 0 and nothing of it hangs)
+  chip: ['chip', [8, 16], 0.2, 3.25, both([
+    stone({ c: [0, 0.7, 0], h: [2.95, 3.35, 2.2], r: 1, turn: [0.0, 0.03, 0.0], seed: 92, chips: 0, shells: 0.014, joints: 2, split: [1, 0.12, 0.8, 0.018, -1] }), stone({ c: [0.06, 0.53, 0.04], h: [2.95, 3.35, 2.2], r: 1, turn: [0.0, 0.03, 0.0], seed: 92, chips: 0, shells: 0.014, joints: 1, split: [1, 0.12, 0.77, 0.018, 1] }),
+    stone({ c: [2.05, 1.05, 1.65], h: [1.0, 0.95, 0.85], r: 1, turn: [0.5, 0.1, 0.05], seed: 95, chips: 1, shells: 0.03, joints: 1 }), stone({ c: [1.0, 2.0, -2.05], h: [1.2, 1.15, 0.95], r: 1, turn: [1.3, 0.05, 0.1], seed: 97, chips: 1, shells: 0.03, joints: 1 }),
+    blade({ x0: -1.75, x1: 1.45, y: c => 3.43 + 3.2 * (0.7 * c - 0.375 * c * c), th: c => 0.027 + 0.105 * (1 - c), half: c => 0.86 - 0.3 * c - 0.3 * c * c, lean: 0.05, cup: -0.06 })], 0.012)],
   // the giant beside the trail: as high as a house, parted by one curved joint, its cap riding on it
   giant: ['giant', [7, 20], 0.5, 2.55, both([stone({ c: [0, 1.25, 0], h: [1.72, 1.3, 1.5], r: 0.8, turn: [0.3, 0.03, 0.04], seed: 111, chips: 4, shells: 0.07, joints: 1 }), stone({ c: [0.12, 3.05, 0.02], h: [1.62, 0.86, 1.42], r: 0.78, turn: [0.42, 0.02, -0.1], seed: 113, chips: 4, shells: 0.08, joints: 0 }), stone({ c: [-1.75, 0.55, 0.9], h: [0.7, 0.55, 0.65], r: 0.7, turn: [1.4, 0.1, 0.1], seed: 117, chips: 6, shells: 0.05, joints: 1 })], 0.01)],
   // one boulder cleft from top to bottom, the halves a shoulder's width apart
@@ -25,7 +26,7 @@ const KINDS = {
   worn1: ['worn', [0.4, 4], 0.4, 1.45, stone({ c: [0, 0.75, 0], h: [1.2, 0.72, 0.92], r: 1, turn: [0.4, 0.05, 0.1], seed: 151, chips: 1, joints: 0 })],
   worn2: ['worn', [0.4, 4], 0.35, 1.5, stone({ c: [0, 0.6, 0], h: [1.3, 0.55, 1.0], r: 1, turn: [1.2, 0.08, -0.05], seed: 157, chips: 2, joints: 0 })],
 };
-const HI = { chip: 15000, giant: 12000, cleft: 11000, roofed: 9000, peeling: 9000, worn: 1800 }, LO = 0.14, FINE = { chip: 184, giant: 132, cleft: 132, roofed: 132, peeling: 140, worn1: 60, worn2: 60 };`;
+const HI = { chip: 15000, giant: 12000, cleft: 11000, roofed: 9000, peeling: 9000, worn: 1800 }, LO = 0.14, FINE = { chip: 214, giant: 132, cleft: 132, roofed: 132, peeling: 140, worn1: 60, worn2: 60 };`;
 let src = readFileSync(join(ROOT, 'tools/nature/make_granite.mjs'), 'utf8'); const a = src.indexOf('const T = Math.PI, KINDS = {'), b = src.indexOf('function mesh(f, R, N)'); if (a < 0 || b < 0) throw new Error('make_granite.mjs has changed: its KINDS are not where they were');
 src = (src.slice(0, a) + KINDS + '\n' + src.slice(b)).replace('N = 88;', 'N = FINE[name];').replace("'assets/nature/rocks/granite.bin'", "'assets/towns/north/rocks.bin'").replace('Math.min(5, names.length)', 'Math.min(3, names.length)'); if (!src.includes('FINE[name]')) throw new Error('make_granite.mjs has changed: no N = 88');
 const f = join(ROOT, 'build/cache/make_rocks_run.mjs'); mkdirSync(dirname(f), { recursive: true }); mkdirSync(join(ROOT, 'assets/towns/north'), { recursive: true }); writeFileSync(f, src);
