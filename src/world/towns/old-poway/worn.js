@@ -16,8 +16,8 @@ export function paint(P) {
   for (const [, ...f] of MAP.paths) for (let i = 2; i + 3 < f.length; i += 2) { const a = [f[i] - f[i - 2], f[i + 1] - f[i - 1]], b = [f[i + 2] - f[i], f[i + 3] - f[i + 1]], la = Math.hypot(...a), lb = Math.hypot(...b); if (la < 3.5 || lb < 3.5) continue; const c = (a[0] * b[0] + a[1] * b[1]) / la / lb; if (c > 0.72) continue; const d = Math.min(5, la * 0.5, lb * 0.5); P.brush([f[i] - a[0] / la * d, f[i + 1] - a[1] / la * d, f[i] + b[0] / lb * d, f[i + 1] + b[1] / lb * d], 0.6, [-0.7, -0.8, -0.5, 0.6], { soft: 0.8, rag: 0.5, grit: 0.3 }); }
   // the ways nobody laid: platform to the tables, hall to the bandstand, museum round its back to the bins, bridge to the lawn, barn doors to the turntable end
   for (const [r, ...p] of [[0.55, -133, -1064, -137, -1052, -131, -1046], [0.6, -164, -1118, -174, -1108, -184, -1100], [0.5, -164, -1072, -158, -1076, -154, -1088], [0.55, -183, -1158, -190, -1149, -198, -1143], [0.7, -131, -1159, -128, -1150, -124, -1140], [0.5, -205, -1129, -200, -1140, -191, -1148]]) P.brush(p, r, [-0.7, -0.85, -0.55, 0.62], { soft: 0.75, rag: 0.55, freq: 1.2, grit: 0.35 });
-  // along the track: ballast thrown out, oil, nothing much alive for a stride each side
-  const L = LOOP.flat(); P.brush([...L, L[0], L[1]], 2.0, [-0.85, -0.6, -0.7, 0.6], { soft: 0.45, rag: 0.35, grit: 0.3 }); for (const s of SPURS) P.brush(s.flat(), 1.9, [-0.85, -0.6, -0.7, 0.6], { soft: 0.45, rag: 0.35, grit: 0.3 });
+  // along the track: ballast thrown out, oil, the crew keeps it clean: no grass in it, nor for a stride each side
+  const L = LOOP.flat(); P.brush([...L, L[0], L[1]], 2.7, [-1, -1, -0.8, 0.7], { soft: 0.25, rag: 0.2, grit: 0.3 }); for (const s of SPURS) P.brush(s.flat(), 2.7, [-1, -1, -0.8, 0.7], { soft: 0.25, rag: 0.2, grit: 0.3 });
   // the creek's banks stay wet: long and dark
   P.brush(CREEK.flat(), 4.2, [0.35, 0.95, 0.75, 0], { soft: 0.7, rag: 0.5, freq: 0.9 });
   // under the big trees: shade, roots and their own litter; the grass gives up toward the trunk
