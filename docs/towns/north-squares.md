@@ -31,10 +31,10 @@ Made by `tools/towns/north/squares.mjs --write`. Squares of 250 m, north up, wes
 .ttthtttttttt
 ..tt.tt.tht..
 .tttttt.tttp.
-....tt.ttttrr
+....tt.ttttpr
 .tttttttttthh
 .ptpthth..phh
-.h.tht....hhr
+.h.tht....hhh
 .tttht....rrh
 .rttht....r.t
 .rhhthttt..pt
@@ -44,65 +44,65 @@ Made by `tools/towns/north/squares.mjs --write`. Squares of 250 m, north up, wes
 
 ## Zone 10 Mount Woodson
 
-0 of 108 looked at. The top left square's corner: x 4250, z -7000.
+0 of 117 looked at. The top left square's corner: x 4250, z -7000.
 
 ```
-..rr..rr.....
-.rhr.hrhh....
-.thhthhhhhhhh
-.rrttrhhhhhhh
+..hht.rr.....
+.hhh.hrhh....
+.hhhthhhhhhhh
+.hrttrhhhhhhh
 .rrthttrrthhh
 ..ttrrrrrrtth
-.ttthhhhrr...
-....rrrrrrhr.
-....ptrrhrh..
-.tttttthr....
-.tthr.rrr.r..
-.hphhrrrrrr..
+.ttthhhhhr..h
+....rrrphhhhh
+....ptrrhhhhh
+.tttttthr..hh
+.tthr.rrrhhh.
+.hphhhhhhhp..
 ```
 
 ## Zone 11 High Valley, the estates
 
-0 of 142 looked at. The top left square's corner: x 2250, z -4750.
+0 of 143 looked at. The top left square's corner: x 2250, z -4750.
 
 ```
 .............
 .hhhhtttt....
-.hhhpphth....
+.hhhhhhth....
 .hhhhhhtthrph
-.phhhhhtpphhp
-.hhhhhrrrhhhr
-.hhhrrh.rhhhh
-.ttrrhp....hr
-.t..rp..tt...
+.hhhhhhtphhhh
+.hhhhhrrrhhhh
+.hhhhrh.rhhhh
+.hhhhhp....hp
+.th.rp..tt...
 .t.....hhhhhh
-.tt....hhprhh
-.tttttttprhrr
+.tt....hhhhhh
+.tttthhhhrhhh
 .tphhh.......
 .hhhhhh....tt
-.thhhhh....t.
+.hhhhhh....t.
 .thhhh....ptt
-.ph.hp...ttt.
+.hh.hh...ttt.
 ```
 
 ## Zone 13 Sycamore, Iron Mountain
 
-0 of 155 looked at. The top left square's corner: x 2000, z -750.
+0 of 161 looked at. The top left square's corner: x 2000, z -750.
 
 ```
 ......................
-.h..rrr.......hrhhh...
+.hh.rrr.......hhhhh...
 .hh.hhh.......rhhhrr..
-.hrhhh........rrhhr...
-.hhr..........hrrhr...
-.hh............rrhr...
-.hrh......rrrrrr.hh...
-...h...rrrr......rrr..
-...rhpr..hhh..r...r...
-.rrhhhhhhhhhhrr..rrr..
-.ttttrhhhhhhhrr..r..rr
-.tptttrrrrrrh....r...r
-.....ttt.rrr.....r...r
+.hhhhh........rhhhr...
+.hhr..........hhhhp...
+.hh...........hhhhh...
+.hhh......hhhhhp.hh...
+..hh..phhhhp.....phr..
+...hhhhh.hhh..r...h...
+.hhhhhhhhhhhhrr..rhhh.
+.tttthhhhhhhhhr..r..hh
+.tpttthhrrrrh....r...h
+.....ttt.rrr.....r...p
 .......r.rrr.....r....
 .......r.r.r.....r....
 ..........tr..tttr....
