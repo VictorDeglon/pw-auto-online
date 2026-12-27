@@ -12,6 +12,7 @@ import { under, keep, ours, cut, onFloor, SHAPES } from './coast/floors.js';
 import { coronet, coronetPlants, coronetSkip, CORONET } from './coast/coronet.js';
 import { gather, fewer } from './coast/kit.js';
 import { deepen } from './coast/depth.js';
+import { BLOCKS } from './coast/blocks.js';
 import { coastLook, coastPlan } from './coast/streets.js';
 import { sunsetDrive, drivePlants, driveSkip, DRIVE } from './coast/drive.js';
 const at = (P, s) => { const l = Math.hypot(P.ux, P.uz), p = [P.ox + P.ux / l * s, P.oz + P.uz / l * s]; return { x: p[0], z: p[1] }; };
@@ -20,7 +21,7 @@ export default {
   id: 'coast', boxes: BOXES, // (shore streets no neighbourhood names)
   regions: ['point-loma', 'ocean-beach', 'mission-beach', 'mission-bay', 'pacific-beach', 'la-jolla', 'torrey-pines', 'del-mar', 'solana-beach', 'rancho-santa-fe', 'encinitas', 'carlsbad', 'oceanside', 'camp-pendleton', 'coronado', 'imperial-beach', 'pacific'],
   look: coastLook, plan: coastPlan, // what each beach town builds, paints and lets the salt have (streets.js)
-  yard: coastYard, // a house's front yard made the coast's, right after the game planned it
+  dress: coastYard, // (Y, o, H, rnd): the front yard the game has just planned for a house, made the coast's (asked for in requests.md; `yard`, the game's hook of that sort, replaces the plan and draws the whole lot itself)
   shapes: SHAPES, onFloor, // the ground at the piers' heads; is there a floor of ours at (x, z)
   cutRoad: cut, // (name, points) -> [points, ...]: a street or path runs up to the floors laid here and stops there; [] when all of it is ours
   skipRoad: ours, // (name, points): the boardwalk, the pier decks and the Cove's walk are laid here, wall, sand and all
@@ -38,6 +39,7 @@ export default {
     { id: 'la-jolla-cove', ...COVE, r: 620, near: 420, build: one(cove, { carpet: 'felt', rubber: 'felt', 'in:gloss': 'trim', 'in:paint': 'trim', paint: 'trim', roof: 'wood', siding: 'wood', planks: 'wood', iron: 'steel' }) },
     ...WALKRUNS.map(w => ({ id: 'walk-' + w.i, x: w.x, z: w.z, r: 560, near: 330, build: one(C => walkRun(C, w)) })),
     ...RINGSITES.map(q => ({ ...q, r: 700, near: 460, build: one(fireRings) })),
+    ...BLOCKS.map(b => ({ ...b, r: 330, near: 290, build: one(b.build, { iron: 'steel', leather: 'gloss', rubber: 'dark' }) })), // the car parks, shop fronts and beds of every block (blocks.js)
     { id: 'comber', ...COMBER, r: 1500, near: 520, build: one(comber, { rubber: 'leather', gloss: 'trim', chrome: 'steel', iron: 'steel', roof: 'siding' }) },
     { id: 'coronet', ...CORONET, r: 1700, near: 900, build: one(coronet, { iron: 'steel', brick: 'brick' }) },
     // the sea cliffs, 240 m at a time: a coarse wall far off, the real one as you come near (needs the game to hand over C.bluffs, see requests.md)
