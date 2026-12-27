@@ -2,7 +2,7 @@
 make(folder, d, k) -> dict(P, N, UV, F, tex): one mesh, one RGBA picture (colour already in it)."""
 import numpy as np, cv2
 _n = lambda v: v / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-12)
-SEG = 6
+SEG = ((.055, 6), (.036, 5), (.022, 4), (.012, 3), (0, 2))  # a card's pieces by its length (m): short hair at the sides hardly bends
 def tone(mel, red):
     """Linear colour of hair in bulk: from blond at melanin .2 to black at 1, along pigment's own (logarithmic) scale."""
     t = np.clip((mel - .2) / .8, 0, 1); return np.exp(np.log([.36, .23, .115]) * (1 - t) + np.log([.014, .010, .0085]) * t) * [1 + .45 * red, 1, 1 - .25 * red]
@@ -14,12 +14,12 @@ def tile(U, W, shade, w, h, thick, S=3):
     c = cv2.resize(c, (w, h), interpolation=cv2.INTER_AREA); m = (a > 0).astype(np.float32); s = cv2.resize(a, (w, h), interpolation=cv2.INTER_AREA) / np.maximum(cv2.resize(m, (w, h), interpolation=cv2.INTER_AREA), .02); hole = cv2.resize(m, (w, h), interpolation=cv2.INTER_AREA) < .02
     if hole.any() and not hole.all(): s = np.float32(cv2.inpaint(np.uint8(np.clip(s, 0, 1.6) / 1.6 * 255), np.uint8(hole), 3, cv2.INPAINT_TELEA)) / 255 * 1.6
     return s, np.clip(c, 0, 1)
-def strip(C, side, half, nrm):
-    """A ribbon along C: points, normals, uv (0..1), triangles."""
-    n = len(C); P = np.stack([C - side * half[:, None], C + side * half[:, None]], 1).reshape(-1, 3); v = np.linspace(0, 1, n); UV = np.stack([np.c_[np.zeros(n), v], np.c_[np.ones(n), v]], 1).reshape(-1, 2); i = np.arange(n - 1) * 2; F = np.concatenate([np.c_[i, i + 1, i + 3], np.c_[i, i + 3, i + 2]]); return P, np.repeat(nrm, 2, 0), UV, F
+def strip(C, side, half, nrm, v):
+    """A ribbon along C: points, normals, uv (0..1), triangles; v: how far along the lock each point is."""
+    n = len(C); P = np.stack([C - side * half[:, None], C + side * half[:, None]], 1).reshape(-1, 3); UV = np.stack([np.c_[np.zeros(n), v], np.c_[np.ones(n), v]], 1).reshape(-1, 2); i = np.arange(n - 1) * 2; F = np.concatenate([np.c_[i, i + 1, i + 3], np.c_[i, i + 3, i + 2]]); return P, np.repeat(nrm, 2, 0), UV, F
 def make(D, d, lod=0, res=1024):
     z = np.load(D + 'hair.npz'); P, lock = z['P'].astype(float), z['lock']; b = np.load(D + 'body.npz'); L = b['L']; V = b['V']; C0 = np.array([0, L[27, 1] + .045, V[:, 2].mean() * 0 + (L[27, 2] + V[V[:, 1] > L[27, 1]][:, 2].min()) / 2]); hd = d.get('hair', {}); rng = np.random.default_rng(3); col = tone(hd.get('melanin', .8), hd.get('redness', .3)); k = P.shape[1]
-    img = np.zeros((res, res, 4), np.float32); TW, TH, COL = res // 8, res // 4, 8; ts = np.linspace(0, 1, SEG + 1); pick = np.round(ts * (k - 1)).astype(int); out = [[], [], [], []]; nv = 0; groups = []
+    img = np.zeros((res, res, 4), np.float32); TW, TH, COL = res // 8, res // 4, 8; out = [[], [], [], []]; nv = 0; groups = []
     ids = [i for i in np.unique(lock) if i >= 0]; order = np.argsort(lock, kind='stable'); st = np.searchsorted(lock[order], ids); en = np.r_[st[1:], len(lock)]
     for a, e in zip(st, en):
         s = order[a:e]
@@ -38,7 +38,7 @@ def make(D, d, lod=0, res=1024):
         nonlocal nv
         uv = uv * [1 - 2 * pad, 1 - 2 * pad] + pad; out[0].append(p); out[1].append(n); out[2].append((uv * [w, h] + [x, y]) / res); out[3].append(f + nv); nv += len(p)
     for i, (g, m, up, sd, ac, half, l) in enumerate(G):
-        c = m[pick]; h = half[pick]; near = np.argsort(np.abs(np.log(exl / l)))[:4]; e = int(near[rng.integers(len(near))]); p, n, uv, f = strip(c, sd[pick], h, _n(up[pick] * .75 + _n(np.gradient(c, axis=0)) * .0 + np.array([0, .15, 0]))); uv[:, 0] = 1 - uv[:, 0] if rng.random() < .5 else uv[:, 0]; put(p, n, uv, f, (e % 8) * TW, (e // 8) * TH, TW, TH)
+        seg = max(1, next(q for a, q in SEG if l >= a) - lod); pick = np.round(np.linspace(0, 1, seg + 1) * (k - 1)).astype(int); c = m[pick]; h = half[pick]; near = np.argsort(np.abs(np.log(exl / l)))[:4]; e = int(near[rng.integers(len(near))]); p, n, uv, f = strip(c, sd[pick], h, _n(up[pick] * .75 + _n(np.gradient(c, axis=0)) * .0 + np.array([0, .15, 0])), pick / (k - 1)); uv[:, 0] = 1 - uv[:, 0] if rng.random() < .5 else uv[:, 0]; put(p, n, uv, f, (e % 8) * TW, (e // 8) * TH, TW, TH)
     nh = sum(len(f) for f in out[3])
     # brows and lashes: a ribbon through the strands' own middle line, carrying a picture of exactly those strands
     y0 = 2 * TH; W2, H2 = res // 2, res // 8

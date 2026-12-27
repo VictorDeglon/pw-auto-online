@@ -36,6 +36,11 @@ def make(V, N, d, part, size, rng):
     if part == 'head':
         eye = near(P, [(L[40] + L[41]) / 2 + [0, -.006, 0], (L[46] + L[47]) / 2 + [0, -.006, 0]], .010); a *= np.exp(-k.get('tired', .3) * up(eye)[..., None] * np.array([.30, .34, .22], np.float32))
         lm_ = lips(P, L); lipm = up(lm_); lt = np.array([1.02, .74, .74], np.float32) * k.get('lip_dark', 1.0); a *= 1 + (lt - 1) * (lipm * k.get('lip_tint', .5))[..., None]
+        # a man's lips: near his own skin's colour, only redder and darker, with a border that wanders and fades; fine lines across them, deeper toward the middle
+        rn = np.random.default_rng(d.get('seed', 1) + 77); soft = np.clip(G3(lm_, 5) * 1.25 - .10 + .10 * fbm((M, M), 14, rn, 3) * (lm_ > .02), 0, 1); nat = k.get('lip_natural', 0.); want = tone * np.array([.84, .55, .58], np.float32) * k.get('lip_dark', 1.); lum = a.mean(-1, keepdims=True) / max(1e-4, float((a.mean(-1) * lipm).sum() / lipm.sum())); a = a * (1 - (up(soft) * nat)[..., None]) + want * lum ** .8 * (up(soft) * nat)[..., None]
+        x = (P[..., 0] - L[62, 0]) * 1000; y_ = (P[..., 1] - L[62, 1]) * 1000; fan = x / (1 + .035 * np.abs(y_)); q = rn.normal(size=(3, 512)).astype(np.float32); wob = .35 * fbm((M, M), 30, rn, 2); ln = sum(np.interp(fan + wob * w1, np.linspace(-34, 34, 512)[::st], G3(q[j:j + 1], 1.)[0][::st]) * w1 for j, (st, w1) in enumerate(((1, .35), (3, .75), (6, .35)))); ln = np.clip(-ln / (np.std(ln[lm_ > .5]) + 1e-6), -.4, 2.2) * smooth(.45, .95, lm_); lines = up(ln); disp_lip = -lines * .075 * k.get('lip_lines', 1.); a *= np.exp(-np.clip(lines, 0, 2)[..., None] * .10 * nat * np.array([.8, 1., 1.], np.float32))
+        # the roots of the lashes darken the rim of the upper lid, and the skin shows darker through the brows
+        import eyes; lid = [V[lp[:int(np.argmax(np.abs(V[lp][:, 0]))) + 1]] for lp, _, _ in eyes.lid_loops()]; lid = [np.stack([np.interp(np.linspace(0, len(c) - 1, 90), np.arange(len(c)), c[:, i]) for i in range(3)], 1) for c in lid]; rim = up(near(P, list(np.concatenate(lid)), .0010)); a *= np.exp(-.75 * k.get('lash_line', .8) * rim[..., None] * np.array([.8, 1., 1.05], np.float32))
     for kind, count, r0, amt in (('freckles', int(2600 * k.get('freckles', 0)), (.35, .9), .55), ('moles', k.get('moles', 6), (.6, 1.3), 1.1)):
         if not count or part != 'head': continue
         w = (hit * np.clip(hot * 1.0 + .12 if kind == 'freckles' else .25 + 0 * hot, 0, 1) * (NN[..., 2] > -.1) * (y > L[8, 1] - .06) * (1 - np.clip(near(P, list(L[36:48]), .006) + near(P, list(L[48:68]), .006), 0, 1))).ravel(); w /= w.sum(); idx = rng.choice(M * M, count, p=w); mm = float(np.median(np.linalg.norm(np.diff(P[M // 2 - 60:M // 2 + 60, M // 2 - 60:M // 2 + 60], axis=1), axis=-1))) * 1000 * M / size
@@ -57,10 +62,11 @@ def make(V, N, d, part, size, rng):
         c = L[sc[0]] + np.array([sc[1][0], sc[1][1], 0]) / 1000; t = np.radians(sc[3]); dx, dy = (P[..., 0] - c[0]) * 1000, (P[..., 1] - c[1]) * 1000; al = dx * np.cos(t) + dy * np.sin(t); ac = -dx * np.sin(t) + dy * np.cos(t) + .5 * np.sin(al * .55); m = up(np.exp(-(ac / sc[4]) ** 2) * smooth(sc[2] / 2, sc[2] / 2 - 2.5, np.abs(al)) * (NN[..., 2] > .1)); a = a * (1 - .5 * m[..., None]) + (tone * [1.12, 1.0, 1.02]) * .5 * m[..., None]; disp = disp - m * .10
     # height in mm: the scan's folds and pores, more of the aged set with years
     yr = d.get('age', 30); ag = np.clip((yr - 28) / 45, 0, 1) + k.get('weathered', 0) * .35; H = ((disp - .5) * .55 * k.get('pores', 1.0) + (age - .5) * 1.5 * ag)
+    if part == 'head': H = H + disp_lip
     base = crc[..., 1] * .62 + .06 + .20 * (1 - k.get('oil', .5)); fine = (disp - G3(disp, 5 * size / 2048)); fine = np.clip(fine / (fine.std() + 1e-6), -2.5, 2.5); breakup = up(fbm((M, M), 5, rng, 2)) * .022 + up(fbm((M, M), 40, rng, 3)) * .018 - fine * .030
     if part == 'head': tz = up(np.clip(near(P, [(L[21] + L[22]) / 2 + [0, .030, 0], (L[19] + L[24]) / 2 + [0, .03, 0]], .030) + near(P, [L[28], L[29], L[30]], .012) + near(P, [L[8] + [0, .012, .004]], .013) * .7, 0, 1)); base = base * .35 + .65 * (.56 - .15 * tz + (crc[..., 1] - crc[..., 1].mean()) * .4)  # forehead, nose and chin shine a little, cheeks hardly; pores and lines break it up
     rough = np.clip(base + breakup, .30, .85); cav = np.clip(crc[..., 0], 0, 1)
-    if part == 'head': rough = rough * (1 - lipm) + lipm * (.40 + .1 * (1 - k.get('oil', .5)))
+    if part == 'head': rough = rough * (1 - lipm) + lipm * (.41 + .1 * (1 - k.get('oil', .5)) + .05 * np.clip(lines, 0, 2))
     return dict(colour=np.clip(a, .003, .9), height=H.astype(np.float32), orm=np.stack([np.clip(.55 + .45 * cav * 1.3, 0, 1), rough, up(np.clip(g[..., 3] + g[..., 2] * .3, 0, 1)) if part == 'head' else up(hand * .3)], -1))
 
 def beard_mask(P, NN, L, d):
