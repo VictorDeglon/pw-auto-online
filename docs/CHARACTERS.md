@@ -110,6 +110,8 @@ A person is a JSON file in `tools/humans/people/people/`: age, height, build, fa
 
 `"masculine"` is separate, and any person can have it from -2 to 2. GNM's own controls reach only about 30% of the difference between a male and a female face, so with them alone every face comes out soft. The rest is a sculpt: the measured difference between Vitruvian's male and female heads (CC0), carried over to GNM with head size taken out.
 
+Words are counted from the average adult of that sex, *after* the sculpt and the build have had their say, so a wide jaw is never added twice. `"build_in_face"` says how much of a broad build also broadens the face (1: all of it, 0.1 for Marco). `"expression"` gives the face at rest a mood from the 68 OpenXR shapes; a blank face looks dead.
+
 ```
 gnm.py       the base body and its 68 face shapes
 measure.py   words to shape: landmarks, measurements, the solve
@@ -174,3 +176,27 @@ Asked for: "I want marco to look more masculine".
 | Seams wandering, hole at the shirt's neck, amber eyes | seams drawn as clean curves and scraps of pattern merged; shirt closed at the collarbone, with a button placket; irises dark brown |
 
 Also found: the first denim scan is a photograph of finished jeans with a seam down the middle, which repeated as a grid. Replaced by a plain one.
+
+### Round 2: a better-looking Marco
+
+Asked for: "look at what is making him look so ugly and make him look more good looking too". His face was measured against the average man's on the same model:
+
+| | Average man | Round 1 | Now |
+|---|---|---|---|
+| Jaw width | 116 mm | 133 mm | 122 mm |
+| Chin width | 65 mm | 77 mm | 68 mm |
+| Face width | 146 mm | 156 mm | 146 mm |
+| Mouth width | 52 mm | 58 mm | 54 mm |
+| Nose to upper lip | 15 mm | 18 mm | 14 mm |
+| Nose width | 35 mm | 38 mm | 34 mm |
+
+| Cause | What was done |
+|---|---|
+| The broad build was fattening the face, and the male sculpt widened the jaw a second time | both are taken into account before the face is solved; asked and measured values now agree |
+| Small, wide-set eyes, wide nose, long upper lip, thin lips | larger eyes set closer, narrower nose with a straighter bridge, shorter upper lip, leaner cheeks |
+| Hair a dark smear with a ruler-straight edge | short sides, longer swept top in separate locks, a thinning irregular hairline; pictures are shot twice as large so the noise cleaner can't wipe strands out |
+| Skin like wet plastic, stubble down the neck | rougher shine, less oil and redness, heavy stubble trimmed to a neckline |
+| Blank stare | brown-hazel eyes, lids slightly narrowed, brows a little drawn, one mouth corner up |
+| Belt showing on top of the jacket behind, hem arched up at the back | the sides of the waist no longer count as arm when the hem is cut; the jacket is lifted clear of what is under it |
+
+A first try had full lips, light stubble and yellow eyes. It was handsome but boyish, so it was sent back.

@@ -9,14 +9,20 @@ def normals(V, Q):
     for k in range(4): np.add.at(N, Q[:, k], n)
     return N / np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-12)
 def figure(d):
-    """Shape: the face and the build are asked for in words, the rest is this person's own chance."""
-    s = zlib.crc32(d['name'].encode()) if d.get('seed') is None else d['seed']; f, _ = measure.solve('face', measure.face_measures, d.get('face', {}), s, d.get('character', .7)); b, _ = measure.solve('body', measure.body_measures, d.get('build', {}), s + 1, .35); c = {**f, **b}; r = np.random.default_rng(s + 2)
+    """Shape: the face and the build are asked for in words, counted from the average man or woman (`masculine` above or below 0); the rest is this person's own chance."""
+    s = zlib.crc32(d['name'].encode()) if d.get('seed') is None else d['seed']; m = d.get('masculine', 0.); D = measure.masculine() if m else None; b, _ = measure.solve('body', measure.body_measures, d.get('build', {}), s + 1, .35); T = gnm.body()['template_vertex_positions']
+    # a broad build broadens the face too: `build_in_face` says how much of that stays (1: all, as in the scans the model learned from), and the face's own wishes are solved on top of what is left
+    B = gnm.shape(b)[0] - T; L0 = measure.lm(T); w = np.clip((T[:, 1] - (L0[8, 1] - .075)) / .070, 0, 1); w = (w * w * (3 - 2 * w))[:, None]; far = -(1 - d.get('build_in_face', .5)) * w * (B - B[T[:, 1] > L0[8, 1]].mean(0))
+    f, _ = measure.solve('face', measure.face_measures, d.get('face', {}), s, d.get('character', .7), sculpt=B + far + (D * m if m else 0), base=D * np.clip(m, -1, 1) if m else None); c = {**f, **b}; r = np.random.default_rng(s + 2)
     for n in gnm.body()['ids']:
         if n.startswith(('teeth_', 'hand_', 'eyes_')): c[n] = float(r.normal() * (.35 if n[0] == 't' else .5 if n[0] == 'h' else .3))
-    c.update(d.get('components', {})); V, J = gnm.shape(c); m = d.get('masculine', 0.)
+    c.update(d.get('components', {})); V, J = gnm.shape(c); V = V + far; J = J.copy()
+    for e in ('left_eye', 'right_eye'): J[gnm.body()['joints'].index(e)] += far[gnm.body()['G'][e] > .5].mean(0)
     if m:
-        D = measure.masculine() * m; V = V + D; J = J.copy(); g = gnm.body()['G']
+        D = D * m; V = V + D; J = J.copy(); g = gnm.body()['G']
         for e in ('left_eye', 'right_eye'): J[gnm.body()['joints'].index(e)] += D[g[e] > .5].mean(0)
+    for n, w in d.get('expression', {}).items(): # the face at rest is never blank: {"lid_tightener": .2, "lip_corner_puller_l": .1}; a name without a side moves both
+        E = gnm.face_shapes(); V = V + w * sum(E[x] for x in ([n] if n in E else [n + '_l', n + '_r']))
     k = d.get('height', 1.75) / (V[:, 1].max() - V[:, 1].min()); V, J = V * k, J * k; y = V[:, 1].min(); V[:, 1] -= y; J[:, 1] -= y; return V.astype(np.float64), J.astype(np.float64), k
 def main():
     d = json.load(open(sys.argv[1])); fast = '--fast' in sys.argv; out = f"{OUT}/{d['name']}"; os.makedirs(out, exist_ok=True); t = time.time(); say = lambda s: print(f'{time.time() - t:6.1f}s {s}', flush=True); only = next((a[7:].split(',') for a in sys.argv if a.startswith('--only=')), None); do = lambda s: only is None or s in only

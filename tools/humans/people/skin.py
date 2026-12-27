@@ -41,7 +41,7 @@ def make(V, N, d, part, size, rng):
         if kind == 'moles': disp = disp + lay * .16
     if part == 'head' and d.get('hair'): # the scalp is dark between dark roots, and fades out at the hairline
         import hair as hr
-        st = {**hr.STYLES[d['hair'].get('style', 'short')], **d['hair'].get('set', {})}; H = hr.Head(V, N, gnm.body()['quads']); sc = cv2.GaussianBlur(np.float32(H.mask(P, st) * (hit > 0)), (0, 0), 3.5); dk = np.clip(d['hair'].get('melanin', .9), 0, 1) * (1 - d['hair'].get('grey', 0)); a *= np.exp(-1.5 * dk * up(sc)[..., None] * np.array([1.0, .85, .70], np.float32))
+        st = {**hr.STYLES[d['hair'].get('style', 'short')], **d['hair'].get('set', {})}; H = hr.Head(V, N, gnm.body()['quads']); sc = cv2.GaussianBlur(np.float32(H.mask(P + np.array([0, -.004 * st.get('soft', 1.), 0], np.float32), st) * (hit > 0)), (0, 0), 3.5 + 4 * (st.get('soft', 1.) - 1)); dk = np.clip(d['hair'].get('melanin', .9), 0, 1) * (1 - d['hair'].get('grey', 0)); a *= np.exp(-1.2 * dk * up(sc)[..., None] * np.array([1.0, .85, .70], np.float32))
     beard = beard_mask(P, NN, L, d) if part == 'head' else None
     if beard is not None and d.get('hair', {}).get('stubble', 0) > 0:
         st = d['hair']['stubble']; follic = np.zeros((size, size), np.float32); mm = float(np.median(np.linalg.norm(np.diff(P[600:760, 440:580], axis=1), axis=-1))) * 1000 * M / size; w = (beard * hit).ravel(); cnt = int(26000 * st); idx = rng.choice(M * M, cnt, p=w / w.sum()); c = (np.stack([idx % M, idx // M], 1) + rng.random((cnt, 2))) * size / M; xy = c.astype(int).clip(0, size - 1); np.maximum.at(follic, (xy[:, 1], xy[:, 0]), rng.uniform(.5, 1, cnt).astype(np.float32)); follic = cv2.dilate(follic, np.ones((2, 2))) * .8 + G3(follic, 1.1) * 1.4
@@ -50,12 +50,12 @@ def make(V, N, d, part, size, rng):
         c = L[sc[0]] + np.array([sc[1][0], sc[1][1], 0]) / 1000; t = np.radians(sc[3]); dx, dy = (P[..., 0] - c[0]) * 1000, (P[..., 1] - c[1]) * 1000; al = dx * np.cos(t) + dy * np.sin(t); ac = -dx * np.sin(t) + dy * np.cos(t) + .5 * np.sin(al * .55); m = up(np.exp(-(ac / sc[4]) ** 2) * smooth(sc[2] / 2, sc[2] / 2 - 2.5, np.abs(al)) * (NN[..., 2] > .1)); a = a * (1 - .5 * m[..., None]) + (tone * [1.12, 1.0, 1.02]) * .5 * m[..., None]; disp = disp - m * .10
     # height in mm: the scan's folds and pores, more of the aged set with years
     yr = d.get('age', 30); ag = np.clip((yr - 28) / 45, 0, 1) + k.get('weathered', 0) * .35; H = ((disp - .5) * .55 * k.get('pores', 1.0) + (age - .5) * 1.5 * ag)
-    rough = np.clip(crc[..., 1] * .62 + .06 + .05 * (1 - k.get('oil', .5)) * 2 - .07 * up(hot) * k.get('oil', .5), .24, .8); cav = np.clip(crc[..., 0], 0, 1)
+    rough = np.clip(crc[..., 1] * .62 + .06 + .20 * (1 - k.get('oil', .5)) - .06 * up(hot) * k.get('oil', .5), .30, .85); cav = np.clip(crc[..., 0], 0, 1)
     if part == 'head': rough = rough * (1 - lipm) + lipm * (.40 + .1 * (1 - k.get('oil', .5)))
     return dict(colour=np.clip(a, .003, .9), height=H.astype(np.float32), orm=np.stack([np.clip(.55 + .45 * cav * 1.3, 0, 1), rough, up(np.clip(g[..., 3] + g[..., 2] * .3, 0, 1)) if part == 'head' else up(hand * .3)], -1))
 
 def beard_mask(P, NN, L, d):
     """Where a beard grows: jaw, chin, lip, down the throat, up to a sideburn; thin under the lip corners and on the cheek."""
     x, y, z = np.abs(P[..., 0]), P[..., 1], P[..., 2]; jx = abs(L[12, 0]); my, cy, ny = L[62, 1], L[8, 1], L[33, 1]; line = my + .006 + (L[1, 1] - my + .012) * smooth(jx * .50, jx * 1.05, x) ** 1.5
-    low = smooth(line + .006, line - .010, y) * smooth(cy - .052, cy - .030, y + .3 * np.maximum(0, x - .03)); lip = smooth(ny - .001, ny - .005, y) * smooth(L[54, 0] + .012, L[54, 0] + .002, x) * (y > my - .002); m = np.maximum(low, lip); side = smooth(jx * 1.02, jx * 1.12, x) * smooth(L[1, 1] + .035, L[1, 1] + .005, y) * (z > L[1, 2] - .012) * smooth(line - .03, line - .01, y); m = np.maximum(m, side * .9)
+    low = smooth(line + .009, line - .013, y) * smooth(cy - .040, cy - .016, y - .55 * np.maximum(0, x - .015)); lip = smooth(ny - .001, ny - .005, y) * smooth(L[54, 0] + .012, L[54, 0] + .002, x) * (y > my - .002); m = np.maximum(low, lip); side = smooth(jx * 1.02, jx * 1.12, x) * smooth(L[1, 1] + .035, L[1, 1] + .005, y) * (z > L[1, 2] - .012) * smooth(line - .03, line - .01, y); m = np.maximum(m, side * .9)
     lips = near(P, list(L[48:68]), .0040); soul = near(P, [L[57] + [.012, -.004, 0], L[57] + [-.012, -.004, 0]], .006); back = smooth(L[1, 2] - .030, L[1, 2] - .008, z); return np.clip(m * (1 - np.clip(lips * 1.6, 0, 1)) * (1 - .6 * soul) * back * (NN[..., 1] < .75), 0, 1).astype(np.float32)

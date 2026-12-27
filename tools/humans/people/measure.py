@@ -21,7 +21,7 @@ def face_measures(V):
         'mouth_width': at(54, X) - at(48, X), 'lips': at(51, Y) - at(57, Y), 'lip_upper': at(51, Y) - at(62, Y), 'philtrum': at(33, Y) - at(51, Y), 'eye_width': (at(39, X) - at(36, X) + at(45, X) - at(42, X)) / 2, 'eye_open': (mean((37, 38, 43, 44), Y) - mean((40, 41, 46, 47), Y)),
         'eye_gap': at(42, X) - at(39, X), 'eye_tilt': mean((36, 45), Y) - mean((39, 42), Y), 'brow_height': mean((19, 24), Y) - mean((37, 38, 43, 44), Y), 'brow_forward': mean((18, 19, 24, 25), Z) - mean((36, 39, 42, 45), Z),
         'cheekbones': (reg('left_zygomatic_region', X) - reg('right_zygomatic_region', X)) * .7 + (reg('left_zygomatic_region', Z) + reg('right_zygomatic_region', Z)) * .5 - at(33, Z),
-        'cheek_full': (reg('left_cheek_region', X) - reg('right_cheek_region', X)), 'asymmetry': at(33, X) * 0,
+        'cheek_full': (reg('left_cheek_region', X) - reg('right_cheek_region', X)), 'ears_out': V[..., (g['ears'] > .5) & (gnm.body()['template_vertex_positions'][:, 0] > 0), X].mean(-1) - V[..., (g['ears'] > .5) & (gnm.body()['template_vertex_positions'][:, 0] < 0), X].mean(-1) - (at(15, X) - at(1, X)), 'asymmetry': at(33, X) * 0,
     }
 def body_measures(V):
     b = gnm.body(); T = b['template_vertex_positions']; sk = b['G']['skin'] > .5; J = b['template_joint_positions']; jn = b['joints'].index
@@ -48,11 +48,13 @@ def masculine():
         for part, ids in (('left_eye', range(42, 48)), ('right_eye', range(36, 42)), ('upper_teeth_and_gums', range(48, 55)), ('lower_teeth_and_gums', range(54, 60)), ('tongue', range(54, 60)), ('mouth_sock', range(48, 60))): D[g[part] > .5] = lm(D)[list(ids)].mean(0)
         t = np.clip((y - (L[8, 1] - .115)) / .075, 0, 1); D *= (t * t * (3 - 2 * t))[:, None]; np.save(f, D.astype(np.float32))
     return np.load(f)
-def solve(comp, measures, want, seed=0, character=.6, first=100):
-    """Coefficients of the components `comp` ('face' or 'body') that reach `want`, plus the person's own noise in every other direction."""
+def solve(comp, measures, want, seed=0, character=.6, first=100, sculpt=None, base=None):
+    """Coefficients of the components `comp` ('face' or 'body') that reach `want`, plus the person's own noise in every other direction.
+    `sculpt`: movements put on top afterwards; `base`: those of the average person `want` is counted from. What the sculpt already does to a measurement is taken off, so asking for a wide jaw on a masculine face doesn't widen it twice."""
     b = gnm.body(); ids = [i for i, n in enumerate(b['ids']) if n.startswith(comp + '_')][:first]; B = b['vertex_identity_basis'][ids]; T = b['template_vertex_positions']; z = measures(T); M = measures(T[None] + B)
     A = {k: np.asarray(M[k]) - z[k] for k in M}; sd = {k: float(np.linalg.norm(a)) for k, a in A.items()}; rng = np.random.default_rng(seed); n = len(ids)
     noise = rng.normal(size=n) * character * np.linspace(1, .8, n)
     ks = [k for k in want if sd.get(k, 0) > 0]; A = np.array([A[k] / sd[k] for k in ks]).reshape(-1, n); t = np.array([want[k] for k in ks])
+    if sculpt is not None: a, u = measures(T + sculpt), measures(T + (0 if base is None else base)); t = t - np.array([(a[k] - u[k]) / sd[k] for k in ks])
     c = noise + A.T @ np.linalg.solve(A @ A.T + 1e-3 * np.eye(len(ks)), t - A @ noise) if ks else noise
     return {b['ids'][i]: float(v) for i, v in zip(ids, c)}, sd
