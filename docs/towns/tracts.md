@@ -193,13 +193,16 @@ node tools/towns/tracts/apply.mjs                                        # do th
 - **By count**: every house of the three zones planned, one lot in seven drawn whole with every piece and number checked, surfaces in one place, neighbours alike; every place built, no bad numbers.
 - **In a browser with the real materials**: one picture early on, a Twin Peaks street in the afternoon.
 - **Not seen at all**: anything at dusk or at night; Rolling Hills with real materials; the schools, flats and shops under their rules.
-- **In the game: never run.** The houses and lots go through hooks that are in the shared files now; the changes in `asked.mjs` (roof tile sizes, where mats and meters go, clipped shrubs, storm drains, manholes on bends, the gold light) are not yet.
+- **In the running game**: two pictures of one Garden Road house from the street, by day, with every change in `asked.mjs` as it was then. They showed what no viewer had: shaded walls gone brown, black blocks along curbs and
+  walk joints, two numbers painted on one curb, bare ground through the edges of graded drives. Each has been changed since (`asked.mjs` 20, 22, 23; `curbside.js`; `yard.js`), and every street and lot material links in the
+  game's own set-up, but none of it has been looked at in the game again.
+- **Changed since, by count only**: rafter tails and cap tiles at hips, the number beside a front door, the tables outside the Twin Peaks corner's coffee place and grill (`ring/patio`, `ring/floors.js`: every town's, never changed here).
 
 ## Left to do
 
 - Lawns still end in a line at the concrete from ten metres; the grass beyond the parks is empty to the horizon.
-- Joints of the sidewalk come out as black strings and the curb's rolled edge has a broken black line: shared, being finished by the coast's session (`slabs.js`, `walkway.js`, `curbs.js`).
+- Sidewalks, their cracks and the rolled curb are the coast's shared ones (`slabs.js`, `walkway.js`, `curbs.js`); not seen in the game with `asked.mjs` 22 and 24, which should end the black blocks along them and give the drives' cracks depth.
 - Tree leaves are large and angular close up: the new plant builder (`docs/VEGETATION.md`) belongs to the world branch and is not in the game yet.
-- Clover on the pitches; where two hips meet a ridge, three tiles run into each other.
+- Clover on the pitches.
 - A school, a complex of flats and a shopping centre under their rules; night.
 - Thin the Garden Road park from 20 draws toward 12; exposed roof beams (vigas), entry porticoes and balconies are planned by some types and not drawn.
