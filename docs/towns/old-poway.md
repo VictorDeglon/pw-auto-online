@@ -64,7 +64,12 @@ Over on triangles: the park green and the west centre. Over on draws: nearly all
 - **Written after both and not seen yet:** sunlight thrown back into shade, the stronger lamps and how they are picked, the calmer yard ground (shader changes: all of the town's materials compile in Node with the game's own patches in three.js, but no browser has drawn them), how much calmer the stucco's dirt is there.
 - **By numbers only:** every other place on Poway Road, the park's hall, green and museum with the new materials; the rules over about 4,600 footprints.
 
+- **In the running game again (27 December, the shared light with its warm sun, day, dusk and night):** the station, the barn, Midland Road's shops. Ground, boards, doors and rock are close to the photographs now, the
+  fountain grass stands by the rail. **No tree was drawn in any of these pictures**, so the new planting has only been seen in the software renderer. At night the barn's name board stays dark under its lamps; the shade on the
+  station's floor is too blue; the engine's front is too pale.
+
 ## Not done
+- Find out why the running game drew no trees around the town (the pictures may be taken before the plants are listed), then look at the planting there.
 - Round three of the barn and the station beside their photographs in the running game; dusk and night after the lamp changes.
 - Poway Road's places in the running game: none has been looked at there.
 - The rule-made flats: openings really cut and the lowest rows stepped with the hill (the building generator is shared).
