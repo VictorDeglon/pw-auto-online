@@ -8,6 +8,36 @@ update you ship**, and add an entry here at the same time:
 
 `0.0.0` is the first commit. The numbers below were assigned afterwards, one per day of work in the git history.
 
+## Unreleased
+
+- **Busy streets:** about ninety kinds of small thing, all modelled, stand and lie where they would: bins, bags, mailboxes,
+  meters, AC units, hoses, pots, hoops, hydrants, utility boxes, manholes, valve covers, bus stops and shelters, news racks,
+  benches, trolleys, ice chests, café tables, signboards, skips, pallets, crates, and litter along the gutters.
+- **Smooth roads:** every street keeps one even grade instead of riding over each bump, walks and curbs are round, and fences, rails and
+  garden walls run on an even line beside them.
+- **Shops lit by their own lamps:** light falls in pools, some lamps are dim or dead, floors and walls carry grime, leather is creased and
+  cracked, and no two chairs, tables or pictures stand quite alike. Tennis courts that had been filled in as swimming pools are courts again.
+- **Shops that look used:** every packet, tin, bottle and folded shirt is its own thing, some leaning, fallen or missing, and they fall when you walk into the
+  shelf or shoot it. Real cloth on the rails that swings as you brush past. Notes on cork boards, taped posters, half-unpacked cartons, floors worn along the way in.
+- **Paths worn into the ground:** trails and short cuts lie in shallow troughs with loose stones along ragged edges and longer grass beside
+  them, instead of flat strips. The ground no longer splits into plates of cracked clay.
+- **Petrol stations:** pumps, hoses, lit displays, stained concrete, lights under the canopy, and a price sign by the street.
+- **Thicker grass that moves:** more blades, gusts that run across a lawn, and grass that lies down where someone walks or
+  drives and slowly stands up again.
+- **Traffic where the traffic is:** cars fill the freeways and the main roads, and the quiet lanes and country roads
+  carry only the odd car. Poway Road, Pomerado Road and Twin Peaks Road carry about three times the traffic they
+  did, and a lane in the hills about a quarter.
+- **People where people go:** walkers gather on the sidewalks by the shops, restaurants, banks and schools, not
+  along a lone sidewalk out in the hills. They come out of shop doors and head off, cross the lot and go in, stop to
+  look in a window or step inside as they pass, wait at the school gate when the bell goes, and stroll about the
+  parks and playing fields.
+- **The time of day:** traffic and people follow the room's sky. The roads fill at the morning and evening rush and
+  empty after midnight, the shops are busy by day, the schools at the bell, and at 3 am the town is quiet.
+- **Real lanes online:** the room's cars drive in the lanes painted on the road, move over for a turn, turn from the
+  median's turn lane where there is one, and don't make turns the signs ban.
+- **Running the right way:** a frightened walker turns and runs back along their own sidewalk instead of jumping to
+  the one across the street. Someone at a shop door runs inside, and in a park they run to the far side.
+
 ## 0.15.0 (2026-12-25) Dry Season
 
 - **People walk like people:** walkers keep an ordinary pace (about 1.0 to 1.45 m/s), stay on the sidewalks and

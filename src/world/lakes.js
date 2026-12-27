@@ -150,7 +150,7 @@ function waterMaterial(THREE, WU, normals, grab) {
 // aS: metres from the waterline (under 0: in it), metres over the water. ground: the scanned layers (src/nature/ground.js)
 function shoreMaterial(THREE, WU, ground) {
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, metalness: 0, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -8, envMapIntensity: 0.6 });
-  const U = { gAlb: { value: ground.alb }, gNrm: { value: ground.nrm } }; (ground.users || (ground.users = [])).push(U);
+  const U = { gAlb: { value: ground.alb }, gNrm: { value: ground.nrm } }; (ground.layerUsers || (ground.layerUsers = [])).push(U);
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, WU, { gAlb: U.gAlb, gNrm: U.gNrm });
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aS; varying vec2 vS; varying vec3 vWP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvS = aS; vWP = (modelMatrix * vec4(position, 1.0)).xyz;');

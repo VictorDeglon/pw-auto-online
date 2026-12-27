@@ -47,3 +47,21 @@ down. SeedThree says some of its pictures were made with an image generator; the
 sage from its brittlebush, recoloured) are clippings of plants grown with
 [PolyPlant](https://github.com/henry-luo/polyplant) by Henry Luo (MIT), which ports [TreeGen](https://github.com/SamG-Coder/ProcThreeTree) by SamG-Coder
 and contributors (MIT), drawn into pictures by `tools/nature/pack_sprigs.mjs`. Both licences: `LICENSE-bark-leaves.md`.
+
+# Ground
+
+`ground_alb.webp` (colour, height in its alpha) and `ground_nrm.webp` stack ten layers, all **CC0**, packed by `tools/nature/pack_ground.py` and
+`tools/nature/pack_ground_more.py`:
+
+| Layer | Source |
+| --- | --- |
+| soil, boulder rock, beach sand | [Poly Haven](https://polyhaven.com) `gravelly_sand`, `rock_boulder_dry`, `dense_sand` |
+| dry grass, lawn, litter | [ambientCG](https://ambientcg.com) `Grass003`, `Grass004`, `Ground023` |
+| cracked clay | ours, `tools/nature/bake_cracks.mjs`; its fine grain from Poly Haven `dry_ground_01` |
+| stony dirt, clods, fallen leaves | Poly Haven `dry_ground_rocks`, `brown_mud_dry`, `dry_decay_leaves` |
+
+# Granite
+
+`rocks/granite.bin` holds eleven stones sculpted by `tools/nature/make_granite.mjs` (ours), cut down with
+[meshoptimizer](https://github.com/zeux/meshoptimizer) by Arseny Kapoulkine (MIT; a build tool, not shipped). Their skins, `rocks/granite0_*` and
+`rocks/granite1_*`, are Poly Haven's `rock_boulder_dry` and `rock_face_03` (**CC0**), made seamless and grey by `tools/nature/pack_granite.py`.
