@@ -11,6 +11,7 @@
 //   const O = createSea(THREE, scene, { WU, normals, foam, seaLevel, shore, demAt, grab, beach })    foam: assets/towns/coast/foam.webp    beach: water.js's createBeach
 //   O.update(camera, t)  O.waveAt(x, z, t) -> { y, s, br, ww, crest }  O.heightAt(x, z, t)  O.shoreDist(x, z)  O.hole()  O.F (the shore round you: shore.js)
 import { mirror } from '../../waterfx.js';
+import { WAVES_GLSL, WATERS } from '../../waves.js';
 
 export const SEA = { T: 10, H: 1.35, beta: 0.02, size: 1 }; // a winter day: a wave every ten seconds, a bit over a metre high outside
 const W = 2 * Math.PI / SEA.T, K0 = W * W / 9.81, KS = 2 * W / Math.sqrt(9.81 * SEA.beta), S0 = 6; // phase = KS sqrt(s + S0) near the shore, K0 s far out
@@ -68,7 +69,7 @@ export function createSea(THREE, scene, { WU, normals, foam, seaLevel, shore, de
   const F = shore.field({ THREE, demAt, land }), U = { uField: { value: F.tex }, uKinds: { value: F.kinds }, uFC: { value: new THREE.Vector3(1e9, 1e9, F.size) }, uSea: { value: 0 }, uHs: { value: Hs }, uOff: { value: new THREE.Vector2() }, uFoam: { value: foam } };
   const geo = rings(THREE), mat = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.07, metalness: 0, ior: 1.333, transparent: true, premultipliedAlpha: true, depthWrite: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 });
   if (foam) { foam.wrapS = foam.wrapT = THREE.RepeatWrapping; foam.anisotropy = 8; }
-  mat.onBeforeCompile = sh => { Object.assign(sh.uniforms, WU, U, { uWN: { value: normals } });
+  mat.onBeforeCompile = sh => { Object.assign(sh.uniforms, WU, U, { uWN: { value: normals } }, grab.waves.U(WATERS.sea));
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime; varying vec3 vWP; varying vec2 vL; uniform vec2 uOff; uniform sampler2D uKinds;\n' + SEA_GLSL + RING_GLSL)
       .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3(0.0, 1.0, 0.0);')
       .replace('#include <begin_vertex>', `vec2 lo = ringXZ(position), xz = lo + modelMatrix[3].xz; vec4 fd = fieldAt(xz); vec4 fo; vec2 gr = vec2(fieldAt(xz + vec2(6.0, 0.0)).b - fieldAt(xz - vec2(6.0, 0.0)).b, fieldAt(xz + vec2(0.0, 6.0)).b - fieldAt(xz - vec2(0.0, 6.0)).b); float gl0 = length(gr); gr = gl0 > 0.01 ? gr / gl0 : vec2(0.0);
@@ -78,7 +79,7 @@ export function createSea(THREE, scene, { WU, normals, foam, seaLevel, shore, de
         float lean = fo.w * 0.0 + smoothstep(0.0, 0.5, fo.x) * (1.0 - smoothstep(0.5, 1.0, fo.x)) * exp(-fo.y * 1.6) * max(0.0, y) * 0.5; lo -= gr * lean;
         vec3 transformed = vec3(lo.x, y, lo.y); vL = lo + uOff; vWP = vec3(lo.x + modelMatrix[3].x, uSea + y, lo.y + modelMatrix[3].z);`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-        varying vec3 vWP; varying vec2 vL; uniform sampler2D uWN, uFoam, uKinds; uniform float uTime, uWind, uNight, uRain; uniform vec3 uSunDir, uSunCol; float gFoam = 0.0, gFilm = 0.0, gSheet = 0.0, gA = 1.0, gThick = 0.0, gFace = 0.0, gLump = 1.0; vec3 gN = vec3(0.0, 1.0, 0.0);\n` + SEA_GLSL)
+        varying vec3 vWP; varying vec2 vL; uniform sampler2D uWN, uFoam, uKinds; uniform float uTime, uWind, uNight, uRain; uniform vec3 uSunDir, uSunCol; float gFoam = 0.0, gFilm = 0.0, gSheet = 0.0, gA = 1.0, gThick = 0.0, gFace = 0.0, gLump = 1.0; vec3 gN = vec3(0.0, 1.0, 0.0); float gLost = 0.0;\n#define WV_N ${grab.waves.n}.0\n` + SEA_GLSL + WAVES_GLSL)
       .replace('#include <color_fragment>', `
         vec2 xz = vWP.xz; vec4 fd = fieldAt(xz), kd = texture2D(uKinds, (xz - uFC.xy) / uFC.z + 0.5); float s = fd.r, sq = fd.b, op = fd.a, bed = fd.g; if (kd.g > 0.5) bed = min(bed, -0.9 - 0.05 * max(s, 0.0)); vec2 gr = vec2(fieldAt(xz + vec2(5.0, 0.0)).b - fieldAt(xz - vec2(5.0, 0.0)).b, fieldAt(xz + vec2(0.0, 5.0)).b - fieldAt(xz - vec2(0.0, 5.0)).b); float gl0 = length(gr); gr = gl0 > 0.01 ? gr / gl0 : vec2(0.0);
         vec2 q = xz - gr * clamp(sq, -40.0, 400.0), al = vec2(-gr.y, gr.x); vec4 fo, f2; float pix = clamp(length(fwidth(vL)), 0.02, 6.0), ds = max(0.3, pix * 0.7), y0 = seaWave(sq, q, op, xz, uTime, fo), y1 = seaWave(sq + ds, q, op, xz + gr * ds, uTime, f2), sl = (y1 - y0) / ds; // the slope across the crest, worked out here so a coarse mesh still shades like a wave
@@ -88,7 +89,7 @@ export function createSea(THREE, scene, { WU, normals, foam, seaLevel, shore, de
         gThick = max(0.0, yS - bed); float dist = length(cameraPosition - vWP);
         // small chop: two layers of ripples crossing, running with the water in the swash
         vec2 run = gr * (s < 20.0 ? 0.35 : 0.05) * uTime; vec3 a1 = texture2D(uWN, lp * 0.043 + uTime * vec2(0.013, 0.009)).xyz * 2.0 - 1.0, a1b = texture2D(uWN, mat2(0.8, 0.6, -0.6, 0.8) * lp * 0.0271 - uTime * vec2(0.007, 0.011)).xyz * 2.0 - 1.0, a2 = texture2D(uWN, mat2(0.94, -0.342, 0.342, 0.94) * lp * 0.171 + run * 0.17 - uTime * vec2(0.021, -0.017)).xyz * 2.0 - 1.0, a3 = texture2D(uWN, lp * 0.63 + run * 0.6 + uTime * vec2(0.05, 0.03)).xyz * 2.0 - 1.0;
-        float wd = clamp(uWind, 0.35, 1.8); vec2 rp = ((a1.xy * 0.62 + mat2(0.8, -0.6, 0.6, 0.8) * a1b.xy * 0.62) * mix(1.0, 0.75, smoothstep(150.0, 700.0, dist)) * 0.8 + a2.xy * 0.42 + a3.xy * 0.34 * smoothstep(60.0, 8.0, dist)) * 0.17 * (0.55 + 0.45 * wd) * mix(1.0, 0.4, gSheet) * smoothstep(-0.02, 0.12, under ? gThick + 0.02 : 0.0); float slick = smoothstep(0.38, 0.66, sN(xz / 61.0 + vec2(uTime * 0.012, 0.0)) * 0.6 + sN(xz / 19.0) * 0.4); rp *= mix(1.0, mix(0.72, 0.30, kd.a), slick) * mix(1.0, 0.62, kd.a);
+        float wd = clamp(uWind, 0.35, 1.8); vec4 wv = waves(lp); float wk = mix(1.0, 0.4, gSheet) * smoothstep(-0.02, 0.12, under ? gThick + 0.02 : 0.0); /* the wind's own waves (src/world/waves.js) */ float slick = smoothstep(0.38, 0.66, sN(xz / 61.0 + vec2(uTime * 0.012, 0.0)) * 0.6 + sN(xz / 19.0) * 0.4); wk *= mix(1.0, mix(0.72, 0.30, kd.a), slick) * mix(1.0, 0.62, kd.a); vec2 rp = wv.yz * wk + ripples(xz).yz; gLost = wv.w * wk * wk;
         // foam, by its age
         vec2 dr = lp + vec2(a1.y, -a1.x) * 0.9; vec3 fm = texture2D(uFoam, dr / 7.0 + gr * uTime * 0.004).rgb, fz = texture2D(uFoam, dr.yx / 2.3 + 0.37).rgb; float far = smoothstep(35.0, 220.0, dist);
         float old = fo.x * exp(-fo.y / 4.6), older = fo.z * exp(-(fo.y + ${f(SEA.T)}) / 5.5), net = clamp(max(old * 0.98, older) * (0.75 + 0.5 * sN(q / 11.0 + uTime * 0.02)), 0.0, 1.0), roll = max(fo.w, fo.x * exp(-fo.y * 1.9));
@@ -110,13 +111,13 @@ export function createSea(THREE, scene, { WU, normals, foam, seaLevel, shore, de
         gFilm = under ? 1.0 : exp(-sw.y / 3.2); float damp = under ? 1.0 : exp(-sw.y / 26.0) * smoothstep(0.0, 0.1, kd.r); // sand the water has left: a mirror, then only dark
         float dark = sand ? 0.52 * damp : 0.0; float a = mix(max(gA, dark * (1.0 - gA)), 1.0, gFoam);
         diffuseColor.rgb = mix(body * gA, vec3(0.80, 0.83, 0.82) * (0.78 + 0.22 * fz.g) * gLump, gFoam); gA = a;`)
-      .replace('#include <roughnessmap_fragment>', `float roughnessFactor = mix(mix(0.42, mix(0.055, 0.09, smoothstep(40.0, 400.0, dist)), gFilm), 0.72, gFoam); roughnessFactor = min(1.0, roughnessFactor + mix(0.12, 0.05, kd.a * slick) * smoothstep(150.0, 1200.0, dist));`)
+      .replace('#include <roughnessmap_fragment>', `float roughnessFactor = mix(mix(0.42, mix(0.055, 0.09, smoothstep(40.0, 400.0, dist)), gFilm), 0.72, gFoam); roughnessFactor = min(1.0, roughnessFactor + mix(0.12, 0.05, kd.a * slick) * smoothstep(150.0, 1200.0, dist)); roughnessFactor = mix(roughnessFactor, waveRough(roughnessFactor, gLost), gFilm * (1.0 - gFoam));`)
       .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(gN, 0.0)).xyz);')
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         { vec3 V = normalize(cameraPosition - vWP); float thru = pow(max(dot(-V, normalize(uSunDir + vec3(0.0, 0.08, 0.0))), 0.0), 3.0); totalEmissiveRadiance += (vec3(0.035, 0.16, 0.12) * gFace * (0.25 + 1.6 * thru) + vec3(0.35, 0.4, 0.38) * gFoam * gLump * (0.10 + 0.22 * thru)) * uSunCol * (1.0 - uNight); } // a wave with the sun behind it is lit from inside`)
       .replace('#include <opaque_fragment>', 'diffuseColor.a = clamp(gA + (1.0 - gA) * (0.02 + 0.98 * pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 5.0)) * mix(0.35, 1.0, gFilm), 0.0, 1.0);\n#include <opaque_fragment>').replace('#include <premultiplied_alpha_fragment>', '').replace('#include <fog_fragment>', 'gl_FragColor.rgb /= max(gl_FragColor.a, 0.001);\n#include <fog_fragment>\ngl_FragColor.rgb *= gl_FragColor.a;'); // the air lies over what is there, not over what is clear
     mirror(mat, sh, grab, '(1.0 - gFoam) * gFilm'); };
-  mat.customProgramCacheKey = () => 'coastsea5';
+  mat.customProgramCacheKey = () => 'coastsea6';
   const mesh = new THREE.Mesh(geo, mat); mesh.frustumCulled = false; mesh.visible = false; mesh.receiveShadow = true; mesh.name = 'ocean:near'; mesh.renderOrder = 1; scene.add(mesh);
   const O = { mesh, geo, U, F, active: false, beach, job: null, retry: 0, ready: false }, AN = new THREE.Vector2(1e9, 1e9); // the scans are laid from here, not from the middle of the county: 30 km out a float only holds 4 mm
   const foot = (o, x, z) => { const s = Math.max(-40, Math.min(400, o.q)), q0 = o.q, e = o.e, sd = o.s, b = o.b, sheet = o.sheet; const l = (F.at(x + 6, z) || o).q, r = (F.at(x - 6, z) || o).q, u = (F.at(x, z + 6) || o).q, d = (F.at(x, z - 6) || o).q, gx = l - r, gz = u - d, g = Math.hypot(gx, gz); return { q: q0, s: sd, e, b, sheet, gx: g > 0.01 ? gx / g : 0, gz: g > 0.01 ? gz / g : 0, x: x - (g > 0.01 ? gx / g : 0) * s, z: z - (g > 0.01 ? gz / g : 0) * s }; };

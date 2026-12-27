@@ -6,7 +6,9 @@
 //   const G = createGrab(THREE, renderer)
 //   mesh.onBeforeRender = G.before          on every mesh whose material uses it; its renderOrder below other glass
 //   Object.assign(shader.uniforms, G.U)     and GRAB_GLSL in its fragment shader
+//   G.waves                                 the wind's waves and what moves on the water (src/world/waves.js), one for the whole game
 //   G.stats -> { taken, off }               frames with a copy, and frames that had to do without
+import { createWaves } from './waves.js';
 export const GRAB_GLSL = /* glsl */`
 uniform sampler2D tGrab, tGrabD; uniform mat4 uGP; uniform vec4 uGrab; // uGrab: near, far, is there a copy, steps
 float gLin(float d) { float z = d * 2.0 - 1.0; return 2.0 * uGrab.x * uGrab.y / (uGrab.y + uGrab.x - z * (uGrab.y - uGrab.x)); }
@@ -51,7 +53,7 @@ export function mirror(mat, sh, G, how = '1.0') {
 export function createGrab(THREE, renderer, opts = {}) {
   const gl = renderer.getContext(), gl2 = renderer.capabilities.isWebGL2, size = new THREE.Vector2(), stats = { taken: 0, off: 0 };
   const U = { tGrab: { value: null }, tGrabD: { value: null }, uGP: { value: new THREE.Matrix4() }, uGrab: { value: new THREE.Vector4(0.1, 1000, 0, opts.steps ?? 26) } };
-  let copy = null, frame = -1;
+  let copy = null, frame = -1, waves = null;
   function take(rt, camera) {
     if (!gl2 || !rt || !rt.depthTexture || !camera.isPerspectiveCamera || !U.uGrab.value.w) return false;
     if (!copy || copy.width !== rt.width || copy.height !== rt.height) {
@@ -68,9 +70,9 @@ export function createGrab(THREE, renderer, opts = {}) {
     return true;
   }
   return {
-    U, stats, size,
+    U, stats, size, get waves() { return waves || (waves = createWaves(THREE, renderer, { n: opts.waves || ((opts.steps ?? 26) ? 256 : 128) })); },
     before(r, scene, camera) {
-      const f = r.info.render.frame; if (f === frame) return; frame = f;
+      const f = r.info.render.frame; if (f === frame) return; frame = f; if (waves) waves.seen();
       let ok = false; try { ok = take(r.getRenderTarget(), camera); } catch (e) { console.warn('[water] no copy of the picture', e); U.uGrab.value.w = 0; }
       U.uGrab.value.z = ok ? 1 : 0; if (ok) stats.taken++; else stats.off++;
     },

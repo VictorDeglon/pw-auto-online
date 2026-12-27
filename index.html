@@ -5179,7 +5179,8 @@ function updateBoats(dt) {
   const t = WATER_T.value;
   for (const b of boats) {
     if (Math.abs(b.x - camera.position.x) > 1500 || Math.abs(b.z - camera.position.z) > 1500) { b.m.visible = false; continue; }
-    b.m.visible = true; if (b.piloted) continue; // someone's at the helm (src/pilot.js)
+    b.m.visible = true; if (WATER && Math.abs(b.x - camera.position.x) < 60 && Math.abs(b.z - camera.position.z) < 60) { const q = b.m.position, l = b.last || (b.last = [q.x, q.z]), v = 1 / Math.max(dt, 1e-3), vx = (q.x - l[0]) * v, vz = (q.z - l[1]) * v; l[0] = q.x; l[1] = q.z; if (vx * vx + vz * vz < 2500) WATER.waves.wake(q.x, q.z, vx, vz, b.kind === 'kayak' ? 0.7 : b.kind === 'pontoon' ? 2.4 : 1.7, dt); } else b.last = null; // its wake (src/world/waves.js)
+    if (b.piloted) continue; // someone's at the helm (src/pilot.js)
     if (b.moored) { b.m.position.set(b.x, b.lake.y + Math.sin(t * 1.3 + b.ph) * 0.05 - 0.12, b.z); b.m.rotation.set(Math.sin(t * 0.9 + b.ph) * 0.02, b.h, Math.sin(t * 1.1 + b.ph * 2) * 0.03, 'YXZ'); continue; } // yours, tied up
     const nx = b.x + Math.sin(b.h) * b.sp * dt * 6, nz = b.z + Math.cos(b.h) * b.sp * dt * 6; // look ahead
     if (!pip(nx, nz, b.lake.p) || polyEdgeDist2(nx, nz, b.lake.p) < 7) b.turn = 1.2; else if (Math.random() < dt * 0.05) b.turn = rand(-0.4, 0.4);

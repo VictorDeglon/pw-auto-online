@@ -713,11 +713,15 @@ Tried out on paper, steel and clay. Nothing here adds blood or wounds; what a hi
 
 ## Water (`src/world/water.js`)
 
+- **Waves** (`src/world/waves.js`, one for all the water): never a pattern you can see, never a few big rollers on a small lake. The wind raises waves of
+  every length at once, short ones as steep as long ones; crests pointed, troughs wide and flat. How much of the long ones a water gets goes by its size
+  (`WATERS`: a pool only wrinkles, Lake Poway has many small flat waves, the sea all of them on top of its swell). The wind lies on it in patches. Far water
+  is dull silver, near water sharp; the sun breaks up into glitter. Boats leave a wake and a trail of foam that thins into lace, swimmers and drops leave rings.
 - **Pools:** clear as glass: a white plaster shell, a 15 cm band of blue mosaic tile at the waterline, a shallow end
   with steps sloping to the deep end; the water itself is a Fresnel mirror over the shell, which turns turquoise with
   depth and carries the sun's caustics. Some are lit at night. Cast coping, a light concrete deck, the ground and grass
   cut out round each pool (`setPoolHoles`, `src/nature/ground.js`).
-- **Lakes** (`src/world/lakes.js`): dark, cold and choppy, never bright blue. Waves cross it with the wind, smaller in the
+- **Lakes** (`src/world/lakes.js`): dark and cold under many small flat waves, never bright blue. Waves cross it with the wind, smaller in the
   lee and near the shore, with gusts darkening it in patches and calm slicks between them; whitecaps when it blows, rings
   where rain lands, foam lapping along the edge. The land always meets the water in a bank: the ground slopes down
   under it with no gap, step or water standing proud. From the water out: the bed seen through clear shallows, wet dark
