@@ -1,6 +1,6 @@
 // The ground as people have worn it, for the painter (src/nature/paint.js): each mark has its cause. P.brush(points, radius, [how much grass, how long, how well, bare dirt], { soft, rag, freq, grit, ring }).
 import MAP from './parkmap.js';
-import TREES from '../../../../data/towns/old-poway/trees.js';
+import { STANDS } from './planting.js';
 import { LOOP, SPURS } from './rail.js';
 import { CREEK } from './green.js';
 const inPark = (x, z) => x > -245 && x < -108 && z > -1235 && z < -1040;
@@ -21,7 +21,7 @@ export function paint(P) {
   // the creek's banks stay wet: long and dark
   P.brush(CREEK.flat(), 4.2, [0.35, 0.95, 0.75, 0], { soft: 0.7, rag: 0.5, freq: 0.9 });
   // under the big trees: shade, roots and their own litter; the grass gives up toward the trunk
-  for (let i = 0; i < TREES.length; i += 3) { const x = TREES[i] / 10, z = TREES[i + 1] / 10, r = TREES[i + 2] / 10; if (!inPark(x, z) && !(x > -1330 && x < -1180 && z > 610 && z < 800)) continue; P.brush([x, z], Math.min(5.5, r * 0.85), [-0.5, -0.35, -0.3, 0.22], { soft: 1, rag: 0.4 }); P.brush([x, z], 0.9, [-0.9, -0.7, -0.6, 0.8], { soft: 0.7, rag: 0.4 }); }
+  for (const [, x, z, , r] of STANDS) { if (!inPark(x, z) && !(x > -1330 && x < -1180 && z > 610 && z < 800)) continue; P.brush([x, z], Math.min(5.5, r * 0.85), [-0.5, -0.35, -0.3, 0.22], { soft: 1, rag: 0.4 }); P.brush([x, z], 0.9, [-0.9, -0.7, -0.6, 0.8], { soft: 0.7, rag: 0.4 }); }
   // market mornings: vans on the grass beside the boards, two ruts each
   for (const z of [-1140, -1128, -1096, -1084]) for (const s of [-0.8, 0.8]) P.brush([-113.6, z + s, -109, z + s + 0.6], 0.28, [-0.7, -0.8, -0.4, 0.65], { soft: 0.6, rag: 0.4, grit: 0.2 });
   // Poway Road: a trodden line behind every row of shops, tyres over the corner of a bed, the bare foot of each sign

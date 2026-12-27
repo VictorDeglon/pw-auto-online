@@ -5,6 +5,7 @@
 import { ground, ROOM, C, rgb } from './parts.js';
 import { weather, mottle } from './stains.js';
 import { stationYard } from './yard.js';
+import { stationGreen } from './verdure.js';
 import { waterTower } from './rail.js';
 import { gravel } from './yard.js';
 const YEL = 0xd9b678, CRM = 0xdac79c, TR = 0x4d6355, RED = 0x5c2326, ROOF = 0x84766a, POST = 0xd2ac6c, SLAB = 0xd2b8a8, CEIL = [0xd2a468, 0xc6965a, 0xdcb074, 0xbd8e54], IRON = { rough: 0.55, metal: 0.4, rust: 0.35 };
@@ -15,7 +16,7 @@ export function depot(P, cx, cz) {
   const [g0, g1] = ground(P, cx - 6, cx + 7, cz - 13, cz + 12), fl = g1 + 0.07;
   const sky = q => { const x = q[0] - cx, y = q[1] - fl, z = q[2] - cz, d = Math.min(X - Math.abs(x), S - z, z - N); if (d < 0.02 || y > plane(d) - 0.06) return 1; const u = Math.atan2(Math.max(0, YE - y), d); return Math.min(1, 0.5 + 0.62 * (1 - Math.cos(u))); };
   P.at(cx, fl, cz, 0, () => P.under(sky, () => { slab(P, g0 - fl, sky, cx, fl, cz); room(P); roof(P); shed(P); names(P); things(P); }));
-  stationYard(P); gravel(P, [-143.6, -1070.6, -136.4, -1070.6, -136.4, -1062.4, -140, -1061.6, -143.8, -1062.8], { h: 0.075, edge: 0.9 }); waterTower(P, -139.9 - P.C.x, -1066.5 - P.C.z); // the tank stands in the track's own rock
+  stationYard(P); stationGreen(P); gravel(P, [-143.6, -1070.6, -136.4, -1070.6, -136.4, -1062.4, -140, -1061.6, -143.8, -1062.8], { h: 0.075, edge: 0.9 }); waterTower(P, -139.9 - P.C.x, -1066.5 - P.C.z); // the tank stands in the track's own rock
   P.leaves(cx - X, cx + X, cz + N, cz + S, 90, { y: fl }); P.weeds([cx - 6.5, cz + N], [cx - 6.5, cz + S], { per: 1.6 });
 }
 

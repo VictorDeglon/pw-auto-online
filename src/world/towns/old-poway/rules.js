@@ -2,11 +2,10 @@
 // the streets between them are made of: cottages round the old town, 1960s and 70s homes behind the shops, and along Poway Road a
 // different kind of small centre every block or so.
 import MAP from './parkmap.js';
-import { BEDLAND, bedPlants } from './beds.js';
+import { BEDLAND } from './beds.js';
 import { LOOP, SPURS } from './rail.js';
 import { YARD, STATION } from './yard.js';
 import { TYPE } from '../../bldgen.js';
-import TREES, { VERGE } from '../../../../data/towns/old-poway/trees.js';
 const box = (x0, x1, z0, z1) => [x0, z0, x1, z0, x1, z1, x0, z1];
 const turned = (cx, cz, t, x0, x1, z0, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]].flatMap(([x, z]) => [cx + x * Math.cos(t) + z * Math.sin(t), cz - x * Math.sin(t) + z * Math.cos(t)]);
 const front = (p, q, d, w = 2.2) => { const L = Math.hypot(q[0] - p[0], q[1] - p[1]), nx = -(q[1] - p[1]) / L, nz = (q[0] - p[0]) / L; return [p[0] + nx * w, p[1] + nz * w, q[0] + nx * w, q[1] + nz * w, q[0] - nx * d, q[1] - nz * d, p[0] - nx * d, p[1] - nz * d]; }; // a row of shops from p to q, d deep, with its walk
@@ -89,11 +88,5 @@ export function plan(P, o, S) { const { x, z } = o, h = k => hash(x * 0.71, z * 
     case 'timber': P.mansard = 0; P.cornice = false; P.raised = h(1) < 0.6 ? 1 : 0; P.awning = 'metal'; P.wall = 1; P.skin = pick(h(2), [['cedar', 45], ['planks_black', 25], ['metal_corrugated', 30]]); P.wallHex = P.skin === 'cedar' ? 0xb98a5c : 0x54585a; P.wains = null; break;
     default: P.mansard = 0; P.cornice = h(1) < 0.4; P.raised = 0; P.awning = h(2) < 0.5 ? 'metal' : null; P.wall = 1; P.skin = 'cmu_painted'; P.wallHex = [0xcabb9a, 0xd8d0ba, 0xb9b4a0, 0x9fae9f][Math.floor(h(3) * 4)]; } }
 
-// ---- the trees the survey missed (tools/towns/old-poway/trees.py read them off the aerial), by what grows there: sycamores along the creek and Midland,
-// oaks on the open ground, gums and peppers round the civic lawns; and what somebody planted at the foot of things
-// the big trees of the barn's yard and the station's, stood where the photographs have them: the map leaves them out
-const YTREES = [['pepper', -121.9, -1149.4, 8.6], ['pepper', -150.5, -1139, 9.4], ['sycamore', -149.8, -1167.4, 13], ['oak', -152, -1177.5, 10.5], ['eucalyptus', -147.4, -1194.6, 18], ['sycamore', -140.2, -1197.4, 14], ['sycamore', -121.8, -1190.4, 11.5], ['eucalyptus', -140.6, -1213, 20], ['oak', -112.4, -1171, 9], ['pepper', -147.5, -1129.6, 8], ['sycamore', -129.2, -1096.6, 12.5],
-  ['eucalyptus', -135.3, -1108.5, 22], ['eucalyptus', -112.6, -1104, 17], ['oak', -122.4, -1046, 9], ['sycamore', -120.9, -1053.2, 12], ['olive', -118.4, -1069.6, 8.5], ['pepper', -146.5, -1059.5, 9]];
-export function plants(add) { bedPlants(add); for (const t of YTREES) add(...t); for (let i = 0; i < TREES.length; i += 3) { const x = TREES[i] / 10, z = TREES[i + 1] / 10, r = TREES[i + 2] / 10, h = hash(x, z), park = x > -250 && x < -112 && z < -1040; const sp = park ? pick(h, [['sycamore', 40], ['oak', 34], ['eucalyptus', 12], ['pepper', 14]]) : x > -112 && x < 60 && z < -820 ? (z < -1030 ? 'oak' : pick(h, [['sycamore', 50], ['pepper', 22], ['oak', 16], ['crape', 12]])) : x < -900 && x > -1500 ? pick(h, [['oak', 30], ['eucalyptus', 26], ['sycamore', 18], ['pepper', 14], ['pine', 12]]) : pick(h, [['pepper', 26], ['eucalyptus', 22], ['palm_queen', 18], ['olive', 14], ['jacaranda', 12], ['oak', 8]]); add(sp, x, z, sp === 'eucalyptus' ? 9 + r * 2.2 : sp === 'crape' || sp === 'olive' ? 3.6 + r * 0.6 : sp === 'palm_queen' ? 7 + h * 4 : 4.6 + r * 1.5); }
-  for (let i = 0; i < VERGE.length; i += 2) { const x = VERGE[i] / 10, z = VERGE[i + 1] / 10, h = hash(x, z), k = Math.floor(x / 210); const sp = ['jacaranda', 'crape', 'palm_queen', 'eucalyptus', 'olive'][Math.floor(hash(k, 5) * 5)]; add(sp, x, z, sp === 'eucalyptus' ? 11 + h * 5 : sp === 'crape' ? 3.4 + h * 1.6 : sp === 'olive' ? 4 + h * 1.5 : 6 + h * 3.4); for (let j = 0; j < 3; j++) add(['agave', 'sage', 'gazania', 'bottlebrush'][Math.floor(hash(x, z, j) * 4)], x + (hash(x, z, j + 5) - 0.5) * 3, z + (hash(x, z, j + 9) - 0.5) * 1.1, 0.4 + hash(x, z, j + 13) * 0.5); }
-  for (const [x, z, sp, h] of [[-92.5, -1092, 'oak', 9.5], [-58.5, -1096, 'oak', 9], [-66.5, -1074, 'oak', 9.5], [-75, -1062, 'oak', 10.5], [-104.6, -992, 'sycamore', 11.5], [-104.4, -976, 'sycamore', 12], [-104.8, -915, 'sycamore', 12], [-104.4, -871, 'sycamore', 10]]) if (!TREES.some((v, i) => i % 3 === 0 && Math.hypot(v / 10 - x, TREES[i + 1] / 10 - z) < 6)) add(sp, x, z, h); }
+// ---- what grows there: planting.js
+export { plants } from './planting.js';

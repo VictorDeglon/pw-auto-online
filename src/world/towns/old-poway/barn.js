@@ -5,6 +5,7 @@ import { ROOM, C, rgb } from './parts.js';
 import { weather } from './stains.js';
 import { CAR, wheelset, yard } from './rail.js';
 import { barnYard } from './yard.js';
+import { barnGreen } from './verdure.js';
 const TR = 0x5e2320, RF = 0x4a433c, BR = 0x5a3a25, STRAP = 0xb9bbb2, ENAMEL = 0xa9c4ae;
 const RED = [0xb27f52, 0x9a6b45, 0xc08f5e, 0x7e563b, 0xa67450, 0xcb9b6a, 0x8a6142, 0xb58a5a], DRK = [0x70452d, 0x5b3826, 0x7e5135, 0x663e28], HON = [0xb8844e, 0xa87340, 0xc4945c, 0x9c6a3a];
 const STEEL = { rough: 0.62, metal: 0.3, rust: 0.22 }, OLD = { bare: 1, grime: 0.6 };
@@ -62,7 +63,7 @@ export function barn(P, C0) {
     for (const [z, list, p, q] of [[g.z1, S, g.a, g.c], [g.z0, N, g.sw, g.e]]) { const E = [p, ...list.flatMap(d => [d[0] - d[1] / 2, d[0] + d[1] / 2]), q]; for (let i = 0; i < E.length; i += 2) if (E[i + 1] - E[i] > 0.05) B(E[i], E[i + 1], z - T, z + T); for (const d of list) if (!d[3]) B(d[0] - d[1] / 2, d[0] + d[1] / 2, z - 0.06, z + 0.06); }
     P.under(share, () => hall(P, g, share, fl));
   });
-  yard(P, C0); barnYard(P);
+  yard(P, C0); barnYard(P); barnGreen(P);
 }
 
 // under a gable the wet comes down from the rake in tongues, longer where the boards lie open

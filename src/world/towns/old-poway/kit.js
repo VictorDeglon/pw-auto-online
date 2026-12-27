@@ -7,7 +7,7 @@
 //   T.sign(draw, w, h, o)       a board painted on the place's one sign sheet
 //   T.lamp...                   a lamp with its bulb and the light it throws
 //   T.done()
-import { townMats, preview, ROOM, calm } from './mats.js';
+import { townMats, preview, ROOM, calm, CHROMA } from './mats.js';
 import { LAMP_HEAD, LAMP_VERT, LAMP_LIT } from './lamps.js';
 export { ROOM, preview };
 export const rng = s => () => (s = Math.imul(s ^ s >>> 15, 0x2c1b3c6d) + 0x9e3779b9 | 0, ((s ^ s >>> 13) >>> 0) / 4294967296);
@@ -93,6 +93,8 @@ export function townKit(Cx, name) {
   // sees less of the sky, the deeper in and the higher up the less (done)
   P.roofed = (x0, x1, z0, z1, ye, yw) => { ROOFS.push([...m, x0, x1, z0, z1, ye, yw]); };
   // light on a surface: o its middle, a and b half its two sides
+  // a plant grown leaf by leaf (src/nature/flora/grow.js mesh), s times its size, its colour times w; how it bends and what each leaf is goes where the others keep their wear
+  P.grown = (m, s = 1, w = [1, 1, 1]) => { const B = bin('plant'), o = B.p.length / 3, n = m.p.length / 3; for (let i = 0; i < n; i++) { const j = i * 3, k = i * 4; vert(B, [m.p[j] * s, m.p[j + 1] * s, m.p[j + 2] * s], [m.n[j], m.n[j + 1], m.n[j + 2]], m.uv[i * 2], m.uv[i * 2 + 1], [m.c[j] * w[0], m.c[j + 1] * w[1], m.c[j + 2] * w[2]], FAR9, [m.k[k], m.k[k + 1], m.k[k + 2], m.k[k + 3]]); } for (const i of m.i) B.i.push(o + i); };
   P.pool = (o, a, b, c, k = 1) => { const q = rgb(c, k), n = nrm(cross(a, b)); quad('pool', sub(sub(o, a), b), sub(add(o, a), b), add(add(o, a), b), add(sub(o, a), b), n, [0, 0, 1, 0, 1, 1, 0, 1], q, [0, 0, 0, 0]); };
   // a stain (mats.js M.stain) on any face: o the middle, a and b half its width and height as vectors, c the colour it multiplies by, k how strong, kind 0 blot 1 runs 2 dragged 3 splash
   P.stain = (o, a, b, c, k = 0.5, kind = 0) => { const A = sub(sub(o, a), b), B = sub(add(o, a), b), D = add(add(o, a), b), E = add(sub(o, a), b); quad('stain', A, B, D, E, nrm(cross(a, b)), [0, 0, 1, 0, 1, 1, 0, 1], rgb(c), [kind / 4, rnd(), 0, 0], [2 * len(a), 2 * len(b)], k); };
@@ -103,12 +105,13 @@ export function townKit(Cx, name) {
 
   // ---- done: three groups of merged meshes, and the ranges they show at
   P.done = (o = {}) => {
+    if (LV.some(L => L.has('plant'))) Cx.each(() => { M.breeze.value = performance.now() / 1000 % 3600; });
     if (P.lamps.length && name !== 'train') { const pl = { seen: 0, lamps: P.lamps.map(l => ({ ...l, x: l.x + Cx.x, z: l.z + Cx.z })) }; M.book.places.add(pl); Cx.each((dt, night, you) => { M.book.places.add(pl); M.book.tick(pl, you); }); }
     for (const [mc, ms, tx, ty, tz, , x0, x1, z0, z1, ye, yw] of ROOFS) for (const L of LV) for (const b of L.values()) { if (!b.sk) continue; for (let j = 0, n = b.p.length / 3; j < n; j++) { const dx = b.p[j * 3] - tx, dz = b.p[j * 3 + 2] - tz, x = mc * dx - ms * dz, z = ms * dx + mc * dz; if (x < x0 - 0.02 || x > x1 + 0.02 || z < z0 - 0.06 || z > z1 - 0.02) continue; const y = b.p[j * 3 + 1] - ty; if (y > yw + (ye - yw) * (z - z0) / (z1 - z0) - 0.012) continue; const k = 0.46 + 0.6 * (1 - Math.cos(Math.atan2(Math.max(0, ye - y), z1 - z))); if (k < b.c[j * 4 + 3]) b.c[j * 4 + 3] = k; } }
     const G = LV.map((L, i) => { const g = new THREE.Group(); g.name = ['far', 'main', 'near'][i]; for (const [k, b] of L) { if (!b.i.length) continue; const geo = new THREE.BufferGeometry(), nv = b.p.length / 3, i8 = new Int8Array(nv * 4), c8 = new Uint8Array(nv * 4), w8 = new Uint8Array(nv * 4); for (let j = 0; j < nv; j++) { for (let q = 0; q < 3; q++) i8[j * 4 + q] = Math.max(-127, Math.min(127, Math.round(b.n[j * 3 + q] * 127))); for (let q = 0; q < 4; q++) { w8[j * 4 + q] = Math.max(0, Math.min(255, Math.round(b.w[j * 4 + q] * 255))); } }
         const kit = k.startsWith('k:'), pl = k === 'pool', mat = kit ? calm(THREE, Cx.K, k.slice(2)) : M[k]; if (!mat) { console.warn('[old-poway] no material', k); continue; }
         geo.setAttribute('position', new THREE.Float32BufferAttribute(b.p, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(i8, 4, true));
-        if (pl) { const c3 = new Float32Array(nv * 3); for (let j = 0; j < nv; j++) for (let q = 0; q < 3; q++) c3[j * 3 + q] = b.c[j * 4 + q]; geo.setAttribute('color', new THREE.BufferAttribute(c3, 3)); } else { const c16 = new Uint16Array(nv * 4); for (let j = 0; j < nv * 4; j++) c16[j] = Math.max(0, Math.min(65535, Math.round(b.c[j] * 65535))); geo.setAttribute('color', new THREE.BufferAttribute(c16, 4, true)); }
+        if (pl) { const c3 = new Float32Array(nv * 3); for (let j = 0; j < nv; j++) for (let q = 0; q < 3; q++) c3[j * 3 + q] = b.c[j * 4 + q]; geo.setAttribute('color', new THREE.BufferAttribute(c3, 3)); } else { const c16 = new Uint16Array(nv * 4); if (kit) for (let j = 0; j < nv; j++) { const e = j * 4, l = b.c[e] * 0.2126 + b.c[e + 1] * 0.7152 + b.c[e + 2] * 0.0722; for (let q = 0; q < 3; q++) b.c[e + q] = l + (b.c[e + q] - l) * CHROMA.kit; } for (let j = 0; j < nv * 4; j++) c16[j] = Math.max(0, Math.min(65535, Math.round(b.c[j] * 65535))); geo.setAttribute('color', new THREE.BufferAttribute(c16, 4, true)); }
         if (kit) { const t = mat.userData.tile || 1; for (let j = 0; j < b.u.length; j++) b.u[j] /= t; } geo.setAttribute('uv', new THREE.Float32BufferAttribute(b.u, 2)); if (!pl) { geo.setAttribute('aE', new THREE.Float32BufferAttribute(b.e, 4)); if (!kit) geo.setAttribute('aW', new THREE.BufferAttribute(w8, 4, true)); } if (b.r.length) geo.setAttribute('aR', new THREE.Float32BufferAttribute(b.r, 4)); geo.setIndex(nv > 65535 ? new THREE.Uint32BufferAttribute(b.i, 1) : new THREE.Uint16BufferAttribute(b.i, 1));
         if (k === 'stain' && globalThis.process?.versions?.node && !process.env.OPSTAIN) { geo.dispose(); continue; } // (the picture tool can't multiply)
         const q = new THREE.Mesh(geo, mat), cast = !pl && !mat.transparent && k !== 'room'; q.name = g.name + ':' + k; q.receiveShadow = !pl; q.castShadow = cast && i !== 0; if (!cast) Object.defineProperty(q, 'castShadow', { get: () => false, set() { } }); if (mat.transparent) q.renderOrder = pl ? 3 : k === 'stain' ? 2 : 1; g.add(q); } L.clear(); group.add(g); return g; });
