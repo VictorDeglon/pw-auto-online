@@ -127,6 +127,8 @@ node tools/towns/tracts/housesoft.mjs --stats --zone twin --every 4     # houses
 node tools/towns/tracts/housesoft.mjs --out DIR --type ranch,hip --view front name     # look at types (also --far, --mods open,cooler)
 node tools/towns/tracts/alike.mjs [twin|roll|gard]                       # neighbours alike, what the lots hold, time and memory
 node tools/towns/blocksoft.mjs --at=X,Z,70 --asked tools/towns/tracts/asked.mjs --out DIR name=1,6,15,3,15.5     # a real block, no browser
+node tools/towns/blocksoft.mjs --scans ...the same...                    # with the real scans, soft shadows, turf; no browser, about a minute; daylight only
+node tools/towns/placeshot.mjs tracts/PLACE --out DIR name:px,py,pz,tx,ty,tz,hour      # a park, a school ground, a sign the same way
 node tools/towns/blockview.mjs --at=X,Z,70 --asked tools/towns/tracts/asked.mjs --out DIR --pose a:1,6,15,1.7,15.5     # the same with real materials
 node tools/towns/tracts/apply.mjs                                        # do the shared-file changes still fit?
 ```
