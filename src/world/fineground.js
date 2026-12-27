@@ -5,7 +5,7 @@
 //   fineAt(F, HC, x - x0, z - z0)       the height of the drawn ground
 //   fineMesh(F, a, b, per, o)   the triangles of one square piece (per cells a side, piece a, b): { pos, nrm, uv, idx }
 // Points are kept eight to a cell, side by side (R); a cell uses every one, every second one, or its corners only.
-const R = 8, CARVE = 0.35;
+const R = 8, CARVE = 0.5;
 export function* fineGround(t, o) {
   const { HN, HC } = o, n = HN - 1, W = n * R + 1, d = HC / R, rs = t.rs, S = new Uint8Array(n * n).fill(1), B = new Float32Array(W * W).fill(NaN), H = new Float32Array(W * W).fill(NaN), at = new Uint8Array(W * W); // B: built, before it is pressed down under the asphalt; at: 2 on a road or beside one, 4 moved off the land (8, 16: looked at)
   const look = (u, v) => { const k = v * W + u; if (at[k] & 8) return k; at[k] = 8; const x = t.x0 + u * d, z = t.z0 + v * d, g = o.natural(x, z), dk = deck[Math.min(n - 1, v / R | 0) * n + Math.min(n - 1, u / R | 0)] ? rs.lowestDeck(x, z, o.natural) : Infinity; let h = rs ? rs.surfaceAt(x, z, o.natural) : null; if (h === null || !(h === h)) { if (!(dk < 1e6) || g === null) return k; h = g; }

@@ -32,6 +32,11 @@ const STEP = 3;                  // a builder yields after this many ms (one ste
 let stepT0 = 0;
 const due = () => performance.now() - stepT0 > STEP;
 
+// the stretches of a median where its two roads are near enough in height for one to be graded between them; where they part (a ramp climbing away from its freeway) the ground keeps its own bank
+function flatParts(m, y) {
+  const n = m.L.length / 2, ok = []; let bad = 0; for (let k = 0; k < n; k++) { const a = y(m.L[k * 2], m.L[k * 2 + 1]), b = y(m.R[k * 2], m.R[k * 2 + 1]), w = Math.hypot(m.R[k * 2] - m.L[k * 2], m.R[k * 2 + 1] - m.L[k * 2 + 1]); ok.push(!(Math.abs(a - b) > 0.25 + 0.14 * w)); if (!ok[k]) bad++; }
+  if (!bad) return [m]; const out = []; for (let k = 0; k < n; k++) { if (!ok[k]) continue; let e = k; while (e + 1 < n && ok[e + 1]) e++; if (e - k >= 2) out.push(Object.assign({}, m, { L: m.L.slice(k * 2, e * 2 + 2), R: m.R.slice(k * 2, e * 2 + 2) })); k = e; } return out;
+}
 export function createOuter(E) {
   const { THREE } = E;
   const O = { ready: false, idx: null, tiles: new Map(), building: null, preps: [], stats: { built: 0, data: 0, edges: 0, buildings: 0 }, onBuilt: null, epoch: 0 }; // epoch: goes up as each tile's ground arrives
@@ -271,7 +276,7 @@ export function createOuter(E) {
     if (E.paveCorner && t.rs && t.rs.corners) for (const c of t.rs.corners) { // the curb returns of the junctions in this tile
       if (c.x < t.x0 || c.x >= t.x0 + T || c.z < t.z0 || c.z >= t.z0 + T) continue; E.paveCorner(c); if (due()) { off(); yield; on(); } }
     if (E.paveMedian && t.rs && t.rs.medians) for (const m of t.rs.medians) { // the medians whose middle is in this tile
-      const k = (m.L.length >> 2) * 2, x = m.L[k], z = m.L[k + 1]; if (x < t.x0 || x >= t.x0 + T || z < t.z0 || z >= t.z0 + T) continue; E.paveMedian(m); if (due()) { off(); yield; on(); } }
+      const k = (m.L.length >> 2) * 2, x = m.L[k], z = m.L[k + 1]; if (x < t.x0 || x >= t.x0 + T || z < t.z0 || z >= t.z0 + T) continue; for (const p of flatParts(m, (x, z) => O.surfaceAt(x, z))) E.paveMedian(p); if (due()) { off(); yield; on(); } }
     if (E.paveFill && t.rs && t.rs.fills) for (const f of t.rs.fills) { const s = f[f.length >> 1], x = (s[0] + s[2]) / 2, z = (s[1] + s[3]) / 2; if (x < t.x0 || x >= t.x0 + T || z < t.z0 || z >= t.z0 + T) continue; E.paveFill(f); if (due()) { off(); yield; on(); } } // and the asphalt across them
     off();
     t.phase = 'graph'; for (const _ of E.addEdges(t.edges.filter(e => e.t <= 6), t, due)) yield;
