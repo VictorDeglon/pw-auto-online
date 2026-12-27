@@ -268,7 +268,7 @@ The two lower levels (`--lod 1`, `--lod 2`) come to 13,793 and 4,987 triangles, 
 
 **Soft edges that never arrived.** Hair, brows and lashes looked cut out with scissors. The shader worked out how much of a pixel each hair covers, but three.js 0.160 sets the alpha of every material that isn't `transparent` back to 1 just before it is written (`OPAQUE`), so the graphics card counted every touched pixel as full. `looks.js` now takes that switch out for hair. Where a pixel has only one sample, hairs cover a share of the pixels instead.
 
-**Hair too short for strips.** Buzz cuts, beards, shaved necks and the first millimetres under longer hair are not cards but fuzz: each point of the skin says where the hairs around it lead and how densely they stand (`_FUZZ`, read off the strands by `cards.fuzz`), and `looks.js` draws ten thin shells over those triangles with a dot for every hair that reaches them. One draw call more, up close only. Marco has it at his sides and neck; Curtis, shaved and bearded, comes to 29,736 triangles instead of 39,448.
+**Hair too short for strips.** Buzz cuts, beards, shaved necks and the first millimetres under longer hair are not cards but fuzz: each point of the skin says where the hairs around it lead and how densely they stand (`_FUZZ`, read off the strands by `cards.fuzz`), and `looks.js` draws ten thin shells over those triangles with a dot for every hair that reaches them. One draw call more, up close only: in the two far levels the same hair is painted into the skin's picture and the skin under it stands out by half its length, so nobody goes bald across the street. Marco has it at his sides and neck; Curtis, shaved and bearded, comes to 29,736 triangles instead of 39,448.
 
 ## The character editor
 

@@ -4,7 +4,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createSky } from '/src/sky.js';
 import { createSkyEnv } from '/src/skyenv.js';
 import { createPost } from '/src/post.js';
-const { w, h, file, plain } = window.VIEW, renderer = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: true }), scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(24, w / h, 0.05, 1500);
+const { w, h, plain } = window.VIEW, renderer = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: true }), scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(24, w / h, 0.05, 1500);
 renderer.setSize(w, h); document.body.appendChild(renderer.domElement); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.toneMapping = THREE.ACESFilmicToneMapping;
 const POST = createPost(THREE, renderer, camera, 3, { msaa: 4 }), SKY = createSky(THREE), U = SKY.U; scene.add(SKY.mesh);
 const sun = new THREE.DirectionalLight(0xfff1d6, 3.6), hemi = new THREE.HemisphereLight(0xcfe3ff, 0x8a7b5a, 0.36); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0003; sun.shadow.normalBias = 0.006; Object.assign(sun.shadow.camera, { left: -1.2, right: 1.2, top: 1.2, bottom: -1.2, near: 1, far: 120 }); scene.add(sun, sun.target, hemi);
@@ -14,10 +14,10 @@ const bone = n => root.getObjectByName(n), turn = (n, x, y, z) => { const b = bo
 // the file and the shaders, read anew each time (so a held page can try a change)
 window.reload = async () => {
   if (root) { who.remove(root); root.traverse(o => { if (o.isMesh) { o.geometry.dispose(); for (const k of ['map', 'normalMap', 'roughnessMap']) if (o.material[k]) o.material[k].dispose(); o.material.dispose(); } }); }
-  const now = '?t=' + Date.now(), { dress } = await import('/src/people/looks.js' + now), { live } = await import('/src/people/life.js' + now); root = (await new GLTFLoader().loadAsync('/' + file + now)).scene; who.add(root); let tris = 0, draws = 0, tex = new Set(); const parts = {};
+  const now = '?t=' + Date.now(), { dress } = await import('/src/people/looks.js' + now), { live } = await import('/src/people/life.js' + now); root = (await new GLTFLoader().loadAsync('/' + window.VIEW.file + now)).scene; who.add(root); let tris = 0, draws = 0, tex = new Set(); const parts = {};
   root.traverse(o => { if (!o.isMesh) return; o.castShadow = o.receiveShadow = true; o.frustumCulled = false; draws++; tris += parts[o.name] = o.geometry.index.count / 3; o.material.envMapIntensity = 0.5; for (const k of ['map', 'normalMap', 'roughnessMap']) if (o.material[k]) tex.add(o.material[k].source.data); });
   if (!plain) dress(root); stance(); aim(); window.life = live(root, { seed: 3 });
-  return info = { file, tris, parts, draws, textures: tex.size, gpuMB: +([...tex].reduce((s, t) => s + t.width * t.height * 16 / 3, 0) / 1e6).toFixed(1), bones: root.getObjectByProperty('isSkinnedMesh', true).skeleton.bones.length };
+  return info = { file: window.VIEW.file, tris, parts, draws, textures: tex.size, gpuMB: +([...tex].reduce((s, t) => s + t.width * t.height * 16 / 3, 0) / 1e6).toFixed(1), bones: root.getObjectByProperty('isSkinnedMesh', true).skeleton.bones.length };
 };
 function stance() { // a quiet one: arms down, weight on one leg
   turn('Bip01_L_UpperArm', 0.06, 0, -0.62); turn('Bip01_R_UpperArm', 0.06, 0, 0.60); turn('Bip01_L_Forearm', -0.18, 0.1, -0.06); turn('Bip01_R_Forearm', -0.22, -0.1, 0.06); turn('Bip01_Head', 0.02, 0.05, 0.025); turn('Bip01_Neck', 0.03, 0.04, 0); turn('Bip01_Spine2', 0, -0.03, -0.012);

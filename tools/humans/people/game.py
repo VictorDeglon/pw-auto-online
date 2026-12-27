@@ -101,6 +101,12 @@ def main():
         return o
     col = sheet('colour', S)
     for i, rgb in enumerate(((36, 13, 12), (74, 34, 32), (88, 42, 40), (142, 129, 108))): col[int(.98 * H):, int((.02 + .04 * i) * S) - S // 60:int((.02 + .04 * i) * S) + S // 60] = rgb[::-1]
+    far_ = np.zeros((len(V), 4))
+    if lod: # from afar the short hairs are paint on the skin, which they thicken
+        hq = np.where(head)[0]; hv = np.unique(Q[hq]); far_[hv] = cards.fuzz(D, V[hv]); pa = np.zeros((H, S), np.float32); de = far_[Q[hq], 3].mean(1)
+        for q_, x in zip(np.int32(np.round(U2[hq] * [S, S * 1.25] * 16)), de):
+            if x > .02: cv2.fillConvexPoly(pa, q_, float(x), cv2.LINE_8, 4)
+        pa = cv2.GaussianBlur(cv2.dilate(pa, np.ones((3, 3))), (0, 0), S / 500)[..., None] * .9; hd_ = d.get('hair', {}); gr = float(hd_.get('grey', 0) or 0); tn = np.array(cards.tone(hd_.get('melanin', .8), hd_.get('redness', .3))) * .75 * (1 - gr) + .11 * gr; tn = np.where(tn < .0031308, tn * 12.92, 1.055 * np.maximum(tn, 1e-6) ** (1 / 2.4) - .055) * 255; col = np.uint8(np.clip(col * (1 - pa) + tn[::-1] * pa + .5, 0, 255)); print('short hair painted', round(float(pa.mean()), 4))
     lin_ = np.unique(Q[pt == 2]); mc = L[48:68].mean(0) - [0, 0, .012]; rim_ = np.exp(-(np.min(np.linalg.norm(V[lin_][:, None] - L[None, 60:68], axis=2), 1) / .004) ** 2); V[lin_] += (mc - V[lin_]) * (.16 * (1 - rim_))[:, None]  # or a smile pushes it through the skin
     parts = []; E = gnm.face_shapes(); face = np.stack([np.linalg.norm(sum(E[n] for n in E if t in n), axis=1) for t in ('lid', 'brow', 'lip', 'jaw')], 1); face /= face.max(0) + 1e-9
     seen = close_teeth(V, Q, pt, N); N[np.unique(Q[pt == 5])] = normals(V, Q)[np.unique(Q[pt == 5])]
@@ -113,7 +119,7 @@ def main():
     mt = lambda nme, **k: (g.j['materials'].append(dict(name=nme, **k)), len(g.j['materials']) - 1)[1]; T = {}; size = []
     def tex(a, q=88): size.append(a.shape[:2]); return g.tex(webp(a, q))
     t_o = tex(orm); sk = mt('skin', pbrMetallicRoughness=dict(baseColorTexture=tex(col, 90), metallicRoughnessTexture=t_o, metallicFactor=0), normalTexture=tex(to8(nm), 90), occlusionTexture=t_o); MO = shapes(d, k_, V, np.load(D + 'eyes.npz')['centre']) if lod == 0 else {}; cut_ = lambda a, e: np.where(np.abs(a).max(1, keepdims=True) > e, a, 0); MN = {k: normals(V + v, Q) - N for k, v in MO.items()}
-    sunk = N[src] * (.009 * lod ** 1.5 * np.clip((J[names.index('neck')][1] + .012 - V[src, 1]) / .025, 0, 1) * (np.abs(V[src, 0]) < .22))[:, None]; meshes = [g.mesh('skin', V[src] - sunk, N[src], uv, F, W[src], sk, morphs={k: (cut_(v[src], 4e-5), cut_(MN[k][src], .02)) for k, v in MO.items()})]; tris = {'skin': len(F)}
+    sunk = N[src] * (.009 * lod ** 1.5 * np.clip((J[names.index('neck')][1] + .012 - V[src, 1]) / .025, 0, 1) * (np.abs(V[src, 0]) < .22))[:, None]; meshes = [g.mesh('skin', V[src] - sunk + N[src] * np.linalg.norm(far_[src, :3], axis=1)[:, None] * .5, N[src], uv, F, W[src], sk, morphs={k: (cut_(v[src], 4e-5), cut_(MN[k][src], .02)) for k, v in MO.items()})]; tris = {'skin': len(F)}
     if lod == 0: # hair too short for strips: said point by point, grown by the game
         fz = cards.fuzz(D, V[src] - sunk); fz[~np.isin(np.arange(len(src)), np.unique(F[:len(parts[0][2])]))] = 0; hd_ = d.get('hair', {}); g.j['meshes'][-1]['primitives'][0]['attributes']['_FUZZ'] = g.acc(np.int8(np.round(np.clip(np.c_[fz[:, :3] / cards.FUZZ, fz[:, 3]], -1, 1) * 127)), 'VEC4', 5120, True); g.j['materials'][sk]['extras'] = dict(hair=[round(float(x), 4) for x in cards.tone(hd_.get('melanin', .8), hd_.get('redness', .3))], grey=float(hd_.get('grey', 0) or 0)); print('fuzz', int((fz[F[:len(parts[0][2])]][..., 3].sum(1) > .05).sum()), 'triangles')
     # ---- clothes: every garment in its corner of one picture
