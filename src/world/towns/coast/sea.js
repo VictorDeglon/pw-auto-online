@@ -10,7 +10,7 @@
 // SIGGRAPH Advances 2022), Lagarde's notes on wet surfaces (porous things go dark when wet, and shine).
 //   const O = createSea(THREE, scene, { WU, normals, foam, seaLevel, shore, demAt, grab, beach })    foam: assets/towns/coast/foam.webp    beach: water.js's createBeach
 //   O.update(camera, t)  O.waveAt(x, z, t) -> { y, s, br, ww, crest }  O.heightAt(x, z, t)  O.shoreDist(x, z)  O.hole()  O.F (the shore round you: shore.js)
-import { mirror } from '../../waterfx.js';
+import { mirror } from '../../waterfx.js'; import { LUMPS } from './loose.js';
 
 export const SEA = { T: 10, H: 1.35, beta: 0.02, size: 1 }; // a winter day: a wave every ten seconds, a bit over a metre high outside
 const W = 2 * Math.PI / SEA.T, K0 = W * W / 9.81, KS = 2 * W / Math.sqrt(9.81 * SEA.beta), S0 = 6; // phase = KS sqrt(s + S0) near the shore, K0 s far out
@@ -20,7 +20,7 @@ uniform sampler2D uField; uniform vec3 uFC; uniform float uSea, uHs;
 vec4 fieldAt(vec2 p) { return texture2D(uField, (p - uFC.xy) / uFC.z + 0.5); } // the shore: metres to it, the bed's height, the same distance ironed out for the waves, how open
 float sH(vec2 p) { uvec2 q = uvec2(ivec2(p)); uint n = q.x * 1597334677u ^ q.y * 3812015801u; n ^= n >> 15; n *= 2246822519u; n ^= n >> 13; n *= 3266489917u; n ^= n >> 16; return float(n >> 8) * (1.0 / 16777216.0); }
 float sN(vec2 p) { vec2 i = floor(p), u = p - i; u = u * u * (3.0 - 2.0 * u); return mix(mix(sH(i), sH(i + vec2(1.0, 0.0)), u.x), mix(sH(i + vec2(0.0, 1.0)), sH(i + 1.0), u.x), u.y); }
-float sPh(float s) { return s > 0.0 ? ${f(KS)} * sqrt(s + ${f(S0)}) + ${f(K0)} * s * smoothstep(150.0, 900.0, s) : ${f(KS * Math.sqrt(S0))} + ${f(KS * 0.5 / Math.sqrt(S0))} * s; }
+${LUMPS}float sPh(float s) { return s > 0.0 ? ${f(KS)} * sqrt(s + ${f(S0)}) + ${f(K0)} * s * smoothstep(150.0, 900.0, s) : ${f(KS * Math.sqrt(S0))} + ${f(KS * 0.5 / Math.sqrt(S0))} * s; }
 float sWarp(vec2 p) { return 0.8 * sin(dot(p, vec2(0.0031, 0.0083))) + 0.45 * sin(dot(p, vec2(-0.0057, 0.0024)) + 1.7); }
 // wave n at the foot q of the shore: its height outside, and how far out it breaks
 vec2 sWave(float n, vec2 q, float e) {
@@ -73,7 +73,7 @@ export function createSea(THREE, scene, { WU, normals, foam, seaLevel, shore, de
       .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3(0.0, 1.0, 0.0);')
       .replace('#include <begin_vertex>', `vec2 lo = ringXZ(position), xz = lo + modelMatrix[3].xz; vec4 fd = fieldAt(xz); vec4 fo; vec2 gr = vec2(fieldAt(xz + vec2(6.0, 0.0)).b - fieldAt(xz - vec2(6.0, 0.0)).b, fieldAt(xz + vec2(0.0, 6.0)).b - fieldAt(xz - vec2(0.0, 6.0)).b); float gl0 = length(gr); gr = gl0 > 0.01 ? gr / gl0 : vec2(0.0);
         vec2 q = xz - gr * clamp(fd.b, -40.0, 400.0); float y = seaWave(fd.b, q, fd.a, xz, uTime, fo), bed = fd.g;
-        vec4 kv = texture2D(uKinds, (xz - uFC.xy) / uFC.z + 0.5); if (fd.r < 22.0 && kv.r > 0.02) { vec3 sw = sSwash(fd.r, q, fd.a, uTime); y = max(y, min(bed, 2.7) + clamp((fd.r + sw.x) * 0.045, 0.014, 0.34)); } else if (kv.g > 0.5 && fd.r < 3.0) y *= smoothstep(-9.0, 3.0, fd.r) * 0.7 + 0.3; // (only sand lets a film run up it; at a rock the sea heaves in place)
+        vec4 kv = texture2D(uKinds, (xz - uFC.xy) / uFC.z + 0.5); if (fd.r < 22.0 && kv.r > 0.02) { vec3 sw = sSwash(fd.r, q, fd.a, uTime); y = max(y, min(bed, 2.7) + sLumps(xz, bed) + clamp((fd.r + sw.x) * 0.045, 0.014, 0.34)); } else if (kv.g > 0.5 && fd.r < 3.0) y *= smoothstep(-9.0, 3.0, fd.r) * 0.7 + 0.3; // (only sand lets a film run up it; at a rock the sea heaves in place)
         // a crest about to break leans over its own foot
         float lean = fo.w * 0.0 + smoothstep(0.0, 0.5, fo.x) * (1.0 - smoothstep(0.5, 1.0, fo.x)) * exp(-fo.y * 1.6) * max(0.0, y) * 0.5; lo -= gr * lean;
         vec3 transformed = vec3(lo.x, y, lo.y); vL = lo + uOff; vWP = vec3(lo.x + modelMatrix[3].x, uSea + y, lo.y + modelMatrix[3].z);`);
@@ -82,7 +82,7 @@ export function createSea(THREE, scene, { WU, normals, foam, seaLevel, shore, de
       .replace('#include <color_fragment>', `
         vec2 xz = vWP.xz; vec4 fd = fieldAt(xz), kd = texture2D(uKinds, (xz - uFC.xy) / uFC.z + 0.5); float s = fd.r, sq = fd.b, op = fd.a, bed = fd.g; if (kd.g > 0.5) bed = min(bed, -0.9 - 0.05 * max(s, 0.0)); vec2 gr = vec2(fieldAt(xz + vec2(5.0, 0.0)).b - fieldAt(xz - vec2(5.0, 0.0)).b, fieldAt(xz + vec2(0.0, 5.0)).b - fieldAt(xz - vec2(0.0, 5.0)).b); float gl0 = length(gr); gr = gl0 > 0.01 ? gr / gl0 : vec2(0.0);
         vec2 q = xz - gr * clamp(sq, -40.0, 400.0), al = vec2(-gr.y, gr.x); vec4 fo, f2; float pix = clamp(length(fwidth(vL)), 0.02, 6.0), ds = max(0.3, pix * 0.7), y0 = seaWave(sq, q, op, xz, uTime, fo), y1 = seaWave(sq + ds, q, op, xz + gr * ds, uTime, f2), sl = (y1 - y0) / ds; // the slope across the crest, worked out here so a coarse mesh still shades like a wave
-        vec2 lp = vL; float yS = vWP.y - uSea; vec3 sw = vec3(-30.0, 0.0, 30.0); bool sand = kd.r > 0.35;
+        vec2 lp = vL; float yS = vWP.y - uSea; vec3 sw = vec3(0.0, 0.0, 30.0); /* (further out than the swash there is water all the same: with -30 here a strip 24 to 30 m out was none) */ bool sand = kd.r > 0.35;
         if (s < 24.0) { sw = sSwash(s, q, op, uTime); gSheet = smoothstep(14.0, 4.0, s) * smoothstep(-sw.x - 0.05, -sw.x + 0.25, s); }
         bool under = s > -sw.x; if (kd.g > 0.5 && !sand) { under = true; if (s < -14.0) discard; } if (!under && (!sand || sw.y > 90.0)) discard; if (s < -2.0 && !sand && bed > yS + 0.05) discard;
         gThick = max(0.0, yS - bed); float dist = length(cameraPosition - vWP);
@@ -116,7 +116,7 @@ export function createSea(THREE, scene, { WU, normals, foam, seaLevel, shore, de
         { vec3 V = normalize(cameraPosition - vWP); float thru = pow(max(dot(-V, normalize(uSunDir + vec3(0.0, 0.08, 0.0))), 0.0), 3.0); totalEmissiveRadiance += (vec3(0.035, 0.16, 0.12) * gFace * (0.25 + 1.6 * thru) + vec3(0.35, 0.4, 0.38) * gFoam * gLump * (0.10 + 0.22 * thru)) * uSunCol * (1.0 - uNight); } // a wave with the sun behind it is lit from inside`)
       .replace('#include <opaque_fragment>', 'diffuseColor.a = clamp(gA + (1.0 - gA) * (0.02 + 0.98 * pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 5.0)) * mix(0.35, 1.0, gFilm), 0.0, 1.0);\n#include <opaque_fragment>').replace('#include <premultiplied_alpha_fragment>', '').replace('#include <fog_fragment>', 'gl_FragColor.rgb /= max(gl_FragColor.a, 0.001);\n#include <fog_fragment>\ngl_FragColor.rgb *= gl_FragColor.a;'); // the air lies over what is there, not over what is clear
     mirror(mat, sh, grab, '(1.0 - gFoam) * gFilm'); };
-  mat.customProgramCacheKey = () => 'coastsea5';
+  mat.customProgramCacheKey = () => 'coastsea6';
   const mesh = new THREE.Mesh(geo, mat); mesh.frustumCulled = false; mesh.visible = false; mesh.receiveShadow = true; mesh.name = 'ocean:near'; mesh.renderOrder = 1; scene.add(mesh);
   const O = { mesh, geo, U, F, active: false, beach, job: null, retry: 0, ready: false }, AN = new THREE.Vector2(1e9, 1e9); // the scans are laid from here, not from the middle of the county: 30 km out a float only holds 4 mm
   const foot = (o, x, z) => { const s = Math.max(-40, Math.min(400, o.q)), q0 = o.q, e = o.e, sd = o.s, b = o.b, sheet = o.sheet; const l = (F.at(x + 6, z) || o).q, r = (F.at(x - 6, z) || o).q, u = (F.at(x, z + 6) || o).q, d = (F.at(x, z - 6) || o).q, gx = l - r, gz = u - d, g = Math.hypot(gx, gz); return { q: q0, s: sd, e, b, sheet, gx: g > 0.01 ? gx / g : 0, gz: g > 0.01 ? gz / g : 0, x: x - (g > 0.01 ? gx / g : 0) * s, z: z - (g > 0.01 ? gz / g : 0) * s }; };
