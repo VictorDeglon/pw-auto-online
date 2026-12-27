@@ -26,4 +26,5 @@ export default {
   plants(add, U) { for (const [sp, x, z, h, o] of PLANTS) add(sp, x, z, h, o); for (const [sp, x, z, h, o] of TREES) add(sp, x, z, h, o); for (const [x, z, w] of STONES) add('boulder', x, z, w, { kinds: w > 3.5 ? ['big', 'bed', 'tall'] : ['stone', 'tall'] }); if (U && U.heightAt) for (const [sp, x, z, h] of bankPlants(homes(), U, (x, z) => PARTS.findIndex(p => x >= p.b[0] && x < p.b[2] && z >= p.b[1] && z < p.b[3]))) add(sp, x, z, h); forget(); },
   paint(P) { for (const L of [WORN, WEAR]) for (const [pts, r, k, o] of L) P.brush(pts, r, k, o); WEAR.length = 0; }, // the grass worn round tables, benches, swings and dugouts; the lots' bare foot of the wall, short cuts and dry parts
   clear: CLEAR, places: PLACES,
+  skip(flat, x, z) { return Math.hypot(x + 2399.4, z + 1998.5) < 3; }, // (mapped as a building: the play tower of the mini park, built there as one)
 };
