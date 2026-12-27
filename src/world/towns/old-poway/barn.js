@@ -5,7 +5,7 @@ import { ROOM, C, rgb } from './parts.js';
 import { weather } from './stains.js';
 import { CAR, wheelset, yard } from './rail.js';
 import { barnYard } from './yard.js';
-const TR = 0x5e2320, RF = 0x4a433c, BR = 0x5a3a25, STRAP = 0xb9bbb2, ENAMEL = 0x9db0a0;
+const TR = 0x5e2320, RF = 0x4a433c, BR = 0x5a3a25, STRAP = 0xb9bbb2, ENAMEL = 0xa9c4ae;
 const RED = [0xb27f52, 0x9a6b45, 0xc08f5e, 0x7e563b, 0xa67450, 0xcb9b6a, 0x8a6142, 0xb58a5a], DRK = [0x70452d, 0x5b3826, 0x7e5135, 0x663e28], HON = [0xb8844e, 0xa87340, 0xc4945c, 0x9c6a3a];
 const STEEL = { rough: 0.62, metal: 0.3, rust: 0.22 }, OLD = { bare: 1, grime: 0.6 };
 
@@ -16,7 +16,7 @@ export function barn(P, C0) {
   // the doors: [middle, width, height, how far the left and the right leaf stand open (turns of half a circle)]
   const S = [[g.tr[0], 3.0, 4.6, 0.83, 0.86], [g.tr[1], 3.5, 5.15, 0, 0], [X(-127.25), 3.1, 5.15, 0.94, 0.84]], N = [[g.tr[0], 3.0, 4.5, 0, 0], [X(-130.5), 3.0, 4.9, 0, 0], [g.tr[2], 3.0, 4.9, 0.84, 0.9]];
   let lo = 1e9; for (const x of [g.sw, g.a, g.c, g.e]) for (const z of [g.z0, g.zw, g.z1]) lo = Math.min(lo, P.gy(x, z)); lo -= fl + 0.5;
-  const open = (list, p, sgn) => list.map(d => { const x = sgn > 0 ? d[0] - p : p - d[0]; return { x0: x - d[1] / 2, x1: x + d[1] / 2, y0: lo, y1: d[2], d }; });
+  const open = (list, p, sgn) => list.map(d => { const x = sgn > 0 ? d[0] - p : p - d[0]; return { x0: x - d[1] / 2, x1: x + d[1] / 2, y0: lo, y1: d[2], ch: 0.92, d }; });
   // how much of the sky (and of the bright yard) a place in the hall sees: through the doors that stand open, a little through the wing's skylights, and what the boards hand on
   const holes = [...S.filter(d => d[4]).map(d => [d[0], d[1], d[2], g.z1, 1]), ...N.filter(d => d[4]).map(d => [d[0], d[1], d[2], g.z0, -1])];
   const share = q => { const [x, y0, z] = q, y = y0 - fl; if (z > g.z1 - 0.02 || z < g.z0 + 0.02) return 1; let s = 0.008 + (x < g.b && z < g.zw ? 0.02 : 0); for (const [dx, w, h, dz, n] of holes) { const e = (dz - z) * n, u = Math.max(0, Math.abs(x - dx) - w * 0.3), v = Math.max(0, y - h * 0.7), d2 = e * e + u * u + v * v; s += w * h * e / (6.28 * Math.pow(d2 + 0.7, 1.5)); } return Math.min(0.6, s); };
@@ -24,7 +24,7 @@ export function barn(P, C0) {
     const wo = { bare: 0.62, peel: 0, grime: 0.42, pitch: 0.29, tones: RED, vary: 0.24 }, put = (L, y0, y1, o = {}) => { P.batten(0, L, y0, y1, BR, { ...wo, dusk: [2.4, y1 + (o.gable ? o.gable.h : 0), 0.42], ...o }); weather(P, 'batten', 0, L, y0, y1, { open: o.open, weather: 1.2 }); };
     const back = (p, q, y0, y1, o = {}) => P.under(share, () => P.wall(q, p, 0, L => P.batten(0, L, y0, y1, 0x3f3226, { bare: 1, grime: 0.6, bw: 0, pitch: 0.29, z: 0.035, gable: o.gable && { ...o.gable, shed: o.gable.shed ? -o.gable.shed : 0 }, open: (o.open || []).map(v => ({ ...v, x0: L - v.x1, x1: L - v.x0 })) })));
     const wall = (p, q, y1, o = {}, fn) => { P.wall(p, q, 0, L => { put(L, o.y0 ?? lo, y1, o); if (o.gable && o.wet !== 0) tongues(P, L, y1, o.gable, o.open); if (fn) fn(L); }); if (o.back !== 0) back(p, q, o.y0 ?? lo, y1, o); };
-    const corner = (x, y1, z = 0.036) => P.board([x, lo, z], [x, y1, z], 0.17, 0.045, BR, { bare: 1, grime: 0.6, up: [0, 0, 1] }), fixed = (x, y, w, h, l) => P.win(x, y, w, h, { trim: TR, sash: TR, lights: l, style: 'fixed', peel: 0.35, room: { kind: ROOM.hall, night: 0.3, day: 0.12, blind: 0 } });
+    const corner = (x, y1, z = 0.036) => P.board([x, lo, z], [x, y1, z], 0.17, 0.045, BR, { bare: 1, grime: 0.6, up: [0, 0, 1] }), fixed = (x, y, w, h, l) => P.win(x, y, w, h, { trim: TR, sash: TR, lights: l, style: 'fixed', peel: 0.18, room: { kind: ROOM.hall, night: 0.3, day: 0.12, blind: 0 } });
 
     // ---- the front: the lower bay, then the gable, in one plane
     { const o = open(S.slice(0, 1), g.a, 1); wall([g.a, g.z1], [g.b, g.z1], g.la, { open: o, gable: { y: g.la, h: g.lb - g.la, w: g.b - g.a, x: 0, shed: 1 } }, L => { corner(0.085, g.la - 0.1); P.gooseneck(o[0].x0 + 1.5, 4.98, { reach: 0.5, r: 0.17, z: 0.03, shade: ENAMEL, col: 0x5d6a60 }); }); for (const q of o) doorway(P, g.a + (q.x0 + q.x1) / 2, g.z1, 1, q.d, {}); }
@@ -46,8 +46,10 @@ export function barn(P, C0) {
 
     // ---- the roofs
     P.under(q => q[1] - fl > 0 && q[2] < g.z1 - 0.3 && q[2] > g.z0 + 0.3 ? 1 : 1, () => {
-      P.gableRoofZ(g.b, g.c, g.z0, g.z1, g.h, { rise: g.rise, over: 0.42, rake: 0.6, col: RF, trim: TR, barge: 0.23, tails: 0, look: 1 });
-      P.gableRoofZ(g.ww, g.we, g.z0, g.zw, g.wh, { rise: g.wrise, over: 0.42, rake: 0.55, col: RF, trim: TR, barge: 0.21, tails: 0, look: 1 }); });
+      P.gableRoofZ(g.b, g.c, g.z0, g.z1, g.h, { rise: g.rise, over: 0.42, rake: 0.6, col: RF, trim: TR, barge: 0.23, peel: 0.1, tails: 0, look: 1 });
+      P.gableRoofZ(g.ww, g.we, g.z0, g.zw, g.wh, { rise: g.wrise, over: 0.42, rake: 0.55, col: RF, trim: TR, barge: 0.21, peel: 0.1, tails: 0, look: 1 }); });
+    // a wire of small clear bulbs clipped along the lower edge of the front's red boards, as in the photograph; and the line down from each lamp's end to the corner
+    { const sl = g.rise / (g.r - g.b), L = g.r - g.b + 0.4, zf = g.z1 + 0.6 + 0.032, y = u => g.h + g.rise - u * sl - 0.215; for (const s of [-1, 1]) { P.near(() => P.rod([g.r, y(0), zf], [g.r + s * L, y(L), zf], 0.0035, 0x1c1c1a, { rough: 0.8, seg: 4, caps: 0 })); for (let i = 0; i < 17; i++) { const u = (i + 0.5) / 17 * L + P.R(-0.03, 0.03); P.ball(g.r + s * u, y(u) - 0.008, zf + 0.006, 0.017, 0xf6ead0, { rough: 0.2, glow: 0.8, rings: 4, seg: 6 }); } } }
     lean(P, g.a - 0.42, g.b - 0.02, g.la - 0.42 * 0.39, g.lb, g.zw - 0.2, g.z1 + 0.6, { gutter: 0x7c3a34, y0: lo + 0.5 });
     lean(P, g.e + 0.42, g.c + 0.02, g.le - 0.42 * 0.41, g.lb, g.z0 - 0.6, g.ze + 0.45, { gutter: 0x7c3a34, y0: lo + 0.5 });
     lean(P, g.sw - 0.35, g.ww, g.sa - 0.35 * 0.37, g.sb, g.z0 - 0.5, g.zs + 0.45, {});
@@ -68,8 +70,9 @@ function tongues(P, L, h, G, open = []) { P.near(() => { const top = x => G.y + 
 
 // an opening with its top corners cut, framed in square timber, and its two leaves. n: 1 the front, -1 the back. d: [middle, width, height, left open, right open]
 function doorway(P, x, z, n, d, o) { const [, wd, hh, oa, ob] = d, c = 0.92, fr = { bare: 1, grime: 0.5, up: [0, 0, 1] }; P.at(x, 0, z, n > 0 ? 0 : Math.PI, () => {
-  for (const s of [-1, 1]) { P.prism([[s * wd / 2, hh], [s * (wd / 2 - c), hh], [s * wd / 2, hh - c * 0.95]], 'z', -0.05, 0.026, BR, OLD); const e = s * (wd / 2 + 0.09); P.board([e, -0.3, 0.045], [e, hh - c * 0.95 + 0.05, 0.045], 0.19, 0.075, 0x6a4530, fr); P.board([e, hh - c * 0.95 + 0.02, 0.047], [s * (wd / 2 - c + 0.02), hh + 0.1, 0.047], 0.19, 0.075, 0x6a4530, fr); }
+  for (const s of [-1, 1]) { const e = s * (wd / 2 + 0.09); P.board([e, -0.3, 0.045], [e, hh - c * 0.95 + 0.05, 0.045], 0.19, 0.075, 0x6a4530, fr); P.board([e, hh - c * 0.95 + 0.02, 0.047], [s * (wd / 2 - c + 0.02), hh + 0.1, 0.047], 0.19, 0.075, 0x6a4530, fr); }
   P.board([-wd / 2 + c - 0.04, hh + 0.09, 0.045], [wd / 2 - c + 0.04, hh + 0.09, 0.045], 0.19, 0.075, 0x6a4530, fr);
+  P.near(() => { const H = []; for (let i = 0; i <= 10; i++) { const a = (0.12 + 0.76 * i / 10) * 2 * Math.PI - Math.PI / 2; H.push([Math.cos(a) * 0.075, hh + 0.13 + Math.sin(a) * 0.09, 0.098]); } P.tube(H, 0.0125, 0x3a322c, { rough: 0.7, metal: 0.5, rust: 0.7, seg: 5, div: 1 }); }); // a horseshoe over every door, the open end up
   const flat = n > 0 ? [oa, ob] : [ob, oa]; for (const s of [-1, 1]) { const t = flat[s < 0 ? 0 : 1]; P.at(s * wd / 2, 0.04, t > 0.9 ? 0.13 : 0.045, s * t * Math.PI, () => leaf(P, wd / 2 - 0.015, hh - 0.07, -s, c, { rope: o.rope && s < 0, card: t > 0.5, far: t > 0.5 })); if (t > 0.5) P.solid([s * wd / 2 - 0.05, z * 0, s * (wd / 2 + Math.cos((1 - t) * Math.PI) * wd / 2), Math.sin((1 - t) * Math.PI) * wd / 2, s * (wd / 2 + Math.cos((1 - t) * Math.PI) * wd / 2), Math.sin((1 - t) * Math.PI) * wd / 2 + 0.08, s * wd / 2 - 0.05, 0.1], 0, hh); } }); }
 // one leaf, hung at 0, reaching to u * W. Outside: boards on the slant gone nearly black, bright straps. Inside, out of the weather: still the colour of honey, framed and braced
 function leaf(P, W, H, u, c, o) { const cy = c * 0.95, top = x => x < c ? H - cy + x * cy / c : H, sh = [[0, 0], [W, 0], [W, H], [c, H], [0, H - cy]].map(v => [u * v[0], v[1]]); P.prism(sh, 'z', -0.026, 0.0, 0x4d301f, OLD);
@@ -81,7 +84,7 @@ function leaf(P, W, H, u, c, o) { const cy = c * 0.95, top = x => x < c ? H - cy
   P.ring([u * (W - 0.13), 1.15, 0.055], 0.055, 0.008, C.black); P.near(() => { if (o.card) P.at(u * (W - 0.3), 1.72, -0.075, Math.PI, () => { P.face('notice', 0, 0, 0, 0.24, 0.31, P.painted([['PLEASE', 'osw', 0.8], ['STAY BEHIND', 'osw', 0.7], ['THE CHAIN', 'osw', 0.7]], '#efe9d8', '#8a2418', {}), { peel: 0.1 }); }); if (o.rope) P.tube([[u * 0.06, H - 0.75, -0.09], [u * 0.1, H - 1.7, -0.1], [u * 0.24, H - 2.5, -0.1], [u * 0.5, H - 3.05, -0.1], [u * (W - 0.2), H - 3.3, -0.09]], 0.009, 0x2b2a27, { rough: 0.9, seg: 5 }); }); }
 
 // a slope from its eave at x0 up to a wall at x1, from z0 (north) to z1: shingles, a red board up each end, fascia, gutter
-function lean(P, x0, x1, y0, y1, z0, z1, o) { const w = x0 < x1, L = Math.abs(x1 - x0), sl = (y1 - y0) / L, up = P.nrm([w ? -sl : sl, 1, 0]), k = 0.04, wo = { peel: 0.3, grime: 0.4 }, a = [x0, y0 + k, w ? z0 : z1], b = [x0, y0 + k, w ? z1 : z0], c = [x1, y1 + k, w ? z1 : z0], d = [x1, y1 + k, w ? z0 : z1]; P.slope(a, b, c, d, RF, { under: 1 });
+function lean(P, x0, x1, y0, y1, z0, z1, o) { const w = x0 < x1, L = Math.abs(x1 - x0), sl = (y1 - y0) / L, up = P.nrm([w ? -sl : sl, 1, 0]), k = 0.04, wo = { peel: 0.12, grime: 0.45 }, a = [x0, y0 + k, w ? z0 : z1], b = [x0, y0 + k, w ? z1 : z0], c = [x1, y1 + k, w ? z1 : z0], d = [x1, y1 + k, w ? z0 : z1]; P.slope(a, b, c, d, RF, { under: 1 });
   for (const z of [z0 - 0.012, z1 + 0.012]) P.board([x0 - (w ? 0.02 : -0.02), y0 - 0.06, z], [x1, y1 - 0.06, z], 0.026, 0.22, TR, { ...wo, up }); const e = w ? -0.012 : 0.012; P.board([x0 + e, y0 - 0.05, z0], [x0 + e, y0 - 0.05, z1], 0.024, 0.15, TR, { ...wo, up: [0, 1, 0] });
   for (let z = z0 + 0.3; z < z1 - 0.1; z += 0.61) P.board([x0 + (w ? 0.03 : -0.03), y0 - 0.06, z], [x0 + (w ? 0.6 : -0.6), y0 - 0.06 + 0.57 * sl, z], 0.045, 0.12, BR, OLD);
   if (o.gutter) { const A = [x0 + e * 2, y0 + 0.02, w ? z0 + 0.03 : z1 - 0.03], B = [x0 + e * 2, y0 + 0.02, w ? z1 - 0.03 : z0 + 0.03]; P.gutter(A, B, o.y0 ?? 0, o.gutter, { back: 0.4, spout: w ? 1 : -1 }); if (w) P.rod([x0 + 0.33, o.y0, z1 - 0.15], [x0 + 0.33, o.y0 + 2.1, z1 - 0.15], 0.055, 0xd8cfc4, { rough: 0.5, rust: 0.1 }); } }
@@ -89,12 +92,18 @@ function lean(P, x0, x1, y0, y1, z0, z1, o) { const w = x0 < x1, L = Math.abs(x1
 // the stove pipe: a fat galvanized tube, three rings of a wind baffle and a cone, held by wires
 function vent(P, m) { P.rod([0, -0.3, 0], [0, 2.5, 0], 0.22, 0xb9bdba, { ...m, seg: 20 }); P.lathe(0, 0.02, 0, [[0.46, 0], [0.25, 0.24], [0.23, 0.27]], 0xa2a6a3, { ...m, seg: 20 }); for (const y of [1.15]) P.lathe(0, y, 0, [[0.224, 0], [0.236, 0.02], [0.224, 0.04]], 0xa5a9a6, { ...m, seg: 20 }); for (const y of [2.42, 2.68, 2.94]) P.lathe(0, y, 0, [[0.2, 0.0], [0.38, 0.03], [0.39, 0.045], [0.2, 0.13]], 0x5c605d, { ...m, rust: 0.4, seg: 22 }); P.rod([0, 2.4, 0], [0, 3.1, 0], 0.16, 0x3c3e3c, { ...m, seg: 14 }); P.lathe(0, 3.14, 0, [[0.34, 0], [0.345, 0.02], [0.001, 0.2]], 0x8a8e8b, { ...m, rust: 0.35, seg: 22 }); for (const a of [0.6, 2.7, 4.8]) P.rod([Math.cos(a) * 0.22, 1.6, Math.sin(a) * 0.22], [Math.cos(a) * 1.2, -Math.cos(a) * 1.2 * 0.45 + 0.06, Math.sin(a) * 1.1], 0.004, 0x5a5c5a, { rough: 0.7, metal: 0.6, seg: 4 }); }
 
-// the name: a long plaque with notched, rounded ends; letters cut in cream, a red edge to them; a lamp under each end
-function plaque(P, x, y) { const w = 3.95, h = 0.92, n = 56;
-  P.sign('barnname', x, y, 0.11, w, h, (g, W, H) => { g.fillStyle = '#93a39f'; g.fillRect(0, 0, W, H); for (let i = 0; i < 90; i++) { g.fillStyle = `rgba(${i % 3 ? '58,68,66' : '222,228,222'},${0.03 + (i * 7 % 10) / 180})`; g.fillRect((i * 61 % 100) / 100 * W, (i * 37 % 100) / 100 * H, W * (0.02 + (i % 5) * 0.02), H * 0.02); } g.strokeStyle = '#5f706c'; g.lineWidth = H * 0.03; g.beginPath(); g.ellipse(W * 0.065, H * 0.5, H * 0.09, H * 0.09, 0, 0, 7); g.ellipse(W * 0.935, H * 0.5, H * 0.09, H * 0.09, 0, 0, 7); g.stroke();
-    for (const [s, v, a, b] of [['OLD POWAY LINE', 0.29, 0.87, 0.52], ['RAILROAD', 0.72, 0.66, 0.48]]) for (const [dx, dy, col] of [[0.009, 0.042, '#2c1a18'], [0.006, 0.026, '#7c241f'], [0.003, 0.013, '#7c241f'], [0, 0, '#f6f0e2']]) P.text(g, s, W / 2 + W * dx * 0.6, H * (v + dy), W * a, H * b, P.F.rye, col); },
-    { shape: Array.from({ length: n }, (_, i) => { const a = i / n * 6.2832, c = Math.cos(a), s = Math.sin(a), k = Math.pow(Math.abs(c), 7) + Math.pow(Math.abs(s), 3), q = Math.pow(k, -1 / 4.2); return [c * q * w / 2 * 0.985, s * q * h / 2 * 0.985]; }), edge: 0x5f706c, t: 0.05, peel: 0.3 });
-  for (const s of [-1, 1]) P.gooseneck(x + s * 1.86, y - 0.66, { reach: 0.46, r: 0.17, z: 0.03, shade: ENAMEL, col: 0x5d6a60 }); }
+// the name: a long plank with notched corners and bowed ends, after both photographs: western letters in white, a red edge to them and a dark throw to the lower right, the first and last letter taller and hanging; painted bosses; a lamp under each end
+function plaque(P, x, y) { const w = 3.95, h = 0.86, hx = w / 2, hy = h / 2, e = 0.2, nk = 0.075, S = [], arc = s => { for (let i = 0; i <= 9; i++) { const a = (i / 9 - 0.5) * Math.PI; S.push([s * (hx - e + Math.cos(a) * e), s * Math.sin(a) * (hy - nk)]); } };
+  S.push([-hx + e + 0.03, -hy], [hx - e - 0.03, -hy], [hx - e - 0.012, -hy + nk * 0.6]); arc(1); S.push([hx - e - 0.012, hy - nk * 0.6], [hx - e - 0.03, hy], [-hx + e + 0.03, hy], [-hx + e + 0.012, hy - nk * 0.6]); arc(-1); S.push([-hx + e + 0.012, -hy + nk * 0.6]);
+  P.sign('barnname', x, y, 0.11, w, h, (g, W, H) => { const px = q => (q / w + 0.5) * W, py = q => (0.5 - q / h) * H; g.fillStyle = '#9fabab'; g.fillRect(0, 0, W, H);
+    for (let i = 0; i < 70; i++) { g.fillStyle = `rgba(${i % 3 ? '66,78,80' : '226,232,230'},${0.02 + (i * 7 % 10) / 260})`; g.fillRect((i * 61 % 100) / 100 * W, (i * 37 % 100) / 100 * H, W * (0.05 + (i % 5) * 0.05), H * 0.008); } // the brush's streaks along the plank
+    for (const [q, c, l] of [[0.0, '#76858a', 0.05], [0.022, '#c2cccb', 0.014]]) { g.strokeStyle = c; g.lineWidth = H * l; g.beginPath(); S.forEach(([a, b], i) => { const k = 1 - q / hy, X = px(a - Math.sign(a) * q), Y = py(b * k); i ? g.lineTo(X, Y) : g.moveTo(X, Y); }); g.closePath(); g.stroke(); }
+    // a line of letters: cap height ch, spread over wd; the first and the last a quarter taller, hanging under the line
+    const line = (t, cx, top, ch, wd, hang) => { const z = ch / 0.7, f = k => P.F.rye.replace('{s}', z * k); P.faces.add(P.F.rye); const L = [...t].map((c, i) => { const k = hang && (i === 0 || i === t.length - 1) ? 1.3 : 1; g.font = f(k); return [c, k, g.measureText(c).width]; }), sum = L.reduce((a, b) => a + b[2], 0), sx = wd / sum; g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.lineJoin = 'round';
+      for (const [dx, dy, col, lw] of [[0.05, 0.075, '#2a1c1c', 0.05], [0.026, 0.04, '#33201f', 0.05], [0, 0, '#b3352c', 0.085], [0, 0, '#fbf8ee', 0]]) { let a = cx - wd / 2; for (const [c, k, cw] of L) { g.save(); g.translate(a + dx * ch, top + ch * k + dy * ch); g.scale(sx, 1); g.font = f(k); if (lw) { g.strokeStyle = col; g.lineWidth = ch * lw * 1.5; g.strokeText(c, 0, 0); } g.fillStyle = col; g.fillText(c, 0, 0); g.restore(); a += cw * sx; } } };
+    line('OLD POWAY LINE', W * 0.5, H * 0.13, H * 0.33, W * 0.8, true); line('RAILROAD', W * 0.5, H * 0.545, H * 0.32, W * 0.6, false); }, { shape: S, edge: 0x6f7d80, t: 0.055, peel: 0.12 });
+  for (const [q, v, c, r] of [[-1.76, 0.07, 0xc9d2d2, 0.055], [1.76, 0.07, 0xc9d2d2, 0.055], [-1.36, -0.2, 0x9a5148, 0.05], [1.36, -0.2, 0x9a5148, 0.05]]) P.at(x + q, y + v, 0.108, 0, () => { P.rod([0, 0, 0], [0, 0, 0.012], r, c, { rough: 0.5, seg: 14 }); P.ball(0, 0, 0.008, r * 0.62, c, { rough: 0.45 }); });
+  for (const s of [-1, 1]) P.gooseneck(x + s * 1.8, y - 0.56, { reach: 0.4, r: 0.2, z: 0.03, shade: ENAMEL, col: 0x8d9a92 }); }
 
 // ---- the hall: posts, trusses, a floor of worn concrete, lamps that burn all day, two cars and a tub in for repair, a crane, a bench, drums
 function hall(P, g, share, fl) { const T0 = 0x46372b, { a, b, c, e, r, z0, z1, zw, ze, h, rise, tr } = g, at = (x, z) => { const k = Math.min(1, share([x, fl, z]) * 1.9); return rgb(0x8f8675, 0.05 + 0.95 * k); };
