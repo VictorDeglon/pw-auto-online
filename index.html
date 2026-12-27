@@ -10592,7 +10592,7 @@ let ROOF_TEX_P = null; // the roof photos' download, started with the others (lo
   initBuilder();
   if (OUTER.ready) { // the outer tiles carry on where the core photo ends: no procedural ring, no fade at the photo's edge
     if (OUTER_HILLS) scene.remove(OUTER_HILLS);
-    for (const u of TX.ground.users || []) if (u.gEdgeOn) u.gEdgeOn.value = 0;
+    for (const u of TX.ground.users || []) u.gEdgeOn.value = 0;
     loadImage('assets/world/overview.jpg').then(img => { const b = OUTER.bounds(); if (img) groundImgs.splice(0, 0, { img, x0: OUTER.idx.i0 * OUTER.idx.tile, z0: OUTER.idx.j0 * OUTER.idx.tile, x1: (OUTER.idx.i1 + 1) * OUTER.idx.tile, z1: (OUTER.idx.j1 + 1) * OUTER.idx.tile, tile: 'overview' }); photoMask = null; });
   }
   progress('Building Poway High…'); if (phsCtx.K) await PHS.loadPHS(phsCtx); // PHS

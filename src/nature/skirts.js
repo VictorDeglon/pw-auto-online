@@ -39,7 +39,7 @@ float skN(vec2 p) { vec2 i = floor(p), f = p - i; f = f * f * (3.0 - 2.0 * f); r
 `;
 function wellMaterial(THREE, ground) {
   const m = new THREE.MeshStandardMaterial({ roughness: 0.96, metalness: 0, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4, name: 'tree-well' });
-  const U = { gAlb: { value: ground.alb }, gNrm: { value: ground.nrm } }; (ground.users || (ground.users = [])).push(U);
+  const U = { gAlb: { value: ground.alb }, gNrm: { value: ground.nrm } }; (ground.layerUsers || (ground.layerUsers = [])).push(U);
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, U);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aWell; varying vec4 vWell; varying vec3 vWp;')

@@ -849,7 +849,7 @@ export async function growTrees(THREE, renderer, base = 'assets/pbr/atlas/', opt
 // species records (vegetation library format) from { name: { trans, sway, list: [{ geo, mats }] } }, all baked into one
 // impostor atlas (src/nature/rocks.js uses it too)
 export async function speciesFrom(THREE, renderer, S, opts = {}) {
-  const all = []; for (const [name, sp] of Object.entries(S)) sp.list.forEach((v, i) => all.push({ name, i, ...v }));
+  const all = []; for (const [name, sp] of Object.entries(S)) sp.list.forEach((v, i) => all.push({ ...v, name, i })); // (the species' name, not the model's own: a stone is called round1)
   const cell = opts.cell || 112, cols = opts.cols || 4, rows = Math.ceil(all.length / cols), W = cols * G * cell, H = rows * G * cell;
   const rtA = new THREE.WebGLRenderTarget(W, H, { samples: 4, generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
   rtA.texture.colorSpace = THREE.SRGBColorSpace;
