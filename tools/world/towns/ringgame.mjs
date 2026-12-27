@@ -7,10 +7,10 @@
 // one thing at a time and take a picture of each, in one run.
 // Says what the page complained of, and for each view the draws, the triangles and how long its streaming took. A view that fails is named and the rest go on.
 import { spawn } from 'node:child_process'; import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { dirname, join, resolve } from 'node:path'; import { fileURLToPath } from 'node:url';
-import { made, SETS } from './ringasked.mjs';
+import { made, SETS } from './ringasked.mjs'; import { three, mod } from './land.mjs';
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..'), args = process.argv.slice(2), take = (n, d) => { const i = args.indexOf(n); return i >= 0 ? args.splice(i, 2)[1] : d; };
 const OUT = resolve(take('--out', 'build/ringgame')), GFX = take('--gfx', 'high'), SIZE = take('--size', '1280x720'), PORT = +take('--port', 9331), WX = take('--weather', 'clear'), AT = take('--at', ''), UNDER = take('--under', '').split('/').filter(Boolean).map(q => q.split(',').map(Number)), ASK = take('--ask', 'pools,things').split(',').filter(n => SETS[n]); mkdirSync(OUT, { recursive: true });
-let ox = 0, oz = 0; if (AT) { const p = (await import('../../../src/world/towns/ring.js')).default.places.find(p => p.id === AT); if (!p) { console.log('no such place'); process.exit(1); } ox = p.x; oz = p.z; }
+let ox = 0, oz = 0; if (AT) { const p = (await three(), await mod('src/world/towns/ring.js')).default.places.find(p => p.id === AT); if (!p) { console.log('no such place'); process.exit(1); } ox = p.x; oz = p.z; }
 const t0 = Date.now(), say = (...a) => console.log(Math.round((Date.now() - t0) / 1000) + ' s', ...a), OV = mkdtempSync(join(tmpdir(), 'ringgame-')), { text, bad } = made(ASK, ROOT, say); if (bad) process.exit(1);
 { const a = 'updateCamera(rdt); updateBubbles(rdt);', s = text.get('index.html') ?? (await import('node:fs')).readFileSync(join(ROOT, 'index.html'), 'utf8'); if (s.split(a).length !== 2) { say('index.html: the camera is not where it was'); process.exit(1); } text.set('index.html', s.replace(a, 'updateCamera(rdt); if (window.__eye) window.__eye(camera); updateBubbles(rdt);')); }
 for (const [f, s] of text) { mkdirSync(dirname(join(OV, f)), { recursive: true }); writeFileSync(join(OV, f), s); }

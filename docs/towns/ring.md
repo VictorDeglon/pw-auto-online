@@ -38,7 +38,13 @@ Leaves are 8 scanned sprigs and 5 drawn blades on one sheet; they sway. Close be
 - Brick and clay are kept dull on purpose: fired clay in the sun is nearer brown than red.
 - To look: `patioview.mjs VIEW` without a browser (joints there are real bumps, not the shader's), `patiolive.mjs VIEW` in one.
 - Deeper tree bark is a request, not applied: `ringasked.mjs` (seen in a browser on oak, pepper and gum: good).
-- Lamps light what is under them with `Y.wash` sheets. They add up: under a row of lamps keep each near 0.13, a wall near 0.3.
+
+## Lamps (`lamps.js`)
+- `Y.lamp(kind, x, y, z, nx, nz, k)` in the frame being built. `spanish coach barn updown jelly sign pack` are the game's own (`src/world/lampwork.js`); `hung` (an iron lantern on a rod), `bulb` (under a wire) and `can` (under a ceiling) are made the same way here. The nearest 14 of a kind within 24 m are whole, the rest a light copy.
+- A bulb is traced behind its glass at ten times white or more, and that is what the picture's bloom takes up. A flat shape a little over white (what all of these were) does not bloom. What glows with no bulb to see is `Y.B` material `glow`; its red says how: over 1.4 it burns by day too, under 0.6 a lit panel, between them a lens, grey by day and five times as bright at night.
+- One in six of the warm lamps is out, by where it stands (`burns(x, z)`), and a dead one lights nothing: ask before drawing its light.
+- Light on things is `Y.wash` sheets: `Y.pour` over the floor under a lamp, `Y.beam` on the wall it hangs on. They add up: under a row of lamps keep each near 0.13, a wall near 0.3.
+- Geometry kept from one place to the next has `userData.shared`, or the game frees it as you leave.
 
 ## Reflections (`reflect.js`)
 Glass, steel, chrome, terrazzo and the lake mirror what is round you: a cube of the scene, 160 px a side, one face a frame, from where the camera is, only near places. Where it is empty the sky shows as before. It times itself and thins out when a face costs too much.
@@ -142,8 +148,9 @@ Outside the core, squares of 1 km (first column: z of the square's north side; t
 <!-- /squares -->
 
 ## Not done or not known
-- The full game has not been run with any of this.
-- The reflections, the lake's waves, the floors' depth, the moving cloth and everything at dusk and night have not been seen: the shaders compile offline (29 materials), no more than that.
+- The full game has been run twice, by day, before the paving was mended: the walk's and the pool's floors, now mended, have not been seen in it since. The flat of the clay roofs is far too dark there, and right in the one-place viewer; why is not known yet.
+- The lake's waves, the moving cloth and the fountain's falling water have not been seen. The shaders compile offline (30 materials), as the viewer and as the game have them.
+- The lamps have been built everywhere (3,570 of them) and not yet looked at by night.
 - The weathered wood and the duller brick have not been drawn yet.
 - Waiting on shared code (`build/towns/requests.md`, ring 2 to 6): the empty strip north of z = -6690, where the inn and its course are; reflections on cars and house windows; swimming and boats on the lake; blue courts dug as swimming pools (51 of them); the two missing pools; putting out the corrals.
 - The wavy paved ribbon in Rancho Bernardo's medians is not built: the shared median planting would grow through it.
