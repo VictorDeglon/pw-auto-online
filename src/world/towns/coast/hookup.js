@@ -30,7 +30,7 @@ export async function createCoast({ THREE, sea, loadJSON = u => fetch(u).then(r 
   O.tile = (x0, z0, T) => { for (let x = x0 + CELL / 2; x < x0 + T; x += CELL) for (let z = z0 + CELL / 2; z < z0 + T; z += CELL) if (coastal(x, z)) return true; return false; };
   O.wet = p => { let n = 0; for (let i = 0; i < p.length; i += 2) { const q = S.near(p[i], p[i + 1], 300); if (q && q.s > 6) n++; } return n * 2 > p.length / 2; };
   O.onFloor = onFloor; O.inland = (x, z) => { if (!coastal(x, z)) { const q = S.near(x, z, 6000); return q ? -q.s : 1e9; } const q = S.near(x, z, 900); return q ? -q.s : 900; };
-  O.more = () => ({ sea: sea(), bluffs: L, below: (x, z, m) => under(x, z, m), waveAt: (x, z, t) => O.ocean ? O.ocean.waveAt(x, z, t) : { y: 0, s: 2000, br: 0, ww: 0, crest: 0 } });
+  O.more = () => ({ sea: sea(), bluffs: L, below: (x, z, m = 0) => under(x, z, m) || (O.road && O.road(x, z, m) ? 0.35 : 0), /* (streets too: the cliffs' rock dives under them, or it lies over every road cut into the hill) */ waveAt: (x, z, t) => O.ocean ? O.ocean.waveAt(x, z, t) : { y: 0, s: 2000, br: 0, ww: 0, crest: 0 } });
   O.air = e => coastAir(e);
   O.water = async (W, { scene, normals, grab, loadTex }) => { const [foam, tex] = await Promise.all([loadTex('assets/towns/coast/foam.webp', false), loadSand(THREE, loadTex)]); if (!foam || Object.values(tex).some(t => !t.c)) return false; const old = W.ocean, beach = old.beach;
     const N = createSea(THREE, scene, { WU: W.WU, normals, foam, seaLevel: sea, shore: S, demAt: (x, z) => L.dem(x, z) ?? -8, land: (x, z, d) => L.land(x, z, d), grab, beach }), B = createSand(THREE, scene, { WU: W.WU, sea: N, tex }), up = N.update;

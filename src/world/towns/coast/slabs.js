@@ -26,6 +26,8 @@ vec3 kCrack(float X, float al, float id, float row, float px) { // coast/slabs.j
 // down into the crack: q where the eye's line meets the top, run how far it goes along the slab for each metre down, su the same for the sun. How much light comes back from in there (0 the dark floor)
 float kDeep(vec2 q, vec2 run, vec2 su, float id, float row) { float open = 0.0; for (int i = 1; i <= 3; i++) { float d = i == 1 ? 0.0025 : i == 2 ? 0.006 : 0.013; if (kCrack(q.x + run.x * d, q.y + run.y * d, id, row, 0.0004).x < 0.35) break; open = d; }
   return open > 0.012 ? 0.0 : exp(-open / 0.0035) * (0.1 + 0.34 * clamp(-dot(normalize(run + 1e-4), su), 0.0, 1.4)); } // (the wall you see faces you: it is lit when the sun is behind you)
+// heights to light (wear.js wBump), but no steeper than a pixel can show: where a chip's edge falls inside one, the difference between two neighbours is no slope, and each came out a white or a black speck
+vec3 kBump(vec3 eye, vec3 N, float h, float fd) { vec3 sx = dFdx(eye), sy = dFdy(eye), r1 = cross(sy, N), r2 = cross(N, sx); float det = dot(sx, r1) * fd, a = abs(det); vec3 g = sign(det) * (dFdx(h) * r1 + dFdy(h) * r2); g *= min(1.0, 0.38 * a / max(length(g), 1e-12)); return normalize(a * N - g); }
 `;
 // the walk shader's own lines, each with what stands there instead (weatherWalk makes them; one that isn't found is left, and named)
 const L3 = 'vec3(0.299, 0.587, 0.114)';
@@ -42,5 +44,10 @@ export const SWAPS = [
   ['its shoulders rounded, not cut', '- 0.009 * gJoint;', '- 0.0035 * gJoint; { float kSh = 1.0 - smoothstep(0.0, 0.02, min(j, X >= 0.0 && X < 4.0 ? edge : 1.0)); gRel -= 0.0022 * kSh * kSh; }'],
   ['the face is rolled in the shape itself', 'float r = clamp((hk - 0.9) / 0.1, 0.0, 1.0); gRel -= 0.013 * (1.0 - sqrt(max(0.0, 1.0 - r * r)));', ''], ['a soft foot', 'gRel += 0.016 * (1.0 - sqrt(max(0.0, 1.0 - q * q)));', 'gRel += 0.008 * q * q;'],
   ['and the top', 'float r = clamp(1.0 - (X - 0.05) / 0.016, 0.0, 1.0); gRel -= 0.013 * (1.0 - sqrt(max(0.0, 1.0 - r * r)));', ''],
+  ['a slope no steeper than a pixel shows', 'wBump(-vViewPosition, normal, gRel, faceDirection)', 'kBump(-vViewPosition, normal, gRel, faceDirection)'],
+  ['how fast the chips\' noise runs from pixel to pixel', 'float n1 = wFlake(vec2(along, hk * 0.3 + X * 0.4), 0.8),', 'float kPx = 1.0 - smoothstep(0.003, 0.009, max(px, gx)), n1 = wFlake(vec2(along, hk * 0.3 + X * 0.4), 0.8), kEd = max(0.05, 3.0 * fwidth(n1)),'],
+  ['chips on the face with an edge as wide as a pixel', 'float ch = smoothstep(0.0, 0.03, 0.34 * smoothstep(0.5, 1.0, hk) - n1);', 'float ch = kPx * smoothstep(0.0, kEd, 0.3 * smoothstep(0.5, 1.0, hk) - n1);'], ['and not so deep', 'gRel -= 0.012 * ch;', 'gRel -= 0.006 * ch;'],
+  ['a face in shade, not in ink (its shadow is dark enough)', '(0.5 + 0.5 * smoothstep(0.0, 0.5, hk + 0.3 * (n1 - 0.5)))', '(0.74 + 0.26 * smoothstep(0.0, 0.5, hk + 0.3 * (n1 - 0.5)))'], ['and less rubber', 'c *= 1.0 - 0.68 * rub;', 'c *= 1.0 - 0.4 * rub;'],
+  ['the same on top', 'float ch = smoothstep(0.0, 0.03, 0.3 * (1.0 - smoothstep(0.05, 0.085, X)) - n1);', 'float ch = kPx * smoothstep(0.0, kEd, 0.26 * (1.0 - smoothstep(0.05, 0.085, X)) - n1);'], ['nor there', 'gRel -= 0.01 * ch;', 'gRel -= 0.005 * ch;'],
   ['darker joints: dirt in shade, brown and not ink', 'c = mix(c, vec3(0.13, 0.11, 0.09), 0.62 * gJoint);', 'c = mix(c, vec3(0.075, 0.063, 0.05), 0.86 * gJoint);'] ];
 export function crisp(s) { for (const [what, a, b] of SWAPS) { const t = s.replace(a, () => b); if (t === s) console.warn('[coast] the walk material has changed; left as it was: ' + what); s = t; } return s; }
