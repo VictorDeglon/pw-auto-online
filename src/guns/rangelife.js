@@ -79,7 +79,7 @@ function weedMesh(THREE, Q) {
 
 // ================================================================ outdoors
 export function outdoorLife(R, F, { THREE, K, W, X, Q, Gd, sky, light, lamp, lamps, say }) {
-  const g = R.g, V3 = THREE.Vector3, L = {}, still = new THREE.Group(); g.add(still); const drops = { uFlow: { value: 0 }, uSky: { value: new THREE.Color(0.5, 0.55, 0.6) } }, flow = drops.uFlow, wl = [0, 0], _w = new V3(); let night = 0, dust = 0, plop = 0, lit = 0;
+  const g = R.g, V3 = THREE.Vector3, L = {}, still = new THREE.Group(); g.add(still); const drops = { uFlow: { value: 0 }, uSky: { value: new THREE.Color(0.5, 0.55, 0.6) } }, flow = drops.uFlow, wl = [0, 0], _w = new V3(); let night = 0, dust = 0, plop = 0, lit = 0; const swing = { a: 0, v: 0 };
   // the sail, the ribbons
   { const c = clothGeometry(THREE); c.sail(F.sail, 0xb7a583, Q > 0.7 ? 14 : 8, 0.16); for (const [x, y, z, l, w, h] of F.ribbons) c.streamer(x, y, z, l, w, h, Q > 0.7 ? 10 : 5); const m = new THREE.Mesh(c.done(), clothMaterial(THREE, W, R.rot)); m.castShadow = Q > 0.5; m.receiveShadow = true; m.frustumCulled = false; m.name = 'range:cloth'; still.add(m); const b = K.begin(); for (const i of [0, 1, 2, 3]) { const p = F.sail[i], q = F.sail[(i + 2) % 4], d = [0, 1, 2].map(k => p[k] + (q[k] - p[k]) * 0.035); b.rod('steel', p, d, 0.004, 0x9a9d9a, 5); } b.done(still); } // a shackle at each corner
   // the papers on the board: one picture for all of them
@@ -96,6 +96,8 @@ export function outdoorLife(R, F, { THREE, K, W, X, Q, Gd, sky, light, lamp, lam
   L.update = (dt, pos) => {
     const s = sky(), D = W.uWindDir.value, sp = speedAt(W, R.x, R.z), dry = W.uWet.value < 0.12 && W.uRain.value < 0.05, c = R.dir[1], sn = R.dir[0]; night = s ? s.night || 0 : 0; wl[0] = D.x * c - D.y * sn; wl[1] = D.x * sn + D.y * c; const [px, pz] = R.l(pos.x, pos.z), close = R.far < 90; still.visible = R.far < 210;
     if (close) flag.update(dt, wl[0] * sp, wl[1] * sp); cups.rotation.y -= dt * sp * 3.4 * (sp > 0.5 ? 1 : 0.3); vane.rotation.y = Math.atan2(-wl[0], -wl[1]) + Math.sin(W.uTime.value * 1.3) * 0.12 + Math.sin(W.uTime.value * 3.1) * 0.05;
+    // the rules on their chains: a board of a metre and a half, twelve kilos, three quarters of a metre down from the beam
+    if (R.hung && close) { const w = wl[1] * sp, h = swing; h.v += (-13 * h.a - 0.55 * h.v + 0.11 * w * Math.abs(w) * (0.8 + 0.3 * Math.sin(W.uTime.value * 2.7))) * Math.min(dt, 0.05); h.a = Math.max(-0.7, Math.min(0.7, h.a + h.v * Math.min(dt, 0.05))); R.hung.rotation.x = -h.a; R.hung.rotation.y = Math.sin(W.uTime.value * 1.9) * 0.004 * Math.min(6, sp); }
     // rain, and the hour of dripping after it
     flow.value += ((W.uRain.value > 0.04 ? 0.25 + W.uRain.value : W.uWet.value > 0.3 ? (W.uWet.value - 0.3) * 0.45 : 0) - flow.value) * Math.min(1, dt * 0.5); if (light && light.hemi) { const h = light.hemi, u = drops.uSky.value.copy(h.color).multiplyScalar(0.1 + h.intensity * 0.45), sun = light.sun; if (sun) u.addScaledVector ? 0 : (u.r += sun.color.r * sun.intensity * 0.07, u.g += sun.color.g * sun.intensity * 0.07, u.b += sun.color.b * sun.intensity * 0.07); } if (drip) drip.visible = R.far < 60; plop -= dt; if (flow.value > 0.06 && close && R.far < 14 && plop < 0) { plop = rand(0.12, 0.5) / (0.3 + flow.value); say('drip', 0.05 + 0.08 * Math.random(), _w.set(pos.x, R.y, pos.z), rand(0.8, 1.3)); }
     // a gust lifts what lies loose: off the banks, off the yard
