@@ -7928,7 +7928,7 @@ function playerShoot() {
     flyShot({ w, G, T, o: o.clone(), d, v, left: w.range * T.range, gone: 0, k, t: 0 }, muzzle);
   }
   const gm = player.rig.guns && player.rig.guns[w.id], dev = gm ? gm.userData.device : 'bare'; GFXG.muzzle(muzzle, _sd, (G ? G.flash : 0.5) * (quiet ? 1 : T.flash), quiet, dev, gm); if (G && G.casing) GUN.brass = ACT.ejectAt(G, gm && gm.userData);
-  const onRange = RANGES && RANGES.on(player.pos, _sd); if (onRange) RANGES.shot(); if (S2) { S2.place = RANGES ? RANGES.place(player.pos) : null; S2.ears = !!S2.place; S2.gun(w.id, 1, 0, quiet); } else sfx.gun(w.id === 'sniper' || w.id === 'shotgun' ? 1.4 : w.id === 'minigun' || w.id === 'smg' ? 0.6 : 1);
+  const onRange = RANGES && RANGES.on(player.pos, _sd); if (onRange) { RANGES.shot(quiet); if (NATURE.fauna) NATURE.fauna.startle(player.pos.x, player.pos.z, quiet ? 25 : 90); } if (S2) { S2.place = RANGES ? RANGES.place(player.pos) : null; S2.ears = !!S2.place; S2.gun(w.id, 1, 0, quiet); } else sfx.gun(w.id === 'sniper' || w.id === 'shotgun' ? 1.4 : w.id === 'minigun' || w.id === 'smg' ? 0.6 : 1);
   if (!onRange && !quiet || !onRange && peds.some(p => p.state !== 'dead' && hyp(p.pos.x - player.pos.x, p.pos.z - player.pos.z) < 9)) { crime('gunfire', player.pos.x, player.pos.z, 1); if (NATURE.fauna) NATURE.fauna.startle(player.pos.x, player.pos.z, quiet ? 25 : 90); } /* the birds go up */ // suppressed, only someone close by hears it
 }
 // once a frame: the reload, the kick, the spread closing up, the action and the barrels
@@ -8105,11 +8105,11 @@ function setupDealer() {
   setupRanges();
 }
 // the shooting ranges (src/guns/range.js): one built onto the first gun shop with room beside it, one out in the back country
-const RCARD = { t: 0 }, RSOUND = { glass: 'glassy' };
+const RCARD = { t: 0 }, RSKY = {}, RSOUND = { glass: 'glassy' };
 function rangeCard(title, lines) { const el = $('rcard'); clearTimeout(RCARD.t); el.hidden = !title; if (!title) return; el.innerHTML = `<i>${escName(title)}</i>` + lines.map(([n, t]) => `<div><b>${escName(n)}</b> ${escName(t)}</div>`).join(''); RCARD.t = setTimeout(() => { el.hidden = true; }, 9000); }
 function setupRanges() {
   if (RANGES || !SETKIT) return; try {
-    RANGES = createRanges({ THREE, scene, K: SETKIT, ROOMS, X: GFXG, heightAt, addPoly, clear: clearPlants, quality: { potato: 0, low: 0.6, medium: 1, high: 1.2, ultra: 1.5 }[GFX.id] ?? 1, card: rangeCard, say(name, vol, p, rate = 1) { if (!S2) return; const d = p ? camera.position.distanceTo(p) : 0; if (d < 420) S2.clip(RSOUND[name] || name, vol, d, 0, rate); } });
+    RANGES = createRanges({ THREE, scene, K: SETKIT, ROOMS, X: GFXG, heightAt, addPoly, clear: clearPlants, quality: { potato: 0, low: 0.6, medium: 1, high: 1.2, ultra: 1.5 }[GFX.id] ?? 1, sky: () => (RSKY.u = NATURE.U, RSKY.wet = weather.wet, RSKY.rain = weather.rain, RSKY.cloud = weather.cloud, RSKY.night = nightAmount, RSKY.hour = hour, RSKY), light: { sun, hemi }, lamp: (x, y, z, p) => FX.flash(x, y, z, p, p ? 9 : 0.01, 0), lamps: () => LFIELD, card: rangeCard, say(name, vol, p, rate = 1) { if (!S2) return; const d = p ? camera.position.distanceTo(p) : 0; if (d < 420) S2.clip(RSOUND[name] || name, vol, d, 0, rate); } });
     const q = { x: 0, z: 0 }, { HW, D } = RANGE_IN, free = (x, z, r) => { q.x = x; q.z = z; return !collideCircle(q, r, false) && !(ROADS && ROADS.onRoad(x, z, 1)) && !offLimits(x, z, 1); };
     let at = null; for (const { shop: S } of DEALERS) { const c = Math.cos(S.rot), s = Math.sin(S.rot); for (const side of [-1, 1]) { const w = (lx, lz) => [S.cx + c * lx + s * lz, S.cz - s * lx + c * lz], mid = side * (GSITE.W + HW + 0.05); let ok = true, lo = 1e9, hi = -1e9, front = heightAt(...w(mid + 2.6, -2)); for (let i = 0; i < 5 && ok; i++) for (let j = 0; j < 8; j++) { const [x, z] = w(mid + side * (-HW + 1.2 + i * (HW * 2 - 0.6) / 4), -1.5 + j * (D + 2) / 7), h = heightAt(x, z); lo = Math.min(lo, h); hi = Math.max(hi, h); if (!free(x, z, 0.6)) { ok = false; break; } } if (ok && hi - lo < 1.8 && hi - front < 0.8) { const [x, z] = w(mid, 0.9); at = { x, z, rot: S.rot }; break; } } if (at) break; }
     if (!at && DEALERS[0]) at = garageSite(DEALERS[0].x, DEALERS[0].z, e => e.t >= 2 && e.t <= 5, [0, 60, 120, 190, 270, 380], HW + 0.4, D, 5); // no shop has the room: the nearest frontage that does
