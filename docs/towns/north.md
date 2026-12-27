@@ -90,7 +90,7 @@ From photographs of trails in the same brush a few miles off (Wikimedia Commons,
 - What grows at the edge is one kind for some way, then another: monkeyflower on the cool side, buckwheat and sagebrush on the dry one.
 
 So the sheet of dirt thins out grain by grain and is gone before its own rim (`dirtMat`: whatever the noise says, nothing is left at the edge of the mesh; before, its straight sides showed as shapes in the ground). `Y.path` gives back
-its own surface, and everything beside it lies on that. `sheetcheck.mjs` asks at 4.4 million spots whether the hill comes through: 25,327 before, 697 now (0.02 %), the deepest of them by 15 cm at a single spot of one path.
+its own surface, and everything beside it lies on that. `sheetcheck.mjs` asks at 4.4 million spots whether the hill comes through: 25,327 before, 697 now (0.02 %), the deepest of them by 15 cm at a single spot of one path (leaving out two spots at z = 3275, where the inner land's data end and the check has no ground to compare with).
 
 ## How it was looked at, and what is left
 
