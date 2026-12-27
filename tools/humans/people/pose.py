@@ -48,7 +48,11 @@ def main():
         if k not in C or g not in moved: return
         c = C[k]; x = put(c); a, q = moved[g]; dd, j = cKDTree(a).query(x, 12); w = 1 / (dd + .004); w /= w.sum(1, keepdims=True); m = ((q - a)[j] * w[..., None]).sum(1)
         if k in ('buttons', 'studs', 'buckle'): _, lab = sp.csgraph.connected_components(sp.coo_matrix((np.ones(len(c['Q']) * 2), (c['Q'][:, [0, 1]].ravel(), c['Q'][:, [1, 2]].ravel())), (len(x), len(x))), directed=False); m = np.stack([np.bincount(lab, m[:, i]) / np.bincount(lab) for i in range(3)], 1)[lab]
-        c['V'] = x + m; np.savez(f'{B}cloth_{k}.npz', **c)
+        x = x + m
+        if k in ('collar', 'flaps', 'buttons'): # on the cloth, never in it
+            qn = cloth.vnormals(q, C[g]['Q']); dq, jq = cKDTree(q).query(x, 5); wq = 1 / (dq + .001); wq /= wq.sum(1, keepdims=True); nq = _n((qn[jq] * wq[..., None]).sum(1)); h = ((x - (q[jq] * wq[..., None]).sum(1)) * nq).sum(1); need = np.where(h > -.012, np.clip(dict(collar=.0030, flaps=.0028, buttons=.0010)[k] - h, 0, None), 0) if k != 'buttons' else np.zeros(len(x)); x = x + nq * need[:, None]
+            if k != 'buttons': x = cloth.smooth(x, c['Q'], 2, .3)
+        c['V'] = x; np.savez(f'{B}cloth_{k}.npz', **c)
         if k in ('belt', 'loops'): worn.append((c['V'], cloth.vnormals(c['V'], c['Q'])))
     for k, gap, frames, o in (('henley', .0022, 12, dict(bend=6e-5, stretch=8e-7)), ('jeans', .0036, 40, dict(bend=1.2e-5, stretch=1e-7, mu=.45)), ('jacket', .0045, 40, dict(bend=8e-6, stretch=8e-8, mu=.45))):
         if k not in C: continue

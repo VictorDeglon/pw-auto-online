@@ -22,7 +22,7 @@ def sky(scene, hdr, light):
 # a shot: (yaw round the person in degrees, 0 = from the front, + = to their left; height offset; frame height in metres; lens mm; what it looks at)
 SHOTS = {
     'front': (0, .0, .34, 85, 'face'), 'threeq': (38, .02, .34, 85, 'face'), 'profile': (90, .0, .34, 85, 'face'),
-    'eye': (14, .0, .062, 100, 'eye'), 'mouth': (20, .0, .09, 100, 'mouth'), 'hands': (24, .25, .30, 85, 'hand'), 'full': (24, .1, 2.02, 60, 'body'), 'back': (205, .1, 2.02, 60, 'body'), 'bust': (28, .03, .62, 70, 'chest'),
+    'eye': (14, .0, .062, 100, 'eye'), 'mouth': (20, .0, .09, 100, 'mouth'), 'hands': (24, .25, .30, 85, 'hand'), 'full': (24, .1, 2.02, 60, 'body'), 'back': (205, .1, 2.02, 60, 'body'), 'bust': (28, .03, .66, 70, 'chest'),
 }
 def camera(scene, shot, at, aspect):
     yaw, up, h, lens, what = SHOTS[shot]; c = bpy.data.objects.get('cam') or bpy.data.objects.new('cam', bpy.data.cameras.new('cam'))

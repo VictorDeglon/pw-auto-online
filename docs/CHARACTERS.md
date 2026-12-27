@@ -120,6 +120,7 @@ skin.py      tone, sun, blood, freckles, moles, stubble shadow, scars, pores, sh
 eyes.py      cornea, iris, white, tear line, tear corner, lashes
 hair.py      hair, brows, beard, down: strands combed over the skull
 person.py    runs the above for one description
+pose.py      puts a built person in a stance and drapes the clothes again
 scene.py     Blender: puts the person together, renders the fixed set (stage.py), develop.py finishes the pictures
 soft.py      a quick look in seconds without Blender: python3 look.py NAME OUT.jpg
 ```
@@ -201,7 +202,7 @@ Asked for: "look at what is making him look so ugly and make him look more good 
 
 A first try had full lips, light stubble and yellow eyes. It was handsome but boyish, so it was sent back.
 
-### Round 3: a strict review (unfinished)
+### Round 3: a strict review
 
 An outside review gave round 1 six out of ten: skin like wax, stubble as strokes, hair like a cap, no life, clothes like tubes, and nothing in the game yet.
 
@@ -214,7 +215,21 @@ An outside review gave round 1 six out of ten: skin like wax, stubble as strokes
 | Life | one eye narrower, one brow lower, one cheek raised a little |
 | Clothes | not started: jeans need knee, crotch and hem folds; the jacket needs weight at pockets and cuffs; the boots need a welt, laces and creases |
 
-Built and checked in the quick preview only. Not yet rendered in Blender.
+Rendered on 27 December. The stubble, the squint and the uneven spots of colour made the biggest difference so far. The three worst things in it: lips like rubber, brows with a drawn edge, and a white line round the iris.
+
+### Round 4: lips, eyes, stance
+
+| Worst thing before | Cause | What was done |
+|---|---|---|
+| Lips like pink rubber, sulky | the scan's own lip colour, no lines, no bow, mouth pressed flat | colour near his own skin's, only redder and darker (`lip_natural`); fine lines across; a bow in the upper lip (`lip_bow`, mm); corners up a little |
+| Brows with an edge | hairs spread evenly to a border | dense in the middle, thinning out above and below, a few strays |
+| White line round the iris | the groove where cornea meets white was so tight that it gathered the sun | a wider foot to the cornea; redder corners, more veins; a soft glint where the sun meets the wet eye |
+| Collar like a knitted scarf | a bug: faces turned to point outward kept their picture's old corner order, so every triangle wore a scrambled patch. Pocket flaps too | corners turn with the face; corduroy now runs in ribs |
+| Pores wiped out, coloured specks in the stubble | 14 samples a pixel, and a half-size skin map (`--fast`) | 32 samples, full-size maps for anything shown |
+| A lock standing out like a wing | long hair combed past the side of the head | short on the narrow side of the parting; any lock reaching past the side of the head is trimmed (`spill`) |
+| Standing like a shop dummy | rendered in the shape he is built in | `pose.py` |
+
+**The stance.** `pose.py NAME NEWNAME` bends the body at its joints, carries the clothes along and drapes them again for two thirds of a second, so folds come where the pose makes them. The jacket now feels the belt and the jeans. Forearms turn about their own length and fingers curl about their own knuckles, read off the person's joints, so it works for any body. About 15 seconds.
 
 ## The game version (first try, not yet seen in a browser)
 
@@ -227,5 +242,7 @@ Built and checked in the quick preview only. Not yet rendered in Blender.
 | Bones | 54 | 54 | 54 |
 | Textures on the GPU, uncompressed | 45 MB | 12 MB | 3 MB |
 
-First file, up close: 48,596 triangles (skin 13,915, clothes 20,292, hair 13,524, eyes 865), 43,041 vertices, 4 draws, 54 bones, 56.3 MB of textures, 2.8 MB to download. Over budget: hair cards and the jacket collar are the first to trim. For comparison, the outlaws have 18,000 triangles, 1 to 5 draws and 6 to 84 MB. No face shapes in the file yet. Shadows draw each part once more.
+Marco, up close: 39,250 triangles (skin 12,298, clothes 16,424, hair 9,864, eyes 664), 29,818 vertices, 4 draws, 54 bones, 44.0 MB of textures, 1.9 MB to download. The first try had 48,596: a hair card now has two to six pieces by its length, and the collar could not be simplified until its picture was mended. For comparison, the outlaws have 18,000 triangles, 1 to 5 draws and 6 to 84 MB. No face shapes in the file yet. Shadows draw each part once more.
+
+Two tools for trying things quickly: `shadercheck.mjs` compiles the patched shaders in a second without a browser, and `peopleview.mjs --hold FILE` keeps its page open and reads the shaders and the model anew when told to.
 

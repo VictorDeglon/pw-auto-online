@@ -14,15 +14,18 @@ const bone = n => root.getObjectByName(n), turn = (n, x, y, z) => { const b = bo
 // the file and the shaders, read anew each time (so a held page can try a change)
 window.reload = async () => {
   if (root) { who.remove(root); root.traverse(o => { if (o.isMesh) { o.geometry.dispose(); for (const k of ['map', 'normalMap', 'roughnessMap']) if (o.material[k]) o.material[k].dispose(); o.material.dispose(); } }); }
-  const now = '?t=' + Date.now(), { dress } = await import('/src/people/looks.js' + now); root = (await new GLTFLoader().loadAsync('/' + file + now)).scene; who.add(root); let tris = 0, draws = 0, tex = new Set(); const parts = {};
+  const now = '?t=' + Date.now(), { dress } = await import('/src/people/looks.js' + now), { live } = await import('/src/people/life.js' + now); root = (await new GLTFLoader().loadAsync('/' + file + now)).scene; who.add(root); let tris = 0, draws = 0, tex = new Set(); const parts = {};
   root.traverse(o => { if (!o.isMesh) return; o.castShadow = o.receiveShadow = true; o.frustumCulled = false; draws++; tris += parts[o.name] = o.geometry.index.count / 3; o.material.envMapIntensity = 0.5; for (const k of ['map', 'normalMap', 'roughnessMap']) if (o.material[k]) tex.add(o.material[k].source.data); });
-  if (!plain) dress(root); stance(); aim();
+  if (!plain) dress(root); stance(); aim(); window.life = live(root, { seed: 3 });
   return info = { file, tris, parts, draws, textures: tex.size, gpuMB: +([...tex].reduce((s, t) => s + t.width * t.height * 16 / 3, 0) / 1e6).toFixed(1), bones: root.getObjectByProperty('isSkinnedMesh', true).skeleton.bones.length };
 };
 function stance() { // a quiet one: arms down, weight on one leg
   turn('Bip01_L_UpperArm', 0.06, 0, -0.62); turn('Bip01_R_UpperArm', 0.06, 0, 0.60); turn('Bip01_L_Forearm', -0.18, 0.1, -0.06); turn('Bip01_R_Forearm', -0.22, -0.1, 0.06); turn('Bip01_Head', 0.02, 0.05, 0.025); turn('Bip01_Neck', 0.03, 0.04, 0); turn('Bip01_Spine2', 0, -0.03, -0.012);
   for (const s of ['Left', 'Right']) for (const [f, a] of [['Index', 0.22], ['Middle', 0.3], ['Ring', 0.36], ['Pinky', 0.4]]) for (const i of [1, 2, 3]) turn(`${s}Hand${f}${i}`, 0.05, 0, (s === 'Left' ? -1 : 1) * a * (i === 1 ? 0.7 : 1));
 }
+// a face held for a picture: face({ smile: 0.5, blink_l: 1 }); run(seconds) lets him live that long
+window.face = o => root.traverse(m => { if (m.isMesh && m.morphTargetDictionary) for (const n in m.morphTargetDictionary) m.morphTargetInfluences[m.morphTargetDictionary[n]] = o[n] || 0; });
+window.run = (s, fps = 60) => { for (let i = 0; i < s * fps; i++) window.life.update(1 / fps); return JSON.stringify(window.life.shapes); };
 let head;
 function aim() { root.updateMatrixWorld(true); const at = n => bone(n).getWorldPosition(new THREE.Vector3()), eye = at('EyeL'), hand = at('Bip01_R_Hand'); head = at('Bip01_Head');
   SHOT = { chest: [[0, eye.y - 0.10, 0.02], 0.62, 24], face: [[0, eye.y - 0.025, 0.05], 0.33, 18], eye: [[eye.x, eye.y, eye.z], 0.07, 14], mouth: [[0, eye.y - 0.075, eye.z], 0.09, 14], full: [[0, 0.93, 0], 2.05, 30], back: [[0, 0.93, 0], 2.05, 30], hands: [[hand.x, hand.y - 0.07, hand.z], 0.34, 20] }; }

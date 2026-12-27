@@ -4,9 +4,10 @@ Shape is simplified (simplify.mjs), and what is lost (folds, seams, pores) goes 
 import sys, os, json, struct, subprocess, tempfile, numpy as np, cv2, gnm, cards, measure, eyes
 from raster import paint
 from person import OUT, normals
+from scipy.interpolate import PchipInterpolator
 HERE = os.path.dirname(os.path.abspath(__file__)); _n = lambda v: v / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-12)
 #           triangles: head, hands and neck, clothes, eye;  textures: skin colour, skin normal, clothes colour, clothes normal, hair
-LODS = [dict(head=8300, hands=3500, cloth=15600, small=2000, skin=1024, skinN=1024, cloths=1536, clothN=1024, hair=1024, eye=512), dict(head=3000, hands=1400, cloth=6500, small=700, skin=512, skinN=512, cloths=1024, clothN=512, hair=512, eye=256), dict(head=1100, hands=500, cloth=2700, small=200, skin=256, skinN=256, cloths=512, clothN=256, hair=256, eye=128)]
+LODS = [dict(head=8000, hands=3400, cloth=15600, small=2000, skin=1024, skinN=1024, cloths=1536, clothN=1024, hair=1024, eye=512), dict(head=3000, hands=1400, cloth=6500, small=700, skin=512, skinN=512, cloths=1024, clothN=512, hair=512, eye=256), dict(head=1100, hands=500, cloth=2700, small=200, skin=256, skinN=256, cloths=512, clothN=256, hair=256, eye=128)]
 TEX = {'jacket': (0, 0, .5, .5), 'jeans': (.5, 0, .5, .5), 'henley': (0, .5, .5, .5), 'boots': (.5, .5, .25, .25), 'collar': (.75, .5, .25, .125), 'flaps': (.75, .625, .125, .0625), 'belt': (.5, .75, .25, .0625), 'loops': (.875, .625, .0625, .0625)}  # x, y, w, h in the clothes' one picture; hard parts share plain swatches below
 SWATCH = {'buttons': (.80, .80), 'buckle': (.85, .80), 'studs': (.90, .80)}
 BONES = {'hips': 'Bip01 Pelvis', 'spine_1': 'Bip01 Spine', 'spine_2': 'Bip01 Spine1', 'spine_3': 'Bip01 Spine2', 'neck': 'Bip01 Neck', 'head': 'Bip01 Head', 'left_eye': 'EyeL', 'right_eye': 'EyeR'}
@@ -40,6 +41,19 @@ def top4(W):
 webp = lambda a, q=88: cv2.imencode('.webp', a, [cv2.IMWRITE_WEBP_QUALITY, q])[1].tobytes()
 to8 = lambda n: np.uint8(np.clip(n * .5 + .5, 0, 1) * 255 + .5)[..., ::-1]
 area = lambda a, w, h=None: cv2.resize(a, (int(w), int(h or w)), interpolation=cv2.INTER_AREA if a.shape[1] >= w else cv2.INTER_CUBIC)
+# the face shapes a person carries up close, each a mix of the 68 OpenXR ones; _l and _r are their own left and right
+FACE = {'blink_l': {'eyes_closed_l': 1}, 'blink_r': {'eyes_closed_r': 1}, 'squint': {'lid_tightener': .8, 'cheek_raiser': .5}, 'wide': {'upper_lid_raiser': 1}, 'down': {'eyes_look_down': 1}, 'brow_up': {'inner_brow_raiser': .9, 'outer_brow_raiser': 1}, 'brow_down': {'brow_lowerer': 1},
+        'smile': {'lip_corner_puller': .8, 'cheek_raiser': .45, 'dimpler': .2}, 'frown': {'lip_corner_depressor': .8, 'chin_raiser_b': .3, 'chin_raiser_t': .3}, 'jaw': {'jaw_drop': 1}, 'ee': {'lip_stretcher': .7, 'lower_lip_depressor': .35, 'upper_lip_raiser': .2}, 'oo': {'lip_pucker': .8, 'lip_funneler': .35}, 'press': {'lip_pressor': .8, 'lip_suck': .45}, 'ff': {'lip_suck_lb': .9, 'lip_suck_rb': .9, 'upper_lip_raiser': .3}, 'sneer': {'nose_wrinkler': .7, 'upper_lip_raiser': .5}}
+def shapes(d, k, V, centre):
+    """{name: movement of every body vertex, metres}. What the resting face already does is taken off, so that a closed lid closes and no further."""
+    E = gnm.face_shapes(); rest = d.get('expression', {}); full = lambda n: [x for x in E if x == n or (x.startswith(n + '_') and x[len(n) + 1:] in ('l', 'r', 'lb', 'lt', 'rb', 'rt'))]; o = {}
+    for name, mix in FACE.items(): o[name] = sum(w * E[x] for n, w in mix.items() for x in full(n)) * k
+    # a blink closes these eyes, however wide they are, and the lid slides over the ball, not through it
+    f = PchipInterpolator(eyes.PROFILE[:, 0], eyes.PROFILE[:, 1]); sk = gnm.body()['G']['skin_exterior'] > .5; gap = lambda A, i: (A[i[1:3], 1].mean() - A[i[4:6], 1].mean())
+    for s_, ids, c in (('l', np.arange(42, 48), centre[0]), ('r', np.arange(36, 42), centre[1])):
+        m = o['blink_' + s_] - k * rest.get(f'lid_tightener_{s_}', 0) * E[f'lid_tightener_{s_}']; g0, g1 = gap(measure.lm(V), ids), gap(measure.lm(V + m), ids); t = float(np.clip((g0 - .0002) / max(1e-5, g0 - g1), .8, 2.2)); m = m * t; print(f'blink_{s_}: {g0 * 1000:.1f} mm open, shape made {t:.2f} times as large')
+        P = V + m; q = P - c; r = np.linalg.norm(q, axis=1); an = np.degrees(np.arccos(np.clip(q[:, 2] / np.maximum(r, 1e-9), -1, 1))); lid = sk & (r < .024) & (an < 65) & (np.linalg.norm(m, axis=1) > 3e-4); need = f(np.minimum(an, 180)) * k / 1000 + .00045; push = np.where(lid, np.clip(need - r, 0, .004), 0); m = m + q / np.maximum(r, 1e-9)[:, None] * push[:, None]; o['blink_' + s_] = m
+    return o
 class Glb:
     def __init__(s): s.b, s.j = bytearray(), dict(asset=dict(version='2.0', generator='people/game.py'), scene=0, scenes=[dict(nodes=[])], nodes=[], meshes=[], accessors=[], bufferViews=[], materials=[], textures=[], images=[], samplers=[dict(magFilter=9729, minFilter=9987, wrapS=33071, wrapT=33071)], skins=[], extensionsUsed=['EXT_texture_webp', 'KHR_mesh_quantization'], extensionsRequired=['EXT_texture_webp', 'KHR_mesh_quantization'])
     def view(s, d, target=None): s.b += b'\0' * (-len(s.b) % 4); v = dict(buffer=0, byteOffset=len(s.b), byteLength=len(d)); v.update(dict(target=target) if target else {}); s.b += d; s.j['bufferViews'].append(v); return len(s.j['bufferViews']) - 1
@@ -49,11 +63,16 @@ class Glb:
         v = s.view(np.ascontiguousarray(a).tobytes(), target)
         if target == 34962 and w % 4: s.j['bufferViews'][v]['byteStride'] = a.shape[1] * a.itemsize
         x = dict(bufferView=v, componentType=comp, count=len(a), type=kind); x.update(dict(normalized=True) if norm else {}); x.update(dict(min=a.min(0).tolist(), max=a.max(0).tolist()) if box else {}); s.j['accessors'].append(x); return len(s.j['accessors']) - 1
+    def sparse(s, a):
+        """[n, 3] floats of which most are zero: only the others are stored."""
+        i = np.where(np.abs(a).max(1) > 0)[0]; i = i if len(i) else np.array([0]); v = a[i].astype(np.float32); x = dict(componentType=5126, count=len(a), type='VEC3', min=np.minimum(v.min(0), 0).tolist(), max=np.maximum(v.max(0), 0).tolist(), sparse=dict(count=len(i), indices=dict(bufferView=s.view(i.astype(np.uint16).tobytes()), componentType=5123), values=dict(bufferView=s.view(v.tobytes())))); s.j['accessors'].append(x); return len(s.j['accessors']) - 1
     def tex(s, data): s.j['images'].append(dict(bufferView=s.view(data), mimeType='image/webp')); s.j['textures'].append(dict(sampler=0, extensions=dict(EXT_texture_webp=dict(source=len(s.j['images']) - 1)))); return dict(index=len(s.j['textures']) - 1)
-    def mesh(s, name, P, N, UV, F, W, mat, colour=None):
+    def mesh(s, name, P, N, UV, F, W, mat, colour=None, morphs=None):
         i, w = top4(W); a = dict(POSITION=s.acc(P.astype(np.float32), 'VEC3', 5126, box=True), NORMAL=s.acc(np.int8(np.round(np.clip(_n(N), -1, 1) * 127)), 'VEC3', 5120, True), TEXCOORD_0=s.acc(np.uint16(np.clip(UV, 0, 1) * 65535 + .5), 'VEC2', 5123, True), JOINTS_0=s.acc(i, 'VEC4', 5121), WEIGHTS_0=s.acc(w, 'VEC4', 5121, True))
         if colour is not None: a['COLOR_0'] = s.acc(np.uint8(np.clip(np.c_[colour, np.ones(len(colour))], 0, 1) * 255 + .5), 'VEC4', 5121, True)
-        f = F.astype(np.uint16 if len(P) < 65536 else np.uint32).ravel(); s.j['meshes'].append(dict(name=name, primitives=[dict(attributes=a, indices=s.acc(f, 'SCALAR', 5123 if f.itemsize == 2 else 5125, target=34963), material=mat)])); return len(s.j['meshes']) - 1
+        f = F.astype(np.uint16 if len(P) < 65536 else np.uint32).ravel(); s.j['meshes'].append(dict(name=name, primitives=[dict(attributes=a, indices=s.acc(f, 'SCALAR', 5123 if f.itemsize == 2 else 5125, target=34963), material=mat)]))
+        if morphs: s.j['meshes'][-1]['primitives'][0]['targets'] = [dict(POSITION=s.sparse(p), **(dict(NORMAL=s.sparse(q)) if q is not None else {})) for p, q in morphs.values()]; s.j['meshes'][-1].update(weights=[0.] * len(morphs), extras=dict(targetNames=list(morphs)))
+        return len(s.j['meshes']) - 1
     def save(s, path): s.b += b'\0' * (-len(s.b) % 4); s.j['buffers'] = [dict(byteLength=len(s.b))]; j = json.dumps(s.j, separators=(',', ':')).encode(); j += b' ' * (-len(j) % 4); open(path, 'wb').write(struct.pack('<III', 0x46546C67, 2, 28 + len(j) + len(s.b)) + struct.pack('<II', len(j), 0x4E4F534A) + j + struct.pack('<II', len(s.b), 0x004E4942) + s.b)
 
 def main():
@@ -72,14 +91,18 @@ def main():
         return o
     col = sheet('colour', S)
     for i, rgb in enumerate(((78, 24, 22), (128, 52, 50), (132, 62, 60), (196, 184, 160))): col[int(.98 * H):, int((.02 + .04 * i) * S) - S // 60:int((.02 + .04 * i) * S) + S // 60] = rgb[::-1]
+    lin_ = np.unique(Q[pt == 2]); mc = L[48:68].mean(0) - [0, 0, .012]; rim_ = np.exp(-(np.min(np.linalg.norm(V[lin_][:, None] - L[None, 60:68], axis=2), 1) / .004) ** 2); V[lin_] += (mc - V[lin_]) * (.16 * (1 - rim_))[:, None]  # or a smile pushes it through the skin
     parts = []; E = gnm.face_shapes(); face = np.stack([np.linalg.norm(sum(E[n] for n in E if t in n), axis=1) for t in ('lid', 'brow', 'lip', 'jaw')], 1); face /= face.max(0) + 1e-9
-    for m, tgt, er in ((head, K['head'], .004), (hand | neck, K['hands'], .01), (inn, K['small'] // 4, .08)):
+    for m, tgt, er in ((head, K['head'], .004), (hand | neck, K['hands'], .01), *((pt == p, int(K['small'] * q), e) for p, q, e in ((2, .08, .08), (3, .08, .06), (4, .05, .06), (5, .36, .03)))):
         src, uv, F = weld(V, tri(Q[m]), triuv(U2[m])); A = np.c_[N[src], uv * [1, 1.25], face[src]]; F = simplify(V[src], A, [.5, .5, .5, .4, .4, .5, .4, .5, .2], F, tgt, er); parts.append((src, uv, F, m)); print('skin part', len(F))
     src = np.concatenate([p[0] for p in parts]); uv = np.concatenate([p[1] for p in parts]); F = np.concatenate([p[2] + sum(len(q[0]) for q in parts[:i]) for i, p in enumerate(parts)]); F, src, uv = compact(F, src, uv); m = head | hand | neck; n = K['skinN']; hm = sheet('height', n).astype(np.float32) / 65535 - .5
     sq = lambda U: U * [1, .8] + 0; pad = np.zeros((n * 5 // 4, n * 5 // 4), np.float32); pad[:, :n] = hm; sx = lambda U: np.stack([U[..., 0] * .8, 1 - U[..., 1]], -1); nm = bake(V, N, tri(Q[m]), sx(triuv(U2[m])), V[src], N[src], F, sx(uv), pad, 4., n * 5 // 4, 1.4)[:, :n]
-    orm = area(sheet('orm', S), S // 2, H // 2); mt = lambda nme, **k: (g.j['materials'].append(dict(name=nme, **k)), len(g.j['materials']) - 1)[1]; T = {}; size = []
+    orm = area(sheet('orm', S), S // 2, H // 2);
+    for i, (ao, ro) in enumerate(((.12, .45), (.30, .35), (.40, .38), (.50, .22))): q_ = S // 2; orm[int(.98 * (H // 2)):, int((.02 + .04 * i) * q_) - q_ // 60:int((.02 + .04 * i) * q_) + q_ // 60] = (0, int(ro * 255), int(ao * 255))  # little light gets into a mouth
+    mt = lambda nme, **k: (g.j['materials'].append(dict(name=nme, **k)), len(g.j['materials']) - 1)[1]; T = {}; size = []
     def tex(a, q=88): size.append(a.shape[:2]); return g.tex(webp(a, q))
-    t_o = tex(orm); sk = mt('skin', pbrMetallicRoughness=dict(baseColorTexture=tex(col, 90), metallicRoughnessTexture=t_o, metallicFactor=0), normalTexture=tex(to8(nm), 90), occlusionTexture=t_o); meshes = [g.mesh('skin', V[src], N[src], uv, F, W[src], sk)]; tris = {'skin': len(F)}
+    t_o = tex(orm); sk = mt('skin', pbrMetallicRoughness=dict(baseColorTexture=tex(col, 90), metallicRoughnessTexture=t_o, metallicFactor=0), normalTexture=tex(to8(nm), 90), occlusionTexture=t_o); MO = shapes(d, k_, V, np.load(D + 'eyes.npz')['centre']) if lod == 0 else {}; cut_ = lambda a, e: np.where(np.abs(a).max(1, keepdims=True) > e, a, 0); MN = {k: normals(V + v, Q) - N for k, v in MO.items()}
+    meshes = [g.mesh('skin', V[src], N[src], uv, F, W[src], sk, morphs={k: (cut_(v[src], 4e-5), cut_(MN[k][src], .02)) for k, v in MO.items()})]; tris = {'skin': len(F)}
     # ---- clothes: every garment in its corner of one picture
     from scipy.sparse import csr_matrix
     n = K['cloths']; nn = K['clothN']; cc = np.full((n, n, 3), 90, np.uint8); cn = np.zeros((nn, nn, 3), np.float32); cn[..., 2] = 1; co = np.full((n // 2, n // 2, 3), (0, 200, 255), np.uint8); fl = sorted(f for f in os.listdir(D) if f.startswith('cloth_')); C = {f[6:-4]: np.load(D + f) for f in fl}; big = {k: len(v['F']) for k, v in C.items() if k in TEX}; st = sum(big.values()); PP, NN, UU, WW, FF = [], [], [], [], []; nv = 0
@@ -95,7 +118,9 @@ def main():
     t_o = tex(co); cl = mt('cloth', pbrMetallicRoughness=dict(baseColorTexture=tex(cc), metallicRoughnessTexture=t_o), normalTexture=tex(to8(cn), 90), occlusionTexture=t_o, doubleSided=True); meshes.append(g.mesh('cloth', np.concatenate(PP), np.concatenate(NN), np.concatenate(UU), np.concatenate(FF), np.concatenate(WW), cl)); tris['clothes'] = sum(len(f) for f in FF)
     # ---- hair
     h = cards.make(D, d, lod, K['hair']); a = h['tex']; al = a[..., 3]; rgb = np.where(a[..., :3] <= .0031308, a[..., :3] * 12.92, 1.055 * np.maximum(a[..., :3], 1e-6) ** (1 / 2.4) - .055); hole = np.uint8(al < .04); _, lab = cv2.distanceTransformWithLabels(hole, cv2.DIST_L2, 5, labelType=cv2.DIST_LABEL_PIXEL); idx = np.zeros(lab.max() + 1, np.int64); yy, xx = np.nonzero(hole == 0); idx[lab[yy, xx]] = yy * al.shape[1] + xx; rgb = rgb.reshape(-1, 3)[idx[lab]]; one = np.zeros((len(h['P']), len(use))); one[:, headb] = 1
-    hm_ = mt('hair', pbrMetallicRoughness=dict(baseColorTexture=tex(np.uint8(np.clip(np.dstack([rgb[..., ::-1], al]), 0, 1) * 255 + .5), 92), metallicFactor=0, roughnessFactor=.42), alphaMode='MASK', alphaCutoff=.35, doubleSided=True); meshes.append(g.mesh('hair', h['P'], h['N'], h['UV'], h['F'], one, hm_)); tris['hair'] = len(h['F'])
+    hm_ = mt('hair', pbrMetallicRoughness=dict(baseColorTexture=tex(np.uint8(np.clip(np.dstack([rgb[..., ::-1], al]), 0, 1) * 255 + .5), 92), metallicFactor=0, roughnessFactor=.42), alphaMode='MASK', alphaCutoff=.35, doubleSided=True); on = np.isfinite(h['follow'][:, 0]); hs = np.where((pt[:, None] == 0) & (b['G']['skin_exterior'][Q] > .5), Q, -1); hs = np.unique(hs[hs >= 0]); from scipy.spatial import cKDTree; dd, jj = cKDTree(V[hs]).query(h['follow'][on], 4); ww = 1 / (dd + 5e-4); ww /= ww.sum(1, keepdims=True)
+    def with_face(v): a = np.zeros((len(on), 3)); a[on] = (v[hs][jj] * ww[..., None]).sum(1); return cut_(a, 4e-5)
+    meshes.append(g.mesh('hair', h['P'], h['N'], h['UV'], h['F'], one, hm_, morphs={k: (with_face(v), None) for k, v in MO.items()})); tris['hair'] = len(h['F'])
     # ---- eyes: one glossy ball each with the iris painted behind the cornea (the game's shader sinks it), dark where the lids lie on it
     e = np.load(D + 'eyes.npz'); eye = read('eye.png'); r = K['eye']; Y, X = np.mgrid[0:r, 0:r]; X, Y = (X + .5) / r * 2 - 1, 1 - (Y + .5) / r * 2; rad = np.hypot(X, Y); ang = rad * 75; LI = 23.; im = cv2.resize(eye, (r * 2 if r > 256 else 512, r if r > 256 else 256), interpolation=cv2.INTER_AREA); hh, ww = im.shape[:2]; ux, uy = X / np.maximum(rad, 1e-6), Y / np.maximum(rad, 1e-6); q = ang / 110; s1 = cv2.remap(im, np.float32((.25 + .25 * q * ux) * ww), np.float32((.5 - .5 * q * uy) * hh), cv2.INTER_LINEAR); q = np.sin(np.radians(np.minimum(ang, LI))) / np.sin(np.radians(LI)); s2 = cv2.remap(im, np.float32((.75 + .245 * q * ux) * ww), np.float32((.5 - .49 * q * uy) * hh), cv2.INTER_LINEAR); mix = np.clip((ang - LI + .6) / 1.8, 0, 1)[..., None]; hole = np.clip((float(d.get('eyes', {}).get('pupil', 1.75)) * 1.13 / eyes.R_IRIS - q) / .035 + .5, 0, 1)[..., None]; s2 = s2 * (1 - hole) + np.array([5, 6, 9]) * hole; im = np.uint8(s2 * (1 - mix) + s1 * mix); PP, UU, FF, WW, CC, NN = [], [], [], [], [], []; nv = 0; SV, SQ = e['shell_V'].astype(float), e['shell_Q']; f = tri(SQ); an = np.degrees(np.arctan2(np.hypot(SV[:, 0], SV[:, 1]), SV[:, 2])); f = f[(an[f] < 74).all(1)]
     for i, ce in enumerate(e['centre']):

@@ -19,7 +19,7 @@ def strip(C, side, half, nrm, v):
     n = len(C); P = np.stack([C - side * half[:, None], C + side * half[:, None]], 1).reshape(-1, 3); UV = np.stack([np.c_[np.zeros(n), v], np.c_[np.ones(n), v]], 1).reshape(-1, 2); i = np.arange(n - 1) * 2; F = np.concatenate([np.c_[i, i + 1, i + 3], np.c_[i, i + 3, i + 2]]); return P, np.repeat(nrm, 2, 0), UV, F
 def make(D, d, lod=0, res=1024):
     z = np.load(D + 'hair.npz'); P, lock = z['P'].astype(float), z['lock']; b = np.load(D + 'body.npz'); L = b['L']; V = b['V']; C0 = np.array([0, L[27, 1] + .045, V[:, 2].mean() * 0 + (L[27, 2] + V[V[:, 1] > L[27, 1]][:, 2].min()) / 2]); hd = d.get('hair', {}); rng = np.random.default_rng(3); col = tone(hd.get('melanin', .8), hd.get('redness', .3)); k = P.shape[1]
-    img = np.zeros((res, res, 4), np.float32); TW, TH, COL = res // 8, res // 4, 8; out = [[], [], [], []]; nv = 0; groups = []
+    img = np.zeros((res, res, 4), np.float32); TW, TH, COL = res // 8, res // 4, 8; out = [[], [], [], []]; follow = []; nv = 0; groups = []
     ids = [i for i in np.unique(lock) if i >= 0]; order = np.argsort(lock, kind='stable'); st = np.searchsorted(lock[order], ids); en = np.r_[st[1:], len(lock)]
     for a, e in zip(st, en):
         s = order[a:e]
@@ -34,8 +34,8 @@ def make(D, d, lod=0, res=1024):
     for i, e in enumerate(ex):
         g, m, up, sd, ac, half, l = G[e]; g2 = g[rng.permutation(len(g))[:170]]; ac2 = ((P[g2] - m) * sd).sum(-1) / half * .46 + .5; al = np.linspace(0, 1, k)[None] * rng.uniform(.80, 1.0, (len(g2), 1)); sh = rng.uniform(.45, 1.35, len(g2)); s, c = tile(np.clip(ac2, .01, .99), .012 + al * .97, sh, TW, TH, 1.15 * TW / (half.mean() * 2000) * .10 + .55); v = np.linspace(0, 1, TH)[:, None]; c = c * np.clip((1 - v) / .10, 0, 1) ** .5; s = s * (.62 + .45 * v); x, y = (i % 8) * TW, (i // 8) * TH; img[y:y + TH, x:x + TW, :3] = s[..., None] * col * (1 + .25 * v[..., None] * np.array([1.2, .9, .5])); img[y:y + TH, x:x + TW, 3] = c
     pad = 1.5 / TW
-    def put(p, n, uv, f, x, y, w, h):
-        nonlocal nv
+    def put(p, n, uv, f, x, y, w, h, on=None): # on: the points of the face each corner moves with (brows, lashes)
+        nonlocal nv; follow.append(np.full((len(p), 3), np.nan) if on is None else on)
         uv = uv * [1 - 2 * pad, 1 - 2 * pad] + pad; out[0].append(p); out[1].append(n); out[2].append((uv * [w, h] + [x, y]) / res); out[3].append(f + nv); nv += len(p)
     for i, (g, m, up, sd, ac, half, l) in enumerate(G):
         seg = max(1, next(q for a, q in SEG if l >= a) - lod); pick = np.round(np.linspace(0, 1, seg + 1) * (k - 1)).astype(int); c = m[pick]; h = half[pick]; near = np.argsort(np.abs(np.log(exl / l)))[:4]; e = int(near[rng.integers(len(near))]); p, n, uv, f = strip(c, sd[pick], h, _n(up[pick] * .75 + _n(np.gradient(c, axis=0)) * .0 + np.array([0, .15, 0])), pick / (k - 1)); uv[:, 0] = 1 - uv[:, 0] if rng.random() < .5 else uv[:, 0]; put(p, n, uv, f, (e % 8) * TW, (e // 8) * TH, TW, TH)
@@ -56,5 +56,5 @@ def make(D, d, lod=0, res=1024):
                 X = (s[..., 0] * si - xs[0]) / (xs[-1] - xs[0]); it = lambda A, u: np.stack([np.interp(u, np.linspace(0, 1, n), A[:, a]) for a in range(3)], -1); u = np.clip(X, 0, 1)
                 for _ in range(2): A, Bv = it(lo, u), it(hi, u) - it(lo, u); vv = ((s - A) * Bv).sum(-1) / (Bv ** 2).sum(-1); on = A + Bv * vv[..., None]; u = np.clip(u + (s - on)[..., 0] * si / (xs[-1] - xs[0]), 0, 1)
                 sr, cv = tile(np.clip(u, .003, .997), np.clip(1 - vv, .003, .997), rng.uniform(.6, 1.2, len(s)), W2, H2, 1.5 if f == 'brows' else 2.2); X0, Y0 = (0 if si > 0 else W2), y0 + (0 if f == 'brows' else H2 * (1 + pi)); img[Y0:Y0 + H2, X0:X0 + W2, :3] = sr[..., None] * col * sh; img[Y0:Y0 + H2, X0:X0 + W2, 3] = np.clip(cv * (1.25 if f == 'brows' else 1.5), 0, 1)
-                p = np.stack([lo, hi], 1).reshape(-1, 3); uu = np.linspace(0, 1, n); uv = np.stack([np.c_[uu, np.ones(n)], np.c_[uu, np.zeros(n)]], 1).reshape(-1, 2); i = np.arange(n - 1) * 2; F = np.concatenate([np.c_[i, i + 2, i + 3], np.c_[i, i + 3, i + 1]]); F = F if si > 0 else F[:, ::-1]; nr = np.tile([.0, .25, 1.], (len(p), 1)); put(p, _n(nr), uv, F, X0, Y0, W2, H2)
-    return dict(P=np.concatenate(out[0]), N=np.concatenate(out[1]), UV=np.concatenate(out[2]), F=np.concatenate(out[3]), tex=img, cards=len(G), hair_tris=nh)
+                p = np.stack([lo, hi], 1).reshape(-1, 3); uu = np.linspace(0, 1, n); uv = np.stack([np.c_[uu, np.ones(n)], np.c_[uu, np.zeros(n)]], 1).reshape(-1, 2); i = np.arange(n - 1) * 2; F = np.concatenate([np.c_[i, i + 2, i + 3], np.c_[i, i + 3, i + 1]]); F = F if si > 0 else F[:, ::-1]; nr = np.tile([.0, .25, 1.], (len(p), 1)); put(p, _n(nr), uv, F, X0, Y0, W2, H2, p if f == 'brows' else np.repeat(lo, 2, 0))
+    return dict(P=np.concatenate(out[0]), N=np.concatenate(out[1]), UV=np.concatenate(out[2]), F=np.concatenate(out[3]), follow=np.concatenate(follow), tex=img, cards=len(G), hair_tris=nh)
