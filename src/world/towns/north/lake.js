@@ -102,7 +102,7 @@ function* dam(C) {
   const toe = l => { const t = l / len; return 3.5 + 128 * Math.pow(Math.sin(Math.PI * clamp(0.06 + t * 0.9, 0, 1)), 1.15) * (t < 0.42 ? sm(0, 0.42, t) * 0.75 + 0.25 : 1); };
   yield* powayRock(Y, C); yield;
   // boulders of the hill's own granite, where the rock meets it and along the waterline
-  const st = []; for (let i = 0; i < 130; i++) { const l = R() * len, dry = R() < 0.75, [x, z] = P(l, dry ? toe(l) + (R() - 0.35) * 7 : -10 - R() * 4), w = 0.6 + R() * R() * 1.9; st.push({ x, z, w, sink: w * 0.22, turn: R() * 6.28, tip: [R() * 0.6 - 0.3, R() * 0.6 - 0.3], pick: R() }); } Y.rocks(st); yield;
+  const st = []; for (let i = 0; i < 130; i++) { const l = R() * len, dry = R() < 0.75, [x, z] = P(l, dry ? toe(l) + (R() - 0.35) * 7 : -10 - R() * 4), w = 0.6 + R() * R() * 1.9; st.push({ x, z, w, sink: w * 0.22, turn: R() * 6.28, tip: [R() * 0.6 - 0.3, R() * 0.6 - 0.3], pick: R() }); } yield* Y.field(st, { faces: 26000, mid: 24000 }); yield;
   // the crest: a guard of posts and cable on the dry side, survey monuments, the staff gauge in the water
   const line = []; for (let i = 0; i <= 12; i++) line.push(...P(3 + i * (len - 6) / 12, 2.9)); fence(Y, line, 'pipe', { c: 0x9ea3a5, h: 1.05, step: 3 }); for (const l of [40, 110, 180, 250]) Y.put(...P(l, -2.7), 0, b => { b.lathe('concrete', 0, -0.2, 0, [[0.16, 0], [0.15, 0.42], [0.001, 0.43]], 0xffffff, 12); b.ball('steel', 0, 0.23, 0, 0.03, 0xb89a4a, 8); });
   // the spillway: a broad concrete weir under the road, wing walls, and its chute away to the north

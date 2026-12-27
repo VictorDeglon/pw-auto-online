@@ -7,7 +7,7 @@ import { ESTATES, estateClear, estatePlants } from './north/estates.js';
 import { SKY, skyClear, creekPlants } from './north/creeks.js';
 import { BACK, backSkips, backClear, backPlants } from './north/backcountry.js';
 import { SHORE, shoreClear } from './north/shore.js';
-import { DAMS, damClear, damLand, damLakes } from './north/dams.js';
+import { DAMS, damClear, damLand, damLakes } from './north/dams.js'; import { CANYON } from './north/canyon.js';
 import { WATERWORKS, waterClear } from './north/waterworks.js';
 import { GOLF, golfClear } from './north/golf.js';
 import { PASTURE, pastureClear, pasturePlants, pasturePaint } from './north/pasture.js';
@@ -30,5 +30,5 @@ export default {
   clear,
   plants: (add, U) => { estatePlants(add, U); creekPlants(add, U); backPlants(add); pasturePlants(add); northPlants(add, U, clear); },
   paint: P => { northPaint(P); pasturePaint(P); ranchyardPaint(P); roadsidePaint(P); },
-  places: [...LAKE, ...SHORE, ...DAMS, ...WOODSON, ...IRON, ...ESTATES, ...SKY, ...BACK, ...PASTURE, ...RANCHYARDS, ...RANGELOT, ...ROADSIDE, ...GOLF, ...WATERWORKS, ...pathPlaces()],
+  places: [...LAKE, ...SHORE, ...DAMS, ...CANYON, ...WOODSON, ...IRON, ...ESTATES, ...SKY, ...BACK, ...PASTURE, ...RANCHYARDS, ...RANGELOT, ...ROADSIDE, ...GOLF, ...WATERWORKS, ...pathPlaces()],
 };
