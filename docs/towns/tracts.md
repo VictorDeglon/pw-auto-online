@@ -97,6 +97,16 @@ The banks between Rolling Hills' benches are planted as they were once planted, 
 eucalyptus or pine; toward Garden Road and Twin Peaks sage, buckwheat and scrub oak take over, and coast live oaks stand where the graders went round
 them. 22,000 plants, the steepest banks first; the rest stays dry grass.
 
+### On the street
+
+`tracts/curbside.js` puts a lot's own marks on its street. A number is painted on the curb beside the drive, on about 86 % of houses, and the same number stands on the wall. **Every number is made up**, counted along the street from above the range
+the city uses, so none is anybody's address. Under half the lots have a pipe through the curb that drains the yard, with its stain down to the gutter. Both find the curb by where the ground drops, so there is nothing where a street has none.
+
+### The colour: a soft, warm gold
+
+Poway's light is in `STYLE.md` (Colour), with the values measured in a photograph of Twin Peaks. The houses' part of it is `PAINT` in `types.js`: cream, sand, butter, peach, tan and dusty sage, greys that lean to stone and blues to dust, no cold white. The sun, the
+shade, the dust low in the sky, the grade and the grass are shared by all of Poway: changes 18 to 21 in `tools/towns/tracts/asked.mjs`. `tools/towns/gamelook.mjs` is the game's own film curve, eye and grade for pictures made without a browser.
+
 ## The landmarks
 
 - **Twin Peaks**: 82 stones of the game's own sculpted granite set into the two summits, the largest where the rock is bare, smaller down the slopes; the middle and
@@ -182,11 +192,11 @@ node tools/towns/tracts/apply.mjs                                        # do th
 - **By count**: every house of the three zones planned, one lot in seven drawn whole with every piece and number checked, surfaces in one place, neighbours alike; every place built, no bad numbers.
 - **In a browser with the real materials**: one picture early on, a Twin Peaks street in the afternoon.
 - **Not seen at all**: anything at dusk or at night; Rolling Hills with real materials; the schools, flats and shops under their rules.
-- **In the game: never run.** The houses and lots go through hooks that are in the shared files now; the fourteen changes in `asked.mjs` (roof tile sizes, where mats and meters go, clipped shrubs) are not yet.
+- **In the game: never run.** The houses and lots go through hooks that are in the shared files now; the changes in `asked.mjs` (roof tile sizes, where mats and meters go, clipped shrubs, storm drains, manholes on bends, the gold light) are not yet.
 
 ## Left to do
 
 The Garden Road view's own faults: the bare gardens are one orange sheet (paler, with gravel, leaf litter and tyre marks) and planted too thinly; the curb does not dip at the drives; lawns still end in a line at the
-concrete from ten metres; a house number runs under the garage's trim; the grass beyond the parks is empty to the horizon. A path, a fence and shade trees for the playgrounds; clover and faded lines on the pitches; hip tiles whose
+concrete from ten metres; the grass beyond the parks is empty to the horizon. A path, a fence and shade trees for the playgrounds; clover and faded lines on the pitches; hip tiles whose
 ends overlap. Then a view of Rolling Hills; dusk and night; a school, a complex of flats and a shopping centre
 under their rules; thin the Garden Road park from 21 draws toward 12; exposed roof beams (vigas), entry porticoes and balconies are planned by some types and not drawn.

@@ -19,14 +19,25 @@ Real Poway, at real scale, in sun-baked colour. Nothing toy-like, nothing plasti
   - a filmic S-curve (0.22) and 6% bleach
   - grain at 0.022
   - a light vignette (35% of the way to 0.66, 0.58, 0.50 in the corners)
-- **Sun and shade:** the sun does the work. A sunlit wall is several times as bright as the same wall in shade (key 3.6,
-  the sky's diffuse share 0.34 under a clear sky, most of it under cloud), so walls, eaves, trees and cars have a lit
+- **Poway's own light is a soft, warm gold, at every hour of the day, not only at the golden one.** The sun comes through dry, dusty air and off tan ground,
+  so nothing it falls on is neutral grey or white. Measured in a daylight photograph of Twin Peaks and its tracts from the hill above
+  (middle values on screen; red over blue in brackets):
+  - a sunlit cream wall (248, 225, 204) [1.22]; asphalt in the sun (139, 134, 121) [1.15]; a clay roof (214, 166, 136) [1.57]
+  - dry grass on the slopes (191, 146, 108) to (201, 158, 126) [1.6 to 1.8]
+  - lawn between olive (127, 124, 79) and, watered in a park, warm green (125, 152, 69) [1.6 to 1.8]; trees a dusty grey-green (77, 82, 68)
+  - **How:** a strong sun, shade with less blue in it, a thin band of gold dust low in the sky and in the distance, and gold in the
+    grade over the lights and the middle tones. By hue: overhead the sky keeps its strong blue.
+    Soft means it is felt, not seen as a filter: white trim stays the lightest thing in the picture, shade stays cooler than sun, black stays near black.
+    It gives way at night, and at dusk to the golden hour's own amber.
+  - **House paint** in the tracts is cream, sand, butter, peach, tan and dusty sage. Greys lean to stone, blues to dust; no paint is a cold white.
+- **Sun and shade:** the sun does the work. A sunlit wall is several times as bright as the same wall in shade (key 4.5,
+  the sky's diffuse share 0.4 under a clear sky, most of it under cloud), so walls, eaves, trees and cars have a lit
   side and a dark side at every hour, and the eye adaptation holds the picture together.
 - **Contact shade** (`src/post.js`; Medium and up, 6 taps on Medium and 10 above): corners, reveals, under cars, eaves
   and bushes go dark. It takes away sky light, not sun, so a sunlit face keeps about half of it; and light bounces
   between coloured surfaces, so a crease in a terracotta wall goes deep terracotta, never grey.
-- **Shade:** the sky light in shade is half-saturated (`ENV.sat` 0.5 in `src/skyenv.js`) and the hemisphere fill is the
-  horizon colour 55% of the way to warm white, so shadows are soft blue-grey at noon, never saturated blue or violet.
+- **Shade:** the sky light in shade is a third saturated (`ENV.sat` 0.32 on a clear day in `src/skyenv.js`) and the hemisphere fill is the
+  horizon colour 72% of the way to warm white, so shadows are a soft neutral grey at noon, never saturated blue or violet.
 - **The day sky is a strong blue**, checked against photos of Lake Poway: about (80-105, 135-150, 200-225) on screen overhead,
   easing to a paler blue (155, 190, 220) at the horizon, never grey-white. On a clear day the high cirrus is a few thin
   streaks, not a veil. The lights keep their own, paler sky colour, so the shade doesn't turn blue with it.
@@ -684,7 +695,7 @@ horizon line, not in leather, wood, badges or emoji.
   root, glowing with the sun behind it. Wild oats stand over the rest on thin stalks with spikelets hanging from them. On wild ground
   the scanned cards take over further out, grown in as the blades sink. Off on Low, which keeps its cards. No fans, no stars, no flat-bottomed cut-outs.
 - **Turf** has one colour for the ground and the blades on it (`TURF_GLSL`, `ground.js`), so no tuft stands out from the lawn
-  it grows in. In the sun it is a warm green, about (115, 140, 65) on screen as in photographs of Poway's parks. **A park or a playing
+  it grows in. In the sun it is a warm green, about (122, 132, 64) on screen, dusty, as in photographs of Poway's parks. **A park or a playing
   field is clean and crisp**: cropped to five or six centimetres, unbroken, with a faint mowing stripe, worn only at a goal mouth or
   under a tree. **Crisp is not flat: no lawn is ever one green sheet.** Blue-green fescue, yellow-green rye and pale Bermuda grow blade by blade
   through each other, one kind thicker here and another there. The turf stands in tufts a hand across and humps a stride across: the hollows
