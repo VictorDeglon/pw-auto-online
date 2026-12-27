@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The shop rooms' materials, packed into two sheets of 4 x 7 cells (assets/world/rooms_c.webp: colour with its occlusion;
+"""The shop rooms' materials, packed into two sheets of 4 x 8 cells (assets/world/rooms_c.webp: colour with its occlusion;
 rooms_n.webp: normal x, normal y, roughness), read by src/world/roommat.js.
   python3 -I tools/world/roommats.py SRC [OUT]       SRC: a folder of Poly Haven 1K maps, NAME_c / _n / _r / _a.jpg
 Scans are Poly Haven's (CC0); the ones with no scan here (steel, ceiling tiles, tin panels, galvanised sheet, vinyl, terrazzo, quartz, card, plastic) are drawn below.
@@ -9,12 +9,14 @@ from PIL import Image, ImageChops, ImageFilter, ImageDraw, ImageOps, ImageStat
 S = 512; SRC = sys.argv[1]; OUT = sys.argv[2] if len(sys.argv) > 2 else os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'assets', 'world')
 rnd = random.Random(7)
 
-def scan(name, turn=False, crop=1.0, ao=0.7):
+def scan(name, turn=False, crop=1.0, ao=0.7, deep=1.0, grey_=False): # deep: how much stronger its relief is made (a knit is so flat that eight bits lose it); grey_: its own colour taken out, the weave kept
     def get(k, mode):
         im = Image.open(f'{SRC}/{name}_{k}.jpg').convert(mode)
         if crop < 1: im = im.crop((0, 0, int(im.width * crop), int(im.height * crop)))
         return im.resize((S, S), Image.LANCZOS)
     c, n, r, a = get('c', 'RGB'), get('n', 'RGB'), get('r', 'L'), get('a', 'L'); a = a.point(lambda v: int(255 - (255 - v) * ao)); c = ImageChops.multiply(c, Image.merge('RGB', (a, a, a))); nx, ny, _ = n.split()
+    if deep != 1: f = lambda v: int(max(0, min(255, 128 + (v - 128) * deep + .5))); nx, ny = nx.point(f), ny.point(f)
+    if grey_: g = c.convert('L'); m = ImageStat.Stat(g).mean[0]; g = g.point(lambda v: int(max(0, min(255, 186 + (v - m) * 186 / max(m, 40))))); c = grey(g)
     if turn: c, r = c.transpose(Image.ROTATE_90), r.transpose(Image.ROTATE_90); nx, ny = ImageOps.invert(ny.transpose(Image.ROTATE_90)), nx.transpose(Image.ROTATE_90) # (x, y) turned a quarter left is (-y, x)
     return c, Image.merge('RGB', (nx, ny, r))
 
@@ -136,6 +138,7 @@ CELLS = [ # name, metres a repeat, 1: takes its colour from the piece (grey kept
   ('concrete', 2.0, 1, lambda: scan('smooth_concrete_floor')), ('terracotta', 2.15, 0, lambda: scan('patterned_terracotta_tiling')), ('quarry', 2.08, 1, lambda: scan('terracotta_floor_tiles')), ('rubber', 2.0, 1, lambda: scan('rubber_tiles')),
   ('steel', 0.6, 1, steel), ('acoustic', 0.61, 1, acoustic), ('vinyl', 0.61, 1, vinyl), ('terrazzo', 0.8, 0, terrazzo), ('quartz', 0.7, 1, quartz), ('card', 0.5, 0, card), ('plastic', 0.4, 1, plastic), ('glaze', 0.5, 1, glaze),
   ('plaster', 2.0, 1, lambda: scan('ceiling_interior', ao=0.9)), ('galv', 0.5, 1, galv), ('tin', 0.61, 1, tin), ('pinhole', 0.61, 1, pinhole),
+  ('jersey', 0.264, 1, lambda: scan('cotton_jersey', deep=3.0, grey_=True)), ('denim', 0.273, 1, lambda: scan('denim_fabric_04', deep=3.0, grey_=True)), ('cord', 0.266, 1, lambda: scan('ribbed_corduroy', deep=1.6, grey_=True)), ('melange', 0.29, 1, lambda: scan('jersey_melange', deep=1.8, grey_=True)),
 ]
 lin = lambda v: v / 12.92 / 255 if v / 255 <= 0.04045 else ((v / 255 + 0.055) / 1.055) ** 2.4
 C, N = Image.new('RGB', (S * 4, S * 7)), Image.new('RGB', (S * 4, S * 7)); rows = []
