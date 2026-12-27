@@ -76,7 +76,7 @@ window.PAO_DATA = PACKS.ready.then(() => {
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Overpass:wght@600;700;800&family=Permanent+Marker&family=Roboto+Slab:wght@700&family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&family=Mr+Dafoe&family=Ultra&family=Yellowtail&family=Stardos+Stencil:wght@700&family=Bevan&display=swap">
 <!-- the plaza shops' sign typefaces (src/world/plazas/brands.js) -->
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Kanit:ital,wght@1,800&family=Poppins:wght@600;700&family=Playfair+Display:ital,wght@0,800;1,800&family=Cormorant+Garamond:wght@700&family=Nunito+Sans:wght@800;900&family=Lilita+One&family=Montserrat:wght@800&family=Arvo:wght@700&family=Josefin+Sans:wght@700&family=Pacifico&family=Lobster&family=Lora:ital,wght@1,700&family=Oswald:wght@600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Kanit:ital,wght@1,800&family=Poppins:wght@600;700&family=Playfair+Display:ital,wght@0,800;1,800&family=Cormorant+Garamond:wght@700&family=Nunito+Sans:wght@800;900&family=Lilita+One&family=Montserrat:wght@800&family=Arvo:wght@700&family=Josefin+Sans:wght@700&family=Pacifico&family=Lobster&family=Lora:ital,wght@1,700&family=Oswald:wght@600&family=Alfa+Slab+One&family=Bowlby+One&family=Caveat+Brush&family=Chewy&family=Fugaz+One&family=Holtwood+One+SC&family=Kaushan+Script&family=Leckerli+One&family=Oleo+Script:wght@700&family=Passion+One:wght@700&family=Racing+Sans+One&family=Rock+Salt&family=Rye&family=Smokum&display=swap">
 <style>
 /* Layout: full-bleed 3D view; HUD pinned to the corners like a dashboard. One deliberate dark look. */
 :root{
@@ -660,6 +660,7 @@ import { applyLanes, densityOf, inset, driveLanes, laneAllows, laneFor, section,
 import { placeRoadSigns, guideSigns, STOP_LEGEND } from './src/world/roadsigns.js';
 import { fontsReady } from './src/world/signfaces.js';
 import { createType } from './src/world/signtype.js';
+import { createShopSigns } from './src/world/shopsigns.js';
 import { createSignKit } from './src/world/signkit.js';
 import { drawStreetSheet } from './src/world/streetsheet.js';
 import { createStreetSigns, blockAt } from './src/world/streetsigns.js';
@@ -2439,7 +2440,7 @@ function lotKeep(G = 32) {
     near(x, z, r, own) { const S = new Set(); for (let i = Math.floor((x - r) / G); i <= Math.floor((x + r) / G); i++) for (let j = Math.floor((z - r) / G); j <= Math.floor((z + r) / G); j++) for (const e of M.get(k(i, j)) || []) if (e.own !== own && e.x0 < x + r && e.x1 > x - r && e.z0 < z + r && e.z1 > z - r) S.add(e.q); return [...S]; } };
 }
 // with keep (a lotKeep) it returns the rest of the work, the lot and its walls, to run once every house is up
-function addBuilding(b, lazy, CX, bi, keep) { // lazy: true the core's, 2 an outer tile's; CX: what's round it (contextIndex over the list it came in); bi: its index in poway-data.js (the core's), for data/bclass.json
+function addBuilding(b, lazy, CX, bi, keep) { // lazy: true the core's, 2 an outer tile's; CX: what's round it (contextIndex over the list it came in); bi: its index in poway-data.js (the core's), for data/bclass.json, or its class itself, a letter of that file's (an outer tile's made-up ones)
   const [h, kind, flat, rs, bcol, rcol] = b; const n = flat.length / 2; if (n < 3) return; { const sk = townSkips(flat); if (sk) { if (sk === 'solid') { let lo = 1e9; for (let i = 0; i < n; i++) lo = Math.min(lo, heightAt(flat[i * 2], flat[i * 2 + 1])); addPoly(flat, lo - 3, lo + h); } return; } } // (a town's landmark: drawn there; its walls stop you from the start)
   const [mn, mx, cx, cz] = footprintHeights(flat); const base = mn - 0.6, top = mx + h;
   const big = kind === 2 || (kind === 1 && h > 8);
@@ -2472,7 +2473,7 @@ function addBuilding(b, lazy, CX, bi, keep) { // lazy: true the core's, 2 an out
     B.canopy = { gas, y1, y0: y1 - (gas ? 0.9 : 0.22), posts: canopyPosts(flat, gas) }; const PP = polys[poly]; PP.deck = true; PP.base = B.canopy.y0; PP.top = y1 + 0.3; B.top = y1;
     const r = gas ? 0.3 : 0.08; for (const [x, z] of B.canopy.posts) addPoly([x - r, z - r, x + r, z - r, x + r, z + r, x - r, z + r], base, y1); if (gas) gasStation(B);
   }
-  if (P && P.sign && !(lazy === true && inWorks(cx, cz))) (BIZ || (BIZ = createBizSigns(THREE, scene, { spotOf: signSpot }))).add(B); // its name over its door (src/world/bizsigns.js), drawn near
+  if (P && P.sign && !(lazy === true && inWorks(cx, cz))) (BIZ || (BIZ = createBizSigns({ streets: () => STREETS, shop: () => SHOPSIGNS || (SHOPSIGNS = createShopSigns(SIGNKIT)), kit: () => SIGNKIT, spotOf: signSpot, plot: signPlot }))).add(B); // its name over its door (src/world/bizsigns.js), drawn near
   B.hp0 = B.hp; B.i = BLD.length; BLD.push(B); bldOfPoly.set(poly, B);
   if (SURF && style === STYLE.house && ROADS) { // the yard: driveway, walk, side walls, AC, bins, shrubs, a tree (src/world/yards.js)
     B.roles = wallRoles(flat);
@@ -2706,7 +2707,7 @@ function planFor(flat, h, kind, cx, cz, CX, rcol, core, bi) { // what planBuildi
   const S = shapeOf(flat), ne = nearestEdge(cx, cz, 80, STREET), retail = core && kind === 2; // the core's kind 2 is retail, the county's civic
   const BC = core && BCLS && bi >= 0 ? BCLS : null, lev = BC ? parseInt(BC.lev[bi] || '0', 36) || 0 : 0;
   return [S, { h, kind: retail ? 1 : kind, retail, unsure: core && kind === 1, zone: zoneHere(cx, cz).kind, region: regionAt(cx, cz).id, x: cx, z: cz, ctx: CX ? CX.at(cx, cz, S, flat) : null, street: ne ? { t: edges[ne.e].t, d: ne.dist } : null, roofCol: rcol,
-    cls: core && inWorks(cx, cz) ? 'i' : BC ? BC.cls[bi] : null, lev, roofTag: BC && BC.roof ? BC.roof[bi] : null }];
+    cls: typeof bi === 'string' ? bi : core && inWorks(cx, cz) ? 'i' : BC ? BC.cls[bi] : null, lev, roofTag: BC && BC.roof ? BC.roof[bi] : null }];
 }
 const NOWALL = new Set(), LOW_SKIP = new Set(['meter', 'gas', 'vent', 'bib']); // (a house is served once, on its main floor)
 const ROOF_GB = { clay: 'roofC', tile: 'roofT', shingle: 'roofS', metal: 'roofB', gravel: 'roofF', membrane: 'roofB' };
@@ -2889,7 +2890,7 @@ function churchTower(ch, B, P, fr, roles, g, wallTop, R, wallC) {
 }
 // where a business's sign goes (src/world/bizsigns.js): over the middle of its longest street front, high on a one-storey
 // wall (in the parapet on a flat roof), under the top storey's cornice on a taller one
-let BIZ = null;
+let BIZ = null, SHOPSIGNS = null;
 function signSpot(B) {
   const P = B.plan, fr = wallFrames(B.flat), roles = wallRoles(B.flat); let f = null;
   for (const q of fr) if (roles[q.i] === 1 && q.len >= 4 && (!f || q.len > f.len)) f = q; if (!f) return null;
@@ -3460,7 +3461,7 @@ function updateRepairs(dt) {
       for (let j = 0; j < A.k; j++) { const h = A.y0[j] - B.base; if (k >= 1) A.pos.setXYZ(A.a + j, A.x0[j], A.y0[j], A.z0[j]); else A.pos.setXYZ(A.a + j, A.x0[j] + dirx * h * e * 0.35, B.base + h * (1 - e) - e * 0.8, A.z0[j] + dirz * h * e * 0.35); }
       if (A.pos.addUpdateRange) A.pos.addUpdateRange(A.a * 3, A.k * 3); A.pos.needsUpdate = true;
     }
-    if (k >= 1) { rebuilding.splice(i, 1); B.dead = false; if (BKIT) BKIT.dirty(); B.repairing = false; B.repairAt = null; B.anims = null; polys[B.poly].dead = false; B.hp = B.hp0; B.smoking = false; B.hurtAt = null; if (B.lazy && B.lazy.built && !B.drawn) B.lazy.dirty = true; if (PLAZA && PLAZA.onRepair) PLAZA.onRepair(B); }
+    if (k >= 1) { rebuilding.splice(i, 1); B.dead = false; if (BKIT) BKIT.dirty(); B.repairing = false; B.repairAt = null; B.anims = null; polys[B.poly].dead = false; B.hp = B.hp0; B.smoking = false; B.hurtAt = null; if (B.lazy && B.lazy.built && !B.drawn) B.lazy.dirty = true; if (PLAZA && PLAZA.onRepair) PLAZA.onRepair(B); if (BIZ) BIZ.wake(B); }
   }
 }
 // garage door + front door on the wall that faces the street, mailbox at the curb (detail zone only)
@@ -3498,9 +3499,12 @@ const signPoles = [];
 function buildSignAtlas() {
   const size = GFX.id === 'potato' ? 1024 : GFX.id === 'low' || GFX.id === 'medium' ? 2048 : 4096; SIGN = drawStreetSheet({ size, px: 13 * size / 4096 });
   const t = new THREE.CanvasTexture(SIGN.canvas); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = Math.min(16, renderer.capabilities.getMaxAnisotropy()); SIGN.tex = t; t.onUpdate = () => { t.onUpdate = null; SIGN.canvas.width = SIGN.canvas.height = 1; }; // (its pixels are let go once they're on the GPU: 64 MB)
-  SIGNKIT = createSignKit(THREE, { T: createType(THREE, { aniso: t.anisotropy }), atlas: t }); STREETS = createStreetSigns({ THREE, scene, kit: SIGNKIT, SIGN, heightAt, lod: GFX.lod });
+  SIGNKIT = createSignKit(THREE, { T: createType(THREE, { aniso: t.anisotropy, renderer }), atlas: t }); STREETS = createStreetSigns({ THREE, scene, kit: SIGNKIT, SIGN, heightAt, lod: GFX.lod });
 }
 // one face of the sheet, bolted in front of its post, facing (fx, fz), its lower edge at y
+// where a place's own sign stands: beside the street it looks onto, square to it, clear of the road, the lots, the walls and the other signs
+function signPlot(x, z, reach = 130) { const q = nearestEdge(x, z, reach, e => e.name && !e.ramp && e.t >= 1 && e.t <= 5); if (!q) return null; const e = edges[q.e], sd = Math.sign((x - q.x) * -q.tz + (z - q.z) * q.tx) || 1, ox = -q.tz * sd, oz = q.tx * sd, y0 = heightAt(q.x + ox * (e.w / 2 + 1), q.z + oz * (e.w / 2 + 1));
+  for (const k of [0, 9, -9, 18, -18, 28, -28, 40, -40, 54, -54]) for (const o of [4.2, 5.4, 7]) { const px = q.x + q.tx * k + ox * (e.w / 2 + o), pz = q.z + q.tz * k + oz * (e.w / 2 + o); let ok = STREETS.free(px, pz, 2.2); for (const [a, b] of [[0, 0], [1.7, 0], [-1.7, 0], [0, 0.6], [0, -0.6]]) { const u = px + ox * a + q.tx * b, v = pz + oz * a + q.tz * b; if (offLimits(u, v, 0.5) || ROAD_FIT.inside(u, v) || inParkingLot(u, v)) ok = false; } const y = heightAt(px, pz); if (ok && Math.abs(y - y0) < 1.6) return { x: px, z: pz, y: y - 0.05, fx: q.tx, fz: q.tz }; } return null; }
 function signQuad(x, y, z, fx, fz, w, h, r) { return STREETS.plate(r, x, y, z, fx, fz, { w, h }); }
 // the names of the streets that meet at a node, on blades at a corner of it: the first where nothing stands, the big street's right first
 function bladesAt(n) {
@@ -3713,6 +3717,7 @@ function buildSigns() {
   if (best) { const e = best[2], q = nearestEdge(best[0] + 60, best[1], 80, x => x === e); if (q) { const sx = q.x - q.tz * (e.w / 2 + 4), sz = q.z + q.tx * (e.w / 2 + 4); const y = heightAt(sx, sz); STREETS.welcome(sx, sz, -q.tx, -q.tz); } }
   roadEndKit();
   for (let i = 0; i < signPoles.length; i += 4) { STREETS.post(signPoles[i], signPoles[i + 2], signPoles[i + 3]); addProp({ kind: 'sign', x: signPoles[i], z: signPoles[i + 2], h: signPoles[i + 3], core: true, alive: true }); }
+  if (BIZ) BIZ.flush(); for (const relief of [false, true]) { const B = SIGNKIT.builder(); B.sign({ x: 0, y: -50, z: 0, fx: 0, fz: 1, w: 1, h: 1, lit: 1 }).text('A', { as: relief ? 'channel' : 'print' }); const m = SIGNKIT.mesh(B, { relief }); m.visible = false; scene.add(m); } // (never seen: so that both of the signs' materials are made ready while loading)
   console.info('[signs]', JSON.stringify(STREETS.count));
 }
 
@@ -4836,7 +4841,7 @@ function dropPolys([a, b]) {
     P.p = new Float32Array(0);
   }
 }
-function dropBuildings([a, b]) { for (let i = a; i < b; i++) { const B = BLD[i]; if (!B) continue; B.dead = true; B.gone = true; B.ranges = []; bldOfPoly.delete(B.poly); } }
+function dropBuildings([a, b]) { for (let i = a; i < b; i++) { const B = BLD[i]; if (!B) continue; B.dead = true; B.gone = true; B.ranges = []; bldOfPoly.delete(B.poly); if (BIZ) BIZ.forget(B); } }
 // ---- street furniture of a tile: lamps along the bigger streets (and the mapped ones), stop signs, crosswalks
 const _kq = new THREE.Quaternion(), _kv = new THREE.Vector3(), _ks = new THREE.Vector3(1, 1, 1), _km = new THREE.Matrix4(), _ku = new THREE.Vector3(0, 1, 0);
 let CONE_G = null;
@@ -6974,7 +6979,7 @@ function updateWeather(dt) {
   FAR_U.uFarNight.value = lights; litShare(hour, _lit); FAR_U.uFarLit.value = _lit.x; if (SURF) SURF.U.uLit.value.copy(_lit); /* lit windows: the far proxies' (farMat) and the facades' */
   if (SURF) { SURF.U.uNight.value = lights; SURF.U.uDayLum.value = hemi.intensity * 0.55 + sun.intensity * 0.17; } // rooms behind the glass: lit by the day, or their lamps
   else for (const m of M.walls) { m.emissiveIntensity = lights * (real ? 0.6 : 0.9); m.emissive.setHex(real ? 0xffc896 : 0xffffff); }
-  for (const m of SIGN_MATS.values()) LITSIGN(m, lights); if (BIZ) LITSIGN(BIZ.mat, lights); if (SIGNKIT) { SIGNKIT.U.night.value = lights; SIGNKIT.U.shSun.value.copy(ld); SIGNKIT.U.time.value = simTime; }
+  for (const m of SIGN_MATS.values()) LITSIGN(m, lights); if (SIGNKIT) { SIGNKIT.U.night.value = lights; SIGNKIT.U.shSun.value.copy(ld); SIGNKIT.U.time.value = simTime; SIGNKIT.U.hour.value = hour; }
   roadsideLights(lights, performance.now() / 1000);
   M.lampGlow.opacity = lights * 0.35; // the nearest lamps also cast real light (src/nightlights.js)
   M.road.color.setScalar(1 - weather.wet * 0.35); M.side.color.setScalar(1 - weather.wet * 0.3); M.road.roughness = 0.9 - weather.wet * (SKYENV ? 0.72 : 0.6);
@@ -8194,7 +8199,7 @@ function initExtras() {
     arsenal: player.arsenal, upgrades: save.upgrades, owned, maxOf, stats: weaponStats, notify, sfx, close: closeShop, icons: WICONS, fitted: id => ((save.attach || {})[id]) || {}, fit: fitGun, input: gunStageInput, stage: (id, f) => { if (GSHOPS && GUNSTAGE.D) GSHOPS.stage(GUNSTAGE.D.shop, id, f); },
     onBuy: (kind, w, k, lv) => { bus.emit('shop:buy', { kind, weapon: w.id, upgrade: k, level: lv }); if (kind === 'buy') player.weapon = WEAPONS.indexOf(w); persist(); } });
   setupDealer(); setupTravel(); setupGarage(); setupCarDealers(); initRegionBanner();
-  try { if (SHOP_PLAN) PLAZA = buildShops({ THREE, scene, PLAN: SHOP_PLAN, heightAt, things: b => { if (STLIFE) STLIFE.PLAN.store(b); else STLIFE_Q.push(b); }, addInteract, notify, sfx, hour: () => hour, inCar: () => player.inCar, brandCanvas: n => { const k = brandKeyOf(n), t = k && brandLogo(THREE, k, 4); return t ? t.image : null; }, interiorOpen: s => !!INTERIORS && INTERIORS.isOpen(s), lamps: () => LFIELD });
+  try { if (SHOP_PLAN) PLAZA = buildShops({ THREE, scene, PLAN: SHOP_PLAN, heightAt, things: b => { if (STLIFE) STLIFE.PLAN.store(b); else STLIFE_Q.push(b); }, addInteract, notify, sfx, hour: () => hour, inCar: () => player.inCar, kit: () => SIGNKIT, brandKey: brandKeyOf, flat: GFX.id === 'potato' || GFX.id === 'low', post: C => { const q = signPlot(C.x, C.z, 170); if (q) { const a = q.fz * 1.7, b = -q.fx * 1.7, c = q.fx * 0.3, d = q.fz * 0.3; addPoly([q.x - a - c, q.z - b - d, q.x + a - c, q.z + b - d, q.x + a + c, q.z + b + d, q.x - a + c, q.z - b + d], q.y - 0.5, q.y + 2.4); } return q; }, interiorOpen: s => !!INTERIORS && INTERIORS.isOpen(s), lamps: () => LFIELD });
     if (PLAZA) INTERIORS = createInteriors({ THREE, scene, ROOMS, SHOPS: PLAZA, heightAt, addPoly, polys, poly: B => polys[B.poly], plantsAside }); } catch (e) { console.warn('shops:', e); }
   try { CLUB = buildClub({ THREE, scene, heightAt, addPoly: (flat, base, top) => { addPoly(flat, base, top); return polys.length - 1; }, ensureAvatar, makeHuman, animHuman, notify }); } catch (e) { console.warn('club:', e); }
   ACH.initAchievements({ save, persist, bus, sfx, probe: () => {
@@ -10476,7 +10481,7 @@ function tick(rdt) {
   PROF.mark('fx'); updateHold(rdt); updateCamera(rdt); updateBubbles(rdt); updateHud(rdt); PROF.mark('hud'); drawMinimap(); PROF.mark('minimap'); updateBeacons(rdt);
   if (MYCAR.v && (MYCAR.v.removed || MYCAR.v.dead || player.inCar === MYCAR.v)) MYCAR.v = null; // back in it (or it's gone): no more marker
   CARMARK.update(camera, MYCAR.v && running && !paused && $('menu').hidden && !worldHold ? MYCAR.v : null, player.pos);
-  const f = focusPos(); visT -= rdt; if (visT <= 0) { visT = 0.5; updateChunkVisibility(f.x, f.z); } if (BKIT) BKIT.update(camera.position.x, camera.position.z, rdt); if (BIZ) BIZ.update(camera.position.x, camera.position.z, rdt); if (STREETS) STREETS.update(camera.position.x, camera.position.z); PROF.mark('chunkVis');
+  const f = focusPos(); visT -= rdt; if (visT <= 0) { visT = 0.5; updateChunkVisibility(f.x, f.z); } if (BKIT) BKIT.update(camera.position.x, camera.position.z, rdt); if (STREETS) STREETS.update(camera.position.x, camera.position.z); PROF.mark('chunkVis');
   if (bigTimer > 0) { bigTimer -= rdt; if (bigTimer <= 0) $('big').hidden = true; }
   updateSand(rdt); if (POWER) POWER.update(camera, renderer, nightAmount); if (STLIFE) STLIFE.LIFE.update(camera); if (FORE) FORE.update(rdt, camera.position); if (HARBOR) HARBOR.update(camera, nightAmount); if (TOWNSIDE) TOWNSIDE.update(rdt, camera.position, nightAmount); if (TRAILERS) TRAILERS.update(camera); PROF.mark('power+harbor');
   { const t = performance.now() / 1000; if (LAMPS) LAMPS.day(nightAmount, t, Math.min(1, 0.12 + weather.fog * 0.8 + weather.haze * 0.35 + weather.rain * 0.4)); if (LAMPS) LAMPS.around(camera.position.x, camera.position.z, lampsNear, GFX.id === 'low' ? 22 : 42); if (LFIELD) { LFIELD.around(camera.position.x, camera.position.z); LFIELD.day(nightAmount); } ROOMS.tick(t); NIGHTL.update(camera, nightAmount, lampsNear, rdt, t, 0.25 + 0.75 * Math.max(0, Math.cos((clock.month - 8) / 6 * Math.PI)), GARS && (S => S && GARS.lampsIn(S))(GARS.roomAt(camera.position.x, camera.position.z, camera.position.y))); } if (FLAGS) FLAGS.update(rdt, camera.position); if (AIRT) AIRT.update(dt, nightAmount, focusPos()); // street lamps' light, aircraft

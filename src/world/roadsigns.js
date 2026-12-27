@@ -66,4 +66,6 @@ export function guideSigns(THREE, K) {
     for (const u of [w * 0.2, w * 0.8]) K.post(q.x - q.tz * u, q.z + q.tx * u, 2.05 + h); }
   const G = kit.geometry(B), mesh = new THREE.Mesh(G, kit.make(tex, false)); mesh.name = 'guide-signs'; mesh.castShadow = true; mesh.receiveShadow = true; mesh.userData.count = put.length; return mesh;
 }
+// STOP on the asphalt before a limit line, 2.4 m tall letters read by whoever drives over them: [right, ahead] polygons
+const seg = (x0, y0, x1, y1, w = 0.11) => { const l = Math.hypot(x1 - x0, y1 - y0) || 1, a = -(y1 - y0) / l * w / 2, b = (x1 - x0) / l * w / 2, k = Math.abs(y1 - y0) < 0.01 ? 2 : 1; return [[x0 + a, y0 + b * k], [x1 + a, y1 + b * k], [x1 - a, y1 - b * k], [x0 - a, y0 - b * k]]; };
 export const STOP_LEGEND = (() => { const o = [], w = 0.4, h = 2.4, L = [[[0, 0.11, w, 0.11], [w, 0, w, 1.2], [0, 1.2, w, 1.2], [0, 1.2, 0, h], [0, 2.29, w, 2.29]], [[0, 2.29, w, 2.29], [w / 2, 0, w / 2, h]], [[0, 0, 0, h], [w, 0, w, h], [0, 0.11, w, 0.11], [0, 2.29, w, 2.29]], [[0, 0, 0, h], [0, 2.29, w, 2.29], [w, 1.1, w, h], [0, 1.2, w, 1.2]]]; L.forEach((q, i) => { const x = -1.02 + i * 0.55; for (const [a, b, c, d] of q) o.push(seg(x + a, b, x + c, d)); }); return o; })();
