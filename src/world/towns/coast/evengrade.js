@@ -7,12 +7,14 @@
 const ST = 2, LAND = 8, BEND = [170, 150, 130, 105, 85, 70, 50]; // metres between points of the line; how far a side street stays level before the road it meets; by class, the length of wave that is flattened out by half
 const along = (p, s, o) => { let k = 0, c = 0, l = Math.hypot(p[2] - p[0], p[3] - p[1]); while (s > c + l && k < p.length - 4) { c += l; k += 2; l = Math.hypot(p[k + 2] - p[k], p[k + 3] - p[k + 1]); } const f = l ? (s - c) / l : 0; o[0] = p[k] + (p[k + 2] - p[k]) * f; o[1] = p[k + 1] + (p[k + 3] - p[k + 1]) * f; return o; };
 // the line y nearest to d (each point's weight w) that bends least: (W + lam D'D) y = W d, D the second difference; five diagonals
+import { closeCurbs } from './curbends.js'; // (and each curb ends where the next begins)
 export function even(d, w, lam) { const n = d.length; if (n < 3) return Float64Array.from(d); const A = new Float64Array(n), B = new Float64Array(n), C = new Float64Array(n), y = new Float64Array(n); for (let i = 0; i < n; i++) { A[i] = w[i]; y[i] = w[i] * d[i]; }
   for (let i = 1; i + 1 < n; i++) { const l = typeof lam === 'number' ? lam : lam[i]; A[i - 1] += l; A[i] += 4 * l; A[i + 1] += l; B[i - 1] -= 2 * l; B[i] -= 2 * l; C[i - 1] += l; } // (B[i]: i with i+1, C[i]: i with i+2)
   for (let i = 0; i < n; i++) { if (i + 1 < n) { const m = B[i] / A[i]; A[i + 1] -= m * B[i]; if (i + 2 < n) B[i + 1] -= m * C[i]; y[i + 1] -= m * y[i]; } if (i + 2 < n) { const m = C[i] / A[i]; A[i + 2] -= m * C[i]; y[i + 2] -= m * y[i]; } }
   for (let i = n - 1; i >= 0; i--) y[i] = (y[i] - (i + 1 < n ? B[i] * y[i + 1] : 0) - (i + 2 < n ? C[i] * y[i + 2] : 0)) / A[i]; return y; }
 export function evenGrades(RoadSurface, { bend = BEND } = {}) {
-  const Q = RoadSurface.prototype; if (Q.evenGrades) return; Q.evenGrades = true; const first = Q.profileAt;
+  const Q = RoadSurface.prototype; if (Q.evenGrades) return; Q.evenGrades = true; const first = Q.profileAt, plan = Q.planJunctions;
+  Q.planJunctions = function (...a) { const n = plan.apply(this, a); for (const c of this.corners) { c.swa = this.sw[c.ra]; c.swb = this.sw[c.rb]; } this.curbEnds = closeCurbs(this); return n; }; // (how wide each street's walk comes into the corner: roundwalk.js)
   const fresh = (R, ri) => { const P = R.prof && R.prof[ri]; return P && !(R.prov[ri] !== undefined && R.epoch && R.prov[ri] !== R.epoch()) ? P : null; };
   Q.profileAt = function (ri, s, ter) { if (this.given && this.given[ri]) return first.call(this, ri, s, ter); /* (worked out beforehand: src/world/grades.js) */ const E = this._even || (this._even = new Map()); let P = fresh(this, ri); // (E: the profiles made even, by the array itself: one built anew isn't)
     if (P && (E.get(ri) === P || E.get(ri) === 1)) { const n = P.length, x = Math.max(0, Math.min(n - 1.001, this.len[ri] > 0 ? s / this.len[ri] * (n - 1) : 0)), i = Math.floor(x); return P[i] + (P[i + 1] - P[i]) * (x - i); }

@@ -1,6 +1,52 @@
-// The coast, Oceanside to Imperial Beach: zone 15 and on, the beach towns (src/world/towns/index.js says what goes here; docs/ZONES.md what stands there)
+// The coast: Oceanside to Imperial Beach, La Jolla, Coronado, the bays, and Rancho Santa Fe behind it. What the hooks are: docs/TOWNS.md. What is here: docs/towns/coast.md.
+import { oceanside, OCEANSIDE, scripps, SCRIPPS } from './coast/piers.js';
+import { oceanBeach, OB, crystal, CRYSTAL, imperial, IMPERIAL, pierSkip } from './coast/piers2.js';
+import { cove, covePlants, COVE } from './coast/lajolla.js';
+import { RUNS } from './coast/bluffruns.js';
+import { cliffs, CAVES } from './coast/cliffs.js';
+import { comber, COMBER, missionSkip } from './coast/mission.js';
+import { walkRun, walkPlants, WALKRUNS, fireRings, RINGSITES } from './coast/boardwalk.js';
+import { BOXES } from './coast/boxes.js';
+import { coastYard } from './coast/yards.js';
+import { under, keep, ours, cut, onFloor, SHAPES } from './coast/floors.js';
+import { coronet, coronetPlants, coronetSkip, CORONET } from './coast/coronet.js';
+import { coralina, coralinaPlants, coralinaSkip, CORALINA } from './coast/resort.js';
+import { gather, fewer } from './coast/kit.js';
+import { deepen } from './coast/depth.js';
+import { BLOCKS } from './coast/blocks.js';
+import { coastLook, coastPlan } from './coast/streets.js';
+import { trailPlace } from './coast/trailmesh.js'; import { LINES as TRAILS } from './coast/trails.js';
+import { sunsetDrive, drivePlants, driveSkip, DRIVE } from './coast/drive.js';
+const at = (P, s) => { const l = Math.hypot(P.ux, P.uz), p = [P.ox + P.ux / l * s, P.oz + P.uz / l * s]; return { x: p[0], z: p[1] }; };
+const one = (build, as) => function* (C) { if (as) C = Object.assign(Object.create(C), { K: fewer(C.K, as) }); const it = build(C); if (it && it.next) yield* it; yield* gather(C); deepen(C.THREE, C.group); }; // built, then one mesh a material, then given its depth
 export default {
-  id: 'coast',
+  id: 'coast', boxes: BOXES, // (shore streets no neighbourhood names)
   regions: ['point-loma', 'ocean-beach', 'mission-beach', 'mission-bay', 'pacific-beach', 'la-jolla', 'torrey-pines', 'del-mar', 'solana-beach', 'rancho-santa-fe', 'encinitas', 'carlsbad', 'oceanside', 'camp-pendleton', 'coronado', 'imperial-beach', 'pacific'],
-  places: [],
+  look: coastLook, plan: coastPlan, // what each beach town builds, paints and lets the salt have (streets.js)
+  dress: coastYard, // (Y, o, H, rnd): the front yard the game has just planned for a house, made the coast's (asked for in requests.md; `yard`, the game's hook of that sort, replaces the plan and draws the whole lot itself)
+  shapes: SHAPES, onFloor, // the ground at the piers' heads; is there a floor of ours at (x, z)
+  cutRoad: cut, // (name, points) -> [points, ...]: a street or path runs up to the floors laid here and stops there; [] when all of it is ours
+  skipRoad: ours, // (name, points): the boardwalk, the pier decks and the Cove's walk are laid here, wall, sand and all
+  skip: (flat, cx, cz) => driveSkip(cx, cz) || pierSkip(cx, cz) || missionSkip(flat, cx, cz) || coronetSkip(flat, cx, cz) || coralinaSkip(cx, cz),
+  plants(add, U) { drivePlants(add, U); covePlants(add, U); walkPlants(add); coronetPlants(add); coralinaPlants(add); },
+  under, keep, // where the drawn ground passes below a floor of ours, and where nothing grows (floors.js; outer.js and the planters have to ask, see requests.md)
+  cars: [DRIVE.car], // parked for whoever finds the spot (asked for in requests.md; the viewer draws it)
+  places: [
+    { id: 'oceanside-pier', ...at(OCEANSIDE, 190), r: 1500, near: 1300, build: one(oceanside) },
+    { id: 'scripps-pier', ...at(SCRIPPS, 160), r: 1500, near: 1300, build: one(scripps) },
+    { id: 'ob-pier', ...at(OB, 260), r: 1600, near: 1400, build: one(oceanBeach) },
+    { id: 'crystal-pier', ...at(CRYSTAL, 110), r: 1300, near: 1100, build: one(crystal) },
+    { id: 'imperial-pier', ...at(IMPERIAL, 220), r: 1500, near: 1300, build: one(imperial) },
+    { id: 'sunset-drive', ...at(DRIVE, 110), r: 700, near: 600, build: one(sunsetDrive, { rubber: 'felt', leather: 'felt', iron: 'steel', chrome: 'steel', paint: 'trim', gloss: 'trim', dark: 'trim', gravel: 'cast', clay: 'cast', wood: 'planks', 'in:maple': 'in:planks', 'in:wood': 'in:planks', 'in:trim': 'in:paint', 'in:leather': 'in:felt' }) },
+    { id: 'la-jolla-cove', ...COVE, r: 620, near: 420, build: one(cove, { carpet: 'felt', rubber: 'felt', 'in:gloss': 'trim', 'in:paint': 'trim', paint: 'trim', roof: 'wood', siding: 'wood', planks: 'wood', iron: 'steel' }) },
+    ...WALKRUNS.map(w => ({ id: 'walk-' + w.i, x: w.x, z: w.z, r: 560, near: 330, build: one(C => walkRun(C, w)) })),
+    ...RINGSITES.map(q => ({ ...q, r: 700, near: 460, build: one(fireRings) })),
+    ...BLOCKS.map(b => ({ ...b, r: 330, near: 290, build: one(b.build, { iron: 'steel', leather: 'gloss', rubber: 'dark' }) })), // the car parks, shop fronts and beds of every block (blocks.js)
+    { id: 'comber', ...COMBER, r: 1500, near: 520, build: one(comber, { rubber: 'leather', gloss: 'trim', chrome: 'steel', iron: 'steel', roof: 'siding' }) },
+    { id: 'coronet', ...CORONET, r: 1700, near: 900, build: one(coronet, { iron: 'steel', brick: 'brick' }) },
+    { id: 'coralina', x: CORALINA.x, z: CORALINA.z, r: 1100, near: 520, build: one(coralina, { chrome: 'steel', iron: 'steel', paint: 'trim' }) },
+    ...TRAILS.map((t, i) => { const m = t.point(t.len / 2); return { id: 'trail-' + t.id, x: m.x, z: m.z, r: 760, near: 640, build: one(trailPlace(i), { iron: 'steel' }) }; }), // the trails down to Black's and Torrey Pines beach (trails.js)
+    // the sea cliffs, 240 m at a time: a coarse wall far off, the real one as you come near (needs the game to hand over C.bluffs, see requests.md)
+    ...RUNS.map((q, i) => ({ id: 'cliff-' + i, x: q[3], z: q[4], r: 1900, near: 1800, build: C => cliffs(C, q, CAVES) })),
+  ],
 };
