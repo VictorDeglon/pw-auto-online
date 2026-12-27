@@ -10,7 +10,9 @@ Zones 8, 9, 10, 11 and 13 of [ZONES.md](../ZONES.md), then everything out to Jul
 | Lake Poway | boat dock with rental skiffs and pedal boats, concession, fishing float, the earth dam (rock faces, crest rail, spillway under its road), the park above the shore, ranger building, trailhead boards, the camp in the oaks under the dam | `lake.js` |
 | Lake Poway's shore | what the trail sees across the lake: a sand shoal with a snag, the bare band the falling water leaves, five skiffs with people, the boom of bleached foam logs, willows and laurel sumac where a photograph has them | `shore.js` |
 | Ramona's dam and canyon | rock dam with its roads, crest and valve house (`dams.js`); the boulders the game's own list lacks, each where the USGS aerial shows one, with what broke off at their feet | `dams.js`, `canyon.js` |
-| Trails and dirt roads | 63 km in 45 lines: tread, ruts, cut bank, spill, steps where it is steep, logs across it where water would run, kicked stones, litter under oaks; nothing is laid where a line crosses a street | `paths.js`, `traced.js`, `traced2.js` |
+| Trails and dirt roads | 63 km in 45 lines: tread, ruts, cut bank, spill, steps where it is steep, logs across it where water would run, half-sunk pebbles, drifts of broken stone, litter under oaks; nothing is laid where a line crosses a street | `paths.js`, `traced.js`, `traced2.js` |
+| What lies beside a trail | handfuls of chips, twigs, dead brush, dry grass, the brush's own low shoots, roots across the tread under oaks: a few small models, laid only round you | `trailside.js` |
+| Trail signs | routed redwood boards, sheet metal, plastic posts: grained, bleached, streaked, rusted at the bolts, splashed with mud from below | `signs.js` |
 | Mount Woodson | the cantilevered ledge near the top, the top and its masts, the mapped boulders as one set with detail by distance, split stones with fresh faces | `woodson.js` |
 | Blue Sky and 27 creeks (21.6 km) | cobble and pebble beds, bars, drift wood, fallen trunks, deep litter, the gate, picnic ground, log circle, numbered posts | `creeks.js` |
 | Estates and ranches | rock walls, white rail fences, gated entries of five kinds, corrals with shed, trough, hay, horses, water tanks, windmills, tennis courts, 130 blocks of citrus and avocado | `estates.js` |
@@ -77,11 +79,27 @@ Triangles and draws of these places alone, counted in Node by `tools/towns/north
 - Scans, all CC0, Poly Haven: [leaves](https://polyhaven.com/a/forest_leaves_04), [river pebbles](https://polyhaven.com/a/ganges_river_pebbles).
 - Corrals, courts, walls and gates are placed where the aerial shows something like them; their kind is a guess. Nothing about owners is known or used.
 
+## A trail has no edge
+
+From photographs of trails in the same brush a few miles off (Wikimedia Commons, CC0: "Trail Along a Chaparral Hillside - Del Dios Highlands Preserve" 2 to 10, "Chaparral Beside the Trail - Del Dios Highlands Preserve" 1 to 3 and
+"... - Elfin Forest" 1 and 2):
+
+- Bare earth goes over into chips and twigs, those into low shoots, those into the brush, all within a metre. Nowhere is there a line, and it is never the same twice.
+- The tread is not even: water has cut rills, boots have worn a hollow, stones stick out by a third of their height, most of them along the sides where feet and water leave them.
+- Stone lies in drifts, with stretches of none between, and carries the trail's own dust.
+- What grows at the edge is one kind for some way, then another: monkeyflower on the cool side, buckwheat and sagebrush on the dry one.
+
+So the sheet of dirt thins out grain by grain and is gone before its own rim (`dirtMat`: whatever the noise says, nothing is left at the edge of the mesh; before, its straight sides showed as shapes in the ground). `Y.path` gives back
+its own surface, and everything beside it lies on that. `sheetcheck.mjs` asks at 4.4 million spots whether the hill comes through: 25,327 before, 697 now (0.02 %), the deepest of them by 15 cm at a single spot of one path.
+
 ## How it was looked at, and what is left
 
 Three ways: the studio without a browser (`tools/towns/north/shot.mjs` over `tools/world/softshot.mjs`: real scans, grown trees, sun shadows; a material's own shader is stood in for), one place in the browser with the game's own
 code (`tools/towns/north/look.mjs`), and the running game (`tools/towns/gameview.mjs`). Checks that run in Node, each about a minute: `census.mjs` (triangles, draws; `--round ID` for what is really drawn from a spot), `evencheck.mjs`
 (rails, fences and walls on an even line), `walkcheck.mjs` (steps in the old streets' walks), `stonecheck.mjs` (no stone hangs in the air), `squares.mjs` (what stands in each 250 m square).
+
+**A fault of the page, not of the game (found 27 December):** the shared plants gather their full models in `follow()`, and `look.page.js` did not call it. Every tree, set shrub and shared boulder within 55 m of the camera was missing from
+its pictures, while the soil heaped round the boulders lay there as flat ovals. Pictures of Lake Poway, the ledge, the yard and Julian made before then lack them.
 
 **Seen in the browser on 27 December:** Lake Poway from the trail (five rounds beside its photograph, not finished), the thin ledge on Mount Woodson, a horse yard, Julian's first corner. Julian and the yard had stopped on two errors before;
 both load clean. **Not yet seen in the running game:** any of it.
