@@ -70,4 +70,11 @@ export const PATCHES = [
   { file: 'src/nature/ground.js', from: "mix(vec3(0.138, 0.205, 0.052), vec3(0.178, 0.242, 0.062),", to: "mix(vec3(0.172, 0.216, 0.094), vec3(0.206, 0.246, 0.108),", },
   { file: 'src/nature/ground.js', from: "mix(c, vec3(0.104, 0.178, 0.054), smoothstep(0.54, 0.66, k) * 0.75); c = mix(c, vec3(0.222, 0.27, 0.074),", to: "mix(c, vec3(0.13, 0.184, 0.084), smoothstep(0.54, 0.66, k) * 0.75); c = mix(c, vec3(0.24, 0.27, 0.114)," },
   { file: 'src/nature/ground.js', from: "mix(mix(vec3(0.25, 0.18, 0.08), vec3(0.15, 0.135, 0.06), greenish), vec3(0.33, 0.26, 0.135),", to: "mix(mix(vec3(0.27, 0.182, 0.092), vec3(0.155, 0.138, 0.066), greenish), vec3(0.35, 0.262, 0.148)," },
+  // 22. relief no steeper than it can be lit: a chip's or a joint's edge is a step, and where it is a pixel or two wide the normal went past level: black blocks in broken lines along every curb and joint on a real graphics chip (seen in the game on High; not in walks alone, wherever wBump is used)
+  { file: 'src/world/wear.js', from: "vec3 g = sign(det) * (dFdx(h) * r1 + dFdy(h) * r2); return", to: "vec3 g = sign(det) * (dFdx(h) * r1 + dFdy(h) * r2); g *= min(1.0, 0.9 * abs(det) / max(length(g), 1e-20)); return" },
+  // 23. a lot that paints its own number on its curb (tracts/curbside.js: the one on its wall) doesn't get the shared stencil over it
+  { file: 'index.html', from: "const Y = B.yard; if (!Y || !Y.drive) continue; const [, , p2, p3] =", to: "const Y = B.yard; if (!Y || !Y.drive || Y.own && Y.byKit) continue; const [, , p2, p3] =" },
+  // 24. cracks with depth on drives too (the walk's shader kept them to the walk): the coast's file, for its session to take
+  { file: 'src/world/towns/coast/slabs.js', from: "vec3 ck = X >= 0.0 && X < 4.0 ? kCrack(X, along - slab * len, slab, kRow, max(px, gx)) : vec3(0.0);'", to: "float kX = X < 4.0 ? X : X - 3.6; vec3 ck = X >= 0.0 ? kCrack(kX, along - slab * len, slab, kRow, max(px, gx)) : vec3(0.0);'" },
+  { file: 'src/world/towns/coast/slabs.js', from: "kDeep(vec2(X, along - slab * len)", to: "kDeep(vec2(kX, along - slab * len)" },
 ];
