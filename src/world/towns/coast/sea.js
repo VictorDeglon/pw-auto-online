@@ -11,8 +11,8 @@
 //   const O = createSea(THREE, scene, { WU, normals, foam, seaLevel, shore, demAt, grab, beach })    foam: assets/towns/coast/foam.webp    beach: water.js's createBeach
 //   O.update(camera, t)  O.waveAt(x, z, t) -> { y, s, br, ww, crest }  O.heightAt(x, z, t)  O.shoreDist(x, z)  O.hole()  O.F (the shore round you: shore.js)
 import { openAir } from './far.js';
-import { mirror } from '../../waterfx.js';
-import { WAVES_GLSL, WATERS } from '../../waves.js'; import { LUMPS } from './loose.js';
+import { mirror } from '../../waterfx.js'; import { LUMPS } from './loose.js';
+import { WAVES_GLSL, WATERS } from '../../waves.js';
 
 export const SEA = { T: 10, H: 1.35, beta: 0.02, size: 1 }; // a winter day: a wave every ten seconds, a bit over a metre high outside
 const W = 2 * Math.PI / SEA.T, K0 = W * W / 9.81, KS = 2 * W / Math.sqrt(9.81 * SEA.beta), S0 = 6; // phase = KS sqrt(s + S0) near the shore, K0 s far out
