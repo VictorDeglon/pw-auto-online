@@ -18,7 +18,7 @@ float ef(vec2 p) { return en(p) * 0.55 + en(p * 2.3 + 3.1) * 0.28 + en(p * 5.1 +
 const EARTH = NOISE + /* glsl */`
 uniform sampler2D eA, eAn, eAr, eB, eBn; uniform float uWet, uRain, uTime; uniform vec2 uRot;
 varying vec4 vG; varying vec2 vS; varying vec3 vEp, vEn, vEv;
-float eH = 0.0, eQ = 0.0, eR = 1.0; vec3 eO = vec3(0.0);
+float eH = 0.0, eQ = 0.0, eR = 1.0, eSt = 0.0; vec3 eO = vec3(0.0), eGn = vec3(0.0, 0.0, 1.0);
 vec3 eW3(vec3 n) { vec3 w = abs(n); w = w * w * w * w; w /= w.x + w.y + w.z; w = max(w - 0.04, 0.0); return w / (w.x + w.y + w.z); }
 vec4 eT(sampler2D t, vec3 p, vec3 dx, vec3 dy, vec3 w, float k) { vec4 s = vec4(0.0); if (w.y > 0.0) s += w.y * textureGrad(t, p.xz * k, dx.xz * k, dy.xz * k); if (w.x > 0.0) s += w.x * textureGrad(t, p.zy * k, dx.zy * k, dy.zy * k); if (w.z > 0.0) s += w.z * textureGrad(t, p.xy * k, dx.xy * k, dy.xy * k); return s; }
 vec3 eTn(sampler2D t, vec3 p, vec3 dx, vec3 dy, vec3 w, float k) { vec3 o = vec3(0.0); vec2 q; if (w.y > 0.0) { q = textureGrad(t, p.xz * k, dx.xz * k, dy.xz * k).xy * 2.0 - 1.0; o += w.y * vec3(q.x, 0.0, q.y); } if (w.x > 0.0) { q = textureGrad(t, p.zy * k, dx.zy * k, dy.zy * k).xy * 2.0 - 1.0; o += w.x * vec3(0.0, q.y, q.x); } if (w.z > 0.0) { q = textureGrad(t, p.xy * k, dx.xy * k, dy.xy * k).xy * 2.0 - 1.0; o += w.z * vec3(q.x, q.y, 0.0); } return o; }
@@ -28,9 +28,9 @@ float ePit(vec2 p) { vec2 i = floor(p), f = fract(p); float h = 0.0; for (int a 
 vec2 eRing(vec2 p) { vec2 g = vec2(0.0); for (int i = 0; i < 2; i++) { vec2 q = p * (6.0 + 3.7 * float(i)) + 5.3 * float(i), c = floor(q), f = fract(q) - 0.5; float h = eh(c), t = uTime * 1.3 + h * 7.0, a = fract(t), n = floor(t); vec2 o = f - (vec2(eh(c + n + 1.3), eh(c + n + 2.7)) - 0.5) * 0.5; float d = length(o), w = (d - a * 0.42) * 34.0; g += step(eh(c + n), uRain) * o / max(d, 1e-3) * sin(w) * exp(-w * w * 0.09) * (1.0 - a); } return g; }
 `;
 const EARTH_COL = /* glsl */`
-{ vec3 n0 = normalize(vEn), w = eW3(n0), p = vEp, dx = dFdx(vEp), dy = dFdy(vEp); float far = length(vViewPosition), close = 1.0 - smoothstep(26.0, 70.0, far), steep = 1.0 - smoothstep(0.86, 0.985, n0.y);
+{ vec3 n0 = normalize(vEn), w = eW3(n0), p = vEp, dx = dFdx(vEp), dy = dFdy(vEp); float far = length(vViewPosition), close = 1.0 - smoothstep(26.0, 70.0, far), steep = 1.0 - smoothstep(0.86, 0.985, n0.y); eSt = steep;
 #ifdef EARTH_FINE
-  if (far < 24.0) { vec3 v = normalize(vEv); float d = max(dot(v, n0), 0.35 + 0.3 * steep), h = eT(eB, p, dx, dy, w, 0.62).g; p -= (v - n0 * dot(v, n0)) / d * (h - 0.35) * 0.05 * (1.0 - vG.z * 0.7) * (1.0 - smoothstep(12.0, 24.0, far)) * (1.0 - steep * smoothstep(4.0, 11.0, far)); } // (on a bank only from near: seen flat from afar it tore into steps)
+  if (far < 24.0 && steep < 0.98) { vec3 v = normalize(vEv); float d = max(dot(v, n0), 0.35), h = eT(eB, p, dx, dy, w, 0.62).g; p -= (v - n0 * dot(v, n0)) / d * (h - 0.35) * 0.05 * (1.0 - vG.z * 0.7) * (1.0 - smoothstep(12.0, 24.0, far)) * (1.0 - steep); } // (not on a bank: you look along it, and the stones tore into steps)
 #endif
   vec3 a = eT(eA, p, dx, dy, w, 0.42).rgb, b = eT(eB, p, dx, dy, w, 0.62).rgb, am = max(textureLod(eA, vec2(0.5), 9.0).rgb, 0.03), bm = max(textureLod(eB, vec2(0.5), 9.0).rgb, 0.03); vec4 arm = eT(eAr, p, dx, dy, w, 0.42);
   float big = ef(vEp.xz * 0.31 + vEp.y * 0.2), run = 0.0; // stones lie in drifts, and gather where water has run
@@ -49,16 +49,23 @@ const EARTH_COL = /* glsl */`
 }
 `;
 const EARTH_NRM = /* glsl */`#include <normal_fragment_maps>
+eGn = nonPerturbedNormal;
 { vec2 rg = eQ > 0.01 && uRain > 0.02 ? eRing(vEp.xz) * 0.3 * eQ : vec2(0.0); vec3 l = eO + vec3(rg.x, 0.0, rg.y); l = vec3(uRot.x * l.x + uRot.y * l.z, l.y, -uRot.y * l.x + uRot.x * l.z); normal = normalize(normal + (viewMatrix * vec4(l, 0.0)).xyz);
   vec3 x = dFdx(-vViewPosition), y = dFdy(-vViewPosition), c1 = cross(y, normal), c2 = cross(normal, x); float d = dot(x, c1) * faceDirection, h = eH * (1.0 - eQ); normal = normalize(abs(d) * normal - sign(d) * (dFdx(h) * c1 + dFdy(h) * c2)); }
+`;
+// a bank the sun only just skims: every clod stands in the next one's shade, so the light goes out across it evenly, not stone by stone
+const EARTH_SUN = /* glsl */`#include <lights_physical_pars_fragment>
+void eDirect(const in IncidentLight light, const in vec3 p, const in vec3 n, const in vec3 v, const in vec3 cn, const in PhysicalMaterial m, inout ReflectedLight r) { IncidentLight l = light; l.color *= mix(1.0, smoothstep(0.0, 0.34, dot(eGn, l.direction)), eSt); RE_Direct_Physical(l, p, n, v, cn, m, r); }
+#undef RE_Direct
+#define RE_Direct eDirect
 `;
 export function earthMaterial(THREE, T, W, { rot = 0, fine = true, patch = false } = {}) {
   const one = (...c) => { const t = new THREE.DataTexture(new Uint8Array([...c, 255]), 1, 1); t.needsUpdate = true; return t; }, A = T.trail || {}, B = T.gravel || {}, flat = one(128, 128, 255), grey = one(128, 128, 128);
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, transparent: patch, depthWrite: !patch, polygonOffset: patch, polygonOffsetFactor: -3, polygonOffsetUnits: -8 }); m.userData.patina = { style: 'none' }; m.name = 'range:earth'; if (fine) m.defines.EARTH_FINE = 1; if (patch) m.defines.EARTH_PATCH = 1;
   m.onBeforeCompile = s => { Object.assign(s.uniforms, { eA: { value: A.c || grey }, eAn: { value: A.n || flat }, eAr: { value: A.arm || one(255, 230, 0) }, eB: { value: B.c || grey }, eBn: { value: B.n || flat }, uWet: W.uWet, uRain: W.uRain, uTime: W.uTime, uRot: { value: new THREE.Vector2(Math.cos(rot), Math.sin(rot)) } });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aG; attribute vec2 aS; varying vec4 vG; varying vec2 vS; varying vec3 vEp, vEn, vEv;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvG = aG; vS = aS; vEp = position; vEn = normal; vEv = transpose(mat3(modelMatrix)) * (cameraPosition - (modelMatrix * vec4(position, 1.0)).xyz);');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + EARTH).replace('#include <color_fragment>', EARTH_COL).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = eR;').replace('#include <normal_fragment_maps>', EARTH_NRM); };
-  m.customProgramCacheKey = () => 'range-earth-3' + (fine ? 'f' : '') + (patch ? 'p' : ''); return m;
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + EARTH).replace('#include <color_fragment>', EARTH_COL).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = eR;').replace('#include <normal_fragment_maps>', EARTH_NRM).replace('#include <lights_physical_pars_fragment>', EARTH_SUN); };
+  m.customProgramCacheKey = () => 'range-earth-4' + (fine ? 'f' : '') + (patch ? 'p' : ''); return m;
 }
 
 // a patch laid over the ground: rows of points, each [x, z, trodden, how much], joined up; a little above it, and drawn a little toward you. A part can lie on something of its own (rows.on(x, z))
