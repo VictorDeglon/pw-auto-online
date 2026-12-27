@@ -17,10 +17,10 @@ export const WEARS = { stucco: [0, 0.75, 0.55, 0.3], adobe: [0, 0.85, 0.7, 0.32]
   check: [4, 0.25, 0.3, 0.22], epoxy: [4, 0.4, 0.5, 0.3], maple: [1, 0.2, 0, 0.12], flat: [4, 0.3, 0.5, 0.42], roof: [4, 0.3, 0.5, 0.42], asphalt: [4, 0.4, 0.9, 0.4], acoustic: [4, 0.2, 0, 0.15] };
 const WEAR_FS = /* glsl */`#include <color_fragment>
 { vec4 sE = vec4(vE.x, vE.y - vE.x, vE.z, vE.w - vE.z); float sEd = min(min(sE.x, sE.y), min(sE.z, sE.w)), sW = min(0.045, 0.2 * min(vE.y, vE.w)), sN = wFlake(vM + 0.37, 0.83) * 0.72 + wFlake(vM.yx, 0.19) * 0.28, sF = wFlake(vM, 0.27);
-  float sP = vE.y > 1e-4 ? (1.0 - smoothstep(0.0, max(sW, 1e-4), sEd)) * uWr.y : 0.0; sChip = (1.0 - smoothstep(sP - 0.04, sP, sN)) * step(0.004, sP); float sDeep = 1.0 - smoothstep(sP * 0.4 - 0.03, sP * 0.4, sN), sRim = (1.0 - smoothstep(sP, sP + 0.08, sN)) * step(0.004, sP) - sChip;
+  float sPx = max(length(dFdx(vM)), length(dFdy(vM))), sP = vE.y > 1e-4 ? (1.0 - smoothstep(0.0, max(sW, 1e-4), sEd)) * uWr.y * (1.0 - smoothstep(0.22, 0.75, sPx / max(sW, 1e-4))) : 0.0; sChip = (1.0 - smoothstep(sP - 0.04, sP, sN)) * step(0.004, sP); float sDeep = 1.0 - smoothstep(sP * 0.4 - 0.03, sP * 0.4, sN), sRim = (1.0 - smoothstep(sP, sP + 0.08, sN)) * step(0.004, sP) - sChip;
   diffuseColor.rgb = mix(diffuseColor.rgb, wUnder(uWr.x, sDeep, sF), sChip * 0.92); diffuseColor.rgb *= 1.0 - 0.32 * sRim;
   vec2 sC = uWr.z > 0.0 ? wCrack(vM + 1.7, 3.3, uWr.z * smoothstep(0.3, 0.75, wFlake(vM, 12.7))) : vec2(0.0); diffuseColor.rgb *= (1.0 - 0.82 * sC.x) * (1.0 - 0.22 * sC.y);
-  diffuseColor.rgb *= 1.0 - uWr.w * smoothstep(0.5, 0.97, wFlake(vM, 4.3)) * vec3(0.85, 0.95, 1.1); sRel = -0.0035 * sC.x - (0.0012 + 0.0025 * sDeep) * sChip; }`;
+  { float sD = textureLod(uWear, vec2(vM.x / 2.9, vM.y / 17.0), 4.0).b * 0.55 + textureLod(uWear, vM.yx / 13.0 + 0.41, 4.5).b * 0.45; diffuseColor.rgb *= 1.0 - uWr.w * (0.75 * smoothstep(0.38, 0.72, sD)) * vec3(0.9, 0.97, 1.06); } sRel = -0.0035 * sC.x - (0.0012 + 0.0025 * sDeep) * sChip; }`;
 export function createSetKit({ THREE, T = {}, canvasTex }) {
   const M = new Map(), S = (set, tile, o = {}) => ({ set, tile, ...o });
   const DEF = { // scanned: [set, metres a tile]; the rest are drawn or plain
