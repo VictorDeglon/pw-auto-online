@@ -36,6 +36,33 @@ def smooth(P, F, it, lam=.5, fix=None):
     e, _ = edges(F); n = len(P); A = sp.coo_matrix((np.ones(len(e) * 2), (np.r_[e[:, 0], e[:, 1]], np.r_[e[:, 1], e[:, 0]])), (n, n)).tocsr(); A = sp.diags(1 / np.maximum(np.asarray(A.sum(1)).ravel(), 1)) @ A
     for _ in range(it): q = P + lam * (A @ P - P); P = q if fix is None else np.where(fix[:, None], P, q)
     return P
+def smooth_border(P, F, it=12):
+    """Evens out the open edges only, so that a cut line runs clean."""
+    e = border(F); n = len(P); c = np.zeros(n); np.add.at(c, e.ravel(), 1); m = c == 2; P = P.copy()
+    for _ in range(it): s = np.zeros_like(P); np.add.at(s, e[:, 0], P[e[:, 1]]); np.add.at(s, e[:, 1], P[e[:, 0]]); P[m] = P[m] * .5 + s[m] * .25
+    return P
+def neighbours(F):
+    """Pairs of triangles that share an edge, and that edge."""
+    e = F[:, [0, 1, 1, 2, 2, 0]].reshape(-1, 2); k = np.sort(e, 1); fi = np.repeat(np.arange(len(F)), 3); o = np.lexsort((k[:, 1], k[:, 0])); s = (k[o][1:] == k[o][:-1]).all(1); return fi[o][:-1][s], fi[o][1:][s], k[o][1:][s]
+def tidy(c, least=.0030):
+    """Gives scraps of pattern smaller than `least` square metres to the piece they share most edge with."""
+    a, b, e = neighbours(c.F); el = np.linalg.norm(c.P[e[:, 0]] - c.P[e[:, 1]], axis=1); ar = np.linalg.norm(np.cross(c.P[c.F[:, 1]] - c.P[c.F[:, 0]], c.P[c.F[:, 2]] - c.P[c.F[:, 0]]), axis=1) / 2; n = len(c.F)
+    for _ in range(60):
+        s = c.panel[a] == c.panel[b]; k, lab = sp.csgraph.connected_components(sp.coo_matrix((np.ones(s.sum()), (a[s], b[s])), (n, n)), directed=False); size = np.bincount(lab, ar, k); touch = ~s; small = [l for l in np.argsort(size) if size[l] < least]; done = True
+        for l in small:
+            m = touch & ((lab[a] == l) ^ (lab[b] == l))
+            if not m.any(): continue
+            other = np.where(lab[a[m]] == l, b[m], a[m]); w = np.bincount(lab[other], el[m], k); c.panel[lab == l] = c.panel[np.where(lab == w.argmax())[0][0]]; done = False; break
+        if done: break
+    return c
+def seam_lines(P, F, panel, it=30, relax=6):
+    """Draws every seam and edge as a clean curve: points on a line slide to the middle of their neighbours on it, corners stay; then the cloth between evens out."""
+    a, b, e = neighbours(F); L = np.concatenate([e[panel[a] != panel[b]], border(F)]); n = len(P); c = np.zeros(n); np.add.at(c, L.ravel(), 1); m = c == 2; P = P.copy()
+    for _ in range(it): s = np.zeros_like(P); np.add.at(s, L[:, 0], P[L[:, 1]]); np.add.at(s, L[:, 1], P[L[:, 0]]); P[m] = P[m] * .5 + s[m] * .25
+    return smooth(P, F, relax, .5, c > 0)
+def even(c, f, it=8):
+    """A field over the cloth, smoothed, so that a line cut along it does not jitter."""
+    return smooth(np.repeat(f[:, None], 3, 1), c.F, it)[:, 0]
 def vnormals(P, F): c = np.cross(P[F[:, 1]] - P[F[:, 0]], P[F[:, 2]] - P[F[:, 0]]); N = np.zeros_like(P); [np.add.at(N, F[:, k], c) for k in range(3)]; return _n(N)
 def border(F): e, n = edges(F); return e[n == 1]
 def loops(F):

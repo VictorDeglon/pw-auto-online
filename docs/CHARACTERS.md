@@ -108,6 +108,8 @@ One caution. Vitruvian's skin is plainly photographic, and its author declares i
 
 A person is a JSON file in `tools/humans/people/people/`: age, height, build, face, skin, eyes, hair, clothes, wear. Face and build are asked for in words with a strength in standard deviations (`"jaw_width": 1.2`), solved for the most natural face that has them; the seed decides the rest.
 
+`"masculine"` is separate, and any person can have it from -2 to 2. GNM's own controls reach only about 30% of the difference between a male and a female face, so with them alone every face comes out soft. The rest is a sculpt: the measured difference between Vitruvian's male and female heads (CC0), carried over to GNM with head size taken out.
+
 ```
 gnm.py       the base body and its 68 face shapes
 measure.py   words to shape: landmarks, measurements, the solve
@@ -160,3 +162,15 @@ The three worst things:
 1. **Hair** is a soft dark cap. No locks, no shine along the strands, a blurred hairline.
 2. **Clothes** give themselves away. Seams wander across the sleeves, there is a hole at the shirt's neckline, and the jeans hang without folds at knee and hem.
 3. **Eyes** are too amber and too bright for a man with dark brown ones, and the brows are thin.
+
+### Round 1: a more masculine Marco
+
+Asked for: "I want marco to look more masculine".
+
+| Worst thing before | What was done |
+|---|---|
+| A soft, young face | the male sculpt at 1.8; heavier and lower brow, deeper eyes, squarer jaw, longer and wider chin, thinner lips, leaner cheeks; thicker neck, broader chest and shoulders; thicker and flatter brows, heavy stubble, less blush, more weathering |
+| Hair like a soft cap, orange scalp at the hairline | fewer and tighter locks with more wave, a quarter more strands, scalp darkened between the roots |
+| Seams wandering, hole at the shirt's neck, amber eyes | seams drawn as clean curves and scraps of pattern merged; shirt closed at the collarbone, with a button placket; irises dark brown |
+
+Also found: the first denim scan is a photograph of finished jeans with a seam down the middle, which repeated as a grid. Replaced by a plain one.

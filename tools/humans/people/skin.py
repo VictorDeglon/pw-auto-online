@@ -39,6 +39,9 @@ def make(V, N, d, part, size, rng):
         for i in idx: c = ((np.array([i % M, i // M]) + rng.random(2)) * size / M); rr = rng.uniform(*r0) / mm; cv2.ellipse(lay, (tuple(c), (rr * 2, rr * 2 * rng.uniform(.7, 1.3)), rng.uniform(0, 180)), float(rng.uniform(.35, 1)), -1, cv2.LINE_AA)
         lay = G3(lay, max(.6, .16 / mm)); a *= np.exp(-amt * lay[..., None] * np.array([.55, .95, 1.15], np.float32))
         if kind == 'moles': disp = disp + lay * .16
+    if part == 'head' and d.get('hair'): # the scalp is dark between dark roots, and fades out at the hairline
+        import hair as hr
+        st = {**hr.STYLES[d['hair'].get('style', 'short')], **d['hair'].get('set', {})}; H = hr.Head(V, N, gnm.body()['quads']); sc = cv2.GaussianBlur(np.float32(H.mask(P, st) * (hit > 0)), (0, 0), 3.5); dk = np.clip(d['hair'].get('melanin', .9), 0, 1) * (1 - d['hair'].get('grey', 0)); a *= np.exp(-1.5 * dk * up(sc)[..., None] * np.array([1.0, .85, .70], np.float32))
     beard = beard_mask(P, NN, L, d) if part == 'head' else None
     if beard is not None and d.get('hair', {}).get('stubble', 0) > 0:
         st = d['hair']['stubble']; follic = np.zeros((size, size), np.float32); mm = float(np.median(np.linalg.norm(np.diff(P[600:760, 440:580], axis=1), axis=-1))) * 1000 * M / size; w = (beard * hit).ravel(); cnt = int(26000 * st); idx = rng.choice(M * M, cnt, p=w / w.sum()); c = (np.stack([idx % M, idx // M], 1) + rng.random((cnt, 2))) * size / M; xy = c.astype(int).clip(0, size - 1); np.maximum.at(follic, (xy[:, 1], xy[:, 0]), rng.uniform(.5, 1, cnt).astype(np.float32)); follic = cv2.dilate(follic, np.ones((2, 2))) * .8 + G3(follic, 1.1) * 1.4

@@ -33,6 +33,21 @@ def body_measures(V):
     nk = sk & (np.abs(T[:, Y] - (neck + .035)) < .01) & (np.abs(T[:, X]) < .09); th = lambda s: sk & (np.linalg.norm(T - (J[jn(s + '_leg')] * .6 + J[jn(s + '_knee')] * .4), axis=1) < .11)
     return {'waist': girth(at(.27)), 'chest': girth(at(.70)), 'hips': girth(at(-.06)), 'belly': girth(at(.12)), 'shoulders': V[..., la, X].mean(-1) - V[..., ra, X].mean(-1), 'arms': fat(arm('left')) + fat(arm('right')), 'neck': fat(nk), 'thighs': fat(th('left')) + fat(th('right'))}
 
+@__import__('functools').lru_cache(1)
+def masculine():
+    """How a face moves from female to male, as a sculpt on the body's vertices (metres; one unit is half the way). The model's own components reach only 30% of it, so they alone always give soft faces.
+    Measured: Vitruvian's CC0 male and female heads, through wrap.py's fit, with size and position taken out by the eyes, nose and brows. Eyes, teeth and tongue follow the lids and lips; nothing moves below the neck."""
+    import os
+    f = f'{gnm.LIB}/masculine.npy'
+    if not os.path.exists(f):
+        from scipy.spatial import cKDTree
+        M = f'{gnm.SRC}/vitruvian/x/Vitruvian/morphs/L2/'; yup = lambda P: np.asarray(P, float)[:, [0, 2, 1]] * [1, 1, -1]  # the scan is z up; wrapped.npz and the model are y up
+        X = np.load(f'{gnm.LIB}/wrapped.npz')['X'].astype(float); r, j = cKDTree(yup(np.load(f'{gnm.LIB}/vit.npz')['co'])).query(X, 6); assert np.median(r[:, 0]) < .006, 'the two models do not lie on each other'
+        w = 1 / (r + 2e-4); w /= w.sum(1, keepdims=True); male, female = (X + (yup(np.load(M + f'Gender_{n}.npy'))[j] * w[..., None]).sum(1) for n in ('Male', 'Female')); A, B = lm(male)[27:48], lm(female)[27:48]; a, c = A.mean(0), B.mean(0); U, S, Vt = np.linalg.svd((B - c).T @ (A - a)); R = (U @ np.diag([1, 1, np.sign(np.linalg.det(U @ Vt))]) @ Vt).T; k = S.sum() / ((B - c) ** 2).sum(); D = (male - ((female - c) @ R.T * k + a)) / 2
+        b = gnm.body(); g = b['G']; T = b['template_vertex_positions']; L = lm(T); y = T[:, 1]; D = .5 * (D + D[b['mirror_indices']] * [-1, 1, 1])
+        for part, ids in (('left_eye', range(42, 48)), ('right_eye', range(36, 42)), ('upper_teeth_and_gums', range(48, 55)), ('lower_teeth_and_gums', range(54, 60)), ('tongue', range(54, 60)), ('mouth_sock', range(48, 60))): D[g[part] > .5] = lm(D)[list(ids)].mean(0)
+        t = np.clip((y - (L[8, 1] - .115)) / .075, 0, 1); D *= (t * t * (3 - 2 * t))[:, None]; np.save(f, D.astype(np.float32))
+    return np.load(f)
 def solve(comp, measures, want, seed=0, character=.6, first=100):
     """Coefficients of the components `comp` ('face' or 'body') that reach `want`, plus the person's own noise in every other direction."""
     b = gnm.body(); ids = [i for i, n in enumerate(b['ids']) if n.startswith(comp + '_')][:first]; B = b['vertex_identity_basis'][ids]; T = b['template_vertex_positions']; z = measures(T); M = measures(T[None] + B)

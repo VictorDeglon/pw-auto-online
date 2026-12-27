@@ -12,7 +12,7 @@ def dressed(D):
     for c in e['centre']: bl.mesh('cornea', bl.UP(e['shell_V'] * s + c), e['shell_Q'], mats=[em[0]]); bl.mesh('iris', bl.UP(e['in_V'] * s + c), e['in_Q'], uv=e['in_UV'], mats=[em[1]])
     bl.mesh('tear', bl.UP(e['tear_V']), e['tear_Q'], mats=[bl.tear()]); bl.mesh('caruncle', bl.UP(e['car_V']), e['car_Q'], mats=[bl.flesh('car', (.50, .20, .17), .2)])
     import json; d = json.load(open(p('person.json'))) if os.path.exists(p('person.json')) else {}; h = d.get('hair', {}); mel, red, grey = h.get('melanin', .9), h.get('redness', .35), h.get('grey', 0)
-    for f, m, tp in (('hair', bl.hair('hair', mel, red, .26), .45), ('brows', bl.hair('brows', min(.97, mel + .03), red, .3), .25), ('lashes', bl.hair('lash', .97, .3, .3), .12), ('beard', bl.hair('beard', max(0, mel - .06), red + .1, .32), .5), ('fuzz', bl.hair('fuzz', .10, .4, .45), .5)):
+    for f, m, tp in (('hair', bl.hair('hair', mel, red, .26), .45), ('brows', bl.hair('brows', min(1., mel + .10 * (mel > .5)), red * .5, .38), .25), ('lashes', bl.hair('lash', .97, .3, .3), .12), ('beard', bl.hair('beard', max(0, mel - .06), red + .1, .32), .5), ('fuzz', bl.hair('fuzz', .10, .4, .45), .5)):
         if os.path.exists(p(f + '.npz')): c = np.load(p(f + '.npz')); P = c['P']; len(P) and bl.curves(f, bl.UP(P.reshape(-1, 3)).reshape(P.shape), c['R'], m, tp)
     for f in cl:
         c = np.load(p(f)); n = f[6:-4]; has = os.path.exists(p(n + '_colour.png')); m = bl.cloth(n, p(n + '_colour.png'), p(n + '_height.png'), p(n + '_orm.png')) if has else bl.plain(n, c['tint']); o = bl.mesh(n, bl.UP(c['V']), c['Q'], uv=c['uv'], mats=[m]); s2 = o.modifiers.new('thick', 'SOLIDIFY'); s2.thickness = .0016; s2.offset = 1; s2.use_rim = True

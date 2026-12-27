@@ -13,7 +13,11 @@ def figure(d):
     s = zlib.crc32(d['name'].encode()) if d.get('seed') is None else d['seed']; f, _ = measure.solve('face', measure.face_measures, d.get('face', {}), s, d.get('character', .7)); b, _ = measure.solve('body', measure.body_measures, d.get('build', {}), s + 1, .35); c = {**f, **b}; r = np.random.default_rng(s + 2)
     for n in gnm.body()['ids']:
         if n.startswith(('teeth_', 'hand_', 'eyes_')): c[n] = float(r.normal() * (.35 if n[0] == 't' else .5 if n[0] == 'h' else .3))
-    c.update(d.get('components', {})); V, J = gnm.shape(c); k = d.get('height', 1.75) / (V[:, 1].max() - V[:, 1].min()); V, J = V * k, J * k; y = V[:, 1].min(); V[:, 1] -= y; J[:, 1] -= y; return V.astype(np.float64), J.astype(np.float64), k
+    c.update(d.get('components', {})); V, J = gnm.shape(c); m = d.get('masculine', 0.)
+    if m:
+        D = measure.masculine() * m; V = V + D; J = J.copy(); g = gnm.body()['G']
+        for e in ('left_eye', 'right_eye'): J[gnm.body()['joints'].index(e)] += D[g[e] > .5].mean(0)
+    k = d.get('height', 1.75) / (V[:, 1].max() - V[:, 1].min()); V, J = V * k, J * k; y = V[:, 1].min(); V[:, 1] -= y; J[:, 1] -= y; return V.astype(np.float64), J.astype(np.float64), k
 def main():
     d = json.load(open(sys.argv[1])); fast = '--fast' in sys.argv; out = f"{OUT}/{d['name']}"; os.makedirs(out, exist_ok=True); t = time.time(); say = lambda s: print(f'{time.time() - t:6.1f}s {s}', flush=True); only = next((a[7:].split(',') for a in sys.argv if a.startswith('--only=')), None); do = lambda s: only is None or s in only
     json.dump(d, open(f'{out}/person.json', 'w')); V, J, k = figure(d); b = gnm.body(); Q, UV = b['quads'], b['quad_uvs']; N = normals(V, Q); g = b['G']; part = np.zeros(len(Q), np.int32); hv = (UV[..., 0].mean(1) < .5) & (UV[..., 1].mean(1) > .5); part[:] = 1; part[hv] = 0
