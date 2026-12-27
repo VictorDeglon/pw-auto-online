@@ -66,7 +66,7 @@ export function groundStandIn(THREE) {
 export function setGround(ground, real) {
   const old = [ground.alb, ground.nrm];
   ground.alb = real.alb; ground.nrm = real.nrm;
-  for (const u of ground.users || []) { u.gAlb.value = real.alb; u.gNrm.value = real.nrm; }
+  for (const u of [...(ground.users || []), ...(ground.layerUsers || [])]) { u.gAlb.value = real.alb; u.gNrm.value = real.nrm; } // layerUsers: who borrows the layers alone (lakes' shores, tree wells); users have the whole patch: edge, tint, land
   for (const u of ground.users2 || []) { u.cmAlb.value = real.alb; u.cmNrm.value = real.nrm; } // (the campus: src/campus/grounds.js)
   for (const t of old) if (t && t !== real.alb && t !== real.nrm) t.dispose();
 }
