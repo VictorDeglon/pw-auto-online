@@ -46,6 +46,7 @@ rooms behind glass), `parts.js`, `frame.js`.
 - Midland Road is a street under trees, and no aerial shows them singly: their crowns close over walk and shops. `MIDLAND` sets them as the street has them, 41 large ones a dozen strides apart, no two alike side by side
   and none in line: peppers first, then camphor, evergreen oak and sweet gum. By the shops they stand in wells in the paving, with a curb of old brick and an iron grate (`wells`).
 - `oldpepper` is the town's signature: a leaning trunk like a knot, a crown fifteen metres wide on ten and a half of height, strings hanging to head height over roofs, walks and yard, pink with peppercorns from October to February.
+  The peppercorns hang in loose cones from the strings' ends, no two in a bunch the same colour (`corns`); the leaves stay green, only a little warmer near the top.
 - A tree on purpose in ground the town has cleared (paving, a yard) is added with `med: true`; without it the game drops it silently.
 - Small plants by the station's rail and the barn's fence are the game's leaf-by-leaf ones (`verdure.js`): the full plant within 75 m, a thin one inside it farther off.
 

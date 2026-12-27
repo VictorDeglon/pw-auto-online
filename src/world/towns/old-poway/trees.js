@@ -26,6 +26,9 @@ const paint = (cols, { from = 0, high = 0.5, clump = 1.1, mix = 0.9 } = {}) => B
 const bark = (B, low, up, h = 4.5) => { const { p, c } = B.g[0]; for (let i = 0; i < p.length; i += 3) { const t = Math.max(0, Math.min(1, (p[i + 1] - 0.6) / h + 0.55 * (noise(p[i] * 2.6, p[i + 1] * 1.1, p[i + 2] * 2.6) - 0.5))); for (let e = 0; e < 3; e++) c[i + e] *= low[e] + (up[e] - low[e]) * t; } };
 const fall = (...m) => m.includes(month());
 
+// peppercorns: no two in a bunch alike, deep red in its shade, pink, pale where the light takes them, a few still green. (The drawing asks its colour once for each: map)
+const CORNS = [[232, 104, 134], [226, 92, 120], [236, 122, 146], [168, 48, 70], [138, 40, 58], [244, 170, 180], [150, 148, 84]], corns = () => { let n = 0; return Object.assign([226, 98, 128], { map: f => { const h = Math.sin(++n * 91.7) * 43758.5453, u = h - Math.floor(h); return CORNS[Math.floor(u * u * 0.35 * CORNS.length + u * 0.65 * CORNS.length) % CORNS.length].map(f); } }); };
+
 const T = {
   sweetgum: { n: 2, sheet: 'leaf_sycamore', bark: 'grey', trans: 0.35, sway: 0.013,
     leaves: () => turn({ len: 0.55, leaf: 0.092, n: 13, ang: 0.8, sides: 2, stemLen: 0.78, tone: { b: 1.5, s: 1.15, h: -14 }, dry: 0.02 }, [[[11, 12], { tone: { b: 1.75, s: 1.9, h: -62 }, dry: 0.16, young: 1, n: 11, cover: 0.8 }], [[1], { tone: { b: 1.5, s: 1.7, h: -74 }, dry: 0.5, young: 1, n: 9, cover: 0.34 }], [[2], { dry: 0.8, n: 5, cover: 0.1 }], [[3, 4], { tone: { b: 1.75, s: 1.3, h: -8 }, cover: 0.85 }], [[10], { tone: { b: 1.55, s: 1.3, h: -28 }, dry: 0.06, young: 0.7 }]]),
@@ -71,7 +74,7 @@ const T = {
       env: { c: [0, [8.4, 7.2][i], 0], rx: [3.9, 4.5][i] * (0.92 + r() * 0.16), ru: [7.0, 5.8][i], rl: [6.0, 5.0][i], lump: 0.42 },
       spray: { len: 0.62, ang: 0.72, droop: 0.2, face: 0.55, cover: 1.15 }, flute: 0.2, scars: 4, snags: 3, gaps: 0.2, limber: 1.4, core: 0.5 }) },
   schinus: { n: 2, sheet: 'leaf_willow', bark: 'grey', trans: 0.45, sway: 0.02,
-    leaves: () => turn({ len: 0.8, kind: 'pinnate', leaf: 0.27, n: 9, ang: 0.42, sides: 1, stemLen: 0.86, stem: 'rgb(128,126,74)', stemW: 3, pairs: 15, leaflet: 0.05, la: 0.92, narrow: 0.95, tone: { b: 1.42, s: 1.55, h: -20 }, dry: 0.02, berries: { cells: [4, 5, 6, 7], col: [214, 88, 112] } }, [[[6, 7, 8], { berries: { cells: [7], col: [196, 170, 110] } }]]),
+    leaves: () => turn({ len: 0.8, kind: 'pinnate', leaf: 0.27, n: 9, ang: 0.42, sides: 1, stemLen: 0.74, stem: 'rgb(128,126,74)', stemW: 3, pairs: 13, leaflet: 0.05, la: 0.92, narrow: 0.75, tone: { b: 1.42, s: 1.55, h: -20 }, dry: 0.02, heads: { cells: [4, 6], len: 0.15, col: corns() }, berries: { cells: [5, 6, 7], col: corns() } }, [[[6, 7, 8], { heads: null, berries: { cells: [7], col: [196, 170, 110] } }]]),
     make: (r, i) => ({ stems: { n: 1, lean: [0.14, 0.24][i] },
       lv: [{ len: [2.3, 1.8][i], r0: 0.42, segs: 4, sides: 11, wig: 0.38, taper: 0.72, kids: 5, s0: 0.55, s1: 1, spread: 0.8, outK: 0.45, upK: 0.2, rr: 0.66, flare: 1.4 },
         { len: 5.4, segs: 5, sides: 7, wig: 0.36, up: 0.13, grav: 0.16, taper: 0.4, kids: 7, s0: 0.2, s1: 0.96, spread: 0.72, outK: 0.3, upK: 0.12, ratio: 0.5, rr: 0.5 },
@@ -80,7 +83,8 @@ const T = {
       env: { c: [0, 5.9, 0], rx: 5.0, ru: 2.7, rl: 3.4, lump: 0.4 },
       spray: { len: 0.8, ang: 0.3, droop: 1.5, face: 0.05, cover: 1.15, gapMin: 0.2 }, flute: 0.42, scars: 7, snags: 2, gaps: 0.26, limber: 1.6, floor: 1.5, bend: 0.35 }) },
   oldpepper: { n: 2, sheet: 'leaf_willow', bark: 'grey', trans: 0.45, sway: 0.022,
-    leaves: () => turn({ len: 0.8, kind: 'pinnate', leaf: 0.27, n: 9, ang: 0.42, sides: 1, stemLen: 0.86, stem: 'rgb(128,126,74)', stemW: 3, pairs: 15, leaflet: 0.05, la: 0.92, narrow: 0.95, tone: { b: 1.36, s: 1.5, h: -18 }, dry: 0.02, berries: { cells: [2, 3, 4, 5, 6, 7], col: [224, 92, 124] } }, [[[6, 7, 8], { berries: { cells: [7], col: [196, 170, 110] } }]]),
+    // its peppercorns hang in loose cones from the ends of the strings (heads), a few higher up (berries)
+    leaves: () => turn({ len: 0.8, kind: 'pinnate', leaf: 0.27, n: 10, ang: 0.42, sides: 1, stemLen: 0.7, stem: 'rgb(128,126,74)', stemW: 3, pairs: 13, leaflet: 0.05, la: 0.92, narrow: 0.72, tone: { b: 1.36, s: 1.5, h: -18 }, dry: 0.02, heads: { cells: [1, 3, 4, 6, 7], len: 0.17, col: corns() }, berries: { cells: [2, 3, 5, 6, 7], col: corns() } }, [[[6, 7, 8], { heads: { cells: [4, 7], len: 0.16, col: [206, 190, 128] }, berries: { cells: [7], col: [196, 170, 110] } }]]),
     make: (r, i) => ({ stems: { n: 1, lean: [0.2, 0.36][i] },
       lv: [{ len: [2.6, 2.2][i], r0: 0.62, segs: 5, sides: 12, wig: 0.42, taper: 0.74, kids: 6, s0: 0.5, s1: 1, spread: 0.92, outK: 0.55, upK: 0.12, rr: 0.66, flare: 1.55 },
         { len: 7.6, segs: 6, sides: 7, wig: 0.42, up: 0.12, grav: 0.13, taper: 0.22, kids: 9, s0: 0.2, s1: 0.98, spray: true, spray0: 0.6, spread: 0.78, outK: 0.36, upK: 0.1, ratio: 0.5, rr: 0.5 },
@@ -88,7 +92,7 @@ const T = {
         { len: 2.9, segs: 4, sides: 3, wig: 0.16, grav: 1.1, taper: 0.5, minLen: 0.6, clip: false, spray: true, spray0: 0.04 }],
       env: { c: [0, [6.9, 6.5][i], 0], rx: [7.0, 7.6][i], ru: [3.4, 3.0][i], rl: 4.2, lump: 0.5 },
       spray: { len: 0.85, ang: 0.3, droop: 1.35, face: 0.12, cover: 1.2, gapMin: 0.2 }, flute: 0.5, scars: 10, snags: 3, gaps: 0.24, limber: 1.7, floor: 1.7, bend: 0.4,
-      after: fall(10, 11, 12, 1, 2) ? paint([[0.86, 0.98, 0.84], [1, 1, 0.96], [1.2, 0.95, 0.92], [1.75, 0.74, 0.9]], { from: 0.12, high: 0.3, clump: 0.9, mix: 1.25 }) : null }) },
+      after: fall(10, 11, 12, 1, 2) ? paint([[0.86, 0.98, 0.84], [1, 1, 0.96], [1.06, 0.99, 0.9], [1.3, 0.88, 0.9]], { from: 0.1, high: 0.3, clump: 0.9, mix: 1.1 }) : null }) },
   grove: { n: 2, sheet: 'leaf_sycamore', bark: 'syc', trans: 0.42, sway: 0.014,
     leaves: () => turn({ len: 0.85, leaf: 0.17, n: 7, ang: 0.75, sides: 2, stemLen: 0.75, tone: { b: 1.35, s: 1.0, h: -14 }, dry: 0.04 }, [[[11, 12], { tone: { b: 1.75, s: 1.7, h: -48 }, dry: 0.3, n: 6, cover: 0.62 }], [[1], { tone: { b: 1.6, s: 1.4, h: -50 }, dry: 0.65, n: 5, cover: 0.3 }], [[2], { dry: 0.8, n: 4, cover: 0.12 }], [[3, 4], { tone: { b: 1.6, s: 1.2, h: -14 }, dry: 0, cover: 0.8 }], [[9, 10], { tone: { b: 1.5, s: 1.2, h: -24 }, dry: 0.14, cover: 0.92 }]]),
     make: (r, i) => ({ stems: { n: 1, lean: [0.98, 0.2][i] },
