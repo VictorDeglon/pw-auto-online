@@ -116,7 +116,7 @@ export function anchorsFor(THREE, key, frame, root) {
   const meshPoints = (test, keep) => { // world points of the skinned meshes whose material passes test
     const out = [];
     root.traverse(o => {
-      if (!o.isSkinnedMesh || !test(o.material && o.material.name || '')) return;
+      if (!o.isSkinnedMesh || !o.visible || !test(o.material && o.material.name || '')) return;
       const n = o.geometry.attributes.position.count, step = Math.max(1, Math.floor(n / 6000));
       for (let i = 0; i < n; i += step) { o.getVertexPosition(i, v); v.applyMatrix4(o.matrixWorld).applyMatrix4(toFrame); if (!keep || keep(v)) out.push(v.clone()); }
     });
@@ -125,7 +125,7 @@ export function anchorsFor(THREE, key, frame, root) {
   const surface = (test, keep) => { // points over the meshes' triangles, about 1.5 cm apart: a low-poly torso has few vertices
     const out = [], a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), q = new THREE.Vector3();
     root.traverse(o => {
-      if (!o.isSkinnedMesh || !test(o.material && o.material.name || '')) return;
+      if (!o.isSkinnedMesh || !o.visible || !test(o.material && o.material.name || '')) return;
       const n = o.geometry.attributes.position.count, P = new Float32Array(n * 3), ix = o.geometry.index ? o.geometry.index.array : null;
       for (let i = 0; i < n; i++) { o.getVertexPosition(i, v); v.applyMatrix4(o.matrixWorld).applyMatrix4(toFrame); v.toArray(P, i * 3); }
       for (let t = 0, nt = ix ? ix.length / 3 : n / 3; t < nt; t++) {
@@ -142,7 +142,7 @@ export function anchorsFor(THREE, key, frame, root) {
   const hb = headB ? headB.getWorldPosition(new THREE.Vector3()).applyMatrix4(toFrame) : null;
   // the head mesh can carry long hair down the back or over a shoulder: the middle is the head bone's, and only what's
   // above that joint counts
-  let head = meshPoints(n => /_head$/i.test(n)); const mid = hb ? hb.x : head.reduce((s, p) => s + p.x, 0) / Math.max(1, head.length);
+  let head = meshPoints(n => /_head$|^skin$/i.test(n)); const mid = hb ? hb.x : head.reduce((s, p) => s + p.x, 0) / Math.max(1, head.length);
   head = head.filter(p => Math.abs(p.x - mid) < 0.13 && (!hb || p.y > hb.y));
   const box = new THREE.Box3().setFromPoints(head.length ? head : [new THREE.Vector3(0, 1.62, 0), new THREE.Vector3(0, 1.75, 0.1)]);
   const cx = hb ? hb.x : (box.min.x + box.max.x) / 2;
@@ -156,14 +156,14 @@ export function anchorsFor(THREE, key, frame, root) {
   let w0 = 1e9, w1 = -1e9; for (const p of head) if (p.y > eyeY + 0.025 && p.y < eyeY + 0.06) { w0 = Math.min(w0, p.x); w1 = Math.max(w1, p.x); }
   const width = w1 > w0 ? w1 - w0 : 0.145;
   // hair cards (the see-through layer) can sit above the scalp: the hat goes over them
-  const hair = meshPoints(n => /_opacity$/i.test(n), p => p.y > box.max.y - 0.08 && Math.abs(p.x - cx) < 0.12 && p.z > nose.z - 0.26);
+  const hair = meshPoints(n => /_opacity$|^hair$/i.test(n), p => p.y > box.max.y - 0.08 && Math.abs(p.x - cx) < 0.12 && p.z > nose.z - 0.26);
   const over = p => Math.abs(p.x - cx) < 0.07 && Math.abs(p.z - nose.z + 0.1) < 0.075; // over the skull, not a bun or a ponytail behind it
   let top = -1e9; for (const p of head.concat(hair)) if (over(p)) top = Math.max(top, p.y); if (top < -1e8) top = box.max.y;
   let cz = 0, nz = 0; for (const p of head.concat(hair)) if (p.y > top - 0.05 && over(p)) { cz += p.z; nz++; } // the crown's middle
   cz = Math.max(nose.z - 0.12, Math.min(nose.z - 0.08, nz ? cz / nz : nose.z - 0.1));
   const neckP = neckB ? neckB.getWorldPosition(new THREE.Vector3()).applyMatrix4(toFrame) : new THREE.Vector3(cx, box.min.y - 0.05, cz);
   const spineP = spineB ? spineB.getWorldPosition(new THREE.Vector3()).applyMatrix4(toFrame) : new THREE.Vector3(cx, neckP.y - 0.25, cz);
-  const torso = surface(n => /_body$/i.test(n), p => Math.abs(p.x - spineP.x) < 0.15 && p.y > spineP.y - 0.37 && p.y < neckP.y + 0.08);
+  const torso = surface(n => /_body$|^cloth$/i.test(n), p => Math.abs(p.x - spineP.x) < 0.15 && p.y > spineP.y - 0.37 && p.y < neckP.y + 0.08);
   let back = spineP.z - 0.12; for (const p of torso) if (Math.abs(p.y - spineP.y) < 0.06 && Math.abs(p.x - spineP.x) < 0.1) back = Math.min(back, p.z);
   const rel = (b, p) => { // a point in the character's frame as a transform in bone b's space (upright, facing the way they do)
     if (!b) return null; const m = new THREE.Matrix4().copy(frame.matrixWorld).multiply(new THREE.Matrix4().makeTranslation(p.x, p.y, p.z));

@@ -6,8 +6,8 @@
 //    see is where water meets ground, not an outline.
 //  - the shore: a band of wet decomposed granite and mud, darkest at the water, with a line of drift where it last stood
 //    higher, and stands of tule reeds in the shallows.
-//  - the water: waves by the wind and the open water before them, small ones turning in to the shore and lapping at it,
-//    gusts crossing as darker patches of ripples, rings of rain, whitecaps in a blow. It mirrors what stands on the far
+//  - the water: the wind's waves (src/world/waves.js), small and many, the last of them turning in to the shore and lapping at it,
+//    gusts crossing as darker patches of ripples, wakes behind boats and rings round swimmers, rings of rain, whitecaps in a blow. It mirrors what stands on the far
 //    bank and lets the bed show in the shallows (src/world/waterfx.js); without that copy of the picture, the sky.
 //   const L = planLakes(areas, natural)     areas: D.areas (kind 0 = water); natural(x, z): the ground before any lake
 //   L.list -> [{ p, y, bb, area }]          L.dist(x, z) -> metres from the waterline (under 0 in the water), FAR away from any
@@ -15,6 +15,7 @@
 //   const W = lakeWater(THREE, scene, L, { WU, normals, grab, ground, facets })     W.update(camera)
 //     facets([x0, z0, x1, z1], f): calls f([p00, p10, p01, p11], flip) for each fine facet pair of the terrain in there (flip: split p10-p01)
 import { GRAB_GLSL } from './waterfx.js';
+import { WAVES_GLSL, WATERS } from './waves.js';
 import { smoothLine } from './curves.js';
 const RIM = 24, BIN = 16, FAR = 99;
 
@@ -85,13 +86,10 @@ export function planLakes(areas, natural) {
 }
 
 // ---------------------------------------------------------------- the water
-const WAVES = [[0.42, 0.91, 0.31, 1.75], [-0.18, 0.98, 0.52, 2.26], [0.77, 0.64, 0.83, 2.85], [-0.6, 0.8, 1.37, 3.66]]; // direction, wave number, speed (deep water: w = sqrt(g k))
 const WAVE_GLSL = /* glsl */`
-// height and slope of the waves at p: d metres from the shore (under 0: over water), w the wind, sh the way to the shore
-vec3 lakeWave(vec2 p, float d, float w, float t, vec2 sh) {
-  float open = smoothstep(-2.0, -34.0, d), a0 = (0.018 + 0.05 * open) * w; vec3 r = vec3(0.0);
-  ${WAVES.map(([x, z, k, s], i) => `{ vec2 q = vec2(${x.toFixed(3)}, ${z.toFixed(3)}); float ph = dot(q, p) * ${k.toFixed(3)} - t * ${s.toFixed(3)} + sin(dot(p, vec2(0.021, -0.017)) * ${(i + 1).toFixed(1)}) * 1.3, a = a0 * ${(1 / (1 + i * 0.75)).toFixed(3)}; r += vec3(sin(ph) * a, q * cos(ph) * a * ${k.toFixed(3)}); }`).join('\n  ')}
-  float near = smoothstep(-16.0, -3.0, d) * smoothstep(1.0, -1.2, d), k = 1.5, ph = d * k - t * 1.9 + sin(dot(p, vec2(0.11, 0.07))) * 1.4, a = 0.022 * (0.6 + 0.5 * w) * near; // turning in to the shore
+// the last of the waves, turning in to the shore and lapping at it: height and slope at p, d metres from the shore (under 0: over water), w the wind, sh the way to the shore. (The open water's: waves.js)
+vec3 lakeLap(vec2 p, float d, float w, float t, vec2 sh) { vec3 r = vec3(0.0);
+  float near = smoothstep(-16.0, -3.0, d) * smoothstep(1.0, -1.2, d), k = 1.5, ph = d * k - t * 1.9 + sin(dot(p, vec2(0.11, 0.07))) * 1.4, a = 0.013 * (0.6 + 0.5 * w) * near; // turning in to the shore
   float c = sin(ph); r += vec3((c * abs(c) * 0.5 + c * 0.5) * a, sh * cos(ph) * a * k); return r; }
 `;
 const NOISE = /* glsl */`
@@ -103,20 +101,18 @@ float lF(vec2 p) { return lN(p) * 0.55 + lN(p * 2.13 + 7.3) * 0.3 + lN(p * 4.37 
 function waterMaterial(THREE, WU, normals, grab) {
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.05, metalness: 0, envMapIntensity: 1, transparent: true });
   m.onBeforeCompile = sh => {
-    Object.assign(sh.uniforms, WU, grab.U, { uWN: { value: normals } });
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aD; varying vec4 vD; varying vec3 vWP; uniform float uTime, uWind;\n' + WAVE_GLSL)
+    Object.assign(sh.uniforms, WU, grab.U, grab.waves.U(WATERS.lake));
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aD; varying vec4 vD; varying vec3 vWP; uniform float uTime, uWind;\n#define WV_N ' + grab.waves.n + '.0\n' + WAVE_GLSL + WAVES_GLSL)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-        vD = aD; vWP = (modelMatrix * vec4(position, 1.0)).xyz; { float w = smoothstep(260.0, 120.0, distance(vWP, cameraPosition)); if (w > 0.0) transformed.y += lakeWave(vWP.xz, aD.x, uWind * (0.4 + 0.6 * aD.w), uTime, aD.yz).x * w; }`);
+        vD = aD; vWP = (modelMatrix * vec4(position, 1.0)).xyz; { float w = smoothstep(260.0, 120.0, distance(vWP, cameraPosition)); if (w > 0.0) { vec3 l = lakeLap(vWP.xz, aD.x, uWind * (0.4 + 0.6 * aD.w), uTime, aD.yz); transformed.y += (l.x + (wavesV(vWP.xz, 5.0).x + ripples(vWP.xz).x * 0.6) * smoothstep(0.0, -10.0, aD.x)) * w; } }`);
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec4 vD; varying vec3 vWP; uniform sampler2D uWN; uniform float uTime, uWind, uDay, uRain;\n' + NOISE + WAVE_GLSL + GRAB_GLSL)
+      .replace('#include <common>', '#include <common>\nvarying vec4 vD; varying vec3 vWP; uniform float uTime, uWind, uDay, uRain;\n#define WV_N ' + grab.waves.n + '.0\n' + NOISE + WAVE_GLSL + WAVES_GLSL + GRAB_GLSL)
       .replace('#include <color_fragment>', `#include <color_fragment>
         vec2 lp = vWP.xz; float lDist = vViewPosition.z, w = clamp(uWind * (0.45 + 0.55 * vD.w), 0.12, 2.2);
-        // gusts: patches of ripples crossing with the wind, slicks of still water between them
+        // the wind's waves, all of them (waves.js), smaller in the lee of the shore and on a pond, with slicks of still water between; and what boats, swimmers and drops have set going
         float gust = smoothstep(0.3, 0.75, lF(lp * 0.017 - vec2(0.35, 0.9) * uTime * 0.05 * w)), slick = smoothstep(0.62, 0.8, lN(lp * vec2(0.012, 0.045) + 3.7)) * (1.0 - smoothstep(0.9, 1.5, w));
-        float rk = (0.35 + 0.85 * gust) * (1.0 - 0.75 * slick) * (0.45 + 0.5 * w) * mix(0.45, 1.0, smoothstep(0.0, -12.0, vD.x)); // (sheltered along the shore)
-        vec2 a1 = texture2D(uWN, lp * 0.043 + uTime * vec2(0.011, 0.024) * w).xy * 2.0 - 1.0, a2 = texture2D(uWN, lp * vec2(0.127, 0.113) - uTime * vec2(0.029, -0.041) * w).xy * 2.0 - 1.0, a3 = texture2D(uWN, lp * 0.37 + uTime * vec2(-0.05, 0.062)).xy * 2.0 - 1.0;
-        float fd = 1.0 / (1.0 + lDist * 0.006), ff = 1.0 / (1.0 + lDist * 0.03);
-        vec2 slope = lakeWave(lp, vD.x, w, uTime, vD.yz).yz * (0.35 + 0.65 * fd) + (a1 * 0.1 + a2 * 0.11 * fd + a3 * 0.09 * ff) * rk;
+        float rk = (0.75 + 0.35 * gust) * (1.0 - 0.72 * slick) * mix(0.55, 1.0, vD.w) * mix(0.4, 1.0, smoothstep(0.0, -14.0, vD.x)); vec4 wv = waves(lp), rp = ripples(lp); wv *= vec4(vec3(rk), rk * rk);
+        vec2 slope = lakeLap(lp, vD.x, w, uTime, vD.yz).yz / (1.0 + lDist * 0.01) + wv.yz + rp.yz;
         if (uRain > 0.01 && lDist < 60.0) for (int i = 0; i < 2; i++) { // rings where the drops land
           vec2 g = lp * (i == 0 ? 2.1 : 3.3) + float(i) * 5.3, c = floor(g), f = fract(g) - 0.5; float h = lH(c + float(i) * 17.0), t = fract(uTime * 1.1 + h * 9.0), q = lH(c + floor(uTime * 1.1 + h * 9.0) * 3.1);
           if (q < uRain) { vec2 o = f - (vec2(lH(c + 3.3), lH(c + 8.1)) - 0.5) * 0.4; float r = length(o), e = (r - t * 0.45) * 38.0; slope += o / max(r, 1e-3) * sin(e) * exp(-e * e * 0.12) * (1.0 - t) * 0.5 * (1.0 - smoothstep(25.0, 60.0, lDist)); } }
@@ -129,10 +125,10 @@ function waterMaterial(THREE, WU, normals, grab) {
         float lap = 0.5 + 0.5 * sin(vD.x * 1.5 - uTime * 1.9 + sin(dot(lp, vec2(0.11, 0.07))) * 1.4), shallow = min(path * 0.35, depth);
         float bub = smoothstep(0.35, 0.75, lN(lp * 38.0 + uTime * 0.3)) * 0.6 + smoothstep(0.45, 0.8, lN(lp * 91.0 - uTime * 0.2)) * 0.4;
         float edge = (1.0 - smoothstep(0.004, 0.014 + 0.022 * lap, shallow)) * smoothstep(0.38, 0.66, lF(lp * 1.7 + vec2(uTime * 0.12, -uTime * 0.09))) * bub * w * (0.25 + 0.75 * vD.w);
-        float foam = clamp(cap * 0.8 + edge * 0.6, 0.0, 0.8);
+        float foam = clamp(max(cap * 0.8 + edge * 0.6, rp.w * 0.85), 0.0, 0.85);
         diffuseColor.rgb = mix(mix(mix(vec3(0.036, 0.038, 0.018), vec3(0.024, 0.036, 0.026), vD.w), mix(vec3(0.014, 0.02, 0.011), vec3(0.009, 0.024, 0.026), vD.w), smoothstep(0.4, 4.0, depth)), vec3(0.62, 0.62, 0.58), foam); // green over the shallows' silt, black-green over the deep`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(0.04 + 0.05 * rk + min(0.16, lDist * 0.00022), 0.7, foam);') // (far off, the ripples too small to see spread the light)
-      .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(normalize(vec3(-slope.x, 1.0, -slope.y)), 0.0)).xyz);')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(waveRough(0.05, wv.w), 0.7, foam);') // (far off, the waves too small to see spread the light)
+      .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(waveNormal(slope, normalize(cameraPosition - vWP)), 0.0)).xyz);')
       .replace('#include <opaque_fragment>', `
         { vec3 V = normalize(vViewPosition); float cv = clamp(dot(normal, V), 0.0, 1.0), F = 0.02 + 0.98 * pow(1.0 - max(cv, 0.06), 5.0);
           vec3 flat3 = normalize((viewMatrix * vec4(normalize(vec3(-slope.x * 0.45, 1.0, -slope.y * 0.45)), 0.0)).xyz), R = reflect(-V, flat3); // (the marched ray takes less of the ripples: the rest is in the blur of the sky)
@@ -142,7 +138,7 @@ function waterMaterial(THREE, WU, normals, grab) {
           outgoingLight = body * (1.0 - T) + under * T + spec; diffuseColor.a = 1.0 - smoothstep(0.0, 1.2, vD.x) * step(uGrab.z, 0.5); }
         #include <opaque_fragment>`);
   };
-  m.customProgramCacheKey = () => 'lake2'; return m;
+  m.customProgramCacheKey = () => 'lake3'; return m;
 }
 
 // The band the water has worked, laid on the terrain's own facets over the ground's colour and clear at its upper edge: scanned

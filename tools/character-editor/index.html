@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Character editor</title>
+<meta name="claude:search" content="A 3D character editor: a realistic person stands in the light while sliders change the face, eyes, skin, hair, beard, body and clothes at once. Shuffle, undo, start from ready-made people, and save the character as a small text file. Dark plum panel with warm type; works on a phone. Like the character creator of a role-playing game.">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=Barlow:wght@500&display=swap">
+<style>
+/* The colours, type and depths are the game's (STYLE.md, src/ui/sunset.css): a plate, wells in it, keys on them. */
+:root{color-scheme:dark;--night-rgb:26 18 32;--dusk-rgb:58 35 56;--bone-rgb:245 233 211;--dust-rgb:185 164 140;--ember-rgb:255 122 46;--flare-rgb:255 196 107;--blood-rgb:229 72 59;
+ --night:rgb(var(--night-rgb));--dusk:rgb(var(--dusk-rgb));--bone:rgb(var(--bone-rgb));--dust:rgb(var(--dust-rgb));--ember:rgb(var(--ember-rgb));--flare:rgb(var(--flare-rgb));
+ --hair:rgb(var(--bone-rgb) / .07);--well:inset 0 2px 5px rgb(var(--night-rgb) / .9),inset 0 -1px 0 rgb(var(--bone-rgb) / .05);--key:inset 0 1px 0 rgb(var(--bone-rgb) / .16);--ui:'Barlow Condensed','Arial Narrow',sans-serif;--caps:'Barlow','Barlow Condensed',sans-serif}
+*{box-sizing:border-box;min-width:0}html,body{height:100%;margin:0}
+body{background:var(--night);color:var(--bone);font:500 17px/1.3 var(--ui);display:grid;grid-template-columns:minmax(0,1fr) 392px;height:100dvh;overflow:hidden}
+main{position:relative;overflow:hidden}#view{display:block;width:100%;height:100%;touch-action:none;opacity:0;transition:opacity .4s}.ready #view{opacity:1}
+aside{display:flex;flex-direction:column;gap:12px;padding:16px;background:color-mix(in srgb,var(--dusk) 34%,var(--night));border-left:1px solid var(--night);box-shadow:inset 1px 0 0 var(--hair);min-height:0}
+button,select,input{font:inherit;color:inherit}button{border:0;background:none;padding:0;cursor:pointer}:focus-visible{outline:2px solid var(--flare);outline-offset:2px}
+.key,.go{height:38px;padding:0 13px;border-radius:8px;background:var(--dusk);box-shadow:var(--key);white-space:nowrap}.key:hover{background:color-mix(in srgb,var(--dusk) 86%,var(--bone))}.key:active,.go:active{transform:translateY(1px);box-shadow:var(--well)}.key:disabled{color:var(--dust);opacity:.45;pointer-events:none}.go{background:var(--ember);color:var(--night);font-weight:600}
+.well,.seg{background:rgb(var(--night-rgb) / .72);border-radius:10px;box-shadow:var(--well)}
+.bar{display:flex;gap:8px}.bar>*{flex:1 1 auto}#name{flex:1 1 100px;height:38px;border:0;padding:0 12px;font-size:20px;font-weight:600;width:100%}#people{flex:0 0 104px;height:38px;border:0;padding:0 8px;appearance:none;text-align:center;cursor:pointer}#people option{background:var(--night)}
+.seg{display:flex;padding:3px;gap:2px}.seg button{flex:1 1 auto;height:32px;padding:0 9px;border-radius:7px;color:var(--dust)}.seg button:hover{color:var(--bone)}.seg button[aria-pressed=true],.seg button[aria-selected=true]{background:var(--dusk);color:var(--bone);box-shadow:var(--key)}.seg.tight button{padding:0 2px}.seg.wrap{flex-wrap:wrap;border-radius:10px 10px 0 0}.seg.tight{flex:1;background:none;box-shadow:none;padding:0}
+#tabs button{padding:0 6px}#rows{flex:1;overflow-y:auto;margin:0 -16px;padding:0 16px 8px;scrollbar-width:thin;scrollbar-color:rgb(var(--bone-rgb) / .22) transparent;overscroll-behavior:contain}
+h1{position:absolute;left:18px;top:14px;margin:0;font:600 20px/1 var(--ui);pointer-events:none;text-shadow:0 1px 6px rgb(var(--night-rgb) / .6)}h3{margin:0 0 7px 2px;font:500 11px/1 var(--caps);letter-spacing:.2em;text-transform:uppercase;color:var(--dust)}section{margin-bottom:17px}
+.row{display:grid;grid-template-columns:104px minmax(0,1fr) 58px;align-items:center;gap:10px;min-height:38px;padding:0 12px;border-top:1px solid var(--hair)}.well>:first-child,.well>div:first-child>:first-child{border-top:0}.row output{text-align:right;color:var(--dust);font-variant-numeric:tabular-nums;font-size:15px}.row.two{grid-template-columns:40px minmax(0,1fr)}.row.pick{grid-template-columns:minmax(0,1fr) auto auto}
+input[type=range]{appearance:none;width:100%;height:36px;margin:0;background:none;cursor:pointer;touch-action:pan-y;--at:0}input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(90deg,rgb(var(--dust-rgb) / .75) calc(var(--at)*100%),rgb(var(--dusk-rgb)) 0);box-shadow:inset 0 1px 2px rgb(var(--night-rgb) / .7)}input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:linear-gradient(90deg,rgb(var(--dust-rgb) / .75) calc(var(--at)*100%),rgb(var(--dusk-rgb)) 0)}input[type=range]::-webkit-slider-thumb{appearance:none;width:18px;height:18px;margin-top:-6px;border-radius:6px;background:var(--bone);box-shadow:0 1px 3px rgb(var(--night-rgb) / .8)}input[type=range]::-moz-range-thumb{width:18px;height:18px;border:0;border-radius:6px;background:var(--bone)}input[type=range]:active::-webkit-slider-thumb{background:var(--flare)}
+input[type=color]{appearance:none;width:46px;height:26px;padding:0;border:0;border-radius:6px;background:none;cursor:pointer;box-shadow:0 0 0 1px rgb(var(--bone-rgb) / .22);overflow:hidden}input[type=color]::-webkit-color-swatch-wrapper{padding:0}input[type=color]::-webkit-color-swatch{border:0}input[type=color]::-moz-color-swatch{border:0}
+.chips{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:6px;padding:11px 12px}.chip{height:32px;border-radius:7px;background:var(--c);box-shadow:inset 0 1px 0 rgb(var(--bone-rgb) / .2)}.chip[aria-pressed=true]{outline:2px solid var(--bone);outline-offset:2px}.sw{width:42px;height:24px;border-radius:12px;background:var(--dusk);box-shadow:var(--well);position:relative}.sw::after{content:"";position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:9px;background:var(--dust);transition:transform .12s}.sw[aria-checked=true]{background:var(--ember)}.sw[aria-checked=true]::after{transform:translateX(18px);background:var(--night)}
+.float{position:absolute;bottom:16px;display:flex;gap:10px;left:16px;right:16px;justify-content:space-between;flex-wrap:wrap;opacity:0}.ready .float{opacity:1}.float .seg{background:rgb(var(--night-rgb) / .66)}.float .seg button{padding:0 13px}#said{position:absolute;right:18px;top:16px;font-size:15px}
+#load{position:absolute;inset:0;display:grid;place-content:center;gap:12px;width:min(300px,76%);margin:auto;text-align:center;pointer-events:none}#load b{display:block;height:2px;background:rgb(var(--bone-rgb) / .1);overflow:hidden}#load i{display:block;height:100%;background:linear-gradient(90deg,var(--ember),var(--flare));transform:scaleX(0);transform-origin:0 0}#load p{margin:0;color:var(--dust)}.ready #load{display:none}
+dialog{border:0;border-radius:12px;padding:20px;width:min(560px,94vw);background:color-mix(in srgb,var(--dusk) 40%,var(--night));color:inherit}dialog::backdrop{background:rgb(var(--night-rgb) / .72)}dialog h2{margin:0 0 12px;font:600 26px/1.1 var(--ui)}textarea{width:100%;height:42vh;border:0;padding:12px;resize:none;background:rgb(var(--night-rgb) / .72);border-radius:10px;box-shadow:var(--well);color:var(--bone);font:500 16px/1.35 var(--ui)}#bad{color:rgb(var(--blood-rgb));min-height:22px;margin:4px 0 8px;font-size:15px}dialog .key{display:grid;place-items:center;cursor:pointer}
+@media(max-width:820px){body{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,46fr) minmax(0,54fr)}aside{border-left:0;padding:10px 12px;gap:8px}#rows{margin:0 -12px;padding:0 12px 8px}#tabs{overflow-x:auto;scrollbar-width:none}#tabs button{padding:0 11px;flex:none;height:36px}.float{bottom:8px;left:8px;right:8px}.float .seg button{padding:0 9px}h1{display:none}.row{min-height:42px}#said{top:10px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"},"integrity":{"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js":"sha384-61S/Nu32S3E5+n+KpCOTb2eRYps6fVKm+9Gz1QBvSePFthb46f063Aa/qe/lykFZ"}}</script>
+</head>
+<body>
+<main>
+ <canvas id="view" tabindex="0" aria-label="The character. Drag to turn."></canvas>
+ <h1>Character editor</h1><div id="said" role="status"></div>
+ <div id="load"><p>Loading</p><b><i></i></b></div>
+ <div class="float"><div class="seg" id="shots"><button type="button" data-k="face">Face</button><button type="button" data-k="chest">Chest</button><button type="button" data-k="full">Full</button></div><div class="seg" id="lights"><button type="button" data-k="day">Day</button><button type="button" data-k="evening">Evening</button><button type="button" data-k="studio">Studio</button></div></div>
+</main>
+<aside>
+ <div class="bar"><input id="name" class="well" aria-label="Name" maxlength="40" autocomplete="off"><select id="people" class="key" aria-label="Start from"><option value="">Start from</option></select></div>
+ <div class="seg" id="tabs" role="tablist"></div>
+ <div id="rows"></div>
+ <div class="bar"><button type="button" class="key" id="undo">Undo</button><button type="button" class="key" id="redo">Redo</button><button type="button" class="key" id="some">Shuffle tab</button><button type="button" class="key" id="every">Shuffle all</button></div>
+ <div class="bar"><button type="button" class="key" id="openb">Open</button><button type="button" class="go" id="save">Download character</button></div>
+</aside>
+<dialog id="file"><h2>Character file</h2><textarea id="text" spellcheck="false" aria-label="Character as text"></textarea><p id="bad" role="alert"></p><div class="bar"><label class="key">Choose file<input id="pickf" type="file" accept=".json,application/json,text/plain" hidden></label><button type="button" class="key" id="copy">Copy</button><button type="button" class="go" id="use">Use this text</button><form method="dialog"><button class="key">Close</button></form></div></dialog>
+<script type="module" src="./editor.js"></script>
+</body>
+</html>

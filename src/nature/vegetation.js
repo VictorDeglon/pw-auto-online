@@ -393,14 +393,14 @@ function patchNear(mat, U, sway, leaf, pack = null) { // pack: leaves and wood i
           #endif
         #endif`);
     let fs = sh.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying float vNearFade; uniform vec3 uSunDir, uSunCol; uniform float uSamples; vec4 lfG = vec4(0.5, 0.5, 0.5, 0.75); float lfOn = 0.0;\n${leaf ? GRAIN_GLSL : ''}`)
-      .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\nif (${IGN} >= vNearFade) discard;`)
+      .replace('#include <common>', `#include <common>\nvarying float vNearFade; uniform vec3 uSunDir, uSunCol; uniform float uSamples; vec2 lgx, lgy; vec4 lfG = vec4(0.5, 0.5, 0.5, 0.75); float lfOn = 0.0;\n${leaf ? GRAIN_GLSL : ''}`)
+      .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\n#ifdef USE_MAP\nlgx = dFdx(vMapUv); lgy = dFdy(vMapUv);\n#endif\nif (${IGN} >= vNearFade) discard;`)
       .replace('#include <normal_fragment_begin>', leaf ? `#include <normal_fragment_begin>
         if (${LEAF}) { normal = normalize(vNormal); // leaf normals point out of the crown on both faces: a flipped back face lit the inside
           vec3 lfU = normalize(cross(vec3(0.0, 1.0, 0.0), normal) + vec3(1e-4, 0.0, 0.0)); normal = normalize(normal + (lfU * (lfG.g - 0.5) + cross(normal, lfU) * (lfG.b - 0.5)) * 1.5 * lfOn); } // and each leaf tips its own way` : '#include <normal_fragment_begin>');
     if (leaf) fs = fs
       .replace('#include <alphatest_fragment>', `if (${LEAF}) { // keep thin leaves from thinning out with the mip level, then cut at 0.5
-          vec2 tsz = ${pack ? 'vLay.zw' : 'vec2(textureSize(map, 0))'}; vec2 dx = dFdx(vMapUv * tsz), dy = dFdy(vMapUv * tsz);
+          vec2 tsz = ${pack ? 'vLay.zw' : 'vec2(textureSize(map, 0))'}; vec2 dx = lgx * tsz, dy = lgy * tsz;
           float mip = max(0.0, 0.5 * log2(max(dot(dx, dx), dot(dy, dy))));
           float a0 = diffuseColor.a; diffuseColor.a *= 1.0 + mip * 0.25;
           float cov = clamp((diffuseColor.a - 0.5) / max(fwidth(diffuseColor.a), 1e-3) + 0.5, 0.0, 1.0); // alpha to coverage: MSAA-smooth leaf edges
@@ -433,7 +433,7 @@ function patchNear(mat, U, sway, leaf, pack = null) { // pack: leaves and wood i
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aLay; flat varying vec4 vLay; varying vec3 vWood;').replace('#include <begin_vertex>', 'vLay = aLay; vWood = position;\n#ifdef SKIRT\nvWood.y = 0.3 + position.y * 0.02;\n#endif\n#include <begin_vertex>');
       fs = fs.replace('#include <common>', '#include <common>\nprecision mediump sampler2DArray; uniform sampler2DArray uArr; flat varying vec4 vLay; varying vec3 vWood;')
         .replace('#include <normal_pars_fragment>', `#include <normal_pars_fragment>\n${BARK_GLSL}\n${FALLEN_GLSL}`)
-        .replace('#include <map_fragment>', '{ vec4 t; if (vLay.y > 0.5) { t = texture(uArr, vec3(vMapUv, vLay.x)); leafRelief(vMapUv); } else t = vLay.z < 0.5 ? fallen(vMapUv) : bark(vMapUv); diffuseColor *= t; }' /* (vLay.z 0: a fallen leaf, its colour in the vertices) */)
+        .replace('#include <map_fragment>', '{ vec4 t; if (vLay.y > 0.5) { t = textureGrad(uArr, vec3(vMapUv, vLay.x), lgx, lgy); leafRelief(vMapUv); } else t = vLay.z < 0.5 ? fallen(vMapUv) : bark(vMapUv); diffuseColor *= t; }' /* (vLay.z 0: a fallen leaf, its colour in the vertices) */)
         .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(normal - barkG);')
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vLay.y > 0.5 ? mix(0.75, 0.56, step(1e-5, dot(barkG, barkG))) : 0.9;');
     }

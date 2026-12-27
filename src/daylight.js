@@ -21,7 +21,7 @@ export function createDaylight(THREE, SKYFX) {
       const dayK = day * (1 - w.cloud * 0.8) * (1 - dusk * 0.8); L.litTop.copy(top).add(_c.copy(C.litTop).sub(C.dayTop).multiplyScalar(dayK)); L.litHor.copy(hor).add(_c.copy(C.litHor).sub(C.dayHor).multiplyScalar(dayK * (1 - w.fog) * (1 - w.haze * 0.5))); // (what the sky was before it was made as blue as it is in the photos)
       { // the clear sky's own colours (src/atmosphere.js): as bright as the palette says for the hour, giving way to it under cloud, in fog and at night
         const l = (lum(top) * 0.6 + lum(hor) * 0.23) * (1 + 0.5 * day * (1 - dusk)), k = smooth(-0.17, -0.05, sy) * (1 - smooth(0.15, 0.8, w.cloud)) * (1 - w.fog);
-        SKYFX.air(sy, 1 + w.haze * 5, l, k); const z = SKYFX.A.horizon; hor.lerp(_c.setRGB(z[0] * l, z[1] * l, z[2] * l), k * 0.85); }
+        SKYFX.air(sy, 1 + w.haze * 5, l, k); const z = SKYFX.A.horizon; hor.lerp(_c.setRGB(z[0] * l, z[1] * l, z[2] * l), k * 0.85); const g = lum(hor) * 1.08; hor.lerp(_c.setRGB(g * 1.19, g * 0.97, g * 0.69), 0.28 * day * (1 - dusk) * (1 - w.cloud) * (1 - w.fog)); /* the dust's gold (src/sky.js) */ }
       U.top.value.copy(top); U.horizon.value.copy(hor); U.sunDir.value.copy(sunDir); U.cloud.value = w.cloud; U.night.value = L.night; U.rain.value = w.rain; U.fog.value = w.fog;
       U.sunCol.value.setRGB(1, 0.85 - dusk * 0.3, 0.6 - dusk * 0.3); U.dusk.value = smooth(-0.12, 0.02, sy) * (1 - smooth(0.05, 0.32, sy)) * (1 - w.cloud * 0.6) * (1 - w.fog * 0.6);
       return L;

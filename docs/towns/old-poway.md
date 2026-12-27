@@ -1,0 +1,96 @@
+# Old Poway and Poway Road
+
+Zones 2, 3 and 4 of [ZONES.md](../ZONES.md). Code: `src/world/towns/old-poway.js` and `src/world/towns/old-poway/`; trees: `data/towns/old-poway/parktrees.js` and `trees.js`, made by
+`tools/towns/old-poway/parktrees.py` and `trees.py`. No downloaded models or textures: everything is built in code on the game's own scans.
+
+## What stands there
+
+| Where | What | File |
+|---|---|---|
+| Old Poway Park | the station (a closed room at its south end, an open shed on posts north of it, a cross gable with a bay below, name boards on three eaves), its yard with a boiler on show, bins and the water tower | `depot.js`, `yard.js` |
+| | the engine barn (three bays of old boards, hall inside with trusses, bench, drums), the railway loop with its spurs, and the train: engine and tender after two photographs (its rods and crossheads move with the wheels), a coach and an open car in varnished orange, a caboose. No maker's or owner's name on any of it | `barn.js`, `rail.js`, `engine.js` |
+| | hall, bandstand, plaza, museum and two more old houses, pottery, creek and bridge, walks, benches, tables, lamps, market stalls | `parkmap.js`, `green.js`, `park.js` (shared helpers) |
+| Midland Road | mercantile with a two-floor porch, two rows of shops with a different front each, packing house with a water tower, clinic, back lot | `shopfronts.js`, `midland.js` |
+| Civic centre | library, sheriff's station, city hall, fire station; community centre, pool, courts | `stucco.js`, `civic.js` |
+| Poway Road, west to east | tiled arcade (1986) with its pads, timber and steel remodel (2019), mansard (1974), bank with drive-up, filling station, stucco box (1994), folded-roof glass front (1961), drive-through, auto court (1978); each with its own sign and a service side of doors, meters, pipes, bins | `strips.js`, `roadside.js` |
+| Everything between | cottages by the old town, low 1958-72 ranches, small centres of six kinds along Poway Road; trees traced from the public aerial, 93 on Poway Road's verge | `rules.js`, `planting.js` |
+
+Shop names and brands are made up; street and place names are real. Shared pieces: `kit.js` (sheet for signs, automatic winding, near/main groups), `mats.js` (wood that peels along the grain, iron that rusts, stepped shingles,
+rooms behind glass), `parts.js`, `frame.js`.
+
+## Craft: shopfronts, signs, small timber buildings
+- One mesh a material for a whole place, wear carried by the corners (peel, bare, grime, rust), so a street of different fronts stays near 12 to 19 draws.
+- Rooms behind glass without geometry: the ray is followed into a box (van Dongen, *Interior Mapping*, 2008).
+- A front is made of parts with their own depth: plinth, sill, glazing bars, transom, sign band, cornice. Difference comes from proportion, opening and roof line, not from colour alone.
+- The back is built as carefully as the front: doors, vents, meters, downspouts, bins, pallets.
+
+## Craft: light under roofs, and lamps
+- A corner carries the share of the sky that reaches it (its colour's alpha; `P.under` for a whole room, `P.roofed` for anything that leans on a wall: porch, awning, canopy, balcony). `P.roofed` works on whatever stands
+  under it when the place is finished, whoever built it. Only the materials named in `SKYED` (kit.js) know it.
+- Where almost no sky reaches, the hall's own lamps add a little warm light: hardly any by day, some by night.
+- Twelve lamps are lit in the shader at once. They are ranked by distance over strength, so strings of weak bulbs don't push the big goosenecks out.
+
+## Craft: a building from old photographs
+- The camera of each photograph is worked out by least squares from points whose place is known from the aerial and the survey (ridge ends, posts, rails), several photographs of one building together, sharing its
+  measurements. Heights then come from the picture itself. One photograph alone was up to 0.4 m out.
+- The game is then drawn from that same camera at the hour whose sun falls the same way, and put beside the photograph.
+
+## Craft: what grows, and where
+- Three sources, in this order (`planting.js`): the photographs, for the trees that make their pictures (the big pine over the station, the grey gum at its corner, the pepper over the barn's fence), stood by the solved
+  cameras; the aerial, for every crown of the park with its width and colour (169 of them: a crown is ground that is greener than red and blue and darker than a lawn; largest circle first); the city's street tree list,
+  for which kinds stand on Midland and on Poway Road, one kind to a stretch.
+- Colour in the aerial says the kind: an oak is dark and blue-green, a sycamore or gum pale and greyish, a pepper or cottonwood yellow-green. Within 13 m of the creek it is sycamore, cottonwood and willow.
+- A tree is as tall as one of its kind is whose crown is that wide (`FORM`). Nine kinds are the town's own (`trees.js`); their leaves turn with the month.
+- Where a photograph shows open ground, no crown is planted, whatever the aerial says: before the station it is bare, but it lies in the shade of trees beside and behind whoever took the picture, and those stand
+  (a tall sycamore, two oaks, two old peppers).
+- Midland Road is a street under trees, and no aerial shows them singly: their crowns close over walk and shops. `MIDLAND` sets them as the street has them, 41 large ones a dozen strides apart, no two alike side by side
+  and none in line: peppers first, then camphor, evergreen oak and sweet gum. By the shops they stand in wells in the paving, with a curb of old brick and an iron grate (`wells`).
+- `oldpepper` is the town's signature: a leaning trunk like a knot, a crown fifteen metres wide on ten and a half of height, strings hanging to head height over roofs, walks and yard, pink with peppercorns from October to February.
+  The peppercorns hang in loose cones from the strings' ends, no two in a bunch the same colour (`corns`); the leaves stay green, only a little warmer near the top.
+- A tree on purpose in ground the town has cleared (paving, a yard) is added with `med: true`; without it the game drops it silently.
+- Small plants by the station's rail and the barn's fence are the game's leaf-by-leaf ones (`verdure.js`): the full plant within 75 m, a thin one inside it farther off.
+
+## Craft: colour
+- The same point measured in the photograph and in the running game, from the same camera: sunlit redwood boards 0.35 saturation against 0.83 (and much lighter in the photograph), yard ground 0.17 to 0.40 against 0.58, the far hill 0.26 against 0.28. Sun, sky and
+  grade each add colour, so what is painted here has to be duller than what is seen: `CHROMA` in `mats.js`, one number a material. If the shared light changes, change those and nothing else.
+
+## Craft: surfaces with depth, and no repeat
+
+What makes a surface look flat is that its colour, its height and its light do not belong together, and what makes it look cheap is that the eye finds the tile. `tools/towns/old-poway/surfaces.py` draws colour and height as one thing; `mats.js` uses them together.
+
+- **Boards.** Eight planks, each 0.3 m by 2.4 m: flat sawn, quarter sawn and side cut, with rings, knots, splits and saw marks. Every board takes one of them at its own height, either way round, leans a degree or two of its own, and keeps its own tone. Paint fills the grain but not all of it, so the grain still shows in raking light. Paint is lost in a few places and first along the edges; the crackle is mostly relief, hardly a line. (An earlier version showed one scan with crossing scratches on every board and chips all over: it read as scratched, not old.)
+- **Ground.** `relief(o)`: the look goes on into the height until it meets it, so a stone stands up and hides what is behind it; from there it is followed toward the sun, so stones and ridges shade each other (`oSun`, the sun's light only). Slow waves number the ground into patches, each number has its own cut and turn of the map, and where two meet the higher grain wins, so no tile comes back. Hollows and rises of two to three centimetres are in the mesh itself, and loose stones of two to five centimetres are real and throw real shadows, more of them at the edges where nobody walks.
+- **Bricks underfoot.** The map only has the brick's face and joint. Its colour comes from the brick's place in the world, so no pattern of colours comes round again.
+- **Walls.** Plaster, block and concrete get waves of the trowel in height and in tone; plaster's scan is mixed with itself turned a quarter, so its repeat is lost.
+- All of it fades out with distance (parallax by 20 m, shade by 38 m).
+- Shade is not blue. Lit by the sky alone, grey rock and concrete turned lilac; each ground carries what the boards and the tan earth throw back into it (`shade` in `relief`, the platform's in `calm`).
+- **Track.** The rail is 14 cm high with a head 8 cm wide, heavier than so small a railway needs, because a lighter one reads as wire from ten metres. Sleepers are half sunk in the rock with their tops clear. No grass grows in the
+  track or for a stride beside it: the crew keeps it clean, and tufts between the rails read as neglect of the game, not of the line.
+
+## Reference
+Forms checked against Wikimedia Commons photographs (looked at only, nothing copied into the game): "Heritage Museum", "Old Poway Park Speeder" (CC BY-SA 4.0), "Poway Midland Railroad, November 2024" (CC BY-SA 2.0),
+"September 2007" and "Poway midland railroad" (CC BY 2.0), "Poway Depot", "Poway Midland Railroad" (CC BY-SA 3.0). Aerials: USGS NAIP, public domain. Park furniture, paths and track: OpenStreetMap contributors, ODbL.
+
+## Numbers (triangles / draws a place; the guide is 150,000 / 12)
+Built one by one in Node on the real land, 27 December, with no bad numbers in any of the 32:
+depot 107,130 / 16, barn 116,138 / 16, loop 78,564 / 7, train 60,658 / 33 (every car its own meshes), hall 129,904 / 17, park green 167,046 / 14, museum 58,680 / 15, market 143,134 / 10, mercantile 59,644 / 12, north row 88,032 / 19, south row 85,160 / 19, packing house 108,568 / 12, clinic 41,786 / 15, lot 11,286 / 12;
+library 148,089 / 20, sheriff 67,756 / 18, city hall 80,790 / 19, fire 30,652 / 14, centre 58,125 / 17, pool 56,186 / 17, courts 9,452 / 6; west centre 156,934 / 20, its pads 108,676 / 21, its signs 4,412 / 7, yard 80,972 / 17, village 50,124 / 18, bank 18,518 / 17, station 25,270 / 15, town 63,864 / 17, star 49,778 / 18, drive-through 16,249 / 15, auto court 31,642 / 16.
+Over on triangles: the park green and the west centre. Over on draws: nearly all, by a few. Frame rate not measured.
+
+## What was seen, and where
+- **In the running game (a real graphics chip, afternoon light, 27 December):** the station from the places of three photographs, the barn from two, the barn at night, the train, Midland Road's north row, the library's back. The shapes of the station and the barn match their photographs closely. The shade under eaves was far too dark and blue, paint peeled evenly like camouflage, the yard was too orange, the lamps by the barn's name threw almost no light.
+- **Without a browser, with the real scans, sun and shadows (the software renderer):** what was corrected after that: the barn's front with its new name board, the new engine and the orange cars, City Hall's entrance, the sheriff's arcade, the fire station, the bank, both shop rows, the library.
+- **Written after both and not seen yet:** sunlight thrown back into shade, the stronger lamps and how they are picked, the calmer yard ground (shader changes: all of the town's materials compile in Node with the game's own patches in three.js, but no browser has drawn them), how much calmer the stucco's dirt is there.
+- **By numbers only:** every other place on Poway Road, the park's hall, green and museum with the new materials; the rules over about 4,600 footprints.
+
+- **In the running game again (27 December, the shared light with its warm sun, day, dusk and night):** the station, the barn, Midland Road's shops. Ground, boards, doors and rock are close to the photographs now, the
+  fountain grass stands by the rail. **No tree was drawn in any of these pictures**, so the new planting has only been seen in the software renderer. At night the barn's name board stays dark under its lamps; the shade on the
+  station's floor is too blue; the engine's front is too pale.
+
+## Not done
+- Find out why the running game drew no trees around the town (the pictures may be taken before the plants are listed), then look at the planting there.
+- Round three of the barn and the station beside their photographs in the running game; dusk and night after the lamp changes.
+- Poway Road's places in the running game: none has been looked at there.
+- The rule-made flats: openings really cut and the lowest rows stepped with the hill (the building generator is shared).
+- Wild plants grow on the rails and in the yard until the one line asked for in the shared notes is in `index.html`.
+- `lots`, `stand` and `skip` returning 'solid' need hooks in shared files. Until they are in, the game's car parks can put cars through the shops, and the replaced buildings may not stop you.

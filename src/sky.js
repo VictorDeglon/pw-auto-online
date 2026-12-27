@@ -124,6 +124,7 @@ void main(){
   float sw = .55 + .45 * max(dot(dh, normalize(vec2(-.6, .8))), 0.); // brightest toward San Diego (south-west)
   col += sodium * glow * night * exp(-h * 9.) * .07 * sw * (1. + cloud * 1.5);
 
+  { float dust = .35 * exp(-h * 7.) * (.75 + .35 * dot(d, sunDir)) * smoothstep(.05, .3, sy) * (1. - dusk) * (1. - night) * (1. - cloud) * (1. - fog); col = mix(col, vec3(1.19, .97, .69) * dot(col, vec3(.2126, .7152, .0722)) * 1.08, clamp(dust, 0., 1.)); }
   if (d.y < 0.) col = mix(horizon * .85, col, exp(d.y * 14.));
 
   // ---- sun: Mie halo, aureole and a disc that grows and reddens toward the horizon

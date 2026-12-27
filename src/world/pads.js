@@ -359,7 +359,10 @@ export function createPads(rect) {
       for (let i = 0; i < k; i++) { const s0 = len * i / k, s1 = len * (i + 1) / k; let hi = -1e9, lo = 1e9; for (const v of [s0, (s0 + s1) / 2, s1]) { const g = H.nat(ax + tx * v, az + tz * v); hi = Math.max(hi, g); lo = Math.min(lo, g); } if (hi < y + 0.04 && lo > y - 0.04) { end(); continue; } const mx = ax + tx * (s0 + s1) / 2, mz = az + tz * (s0 + s1) / 2; if (H.mine(mx, mz) && H.mine(ax + tx * s0, az + tz * s0) && H.mine(ax + tx * s1, az + tz * s1)) { end(); continue; } run ||= { p: [], step: 0 }; run.p.push(s0, s1, Math.min(y, lo) - 0.25, Math.max(y, hi)); run.step = Math.max(run.step, hi - y, y - lo); }
       end();
     };
-    wall(u0, dT, u0, d0); wall(u0, d0, u1, d0); wall(u1, d0, u1, dT); wall(u1, dT, u0, dT);
+    wall(u0, dT, u0, d0); wall(u0, d0, u1, d0); wall(u1, d0, u1, dT);
+    const g = H.door, way = g != null && g > u0 + 0.3 && g < u1 - 0.3 && !H.mine(...pt(g, dT - 0.05)); if (!way) wall(u1, dT, u0, dT); else { // (the front path's width, as gradeFronts lays it)
+      wall(u1, dT, Math.min(u1, g + 0.84), dT); wall(Math.max(u0, g - 0.84), dT, u0, dT); let deep = 0; while (deep < 8 && !H.mine(...pt(g, dT - deep))) deep += 0.25;
+      const dy = y - H.nat(...pt(g, dT + 0.5)); if (dy > 0.2 && deep > 1.5) { const n = Math.max(1, Math.round(dy / RISE)), run = n * TREAD, [cx, cz] = pt(g, dT + 0.11 + run / 2), [x, z] = pt(g, dT + 0.11); lot.stairs.push({ cx, cz, tx: F.ox, tz: F.oz, hu: run / 2, hv: 0.65, y: y - dy / 2, g: -dy / run, stair: true, corners: rectCorners(cx, cz, F.ox, F.oz, run / 2, 0.65) }); lot.flights.push({ x, z, tx: F.ox, tz: F.oz, w: 1.3, n, tread: TREAD, y0: y, y1: y - dy, side: 0 }); } }
     return lot;
   }
   function addStairs(L) { for (const q of L) { q.stair = true; q.corners ||= rectCorners(q.cx, q.cz, q.tx, q.tz, q.hu, q.hv); for (const c of cellsOf(q)) { let a = steps.get(c); if (!a) steps.set(c, a = []); a.push(q); } } }
