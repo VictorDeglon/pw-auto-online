@@ -22,7 +22,7 @@ export function depot(P, cx, cz) {
 // a pink-brown slab, sawn in squares, stained where people sit and wait; darker the less sky it sees
 function slab(P, g, sky, cx, fl, cz) {
   const xs = [-6.5, -5.9, -4.6, -3, 0, 3, 4.6, 5.9, 7.15], z = [12.2, 11, 9.8, 8.8, 5.4, 1.6, -2, -3.5, -5, -6.5, -8, -9.5, -11, -12.6, -13.2], cl = (x, y) => { const k = sky([cx + x, fl, cz + y]); return rgb(SLAB, 0.72 + 0.28 * k); };
-  for (let i = 0; i + 1 < xs.length; i++) for (let j = 0; j + 1 < z.length; j++) { const a = xs[i], b = xs[i + 1], e = z[j], f = z[j + 1]; P.quad('k:concrete', [a, 0, e], [b, 0, e], [b, 0, f], [a, 0, f], [0, 1, 0], [a, -e, b, -e, b, -f, a, -f], [cl(a, e), cl(b, e), cl(b, f), cl(a, f)], [0, 0, 0, 0]); }
+  for (let i = 0; i + 1 < xs.length; i++) for (let j = 0; j + 1 < z.length; j++) { const a = xs[i], b = xs[i + 1], e = z[j], f = z[j + 1]; P.quad('k:cast', [a, 0, e], [b, 0, e], [b, 0, f], [a, 0, f], [0, 1, 0], [a, -e, b, -e, b, -f, a, -f], [cl(a, e), cl(b, e), cl(b, f), cl(a, f)], [0, 0, 0, 0]); }
   P.box(-6.5, 7.15, g - 0.3, -0.004, -13.2, 12.2, 0xa8988a, { mat: 'k:cast', skip: 'y-y+' }); P.floor([-6.5, -13.2, 7.15, -13.2, 7.15, 12.2, -6.5, 12.2], 0);
   P.near(() => { const L = (a, b, c, d) => P.quad('soft', [a, 0.003, d], [b, 0.003, d], [b, 0.003, c], [a, 0.003, c], [0, 1, 0], [0, 0, 0.01, 0, 0.01, 1, 0, 1], rgb(0x4a3e36), [1, 0, 0.3, 0]); for (const x of [-3.2, 3.6]) L(x - 0.007, x + 0.007, -13.2, 12.2); for (const y of [-9.8, -6.5, -3.2, 0.1, 3.4, 6.7, 10]) { L(-6.5, 7.15, y - 0.007, y + 0.007); } });
   mottle(P, -6.2, 6.8, -12.8, 11.8, 30, 0.012, { k: 0.8, y: 0.006 });
