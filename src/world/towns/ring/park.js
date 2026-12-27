@@ -6,6 +6,7 @@ import { hallOf, hall, farHall, inPoly } from './tiltup.js';
 import { SIGNS } from './lots.js';
 import { DRAINS } from './sites.js';
 import { bedsOf, bedPoly, drawBeds } from './green.js';
+import { finishTerrace } from './terrace.js';
 import { court, mark, trailer, tractor, clutter, binPen, slabSign, drain, box } from './site.js';
 
 // beds: what bedsOf takes, or a function of the building that gives it (null: none)
@@ -30,7 +31,7 @@ for (const h of H) { const B = bedsFor(h, o); if (!B.length) continue; const L =
   if (o.drains) { let a = 1e9, b = 1e9; const S = o.size || 380, k = id.slice(o.id.length).replace(/m/g, '-').split('_').map(Number); for (const q of DRAINS[o.drains]) { const m = (q.length >> 2) * 2; if (Math.floor(q[m] / S) !== k[0] || Math.floor(q[m + 1] / S) !== k[1]) continue; const P = []; for (let i = 0; i < q.length; i += 2) P.push([q[i], q[i + 1]]); drain(Y, P); } yield; } // the concrete ditches along the slopes
   if (o.extra) { const F = yard(C), g = new THREE.Group(), e = o.extra[id] || o.extra.all; if (e) { e(Y, F, r, H, C); F.done(g, { cast: false }); C.group.add(g); fine.push({ g, box: [C.x - 60, C.z - 60, C.x + 60, C.z + 60] }); } }
   for (const q of bits.values()) { const g = new THREE.Group(); q.done(g, { cast: false }); g.visible = false; C.group.add(g); fine.push({ g, box: q.box, near: 52 }); }
-  yield; Y.done(C.group); const near = o.fine || 105; C.each((dt, night, you) => { seen.set(id, now()); for (const f of fine) f.g.visible = dist(you, f.box) < (f.near || near) + (f.g.visible ? 8 : 0); });
+  yield; Y.done(C.group); yield* finishTerrace(C); const near = o.fine || 105; C.each((dt, night, you) => { seen.set(id, now()); for (const f of fine) f.g.visible = dist(you, f.box) < (f.near || near) + (f.g.visible ? 8 : 0); });
 }
 
 // what lies round a hall: slabs at the docks, trailers on some, the marks trucks leave, bins, power, a path to the door, its name by the street

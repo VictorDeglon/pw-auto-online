@@ -9,10 +9,10 @@
 // floor, the ceiling and its light panels, the walls, a desk; blinds let down by the pane; the sky's reflection over it, each pane tilted a hair
 // from the next, as they are when they are glazed in. Its `color` holds three numbers instead: kind + seed, room width / 20, storey / 10.
 import { leafMaterial, swayOf } from './green.js'; import { reflects, watch, probeOf } from './reflect.js';
-import { drawn } from './drawn.js';
+import { drawn } from './drawn.js'; import { floorMaterial } from './floors.js';
 import { lineMaterial } from './courts.js';
 import { drawInk, INK, W as IW, H as IH } from './ink.js';
-export const N = { panel: 'cast', slab: 'concrete', glass: 'dark', decal: 'felt', ink: 'gloss', wash: 'leather', leaf: 'acoustic', paver: 'vct', domes: 'check', court: 'epoxy', lines: 'maple' }; // (setkit materials this file swaps for its own when the meshes are made)
+export const N = { panel: 'cast', slab: 'concrete', glass: 'dark', decal: 'felt', ink: 'gloss', wash: 'leather', leaf: 'acoustic', paver: 'vct', domes: 'vct', court: 'epoxy', lines: 'maple' }; // (setkit materials this file swaps for its own when the meshes are made)
 export const GLASS = { shop: 0, grey: 1, bronze: 2, green: 3, silver: 4, blue: 5 };
 export const lin = h => { const f = v => (v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; return [f(h >> 16 & 255), f(h >> 8 & 255), f(h & 255)]; };
 export const tone = (h, k) => { const c = Array.isArray(h) ? h : lin(h); return [c[0] * k, c[1] * k, c[2] * k]; };
@@ -87,7 +87,8 @@ function surfaces(C) {
   g.customProgramCacheKey = () => 'ring-glass'; reflects(g, C, { p: 'vWp' }); S.acoustic = leafMaterial(C);
   for (const [k, wr, sl] of [['chrome', null], ['steel', [3, 0.12, 0, 0.1], AGED(0.05, 0.3, 0.3)], ['terrazzo', null]]) { S[k] = reflects(over(k, k, sl || '', wr), C, { how: k === 'terrazzo' ? '0.8' : '1.0' }); S[k].userData.sees = true; } g.userData.sees = true;
   // laid, cast and woven things of drawn.js, each to its own size whatever the kit divides that name's metres by
-  for (const [k, id, d, n, rough] of [['vct', 'paver', 'pavers', 1, 0.86], ['check', 'domes', 'domes', 1, 0.7], ['carpet', 'cloth', 'cloth', 0.7, 0.9], ['epoxy', 'court', 'acrylic', 0.6, 0.82]]) S[k] = over(k, id, '', k === 'carpet' ? null : [4, 0.05, 0.05, 0.2], 1, m => { const q = drawn(THREE, d), s = m.userData.tile || 1; m.userData = { ...m.userData, white: 0 }; for (const t of ['map', 'normalMap']) { const x = q[t].clone(); x.repeat.set(s / q.metres, s / q.metres); x.needsUpdate = true; m[t] = x; } m.roughnessMap = null; m.metalnessMap = null; m.aoMap = null; m.roughness = rough; m.metalness = 0; m.normalScale = new THREE.Vector2(n, n); });
+  for (const [k, id, d, n, rough] of [['carpet', 'cloth', 'cloth', 0.7, 0.9], ['epoxy', 'court', 'acrylic', 0.6, 0.82]]) S[k] = over(k, id, '', k === 'carpet' ? null : [4, 0.05, 0.05, 0.2], 1, m => { const q = drawn(THREE, d), s = m.userData.tile || 1; m.userData = { ...m.userData, white: 0 }; for (const t of ['map', 'normalMap']) { const x = q[t].clone(); x.repeat.set(s / q.metres, s / q.metres); x.needsUpdate = true; m[t] = x; } m.roughnessMap = null; m.metalnessMap = null; m.aoMap = null; m.roughness = rough; m.metalness = 0; m.normalScale = new THREE.Vector2(n, n); });
+  S.vct = floorMaterial(THREE, { tile: K.mat('vct').userData.tile || 1 }); // (paved ground: its colour comes from pave() in floors.js)
   const tex = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; return t; };
   const ink = tex(IW, IH, drawInk), m = S.gloss = new THREE.MeshStandardMaterial({ map: ink, vertexColors: true, roughness: 0.42, alphaTest: 0.5, emissive: 0xffffff, emissiveMap: ink }); m.name = 'ring:ink'; m.userData = { tile: 1, patina: false };
   m.onBeforeCompile = sh => { sh.uniforms.uN = C.night; sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uN;').replace('#include <color_fragment>', 'float iLit = step(1.5, vColor.r); vec3 iCol = vColor.rgb - 2.0 * iLit; diffuseColor.rgb *= iCol;')

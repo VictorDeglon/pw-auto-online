@@ -4,7 +4,7 @@
 //   tower(Y, F, x, z, a, o)      a bell tower       fountain(Y, x, z, r)      skirt(Y, F, H, o)      clay tile round a flat roof
 // o of mission: { floors, storey, sides: e => 'arcade' | 'balcony' | 'plain', roof: 'hip' | 'skirt', col, clay, sign }
 import { N, GLASS, lin, tone, rng, pick } from './kit.js';
-import { inset, inPoly, roof, dims } from './tiltup.js';
+import { inset, inPoly, roof, dims } from './tiltup.js'; import { ownFloor } from './floors.js';
 import { pitchedRoof } from '../../roofs.js';
 export const CLAY = [0xc8795a, 0xbf6d4c, 0xd08763, 0xb8684c], STUCCO = [0xe6d6b8, 0xeadfc9, 0xdcc4a0, 0xe2cdb0, 0xf0e8d8, 0xd9b894];
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], crs = (u, v) => [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
@@ -26,7 +26,7 @@ export function arcade(Y, F, e, u0, u1, o = {}) {
   const { C } = Y, r = o.r, dp = o.depth ?? 3.1, hy = o.high ?? 3.25, col = o.col, clay = o.clay, n = Math.max(1, Math.round((u1 - u0) / (o.bay || 3.7))), w = (u1 - u0) / n, pw = 0.62, th = 0.42, top = hy + 0.62, FL = o.FL, m = o.mat || 'stucco', B = Y.B; Y.along(e, FL, () => F.along(e, FL, () => {
     const holes = []; for (let i = 0; i < n; i++) holes.push([u0 + i * w + pw / 2, u0 + (i + 1) * w - pw / 2, -9, hy]); const g = u => C.heightAt(...e.at(u, dp)) - FL, bot = Math.min(g(u0), g(u1), g((u0 + u1) / 2)) - 0.4, z1 = dp, z0 = dp - th; B.wall(m, 'x', u0 - pw / 2 + 0.02, u1 + pw / 2 - 0.02, bot, top, z0, z1, holes.map(h => [h[0], h[1], bot - 1, h[3]]), col);
     for (const h of holes) { const rise = Math.min((h[1] - h[0]) / 2, 1.5); archHead(Y, m, h[0], h[1], hy, rise, z0, z1, col, 12, true); } for (let i = 0; i <= n; i++) { const x = u0 + i * w, a = x - pw / 2 - 0.05, b = x + pw / 2 + 0.05; Y.soft(m, Math.max(a, u0 - pw / 2 - 0.03), Math.min(b, u1 + pw / 2 + 0.03), bot, 0.42, z0 - 0.05, z1 + 0.05, 0.02, tone(col, 0.86), true); }
-    B.box(N.slab, u0 - pw / 2, u1 + pw / 2, bot, 0.012, 0.01, dp + 0.5, 0xb98a6a); // terracotta underfoot
+    B.box(N.slab, u0 - pw / 2, u1 + pw / 2, bot, 0.012, 0.01, dp + 0.5, 0xb98a6a); { const a = u0 - pw / 2 + 0.01, b = u1 + pw / 2 - 0.01, q = dp + 0.36; B.quad(N.paver, [a, 0.015, q], [b, 0.015, q], [b, 0.015, 0.02], [a, 0.015, 0.02], [0, 1, 0], [a, -q, b, -q, b, -0.02, a, -0.02], ownFloor('court', H.id)); } // tile underfoot, a plain edge where it steps down
     for (let i = 0; i < n; i++) { const a = i ? u0 + i * w : u0 - pw / 2, b = i < n - 1 ? u0 + (i + 1) * w : u1 + pw / 2, gy = C.heightAt(...e.at((a + b) / 2, dp + 1)) - FL, m = Math.min(9, Math.floor((-gy - 0.05) / 0.155)); for (let k = 1; k <= m; k++) { const z0 = dp + 0.5 + (k - 1) * 0.32, y = 0.012 - k * 0.155; Y.soft(N.slab, a, b, bot - 0.3, y, z0 - 0.02, z0 + 0.32, 0.015, tone(0xb98a6a, 0.95 + (k % 2) * 0.05), true); if (C.floor) C.floor([...e.at(a, z0), ...e.at(b, z0), ...e.at(b, z0 + 0.32), ...e.at(a, z0 + 0.32)], FL + y); } } // steps down where the ground falls away
     if (C.floor) C.floor([...e.at(u0 - pw / 2, 0), ...e.at(u1 + pw / 2, 0), ...e.at(u1 + pw / 2, dp + 0.5), ...e.at(u0 - pw / 2, dp + 0.5)], FL + 0.012);
     const y0 = top - 0.1, y1 = y0 + (dp + 0.55) * 0.36, ov = dp + 0.55, a = u0 - 0.75, b = u1 + 0.75; slope(Y, [a, y0, ov], [b, y0, ov], [b, y1, 0.02], [a, y1, 0.02], clay); B.quad('planks', [a, y1 - 0.14, 0.02], [b, y1 - 0.14, 0.02], [b, y0 - 0.14, ov], [a, y0 - 0.14, ov], [0, -0.94, 0.34], [0, 0, b - a, 0, b - a, ov, 0, ov], 0x8a6a48); B.box('planks', a, b, y0 - 0.15, y0 - 0.005, ov - 0.06, ov - 0.005, 0x6b4a30);
