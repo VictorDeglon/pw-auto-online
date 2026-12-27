@@ -604,11 +604,14 @@ export class GroundCover {
   // twice as fast, so neither shows as tufts popping
   setFill(f) { this.fillWant = Math.max(0, Math.min(1, f)); }
   // the month (1-12): how much new green grass is up under the straw. Poway's first rains come in November; the hills
-  // are green by February, at their greenest in March, gold again by June
-  season(month) { this.shared.uGreen.value = [0.55, 0.85, 1, 0.75, 0.3, 0.05, 0, 0, 0, 0.02, 0.12, 0.3][((month | 0) + 11) % 12] ?? 0.3; }
+  // are at their greenest in March, gold again by May, and dry straw shows through it even then: ten inches of rain a year
+  season(month) { this.shared.uGreen.value = [0.2, 0.34, 0.42, 0.26, 0.08, 0, 0, 0, 0, 0, 0.03, 0.1][((month | 0) + 11) % 12] ?? 0.3; }
+  // nothing stands on rock: where the ground climbs more than about six in ten it thins and shortens, past nine in ten there is none (the weeds in the cracks are src/world/cliffs.js)
+  bare(D) { const N = this.HN, M = this.HM; for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const k = (j * N + i) * 2; if (!(D[k + 1] > 0)) continue; const a = i > 0 ? k - 2 : k, b = i < N - 1 ? k + 2 : k, c = j > 0 ? k - N * 2 : k, d = j < N - 1 ? k + N * 2 : k, s = Math.hypot((D[b] - D[a]) / ((b - a) / 2 * M), (D[d] - D[c]) / ((d - c) / (N * 2) * M)); if (s > 0.55) { const t = Math.min(1, (s - 0.55) / 0.4), q = t * t * (3 - 2 * t); D[k + 1] = q > 0.97 ? -0.5 : D[k + 1] * (1 - q * 0.8); } } }
   refreshHeights(cx, cz) {
     const N = this.HN, M = this.HM, x0 = cx - N * M / 2, z0 = cz - N * M / 2;
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const k = (j * N + i) * 2, x = x0 + i * M, z = z0 + j * M; this.hData[k] = this.terrainAt(x, z); this.hData[k + 1] = this.mowAt(x, z); }
+    this.bare(this.hData);
     this.hTex.needsUpdate = true; this.shared.uHg.value.set(x0, z0, M, N); this.hCenter.x = cx; this.hCenter.z = cz; this.hJob = null;
   }
   // the same, a few rows a frame into a second buffer, swapped in when it's done (the whole grid in one frame, every
@@ -619,7 +622,7 @@ export class GroundCover {
     const t0 = performance.now();
     while (J.j < N && performance.now() - t0 < ms) { const j = J.j++; for (let i = 0; i < N; i++) { const k = (j * N + i) * 2, x = J.x0 + i * M, z = J.z0 + j * M; J.buf[k] = this.terrainAt(x, z); J.buf[k + 1] = this.mowAt(x, z); } }
     if (J.j < N) return;
-    this.hData.set(J.buf); this.hTex.needsUpdate = true; this.shared.uHg.value.set(J.x0, J.z0, M, N); this.hCenter.x = cx; this.hCenter.z = cz; this.hJob = null;
+    this.bare(J.buf); this.hData.set(J.buf); this.hTex.needsUpdate = true; this.shared.uHg.value.set(J.x0, J.z0, M, N); this.hCenter.x = cx; this.hCenter.z = cz; this.hJob = null;
   }
   // push: up to six [x, z, radius] (the player, cars and people near)
   update(camera, pushes = []) {

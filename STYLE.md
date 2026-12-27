@@ -20,7 +20,8 @@ Real Poway, at real scale, in sun-baked colour. Nothing toy-like, nothing plasti
 - **Shadows** (`src/cascades.js`; Medium and up): crisp where a thing stands and softer the further they fall. Poles, wires' posts, signs and people
   all throw one. The sun comes through a crown in round spots
 - **The grade** (`src/post.js`, the realistic look's composite, `uGrade`):
-  - colour up by about a third, more for what is dull than for what is strong already, so paint and plants sing and skin doesn't go orange
+  - colour up by about a third where it is dull, by a seventh in the sky, and hardly at all where a warm colour is strong already: paint and plants
+    sing, but wood, terracotta and skin stay the colour they are (measured against photographs: they had come out twice as strong as real)
   - highlights a little amber by hue (warm things only: the sky stays blue), shadows a little blue, black near black
   - greens stay green: a hair toward olive, never lime, never brown
   - a filmic S-curve (0.28), no bleach; grain so faint you have to look for it (0.006); a light vignette
@@ -879,6 +880,13 @@ Tried out on paper, steel and clay. Nothing here adds blood or wounds; what a hi
   inland, darker loam and needles under the pines, pale and varnished on the desert side. Biome edges fray and wander;
   they never follow the 31 m cells. `?dbg=biome` paints each biome flat, `?dbg=slope` the ground's rock / grass /
   scrub split.
+- **Steep ground is rock** (`src/world/cliffs.js`): from about 34 degrees the soil thins and stones show, from 38 the first ledges stand out,
+  past 48 it is all cliff: upright faces, ledges, blocks along the rock's joints, modelled. Granite inland, tan sandstone with bands of
+  cobble toward the coast. Shrubs, trees and grass thin out over the same range; on the rock itself only dry moss and dead tufts in the cracks.
+- **The weather is San Diego's** (`climate` in `src/clock.js`): rain is rare and falls from November to March, hardly ever from May to
+  September; grey mornings in May and June, burnt off by eleven; Santa Anas from October to January. The hills green only faintly in March.
+- **Freeway roadsides** (`src/world/freeway.js`): what the signs say is what the real ones say (`assets/world/signs.json.gz`, from OpenStreetMap):
+  exit numbers, routes, streets. Guard rail where the bank falls away, sound walls before houses, chain link at the outer edge only.
 - Everything outdoors moves in the wind, each plant on its own phase, with gusts rolling across the land as waves:
   grass, shrubs and trees near and far (the far trees sway like the near ones, so the hand-over doesn't jump).
 - Fences and walls are physical: cars smash through wood fences easily and block walls only fast, and pay for it.
