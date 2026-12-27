@@ -66,14 +66,20 @@ strapped to the wall, a bench with a pegboard, shelves, a bicycle.
 ### The lots
 
 In front, one of nine gardens. Where the lawn was kept: clipped (cones beside the windows, lantana between them), mixed shrubs, a sheared hedge, flowers,
-or worn out. Where it came out: gravel with yucca and prickly pear, junipers, decomposed granite, bark. Beds follow the wall between the windows, tall
-things only where there is no glass behind them; the edge bends, heaped a little, with a curb of concrete, brick or ties. A clipped ball stands by some
-drives, a row along some side lines, a tree on three lots in four. The ground is painted with what sixty years do to it: bare soil under the eaves where the rain
+or worn out. Where it came out: gravel with yucca and prickly pear, junipers, decomposed granite, bark. A closed band of shrubs follows the wall between the
+windows and the edge of most porches, tall things only where there is no glass behind them; the bed's edge bends, heaped a little, with a curb of concrete, brick or
+ties. A clipped ball stands by some drives, a row along some side lines, low plants along both sides of some paths, a tree on five lots in six, some in a round
+bed of flowers.
+
+Without a lawn the front is laid, from the house's own outline to the sidewalk and half way to each neighbour, with crushed rock (six colours), decomposed granite
+or bark: `Y.earth`, a sheet in cells about a metre, drawn under the paving. Its plants stand in drifts of one kind, three to nine together, longer along the
+street than deep, something tall beside each and stones at its foot; an even scatter reads as bare ground however many there are. The planting has dice of its own, so
+planting more never moves a fence. The ground is painted with what sixty years do to it: bare soil under the eaves where the rain
 never gets, dry patches the sprinklers miss, the short cut from drive to gate, the corner every car cuts, a hand's breadth of straw beside the concrete. Close up,
 grass nobody has edged leans over the drive and the walk.
 
-A fence, a wall's top or a rail runs on the grade with its bumps ironed out (`evenLine` in `pen.js`), its posts down to the ground; block walls stand level and step a course
-at a time. Where the door is far from the drive a walk of its own bends out to the street.
+A fence, a wall's top or a rail runs on the grade with its bumps ironed out (`evenLine` in `pen.js`), its posts down to the ground; block walls stand level and step,
+their bays shorter the steeper it is, so never more than two courses at once. Where the door is far from the drive a walk of its own bends out to the street.
 
 Houses from before 1983 have been mended: a patch of shingles or tiles of another year, its ends stepped like the courses, a few tabs the wind has lifted, stucco floated over where a window unit was.
 
@@ -98,6 +104,8 @@ them. 22,000 plants, the steepest banks first; the rest stays dry grass.
   shopping corner's sign and its tables.
 - **Rolling Hills and Arbolitos**: the lit ball fields (goals, a skinned infield with backstop and dugout, 24 flood lamps on six poles), the shopping
   centre's two signs, three small parks.
+- **Where the parks' things stand** was read off the aerial photo: two playgrounds had been put by the map's label, one across the park's path and one half in a
+  building. Their paths are traced from the same photo and poured (`walk` in `landmarks.js`: panels a metre and a half long, a dark joint, no blade or tree in them).
 - **Everywhere**: play structures and swings stand in wood chips inside a poured curb, dug hollow where feet land and kicked over the edge; a ball field's clay (three of them) is one
   shape, skin, mound and cut-outs, its rim ragged and sunk into the turf, with a plate, a rubber and what is left of the chalk.
 - **Garden Road**: the park under the oaks (shelter, tables, grills, play structure, swings that move), and the canyon's mouth with its map board, split rails and
@@ -120,16 +128,16 @@ their frame.
 
 | | |
 |---|---|
-| A house with its lot to 420 m (medium) | 1,670 triangles in the chunk's own buffers (the house 610 of them), no draw of its own |
+| A house with its lot to 420 m (medium) | 1,880 triangles in the chunk's own buffers (the house 610 of them), no draw of its own |
 | ... to 165 m | 50 instanced items |
 | ... within 50 m | 250 near pieces, instanced |
-| Plants | 11 a lot, 47,000 in all, instanced with the rest of the town's |
+| Plants | 32 a lot, 133,000 in all, instanced with the rest of the town's (the map has 1.7 million) |
 | Painted ground | 17,500 brushes, read by place |
 | A house farther off | 27 triangles (the flat-lidded block it replaces: 19) |
 | Near kit of a 70 m view | 140,000 to 280,000 triangles, all towns' pieces together |
 | The pieces, once | 56 |
 | A lot kept in memory | 7 KB (a planned house is 14 KB more, so it is planned again when drawn; the same to the last window, checked on all 4,153) |
-| Planning a lot | 3.5 to 5.5 ms on the ARM server under load, all of it while the map loads |
+| Planning a lot | 1.4 ms on the ARM server, up to 4 times that under load, all of it while the map loads |
 | Drawing a house and its lot | 15 to 30 ms there, inside the lazy chunks |
 | A park, school ground or sign | 7 to 21 draws, 80 to 41,000 triangles, only within its radius |
 
