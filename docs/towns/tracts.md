@@ -167,9 +167,9 @@ node tools/towns/tracts/apply.mjs                                        # do th
 
 ## What was looked at, and what was not
 
-- **With the real scans, grown plants, turf, road and shadows, without a browser** (`blocksoft.mjs --scans`, `placeshot.mjs`), by day only: one cream ranch in Twin Peaks from across its street, twice, beside a
-  photograph; the Garden Road park's sign; the Arbolitos ball field's backstop. What they showed is corrected (the backs of signs were blank, their curbs hung in the air, clay ended in straight cuts, fences
-  turned from tan to near black at 50 m, mats lay at the step's edge, windows wore one shutter) and **not all of it drawn again yet**.
+- **With the real scans, grown plants, turf, road and shadows, without a browser** (`blocksoft.mjs --scans`, `placeshot.mjs`), by day only: four different neighbouring houses on Garden Road with their
+  street, along it and from across it; one ranch in Twin Peaks; the Garden Road park's sign (lettered on both sides) and playground; the Arbolitos ball field. In these pictures the ground beside built things lies too low
+  (a dark ledge round the clay, a slit at the drive's edge): that was the viewer, corrected since and not drawn again.
 - **In flat software viewers** (shapes and shadow only): all sixteen types from front, side and back, one block in each zone, all thirteen places.
 - **By count**: every house of the three zones planned, one lot in seven drawn whole with every piece and number checked, surfaces in one place, neighbours alike; every place built, no bad numbers.
 - **In a browser with the real materials**: one picture early on, a Twin Peaks street in the afternoon.
@@ -178,5 +178,7 @@ node tools/towns/tracts/apply.mjs                                        # do th
 
 ## Left to do
 
-Finish one view of four neighbouring houses and their street beside a photograph, then a view each of Garden Road and Rolling Hills; dusk and night; a school, a complex of flats and a shopping centre
+The Garden Road view's own faults: the bare gardens are one orange sheet (paler, with gravel, leaf litter and tyre marks) and planted too thinly; the curb does not dip at the drives; lawns still end in a line at the
+concrete from ten metres; a house number runs under the garage's trim; the grass beyond the parks is empty to the horizon. A path, a fence and shade trees for the playgrounds; clover and faded lines on the pitches; hip tiles whose
+ends overlap. Then a view of Rolling Hills; dusk and night; a school, a complex of flats and a shopping centre
 under their rules; thin the Garden Road park from 21 draws toward 12; exposed roof beams (vigas), entry porticoes and balconies are planned by some types and not drawn.
