@@ -4,7 +4,7 @@
 // across, a few rows a frame, and handed over once it is whole. Toward the sea the ground is sand and what grows on it is short.
 //   const LC = createLandCover({ THREE, core, bounds, biome, slopeAt, heightAt, sea, clear: () => polygons where nothing grows, ready })
 //   LC.add(tile, image)   tile: { k, x0, z0, roads, blds, areas }   LC.drop(tile)
-//   LC.at(x, z)           [lawn, brush, dry, tall] 0..255, or null where nothing is known yet
+//   LC.at(x, z)           [lawn, brush, dry, tall] 0..255, or null where nothing is known yet     LC.landAt(x, z)   the land use there: yard, park, urban, lawn lot
 //   LC.update(x, z, ms)   once a frame; ready(cover) when the grass should read another map
 import { buildCoverMap } from './groundcover.js';
 
@@ -18,6 +18,7 @@ export function createLandCover({ THREE, core, bounds, biome, slopeAt, heightAt,
   const tiles = new Map(), key = (x, z) => Math.floor(x / SIZE) + ',' + Math.floor(z / SIZE), B = bounds;
   const inCore = (x, z, m = 0) => x >= B[0] + m && x <= B[2] - m && z >= B[1] + m && z <= B[3] - m;
   const at = (x, z) => { if (core && inCore(x, z)) return core.at(x, z); const t = tiles.get(key(x, z)); return t && t.c ? t.c.at(x, z) : null; };
+  const landOf = c => (x, z) => { const i = Math.floor((x - c.x0) / c.mpp), j = Math.floor((z - c.z0) / c.mpp); return !c.land || i < 0 || j < 0 || i >= c.W || j >= c.H ? null : c.land.subarray((j * c.W + i) * 4, (j * c.W + i) * 4 + 4); }, landAt = (x, z) => { const c = core && inCore(x, z) ? core : (tiles.get(key(x, z)) || {}).c; return c ? (c.landAt ||= landOf(c))(x, z) : null; };
   // ---- a tile's own map
   let chain = Promise.resolve();
   function add(t, img) {
@@ -52,5 +53,5 @@ export function createLandCover({ THREE, core, bounds, biome, slopeAt, heightAt,
     if (!job && (Math.hypot(x - cx, z - cz) > 240 || stale)) { stale = false; if (!A) { A = mk(); C = mk(); } const w = cur === A ? C : A; cx = x; cz = z; w.x0 = Math.floor((x - half) / MPP) * MPP; w.z0 = Math.floor((z - half) / MPP) * MPP; job = { w, j: 0 }; }
     if (job) { const t0 = performance.now(); while (job.j < WIN && performance.now() - t0 < ms) row(job.w, job.j++); if (job.j >= WIN) { const w = job.w; job = null; w.tex.needsUpdate = w.landTex.needsUpdate = true; give(w); } }
   }
-  return { at, add, drop, update, tiles, get cover() { return cur; }, get busy() { return !!job; } };
+  return { at, landAt, add, drop, update, tiles, get cover() { return cur; }, get busy() { return !!job; } };
 }

@@ -9,6 +9,7 @@ import { TINT } from '/src/nature/placement.js';
 import { createBrush } from '/src/nature/brush.js';
 import { wildPlanner } from '/src/nature/wild.js';
 import { loadGround, groundPatch, setGroundLand } from '/src/nature/ground.js';
+import { createPaint } from '/src/nature/paint.js';
 import { GroundCover, loadCards } from '/src/nature/groundcover.js';
 import { grassCard } from '/src/nature/phplants.js';
 import { planLakes, lakeWater } from '/src/world/lakes.js';
@@ -44,6 +45,10 @@ gm.onBeforeCompile = groundPatch(ground, {}); const gmesh = new THREE.Mesh(gg, g
 const G = 80, C = new Uint8Array(G * G * 4), D = new Uint8Array(G * G * 4); for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) { const x = -R + (i + 0.5) * 4, z = -R + (j + 0.5) * 4, k = (j * G + i) * 4, turf = z > -38, d = L.dist(x, z); if (turf) { C[k] = 255; D[k] = x < 0 ? 255 : 0; D[k + 1] = x < 0 ? 0 : 255; D[k + 3] = 255; C[k + 2] = 15; } else if (d > 3 && x > 14) { C[k + 2] = 25; C[k + 3] = 30; } else if (d > 3) { C[k + 2] = 200; C[k + 3] = 190; C[k + 1] = HILLS && z < -84 ? 170 : 40; } }
 const map = d => { const t = new THREE.DataTexture(d, G, G); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t; }, cover = { tex: map(C), landTex: map(D), x0: -R, z0: -R, sx: 2 * R, sz: 2 * R, mpp: 4 };
 setGroundLand(ground, cover.landTex, [-R, -R, 2 * R, 2 * R]);
+{ // the painted masks, all at once: a path across the field, a goal mouth, and what the brushes lay by themselves
+  const tex = d => (x, z) => { const i = Math.floor((x + R) / 4), j = Math.floor((z + R) / 4); return i < 0 || j < 0 || i >= G || j >= G ? null : d.subarray((j * G + i) * 4, (j * G + i) * 4 + 4); }, P = createPaint({ THREE, renderer, at: tex(C), land: tex(D) });
+  P.brush([4, 40, 14, 22, 30, 4, 44, -20], 0.3, [-0.95, -0.7, -0.45, 0.85], { soft: 0.7, rag: 0.55, freq: 1.4, grit: 0.35 }); P.brush([4, 40, 14, 22, 30, 4, 44, -20], 0.95, [-0.28, -0.45, -0.28, 0.12], { soft: 0.95, rag: 0.4, freq: 0.7, grit: 0.6 });
+  P.brush([26, 26, 31, 29], 1.7, [-1, -0.6, -0.5, 0.95], { soft: 0.6, rag: 0.45, freq: 0.9, grit: 0.4 }); P.update(0, -20, 1e9); window.PAINT = P; }
 const gl = new GLTFLoader(), cards = await loadCards(THREE, '/assets/pbr/atlas/', { tall: await grassCard(THREE, gl, renderer, ['grass_medium_01', 'grass_medium_02'], 512, 256, '/assets/nature/polyhaven/').catch(e => null), lawn: await grassCard(THREE, gl, renderer, 'grass_bermuda_01', 512, 256, '/assets/nature/polyhaven/', 46).catch(e => null) });
 const GC = new GroundCover(THREE, scene, { ...cover, sx: 2 * R, sz: 2 * R }, at, U, { quality: 1, cards }); GC.shared.uSkyAmb.value.setRGB(0.29, 0.38, 0.52); for (const l of GC.layers) l.U.uCov.value.set(-R - 300, -R - 300, 2 * R + 600, 2 * R + 600);
 { // (the cover map's 300 m of margin, which the grass keeps out of)

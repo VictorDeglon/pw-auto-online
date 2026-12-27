@@ -388,8 +388,11 @@ function patchNear(mat, U, sway, leaf, pack = null) { // pack: leaves and wood i
       .replace('#include <alphatest_fragment>', `if (${LEAF}) { // keep thin leaves from thinning out with the mip level, then cut at 0.5
           vec2 tsz = ${pack ? 'vLay.zw' : 'vec2(textureSize(map, 0))'}; vec2 dx = dFdx(vMapUv * tsz), dy = dFdy(vMapUv * tsz);
           float mip = max(0.0, 0.5 * log2(max(dot(dx, dx), dot(dy, dy))));
-          diffuseColor.a *= 1.0 + mip * 0.25;
+          float a0 = diffuseColor.a; diffuseColor.a *= 1.0 + mip * 0.25;
           float cov = clamp((diffuseColor.a - 0.5) / max(fwidth(diffuseColor.a), 1e-3) + 0.5, 0.0, 1.0); // alpha to coverage: MSAA-smooth leaf edges
+          // further off a twig of leaves is a few pixels and its cut-out one solid lump: there it covers as much of a pixel as its leaves do,
+          // the samples picked by a noise (after Wyman and McGuire's hashed alpha testing), so a crown stays feathery and the sky shows through it
+          cov = mix(cov, clamp(a0 * 1.25 + (${IGN} - 0.5) * 0.3, 0.0, 1.0), smoothstep(1.3, 3.2, mip));
           if (cov < 0.02) discard;
           diffuseColor.a = cov;
         }`)
@@ -420,7 +423,7 @@ function patchNear(mat, U, sway, leaf, pack = null) { // pack: leaves and wood i
     }
     sh.fragmentShader = fs;
   };
-  mat.customProgramCacheKey = () => 'nearveg10' + (pack ? 'pack' : leaf ? 'leaf' : '');
+  mat.customProgramCacheKey = () => 'nearveg11' + (pack ? 'pack' : leaf ? 'leaf' : '');
 }
 
 // a packed model's bark for what isn't an instance of it: the roots and twigs laid on the ground round its trees (skirts.js)
