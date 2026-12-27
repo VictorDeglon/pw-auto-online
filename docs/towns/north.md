@@ -79,13 +79,19 @@ Triangles and draws of these places alone, counted in Node by `tools/towns/north
 
 ## How it was looked at, and what is left
 
-Seen in the studio only (`tools/towns/north/shot.mjs` and `parade.mjs`, over `tools/world/softshot.mjs`: real scans, grown trees, sun shadows; a material's own shader is stood in for). **Nothing since the first commits has been seen in
-the browser, and the full game has not been run with any of this.** Checks that run in Node, each about a minute: `census.mjs` (triangles, draws), `evencheck.mjs` (rails, fences and walls on an even line), `walkcheck.mjs` (steps in
-the old streets' walks), `stonecheck.mjs` (no stone hangs in the air), `squares.mjs` (what stands in each 250 m square).
+Three ways: the studio without a browser (`tools/towns/north/shot.mjs` over `tools/world/softshot.mjs`: real scans, grown trees, sun shadows; a material's own shader is stood in for), one place in the browser with the game's own
+code (`tools/towns/north/look.mjs`), and the running game (`tools/towns/gameview.mjs`). Checks that run in Node, each about a minute: `census.mjs` (triangles, draws; `--round ID` for what is really drawn from a spot), `evencheck.mjs`
+(rails, fences and walls on an even line), `walkcheck.mjs` (steps in the old streets' walks), `stonecheck.mjs` (no stone hangs in the air), `squares.mjs` (what stands in each 250 m square).
+
+**Seen in the browser on 27 December:** Lake Poway from the trail (five rounds beside its photograph, not finished), the thin ledge on Mount Woodson, a horse yard, Julian's first corner. Julian and the yard had stopped on two errors before;
+both load clean. **Not yet seen in the running game:** any of it.
+
+**What the browser showed that the studio could not.** The yard's ground turned to black specks past six metres: its relief was read 4 mm apart at any distance (`yardShader`, now read over a dot of the picture and gone where a dot is
+wider than a clod). Painted trim had a broken black line along every edge, and painted walls half-metre blots like camouflage: both from the shared kit's wear, with a fix for each in `asked.mjs` (4 and 5).
 
 **Stones.** Each leans with its slope and goes down until its underside touches and a third of its height is buried (`settle` in `kit.js`, `bed` in `dams.js`). Before, 15,397 of 85,587 failed. After: 0 of 26,776 on Mount Woodson, Iron
 Mountain and Lake Poway with its dam; 2 of 50,509 on half the trails. Then the rest: 0 of 74,343 along the creeks, 0 of 16,444 on Ramona's dam, 2 of 50,306 on the other half of the trails (pebbles of 10 and
-30 cm, a quarter buried where it should be a third).
+30 cm, a quarter buried where it should be a third). All 1,062 places at once: 5 of 229,514 wrong, all small cobbles; they go a little deeper now: 0 wrong.
 
 **Looked at on 27 December.** In the studio: Iron Mountain's gate (weathered timber, the path's edge thins out; the boulder beside it is too white; the gate's look is a guess, the [guide](https://hikingguy.com/hikes/iron-mountain-poway/)
 only says there is one) and top (the path one even brown, its right edge still a clean cut), a guard rail (one even line), Julian's first corner (goods in the windows; a strip of bare dirt between boardwalk and sidewalk, the
