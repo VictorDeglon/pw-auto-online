@@ -1,0 +1,9 @@
+// Which of the map's trees reach a roof of the ring's: src/world/towns/ring/treecut.js, [x, z, room there is (all in 10 cm)] each. (src/world/towns/ring/roofs.js uses it.)
+//   node tools/world/towns/ringtrees.mjs [--write]        after buildings, arcades or the map's trees have changed; about ten seconds
+import { writeFileSync, readFileSync } from 'fs'; import { fileURLToPath } from 'url'; import { openRingLand } from './ringland.mjs';
+const L = await openRingLand(), { roofDist } = await L.mod('src/world/towns/ring.js'), D = L.D.trees, T = []; for (let i = 0; i < D.length; i += 4) T.push([D[i], D[i + 1], D[i + 2], D[i + 3] || 3]);
+try { const c = JSON.parse(readFileSync(fileURLToPath(new URL('../../../data/canopy.json', import.meta.url)), 'utf8')).trees; for (let i = 0; i < c.length; i += 3) T.push([c[i] / 10, c[i + 1] / 10, 4, c[i + 2] / 10]); } catch (e) { console.log('no canopy.json'); }
+const out = [], n = { gone: 0, small: 0, near: 0 }; for (const [x, z, k, r] of T) { const d = roofDist(x, z); if (d > 8) continue; n.near++; if (k === 3 && r < 1.3 && d > 0.9) continue; /* (a low bush) */ const reach = k === 0 && r < 1.2 ? 1.9 : Math.max(r * 1.1, 4.6); /* (the least a full grown tree of any kind the game may put here reaches) */ if (d > reach) continue; d < 1.6 ? n.gone++ : n.small++; out.push(Math.round(x * 10), Math.round(z * 10), Math.round(d * 10)); }
+console.log(T.length, 'trees;', n.near, 'within 8 m of a roof of ours;', n.gone, 'go,', n.small, 'become small ones that fit');
+if (process.argv.includes('--write')) writeFileSync(fileURLToPath(new URL('../../../src/world/towns/ring/treecut.js', import.meta.url)), `// Written by tools/world/towns/ringtrees.mjs: the map's trees that would grow through a roof of ours, [x, z, metres to the roof's edge] each, in 10 cm.\nexport const CUTS = [${out.join(',')}];\n`);
+process.exit(0);

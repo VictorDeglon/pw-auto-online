@@ -150,11 +150,16 @@ function drawDecals(c, W, H) {
 }
 
 // ---------------------------------------------------------------- the yard
+const DARK = /glass|glow|lamp|felt|decal|gloss|water/i; // (what has light or a picture of its own: Y.gloom leaves it alone)
 export function yard(C) {
-  const { THREE, K } = C, B = K.begin(), S = surfaces(C), marks = () => { const m = new Map(); for (const [k, b] of B.bins) m.set(k, b.p.length); return m; };
+  const { THREE, K } = C, B = K.begin(), S = surfaces(C), marks = () => { const m = new Map(); for (const [k, b] of B.bins) m.set(k, b.p.length); return m; }, binOf = new Map();
   // whatever fn draws at the origin, moved: local x toward (tx, tz), z to its right-hand side seen from above ((x, y, z) right-handed)
   function at(x, y, z, tx, tz, fn) { const was = marks(); fn(B); for (const [m, b] of B.bins) for (let i = was.get(m) || 0; i < b.p.length; i += 3) { const u = b.p[i], d = b.p[i + 2], n = b.n[i], q = b.n[i + 2]; b.p[i] = x + u * tx - d * tz; b.p[i + 1] += y; b.p[i + 2] = z + u * tz + d * tx; b.n[i] = n * tx - q * tz; b.n[i + 2] = n * tz + q * tx; } }
   const Y = { C, B, at, turn: (x, y, z, a, fn) => at(x, y, z, Math.cos(a), Math.sin(a), fn), along: (e, y, fn) => at(e.x - C.x, y, e.z - C.z, e.tx, e.tz, fn),
+    // a quad with a colour for each corner: where light falls off toward one side of it
+    fade(m, a, b, c, d, n, uv, cs) { const g = B.bins.get(binOf.get(m)), was = g ? 0 : new Map([...B.bins].map(([k, q]) => [k, q.c.length])); B.quad(m, a, b, c, d, n, uv, cs[0]); let q = g; if (!q) for (const [k, v] of B.bins) if (v.c.length !== was.get(k)) { q = v; binOf.set(m, k); } const s = q.c.length - 18; [0, 1, 2, 0, 2, 3].forEach((k, i) => { for (let j = 0; j < 3; j++) q.c[s + i * 3 + j] = cs[k][j]; }); },
+    // the shade under a roof on piers: everything built since `from` (Y.since()) that stands in it, darkened by how little of the sky it can see through the openings. at(x, y, z) -> 0..1, or -1 outside
+    since: marks, gloom(from, at) { for (const [m, b] of B.bins) { if (b.raw || DARK.test(m.name)) continue; const p = b.p, c = b.c; for (let i = from.get(m) || 0; i < p.length; i += 9) { if (at((p[i] + p[i + 3] + p[i + 6]) / 3, (p[i + 1] + p[i + 4] + p[i + 7]) / 3, (p[i + 2] + p[i + 5] + p[i + 8]) / 3) < 0) continue; for (let j = i; j < i + 9; j += 3) { const k = Math.abs(at(p[j], p[j + 1], p[j + 2], true)); c[j] *= k; c[j + 1] *= 0.975 * k + 0.025 * k * k; c[j + 2] *= 0.93 * k + 0.07 * k * k; } } } },
     // a face at depth z with rectangular openings [u0, u1, y0, y1, depth of its sides]; edge: [u0, u1, y0, y1] the whole wall's, so water runs from its top and dirt stands at its foot
     face(m, u0, u1, y0, y1, z, col, holes = [], edge = null) {
       const H = holes.filter(h => h[0] < u1 - 1e-3 && h[1] > u0 + 1e-3 && h[2] < y1 - 1e-3 && h[3] > y0 + 1e-3), E = edge || [u0, u1, y0, y1], cut = (a, b, i) => [...new Set([a, b, ...H.flatMap(h => [h[i], h[i + 1]])])].filter(v => v >= a && v <= b).sort((p, q) => p - q), X = cut(u0, u1, 0), V = cut(y0, y1, 2);
