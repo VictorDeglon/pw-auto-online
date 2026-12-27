@@ -12,7 +12,7 @@
 import { WEAR, WEAR_BUMP } from './wear.js';
 // how each material wears (src/world/wear.js): what's under it (0 stucco's coats, 1 wood, 2 brick, 3 metal, 4 concrete), how
 // much its edges lose, how much it cracks, how dirty it gets. Under a roof everything lasts longer. Not here: it doesn't.
-const WEARS = { stucco: [0, 0.75, 0.55, 0.3], adobe: [0, 0.85, 0.7, 0.32], brick: [2, 0.6, 0.25, 0.35], siding: [1, 0.65, 0, 0.32], wood: [1, 0.7, 0, 0.3], planks: [1, 0.65, 0, 0.3], concrete: [4, 0.65, 0.65, 0.36], cast: [4, 0.65, 0.65, 0.34], stain: [4, 0.6, 0.7, 0.36],
+export const WEARS = { stucco: [0, 0.75, 0.55, 0.3], adobe: [0, 0.85, 0.7, 0.32], brick: [2, 0.6, 0.25, 0.35], siding: [1, 0.65, 0, 0.32], wood: [1, 0.7, 0, 0.3], planks: [1, 0.65, 0, 0.3], concrete: [4, 0.65, 0.65, 0.36], cast: [4, 0.65, 0.65, 0.34], stain: [4, 0.6, 0.7, 0.36],
   paint: [1, 0.55, 0.1, 0.22], trim: [3, 0.4, 0, 0.18], cmu: [4, 0.6, 0.4, 0.36], stone: [4, 0.6, 0.3, 0.36], planksV: [1, 0.7, 0, 0.32], steel: [3, 0.35, 0, 0.25], iron: [3, 0.7, 0, 0.3], corr: [3, 0.6, 0, 0.4], rib: [3, 0.55, 0, 0.32], slat: [1, 0.4, 0, 0.2], clay: [2, 0.7, 0.2, 0.3], tile: [4, 0.35, 0.35, 0.22], vct: [4, 0.2, 0.15, 0.22], terrazzo: [4, 0.3, 0.3, 0.18],
   check: [4, 0.25, 0.3, 0.22], epoxy: [4, 0.4, 0.5, 0.3], maple: [1, 0.2, 0, 0.12], flat: [4, 0.3, 0.5, 0.42], roof: [4, 0.3, 0.5, 0.42], asphalt: [4, 0.4, 0.9, 0.4], acoustic: [4, 0.2, 0, 0.15] };
 const WEAR_FS = /* glsl */`#include <color_fragment>
