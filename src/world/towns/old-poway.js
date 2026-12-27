@@ -1,6 +1,6 @@
 // Old Poway, the civic centre and Poway Road (zones 2, 3, 4 of docs/ZONES.md): what is so here and nowhere else. See docs/TOWNS.md, docs/towns/old-poway.md.
 import { partsFor, preview } from './old-poway/parts.js';
-import { depot } from './old-poway/park.js';
+import { depot } from './old-poway/depot.js';
 import { loop, train } from './old-poway/rail.js';
 import { barn } from './old-poway/barn.js';
 import { hall, bandstand, plaza, museum, parking, nelson, porter, pottery, walks, market } from './old-poway/green.js';
