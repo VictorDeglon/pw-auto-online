@@ -94,8 +94,8 @@ vec3 gBump(vec3 eye, vec3 n, float h, float fd) { vec3 sx = dFdx(eye), sy = dFdy
     else { float f = gn(vec3(P.x * 20.0, P.y * 95.0, P.z * 17.0) + gn(P * 48.0) * 1.5), g2 = gn(vec3(P.x * 20.0, P.y * 80.0, P.z * 15.0) + 31.0 + gn(P * 40.0)); col = mix(col, gT.rgb, smoothstep(0.55, 0.56 + px * 60.0, g2)); col = mix(col, gC.rgb * 0.13, smoothstep(0.54, 0.55 + px * 60.0, f)); } }
   if (gR.x > 0.36 && gR.x < 0.62 && metal > 0.3 && pat == 0) { float g = gn(P * 1900.0) * 0.6 + small * 0.4; h += (g - 0.5) * 0.000045 * kF; rough += (g - 0.5) * 0.1 * kF; } // blasted before it was blacked: a fine dry grain
   if (poly > 0.5) { float g = small * 0.6 + gn(P * 1500.0) * 0.4; h += (g - 0.5) * 0.00005 * kF * (1.0 - 0.75 * rub); rough += (g - 0.5) * 0.12 * kF; } // moulded: a fine sand grain, polished off where it is held
-  if (pat == 1 || pat == 8) { float f = pat == 8 ? 900.0 : 620.0; vec2 d = vec2(q.x + q.y * 0.62, q.x - q.y * 0.62) * f, t = abs(fract(d) - 0.5) * 2.0; float k = 1.0 - smoothstep(0.35, 1.1, f * px), c = min(t.x, t.y); h += c * 0.00042 * k; ao *= mix(0.8, 0.32 + 0.68 * smoothstep(0.0, 0.6, c), k); rough += 0.06 + 0.12 * sunk; edge = max(edge, smoothstep(0.75, 1.0, c) * 0.55 * k); }
-  if (pat == 2) { float s2 = gn(P * 900.0 + 7.0); h += smoothstep(0.32, 0.74, s2) * 0.0003 * kF; ao *= mix(0.88, 0.5 + 0.5 * smoothstep(0.3, 0.7, s2), kF); rough += 0.08; }
+  if (pat == 1 || pat == 8) { float f = pat == 8 ? 900.0 : 620.0; vec2 d = vec2(q.x + q.y * 0.62, q.x - q.y * 0.62) * f, t = abs(fract(d) - 0.5) * 2.0; float k = 1.0 - smoothstep(0.35, 1.1, f * px), c = min(t.x, t.y); h += c * 0.00042 * k; ao *= mix(0.8, 0.32 + 0.68 * smoothstep(0.0, 0.6, c), k); rough += 0.06 + 0.12 * sunk + 0.13 * (1.0 - k); edge = max(edge, smoothstep(0.75, 1.0, c) * 0.55 * k); }
+  if (pat == 2) { float s2 = gn(P * 900.0 + 7.0); h += smoothstep(0.32, 0.74, s2) * 0.0003 * kF; ao *= mix(0.88, 0.5 + 0.5 * smoothstep(0.3, 0.7, s2), kF); rough += 0.08 + 0.1 * (1.0 - kF); }
   if (pat == 3 || pat == 4) { float s3 = (pat == 4 ? gP.z : an.x > an.y ? P.y : P.x), l = gn(vec3(s3 * 5200.0, pat == 4 ? 0.0 : P.z * 24.0, gU.w * 9.0)) * 0.6 + gn(vec3(s3 * 12000.0, pat == 4 ? 1.0 : P.z * 40.0, 2.0)) * 0.4, k = 1.0 - smoothstep(0.00006, 0.00035, px); h += (l - 0.5) * 0.000018 * k; rough += (l - 0.5) * 0.16 * k + 0.05 * (1.0 - k); col *= 1.0 + (l - 0.5) * 0.14 * k; }
   // wear: thin first, then through to what is under it. High where it is exposed or handled; scanned scratches and a slow noise break it up
   float brk = gn(P * vec3(260.0, 260.0, 95.0) + 21.0), w0 = edge * edge * (0.36 + 0.3 * brk) + rub * 0.26 + (big - 0.5) * 0.66 + (mid - 0.5) * 0.42 + sA.g * 0.14 + (use - 0.5) * 0.62; w0 *= gR.z * smoothstep(0.0, 0.35, edge * 0.75 + rub * 0.75) ; float soft = 0.05 + px * 40.0;
@@ -113,9 +113,10 @@ vec3 gBump(vec3 eye, vec3 n, float h, float fd) { vec3 sx = dFdx(eye), sy = dFdy
   float marks = sB.b * (0.35 + 0.65 * smoothstep(0.35, 0.65, gn(P * 24.0 + 5.0))); rough += marks * 0.13 * (1.0 - smoothstep(0.4, 0.75, rough)) + (sA.b - 0.5) * 0.12 + scr * 0.1 + (big - 0.5) * 0.09; h -= scr * 0.00003 + (1.0 - smoothstep(0.3, 0.7, mid)) * 0.000006 * metal; col *= 0.94 + 0.12 * mid;
   if (gK == ${id('lens')}) col = mix(vec3(0.075, 0.03, 0.12), vec3(0.03, 0.1, 0.055), pow(1.0 - clamp(dot(vO, gN), 0.0, 1.0), 1.6) + 0.35 * (big - 0.5)); // the coating
   if (uHot > 0.0) { float hz = uHot * smoothstep(0.35, 0.8, soot); totalEmissiveRadiance += vec3(1.0, 0.13, 0.02) * hz * hz * 0.5; }
-  diffuseColor.rgb = max(col, vec3(0.0)); roughnessFactor = clamp(rough + 0.25 * smoothstep(0.0003, 0.003, px) * metal * 0.4, 0.05, 1.0); metalnessFactor = clamp(metal, 0.0, 1.0); normal = gBump(-vViewPosition, normal, h, faceDirection); gAO = clamp(ao, 0.0, 1.0);
+  diffuseColor.rgb = max(col, vec3(0.0)); roughnessFactor = clamp(rough + 0.25 * smoothstep(0.0003, 0.003, px) * metal * 0.4, 0.05, 1.0); metalnessFactor = clamp(metal, 0.0, 1.0); vec3 n0 = normal; normal = gBump(-vViewPosition, normal, h, faceDirection); gAO = clamp(ao, 0.0, 1.0); float gRag;
+  { vec3 dn = normal - n0, nx = dFdx(normal), ny = dFdy(normal); gRag = min(0.25 * (dot(nx, nx) + dot(ny, ny)) + 0.6 * dot(dn, dn) * smoothstep(0.00008, 0.0006, px), 0.16); float a2 = roughnessFactor * roughnessFactor; roughnessFactor = sqrt(sqrt(min(a2 * a2 + gRag, 1.0))); } // slopes finer than a pixel are roughness, not glitter
   { bool turned = pat == 4; vec3 td = turned ? cross(vec3(0.0, 0.0, 1.0), gN) : an.z > 0.92 ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0); td = (modelViewMatrix * vec4(td, 0.0)).xyz; td -= normal * dot(normal, td); float tl = length(td), clean = (1.0 - s4) * (1.0 - dust); gTan = tl > 1e-4 ? td / tl : vec3(0.0); gAnis = tl > 1e-4 ? metal * clean * (pat == 3 || turned ? 0.78 : gR.x < 0.37 ? 0.42 : 0.18) : 0.0; // which way it was cut
-    gOil = poly > 0.5 ? 0.12 * rub : gR.x > 0.8 || metal < 0.02 && wood < 0.5 ? 0.0 : clean * (wood > 0.5 ? 0.5 : 0.42 + 0.33 * seam + 0.5 * (big - 0.5)); gOil = clamp(gOil * (1.0 - 0.5 * scr), 0.0, 1.0); gFilmA = 0.014 + 0.03 * marks + 0.02 * (1.0 - kF); } }
+    gOil = poly > 0.5 ? 0.12 * rub : gR.x > 0.8 || metal < 0.02 && wood < 0.5 ? 0.0 : clean * (wood > 0.5 ? 0.5 : 0.42 + 0.33 * seam + 0.5 * (big - 0.5)); gOil = clamp(gOil * (1.0 - 0.5 * scr), 0.0, 1.0); gFilmA = 0.014 + 0.03 * marks + 0.02 * (1.0 - kF); gFilmA = sqrt(gFilmA * gFilmA + gRag); } }
 #include <normal_fragment_maps>`; // (the rain of src/patina.js lies over it)
   // light on machined and oiled metal: a highlight drawn out across the cutter's lines (gAnis, along gTan), and the thin sharp shine of the oil over it (gOil)
   const GD = /* glsl */`#include <lights_physical_pars_fragment>
@@ -144,8 +145,10 @@ ${THREE.ShaderChunk.lights_fragment_maps.replace(/getIBLRadiance\(\s*geometryVie
 #if NUM_HEMI_LIGHTS > 0
   radiance += mix(hemisphereLights[0].groundColor, hemisphereLights[0].skyColor, smoothstep(-0.12 - material.roughness * 0.5, 0.12 + material.roughness * 0.5, rw.y)) * 1.4; sharp = radiance;
 #endif
-#else
+#elif defined(GUN_FINE)
   if (film > 0.004 && uRoom.x <= 0.0) sharp = getIBLRadiance(geometryViewDir, geometryNormal, 0.16);
+#else
+  sharp = radiance;
 #endif
   if (uRoom.x > 0.0) { vec3 wp = cameraPosition + transpose(mat3(viewMatrix)) * -vViewPosition; radiance = gRoomSee(wp, rw, material.roughness); if (film > 0.004) sharp = gRoomSee(wp, inverseTransformDirection(r0, viewMatrix), 0.14); iblIrradiance = PI * mix(mix(uRoomC[0], uRoomC[1], smoothstep(0.1, -0.9, nw.y)), uRoomC[2] + vec3(uRoom.w * 0.06), smoothstep(-0.3, 0.9, nw.y)); }
   if (uLastK.x > 0.0 && rv.z < -0.02) { vec2 s = rv.xy * uLastK.yz / -rv.z, e = smoothstep(vec2(1.0), vec2(0.72), abs(s)); float k = e.x * e.y * smoothstep(0.02, 0.3, -rv.z) * uLastK.w; vec3 seen = texture2D(uLast, s * 0.5 + 0.5).rgb * uLastK.x; radiance = mix(radiance, seen, k); sharp = mix(sharp, seen, k); }
@@ -169,7 +172,7 @@ ${THREE.ShaderChunk.lights_fragment_maps.replace(/getIBLRadiance\(\s*geometryVie
     m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 1 }); m.name = 'gun'; if (fine) m.defines.GUN_FINE = 1; m.userData.patina = { style: 'none' }; m.envMapIntensity = 1.25;
     const u = m.userData.u = { uTab: { value: table(fin) }, uSheet: { value: sheet }, uUse: { value: new THREE.Vector4(USE[copy & 7], copy * 0.73, copy * 1.31, copy * 0.41) }, uHot: { value: 0 }, uSelf: { value: self(fin) }, uVox: { value: vox.tex }, uVoxAt: { value: vox.at }, uVoxN: { value: vox.n }, ...seen };
     m.onBeforeCompile = s => { Object.assign(s.uniforms, u); s.vertexShader = s.vertexShader.replace('#include <common>', PV).replace('#include <begin_vertex>', MV); s.fragmentShader = s.fragmentShader.replace('#include <common>', PF).replace('#include <normal_fragment_maps>', MF).replace('#include <lights_fragment_begin>', LF).replace('#include <lights_fragment_maps>', RF()).replace('#include <lights_physical_pars_fragment>', GD).replace('#include <aomap_fragment>', AF); };
-    m.customProgramCacheKey = () => 'gun-finish-4' + (fine ? 'f' : ''); mats.set(k, m); return m;
+    m.customProgramCacheKey = () => 'gun-finish-5' + (fine ? 'f' : ''); mats.set(k, m); return m;
   }
   // once a frame: what is on the screen (POST.R.last, the frame before) and the camera it was seen with; null: nothing
   function see(last, cam, k = 0.85) { const K = seen.uLastK.value; if (!last || !cam) { K.x = 0; return; } seen.uLast.value = last.tex; const e = cam.projectionMatrix.elements; K.set(last.k, e[0], e[5], k); }
