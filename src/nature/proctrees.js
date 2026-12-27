@@ -118,7 +118,7 @@ function palmPinnaLeaf(r, dead = false, queen = false) { // a date-palm frond se
 // (tools/nature/pack_bark.py). One texture is two tiles, the upper turned half round, 0.6 x 1.2 m; the height goes in its
 // alpha, and the near plants' shader cuts the furrows from it (vegetation.js), up to `deep` metres.
 // (the two run into each other over a hand's width at each join, whichever stands higher in front)
-const BARKS = { grey: [0, 0.02], gum: [1, 0.005], syc: [2, 0.006], manz: [3, 0.008], brown: [4, 0.012], pine: [5, 0.022], birch: [1, 0.004] }; // (a birch's is the smooth one, painted: birchPaint)
+const BARKS = { grey: [0, 0.03], gum: [1, 0.007], syc: [2, 0.009], manz: [3, 0.011], brown: [4, 0.019], pine: [5, 0.034], birch: [1, 0.005] }; // (a birch's is the smooth one, painted: birchPaint)
 let barkPx = null; const barkSheet = base => barkPx || (barkPx = imagePixels(base + '../../nature/bark.webp').catch(e => { barkPx = null; throw e; }));
 // a birch's paper over smooth bark (d: rgba, height in alpha; n wide, 2n high, repeating both ways): chalk white going pink-tan in places, dark
 // lenticels lying across it, thin sheets lifting along their edges, black scars where limbs were
