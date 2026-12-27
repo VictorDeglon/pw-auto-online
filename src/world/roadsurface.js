@@ -90,10 +90,12 @@ function atLeast(r, w) {
     const s = (L[k * 2] - x) * -dz + (L[k * 2 + 1] - z) * dx < 0 ? -1 : 1, ox = -dz / l * s * w / 2, oz = dx / l * s * w / 2; L[k * 2] = x + ox; L[k * 2 + 1] = z + oz; R[k * 2] = x - ox; R[k * 2 + 1] = z - oz; gap[k] = w; }
 }
 const inMedian = (m, x, z) => { let c = false; const n = m.L.length / 2, N = n * 2, px = k => k < n ? m.L[k * 2] : m.R[(N - 1 - k) * 2], pz = k => k < n ? m.L[k * 2 + 1] : m.R[(N - 1 - k) * 2 + 1]; for (let i = 0, j = N - 1; i < N; j = i++) if ((pz(i) > z) !== (pz(j) > z) && x < (px(j) - px(i)) * (z - pz(i)) / (pz(j) - pz(i)) + px(i)) c = !c; return c; };
+// given (opts.given): roads whose heights are worked out beforehand (src/world/grades.js: the outer tiles). They keep them: no smoothing, no lift, no pin; the
+// paths and drives between them, which have none, come in at theirs. Their bridges, and tunnels ('t', a layer under 0: like a deck, but the ground lies over it), come with them.
 export class RoadSurface {
   // roads: D.roads ([nameIdx, type, width, pts, mph]); buildings: D.buildings
   constructor(roads, buildings, opts = {}) {
-    this.roads = roads; this.band = opts.band ?? 16; this.flush = opts.flush && opts.flush.length ? { lines: opts.flush, grid: null } : null; this.pave = opts.pave || []; // (data/medians.json: flush, where a divided street's middle is only painted; pave, the bare bits its junctions leave, [x0, z0, x1, z1] in tenths of a metre)
+    this.roads = roads; this.bank = !!opts.bank; this.shelf = this.bank ? 1.2 : FLAT; this.band = opts.band ?? (this.bank ? 26 : 16); /* (bank: the outer tiles: the land keeps its shape beside a road, _bank) */ this.flush = opts.flush && opts.flush.length ? { lines: opts.flush, grid: null } : null; this.pave = opts.pave || []; // (data/medians.json: flush, where a divided street's middle is only painted; pave, the bare bits its junctions leave, [x0, z0, x1, z1] in tenths of a metre)
     let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
     for (const r of roads) { const p = r[3]; for (let k = 0; k < p.length; k += 2) { x0 = Math.min(x0, p[k]); x1 = Math.max(x1, p[k]); z0 = Math.min(z0, p[k + 1]); z1 = Math.max(z1, p[k + 1]); } }
     this.x0 = x0 - 40; this.z0 = z0 - 40;
@@ -122,18 +124,18 @@ export class RoadSurface {
       else { this.sw[i] = t <= 3 ? 2.0 : 1.2; this.curb[i] = 0; }                           // rural: dirt shoulder
     }
     // bridges: the stretches OpenStreetMap marks as one ([s0, s1] metres along), merged and kept inside the road
-    this.spans = new Array(n).fill(null); this.dcells = null;
+    this.spans = new Array(n).fill(null); this.dcells = null; this.given = opts.given || null; if (this.given) this.LIFT = new Map(); // (none to work out)
     if (opts.levels) {
       for (const [k, list] of Object.entries(opts.levels)) { const i = +k; if (!(i < n) || !roads[i]) continue;
-        const sp = list.filter(v => v[3] === 'b' && v[2] >= 1).map(v => [Math.max(0, warped(roads[i], v[0])), Math.min(this.len[i], warped(roads[i], v[1])), v[2]]).filter(v => v[1] - v[0] >= 4).sort((a, b) => a[0] - b[0]);
-        const m = []; for (const v of sp) { const l = m[m.length - 1]; if (l && v[0] <= l[1] + 2) { l[1] = Math.max(l[1], v[1]); l[2] = Math.max(l[2], v[2]); } else m.push(v); } // ([s0, s1, OSM layer])
+        const sp = list.filter(v => (v[3] === 'b' && v[2] >= 1) || (this.given && (v[3] === 't' || v[3] === 'w'))).map(v => [Math.max(0, warped(roads[i], v[0])), Math.min(this.len[i], warped(roads[i], v[1])), v[2], v[3]]).filter(v => v[1] - v[0] >= 4).sort((a, b) => a[0] - b[0]);
+        const m = []; for (const v of sp) { const l = m[m.length - 1]; if (l && v[0] <= l[1] + 2 && l[3] === v[3]) { l[1] = Math.max(l[1], v[1]); l[2] = Math.max(l[2], v[2]); } else m.push(v); } // ([s0, s1, OSM layer, 'b' a bridge, 't' a tunnel, 'w' on a fill between two walls])
         if (m.length) this.spans[i] = m; }
       this._extendSpans(); // (a road that is all bridge: a shoulder and a barrier, no curb; a long road keeps its walks off the deck)
       // a short stretch between two bridge pieces of the same way (over a median, at a joint the map split) is deck too
       const endDeck = (j, e) => { const sj = this.spans[j]; return !!sj && (e ? sj[sj.length - 1][1] >= this.len[j] - 1 : sj[0][0] <= 1); };
       for (let i = 0; i < n; i++) { if (this.spans[i] || !roads[i] || !(this.len[i] <= 45)) continue;
         const a = this._cont(i, 0), b = this._cont(i, 1);
-        if (a >= 0 && b >= 0 && endDeck(a >> 1, a & 1) && endDeck(b >> 1, b & 1)) this.spans[i] = [[0, this.len[i], Math.min(this.spans[a >> 1][0][2], this.spans[b >> 1][0][2])]]; }
+        if (a >= 0 && b >= 0 && endDeck(a >> 1, a & 1) && endDeck(b >> 1, b & 1)) this.spans[i] = [[0, this.len[i], Math.min(this.spans[a >> 1][0][2], this.spans[b >> 1][0][2]), 'b']]; }
       // a deck stopping within a metre of its road's end (everything else counts it as reaching the end) reaches it: a
       // gap of a few tenths left a sliver of ground road at the joint, and no deck drawn there
       for (let i = 0; i < n; i++) { const m = this.spans[i]; if (!m) continue; if (m[0][0] <= 1) m[0][0] = 0; if (m[m.length - 1][1] >= this.len[i] - 1) m[m.length - 1][1] = this.len[i]; }
@@ -496,7 +498,7 @@ export class RoadSurface {
   // nearest, so a long bench never swallows a parallel street and a wide walk never takes the asphalt of the carriageway
   // beside it (score: metres past this road's asphalt edge, negative on it)
   paint(i) {
-    const p = this.roads[i][3], w2 = this.roads[i][2] / 2, edge = w2 + this.sw[i], r = edge + FLAT + this.band + CELL, sp = this.spans && this.spans[i];
+    const p = this.roads[i][3], w2 = this.roads[i][2] / 2, edge = w2 + this.sw[i], r = edge + this.shelf + this.band + CELL, sp = this.spans && this.spans[i];
     // where it meets a deck its ground ends square (a round end would lie out over the road under the bridge's end)
     const dEnd = e => { if (!this.dcells) return false; const c = this._cont(i, e); if (c < 0) return false; const j = c >> 1, sj = this.spans[j]; return !!sj && ((c & 1) ? sj[sj.length - 1][1] >= this.len[j] - 1 : sj[0][0] <= 1); };
     const cut0 = dEnd(0), cut1 = dEnd(1), last = p.length - 4;
@@ -548,16 +550,16 @@ export class RoadSurface {
   // lower road's edge, or short of it): on along the road, and into the next piece where it runs out
   _extendSpans() {
     const orig = this.spans.map(v => v && v.map(q => q.slice())), inOrig = (j, s) => !!orig[j] && orig[j].some(v => s >= v[0] - 2 && s <= v[1] + 2);
-    const add = (j, a, b, l) => { a = Math.max(0, a); b = Math.min(this.len[j], b); if (!(b - a >= 1)) return; const sp = (this.spans[j] || []).concat([[a, b, l]]).sort((u, v) => u[0] - v[0]), m = [];
-      for (const v of sp) { const q = m[m.length - 1]; if (q && v[0] <= q[1] + 2) { q[1] = Math.max(q[1], v[1]); q[2] = Math.max(q[2], v[2]); } else m.push(v.slice()); } this.spans[j] = m; };
+    const add = (j, a, b, l, kd = 'b') => { a = Math.max(0, a); b = Math.min(this.len[j], b); if (!(b - a >= 1)) return; const sp = (this.spans[j] || []).concat([[a, b, l, kd]]).sort((u, v) => u[0] - v[0]), m = [];
+      for (const v of sp) { const q = m[m.length - 1]; if (q && v[0] <= q[1] + 2 && (q[3] === v[3] || v[1] <= q[1])) { q[1] = Math.max(q[1], v[1]); q[2] = Math.max(q[2], v[2]); } else if (q && v[0] < q[1]) { if (v[3] === 'w') m.push([q[1], v[1], v[2], v[3]]); else { q[1] = Math.max(q[0], v[0]); m.push(v.slice()); } } else m.push(v.slice()); } this.spans[j] = m; };
     let ext = 0;
     for (let i = 0; i < orig.length; i++) { if (!orig[i]) continue;
-      for (const [s0, s1, l] of orig[i]) for (const [s, j, sj, sn] of this._crossings(i, s0 - 30, s1 + 30)) {
+      for (const [s0, s1, l, kd] of orig[i]) if (kd !== 'w') for (const [s, j, sj, sn] of this._crossings(i, s0 - 30, s1 + 30)) {
         if (inOrig(j, sj)) continue; // (that one's the bridge, over this one)
         const hw = (this.roads[j][2] / 2 + this.sw[j] + 1.5) / Math.max(0.35, sn), a = Math.min(s0, s - hw), b = Math.max(s1, s + hw);
-        if (a < s0 - 0.5 || b > s1 + 0.5) ext++; add(i, a, b, l);
-        if (a < 0) { const c = this._cont(i, 0); if (c >= 0) { const k = c >> 1, L = this.len[k]; if (c & 1) add(k, L + a, L, l); else add(k, 0, -a, l); } }
-        if (b > this.len[i]) { const c = this._cont(i, 1), m = b - this.len[i]; if (c >= 0) { const k = c >> 1, L = this.len[k]; if (c & 1) add(k, L - m, L, l); else add(k, 0, m, l); } }
+        if (a < s0 - 0.5 || b > s1 + 0.5) ext++; add(i, a, b, l, kd);
+        if (a < 0) { const c = this._cont(i, 0); if (c >= 0) { const k = c >> 1, L = this.len[k]; if (c & 1) add(k, L + a, L, l, kd); else add(k, 0, -a, l, kd); } }
+        if (b > this.len[i]) { const c = this._cont(i, 1), m = b - this.len[i]; if (c >= 0) { const k = c >> 1, L = this.len[k]; if (c & 1) add(k, L - m, L, l, kd); else add(k, 0, m, l, kd); } }
       } }
     this.spanExt = ext;
   }
@@ -601,7 +603,7 @@ export class RoadSurface {
     const M = this._multi.get(o); if (M !== undefined) ri = this._pick(M, ri, x, z);
     const q = this._near(ri, x, z, out || this._q);
     if (this.spans[ri] && this.inSpan(ri, q.s, -0.5)) return null; // under its own deck: the ground (or the road below) there
-    const r = this.roads[ri][2] / 2 + this.sw[ri] + FLAT + this.band;
+    const r = this.roads[ri][2] / 2 + this.sw[ri] + this.shelf + this.band;
     return q.d <= r ? q : null;
   }
   // which of the roads whose asphalt reaches into its cell a point belongs to: the one it's on (of two, the one that has the
@@ -619,7 +621,7 @@ export class RoadSurface {
   _past(j, q) { return this.len[j] > 1 && (q.s < 0.01 || q.s > this.len[j] - 0.01) && Math.abs((q.x - q.cx) * q.tx + (q.z - q.cz) * q.tz) > 0.02; } // out past road j's end (a bulb is all end: it has none)
   // road a has the junction, b gives way: the one that runs through where the other ends (in one piece, or on into the next piece of
   // its street), then the wider, then the first in the list
-  _dom(a, b) { const o = this._over.has(a * 65536 + b); if (o !== this._over.has(b * 65536 + a)) return o; const wa = this.roads[a][2], wb = this.roads[b][2]; return wa !== wb ? wa > wb : a < b; }
+  _dom(a, b) { const G = this.given; if (G && !G[a] !== !G[b]) return !!G[a]; const o = this._over.has(a * 65536 + b); if (o !== this._over.has(b * 65536 + a)) return o; const wa = this.roads[a][2], wb = this.roads[b][2]; return wa !== wb ? wa > wb : a < b; }
   // the points roads share: which of two streets runs through (_over), where one gives way in its middle (_mids), and to whom at its
   // ends (_gives[ri][end]: the roads it gives way to there, its own street's next piece left out)
   _planNodes() {
@@ -648,6 +650,9 @@ export class RoadSurface {
         let m = this._mids.get(b.i); if (!m) this._mids.set(b.i, m = []); if (!m.some(v => Math.abs(v.s - b.s) < 1)) m.push({ s: b.s, js, r }); }
   }
   _goesOn(a, b) { const wa = this.roads[a.i][2], wb = this.roads[b.i][2]; return a.dx * b.dx + a.dz * b.dz < -0.8 && Math.min(wa, wb) > Math.max(wa, wb) * 0.45; } // one street in two pieces
+  spanAt(ri, s, margin = 0) { const sp = this.spans[ri]; if (sp) for (const v of sp) if (s >= v[0] - margin && s <= v[1] + margin) return v; return null; }
+  lowestDeck(x, z, terrainAt) { // the lowest deck over the ground at (x, z), or Infinity
+    if (!this.dcells) return Infinity; const l = this.dlist.get(this.dcellAt(x, z)); let h = Infinity; if (l) for (const ri of l) { const q = this.deckOf(ri, x, z, terrainAt, this._ql || (this._ql = {})); if (q && !q.tube && q.h < h) h = q.h; } return h; }
   // within (margin m of) one of road ri's bridge spans at s metres along
   inSpan(ri, s, margin = 0) { const sp = this.spans[ri]; if (sp) for (const v of sp) if (s >= v[0] - margin && s <= v[1] + margin) return true; return false; }
   // the nearest point of road ri to (x, z): fills q { road, d, cx, cz, tx, tz, s, x, z }
@@ -685,7 +690,8 @@ export class RoadSurface {
     const o = gz * this.nx + gx; if (!this.dcells[o]) return null;
     const l = this.dlist.get(o), q = out || this._qd || (this._qd = {}), C = this._qc || (this._qc = []); let nc = 0, best = null, bh = -Infinity, bd = 0.85;
     for (const ri of l) { const t = C[nc] || (C[nc] = {}); if (!this.deckOf(ri, x, z, terrainAt, t)) continue; nc++;
-      const ok = y === y ? y > t.h - 2.5 && t.h > bh : fx || fz ? Math.abs(fx * t.tx + fz * t.tz) > bd : t.h > bh;
+      const ok = t.tube ? (y === y ? y > t.h - 2.5 && y < t.h + 4.6 && t.h > bh : (fx || fz) && Math.abs(fx * t.tx + fz * t.tz) > bd) // (a tunnel: whoever is down in it, not who walks over it)
+        : y === y ? y > t.h - 2.5 && t.h > bh : fx || fz ? Math.abs(fx * t.tx + fz * t.tz) > bd : t.h > bh;
       if (ok) { best = t; bh = t.h; if (y !== y && (fx || fz)) bd = Math.abs(fx * t.tx + fz * t.tz); } }
     if (!best) return null;
     // two decks side by side (the carriageways) overlap by their shoulders and are drawn as one, cut at the line halfway
@@ -701,7 +707,7 @@ export class RoadSurface {
     const q = this._near(ri, x, z, out || this._qd || (this._qd = {}));
     if (q.d > this.roads[ri][2] / 2 + this.sw[ri] + DECK_EDGE || !this.inSpan(ri, q.s, CELL / 2 + 0.5)) return null; // (half a cell past its ends: the ground's raster stops a cell short, square, and the two meet level)
     const ax = (x - q.cx) * q.tx + (z - q.cz) * q.tz; if ((q.s < 0.01 && ax < -(CELL / 2 + 0.5)) || (q.s > this.len[ri] - 0.01 && ax > CELL / 2 + 0.5)) return null; // (out past the road's end: the deck ends square)
-    if (where) return q;
+    q.tube = this.spans[ri][0][2] < 0; q.road = ri; if (where) return q;
     q.h = this.profileAt(ri, q.s, terrainAt); return q.h === q.h ? q : null;
   }
   // a long road's segments in blocks of SEGS, each block's bounding box, and the length along the road at each point
@@ -880,12 +886,29 @@ export class RoadSurface {
     const rd = this.curb[ri] ? Math.max(this.rampDrop(x, z), this.mouthDrop(ri, q, d - w2)) : 0;
     if (q.d <= w2 + sw) return walk - rd;
     const bed = walk - BENCH - rd;
-    if (q.d <= w2 + sw + FLAT) return bed;
+    if (q.d <= w2 + sw + this.shelf) return bed; if (this.bank) return this._bank(ri, q, x, z, bed, terrainAt);
     const t = Math.min(1, (q.d - w2 - sw - FLAT) / this.band), s = t * t * (3 - 2 * t), n = terrainAt(x, z);
     return n === null || n === undefined ? bed : bed + (n - bed) * s;
   }
+  // The ground beside a road, on land that keeps its own shape: at the road's edge it is as far above or below the land there as the road was built (its fill or its
+  // cut), and that goes out in a bank of about 1 in 2, back to the land as it lies. Between two roads each has its say, the nearer the more, so a hillside street stands over the one below it on
+  // one slope from walk to walk, not on two shelves with a cliff between. ri, q: the nearest road; bed: the ground at its walk's back
+  _bank(ri, q, x, z, bed, terrainAt) {
+    const n0 = terrainAt(x, z); if (n0 === null || n0 === undefined) return bed; const { C, grid, seg } = this._xgrid(), B = this._bk || (this._bk = { stamp: new Int32Array(seg.length / 7), t: 0, best: new Map() }), M = B.best; M.clear(); B.t++;
+    const gx = Math.floor(x / C), gz = Math.floor(z / C), FULL = this.band + this.shelf;
+    for (let a = gx - 1; a <= gx + 1; a++) for (let b = gz - 1; b <= gz + 1; b++) { const l = grid.get(a * 65536 + b); if (l) for (const id of l) { if (B.stamp[id] === B.t) continue; B.stamp[id] = B.t; const o = id * 7, j = seg[o], ux = seg[o + 3] - seg[o + 1], uz = seg[o + 4] - seg[o + 2], t = Math.max(0, Math.min(1, ((x - seg[o + 1]) * ux + (z - seg[o + 2]) * uz) / (ux * ux + uz * uz || 1))), px = seg[o + 1] + ux * t, pz = seg[o + 2] + uz * t, d = Math.hypot(x - px, z - pz), m = M.get(j);
+      if (d > this.roads[j][2] / 2 + this.sw[j] + FULL || (m && m[0] <= d)) continue; const s = seg[o + 5] + seg[o + 6] * t; const w = this.spans[j] ? this.spanAt(j, s, 0.5) : null; if (w && w[3] !== 'w') continue; if (m) { m[0] = d; m[1] = px; m[2] = pz; m[3] = s; m[4] = !!w; } else M.set(j, [d, px, pz, s, !!w]); } }
+    let H = 0, W = 0; if (!M.has(ri)) M.set(ri, [q.d, q.cx, q.cz, q.s]);
+    for (const [j, [d, px, pz, s, wall]] of M) { const hw = this.hw(j, s), e = hw + this.sw[j] + this.shelf; let off = Math.max(0, d - e), k = d > 0.01 ? Math.min(1, e / d) : 1, ex = px + (x - px) * k, ez = pz + (z - pz) * k;
+      if (s < 0.01 || s > this.len[j] - 0.01) { const p = this.roads[j][3], n = p.length, f = s < 0.01, ax = f ? p[0] - p[2] : p[n - 2] - p[n - 4], az = f ? p[1] - p[3] : p[n - 1] - p[n - 3], l = Math.hypot(ax, az) || 1, a = ((x - px) * ax + (z - pz) * az) / l, b = ((x - px) * -az + (z - pz) * ax) / l, a1 = Math.min(a, this.shelf), b1 = Math.max(-e, Math.min(e, b)); // past its end: that ends square, across the road
+        if (a > 0) { off = Math.hypot(a - a1, b - b1); ex = px + (ax * a1 - az * b1) / l; ez = pz + (az * a1 + ax * b1) / l; } }
+      const n1 = terrainAt(ex, ez); if (n1 === null || n1 === undefined) continue;
+      const h = j === ri ? bed : this.profileAt(j, s, terrainAt) - CROWN * hw + (this.curb[j] ? CURB_H : 0); if (!(h === h)) continue; const dl = h - n1; if (wall && dl > -0.2) continue; const /* (a walled road's fill stays between its walls; its cutting is a slope like any) */ L = Math.min(this.band, Math.max(5, 2.7 * Math.abs(dl))), w = 1 / (off * off + 0.05); W += w; if (off < L) H += w * dl * (1 - ease(off / L)); }
+    return W > 0 ? n0 + H / W : bed;
+  }
   // smoothed centre-line height at distance s along road ri (built on first use from the natural terrain)
   profileAt(ri, s, terrainAt) {
+    const G = this.given && this.given[ri]; if (G) { const n = G.length, x = Math.min(n - 1.001, pidx(n, this.len[ri], s)), i = Math.floor(x); return G[i] + (G[i + 1] - G[i]) * (x - i); }
     let P = (this.prof || (this.prof = []))[ri];
     if (P && this.prov[ri] !== undefined && this.prov[ri] !== this.epoch()) P = null; // built short of ground that may be here now
     if (!P) {
@@ -914,12 +937,13 @@ export class RoadSurface {
       const pinL = Math.min(40, Math.max(this.len[ri] * 0.45, Math.min(this.len[ri], 16))); // (no shorter than 16 m, or the whole piece: tighter threw a hump)
       for (const end of [0, 1]) {
         const ex = end ? p[p.length - 2] : p[0], ez = end ? p[p.length - 1] : p[1], E = (this._gives.get(ri) || [])[end];
-        if (E && !(this.dcells && this._deckEnd(ri, end))) { const js = E.js.filter(j => !this.spans[j] || !this.inSpan(j, this._near(j, ex, ez, {}).s, 1)); if (js.length) pins.push({ s: end ? this.len[ri] : 0, js, r: E.r }); }
-        if (this.dcells && this._deckEnd(ri, end)) continue; // a bridge's end and the approach meeting it: both carry the deck's height already (_lifts); the ground there is the road under it
+        if (E && !(this.dcells && !this.given && this._deckEnd(ri, end))) { const js = E.js.filter(j => !this.spans[j] || !this.inSpan(j, this._near(j, ex, ez, {}).s, 1)); if (js.length) pins.push({ s: end ? this.len[ri] : 0, js, r: E.r }); }
+        if (this.dcells && !this.given && this._deckEnd(ri, end)) continue; // a bridge's end and the approach meeting it: both carry the deck's height already (_lifts); the ground there is the road under it
         let q = this.query(ex, ez, {}); // own object: the caller is still holding this._q
         if (q && q.road === ri) { // its own cell (two the same width, end to side): the road just past its end, if any
           const n2 = p.length, ox = end ? p[n2 - 2] - p[n2 - 4] : p[0] - p[2], oz = end ? p[n2 - 1] - p[n2 - 3] : p[1] - p[3], ol = Math.hypot(ox, oz) || 1;
           q = this.query(ex + ox / ol * (CELL + 1), ez + oz / ol * (CELL + 1), {}); if (q && q.road === ri) q = null; }
+        if (this.given) { const g = this._givenEnd(ri, end, ex, ez); if (g) q = g; } // (a road with its height given meets it here, on a bridge's end maybe: that height)
         if (!q) continue;
         const oj = q.road, dom = this._dom(oj, ri);
         if (!dom || q.d > this.roads[oj][2] / 2 + this.sw[oj] + 2) continue;
@@ -1036,6 +1060,11 @@ export class RoadSurface {
   // ---------------------------------------------------------------- bridges
   // whether road ri's end (0 start, 1 finish) is a bridge's end: its own span reaches it, or a road meeting it there
   // has its span reaching that point
+  _givenEnd(ri, end, x, z) { // the widest road with its height given that road ri's end is on
+    if (!this._ends || this._endsN !== this.roads.length) this._next(ri, end); let b = -1; const see = j => { if (j !== ri && this.given[j] && this.roads[j] && (b < 0 || this.roads[j][2] > this.roads[b][2])) b = j; };
+    for (const c of this._ends.get(Math.round(x * 2) + ',' + Math.round(z * 2)) || []) see(c >> 1); const E = (this._gives.get(ri) || [])[end]; if (E) E.js.forEach(see);
+    if (b < 0) return null; const q = this._near(b, x, z, { road: b }); q.road = b; return q.d < 3 ? q : null;
+  }
   _deckEnd(ri, end) {
     const L = this.len[ri], sp = this.spans[ri];
     if (sp && (end ? sp[sp.length - 1][1] >= L - 1 : sp[0][0] <= 1)) return true;

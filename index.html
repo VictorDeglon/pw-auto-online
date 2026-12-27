@@ -1089,7 +1089,7 @@ function heightAt0(x, z) {
 }
 // the graded strip beside a road where it stands above the terrain mesh (drawn by apron(); src/world/roadsurface.js apronAt)
 function benchOver(x, z, g) { if (PADS && PADS.at(x, z) !== null) return g; return benchOver0(x, z, g); }
-function benchOver0(x, z, g) { const b = ROADS && ROADS.apronAt ? ROADS.apronAt(x, z, terrainAt, coreMeshAt, inParkingLot) : null; return b !== null && b > g ? b : g; }
+function benchOver0(x, z, g) { const b = ROADS && ROADS.apronAt ? ROADS.apronAt(x, z, terrainAt, coreMeshAt, inParkingLot) ?? (OUTER.ready ? OUTER.apronAt(x, z, inParkingLot) : null) : null; return b !== null && b > g ? b : g; }
 // the ground as it was before any pad was graded into it (src/world/pads.js plans from this)
 function natAt(x, z) { const g = coreMeshAt(x, z); return g !== null ? benchOver0(x, z, g) : builtAt(x, z); }
 function builtAt(x, z) {
@@ -1492,9 +1492,9 @@ const faceN = (x, z, back, up) => { const l = Math.hypot(back, up) || 1; return 
 // into how many pieces an arc of `da` radians and radius R is drawn: no chord more than a centimetre off the round
 const arcN = (R, da) => Math.max(3, Math.ceil(Math.abs(da) / Math.min(0.35, Math.sqrt(0.08 / Math.max(0.2, R)))));
 let FAC = null; const FAC0 = [1, 1, STYLE.shed, 0]; // the facade of the wall being drawn (walls())
-let PAVE_DECK = -1; const _pdq = {}; // the road being paved when it has a bridge (buildLazy): its deck stretches lie on the deck
+let PAVE_DECK = -1, DECK_RS = null; const _pdq = {}; /* DECK_RS: an outer tile's road surface, when it is one of its roads */ // the road being paved when it has a bridge (buildLazy): its deck stretches lie on the deck
 function drapeAt(x, z) {
-  if (PAVE_DECK >= 0) { const q = ROADS.deckOf(PAVE_DECK, x, z, terrainAt, _pdq); if (q) return q.h; }
+  if (PAVE_DECK >= 0) { const q = DECK_RS ? OUTER.deckOf(DECK_RS, PAVE_DECK, x, z, _pdq) : ROADS.deckOf(PAVE_DECK, x, z, terrainAt, _pdq); if (q) return q.h; }
   if (ROADS && ROADS.onRoad(x, z, 0.5)) return builtAt(x, z);
   const g = MESH_READY ? meshAt(x, z) : null;
   return g !== null ? benchOver(x, z, g) : builtAt(x, z);
@@ -2171,9 +2171,9 @@ function curbEdge(gb, p, w2, sw, sg, pan) { walkRound().edge(gb, p, w2, sw, sg, 
 // (an outer tile's curbed road (RS its own surface, ri its own index) keeps the strip it always had: walk height, then
 // the terrain mesh or the walk's height, whichever is higher, down to the mesh 14 m out; heightAt has no strip there)
 const APRON_OUT = [0, 1.5, 4.5, 9, 14];
-function apron(ch, p, off, sg, ri, RS = ROADS) { // rings, heights and stops: src/world/roadsurface.js apronRings, apronY, apronStop (as apronAt answers them)
+function apron(ch, p, off, sg, ri, RS = ROADS) { // (RS: an outer tile's road surface, or ROADS) rings, heights and stops: src/world/roadsurface.js apronRings, apronY, apronStop (as apronAt answers them)
   const n = p.length / 2; if (n < 2 || !AER.ground || !ROADS) return;
-  const core = RS === ROADS && ri >= 0 && !!ROADS.apronRings, APRON = core ? ROADS.apronRings(ri) : APRON_OUT, curb = !core || !!ROADS.curb[ri], rows = []; let along = p.s0 || 0;
+  const core = ri >= 0 && !!RS.apronRings, APRON = core ? RS.apronRings(ri) : APRON_OUT, curb = !core || !!RS.curb[ri], under = RS === ROADS ? coreMeshAt : (x, z) => OUTER.meshAt(x, z), rows = []; let along = p.s0 || 0;
   for (let i = 0; i < n; i++) {
     let tx = 0, tz = 0;
     if (i > 0) { const dx = p[i * 2] - p[i * 2 - 2], dz = p[i * 2 + 1] - p[i * 2 - 1], l = Math.hypot(dx, dz) || 1; tx += dx / l; tz += dz / l; along += l; }
@@ -2182,10 +2182,10 @@ function apron(ch, p, off, sg, ri, RS = ROADS) { // rings, heights and stops: sr
     const tl = Math.hypot(tx, tz) || 1; tx /= tl; tz /= tl; const nx = -tz, nz = tx;
     let stop = null; // the apron ends where other paving starts: it used to climb over a road lower down (in a cut, across a median), a walk, a lot
     rows.push(APRON.map((d, k) => { if (stop) return stop; const oT = p.tp ? inset(p.tp, along, off) : off, o = oT + sg * d, x = p[i * 2] + nx * o, z = p[i * 2 + 1] + nz * o;
-      if (k > 0 && (core ? ROADS.apronStop(x, z, ri, inParkingLot) : ROADS.onAsphalt(x, z, 0.6))) { const o2 = oT + sg * APRON[k - 1] + sg * 0.05, x2 = p[i * 2] + nx * o2, z2 = p[i * 2 + 1] + nz * o2; return (stop = [x2, builtAt(x2, z2) + 0.04, z2]); }
+      if (k > 0 && (core ? RS.apronStop(x, z, ri, inParkingLot) : ROADS.onAsphalt(x, z, 0.6))) { const o2 = oT + sg * APRON[k - 1] + sg * 0.05, x2 = p[i * 2] + nx * o2, z2 = p[i * 2 + 1] + nz * o2; return (stop = [x2, builtAt(x2, z2) + 0.04, z2]); }
       if (PADS && PADS.at(x, z) !== null) { const g = meshAt(x, z); return [x, (g ?? builtAt(x, z)) - 0.1, z]; } // a graded house pad draws its own ground: under it
       if (!core) { const m = meshAt(x, z), b = builtAt(x, z); return [x, k === 0 ? b + 0.055 : k === APRON.length - 1 ? (m ?? b) : Math.max(m ?? -1e9, b), z]; }
-      const y = ROADS.apronY(k, APRON.length, builtAt(x, z), coreMeshAt(x, z), curb); return [x, y, z]; }));
+      const y = RS.apronY(k, APRON.length, builtAt(x, z), under(x, z), curb); return [x, y, z]; }));
   }
   { const K = APRON.length, S = rows.map(r => r.map(() => [0, 0, 0])), add = (s, a, b, c) => { const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2]; let x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx; if (y < 0) { x = -x; y = -y; z = -z; } for (const q of s) { q[0] += x; q[1] += y; q[2] += z; } }; // each corner's slope: the mean of the faces round it
     for (let i = 0; i < n - 1; i++) for (let k = 0; k < K - 1; k++) { const s = [S[i][k], S[i + 1][k], S[i + 1][k + 1], S[i][k + 1]]; add([s[0], s[1], s[2]], rows[i][k], rows[i + 1][k], rows[i + 1][k + 1]); add([s[0], s[2], s[3]], rows[i][k], rows[i + 1][k + 1], rows[i][k + 1]); }
@@ -2911,9 +2911,9 @@ function bigBoxGeom(slot, P, F, fr, roles, g, top, lip, wallC, WA, arr) {
 }
 // a chain's sign on a big box's entrance tower (bigBoxGeom): its parody mark (src/world/plazas/brands.js) on a panel,
 // faintly lit; made once per store and kept, hidden while the store is down
-const SIGN_MATS = new Map();
+const SIGN_MATS = new Map(), LITSIGN = (m, night) => { m.emissiveIntensity = 0.12 + night * 1.5; }; // (lamps inside the letters come on at dusk: they light in their own colour and glow)
 function boxSign(S) {
-  let mat = SIGN_MATS.get(S.key); if (!mat) { const t = brandLogo(THREE, S.key, 4.4); if (!t) return null; SIGN_MATS.set(S.key, mat = new THREE.MeshStandardMaterial({ map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.22, roughness: 0.55, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 })); }
+  let mat = SIGN_MATS.get(S.key); if (!mat) { const t = brandLogo(THREE, S.key, 4.4); if (!t) return null; SIGN_MATS.set(S.key, mat = new THREE.MeshStandardMaterial({ map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.12, roughness: 0.55, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 })); }
   const m = new THREE.Mesh(new THREE.PlaneGeometry(S.w, S.h), mat); m.position.set(S.x, S.y, S.z); m.rotation.y = Math.atan2(S.ox, S.oz); m.matrixAutoUpdate = false; m.updateMatrix(); m.name = 'sign:' + S.key; scene.add(m); return m;
 }
 // the upper storey of a two-storey wing (split: { q: its rectangle in the roofWings frame Wg, hi: its wall top }): where
@@ -4498,7 +4498,7 @@ function* paveRoadSteps(t, w, p, rd) {
   // (src/world/roadsurface.js planJunctions; the returns themselves: paveCorner); a cul-de-sac's bulb trims them too
   const J = ri >= 0 && RS.cuts ? RS.cuts[ri] : null, Lp = polyLen(p);
   const ends2 = (a0, a1) => [...(a0 ? [[-1, a0]] : []), ...(a1 ? [[Lp - a1, Lp + 1]] : [])];
-  const DK = ri >= 0 && RS === ROADS && ROADS.spans && ROADS.spans[ri] ? ROADS.spans[ri].map(v => [v[0] - 1, v[1] + 1]) : []; // a bridge's deck: no walk, curb, strip or shoulder (src/world/bridges.js: its barriers)
+  const DK = ri >= 0 && RS.spans && RS.spans[ri] ? RS.spans[ri].map(v => [v[0] - 1, v[1] + 1]) : []; // a bridge's deck: no walk, curb, strip or shoulder (src/world/bridges.js: its barriers)
   const sideP = (sg, line = p) => piecesOf(line, [...(J ? J[sg > 0 ? '1' : '-1'] : []), ...ends2(c0, c1), ...DK]);
   if (t >= 1 && t <= 5 && curb) for (const sg of [1, -1]) {
     const M = ri >= 0 && RS.withMouths, pk = M ? sideP(sg, RS.withMouths(ri, p, sg)) : sideP(sg), pb = M ? sideP(sg, RS.withMouths(ri, p, sg, true)) : pk; // (points where the walk comes down to each drive)
@@ -4513,7 +4513,7 @@ function* paveRoadSteps(t, w, p, rd) {
   if (ts) { for (const q of sideP(ts)) trail(ch, q, ts * (w / 2 + sw + 1.4), ts, ri); yield; }
   // no curb: the graded ground from under the asphalt's edge out to the land, so the road and its shoulder stand on
   // ground instead of over the trench the terrain is carved into under it
-  if (!curb && ri >= 0 && RS === ROADS && ROADS.hasApron && ROADS.hasApron(ri)) { for (const sg of [1, -1]) for (const q of sideP(sg)) apron(ch, q, sg * (w / 2 - 0.1), sg, ri); yield; }
+  if (!curb && ri >= 0 && RS.hasApron && RS.hasApron(ri)) { for (const sg of [1, -1]) for (const q of sideP(sg)) apron(ch, q, sg * (w / 2 - 0.1), sg, ri, RS); yield; }
   // a country road's dirt shoulders: compacted gravel and sand from the asphalt's edge, not lawn
   if (SURF && !curb && t >= 1 && t <= 5 && w >= 5) for (const sg of [1, -1]) for (const q of sideP(sg)) ribbon(ch.path, q, sw + 0.4, sg * (w / 2 + sw / 2 + 0.1), 0.035, [0.9, 0.84, 0.76], sw + 0.4);
   // the asphalt in two halves: the crown along the middle sheds rain to the gutters (src/world/roadsurface.js CROWN)
@@ -4995,6 +4995,20 @@ function stopSignMat() { // a red octagon with STOP on it
   const t = canvasTex(128, 128, g => { g.fillStyle = '#c8102e'; g.beginPath(); for (let i = 0; i < 8; i++) { const a = Math.PI / 8 + i * Math.PI / 4; g.lineTo(64 + Math.cos(a) * 62, 64 + Math.sin(a) * 62); } g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 5; g.stroke(); g.fillStyle = '#fff'; g.font = 'bold 38px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('STOP', 64, 66); });
   return (_stopMat = new THREE.MeshStandardMaterial({ map: t, roughness: 0.6, side: THREE.DoubleSide }));
 }
+// an outer tile's road, its bridges on their decks (PAVE_DECK is only set while its own steps run)
+function* outerPave(t, w, p, rd) {
+  const dk = rd && rd.rs && rd.rs.spans && rd.rs.spans[rd.ri] ? rd.ri : -1; if (dk < 0) { yield* paveRoadSteps(t, w, p, rd); return; }
+  const J = paveRoadSteps(t, w, p, rd); for (;;) { PAVE_DECK = dk; DECK_RS = rd.rs; let r; try { r = J.next(); } finally { PAVE_DECK = -1; DECK_RS = null; } if (r.done) return; yield; }
+}
+// bridge barriers as walls, in pieces: only for what's up on the deck (collideCircle)
+function addRails(rails, posts) {
+  for (const [x, z, r, lo, hi] of posts || []) { addPoly([x - r, z - r, x + r, z - r, x + r, z + r, x - r, z + r], lo, hi); polys[polys.length - 1].deck = true; } // (its columns)
+  for (const rl of rails) for (let a = 0; a < rl.h.length - 1; a += 6) {
+    const b = Math.min(rl.h.length - 1, a + 6), P = rl.pts, side = [], back = []; let lo = 1e9, hi = -1e9;
+    for (let k = a; k <= b; k++) { const k0 = Math.max(0, k - 1), k1 = Math.min(rl.h.length - 1, k + 1), tx = P[k1 * 2] - P[k0 * 2], tz = P[k1 * 2 + 1] - P[k0 * 2 + 1], L = Math.hypot(tx, tz) || 1, nx = -tz / L * rl.w / 2, nz = tx / L * rl.w / 2;
+      side.push(P[k * 2] + nx, P[k * 2 + 1] + nz); back.unshift(P[k * 2] - nx, P[k * 2 + 1] - nz); lo = Math.min(lo, rl.h[k]); hi = Math.max(hi, rl.h[k]); }
+    addPoly(side.concat(back), rl.lo !== undefined ? rl.lo : lo, hi + 0.9); polys[polys.length - 1].deck = true; }
+}
 // the core's road surface, with the outer tiles answering wherever the core has no road
 function outerRoads(core) {
   const o = Object.create(core);
@@ -5002,7 +5016,7 @@ function outerRoads(core) {
   o.onAsphalt = (x, z, m) => core.onAsphalt(x, z, m) || (OUTER.ready && OUTER.onAsphalt(x, z, m));
   o.surfaceAt = (x, z, ter) => { const h = core.surfaceAt(x, z, ter); return h !== null ? h : OUTER.ready ? OUTER.surfaceAt(x, z) : null; };
   o.carveAt = (x, z, d) => core.carveAt(x, z, d) || (OUTER.ready ? OUTER.carveAt(x, z, d) : 0);
-  o.deckAt = (x, z, ter, out, y, fx, fz) => core.deckAt(x, z, ter, out, y, fx, fz); o.deckOf = (ri, x, z, ter, out) => core.deckOf(ri, x, z, ter, out); // (bridges: the core's own caches)
+  o.deckAt = (x, z, ter, out, y, fx, fz) => core.deckAt(x, z, ter, out, y, fx, fz) || (OUTER.ready ? OUTER.deckAt(x, z, out, y, fx, fz) : null); o.deckOf = (ri, x, z, ter, out) => core.deckOf(ri, x, z, ter, out); // (bridges: the core's own caches)
   return o;
 }
 const OUTER = createOuter({ budget: bgBudget,
@@ -5010,7 +5024,7 @@ const OUTER = createOuter({ budget: bgBudget,
   view: () => GFX.view, longRoad: p => polyLen(p) > LONG_ROAD, reachOf: p => reachOf(p), chunkOff: (c, x, z, r) => chunkOff(c, x, z, r), lodNear: () => LOD_NEAR, lodFine: () => LOD_FINE, lodBld: () => LOD_BLD, lodVis: (m, near, fine, bld) => lodVis(m, near, fine, bld), shadowNear: () => SHADOW_NEAR, hurry: () => !!worldHold, idle: () => !running,
   inCorePhoto, coreTerrainAt, coreMeshAt, newChunk, meshChunk, meshChunkSteps, setSink: ch => { CHUNK_SINK = ch; },
   holdPolys: list => { POLY_HOLD = list; }, releasePolys,
-  paveRoad: (t, w, p, rd) => paveRoad(t, w, p, rd), paveRoadSteps: (t, w, p, rd) => paveRoadSteps(t, w, p, rd), paveCorner: c => paveCorner(c), paveMedian: m => paveMedian(m), paveFill: f => paveFill(f), // rd: { rs, ri } the tile's road surface
+  paveRoad: (t, w, p, rd) => paveRoad(t, w, p, rd), paveRoadSteps: (t, w, p, rd) => outerPave(t, w, p, rd), bridgeMat: () => BRIDGES && BRIDGES.mat, addRails: rails => addRails(rails), paveCorner: c => paveCorner(c), paveMedian: m => paveMedian(m), paveFill: f => paveFill(f), // rd: { rs, ri } the tile's road surface
   mapRoad: e => { const bb = bbox(e.p); mapRoads.push({ t: e.t, w: e.w, p: e.p, name: e.name }); binAdd(bb[0], bb[1], bb[2], bb[3], 'r', mapRoads.length - 1); },
   addEdges: addOuterEdges, addBuilding, lotKeep, lazyPiece, dropPiece, bldContext: (flats, areas) => contextIndex(flats, areas), bldCount: () => BLD.length, polyCount: () => polys.length, dropPolys, dropBuildings,
   streetKit: outerKit, dropKit: dropOuterKit, plantTiles: plantTile, dropTrees,
@@ -7040,6 +7054,7 @@ function updateWeather(dt) {
   FAR_U.uFarNight.value = lights; litShare(hour, _lit); FAR_U.uFarLit.value = _lit.x; if (SURF) SURF.U.uLit.value.copy(_lit); /* lit windows: the far proxies' (farMat) and the facades' */
   if (SURF) { SURF.U.uNight.value = lights; SURF.U.uDayLum.value = hemi.intensity * 0.55 + sun.intensity * 0.17; } // rooms behind the glass: lit by the day, or their lamps
   else for (const m of M.walls) { m.emissiveIntensity = lights * (real ? 0.6 : 0.9); m.emissive.setHex(real ? 0xffc896 : 0xffffff); }
+  for (const m of SIGN_MATS.values()) LITSIGN(m, lights); if (BIZ) LITSIGN(BIZ.mat, lights);
   M.lampGlow.opacity = lights * 0.35; // the nearest lamps also cast real light (src/nightlights.js)
   M.road.color.setScalar(1 - weather.wet * 0.35); M.side.color.setScalar(1 - weather.wet * 0.3); M.road.roughness = 0.9 - weather.wet * (SKYENV ? 0.72 : 0.6);
   if (PATINA) PATINA.wet.value = weather.wet;
@@ -10582,11 +10597,7 @@ let ROOF_TEX_P = null; // the roof photos' download, started with the others (lo
   { const core = new RoadSurface([...D.roads, ...bulbRoads(ROAD_ENDS, D.roads)], D.buildings, { levels: ((await LEVELS_P) || {}).roads, flush: ((await MIDDLES_P) || {}).paint, pave: ((await MIDDLES_P) || {}).pave }); { let k = D.roads.length; for (const e of ROAD_ENDS) if (e && e.kind === 'bulb') e.bi = k++; } // the bulbs are road to drive, grade and keep clear; levels: the bridges
     core.traced = tracedTrails(D.roads, D.names); console.info('[roads] junction corners', core.planJunctions()); ROADS = outerRoads(core); D.roads.forEach((r, i) => { r.ri = i; }); // corners and walk cuts: src/world/roadsurface.js
     try { BRIDGES = buildBridges(THREE, scene, core, { terrainAt, groundAt: (x, z) => heightAt(x, z) }); console.info('[roads] bridges', BRIDGES.count, core.liftStats);
-      for (const rl of BRIDGES.rails) for (let a = 0; a < rl.h.length - 1; a += 6) { // each barrier, in pieces: a wall from the deck up, only for what's up on the deck (collideCircle)
-        const b = Math.min(rl.h.length - 1, a + 6), P = rl.pts, side = [], back = []; let lo = 1e9, hi = -1e9;
-        for (let k = a; k <= b; k++) { const k0 = Math.max(0, k - 1), k1 = Math.min(rl.h.length - 1, k + 1), tx = P[k1 * 2] - P[k0 * 2], tz = P[k1 * 2 + 1] - P[k0 * 2 + 1], L = Math.hypot(tx, tz) || 1, nx = -tz / L * rl.w / 2, nz = tx / L * rl.w / 2;
-          side.push(P[k * 2] + nx, P[k * 2 + 1] + nz); back.unshift(P[k * 2] - nx, P[k * 2 + 1] - nz); lo = Math.min(lo, rl.h[k]); hi = Math.max(hi, rl.h[k]); }
-        addPoly(side.concat(back), lo, hi + 0.9); polys[polys.length - 1].deck = true; }
+      addRails(BRIDGES.rails, BRIDGES.posts);
     } catch (e) { console.error('[bridges]', e); } }
   computeWalks();
   if (await OUTER.init()) addOuterLandmarks(); // the outer world's tile index (assets/world), when there is one
