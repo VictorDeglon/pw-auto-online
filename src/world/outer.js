@@ -19,6 +19,8 @@ import { netSteps } from './curves.js';
 import { mendPosts } from './posts.js';
 import { readGrades } from './grades.js';
 import { buildRoadside } from './freeway.js';
+import { buildMarks } from './roadmarks.js';
+import { fontsReady } from './signfaces.js';
 import { buildCliffs, sandAt } from './cliffs.js';
 import { fineGround, fineAt, fineMesh, fineSlope } from './fineground.js';
 import { buildBridges } from './bridges.js';
@@ -47,7 +49,7 @@ export function createOuter(E) {
 
   O.init = async () => {
     try {
-    O.signs = fetch('assets/world/signs.json.gz').then(r => r.ok ? gunzipJSON(r) : null).then(j => j && j.tiles).catch(() => null); // what the freeways' signs say, by tile and road (tools/world/freewaysigns.py)
+    O.signs = Promise.all([fetch('assets/world/signs.json.gz'), fontsReady()]).then(v => v[0]).then(r => r.ok ? gunzipJSON(r) : null).then(j => j && j.tiles).catch(() => null); // what the freeways' signs say, by tile and road (tools/world/freewaysigns.py)
       const r = await fetch('assets/world/index.json'); if (!r.ok) return false;
       const idx = await r.json(); O.idx = idx;
       T = idx.tile; HN = idx.hn; HC = idx.hcell; I0 = idx.i0; J0 = idx.j0; I1 = idx.i1; J1 = idx.j1;
@@ -296,7 +298,8 @@ export function createOuter(E) {
       const br = buildBridges(THREE, own, t.rs, { terrainAt: natural, groundAt: (x, z) => O.surfaceAt(x, z) ?? O.meshAt(x, z) ?? natural(x, z), upTo: t.ownN, mat: E.bridgeMat && E.bridgeMat() }); if (E.addRails) E.addRails(br.rails, br.posts); O.stats.bridges = (O.stats.bridges || 0) + br.count; if (due()) { off(); yield; on(); }
       // what stands along its freeways and highways (src/world/freeway.js); the small things only within the detail range
       t.phase = 'roadside'; const lay = (x, z) => { const s = O.surfaceAt(x, z); if (s !== null && s === s) return s; const g = O.meshAt(x, z) ?? natural(x, z), b = O.apronAt(x, z, null); return b !== null && b > g ? b : g; };
-      for (const _ of buildRoadside(THREE, t, { add: (m, small) => { if (small) m.userData.lod = 1; own.add(m); }, ground: lay, surface: (x, z) => O.surfaceAt(x, z), onRoad: (x, z, m) => O.onRoad(x, z, m), noses: br.noses, T: E.scans && E.scans(), due, solid: r => E.addRails && E.addRails(r) })) { off(); yield; on(); }
+      const RJ = buildRoadside(THREE, t, { add: (m, small) => { if (small) m.userData.lod = 1; own.add(m); }, ground: lay, surface: (x, z) => O.surfaceAt(x, z), onRoad: (x, z, m) => O.onRoad(x, z, m), noses: br.noses, T: E.scans && E.scans(), due, solid: r => E.addRails && E.addRails(r) }); if (E.scans) for (;;) { const r = RJ.next(); if (r.done) { t.side = r.value; break; } off(); yield; on(); } if (t.cones && t.cones.length && E.cones) E.cones(t, t.props);
+      if (E.mark) { t.phase = 'marks'; const J = buildMarks(t, { fig: E.mark, clear: (x, z) => !E.inCorePhoto(x, z, -2), due }); for (;;) { const r = J.next(); if (r.done) { t.marks = r.value; break; } off(); yield; on(); } } // arrows, words, shields, reflectors on the roads
       // the rock where it is too steep for soil (src/world/cliffs.js): fine by the roads, coarser out in the canyons
       const K = E.cliffs && E.cliffs(); if (K) { t.phase = 'cliffs'; const by = new Set(), solid = new Set(), rq = {}, key2 = (i, j) => i * 4099 + j;
         for (const e of t.edges) for (let k = 0; k < e.p.length; k += 2) { const a = Math.floor((e.p[k] - t.x0) / 48), b = Math.floor((e.p[k + 1] - t.z0) / 48); for (let u = -1; u < 2; u++) for (let v = -1; v < 2; v++) by.add(key2(a + u, b + v)); }

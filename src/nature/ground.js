@@ -475,10 +475,10 @@ export function groundPatch(ground, opts = {}) {
           hollow = gCut;
         #endif
         { float br = smoothstep(0.57, 0.68, gFbm2(vWp.xz * 0.29 + 5.7) + (gNoise(vWp.xz * 1.1 + 2.0) - 0.5) * 0.16) * w.y * 0.7; w.y -= br; w.x += br; } // the thatch is worn through in places
-        // which dirt it is: split clay on the flats and in the hollows, stones on the slopes and spurs, crumbs between the plants
-        float kCrack = 0.5 * smoothstep(0.7, 0.88, gFbm2(vWp.xz * 0.083 + 61.3) + (gNoise(vWp.xz * 0.47 + 12.9) - 0.5) * 0.2 + clamp(hollow, 0.0, 0.4) * 0.6) * (1.0 - smoothstep(0.012, 0.07, 1.0 - Nw.y)) * (1.0 - xeri) * (1.0 - washK) * (1.0 - wSand);
-        float kStony = smoothstep(0.47, 0.6, gFbm2(vWp.xz * 0.15 + 33.1) + (gNoise(vWp.xz * 0.9 + 3.0) - 0.5) * 0.24 + smoothstep(0.02, 0.2, 1.0 - Nw.y) * 0.2 + thin * 0.4 + washK * 0.5) * (1.0 - kCrack) * (1.0 - wSand) * (1.0 - xeri * 0.6);
-        float kClod = smoothstep(0.06, 0.45, w.w + w.y * 0.8) * smoothstep(0.36, 0.56, gNoise(vWp.xz * 0.61 + 80.0)) * (1.0 - kCrack) * (1.0 - kStony) * (1.0 - wSand) * (1.0 - xeri);
+        // which dirt it is: split clay on the flats and in the hollows, stones on spurs and in washes, crumbs between the plants and on every slope (the stony scan has fine cracks in it: not on a bank)
+        float kCrack = 0.4 * smoothstep(0.04, 0.2, hollow) * smoothstep(0.7, 0.88, gFbm2(vWp.xz * 0.083 + 61.3) + (gNoise(vWp.xz * 0.47 + 12.9) - 0.5) * 0.2 + clamp(hollow, 0.0, 0.4) * 0.6) * (1.0 - smoothstep(0.012, 0.07, 1.0 - Nw.y)) * (1.0 - xeri) * (1.0 - washK) * (1.0 - wSand);
+        float kStony = smoothstep(0.47, 0.6, gFbm2(vWp.xz * 0.15 + 33.1) + (gNoise(vWp.xz * 0.9 + 3.0) - 0.5) * 0.24 + smoothstep(0.02, 0.2, 1.0 - Nw.y) * 0.2 + washK * 0.5) * (1.0 - smoothstep(0.1, 0.4, rise)) * 0.7 * (1.0 - kCrack) * (1.0 - wSand) * (1.0 - xeri * 0.6);
+        float kClod = max(smoothstep(0.06, 0.45, w.w + w.y * 0.8) * smoothstep(0.36, 0.56, gNoise(vWp.xz * 0.61 + 80.0)), smoothstep(0.12, 0.5, rise) * smoothstep(0.2, 0.5, gFbm2(vWp.xz * 0.21 + 14.0))) * (1.0 - kCrack) * (1.0 - kStony) * (1.0 - wSand) * (1.0 - xeri);
         { float crumb = bare * smoothstep(0.72, 0.95, pt.w) * (1.0 - dent), tread = dent * smoothstep(0.55, 0.9, pt.w); kClod = max(kClod * (1.0 - tread), max(crumb * 0.9, rim * smoothstep(0.34, 0.6, gNoise(vWp.xz * 2.3 + 7.0)))); kStony = max(kStony * (1.0 - bare * 0.7), rim * smoothstep(0.42, 0.66, gNoise(vWp.xz * 1.7 + 19.0))); kCrack = max(kCrack * (1.0 - crumb), lawnBare * smoothstep(0.55, 0.8, gNoise(vWp.xz * 0.9 + 51.0)) * (1.0 - crumb) * (1.0 - dent) * 0.35); } // fresh crumbs where it was thrown up; a path is packed smooth, its crumbs and stones at the edges
         float kLeaf = smoothstep(0.42, 0.6, gNoise(vWp.xz * 0.43 + 27.0) + (gNoise(vWp.xz * 1.9) - 0.5) * 0.3);
         // the painted ground: every layer in its own colour, near and far. The photo only says which layer goes where
