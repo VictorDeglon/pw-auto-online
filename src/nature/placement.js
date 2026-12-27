@@ -88,7 +88,8 @@ export function plantOne(D, i, r, ctx, veg, rnd) {
   const resolve = n => resolveSpecies(veg.lib, n);
   const urban = ctx.built(x, z) >= 3, area = ctx.areaKind(x, z), bk = ctx.biome ? ctx.biome(x, z) : '', BP = BIOME_PLANTS[bk];
   let sp, bt = null, low = false; // bt: the biome's tint; low: a shrub, whatever the size of the crown
-  if (!urban && area !== 1 && area !== 3 && area !== 6 && LOW.has(bk || '')) { // scrub and grass (STYLE.md: no trees in the scrub)
+  const wild = area === 1 && !!bk && bk !== 'grass' && LOW.has(bk) && (ctx.slopeAt(x, z, sl), Math.hypot(sl[0], sl[1]) > 0.14); // (a park's hillside)
+  if (!urban && (area !== 1 || wild) && area !== 3 && area !== 6 && LOW.has(bk || '')) { // scrub and grass (STYLE.md: no trees in the scrub)
     const v = ctx.valley(x, z); ctx.slopeAt(x, z, sl); const steep = Math.hypot(sl[0], sl[1]), crown = kind !== 3 && r > 1.9, near = ctx.water ? ctx.water(x, z) : 1e9, water = (v < -4 || near < 12) && steep < 0.5; if (BP) bt = BP.tint;
     if (crown && water) sp = pickW(rnd, near < 12 ? [['arroyo', 7], ['sycamore', 2], ['oak', 1]] : v < -8 ? [['oak', 6], ['sycamore', 4], ['arroyo', 4]] : [['oak', 7], ['sycamore', 1], ['scruboak', 2], ['arroyo', 1]]);          // the creek bottoms and draws
     else if (crown && r > 2.6 && ctx.built(x, z) >= 1) sp = pickW(rnd, [['pepper', 4], ['eucalyptus', 4], ['oak', 4], ['olive', 2]]);        // round a ranch

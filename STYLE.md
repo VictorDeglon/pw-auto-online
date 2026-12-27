@@ -25,6 +25,21 @@ Real Poway, at real scale, in sun-baked colour. Nothing toy-like, nothing plasti
   - highlights a little amber by hue (warm things only: the sky stays blue), shadows a little blue, black near black
   - greens stay green: a hair toward olive, never lime, never brown
   - a filmic S-curve (0.28), no bleach; grain so faint you have to look for it (0.006); a light vignette
+- **Poway's own light is a soft, warm gold, at every hour of the day, not only at the golden one.** The sun comes through dry, dusty air and off tan ground,
+  so nothing it falls on is neutral grey or white. Measured in a daylight photograph of Twin Peaks and its tracts from the hill above
+  (middle values on screen; red over blue in brackets):
+  - a sunlit cream wall (248, 225, 204) [1.22]; asphalt in the sun (139, 134, 121) [1.15]; a clay roof (214, 166, 136) [1.57]; a wall in the shade
+    (100, 87, 83) [1.20]
+  - dry grass on the slopes (191, 146, 108) to (201, 158, 126) [1.6 to 1.8]
+  - lawn between olive (127, 124, 79) and, watered in a park, warm green (125, 152, 69) [1.6 to 1.8]; trees a dusty grey-green (77, 82, 68)
+  - **How:** the light is the shared one: its sun is warm, and the ground it falls on throws it back on walls in the shade, so they are warm too, while a road in the
+    shade sees only sky and stays neutral. Three things are Poway's: a thin band of gold dust low in the sky and in the distance (overhead the sky keeps its
+    strong blue), turf with dust in its green, and by day a deepest shade that is about a third more open, because the film curve's toe closes it blue first and a third of the
+    shade had no blue left at all: leaves in the shade are a deep, rich green, never black-green or brown. **Its colour stays:** a tenth less, no more. Taking
+    out as much as the photograph's dull trees ask for made the whole picture grey.
+    It is a hue, not a veil: nothing the sun is on gets paler or softer for it, white trim stays the lightest thing in the picture, black stays near black.
+    It gives way at night, and at dusk to the golden hour's own amber.
+  - **House paint** in the tracts is cream, sand, butter, peach, tan and dusty sage. Greys lean to stone, blues to dust; no paint is a cold white.
 - **Edges** (`src/post.js`, the last pass): smoothed along their length only, then sharpened by contrast (what is flat stays quiet, what is fine gets
   crisp). Nothing is blurred to hide a jag
 - **Rays** (`src/rays.js`; Medium and up): from every point of the picture rays are cast through what the camera sees:
@@ -546,6 +561,102 @@ horizon line, not in leather, wood, badges or emoji.
   coats, targets. The guns are the game's own models; no real maker's name or mark. The names over the doors are made up.
 - The gun you're looking at turns on the bench in the middle of the floor, sharp against a soft room, as a car does in the garage.
 
+## Guns (`src/guns/`)
+
+Tried out on paper, steel and clay. Nothing here adds blood or wounds; what a hit shows is dust, chips, splinters, sparks and holes in things.
+
+- **Machined, not moulded in one piece.** Every edge is broken by a small chamfer that catches the light; slides have cut serrations, an
+  ejection port with the bolt or barrel hood and a round showing in it, a front and a rear sight with dots; receivers have pins, screws with
+  slots or hex sockets, a selector, a magazine catch, sling loops. Magazines show their top rounds and have witness holes. Triggers,
+  hammers, slides, bolts, pumps and magazines are parts of their own and move. All original designs: no real maker's name, model, logo or
+  copied trade dress. The small engraving (calibre, serial number, a made-up maker) is cut into the metal, filled with old oil, never white print.
+- **Metals are their measured colours** (linear reflectance): steel 0.56 0.55 0.52, nickel 0.70 0.64 0.56, aluminium 0.91 0.92 0.92, brass 0.91 0.78 0.42,
+  gold 1.0 0.72 0.31, copper 0.95 0.64 0.54, lead 0.63 0.64 0.69. What we see of a gun is mostly what's on the metal:
+  - *blued* steel: a dark blue-black mirror gone soft (roughness 0.22 to 0.35), plum-brown where it thins
+  - *black oxide and nitride*: near-black, satin (0.4 to 0.5); *parkerized*: grey-green, dry, almost no shine (0.6 to 0.7)
+  - *anodized aluminium*: flat black or tan with a grey sheen, silver where it's cut through
+  - *bare steel*: brushed along the part or turned round it, straw and blue heat colours only near a muzzle
+  - *nickel* warm and bright, *gold plate* deep yellow and never evenly shiny, *brass* yellow going brown where hands don't rub it
+  - *polymer*: charcoal, not black, with a fine moulded grain; no metal shine, it goes glossy where it is held
+  - *walnut*: solid timber (its grain runs through the part, rings show where it is cut), oiled, darker round the grip, dented, pale at a bruise
+  - *rubber*: dull, dusty
+- **Wear has a reason.** The finish goes first where something rubs: slide and muzzle edges and the front sight (a holster), the mag well's
+  mouth, the bolt's track, the charging handle, under a sling loop, the high corners of a receiver. First it thins and goes brown or grey, then bright metal
+  shows in a narrow broken line, never a clean stripe along a whole edge. Carbon greys the port, the bolt face and the muzzle; oil darkens the
+  seams; dust sits in corners and serrations; finger marks and hairlines show only in the reflection. A flat stays mostly whole. Each copy is
+  worn a little differently, from nearly new to old. A dark gun is never one flat black.
+- **Built from parts.** A gun is a body with mounts, and each mount takes one of several real parts: barrels, muzzles, sights, a grip or bipod
+  underneath, a side rail, magazines, stocks (`src/guns/specs.js` SLOTS). A part is clamped, screwed or threaded on where you can see it, sits
+  flush, and changes how the gun handles for a reason you can read. Nothing overlaps, floats or stands in the sights: `tools/guns/combos.mjs`
+  tries every combination, and two parts that can't go together are never offered together.
+- **Paint is paint.** The shop's finishes are a coat on the metal with its own sheen, worn through where hands and holsters rub: tan, forest, graphite,
+  navy, bronze, oxblood; nickel, bare steel, brass; case-hardened steel in brown and blue clouds; four camouflages with soft, sprayed edges
+  that run on across the gun's parts. Rubber, glass and bare steel stay what they are.
+- **Metal shows what is round it.** Outdoors the sky, the land and the line between them; what is on the screen behind the gun shows in its
+  glancing sides; indoors the lamps run along it as long soft streaks. A corner reflects the corner beside it, not the sky. Without a
+  reflection a dark gun is a hole in the picture, so even Low gets a plain sky and ground.
+- **How light falls on a gun.** A black gun is dark grey steel that throws back a tenth of the sky, never a hole. On ground, brushed and turned metal
+  the highlight is drawn out across the cutter's lines, not a round spot. A film of oil lies over the metal and over oiled walnut: a second, sharp,
+  faint shine on top of the soft one, strongest at a glancing angle, gone where there is dust or soot. In corners the parts light each other with
+  their own colour instead of going black. Whoever holds it stands in its reflection, so the back of a gun is darker than the front. Coated glass
+  turns from violet to green as it tilts. Indoors each lamp lights wood and plastic from where it hangs, and a sight or a stock throws a soft shadow
+  on the part below it. Bright wear is grey steel with a soft edge, not chalk.
+- **Sights are for looking through.** A red-dot is an open frame with a coated pane: clear from behind, red and gold from the front. A scope has glass at both
+  ends with a dark tube, a second glass and a small round of daylight behind it. It sits as low as its front bell allows, in round rings on a claw; bells swell out
+  of the tube in one soft curve; knobs are grooved, marked and slotted. `gunsoft.mjs --check` looks through every one from both ends.
+- **Through a scope** (`src/guns/scopeview.js`): only a gun with glass on it shows this. A round picture with a dark, slightly coloured edge inside a black eyepiece; marks as
+  fine as hairs, true in mils, each scope with its own; a small lit point. The shade slides in when you turn fast or fire, and opens as the eye comes to the glass.
+- **Triggers** are hollow at the front where the finger lies, the tip curling forward, crowned or ribbed, a narrower web behind, hung on the pin you can
+  see, through a slot in the frame, with 5 mm of room under the tip.
+- **Relief is depth, not print.** Chequering, knurling, stippling and engraving are seen into from the side: the near walls hide the far ones and the
+  bottoms go dark with oil and dust. Cast and blasted parts have a fine grain, milled ones their cutter's passes, and scratches are grooves.
+- **It moves on springs.** A shot drives the gun back into the hands and up about the grip in under 20 ms, and it comes back past the middle once and
+  settles: quick and light for a small calibre, slow and heavy for a big one. The slide is back and home in about 60 ms, the trigger, hammer, case
+  and slide keep their order. Empty, it locks open. Standing still, it breathes and sways a little.
+- **Muzzle fire is burning gas** (drawn on the GPU): a white-yellow core that lasts a frame, a dull red disc a hand's width out, then
+  orange gas that rolls and is gone in two or three frames. Its colour comes from its temperature (1600 K at the muzzle, 2500 K where it burns in
+  the air). Its shape comes from the muzzle: a ball from a bare barrel, three to five thin tongues from a flash hider, two
+  sideways fans from a brake, almost nothing from a suppressor. No two are alike, one shot in four shows hardly any. Never a drawn star, never a
+  cartoon tongue. By day it is small and pale; at night it lights what's near for a frame or two.
+- **Smoke is thin**, blue-grey against dark, warm where the sun is in it; it leaves fast, stops within a metre and drifts with the wind. A hot barrel trails a
+  thread of it and the air over it shakes. Sparks are few, short and straight.
+- **Brass** leaves spinning, glints, rings when it lands, rolls and lies there. Rifle cases have a neck and a shoulder, shotgun hulls are ribbed
+  plastic with a brass head.
+- **Every material answers a bullet its own way:** paper a small grey-rimmed hole with a tear or two; painted steel a round splash of bare grey metal with
+  paint gone in a ring; concrete a pale crater, dust and chips; wood a dark hole with pale splinters along the grain; sheet metal a dent
+  with a bright lip; glass a hole in a web of cracks; dirt a low brown spout; water a thin white one. Holes are at real size (a hand's width at
+  most), so they are found by looking, not seen from across the street.
+- **Ranges** (`src/guns/range.js`, what stands about in `rangekit.js`, what moves in `rangelife.js`): used places, looked after by people with more time than money, made of the same
+  scans, weather and light as the rest of Poway. The names are made up.
+  - *Outdoors, the ground:* pushed-up earth, stones in it, no stretched texture on a slope; bald and pitted where the rounds go in, dry oats and mustard on the backs and along
+    every edge nobody treads; a trodden apron, a path down range worn into two tracks, gravel where the roof drips. Rain darkens it and stands in the ruts.
+  - *Outdoors, the place:* a timber and rusty steel roof over worn concrete, benches with carved edges and carpet on them, sandbags, a spotting scope on its tripod, ammunition boxes,
+    staples and target paper under a stone, a notice board, a shed, a water tank, a wire fence with a gate, tyres and sleepers, plates with their paint shot off, distance boards that don't stand quite straight.
+    Timber is silver-brown, never black; the slab is stained and dirt has blown onto it; no two roof sheets are the same rust, one is fibreglass and lets a green light through; every bench has its own seat,
+    one of them on its side. What is shot at has been shot at before: old holes under tape, plywood round the paper peppered, plates grey in the middle and rusty at the rim, the banks behind them eaten hollow.
+  - *Outdoors, depth:* the range is a draw between granite, not a field. From the bench you look past something at every distance: scrap and a bank of tyres at twenty metres, a car under its tarp, knolls that step in
+    from the left and the right by turns, each with its own boulders and a tree behind it, down to the big stones either side of the last bank. The lanes between stay open: nothing taller than a knee stands in a line of fire.
+    Rocks lie in the ground, never on it: soil splashed up their feet, small ones gathered round big ones, grass where the mower can't go. The same few scans never show the same side twice in one view.
+    The first step down range is near the line: tyres half in the ground, low backs of granite the grader went round, a planter at each end of the slab.
+    Nothing is in a row. Things lie where they were dropped, rolled or kicked: in clumps with bare ground between, a loner far from the rest, no two the same way up or dug in to the same depth. Only what people line up on purpose stands straight: benches, the steel, the wire fence.
+    All the granite is one granite: grey-tan, no stone near white.
+  - *Outdoors, scrap:* what people drag out to a range because it was free. Tyres hold up the earth (courses that have slumped, gaps, some rolled off), a stove, a television, drums, a bed frame and wheel rims lie thickest in one corner and thin out down range, each shot at from the line and rusting from the holes;
+    dust on everything that lies flat, weeds through whatever has a hole in it. Strewn at random, but off the paths and out of every line of fire. No real makers' marks.
+    It is dry and it shows: gusts lift dust off the yard and the banks, thin veils of it hang over the lanes and drift through with the wind, and on a warm day a dust devil gets up now and then and wanders off. None of it in the wet.
+  - *Signs, on both ranges:* painted by hand, a long time ago, on something: planks, plywood, sheet steel, a drum lid. Sign-painter's faces by what the sign is for (a fat western slab for the name, a brush script, narrow capitals
+    for rules, stencils with their bridges for numbers), letters that don't quite sit on one line, strokes of the brush in the ground coat. Every place has its own mark, drawn for it (the outdoor club's: a quail on a branch of buckwheat before
+    a broken clay; the indoor one's: a tin can in ear muffs). Then the years: colours faded towards the top, paint gone along edges, grain and knots first, on steel as chips with rust in them that has run; old paint of an earlier sign
+    showing through; bolts, their rust, bullet holes. Paint has thickness: its broken edge catches the light. Never a clean print, never one flat colour, and still easy to read from where you'd stand (`src/guns/rangesigns.js`).
+  - *Outdoors, what grows:* live oaks at the edges and over the tables, laurel sumac, sage and buckwheat behind the banks and between the rocks: the map's own plants. None in a lane, none on a face that is shot at.
+  - *Outdoors, what moves:* everything answers the one wind of the map (a hot-range flag, a ribbon on a stake at each distance so a shooter can read it, the shade cloth, paper at its corners,
+    grass, the cups on the mast, the rules board on its chains), gusts lift dust off the bare ground, and in a strong wind a tumbleweed comes through. Rain runs off the roof in a row of drops and drips on after it.
+    At night caged lamps burn under the roof. Hawks, ground squirrels and small birds are the map's own, and leave when it gets loud.
+  - *Indoors, the room:* soft foam wedges, torn at hand height, a square gone here and there; six stands, each left by somebody else; brass in drifts where it falls; light in pools under the lamps and grey between them, no wall or floor down range ever white; everything in there is lit by those lamps and mirrors them alone, never the sun or the sky (`src/guns/rangelight.js`): paper is warm white, brass is brass, the trap is dark; down range a grey painted slab with sawn joints; a shelf with dents, ply baffles full of holes, lead-grey streaks on the trap, conduit, red sprinkler pipe, an exit sign, a wash basin for the lead, posters,
+    bins, racks of target paper. Black scuffs behind every lane, brass where it rolled.
+  - *Indoors, what moves:* the air goes down range all day: ribbons on the grille stream in it, smoke hangs in the lamplight after a string of shots and clears in ten seconds, paper sways. A small screen at each lane
+    shows its target; the clock tells the game's time; one tube is tired and flickers.
+  - Low and Potato have the same places with less on them: fewer cases, chips, tufts and puffs, no haze, no shimmer.
+
 ## Garages (`src/garage.js`)
 
 - Where you keep, mend and tune your cars is a real shop, and no two are one kind: ribbed steel on a concrete foot, painted block with a
@@ -603,11 +714,15 @@ horizon line, not in leather, wood, badges or emoji.
 
 ## Water (`src/world/water.js`)
 
+- **Waves** (`src/world/waves.js`, one for all the water): never a pattern you can see, never a few big rollers on a small lake. The wind raises waves of
+  every length at once, short ones as steep as long ones; crests pointed, troughs wide and flat. How much of the long ones a water gets goes by its size
+  (`WATERS`: a pool only wrinkles, Lake Poway has many small flat waves, the sea all of them on top of its swell). The wind lies on it in patches. Far water
+  is dull silver, near water sharp; the sun breaks up into glitter. Boats leave a wake and a trail of foam that thins into lace, swimmers and drops leave rings.
 - **Pools:** clear as glass: a white plaster shell, a 15 cm band of blue mosaic tile at the waterline, a shallow end
   with steps sloping to the deep end; the water itself is a Fresnel mirror over the shell, which turns turquoise with
   depth and carries the sun's caustics. Some are lit at night. Cast coping, a light concrete deck, the ground and grass
   cut out round each pool (`setPoolHoles`, `src/nature/ground.js`).
-- **Lakes** (`src/world/lakes.js`): dark, cold and choppy, never bright blue. Waves cross it with the wind, smaller in the
+- **Lakes** (`src/world/lakes.js`): dark and cold under many small flat waves, never bright blue. Waves cross it with the wind, smaller in the
   lee and near the shore, with gusts darkening it in patches and calm slicks between them; whitecaps when it blows, rings
   where rain lands, foam lapping along the edge. The land always meets the water in a bank: the ground slopes down
   under it with no gap, step or water standing proud. From the water out: the bed seen through clear shallows, wet dark
@@ -701,7 +816,7 @@ horizon line, not in leather, wood, badges or emoji.
   root, glowing with the sun behind it. Wild oats stand over the rest on thin stalks with spikelets hanging from them. On wild ground
   the scanned cards take over further out, grown in as the blades sink. Off on Low, which keeps its cards. No fans, no stars, no flat-bottomed cut-outs.
 - **Turf** has one colour for the ground and the blades on it (`TURF_GLSL`, `ground.js`), so no tuft stands out from the lawn
-  it grows in. In the sun it is a warm green, about (115, 140, 65) on screen as in photographs of Poway's parks. **A park or a playing
+  it grows in. In the sun it is a warm green, about (122, 132, 64) on screen, dusty, as in photographs of Poway's parks. **A park or a playing
   field is clean and crisp**: cropped to five or six centimetres, unbroken, with a faint mowing stripe, worn only at a goal mouth or
   under a tree. **Crisp is not flat: no lawn is ever one green sheet.** Blue-green fescue, yellow-green rye and pale Bermuda grow blade by blade
   through each other, one kind thicker here and another there. The turf stands in tufts a hand across and humps a stride across: the hollows
@@ -919,4 +1034,6 @@ downtown).
   about three seconds while the song comes up under it), and joining a server keeps the theme playing until you're in.
 - On foot the game's exploring songs take turns with silence, so the place can be heard: birds and a hawk by day,
   crickets and coyotes at night, wind gusts outdoors. In a car it's the radio; a supercar comes on to *Out of Pocket*.
+- A shot is layers: the action, the crack, the body, then the place answering (a valley rolls for a second, an indoor range slaps back hard and short). Steel
+  rings at its size's own pitch, brass tinkles late. On a range the ear muffs are on: the crack goes, the thump and the ring stay.
 - Thunder follows lightning by the speed of sound. Rain and wind are muffled indoors and in cars.

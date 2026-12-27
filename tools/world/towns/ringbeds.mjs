@@ -1,0 +1,10 @@
+// What lies along every wall of the ring's buildings, off the public aerial photo: paving, something green, or bare earth, 5 metres at a time.
+//   node tools/world/towns/ringbeds.mjs        writes src/world/towns/ring/beddata.js: { building: 'cells of wall 0,cells of wall 1,...' }, a cell 0 paved, 1 a narrow green strip, 2 a deep one, 3 earth
+import { writeFileSync } from 'fs'; import { openRingLand } from './ringland.mjs';
+const L = await openRingLand(), T = (await L.mod('src/world/towns/ring.js')).default, { hallOf } = await L.mod('src/world/towns/ring/tiltup.js'), out = {}, n = [0, 0, 0, 0], seen = new Set();
+const what = (x, z) => { const [r, g, b] = L.photo(x, z), l = r * 0.3 + g * 0.59 + b * 0.11, k = (g - (r + b) / 2) / (l + 0.05); return k > 0.088 ? 1 : r - b > 0.09 && l < 0.7 ? 3 : 0; }; // (asphalt: nine in ten under 0.09 by this measure, lawns and shrubs half of them well over; so most of a cell's points must agree)
+for (const p of T.places) for (const s of p.sites || []) { if (seen.has(s[0])) continue; seen.add(s[0]); const H = hallOf(s, () => 0), E = []; let any = false;
+  for (const e of H.E) { const m = Math.max(1, Math.round(e.L / 5)); let q = ''; for (let i = 0; i < m; i++) { const v = { 0: 0, 1: 0, 3: 0 }; let deep = 0; for (const f of [0.25, 0.5, 0.75]) for (const d of [2.2, 3.6, 5.4]) { const [x, z] = e.at((i + f) * e.L / m, d), k = what(x, z); v[k] += d < 5 ? 1.5 : 1; if (d > 5 && k === 1) deep++; } const t = v[1] >= 4 ? (deep > 1 ? 2 : 1) : v[3] + v[1] >= 6 ? 3 : 0; n[t]++; if (t) any = true; q += t; } E.push(e.L < 3.5 ? '' : q); }
+  out[s[0]] = any ? E.join(',') : ''; }
+writeFileSync('src/world/towns/ring/beddata.js', '// made by tools/world/towns/ringbeds.mjs from USGS NAIP pictures (public domain): what lies along each wall, 5 m at a time: 0 paved, 1 a green strip, 2 a deep one, 3 earth\nexport const ALONG = {\n' + Object.entries(out).map(([k, v], i) => k + ":'" + v + "'" + (i % 6 === 5 ? ',\n' : ', ')).join('').replace(/, $/, '') + '\n};\n');
+console.log(seen.size, 'buildings; metres of wall: paved', n[0] * 5, 'green', (n[1] + n[2]) * 5, 'earth', n[3] * 5);
