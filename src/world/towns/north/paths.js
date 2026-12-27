@@ -5,7 +5,7 @@ import { TRACED as MAIN } from './traced.js';
 import { TRACED2, OFF2 } from './traced2.js';
 import { yard, course, clearing, granite, dirtMat, noise, clamp, sm, rng, face } from './kit.js';
 
-const TRACED = { ...MAIN, ...TRACED2 };
+const TRACED = { ...MAIN, ...TRACED2, rangeRoad: [5866, -1669.5, 5874, -1673, 5886, -1683, 5906, -1694, 5930, -1701, 5950, -1706.5, 5961, -1706] }; // (the last: off Route 67 to the outdoor range's parking, invented)
 // w: metres wide, bank: the cut's height, stony, litter 0..1, ruts: a truck's wheels apart, logs: timber across it where it climbs, steps: where it is steep, big: boulders beside it, one in so many metres
 export const PATHS = {
   shoreW: { w: 3, bank: 0.25, stony: 0.25 }, shoreS: { w: 3.2, bank: 0.5, stony: 0.3, ruts: 1.7, logs: 0 }, shoreE: { w: 1.7, bank: 0.55, stony: 0.35, big: 42 }, shoreN: { w: 1.9, bank: 0.5, stony: 0.35, big: 55 },
@@ -15,6 +15,7 @@ export const PATHS = {
   coachS: { w: 2.4, bank: 0.55, stony: 0.35, big: 60 }, coachM: { w: 2, bank: 0.4, stony: 0.3 }, justin: { w: 1.6, bank: 0.4, stony: 0.3 }, justin2: { w: 1.6, bank: 0.4, stony: 0.3 }, valleyA: { w: 3.2, bank: 0.5, stony: 0.3, ruts: 1.7 }, valleyB: { w: 3.2, bank: 0.5, stony: 0.3, ruts: 1.7 }, avocado: { w: 1.6, bank: 0.4, stony: 0.2 }, poniente: { w: 1.6, bank: 0.35, stony: 0.25 }, northRim: { w: 3, bank: 0.7, stony: 0.4, ruts: 1.7, big: 60 }, ridgeRoad: { w: 3, bank: 0.7, stony: 0.4, ruts: 1.7, big: 60 },
   ironPeak: { w: 2, bank: 0.7, stony: 0.65, big: 18, steps: 1, wash: 1 }, ellie: { w: 1.2, bank: 0.6, stony: 0.6, big: 16, steps: 1 }, ridge: { w: 1.6, bank: 0.55, stony: 0.5, big: 40 }, beeler: { w: 2, bank: 0.5, stony: 0.45, big: 60 }, beeler2: { w: 2, bank: 0.5, stony: 0.45 }, goodan: { w: 3.4, bank: 0.7, stony: 0.4, ruts: 1.75, litter: 0.1 }, cardiac: { w: 3.2, bank: 0.8, stony: 0.5, ruts: 1.7, big: 50 }, western: { w: 1.4, bank: 0.5, stony: 0.45 },
   ramonaRoad: { w: 3.8, bank: 0.8, stony: 0.35, ruts: 1.75, big: 48 }, ramonaPath: { w: 1.3, bank: 0.45, stony: 0.4, big: 30 }, ramonaSpur: { w: 2.6, bank: 0.5, stony: 0.4, ruts: 1.7, big: 40 }, ramonaWest: { w: 2.4, bank: 0.5, stony: 0.45, ruts: 1.7, big: 28 }, ramonaTop: { w: 2.4, bank: 0.45, stony: 0.45, ruts: 1.7, big: 32 }, ramonaEast: { w: 2.6, bank: 0.6, stony: 0.4, ruts: 1.7, big: 45 }, ramonaBench: { w: 2.2, bank: 0.55, stony: 0.4, big: 45 }, ramonaSaddle: { w: 2, bank: 0.4, stony: 0.4, big: 34 },
+  rangeRoad: { w: 3.8, bank: 0.2, stony: 0.35, ruts: 1.75 },
   warren: { w: 1.1, bank: 0.55, stony: 0.5, big: 24, steps: 1 }, fry: { w: 1.1, bank: 0.55, stony: 0.5, big: 20, steps: 1 }, oldFry: { w: 1.1, bank: 0.55, stony: 0.55, big: 18, steps: 1 }, coachN: { w: 2.2, bank: 0.6, stony: 0.35, logs: 1 }, ridgeA: { w: 3.2, bank: 0.7, stony: 0.35, ruts: 1.7 }, ridgeB: { w: 3.2, bank: 0.7, stony: 0.35, ruts: 1.7 }, eastRoad: { w: 3.2, bank: 0.7, stony: 0.4, ruts: 1.7, big: 60 },
 };
 // where the map's line runs over a street (metres along it): nothing is laid there. From tools: every path against every road
