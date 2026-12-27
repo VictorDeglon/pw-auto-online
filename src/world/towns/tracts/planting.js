@@ -1,6 +1,6 @@
 // What grows in front of a tract house and what sixty years have done to the ground there: beds laid out round the windows (clipped cones beside them, flowers in drifts under them, a hedge, or
 // whatever survived), a tree, a row along the side line, a ball of privet by the drive; and the brushes that bare the soil along the walls, wear and dry the grass (src/nature/paint.js).
-//   plantFront(H, Y, r, o)   o: { pt, line, W, clear, offPave, deep, u0, u1, de, lawn, rural, oaks }   fills Y.beds, Y.tree, Y.rocks, PLANTS     Y.kind: which garden it is
+//   plantFront(H, Y, r, o)   o: { pt, line, W, clear, offPave, deep, u0, u1, de, lawn, rural, oaks }   fills Y.beds, Y.tree, PLANTS     Y.kind: which garden it is
 //   wear(H, Y, r, o)         once drive, walks and fences are known: into WEAR, for the town's paint()
 import { rng } from './pen.js';
 const SALT = 56;
@@ -27,7 +27,7 @@ export function plantFront(H, Y, _, o) {
     else if (kind === 'worn') { for (let u = a + 0.6; u < b - 0.4; u += 1.1 + r() * 1.5) put(r() < 0.25 ? 'dead' : r() < 0.6 ? 'hawthorn' : 'scruboak', u, d0 + 0.6, 0.95 + r() * 0.5); }
     else { const k = { gravel: ['rosemary', 'lantana', 'yucca'], juniper: ['juniper'], dg: ['rosemary', 'sage', 'hawthorn'] }[kind], n = of(k); for (const p of posts) if (kind !== 'juniper' && r() < 0.6) put(r() < 0.5 ? tall : 'yucca', p, d0 + 0.65, 1.25); row(n, n === 'yucca' ? 1.1 : 0.78, 0.6, n === 'yucca' ? 0.8 : 0.6, taken(0.55)); } }
   if (deep > 3) { // out on the ground itself
-    const rocks = Y.rocks ||= [], far = Math.min(deep, 12), wide = u1 - u0 + 1, stone = (u, d, w) => { const p = pt(u, d); if (clear(p) && offPave(p, w * 0.6 + 0.1)) rocks.push([p[0], p[1], w, r()]); };
+    const far = Math.min(deep, 12), wide = u1 - u0 + 1, stone = (u, d, w) => { const p = pt(u, d), t = r(); if (clear(p) && offPave(p, w * 0.6 + 0.1)) PLANTS.push(['boulder', p[0], p[1], w, { kinds: ['stone'], a: t * 40 }]); }; // (the hills' own granite, metres across: src/nature/rocks.js)
     // plants of one kind set together, the way a garden is planted: n of them round (u, d), longer along the street than deep
     const drift = (sp, u, d, n, gap, h) => { const t = r() * 6.28; let k = 0; for (let i = 0; i < n; i++) { const q = gap * 0.6 * Math.sqrt(i + 0.15), a = t + i * 2.4, x = u + Math.cos(a) * q * 1.35 + (r() - 0.5) * gap * 0.25, z = d + Math.sin(a) * q * 0.85; if (z < 1.75 || z > far - 0.55) continue; if (put(sp, x, z, h * (0.85 + r() * 0.3), 0.42)) k++; } return k; };
     const LOW = { lantana: [0.66, 0.48, 7], rosemary: [0.8, 0.58, 6], sage: [0.8, 0.62, 6], gazania: [0.42, 0.24, 11], hawthorn: [0.95, 0.72, 4], juniper: [0.95, 0.55, 9] }, BIG = { yucca: [1, 3], opuntia: [1.1, 2], brush: [1.9, 1], pitto: [1.5, 1], cone: [1.5, 1], dead: [0.7, 1] };

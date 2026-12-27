@@ -123,7 +123,6 @@ export function drawLot(H, Y, T) {
   if (Y.shed) shed(H, Y, T, r);
   // ---- what stands about (the bins, the air conditioner, the mailbox, meters, mats and hoses are the street kit's: src/world/streetplan.js reads Y)
   inYard(H, Y, T, one); curbside(H, Y, T);
-  for (const [x, z, s, k] of Y.rocks || []) one(k < 0.5 ? 'rockA' : 'rockB', x, z, drape(x, z) - 0.06, k * 40, [0xb8a58c, 0x9c8f7c, 0xc4b49c][Math.floor(k * 3)], null, s, s, s);
 }
 // a low edging or curb along the ground from p to q
 function bar(put, p, q, y0, y1, h, w, skin, c) { const L = Math.hypot(q[0] - p[0], q[1] - p[1]), x = (q[0] - p[0]) / L, z = (q[1] - p[1]) / L, P = (e, y, s, v) => [e[0] - z * s * w / 2, y + v, e[1] + x * s * w / 2], C = [c, c, c], face = (a, b, d, e, n, m) => { put('', skin, a, b, d, [500, 500], [500 + L, 500], [500 + L, 500 + m], n, C, PLAIN); put('', skin, a, d, e, [500, 500], [500 + L, 500 + m], [500, 500 + m], n, C, PLAIN); }; for (const s of [1, -1]) face(P(p, y0, s, -0.12), P(q, y1, s, -0.12), P(q, y1, s, h), P(p, y0, s, h), [-z * s, 0, x * s], h + 0.12); face(P(p, y0, -1, h), P(q, y1, -1, h), P(q, y1, 1, h), P(p, y0, 1, h), [0, 1, 0], w); }
