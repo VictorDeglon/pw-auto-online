@@ -1,0 +1,70 @@
+# The coast
+
+Oceanside to Imperial Beach, La Jolla, Coronado, the bays, and Rancho Santa Fe behind them. The town's register is
+`src/world/towns/coast.js`; everything it uses is in `src/world/towns/coast/`, each file with its usage in its header.
+What a town may hook into is in `docs/TOWNS.md`.
+
+## How it gets into the game
+
+`hookup.js` hands the coast over in one piece: the land's shape by the shoreline, the sea and the sand in place of the
+plain ocean, what lies on the beach, the air. The shared files (outer.js, fineground.js, water.js, index.html and others)
+ask it and nothing else of the coast. Those calls are made by `tools/world/coastpatch.mjs`:
+
+- `node tools/world/coastpatch.mjs --patch FILE` writes them as a patch for the shared branch; it says which of its
+  replacements no longer find their place. Run it again whenever the shared files move on.
+- `--overlay DIR` writes the changed files into a folder, to try the game without touching them.
+
+The sea lies at 0 in most viewers and at `C.sea` in the game. Anything that works in heights over the sea adds `C.sea`.
+
+## The ground
+
+- `shore.js` says where sea meets land. `near(x, z)` gives the metres to the waterline (+ over the sea), what the shore is
+  made of there (1 sand, 2 rock, 3 cobble) and how wide the beach is. The sea, the sand, the ground below and what lies
+  on it all read the same bed.
+- `bluff.js` gives the cliffs their face back (the height data has a post every 31 m), `bluffmat.js` their rock, sand
+  on the talus included. `bluffruns.js` and `ledges.js` are generated.
+- `strew.js` lays loose things as things: boulders in heaps under a cliff that is steep enough to drop them, cobbles in
+  banks, kelp along the last tide's reach, driftwood, dune grass; on soil clods, grit, twigs and leaves. It goes by the
+  place alone, so it is the same each time, and it draws only what is near.
+- `soil.js` is the banks' bare soil, `mats.js` ice plant as a skin over it, `floors.js` and `laid.js` the floors the
+  places lay for themselves.
+- `cuts.js`: a street the coast cuts short keeps its own stored heights. They go by a street's place in its tile, so
+  leaving one out would hand every later street its neighbour's.
+
+## Walks and curbs (every town's)
+
+- `roundwalk.js` draws walks, corners and ramps with a rolled edge and true curves, `curbends.js` closes one curb onto the
+  next, `slabs.js` keeps joints clean and dark and cracks some slabs, `walkway.js` does paint, wear and, near the shore
+  only, sand; `curbs.js` says which colour a curb has.
+- `slabs.js` holds the same sums twice, in GLSL and in numbers for the pictures. Change both.
+- These change the shared walk material by finding text in it. If that text moves on, the change is skipped without an
+  error, so run `node tools/world/glslcheck.mjs` after every merge: it fails when a place is not found.
+- uv.x is metres back from the curb's foot (0 to 0.205 the curb's top, 4 and more a drive), below 0 the gutter, the
+  curb's face and the painted parts; uv.y is metres along. A slab is 1.524 m.
+
+## Places
+
+Piers: Oceanside, Scripps, Ocean Beach, Crystal, Imperial Beach (`piers.js`, `piers2.js`). La Jolla Cove (`lajolla.js`),
+the rose hotel (`resort.js`), the loading screen's drive (`drive.js`), the boardwalk with its wall and fire rings
+(`boardwalk.js`), the wooden coaster (`mission.js`), Coronado's hotel (`coronet.js`). The streets between: `streets.js`,
+`blocks.js`, `yards.js`. Real businesses have invented names here.
+
+## Checks
+
+| what | how |
+| --- | --- |
+| every shader compiles, every change found its place | `tools/world/glslcheck.mjs` (needs glslangValidator) |
+| solids and floors at the right height over the sea | `tools/world/coastsea.mjs` |
+| a tile with the coast in it: ground through streets, and the coast's meshes lying over one | `tools/world/coastlevels.mjs x,z --over` |
+| the sand's sheet against the rock under it: ledges, rock showing through | `tools/world/coastrim.mjs "x,z"` |
+| faces turned inside out, faces that flicker | `tools/world/coastfaces.mjs`, `tools/world/coastclash.mjs` |
+| roads after a change to curbs or corners | `tools/world/roadcheck.mjs` |
+| a picture without a browser | `tools/world/coastshot.mjs` |
+
+`coastshot.mjs` draws with the game's own geometry but stands in for some shaders, so the border of wet and dry sand,
+the foam and the walks' finish have to be judged in the browser.
+
+## Not begun
+
+The Gliderport, Torrey pines, Mission Bay's lawns, Coronado's ferry landing, Del Mar, the railway, Encinitas, Carlsbad
+and Rancho Santa Fe's village.

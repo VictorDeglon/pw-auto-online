@@ -30,7 +30,7 @@ export function section(rec, t, opt = {}) {
     const through = f.length - pk, base = through * lw + 0.45 + (bw(k[1]) || 0.6); // does the median have room for the turn lanes?
     if (pk && !(sep > 0 && sep - base - 0.8 >= pk * 2.9)) pk = 0;
     if (pk) { X.pk = { n: pk, w: Math.min(TURN, (sep - base - 0.8) / pk), t: f.slice(0, pk) }; f = f.slice(pk); }
-    const ml = rec.l ? (rec.l === 2 ? 0.2 : 0.5) : t === 0 ? 1.2 : f.length === 1 ? 0.9 : 0.45, mr = bw(k[1]) || (rec.l ? (rec.l === 2 ? 0.3 : 0.9) : t === 0 ? 0.9 : f.length === 1 && t <= 3 ? 1.8 : town ? 0.6 : 1.2), kl = bw(k[0]);
+    const ml = rec.l ? (rec.l === 2 ? 0.2 : 0.5) : t === 0 ? (f.length === 1 ? 1.0 : 1.5) : f.length === 1 ? 0.9 : 0.45, mr = bw(k[1]) || (rec.l ? (rec.l === 2 ? 0.3 : 0.9) : t === 0 ? (f.length === 1 ? 2.0 : 2.7) : f.length === 1 && t <= 3 ? 1.8 : town ? 0.6 : 1.2), kl = bw(k[0]);
     let W = f.map(q => leftOnly(q) || rightOnly(q) ? Math.min(lw, TURN + 0.1) : lw), M = [ml + kl, mr];
     const cap = Math.min(room, sep > 0 ? Math.max(sep - 0.7, W.length * 2.75 + 0.5) : Infinity), sum = () => M[0] + M[1] + W.reduce((a, b) => a + b, 0);
     squeeze(W, M, [0.25 + (kl ? 1.2 : 0), k[1] === 1 || k[1] === 2 ? 1.3 : 0.25], cap, sum);

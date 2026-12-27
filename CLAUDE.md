@@ -17,6 +17,8 @@ README.md covers running, the emulators and the Firebase setup.
   (`data/medians.json`).
 - Quick looks, about a minute each instead of ten for the whole game: `node tools/world/streetview.mjs` draws one place's streets,
   `node tools/nature/natureview.mjs` trees, turf and a pond, `node tools/world/roomview.mjs` the shops' rooms, `node tools/world/matview.mjs` lamps, materials and a car by any light, all with the game's own code (usage in their headers).
+- Guns and ranges: `node tools/guns/pagetest.mjs` runs the page's own gun code in Node (half a minute), `ranges.mjs` shoots at everything on both ranges, `combos.mjs` tries every mix of parts, `shadercheck.mjs` compiles
+  every shader without a browser, `gunview.mjs` and `rangeview.mjs` photograph them (usage in their headers).
 - Pictures without a browser, about twenty seconds each and any number at once: `tools/world/softshot.mjs` (a library; its header shows how) draws what a module
   builds with the real textures, the grown trees, turf, sun shadows and a simple sky. Never show flat-coloured pictures of the game's things.
 - The hills' gullies are baked: after roads or buildings change, `node tools/world/erode.mjs` (three and a half minutes; `--try` for one window).

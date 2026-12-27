@@ -1,0 +1,5 @@
+// Puts what the tract houses ask of the shared files (asked.mjs) into them, all or nothing: says for each file whether every change finds its place, exactly once; with --write it writes them.
+//   node tools/towns/tracts/apply.mjs [--write]        (run it in the tree that owns the shared files; once they're in, asked.mjs is empty work and can go)
+import { writeFileSync } from 'fs'; import { join } from 'path'; import { ROOT } from '../esm.mjs'; import { patched } from '../pagecode.mjs'; import { PATCHES } from './asked.mjs';
+const out = new Map(); let bad = 0; for (const f of new Set(PATCHES.map(p => p.file))) { const n = PATCHES.filter(p => p.file === f).length; try { out.set(f, patched(f, PATCHES)); console.log(f + ': ' + n + ' changes fit'); } catch (e) { bad++; console.log(f + ': ' + e.message.slice(0, 400)); } }
+if (bad) { console.log('nothing written'); process.exit(1); } if (process.argv.includes('--write')) { for (const [f, s] of out) writeFileSync(join(ROOT, f), s); console.log('written'); }

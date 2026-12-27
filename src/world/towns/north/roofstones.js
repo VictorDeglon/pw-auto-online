@@ -1,0 +1,11 @@
+// The boulders the map calls houses (roofstones-data.js): left out as buildings, and set down as what they are, each at its own size and lie, in the granite of the rest of the mountain.
+import { rng } from './kit.js';
+import { STONES } from './roofstones-data.js';
+
+const AT = new Map(), key = (x, z) => Math.round(x / 4) + ',' + Math.round(z / 4), ALL = [];
+for (let i = 0; i < STONES.length; i += 5) { const s = { x: STONES[i], z: STONES[i + 1], w: STONES[i + 2], d: STONES[i + 3], t: STONES[i + 4] / 57.2958, i }; AT.set(key(s.x, s.z), s); if (s.w) ALL.push(s); }
+export const roofSkips = (x, z) => { for (const a of [-2, 0, 2]) for (const b of [-2, 0, 2]) { const s = AT.get(key(x + a, z + b)); if (s && Math.hypot(s.x - x, s.z - z) < 1.6) return true; } return false; };
+// long and low lies as a whaleback or a slab, square and high as a tor or a split block; what is a dozen metres and more is one of the big ones
+const name = (w, r, h) => r < 0.62 ? (w > 8 ? ['whale', 'roofed', 'whale', 'loaf'] : ['roofed', 'loaf', 'whale'])[h % (w > 8 ? 4 : 3)] : w > 11 ? ['giant', 'tor', 'cleft', 'peeling', 'giant', 'chip'][h % 6] : w > 6 ? ['cleft', 'tor', 'split', 'perch', 'slab', 'giant', 'loaf'][h % 7] : ['round1', 'loaf', 'split', 'round2', 'block', 'wedge'][h % 6];
+// into the mountain's own field of stones (woodson.js, Y.field), those within reach of (x, z): one field, so no draws of their own
+export function roofStones(Y, st, boulder, take) { for (const s of ALL) { if (!take(s.x, s.z)) continue; const R = rng(s.i * 31 + 5), r = s.d / s.w, long = r < 0.38; /* a row of two or three rather than one drawn out */ const n = long ? Math.min(3, Math.round(1 / r / 1.6)) : 1, w = s.w / n * (n > 1 ? 1.15 : 1.06); for (let k = 0; k < n; k++) { const o = (k - (n - 1) / 2) * s.w / n; boulder(Y, st, R, s.x + Math.cos(s.t) * o + (R() - 0.5) * 0.6, s.z - Math.sin(s.t) * o + (R() - 0.5) * 0.6, w * (n > 1 ? 0.85 + R() * 0.3 : 1), { name: name(w, Math.min(1, s.d / w), Math.floor(R() * 97)), turn: s.t + (n > 1 ? (R() - 0.5) * 1.2 : (R() - 0.5) * 0.2) }); } if (s.w > 9 && R() < 0.6) { const a = R() * 6.28; boulder(Y, st, R, s.x + Math.cos(a) * s.w * 0.7, s.z + Math.sin(a) * s.w * 0.7, s.w * (0.22 + R() * 0.2), { kind: 'stone' }); } } }

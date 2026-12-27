@@ -21,15 +21,20 @@ vec3 granite(vec3 p, inout vec3 n, vec3 wn, vec3 r, float up, vec3 id, out float
   float run = gN(vec3(p.x * 2.6, p.y * 0.32, p.z * 2.6) + id), fine = gN(vec3(p.x * 9.0, p.y * 0.8, p.z * 9.0)); run = smoothstep(0.52, 0.8, run * 0.75 + fine * 0.3) * steep * (1.0 - 0.75 * fr); c *= mix(vec3(1.0), vec3(0.50, 0.49, 0.50), run * 0.9); // water has run here
   float top = smoothstep(-0.1, 0.6, wn.y - wn.z * 0.55), l1 = smoothstep(0.60, 0.66, gN(p * 3.4 + id) * 0.62 + (W.a - 0.5) * 0.5 + q * 0.34), rag = (gN(p * 41.0) - 0.5) * 0.2 + (gN(p * 97.0) - 0.5) * 0.14 + (F.a - 0.5) * 0.3, l2 = smoothstep(0.68, 0.8, gN(p * 11.0) * 0.8 + q * 0.26 + rag), l3 = smoothstep(0.66, 0.84, gN(p * 15.0 + 7.0) * 0.72 + m * 0.24 + rag * 1.3); // (crusts, ragged to the last millimetre)
   float on = (1.0 - fr) * (0.25 + 0.75 * top) * (1.0 - r.y); c = mix(c, vec3(0.655, 0.675, 0.575) + (W.rgb - 0.5) * 0.7, l1 * on * 0.7 * smoothstep(0.35, 0.6, m)); c = mix(c, vec3(0.71, 0.49, 0.22) + (F.rgb - 0.5) * 0.5, l2 * on * 0.75 * smoothstep(0.5, 0.75, gN(p * 0.7 + 4.0))); c = mix(c, vec3(0.21, 0.205, 0.2) + (F.rgb - 0.5) * 0.3, l3 * on * 0.62);
-  float g = 1.0 - smoothstep(0.0012, 0.0045, px); if (g > 0.0) { float s = gH(floor(p * 170.0) + 3.0), s2 = gH(floor(p * 95.0) + 9.0); g *= mix(0.4, 1.0, fr); c = mix(c, vec3(0.13, 0.125, 0.12), step(0.86, s) * 0.75 * g); c += vec3(0.09) * step(0.8, s2) * g - 0.035 * step(s2, 0.25) * g; } // mica and feldspar
+  float g = 1.0 - smoothstep(0.0012, 0.0045, px); if (g > 0.0) { float s = gN(p * 210.0 + 3.0), s2 = gN(p * 120.0 + 9.0); g *= mix(0.35, 1.0, fr); c = mix(c, vec3(0.13, 0.125, 0.12), smoothstep(0.70, 0.82, s) * 0.55 * g); c += vec3(0.09) * smoothstep(0.66, 0.8, s2) * g - 0.035 * smoothstep(0.34, 0.2, s2) * g; } // mica and feldspar
   float sp = gN(p * 3.1 + 5.0), soil = smoothstep(0.42, 0.0, up + (sp - 0.5) * 0.5 + (F.a - 0.5) * 0.25), dust = smoothstep(0.75, 0.98, wn.y) * smoothstep(0.5, 0.25, W.a) * 0.5; c = mix(c, vec3(0.50, 0.415, 0.315) * (0.8 + 0.4 * W.a), max(soil * 0.8, dust));
   c = pow(max(c, vec3(0.02)), vec3(2.2)); float pit = smoothstep(0.44, 0.16, F.a) * mix(0.35, 0.75, fr) + smoothstep(0.36, 0.12, W.a) * 0.4; c *= 1.0 - 0.7 * min(1.0, pit); float dk = smoothstep(0.1, 0.75, r.y); c *= mix(vec3(1.0), vec3(0.10, 0.085, 0.07), dk); // down in a joint: near black
   n = normalize(n0 + b * mix(1.0, 0.5, fr) + b1 * mix(0.35, 1.0, fr)); rough = clamp(0.93 - 0.16 * fr - 0.1 * run, 0.6, 1.0); return c; }
 `;
+// its scans, loaded once: the boulders wear them, and the cliffs (src/world/cliffs.js)
+let SCANS = null;
+export function graniteScans(THREE, base = 'assets/nature/rocks/') {
+  if (SCANS) return SCANS; const tl = new THREE.TextureLoader(), wait = [], tex = f => { let ok, no; wait.push(new Promise((a, b) => { ok = a; no = b; })); const t = tl.load(base + f + '.webp', ok, undefined, no); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; t.colorSpace = THREE.NoColorSpace; return t; };
+  const U = { uGc0: { value: tex('granite0_c') }, uGn0: { value: tex('granite0_n') }, uGc1: { value: tex('granite1_c') }, uGn1: { value: tex('granite1_n') } }, ready = Promise.all(wait); ready.catch(() => {}); return (SCANS = { U, ready });
+}
 export async function loadGranite(THREE, base = 'assets/nature/rocks/') {
-  const tl = new THREE.TextureLoader(), tex = f => tl.loadAsync(base + f).then(t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; t.colorSpace = THREE.NoColorSpace; return t; });
-  const [buf, ...T] = await Promise.all([fetch(base + 'granite.bin').then(r => { if (!r.ok) throw new Error('granite.bin ' + r.status); return r.arrayBuffer(); }), ...['granite0_c', 'granite0_n', 'granite1_c', 'granite1_n'].map(f => tex(f + '.webp'))]);
-  const U = { uGc0: { value: T[0] }, uGn0: { value: T[1] }, uGc1: { value: T[2] }, uGn1: { value: T[3] } }; return { U, list: readGranite(THREE, buf).map(s => ({ ...s, mats: [skin(THREE, U, s.foot)] })) };
+  const S = graniteScans(THREE, base), U = S.U, [buf] = await Promise.all([fetch(base + 'granite.bin').then(r => { if (!r.ok) throw new Error('granite.bin ' + r.status); return r.arrayBuffer(); }), S.ready]);
+  return { U, list: readGranite(THREE, buf).map(s => ({ ...s, mats: [skin(THREE, U, s.foot)] })) };
 }
 export function readGranite(THREE, buf) { // the file's stones, standing on y = 0, their ground line at foot
   const n = new DataView(buf).getUint32(4, true), H = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 8, n))), o = 8 + n;

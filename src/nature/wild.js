@@ -43,9 +43,9 @@ const PL = {
   ceanothus: ['chamise', [2], [1.4, 2.8], [1, 1, 0.95], 0],
   manzanita: ['chamise', [3, 4], [1.6, 3.4], [1, 1, 1], 0],
   toyon: ['chamise', [5], [2.2, 4.0], [1, 1, 0.95], 0],
-  scruboak: ['scruboak', null, [1.6, 3.6], [0.8, 0.86, 0.66], 0],
-  laurel: ['chapbig', null, [1.6, 3.6], [0.92, 0.96, 0.78], 0],
-  lemonade: ['chap', null, [1.0, 2.2], [0.92, 0.95, 0.84], 0],
+  scruboak: ['scruboak', null, [1.6, 3.6], [0.78, 0.74, 0.6], 0],
+  laurel: ['chapbig', null, [1.6, 3.6], [0.88, 0.8, 0.68], 0],
+  lemonade: ['chap', null, [1.0, 2.2], [0.88, 0.8, 0.72], 0],
   pear: ['opuntia', null, [0.7, 1.5], [0.95, 0.97, 0.88], 1],
 };
 const COMM = { // each community's plants and their shares
@@ -83,7 +83,7 @@ export function wildPlanner(o) {
     const hs = o.house ? o.house(x, z) : 0; if (hs >= 2) return; const bk = o.biome ? o.biome(x, z) : 'none', B = BIO[bk] || BIO.none; if (B[0] < 0.05) return;
     const scrub = B[0] >= 0.75, k = vn(x * 0.021, z * 0.021, 31) * 0.55 + vn(x * 0.07, z * 0.07, 32) * 0.3 + vn(x * 0.21, z * 0.21, 33) * 0.15; // stands, and the clearings between them
     let d = Math.max(sstep(0.03, 0.3, brush), scrub ? 0.55 * sstep(0.04, 0.2, Math.max(dry, tall)) : 0) * (0.3 + 0.72 * sstep(0.27, 0.46, k)) * Math.min(1, B[0] * 1.05); if (d < 0.02) return;
-    o.slopeAt(x, z, G); const steep = Math.hypot(G[0], G[1]), south = steep > 0.02 ? -G[1] / steep * Math.min(1, steep / 0.15) : 0; d *= 1 - 0.22 * Math.max(0, south) - 0.4 * sstep(0.6, 1.1, steep);
+    o.slopeAt(x, z, G); const steep = Math.hypot(G[0], G[1]), south = steep > 0.02 ? -G[1] / steep * Math.min(1, steep / 0.15) : 0; d *= (1 - 0.22 * Math.max(0, south)) * (1 - 0.96 * sstep(0.52, 0.95, steep)); // (past that it is rock: src/world/cliffs.js)
     const wet = sstep(-3, -12, o.valley ? o.valley(x, z) : 0), sea = bk === 'maritime' || bk === 'beach' || bk === 'torreypine', r = hh(Math.floor(x / 5), Math.floor(z / 5), 34);
     const comm = sea ? 2 : bk === 'grass' || bk === 'field' || bk === 'engelmann' || bk === 'meadow' ? 1 : (steep > 0.55 || bk === 'rock') && r < 0.5 ? 4 : wet > 0.35 && r < wet || bk === 'riparian' || bk === 'wash' ? 3 : 0;
     out[1] = comm + Math.max(0, Math.min(0.97, B[1] - south * 0.45 + (vn(x * 0.012, z * 0.012, 23) - 0.5) * 0.5));
