@@ -76,11 +76,23 @@ Triangles and draws of these places alone, counted in Node by `tools/towns/north
 
 ## How it was looked at, and what is left
 
-Seen in the software viewer only (`soft.mjs`: real ground, sun and shadow, plain colours, plants as round crowns). **No picture with the real materials exists yet, and the full game has not been run with any of
-this.** So bark, leaves, glass, signs, night and the dome's opening are unseen; colours are not compared with photographs.
+Seen in the studio only (`tools/towns/north/shot.mjs` and `parade.mjs`, over `tools/world/softshot.mjs`: real scans, grown trees, sun shadows; a material's own shader is stood in for). **Nothing since the first commits has been seen in
+the browser, and the full game has not been run with any of this.** Checks that run in Node, each about a minute: `census.mjs` (triangles, draws), `evencheck.mjs` (rails, fences and walls on an even line), `walkcheck.mjs` (steps in
+the old streets' walks), `stonecheck.mjs` (no stone hangs in the air), `squares.mjs` (what stands in each 250 m square).
 
-- To do first: `look.mjs` (the browser viewer) on the lake, the ledge, a creek, a corral and Ramona at several hours; compare with photographs, correct. It now reads the land beyond the core, untried.
-- Known faults: the ledge's tip has a small fork; tennis courts look dark from outside; the dock and the concession take 21 draws each; sand and valley floor show between the lower buttresses of Hodges dam.
-- Not built: Iron Mountain's gateway at the trailhead (5917, -1938) and the telescope at its top (7440, -1244); Alpine has house rules only; San Pasqual has groves and a stand only.
-- Plants beyond the core (orchards, gum trees, regrowth) and the ponds' real water wait for the shared files: requests "north (3)" and "north (4)".
-- Apple trees borrow the crape myrtle's shape; there is no apple in the plant library.
+**Stones.** Each leans with its slope and goes down until its underside touches and a third of its height is buried (`settle` in `kit.js`, `bed` in `dams.js`). Before, 15,397 of 85,587 failed. After: 0 of 26,776 on Mount Woodson, Iron
+Mountain and Lake Poway with its dam; 2 of 50,509 on half the trails. The other half of the trails, most creeks and Ramona's dam want one more run.
+
+**Not yet looked at since they were changed:** the dams' blocks (eight worn shapes, each pushed askew its own way, lichen above, soil below), the trails' new banks and thinning edges, Iron Mountain's gate and top (`iron.js`; the gate's
+look is a guess, the [guide](https://hikingguy.com/hikes/iron-mountain-poway/) only says there is one).
+
+**Left, in this order**
+
+1. One view finished beside a photograph: Lake Poway's dam from the trail.
+2. The cattle: `make_beasts.mjs` holds a new cow in four stances (stand, graze, look round, lie), in the right proportions but not finished: the ribs read as a box, the hip bone as a ball, the tail breaks. `beasts.bin` still has the old
+   ones. Then white markings with ragged borders, hair in the light, mud to the knee, and never five in a row.
+3. The horse yards' ground: churned mud at gate and trough, ruts, dung, straw, grass left at the posts, a damp ring at the tank. Materials that drew magenta there.
+4. Bare squares: Trailwind Road, Blue Sage Road, Jimmy Way, Cloudcroft Drive, Garden Road and the service roads.
+5. Browser pictures at several hours (`look.mjs`, which now reads grown plants from the cache; untried since).
+6. The numbers above are the first ones. Since: Lake Poway's dam 423,000 triangles and 82 draws, Mount Woodson's stones 447,000 and 41, old main streets up to 659,000 and 203 round you, roadsides 242,000 and 61. The dams and
+   the streets are over the budget.

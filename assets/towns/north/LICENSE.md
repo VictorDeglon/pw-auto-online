@@ -8,3 +8,5 @@
 | `hay_c.webp`, `hay_n.webp` | Poly Haven, [reed_roof_04](https://polyhaven.com/a/reed_roof_04), 1k, a square of it made to repeat, coloured as hay, compressed | CC0 |
 
 `heap_c.webp`, `heap_n.webp`: a face of quarried rock, eight metres square. Made here by `tools/towns/north/bake_heap.mjs`: blocks cut by planes and dropped one on another, their faces from the granite scans the game already has (`assets/nature/rocks/`, credited there).
+
+`beasts.bin` (horses and cattle, sculpted by `tools/towns/north/make_beasts.mjs`) and `heap_h.bin` (the heights of `heap_n.webp`, by `bake_heap.mjs`): made here, the game's own.

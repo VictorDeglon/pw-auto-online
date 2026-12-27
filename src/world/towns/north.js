@@ -16,9 +16,10 @@ import { look, plan } from './north/rules.js';
 import { northPlants } from './north/planting.js';
 import { northPaint } from './north/worn.js';
 import { WOODSON, woodsonClear } from './north/woodson.js';
+import { IRON, ironClear } from './north/iron.js';
 import { roofSkips } from './north/roofstones.js';
 
-const clear = [...lakeClear(), ...damClear(), ...woodsonClear(), ...estateClear(), ...skyClear(), ...backClear(), ...golfClear(), ...pastureClear(), ...ranchyardClear(), ...roadsideClear(), ...waterClear(), ...pathClear()];
+const clear = [...lakeClear(), ...damClear(), ...woodsonClear(), ...ironClear(), ...estateClear(), ...skyClear(), ...backClear(), ...golfClear(), ...pastureClear(), ...ranchyardClear(), ...roadsideClear(), ...waterClear(), ...pathClear()];
 export default {
   id: 'north', boxes: [[-1600, -5600, 100, -3500], [-1600, -8400, 1300, -5600], [1300, -7000, 7500, -4200], [2400, -4200, 5400, -600], [2200, 1300, 6500, 3300]],
   regions: ['green-valley', 'valle-verde', 'lake-poway', 'iron-mountain', 'blue-sky', 'mt-woodson', 'sycamore', 'ramona', 'julian', 'palomar', 'cuyamaca', 'alpine', 'lakeside', 'fallbrook', 'valley-center', 'safari-park', 'lake-hodges', 'mission-trails', 'backcountry', 'county'],
@@ -28,5 +29,5 @@ export default {
   clear,
   plants: (add, U) => { estatePlants(add, U); creekPlants(add, U); backPlants(add); pasturePlants(add); northPlants(add, U, clear); },
   paint: P => { northPaint(P); pasturePaint(P); ranchyardPaint(P); roadsidePaint(P); },
-  places: [...LAKE, ...DAMS, ...WOODSON, ...ESTATES, ...SKY, ...BACK, ...PASTURE, ...RANCHYARDS, ...RANGELOT, ...ROADSIDE, ...GOLF, ...WATERWORKS, ...pathPlaces()],
+  places: [...LAKE, ...DAMS, ...WOODSON, ...IRON, ...ESTATES, ...SKY, ...BACK, ...PASTURE, ...RANCHYARDS, ...RANGELOT, ...ROADSIDE, ...GOLF, ...WATERWORKS, ...pathPlaces()],
 };
