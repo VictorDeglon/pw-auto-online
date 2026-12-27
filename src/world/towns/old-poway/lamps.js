@@ -6,7 +6,7 @@
 // so the game's bloom and its star of glare take it up like any other bulb (src/post.js; the same way src/world/lampwork.js lights the lamps in the rest of the town).
 // The light: the twelve lamps nearest you, worked out on every dot of this town's own materials: no light goes through a shade, and a board's grain and its peeling edges stand out in it.
 const lin = v => v < 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4, rgb = h => [lin((h >> 16 & 255) / 255), lin((h >> 8 & 255) / 255), lin((h & 255) / 255)]; // (kit.js's own: importing it here would go round in a ring)
-export const N = 12, WARM = 0xffb062, REACH = 12;
+export const N = 12, WARM = 0xffb872, REACH = 12, GAIN = 4.5;
 export const LAMP_HEAD = `uniform vec4 uLP[${N}]; uniform vec4 uLA[${N}]; uniform vec3 uLC[${N}]; varying vec3 vPw;\n`;
 export const LAMP_VERT = ['#include <begin_vertex>', `#include <begin_vertex>
 #ifdef USE_INSTANCING
@@ -16,15 +16,17 @@ vPw = (modelMatrix * vec4(transformed, 1.0)).xyz;
 #endif`];
 export const LAMP_LIT = `
 { vec3 nw = inverseTransformDirection(normal, viewMatrix), le = vec3(0.0); for (int i = 0; i < ${N}; i++) { float pw = uLP[i].w; if (pw <= 0.0) break; vec3 l = uLP[i].xyz - vPw; float d2 = dot(l, l); if (d2 > ${(REACH * REACH).toFixed(1)}) continue;
-  float d = sqrt(d2), nl = dot(nw, l) / d; if (nl <= 0.0) continue; float f = 1.0 - d2 / ${(REACH * REACH).toFixed(1)}; le += uLC[i] * pw * nl * smoothstep(uLA[i].w - 0.1, uLA[i].w + 0.06, -dot(uLA[i].xyz, l) / d) * f * f / (d2 + 0.012); }
-  reflectedLight.directDiffuse += le * RECIPROCAL_PI * material.diffuseColor; }`;
+  float d = sqrt(d2), nl = dot(nw, l) / d; if (nl <= 0.0) continue; float f = 1.0 - d2 / ${(REACH * REACH).toFixed(1)}; le += uLC[i] * pw * nl * smoothstep(uLA[i].w - 0.1, uLA[i].w + 0.06, -dot(uLA[i].xyz, l) / d) * f * f / (d2 + 0.06); }
+  reflectedLight.directDiffuse += le * ${GAIN.toFixed(1)} * RECIPROCAL_PI * material.diffuseColor; }`;
 
-// which twelve: asked for by every place that is awake, looked up a few times a second
+// which twelve: asked for by every place that is awake, looked up a few times a second, of those whose light can reach something in the picture (the camera as last drawn with: mats.js)
 export function lampBook(THREE, night) {
-  const V = n => Array.from({ length: N }, () => n === 4 ? new THREE.Vector4() : new THREE.Vector3()), B = { U: { uLP: { value: V(4) }, uLA: { value: V(4) }, uLC: { value: V(3) } }, places: new Set() }; let last = -1e9; if (globalThis.process?.versions?.node) globalThis.OPLAMPS = B;
+  const V = n => Array.from({ length: N }, () => n === 4 ? new THREE.Vector4() : new THREE.Vector3()), B = { U: { uLP: { value: V(4) }, uLA: { value: V(4) }, uLC: { value: V(3) } }, places: new Set(), cam: null, camAt: 0 }; let last = -1e9; if (globalThis.process?.versions?.node) globalThis.OPLAMPS = B;
   const now = () => globalThis.performance ? performance.now() : Date.now();
-  B.tick = (pl, you) => { const t = pl.seen = now(); if (t - last < 110) return; last = t; const nt = night.value, on = Math.max(0, Math.min(1, (nt - 0.12) / 0.38)), dusk = on * on * (3 - 2 * on), L = []; for (const q of B.places) { if (t - q.seen > 1500) { B.places.delete(q); continue; } for (const l of q.lamps) { const p = l.p * (l.day ? 1 : dusk); if (p < 0.01) continue; const d = Math.hypot(l.x - you.x, l.z - you.z) / Math.min(1.3, 0.25 + 0.75 * p); if (d < 80) L.push([d, p, l]); } }
-    L.sort((a, b) => a[0] - b[0]); const out = L[N] ? L[N][0] : 80; for (let i = 0; i < N; i++) { const e = L[i], a = B.U.uLP.value[i]; if (!e) { a.w = 0; continue; } const [d, p, l] = e; a.set(l.x, l.y, l.z, Math.max(0.0001, p * Math.min(1, Math.max(0, (out - d) / (out * 0.2))))); B.U.uLA.value[i].set(l.ax, l.ay, l.az, l.cut); B.U.uLC.value[i].set(...l.c); } };
+  B.look = c => { if (c.isPerspectiveCamera && !(c.parent && c.parent.isCubeCamera) && c.up.y > 0) { B.cam = c; B.camAt = now(); } };
+  const seen = l => { const c = B.cam, m = c.matrixWorldInverse.elements, x = m[0] * l.x + m[4] * l.y + m[8] * l.z + m[12], y = m[1] * l.x + m[5] * l.y + m[9] * l.z + m[13], z = -(m[2] * l.x + m[6] * l.y + m[10] * l.z + m[14]), v = Math.tan(c.fov * Math.PI / 360) / (c.zoom || 1), h = v * c.aspect; return z > -REACH && Math.abs(x) - z * h < REACH * Math.hypot(1, h) && Math.abs(y) - z * v < REACH * Math.hypot(1, v); };
+  B.tick = (pl, you) => { const t = pl.seen = now(); if (t - last < 110) return; last = t; const nt = night.value, cam = B.cam && t - B.camAt < 1500 && Math.hypot(B.cam.position.x - you.x, B.cam.position.z - you.z) < 40 ? B.cam : null, ex = cam ? cam.position.x : you.x, ez = cam ? cam.position.z : you.z, on = Math.max(0, Math.min(1, (nt - 0.12) / 0.38)), dusk = on * on * (3 - 2 * on), L = []; for (const q of B.places) { if (t - q.seen > 1500) { B.places.delete(q); continue; } for (const l of q.lamps) { const p = l.p * (l.day ? 1 : dusk); if (p < 0.01 || cam && !seen(l)) continue; const d = Math.hypot(l.x - ex, l.z - ez) / Math.min(1.3, 0.25 + 0.75 * p); if (d < 100) L.push([d, p, l]); } }
+    L.sort((a, b) => a[0] - b[0]); const out = L[N] ? L[N][0] : 100; for (let i = 0; i < N; i++) { const e = L[i], a = B.U.uLP.value[i]; if (!e) { a.w = 0; continue; } const [d, p, l] = e; a.set(l.x, l.y, l.z, Math.max(0.0001, p * Math.min(1, Math.max(0, (out - d) / (out * 0.08))))); B.U.uLA.value[i].set(l.ax, l.ay, l.az, l.cut); B.U.uLC.value[i].set(...l.c); } };
   return B; }
 
 // the clear glass with its filament. aE: the middle of the bulb and its size; aW: burns by day, dead, -, a seed

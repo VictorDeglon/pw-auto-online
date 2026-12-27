@@ -7,7 +7,9 @@ Zones 2, 3 and 4 of [ZONES.md](../ZONES.md). Code: `src/world/towns/old-poway.js
 
 | Where | What | File |
 |---|---|---|
-| Old Poway Park | depot, engine barn (lined inside, bench, drums, posts and trusses), the railway loop with its spurs, a train of original design, hall, bandstand, plaza, museum and two more old houses, pottery, creek and bridge, walks, benches, tables, lamps, market stalls | `park.js`, `rail.js`, `parkmap.js`, `green.js` |
+| Old Poway Park | the station (a closed room at its south end, an open shed on posts north of it, a cross gable with a bay below, name boards on three eaves), its yard with a boiler on show, bins and the water tower | `depot.js`, `yard.js` |
+| | the engine barn (three bays of old boards, hall inside with trusses, bench, drums), the railway loop with its spurs, a train of original design | `barn.js`, `rail.js` |
+| | hall, bandstand, plaza, museum and two more old houses, pottery, creek and bridge, walks, benches, tables, lamps, market stalls | `parkmap.js`, `green.js`, `park.js` (shared helpers) |
 | Midland Road | mercantile with a two-floor porch, two rows of shops with a different front each, packing house with a water tower, clinic, back lot | `shopfronts.js`, `midland.js` |
 | Civic centre | library, sheriff's station, city hall, fire station; community centre, pool, courts | `stucco.js`, `civic.js` |
 | Poway Road, west to east | tiled arcade (1986) with its pads, timber and steel remodel (2019), mansard (1974), bank with drive-up, filling station, stucco box (1994), folded-roof glass front (1961), drive-through, auto court (1978); each with its own sign and a service side of doors, meters, pipes, bins | `strips.js`, `roadside.js` |
@@ -21,6 +23,17 @@ rooms behind glass), `parts.js`, `frame.js`.
 - Rooms behind glass without geometry: the ray is followed into a box (van Dongen, *Interior Mapping*, 2008).
 - A front is made of parts with their own depth: plinth, sill, glazing bars, transom, sign band, cornice. Difference comes from proportion, opening and roof line, not from colour alone.
 - The back is built as carefully as the front: doors, vents, meters, downspouts, bins, pallets.
+
+## Craft: light under roofs, and lamps
+- A corner carries the share of the sky that reaches it (its colour's alpha; `P.under` for a whole room, `P.roofed` for anything that leans on a wall: porch, awning, canopy, balcony). `P.roofed` works on whatever stands
+  under it when the place is finished, whoever built it. Only the materials named in `SKYED` (kit.js) know it.
+- Where almost no sky reaches, the hall's own lamps add a little warm light: hardly any by day, some by night.
+- Twelve lamps are lit in the shader at once. They are ranked by distance over strength, so strings of weak bulbs don't push the big goosenecks out.
+
+## Craft: a building from old photographs
+- The camera of each photograph is worked out by least squares from points whose place is known from the aerial and the survey (ridge ends, posts, rails), several photographs of one building together, sharing its
+  measurements. Heights then come from the picture itself. One photograph alone was up to 0.4 m out.
+- The game is then drawn from that same camera at the hour whose sun falls the same way, and put beside the photograph.
 
 ## Reference
 Forms checked against Wikimedia Commons photographs (looked at only, nothing copied into the game): "Heritage Museum", "Old Poway Park Speeder" (CC BY-SA 4.0), "Poway Midland Railroad, November 2024" (CC BY-SA 2.0),

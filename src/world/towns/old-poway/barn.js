@@ -6,7 +6,7 @@ import { weather } from './stains.js';
 import { CAR, wheelset, yard } from './rail.js';
 import { barnYard } from './yard.js';
 const TR = 0x5e2320, RF = 0x4a433c, BR = 0x5a3a25, STRAP = 0xb9bbb2, ENAMEL = 0x9db0a0;
-const RED = [0xb27f52, 0x9a6b45, 0xc08f5e, 0x7e563b, 0xa67450, 0xcb9b6a, 0x8a6142, 0xb58a5a], DRK = [0x70452d, 0x5b3826, 0x7e5135, 0x663e28], HON = [0xd9a566, 0xcb9554, 0xe4b67a, 0xc48c4e];
+const RED = [0xb27f52, 0x9a6b45, 0xc08f5e, 0x7e563b, 0xa67450, 0xcb9b6a, 0x8a6142, 0xb58a5a], DRK = [0x70452d, 0x5b3826, 0x7e5135, 0x663e28], HON = [0xb8844e, 0xa87340, 0xc4945c, 0x9c6a3a];
 const STEEL = { rough: 0.62, metal: 0.3, rust: 0.22 }, OLD = { bare: 1, grime: 0.6 };
 
 export function barn(P, C0) {
@@ -24,7 +24,7 @@ export function barn(P, C0) {
     const wo = { bare: 0.62, peel: 0, grime: 0.42, pitch: 0.29, tones: RED, vary: 0.24 }, put = (L, y0, y1, o = {}) => { P.batten(0, L, y0, y1, BR, { ...wo, dusk: [2.4, y1 + (o.gable ? o.gable.h : 0), 0.42], ...o }); weather(P, 'batten', 0, L, y0, y1, { open: o.open, weather: 1.2 }); };
     const back = (p, q, y0, y1, o = {}) => P.under(share, () => P.wall(q, p, 0, L => P.batten(0, L, y0, y1, 0x3f3226, { bare: 1, grime: 0.6, bw: 0, pitch: 0.29, z: 0.035, gable: o.gable && { ...o.gable, shed: o.gable.shed ? -o.gable.shed : 0 }, open: (o.open || []).map(v => ({ ...v, x0: L - v.x1, x1: L - v.x0 })) })));
     const wall = (p, q, y1, o = {}, fn) => { P.wall(p, q, 0, L => { put(L, o.y0 ?? lo, y1, o); if (o.gable && o.wet !== 0) tongues(P, L, y1, o.gable, o.open); if (fn) fn(L); }); if (o.back !== 0) back(p, q, o.y0 ?? lo, y1, o); };
-    const corner = (x, y1, z = 0.036) => P.board([x, lo, z], [x, y1, z], 0.17, 0.045, BR, { bare: 1, grime: 0.6, up: [0, 0, 1] }), fixed = (x, y, w, h, l) => P.win(x, y, w, h, { trim: TR, sash: TR, lights: l, style: 'fixed', peel: 0.35, room: { kind: ROOM.store, night: 0.8 } });
+    const corner = (x, y1, z = 0.036) => P.board([x, lo, z], [x, y1, z], 0.17, 0.045, BR, { bare: 1, grime: 0.6, up: [0, 0, 1] }), fixed = (x, y, w, h, l) => P.win(x, y, w, h, { trim: TR, sash: TR, lights: l, style: 'fixed', peel: 0.35, room: { kind: ROOM.hall, night: 0.3, day: 0.12, blind: 0 } });
 
     // ---- the front: the lower bay, then the gable, in one plane
     { const o = open(S.slice(0, 1), g.a, 1); wall([g.a, g.z1], [g.b, g.z1], g.la, { open: o, gable: { y: g.la, h: g.lb - g.la, w: g.b - g.a, x: 0, shed: 1 } }, L => { corner(0.085, g.la - 0.1); P.gooseneck(o[0].x0 + 1.5, 4.98, { reach: 0.5, r: 0.17, z: 0.03, shade: ENAMEL, col: 0x5d6a60 }); }); for (const q of o) doorway(P, g.a + (q.x0 + q.x1) / 2, g.z1, 1, q.d, {}); }
@@ -74,7 +74,7 @@ function doorway(P, x, z, n, d, o) { const [, wd, hh, oa, ob] = d, c = 0.92, fr 
 // one leaf, hung at 0, reaching to u * W. Outside: boards on the slant gone nearly black, bright straps. Inside, out of the weather: still the colour of honey, framed and braced
 function leaf(P, W, H, u, c, o) { const cy = c * 0.95, top = x => x < c ? H - cy + x * cy / c : H, sh = [[0, 0], [W, 0], [W, H], [c, H], [0, H - cy]].map(v => [u * v[0], v[1]]); P.prism(sh, 'z', -0.026, 0.0, 0x4d301f, OLD);
   const slant = (z, n, tones, k, bare) => { for (let i = -9; i < 26; i++) { const y = i * 0.243; let a = 0.02, b = W - 0.02, ya = y + (k > 0 ? 0 : W), yb = y + (k > 0 ? W : 0); const at = t => [a + (b - a) * t, ya + (yb - ya) * t]; let t0 = 0, t1 = 1; for (let j = 0; j <= 60; j++) { const q = at(j / 60), ok = q[1] > 0.1 && q[1] < top(q[0]) - 0.09; if (ok) { t0 = j / 60; break; } t0 = 2; } for (let j = 60; j >= 0; j--) { const q = at(j / 60); if (q[1] > 0.1 && q[1] < top(q[0]) - 0.09) { t1 = j / 60; break; } } if (t0 > 1 || t1 - t0 < 0.06) continue; const p = at(t0), q = at(t1); P.board([u * p[0], p[1], z], [u * q[0], q[1], z], 0.166, 0.013, P.pick(tones), { bare, vary: 0.26, grime: bare < 1 ? 0.3 : 0.5, up: [0, 0, n], ends: 0 }); } };
-  slant(0.007, 1, DRK, 1, 0.7); slant(-0.033, -1, HON, 1, 0.4);
+  slant(0.007, 1, DRK, 1, 0.7); slant(-0.033, -1, HON, 1, 0.62);
   const F = (a, b, z, n, col, bare, w = 0.17) => P.board([u * a[0], a[1], z], [u * b[0], b[1], z], w, 0.036, col, { bare, up: [0, 0, n], grime: 0.35 });
   for (const [z, n, col, all, bare] of [[0.022, 1, 0x664028, 0, 0.7], [-0.052, -1, 0xd29c5c, 1, 0.4]]) { F([0.085, 0], [0.085, H - cy], z, n, col, bare); F([W - 0.085, 0], [W - 0.085, H], z, n, col, bare); F([0.17, 0.09], [W - 0.17, 0.09], z, n, col, bare); F([c * 0.96, H - 0.09], [W - 0.17, H - 0.09], z, n, col, bare); F([0.06, H - cy - 0.05], [c + 0.03, H - 0.06], z, n, col, bare); if (all) { for (const q of [0.4, 0.64]) F([0.17, H * q], [W - 0.17, H * q], z, n, col, bare); F([0.19, 0.2], [W - 0.2, H * 0.385], z, n, col, bare, 0.13); F([0.19, H * 0.415], [W - 0.2, H * 0.625], z, n, col, bare, 0.13); F([0.24, H * 0.655], [W - 0.24, H - 0.24], z, n, col, bare, 0.13); } }
   for (const y of [0.5, H * 0.36, H * 0.6, H - cy - 0.22]) { const L = Math.min(0.72, W * 0.5); for (const [a, b] of [[0.044, 0.054], [-0.08, -0.07]]) { if (a < 0 && y > 1 && y < H * 0.7) continue; P.box(0, u * L, y - 0.028, y + 0.028, a, b, STRAP, STEEL); if (a > 0) P.near(() => { for (const q of [0.12, 0.34, 0.56, 0.68]) if (q < L) P.rod([u * q, y, 0.053], [u * q, y, 0.061], 0.011, 0x7d817e, { ...STEEL, rust: 0.3, seg: 6 }); }); } P.rod([0, y - 0.08, 0.03], [0, y + 0.08, 0.03], 0.02, 0x8d918e, { ...STEEL, rust: 0.35 }); }
