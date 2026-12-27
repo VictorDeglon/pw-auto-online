@@ -30,7 +30,7 @@ vec2 eRing(vec2 p) { vec2 g = vec2(0.0); for (int i = 0; i < 2; i++) { vec2 q = 
 const EARTH_COL = /* glsl */`
 { vec3 n0 = normalize(vEn), w = eW3(n0), p = vEp, dx = dFdx(vEp), dy = dFdy(vEp); float far = length(vViewPosition), close = 1.0 - smoothstep(26.0, 70.0, far), steep = 1.0 - smoothstep(0.86, 0.985, n0.y);
 #ifdef EARTH_FINE
-  if (far < 24.0) { vec3 v = normalize(vEv); float d = max(dot(v, n0), 0.35), h = eT(eB, p, dx, dy, w, 0.62).g; p -= (v - n0 * dot(v, n0)) / d * (h - 0.35) * 0.05 * (1.0 - vG.z * 0.7) * (1.0 - smoothstep(12.0, 24.0, far)); }
+  if (far < 24.0) { vec3 v = normalize(vEv); float d = max(dot(v, n0), 0.35 + 0.3 * steep), h = eT(eB, p, dx, dy, w, 0.62).g; p -= (v - n0 * dot(v, n0)) / d * (h - 0.35) * 0.05 * (1.0 - vG.z * 0.7) * (1.0 - smoothstep(12.0, 24.0, far)) * (1.0 - steep * smoothstep(4.0, 11.0, far)); } // (on a bank only from near: seen flat from afar it tore into steps)
 #endif
   vec3 a = eT(eA, p, dx, dy, w, 0.42).rgb, b = eT(eB, p, dx, dy, w, 0.62).rgb, am = max(textureLod(eA, vec2(0.5), 9.0).rgb, 0.03), bm = max(textureLod(eB, vec2(0.5), 9.0).rgb, 0.03); vec4 arm = eT(eAr, p, dx, dy, w, 0.42);
   float big = ef(vEp.xz * 0.31 + vEp.y * 0.2), run = 0.0; // stones lie in drifts, and gather where water has run
@@ -58,7 +58,7 @@ export function earthMaterial(THREE, T, W, { rot = 0, fine = true, patch = false
   m.onBeforeCompile = s => { Object.assign(s.uniforms, { eA: { value: A.c || grey }, eAn: { value: A.n || flat }, eAr: { value: A.arm || one(255, 230, 0) }, eB: { value: B.c || grey }, eBn: { value: B.n || flat }, uWet: W.uWet, uRain: W.uRain, uTime: W.uTime, uRot: { value: new THREE.Vector2(Math.cos(rot), Math.sin(rot)) } });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aG; attribute vec2 aS; varying vec4 vG; varying vec2 vS; varying vec3 vEp, vEn, vEv;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvG = aG; vS = aS; vEp = position; vEn = normal; vEv = transpose(mat3(modelMatrix)) * (cameraPosition - (modelMatrix * vec4(position, 1.0)).xyz);');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + EARTH).replace('#include <color_fragment>', EARTH_COL).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = eR;').replace('#include <normal_fragment_maps>', EARTH_NRM); };
-  m.customProgramCacheKey = () => 'range-earth-2' + (fine ? 'f' : '') + (patch ? 'p' : ''); return m;
+  m.customProgramCacheKey = () => 'range-earth-3' + (fine ? 'f' : '') + (patch ? 'p' : ''); return m;
 }
 
 // a patch laid over the ground: rows of points, each [x, z, trodden, how much], joined up; a little above it, and drawn a little toward you. A part can lie on something of its own (rows.on(x, z))

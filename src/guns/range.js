@@ -33,7 +33,7 @@ export function createRanges(o) {
   // ---------------------------------------------------------------- indoors
   function fitIndoor(W, D) {
     const { LINE, LANES, LANE } = IN, n = Math.min(LANES, Math.floor((W - 0.2) / LANE)), x0 = (W - n * LANE) / 2, lane = i => x0 + (i + 0.5) * LANE, back = D - 2.2;
-    const look = { wear: 0.78, floor: S('paint', 0x6a6863, { pat: PAT.slab, bev: 0 }), wall: paint(0x9fa19b), back: paint(0x55585a), lower: [1.2, paint(0x3b4a50), DARK], casing: DARK, base: DARK, ceil: 'open', over: 0x34373a, light: [1, 0.97, 0.9], level: 0.7, mat: 0x1c1d1e };
+    const look = { wear: 0.62, floor: paint(0x6d6b66), wall: paint(0x9fa19b), back: paint(0x55585a), lower: [1.2, paint(0x3b4a50), DARK], casing: DARK, base: DARK, ceil: 'open', over: 0x34373a, light: [1, 0.97, 0.9], level: 0.7, mat: 0x1c1d1e };
     function* fit(K) { const { box, tube, cyl, quad, solid, H } = K, r = K.r;
       box(0, W, 0, 0.012, 0, LINE - 1.02, S('concrete', 0x8b8780, { bev: 0 })); box(0, W, 0, 0.012, LINE - 1.02, LINE + 0.35, S('rubber', 0x3a3c3d, { bev: 0 })); plumbing(K, { line: LINE, back, lane, n }); yield; for (let x = 0.02; x < W - 0.05;) { const l = 0.12 + r() * 0.7, e = Math.min(W - 0.02, x + l), c = 0x7d2b1f + Math.floor(r() * 3) * 0x060201; box(x, e, 0.0122, 0.0133, LINE - 0.62 + r() * 0.004, LINE - 0.55 - r() * 0.006, paint(c)); x = e + (r() < 0.35 ? 0.012 + r() * 0.05 : 0.002); } // the line you stand behind, trodden through in places
       // the booths: steel frames, foam either side, a shelf across with a lip, a hook and a tray
