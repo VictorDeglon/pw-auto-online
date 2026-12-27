@@ -107,6 +107,9 @@ the city uses, so none is anybody's address. Under half the lots have a pipe thr
 
 Poway's light is in `STYLE.md` (Colour), with the values measured in a photograph of Twin Peaks. The houses' part of it is `PAINT` in `types.js`: cream, sand, butter, peach, tan and dusty sage, greys that lean to stone and blues to dust, no cold white. The sun, the
 shade, the dust low in the sky, the grade and the grass are shared by all of Poway: changes 18 to 21 in `tools/towns/tracts/asked.mjs`. `tools/towns/gamelook.mjs` is the game's own film curve, eye and grade for pictures made without a browser.
+They sit on top of the shared sharp and saturated look, whose sun is warm enough already: they touch only what the sun doesn't reach (walls in the shade, the horizon, the turf). `node tools/towns/lightcheck.mjs [--asked tools/towns/tracts/asked.mjs]` prints
+walls, roofs, road, turf and sky as the game would show them beside the photographs' colours, in half a second; `blocksoft.mjs --scans --plain` draws a street without the gold. In those pictures a garage door in the shade goes from (76, 92, 102) to
+(106, 104, 95), the photograph's is (100, 87, 83); not seen in the running game yet.
 
 ## The landmarks
 
@@ -201,7 +204,7 @@ node tools/towns/tracts/apply.mjs                                        # do th
 ## Left to do
 
 - Lawns still end in a line at the concrete from ten metres; the grass beyond the parks is empty to the horizon.
-- Sidewalks, their cracks and the rolled curb are the coast's shared ones (`slabs.js`, `walkway.js`, `curbs.js`); not seen in the game with `asked.mjs` 22 and 24, which should end the black blocks along them and give the drives' cracks depth.
+- Sidewalks, their cracks and the rolled curb are the coast's shared ones (`slabs.js`, `walkway.js`, `curbs.js`); not seen in the game in their present version (5012d3b, cracks with depth on drives too) or with `asked.mjs` 22, which should end the black blocks along them.
 - Tree leaves are large and angular close up: the new plant builder (`docs/VEGETATION.md`) belongs to the world branch and is not in the game yet.
 - Clover on the pitches.
 - A school, a complex of flats and a shopping centre under their rules; night.
