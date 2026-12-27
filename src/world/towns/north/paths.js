@@ -45,5 +45,6 @@ const EXTRA = {}; // id -> what else stands along one path: fn(Y, course, i0, i1
 export const along = (id, fn) => { (EXTRA[id] ||= []).push(fn); };
 export function pathPlaces() { const out = []; for (const [id, o] of Object.entries(PATHS)) { if (!TRACED[id]) continue; const c = course(TRACED[id]); for (const [len, far] of [[NEAR, 0], [FAR, 1]]) { let k = 0; for (const [a, b] of runs(id, c)) { const n = Math.max(1, Math.round((b - a) * c.step / len)), per = Math.ceil((b - a) / n); for (let i0 = a; i0 < b - 2; i0 += per) { const i1 = Math.min(b, i0 + per), m = c[(i0 + i1) >> 1], s = i0, K = k++; let r = 0; for (let i = i0; i <= i1; i += 8) r = Math.max(r, Math.hypot(c[i].x - m.x, c[i].z - m.z));
         out.push(far ? { id: `far-${id}-${K}`, x: m.x, z: m.z, r: r + 360, near: r + 400, build: C => strip(C, id, o, s, i1) } : { id: `path-${id}-${K}`, x: m.x, z: m.z, r: r + 95, near: r + 130, build: C => close(C, id, o, s, i1, EXTRA[id] ? (...q) => EXTRA[id].forEach(f => f(...q)) : null) }); } } } } return out; }
+export const lineOf = id => TRACED[id] || null, offOf = id => OFF[id] || [];
 export const pathClear = () => Object.entries(PATHS).flatMap(([id, o]) => TRACED[id] ? clearing(TRACED[id], o.w + 0.9, 20) : []);
 void clamp;
