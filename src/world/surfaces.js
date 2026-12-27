@@ -529,7 +529,7 @@ function roofMaterial(THREE, set, U, o) {
         float gran = sH21(floor(vGuv * 220.0)) * 0.25 + sVn(vGuv * 40.0) * 0.15;
         float shade = mix(0.55, 1.0, smoothstep(0.0, 0.18, course)) * (1.0 - 0.6 * (1.0 - smoothstep(0.0, 0.012, 0.5 - tab)) * step(0.3, course));
         diffuseColor.rgb *= (0.8 + gran) * shade * (0.86 + 0.28 * sH11(row * 3.1 + floor(q.x + off)));
-        diffuseColor.rgb *= 1.0 - 0.34 * smoothstep(0.55, 0.95, wFlake(vec2(vGuv.x * 1.6, vGuv.y * 0.14), 2.3)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.1, 0.1, 0.1), 0.55 * smoothstep(0.93, 0.99, wFlake(vGuv, 2.1))); // dark runs, granules worn off
+        diffuseColor.rgb *= 1.0 - 0.3 * smoothstep(0.38, 0.82, sVn(vWPos.xz * 0.13 + 5.0)) * smoothstep(0.5, 0.95, wFlake(vec2(vGuv.x * 0.61 + 0.4 * sVn(vec2(vGuv.x * 1.3, 2.0)), vGuv.y * 0.14), 2.3)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.1, 0.1, 0.1), 0.55 * smoothstep(0.93, 0.99, wFlake(vGuv, 2.1))); // dark runs, granules worn off
       }`);
     else {
       // parallax occlusion: the scan's AO stands in for height (grooves dark), so barrel tiles have relief that shifts

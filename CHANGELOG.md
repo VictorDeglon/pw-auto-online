@@ -13,6 +13,9 @@ update you ship**, and add an entry here at the same time:
 - **Busy streets:** about ninety kinds of small thing, all modelled, stand and lie where they would: bins, bags, mailboxes,
   meters, AC units, hoses, pots, hoops, hydrants, utility boxes, manholes, valve covers, bus stops and shelters, news racks,
   benches, trolleys, ice chests, café tables, signboards, skips, pallets, crates, and litter along the gutters.
+- **Paths worn into the ground:** trails and short cuts lie in shallow troughs with loose stones along ragged edges and longer grass beside
+  them, instead of flat strips. The ground no longer splits into plates of cracked clay.
+- **Petrol stations:** pumps, hoses, lit displays, stained concrete, lights under the canopy, and a price sign by the street.
 - **Thicker grass that moves:** more blades, gusts that run across a lawn, and grass that lies down where someone walks or
   drives and slowly stands up again.
 - **Traffic where the traffic is:** cars fill the freeways and the main roads, and the quiet lanes and country roads

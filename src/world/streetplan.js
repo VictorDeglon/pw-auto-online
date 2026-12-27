@@ -64,17 +64,18 @@ export function planStreets(LIFE, H) {
     const L = Y.drive ? Math.hypot(Y.drive[3][0] - Y.drive[0][0], Y.drive[3][1] - Y.drive[0][1]) : 0, sd = G ? (G.gx0 < 1 ? 1 : -1) : 1, uE = G ? (sd > 0 ? G.gx0 + G.gw + 0.35 : G.gx0 - 0.35) : 0; // the drive's edge on the door's side
     // the bins: at the garage corner; out at the curb where it's collection day (one neighbourhood in five)
     const day = (Math.imul(Math.floor(B.cx / 420) * 31 + Math.floor(B.cz / 420) * 17 + 9, 2654435761) >>> 0) % 5 === 0 && Y.drive && L > 5 && r() < 0.86;
-    if (day) for (let k = 0; k < 3; k++) { const p = pt(uE + sd * (0.95 + k * 0.92 + r() * 0.12), L - 0.9 + r() * 0.2); if (ok(p, 0.1) && r() < 0.93) put('cart#' + (r() * 5 | 0), p[0], p[1], out + (r() - 0.5) * 0.35, { tint: CART[k], s: k === 0 && r() < 0.4 ? 0.88 : 1 }); }
+    const own = !!Y.own; // a town's own lot (src/world/towns): it has put out its bins, meters, mailbox and chairs itself
+    if (own) { /* nothing here */ } else if (day) for (let k = 0; k < 3; k++) { const p = pt(uE + sd * (0.95 + k * 0.92 + r() * 0.12), L - 0.9 + r() * 0.2); if (ok(p, 0.1) && r() < 0.93) put('cart#' + (r() * 5 | 0), p[0], p[1], out + (r() - 0.5) * 0.35, { tint: CART[k], s: k === 0 && r() < 0.4 ? 0.88 : 1 }); }
     else for (const [x, z, a, k] of Y.bins) put('cart#' + (r() * 5 | 0), x + (r() - 0.5) * 0.12, z + (r() - 0.5) * 0.12, a + (r() - 0.5) * 0.3, { tint: CART[k] });
-    if (Y.bins.length && r() < 0.11) { const [x, z] = Y.bins[Y.bins.length - 1], p = [x - F.ox * 0.85, z - F.oz * 0.85]; if (ok(p)) put(r() < 0.5 ? 'bags#' + (r() * 3 | 0) : 'boxes#' + (r() * 3 | 0), p[0], p[1], r() * 6, {}); }
-    if (Y.ac) put('ac', Y.ac[0], Y.ac[1], Y.ac[2] + Math.PI / 2, {});
-    if (Y.mail) { const [ex, ez] = Y.mailTo || [F.ox, F.oz]; put('mailpost#' + (r() * 4 | 0), Y.mail[0], Y.mail[1], Math.atan2(ex, ez), { tint: Y.mail[3] ? 0xe2ded2 : pick(r, PAINTS.mail) }); }
-    { const u = G && !G.side ? Y.len + 0.03 : -0.03, s = u > 1 ? 1 : -1, d = -2.6 - r(), a = pt(u - s * 0.2, d), b = pt(u + s * 0.6, d); if (H.inside(...a) && !H.inside(...b)) put('meters', ...pt(u + s * 0.02, d), Math.atan2(F.tx * s, F.tz * s), {}); }
+    if (!own && Y.bins.length && r() < 0.11) { const [x, z] = Y.bins[Y.bins.length - 1], p = [x - F.ox * 0.85, z - F.oz * 0.85]; if (ok(p)) put(r() < 0.5 ? 'bags#' + (r() * 3 | 0) : 'boxes#' + (r() * 3 | 0), p[0], p[1], r() * 6, {}); }
+    if (Y.ac && !own) put('ac', Y.ac[0], Y.ac[1], Y.ac[2] + Math.PI / 2, {});
+    if (Y.mail && !own) { const [ex, ez] = Y.mailTo || [F.ox, F.oz]; put('mailpost#' + (r() * 4 | 0), Y.mail[0], Y.mail[1], Math.atan2(ex, ez), { tint: Y.mail[3] ? 0xe2ded2 : pick(r, PAINTS.mail) }); }
+    if (!own) { const u = G && !G.side ? Y.len + 0.03 : -0.03, s = u > 1 ? 1 : -1, d = -2.6 - r(), a = pt(u - s * 0.2, d), b = pt(u + s * 0.6, d); if (H.inside(...a) && !H.inside(...b)) put('meters', ...pt(u + s * 0.02, d), Math.atan2(F.tx * s, F.tz * s), {}); }
     // at the door
     const py = H.porch(B), P = pt(Y.door + 0.48, 0.5); if (py) { const on = { abs: py, lie: false }; if (r() < 0.72) put('mat', P[0], P[1], out, on); if (r() < 0.4) put('pots', ...pt(Y.door - 0.05, 0.42), r() * 6, { ...on, tint: pick(r, PAINTS.pot), s: 0.85 }); if (r() < 0.08) put('boxes#' + (r() * 3 | 0), ...pt(Y.door + 0.95, 0.55), out + 0.3, { ...on, s: 0.62 }); }
     if (r() < 0.32) { const b = pick(r, Y.beds.length ? Y.beds : [null]), p = b ? [(b[0][0] + b[1][0]) / 2, (b[0][1] + b[1][1]) / 2] : pt(Math.max(0.6, Y.len * 0.5), 0.5), h = [p[0] + F.ox * 0.45, p[1] + F.oz * 0.45]; if (ok(h)) put('hose', h[0], h[1], out + (r() - 0.5), { tint: pick(r, [0x4d6a4b, 0x3f6a55, 0x9a8f78]) }); }
     if (r() < 0.3 && Y.beds.length) { const b = pick(r, Y.beds), t = 0.2 + r() * 0.6, p = [b[0][0] + (b[1][0] - b[0][0]) * t + F.ox * 0.7, b[0][1] + (b[1][1] - b[0][1]) * t + F.oz * 0.7]; put('pots', p[0], p[1], r() * 6, { tint: pick(r, PAINTS.pot), s: 0.9 + r() * 0.5 }); }
-    if (r() < 0.1) { const p = pt(Y.door + (G && G.gx0 < 1 ? 2.6 : -1.9), 1.7); if (ok(p) && !H.onDriveway(p[0], p[1], 0.7)) put('chairs', p[0], p[1], out + (r() - 0.5) * 0.5, { tint: pick(r, PAINTS.chairs) }); }
+    if (r() < 0.1 && !own) { const p = pt(Y.door + (G && G.gx0 < 1 ? 2.6 : -1.9), 1.7); if (ok(p) && !H.onDriveway(p[0], p[1], 0.7)) put('chairs', p[0], p[1], out + (r() - 0.5) * 0.5, { tint: pick(r, PAINTS.chairs) }); }
     if (r() < 0.45) { const p = pt(Y.len * r(), 2.2 + r() * 3); if (ok(p) && !H.onDriveway(p[0], p[1], 0.4)) put('valvebox', p[0], p[1], out, {}); }
     if (Y.walk && r() < 0.12) { const [a, b, c] = Y.walk, wl = Math.hypot(c[0] - b[0], c[1] - b[1]); for (let d = 1.2; d < wl - 0.4; d += 1.7) for (const w of [a, b]) { const s = w === a ? -0.2 : 0.2, p = [w[0] + F.ox * d + F.tx * s, w[1] + F.oz * d + F.tz * s]; if (ok(p, 0.1)) put('solar', p[0], p[1], 0, { lie: false }); } }
     // on the drive
