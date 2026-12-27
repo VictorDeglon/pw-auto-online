@@ -66,6 +66,8 @@ export function* trailside(Y, o, c, i0, i1, on, R, feet = []) { if (!on) return;
     // stone: more of it the stonier and steeper the way, most along the sides where feet and water leave it
     for (let n = (0.5 + 3.6 * o.stony * (0.25 + 1.5 * sm(0.3, 0.7, N(0.17))) + 2.2 * sm(0.08, 0.3, climb)) * st; n > 0; n--) { if (R() > n) break; const s = R() < 0.5 ? -1 : 1, far = R(); put('pebbles', i + R(), s * (far < 0.3 ? e * R() * 0.8 : e * 0.72 + R() * 0.62), 0.65 + 0.8 * R()); }
     for (const s of [-1, 1]) { const g = N(0.16, s * 11 + 20), wild = N(0.055, s * 7 + 50);
+      // where the ground drops away beside it, what grows below stands up over the edge and breaks its line
+      const drop = (on(i, s * e * 0.5) ?? 0) - Y.h(q.x - q.tz * s * (e + 1.3), q.z + q.tx * s * (e + 1.3)), brim = sm(0.25, 0.7, drop); if (brim > 0) { for (let n = 3.2 * st * brim; n > 0; n--) { if (R() > n) break; put('tuft', i + R(), s * (e + 0.1 + 0.75 * R()), 0.9 + 0.9 * R()); } if (R() < 0.5 * st * brim) { const w = N(0.05, 71), k = w > 0.55 ? 'sage' : w > 0.42 ? 'coyote' : w > 0.32 ? 'buck' : 'monkey'; for (let m = 1 + Math.floor(R() * 2); m > 0; m--) put(k, i + R(), s * (e + 0.15 + 0.7 * R()), 0.8 + 0.8 * R()); } if (R() < 0.35 * st * brim) put('pebbles', i + R(), s * (e + 0.05 + 0.5 * R()), 1 + 0.9 * R()); }
       // grass at the very edge, in runs with gaps; on a road also between the wheels
       if (g > 0.34) for (let n = 3.4 * st * sm(0.3, 0.66, g); n > 0; n--) { if (R() > n) break; put('tuft', i + R(), s * (e * (0.93 + 0.1 * R()) + 0.03 + 0.95 * R() * R()), 0.7 + 0.75 * R()); } if (R() < 0.42 * st) put('twigs', i + R(), s * (e + 0.12 + 0.7 * R()), 0.7 + 0.6 * R());
       // the brush's own shoots: one kind for some way, then another
