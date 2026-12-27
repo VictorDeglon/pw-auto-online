@@ -24,7 +24,7 @@ const BUMP = '#include <normal_fragment_maps>\n{ float k = nearK(); if (k > 0.01
 
 // The kit's walls and concrete, worn less than its shops' are: over a whole street front its dirt reads as camouflage. [kind, edges lost, cracks, dirt] as src/world/setkit.js has them.
 // PLAIN: scans with a strong colour of their own (tile is deep red, brick and stone are brown): a colour laid on them came out nearly black or red on red; here most of the scan's own colour is taken out, so a thing is the colour it is given.
-const CALM = { stucco: [0, 0.5, 0.26, 0.06], adobe: [0, 0.6, 0.35, 0.1], cast: [4, 0.5, 0.3, 0.13], cmu: [4, 0.5, 0.2, 0.13], stone: [4, 0.4, 0.08, 0.14], brick: [2, 0.5, 0.12, 0.14], clay: [2, 0.35, 0, 0.16] }, PLAIN = { clay: 0.9, brick: 0.78, stone: 0.8 };
+const CALM = { stucco: [0, 0.5, 0.26, 0.06], adobe: [0, 0.6, 0.35, 0.1], cast: [4, 0.5, 0.3, 0.13], cmu: [4, 0.5, 0.2, 0.13], stone: [4, 0.4, 0.08, 0.14], brick: [2, 0.5, 0.12, 0.14], clay: [2, 0.35, 0, 0.16] }, PLAIN = { clay: 0.9, brick: 0.6, stone: 0.8 };
 export function calm(THREE, K, k) {
   const m0 = K.mat(k); if (!m0 || !CALM[k]) return m0; const Q = CALMS.get(m0); if (Q) return Q; const m = m0.clone(), f = m0.onBeforeCompile, key = m0.customProgramCacheKey(), U = { value: new THREE.Vector4(...CALM[k]) }, w = PLAIN[k];
   m.onBeforeCompile = (sh, r) => { f.call(m0, sh, r); if (sh.uniforms.uWr) sh.uniforms.uWr = U; if (w) sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#ifdef USE_MAP
