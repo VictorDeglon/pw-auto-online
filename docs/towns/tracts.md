@@ -10,13 +10,15 @@ been looked at.
 | `tracts/types.js` | the sixteen house types: years, roofs, fronts, windows, porches, doors |
 | `tracts/mass.js` | the real footprint squared up into something a carpenter could frame |
 | `tracts/house.js`, `roof.js`, `extras.js` | a house planned and drawn |
-| `tracts/parts.js`, `trimwork.js`, `life.js` | the 61 near pieces; what people hang on a house and leave about |
+| `tracts/parts.js`, `trimwork.js`, `life.js` | the 53 near pieces; what people hang on a house and leave about |
 | `tracts/yard.js` | the lot: drive, walk, fences, beds, what's kept there |
+| `tracts/planting.js` | what grows in front of a house, and where the ground is bare, worn or dry |
 | `tracts/slopes.js` | what holds the banks between the lots |
 | `tracts/others.js` | schools, portables, flats, shops |
 | `tracts/landmarks.js` | the parks, ball fields, school grounds, centre signs, the two summits |
 | `tracts/far.js` | a house from past where its parts are drawn |
-| `tools/towns/blocksoft.mjs`, `scans.mjs`, `placeshot.mjs` | any real block, or a town's place, drawn without a browser; `--scans`: with the real textures |
+| `tools/towns/blocksoft.mjs`, `placeshot.mjs` | any real block, or a town's place, drawn without a browser; `--scans`: with the real textures |
+| `tools/towns/scans.mjs`, `lawns.mjs`, `garden.mjs` | what those two share: walls and roofs under their scans, painted ground and grass, the game's own plants |
 | `tools/towns/tracts/` | the viewers and checks, and `asked.mjs`: the changes to shared files this needs |
 
 ## How a house comes about
@@ -62,10 +64,17 @@ strapped to the wall, a bench with a pegboard, shelves, a bicycle.
 
 ### The lots
 
-Lawns with the worn path across them, gravel and agave where the lawn came out, junipers, beds along the front. Drives crack along their joints, stain
+In front, one of nine gardens. Where the lawn was kept: clipped (cones beside the windows, lantana between them), mixed shrubs, a sheared hedge, flowers,
+or worn out. Where it came out: gravel with yucca and prickly pear, junipers, decomposed granite, bark. Beds follow the wall between the windows, tall
+things only where there is no glass behind them; the edge bends, heaped a little, with a curb of concrete, brick or ties. A clipped ball stands by some
+drives, a row along some side lines, a tree on three lots in four. The ground is painted with what sixty years do to it: bare soil under the eaves where the rain
+never gets, dry patches the sprinklers miss, the short cut from drive to gate, the corner every car cuts.
+
+Drives crack along their joints, stain
 where the car stands and grow weeds; some are brick, some widened with a strip of gravel for the boat. Fences are split block, slumpstone or cedar that
 leans and greys, with a side gate. Behind: patios with lattice or solid covers, table and chairs, a grill, string lights that come on at dusk, trampolines, sheds,
-trailers. In front: bins, mailboxes, a hoop on a pole.
+trailers. Bins, bags, meters, the air conditioner, mailbox, mat, pots, hose and hoop come from the shared street kit (`src/world/streetplan.js`); the
+lot only says where.
 
 Schools: classroom wings of block or stucco under one deep flat eave, each campus in its own material and trim, with a door and framed windows; portables in
 grooved plywood; gyms and halls with blank walls; bands of glass only on two storeys. Flats and row houses keep one builder's colours over a whole
@@ -84,6 +93,10 @@ them. 22,000 plants, the steepest banks first; the rest stays dry grass.
   centre's two signs, three small parks.
 - **Garden Road**: the park under the oaks (shelter, tables, grills, play structure, swings that move), and the canyon's mouth with its map board, split rails and
   boulders.
+
+Town and school signs: weathered stucco on a stone or brick foot between two piers under pyramid caps, a drip under every coping, a scored curb round them and
+a bed of lantana, rosemary, yucca and sage. Chain link is woven (50 mm diamonds, each wire over one and under the next) and blended, so it turns to a grey
+veil far off instead of breaking up.
 
 Business names on the signs are made up; the names of places and schools are the real ones.
 

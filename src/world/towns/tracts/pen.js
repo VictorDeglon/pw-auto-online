@@ -33,3 +33,7 @@ export class Pen {
   }
   flush(put) { for (const [to, skin, a, b, c, ua, ub, uc, n, col, fac] of this.T) put(to, skin, this.at(...a), this.at(...b), this.at(...c), ua, ub, uc, this.dir(...n), col, fac); const n = this.T.length; this.T = []; return n; }
 }
+// the line a fence, a rail or a wall's top runs on over ground that isn't even: g(s) the ground's height s metres along, L the length. The grade as it is, its bumps ironed out (posts go down to
+// the ground, the top stays on this): nobody builds a fence that copies every molehill
+export function evenLine(g, L, sig = 5) { const n = Math.max(2, Math.ceil(L / 0.7)), Y = Array.from({ length: n + 1 }, (_, i) => g(i / n * L)); let my = 0, k = 0, q = 0; for (const y of Y) my += y / (n + 1); for (let i = 0; i <= n; i++) { const t = i / n - 0.5; k += t * (Y[i] - my); q += t * t; } k /= q; const R = Y.map((y, i) => y - my - k * (i / n - 0.5)), d = L / n, E = R.map((_, i) => { let a = 0, b = 0; for (let j = 0; j <= n; j++) { const w = Math.exp(-(((i - j) * d / sig) ** 2) / 2); a += w * R[j]; b += w; } return my + k * (i / n - 0.5) + a / b; });
+  return s => { const t = Math.max(0, Math.min(n, s / L * n)), i = Math.min(n - 1, Math.floor(t)); return E[i] + (E[i + 1] - E[i]) * (t - i); }; }

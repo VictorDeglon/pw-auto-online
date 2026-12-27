@@ -2,11 +2,13 @@
 // whatever survived), a tree, a row along the side line, a ball of privet by the drive; and the brushes that bare the soil along the walls, wear and dry the grass (src/nature/paint.js).
 //   plantFront(H, Y, r, o)   o: { pt, line, W, clear, offPave, deep, u0, u1, de, lawn, rural, oaks }   fills Y.beds, Y.tree, Y.rocks, PLANTS     Y.kind: which garden it is
 //   wear(H, Y, r, o)         once drive, walks and fences are known: into WEAR, for the town's paint()
+import { rng } from './pen.js';
+const SALT = 56;
 export const PLANTS = [], WEAR = []; // PLANTS: [species, x, z, metres high, { v: which form, a: turned }]; WEAR: [points, radius, [how much, how long, how well, dirt], edge]
 const SH = { hawthorn: ['shrub', 0], box: ['shrub', 1], oleander: ['shrub', 2], rosemary: ['shrub', 3], lantana: ['shrub', 4], bougain: ['shrub', 5], pitto: ['shrub', 6], photinia: ['shrub', 7], cone: ['clipped', 0], ball: ['clipped', 1], block: ['clipped', 2], juniper: ['chamise', 3], dead: ['bush', 3], sage: ['sage', 5], brush: ['bottlebrush', 0] };
 const GARDENS = { lawn: ['clipped', 'mixed', 'mixed', 'hedge', 'worn', 'clipped', 'flowers'], dry: ['gravel', 'gravel', 'juniper', 'dg', 'bark', 'bark', 'dg'] };
 export function plantFront(H, Y, r, o) {
-  const { pt, line, clear, offPave, deep, u0, u1, de, lawn } = o, kind = Y.kind = GARDENS[lawn ? 'lawn' : 'dry'][Math.floor(r() * 7)], ry = Math.atan2(-Y.f.tz, Y.f.tx);
+  const { pt, line, clear, offPave, deep, u0, u1, de, lawn } = o, kind = Y.kind = GARDENS[lawn ? 'lawn' : 'dry'][Math.floor(rng(H.sk + SALT)() * 7)], ry = Math.atan2(-Y.f.tz, Y.f.tx);
   const put = (n, u, d, h, m = 0.25, a) => { const p = pt(u, d), q = SH[n] || [n]; if (!clear(p) || !offPave(p, m)) return false; PLANTS.push([q[0], p[0], p[1], h * (0.88 + r() * 0.24), { v: q[1], a }]); return true; };
   // the windows of each stretch of front wall, as [middle, half width]
   const wins = (a, b, w) => H.EG.filter(e => e.side === 'front' && Math.abs(e.a[1] - w) < 0.2).flatMap(e => (H.ops.g[e.i] || []).filter(h => h.k === 'win').map(h => [e.a[0] + e.T[0] * (h.u0 + h.u1) / 2, (h.u1 - h.u0) / 2, h.v0])).filter(q => q[0] > a && q[0] < b).sort((p, q) => p[0] - q[0]);
@@ -23,7 +25,7 @@ export function plantFront(H, Y, r, o) {
   if (deep > 3) { // out on the ground itself
     const m = { gravel: 6, juniper: 10, dg: 9, bark: 6 }[kind] || 0, S = { gravel: ['yucca', 'opuntia', 'lantana', 'rosemary', 'sage'], juniper: ['juniper'], dg: ['sage', 'yucca', 'rosemary', 'lantana', 'dead'], bark: ['hawthorn', 'lantana', 'brush', 'rosemary', 'pitto'] }[kind], rocks = Y.rocks ||= [];
     for (let k = 0; k < m; k++) { const u = u0 - 0.5 + r() * (u1 - u0 + 1), d = 1.9 + r() * Math.max(0, Math.min(deep, 11) - 2.9), n = S[Math.floor(r() * S.length)]; if (put(n, u, d, n === 'brush' ? 1.8 : n === 'yucca' ? 0.95 : 0.6 + r() * 0.35, 0.55) && r() < (kind === 'gravel' || kind === 'dg' ? 0.5 : 0.15)) { const p = pt(u + 0.5, d - 0.4); if (clear(p) && offPave(p, 0.5)) rocks.push([p[0], p[1], 0.25 + r() * 0.45, r()]); } }
-    if (lawn && r() < 0.4) { const u = de > (u0 + u1) / 2 ? Math.min(u1, de + 1.3) : Math.max(u0, de - 1.3), d = Math.max(1.8, deep - 1.7); put('ball', u, d, 1.1 + r() * 0.35, 0.7); } // clipped round by the drive
+    if (lawn && r() < 0.4) { const u = de > (u0 + u1) / 2 ? Math.min(u1, de + 1.3) : Math.max(u0, de - 1.3), d = Math.max(1.8, deep - 1.7); if (put('ball', u, d, 1.1 + r() * 0.35, 0.7) && r() < 0.6 && [0, 1, 2, 3, 4, 5, 6, 7].every(k => { const p = pt(u + Math.cos(k * 0.785) * 1.3, d + Math.sin(k * 0.785) * 1.3); return clear(p) && offPave(p, 0.1); })) (Y.rounds ||= []).push([...pt(u, d), 1.12]); } // clipped round by the drive, now and then in a round bed of its own
     if (lawn && r() < 0.3) { const n = ['oleander', 'photinia', 'box', 'lantana', 'pitto'][Math.floor(r() * 5)], s = de > (u0 + u1) / 2 ? -1 : 1, u = (s < 0 ? u0 : u1) + s * 0.7; for (let d = 1.2; d < deep - 0.9; d += 0.95 + r() * 0.25) put(n, u, d, { oleander: 1.7, photinia: 1.5, box: 0.8, lantana: 0.6, pitto: 1.2 }[n], 0.6); } // along the side line
     if (Y.mail && r() < 0.35) for (let k = 0; k < 3; k++) { const p = [Y.mail[0] + (r() - 0.5) * 1.1, Y.mail[1] + (r() - 0.5) * 1.1]; if (clear(p) && offPave(p, 0.25)) PLANTS.push(['shrub', p[0], p[1], 0.4, { v: 4 }]); }
     const big = lawn ? ['pepper', 'jacaranda', 'birch', 'crape', 'citrus', 'olive', 'palm_queen', 'pine', 'jacaranda', 'slender', 'sycamore', 'palm_fan'] : ['olive', 'palm_fan', 'pepper', 'crape', 'palm_queen', 'citrus', 'cypress', 'palm_date', 'oak'], small = ['crape', 'citrus', 'olive', 'palm_queen', 'crape', 'sapling'];
@@ -34,6 +36,8 @@ export function wear(H, Y, r, o) {
   const { flat, pt, F, deep, u0, u1, de, gate } = o, add = (p, k, m, e) => WEAR.push([p, k, m, e]), loop = [...flat, flat[0], flat[1]];
   add(loop, 0.46, [-1, -0.6, -0.25, 0.85], { rag: 0.55, soft: 0.6, freq: 1.3, grit: 0.35 }); // under the eaves nothing grows: the rain never gets there, and where it runs off the roof it digs
   if (Y.tree) add([Y.tree[0], Y.tree[1]], 0.85, [-1, -0.6, -0.3, 0.8], { rag: 0.5, soft: 0.5, freq: 1.4 });
+  for (const [x, z, q] of Y.rounds || []) add([x, z], q + 0.05, [-1, 0, 0, 1], { rag: 0, soft: 0.06, grit: 0 });
+  if (Y.way) { const L = [Y.way[0][0], ...Y.way.map(q => q[3])].map((a, i) => { const b = i ? Y.way[i - 1][2] : Y.way[0][1]; return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; }); add(L.flat(), 0.58, [-1, 0, 0, 0], { rag: 0, soft: 0.05, grit: 0 }); } // (no blade comes up through it)
   if (!Y.lawn || deep < 2.5) return; const bad = Y.kind === 'worn' ? 1 : 0.35 + Y.age * 0.4;
   for (let i = 0, n = 1 + Math.floor(bad * 3.5); i < n; i++) add(pt(u0 + r() * (u1 - u0), 1.6 + r() * Math.max(0.4, deep - 2.4)), 0.8 + r() * 1.7, [-0.25 * bad, -0.25, -0.9, Y.kind === 'worn' && r() < 0.6 ? 0.65 : 0], { rag: 0.55, soft: 0.95, freq: 0.7, grit: 0.4 }); // where the sprinklers don't reach
   const walk = (a, b, w) => { const L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 1.5 || L > 16) return; const n = Math.ceil(L / 1.6), P = [], bow = (r() - 0.5) * 0.7; for (let i = 0; i <= n; i++) { const t = i / n, e = Math.sin(t * 3.14) * bow; P.push(a[0] + (b[0] - a[0]) * t - (b[1] - a[1]) / L * e, a[1] + (b[1] - a[1]) * t + (b[0] - a[0]) / L * e); } add(P, w, [-0.9, -0.7, -0.4, 0.8], { rag: 0.5, soft: 0.7, freq: 1.5, grit: 0.35 }); };
