@@ -6,7 +6,7 @@ import { hipRoof, windowIn, pierLamp, bulbs, bench, bin, cleaningSink, viewer, l
 const PLANK = 0.292, GAP = 0.011;
 
 // the frame of a pier: the yard for its timber, a turned group for everything made with the set kit
-export function pierFrame(C, ox, oz, ux, uz, opts) { const l = Math.hypot(ux, uz), u = [ux / l, uz / l], G = new C.THREE.Group(), Y = createYard(C, opts).at(ox, oz, ...u); G.position.set(ox - C.x, C.sea ?? 0, oz - C.z); G.rotation.y = Math.atan2(-u[1], u[0]); C.group.add(G);
+export function pierFrame(C, ox, oz, ux, uz, opts) { const l = Math.hypot(ux, uz), u = [ux / l, uz / l], G = new C.THREE.Group(), Y = createYard(C, opts).at(ox, oz, ...u); G.position.set(ox - C.x, C.sea ?? 0, oz - C.z); G.rotation.y = Math.atan2(-u[1], u[0]); G.userData.still = true; C.group.add(G);
   const world = (s, t) => [ox + u[0] * s - u[1] * t, oz + u[1] * s + u[0] * t]; return { Y, G, B: C.K.begin(), world, ground: (s, t) => C.heightAt(...world(s, t)) - (C.sea ?? 0), flat: (s0, s1, t0, t1) => [[s0, t0], [s1, t0], [s1, t1], [s0, t1]].flatMap(p => world(...p)), rnd: C.rnd }; }
 
 // decking on stringers on capped bents: a rectangle s0..s1, t0..t1, its top at y
