@@ -106,7 +106,7 @@ the city uses, so none is anybody's address. Under half the lots have a pipe thr
 ### The colour: a soft, warm gold
 
 Poway's light is in `STYLE.md` (Colour), with the values measured in a photograph of Twin Peaks. The houses' part of it is `PAINT` in `types.js`: cream, sand, butter, peach, tan and dusty sage, greys that lean to stone and blues to dust, no cold white. What all of
-Poway shares is asked for in `tools/towns/tracts/asked.mjs`: 19 (gold dust low in the sky), 20 (by day the deepest shade a third more open and less coloured) and 21 (turf dustier). They sit inside the shared sharp and saturated look and leave everything in the sun as it was.
+Poway shares is asked for in `tools/towns/tracts/asked.mjs`: 19 (gold dust low in the sky), 20 (by day the deepest shade a third more open and less coloured) and 21 (turf dustier). They sit inside the shared sharp and saturated look; in the sun only dark paint and turf change, everything light stays as it was.
 Walls in the shade were never blue in the game: the light thrown back off the ground is warm already (a garage door there is (115, 108, 73), the photograph's (100, 87, 83)). A change that warmed the sky's light in the shade (18) made them too yellow and was taken out again.
 `node tools/towns/lightcheck.mjs [--asked tools/towns/tracts/asked.mjs]` prints walls, roofs, road, turf and sky in the sun as the game would show them beside the photographs' colours, in half a second; **shade can only be measured in a picture of the running game**.
 `tools/towns/gamelook.mjs` is the game's own film curve, eye and grade for pictures made without a browser; `blocksoft.mjs --scans --plain` draws a street without the gold.
