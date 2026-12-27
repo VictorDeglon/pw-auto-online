@@ -1,0 +1,45 @@
+// Doors that move: the front door on its hinges, a garage door in sections up its track or in one piece on its arms, the doors between rooms. The outside of a door is the block the street sees
+// (src/world/blocks.js, towns/*/parts.js), cut into its sections, in the light of day; what faces a room is in the room's own.
+//   frontDoor(THREE, { geo, w, h, c, two, side }, mat) -> { group, set(k) }      k: 0 shut .. 1 open; the group's frame: the middle of the opening's foot, x along the wall, y up, z out
+//   garageDoor(THREE, { geo, w, h, c, kind }, mat) -> { group, set(k) }          kind: 'sections' | 'tilt'
+//   leaf(M, S, o)   a door inside, its hinge at 0, its face along +x: { w, h, k: which way (z) its thickness goes, skin, knob, style: 'six' | 'flush' | 'back' }
+const clip = (P, v, keep) => { const O = [], n = P.length; for (let i = 0; i < n; i++) { const a = P[i], b = P[(i + 1) % n], e = (a[1] - v) * keep, f = (b[1] - v) * keep; if (e >= 0) O.push(a); if ((e > 0 && f < 0) || (e < 0 && f > 0)) { const t = e / (e - f); O.push(a.map((q, k) => q + (b[k] - q) * t)); } } return O; };
+class Tris { constructor() { this.p = []; this.n = []; this.c = []; this.k = []; }
+  add(P, n, c, k) { for (let i = 1; i + 1 < P.length; i++) for (const v of [P[0], P[i], P[i + 1]]) { this.p.push(...v); this.n.push(...n); this.c.push(...c); this.k.push(...k); } }
+  box(x0, x1, y0, y1, z0, z1, c, k, no = '') { const q = (a, b, d, e, n) => this.add([a, b, d, e], n, c, k), V = (x, y, z) => [x, y, z];
+    if (!no.includes('f')) q(V(x0, y0, z1), V(x1, y0, z1), V(x1, y1, z1), V(x0, y1, z1), [0, 0, 1]); if (!no.includes('k')) q(V(x1, y0, z0), V(x0, y0, z0), V(x0, y1, z0), V(x1, y1, z0), [0, 0, -1]);
+    q(V(x1, y0, z1), V(x1, y0, z0), V(x1, y1, z0), V(x1, y1, z1), [1, 0, 0]); q(V(x0, y0, z0), V(x0, y0, z1), V(x0, y1, z1), V(x0, y1, z0), [-1, 0, 0]); q(V(x0, y1, z1), V(x1, y1, z1), V(x1, y1, z0), V(x0, y1, z0), [0, 1, 0]); q(V(x0, y0, z0), V(x1, y0, z0), V(x1, y0, z1), V(x0, y0, z1), [0, -1, 0]); }
+  done(THREE) { const g = new THREE.BufferGeometry(); for (const [name, A] of [['position', this.p], ['aOff', new Array(this.p.length).fill(0)], ['normal', this.n], ['color', this.c], ['aKey', this.k]]) g.setAttribute(name, new THREE.Float32BufferAttribute(A, 3)); return g; } }
+// a block at its real size, between two heights
+function cutOf(T, geo, w, h, y0, y1, dy) { const A = ['position', 'aOff', 'normal', 'color', 'aKey'].map(k => geo.getAttribute(k).array), n = A[0].length / 3; for (let i = 0; i < n; i += 3) { let P = [0, 1, 2].map(j => { const e = (i + j) * 3; return [A[0][e] * w + A[1][e], A[0][e + 1] * h + A[1][e + 1], A[0][e + 2] + A[1][e + 2]]; }); if (y0 !== null) { P = clip(P, y0, 1); if (P.length > 2) P = clip(P, y1, -1); } if (P.length < 3) continue; const e = i * 3, at = a => [a[e], a[e + 1], a[e + 2]]; T.add(P.map(p => [p[0], p[1] - dy, p[2]]), at(A[2]), at(A[3]), at(A[4])); } }
+const piece = (THREE, T, mat, c, group) => { const g = T.done(THREE), m = new THREE.InstancedMesh(g, mat, 1), col = new THREE.Color(c); m.setMatrixAt(0, new THREE.Matrix4()); m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array([col.r, col.g, col.b]), 3); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.matrixAutoUpdate = false; group.add(m); return m; };
+const STEEL = [0.62, 0.62, 0.6], BACK = [0.86, 0.86, 0.84];
+const kit = (THREE, group, L) => ({ group, free() { for (const m of L) { m.geometry.dispose(); m.dispose(); } if (group.parent) group.parent.remove(group); } });
+
+export function garageDoor(THREE, o, mat) {
+  const { geo, w, h, c } = o, group = new THREE.Group(), L = []; group.name = 'home:gate'; group.matrixAutoUpdate = false; const m4 = new THREE.Matrix4(), V = (x, y, z) => new THREE.Vector3(x, y, z);
+  if (o.kind === 'tilt') { const T = new Tris(); cutOf(T, geo, w, h, null, 0, 0); T.box(-w / 2 + 0.01, w / 2 - 0.01, 0.015, h - 0.01, -0.012, 0, [0.7, 0.6, 0.46], [0.1, 0, 0], 'f'); for (const x of [-w / 2 + 0.06, -w / 6, w / 6, w / 2 - 0.06]) T.box(x - 0.02, x + 0.02, 0.02, h - 0.02, -0.06, -0.012, [0.66, 0.55, 0.4], [0.1, 0, 0]); for (const y of [0.05, h * 0.5, h - 0.06]) T.box(-w / 2 + 0.01, w / 2 - 0.01, y - 0.02, y + 0.03, -0.05, -0.012, [0.66, 0.55, 0.4], [0.1, 0, 0]);
+    for (const s of [-1, 1]) T.box(s * (w / 2 - 0.03) - 0.012, s * (w / 2 - 0.03) + 0.012, h * 0.2, h * 0.75, -0.075, -0.062, STEEL, [0.6, 0, 1]); const me = piece(THREE, T, mat, c, group); L.push(me);
+    return { ...kit(THREE, group, L), set(k) { const a = k * Math.PI * 0.497, y = h + 0.05 * k - h * Math.cos(a), z = -(0.86 * h * Math.sin(a)) + h * Math.sin(a); m4.makeRotationX(-a).setPosition(0, y, z); me.matrix.copy(m4); me.matrixWorldNeedsUpdate = true; group.updateMatrixWorld(true); } }; } // (its foot swings out a little and up, its head back along the ceiling)
+  const N = 4, s = h / N, R = 0.26; for (let i = 0; i < N; i++) { const T = new Tris(), y0 = i ? i * s : -1, y1 = i < N - 1 ? (i + 1) * s : h + 1; cutOf(T, geo, w, h, y0, y1, i * s); T.box(-w / 2 + 0.006, w / 2 - 0.006, 0.003, s - 0.003, -0.026, 0.004, BACK, [0.1, 1, 0], 'f'); // its back: white steel, a strut along it, stiles, the hinges and rollers
+    T.box(-w / 2 + 0.02, w / 2 - 0.02, s - 0.085, s - 0.045, -0.05, -0.026, STEEL, [0.3, 0, 1]); const n = Math.max(2, Math.round(w / 1.2)); for (let j = 0; j <= n; j++) { const x = -w / 2 + 0.035 + (w - 0.07) * j / n; T.box(x - 0.03, x + 0.03, 0.01, s - 0.01, -0.032, -0.026, [0.8, 0.8, 0.78], [0.2, 1, 0]); if (i) T.box(x - 0.022, x + 0.022, -0.05, 0.05, -0.04, -0.032, STEEL, [0.4, 0, 1]); } for (const e of [-1, 1]) T.box(e > 0 ? w / 2 - 0.02 : -w / 2 - 0.045, e > 0 ? w / 2 + 0.045 : -w / 2 + 0.02, 0.012, 0.03, -0.045, -0.027, STEEL, [0.4, 0, 1]);
+    L.push(piece(THREE, T, mat, c, group)); }
+  // along the track: up, round the bend at the head, back under the ceiling (z runs out of the house)
+  const y0 = h - 0.1, bend = Math.PI / 2 * R, at = d => d <= y0 ? [d, 0] : d < y0 + bend ? [y0 + R * Math.sin((d - y0) / R), -R * (1 - Math.cos((d - y0) / R))] : [y0 + R, -R - (d - y0 - bend)];
+  return { ...kit(THREE, group, L), set(k) { const lift = k * (h + 0.03); L.forEach((m, i) => { const a = at(i * s + lift), b = at((i + 1) * s + lift), t = Math.atan2(-(b[1] - a[1]), b[0] - a[0]); m4.makeRotationX(-t).setPosition(0, a[0], a[1]); m.matrix.copy(m4); m.matrixWorldNeedsUpdate = true; }); group.updateMatrixWorld(true); } };
+}
+export function frontDoor(THREE, o, mat) {
+  const { geo, w, h, c, two } = o, group = new THREE.Group(), L = [], m4 = new THREE.Matrix4(), t4 = new THREE.Matrix4(); group.name = 'home:door'; group.matrixAutoUpdate = false; const n = two ? 2 : 1, lw = w / n - (two ? 0.01 : 0);
+  const leaves = Array.from({ length: n }, (_, i) => { const s = two ? (i ? 1 : -1) : o.side, T = new Tris(); cutOf(T, geo, lw, h, null, 0, 0); const m = piece(THREE, T, mat, c, group); L.push(m); return { m, s }; });
+  return { ...kit(THREE, group, L), leaves: leaves.map(l => ({ s: l.s, w: lw })), set(k) { for (const { m, s } of leaves) { m4.makeRotationY(-s * k * MOST).setPosition(s * w / 2, 0, 0); t4.makeTranslation(-s * lw / 2, 0, 0); m.matrix.multiplyMatrices(m4, t4); m.matrixWorldNeedsUpdate = true; } group.updateMatrixWorld(true); } };
+}
+export const MOST = 1.72; // how far a door swings (a little past square)
+
+export function leaf(M, S, o) {
+  const { w, h, k, skin, knob, style } = o, t = 0.036, Z = (a, b) => k > 0 ? [a, b] : [-b, -a], box = (x0, x1, y0, y1, a, b, sk, q) => M.box(x0, x1, y0, y1, ...Z(a, b), sk, q), z0 = style === 'back' ? 0.004 : 0, five = [[0.115, 0.4, h - 0.33, h - 0.115], [0.115, 0.4, 0.92, h - 0.45], [0.115, 0.4, 0.22, 0.8]];
+  if (style === 'flush') box(0, w, 0.01, h, z0, t, skin); else { // stiles and rails, six panels between them set back and raised again
+    const c = w / 2, X = [[0.105, c - 0.05], [c + 0.05, w - 0.105]], Y = [[0.22, 0.8], [0.93, h - 0.46], [h - 0.35, h - 0.115]]; box(0, 0.105, 0.01, h, z0, t, skin); box(w - 0.105, w, 0.01, h, z0, t, skin); box(c - 0.05, c + 0.05, 0.01, h, z0, t, skin, { bev: 0 }); for (const [a, b] of [[0.01, 0.22], [0.8, 0.93], [h - 0.46, h - 0.35], [h - 0.115, h]]) for (const [p, q] of X) box(p, q, a, b, z0, t, skin, { bev: 0 });
+    for (const [p, q] of X) for (const [a, b] of Y) { box(p, q, a, b, z0 + 0.011, t - 0.011, skin, { bev: 0 }); box(p + 0.028, q - 0.028, a + 0.028, b - 0.028, z0 + (style === 'back' ? 0.011 : 0.004), t - 0.004, skin); } }
+  const kx = w - 0.065, y = 0.93; for (const f of style === 'back' ? [1] : [0, 1]) { const at = z => (f ? t + z : -z) * (k > 0 ? 1 : -1), q = (a, b) => [Math.min(at(a), at(b)), Math.max(at(a), at(b))], [a0, a1] = q(0, 0.008), [b0, b1] = q(0.034, 0.064); M.rbox(kx - 0.032, kx + 0.032, y - 0.032, y + 0.032, a0, a1, 0.03, knob); M.tube([[kx, y, at(0.006)], [kx, y, at(0.04)]], 0.011, knob, 8); M.rbox(kx - 0.026, kx + 0.026, y - 0.026, y + 0.026, b0, b1, 0.026, knob); }
+  for (const v of [0.18, h * 0.5, h - 0.2]) { const [a, b] = Z(t - 0.004, t + 0.008); M.box(-0.006, 0.006, v - 0.045, v + 0.045, a, b, knob); }
+}
