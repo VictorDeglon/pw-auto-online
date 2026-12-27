@@ -6,7 +6,7 @@
 // K is the room kit (src/world/roomparts.js); y 1.015 is the wood of a shelf, 1.0205 the mat on it.
 import { skin as S } from '../world/roommat.js';
 const TAU = Math.PI * 2, WOOD = 1.015, MAT = 1.0205, mix = (a, b, t) => a + (b - a) * t, soft = t => t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t);
-const BRASS = S('steel', 0xb8924a), DULL = S('steel', 0x9a7a44), COPPER = S('steel', 0xa8633c), CHROME = S('steel', 0xc4c8ca), DARK = S('steel', 0x2c2e30), BLACK = S('plastic', 0x17181a), RUB = S('rubber', 0x232426), PAPER = S('card', 0xe6e0d0), DUCT = S('plastic', 0x7d8285, { bev: 0 }), MASK = S('card', 0xc0b293), GLUE = S('plastic', 0x9c8252);
+const BRASS = S('steel', 0xb8924a), DULL = S('steel', 0x9a7a44), COPPER = S('steel', 0xa8633c), CHROME = S('steel', 0xc4c8ca), DARK = S('steel', 0x2c2e30), BLACK = S('plastic', 0x17181a), RUB = S('rubber', 0x232426), PAPER = S('card', 0xe6e0d0), DUCT = S('plastic', 0x7d8285, { bev: 0 }), MASK = S('card', 0xc0b293), GLUE = S('plastic', 0x6e6350);
 // open foam: black when it was new, grey and brown since. (The cloth scan: fine, rough, never chipped. The ceiling tile's holes made bark of it.)
 const FOAM = [0x26292c, 0x2b2e30, 0x303234, 0x37352f, 0x3d382f].map(c => S('linen', c, { bev: 0 }));
 
