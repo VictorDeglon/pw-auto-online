@@ -1,5 +1,5 @@
 // What you see through a scope: the round of the eyepiece, the marks etched in the glass, and the dark edge that slides in when the eye is off centre.
-//   const V = createScopeView(el, { tint })     el: a full-window element; tint: the page's darkest colour, 'r g b'
+//   const V = createScopeView(el, { tint })     el: a full-window element; tint: the black of the eyepiece and the marks, 'r g b'
 //   V.fov(zoom) -> the camera's angle for a scope of that power (the game's compromise: less than the real thing, or a 14x would show one window of a house)
 //   V.show(on, zoom, fov, night)                every frame; draws again only when something changed
 //   V.move(dt, yaw, pitch, kick, still)         how far the view turned since the last frame (radians), the shot's kick 0..1, how still you stand 0..1
@@ -7,7 +7,7 @@
 const WIDE = 48, TAU = Math.PI * 2;
 export const scopeFov = zoom => WIDE / (1 + (zoom - 1) * 0.5);
 
-export function createScopeView(el, { tint = '8 6 10' } = {}) {
+export function createScopeView(el, { tint = '9 9 10' } = {}) {
   const canvas = () => { const c = document.createElement('canvas'); c.style.cssText = 'position:absolute;inset:0;width:100%;height:100%'; el.appendChild(c); return c; };
   el.textContent = ''; const glass = canvas(), shade = document.createElement('div'); shade.style.cssText = 'position:absolute;left:50%;top:50%;border-radius:50%;pointer-events:none;will-change:transform'; el.insertBefore(shade, glass);
   let key = '', R = 0, open = 0, on = false, x = 0, y = 0, vx = 0, vy = 0, t = 0; const ink = a => `rgb(${tint} / ${a})`;

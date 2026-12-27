@@ -10061,7 +10061,7 @@ function updatePopulation(dt) {
 
 // ============================================================ camera
 const camPos = new THREE.Vector3(); let timeScale = 1;
-const SCOPE = createScopeView($('scope'), { tint: getComputedStyle(document.documentElement).getPropertyValue('--night-rgb').trim() || undefined }), SCOPE_AT = [0, 0], glassOn = () => { const w = WEAPONS[player.weapon]; return w ? tuneOf(w).zoom || (w.id === 'sniper' ? 10 : 0) : 0; }; // how strong the glass on this gun is, 0: none
+const SCOPE = createScopeView($('scope')), SCOPE_AT = [0, 0], glassOn = () => { const w = WEAPONS[player.weapon]; return w ? tuneOf(w).zoom || (w.id === 'sniper' ? 10 : 0) : 0; }; // how strong the glass on this gun is, 0: none
 function updateCamera(dt) {
   if (CINE.camera(camera, dt)) { sky.position.copy(camera.position); headlight.intensity = 0; return; } // a cutscene has it (src/story/cutscene.js)
   const f = focusPos(); const inCar = player.inCar; const aiming = player.aiming;
