@@ -126,8 +126,9 @@ vec3 gBump(vec3 eye, vec3 n, float h, float fd) { vec3 sx = dFdx(eye), sy = dFdy
   // light on machined and oiled metal: a highlight drawn out across the cutter's lines (gAnis, along gTan), and the thin sharp shine of the oil over it (gOil)
   const GD = /* glsl */`#include <lights_physical_pars_fragment>
 float gFilm(float c) { return 0.04 + 0.96 * pow(1.0 - c, 5.0); }
+// (a muzzle flash is a ball of gas a hand or two across, not a point: right beside it the light stops growing, or the slide goes white. The sun is far below the 8)
 void gDirect(const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 N, const in vec3 V, const in vec3 geometryClearcoatNormal, const in PhysicalMaterial m, inout ReflectedLight r) {
-  vec3 L = directLight.direction; float nl = saturate(dot(N, L)); if (nl <= 0.0) return; vec3 ir = nl * directLight.color, H = normalize(L + V), sp; float vh = saturate(dot(V, H)), nh = saturate(dot(N, H)), nv = saturate(dot(N, V)) + 1e-4, a = max(m.roughness * m.roughness, 0.0025); r.directDiffuse += ir * BRDF_Lambert(m.diffuseColor);
+  vec3 L = directLight.direction; float nl = saturate(dot(N, L)); if (nl <= 0.0) return; float hot = max(directLight.color.r, max(directLight.color.g, directLight.color.b)), over = max(hot - 8.0, 0.0); vec3 ir = nl * directLight.color * (over > 0.0 ? (8.0 + over / (1.0 + over / 6.0)) / hot : 1.0), H = normalize(L + V), sp; float vh = saturate(dot(V, H)), nh = saturate(dot(N, H)), nv = saturate(dot(N, V)) + 1e-4, a = max(m.roughness * m.roughness, 0.0025); r.directDiffuse += ir * BRDF_Lambert(m.diffuseColor);
   if (gAnis > 0.01) { vec3 b = cross(N, gTan); float at = max(a * (1.0 - gAnis), 0.002), ab = min(a * (1.0 + gAnis), 1.0), x = dot(gTan, H) / at, y = dot(b, H) / ab, d = x * x + y * y + nh * nh; sp = F_Schlick(m.specularColor, m.specularF90, vh) * min(RECIPROCAL_PI / max(at * ab * d * d, 1e-6), 400.0) * 0.5 / (nl * length(vec3(at * dot(gTan, V), ab * dot(b, V), nv)) + nv * length(vec3(at * dot(gTan, L), ab * dot(b, L), nl)) + 1e-4); }
   else sp = BRDF_GGX(L, V, N, m);
   if (gOil > 0.01) { float f = gOil * gFilm(vh); sp = sp * (1.0 - f) + f * min(D_GGX(gFilmA, nh), 400.0) * V_GGX_SmithCorrelated(gFilmA, nl, nv); }
@@ -193,7 +194,7 @@ ${THREE.ShaderChunk.lights_fragment_maps.replace(/getIBLRadiance\(\s*geometryVie
     m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 1 }); m.name = 'gun'; if (fine) m.defines.GUN_FINE = 1; m.userData.patina = { style: 'none' }; m.envMapIntensity = 1.25;
     const u = m.userData.u = { uTab: { value: table(fin) }, uSheet: { value: sheet }, uUse: { value: new THREE.Vector4(USE[copy & 7], copy * 0.73, copy * 1.31, copy * 0.41) }, uHot: { value: 0 }, uSelf: { value: self(fin) }, uVox: { value: vox.tex }, uVoxAt: { value: vox.at }, uVoxN: { value: vox.n }, ...seen };
     m.onBeforeCompile = s => { Object.assign(s.uniforms, u); s.vertexShader = s.vertexShader.replace('#include <common>', PV).replace('#include <begin_vertex>', MV); s.fragmentShader = s.fragmentShader.replace('#include <common>', PF).replace('#include <normal_fragment_maps>', MF).replace('#include <lights_fragment_begin>', LF).replace('#include <lights_fragment_maps>', RF()).replace('#include <lights_physical_pars_fragment>', GD).replace('#include <aomap_fragment>', AF); };
-    m.customProgramCacheKey = () => 'gun-finish-9' + (fine ? 'f' : ''); mats.set(k, m); return m;
+    m.customProgramCacheKey = () => 'gun-finish-10' + (fine ? 'f' : ''); mats.set(k, m); return m;
   }
   // once a frame: what is on the screen (POST.R.last, the frame before) and the camera it was seen with; null: nothing
   function see(last, cam, k = 0.85) { const K = seen.uLastK.value; if (!last || !cam) { K.x = 0; return; } seen.uLast.value = last.tex; const e = cam.projectionMatrix.elements; K.set(last.k, e[0], e[5], k); }
