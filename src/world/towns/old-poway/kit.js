@@ -7,7 +7,7 @@
 //   T.sign(draw, w, h, o)       a board painted on the place's one sign sheet
 //   T.lamp...                   a lamp with its bulb and the light it throws
 //   T.done()
-import { townMats, preview, ROOM } from './mats.js';
+import { townMats, preview, ROOM, calm } from './mats.js';
 import { LAMP_HEAD, LAMP_VERT, LAMP_LIT } from './lamps.js';
 export { ROOM, preview };
 export const rng = s => () => (s = Math.imul(s ^ s >>> 15, 0x2c1b3c6d) + 0x9e3779b9 | 0, ((s ^ s >>> 13) >>> 0) / 4294967296);
@@ -106,7 +106,7 @@ export function townKit(Cx, name) {
     if (P.lamps.length && name !== 'train') { const pl = { seen: 0, lamps: P.lamps.map(l => ({ ...l, x: l.x + Cx.x, z: l.z + Cx.z })) }; M.book.places.add(pl); Cx.each((dt, night, you) => { M.book.places.add(pl); M.book.tick(pl, you); }); }
     for (const [mc, ms, tx, ty, tz, , x0, x1, z0, z1, ye, yw] of ROOFS) for (const L of LV) for (const b of L.values()) { if (!b.sk) continue; for (let j = 0, n = b.p.length / 3; j < n; j++) { const dx = b.p[j * 3] - tx, dz = b.p[j * 3 + 2] - tz, x = mc * dx - ms * dz, z = ms * dx + mc * dz; if (x < x0 - 0.02 || x > x1 + 0.02 || z < z0 - 0.06 || z > z1 - 0.02) continue; const y = b.p[j * 3 + 1] - ty; if (y > yw + (ye - yw) * (z - z0) / (z1 - z0) - 0.012) continue; const k = 0.46 + 0.6 * (1 - Math.cos(Math.atan2(Math.max(0, ye - y), z1 - z))); if (k < b.c[j * 4 + 3]) b.c[j * 4 + 3] = k; } }
     const G = LV.map((L, i) => { const g = new THREE.Group(); g.name = ['far', 'main', 'near'][i]; for (const [k, b] of L) { if (!b.i.length) continue; const geo = new THREE.BufferGeometry(), nv = b.p.length / 3, i8 = new Int8Array(nv * 4), c8 = new Uint8Array(nv * 4), w8 = new Uint8Array(nv * 4); for (let j = 0; j < nv; j++) { for (let q = 0; q < 3; q++) i8[j * 4 + q] = Math.max(-127, Math.min(127, Math.round(b.n[j * 3 + q] * 127))); for (let q = 0; q < 4; q++) { w8[j * 4 + q] = Math.max(0, Math.min(255, Math.round(b.w[j * 4 + q] * 255))); } }
-        const kit = k.startsWith('k:'), pl = k === 'pool', mat = kit ? Cx.K.mat(k.slice(2)) : M[k]; if (!mat) { console.warn('[old-poway] no material', k); continue; }
+        const kit = k.startsWith('k:'), pl = k === 'pool', mat = kit ? calm(THREE, Cx.K, k.slice(2)) : M[k]; if (!mat) { console.warn('[old-poway] no material', k); continue; }
         geo.setAttribute('position', new THREE.Float32BufferAttribute(b.p, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(i8, 4, true));
         if (pl) { const c3 = new Float32Array(nv * 3); for (let j = 0; j < nv; j++) for (let q = 0; q < 3; q++) c3[j * 3 + q] = b.c[j * 4 + q]; geo.setAttribute('color', new THREE.BufferAttribute(c3, 3)); } else { const c16 = new Uint16Array(nv * 4); for (let j = 0; j < nv * 4; j++) c16[j] = Math.max(0, Math.min(65535, Math.round(b.c[j] * 65535))); geo.setAttribute('color', new THREE.BufferAttribute(c16, 4, true)); }
         if (kit) { const t = mat.userData.tile || 1; for (let j = 0; j < b.u.length; j++) b.u[j] /= t; } geo.setAttribute('uv', new THREE.Float32BufferAttribute(b.u, 2)); if (!pl) { geo.setAttribute('aE', new THREE.Float32BufferAttribute(b.e, 4)); if (!kit) geo.setAttribute('aW', new THREE.BufferAttribute(w8, 4, true)); } if (b.r.length) geo.setAttribute('aR', new THREE.Float32BufferAttribute(b.r, 4)); geo.setIndex(nv > 65535 ? new THREE.Uint32BufferAttribute(b.i, 1) : new THREE.Uint16BufferAttribute(b.i, 1));
