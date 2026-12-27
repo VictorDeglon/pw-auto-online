@@ -4,7 +4,7 @@
 //   const R = await scanRender({ names, openings, ground(x, z), w, h, out, place, patches })   the same R.set(G), R.shot(name, ...) as soft.mjs
 //   place: { lawn(x, z) -> bool | null (a house's lawn, a dry garden, no house's), plants: [{ sp, x, z, h | w, v, r }], puts: [[model, x, z, turn, { tint, s, abs, y }]], paint: brushes, inside(x, z) }
 import { join } from 'path'; import { studio } from '../world/softshot.mjs'; import { garden } from './garden.mjs';
-import { hsh, ns, fbm, ss, lawns } from './lawns.mjs'; import { gamelook } from './gamelook.mjs'; const LOOK = gamelook({ gold: 0.6, key: 0.19 });
+import { hsh, ns, fbm, ss, lawns } from './lawns.mjs'; import { gamelook, LIGHT } from './gamelook.mjs'; const PLAIN = process.argv.includes('--plain') /* the shared light as it is, without Poway's gold */, LOOK = gamelook({ open: PLAIN ? 0 : 0.35 });
 export async function scanRender({ names: NAMES, openings, ground, w: W, h: H, out, place = {}, patches = [] }) {
   delete globalThis.document; // (the block's stand-in for a page: the studio brings a canvas that draws)
   const S = await studio(), { THREE } = S, { createWallArray } = await S.game('src/world/wallarr.js'), WA = await createWallArray(THREE, { size: 512 }), PX = 512 * 512 * 4;
@@ -57,6 +57,6 @@ export async function scanRender({ names: NAMES, openings, ground, w: W, h: H, o
     if (KIT) for (const [n, x, z, a, op = {}] of place.puts) { if (Math.min(Math.hypot(x - px, z - pz), Math.hypot(x - tx, z - tz)) > 60) continue; try { const g = KIT.group(n, { tint: op.tint, T: S.T }); g.position.set(x, op.abs ?? (OPEN(x, z) ? ground(x, z) - 0.02 : ground(x, z) + (Math.abs(op.y || 0) + 0.05)), z); g.rotation.y = a || 0; if (op.s) g.scale.setScalar(op.s); scene.add(g); } catch (e) { console.log('street kit', n, e.message); } }
     if (PL) scene.add(...await PL.plant(place.plants.filter(q => Math.hypot(q.x - tx, q.z - tz) < (q.r || 130)).map(q => ({ ...q, y: ground(q.x, q.z) - 0.03 })), (x, z) => Math.hypot(x - px, z - pz) > 45));
     scene.traverse(o => { if (o.isMesh) o.castShadow = true; });
-    await S.shoot(scene, { eye: [px, py, pz], at: [tx, ty, tz], fov, hour, w: W, h: H, ss: o.ss || 1, clouds: o.clouds ?? 0.25, key: [1.075, 1.027, 0.961], fill: [0.72, 0.68, 0.6], dust: 0.5, tone: LOOK, /* the game's own sun, shade, curve, eye and grade (asked.mjs 15 to 18) */ out: join(out, name + '.jpg') }); return name + '.jpg'; };
+    await S.shoot(scene, { eye: [px, py, pz], at: [tx, ty, tz], fov, hour, w: W, h: H, ss: o.ss || 1, clouds: o.clouds ?? 0.25, ...LIGHT[PLAIN ? 'plain' : 'asked'], tone: LOOK, /* the game's own sun, shade, curve, eye and grade (asked.mjs 15, 18 to 20) */ out: join(out, name + '.jpg') }); return name + '.jpg'; };
   return { set, shot };
 }

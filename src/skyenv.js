@@ -15,7 +15,7 @@ export function patchSkyLight(THREE) { // three's own use of an environment, cha
   // "specular occlusion"); without that a dry road or hillside seen at a low angle turns sky-coloured.
   // Shade isn't lit by the open sky alone: light bounced off sunny walls, ground and trees mixes in, so the sky light in
   // the shade is far less blue (or, at dusk, violet) than the sky itself. ENV.sat scales the diffuse part's colour.
-  const DIFF = { value: 0.4 }, ROUGH = { value: 0.25 }, SAT = { value: 0.5 };
+  const DIFF = { value: 0.4 }, ROUGH = { value: 0.25 }, SAT = { value: 0.9 };
   const C = THREE.ShaderChunk;
   C.envmap_physical_pars_fragment = C.envmap_physical_pars_fragment
     .replace('#ifdef USE_ENVMAP', '#ifdef USE_ENVMAP\n\tuniform float envDiffuse, envRough, envSat;')

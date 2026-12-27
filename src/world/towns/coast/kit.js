@@ -8,6 +8,7 @@
 //   Y.lamp(s, y, t)                                            a lamp that lights the timber round it at night
 // The timber's faces are one scan (assets/towns/coast/beam: a sawn face, cracked and greyed), laid by the metre with the grain along each piece, no two from the same spot; what lies up is
 // bleached and scoured, what hangs under is brown and damp; the sun has opened long checks; gulls sit on the rails.
+import { soilMaterial } from './soil.js';
 const NOISE = /* glsl */`
 float kH(vec2 p) { uvec2 q = uvec2(ivec2(p)); uint n = q.x * 1597334677u ^ q.y * 3812015801u; n ^= n >> 15; n *= 2246822519u; n ^= n >> 13; n *= 3266489917u; n ^= n >> 16; return float(n >> 8) * (1.0 / 16777216.0); }
 float kN(vec2 p) { vec2 i = floor(p), u = p - i; u = u * u * (3.0 - 2.0 * u); return mix(mix(kH(i), kH(i + vec2(1.0, 0.0)), u.x), mix(kH(i + vec2(0.0, 1.0)), kH(i + 1.0), u.x), u.y); }
@@ -17,7 +18,7 @@ const LAMPS = 6, BOUNCE = /* glsl */`{ float hb = vWP.y - uSea; if (hb < 13.0) {
   LIT = /* glsl */`{ vec3 kl = vec3(0.0); for (int i = 0; i < ${LAMPS}; i++) { vec3 d = uLP[i].xyz - vWP; float r2 = dot(d, d); kl += uLP[i].w * vec3(1.0, 0.72, 0.42) * max(dot(normalize(d), kNw), 0.0) / (1.0 + r2 * 0.32); } totalEmissiveRadiance += diffuseColor.rgb * kl * uKN; }`;
 const shared = new WeakMap(); // the materials, once a page
 function stock(THREE) {
-  if (shared.has(THREE)) return shared.get(THREE); const tl = new THREE.TextureLoader(), T = {}, tex = (n, srgb) => { const t = tl.load(`assets/towns/coast/${n}.webp`); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
+  if (shared.has(THREE)) return shared.get(THREE); const tl = new THREE.TextureLoader(), T = {}, tex = (n, srgb) => { const t = tl.load((n.includes('/') ? n : 'assets/towns/coast/' + n) + '.webp'); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
   const U = { tBc: { value: tex('beam_c', true) }, tBn: { value: tex('beam_n') }, tRc: { value: tex('rust_c', true) }, tSc: { value: tex('sandstone_c', true) }, tSn: { value: tex('sandstone_n') }, uLP: { value: Array.from({ length: LAMPS }, () => new THREE.Vector4(0, -999, 0, 0)) }, uKN: { value: 0 }, uDayK: { value: 1 }, uSea: { value: 0 }, uTime: { value: 0 } };
   const FRAG = (m, body, key) => { const f = m.onBeforeCompile; m.onBeforeCompile = (sh, r) => { if (f) f(sh, r); Object.assign(sh.uniforms, U); body(sh); }; m.customProgramCacheKey = () => 'coast-' + key; return m; };
   // ---- sawn timber: a unit box whose corners know which way they are cut, so every size keeps the same 1 cm of worn edge
@@ -81,12 +82,8 @@ function stock(THREE) {
       for (const x of [-1, 1]) for (const y of [-1, 1]) for (const z of [-1, 1]) { const k = [x, y, z].join(); tri(at.get(k + '|0'), at.get(k + '|1'), at.get(k + '|2')); } }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setIndex(I); return g; };
   const tube = (seg, V) => { const P = [], N = [], UV = [], I = []; V.forEach((v, j) => { for (let i = 0; i <= seg; i++) { const a = i / seg * Math.PI * 2; P.push(Math.cos(a), v, Math.sin(a)); N.push(Math.cos(a), 0, Math.sin(a)); UV.push(i / seg, v); if (j && i < seg) { const k = (j - 1) * (seg + 1) + i; I.push(k, k + seg + 1, k + 1, k + 1, k + seg + 1, k + seg + 2); } } }); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(UV, 2)); g.setIndex(I); return g; };
-  // bare hillside: sandy soil, two scales of it, cracked where it has dried and dark in the hollows (uv: metres / 2.6)
-  let soilM = null; const soil = () => soilM ||= FRAG(new THREE.MeshStandardMaterial({ name: 'coast:soil', color: 0xffffff, roughness: 1 }), sh => { sh.uniforms.tGc = { value: tex('sand_dry_c', true) }; sh.uniforms.tGn = { value: tex('sand_dry_n') }; sh.uniforms.tBc = { value: tex('bluff_c', true) }; sh.uniforms.tBn = { value: tex('bluff_n') };
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vGu; varying vec3 vWP, vGN;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGu = uv; vWP = (modelMatrix * vec4(position, 1.0)).xyz; vGN = normalize(mat3(modelMatrix) * normal);');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vGu; varying vec3 vWP, vGN; uniform sampler2D tGc, tGn, tBc, tBn; uniform vec4 uLP[' + LAMPS + ']; uniform float uKN; vec2 kSl = vec2(0.0);\n' + NOISE)
-      .replace('#include <color_fragment>', `vec3 kNw = normalize(vGN); vec4 nA = texture2D(tGn, vGu), nB = texture2D(tBn, vGu * 0.43 + 0.3); float st = smoothstep(0.93, 0.8, vGN.y), pt = smoothstep(0.35, 0.65, kN(vGu * 1.7) * 0.6 + kN(vGu * 6.1) * 0.4), m = clamp(st * 0.8 + pt * 0.45, 0.0, 1.0); vec3 cA = texture2D(tGc, vGu).rgb, cB = texture2D(tBc, vGu * 0.43 + 0.3).rgb * vec3(0.55, 0.72, 0.95); vec3 c = mix(cA * vec3(0.8, 0.72, 0.62), cB * 0.75, m); float cr = smoothstep(0.42, 0.12, nB.b) * m; c *= (1.0 - 0.6 * cr) * (0.72 + 0.5 * kN(vGu * 0.7 + 3.0)); c = mix(c, vec3(0.17, 0.13, 0.065), smoothstep(0.55, 0.75, kN(vGu * 3.3 + 9.0)) * 0.45); /* dead grass and duff */ kSl = mix((nA.xy * 2.0 - 1.0) * 0.8, (nB.xy * 2.0 - 1.0) * 1.7, m); diffuseColor.rgb = c;`)
-      .replace('#include <normal_fragment_maps>', 'normal = normalize(normal + (viewMatrix * vec4(kSl.x, 0.0, kSl.y, 0.0)).xyz);').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + LIT); }, 'soil1');
+  // bare hillside (uv: metres / 2.6)
+  let soilM = null; const soil = () => soilM ||= soilMaterial(THREE, { tex, FRAG, NOISE, LIT, LAMPS });
   const R = { U, beam, pile, stone, soil, FRAG, tex, NOISE, LIT, LAMPS, boxNear: box(true), boxFar: box(false), tubeNear: tube(16, [0, ...Array.from({ length: 17 }, (_, i) => 0.04 + i / 16 * 0.9), 1]), tubeFar: tube(8, [0, 1]) }; shared.set(THREE, R); return R;
 }
 export const coastStock = stock;
