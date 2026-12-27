@@ -4,23 +4,23 @@ Made by `tools/towns/north/squares.mjs --write`. Squares of 250 m, north up, wes
 
 ## Zone 8 Green Valley, North Poway
 
-0 of 160 looked at. The top left square's corner: x -1750, z -7000.
+0 of 161 looked at. The top left square's corner: x -1750, z -7000.
 
 ```
 .....rrrrthht
-.hhhrphhhhtt.
+.hhhphhhhhtt.
 .hhhhhhhhhhtt
 .hhhhhhhhhhhh
-.hhhhhhhhhhhp
-.hhhhhhhhthhp
-.hhhhhhhrtrrr
+.hhhhhhhhhhhh
+.hhhhhhhhhhhh
+.hhhhhhhhhhhh
 .hhhhhhhrrrrr
 .hhhhhhhrrrrr
 .hhhhhhhrrrrr
 .phhhhhhrrrrr
-..hhhhhttrrrr
 ..hhhhhhtrrrr
-..hphhhhttrrr
+..hhhhhhtrrrr
+..hhhhhhttrrr
 ```
 
 ## Zone 9 Lake Poway, Blue Sky, Lake Ramona
@@ -32,14 +32,14 @@ Made by `tools/towns/north/squares.mjs --write`. Squares of 250 m, north up, wes
 ..tt.tt.tht..
 .tttttt.tttp.
 ....tt.ttttrr
-.tttttttttttt
-.ptpthth..prr
-.r.tht....rrr
-.tttht....rrr
+.tttttttttthh
+.ptpthth..phh
+.h.tht....hhr
+.tttht....rrh
 .rttht....r.t
 .rhhthttt..pt
-.rhtttprttttt
-.rt.ttth....t
+.rhhttphttttt
+.rh.ttth....t
 ```
 
 ## Zone 10 Mount Woodson
@@ -48,17 +48,17 @@ Made by `tools/towns/north/squares.mjs --write`. Squares of 250 m, north up, wes
 
 ```
 ..rr..rr.....
-.rrr.rrrr....
-.ttrttthhhhhh
-.rrttrtthhhhh
-.rrttttrrthhh
+.rhr.hrhh....
+.thhthhhhhhhh
+.rrttrhhhhhhh
+.rrthttrrthhh
 ..ttrrrrrrtth
-.tttthhrrr...
+.ttthhhhrr...
 ....rrrrrrhr.
-....ptrrrrh..
-.ttttttrr....
-.tttr.rrr.r..
-.pphhrrrrrr..
+....ptrrhrh..
+.tttttthr....
+.tthr.rrr.r..
+.hphhrrrrrr..
 ```
 
 ## Zone 11 High Valley, the estates
@@ -67,22 +67,22 @@ Made by `tools/towns/north/squares.mjs --write`. Squares of 250 m, north up, wes
 
 ```
 .............
-.trhttttt....
+.hhhhtttt....
 .hhhpphth....
-.hhphhhtthrrh
-.pphhhhtppprr
-.hhhhprrrhhpr
-.hhrrrp.rhhhh
+.hhhhhhtthrph
+.phhhhhtpphhp
+.hhhhhrrrhhhr
+.hhhrrh.rhhhh
 .ttrrhp....hr
 .t..rp..tt...
-.t.....rthhhh
-.tt....hhprrh
+.t.....hhhhhh
+.tt....hhprhh
 .tttttttprhrr
-.tprrr.......
-.rhhhhh....tt
-.trhphh....t.
+.tphhh.......
+.hhhhhh....tt
+.thhhhh....t.
 .thhhh....ptt
-.rr.pr...ttt.
+.ph.hp...ttt.
 ```
 
 ## Zone 13 Sycamore, Iron Mountain
@@ -91,16 +91,16 @@ Made by `tools/towns/north/squares.mjs --write`. Squares of 250 m, north up, wes
 
 ```
 ......................
-.r..rrr.......rrrrr...
-.rr.rrr.......rrrrrr..
-.rrrrr........rrrrr...
-.rrr..........rrrrr...
-.rr............rrrr...
-..rr......rrrrrr.rr...
-...r...rrrr......rrr..
-...rhpr..hph..r...r...
-.rrhhhhphhhhhrr..rrr..
-.ttttrrhhhhhhrr..r..rr
+.h..rrr.......hrhhh...
+.hh.hhh.......rhhhrr..
+.hrhhh........rrhhr...
+.hhr..........hrrhr...
+.hh............rrhr...
+.hrh......rrrrrr.hh...
+...h...rrrr......rrr..
+...rhpr..hhh..r...r...
+.rrhhhhhhhhhhrr..rrr..
+.ttttrhhhhhhhrr..r..rr
 .tptttrrrrrrh....r...r
 .....ttt.rrr.....r...r
 .......r.rrr.....r....
