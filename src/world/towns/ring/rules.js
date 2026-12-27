@@ -4,7 +4,7 @@
 // two: how many of the big ones are two floors high; stone: a foot of stone on the front; strip: how shops are fronted; clay: civic buildings roofed in clay
 import { regionAt } from '../../regions.js';
 import { TYPE } from '../../bldgen.js';
-const RED = [['clay', 0xa9512f, 5], ['clay', 0xb8653f, 4], ['clay', 0x9a4b35, 3]], BLEND = [['tile', 0x9b5f43, 5], ['tile', 0xa97a5c, 4], ['tile', 0x8a5a44, 3], ['clay', 0xb56a48, 2]], BROWN = [['tile', 0x6e5a4a, 5], ['tile', 0x7d6a58, 4], ['shingle', 0x5f5247, 4], ['tile', 0x8a7560, 2]], GREY = [['tile', 0x77756f, 5], ['tile', 0x666b66, 3], ['tile', 0x8b8174, 3], ['tile', 0x5d554d, 2]], COMP = [['shingle', 0x6a625a, 5], ['shingle', 0x77706a, 4], ['shingle', 0x55504b, 3], ['shingle', 0x7d6d5c, 3], ['tile', 0x8f7a64, 1]];
+const RED = [['clay', 0xa2654a, 5], ['clay', 0xb0785a, 4], ['clay', 0x955f4c, 3]], BLEND = [['tile', 0x9b5f43, 5], ['tile', 0xa97a5c, 4], ['tile', 0x8a5a44, 3], ['clay', 0xad7458, 2]], BROWN = [['tile', 0x6e5a4a, 5], ['tile', 0x7d6a58, 4], ['shingle', 0x5f5247, 4], ['tile', 0x8a7560, 2]], GREY = [['tile', 0x77756f, 5], ['tile', 0x666b66, 3], ['tile', 0x8b8174, 3], ['tile', 0x5d554d, 2]], COMP = [['shingle', 0x6a625a, 5], ['shingle', 0x77706a, 4], ['shingle', 0x55504b, 3], ['shingle', 0x7d6d5c, 3], ['tile', 0x8f7a64, 1]];
 export const RULES = {
   // 1962 on, for people done with work: one floor, low red roofs, white and cream stucco, slump block, arches at the door
   bernardo: { house: [['spanish', 52], ['ranch', 26], ['tract', 22]], roof: RED, walls: [0xf3ead8, 0xefe2c9, 0xf6f1e6, 0xe6d5b8, 0xe9dcc6, 0xd9c4a3], skin: [['block_slump', 5], ['stucco_lace', 5], ['stucco_sand', 4]], skinK: 0.45, strip: [['tile', 88], ['canvas', 12]], clay: 0.95 },

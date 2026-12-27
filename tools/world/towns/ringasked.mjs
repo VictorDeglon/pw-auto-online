@@ -1,12 +1,14 @@
 // What the ring asks of shared files, as exact replacements that say so when the text they stand on has changed:
-//   node tools/world/towns/ringasked.mjs                    can each still be made?
-//   node tools/world/towns/ringasked.mjs --write [ROOT]     make them, here or in a copy at ROOT
+//   node tools/world/towns/ringasked.mjs [SET ...]                 can each still be made? SET: bark, pools, things (all of them if none is named)
+//   node tools/world/towns/ringasked.mjs [SET ...] --write [ROOT]  make them, here or in a copy at ROOT
+// ringgame.mjs serves them to the running game without writing them anywhere.
+// pools: the swimming pools the survey missed, dug like the rest (ring.js, `pools`).   things: small things of streetmodels.js where a town wants them (`things`: the cart corrals)
 // bark: a trunk that isn't a painted pipe. The furrows are half as deep again and followed to 18 m; the view is marched along the trunk's own curve, so where the line of sight
 // leaves the bark without meeting it there is nothing, and a trunk's outline is as rough as its face; a ridge keeps the sun out of the crack beside it; the cracks are dark
 // because no light gets in, not because the photograph's own shadows are printed on them. About thirty lookups within 3 m, a third of that at 10 m, none past 18.
 import { readFileSync, writeFileSync } from 'fs'; import { resolve, dirname, join } from 'path'; import { fileURLToPath } from 'url';
-const V = 'src/nature/vegetation.js', P = 'src/nature/proctrees.js';
-export const ASKED = [
+const V = 'src/nature/vegetation.js', P = 'src/nature/proctrees.js', I = 'index.html', T = 'src/world/towns/index.js';
+export const bark = [
   [P, 'grey: [0, 0.02], gum: [1, 0.005], syc: [2, 0.006], manz: [3, 0.008], brown: [4, 0.012], pine: [5, 0.022], birch: [1, 0.004]', 'grey: [0, 0.03], gum: [1, 0.007], syc: [2, 0.009], manz: [3, 0.011], brown: [4, 0.019], pine: [5, 0.034], birch: [1, 0.005]'],
   [V, 'vec3 barkG = vec3(0.0); vec2 bkA', 'vec3 barkG = vec3(0.0), barkL = vec3(0.0); float barkSun = 1.0, barkAo = 1.0; vec2 bkA'],
   [V, `min(vLay.z * 1e-4, 0.03 / max(length(U), 1e-3)), near = 1.0 - smoothstep(4.0, 9.0, dist);`, `min(vLay.z * 1e-4, 0.045 / max(length(U), 1e-3)), near = 1.0 - smoothstep(9.0, 18.0, dist);`],
@@ -31,4 +33,17 @@ export const ASKED = [
   [V, `      .replace('#include <lights_fragment_end>', \`#include <lights_fragment_end>\n`, `      .replace('#include <lights_fragment_end>', \`#include <lights_fragment_end>\n        \${pack ? 'reflectedLight.indirectDiffuse *= barkAo; reflectedLight.indirectSpecular *= barkAo * barkAo;' : ''}\n`],
   [V, `'nearveg11'`, `'nearveg12'`],
 ];
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) { const i = process.argv.indexOf('--write'), root = resolve(i > 0 && process.argv[i + 1] || join(dirname(fileURLToPath(import.meta.url)), '../../..')), T = new Map(); let bad = 0; for (const [f, a, b] of ASKED) { const s = T.get(f) ?? readFileSync(join(root, f), 'utf8'), n = s.split(a).length - 1; if (n !== 1) { bad++; console.log(s.includes(b) ? 'made already' : 'CANNOT', f, JSON.stringify(a.slice(0, 80)), n); T.set(f, s); continue; } T.set(f, s.replace(a, () => b)); } if (i > 0 && !bad) for (const [f, s] of T) writeFileSync(join(root, f), s); console.log(ASKED.length, 'replacements,', bad, 'cannot be made', i > 0 && !bad ? '- written to ' + root : ''); process.exit(bad ? 1 : 0); }
+export const pools = [
+  [T, 'export const townStands = ', 'export const townPools = () => TOWNS.flatMap(T => T.pools || []); // swimming pools the map has not got, [[x, z, length, width, turn], ...]: dug and filled like the rest\nexport const townStands = '],
+  [I, 'townLots, townStands,', 'townLots, townStands, townPools,'],
+  [I, 'if (D.pools) { const P = dedupePools(D.pools);', 'for (const p of townPools()) (D.pools ||= []).push(p);\nif (D.pools) { const P = dedupePools(D.pools);'],
+];
+export const things = [
+  [T, 'export const townLots = ', 'export const townThings = () => TOWNS.flatMap(T => T.things || []); // things of src/world/streetmodels.js in a set place, [[model, x, z, turn, { tint, s, y }], ...]\nexport const townLots = '],
+  [I, 'townRebuilt, townClears,', 'townRebuilt, townThings, townClears,'],
+  [I, 'PLAN.store(b); LIFE.warm(camera.position.x, camera.position.z);', 'PLAN.store(b); for (const q of townThings()) LIFE.put(...q); LIFE.warm(camera.position.x, camera.position.z);'],
+];
+export const SETS = { bark, pools, things };
+// the files with the asked changes made: { text: Map(file -> text), bad: how many could not be }
+export function made(names, root, say = console.log) { const F = new Map(); let bad = 0; for (const n of names) for (const [f, a, b] of SETS[n]) { const s = F.get(f) ?? readFileSync(join(root, f), 'utf8'), k = s.split(a).length - 1; F.set(f, s); if (s.includes(b)) { say(n + ': made already', f); continue; } if (k !== 1) { bad++; say(n + ': CANNOT', f, JSON.stringify(a.slice(0, 80)), k); continue; } F.set(f, s.replace(a, () => b)); } return { text: F, bad }; }
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) { const A = process.argv.slice(2), i = A.indexOf('--write'), root = resolve(i >= 0 && A[i + 1] || join(dirname(fileURLToPath(import.meta.url)), '../../..')), names = A.filter(a => SETS[a]), use = names.length ? names : Object.keys(SETS), { text, bad } = made(use, root); if (i >= 0 && !bad) for (const [f, s] of text) writeFileSync(join(root, f), s); console.log(use.map(n => `${n} ${SETS[n].length}`).join(', '), '-', bad, 'cannot be made', i >= 0 && !bad ? '- written to ' + root : ''); process.exit(bad ? 1 : 0); }
