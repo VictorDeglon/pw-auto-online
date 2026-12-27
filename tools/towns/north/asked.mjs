@@ -6,7 +6,9 @@ export const PATCHES = [
   { file: 'src/nature/placement.js', from: "  if (!urban && area !== 1 && area !== 3 && area !== 6 && LOW.has(bk || '')) {", to: "  const wild = area === 1 && !!bk && bk !== 'grass' && LOW.has(bk) && (ctx.slopeAt(x, z, sl), Math.hypot(sl[0], sl[1]) > 0.14); // (a park's hillside)\n  if (!urban && (area !== 1 || wild) && area !== 3 && area !== 6 && LOW.has(bk || '')) {" },
   // 2. a leaf's texture level worked out before the shader branches: read inside `if (leaf)` the level is undefined, and a driver may take a blurred one (every sprig a dark slab)
   { file: 'src/nature/vegetation.js', from: "`#include <clipping_planes_fragment>\\nif (${IGN} >= vNearFade) discard;`", to: "`#include <clipping_planes_fragment>\\n#ifdef USE_MAP\\nlgx = dFdx(vMapUv); lgy = dFdy(vMapUv);\\n#endif\\nif (${IGN} >= vNearFade) discard;`" },
-  { file: 'src/nature/vegetation.js', from: "'#include <common>\\nvarying float vNearFade; uniform vec3 uSunDir, uSunCol;'", to: "'#include <common>\\nvarying float vNearFade; uniform vec3 uSunDir, uSunCol; vec2 lgx, lgy;'" },
+  { file: 'src/nature/vegetation.js', from: "uniform vec3 uSunDir, uSunCol; uniform float uSamples; vec4 lfG = ", to: "uniform vec3 uSunDir, uSunCol; uniform float uSamples; vec2 lgx, lgy; vec4 lfG = " },
   { file: 'src/nature/vegetation.js', from: "vec2 dx = dFdx(vMapUv * tsz), dy = dFdy(vMapUv * tsz);", to: "vec2 dx = lgx * tsz, dy = lgy * tsz;" },
   { file: 'src/nature/vegetation.js', from: "t = texture(uArr, vec3(vMapUv, vLay.x));", to: "t = textureGrad(uArr, vec3(vMapUv, vLay.x), lgx, lgy);" },
+  // 3. brush far off: on the USGS aerial the hills round Lake Poway are nine tenths closed brush, and the photo's limit took a third of it (three quarters on the west hump) for gold grass or soil. In scrub country the limit stands higher; grassland keeps its own
+  { file: 'src/nature/ground.js', from: "float wLit = max(1.0 - smoothstep(0.03, 0.055, lum),", to: "float scK = smoothstep(0.5, 0.6, bB.a), wLit = max(1.0 - smoothstep(0.03 + 0.03 * scK, 0.055 + 0.045 * scK, lum)," },
 ];

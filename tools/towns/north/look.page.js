@@ -13,7 +13,7 @@ import { createSkirts } from '/src/nature/skirts.js';
 import { makeContext, plantOne, treeRandom } from '/src/nature/placement.js';
 import { wildPlanner } from '/src/nature/wild.js';
 import { loadRocks, pickStone, loadBoulders } from '/src/nature/rocks.js';
-import { loadGround, groundPatch, setGroundLand, BIO_U } from '/src/nature/ground.js';
+import { loadGround, groundPatch, setGroundLand, setBiomes, BIO_U } from '/src/nature/ground.js'; import { BIOMES } from '/src/world/biomes.js';
 import { buildCoverMap, GroundCover, loadCards } from '/src/nature/groundcover.js';
 import { grassCard } from '/src/nature/phplants.js';
 import { createPaint } from '/src/nature/paint.js';
@@ -30,7 +30,7 @@ const Hn = new Float32Array(await get('near.bin')), Hf = new Float32Array(await 
 const renderer = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: true }), scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(50, w / h, 0.1, 6000); renderer.setSize(w, h); document.body.appendChild(renderer.domElement); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.toneMapping = THREE.ACESFilmicToneMapping;
 const POST = createPost(THREE, renderer, camera, 3, { msaa: 4 }), SKY = createSky(THREE), SU = SKY.U; scene.add(SKY.mesh); scene.fog = new THREE.Fog(0xbfd4e6, 500, 9000);
 const sun = new THREE.DirectionalLight(0xfff1d6, 3.6), hemi = new THREE.HemisphereLight(0xcfe3ff, 0x8a7b5a, 0.36); sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03; scene.add(sun, sun.target, hemi);
-const ENV = createSkyEnv(THREE, renderer, SKY, 256); scene.environment = ENV.texture; const PAT = createPatina(THREE, { url: '/assets/pbr/', reach: 28, aniso: 8 }), NU = natureUniforms(THREE), ground = await loadGround(THREE, renderer);
+const ENV = createSkyEnv(THREE, renderer, SKY, 256); scene.environment = ENV.texture; const PAT = createPatina(THREE, { url: '/assets/pbr/', reach: 28, aniso: 8 }), NU = natureUniforms(THREE), ground = await loadGround(THREE, renderer); { const { gk, GS, GR, gn } = VIEW.gbiome, q = new Uint8Array(await get('gbiome.bin')), id = gk.map(k => Math.max(0, BIOMES.indexOf(k))); for (let i = 0; i < q.length; i++) q[i] = id[q[i]]; setBiomes(THREE, { w: gn, h: gn, data: q, cell: GS, x0: VIEW.cx - GR, z0: VIEW.cz - GR }); }
 // ---- the land: a height for any spot from the two grids, as they are drawn
 const cell = (H, n, r, x, z) => { const s = 2 * r / n, u = Math.min(n - 1e-4, Math.max(0, (x - cx + r) / s)), v = Math.min(n - 1e-4, Math.max(0, (z - cz + r) / s)), i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, y = (p, q) => H[q * (n + 1) + p], h10 = y(i + 1, j), h01 = y(i, j + 1); return a + b < 1 ? y(i, j) + (h10 - y(i, j)) * a + (h01 - y(i, j)) * b : y(i + 1, j + 1) + (h01 - y(i + 1, j + 1)) * (1 - a) + (h10 - y(i + 1, j + 1)) * (1 - b); };
 const isNear = (x, z) => Math.abs(x - cx) < R - 0.01 && Math.abs(z - cz) < R - 0.01, at = (x, z) => isNear(x, z) ? cell(Hn, N, R, x, z) : cell(Hf, FN, FR, x, z), slopeAt = (x, z, G = [0, 0]) => { const e = isNear(x, z) ? 2 : 8; G[0] = (at(x + e, z) - at(x - e, z)) / (2 * e); G[1] = (at(x, z + e) - at(x, z - e)) / (2 * e); return G; };
