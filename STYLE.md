@@ -547,6 +547,23 @@ horizon line, not in leather, wood, badges or emoji.
 - **Stairs** have a rail on every open side and are closed in underneath; you never see or walk into the back of a flight.
 - Doors open by themselves for whoever walks up. A building's glass clears, and its inside is built, as you come near.
 
+## The small things of a street (`src/world/streetkit.js`, `streetmodels.js`, `streetlife.js`, `streetplan.js`)
+
+- **No bare street.** Every length of street has what a real one has: manholes, valve covers and utility lids, oil where
+  cars park, the utilities' paint, what's been dropped in the gutter. Every house has its bins, meters, mailbox and AC unit,
+  and some of what people leave about: a mat, pots, a hose, a hoop, chairs, a scooter. Every shop front has something on
+  its walk, and behind the shops stand the skip, pallets, crates and boxes.
+- **Placed by reason, not by dice alone:** bins at the garage corner or at the curb on collection day; litter thick by shops
+  and main roads, thin on quiet streets, next to none in the country; trolleys at a grocer's, racks at a cycle shop. A door,
+  a drive and a walk stay clear. The same spot always has the same things.
+- **Nothing soft is geometric.** Bags slump on a flat foot, fold and are tied in a knot; paper is crumpled, cans are
+  crushed, boxes sag and their flaps hang, bins are warped and grimy with lids that don't quite shut. No straight edge or
+  flat face on anything that's thrown away.
+- **Everything is worn:** paint lost at the edges to primer or rust, dirt at the foot, a scanned surface under the colour.
+  Colours are faded, never pure.
+- **Every name is invented,** and printed on one sheet (`streetkit.js`). No real maker, shop or utility.
+- **Cost:** one material for all of it, one draw for each kind at each of three levels of detail, fading in and out by dither.
+
 ## Water (`src/world/water.js`)
 
 - **Pools:** clear as glass: a white plaster shell, a 15 cm band of blue mosaic tile at the waterline, a shallow end
