@@ -274,6 +274,15 @@ horizon line, not in leather, wood, badges or emoji.
   - nothing stands in a median but its plants, its KEEP RIGHT sign and the signals: hydrants, lamps, poles, boxes and painted curbs
     keep to the outer curb. No walk crosses one, a drive stops at the edge of the street, and the gaps between the two halves of a
     divided street are asphalt, never bare dirt
+  - sign faces (`src/world/signfaces.js`) are built from Caltrans' own drawings (California Sign Specifications, dot.ca.gov), in inches,
+    never drawn by eye: Overpass for the highway alphabet, 16/12 in letters on freeway boards, 2 in borders on the very edge, true shields.
+    Overhead: the exit's number boxed inside the board's top right corner, black on yellow ONLY over a lane that must leave, a white
+    arrow down over each lane that goes on, all boards on one truss the same height. What they say comes from OpenStreetMap
+    (`tools/world/freewaysigns.py`). See them all: `node tools/world/signsheet.mjs`. Other road things the same way: find the State's,
+    the FHWA's or the City's drawing first, then build to its measure
+  - freeways also carry (`src/world/roadmarks.js`, `roadwork.js`, `freeway.js`): lane arrows and ONLY, painted route shields, raised
+    markers, chevrons in the wedges, white posts before a gore, exit speeds, shoulder closures (signs, cones, drums, K-rail, arrow board),
+    billboards of our own design where the map has them
   - signs (`src/world/roadsigns.js`) stand on the right of the traffic they're for: stops with ALL WAY where they are, yields, speed
     limits where they change, the turns a junction bans, KEEP RIGHT at a median's end, route markers, green signs at the ramps
   - crosswalks only where the map has one: two white lines, or bars; yellow by a school
