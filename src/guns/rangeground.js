@@ -61,9 +61,9 @@ export function earthMaterial(THREE, T, W, { rot = 0, fine = true, patch = false
   m.customProgramCacheKey = () => 'range-earth-1' + (fine ? 'f' : '') + (patch ? 'p' : ''); return m;
 }
 
-// a patch laid over the ground: rows of points, each [x, z, trodden, how much], joined up; a little above it, and drawn a little toward you
-export function drape(THREE, parts, height, mat, tone = [0.4, 0.31, 0.205]) {
-  const P = [], C = [], G = [], S = [], I = [], N = []; for (const rows of parts) { const n = rows[0].length, o = P.length / 3; for (const r of rows) for (const [x, z, t, a, g = 0, k = 1] of r) { const e = 0.3; P.push(x, height(x, z) + 0.022, z); C.push(tone[0] * k, tone[1] * k, tone[2] * k); G.push(0, g, t, a); S.push(x, 0); const nx = height(x - e, z) - height(x + e, z), nz = height(x, z - e) - height(x, z + e), l = Math.hypot(nx, 2 * e, nz); N.push(nx / l, 2 * e / l, nz / l); }
+// a patch laid over the ground: rows of points, each [x, z, trodden, how much], joined up; a little above it, and drawn a little toward you. A part can lie on something of its own (rows.on(x, z))
+export function drape(THREE, parts, ground, mat, tone = [0.4, 0.31, 0.205]) {
+  const P = [], C = [], G = [], S = [], I = [], N = []; for (const rows of parts) { const n = rows[0].length, o = P.length / 3, height = rows.on || ground; for (const r of rows) for (const [x, z, t, a, g = 0, k = 1] of r) { const e = 0.3; P.push(x, height(x, z) + 0.022, z); C.push(tone[0] * k, tone[1] * k, tone[2] * k); G.push(0, g, t, a); S.push(x, 0); const nx = height(x - e, z) - height(x + e, z), nz = height(x, z - e) - height(x, z + e), l = Math.hypot(nx, 2 * e, nz); N.push(nx / l, 2 * e / l, nz / l); }
     for (let j = 0; j + 1 < rows.length; j++) for (let i = 0; i + 1 < n; i++) { const a = o + j * n + i, b = a + 1, c = a + n, d = c + 1, ux = P[b * 3] - P[a * 3], uz = P[b * 3 + 2] - P[a * 3 + 2], vx = P[c * 3] - P[a * 3], vz = P[c * 3 + 2] - P[a * 3 + 2]; if (Math.max(G[a * 4 + 3], G[b * 4 + 3], G[c * 4 + 3], G[d * 4 + 3]) < 0.02) continue; if (uz * vx - ux * vz > 0) I.push(a, b, c, b, d, c); else I.push(a, c, b, b, c, d); } }
   const g = new THREE.BufferGeometry(), f = (k, a, n) => g.setAttribute(k, new THREE.Float32BufferAttribute(a, n)); f('position', P, 3); f('normal', N, 3); f('color', C, 3); f('aG', G, 4); f('aS', S, 2); g.setIndex(I); const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.renderOrder = 1; return m;
 }

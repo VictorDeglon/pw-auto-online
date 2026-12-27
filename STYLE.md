@@ -577,10 +577,12 @@ Tried out on paper, steel and clay. Nothing here adds blood or wounds; what a hi
     every edge nobody treads; a trodden apron, a path down range worn into two tracks, gravel where the roof drips. Rain darkens it and stands in the ruts.
   - *Outdoors, the place:* a timber and rusty steel roof over worn concrete, benches with carved edges and carpet on them, sandbags, a spotting scope on its tripod, ammunition boxes,
     staples and target paper under a stone, a notice board, a shed, a water tank, a wire fence with a gate, tyres and sleepers, plates with their paint shot off, distance boards that don't stand quite straight.
+    Timber is silver-brown, never black; the slab is stained and dirt has blown onto it; no two roof sheets are the same rust, one is fibreglass and lets a green light through; every bench has its own seat,
+    one of them on its side. What is shot at has been shot at before: old holes under tape, plywood round the paper peppered, plates grey in the middle and rusty at the rim, the banks behind them eaten hollow.
   - *Outdoors, what moves:* everything answers the one wind of the map (a hot-range flag, a ribbon on a stake at each distance so a shooter can read it, the shade cloth, paper at its corners,
     grass, the cups on the mast, the rules board on its chains), gusts lift dust off the bare ground, and in a strong wind a tumbleweed comes through. Rain runs off the roof in a row of drops and drips on after it.
     At night caged lamps burn under the roof. Hawks, ground squirrels and small birds are the map's own, and leave when it gets loud.
-  - *Indoors, the room:* foam wedges with real depth, a shelf with dents, ply baffles full of holes, lead-grey streaks on the trap, conduit, red sprinkler pipe, an exit sign, a wash basin for the lead, posters,
+  - *Indoors, the room:* soft foam wedges, torn at hand height, a square gone here and there; six stands, each left by somebody else; brass in drifts where it falls; a shelf with dents, ply baffles full of holes, lead-grey streaks on the trap, conduit, red sprinkler pipe, an exit sign, a wash basin for the lead, posters,
     bins, racks of target paper. Black scuffs behind every lane, brass where it rolled.
   - *Indoors, what moves:* the air goes down range all day: ribbons on the grille stream in it, smoke hangs in the lamplight after a string of shots and clears in ten seconds, paper sways. A small screen at each lane
     shows its target; the clock tells the game's time; one tube is tired and flickers.
