@@ -374,10 +374,12 @@ horizon line, not in leather, wood, badges or emoji.
 - Everything outdoors has been there a while, and shows it the same way (`src/world/wear.js`, one map for all of it):
   - corners and edges are knocked back in flakes to what's underneath: stucco to its grey scratch coat and brown coat,
     paint to bare wood, metal to rust, concrete to its stones. Only true corners: never a seam between two pieces
+    or a run down the middle of a wall. Paint holds on nearly all of a wall: the flakes keep to the last hand's width of a corner and the foot; years show in stains, dust and what's been left lying about
   - cracks are thin, open and dark, with dirt round them, never grey lines. They have depth: the bottom is black, the far wall
     catches the sun and the near one doesn't, and nothing shines or mirrors the sky down inside them. Soil is different:
     Poway's ground is packed sandy earth, crumbs and small stones. It doesn't split into plates; only where a puddle has dried is there a faint net of fine cracks
-    They start at the corners of windows and doors, run, fork and stop. Wood and metal don't crack like this
+  - a plaster wall's cracks are hairs, a few to a house: they start at the corners of windows and doors, run, fork and stop. No wall is crazed all over, and no two
+    patches of plaster show the same marks in rows. Wood and metal don't crack like this
   - asphalt cracks the way paving does: across the street every ten metres or so, and along it where two passes of the
     paver met. Some are open and black, some sealed with a wide black band of tar; old streets have broken plates in
     the wheel paths and a trench patch with sealed edges where a pipe went in. A new street has a few of the first kind
@@ -745,6 +747,11 @@ Tried out on paper, steel and clay. Nothing here adds blood or wounds; what a hi
   can walk into every room, and what stops you is what you see.
 - **School colors:** green (`#2a6148`; signs `#1f4636`) and gray (`#c9cfcc`), with warm off-white and tan stucco for the walls
   and a darker band along the foot. No other bright paint outside except the courts and the track.
+- **The front** on Espola Road is painted the school's green: a wall standing out of the counseling building with the name on it, a band either side. The
+  school's shield is ours (a helm over the two peaks), white, silver and green, the same drawing everywhere; never the real logo.
+- **Two floors** where the real ones have two: the way up is an open concrete stair with galvanised rails to a landing under a green steel canopy, a ribbed
+  silver drum behind it. The theatre is tan plaster round a curved wall of glass two floors high, with a gallery behind it.
+- **Glass:** one tint and one frame color a building, the same from inside and out, near and far (`GLAZE` in `src/campus/shell.js`).
 - **Outside:** low, flat-roofed classroom buildings with a painted band under the parapet, steel-framed windows in strips,
   green doors, covered walks on thin steel posts along the doors, downspouts, caged lamps by each door, rooftop units where
   the survey shows them. Each building has its letter and name in school lettering, each room its number by the door.
@@ -766,6 +773,8 @@ Tried out on paper, steel and clay. Nothing here adds blood or wounds; what a hi
 - **Placed by reason, not by dice alone:** bins at the garage corner or at the curb on collection day; litter thick by shops
   and main roads, thin on quiet streets, next to none in the country; trolleys at a grocer's, racks at a cycle shop. A door,
   a drive and a walk stay clear. The same spot always has the same things.
+- **Yards collect things** (`src/world/streetjunk.js`): tyres, lumber, a dead washer, a sofa at the curb. How much goes by the neighbourhood, from almost
+  nothing on an estate to a street its own people are still building in Tijuana. A few things against a wall, never a dump.
 - **Nothing soft is geometric.** Bags slump on a flat foot, fold and are tied in a knot; paper is crumpled, cans are
   crushed, boxes sag and their flaps hang, bins are warped and grimy with lids that don't quite shut. No straight edge or
   flat face on anything that's thrown away.

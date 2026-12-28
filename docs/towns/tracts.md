@@ -18,6 +18,7 @@ been looked at.
 | `tracts/others.js` | schools, portables, flats, shops |
 | `tracts/landmarks.js` | the parks, ball fields, school grounds, centre signs, the two summits |
 | `tracts/far.js` | a house from past where its parts are drawn |
+| `tools/towns/blockgl.mjs` | any real block in the game's own shaders, no browser: walls, walks, asphalt, painted yards, grass, the small things; `--busy N`: where most has piled up |
 | `tools/towns/blocksoft.mjs`, `placeshot.mjs` | any real block, or a town's place, drawn without a browser; `--scans`: with the real textures |
 | `tools/towns/scans.mjs`, `lawns.mjs`, `garden.mjs` | what those two share: walls and roofs under their scans, painted ground and grass, the game's own plants |
 | `tools/towns/tracts/` | the viewers and checks, and `asked.mjs`: the changes to shared files this needs |
