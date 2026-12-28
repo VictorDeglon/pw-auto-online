@@ -102,10 +102,21 @@ export async function ping(sid) {
 export function validName(n) { return NAME_RE.test(n || ''); }
 
 // claim the name on the server and go live; resolves { ok } or { ok: false, err }
-export async function join(sid, name, skin, state) {
-  try { return await withTimeout(joinNow(sid, name, skin, state), 15000, 'join timed out'); }
-  catch (e) { console.warn('[net] join', e); return { ok: false, err: explain(e) }; }
+// one attempt at a time, and it always ends: called off (cancelJoin) or given up after JOIN_MS, one that gets in after
+// all leaves again by itself
+const JOIN_MS = 12000;
+let attempt = 0, callOff = null;
+export function join(sid, name, skin, state) {
+  if (callOff) callOff();
+  const my = ++attempt;
+  return new Promise(res => {
+    const end = r => { if (my !== attempt) return; attempt++; if (callOff === stop) callOff = null; clearTimeout(timer); res(r); };
+    const stop = () => end({ ok: false, off: true, err: '' }), timer = setTimeout(() => end({ ok: false, err: explain(new Error('timeout')) }), JOIN_MS);
+    callOff = stop;
+    joinNow(sid, name, skin, state).then(r => { if (my !== attempt && r.ok) leave(); else end(r); }, e => { console.warn('[net] join', e); end({ ok: false, err: explain(e) }); });
+  });
 }
+export function cancelJoin() { if (callOff) callOff(); }
 async function joinNow(sid, name, skin, state) {
   if (!NET.ready) return { ok: false, err: 'Not connected.' };
   if (!SERVERS.some(s => s.id === sid)) return { ok: false, err: 'Unknown server.' };
