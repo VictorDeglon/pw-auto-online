@@ -8,6 +8,16 @@ update you ship**, and add an entry here at the same time:
 
 `0.0.0` is the first commit. The numbers below were assigned afterwards, one per day of work in the git history.
 
+## 0.16.3 (2026-12-28) Solid Ground
+
+- **Smoother on small computers:** the game holds much less in memory and spreads its building work over more frames, so there are fewer
+  and shorter hitches. Pictures are packed by the graphics chip as they arrive, at the same quality.
+- **A quicker first visit:** the hillside lots and the towns' planting come ready-made now, not only the land.
+- **Cars that turn when you turn:** quicker steering, more grip and more pull. Hits go by weight: your car takes the knock, stays on the
+  ground and stops, where a tap from behind online could push it down the whole street.
+- **Marco's arms:** hands and sleeves stay out of his body when he climbs, his hair and jacket no longer turn pale against the sun, and
+  he has more small habits when he stands around.
+
 ## 0.16.2 (2026-12-28) Solid Ground
 
 - **The ground shows on Macs again:** at Medium and above the land was left out on Macs, with the plants, roads and houses standing on
