@@ -5382,6 +5382,22 @@ function ambienceStep(dt, indoors) {
   else { ambT = rand(0.6, 2.2); if (green + wild > 0.25) sfx.cricket(0.6 + wild * 0.5); if (wild > 0.4 && Math.random() < 0.02) sfx.howl(0.8); }
 }
 function volAt(x, z, range = 90) { const p = focusPos(); return clamp(1 - Math.hypot(x - p.x, z - p.z) / range, 0, 1); }
+// doors and what else moves in the towns' places (src/world/towns): a shop's door, the brass bell over it, its latch; an office's sliding doors and its elevator
+const TOWN_WHO = { x: 0, y: 0, z: 0, car: false }, townWho = () => { const p = player.pos; TOWN_WHO.x = p.x; TOWN_WHO.y = p.y; TOWN_WHO.z = p.z; TOWN_WHO.car = !!player.inCar; return TOWN_WHO; };
+function townSound(k, x, y, z) {
+  const v = volAt(x, z, 26); if (v < 0.06) return;
+  if (k === 'shopdoor') { noise(0.04, 'highpass', 2600, 0.05 * v); noise(0.5, 'bandpass', 360, 0.04 * v, 0.03); }
+  else if (k === 'bell') for (let i = 0; i < 4; i++) { const g = 0.09 * v * [1, 0.55, 0.7, 0.3][i], t = [0.05, 0.17, 0.33, 0.52][i]; tone(2380, 1.1, 'sine', g, 0, t); tone(3910, 0.6, 'sine', g * 0.5, 0, t); tone(6120, 0.25, 'sine', g * 0.22, 0, t); }
+  else if (k === 'latch') { noise(0.045, 'highpass', 1900, 0.09 * v); noise(0.14, 'bandpass', 170, 0.24 * v, 0.012); }
+  else if (k === 'slide') { noise(0.75, 'bandpass', 420, 0.05 * v); tone(74, 0.7, 'sine', 0.035 * v, 92); noise(0.06, 'highpass', 2100, 0.03 * v, 0.02); } // an office's glass doors
+  else if (k === 'thud') { noise(0.1, 'lowpass', 210, 0.24 * v); noise(0.04, 'bandpass', 900, 0.05 * v, 0.015); }
+  else if (k === 'button') { noise(0.022, 'highpass', 3000, 0.07 * v); tone(1240, 0.07, 'sine', 0.05 * v, null, 0.03); }
+  else if (k === 'liftdoor') { noise(1.35, 'bandpass', 300, 0.05 * v); tone(58, 1.3, 'triangle', 0.045 * v, 66); noise(0.05, 'bandpass', 1500, 0.06 * v); noise(0.09, 'lowpass', 260, 0.14 * v, 1.3); }
+  else if (k === 'clunk') { noise(0.05, 'bandpass', 620, 0.15 * v); noise(0.24, 'lowpass', 120, 0.26 * v, 0.03); tone(47, 0.4, 'sine', 0.09 * v, 62, 0.05); }
+  else if (k === 'ding' || k === 'dong') for (const [i, f] of (k === 'ding' ? [1318.5] : [1318.5, 1046.5]).entries()) { const t = i * 0.42; tone(f, 1.5, 'sine', 0.12 * v, null, t); tone(f * 2.76, 0.7, 'sine', 0.03 * v, null, t); tone(f * 5.4, 0.18, 'sine', 0.015 * v, null, t); } // up: one stroke, down: two
+  else if (k.startsWith('hum:')) { const s = +k.slice(4), f = 46 + 34 * s; tone(f, 0.34, 'triangle', (0.02 + 0.03 * s) * v); tone(f * 4.02, 0.32, 'sine', 0.007 * v); noise(0.32, 'bandpass', 240 + 300 * s, (0.006 + 0.016 * s) * v); }
+  else if (k.startsWith('muzak:')) { const i = +k.slice(6) % 64, b = i >> 4, C = [[57, 60, 64, 67], [62, 65, 69, 72], [55, 59, 62, 65], [60, 64, 67, 71]][b], hz = n => 440 * 2 ** ((n - 69) / 12), M = '4..7..9.7...4...5..9..c.9...5...7.b...e.b.7.5...4...7...c.......'[i]; if (!(i % 16)) for (const n of C) tone(hz(n), 1.5, 'sine', 0.0085 * v); if (i % 16 === 0 || i % 16 === 6 || i % 16 === 10) tone(hz(C[0] - 12 + (i % 16 === 10 ? 7 : 0)), 0.3, 'sine', 0.022 * v); if (i % 8 === 4) noise(0.03, 'highpass', 5200, 0.006 * v); if (M !== '.') tone(hz(72 + parseInt(M, 16) - 0), 0.42, 'triangle', 0.013 * v); } // what every elevator plays, out of a small loudspeaker
+}
 const sfx = {
   gun: v => { noise(0.18, 'highpass', 900, 0.9 * v); noise(0.35, 'lowpass', 300, 0.8 * v); },
   punch: v => { tone(110, 0.12, 'sine', 0.7 * v, 50); noise(0.08, 'lowpass', 900, 0.5 * v); },
@@ -10014,15 +10030,16 @@ function updateCamera(dt) {
   const rangeRoom = !isInside && !shopRoom && !schoolRoom && !gunRoom && !inCar && RANGES ? RANGES.roomAt(player.pos.x, player.pos.z, player.pos.y) : null;
   const garRoom = !isInside && !shopRoom && !schoolRoom && !gunRoom && GARS ? GARS.roomAt(player.pos.x, player.pos.z, player.pos.y) : null;
   const homeRoom = !isInside && !shopRoom && !schoolRoom && !gunRoom && !garRoom && HOMES && HOMES.open.length ? HOMES.roomAt(player.pos.x, player.pos.z) : null;
+  const townRoom = !isInside && !shopRoom && !schoolRoom && !gunRoom && !homeRoom && !inCar && TOWNSIDE ? TOWNSIDE.roomAt(player.pos.x, player.pos.z, player.pos.y) : null; // a room of a town's place (its C.room)
   if (homeRoom) { const hitT = rayBuildings(tx, ty, tz, dx * dist, dy * dist, dz * dist, 1); d = Math.min(dist, inCar ? 5 : 2.6); if (hitT < 1) d = Math.min(d, Math.max(0.45, dist * hitT - 0.22)); } else if (schoolRoom || gunRoom || rangeRoom) { const hitT = rayBuildings(tx, ty, tz, dx * dist, dy * dist, dz * dist, 1); d = Math.min(dist, gunRoom || rangeRoom ? 3.4 : 5.5); if (hitT < 1) d = Math.min(d, Math.max(0.5, dist * hitT - 0.25)); }
-  else if (!isInside && !shopRoom) {
+  else if (!isInside && !shopRoom && !townRoom) {
     const hitT = rayBuildings(tx, ty, tz, dx * dist, dy * dist, dz * dist, 1); if (hitT < 1) d = Math.max(1.2, dist * hitT - 0.4);
     const tt = rayTerrain(tx, ty, tz, dx * d, dy * d, dz * d); if (tt < 1) d = Math.max(1.2, d * tt - 0.3);
   } else {
     d = Math.min(dist, 2.2);
   }
   camPos.set(tx + dx * d, ty + dy * d, tz + dz * d);
-  if (homeRoom) { if (HOMES.roomAt(camPos.x, camPos.z)) HOMES.clampCam(homeRoom, camPos); } else if (shopRoom) INTERIORS.clampCam(shopRoom, camPos); else if (schoolRoom) PHS.clampCam(schoolRoom, camPos); else if (gunRoom) GSHOPS.clampCam(gunRoom, camPos); else if (rangeRoom) RANGES.clampCam(rangeRoom, camPos); else if (garRoom && GARS.roomAt(camPos.x, camPos.z)) GARS.clampCam(garRoom, camPos);
+  if (homeRoom) { if (HOMES.roomAt(camPos.x, camPos.z)) HOMES.clampCam(homeRoom, camPos); } else if (shopRoom) INTERIORS.clampCam(shopRoom, camPos); else if (townRoom) townRoom.clamp(camPos); else if (schoolRoom) PHS.clampCam(schoolRoom, camPos); else if (gunRoom) GSHOPS.clampCam(gunRoom, camPos); else if (rangeRoom) RANGES.clampCam(rangeRoom, camPos); else if (garRoom && GARS.roomAt(camPos.x, camPos.z)) GARS.clampCam(garRoom, camPos);
   else if (isInside && curInterior) {
     camPos.x = clamp(camPos.x, curInterior.minX + 0.35, curInterior.maxX - 0.35);
     camPos.z = clamp(camPos.z, curInterior.minZ + 0.35, curInterior.maxZ - 0.35);
@@ -10632,7 +10649,7 @@ let ROOF_TEX_P = null; // the roof photos' download, started with the others (lo
   }
   progress('Building Poway High…'); if (phsCtx.K) await PHS.loadPHS(phsCtx); // PHS
   if (SURF && SURF.T.wear && GFX.id !== 'potato') { LFIELD = createLampField(THREE, scene, { wear: { value: SURF.T.wear.c }, night: SURF.U.uNight, time: LAMPS.U.uLampT }); const SL = PHS.state.lamps; if (SL) { LFIELD.add('jelly', SL.jelly); LFIELD.add('flood', SL.flood); for (const q of SL.pitches) LFIELD.pitch(q, heightAt, SL.flood); } }
-  if (SETKIT) TOWNSIDE = createTowns({ THREE, scene, K: SETKIT, ROOMS, heightAt, addPoly, polyCount: () => polys.length, dropPolys, night: SURF.U.uNight, lamps: () => LFIELD, water: (x, z) => { const q = LAKE_LAND && LAKE_LAND.at(x, z); return q && q.L ? { d: q.d, y: q.L.y } : null; }, ready: (x, z) => inCorePhoto(x, z) || !OUTER.ready || !!OUTER.meshAt(x, z), more: () => ({ walk: SURF.side, sea: OUTER.seaLevel(), waves: WATER && WATER.waves, ...(COAST ? COAST.more() : null) }) });
+  if (SETKIT) TOWNSIDE = createTowns({ THREE, scene, K: SETKIT, ROOMS, heightAt, addPoly, polyCount: () => polys.length, polys: () => polys, dropPolys, who: townWho, sound: townSound, night: SURF.U.uNight, lamps: () => LFIELD, water: (x, z) => { const q = LAKE_LAND && LAKE_LAND.at(x, z); return q && q.L ? { d: q.d, y: q.L.y } : null; }, ready: (x, z) => inCorePhoto(x, z) || !OUTER.ready || !!OUTER.meshAt(x, z), more: () => ({ walk: SURF.side, sea: OUTER.seaLevel(), waves: WATER && WATER.waves, ...(COAST ? COAST.more() : null) }) });
   if (KIT_REACH && WALLARR && SURF && SURF.T.wear) HOMES = createHomes({ THREE, scene, ROOMS, addPoly, polys, heightAt, block: k => theKit().geo(k) || theKit().geo('door6'), mat: () => HOME_MAT ||= blockMaterial({ value: SURF.T.wear.c }, SURF.U.uNight, LAMPS && LAMPS.U.uLampT), sound: (k, x, y, z) => { const v = volAt(x, z, 40); if (v < 0.05) return; if (k === 'gate') { tone(62, 2.3, 'sawtooth', 0.035 * v, 58); noise(2.3, 'bandpass', 420, 0.05 * v); noise(0.12, 'lowpass', 300, 0.22 * v, 2.3); } else { noise(0.05, 'highpass', 2400, 0.07 * v); noise(k === 'shut' ? 0.16 : 0.3, 'bandpass', k === 'shut' ? 190 : 520, (k === 'shut' ? 0.3 : 0.05) * v, 0.06); } } });
   try { buildCampusFrontage(); } catch (e) { console.warn('[campus] frontage', e); }
   prepMapImages();
