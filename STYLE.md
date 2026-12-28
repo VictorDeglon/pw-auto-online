@@ -738,6 +738,11 @@ Tried out on paper, steel and clay. Nothing here adds blood or wounds; what a hi
   can walk into every room, and what stops you is what you see.
 - **School colors:** green (`#2a6148`; signs `#1f4636`) and gray (`#c9cfcc`), with warm off-white and tan stucco for the walls
   and a darker band along the foot. No other bright paint outside except the courts and the track.
+- **The front** on Espola Road is painted the school's green: a wall standing out of the counseling building with the name on it, a band either side. The
+  school's shield is ours (a helm over the two peaks), white, silver and green, the same drawing everywhere; never the real logo.
+- **Two floors** where the real ones have two: the way up is an open concrete stair with galvanised rails to a landing under a green steel canopy, a ribbed
+  silver drum behind it. The theatre is tan plaster round a curved wall of glass two floors high, with a gallery behind it.
+- **Glass:** one tint and one frame color a building, the same from inside and out, near and far (`GLAZE` in `src/campus/shell.js`).
 - **Outside:** low, flat-roofed classroom buildings with a painted band under the parapet, steel-framed windows in strips,
   green doors, covered walks on thin steel posts along the doors, downspouts, caged lamps by each door, rooftop units where
   the survey shows them. Each building has its letter and name in school lettering, each room its number by the door.
