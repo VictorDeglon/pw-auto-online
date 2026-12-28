@@ -12,6 +12,7 @@
 // Out of town the biome map (src/world/biomes.js) says which: the trees of the woodlands it has (live oaks in the
 // canyons, sycamores down the creeks, pines in the mountains), the shrubs of its scrub.
 
+import { pause } from '../pause.js';
 import { pointInPoly } from '../world/treeFilter.js';
 import { BIOME_PLANTS } from '../world/biomes.js';
 
@@ -150,7 +151,7 @@ export function rootY(groundAt, x, z, sp, scale, V) {
 export function treeRandom(i, seed = 1234) { let s = (i * 2654435761 + seed) % 2147483647 || 1; return () => (s = (s * 16807) % 2147483647) / 2147483647; }
 
 // returns { trees: [x, z, ...] for collision, counts }
-const idle = () => new Promise(r => setTimeout(r, 0));
+const idle = pause;
 export async function assignPlants(D, filt, ctx, veg, seed = 1234) { // async: it yields to the game every few ms
   let tY = performance.now(); const counts = {}, trees = [], refs = [], n = D.trees.length / 4;
   for (let i = 0; i < n; i++) {

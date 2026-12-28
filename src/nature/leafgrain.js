@@ -20,6 +20,7 @@ export function leafGrain(THREE) {
   }
   tex = new THREE.DataTexture(D, N, N); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.magFilter = THREE.LinearFilter; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.generateMipmaps = true; tex.anisotropy = 4; tex.needsUpdate = true; tex.name = 'leaf-grain'; return tex;
 }
+export const GRAIN_MEAN = '0.5, 0.5, 0.5, 0.72'; // the average leaf, for the cheap far plants (vegetation.js)
 export const GRAIN_GLSL = /* glsl */`
 uniform sampler2D uGrain;
 vec4 leafGrain(vec2 p, vec2 dx, vec2 dy, float leaf) {

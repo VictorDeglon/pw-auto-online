@@ -17,6 +17,7 @@
 //    anti-aliased alpha cut that keeps thin blades from vanishing with distance, and a fade that shrinks the clumps
 //    into the ground at the edge of the ring instead of dithering them away.
 // Beyond the brush radius the wild shrubs are real plants (src/nature/wild.js, impostors far off: src/nature/vegetation.js).
+import { pause } from '../pause.js';
 import { HOLE_U, HOLE_GLSL, TURF_GLSL, BLADES_ON } from './ground.js';
 import { PAINT_U, PAINT_GLSL } from './paint.js';
 import { keptAt, lawnYard } from './kept.js';
@@ -28,7 +29,7 @@ import { GUST_GLSL } from './vegetation.js';
 // opts: { bounds: [x0, z0, x1, z1], drawAerial(ctx), roads, buildings, houses, pools, areas, mpp }
 // long jobs work in slices of a few milliseconds and yield to the game's frames between them (one big block froze the
 // game for seconds right after it started)
-const idle = () => new Promise(r => setTimeout(r, 0));
+const idle = pause;
 function slicer(ms) { let t = performance.now(); return async () => { if (performance.now() - t > (ms ?? BG.slice)) { await idle(); t = performance.now(); } }; } // BG.slice: what the frames leave (src/budget.js)
 const inPoly = (x, z, p) => { let c = false; for (let i = 0, n = p.length / 2, j = n - 1; i < n; j = i++) { const zi = p[i * 2 + 1], zj = p[j * 2 + 1]; if (zi > z !== zj > z && x < (p[j * 2] - p[i * 2]) * (z - zi) / (zj - zi) + p[i * 2]) c = !c; } return c; };
 export async function buildCoverMap(THREE, opts) {

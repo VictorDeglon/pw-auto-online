@@ -6,6 +6,7 @@
 //   SPREAD              GLSL. where the asphalt laps over the concrete beside it: no paver stops on a line, the hot mix runs on over the gutter's lip by a finger here and a hand there, thins out and drops crumbs. The road lies on under
 //                       the gutter (index.html), so the concrete's shader leaves itself out there and the road's own stones show; it draws only the mat's rounded rim, its shade, the crumbs and the film of oil before it
 //   paintEdges(gb)      for the paint: how far each corner of a triangle is from the figure's outline (three edges, m), so its edge can be ragged and stand up
+import { pause } from '../pause.js';
 export const ASPHALT = /* glsl */`
 uniform sampler2D uOld, uGrain, uBroke;
 vec3 asScan(vec2 wp, float dz, out float stone) { // two goes at the scan, turned and shifted, each where the other isn't; stone: how much lighter or darker the stones are than the mean, -1..1
@@ -55,7 +56,7 @@ export function brokenTexture(THREE, N = 512) {
     const stone = Math.max(0, 1 - (S[3] / 0.015) ** 2) * (0.4 + 0.6 * rnd(S[1], S[2], 43)), hole = lost * sm(-0.004, 0.02, rag + (lost > 0.98 ? 0.03 : 0)) * (0.82 + 0.18 * noise(x, y, 20, 12) - 0.24 * stone), o = (j * N + i) * 4; // (two lost plates side by side are one hole)
     D[o] = Math.round(255 * Math.min(1, Math.max(gap, sunk))); D[o + 1] = Math.round(255 * Math.max(0, Math.min(1, hole))); D[o + 2] = Math.round(255 * rnd(A[1], A[2], 23)); D[o + 3] = Math.round(255 * stone * (0.5 + 0.5 * rnd(S[1], S[2], 44))); } };
   const t = new THREE.DataTexture(D, N, N, THREE.RGBAFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true;
-  t.userData.ready = (async () => { for (let j = 0; j < N; j++) { row(j); if (j % 12 === 11) await new Promise(r => setTimeout(r, 0)); } t.needsUpdate = true; })(); return t; // (a few rows at a time: whole asphalt till then)
+  t.userData.ready = (async () => { for (let j = 0; j < N; j++) { row(j); if (j % 12 === 11) await pause(); } t.needsUpdate = true; })(); return t; // (a few rows at a time: whole asphalt till then)
 }
 // after a street's strip is laid (index.html ribbon): from: the first of its vertices; hw: half the asphalt's width there (m); s0, L: where along its piece the strip's uv began and how long it is
 export function seams(gb, from, hw, s0, L) { const U = gb.uv.a, C = gb.c.a; for (let i = from, n = gb.p.length / 3; i < n; i++) { const a = U[i * 2 + 1] * 7 - s0; C[i * 3 + 1] = 2 + Math.max(0, hw - Math.abs(U[i * 2] * 7)); C[i * 3 + 2] = 2 + Math.max(0, Math.min(30, a, L - a)); } }
