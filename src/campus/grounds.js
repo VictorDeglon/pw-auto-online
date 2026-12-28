@@ -57,21 +57,28 @@ export function groundMaterial(THREE, T, ground, masks) {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vCm;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvCm = position.xz;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + GLSL + '\nvec3 cmBump; float cmRough;').replace('#include <map_fragment>', /* glsl */`
     { vec2 p = vCm, q = (p - cmR.xy) / cmR.zw; vec2 fw = fwidth(p); float px = max(fw.x, fw.y), e = clamp(px * 1.3, .06, .5);
-      float wob = (cmN2(p * 2.3) - .5) * .22; vec3 a = texture2D(cmA, q).rgb, b = texture2D(cmB, q).rgb;
-      float pav = cmE(a.r, e), asp = cmE(a.g, e), trf = cmE(a.b + wob, max(e, .16)), bed = cmE(b.r + wob * .7, max(e, .12)), cly = cmE(b.g + wob, max(e, .2)), rub = cmE(b.b, e), far = smoothstep(.02, .3, px);
+      // no border between two soft things is a ruled line: grass creeps, bark gets kicked about. They are looked up a little beside the point, up to 40 cm off in slow bends and small bites;
+      // next to a slab a hand's width, so what is poured keeps its line and the turf and the bark only lie over it here and there (and are worn back to the soil in between)
+      vec3 a = texture2D(cmA, q).rgb, b = texture2D(cmB, q).rgb, wide = textureLod(cmA, q, 2.5).rgb; float grit = cmN2(p * 17.) - .5, hard = smoothstep(.03, .3, wide.r + wide.g);
+      vec2 off = (vec2(cmN2(p * .63), cmN2(p * .63 + 31.)) - .5) * .7 + (vec2(cmN2(p * 2.7 + 7.), cmN2(p * 2.7 + 53.)) - .5) * .34 + (vec2(cmN2(p * 8.3 + 3.), cmN2(p * 8.3 + 71.)) - .5) * .12;
+      vec2 qs = q + off * mix(1., .5, hard) / cmR.zw; vec3 as = texture2D(cmA, qs).rgb, bs = texture2D(cmB, qs).rgb; float wob = grit * .5 * (1. - smoothstep(.02, .12, px));
+      float pav = cmE(min(a.r, as.r + .12 - wob * .5), e), asp = cmE(min(a.g, as.g + .12 - wob * .5), e), trf = cmE(as.b + wob, max(e, .2)), bed = cmE(bs.r + wob, max(e, .2)), cly = cmE(bs.g + wob, max(e, .3)), rub = cmE(b.b, e), far = smoothstep(.02, .3, px);
+      // and nothing changes at the line itself: a metre blurred says how near the other side is. Turf goes thin and dry before it ends, bark thins out to soil, and soil is blown and trodden over the slab
+      vec3 am = textureLod(cmA, q, 1.6).rgb, bm = textureLod(cmB, q, 1.6).rgb; float lumps = cmN2(p * 1.9 + 11.) * .5 + cmN2(p * 6.7 + 5.) * .3 + (grit + .5) * .2;
+      float thinT = (1. - smoothstep(.45, .95, am.b)) * smoothstep(.3, .75, lumps), thinB = (1. - smoothstep(.45, .95, bm.r)) * smoothstep(.35, .8, lumps), dust = (1. - smoothstep(.5, .98, am.r + am.g + bm.b)) * smoothstep(.12, .8, lumps + (1. - am.r - am.g) * .35);
       float big = cmN2(p * .045) * .6 + cmN2(p * .17) * .4, mid = cmN2(p * .9);
       vec3 col = cmL(0., p / 2.6).rgb * mix(.82, 1.16, big); vec3 nr = texture(cmNrm, vec3(p / 2.6, 0.)).xyz * 2. - 1.; float ro = .95;
-      if (trf > .002) { vec3 g = cmL(2., p / 1.4).rgb, g2 = cmL(2., p.yx / 5.3 + .3).rgb; g = mix(g, g2, .35) * mix(vec3(.50, .66, .86), vec3(.80, .84, 1.02), smoothstep(.3, .75, big + (mid - .5) * .2)); g *= 1. + .05 * sign(sin(p.x * 1.1)) * (1. - far) ; col = mix(col, g, trf); nr = mix(nr, texture(cmNrm, vec3(p / 1.4, 2.)).xyz * 2. - 1., trf); }
-      if (bed > .002) { vec3 g = cmL(3., p / 1.8).rgb * vec3(.78, .66, .56) * mix(.8, 1.15, mid); col = mix(col, g, bed); nr = mix(nr, texture(cmNrm, vec3(p / 1.8, 3.)).xyz * 2. - 1., bed); }
+      if (trf > .002) { vec3 g = cmL(2., p / 1.4).rgb, g2 = cmL(2., p.yx / 5.3 + .3).rgb; g = mix(g, g2, .35) * mix(vec3(.50, .66, .86), vec3(.80, .84, 1.02), smoothstep(.3, .75, big + (mid - .5) * .2)); g *= 1. + .05 * sign(sin(p.x * 1.1)) * (1. - far) ; g = mix(g, mix(col, vec3(.21, .165, .075), .5), thinT * .7); col = mix(col, g, trf); nr = mix(nr, texture(cmNrm, vec3(p / 1.4, 2.)).xyz * 2. - 1., trf); }
+      if (bed > .002) { vec3 g = mix(cmL(3., p / 1.8).rgb * vec3(.78, .66, .56) * mix(.8, 1.15, mid), col, thinB * .65); col = mix(col, g, bed); nr = mix(nr, texture(cmNrm, vec3(p / 1.8, 3.)).xyz * 2. - 1., bed); }
       if (cly > .002) { vec3 g = mix(cmL(5., p / 2.4).rgb, vec3(.42, .24, .13), .62) * mix(.86, 1.12, big); col = mix(col, g, cly); nr.xy *= 1. - cly * .6; }
       if (asp > .002) { vec3 g = texture2D(cmAsph, p / 3.).rgb * vec3(1.55, 1.52, 1.62) * mix(.84, 1.12, big) * (1. - .16 * smoothstep(.62, .8, mid) ); float cr = abs(cmN2(p * .19 + 9.) - .5) + smoothstep(.5, .2, cmN2(p * .06 + 3.)) * .5; g *= mix(1., mix(.6, 1., smoothstep(.0, .006 + px * .02, cr)), 1. - far); col = mix(col, g, asp); nr = mix(nr, texture2D(cmAsphN, p / 3.).xyz * 2. - 1., asp); ro = mix(ro, .9, asp); }
       if (rub > .002) { vec3 g = mix(vec3(.30, .082, .062), vec3(.35, .108, .08), mid) * mix(.9, 1.08, big) * (.94 + .12 * cmN2(p * 40.)); col = mix(col, g, rub); nr.xy *= 1. - rub * .85; ro = mix(ro, .88, rub); }
       if (pav > .002) { vec3 g = texture2D(cmConc, p / 2.6).rgb * vec3(5.1, 4.55, 4.1) * mix(.86, 1.08, big); // slabs three metres square, a saw cut half way, now and then a warmer pour
         vec2 s = p / 3., f = abs(fract(s) - .5), h = abs(fract(s * 2.) - .5); float id = fract(sin(dot(floor(s), vec2(12.99, 78.23))) * 43758.5), j = 1. - smoothstep(.496 - px * .35, .4985, max(f.x, f.y)), k = 1. - smoothstep(.494 - px * .7, .4985, max(h.x, h.y));
-        g *= mix(.93, 1.05, id) * mix(vec3(1.), vec3(1.06, .97, .88), step(.86, id)); g *= mix(1., mix(.7, 1., j) * mix(.86, 1., k), 1. - far * .7); g *= 1. - .1 * smoothstep(.7, .9, cmN2(p * 1.7 + 4.)); col = mix(col, g, pav); nr = mix(nr, texture2D(cmConcN, p / 2.6).xyz * 2. - 1., pav); ro = mix(ro, .86, pav); }
+        g *= mix(.93, 1.05, id) * mix(vec3(1.), vec3(1.06, .97, .88), step(.86, id)); g *= mix(1., mix(.7, 1., j) * mix(.86, 1., k), 1. - far * .7); g *= 1. - .1 * smoothstep(.7, .9, cmN2(p * 1.7 + 4.)); g = mix(g, cmL(0., p / 1.7).rgb * vec3(1.12, 1.04, .96), dust * .62); col = mix(col, g, pav); nr = mix(nr, texture2D(cmConcN, p / 2.6).xyz * 2. - 1., pav); ro = mix(ro, .86, pav); }
       diffuseColor.rgb *= col; cmBump = nr * vec3(1. - far, 1. - far, 1.); cmRough = ro; }`).replace('#include <roughnessmap_fragment>', 'float roughnessFactor = cmRough;').replace('#include <normal_fragment_maps>', /* glsl */`
     { vec3 T1 = normalize((viewMatrix * vec4(1., 0., 0., 0.)).xyz), B1 = normalize(cross(T1, normal)); normal = normalize(normal + (T1 * cmBump.x + B1 * cmBump.y) * .7); }`); };
-  m.customProgramCacheKey = () => 'campus-ground'; m.name = 'campusGround'; return m;
+  m.customProgramCacheKey = () => 'campus-ground2'; m.name = 'campusGround'; return m;
 }
 
 // ------------------------------------------------------------------ built on it. K: src/world/setkit.js; H(u, v): the ground there

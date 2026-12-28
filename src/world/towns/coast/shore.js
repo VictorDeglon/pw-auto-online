@@ -31,7 +31,8 @@ export function createShore(J) {
   function seg(x, z, r) { let b = -1, bd = r * r; const R = Math.ceil(r / KM), I = Math.floor(x / KM), Jj = Math.floor(z / KM);
     for (let q = 0; q <= R; q++) { if (b >= 0 && Math.sqrt(bd) < (q - 1) * KM) break; for (let u = I - q; u <= I + q; u++) for (let v = Jj - q; v <= Jj + q; v += (u === I - q || u === I + q) ? 1 : Math.max(1, 2 * q)) for (const i of G.get(key(u, v)) || []) { const d = d2(i, x, z); if (d < bd) { bd = d; b = i; } } } return b; }
   const say = (i, x, z) => { const s = side(i, x, z) * Math.sqrt(d2(i, x, z)); return { i, s, k: K[i], e: mix(E[i][0], E[i][1], T), w: Math.max(K[i] === 1 ? 26 : 0, mix(W[i][0], W[i][1], T)), a: A[i] + T * Math.hypot(bx[i] - ax[i], bz[i] - az[i]) }; };
-  const near = (x, z, r = 400) => { const i = seg(x, z, r); return i < 0 ? null : say(i, x, z); };
+  const DRY = new Map(), dry = (x, z) => { const u = Math.floor(x / 512), v = Math.floor(z / 512), k = u * 65536 + v; let d = DRY.get(k); if (d === undefined) { const i = seg((u + 0.5) * 512, (v + 0.5) * 512, 7000); DRY.set(k, d = (i < 0 ? 7000 : Math.sqrt(d2(i, (u + 0.5) * 512, (v + 0.5) * 512))) - 363); } return d; }; // no shore is nearer than this to anything in its 512 m square
+  const near = (x, z, r = 400) => { if (r <= 6600 && dry(x, z) > r) return null; const i = seg(x, z, r); return i < 0 ? null : say(i, x, z); };
   function height(q, dem) { const { s, k, e, w, a } = q, u = -s;
     if (k === 1 || k === 3) { const b = beachHeight(s, a, e) + (k === 3 && u > 0 ? 0.35 * sm(2, 14, u) : 0); return s > 0 ? b : mix(b, Math.max(dem, 1.2), sm(w * 0.62, w, u)); }
     if (k === 2) return s > 0 ? -0.35 - Math.min(s, 40) * 0.075 - Math.max(0, s - 40) * 0.02 : Math.max(dem, Math.min(0.35 + u * 0.09, 1.3));
