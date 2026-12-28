@@ -637,7 +637,7 @@ import { createGarages, GAR } from './src/garage.js';
 import { createGunShops, SHOP as GSITE } from './src/gunshop.js';
 import { loadGround, groundPatch, groundStandIn, setGround, GROUND_RELIEF, setBiomes, BIO_U } from './src/nature/ground.js';
 import { createTreeFilter } from './src/world/treeFilter.js';
-import { RoadSurface } from './src/world/roadsurface.js';
+import { RoadSurface, crownAt } from './src/world/roadsurface.js';
 import { landNormals } from './src/world/landnormals.js';
 import { loadErosion } from './src/world/erosion.js';
 import { loadVegetation, prepare, Vegetation, natureUniforms, skirtMaterial } from './src/nature/vegetation.js';
@@ -1195,11 +1195,15 @@ function inMed(x, z) { return !!ROADS && !!ROADS.medianAt && ROADS.medianAt(x, z
 function signOk(x, z) { return !ROADS || !ROADS.onAsphalt(x, z, 0.5); } // poles off any carriageway
 function offLimits(x, z, margin = 1) { return !!ROADS && ROADS.onRoad(x, z, margin); }
 function groundAt(x, z) { const g = meshAt(x, z); return g !== null ? benchOver(x, z, g) : builtAt(x, z); }
-// the surface a foot actually lands on: the asphalt and walk ribbons sit a few cm over the road surface; elsewhere the
+// the surface a foot actually lands on: the asphalt and walk ribbons as they are drawn (tools/worldcheck/stand.js measures it); elsewhere the
 // rendered ground mesh (not the smooth height, which a 4 m mesh only approximates)
 const townFloor = (x, z, y) => Math.max(TOWNSIDE ? TOWNSIDE.floorAt(x, z, y) ?? -1e9 : -1e9, SOLIDS ? SOLIDS.top(x, z) : -1e9); // a porch, a deck, a dock, a footbridge; the top of a stone
+const _pvQ = {}; // how far the asphalt or concrete drawn here stands off heightAt (which has its thickness), null where none is laid: a road without a curb has a dirt shoulder (the graded strip, as groundAt has it), a lane under 6 m is drawn flat across
+function laidAt(x, z) { if (ROADS.dcells && deckHere(x, z) !== null) return 0.007; const q = ROADS.query(x, z, _pvQ), w2 = q ? ROADS.hw(q.road, q.s) : 0;
+  if (q && q.d <= w2 + ROADS.sw[q.road]) { if (ROADS.curb[q.road]) return 0.007; if (q.d <= w2) return ROADS.roads[q.road][1] === 6 && w2 < 3 ? crownAt(q.d) - crownAt(w2) - 0.003 : 0.007; } else if (OUTER.ready && OUTER.curbAt(x, z)) return 0.007;
+  return ROADS.onAsphalt(x, z, 0) ? 0.007 : null; }
 function standAt(x, z) {
-  if (ROADS && ROADS.onRoad(x, z, 0)) { const h = heightAt(x, z) + 0.063; return Math.max(h, townFloor(x, z, h + 0.6)); }
+  const on = ROADS && ROADS.onRoad(x, z, 0) ? laidAt(x, z) : null; if (on !== null) { const h = heightAt(x, z) + on; return Math.max(h, townFloor(x, z, h + 0.6)); }
   const b = typeof BUILDER !== 'undefined' && BUILDER ? BUILDER.surfaceAt(x, z, heightAt(x, z) + 2) : -1e9;
   const g = groundAt(x, z) + 0.01; return Math.max(g, b, townFloor(x, z, g + 0.6));
 }
