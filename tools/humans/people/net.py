@@ -24,6 +24,21 @@ def room(P, In, Nn, keep=.0035):
     """How far each point may be pushed in before it meets the layer under it (points In, normals Nn)."""
     from scipy.spatial import cKDTree
     d, i = cKDTree(In).query(P, 6); h = np.where(d < .06, ((P[:, None] - In[i]) * Nn[i]).sum(2), .06).min(1); return np.clip(h - keep, 0, .05)
+def one(P, F): _, i, inv = np.unique(np.round(P, 6), axis=0, return_index=True, return_inverse=True); return i, inv.ravel()
+def even(P, F, m, n, a=.5):
+    """The points drawn towards the middle of their neighbours, n times, as far as m says."""
+    i, inv = one(P, F); f = inv[F]; e = np.r_[f[:, [0, 1]], f[:, [1, 2]], f[:, [2, 0]]]; e = np.unique(np.sort(e, 1), axis=0); e = e[e[:, 0] != e[:, 1]]; A = coo_matrix((np.ones(len(e) * 2), (np.r_[e[:, 0], e[:, 1]], np.r_[e[:, 1], e[:, 0]])), (len(i),) * 2).tocsr(); d = np.maximum(np.asarray(A.sum(1)), 1); Q = P[i].copy(); w = np.zeros(len(i)); np.maximum.at(w, inv, m)
+    for _ in range(n): Q += (A @ Q / d - Q) * (a * w[:, None])
+    return Q[inv]
+def iron(P, F, half=.045):
+    """Where the cloth has crumpled into a ledge (faces that look up or down in the back, above the band at the hem), it is let out flat: from a few yards off a fold that fine is only a torn edge."""
+    N_ = np.cross(P[F[:, 1]] - P[F[:, 0]], P[F[:, 2]] - P[F[:, 0]]); c = P[F].mean(1); a = np.linalg.norm(N_, axis=1); s = (c[:, 2] < .03) & (np.abs(c[:, 0]) < .19) & (np.abs(N_[:, 1]) > .7 * a) & (c[:, 1] < np.quantile(P[:, 1], .5)) & (c[:, 1] > P[:, 1].min() + .075)
+    if a[s].sum() < 1e-4: return P
+    y = np.average(c[s, 1], weights=a[s]); m = smooth(1.6 * (1 - np.abs(P[:, 1] - y) / half)) * smooth((.07 - P[:, 2]) / .06) * smooth((.215 - np.abs(P[:, 0])) / .02); Q = even(P, F, m, 400); print('ironed at', round(float(y), 3), 'moved up to', round(float(np.linalg.norm(Q - P, axis=1).max()) * 1000, 1), 'mm'); return Q
+def tuck(P, F, over, by=.005):
+    """What a garment on top covers, drawn in a little: it isn't seen, and it can't come through."""
+    from scipy.spatial import cKDTree
+    d = cKDTree(over).query(P)[0]; m = smooth((.028 - d) / .012); N_ = normals(*(lambda i, inv: (P[i], inv[F]))(*one(P, F))); _, inv = one(P, F); return P - N_[inv] * (by * m)[:, None]
 def hang(P, C, near=24):
     """For each point of the garment: the net's triangle it hangs on (three points), where on it (b1, b2) and how far off along the net's own normals."""
     from scipy.spatial import cKDTree

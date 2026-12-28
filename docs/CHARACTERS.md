@@ -248,7 +248,7 @@ Rendered on 27 December. The stubble, the squint and the uneven spots of colour 
 
 Marco, up close: 39,448 triangles (skin 12,621, clothes 16,179, hair 9,984, eyes 664), 29,870 vertices, 4 draws, 54 bones, 44.0 MB of textures, 2.35 MB to download. The first try had 48,596: a hair card now has two to six pieces by its length, and the collar could not be simplified until its picture was mended. For comparison, the outlaws have 18,000 triangles, 1 to 5 draws and 6 to 84 MB. Shadows draw each part once more.
 
-Two tools for trying things quickly: `shadercheck.mjs` compiles the patched shaders in a second without a browser, and `peopleview.mjs --hold FILE` keeps its page open and reads the shaders and the model anew when told to.
+Two tools for trying things quickly: `shadercheck.mjs` compiles the patched shaders in a second without a browser, and `peopleview.mjs --hold FILE` keeps its page open and reads the shaders and the model anew when told to. `persongl.mjs` draws him beside pedestrians with the game's own renderer, sun, shadows and grade in Node, in about ten seconds and 1.6 GB: look there first (`node tools/humans/persongl.mjs --out DIR row:0,5,1.4,.95,15.5,34 side:-75,.8,1.76,1.74`; `--walk 1.4` has him walking).
 
 **A face that moves.** The file carries fifteen face shapes (blink left and right, squint, wide, down, brows up and down, smile, frown, jaw, ee, oo, press, f/v, sneer), 0.35 MB together because only the points that move are stored. `src/people/life.js` plays them: `live(root)` gives blinks, eyes that jump from point to point with the head after them, breath, moods and a mouth that follows words (`say`). `glbface.py FILE.glb OUT.jpg smile blink_l=1+blink_r=1` draws the shapes without a browser.
 
@@ -269,6 +269,61 @@ The two lower levels (`--lod 1`, `--lod 2`) come to 13,793 and 4,987 triangles, 
 **Soft edges that never arrived.** Hair, brows and lashes looked cut out with scissors. The shader worked out how much of a pixel each hair covers, but three.js 0.160 sets the alpha of every material that isn't `transparent` back to 1 just before it is written (`OPAQUE`), so the graphics card counted every touched pixel as full. `looks.js` now takes that switch out for hair. Where a pixel has only one sample, hairs cover a share of the pixels instead.
 
 **Hair too short for strips.** Buzz cuts, beards, shaved necks and the first millimetres under longer hair are not cards but fuzz: each point of the skin says where the hairs around it lead and how densely they stand (`_FUZZ`, read off the strands by `cards.fuzz`), and `looks.js` draws ten thin shells over those triangles with a dot for every hair that reaches them. One draw call more, up close only: in the two far levels the same hair is painted into the skin's picture and the skin under it stands out by half its length, so nobody goes bald across the street. Marco has it at his sides and neck; Curtis, shaved and bearded, comes to 29,736 triangles instead of 39,448.
+
+## Marco: who he is, and how that moves
+
+Read from what the story gives him to say and do. He is 26, the younger brother. He left at 19 after a fight and came home to watch Tommy die. He speaks in short dry lines ("Then come collect it yourself." "Skip the first part." "I've never needed to."), never explains himself and never raises his voice but once, at "TOMMY!". With his mother he is gentle ("I'm done promising, Ma.").
+
+So he owns a street by doing little on it:
+
+| What he is | How it shows |
+|---|---|
+| Sure of himself, in no hurry | long slow steps, wide shoulders and a wide stance, his head level while the rest moves |
+| Guarded | chin a little down, hands half closed, weight on one hip; he looks before he turns |
+| Says things without words | chin up at somebody, a nod, a hand that waves it off; he points with his chin or whatever is in his hand |
+| At ease with a gun, not proud of it | elbow at the hip, wrist loose, muzzle low; he talks with it as others do with a cigarette |
+| One bit of show | the gun goes twice round his finger as he draws. Quick, and he doesn't watch it or smile |
+| Carries something | rolls his neck, rubs his knuckles, tugs the jacket, a clenched jaw, a look aside, a slow breath out |
+| Soft only at home | a real smile when it's his mother he talks to |
+
+What he never does: bounce, rush, flail, wave both arms, grin at strangers, celebrate with more than a nod.
+
+**Guided, not steered.** The keys say where he should go, not what his body does (`src/people/hero.js`). He looks that way first, leans into it, takes a step to get going and one to stop, and can't turn faster than a man of his speed can. Left alone he shifts his weight and finds something to do with his hands. People who come within three metres get measured up or a lifted chin. Talking brings gestures by what is said: a question a doubtful look, "no" a shake of the head, a shout a clenched jaw. W walks, then jogs; Shift sprints; Caps Lock keeps him to a walk; Z points, with Shift he tells them to move along; the rest is in the wheel of gestures.
+
+### His movements
+
+67, in one file of 1.1 MB (`assets/humans/anim/marco.glb`), written by `tools/humans/anim/moves.py` (captured ones) and `acts.py` (posed by hand):
+
+| | |
+|---|---|
+| Going | walk, stroll, run, sprint, runstart, runstop, idle, idle2, idle3, idle4 |
+| Over things | jump, runjump, roll, hop (knee high), vault (hip high), mantle (chest high), climb (up to 2.35 m) |
+| Cars | getin, drive, getout |
+| Hands and head | nod, no, chin, neck, point, thumbback, come, waveoff, shrug, palms, jaw, nose, knuckles, jacket, hair, dust, hip, watch, brow, chest, easy |
+| Face | smirk, sizeup, clench, sigh, aside, smile, laugh, doubt, wince, lip |
+| Talking | say1, say2, say3 |
+| Gun in hand | gun_draw (the spin), gun_away, gun_low, gun_ready, gun_shoulder, gun_point, gun_there, gun_move, gun_look, gun_tap, gun_say1, gun_say2, gun_say3 |
+
+Gestures lie over whatever his legs do, and those of the face over whatever his hands do, so they mix. What the game must know of a movement (its ground speed, when he leaves the ground, when a hand has hold of something) is in the file beside it (`scene.extras.moves`).
+
+**His walk** is a strong man's chest and arms on two ordinary walkers' legs. `compare.py` films it beside a recorded person, heel strike on heel strike, with the angles of both. At 1.5 m/s his hip, knee and ankle go through 54, 62 and 32 degrees; four recorded walks at 1.1 to 1.8 m/s gave 42 to 66, 47 to 72 and 30 to 45.
+
+**The jacket** isn't bent with his bones: a net of 950 points hangs on him and is moved by its own weight, his body, his speed and the wind (`src/people/coat.js`), and the drawn jacket follows the net. It comes off from the wheel of gestures.
+
+**Doors.** `src/cardoor.js` cuts the driver's door out of any car's own body and hangs it on a hinge; he walks round to it, opens it, sits, and pulls it shut. Other players online still see the plain version.
+
+**Nothing through anything.** `manner.keep_out` poses his real meshes in every frame of a movement and pushes an arm out where a hand or sleeve is inside him; a hand that holds on stays, and the knee under it goes round. `clash.py` then checks every movement as the game plays it, jacket and all:
+
+```
+cd tools/humans/anim
+PYTHONPATH=../people python moves.py BODY.glb MOCAP_DIR OUT.glb          all his movements (two minutes)
+node play.mjs OUT.bin all.mjs [gun] [name ...]                           played by the game's own code, without a browser
+python clash.py OUT.bin                                                  what goes through what, by how much, in which frame
+python show.py OUT.bin OUT.mp4 --follow --slow 4                         and a film of it
+node play.mjs W.bin walk.mjs 9; python compare.py W.bin MOCAP_DIR OUT.mp4     his walk beside a person's
+```
+
+It is stricter than an eye: most of what it still lists is a sleeve lying on the jacket or the shirt's tail inside the jeans. Look at the pictures before changing anything.
 
 ## The character editor
 
