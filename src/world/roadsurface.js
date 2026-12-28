@@ -171,7 +171,7 @@ export class RoadSurface {
         if (m && m.length === 1 && m[0][0] <= 1 && m[0][1] >= this.len[i] - 1) { this.sw[i] = t === 0 ? 3.0 : t <= 2 ? 2.0 : t === 6 ? 0.6 : 1.2; this.curb[i] = 0; } }
       this.dcells = new Uint8Array(this.nx * this.nz); this.dlist = new Map(); // (any deck here; and which: decks cross over decks)
     }
-    this._mixed = new Pairs(this.nx, this.nz); this._multi = new Pairs(this.nx, this.nz); this._planNodes(); this._planFolds(); // (cells two roads' asphalt reaches into: a pair packed in a number, or a list)
+    this._mixed = new Pairs(this.nx, this.nz); this._multi = new Pairs(this.nx, this.nz); this._ties = new Pairs(this.nx, this.nz); this._planNodes(); this._planFolds(); // (cells more than one road counts in: a pair packed in a number, or a list. _ties: two roads' asphalt reaches in; _multi: and where the walk of one reaches into a cell nearer to another, or a street's walk dipped to the lane's level beside a lane)
     // paint corridors, narrow roads first so wider ones win the overlaps
     const order = Array.from({ length: n }, (_, i) => i).sort((a, b) => roads[a][2] - roads[b][2] || this.len[b] - this.len[a]);
     if (opts.defer) this.order = order; // the caller paints them (a few at a time: src/world/outer.js)
@@ -614,15 +614,16 @@ export class RoadSurface {
     { this._n8 = null;
       const gx0 = Math.max(0, Math.floor((Math.min(ax, bx) - r - this.x0) / CELL)), gx1 = Math.min(this.nx - 1, Math.floor((Math.max(ax, bx) + r - this.x0) / CELL));
       const gz0 = Math.max(0, Math.floor((Math.min(az, bz) - r - this.z0) / CELL)), gz1 = Math.min(this.nz - 1, Math.floor((Math.max(az, bz) + r - this.z0) / CELL));
-      if (!this._c) this._c = { x: 0, z: 0, t: 0 }; const sx = bx - ax, sz = bz - az, L2 = sx * sx + sz * sz, r2 = r * r; // (segClosest written out: millions of cells)
+      if (!this._c) this._c = { x: 0, z: 0, t: 0 }; const kin = this.curb[i] ? this._adj.get(i) : null, /* (two streets that meet: a corner rounds their walks) */ reach = (this.curb[i] ? this.sw[i] + 0.4 : 0) + CELL * 0.71, sx = bx - ax, sz = bz - az, L2 = sx * sx + sz * sz, r2 = r * r; // (segClosest written out: millions of cells)
       for (let gz = gz0; gz <= gz1; gz++) { const z = this.z0 + (gz + 0.5) * CELL; let ta = 0, tb = 1; if (Math.abs(sz) > 1e-6) { ta = (z - r - az) / sz; tb = (z + r - az) / sz; if (ta > tb) { const h = ta; ta = tb; tb = h; } ta = Math.max(0, ta - 1e-6); tb = Math.min(1, tb + 1e-6); } const xa = ax + sx * ta, xb = ax + sx * tb, X0 = Math.max(gx0, Math.floor((Math.min(xa, xb) - r - this.x0) / CELL)), X1 = Math.min(gx1, Math.floor((Math.max(xa, xb) + r - this.x0) / CELL)); // (the row's own stretch of the piece)
         for (let gx = X0; gx <= X1; gx++) {
         const x = this.x0 + (gx + 0.5) * CELL; let t = L2 ? ((x - ax) * sx + (z - az) * sz) / L2 : 0; t = t < 0 ? 0 : t > 1 ? 1 : t;
         const hx = ax + sx * t - x, hz = az + sz * t - z, d2 = hx * hx + hz * hz; if (d2 > r2 || (cutA && t <= 1e-6) || (cutB && t >= 1 - 1e-6)) continue; const d = Math.sqrt(d2);
         const sc = d - w2, o = gz * this.nx + gx;
         if (sc < MIX + CELL * 0.71) { const M = this._mixed, pr = cells[o] - 1, m = M.get(o); if (m === undefined) { if (pr >= 0 && pr !== i && score[o] < MIX + CELL * 0.71) M.set(o, pr * 65536 + i); } else if (typeof m === 'number') { const a = Math.floor(m / 65536), b = m % 65536; if (a !== i && b !== i) M.set(o, [a, b, i]); } else if (!m.includes(i)) m.push(i); }
-        if (sc < CELL * 0.71) { const M = this._multi, pr = cells[o] - 1, m = M.get(o); if (m === undefined) { if (pr >= 0 && pr !== i && score[o] < CELL * 0.71) M.set(o, pr * 65536 + i); } else if (typeof m === 'number') { const a = Math.floor(m / 65536), b = m % 65536; if (a !== i && b !== i) M.set(o, [a, b, i]); } else if (!m.includes(i)) m.push(i); }
-        if (sc < score[o] || (sc < 0 && score[o] < 0)) { score[o] = sc; cells[o] = i + 1; }
+        const won = sc < score[o] || (sc < 0 && score[o] < 0); const pr = cells[o] - 1; if (pr >= 0 && pr !== i && (sc < reach || (won && score[o] < 6.3))) { const M = this._multi, m = M.get(o); if (m === undefined) { if ((sc < CELL * 0.71 && score[o] < CELL * 0.71) || (!(kin && this.curb[pr] && kin.has(pr)) && (sc < reach || score[o] < (this.curb[pr] ? this.sw[pr] + 0.4 : 0) + CELL * 0.71))) M.set(o, pr * 65536 + i); } else if (typeof m === 'number') { const a = Math.floor(m / 65536), b = m % 65536; if (a !== i && b !== i) M.set(o, [a, b, i]); } else if (!m.includes(i)) m.push(i); }
+        if (sc < CELL * 0.71) { const M = this._ties, m = M.get(o); if (m === undefined) { if (pr >= 0 && pr !== i && score[o] < CELL * 0.71) M.set(o, pr * 65536 + i); } else if (typeof m === 'number') { const a = Math.floor(m / 65536), b = m % 65536; if (a !== i && b !== i) M.set(o, [a, b, i]); } else if (!m.includes(i)) m.push(i); }
+        if (won) { score[o] = sc; cells[o] = i + 1; }
       } }
     }
   }
@@ -649,12 +650,13 @@ export class RoadSurface {
   // which of the roads whose asphalt reaches into its cell a point belongs to: the one it's on (of two, the one that has the
   // junction: _dom; of two pieces of one street, the one that isn't past its end), else the one whose edge is nearest
   _pick(M, ri, x, z) {
-    const q = this._qp || (this._qp = {}), pair = typeof M === 'number', n = pair ? 2 : M.length; let best = -1, bs = 1e9, bc = false;
+    const q = this._qp || (this._qp = {}), pair = typeof M === 'number', n = pair ? 2 : M.length; let best = -1, bs = 1e9, bk = 1e9, bc = false;
+    if (this._ties.get(Math.floor((z - this.z0) / CELL) * this.nx + Math.floor((x - this.x0) / CELL)) === undefined) { this._near(ri, x, z, q); if (q.d < this.hw(ri, q.s) && !(this.spans[ri] && this.inSpan(ri, q.s, -0.5))) return ri; } // (only a walk reaches in from beside: on the asphalt there's nothing to weigh)
     for (let k = 0; k < n; k++) {
       const j = pair ? (k ? M % 65536 : Math.floor(M / 65536)) : M[k]; if (!this.roads[j]) continue;
       this._near(j, x, z, q); if (this.spans[j] && this.inSpan(j, q.s, -0.5)) continue;
-      const sc = q.d - this.hw(j, q.s), cap = this._past(j, q);
-      if (best < 0 || (sc < 0 && bs < 0 ? (cap !== bc && this._over.has(j * 65536 + best) === this._over.has(best * 65536 + j) ? bc : this._dom(j, best)) : sc < bs)) { best = j; bs = sc; bc = cap; }
+      const sc = q.d - this.hw(j, q.s), rk = sc < 0 ? sc - 50 : sc - (this.curb[j] ? this.sw[j] : 0), cap = this._past(j, q); // (rk: off the asphalt a street's walk is its own, however near a lane runs beside it)
+      if (best < 0 || (sc < 0 && bs < 0 ? (cap !== bc && this._over.has(j * 65536 + best) === this._over.has(best * 65536 + j) ? bc : this._dom(j, best)) : rk < bk)) { best = j; bs = sc; bk = rk; bc = cap; }
     }
     return best < 0 ? ri : best;
   }
@@ -972,7 +974,7 @@ export class RoadSurface {
   lighten() { this._lv = this._ln = null; this.lvMax = 60000; if (this._n8) this.score = null; } // (score: only painting needs it)
   _kin(ri) { const K = this._kins || (this._kins = new Map()); let k = K.get(ri); if (!k) { K.set(ri, k = new Set([ri])); for (const a of this._adj.get(ri) || []) { k.add(a); for (const b of this._adj.get(a) || []) k.add(b); } for (const a of this._touching().get(ri) || []) { k.add(a); for (const b of this._adj.get(a) || []) k.add(b); } } return k; } // the roads that hang together with it: those it meets, and those they meet; and those whose asphalt runs into its own with no point of the map shared (a carriageway laid beside its line)
   _touching() { if (this._tch) return this._tch; const T = this._tch = new Map(), done = new Set(), tie = (a, b) => { const k = a < b ? a * 65536 + b : b * 65536 + a; if (done.has(k)) return; done.add(k); for (const [u, v] of [[a, b], [b, a]]) { let l = T.get(u); if (!l) T.set(u, l = []); l.push(v); } };
-    this._multi.each((o, v) => { if (typeof v === 'number') tie(Math.floor(v / 65536), v % 65536); else for (let i = 0; i < v.length; i++) for (let j = i + 1; j < v.length; j++) tie(v[i], v[j]); }); return T; }
+    this._ties.each((o, v) => { if (typeof v === 'number') tie(Math.floor(v / 65536), v % 65536); else for (let i = 0; i < v.length; i++) for (let j = i + 1; j < v.length; j++) tie(v[i], v[j]); }); return T; }
   // how far off road j's asphalt road i begins to give way to it at (x, z): JOIN round the point where they meet, MIX_R where they only pass
   _reach(i, j, x, z) { const L = this._meet.get(i < j ? i * 65536 + j : j * 65536 + i); if (!L) return MIX_R; let k = 0; for (let a = 0; a < L.length; a += 3) k = Math.max(k, 1 - ease((Math.hypot(x - L[a], z - L[a + 1]) - L[a + 2]) / 15)); return MIX_R + (JOIN - MIX_R) * k; }
   // the bends so sharp that the asphalt inside them belongs to both arms: { x, z its middle, s how far along the road, r how far from there the arms' asphalt overlaps, and six metres }. A bend may be one corner or many small ones
