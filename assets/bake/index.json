@@ -1,0 +1,13 @@
+{
+ "stamp": "22bb154a8c3f27f7",
+ "files": {
+  "meshg": {
+   "file": "meshg-8c9a7489.bin",
+   "parts": "1121,961,10176,-5968.9,-8391.4,7460.9,3275.1,curves-2"
+  },
+  "setplants": {
+   "file": "setplants-f0d3f3e2.bin",
+   "parts": "10176,35961,22293,towns-1"
+  }
+ }
+}
