@@ -4,7 +4,7 @@
 Beats are the film's (cut.js). No voice, no sample, nothing borrowed: the guns are the game's own (src/audio/guns.js)."""
 import sys, numpy as np
 from scipy.signal import butter, sosfilt, sosfiltfilt, fftconvolve
-SR = 48000; BPM = 138; B = 60 / BPM; BEATS = 34; LEN = BEATS * B + 1.6; N = int(LEN * SR); D = sys.argv[1]; R = np.random.default_rng(7)
+SR = 48000; BPM = 138; B = 60 / BPM; BEATS = 34; LEN = BEATS * B + 1.6; N = int(LEN * SR); D = sys.argv[1]; STEPS = sys.argv[sys.argv.index('--steps') + 1].split(',') if '--steps' in sys.argv else []; R = np.random.default_rng(7)
 at = lambda k: k * B
 def bp(x, lo=None, hi=None, o=2):
     if lo and hi: s = butter(o, [lo, hi], 'band', fs=SR, output='sos')
@@ -120,6 +120,11 @@ def step(seed, hard=1.0): # a boot's heel, then its sole, and a spur
     t = T(.24); r = np.random.default_rng(seed); heel = np.sin(2 * np.pi * 118 * t) * np.exp(-t * 62) * .9 + bp(r.standard_normal(len(t)), 300, 2400) * np.exp(-t * 95) * .8 * hard; so = np.roll(bp(r.standard_normal(len(t)), 500, 3800) * np.exp(-t * 60) * .3, int(.07 * SR)); so[:int(.07 * SR)] = 0; sp = sum(np.sin(2 * np.pi * f * t + r.random() * 6) * np.exp(-t * d) * a for f, d, a in ((4270, 26, .10), (5630, 30, .08), (7110, 36, .06))); return heel + so + np.roll(sp, int(.02 * SR)) * (t > .02)
 def room(x, mix=.35): # block walls and foam: short, dark
     t = T(.5); ir = np.vstack([bp(noise(len(t)), 200, 3600) * np.exp(-t * 11) for _ in (0, 1)]) ; ir /= np.sqrt((ir ** 2).sum(1, keepdims=True)); x = np.atleast_2d(x); x = np.vstack([x[0], x[-1]]); w = np.vstack([fftconvolve(x[c], ir[c]) for c in (0, 1)]); o = np.zeros_like(w); o[:, :x.shape[1]] = x; return o + w * mix
+def feet(who, a, b, else_): # when the boots really come down, as the film's own frames say (chase.json, range.json); a foot that touches twice is one step
+    import json, os; L = sorted(k for f in STEPS if os.path.exists(f) for k, what, n, *_ in json.load(open(f))['heard'] if what == 'step' and n == who and a <= k < b); o = []
+    for k in L:
+        if not o or k - o[-1] > .34: o.append(k)
+    return o or list(else_)
 def noises():
     m = Mix(); n4 = int(at(16) * SR)
     # the muscle car: ticking over, blipped, dropped; three gears by the bend
@@ -136,11 +141,11 @@ def noises():
     for i in range(70): k = 4.2 + 9.6 * R.random(); m.add(paper(i, .05 + .08 * R.random()), at(k), .16 + .2 * R.random(), R.uniform(-.8, .8))
     # the camera stays: wind, gulls none, a bill, boots
     t = T(at(5)); m.add(bp(noise(len(t)), 120, 700) * np.interp(t, [0, 1, at(4), at(5)], [0, .5, .4, 0]) * .5, at(12.5), .5); m.add(paper(90, .2), at(14.45), 1.1, .1); m.add(paper(91, .16), at(15.0), .7, .1)
-    for i, k in enumerate((13.3, 14.0, 14.75, 15.4)): m.add(step(i, .8), at(k), .5 + .1 * i, .12)
+    for i, k in enumerate(feet('cowboy', 13, 15.98, (13.95, 14.45, 14.92, 15.22, 15.79))): m.add(step(i, .8), at(k), min(1.5, .8 + .14 * i), .12)
     # the door, the room
     t = T(.7); door = (np.sin(2 * np.pi * 74 * t) * np.exp(-t * 16) + bp(noise(len(t)), 300, 2600) * np.exp(-t * 26) * .7); m.add(room(door), at(16) - .02, 1.0); t = T(at(1.4)); m.add(room(np.sin(2 * np.pi * np.cumsum(np.interp(t, [0, .3, t[-1]], [310, 520, 280]) * (1 + .03 * np.sign(np.sin(2 * np.pi * 31 * t)))) / SR) * np.exp(-t * 3) * .12), at(16.1), .6)
     t = T(at(8.2)); m.add(bp(noise(len(t)), 90, 420) * .11 + np.sin(2 * np.pi * 120 * t) * .012, at(16), .8)
-    for i, k in enumerate((16.35, 17.0, 17.65)): m.add(room(step(20 + i)), at(k), .8, 0)
+    for i, k in enumerate(feet('cowboy', 15.98, 19, (16.67, 17.48))): m.add(room(step(20 + i)), at(k), 1.35, 0)
     m.add(room(clip('draw1')), at(17.9), 1.0); 
     for i, k in enumerate((18.25, 18.62, 18.95, 19.25)): m.add(room(clip(f'spin{i % 3 + 1}')), at(k), .38); m.add(swish(.2, 700, 2600), at(k) - .1, .3)
     m.add(room(clip('snap1')), at(19.6), .9); m.add(room(clip('rack1')), at(20), 1.25)
@@ -148,12 +153,12 @@ def noises():
     m.add(bp(noise(int(.6 * SR)), 1800, 6500) * np.interp(T(.6), [0, .15, .6], [0, 1, 0]), at(22.75), .12) # he blows the smoke away
     m.add(paper(140, .12), at(23.4), .4)
     # the man in the suit and his car: a chirp, the door, the starter, twelve cylinders
-    for d in (0, .11): t = T(.055); m.add(np.sin(2 * np.pi * 2350 * t) * np.clip((.055 - t) * 200, 0, 1) * np.clip(t * 400, 0, 1), at(24.5) + d, .12, .2)
-    for i, k in enumerate((24.2, 24.85, 25.4)): t = T(.1); m.add(bp(noise(len(t)), 700, 4800) * np.exp(-t * 80) + np.sin(2 * np.pi * 210 * t) * np.exp(-t * 90) * .5, at(k), .45, -.1)
-    t = T(.35); m.add(bp(noise(len(t)), 200, 1800) * np.exp(-t * 34) + np.sin(2 * np.pi * 62 * t) * np.exp(-t * 20) * 1.1, at(26.5), 1.1); m.add(bp(noise(len(t)), 500, 5000) * np.exp(-t * 70), at(25.6), .6)
-    t = T(.3); m.add(np.sin(2 * np.pi * np.cumsum(190 + 40 * np.sin(2 * np.pi * 11 * t)) / SR) * .25 * np.clip((.3 - t) * 20, 0, 1), at(26.65), .7)
+    for d in (0, .11): t = T(.055); m.add(np.sin(2 * np.pi * 2350 * t) * np.clip((.055 - t) * 200, 0, 1) * np.clip(t * 400, 0, 1), at(24.5) + d, .24, .2)
+    for i, k in enumerate(feet('suit', 24, 26, (24.38, 24.96))): t = T(.1); m.add(bp(noise(len(t)), 700, 4800) * np.exp(-t * 80) + np.sin(2 * np.pi * 210 * t) * np.exp(-t * 90) * .5, at(k), 1.15, -.1)
+    t = T(.35); m.add(bp(noise(len(t)), 200, 1800) * np.exp(-t * 34) + np.sin(2 * np.pi * 62 * t) * np.exp(-t * 20) * 1.1, at(26.74), 1.1); m.add(bp(noise(len(t)), 500, 5000) * np.exp(-t * 70), at(25.22), 1.5)
+    t = T(.3); m.add(np.sin(2 * np.pi * np.cumsum(190 + 40 * np.sin(2 * np.pi * 11 * t)) / SR) * .25 * np.clip((.3 - t) * 20, 0, 1), at(26.8), .7)
     rp = curve([(26.9, 900), (27.1, 4600), (27.5, 1700), (27.9, 2600), (28, 5200), (28.9, 8600), (29, 6500), (30, 8700), (30.1, 6900), (31.2, 8600), (31.3, 7100), (34, 8300)], 26.9, 34); lo = curve([(26.9, 1), (27.15, 1), (27.3, .1), (27.9, .4), (28, 1), (28.93, 1), (28.97, .15), (29.05, 1), (30, 1), (30.05, .15), (30.13, 1), (34, 1)], 26.9, 34); e3 = engine(rp, lo, 12, 5, 1.8); kk = np.arange(len(e3)) / SR / B + 26.9; m.add(doppler(e3, np.interp(kk, [26.9, 28, 28.9, 29.6, 31, 34], [5, 6, 2.6, 9, 34, 150])) * np.interp(kk, [26.9, 27, 32.4, 33.6], [0, 1, 1, 0]), at(26.9), 2.9, 0); m.add(screech(at(1.0), 1100, 12), at(28), .4, .1); m.add(swish(.5, 260, 2800), at(28.95) - .25, 1.3, .2)
-    t = T(at(4)); m.add(bp(noise(len(t)), 150, 900) * np.interp(t, [0, 1, at(4)], [0, .45, .15]) * .35, at(30.6), .6)
+    t = T(at(4)); m.add(bp(noise(len(t)), 150, 900) * np.interp(t, [0, 1, at(4)], [0, .45, .15]) * .35, at(30.6), 1.1)
     m.add(swish(at(2.6), 200, 3200, .96), at(31.4), .9); return m.x
 def master(x):
     x = np.vstack([bp(c, 28) for c in x]); r = np.sqrt(np.convolve((x ** 2).mean(0), np.ones(4800) / 4800, 'same') + 1e-9); g = np.minimum(1, (.24 / r)) ** .45; x = x * g; x = np.tanh(x * 1.5) * .86; f = int(.5 * SR); x[:, -f:] *= np.linspace(1, 0, f) ** 1.5; x[:, :200] *= np.linspace(0, 1, 200); return x

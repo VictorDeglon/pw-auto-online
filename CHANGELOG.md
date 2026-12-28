@@ -8,6 +8,14 @@ update you ship**, and add an entry here at the same time:
 
 `0.0.0` is the first commit. The numbers below were assigned afterwards, one per day of work in the git history.
 
+## Unreleased
+
+- **A film before every game:** click into any game and the menu's own car drives off, fifteen seconds of it, with money in the air and deputies behind, past a gunman
+  and a man with a very red car, to the sign at the edge of town, and into the game where you left off. The town is built meanwhile, so you never see it half
+  done. It has its own music and plays from the start each time; Escape goes back to the menu, and with less motion asked for there is no film.
+- **The screen comes together out of sand** when you enter a game: money, map and the rest blow in off the hills.
+- **The Drifter's face is mended:** no more pink patches and dark lines on his skin from near by.
+
 ## 0.17.0 (2026-12-28) The Long View
 
 - **You can see the whole county:** hills and mountains stand behind the town, out to 15 km, in place of a flat end to the world.

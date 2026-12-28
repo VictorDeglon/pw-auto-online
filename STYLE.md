@@ -269,6 +269,10 @@ horizon line, not in leather, wood, badges or emoji.
 - **Arriving: the HUD comes together out of sand** (`src/ui/sand.js`), once each time you enter a game, in 1.4 s: grains in the hills' tan blow in from the side of the
   screen a piece hangs on, settle in a low heap under it, and climb from the bottom up into its letters, icons and map. Only the pieces' opacity changes. It is the one
   flourish of its size in the interface: nothing else uses it. With less motion asked for the HUD just fades in.
+- **The film before the game** (`src/story/opening.js`, made by `tools/story/film`): from the click into any game to the world, in the menu picture's
+  own colours (a little deeper and warmer than the game: the curve in `shoot.js`). It opens on the menu's picture and ends on the town's sign. No words, no bars, no
+  titles; every cut on the beat (138 a minute). A shutter open four fifths of a frame, so speed smears the way a camera sees it, and never across a cut. Its cars, people, street and room are
+  the game's own, drawn by the game's own code. Nothing else in the interface is a film, and nothing covers it but the words of a long wait.
 - **No jitter:** motion is transform and opacity only, never width, height, margin or top. Nothing changes size on
   hover or when chosen. Numbers that tick (clock, money, speed, counts) use tabular figures. When a block joins or
   leaves a stack (a HUD segment, a note), the others glide to their new place (`src/ui/motion.js` `flip`), they never
@@ -294,7 +298,7 @@ horizon line, not in leather, wood, badges or emoji.
   the horizon-line progress bar bottom left, "POWAY, CA" and the version bottom right. The art drifts in slowly (a
   Ken Burns push); the menu reuses it, darkened on the left. The menu doesn't wait for the town: Enter works as soon as
   the page does, and the horizon line carries on at the foot of the menu. A game picked before the town is there brings
-  the loading screen back and starts by itself once it is.
+  the loading screen back, under the film before the game, and starts by itself once it is.
 
 ## World rules
 

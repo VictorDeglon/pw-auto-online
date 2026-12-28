@@ -32,4 +32,5 @@ export default async function (THREE, page, o) {
   const H0 = where('hero', at(0)); { const [x, z, a] = L.at(H0.s, H0.off), E = o.art || [-1.35, 1.2, -5.3], c = Math.cos(a), s = Math.sin(a), e = [x + c * E[0] + s * E[2], z - s * E[0] + c * E[2]], l = o.artLook || [11, 5.2, 54]; K.artCam = [new V3(e[0], heightAt(x, z) + E[1], e[1]), new V3(x + c * l[0] + s * l[2], heightAt(x, z) + l[1] - 4.4, z - s * l[0] + c * l[2]), o.artFov || 35, 0]; }
   K.film = { L, S, stand, place }; const A = await art(page);
   await run(THREE, page, o, { lens, pose, extra: t => { B.at(t); F.at(t, camera); }, cuts: [0, 4, 8, 10, 12, 14], hard: [4, 8, 10], subs: k => k < 2.9 ? 0.5 : k > 10.5 && k < 12.6 ? 2.5 : k > 4 && k < 10 ? 1.3 : 1, after: (px, k) => k < 4 ? A.blend(px, k) : px });
+  if (o.film && K.man) { const { writeFileSync } = await import('fs'), { join } = await import('path'), F = K.man.steps(); if (F.length) writeFileSync(join(page.OUT, o.film + '.json'), JSON.stringify({ heard: F })); page.say('steps', F.map(f => f[0].toFixed(2)).join(' ')); } // (what sound.py sets his boots by)
 }
