@@ -76,7 +76,7 @@ Menus and network with a made-up world (`joining.mjs`), from the click, in milli
 The quarter second more before control is on purpose: the cover's fade and the first frames drawn behind it. The old code gave
 control on the first frame, before there was anything to see.
 
-Of the 19 cases, 12 did not hold before: no way back out of a join, a silent server, a place not built in time, an exact spot
+The old code was tried on 18 of the 19 cases, and 12 did not hold: no way back out of a join, a silent server, a place not built in time, an exact spot
 somebody already stood on, being seen first at the wrong place, a link to a server, signing in from the server list, and others. All 19 hold now, on both lines.
 (`far` was the one that failed in the full run on the slow line: the test's own time limit didn't allow for the line. It compares with the slower of the two halves now.)
 
