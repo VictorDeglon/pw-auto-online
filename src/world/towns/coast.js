@@ -17,7 +17,7 @@ import { BLOCKS } from './coast/blocks.js';
 import { coastLook, coastPlan } from './coast/streets.js';
 import { trailPlace } from './coast/trailmesh.js'; import { LINES as TRAILS } from './coast/trails.js';
 import { bones, BONES } from './coast/bones.js';
-import { TOWERPLACES, TOWERBOXES, towerSkip } from './coast/towers.js';
+import { TOWERPLACES, TOWERBOXES, towerSkip } from './coast/towers.js'; import { LOBBYPLACES } from './coast/lobby.js'; import { BASEPLACES } from './coast/towerbase.js'; import { STREETPLACES } from './coast/citystreet.js'; import { THINGS } from './coast/citythings.js';
 import { sunsetDrive, drivePlants, driveSkip, DRIVE } from './coast/drive.js';
 const at = (P, s) => { const l = Math.hypot(P.ux, P.uz), p = [P.ox + P.ux / l * s, P.oz + P.uz / l * s]; return { x: p[0], z: p[1] }; };
 const one = (build, as) => function* (C) { if (as) C = Object.assign(Object.create(C), { K: fewer(C.K, as) }); const it = build(C); if (it && it.next) yield* it; yield* gather(C); deepen(C.THREE, C.group); }; // built, then one mesh a material, then given its depth
@@ -33,6 +33,7 @@ export default {
   plants(add, U) { drivePlants(add, U); covePlants(add, U); walkPlants(add); coronetPlants(add); coralinaPlants(add); },
   under, keep, // where the drawn ground passes below a floor of ours, and where nothing grows (floors.js; outer.js and the planters have to ask, see requests.md)
   cars: [DRIVE.car], // parked for whoever finds the spot (asked for in requests.md; the viewer draws it)
+  things: THINGS, // and its bins, racks, bus stops and what lies in its gutters: the game's own street models (citythings.js)
   places: [
     { id: 'oceanside-pier', ...at(OCEANSIDE, 190), r: 1500, near: 1300, build: one(oceanside) },
     { id: 'scripps-pier', ...at(SCRIPPS, 160), r: 1500, near: 1300, build: one(scripps) },
@@ -50,6 +51,9 @@ export default {
     ...TRAILS.map((t, i) => { const m = t.point(t.len / 2); return { id: 'trail-' + t.id, x: m.x, z: m.z, r: 760, near: 640, build: one(trailPlace(i), { iron: 'steel' }) }; }), // the trails down to Black's and Torrey Pines beach (trails.js)
     { id: 'bones', x: BONES.x, z: BONES.z, r: 460, near: 340, build: one(bones) }, // something odd on the empty beach (bones.js)
     ...TOWERPLACES.map(t => ({ ...t, build: one(t.build) })), // downtown's towers close by; from afar they are one mesh (towers.js)
+    ...STREETPLACES, // downtown's meters, lamps, banners, street names, parking signs, carts (citystreet.js)
+    ...BASEPLACES, // the foot of each: shopfronts, stone, steel doors, the way down to the cars (towerbase.js)
+    ...LOBBYPLACES, // the way into each: canopy, doors that move, the lobby (lobby.js)
     // the sea cliffs, 240 m at a time: a coarse wall far off, the real one as you come near (needs the game to hand over C.bluffs, see requests.md)
     ...RUNS.map((q, i) => ({ id: 'cliff-' + i, x: q[3], z: q[4], r: 1900, near: 1800, build: C => cliffs(C, q, CAVES) })),
   ],
