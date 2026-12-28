@@ -19,6 +19,7 @@ import { ITEMS, SLOTS, PALETTES, HEIGHTS, BUILDS, AVATAR_UNLOCK, decodeLook, joi
 import { CATEGORIES } from '../people.js';
 import { ACHIEVEMENTS, renderAchievements, achievementCount, bump as achBump } from './achievements.js';
 import { PRESETS, ORDER, saveGfx } from '../gfx.js';
+import { SECTIONS, TUNE, tuneOf, setTune, isTuned } from '../settings.js';
 import { remoteList, colorOf } from '../online/remote.js';
 import { shownName, shownChat, onShownChange } from '../online/shown.js';
 import { openCareer, closeCareer, renderOnlineBoard } from './career.js';
@@ -411,10 +412,29 @@ function keepWorn() {
 }
 
 // ---------------------------------------------------------------- settings
-let pick = null;
+let pick = null, sec = 'graphics', dyn = null; const atLoad = new Map(TUNE.filter(t => t.load).map(t => [t, tuneOf(t.id)]));
+// the rows of src/settings.js, built once: a slider from 1 to 10 (5: as the game comes) or a switch
+function buildRows() {
+  for (const t of TUNE) {
+    const l = document.createElement('label'), s = document.createElement('span'), i = document.createElement('input'), o = document.createElement('output'); l.className = (t.sw ? 'check' : 'range') + ' tile'; l.dataset.tune = t.id;
+    s.append(t.label, document.createElement('small')); i.type = t.sw ? 'checkbox' : 'range'; if (!t.sw) Object.assign(i, { min: 1, max: 10, step: t.step || 1 }); l.append(s, i); if (!t.sw) l.append(o);
+    i.addEventListener('input', () => { setTune(t.id, t.sw ? i.checked : +i.value); showRows(); });
+    $('scr-settings').querySelector(`[data-sec="${t.sec}"] .seglist`).append(l);
+  }
+  $('setreset').onclick = () => { for (const t of TUNE) if (t.sec === sec) setTune(t.id, null); showRows(); };
+}
+function showRows() {
+  for (const t of TUNE) if (t.sec === sec) {
+    const l = $('scr-settings').querySelector(`[data-tune="${t.id}"]`), i = l.querySelector('input'), v = tuneOf(t.id), why = H.cant(t.id) || (H.look() < (t.look || 0) ? 'Needs the ' + (t.look > 1 ? 'Realistic look.' : 'look switched on.') : '');
+    if (t.sw) i.checked = v; else { i.value = v; l.querySelector('output').textContent = v; } i.disabled = !!why; l.classList.toggle('off', !!why); l.querySelector('small').textContent = why || t.note || '';
+  }
+  $('setreset').hidden = !isTuned(sec); $('gfxapply').hidden = pick === H.gfx.pick && $('dynres').checked === H.gfx.dynamic && ![...atLoad].some(([t, v]) => tuneOf(t.id) !== v);
+}
 const clockLabel = h => { const m = Math.round(h * 60) % 1440, hh = Math.floor(m / 60); return `${(hh + 11) % 12 + 1}:${String(m % 60).padStart(2, '0')} ${hh < 12 ? 'AM' : 'PM'}`; };
 function openSettings() {
-  const G = H.gfx; pick = pick || G.id;
+  const G = H.gfx; pick = pick || G.pick; if (dyn === null) dyn = G.dynamic; const tabs = $('settabs'); tabs.textContent = '';
+  for (const [id, label] of SECTIONS) { if (id === 'progress' && $('newgame').hidden) continue; const b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', id === sec); b.textContent = label; b.classList.toggle('on', id === sec); b.onclick = () => { sec = id; openSettings(); $('settabs').querySelector('.on').focus(); }; tabs.append(b); }
+  for (const g of $('scr-settings').querySelectorAll('[data-sec]')) g.hidden = g.dataset.sec !== sec;
   const box = $('presets'); box.textContent = '';
   for (const id of ORDER) {
     const P = PRESETS[id], b = document.createElement('button'); b.className = 'preset' + (id === pick ? ' on' : '');
@@ -423,16 +443,15 @@ function openSettings() {
     b.onclick = () => { pick = id; openSettings(); };
     box.append(b);
   }
-  $('gfxnote').textContent = G.auto ? `Picked “${PRESETS[G.id].label}” for this computer. Change it if the game feels slow or looks rough.` : `Using “${PRESETS[G.id].label}”.`;
-  $('dynres').checked = G.dynamic; $('voiceson').checked = H.voices(); $('mblur').checked = H.blur();
+  $('gfxnote').textContent = G.auto ? `Picked “${PRESETS[G.id].label}” for this computer. Change it if the game feels slow or looks rough.` : `Using “${PRESETS[G.pick].label}”${G.fit ? ', fitted to this computer: the same light and sky, drawn a lighter way so it keeps running smoothly' : ''}.`;
+  $('dynres').checked = dyn; $('voiceson').checked = H.voices(); $('mblur').checked = H.blur();
   for (const b of $('fpsseg').children) { b.classList.toggle('on', +b.dataset.f === H.fps()); b.onclick = () => { H.setFps(+b.dataset.f); openSettings(); }; }
   for (const b of $('lookseg').children) { b.classList.toggle('on', +b.dataset.l === H.look()); b.onclick = () => { H.setLook(+b.dataset.l); openSettings(); }; }
-  $('sens').value = H.sens(); $('sensv').textContent = (+H.sens()).toFixed(2) + '×';
   const sky = H.sky(); $('skylock').checked = sky.lock; $('wxfreeze').checked = !!sky.freeze; $('skyset').classList.toggle('off', !sky.lock && !sky.freeze);
   $('skyhour').value = sky.hour; $('skyhourv').textContent = clockLabel(sky.hour);
   const wx = $('skywx'); wx.textContent = '';
   for (const [k, name] of H.weathers()) { const b = document.createElement('button'); b.textContent = name; b.classList.toggle('on', k === sky.weather); b.onclick = () => { H.setSky({ weather: k }); openSettings(); }; wx.append(b); }
-  $('gfxapply').hidden = pick === G.id && $('dynres').checked === G.dynamic;
+  showRows();
 }
 function applyGfx() { saveGfx(pick, $('dynres').checked); location.reload(); }
 
@@ -512,19 +531,18 @@ export function initShell(hooks) {
     mk('', 'Everyone'); for (const c of CATEGORIES) mk(c.id, c.label); }
   for (const b of $('charsex').children) b.onclick = () => { csex = b.dataset.s; for (const x of $('charsex').children) x.classList.toggle('on', x === b); renderSkins(); };
   $('wearbtn').onclick = wear;
-  $('dynres').onchange = () => openSettings();
-  $('mblur').onchange = () => H.setBlur($('mblur').checked);
+  buildRows(); $('dynres').onchange = () => { dyn = $('dynres').checked; showRows(); };
+  $('mblur').onchange = () => { H.setBlur($('mblur').checked); showRows(); };
   $('voiceson').onchange = () => H.setVoices($('voiceson').checked);
   onShownChange(() => { // the bad-words setting changed: redraw what's on screen
     for (const d of [...$('chatlog').children, ...$('killfeed').children]) if (d._html) d.innerHTML = d._html();
     if (!$('plist').hidden) showPlayers(true);
   });
-  $('sens').oninput = () => { H.setSens(+$('sens').value); $('sensv').textContent = (+$('sens').value).toFixed(2) + '×'; };
   $('skylock').onchange = () => { H.setSky({ lock: $('skylock').checked }); openSettings(); };
   $('wxfreeze').onchange = () => { H.setSky({ freeze: $('wxfreeze').checked }); openSettings(); };
   $('skyhour').oninput = () => { H.setSky({ hour: +$('skyhour').value }); $('skyhourv').textContent = clockLabel(+$('skyhour').value); };
   $('gfxapply').onclick = applyGfx; bootOpen();
-  $('gfxsub').textContent = PRESETS[H.gfx.id].label;
+  $('gfxsub').textContent = PRESETS[H.gfx.pick].label;
   if (profile.skin) $('skinsub').textContent = skinLabel(profile.skin);
   $('chatform').addEventListener('submit', async e => { // cheats are checked first and never leave this machine
     e.preventDefault(); const t = $('chatin').value; $('chatin').value = ''; closeChat();

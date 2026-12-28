@@ -127,9 +127,9 @@ export async function buildCoverMap(THREE, opts) {
   const tex = new THREE.DataTexture(out, W, H, THREE.RGBAFormat, THREE.UnsignedByteType);
   tex.magFilter = THREE.LinearFilter; tex.minFilter = THREE.LinearFilter; tex.flipY = false; tex.needsUpdate = true;
   const landTex = new THREE.DataTexture(land, W, H, THREE.RGBAFormat, THREE.UnsignedByteType);
-  landTex.magFilter = THREE.LinearFilter; landTex.minFilter = THREE.LinearFilter; landTex.flipY = false; landTex.needsUpdate = true;
+  landTex.magFilter = THREE.LinearFilter; landTex.minFilter = THREE.LinearFilter; landTex.flipY = false; landTex.needsUpdate = true; landTex.onUpdate = () => { landTex.image = { data: null, width: W, height: H }; landTex.onUpdate = null; }; // (43 MB only the card reads)
   const at = (x, z) => { const i = Math.floor((x - x0) / mpp), j = Math.floor((z - z0) / mpp); if (i < 0 || j < 0 || i >= W || j >= H) return null; return out.subarray((j * W + i) * 4, (j * W + i) * 4 + 4); };
-  return { tex, landTex, x0, z0, sx: W * mpp, sz: H * mpp, mpp, at, data: out, land, W, H };
+  return { tex, landTex, x0, z0, sx: W * mpp, sz: H * mpp, mpp, at, data: out, W, H };
 }
 
 // ---------------------------------------------------------------- geometry: one grass tuft, one brush clump

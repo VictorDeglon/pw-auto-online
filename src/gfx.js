@@ -18,11 +18,12 @@
 // With nothing chosen in Settings the preset follows the machine (makeGovernor): one that can't hold its frame rate even
 // at the lowest render scale steps down a preset, at once for what can change while playing and fully from the next
 // load; one that ran with plenty of headroom gets a step back up (never past what detectPreset guessed) next time.
+import { T, tuned } from './settings.js';
 const KEY = 'pw-auto-online-gfx', KEY_AUTO = 'pw-auto-online-gfx-auto';
 
 export const PRESETS = {
-  potato: { label: 'Potato', note: 'Old laptops and school Chromebooks. The same light, sky and haze as Ultra, a shorter view, fewer people and no grass.',
-    tex: 512, lean: { sheets: 0.6, near: 0.5, walls: 256, ground: 0.5 }, far: { strips: 0, cheap: true, walls: false, people: 30 }, scale: 0.6, minScale: 0.45, aa: false, lite: true, shadows: 768, casc: { half: 90 }, grass: 0, view: 750, peds: 26, traffic: 18, parked: 14, pool: 5, pedDraw: 80, veg: 900, fps: 60, look: 3, msaa: 0, ibl: 64, atmos: 1, ao: 0, csm: 1, lod: 0.6, vol: 0, clouds: 384 },
+  potato: { label: 'Potato', note: 'Old laptops and school Chromebooks. The same light, sky and haze as Ultra, a shorter view, fewer people and little grass.',
+    tex: 512, lean: { sheets: 0.6, near: 0.5, walls: 256, ground: 0.5 }, far: { strips: 0, cheap: true, walls: false, people: 30 }, scale: 0.6, minScale: 0.45, rows: 540, aa: false, lite: true, shadows: 768, casc: { half: 90 }, grass: 0.15, view: 750, peds: 26, traffic: 18, parked: 14, pool: 5, pedDraw: 80, veg: 900, fps: 60, look: 3, msaa: 0, ibl: 64, atmos: 1, ao: 0, csm: 1, lod: 0.6, vol: 0, clouds: 384 },
   low: { label: 'Low', note: 'Integrated graphics. The same light, sky and haze as Ultra, softer shadows and light grass.',
     tex: 512, lean: { sheets: 0.72, near: 0.5, walls: 256, ground: 0.5 }, far: { strips: 0, cheap: true, walls: true, people: 45 }, scale: 0.8, minScale: 0.55, aa: false, lite: true, shadows: 1024, casc: { half: 110 }, grass: 0.35, view: 1100, peds: 44, traffic: 34, parked: 26, pool: 8, pedDraw: 100, veg: 1400, fps: 60, look: 3, msaa: 0, ibl: 64, atmos: 1, ao: 0, csm: 1, lod: 0.8, vol: 0, clouds: 512 },
   medium: { label: 'Medium', note: 'Most laptops. Shadows on, contact shade, grass at medium density, sky reflections, bloom and haze.',
@@ -32,6 +33,7 @@ export const PRESETS = {
   ultra: { label: 'Ultra', note: 'Strong desktop GPUs. Dense grass, crisp shadows, the finest clouds, houses and trees in detail much further out. Turns itself down if your computer falls behind.',
     far: { strips: 260, cheap: false, walls: true, people: 170 }, scale: 2, minScale: 1, aa: true, shadows: 4096, grass: 2, view: 3000, peds: 96, traffic: 72, parked: 72, pool: 20, pedDraw: 200, veg: 3000, fps: 60, look: 3, msaa: 4, ibl: 256, atmos: 1, ao: 10, csm: 2, lod: 1.6, vol: 26, volDiv: 2, blur: 12, dof: 5, pom: 1, clouds: 2048 },
 };
+const FIT = { scale: 1.25, shadows: 1536, clouds: 1024, grass: 0.6, view: 1200, veg: 1700, tex: 1024 }; // (view 1500: a third more streets to build, 100 s in place of 60 before the frames were steady)
 export const ORDER = ['potato', 'low', 'medium', 'high', 'ultra'];
 
 // a guess from what the browser tells us; good enough to start, the dynamic resolution and makeGovernor do the rest.
@@ -55,26 +57,28 @@ export function loadGfx() {
   const auto = !(PRESETS[q]) && !(s && PRESETS[s.preset]);
   const brick = new URLSearchParams(location.search).has('brick'); // testing a very slow computer (index.html BRICK)
   const id = PRESETS[q] ? q : brick ? 'potato' : s && PRESETS[s.preset] ? s.preset : a && PRESETS[a.id] && a.from === detected ? a.id : detected; // (a new guess for this machine forgets the old adjustment)
-  const G = { id, auto, detected, tier: id, dynamic: s ? s.dynamic !== false : true, ...PRESETS[id] }, D = PRESETS[detected];
-  if (D.lean && !G.lean) Object.assign(G, { tex: 1024, lean: D.lean, shadows: Math.min(2048, G.shadows) }); // more than this machine's memory takes: the look stays, its pictures come in half size (a full set swapped to disk and froze)
-  return G;
+  const how = { auto, detected, pick: id, dynamic: s ? s.dynamic !== false : true }, D = PRESETS[detected];
+  // more was picked than this machine can hold (all of Ultra on a small laptop: 2 frames a second, the rest of the time it swapped memory to disk). The light and the sky are the
+  // same on every preset, so it draws them the lighter way, with as much more on top as there is time for (makeKeeper takes that back when there isn't). ?full: all of it anyway
+  const fit = D.lite && !PRESETS[id].lite && !new URLSearchParams(location.search).has('full'), base = fit ? { ...D, ...(detected === 'low' ? FIT : null) } : { ...PRESETS[id] };
+  const G = { ...how, id: fit ? detected : id, tier: fit ? detected : id, ...base, fit, base }; G.grass *= T.grass; return tuned(G, base); // base: the preset's own numbers; what the game reads is those times the player's settings (src/settings.js)
 }
 // the graphics gave out: the next load goes a preset lower, whoever chose this one. Its label, or null at the lowest
-export function lowerNext(G) { const i = ORDER.indexOf(G.id); if (i < 1) return null; const id = ORDER[i - 1]; if (G.auto) saveAuto(id, G.detected); else saveGfx(id, G.dynamic); return PRESETS[id].label; }
+export function lowerNext(G) { const i = ORDER.indexOf(G.fit ? G.id : G.pick); if (i < 1) return null; const id = ORDER[i - 1]; if (G.auto) saveAuto(id, G.detected); else saveGfx(id, G.dynamic); return PRESETS[id].label; }
 function saveAuto(id, from) { try { localStorage.setItem(KEY_AUTO, JSON.stringify({ id, from, at: Date.now() })); } catch (e) { } }
 export function saveGfx(id, dynamic) { try { localStorage.setItem(KEY, JSON.stringify({ preset: id, dynamic })); } catch (e) { } }
 
 // dynamic resolution: call every frame with the real frame time; returns a new pixel ratio when it should change
 // Never under HD: the drawing buffer keeps at least 720 rows (on a smaller window, the screen's own pixels), so a slow
-// computer gives up detail (the preset steps down, makeGovernor) before it gives up sharpness.
-export const hdFloor = () => Math.min(Math.max(1, devicePixelRatio), 720 / Math.max(1, Math.min(innerWidth, innerHeight)));
+// computer gives up detail (the preset steps down, makeGovernor) before it gives up sharpness. Potato, the last step, may go to 540.
+export const hdFloor = (rows = 720) => Math.min(Math.max(1, devicePixelRatio), rows / Math.max(1, Math.min(innerWidth, innerHeight)));
 export function makeScaler(G, setRatio) {
-  let calm = 0, wait = 6, tried = 0, acc = 0, n = 0, cur = Math.max(hdFloor(), Math.min(devicePixelRatio, G.scale)), maxR, minR, target;
+  let calm = 0, wait = 6, tried = 0, acc = 0, n = 0, cur = 1, maxR, minR, target;
   const retarget = () => {
-    const hd = hdFloor(); maxR = Math.max(hd, Math.min(devicePixelRatio, G.scale)); minR = Math.max(hd, Math.min(maxR, G.minScale)); target = 1 / G.fps;
+    const hd = hdFloor(G.rows) * Math.min(1, T.res); maxR = Math.max(hd, Math.min(devicePixelRatio * Math.max(1, T.res), G.scale)); minR = Math.max(hd, Math.min(maxR, G.minScale)); target = 1 / G.fps;
     if (cur > maxR || cur < minR) { cur = Math.min(maxR, Math.max(minR, cur)); setRatio(cur); }
   };
-  retarget(); setRatio(cur);
+  retarget(); cur = maxR; setRatio(cur);
   function step(rdt) {
     if (!G.dynamic) return;
     acc += rdt; n++;
@@ -135,7 +139,7 @@ export function makeGovernor(G, scaler, apply, note) {
     fast = scaler.atMax() && work < t * 0.45 && sec < t * 1.1 ? fast + sec : 0;
     if (slow > 8 && i > 0) { // ~8 s of slow frames at the lowest render scale
       const id = ORDER[i - 1], P = PRESETS[id]; slow = 0; cool = 25; G.tier = id; saveAuto(id, G.detected);
-      for (const k of LIVE) G[k] = P[k]; scaler.retarget(); apply(P); if (note) note(P.label);
+      for (const k of LIVE) G[k] = G.base[k] = P[k]; tuned(G, G.base); scaler.retarget(); apply(P); if (note) note(P.label);
     }
     if (fast > 60 && !up && i < ORDER.indexOf(G.detected)) { up = true; saveAuto(ORDER[i + 1], G.detected); } // a minute of headroom: one step back up, next time
   };
@@ -149,10 +153,10 @@ export function makeGovernor(G, scaler, apply, note) {
 const COUNTS = ['view', 'pedDraw', 'peds', 'traffic', 'parked', 'veg', 'lod'];
 export function makeKeeper(G, scaler, apply) {
   if (G.auto || !G.dynamic) return () => { };
-  const P = { ...G }, L = PRESETS.low, at = { gpu: 0, cpu: 0 }, given = []; let t = 0, n = 0, wk = 0, calm = 0, wait = 16, tried = 0, cool = 3;
+  const P = { ...G.base }, L = PRESETS.low, at = { gpu: 0, cpu: 0 }, given = []; let t = 0, n = 0, wk = 0, calm = 0, wait = 16, tried = 0, cool = 3;
   const move = (k, d) => {
     at[k] += d; cool = 2; calm = 0;
-    for (const c of COUNTS) if (P[c] > L[c]) { const v = P[c] + (L[c] - P[c]) * at.cpu / 4; G[c] = c === 'lod' ? v : Math.round(v); }
+    for (const c of COUNTS) if (P[c] > L[c]) { const v = P[c] + (L[c] - P[c]) * at.cpu / 4; G.base[c] = c === 'lod' ? v : Math.round(v); } tuned(G, G.base);
     G.minScale = at.gpu > 2 ? 0 : P.minScale; scaler.retarget(); apply(G, at.gpu, at.cpu);
   };
   return function keep(sec, work, spike) {

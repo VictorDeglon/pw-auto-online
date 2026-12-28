@@ -8,6 +8,23 @@ update you ship**, and add an entry here at the same time:
 
 `0.0.0` is the first commit. The numbers below were assigned afterwards, one per day of work in the git history.
 
+## 0.17.0 (2026-12-29) The Long View
+
+- **You can see the whole county:** hills and mountains stand behind the town, out to 15 km, in place of a flat end to the world.
+- **One look on every computer:** Potato and Low have Ultra's light, sky, clouds, haze and film colour now, drawn a much lighter way.
+- **Ultra goes further:** houses, trees and streets stay in detail much further out, under finer clouds.
+- **Ultra looks after itself:** when a computer falls behind, it gives up what shows least, a step at a time, and takes it back when there is
+  room. On small laptops it is fitted to the machine from the start.
+- **In the menu in about ten seconds:** pick a game while the town is still being built. The rest of the loading is faster too.
+- **Settings, a lot more of them:** nine sections, and over thirty things to turn from 1 to 10 (5 is the game as it comes): brightness, contrast,
+  color, glow, sharpness, view distance, trees, grass, haze, wind, dust, people, traffic, parked cars, field of view, camera distance and shake,
+  five volumes, the size of what's on screen, how fast the day goes. Parts of the screen can be put away. Every section can be reset.
+- **Less memory:** about a gigabyte less once a game has started, so fewer hitches in the first minutes.
+- **Far trees, buildings and crowds:** trees are drawn along their outline, far buildings keep their windows, and full grandstands cost next to
+  nothing.
+- **No more ruled lines in the ground:** lawns, planting beds, dirt drives and medians end raggedly, and soil thins out over the concrete.
+- **Marco has his forearms back** on Potato: his jacket was never put on there.
+
 ## 0.16.3 (2026-12-28) Solid Ground
 
 - **Smoother on small computers:** the game holds much less in memory and spreads its building work over more frames, so there are fewer

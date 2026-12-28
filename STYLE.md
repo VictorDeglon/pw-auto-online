@@ -244,6 +244,9 @@ horizon line, not in leather, wood, badges or emoji.
   small wells; a toggle that's on fills ember. **Settings:** one row per setting in grouped wells, the label left and
   the control right. **Long lists and grids** (servers, presets, achievements, people): cells sharing one well, split
   by hairlines; the chosen cell a key; filters as a segmented control.
+- **Settings:** nine short sections behind one row of tabs (Graphics, Picture, World, People and cars, Camera and mouse, Sound, On screen, Time and weather, Progress), one section on
+  screen at a time. Whatever has an amount is a slider from 1 to 10, and 5 is the game as this file describes it, marked by a notch on the track; whatever is there or not is a switch. A
+  change shows at once; the few that need a new load say so and bring up Apply. A row that does nothing right now is dimmed and says why. A new setting is one line in `src/settings.js`.
 - **HUD: quiet until it matters, in segments.** On screen all the time: the minimap with its thin bone ring, and one
   small glass segment top right with the clock and money. Each other block (the wanted stars, the weapon, the street
   and the dash, the job or waypoint) is its own small segment that shows when it changes or applies, then fades:
@@ -382,6 +385,9 @@ horizon line, not in leather, wood, badges or emoji.
   - about a quarter of the houses are badly kept, a quarter look new, the rest are in between.
   - nothing in the game is a stand-in and nothing is factory-new: every surface is modelled, then aged by what happens to
     it (feet, hands, chairs, water, sun, roots), and the plants have moved in where a real one would let them
+- **No ruled lines in the ground** (`src/campus/grounds.js`, `SURF.trail` in `src/world/surfaces.js`): where two soft things meet (lawn, bark, bare soil, clay) the line wanders
+  by up to 40 cm, in slow bends with small bites out of them. Only what is poured keeps a straight edge, and even there turf and bark lie over it by a hand, the turf goes thin and dry
+  before it ends, and soil thins out over the slab for about a metre. Beds, dirt drives and planted medians are eaten into along their outline in the same way.
 - **Nature takes the edges:** weeds and grass in the joints of walks, lots and gutters, more where no one walks; leaves
   blown into corners, along curbs and in at open doors; bougainvillea, creeping fig and ivy up some walls, with the
   brown marks where some was pulled off; moss and algae on the north side where a sprinkler hits it; soil splashed up
