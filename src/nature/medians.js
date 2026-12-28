@@ -4,7 +4,7 @@
 // waist high down the middle and a few boulders set into the ground.
 // Nothing tall near a median's end or a turn lane's mouth: drivers have to see across it.
 //   medianGround(m) -> { bark, tint: [r, g, b] }                   the ground of one piece (index.html paveMedian)
-//   medianPlants(medians) -> { low: [{ x, z, sp, s, by, t, med }], trees: [[species, x, z, 0, null, true]] }   low: metres high ('h') or across ('w')
+//   medianPlants(medians, most, tree) -> { low: [{ x, z, sp, s, by, t, med }], trees: [[species, x, z, 0, null, true]] }   low: metres high ('h') or across ('w')
 const hash = (a, b, c) => { let h = Math.imul(a | 0, 73856093) ^ Math.imul(b | 0, 19349663) ^ Math.imul(c + 1, 83492791); h = Math.imul(h ^ h >>> 16, 0x45d9f3b); h = Math.imul(h ^ h >>> 16, 0x45d9f3b); return ((h ^ h >>> 16) >>> 0) / 4294967296; };
 const CELL = 900; // a stretch about this long was planted in one go and looks it
 const LOW = [ // [species, share, sized by, from, spread]
@@ -20,9 +20,10 @@ const styleOf = m => { const [x, z] = mid(m, m.gap.length >> 1), a = Math.floor(
 
 export function medianGround(m) { const s = styleOf(m), k = 0.92 + s.v * 0.12; return { bark: s.bark, tint: s.bark ? [0.56 * k, 0.43 * k, 0.34 * k] : [0.98 * k, 0.92 * k, 0.83 * k] }; }
 
-export function medianPlants(medians, max = 14000) {
+// tree(x, z, h) (optional): the big tree a region plants there, h a number 0..1 that is the same all along one stretch
+export function medianPlants(medians, max = 14000, tree = null) {
   const low = [], trees = [];
-  for (const m of medians) { if (!planted(m)) continue; const S = styleOf(m), n = m.gap.length, cum = [0]; for (let k = 1; k < n; k++) { const [ax, az] = mid(m, k - 1), [bx, bz] = mid(m, k); cum.push(cum[k - 1] + Math.hypot(bx - ax, bz - az)); }
+  for (const m of medians) { if (!planted(m)) continue; const S = styleOf(m), n = m.gap.length, cum = [0]; if (tree) { const [x, z] = mid(m, n >> 1); S.tree = tree(x, z, hash(Math.floor(x / CELL), Math.floor(z / CELL), 6)) || S.tree; } for (let k = 1; k < n; k++) { const [ax, az] = mid(m, k - 1), [bx, bz] = mid(m, k); cum.push(cum[k - 1] + Math.hypot(bx - ax, bz - az)); }
     const len = cum[n - 1]; if (len < 5) continue; const at = s => { let k = 1; while (k < n - 1 && cum[k] < s) k++; const f = Math.max(0, Math.min(1, (s - cum[k - 1]) / (cum[k] - cum[k - 1] || 1))), q = (c, i) => c[(k - 1) * 2 + i] * (1 - f) + c[k * 2 + i] * f; return { lx: q(m.L, 0), lz: q(m.L, 1), rx: q(m.R, 0), rz: q(m.R, 1), w: m.gap[k - 1] * (1 - f) + m.gap[k] * f }; };
     const end = s => Math.min(m.a ? s : 1e9, m.b ? len - s : 1e9); // metres to where the median stops
     for (let s = 1.2; s < len; s += 2.1) { const q = at(s); if (q.w < 1.5 || end(s) < 3) continue; const rows = q.w < 2.7 ? 1 : q.w < 4.2 ? 2 : q.w < 5.8 ? 3 : 4;
