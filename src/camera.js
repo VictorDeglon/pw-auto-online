@@ -26,7 +26,7 @@ export function builtRay(list, ox, oy, oz, ux, uy, uz, max, r) {
 export function createFollow(w) {
   const F = { x: 0, y: 0, z: 0, lx: 0, ly: 0, lz: -1, near: 0.5, gap: 9, now: 3, hide: false, sweeps: 0 };
   const L = []; let n = 0; const C = []; let cars = 0; // the solids and the cars around you this frame
-  let fresh = true, bx = 0, by = 0, bz = 0, fy = 0, eye = HEAD, D = FOOT.walk, side = FOOT.side, s = 0, held = 0, px = 0, pz = 0, vx = 0, vz = 0, spin = 0, lastYaw = 0, nearHold = 0, nearI = 0, trees = 0; const T = [];
+  let fresh = true, bx = 0, by = 0, bz = 0, fy = 0, eye = HEAD, D = FOOT.walk, side = FOOT.side, s = 0, held = 0, px = 0, pz = 0, vx = 0, vz = 0, spin = 0, lastYaw = 0, here = 0, roomKey, nearHold = 0, nearI = 0, trees = 0; const T = [];
   // what stands within R of (x, z)
   function gather(x, z, R, mine) {
     n = 0; trees = 0; cars = 0; const st = w.stamp(), S = w.CELL, x0 = Math.floor((x - R) / S), x1 = Math.floor((x + R) / S), z0 = Math.floor((z - R) / S), z1 = Math.floor((z + R) / S);
@@ -102,7 +102,7 @@ export function createFollow(w) {
   F.cut = () => { fresh = true; };
   F.sweep = (ox, oy, oz, x, y, z, r = 0.01, room = true) => { const dx = x - ox, dy = y - oy, dz = z - oz, l = Math.hypot(dx, dy, dz) || 1e-6; gather(ox, oz, l + 1, null); return sweep(ox, oy, oz, dx / l, dy / l, dz / l, l, r, room) / l; }; // (tests: 1 when nothing is in the way)
   F.step = (dt, o) => {
-    const e = k => 1 - Math.exp(-dt * k), car = !!o.car, r = o.r || FOOT.r, room = o.room || null, inn = room && !room.open ? room : null; F.sweeps = 0;
+    const e = k => 1 - Math.exp(-dt * k), car = !!o.car, r = o.r || FOOT.r, room = o.room || null, inn = room && !room.open ? room : null; F.sweeps = 0; here = room && room.key === roomKey ? here + dt : 0; roomKey = room ? room.key : undefined; // (here: how long you've been in it)
     const jump = Math.abs(o.x - px) + Math.abs(o.z - pz) > (car ? 25 : 4) || Math.abs(o.y - fy) > (car ? 12 : 2.5); if (fresh || jump) { bx = o.x; bz = o.z; fy = o.y; eye = o.eye; D = o.dist; side = o.side; vx = vz = 0; s = 1e3; px = o.x; pz = o.z; by = fy + eye; }
     if (dt > 0) { const k = e(10); vx += ((o.x - px) / dt - vx) * k; vz += ((o.z - pz) / dt - vz) * k; } px = o.x; pz = o.z; if (dt > 0) { let a = (o.yaw - lastYaw) % (Math.PI * 2); if (a > Math.PI) a -= Math.PI * 2; else if (a < -Math.PI) a += Math.PI * 2; spin += (a / dt - spin) * e(20); } lastYaw = o.yaw; if (fresh || jump) spin = 0;
     // the head: its real place, but for the bounce of a kerb or a stair
@@ -122,7 +122,7 @@ export function createFollow(w) {
     soft = hard; top = room ? (inn ? room.lo : fy) + 2.02 - r : 0; const low = room && !car && hy < top;
     if (low && hard < len - 0.05 && hard > 0.05 && hy + uy * hard > top - 0.04 && !room.same(ex, ez, ey)) duck(Math.min(len, hard + 0.7), r, inn);
     if (room && !room.same(hx + ux * hard, hz + uz * hard, hy + uy * hard)) { // it would stand outside the room you're in: to the doorway while you're in it yourself, then in after you
-      const lo = exit(room), into = Math.max(0, lo - r), past = lo > (room.door || 1.1), far = Math.min(len, lo + 0.7);
+      const lo = exit(room), into = Math.max(0, lo - r), past = lo > (here > 0.6 ? 0.75 : room.door || 1.1), far = Math.min(len, lo + 0.7);
       if (!car && hy + uy * far > top) { if (low && (!past || s > into + 0.02)) { const was = hard; hard = 0; duck(far, r, inn); if (past || hard < 0.1) soft = Math.min(hard, into); else if (hard > was + 1) soft = hard; } else hard = soft = into; }
       else if (past) soft = Math.min(soft, into); }
     // feelers: where the way you're turning, and the way you're walking, will have it in a moment. They bring it in before it has to jump
