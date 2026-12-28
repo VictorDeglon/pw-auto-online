@@ -645,7 +645,7 @@ import { createBrush } from './src/nature/brush.js';
 import { createLandCover, COAST_SHORT } from './src/nature/landcover.js';
 import { createSkirts } from './src/nature/skirts.js';
 import { createSettle } from './src/nature/settle.js';
-import { makeContext, plantOne, treeRandom, palmScale, resolveSpecies, rootY, TINT } from './src/nature/placement.js';
+import { makeContext, plantOne, fitCrown, treeRandom, palmScale, resolveSpecies, rootY, TINT } from './src/nature/placement.js';
 import { loadBiomes, BIOMES, BIOME_PLANTS } from './src/world/biomes.js';
 import { createPerfHud } from './src/ui/perfhud.js';
 import { buildCoverMap, GroundCover, scatterOnCover, loadCards } from './src/nature/groundcover.js';
@@ -657,6 +657,7 @@ import { createFauna } from './src/nature/fauna.js';
 import { createDust } from './src/fx/dust.js'; import { createBlowDust } from './src/fx/blowdust.js';
 import { lanesPerDir, laneOffset, arrivalDir, canArrive, buildIntersections } from './src/roadnet.js';
 import { addInfill, infillRoads, infillClass } from './src/world/infill.js';
+import { treeWays, spansOf, splinters, rubble } from './src/world/treeways.js';
 import { applyLanes, densityOf, inset, driveLanes, laneAllows, laneFor, section, recordFromWidth } from './src/world/lanes.js';
 import { placeRoadSigns, guideSigns, STOP_LEGEND } from './src/world/roadsigns.js';
 import { fontsReady } from './src/world/signfaces.js';
@@ -2509,8 +2510,8 @@ function addBuilding(b, lazy, CX, bi, keep) { // lazy: true the core's, 2 an out
       if (!B.pad) { const u = Y.gar ? Y.gar.gx0 + Y.gar.gw / 2 : Y.door + 0.48; cutHouse(B, natAt(Y.f.ax + Y.f.tx * u + Y.f.ox * 0.6, Y.f.az + Y.f.tz * u + Y.f.oz * 0.6), Y.f, keep); }
       if (Y.fences.length) { // a level lot: fenced like a graded one, in what suits the house (src/world/pads.js fenceKind)
         Y.fk ||= fenceKind((P && P.look) || 'tract', (zoneHere(cx, cz) || {}).kind === 'rural', mulberry(Math.floor(B.seed * 1e6) + 41)); const low = Y.fk === 'rail', soft = low || Y.fk === 'wood' || Y.fk === 'vinyl';
-        for (const [x0, z0, x1, z1, gate] of Y.fences) { const L = Math.hypot(x1 - x0, z1 - z0) || 1, tx = (x1 - x0) / L, tz = (z1 - z0) / L, nx = -tz * 0.12, nz = tx * 0.12;
-          for (const [s0, s1] of gate && L >= 1.4 ? [[0, 0.1], [1.1, L]] : [[0, L]]) { const ax = x0 + tx * s0, az = z0 + tz * s0, ex = x0 + tx * s1, ez = z0 + tz * s1; addPoly([ax + nx, az + nz, ex + nx, ez + nz, ex - nx, ez - nz, ax - nx, az - nz], mn - 0.3, mn + (low ? 1.3 : 1.8)); // (its gate stands open)
+        for (const f of Y.fences) { const [x0, z0, x1, z1, gate] = f, L = Math.hypot(x1 - x0, z1 - z0) || 1, tx = (x1 - x0) / L, tz = (z1 - z0) / L, nx = -tz * 0.12, nz = tx * 0.12;
+          for (const [s0, s1] of gate && L >= 1.4 ? [[0, 0.1], [1.1, L]] : [[0, L]]) { const ax = x0 + tx * s0, az = z0 + tz * s0, ex = x0 + tx * s1, ez = z0 + tz * s1; addPoly([ax + nx, az + nz, ex + nx, ez + nz, ex - nx, ez - nz, ax - nx, az - nz], mn - 0.3, mn + (low ? 1.3 : 1.8)); polys[polys.length - 1].wall = 1; f.pi = polys.length - 1; // (its gate stands open; f.pi: its long stretch, for openGaps)
             polys[polys.length - 1].brk = soft ? { kind: 'wood', str: 2.5, key: fenceKey(x0, z0), col: Y.fk === 'vinyl' ? 0xf1efe9 : 0x8a6a4a } : { kind: 'block', str: 12, key: fenceKey(x0, z0) }; } } }
       const yAt = (x, z) => B.pad ? B.ground : B.cut ? PADS.at(x, z) ?? natAt(x, z) : natAt(x, z);
       for (const [q, hi] of Y.solids || []) { const y = yAt(q[0], q[1]); addPoly(q, y - 0.3, y + hi); } // what a town keeps in a yard: a boat, a shed, a hoop's pole
@@ -2533,7 +2534,7 @@ function lotWalls(lot) { // a graded lot's walls stop you
     const soft = w.kind === 'wood' || w.kind === 'vinyl' || w.kind === 'rail'; if (w.step < 0.6) w.key = fenceKey(w.ax, w.az);
     for (const [s0, s1] of w.gate ? [[0, 0.1], [0.1 + w.gw, w.len]] : [[0, w.len]]) { if (s1 - s0 < 0.1) continue;
       const ax = w.ax + w.tx * s0, az = w.az + w.tz * s0, ex = w.ax + w.tx * s1, ez = w.az + w.tz * s1, nx = -w.tz * 0.12, nz = w.tx * 0.12;
-      addPoly([ax + nx, az + nz, ex + nx, ez + nz, ex - nx, ez - nz, ax - nx, az - nz], lo, hi);
+      addPoly([ax + nx, az + nz, ex + nx, ez + nz, ex - nx, ez - nz, ax - nx, az - nz], lo, hi); polys[polys.length - 1].wall = 1;
       if (w.key) polys[polys.length - 1].brk = soft ? { kind: 'wood', str: 2.5, key: w.key, col: w.kind === 'vinyl' ? 0xf1efe9 : 0x8a6a4a } : { kind: 'block', str: 12, key: w.key }; } // a plain yard wall goes down to a car; one holding back the hill, not
   }
 }
@@ -3094,6 +3095,14 @@ function cutDrives() {
     console.info('[roads] long drives', tally.made, 'no way through', tally.none, Math.round(performance.now() - t1) + ' ms'); }
   console.info('[roads] house drives', n, 'curb cuts', cut, 'no curb', open, Math.round(performance.now() - t0) + ' ms');
 }
+// The trees and the fences, before either is drawn: a big trunk in a fence's line has broken it, a small tree stands a little further off (src/world/treeways.js)
+const noTrunk = (x, z) => (!!ROADS && ROADS.onRoad(x, z, 0.4)) || onDriveway(x, z, 0.15) || buildingsNear(x, z, 2).some(N => pip(x, z, N.flat) || nearFlat(N.flat, x, z, 0.85));
+function settleTrees() { const t0 = performance.now(), n = treeWays(D.trees, BLD, { blocked: noTrunk }); console.info('[trees] fences broken by a trunk', n.broken, 'trees moved off a fence', n.moved, Math.round(performance.now() - t0) + ' ms'); openGaps(); }
+function openGaps() { // you can walk through where the trunk broke it: the run's one solid shape becomes one for each stretch that stands
+  for (const B of BLD) if (B && B.yard) for (const f of B.yard.fences) { const P = f.gaps && polys[f.pi]; if (!P) continue; const [x0, z0, x1, z1, gate] = f, L = Math.hypot(x1 - x0, z1 - z0) || 1, tx = (x1 - x0) / L, tz = (z1 - z0) / L, nx = -tz * 0.12, nz = tx * 0.12, S = spansOf(f, gate && L >= 1.4 ? 1.1 : 0, L);
+    if (!S.length) P.dead = true; S.forEach(([a, b], i) => { const ax = x0 + tx * a, az = z0 + tz * a, ex = x0 + tx * b, ez = z0 + tz * b, q = [ax + nx, az + nz, ex + nx, ez + nz, ex - nx, ez - nz, ax - nx, az - nz]; if (!i) { P.p = Float32Array.from(q); P.minx = Math.min(q[0], q[2], q[4], q[6]); P.maxx = Math.max(q[0], q[2], q[4], q[6]); P.minz = Math.min(q[1], q[3], q[5], q[7]); P.maxz = Math.max(q[1], q[3], q[5], q[7]); if (P.brk) P.brk.all = [P]; return; }
+      addPoly(q, P.base, P.top); const Q = polys[polys.length - 1]; Q.wall = 1; if (P.brk) { Q.brk = P.brk; P.brk.all.push(Q); } }); }
+}
 // The front of every house against its ground, once the drives have cut their curbs: where the hill runs across a drive it's
 // graded to meet the garage door square; a door under the lawn gets a path cut down to it; one well over it, steps to walk up
 function gradeFronts() {
@@ -3215,7 +3224,8 @@ function yardWall(ch, B, w, bc) {
   const as = (L, fn) => { const g = ch.wall[0], L0 = g.L; if (L >= 0) g.L = L; fn(g); g.L = L0; }, bk = split && blockL >= 0 ? hex(0xf2e2c8) : bc; // (split-face keeps its own colour, warmed to the tan of the local block)
   const stain = WOOD.clone().multiplyScalar(1 / Math.max(WOOD.r, WOOD.g, WOOD.b)).lerp(new THREE.Color(1, 1, 1), 0.45).multiplyScalar(0.72 + (B.seed * 71 % 1) * 0.28); // (the boards keep their own grain and colour under it)
   const boards = (a, b, y0, y1, half) => { if (boardL >= 0) as(boardL, g => box(g, a, b, y0, y1, half, stain)); else box(ch.wood, a, b, y0, y1, half, WOOD); };
-  const span = (s0, s1, fn) => { if (!w.gate || s1 <= g0 || s0 >= g1) return fn(s0, s1); if (s0 < g0) fn(s0, g0); if (s1 > g1) fn(g1, s1); }; // the parts off the gate
+  const GP = (w.gaps || []).map(g => [g.s - g.g - 0.55, g.s + g.g + 0.55, g]); // (a trunk has broken it there: src/world/treeways.js)
+  const span = (s0, s1, fn) => { let o = [[s0, s1]]; for (const [a, b] of [...(w.gate ? [[g0, g1]] : []), ...GP]) o = o.flatMap(([p, q]) => q <= a || p >= b ? [[p, q]] : [[p, Math.max(p, a)], [Math.min(q, b), q]].filter(v => v[1] - v[0] > 0.01)); for (const [p, q] of o) fn(p, q); }; // the parts off the gate and off a gap
   const solid = kind === 'block' || kind === 'pilaster' || kind === 'stone' || kind === 'inner', pieceAt = s => { for (let k = 0; k < P.length; k += 4) if (s <= P[k + 1] + 1e-3) return k; return P.length - 4; };
   for (let k = 0; k < P.length; k += 4) {
     const s0 = P[k], s1 = P[k + 1], lo = P[k + 2], mid = P[k + 3], top = mid + w.top, f0 = mid + 0.21;
@@ -3234,11 +3244,17 @@ function yardWall(ch, B, w, bc) {
   // posts, pilasters and pillars: every few metres, at the ends and either side of the gate
   const sp = { pilaster: 3.6, stone: 3.0, stoneIron: 3.0, iron: 2.8, wood: 2.4, vinyl: 2.4, rail: 2.8 }[kind];
   if (sp) { const n = Math.max(1, Math.round(w.len / sp)), S = []; for (let i = 0; i <= n; i++) S.push(w.len * i / n); if (w.gate) S.push(g1 + 0.02);
-    for (const s of S) { if (w.gate && s > g0 - 0.2 && s < g1 - 0.05) continue; const k = pieceAt(s), lo = P[k + 2], mid = P[k + 3], top = mid + w.top;
+    for (const s of S) { if ((w.gate && s > g0 - 0.2 && s < g1 - 0.05) || GP.some(q => s > q[0] && s < q[1])) continue; const k = pieceAt(s), lo = P[k + 2], mid = P[k + 3], top = mid + w.top;
       if (kind === 'stone' || kind === 'stoneIron') { stone(g => box(g, s - 0.27, s + 0.27, lo, top + 0.16, 0.27, STONE)); box(ch.wall[0], s - 0.32, s + 0.32, top + 0.16, top + 0.25, 0.32, CAST); }
       else if (kind === 'pilaster' || kind === 'iron') { as(blockL, g => box(g, s - 0.21, s + 0.21, lo, top + 0.12, 0.21, bk)); box(ch.wall[0], s - 0.25, s + 0.25, top + 0.12, top + 0.2, 0.25, cap); }
       else if (kind === 'vinyl') { box(ch.wall[3], s - 0.065, s + 0.065, mid, top + 0.05, 0.065, VINYL); box(ch.wall[3], s - 0.08, s + 0.08, top + 0.05, top + 0.1, 0.08, VINYL); }
       else box(ch.wood, s - 0.05, s + 0.05, mid, top + 0.04, 0.05, WOOD.clone().multiplyScalar(0.75)); } }
+  for (const [a, b, g] of GP) for (const dir of [1, -1]) { // what's left beside the trunk: steps of block, snapped boards, rail ends; and what fell
+    const e = dir > 0 ? g.s + g.g : g.s - g.g, k = pieceAt(e), lo = P[k + 2], mid = P[k + 3], put = (u, v, y0, y1, half, gb, col) => { const p = e + dir * u, q = e + dir * v; box(gb, Math.max(0, Math.min(p, q)), Math.min(w.len, Math.max(p, q)), y0, y1, half, col); }, soft = kind === 'wood' || kind === 'vinyl', gb = kind === 'vinyl' ? ch.wall[3] : ch.wood, c = kind === 'vinyl' ? VINYL : WOOD;
+    if (solid) as(w.stone ? stoneL : blockL, gb => { for (let i = 0; i < 4; i++) put(Math.min(0.5, 0.17 * i + 0.1 * (i * g.k * 7 % 1)), 0.56, i ? mid + i * w.top / 4 : lo, mid + (i + 1) * w.top / 4, 0.1, gb, w.stone ? STONE : bk); }); else as(blockL, gb => put(0.05, 0.56, lo, mid + 0.15, 0.1, gb, bk));
+    if (soft) for (const q of splinters(g, dir > 0 ? 1 : 0, w.top - 0.21)) if (q.s + q.w < 0.58) for (let i = 0, n = q.cut && kind === 'wood' ? 3 : 1; i < n; i++) put(q.s + q.w * i / n, q.s + q.w * (i + 1) / n, mid + 0.21, mid + 0.21 + q.h - (n > 1 ? q.cut * ((q.s * 91.7 + i * 0.618 + g.k * 7) % 1) : 0), 0.013, gb, c.clone().multiplyScalar((0.85 + 0.3 * (q.s * 37.1 % 1)) * (1 + 0.1 * (i % 2)))); /* (torn along the grain) */
+    if (kind === 'rail') for (const [i, hh] of [0.45, 0.85, 1.12].entries()) put(0.5 * ((g.k * 7.3 + i * 0.4) % 1), 0.56, mid + hh, mid + hh + 0.09, 0.03, ch.wood, WOOD.clone().multiplyScalar(0.9));
+    if (dir > 0 && solid) for (const q of rubble(g)) { const [x, z] = at(g.s + q.s), X = x + w.nx * q.d, Z = z + w.nz * q.d, y = drapeAt(X, Z); as(blockL, gb => obox(gb, X, Z, Math.cos(q.a), Math.sin(q.a), 0.195, 0.1, y - 0.03, y + 0.16, bk)); } }
   if (!w.gate || kind === 'rail') return;
   // the gate, swung open into the yard on its hinge by the house
   const a = 1.25, gx = w.tx * Math.cos(a) + w.nx * Math.sin(a), gz = w.tz * Math.cos(a) + w.nz * Math.sin(a), [hx, hz] = at(g0 + 0.03), hw = w.gw / 2 - 0.03, cx = hx + gx * hw, cz = hz + gz * hw, gy = w.gy;
@@ -3361,7 +3377,7 @@ function wallsNear(x, z, R) {
     if (!V.on) { V.on = []; const o = V.o, P = B.plan, home = P.type === TYPE.house || P.type === TYPE.garage || P.type === TYPE.row || P.type === TYPE.apartment, shop = B.shopWalls ? new Set(B.shopWalls) : null;
       V.fr.forEach((f, k) => { if (f.len < 0.8 || (V.low && V.low.some(s => s.has(f.i)))) return; const y = drapeAt(f.ax + f.tx * f.len / 2 + f.ox * 0.3, f.az + f.tz * f.len / 2 + f.oz * 0.3), up = o.g - y, H = shop && shop.has(f.i) ? [[0, f.len, 0, 9]] : openings({ style: o.style, role: V.roles[f.i] || 0, len: f.len, fH: o.fH, floors: o.floors, seed: o.seeds[k], gBit: o.gBit[k], gSide: o.gSide }).map(q => [q.u0 - 0.06, q.u1 + 0.06, Math.max(0, q.v0 + up - 0.1), q.v1 + up + 0.08]);
         if (o.ent2 || H.length > 40) return; V.on.push({ id: 'b' + B.h + ':' + Math.round(B.cx) + ':' + Math.round(B.cz) + ':' + f.i, ax: f.ax, az: f.az, tx: f.tx, tz: f.tz, ox: f.ox, oz: f.oz, len: f.len, g: y, top: () => o.wallTop - 0.12, holes: H, kind: home ? 'house' : 'shop', seed: fr01(B.seed * 733.1 + f.i * 5.71), noVine: Math.abs(up) > 0.45 || (shop && shop.has(f.i)) }); });
-      const Y = B.yard, wall = (x0, z0, x1, z1, id, gate) => V.on.push(...free(id, x0, z0, x1, z1, Math.max(drapeAt(x0, z0), drapeAt(x1, z1)), 1.75, fr01(x0 * 3.1 + z0 * 1.7), gate).map(w => Object.assign(w, { key: fenceKey(x0, z0) }))); if (Y && SOLID.has(Y.fk || 'block')) Y.fences.forEach(([x0, z0, x1, z1, gate], i) => wall(x0, z0, x1, z1, 'f' + Math.round(x0 * 10) + ':' + Math.round(z0 * 10), gate ? 1.9 : 0)); }
+      const Y = B.yard, wall = (x0, z0, x1, z1, id, gate) => V.on.push(...free(id, x0, z0, x1, z1, Math.max(drapeAt(x0, z0), drapeAt(x1, z1)), 1.75, fr01(x0 * 3.1 + z0 * 1.7), gate).map(w => Object.assign(w, { key: fenceKey(x0, z0) }))); if (Y && SOLID.has(Y.fk || 'block')) Y.fences.forEach(([x0, z0, x1, z1, gate], i) => Y.fences[i].gaps || wall(x0, z0, x1, z1, 'f' + Math.round(x0 * 10) + ':' + Math.round(z0 * 10), gate ? 1.9 : 0)); }
     for (const w of V.on) if (!(w.key && BROKEN.has(w.key))) reach(w);
   }
   for (let i = Math.floor((x - R) / 40); i <= Math.floor((x + R) / 40); i++) for (let j = Math.floor((z - R) / 40); j <= Math.floor((z + R) / 40); j++) for (const e of EDGE_WALLS.get(i * 100003 + j) || []) { if (e[4].dead) continue; for (const w of e[6] || (e[6] = free('e' + Math.round(e[0] * 10) + ':' + Math.round(e[1] * 10), e[0], e[1], e[2], e[3], Math.min(drapeAt(e[0], e[1]), drapeAt(e[2], e[3])), 1.85, e[5], 0))) reach(w); }
@@ -3880,7 +3896,7 @@ async function plantNature() {
   const poolG = new Map(); for (const p of D.pools || []) { const k = Math.floor(p[0] / 32) * 100003 + Math.floor(p[1] / 32); let a = poolG.get(k); if (!a) poolG.set(k, a = []); a.push(p); }
   const inPoolAt = (x, z, m) => { const gi = Math.floor(x / 32), gj = Math.floor(z / 32); for (let a = gi - 1; a <= gi + 1; a++) for (let b = gj - 1; b <= gj + 1; b++) for (const p of poolG.get(a * 100003 + b) || []) {
     const c = Math.cos(p[4]), s = Math.sin(p[4]), dx = x - p[0], dz = z - p[1]; if (Math.abs(dx * c + dz * s) < p[2] / 2 + m && Math.abs(-dx * s + dz * c) < p[3] / 2 + m) return true; } return false; };
-  const paveG = new Map(); for (const B of BLD) { const Y = B && B.yard; if (Y) for (const q of [Y.drive, Y.walk, Y.walk2, Y.stoop, ...(Y.long ? Y.long.quads : [])]) if (q) { // the yards' paving (src/world/yards.js), by 32 m cell
+  const paveG = new Map(); for (const B of BLD) { const Y = B && B.yard; if (Y) for (const q of [Y.drive, Y.walk, Y.walk2, Y.stoop, ...(Y.long ? Y.long.quads : []), ...(Y.way || [])]) if (q) { // the yards' paving (src/world/yards.js, src/world/towns/tracts/yard.js), by 32 m cell
     let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity; for (const [x, z] of q) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
     const e = { p: q.flat(), x0, z0, x1, z1 }; for (let i = Math.floor(x0 / 32); i <= Math.floor(x1 / 32); i++) for (let j = Math.floor(z0 / 32); j <= Math.floor(z1 / 32); j++) { const k = i * 100003 + j; let a = paveG.get(k); if (!a) paveG.set(k, a = []); a.push(e); } } }
   const onPaving = (x, z) => { for (const e of paveG.get(Math.floor(x / 32) * 100003 + Math.floor(z / 32)) || []) if (x >= e.x0 && x <= e.x1 && z >= e.z0 && z <= e.z1 && pip(x, z, e.p)) return true; return false; };
@@ -3902,8 +3918,9 @@ async function plantNature() {
   } catch (e) { console.warn('[nature] boulders', e); }
   await prepare(THREE, renderer, NATURE.lib.species.values()); // one draw a plant, and lighter copies for the middle distance
   const V = NATURE.veg = new Vegetation(THREE, NATURE.lib, scene, NATURE.U, { farLayer: FAR_LAYER, reach: true }); // reach: only the plants within view of you are in the buffers
-  { const cj = await CANOPY_P, L = cj && cj.trees; if (L && !D.canopy) { D.canopy = L.length / 3; for (let i = 0; i < L.length; i += 3) D.trees.push(L[i] / 10, L[i + 1] / 10, 4, L[i + 2] / 10); } }
-  const treeKey = bakeKey('trees', D.trees.length, PLANT_CLEAR.length, D.buildings.length, (D.pools || []).length, 'lanes-4'), treePre = await bakeGet(treeKey); // which trees pass the cleanup: from the last visit when it's there
+  { const cj = await CANOPY_P, L = cj && cj.trees; if (L && !D.canopy) { D.canopy = L.length / 3; const n0 = D.trees.length / 4; for (let i = 0; i < L.length; i += 3) D.trees.push(L[i] / 10, L[i + 1] / 10, 4, L[i + 2] / 10); treeWays(D.trees, BLD, { blocked: noTrunk, from: n0, breaks: false }); } }
+  { const L = []; for (const c of EDGE_WALLS.values()) for (const e of c) L.push(e); if (L.length) { const n = treeWays(D.trees, [], { blocked: noTrunk, breaks: false, lines: L }); console.info('[trees] moved off a street wall', n.moved); } } // (the walls along the streets stand by now)
+  const treeKey = bakeKey('trees', D.trees.length, PLANT_CLEAR.length, D.buildings.length, (D.pools || []).length, 'lanes-6'), treePre = await bakeGet(treeKey); // which trees pass the cleanup: from the last visit when it's there
   const ctx = makeContext(D, w), F = createTreeFilter(D.trees, w, treePre), Q = Math.min(1, GRASS_Q), counts = NATURE.counts = {}; NATURE.filter = F.stats; NATURE.treeFilter = F;
   let tY = performance.now(); const breathe = async () => { if (performance.now() - tY > BG.slice) { await tick(); tY = performance.now(); } }; // BG.slice: what the frames leave (src/budget.js)
   for (const _ of F.prepare()) await breathe();
@@ -3951,22 +3968,23 @@ async function plantNature() {
         const want2 = want === 'scruboak' ? (NATURE.lib.species.has('bottlebrush') && rr() < 0.2 ? 'bottlebrush' : NATURE.lib.species.has('shrub') ? 'shrub' : want) : want; // foundation shrubs: the garden ones (growShrubs), a bottlebrush among them
         const sp = NATURE.lib.species.has(want2) ? want2 : 'olive', lib = NATURE.lib.species.get(sp); if (!lib) continue;
         const v0 = rr(), nv = lib.variants.length, vi = s && sp === 'shrub' && hs != null ? Math.floor((v0 < 0.68 ? hs * 97.3 : hs * 431.7) % 1 * nv) : Math.floor(v0 * nv), GV = lib.variants[vi], idx = V.n(sp); // (a house plants two kinds along its front, not one of everything)
-        const scale = s && sp === 'shrub' ? 0.58 + rr() * 0.38 : s && sp === 'bottlebrush' ? (1 + rr() * 0.9) / Math.max(0.2, GV.height) : s || (sp.startsWith('palm') ? palmScale(sp, GV, rr) : sp === 'citrus' ? (3.5 + rr() * 2) / Math.max(0.5, GV.height) : sp === 'yucca' ? (2.5 + rr() * 2) / Math.max(0.5, GV.height) : sp === 'crape' ? (3.6 + rr() * 2.4) / GV.height : sp === 'sapling' ? (2.2 + rr() * 1.5) / GV.height : (7 + rr() * 6) / Math.max(0.5, GV.height)); // a front-yard tree is a mature one: 7-13 m (a lemon or orange 3.5-5.5, a spineless yucca 2.5-4.5)
+        let scale = s && sp === 'shrub' ? 0.58 + rr() * 0.38 : s && sp === 'bottlebrush' ? (1 + rr() * 0.9) / Math.max(0.2, GV.height) : s || (sp.startsWith('palm') ? palmScale(sp, GV, rr) : sp === 'citrus' ? (3.5 + rr() * 2) / Math.max(0.5, GV.height) : sp === 'yucca' ? (2.5 + rr() * 2) / Math.max(0.5, GV.height) : sp === 'crape' ? (3.6 + rr() * 2.4) / GV.height : sp === 'sapling' ? (2.2 + rr() * 1.5) / GV.height : (7 + rr() * 6) / Math.max(0.5, GV.height)); // a front-yard tree is a mature one: 7-13 m (a lemon or orange 3.5-5.5, a spineless yucca 2.5-4.5)
         const tint = sp === 'scruboak' ? [0.78 + rr() * 0.1, 0.86, 0.66] : sp === 'shrub' || sp === 'bottlebrush' ? [0.95 + rr() * 0.1, 1.0, 0.9] : [1, 1, 1];
-        if (!med && yardBlocked(x, z)) { rr(); continue; } // (its turn's draw, so the next plant comes out as before)
+        if (!s && !med) scale = fitCrown(ctx, sp, GV, x, z, scale); // (a front-yard tree keeps clear of the roof beside it)
+        if (!scale || (!med && yardBlocked(x, z))) { rr(); continue; } // (its turn's draw, so the next plant comes out as before)
         if (!V.add(sp, x, (s ? groundAt(x, z) : rootY(groundAt, x, z, sp, scale, GV)) - 0.05, z, rr() * Math.PI * 2, scale, vi, tint)) continue; // a tree stands on the lowest ground under its trunk
         if (s && rg() < 0.28) gazania(rg, x, z, 3 + Math.floor(rg() * 4), 1.3); // a bed of gazania round some of the foundation shrubs
         if (!s) col.push(x, z, sp, idx);
       } }
     if (t.set) { const rs = mulberry(seedOf(t, 11)); for (const g of t.set) { // what was planted on purpose: road banks (src/nature/banks.js), entries' beds (src/world/entries.js)
       const u = [rs(), rs(), rs()]; if (g.med ? ROADS.onAsphalt(g.x, g.z, 0.2) : keepOut(g.x, g.z, g.bed ? -0.2 : 0.3) || yardBlocked(g.x, g.z) || PHS.phsSkip(g.x, g.z)) continue; /* (a median lies within a walk's width of its road) */ if (g.sp === 'gazania') { gazania(rs, g.x, g.z, 2 + Math.floor(u[0] * 3), 0.7); continue; }
-      const sp = NATURE.lib.species.has(g.sp) ? g.sp : resolveSpecies(NATURE.lib, g.sp), L = sp && NATURE.lib.species.get(sp); if (!L) continue; const vi = g.v >= 0 ? g.v % L.variants.length : Math.floor(u[0] * L.variants.length), GV = L.variants[vi], sc = g.s / Math.max(0.2, g.by === 'w' ? GV.width : GV.height);
+      const sp = NATURE.lib.species.has(g.sp) ? g.sp : resolveSpecies(NATURE.lib, g.sp), L = sp && NATURE.lib.species.get(sp); if (!L) continue; const vi = g.v >= 0 ? g.v % L.variants.length : Math.floor(u[0] * L.variants.length), GV = L.variants[vi], sc = (g.med ? (c, q, w, x, z, k) => k : fitCrown)(ctx, sp, GV, g.x, g.z, g.s / Math.max(0.2, g.by === 'w' ? GV.width : GV.height)); if (!sc) continue; // (a tree in a court's own opening is sized to it already)
       if (sp === 'boulder') { if (setStone(g.x, g.z, g.s, rs, { b: 0.82 + u[2] * 0.2, kinds: g.kinds || ['stone'], sunk: 0.15 * u[1] })) counts.set = (counts.set || 0) + 1; continue; } // a stone lies in the ground, not on it
       if (V.add(sp, g.x, groundAt(g.x, g.z) - 0.05, g.z, g.a ?? u[1] * TAU, sc, vi, g.t || [1, 1, 1])) counts.set = (counts.set || 0) + 1; } }
     if (t.groves) for (const g of t.groves) { // the old groves' rows (src/world/groves.js)
       const sp = resolveSpecies(NATURE.lib, g.sp), L = sp && NATURE.lib.species.get(sp); if (!L || keepOut(g.x, g.z, 1.3)) continue;
-      const rr = treeRandom(Math.floor(g.x * 13) * 7919 + Math.floor(g.z * 13)), vi = g.v >= 0 && g.v < L.variants.length ? g.v : Math.floor(rr() * L.variants.length), GV = L.variants[vi], sc = g.h / Math.max(0.5, GV.height), t0 = TINT[g.sp] || TINT[sp] || [1, 1, 1], idx = V.n(sp);
-      if (V.add(sp, g.x, rootY(groundAt, g.x, g.z, sp, sc, GV) - 0.05, g.z, rr() * TAU, sc, vi, g.t.map((v, k) => v * t0[k]))) { col.push(g.x, g.z, sp, idx); counts.grove = (counts.grove || 0) + 1; }
+      const rr = treeRandom(Math.floor(g.x * 13) * 7919 + Math.floor(g.z * 13)), vi = g.v >= 0 && g.v < L.variants.length ? g.v : Math.floor(rr() * L.variants.length), GV = L.variants[vi], sc = fitCrown(ctx, sp, GV, g.x, g.z, g.h / Math.max(0.5, GV.height)), t0 = TINT[g.sp] || TINT[sp] || [1, 1, 1], idx = V.n(sp);
+      if (sc && V.add(sp, g.x, rootY(groundAt, g.x, g.z, sp, sc, GV) - 0.05, g.z, rr() * TAU, sc, vi, g.t.map((v, k) => v * t0[k]))) { col.push(g.x, g.z, sp, idx); counts.grove = (counts.grove || 0) + 1; }
     }
     for (let k = 0; k < col.length; k += 4) { const ti = treeC.length / 2; treeC.push(col[k], col[k + 1]); gridAdd(col[k], col[k + 1], col[k], col[k + 1], 't', ti); addProp({ kind: 'tree', x: col[k], z: col[k + 1], ti, veg: [col[k + 2], col[k + 3]], alive: true }); }
   };
@@ -4073,7 +4091,8 @@ async function plantNature() {
     // the same for the outer world, tile by tile as their photos come in (src/nature/landcover.js): grass and brush everywhere, not only here
     const LC = NATURE.land = createLandCover({ THREE, core: C, bounds: PHOTO_R, biome: biomeAt, slopeAt: (x, z) => Math.hypot(groundAt(x + 4, z) - groundAt(x - 4, z), groundAt(x, z + 4) - groundAt(x, z - 4)) / 8, heightAt: groundAt, sea: OUTER.seaLevel(), bare: COAST && COAST.bare, clear: () => PLANT_CLEAR, ready: c => { NATURE.gc.setCover(c); setGroundLand(TX.ground, c.landTex, [c.x0, c.z0, c.sx, c.sz]); } });
     if (GFX.id !== 'potato' && GFX.id !== 'low') { // painted over it all: where the grass is worn, watered, dug up, left long (src/nature/paint.js)
-      const P = createPaint({ THREE, renderer, at: LC.at, land: LC.landAt, paved: (x, z) => onPaving(x, z) || inParkingLot(x, z) || (inCorePhoto(x, z) ? !!ROADS && ROADS.onRoad(x, z) : !!OUTER.onRoad(x, z)),
+      const clearG = new Map(); for (const p of PLANT_CLEAR) { let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (let i = 0; i < p.length; i += 2) { a = Math.min(a, p[i]); c = Math.max(c, p[i]); b = Math.min(b, p[i + 1]); d = Math.max(d, p[i + 1]); } for (let i = Math.floor(a / 32); i <= Math.floor(c / 32); i++) for (let j = Math.floor(b / 32); j <= Math.floor(d / 32); j++) { const k = i * 100003 + j, l = clearG.get(k); if (l) l.push(p); else clearG.set(k, [p]); } }
+      const P = createPaint({ THREE, renderer, at: LC.at, land: LC.landAt, solid: (x, z) => (inCorePhoto(x, z) ? offLimits(x, z, 0) : !!OUTER.onRoad(x, z)) || onPaving(x, z) || (!!ROADS && ROADS.inFillet(x, z)) || inParkingLot(x, z) || inPoolAt(x, z, 0.4) || solidAt(x, z) || (clearG.get(Math.floor(x / 32) * 100003 + Math.floor(z / 32)) || []).some(p => pip(x, z, p)), /* where a kept lawn is cut to a line (src/nature/kept.js) */ paved: (x, z) => onPaving(x, z) || inParkingLot(x, z) || (inCorePhoto(x, z) ? !!ROADS && ROADS.onRoad(x, z) : !!OUTER.onRoad(x, z)),
         lines: (x, z, R) => { const o = []; for (const B of buildingsNear(x, z, R)) if (B.yard && B.yard.fences) for (const f of B.yard.fences) if (Math.abs((f[0] + f[2]) / 2 - x) < R && Math.abs((f[1] + f[3]) / 2 - z) < R) o.push(f); return o; } });
       P.add({ areas: D.areas }); await show(); for (let i = 0; i < D.buildings.length; i += 3000) { P.add({ buildings: D.buildings.slice(i, i + 3000) }); await show(); } townPaint(P); NATURE.paint = P; if (GRASS_Q >= 0.6) NATURE.press = createPress({ THREE, renderer }); }
     if (GFX.id !== 'potato') for (const t of OUTER.tiles.values()) if (t.trees && t.photo) LC.add(t, t.photo.image);
@@ -4187,7 +4206,7 @@ async function buildEdgeWalls() { // async: the walls and fences of the whole ma
         A = B; }
       FAC = [1000, 1000, STYLE.shed, 0.5]; for (const [A, B, ya, yb] of caps) beam(ch.wall[3], A[0], ya + 0.035, A[1], B[0], yb + 0.035, B[1], T + 0.035, 0.035, cap, 500); FAC = null; // (its cap, raked with the street)
       if (i % 3 === 0) obox(ch.wall[3], x0, z0, (x1 - x0) / L, (z1 - z0) / L, 0.24, 0.24, g0, t0 + 0.18, c.clone().multiplyScalar(1.04)); // pilaster
-      addPoly([x0 + nx * 0.14, z0 + nz * 0.14, x1 + nx * 0.14, z1 + nz * 0.14, x1 - nx * 0.14, z1 - nz * 0.14, x0 - nx * 0.14, z0 - nz * 0.14], g0, top);
+      addPoly([x0 + nx * 0.14, z0 + nz * 0.14, x1 + nx * 0.14, z1 + nz * 0.14, x1 - nx * 0.14, z1 - nz * 0.14, x0 - nx * 0.14, z0 - nz * 0.14], g0, top); polys[polys.length - 1].wall = 1;
       if (i + 2 < run.length && i % 2 === 0) { const [x2, z2] = run[i + 2], q = Math.floor((x0 + x2) / 80) * 100003 + Math.floor((z0 + z2) / 80); if (Math.abs((x1 - x0) * (z2 - z1) - (z1 - z0) * (x2 - x1)) < 0.35) { let c = EDGE_WALLS.get(q); if (!c) EDGE_WALLS.set(q, c = []); c.push([x0, z0, x2, z2, polys[polys.length - 1], fr01(x0 * 12.9898 + z0 * 78.233)]); } }
       polys[polys.length - 1].brk = { kind: 'block', str: 15, ranges: [[ch.wall[3], r0, ch.wall[3].p.length / 3]], col: c.getHex() }; ch.wall[3].k = true;
       along += L;
@@ -4201,7 +4220,7 @@ async function buildEdgeWalls() { // async: the walls and fences of the whole ma
       if (i + 1 < run.length) { const [x1, z1] = run[i + 1], y1 = Y[i + 1], L = Math.hypot(x1 - x, z1 - z), ux = (x1 - x) / L, uz = (z1 - z) / L, nx = -uz * 0.075, nz = ux * 0.075;
         for (const h of [0.42, 0.8, 1.18]) beam(ch.wood, x + nx, y + h + 0.07, z + nz, x1 + nx, y1 + h + 0.07, z1 + nz, 0.016, 0.07, WHITE); // (each rail runs on from the last: laid level span by span they went up and down like a saw)
         const px = -uz * 0.09, pz = ux * 0.09; addPoly([x + px, z + pz, x1 + px, z1 + pz, x1 - px, z1 - pz, x - px, z - pz], y - 0.3, y + 1.3); // a span a car can smash through
-        polys[polys.length - 1].brk = { kind: 'wood', str: 2.5, ranges: [[ch.wood, r0, ch.wood.p.length / 3]], col: 0xefeee8 }; ch.wood.k = true; } }
+        polys[polys.length - 1].wall = 1; polys[polys.length - 1].brk = { kind: 'wood', str: 2.5, ranges: [[ch.wood, r0, ch.wood.p.length / 3]], col: 0xefeee8 }; ch.wood.k = true; } }
     stats.ranch++; EDGE_SPOTS.ranch.push(run[0]);
   };
   await sliced(D.roads, (r, ri) => {
@@ -4253,7 +4272,7 @@ async function buildEdgeWalls() { // async: the walls and fences of the whole ma
       while (next <= along + L) { const s2 = next - along; posts.push([ax + tx * s2 - tz * fo, az + tz * s2 + tx * fo]); next += 2.8; } along += L; }
     for (let i = 1; i < posts.length; i++) { const [x0, z0] = posts[i - 1], [x1, z1] = posts[i], L = Math.hypot(x1 - x0, z1 - z0) || 1, nx = -(z1 - z0) / L * 0.08, nz = (x1 - x0) / L * 0.08, y = heightAt(x0, z0);
       if (onDriveway(x0, z0, 0.3) || onDriveway(x1, z1, 0.3) || onDriveway((x0 + x1) / 2, (z0 + z1) / 2, 0.3) || ROADS.onRoad(x0, z0, 0.2) || ROADS.onRoad(x1, z1, 0.2)) { BROKEN.add(fenceKey(x0, z0)); continue; } // open where a drive crosses the trail
-      addPoly([x0 + nx, z0 + nz, x1 + nx, z1 + nz, x1 - nx, z1 - nz, x0 - nx, z0 - nz], y - 0.3, y + 1.2); polys[polys.length - 1].brk = { kind: 'wood', str: 2.5, key: fenceKey(x0, z0), col: (ri * 7) % 10 < 4 && !(ROADS.traced && ROADS.traced.has(ri)) ? 0xeceae4 : 0x9c8b74 }; }
+      addPoly([x0 + nx, z0 + nz, x1 + nx, z1 + nz, x1 - nx, z1 - nz, x0 - nx, z0 - nz], y - 0.3, y + 1.2); polys[polys.length - 1].wall = 1; polys[polys.length - 1].brk = { kind: 'wood', str: 2.5, key: fenceKey(x0, z0), col: (ri * 7) % 10 < 4 && !(ROADS.traced && ROADS.traced.has(ri)) ? 0xeceae4 : 0x9c8b74 }; }
    }
   });
   console.info('[edges] block walls', stats.wall, 'ranch fences', stats.ranch, 'estate gates', stats.gate);
@@ -4620,7 +4639,7 @@ async function buildWorld() {
   progress('Filling in ' + D.houses.length.toLocaleString() + ' houses from the photo…'); await tick();
   count = 0;
   for (const hs of D.houses) { if (PHS.phsSkip(hs[0], hs[1])) continue; addHouse(hs[0], hs[1], hs[2], hs[3], hs[4], hs[5], hs[6]); if (++count % 3000 === 0) { progress(`Building houses… ${count.toLocaleString()}`); await tick(); } } // PHS
-  cutDrives(); gradeFronts();
+  cutDrives(); gradeFronts(); settleTrees();
   { const t0 = performance.now(); SHOP_PLAN = planShops({ BLD, POIS, heightAt, open: (x, z) => inParkingLot(x, z) || offLimits(x, z, 0), isRetail: B => B.plan.type === 'shop' || B.plan.type === 'strip' || B.plan.type === 'bigbox', other: (x, z, B) => ROAD_FIT.inside(x, z) && !pip(x, z, B.flat) });
     console.info('[shops]', SHOP_PLAN.bays.length, 'storefronts in', SHOP_PLAN.centres.length, 'centres,', SHOP_PLAN.bays.filter(b => !b.fill).length, 'of them mapped stores,', Math.round(performance.now() - t0), 'ms'); }
   { const t0 = performance.now(); finishPads(); console.info('[pads]', PADS ? PADS.n : 0, 'terraces on graded lots: planned in', Math.round(PAD_MS), 'ms, added to the terrain in', Math.round(performance.now() - t0), 'ms'); POOL_GRID = null; }
@@ -6204,7 +6223,7 @@ function carHitWorld(v) {
 const BROKEN = new Set(); // keys of fence spans knocked down
 const fenceKey = (x, z) => Math.round(x * 4) + ',' + Math.round(z * 4);
 function breakFence(P, v, vn) {
-  const b = P.brk; P.dead = true; if (b.key) BROKEN.add(b.key);
+  const b = P.brk; P.dead = true; if (b.all) for (const Q of b.all) Q.dead = true; if (b.key) BROKEN.add(b.key); // (the run goes as one: b.all, its other stretches)
   const block = b.kind === 'block', x = (P.minx + P.maxx) / 2, z = (P.minz + P.maxz) / 2, y = heightAt(x, z);
   v.vel.multiplyScalar(block ? 0.5 : 0.84); // it takes speed out of you
   if (v.driver === 'player') { damageCar(v, block ? 14 + vn * 2.2 : 3 + vn * 0.5, 'player'); shake = Math.max(shake, block ? 0.8 : 0.3); }

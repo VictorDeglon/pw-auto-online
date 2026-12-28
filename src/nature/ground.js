@@ -198,7 +198,17 @@ float tfStand(vec2 p, float dist) {
 }
 float tfClover(vec2 p, float field) { return smoothstep(0.57, 0.72, tfN(tfT(p, 0.72, 15.3)) + (tfN(tfT(p, 5.1, 4.4)) - 0.5) * 0.34) * (1.0 - 0.7 * field); } // round patches of it, ragged at the edge
 // sun: the way to it over the ground, longer the lower it stands; pick: 0..1, this blade's own luck (0.5 where blades are too far to tell apart); h: tfStand there
-vec3 turf(vec2 p, float field, vec2 look, float dist, vec2 sun, float pick, float h, float well) { // well: how it does here, -1 straw .. 1 lush (paint.js)
+// a kept lawn (src/nature/kept.js): one tall fescue, fed and watered all year and cut every week. Deep green, even, the mower's passes in it; and still no carpet: a blade in sixty has gone to straw, a little of it is paler
+vec3 turfKept(vec2 p, vec2 look, float dist, vec2 sun, float pick, float h) {
+  float big = tfN(tfT(p, 0.11, 21.3)), mid = tfN(tfT(p, 0.55, 3.7)), w = 0.56, s = p.x / w + (mid - 0.5) * 0.07, up = smoothstep(-0.2, 0.2, sin(s * 3.14159)) * 2.0 - 1.0;
+  vec3 c = mix(vec3(0.063, 0.113, 0.047), vec3(0.106, 0.166, 0.074), smoothstep(0.08, 0.92, pick * 0.78 + mid * 0.22));
+  c = mix(c, vec3(0.134, 0.172, 0.082), smoothstep(0.62, 0.9, big + (pick - 0.5) * 0.4) * 0.4); c = mix(c, vec3(0.235, 0.215, 0.12), step(0.988, pick) * 0.5);
+  c *= 1.0 + up * -look.y * 0.11 * (1.0 - smoothstep(26.0, 80.0, dist)); // laid up the strip, then back down it
+  float sl = length(sun), lee = tfStand(p + sun / max(sl, 0.01) * 0.06, dist) - h; c *= (1.0 + (h - 0.6) * 0.5) * (1.0 - clamp(lee * min(sl, 1.6) * 0.45, -0.14, 0.26));
+  return c * (0.94 + 0.12 * big);
+}
+vec3 turf(vec2 p, float field, vec2 look, float dist, vec2 sun, float pick, float h, float well) { // well: how it does here, -1 straw .. 1 lush (paint.js); 2: a kept lawn
+  if (well > 1.5) return turfKept(p, look, dist, sun, pick, h);
   float lot = tfN(p * 0.036 + 40.1), big = tfN(tfT(p, 0.13, 21.3)), mid = tfN(tfT(p, 0.62, 3.7)), kin = tfN(tfT(p, 0.9, 61.7));
   // a watered lawn in the sun is a warm green, near (115, 140, 65) in photographs of Poway's parks; those are the more even, the yards each their own
   vec3 c = mix(vec3(0.186, 0.226, 0.126), vec3(0.22, 0.256, 0.144), smoothstep(0.3, 0.7, mix(lot, 0.55, field * 0.6) + (big - 0.5) * 0.3));
@@ -484,23 +494,23 @@ export function groundPatch(ground, opts = {}) {
         #else // the gullies are deep in brush, the spurs between them thin and pale
           { float wild = (1.0 - wRock) * (1.0 - wLawn) * (1.0 - wSand); dampK = smoothstep(0.1, 0.7, cutO) * wild; float sp = smoothstep(0.08, 0.4, -cutO) * wild; w.w += dampK * 0.6; w.w *= 1.0 - sp * 0.5; w.y *= 1.0 - dampK * 0.6; w.x += sp * 0.32; }
         #endif
-        float lawnZ = 0.0, xeri = 0.0, mulch = 0.0, field = 0.0;
+        float lawnZ = 0.0, xeri = 0.0, mulch = 0.0, field = 0.0, kept = keptAt(vWp.xz), cut = 0.0; // kept: a lawn cut level and edged (kept.js); cut: the spade's trench along its edges, and what lies past it
         if (gLandOn > 0.5 && all(lessThan(abs((vWp.xz - gLandR.xy) / gLandR.zw - 0.5), vec2(0.5)))) { // tended ground: lawn yards, parks and fields; dry gardens of granite and mulch
-          vec2 warp = vec2(gFbm2(vWp.xz * 0.33) - 0.5, gFbm2(vWp.xz * 0.33 + 7.3) - 0.5) * 2.4; // ragged, not ruled: lawns and gardens fray at their edges
+          vec2 warp = vec2(gFbm2(vWp.xz * 0.33) - 0.5, gFbm2(vWp.xz * 0.33 + 7.3) - 0.5) * 2.4 * (1.0 - 0.8 * kept); // ragged, not ruled: lawns and gardens fray at their edges
           vec4 land = texture2D(gLand, (vWp.xz + warp - gLandR.xy) / gLandR.zw);
           float lawnLot = step(0.5, land.a);
           float astray = w.z * (1.0 - min(1.0, land.r + land.g + smoothstep(0.05, 0.25, land.b))); w.z -= astray; w.w += astray * 0.75; w.y += astray * 0.25; // bright green away from any yard or park is a treetop in the sun, not a lawn
-          field = smoothstep(0.3, 0.6, land.g); lawnZ = max(land.g, land.r * lawnLot); xeri = land.r * (1.0 - lawnLot) * (1.0 - land.g);
+          field = smoothstep(0.3, 0.6, land.g); lawnZ = max(land.g, land.r * lawnLot); xeri = land.r * (1.0 - lawnLot) * (1.0 - land.g); if (kept > 0.5) { lawnZ = keptLawn(land); xeri = 0.0; wRock *= 1.0 - lawnZ; }
           float orch = smoothstep(0.1, 0.2, land.a) * (1.0 - smoothstep(0.3, 0.45, land.a)) * (1.0 - smoothstep(0.3, 0.7, (land.r + land.g) / max(land.a, 0.01))); // (a lawn's own edge passes through the same values, but with land.r beside it) an orchard's floor: deep leaf litter, raked soil showing through
           w = mix(w, vec4(0.62, 0.0, 0.0, 0.38) + vec4(-0.5, 0.0, 0.0, 0.5) * smoothstep(0.38, 0.6, gFbm2(vWp.xz * 0.24 + 17.0)), orch * (1.0 - wRock));
-          float wear = smoothstep(0.6, 0.78, gFbm2(vWp.xz * 0.21 + 3.7)) * (1.0 - land.g * 0.6); // worn and dried-out patches in the lawns
+          float wear = smoothstep(0.6, 0.78, gFbm2(vWp.xz * 0.21 + 3.7)) * (1.0 - land.g * 0.6) * (1.0 - kept); // worn and dried-out patches in the lawns
           xeri = max(xeri, lawnZ * wear * 0.7); lawnZ *= 1.0 - wear * 0.7;
           mulch = smoothstep(0.42, 0.62, gFbm2(vWp.xz * 0.28 + lawnLot * 31.0));
           w = mix(w, vec4(1.0 - mulch, 0.0, 0.0, mulch), xeri * (1.0 - wRock));
           w = mix(w, vec4(0.0, 0.0, 1.0, 0.0), lawnZ * (1.0 - wRock));
         }
         // what was painted here (src/nature/paint.js): where the turf is worn it's earth, thatch at its edges; a run through the wild grass is trodden bare
-        vec4 pt = dd < 130.0 ? paintAt(vWp.xz) : vec4(0.0); float bare = clamp(pt.w + max(0.0, -pt.x) * 0.3, 0.0, 1.0); bare = smoothstep(0.22, 0.72, bare + (gNoise(vWp.xz * 6.3) - 0.5) * 0.36 + (gNoise(vWp.xz * 17.0 + 4.0) - 0.5) * 0.2) * (1.0 - wRock); float lawnBare = bare * lawnZ, dent = smoothstep(0.1, 0.3, -pt.z) * step(0.02, pt.w), rim = dent * smoothstep(0.1, 0.34, pt.w) * (1.0 - smoothstep(0.5, 0.86, pt.w)); // (dent: trodden or driven in, so it lies lower, with a soft fall at each side; rim: the loose stuff pushed to its edges)
+        vec4 pt = dd < 130.0 ? paintAt(vWp.xz) : vec4(0.0); if (kept > 0.5) { cut = step(0.5, pt.y) * lawnZ * (1.0 - smoothstep(0.03, 0.05, pt.z + (gNoise(vWp.xz * 31.0) - 0.5) * 0.022)) * (1.0 - smoothstep(60.0, 90.0, dd)); w = mix(w, vec4(0.35, 0.0, 0.0, 0.65), cut); pt = vec4(0.0); } float bare = clamp(pt.w + max(0.0, -pt.x) * 0.3, 0.0, 1.0); bare = smoothstep(0.22, 0.72, bare + (gNoise(vWp.xz * 6.3) - 0.5) * 0.36 + (gNoise(vWp.xz * 17.0 + 4.0) - 0.5) * 0.2) * (1.0 - wRock); float lawnBare = bare * lawnZ, dent = smoothstep(0.1, 0.3, -pt.z) * step(0.02, pt.w), rim = dent * smoothstep(0.1, 0.34, pt.w) * (1.0 - smoothstep(0.5, 0.86, pt.w)); // (dent: trodden or driven in, so it lies lower, with a soft fall at each side; rim: the loose stuff pushed to its edges)
         if (bare > 0.0) { w = mix(w, vec4(0.86, 0.1, 0.0, 0.04), bare * max(lawnZ, step(0.01, pt.w) * (1.0 - xeri))); if (pt.w > 0.02) { float e = 0.16, k = mix(0.055, -0.095, dent) * (1.0 - smoothstep(20.0, 60.0, dd)); Nw = normalize(Nw + vec3(pt.w - paintAt(vWp.xz + vec2(e, 0.0)).w, 0.0, pt.w - paintAt(vWp.xz + vec2(0.0, e)).w) / e * k); } } // (loose earth stands up a little: a gopher's mound)
         float hollow = 0.0;
         #ifdef CORE_LAND
@@ -531,9 +541,9 @@ export function groundPatch(ground, opts = {}) {
           #if NUM_DIR_LIGHTS > 0
             vec3 sW = (vec4(directionalLights[0].direction, 0.0) * viewMatrix).xyz; sH = sW.xz / max(sW.y, 0.2);
           #endif
-          cLawn = turf(vWp.xz, field, look / max(length(look), 0.5), dd, sH, mix(tfN(tfT(vWp.xz, 47.0, 3.0)), 0.5, smoothstep(5.0, 22.0, dd)), clamp(tfStand(vWp.xz, dd) + pt.y * 0.28, 0.0, 1.0), pt.z); 
+          cLawn = turf(vWp.xz, field, look / max(length(look), 0.5), dd, sH, mix(tfN(tfT(vWp.xz, 47.0, 3.0)), 0.5, smoothstep(5.0, 22.0, dd)), kept > 0.5 ? mix(tfStand(vWp.xz, dd), 0.62, 0.65) : clamp(tfStand(vWp.xz, dd) + pt.y * 0.28, 0.0, 1.0), kept > 0.5 ? 2.0 : pt.z); 
           #ifndef CORE_LAND // watered ground along a freeway or a park's edge: iceplant and tired grass, more olive than a kept lawn, dry in places
-            cLawn = mix(cLawn * vec3(1.0, 0.7, 0.9), cDry, 0.25 + 0.5 * smoothstep(0.45, 0.7, gFbm2(vWp.xz * 0.09 + 21.0)));
+            if (kept < 0.5) cLawn = mix(cLawn * vec3(1.0, 0.7, 0.9), cDry, 0.25 + 0.5 * smoothstep(0.45, 0.7, gFbm2(vWp.xz * 0.09 + 21.0)));
           #endif
         }
         float chapK = smoothstep(25.0, 220.0, dd) * (1.0 - urb) * (1.0 - xeri) * (1.0 - lawnZ); // past the first few metres, dark wild ground is the chaparral standing on it, not its litter
@@ -589,7 +599,7 @@ export function groundPatch(ground, opts = {}) {
           // each layer's texture over its own colour: the texture divided by its mean colour adds the structure
           vec3 dD = L1.rgb / gMean[1], dL = L2.rgb / gMean[2], dR = LR.rgb / gMean[4];
           float lumD = dot(dD, vec3(0.2126, 0.7152, 0.0722)), lumL = dot(dL, vec3(0.2126, 0.7152, 0.0722));
-          vec3 cTurf = mix(mix(vec3(0.15, 0.12, 0.06), cLawn * vec3(0.8, 0.7, 0.75), 0.35 + 0.5 * field), cLawn, smoothstep(0.12, 0.34, L2.a)) * mix(0.62, 1.1, smoothstep(0.1, 0.5, L2.a)) * mix(1.0, mix(0.5, 1.0, smoothstep(4.0, 26.0, dd)), gBlades); // (under real blades it is dark down there) // the brown thatch down between the blades, in their shade
+          vec3 cTurf = mix(mix(vec3(0.15, 0.12, 0.06), cLawn * vec3(0.8, 0.7, 0.75), max(0.35 + 0.5 * field, kept * 0.9)), cLawn, smoothstep(0.12, 0.34, L2.a)) * mix(0.62, 1.1, smoothstep(0.1, 0.5, L2.a)) * mix(1.0, mix(0.5, 1.0, smoothstep(4.0, 26.0, dd)), gBlades); // (under real blades it is dark down there) // the brown thatch down between the blades, in their shade
           vec3 near = b.x * sC * v0 + b.y * cDry * v1 * mix(vec3(lumD), dD, 0.25) + b.z * cTurf * pow(max(lumL, 0.05), 0.75) * mix(vec3(1.0), clamp(dL / max(lumL, 0.05), 0.7, 1.35), 0.25) + br * cRock * mix(vec3(dot(dR, vec3(0.333))), dR, 0.4);
           near += b.w * v3 * mix(L3.rgb * 0.85, cLitFar, chapK); // leaf litter and mulch in their own colour
           near *= mix(1.0, 0.42 + 0.58 * sunK, 1.0 - b.z - br); // the small shadows of stones and clods, and of a crack's own lip
@@ -599,7 +609,7 @@ export function groundPatch(ground, opts = {}) {
           vec3 nGround = normalize(T * nT.x + B * nT.y + Nw * nT.z);
           gNormalW = normalize(mix(Nw, normalize(nGround * (1.0 - br) + nR * br), gF));
         }
-        diffuseColor.rgb = col;
+        diffuseColor.rgb = col * (1.0 - 0.5 * cut);
         { float afar = smoothstep(90.0, 620.0, dd) * (1.0 - urb) * (1.0 - wSand) * (1.0 - clamp(w.z, 0.0, 1.0)) * (1.0 - lawnZ); // the wild hills from afar: grey-brown brush, pale granite between it
           float cliff = clamp(wRock, 0.0, 1.0) * smoothstep(50.0, 240.0, dd) * (1.0 - urb); if (max(afar, cliff) > 0.0) { float gran = smoothstep(-900.0, 900.0, vWp.x + 500.0 - vWp.z * (vWp.z < 0.0 ? 0.7 : 0.2375)), lit = dot(col, vec3(0.2126, 0.7152, 0.0722)), crop = smoothstep(0.58, 0.72, gFbm2(vWp.xz * 0.055 + 90.0) * 0.6 + gNoise(vWp.xz * 0.23 + 8.0) * 0.4 + min(0.1, rise * 0.16));
             vec3 g = mix(col, lit * mix(vec3(1.14, 0.985, 0.77), vec3(1.24, 0.98, 0.6), smoothstep(400.0, 1300.0, dd)), mix(0.4, 0.74, gran)); g = mix(g, mix(vec3(0.235, 0.203, 0.178), vec3(0.098, 0.09, 0.064), smoothstep(0.4, 0.6, gFbm2(vWp.xz * 0.11 + 47.0))) * (0.85 + 0.3 * macro), clamp(wRock, 0.0, 1.0) * 0.86 * gran);
