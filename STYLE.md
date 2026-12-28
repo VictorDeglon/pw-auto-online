@@ -83,7 +83,9 @@ Real Poway, at real scale, in sun-baked colour. Nothing toy-like, nothing plasti
   - bloom belongs to lights: only what is brighter than white glows (a bulb, a lens, a tail lamp, neon, a lit sign, the sun on chrome or water), in its
     own colour, tight round the source with a wide faint skirt, by day as by night. It never lies over the rest of the picture as a veil: a wall, a cloud
     or a white car doesn't bloom. What's many times brighter also throws a short six-pointed star, a little coloured at its tips
-  - street lamps are cobra heads: most streets white LED (4000 K), older ones amber sodium behind a glass bowl. They don't come on
+  - street lamps are four kinds, a street at a time: white LED (4000 K) with separate diodes, amber sodium cobra heads, long low-pressure
+    boxes, and caged globes on iron posts in the old quarters. Their glass is looked through: by day you can read the bulb, its arc and its
+    wire; by night the arc is a thin white-hot core and the glass only glows, never a white plate. They don't come on
     together: each strikes when its own cell says it's dark, stutters, and warms up over some seconds, sodium from a dull pink.
     About one in fifty is failing and cycles. The light they throw does what the bulb does. A few moths at each on warm nights
   - indoors: clear bulbs with a filament you can see, frosted ones, tubes behind their lens, neon in bent glass. Neon hums (a few
@@ -292,6 +294,10 @@ horizon line, not in leather, wood, badges or emoji.
     ends) is paved, while a roundabout keeps its round island whole (`node tools/world/roadcheck.mjs --bare`)
   - a median under 1.9 m is concrete; a wider one in town is planted (`src/nature/medians.js`): tan gravel or bark, never lawn, with low
     drought-hardy plants in drifts and a row of trees from 2.6 m; nothing tall within 14 m of its ends, no tree within 24
+  - where there is room the two halves of a divided road in town bow apart between crossings (`tools/world/islands.mjs` into `data/roads.json`
+    `isl`), a stretch more, a stretch less, some not at all, up to 7.6 m; never faster than one metre in twenty-two, back together 10 to 46 m before
+    a crossing, bridge or end. A wide island is a small dry garden: big trees in a loose double row, something flowering or a queen palm between
+    them, sages and toyon waist high down the middle, low plants along the curbs, a few boulders sunk into the ground
   - nothing stands in a median but its plants, its KEEP RIGHT sign and the signals: hydrants, lamps, poles, boxes and painted curbs
     keep to the outer curb. No walk crosses one, a drive stops at the edge of the street, and the gaps between the two halves of a
     divided street are asphalt, never bare dirt
@@ -748,9 +754,10 @@ Tried out on paper, steel and clay. Nothing here adds blood or wounds; what a hi
 - **Fountains:** tiered cast stone, water sheeting off each bowl, a jet, spray, on a round paved court.
 - **Creeks** (`src/world/streams.js`, traced from the terrain by `src/world/streamtrace.js` into `data/streams.json`):
   they run in the valley bottoms where the land drains, not where a map says, and go under roads and lots through
-  culverts. Clear tea-brown water, green-dark where it's deepest, the sand and cobbles of the bed showing at the edges,
+  culverts. Clear tea-brown water, olive-dark where it's deepest, the sand and cobbles of the bed showing at the edges,
   a band of dark wet sand either side and no grass in the bed. The ripples run downstream on a flow map, faster down
-  steep stretches, where it turns to white water and throws spray. Seasonal like the real ones: full after the winter
+  steep stretches, where it breaks into a lace of grey-white bubbles with the dark water in its holes (never a solid
+  white patch) and throws spray. Seasonal like the real ones: full after the winter
   rains, by late summer a thread of water and pools in a dry bed.
 
 ## Streets, edges and nature

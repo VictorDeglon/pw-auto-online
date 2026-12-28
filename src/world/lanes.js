@@ -198,11 +198,26 @@ export function applyLanes(D, R, { clear, density }) {
     const dens = Math.max(density(p[m], p[m + 1]), density(p[0], p[1]), density(p[p.length - 2], p[p.length - 1])), town = t >= 1 && (dens >= 2.5 || (t <= 2 && dens >= 1.2) || !!(s && (s[0] || s[1]))), opt = { town, sep: R.sep[i] || 0, fast: (r[4] || 0) >= 50 };
     let X = section(base, t, opt); if (clear) { const w = clear(X.w, (X.F.length + X.B.length) * 2.7 + 0.4, t <= 2 ? 3.1 : 2.6, p); if (w < X.w - 0.01) { X = section(base, t, { ...opt, room: w }); stats.squeezed++; } }
     if (v >= 0 && (v & 1)) X = turned(X); r[2] = X.w; r.x = X; r.town = town; r.rec = base; stats.roads++; if (X.pk) stats.pockets++; });
+  if (R.isl) stats.islands = bowApart(D, R.isl, er); // (the two halves of a divided road part for a wider island, where there is room: tools/world/islands.mjs)
   stats.tapers = planTapers(D.roads, R.signals);
   const edge = i => { const v = er[i]; if (!(v >= 0)) return null; const r = D.roads[v >> 1]; return r.x ? [v & 1 ? turned(r.x) : r.x, r[2], r] : null; };
   const bans = R.bans.map(([f, n, g, k]) => [moved.get(f * 131072 + n) ?? f, n, moved.get(g * 131072 + n) ?? g, k]);
   for (const k of ['stops', 'yields', 'signals', 'meters', 'crossings', 'bumps', 'speeds']) D[k] = R[k];
   return { edge, bans, stats, nR, nE };
+}
+// A divided road's half drawn aside (isl: { road: [[metres along it, metres to its right], ...] }), its traffic's lines and the points they join at with it. Nothing moves at a crossing, a bridge or an end.
+export function bowApart(D, isl, er) {
+  const of = new Map(), moved = new Map(); let n = 0; er.forEach((v, e) => { if (v >= 0 && isl[v >> 1] && D.edges[e]) { let l = of.get(v >> 1); if (!l) of.set(v >> 1, l = []); l.push(e); } });
+  for (const key in isl) { const i = +key, r = D.roads[i], l = isl[key]; if (!r || !r[3]) continue; const p = r[3], S = [0]; for (let k = 2; k < p.length; k += 2) S.push(S[S.length - 1] + Math.hypot(p[k] - p[k - 2], p[k + 1] - p[k - 1])); const len = S[S.length - 1], N = S.length; if (Math.abs(len - l[l.length - 1][0]) > 3) continue; // (made for another line)
+    const w = s => { let k = 1; while (k < l.length - 1 && l[k][0] < s) k++; const [a, u] = l[k - 1], [b, v] = l[k]; return u + (v - u) * Math.max(0, Math.min(1, (s - a) / (b - a || 1))); }, tan = k => { const a = Math.max(0, k - 1), b = Math.min(N - 1, k + 1), x = p[b * 2] - p[a * 2], z = p[b * 2 + 1] - p[a * 2 + 1], q = Math.hypot(x, z) || 1; return [x / q, z / q]; };
+    const put = s => { let k = 1; while (k < N - 1 && S[k] < s) k++; const f = Math.max(0, Math.min(1, (s - S[k - 1]) / (S[k] - S[k - 1] || 1))), a = tan(k - 1), b = tan(k); let x = a[0] + (b[0] - a[0]) * f, z = a[1] + (b[1] - a[1]) * f; const q = Math.hypot(x, z) || 1, m = w(s); x /= q; z /= q; return [s, p[k * 2 - 2] + (p[k * 2] - p[k * 2 - 2]) * f - z * m, p[k * 2 - 1] + (p[k * 2 + 1] - p[k * 2 - 1]) * f + x * m, m]; };
+    const all = [...S.map(s => put(s))]; for (const [s] of l) if (w(s) > 0.02 && !S.some(v => Math.abs(v - s) < 2)) all.push(put(s)); all.sort((a, b) => a[0] - b[0]);
+    const find = (x, z) => { let b = 1e9, bs = 0; for (let k = 1; k < N; k++) { const ax = p[k * 2 - 2], az = p[k * 2 - 1], dx = p[k * 2] - ax, dz = p[k * 2 + 1] - az, f = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))), d = Math.hypot(ax + dx * f - x, az + dz * f - z); if (d < b - 0.01) { b = d; bs = S[k - 1] + (S[k] - S[k - 1]) * f; } } return [bs, b]; };
+    for (const e of of.get(i) || []) { const E = D.edges[e], q = E[6], [a, da] = find(q[0], q[1]), [b, db] = find(q[q.length - 2], q[q.length - 1]); if (da > 1.5 || db > 1.5 || Math.abs(a - b) < 1) continue; const lo = Math.min(a, b), hi = Math.max(a, b), A = put(a), B = put(b), mid = all.filter(v => v[0] > lo + 0.5 && v[0] < hi - 0.5); if (a > b) mid.reverse(); E[6] = [A[1], A[2], ...mid.flatMap(v => [v[1], v[2]]), B[1], B[2]];
+      if (A[3] > 0.01) moved.set(E[0], [A[1], A[2]]); if (B[3] > 0.01) moved.set(E[1], [B[1], B[2]]); }
+    r[3] = all.flatMap(v => [v[1], v[2]]); n++; }
+  for (const [k, [x, z]] of moved) { D.nodes[k * 2] = x; D.nodes[k * 2 + 1] = z; } if (moved.size) for (const E of D.edges) { const q = E[6], a = moved.get(E[0]), b = moved.get(E[1]); if (a) { q[0] = a[0]; q[1] = a[1]; } if (b) { q[q.length - 2] = b[0]; q[q.length - 1] = b[1]; } }
+  return n;
 }
 // how built-up a place is: footprint area within ~150 m, in houses of 250 m2 (as src/world/roadsurface.js counts it, which decides the curbs)
 export function densityOf(buildings, BG = 50) {

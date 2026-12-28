@@ -29,11 +29,15 @@ function legs(x, z, r) { nl = 0; const c = cells.get(key(Math.floor(x / G), Math
 const best = () => { let b = LEG[0]; for (let i = 1; i < nl; i++) if (LEG[i].d < b.d) b = LEG[i]; return b; };
 // the lowest any trail lies within r of here (a triangle that size must not lie over it); null: none there
 export const lowest = (x, z, r) => { const c = cells.get(key(Math.floor(x / G), Math.floor(z / G))); if (!c) return null; let y = 1e9; for (const [id, i0, i1] of c) { const { X, Z, H } = LINES[id]; for (let i = i0; i <= i1; i++) if (H[i] < y && (X[i] - x) ** 2 + (Z[i] - z) ** 2 < r * r) y = H[i]; } return y < 1e9 ? y : null; };
+// is there a trail's own strip of rock here (trailmesh.js)? Past its ends there is none
+export const onStrip = (x, z, r = 8) => { if (!legs(x, z, r)) return false; const b = best(); return b.i > 0.4 && b.i < b.t.len - 0.4; };
 export const near = (x, z, r = REACH) => legs(x, z, r) ? { ...best() } : null;
 // the bank over the path, e metres from its edge: a cut slope with a crumbled foot; in a slot a wall, that opens out over your head
 const cut = (e, q, x, z) => { const k = 0.8 + 0.4 * lump(x / 2.3, z / 2.3), a = e < 0.3 ? e * 0.55 : 0.165 + (e - 0.3) * 1.35 * k; if (q <= 0) return a; const b = e < 0.75 ? e * 7.4 : 5.55 + (e - 0.75) * 1.5 * k; return mix(a, b, q); };
 // and the slope under it: a trodden shoulder, then down as steep as the rock stands
 const fill = (e, x, z) => e < 0.4 ? e * 0.12 : 0.05 + (e - 0.4) * (e < 1.3 ? 0.8 : 1.0) * (0.8 + 0.4 * lump(x / 3.1 + 9, z / 3.1)) + Math.max(0, e - 1.3) * 1.5;
+// what the weather has made of the banks: hard beds that stand out as steps, soft ones gone back between them, runnels, lumps. By the place and the height alone, so two passes of a trail and the cliff behind them have the same
+const rough = (x, z, y) => { const b = y + z * 0.009 + x * 0.014 + (lump(x / 5.3 + 40, z / 5.3) - 0.5) * 0.9, h = 0.62, k = Math.floor(b / h), f = b / h - k, hard = sm(0.3, 0.62, lump(k * 3.7 + 5, (x + z) / 11)); return h * (sm(0.3, 0.78, f) - f) * hard * 0.95 + (lump(x / 1.15 + 9, z / 1.15) - 0.5) * 0.3 + (lump(x / 0.47, z / 0.47 + 31) - 0.5) * 0.09 - 0.34 * sm(0.8, 0.97, 1 - Math.abs(2 * lump(x / 2.7 + 21, z / 2.7) - 1)); };
 const DITCH = [1.15, 1.35]; // under the plank: half its width along the path, how deep
 export function shape(x, z, y, dem) { y = flatRock(x, z, y); if (!legs(x, z, REACH)) return y; const b = best(), y0 = y, fade = 1 - sm(REACH - 6, REACH, b.d); if (fade <= 0) return y;
   // by Flat Rock the bluff stands further out than the one we made up from the data: a bench of sandstone, that carries the last hundred metres
@@ -42,7 +46,7 @@ export function shape(x, z, y, dem) { y = flatRock(x, z, y); if (!legs(x, z, REA
   for (let i = 0; i < nl; i++) { const q = LEG[i], e = Math.max(0, q.d - q.t.wide(q.i)); y = Math.max(y, q.h - fill(e, x, z)); }
   // the slot runs between two fins of sandstone, whatever the coarse data makes of the slope; the gully between two shoulders
   for (let i = 0; i < nl; i++) { const q = LEG[i], a = q.t.inSlot(q.i), g = a ? 0 : q.t.tight(q.i); if (a + g <= 0) continue; const e = Math.max(0, q.d - q.t.wide(q.i)), n = lump(q.i / 6.5 + 60, q.side * 7 + 20), H = a ? a * (4.6 + 3.4 * n) - Math.max(0, e - 1.9 - 1.6 * n) * 1.75 : g * (3.6 + 2.6 * n) - Math.max(0, e - 2.6) * 0.95; y = Math.max(y, q.h + Math.min(cut(e, q.t.tight(q.i), x, z), H)); }
-  { const e = Math.max(0, b.d - b.t.wide(b.i)); y = Math.max(b.h - e * 6, Math.min(b.h + e * 7.4, y)); }
+  { const e = Math.max(0, b.d - b.t.wide(b.i)), k = sm(0.12, 0.8, e) * (1 - sm(13, 17, b.d)) * (1 - b.t.inSlot(b.i) * (1 - sm(3, 6, e))) * sm(0.15, 0.9, Math.abs(y - b.h)) * sm(2.6, 4, y); if (k > 0) y += rough(x, z, y) * k; y = Math.max(b.h - e * 6, Math.min(b.h + e * 7.4, y)); }
   if (b.t.plank && Math.abs(b.i - b.t.plank) < 4 && b.d < 9) { const a = Math.abs(b.i - b.t.plank + (lump(b.d * b.side / 1.7, 5) - 0.5) * 0.7 * sm(0.3, 2, b.d)); y = Math.min(y, b.h + 0.02 - DITCH[1] * (1 - sm(DITCH[0] - 0.35, DITCH[0], a)) - 0.12 * Math.min(4, b.d) * (1 - sm(DITCH[0] - 0.2, DITCH[0], a)) + (a > DITCH[0] ? 9 : 0)); } // a gully across the path, a man's leg deep, falling away to one side
   return mix(y0, y, fade); }
 // what is trodden: hollow in the middle, a rut the rain has found, never quite even
@@ -52,8 +56,8 @@ export function at(x, z, y) { if (!legs(x, z, 3)) return y; const b = best(), L 
 export const under = (x, z, m = 0) => { if (m > REACH - 2) m = REACH - 2; if (!legs(x, z, 1.4 + m)) return 0; const b = best(); return b.d < b.t.wide(b.i) + 0.45 + m ? 0.5 : 0; };
 export const keep = (x, z, r = 0) => { if (!legs(x, z, 2.4 + r)) return false; const b = best(); return b.d < b.t.wide(b.i) + 0.35 + r + 0.9 * b.t.tight(b.i); };
 // is this mapped path one of them?
-export const on = (x, z) => legs(x, z, 2.2) > 0;
+export const on = (x, z) => { if (!legs(x, z, 2.2)) return false; const b = best(); return b.i < b.t.len - 3; }; // (not its last steps: the street it starts from stays whole)
 // 0..1: how quiet the bluff's own ledges have to be here, so its wall and the trail's banks meet (bluff.js)
-export const calm = (x, z) => legs(x, z, 11) ? 1 - sm(6.5, 11, best().d) : 0;
+export const calm = (x, z) => legs(x, z, 15) ? 1 - sm(10, 15, best().d) : 0;
 export const boxes = LINES.map(L => { const b = [1e9, 1e9, -1e9, -1e9]; for (let i = 0; i < L.N; i++) { b[0] = Math.min(b[0], L.X[i] - 3); b[1] = Math.min(b[1], L.Z[i] - 3); b[2] = Math.max(b[2], L.X[i] + 3); b[3] = Math.max(b[3], L.Z[i] + 3); } return b; });
 export { FLAT };

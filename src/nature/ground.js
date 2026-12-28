@@ -442,6 +442,7 @@ export function groundPatch(ground, opts = {}) {
           float j = (gNoise(vWp.xz * 0.47 + 5.5) - 0.5) * 0.55 + (gNoise(vWp.xz * 0.13 + 9.1) - 0.5) * 0.5; if (dd < 500.0) j += (gNoise(vWp.xz * 1.6 + 2.2) - 0.5) * 0.35; lum *= 1.0 + j * 0.85; green += j * 0.035; }
         float rise = length(Nw.xz) / max(Nw.y, 0.05), thin = smoothstep(0.42, 0.8, rise + (gFbm2(vWp.xz * 0.12 + 71.0) - 0.5) * 0.3); // metres up in one across; and how far the soil has thinned on it: stones first, then the rock itself (the cliffs, src/world/cliffs.js, stand where rise passes 0.72)
         float steep = smoothstep(0.6, 1.0, rise + (gFbm2(vWp.xz * 0.16 + 13.0) - 0.5) * 0.42);
+        if (gLandOn > 0.5) { float built = texture2D(gLand, (vWp.xz - gLandR.xy) / gLandR.zw).b; steep *= 1.0 - 0.92 * built; thin *= 1.0 - 0.6 * built; } // among streets and yards a short steep bit is a graded bank of earth or the dip behind a curb, never bedrock
         // layer weights from the photo (thresholds calibrated on the NAIP tiles, tools/nature/README.md):
         // lawn = bright saturated green; litter = dark or olive (chaparral, oak canopy, shade);
         // dry grass = golden mid-tones; soil = bright or grey (trails, graded lots, DG yards);
@@ -546,7 +547,7 @@ export function groundPatch(ground, opts = {}) {
         chapC *= (0.8 + 0.4 * macro2) * mix(0.55, 1.3, smoothstep(0.25, 0.72, canopy)) * bA.rgb;
         chapC = mix(chapC, cSoil * vec3(0.82, 0.78, 0.73), (1.0 - smoothstep(0.24, 0.5, canopy)) * mix(0.2, 0.9, south));
         vec3 cLitFar = mix(gMean[3] * vec3(0.78, 0.86, 0.92), chapC, chapK);
-        vec3 cRock = gMean[4] * vec3(1.0, 1.08, 1.24) * (0.9 + 0.2 * macro) * bD.rgb;
+        vec3 cRock = gMean[4] * vec3(1.04, 1.03, 1.0) * (0.9 + 0.2 * macro) * mix(vec3(dot(bD.rgb, vec3(0.333))), bD.rgb, 0.6); // (tan, as Poway's granite weathers: a neutral grey reads as blue slate beside this soil)
         { float bx = vWp.z < 0.0 ? -500.0 + vWp.z * 0.7 : -500.0 + vWp.z * 0.2375; cRock = mix(cRock, vec3(0.37, 0.265, 0.15) * (0.82 + 0.36 * gNoise(vec2(vWp.x * 0.02 + vWp.z * 0.02, vWp.y * 1.7))), (1.0 - smoothstep(-900.0, 900.0, vWp.x - bx)) * 0.85); } // the mesas' sandstone, west of the granite (cliffs.js sandAt)
         vec3 col = (w.x * cSoil + w.y * cDry + w.z * cLawn + w.w * cLitFar + wRock * cRock) / max(w.x + w.y + w.z + w.w + wRock, 1e-3);
         if (dd < 220.0) { // lumpy, everywhere but on tended turf and sand
@@ -578,7 +579,7 @@ export function groundPatch(ground, opts = {}) {
             if (kCrack > 0.01) { float dk = kCrack * (1.0 - smoothstep(24.0, 60.0, dd) * 0.5); float up = smoothstep(0.16, 0.52, L0.a); sC *= mix(1.0, mix(0.28, 1.0, up), dk); gPit = dk * (1.0 - up); } } // the cracks go down into the dark
           if (w.y > 0.01) { L1 = gLayer(1, pp, n1); v1 = gCav; }
           if (w.z > 0.01) L2 = gLayer(2, pp, n2);
-          if (w.w > 0.01) { L3 = gLayer(3, pp, n3); v3 = gCav; float kl = kLeaf * (1.0 - xeri); if (kl > 0.01) { vec3 nk; vec4 Lk = gLayer(9, pp, nk); float t = clamp((kl * 2.0 - 1.0 + (gNoise(pp * 2.7 + 5.0) - 0.5) * 0.8) * 0.8 + (Lk.a - L3.a) * 1.3 + 0.5, 0.0, 1.0); { float g = dot(Lk.rgb, vec3(0.3, 0.55, 0.15)); Lk.rgb = mix(g * vec3(1.16, 0.98, 0.76), Lk.rgb, 0.22); } /* oak and brush drop grey-brown leaves here, not a red autumn's */ L3 = mix(L3, vec4(mix(Lk.rgb / gMean[9] * gMean[3], Lk.rgb * vec3(0.86, 1.02, 1.12), 0.33), Lk.a), t); n3 = normalize(mix(n3, nk, t)); v3 = mix(v3, gCav, t); } }
+          if (w.w > 0.01) { L3 = gLayer(3, pp, n3); v3 = gCav; float kl = kLeaf * (1.0 - xeri); if (kl > 0.01) { vec3 nk; vec4 Lk = gLayer(9, pp, nk); float t = clamp((kl * 2.0 - 1.0 + (gNoise(pp * 2.7 + 5.0) - 0.5) * 0.8) * 0.8 + (Lk.a - L3.a) * 1.3 + 0.5, 0.0, 1.0); vec3 mL = gMean[9]; /* (the mean goes grey with them: divided by the old red one they came out slate blue) */ { float g = dot(Lk.rgb, vec3(0.3, 0.55, 0.15)); Lk.rgb = mix(g * vec3(1.16, 0.98, 0.76), Lk.rgb, 0.22); mL = mix(dot(gMean[9], vec3(0.3, 0.55, 0.15)) * vec3(1.16, 0.98, 0.76), gMean[9], 0.22); } /* oak and brush drop grey-brown leaves here, not a red autumn's */ L3 = mix(L3, vec4(mix(Lk.rgb / mL * gMean[3], Lk.rgb * vec3(0.86, 1.02, 1.12), 0.33), Lk.a), t); n3 = normalize(mix(n3, nk, t)); v3 = mix(v3, gCav, t); } }
           if (wRock > 0.01) LR = gRock(vWp, Nw, nR);
           // height blend: the layer whose texture stands higher wins at the transition
           vec4 h4 = vec4(L0.a, L1.a, L2.a, L3.a) * 0.6 + w * 1.0; float hr = LR.a * 0.6 + wRock;
