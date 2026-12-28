@@ -881,6 +881,7 @@ export class RoadSurface {
   _stripAt(q, x, z, terrainAt, meshAt, lotAt) {
     const ri = q.road; if (!this.hasApron(ri)) return null;
     const R = this.apronRings(ri), dd = q.d - this.apronEdge(ri, q.s); if (dd < 0 || dd > R[R.length - 1]) return null;
+    { const J = this.cuts && this.cuts[ri], C = J && J[(x - q.cx) * -q.tz + (z - q.cz) * q.tx > 0 ? '1' : '-1'], v = q.s; if (C) for (const c of C) if (v > c[0] && v < c[1]) { if (this.medianAt(x, z)) return null; break; } } // (along the ground between two carriageways no strip is laid: that is)
     const cx = q.cx, cz = q.cz, d = q.d || 1, ux = (x - cx) / d, uz = (z - cz) / d, e = this.apronEdge(ri, q.s), curb = !!this.curb[ri]; // (copied: the calls below move this._q)
     let k = 0; while (k < R.length - 2 && dd > R[k + 1]) k++;
     let cut = -1; for (let j = 1; j <= k + 1 && cut < 0; j++) if (this.apronStop(cx + ux * (e + R[j]), cz + uz * (e + R[j]), ri, lotAt)) { if (!this.shelf) return null; cut = this.apronCut(cx + ux * e, cz + uz * e, ux, uz, R, j, ri, lotAt); if (dd > cut) return null; k = j - 1; } // stopped on the way out: no strip here

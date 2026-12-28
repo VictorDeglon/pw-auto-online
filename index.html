@@ -2242,7 +2242,8 @@ function* ribbonSteps(gb, p, width, off, lift, col, texW, mid, u0 = 0, hw = 0) {
   if (hw) seams(gb, from, hw, V[0] * texW, along);
 }
 // where the asphalt's strips part: down the middle, and 2 m to each side of it, where its round crown goes over into the straight fall (roadsurface.js CREST)
-const crowned = (u0, u1) => { const c = [u0, ...[-2, 0, 2].filter(v => v > u0 + 0.6 && v < u1 - 0.6), u1]; return c.slice(1).map((v, i) => [c[i], v]); };
+// A wide one parts once more, 7 m out: where another road runs in the fall isn't straight, and one flat piece 11 m across lay up to 14 cm under the wheels
+const crowned = (u0, u1) => { const c = [u0, ...[-7, -2, 0, 2, 7].filter(v => { const e = v === 7 || v === -7 ? 2.5 : 0.6; return v > u0 + e && v < u1 - e; }), u1]; return c.slice(1).map((v, i) => [c[i], v]); };
 // A curbed street's edge on side sg of the line p, as the regional standard drawings pour it (STYLE.md): the gutter pan, the curb's
 // face leaning back, and the walk level behind it. The walk is one strip, two where it isn't flat across (a drive's cut).
 // The concrete's shader (src/world/surfaces.js walkMaterial) goes by the uv's x: 0 and up, metres back from the curb's foot on a walk (4 and
