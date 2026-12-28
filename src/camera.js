@@ -26,7 +26,7 @@ export function builtRay(list, ox, oy, oz, ux, uy, uz, max, r) {
 export function createFollow(w) {
   const F = { x: 0, y: 0, z: 0, lx: 0, ly: 0, lz: -1, near: 0.5, gap: 9, now: 3, hide: false, sweeps: 0 };
   const L = []; let n = 0; const C = []; let cars = 0; // the solids and the cars around you this frame
-  let fresh = true, bx = 0, by = 0, bz = 0, fy = 0, eye = HEAD, D = FOOT.walk, side = FOOT.side, s = 0, held = 0, px = 0, pz = 0, vx = 0, vz = 0, nearHold = 0, nearI = 0, trees = 0; const T = [];
+  let fresh = true, bx = 0, by = 0, bz = 0, fy = 0, eye = HEAD, D = FOOT.walk, side = FOOT.side, s = 0, held = 0, px = 0, pz = 0, vx = 0, vz = 0, spin = 0, lastYaw = 0, nearHold = 0, nearI = 0, trees = 0; const T = [];
   // what stands within R of (x, z)
   function gather(x, z, R, mine) {
     n = 0; trees = 0; cars = 0; const st = w.stamp(), S = w.CELL, x0 = Math.floor((x - R) / S), x1 = Math.floor((x + R) / S), z0 = Math.floor((z - R) / S), z1 = Math.floor((z + R) / S);
@@ -104,18 +104,19 @@ export function createFollow(w) {
   F.step = (dt, o) => {
     const e = k => 1 - Math.exp(-dt * k), car = !!o.car, r = o.r || FOOT.r, room = o.room || null, inn = room && !room.open ? room : null; F.sweeps = 0;
     const jump = Math.abs(o.x - px) + Math.abs(o.z - pz) > (car ? 25 : 4) || Math.abs(o.y - fy) > (car ? 12 : 2.5); if (fresh || jump) { bx = o.x; bz = o.z; fy = o.y; eye = o.eye; D = o.dist; side = o.side; vx = vz = 0; s = 1e3; px = o.x; pz = o.z; by = fy + eye; }
-    if (dt > 0) { const k = e(10); vx += ((o.x - px) / dt - vx) * k; vz += ((o.z - pz) / dt - vz) * k; } px = o.x; pz = o.z;
+    if (dt > 0) { const k = e(10); vx += ((o.x - px) / dt - vx) * k; vz += ((o.z - pz) / dt - vz) * k; } px = o.x; pz = o.z; if (dt > 0) { let a = (o.yaw - lastYaw) % (Math.PI * 2); if (a > Math.PI) a -= Math.PI * 2; else if (a < -Math.PI) a += Math.PI * 2; spin += (a / dt - spin) * e(20); } lastYaw = o.yaw; if (fresh || jump) spin = 0;
     // the head: its real place, but for the bounce of a kerb or a stair
     fy += (o.y - fy) * e(car ? 30 : 13); { const m = car ? 0.25 : 0.34; if (o.y - fy > m) fy = o.y - m; else if (fy - o.y > m) fy = o.y + m; } eye += (o.eye - eye) * e(9); hx = o.x; hy = fy + eye; hz = o.z;
     D += (o.dist - D) * e(o.dist < D ? 9 : 4.5); side += (o.side - side) * e(8);
     // what it hangs from trails a little behind the head
     { const k = e(o.rate), m = o.lag; bx += (hx - bx) * k; by += (hy - by) * e(o.rate * 1.4); bz += (hz - bz) * k; const dx = bx - hx, dy = by - hy, dz = bz - hz, d = Math.sqrt(dx * dx + dy * dy + dz * dz); if (d > m) { const q = m / d; bx = hx + dx * q; by = hy + dy * q; bz = hz + dz * q; } }
     const cp = Math.cos(o.pitch), dx = Math.sin(o.yaw) * cp, dy = Math.sin(o.pitch), dz = Math.cos(o.yaw) * cp, rx = Math.cos(o.yaw), rz = -Math.sin(o.yaw);
+    gather(hx, hz, D + 1.8, o.mine); if (side > 0.02) { const a = sweep(hx, hy, hz, rx, 0, rz, side, r, inn); if (a < side) side = a; } // (beside a wall it comes in over your head, not up against you)
     const tx = bx + rx * side, tz = bz + rz * side, ty = by + o.lift; let ex = tx + dx * D, ey = ty + dy * D, ez = tz + dz * D;
     if (inn) { const hi = room.hi - r, lo = room.lo + r; if (ey > hi) ey = Math.max(hi, Math.min(hy, room.hi - 0.05)); if (ey < lo) ey = lo; }
     { const a = car ? hx - ex : tx - ex, b = car ? hy + o.lift - ey : ty - ey, c = car ? hz - ez : tz - ez, l = Math.sqrt(a * a + b * b + c * c) || 1; F.lx = a / l; F.ly = b / l; F.lz = c / l; }
     X = ex - hx; Y = ey - hy; Z = ez - hz; aimLine();
-    gather(hx, hz, len + 1.3, o.mine); hard = sweep(hx, hy, hz, ux, uy, uz, len, r, inn);
+    hard = sweep(hx, hy, hz, ux, uy, uz, len, r, inn);
     if (w.blocked) { const t = w.blocked(hx, hy, hz, ux, uy, uz, hard + r); if (t - r < hard) hard = Math.max(0, t - r); }
     if (!inn || inn.slope) { hard = land(hx, hy, hz, ux, uy, uz, hard, inn ? 0.2 : 0.28, car, fy); if (w.ceiling && !inn && uy > 1e-3) for (let k = 2; k > 0; k--) { const t = hard * k / 2, c = w.ceiling(hx + ux * t, hz + uz * t, fy); if (c !== null && c - r > hy && hy + uy * hard > c - r) hard = Math.max(0, (c - r - hy) / uy); } } // (a bridge overhead)
     soft = hard; top = room ? (inn ? room.lo : fy) + 2.02 - r : 0; const low = room && !car && hy < top;
@@ -124,9 +125,9 @@ export function createFollow(w) {
       const lo = exit(room), into = Math.max(0, lo - r), past = lo > (room.door || 1.1), far = Math.min(len, lo + 0.7);
       if (!car && hy + uy * far > top) { if (low && (!past || s > into + 0.02)) { const was = hard; hard = 0; duck(far, r, inn); if (past || hard < 0.1) soft = Math.min(hard, into); else if (hard > was + 1) soft = hard; } else hard = soft = into; }
       else if (past) soft = Math.min(soft, into); }
-    // feelers: a little to either side, and where you'll be in a moment. They bring it in before it has to jump
+    // feelers: where the way you're turning, and the way you're walking, will have it in a moment. They bring it in before it has to jump
     if (len > 0.8) {
-      const c = Math.cos(0.26), q = Math.sin(0.26); let t = sweep(hx, hy, hz, ux * c + uz * q, uy, uz * c - ux * q, hard, r, inn); t = Math.min(t, sweep(hx, hy, hz, ux * c - uz * q, uy, uz * c + ux * q, hard, r, inn)); if (t < hard) soft = Math.min(soft, hard - (hard - t) * 0.45);
+      const a = Math.max(-0.4, Math.min(0.4, spin * 0.16)); if (a > 0.03 || a < -0.03) { const c = Math.cos(a), q = Math.sin(a), t = sweep(hx, hy, hz, ux * c + uz * q, uy, uz * c - ux * q, hard, r, inn); if (t < hard) soft = Math.min(soft, hard - (hard - t) * 0.6); }
       const v = Math.sqrt(vx * vx + vz * vz); if (v > 0.8) { const k = Math.min(0.2, (car ? 3 : 0.8) / v), g = v * k; if (sweep(hx, hy, hz, vx / v, 0, vz / v, g, 0.1, inn) >= g) { const a = sweep(hx + vx * k, hy, hz + vz * k, ux, uy, uz, hard, r, inn); if (a < hard) soft = Math.min(soft, hard - (hard - a) * 0.8); } }
     }
     if (fresh || jump) s = Math.min(s, soft); fresh = false; if (s > len) s = len;

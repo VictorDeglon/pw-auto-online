@@ -55,6 +55,8 @@ if (door === null || door > 1.5) fail('it did not follow through the door', Stri
 // 3. standing still in the open it settles where it was asked to be, and a turn of the head has no lag
 F.cut(); for (let i = 0; i < 240; i++) frame({ name: 'open', x: -30, z: -30, yaw: 1, pitch: 0.2 }); const D0 = frame({ name: 'open', x: -30, z: -30, yaw: 1, pitch: 0.2 }); if (Math.abs(D0 - Math.hypot(FOOT.walk, FOOT.side)) > 0.12) fail('does not settle', D0.toFixed(2));
 { const a = Math.atan2(-F.lx, -F.lz); frame({ name: 'open', x: -30, z: -30, yaw: 1.5, pitch: 0.2 }); const b = Math.atan2(-F.lx, -F.lz); if (Math.abs(b - a - 0.5) > 0.01) fail('the look lags', (b - a).toFixed(3)); }
+// 3b. along a wall on the right it stays well back, and doesn't crowd you
+for (const [n, x, z, yaw, least] of [['along a fence', 4, -8.58, Math.PI / 2, 3], ['along a wall indoors', 7.5, 7.64, Math.PI / 2, 1.8]]) for (const w of [yaw, yaw + Math.PI]) { F.cut(); let D = 0; for (let i = 0; i < 60; i++) D = frame({ name: n, x, z, yaw: w, pitch: 0.2 }); if (D < least) fail('crowded by a wall beside you', `${n} ${D.toFixed(2)}`); }
 // 4. no garbage and little time: a frame in the house
 { const t = performance.now(); for (let i = 0; i < 20000; i++) F.step(1 / 60, OPT(i)); const us = (performance.now() - t) / 20; console.log(`a frame costs ${us.toFixed(1)} µs, at most ${sweeps} sweeps`); }
 function OPT(i) { const o = OPT.o || (OPT.o = { x: 3, y: 0, z: 3, eye: HEAD, yaw: 0, pitch: 0.2, dist: 2.25, side: 0.34, lift: 0.1, r: 0.22, rate: 14, lag: 0.3, car: false, mine: null, room: ROOM, aspect: ASPECT, fov: FOV }); o.yaw = i * 0.03; return o; }
