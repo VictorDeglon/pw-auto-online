@@ -666,7 +666,8 @@ import { useSignKit } from './src/world/signboard.js'; // one sign by itself, on
 import { ink } from './src/world/ink.js'; // lettering on canvases: the game's own faces, drawn again when they come
 import { createSignKit } from './src/world/signkit.js';
 import { drawStreetSheet } from './src/world/streetsheet.js';
-import { createStreetSigns, blockAt } from './src/world/streetsigns.js';
+import { createStreetSigns, blockAt, cityOf } from './src/world/streetsigns.js';
+import { wayside } from './src/world/wayside.js';
 import { createRoadPaint } from './src/world/roadpaint.js';
 import { roadsideLights } from './src/world/freeway.js';
 import { coneGeometry } from './src/world/roadwork.js';
@@ -3509,7 +3510,7 @@ function addHouse(cx, cz, w, d, ang, h, style) {
 const _sunSV = new THREE.Vector3(), _dustDir = new THREE.Vector3(), _blowC = new THREE.Color(), _blowS = new THREE.Color(); let DUST = null, BLOW = null;
 function dryAt(x, z) { /* how freely dust lifts off the ground here: 0 watered, built on or wet .. 1 bare and dry (some of it blows on over the road) */ if (ROADS && ROADS.onRoad(x, z, 0.5)) return 0.22; const c = NATURE.cover && NATURE.cover.at(x, z); return c ? Math.max(0, Math.min(1, (c[1] + c[2] + c[3]) / 330 - c[0] / 255)) : 0.3; }
 let SIGN = null, SIGNKIT = null, STREETS = null; // the sheet's rectangles; the sign kit, for everybody's signs; those along the streets (src/world/streetsigns.js)
-const signPoles = [];
+const signPoles = [], TRAILISH = /\b(trail|path|loop|greenbelt)\b/i;
 function buildSignAtlas() {
   const size = GFX.id === 'potato' ? 1024 : GFX.id === 'low' || GFX.id === 'medium' ? 2048 : 4096; SIGN = drawStreetSheet({ size, px: 13 * size / 4096 });
   const t = new THREE.CanvasTexture(SIGN.canvas); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = Math.min(16, renderer.capabilities.getMaxAnisotropy()); SIGN.tex = t; t.onUpdate = () => { t.onUpdate = null; SIGN.canvas.width = SIGN.canvas.height = 1; }; // (its pixels are let go once they're on the GPU: 64 MB)
@@ -3713,7 +3714,11 @@ function buildSigns() {
   buildStreetKit();
   if (LANES) { // the rest of the road signs, from the map (src/world/roadsigns.js)
     const K = { D, edges, nodeEdges, NX, edgePos, nearestEdge, noTurn: NO_TURN, medians: (ROADS.medians || []), SIGN, kit: SIGNKIT, heightAt, ok: signOk, nearSignal, bar, fig: PAINT.fig, line: (x, z) => chunkAt(x, z).line, quad: (x, y, z, fx, fz, w, h, f) => signQuad(x, y, z, fx, fz, w, h, f), post: (x, z, h) => signPoles.push(x, heightAt(x, z), z, h) };
-    console.info('[signs]', JSON.stringify(placeRoadSigns(K))); const gm = guideSigns(THREE, K); if (gm) { scene.add(gm); console.info('[signs] guide', gm.userData.count); }
+    console.info('[signs]', JSON.stringify(placeRoadSigns(K)));
+    { const taken = []; for (let i = 0; i < signPoles.length; i += 4) taken.push(signPoles[i], signPoles[i + 2]); // and what stands along the way (src/world/wayside.js)
+      const W = wayside({ edges: edges.filter(e => !e.outer).map(e => ({ p: e.pts, w: e.w, t: e.t, ow: e.ow, mph: e.mph, name: e.name, ramp: e.ramp || !!(e.x && e.x.link) })), SIGN, heightAt, ok: signOk, city: cityOf, taken, homes: D.buildings.flatMap(b => [b[2][0], b[2][1]]), paths: D.roads.filter(r => r[1] >= 4 && TRAILISH.test(D.names[r[0]] || '')).map(r => r[3]),
+        sign: (x, z, h, ...F) => { const y = heightAt(x, z); for (const [r, b, fx, fz] of F) signQuad(x, y + b, z, fx, fz, 0, 0, r); signPoles.push(x, y, z, h); } }); let r; do r = W.next(); while (!r.done); console.info('[signs] along the way', JSON.stringify(r.value)); }
+    const gm = guideSigns(THREE, K); if (gm) { scene.add(gm); console.info('[signs] guide', gm.userData.count); }
   }
   { let k = 0; for (let n = 0; n < nodeCount; n++) if (bladesAt(n)) k++; console.info('[signs] street names at', k, 'corners'); } // wherever two named streets meet
   // speed limit signs along posted roads
@@ -4915,6 +4920,8 @@ function* outerKit(t, d, kit, due) {
     if (due()) yield;
   }
   for (const [x, z, fx, fz] of pedG) sign(x, z, 2.8, [SIGN.ped, 2.2, fx, fz], [SIGN.pedArrow, 1.86, fx, fz]);
+  { const homes = [], taken = []; for (const b of t.blds || []) homes.push(b[2][0], b[2][1]); for (const g of [stopG, pedG]) for (const q of g) taken.push(q[0], q[1]); // limits, warnings and the rest along the way (src/world/wayside.js)
+    yield* wayside({ edges: t.edges, SIGN, sign, heightAt, city: cityOf, homes, taken, speeds: true, due, inside: (x, z) => x >= x0 && x < x0 + 2000 && z >= z0 && z < z0 + 2000 && !inCorePhoto(x, z, 0), ok: (x, z) => !OUTER.onAsphalt(x, z, 0.4), paths: t.edges.filter(e => e.t >= 4 && TRAILISH.test(e.name || '')).map(e => e.p) }); }
 }
 function dropOuterKit(kit) {
   for (const pr of kit.props) { pr.alive = false; const c = propGrid.get(pkey(pr.x, pr.z)); if (c) { const j = c.indexOf(pr); if (j >= 0) c.splice(j, 1); } }
