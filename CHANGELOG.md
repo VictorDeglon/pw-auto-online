@@ -8,6 +8,11 @@ update you ship**, and add an entry here at the same time:
 
 `0.0.0` is the first commit. The numbers below were assigned afterwards, one per day of work in the git history.
 
+## 0.16.2 (2026-12-28) Solid Ground
+
+- **The ground shows on Macs again:** at Medium and above the land was left out on Macs, with the plants, roads and houses standing on
+  nothing. Its surface read 17 pictures at once and those graphics chips take 16. It now reads 14.
+
 ## 0.16.1 (2026-12-28) Solid Ground
 
 - **The game no longer runs out of memory:** the page needs far less of it on small computers, where 0.16.0 could stall while loading or
