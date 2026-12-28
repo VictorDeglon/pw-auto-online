@@ -15,7 +15,9 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as skClone } from 'three/addons/utils/SkeletonUtils.js';
 import { person, nameAll } from './people.js';
 import { dress as looks } from './people/looks.js'; // people made by tools/humans/people (Marco): their skin, hair and eyes,
-import { live } from './people/life.js';            // and what moves their faces
+import { live } from './people/life.js';            // and what moves their faces,
+import { joints } from './people/joints.js';        // the helper joints that keep their limbs round,
+import { coat } from './people/coat.js';            // and a jacket that is worn over them
 import { splitSkin, dress } from './wardrobe.js'; // a skin can carry a look: "Male_Adult_18~a2104…" (src/wardrobe.js)
 export { splitSkin };
 
@@ -137,7 +139,7 @@ const FAR = [8, 26];
 function level(r) {
   const v = HUMANS.view; let k = 0;
   if (v && r.g.parent === v.scene) { const d = v.camera.position.distanceTo(r.g.position) * Math.tan(v.camera.fov * Math.PI / 360) * 1.6; while (k < r.proto.levels && d > FAR[k] * (r.level > k ? 0.9 : 1)) k++; } // (a little give, so nobody flickers between two)
-  if (k !== r.level) { r.level = k; for (const m of r.tiers) m.visible = m.userData.level === k; }
+  if (k !== r.level) { r.level = k; for (const m of r.tiers) m.visible = m.userData.level === k && !m.userData.off; }
 }
 async function loadAvatar(loader, n) {
   const a = HUMANS.manifest.avatars.find(x => x.name === n);
@@ -202,6 +204,11 @@ export function pickAvatar(kind) {
   return pool[Math.floor(Math.random() * pool.length)];
 }
 
+// The jackets worn over a body (src/people/coat.js), moved once a frame when everyone has been posed: the game calls this just before it draws.
+// wind: THREE.Vector3, m/s, or nothing. Only those near enough to be drawn at the first level of detail cost anything.
+const COATS = new Set();
+export function tickCoats(dt, wind) { for (const r of COATS) if (r.g.parent) r.coat.update(dt, wind); }
+
 // gun / phone: meshes to put in the right hand (the caller's existing prop meshes)
 export function makeHuman(skin, props = {}) {
   const { avatar: name, look } = splitSkin(skin);
@@ -216,7 +223,7 @@ export function makeHuman(skin, props = {}) {
   r.proto = P; warmProto(P);
   if (P.live || P.levels) { // one skeleton for all the meshes that share one (clone gives each its own, and each would send its bones to the graphics card), a face that moves, a level of detail
     const by = new Map(); r.tiers = []; inst.traverse(o => { if (!o.isSkinnedMesh) return; const S = by.get(o.skeleton.boneInverses); if (S) o.bind(S, o.bindMatrix); else by.set(o.skeleton.boneInverses, o.skeleton); if (P.levels) r.tiers.push(o); });
-    if (P.levels) level(r); if (P.live) r.life = live(inst, { seed: 1 + Math.floor(Math.random() * 1e6) });
+    if (P.levels) level(r); if (P.live) { r.life = live(inst, { seed: 1 + Math.floor(Math.random() * 1e6) }); joints(inst); r.coat = coat(r); if (r.coat && r.coat.mesh) COATS.add(r); if (P.levels) { r.level = undefined; level(r); } }
   }
   setAction(r, 'idle', 0); r.mixer.setTime(Math.random() * 3); quietBones(inst);
   if (look) try { dress(THREE, r, P.root, look); } catch (e) { console.warn('[wardrobe]', e); } // hats, glasses, chains, bags; height and build
@@ -251,7 +258,7 @@ export function fastSkeletons(THREE) {
 export function speak(r, text) { return r && r.life ? r.life.say(text) : 0; }
 // a rig that's gone for good: its skeleton's bone texture is the GPU's to free (one per character, never shared)
 export function freeHuman(r) {
-  if (!r || !r.human) return;
+  if (!r || !r.human) return; COATS.delete(r); if (r.coat && r.coat.mesh) r.coat.mesh.geometry.dispose();
   r.g.traverse(o => { if (o.isSkinnedMesh && o.skeleton) o.skeleton.dispose(); });
   if (r.mixer) { r.mixer.stopAllAction(); r.mixer.uncacheRoot(r.inst); }
 }
