@@ -668,7 +668,8 @@ import { useSignKit } from './src/world/signboard.js'; // one sign by itself, on
 import { ink } from './src/world/ink.js'; // lettering on canvases: the game's own faces, drawn again when they come
 import { createSignKit } from './src/world/signkit.js';
 import { drawStreetSheet } from './src/world/streetsheet.js';
-import { createStreetSigns, blockAt } from './src/world/streetsigns.js';
+import { createStreetSigns, blockAt, cityOf } from './src/world/streetsigns.js';
+import { wayside } from './src/world/wayside.js';
 import { createRoadPaint } from './src/world/roadpaint.js';
 import { roadsideLights } from './src/world/freeway.js';
 import { coneGeometry } from './src/world/roadwork.js';
@@ -688,7 +689,7 @@ import { CLIMB, startClimb, stepClimb, climbClip, rayFoot } from './src/moves.js
 import { glance, speak as lips } from './src/humans.js';
 import { fastSkeletons, HUMANS, loadHumans, loadCrowd, loadExtraClips, makeHuman, animHuman, pickAvatar, holdWeapon, bones, ensureAvatar, setPlayerAvatar, splitSkin, loadSwim, ragdoll, freeHuman, plantFeet, ride, playOnce, stopOnce, hasClip } from './src/humans.js';
 import { buildTwoWheeler, TWO_COLORS } from './src/twowheel.js';
-import { loadGfx, makeScaler, makeGovernor, makeFill } from './src/gfx.js';
+import { lowerNext, loadGfx, makeScaler, makeGovernor, makeFill } from './src/gfx.js';
 import { NET, HOME, on as onNet, sendState, sendHit, feed as netFeed, sendEvent, setRuin, connectHome, serverNow } from './src/online/net.js';
 import { WORLD, initWorld, updateWorld, resetWorld, puppetAI, puppetHurt, puppetCarDamage, claimPuppetCar } from './src/online/world.js';
 import { createCarMods } from './src/carmods.js';
@@ -703,6 +704,7 @@ import { createGunModels } from './src/guns/models.js';
 import { GUNS, tune, magOf } from './src/guns/specs.js'; // magazines, recoil, what a shop fits
 import { createAction } from './src/guns/action.js';
 import { createScopeView, scopeFov } from './src/guns/scopeview.js'; // what you see through one
+import { createFollow, builtRay, FOOT as CAMFOOT, HEAD as CAMHEAD } from './src/camera.js'; // the camera that follows you
 import { createRanges, IN as RANGE_IN, OUT_AT as RANGE_AT } from './src/guns/range.js'; // the shooting ranges
 import { createSkids } from './src/fx/skids.js';
 import { createNukeFX, WAVE_SPEED as NUKE_WAVE_SPEED } from './src/fx/nuke.js';
@@ -770,7 +772,7 @@ import { createHarbor } from './src/world/harbor.js';
 import { createTrailers } from './src/world/trailers.js';
 import { roofBoards } from './src/world/surf.js';
 import { createParking } from './src/world/parking.js';
-import { regionAt, sectorAt, SECTOR, REGIONS, initRegionBanner, updateRegion } from './src/world/regions.js';
+import { regionAt, sectorAt, SECTOR, REGIONS, initRegionBanner, updateRegion } from './src/world/regions.js'; import { BETWEEN } from './src/world/towns/city/districts.js';
 import * as SHOP from './src/ui/shop.js';
 import { createCheats } from './src/ui/cheats.js';
 import { renderCredits } from './src/ui/credits.js';
@@ -783,7 +785,7 @@ import { setGroundTint, setGroundLand, setPoolHoles, setPadCuts, TRACK_U, SHORE_
 import { createPress } from './src/nature/press.js';
 import { createPaint } from './src/nature/paint.js'; // worn paths, dry edges, gopher mounds: the masks painted over the grass
 import { dedupePools } from './src/world/pools.js';
-import { pressTextures, PRESS } from './src/texpress.js';
+import { pressTextures, PRESS } from './src/texpress.js'; import { capPictures, leanLoader, packCanvas, LEAN } from './src/lean.js';
 import { createPads, clipRect, fenceKind, levelWall } from './src/world/pads.js';
 import { brandLogo, brandKeyOf } from './src/world/plazas/brands.js';
 import { createTracks } from './src/world/tracks.js';
@@ -918,6 +920,8 @@ const postLevel = () => { try { const v = localStorage.getItem(POST_KEY); if (v 
 // full-screen triangle pair, and 4 samples of colour and depth there were memory and a resolve a frame for nothing
 fastSkeletons(THREE);
 const renderer = new THREE.WebGLRenderer({ antialias: GFX.aa && postLevel() === 0, stencil: false, powerPreference: 'high-performance' });
+capPictures(THREE, renderer, GFX.tex); Object.assign(LEAN, GFX.lean); // (src/lean.js: no more on the card than the machine has memory for)
+if (window.__MEM) { const P = renderer.properties, get = P.get, T = window.__TEX = new Map(); P.get = o => { if (o && o.isTexture && !T.has(o.uuid)) T.set(o.uuid, new WeakRef(o)); return get(o); }; } // (?memtrace: every texture there is, tools/perf/census.js)
 const scaleStep = makeScaler(GFX, r => renderer.setPixelRatio(r)); // dynamic resolution
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = GFX.shadows > 0;
@@ -994,8 +998,15 @@ addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); ca
 const MAXANISO = renderer.capabilities.getMaxAnisotropy();
 renderer.domElement.addEventListener('webglcontextlost', () => { // streamed chunks hold most of their vertex data on the GPU only (dropArray): hidden, they rebuild once the context is back
   for (const ch of chunks.values()) for (const L of [ch.lazy, ch.lazyB]) { if (!L || !L.built) continue; for (const m of L.meshes) m.visible = false; L.dirty = true; }
-  OUTER.rebuildAll();
+  OUTER.rebuildAll(); graphicsLost();
 });
+// The card gave up (out of memory, mostly). What was dropped from memory can't be put back on it, so the page has to load again, a preset lower: a button, since a
+// browser that has lost a page's graphics gives them back only when the player asks.
+function graphicsLost() {
+  if (document.getElementById('gfxlost')) return; try { persist(); } catch (e) { } const low = lowerNext(GFX);
+  const d = document.createElement('div'); d.id = 'gfxlost'; d.innerHTML = `<h2>The graphics stopped</h2><p>This computer ran out of graphics memory. Your game is saved.${low ? ` It will load again with the ${low} preset.` : ''}</p><button>Load again</button>`; document.body.appendChild(d);
+  if (document.pointerLockElement) document.exitPointerLock(); d.querySelector('button').onclick = () => location.reload(); d.querySelector('button').focus();
+}
 
 const hemi = new THREE.HemisphereLight(0xcfe3ff, 0x8a7b5a, 0.9); scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xfff1d6, 2.2);
@@ -1126,9 +1137,9 @@ function builtAt(x, z) {
 // checked at (S + 1)^2 points; where the ground would stand above the built surface, the corners of the triangle there
 // come down by just what that point needs, shared by how much each corner counts at it (least change; never up).
 // grid: nx * ny heights; at(i, j, out) -> world [x, z]; cell: metres
-function fitUnderRoads(grid, nx, ny, at, cell, S, to) { // (to: from x, z to the grid, the other way of at)
+async function fitUnderRoads(grid, nx, ny, at, cell, S, to, tick) { // (to: from x, z to the grid, the other way of at)
   if (!ROADS) return 0; const P = [0, 0], reach = cell * 0.72 + 0.3, pts = []; // [k, fx, fy, target] for every on-road point
-  for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
+  for (let j = 0, tY = performance.now(); j < ny - 1; j++) for (let i = (performance.now() - tY > 40 && (await tick(), tY = performance.now()), 0); i < nx - 1; i++) {
     at(i + 0.5, j + 0.5, P); const q = ROADS.query(P[0], P[1]); if (!q) continue;
     if (q.d - ROADS.roads[q.road][2] / 2 - ROADS.sw[q.road] > reach) continue;
     for (let b = 0; b <= S; b++) for (let a = 0; a <= S; a++) { at(i + a / S, j + b / S, P); if (ROADS.onRoad(P[0], P[1], 0.2)) pts.push(j * nx + i, a / S, b / S, builtAt(P[0], P[1]) - 0.04); }
@@ -1249,7 +1260,7 @@ function progress(msg) {
   if (loadState.total && loadState.done >= loadState.total && !/Loading|Reading/.test(msg)) buildN++;
   DL.msg = msg; showProgress();
 }
-const texLoader = new THREE.TextureLoader(), gltfLoader = new GLTFLoader();
+const texLoader = new THREE.TextureLoader(), gltfLoader = leanLoader(THREE, new GLTFLoader());
 const _texMean = new WeakMap(); // texMean's cache (up here: car textures can go up, and let go of their pixels, before the car code below has run)
 gltfLoader.setDRACOLoader(new DRACOLoader().setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/libs/draco/gltf/')); // the Sketchfab models' meshes are Draco-packed
 { // no model comes in see-through: a material with transmission makes three draw the whole scene once more, every frame it's in view
@@ -1387,7 +1398,7 @@ async function loadAssets() {
     M.roofClay = SURF.roofs.clay; M.roofShingle = SURF.roofs.shingle; M.roofFlat = SURF.roofs.gravel; M.roofTile = SURF.roofs.tile; M.roofBitumen = SURF.roofs.flat;
     M.awning = awningMaterial();
     try { // walls clad from the array: any material on any wall, one mesh a chunk (src/world/wallarr.js)
-      WALLARR = await createWallArray(THREE, { size: 512, aniso: Math.min(8, MAXANISO) }); M.wallArr = openable(THREE, wallArrayMaterial(THREE, SURF, WALLARR, !!GFX.pom));
+      WALLARR = await createWallArray(THREE, { size: LEAN.walls, aniso: Math.min(8, MAXANISO) }); M.wallArr = openable(THREE, wallArrayMaterial(THREE, SURF, WALLARR, !!GFX.pom));
       WALL_L0 = ['stucco', 'stucco_rough', 'brick', 'tiltup'].map(n => WALLARR.id(n));
     } catch (e) { console.error('[walls] the wall array failed; walls keep their four materials', e); WALLARR = null; }
   } catch (e) { console.error('[surfaces]', e); }
@@ -1400,7 +1411,7 @@ async function loadAssets() {
   M.outer = new THREE.MeshStandardMaterial({ roughness: 1, polygonOffset: true, polygonOffsetFactor: 1.5, polygonOffsetUnits: 3.0 }); // beyond the photo: procedural chaparral / grassland
   M.outer.onBeforeCompile = groundPatch(ground, { procedural: true });
   M.terrainShader = (photoBias, tileAt) => groundPatch(ground, { photoBias, edge: photoRect(), tileAt }); // near its edge the photo fades into the outer hills
-  if (AER.ground) ERO_P = loadErosion(THREE, { hgw: Math.floor(AER.W / CELLPX) + 1, hgh: Math.floor(AER.H / CELLPX) + 1, maxTexture: renderer.capabilities.maxTextureSize });
+  if (AER.ground) ERO_P = loadErosion(THREE, { hgw: Math.floor(AER.W / CELLPX) + 1, hgh: Math.floor(AER.H / CELLPX) + 1, maxTexture: renderer.capabilities.maxSheet });
   M.terrain = [];
   const gm = AER.ground;
   if (gm) { // the aerial photo tiles stream in after the loading screen (loadGroundPhotos); till then, plain ground colour
@@ -1961,6 +1972,7 @@ function junctionRules(n, stops) {
     ctlAt.set(key(e), { k, all: k === 'stop' && all, sd: stopD.get(key(e)) || 0 });
   }
 }
+const haltsAt = (i, end) => { const c = ctlAt.get(i * 2 + end); return !!c && c.k === 'stop'; };
 // ---- signal controllers
 const yellowFor = mph => clamp(3 + (mph - 25) * 0.07, 3.5, 4.5); // CA MUTCD Table 4D-102 (clamped)
 function mkCtl(I) {
@@ -2334,7 +2346,7 @@ function walls(ch, flat, base, top, wallC, matIdx, F) {
     const j = (i + 1) % n; const ax = flat[i * 2], az = flat[i * 2 + 1], bx = flat[j * 2], bz = flat[j * 2 + 1];
     const dx = bx - ax, dz = bz - az, len = Math.hypot(dx, dz); if (len < 0.05) continue;
     const ox = S > 0 ? dz : -dz, oz = S > 0 ? -dx : dx;
-    FAC = F ? [len, vt, F.style + 8 * (F.roles[i] || 0) + 32 * (S > 0 ? 1 : 0) + 64 * Math.min(7, F.floors) + (i === F.fi && F.gar ? 512 + 1024 * F.gar.side : 0) + (F.ent2 && F.roles[i] === 1 ? 512 : 0), wallSeed(F.look || 0, F.seed + i * 0.1371)] : null; // (a big box's garage bit: two entrances)
+    FAC = F ? [len, vt, F.style + 8 * (F.roles[i] || 0) + 32 * (S > 0 ? 1 : 0) + 64 * (Math.min(31, F.floors) & 7) + 2048 * (Math.min(31, F.floors) >> 3) + (i === F.fi && F.gar ? 512 + 1024 * F.gar.side : 0) + (F.ent2 && F.roles[i] === 1 ? 512 : 0), wallSeed(F.look || 0, F.seed + i * 0.1371)] : null; // (a big box's garage bit: two entrances)
     const bare = !!(F && F.only && !F.only.has(i)); if (bare) FAC = [1000, 1000, STYLE.shed, 0.5]; // a level that's in the hill on this side: plain
     const W = F && F.wains, role = F ? F.roles[i] || 0 : 0, ys = W && role & 1 && gb.m ? g + W.h : -1e9, wseed = F ? wallSeed(F.look || 0, F.seed + i * 0.1371) : 0;
     const ops = F && !bare && (F.recess || ys > -1e8) ? openings({ style: F.style, role, len, fH: vt, floors: F.floors, seed: wseed, gBit: i === F.fi && F.gar ? 1 : 0, gSide: F.gar ? F.gar.side : 0 }) : null;
@@ -2498,8 +2510,8 @@ function addBuilding(b, lazy, CX, bi, keep) { // lazy: true the core's, 2 an out
     const Y = B.yard;
     if (Y) {
       if (keep && Y.fences.length) { const K = keep.near(cx, cz, 34, B); if (K.length) trimFences(Y, (x, z) => K.some(q => pip(x, z, q))); } for (const q of yardPaving(Y)) clearPlants(q);
-      const t0 = performance.now(), lot = PADS && inCorePhoto(cx, cz, 60) ? PADS.plan(flat, Y, { nat: (x, z) => coreMeshAt(x, z) ?? builtAt(x, z), natB: natAt, inside: ROAD_FIT.inside, mine: (x, z) => pip(x, z, flat), others: keep ? (x, z, q) => { const o = keep.near(x, z, q, B); for (const N of buildingsNear(x, z, q)) if (N !== B) o.push(N.flat); return o; } : null, onRoad: (x, z) => ROADS.onRoad(x, z, 0.3), pools: poolsNear,
-        rnd: mulberry(Math.floor(B.seed * 1e6) + 29), look: P && P.look, rural: (zoneHere(cx, cz) || {}).kind === 'rural' }) : null;
+      const t0 = performance.now(), lot = !PADS || !inCorePhoto(cx, cz, 60) ? null : PADS_PRE ? PADS_PRE[bi] || null : padMade(bi, PADS.plan(flat, Y, { nat: (x, z) => coreMeshAt(x, z) ?? builtAt(x, z), natB: natAt, inside: ROAD_FIT.inside, mine: (x, z) => pip(x, z, flat), others: keep ? (x, z, q) => { const o = keep.near(x, z, q, B); for (const N of buildingsNear(x, z, q)) if (N !== B) o.push(N.flat); return o; } : null, onRoad: (x, z) => ROADS.onRoad(x, z, 0.3), pools: poolsNear,
+        rnd: mulberry(Math.floor(B.seed * 1e6) + 29), look: P && P.look, rural: (zoneHere(cx, cz) || {}).kind === 'rural' }));
       PAD_MS += performance.now() - t0;
       if (lot && PADS.add(lot, padClear)) { // a hillside lot graded level, terraced behind the house: walls round the lot lines, stairs between (src/world/pads.js)
         B.pad = lot; Y.fences = []; B.ground = B.gmx = lot.y; B.base = Math.min(base, lot.y - 0.6); B.top = lot.y + h;
@@ -2561,6 +2573,7 @@ function hillside(B, base, h, roles, keep) {
   for (let l = 1; l < 4; l++) { const S = new Set(); for (const q of fr) if (q.len > 2.4 && hi[q.i] < y - l * STOREY + 0.75) S.add(q.i); if (!S.size) break; (B.low ||= []).push(S); }
   const PP = polys[B.poly]; PP.base = B.base; PP.top = B.top + 2;
 }
+let PADS_PRE = null, PADS_OUT = {}; const padMade = (i, lot) => { if (lot && i >= 0 && PADS_OUT) PADS_OUT[i] = lot; return lot; }; // the lots planned before, by building (src/bakecache.js), and those planned now, to be kept
 let PAD_MS = 0, POOL_GRID = null; // the time spent planning pads; the mapped pools by 64 m cell while the buildings register
 function poolsNear(x, z, r) {
   const out = []; if (!POOL_GRID) return out;
@@ -2616,7 +2629,7 @@ function finishPads() {
     const N2 = new Float32Array(nrm.length + a.n.length); N2.set(nrm); N2.set(a.n, nrm.length);
     const U2 = new Float32Array(uv.length + a.uv.length); U2.set(uv); U2.set(a.uv, uv.length);
     const I2 = new (n0 + n1 > 65535 ? Uint32Array : Uint16Array)(I.length + n1); I2.set(I); for (let k = 0; k < n1; k++) I2[I.length + k] = n0 + k;
-    g.dispose(); g.setAttribute('position', new THREE.BufferAttribute(P2, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N2, 3)); g.setAttribute('uv', new THREE.BufferAttribute(U2, 2)); g.setIndex(new THREE.BufferAttribute(I2, 1)); g.computeBoundingSphere();
+    g.dispose(); g.setAttribute('position', new THREE.BufferAttribute(P2, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N2, 3)); g.setAttribute('uv', new THREE.BufferAttribute(U2, 2)); g.setIndex(new THREE.BufferAttribute(I2, 1)); g.computeBoundingSphere(); for (const k in g.attributes) g.attributes[k].onUpload(dropArray); g.index.onUpload(dropArray);
   }
   setPadCuts(THREE, PADS.cuts());
 }
@@ -2811,7 +2824,11 @@ function genBuilding(B, ch, F) {
     const roofG = ch[ROOF_GB[mat]] || ch.roofB, rcol = mat === 'membrane' ? hex(0xb4afa3).multiplyScalar((0.7 + P.r2 * 0.35) / 0.045) : hex(0xffffff).multiplyScalar(0.85 + P.r2 * 0.2);
     const contour = []; for (let i = 0; i < n; i++) contour.push(new THREE.Vector2(flat[i * 2], flat[i * 2 + 1]));
     let tris; try { tris = THREE.ShapeUtils.triangulateShape(contour, []); } catch (e) { tris = []; }
-    for (const t of tris) tri(roofG, [contour[t[0]].x, top, contour[t[0]].y], [contour[t[1]].x, top, contour[t[1]].y], [contour[t[2]].x, top, contour[t[2]].y], rcol, rcol, rcol, [contour[t[0]].x, contour[t[0]].y], [contour[t[1]].x, contour[t[1]].y], [contour[t[2]].x, contour[t[2]].y], 0, 1, 0);
+    if (RF.slab >= 0 && arr) { // a bare cast slab (Tijuana's): concrete in its own colour, or red or white sealer brushed on, thicker here than there, dark where the rain stands
+      const sv = FAC, c0 = hex(RF.slab), lay = slot.L, shade = (x, z) => { const h = Math.sin(x * 1.31 + P.r1 * 40) * Math.sin(z * 1.17 + P.r2 * 40), q = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453; return c0.clone().multiplyScalar(0.9 + h * 0.13 + (q - Math.floor(q)) * 0.2); }; FAC = null; slot.L = WA.id('concrete_smooth');
+      const cut = (a, b, c, k) => { if (!k) { tri(slot, [a[0], top, a[1]], [b[0], top, b[1]], [c[0], top, c[1]], shade(...a), shade(...b), shade(...c), a, b, c, 0, 1, 0); return; } const m = (p, q) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], d = m(a, b), e = m(b, c), f = m(c, a); cut(a, d, f, k - 1); cut(d, b, e, k - 1); cut(f, e, c, k - 1); cut(d, e, f, k - 1); };
+      for (const t of tris) { const q = t.map(k => [contour[k].x, contour[k].y]); cut(...q, Math.abs((q[1][0] - q[0][0]) * (q[2][1] - q[0][1]) - (q[2][0] - q[0][0]) * (q[1][1] - q[0][1])) > 24 ? 2 : 1); } slot.L = lay; FAC = sv;
+    } else for (const t of tris) tri(roofG, [contour[t[0]].x, top, contour[t[0]].y], [contour[t[1]].x, top, contour[t[1]].y], [contour[t[2]].x, top, contour[t[2]].y], rcol, rcol, rcol, [contour[t[0]].x, contour[t[0]].y], [contour[t[1]].x, contour[t[1]].y], [contour[t[2]].x, contour[t[2]].y], 0, 1, 0);
     const lip = top + RF.parapet, eave = RF.parapet ? 0 : RF.eave || (P.type === TYPE.house ? 0.6 : 0);
     if (RF.parapet) {
       const gb = ch.wall[matIdx], cap = wallC.clone().multiplyScalar(0.92); FAC = [1, 100, STYLE.shed, 0];
@@ -2833,6 +2850,7 @@ function genBuilding(B, ch, F) {
       FAC = [1, 100, STYLE.shed, 0]; if (arr) slot0.L = trimL; for (const t of M_.under) tri(ch.wall[0], t[0], t[1], t[2], wallC, wallC, wallC, [t[3][0], t[3][1] + 50], [t[4][0], t[4][1] + 50], [t[5][0], t[5][1] + 50], t[6][0], t[6][1], t[6][2]); FAC = null; if (arr) slot0.L = matIdx === 0 ? skinL : keep[1];
     }
     if (P.units) { const unitC = hex(0xc9c8c3); FAC = [1, 100, STYLE.shed, 0]; for (const u of roofUnits(flat, top, P.area, mulberry(Math.floor(P.seed * 9e5)), P.units)) { box3(ch.wall[3], u.x, u.y, u.z, u.w, u.h, u.d, unitC); kit.push({ k: 'hvac', x: u.x, y: u.y, z: u.z, sx: u.w, sy: u.h, sz: u.d, c: 0xd4d3ce }); } FAC = null; }
+    if (P.atop && KIT_REACH) kit.push(...P.atop(flat, top)); // (what a town's own roofs carry: Tijuana's tanks, wash lines and bare steel)
   }
   if (P.type === TYPE.deck) { // a parking structure: a concrete spandrel at every level, the dark open floor between
     const BC = hex(0xbab7af), st = (top - g) / Math.max(1, P.floors); if (arr) slot.L = WA.id('concrete_smooth');
@@ -3527,7 +3545,7 @@ function addHouse(cx, cz, w, d, ang, h, style) {
 const _sunSV = new THREE.Vector3(), _dustDir = new THREE.Vector3(), _blowC = new THREE.Color(), _blowS = new THREE.Color(); let DUST = null, BLOW = null;
 function dryAt(x, z) { /* how freely dust lifts off the ground here: 0 watered, built on or wet .. 1 bare and dry (some of it blows on over the road) */ if (ROADS && ROADS.onRoad(x, z, 0.5)) return 0.22; const c = NATURE.cover && NATURE.cover.at(x, z); return c ? Math.max(0, Math.min(1, (c[1] + c[2] + c[3]) / 330 - c[0] / 255)) : 0.3; }
 let SIGN = null, SIGNKIT = null, STREETS = null; // the sheet's rectangles; the sign kit, for everybody's signs; those along the streets (src/world/streetsigns.js)
-const signPoles = [];
+const signPoles = [], TRAILISH = /\b(trail|path|loop|greenbelt)\b/i;
 function buildSignAtlas() {
   const size = GFX.id === 'potato' ? 1024 : GFX.id === 'low' || GFX.id === 'medium' ? 2048 : 4096; SIGN = drawStreetSheet({ size, px: 13 * size / 4096 });
   const t = new THREE.CanvasTexture(SIGN.canvas); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = Math.min(16, renderer.capabilities.getMaxAnisotropy()); SIGN.tex = t; t.onUpdate = () => { t.onUpdate = null; SIGN.canvas.width = SIGN.canvas.height = 1; }; // (its pixels are let go once they're on the GPU: 64 MB)
@@ -3731,7 +3749,11 @@ function buildSigns() {
   buildStreetKit();
   if (LANES) { // the rest of the road signs, from the map (src/world/roadsigns.js)
     const K = { D, edges, nodeEdges, NX, edgePos, nearestEdge, noTurn: NO_TURN, medians: (ROADS.medians || []), SIGN, kit: SIGNKIT, heightAt, ok: signOk, nearSignal, bar, fig: PAINT.fig, line: (x, z) => chunkAt(x, z).line, quad: (x, y, z, fx, fz, w, h, f) => signQuad(x, y, z, fx, fz, w, h, f), post: (x, z, h) => signPoles.push(x, heightAt(x, z), z, h) };
-    console.info('[signs]', JSON.stringify(placeRoadSigns(K))); const gm = guideSigns(THREE, K); if (gm) { scene.add(gm); console.info('[signs] guide', gm.userData.count); }
+    console.info('[signs]', JSON.stringify(placeRoadSigns(K)));
+    { const taken = []; for (let i = 0; i < signPoles.length; i += 4) taken.push(signPoles[i], signPoles[i + 2]); // and what stands along the way (src/world/wayside.js)
+      const W = wayside({ edges: edges.filter(e => !e.outer).map(e => ({ p: e.pts, w: e.w, t: e.t, ow: e.ow, mph: e.mph, name: e.name, i: e.i, ramp: e.ramp || !!(e.x && e.x.link) })), halts: haltsAt, SIGN, heightAt, ok: signOk, city: cityOf, taken, homes: D.buildings.flatMap(b => [b[2][0], b[2][1]]), paths: D.roads.filter(r => r[1] >= 4 && TRAILISH.test(D.names[r[0]] || '')).map(r => r[3]),
+        sign: (x, z, h, ...F) => { const y = heightAt(x, z); for (const [r, b, fx, fz] of F) signQuad(x, y + b, z, fx, fz, 0, 0, r); signPoles.push(x, y, z, h); } }); let r; do r = W.next(); while (!r.done); console.info('[signs] along the way', JSON.stringify(r.value)); }
+    const gm = guideSigns(THREE, K); if (gm) { scene.add(gm); console.info('[signs] guide', gm.userData.count); }
   }
   { let k = 0; for (let n = 0; n < nodeCount; n++) if (bladesAt(n)) k++; console.info('[signs] street names at', k, 'corners'); } // wherever two named streets meet
   // speed limit signs along posted roads
@@ -3940,8 +3962,9 @@ async function plantNature() {
   if (ROADS && SURF) { const mp = medianPlants(ROADS.medians || [], 22000); for (const g of mp.low) SETPLANTS.push(g); for (const g of mp.trees) if (!ROADS.onAsphalt(g[1], g[2], 0.7)) GARDEN.push(g); console.info('[nature] medians', mp.low.length, 'plants', mp.trees.length, 'trees'); }
   for (const g of GARDEN) tileOf(g[1], g[2]).gardens.push(g);
   for (const g of groveTrees()) (tileOf(g.x, g.z).groves ||= []).push(g);
+  const setKey = bakeKey('setplants', D.roads.length, D.buildings.length, SETPLANTS.length, 'towns-1'), setWas = await bakeGet(setKey), setN = SETPLANTS.length; if (setWas) for (const p of setWas) SETPLANTS.push(p); else {
   if (ROADS) for (const b of bankPlants({ roads: D.roads, zones: REBUILT, side: ri => [ROADS.sw[ri] || 0, ROADS.trailSide ? ROADS.trailSide(ri) : 0], groundAt, homes: (x, z) => buildingsNear(x, z, 45).length > 0 })) SETPLANTS.push(b);
-  townPlants(q => SETPLANTS.push(q), { heightAt: groundAt, offLimits });
+  townPlants(q => SETPLANTS.push(q), { heightAt: groundAt, offLimits }); bakePut(setKey, SETPLANTS.slice(setN)); }
   for (const g of shoreStones(LAKE_LAND, (x, z, r) => !offLimits(x, z, r) && !buildingsNear(x, z, r + 2).length)) SETPLANTS.push(g); // granite along the lakes' banks
   for (const g of SETPLANTS) if (inCorePhoto(g.x, g.z)) (tileOf(g.x, g.z).set ||= []).push(g); // (the others go in with their outer tile: plantTile)
   const seedOf = (t, k) => (((t.i * 73856093) ^ (t.j * 19349663) ^ (k * 83492791)) >>> 0) % 2147483646 + 1;
@@ -4543,14 +4566,13 @@ async function buildWorld() {
   const G = 4096, CH = 1024, cellsPer = CH / CELLPX;
   const nchx = Math.ceil(AER.W / CH), nchz = Math.ceil(AER.H / CH);
   MESHG = new Float32Array(HGW * HGH); const LAND = new Float32Array(HGW * HGH); // LAND: before the roads are pressed in, for the light (landnormals.js)
-  for (let J = 0; J < HGH; J++) for (let I = 0; I < HGW; I++) {
+  const landKey = bakeKey('meshg', HGW, HGH, D.roads.length, D.bounds.join(','), 'curves-2'), landWas = await bakeGet(landKey); // both come with the game, or from the last visit (src/bakecache.js): half a minute's work
+  if (landWas && landWas.land.length === LAND.length) { LAND.set(landWas.land); MESHG.set(landWas.mesh); } else for (let J = 0, tY = performance.now(); J < HGH; J++) { if (performance.now() - tY > 40) { await tick(); tY = performance.now(); } for (let I = 0; I < HGW; I++) {
     aerInv(I * CELLPX, J * CELLPX, _tmpA);
     const crv = ROADS ? ROADS.carveAt(_tmpA[0], _tmpA[1], 0.18) : 0;
     MESHG[J * HGW + I] = (LAND[J * HGW + I] = heightAt(_tmpA[0], _tmpA[1])) - crv;
-  }
-  { const t0 = performance.now(), key = bakeKey('meshg', HGW, HGH, D.roads.length, D.bounds.join(','), 'curves-1'), got = await bakeGet(key); // the terrain fitted under the roads: from the last visit when it's there (src/bakecache.js)
-    if (got && got.length === MESHG.length) { MESHG.set(got); console.info('[terrain] fitted under the roads (kept from the last visit)', Math.round(performance.now() - t0), 'ms'); }
-    else { const n = fitUnderRoads(MESHG, HGW, HGH, (i, j, out) => aerInv(i * CELLPX, j * CELLPX, out), 12.8, 4, (x, z, out) => { aerPx(x, z, out); out[0] /= CELLPX; out[1] /= CELLPX; }); console.info('[terrain] cells lowered under roads', n, Math.round(performance.now() - t0), 'ms'); bakePut(key, MESHG.slice()); }
+  } }
+  { const t0 = performance.now(); if (!landWas) { const n = await fitUnderRoads(MESHG, HGW, HGH, (i, j, out) => aerInv(i * CELLPX, j * CELLPX, out), 12.8, 4, (x, z, out) => { aerPx(x, z, out); out[0] /= CELLPX; out[1] /= CELLPX; }, tick); console.info('[terrain] cells lowered under roads', n, Math.round(performance.now() - t0), 'ms'); bakePut(landKey, { land: LAND.slice(), mesh: MESHG.slice() }); }
     await tick(); }
   const landStep = (inv, s, i, j) => { const a = [0, 0], b = [0, 0]; inv(i, j, a); inv(i + s, j + s, b); return [b[0] - a[0], b[1] - a[1]]; }; // metres between posts, east and south
   const LN = landNormals(LAND, HGW, HGH, ...landStep(aerInv, CELLPX, AER.W / 2, AER.H / 2));
@@ -4636,8 +4658,10 @@ async function buildWorld() {
   { const g = new Map(); for (const p of D.pools || []) { const k = Math.floor(p[0] / 64) * 4096 + Math.floor(p[1] / 64); let a = g.get(k); if (!a) g.set(k, a = []); a.push(p); } POOL_GRID = g; }
   BCLS = await BCLASS_P; if (BCLS && BCLS.cls && CORE_FILL && BCLS.cls.length + CORE_FILL.b.length === D.buildings.length) for (const k of ['cls', 'lev', 'roof']) if (BCLS[k]) BCLS[k] += (k === 'lev' ? '0' : '.').repeat(CORE_FILL.b.length); /* (the filled-in ones: nothing known) */ if (BCLS && BCLS.cls && BCLS.cls.length !== D.buildings.length) { console.warn('[bclass] for another poway-data.js: not used'); BCLS = null; }
   const KEEP = lotKeep(), LOTS = []; // every house first, then the lots round them
+  const padKey = bakeKey('pads', D.buildings.length, D.roads.length, (D.pools || []).length, 'lots-1'); PADS_PRE = PADS ? await bakeGet(padKey) : null;
   let tB = performance.now(), bi = -1; for (const b of D.buildings) { bi++; if (PHS.phsSkipFlat(b[2]) || onWorks((b[2][0] + b[2][4]) / 2, (b[2][1] + b[2][5]) / 2)) continue; /* (the plant's tanks are its own: waterworks.js) */ { const f = addBuilding(b, true, BCX, bi, KEEP); if (f) LOTS.push(f); } ++count; if (performance.now() - tB > 40) { progress(`Raising buildings… ${count.toLocaleString()}`); await tick(); tB = performance.now(); } } // PHS; drawn chunk by chunk near you (lazyOf)
   for (const f of LOTS) { f(); if (performance.now() - tB > 40) { progress('Laying out the yards…'); await tick(); tB = performance.now(); } }
+  if (PADS && !PADS_PRE) bakePut(padKey, PADS_OUT); PADS_PRE = PADS_OUT = null;
   progress('Filling in ' + D.houses.length.toLocaleString() + ' houses from the photo…'); await tick();
   count = 0;
   for (const hs of D.houses) { if (PHS.phsSkip(hs[0], hs[1])) continue; addHouse(hs[0], hs[1], hs[2], hs[3], hs[4], hs[5], hs[6]); if (++count % 3000 === 0) { progress(`Building houses… ${count.toLocaleString()}`); await tick(); } } // PHS
@@ -4936,6 +4960,8 @@ function* outerKit(t, d, kit, due) {
     if (due()) yield;
   }
   for (const [x, z, fx, fz] of pedG) sign(x, z, 2.8, [SIGN.ped, 2.2, fx, fz], [SIGN.pedArrow, 1.86, fx, fz]);
+  { const homes = [], taken = []; for (const b of t.blds || []) homes.push(b[2][0], b[2][1]); for (const g of [stopG, pedG]) for (const q of g) taken.push(q[0], q[1]); // limits, warnings and the rest along the way (src/world/wayside.js)
+    yield* wayside({ edges: t.edges, halts: haltsAt, SIGN, sign, heightAt, city: cityOf, homes, taken, speeds: true, due, inside: (x, z) => x >= x0 && x < x0 + 2000 && z >= z0 && z < z0 + 2000 && !inCorePhoto(x, z, 0), ok: (x, z) => !OUTER.onAsphalt(x, z, 0.4), paths: t.edges.filter(e => e.t >= 4 && TRAILISH.test(e.name || '')).map(e => e.p) }); }
 }
 function dropOuterKit(kit) {
   for (const pr of kit.props) { pr.alive = false; const c = propGrid.get(pkey(pr.x, pr.z)); if (c) { const j = c.indexOf(pr); if (j >= 0) c.splice(j, 1); } }
@@ -6655,7 +6681,7 @@ function parkPlanes() {
 let AIR = null, AIRT = null; // aircraft models and the air traffic (src/aircraft.js), loaded after the loading screen
 function cheatToast(name, on) { notify(on === undefined ? `<b>${name}</b>` : `<b>${name}</b> ${on ? 'on' : 'off'}`, on === false ? '' : 'green', 1800); tone(on === false ? 520 : 1040, 0.06, 'triangle', 0.12); }
 function aimPoint(maxD = 900) { // where the crosshair lands (ground, wall or a person)
-  camera.getWorldDirection(_sd); const o = camera.position.clone().addScaledVector(_sd, cam.dist * 0.9), hit = hitscan(o, _sd, maxD, 'player');
+  camera.getWorldDirection(_sd); const o = camera.position.clone().addScaledVector(_sd, camReach()), hit = hitscan(o, _sd, maxD, 'player');
   return o.addScaledVector(_sd, Math.min(hit.t, maxD));
 }
 function runCheat(id, arg) {
@@ -7902,7 +7928,7 @@ function playerShoot() {
   const steady = (player.aiming ? 0.8 : 1) * (player.crouch ? 0.8 : 1), quiet = T.quiet;
   player.arsenal[w.id]--; player.shootCd = cdOf(w); player.shots = (player.shots || 0) + 1; player.rig.punch = 0; if (!G) player.rig.recoil = Math.min(2, (player.rig.recoil || 0) + ((HOLD[w.id] || {}).kick ?? 0.5) * steady); GUN.cyc = 0; GUN.dryCyc = false;
   camera.getWorldDirection(_sd);
-  const o = camera.position.clone().addScaledVector(_sd, cam.dist * 0.9), muzzle = gunPoint('muzzle');
+  const o = camera.position.clone().addScaledVector(_sd, camReach()), muzzle = gunPoint('muzzle');
   if (G) { // the kick: up and a little to one side, most of it settling back, some of it yours to pull down
     ACT.fire(G, T, steady); shake = Math.max(shake, G.shake * (quiet ? 0.7 : 1));
   }
@@ -10008,50 +10034,48 @@ function updatePopulation(dt) {
 }
 
 // ============================================================ camera
-const camPos = new THREE.Vector3(); let timeScale = 1;
+let timeScale = 1;
 const SCOPE = createScopeView($('scope')), SCOPE_AT = [0, 0], glassOn = () => { const w = WEAPONS[player.weapon]; return w ? tuneOf(w).zoom || (w.id === 'sniper' ? 10 : 0) : 0; }; // how strong the glass on this gun is, 0: none
+// what's solid to the camera, the ground under it, and the room you're in (src/camera.js does the rest)
+const _co = {}, _croom = { key: null, lo: 0, hi: 0, same: null, door: 1.1, slope: false, open: false }, _cdeck = {};
+function camGround(x, z, y) { const h0 = HINT_Y; HINT_Y = y; const g = (INTERIORS ? INTERIORS.floorAt(x, z) : null) ?? PHS.floorAt(x, z, y) ?? (GSHOPS ? GSHOPS.floorAt(x, z) : null) ?? (RANGES ? RANGES.floorAt(x, z, y) : null) ?? heightAt(x, z); HINT_Y = h0; return Math.max(g, BUILDER ? BUILDER.surfaceAt(x, z, y) : -1e9, townFloor(x, z, y)); }
+function camCeiling(x, z, y) { if (!ROADS || !ROADS.dcells) return null; const q = ROADS.deckAt(x, z, terrainAt, _cdeck); return q && !q.tube && q.h > y + 2.6 ? q.h - 1.2 : null; } // a bridge overhead, its girders
+const FOLLOW = createFollow({ cgrid, polys, key: ckey, CELL, stamp: () => ++stampN, treeC, treeDead, ground: camGround, ceiling: camCeiling, vehicles: () => vehicles, blocked: (ox, oy, oz, ux, uy, uz, max) => BUILDER && BUILDER.structures.length ? builtRay(BUILDER.structures, ox, oy, oz, ux, uy, uz, max, 0) : max,
+  cutAway: (P, x, z) => { for (const c of P.cut) { const dx = x - c.cx, dz = z - c.cz; if (Math.abs(dx * c.ux + dz * c.uz) < c.hu && Math.abs(dx * c.uz - dz * c.ux) < c.hv) return true; } return false; } });
+const camReach = () => Math.max(0.2, FOLLOW.now * 0.95); // from the camera to level with you: where a shot along the crosshair starts
+const inRoomOf = { // the same room, for each kind there is
+  shop: (x, z) => INTERIORS.roomAt(x, z) === _croom.key, school: (x, z, y) => { const q = PHS.roomAt(x, z, y); return !!q && q.r === _croom.key; }, gun: (x, z, y) => GSHOPS.roomAt(x, z, y) === _croom.key, range: (x, z, y) => RANGES.roomAt(x, z, y) === _croom.key, garage: (x, z, y) => GARS.roomAt(x, z, y) === _croom.key, any: () => true,
+  home: (x, z) => HOMES.roomAt(x, z) === _croom.at && HOMES.cell(_croom.at, x, z) === _croom.key, arch: (x, z) => { const b = _croom.key; return x > b.minX && x < b.maxX && z > b.minZ && z < b.maxZ; },
+  out: (x, z, y) => !(INTERIORS && INTERIORS.roomAt(x, z)) && !(HOMES && HOMES.open.length && HOMES.roomAt(x, z)) && !(GSHOPS && GSHOPS.roomAt(x, z, y)) && !(RANGES && RANGES.roomAt(x, z, y)) && !PHS.roomAt(x, z, y) && !(TOWNSIDE && TOWNSIDE.roomAt(x, z, y)),
+  town: (x, z, y) => { const q = _croom.key; return q.inside(x, z, y) && (!q.view || q.view(x, z, y)); } };
+function camRoom(p, car) { const R = _croom, x = p.x, z = p.z, y = p.y; let q; R.open = false; R.slope = false; R.door = 1.1;
+  const set = (key, lo, hi, same) => { R.key = key; R.lo = lo; R.hi = hi; R.same = car ? inRoomOf.any : same; return R; };
+  if (ARCH_WORLD && ARCH_WORLD.isInside() && (q = ARCH_WORLD.currentInterior())) return set(q, q.floorY, q.ceilY, inRoomOf.arch);
+  if (INTERIORS && (q = INTERIORS.roomAt(x, z))) return set(q, q.fy, q.fy + q.H, inRoomOf.shop);
+  if (!car) { if ((q = PHS.roomAt(x, z, y))) { R.slope = q.r.type === 'stairs' || !!q.r.floor; return set(q.r, q.fy, q.cy, inRoomOf.school); } if (GSHOPS && (q = GSHOPS.roomAt(x, z, y))) return set(q, q.y, q.y + (GSHOPS.H || 3), inRoomOf.gun); if (RANGES && (q = RANGES.roomAt(x, z, y))) return set(q, q.y, q.y + 2.7, inRoomOf.range); }
+  if (!car && TOWNSIDE && (q = TOWNSIDE.roomAt(x, z, y))) { R.slope = !!q.slope; return set(q, q.lo, q.hi, inRoomOf.town); } // (a shop or a hall in a town: its C.room)
+  if (GARS && (q = GARS.roomAt(x, z, y))) return set(q, q.y, q.y + (GARS.H || 3), inRoomOf.garage);
+  if (HOMES && HOMES.open.length && (q = HOMES.roomAt(x, z))) { R.at = q; return set(HOMES.cell(q, x, z), q.fy, q.fy + 2.44, inRoomOf.home); }
+  R.key = null; R.lo = -1e9; R.hi = 1e9; R.same = inRoomOf.out; R.open = true; R.door = 0.7; return car ? null : R; }
 function updateCamera(dt) {
-  if (CINE.camera(camera, dt)) { sky.position.copy(camera.position); headlight.intensity = 0; return; } // a cutscene has it (src/story/cutscene.js)
-  const f = focusPos(); const inCar = player.inCar; const aiming = player.aiming;
-  let dist = aiming ? (scope ? 1.4 : 2.6) : cam.dist;
+  if (CINE.camera(camera, dt)) { sky.position.copy(camera.position); headlight.intensity = 0; FOLLOW.cut(); if (camera.near !== 0.5) { camera.near = 0.5; camera.updateProjectionMatrix(); } return; } // a cutscene has it (src/story/cutscene.js)
+  const f = focusPos(); const inCar = player.inCar; const aiming = player.aiming; let dist = 0;
   if (inCar) {
     const sp = inCar.vel.length();
     if (simTime - cam.lastMouse > 1.5 && sp > 2) { const want = Math.atan2(inCar.vel.x, inCar.vel.y) + Math.PI; const back = inCar.speed < -1 ? inCar.rotY : want; cam.yaw += wrapA(back - cam.yaw) * Math.min(1, dt * 2.5); cam.pitch = lerp(cam.pitch, 0.22, dt); }
     camera.fov = lerp(camera.fov, BASE_FOV + clamp(sp * 0.4, 0, 18), dt * 2); camera.updateProjectionMatrix();
-    dist = 9 + clamp(sp * 0.06, 0, 3);
   } else { const glass = glassOn(), want = aiming ? [48, 30, glass ? scopeFov(glass) : 22][scope] : BASE_FOV; if (Math.abs(camera.fov - want) > 0.1) { camera.fov = lerp(camera.fov, want, Math.min(1, dt * 10)); camera.updateProjectionMatrix(); } }
   { const z = aiming && !inCar && scope === 2 ? glassOn() : 0; SCOPE.show(!!z, z, z ? scopeFov(z) : 0, nightAmount); SCOPE.move(dt, wrapA(cam.yaw - SCOPE_AT[0]), cam.pitch - SCOPE_AT[1], GUN.cyc < 0.045 ? dt * 25 : 0, clamp(1 - player.speed / 4, 0, 1)); SCOPE_AT[0] = cam.yaw; SCOPE_AT[1] = cam.pitch; document.body.classList.toggle('scoped', !!(aiming && scope)); document.body.classList.toggle('glass', !!z); }
-  const ty = f.y + (inCar ? 2.0 : (player.dead ? 0.5 : 1.65));
-  const tx = f.x + (aiming ? Math.cos(cam.yaw) * 0.6 : 0), tz = f.z + (aiming ? -Math.sin(cam.yaw) * 0.6 : 0);
-  const cp = Math.cos(cam.pitch), dx = Math.sin(cam.yaw) * cp, dy = Math.sin(cam.pitch), dz = Math.cos(cam.yaw) * cp;
-  let d = dist;
-  const isInside = ARCH_WORLD && ARCH_WORLD.isInside();
-  const curInterior = isInside ? ARCH_WORLD.currentInterior() : null, shopRoom = !isInside && INTERIORS ? INTERIORS.roomAt(player.pos.x, player.pos.z) : null, schoolRoom = !isInside && !shopRoom && !inCar ? PHS.roomAt(player.pos.x, player.pos.z, player.pos.y) : null, gunRoom = !isInside && !shopRoom && !inCar && GSHOPS ? GSHOPS.roomAt(player.pos.x, player.pos.z, player.pos.y) : null;
-  const rangeRoom = !isInside && !shopRoom && !schoolRoom && !gunRoom && !inCar && RANGES ? RANGES.roomAt(player.pos.x, player.pos.z, player.pos.y) : null;
-  const garRoom = !isInside && !shopRoom && !schoolRoom && !gunRoom && GARS ? GARS.roomAt(player.pos.x, player.pos.z, player.pos.y) : null;
-  const homeRoom = !isInside && !shopRoom && !schoolRoom && !gunRoom && !garRoom && HOMES && HOMES.open.length ? HOMES.roomAt(player.pos.x, player.pos.z) : null;
-  const townRoom = !isInside && !shopRoom && !schoolRoom && !gunRoom && !homeRoom && !inCar && TOWNSIDE ? TOWNSIDE.roomAt(player.pos.x, player.pos.z, player.pos.y) : null; TOWN_WHO.room = !!townRoom; // a room of a town's place (its C.room)
-  if (homeRoom) { const hitT = rayBuildings(tx, ty, tz, dx * dist, dy * dist, dz * dist, 1); d = Math.min(dist, inCar ? 5 : 2.6); if (hitT < 1) d = Math.min(d, Math.max(0.45, dist * hitT - 0.22)); } else if (schoolRoom || gunRoom || rangeRoom) { const hitT = rayBuildings(tx, ty, tz, dx * dist, dy * dist, dz * dist, 1); d = Math.min(dist, gunRoom || rangeRoom ? 3.4 : 5.5); if (hitT < 1) d = Math.min(d, Math.max(0.5, dist * hitT - 0.25)); }
-  else if (!isInside && !shopRoom && !townRoom) {
-    const hitT = rayBuildings(tx, ty, tz, dx * dist, dy * dist, dz * dist, 1); if (hitT < 1) d = Math.max(1.2, dist * hitT - 0.4);
-    const tt = rayTerrain(tx, ty, tz, dx * d, dy * d, dz * d); if (tt < 1) d = Math.max(1.2, d * tt - 0.3);
-  } else {
-    d = Math.min(dist, 2.2);
-  }
-  camPos.set(tx + dx * d, ty + dy * d, tz + dz * d);
-  if (homeRoom) { if (HOMES.roomAt(camPos.x, camPos.z)) HOMES.clampCam(homeRoom, camPos); } else if (shopRoom) INTERIORS.clampCam(shopRoom, camPos); else if (townRoom) townRoom.clamp(camPos); else if (schoolRoom) PHS.clampCam(schoolRoom, camPos); else if (gunRoom) GSHOPS.clampCam(gunRoom, camPos); else if (rangeRoom) RANGES.clampCam(rangeRoom, camPos); else if (garRoom && GARS.roomAt(camPos.x, camPos.z)) GARS.clampCam(garRoom, camPos);
-  else if (isInside && curInterior) {
-    camPos.x = clamp(camPos.x, curInterior.minX + 0.35, curInterior.maxX - 0.35);
-    camPos.z = clamp(camPos.z, curInterior.minZ + 0.35, curInterior.maxZ - 0.35);
-    camPos.y = clamp(camPos.y, curInterior.floorY + 0.6, curInterior.ceilY - 0.3);
-  } else {
-    camPos.y = Math.max(camPos.y, heightAt(camPos.x, camPos.z) + 0.6);
-  }
-  if (player.dead) { cam.yaw += dt * 0.3; }
-  camera.position.lerp(camPos, 1 - Math.exp(-dt * (inCar ? 10 : 18)));
-  camera.lookAt(tx, ty + (aiming ? 0.1 : 0.2), tz);
-  if (POST.R) { POST.R.dof.focus = camera.position.distanceTo(_dofV.set(tx, ty, tz)); POST.R.dof.k = 0; POST.R.dof.floor = 70; } // no depth of field in play: the hills stay as sharp as the road (the showroom keeps its soft background)
-  if (shake > 0) { camera.position.x += rand(-1, 1) * shake * 0.4; camera.position.y += rand(-1, 1) * shake * 0.3; shake = Math.max(0, shake - dt * 2); }
+  if (player.dead) cam.yaw += dt * 0.3;
+  const craft = !!(player.ride || FLY.craft || JET.on), feet = inCar ? inCar.pos : f, room = craft ? null : camRoom(feet, !!inCar), inn = room && !room.open, C = _co; TOWN_WHO.room = !!inn && room.same === inRoomOf.town;
+  C.x = f.x; C.y = f.y; C.z = f.z; C.yaw = cam.yaw; C.pitch = cam.pitch; C.aspect = camera.aspect; C.fov = camera.fov; C.mine = inCar || null; C.room = room; C.car = !!inCar || craft;
+  if (C.car) { const long = inCar ? Math.max(0, inCar.spec.L - 5.2) * 0.7 : 0; dist = craft ? cam.dist : (cam.dist < 6 ? 5 : 7.8) + long + clamp(inCar.vel.length() * 0.06, 0, 2.8); if (inn) dist = Math.min(dist, 5); C.eye = inCar ? (cam.dist < 6 ? 1.7 : 2) + Math.min(1.4, long * 0.3) : 1.65; C.side = 0; C.lift = 0.2; C.r = 0.3; C.rate = craft ? 18 : 10; C.lag = craft ? 8 : 3; }
+  else { const k = clamp(cam.dist / 6.5, 1, 3); dist = aiming ? (scope ? 1.4 : inn ? CAMFOOT.aimRoom : CAMFOOT.aim) : inn ? CAMFOOT.room : (player.speed > 5 ? CAMFOOT.run : CAMFOOT.walk) * k; C.eye = player.dead ? 0.5 : player.crouch ? CAMHEAD - 0.42 : CAMHEAD; C.side = player.dead ? 0 : aiming ? CAMFOOT.sideAim : inn ? CAMFOOT.sideRoom : CAMFOOT.side; C.lift = 0.1; C.r = CAMFOOT.r; C.rate = 14; C.lag = 0.3; }
+  C.dist = dist; FOLLOW.step(dt, C); camera.position.set(FOLLOW.x, FOLLOW.y, FOLLOW.z); camera.lookAt(FOLLOW.x + FOLLOW.lx, FOLLOW.y + FOLLOW.ly, FOLLOW.z + FOLLOW.lz);
+  if (camera.near !== FOLLOW.near) { camera.near = FOLLOW.near; camera.updateProjectionMatrix(); }
+  { const own = !C.car && !player.dead; if (own && FOLLOW.hide) { if (player.rig.g.visible) { player.rig.g.visible = false; cam.hid = true; } } else if (cam.hid) { cam.hid = false; if (!C.car) player.rig.g.visible = true; } } // (right behind your eyes: your own body would fill the picture)
+  if (POST.R) { POST.R.dof.focus = camera.position.distanceTo(_dofV.set(f.x, FOLLOW.head, f.z)); POST.R.dof.k = 0; POST.R.dof.floor = 70; } // no depth of field in play: the hills stay as sharp as the road (the showroom keeps its soft background)
+  if (shake > 0) { const k = Math.min(shake, 3 * Math.max(0, FOLLOW.gap - 0.12)); camera.position.x += rand(-1, 1) * k * 0.4; camera.position.y += rand(-1, 1) * k * 0.3; /* (never into the wall beside it) */ shake = Math.max(0, shake - dt * 2); }
   sky.position.copy(camera.position);
   if (inCar && nightAmount > 0.3) { headlight.intensity = 400; headlight.position.set(inCar.pos.x + inCar.fx * 2.4, inCar.pos.y + 1.0, inCar.pos.z + inCar.fz * 2.4); headlight.target.position.set(inCar.pos.x + inCar.fx * 25, inCar.pos.y, inCar.pos.z + inCar.fz * 25); }
   else { const w = WEAPONS[player.weapon], gm = !player.dead && player.weapon > 0 && player.rig.guns && player.rig.guns[w.id], U = gm && gm.visible && gm.userData; // on foot it is the light on your gun, when it's dark or you aim
@@ -10308,14 +10332,17 @@ function bigMapBase(W, H, dpr) {
   { // Region names: ONLY shown when zoomed all the way out (mpp >= 9.5)
     const a = clamp((v.mpp - 9.5) / 3.0, 0, 1); if (a > 0.02) {
       g.save(); g.globalAlpha = a; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
-      for (const r of REGIONS) {
+      const put = [], ranked = [...REGIONS, ...BETWEEN.slice().sort((p, q) => q.r - p.r)]; // the neighbourhoods between: quieter, the wide ones first, and only where no name stands already
+      for (const r of ranked) {
         if (v.mpp > 22 && (!r.outer || r.r < 2600) && r.id !== 'town-center') continue;
         const [x, y] = toS(r.x, r.z); if (x < -200 || y < -60 || x > W + 200 || y > H + 60 || !fogSeen(r.x, r.z, 0.3)) continue;
-        const fs = clamp(24 - v.mpp * 0.4, 15, 26) * dpr * (r.district === 'Poway' ? 1 : 0.85);
+        const fs = clamp(24 - v.mpp * 0.4, 15, 26) * dpr * (r.district === 'Poway' ? 1 : r.between ? 0.66 : 0.85);
+        g.font = `400 ${fs}px Anton, Impact, sans-serif`; const hw = g.measureText((v.mpp > 22 && r.id === 'town-center' ? 'Poway' : r.name).toUpperCase()).width / 2 + 7 * dpr, hh = fs * 0.8, B = [x - hw, y - hh, x + hw, y + hh];
+        if (r.between && put.some(q => q[0] < B[2] && q[2] > B[0] && q[1] < B[3] && q[3] > B[1])) continue; put.push(B);
         g.save(); g.translate(x, y); g.rotate(((r.x * 13 + r.z * 7) % 7 - 3) * 0.012);
         g.font = `400 ${fs}px Anton, Impact, sans-serif`; const t = (v.mpp > 22 && r.id === 'town-center' ? 'Poway' : r.name).toUpperCase();
-        g.lineWidth = 5 * dpr; g.strokeStyle = col('night', 0.85); g.strokeText(t, 0, 0); g.fillStyle = col('bone'); g.fillText(t, 0, 0);
-        g.fillStyle = col('ember'); g.fillRect(-fs * 1.2, fs * 0.62, fs * 2.4, 3 * dpr);
+        g.lineWidth = 5 * dpr; g.strokeStyle = col('night', 0.85); g.strokeText(t, 0, 0); g.fillStyle = col('bone', r.between ? 0.8 : 1); g.fillText(t, 0, 0);
+        if (!r.between) { g.fillStyle = col('ember'); g.fillRect(-fs * 1.2, fs * 0.62, fs * 2.4, 3 * dpr); }
         if (a > 0.4) { const w = g.measureText(t).width / 2 + 4 * dpr; regions.push([x - w, y - fs * 0.62, x + w, y + fs * 0.75]); }
         g.restore();
       }
@@ -10619,6 +10646,7 @@ let ROOF_TEX_P = null; // the roof photos' download, started with the others (lo
   ROOF_TEX_P = Promise.all(['assets/roofs0.jpg', 'assets/roofs1.jpg'].map(u => loadTex(u, true, false))); // the roof photos, applied before the first streets are built (after, every chunk had to be built again)
   const assetsP = Promise.all([loadAssets(), loadModels(),
     loadHumans({ pool: GFX.pool, player: SHELL.profile.skin, crowd: false }).catch(e => console.warn('[humans] not loaded, keeping the blocky people', e))]);
+  GROUND_P = sure(() => loadGround(THREE, renderer)); GROUND_P.catch(() => { }); // (laid further down: layGround)
   assetsP.catch(() => {}); // awaited below; this only keeps an early failure from being reported as unhandled
   const tim = await timP;
   if (tim) { const c = document.createElement('canvas'); c.width = tim.width; c.height = tim.height; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(tim, 0, 0); terData = g.getImageData(0, 0, tim.width, tim.height).data; terW = tim.width; terH = tim.height; }
@@ -10684,7 +10712,7 @@ let ROOF_TEX_P = null; // the roof photos' download, started with the others (lo
   initAirports(scene, THREE); GANG.init();
   GAMES.init(); // crew garages in Poway, and their worlds when you go in (src/games)
   restoreSave();
-  const sp0 = focusPos(); await loadRoofPhotos().catch(e => console.warn('[roofs]', e)); progress('Building the streets around you…'); await buildLazyNear(sp0.x, sp0.z);
+  progress('Laying the ground…'); await Promise.race([layGround().catch(e => console.warn('[ground]', e)), new Promise(r => setTimeout(r, 30000))]); const sp0 = focusPos(); await loadRoofPhotos().catch(e => console.warn('[roofs]', e)); progress('Building the streets around you…'); await buildLazyNear(sp0.x, sp0.z);
   await Promise.race([SF_WARM, new Promise(r => setTimeout(r, 1500))]); // the first Sketchfab cars (src/sf.js), so the first traffic is made of them (stock bodies stand in for the late ones and are swapped out of sight)
   for (let i = 0; i < Math.round(GFX.traffic * 0.85); i++) spawnTraffic(sp0.x, sp0.z, 20, 340, true);
   for (let i = 0; i < Math.round(GFX.peds * 0.8); i++) spawnPed(sp0.x, sp0.z, 10, 200);
@@ -10718,13 +10746,16 @@ function startCareer() {
     upd(); setInterval(upd, 120e3);
   } catch (e) { console.warn('[billboards]', e); }
 }
+// the sheets of lettering, drawn once and on the card by now, let their canvases go (src/lean.js)
+async function packSheets() {
+  const seen = new Set(), L = []; scene.traverse(o => { for (const m of o.isMesh ? [].concat(o.material) : []) if (m) for (const t of [m.map, m.emissiveMap, ...Object.values(m.uniforms || {}).map(u => u && u.value)]) if (t && t.isTexture && !seen.has(t.source)) { seen.add(t.source); if (t.isCanvasTexture && t.version < 3) L.push(t); } });
+  let n = 0; for (const t of L) { try { n += await packCanvas(renderer, t); } catch (e) { console.warn('[lean]', e); } await new Promise(r => setTimeout(r, 400)); } if (n) console.info('[lean] canvases let go', Math.round(n / 1e6), 'MB');
+}
 // ---- after the loading screen: what it no longer waits for, most visible first. A step that fails logs and the rest go on.
 async function loadLater() {
   const t0 = performance.now();
   const step = async (name, f) => { const t = performance.now(); PROF.label = name; try { await f(); await uploadInSteps(scene.children, null, 8); keepAll(); } catch (e) { console.warn('[later]', name, e); } PROF.label = ''; console.info('[later]', name, ((performance.now() - t) / 1000).toFixed(1) + 's'); }; // each step's new textures go up a few at a time, not inside a frame
-  await step('ground layers', async () => setGround(TX.ground, await loadGround(THREE, renderer))); // first: until they're in, every patch of ground near you is the blurred photo
-  await step('biomes', async () => { BM = await BIOME_P; if (BM) setBiomes(THREE, BM, { half: GFX.id === 'potato' || GFX.id === 'low' }); }); // the light presets: 62.5 m cells, a quarter of the memory
-  await step('ground photos', loadGroundPhotos);
+  await step('ground', layGround); // (in before the loading screen went, unless the line was slow)
   await step('crowd', async () => {
     if (await loadCrowd()) upgradePeds(); // each avatar's shaders were built as it came in (HUMANS.prepare)
   });
@@ -10739,7 +10770,7 @@ async function loadLater() {
   await step('power lines', loadPower);
   await step('street things', loadStreetLife);
   await step('harbor', loadHarbor);
-  console.info('[later] everything in after', ((performance.now() - t0) / 1000).toFixed(1) + 's'); performance.mark('pao:later'); LATER_DONE = true;
+  console.info('[later] everything in after', ((performance.now() - t0) / 1000).toFixed(1) + 's'); performance.mark('pao:later'); LATER_DONE = true; if (ROADS) Object.getPrototypeOf(ROADS).lighten(); /* what the load asked of the roads, over and over: 240 MB */ setTimeout(packSheets, 20000);
   if (!/[?&]nopress\b/.test(location.search)) setTimeout(() => pressTextures(THREE, renderer, [...M.terrain.map(m => m.map), ...M.roofPhoto.map(m => m.map), ...(SURF ? Object.values(SURF.T).flatMap(s => Object.values(s)) : [])]), 3000); // the big scans and photos at a quarter of their memory (src/texpress.js)
 }
 // ---- the small things of the streets (src/world/streetkit.js, streetlife.js, streetplan.js): bins, hydrants, valve lids, mailboxes, AC
@@ -10797,10 +10828,18 @@ async function loadHarbor() {
   await showCompiled(stage.children); stage.visible = true; await warmLoose(hb.warmSet()); HARBOR = hb; // then the docks near you, as HARBOR.update builds them
   console.info('[harbor]', HARBOR.docks, 'docks,', HARBOR.slips, 'boats in their slips,', HARBOR.piers, 'piers,', HARBOR.breaks, 'breakwaters');
 }
+// The ground's own pictures: its layers (soil, dry grass, rock: src/nature/ground.js), what grows where, and the photo from above. Behind the loading screen, since the
+// world without them is a brown blur; each asked for again when the line drops it. (0.16.0 fetched them after everything else: on a slow line they never seemed to come)
+const sure = async (f, n = 4) => { for (let i = 1; ; i++) { try { const r = await f(); if (r || i >= n) return r; } catch (e) { if (i >= n) throw e; } await new Promise(r => setTimeout(r, 1200 * i)); } };
+let GROUND_P = null, GROUND_IN = null;
+const layGround = () => GROUND_IN || (GROUND_IN = (async () => {
+  const [g, bm] = await Promise.all([GROUND_P || (GROUND_P = sure(() => loadGround(THREE, renderer))), BIOME_P, loadGroundPhotos()]);
+  if (g) setGround(TX.ground, g); BM = bm; if (BM) setBiomes(THREE, BM, { half: GFX.id === 'potato' || GFX.id === 'low' }); // the light presets: 62.5 m cells, a quarter of the memory
+})().catch(e => { GROUND_IN = GROUND_P = null; throw e; }));
 async function loadGroundPhotos() {
   const gm = AER.ground; if (!gm) return;
   await Promise.all(M.terrain.map(async (m, k) => {
-    const t = await loadTex(`assets/ground/g_${k % gm.gnx}_${Math.floor(k / gm.gnx)}.jpg`, true, false); if (!t) return;
+    const t = await sure(() => loadTex(`assets/ground/g_${k % gm.gnx}_${Math.floor(k / gm.gnx)}.jpg`, true, false)); if (!t) return;
     t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.anisotropy = Math.min(8, MAXANISO);
     const old = m.map; m.map = t; if (old && old.isDataTexture) old.dispose();
   }));
@@ -10902,6 +10941,7 @@ $('newgame').addEventListener('click', () => {
 });
 requestAnimationFrame(frame);
 // for the ground and collision audit (tools/audit/ground-audit.js): kept off the window.__gtp line so it doesn't conflict
+window.__gtpCam = { FOLLOW, update: updateCamera, room: camRoom, ground: camGround, get HOMES() { return HOMES; }, get GARS() { return GARS; }, PHS }; // for the camera's checks in the game
 window.__gtpAudit = { M, SURF: () => SURF, TERR, get PADS() { return PADS; }, inParkingLot, collideCircle, meshAt, pedArea, feetAt, edges, walkable, pip, polys, cgrid, ckey, CELL, D, CHUNK, updateChunkVisibility, onSand,
   chimneys: () => ({ cells: CHIMNEYS.size, n: [...CHIMNEYS.values()].reduce((t, v) => t + v.length / 4, 0), share: fireShare(), month: clock.month, live: chimSmoke.life.filter(l => l > 0).length }),
   GFX: () => GFX, PLANT_CLEAR, GARDEN, mapAreas, standAt, builtAt, natAt, inBuilding: (x, z) => ROAD_FIT.inside(x, z) }; // (and for tools/worldcheck/check.js: the preset, the places kept clear of plants, the map's areas, the ground functions)

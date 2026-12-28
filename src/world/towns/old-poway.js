@@ -12,6 +12,8 @@ import { atLibrary, atCityHall, atSheriff, atFire } from './old-poway/people.js'
 import { west, westB, westLot, yard, station, teller, village, town, star, bucks, auto } from './old-poway/roadside.js';
 import { skip, look, plan, plants, CLEAR, STAND, LOTS } from './old-poway/rules.js';
 import { paint } from './old-poway/worn.js';
+import { signs, signsRow } from './old-poway/signs.js';
+import { duff } from './old-poway/planting.js';
 import * as MAIN from './city/old-poway.js'; // the old main streets of La Mesa, Lemon Grove, El Cajon and Lakeside, built from the same kit
 const place = (id, x, z, r, fn, near, main, o = {}) => ({ id, x, z, r, near: r + 25, build(C) { const P = partsFor(C, id); fn(P); P.done({ near, main }); }, ...o });
 const PLACES = [{ id: 'depot', x: -126.2, z: -1074.7, r: 260, near: 330, build(C) { const P = partsFor(C, 'depot'); depot(P, 0, 0); P.done(); } },
@@ -22,6 +24,8 @@ const PLACES = [{ id: 'depot', x: -126.2, z: -1074.7, r: 260, near: 330, build(C
     { id: 'green', x: -180, z: -1112, r: 260, near: 300, build(C) { const P = partsFor(C, 'green'); bandstand(P); plaza(P); walks(P); P.done({ near: 85, main: 260 }); } },
     { id: 'museum', x: -187, z: -1064, r: 420, near: 440, build(C) { const P = partsFor(C, 'museum'); museum(P); parking(P); P.done({ near: 60, main: 180 }); } },
     { id: 'market', x: -117, z: -1080, r: 260, near: 300, build(C) { const P = partsFor(C, 'market'); market(P); P.done({ near: 100, main: 260 }); } },
+    { id: 'signs', x: -126, z: -1105, r: 260, near: 300, build(C) { const P = partsFor(C, 'signs'); signs(P); duff(P, -256, -108, -1240, -1028); P.done({ near: 95, main: 250 }); } }, // what is written up about the park and on Midland Road, each with a sheet of pictures of its own
+    { id: 'signs-row', x: -92, z: -975, r: 260, near: 300, build(C) { const P = partsFor(C, 'signs-row'); signsRow(P); P.done({ near: 80, main: 240 }); } },
     { id: 'mercantile', x: -84, z: -1005, r: 420, near: 440, build(C) { const P = partsFor(C, 'mercantile'); mercantile(P); P.done({ near: 60, main: 180 }); } },
     { id: 'row-n', x: -85, z: -969, r: 420, near: 440, build(C) { const P = partsFor(C, 'row-n'); rowN(P); P.done({ near: 55, main: 170 }); } },
     { id: 'row-s', x: -92, z: -912, r: 420, near: 440, build(C) { const P = partsFor(C, 'row-s'); rowS(P); P.done({ near: 55, main: 170 }); } },
@@ -42,5 +46,5 @@ export default {
   look: (o, S) => MAIN.onMain(o.x, o.z) ? undefined : look(o, S), plan: (P, o, S) => MAIN.onMain(o.x, o.z) ? P : plan(P, o, S), skip: (f, x, z) => MAIN.skip(f, x, z) || skip(f, x, z),
   plants: (add, U) => { plants(add, U); MAIN.plants(add); }, paint,
   clear: [...CLEAR, ...MAIN.STANDS], stand: [...STAND, ...MAIN.STANDS], lots: LOTS, // (stand: the game's car parks lay no stall there; lots: car parks the map lacks. Both asked for in the notes, harmless until then)
-  places: [...PLACES, ...MAIN.PLACES, ...(preview() ? [together('midland', -84, -960, ['mercantile', 'row-n', 'row-s', 'packing', 'market']), together('park', -165, -1100, ['depot', 'barn', 'loop', 'train', 'hall', 'green', 'museum', 'market']), together('road', -658, 380, ['town', 'star', 'bucks', 'auto']), together('west', -2850, 930, ['west', 'west-b', 'west-signs', 'yard', 'village', 'teller', 'station']), together('civic', -1000, 500, ['library', 'sheriff', 'city-hall', 'fire', 'centre', 'pool', 'courts'])] : [])],
+  places: [...PLACES, ...MAIN.PLACES, ...(preview() ? [together('midland', -84, -960, ['mercantile', 'row-n', 'row-s', 'packing', 'market', 'signs-row']), together('park', -165, -1100, ['depot', 'barn', 'loop', 'train', 'hall', 'green', 'museum', 'market', 'signs']), together('road', -658, 380, ['town', 'star', 'bucks', 'auto']), together('west', -2850, 930, ['west', 'west-b', 'west-signs', 'yard', 'village', 'teller', 'station']), together('civic', -1000, 500, ['library', 'sheriff', 'city-hall', 'fire', 'centre', 'pool', 'courts'])] : [])],
 };

@@ -52,7 +52,7 @@ export async function createWallArray(THREE, { size = 512, aniso = 8, pbr = 'ass
   const manifest = await (await fetch(mat + 'manifest.json')).json();
   const gen = manifest.layers.map((l, i) => ({ ...l, i })).filter(l => l.id in GEN);
   const n = SCANS.length + gen.length, px = size * size * 4;
-  const A = new Uint8Array(n * px), N = new Uint8Array(n * px), inv = new Float32Array(64), mean = new Float32Array(64), paint = new Float32Array(64), depth = new Float32Array(64), ids = new Map(), under = [];
+  let A = new Uint8Array(n * px), N = new Uint8Array(n * px); const inv = new Float32Array(64), mean = new Float32Array(64), paint = new Float32Array(64), depth = new Float32Array(64), ids = new Map(), under = [];
   const put = (k, name, tile, painted, alb, nrm, arm) => {
     A.set(alb, k * px); ids.set(name, k); under[k] = UNDER[name] || 0; inv[k] = 1 / tile; paint[k] = painted; depth[k] = DEPTH[name] || 0;
     const o = k * px, rl = RELIEF[name] ?? 1; let s = 0, m = 0;
@@ -86,5 +86,6 @@ export async function createWallArray(THREE, { size = 512, aniso = 8, pbr = 'ass
     t.needsUpdate = true; return t;
   };
   const layers = []; for (let i = 0; i < 64; i++) layers.push(new THREE.Vector4(inv[i], mean[i] || 1, paint[i] + 2 * (under[i] || 0), depth[i]));
-  return { A: tex(A, true), N: tex(N, false), inv, mean, paint, depth, layers, scans: SCANS.length, ids, count: n, id: name => ids.get(name) ?? 0 };
+  const tA = tex(A, true), tN = tex(N, false); A = N = null; // (id() below shares their scope: held here, they'd stay for good)
+  return { A: tA, N: tN, inv, mean, paint, depth, layers, scans: SCANS.length, ids, count: n, id: name => ids.get(name) ?? 0 };
 }

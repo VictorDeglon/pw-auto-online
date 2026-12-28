@@ -13,7 +13,7 @@
 //  - roofs: clay barrel tile, flat concrete tile, asphalt shingles (drawn: tab rows with granules), bitumen and gravel.
 //   const S = await loadSurfaces(THREE, loadTex)   S.U (uNight, uDayLum, uLit: the share of homes' and shops' windows lit)   S.walls[i] S.road S.side S.roofs.{clay,tile,shingle,flat}
 //   wall geometry needs attribute fac = [wall length, wall height, code, seed]; uv = [m along the wall, m above ground]
-//   code = style + 8 * role + 32 * (u runs along +T) + 64 * floors (< 8) + 512 * garage + 1024 * garage side (1: at u = 0.9)
+//   code = style + 8 * role + 32 * (u runs along +T) + 64 * floors (their last three bits) + 512 * garage + 1024 * garage side (1: at u = 0.9) + 2048 * (floors >> 3) (31 at most)
 //   style 0 house, 1 shop, 2 big box, 3 office, 4 shed,
 //   5 apartment, 6 garage (sectional doors along the street side), 7 townhouse row (a unit every ~6.5 m: a front door
 //   each on the street, a garage each behind); role 0 side, 1 street front, 2 back
@@ -137,7 +137,7 @@ const LOOK_FS = [LK('frame'), LK('grid'), LK('age'), COLS('LK_FC', FRAME_C), COL
 const FACADE_FS = /* glsl */`
 {
   float fLen = vFac.x, fH = vFac.y, code = vFac.z, seed = vFac.w;
-  float style = mod(code, 8.0), role = mod(floor(code / 8.0), 4.0), dirS = mod(floor(code / 32.0), 2.0) * 2.0 - 1.0, floors = max(1.0, mod(floor(code / 64.0), 8.0));
+  float style = mod(code, 8.0), role = mod(floor(code / 8.0), 4.0), dirS = mod(floor(code / 32.0), 2.0) * 2.0 - 1.0, floors = max(1.0, mod(floor(code / 64.0), 8.0) + 8.0 * mod(floor(code / 2048.0), 4.0));
   float gBit = mod(floor(code / 512.0), 2.0), gSide = mod(floor(code / 1024.0), 2.0); // the garage the yard planner placed (src/world/yards.js)
   float u = vFuv.x, v = vFuv.y; vec2 p = vec2(u, v);
   vec3 Nw = normalize(vWN), Tw = dirS * normalize(vec3(-Nw.z, 0.0, Nw.x) + vec3(1e-5)), Vd = normalize(vWPos - cameraPosition);
