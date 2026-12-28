@@ -1130,8 +1130,14 @@ function deckHere(x, z) { // src/world/roadsurface.js deckAt: the deck's height 
   const q = ROADS.deckAt(x, z, terrainAt, undefined, HINT_Y, HINT_FX, HINT_FZ); return q ? q.h + ROAD_TOP : null; // (decks over decks: the one they're up at)
 }
 function heightAt(x, z) { // ... and on the Poway High campus, its own ground (src/campus/index.js: the terrain is cut out there); a garage's floor and its ramp
+  const f = ownFloor(x, z); return f !== null ? f : heightAt0(x, z);
+}
+function ownFloor(x, z) { // a place with a floor or ground of its own instead of the town's: a garage, an open home, the school; else null
   if (GARS) { const f = GARS.floorAt(x, z); if (f !== null) return f; } if (HOMES && HOMES.open.length) { const f = HOMES.floorAt(x, z); if (f !== null) return f; }
-  const p = PHS.groundAt(x, z); return p !== null ? p : heightAt0(x, z);
+  return PHS.groundAt(x, z);
+}
+function floorIn(x, z, y) { // the level floor somebody at height y stands on: a shop, the school's rooms, upper floors, stairs and stands, a gun shop, a range; else null
+  return (INTERIORS ? INTERIORS.floorAt(x, z) : null) ?? PHS.floorAt(x, z, y) ?? (GSHOPS ? GSHOPS.floorAt(x, z) : null) ?? (RANGES ? RANGES.floorAt(x, z, y) : null);
 }
 function heightAt0(x, z) {
   if (x > ARENA_X0) return arenaGround(x, z); // the crew-garage worlds, far east of town (src/games)
@@ -1219,6 +1225,7 @@ function groundAt(x, z) { const g = meshAt(x, z); return g !== null ? benchOver(
 // rendered ground mesh (not the smooth height, which a 4 m mesh only approximates)
 const townFloor = (x, z, y) => TOWNSIDE ? TOWNSIDE.floorAt(x, z, y) ?? -1e9 : -1e9; // a porch, a deck, a dock, a footbridge
 function standAt(x, z) {
+  const own = ownFloor(x, z); if (own !== null) return Math.max(own + 0.005, townFloor(x, z, own + 0.6)); // (the town's own ground lies hidden under it, metres off at the school)
   if (ROADS && ROADS.onRoad(x, z, 0)) { const h = heightAt(x, z) + 0.063; return Math.max(h, townFloor(x, z, h + 0.6)); }
   const b = typeof BUILDER !== 'undefined' && BUILDER ? BUILDER.surfaceAt(x, z, heightAt(x, z) + 2) : -1e9;
   const g = groundAt(x, z) + 0.01; return Math.max(g, b, townFloor(x, z, g + 0.6));
@@ -1227,6 +1234,9 @@ function feetAt(x, z) { // where a foot rests: as standAt, but on a flight of st
   const s = standAt(x, z), t = PADS && PADS.tread ? PADS.tread(x, z) : null;
   return t === null ? s : Math.min(s, Math.max(t + 0.01, s - 0.2));
 }
+// where the player's body is drawn, his feet at height y (playerGround: where he is, for everything else), and each foot of his (step: on a flight of stairs the step itself).
+// HINT_Y: on a bridge or under it
+function bodyAt(x, z, y, step = false) { const h0 = HINT_Y; HINT_Y = y; try { return Math.max(floorIn(x, z, y) ?? (step ? feetAt(x, z) : standAt(x, z)), townFloor(x, z, y)); } finally { HINT_Y = h0; } }
 function meshAt(x, z) {
   const g = coreMeshAt(x, z); if (g !== null) return PADS ? PADS.at(x, z, g) ?? g : g;
   return OUTER.ready ? OUTER.meshAt(x, z) : null;
@@ -8800,7 +8810,7 @@ function boundsClamp(p) { // the edge of the world: the core, or the outer world
 let greetCd = 0;
 // the ground the player stands on at (x, z): a shop's level floor, the terrain, or what the builder made
 function playerGround(x, z) { // (at the school: its rooms, upper floors, stairs and stands)
-  const f = INTERIORS ? INTERIORS.floorAt(x, z) : null, h0 = HINT_Y; HINT_Y = player.pos.y; const hg = f ?? PHS.floorAt(x, z, player.pos.y) ?? (GSHOPS ? GSHOPS.floorAt(x, z) : null) ?? (RANGES ? RANGES.floorAt(x, z, player.pos.y) : null) ?? heightAt(x, z); HINT_Y = h0; return Math.max(hg, typeof BUILDER !== 'undefined' && BUILDER ? BUILDER.surfaceAt(x, z, player.pos.y) : -1e9, townFloor(x, z, player.pos.y)); }
+  const h0 = HINT_Y; HINT_Y = player.pos.y; const hg = floorIn(x, z, player.pos.y) ?? heightAt(x, z); HINT_Y = h0; return Math.max(hg, typeof BUILDER !== 'undefined' && BUILDER ? BUILDER.surfaceAt(x, z, player.pos.y) : -1e9, townFloor(x, z, player.pos.y)); }
 // what's in front, within reach, to vault or climb (src/moves.js): a wall, a fence, a bench (the collision footprints),
 // or a step in the ground itself (a terrace's retaining wall); null if nothing
 function obstacleAhead(x, z, fx, fz, feet) {
@@ -9041,7 +9051,7 @@ function updatePlayer(dt) {
     r.body.rotation.z = player.dead || player.air > 0.05 || player.climb || player.rollT > 0 || player.slideT > 0 ? 0 : me && easy ? me.bank : clamp(-player.turn * speed * 0.018, -0.16, 0.16);
   }
   if (r.human && !player.dead && player.air <= 0.01 && !(player.rollT > 0) && !(player.slideT > 0) && !player.climb && !CH.fly) { // feet on the ground you can see
-    const gy0 = Math.max(standAt(player.pos.x, player.pos.z), townFloor(player.pos.x, player.pos.z, player.pos.y)); r.g.position.y = gy0; plantFeet(r, feetAt, gy0, dt); // (on stairs, each foot on its step)
+    const gy0 = bodyAt(player.pos.x, player.pos.z, player.pos.y); r.g.position.y = gy0; plantFeet(r, (x, z) => bodyAt(x, z, player.pos.y, true), gy0, dt); // (on stairs, each foot on its step)
   }
   if (me && player.climb && player.climb.hands) for (const [S, a, b] of player.climb.hands) { const c = player.climb, t = c.t * c.rate, k = Math.min(1, (t - a) / 0.09 + 0.35, (b - t) / 0.1); if (k > 0) me.plant(S, _pt.set(c.grip.x + Math.cos(player.rotY) * (S === 'L' ? 0.31 : -0.31), c.grip.y + 0.045, c.grip.z - Math.sin(player.rotY) * (S === 'L' ? 0.22 : -0.22)), Math.min(1, k)); }
   player.mode = pmode;
@@ -10170,7 +10180,7 @@ let timeScale = 1;
 const SCOPE = createScopeView($('scope')), SCOPE_AT = [0, 0], glassOn = () => { const w = WEAPONS[player.weapon]; return w ? tuneOf(w).zoom || (w.id === 'sniper' ? 10 : 0) : 0; }; // how strong the glass on this gun is, 0: none
 // what's solid to the camera, the ground under it, and the room you're in (src/camera.js does the rest)
 const _co = {}, _croom = { key: null, lo: 0, hi: 0, same: null, door: 1.1, slope: false, open: false }, _cdeck = {};
-function camGround(x, z, y) { const h0 = HINT_Y; HINT_Y = y; const g = (INTERIORS ? INTERIORS.floorAt(x, z) : null) ?? PHS.floorAt(x, z, y) ?? (GSHOPS ? GSHOPS.floorAt(x, z) : null) ?? (RANGES ? RANGES.floorAt(x, z, y) : null) ?? heightAt(x, z); HINT_Y = h0; return Math.max(g, BUILDER ? BUILDER.surfaceAt(x, z, y) : -1e9, townFloor(x, z, y)); }
+function camGround(x, z, y) { const h0 = HINT_Y; HINT_Y = y; const g = floorIn(x, z, y) ?? heightAt(x, z); HINT_Y = h0; return Math.max(g, BUILDER ? BUILDER.surfaceAt(x, z, y) : -1e9, townFloor(x, z, y)); }
 function camCeiling(x, z, y) { if (!ROADS || !ROADS.dcells) return null; const q = ROADS.deckAt(x, z, terrainAt, _cdeck); return q && !q.tube && q.h > y + 2.6 ? q.h - 1.2 : null; } // a bridge overhead, its girders
 const FOLLOW = createFollow({ cgrid, polys, key: ckey, CELL, stamp: () => ++stampN, treeC, treeDead, ground: camGround, ceiling: camCeiling, vehicles: () => vehicles, blocked: (ox, oy, oz, ux, uy, uz, max) => BUILDER && BUILDER.structures.length ? builtRay(BUILDER.structures, ox, oy, oz, ux, uy, uz, max, 0) : max,
   cutAway: (P, x, z) => { for (const c of P.cut) { const dx = x - c.cx, dz = z - c.cz; if (Math.abs(dx * c.ux + dz * c.uz) < c.hu && Math.abs(dx * c.uz - dz * c.ux) < c.hv) return true; } return false; } });
@@ -11098,7 +11108,7 @@ $('newgame').addEventListener('click', () => {
 requestAnimationFrame(frame);
 // for the ground and collision audit (tools/audit/ground-audit.js): kept off the window.__gtp line so it doesn't conflict
 window.__gtpCam = { FOLLOW, update: updateCamera, room: camRoom, ground: camGround, get HOMES() { return HOMES; }, get GARS() { return GARS; }, PHS }; // for the camera's checks in the game
-window.__gtpAudit = { M, SURF: () => SURF, TERR, get PADS() { return PADS; }, inParkingLot, collideCircle, meshAt, pedArea, feetAt, edges, walkable, pip, polys, cgrid, ckey, CELL, D, CHUNK, updateChunkVisibility, onSand,
+window.__gtpAudit = { M, bodyAt, playerGround, SURF: () => SURF, TERR, get PADS() { return PADS; }, inParkingLot, collideCircle, meshAt, pedArea, feetAt, edges, walkable, pip, polys, cgrid, ckey, CELL, D, CHUNK, updateChunkVisibility, onSand,
   chimneys: () => ({ cells: CHIMNEYS.size, n: [...CHIMNEYS.values()].reduce((t, v) => t + v.length / 4, 0), share: fireShare(), month: clock.month, live: chimSmoke.life.filter(l => l > 0).length }),
   GFX: () => GFX, PLANT_CLEAR, GARDEN, mapAreas, standAt, builtAt, natAt, inBuilding: (x, z) => ROAD_FIT.inside(x, z) }; // (and for tools/worldcheck/check.js: the preset, the places kept clear of plants, the map's areas, the ground functions)
 window.__gtp = { ARRIVE, get STLIFE() { return STLIFE; }, get FORE() { return FORE; }, PRESS, get gps() { return { route: gpsR, line: gps }; }, get lazyLeft() { return lazyQueue.length + (lazyJob ? 1 : 0); }, gun: { GUN, reload: () => reloadGun(), press: (fire, aim) => { mouseDown = !!fire; rightDown = !!aim; }, get shots() { return player.shots | 0; }, take(id, att) { player.arsenal[id] = maxOf(WEAPONS.find(w => w.id === id)); if (att) (save.attach ||= {})[id] = att; player.weapon = WEAPONS.findIndex(w => w.id === id); } }, GAMES, curb: { cars: curbCars, update: dt => updateCurbParking(dt) }, MYCAR, startSpot, placeAt, prof: PROF, get POWER() { return POWER; }, loadPower, get HARBOR() { return HARBOR; }, get CREEKS() { return CREEKS; }, get BRIDGES() { return BRIDGES; }, get WATER() { return WATER; }, EDGE_SPOTS, Vehicle, CAR, settleCar, get ROAD_ENDS() { return ROAD_ENDS; }, OUTER, teleport, openGarage, closeGarage, SHOW, get SALES() { return SALES; }, get GSHOPS() { return GSHOPS; }, get RANGES() { return RANGES; }, SHOP, garageSite, lakeShore, ll, BLD, buildingsNear, SURF: () => SURF, AIRPORT_PLANES, get garageOpen() { return garageOpen; }, get BUILDER() { return BUILDER; }, edgesN: () => edges.length, polysN: () => polys.length, polysAt: i => polys[i], get PARK() { return PARK; }, get INTERIORS() { return INTERIORS; }, get SIGNALS() { return SIGNALS; }, skyU, dentCar, PROPS, fellProp, fallers, get PILOT() { return PILOT; }, FLY, spawnJet, cheat: { handle: t => CHEAT.handle(t), CHEAT, CH, JET, WW, RW, closeMenus, SCORE, nukeAt, nukeBlast, NUKE_FX, BLD_REPAIR: () => rebuilding.length }, busyAt, HOME, NET, WORLD, PROPS, fellProp, toggleMap: () => toggleMap(), toggleTravel: () => toggleTravel(), CHUNK_STATS, POST, get PLAZA() { return PLAZA; }, crowd: { groups, startPullOver, startToCar, campusWant, get campusC() { return campusC; } }, renderer, explosionAt, BLD, FX, collapseBuilding, ACH, openShop: D => openShop(D || DEALERS[0]), closeShop, DEALERS, pctl: { get emote() { return emote; } }, nature: NATURE, player, vehicles, peds, police, keys, cam, toggleCar, crime, setWeather, setWanted, save, persist, heightAt, groundAt, terrainAt, offLimits, boats, LAKES, get ROADS() { return ROADS; }, get DEALER() { return DEALER; }, scene, camera, THREE, chunks, aerPx, ctx, bus, clock, story: storyDebug, setPaused, HGdata: () => ({ HG, HGW, HGH, HBASE }), step: (n, dt) => { for (let i = 0; i < n; i++) tick(dt); }, buildNear: (x, z, r) => buildLazyNear(x, z, r), roofPhoto: i => ({ dark: roofPhotoDark(BLD[i]), colour: roofPhotoColor(BLD[i]) }), stepProf: (n, dt) => { for (let i = 0; i < n; i++) { PROF.start(); tick(dt); PROF.end(); } }, traffic: { inters, signalAspect, lightState, stats: trafficStats, teleport: trafficTeleport, dump: trafficDump, sim: trafficSim, TS, ctlAt, juncs, edges, get n() { return TRAFFIC_N; }, set n(k) { TRAFFIC_N = k; } }, signalAspect, get simTime() { return simTime; }, get hour() { return hour; }, set hour(h) { hour = h; } };
