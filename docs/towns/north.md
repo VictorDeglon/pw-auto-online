@@ -140,7 +140,7 @@ Mountain and Lake Poway with its dam; 2 of 50,509 on half the trails. Then the r
 **Seen in the running game, 27 December** (one run, no errors): Lake Poway, the canyon under Ramona's dam, the ledge. Too much blue haze on the far hills, and the depth of field left whole pictures soft.
 
 **The lake alone, in three seconds** (`node tools/towns/north/lakelook.mjs name:x,up,z,tx,ty,tz,hour,fov`, offsets from the lakeside trail): the shared water with its waves, the bed, the far hills and a hire boat, by the game's own shaders in
-Node. Its water was matched to "Mount Woodson Trail and Lake Poway 09.jpg" by measuring both: the colours are in STYLE.md under Lakes. The running game showed the water darker than this tool does; why is not known yet.
+Node. Its water was matched to "Mount Woodson Trail and Lake Poway 09.jpg" by measuring both: the colours are in STYLE.md under Lakes. A picture from the running game once showed the water nearly black: it had no sky to mirror. The two lower presets never have a map of the sky, and on the higher ones it can be missing or hours behind, so the lake now works out the sky's light for itself from the dome's colours (`skyLight` in `src/world/lakes.js`) and takes whichever is brighter. `--plain` draws it as the lower presets do, `--stale 5` with a map still at night.
 
 **Seen in the studio only:** the scatter round trailheads, camp, picnic ground, shelter, stage stop and Iron Mountain; the open fire rings and tanks; the earth shoulders of Ramona's service road.
 
