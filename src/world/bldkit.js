@@ -82,12 +82,12 @@ export function createBldKit(scene, o = {}) {
   const kinds = { hvac: { geo: hvacGeo(), shadow: true, near: 1 }, dish: { geo: dishGeo(), shadow: false, near: 1 }, turbine: { geo: turbineGeo(), shadow: false, near: 1 },
     box: { geo: unitBox(), shadow: false, near: 0.66, mat: paint }, metal: { geo: unitBox(), shadow: false, near: 0.66, mat: iron }, shutter: { geo: shutterGeo(), shadow: false, near: 0.66, mat: paint },
     reja: { geo: rejaGeo(), shadow: false, near: 0.66, mat: iron }, rail: { geo: railGeo(), shadow: false, near: 0.66, mat: iron } };
-  if (o.wear && o.wear.value) { const bm = blockMaterial(o.wear, o.night, o.time); if (o.night) { const wm = washMat(o.night, o.time || { value: 0 }); for (const k of [0, 1, 2]) kinds['+wash' + k] = { geo: washGeo(k), shadow: false, near: 0, mat: wm }; } for (const [k, geo] of Object.entries({ ...blocks(), ...(o.blocks ? o.blocks() : {}) })) kinds['+' + k] = { geo, shadow: false, near: 0, mat: bm }; }
+  if (o.wear && o.wear.value) { const bm = blockMaterial(o.wear, o.night, o.time); if (o.opens) o.opens(bm); if (o.night) { const wm = washMat(o.night, o.time || { value: 0 }); for (const k of [0, 1, 2]) kinds['+wash' + k] = { geo: washGeo(k), shadow: false, near: 0, mat: wm }; } for (const [k, geo] of Object.entries({ ...blocks(), ...(o.blocks ? o.blocks() : {}) })) kinds['+' + k] = { geo, shadow: false, near: 0, mat: bm }; }
   const HI = kinds['+board'] ? () => Math.max(30, reach() * 0.2) : () => 0; // how near the blocks stand in: 50 m on Medium
   for (const K of Object.values(kinds)) { K.cap = 0; K.mesh = null; }
   const root = new THREE.Group(); root.name = 'BuildingKit'; root.matrixAutoUpdate = false; scene.add(root);
   let dirty = true, lastX = 1e9, lastZ = 1e9, t = 0;
-  const K = { stats: { items: 0, shown: 0 }, root };
+  const K = { stats: { items: 0, shown: 0 }, root, geo: k => kinds['+' + k] && kinds['+' + k].geo };
   const prep = items => { for (const it of items) { // each item's matrix and colour, worked out once: a refill only copies them
     p.set(it.x, it.y, it.z); q.setFromAxisAngle(up, it.ry || 0); s.set(it.sx || 1, it.sy || 1, it.sz || 1);
     it.m ||= new Float32Array(m4.compose(p, q, s).elements); col.setHex(it.c ?? 0xd0d0cc); it.r = col.r; it.g = col.g; it.b = col.b; } return items; };

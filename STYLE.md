@@ -14,7 +14,7 @@ Real Poway, at real scale, in sun-baked colour. Nothing toy-like, nothing plasti
   be: white, milky, hazy up close, or soft. If a picture looks washed out, the light is wrong before the grade is
 - **The light has two colours.** The sun is warm (about 4900 K at noon, amber when it's low) and the shade is blue: it is lit by the sky, and by
   what the sun bounces off walls and ground beside it. A white wall is cream in the sun and pale blue in the shade; next to terracotta its shade is
-  orange. The sky light keeps nine tenths of its own colour (`ENV.sat` in `src/skyenv.js`). All the numbers for the hour and the weather: `src/daylight.js`
+  orange. The sky light keeps half of its own colour (`ENV.sat` in `src/skyenv.js`): shaded concrete is a cool grey, never navy. All the numbers for the hour and the weather: `src/daylight.js`
 - **The sun does the work:** a sunlit wall is about four times as bright as the same wall in shade, so everything has a lit side and a dark side, and
   you can still see into the dark side: shade is a colour, never a black hole. The eye adaptation holds the picture together
 - **Shadows** (`src/cascades.js`; Medium and up): crisp where a thing stands and softer the further they fall. Poles, wires' posts, signs and people
@@ -23,7 +23,7 @@ Real Poway, at real scale, in sun-baked colour. Nothing toy-like, nothing plasti
   - colour up by about a third where it is dull, by a seventh in the sky, and hardly at all where a warm colour is strong already: paint and plants
     sing, but wood, terracotta and skin stay the colour they are (measured against photographs: they had come out twice as strong as real)
   - highlights a little amber by hue (warm things only: the sky stays blue), shadows a little blue, black near black
-  - greens stay green: a hair toward olive, never lime, never brown
+  - the grade itself leaves green alone (a hair toward olive, never lime); how dry a plant is comes from the plant (Dry country, below)
   - a filmic S-curve (0.28), no bleach; grain so faint you have to look for it (0.006); a light vignette
 - **Poway's own light is a soft, warm gold, at every hour of the day, not only at the golden one.** The sun comes through dry, dusty air and off tan ground,
   so nothing it falls on is neutral grey or white. Measured in a daylight photograph of Twin Peaks and its tracts from the hill above
@@ -109,6 +109,12 @@ Real Poway, at real scale, in sun-baked colour. Nothing toy-like, nothing plasti
   stand-ins' thin edges glow the same way. Looking into a golden-hour sun, trees are dark crowns with lit rims.
 - **Dust** (`src/fx/dust.js`): forward-scattered motes. Most visible looking into the sun, thicker over dirt than
   lawns, none in rain or at night.
+- **Dry country:** it has not rained for months, and it shows everywhere. Leaves are olive, khaki and grey-green with dust on them, never lime; shrubs carry straw
+  and rust; yards are half straw, and only a watered park or a fairway still reads green (a tired one). The wind is always up a little and comes in gusts you can
+  watch cross a field. It lifts dust (`src/fx/blowdust.js`): low torn sheets running over bare ground and on across the road, a dust devil now and then far out in
+  the open, a cloud behind any wheel that leaves the pavement. Sheets are thin (you always see the ground through them), lie low, glow against the sun, and are
+  gone in the wet. Dust is a thing in the air, never a veil over the picture: the hills stay sharp behind it.
+- **Sharp all the way:** no depth of field in play. Only the showroom softens what is behind the car.
 - **World palette:** stucco creams and tans, terracotta and concrete tile, grey sidewalks, mid-grey sun-bleached
   asphalt (darker down the middle of each lane where the oil drips, paler and smoother in the wheel tracks, dusty along the
   gutters; cracks are black but few, long ones with quiet stretches between, never a web over the whole street), golden wild oats, olive chaparral, tan decomposed granite, warm granite boulders. Wild ground is never
@@ -320,6 +326,13 @@ horizon line, not in leather, wood, badges or emoji.
   - storm drains are slots in the curb's face under a concrete deck with a steel edge and a lid. Red, yellow and white curbs are
     painted on the face and the top, never on the gutter, and wear off along the edge
   - yellow loading zones by shops; white passenger zones at schools
+  - roads are flat to drive (`tools/world/check/bumps.mjs`): no ledge, ridge or dip over 3 cm where streets meet, on a bend or in a cul-de-sac;
+    a crest or a dip is long enough for the speed driven there
+  - asphalt is one surface (`src/world/asphalt.js`): its grain, stains and colour are measured in the world, not along each strip, so nothing
+    shows where two pieces meet. Here and there it is worn out: broken into plates with real gaps, sunk and shaded by the sun, a few holes
+    down to the base. About one part in a hundred, mostly in the wheel tracks; the rest is whole
+  - paint lies on the stones: it never floats, shifts or shines through as you pass. It is worn where wheels cross it (the road shows through,
+    not a paler paint), its edges are ragged, and a grey film of rubber and dust covers it, more in some places than others
   - a side street's crown flattens out as it reaches the street it joins, and meets it at the gutter, level: no bump, no dip
   - street sweeping signs on curbed residential streets
   - no furniture, lamps or plants in the road, nor loose in parking lots: a lot's own lights stand on concrete bases

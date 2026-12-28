@@ -27,9 +27,9 @@ export function createParking(H) {
     const P = (u, v) => [u * ux + v * vx, u * uz + v * vz], R = rng(li * 7919 + 13), inLot = (u, v) => { const [x, z] = P(u, v); return pip(x, z, poly) && !H.onRoad(x, z, 0.5) && !H.blocked(x, z, 0.8); };
     if (H.surface) H.surface(poly);
     for (let v = v0 + 0.5; v + SD <= v1; v += MODULE) {
-      let ra = 1e9, rb = -1e9; // the module's stalls along u, both rows: its ends get islands
+      const nose = new Set(); let ra = 1e9, rb = -1e9; // the module's stalls along u, both rows: its ends get islands
       for (const side of [0, 1]) { // the two back-to-back rows of this module; cars nose toward the shared back line
-        const vr = v + side * SD, aisleV = side ? vr + SD + AISLE / 2 : vr - AISLE / 2;
+        const row = new Set(), vr = v + side * SD, aisleV = side ? vr + SD + AISLE / 2 : vr - AISLE / 2;
         for (let u = u0 + 1; u + SW <= u1 - 1; u += SW) {
           const cu = u + SW / 2, cv = vr + SD / 2, [cx, cz] = P(cu, cv);
           const corners = [P(u, vr), P(u + SW, vr), P(u, vr + SD), P(u + SW, vr + SD)];
@@ -41,11 +41,11 @@ export function createParking(H) {
           stalls.push(st); lot.stalls.push(st); cn++; lot.cx += cx; lot.cz += cz; ra = Math.min(ra, u); rb = Math.max(rb, u + SW);
           const k = gkey(cx, cz); (grid.get(k) || grid.set(k, []).get(k)).push(st);
           // the painted stall: a side line on each edge, plus the back line drawn once per row below
-          const [lx, lz] = P(u, cv); H.paint(lx, lz, vx, vz, SD, 0.12);
+          const [lx, lz] = P(u, cv); H.paint(lx, lz, vx, vz, SD, 0.12); { const k = Math.round((u - u0 - 1) / SW); row.add(k); nose.add(k); }
         }
-        const [bx, bz] = P((u0 + u1) / 2, side ? vr + SD : vr); // the row's back line (where noses meet)
-        if (lot.stalls.length) H.paint(bx, bz, ux, uz, u1 - u0 - 2, 0.12);
+        for (const k of row) if (!row.has(k + 1)) { const [x, z] = P(u0 + 1 + (k + 1) * SW, vr + SD / 2); H.paint(x, z, vx, vz, SD, 0.12); } // (the last stall of a run has a line on its far side too)
       }
+      for (const k of nose) { if (nose.has(k - 1)) continue; let n = k + 1; while (nose.has(n)) n++; const [x, z] = P(u0 + 1 + (k + n) * SW / 2, v + SD); H.paint(x, z, ux, uz, (n - k) * SW, 0.12); } // where the noses meet: one line, as long as the stalls beside it
       if (rb > ra && H.island) { // its ends: a curbed island across both rows, a tree and a light in each; lights down a long row
         const vm = v + SD, len = SD * 2 - 0.6;
         for (const ue of [ra - 1.0, rb + 1.0]) if (inLot(ue, v + 0.5) && inLot(ue, v + SD * 2 - 0.5)) { const [ix, iz] = P(ue, vm); H.island(ix, iz, vx, vz, len, 1.7); if (H.tree) H.tree(...P(ue, vm - SD * 0.45), R); if (H.pole) H.pole(...P(ue, vm + SD * 0.55)); }

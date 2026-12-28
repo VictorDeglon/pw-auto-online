@@ -17,6 +17,7 @@
 //   style 0 house, 1 shop, 2 big box, 3 office, 4 shed,
 //   5 apartment, 6 garage (sectional doors along the street side), 7 townhouse row (a unit every ~6.5 m: a front door
 //   each on the street, a garage each behind); role 0 side, 1 street front, 2 back
+import { ASPHALT, brokenTexture } from './asphalt.js';
 import { vergeMaterial } from './verge.js';
 import { retro } from './retro.js';
 import { WEAR, WEAR_BUMP, WEAR_PIT, WEAR_SUN, ROAD_WEAR } from './wear.js';
@@ -386,88 +387,90 @@ const PCC = `
     if (dz < 16.0) { float gv = sin(x * 330.7), q = (1.0 - smoothstep(5.0, 16.0, dz)) * (1.0 - smoothstep(0.002, 0.007, fwidth(x))); c *= 1.0 - 0.16 * q * smoothstep(0.55, 0.95, gv) * (1.0 - pat); }
     return c; }
 `;
+// the road's and the paint's textures go by the spot in the world, not by the strip they are drawn in (src/world/asphalt.js)
+const GROUND_UV = '\n#ifdef USE_MAP\nvMapUv = vWPos.xz / 7.0;\n#endif\n#ifdef USE_NORMALMAP\nvNormalMapUv = vWPos.xz / 7.0;\n#endif\n#ifdef USE_ROUGHNESSMAP\nvRoughnessMapUv = vWPos.xz / 7.0;\n#endif\n';
 function roadMaterial(THREE, set, old, U) {
-  // the road ribbons' uv is already in 7 m units
-  const m = new THREE.MeshStandardMaterial({ map: set.c, normalMap: set.n, normalScale: new THREE.Vector2(0.7, 0.7), roughnessMap: set.arm, vertexColors: true, roughness: 1, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 });
+  // the road ribbons' uv: metres / 7 from the street's middle and along it; their colour: src/world/asphalt.js seams
+  const m = new THREE.MeshStandardMaterial({ map: set.c, normalMap: old.n, normalScale: new THREE.Vector2(0.9, 0.9), roughnessMap: old.arm, vertexColors: true, roughness: 1, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 });
   m.onBeforeCompile = sh => {
-    Object.assign(sh.uniforms, U, { uOld: { value: old.c } });
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + GROUND_VS_HEAD).replace('#include <begin_vertex>', '#include <begin_vertex>\n' + GROUND_VS);
+    Object.assign(sh.uniforms, U, { uOld: { value: old.c }, uGrain: { value: set.c } });
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + GROUND_VS_HEAD).replace('#include <begin_vertex>', '#include <begin_vertex>\n' + GROUND_VS + GROUND_UV);
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vWPos; varying vec2 vGuv; uniform sampler2D uOld;\n' + NOISE + ROAD_WEAR + WEAR_BUMP + '\nfloat gSeal = 0.0, gPatch = 0.0, gRel = 0.0, gShine = 0.0; vec3 gTilt = vec3(0.0);' + PCC)
+      .replace('#include <common>', '#include <common>\nvarying vec3 vWPos; varying vec2 vGuv;\n' + NOISE + ROAD_WEAR + WEAR_BUMP + ASPHALT + '\nfloat gSeal = 0.0, gPatch = 0.0, gRel = 0.0, gShine = 0.0; vec3 gTilt = vec3(0.0);' + PCC)
+      .replace('#include <color_fragment>', 'diffuseColor.rgb *= vColor.r;')
       .replace('#include <map_fragment>', `#ifdef USE_MAP
-          vec2 wp = vWPos.xz;
-          // the plainer scan carries the colour (the other's cracks read as drawn on); the cracked one only adds grain
-          vec4 tn = texture2D(map, vMapUv * 0.61 + 0.17), to = texture2D(uOld, vMapUv);
-          float tl = dot(tn.rgb, vec3(0.299, 0.587, 0.114));
-          vec3 c = to.rgb * vec3(0.85, 0.80, 0.77) * (0.92 + 0.16 * smoothstep(0.02, 0.12, tl));
-          vec3 rw = rWear(wp); float age = rw.x;                                      // newer, darker stretches and sun-bleached old ones
-          c *= mix(0.82, 1.08, age);
-          vec2 pc = floor(wp / vec2(9.0, 6.0)); float ph = sH21(pc);                   // patches: cut-in rectangles of newer asphalt
-          if (ph > 0.95) { vec2 f = fract(wp / vec2(9.0, 6.0)); gPatch = sRect(f, vec2(0.15 + 0.2 * sH11(ph * 7.0), 0.2), vec2(0.6 + 0.3 * sH11(ph * 3.0), 0.75)); }
-          c = mix(c, c * 0.86, gPatch);
-          c *= 0.93 + 0.1 * sVn(wp * 0.35);                                           // oil and wear, soft
+          vec2 wp = vWPos.xz; float dz = length(vViewPosition), stone; vec3 V = vWPos - cameraPosition; ${WEAR_SUN}
+          vec3 c = asScan(wp, dz, stone), rw = rWear(wp); float age = rw.x;           // newer, darker stretches and sun-bleached old ones
+          c *= mix(0.80, 1.1, age) * (0.93 + 0.1 * sVn(wp * 0.35));
           bool slab = vGuv.x > 20.0 && vGuv.x < 80.0; // a freeway's lanes of Portland cement concrete (index.html slabs()): vGuv.x = 40 + lanes from the left / 2, .y metres / 7 along
-          if (slab) { gPatch = 0.0; c = pccLook(wp, (vGuv.x - 40.0) * 2.0, vGuv.y * 7.0, length(vViewPosition), tl); }
-          else { // cracks: long open ones on the older stretches, tar run into some of them by the city, and where the base has
-            // gone the plates of worn-out asphalt; dark, with dirt washed into them. A new patch has none, but its cut edge shows
-            float old = age * (1.0 - gPatch), city = rw.y; vec2 wq = mat2(0.94, 0.34, -0.34, 0.94) * wp;
-            float quiet = rw.z; // long stretches have hardly a crack; the bad ones are the exception
-            vec2 ck = wCrack(wq, 7.3, (old * 0.8 * (1.0 - 0.65 * city) + 0.06) * quiet), cz = wCraze(wq, 3.4, smoothstep(0.6, 0.76, sFbm(wp * 0.055 + 3.0)) * old * 0.7 * quiet);
-            float tar = smoothstep(0.52, 0.6, texture2D(uWear, wp.yx / 9.1 + 0.37).r) * city * (0.2 + 0.6 * old) * quiet; gSeal = tar;
-            float dz = length(vViewPosition); vec3 V = vWPos - cameraPosition; ${WEAR_SUN}
-            vec2 vh = V.xz / max(length(V.xz), 1e-3), sh = wSunW.xz / max(wSunW.y, 0.12); mat2 mq = mat2(0.94, 0.34, -0.34, 0.94); vec3 c0 = c; float only = ck.x * (1.0 - tar);
-            ck = max(ck, cz * vec2(0.9, 0.8)) * (1.0 - tar); c *= 1.0 - 0.42 * ck.y; c = mix(c, dz < 45.0 && only > 0.01 ? wHole(wq, 7.3, mq * vh, length(V.xz) / max(-V.y, 0.05), mq * sh, c0) : c0 * 0.03, ck.x); wPit = ck.x; c = mix(c, vec3(0.031, 0.029, 0.027), tar * 0.9);
-            float spill = smoothstep(0.8, 0.97, wFlake(wp, 13.0)) * 0.3; c *= 1.0 - spill; if (ph > 0.95) { vec2 f = fract(wp / vec2(9.0, 6.0)), a = vec2(0.15 + 0.2 * sH11(ph * 7.0), 0.2), b = vec2(0.6 + 0.3 * sH11(ph * 3.0), 0.75), d = min(abs(f - a), abs(f - b)) * vec2(9.0, 6.0); vec2 q = step(a, f + 0.004) * step(f, b + 0.004); c *= 1.0 - 0.6 * (1.0 - smoothstep(0.012, 0.035, min(d.x + (1.0 - q.y) * 9.0, d.y + (1.0 - q.x) * 9.0))); }
-            gRel = -0.006 * ck.x + 0.0015 * tar;
-            // vGuv: metres / 7 from the street's middle (x) and along it (y). A street cracks the way it was laid (src/world/wear.js ROAD_WEAR). The city
-            // pours tar in some of them; where it hasn't, they stand open, their walls catching the sun on one side and shaded on the other
-            float ax = vGuv.x * 7.0, al = vGuv.y * 7.0, fa = fwidth(al);
-            if (dz < 170.0) {
-              float worn = clamp(old * 0.8 + 0.12, 0.0, 1.0) * (0.35 + 0.65 * quiet) * (1.0 - gPatch), tone; vec2 g; if (dz < 60.0) rLook(ax, al, vWPos, cameraPosition, wSunW); vec4 cr = rCracks(wp, ax, al, worn, vec3(old, city, quiet), g, tone);
-              // a trench dug across for a pipe is patched in a darker or paler strip, its edges sealed
-              float it = floor(al / 53.0), ht = sH11(it * 4.3 + 0.7), hu = sH11(it * 6.9 + 3.3), dT = abs(al - (it + 0.3 + 0.4 * hu) * 53.0), hw = 0.32 + 0.3 * hu, side = hu < 0.4 ? step(-0.2, ax) : hu > 0.75 ? step(ax, 0.2) : 1.0, inT = step(ht, 0.45) * step(dT, hw) * side;
-              // seen from above every lane has a darker band down its middle (oil, and a slight shine to it) between two paler, polished tracks
-              float lp = abs(fract(ax / 3.5) - 0.5) * 3.5, drip = (1.0 - smoothstep(0.15, 0.62, lp)) * (0.55 + 0.45 * sVn(vec2(ax * 0.6, al * 0.06) + 3.0)), track = smoothstep(0.45, 0.7, lp) * (1.0 - smoothstep(1.05, 1.4, lp)), streak = sVn(vec2(ax * 3.2, al * 0.045) + 11.0) - 0.5;
-              float drop = smoothstep(0.9, 0.97, wFlake(vec2(ax, al), 2.3)) * (1.0 - smoothstep(0.3, 0.8, lp)); // (drips where cars stand)
-              c *= (1.0 - 0.17 * drip) * (1.0 + 0.07 * track) * (1.0 + 0.1 * streak) * (1.0 - 0.45 * drop); gShine = 0.1 * track + 0.12 * drip + 0.3 * drop;
-              cr *= 1.0 - inT; c *= mix(tone, hu > 0.5 ? 0.72 : 1.16, inT); float eT = step(ht, 0.45) * (1.0 - smoothstep(0.02, max(0.045, fa), abs(dT - hw))) * side;
-              float fill = 0.55 * smoothstep(0.62, 0.88, wFlake(wp, 0.9)); vec3 far = c * (0.1 + 0.6 * wWallL.y); c *= 1.0 - 0.95 * cr.w; c = mix(c, mix(mix(vec3(0.0016), far, wWallL.x * (1.0 - smoothstep(30.0, 60.0, dz))), vec3(0.07, 0.054, 0.035), fill), 0.98 * cr.x); wPit = max(wPit, max(cr.x * (1.0 - 0.8 * fill), 0.8 * cr.w)); c = mix(c, vec3(0.022, 0.021, 0.02), max(cr.y, eT * 0.8) * 0.95); // (dust and dead grass have filled some)
-              gSeal = max(gSeal, max(cr.y, eT * 0.7)); gRel += -0.004 * cr.w; if (dz < 60.0) gTilt = rSlope(g * (1.0 - inT) * (1.0 - smoothstep(30.0, 60.0, dz)), ax, al, vWPos);
+          if (slab) c = pccLook(wp, (vGuv.x - 40.0) * 2.0, vGuv.y * 7.0, dz, dot(texture2D(map, vMapUv * 0.61 + 0.17).rgb, vec3(0.299, 0.587, 0.114)));
+          else {
+            // sOn: on a street's strip, away from where one piece of it ends or lies beside another (1), or off any (0): there, nothing that goes by the street's own measure
+            float sEdge = max(0.0, vColor.g - 2.0), sEnd = max(0.0, vColor.b - 2.0), on = step(1.7, vColor.g), sOn = on * smoothstep(0.05, 0.9, sEdge) * smoothstep(0.3, 4.0, sEnd), sWide = on * smoothstep(0.0, 1.6, sEdge) * smoothstep(0.0, 9.0, sEnd);
+            float ax = vGuv.x * 7.0, al = vGuv.y * 7.0, fa = fwidth(al), city = rw.y, quiet = rw.z; // quiet: long stretches have hardly a crack; the bad ones are the exception
+            vec2 run = V.xz / max(-V.y, 0.04 * length(V)), sr = wSunW.xz / max(wSunW.y, 0.12);
+            // a cut made for a pipe, filled again: as wide as half a lane, square to the street, its edge sealed, the new asphalt darker (or greyer, when that too is old) and sunk a little
+            { vec2 cell = vec2(3.5, 23.0), pq = vec2(ax, al) / cell, id = floor(pq), f = (pq - id) * cell; float ph = sH21(id + 7.0), h1 = sH11(ph * 71.0), h2 = sH11(ph * 37.0); if (ph > 0.9 && sOn > 0.01) { vec2 lo = vec2(0.25 + 0.8 * h1, 4.0 + 6.0 * h2), hi = lo + vec2(1.1 + 1.2 * h2, 1.6 + 7.0 * h1), d = min(f - lo, hi - f) + (vec2(sVn(wp * 1.7), sVn(wp * 1.7 + 9.0)) - 0.5) * 0.05; float e = min(d.x, d.y); gPatch = smoothstep(-0.006, 0.012, e) * sOn; float rim = (1.0 - smoothstep(0.015, 0.05 + 0.03 * sVn(wp * 5.0), abs(e))) * sOn; c *= mix(1.0, h1 > 0.45 ? 0.74 + 0.1 * h2 : 1.1, gPatch); c = mix(c, vec3(0.02, 0.019, 0.018), rim * 0.8 * step(0.3, h2)); gSeal = rim * 0.7 * step(0.3, h2); gRel -= 0.007 * gPatch * (1.0 - smoothstep(18.0, 34.0, dz)); } }
+            float old = age * (1.0 - gPatch);
+            // worn out: the plates part, and where it has gone on for years they come away and the base shows. In the wheels' paths, on the older stretches
+            float lp = abs(fract(ax / 3.5) - 0.5) * 3.5, path = mix(0.5, smoothstep(0.35, 0.65, lp) * (1.0 - smoothstep(1.2, 1.6, lp)), sWide), gone = 0.92 * smoothstep(0.57, 0.78, sFbm(wp * 0.055 + 3.0) + 0.16 * (path - 0.5) + 0.12 * (sVn(wp * 0.9) - 0.5)) * smoothstep(0.35, 0.65, old) * smoothstep(0.1, 0.6, quiet); vec3 c1 = c;
+            gRel -= asBroke(wp, gone, dz, run, sr, c, wPit);
+            // long open cracks, and tar run into some of them by the city; a new patch has none
+            vec2 wq = mat2(0.94, 0.34, -0.34, 0.94) * wp, ck = wCrack(wq, 7.3, (old * 0.8 * (1.0 - 0.65 * city) + 0.04) * quiet) * (1.0 - gone);
+            float tar = smoothstep(0.52, 0.6, texture2D(uWear, wp.yx / 9.1 + 0.37).r) * city * (0.2 + 0.6 * old) * quiet; gSeal = max(gSeal, tar);
+            { vec2 vh = V.xz / max(length(V.xz), 1e-3); mat2 mq = mat2(0.94, 0.34, -0.34, 0.94); vec3 c0 = c; ck *= 1.0 - tar; c *= 1.0 - 0.3 * ck.y; c = mix(c, dz < 45.0 && ck.x > 0.01 ? wHole(wq, 7.3, mq * vh, length(V.xz) / max(-V.y, 0.05), mq * sr, c0) : c0 * 0.12, ck.x * 0.94); wPit = max(wPit, ck.x); c = mix(c, vec3(0.031, 0.029, 0.027), tar * 0.9); }
+            gRel += -0.006 * ck.x + 0.0015 * tar;
+            // A street cracks the way it was laid (src/world/wear.js ROAD_WEAR). The city pours tar in some of them; where it hasn't, they stand open, their walls catching the sun on one side and shaded on the other
+            if (dz < 170.0 && sOn > 0.01) {
+              float worn = clamp(old * 0.8 + 0.12, 0.0, 1.0) * (0.35 + 0.65 * quiet) * (1.0 - gPatch), tone; vec2 g; if (dz < 60.0) rLook(ax, al, vWPos, cameraPosition, wSunW); vec4 cr = rCracks(wp, ax, al, worn, vec3(old, city, quiet), g, tone) * sOn * (1.0 - gone); cr.w = 0.0; g *= sOn * (1.0 - gone); tone = mix(1.0, tone, sOn);
+              float fill = 0.75 * smoothstep(0.5, 0.85, wFlake(wp, 0.9)); vec3 far = c * (0.16 + 0.6 * wWallL.y); c *= tone; c = mix(c, mix(mix(c1 * 0.07, far, wWallL.x * (1.0 - smoothstep(30.0, 60.0, dz))), vec3(0.1, 0.079, 0.054), fill), 0.95 * cr.x); wPit = max(wPit, cr.x * (1.0 - 0.8 * fill)); c = mix(c, vec3(0.022, 0.021, 0.02), cr.y * 0.95); // (dust and dead grass have filled some)
+              gSeal = max(gSeal, cr.y); if (dz < 60.0) gTilt = rSlope(g * (1.0 - smoothstep(30.0, 60.0, dz)), ax, al, vWPos);
             }
+            // seen from above every lane has a darker band down its middle (oil) between two paler, polished tracks
+            float drip = (1.0 - smoothstep(0.15, 0.62, lp)) * (0.55 + 0.45 * sVn(vec2(ax * 0.6, al * 0.06) + 3.0)), track = smoothstep(0.45, 0.7, lp) * (1.0 - smoothstep(1.05, 1.4, lp)), streak = sVn(vec2(ax * 3.2, al * 0.045) + 11.0) - 0.5, drop = smoothstep(0.9, 0.97, wFlake(vec2(ax, al), 2.3)) * (1.0 - smoothstep(0.3, 0.8, lp)); // (drips where cars stand)
+            c *= mix(1.0, (1.0 - 0.15 * drip) * (1.0 + 0.07 * track) * (1.0 + 0.1 * streak) * (1.0 - 0.3 * drop), sWide); gShine = (0.09 * track + 0.03 * drip) * sWide; c *= 1.0 - 0.22 * smoothstep(0.8, 0.97, wFlake(wp, 13.0));
+            // no two streets the same: near-neutral new asphalt, brown where the granite dust has got in, a grey that has seen forty summers
+            float w1 = sFbm(wp * 0.0045 + 3.0), w2 = sFbm(wp * 0.0032 + 41.0); c *= mix(vec3(1.0, 0.995, 0.985), vec3(1.05, 1.0, 0.92), smoothstep(0.35, 0.65, w1)) * mix(0.82, 1.14, smoothstep(0.32, 0.68, w2));
           }
-          if (!slab) // no two streets the same: near-neutral new asphalt (measured in the sun on CA-78: 75, 66, 72; its lanes 101, 93, 99), brown where the granite dust has got in, a grey that has seen forty summers
-          { float w1 = sFbm(wp * 0.0045 + 3.0), w2 = sFbm(wp * 0.0032 + 41.0); c *= mix(vec3(0.985, 0.99, 1.0), vec3(1.05, 1.0, 0.92), smoothstep(0.35, 0.65, w1)) * mix(0.8, 1.16, smoothstep(0.32, 0.68, w2)); }
           diffuseColor.rgb *= c;
-        #endif`);
+        #endif`)
+      .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n' + WEAR_PIT).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(clamp(roughnessFactor, 0.72, 1.0) - gShine, 0.8, gSeal);')
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif (length(vViewPosition) < 36.0) normal = wBump(-vViewPosition, normal, gRel, faceDirection);\nnormal = normalize(normal + mat3(viewMatrix) * gTilt);');
   };
-  { const f = m.onBeforeCompile; m.onBeforeCompile = (sh, r) => { f(sh, r); sh.fragmentShader = sh.fragmentShader.replace('#include <aomap_fragment>', '#include <aomap_fragment>\n' + WEAR_PIT).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor - gShine, 0.8, gSeal);').replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif (length(vViewPosition) < 36.0) normal = wBump(-vViewPosition, normal, gRel, faceDirection);\nnormal = normalize(normal + mat3(viewMatrix) * gTilt);'); }; }
-  m.customProgramCacheKey = () => 'road11';
+  m.customProgramCacheKey = () => 'road12';
   return m;
 }
-// what lies on the asphalt: paint (its colour is the vertex colour's), and the iron lids and grates (dark ones). Paint wears where the wheels run, comes off in
-// flakes down to the stones, and cracks with the street under it (vGuv: metres / 7 across and along, as the asphalt's; 100 and up: a figure, laid by the world's own cracks)
-function lineMaterial(THREE, U) {
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -12 }); if (!U.uWear.value) return m;
+// what lies on the asphalt: paint (its colour is the vertex colour's), and the iron lids and grates (dark ones). The paint is a skin on that very asphalt: it lies where the asphalt lies (its vertices a couple of millimetres up, and only
+// its depth is read as if it lay three centimetres up, so nothing pokes through and nothing slides when you drive past), the stones and cracks under it are the road's own, and where it has worn off you see the road. Its edge is ragged
+// and stands up (aEd: src/world/asphalt.js paintEdges). vGuv: metres / 7 across and along, as the asphalt's; 100 and up: a figure
+function lineMaterial(THREE, U, set, old) {
+  if (!U.uWear.value) return new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -12 });
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, normalMap: old.n, normalScale: new THREE.Vector2(0.55, 0.55), roughness: 0.62, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -12 }); m.userData.paint = true;
   m.onBeforeCompile = sh => {
-    Object.assign(sh.uniforms, U); sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + GROUND_VS_HEAD).replace('#include <begin_vertex>', '#include <begin_vertex>\n' + GROUND_VS);
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWPos; varying vec2 vGuv;\n' + NOISE + ROAD_WEAR + WEAR_BUMP + '\nfloat gRel = 0.0, gRough = 0.0, gBead = 0.0; vec3 gTilt = vec3(0.0);')
+    Object.assign(sh.uniforms, U, { uOld: { value: old.c }, uGrain: { value: set.c } }); sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aEd; varying vec3 vEd;\n' + GROUND_VS_HEAD).replace('#include <begin_vertex>', '#include <begin_vertex>\nvEd = aEd;\n' + GROUND_VS + GROUND_UV)
+      .replace('#include <project_vertex>', '#include <project_vertex>\n{ float up = cameraPosition.y - vWPos.y; if (gl_Position.w > 0.3 && up > 0.1) { vec4 q = projectionMatrix * viewMatrix * vec4(mix(vWPos, cameraPosition, min(0.4, 0.03 / up)), 1.0); if (q.w > 0.1) gl_Position.z = q.z / q.w * gl_Position.w; } }');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWPos, vEd; varying vec2 vGuv;\n' + NOISE + ROAD_WEAR + WEAR_BUMP + ASPHALT + '\nfloat gRel = 0.0, gRough = 0.0, gBead = 0.0; vec3 gTilt = vec3(0.0);')
       .replace('#include <color_fragment>', `#include <color_fragment>
-        { vec2 wp = vWPos.xz + step(200.0, vGuv.x) * vec2(0.71, -0.71) * vWPos.y; vec3 c = diffuseColor.rgb, rw = rWear(wp); float lum = max(c.r, c.g), dz = length(vViewPosition);
+        { vec2 wp = vWPos.xz + step(200.0, vGuv.x) * vec2(0.71, -0.71) * vWPos.y; vec3 c = diffuseColor.rgb, rw = rWear(wp); float lum = max(c.r, c.g), dz = length(vViewPosition), a = 1.0, px = fwidth(wp.x) + fwidth(wp.y);
           if (lum > 0.4) {
-            float ax = vGuv.x * 7.0, al = vGuv.y * 7.0, road = step(vGuv.x, 100.0), lp = abs(fract(ax / 3.5) - 0.5) * 3.5, track = mix(0.5, smoothstep(0.4, 0.7, lp) * (1.0 - smoothstep(1.1, 1.5, lp)), road);
-            float f1 = wFlake(wp, 0.62), f2 = wFlake(wp.yx, 0.17), f3 = wFlake(wp, 5.3), share = 0.05 + 0.2 * rw.x * f3 + 0.17 * track * f3, fade = smoothstep(4.0, 26.0, dz); // (far off, the flakes' average)
-            float gone = mix(smoothstep(0.0, 0.07, share - (f1 * 0.62 + f2 * 0.38)), share * 0.8, fade); c *= 0.86 + 0.2 * wFlake(wp, 1.7); c *= 1.0 - 0.24 * smoothstep(0.5, 0.9, wFlake(vec2(vGuv.x * 9.0, vGuv.y * 1.1) + wp * (1.0 - road) * 0.4, 1.0)) * (0.4 + 0.6 * track); // tyres have dragged dirt over it
-            vec3 under = vec3(0.1, 0.1, 0.102) * (0.6 + 0.8 * f2); c = mix(c, under, gone); gRel = 0.0018 * (1.0 - gone);
-            vec2 wq = mat2(0.94, 0.34, -0.34, 0.94) * wp; vec2 ck = wCrack(wq, 7.3, (rw.x * 0.8 * (1.0 - 0.65 * rw.y) + 0.06) * rw.z); c *= (1.0 - 0.975 * ck.x) * (1.0 - 0.3 * ck.y); gRel -= 0.005 * ck.x; wPit = ck.x;
-            if (road > 0.5 && dz < 170.0) { vec2 g; float tone; vec4 cr = rCracks(wp, ax, al, clamp(rw.x * 0.8 + 0.12, 0.0, 1.0) * (0.35 + 0.65 * rw.z), rw, g, tone); c *= (1.0 - 0.985 * cr.x) * (1.0 - 0.9 * cr.w) * (1.0 - 0.2 * cr.z); wPit = max(wPit, max(cr.x, 0.8 * cr.w)); c = mix(c, vec3(0.012), 0.95 * cr.y); if (dz < 60.0) gTilt = rSlope(g * (1.0 - smoothstep(30.0, 60.0, dz)), ax, al, vWPos); }
-            gRough = 0.3 * gone; gBead = 6.0 * (1.0 - gone) * (1.0 - wPit); // (glass beads in the paint)
+            float stone; asScan(wp, dz, stone); float ax = vGuv.x * 7.0, al = vGuv.y * 7.0, road = step(vGuv.x, 100.0), lp = abs(fract(ax / 3.5) - 0.5) * 3.5, track = mix(0.6, smoothstep(0.4, 0.7, lp) * (1.0 - smoothstep(1.1, 1.5, lp)), road), fade = smoothstep(5.0, 30.0, dz); // (far off, the flakes' average)
+            // how thick it still lies: thin where tyres run and where it is old, gone from the tips of the stones first
+            float f1 = wFlake(wp, 0.62), f2 = wFlake(wp.yx, 0.17), f3 = wFlake(wp, 5.3), f4 = wFlake(wp, 1.7), f5 = sFbm(wp * 0.21 + 60.0), share = 0.17 + 0.3 * smoothstep(0.35, 0.7, rw.x) * (0.4 + f3) + 0.26 * track * f3 + 0.36 * smoothstep(0.46, 0.68, f5);
+            float ed = min(vEd.x, min(vEd.y, vEd.z)) - 0.012 * f1 - 0.007 * f2, coat = f1 * 0.5 + f2 * 0.3 - 0.13 * stone + 0.2 * clamp(ed / 0.05, 0.0, 1.0), skin = smoothstep(-0.02, 0.09, coat - share);
+            a = mix(skin, 1.0 - share * 0.62, fade) * smoothstep(-0.5, 0.5, ed / max(px * 0.6, 0.0025));
+            vec2 wq = mat2(0.94, 0.34, -0.34, 0.94) * wp, ck = wCrack(wq, 7.3, (rw.x * 0.8 * (1.0 - 0.65 * rw.y) + 0.04) * rw.z); a *= 1.0 - ck.x; // a crack in the street is a crack in its paint
+            if (road > 0.5 && dz < 170.0) { vec2 g; float tone; vec4 cr = rCracks(wp, ax, al, clamp(rw.x * 0.8 + 0.12, 0.0, 1.0) * (0.35 + 0.65 * rw.z), rw, g, tone); a *= 1.0 - max(cr.x, 0.96 * cr.y); c *= 1.0 - 0.25 * cr.z; }
+            // the years on it: greyed by the sun, a film of rubber and oil dragged along by tyres, dust in the hollows between the stones, drips
+            float film = smoothstep(0.4, 0.85, wFlake(vec2(vGuv.x * 9.0, vGuv.y * 1.1) + wp * (1.0 - road) * 0.4, 1.0)), gr = 0.2 + 0.32 * film * (0.4 + 0.6 * track) + 0.3 * smoothstep(0.4, 0.7, sFbm(wp * 0.6 + 21.0)) + 0.14 * f3 + 0.16 * smoothstep(0.0, -0.8, stone);
+            c = mix(c, vec3(dot(c, vec3(0.3, 0.6, 0.1))), 0.1 + 0.14 * rw.x); c *= 0.86 * (0.86 + 0.24 * f4) * (1.0 + 0.16 * stone); c = mix(c, vec3(0.115, 0.1, 0.08), clamp(gr, 0.0, 0.75)); c = mix(c, vec3(0.05), 0.5 * smoothstep(0.86, 0.96, wFlake(wp, 3.1)) * track);
+            gRel = 0.0032 * skin * smoothstep(0.0, 0.007, ed); gRough = 0.24 * (1.0 - skin) + 0.12 * gr; gBead = 5.0 * a * (1.0 - gr); // (glass beads in the paint)
           } else { c *= 0.75 + 0.5 * wFlake(wp, 0.5); gRough = -0.12; }
-          diffuseColor.rgb = c; }`)
+          diffuseColor.rgb = c; diffuseColor.a = a; if (a < 0.01) discard; }`)
       .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n' + WEAR_PIT).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor + gRough, 0.05, 1.0);')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif (length(vViewPosition) < 24.0) normal = wBump(-vViewPosition, normal, gRel, faceDirection);\nnormal = normalize(normal + mat3(viewMatrix) * gTilt);');
     retro(sh, 'gBead');
   };
-  m.customProgramCacheKey = () => 'line3'; return m;
+  m.customProgramCacheKey = () => 'line4'; return m;
 }
 function walkMaterial(THREE, set, stain, U) {
   for (const s of [set, stain]) for (const k of ['c', 'n', 'arm']) if (s[k]) s[k].repeat.set(1 / 3, 1 / 3);
@@ -622,8 +625,8 @@ function avgColor(t) {
 // every wall in one material over the wall array (src/world/wallarr.js)
 export function wallArrayMaterial(THREE, S, WA, pom) { return facadeMaterial(THREE, null, S.U, { arr: WA, pom }); } // pom: the parallax on stone, brick and siding (High and up)
 export function createSurfaces(THREE, T) {
-  const U = { uNight: { value: 0 }, uDayLum: { value: 1 }, uLit: { value: new THREE.Vector2(0.38, 0.85) }, uWear: { value: T.wear && T.wear.c } };
-  const S = { U, T };
+  const U = { uNight: { value: 0 }, uDayLum: { value: 1 }, uLit: { value: new THREE.Vector2(0.38, 0.85) }, uWear: { value: T.wear && T.wear.c }, uBroke: { value: brokenTexture(THREE) } };
+  const S = { U, T, ready: U.uBroke.value.userData.ready };
   S.walls = [
     facadeMaterial(THREE, T.stucco, U, { tile: 2.6, paint: true, lum: avgLum(T.stucco.c), bump: 1 }),       // 0 houses: painted stucco
     facadeMaterial(THREE, T.stucco_rough, U, { tile: 2.2, paint: true, lum: avgLum(T.stucco_rough.c), bump: 1 }), // 1 shops: rougher stucco
@@ -631,7 +634,7 @@ export function createSurfaces(THREE, T) {
     facadeMaterial(THREE, T.tiltup, U, { tile: 3.5, paint: true, lum: avgLum(T.tiltup.c), bump: 0.6 }),    // 3 tilt-up concrete
   ];
   S.road = roadMaterial(THREE, T.asphalt, T.asphalt_old, U);
-  S.side = walkMaterial(THREE, T.concrete, T.concrete_stain, U); S.line = lineMaterial(THREE, U);
+  S.side = walkMaterial(THREE, T.concrete, T.concrete_stain, U); S.line = lineMaterial(THREE, U, T.asphalt, T.asphalt_old);
   S.roofs = {
     clay: roofMaterial(THREE, T.roof_clay, U, { tile: 4.6, depth: 0.07, tiles: 1 }),     // barrel tile: deep courses
     tile: roofMaterial(THREE, T.roof_tile, U, { tile: 4.4, desat: 0.85, depth: 0.035, tiles: 0.8 }),

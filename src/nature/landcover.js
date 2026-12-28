@@ -14,7 +14,7 @@ const SHORE = { water: [0, 0, 0, 0], beach: [0, 0, 0, 0.12], marsh: [1, 0.2, 0.9
 // how tall wild grass and turf stand there, of what they do inland: salt wind and thin sandy soil
 export const COAST_SHORT = { beach: 0.3, maritime: 0.5, torreypine: 0.5, marsh: 0.7 };
 
-export function createLandCover({ THREE, core, bounds, biome, slopeAt, heightAt, sea = -1e9, clear = () => [], ready }) {
+export function createLandCover({ THREE, core, bounds, biome, slopeAt, heightAt, sea = -1e9, bare = null, clear = () => [], ready }) { // bare(x, z): nothing grows there, whatever the photo says (the beaches, spot by spot: many are narrower than a biome's cell)
   const tiles = new Map(), key = (x, z) => Math.floor(x / SIZE) + ',' + Math.floor(z / SIZE), B = bounds;
   const inCore = (x, z, m = 0) => x >= B[0] + m && x <= B[2] - m && z >= B[1] + m && z <= B[3] - m;
   const at = (x, z) => { if (core && inCore(x, z)) return core.at(x, z); const t = tiles.get(key(x, z)); return t && t.c ? t.c.at(x, z) : null; };
@@ -29,6 +29,7 @@ export function createLandCover({ THREE, core, bounds, biome, slopeAt, heightAt,
       const { data: O, land: L, W, H } = c, q = 4; for (let j = 0; j < H; j += q) { if (!(j & 31)) await new Promise(r => setTimeout(r)); for (let i = 0; i < W; i += q) {
         const x = t.x0 + (i + q / 2) * MPP, z = t.z0 + (j + q / 2) * MPP, wet = heightAt(x, z) < sea + 0.5, k = wet ? SHORE.water : SHORE[biome(x, z)]; if (!k) continue;
         for (let b = j; b < j + q && b < H; b++) for (let a = i; a < i + q && a < W; a++) { const n = (b * W + a) * 4; O[n] *= k[0]; O[n + 1] *= k[1]; O[n + 3] *= k[2]; O[n + 2] *= k[3]; if (!k[0]) L[n] = L[n + 1] = 0; } } }
+      if (bare) for (let j = 0; j < H; j++) { if (!(j & 3)) await new Promise(r => setTimeout(r)); if (e.dead) return; for (let i = 0; i < W; i++) if (bare(t.x0 + (i + 0.5) * MPP, t.z0 + (j + 0.5) * MPP)) { const n = (j * W + i) * 4; O[n] = O[n + 1] = O[n + 3] = 0; L[n] = L[n + 1] = 0; } }
       e.c = c; if (near(t)) stale = true;
     }).catch(err => console.warn('[nature] cover', t.k, err));
     return chain;

@@ -17,6 +17,7 @@
 //                            in one, z: dirt round it, w: broken plates; g: the slope of the surface there (across, along); tone: what it does to the colour beside
 //     rSlope(g, ax, al, wpos)   that slope as a tilt of the world normal
 // What each wall layer is made of under its paint: UNDER (src/world/wallarr.js packs it with the layer).
+import { TRENCH } from './cracks.js';
 export const WEAR = /* glsl */`
 uniform sampler2D uWear;
 // where a crack runs and where it has stopped: slow waves over metres. The same waves swap two cuts of the map, so none repeats
@@ -37,7 +38,7 @@ float wPit = 0.0;
 vec3 wHole(vec2 m, float tile, vec2 away, float sl, vec2 sun, vec3 c) {
   vec2 e = away * tile / 800.0, a = (m + e) / tile, b = (m - e) / tile; bool s = wWave(m.yx * 1.7 + 4.0) > 0.5; if (s) { a = vec2(-a.y, a.x) * 0.87 + 0.31; b = vec2(-b.y, b.x) * 0.87 + 0.31; }
   float wall = smoothstep(0.03, 0.34, texture2D(uWear, b).r - texture2D(uWear, a).r) * min(1.0, sl * 1.6), lit = clamp(-dot(away, sun), 0.0, 1.5); // (the mask climbs into the crack at its near lip and falls again at its far one)
-  return c * mix(0.018, 0.12 + 0.62 * lit, wall);
+  return c * mix(vec3(0.085, 0.07, 0.052), vec3(0.2 + 0.7 * lit), wall);
 }
 float wFlake(vec2 m, float tile) { return texture2D(uWear, m / tile).b; }
 vec3 wUnder(float k, float deep, float n) {
@@ -54,7 +55,8 @@ vec3 wBump(vec3 eye, vec3 N, float h, float fd) {
 `;
 export const WEAR_PIT = 'reflectedLight.indirectDiffuse *= 1.0 - 0.7 * wPit; reflectedLight.indirectSpecular *= 1.0 - wPit; reflectedLight.directSpecular *= 1.0 - wPit;';
 export const WEAR_SUN = '\n#if NUM_DIR_LIGHTS > 0\nvec3 wSunW = (vec4(directionalLights[0].direction, 0.0) * viewMatrix).xyz;\n#else\nvec3 wSunW = vec3(0.0, 1.0, 0.0);\n#endif\n'; // toward the sun, in the world (inside main)
-export const ROAD_WEAR = /* glsl */`
+export const ROAD_WEAR = TRENCH + /* glsl */`
+vec4 wTr = vec4(0.0, 0.003, 0.0, 0.0); // the crack here (kTrench): how far off its middle, half its width, the way you look across it, the way to the sun across it
 vec2 wEye = vec2(0.0), wSunS = vec2(0.0), wWallL = vec2(0.0); // across and along the street: the way you look (metres run for each metre down), the way to the sun; and what rCracks finds: how much of a crack's far wall shows, how sunlit it is
 vec3 rWear(vec2 wp) { return vec3(smoothstep(0.3, 0.8, sFbm(wp * 0.012)), smoothstep(0.52, 0.6, sFbm(wp * 0.021 + 9.0)), smoothstep(0.42, 0.62, sFbm(wp * 0.017 + 23.0))); }
 // a crack in section, d metres from its middle (signed), half as wide as w: walls falling 45 degrees to a dark floor, its shoulders rounded and ravelled
@@ -63,8 +65,8 @@ vec2 rFar(float d, float w, float v, float sun) { // the far wall of a groove, s
   float sv = v < 0.0 ? -1.0 : 1.0, deep = max(0.0, w - d * sv) / max(abs(v), 0.05); return vec2(exp(-deep / (w * 1.15 + 0.002)) * smoothstep(0.1, 0.5, abs(v)), clamp(-sv * sun, 0.0, 1.5));
 }
 vec3 rGroove(float d, float w, float seal, float px, out float s) {
-  float a = abs(d), e = max(w, px * 0.75), k = clamp(w / e, 0.28, 1.0), sg = d < 0.0 ? -1.0 : 1.0, in1 = 1.0 - smoothstep(e * 0.6, e * 1.08, a), sh = (1.0 - smoothstep(w, w + 0.03, a)) * (1.0 - in1);
-  s = sg * k * k * mix(0.95 * in1 * smoothstep(0.0, w * 0.35, a) + 0.22 * sh, -0.16 * in1 * a / e, seal); return vec3(in1 * k * (1.0 - seal), in1 * k * seal, sh * (1.0 - seal) * k);
+  float a = abs(d), e = max(w, px * 0.75), k = clamp(w / e, 0.28, 1.0), sg = d < 0.0 ? -1.0 : 1.0, in1 = 1.0 - smoothstep(e * mix(0.6, 0.88, clamp(w / px - 1.0, 0.0, 1.0)), e * 1.06, a), sh = (1.0 - smoothstep(w, w + 0.03, a)) * (1.0 - in1);
+  s = sg * k * k * mix(0.12 * in1 * smoothstep(0.0, w * 0.35, a) + 0.14 * sh, -0.16 * in1 * a / e, seal); return vec3(in1 * k * (1.0 - seal), in1 * k * seal, sh * (1.0 - seal) * k);
 }
 vec4 rCracks(vec2 wp, float ax, float al, float worn, vec3 w, out vec2 g, out float tone) {
   float fa = fwidth(al), fx = fwidth(ax), n1 = sVn(vec2(ax * 0.9, al * 0.35) + 31.0), n2 = sVn(vec2(ax * 2.7, al * 2.1) + 7.0), jag = wFlake(vec2(ax, al), 0.37) - 0.5, pop = smoothstep(0.86, 0.97, wFlake(vec2(al, ax), 1.9)), s1, s2;
@@ -73,11 +75,11 @@ vec4 rCracks(vec2 wp, float ax, float al, float worn, vec3 w, out vec2 g, out fl
   float onA = step(h2, 0.12 + 0.7 * worn) * (h3 < 0.3 ? step(0.0, ax) : h3 > 0.72 ? step(ax, 0.0) : 1.0);
   // along the seams between the paver's passes, for a stretch and then not
   float k = floor(ax / 3.5 + 0.5), hk = sH11(k * 7.7 + floor(al / 90.0) * 1.9), dL = ax - k * 3.5 - (sVn(vec2(al * 0.4, k * 9.0)) - 0.5) * 0.45 - (n2 - 0.5) * 0.12 + jag * 0.012, onL = smoothstep(0.42, 0.5, sVn(vec2(al * 0.07, k * 5.3 + 2.0)) * 0.7 + worn * 0.35 + (hk - 0.5) * 0.3);
-  float seal = step(0.42, sH11(id * 2.3 + floor(sVn(wp * 0.01) * 6.0))), open = 0.7 + 0.9 * jag + 1.6 * pop, wA = mix((0.008 + 0.01 * n2) * open, 0.03 + 0.016 * n1, seal), wL = mix((0.007 + 0.008 * n2) * open, 0.027 + 0.015 * n1, step(0.5, w.y));
+  float seal = step(0.42, sH11(id * 2.3 + floor(sVn(wp * 0.01) * 6.0))), open = 0.7 + 0.9 * jag + 1.6 * pop, wA = mix((0.0095 + 0.013 * n2) * open, 0.03 + 0.016 * n1, seal), wL = mix((0.0085 + 0.011 * n2) * open, 0.027 + 0.015 * n1, step(0.5, w.y));
   vec3 A = rGroove(dA, max(wA, 0.003), seal, fa, s1) * onA, L = rGroove(dL, max(wL, 0.003), step(0.5, w.y), fx, s2) * onL;
-  { vec2 fA = rFar(dA, max(wA, 0.003), wEye.y, wSunS.y), fL = rFar(dL, max(wL, 0.003), wEye.x, wSunS.x); wWallL = A.x > L.x ? fA : fL; }
+  { vec2 fA = rFar(dA, max(wA, 0.003), wEye.y, wSunS.y), fL = rFar(dL, max(wL, 0.003), wEye.x, wSunS.x); wWallL = A.x > L.x ? fA : fL; wTr = A.x > L.x ? vec4(dA, max(wA, 0.003), wEye.y, wSunS.y) : vec4(dL, max(wL, 0.003), wEye.x, wSunS.x); }
   float grime = max((1.0 - smoothstep(wA, wA + 0.16, abs(dA))) * onA * (1.0 - seal), (1.0 - smoothstep(wL, wL + 0.13, abs(dL))) * onL * (1.0 - step(0.5, w.y)));
-  g = vec2(s2 * onL, s1 * onA); float sh = max(A.z, L.z); tone = (1.0 - 0.24 * grime) * (1.0 + 0.3 * sh * (0.4 + wFlake(vec2(ax, al), 0.21)));
+  g = vec2(s2 * onL, s1 * onA); float sh = max(A.z, L.z); tone = (1.0 - 0.24 * grime) * (1.0 + 0.16 * sh * (0.4 + wFlake(vec2(ax, al), 0.21))); { float kn = wFlake(wp + 0.37, 0.083), nr = 1.0 - smoothstep(0.005, 0.02, max(fa, fx)); tone *= mix(1.0, kLip(dA, max(wA, 0.003), wSunS.y, kn), onA * (1.0 - seal) * nr) * mix(1.0, kLip(dL, max(wL, 0.003), wSunS.x, kn), onL * (1.0 - step(0.5, w.y)) * nr); }
   // the wheel paths of a worn street break into plates
   float wheel = 1.0 - smoothstep(0.25, 0.6, abs(abs(fract(ax / 3.5) - 0.5) - 0.26) * 3.5), plates = wCraze(mat2(0.94, 0.34, -0.34, 0.94) * wp, 2.6, wheel * smoothstep(0.5, 0.75, sFbm(vec2(al * 0.045, k * 3.1) + 5.0)) * worn).x;
   return vec4(max(A.x, L.x), max(A.y, L.y), grime, plates);
