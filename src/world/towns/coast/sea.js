@@ -120,16 +120,17 @@ export function createSea(THREE, scene, { WU, normals, foam, seaLevel, shore, de
     mirror(mat, sh, grab, '(1.0 - gFoam) * gFilm'); };
   mat.customProgramCacheKey = () => 'coastsea9';
   const mesh = new THREE.Mesh(geo, mat); mesh.frustumCulled = false; mesh.visible = false; mesh.receiveShadow = true; mesh.name = 'ocean:near'; mesh.renderOrder = 1; scene.add(mesh);
-  const O = { mesh, geo, U, F, active: false, beach, job: null, retry: 0, ready: false }, AN = new THREE.Vector2(1e9, 1e9); // the scans are laid from here, not from the middle of the county: 30 km out a float only holds 4 mm
+  const O = { mesh, geo, U, F, active: false, beach, job: null, stale: false, again: false, retry: 0, ready: false }, AN = new THREE.Vector2(1e9, 1e9); // the scans are laid from here, not from the middle of the county: 30 km out a float only holds 4 mm
   const foot = (o, x, z) => { const s = Math.max(-40, Math.min(400, o.q)), q0 = o.q, e = o.e, sd = o.s, b = o.b, sheet = o.sheet; const l = (F.at(x + 6, z) || o).q, r = (F.at(x - 6, z) || o).q, u = (F.at(x, z + 6) || o).q, d = (F.at(x, z - 6) || o).q, gx = l - r, gz = u - d, g = Math.hypot(gx, gz); return { q: q0, s: sd, e, b, sheet, gx: g > 0.01 ? gx / g : 0, gz: g > 0.01 ? gz / g : 0, x: x - (g > 0.01 ? gx / g : 0) * s, z: z - (g > 0.01 ? gz / g : 0) * s }; };
   O.waveAt = (x, z, t) => { const o = F.at(x, z); if (!o) return { y: 0, s: 2000, br: 0, ww: 0, crest: 0 }; const f0 = foot(o, x, z), w = seaAt(f0.q, f0.x, f0.z, f0.e, x, z, t, U.uHs.value); return { y: w.y, s: f0.s, br: w.br, ww: sm(60, 10, f0.s) * f0.e, crest: Math.exp(-w.near * 9), dir: [f0.gx, f0.gz] }; };
   O.heightAt = (x, z, t) => O.active ? seaLevel() + O.waveAt(x, z, t).y : null;
   O.shoreDist = (x, z) => { if (!F.wet) return 2000; const o = F.at(x, z); return o ? o.s : 2000; };
   O.hole = () => O.active ? [mesh.position.x, mesh.position.z, geo.userData.reach - 60, 1] : [0, 0, 0, 0];
   O.update = (cam, t) => { const sea = seaLevel(), p = cam.position; U.uSea.value = sea; O.retry--;
+    if (!O.job && O.stale && F.wet && O.retry <= 0) { O.stale = false; O.retry = 30; O.again = true; O.job = F.build(F.cx, F.cz); } // (a tile of the land has come that this was laid out without: the same place again, now by its true heights. Until then the sand lay up to two metres low, what stands in it hung in the air, and the land came up through it with a hard edge)
     if (!O.job && Math.hypot(p.x - F.cx, p.z - F.cz) > 320 && O.retry <= 0) { const cx = Math.round(p.x / F.C) * F.C, cz = Math.round(p.z / F.C) * F.C; O.retry = 30; if (F.any(cx, cz)) { const jump = !F.wet || Math.hypot(cx - F.cx, cz - F.cz) > 900; O.job = F.build(cx, cz); if (jump) { while (!O.job.next().done); O.job = null; O.placed = true; } } else { F.wet = false; F.cx = cx; F.cz = cz; } }
     if (O.job) { const t0 = performance.now(); let r; do r = O.job.next(); while (!r.done && performance.now() - t0 < 1.5); if (r.done) { O.job = null; O.placed = true; } }
-    if (O.placed) { O.placed = false; U.uFC.value.set(F.cx, F.cz, F.size); if (O.onField) O.onField(F); }
+    if (O.placed) { O.placed = false; U.uFC.value.set(F.cx, F.cz, F.size); if (O.onField) O.onField(F); O.again = false; }
     O.active = F.wet && p.y - sea < 900; mesh.visible = O.active; if (O.active) { const st = geo.userData.step; mesh.position.set(Math.round(p.x / st) * st, sea, Math.round(p.z / st) * st); if (Math.hypot(p.x - AN.x, p.z - AN.y) > 3000) AN.set(Math.round(p.x / 2048) * 2048, Math.round(p.z / 2048) * 2048); U.uOff.value.set(mesh.position.x - AN.x, mesh.position.z - AN.y); mesh.updateMatrixWorld(); if (beach) beach.update(t, O.waveAt); } };
   return O;
 }

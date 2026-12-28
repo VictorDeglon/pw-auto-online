@@ -134,7 +134,7 @@ export function createOuter(E) {
     const t0 = performance.now(), budget = E.hurry && E.hurry() ? HURRY : E.idle && E.idle() ? IDLE : O.builtAt(f.x, f.z) ? (E.budget ? E.budget(BUDGET) : BUDGET) : URGENT; // E.budget: what the frame leaves (src/budget.js)
     if (O.preps.length) { // tile data: terrain, road surface, carving (nearest tiles first)
       O.preps.sort((a, b) => rectDist(a, f) - rectDist(b, f));
-      while (O.preps.length && performance.now() - t0 < budget * 0.6) { const t = O.preps[0], s0 = stepT0 = performance.now(); const done = !O.tiles.has(t.k) || t.prep.next().done; slow('prep:' + (t.phase || ''), performance.now() - s0, t); if (done) { O.preps.shift(); t.prep = null; } }
+      while (O.preps.length && performance.now() - t0 < budget * 0.6) { const t = O.preps[0], s0 = stepT0 = performance.now(); const done = O.tiles.get(t.k) !== t || t.prep.next().done; /* (dropped, or dropped and made again under the same name) */ slow('prep:' + (t.phase || ''), performance.now() - s0, t); if (done) { O.preps.shift(); t.prep = null; } }
     }
     if (O.building) { // run the builder for a few milliseconds
       const b = O.building;

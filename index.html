@@ -3,12 +3,12 @@
 <script>if (/[?&]memtrace\b/.test(location.search)) (() => { // ?memtrace: live typed-array memory by the code that made it; __MEM() in the console lists the biggest
   const live = new Map(), bufs = new WeakSet(), reg = new FinalizationRegistry(([k, n]) => live.set(k, live.get(k) - n));
   const site = () => new Error().stack.split('\n').slice(4, 7).map(s => s.trim().replace(/^at /, '').replace(/https?:\/\/[^/]+\/[^ )]*?([^/ )]+:\d+):\d+/g, '$1').slice(0, 90)).join(' < ');
-  const note = (o, n) => { if (n < 1 << 16) return; const k = site(); live.set(k, (live.get(k) || 0) + n); reg.register(o, [k, n]); };
+  const note = (o, n) => { if (n < 1 << 12) return; const k = site(); live.set(k, (live.get(k) || 0) + n); reg.register(o, [k, n]); };
   for (const T of [Float32Array, Float64Array, Uint32Array, Int32Array, Uint16Array, Int16Array, Uint8Array, Int8Array, Uint8ClampedArray]) { const P = new Proxy(T, { construct(t, a, nt) {
     const o = Reflect.construct(t, a, nt), b = o.buffer; if (!bufs.has(b)) { bufs.add(b); note(b, b.byteLength); } return o; } }); window[T.name] = P; T.prototype.constructor = P; } // three compares array.constructor with the global
   const AB = ArrayBuffer; window.ArrayBuffer = new Proxy(AB, { construct(t, a, nt) { const o = Reflect.construct(t, a, nt); bufs.add(o); note(o, o.byteLength); return o; } }); AB.prototype.constructor = window.ArrayBuffer;
   const ab = Response.prototype.arrayBuffer; Response.prototype.arrayBuffer = async function () { const o = await ab.call(this); bufs.add(o); note(o, o.byteLength); return o; };
-  window.__MEM = (min = 4) => [...live].filter(e => e[1] > min * 1048576).sort((a, b) => b[1] - a[1]).slice(0, 40).map(([k, v]) => (v / 1048576).toFixed(0).padStart(5) + ' MB  ' + k).join('\n');
+  window.__MEM = (min = 4, most = 40) => [...live].filter(e => e[1] > min * 1048576).sort((a, b) => b[1] - a[1]).slice(0, most).map(([k, v]) => (v / 1048576).toFixed(0).padStart(5) + ' MB  ' + k).join('\n');
 })();</script>
 <script>
 // Asset packs (sw.js, tools/packs/README.md): the game's files are kept on this computer once downloaded. This starts
@@ -657,7 +657,8 @@ import { createFauna } from './src/nature/fauna.js';
 import { createDust } from './src/fx/dust.js'; import { createBlowDust } from './src/fx/blowdust.js';
 import { lanesPerDir, laneOffset, arrivalDir, canArrive, buildIntersections } from './src/roadnet.js';
 import { addInfill, infillRoads, infillClass } from './src/world/infill.js';
-import { treeWays, spansOf, splinters, rubble } from './src/world/treeways.js';
+import { treeWays, spansOf } from './src/world/treeways.js';
+import { wreck, reach, shade } from './src/world/brokenfence.js';
 import { applyLanes, densityOf, inset, driveLanes, laneAllows, laneFor, section, recordFromWidth } from './src/world/lanes.js';
 import { placeRoadSigns, guideSigns, STOP_LEGEND } from './src/world/roadsigns.js';
 import { fontsReady } from './src/world/signfaces.js';
@@ -667,7 +668,8 @@ import { useSignKit } from './src/world/signboard.js'; // one sign by itself, on
 import { ink } from './src/world/ink.js'; // lettering on canvases: the game's own faces, drawn again when they come
 import { createSignKit } from './src/world/signkit.js';
 import { drawStreetSheet } from './src/world/streetsheet.js';
-import { createStreetSigns, blockAt } from './src/world/streetsigns.js';
+import { createStreetSigns, blockAt, cityOf } from './src/world/streetsigns.js';
+import { wayside } from './src/world/wayside.js';
 import { createRoadPaint } from './src/world/roadpaint.js';
 import { roadsideLights } from './src/world/freeway.js';
 import { coneGeometry } from './src/world/roadwork.js';
@@ -689,7 +691,7 @@ import { carDoor, prepDoor } from './src/cardoor.js'; // the driver's door, cut 
 const lips = (r, text) => { if (r && r.hero) r.hero.say(text); return lips0(r, text); }; // whoever has gestures of their own talks with their hands too (src/people/hero.js)
 import { fastSkeletons, HUMANS, loadHumans, loadCrowd, loadExtraClips, makeHuman, animHuman, pickAvatar, holdWeapon, bones, ensureAvatar, setPlayerAvatar, splitSkin, loadSwim, ragdoll, freeHuman, plantFeet, ride, playOnce, stopOnce, hasClip } from './src/humans.js';
 import { buildTwoWheeler, TWO_COLORS } from './src/twowheel.js';
-import { loadGfx, makeScaler, makeGovernor, makeFill } from './src/gfx.js';
+import { lowerNext, loadGfx, makeScaler, makeGovernor, makeFill } from './src/gfx.js';
 import { NET, HOME, on as onNet, sendState, sendHit, feed as netFeed, sendEvent, setRuin, connectHome, serverNow } from './src/online/net.js';
 import { WORLD, initWorld, updateWorld, resetWorld, puppetAI, puppetHurt, puppetCarDamage, claimPuppetCar } from './src/online/world.js';
 import { createCarMods } from './src/carmods.js';
@@ -704,6 +706,7 @@ import { createGunModels } from './src/guns/models.js';
 import { GUNS, tune, magOf } from './src/guns/specs.js'; // magazines, recoil, what a shop fits
 import { createAction } from './src/guns/action.js';
 import { createScopeView, scopeFov } from './src/guns/scopeview.js'; // what you see through one
+import { createFollow, builtRay, FOOT as CAMFOOT, HEAD as CAMHEAD } from './src/camera.js'; // the camera that follows you
 import { createRanges, IN as RANGE_IN, OUT_AT as RANGE_AT } from './src/guns/range.js'; // the shooting ranges
 import { createSkids } from './src/fx/skids.js';
 import { createNukeFX, WAVE_SPEED as NUKE_WAVE_SPEED } from './src/fx/nuke.js';
@@ -784,12 +787,14 @@ import { setGroundTint, setGroundLand, setPoolHoles, setPadCuts, TRACK_U, SHORE_
 import { createPress } from './src/nature/press.js';
 import { createPaint } from './src/nature/paint.js'; // worn paths, dry edges, gopher mounds: the masks painted over the grass
 import { dedupePools } from './src/world/pools.js';
-import { pressTextures, PRESS } from './src/texpress.js';
+import { pressTextures, PRESS } from './src/texpress.js'; import { capPictures, leanLoader, packCanvas, LEAN } from './src/lean.js';
 import { createPads, clipRect, fenceKind, levelWall } from './src/world/pads.js';
 import { brandLogo, brandKeyOf } from './src/world/plazas/brands.js';
 import { createTracks } from './src/world/tracks.js';
 import { updateBeacons } from './src/online/beacons.js';
 import { createCarMark } from './src/ui/carmark.js'; // your parked car's dust marker
+import { RESERVED } from './src/reserved.js';
+import { createArrival } from './src/arrival.js'; // from the click to standing in the world (docs/joining.md)
 import { COVER } from './src/ui/cover.js'; // covers the view while the place you're going is still being built
 import { createOuter } from './src/world/outer.js';
 import { drawFog, fogSeen, fogOpenAll, FOG } from './src/ui/fog.js'; // map discovery (fog of war); online, the whole map
@@ -889,7 +894,7 @@ try {
 } catch (e) { }
 clock.init(save.clock);
 function persist() {
-  if (worldReady && running && !player.dead && !worldHold && !GAMES.inside) { // solo and online each keep their own place (STYLE.md, "Where you start")
+  if (worldReady && running && !player.dead && !worldHold && !ARRIVE.on && !GAMES.inside) { // solo and online each keep their own place (STYLE.md, "Where you start")
     const v = player.inCar && !player.inCar.dead && !player.inCar.isCop ? player.inCar : null, m = MYCAR.v && !MYCAR.v.removed && !MYCAR.v.dead ? MYCAR.v : null, c = v || m;
     const at = { x: +player.pos.x.toFixed(2), z: +player.pos.z.toFixed(2), rotY: +player.rotY.toFixed(3), car: c && !(c.tommy && !c.ownedId && !online) ? { type: c.type, tint: c.tint, model: c.m && c.m.model || undefined, tommy: !!c.tommy, owned: c.ownedId || undefined, health: Math.round(c.health) } : null }; // (solo, Tommy's starter gets towed: src/story/story.js)
     pinLazy(online ? 'online' : 'solo', at.x, at.z); // (the other mode's start stays built)
@@ -919,6 +924,8 @@ const postLevel = () => { try { const v = localStorage.getItem(POST_KEY); if (v 
 // full-screen triangle pair, and 4 samples of colour and depth there were memory and a resolve a frame for nothing
 fastSkeletons(THREE);
 const renderer = new THREE.WebGLRenderer({ antialias: GFX.aa && postLevel() === 0, stencil: false, powerPreference: 'high-performance' });
+capPictures(THREE, renderer, GFX.tex); Object.assign(LEAN, GFX.lean); // (src/lean.js: no more on the card than the machine has memory for)
+if (window.__MEM) { const P = renderer.properties, get = P.get, T = window.__TEX = new Map(); P.get = o => { if (o && o.isTexture && !T.has(o.uuid)) T.set(o.uuid, new WeakRef(o)); return get(o); }; } // (?memtrace: every texture there is, tools/perf/census.js)
 const scaleStep = makeScaler(GFX, r => renderer.setPixelRatio(r)); // dynamic resolution
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = GFX.shadows > 0;
@@ -995,8 +1002,15 @@ addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); ca
 const MAXANISO = renderer.capabilities.getMaxAnisotropy();
 renderer.domElement.addEventListener('webglcontextlost', () => { // streamed chunks hold most of their vertex data on the GPU only (dropArray): hidden, they rebuild once the context is back
   for (const ch of chunks.values()) for (const L of [ch.lazy, ch.lazyB]) { if (!L || !L.built) continue; for (const m of L.meshes) m.visible = false; L.dirty = true; }
-  OUTER.rebuildAll();
+  OUTER.rebuildAll(); graphicsLost();
 });
+// The card gave up (out of memory, mostly). What was dropped from memory can't be put back on it, so the page has to load again, a preset lower: a button, since a
+// browser that has lost a page's graphics gives them back only when the player asks.
+function graphicsLost() {
+  if (document.getElementById('gfxlost')) return; try { persist(); } catch (e) { } const low = lowerNext(GFX);
+  const d = document.createElement('div'); d.id = 'gfxlost'; d.innerHTML = `<h2>The graphics stopped</h2><p>This computer ran out of graphics memory. Your game is saved.${low ? ` It will load again with the ${low} preset.` : ''}</p><button>Load again</button>`; document.body.appendChild(d);
+  if (document.pointerLockElement) document.exitPointerLock(); d.querySelector('button').onclick = () => location.reload(); d.querySelector('button').focus();
+}
 
 const hemi = new THREE.HemisphereLight(0xcfe3ff, 0x8a7b5a, 0.9); scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xfff1d6, 2.2);
@@ -1127,9 +1141,9 @@ function builtAt(x, z) {
 // checked at (S + 1)^2 points; where the ground would stand above the built surface, the corners of the triangle there
 // come down by just what that point needs, shared by how much each corner counts at it (least change; never up).
 // grid: nx * ny heights; at(i, j, out) -> world [x, z]; cell: metres
-function fitUnderRoads(grid, nx, ny, at, cell, S, to) { // (to: from x, z to the grid, the other way of at)
+async function fitUnderRoads(grid, nx, ny, at, cell, S, to, tick) { // (to: from x, z to the grid, the other way of at)
   if (!ROADS) return 0; const P = [0, 0], reach = cell * 0.72 + 0.3, pts = []; // [k, fx, fy, target] for every on-road point
-  for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
+  for (let j = 0, tY = performance.now(); j < ny - 1; j++) for (let i = (performance.now() - tY > 40 && (await tick(), tY = performance.now()), 0); i < nx - 1; i++) {
     at(i + 0.5, j + 0.5, P); const q = ROADS.query(P[0], P[1]); if (!q) continue;
     if (q.d - ROADS.roads[q.road][2] / 2 - ROADS.sw[q.road] > reach) continue;
     for (let b = 0; b <= S; b++) for (let a = 0; a <= S; a++) { at(i + a / S, j + b / S, P); if (ROADS.onRoad(P[0], P[1], 0.2)) pts.push(j * nx + i, a / S, b / S, builtAt(P[0], P[1]) - 0.04); }
@@ -1250,7 +1264,7 @@ function progress(msg) {
   if (loadState.total && loadState.done >= loadState.total && !/Loading|Reading/.test(msg)) buildN++;
   DL.msg = msg; showProgress();
 }
-const texLoader = new THREE.TextureLoader(), gltfLoader = new GLTFLoader();
+const texLoader = new THREE.TextureLoader(), gltfLoader = leanLoader(THREE, new GLTFLoader());
 const _texMean = new WeakMap(); // texMean's cache (up here: car textures can go up, and let go of their pixels, before the car code below has run)
 gltfLoader.setDRACOLoader(new DRACOLoader().setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/libs/draco/gltf/')); // the Sketchfab models' meshes are Draco-packed
 { // no model comes in see-through: a material with transmission makes three draw the whole scene once more, every frame it's in view
@@ -1259,7 +1273,7 @@ gltfLoader.setDRACOLoader(new DRACOLoader().setDecoderPath('https://cdn.jsdelivr
 }
 const SF = createSF(gltfLoader, { onUploaded: t => texMean(t), upload: t => renderer.initTexture(t), onUnload: id => { // nothing uses it any more: its template's merged copies go too (sfMerge); onUploaded: a texture's last look at its pixels (sfFar)
   const t = carProto.get('sf-' + id); carProto.delete('sf-' + id); if (!t) return;
-  for (const root of [t.body, ...t.wheels.map(w => w.mesh)]) root.traverse(o => { if (o.isMesh) { o.geometry.dispose(); if (o.material.name === 'Plain' || o.material.userData.own) o.material.dispose(); } });
+  for (const root of [t.body, ...t.wheels.flatMap(w => w.brake ? [w.mesh, w.brake] : [w.mesh])]) root.traverse(o => { if (o.isMesh) { o.geometry.dispose(); if (o.material.name === 'Plain' || o.material.userData.own) o.material.dispose(); } });
 } });
 const SF_WARM = SF.warm(['sedan', 'suv', 'pickup', 'sports', 'van', 'police'], 3); // a few of each kind of car fetched alongside the world, for the first traffic
 // a 1x1 stand-in so a material compiles with its map from the start and the real image can be swapped in later
@@ -1388,7 +1402,7 @@ async function loadAssets() {
     M.roofClay = SURF.roofs.clay; M.roofShingle = SURF.roofs.shingle; M.roofFlat = SURF.roofs.gravel; M.roofTile = SURF.roofs.tile; M.roofBitumen = SURF.roofs.flat;
     M.awning = awningMaterial();
     try { // walls clad from the array: any material on any wall, one mesh a chunk (src/world/wallarr.js)
-      WALLARR = await createWallArray(THREE, { size: 512, aniso: Math.min(8, MAXANISO) }); M.wallArr = openable(THREE, wallArrayMaterial(THREE, SURF, WALLARR, !!GFX.pom));
+      WALLARR = await createWallArray(THREE, { size: LEAN.walls, aniso: Math.min(8, MAXANISO) }); M.wallArr = openable(THREE, wallArrayMaterial(THREE, SURF, WALLARR, !!GFX.pom));
       WALL_L0 = ['stucco', 'stucco_rough', 'brick', 'tiltup'].map(n => WALLARR.id(n));
     } catch (e) { console.error('[walls] the wall array failed; walls keep their four materials', e); WALLARR = null; }
   } catch (e) { console.error('[surfaces]', e); }
@@ -1401,7 +1415,7 @@ async function loadAssets() {
   M.outer = new THREE.MeshStandardMaterial({ roughness: 1, polygonOffset: true, polygonOffsetFactor: 1.5, polygonOffsetUnits: 3.0 }); // beyond the photo: procedural chaparral / grassland
   M.outer.onBeforeCompile = groundPatch(ground, { procedural: true });
   M.terrainShader = (photoBias, tileAt) => groundPatch(ground, { photoBias, edge: photoRect(), tileAt }); // near its edge the photo fades into the outer hills
-  if (AER.ground) ERO_P = loadErosion(THREE, { hgw: Math.floor(AER.W / CELLPX) + 1, hgh: Math.floor(AER.H / CELLPX) + 1, maxTexture: renderer.capabilities.maxTextureSize });
+  if (AER.ground) ERO_P = loadErosion(THREE, { hgw: Math.floor(AER.W / CELLPX) + 1, hgh: Math.floor(AER.H / CELLPX) + 1, maxTexture: renderer.capabilities.maxSheet });
   M.terrain = [];
   const gm = AER.ground;
   if (gm) { // the aerial photo tiles stream in after the loading screen (loadGroundPhotos); till then, plain ground colour
@@ -1962,6 +1976,7 @@ function junctionRules(n, stops) {
     ctlAt.set(key(e), { k, all: k === 'stop' && all, sd: stopD.get(key(e)) || 0 });
   }
 }
+const haltsAt = (i, end) => { const c = ctlAt.get(i * 2 + end); return !!c && c.k === 'stop'; };
 // ---- signal controllers
 const yellowFor = mph => clamp(3 + (mph - 25) * 0.07, 3.5, 4.5); // CA MUTCD Table 4D-102 (clamped)
 function mkCtl(I) {
@@ -2335,7 +2350,7 @@ function walls(ch, flat, base, top, wallC, matIdx, F) {
     const j = (i + 1) % n; const ax = flat[i * 2], az = flat[i * 2 + 1], bx = flat[j * 2], bz = flat[j * 2 + 1];
     const dx = bx - ax, dz = bz - az, len = Math.hypot(dx, dz); if (len < 0.05) continue;
     const ox = S > 0 ? dz : -dz, oz = S > 0 ? -dx : dx;
-    FAC = F ? [len, vt, F.style + 8 * (F.roles[i] || 0) + 32 * (S > 0 ? 1 : 0) + 64 * Math.min(7, F.floors) + (i === F.fi && F.gar ? 512 + 1024 * F.gar.side : 0) + (F.ent2 && F.roles[i] === 1 ? 512 : 0), wallSeed(F.look || 0, F.seed + i * 0.1371)] : null; // (a big box's garage bit: two entrances)
+    FAC = F ? [len, vt, F.style + 8 * (F.roles[i] || 0) + 32 * (S > 0 ? 1 : 0) + 64 * (Math.min(31, F.floors) & 7) + 2048 * (Math.min(31, F.floors) >> 3) + (i === F.fi && F.gar ? 512 + 1024 * F.gar.side : 0) + (F.ent2 && F.roles[i] === 1 ? 512 : 0), wallSeed(F.look || 0, F.seed + i * 0.1371)] : null; // (a big box's garage bit: two entrances)
     const bare = !!(F && F.only && !F.only.has(i)); if (bare) FAC = [1000, 1000, STYLE.shed, 0.5]; // a level that's in the hill on this side: plain
     const W = F && F.wains, role = F ? F.roles[i] || 0 : 0, ys = W && role & 1 && gb.m ? g + W.h : -1e9, wseed = F ? wallSeed(F.look || 0, F.seed + i * 0.1371) : 0;
     const ops = F && !bare && (F.recess || ys > -1e8) ? openings({ style: F.style, role, len, fH: vt, floors: F.floors, seed: wseed, gBit: i === F.fi && F.gar ? 1 : 0, gSide: F.gar ? F.gar.side : 0 }) : null;
@@ -2499,8 +2514,8 @@ function addBuilding(b, lazy, CX, bi, keep) { // lazy: true the core's, 2 an out
     const Y = B.yard;
     if (Y) {
       if (keep && Y.fences.length) { const K = keep.near(cx, cz, 34, B); if (K.length) trimFences(Y, (x, z) => K.some(q => pip(x, z, q))); } for (const q of yardPaving(Y)) clearPlants(q);
-      const t0 = performance.now(), lot = PADS && inCorePhoto(cx, cz, 60) ? PADS.plan(flat, Y, { nat: (x, z) => coreMeshAt(x, z) ?? builtAt(x, z), natB: natAt, inside: ROAD_FIT.inside, mine: (x, z) => pip(x, z, flat), others: keep ? (x, z, q) => { const o = keep.near(x, z, q, B); for (const N of buildingsNear(x, z, q)) if (N !== B) o.push(N.flat); return o; } : null, onRoad: (x, z) => ROADS.onRoad(x, z, 0.3), pools: poolsNear,
-        rnd: mulberry(Math.floor(B.seed * 1e6) + 29), look: P && P.look, rural: (zoneHere(cx, cz) || {}).kind === 'rural' }) : null;
+      const t0 = performance.now(), lot = !PADS || !inCorePhoto(cx, cz, 60) ? null : PADS_PRE ? PADS_PRE[bi] || null : padMade(bi, PADS.plan(flat, Y, { nat: (x, z) => coreMeshAt(x, z) ?? builtAt(x, z), natB: natAt, inside: ROAD_FIT.inside, mine: (x, z) => pip(x, z, flat), others: keep ? (x, z, q) => { const o = keep.near(x, z, q, B); for (const N of buildingsNear(x, z, q)) if (N !== B) o.push(N.flat); return o; } : null, onRoad: (x, z) => ROADS.onRoad(x, z, 0.3), pools: poolsNear,
+        rnd: mulberry(Math.floor(B.seed * 1e6) + 29), look: P && P.look, rural: (zoneHere(cx, cz) || {}).kind === 'rural' }));
       PAD_MS += performance.now() - t0;
       if (lot && PADS.add(lot, padClear)) { // a hillside lot graded level, terraced behind the house: walls round the lot lines, stairs between (src/world/pads.js)
         B.pad = lot; Y.fences = []; B.ground = B.gmx = lot.y; B.base = Math.min(base, lot.y - 0.6); B.top = lot.y + h;
@@ -2562,6 +2577,7 @@ function hillside(B, base, h, roles, keep) {
   for (let l = 1; l < 4; l++) { const S = new Set(); for (const q of fr) if (q.len > 2.4 && hi[q.i] < y - l * STOREY + 0.75) S.add(q.i); if (!S.size) break; (B.low ||= []).push(S); }
   const PP = polys[B.poly]; PP.base = B.base; PP.top = B.top + 2;
 }
+let PADS_PRE = null, PADS_OUT = {}; const padMade = (i, lot) => { if (lot && i >= 0 && PADS_OUT) PADS_OUT[i] = lot; return lot; }; // the lots planned before, by building (src/bakecache.js), and those planned now, to be kept
 let PAD_MS = 0, POOL_GRID = null; // the time spent planning pads; the mapped pools by 64 m cell while the buildings register
 function poolsNear(x, z, r) {
   const out = []; if (!POOL_GRID) return out;
@@ -2617,7 +2633,7 @@ function finishPads() {
     const N2 = new Float32Array(nrm.length + a.n.length); N2.set(nrm); N2.set(a.n, nrm.length);
     const U2 = new Float32Array(uv.length + a.uv.length); U2.set(uv); U2.set(a.uv, uv.length);
     const I2 = new (n0 + n1 > 65535 ? Uint32Array : Uint16Array)(I.length + n1); I2.set(I); for (let k = 0; k < n1; k++) I2[I.length + k] = n0 + k;
-    g.dispose(); g.setAttribute('position', new THREE.BufferAttribute(P2, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N2, 3)); g.setAttribute('uv', new THREE.BufferAttribute(U2, 2)); g.setIndex(new THREE.BufferAttribute(I2, 1)); g.computeBoundingSphere();
+    g.dispose(); g.setAttribute('position', new THREE.BufferAttribute(P2, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N2, 3)); g.setAttribute('uv', new THREE.BufferAttribute(U2, 2)); g.setIndex(new THREE.BufferAttribute(I2, 1)); g.computeBoundingSphere(); for (const k in g.attributes) g.attributes[k].onUpload(dropArray); g.index.onUpload(dropArray);
   }
   setPadCuts(THREE, PADS.cuts());
 }
@@ -3231,7 +3247,7 @@ function yardWall(ch, B, w, bc) {
   const as = (L, fn) => { const g = ch.wall[0], L0 = g.L; if (L >= 0) g.L = L; fn(g); g.L = L0; }, bk = split && blockL >= 0 ? hex(0xf2e2c8) : bc; // (split-face keeps its own colour, warmed to the tan of the local block)
   const stain = WOOD.clone().multiplyScalar(1 / Math.max(WOOD.r, WOOD.g, WOOD.b)).lerp(new THREE.Color(1, 1, 1), 0.45).multiplyScalar(0.72 + (B.seed * 71 % 1) * 0.28); // (the boards keep their own grain and colour under it)
   const boards = (a, b, y0, y1, half) => { if (boardL >= 0) as(boardL, g => box(g, a, b, y0, y1, half, stain)); else box(ch.wood, a, b, y0, y1, half, WOOD); };
-  const GP = (w.gaps || []).map(g => [g.s - g.g - 0.55, g.s + g.g + 0.55, g]); // (a trunk has broken it there: src/world/treeways.js)
+  const wkind = w.kind === 'wood' || w.kind === 'vinyl' || w.kind === 'rail' ? w.kind : 'block', GP = (w.gaps || []).map(g => { const room = [Math.max(0, g.s - g.g - (w.gate ? g1 : 0)), Math.max(0, w.len - g.s - g.g)], R = reach(g, wkind, ...room); return [g.s - g.g - R[0], g.s + g.g + R[1], g, room]; }); // (a trunk has broken it there: src/world/treeways.js)
   const span = (s0, s1, fn) => { let o = [[s0, s1]]; for (const [a, b] of [...(w.gate ? [[g0, g1]] : []), ...GP]) o = o.flatMap(([p, q]) => q <= a || p >= b ? [[p, q]] : [[p, Math.max(p, a)], [Math.min(q, b), q]].filter(v => v[1] - v[0] > 0.01)); for (const [p, q] of o) fn(p, q); }; // the parts off the gate and off a gap
   const solid = kind === 'block' || kind === 'pilaster' || kind === 'stone' || kind === 'inner', pieceAt = s => { for (let k = 0; k < P.length; k += 4) if (s <= P[k + 1] + 1e-3) return k; return P.length - 4; };
   for (let k = 0; k < P.length; k += 4) {
@@ -3256,12 +3272,13 @@ function yardWall(ch, B, w, bc) {
       else if (kind === 'pilaster' || kind === 'iron') { as(blockL, g => box(g, s - 0.21, s + 0.21, lo, top + 0.12, 0.21, bk)); box(ch.wall[0], s - 0.25, s + 0.25, top + 0.12, top + 0.2, 0.25, cap); }
       else if (kind === 'vinyl') { box(ch.wall[3], s - 0.065, s + 0.065, mid, top + 0.05, 0.065, VINYL); box(ch.wall[3], s - 0.08, s + 0.08, top + 0.05, top + 0.1, 0.08, VINYL); }
       else box(ch.wood, s - 0.05, s + 0.05, mid, top + 0.04, 0.05, WOOD.clone().multiplyScalar(0.75)); } }
-  for (const [a, b, g] of GP) for (const dir of [1, -1]) { // what's left beside the trunk: steps of block, snapped boards, rail ends; and what fell
-    const e = dir > 0 ? g.s + g.g : g.s - g.g, k = pieceAt(e), lo = P[k + 2], mid = P[k + 3], put = (u, v, y0, y1, half, gb, col) => { const p = e + dir * u, q = e + dir * v; box(gb, Math.max(0, Math.min(p, q)), Math.min(w.len, Math.max(p, q)), y0, y1, half, col); }, soft = kind === 'wood' || kind === 'vinyl', gb = kind === 'vinyl' ? ch.wall[3] : ch.wood, c = kind === 'vinyl' ? VINYL : WOOD;
-    if (solid) as(w.stone ? stoneL : blockL, gb => { for (let i = 0; i < 4; i++) put(Math.min(0.5, 0.17 * i + 0.1 * (i * g.k * 7 % 1)), 0.56, i ? mid + i * w.top / 4 : lo, mid + (i + 1) * w.top / 4, 0.1, gb, w.stone ? STONE : bk); }); else as(blockL, gb => put(0.05, 0.56, lo, mid + 0.15, 0.1, gb, bk));
-    if (soft) for (const q of splinters(g, dir > 0 ? 1 : 0, w.top - 0.21)) if (q.s + q.w < 0.58) for (let i = 0, n = q.cut && kind === 'wood' ? 3 : 1; i < n; i++) put(q.s + q.w * i / n, q.s + q.w * (i + 1) / n, mid + 0.21, mid + 0.21 + q.h - (n > 1 ? q.cut * ((q.s * 91.7 + i * 0.618 + g.k * 7) % 1) : 0), 0.013, gb, c.clone().multiplyScalar((0.85 + 0.3 * (q.s * 37.1 % 1)) * (1 + 0.1 * (i % 2)))); /* (torn along the grain) */
-    if (kind === 'rail') for (const [i, hh] of [0.45, 0.85, 1.12].entries()) put(0.5 * ((g.k * 7.3 + i * 0.4) % 1), 0.56, mid + hh, mid + hh + 0.09, 0.03, ch.wood, WOOD.clone().multiplyScalar(0.9));
-    if (dir > 0 && solid) for (const q of rubble(g)) { const [x, z] = at(g.s + q.s), X = x + w.nx * q.d, Z = z + w.nz * q.d, y = drapeAt(X, Z); as(blockL, gb => obox(gb, X, Z, Math.cos(q.a), Math.sin(q.a), 0.195, 0.1, y - 0.03, y + 0.16, bk)); } }
+  for (const [a, b, g, room] of GP) { // what the trunk left of it, and what fell (src/world/brokenfence.js); under boards the course of block goes too
+    const low = s => P[pieceAt(s) + 2], line = s => P[pieceAt(s) + 3] + (solid ? 0 : 0.16), nx = -w.tz, nz = w.tx, over = (c, m) => { const o = hex(c); o.r /= m[0]; o.g /= m[1]; o.b /= m[2]; return o; }, lay = n => stoneL >= 0 ? WALLARR.id(n) ?? -1 : -1, cedarL = lay('cedar'), coreL = lay('cmu_split_face'), rustL = lay('metal_rust'), wall = ch.wall[0];
+    const SK = { board: boardL >= 0 ? [wall, boardL, stain] : [ch.wood, -1, WOOD], torn: cedarL >= 0 ? [wall, cedarL, over(0xd9bc8a, [0.196, 0.101, 0.032])] : [ch.wood, -1, hex(0xd9bc8a)], rail: [ch.wood, -1, WOOD.clone().multiplyScalar(0.85)], vinyl: [ch.wall[3], -1, VINYL], block: w.stone ? [wall, stoneL, STONE] : [wall, blockL, bk], core: [wall, coreL, coreL >= 0 ? over(0xbfb5a4, [0.318, 0.318, 0.318]) : hex(0xbfb5a4)], cap: [wall, -1, cap], dark: [wall, -1, hex(0x231e19)], steel: rustL >= 0 ? [wall, rustL, hex(0xffffff)] : [wall, -1, hex(0x5a2f1c)] };
+    const off = u => [500 + u[0], 500 + u[1]], put = (sk, p, q, t, ua, ub, uc, n, tone) => { const [gb, L, c0] = SK[sk], L0 = gb.L, sv = FAC; if (L >= 0) gb.L = L; FAC = [1000, 1000, STYLE.shed, 0.5]; tri(gb, p, q, t, shade(c0, tone, 0), shade(c0, tone, 1), shade(c0, tone, 2), off(ua), off(ub), off(uc), n[0], n[1], n[2]); FAC = sv; gb.L = L0; };
+    wreck({ kind: wkind, g, room, h: solid ? w.top : w.top - 0.16, th: 0.2, base: line, low, ground: (s, d) => { const [x, z] = at(s); return drapeAt(x + nx * d, z + nz * d); }, W: (s, y, d) => { const [x, z] = at(s); return [x + nx * d, y, z + nz * d]; }, V: (s, y, d) => [w.tx * s + nx * d, y, w.tz * s + nz * d], put });
+    if (!solid) as(blockL, gb => { for (const [p, q] of [[a, g.s - g.g - 0.04], [g.s + g.g + 0.04, b]]) for (const [e, f, k] of p < g.s - g.g ? [[p, q - 0.2, 0.15], [q - 0.2, q, 0.02]] : [[p, p + 0.2, 0.02], [p + 0.2, q, 0.15]]) if (f - e > 0.03) box(gb, e, f, low((p + q) / 2), P[pieceAt((p + q) / 2) + 3] + k, 0.1, bk); });
+  }
   if (!w.gate || kind === 'rail') return;
   // the gate, swung open into the yard on its hinge by the house
   const a = 1.25, gx = w.tx * Math.cos(a) + w.nx * Math.sin(a), gz = w.tz * Math.cos(a) + w.nz * Math.sin(a), [hx, hz] = at(g0 + 0.03), hw = w.gw / 2 - 0.03, cx = hx + gx * hw, cz = hz + gz * hw, gy = w.gy;
@@ -3532,7 +3549,7 @@ function addHouse(cx, cz, w, d, ang, h, style) {
 const _sunSV = new THREE.Vector3(), _dustDir = new THREE.Vector3(), _blowC = new THREE.Color(), _blowS = new THREE.Color(); let DUST = null, BLOW = null;
 function dryAt(x, z) { /* how freely dust lifts off the ground here: 0 watered, built on or wet .. 1 bare and dry (some of it blows on over the road) */ if (ROADS && ROADS.onRoad(x, z, 0.5)) return 0.22; const c = NATURE.cover && NATURE.cover.at(x, z); return c ? Math.max(0, Math.min(1, (c[1] + c[2] + c[3]) / 330 - c[0] / 255)) : 0.3; }
 let SIGN = null, SIGNKIT = null, STREETS = null; // the sheet's rectangles; the sign kit, for everybody's signs; those along the streets (src/world/streetsigns.js)
-const signPoles = [];
+const signPoles = [], TRAILISH = /\b(trail|path|loop|greenbelt)\b/i;
 function buildSignAtlas() {
   const size = GFX.id === 'potato' ? 1024 : GFX.id === 'low' || GFX.id === 'medium' ? 2048 : 4096; SIGN = drawStreetSheet({ size, px: 13 * size / 4096 });
   const t = new THREE.CanvasTexture(SIGN.canvas); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = Math.min(16, renderer.capabilities.getMaxAnisotropy()); SIGN.tex = t; t.onUpdate = () => { t.onUpdate = null; SIGN.canvas.width = SIGN.canvas.height = 1; }; // (its pixels are let go once they're on the GPU: 64 MB)
@@ -3736,7 +3753,11 @@ function buildSigns() {
   buildStreetKit();
   if (LANES) { // the rest of the road signs, from the map (src/world/roadsigns.js)
     const K = { D, edges, nodeEdges, NX, edgePos, nearestEdge, noTurn: NO_TURN, medians: (ROADS.medians || []), SIGN, kit: SIGNKIT, heightAt, ok: signOk, nearSignal, bar, fig: PAINT.fig, line: (x, z) => chunkAt(x, z).line, quad: (x, y, z, fx, fz, w, h, f) => signQuad(x, y, z, fx, fz, w, h, f), post: (x, z, h) => signPoles.push(x, heightAt(x, z), z, h) };
-    console.info('[signs]', JSON.stringify(placeRoadSigns(K))); const gm = guideSigns(THREE, K); if (gm) { scene.add(gm); console.info('[signs] guide', gm.userData.count); }
+    console.info('[signs]', JSON.stringify(placeRoadSigns(K)));
+    { const taken = []; for (let i = 0; i < signPoles.length; i += 4) taken.push(signPoles[i], signPoles[i + 2]); // and what stands along the way (src/world/wayside.js)
+      const W = wayside({ edges: edges.filter(e => !e.outer).map(e => ({ p: e.pts, w: e.w, t: e.t, ow: e.ow, mph: e.mph, name: e.name, i: e.i, ramp: e.ramp || !!(e.x && e.x.link) })), halts: haltsAt, SIGN, heightAt, ok: signOk, city: cityOf, taken, homes: D.buildings.flatMap(b => [b[2][0], b[2][1]]), paths: D.roads.filter(r => r[1] >= 4 && TRAILISH.test(D.names[r[0]] || '')).map(r => r[3]),
+        sign: (x, z, h, ...F) => { const y = heightAt(x, z); for (const [r, b, fx, fz] of F) signQuad(x, y + b, z, fx, fz, 0, 0, r); signPoles.push(x, y, z, h); } }); let r; do r = W.next(); while (!r.done); console.info('[signs] along the way', JSON.stringify(r.value)); }
+    const gm = guideSigns(THREE, K); if (gm) { scene.add(gm); console.info('[signs] guide', gm.userData.count); }
   }
   { let k = 0; for (let n = 0; n < nodeCount; n++) if (bladesAt(n)) k++; console.info('[signs] street names at', k, 'corners'); } // wherever two named streets meet
   // speed limit signs along posted roads
@@ -3945,8 +3966,9 @@ async function plantNature() {
   if (ROADS && SURF) { const mp = medianPlants(ROADS.medians || [], 22000); for (const g of mp.low) SETPLANTS.push(g); for (const g of mp.trees) if (!ROADS.onAsphalt(g[1], g[2], 0.7)) GARDEN.push(g); console.info('[nature] medians', mp.low.length, 'plants', mp.trees.length, 'trees'); }
   for (const g of GARDEN) tileOf(g[1], g[2]).gardens.push(g);
   for (const g of groveTrees()) (tileOf(g.x, g.z).groves ||= []).push(g);
+  const setKey = bakeKey('setplants', D.roads.length, D.buildings.length, SETPLANTS.length, 'towns-1'), setWas = await bakeGet(setKey), setN = SETPLANTS.length; if (setWas) for (const p of setWas) SETPLANTS.push(p); else {
   if (ROADS) for (const b of bankPlants({ roads: D.roads, zones: REBUILT, side: ri => [ROADS.sw[ri] || 0, ROADS.trailSide ? ROADS.trailSide(ri) : 0], groundAt, homes: (x, z) => buildingsNear(x, z, 45).length > 0 })) SETPLANTS.push(b);
-  townPlants(q => SETPLANTS.push(q), { heightAt: groundAt, offLimits });
+  townPlants(q => SETPLANTS.push(q), { heightAt: groundAt, offLimits }); bakePut(setKey, SETPLANTS.slice(setN)); }
   for (const g of shoreStones(LAKE_LAND, (x, z, r) => !offLimits(x, z, r) && !buildingsNear(x, z, r + 2).length)) SETPLANTS.push(g); // granite along the lakes' banks
   for (const g of SETPLANTS) if (inCorePhoto(g.x, g.z)) (tileOf(g.x, g.z).set ||= []).push(g); // (the others go in with their outer tile: plantTile)
   const seedOf = (t, k) => (((t.i * 73856093) ^ (t.j * 19349663) ^ (k * 83492791)) >>> 0) % 2147483646 + 1;
@@ -4548,14 +4570,13 @@ async function buildWorld() {
   const G = 4096, CH = 1024, cellsPer = CH / CELLPX;
   const nchx = Math.ceil(AER.W / CH), nchz = Math.ceil(AER.H / CH);
   MESHG = new Float32Array(HGW * HGH); const LAND = new Float32Array(HGW * HGH); // LAND: before the roads are pressed in, for the light (landnormals.js)
-  for (let J = 0; J < HGH; J++) for (let I = 0; I < HGW; I++) {
+  const landKey = bakeKey('meshg', HGW, HGH, D.roads.length, D.bounds.join(','), 'curves-2'), landWas = await bakeGet(landKey); // both come with the game, or from the last visit (src/bakecache.js): half a minute's work
+  if (landWas && landWas.land.length === LAND.length) { LAND.set(landWas.land); MESHG.set(landWas.mesh); } else for (let J = 0, tY = performance.now(); J < HGH; J++) { if (performance.now() - tY > 40) { await tick(); tY = performance.now(); } for (let I = 0; I < HGW; I++) {
     aerInv(I * CELLPX, J * CELLPX, _tmpA);
     const crv = ROADS ? ROADS.carveAt(_tmpA[0], _tmpA[1], 0.18) : 0;
     MESHG[J * HGW + I] = (LAND[J * HGW + I] = heightAt(_tmpA[0], _tmpA[1])) - crv;
-  }
-  { const t0 = performance.now(), key = bakeKey('meshg', HGW, HGH, D.roads.length, D.bounds.join(','), 'curves-1'), got = await bakeGet(key); // the terrain fitted under the roads: from the last visit when it's there (src/bakecache.js)
-    if (got && got.length === MESHG.length) { MESHG.set(got); console.info('[terrain] fitted under the roads (kept from the last visit)', Math.round(performance.now() - t0), 'ms'); }
-    else { const n = fitUnderRoads(MESHG, HGW, HGH, (i, j, out) => aerInv(i * CELLPX, j * CELLPX, out), 12.8, 4, (x, z, out) => { aerPx(x, z, out); out[0] /= CELLPX; out[1] /= CELLPX; }); console.info('[terrain] cells lowered under roads', n, Math.round(performance.now() - t0), 'ms'); bakePut(key, MESHG.slice()); }
+  } }
+  { const t0 = performance.now(); if (!landWas) { const n = await fitUnderRoads(MESHG, HGW, HGH, (i, j, out) => aerInv(i * CELLPX, j * CELLPX, out), 12.8, 4, (x, z, out) => { aerPx(x, z, out); out[0] /= CELLPX; out[1] /= CELLPX; }, tick); console.info('[terrain] cells lowered under roads', n, Math.round(performance.now() - t0), 'ms'); bakePut(landKey, { land: LAND.slice(), mesh: MESHG.slice() }); }
     await tick(); }
   const landStep = (inv, s, i, j) => { const a = [0, 0], b = [0, 0]; inv(i, j, a); inv(i + s, j + s, b); return [b[0] - a[0], b[1] - a[1]]; }; // metres between posts, east and south
   const LN = landNormals(LAND, HGW, HGH, ...landStep(aerInv, CELLPX, AER.W / 2, AER.H / 2));
@@ -4641,8 +4662,10 @@ async function buildWorld() {
   { const g = new Map(); for (const p of D.pools || []) { const k = Math.floor(p[0] / 64) * 4096 + Math.floor(p[1] / 64); let a = g.get(k); if (!a) g.set(k, a = []); a.push(p); } POOL_GRID = g; }
   BCLS = await BCLASS_P; if (BCLS && BCLS.cls && CORE_FILL && BCLS.cls.length + CORE_FILL.b.length === D.buildings.length) for (const k of ['cls', 'lev', 'roof']) if (BCLS[k]) BCLS[k] += (k === 'lev' ? '0' : '.').repeat(CORE_FILL.b.length); /* (the filled-in ones: nothing known) */ if (BCLS && BCLS.cls && BCLS.cls.length !== D.buildings.length) { console.warn('[bclass] for another poway-data.js: not used'); BCLS = null; }
   const KEEP = lotKeep(), LOTS = []; // every house first, then the lots round them
+  const padKey = bakeKey('pads', D.buildings.length, D.roads.length, (D.pools || []).length, 'lots-1'); PADS_PRE = PADS ? await bakeGet(padKey) : null;
   let tB = performance.now(), bi = -1; for (const b of D.buildings) { bi++; if (PHS.phsSkipFlat(b[2]) || onWorks((b[2][0] + b[2][4]) / 2, (b[2][1] + b[2][5]) / 2)) continue; /* (the plant's tanks are its own: waterworks.js) */ { const f = addBuilding(b, true, BCX, bi, KEEP); if (f) LOTS.push(f); } ++count; if (performance.now() - tB > 40) { progress(`Raising buildings… ${count.toLocaleString()}`); await tick(); tB = performance.now(); } } // PHS; drawn chunk by chunk near you (lazyOf)
   for (const f of LOTS) { f(); if (performance.now() - tB > 40) { progress('Laying out the yards…'); await tick(); tB = performance.now(); } }
+  if (PADS && !PADS_PRE) bakePut(padKey, PADS_OUT); PADS_PRE = PADS_OUT = null;
   progress('Filling in ' + D.houses.length.toLocaleString() + ' houses from the photo…'); await tick();
   count = 0;
   for (const hs of D.houses) { if (PHS.phsSkip(hs[0], hs[1])) continue; addHouse(hs[0], hs[1], hs[2], hs[3], hs[4], hs[5], hs[6]); if (++count % 3000 === 0) { progress(`Building houses… ${count.toLocaleString()}`); await tick(); } } // PHS
@@ -4941,6 +4964,8 @@ function* outerKit(t, d, kit, due) {
     if (due()) yield;
   }
   for (const [x, z, fx, fz] of pedG) sign(x, z, 2.8, [SIGN.ped, 2.2, fx, fz], [SIGN.pedArrow, 1.86, fx, fz]);
+  { const homes = [], taken = []; for (const b of t.blds || []) homes.push(b[2][0], b[2][1]); for (const g of [stopG, pedG]) for (const q of g) taken.push(q[0], q[1]); // limits, warnings and the rest along the way (src/world/wayside.js)
+    yield* wayside({ edges: t.edges, halts: haltsAt, SIGN, sign, heightAt, city: cityOf, homes, taken, speeds: true, due, inside: (x, z) => x >= x0 && x < x0 + 2000 && z >= z0 && z < z0 + 2000 && !inCorePhoto(x, z, 0), ok: (x, z) => !OUTER.onAsphalt(x, z, 0.4), paths: t.edges.filter(e => e.t >= 4 && TRAILISH.test(e.name || '')).map(e => e.p) }); }
 }
 function dropOuterKit(kit) {
   for (const pr of kit.props) { pr.alive = false; const c = propGrid.get(pkey(pr.x, pr.z)); if (c) { const j = c.indexOf(pr); if (j >= 0) c.splice(j, 1); } }
@@ -4974,8 +4999,8 @@ function outerRoads(core) {
 }
 let CLIFFS = null; const cliffKit = () => CLIFFS || (CLIFFS = { mat: cliffMaterial(THREE, graniteScans(THREE).U, GFX.id === 'low' ? { sink: 7, sun: 0 } : GFX.id === 'medium' ? { sink: 11, sun: 4 } : undefined), weeds: crackWeeds(THREE) }); // bare rock (src/world/cliffs.js)
 const OUTER = createOuter({ budget: bgBudget,
-  THREE, scene, M, ROAD_SCALE, roadWidth, lanesOf: LANES ? (t, w, ow, mph) => t > 5 ? null : section(recordFromWidth(t, w, ow), t, { town: t >= 2, fast: (mph || 0) >= 50 }) : null, exag, HBASE: () => HBASE, focus: () => focusPos(),
-  view: () => GFX.view, longRoad: p => polyLen(p) > LONG_ROAD, reachOf: p => reachOf(p), chunkOff: (c, x, z, r) => chunkOff(c, x, z, r), lodNear: () => LOD_NEAR, lodFine: () => LOD_FINE, lodBld: () => LOD_BLD, lodVis: (m, near, fine, bld) => lodVis(m, near, fine, bld), shadowNear: () => SHADOW_NEAR, hurry: () => !!worldHold, idle: () => !running,
+  THREE, scene, M, ROAD_SCALE, roadWidth, lanesOf: LANES ? (t, w, ow, mph) => t > 5 ? null : section(recordFromWidth(t, w, ow), t, { town: t >= 2, fast: (mph || 0) >= 50 }) : null, exag, HBASE: () => HBASE, focus: () => ARRIVE.focus || focusPos(), // (on the way into a game, or about to be: round where it starts)
+  view: () => GFX.view, longRoad: p => polyLen(p) > LONG_ROAD, reachOf: p => reachOf(p), chunkOff: (c, x, z, r) => chunkOff(c, x, z, r), lodNear: () => LOD_NEAR, lodFine: () => LOD_FINE, lodBld: () => LOD_BLD, lodVis: (m, near, fine, bld) => lodVis(m, near, fine, bld), shadowNear: () => SHADOW_NEAR, hurry: () => !!worldHold || ARRIVE.on, idle: () => !running,
   inCorePhoto, coreTerrainAt, coreMeshAt, newChunk, meshChunk, meshChunkSteps, setSink: (ch, tint = null) => { CHUNK_SINK = ch; TILE_TINT = tint; }, tintOf: t => curbTints({ roads: t.edges.map(e => [e.name, e.t, e.w, e.p]), shops: shopMiddles(t.blds), cuts: t.rs.cuts || [], corners: t.rs.corners || [], hw: (ri, s) => t.rs.hw(ri, s), seed: (t.i * 7919 + t.j * 104729 & 0x3fffffff) + 11 }),
   holdPolys: list => { POLY_HOLD = list; }, releasePolys,
   paveRoad: (t, w, p, rd) => paveRoad(t, w, p, rd), paveRoadSteps: (t, w, p, rd) => outerPave(t, w, p, rd), bridgeMat: () => BRIDGES && BRIDGES.mat, scans: () => SURF && SURF.T, cliffs: () => cliffKit(), cones: (t, kit) => outerCones(t, kit), mark: (ri, rs, x, z, tx, tz, polys, col, lift) => { PAVE_DECK = rs.spans && rs.spans[ri] ? ri : -1; DECK_RS = rs; PAINT.fig(chunkAt(x, z).line, x, z, tx, tz, polys, col, lift); PAVE_DECK = -1; DECK_RS = null; }, addRails: rails => addRails(rails), paveCorner: c => paveCorner(c), paveMedian: m => paveMedian(m), paveFill: f => paveFill(f), // rd: { rs, ri } the tile's road surface
@@ -5737,6 +5762,7 @@ function sfTemplate(name) {
   const k = CAR_SCALE * (e.s || 1), body = new THREE.Group(), wheels = [], v = new THREE.Vector3();
   const bb = sfMerge(src.getObjectByName('body') || src, new THREE.Vector3());
   body.add(bb); body.scale.setScalar(k);
+  const brakeOf = (nm, hub) => { const b = src.getObjectByName(nm.replace('wheel', 'brake')); return b ? sfMerge(b, hub) : null; }; // our own cars (tools/fleet/pack): the calipers steer with a wheel but don't spin
   for (const nm of ['wheel-front-left', 'wheel-front-right', 'wheel-back-left', 'wheel-back-right']) {
     const w = src.getObjectByName(nm); if (!w) continue;
     w.getWorldPosition(v); const mesh = sfMerge(w, v);
@@ -5746,9 +5772,11 @@ function sfTemplate(name) {
     for (const o of mesh.children) o.geometry.translate(-c.x, -c.y, -c.z);
     const hub = v.clone().add(c); if (hub.y - r < 0.01) hub.y = r + 0.01;
     let far = 0; for (const o of mesh.children) { const p = o.geometry.attributes.position; for (let i = 0; i < p.count; i++) far = Math.max(far, Math.hypot(p.getY(i), p.getZ(i))); }
-    wheels.push({ x: hub.x * k, y: hub.y * k, z: hub.z * k, front: nm.includes('front'), right: nm.includes('right'), mesh, scale: [k, k, k], still: far > r * 1.12 }); // not round (a fender or a brake in with it): spun, it would cut through the road
+    wheels.push({ x: hub.x * k, y: hub.y * k, z: hub.z * k, front: nm.includes('front'), right: nm.includes('right'), mesh, brake: brakeOf(nm, hub), scale: [k, k, k], still: far > r * 1.12 }); // not round (a fender or a brake in with it): spun, it would cut through the road
   }
-  const fm = sfFar(bb, wheels, k); if (fm) body.add(fm); // in the same frame as bb (the body's scale applies to both)
+  const lo = src.getObjectByName('body-lo'), lb = lo && sfMerge(lo, new THREE.Vector3()), lp = lb && lb.children.find(o => o.material.name === 'Body'); // our own cars bring the whole car in few triangles, wheels and all: drawn from SF_DETAIL_M on
+  if (lp) { lp.userData.lo = true; lp.userData.detail = false; lp.userData.noShadow = true; lp.visible = false; for (const o of lb.children) o.userData.detail = false; }
+  const fm = lp ? sfFar(lb, [], k) : sfFar(bb, wheels, k); if (lp) body.add(lp); if (fm) body.add(fm); // in the same frame as bb (the body's scale applies to both)
   const px = sfProxy(bb, wheels, k); if (px) body.add(px, px.shade);
   const out = new THREE.Group(), root = new THREE.Group(); root.add(body); out.add(root);
   const t = { body: out, wheels, L: e.L * CAR_SCALE, W: e.W * CAR_SCALE, H: e.H * CAR_SCALE, wr: (e.r || 0.34) * CAR_SCALE, dim: { sf: e.id } };
@@ -5757,7 +5785,7 @@ function sfTemplate(name) {
 // their own materials stay, except that the paint takes the car's colour, the glass is the game's and the lamps light up
 function sfMaterial(src, nm, tint) {
   if (nm === 'Body') {
-    const m = new THREE.MeshPhysicalMaterial({ map: src.map || null, normalMap: src.normalMap || null, roughness: SKYENV ? 0.38 : 0.32, metalness: SKYENV ? 0.3 : 0.35, clearcoat: 1, clearcoatRoughness: SKYENV ? 0.03 : 0.08, envMapIntensity: SKYENV ? 1 : 1.1 });
+    const m = new THREE.MeshPhysicalMaterial({ map: src.map || null, normalMap: src.normalMap || null, roughness: SKYENV ? 0.38 : 0.32, metalness: SKYENV ? 0.3 : 0.35, clearcoat: 1, clearcoatRoughness: SKYENV ? 0.03 : 0.08, envMapIntensity: SKYENV ? 1 : 1.1, vertexColors: !!src.vertexColors });
     m.userData.base = new THREE.Color(1, 1, 1); m.color = m.userData.base.clone().multiply(hex(tint)); return m;
   }
   if (/^Glass_/.test(nm)) return SKYENV ? new THREE.MeshPhysicalMaterial({ color: 0x0a0d10, roughness: 0.02, metalness: 0.1, clearcoat: 1, clearcoatRoughness: 0.01, envMapIntensity: 1.3, transparent: true, opacity: 0.86 })
@@ -5809,11 +5837,12 @@ function calmCar(m) {
   };
 }
 function sfLevel(m, lvl) {
-  const far = lvl === 2 && !!m.far, prox = lvl === 3 && !!m.proxy, rest = !far && !prox; // a car without a far mesh or a proxy keeps its shell
+  const far = (lvl === 2 || (lvl === 1 && !!m.lo)) && !!m.far, prox = lvl === 3 && !!m.proxy, rest = !far && !prox; // a car without a far mesh or a proxy keeps its shell
   for (const o of m.detail) hidePart(o, lvl === 0);
-  for (const o of m.shell) { o.castShadow = lvl === 0 && !m.shade; hidePart(o, m.paint.includes(o) ? !prox : rest); }
+  for (const o of m.shell) { o.castShadow = lvl === 0 && !m.shade; hidePart(o, m.paint.includes(o) && !(m.lo && far) ? !prox : rest); }
+  if (m.lo) hidePart(m.lo, far);
   if (m.far) hidePart(m.far, far); if (m.proxy) hidePart(m.proxy, prox);
-  for (const w of m.wheels) hidePart(w.piv, lvl <= 1 || (rest && lvl === 2));
+  for (const w of m.wheels) hidePart(w.piv, m.lo ? rest : lvl <= 1 || (rest && lvl === 2));
 }
 function sfLod() {
   const c = camera.position, k = GFX.lod; SF_LVL[1] = SF_FAR_M * k; SF_LVL[2] = SF_PROXY_M * k;
@@ -5871,14 +5900,14 @@ function buildCar(type, tint, model, wealth) {
   const standIn = !name || (!!want && name !== want);
   if (name) SF.use(name.slice(3)); // held while this body exists: whoever throws it away calls releaseCar (Vehicle.remove does)
   const g = new THREE.Group(), mats = new Map(), body = T.body.clone(true);
-  let far = null, proxy = null, shade = null; const paint = [];
+  let far = null, proxy = null, shade = null, lo = null; const paint = [];
   body.traverse(o => {
     if (!o.isMesh) return;
     if (o.userData.far) { far = o; return; } // shared material and geometry (sfFar)
     if (o.userData.shade) { shade = o; return; } // its shadow's stand-in (sfProxy)
     if (o.userData.proxy) { proxy = o; const pm = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.25 }); pm.userData.base = new THREE.Color(1, 1, 1); pm.color = pm.userData.base.clone().multiply(hex(tint)); pm.name = 'proxy'; o.material = pm; mats.set(pm, pm); return; } // its own paint (sfProxy)
     if (!mats.has(o.material)) { const src = o.material, nm = src.name || '', m = sfMaterial(src, nm, tint); m.name = nm; mats.set(src, m); }
-    o.material = mats.get(o.material); o.castShadow = !o.userData.noShadow;
+    o.material = mats.get(o.material); o.castShadow = !o.userData.noShadow; if (o.userData.lo) lo = o;
   });
   g.add(body);
   const detail = [], shell = []; body.traverse(o => { if (o.userData.detail) detail.push(o); else if (o.isMesh && o.castShadow && o !== shade) { shell.push(o); if (o.material.name === 'Body') paint.push(o); } });
@@ -5886,11 +5915,11 @@ function buildCar(type, tint, model, wealth) {
   for (const w of T.wheels) {
     const piv = new THREE.Group(); piv.position.set(w.x, w.y, w.z); g.add(piv);
     const wm = w.mesh.clone(); wm.scale.set(w.scale[0], w.scale[1], w.scale[2]);
-    wm.traverse(o => { if (o.isMesh) o.castShadow = false; }); piv.add(wm);
+    wm.traverse(o => { if (o.isMesh) o.castShadow = false; }); piv.add(wm); if (w.brake) { const b = w.brake.clone(); b.scale.copy(wm.scale); piv.add(b); }
     wheels.push({ piv, w: wm, front: w.front, still: !!w.still, ix: (w.front ? 0 : 2) + (w.x > 0 ? 0 : 1), rot: 0 }); // ix: its tyre in src/carphys.js (0 front left .. 3 rear right; +x is the car's left)
   }
   const beam = headlightBeam(THREE, T.L, T.W); g.add(beam); // the pool of its headlights on the road, at night
-  const M = { g, body, wheels, bars: null, beam, mats: [...mats.values()].filter(m => m.userData.base), allMats: [...mats.values()], L: T.L, W: T.W, H: T.H, wr: T.wr, model: name, want: standIn ? want : null, empty: !name, detail, shell, near: true, far: paint.length ? far : null, proxy, shade, ownSh: false, paint, lvl: 0, standIn };
+  const M = { g, body, wheels, bars: null, beam, mats: [...mats.values()].filter(m => m.userData.base), allMats: [...mats.values()], L: T.L, W: T.W, H: T.H, wr: T.wr, model: name, want: standIn ? want : null, empty: !name, detail, shell, near: true, far: paint.length ? far : null, lo: far && lo, proxy, shade, ownSh: false, paint, lvl: 0, standIn };
   if (shade) body.traverse(o => { if (o !== shade) o.castShadow = false; });
   calmCar(M);
   // The first car of a Sketchfab model brings materials no program has been built for: it joins the scene once they're
@@ -6480,7 +6509,7 @@ Object.defineProperty(player, 'ammo', { get() { return this.arsenal.pistol | 0; 
 // Haggler: part of what you spend in shops comes back
 function haggle(n) { const r = skill('haggler'); if (r && n > 0) save.money += Math.round(n * 0.04 * r); }
 function hurtPlayer(amt, src) {
-  if (player.dead || CH.god || simTime < (player.shieldUntil || 0)) return; // Comeback: a short shield after respawning
+  if (player.dead || CH.god || ARRIVE.on || simTime < (player.shieldUntil || 0)) return; // Comeback: a short shield after respawning
   amt *= 1 - 0.05 * skill('tough');
   if (skill('guardian') && COMPANIONS.some(c => c.state !== 'dead' && hyp(c.pos.x - player.pos.x, c.pos.z - player.pos.z) < 15)) amt *= 0.85; // Guardian
   if (player.evasive && (src === 'gun' || src === 'pvp') && Math.random() < 0.5) return; // a roll or slide can make them miss
@@ -6647,7 +6676,7 @@ function parkPlanes() {
 let AIR = null, AIRT = null; // aircraft models and the air traffic (src/aircraft.js), loaded after the loading screen
 function cheatToast(name, on) { notify(on === undefined ? `<b>${name}</b>` : `<b>${name}</b> ${on ? 'on' : 'off'}`, on === false ? '' : 'green', 1800); tone(on === false ? 520 : 1040, 0.06, 'triangle', 0.12); }
 function aimPoint(maxD = 900) { // where the crosshair lands (ground, wall or a person)
-  camera.getWorldDirection(_sd); const o = camera.position.clone().addScaledVector(_sd, cam.dist * 0.9), hit = hitscan(o, _sd, maxD, 'player');
+  camera.getWorldDirection(_sd); const o = camera.position.clone().addScaledVector(_sd, camReach()), hit = hitscan(o, _sd, maxD, 'player');
   return o.addScaledVector(_sd, Math.min(hit.t, maxD));
 }
 function runCheat(id, arg) {
@@ -7220,6 +7249,36 @@ function startSpot(mode) {
   if (validSpot(sp)) return { x: sp.x, z: sp.z, rot: sp.rotY || 0, car: sp.car || null };
   return { x: spawnPt.x, z: spawnPt.z, rot: spawnPt.rot, car: mode === 'online' ? { type: 'sports', tint: 0xf0b23a, tommy: true, health: 100 } : null, first: true }; // online, Tommy's gold car is everyone's starter; solo, the story has it towed
 }
+function offStreet(sp) { // left in a car in the road: stand on the nearer sidewalk
+  const ne = nearestEdge(sp.x, sp.z, 30, e => e.t >= 1 && e.t <= 5); if (!ne || ne.dist >= edges[ne.e].w / 2 + 0.4) return sp;
+  const o = walkOff(edges[ne.e]), sd = Math.sign(-ne.tz * (sp.x - ne.x) + ne.tx * (sp.z - ne.z)) || 1; return Object.assign({}, sp, { x: ne.x - ne.tz * o * sd, z: ne.z + ne.tx * o * sd });
+}
+// somewhere a person can stand: off the road, gentle dry ground, nothing solid, no car and nobody there already
+const _std = { x: 0, y: 0, z: 0 };
+function standable(x, z) {
+  if (offLimits(x, z, 0.3)) return false;
+  const y = heightAt(x, z); if (waterOver(x, z, y) !== null) return false;
+  for (const [a, b] of [[0.6, 0], [-0.6, 0], [0, 0.6], [0, -0.6]]) if (Math.abs(heightAt(x + a, z + b) - y) > 0.6) return false;
+  _std.x = x; _std.y = y; _std.z = z; collideCircle(_std, 0.42, true, y); if (hyp(_std.x - x, _std.z - z) > 0.01) return false;
+  for (const v of vehicles) { if (v.removed || v.hidden) continue; const dx = x - v.pos.x, dz = z - v.pos.z; if (Math.abs(dx * v.fx + dz * v.fz) < v.spec.L / 2 + 0.6 && Math.abs(dx * v.fz - dz * v.fx) < v.spec.W / 2 + 0.6) return false; }
+  for (const p of peds) if (!p.removed && !p.remote && hyp(p.pos.x - x, p.pos.z - z) < 0.9) return false; // (the other players: others, below)
+  return true;
+}
+// ---- the way into a game, from the click to having control (src/arrival.js; the whole flow: docs/joining.md)
+const CALM = matchMedia('(prefers-reduced-motion: reduce)'), AVIEW = { dist: 0, pitch: 0 }; let planT = 0;
+const ARRIVE = createArrival({ cover: COVER,
+  spot: mode => { const s = startSpot(mode); pinLazy(mode === 'online' ? 'online' : 'solo', s.x, s.z); return s; },
+  home: () => ({ x: spawnPt.x, z: spawnPt.z, rot: spawnPt.rot }), step: offStreet, ok: standable, ground: (x, z) => heightAt(x, z), street: (x, z) => sidewalkNear(x, z),
+  built: sp => OUTER.builtAt(sp.x, sp.z) && areaBuilt(sp.x, sp.z, 220),
+  build: sp => { OUTER.update(0.016); const t = performance.now(); if (t - planT > 250) { planT = t; planLazy(sp.x, sp.z, 260); } updateLazy(25); },
+  others: () => [...NET.players.values()].filter(v => v.p && (v.g || '') === NET.world).map(v => v.p),
+  look: () => { const w = splitSkin(SHELL.profile.skin || '').avatar; return w && HUMANS.ready && !RESERVED.has(w) && player.rig.avatar !== w ? wearSkin(SHELL.profile.skin) : null; }, // your own look, when it wasn't in at load
+  leaving: mode => { if (running) persist(); keys.clear(); mouseDown = rightDown = false; planT = 0; if (mode === 'online') { resetWorld(); homeHp = 100; } }, // the game under way keeps its place; what the room says from here on is about the new one
+  view: k => { // the camera comes in behind you: a little back and up at first. It lets go of whatever you move yourself
+    const d = CALM.matches ? 6.5 : lerp(9, 6.5, k), p = CALM.matches ? 0.12 : lerp(0.26, 0.12, k);
+    if (!k) { camera.fov = BASE_FOV; camera.updateProjectionMatrix(); } else if (player.inCar) return;
+    if (!k || cam.dist === AVIEW.dist) cam.dist = d; if (!k || cam.pitch === AVIEW.pitch) cam.pitch = p; AVIEW.dist = d; AVIEW.pitch = p;
+  } });
 // put the player on foot at a spot, with the car they left in parked beside them. Far out in the county the move
 // waits (held) until the ground there is built; the loading cover stays up meanwhile (COVER), so it's never a void.
 function placeAt(sp) {
@@ -7228,9 +7287,8 @@ function placeAt(sp) {
   if (MYCAR.v && !MYCAR.v.removed && MYCAR.v.driver !== 'player') MYCAR.v.remove();
   MYCAR.v = null;
   if (sp.car && sp.car.tommy) for (const v of vehicles.slice()) if (v.tommy) v.remove();
-  { const ne = nearestEdge(sp.x, sp.z, 30, e => e.t >= 1 && e.t <= 5); // left in a car in the road: stand on the nearer sidewalk
-    if (ne && ne.dist < edges[ne.e].w / 2 + 0.4) { const o = walkOff(edges[ne.e]), sd = Math.sign(-ne.tz * (sp.x - ne.x) + ne.tx * (sp.z - ne.z)) || 1; sp = Object.assign({}, sp, { x: ne.x - ne.tz * o * sd, z: ne.z + ne.tx * o * sd }); } }
-  player.pos.set(sp.x, heightAt(sp.x, sp.z), sp.z); player.rotY = sp.rot; cam.yaw = sp.rot + Math.PI; cam.pitch = 0.12; player.air = 0; player.vy = 0; player.fling = null;
+  sp = offStreet(sp);
+  player.pos.set(sp.x, heightAt(sp.x, sp.z), sp.z); player.pos.y = playerGround(sp.x, sp.z); player.rotY = sp.rot; cam.yaw = sp.rot + Math.PI; cam.pitch = 0.12; player.air = 0; player.vy = 0; player.fling = null;
   if (sp.x > B.minx && sp.x < B.maxx && sp.z > B.minz && sp.z < B.maxz && !areaBuilt(sp.x, sp.z, 220)) COVER.until(buildLazyNear(sp.x, sp.z, 260)); // the streets round you first (pinned start spots are built already)
   const car = sp.car; if (car && CAR[car.type]) {
   const c = curbBeside(sp, 7) || { x: sp.x + Math.cos(sp.rot) * 3.5, z: sp.z - Math.sin(sp.rot) * 3.5, rot: sp.rot };
@@ -7409,7 +7467,7 @@ const keys = new Set(); let aimLock = false, scope = 0, emote = null, emoteT = 0
 let mouseDown = false, rightDown = false, locked = false, running = false, paused = false, lockAskT = 0;
 const cam = { yaw: Math.PI, pitch: 0.28, dist: 6.5, lastMouse: -10 };
 addEventListener('keydown', e => {
-  if (!running || SHELL.isChatOpen() || !$('menu').hidden || !$('namebox').hidden) return;
+  if (!running || ARRIVE.held || SHELL.isChatOpen() || !$('menu').hidden || !$('namebox').hidden) return;
   if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && e.code !== 'Escape') return; // typing in a box (the dealer's search) isn't playing
   if (!paused) CHEAT.key(e); // the cheat sheet's phrase typed straight on the keyboard (src/ui/cheats.js)
   if (!paused && !mapOpen && !garageOpen && !travelOpen && !CHEAT.open) {
@@ -7948,7 +8006,7 @@ function playerShoot() {
   const steady = (player.aiming ? 0.8 : 1) * (player.crouch ? 0.8 : 1), quiet = T.quiet;
   player.arsenal[w.id]--; player.shootCd = cdOf(w); player.shots = (player.shots || 0) + 1; player.rig.punch = 0; if (!G) player.rig.recoil = Math.min(2, (player.rig.recoil || 0) + ((HOLD[w.id] || {}).kick ?? 0.5) * steady); GUN.cyc = 0; GUN.dryCyc = false;
   camera.getWorldDirection(_sd);
-  const o = camera.position.clone().addScaledVector(_sd, cam.dist * 0.9), muzzle = gunPoint('muzzle');
+  const o = camera.position.clone().addScaledVector(_sd, camReach()), muzzle = gunPoint('muzzle');
   if (G) { // the kick: up and a little to one side, most of it settling back, some of it yours to pull down
     ACT.fire(G, T, steady); shake = Math.max(shake, G.shake * (quiet ? 0.7 : 1));
   }
@@ -8327,12 +8385,17 @@ function arrive(T) {
 
 // far away in the outer world: wait (held where you're going) until its tiles are built, then finish the move
 let worldHold = null;
-function holdFor(x, z, then) { worldHold = { x, z, then, t: 0 }; COVER.show('Loading the area'); } // covered until it's there: never a void of sky and haze
-function updateHold(dt) {
-  const H = worldHold; if (!H) return; H.t += dt;
+const HOLD_MS = 20000; // a place that isn't there by then: back where you were, and told so
+function holdFor(x, z, then) { const f = focusPos(); worldHold = { x, z, then, at: performance.now(), from: [f.x, f.y, f.z] }; COVER.show('Loading the area'); } // covered until it's there: never a void of sky and haze
+function updateHold() {
+  const H = worldHold; if (!H) return;
   const v = player.inCar, y = heightAt(H.x, H.z) + 2;
   if (v) { v.pos.set(H.x, y, H.z); v.vel.set(0, 0); player.pos.copy(v.pos); } else { player.pos.set(H.x, y, H.z); player.air = 0; }
-  if ((OUTER.builtAt(H.x, H.z) && areaBuilt(H.x, H.z, 150)) || H.t > 30) { worldHold = null; COVER.hide(); H.then(); }
+  if (OUTER.builtAt(H.x, H.z) && areaBuilt(H.x, H.z, 150)) { worldHold = null; COVER.hide(); H.then(); }
+  else if (performance.now() - H.at > HOLD_MS) {
+    worldHold = null; COVER.hide(); player.pos.set(...H.from); player.air = 0; if (v) { v.pos.set(...H.from); settleCar(v); player.pos.copy(v.pos); }
+    notify('That part of the map isn’t loading. You’re back where you were.', 'red', 5000);
+  }
 }
 // jump anywhere (the travel menu, tests): onto the nearest street, once that part of the world is there
 function teleport(x, z, name) { arrive({ name: name || streetAt(x, z) || 'Somewhere', x, z, road: true }); }
@@ -9412,6 +9475,14 @@ function trafficSim(sec, dt = 1 / 30) { // headless: traffic, peds and populatio
 let trafficT = 0;
 
 const _cog = new THREE.Vector3(), DAMAGED_CAR_S = 300;
+// a car in the water moves it: rings where it goes in, then a wake for as long as it rolls (src/world/waves.js)
+function carInWater(v, dt) {
+  const c = camera.position, W = WATER && WATER.waves; if (!W || (v.pos.x - c.x) ** 2 + (v.pos.z - c.z) ** 2 > 3600) { v.inWater = false; return; }
+  const still = v.vel.x * v.vel.x + v.vel.y * v.vel.y < 0.1; if (still && v.wetAt === v.pos.x) return; v.wetAt = v.pos.x;
+  const y = waterOver(v.pos.x, v.pos.z, v.pos.y); if (y === null || y - v.pos.y < 0.08) { v.inWater = false; return; }
+  if (!v.inWater) { v.inWater = true; W.drop(v.pos.x, v.pos.z, 1.5, 5, 1); }
+  if (!still) W.wake(v.pos.x, v.pos.z, v.vel.x, v.vel.y, 1.8, dt);
+}
 function updateVehicles(dt) {
   const f = focusPos(); updateDebris(dt);
   for (const v of vehicles.slice()) {
@@ -9502,6 +9573,7 @@ function updateVehicles(dt) {
     v.wheelRot = (v.wheelRot + fsp * dt / (v.m.wr || 0.34)) % TAU; // spec has no wr: dividing by it made every wheel NaN, so none drew
     carPose(v, fsp, dt);
     if (!v.m.two && !v.air) wheelFx(v.wfxKey || (v.wfxKey = 'v' + (++WFX_N) + ':'), v.m, v.pos.x, v.pos.y, v.pos.z, v.rotY, fsp, v.driver ? v.skid || 0 : 0, v.skidK || 0, dt);
+    if (!v.air) carInWater(v, dt);
     NIGHTL.carLights(v.m, v.driver && !v.dead ? nightAmount : 0, !!v.braking && !v.dead && !!v.driver); // lights on while someone drives it; the brake lights when they brake
     if (v.m.bars) { const on = v.siren && Math.floor(simTime * 6) % 2 === 0; v.m.bars[0].material.color.setHex(v.siren ? (on ? 0xff2020 : 0x300000) : 0x400000); v.m.bars[1].material.color.setHex(v.siren ? (!on ? 0x2050ff : 0x000830) : 0x000a40); }
   }
@@ -10082,49 +10154,46 @@ function updatePopulation(dt) {
 }
 
 // ============================================================ camera
-const camPos = new THREE.Vector3(); let timeScale = 1;
+let timeScale = 1;
 const SCOPE = createScopeView($('scope')), SCOPE_AT = [0, 0], glassOn = () => { const w = WEAPONS[player.weapon]; return w ? tuneOf(w).zoom || (w.id === 'sniper' ? 10 : 0) : 0; }; // how strong the glass on this gun is, 0: none
+// what's solid to the camera, the ground under it, and the room you're in (src/camera.js does the rest)
+const _co = {}, _croom = { key: null, lo: 0, hi: 0, same: null, door: 1.1, slope: false, open: false }, _cdeck = {};
+function camGround(x, z, y) { const h0 = HINT_Y; HINT_Y = y; const g = (INTERIORS ? INTERIORS.floorAt(x, z) : null) ?? PHS.floorAt(x, z, y) ?? (GSHOPS ? GSHOPS.floorAt(x, z) : null) ?? (RANGES ? RANGES.floorAt(x, z, y) : null) ?? heightAt(x, z); HINT_Y = h0; return Math.max(g, BUILDER ? BUILDER.surfaceAt(x, z, y) : -1e9, townFloor(x, z, y)); }
+function camCeiling(x, z, y) { if (!ROADS || !ROADS.dcells) return null; const q = ROADS.deckAt(x, z, terrainAt, _cdeck); return q && !q.tube && q.h > y + 2.6 ? q.h - 1.2 : null; } // a bridge overhead, its girders
+const FOLLOW = createFollow({ cgrid, polys, key: ckey, CELL, stamp: () => ++stampN, treeC, treeDead, ground: camGround, ceiling: camCeiling, vehicles: () => vehicles, blocked: (ox, oy, oz, ux, uy, uz, max) => BUILDER && BUILDER.structures.length ? builtRay(BUILDER.structures, ox, oy, oz, ux, uy, uz, max, 0) : max,
+  cutAway: (P, x, z) => { for (const c of P.cut) { const dx = x - c.cx, dz = z - c.cz; if (Math.abs(dx * c.ux + dz * c.uz) < c.hu && Math.abs(dx * c.uz - dz * c.ux) < c.hv) return true; } return false; } });
+const camReach = () => Math.max(0.2, FOLLOW.now * 0.95); // from the camera to level with you: where a shot along the crosshair starts
+const inRoomOf = { // the same room, for each kind there is
+  shop: (x, z) => INTERIORS.roomAt(x, z) === _croom.key, school: (x, z, y) => { const q = PHS.roomAt(x, z, y); return !!q && q.r === _croom.key; }, gun: (x, z, y) => GSHOPS.roomAt(x, z, y) === _croom.key, range: (x, z, y) => RANGES.roomAt(x, z, y) === _croom.key, garage: (x, z, y) => GARS.roomAt(x, z, y) === _croom.key, any: () => true,
+  home: (x, z) => HOMES.roomAt(x, z) === _croom.at && HOMES.cell(_croom.at, x, z) === _croom.key, arch: (x, z) => { const b = _croom.key; return x > b.minX && x < b.maxX && z > b.minZ && z < b.maxZ; },
+  out: (x, z, y) => !(INTERIORS && INTERIORS.roomAt(x, z)) && !(HOMES && HOMES.open.length && HOMES.roomAt(x, z)) && !(GSHOPS && GSHOPS.roomAt(x, z, y)) && !(RANGES && RANGES.roomAt(x, z, y)) && !PHS.roomAt(x, z, y) };
+function camRoom(p, car) { const R = _croom, x = p.x, z = p.z, y = p.y; let q; R.open = false; R.slope = false; R.door = 1.1;
+  const set = (key, lo, hi, same) => { R.key = key; R.lo = lo; R.hi = hi; R.same = car ? inRoomOf.any : same; return R; };
+  if (ARCH_WORLD && ARCH_WORLD.isInside() && (q = ARCH_WORLD.currentInterior())) return set(q, q.floorY, q.ceilY, inRoomOf.arch);
+  if (INTERIORS && (q = INTERIORS.roomAt(x, z))) return set(q, q.fy, q.fy + q.H, inRoomOf.shop);
+  if (!car) { if ((q = PHS.roomAt(x, z, y))) { R.slope = q.r.type === 'stairs' || !!q.r.floor; return set(q.r, q.fy, q.cy, inRoomOf.school); } if (GSHOPS && (q = GSHOPS.roomAt(x, z, y))) return set(q, q.y, q.y + (GSHOPS.H || 3), inRoomOf.gun); if (RANGES && (q = RANGES.roomAt(x, z, y))) return set(q, q.y, q.y + 2.7, inRoomOf.range); }
+  if (GARS && (q = GARS.roomAt(x, z, y))) return set(q, q.y, q.y + (GARS.H || 3), inRoomOf.garage);
+  if (HOMES && HOMES.open.length && (q = HOMES.roomAt(x, z))) { R.at = q; return set(HOMES.cell(q, x, z), q.fy, q.fy + 2.44, inRoomOf.home); }
+  R.key = null; R.lo = -1e9; R.hi = 1e9; R.same = inRoomOf.out; R.open = true; R.door = 0.7; return car ? null : R; }
 function updateCamera(dt) {
-  if (CINE.camera(camera, dt)) { sky.position.copy(camera.position); headlight.intensity = 0; return; } // a cutscene has it (src/story/cutscene.js)
-  const f = focusPos(); const inCar = player.inCar; const aiming = player.aiming;
-  let dist = aiming ? (scope ? 1.4 : 2.6) : cam.dist;
+  if (CINE.camera(camera, dt)) { sky.position.copy(camera.position); headlight.intensity = 0; FOLLOW.cut(); if (camera.near !== 0.5) { camera.near = 0.5; camera.updateProjectionMatrix(); } return; } // a cutscene has it (src/story/cutscene.js)
+  const f = focusPos(); const inCar = player.inCar; const aiming = player.aiming; let dist = 0;
   if (inCar) {
     const sp = inCar.vel.length();
     if (simTime - cam.lastMouse > 1.5 && sp > 2) { const want = Math.atan2(inCar.vel.x, inCar.vel.y) + Math.PI; const back = inCar.speed < -1 ? inCar.rotY : want; cam.yaw += wrapA(back - cam.yaw) * Math.min(1, dt * 2.5); cam.pitch = lerp(cam.pitch, 0.22, dt); }
     camera.fov = lerp(camera.fov, BASE_FOV + clamp(sp * 0.4, 0, 18), dt * 2); camera.updateProjectionMatrix();
-    dist = 9 + clamp(sp * 0.06, 0, 3);
   } else { const glass = glassOn(), want = aiming ? [48, 30, glass ? scopeFov(glass) : 22][scope] : BASE_FOV; if (Math.abs(camera.fov - want) > 0.1) { camera.fov = lerp(camera.fov, want, Math.min(1, dt * 10)); camera.updateProjectionMatrix(); } }
   { const z = aiming && !inCar && scope === 2 ? glassOn() : 0; SCOPE.show(!!z, z, z ? scopeFov(z) : 0, nightAmount); SCOPE.move(dt, wrapA(cam.yaw - SCOPE_AT[0]), cam.pitch - SCOPE_AT[1], GUN.cyc < 0.045 ? dt * 25 : 0, clamp(1 - player.speed / 4, 0, 1)); SCOPE_AT[0] = cam.yaw; SCOPE_AT[1] = cam.pitch; document.body.classList.toggle('scoped', !!(aiming && scope)); document.body.classList.toggle('glass', !!z); }
-  const ty = f.y + (inCar ? 2.0 : (player.dead ? 0.5 : 1.65));
-  const tx = f.x + (aiming ? Math.cos(cam.yaw) * 0.6 : 0), tz = f.z + (aiming ? -Math.sin(cam.yaw) * 0.6 : 0);
-  const cp = Math.cos(cam.pitch), dx = Math.sin(cam.yaw) * cp, dy = Math.sin(cam.pitch), dz = Math.cos(cam.yaw) * cp;
-  let d = dist;
-  const isInside = ARCH_WORLD && ARCH_WORLD.isInside();
-  const curInterior = isInside ? ARCH_WORLD.currentInterior() : null, shopRoom = !isInside && INTERIORS ? INTERIORS.roomAt(player.pos.x, player.pos.z) : null, schoolRoom = !isInside && !shopRoom && !inCar ? PHS.roomAt(player.pos.x, player.pos.z, player.pos.y) : null, gunRoom = !isInside && !shopRoom && !inCar && GSHOPS ? GSHOPS.roomAt(player.pos.x, player.pos.z, player.pos.y) : null;
-  const rangeRoom = !isInside && !shopRoom && !schoolRoom && !gunRoom && !inCar && RANGES ? RANGES.roomAt(player.pos.x, player.pos.z, player.pos.y) : null;
-  const garRoom = !isInside && !shopRoom && !schoolRoom && !gunRoom && GARS ? GARS.roomAt(player.pos.x, player.pos.z, player.pos.y) : null;
-  const homeRoom = !isInside && !shopRoom && !schoolRoom && !gunRoom && !garRoom && HOMES && HOMES.open.length ? HOMES.roomAt(player.pos.x, player.pos.z) : null;
-  if (homeRoom) { const hitT = rayBuildings(tx, ty, tz, dx * dist, dy * dist, dz * dist, 1); d = Math.min(dist, inCar ? 5 : 2.6); if (hitT < 1) d = Math.min(d, Math.max(0.45, dist * hitT - 0.22)); } else if (schoolRoom || gunRoom || rangeRoom) { const hitT = rayBuildings(tx, ty, tz, dx * dist, dy * dist, dz * dist, 1); d = Math.min(dist, gunRoom || rangeRoom ? 3.4 : 5.5); if (hitT < 1) d = Math.min(d, Math.max(0.5, dist * hitT - 0.25)); }
-  else if (!isInside && !shopRoom) {
-    const hitT = rayBuildings(tx, ty, tz, dx * dist, dy * dist, dz * dist, 1); if (hitT < 1) d = Math.max(1.2, dist * hitT - 0.4);
-    const tt = rayTerrain(tx, ty, tz, dx * d, dy * d, dz * d); if (tt < 1) d = Math.max(1.2, d * tt - 0.3);
-  } else {
-    d = Math.min(dist, 2.2);
-  }
-  camPos.set(tx + dx * d, ty + dy * d, tz + dz * d);
-  if (homeRoom) { if (HOMES.roomAt(camPos.x, camPos.z)) HOMES.clampCam(homeRoom, camPos); } else if (shopRoom) INTERIORS.clampCam(shopRoom, camPos); else if (schoolRoom) PHS.clampCam(schoolRoom, camPos); else if (gunRoom) GSHOPS.clampCam(gunRoom, camPos); else if (rangeRoom) RANGES.clampCam(rangeRoom, camPos); else if (garRoom && GARS.roomAt(camPos.x, camPos.z)) GARS.clampCam(garRoom, camPos);
-  else if (isInside && curInterior) {
-    camPos.x = clamp(camPos.x, curInterior.minX + 0.35, curInterior.maxX - 0.35);
-    camPos.z = clamp(camPos.z, curInterior.minZ + 0.35, curInterior.maxZ - 0.35);
-    camPos.y = clamp(camPos.y, curInterior.floorY + 0.6, curInterior.ceilY - 0.3);
-  } else {
-    camPos.y = Math.max(camPos.y, heightAt(camPos.x, camPos.z) + 0.6);
-  }
-  if (player.dead) { cam.yaw += dt * 0.3; }
-  camera.position.lerp(camPos, 1 - Math.exp(-dt * (inCar ? 10 : 18)));
-  camera.lookAt(tx, ty + (aiming ? 0.1 : 0.2), tz);
-  if (POST.R) { POST.R.dof.focus = camera.position.distanceTo(_dofV.set(tx, ty, tz)); POST.R.dof.k = 0; POST.R.dof.floor = 70; } // no depth of field in play: the hills stay as sharp as the road (the showroom keeps its soft background)
-  if (shake > 0) { camera.position.x += rand(-1, 1) * shake * 0.4; camera.position.y += rand(-1, 1) * shake * 0.3; shake = Math.max(0, shake - dt * 2); }
+  if (player.dead) cam.yaw += dt * 0.3;
+  const craft = !!(player.ride || FLY.craft || JET.on), feet = inCar ? inCar.pos : f, room = craft ? null : camRoom(feet, !!inCar), inn = room && !room.open, C = _co;
+  C.x = f.x; C.y = f.y; C.z = f.z; C.yaw = cam.yaw; C.pitch = cam.pitch; C.aspect = camera.aspect; C.fov = camera.fov; C.mine = inCar || null; C.room = room; C.car = !!inCar || craft;
+  if (C.car) { const long = inCar ? Math.max(0, inCar.spec.L - 5.2) * 0.7 : 0; dist = craft ? cam.dist : (cam.dist < 6 ? 5 : 7.8) + long + clamp(inCar.vel.length() * 0.06, 0, 2.8); if (inn) dist = Math.min(dist, 5); C.eye = inCar ? (cam.dist < 6 ? 1.7 : 2) + Math.min(1.4, long * 0.3) : 1.65; C.side = 0; C.lift = 0.2; C.r = 0.3; C.rate = craft ? 18 : 10; C.lag = craft ? 8 : 3; }
+  else { const k = clamp(cam.dist / 6.5, 1, 3); dist = aiming ? (scope ? 1.4 : inn ? CAMFOOT.aimRoom : CAMFOOT.aim) : inn ? CAMFOOT.room : (player.speed > 5 ? CAMFOOT.run : CAMFOOT.walk) * k; C.eye = player.dead ? 0.5 : player.crouch ? CAMHEAD - 0.42 : CAMHEAD; C.side = player.dead ? 0 : aiming ? CAMFOOT.sideAim : inn ? CAMFOOT.sideRoom : CAMFOOT.side; C.lift = 0.1; C.r = CAMFOOT.r; C.rate = 14; C.lag = 0.3; }
+  C.dist = dist; if (ARRIVE.phase === 'draw') FOLLOW.cut(); FOLLOW.step(dt, C); camera.position.set(FOLLOW.x, FOLLOW.y, FOLLOW.z); camera.lookAt(FOLLOW.x + FOLLOW.lx, FOLLOW.y + FOLLOW.ly, FOLLOW.z + FOLLOW.lz);
+  if (camera.near !== FOLLOW.near) { camera.near = FOLLOW.near; camera.updateProjectionMatrix(); }
+  { const own = !C.car && !player.dead; if (own && FOLLOW.hide) { if (player.rig.g.visible) { player.rig.g.visible = false; cam.hid = true; } } else if (cam.hid) { cam.hid = false; if (!C.car) player.rig.g.visible = true; } } // (right behind your eyes: your own body would fill the picture)
+  if (POST.R) { POST.R.dof.focus = camera.position.distanceTo(_dofV.set(f.x, FOLLOW.head, f.z)); POST.R.dof.k = 0; POST.R.dof.floor = 70; } // no depth of field in play: the hills stay as sharp as the road (the showroom keeps its soft background)
+  if (shake > 0) { const k = Math.min(shake, 3 * Math.max(0, FOLLOW.gap - 0.12)); camera.position.x += rand(-1, 1) * k * 0.4; camera.position.y += rand(-1, 1) * k * 0.3; /* (never into the wall beside it) */ shake = Math.max(0, shake - dt * 2); }
   sky.position.copy(camera.position);
   if (inCar && nightAmount > 0.3) { headlight.intensity = 400; headlight.position.set(inCar.pos.x + inCar.fx * 2.4, inCar.pos.y + 1.0, inCar.pos.z + inCar.fz * 2.4); headlight.target.position.set(inCar.pos.x + inCar.fx * 25, inCar.pos.y, inCar.pos.z + inCar.fz * 25); }
   else { const w = WEAPONS[player.weapon], gm = !player.dead && player.weapon > 0 && player.rig.guns && player.rig.guns[w.id], U = gm && gm.visible && gm.userData; // on foot it is the light on your gun, when it's dark or you aim
@@ -10607,6 +10676,7 @@ function tick(rdt) {
   TUNE.glow(player.inCar, nightAmount);
   scaleStep(rdt);
   if (!worldReady) return;
+  if (ARRIVE.tick()) return; // on the way into a game, the ground there still building (ARRIVE does that): nothing to draw behind the cover
   PROF.mark('pre'); if (NATURE.veg) NATURE.veg.update(rdt, camera, sun, SKYENV ? vegHemi : hemi); if (NATURE.skirts) NATURE.skirts.update(rdt, camera); if (NATURE.scree) NATURE.scree.update(camera.position.x, camera.position.z); if (NATURE.roadside) NATURE.roadside.update(camera.position, bgBudget(1.5)); if (NATURE.cliffs) NATURE.cliffs.update(camera.position.x, camera.position.z, bgBudget(2.5)); if (NATURE.settle) NATURE.settle.update(camera); PROF.mark('veg');
   WATER_T.value += rdt; updateBoats(rdt);
   if (NATURE.gc) { const v = player.inCar; if (NATURE.gc.month !== clock.month) NATURE.gc.season(NATURE.gc.month = clock.month); NATURE.gc.update(camera, grassPushes(v)); }
@@ -10633,7 +10703,7 @@ function tick(rdt) {
     visT -= rdt; if (visT <= 0) { visT = 1; updateChunkVisibility(cx, cz); }
     // where a solo and an online game start, built a little each frame while you're on the menu, so going in is
     // instant; once they're there the menu does no world work at all
-    if (worldReady && (!OUTER.builtAt(player.pos.x, player.pos.z) || lazyQueue.length || lazyJob)) { OUTER.update(rdt); updateLazy(3); }
+    { const f = ARRIVE.focus || player.pos; if (!OUTER.builtAt(f.x, f.z) || lazyQueue.length || lazyJob) { OUTER.update(rdt); updateLazy(3); } }
     if ($('menu').hidden) drawFrame(); return; // the main menu's painting (src/ui/sunset.css) covers the screen: the town under it was a whole frame drawn for nothing
   }
   // in play the mouse is captured and hidden; in any menu it's free and shown. Esc in play pauses (pointerlockchange);
@@ -10650,7 +10720,7 @@ function tick(rdt) {
   const dt = rdt * timeScale; simTime += dt;
   PROF.mark('dust'); const tOut = performance.now(); OUTER.update(rdt); const usedOut = performance.now() - tOut; PROF.mark('outer');
   { const tL = performance.now(); updateLazy(worldHold ? 30 : Math.max(0.5, Math.min(bgBudget(lazyQueue.length > 6 ? 6 : 4), (lazyQueue.length > 6 ? 6 : 4) - usedOut * 0.5))); STREAM_MS += usedOut + performance.now() - tL; } PROF.mark('lazy'); /* streaming shares the frame: what the outer tiles took, the core's chunks give up */ cullCore(rdt); PROF.mark('cull'); // the world streams first: nothing else in the frame can hold it up
-  updatePlayer(CH.slowmo && !player.dead ? rdt : dt); PROF.mark('player'); if (PILOT && !player.dead) PILOT.update(CH.slowmo ? rdt : dt); updateArsenal(dt); updateGun(dt); PROF.mark('arsenal'); updateCheats(dt); updateNukeWaves(); updateGore(dt); if (!JET.on && JET.abandoned > 0) updateJet(dt); updateScore(rdt); PROF.mark('score'); const t0 = performance.now(); updateNetTraffic(); updateNetPeds(); trafficPre(dt); PROF.mark('trafficPre'); updateVehicles(dt); trafficTime(performance.now() - t0);
+  if (ARRIVE.held) keys.clear(); updatePlayer(CH.slowmo && !player.dead ? rdt : dt); if (ARRIVE.held && ARRIVE.at) { player.pos.x = ARRIVE.at.x; player.pos.z = ARRIVE.at.z; } /* (arriving: you stay put until you have control) */ PROF.mark('player'); if (PILOT && !player.dead) PILOT.update(CH.slowmo ? rdt : dt); updateArsenal(dt); updateGun(dt); PROF.mark('arsenal'); updateCheats(dt); updateNukeWaves(); updateGore(dt); if (!JET.on && JET.abandoned > 0) updateJet(dt); updateScore(rdt); PROF.mark('score'); const t0 = performance.now(); updateNetTraffic(); updateNetPeds(); trafficPre(dt); PROF.mark('trafficPre'); updateVehicles(dt); trafficTime(performance.now() - t0);
   PROF.mark('vehicles'); updatePeds(dt); updateCrowd(dt); if (online) { updateRemotes(dt); updateWorld(dt); } updatePolice(dt); updatePopulation(dt); sfLod(); SKIDS.update(simTime); RUTS.update(simTime); if ((sfTickT += dt) > 1) { sfTickT = 0; SF.tick(performance.now()); sfSwap(); } if (!GAMES.inside) { const f = focusPos(); sfPlacer().update(f.x, f.z, dt); } updatePickups(dt); updateJob(dt); updateStory(dt); updateGps(dt); PROF.mark('peds+police'); updateWeather(dt); PROF.mark('weather');
   updatePlanes(dt, keys, cam, mouseDown);
   MILITARY.update(dt);
@@ -10670,7 +10740,7 @@ function tick(rdt) {
   if (PARK && !WORLD.following) PARK.update(dt, focusPos());
   PROF.mark('plaza+park'); sigT -= rdt; if (sigT <= 0) { sigT = 0.1; updateSignals(); }
   smoke.update(dt); fire.update(dt); updateChimneys(dt); chimSmoke.update(dt); NUKE_FX.update(rdt, skyU.horizon.value);
-  PROF.mark('fx'); updateHold(rdt); updateCamera(rdt); updateBubbles(rdt); updateHud(rdt); PROF.mark('hud'); drawMinimap(); PROF.mark('minimap'); updateBeacons(rdt);
+  PROF.mark('fx'); updateHold(); updateCamera(rdt); updateBubbles(rdt); updateHud(rdt); PROF.mark('hud'); drawMinimap(); PROF.mark('minimap'); updateBeacons(rdt);
   if (MYCAR.v && (MYCAR.v.removed || MYCAR.v.dead || player.inCar === MYCAR.v)) MYCAR.v = null; // back in it (or it's gone): no more marker
   CARMARK.update(camera, MYCAR.v && running && !paused && $('menu').hidden && !worldHold ? MYCAR.v : null, player.pos);
   const f = focusPos(); visT -= rdt; if (visT <= 0) { visT = 0.5; updateChunkVisibility(f.x, f.z); } if (BKIT) BKIT.update(camera.position.x, camera.position.z, rdt); if (STREETS) STREETS.update(camera.position.x, camera.position.z); PROF.mark('chunkVis');
@@ -10687,6 +10757,7 @@ function tick(rdt) {
 // ============================================================ boot
 let worldReady = false;
 let ROOF_TEX_P = null; // the roof photos' download, started with the others (loadRoofPhotos)
+let GROUND_P = null, GROUND_IN = null; // (layGround)
 (async () => {
   progress('Reading the elevation map…');
   const timP = loadImage('assets/terrain.png');
@@ -10695,6 +10766,7 @@ let ROOF_TEX_P = null; // the roof photos' download, started with the others (lo
   ROOF_TEX_P = Promise.all(['assets/roofs0.jpg', 'assets/roofs1.jpg'].map(u => loadTex(u, true, false))); // the roof photos, applied before the first streets are built (after, every chunk had to be built again)
   const assetsP = Promise.all([loadAssets(), loadModels(),
     loadHumans({ pool: GFX.pool, player: SHELL.profile.skin, crowd: false }).catch(e => console.warn('[humans] not loaded, keeping the blocky people', e))]);
+  GROUND_P = sure(() => loadGround(THREE, renderer)); GROUND_P.catch(() => { }); // (laid further down: layGround)
   assetsP.catch(() => {}); // awaited below; this only keeps an early failure from being reported as unhandled
   const tim = await timP;
   if (tim) { const c = document.createElement('canvas'); c.width = tim.width; c.height = tim.height; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(tim, 0, 0); terData = g.getImageData(0, 0, tim.width, tim.height).data; terW = tim.width; terH = tim.height; }
@@ -10760,7 +10832,7 @@ let ROOF_TEX_P = null; // the roof photos' download, started with the others (lo
   initAirports(scene, THREE); GANG.init();
   GAMES.init(); // crew garages in Poway, and their worlds when you go in (src/games)
   restoreSave();
-  const sp0 = focusPos(); await loadRoofPhotos().catch(e => console.warn('[roofs]', e)); progress('Building the streets around you…'); await buildLazyNear(sp0.x, sp0.z);
+  progress('Laying the ground…'); await Promise.race([layGround().catch(e => console.warn('[ground]', e)), new Promise(r => setTimeout(r, 30000))]); const sp0 = focusPos(); await loadRoofPhotos().catch(e => console.warn('[roofs]', e)); progress('Building the streets around you…'); await buildLazyNear(sp0.x, sp0.z);
   await Promise.race([SF_WARM, new Promise(r => setTimeout(r, 1500))]); // the first Sketchfab cars (src/sf.js), so the first traffic is made of them (stock bodies stand in for the late ones and are swapped out of sight)
   for (let i = 0; i < Math.round(GFX.traffic * 0.85); i++) spawnTraffic(sp0.x, sp0.z, 20, 340, true);
   for (let i = 0; i < Math.round(GFX.peds * 0.8); i++) spawnPed(sp0.x, sp0.z, 10, 200);
@@ -10794,13 +10866,16 @@ function startCareer() {
     upd(); setInterval(upd, 120e3);
   } catch (e) { console.warn('[billboards]', e); }
 }
+// the sheets of lettering, drawn once and on the card by now, let their canvases go (src/lean.js)
+async function packSheets() {
+  const seen = new Set(), L = []; scene.traverse(o => { for (const m of o.isMesh ? [].concat(o.material) : []) if (m) for (const t of [m.map, m.emissiveMap, ...Object.values(m.uniforms || {}).map(u => u && u.value)]) if (t && t.isTexture && !seen.has(t.source)) { seen.add(t.source); if (t.isCanvasTexture && t.version < 3) L.push(t); } });
+  let n = 0; for (const t of L) { try { n += await packCanvas(renderer, t); } catch (e) { console.warn('[lean]', e); } await new Promise(r => setTimeout(r, 400)); } if (n) console.info('[lean] canvases let go', Math.round(n / 1e6), 'MB');
+}
 // ---- after the loading screen: what it no longer waits for, most visible first. A step that fails logs and the rest go on.
 async function loadLater() {
   const t0 = performance.now();
   const step = async (name, f) => { const t = performance.now(); PROF.label = name; try { await f(); await uploadInSteps(scene.children, null, 8); keepAll(); } catch (e) { console.warn('[later]', name, e); } PROF.label = ''; console.info('[later]', name, ((performance.now() - t) / 1000).toFixed(1) + 's'); }; // each step's new textures go up a few at a time, not inside a frame
-  await step('ground layers', async () => setGround(TX.ground, await loadGround(THREE, renderer))); // first: until they're in, every patch of ground near you is the blurred photo
-  await step('biomes', async () => { BM = await BIOME_P; if (BM) setBiomes(THREE, BM, { half: GFX.id === 'potato' || GFX.id === 'low' }); }); // the light presets: 62.5 m cells, a quarter of the memory
-  await step('ground photos', loadGroundPhotos);
+  await step('ground', layGround); // (in before the loading screen went, unless the line was slow)
   await step('crowd', async () => {
     if (await loadCrowd()) upgradePeds(); // each avatar's shaders were built as it came in (HUMANS.prepare)
   });
@@ -10815,7 +10890,7 @@ async function loadLater() {
   await step('power lines', loadPower);
   await step('street things', loadStreetLife);
   await step('harbor', loadHarbor);
-  console.info('[later] everything in after', ((performance.now() - t0) / 1000).toFixed(1) + 's'); performance.mark('pao:later'); LATER_DONE = true;
+  console.info('[later] everything in after', ((performance.now() - t0) / 1000).toFixed(1) + 's'); performance.mark('pao:later'); LATER_DONE = true; if (ROADS) Object.getPrototypeOf(ROADS).lighten(); /* what the load asked of the roads, over and over: 240 MB */ setTimeout(packSheets, 20000);
   if (!/[?&]nopress\b/.test(location.search)) setTimeout(() => pressTextures(THREE, renderer, [...M.terrain.map(m => m.map), ...M.roofPhoto.map(m => m.map), ...(SURF ? Object.values(SURF.T).flatMap(s => Object.values(s)) : [])]), 3000); // the big scans and photos at a quarter of their memory (src/texpress.js)
 }
 // ---- the small things of the streets (src/world/streetkit.js, streetlife.js, streetplan.js): bins, hydrants, valve lids, mailboxes, AC
@@ -10873,10 +10948,17 @@ async function loadHarbor() {
   await showCompiled(stage.children); stage.visible = true; await warmLoose(hb.warmSet()); HARBOR = hb; // then the docks near you, as HARBOR.update builds them
   console.info('[harbor]', HARBOR.docks, 'docks,', HARBOR.slips, 'boats in their slips,', HARBOR.piers, 'piers,', HARBOR.breaks, 'breakwaters');
 }
+// The ground's own pictures: its layers (soil, dry grass, rock: src/nature/ground.js), what grows where, and the photo from above. Behind the loading screen, since the
+// world without them is a brown blur; each asked for again when the line drops it. (0.16.0 fetched them after everything else: on a slow line they never seemed to come)
+async function sure(f, n = 4) { for (let i = 1; ; i++) { try { const r = await f(); if (r || i >= n) return r; } catch (e) { if (i >= n) throw e; } await new Promise(r => setTimeout(r, 1200 * i)); } }
+function layGround() { return GROUND_IN || (GROUND_IN = (async () => {
+  const [g, bm] = await Promise.all([GROUND_P || (GROUND_P = sure(() => loadGround(THREE, renderer))), BIOME_P, loadGroundPhotos()]);
+  if (g) setGround(TX.ground, g); BM = bm; if (BM) setBiomes(THREE, BM, { half: GFX.id === 'potato' || GFX.id === 'low' }); // the light presets: 62.5 m cells, a quarter of the memory
+})().catch(e => { GROUND_IN = GROUND_P = null; throw e; })); }
 async function loadGroundPhotos() {
   const gm = AER.ground; if (!gm) return;
   await Promise.all(M.terrain.map(async (m, k) => {
-    const t = await loadTex(`assets/ground/g_${k % gm.gnx}_${Math.floor(k / gm.gnx)}.jpg`, true, false); if (!t) return;
+    const t = await sure(() => loadTex(`assets/ground/g_${k % gm.gnx}_${Math.floor(k / gm.gnx)}.jpg`, true, false)); if (!t) return; t.userData.px = 1024; // (until src/texpress.js has it whole at a quarter of the memory)
     t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.anisotropy = Math.min(8, MAXANISO);
     const old = m.map; m.map = t; if (old && old.isDataTexture) old.dispose();
   }));
@@ -10887,7 +10969,7 @@ async function loadGroundPhotos() {
 async function loadRoofPhotos() { // ROOF_TEX_P: started with the other downloads at the start of the load
   const ts = await (ROOF_TEX_P || Promise.all(['assets/roofs0.jpg', 'assets/roofs1.jpg'].map(u => loadTex(u, true, false))));
   ts.forEach((t, i) => {
-    if (!t) return; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.anisotropy = Math.min(8, MAXANISO);
+    if (!t) return; t.userData.px = 1024; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.anisotropy = Math.min(8, MAXANISO);
     const old = TX.roofs[i]; TX.roofs[i] = t; M.roofPhoto[i].map = t; if (old && old.isDataTexture) old.dispose();
   });
   // small copies to read each house's real roof colour from (roofPhotoColor), then rebuild what's already drawn with them
@@ -10978,10 +11060,11 @@ $('newgame').addEventListener('click', () => {
 });
 requestAnimationFrame(frame);
 // for the ground and collision audit (tools/audit/ground-audit.js): kept off the window.__gtp line so it doesn't conflict
+window.__gtpCam = { FOLLOW, update: updateCamera, room: camRoom, ground: camGround, get HOMES() { return HOMES; }, get GARS() { return GARS; }, PHS }; // for the camera's checks in the game
 window.__gtpAudit = { M, SURF: () => SURF, TERR, get PADS() { return PADS; }, inParkingLot, collideCircle, meshAt, pedArea, feetAt, edges, walkable, pip, polys, cgrid, ckey, CELL, D, CHUNK, updateChunkVisibility, onSand,
   chimneys: () => ({ cells: CHIMNEYS.size, n: [...CHIMNEYS.values()].reduce((t, v) => t + v.length / 4, 0), share: fireShare(), month: clock.month, live: chimSmoke.life.filter(l => l > 0).length }),
   GFX: () => GFX, PLANT_CLEAR, GARDEN, mapAreas, standAt, builtAt, natAt, inBuilding: (x, z) => ROAD_FIT.inside(x, z) }; // (and for tools/worldcheck/check.js: the preset, the places kept clear of plants, the map's areas, the ground functions)
-window.__gtp = { get STLIFE() { return STLIFE; }, get FORE() { return FORE; }, PRESS, get gps() { return { route: gpsR, line: gps }; }, get lazyLeft() { return lazyQueue.length + (lazyJob ? 1 : 0); }, gun: { GUN, reload: () => reloadGun(), press: (fire, aim) => { mouseDown = !!fire; rightDown = !!aim; }, get shots() { return player.shots | 0; }, take(id, att) { player.arsenal[id] = maxOf(WEAPONS.find(w => w.id === id)); if (att) (save.attach ||= {})[id] = att; player.weapon = WEAPONS.findIndex(w => w.id === id); } }, GAMES, curb: { cars: curbCars, update: dt => updateCurbParking(dt) }, MYCAR, startSpot, placeAt, prof: PROF, get POWER() { return POWER; }, loadPower, get HARBOR() { return HARBOR; }, get CREEKS() { return CREEKS; }, get BRIDGES() { return BRIDGES; }, get WATER() { return WATER; }, EDGE_SPOTS, Vehicle, CAR, settleCar, get ROAD_ENDS() { return ROAD_ENDS; }, OUTER, teleport, openGarage, closeGarage, SHOW, get SALES() { return SALES; }, get GSHOPS() { return GSHOPS; }, get RANGES() { return RANGES; }, SHOP, garageSite, lakeShore, ll, BLD, buildingsNear, SURF: () => SURF, AIRPORT_PLANES, get garageOpen() { return garageOpen; }, get BUILDER() { return BUILDER; }, edgesN: () => edges.length, polysN: () => polys.length, polysAt: i => polys[i], get PARK() { return PARK; }, get INTERIORS() { return INTERIORS; }, get SIGNALS() { return SIGNALS; }, skyU, dentCar, PROPS, fellProp, fallers, get PILOT() { return PILOT; }, FLY, spawnJet, cheat: { handle: t => CHEAT.handle(t), CHEAT, CH, JET, WW, RW, closeMenus, SCORE, nukeAt, nukeBlast, NUKE_FX, BLD_REPAIR: () => rebuilding.length }, busyAt, HOME, NET, WORLD, PROPS, fellProp, toggleMap: () => toggleMap(), toggleTravel: () => toggleTravel(), CHUNK_STATS, POST, get PLAZA() { return PLAZA; }, crowd: { groups, startPullOver, startToCar, campusWant, get campusC() { return campusC; } }, renderer, explosionAt, BLD, FX, collapseBuilding, ACH, openShop: D => openShop(D || DEALERS[0]), closeShop, DEALERS, pctl: { get emote() { return emote; } }, nature: NATURE, player, vehicles, peds, police, keys, cam, toggleCar, crime, setWeather, setWanted, save, persist, heightAt, groundAt, terrainAt, offLimits, boats, LAKES, get ROADS() { return ROADS; }, get DEALER() { return DEALER; }, scene, camera, THREE, chunks, aerPx, ctx, bus, clock, story: storyDebug, setPaused, HGdata: () => ({ HG, HGW, HGH, HBASE }), step: (n, dt) => { for (let i = 0; i < n; i++) tick(dt); }, buildNear: (x, z, r) => buildLazyNear(x, z, r), roofPhoto: i => ({ dark: roofPhotoDark(BLD[i]), colour: roofPhotoColor(BLD[i]) }), stepProf: (n, dt) => { for (let i = 0; i < n; i++) { PROF.start(); tick(dt); PROF.end(); } }, traffic: { inters, signalAspect, lightState, stats: trafficStats, teleport: trafficTeleport, dump: trafficDump, sim: trafficSim, TS, ctlAt, juncs, edges, get n() { return TRAFFIC_N; }, set n(k) { TRAFFIC_N = k; } }, signalAspect, get simTime() { return simTime; }, get hour() { return hour; }, set hour(h) { hour = h; } };
+window.__gtp = { ARRIVE, get STLIFE() { return STLIFE; }, get FORE() { return FORE; }, PRESS, get gps() { return { route: gpsR, line: gps }; }, get lazyLeft() { return lazyQueue.length + (lazyJob ? 1 : 0); }, gun: { GUN, reload: () => reloadGun(), press: (fire, aim) => { mouseDown = !!fire; rightDown = !!aim; }, get shots() { return player.shots | 0; }, take(id, att) { player.arsenal[id] = maxOf(WEAPONS.find(w => w.id === id)); if (att) (save.attach ||= {})[id] = att; player.weapon = WEAPONS.findIndex(w => w.id === id); } }, GAMES, curb: { cars: curbCars, update: dt => updateCurbParking(dt) }, MYCAR, startSpot, placeAt, prof: PROF, get POWER() { return POWER; }, loadPower, get HARBOR() { return HARBOR; }, get CREEKS() { return CREEKS; }, get BRIDGES() { return BRIDGES; }, get WATER() { return WATER; }, EDGE_SPOTS, Vehicle, CAR, settleCar, get ROAD_ENDS() { return ROAD_ENDS; }, OUTER, teleport, openGarage, closeGarage, SHOW, get SALES() { return SALES; }, get GSHOPS() { return GSHOPS; }, get RANGES() { return RANGES; }, SHOP, garageSite, lakeShore, ll, BLD, buildingsNear, SURF: () => SURF, AIRPORT_PLANES, get garageOpen() { return garageOpen; }, get BUILDER() { return BUILDER; }, edgesN: () => edges.length, polysN: () => polys.length, polysAt: i => polys[i], get PARK() { return PARK; }, get INTERIORS() { return INTERIORS; }, get SIGNALS() { return SIGNALS; }, skyU, dentCar, PROPS, fellProp, fallers, get PILOT() { return PILOT; }, FLY, spawnJet, cheat: { handle: t => CHEAT.handle(t), CHEAT, CH, JET, WW, RW, closeMenus, SCORE, nukeAt, nukeBlast, NUKE_FX, BLD_REPAIR: () => rebuilding.length }, busyAt, HOME, NET, WORLD, PROPS, fellProp, toggleMap: () => toggleMap(), toggleTravel: () => toggleTravel(), CHUNK_STATS, POST, get PLAZA() { return PLAZA; }, crowd: { groups, startPullOver, startToCar, campusWant, get campusC() { return campusC; } }, renderer, explosionAt, BLD, FX, collapseBuilding, ACH, openShop: D => openShop(D || DEALERS[0]), closeShop, DEALERS, pctl: { get emote() { return emote; } }, nature: NATURE, player, vehicles, peds, police, keys, cam, toggleCar, crime, setWeather, setWanted, save, persist, heightAt, groundAt, terrainAt, offLimits, boats, LAKES, get ROADS() { return ROADS; }, get DEALER() { return DEALER; }, scene, camera, THREE, chunks, aerPx, ctx, bus, clock, story: storyDebug, setPaused, HGdata: () => ({ HG, HGW, HGH, HBASE }), step: (n, dt) => { for (let i = 0; i < n; i++) tick(dt); }, buildNear: (x, z, r) => buildLazyNear(x, z, r), roofPhoto: i => ({ dark: roofPhotoDark(BLD[i]), colour: roofPhotoColor(BLD[i]) }), stepProf: (n, dt) => { for (let i = 0; i < n; i++) { PROF.start(); tick(dt); PROF.end(); } }, traffic: { inters, signalAspect, lightState, stats: trafficStats, teleport: trafficTeleport, dump: trafficDump, sim: trafficSim, TS, ctlAt, juncs, edges, get n() { return TRAFFIC_N; }, set n(k) { TRAFFIC_N = k; } }, signalAspect, get simTime() { return simTime; }, get hour() { return hour; }, set hour(h) { hour = h; } };
 // ============================================================ menus and online play (src/ui/shell.js, src/online/*)
 let online = false, badgeT = 0, lastHit = null, SENS = 1;
 const INPUT_KEY = 'pw-auto-online-input';
@@ -11022,27 +11105,47 @@ function beginPlay() {
   running = true; last = performance.now(); lockPointer();
   if (player.inCar && radio.on) radioPlay(false);
 }
-function startOffline() {
-  let was = running;
-  if (online) { if (running) persist(); SHELL.leaveServer(); clearRemotes(); resetWorld(); online = false; fogOpenAll(false); was = false; } // from a server straight to free roam: the solo game's own place
-  if (!was) placeAt(startSpot('solo')); beginPlay(); $('pausesrv').textContent = 'FREE ROAM';
-  if (was) return;
-  if (hadSave && save.player) notify(`Welcome back to Poway. Progress restored: <b>$${Math.round(save.money).toLocaleString()}</b>, ${clock.label()}.`, 'green', 6000);
-  else notify(PHS.spawnPoint() ? 'Welcome to <b>Poway Automobile Online</b>. You start at Poway High. Your brother Tommy is waiting out front.' : 'Welcome to <b>Poway Automobile Online</b>. Your gold car is parked at the curb.', 'green', 9000);
-  if (save.rep < -60) notify(`Locals remember you. Reputation: ${repLabel()}.`, 'red', 7000);
+// What a game left you in doesn't come along into the next one: out of the car, the plane or somebody's passenger seat,
+// on your feet, no deputies after you.
+function freshStart() {
+  if (player.ride) endRide(); if (FLY.craft && PILOT) { PILOT.leave(); if (FLY.craft) { if (FLY.craft.b) FLY.craft.b.piloted = false; FLY.craft = null; } } if (player.inPlane) exitPlane(); // (out on a lake: left there)
+  if (JET.on) { leaveJet(); JET.abandoned = 0; if (JET.m) JET.m.visible = false; } leaveCarNow(); CH.fly = false;
+  if (player.dead) { player.dead = false; player.lastStand = false; player.rig.body.rotation.set(0, 0, 0); player.rig.body.position.y = 0; stopOnce(player.rig); $('big').hidden = true; bigTimer = 0; }
+  player.knock = 0; player.seatAnim = null; player.speed = 0; player.rig.g.visible = true; worldHold = null; visT = 0; resetPolice();
 }
-function startOnline(sid, name) {
-  if (running && !online) persist(); // (the solo game's place, before this one takes over)
-  clearRemotes(); resetWorld(); syncRemotes(); online = true; fogOpenAll(true); lastHit = null; homeHp = 100; connectHome(sid, name); // online, everyone has the whole map
-  placeAt(startSpot('online')); // on foot where you last were online (or the front gates), your car parked by you
-  ACH.addTo('servers', sid);
-  beginPlay(); SHELL.serverBadge(); $('pausesrv').textContent = NET.server ? name.toUpperCase() : 'ONLINE';
-  if (job) { job = null; jobBeam.visible = false; $('job').hidden = true; }
-  _np.copy(focusPos()); sendState(netState());
-  notify(`You're on <b>${sid.replace(/^./, c => c.toUpperCase())}</b> as <b>${name}</b>. Other players show on the map. <b>Enter</b> to chat, hold <b>L</b> for the player list.`, 'green', 8000);
+function startOffline() {
+  if (running && !online) { beginPlay(); return; } // (still in it)
+  if (!ARRIVE.begin('solo', { text: 'Loading Poway', back: () => ARRIVE.cancel() })) return;
+  if (online) { SHELL.leaveServer(); clearRemotes(); resetWorld(); online = false; fogOpenAll(false); running = false; } // from a server straight to free roam: the solo game's own place
+  ARRIVE.enter((sp, late) => {
+    freshStart(); placeAt(sp); if (hadSave && save.player) player.health = clamp(save.player.health || 100, 35, 100);
+    beginPlay(); $('pausesrv').textContent = 'FREE ROAM';
+    if (late) notify(LATE, 'red', 7000);
+    if (hadSave && save.player) notify(`Welcome back to Poway. Progress restored: <b>$${Math.round(save.money).toLocaleString()}</b>, ${clock.label()}.`, 'green', 6000);
+    else notify(PHS.spawnPoint() ? 'Welcome to <b>Poway Automobile Online</b>. You start at Poway High. Your brother Tommy is waiting out front.' : 'Welcome to <b>Poway Automobile Online</b>. Your gold car is parked at the curb.', 'green', 9000);
+    if (save.rep < -60) notify(`Locals remember you. Reputation: ${repLabel()}.`, 'red', 7000);
+  });
+}
+const LATE = 'The place you left isn’t loading, so you’re at Poway High’s front gates.';
+function startOnline(sid, name) { // in the room already, the cover up and the place you'll stand building since the click (src/ui/shell.js, attempt)
+  if (!ARRIVE.on) ARRIVE.begin('online', { text: `Joining ${name}` });
+  ARRIVE.enter((sp, late) => {
+    online = true; fogOpenAll(true); lastHit = null; connectHome(sid, name); // online, everyone has the whole map
+    freshStart(); player.health = homeHp; syncRemotes(); // (the others in the room, any not here yet)
+    placeAt(sp); // on foot where you last were online (or the front gates), your car parked by you
+    ACH.addTo('servers', sid);
+    beginPlay(); SHELL.serverBadge(); $('pausesrv').textContent = NET.server ? name.toUpperCase() : 'ONLINE';
+    if (job) { job = null; jobBeam.visible = false; $('job').hidden = true; }
+    _np.copy(focusPos()); sendState(netState());
+    if (late) notify(LATE, 'red', 7000);
+    notify(`You're on <b>${sid.replace(/^./, c => c.toUpperCase())}</b> as <b>${name}</b>. Other players show on the map. <b>Enter</b> to chat, hold <b>L</b> for the player list.`, 'green', 8000);
+  });
+}
+function goneOnline() { // a move to another server that didn't happen: the one before was left for it, so that game is over
+  if (!online || NET.server) return; clearRemotes(); resetWorld(); online = false; fogOpenAll(false); running = paused = false; showHud(false); $('play').firstChild.textContent = 'Free roam ';
 }
 async function toMenu(screen) {
-  persist(); // this game's place (solo or online) while it's still this game
+  ARRIVE.cancel(); persist(); // this game's place (solo or online) while it's still this game
   if (online) { await SHELL.leaveServer(); clearRemotes(); resetWorld(); online = false; fogOpenAll(false); }
   running = false; if (paused) { paused = false; $('pause').classList.remove('show'); }
   if (document.pointerLockElement) document.exitPointerLock();
@@ -11078,6 +11181,7 @@ onNet('hit', h => {
 // with the home server (server/): it owns health. It sends ours whenever another player hits us or it refuses a change.
 let homeHp = 100;
 onNet('hp', m => {
+  if (ARRIVE.on) { if (m.h <= 0) HOME.send({ t: 'respawn' }); else homeHp = m.h; return; } // (hurt before you're even there: it doesn't count)
   if (!online) return; homeHp = m.h;
   if (m.by) { lastHit = { name: m.by, w: m.w, t: simTime }; if (m.h > 0 && Math.random() < 0.4) notify(`<b>${escName(shownName(String(m.by)))}</b> hit you (${String(m.w || '').replace(/[<>&]/g, '')}).`, 'red', 1800); }
   if (player.dead) return;
@@ -11129,7 +11233,7 @@ initWorld({
 });
 SHELL.initShell({
   THREE, gfx: GFX, ready: () => worldReady, state: () => netState(),
-  startOnline, startOffline, toMenu: () => toMenu(), toMenuScreen, wear: wearSkin, cheat: t => CHEAT.handle(t), credits: el => renderCredits(el, SF),
+  startOnline, startOffline, arrive: ARRIVE, playing: () => running, resume: () => { SHELL.hideMenu(); setPaused(false); $('play').firstChild.textContent = 'Free roam '; }, gone: goneOnline, toMenu: () => toMenu(), toMenuScreen, wear: wearSkin, cheat: t => CHEAT.handle(t), credits: el => renderCredits(el, SF),
   closet: { money: () => save.money, spend: n => { if (save.money < n) return false; save.money -= n; persist(); sfx.cash && sfx.cash(); return true; }, // the wardrobe (src/wardrobe.js)
     ach: id => !!(save.ach && save.ach[id]), level: () => (PROG.me && PROG.me.lvl) || 0, wardrobe: () => save.wardrobe || (save.wardrobe = { owned: {}, look: '' }), persist },
   blur: () => blurOn, setBlur: on => { blurOn = on; if (POST.R) POST.R.blur.on = on; try { localStorage.setItem(BLUR_KEY, on ? '1' : '0'); } catch (e) { } },

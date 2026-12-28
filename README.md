@@ -1,8 +1,8 @@
 # Poway Automobile Online
 
 Free-roam driving and mayhem in a real-scale Poway, California, in the browser. Steal cars, outrun the Sheriff,
-tune your ride at the garage, and play with friends on one of five online servers: **Silverwood, Emberfall,
-Stormhaven, Moonhollow and Frostvale**.
+tune your ride at the garage, and play with friends on one of five online servers: **Silverwood, Elysium,
+Asgard, Avalon and Vaeloria**.
 
 The town is built from real data: OpenStreetMap streets and buildings, USGS elevation and aerial imagery. Around it,
 50 km of San Diego County each way (the beaches, La Jolla, downtown San Diego, Miramar, Escondido, the back country,
@@ -66,7 +66,7 @@ python3 -m http.server 8642
 ```
 
 Open http://localhost:8642/. Free roam works without anything else. URL options: `?gfx=potato|low|medium|high|ultra`,
-`?grass=0..2`.
+`?grass=0..2`, `?join=silverwood` (straight onto a server: a link to send a friend).
 
 ### Online play against local emulators
 

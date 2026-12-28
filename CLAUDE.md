@@ -26,6 +26,8 @@ README.md covers running, the emulators and the Firebase setup.
 - The hills' gullies are baked: after roads or buildings change, `node tools/world/erode.mjs` (three and a half minutes; `--try` for one window).
 - Online state: `src/online/net.js` (database), `src/online/remote.js` (other players as Peds), `database.rules.json`
   (who may write what). Change the rules and the client together, and test with two emulator clients.
+- Getting into the game (menus, joining, where you arrive): `docs/joining.md`. After touching the menus, `src/online/` or `src/arrival.js` run
+  `node tools/net/joining.mjs` (two or more players on a scratch server, 45 s; `--lat 300` for a slow line). `node tools/net/arrival.mjs --shots` does it in the real game.
 - `.gitattributes` enforces LF.
 - The look is written down in `STYLE.md` (grade, UI theme, palette, type, world rules): follow it, and change that
   file before changing the look. Every shipped update bumps `src/version.js` and gets a `CHANGELOG.md` entry

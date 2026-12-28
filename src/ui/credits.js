@@ -38,7 +38,7 @@ export async function renderCredits(el, SF) {
     const list = all.filter(e => e.k === k); if (!list.length) continue;
     const ul = sec(`${title} (${list.length})`, k === 'car' ? 'From Sketchfab. Each model was changed for the game: resized to real scale, simplified, re-textured and its wheels split out. Makers\' names appear here only.' : 'From Sketchfab, changed for the game: resized, simplified and re-textured.');
     for (const e of list.sort((x, y) => x.n.localeCompare(y.n))) {
-      const li = row([a(e.u, e.n), ` by ${e.a} · `, LIC[e.l] ? a(LIC[e.l], e.l) : e.l]);
+      const li = row([e.u ? a(e.u, e.n) : e.n, ` by ${e.a} · `, LIC[e.l] ? a(LIC[e.l], e.l) : e.l]);
       li.dataset.q = `${e.n} ${e.a}`.toLowerCase(); ul.append(li); lists.push(li);
     }
   }
