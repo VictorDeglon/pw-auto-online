@@ -766,7 +766,7 @@ export function inSeason(name, atlas, month = 6) {
   else if (name === 'jacaranda') { cover = m === 3 || m === 4 ? T(1.15, 1.1, -26, 0.3, 0.6) : 1; if (m === 5 || m === 6) { a.heads = { cells: [0, 1, 2, 4, 5, 7], len: 0.3, col: [132, 112, 204] }; cover = 0.8; } }
   return { atlas: a, cover };
 }
-export const __crowns = { crown, CROWNS, Builder, rng }; // (for tools: grow one without a page)
+export const __crowns = { crown, CROWNS, Builder, rng, makeVariants }; // (for tools: grow one without a page; makeVariants(THREE, base, skip) for the palms, cypresses and pines, which have no crown)
 const atlasSeed = name => 1000 + name.length * 31 + name.charCodeAt(0), treeSeed = (name, i) => 2000 + i * 17 + name.charCodeAt(1) * 7;
 // one grown tree on its own, for tools/tree-lab.html: { geo, mats, atlas (the sprigs' canvas), stats }
 export async function growOne(THREE, name, i = 0, { base = 'assets/pbr/atlas/', detail = 1, month = 6 } = {}) {

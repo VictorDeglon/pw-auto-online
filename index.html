@@ -2733,7 +2733,7 @@ function planFor(flat, h, kind, cx, cz, CX, rcol, core, bi) { // what planBuildi
   return [S, { h, kind: retail ? 1 : kind, retail, unsure: core && kind === 1, zone: zoneHere(cx, cz).kind, region: regionAt(cx, cz).id, x: cx, z: cz, ctx: CX ? CX.at(cx, cz, S, flat) : null, street: ne ? { t: edges[ne.e].t, d: ne.dist } : null, roofCol: rcol,
     cls: typeof bi === 'string' ? bi : core && inWorks(cx, cz) ? 'i' : BC ? BC.cls[bi] : null, lev, roofTag: BC && BC.roof ? BC.roof[bi] : null }];
 }
-const NOWALL = new Set(), LOW_SKIP = new Set(['meter', 'gas', 'vent', 'bib']); // (a house is served once, on its main floor)
+const NOWALL = new Set(), LOW_SKIP = new Set(['meter', 'gas', 'vent', 'bib', 'bibHose']); // (a house is served once, on its main floor)
 const ROOF_GB = { clay: 'roofC', tile: 'roofT', shingle: 'roofS', metal: 'roofB', gravel: 'roofF', membrane: 'roofB' };
 const AWN_C = ['#2f5a3c', '#7a2a24', '#23384f', '#b49a6c', '#8a4a2a', '#3d3d3a', '#5a2f4a', '#c2ae84'].map(c => hex(c)); // canvas: forest, oxblood, navy, sand, rust, charcoal, plum, khaki
 const CANOPY_C = ['#3b332b', '#2f3134', '#e6e3db', '#6b5a48'].map(c => hex(c)); // painted metal: bronze, charcoal, white, brown
@@ -10811,7 +10811,7 @@ async function loadHarbor() {
 }
 // The ground's own pictures: its layers (soil, dry grass, rock: src/nature/ground.js), what grows where, and the photo from above. Behind the loading screen, since the
 // world without them is a brown blur; each asked for again when the line drops it. (0.16.0 fetched them after everything else: on a slow line they never seemed to come)
-const sure = async (f, n = 4) => { for (let i = 1; ; i++) { try { const r = await f(); if (r || i >= n) return r; } catch (e) { if (i >= n) throw e; } await new Promise(r => setTimeout(r, 1200 * i)); } };
+async function sure(f, n = 4) { for (let i = 1; ; i++) { try { const r = await f(); if (r || i >= n) return r; } catch (e) { if (i >= n) throw e; } await new Promise(r => setTimeout(r, 1200 * i)); } }
 let GROUND_P = null, GROUND_IN = null;
 const layGround = () => GROUND_IN || (GROUND_IN = (async () => {
   const [g, bm] = await Promise.all([GROUND_P || (GROUND_P = sure(() => loadGround(THREE, renderer))), BIOME_P, loadGroundPhotos()]);

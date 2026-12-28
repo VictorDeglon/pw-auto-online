@@ -244,18 +244,17 @@ const FACADE_FS = /* glsl */`
     // what's under it, most at knee height; the foot of the wall is nicked by the string trimmer; more on a house no one
     // keeps up. Cracks start at the corners of the openings and run; an old wall crazes. Water leaves its streaks under the
     // parapet and the sills, and the damp climbs from the ground.
-    float eAge = LK_A[lk], eCe = min(vFuv.x, vFac.x - vFuv.x), eW = (vFac.x > 1.5 && eCe >= 0.0) ? 1.0 - smoothstep(0.014, 0.27, eCe) : 0.0; vec2 wm = vFuv + vec2(seed * 37.0, seed * 11.0);
-    eW *= 1.0 - 0.6 * smoothstep(0.5, 2.6, v); eW = max(eW, (1.0 - smoothstep(0.0, 0.16, v)) * 0.65); float eP = eW * (0.42 + 0.48 * eAge), // (even a kept house has some)
+    float eAge = LK_A[lk], eCe = min(vFuv.x, vFac.x - vFuv.x), eW = (vFac.x > 1.5 && eCe >= 0.0) ? 1.0 - smoothstep(0.012, 0.15, eCe) : 0.0; vec2 wm = vFuv + vec2(seed * 37.0, seed * 11.0);
+    eW *= 1.0 - 0.6 * smoothstep(0.5, 2.6, v); eW = max(eW, (1.0 - smoothstep(0.0, 0.16, v)) * 0.65); float eP = eW * (0.2 + 0.42 * eAge), // (most of a wall keeps its paint: age shows in stains and dust before it shows in flakes)
        eN = wFlake(wm, 1.15), eF = wFlake(wm.yx, 0.31);
     eN = eN * 0.8 + eF * 0.2; float eChip = (1.0 - smoothstep(eP - 0.03, eP, eN)) * step(0.002, eW), eDeep = 1.0 - smoothstep(eP * 0.42 - 0.03, eP * 0.42, eN), eRim = (1.0 - smoothstep(eP, eP + 0.07, eN)) * step(0.002, eW) - eChip;
     wc = mix(wc, wUnder(fCls, eDeep, eF), eChip * fPnt); wc *= 1.0 - 0.34 * eRim * fPnt; wc *= 1.0 + 0.14 * eW * (1.0 - fPnt) - 0.45 * eDeep * eChip * (1.0 - fPnt);
-    float stiff = fCls < 0.5 || fCls > 3.5 ? 1.0 : fCls > 1.5 && fCls < 2.5 ? 0.34 : 0.0, cA = min(0.68, clamp(eAge * 1.05 - 0.32, 0.07, 0.5) + fCrn * (0.2 + 0.3 * eAge)); // wood and metal don't crack like this
-    vec2 ck = wCrack(wm, 3.1, cA * stiff), cz = wCraze(wm, 2.3, clamp(eAge * 2.4 - 1.75, 0.0, 0.6) * stiff * smoothstep(0.45, 0.7, wFlake(wm, 9.0))); ck = max(ck, cz * vec2(0.7, 0.6));
-    { ${WEAR_SUN} vec3 V = vWPos - cameraPosition, Nf = normalize(vWN), Tu = normalize(vec3(-Nf.z, 0.0, Nf.x) + 1e-5); Tu *= sign(dot(Tu, dFdx(vWPos) * dFdx(vFuv.x) + dFdy(vWPos) * dFdy(vFuv.x)) + 1e-9); float vn = max(abs(dot(V, Nf)), 0.05), sn = max(dot(wSunW, Nf), 0.12), sunny = step(0.0, dot(wSunW, Nf));
-      vec2 vh = vec2(dot(V, Tu), V.y), su = vec2(dot(wSunW, Tu), wSunW.y) / sn * sunny; float vl = max(length(vh), 1e-3); vec3 c0 = wc; wc *= 1.0 - 0.36 * ck.y; wc = mix(wc, ck.x > 0.01 && length(V) < 28.0 ? wHole(wm, 3.1, vh / vl, vl / vn, su, c0) : c0 * 0.04, ck.x); wPit = ck.x * wall; } // (looked at from the side, a crack shows its far wall and the dark behind it)
+    float stiff = fCls < 0.5 || fCls > 3.5 ? 1.0 : fCls > 1.5 && fCls < 2.5 ? 0.34 : 0.0, cA = min(0.42, clamp(eAge * 0.7 - 0.3, 0.02, 0.26) + fCrn * (0.1 + 0.22 * eAge)); // wood and metal don't crack like this
+    vec2 ck = wHair(wm, 2.1, cA * stiff); { float cz = wCraze(wm, 2.3, clamp(eAge * 2.0 - 1.7, 0.0, 0.3) * stiff * smoothstep(0.55, 0.8, wFlake(wm, 9.0))).x; ck = max(ck, vec2(0.0, 0.5 * cz)); } // (crazed only here and there, and pale)
+    wc *= 1.0 - 0.3 * ck.y; wc = mix(wc, wc * vec3(0.24, 0.21, 0.18), 0.85 * ck.x); wPit = 0.5 * ck.x * wall;
     float run = wFlake(vec2(wm.x * 1.7, wm.y * 0.12), 1.9), under = (style > 0.5 && style < 4.5) ? 1.0 - smoothstep(0.0, 2.6, fH - v) : 0.0; wc *= 1.0 - (0.27 * under * (0.3 + 0.7 * eAge) + 0.2 * fStreak) * smoothstep(0.45, 0.85, run) * vec3(0.9, 1.0, 1.15);
     float damp = 1.0 - smoothstep(0.05, 0.25 + 0.55 * wFlake(vec2(wm.x, 0.3), 5.0), v); wc = mix(wc, wc * vec3(0.72, 0.66, 0.56), damp * 0.5 * (0.35 + 0.65 * eAge));
-    fChip = eChip * wall; fRel = -(0.0045 * ck.x + (0.0022 + 0.004 * eDeep) * eChip) * wall;
+    fChip = eChip * wall; fRel = -(0.0015 * ck.x + (0.0022 + 0.004 * eDeep) * eChip) * wall;
   }
   wc = mix(wc, vec3(0.9, 0.89, 0.86), fSill * 0.8);
   if (fPanel > 0.5) wc *= 0.82;
@@ -323,7 +322,10 @@ const ARR_MAP = /* glsl */`
     }
   }
   #endif
-  vec4 wC = textureGrad(uWA, vec3(wUv, wL), wD1, wD2), wNR = textureGrad(uWN, vec3(wUv, wL), wD1, wD2); float wTl = dot(wC.rgb, vec3(0.2126, 0.7152, 0.0722));
+  vec4 wC = textureGrad(uWA, vec3(wUv, wL), wD1, wD2), wNR = textureGrad(uWN, vec3(wUv, wL), wD1, wD2);
+  if (fCls < 0.5 || fCls > 3.5) { // plaster and concrete have no courses to keep: patches of the wall read another part of the photo, a little larger, so its marks never line up in rows
+    float hz = vWPos.x + vWPos.z * 0.73, t = smoothstep(0.44, 0.56, sVn(vec2(hz * 0.9, vWPos.y * 1.1) + 31.0) * 0.75 + sVn(vec2(hz * 2.7, vWPos.y * 3.1)) * 0.25); if (t > 0.0) { vec3 q = vec3(vec2(-wUv.x, wUv.y) * 0.81 + vec2(0.37, 0.61), wL); vec2 g1 = vec2(-wD1.x, wD1.y) * 0.81, g2 = vec2(-wD2.x, wD2.y) * 0.81; vec4 n2 = textureGrad(uWN, q, g1, g2); n2.x = 1.0 - n2.x; wC = mix(wC, textureGrad(uWA, q, g1, g2), t); wNR = mix(wNR, n2, t); } }
+  float wTl = dot(wC.rgb, vec3(0.2126, 0.7152, 0.0722));
   diffuseColor.rgb *= mix(wC.rgb * clamp(0.32 / wP.y, 1.0, 2.2), vec3(wTl / wP.y), fPnt); // painted: its relief, the wall's colour; natural: its own, lifted to the town's brightness`;
 function facadeMaterial(THREE, set, U, o) {
   const arr = o.arr; // a wall array: no maps of its own, every layer from WA
@@ -360,7 +362,7 @@ function facadeMaterial(THREE, set, U, o) {
           totalEmissiveRadiance += fRoom * fGlass * (1.0 - F) + diffuseColor.rgb * vec3(1.0, 0.68, 0.36) * min(fPorch, 1.6) * uNight * (1.0 - fGlass) * 0.6; }`);
   };
   if (arr && o.pom) m.defines = { WPOM: '' };
-  m.customProgramCacheKey = () => 'facade12' + (o.paint ? 'p' : '') + (arr ? 'A' : '') + (arr && o.pom ? 'P' : '');
+  m.customProgramCacheKey = () => 'facade13' + (o.paint ? 'p' : '') + (arr ? 'A' : '') + (arr && o.pom ? 'P' : '');
   return m;
 }
 
