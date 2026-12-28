@@ -732,6 +732,8 @@ Tried out on paper, steel and clay. Nothing here adds blood or wounds; what a hi
 - **Placed by reason, not by dice alone:** bins at the garage corner or at the curb on collection day; litter thick by shops
   and main roads, thin on quiet streets, next to none in the country; trolleys at a grocer's, racks at a cycle shop. A door,
   a drive and a walk stay clear. The same spot always has the same things.
+- **Yards collect things** (`src/world/streetjunk.js`): tyres, lumber, a dead washer, a sofa at the curb. How much goes by the neighbourhood, from almost
+  nothing on an estate to a street its own people are still building in Tijuana. A few things against a wall, never a dump.
 - **Nothing soft is geometric.** Bags slump on a flat foot, fold and are tied in a knot; paper is crumpled, cans are
   crushed, boxes sag and their flaps hang, bins are warped and grimy with lids that don't quite shut. No straight edge or
   flat face on anything that's thrown away.

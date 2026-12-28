@@ -17,6 +17,7 @@
 //     plants(add, U)  the core's plants somebody put in a certain place: add(species, x, z, height in metres)
 //     paint(P)        the ground as people have worn it (src/nature/paint.js), blades and earth alike: P.brush([x, z, x, z, ...], radius in metres,
 //                     [how much grass, how long, how well (-1..1 each), bare dirt 0..1], { soft, rag, freq, grit, ring }): the way from the lot to the door, a verge parked on
+//     mess(x, z)      how much has piled up round the houses there, 0 .. 1 or null for the usual (src/world/streetjunk.js); 1: as in Tijuana, no wheeled bins or mailboxes either
 //     places: [{ id, x, z, r (how far out it is seen, m), near (how close it is built, default r + 60), build(C) }, ...] }
 //   build(C): draw a place into C.group (world coordinates less C.x, C.z: group stands at (x, 0, z)), once, when you come near; it goes when you leave.
 //     C = { THREE, group, x, z, K (setkit), ROOMS, heightAt(wx, wz), solid(flat, y0, y1) (flat in world coordinates), lamp(kind, m4) (m4 in world coordinates, its +z out of the wall; kinds: src/world/lampfield.js), night, rnd,
@@ -41,6 +42,7 @@ export function townPaint(P) { for (const T of TOWNS) if (T.paint) try { T.paint
 // a road or path of the map as a town leaves it: the pieces still to be paved, [] when it lays all of it itself; the front yard just planned made a town's own; may anything grow at (x, z)?
 export function townCut(name, p) { let L = [p]; for (const T of TOWNS) if (T.cutRoad) try { L = L.flatMap(q => T.cutRoad(name, q)); } catch (e) { say(T, 'cutRoad', e); } return L; }
 export function townDress(Y, o, H, rnd) { const T = townAt(o.x, o.z); if (T && T.dress) try { T.dress(Y, o, H, rnd); } catch (e) { say(T, 'dress', e); } return Y; }
+export function townMess(x, z) { const T = townAt(x, z); if (T && T.mess) try { return T.mess(x, z); } catch (e) { say(T, 'mess', e); } return null; }
 export const townKeeps = (x, z, r) => TOWNS.some(T => T.keep && T.keep(x, z, r));
 export const townFloored = (x, z, m) => TOWNS.some(T => T.onFloor && T.onFloor(x, z, m));
 export const townClears = () => TOWNS.flatMap(T => T.clear || []);
