@@ -79,7 +79,7 @@ uniform float gEdgeOn; uniform vec4 gEdge; uniform float gEdgeW; uniform float g
 uniform sampler2D gLand; uniform float gLandOn; uniform vec4 gLandR;
 #ifndef USE_MAP // (ground with no photo of its own: its colours from the map's middle, nothing painted)
 uniform sampler2D gTint;
-vec4 paintAt(vec2 p) { return vec4(0.0); }
+vec4 paintAt(vec2 p) { return vec4(0.0); } float keptAt(vec2 p) { return 0.0; } float keptLawn(vec4 land) { return 0.0; }
 #else
 ${PAINT_GLSL}
 #endif
