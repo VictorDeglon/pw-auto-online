@@ -259,6 +259,9 @@ horizon line, not in leather, wood, badges or emoji.
   panes and notes come in over 200 ms (fade and an 8 px rise or slide) and leave over 140 ms; ease-out
   (`--ease`), never a bounce, spin or overshoot. The one authored moment is an achievement: the horizon draws across
   and the emblem fades up. The loading art's slow push stays. Everything honours `prefers-reduced-motion`.
+- **Arriving: the HUD comes together out of sand** (`src/ui/sand.js`), once each time you enter a game, in 1.4 s: grains in the hills' tan blow in from the side of the
+  screen a piece hangs on, settle in a low heap under it, and climb from the bottom up into its letters, icons and map. Only the pieces' opacity changes. It is the one
+  flourish of its size in the interface: nothing else uses it. With less motion asked for the HUD just fades in.
 - **No jitter:** motion is transform and opacity only, never width, height, margin or top. Nothing changes size on
   hover or when chosen. Numbers that tick (clock, money, speed, counts) use tabular figures. When a block joins or
   leaves a stack (a HUD segment, a note), the others glide to their new place (`src/ui/motion.js` `flip`), they never

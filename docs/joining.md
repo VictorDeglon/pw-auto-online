@@ -16,6 +16,10 @@ control. One owner runs it, whatever you picked: `src/arrival.js`.
 5. **The cover lifts** over 0.3 s, the camera settles in behind you over 0.9 s (not with reduced motion), and you have
    control 0.2 s in. Until then keys do nothing and nothing can hurt you.
 
+The cover can be a film (`src/story/opening.js`, made with `tools/story/film`; not wired into the game yet): it runs from the click to its end
+while the world is built behind it, holds on its last picture if the world needs longer, and `src/arrival.js` waits for it (`cover.done()`)
+before step 5. `node tools/story/openingview.mjs` tries it with the real arrival on a small page.
+
 What starts before the click: at the end of loading the page signs in and opens its connection; opening the server list
 starts the ground where an online game begins; pointing at a server warms up its room.
 
