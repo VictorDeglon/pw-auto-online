@@ -26,7 +26,6 @@ const OLD_SIGN = /* glsl */`
   c = mix(c, vec3(0.2, 0.085, 0.035), min(0.85, bleed)); c = mix(c, vec3(0.13, 0.085, 0.06), head * 0.9);
   float hit = 0.0, lip = 0.0; if (iron && fract(sd * 11.7) > 0.55) { vec2 g = m / 0.21, i = floor(g), h = fract(sin(vec2(dot(i, vec2(127.1, 311.7)), dot(i, vec2(269.5, 183.3)))) * 43758.5453); if (fract(h.x * 17.3) > 0.8) { float q = length((fract(g) - 0.25 - 0.5 * h) * 0.21); hit = 1.0 - smoothstep(0.003, 0.005, q); lip = 1.0 - smoothstep(0.008, 0.013, q); } hit *= nr; lip *= nr; } c = mix(c, under * 0.8, lip * 0.85); c *= 1.0 - 0.8 * hit;
   diffuseColor.rgb = c; sRo = mix(mix(0.66, mix(0.16, 0.5, min(1.0, k * 1.2)), vW.y), 0.92, max(chip, lip)); sRel = -0.0006 * chip + 0.0002 * rim - 0.0025 * hit + 0.0006 * head - (iron ? 0.0 : 0.0005 * chip * gr); }`;
-import { fitSheet } from './sheets.js';
 const SHEETS = new Map(), lin = v => v < 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
 export const rgb = (h, k = 1) => Array.isArray(h) ? h.map(v => v * k) : [lin((h >> 16 & 255) / 255) * k, lin((h >> 8 & 255) / 255) * k, lin((h & 255) / 255) * k];
 export const C = { cream: 0xe6d7ae, white: 0xe9e4d6, buff: 0xd8bd84, sage: 0x74836a, green: 0x3e5646, dark: 0x26302b, red: 0x7c2f26, barn: 0x5d3a28, ox: 0x6a2b25, blue: 0x5c7788, slate: 0x4a545c, tan: 0xb39b74, brown: 0x5a4330, black: 0x1d1e1f, iron: 0x26282a, galv: 0x9ea3a4, brass: 0xb58a3e, cedar: 0x9a6a40, deck: 0x8d7a62, fir: 0xb98b56, grey: 0x8f8a80, mustard: 0xc28f2e, rust: 0x74492f };
@@ -125,7 +124,6 @@ export function townKit(Cx, name) {
 
   // ---- done: three groups of merged meshes, and the ranges they show at
   P.done = (o = {}) => {
-    fitSheet(SHEETS, M, name, SH, group); // (its signs' sheet: cut to size, and freed when the place goes)
     if (LV.some(L => L.has('plant'))) Cx.each(() => { M.breeze.value = performance.now() / 1000 % 3600; });
     if (P.lamps.length && name !== 'train') { const pl = { seen: 0, lamps: P.lamps.map(l => ({ ...l, x: l.x + Cx.x, z: l.z + Cx.z })) }; M.book.places.add(pl); Cx.each((dt, night, you) => { M.book.places.add(pl); M.book.tick(pl, you); }); }
     for (const [mc, ms, tx, ty, tz, , x0, x1, z0, z1, ye, yw] of ROOFS) for (const L of LV) for (const b of L.values()) { if (!b.sk) continue; for (let j = 0, n = b.p.length / 3; j < n; j++) { const dx = b.p[j * 3] - tx, dz = b.p[j * 3 + 2] - tz, x = mc * dx - ms * dz, z = ms * dx + mc * dz; if (x < x0 - 0.02 || x > x1 + 0.02 || z < z0 - 0.06 || z > z1 - 0.02) continue; const y = b.p[j * 3 + 1] - ty; if (y > yw + (ye - yw) * (z - z0) / (z1 - z0) - 0.012) continue; const k = 0.46 + 0.6 * (1 - Math.cos(Math.atan2(Math.max(0, ye - y), z1 - z))); if (k < b.c[j * 4 + 3]) b.c[j * 4 + 3] = k; } }
