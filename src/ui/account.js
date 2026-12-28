@@ -1,19 +1,19 @@
 // Sign in / Create account: the one dialog for both (index.html #acctbox). Play online opens it when this browser
 // isn't signed in to an account; Career opens it from its account card.
 //   initAccount({ notify, afterSignIn, afterCreate })   once
-//   openAccount('signin' | 'create', { onDone })         onDone(info) after it worked
+//   openAccount('signin' | 'create', { onDone, onClose })   onDone(info) after it worked, onClose() when it was shut instead
 // Create account checks the name while it's typed (the rules, the bad-word filter, then whether it's free) and keeps
 // Create off until the name can be had; the server holds names to the same rules (server/nakama/names.js).
 import { ACCOUNT, checkName } from '../online/net.js';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-let H = null, mode = 'signin', done = null, nameOk = false, checkT = 0, busy = false;
+let H = null, mode = 'signin', done = null, shut = null, nameOk = false, checkT = 0, busy = false;
 
 export function initAccount(hooks) {
   H = hooks || {};
   if (!$('acctbox')) return;
-  $('acctclose').onclick = closeAccount;
+  $('acctclose').onclick = () => closeAccount();
   $('acctbox').addEventListener('keydown', e => { e.stopPropagation(); if (e.code === 'Escape') closeAccount(); });
   $('acctform').addEventListener('submit', submit);
   for (const b of $('accttabs').children) b.onclick = () => setMode(b.dataset.m, true);
@@ -22,14 +22,14 @@ export function initAccount(hooks) {
 }
 export function openAccount(m, o = {}) {
   if (!ACCOUNT) return;
-  done = o.onDone || null; busy = false;
+  done = o.onDone || null; shut = o.onClose || null; busy = false;
   $('acctpass').value = $('acctpass2').value = ''; $('accterr').textContent = '';
   $('acctstay').checked = ACCOUNT.info().stay !== false;
   setMode(m === 'create' ? 'create' : 'signin', false);
   $('acctbox').hidden = false;
   ($('acctname').value ? $('acctpass') : $('acctname')).focus();
 }
-export function closeAccount() { $('acctbox').hidden = true; clearTimeout(checkT); done = null; }
+export function closeAccount() { const f = shut; $('acctbox').hidden = true; clearTimeout(checkT); done = shut = null; if (f) f(); }
 
 function setMode(m, keepName) {
   mode = m; const cr = m === 'create';
@@ -73,10 +73,10 @@ async function submit(e) {
   busy = true; update(); $('accterr').textContent = '';
   try {
     const info = cr ? await ACCOUNT.create(name, pass, stayIn) : await ACCOUNT.signIn(name, pass, stayIn);
-    const after = done; closeAccount();
+    const after = done; shut = null; closeAccount();
     H.notify && H.notify(cr ? `Welcome, <b>${esc(info.username)}</b>` : `Signed in as <b>${esc(info.username)}</b>`, 'green', 2500);
-    if (cr) await (H.afterCreate && H.afterCreate(info)); else await (H.afterSignIn && H.afterSignIn(info));
-    if (after) after(info);
+    if (cr) { if (after) after(info); await (H.afterCreate && H.afterCreate(info)); } // a new account carries this browser's own progress: nothing to wait for
+    else { await (H.afterSignIn && H.afterSignIn(info)); if (after) after(info); } // the account's save first: your look and your place are in it
   } catch (err) {
     $('accterr').textContent = (err && err.message) || String(err);
     if (cr && /taken|allowed/i.test($('accterr').textContent)) { nameOk = false; note($('accterr').textContent); $('accterr').textContent = ''; }

@@ -38,7 +38,8 @@ export function load(c) { apply(c.keys); meta.at = c.t; meta.hash = hash(bundle(
 // after signing in to an account on this computer: its save wins (if it has one)
 export async function afterSignIn() {
   const c = mine() ? await ACCOUNT.readSave().catch(() => null) : null;
-  if (c && c.keys) { load(c); return true; }
+  if (c && c.keys && hash(c.keys) === hash(bundle())) { meta.at = c.t; meta.hash = hash(c.keys); saveMeta(); return false; } // the very same save: nothing to load, no need to start again
+  if (c && c.keys) { load(c); return new Promise(() => { }); } // (the page is starting again: nothing after this runs)
   meta.at = 0; meta.hash = ''; saveMeta(); await push(true); return false;
 }
 export function start() {

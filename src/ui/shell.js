@@ -2,13 +2,16 @@
 // chat, kill feed and the Tab player list. index.html owns the game; it hands this module a few hooks:
 //   ready()                 the world is built
 //   startOffline()          free roam
+//   arrive                  the way into the world (src/arrival.js): the cover, the place you'll stand, control
+//   playing(), resume()     a game is under way behind the menu; back to it
+//   gone()                  a join was called off or failed: if the game behind the menu was on a server it left, it's over
 //   startOnline(sid, name)  joined: drop into the world as that player (the account's name; on Firebase, the one typed)
 //   toMenu()                back from the pause menu to the main menu (leaves the server)
 //   wear(skin)              swap the player's avatar and look (resolves when loaded)
 //   closet                  { money(), spend(n) -> bool, ach(id) -> bool, level(), wardrobe() -> { owned, look }, persist() }
 //   gfx, setVoices(on), voices(), sens(), setSens(v)
 import { svg as icon } from './icons.js';
-import { NET, initNet, watchServers, ping, join, leave, sendChat, on as onNet, serverName, validName, explain, prepare, checkName, hasSession, ACCOUNT } from '../online/net.js';
+import { NET, initNet, watchServers, ping, join, cancelJoin, leave, sendChat, on as onNet, serverName, validName, explain, prepare, checkName, hasSession, ACCOUNT } from '../online/net.js';
 import { openAccount } from './account.js';
 import { SERVERS, MAX_PLAYERS } from '../online/config.js';
 import { HUMANS, skinList, skinLabel, skinRole, ensureAvatar, makeHuman, animHuman, splitSkin } from '../humans.js';
@@ -54,14 +57,35 @@ export function bootProgress(frac, msg) {
 }
 function nextTip() { const t = $('boottip'); t.style.opacity = 0; setTimeout(() => { t.textContent = TIPS[tipI++ % TIPS.length]; t.style.opacity = 1; }, 350); }
 export function bootDone(msg) {
-  bootProgress(1, msg); clearInterval(tipTimer); bootLabel('Ready');
-  const go = $('bootgo'); go.hidden = false; go.focus();
-  const enter = () => { removeEventListener('keydown', key); $('boot').classList.add('out'); setTimeout(() => { $('boot').hidden = true; }, 650); showMenu(); };
+  bootProgress(1, msg); clearInterval(tipTimer); bootLabel('Ready'); warmUp(); // loading is over: get the connection ready while the player looks up
+  const go = $('bootgo'), sid = wish.get(); if (sid) go.firstChild.textContent = `Join ${serverName(sid)} `; go.hidden = false; go.focus();
+  const enter = () => { removeEventListener('keydown', key); $('boot').classList.add('out'); setTimeout(() => { $('boot').hidden = true; }, 650); showMenu(sid ? 'online' : undefined); if (sid) joinWish(sid); };
   const key = e => { if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); enter(); } };
   go.onclick = enter; addEventListener('keydown', key);
 }
 export function bootFail(msg) { $('loadmsg').textContent = msg; clearInterval(tipTimer); bootLabel('Stopped'); }
 function bootLabel(t) { const l = document.querySelector('#boot .boot-label'); if (l) l.textContent = t; } // the caption beside the status
+
+// A server to join as soon as the game has loaded: from a link (?join=asgard, to send to a friend), or the one picked
+// just before signing in (loading the account's save starts the page again: src/online/cloud.js).
+const WISH_KEY = 'pw-auto-online-join';
+const wish = {
+  set(sid) { try { if (sid) sessionStorage.setItem(WISH_KEY, JSON.stringify({ sid, at: Date.now() })); else sessionStorage.removeItem(WISH_KEY); } catch (e) { } },
+  get() {
+    let sid = ''; try { const w = JSON.parse(sessionStorage.getItem(WISH_KEY) || 'null'); if (w && Date.now() - w.at < 20 * 60000) sid = w.sid; } catch (e) { }
+    if (!sid && !linkUsed) sid = String(new URLSearchParams(location.search).get('join') || '').toLowerCase(); return SERVERS.some(s => s.id === sid) ? sid : '';
+  },
+};
+let linkUsed = false;
+// the line under the servers: why you're here (thrown out, a join that failed), which stays until you do something, and
+// what the connection is doing
+let why = '', doing = '';
+function say(t, reason) { if (reason !== undefined) why = reason; doing = t; $('netstate').textContent = [why, t].filter(Boolean).join(' '); }
+async function joinWish(sid) {
+  linkUsed = true; wish.set(null);
+  for (let i = 0; i < 100 && !NET.ready && (!doing || /^Connecting/.test(doing)) && screen === 'online'; i++) await new Promise(r => setTimeout(r, 100)); // (openServers signs in, and says so when it can't)
+  if (NET.ready && screen === 'online') pickServer(sid);
+}
 
 // ---------------------------------------------------------------- main menu
 export function showMenu(scr) {
@@ -81,7 +105,7 @@ function warmUp() {
   }).catch(() => { });
 }
 const warmRoom = sid => { if (ACCOUNT && ACCOUNT.info().login && !NET.server) prepare(sid); }; // pointing at a server: ask for its room before the click
-export function hideMenu() { $('menu').hidden = true; closeChar(); if (unwatch) { unwatch(); unwatch = null; } screen = null; }
+export function hideMenu() { $('menu').hidden = true; if (H && H.arrive) H.arrive.aim(null); closeChar(); if (unwatch) { unwatch(); unwatch = null; } screen = null; }
 function open(name) {
   for (const id of ['online', 'career', 'character', 'achievements', 'settings', 'controls', 'credits']) { const e = $('scr-' + id); if (e) e.hidden = id !== name; }
   for (const b of document.querySelectorAll('#mnav [data-go]')) b.classList.toggle('on', b.dataset.go === name);
@@ -89,7 +113,8 @@ function open(name) {
   if (screen === 'career' && name !== 'career') closeCareer();
   if (screen === 'online' && name !== 'online' && unwatch) { unwatch(); unwatch = null; }
   screen = name;
-  if (name === 'online') openServers();
+  if (H && H.arrive && !(H.playing && H.playing())) H.arrive.aim(name === 'online' ? 'online' : 'solo'); // the world where you're about to start streams in meanwhile
+  if (name === 'online') openServers(); else why = '';
   if (name === 'character') openChar();
   if (name === 'career') openCareer();
   if (name === 'settings') openSettings();
@@ -100,37 +125,44 @@ function open(name) {
 export function achSub() { const e = $('achsub'); if (e) e.textContent = `${achievementCount()} / ${ACHIEVEMENTS.length}`; }
 
 // ---------------------------------------------------------------- servers
+// The list is made once and then only its numbers change: made afresh every four seconds, it lost the click that was
+// under way and the keyboard's place in it.
+const rowsOf = new Map(); // server id -> its parts
 function renderServers() {
-  const box = $('servers'); box.textContent = '';
+  const box = $('servers');
+  if (!rowsOf.size) {
+    box.textContent = '';
+    for (const s of SERVERS) {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'srv';
+      const title = document.createElement('b'); title.textContent = s.name;
+      const tag = document.createElement('i'); tag.textContent = s.tag;
+      const meta = document.createElement('div'); meta.className = 'meta';
+      const left = document.createElement('span'), num = document.createTextNode(''), right = document.createElement('span'); left.innerHTML = '<span class="dot"></span>'; left.append(num); meta.append(left, right);
+      const bar = document.createElement('div'); bar.className = 'bar'; const fill = document.createElement('i'); bar.append(fill);
+      b.append(title, tag, meta, bar); b.onclick = () => pickServer(s.id); b.onpointerenter = b.onfocus = () => warmRoom(s.id);
+      box.append(b); rowsOf.set(s.id, { b, num, right, fill });
+    }
+  }
   for (const s of SERVERS) {
-    const n = counts[s.id] || 0, full = n >= MAX_PLAYERS;
-    const b = document.createElement('button'); b.className = 'srv' + (full ? ' full' : ''); b.disabled = !NET.ready || full;
-    const title = document.createElement('b'); title.textContent = s.name;
-    const tag = document.createElement('i'); tag.textContent = s.tag;
-    const meta = document.createElement('div'); meta.className = 'meta';
-    const left = document.createElement('span'); left.innerHTML = `<span class="dot"></span>${n}/${MAX_PLAYERS} players`;
-    const right = document.createElement('span'); right.textContent = pings[s.id] != null ? pings[s.id] + ' ms' : '';
-    meta.append(left, right);
-    const bar = document.createElement('div'); bar.className = 'bar'; const fill = document.createElement('i'); fill.style.width = (n / MAX_PLAYERS * 100) + '%'; bar.append(fill);
-    b.append(title, tag, meta, bar);
-    b.onclick = () => pickServer(s.id); b.onpointerenter = b.onfocus = () => warmRoom(s.id);
-    box.append(b);
+    const r = rowsOf.get(s.id), n = counts[s.id] || 0, full = n >= MAX_PLAYERS && NET.server !== s.id;
+    r.b.classList.toggle('full', full); r.b.disabled = !NET.ready || full; r.num.data = `${n}/${MAX_PLAYERS} players`; r.right.textContent = pings[s.id] != null ? pings[s.id] + ' ms' : ''; r.fill.style.width = (n / MAX_PLAYERS * 100) + '%';
   }
 }
 async function openServers() {
   renderServers();
-  $('netstate').textContent = 'Connecting…';
+  say(NET.ready ? '' : 'Connecting…');
   let ok = false;
-  try { ok = await initNet(); } catch (e) { console.warn('[net] init', e); $('netstate').textContent = explain(e) + ' '; const r = document.createElement('button'); r.className = 'mbtn small'; r.textContent = 'Try again'; r.onclick = () => openServers(); $('netstate').append(r); return; }
-  if (!ok) { $('netstate').textContent = 'Online isn’t set up in this build.'; return; }
+  try { ok = await initNet(); } catch (e) { console.warn('[net] init', e); say(explain(e) + ' '); const r = document.createElement('button'); r.className = 'mbtn small'; r.textContent = 'Try again'; r.onclick = () => openServers(); $('netstate').append(r); return; }
+  if (!ok) { say('Online isn’t set up in this build.'); return; }
   if (screen !== 'online') return; // left the list while signing in
-  $('netstate').textContent = H.ready() ? '' : 'Loading Poway…';
+  say('');
   renderServers(); renderAcct(); // signed in: the servers can be picked now, counts or not
-  if (!unwatch) unwatch = watchServers((c, ms) => { seen(c, ms); renderServers(); updateOnlineSub(); });
+  if (!unwatch) unwatch = watchServers((c, ms) => { seen(c, ms); renderServers(); updateOnlineSub(); if (doing === SILENT) say(''); }, undefined, () => { if (screen === 'online' && !joining) say(SILENT); });
   prepare(); // open the connection a join needs while they choose
   renderOnlineBoard();
   if (NET.backend !== 'nakama') for (const s of SERVERS) ping(s.id).then(ms => { pings[s.id] = ms; if (screen === 'online') renderServers(); });
 }
+const SILENT = 'The game server isn’t answering. Trying again…';
 function updateOnlineSub() { const tot = Object.values(counts).reduce((a, b) => a + b, 0); $('onlinesub').textContent = tot ? `${tot} online` : ''; }
 
 // ---------------------------------------------------------------- who you play as
@@ -138,10 +170,16 @@ function updateOnlineSub() { const tot = Object.values(counts).reduce((a, b) => 
 // signed in to one is asked to sign in or create one first (src/ui/account.js). On Firebase there are no accounts,
 // so the name box below asks for a name each time.
 async function pickServer(sid) {
+  if (joining) return; // one at a time: a second click changes nothing
+  if (NET.server === sid && NET.connected && H.playing && H.playing()) { H.resume(); return; } // already there: back to the game
   if (!ACCOUNT) { askName(sid); return; }
-  let a = ACCOUNT.info(); if (!a.loaded) a = await ACCOUNT.load().catch(() => a);
-  if (a.login) { joinAs(sid, a.username); return; }
-  openAccount(ACCOUNT.lastName() ? 'signin' : 'create', { onDone: info => { renderAcct(); joinAs(sid, info.username); } });
+  const a = ACCOUNT.info(); if (a.login) { joinAs(sid, a.username); return; }
+  if (a.loaded) { needAccount(sid); return; }
+  joinAs(sid, null); // whether this browser is signed in isn't known yet: asked for behind the cover
+}
+function needAccount(sid, mode) {
+  wish.set(sid); // signing in may start the page again: it comes back to this server
+  openAccount(mode || (ACCOUNT.lastName() ? 'signin' : 'create'), { onDone: info => { wish.set(null); renderAcct(); joinAs(sid, info.username); }, onClose: () => wish.set(null) });
 }
 function renderAcct() {
   const box = $('acctline'); if (!box) return;
@@ -159,31 +197,44 @@ function renderAcct() {
   }
 }
 onNet('account', () => { if (screen === 'online') renderAcct(); });
-let joiningNow = false;
-async function joinAs(sid, name) {
-  if (joiningNow) return;
-  if (!H.ready()) { $('netstate').textContent = 'Still loading…'; return; }
-  joiningNow = true; $('netstate').textContent = `Joining ${serverName(sid)}…`;
-  const res = await join(sid, name, profile.skin || HUMANS.player || '', H.state()).catch(e => ({ ok: false, err: explain(e) }));
-  joiningNow = false;
-  if (!res.ok) {
-    $('netstate').textContent = res.err;
-    if (ACCOUNT && /sign in|account/i.test(res.err || '')) openAccount(/allowed/i.test(res.err) || !ACCOUNT.lastName() ? 'create' : 'signin', { onDone: info => { renderAcct(); joinAs(sid, info.username); } });
-    return;
+// One join at a time. The cover comes up on the click, with a way back; behind it the room is joined and the place you'll
+// stand is built, side by side. Every way it can end comes through here: in the world, or the menu with a reason.
+let joining = null; // { sid } while one is under way
+async function attempt(sid, name) { // -> { ok } | { ok: false, err } | { ok: false, off } (called off)
+  if (joining) return { ok: false, off: true };
+  const my = joining = { sid }, A = H.arrive, back = () => { if (A) A.cancel(); if (joining === my) { joining = null; cancelJoin(); my.off(); } else leave(); if (H.gone) H.gone(); renderServers(); }; // (in the room already, the ground still building: out of it again)
+  const called = new Promise(r => { my.off = () => r({ ok: false, off: true }); });
+  say('', ''); if (A && !A.begin('online', { text: `Joining ${serverName(sid)}`, back })) { joining = null; return { ok: false, off: true }; }
+  let res = null;
+  if (!name) { // who are you? (a returning visit, quicker than its own sign-in)
+    const a = await Promise.race([ACCOUNT.load().catch(() => null), called, new Promise(r => setTimeout(r, 8000, null))]);
+    if (joining !== my) return { ok: false, off: true };
+    if (!a) res = { ok: false, err: explain('timeout') }; else if (!a.login) res = { ok: false, account: true }; else name = a.username;
   }
-  joined(sid, NET.name || name);
+  res = res || await Promise.race([join(sid, name, profile.skin || HUMANS.player || '', Object.assign(H.state(), A ? A.state() : null, { spd: 0, dead: 0, hp: 100, w: '', aim: false, car: null, ride: null, air: null })).catch(e => ({ ok: false, err: explain(e) })), called]);
+  if (joining !== my) return { ok: false, off: true };
+  joining = null; if (!res.ok) { if (A) A.cancel(); if (H.gone) H.gone(); }
+  return res;
+}
+async function joinAs(sid, name) {
+  const res = await attempt(sid, name);
+  if (res.ok) { joined(sid, NET.name || name); return; }
+  if (res.off) return;
+  if (res.account) { needAccount(sid); return; }
+  say('', res.err); renderServers();
+  if (ACCOUNT && /sign in|account/i.test(res.err || '')) needAccount(sid, /allowed/i.test(res.err) ? 'create' : '');
 }
 function joined(sid, actualName) {
   profile.name = actualName; profile.names[sid] = actualName; profile.last = sid; saveProfile();
-  $('namebox').hidden = true; hideMenu();
+  $('namebox').hidden = true;
   chatClear(); sysChat(`Joined ${serverName(sid)} as ${actualName}. Enter to chat, hold L for players.`);
   H.startOnline(sid, actualName);
 }
 
 // ---------------------------------------------------------------- username prompt (Firebase: every join)
-let joining = null;
+let naming = null;
 function askName(sid) {
-  joining = sid;
+  naming = sid;
   $('namesrv').textContent = 'Joining ' + serverName(sid);
   $('nameerr').textContent = '';
   $('namein').value = profile.names[sid] || profile.name || '';
@@ -200,7 +251,7 @@ function nameCheck(wait = 350) {
   checkT = setTimeout(async () => {
     if (!validName(name)) { if (name.length >= 3 || /[^A-Za-z0-9_]/.test(name)) nameNote('Use 3 to 16 letters, numbers or underscores.'); return; }
     const r = await checkName(name).catch(() => null);
-    if ($('namein').value.trim() !== name || $('namebox').hidden || !r || $('namego').disabled) return;
+    if ($('namein').value.trim() !== name || $('namebox').hidden || !r) return;
     if (r.mine) nameNote(`That's you.`, true);
     else if (r.locked) nameNote(`You're signed in as ${r.locked}, so you'll join as ${r.locked}.`, true);
     else if (r.free) nameNote(`${name} is free.`, true);
@@ -208,16 +259,15 @@ function nameCheck(wait = 350) {
   }, wait);
 }
 async function submitName(e) {
-  e.preventDefault();
-  const name = $('namein').value.trim(), sid = joining;
+  e.preventDefault(); if (joining) return;
+  const name = $('namein').value.trim(), sid = naming;
   clearTimeout(checkT);
   if (!validName(name)) { nameNote('Use 3 to 16 letters, numbers or underscores.'); return; }
-  if (!H.ready()) { nameNote('Poway is still loading. One moment…', true); return; }
-  $('namego').disabled = true; nameNote(`Joining ${serverName(sid)}…`, true);
-  const res = await join(sid, name, profile.skin || HUMANS.player || '', H.state());
-  $('namego').disabled = false;
-  if (!res.ok) { nameNote(res.err); return; }
-  joined(sid, NET.name || name);
+  $('namebox').hidden = true; // (the cover says it is joining)
+  const res = await attempt(sid, name);
+  if (res.ok) { joined(sid, NET.name || name); return; }
+  if (res.off) return;
+  $('namebox').hidden = false; $('namein').focus(); nameNote(res.err);
 }
 
 // ---------------------------------------------------------------- character: who you are and what you wear, with a turntable preview
@@ -442,8 +492,8 @@ export function initShell(hooks) {
   $('namein').addEventListener('input', () => nameCheck());
   { const po = document.querySelector('#mnav [data-go="online"]'), pre = () => { if (hasSession() && !NET.server) prepare(); }; // reaching for Play online: start connecting
     if (po) { po.addEventListener('pointerenter', pre); po.addEventListener('focus', pre); } }
-  $('namecancel').onclick = () => { $('namebox').hidden = true; joining = null; };
-  $('namebox').addEventListener('keydown', e => { if (e.code === 'Escape') { $('namebox').hidden = true; joining = null; } e.stopPropagation(); });
+  $('namecancel').onclick = () => { $('namebox').hidden = true; naming = null; };
+  $('namebox').addEventListener('keydown', e => { if (e.code === 'Escape') { $('namebox').hidden = true; naming = null; } e.stopPropagation(); });
   $('charq').addEventListener('input', renderSkins);
   { const cats = $('charcat'), mk = (id, label) => { const b = document.createElement('button'); b.textContent = label; b.dataset.c = id; if (id === ccat) b.classList.add('on'); b.onclick = () => { ccat = id; for (const x of cats.children) x.classList.toggle('on', x.dataset.c === id); renderSkins(); }; cats.append(b); };
     mk('', 'Everyone'); for (const c of CATEGORIES) mk(c.id, c.label); }
@@ -472,11 +522,11 @@ export function initShell(hooks) {
   $('chatin').addEventListener('keyup', e => e.stopPropagation());
   onNet('chat', onChat); onNet('feed', onFeed);
   onNet('chat:error', m => sysChat('Message not sent: ' + m));
-  onNet('connection', c => { serverBadge(); if (NET.server) sysChat(c ? 'Reconnected.' : 'Connection lost, retrying…'); });
+  onNet('connection', c => { serverBadge(); if (NET.server) sysChat(c ? 'Reconnected.' : 'Connection lost. Getting you back in; the pause menu leaves.'); });
   onNet('player:add', () => { serverBadge(); if ($('plist') && !$('plist').hidden) showPlayers(true); });
   onNet('player:remove', () => { serverBadge(); if ($('plist') && !$('plist').hidden) showPlayers(true); });
   onNet('player:update', () => { if ($('plist') && !$('plist').hidden) showPlayers(true); });
-  onNet('kicked', why => { H.toMenu().then(() => { open('online'); $('netstate').textContent = why || 'You were disconnected from the server.'; }); });
+  onNet('kicked', reason => { H.toMenu().then(() => { open('online'); say(doing, reason || 'You were disconnected from the server.'); }); });
   // the pause menu
   $('pchar').onclick = () => { H.toMenuScreen('character'); };
   $('pset').onclick = () => { H.toMenuScreen('settings'); };
