@@ -36,6 +36,7 @@ export const APRON_L = 1.0, LIP = 0.025; // a house's drive climbs from its 1 in
 const JOIN = 15, MIX_R = 5; // where two streets meet, the one that gives way eases into the other's edge over its last JOIN metres; roads that only pass each other (carriageways side by side, a ramp along a road) over MIX_R (_surf)
 const MIX = JOIN;    // how far off its asphalt a road is still looked at for that (m; no less than JOIN, or its say would end at a cell's edge): which roads those are is kept by raster cell
 const LV = 4.5; // how wide the road round a junction is levelled (m): _surf
+const BELL = new Float64Array(49); for (let i = -3; i <= 3; i++) for (let j = -3; j <= 3; j++) BELL[(i + 3) * 7 + j + 3] = Math.exp(-(i * i + j * j) * CELL * CELL / (2 * LV * LV)); // (each cell's say in it)
 const CREST = 2; // the crown is round this far each side of the middle (m)
 export const CROWN = 0.02, CURB_H = 0.15, LIFT = 0.0, FLAT = 14, BENCH = 0; // a 2% crown sheds water to the gutters; a real 15 cm curb where the road has one; the walk and the bench behind it sit up at curb height
 const APRON_C = [0, 1.5, 4.5, 9, 14]; // a curbed street's graded strip behind the walk (apronRings: the others')
@@ -93,6 +94,29 @@ function atLeast(r, w) {
     const s = (L[k * 2] - x) * -dz + (L[k * 2 + 1] - z) * dx < 0 ? -1 : 1, ox = -dz / l * s * w / 2, oz = dx / l * s * w / 2; L[k * 2] = x + ox; L[k * 2 + 1] = z + oz; R[k * 2] = x - ox; R[k * 2 + 1] = z - oz; gap[k] = w; }
 }
 const inMedian = (m, x, z) => { let c = false; const n = m.L.length / 2, N = n * 2, px = k => k < n ? m.L[k * 2] : m.R[(N - 1 - k) * 2], pz = k => k < n ? m.L[k * 2 + 1] : m.R[(N - 1 - k) * 2 + 1]; for (let i = 0, j = N - 1; i < N; j = i++) if ((pz(i) > z) !== (pz(j) > z) && x < (px(j) - px(i)) * (z - pz(i)) / (pz(j) - pz(i)) + px(i)) c = !c; return c; };
+// What the surface keeps per cell, in typed arrays by blocks of 64 x 64 cells made when first written: a Map of a million cells is slow to look into, and took a quarter of the game's memory.
+// Pairs: cell -> undefined, two roads packed in a number (a * 65536 + b), or a list of three or more
+class Pairs {
+  constructor(nx, nz) { this.nx = nx; this.px = (nx >> 6) + 1; this.pg = new Array(this.px * ((nz >> 6) + 1)).fill(null); this.lists = new Map(); this.size = 0; }
+  get(o) { const z = Math.floor(o / this.nx), x = o - z * this.nx, P = this.pg[(z >> 6) * this.px + (x >> 6)]; if (P === null) return undefined; const v = P[(z & 63) << 6 | x & 63]; return v === 0 ? undefined : v === 4294967295 ? this.lists.get(o) : v; }
+  set(o, v) { const z = Math.floor(o / this.nx), x = o - z * this.nx, k = (z >> 6) * this.px + (x >> 6), P = this.pg[k] || (this.pg[k] = new Uint32Array(4096)), i = (z & 63) << 6 | x & 63; if (P[i] === 0) this.size++; if (typeof v === 'number') P[i] = v; else { P[i] = 4294967295; this.lists.set(o, v); } }
+  each(f) { this.pg.forEach((P, k) => { if (!P) return; const X = (k % this.px) << 6, Z = Math.floor(k / this.px) << 6; for (let i = 0; i < 4096; i++) if (P[i]) f((Z + (i >> 6)) * this.nx + X + (i & 63)); }); }
+}
+// Bits: a set of cells
+class Bits { constructor(n) { this.b = new Uint8Array((n >> 3) + 1); } add(o) { this.b[o >> 3] |= 1 << (o & 7); } has(o) { return o >= 0 && (this.b[o >> 3] & 1 << (o & 7)) !== 0; } }
+// Spots: cell -> its road (0: not asked yet, 65535: none) and a height
+class Spots {
+  constructor(nx, nz) { this.px = (nx >> 6) + 1; const n = this.px * ((nz >> 6) + 1); this.R = new Array(n).fill(null); this.H = new Array(n).fill(null); this.size = 0; }
+  put(x, z, r, h) { const k = (z >> 6) * this.px + (x >> 6), i = (z & 63) << 6 | x & 63; if (!this.R[k]) { this.R[k] = new Uint16Array(4096); this.H[k] = new Float64Array(4096); } this.R[k][i] = r; this.H[k][i] = h; this.size++; }
+}
+// Planes: (cell, road) -> three numbers; a hash with open addressing. at() gives the slot (-1: not there), V the numbers (NaN first: known to have none)
+class Planes {
+  constructor(bits = 12) { this.size = 0; this._make(bits); }
+  _make(bits) { const n = 1 << bits; this.bits = bits; this.mask = n - 1; this.O = new Int32Array(n); this.K = new Uint16Array(n); this.V = new Float64Array(n * 3); }
+  at(o, r) { const O = this.O, K = this.K, m = this.mask, k = o + 1; let i = (Math.imul(k, 0x9E3779B1) ^ Math.imul(r + 1, 0x85EBCA6B)) >>> (32 - this.bits); while (O[i] !== 0) { if (O[i] === k && K[i] === r) return i; i = i + 1 & m; } return -1; }
+  put(o, r, a, b, c) { if (this.size * 5 > this.mask * 3) { const { O, K, V } = this; this._make(this.bits + 1); for (let i = 0; i < O.length; i++) if (O[i]) this._put(O[i], K[i], V[i * 3], V[i * 3 + 1], V[i * 3 + 2]); } this.size++; return this._put(o + 1, r, a, b, c); }
+  _put(k, r, a, b, c) { const m = this.mask; let i = (Math.imul(k, 0x9E3779B1) ^ Math.imul(r + 1, 0x85EBCA6B)) >>> (32 - this.bits); while (this.O[i] !== 0) i = i + 1 & m; this.O[i] = k; this.K[i] = r; const V = this.V; V[i * 3] = a; V[i * 3 + 1] = b; V[i * 3 + 2] = c; return i; }
+}
 // given (opts.given): roads whose heights are worked out beforehand (src/world/grades.js: the outer tiles). They keep them: no smoothing, no lift, no pin; the
 // paths and drives between them, which have none, come in at theirs. Their bridges, and tunnels ('t', a layer under 0: like a deck, but the ground lies over it), come with them.
 export class RoadSurface {
@@ -146,13 +170,13 @@ export class RoadSurface {
         if (m && m.length === 1 && m[0][0] <= 1 && m[0][1] >= this.len[i] - 1) { this.sw[i] = t === 0 ? 3.0 : t <= 2 ? 2.0 : t === 6 ? 0.6 : 1.2; this.curb[i] = 0; } }
       this.dcells = new Uint8Array(this.nx * this.nz); this.dlist = new Map(); // (any deck here; and which: decks cross over decks)
     }
-    this._mixed = new Map(); this._multi = new Map(); this._planNodes(); this._planFolds(); // (cells two roads' asphalt reaches into: a pair packed in a number, or a list)
+    this._mixed = new Pairs(this.nx, this.nz); this._multi = new Pairs(this.nx, this.nz); this._planNodes(); this._planFolds(); // (cells two roads' asphalt reaches into: a pair packed in a number, or a list)
     // paint corridors, narrow roads first so wider ones win the overlaps
     const order = Array.from({ length: n }, (_, i) => i).sort((a, b) => roads[a][2] - roads[b][2] || this.len[b] - this.len[a]);
     if (opts.defer) this.order = order; // the caller paints them (a few at a time: src/world/outer.js)
     else for (const i of order) this.paint(i);
     this.epoch = opts.epoch || null; this.prov = []; this.hadProv = false; // provisional profiles: the epoch they were built in
-    this._q = { road: -1, d: 0, cx: 0, cz: 0, tx: 0, tz: 0, s: 0, x: NaN, z: NaN }; this._c = { x: 0, z: 0, t: 0 }; this._blk = new WeakMap();
+    this.lvMax = Infinity; this._q = { road: -1, d: 0, cx: 0, cz: 0, tx: 0, tz: 0, s: 0, x: NaN, z: NaN }; this._c = { x: 0, z: 0, t: 0 }; this._blk = new WeakMap();
   }
   // ---------------------------------------------------------------- junctions
   // Where streets meet (they share a point: OpenStreetMap ways end on each other's middles as often as at each other's
@@ -579,14 +603,15 @@ export class RoadSurface {
       const gx0 = Math.max(0, Math.floor((Math.min(ax, bx) - r - this.x0) / CELL)), gx1 = Math.min(this.nx - 1, Math.floor((Math.max(ax, bx) + r - this.x0) / CELL));
       const gz0 = Math.max(0, Math.floor((Math.min(az, bz) - r - this.z0) / CELL)), gz1 = Math.min(this.nz - 1, Math.floor((Math.max(az, bz) + r - this.z0) / CELL));
       if (!this._c) this._c = { x: 0, z: 0, t: 0 }; const sx = bx - ax, sz = bz - az, L2 = sx * sx + sz * sz, r2 = r * r; // (segClosest written out: millions of cells)
-      for (let gz = gz0; gz <= gz1; gz++) for (let gx = gx0; gx <= gx1; gx++) {
-        const x = this.x0 + (gx + 0.5) * CELL, z = this.z0 + (gz + 0.5) * CELL; let t = L2 ? ((x - ax) * sx + (z - az) * sz) / L2 : 0; t = t < 0 ? 0 : t > 1 ? 1 : t;
+      for (let gz = gz0; gz <= gz1; gz++) { const z = this.z0 + (gz + 0.5) * CELL; let ta = 0, tb = 1; if (Math.abs(sz) > 1e-6) { ta = (z - r - az) / sz; tb = (z + r - az) / sz; if (ta > tb) { const h = ta; ta = tb; tb = h; } ta = Math.max(0, ta - 1e-6); tb = Math.min(1, tb + 1e-6); } const xa = ax + sx * ta, xb = ax + sx * tb, X0 = Math.max(gx0, Math.floor((Math.min(xa, xb) - r - this.x0) / CELL)), X1 = Math.min(gx1, Math.floor((Math.max(xa, xb) + r - this.x0) / CELL)); // (the row's own stretch of the piece)
+        for (let gx = X0; gx <= X1; gx++) {
+        const x = this.x0 + (gx + 0.5) * CELL; let t = L2 ? ((x - ax) * sx + (z - az) * sz) / L2 : 0; t = t < 0 ? 0 : t > 1 ? 1 : t;
         const hx = ax + sx * t - x, hz = az + sz * t - z, d2 = hx * hx + hz * hz; if (d2 > r2 || (cutA && t <= 1e-6) || (cutB && t >= 1 - 1e-6)) continue; const d = Math.sqrt(d2);
         const sc = d - w2, o = gz * this.nx + gx;
         if (sc < MIX + CELL * 0.71) { const M = this._mixed, pr = cells[o] - 1, m = M.get(o); if (m === undefined) { if (pr >= 0 && pr !== i && score[o] < MIX + CELL * 0.71) M.set(o, pr * 65536 + i); } else if (typeof m === 'number') { const a = Math.floor(m / 65536), b = m % 65536; if (a !== i && b !== i) M.set(o, [a, b, i]); } else if (!m.includes(i)) m.push(i); }
         if (sc < CELL * 0.71) { const M = this._multi, pr = cells[o] - 1, m = M.get(o); if (m === undefined) { if (pr >= 0 && pr !== i && score[o] < CELL * 0.71) M.set(o, pr * 65536 + i); } else if (typeof m === 'number') { const a = Math.floor(m / 65536), b = m % 65536; if (a !== i && b !== i) M.set(o, [a, b, i]); } else if (!m.includes(i)) m.push(i); }
         if (sc < score[o] || (sc < 0 && score[o] < 0)) { score[o] = sc; cells[o] = i + 1; }
-      }
+      } }
     }
   }
   // nearest road at (x, z) within its corridor: fills and returns this._q, or null
@@ -872,23 +897,26 @@ export class RoadSurface {
     const raw = this._raw(ri, q, x, z, terrainAt); if (!(raw === raw) || !this._adj || (this.spans[ri] && this.inSpan(ri, q.s, 1))) return raw;
     const flat = raw + this._rc, u = (x - this.x0) / CELL - 0.5, v = (z - this.z0) / CELL - 0.5, a = Math.round(u), b = Math.round(v), any = this._bent || this._lvAll(), o0 = b * this.nx + a, t = u - a, r = v - b, ep = this.epoch ? this.epoch() : 0; let e = 0;
     if (!(any.has(o0) || any.has(o0 - 1) || any.has(o0 + 1) || any.has(o0 - this.nx) || any.has(o0 + this.nx) || any.has(o0 - this.nx - 1) || any.has(o0 - this.nx + 1) || any.has(o0 + this.nx - 1) || any.has(o0 + this.nx + 1))) return raw;
-    if (!this._lv || this._lvE !== ep) { this._lv = new Map(); this._ln = new Map(); this._lvE = ep; this._trim = null; }
-    for (let i = -1; i <= 1; i++) { const wx = i ? 0.5 * (0.5 + i * t) ** 2 : 0.75 - t * t; for (let j = -1; j <= 1; j++) { const F = this._level(a + i, b + j, ri, terrainAt); if (F) e += wx * (j ? 0.5 * (0.5 + j * r) ** 2 : 0.75 - r * r) * (flat - F[0] - F[1] * (t - i) - F[2] * (r - j)); } }
+    if (!this._lv || this._lvE !== ep || this._lv.size > this.lvMax) { this._lv = new Planes(); this._ln = new Spots(this.nx, this.nz); if (this._lvE !== ep) this._trim = null; this._lvE = ep; }
+    for (let i = -1; i <= 1; i++) { const wx = i ? 0.5 * (0.5 + i * t) ** 2 : 0.75 - t * t; for (let j = -1; j <= 1; j++) { const k = this._level(a + i, b + j, ri, terrainAt) * 3; if (k < 0) continue; const F = this._lv.V, f0 = F[k]; if (f0 === f0) e += wx * (j ? 0.5 * (0.5 + j * r) ** 2 : 0.75 - r * r) * (flat - f0 - F[k + 1] * (t - i) - F[k + 2] * (r - j)); } }
     if (this.spans[ri]) { let d = 1e9; for (const w of this.spans[ri]) d = Math.min(d, Math.max(w[0] - q.s, q.s - w[1])); e *= ease((d - 1) / 12); } // (at a bridge's end the road is as high as its deck)
     return raw - (e > 0.01 ? e - 0.01 : e < -0.01 ? e + 0.01 : 0);
   }
-  // the plane levelled round a cell's middle, asked from road ri: [its height there, how much it rises a cell on in x, in z]; null: nothing to level there
+  // the plane levelled round a cell's middle, asked from road ri: its slot in _lv.V (its height there, how much it rises a cell on in x, in z; NaN: nothing to level there); -1: off the map
   _level(gx, gz, ri, terrainAt) {
-    if (gx < 0 || gz < 0 || gx >= this.nx || gz >= this.nz) return null; const o = gz * this.nx + gx, key = o * 16384 + ri, was = this._lv.get(key); if (was !== undefined) return was;
-    let F = null; if (this._bent.has(o)) { const kin = this._kin(ri), R = 3; let W = 0, X = 0, Z = 0, H = 0, XX = 0, ZZ = 0, XZ = 0, XH = 0, ZH = 0;
-      for (let i = -R; i <= R; i++) for (let j = -R; j <= R; j++) { const n = this._spot(gx + i, gz + j, terrainAt); if (!n || !kin.has(n[0])) continue; const w = Math.exp(-(i * i + j * j) * CELL * CELL / (2 * LV * LV)); W += w; X += w * i; Z += w * j; H += w * n[1]; XX += w * i * i; ZZ += w * j * j; XZ += w * i * j; XH += w * i * n[1]; ZH += w * j * n[1]; }
-      if (W > 0.6) { X /= W; Z /= W; H /= W; XX = XX / W - X * X + 0.02; ZZ = ZZ / W - Z * Z + 0.02; XZ = XZ / W - X * Z; XH = XH / W - X * H; ZH = ZH / W - Z * H; const D = XX * ZZ - XZ * XZ, sx = (XH * ZZ - ZH * XZ) / D, sz = (ZH * XX - XH * XZ) / D; F = [H - sx * X - sz * Z, sx, sz]; } }
-    this._lv.set(key, F); return F;
+    if (gx < 0 || gz < 0 || gx >= this.nx || gz >= this.nz) return -1; const o = gz * this.nx + gx, was = this._lv.at(o, ri); if (was >= 0) return was;
+    if (this._bent.has(o)) { const kin = this._kin(ri), N = this._ln, x0 = Math.max(0, gx - 3), x1 = Math.min(this.nx - 1, gx + 3), z0 = Math.max(0, gz - 3), z1 = Math.min(this.nz - 1, gz + 3); let W = 0, X = 0, Z = 0, H = 0, XX = 0, ZZ = 0, XZ = 0, XH = 0, ZH = 0, last = -1, mine = false;
+      for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) { const i = x - gx, j = z - gz, k = (z >> 6) * N.px + (x >> 6), c = (z & 63) << 6 | x & 63; let R = N.R[k], n = R === null ? 0 : R[c]; if (n === 0) { this._spot(x, z, terrainAt); R = N.R[k]; n = R[c]; } if (n === 65535) continue; if (n !== last) { last = n; mine = kin.has(n - 1); } if (!mine) continue;
+        const h = N.H[k][c], w = BELL[(i + 3) * 7 + j + 3]; W += w; X += w * i; Z += w * j; H += w * h; XX += w * i * i; ZZ += w * j * j; XZ += w * i * j; XH += w * i * h; ZH += w * j * h; }
+      if (W > 0.6) { X /= W; Z /= W; H /= W; XX = XX / W - X * X + 0.02; ZZ = ZZ / W - Z * Z + 0.02; XZ = XZ / W - X * Z; XH = XH / W - X * H; ZH = ZH / W - Z * H; const D = XX * ZZ - XZ * XZ, sx = (XH * ZZ - ZH * XZ) / D, sz = (ZH * XX - XH * XZ) / D; return this._lv.put(o, ri, H - sx * X - sz * Z, sx, sz); } }
+    return this._lv.put(o, ri, NaN, 0, 0);
   }
-  // the asphalt at a cell's middle: [its road, its height without the crown], or null
-  _spot(gx, gz, terrainAt) { if (gx < 0 || gz < 0 || gx >= this.nx || gz >= this.nz) return null; const o = gz * this.nx + gx; let n = this._ln.get(o); if (n !== undefined) return n; n = null; const x = this.x0 + (gx + 0.5) * CELL, z = this.z0 + (gz + 0.5) * CELL, q = this.query(x, z, this._qs || (this._qs = {}));
-    if (q && q.d < this.hw(q.road, q.s) + 0.5 && !(this.spans[q.road] && this.inSpan(q.road, q.s, 1))) { const ri = q.road, h = this._raw(ri, q, x, z, terrainAt); if (h === h) n = [ri, h + this._rc]; } this._ln.set(o, n); return n; }
-  _lvAll() { const S = this._bent = new Set(this._mixed.keys()); for (const F of this.folds) if (F) for (const f of F) { const R = Math.ceil(f.r / CELL), a = Math.floor((f.x - this.x0) / CELL), b = Math.floor((f.z - this.z0) / CELL); for (let i = -R; i <= R; i++) for (let j = -R; j <= R; j++) if (i * i + j * j <= R * R && a + i >= 0 && b + j >= 0 && a + i < this.nx && b + j < this.nz) S.add((b + j) * this.nx + a + i); } return S; } // where the road is levelled: where roads meet, and in sharp bends
+  // the asphalt at a cell's middle, into _ln: its road, its height without the crown
+  _spot(gx, gz, terrainAt) { const x = this.x0 + (gx + 0.5) * CELL, z = this.z0 + (gz + 0.5) * CELL, q = this.query(x, z, this._qs || (this._qs = {})), N = this._ln;
+    if (q && q.d < this.hw(q.road, q.s) + 0.5 && !(this.spans[q.road] && this.inSpan(q.road, q.s, 1))) { const ri = q.road, h = this._raw(ri, q, x, z, terrainAt); if (h === h) { N.put(gx, gz, ri + 1, h + this._rc); return; } } N.put(gx, gz, 65535, 0); }
+  _lvAll() { const S = this._bent = new Bits(this.nx * this.nz); this._mixed.each(o => S.add(o)); for (const F of this.folds) if (F) for (const f of F) { const R = Math.ceil(f.r / CELL), a = Math.floor((f.x - this.x0) / CELL), b = Math.floor((f.z - this.z0) / CELL); for (let i = -R; i <= R; i++) for (let j = -R; j <= R; j++) if (i * i + j * j <= R * R && a + i >= 0 && b + j >= 0 && a + i < this.nx && b + j < this.nz) S.add((b + j) * this.nx + a + i); } return S; } // where the road is levelled: where roads meet, and in sharp bends
+  // the game is built: what was kept for building it can go (it's worked out again, for the few spots near you), and never grows that big again
+  lighten() { this._lv = this._ln = null; this.lvMax = 60000; }
   _kin(ri) { const K = this._kins || (this._kins = new Map()); let k = K.get(ri); if (!k) { K.set(ri, k = new Set([ri])); for (const a of this._adj.get(ri) || []) { k.add(a); for (const b of this._adj.get(a) || []) k.add(b); } } return k; } // the roads that hang together with it: those it meets, and those they meet
   // how far off road j's asphalt road i begins to give way to it at (x, z): JOIN round the point where they meet, MIX_R where they only pass
   _reach(i, j, x, z) { const L = this._meet.get(i < j ? i * 65536 + j : j * 65536 + i); if (!L) return MIX_R; let k = 0; for (let a = 0; a < L.length; a += 3) k = Math.max(k, 1 - ease((Math.hypot(x - L[a], z - L[a + 1]) - L[a + 2]) / 15)); return MIX_R + (JOIN - MIX_R) * k; }
