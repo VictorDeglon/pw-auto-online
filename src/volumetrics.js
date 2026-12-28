@@ -26,7 +26,7 @@ export function createVolumetrics(THREE, renderer, { steps = 16, div = 2 } = {})
     uniforms: U, depthTest: false, depthWrite: false, defines: { STEPS: steps },
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }',
     fragmentShader: /* glsl */`
-      precision highp float;
+      precision highp float; precision highp sampler2D;
       #include <packing>
       uniform sampler2D tDep, tSh; uniform mat4 uIPV, uShM; uniform vec3 uCam, uSunDir, uSunCol, uAmb; uniform vec4 uMed, uNoise; uniform float uG, uFrame, uShTx;
       varying vec2 vUv;
@@ -63,7 +63,7 @@ export function createVolumetrics(THREE, renderer, { steps = 16, div = 2 } = {})
   const blur = new THREE.ShaderMaterial({
     uniforms: BU, depthTest: false, depthWrite: false, vertexShader: mat.vertexShader,
     fragmentShader: /* glsl */`
-      precision highp float;
+      precision highp float; precision highp sampler2D;
       uniform sampler2D tVol, tDep; uniform vec2 uTx, uZ; varying vec2 vUv;
       float lz(float d) { float z = d * 2. - 1.; return 2. * uZ.x * uZ.y / (uZ.y + uZ.x - z * (uZ.y - uZ.x)); }
       void main() { // 3 x 3, each tap counted as much as its depth matches this one's (a beam doesn't smear onto the trunk in front)

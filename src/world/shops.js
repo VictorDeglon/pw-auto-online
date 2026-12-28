@@ -3,19 +3,22 @@
 // parodies, src/world/plazas/brands.js), and dressed the way that trade dresses a storefront: a pizza place's neon and
 // patio, a café's bistro tables and bike rack, a barber's pole, a bank's ATM, a liquor store's ice chest, a nail salon's
 // window neon. The rest of a centre's fronts fill with plausible local tenants and the odd vacancy, so a strip reads as
-// a row of shops. Glass, aluminium mullions, doors with push bars, a transom, a kickplate, the sign (channel letters or
-// a lit cabinet), an awning or a lit soffit; through the glass, the trade's own interior (a painted room per trade).
+// a row of shops. Glass, aluminium mullions, doors with push bars, a transom, a kickplate, the sign (channel letters,
+// a lit cabinet, a painted board), an awning or a lit soffit; through the glass, the trade's own interior (a painted room per trade).
 // The facade shader leaves those walls plain (their painted bays would show round the real ones), and a strip's walls
 // opposite its shops become its service side.
 // Planned when the buildings register (planShops), so the walls are drawn plain from the start; built centre by centre
-// near you (one atlas of signs per centre, a handful of merged meshes), dropped when you're far away.
+// near you (a handful of merged meshes), dropped when you're far away. The signs, and all that is stuck to the glass, are src/world/shopsigns.js's: two or
+// three draw calls a centre, two more for its doors and windows once you are near enough to read them.
 //   const PLAN = planShops({ BLD, POIS, isRetail(B), other(x, z, B) })     sets B.shopWalls (footprint edge indices)
-//   const SHOPS = buildShops({ THREE, scene, PLAN, heightAt, addInteract, notify, sfx, hour, inCar, brandCanvas })
+//   const SHOPS = buildShops({ THREE, scene, PLAN, heightAt, addInteract, notify, sfx, hour, inCar,
+//     kit: () => the sign kit, brandKey(name) -> a chain's mark in brands.js or null, post(C) -> where the centre's own sign stands by the street, or null, flat: low settings })
 //   SHOPS.update(focus, night)   SHOPS.onCollapse(B)   SHOPS.onRepair(B)   SHOPS.stores   SHOPS.bays (for interiors)
 //   bay: { name, cat, B, w (wall), c (centre along it), width, base, top, gh (glass height), gw, dc, dw (door centre and
 //          width along the wall), depth (into the building), x, z (in front of its door) }   B.shopHoles: the openings
 //   SHOPS.paintedGlass(bay, show): the painted room on the glass on or off (src/world/interiors.js opens the real one)
-import { parodyName } from './plazas/brands.js';
+import { parodyName, brandSheet } from './plazas/brands.js';
+import { createShopSigns, styleOf } from './shopsigns.js'; import { hash2 } from './signkit.js'; import { blockAt } from './streetsigns.js';
 export const PLAZA_CENTER = { x: -4300, z: -2350 };
 const AMC_AT = { x: -4110, z: -2763 }; // Carmel Mountain's cinema, the tall 6,600 m2 box at the south end of the plaza
 const SHOP_TYPES = new Set(['shop', 'fast_food', 'restaurant', 'cafe', 'bank']);
@@ -188,24 +191,6 @@ function paintRooms(cv) {
 }
 const roomUV = k => { const i = Math.max(0, ROOMS.indexOf(k)); return [(i % 4) / 4, 1 - (Math.floor(i / 4) + 1) / 4, (i % 4 + 1) / 4, 1 - Math.floor(i / 4) / 4]; };
 
-// a sign's typeface by its trade, from the web fonts index.html loads ({s}: the size); a script face keeps the name's own
-// capitals, the rest are set in capitals. Never the browser's plain Arial.
-const FACES = {
-  script: ['400 {s}px "Pacifico"', '400 {s}px "Lobster"', '400 {s}px "Yellowtail"', 'italic 800 {s}px "Playfair Display"', '700 {s}px "Cormorant Garamond"'],
-  barber: ['400 {s}px "Rye"', '400 {s}px "Anton"', '400 {s}px "Archivo Black"', '400 {s}px "Lobster"'],
-  formal: ['800 {s}px "Playfair Display"', '700 {s}px "Cormorant Garamond"', '800 {s}px "Montserrat"', '700 {s}px "Josefin Sans"'],
-  food: ['400 {s}px "Lilita One"', '400 {s}px "Lobster"', '700 {s}px "Arvo"', 'italic 800 {s}px "Kanit"', '400 {s}px "Anton"', '400 {s}px "Rye"'],
-  treat: ['400 {s}px "Pacifico"', '400 {s}px "Yellowtail"', '400 {s}px "Lilita One"', 'italic 700 {s}px "Lora"', '700 {s}px "Josefin Sans"'],
-  dine: ['700 {s}px "Cormorant Garamond"', 'italic 700 {s}px "Lora"', '800 {s}px "Playfair Display"', '400 {s}px "Lobster"'],
-  store: ['400 {s}px "Archivo Black"', '600 {s}px "Oswald"', '800 {s}px "Montserrat"', '700 {s}px "Poppins"', '400 {s}px "Anton"'],
-  sport: ['italic 800 {s}px "Kanit"', '400 {s}px "Archivo Black"', '400 {s}px "Anton"', '600 {s}px "Oswald"'],
-  pets: ['400 {s}px "Lilita One"', '900 {s}px "Nunito Sans"', '400 {s}px "Pacifico"'],
-  plain: ['700 {s}px "Poppins"', '900 {s}px "Nunito Sans"', '700 {s}px "Josefin Sans"', '800 {s}px "Montserrat"', '600 {s}px "Oswald"', '700 {s}px "Barlow Condensed"'],
-};
-const FACE_OF = { nails: 'script', salon: 'script', spa: 'script', barber: 'barber', bank: 'formal', office: 'formal', pizza: 'food', burger: 'food', wings: 'food', mexican: 'food', sandwich: 'food',
-  sweets: 'treat', cafe: 'treat', asian: 'dine', indian: 'dine', market: 'store', liquor: 'store', pharmacy: 'store', fitness: 'sport', pets: 'pets' };
-const SCRIPT_FACE = /Pacifico|Lobster|Yellowtail|italic.*(Playfair|Lora)/;
-function signFace(cat, h) { const L = FACES[FACE_OF[cat] || 'plain']; return L[(h >>> 21) % L.length]; }
 export function buildShops(o) {
   const { THREE, scene, PLAN, heightAt } = o;
   let roomTex = null; const roomTexture = () => { if (roomTex) return roomTex; const cv = document.createElement('canvas'); cv.width = cv.height = 1024; paintRooms(cv); roomTex = new THREE.CanvasTexture(cv); roomTex.colorSpace = THREE.SRGBColorSpace; roomTex.anisotropy = 4; return roomTex; };
@@ -219,27 +204,9 @@ export function buildShops(o) {
   const stores = [], ranges = new Map(), doorsOn = new Set();
   const night = { v: 0 };
 
-  // one centre's storefronts: its own sign atlas, merged meshes per material
+  // one centre's storefronts: merged meshes per material (their signs: below)
   function buildCentre(C) {
-    const items = C.bays.length + (C.cinema ? 3 : 0), rows = Math.ceil((items * 2 + 4) / 4), AH = Math.min(2048, Math.max(256, 1 << Math.ceil(Math.log2(rows * 64))));
-    const cv = document.createElement('canvas'); cv.width = 1024; cv.height = AH; const g = cv.getContext('2d'); let slot = 0; const SW = 256, SH = 64, cap = (AH / SH) * 4;
-    const draws = []; // the atlas is drawn again once the web fonts are in
-    const faces = new Set(); // the typefaces this centre's signs use: drawn again once they're loaded
-    const sign = (text, bg, fg, style, sub, face = '700 {s}px "Barlow Condensed"') => { if (slot >= cap) return null; const sx = (slot % 4) * SW, sy = Math.floor(slot / 4) * SH; slot++; faces.add(face.replace('{s}', 40));
-      const d = () => { g.clearRect(sx, sy, SW, SH);
-        if (style === 'cabinet') { g.fillStyle = bg; g.fillRect(sx, sy, SW, SH); g.fillStyle = 'rgba(255,255,255,.14)'; g.fillRect(sx, sy, SW, 5); }
-        let fs = sub || SCRIPT_FACE.test(face) ? 34 : 42; const font = s => face.replace('{s}', s) + ', "Barlow Condensed", sans-serif'; g.font = font(fs); while (g.measureText(text).width > SW - 18 && fs > 14) { fs -= 2; g.font = font(fs); }
-        g.textAlign = 'center'; g.textBaseline = 'middle';
-        if (style !== 'cabinet') { g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,.35)'; g.strokeText(text, sx + SW / 2, sy + (sub ? SH * 0.4 : SH / 2) + 1); }
-        g.fillStyle = style === 'cabinet' ? fg : bg; g.fillText(text, sx + SW / 2, sy + (sub ? SH * 0.4 : SH / 2) + 1);
-        if (sub) { g.font = `700 14px "Barlow Condensed", Arial`; g.fillStyle = style === 'cabinet' ? fg : bg; g.fillText(sub, sx + SW / 2, sy + SH * 0.8); } };
-      d(); draws.push(d); return [sx / 1024, 1 - (sy + SH) / AH, (sx + SW) / 1024, 1 - sy / AH]; };
-    const neonUV = (text, color) => { if (slot >= cap) return null; const sx = (slot % 4) * SW, sy = Math.floor(slot / 4) * SH; slot++;
-      const d = () => { g.clearRect(sx, sy, SW, SH); g.font = `700 40px "Pacifico", "Brush Script MT", cursive`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.shadowColor = color; g.shadowBlur = 14; g.fillStyle = color; g.fillText(text, sx + SW / 2, sy + SH / 2 + 2); g.shadowBlur = 0; g.fillStyle = '#fff'; g.globalAlpha = 0.6; g.fillText(text, sx + SW / 2, sy + SH / 2 + 2); g.globalAlpha = 1; };
-      d(); draws.push(d); return [sx / 1024, 1 - (sy + SH) / AH, (sx + SW) / 1024, 1 - sy / AH]; };
-    const brand = (canvas) => { if (!canvas || slot >= cap) return null; const sx = (slot % 4) * SW, sy = Math.floor(slot / 4) * SH; slot++; const d = () => { g.clearRect(sx, sy, SW, SH); g.drawImage(canvas, sx, sy, SW, SH); }; d(); draws.push(d); return [sx / 1024, 1 - (sy + SH) / AH, (sx + SW) / 1024, 1 - sy / AH]; };
-
-    const B = { glass: [], frame: [], awning: [], sign: [], neon: [], prop: [], light: [] }, col = new THREE.Color(), rgb = c => { col.set(c); return [col.r, col.g, col.b]; };
+    const B = { glass: [], frame: [], awning: [], prop: [], light: [] }, col = new THREE.Color(), rgb = c => { col.set(c); return [col.r, col.g, col.b]; };
     const quad = (buf, p0, p1, p2, p3, n, uv, c) => { const U = uv || [0, 0, 1, 1], cc = c || [1, 1, 1]; for (const [p, u, v] of [[p0, U[0], U[1]], [p1, U[2], U[1]], [p2, U[2], U[3]], [p0, U[0], U[1]], [p2, U[2], U[3]], [p3, U[0], U[3]]]) buf.push(p[0], p[1], p[2], n[0], n[1], n[2], u, v, cc[0], cc[1], cc[2]); };
     // in a wall's frame: t along it, d out of it, y up
     const box = (buf, w, t, d, y, bw, bh, bd, c, rot = 0) => {
@@ -257,7 +224,7 @@ export function buildShops(o) {
       for (let k = 0; k < 8; k++) { const a0 = k / 8 * Math.PI * 2, a1 = (k + 1) / 8 * Math.PI * 2, p0 = P(t + Math.cos(a0) * r, d + Math.sin(a0) * r, y0), p1 = P(t + Math.cos(a1) * r, d + Math.sin(a1) * r, y0);
         const cc = k % 2 ? c : c.map(v => Math.min(1, v * 1.25 + 0.15)); for (const p of [p0, p1, top]) B[buf].push(p[0], p[1], p[2], 0, 1, 0, 0, 0, cc[0], cc[1], cc[2]); for (const p of [p1, p0, top]) B[buf].push(p[0], p[1], p[2], 0, -1, 0, 0, 0, cc[0] * 0.7, cc[1] * 0.7, cc[2] * 0.7); }
     };
-    const goosed = C.goosed = new Map(), goose = (Bd, l) => { if (!goosed.has(Bd)) goosed.set(Bd, []); goosed.get(Bd).push(l); }; // the lamps over its signs, by building
+    C.goosed = new Map(); // the lamps over its signs, by building
     const mark = () => { const m = {}; for (const k in B) m[k] = B[k].length / 11; return m; };
     const close = (Bd, m) => { const r = ranges.get(Bd) || {}; for (const k in B) (r[k] || (r[k] = [])).push([C, m[k], B[k].length / 11]); ranges.set(Bd, r); };
 
@@ -281,14 +248,7 @@ export function buildShops(o) {
       box(B.frame, w, dc, 0.14, base + 1.11, dw + 0.12, 2.22, 0.06, fr); panel(B.glass, w, dc, 0.18, base + 1.12, dw - 0.14, 2.06, room); b.glass = [g0, B.glass.length / 11]; // (the painted glass gives way to the real room: src/world/interiors.js)
       for (const s of pair ? [-1, 1] : [h & 2 ? -1 : 1]) { box(B.frame, w, dc + s * dw * 0.25, 0.24, base + 1.02, dw * 0.38, 0.045, 0.05, ALU); box(B.frame, w, dc + s * dw * 0.06, 0.25, base + 1.2, 0.035, 0.42, 0.04, ALU); }
       box(B.frame, w, dc, 0.2, base + 2.28, Math.min(0.45, dw * 0.4), 0.07, 0.07, DARK);
-      if (b.cat !== 'vacant') panel(B.prop, w, dc + (pair ? 0.5 : 0.25), 0.19, base + 1.6, 0.22, 0.28, null, [0.96, 0.96, 0.96]); // the hours decal
-      // the sign: channel letters on the fascia, or a lit cabinet; a brand's own mark where the chain has one
-      const pal = cat ? cat.pal : ['#3a3f47'], bg = pal[h % pal.length], style = !cat || (h >>> 5) % 5 < 2 ? 'cabinet' : 'letters';
-      const bc = b.cat !== 'vacant' && o.brandCanvas ? o.brandCanvas(b.real || b.name) : null;
-      const face = b.cat === 'vacant' ? '600 {s}px "Oswald"' : signFace(b.cat, h);
-      const uv = bc ? brand(bc) : sign(b.cat === 'vacant' ? 'FOR LEASE' : SCRIPT_FACE.test(face) ? b.name : b.name.toUpperCase(), bg, '#ffffff', style, b.cat === 'vacant' ? 'RETAIL · 2,400 SQ FT' : '', face);
-      if (uv && signH > 0.45) { const sw = Math.min(width * 0.86, signH * 4 * 0.98); if (style === 'cabinet' || bc) box(B.frame, w, c, 0.1, signY0 + signH / 2, sw + 0.14, signH + 0.12, 0.16, DARK); panel(B.sign, w, c, style === 'cabinet' || bc ? 0.19 : 0.06, signY0 + signH / 2, sw, signH, uv);
-        if (style === 'cabinet' && !bc) for (const k of [-1, 0, 1]) { const a = c + k * sw * 0.33; goose(Bd, [w.ax + w.ux * a + w.nx * 0.05, signY0 + signH + 0.17, w.az + w.uz * a + w.nz * 0.05, w.nx, w.nz]); } } // (src/world/lampfield.js)
+      const pal = cat ? cat.pal : ['#3a3f47'], bg = pal[h % pal.length]; b.aw = aw; b.signY = signY0; b.signH = signH; // (the sign over it, and all that is on the glass: dress, below)
       // over the glass: an awning in the sign's colour, or a lit soffit
       const ac = rgb(bg);
       if (aw) { const ad = 1.2, ay = base + gh + 0.32, P = (a, bb, e) => [w.ax + w.ux * a + w.nx * bb, e, w.az + w.uz * a + w.nz * bb]; // a sloped fabric awning with a valance
@@ -296,8 +256,6 @@ export function buildShops(o) {
         quad(B.awning, P(c + width / 2, ad, ay), P(c - width / 2, ad, ay), P(c - width / 2, ad, ay - 0.28), P(c + width / 2, ad, ay - 0.28), [w.nx, 0, w.nz], null, ac.map(v => v * 0.85));
         for (const s of [-1, 1]) quad(B.awning, P(c + s * width / 2, 0.05, ay + 0.55), P(c + s * width / 2, ad, ay), P(c + s * width / 2, ad, ay - 0.28), P(c + s * width / 2, 0.05, ay), [w.ux * s, 0, w.uz * s], null, ac.map(v => v * 0.75)); }
       else { box(B.frame, w, c, 0.55, base + gh + 0.22, width, 0.12, 1.0, [0.86, 0.85, 0.82]); under(B.light, w, c, 0.15, 0.95, base + gh + 0.155, width - 0.4, [1, 0.95, 0.85]); }
-      // the window neon
-      if (cat && cat.neon && (h >>> 9) % 3 !== 0) { const nc = ['#ff2d55', '#ff3b30', '#ff9500', '#34c759', '#00c7ff', '#bf5af2'][(h >>> 11) % 6], nu = neonUV(cat.neon, nc); if (nu) panel(B.neon, w, c + (dc > c ? -1 : 1) * Math.min(gw / 2 - 0.9, 1.6), 0.03, base + 1.75, 1.3, 0.33, nu); }
       // the trade's things out front
       const out = cat ? cat.out : [], wd = w.nx, sgn = dc > c ? -1 : 1;
       if (out.includes('patio') && width >= 7) { for (let k = 0; k <= 4; k++) { const tt = c - width / 2 + 0.3 + k * (width - 0.6) / 4; box(B.prop, w, tt, 3.45, base + 0.45, 0.05, 0.9, 0.05, DARK); } box(B.prop, w, c, 3.45, base + 0.88, width - 0.6, 0.04, 0.04, DARK); box(B.prop, w, c, 3.45, base + 0.5, width - 0.6, 0.03, 0.03, DARK); } // the patio's rail
@@ -308,41 +266,65 @@ export function buildShops(o) {
       close(Bd, m);
       const s = { name: b.name, type: b.cat === 'vacant' ? 'vacant' : b.type, cat: b.cat, x: b.x, z: b.z, B: Bd, bay: b }; stores.push(s); C.stores = (C.stores || []).concat(s);
     }
-    if (C.cinema) { // the AMC: a tall glass front under a black canopy, its marquee and posters
+    if (C.cinema) { // the cinema: a tall glass front under a black canopy, its marquee and posters
       const { B: Bd, w } = C.cinema, mid = w.L / 2, base = Bd.base + 0.6, H = Bd.top - Bd.base, m = mark();
       panel(B.glass, w, mid, 0.07, base + 2.3, 16, 4.4, roomUV('restaurant'));
       for (let k = -4; k <= 4; k++) box(B.frame, w, mid + k * 2, 0.12, base + 2.3, 0.16, 4.4, 0.14, ALU);
       box(B.frame, w, mid, 0.12, base + 4.55, 16.4, 0.2, 0.16, ALU); box(B.awning, w, mid, 2.2, base + 5.1, 20, 0.5, 4.4, [0.08, 0.08, 0.09]);
       for (const k of [-9, 9]) box(B.frame, w, mid + k, 4.1, base + 2.4, 0.3, 4.8, 0.3, DARK);
       under(B.light, w, mid, 0.6, 4, base + 4.84, 18, [1, 0.95, 0.85]);
-      const big = sign('AMC', '#c8102e', '#ffffff', 'cabinet', null, '400 {s}px "Anton"'), sub = sign('CARMEL MOUNTAIN 12', '#111418', '#ffffff', 'cabinet', 'TICKETS · IMAX · DOLBY', '600 {s}px "Oswald"');
-      if (big) panel(B.sign, w, mid, 0.18, base + Math.min(H - 1.2, 8.4), 8, 2, big); if (sub) panel(B.sign, w, mid, 0.18, base + 6.15, 6, 1.5, sub);
-      close(Bd, m); const s = { name: 'AMC Carmel Mountain 12', type: 'cinema', cat: 'cinema', x: w.ax + w.ux * mid + w.nx * 3, z: w.az + w.uz * mid + w.nz * 3, B: Bd }; stores.push(s); C.stores = (C.stores || []).concat(s);
+      close(Bd, m); const s = { name: 'AMK Carmel Mountain 12', type: 'cinema', cat: 'cinema', x: w.ax + w.ux * mid + w.nx * 3, z: w.az + w.uz * mid + w.nz * 3, B: Bd }; stores.push(s); C.stores = (C.stores || []).concat(s);
     }
-    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
-    const redraw = () => { for (const d of draws) d(); tex.needsUpdate = true; };
-    if (document.fonts && document.fonts.load) Promise.all([...faces].map(f => document.fonts.load(f).catch(() => null))).then(redraw); // fetched now if no page text has used them yet
-    if (document.fonts && document.fonts.ready) document.fonts.ready.then(redraw);
-    setTimeout(() => { for (const d of draws) d(); tex.needsUpdate = true; }, 4000); // (the parody marks redraw once their fonts are in)
-    const signMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.5, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.12, transparent: true, alphaTest: 0.35 });
-    const neonMat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
     const glassMat = mats.glass.clone(); glassMat.map = roomTexture(); glassMat.emissiveMap = roomTexture();
     const group = new THREE.Group(), meshes = {};
     for (const k in B) {
       const a = B[k]; if (!a.length) continue; const n = a.length / 11, P = new Float32Array(n * 3), N = new Float32Array(n * 3), UV = new Float32Array(n * 2), CO = new Float32Array(n * 3);
       for (let i = 0; i < n; i++) { const q = i * 11; P[i * 3] = a[q]; P[i * 3 + 1] = a[q + 1]; P[i * 3 + 2] = a[q + 2]; N[i * 3] = a[q + 3]; N[i * 3 + 1] = a[q + 4]; N[i * 3 + 2] = a[q + 5]; UV[i * 2] = a[q + 6]; UV[i * 2 + 1] = a[q + 7]; CO[i * 3] = a[q + 8]; CO[i * 3 + 1] = a[q + 9]; CO[i * 3 + 2] = a[q + 10]; }
       const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(P, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(N, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(UV, 2)); geo.setAttribute('color', new THREE.BufferAttribute(CO, 3)); geo.computeBoundingSphere();
-      const mat = k === 'sign' ? signMat : k === 'neon' ? neonMat : k === 'glass' ? glassMat : mats[k];
+      const mat = k === 'glass' ? glassMat : mats[k];
       const mesh = new THREE.Mesh(geo, mat); mesh.receiveShadow = true; mesh.castShadow = k === 'awning' || k === 'prop'; mesh.matrixAutoUpdate = false; group.add(mesh); meshes[k] = mesh;
     }
-    scene.add(group); if (o.lamps && o.lamps()) for (const [Bd, L] of goosed) if (!Bd.dead) o.lamps().add('sign', L, Bd);
-    C.built = { group, meshes, tex, signMat, neonMat, glassMat };
+    scene.add(group); C.built = { group, meshes, glassMat, far: null, near: null };
     // the doors: knock-only until the store's interior opens (src/world/interiors.js)
     if (o.addInteract) for (const s of C.stores || []) if (!doorsOn.has(s)) { doorsOn.add(s); o.addInteract({ x: s.x, z: s.z, r: s.type === 'cinema' ? 5 : 2.4, when: () => !s.B.dead && !(o.inCar && o.inCar()) && !(o.interiorOpen && o.interiorOpen(s)),
       label: () => s.type === 'vacant' ? 'Vacant storefront' : `<b>${s.name}</b> · ${isOpen(s, o.hour()) ? 'open' : 'closed'}`,
-      onUse: () => { if (o.sfx) o.sfx.punch(0.25); const open = isOpen(s, o.hour()); o.notify(s.type === 'vacant' ? 'Nobody\'s home. The sign says to call a leasing agent.' : s.type === 'cinema' ? (open ? 'Every showing is sold out tonight. Try the late show.' : 'The AMC is closed. The last show let out a while ago.') : open ? `${s.name} is open: walk on in.` : `${s.name} is closed. Hours are on the door.`, '', 2600); } }); }
+      onUse: () => { if (o.sfx) o.sfx.punch(0.25); const open = isOpen(s, o.hour()); o.notify(s.type === 'vacant' ? 'Nobody\'s home. The sign says to call a leasing agent.' : s.type === 'cinema' ? (open ? 'Every showing is sold out tonight. Try the late show.' : 'The AMK is closed. The last show let out a while ago.') : open ? `${s.name} is open: walk on in.` : `${s.name} is closed. Hours are on the door.`, '', 2600); } }); }
   }
-  function dropCentre(C) { const b = C.built; if (!b) return; scene.remove(b.group); if (o.lamps && o.lamps()) for (const Bd of C.goosed.keys()) o.lamps().drop(Bd); for (const m of Object.values(b.meshes)) m.geometry.dispose(); b.tex.dispose(); b.signMat.dispose(); b.neonMat.dispose(); b.glassMat.dispose(); C.built = null;
+  // ---- the signs (src/world/shopsigns.js): the ones over the doors with the centre, what is on the glass only when you are near enough to read it. A few at a time, so no frame waits for them
+  const kit = o.kit ? o.kit() : null, Q = kit ? createShopSigns(kit) : null, NEAR = o.flat ? 45 : 95; let job = null, brands = null, brandMat = null;
+  const hex = n => '#' + (n & 0xffffff).toString(16).padStart(6, '0'), ageAt = (x, z) => { const h = hash2(x, z, 2); return h < 0.24 ? 0.06 + h * 0.6 : h < 0.82 ? 0.2 + (h - 0.24) * 0.62 : 0.6 + (h - 0.82) * 2.1; };
+  function sheet() { if (brands) return brands; brands = brandSheet(THREE, o.flat ? 1024 : 2048); brandMat = kit.make(brands.tex, false); brandMat.name = 'shop-brands'; return brands; }
+  const isFood = c => /pizza|burger|mexican|sandwich|sweets|cafe|wings|indian|asian|market|liquor/.test(c), hoursOf = s => s.type === 'cinema' ? [10, 0.5] : s.cat === 'bank' ? [9, 17] : s.type === 'fast_food' || s.cat === 'cafe' || s.cat === 'sweets' ? [6, 22] : s.cat === 'liquor' ? [7, 1] : [9.5, 21];
+  const spotOf = (b, t, d) => { const w = b.w; return { x: w.ax + w.ux * t + w.nx * d, z: w.az + w.uz * t + w.nz * d, fx: w.nx, fz: w.nz }; };
+  // what goes up over one shop: P plain pieces, R letters with depth, M the chains' faces
+  function over(C, b, P, R, M) { const { width } = b, x = b.c, seed = (b.h >>> 0) / 4294967296, age = ageAt(b.x, b.z), y = b.base, wall = hex(b.B.col ?? 0xd8c8a8), at = spotOf(b, x, 0.02), style = C.style || (C.style = styleOf(C.x, C.z)); if (b.signH < 0.45) return; const room = { ...at, y: b.signY, w: width * 0.88, h: Math.min(1.15, b.signH), seed, wall, style };
+    if (b.cat === 'vacant') { b.look = 'vacant'; return; }
+    const key = o.brandKey ? o.brandKey(b.real || b.name) : null, q = key ? sheet().rect(key) : null;
+    if (q) { const h = Math.min(1.1, b.signH), sw = Math.min(width * 0.86, h * 4), sh = sw / 4, yy = b.signY + (b.signH - sh) / 2, s = P.sign({ ...at, y: yy, w: sw, h: sh, seed, age: age * 0.7, cls: 1 }); s.box(-0.03, -0.03, 0, sw + 0.03, sh + 0.03, 0.2, '#26282b', 3, 60); for (const [x0, y0, x1, y1] of [[-0.03, -0.03, sw + 0.03, 0.012], [-0.03, sh - 0.012, sw + 0.03, sh + 0.03], [-0.03, 0.012, 0.012, sh - 0.012], [sw - 0.012, 0.012, sw + 0.03, sh - 0.012]]) s.box(x0, y0, 0.19, x1, y1, 0.214, '#26282b', 3, 61); M.sign({ ...at, y: yy, w: sw, h: sh, seed, age: age * 0.7, cls: 1, lit: 1, off: 0.2 }).face(q, [brands.W, brands.H], 'sharp', false); return; }
+    const prog = hash2(C.x, C.z, 5), one = style === 'town' && prog < 0.3, f = Q.fascia(P, R, { ...room, name: b.name, trade: b.cat, age, kind: one && hash2(b.x, b.z, 6) < 0.8 ? 'channel' : undefined, col: one ? ['#c8102e', '#0b4ea2', '#1b1b1b', '#0b6b3a'][Math.floor(prog / 0.3 * 4)] : undefined });
+    if (f.lamps.length && !b.B.dead) { const L = f.lamps.map(t => { const q2 = spotOf(b, x + t, 0.05); return [q2.x, b.signY + f.h + 0.17, q2.z, b.w.nx, b.w.nz]; }), G = C.goosed; if (!G.has(b.B)) G.set(b.B, []); G.get(b.B).push(...L); } }
+  // and on its door, its glass, its canopy and its walk
+  function about(C, b, P, R) { const w = b.w, s1 = w.ux * w.nz - w.uz * w.nx > 0 ? 1 : -1, seed = (b.h >>> 0) / 4294967296, age = ageAt(b.x, b.z), n = Math.max(2, Math.round(b.gw / 1.6)), pn = [], food = isFood(b.cat), pair = b.dw > 1.5, r = hash2(b.x, b.z, 9), r2 = hash2(b.x, b.z, 10), open = hoursOf(b), base = { seed, age, name: b.name, trade: b.cat, food, open };
+    for (let k = 0; k < n; k++) { const a = b.c - b.gw / 2 + k * b.gw / n + 0.06, e = a + b.gw / n - 0.12; if (e < b.dc - b.dw / 2 - 0.05 || a > b.dc + b.dw / 2 + 0.05) pn.push(s1 > 0 ? [a - b.c, e - b.c] : [b.c - e, b.c - a]); }
+    if (b.cat === 'vacant') { Q.lease(P, { ...spotOf(b, b.c, 0.02), y: b.signY, w: b.width * 0.86, h: Math.min(1.1, Math.max(0.5, b.signH)), wall: hex(b.B.col ?? 0xd8c8a8), seed, age, panes: pn, y0: b.base, glass: 0.09 }); return; }
+    if (b.type === 'cinema') return; const num = blockAt(b.x, b.z, w.ux, w.uz) + (b.h % 48) * 2 + (s1 > 0 ? 1 : 0), d = spotOf(b, b.dc, 0.225), g = spotOf(b, b.c, 0.105); Q.door(P, { ...base, ...d, y: b.base, w: b.dw, pair, num, hinge: b.h & 2 ? -1 : 1, side: b.dc > b.c ? -1 : 1 }); Q.panes(P, R, { ...base, ...g, y: b.base, panes: pn, y0: 0.45, y1: Math.min(2.25, b.gh) });
+    const side = b.dc > b.c ? -1 : 1, clear = b.base + b.gh + 0.15; if (!b.aw && clear - b.base > 2.72 && r < 0.72) { const q = spotOf(b, b.dc + side * Math.min(1.5, b.width * 0.24), 0.56); Q.blade(P, { ...base, x: q.x, z: q.z, y: clear - 0.42, dx: w.ux, dz: w.uz, style: C.style, w: 0.8, h: 0.28, drop: 0.14 }); }
+    if (food && r2 < 0.5 && b.cat !== 'liquor' && b.cat !== 'market') { const q = spotOf(b, b.dc - side * (b.dw / 2 + 0.42), 0.14); if (Math.abs(b.dc - side * (b.dw / 2 + 0.42) - b.c) < b.width / 2 - 0.2) Q.menu(P, { ...base, ...q, y: b.base + 1.12 }); }
+    if ((b.out && b.out.includes('aframe')) || r2 > 0.72) { const q = spotOf(b, b.dc + side * 1.5, 1.75), t = (r - 0.5) * 0.7, c = Math.cos(t), k = Math.sin(t); Q.aframe(P, { ...base, x: q.x, z: q.z, y: b.base, dx: w.ux * c + w.nx * k, dz: w.uz * c + w.nz * k }); }
+    if (r > 0.86) { const q = spotOf(b, b.c - side * b.width * 0.16, b.aw ? 0.12 : 1.07); if (!b.aw) Q.banner(P, { ...base, ...q, y: b.base + b.gh - 0.42, w: Math.min(2.6, b.width * 0.42) }); } }
+  function marquee(C, P, R) { const { B: Bd, w } = C.cinema, base = Bd.base + 0.6, H = Bd.top - Bd.base, at = { x: w.ax + w.ux * w.L / 2, z: w.az + w.uz * w.L / 2, fx: w.nx, fz: w.nz, seed: 0.41, age: 0.3 }, y = base + Math.min(H - 1.2, 8.4) - 1; (R || P).sign({ ...at, y, w: 9, h: 2.2, cls: 1, lit: 1 }).text('AMK', { font: 'poster', cap: 1.75, y: 0.2, col: '#d4122f', as: R ? 'channel' : 'print', depth: 0.3, dz: 0.32, ret: '#1c1a18' });
+    const s = P.sign({ ...at, y: base + 5.42, w: 11, h: 1.5, cls: 1, lit: 1, off: 4.42 }); s.box(-0.08, -0.08, -0.3, 11.08, 1.58, -0.002, '#141416', 3, 61); s.plate({ bg: '#fbf6e6', line: '#141416', bi: 0, bw: 0.03, back: false }); ['SANTA ANA WIND  PG-13   1:15  4:20  7:30', 'LAST TRAIN TO JULIAN  PG   12:40  3:50  9:10', 'THE AVOCADO THIEVES  R   2:05  5:15  10:00'].forEach((t, i) => { for (const q of [0]) s.text(t, { font: 'tall', cap: 0.26, y: 1.1 - i * 0.45, max: 10.4, col: i === 1 ? '#c4122f' : '#17181a', sp: 0.03 }); s.plate({ bg: '#8f8a7c', part: [0.15, 1.04 - i * 0.45, 10.85, 1.052 - i * 0.45], layer: 1, back: false, r: 0.001 }); });
+    P.sign({ ...at, y: base + 3.3, w: 6, h: 0.5, cls: 9, off: 0.2, lit: 0.6 }).text('TICKETS', { font: 'heavy', cap: 0.3, y: 0.1, col: '#ffd83d', sp: 0.1 }); }
+  // one centre's signs in pieces: a list of small jobs, a couple of milliseconds a frame
+  function start(C, k) { const P = kit.builder(), R = o.flat ? null : kit.builder(), M = k === 'far' ? kit.builder() : null, L = []; if (k === 'far') { C.goosed.clear(); for (const b of C.bays) if (!b.B.dead) L.push(() => over(C, b, P, R, M)); if (C.cinema && !C.cinema.B.dead) L.push(() => marquee(C, P, R)); const m = C.post === undefined ? C.post = o.post ? o.post(C) : null : C.post; if (m) L.push(() => Q.monument(P, R, { ...m, seed: hash2(m.x, m.z, 3), age: ageAt(m.x, m.z), name: C.title || (C.title = Q.centreName(m.x, m.z)), style: C.style || styleOf(C.x, C.z), shops: C.bays.filter(b => b.cat !== 'vacant' || b.h % 3 === 0).slice().sort((a, b) => b.width - a.width).slice(0, 8) })); }
+    else for (const b of C.bays) if (!b.B.dead) L.push(() => about(C, b, P, R)); return { C, k, P, R, M, L, i: 0 }; }
+  function bare(b, k) { const g = b[k]; if (!g) return; scene.remove(g); for (const m of g.children) m.geometry.dispose(); b[k] = null; }
+  function step(ms) { const { C, k, P, R, M, L } = job, t0 = performance.now(); while (job.i < L.length) { L[job.i++](); if (performance.now() - t0 > ms) return; }
+    const g = new THREE.Group(); g.name = 'shop-signs-' + k; for (const [B, relief, mat] of [[P, false, null], [R, true, null], [M, false, brandMat]]) { const m = B && kit.mesh(B, { relief, name: relief ? 'shop-letters' : 'shop-signs' }); if (m) { if (mat) m.material = mat; g.add(m); } } const b = C.built; job = null; if (!b) return; bare(b, k); b[k] = g; scene.add(g); g.updateMatrixWorld(true); if (k === 'far') { b.redo = false; if (o.lamps && o.lamps()) for (const [Bd, G] of C.goosed) if (!Bd.dead) { o.lamps().drop(Bd); o.lamps().add('sign', G, Bd); } } else b.redoN = false; }
+  let look = 0, warmed = false;
+  function dress(f) { if (!kit || !kit.T.ready(Q.fonts)) return; if (job) { step(1.8); return; } if (!warmed) { warmed = true; kit.T.warm(['geo', 'slim', 'tall', 'heavy', 'deco', 'poster', 'brush', 'marker']); } kit.T.warm(); if (--look > 0) return; look = 12; let best = null, bd = 1e9; for (const C of PLAN.centres) { const b = C.built; if (!b) continue; const d = Math.hypot(f.x - C.x, f.z - C.z); let dn = 1e9; if (d < 500) for (const q of C.bays) dn = Math.min(dn, Math.hypot(f.x - q.x, f.z - q.z)); if (b.near && dn > NEAR + 35) bare(b, 'near'); const k = !b.far || b.redo ? 'far' : dn < NEAR && (!b.near || b.redoN) ? 'near' : null; if (k && d - (k === 'near' ? 1000 : 0) < bd) { bd = d - (k === 'near' ? 1000 : 0); best = [C, k]; } } if (best) { job = start(...best); look = 0; } }
+  const redress = Bd => { for (const C of PLAN.centres) if (C.built && C.bays.some(b => b.B === Bd)) C.built.redo = C.built.redoN = true; };
+  function dropCentre(C) { const b = C.built; if (!b) return; scene.remove(b.group); if (o.lamps && o.lamps()) for (const Bd of C.goosed.keys()) o.lamps().drop(Bd); for (const m of Object.values(b.meshes)) m.geometry.dispose(); bare(b, 'far'); bare(b, 'near'); b.glassMat.dispose(); C.built = null; if (job && job.C === C) job = null;
     for (const s of C.stores || []) { const i = stores.indexOf(s); if (i >= 0) stores.splice(i, 1); } C.stores = []; for (const [Bd, r] of ranges) for (const k in r) if (Array.isArray(r[k])) r[k] = r[k].filter(e => e[0] !== C); }
   const isOpen = (s, hour) => s.type === 'cinema' ? hour >= 10 || hour < 0.5 : s.cat === 'bank' ? hour >= 9 && hour < 17 : s.type === 'fast_food' || s.cat === 'cafe' || s.cat === 'sweets' ? hour >= 6 && hour < 22 : s.cat === 'liquor' ? hour >= 7 || hour < 1 : hour >= 9.5 && hour < 21;
   let t = 0;
@@ -351,14 +333,15 @@ export function buildShops(o) {
     update(f, nightAmt) {
       night.v = nightAmt;
       if ((t -= 1) <= 0) { t = 20; for (const C of PLAN.centres) { const d = Math.hypot(f.x - C.x, f.z - C.z); if (!C.built && d < 900) buildCentre(C); else if (C.built && d > 1500) dropCentre(C); } }
-      for (const C of PLAN.centres) if (C.built) { const B = C.built; B.signMat.emissiveIntensity = 0.12 + nightAmt * 1.1; B.glassMat.emissiveIntensity = 0.05 + nightAmt * 0.75; B.neonMat.opacity = 0.75 + nightAmt * 0.25; }
+      for (const C of PLAN.centres) if (C.built) { const B = C.built; B.glassMat.emissiveIntensity = 0.05 + nightAmt * 0.75; }
+      dress(f);
       mats.light.color.setScalar(0.55 + nightAmt * 0.45);
     },
     onCollapse(Bd) { // its storefronts go with it (kept aside, so they come back when the building is rebuilt)
-      const r = ranges.get(Bd); if (!r || r.saved) return; r.saved = []; if (o.lamps && o.lamps()) o.lamps().drop(Bd);
+      const r = ranges.get(Bd); if (!r || r.saved) return; r.saved = []; if (o.lamps && o.lamps()) o.lamps().drop(Bd); redress(Bd);
       for (const k in r) { if (k === 'saved') continue; for (const [C, a, e] of r[k]) { const m = C.built && C.built.meshes[k]; if (!m) continue; const pos = m.geometry.attributes.position; r.saved.push([m, a, pos.array.slice(a * 3, e * 3)]); for (let i = a; i < e; i++) pos.setXYZ(i, 0, -1000, 0); pos.needsUpdate = true; } }
     },
-    onRepair(Bd) { const r = ranges.get(Bd); if (!r || !r.saved) return; if (o.lamps && o.lamps()) for (const C of PLAN.centres) if (C.built && C.goosed.has(Bd)) o.lamps().add('sign', C.goosed.get(Bd), Bd); for (const [m, a, arr] of r.saved) { m.geometry.attributes.position.array.set(arr, a * 3); m.geometry.attributes.position.needsUpdate = true; } r.saved = null; },
+    onRepair(Bd) { const r = ranges.get(Bd); if (!r || !r.saved) return; redress(Bd); for (const [m, a, arr] of r.saved) { m.geometry.attributes.position.array.set(arr, a * 3); m.geometry.attributes.position.needsUpdate = true; } r.saved = null; },
     paintedGlass(b, show) { // a bay's painted room on (closed) or off (its real room is open behind clear glass)
       const m = b.C && b.C.built && b.C.built.meshes.glass; if (!m || !b.glass) return; const pos = m.geometry.attributes.position, [a, e] = b.glass;
       if (!show) { if (b.savedGlass) return; b.savedGlass = pos.array.slice(a * 3, e * 3); for (let i = a; i < e; i++) pos.setXYZ(i, 0, -1000, 0); }

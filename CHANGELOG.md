@@ -8,8 +8,20 @@ update you ship**, and add an entry here at the same time:
 
 `0.0.0` is the first commit. The numbers below were assigned afterwards, one per day of work in the git history.
 
-## Unreleased
+## 0.16.0 (2026-12-27) Fresh Map
 
+- **Towns built by hand:** Old Poway Park and its railway, Poway's neighbourhoods, the lakes and hills of the north,
+  Rancho Bernardo and the coast each have their own buildings, signs, plants and wear.
+- **Houses that open:** front doors, garage doors and the doors between rooms swing, and there are rooms behind them.
+- **Shooting ranges and gun shops:** indoor and outdoor ranges with targets to hit, shops that sell guns, and guns with
+  real weight, smoke and sound.
+- **A new you:** Marco, a fully modelled driver with real skin, hair and eyes, is the player you start as.
+- **Water with wind on it:** the sea, the lakes and the pools share one wind sea. Boats leave wakes, and whatever falls
+  in sends out rings.
+- **Flat roads, real signs:** streets, bends and cul-de-sacs meet level, bridges stand clear of the lanes beside them,
+  and road signs follow the State's own drawings.
+- **A drier north:** dusty grey-green leaves, brown litter under the oaks and haze over the hills.
+- **Motion blur:** a short streak at speed, which Settings can turn off.
 - **Busy streets:** about ninety kinds of small thing, all modelled, stand and lie where they would: bins, bags, mailboxes,
   meters, AC units, hoses, pots, hoops, hydrants, utility boxes, manholes, valve covers, bus stops and shelters, news racks,
   benches, trolleys, ice chests, café tables, signboards, skips, pallets, crates, and litter along the gutters.

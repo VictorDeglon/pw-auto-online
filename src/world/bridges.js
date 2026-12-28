@@ -68,7 +68,7 @@ export function buildBridges(THREE, scene, R, o) {
           const hj = R.profileAt(j, tq.s, terrainAt); if (!(Math.abs(hj - v[4]) < 1.0)) continue;
           const out = ((tq.cx - x) * -v[3] + (tq.cz - z) * v[2]) * sg > 0, dist = edge + far + (out ? tq.d : -tq.d), wj = roads[j][2] / 2 + R.sw[j] + 0.45, mid = dist > edge + wj ? edge + (dist - edge - wj) / 2 : dist / 2; // (halfway over the slot, or halfway between the two lines)
           if (dist < edge * 0.5) continue; return [Math.max(w2 * 0.5, Math.min(edge + 2, mid)), j]; } }
-        return [edge, -1]; }));
+        if (wall) return [edge, -1]; const k = sg > 0 ? 0 : 1, own = R.deckEdge(ri, v[5], k, terrainAt) - 0.45; return own < edge && R.deckEdge(ri, v[5], k + 2, terrainAt) < 0.25 ? [own + 0.45, ri] : [Math.min(edge, own), -1]; })); // (level with the lanes beside it: one road there, no barrier between)
       for (const k of [0, 1]) for (let i = 0; i < side.length; i++) { if (side[i][k][1] >= 0) continue; const a = i > 0 ? side[i - 1][k] : null, b = i + 1 < side.length ? side[i + 1][k] : null, c = i + 2 < side.length ? side[i + 2][k] : null, d = i > 1 ? side[i - 2][k] : null, q = !a || !b ? (a || b) : a[1] >= 0 && (b[1] >= 0 || (c && c[1] >= 0)) ? a : null, w = q && q[1] >= 0 ? q : !a && c && c[1] >= 0 ? c : !b && d && d[1] >= 0 ? d : null; if (w) side[i][k] = w.slice(); } // (a point or two missed at a joint: as beside it)
       // how far down each side's face goes: a girder's depth, or, a wall, into the ground at its foot
       const foot = S.map(v => [1, -1].map(sg => { if (!wall) return -DEPTH; let g = 1e9; for (const u of [edge + 0.3, edge + 1.5, edge + 3]) { const y = groundAt(v[0] - v[3] * sg * u, v[1] + v[2] * sg * u); if (y === y && y !== null) g = Math.min(g, y); } return g < 1e8 ? Math.min(-0.5, g - v[4] - 0.5) : -DEPTH; }));
@@ -78,25 +78,25 @@ export function buildBridges(THREE, scene, R, o) {
         const A = (u, dy) => [a[0] + an[0] * u, a[4] + dy, a[1] + an[1] * u], B = (u, dy) => [b[0] + bn[0] * u, b[4] + dy, b[1] + bn[1] * u];
         const ea = [side[i][0][0], side[i][1][0]], eb = [side[i + 1][0][0], side[i + 1][1][0]];
         kind0 = 5; top = null; quad(A(ea[0], -0.04), A(-ea[1], -0.04), B(-eb[1], -0.04), B(eb[0], -0.04), [0.58, 0.57, 0.55], UP); // the deck top under the asphalt: concrete shoulders
-        const inA = [0, 1].map(k => side[i][k][1] < 0 ? edge - root : ea[k]), inB = [0, 1].map(k => side[i + 1][k][1] < 0 ? edge - root : eb[k]);
+        const inA = [0, 1].map(k => side[i][k][1] < 0 ? ea[k] - root : ea[k]), inB = [0, 1].map(k => side[i + 1][k][1] < 0 ? eb[k] - root : eb[k]);
         kind0 = 4; if (!wall) quad(A(-inA[1], -DEPTH), A(inA[0], -DEPTH), B(inB[0], -DEPTH), B(-inB[1], -DEPTH), SOF, DOWN); // the soffit
         for (const k of [0, 1]) { const sg = k ? -1 : 1, ja = side[i][k][1], jb = side[i + 1][k][1];
           const OUT = [an[0] * sg, 0, an[1] * sg], IN = [-an[0] * sg, 0.4, -an[1] * sg];
-          if (ja < 0 && jb < 0) { // its own edge: fascia, and the barrier on top of it
-            if (wall) { kind0 = 1; top = [a[4], b[4]]; quad(A(sg * edge, foot[i][k]), A(sg * edge, 0.0), B(sg * edge, 0.0), B(sg * edge, foot[i + 1][k]), CON, OUT); }
-            else { kind0 = 0; top = [a[4], b[4]]; quad(A(sg * edge, -0.2), A(sg * edge, 0.0), B(sg * edge, 0.0), B(sg * edge, -0.2), CON, OUT); kind0 = 4; quad(A(sg * (edge - over), -0.3), A(sg * edge, -0.2), B(sg * edge, -0.2), B(sg * (edge - over), -0.3), SOF, DOWN);
-              kind0 = 0; top = [a[4] - 0.3, b[4] - 0.3]; quad(A(sg * inA[k], -DEPTH), A(sg * (edge - over), -0.3), B(sg * (edge - over), -0.3), B(sg * inB[k], -DEPTH), CON, [OUT[0], -0.3, OUT[2]]); }
+          if (ja < 0 && jb < 0) { const EA = ea[k], EB = eb[k]; // its own edge: fascia, and the barrier on top of it
+            if (wall) { kind0 = 1; top = [a[4], b[4]]; quad(A(sg * EA, foot[i][k]), A(sg * EA, 0.0), B(sg * EB, 0.0), B(sg * EB, foot[i + 1][k]), CON, OUT); }
+            else { kind0 = 0; top = [a[4], b[4]]; quad(A(sg * EA, -0.2), A(sg * EA, 0.0), B(sg * EB, 0.0), B(sg * EB, -0.2), CON, OUT); kind0 = 4; quad(A(sg * (EA - over), -0.3), A(sg * EA, -0.2), B(sg * EB, -0.2), B(sg * (EB - over), -0.3), SOF, DOWN);
+              kind0 = 0; top = [a[4] - 0.3, b[4] - 0.3]; quad(A(sg * inA[k], -DEPTH), A(sg * (EA - over), -0.3), B(sg * (EB - over), -0.3), B(sg * inB[k], -DEPTH), CON, [OUT[0], -0.3, OUT[2]]); }
             kind0 = 3; top = [a[4] + BARRIER_H, b[4] + BARRIER_H];
-            const e0 = edge - BARRIER_W * 1.3, e1 = edge, et = edge - BARRIER_W * 0.6;
-            quad(A(sg * e0, -0.02), A(sg * et, BARRIER_H), B(sg * et, BARRIER_H), B(sg * e0, -0.02), BAR, IN); // its traffic face (sloped, the Caltrans type 60)
-            quad(A(sg * et, BARRIER_H), A(sg * e1, BARRIER_H), B(sg * e1, BARRIER_H), B(sg * et, BARRIER_H), BAR, UP); // its top
-            quad(A(sg * e1, BARRIER_H), A(sg * e1, 0), B(sg * e1, 0), B(sg * e1, BARRIER_H), BAR, OUT); // its back, flush with the fascia
-            if (tube) { const y = PARAPET, T = [0.62, 0.63, 0.64], ut = edge - 0.17; kind0 = 8; top = null; // the steel tube, on a post every step
-              quad(A(sg * (ut + 0.06), y + 0.3), A(sg * (ut + 0.06), y + 0.42), B(sg * (ut + 0.06), y + 0.42), B(sg * (ut + 0.06), y + 0.3), T, OUT); quad(A(sg * (ut - 0.06), y + 0.3), A(sg * (ut - 0.06), y + 0.42), B(sg * (ut - 0.06), y + 0.42), B(sg * (ut - 0.06), y + 0.3), T, [-OUT[0], 0, -OUT[2]]);
-              quad(A(sg * (ut - 0.06), y + 0.42), A(sg * (ut + 0.06), y + 0.42), B(sg * (ut + 0.06), y + 0.42), B(sg * (ut - 0.06), y + 0.42), T, UP); quad(A(sg * (ut - 0.06), y + 0.3), A(sg * (ut + 0.06), y + 0.3), B(sg * (ut + 0.06), y + 0.3), B(sg * (ut - 0.06), y + 0.3), T, DOWN);
-              const q = A(sg * ut, y + 0.15); box(q[0], q[1], q[2], a[2], a[3], 0.05, 0.16, 0.06, T); }
-            const u = edge - BARRIER_W * 0.65; if (!run[k].length || run[k][0][3] !== BARRIER_W * 1.3) { flush(k); run[k].push([a[0] + an[0] * sg * u, a[1] + an[1] * sg * u, a[4], BARRIER_W * 1.3, a[4] + foot[i][k]]); }
-            run[k].push([b[0] + bn[0] * sg * u, b[1] + bn[1] * sg * u, b[4], BARRIER_W * 1.3, b[4] + foot[i + 1][k]]);
+            const e0 = -BARRIER_W * 1.3, e1 = 0, et = -BARRIER_W * 0.6; // (in from the edge)
+            quad(A(sg * (EA + e0), -0.02), A(sg * (EA + et), BARRIER_H), B(sg * (EB + et), BARRIER_H), B(sg * (EB + e0), -0.02), BAR, IN); // its traffic face (sloped, the Caltrans type 60)
+            quad(A(sg * (EA + et), BARRIER_H), A(sg * (EA + e1), BARRIER_H), B(sg * (EB + e1), BARRIER_H), B(sg * (EB + et), BARRIER_H), BAR, UP); // its top
+            quad(A(sg * (EA + e1), BARRIER_H), A(sg * (EA + e1), 0), B(sg * (EB + e1), 0), B(sg * (EB + e1), BARRIER_H), BAR, OUT); // its back, flush with the fascia
+            if (tube) { const y = PARAPET, T = [0.62, 0.63, 0.64], ut = -0.17; kind0 = 8; top = null; // the steel tube, on a post every step
+              quad(A(sg * (EA + ut + 0.06), y + 0.3), A(sg * (EA + ut + 0.06), y + 0.42), B(sg * (EB + ut + 0.06), y + 0.42), B(sg * (EB + ut + 0.06), y + 0.3), T, OUT); quad(A(sg * (EA + ut - 0.06), y + 0.3), A(sg * (EA + ut - 0.06), y + 0.42), B(sg * (EB + ut - 0.06), y + 0.42), B(sg * (EB + ut - 0.06), y + 0.3), T, [-OUT[0], 0, -OUT[2]]);
+              quad(A(sg * (EA + ut - 0.06), y + 0.42), A(sg * (EA + ut + 0.06), y + 0.42), B(sg * (EB + ut + 0.06), y + 0.42), B(sg * (EB + ut - 0.06), y + 0.42), T, UP); quad(A(sg * (EA + ut - 0.06), y + 0.3), A(sg * (EA + ut + 0.06), y + 0.3), B(sg * (EB + ut + 0.06), y + 0.3), B(sg * (EB + ut - 0.06), y + 0.3), T, DOWN);
+              const q = A(sg * (EA + ut), y + 0.15); box(q[0], q[1], q[2], a[2], a[3], 0.05, 0.16, 0.06, T); }
+            const u = EA - BARRIER_W * 0.65, uB = EB - BARRIER_W * 0.65; if (!run[k].length || run[k][0][3] !== BARRIER_W * 1.3) { flush(k); run[k].push([a[0] + an[0] * sg * u, a[1] + an[1] * sg * u, a[4], BARRIER_W * 1.3, a[4] + foot[i][k]]); }
+            run[k].push([b[0] + bn[0] * sg * uB, b[1] + bn[1] * sg * uB, b[4], BARRIER_W * 1.3, b[4] + foot[i + 1][k]]);
           } else if (ri < Math.max(ja, jb)) { // the median barrier, both faces sloped, on the line between the two
             const ma = ea[k], mb = eb[k], M = 0.3, T = 0.12; kind0 = 3; top = [a[4] + BARRIER_H, b[4] + BARRIER_H];
             quad(A(sg * (ma - M), -0.02), A(sg * (ma - T), BARRIER_H), B(sg * (mb - T), BARRIER_H), B(sg * (mb - M), -0.02), BAR, IN);

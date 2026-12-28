@@ -35,7 +35,7 @@ export function floraMaterial(THREE, U, level, lod) {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + VS).replace('#include <begin_vertex>', `vC2 = vec4(iC.rgb * 2.0, iC.a); vec3 transformed = flora(position, floraN(normal)); if (vF.y > 0.999 || vF.x < 0.001) transformed = vec3(0.0, -1e5, 0.0);`);
     if (!depth) sh.vertexShader = sh.vertexShader.replace('#include <beginnormal_vertex>', 'vec3 objectNormal = floraN(normal);');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vF; varying vec4 vC2;').replace(depth ? '#include <map_fragment>' : '#include <color_fragment>', depth ? DITHER : `${DITHER}
-      vec3 fc = vColor * vC2.rgb; { float leafy = vF.w < 0.4 ? 1.0 : vF.w > 0.6 ? 0.5 : 0.12, l = dot(fc, vec3(0.3, 0.6, 0.1)), dry = vC2.a * leafy * mix(0.55, 1.0, vF.z); fc = mix(fc, l * vec3(1.62, 1.22, 0.66), dry); } diffuseColor.rgb *= fc;`);
+      vec3 fc = vColor * vC2.rgb; { float leafy = vF.w < 0.4 ? 1.0 : vF.w > 0.6 ? 0.5 : 0.12, l = dot(fc, vec3(0.3, 0.6, 0.1)), dry = clamp(vC2.a * 0.8 + 0.28, 0.0, 1.0) * leafy * mix(0.55, 1.0, vF.z); fc = mix(fc, l * vec3(1.62, 1.22, 0.66), dry); float gr = smoothstep(0.85, 1.15, fc.g / max(max(fc.r, fc.b), 1e-4)); fc = mix(fc, dot(fc, vec3(0.3, 0.6, 0.1)) * vec3(1.2, 1.02, 0.6), gr * 0.6 * leafy); } diffuseColor.rgb *= fc;`);
     if (depth) return;
     sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nif (!gl_FrontFacing) { normal = normalize(vNormal); } // (both sides of a leaf take the light of the crown it is in)')
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
@@ -44,7 +44,7 @@ export function floraMaterial(THREE, U, level, lod) {
         reflectedLight.directDiffuse += directLight.color * back * thin * vec3(1.3, 1.2, 0.5) * BRDF_Lambert(diffuseColor.rgb); }
 #endif`);
   };
-  const m = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.62, metalness: 0, envMapIntensity: 0.8, side: THREE.DoubleSide, name: 'flora' + level }); m.onBeforeCompile = s => hook(s, false); m.customProgramCacheKey = () => 'flora1';
+  const m = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.62, metalness: 0, envMapIntensity: 0.8, side: THREE.DoubleSide, name: 'flora' + level }); m.onBeforeCompile = s => hook(s, false); m.customProgramCacheKey = () => 'flora2';
   const d = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide }); d.onBeforeCompile = s => hook(s, true); d.customProgramCacheKey = () => 'flora-depth1'; m.userData.depth = d; m.userData.leaf = true; m.userData.lod = uLod; return m;
 }
 export function createFlora({ THREE, scene, U, groundAt, plan, q = 1, month = 5, shadow = true, reach = 1 }) {

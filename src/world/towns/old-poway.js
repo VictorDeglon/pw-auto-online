@@ -1,7 +1,8 @@
 // Old Poway, the civic centre and Poway Road (zones 2, 3, 4 of docs/ZONES.md): what is so here and nowhere else. See docs/TOWNS.md, docs/towns/old-poway.md.
 import { partsFor, preview } from './old-poway/parts.js';
 import { depot } from './old-poway/depot.js';
-import { loop, train } from './old-poway/rail.js';
+import { loop } from './old-poway/rail.js';
+import { train } from './old-poway/trainrun.js';
 import { barn } from './old-poway/barn.js';
 import { hall, bandstand, plaza, museum, parking, nelson, porter, pottery, walks, market } from './old-poway/green.js';
 import { mercantile, rowN, rowS, packing, clinic, lot } from './old-poway/midland.js';
@@ -11,6 +12,7 @@ import { atLibrary, atCityHall, atSheriff, atFire } from './old-poway/people.js'
 import { west, westB, westLot, yard, station, teller, village, town, star, bucks, auto } from './old-poway/roadside.js';
 import { skip, look, plan, plants, CLEAR, STAND, LOTS } from './old-poway/rules.js';
 import { paint } from './old-poway/worn.js';
+import * as MAIN from './city/old-poway.js'; // the old main streets of La Mesa, Lemon Grove, El Cajon and Lakeside, built from the same kit
 const place = (id, x, z, r, fn, near, main, o = {}) => ({ id, x, z, r, near: r + 25, build(C) { const P = partsFor(C, id); fn(P); P.done({ near, main }); }, ...o });
 const PLACES = [{ id: 'depot', x: -126.2, z: -1074.7, r: 260, near: 330, build(C) { const P = partsFor(C, 'depot'); depot(P, 0, 0); P.done(); } },
     { id: 'barn', x: -132.5, z: -1178, r: 300, near: 360, build(C) { const P = partsFor(C, 'barn'); barn(P, C); P.done({ near: 60 }); } },
@@ -35,9 +37,10 @@ const PLACES = [{ id: 'depot', x: -126.2, z: -1074.7, r: 260, near: 330, build(C
 const together = (id, x, z, ids) => ({ id: id + '-all', x, z, r: 900, build(C) { for (const p of PLACES.filter(p => ids.includes(p.id))) { const group = new C.THREE.Group(); group.position.set(p.x - x, 0, p.z - z); C.group.add(group); p.build({ ...C, group, x: p.x, z: p.z, all: true }); } } });
 export default {
   id: 'old-poway',
-  boxes: [[-900, -1700, 600, -100], [-3200, -600, -900, 1000], [-900, -100, 1000, 1200]],
+  boxes: [[-900, -1700, 600, -100], [-3200, -600, -900, 1000], [-900, -100, 1000, 1200], ...MAIN.BOXES],
   regions: ['old-poway', 'town-center', 'civic-center'],
-  look, plan, skip, plants, paint,
-  clear: CLEAR, stand: STAND, lots: LOTS, // (stand: the game's car parks lay no stall there; lots: car parks the map lacks. Both asked for in the notes, harmless until then)
-  places: [...PLACES, ...(preview() ? [together('midland', -84, -960, ['mercantile', 'row-n', 'row-s', 'packing', 'market']), together('park', -165, -1100, ['depot', 'barn', 'loop', 'train', 'hall', 'green', 'museum', 'market']), together('road', -658, 380, ['town', 'star', 'bucks', 'auto']), together('west', -2850, 930, ['west', 'west-b', 'west-signs', 'yard', 'village', 'teller', 'station']), together('civic', -1000, 500, ['library', 'sheriff', 'city-hall', 'fire', 'centre', 'pool', 'courts'])] : [])],
+  look: (o, S) => MAIN.onMain(o.x, o.z) ? undefined : look(o, S), plan: (P, o, S) => MAIN.onMain(o.x, o.z) ? P : plan(P, o, S), skip: (f, x, z) => MAIN.skip(f, x, z) || skip(f, x, z),
+  plants: (add, U) => { plants(add, U); MAIN.plants(add); }, paint,
+  clear: [...CLEAR, ...MAIN.STANDS], stand: [...STAND, ...MAIN.STANDS], lots: LOTS, // (stand: the game's car parks lay no stall there; lots: car parks the map lacks. Both asked for in the notes, harmless until then)
+  places: [...PLACES, ...MAIN.PLACES, ...(preview() ? [together('midland', -84, -960, ['mercantile', 'row-n', 'row-s', 'packing', 'market']), together('park', -165, -1100, ['depot', 'barn', 'loop', 'train', 'hall', 'green', 'museum', 'market']), together('road', -658, 380, ['town', 'star', 'bucks', 'auto']), together('west', -2850, 930, ['west', 'west-b', 'west-signs', 'yard', 'village', 'teller', 'station']), together('civic', -1000, 500, ['library', 'sheriff', 'city-hall', 'fire', 'centre', 'pool', 'courts'])] : [])],
 };
