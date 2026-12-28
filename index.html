@@ -787,7 +787,7 @@ import { setGroundTint, setGroundLand, setPoolHoles, setPadCuts, TRACK_U, SHORE_
 import { createPress } from './src/nature/press.js';
 import { createPaint } from './src/nature/paint.js'; // worn paths, dry edges, gopher mounds: the masks painted over the grass
 import { dedupePools } from './src/world/pools.js';
-import { installPress, press, PRESS } from './src/texpress.js'; import { capPictures, leanLoader, packCanvas, idle, LEAN } from './src/lean.js';
+import { installPress, press, PRESS } from './src/texpress.js'; import { capPictures, leanArrays, leanLoader, packCanvas, idle, LEAN } from './src/lean.js';
 import { createPads, clipRect, fenceKind, levelWall } from './src/world/pads.js';
 import { brandLogo, brandKeyOf } from './src/world/plazas/brands.js';
 import { createTracks } from './src/world/tracks.js';
@@ -924,7 +924,7 @@ const postLevel = () => { try { const v = localStorage.getItem(POST_KEY); if (v 
 // full-screen triangle pair, and 4 samples of colour and depth there were memory and a resolve a frame for nothing
 fastSkeletons(THREE);
 const renderer = new THREE.WebGLRenderer({ antialias: GFX.aa && postLevel() === 0, stencil: false, powerPreference: 'high-performance' });
-capPictures(THREE, renderer, GFX.tex); Object.assign(LEAN, GFX.lean); if (!/[?&]nopress\b/.test(location.search)) installPress(THREE, renderer); // (src/lean.js: no more on the card than the machine has memory for)
+capPictures(THREE, renderer, GFX.tex); leanArrays(THREE, renderer); Object.assign(LEAN, GFX.lean); if (!/[?&]nopress\b/.test(location.search)) installPress(THREE, renderer); // (src/lean.js: no more on the card than the machine has memory for)
 if (window.__MEM) { const P = renderer.properties, get = P.get, T = window.__TEX = new Map(); P.get = o => { if (o && o.isTexture && !T.has(o.uuid)) T.set(o.uuid, new WeakRef(o)); return get(o); }; } // (?memtrace: every texture there is, tools/perf/census.js)
 const scaleStep = makeScaler(GFX, r => renderer.setPixelRatio(r)); // dynamic resolution
 renderer.setSize(innerWidth, innerHeight);
@@ -1497,7 +1497,7 @@ class GB {
     if (W) g.setAttribute('aWL', new THREE.BufferAttribute(W.slice(0, n), 1));
     if (ED) g.setAttribute('aEd', new THREE.BufferAttribute(ED.slice(0, n * 3), 3));
     g.computeBoundingSphere();
-    if (free) { for (const k in g.attributes) if (k !== 'position' || !this.k) g.attributes[k].onUpload(dropArray); g.index.onUpload(dropArray); } // (k: buildings keep ranges into it, so a collapse can move them)
+    if (free) { for (const k in g.attributes) if (k !== 'position' || !this.k) g.attributes[k].onUpload(freeArray); g.index.onUpload(freeArray); } // (k: buildings keep ranges into it, so a collapse can move them)
     const m = new THREE.Mesh(g, mat); m.castShadow = shadow; m.receiveShadow = true; m.matrixAutoUpdate = false; m.updateMatrix();
     this._mesh = m; for (const b of [this.p, this.n, this.c, this.uv, this.f, this.m]) if (b) { f32Give(b.a); b.a = NO_F32; } this.p = this.n = this.c = this.uv = this.f = this.m = null; // buildings keep vertex ranges into this mesh (collapse); the builders' own copies go
     return m;
@@ -1511,6 +1511,7 @@ class GB {
 function rangeIn(g, a, e) { const M = g._at; return M ? [M[a], M[e]] : [a, e]; }
 const KEEP_ARRAYS = /[?&]audit\b/.test(location.search); // the ground audit reads every mesh's vertices (tools/audit/ground-audit.js)
 function dropArray() { if (!KEEP_ARRAYS) this.array = null; }
+function freeArray() { if (KEEP_ARRAYS) return; const a = this.array; this.array = null; if (a && a.buffer.transfer) a.buffer.transfer(0); } // (an array nobody else has, given back at once: left to the garbage collector they piled up to a gigabyte while the town was built round you)
 // its arrays are gone, so the GPU has the only copy: never dispose it and draw it again (the chunks pinned at the start spots stay built however far you go)
 function gpuOnly(g) { if (g.index && !g.index.array) return true; for (const k in g.attributes) { const a = g.attributes[k]; if (!a.isInterleavedBufferAttribute && !a.array) return true; } return false; }
 // triangle whose winding is flipped so its normal agrees with the hint (hx,hy,hz)
@@ -1652,7 +1653,7 @@ let POLY_HOLD = null; // an outer tile being built keeps its walls out of the co
 function addPoly(flat, base, top) {
   let minx = 1e9, maxx = -1e9, minz = 1e9, maxz = -1e9;
   for (let i = 0; i < flat.length; i += 2) { minx = Math.min(minx, flat[i]); maxx = Math.max(maxx, flat[i]); minz = Math.min(minz, flat[i + 1]); maxz = Math.max(maxz, flat[i + 1]); }
-  const idx = polys.length; polys.push({ p: Array.from(flat), base, top, minx, maxx, minz, maxz, stamp: 0 });
+  const idx = polys.length; polys.push({ p: Array.isArray(flat) ? flat.slice() : Array.from(flat), base, top, minx, maxx, minz, maxz, stamp: 0 });
   if (POLY_HOLD) POLY_HOLD.push(idx); else gridAdd(minx, minz, maxx, maxz, 'b', idx);
 }
 function releasePolys(list) { for (const i of list) { const P = polys[i]; if (P && !P.gone) gridAdd(P.minx, P.minz, P.maxx, P.maxz, 'b', i); } list.length = 0; }
@@ -3979,7 +3980,7 @@ async function plantNature() {
   if (ROADS) for (const b of bankPlants({ roads: D.roads, zones: REBUILT, side: ri => [ROADS.sw[ri] || 0, ROADS.trailSide ? ROADS.trailSide(ri) : 0], groundAt, homes: (x, z) => buildingsNear(x, z, 45).length > 0 })) SETPLANTS.push(b);
   townPlants(q => SETPLANTS.push(q), { heightAt: groundAt, offLimits }); bakePut(setKey, SETPLANTS.slice(setN)); }
   for (const g of shoreStones(LAKE_LAND, (x, z, r) => !offLimits(x, z, r) && !buildingsNear(x, z, r + 2).length)) SETPLANTS.push(g); // granite along the lakes' banks
-  for (const g of SETPLANTS) if (inCorePhoto(g.x, g.z)) (tileOf(g.x, g.z).set ||= []).push(g); // (the others go in with their outer tile: plantTile)
+  { let k = 0; for (const g of SETPLANTS) if (inCorePhoto(g.x, g.z)) (tileOf(g.x, g.z).set ||= []).push(g); else SETPLANTS[k++] = g; SETPLANTS.length = k; } // (the others go in with their outer tile: plantTile)
   const seedOf = (t, k) => (((t.i * 73856093) ^ (t.j * 19349663) ^ (k * 83492791)) >>> 0) % 2147483646 + 1;
   // a patch of gazania (Poly Haven, CC0: the yellow and orange daisy of SoCal front beds and banks), n clumps round x, z
   const GZ = NATURE.lib.species.get('gazania'); let nGz = 0;
@@ -4025,6 +4026,7 @@ async function plantNature() {
       if (sc && V.add(sp, g.x, rootY(groundAt, g.x, g.z, sp, sc, GV) - 0.05, g.z, rr() * TAU, sc, vi, g.t.map((v, k) => v * t0[k]))) { col.push(g.x, g.z, sp, idx); counts.grove = (counts.grove || 0) + 1; }
     }
     for (let k = 0; k < col.length; k += 4) { const ti = treeC.length / 2; treeC.push(col[k], col[k + 1]); gridAdd(col[k], col[k + 1], col[k], col[k + 1], 't', ti); addProp({ kind: 'tree', x: col[k], z: col[k + 1], ti, veg: [col[k + 2], col[k + 3]], alive: true }); }
+    t.trees = t.rocks = t.gardens = t.set = t.groves = null; // (planted)
   };
   // ---- brush, bushes, pebbles, stones and dead branches over the cover map (the photo's brush and bare dirt)
   const FEAT = { potato: 0.6, low: 0.8, medium: 1.3, high: 1.7, ultra: 2.2 }[GFX.id] || 1, fs = 1 / Math.sqrt(FEAT); // ground detail (pebbles, stones, dead branches) by preset: denser on stronger machines
@@ -4166,7 +4168,7 @@ async function plantNature() {
       try { if (!t.a) await plantA(t); if (NATURE.cover && !t.b) await plantB(t); await show(); } catch (e) { console.warn('[nature] tile', t.i, t.j, e); t.a = t.b = true; }
       if (++n % 4 === 0) await tick();
     }
-    bakePut(treeKey, { state: F.state, radius: F.radius }); // for the next visit
+    bakePut(treeKey, { state: F.state, radius: F.radius }); F.free(); // for the next visit
     console.info('[nature] map planted in', ((performance.now() - t0) / 1000).toFixed(1) + 's:', counts, 'scatter', sc, 'trees filtered', F.stats, 'ground cover instances', NATURE.gc ? NATURE.gc.instances : 0);
   })();
   console.info('[nature] the tiles round you are planted; the rest of the map streams in');
@@ -4670,7 +4672,7 @@ async function buildWorld() {
   { const g = new Map(); for (const p of D.pools || []) { const k = Math.floor(p[0] / 64) * 4096 + Math.floor(p[1] / 64); let a = g.get(k); if (!a) g.set(k, a = []); a.push(p); } POOL_GRID = g; }
   BCLS = await BCLASS_P; if (BCLS && BCLS.cls && CORE_FILL && BCLS.cls.length + CORE_FILL.b.length === D.buildings.length) for (const k of ['cls', 'lev', 'roof']) if (BCLS[k]) BCLS[k] += (k === 'lev' ? '0' : '.').repeat(CORE_FILL.b.length); /* (the filled-in ones: nothing known) */ if (BCLS && BCLS.cls && BCLS.cls.length !== D.buildings.length) { console.warn('[bclass] for another poway-data.js: not used'); BCLS = null; }
   const KEEP = lotKeep(), LOTS = []; // every house first, then the lots round them
-  const padKey = bakeKey('pads', D.buildings.length, D.roads.length, (D.pools || []).length, 'lots-1'); PADS_PRE = PADS ? await bakeGet(padKey) : null;
+  const padKey = bakeKey('pads', D.buildings.length, D.roads.length, (D.pools || []).length, 'lots-2'); PADS_PRE = PADS ? await bakeGet(padKey) : null;
   let tB = performance.now(), bi = -1; for (const b of D.buildings) { bi++; if (PHS.phsSkipFlat(b[2]) || onWorks((b[2][0] + b[2][4]) / 2, (b[2][1] + b[2][5]) / 2)) continue; /* (the plant's tanks are its own: waterworks.js) */ { const f = addBuilding(b, true, BCX, bi, KEEP); if (f) LOTS.push(f); } ++count; if (performance.now() - tB > 40) { progress(`Raising buildings… ${count.toLocaleString()}`); await tick(); tB = performance.now(); } } // PHS; drawn chunk by chunk near you (lazyOf)
   for (const f of LOTS) { f(); if (performance.now() - tB > 40) { progress('Laying out the yards…'); await tick(); tB = performance.now(); } }
   if (PADS && !PADS_PRE) bakePut(padKey, PADS_OUT); PADS_PRE = PADS_OUT = null;
