@@ -6,6 +6,7 @@
 // The nearest dozen of a kind are the whole thing; farther off a light copy of the same outline, as bright.
 import { lampBlocks, farLamps } from '../../lampwork.js';
 import { blockMaterial } from '../../blocks.js';
+import { lampSet, shine } from './lamplight.js';
 export const LAMP = { name: 'set:ring-lamp', customProgramCacheKey: () => '' }; // the bin of a yard the lamps' places are kept in: moved about with everything else that is built there
 const KIND = ['spanish', 'coach', 'barn', 'updown', 'jelly', 'sign', 'pack', 'hung', 'bulb', 'can'], NEAR = 24, MOST = 14, TAU = Math.PI * 2;
 export const lampAt = (B, kind, x, y, z, nx = 0, nz = 1, k = 1, on = true) => { let b = B.bins.get(LAMP); if (!b) B.bins.set(LAMP, b = { p: [], n: [], c: [], u: [], e: [], raw: true }); b.p.push(x, y, z); b.n.push(nx, 0, nz); b.c.push(KIND.indexOf(kind), k, on ? 0 : 1); b.u.push(0, 0); };
@@ -63,10 +64,10 @@ export function hangLamps(C, B, S) {
   for (let i = 0; i < b.p.length; i += 3) { const kind = KIND[b.c[i]], k = b.c[i + 1], out = b.c[i + 2] > 0.5, id = kind + '|' + k + (out ? '|out' : ''), l = Math.hypot(b.n[i], b.n[i + 2]) || 1; let s = Q.sets.get(id); if (!s) Q.sets.set(id, s = { kind, k, out, at: [] }); s.at.push({ x: b.p[i], y: b.p[i + 1], z: b.p[i + 2], nx: b.n[i] / l, nz: b.n[i + 2] / l, d: 0 }); } Q.stale = true;
 }
 function street(C, S) {
-  const { THREE, K, group } = C, time = S.lampTime || (S.lampTime = { value: 0 }), mat = S.lampMat || (S.lampMat = hot(blockMaterial({ value: K.T && K.T.wear ? K.T.wear.c : null }, C.night, time), 1)), dead = S.lampDead || (S.lampDead = hot(blockMaterial({ value: K.T && K.T.wear ? K.T.wear.c : null }, { value: 0 }, time), 0)), Q = { sets: new Map(), stale: true }, M = new THREE.Matrix4(); let was = [1e9, 1e9];
+  const { THREE, K, group } = C, time = S.lampTime || (S.lampTime = { value: 0 }), mat = S.lampMat || (S.lampMat = hot(blockMaterial({ value: K.T && K.T.wear ? K.T.wear.c : null }, C.night, time), 1)), dead = S.lampDead || (S.lampDead = hot(blockMaterial({ value: K.T && K.T.wear ? K.T.wear.c : null }, { value: 0 }, time), 0)), Q = { sets: new Map(), stale: true, group, x: C.x, z: C.z }, M = new THREE.Matrix4(); let was = [1e9, 1e9]; lampSet(Q);
   const put = () => { const ball = new THREE.Box3(), v = new THREE.Vector3(); for (const s of Q.sets.values()) for (const q of s.at) ball.expandByPoint(v.set(q.x, q.y, q.z)); const round = ball.getBoundingSphere(new THREE.Sphere()); round.radius += 1;
     for (const s of Q.sets.values()) for (const far of [0, 1]) { const k = far ? 'B' : 'A'; if (s[k]) { group.remove(s[k]); s[k].dispose(); } const m = s[k] = new THREE.InstancedMesh(model(THREE, S, s.kind, s.k, far), s.out ? dead : mat, far ? s.at.length : Math.min(MOST, s.at.length)); m.name = 'ring:lamp:' + s.kind + (far ? ':far' : ''); m.boundingSphere = round; m.receiveShadow = true; group.add(m); } Q.stale = false; };
   const deal = (x, y, z) => { was = [x, z]; for (const s of Q.sets.values()) { for (const q of s.at) q.d = Math.hypot(q.x - x, q.y - y, q.z - z); s.at.sort((p, q) => p.d - q.d); let a = 0, n = 0; const most = Math.min(MOST, s.at.length); for (const q of s.at) { M.set(q.nz, 0, q.nx, q.x, 0, 1, 0, q.y, -q.nx, 0, q.nz, q.z, 0, 0, 0, 1); if (q.d < NEAR && a < most) s.A.setMatrixAt(a++, M); else s.B.setMatrixAt(n++, M); }
     for (const [m, c] of [[s.A, a], [s.B, n]]) { m.count = c; m.visible = c > 0; m.instanceMatrix.needsUpdate = true; } } };
-  C.each((dt, n, you) => { time.value = performance.now() / 1000 % 3600; if (!you) return; const x = you.x - C.x, z = you.z - C.z; if (Q.stale) { put(); was = [1e9, 1e9]; } if (Math.hypot(x - was[0], z - was[1]) > 3) deal(x, you.y ?? 0, z); }); return Q;
+  C.each((dt, n, you) => { time.value = performance.now() / 1000 % 3600; if (!you) return; shine(you, n); const x = you.x - C.x, z = you.z - C.z; if (Q.stale) { put(); was = [1e9, 1e9]; } if (Math.hypot(x - was[0], z - was[1]) > 3) deal(x, you.y ?? 0, z); }); return Q;
 }
