@@ -1,6 +1,7 @@
 // The engine barn: a tall gable over two tracks, a lower slope over a third at its left, a wing with its own gable set back beside that, a shed beside the wing, and a lean-to
 // down the right side, set back too. Its outline comes from the public aerial, its heights and the way its doors hang from a photograph whose lens is known (docs/towns/old-poway.md).
 // The bench: the place's own metres, the floor at 0. South (the yard) is +z.
+import { trough } from './water.js';
 import { ROOM, C, rgb } from './parts.js';
 import { weather } from './stains.js';
 import { CAR, wheelset, yard } from './rail.js';
@@ -12,6 +13,7 @@ const STEEL = { rough: 0.62, metal: 0.3, rust: 0.22 }, OLD = { bare: 1, grime: 0
 
 export function barn(P, C0) {
   const X = x => x - C0.x, Z = z => z - C0.z, fl = P.gy(X(-134.5), Z(-1174)) + 0.16;
+  trough(P, X(-122.75), Z(-1166.9), 0.05); // for the horses that used to come, in the corner by the lean-to
   // west to east: shed, wing (its ridge), the lower bay, the gable (its ridge), the lean-to; south to north: front, lean-to's front, wing's front, shed's front, back
   const g = { sw: X(-143.9), ww: X(-140.9), wr: X(-136.7), we: X(-132.5), a: X(-137.3), b: X(-133.3), r: X(-128.9), c: X(-124.5), e: X(-121.6), z1: Z(-1162), ze: Z(-1168), zw: Z(-1170.8), zs: Z(-1177.5), z0: Z(-1185.7), h: 6.6, rise: 2.0, la: 4.86, lb: 6.42, le: 5.22, wh: 6.02, wrise: 1.86, sa: 4.3, sb: 5.4, tr: [-135.2, -130.6, -127.3].map(X) };
   // the doors: [middle, width, height, how far the left and the right leaf stand open (turns of half a circle)]
@@ -61,9 +63,9 @@ export function barn(P, C0) {
     // ---- what stops you
     const T = 0.12, B = (a, b, c, d) => P.block(a, b, c, d, -1, g.h); for (const [x, p, q] of [[g.a, g.zw, g.z1], [g.c, g.ze, g.z1], [g.e, g.z0, g.ze], [g.ww, g.zs, g.zw], [g.sw, g.z0, g.zs]]) B(x - T, x + T, p, q); B(g.ww, g.a, g.zw - T, g.zw + T); B(g.c, g.e, g.ze - T, g.ze + T); B(g.sw, g.ww, g.zs - T, g.zs + T);
     for (const [z, list, p, q] of [[g.z1, S, g.a, g.c], [g.z0, N, g.sw, g.e]]) { const E = [p, ...list.flatMap(d => [d[0] - d[1] / 2, d[0] + d[1] / 2]), q]; for (let i = 0; i < E.length; i += 2) if (E[i + 1] - E[i] > 0.05) B(E[i], E[i + 1], z - T, z + T); for (const d of list) if (!d[3]) B(d[0] - d[1] / 2, d[0] + d[1] / 2, z - 0.06, z + 0.06); }
-    P.under(share, () => hall(P, g, share, fl));
+    P.under(share, () => P.later(() => hall(P, g, share, fl)));
   });
-  yard(P, C0); barnYard(P); barnGreen(P);
+  P.later(() => yard(P, C0)); P.later(() => barnYard(P)); barnGreen(P);
 }
 
 // under a gable the wet comes down from the rake in tongues, longer where the boards lie open

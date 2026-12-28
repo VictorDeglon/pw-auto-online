@@ -12,6 +12,7 @@
 //   dof     depth of field in the realistic look: the widest blur of the far field, in pixels at 1080p (0 = none)
 //   clouds  clouds with depth (src/clouds.js): the width of their sky maps in pixels (none: flat ones, drawn in the sky's shader)
 //   pom     parallax on the walls' stone, brick, block and siding, close up (src/world/surfaces.js)
+//   tex     pictures are at most this many pixels a side on the card (none: as they come), lean: how much of their full size the baked sheets are (src/lean.js)
 //   vol     steps of the light-in-the-air march (src/volumetrics.js; 0 = none), volDiv its resolution (1 / n)
 // With nothing chosen in Settings the preset follows the machine (makeGovernor): one that can't hold its frame rate even
 // at the lowest render scale steps down a preset, at once for what can change while playing and fully from the next
@@ -20,11 +21,11 @@ const KEY = 'pw-auto-online-gfx', KEY_AUTO = 'pw-auto-online-gfx-auto';
 
 export const PRESETS = {
   potato: { label: 'Potato', note: 'Old laptops and school Chromebooks. No shadows or grass, short view, few people.',
-    scale: 0.6, minScale: 0.45, aa: false, shadows: 0, grass: 0, view: 750, peds: 26, traffic: 18, parked: 14, pool: 5, pedDraw: 80, veg: 900, fps: 60, look: 0, ibl: 0, atmos: 0, ao: 0, csm: 0, lod: 0.6, vol: 0 },
+    tex: 512, lean: { sheets: 0.6, near: 0.5, walls: 256, ground: 0.5 }, scale: 0.6, minScale: 0.45, aa: false, shadows: 0, grass: 0, view: 750, peds: 26, traffic: 18, parked: 14, pool: 5, pedDraw: 80, veg: 900, fps: 60, look: 0, ibl: 0, atmos: 0, ao: 0, csm: 0, lod: 0.6, vol: 0 },
   low: { label: 'Low', note: 'Integrated graphics. Light grass, no shadows.',
-    scale: 0.8, minScale: 0.55, aa: false, shadows: 0, grass: 0.35, view: 1100, peds: 44, traffic: 34, parked: 26, pool: 8, pedDraw: 100, veg: 1400, fps: 60, look: 1, ibl: 0, atmos: 0, ao: 0, csm: 0, lod: 0.8, vol: 0 },
+    tex: 512, lean: { sheets: 0.72, near: 0.5, walls: 256, ground: 0.5 }, scale: 0.8, minScale: 0.55, aa: false, shadows: 0, grass: 0.35, view: 1100, peds: 44, traffic: 34, parked: 26, pool: 8, pedDraw: 100, veg: 1400, fps: 60, look: 1, ibl: 0, atmos: 0, ao: 0, csm: 0, lod: 0.8, vol: 0 },
   medium: { label: 'Medium', note: 'Most laptops. Shadows on, contact shade, grass at medium density, sky reflections, bloom and haze.',
-    scale: 1, minScale: 0.7, aa: true, shadows: 1024, grass: 0.9, view: 1500, peds: 64, traffic: 48, parked: 42, pool: 12, pedDraw: 120, veg: 2000, fps: 60, look: 3, msaa: 0, ibl: 128, atmos: 1, ao: 6, csm: 2, casc: { near: 1024, far: 1536, nearHalf: 30, farHalf: 200, taps: [6, 10] }, lod: 1, vol: 12, volDiv: 4, blur: 6, clouds: 1024 },
+    tex: 2048, scale: 1, minScale: 0.7, aa: true, shadows: 1024, grass: 0.9, view: 1500, peds: 64, traffic: 48, parked: 42, pool: 12, pedDraw: 120, veg: 2000, fps: 60, look: 3, msaa: 0, ibl: 128, atmos: 1, ao: 6, csm: 2, casc: { near: 1024, far: 1536, nearHalf: 30, farHalf: 200, taps: [6, 10] }, lod: 1, vol: 12, volDiv: 4, blur: 6, clouds: 1024 },
   high: { label: 'High', note: 'Gaming laptops and desktops. Adds finer contact shade and sharper shadows near you.',
     scale: 1.5, minScale: 0.85, aa: true, shadows: 2048, grass: 1.4, view: 2300, peds: 80, traffic: 60, parked: 56, pool: 14, pedDraw: 150, veg: 2400, fps: 60, look: 3, msaa: 4, ibl: 256, atmos: 1, ao: 10, csm: 2, lod: 1.3, vol: 18, volDiv: 2, blur: 9, dof: 4, pom: 1, clouds: 1536 },
   ultra: { label: 'Ultra', note: 'Strong desktop GPUs. Dense grass, crisp shadows, longest view.',
@@ -55,6 +56,8 @@ export function loadGfx() {
   const id = PRESETS[q] ? q : brick ? 'potato' : s && PRESETS[s.preset] ? s.preset : a && PRESETS[a.id] && a.from === detected ? a.id : detected; // (a new guess for this machine forgets the old adjustment)
   return { id, auto, detected, tier: id, dynamic: s ? s.dynamic !== false : true, ...PRESETS[id] };
 }
+// the graphics gave out: the next load goes a preset lower, whoever chose this one. Its label, or null at the lowest
+export function lowerNext(G) { const i = ORDER.indexOf(G.id); if (i < 1) return null; const id = ORDER[i - 1]; if (G.auto) saveAuto(id, G.detected); else saveGfx(id, G.dynamic); return PRESETS[id].label; }
 function saveAuto(id, from) { try { localStorage.setItem(KEY_AUTO, JSON.stringify({ id, from, at: Date.now() })); } catch (e) { } }
 export function saveGfx(id, dynamic) { try { localStorage.setItem(KEY, JSON.stringify({ preset: id, dynamic })); } catch (e) { } }
 

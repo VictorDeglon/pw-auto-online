@@ -313,11 +313,11 @@ export function planBuilding(S, o) {
   // storeys
   if (type === TYPE.house) floors = h > 6.4 ? 2 : 1;
   else if (type === TYPE.row) floors = h >= 9 ? 3 : 2;
-  else if (type === TYPE.apartment) { floors = Math.max(2, Math.min(7, Math.round((h - 0.6) / 2.9))); storey = 2.9; }
-  else if (type === TYPE.office) { storey = 3.8; floors = Math.max(2, Math.min(7, Math.round(h / 3.8))); }
+  else if (type === TYPE.apartment) { floors = Math.max(2, Math.min(30, Math.round((h - 0.6) / (h > 24 ? 3.1 : 2.9)))); storey = 2.9; }
+  else if (type === TYPE.office) { storey = 3.8; floors = Math.max(2, Math.min(30, Math.round(h / 3.8))); }
   else if (type === TYPE.shop || type === TYPE.strip) floors = h > 7.8 ? 2 : 1;
   else if (type === TYPE.civic) { storey = 4; floors = h > 8.4 ? 2 : 1; }
-  else if (type === TYPE.hotel) { floors = Math.max(2, Math.min(6, Math.round((h - 0.6) / 3.0))); storey = 3.0; }
+  else if (type === TYPE.hotel) { floors = Math.max(2, Math.min(30, Math.round((h - 0.6) / (h > 21 ? 3.2 : 3.0)))); storey = 3.0; }
   else if (type === TYPE.deck) { storey = 3.1; floors = Math.max(2, Math.min(8, Math.round(h / 3.1))); }
   const lev = o.lev > 0 ? o.lev : 0; // the map's building:levels, where it gives them (no more than the height holds)
   if (lev && type !== TYPE.canopy && type !== TYPE.shed && type !== TYPE.garage) floors = Math.max(1, Math.min(lev, Math.max(1, Math.round(h / 2.7)), type === TYPE.house ? 2 : 12));
@@ -595,7 +595,7 @@ const LAMP_W = { coach: 'wash0', spanish: 'wash0', jelly: 'wash0', updown: 'wash
 export const lampOf = (look, r) => { const k = (LAMP_OF[look] || LAMP_ANY).find(q => r <= q[1])[0]; return ['lamp-' + k, LAMP_W[k]]; };
 const pickN = (w, k, b, n) => { const x = w * k + b; return Math.floor((x - Math.floor(x)) * n); };
 export function openings(o) {
-  const { style, role, fH } = o, own = ownOf(o.seed), floors = Math.max(1, Math.min(7, o.floors)), main = role === 1, front = main || role === 3, back = role === 2, out = []; // (3: a street wall beside the main one, windows but no door)
+  const { style, role, fH } = o, own = ownOf(o.seed), floors = Math.max(1, Math.min(31, o.floors)), main = role === 1, front = main || role === 3, back = role === 2, out = []; // (3: a street wall beside the main one, windows but no door)
   if (style === 0 || style === 5 || style === 7) { // a house, apartments, a hall, townhouses (a unit at a time on the street and back walls)
     const unit = style === 7 && (front || back) ? Math.max(1, Math.floor(o.len / 6.5 + 0.5)) : 1, uw = o.len / unit;
     for (let ui = 0; ui < unit; ui++) {
@@ -658,7 +658,7 @@ export function facadeKit(frames, roles, P, o) {
   const deck = P.split && P.split.deck ? walls.filter(w => w.i < 0 && w.f.gableEnd && w.role !== 1 && w.f.len >= 4).sort((a, b) => (b.role === 2) - (a.role === 2))[0] : null;
   walls.forEach(({ f, i, role, seed, gBit, fH, floors, minV }) => {
     if (f.len < 1) return;
-    const ops = openings({ style: o.style, role, len: f.len, fH, floors, seed, gBit, gSide: o.gSide }).filter(p => p.v0 >= minV);
+    const ops = openings({ style: o.style, role, len: f.len, fH, floors, seed, gBit, gSide: o.gSide }).filter(p => p.v0 >= minV && !(p.k === 'win' && p.fl > 11)); // (above the twelfth floor the wall's own painted windows do)
     const own = ownOf(seed), cut = rec && role !== 2, free = (u0, u1, v0, v1) => u0 > 0.25 && u1 < f.len - 0.25 && !ops.some(q => q.u1 + 0.2 > u0 && q.u0 - 0.2 < u1 && q.v1 + 0.15 > v0 && q.v0 - 0.15 < v1);
     for (const p of ops) { // the real windows and doors, where the shader paints them: set back in the wall where the opening is cut
       const w = p.u1 - p.u0, h = p.v1 - p.v0, uc = (p.u0 + p.u1) / 2, sunk = cut && p.u0 > 0.05 && p.u1 < f.len - 0.05, niche = sunk && p.k === 'door' && rec.alcove && role === 1;

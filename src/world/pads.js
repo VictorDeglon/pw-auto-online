@@ -26,7 +26,7 @@
 //   pad: { cx, cz, tx, tz, hu, hv (centre, along, half sizes along and across), y, r, rm (corner radius, which
 //          corners), g (a stair's slope along), corners: [[x, z] x 4], outline: [[x, z]] }
 //   wall: { ax, az, tx, tz, nx, nz (into the yard), len, kind, top, gate, gw (its width), gy (its sill), step,
-//          pieces: Float32Array [s0, s1, lo, mid] per piece } (mid: the higher ground there; the fence stands top over it)
+//          pieces: [s0, s1, lo, mid] per piece } (mid: the higher ground there; the fence stands top over it)
 //   flight: { x, z, tx, tz (the top's centre, down the run), w, n, tread, y0, y1, side (the one cheek wall's side, or 0
 //          for both), landing: [x, z, tx, tz, y] | undefined }
 //   plants: [[species, x, z, scale (0: a tree's own size)]]
@@ -39,11 +39,12 @@ export function fenceKind(look, rural, r) {
   return look === 'estate' ? (r() < 0.6 ? 'stone' : 'pilaster') : look === 'spanish' ? (r() < 0.7 ? 'pilaster' : 'block') : look === 'ranch' ? (rural ? (r() < 0.6 ? 'rail' : 'wood') : r() < 0.55 ? 'wood' : 'block')
       : look === 'cottage' || look === 'bungalow' ? (r() < 0.6 ? 'wood' : 'vinyl') : look === 'modern' ? 'block' : r() < 0.4 ? 'wood' : r() < 0.2 ? 'vinyl' : r() < 0.5 ? 'pilaster' : 'block'; // (tract yards: cedar boards most of all)
 }
+const mm = v => Math.round(v * 1000) / 1000; // (a wall's pieces are kept to the millimetre in a plain array: 150,000 typed arrays of four numbers took 60 MB)
 // a level lot's fence from a to b as a wall of the kind above, in 2.4 m pieces stepped with the ground (hAt)
-export function levelWall([x0, z0, x1, z1, gate], kind, hAt) {
-  const len = Math.hypot(x1 - x0, z1 - z0); if (len < 0.5) return null; const tx = (x1 - x0) / len, tz = (z1 - z0) / len, n = Math.max(1, Math.round(len / 2.4)), pieces = new Float32Array(n * 4), g = gate && len >= 1.4;
+export function levelWall(f, kind, hAt) {
+  const [x0, z0, x1, z1, gate] = f;   const len = Math.hypot(x1 - x0, z1 - z0); if (len < 0.5) return null; const tx = (x1 - x0) / len, tz = (z1 - z0) / len, n = Math.max(1, Math.round(len / 2.4)), pieces = new Float32Array(n * 4), g = gate && len >= 1.4;
   for (let i = 0; i < n; i++) { const s0 = len * i / n, s1 = len * (i + 1) / n, a = hAt(x0 + tx * s0, z0 + tz * s0), b = hAt(x0 + tx * s1, z0 + tz * s1); pieces.set([s0, s1, Math.min(a, b) - 0.25, Math.max(a, b)], i * 4); }
-  return { ax: x0, az: z0, tx, tz, nx: -tz, nz: tx, len, kind, stone: kind === 'stone', top: OPEN.has(kind) ? OPEN_H : WALL_H, gate: g ? 1 : 0, gw: g ? 1 : 0, gy: hAt(x0 + tx * 0.6, z0 + tz * 0.6), step: 0, pieces };
+  return { ax: x0, az: z0, tx, tz, nx: -tz, nz: tx, len, kind, stone: kind === 'stone', top: OPEN.has(kind) ? OPEN_H : WALL_H, gate: g ? 1 : 0, gw: g ? 1 : 0, gy: hAt(x0 + tx * 0.6, z0 + tz * 0.6), step: 0, pieces, gaps: f.gaps || null }; // (gaps: where a trunk has broken it, src/world/treeways.js)
 }
 export function createPads(rect) {
   const [X0, Z0, X1, Z1] = rect, NX = Math.max(1, Math.ceil((X1 - X0) / CELL)), NZ = Math.max(1, Math.ceil((Z1 - Z0) / CELL));
@@ -220,7 +221,7 @@ export function createPads(rect) {
         if (fr) O.push(...arc(u1 - fr, t.f - fr, Math.PI / 2, 0, fr)); else O.push([u1, t.f]);
         if (br) O.push(...arc(u1 - br, t.b + br, 0, -Math.PI / 2, br)); else O.push([u1, t.b]);
         if (bl) O.push(...arc(u0 + bl, t.b + bl, -Math.PI / 2, -Math.PI, bl)); else O.push([u0, t.b]);
-        q.outlineUD = O; q.outline = O.map(([u, d]) => pt(u, d)); lot.pads.push(q);
+        q.outline = O.map(([u, d]) => pt(u, d)); lot.pads.push(q);
       });
       // the walls along the lot lines: each piece level, stepped down the slope; a fence above the higher ground
       const [lcx, lcz] = pt((u0 + u1) / 2, (T[0].f + T[last].b) / 2);
@@ -233,18 +234,18 @@ export function createPads(rect) {
         for (let k = 0; k <= n; k++) { const no = stop(...at(k)); if (!no && s === null) s = k; if (s !== null && (no || k === n)) { const e = no ? k - 1 : k; if ((e - s) * L / n >= 0.5) out.push([s ? at(s) : a, e === n ? b : at(e), s === 0]); s = null; } }
         return out; };
       // only what holds the ground up between a terrace at ty and the land beside it, no fence on it; bare: no coping either (it's in someone's way)
-      const face = (pa, pb, ty, bare) => { const [ax, az] = pt(...pa), [bx, bz] = pt(...pb), len = Math.hypot(bx - ax, bz - az); if (len < 0.12) return; const tx = (bx - ax) / len, tz = (bz - az) / len, m = Math.max(1, Math.round(len / 2)), pieces = new Float32Array(m * 4); let step = 0;
-        for (let j = 0; j < m; j++) { const s0 = len * j / m, s1 = len * (j + 1) / m; let a = ty, b = ty; for (const s of [s0, (s0 + s1) / 2, s1]) { const h = H.nat(ax + tx * s, az + tz * s); a = Math.min(a, h); b = Math.max(b, h); step = Math.max(step, Math.abs(h - ty)); } pieces.set([s0, s1, a - 0.25, b], j * 4); }
+      const face = (pa, pb, ty, bare) => { const [ax, az] = pt(...pa), [bx, bz] = pt(...pb), len = Math.hypot(bx - ax, bz - az); if (len < 0.12) return; const tx = (bx - ax) / len, tz = (bz - az) / len, m = Math.max(1, Math.round(len / 2)), pieces = []; let step = 0;
+        for (let j = 0; j < m; j++) { const s0 = len * j / m, s1 = len * (j + 1) / m; let a = ty, b = ty; for (const s of [s0, (s0 + s1) / 2, s1]) { const h = H.nat(ax + tx * s, az + tz * s); a = Math.min(a, h); b = Math.max(b, h); step = Math.max(step, Math.abs(h - ty)); } pieces.push(mm(s0), mm(s1), mm(a - 0.25), mm(b)); }
         if (step > 0.04) lot.walls.push({ ax, az, tx, tz, nx: -tz, nz: tx, len, kind: 'inner', stone: priv === 'stone', top: bare ? -0.01 : step < 0.6 ? 0 : 0.9, low: step < 0.6, bare, gate: 0, gw: 0, gy: ty, step, pieces }); };
       const gaps = (a, b, got, fn) => { const L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, at = s => [a[0] + (b[0] - a[0]) * s / L, a[1] + (b[1] - a[1]) * s / L]; let s = 0; for (const [p, q] of got) { const s0 = Math.hypot(p[0] - a[0], p[1] - a[1]); if (s0 - s > 0.12) fn(at(s), at(s0)); s = Math.max(s, Math.hypot(q[0] - a[0], q[1] - a[1])); } if (L - s > 0.12) fn(at(s), b); };
       const wall = (pts, ty, gate = 0) => { // a run of straight walls through (u, d) points, 9 cm inside the lot; where it has to open, the face of the cut stays
         for (let i = 0; i < pts.length - 1; i++) { const got = free(pts[i], pts[i + 1]); gaps(pts[i], pts[i + 1], got, (a, b) => face(a, b, ty, true)); for (const [pa, pb, first] of got) {
           const [ax, az] = pt(...pa), [bx, bz] = pt(...pb), len = Math.hypot(bx - ax, bz - az); if (len < 0.2) continue;
           const tx = (bx - ax) / len, tz = (bz - az) / len, s = (-tz * (lcx - (ax + bx) / 2) + tx * (lcz - (az + bz) / 2)) > 0 ? 1 : -1, nx = -tz * s, nz = tx * s;
-          const m = Math.max(1, Math.round(len / 3)), pieces = new Float32Array(m * 4); let step = 0, fall = 0;
+          const m = Math.max(1, Math.round(len / 3)), pieces = []; let step = 0, fall = 0;
           for (let j = 0; j < m; j++) { const s0 = len * j / m, s1 = len * (j + 1) / m; let a = ty, b = ty;
             for (const tt of [s0, (s0 + s1) / 2, s1]) { const h = H.nat(ax + tx * tt, az + tz * tt); a = Math.min(a, h); b = Math.max(b, h); step = Math.max(step, Math.abs(h - ty)); fall = Math.max(fall, ty - h); }
-            pieces.set([s0, s1, a - 0.25, b], j * 4); }
+            pieces.push(mm(s0), mm(s1), mm(a - 0.25), mm(b)); }
           const g = i === 0 && first && gate && len >= 0.9, kind = fall > 1 && !gate ? open : priv, top = OPEN.has(kind) ? OPEN_H : step < 0.6 ? WALL_H : GUARD_H;
           lot.walls.push({ ax: ax + nx * 0.09, az: az + nz * 0.09, tx, tz, nx, nz, len, kind, stone: priv === 'stone', top, gate: g ? 1 : 0, gw: g ? Math.min(1, len - 0.2) : 0, gy: ty, step, pieces });
         } }
@@ -273,7 +274,7 @@ export function createPads(rect) {
         const gap = us === null ? null : [us - STAIR_W / 2 - 0.05, us + STAIR_W / 2 + 0.05];
         const inner = (u2, u3) => { if (u3 - u2 >= 0.2) { const got = free([u2, bd], [u3, bd]); for (const [pa, pb] of got) innerRun(pa, pb); gaps([u2, bd], [u3, bd], got, (pa, pb) => face(pa, pb, hi, true)); } };
         const innerRun = (pa, pb) => { const [ax, az] = pt(...pa), [bx, bz] = pt(...pb), len = Math.hypot(bx - ax, bz - az), tx = (bx - ax) / len, tz = (bz - az) / len;
-          lot.walls.push({ ax, az, tx, tz, nx: F.ox * dir, nz: F.oz * dir, len, kind: 'inner', stone: priv === 'stone', top: Math.abs(drop) < 0.6 ? 0.12 : 0.9, gate: 0, gw: 0, gy: hi, step: Math.abs(drop), pieces: Float32Array.from([0, len, lo - 0.25, hi]) }); };
+          lot.walls.push({ ax, az, tx, tz, nx: F.ox * dir, nz: F.oz * dir, len, kind: 'inner', stone: priv === 'stone', top: Math.abs(drop) < 0.6 ? 0.12 : 0.9, gate: 0, gw: 0, gy: hi, step: Math.abs(drop), pieces: [0, mm(len), mm(lo - 0.25), mm(hi)] }); };
         if (gap) { inner(u0, gap[0]); inner(gap[1], u1); } else inner(u0, u1);
         if (us === null) continue;
         const top = pt(us, bd), dn = [F.ox * dir, F.oz * dir], tread = TREAD;

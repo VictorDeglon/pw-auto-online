@@ -29,7 +29,7 @@ export async function loadVegetation(THREE, gltfLoader, renderer, base = 'assets
     return createImageBitmap(im, { resizeWidth: Math.round(im.width * s), resizeHeight: Math.round(im.height * s), resizeQuality: 'high', imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' })
       .then(b => { t.image = b; t.flipY = false; t.onUpdate = () => { t.onUpdate = null; t.image = null; b.close(); }; return t; }, () => t); };
   const tex = (url, srgb) => texLoader.loadAsync(url).then(t => t.image && t.image.decode ? t.image.decode().then(() => t, () => t) : t).then(cut).then(t => { // decoded off the main thread now, not in the frame that uploads it
-    t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = 4;
+    t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = 4; if (srgb) t.userData.cut = true;
     t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; return t;
   });
   const species = new Map();
@@ -263,7 +263,7 @@ void main() {
   float toSun = max(dot(-vBf, uSunDir), 0.0), thru = pow(toSun, 4.0) * (0.25 + 0.75 * thin);
   vec3 sunny = uSunCol * max(ndl, 0.0) * mix(1.0, lit, leaf), glow = uSunCol * leaf * (uTrans * 1.9 * max(-ndl, 0.0) * mix(0.45, 1.0, lit) + 0.055 + thru * 0.75 * mix(0.35, 1.0, g.r)) * vec3(1.0, 1.05, 0.66); // light through a leaf: yellow-green
   vec3 irr = sunny + glow + mix(uGround, uSky, 0.5 * N.y + 0.5) * mix(1.0, 0.5 + 0.75 * g.a, leaf);
-  if (leaf > 0.5) { float lY = dot(a.rgb, vec3(0.2126, 0.7152, 0.0722)), lM = max(max(a.rgb.r, a.rgb.b), 1e-4), lG = smoothstep(0.72, 0.95, a.rgb.g / lM), lS = 1.0 - min(a.rgb.r, min(a.rgb.g, a.rgb.b)) / max(a.rgb.g, lM); a.rgb = mix(a.rgb, lY * vec3(1.07, 1.0, 0.8), lG * (0.3 + 0.42 * smoothstep(0.55, 0.92, lS))) * (1.0 + 0.2 * lG); } a.rgb *= mix(vec3(1.0), (0.62 + 0.76 * g.r) * (0.55 + 0.6 * g.a) * mix(vec3(1.0), vec3(1.12, 1.04, 0.78), smoothstep(0.72, 1.0, g.r)), leaf); // each leaf's own tone, a few yellower
+  if (leaf > 0.5) { float lY = dot(a.rgb, vec3(0.2126, 0.7152, 0.0722)), lM = max(max(a.rgb.r, a.rgb.b), 1e-4), lG = smoothstep(0.72, 0.95, a.rgb.g / lM), lS = 1.0 - min(a.rgb.r, min(a.rgb.g, a.rgb.b)) / max(a.rgb.g, lM); a.rgb = mix(a.rgb, lY * vec3(1.19, 1.0, 0.63), lG * (0.58 + 0.36 * smoothstep(0.45, 0.9, lS))) * (1.0 + 0.12 * lG); } a.rgb *= mix(vec3(1.0), (0.62 + 0.76 * g.r) * (0.55 + 0.6 * g.a) * mix(vec3(1.0), vec3(1.12, 1.04, 0.78), smoothstep(0.72, 1.0, g.r)), leaf); // each leaf's own tone, a few yellower
   gl_FragColor = vec4(a.rgb * vTint * irr * RECIPROCAL_PI, cov);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -415,7 +415,7 @@ function patchNear(mat, U, sway, leaf, pack = null) { // pack: leaves and wood i
           lfOn = smoothstep(-0.6, 1.2, mip); lfG = leafGrain(vMapUv * tsz, dx, dy, 34.0);
           { float t = a0 * (1.12 + 0.1 * mip) + (lfG.r - 0.5) * 0.7 * smoothstep(0.03, 0.25, a0), c2 = clamp((t - 0.5) / max(fwidth(t), 1e-3) + 0.5, 0.0, 1.0); cov = mix(cov, c2, smoothstep(0.7, 2.0, mip)); }
           if (cov < (uSamples < 1.0 ? 0.5 : 0.02)) discard; // (with one sample a pixel, a faint edge would be drawn solid: every leaf grew a rim and ran into the next)
-          diffuseColor.rgb *= mix(vec3(1.0), (0.66 + 0.68 * lfG.r) * (0.6 + 0.54 * lfG.a) * mix(vec3(1.0), vec3(1.1, 1.03, 0.8), smoothstep(0.75, 1.0, lfG.r)), lfOn); { float lY = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722)), lM = max(max(diffuseColor.rgb.r, diffuseColor.rgb.b), 1e-4), lG = smoothstep(0.72, 0.95, diffuseColor.rgb.g / lM), lS = 1.0 - min(diffuseColor.rgb.r, min(diffuseColor.rgb.g, diffuseColor.rgb.b)) / max(diffuseColor.rgb.g, lM); diffuseColor.rgb = mix(diffuseColor.rgb, lY * vec3(1.07, 1.0, 0.8), lG * (0.3 + 0.42 * smoothstep(0.55, 0.92, lS))) * (1.0 + 0.2 * lG); }
+          diffuseColor.rgb *= mix(vec3(1.0), (0.66 + 0.68 * lfG.r) * (0.6 + 0.54 * lfG.a) * mix(vec3(1.0), vec3(1.1, 1.03, 0.8), smoothstep(0.75, 1.0, lfG.r)), lfOn); { float lY = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722)), lM = max(max(diffuseColor.rgb.r, diffuseColor.rgb.b), 1e-4), lG = smoothstep(0.72, 0.95, diffuseColor.rgb.g / lM), lS = 1.0 - min(diffuseColor.rgb.r, min(diffuseColor.rgb.g, diffuseColor.rgb.b)) / max(diffuseColor.rgb.g, lM); diffuseColor.rgb = mix(diffuseColor.rgb, lY * vec3(1.19, 1.0, 0.63), lG * (0.58 + 0.36 * smoothstep(0.45, 0.9, lS))) * (1.0 + 0.12 * lG); }
           diffuseColor.a = cov;
         }`)
       .replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>
@@ -427,7 +427,7 @@ function patchNear(mat, U, sway, leaf, pack = null) { // pack: leaves and wood i
           RE_Direct_Physical(directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight); if (!(${LEAF})) return;
           vec3 Lt = directLight.direction + geometryNormal * 0.3;
           float back = max(dot(-geometryNormal, directLight.direction), 0.0), thru = pow(clamp(dot(geometryViewDir, -normalize(Lt)), 0.0, 1.0), 5.0);
-          reflectedLight.directDiffuse += directLight.color * material.diffuseColor * (back * 0.5 + thru * 1.6 * mix(0.6, 1.0, lfG.r)) * vec3(1.0, 1.05, 0.66) * RECIPROCAL_PI;
+          reflectedLight.directDiffuse += directLight.color * material.diffuseColor * (back * 0.5 + thru * 1.6 * mix(0.6, 1.0, lfG.r)) * vec3(1.08, 1.0, 0.56) * RECIPROCAL_PI;
         }
         #undef RE_Direct
         #define RE_Direct RE_Direct_Leaf`)
@@ -436,7 +436,7 @@ function patchNear(mat, U, sway, leaf, pack = null) { // pack: leaves and wood i
         if (${LEAF}) { // and what the whole crown passes on, scattered leaf to leaf: a soft glow toward a low sun even in its own shade
           vec3 Ls = normalize((viewMatrix * vec4(uSunDir, 0.0)).xyz), V = normalize(vViewPosition);
           float thru = pow(max(dot(-V, Ls), 0.0), 3.0);
-          reflectedLight.directDiffuse += diffuseColor.rgb * uSunCol * (thru * 0.4 + 0.17) * vec3(1.0, 1.05, 0.66) * RECIPROCAL_PI; reflectedLight.indirectDiffuse *= vec3(1.75, 1.8, 1.45); }`); // (and some of it all round: the inside of a crown in the sun is green, not black)
+          reflectedLight.directDiffuse += diffuseColor.rgb * uSunCol * (thru * 0.4 + 0.17) * vec3(1.08, 1.0, 0.56) * RECIPROCAL_PI; reflectedLight.indirectDiffuse *= vec3(1.75, 1.8, 1.45); }`); // (and some of it all round: the inside of a crown in the sun is green, not black)
     if (pack) {
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aLay; flat varying vec4 vLay; varying vec3 vWood;').replace('#include <begin_vertex>', 'vLay = aLay; vWood = position;\n#ifdef SKIRT\nvWood.y = 0.3 + position.y * 0.02;\n#endif\n#include <begin_vertex>');
       fs = fs.replace('#include <common>', '#include <common>\nprecision mediump sampler2DArray; uniform sampler2DArray uArr; flat varying vec4 vLay; varying vec3 vWood;')
@@ -447,7 +447,7 @@ function patchNear(mat, U, sway, leaf, pack = null) { // pack: leaves and wood i
     }
     sh.fragmentShader = fs;
   };
-  mat.customProgramCacheKey = () => 'nearveg13' + (pack ? 'pack' : leaf ? 'leaf' : '');
+  mat.customProgramCacheKey = () => 'nearveg14' + (pack ? 'pack' : leaf ? 'leaf' : '');
 }
 
 // a packed model's bark for what isn't an instance of it: the roots and twigs laid on the ground round its trees (skirts.js)

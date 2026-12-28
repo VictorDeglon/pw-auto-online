@@ -9,10 +9,13 @@
 //   P.brush(points, radius, [how much, how long, how well, dirt], { soft, rag, freq, grit, ring })   one more, by hand: metres in the world; a town's paint(P) hook lays its own (src/world/towns/index.js)
 //   P.path(points, width, { ruts, wear })   a trodden path, or a track's two ruts: the tool Unreal calls a landscape spline. One line, and everything goes by the
 //     distance from it: the bare tread lying low (ground.js reads a poorly, bare place as trodden in), crumbs and stones pushed to its edges, long grass beside it
+//   P.edge(poly | [x, z], r)   something with a lawn round it: a bed, the ring round a tree. Where lawns are kept (kept.js) the grass is cut to its line; elsewhere it means nothing
+//     There B holds how far the nearest edge is, in metres, of paving, walls and these, and none of the brushes count: the owners' rules see to that
 //   P.update(x, z, ms)     once a frame: near tiles first, about ms of work     P.redo(x0, z0, x1, z1)   what's known there has changed
 // PAINT_U: the uniforms; PAINT_GLSL: vec4 paintAt(vec2 p): the three masks -1..1, and dirt 0..1
-export const PAINT_U = { gPaint: { value: null }, gPaintW: { value: [0, 0, 256, 0] } };
-export const PAINT_GLSL = /* glsl */`
+import { KEPT_U, KEPT_GLSL, keptAt } from './kept.js';
+export const PAINT_U = { gPaint: { value: null }, gPaintW: { value: [0, 0, 256, 0] }, ...KEPT_U };
+export const PAINT_GLSL = KEPT_GLSL + /* glsl */`
 uniform sampler2D gPaint; uniform vec4 gPaintW; // the window's middle, its width, on
 vec4 paintAt(vec2 p) {
   if (gPaintW.w < 0.5) return vec4(0.0); vec2 q = abs(p - gPaintW.xy) / gPaintW.z; float k = 1.0 - smoothstep(0.38, 0.46, max(q.x, q.y)); if (k <= 0.0) return vec4(0.0);
@@ -23,7 +26,7 @@ const h1 = (x, y) => { let n = Math.imul(x | 0, 1597334677) ^ Math.imul(y | 0, 3
 const vn = (x, y) => { const i = Math.floor(x), j = Math.floor(y); let f = x - i, g = y - j; f = f * f * (3 - 2 * f); g = g * g * (3 - 2 * g); const a = h1(i, j), b = h1(i + 1, j), c = h1(i, j + 1), d = h1(i + 1, j + 1); return (a + (b - a) * f) * (1 - g) + (c + (d - c) * f) * g; };
 const rng = s => { let n = (Math.imul(s | 0, 2654435761 | 0) >>> 0) || 7; return () => { n ^= n << 13; n >>>= 0; n ^= n >>> 17; n ^= n << 5; n >>>= 0; return n / 4294967296; }; };
 
-export function createPaint({ THREE, renderer = null, at, land: landAt, paved = () => false, lines = null }) {
+export function createPaint({ THREE, renderer = null, at, land: landAt, paved = () => false, solid = paved, lines = null }) { // solid: where a kept lawn stops: paving, and what stands on it
   const chunks = new Map(), local = new Set(), key = (i, j) => (i + 4096) * 8192 + j + 4096, bin = (S, x0, z0, x1, z1) => { S.b = [x0, z0, x1, z1]; for (let i = Math.floor(x0 / CH); i <= Math.floor(x1 / CH); i++) for (let j = Math.floor(z0 / CH); j <= Math.floor(z1 / CH); j++) { const k = key(i, j); let c = chunks.get(k); if (!c) chunks.set(k, c = []); c.push(S); } };
   // brush: pts [x, z, x, z, ...] (one point: a dab), r its radius, soft: over how much of it the edge fades (0..1), rag: metres the edge wanders, freq: how finely,
   // grit 0..1: how much it skips, ring: only its rim, this wide; paint: [how much, how long, how well, dirt], added to what's there (dirt: the most of any)
@@ -31,6 +34,8 @@ export function createPaint({ THREE, renderer = null, at, land: landAt, paved = 
     let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; const e = r * (1 + rag) + 0.3; for (let i = 0; i < pts.length; i += 2) { x0 = Math.min(x0, pts[i]); x1 = Math.max(x1, pts[i]); z0 = Math.min(z0, pts[i + 1]); z1 = Math.max(z1, pts[i + 1]); }
     const S = { p: pts, r, k: paint, soft: Math.max(0.04, soft * r), rag: rag * r * 2, freq, grit, ring, taper, o: (pts[0] * 7.31 + pts[1] * 3.17) % 97 }; bin(S, x0 - e, z0 - e, x1 + e, z1 + e); return S;
   }
+  const edges = new Map(); function edge(p, r = 0) { let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (let i = 0; i < p.length; i += 2) { x0 = Math.min(x0, p[i]); x1 = Math.max(x1, p[i]); z0 = Math.min(z0, p[i + 1]); z1 = Math.max(z1, p[i + 1]); } const e = r + 1, S = { p, r, b: [x0 - e, z0 - e, x1 + e, z1 + e] }; for (let i = Math.floor(S.b[0] / TM); i <= Math.floor(S.b[2] / TM); i++) for (let j = Math.floor(S.b[1] / TM); j <= Math.floor(S.b[3] / TM); j++) { const k = key(i, j), c = edges.get(k); if (c) c.push(S); else edges.set(k, [S]); } }
+  const lawnAt = (x, z) => { const l = landAt(x, z); return !!l && Math.max(l[1], Math.min(l[0], l[3])) > 60; };
   const turfAt = (x, z) => { const c = at(x, z); return !!c && c[0] > 96; }, parkAt = (x, z) => { const l = landAt(x, z); return !!l && l[1] > 110; };
   function path(pts, w = 1, { ruts = 0, wear = 1 } = {}) {
     if (ruts) { const n = pts.length / 2, side = s => { const o = []; for (let i = 0; i < n; i++) { const a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1), dx = pts[b * 2] - pts[a * 2], dz = pts[b * 2 + 1] - pts[a * 2 + 1], l = Math.hypot(dx, dz) || 1; o.push(pts[i * 2] - dz / l * s, pts[i * 2 + 1] + dx / l * s); } return o; };
@@ -65,7 +70,7 @@ export function createPaint({ THREE, renderer = null, at, land: landAt, paved = 
       const q = h1(g0 + 9, g1 + 31), f = 0.62 + 0.6 * h1(g0 + 3, g1 + 71), g = q < 0.16 ? -0.12 : 0.12 + 0.34 * h1(g0 + 13, g1 + 5); brush([x, z], R * f, [0.08, g * 0.5, g, 0], { soft: 0.8, rag: 0.4, freq: 0.5, grit: 0.45 }); brush([x, z], 0.17, [-0.9, -0.6, 0.2, 0.5], { soft: 0.5, rag: 0.3, freq: 6, grit: 0.2 });
       if (q > 0.93) { brush([x + 0.3, z], 1.1 + r(), [0.35, 0.9, 0.8, 0], { soft: 0.8, rag: 0.6, freq: 1.1, grit: 0.3 }); brush([x, z], 0.4, [-0.9, 0, 0.3, 0.9], { soft: 0.7, rag: 0.6, freq: 3, grit: 0.2 }); } } } }
     yield;
-    any(46, (x, z, c) => { if (!c || c[0] < 96) return; const w = r(); // dogs: burnt straw in the middle, dark and long all round
+    any(46, (x, z, c) => { if (!c || c[0] < 96 || keptAt(x, z)) return; const w = r(); // dogs: burnt straw in the middle, dark and long all round
       if (w < 0.5) { const q = 0.11 + r() * 0.1; brush([x, z], q * 2.1, [0.2, 0.55, 0.75, 0], { soft: 0.6, rag: 0.35, freq: 5, grit: 0.2 }); if (r() < 0.7) brush([x, z], q, [-0.65, -0.5, -1.7, 0.15], { soft: 0.6, rag: 0.4, freq: 6, grit: 0.3 }); }
       else if (w < 0.86) { const q = 0.35 + r() * r() * 1.5; brush([x, z], q, [-0.7, -0.45, -0.55, 0.55 * r() + 0.15], { soft: 0.9, rag: 0.8, freq: 1.3, grit: 0.7 }); } // thin where it dries out or was dug
       else brush([x, z], 0.3 + r() * 0.7, [0.3, 0.75, 0.35, 0], { soft: 0.8, rag: 0.6, freq: 1.8, grit: 0.4 }); }); // and tufts the mower jumped
@@ -83,6 +88,20 @@ export function createPaint({ THREE, renderer = null, at, land: landAt, paved = 
 
   // ---- one tile of the window: 16 m, its strokes laid one over another
   const F = new Float32Array(TILE * TILE * 4), GR = new Float32Array(TILE * TILE), WD = new Float32Array(TILE * TILE), PG = 40, pg = new Uint8Array(PG * PG);
+  // how far each texel of a tile lies from the nearest edge: what's solid is asked every half metre, the line between is found by halving (to 3 cm), and joined up into short straight pieces
+  const DG = 38, dg = new Uint8Array(DG * DG), DS = new Float32Array(TILE * TILE);
+  function* keep(ti, tj, X, Z) {
+    const s = 0.5, ox = X - 1.25, oz = Z - 1.25, P = [], find = (ax, az, bx, bz, ina) => { for (let k = 0; k < 4; k++) { const mx = (ax + bx) / 2, mz = (az + bz) / 2; if (solid(mx, mz) === ina) { ax = mx; az = mz; } else { bx = mx; bz = mz; } } return [(ax + bx) / 2, (az + bz) / 2]; };
+    for (let j = 0; j < DG; j++) { if (!(j & 3)) yield; for (let i = 0; i < DG; i++) dg[j * DG + i] = solid(ox + i * s, oz + j * s) ? 1 : 0; }
+    for (let j = 0; j < TILE; j++) for (let i = 0; i < TILE; i++) DS[j * TILE + i] = dg[Math.round((Z + (j + 0.5) * M - oz) / s) * DG + Math.round((X + (i + 0.5) * M - ox) / s)] ? -1 : 1;
+    for (let j = 0; j + 1 < DG; j++) { if (!(j & 3)) yield; for (let i = 0; i + 1 < DG; i++) { const a = dg[j * DG + i], b = dg[j * DG + i + 1], c = dg[(j + 1) * DG + i + 1], d = dg[(j + 1) * DG + i], n = a + b + c + d; if (!n || n === 4) continue; const x = ox + i * s, z = oz + j * s, q = []; if (a !== b) q.push(find(x, z, x + s, z, !!a)); if (b !== c) q.push(find(x + s, z, x + s, z + s, !!b)); if (c !== d) q.push(find(x + s, z + s, x, z + s, !!c)); if (d !== a) q.push(find(x, z + s, x, z, !!d)); for (let k = 0; k + 1 < q.length; k += 2) P.push([...q[k], ...q[k + 1]]); } }
+    for (let k = 0; k < P.length; k++) { if (!(k & 31)) yield; const [ax, az, bx, bz] = P[k], ex = bx - ax, ez = bz - az, l2 = ex * ex + ez * ez || 1, i0 = Math.max(0, Math.floor((Math.min(ax, bx) - 1 - X) / M)), i1 = Math.min(TILE - 1, Math.ceil((Math.max(ax, bx) + 1 - X) / M)), j0 = Math.max(0, Math.floor((Math.min(az, bz) - 1 - Z) / M)), j1 = Math.min(TILE - 1, Math.ceil((Math.max(az, bz) + 1 - Z) / M));
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const x = X + (i + 0.5) * M - ax, z = Z + (j + 0.5) * M - az, t = Math.max(0, Math.min(1, (x * ex + z * ez) / l2)), h = Math.hypot(x - ex * t, z - ez * t), o = j * TILE + i; if (h < Math.abs(DS[o])) DS[o] = DS[o] < 0 ? -h : h; } }
+    // (near the line the coarse answer may be the wrong side's: ask at the texel itself)
+    for (let j = 0; j < TILE; j++) { if (!(j & 7)) yield; for (let i = 0; i < TILE; i++) { const o = j * TILE + i, h = Math.abs(DS[o]); if (h < 0.4) DS[o] = solid(X + (i + 0.5) * M, Z + (j + 0.5) * M) ? -h : h; } }
+    for (const S of edges.get(key(ti, tj)) || []) { yield; const p = S.p, n = p.length / 2, i0 = Math.max(0, Math.floor((S.b[0] - X) / M)), i1 = Math.min(TILE - 1, Math.ceil((S.b[2] - X) / M)), j0 = Math.max(0, Math.floor((S.b[1] - Z) / M)), j1 = Math.min(TILE - 1, Math.ceil((S.b[3] - Z) / M));
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const x = X + (i + 0.5) * M, z = Z + (j + 0.5) * M, o = j * TILE + i; let d = 1e9, inn = false; if (n === 1) d = Math.hypot(x - p[0], z - p[1]); else { for (let a = 0, b = n - 1; a < n; b = a++) { const ax = p[b * 2], az = p[b * 2 + 1], ex = p[a * 2] - ax, ez = p[a * 2 + 1] - az, t = Math.max(0, Math.min(1, ((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez || 1))); d = Math.min(d, Math.hypot(x - ax - ex * t, z - az - ez * t)); if ((p[a * 2 + 1] > z) !== (az > z) && x < (ax - p[a * 2]) * (z - p[a * 2 + 1]) / (az - p[a * 2 + 1]) + p[a * 2]) inn = !inn; } if (inn) d = -d; } DS[o] = Math.min(DS[o], d - S.r); } }
+  }
   function* raster(ti, tj, out) {
     const X = ti * TM, Z = tj * TM; F.fill(0); let fields = false; const seen = new Set(); for (let i = Math.floor((X - 1) / CH); i <= Math.floor((X + TM + 1) / CH); i++) for (let j = Math.floor((Z - 1) / CH); j <= Math.floor((Z + TM + 1) / CH); j++) yield* plan(i, j);
     for (let i = Math.floor(X / CH), j = Math.floor(Z / CH), L = chunks.get(key(i, j)) || [], q = 0; q < L.length; q++) seen.add(L[q]);
@@ -97,6 +116,8 @@ export function createPaint({ THREE, renderer = null, at, land: landAt, paved = 
     // beside paving: clipped short, thin and baked dry by the heat of it
     let turf = false; for (let k = 0; k < 25 && !turf; k++) turf = turfAt(X + (k % 5) * TM / 4, Z + Math.floor(k / 5) * TM / 4); if (turf) { let any = false; for (let j = 0; j < PG; j++) { if (!(j & 3)) yield; for (let i = 0; i < PG; i++) any = (pg[j * PG + i] = paved(X + (i - 3.5) * 0.5, Z + (j - 3.5) * 0.5) ? 1 : 0) > 0 || any; } yield;
       if (any) for (let j = 0; j < TILE; j++) for (let i = 0; i < TILE; i++) { const gi = i * 0.5 + 4, gj = j * 0.5 + 4, a = Math.round(gi), b = Math.round(gj); let d = 9; for (let q = Math.max(0, b - 3); q <= Math.min(PG - 1, b + 3); q++) for (let k = Math.max(0, a - 3); k <= Math.min(PG - 1, a + 3); k++) if (pg[q * PG + k]) d = Math.min(d, Math.hypot(k - gi, q - gj) * 0.5); if (d > 1.4) continue; const x = X + (i + 0.5) * M, z = Z + (j + 0.5) * M, m = Math.max(0, 1 - (d + (vn(x * 1.9, z * 1.9) - 0.5) * 0.9) / 1.15), o = (j * TILE + i) * 4; F[o] -= 0.5 * m * m; F[o + 1] -= 0.45 * m; F[o + 2] -= 0.55 * m; F[o + 3] = Math.max(F[o + 3], 0.42 * m * m); } }
+    let kp = 0; for (let k = 0; k < 9; k++) if (keptAt(X + (k % 3) * TM / 2, Z + Math.floor(k / 3) * TM / 2)) kp++;
+    if (kp) { let lawn = false; for (let k = 0; k < 25 && !lawn; k++) lawn = lawnAt(X + (k % 5) * TM / 4, Z + Math.floor(k / 5) * TM / 4); if (lawn) { yield* keep(ti, tj, X, Z); for (let j = 0; j < TILE; j++) for (let i = 0; i < TILE; i++) if (kp === 9 || keptAt(X + (i + 0.5) * M, Z + (j + 0.5) * M)) { const o = (j * TILE + i) * 4; F[o] = 0; F[o + 1] = 1; F[o + 2] = DS[j * TILE + i]; F[o + 3] = 0; } } }
     for (let k = 0; k < F.length; k += 4) { out[k] = 128 + Math.max(-1, Math.min(1, F[k])) * 127; out[k + 1] = 128 + Math.max(-1, Math.min(1, F[k + 1])) * 127; out[k + 2] = 128 + Math.max(-1, Math.min(1, F[k + 2])) * 127; out[k + 3] = Math.min(1, F[k + 3]) * 255; }
     return out;
   }
@@ -113,5 +134,5 @@ export function createPaint({ THREE, renderer = null, at, land: landAt, paved = 
     return queue.length + (job ? 1 : 0);
   }
   function redo(x0 = -1e9, z0 = -1e9, x1 = 1e9, z1 = 1e9) { const inR = (i, j, s) => (i + 1) * s > x0 && i * s < x1 && (j + 1) * s > z0 && j * s < z1; for (const k of [...local]) if (inR(Math.floor(k / 8192) - 4096, k % 8192 - 4096, CH)) local.delete(k); has.forEach((h, i) => { if (!h) return; const [a, b] = h.split(',').map(Number); if (inR(a, b, TM)) has[i] = ''; }); qx = 1e9; }
-  return { update, brush, path, add, raster, redo, tex, chunks, get left() { return queue.length; } };
+  return { update, brush, path, edge, add, raster, redo, tex, chunks, get left() { return queue.length; } };
 }

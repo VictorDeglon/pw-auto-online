@@ -11,7 +11,7 @@
 //   const E = await loadErosion(THREE, { hgw, hgh })     null when the map isn't there or the GPU can't hold it (then the ground is as it was)
 //   E.settle({ land, mesh, keep })                       leaves out every cell built on since: pressed under a road, cut finer (a shore), or keep(i, j)
 //   E.clipmap({ mesh, normal, xOf, zOf, materials })     -> { group, update(px, py) }  px, py: you, in cells
-import { imagePixels } from '../pixels.js';
+import { imagePixels } from '../pixels.js'; import { dropPixels } from '../lean.js';
 
 const S = 4, STEP = 0.02; // posts a cell; metres a step of the map
 export const ERO_U = { gEro: { value: null }, gEroN: { value: [1, 1, 0] }, gClip: { value: [0, 0, 0, 0] }, gFine: { value: [0, 0, 0, 0] } }; // gEroN: posts across and down, 1 when there is a map; gClip: the cells the nested grids cover, gFine: the ones the finest cover
@@ -40,8 +40,8 @@ export async function loadErosion(THREE, { hgw, hgh, maxTexture = 8192, base = '
   const W = (hgw - 1) * S + 1, H = (hgh - 1) * S + 1; if (maxTexture < Math.max(W, H)) { console.info('[erosion] left out: this GPU holds pictures up to', maxTexture); return null; }
   let a, b; try { [a, b] = await Promise.all([imagePixels(base + 'erosion.webp'), imagePixels(base + 'erosion_flow.webp')]); } catch (e) { console.warn('[erosion]', e); return null; }
   if (a.width !== W || a.height !== H) { console.warn('[erosion] made for another terrain grid: run tools/world/erode.mjs'); return null; }
-  const d = new Int8Array(W * H), px = new Uint8Array(a.data.buffer || a.data), fx = new Uint8Array(b.data.buffer || b.data), T = new Uint8Array(W * H * 2), on = new Uint8Array((hgw - 1) * (hgh - 1)), CW = hgw - 1;
-  for (let i = 0; i < d.length; i++) { const v = px[i * 4] - 128; d[i] = v > -2 && v < 2 ? 0 : v; } // (the picture's own noise)
+  let px = new Uint8Array(a.data.buffer || a.data), T = new Uint8Array(W * H * 2); const fx = new Uint8Array(b.width * b.height); { const q = new Uint8Array(b.data.buffer || b.data); for (let i = 0; i < fx.length; i++) fx[i] = q[i * 4]; } a = null; b = { width: b.width, height: b.height }; const d = new Int8Array(W * H), on = new Uint8Array((hgw - 1) * (hgh - 1)), CW = hgw - 1;
+  for (let i = 0; i < d.length; i++) { const v = px[i * 4] - 128; d[i] = v > -2 && v < 2 ? 0 : v; } px = null; // (the picture's own noise; and what isn't looked at again goes: the functions below would hold it for good)
   const M = bumps(), E = { W, H, d, on, S, cells: 0, bumps: M };
   // how far the ground moved at (px, py), in cells, over the same triangles the finest grid draws
   E.at = (px, py) => {
@@ -59,16 +59,16 @@ export async function loadErosion(THREE, { hgw, hgh, maxTexture = 8192, base = '
     for (let y = -1; y <= 1; y++) for (let x = -1; x <= 1; x++) { const a = i + x, b = j + y; if (a >= 0 && b >= 0 && a < CW && b < hgh - 1 && on[b * CW + a]) continue; const dx = Math.max(a - px, px - a - 1, 0), dy = Math.max(b - py, py - b - 1, 0), t = Math.min(1, Math.sqrt(dx * dx + dy * dy) / 0.3); k *= t * t * (3 - 2 * t); }
     return k;
   };
-  E.flow = (px, py) => { const x = Math.min(b.width - 1, Math.max(0, Math.round(px * S / 2))), y = Math.min(b.height - 1, Math.max(0, Math.round(py * S / 2))); return fx[(y * b.width + x) * 4] / 255; };
+  E.flow = (px, py) => { const x = Math.min(b.width - 1, Math.max(0, Math.round(px * S / 2))), y = Math.min(b.height - 1, Math.max(0, Math.round(py * S / 2))); return fx[y * b.width + x] / 255; };
   E.settle = ({ land, mesh, keep }) => {
     for (let j = 0; j < hgh - 1; j++) for (let i = 0; i < CW; i++) {
       const k = j * hgw + i; let any = false; for (let y = 0; y <= S && !any; y++) { const o = (j * S + y) * W + i * S; for (let x = 0; x <= S; x++) if (d[o + x]) { any = true; break; } }
       const built = q => Math.abs(land[q] - mesh[q]) > 0.02; if (any && !built(k) && !built(k + 1) && !built(k + hgw) && !built(k + hgw + 1) && !keep(i, j)) { on[j * CW + i] = 1; E.cells++; }
     }
     for (let j = 0; j < hgh - 1; j++) for (let i = 0; i < CW; i++) if (!on[j * CW + i]) for (let y = 0; y <= S; y++) { const o = (j * S + y) * W + i * S; for (let x = 0; x <= S; x++) d[o + x] = 0; } // a cell's rim stays put when its neighbour does
-    for (let y = 0; y < H; y++) { const cj = Math.min(hgh - 2, y >> 2), fy = Math.min(b.height - 1, y >> 1); for (let x = 0; x < W; x++) { const o = y * W + x; T[o * 2] = d[o] + 128; T[o * 2 + 1] = on[cj * CW + Math.min(CW - 1, x >> 2)] ? Math.max(1, fx[(fy * b.width + Math.min(b.width - 1, x >> 1)) * 4]) : 0; } }
+    for (let y = 0; y < H; y++) { const cj = Math.min(hgh - 2, y >> 2), fy = Math.min(b.height - 1, y >> 1); for (let x = 0; x < W; x++) { const o = y * W + x; T[o * 2] = d[o] + 128; T[o * 2 + 1] = on[cj * CW + Math.min(CW - 1, x >> 2)] ? Math.max(1, fx[fy * b.width + Math.min(b.width - 1, x >> 1)]) : 0; } }
     const t = new THREE.DataTexture(T, W, H, THREE.RGFormat, THREE.UnsignedByteType); t.unpackAlignment = 1; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.name = 'erosion'; t.needsUpdate = true;
-    E.tex = ERO_U.gEro.value = t; ERO_U.gEroN.value = [W, H, 1]; return E.cells;
+    E.tex = ERO_U.gEro.value = dropPixels(t); T = null; ERO_U.gEroN.value = [W, H, 1]; return E.cells;
   };
   E.clipmap = opts => clipmap(THREE, E, hgw, hgh, opts); return E;
 }

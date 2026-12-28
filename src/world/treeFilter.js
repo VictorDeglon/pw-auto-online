@@ -77,7 +77,7 @@ function treeTests(trees, w, radius, stats) {
     if (c) for (const bi of c.b) {
       const P = w.polys[bi];
       if (x < P.minx - 1 || x > P.maxx + 1 || z < P.minz - 1 || z > P.maxz + 1) continue;
-      if (pointInPoly(x, z, P.p) || polyEdgeDist(x, z, P.p) < 0.8) { stats.building++; return DROP; }
+      if (pointInPoly(x, z, P.p) || polyEdgeDist(x, z, P.p) < (P.wall ? 0.05 : 0.8)) { stats.building++; return DROP; } // (a fence or a yard wall: a tree may stand right by it, src/world/treeways.js has seen to its trunk)
     }
     // pools (+0.7 m coping)
     const pb = poolBins.get(Math.floor(x / PB) * 100000 + Math.floor(z / PB));
@@ -127,14 +127,14 @@ export function* filterTreesSteps(trees, w) {
 // Planting a tile at a time (index.html plantNature): keep(i) runs a tree's own tests once and the spacing rule against
 // its neighbours. Here the spacing rule doesn't depend on the order the trees come in (a tree goes when a bigger
 // neighbour that passes its own tests stands too close), so a tile comes out the same whichever tile is planted first.
-//   const F = createTreeFilter(trees, w); for (const _ of F.prepare()) ...;  F.keep(i) -> bool;  F.radius, F.stats
+//   const F = createTreeFilter(trees, w); for (const _ of F.prepare()) ...;  F.keep(i) -> bool;  F.free();  F.radius, F.stats
 // pre: { state, radius } from an earlier load (src/bakecache.js): the trees' own tests are taken from it, not run again
 export function createTreeFilter(trees, w, pre) {
-  const n = trees.length / 4, state = new Uint8Array(n), radius = new Float32Array(n), stats = newStats(n), test = treeTests(trees, w, radius, stats);
+  const n = trees.length / 4, state = new Uint8Array(n), radius = new Float32Array(n), stats = newStats(n); let test = treeTests(trees, w, radius, stats);
   if (pre && pre.state && pre.state.length === n && pre.radius && pre.radius.length === n) { state.set(pre.state); radius.set(pre.radius); }
   const G = 8, grid = new Map(), own = i => { if (!state[i]) state[i] = test(i) === KEEP ? 1 : 2; return state[i] === 1; };
   return {
-    radius, stats, state,
+    radius, stats, state, free() { grid.clear(); test = null; }, // once every tree has been asked
     *prepare() { for (let i = 0; i < n; i++) { if ((i & 8191) === 8191) yield; const k = Math.floor(trees[i * 4] / G) * 100000 + Math.floor(trees[i * 4 + 1] / G); (grid.get(k) || grid.set(k, []).get(k)).push(i); } },
     keep(i) {
       if (!own(i)) return false;

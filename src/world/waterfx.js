@@ -15,6 +15,7 @@ float gLin(float d) { float z = d * 2.0 - 1.0; return 2.0 * uGrab.x * uGrab.y / 
 vec2 gUv(vec3 p) { vec4 c = uGP * vec4(p, 1.0); return c.xy / c.w * 0.5 + 0.5; }
 float gHash(vec2 p) { uvec2 q = uvec2(ivec2(floor(p * 16.0 + 0.5))); uint n = q.x * 1597334677u ^ q.y * 3812015801u; n ^= n >> 15; n *= 2246822519u; n ^= n >> 13; n *= 3266489917u; n ^= n >> 16; return float(n >> 8) * (1.0 / 16777216.0); }
 // what a ray from p along r (view space) meets on screen: its light, and how sure that is (0: nothing, ask the sky)
+vec2 gAt; float gSolid = 0.35; // where on screen the last one met something; how thick what stands there may be, for every metre the ray has gone
 vec4 gReflect(vec3 p, vec3 r) {
   if (uGrab.z < 0.5) return vec4(0.0);
   float j = gHash(gl_FragCoord.xy), t0 = 0.0, t = 0.0, n = uGrab.w, k = pow(1600.0, 1.0 / n);
@@ -22,14 +23,21 @@ vec4 gReflect(vec3 p, vec3 r) {
     t = 0.35 * pow(k, i + j); vec3 q = p + r * t; if (q.z > -uGrab.x) break;
     vec2 uv = gUv(q); if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) break;
     float dz = -q.z - gLin(texture2D(tGrabD, uv).r);
-    if (dz > 0.0 && dz < 0.6 + t * 0.35) {                    // behind what's drawn there, by no more than it may be thick
+    if (dz > 0.0 && dz < 0.6 + t * gSolid) {                    // behind what's drawn there, by no more than it may be thick
       float a = t0, b = t; for (int e = 0; e < 5; e++) { float m = (a + b) * 0.5; vec3 s = p + r * m; if (-s.z - gLin(texture2D(tGrabD, gUv(s)).r) > 0.0) b = m; else a = m; }
       uv = gUv(p + r * b); vec2 e2 = smoothstep(vec2(0.0), vec2(0.07), uv) * (1.0 - smoothstep(vec2(0.93), vec2(1.0), uv));
-      return vec4(min(texture2D(tGrab, uv).rgb, vec3(12.0)), e2.x * e2.y);
+      gAt = uv; return vec4(min(texture2D(tGrab, uv).rgb, vec3(12.0)), e2.x * e2.y);
     }
     t0 = t;
   }
   return vec4(0.0);
+}
+// the same for water the wind has roughened: what the ray meets, drawn out up and down by the spread of the waves too small to see (radians), and fading to the sky toward the edge of what
+// stands there, where half of the smear is sky already. A hard yes or no at every pixel makes a far bank's reflection a cloud of dots
+vec4 gSmear(vec3 p, vec3 r, float spread) {
+  gAt = vec2(-1.0); gSolid = mix(0.35, 1.3, smoothstep(0.01, 0.08, spread)); vec4 h = gReflect(p, r); gSolid = 0.35; if (h.a <= 0.0 || spread < 0.004) return h; vec2 at = gAt; float j = gHash(gl_FragCoord.xy + 7.0), span = min(0.3, spread * uGP[1][1] * 0.5), n = 0.0, all = 0.0; vec3 c = vec3(0.0);
+  for (float i = 0.0; i < 9.0; i += 1.0) { float k = (i + j) / 4.5 - 1.0, w = 1.0 - k * k * 0.85; vec2 uv = at + vec2(0.0, k) * span; all += w; if (uv.y > 0.998 || uv.y < 0.002) continue; float z = gLin(texture2D(tGrabD, uv).r); if (z > uGrab.y * 0.9 || z < -p.z) continue; c += min(texture2D(tGrab, uv).rgb, vec3(12.0)) * w; n += w; }
+  return n > 0.0 ? vec4(c / n, h.a * smoothstep(0.45, 1.05, n / all)) : vec4(0.0);
 }
 // the bed under the water at this fragment, seen through ripples of slope s: its light, and the metres of water before it
 vec4 gRefract(vec2 s, float viewZ) {

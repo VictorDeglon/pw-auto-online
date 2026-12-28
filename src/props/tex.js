@@ -1,12 +1,10 @@
 // Canvas textures for the prop kit: labels, screens, posters, whiteboard text. Cached by key.
 // Nothing here knows about a particular school or place; callers pass the words.
 
-const SANS = '"Helvetica Neue", Helvetica, Arial, sans-serif';
-const COND = '"Arial Narrow", "Helvetica Neue", Arial, sans-serif';
-const HAND = '"Marker Felt", "Chalkboard SE", "Comic Sans MS", "Segoe Print", cursive';
-const SERIF = 'Georgia, "Times New Roman", serif';
+import { FACE, ink } from '../world/ink.js';
+const SANS = FACE.sans, COND = FACE.cond, HAND = FACE.hand, SERIF = FACE.serif, ROAD = 'Overpass, "Barlow Condensed", sans-serif'; // (the game's own faces, never the machine's)
 
-export const FONTS = { SANS, COND, HAND, SERIF };
+export const FONTS = { SANS, COND, HAND, SERIF, ROAD };
 
 export function rrect(g, x, y, w, h, r) {
   r = Math.min(r, w / 2, h / 2);
@@ -63,8 +61,8 @@ export function createTex(THREE, { anisotropy = 4 } = {}) {
   }
   function make(key, w, h, draw, o) {
     let t = cache.get(key); if (t) return t;
-    const c = canvas(w, h); draw(c.getContext('2d'), w, h);
-    t = wrap(c, o); t.name = key; cache.set(key, t); return t;
+    const c = canvas(w, h); t = wrap(c, o); ink(c.getContext('2d'), w, h, draw, () => { t.needsUpdate = true; });
+    t.name = key; cache.set(key, t); return t;
   }
   // uncached texture the caller redraws (meters, displays); call .redraw(fn) then it re-uploads
   function dynamic(w, h, draw, o) {
@@ -249,7 +247,7 @@ export function createTex(THREE, { anisotropy = 4 } = {}) {
     vendPanel: (price = '1.50') => make('vendpanel|' + price, 128, 512, (g, w, h) => {
       g.fillStyle = '#2b2e33'; g.fillRect(0, 0, w, h);
       g.fillStyle = '#080808'; rrect(g, 12, 18, w - 24, 46, 6); g.fill();
-      g.fillStyle = '#ff3b2f'; g.font = `bold 28px "Courier New", monospace`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('$' + price, w / 2, 42);
+      g.fillStyle = '#ff3b2f'; g.font = `bold 28px ${FACE.type}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('$' + price, w / 2, 42);
       g.fillStyle = '#ddd'; g.font = `bold 12px ${SANS}`; g.fillText('MAKE SELECTION', w / 2, 80);
       const keys = ['A', 'B', 'C', '1', '2', '3', 'D', 'E', 'F', '4', '5', '6', '7', '8', '9', 'CLR', '0', 'OK'];
       keys.forEach((k, i) => { const x = 20 + (i % 3) * 32, y = 96 + Math.floor(i / 3) * 32; g.fillStyle = '#c9ccd1'; rrect(g, x, y, 26, 26, 4); g.fill(); g.fillStyle = '#111'; g.font = `bold ${k.length > 1 ? 9 : 14}px ${SANS}`; g.fillText(k, x + 13, y + 14); });

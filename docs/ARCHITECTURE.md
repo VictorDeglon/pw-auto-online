@@ -108,7 +108,7 @@ What was done. Where a gain wasn't measured by itself it says so: it's somewhere
 | 2 | Full plant models drawn all round you, a draw for each texture | Only those in the picture; one texture array and one draw a plant; cards cast the shadows past 26 m | `vegetation.js`, `packnear.js` | not measured by itself |
 | 3 | Scanned bushes at 27,000 triangles each, twice (picture and shadow) | A lighter copy past 10 m; shared corners stored once. Leaf cards are never merged (they'd turn to shards) | `thin.js`, `meshlod.js` | not measured by itself |
 | 4 | Town meshes: six corners a wall face, 64 bytes a corner | Shared corners stored once, small normals; nothing kept in memory after upload | `index.html` `GB.mesh` | 45% smaller |
-| 5 | Big textures held as plain pixels | Pressed to BC7 in a worker once the town is up, and only when it looks the same (36 dB or better) | `texpress.js` | a quarter of the memory for each |
+| 5 | Big textures held as plain pixels | Pressed to BC7 by the graphics chip as each one arrives, and only when it looks the same (36 dB or better; leaf sheets are judged by what shows) | `texpress.js` | a quarter of the memory for each, ~2.2 GB at Medium |
 | 6 | Boats and trailers at full detail across a harbor | 1,500 and 320 triangle copies | `harbor.js`, `trailers.js` | not measured by itself |
 | 7 | Cars and people that aren't moving still updated ~90 parts each | Standing cars and unused bones are skipped | `calmCar`, `quietBones` | part of the 12 ms of thinking time |
 | 8 | A 69 ms hitch every 300 frames inland, looking for the sea | It looks coarsely first and works a millisecond a frame | `water.js` | the hitch is gone |
