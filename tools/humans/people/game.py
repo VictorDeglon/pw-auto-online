@@ -116,7 +116,9 @@ def main():
     for m, tgt, er in ((head, K['head'], .004), (hand | neck | bare, K['hands'] + K['arms'] * bool(bare.any()), .01), *((seen if p == 5 else pt == p, int(K['small'] * q), e) for p, q, e in ((2, .08, .08), (3, .08, .06), (4, .05, .06), (5, .36, .03)))):
         src, uv, F = weld(V, tri(Q[m]), triuv(U2[m])); A = np.c_[N[src], uv * [1, 1.6], face[src]]; F = simplify(V[src], A, [.5, .5, .5, .4, .4, .5, .4, .5, .2], F, tgt, er * (1 + 3 * lod)); parts.append((src, uv, F, m)); print('skin part', len(F))
     src = np.concatenate([p[0] for p in parts]); uv = np.concatenate([p[1] for p in parts]); F = np.concatenate([p[2] + sum(len(q[0]) for q in parts[:i]) for i, p in enumerate(parts)]); openF = len(F)
-    if bare.any(): cf = V[src][F].mean(1); hb = cKDTree_(c[bare]).query(cf)[0] < cKDTree_(c[head | hand | neck]).query(cf)[0]; F = np.r_[F[~hb], F[hb]]; openF = int((~hb).sum())  # what only shows without the jacket goes last
+    cf = V[src][F].mean(1); hb = os.path.exists(D + 'cloth_jacket.npz') & (np.abs(cf[:, 0]) > .15) & (np.abs(cf[:, 0]) < .42)  # the tops of his shoulders
+    if bare.any(): hb |= cKDTree_(c[bare]).query(cf)[0] < cKDTree_(c[head | hand | neck]).query(cf)[0]
+    F = np.r_[F[~hb], F[hb]]; openF = int((~hb).sum())  # what only shows without the jacket goes last
     F, src, uv = compact(F, src, uv); m = head | hand | neck | bare; n = K['skinN']; hm = sheet('height', n).astype(np.float32) / 65535 - .5
     pad = np.zeros((n * 8 // 5, n * 8 // 5), np.float32); pad[:, :n] = hm; sx = lambda U: np.stack([U[..., 0] / 1.6, 1 - U[..., 1]], -1); nm = bake(V, N, tri(Q[m]), sx(triuv(U2[m])), V[src], N[src], F, sx(uv), pad, 4., n * 8 // 5, 1.4)[:, :n]
     orm = area(sheet('orm', S), S // 2, H // 2);
