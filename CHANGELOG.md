@@ -8,6 +8,11 @@ update you ship**, and add an entry here at the same time:
 
 `0.0.0` is the first commit. The numbers below were assigned afterwards, one per day of work in the git history.
 
+## Unreleased
+
+- **A camera that stays with you:** closer over the shoulder, closer still indoors. It stays in the room you're in, follows you through
+  the door, and never goes through a wall however you turn.
+
 ## 0.16.0 (2026-12-28) Fresh Map
 
 - **Towns built by hand:** Old Poway Park and its railway, Poway's neighbourhoods, the lakes and hills of the north,
