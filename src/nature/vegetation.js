@@ -29,7 +29,7 @@ export async function loadVegetation(THREE, gltfLoader, renderer, base = 'assets
     return createImageBitmap(im, { resizeWidth: Math.round(im.width * s), resizeHeight: Math.round(im.height * s), resizeQuality: 'high', imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' })
       .then(b => { t.image = b; t.flipY = false; t.onUpdate = () => { t.onUpdate = null; t.image = null; b.close(); }; return t; }, () => t); };
   const tex = (url, srgb) => texLoader.loadAsync(url).then(t => t.image && t.image.decode ? t.image.decode().then(() => t, () => t) : t).then(cut).then(t => { // decoded off the main thread now, not in the frame that uploads it
-    t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = 4;
+    t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = 4; if (srgb) t.userData.cut = true;
     t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; return t;
   });
   const species = new Map();

@@ -7,6 +7,8 @@
 //                                      ImageBitmap held them for good (330 MB)
 //   dropPixels(texture)                a data texture nothing reads again: its bytes go once they are on the card
 //   packCanvas(renderer, texture)      a canvas drawn once: kept as a PNG instead of its pixels (64 MB for a sheet of 4096)
+//   idle(busy, stop)                  call what it returns at every use of a worker: 10 s after the last one it is stopped (each kept
+//                                      what its biggest job needed for good, inside the page's own process)
 // A lost context can't be refilled from what was dropped: the page is loaded again then (index.html, webglcontextlost).
 export function capPictures(THREE, renderer, px) {
   const C = renderer.capabilities, real = C.maxSheet = C.maxTextureSize; if (!px || px >= real) return; let limit = real;
@@ -18,6 +20,7 @@ export function capPictures(THREE, renderer, px) {
 export function leanLoader(THREE, loader, px = 0) { // px: these pictures may be that large (people's: their faces come close)
   loader.register(parser => { const T = new THREE.TextureLoader(parser.options.manager); T.setCrossOrigin(parser.options.crossOrigin); T.setRequestHeader(parser.options.requestHeader); if (px) { const load = T.load; T.load = (u, ok, ...r) => load.call(T, u, t => { t.userData.px = px; ok && ok(t); }, ...r); } parser.textureLoader = T; return { name: 'lean_pictures' }; }); return loader;
 }
+export function idle(busy, stop, ms = 10000) { let t = 0; const go = () => { if (busy()) t = setTimeout(go, ms); else stop(); }; return () => { clearTimeout(t); t = setTimeout(go, ms); }; }
 export function dropPixels(t) { const f = t.onUpdate; t.onUpdate = function (x) { if (f) f.call(this, x); t.onUpdate = null; if (t.image && t.image.data) t.image.data = null; }; return t; }
 export async function packCanvas(renderer, t) {
   const c = t && t.image; if (!c || !c.toBlob || c.width * c.height < 1e6) return 0; const P = renderer.properties.get(t); if (P.__version !== t.version) return 0; // (not on the card yet)

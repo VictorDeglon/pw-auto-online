@@ -8,7 +8,7 @@
 // taken from its light and dark (0).
 export const isLeaf = m => !!m.map && (m.transparent || m.alphaTest > 0 || /leaf|frond|foliage|needle|petal|blade/i.test(m.name || '')); // the leaf cards (their texture has alpha; some GLBs, the palms', mark them opaque: by name, else each card is a solid triangle)
 
-import { LEAN } from '../lean.js';
+import { LEAN } from '../lean.js'; import { press } from '../texpress.js';
 let quad = null;
 function blitter(THREE) {
   if (quad) return quad;
@@ -35,7 +35,7 @@ export function packNear(THREE, renderer, rec, keepImages = false) { // keepImag
   layers.forEach((t, i) => { B.mat.uniforms.map.value = t; renderer.setRenderTarget(rt, i); renderer.render(B.scene, B.cam); });
   { const gl = renderer.getContext(), tx = renderer.properties.get(T).__webglTexture; renderer.setRenderTarget(null); renderer.state.bindTexture(gl.TEXTURE_2D_ARRAY, tx); gl.generateMipmap(gl.TEXTURE_2D_ARRAY); renderer.state.unbindTexture(); gl.finish(); } // by hand: r160 generates an array target's mipmaps on the wrong binding
   renderer.setRenderTarget(was); renderer.autoClear = ac; B.mat.uniforms.map.value = null;
-  const pack = { tex: T, rt, uArr: { value: T } };
+  press(T, true, rt); const pack = { tex: T, rt, uArr: { value: T } };
   lods.forEach((l, j) => {
     const n = l.geo.attributes.position.count, A = new Uint16Array(n * 4), C = l.geo.attributes.color;
     for (const G of l.geo.groups) { const m = l.mats[G.materialIndex], lay = use[j][G.materialIndex], leaf = isLeaf(m) ? 1 : 0, deep = m.map.userData.deep, w = leaf ? m.map.image.width * K : Math.round((deep || 0.007) * 1e4), h = leaf ? m.map.image.height * K : deep ? 1 + (m.map.userData.bark || 0) : 0, c = m.color;

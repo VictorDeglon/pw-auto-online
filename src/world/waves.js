@@ -91,9 +91,11 @@ export function createWaves(THREE, renderer, { n = 256, size = 96, field = 384, 
   const T = { value: 0 }, RIP = { uRip: { value: null }, uRipC: { value: new THREE.Vector4(0, 0, size, 0) } }, W = { n: N, out, wind: 1, amp: 0, time: T, awake: 0 };
   const draw = (m, to) => { quad.material = m; renderer.setRenderTarget(to); renderer.render(scene, cam); };
   const keep = fn => { const t = renderer.getRenderTarget(), f0 = renderer.getActiveCubeFace(), m0 = renderer.getActiveMipmapLevel(), ac = renderer.autoClear, xr = renderer.xr.enabled, sh = renderer.shadowMap.autoUpdate; renderer.autoClear = false; renderer.xr.enabled = false; renderer.shadowMap.autoUpdate = false; fn(); renderer.setRenderTarget(t, f0, m0); renderer.autoClear = ac; renderer.xr.enabled = xr; renderer.shadowMap.autoUpdate = sh; };
-  W.compute = () => keep(() => { grow.uniforms.uT.value = T.value % LOOP; grow.uniforms.uA.value = W.amp = Math.sqrt(0.0022 + 0.0245 * Math.max(0.05, W.wind)); draw(grow, A); // how steep a wind makes water: Cox and Munk, who measured it from the sun's glitter
-    for (let v = 0; v < 2; v++) for (let s = 2; s <= N; s *= 2) { fly.uniforms.a0.value = A.texture[0]; fly.uniforms.a1.value = A.texture[1]; fly.uniforms.uS.value = s; fly.uniforms.uV.value = v; draw(fly, B); [A, B] = [B, A]; }
-    lay.uniforms.a0.value = A.texture[0]; lay.uniforms.a1.value = A.texture[1]; for (let c = 0; c < C; c++) { lay.uniforms.uC.value = c; lay.uniforms.uL.value = LEN[c]; draw(lay, out[c]); } });
+  // half the sum a frame (along, then across): the water moves 30 times a second and every frame costs the same
+  let half = 0; const flyBy = v => { for (let s = 2; s <= N; s *= 2) { fly.uniforms.a0.value = A.texture[0]; fly.uniforms.a1.value = A.texture[1]; fly.uniforms.uS.value = s; fly.uniforms.uV.value = v; draw(fly, B); [A, B] = [B, A]; } };
+  const along = () => { grow.uniforms.uT.value = T.value % LOOP; grow.uniforms.uA.value = W.amp = Math.sqrt(0.0022 + 0.0245 * Math.max(0.05, W.wind)); draw(grow, A); flyBy(0); }; // how steep a wind makes water: Cox and Munk, who measured it from the sun's glitter
+  const across = () => { flyBy(1); lay.uniforms.a0.value = A.texture[0]; lay.uniforms.a1.value = A.texture[1]; for (let c = 0; c < C; c++) { lay.uniforms.uC.value = c; lay.uniforms.uL.value = LEN[c]; draw(lay, out[c]); } };
+  W.compute = () => { keep(() => { along(); across(); }); half = 0; };
   W.seen = () => { W.awake = 60; };
   W.U = kind => ({ uWv0: { value: out[0].texture }, uWv1: { value: out[1].texture }, uWv2: { value: out[2].texture }, uWvK: { value: new THREE.Vector4(...(kind || WATERS.lake)) }, uWvT: T, ...RIP });
   W.at = (x, z, kind = WATERS.lake) => { let y = 0; const t = T.value % LOOP; for (let c = 0; c < 2; c++) { if (!kind[c]) continue; let s = 0; for (const b of LONG[c]) s += b[0] * Math.cos(b[2] * x + b[3] * z - b[4] * t + b[5]); y += s * kind[c]; } return y * W.amp; };
@@ -115,7 +117,7 @@ export function createWaves(THREE, renderer, { n = 256, size = 96, field = 384, 
     const X = Math.round(e.x / cell) * cell, Z = Math.round(e.z / cell) * cell; let ox = fresh ? 9 : (X - cx) / size, oz = fresh ? 9 : (Z - cz) / size; cx = X; cz = Z; left = Math.min(left + dt, 3 / 60);
     near.sort((p, q) => Math.hypot(p[2] - e.x, p[3] - e.z) - Math.hypot(q[2] - e.x, q[3] - e.z)); const m = rip.uniforms, k = Math.min(max, near.length); for (let i = 0; i < k; i++) { const s = near[i]; P0[i].set(s[0], s[1], s[2], s[3]); P1[i].set(s[4], s[5], s[6], 0); } m.mid.value.set(cx, cz);
     keep(() => { let first = true; while (left >= 1 / 60 || (first && (k || ox || oz))) { m.num.value = first ? k : 0; m.off.value.set(ox, oz); m.dt.value = left >= 1 / 60 ? 1 / 60 : 1e-5; m.tex.value = ra.texture; draw(rip, rb); [ra, rb] = [rb, ra]; left = Math.max(0, left - 1 / 60); ox = oz = 0; first = false; } }); RIP.uRip.value = ra.texture; rc.set(cx, cz, size, 1 / field); };
-  W.update = (dt, camera, wind = 1) => { T.value += dt; W.wind += (Math.min(2.4, wind) - W.wind) * Math.min(1, dt * 0.5); move(dt, camera.position); if (W.awake > 0) { W.awake--; W.compute(); } };
+  W.update = (dt, camera, wind = 1) => { T.value += dt; W.wind += (Math.min(2.4, wind) - W.wind) * Math.min(1, dt * 0.5); move(dt, camera.position); if (W.awake > 0) { W.awake--; keep(half ? across : along); half ^= 1; } };
   W.dispose = () => { for (const t of [A, B, ...out, ra, rb]) t && t.dispose(); tex0.dispose(); for (const m of [grow, fly, lay, rip]) m.dispose(); };
   W.compute(); return W;
 }

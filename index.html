@@ -787,7 +787,7 @@ import { setGroundTint, setGroundLand, setPoolHoles, setPadCuts, TRACK_U, SHORE_
 import { createPress } from './src/nature/press.js';
 import { createPaint } from './src/nature/paint.js'; // worn paths, dry edges, gopher mounds: the masks painted over the grass
 import { dedupePools } from './src/world/pools.js';
-import { pressTextures, PRESS } from './src/texpress.js'; import { capPictures, leanLoader, packCanvas, LEAN } from './src/lean.js';
+import { installPress, press, PRESS } from './src/texpress.js'; import { capPictures, leanLoader, packCanvas, idle, LEAN } from './src/lean.js';
 import { createPads, clipRect, fenceKind, levelWall } from './src/world/pads.js';
 import { brandLogo, brandKeyOf } from './src/world/plazas/brands.js';
 import { createTracks } from './src/world/tracks.js';
@@ -924,7 +924,7 @@ const postLevel = () => { try { const v = localStorage.getItem(POST_KEY); if (v 
 // full-screen triangle pair, and 4 samples of colour and depth there were memory and a resolve a frame for nothing
 fastSkeletons(THREE);
 const renderer = new THREE.WebGLRenderer({ antialias: GFX.aa && postLevel() === 0, stencil: false, powerPreference: 'high-performance' });
-capPictures(THREE, renderer, GFX.tex); Object.assign(LEAN, GFX.lean); // (src/lean.js: no more on the card than the machine has memory for)
+capPictures(THREE, renderer, GFX.tex); Object.assign(LEAN, GFX.lean); if (!/[?&]nopress\b/.test(location.search)) installPress(THREE, renderer); // (src/lean.js: no more on the card than the machine has memory for)
 if (window.__MEM) { const P = renderer.properties, get = P.get, T = window.__TEX = new Map(); P.get = o => { if (o && o.isTexture && !T.has(o.uuid)) T.set(o.uuid, new WeakRef(o)); return get(o); }; } // (?memtrace: every texture there is, tools/perf/census.js)
 const scaleStep = makeScaler(GFX, r => renderer.setPixelRatio(r)); // dynamic resolution
 renderer.setSize(innerWidth, innerHeight);
@@ -1266,7 +1266,10 @@ function progress(msg) {
 }
 const texLoader = new THREE.TextureLoader(), gltfLoader = leanLoader(THREE, new GLTFLoader());
 const _texMean = new WeakMap(); // texMean's cache (up here: car textures can go up, and let go of their pixels, before the car code below has run)
-gltfLoader.setDRACOLoader(new DRACOLoader().setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/libs/draco/gltf/')); // the Sketchfab models' meshes are Draco-packed
+{ // the Sketchfab models' meshes are Draco-packed; its four workers go when nothing has been unpacked for a while
+  const D = new DRACOLoader().setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/libs/draco/gltf/'), done = D._releaseTask, rest = idle(() => D.workerPool.some(w => w._taskLoad > 0), () => { for (const w of D.workerPool) w.terminate(); D.workerPool.length = 0; });
+  D._releaseTask = function (...a) { done.apply(this, a); rest(); }; gltfLoader.setDRACOLoader(D);
+}
 { // no model comes in see-through: a material with transmission makes three draw the whole scene once more, every frame it's in view
   const parse = gltfLoader.parse.bind(gltfLoader);
   gltfLoader.parse = (data, path, onLoad, onError) => parse(data, path, g => { g.scene.traverse(o => { if (o.material) for (const m of [].concat(o.material)) if (m.transmission) m.transmission = 0; }); onLoad(g); }, onError);
@@ -1446,15 +1449,19 @@ async function loadAssets() {
 // a growable Float32Array with the push and length of the plain array it replaced: the town's meshes are millions of
 // numbers, and plain arrays (grown a boxed number at a time, then copied into the GPU buffers) were most of a chunk's build
 const NO_F32 = new Float32Array(0);
+// builders' buffers go round: every street tile grew two dozen by doubling and threw them all away, gigabytes of it on a drive
+const F32_FREE = new Map(); let f32Held = 0;
+function f32Take(n, was, l) { let k = 768; while (k < n) k *= 2; const a = F32_FREE.get(k), b = a && a.length ? a.pop() : null; if (!b) { const c = new Float32Array(k); c.set(was); return c; } f32Held -= k; b.set(was.length > l ? was.subarray(0, l) : was); b.fill(0, l); return b; }
+function f32Give(a) { const k = a.length; if (k < 768 || f32Held + k > 12e6) return; let l = F32_FREE.get(k); if (!l) F32_FREE.set(k, l = []); l.push(a); f32Held += k; } // (48 MB at most)
 class FBuf { // a growable Float32Array; most of a chunk's ~25 builders stay empty, so nothing is allocated until the first push
   constructor() { this.a = NO_F32; this.length = 0; }
   push() {
     const n = arguments.length, l = this.length;
-    if (l + n > this.a.length) { const b = new Float32Array(Math.max(this.a.length * 2, l + n, 768)); b.set(this.a); this.a = b; }
+    if (l + n > this.a.length) { const b = f32Take(Math.max(this.a.length * 2, l + n), this.a, l); f32Give(this.a); this.a = b; }
     const a = this.a; for (let i = 0; i < n; i++) a[l + i] = arguments[i]; this.length = l + n;
   }
   // room for n more: the caller writes them itself from the returned index on (no boxed numbers through push's arguments)
-  room(n) { const l = this.length; if (l + n > this.a.length) { const b = new Float32Array(Math.max(this.a.length * 2, l + n, 768)); b.set(this.a); this.a = b; } this.length = l + n; return l; }
+  room(n) { const l = this.length; if (l + n > this.a.length) { const b = f32Take(Math.max(this.a.length * 2, l + n), this.a, l); f32Give(this.a); this.a = b; } this.length = l + n; return l; }
 }
 function put9(fb, a, b, c, d, e, f, g, h, i) { const o = fb.room(9), A = fb.a; A[o] = a; A[o + 1] = b; A[o + 2] = c; A[o + 3] = d; A[o + 4] = e; A[o + 5] = f; A[o + 6] = g; A[o + 7] = h; A[o + 8] = i; }
 class GB {
@@ -1463,10 +1470,11 @@ class GB {
   // corner that's the same in every way as one of the triangle before is stored once and pointed at: four corners a face
   // in place of six. Normals go in 1 byte a part on buildings (they're flat) and 2 on the ground, facade data in 2:
   // together about half the memory, and a third fewer corners for the card to work out.
-  mesh(mat, shadow = true, free = false) { // free: nothing but a building's positions stays in memory once it's on the GPU (see dropArray)
+  mesh(mat, shadow, free) { const it = this.meshSteps(mat, shadow, free); let r; do r = it.next(); while (!r.done); return r.value; }
+  *meshSteps(mat, shadow = true, free = false) { // a slice at a time (a chunk's walls at once were a 0.2 s hitch); free: nothing but a building's positions stays in memory once it's on the GPU (see dropArray)
     const V = this.p.length / 3; if (!V) return null;
     const P = this.p.a, N = this.n.a, C = this.c.a, U = this.uv && this.uv.a, F = this.f && this.f.a, W = this.m && this.m.a, ED = mat.userData.paint ? paintEdges(this) : null, at = new Uint32Array(V + 1), ix = V < 65536 ? new Uint16Array(V) : new Uint32Array(V); let n = 0;
-    for (let i = 0; i < V; i++) { // (packed in place: n never passes i)
+    const weld = (from, to) => { for (let i = from; i < to; i++) { // (packed in place: n never passes i)
       let j = -1; const t = i - i % 3, i3 = i * 3;
       for (let q = t - 3; q < t && q >= 0; q++) { const o = at[q], o3 = o * 3;
         if (P[o3] !== P[i3] || P[o3 + 2] !== P[i3 + 2] || P[o3 + 1] !== P[i3 + 1] || N[o3] !== N[i3] || N[o3 + 1] !== N[i3 + 1] || N[o3 + 2] !== N[i3 + 2] || C[o3] !== C[i3] || C[o3 + 1] !== C[i3 + 1] || C[o3 + 2] !== C[i3 + 2]) continue;
@@ -1476,21 +1484,22 @@ class GB {
       if (j < 0) { j = n++; if (j !== i) { const j3 = j * 3; P[j3] = P[i3]; P[j3 + 1] = P[i3 + 1]; P[j3 + 2] = P[i3 + 2]; N[j3] = N[i3]; N[j3 + 1] = N[i3 + 1]; N[j3 + 2] = N[i3 + 2]; C[j3] = C[i3]; C[j3 + 1] = C[i3 + 1]; C[j3 + 2] = C[i3 + 2];
         if (U) { U[j * 2] = U[i * 2]; U[j * 2 + 1] = U[i * 2 + 1]; } if (W) W[j] = W[i]; if (ED) { ED[j3] = ED[i3]; ED[j3 + 1] = ED[i3 + 1]; ED[j3 + 2] = ED[i3 + 2]; } if (F) for (let c = 0; c < 4; c++) F[j * 4 + c] = F[i * 4 + c]; } }
       ix[i] = at[i] = j;
-    }
+    } };
+    for (let i = 0; i < V; i += 9000) { weld(i, Math.min(V, i + 9000)); if (V > 9000) yield; }
     at[V] = n; this._at = this.k ? at : null; // where each corner went, for the ranges buildings keep (rangeIn)
-    const g = new THREE.BufferGeometry(), S = !!F || mat.userData.flat, Nq = new (S ? Int8Array : Int16Array)(n * 4), Q = S ? 127 : 32767; for (let i = 0; i < n; i++) for (let c = 0; c < 3; c++) Nq[i * 4 + c] = Math.round(N[i * 3 + c] * Q);
+    const g = new THREE.BufferGeometry(), S = !!F || mat.userData.flat, Nq = new (S ? Int8Array : Int16Array)(n * 4), Q = S ? 127 : 32767; for (let i = 0; i < n; i++) for (let c = 0; c < 3; c++) Nq[i * 4 + c] = Math.round(N[i * 3 + c] * Q); if (V > 9000) yield;
     g.setIndex(new THREE.BufferAttribute(n < 65536 && ix.BYTES_PER_ELEMENT === 4 ? new Uint16Array(ix) : ix, 1));
     g.setAttribute('position', new THREE.BufferAttribute(P.slice(0, n * 3), 3));
     g.setAttribute('normal', new THREE.BufferAttribute(Nq, 4, true));
     g.setAttribute('color', new THREE.BufferAttribute(C.slice(0, n * 3), 3)); // (copies cut to size: the builder's buffers grow by doubling, and a piece behind the camera holds its arrays until it's first drawn)
-    if (U) g.setAttribute('uv', new THREE.BufferAttribute(U.slice(0, n * 2), 2));
+    if (U) g.setAttribute('uv', new THREE.BufferAttribute(U.slice(0, n * 2), 2)); if (V > 9000) yield;
     if (F) { const H = new Uint16Array(n * 4); for (let i = 0; i < n * 4; i++) H[i] = i > 3 && F[i] === F[i - 4] ? H[i - 4] : THREE.DataUtils.toHalfFloat(F[i]); g.setAttribute('fac', new THREE.Float16BufferAttribute(H, 4)); }
     if (W) g.setAttribute('aWL', new THREE.BufferAttribute(W.slice(0, n), 1));
     if (ED) g.setAttribute('aEd', new THREE.BufferAttribute(ED.slice(0, n * 3), 3));
     g.computeBoundingSphere();
     if (free) { for (const k in g.attributes) if (k !== 'position' || !this.k) g.attributes[k].onUpload(dropArray); g.index.onUpload(dropArray); } // (k: buildings keep ranges into it, so a collapse can move them)
     const m = new THREE.Mesh(g, mat); m.castShadow = shadow; m.receiveShadow = true; m.matrixAutoUpdate = false; m.updateMatrix();
-    this._mesh = m; this.p = this.n = this.c = this.uv = this.f = this.m = null; // buildings keep vertex ranges into this mesh (collapse); the builders' own copies go
+    this._mesh = m; for (const b of [this.p, this.n, this.c, this.uv, this.f, this.m]) if (b) { f32Give(b.a); b.a = NO_F32; } this.p = this.n = this.c = this.uv = this.f = this.m = null; // buildings keep vertex ranges into this mesh (collapse); the builders' own copies go
     return m;
   }
 }
@@ -1643,7 +1652,7 @@ let POLY_HOLD = null; // an outer tile being built keeps its walls out of the co
 function addPoly(flat, base, top) {
   let minx = 1e9, maxx = -1e9, minz = 1e9, maxz = -1e9;
   for (let i = 0; i < flat.length; i += 2) { minx = Math.min(minx, flat[i]); maxx = Math.max(maxx, flat[i]); minz = Math.min(minz, flat[i + 1]); maxz = Math.max(maxz, flat[i + 1]); }
-  const idx = polys.length; polys.push({ p: Float32Array.from(flat), base, top, minx, maxx, minz, maxz, stamp: 0 });
+  const idx = polys.length; polys.push({ p: Array.from(flat), base, top, minx, maxx, minz, maxz, stamp: 0 });
   if (POLY_HOLD) POLY_HOLD.push(idx); else gridAdd(minx, minz, maxx, maxz, 'b', idx);
 }
 function releasePolys(list) { for (const i of list) { const P = polys[i]; if (P && !P.gone) gridAdd(P.minx, P.minz, P.maxx, P.maxz, 'b', i); } list.length = 0; }
@@ -2218,7 +2227,7 @@ function curbEdge(gb, p, w2, sw, sg, pan) { walkRound().edge(gb, p, w2, sw, sg, 
 // the terrain mesh or the walk's height, whichever is higher, down to the mesh 14 m out; heightAt has no strip there)
 const APRON_OUT = [0, 1.5, 4.5, 9, 14], _apN = [0, 1, 0];
 function folds(p, i, x, z, r) { const n = p.length / 2, q = (r - 0.35) * (r - 0.35); for (let j = Math.max(0, i - 16), e = Math.min(n, i + 17); j < e; j++) { const dx = p[j * 2] - x, dz = p[j * 2 + 1] - z; if (dx * dx + dz * dz < q) return true; } return false; } // is that point nearer another bit of the line than the one it was drawn out from, r away?
-function apron(ch, p, off, sg, ri, RS = ROADS) { // (RS: an outer tile's road surface, or ROADS) rings, heights and stops: src/world/roadsurface.js apronRings, apronY, apronStop (as apronAt answers them)
+function* apron(ch, p, off, sg, ri, RS = ROADS) { // (a few rows at a time) (RS: an outer tile's road surface, or ROADS) rings, heights and stops: src/world/roadsurface.js apronRings, apronY, apronStop (as apronAt answers them)
   const n = p.length / 2; if (n < 2 || !AER.ground || !ROADS) return;
   const core = ri >= 0 && !!RS.apronRings, APRON = core ? RS.apronRings(ri) : APRON_OUT, curb = !core || !!RS.curb[ri], under = RS === ROADS ? coreMeshAt : (x, z) => OUTER.meshAt(x, z), rows = []; let along = p.s0 || 0;
   for (let i = 0; i < n; i++) {
@@ -2227,7 +2236,7 @@ function apron(ch, p, off, sg, ri, RS = ROADS) { // (RS: an outer tile's road su
     if (i < n - 1) { const dx = p[i * 2 + 2] - p[i * 2], dz = p[i * 2 + 3] - p[i * 2 + 1], l = Math.hypot(dx, dz) || 1; tx += dx / l; tz += dz / l; }
     { const j = i === 0 ? p.j0 : i === n - 1 ? p.j1 : null; if (j) { tx += j[0]; tz += j[1]; } }
     const tl = Math.hypot(tx, tz) || 1; tx /= tl; tz /= tl; const nx = -tz, nz = tx;
-    let stop = null; // the apron ends where other paving starts: it used to climb over a road lower down (in a cut, across a median), a walk, a lot
+    if (i % 6 === 5) yield; let stop = null; // the apron ends where other paving starts: it used to climb over a road lower down (in a cut, across a median), a walk, a lot
     rows.push(APRON.map((d, k) => { if (stop) return stop; const oT = p.tp ? inset(p.tp, along, off) : off, o = oT + sg * d, x = p[i * 2] + nx * o, z = p[i * 2 + 1] + nz * o;
       if (k > 0 && (core ? RS.apronStop(x, z, ri, inParkingLot) : ROADS.onAsphalt(x, z, 0.6))) { const o2 = oT + sg * (core && RS.shelf && RS !== ROADS ? RS.apronCut(p[i * 2] + nx * oT, p[i * 2 + 1] + nz * oT, nx * sg, nz * sg, APRON, k, ri, inParkingLot) : APRON[k - 1] + 0.05), x2 = p[i * 2] + nx * o2, z2 = p[i * 2 + 1] + nz * o2; return (stop = [x2, builtAt(x2, z2) + 0.04, z2]); }
       if (k > 0 && folds(p, i, x, z, Math.abs(o))) { let a = k > 1 ? APRON[k - 1] : 0.02, b = d; for (let t = 0; t < 6; t++) { const m = (a + b) / 2, q = oT + sg * m; if (folds(p, i, p[i * 2] + nx * q, p[i * 2 + 1] + nz * q, Math.abs(q))) b = m; else a = m; } const q = oT + sg * a, x2 = p[i * 2] + nx * q, z2 = p[i * 2 + 1] + nz * q; return (stop = [x2, builtAt(x2, z2) + 0.04, z2]); } // the inside of a tight bend: it meets the strip from the bend's other end there, and used to run on and cross it
@@ -3843,7 +3852,7 @@ async function uploadInSteps(roots, onStep, ms = 40) {
   const list = texturesOf(roots); let t = performance.now();
   for (let i = 0; i < list.length; i++) {
     const tx = list[i]; if (tx.isRenderTargetTexture || (tx.image === undefined && !tx.isDataTexture)) continue;
-    try { renderer.initTexture(tx); } catch (e) { }
+    try { renderer.initTexture(tx); } catch (e) { } PRESS.step(3, true); // (pressed as they come: they never all lie there as plain pixels)
     if (performance.now() - t > ms) { if (onStep) onStep(i / list.length); await new Promise(r => setTimeout(r, 0)); t = performance.now(); }
   }
 }
@@ -4486,18 +4495,17 @@ function* paveRoadSteps(t, w, p, rd) {
   const sideP = (sg, line = p) => piecesOf(line, [...(J ? J[sg > 0 ? '1' : '-1'] : []), ...ends2(c0, c1), ...DK]);
   if (t >= 1 && t <= 5 && curb) for (const sg of [1, -1]) {
     const M = ri >= 0 && RS.withMouths, pk = M ? sideP(sg, RS.withMouths(ri, p, sg)) : sideP(sg), pb = M ? sideP(sg, RS.withMouths(ri, p, sg, true)) : pk; // (points where the walk comes down to each drive)
-    for (const q of pb) apron(ch, q, sg * (w / 2 + sw - 0.05), sg, ri, RS); // the graded ground behind the walk, up to walk height
+    for (const q of pb) { yield* apron(ch, q, sg * (w / 2 + sw - 0.05), sg, ri, RS); yield; } // the graded ground behind the walk, up to walk height
     for (const q of pk) {
-      curbEdge(ch.side, q, w / 2, sw, sg, w >= 6);
+      curbEdge(ch.side, q, w / 2, sw, sg, w >= 6); yield;
     }
-    yield;
   }
   // out in the country: Poway's multi-use trail along one side, decomposed granite behind a post-and-rail fence
   const ts = ri >= 0 && RS.trailSide ? RS.trailSide(ri) : 0;
-  if (ts) { for (const q of sideP(ts)) trail(ch, q, ts * (w / 2 + sw + 1.4), ts, ri); yield; }
+  if (ts) for (const q of sideP(ts)) { trail(ch, q, ts * (w / 2 + sw + 1.4), ts, ri); yield; }
   // no curb: the graded ground from under the asphalt's edge out to the land, so the road and its shoulder stand on
   // ground instead of over the trench the terrain is carved into under it
-  if (!curb && ri >= 0 && RS.hasApron && RS.hasApron(ri)) { for (const sg of [1, -1]) for (const q of sideP(sg)) apron(ch, q, sg * (w / 2 - 0.1), sg, ri, RS); yield; }
+  if (!curb && ri >= 0 && RS.hasApron && RS.hasApron(ri)) { for (const sg of [1, -1]) for (const q of sideP(sg)) { yield* apron(ch, q, sg * (w / 2 - 0.1), sg, ri, RS); yield; } }
   // where a road has no curb its asphalt ends ragged, under crushed rock and blown dust, and the grass begins past that (STYLE.md, "Where a road ends")
   if (SURF && !curb && t >= 0 && t <= 5 && w >= 5) for (const sg of [1, -1]) for (const q of sideP(sg)) { vergeStrip(ch.verge, q, sg * w / 2, sg, t <= 1 ? 1.7 : Math.max(0.8, sw * 0.75), RS, ri); yield; }
   // the asphalt in two halves: the crown along the middle sheds rain to the gutters (src/world/roadsurface.js CROWN)
@@ -4543,23 +4551,23 @@ function* paveRoadSteps(t, w, p, rd) {
   if (ends) for (const e of ends) if (e && e.kind === 'bulb') paveBulb(e, curb, sw); // (barricades and their signs: buildStreetKit)
 }
 // a chunk's geometry -> meshes in grp; returns the small stuff (hidden far away) as lod
-function meshChunk(ch, grp) { const out = { lod: [] }; for (const _ of meshChunkSteps(ch, grp, out)); return out; }
+function meshChunk(ch, grp) { const out = { lod: [], free: true }; for (const _ of meshChunkSteps(ch, grp, out)); return out; }
 function* meshChunkSteps(ch, grp, out) { // one mesh per step (the outer tiles spread them over frames)
   for (const k of ['road', 'path', 'verge']) if (ch[k] && ch[k].p && ch[k].p.length) { soften(ch[k]); yield; } // asphalt shaded as one surface
   const lod = out.lod;
   // the buildings (walls, roofs, facades, awnings) are lod 3: past LOD_BLD the chunk's far proxies (lod 4) stand in
   const bld = m => { if (m) { m.userData.lod = 3; if (m.castShadow) m.layers.enable(FAR_LAYER); lod.push(m); grp.add(m); } }; // (and they shadow the far cascade: src/cascades.js)
-  if (ch.far) { const m = ch.far.mesh(M.far || (M.far = farMat()), false, out.free); if (m) { m.userData.lod = 4; m.visible = false; lod.push(m); grp.add(m); } ch.far = null; }
-  if (ch.wall[0].b) { bld(ch.wall[0].b.mesh(M.wallArr, true, out.free)); yield; } // every wall material in one mesh (the wall array)
-  else for (let i = 0; i < ch.wall.length; i++) { bld(ch.wall[i].mesh(M.walls[i], true, out.free)); yield; }
-  ch.roofP.forEach((gb, i) => bld(gb.mesh(M.roofPhoto[i], true, out.free))); ch.roofP = null;
-  if (ch.awn) { bld(ch.awn.mesh(M.awning, true, out.free)); ch.awn = null; } // shop awnings and canopies
+  if (ch.far) { const m = yield* ch.far.meshSteps(M.far || (M.far = farMat()), false, out.free); if (m) { m.userData.lod = 4; m.visible = false; lod.push(m); grp.add(m); } ch.far = null; }
+  if (ch.wall[0].b) { bld(yield* ch.wall[0].b.meshSteps(M.wallArr, true, out.free)); yield; } // every wall material in one mesh (the wall array)
+  else for (let i = 0; i < ch.wall.length; i++) { bld(yield* ch.wall[i].meshSteps(M.walls[i], true, out.free)); yield; }
+  for (let i = 0; i < ch.roofP.length; i++) { bld(yield* ch.roofP[i].meshSteps(M.roofPhoto[i], true, out.free)); yield; } ch.roofP = null;
+  if (ch.awn) { bld(yield* ch.awn.meshSteps(M.awning, true, out.free)); ch.awn = null; } // shop awnings and canopies
   for (const [key, mat, sh] of [['roofC', M.roofClay, true], ['roofT', M.roofTile || M.roofClay, true], ['roofB', M.roofBitumen || M.roofFlat, true], ['roofS', M.roofShingle, true], ['roofF', M.roofFlat, true], ['side', M.side, false], ['road', M.road, false], ['line', M.line, false], ['pool', M.pool, false], ['poolWall', M.poolWall, false], ['coping', M.coping, false]]) {
-    const m = ch[key].mesh(mat, sh, out.free); if (m) { if (key === 'line' && mat.transparent) m.renderOrder = -1; /* (the paint before anything else you can see through) */ if (key[0] === 'r' && key[1] === 'o' && key !== 'road') { bld(m); ch[key] = null; yield; continue; } if (LOD_KEYS.has(key)) { m.userData.lod = LOD_FINE_KEYS.has(key) ? 2 : 1; lod.push(m); } grp.add(m); } ch[key] = null; yield;
+    const m = yield* ch[key].meshSteps(mat, sh, out.free); if (m) { if (key === 'line' && mat.transparent) m.renderOrder = -1; /* (the paint before anything else you can see through) */ if (key[0] === 'r' && key[1] === 'o' && key !== 'road') { bld(m); ch[key] = null; yield; continue; } if (LOD_KEYS.has(key)) { m.userData.lod = LOD_FINE_KEYS.has(key) ? 2 : 1; lod.push(m); } grp.add(m); } ch[key] = null; yield;
   }
-  for (const [gi, gb] of ch.apron) { const m = gb.mesh(M.terrain[gi] || M.outer, false, out.free); if (m) { m.receiveShadow = true; m.name = 'apron'; grp.add(m); } } ch.apron = null; // (an outer tile dresses them in its own ground: src/world/outer.js)
-  if (SURF) for (const [key, mat] of [['lip', SURF.lip], ['trail', SURF.trail], ['path', SURF.path], ['verge', SURF.verge], ['wood', SURF.wood], ['hedge', SURF.hedge]]) { const m = ch[key].mesh(mat, key !== 'trail' && key !== 'path' && key !== 'verge' && key !== 'lip', out.free); if (m) { m.receiveShadow = true; grp.add(m); } ch[key] = null; }
-  for (const [gi, gb] of ch.roofGs) { const mat = M.terrain[gi]; bld(gb.mesh(mat ? new THREE.MeshStandardMaterial({ map: mat.map, roughness: 0.95 }) : M.roofShingle, true, out.free)); }
+  for (const [gi, gb] of ch.apron) { const m = yield* gb.meshSteps(M.terrain[gi] || M.outer, false, out.free); if (m) { m.receiveShadow = true; m.name = 'apron'; grp.add(m); } } ch.apron = null; // (an outer tile dresses them in its own ground: src/world/outer.js)
+  if (SURF) for (const [key, mat] of [['lip', SURF.lip], ['trail', SURF.trail], ['path', SURF.path], ['verge', SURF.verge], ['wood', SURF.wood], ['hedge', SURF.hedge]]) { const m = yield* ch[key].meshSteps(mat, key !== 'trail' && key !== 'path' && key !== 'verge' && key !== 'lip', out.free); if (m) { m.receiveShadow = true; grp.add(m); } ch[key] = null; }
+  for (const [gi, gb] of ch.roofGs) { const mat = M.terrain[gi]; bld(yield* gb.meshSteps(mat ? new THREE.MeshStandardMaterial({ map: mat.map, roughness: 0.95 }) : M.roofShingle, true, out.free)); }
   ch.wall = null; ch.roofGs = null;
 }
 async function buildWorld() {
@@ -4782,8 +4790,7 @@ function* buildLazy(L) {
   L.phase = 'roads'; for (const [t, w, p0, rd] of L.roads) { const dk = rd && rd.ri !== undefined && ROADS.spans && ROADS.spans[rd.ri] ? rd.ri : -1; PAVE_DECK = dk; // (set only while this road's own steps run)
     for (const _ of paveRoadSteps(t, w, densify(p0, 3), rd)) if (due()) { CHUNK_SINK = null; PAVE_DECK = -1; yield; CHUNK_SINK = lc; PAVE_DECK = dk; }
     PAVE_DECK = -1; }
-  for (const c of L.corners) paveCorner(c); // the junctions' curb returns (src/world/roadsurface.js planJunctions)
-  for (const m of L.medians) paveMedian(m); for (const f of L.fills) paveFill(f); for (const q of L.strips) PAINT.strip(chunkAt(q.p[0], q.p[1]).line, q);
+  for (const [list, lay] of [[L.corners, paveCorner], [L.medians, paveMedian], [L.fills, paveFill], [L.strips, q => PAINT.strip(chunkAt(q.p[0], q.p[1]).line, q)]]) for (const q of list) { lay(q); if (due()) { CHUNK_SINK = null; yield; CHUNK_SINK = lc; } } // (corners: the junctions' curb returns, src/world/roadsurface.js planJunctions)
   L.phase = 'buildings'; for (const B of L.blds) { if (B.dead || B.gone) { B.drawn = false; continue; } buildingGeom(B, lc); if (due()) { CHUNK_SINK = null; yield; CHUNK_SINK = lc; } }
   CHUNK_SINK = null;
   L.phase = 'meshes'; const tmp = new THREE.Group(); for (const _ of meshChunkSteps(lc, tmp, { lod: [], free: true })) if (due()) yield;
@@ -4901,7 +4908,7 @@ function dropPolys([a, b]) {
     for (let gx = Math.floor(P.minx / CELL); gx <= Math.floor(P.maxx / CELL); gx++) for (let gz = Math.floor(P.minz / CELL); gz <= Math.floor(P.maxz / CELL); gz++) {
       const c = cgrid.get(ckey(gx, gz)); if (!c) continue; const j = c.b.indexOf(i); if (j >= 0) c.b.splice(j, 1);
     }
-    P.p = new Float32Array(0);
+    P.p = [];
   }
 }
 function dropBuildings([a, b]) { for (let i = a; i < b; i++) { const B = BLD[i]; if (!B) continue; B.dead = true; B.gone = true; B.ranges = []; bldOfPoly.delete(B.poly); if (BIZ) BIZ.forget(B); } }
@@ -10890,7 +10897,6 @@ async function loadLater() {
   await step('street things', loadStreetLife);
   await step('harbor', loadHarbor);
   console.info('[later] everything in after', ((performance.now() - t0) / 1000).toFixed(1) + 's'); performance.mark('pao:later'); LATER_DONE = true; if (ROADS) Object.getPrototypeOf(ROADS).lighten(); /* what the load asked of the roads, over and over: 240 MB */ setTimeout(packSheets, 20000);
-  if (!/[?&]nopress\b/.test(location.search)) setTimeout(() => pressTextures(THREE, renderer, [...M.terrain.map(m => m.map), ...M.roofPhoto.map(m => m.map), ...(SURF ? Object.values(SURF.T).flatMap(s => Object.values(s)) : [])]), 3000); // the big scans and photos at a quarter of their memory (src/texpress.js)
 }
 // ---- the small things of the streets (src/world/streetkit.js, streetlife.js, streetplan.js): bins, hydrants, valve lids, mailboxes, AC
 // units, bus stops, what stands outside the shops and behind them, what's dropped in the gutter. STLIFE_Q: shop fronts built before they were ready
@@ -10957,7 +10963,7 @@ function layGround() { return GROUND_IN || (GROUND_IN = (async () => {
 async function loadGroundPhotos() {
   const gm = AER.ground; if (!gm) return;
   await Promise.all(M.terrain.map(async (m, k) => {
-    const t = await sure(() => loadTex(`assets/ground/g_${k % gm.gnx}_${Math.floor(k / gm.gnx)}.jpg`, true, false)); if (!t) return; t.userData.px = 1024; // (until src/texpress.js has it whole at a quarter of the memory)
+    const t = await sure(() => loadTex(`assets/ground/g_${k % gm.gnx}_${Math.floor(k / gm.gnx)}.jpg`, true, false)); if (!t) return; t.userData.px = 2048; // (whole: src/texpress.js holds it at a quarter of the memory)
     t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.anisotropy = Math.min(8, MAXANISO);
     const old = m.map; m.map = t; if (old && old.isDataTexture) old.dispose();
   }));
