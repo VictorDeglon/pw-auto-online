@@ -22,7 +22,7 @@ const HEAD_V = '#include <common>\nattribute float aL; varying float vL; attribu
 // painted here has to be duller than what is seen. The shared light belongs to all of Poway; if it changes, change these
 export const CHROMA = { wood: 0.78, hard: 0.86, gloss: 1, oak: 1, soft: 0.88, paver: 0.8, bond: 0.7, flag: 0.78, dg: 0.6, ballast: 0.55, kit: 0.86 };
 // a room's own lamps, worked out once for each corner (kit.js P.indoors, inside.js): weak against the day, the whole of the light at night
-const INDOOR = 'reflectedLight.indirectDiffuse += material.diffuseColor * vL * 2.0 * mix(vec3(1.0, 0.79, 0.53) * 0.46, vec3(1.0, 0.69, 0.36) * 0.8, smoothstep(0.12, 0.5, uNt));';
+const INDOOR = 'reflectedLight.indirectDiffuse += material.diffuseColor * vL * 2.0 * mix(vec3(1.0, 0.79, 0.53) * 0.46, vec3(1.0, 0.6, 0.25) * 0.95, smoothstep(0.12, 0.5, uNt));';
 const HEAD_F = '#include <common>\n' + LAMP_HEAD + 'uniform sampler2D uPeel; varying float vL; varying vec4 vE; varying vec4 vW; varying vec2 vM; uniform float uNt, uChroma; float oSun = 1.0, oAo = 1.0, oH = 0.0; vec3 oTint = vec3(1.0); float gVarn = 0.0; float gRel = 0.0, gBare = 0.0, gChip = 0.0;\n' + WEAR + WEAR_BUMP + /* glsl */`
 float eD(vec4 e) { return min(min(e.x, e.y - e.x), min(e.z, e.w - e.z)); }
 float eRound(float d, float r) { float q = clamp(r - d, 0.0, r); return sqrt(max(r * r - q * q, 0.0)) - r; } // a planed edge: a small quarter round

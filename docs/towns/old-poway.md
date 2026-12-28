@@ -35,7 +35,7 @@ rooms behind glass), `parts.js`, `frame.js`.
 - Until 28 December the side walls of every room faced outward, so what each trade had on them stood behind the wall and the walls were lit from the wrong side: that was most of why rooms looked bare and dark. `P.wall(p, q)` looks to the right of the way it runs. `build/op/side.mjs` counts corners outside the room.
 - What pays for it: a face that looks away from every corner of its window can never be seen, so it isn't kept (`P.indoors(light, fn, corners)`, `sift` in `kit.js`). Full rooms cost about what the bare ones did.
 - Bills on the glass (`papers.js`): two to five a pane, thick by the door and thin away from it, crooked, faded, a foot curling; some torn off, some only the tape. The house's words in old gold leaf, now and then a crack with tape along it.
-- At night the bulbs are tungsten gold (1, 0.69, 0.36), by day paler. What lies on the walk (joints, cracks, gum) is drawn in the walk's own concrete: in the general material the lamps lit the joints and not the walk round them, and they glowed like wires.
+- At night the bulbs are tungsten gold (1, 0.6, 0.25), by day paler. What lies on the walk (joints, cracks, gum) is drawn in the walk's own concrete: in the general material the lamps lit the joints and not the walk round them, and they glowed like wires.
 - A long centre gets the lean kind (`lean`): dropped ceiling, big lino, boxed goods. 14 rooms of the full kind were 100,000 triangles.
 
 ## Craft: how worn
