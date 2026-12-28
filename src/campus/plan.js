@@ -24,11 +24,14 @@ export const TYPE = {
 
 const rep = (n, v) => Array(n).fill(v), flip = f => { const o = []; for (let i = f.length - 2; i >= 0; i -= 2) o.push(f[i], f[i + 1]); return o; };
 const HOUSE = Array.from({ length: 13 }, (_, i) => i < 11 ? [i, i + 1 / 3, i + 2 / 3] : [i]).flat().map(i => { const t = -Math.PI / 2 + i / 12 * Math.PI; return [340 + Math.cos(t) * 13.5, -105.45 + Math.sin(t) * 13.15]; }).flat(); // the auditorium's round back wall, north to south, in pieces of a metre (all but the last, which has the lobby's doors in it)
+// the lobby's glass front: a circle through its two ends and its middle, in lengths of three metres
+const CURVE = (() => { const [[ax, ay], [bx, by], [cx, cy]] = [[369.9, -112.9], [360.8, -93.8], [348.1, -83.4]], d = 2 * (ax * (by - cy) + bx * (cy - ay) + cx * (ay - by)), q = [ax * ax + ay * ay, bx * bx + by * by, cx * cx + cy * cy], u = (q[0] * (by - cy) + q[1] * (cy - ay) + q[2] * (ay - by)) / d, v = (q[0] * (cx - bx) + q[1] * (ax - cx) + q[2] * (bx - ax)) / d, r = Math.hypot(ax - u, ay - v), a = Math.atan2(ay - v, ax - u), e = Math.atan2(cy - v, cx - u); return Array.from({ length: 11 }, (_, i) => { const t = a + (e - a) * (i + 1) / 12; return [u + Math.cos(t) * r, v + Math.sin(t) * r]; }).flat(); })();
+const BAY = [182.6, -203.4, 184.6, -203.4, 189.2, -198.4, 188.6, -194.4, 184.8, -191, 182.6, -191];
 export const BUILDINGS = [
   { id: 'A', name: 'Administration', y: 244.25, u0: 329.4, v0: -301.6, cols: [7.6, 2.6, 5.6, 4.0], rows: [5.1, 5.5, 5, 5, 6, 5, 5, 6, 8], ceil: 2.75, top: 3.45,
     map: [['A101', 'hall', 'A110', '.'], ['A101', 'hall', 'A110', 'A110'], ['A102', 'hall', 'A111', 'A111'], ['A103', 'hall', 'A112', 'A112'], ['boys', 'hall', 'A113', 'A113'], ['girls', 'hall', 'A114', 'A114'], ['A104', 'hall', 'A115', 'A115'], ['A105', 'hall', 'A116', 'A116'], ['front', 'front', 'front', 'front']],
     types: { A101: 'staff', A102: 'store', A103: 'office', A104: 'office', A105: 'office', A110: 'meeting', A111: 'office', A112: 'office', A113: 'office', A114: 'office', A115: 'office', A116: 'office', front: 'reception' } },
-  { id: 'L', name: 'Counseling', y: 244.35, u0: 331.5, v0: -242.75, cols: [10.4, 3, 15.8], rows: [8.5, 8.5, 8.5, 8.5], ceil: 3.0, top: 4.2,
+  { id: 'L', name: 'Counseling', y: 244.35, u0: 331.5, v0: -242.75, cols: [10.4, 3, 15.8], rows: [8.5, 8.5, 8.5, 8.5], ceil: 3.0, top: 4.2, shy: [1, 0], // (its street side is a painted wall: src/campus/signs.js)
     map: [['L1', 'hall', 'L4'], ['L2', 'hall', 'L4'], ['L3', 'hall', 'L5'], ['desk', 'desk', 'L5']],
     types: { L1: 'office', L2: 'office', L3: 'meeting', L4: 'comp', L5: 'class', desk: 'reception' } },
   { id: 'B', name: 'Mathematics', y: 244.2, u0: 329.3, v0: -200.3, cols: [12, 12], rows: [10, 10, 10, 7, 10, 10, 10], ceil: 2.75, top: 3.45,
@@ -59,13 +62,16 @@ export const BUILDINGS = [
   { id: 'W', name: 'Strength and wrestling', y: 242.4, u0: 141.2, v0: -353.5, cols: [11, 14, 12.7, 3.8, 5.2], rows: [4.9, 3.4, 13.5, 3.5], ceil: 3.4, top: 4.4,
     map: [['W1', 'boys', 'girls', '.', '.'], ['W1', 'boys', 'girls', 'mats', '.'], ['W1', 'W2', 'W3', 'W3', 'W3'], ['.', 'W2', 'W3', 'W3', 'W3']], types: { W1: 'class', W2: 'weights', W3: 'dance', mats: 'store' }, high: { W2: [5.2, 6.2], W3: [5.2, 6.2] }, links: [['mats', 'W3', 1.9]] },
   // the two-storey building on the west side, its two roof terraces, the shops at its north end and the wing to the patio
-  { id: 'N', name: 'Library and commons', y: 245.05, u0: 127.2, v0: -257, cols: [6.2, 2.8, 6.2, 10.2], rows: [7.4, 7.4, 11.6, 9.2, 9.4, 7, 9.8, 12.2], ceil: 3.2, top: 8.4, floors: 2, fh: 4.05,
-    map: [['N101', 'hall', 'N111', 'N111'], ['N101', 'hall', 'N111', 'N111'], ['N102', 'hall', 'N112', 'N112'], ['N103', 'hall', 'st1', 'media'], ['N104', 'hall', 'lib', 'lib'], ['boys', 'hall', 'lib', 'lib'], ['girls', 'hall', 'lib', 'lib'], ['N105', 'hall', 'lib', 'lib']],
-    map2: [['N201', 'hall2', 'N211', 'N211'], ['N201', 'hall2', 'N211', 'N211'], ['N202', 'hall2', 'N212', 'ter1'], ['N203', 'hall2', 'st1b', 'N213'], ['N204', 'hall2', 'N214', 'N214'], ['boys2', 'hall2', 'N215', 'ter2'], ['girls2', 'hall2', 'N215', 'ter2'], ['N205', 'hall2', 'N216', 'N216']],
-    types: { N101: 'class', N102: 'class', N103: 'class', N104: 'class', N105: 'office', N111: 'class', N112: 'lab', st1: 'stairs', media: 'meeting', lib: 'library', N201: 'class', N202: 'class', N203: 'class', N204: 'class', N205: 'staff', N211: 'class', N212: 'class', N213: 'comp', N214: 'class', N215: 'class', N216: 'class', st1b: 'stairs', ter1: 'terrace', ter2: 'terrace', hall2: 'hall', boys2: 'boys', girls2: 'girls' } },
+  { id: 'N', name: 'Library and commons', y: 245.05, u0: 127.2, v0: -257, cols: [6.2, 2.8, 6.2, 6.6, 3.6], rows: [7.4, 7.4, 11.6, 9.2, 9.4, 7, 9.8, 12.2], ceil: 3.2, top: 8.4, floors: 2, fh: 4.05, win: { class: [0.8, 2.75, 0.84], lab: [1.0, 2.75, 0.8], library: [0.5, 3.0, 0.92] },
+    map: [['N101', 'hall', 'N111', 'N111', 'N111'], ['N101', 'hall', 'N111', 'N111', 'N111'], ['N102', 'hall', 'N112', 'N112', 'N112'], ['N103', 'hall', 'st1', 'media', 'media'], ['N104', 'hall', 'lib', 'lib', 'lib'], ['boys', 'hall', 'lib', 'lib', 'lib'], ['girls', 'hall', 'lib', 'lib', 'lib'], ['N105', 'hall', 'lib', 'lib', 'lib']],
+    map2: [['N201', 'hall2', 'N211', 'N211', 'N211'], ['N201', 'hall2', 'N211', 'N211', 'N211'], ['N202', 'hall2', 'N212', 'ter1', 'ter1'], ['N203', 'hall2', 'st1b', 'N213', 'ter3'], ['N204', 'hall2', 'N214', 'N214', 'ter3'], ['boys2', 'hall2', 'N215', 'ter2', 'ter2'], ['girls2', 'hall2', 'N215', 'ter2', 'ter2'], ['N205', 'hall2', 'N216', 'N216', 'N216']],
+    // doors that go where the plan's own rules wouldn't put them: [room, the wall's u or v, where along it, width, kind]; `at`: where a terrace's door stands
+    ext: [['ter3', 'u', 152.6, -220.2, 12.8, 'gap'], ['ter2', 'u', 152.6, -201.2, 2.2, 'gap'], ['N216', 'u', 152.6, -187.2, 1.0, 'door']], at: { 'ter3|N214': -213.6, 'ter3|N213': -224.6 },
+    types: { N101: 'class', N102: 'class', N103: 'class', N104: 'class', N105: 'office', N111: 'class', N112: 'lab', st1: 'stairs', media: 'meeting', lib: 'library', N201: 'class', N202: 'class', N203: 'class', N204: 'class', N205: 'staff', N211: 'class', N212: 'class', N213: 'comp', N214: 'class', N215: 'class', N216: 'class', st1b: 'stairs', ter1: 'terrace', ter2: 'terrace', ter3: 'terrace', hall2: 'hall', boys2: 'boys', girls2: 'girls' } },
   { id: 'S', name: 'Career shops', y: 245.0, u0: 121.1, v0: -286.6, cols: [13, 12.9, 6.0], rows: [5.2, 23.0, 1.4], ceil: 3.7, top: 4.6,
     map: [['S1', 'S2', '.'], ['S1', 'S2', 'S3'], ['S1', 'S2', '.']], types: { S1: 'shop', S2: 'shop', S3: 'store' }, links: [['S2', 'S3']] },
-  { id: 'R', name: 'Patio wing', y: 245.05, u0: 153.2, v0: -213.1, cols: [9.2, 9.0, 11.2], rows: [10.4, 3.0, 10.4], ceil: 3.2, top: 8.4, floors: 2, fh: 4.05,
+  { id: 'R', name: 'Patio wing', y: 245.05, u0: 153.2, v0: -213.1, cols: [9.2, 9.0, 11.2], rows: [10.4, 3.0, 10.4], ceil: 3.2, top: 8.4, floors: 2, fh: 4.05, win: { class: [0.8, 2.75, 0.84], lab: [1.0, 2.75, 0.8], meeting: [0.6, 2.85, 0.94] }, shy: [-1, 0],
+    ext: [['R201', 'v', -213.1, 155.3, 1.0, 'door'], ['hall2', 'u', 153.2, -201.2, 1.9, 'door']], poly: { bay1: ['meeting', BAY], bay2: ['meeting', BAY, null, 1] }, // (the six-sided end; `shy`: no doors or windows on that side, N stands right against it)
     map: [['R101', 'R102', 'st2'], ['hall', 'hall', 'hall'], ['R103', 'R104', 'R105']], map2: [['R201', 'R202', 'st2b'], ['hall2', 'hall2', 'hall2'], ['R203', 'R204', 'R205']], all: 'class', types: { st2: 'stairs', st2b: 'stairs', hall2: 'hall', R102: 'lab', R202: 'lab' } },
   { id: 'M', name: 'Music and drama', y: 245.0, u0: 185.1, v0: -184.1, cols: [11.4, 3.0, 8.7], rows: [9.2, 9.0, 8.9], ceil: 4.6, top: 8.2,
     map: [['M1', 'hall', 'M2'], ['M1', 'hall', 'M3'], ['M4', 'hall', 'M4b']], types: { M1: 'music', M2: 'office', M3: 'store', M4: 'music', M4b: 'staff' } },
@@ -73,12 +79,13 @@ export const BUILDINGS = [
     poly: { Q1: ['library', [134.1, -179.6, 146.7, -177.0, 156.0, -170.0, 158.9, -167.3, 152.7, -161.8, 147.3, -155.5, 145.7, -151.9, 143.0, -153.5, 135.1, -161.4, 134.0, -166]],
       Q2: ['dance', [147.1, -150.4, 153.9, -154.3, 157.1, -157.5, 160.3, -163.8, 163.0, -162.8, 172.2, -154.6, 172.2, -134.1, 160.5, -134.1, 160.1, -139.9, 157.3, -139.8]] } },
   // the performing arts center: loading yard, scene shop, stage under its fly tower, the house with its curved back wall, the lobby round it
-  { id: 'T', name: 'Performing arts center', y: 246.0, u0: 273.5, v0: -117.9, cols: [7, 12.8, 11.7, 16.5], rows: [12.1, 13.5], ceil: 4.6, top: 5.2,
+  { id: 'T', name: 'Performing arts center', y: 247, graded: true, deep: 2.4, u0: 273.5, v0: -117.9, cols: [7, 12.8, 11.7, 16.5], rows: [12.1, 13.5], ceil: 3.0, top: 3.5, out: { lobby: 1 }, glass: 0.35, // (glass: windows only in walls that look this far east)
+    ext: [['lobby', 'uv', [348.1, -81.5], 0, 1.9, 'door'], ['lobby', 'uv', [364.6, -99.5], 0, 1.9, 'door'], ['lobby', 'uv', [357.6, -90.4], 0, 1.9, 'door']],
     map: [['dress', 'scene', 'wings', 'stage'], ['.', '.', 'wings', 'stage']], types: { dress: 'staff', scene: 'back', wings: 'back', stage: 'stage' },
-    high: { scene: [8.5, 10], wings: [9.0, 10.4], stage: [18, 21] },
-    poly: { house: ['house', [...HOUSE, 321.5, -92.3, 321.5, -118.6], [13, 16]],
-      lobby: ['lobby', [321.5, -92.3, ...flip(HOUSE).slice(0, 52), 351.3, -117.2, 360.5, -117.2, 360.4, -112.9, 369.9, -112.9, 366.8, -104.1, 360.8, -93.8, 353.9, -86.4, 348.1, -83.4, 348.1, -79.6, 325.1, -79.7, 325.1, -86.9, 321.5, -86.9], [8.5, 10.6]],
-      green: ['meeting', [273.1, -92.3, 273.1, -85.7, 284.3, -81.9, 295, -80.6, 295, -92.3], [3.2, 5.2]], costume: ['staff', [295, -92.3, 295, -80.6, 317.8, -79.7, 317.8, -86.9, 321.5, -86.9, 321.5, -92.3], [3.2, 5.2]] }, links: [['stage', 'house', 13.5], ['house', 'lobby', 1.9], ['wings', 'stage', 6], ['wings', 'scene', 3], ['wings', 'costume', 1.9], ['costume', 'green', 1.9], ['costume', 'lobby', 1.9], ['scene', 'dress', 1.0]] },
+    high: { scene: [7.6, 8.2], wings: [7.6, 8.2], stage: [18, 20] },
+    poly: { house: ['house', [...HOUSE, 321.5, -92.3, 321.5, -118.6], [13, 14.9]],
+      lobby: ['lobby', [321.5, -92.3, ...flip(HOUSE).slice(0, 52), 351.3, -117.2, 360.5, -117.2, 360.4, -112.9, 369.9, -112.9, ...CURVE, 348.1, -83.4, 348.1, -79.6, 325.1, -79.7, 325.1, -86.9, 321.5, -86.9], [8.2, 9.3]],
+      green: ['meeting', [273.1, -92.3, 273.1, -85.7, 284.3, -81.9, 295, -80.6, 295, -92.3], [3.0, 3.5]], costume: ['staff', [295, -92.3, 295, -80.6, 317.8, -79.7, 317.8, -86.9, 321.5, -86.9, 321.5, -92.3], [3.0, 3.5]] }, links: [['stage', 'house', 13.5], ['house', 'lobby', 1.9], ['wings', 'stage', 6], ['wings', 'scene', 3], ['wings', 'costume', 1.9], ['costume', 'green', 1.9], ['costume', 'lobby', 1.9], ['scene', 'dress', 1.0]] },
 ];
 
 const R2 = v => Math.round(v * 100) / 100;
@@ -97,7 +104,7 @@ export function layout(b) {
   for (const [fl, map] of [[0, b.map], [1, b.map2]]) { if (!map) continue; const box = new Map();
     let v = b.v0; map.forEach((row, j) => { let u = b.u0; row.forEach((id, i) => { if (id !== '.') { const q = box.get(id), c = [u, v, u + b.cols[i], v + b.rows[j]]; if (!q) box.set(id, c); else { q[0] = Math.min(q[0], c[0]); q[1] = Math.min(q[1], c[1]); q[2] = Math.max(q[2], c[2]); q[3] = Math.max(q[3], c[3]); } } u += b.cols[i]; }); v += b.rows[j]; });
     for (const [id, q] of box) { const t = (b.types && b.types[id]) || (TYPE[id] ? id : b.all); if (!TYPE[t]) throw new Error('campus: ' + b.id + ' ' + id + ' has no type'); add(id, t, fl, [q[0], q[1], q[2], q[1], q[2], q[3], q[0], q[3]], b.high && b.high[id], q); } }
-  for (const [id, [t, ring, hi]] of Object.entries(b.poly || {})) add(id, t, 0, ring.slice(), hi, null);
+  for (const [id, [t, ring, hi, fl = 0]] of Object.entries(b.poly || {})) add(id, t, fl, ring.slice(), hi, null);
   // every edge of every room on the line it lies on; along each line, what's on either side of each stretch
   const lines = new Map();
   for (const r of rooms) for (let i = 0, n = r.ring.length; i < n; i += 2) {
@@ -112,7 +119,7 @@ export function layout(b) {
       if (!P && !Q) { cur = null; continue; } if (cur && cur.P === P && cur.Q === Q && Math.abs(cur.s1 - cut[i]) < 0.06) { cur.s1 = cut[i + 1]; continue; }
       cur = { P, Q, s0: cut[i], s1: cut[i + 1], ln }; walls.push(cur); } }
   // anticlockwise in (u, v) with v down: the room lies to the right of its edge's way seen on a map with v up; n points out of it
-  const W = walls.map(w => { const { ln } = w, left = w.P || w.Q, sg = w.P ? 1 : -1, a = [ln.tu * w.s0 + ln.tv * ln.d, ln.tv * w.s0 - ln.tu * ln.d]; return { a, t: [ln.tu, ln.tv], n: [ln.tv * sg, -ln.tu * sg], len: w.s1 - w.s0, left, right: w.P ? w.Q : null, fl: ln.fl, holes: [], b }; });
+  const W = walls.map(w => { const { ln } = w, left = w.P || w.Q, sg = w.P ? 1 : -1, a = [ln.tu * w.s0 + ln.tv * ln.d, ln.tv * w.s0 - ln.tu * ln.d]; return { a, t: [ln.tu, ln.tv], n: [ln.tv * sg, -ln.tu * sg], len: w.s1 - w.s0, left, right: w.P ? w.Q : null, fl: ln.fl, holes: [], b }; }).filter(w => !(w.right && w.left.type === 'terrace' && w.right.type === 'terrace')); // (nothing stands between two terraces)
   open(b, rooms, by, W); return (b.done = { rooms, by, walls: W });
 }
 const free = (w, s0, s1, m = 0.25) => s0 > 0.3 && s1 < w.len - 0.3 && !w.holes.some(h => s0 < h.s1 + m && s1 > h.s0 - m);
@@ -121,23 +128,26 @@ function open(b, rooms, by, W) {
   const DH = 2.13, between = (p, q) => W.filter(w => (w.left === p && w.right === q) || (w.left === q && w.right === p)).sort((x, y) => y.len - x.len);
   // what the plan asks for
   for (const [p, q, w = 1.0] of b.links || []) { const c = between(by.get(p), by.get(q))[0]; if (!c) throw new Error(`campus: ${b.id} ${p} and ${q} don't meet`); const g = Math.min(w, c.len - 0.8), h = p === 'stage' ? 7.2 : g > 2.4 ? 3.0 : DH; put(c, c.len / 2, g, g > 2.4 ? 'open' : 'door', 0, h); }
+  for (const [id, ax, at, mid, width, k] of b.ext || []) { if (ax === 'uv') { let best = null, s = 0; for (const w of W) { if (w.left !== by.get(id) || w.right || w.len < width + 0.7) continue; const t = (at[0] - w.a[0]) * w.t[0] + (at[1] - w.a[1]) * w.t[1], d = Math.hypot(w.a[0] + w.t[0] * w.len / 2 - at[0], w.a[1] + w.t[1] * w.len / 2 - at[1]); if (t > 0 && t < w.len && (!best || d < s)) { best = w; s = d; } } if (!best || !put(best, best.len / 2, width, k, 0, DH)) throw new Error(`campus: ${b.id} ${id} has no wall there`); continue; } const i = ax === 'u' ? 0 : 1, r = by.get(id), w = W.find(w => w.left === r && !w.right && Math.abs(w.t[i]) < 0.01 && Math.abs(w.a[i] - at) < 0.2 && (mid - w.a[1 - i]) * w.t[1 - i] > 0 && (mid - w.a[1 - i]) * w.t[1 - i] < w.len); if (!w || !put(w, (mid - w.a[1 - i]) * w.t[1 - i], width, k, 0, k === 'gap' ? 9 : DH)) throw new Error(`campus: ${b.id} ${id} has no wall there`); }
   // a stair hall and its upper landing, a hall and every room along it, the terraces
   const HALL = new Set(['hall', 'lobby', 'reception', 'stairs']), hallish = r => r && HALL.has(r.type);
   for (const r of rooms) { if (r.type === 'hall' || r.type === 'stage' || r.type === 'house') continue; const linked = (b.links || []).some(l => l[0] === r.id || l[1] === r.id); if (linked && r.type !== 'lobby') continue;
     const c = W.filter(w => (w.left === r && hallish(w.right)) || (w.right === r && hallish(w.left))).filter(w => w.len > 1.7).sort((x, y) => (y.left.type === 'hall' || (y.right && y.right.type === 'hall')) - (x.left.type === 'hall' || (x.right && x.right.type === 'hall')) || y.len - x.len);
-    if (r.type === 'terrace') { for (const w of W.filter(w => (w.left === r) !== (w.right === r) && w.right && w.len > 2.4)) put(w, w.len / 2, 1.9, 'door', 0, DH); continue; }
+    if (r.type === 'terrace') { for (const w of W.filter(w => (w.left === r) !== (w.right === r) && w.right && w.len > 2.4)) { const at = b.at && b.at[r.id + '|' + (w.left === r ? w.right : w.left).id], i = Math.abs(w.t[0]) > 0.5 ? 0 : 1; put(w, at === undefined ? w.len / 2 : (at - w.a[i]) * w.t[i], 1.9, 'door', 0, DH); } continue; }
     if (c[0]) { const wide = r.type === 'reception' || r.type === 'gym' || r.type === 'cafe' || r.type === 'library' || r.type === 'lobby' || r.type === 'dance'; const w = c[0], g = wide && w.len > 2.8 ? 1.9 : 1.0; put(w, w.len > 5 ? (r.seed < 0.5 ? 1.35 : w.len - 1.35) : w.len / 2, g, 'door', 0, DH); } }
   // halls meet
   for (const w of W) if (w.right && w.left.type === 'hall' && w.right.type === 'hall' && w.len > 2.2) put(w, w.len / 2, 1.9, 'open', 0, 2.4);
   // doors to the outside, then glass in what's left; a room still without one gets the best wall it has
   const shut = r => !W.some(w => (w.left === r || w.right === r) && w.holes.length), own = r => W.filter(w => (w.left === r || w.right === r) && w.len > 1.7).sort((x, y) => !!x.right - !!y.right || y.len - x.len);
   for (const r of rooms) if (shut(r) && !(TYPE[r.type].out && r.fl === 0 && W.some(w => w.left === r && !w.right && w.len > 2))) { const w = own(r).filter(w => r.fl === 0 || w.right)[0]; if (w) put(w, w.len < 4 ? w.len / 2 : 1.35, 1.0, 'door', 0, DH); }
-  for (const r of rooms) { const T = TYPE[r.type], ext = W.filter(w => w.left === r && !w.right).sort((x, y) => y.len - x.len); if (!ext.length) continue;
-    if (r.fl === 0 && T.out) { let n = T.out, H = T.roll ? 3.2 : DH; const seen = r.type === 'hall' ? ext.filter(w => w.len < 5) : ext; if (r.type === 'hall') n = seen.length;
+  for (const r of rooms) { const T = TYPE[r.type], ext = W.filter(w => w.left === r && !w.right && !(b.shy && w.n[0] * b.shy[0] + w.n[1] * b.shy[1] > 0.9)).sort((x, y) => y.len - x.len); if (!ext.length) continue;
+    if (r.fl === 0 && T.out) { let n = (b.out && b.out[r.type]) ?? T.out, H = T.roll ? 3.2 : DH; const seen = r.type === 'hall' ? ext.filter(w => w.len < 5) : ext; if (r.type === 'hall') n = seen.length;
       for (const w of seen) { if (n <= 0) break; if (w.len < T.w + 0.7) continue; const s = r.type === 'hall' || r.type === 'cafe' || r.type === 'lobby' || r.type === 'reception' || T.roll ? w.len / 2 : r.seed < 0.5 ? 0.45 + T.w / 2 : w.len - 0.45 - T.w / 2; if (put(w, s, T.w, T.roll ? 'roll' : 'door', 0, Math.min(H, r.h - 0.2))) { n--; if (T.roll) put(w, w.len / 2 + T.w / 2 + 1.4, 1.0, 'door', 0, DH); } } }
-    if (T.win) for (const w of ext) windows(r, w, T.win); }
+    if (T.win) for (const w of ext) windows(r, w, (b.win && b.win[r.type]) || T.win); }
 }
 function windows(r, w, [sill, head, share]) { // even panes in each clear stretch of wall
+  if (r.b.glass !== undefined) { if (w.n[0] < r.b.glass) return; const top = r.h - 0.55, D = w.holes.filter(h => h.k === 'door').sort((a, b) => a.s0 - b.s0); let s = 0.05; // a glass wall, floor to soffit, over its doors too
+    for (const d of [...D, { s0: w.len - 0.05, s1: w.len - 0.05 }]) { if (d.s0 > s + 0.1) w.holes.push({ s0: s, s1: d.s0, y0: 0.1, y1: top, k: 'win', wall: 1 }); if (d.y1) w.holes.push({ s0: d.s0, s1: d.s1, y0: d.y1, y1: top, k: 'win', wall: 1 }); s = d.s1; } w.holes.sort((a, b) => a.s0 - b.s0 || a.y0 - b.y0); return; }
   const big = r.type === 'lobby' || r.type === 'cafe' || r.type === 'reception' || r.type === 'library', step = big ? 2.4 : 1.8, top = Math.min(head * (r.h > 4 && big ? r.h / 3.6 : 1), r.h - 0.25);
   const ds = [{ s0: 0, s1: 0.35 }, ...w.holes.slice().sort((a, b) => a.s0 - b.s0), { s0: w.len - 0.35, s1: w.len }];
   for (let i = 0; i + 1 < ds.length; i++) { const a = ds[i].s1 + 0.3, b = ds[i + 1].s0 - 0.3, L = b - a; if (L < 1.1) continue; const use = Math.min(L, Math.max(1.1, L * share)), n = Math.max(1, Math.round(use / step)), g = use / n, s0 = (a + b) / 2 - use / 2;
