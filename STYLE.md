@@ -321,7 +321,8 @@ horizon line, not in leather, wood, badges or emoji.
     of raised domes at its foot (yellow on most, brick red on some, none on the oldest)
   - curbs are poured as the San Diego regional standard drawings have them (G-2, G-3): 15 cm high, the face leaning back a third
     of that, its top edge rounded off, a trowelled 15 cm top with a groove behind it, then the walk; an 18 in concrete gutter pan
-    tipped toward the curb, with a seam where the asphalt meets it. Joints every 5 ft across a walk, every 15 ft in curb and
+    tipped toward the curb. The asphalt meets it raggedly, never on a ruled line: laid hot it ran two or three fingers over the
+    concrete, a hand's width now and then, thinning into its fines and crumbs (`src/world/asphalt.js` SPREAD). Joints every 5 ft across a walk, every 15 ft in curb and
     gutter. Sand, leaves and a dark line of old water lie along the flow line. A median's curb leans back more and has no gutter
   - a walk is level from its curb to its back edge, never leaning toward a lot or an alley beside it, and no ground shows
     through it; its curb stands the same height over the gutter all along. The road is never level with the walk but at ramps and drives

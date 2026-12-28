@@ -3138,6 +3138,9 @@ function drawYard(ch, B) {
       const p00 = P(t0, 0), p01 = P(t0, 1), p10 = P(t1, 0), p11 = P(t1, 1);
       groundTri(gb, p00[0], p00[1], p01[0], p01[1], p11[0], p11[1], lift, col, [4, t0 * L], [4 + w, t0 * L], [4 + w, t1 * L]);
       groundTri(gb, p00[0], p00[1], p11[0], p11[1], p10[0], p10[1], lift, col, [4, t0 * L], [4 + w, t1 * L], [4, t1 * L]); }
+    if (gb === ch.side) { const c3 = { r: col[0] * 0.92, g: col[1] * 0.9, b: col[2] * 0.86 }, mx = (a[0] + b[0] + c[0] + d[0]) / 4, mz = (a[1] + b[1] + c[1] + d[1]) / 4; for (const [p, q] of [[a, d], [b, c], [a, b], [d, c]]) { // its edges, down into the ground: on bare dirt it hung in the air
+      const l = Math.hypot(q[0] - p[0], q[1] - p[1]); if (l < 0.3) continue; let nx = -(q[1] - p[1]) / l, nz = (q[0] - p[0]) / l; if ((mx - p[0]) * nx + (mz - p[1]) * nz > 0) { nx = -nx; nz = -nz; } const n = [nx, 0, nz], m = Math.max(1, Math.ceil(l)), at = t => { const x = p[0] + (q[0] - p[0]) * t, z = p[1] + (q[1] - p[1]) * t; return [x, drapeAt(x, z), z]; };
+      for (let i = 0; i < m; i++) { const A = at(i / m), B = at((i + 1) / m), u0 = l * i / m, u1 = l * (i + 1) / m, T = r => [r[0], r[1] + lift, r[2]], U = r => [r[0] + nx * 0.012, r[1] - 0.12, r[2] + nz * 0.012]; triRound(gb, T(A), T(B), U(B), c3, [9, u0], [9, u1], [9.2, u1], n, n, n); triRound(gb, T(A), U(B), U(A), c3, [9, u0], [9.2, u1], [9.2, u0], n, n, n); } } }
   };
   const slab = (Y, col) => { // a graded drive: the ramp itself, true from side to side, its edges down into the lawn; where the lawn stands higher, a low concrete edge holds it
     const F = Y.f, { top, u0, u1, L0, L1 } = Y.ramp, w = u1 - u0, k = Math.max(2, Math.ceil(Math.max(L0, L1) / 1.5)), c3 = { r: col[0], g: col[1], b: col[2] }, P = (i, s) => { const d = (L0 + (L1 - L0) * s) * i / k, u = u0 + w * s, [x, z] = pt2(F, u, d); return { x, z, d, u, y: top(u, d) }; }, v = p => [p.x, p.y, p.z], up = [0, 1, 0];
