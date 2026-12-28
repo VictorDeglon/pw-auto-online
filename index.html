@@ -8435,14 +8435,14 @@ function arrive(T) {
 
 // far away in the outer world: wait (held where you're going) until its tiles are built, then finish the move
 let worldHold = null;
-const HOLD_MS = 20000; // a place that isn't there by then: back where you were, and told so
+const HOLD_MS = 20000, HOLD_MAX = 120000; // a place that isn't there by then: back where you were, and told so (while it's still being built you wait on: going back threw the half-built town away, and a slow computer never got there)
 function holdFor(x, z, then) { const f = focusPos(); worldHold = { x, z, then, at: performance.now(), from: [f.x, f.y, f.z] }; COVER.show('Loading the area'); } // covered until it's there: never a void of sky and haze
 function updateHold() {
   const H = worldHold; if (!H) return;
   const v = player.inCar, y = heightAt(H.x, H.z) + 2;
   if (v) { v.pos.set(H.x, y, H.z); v.vel.set(0, 0); player.pos.copy(v.pos); } else { player.pos.set(H.x, y, H.z); player.air = 0; }
   if (OUTER.builtAt(H.x, H.z) && areaBuilt(H.x, H.z, 150)) { worldHold = null; COVER.hide(); H.then(); }
-  else if (performance.now() - H.at > HOLD_MS) {
+  else if (performance.now() - H.at > (OUTER.building || OUTER.preps.length || lazyJob ? HOLD_MAX : HOLD_MS)) {
     worldHold = null; COVER.hide(); player.pos.set(...H.from); player.air = 0; if (v) { v.pos.set(...H.from); settleCar(v); player.pos.copy(v.pos); }
     notify('That part of the map isn’t loading. You’re back where you were.', 'red', 5000);
   }

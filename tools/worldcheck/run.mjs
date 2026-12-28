@@ -12,7 +12,8 @@
 //   node tools/worldcheck/run.mjs --only stand         do you stand on, and bump into, what you see: twelve places in every town, about forty minutes (--at X,Z: one)
 //   node tools/worldcheck/run.mjs --add "1042,-4399;-4593,1884"   the sample plus the chunks round these spots
 //   node tools/worldcheck/run.mjs --repl 9229          load the world and keep it: POST JavaScript to
-//                                                      http://127.0.0.1:9229/ and get the result back (for probing)
+//                                                      http://127.0.0.1:9229/ and get the result back (for probing);
+//                                                      POST profile:20 for where the next 20 seconds went, by function
 // Options: --chrome <path> (or WORLDCHECK_CHROME), --gpu (use the GPU; default is SwiftShader, the same everywhere),
 //   --out <dir>, --url <base> (check a running server instead of starting one), --overlay <dir> (files served in
 //   place of the repo's, same paths: the game as it was, checked by today's checker), --gfx <preset> (default medium),
@@ -100,7 +101,7 @@ async function main() {
     }
     log(`world ready in ${Math.round((Date.now() - t0) / 1000)} s`);
     if (await ev(`__gtp.renderer.getContext().isContextLost()`)) throw new Error('the graphics context was lost while loading: nothing drawn could be measured. The browser said: ' + errTail.split('\n').filter(l => /gpu|gl|vulkan|context|memory/i.test(l)).slice(-12).join('\n'));
-    if (opt('repl')) return await repl(+opt('repl'), ev, cdp, S);
+    if (opt('repl')) return await repl(+opt('repl'), ev, (m, p) => cdp.send(m, p || {}, S));
     const opts = { full: flag('full'), sample: +opt('sample', 0) || undefined, seed: opt('seed') !== undefined ? +opt('seed') : undefined, only: opt('only') ? opt('only').split(',') : undefined,
       at: opt('at') ? opt('at').split(',').map(Number) : undefined, add: opt('add') ? opt('add').split(';').map(p => p.split(',').map(Number)) : undefined, shots: flag('shots') || !!opt('at') };
     const rep = await ev(`import('/tools/worldcheck/check.js').then(m => m.run(${JSON.stringify(opts)}))`);
@@ -116,10 +117,15 @@ async function main() {
 }
 
 // keep the loaded world and evaluate whatever is POSTed (127.0.0.1 only), for probing while writing checks
-function repl(port, ev) {
+async function profile(send, s) { // the functions that took the most time themselves, in ms
+  await send('Profiler.enable'); await send('Profiler.setSamplingInterval', { interval: 1000 }); await send('Profiler.start'); await new Promise(r => setTimeout(r, s * 1000)); const { profile: p } = await send('Profiler.stop');
+  const at = new Map(p.nodes.map(n => [n.id, n])), t = {}; p.samples.forEach((id, i) => { const c = at.get(id).callFrame, k = `${c.functionName || '(anonymous)'} ${c.url.split('/').pop()}:${c.lineNumber + 1}`; t[k] = (t[k] || 0) + p.timeDeltas[i] / 1000; });
+  return Object.entries(t).sort((a, b) => b[1] - a[1]).slice(0, 40).map(([k, v]) => Math.round(v) + ' ' + k);
+}
+function repl(port, ev, send) {
   return new Promise(() => {
     http.createServer((req, res) => { let b = ''; req.on('data', d => b += d); req.on('end', async () => {
-      try { const v = await ev(b); res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(v === undefined ? null : v, null, 1)); }
+      try { const v = b.startsWith('profile:') ? await profile(send, +b.slice(8)) : await ev(b); res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(v === undefined ? null : v, null, 1)); }
       catch (e) { res.writeHead(500).end(String(e.message)); } }); }).listen(port, '127.0.0.1', () => log(`repl on http://127.0.0.1:${port}/ (POST JavaScript; Ctrl-C to stop)`));
   });
 }
