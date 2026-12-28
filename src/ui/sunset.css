@@ -682,7 +682,7 @@ body.pad .tv-list :focus,body.pad .s-guns :focus,body.pad #dealer .dl-list :focu
 #gfxlost button:focus-visible{outline:3px solid var(--flare);outline-offset:3px}
 
 /* ---------------------------------------------------------------- settings: sections behind tabs, sliders from 1 to 10 with a notch where the game comes (src/settings.js) */
-#settabs{align-self:stretch}
+#settabs{align-self:stretch} #settabs [hidden]{display:none!important}
 #scr-settings .group[hidden],.no-map #mapwrap,.no-street #street,.no-purse #topright,.no-tips #helpline,.no-tips #tipcard,.no-goal #objective,.no-feed #feed,.no-feed #killfeed{display:none!important}
 #scr-settings .tile.range[data-tune] input{background:linear-gradient(90deg,transparent calc((100% - 14px) * 4 / 9 + 6px),var(--dust) 0 calc((100% - 14px) * 4 / 9 + 8px),transparent 0),rgb(var(--bone-rgb) / .16)!important}
 #scr-settings .tile.range[data-tune] output{min-width:3ch;font-variant-numeric:tabular-nums;color:var(--bone)}

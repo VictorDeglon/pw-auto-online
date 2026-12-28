@@ -255,7 +255,7 @@ export function createOuter(E) {
     const subs = []; for (let b = 0; b < SUB; b++) for (let a = 0; a < SUB; a++) { const cx = t.x0 + (a + 0.5) * C, cz = t.z0 + (b + 0.5) * C, sg = new THREE.Group(); sg.matrixAutoUpdate = false; g.add(sg); subs.push({ cx, cz, ch: E.newChunk(cx, cz), group: sg, near: null, sh: null }); }
     let own = null; const ch = (x, z) => own || subs[Math.min(SUB - 1, Math.max(0, Math.floor((z - t.z0) / C))) * SUB + Math.min(SUB - 1, Math.max(0, Math.floor((x - t.x0) / C)))].ch; // the chunk sink: the piece under (x, z)
     // while this tile's builders run: meshes go to its pieces, and anything solid waits (t.pend) until it's drawn
-    t.pend = []; const on = () => { E.setSink(ch, t.tint); E.holdPolys(t.pend); }, off = () => { E.setSink(null); E.holdPolys(null); };
+    t.pend = []; const on = () => { E.setSink(ch, t.tint, t.phase === 'roads' ? O.epoch + 1 : 0); E.holdPolys(t.pend); }, off = () => { E.setSink(null); E.holdPolys(null); };
     // terrain with the tile's photo, one mesh per piece (so pieces out of view or range aren't drawn)
     {
       const LN = landNormals(t.hN, HN, HN, HC, HC, (i, j) => natural(t.x0 + i * HC, t.z0 + j * HC)); // past the rim: the next tile's ground, so the light crosses the seam

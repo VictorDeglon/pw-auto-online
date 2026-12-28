@@ -415,6 +415,7 @@ function keepWorn() {
 let pick = null, sec = 'graphics', dyn = null; const atLoad = new Map(TUNE.filter(t => t.load).map(t => [t, tuneOf(t.id)]));
 // the rows of src/settings.js, built once: a slider from 1 to 10 (5: as the game comes) or a switch
 function buildRows() {
+  for (const [id, label] of SECTIONS) { const b = document.createElement('button'); b.type = 'button'; b.dataset.s = id; b.setAttribute('role', 'tab'); b.textContent = label; b.onclick = () => { sec = id; openSettings(); }; $('settabs').append(b); }
   for (const t of TUNE) {
     const l = document.createElement('label'), s = document.createElement('span'), i = document.createElement('input'), o = document.createElement('output'); l.className = (t.sw ? 'check' : 'range') + ' tile'; l.dataset.tune = t.id;
     s.append(t.label, document.createElement('small')); i.type = t.sw ? 'checkbox' : 'range'; if (!t.sw) Object.assign(i, { min: 1, max: 10, step: t.step || 1 }); l.append(s, i); if (!t.sw) l.append(o);
@@ -438,8 +439,8 @@ function showRows() {
 }
 const clockLabel = h => { const m = Math.round(h * 60) % 1440, hh = Math.floor(m / 60); return `${(hh + 11) % 12 + 1}:${String(m % 60).padStart(2, '0')} ${hh < 12 ? 'AM' : 'PM'}`; };
 function openSettings() {
-  const G = H.gfx; pick = pick || G.pick; if (dyn === null) dyn = G.dynamic; const tabs = $('settabs'); tabs.textContent = '';
-  for (const [id, label] of SECTIONS) { if (id === 'progress' && $('newgame').hidden) continue; const b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', id === sec); b.textContent = label; b.classList.toggle('on', id === sec); b.onclick = () => { sec = id; openSettings(); $('settabs').querySelector('.on').focus(); }; tabs.append(b); }
+  const G = H.gfx; pick = pick || G.pick; if (dyn === null) dyn = G.dynamic;
+  for (const b of $('settabs').children) { const on = b.dataset.s === sec; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); b.hidden = b.dataset.s === 'progress' && $('newgame').hidden; }
   for (const g of $('scr-settings').querySelectorAll('[data-sec]')) g.hidden = g.dataset.sec !== sec;
   const box = $('presets'); box.textContent = '';
   for (const id of ORDER) {

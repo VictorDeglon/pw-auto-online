@@ -719,7 +719,7 @@ export class Vegetation {
     for (let si = 0; si < this.nearOf.length; si++) { const of = this.nearOf[si]; if (!of) continue; const a = this.inst.get(this.order[si]);
       for (let v = 0; v < of.length; v++) { if (!of[v]) continue; const L = lists[si][v], T = this.thinOf[si];
         const m = this._fillNear(of[v], a, L && L[0], L && L[1]); if (m !== of[v]) { of[v] = m; this.near.set(`${si}/${v}`, m); }
-        if (T && T[v]) T[v] = this._fillNear(T[v], a, L && L[2], L && L[3]);
+        if (T && T[v]) { T[v] = this._fillNear(T[v], a, L && L[2], L && L[3]); T[v].visible = of[v].visible; } // (made while loading, it starts hidden with the full model, and is shown with it)
       } }
   }
   // the plants of one mesh: A cast their own shadows, B are only in view. Returns the mesh (a bigger one when it was full)

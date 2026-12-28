@@ -652,12 +652,14 @@ export class RoadSurface {
   _past(j, q) { return this.len[j] > 1 && (q.s < 0.01 || q.s > this.len[j] - 0.01) && Math.abs((q.x - q.cx) * q.tx + (q.z - q.cz) * q.tz) > 0.02; } // out past road j's end (a bulb is all end: it has none)
   // road a has the junction, b gives way: the one that runs through where the other ends (in one piece, or on into the next piece of
   // its street), then the wider, then the first in the list
-  _dom(a, b) { const G = this.given; if (G && !G[a] !== !G[b]) return !!G[a]; const o = this._over.has(a * 65536 + b); if (o !== this._over.has(b * 65536 + a)) return o; const la = this._link(a), lb = this._link(b); if (la !== lb) return lb; const wa = this._wide(a), wb = this._wide(b); return wa !== wb ? wa > wb : a < b; }
+  _dom(a, b) { const C = this._dc, i = a * 31 + b & 4095, k = a * 65536 + b; if (C.k[i] === k) return C.v[i] === 1; const r = this._dom0(a, b); C.k[i] = k; C.v[i] = r ? 1 : 0; return r; } // (kept: the same few pairs are asked about at every spot of a junction)
+  _dom0(a, b) { const G = this.given; if (G && !G[a] !== !G[b]) return !!G[a]; const o = this._over.has(a * 65536 + b); if (o !== this._over.has(b * 65536 + a)) return o; const la = this._link(a), lb = this._link(b); if (la !== lb) return lb; const wa = this._wide(a), wb = this._wide(b); return wa !== wb ? wa > wb : a < b; }
   _wide(i) { const r = this.roads[i]; return r[1] === 6 ? r[2] * 0.01 : r.x && r.x.o && r[1] < 4 ? r[2] * 2 : r[2]; } // (a drive never has the junction before a street, however wide; one half of a divided road counts as the whole)
   _link(i) { const K = this._links || (this._links = []); if (K[i] === undefined) K[i] = this.len[i] > 1 && this.len[i] < 14 && this._next(i, 0) < 0 && this._next(i, 1) < 0; return K[i]; } // a few metres of asphalt from one carriageway across to the other: it lies as they do, however wide
   // the points roads share: which of two streets runs through (_over), where one gives way in its middle (_mids), and to whom at its
   // ends (_gives[ri][end]: the roads it gives way to there, its own street's next piece left out)
   _planNodes() {
+    this._dc = { k: new Float64Array(4096).fill(-1), v: new Uint8Array(4096) };
     const at = new Map(), roads = this.roads; this._over = new Set(); this._mids = new Map(); this._meet = new Map(); // (_meet: where two roads meet, and how far from there their asphalt lies close: [x, z, metres, ...])
     roads.forEach((r, i) => { const p = r && r[3]; if (!p) return; const n = p.length / 2; let s = 0;
       for (let k = 0; k < n; k++) { if (k) s += hyp(p[k * 2] - p[k * 2 - 2], p[k * 2 + 1] - p[k * 2 - 1]); const kk = Math.round(p[k * 2] * 2) * 1e6 + Math.round(p[k * 2 + 1] * 2); let l = at.get(kk); if (!l) at.set(kk, l = []);

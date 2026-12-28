@@ -1144,8 +1144,8 @@ function benchOver0(x, z, g) { const b = ROADS && ROADS.apronAt ? ROADS.apronAt(
 // the ground as it was before any pad was graded into it (src/world/pads.js plans from this)
 function natAt(x, z) { const g = coreMeshAt(x, z); return g !== null ? benchOver0(x, z, g) : builtAt(x, z); }
 // While a chunk is paved the same spots are asked again and again (a strip's two triangles, the strip beside it, a curb's three rows):
-// each answer is kept by its exact place, for that chunk's own steps only (MEMO_FOR, buildLazy).
-let MEMO_FOR = null; const MEMO_N = 8192, memoOf = f => { const X = new Float64Array(MEMO_N).fill(NaN), Z = new Float64Array(MEMO_N), H = new Float64Array(MEMO_N);
+// each answer is kept by its exact place, for that chunk's own steps only (MEMO_FOR: buildLazy, and an outer tile's streets while no new ground comes in: memoKey).
+let MEMO_FOR = null, memoKey = 0; const MEMO_N = 8192, memoOf = f => { const X = new Float64Array(MEMO_N).fill(NaN), Z = new Float64Array(MEMO_N), H = new Float64Array(MEMO_N);
   const g = (x, z) => { const k = (Math.imul(x * 64 | 0, 73856093) ^ Math.imul(z * 64 | 0, 19349663)) >>> 19; if (X[k] === x && Z[k] === z) return H[k]; const h = f(x, z); if (typeof h === 'number') { X[k] = x; Z[k] = z; H[k] = h; } return h; };
   g.clear = () => X.fill(NaN); return g; };
 const builtKept = memoOf(built0), drapeKept = memoOf(drape0);
@@ -2331,8 +2331,8 @@ function bar(gb, x, z, tx, tz, len, wid, lift, col) { // rectangle centred at (x
   groundTri(gb, x - tx * hl + nx * hw, z - tz * hl + nz * hw, x - tx * hl - nx * hw, z - tz * hl - nz * hw, x + tx * hl + nx * hw, z + tz * hl + nz * hw, lift, col);
   groundTri(gb, x - tx * hl - nx * hw, z - tz * hl - nz * hw, x + tx * hl - nx * hw, z + tz * hl - nz * hw, x + tx * hl + nx * hw, z + tz * hl + nz * hw, lift, col);
 }
-function disc(gb, x, z, r, lift, col, n = 14) { // a round cover flush with the road
-  for (let k = 0; k < n; k++) { const a0 = k / n * Math.PI * 2, a1 = (k + 1) / n * Math.PI * 2; groundTri(gb, x, z, x + Math.cos(a0) * r, z + Math.sin(a0) * r, x + Math.cos(a1) * r, z + Math.sin(a1) * r, lift, col); }
+function disc(gb, x, z, r, lift, col, n = 14, at = drapeAt) { // a round cover flush with the road (at: the ground it lies on)
+  for (let k = 0; k < n; k++) { const a0 = k / n * Math.PI * 2, a1 = (k + 1) / n * Math.PI * 2; groundTri(gb, x, z, x + Math.cos(a0) * r, z + Math.sin(a0) * r, x + Math.cos(a1) * r, z + Math.sin(a1) * r, lift, col, undefined, undefined, undefined, at); }
 }
 const _px = [0, 0];
 function roofUV(b, x, z) { // aerial-photo roof projection -> atlas uv
@@ -4196,7 +4196,7 @@ function curbInlet(ch, x, z, tx, tz, w2, sg, len) {
   const h = len / 2, bk = d => [x - tz * sg * (w2 + d), z + tx * sg * (w2 + d)], G = [0.2, 0.195, 0.18];
   const nb = Math.max(2, Math.round(len / 0.75)), hb = 0.014; for (let i = 0; i < nb; i++) { const s0 = -h + len * i / nb + (i ? hb : 0), s1 = -h + len * (i + 1) / nb - (i + 1 < nb ? hb : 0); onCurb(ch.line, x, z, tx, tz, w2, sg, s0, s1, 0.3, 0.8, 0, [0.009, 0.009, 0.01]); onCurb(ch.line, x, z, tx, tz, w2, sg, s0, s1, 0.02, 0.3, 0, [0.055, 0.046, 0.034]); if (i) onCurb(ch.line, x, z, tx, tz, w2, sg, s0 - hb * 2, s0, 0.02, 0.8, 0, [0.15, 0.13, 0.11]); } onCurb(ch.line, x, z, tx, tz, w2, sg, -h - 0.04, h + 0.04, 0.8, 1, 0.06, [0.19, 0.17, 0.15]);
   { const q = bk(0.95); bar(ch.line, q[0], q[1], tx, tz, len + 0.4, 0.014, 0.0675, G); for (const s of [-h - 0.2, h + 0.2]) { const m = bk(0.52); bar(ch.line, m[0] + tx * s, m[1] + tz * s, -tz, tx, 0.86, 0.014, 0.0675, G); } }
-  { const q = bk(0.56); disc(ch.line, q[0], q[1], 0.33, 0.0675, [0.2, 0.19, 0.175], 28); disc(ch.line, q[0], q[1], 0.3, 0.069, [0.25, 0.225, 0.2], 28); disc(ch.line, q[0], q[1], 0.235, 0.0705, [0.2, 0.18, 0.16], 28); disc(ch.line, q[0], q[1], 0.215, 0.072, [0.27, 0.245, 0.215], 28); for (const s of [-0.265, 0.265]) disc(ch.line, q[0] + tx * s, q[1] + tz * s, 0.018, 0.0735, [0.02, 0.018, 0.016], 10); const m = bk(0.13); disc(ch.line, m[0] + tx * (h - 0.25), m[1] + tz * (h - 0.25), 0.056, 0.0685, [0.62, 0.62, 0.58], 20); disc(ch.line, m[0] + tx * (h - 0.25), m[1] + tz * (h - 0.25), 0.044, 0.07, [0.05, 0.17, 0.34], 20); } return true;
+  { const q = bk(0.56), h0 = drapeAt(q[0], q[1]), ha = (drapeAt(q[0] + tx * 0.3, q[1] + tz * 0.3) - drapeAt(q[0] - tx * 0.3, q[1] - tz * 0.3)) / 0.6, flat = (u, v) => h0 + ((u - q[0]) * tx + (v - q[1]) * tz) * ha; /* (the walk is level across: its slope along is all there is to know, not a height for every corner of seven covers) */ disc(ch.line, q[0], q[1], 0.33, 0.0675, [0.2, 0.19, 0.175], 28, flat); disc(ch.line, q[0], q[1], 0.3, 0.069, [0.25, 0.225, 0.2], 28, flat); disc(ch.line, q[0], q[1], 0.235, 0.0705, [0.2, 0.18, 0.16], 28, flat); disc(ch.line, q[0], q[1], 0.215, 0.072, [0.27, 0.245, 0.215], 28, flat); for (const s of [-0.265, 0.265]) disc(ch.line, q[0] + tx * s, q[1] + tz * s, 0.018, 0.0735, [0.02, 0.018, 0.016], 10, flat); const m = bk(0.13); disc(ch.line, m[0] + tx * (h - 0.25), m[1] + tz * (h - 0.25), 0.056, 0.0685, [0.62, 0.62, 0.58], 20, flat); disc(ch.line, m[0] + tx * (h - 0.25), m[1] + tz * (h - 0.25), 0.044, 0.07, [0.05, 0.17, 0.34], 20, flat); } return true;
 }
 // the concrete cross gutter over a side street's mouth, from one curb return to the other (src/world/roadsurface.js planCross)
 function crossGutter(X) {
@@ -5016,7 +5016,7 @@ let CLIFFS = null; const cliffKit = () => CLIFFS || (CLIFFS = { mat: cliffMateri
 const OUTER = createOuter({ budget: bgBudget,
   THREE, scene, M, ROAD_SCALE, roadWidth, lanesOf: LANES ? (t, w, ow, mph) => t > 5 ? null : section(recordFromWidth(t, w, ow), t, { town: t >= 2, fast: (mph || 0) >= 50 }) : null, exag, HBASE: () => HBASE, focus: () => ARRIVE.focus || focusPos(), // (on the way into a game, or about to be: round where it starts)
   view: () => GFX.view, longRoad: p => polyLen(p) > LONG_ROAD, reachOf: p => reachOf(p), chunkOff: (c, x, z, r) => chunkOff(c, x, z, r), lodNear: () => LOD_NEAR, lodFine: () => LOD_FINE, lodBld: () => LOD_BLD, lodVis: (m, near, fine, bld) => lodVis(m, near, fine, bld), shadowNear: () => SHADOW_NEAR, hurry: () => !!worldHold || ARRIVE.on, idle: () => !running,
-  inCorePhoto, coreTerrainAt, coreMeshAt, newChunk, meshChunk, meshChunkSteps, setSink: (ch, tint = null) => { CHUNK_SINK = ch; TILE_TINT = tint; }, tintOf: t => curbTints({ roads: t.edges.map(e => [e.name, e.t, e.w, e.p]), shops: shopMiddles(t.blds), cuts: t.rs.cuts || [], corners: t.rs.corners || [], hw: (ri, s) => t.rs.hw(ri, s), seed: (t.i * 7919 + t.j * 104729 & 0x3fffffff) + 11 }),
+  inCorePhoto, coreTerrainAt, coreMeshAt, newChunk, meshChunk, meshChunkSteps, setSink: (ch, tint = null, keep = 0) => { CHUNK_SINK = ch; TILE_TINT = tint; if (keep && (MEMO_FOR !== ch || keep !== memoKey)) { builtKept.clear(); drapeKept.clear(); memoKey = keep; } if (ch) MEMO_FOR = keep ? ch : null; }, tintOf: t => curbTints({ roads: t.edges.map(e => [e.name, e.t, e.w, e.p]), shops: shopMiddles(t.blds), cuts: t.rs.cuts || [], corners: t.rs.corners || [], hw: (ri, s) => t.rs.hw(ri, s), seed: (t.i * 7919 + t.j * 104729 & 0x3fffffff) + 11 }),
   holdPolys: list => { POLY_HOLD = list; }, releasePolys,
   paveRoad: (t, w, p, rd) => paveRoad(t, w, p, rd), paveRoadSteps: (t, w, p, rd) => outerPave(t, w, p, rd), bridgeMat: () => BRIDGES && BRIDGES.mat, scans: () => SURF && SURF.T, cliffs: () => cliffKit(), cones: (t, kit) => outerCones(t, kit), mark: (ri, rs, x, z, tx, tz, polys, col, lift) => { PAVE_DECK = rs.spans && rs.spans[ri] ? ri : -1; DECK_RS = rs; PAINT.fig(chunkAt(x, z).line, x, z, tx, tz, polys, col, lift); PAVE_DECK = -1; DECK_RS = null; }, addRails: rails => addRails(rails), paveCorner: c => paveCorner(c), paveMedian: m => paveMedian(m), paveFill: f => paveFill(f), // rd: { rs, ri } the tile's road surface
   mapRoad: e => { const bb = bbox(e.p); mapRoads.push({ t: e.t, w: e.w, p: e.p, name: e.name }); binAdd(bb[0], bb[1], bb[2], bb[3], 'r', mapRoads.length - 1); },
@@ -8392,7 +8392,7 @@ function travelTo(i) {
   arrive(T);
 }
 function arrive(T) {
-  if (!OUTER.builtAt(T.x, T.z)) { holdFor(T.x, T.z, () => arrive(T)); return; } // the outer world streams in first
+  if (!OUTER.builtAt(T.x, T.z) || !areaBuilt(T.x, T.z, 150)) { holdFor(T.x, T.z, () => arrive(T)); return; } // the outer world streams in first, and in town the houses there
   let x = T.x, z = T.z, rot = player.rotY;
   if (T.road) { const ne = nearestEdge(x, z, 400, e => e.t >= 1 && e.t <= 5); if (ne) { x = ne.x; z = ne.z; rot = Math.atan2(ne.tx, ne.tz); if (!player.inCar) { const o = walkOff(edges[ne.e]); x -= ne.tz * o; z += ne.tx * o; } } }
   const v = player.inCar;
@@ -8406,11 +8406,11 @@ function arrive(T) {
 
 // far away in the outer world: wait (held where you're going) until its tiles are built, then finish the move
 let worldHold = null;
-const HOLD_MS = 20000; // a place that isn't there by then: back where you were, and told so
+const HOLD_MS = 20000; // nothing new for this long: back where you were, and told so (a slow computer that's still building it gets the time it needs)
 function holdFor(x, z, then) { const f = focusPos(); worldHold = { x, z, then, at: performance.now(), from: [f.x, f.y, f.z] }; COVER.show('Loading the area'); } // covered until it's there: never a void of sky and haze
 function updateHold() {
   const H = worldHold; if (!H) return;
-  const v = player.inCar, y = heightAt(H.x, H.z) + 2;
+  const v = player.inCar, y = heightAt(H.x, H.z) + 2, b = OUTER.building, at = OUTER.preps.length + '|' + (b && b.k + b.work) + '|' + lazyQueue.length; if (at !== H.seen) { H.seen = at; H.at = performance.now(); }
   if (v) { v.pos.set(H.x, y, H.z); v.vel.set(0, 0); player.pos.copy(v.pos); } else { player.pos.set(H.x, y, H.z); player.air = 0; }
   if (OUTER.builtAt(H.x, H.z) && areaBuilt(H.x, H.z, 150)) { worldHold = null; COVER.hide(); H.then(); }
   else if (performance.now() - H.at > HOLD_MS) {
@@ -10771,7 +10771,7 @@ function tick(rdt) {
   saveT -= rdt; if (saveT <= 0) { saveT = 10; persist(); }
   if (online) netTick(rdt);
   GAMES.update(rdt); PROF.mark('net+save'); // crew garages (src/games): last, so a world can override what the frame set up
-  tickDoors(Math.min(dt, 0.05)); poseRider(); tickCoats(Math.min(dt, 0.05), coatWind()); PROF.mark('coats'); drawFrame(); PROF.mark('render');
+  tickDoors(Math.min(dt, 0.05)); poseRider(); tickCoats(Math.min(dt, 0.05), coatWind()); PROF.mark('coats'); if (!worldHold || OUTER.builtAt(worldHold.x, worldHold.z)) drawFrame(); /* (nothing is drawn behind "Loading the area" until its ground stands: the time goes into building it) */ PROF.mark('render');
 }
 
 // ============================================================ boot
@@ -10897,10 +10897,13 @@ async function packSheets() {
 async function loadLater() {
   const t0 = performance.now();
   const step = async (name, f) => { const t = performance.now(); PROF.label = name; try { await f(); await uploadInSteps(scene.children, null, 8); keepAll(); } catch (e) { console.warn('[later]', name, e); } PROF.label = ''; console.info('[later]', name, ((performance.now() - t) / 1000).toFixed(1) + 's'); }; // each step's new textures go up a few at a time, not inside a frame
+  BG.rush = true; const lib = loadVegetation(THREE, gltfLoader, renderer, undefined, { maxTex: { potato: 1024, low: 1536, medium: 2048 }[GFX.id] || 0, drop: GROWN }); lib.catch(() => { }); // the plants' files on their way from the start, and the biggest slices until they stand: a town without trees is the first thing you'd see
   await step('ground', layGround); // (in before the loading screen went, unless the line was slow)
   await step('crowd', async () => {
     if (await loadCrowd()) upgradePeds(); // each avatar's shaders were built as it came in (HUMANS.prepare)
   });
+  await step('plants', async () => { NATURE.lib = await lib; /* the broadleaf trees are grown limb by limb instead (src/nature/proctrees.js) */ nearShrubs(NATURE.lib); await plantNature(); OUTER.plantAll(); });
+  BG.rush = false;
   await step('moves', loadExtraClips); // the rest of the animations: emotes, dances, deaths, getting up, guns (src/humans.js)
   await step('aircraft', async () => {
     const before = new Set(scene.children);
@@ -10908,7 +10911,6 @@ async function loadLater() {
     const air = createAirTraffic(THREE, scene, AIR, { heightAt, gfx: GFX.id, onFlyby: (fl, d) => sfx.whoosh(clamp(1.2 - d / 500, 0.2, 1)) });
     await showCompiled(sceneSince(before)); await warmLoose(air.warmSet()); ctx.AIRT = AIRT = air; // the parked ones, then the first flight's models and lights
   });
-  await step('plants', async () => { NATURE.lib = await loadVegetation(THREE, gltfLoader, renderer, undefined, { maxTex: { potato: 1024, low: 1536, medium: 2048 }[GFX.id] || 0, drop: GROWN }); /* the broadleaf trees are grown limb by limb instead (src/nature/proctrees.js) */ nearShrubs(NATURE.lib); await plantNature(); OUTER.plantAll(); });
   await step('power lines', loadPower);
   await step('street things', loadStreetLife);
   await step('harbor', loadHarbor);

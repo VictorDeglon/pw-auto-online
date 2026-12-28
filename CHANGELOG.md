@@ -23,6 +23,9 @@ update you ship**, and add an entry here at the same time:
 - **Far trees, buildings and crowds:** trees are drawn along their outline, far buildings keep their windows, and full grandstands cost next to
   nothing.
 - **No more ruled lines in the ground:** lawns, planting beds, dirt drives and medians end raggedly, and soil thins out over the concrete.
+- **Trees come in much sooner** after you enter a game, before the planes and the power lines, and they no longer vanish as you walk up to them.
+- **Downtown San Diego and Tijuana load on every computer:** their streets take under half the work to build, nothing is drawn behind "Loading the
+  area", and a slow computer gets the time it needs. It used to give up after 20 seconds and put you back where you were.
 - **Marco has his forearms back** on Potato: his jacket was never put on there.
 
 ## 0.16.3 (2026-12-28) Solid Ground
