@@ -43,7 +43,7 @@
   const BPP = { 0x8E8C: 1, 0x8E8D: 1,  0x8058: 4, 0x8C43: 4, 0x8051: 3, 0x8C41: 3, 0x8229: 1, 0x822B: 2, 0x881A: 8, 0x881B: 6, 0x8814: 16, 0x8815: 12, 0x822D: 2, 0x822F: 4, 0x822E: 4, 0x8230: 8, 0x8C3A: 4, 0x8059: 4, 0x81A5: 2, 0x81A6: 4, 0x8CAC: 4, 0x88F0: 4, 0x8CAD: 8, 0x8D62: 2, 0x8056: 2, 0x8057: 2, 0x8236: 4, 0x823A: 4, 0x8D7C: 4, 0x8232: 1,
     0x83F1: 0.5, 0x83F3: 1, 0x8C4D: 0.5, 0x8C4F: 1, 0x8E8C: 1, 0x8E8D: 1, 0x9278: 1, 0x9279: 1, 0x93B0: 1, 0x93D0: 1, 0x9274: 0.5, 0x9275: 0.5 };
   const bpp = (i, f, t) => BPP[i] || (f === 0x1908 ? 4 : f === 0x1907 ? 3 : f === 0x1903 ? 1 : f === 0x8227 ? 2 : 4) * (t === 0x1406 ? 4 : t === 0x140B || t === 0x8D61 ? 2 : 1);
-  const mark = (tx, n) => { if (!tx) return; if (!size.has(tx)) G.n.tex++; G.mem.tex += n - (size.get(tx) || 0); size.set(tx, n); };
+  G.sizeOf = t => size.get(t) || 0; const mark = (tx, n) => { if (!tx) return; if (!size.has(tx)) G.n.tex++; G.mem.tex += n - (size.get(tx) || 0); size.set(tx, n); };
   const cube = t => t >= 0x8515 && t <= 0x851A ? 0x8513 : t, cur = (gl, t) => { const s = B(gl); return s.tex[s.unit + ':' + cube(t)]; };
   wrap('activeTexture', o => function (u) { B(this).unit = u; o.call(this, u); });
   wrap('bindTexture', o => function (t, x) { G.f.bind++; const s = B(this); s.tex[s.unit + ':' + t] = x; o.call(this, t, x); });
