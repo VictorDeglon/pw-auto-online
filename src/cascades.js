@@ -25,6 +25,47 @@ export function attachShade(THREE, renderer) {
   const sm = renderer.shadowMap, s0 = sm.render, eye = new THREE.Camera();
   sm.render = function (lights, sc, cam) { eye.layers.mask = cam.layers.mask | (cam.layers.mask & 1 ? 1 << SHADE_LAYER : 0); return s0.call(this, lights, sc, eye); };
 }
+// Potato and Low: one map, of what stands still (FAR_LAYER: buildings and trees), drawn again only when you have gone a tenth of its width, the
+// sun has moved, or two seconds have passed and more of the town has gone up. Four reads a pixel. People and cars have their contact shade (createContact).
+export function createSunMap(THREE, scene, sun, { size = 1024, half = 110 } = {}) {
+  const C = THREE.ShaderChunk, at = C.lights_fragment_begin.indexOf('#if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )'), Z = 1399, W = half * 2, one = '( NUM_DIR_LIGHTS == 1 ) && ( NUM_DIR_LIGHT_SHADOWS == 1 )';
+  if (at < 0) { console.warn('[sunmap] three light chunk changed; no shadows'); return null; }
+  C.shadowmap_pars_fragment += /* glsl */`
+#if ${one} && defined( USE_SHADOWMAP )
+	float sunOne( sampler2D map, vec3 c, vec3 dx, vec3 dy ) {
+		float det = dx.x * dy.y - dx.y * dy.x; vec2 sl = abs( det ) > 1e-16 ? vec2( dy.y * dx.z - dx.y * dy.z, dx.x * dy.z - dy.x * dx.z ) / det : vec2( 0.0 );
+		float steep = length( sl ) * ${(Z / W).toFixed(4)}; if ( steep > 3.0 ) { sl *= 3.0 / steep; steep = 3.0; }
+		float eps = ( 0.012 + ${(W / size).toFixed(5)} * ( 0.35 + 0.8 * steep ) ) / ${Z}.0;
+		vec2 g = c.xy * ${size}.0 - 0.5, b = floor( g ), f = g - b; f = f * f * ( 3.0 - 2.0 * f );
+		#define SUN1( o ) step( c.z + dot( ( b + o + 0.5 ) / ${size}.0 - c.xy, sl ) - eps, unpackRGBAToDepth( texture2D( map, ( b + o + 0.5 ) / ${size}.0 ) ) )
+		return mix( mix( SUN1( vec2( 0.0 ) ), SUN1( vec2( 1.0, 0.0 ) ), f.x ), mix( SUN1( vec2( 0.0, 1.0 ) ), SUN1( vec2( 1.0 ) ), f.x ), f.y );
+	}
+#endif`;
+  C.lights_fragment_begin = C.lights_fragment_begin.slice(0, at) + /* glsl */`
+#if ${one} && defined( RE_Direct ) && defined( USE_SHADOWMAP )
+	DirectionalLight directionalLight = directionalLights[ 0 ];
+	getDirectionalLightInfo( directionalLight, directLight );
+	{ vec3 c0 = vDirectionalShadowCoord[ 0 ].xyz, ax = dFdx( c0 ), ay = dFdy( c0 ); vec2 e0 = abs( c0.xy - 0.5 ); float m0 = max( e0.x, e0.y );
+		if ( directLight.visible && receiveShadow && m0 < 0.5 && c0.z < 1.0 ) directLight.color *= mix( sunOne( directionalShadowMap[ 0 ], c0, ax, ay ), 1.0, smoothstep( 0.4, 0.49, m0 ) ); }
+	RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
+` + C.lights_fragment_begin.slice(at).replace('#if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )', '#elif ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )');
+  sun.shadow.mapSize.set(size, size); Object.assign(sun.shadow.camera, { left: -half, right: half, top: half, bottom: -half, near: 1, far: Z + 1 });
+  sun.shadow.camera.updateProjectionMatrix(); sun.shadow.bias = 0; sun.shadow.normalBias = 0.1; sun.shadow.autoUpdate = false;
+  const X = new THREE.Vector3(), Y = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), fwd = new THREE.Vector3(), c = new THREE.Vector3(), at0 = new THREE.Vector3(1e9, 0, 0), ld0 = new THREE.Vector3(), pos = new THREE.Vector3(), tgt = new THREE.Vector3();
+  const cam1 = new THREE.Camera(); cam1.layers.set(FAR_LAYER); let t0 = 0;
+  return { far: null, reach: half * 0.8,
+    update(camera, ld) {
+      camera.getWorldDirection(fwd); fwd.y = 0; if (fwd.lengthSq() < 1e-6) fwd.set(0, 0, -1); fwd.normalize(); c.copy(camera.position).addScaledVector(fwd, half * 0.4);
+      const t = performance.now();
+      if (c.distanceToSquared(at0) > (half * 0.2) ** 2 || ld.dot(ld0) < 0.99999 || t - t0 > 2000) {
+        at0.copy(c); ld0.copy(ld); t0 = t; X.crossVectors(up, ld); if (X.lengthSq() < 1e-6) X.set(1, 0, 0); X.normalize(); Y.crossVectors(ld, X); const q = W / size, x = c.dot(X), y = c.dot(Y);
+        tgt.copy(c).addScaledVector(X, Math.round(x / q) * q - x).addScaledVector(Y, Math.round(y / q) * q - y); pos.copy(tgt).addScaledVector(ld, 700); sun.shadow.needsUpdate = true;
+      }
+      sun.target.position.copy(tgt); sun.position.copy(pos); sun.target.updateMatrixWorld(); sun.updateMatrixWorld(); // (between drawings the light stays where the map was drawn from)
+    },
+    attach(renderer) { const sm = renderer.shadowMap, s0 = sm.render; sm.render = function (lights, sc, cam) { return s0.call(this, lights, sc, sc === scene ? cam1 : cam); }; },
+  };
+}
 export function createCascades(THREE, scene, sun, { near: nearSize = 2048, far: farSize = 2048, nearHalf = 34, farHalf = 300, farEvery = 3, taps = [8, 16] } = {}) {
   const C = THREE.ShaderChunk;
   const at = C.lights_fragment_begin.indexOf('#if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )');

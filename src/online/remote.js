@@ -10,6 +10,7 @@ import { NET, on, unpack } from './net.js';
 import { HUMANS, ensureAvatar, splitSkin } from '../humans.js';
 import { makeAircraft } from '../aircraft.js';
 import { shownName } from './shown.js';
+import { knockStep } from '../carphys.js';
 
 const R = new Map(); // uid -> remote
 export const REMOTES = R;
@@ -162,10 +163,12 @@ export function updateRemotes(dt) {
     if (rem.car) {
       const g = rem.car.g; g.visible = show;
       if (rem.tag && rem.tag.parent !== g) { g.add(rem.tag); }
-      const ox = g.position.x, oz = g.position.z;
-      g.position.lerp(p.pos, 1 - Math.exp(-dt * LERP)); if (p.pos.distanceToSquared(g.position) > 1600) { g.position.copy(p.pos); rem.car.vx = rem.car.vz = 0; }
-      else if (dt > 0) { const k2 = 1 - Math.exp(-dt * 8); rem.car.vx = (rem.car.vx || 0) + ((g.position.x - ox) / dt - (rem.car.vx || 0)) * k2; rem.car.vz = (rem.car.vz || 0) + ((g.position.z - oz) / dt - (rem.car.vz || 0)) * k2; } // how the car moves as drawn: crashes go by this
-      g.rotation.set(st.car.p, p.rotY, st.car.rl, 'YXZ');
+      const ox = g.position.x, oz = g.position.z, K = rem.car.knock && dt > 0 ? knockStep(rem.car, p.pos.x, p.pos.z, p.rotY, 0, 0.6, dt) : null; // just hit here: it stops on this screen before their game has told us
+      if (K) { g.position.set(K.x, g.position.y + (p.pos.y - g.position.y) * (1 - Math.exp(-dt * LERP)), K.z); rem.car.vx = K.vx; rem.car.vz = K.vz; }
+      else g.position.lerp(p.pos, 1 - Math.exp(-dt * LERP));
+      if (p.pos.distanceToSquared(g.position) > 1600) { g.position.copy(p.pos); rem.car.vx = rem.car.vz = 0; }
+      else if (dt > 0 && !K) { const k2 = 1 - Math.exp(-dt * 8); rem.car.vx = (rem.car.vx || 0) + ((g.position.x - ox) / dt - (rem.car.vx || 0)) * k2; rem.car.vz = (rem.car.vz || 0) + ((g.position.z - oz) / dt - (rem.car.vz || 0)) * k2; } // how the car moves as drawn: crashes go by this
+      g.rotation.set(st.car.p, K ? K.r : p.rotY, st.car.rl, 'YXZ');
       // their wheels turn with their speed (backwards in reverse), the front ones steer as they steer, their lamps
       // light at night, and their tyres lay the same marks and dust as yours (index.html wheelFx)
       const fwd = st.car.f !== null && st.car.f !== undefined ? st.car.f : st.spd, k8 = 1 - Math.exp(-dt * 10);

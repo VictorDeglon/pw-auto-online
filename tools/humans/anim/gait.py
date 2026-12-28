@@ -1,6 +1,7 @@
 """Strides: where the feet come down, one stride cut out of a capture so that it loops, and the joints' angles over it."""
 import numpy as np, sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from mocap import *
+from mocap import _n
 from scipy.ndimage import gaussian_filter1d as smooth
 from scipy.signal import find_peaks
 def heading(c): y = c.R[:, 0] @ np.array([0, 0, 1.]); return np.unwrap(np.arctan2(y[:, 0], y[:, 2]))

@@ -10,7 +10,7 @@ import * as THREE from 'three';
 const TAU = 2 * Math.PI, wrap = a => a - TAU * Math.round(a / TAU), sat = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v, ease = t => t * t * (3 - 2 * t), lerp = (a, b, t) => a + (b - a) * t;
 const track = (K, t) => { if (t <= K[0][0]) return K[0][1]; for (let i = 1; i < K.length; i++) if (t < K[i][0]) { const u = (t - K[i - 1][0]) / (K[i][0] - K[i - 1][0]); return lerp(K[i - 1][1], K[i][1], u); } return K[K.length - 1][1]; };
 const FINGER = /^(Left|Right)Hand/, RIGHT = /^(Bip01_R_|Right)/, LEFT = /^(Bip01_L_|Left)/, TALK = ['say1', 'say2', 'say3', 'easy'], GUNTALK = ['gun_say1', 'gun_say2', 'gun_say3'];
-const HABITS = [['neck', 3], ['knuckles', 2], ['jacket', 3], ['jaw', 2], ['hair', 2], ['dust', 1.5], ['watch', 1.5], ['nose', 1.5], ['hip', 2], ['brow', 1]], GUNHABITS = [['gun_look', 2], ['gun_tap', 4], ['neck', 2]], GOING = [['hair', 1], ['jacket', 2], ['nose', 1.5], ['watch', 1], ['dust', 1]];
+const HABITS = [['neck', 3], ['knuckles', 2], ['jacket', 3], ['jaw', 2], ['hair', 2], ['dust', 1.5], ['watch', 1.5], ['nose', 1.5], ['hip', 2], ['brow', 1]], GUNHABITS = [['gun_look', 2], ['gun_tap', 4], ['neck', 2], ['clench', 2], ['aside', 1.5]], FACES = [['sigh', 2], ['aside', 3], ['clench', 1.5], ['lip', 2], ['smirk', .7]], GOING = [['aside', 1.5], ['hair', 1], ['jacket', 2], ['nose', 1.5], ['watch', 1], ['dust', 1]];
 const choose = L => { let s = 0; for (const l of L) s += l[1]; s *= Math.random(); for (const l of L) if ((s -= l[1]) <= 0) return l[0]; return L[0][0]; };
 const X1 = new THREE.Vector3(1, 0, 0), I = new THREE.Quaternion(), Q = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), Q3 = new THREE.Quaternion(), M = new THREE.Matrix4(), A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3(), D = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), Y = new THREE.Vector3(0, 1, 0), X = new THREE.Vector3(1, 0, 0);
 export function hero(r, pack, kit) {
@@ -23,17 +23,18 @@ export function hero(r, pack, kit) {
   const lib = new Map(), on = []; // each gesture's curves, made when first wanted; the ones going
   const layer = k => { let l = lib.get(k); if (l || !pack.layers.has(k)) return l; const c = pack.layers.get(k), add = new Set((F[k].add || []).map(b => 'Bip01_' + b)); l = { k, s: F[k].s, face: F[k].face || [], sides: F[k].sides ?? 'R', T: c.tracks.filter(t => t.name.endsWith('.quaternion')).map(t => { const b = t.name.slice(0, -11); return { b: bone.get(b), f: t.createInterpolant(new Float32Array(4)), add: add.has(b), finger: FINGER.test(b), R: RIGHT.test(b), L: LEFT.test(b) }; }).filter(t => t.b) }; lib.set(k, l); return l; };
   const put = (l, t, w, wf, wa = 1) => { for (const x of l.T) { const v = x.f.evaluate(t); Q.set(v[0], v[1], v[2], v[3]).normalize(); if (x.add) { if (w * wa > 0) x.b.quaternion.multiply(Q2.copy(I).slerp(Q, w * wa)); } else x.b.quaternion.slerp(Q, x.finger ? wf : w); } };
-  let carry = null, carryW = 0, carryT = 0, aimW = 0, gun = null, state = 'none', gT = 0, lastAim = -9, want = null, t = 0, habitAt = 6 + Math.random() * 6, faces = {}, talkTill = -9, gazeY = 0, gazeP = 0, twist = 0, face0 = {};
+  let carry = null, carryW = 0, lowW = 1, carryT = 0, aimW = 0, gun = null, state = 'none', gT = 0, lastAim = -9, want = null, t = 0, habitAt = 6 + Math.random() * 6, faces = {}, talkTill = -9, gazeY = 0, gazeP = 0, twist = 0, face0 = {};
   let yaw = null, v = 0, w = 0, held = 0, pitch = 0, bank = 0, stuck = 0, slow = false, stopT = 0; // walking
   const turned = (b, q, k) => { b.parent.getWorldQuaternion(Q3); b.quaternion.premultiply(Q3).premultiply(Q2.copy(I).slerp(q, k)).premultiply(Q3.invert()); b.updateMatrixWorld(true); };
   const H = {
     facts: F, on, get gun() { return gun; }, get speed() { return v; }, set speed(x) { v = x; }, get turning() { return w; }, get aimW() { return aimW; }, get lean() { return pitch; }, get bank() { return bank; }, get slow() { return slow; }, set slow(x) { slow = x; },
+    get low() { return lowW; },
     before() { if (kept) { for (let i = 0; i < all.length; i++) all[i].quaternion.copy(was[i]); pel.position.copy(pelWas); } }, // what was laid over the last frame comes off: the mixer only writes what has changed
     after(dt) {
       t += dt; for (let i = 0; i < all.length; i++) was[i].copy(all[i].quaternion); pelWas.copy(pel.position); kept = true;
       // the chest goes a little of the way the head looks
       if (Math.abs(twist) > .002) for (const b of spine) b.quaternion.multiply(Q.setFromAxisAngle(Y, twist / 3));
-      const low = r.once && !r.once.hold ? 0 : 1; // (a roll, a climb: his hands are busy)
+      { const o = r.once, busy = o && (!o.hold || F[o.k] && !F[o.k].layer); lowW = sat(lowW + (busy ? -dt / .1 : dt / .22)); if (busy && on.length) H.stop(); } const low = ease(lowW); // (a roll, a climb, getting into a car: his hands are busy, and whatever small thing they were doing is dropped)
       if (carry) { const l = layer(carry); carryW = Math.min(1, carryW + dt * 4.5); if (l && gun) { const arm = ease(carryW) * low * (1 - aimW) * lerp(1, .38, sat((v - 2.4) / 1.5)); put(l, Math.min(l.s, t % l.s), arm, state === 'none' ? 0 : 1); } }
       faces = {};
       for (let i = on.length - 1; i >= 0; i--) {
@@ -50,12 +51,12 @@ export function hero(r, pack, kit) {
       Q.setFromUnitVectors(C, D); turned(up, Q.clone(), k * e * Math.min(1, .85 / a));
     },
     do(k, o = {}) {
-      const l = layer(k); if (!l || r.once && !o.over) return false; const mine = l.sides; if (!o.over) for (const g of on) if (!g.off && (g.k === k || [...mine].some(s => g.l.sides.includes(s)) || !mine && !g.l.sides)) return false; if (o.over) for (const g of on) if ([...mine].some(s => g.l.sides.includes(s))) g.off = true;
+      const l = layer(k); if (!l || r.once && !o.over) return false; const mine = l.sides; if (!o.over) for (const g of on) if (!g.off && (g.k === k || [...mine].some(s => g.l.sides.includes(s)) || !mine && !g.l.sides)) return false; if (o.over) for (const g of on) if ([...mine].some(s => g.l.sides.includes(s)) || !mine && !g.l.sides) g.off = true;
       if (aimW > .1 && mine && !o.over) return false; if (gun && mine.includes('R') && !F[k].gun) return false; on.push({ k, l, t: o.from || 0, w: o.w ?? 1, now: 0, speed: o.speed || 1, aim: o.aim, fast: o.fast }); r.onceK = k; r.onceO = { g: 1 }; r.onceN = (r.onceN || 0) + 1; return true;
     },
     stop(k) { for (const g of on) if (!k || g.k === k) g.off = true; }, doing(k) { return on.find(g => !g.off && (!k || g.k === k)); },
     // words: he starts moving a moment before he speaks, one gesture a sentence or so, never the same twice running
-    say(text) { const s = String(text), n = sat(Math.round(s.length / 34), 1, 3); talkTill = t + s.length / 13.5; const L = gun ? GUNTALK : TALK; let k = L[Math.floor(Math.random() * L.length)]; if (k === H.saidLast) k = L[(L.indexOf(k) + 1) % L.length]; H.saidLast = k; if (/^(no|nah|never)\b/i.test(s)) H.do('no', { w: .7 }); else if (/^(yes|yeah|right|fine|ok|sure)\b/i.test(s)) H.do('nod', { w: .8 }); H.more = n - 1; return H.do(k, { w: .8 + Math.random() * .2, speed: .92 + Math.random() * .16 }); },
+    say(text) { const s = String(text), n = sat(Math.round(s.length / 34), 1, 3); talkTill = t + s.length / 13.5; const L = gun ? GUNTALK : TALK; let k = L[Math.floor(Math.random() * L.length)]; if (k === H.saidLast) k = L[(L.indexOf(k) + 1) % L.length]; H.saidLast = k; if (/^(no|nah|never)\b/i.test(s)) H.do('no', { w: .7 }); else if (/^(yes|yeah|right|fine|ok|sure)\b/i.test(s)) H.do('nod', { w: .8 }); else if (/\b(ma|mama|sorry|thanks|thank you)\b/i.test(s)) H.do(/sorry/i.test(s) ? 'aside' : 'smile', { w: .7 }); else if (/\?$/.test(s)) H.do('doubt', { w: .7 }); else if (/!$/.test(s)) H.do('clench', { w: .8 }); else if (Math.random() < .3) H.do(choose([['smirk', 2], ['aside', 1.5], ['sizeup', 1]]), { w: .75 }); H.more = n - 1; return H.do(k, { w: .8 + Math.random() * .2, speed: .92 + Math.random() * .16 }); },
     // where he looks (radians left and up from the way he stands): eyes and head at once, the chest after them
     look(y, p, dt, chest = 1) { const k = 1 - Math.exp(-dt * 7); gazeY += (sat(y, -1.25, 1.25) - gazeY) * k; gazeP += (sat(p, -.5, .5) - gazeP) * k; twist += (sat(gazeY * .3, -.36, .36) * chest - twist) * (1 - Math.exp(-dt * 4)); if (!r.life) return; const a = r.g.rotation.y + gazeY; r.g.getWorldPosition(A); if (!H.gaze) H.gaze = new THREE.Vector3(); H.gaze.set(A.x + Math.sin(a) * 6 * Math.cos(gazeP), A.y + 1.72 + Math.sin(gazeP) * 6, A.z + Math.cos(a) * 6 * Math.cos(gazeP)); r.life.look(H.gaze); },
     ahead() { gazeY = gazeP = 0; twist = 0; if (r.life) r.life.look(null); },
@@ -118,7 +119,8 @@ export function hero(r, pack, kit) {
       if (o.look) { y = o.look[0]; p = o.look[1]; } else if (H.go != null && Math.abs(H.d) > .12) y = H.d; else if (o.near && o.near.d < 3.2 && Math.abs(wrap(Math.atan2(o.near.x, o.near.z) - r.g.rotation.y)) < 1.1) { y = wrap(Math.atan2(o.near.x, o.near.z) - r.g.rotation.y); p = -.02; } else if (Math.abs(c) < 1.9) { y = c * (o.still ? .85 : .5); p = (o.camP || 0) * .6; } H.look(y, p, dt, o.still ? 1 : .55);
       if (t < talkTill && H.more > 0 && !on.some(g => g.l.sides)) { H.more--; const L = gun ? GUNTALK : TALK; H.do(L[Math.floor(Math.random() * L.length)], { w: .75 }); }
       if (H.stillT > 0 && r.cur && /^idle/.test(r.cur) && t > (H.idleAt || 0)) { H.idleAt = t + 7 + Math.random() * 8; const L = ['idle', 'idle', 'idle2', 'idle3', 'idle4'].filter(k => k !== r.idleK); r.idleK = L[Math.floor(Math.random() * L.length)]; }
-      if (!o.calm || r.once) { habitAt = Math.max(habitAt, t + 4); return null; } if (t > habitAt && !on.length && t > talkTill) { habitAt = t + (o.still ? 7 + Math.random() * 11 : 16 + Math.random() * 22); const k = choose(o.still ? gun ? GUNHABITS : HABITS : gun ? [['gun_tap', 1]] : GOING); if (gun && Math.random() < .3) H.slung = !H.slung; if (o.speed < 2.4 && H.do(k, { w: .92, speed: .9 + Math.random() * .2 })) return k; } return null;
+      { const c = o.near && o.near.d < 3 && !r.once && !aimW && t > talkTill; if (c && !H.met && t > (H.meetAt || 0)) { H.meetAt = t + 9 + Math.random() * 8; if (Math.random() < .55) H.do(choose(gun ? [['sizeup', 3], ['chin', 2]] : [['sizeup', 2], ['chin', 2.5], ['nod', 1.5], ['smirk', .6]]), { w: .85 }); } H.met = c; } // (somebody comes near: he takes their measure, or lifts his chin at them)
+      if (!o.calm || r.once) { habitAt = Math.max(habitAt, t + 4); return null; } if (t > habitAt && !on.length && t > talkTill) { habitAt = t + (o.still ? 7 + Math.random() * 11 : 16 + Math.random() * 22); const k = choose(o.still ? gun ? GUNHABITS : Math.random() < .4 ? FACES : HABITS : gun ? [['gun_tap', 1]] : GOING); if (gun && Math.random() < .3) H.slung = !H.slung; if (o.speed < 2.4 && H.do(k, { w: .92, speed: .9 + Math.random() * .2 })) return k; } return null;
     }
   };
   return H;

@@ -18,7 +18,7 @@
 // Beyond ~500 m the textures give way to the same layers' colours (far off, dark wild ground takes the colour of the
 // chaparral on it). Outside the photo coverage ("outer hills") the same layers are driven by procedural chaparral /
 // grassland patches instead of the photo.
-import { imagePixels } from '../pixels.js'; import { LEAN, dropPixels } from '../lean.js';
+import { imagePixels } from '../pixels.js'; import { LEAN, dropPixels } from '../lean.js'; import { press } from '../texpress.js';
 import { ERO_U, ERO_GLSL } from '../world/erosion.js';
 import { PAINT_U, PAINT_GLSL } from './paint.js';
 import { BIOMES, BIOME_LOOK, BIOME_DEBUG } from '../world/biomes.js';
@@ -37,7 +37,7 @@ async function loadArray(THREE, renderer, url, layers, srgb) {
   t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter;
   t.generateMipmaps = true; t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   if (srgb) t.colorSpace = THREE.SRGBColorSpace;
-  t.needsUpdate = true; return dropPixels(t);
+  t.needsUpdate = true; return press(dropPixels(t));
 }
 
 export async function loadGround(THREE, renderer, base = 'assets/nature/') {
@@ -246,11 +246,12 @@ uniform highp sampler2D gGrid; uniform highp sampler2D gTable; uniform vec4 gGri
 `;
 const laid = {};
 function lay(name, THREE, piece) {
-  laid[name] = piece; const flat = !name.endsWith('T'), none = { w: 0, h: 0 }, P = flat ? [laid.holes || none, laid.bio || none, laid.pads || none] : [laid.holeT || none, none, laid.padT || none], [a, b, c] = P;
-  const W = Math.max(a.w + b.w, c.w), top = Math.max(a.h, b.h), H = top + c.h, all = new (flat ? Uint8Array : Float32Array)(W * H * 4);
-  const put = (p, x, y) => { for (let j = 0; j < p.h; j++) all.set(p.data.subarray(j * p.w * 4, (j + 1) * p.w * 4), ((y + j) * W + x) * 4); }; put(a, 0, 0); put(b, a.w, 0); put(c, 0, top);
+  laid[name] = piece; const flat = !name.endsWith('T'), none = { w: 0, h: 0 }, [a, b, c] = flat ? [laid.bio || none, laid.pads || none, laid.holes || none] : [laid.holeT || none, none, laid.padT || none]; // (a, b side by side, c under them; the pads on their side, which packs close)
+  const W = Math.max(a.w + b.h, c.w), top = Math.max(a.h, b.w), H = top + c.h, all = new (flat ? Uint8Array : Float32Array)(W * H * 4);
+  const put = (p, y) => { for (let j = 0; j < p.h; j++) all.set(p.data.subarray(j * p.w * 4, (j + 1) * p.w * 4), (y + j) * W * 4); }; put(a, 0); put(c, top);
+  if (b.w) { const from = new Uint32Array(b.data.buffer, b.data.byteOffset, b.w * b.h), to = new Uint32Array(all.buffer); for (let y = 0; y < b.h; y++) for (let x = 0; x < b.w; x++) to[x * W + a.w + y] = from[y * b.w + x]; }
   const t = new THREE.DataTexture(all, W, H, THREE.RGBAFormat, flat ? THREE.UnsignedByteType : THREE.FloatType); t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; t.needsUpdate = true; t.name = flat ? 'ground:grids' : 'ground:tables';
-  const U = GRID_U[flat ? 'gGrid' : 'gTable']; if (U.value) U.value.dispose(); U.value = dropPixels(t); if (flat) { GRID_U.gGridA.value = [0, 0, a.w, 0]; GRID_U.gGridB.value = [0, top, GRID_U.gGridB.value[2], GRID_U.gGridB.value[3]]; } else GRID_U.gGridB.value = [GRID_U.gGridB.value[0], GRID_U.gGridB.value[1], 0, top];
+  const U = GRID_U[flat ? 'gGrid' : 'gTable'], B = GRID_U.gGridB.value; if (U.value) U.value.dispose(); U.value = dropPixels(t); if (flat) { GRID_U.gGridA.value = [0, top, 0, 0]; GRID_U.gGridB.value = [a.w, 0, B[2], B[3]]; } else GRID_U.gGridB.value = [B[0], B[1], 0, top];
 }
 export const HOLE_U = { ...GRID_U, gHoleR: { value: [0, 0, 16, 0] }, gHoleOn: { value: 0 } };
 // tracks pressed into soft sand (src/world/tracks.js): a texture following the player, R the dent, G the sand pushed up
@@ -293,7 +294,7 @@ float padCut(vec3 p, vec3 n) { // 1: inside a pad, and not at its level
   int W = int(gPadN.z);
   for (int h = 0; h < 4; h++) {
     if (h >= W) break;
-    vec4 e = floor(texelFetch(gGrid, ivec2(c.x * W + h, c.y) + ivec2(gGridB.xy), 0) * 255.0 + 0.5);
+    vec4 e = floor(texelFetch(gGrid, ivec2(c.y, c.x * W + h) + ivec2(gGridB.xy), 0) * 255.0 + 0.5);
     for (int k = 0; k < 2; k++) {
       float id = (k == 0 ? e.r * 256.0 + e.g : e.b * 256.0 + e.a) - 1.0; if (id < 0.0) return 0.0;
       int t = int(id) * 2; vec4 a = texelFetch(gTable, ivec2(t % 1024, t / 1024 + int(gGridB.w)), 0), b = texelFetch(gTable, ivec2((t + 1) % 1024, (t + 1) / 1024 + int(gGridB.w)), 0);

@@ -11,6 +11,8 @@ Numbers come from `node tools/perf/bench.mjs` (see [Measuring](#measuring)).
 | The town's data | `poway-data.js` (generated) | roads, footprints, trees, pools; never edited by hand |
 | Town chunks, 400 m | `index.html` `buildLazy`, `planLazy`, `updateChunkVisibility` | ~25 growable buffers (`GB`) a chunk, one mesh a look; far off, one `farProxy` mesh. Two jobs a chunk: streets (`ch.lazy`) out to the view distance, buildings and yards (`ch.lazyB`) only from `LOD_BLD` + 180 m in, where they start to be drawn, dropped again 320 m past that. Outer tiles' chunks wait in the same queue (`LAZY_OUT`, `lazyPiece`, `dropPiece`) |
 | Everything past the town, out to 50 km | `src/world/outer.js` | square tiles, each with its own ground, roads, buildings and plants |
+| The county past the end of the view, to 15 km | `src/world/farland.js` | one mesh round you, heights from `assets/world/farland.bin.gz` (`tools/world/farland.mjs`); everything else is still culled at the preset's view |
+| Things far off | plants `src/nature/strips.js`, building walls `src/world/farwall.js`, crowds `src/games/crowdcard.js` | outlines and small sheets baked by `tools/world/strips.mjs`, `facades.mjs`, `crowdcards.mjs`; they hold shapes and masks, never light, so every look and hour lights them itself. `far` in `src/gfx.js` says how near they start |
 | Ground height and what you stand on | `src/world/roadsurface.js`, `src/world/pads.js`, `heightAt` / `coarseMeshAt` | roads graded into the land, house pads cut in; at a junction the through street keeps its surface and the others ease into its edge, blended by one rule that gives the same height whichever road it is asked from (`_surf`), so there is no step where they meet (see Known faults for the few left) |
 | Ground look | `src/nature/ground.js`, `src/world/surfaces.js`, `src/world/wallarr.js` | scanned materials in texture arrays, chosen in the shader |
 | Trees, shrubs, succulents | `src/nature/placement.js` (which plant where), `vegetation.js` (drawing), `proctrees.js` (grown in code), `packnear.js` | see below |
@@ -22,7 +24,7 @@ Numbers come from `node tools/perf/bench.mjs` (see [Measuring](#measuring)).
 | Wear | `src/world/wear.js`, `assets/pbr/wear.webp` | cracks, chipped corners, grime: one shared map read by walls, roads, walks, roofs and the pieces |
 | Cars | `src/sf.js` (models), `src/carphys.js`, `buildCar` / `sfLevel` / `sfLod` | four levels: full, shell, merged, proxy |
 | People | `src/humans.js`, `src/wardrobe.js`, `src/people.js` | skinned, ~90 bones each |
-| Sky, light, shadows, picture | `src/sky.js`, `skyenv.js`, `atmos.js`, `cascades.js`, `nightlights.js`, `post.js` | two shadow maps: 34 m round you every frame, 300 m every third |
+| Sky, light, shadows, picture | `src/sky.js`, `skyenv.js`, `atmos.js`, `cascades.js`, `nightlights.js`, `post.js` | two shadow maps: 34 m round you every frame, 300 m every third. Potato and Low (`lite`) show the same picture for less: one shadow map of what stands still, redrawn as you move (`createSunMap`), soft shadows under people and cars (`src/world/contact.js`), sky light from two colours, no multisampling |
 | Water | `src/world/water.js` | by kind; the sea has a distance-to-shore field that follows you |
 | Collision | building footprints, `addPoly` prisms, `heightAt`, circles for plants and poles | hashed in cells; **not** the drawn triangles |
 | Online | `src/online/*`, `server/nakama/*` | rules and client change together |
@@ -108,7 +110,7 @@ What was done. Where a gain wasn't measured by itself it says so: it's somewhere
 | 2 | Full plant models drawn all round you, a draw for each texture | Only those in the picture; one texture array and one draw a plant; cards cast the shadows past 26 m | `vegetation.js`, `packnear.js` | not measured by itself |
 | 3 | Scanned bushes at 27,000 triangles each, twice (picture and shadow) | A lighter copy past 10 m; shared corners stored once. Leaf cards are never merged (they'd turn to shards) | `thin.js`, `meshlod.js` | not measured by itself |
 | 4 | Town meshes: six corners a wall face, 64 bytes a corner | Shared corners stored once, small normals; nothing kept in memory after upload | `index.html` `GB.mesh` | 45% smaller |
-| 5 | Big textures held as plain pixels | Pressed to BC7 in a worker once the town is up, and only when it looks the same (36 dB or better) | `texpress.js` | a quarter of the memory for each |
+| 5 | Big textures held as plain pixels | Pressed to BC7 by the graphics chip as each one arrives, and only when it looks the same (36 dB or better; leaf sheets are judged by what shows) | `texpress.js` | a quarter of the memory for each, ~2.2 GB at Medium |
 | 6 | Boats and trailers at full detail across a harbor | 1,500 and 320 triangle copies | `harbor.js`, `trailers.js` | not measured by itself |
 | 7 | Cars and people that aren't moving still updated ~90 parts each | Standing cars and unused bones are skipped | `calmCar`, `quietBones` | part of the 12 ms of thinking time |
 | 8 | A 69 ms hitch every 300 frames inland, looking for the sea | It looks coarsely first and works a millisecond a frame | `water.js` | the hitch is gone |

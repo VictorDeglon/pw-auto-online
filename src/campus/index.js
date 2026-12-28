@@ -10,6 +10,7 @@
 //   roomAt(x, z, y)     the room you're in: { fy, cy }, or null   collide(pos, r, y)  its furniture
 // ctx: { THREE, scene, K (src/world/setkit.js), T (scanned sets), ground, canvasTex, terrainAt, addPoly, polys, onPublic, notify, LAT0, LON0, KX, KZ, water }
 // Inside this module everything is in the squared campus frame (u, v): one group turned and scaled onto the game's.
+import { pause } from '../pause.js';
 import { THETA, BUILDINGS, layout, inside } from './plan.js';
 import { prepare, shell, extras, room, blocks, box, finish } from './shell.js';
 import { MODELS, furnish } from './rooms.js';
@@ -148,7 +149,7 @@ function glassMesh(THREE, parts) {
 // ------------------------------------------------------------------ build
 export async function loadPHS(ctx) {
   if (S.ready) return true; if (!(await initPHS(ctx))) return false; 
-  const { THREE, K } = ctx, t0 = performance.now(), rest = () => new Promise(r => setTimeout(r, 0)); S.ctx = ctx; _m4 = new THREE.Matrix4(); _q = new THREE.Quaternion(); _p = new THREE.Vector3(); _sc = new THREE.Vector3(); _ax = new THREE.Vector3(0, 1, 0);
+  const { THREE, K } = ctx, t0 = performance.now(), rest = pause; S.ctx = ctx; _m4 = new THREE.Matrix4(); _q = new THREE.Quaternion(); _p = new THREE.Vector3(); _sc = new THREE.Vector3(); _ax = new THREE.Vector3(0, 1, 0);
   const root = S.root = new THREE.Group(); root.name = 'campus'; root.position.set(S.F.ox, 0, S.F.oz); root.rotation.y = THETA; root.scale.set(S.F.s, 1, S.F.s);
   for (const q of BUILDINGS) { const L = prepare(layout(q)), b = { ...q, L, steps: [], solids: [], furn: null, group: null, bb: [1e9, 1e9, -1e9, -1e9], clear: 0, i: S.B.length }; for (const r of L.rooms) { const k = box(r.ring); r.bb = k; r.b = b; b.bb = [Math.min(b.bb[0], k[0]), Math.min(b.bb[1], k[1]), Math.max(b.bb[2], k[2]), Math.max(b.bb[3], k[3])]; if (r.type === 'house') r.floor = u => Math.min(0, -1 + Math.max(0, u - 323.5) / 29); } S.B.push(b); }
   level(ctx); for (const b of S.B) b.y += S.dy; await rest();

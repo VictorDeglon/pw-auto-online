@@ -2,6 +2,7 @@
     moves.py BODY.glb MOCAP_DIR OUT.glb [--only name,name] [--sheet DIR]      (MOCAP_DIR: the CMU captures as .bvh)
 What the names mean is in docs/CHARACTERS.md. Captures: CMU Graphics Lab Motion Capture Database (free for all uses). Everything else here is written by hand."""
 import sys, os, json, argparse
+import manner
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from manner import *
 A = argparse.ArgumentParser(); A.add_argument('body'); A.add_argument('mocap'); A.add_argument('out'); A.add_argument('--only'); A.add_argument('--sheet'); A = A.parse_args() if __name__ == '__main__' else None
 MOVES = {} # name: (function, facts)
@@ -184,11 +185,15 @@ def is_help(n): import re; return bool(re.fullmatch(r'[LR]_(Sh|Up0|Up1|El|Fo0|Fo
 def one(n):
     f, facts = MOVES[n]; m = f(); m.facts = {**facts, **m.facts}
     if not m.facts.pop('raw', False): m.facts['deep'] = round(1000 * clear(m.clip, wrap=bool(m.facts.get('loop')), sides=m.facts.pop('clear', 'LR')))
+    if not facts.get('layer'):
+        n_ = len(m.clip); free = {S: np.ones(n_) for S in 'LR'}
+        for S, t0, t1 in m.facts.get('hand', []): t = np.arange(n_) / m.clip.hz; free[S] = np.minimum(free[S], np.clip(np.maximum(t0 - .08 - t, t - t1 - .02) / .12, 0, 1))
+        m.facts['deep'] = round(1000 * manner.keep_out(m.clip, free=free, wrap=bool(m.facts.get('loop')), rounds=9))
     print(n, f'{len(m.clip) / m.clip.hz:.2f} s', {k: v for k, v in m.facts.items() if k not in ('way', 'bones', 'add', 'layer', 'face')}, flush=True); return m
 def build(only=None):
     from concurrent.futures import ProcessPoolExecutor; import multiprocessing; calm(); L = [n for n in MOVES if not only or n in only]
     with ProcessPoolExecutor(4, mp_context=multiprocessing.get_context('fork')) as ex: return dict(zip(L, ex.map(one, L)))
-def setup(body, mocap): global MAN, DIR; MAN, DIR = Man(body), mocap; return MAN
+def setup(body, mocap): global MAN, DIR; MAN, DIR = Man(body), mocap; manner.BODY = body; return MAN
 if __name__ == '__main__':
     import moves as M # (so that recipes in other files and this one share a table)
     M.setup(os.path.abspath(A.body), A.mocap); import acts; done = M.build(A.only.split(',') if A.only else None); facts = M.pack(done, A.out); print('clips', len(done), f'{sum(f["s"] for f in facts.values()):.0f} s', os.path.getsize(A.out) // 1024, 'KB')
