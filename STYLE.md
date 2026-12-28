@@ -135,8 +135,9 @@ Real Poway, at real scale, in sun-baked colour. Nothing toy-like, nothing plasti
   one car wide, round houses, pools and steep ground, square onto the road, its mailbox at the end. Never a slab that stops
   in the brush. Fences, trails and street walls open where a drive goes through.
 - **Trees and what people built** (`src/world/treeways.js`): a tree never stands through a fence, a wall or a roof. Where one grew in a fence line
-  the fence gave way: boards snapped and leaning, a rail hanging, vinyl cracked off its post, blocks pushed out and lying at the foot, the gap as wide
-  as the trunk needed. A crown beside a building is fitted to the room there is: turned, set smaller, or left out.
+  the fence gave way: torn right up to the bark, never sawn, the gap no wider than the trunk needed. Broken ends show pale, splintered wood; some boards
+  hang or are bent out, vinyl is cracked to points, blocks show their hollows and a bent bar, and what broke off lies in the grass (`src/world/brokenfence.js`).
+  The trunk stands in the break, planted well into the ground. A crown beside a building is fitted to the room there is: turned, set smaller, or left out.
 - **Kept lawns** (`src/nature/kept.js`): Rancho Bernardo waters, feeds and mows. Its lawns are thick tall fescue, a deep green (never lime), cut level,
   with the mower's passes in them and a spade's cut along every walk, drive and bed: a dark finger-wide trench, then grass. No clover, no worn
   patches, no dry edges; one blade in a hundred has gone to straw. The rest of the map keeps the dry lawns described below.
@@ -380,6 +381,10 @@ horizon line, not in leather, wood, badges or emoji.
   blown into corners, along curbs and in at open doors; bougainvillea, creeping fig and ivy up some walls, with the
   brown marks where some was pulled off; moss and algae on the north side where a sprinkler hits it; soil splashed up
   the foot of a wall. It thins to nothing on the lanes and paths people use.
+- **Office halls** (`src/world/towns/ring/lobby.js`): two storeys of quiet, solid stuff: honed stone, one big wall of stone, one of upright walnut
+  or oak slats, satin metal in one tone, one leather, one rug. Never glossy, never red wood, never a green sofa. By day the sun comes in stripes through
+  the frames, at night warm rings and small lamps carry it and the firm's name glows. Whatever moves has weight: doors slow before they shut,
+  the elevator starts softly, creeps in and settles on its ropes, its counterweight passes, and each has its own sound.
 - **Indoors ages by use** (`src/world/roommat.js`, the same wear map), as much as the trade would: a bank or a spa a
   little, a pizza place, a liquor store or a repair shop a lot (`wear` in `LOOKS`), and no two shops the same:
   - floors: the finish is dull and worn along the way from the door to the counter and still shines under the tables;

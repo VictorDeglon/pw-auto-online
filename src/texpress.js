@@ -1,97 +1,112 @@
-// Texture memory. A 2048 px scan or aerial photo is 21 MB on the graphics card as plain pixels, and Medium held 2.2 GB
-// of them: more than a laptop has to give. Graphics cards read block-compressed textures as they are, at a quarter of
-// that and quicker (less to fetch), so once the town is up the big ones are pressed to BC7 in a worker, one at a time
-// with a rest between, and swapped in under the same THREE.Texture: no material, uniform or shader knows.
-//   pressTextures(THREE, renderer, [tex, ...])     queue them (2D ones with an image); ones it can't do stay as they were
-//   PRESS.done / .saved (bytes) / .kept            for the performance overlay and tests
-// Only mode 6 of BC7 is used (one line of 16 steps through each 4 x 4 block, with alpha): simple, quick, and very close
-// on scans and photos. The worker measures the error of each texture and one that comes out worse than MIN_DB is left alone.
-export const PRESS = { done: 0, saved: 0, kept: 0, busy: false };
-const MIN_DB = { colour: 36, data: 38 }; // (a rough normal map comes out at 31-34: left as it is)
+// Texture memory. A picture of 1024 px is 5.3 MB on the graphics card as plain pixels, and Medium held 2.9 GB of them: an
+// 8 GB laptop has no such room, and spent its frames fetching memory back from the disk (one a second). Graphics cards read
+// block-compressed textures as they are, at a quarter of that and quicker, so every picture is pressed to BC7 once it is on
+// the card, by the card itself (a millisecond or so), and put in under the same WebGLTexture: three, the materials and the
+// textures that share it know nothing.
+//   installPress(THREE, renderer)     from here on, every picture (<img>, ImageBitmap) that goes up
+//   press(texture, cut, target)       this one too: an array, data that may lose a little, or what was drawn into `target`, for good
+//   PRESS.step(n)                     up to n pictures now (loading); by itself it does one now and then
+//   PRESS.done / .kept / .saved (bytes) / .busy     for the performance overlay and tests; .log: each one's error in dB
+// Only mode 6 of BC7 is used (one line of 16 steps through each 4 x 4 block, with alpha): very close on scans and photos. What
+// comes out worse than MIN_DB stays as it was, and so does what is read texel by texel (NearestFilter), not made of whole
+// blocks, or small. texture.userData.raw: never. userData.cut: a leaf sheet, where what lies under no leaf doesn't count.
+export const PRESS = { done: 0, saved: 0, kept: 0, busy: false, log: [], step() { } };
+const MIN_DB = { colour: 36, data: 31, cut: 28 }, SMALL = 128 * 128;
 
-// ---- in the worker (and in the test): self-contained, it's sent there as text
-export function bc7() {
-  const W4 = [0, 4, 9, 13, 17, 21, 26, 30, 34, 38, 43, 47, 51, 55, 60, 64], px = new Float32Array(64), idx = new Uint8Array(16), E0 = new Int32Array(4), E1 = new Int32Array(4), a = new Float32Array(4), b = new Float32Array(4), m = new Float32Array(4), v = new Float32Array(4), w = new Float32Array(4);
-  let p0 = 0, p1 = 0, sq = 0;
-  const quant = (e, Q) => { // 7 bits a channel and one shared low bit: whichever low bit lands nearer
-    let best = 1e9, bp = 0; for (let p = 0; p < 2; p++) { let s = 0; for (let c = 0; c < 4; c++) { const q = Math.max(0, Math.min(127, Math.round((e[c] - p) / 2))), d = q * 2 + p - e[c]; s += d * d; } if (s < best) { best = s; bp = p; } }
-    for (let c = 0; c < 4; c++) Q[c] = Math.max(0, Math.min(127, Math.round((e[c] - bp) / 2))); return bp; };
-  const fit = () => { // the nearest of the 16 steps for each pixel; the block's squared error
-    p0 = quant(a, E0); p1 = quant(b, E1); let len = 0; for (let c = 0; c < 4; c++) { w[c] = E0[c] * 2 + p0; v[c] = E1[c] * 2 + p1 - w[c]; len += v[c] * v[c]; }
-    let err = 0; for (let i = 0; i < 16; i++) { const o = i * 4; let t = len ? ((px[o] - w[0]) * v[0] + (px[o + 1] - w[1]) * v[1] + (px[o + 2] - w[2]) * v[2] + (px[o + 3] - w[3]) * v[3]) / len : 0; t = t < 0 ? 0 : t > 1 ? 1 : t;
-      const k = Math.round(t * 15), f = W4[k] / 64; idx[i] = k; for (let c = 0; c < 4; c++) { const d = w[c] + v[c] * f - px[o + c]; err += d * d; } }
-    return err; };
-  function block(out, at) {
-    m[0] = m[1] = m[2] = m[3] = 0; for (let i = 0; i < 64; i++) m[i & 3] += px[i]; for (let c = 0; c < 4; c++) m[c] /= 16;
-    let c00 = 0, c01 = 0, c02 = 0, c03 = 0, c11 = 0, c12 = 0, c13 = 0, c22 = 0, c23 = 0, c33 = 0;
-    for (let i = 0; i < 64; i += 4) { const r = px[i] - m[0], g = px[i + 1] - m[1], l = px[i + 2] - m[2], h = px[i + 3] - m[3]; c00 += r * r; c01 += r * g; c02 += r * l; c03 += r * h; c11 += g * g; c12 += g * l; c13 += g * h; c22 += l * l; c23 += l * h; c33 += h * h; }
-    let x = c00 + 1e-3, y = c01 + (c11 > c00 ? c11 : 0), z = c02 + (c22 > c00 ? c22 : 0), h = c03 + (c33 > c00 ? c33 : 0);
-    for (let k = 0; k < 5; k++) { const X = c00 * x + c01 * y + c02 * z + c03 * h, Y = c01 * x + c11 * y + c12 * z + c13 * h, Z = c02 * x + c12 * y + c22 * z + c23 * h, H = c03 * x + c13 * y + c23 * z + c33 * h, s = Math.max(Math.abs(X), Math.abs(Y), Math.abs(Z), Math.abs(H)) || 1; x = X / s; y = Y / s; z = Z / s; h = H / s; }
-    const L = Math.sqrt(x * x + y * y + z * z + h * h) || 1; x /= L; y /= L; z /= L; h /= L; let lo = 1e9, hi = -1e9;
-    for (let i = 0; i < 64; i += 4) { const t = (px[i] - m[0]) * x + (px[i + 1] - m[1]) * y + (px[i + 2] - m[2]) * z + (px[i + 3] - m[3]) * h; if (t < lo) lo = t; if (t > hi) hi = t; }
-    a[0] = m[0] + x * lo; a[1] = m[1] + y * lo; a[2] = m[2] + z * lo; a[3] = m[3] + h * lo; b[0] = m[0] + x * hi; b[1] = m[1] + y * hi; b[2] = m[2] + z * hi; b[3] = m[3] + h * hi;
-    let err = fit();
-    if (err > 8) { // once more, with the ends that suit the steps just chosen best (least squares)
-      let A = 0, B = 0, C = 0; const s0 = [0, 0, 0, 0], s1 = [0, 0, 0, 0]; for (let i = 0; i < 16; i++) { const f = W4[idx[i]] / 64, g = 1 - f; A += g * g; B += f * g; C += f * f; for (let c = 0; c < 4; c++) { s0[c] += g * px[i * 4 + c]; s1[c] += f * px[i * 4 + c]; } }
-      const D = A * C - B * B; if (D > 1e-6) { const a0 = a.slice(), b0 = b.slice(); for (let c = 0; c < 4; c++) { a[c] = Math.max(0, Math.min(255, (C * s0[c] - B * s1[c]) / D)); b[c] = Math.max(0, Math.min(255, (A * s1[c] - B * s0[c]) / D)); } const e2 = fit(); if (e2 > err) { a.set(a0); b.set(b0); err = fit(); } else err = e2; }
-    }
-    sq += err;
-    let P0 = p0, P1 = p1, S = E0, T = E1, flip = 0; if (idx[0] > 7) { S = E1; T = E0; P0 = p1; P1 = p0; flip = 15; } // the first pixel's top bit isn't stored: it has to be 0
-    // 128 bits: mode (7), r r g g b b a a (7 each), the two low bits, then 3 + 15 x 4 bits of steps
-    let lo32 = 64, n = 7, o = at; const put = (val, k) => { for (let q = 0; q < k; q++) { if ((val >> q) & 1) lo32 |= 1 << (n & 7); if ((++n & 7) === 0) { out[o++] = lo32; lo32 = 0; } } };
-    for (let c = 0; c < 4; c++) { put(S[c], 7); put(T[c], 7); } put(P0, 1); put(P1, 1); put(idx[0] ^ flip, 3); for (let i = 1; i < 16; i++) put(idx[i] ^ flip, 4);
-  }
-  function level(d, W, H) { // RGBA bytes -> blocks
-    const bw = Math.max(1, Math.ceil(W / 4)), bh = Math.max(1, Math.ceil(H / 4)), out = new Uint8Array(bw * bh * 16);
-    for (let by = 0; by < bh; by++) for (let bx = 0; bx < bw; bx++) {
-      for (let j = 0; j < 4; j++) { const y = Math.min(H - 1, by * 4 + j) * W; for (let i = 0; i < 4; i++) { const s = (y + Math.min(W - 1, bx * 4 + i)) * 4, t = (j * 4 + i) * 4; px[t] = d[s]; px[t + 1] = d[s + 1]; px[t + 2] = d[s + 2]; px[t + 3] = d[s + 3]; } }
-      block(out, (by * bw + bx) * 16); }
-    return out; }
-  const L8 = new Float32Array(256).map((_, i) => { const c = i / 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); }), G8 = new Uint8Array(4097).map((_, i) => { const c = i / 4096; return Math.round(255 * (c <= 0.0031308 ? c * 12.92 : 1.055 * Math.pow(c, 1 / 2.4) - 0.055)); });
-  function half(d, W, H, srgb) { // the next mip, averaged in linear light for a colour (as the card does it)
-    const w2 = Math.max(1, W >> 1), h2 = Math.max(1, H >> 1), o = new Uint8ClampedArray(w2 * h2 * 4);
-    for (let y = 0; y < h2; y++) for (let x = 0; x < w2; x++) { const x0 = Math.min(W - 1, x * 2), x1 = Math.min(W - 1, x * 2 + 1), y0 = Math.min(H - 1, y * 2) * W, y1 = Math.min(H - 1, y * 2 + 1) * W, A = (y0 + x0) * 4, B = (y0 + x1) * 4, C = (y1 + x0) * 4, D = (y1 + x1) * 4, t = (y * w2 + x) * 4;
-      for (let c = 0; c < 4; c++) o[t + c] = srgb && c < 3 ? G8[Math.round((L8[d[A + c]] + L8[d[B + c]] + L8[d[C + c]] + L8[d[D + c]]) * 1024)] : (d[A + c] + d[B + c] + d[C + c] + d[D + c] + 2) >> 2; }
-    return o; }
-  return { level, half, press(d, W, H, srgb) { // every level down to 1 x 1, and how close the first came out (dB)
-    const out = []; let db = 0; for (let w = W, h = H, k = 0; ; k++) { sq = 0; out.push({ w, h, d: level(d, w, h) }); if (!k) db = 10 * Math.log10(255 * 255 * 4 * w * h / Math.max(sq, 1e-9)); if (w === 1 && h === 1) break; d = half(d, w, h, srgb); w = Math.max(1, w >> 1); h = Math.max(1, h >> 1); }
-    return { mips: out, db }; } };
-}
-function work() { // the worker's own few lines
-  const K = bc7(); onmessage = async e => { const { id, im, srgb } = e.data;
-    try { const c = new OffscreenCanvas(im.width, im.height), g = c.getContext('2d', { willReadFrequently: true, colorSpace: 'srgb' }); g.drawImage(im, 0, 0); im.close(); const W = c.width, H = c.height, r = K.press(g.getImageData(0, 0, W, H).data, W, H, srgb); postMessage({ id, ...r }, r.mips.map(m => m.d.buffer)); }
-    catch (err) { postMessage({ id, error: String(err) }); } };
-}
+const HEAD = `#version 300 es
+precision highp float; precision highp int; precision highp sampler2D; precision highp sampler2DArray;
+uniform sampler2D S; uniform sampler2DArray A; uniform int lay, lvl, srgb, cut; uniform ivec2 sz; out uvec4 o;
+vec4 enc(vec4 c) { if (srgb == 1) c.rgb = mix(c.rgb * 12.92, 1.055 * pow(max(c.rgb, vec3(1e-6)), vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), c.rgb)); return c * 255.0; }
+`, VERT = `#version 300 es
+void main() { gl_Position = vec4(gl_VertexID == 1 ? 3.0 : -1.0, gl_VertexID == 2 ? 3.0 : -1.0, 0.0, 1.0); }`, PACK = HEAD + `
+// no arrays: compilers unroll every loop that writes one (a phone chip's took over a minute), so pixels are read again and the steps kept as bits
+ivec4 q0, q1; int p0, p1; uint lo4, hi4; ivec2 at; vec3 bare = vec3(-1.0);
+vec4 px(int i) { ivec2 p = min(at + ivec2(i & 3, i >> 2), sz - 1); vec4 c = round(enc(lay < 0 ? texelFetch(S, p, lvl) : texelFetch(A, ivec3(p, lay), lvl))); if (bare.x >= 0.0 && c.a <= 7.5) c.rgb = bare; return c; }
+int step4(int i) { return int((i < 8 ? lo4 >> (4 * i) : hi4 >> (4 * i - 32)) & 15u); }
+float W4(int k) { return floor(float(k) * 64.0 / 15.0 + 0.5) / 64.0; }
+ivec4 quant(vec4 e, out int p) { // 7 bits a channel and one shared low bit: whichever low bit lands nearer
+  vec4 a = clamp(round(e * 0.5), 0.0, 127.0), b = clamp(round((e - 1.0) * 0.5), 0.0, 127.0), da = a * 2.0 - e, db = b * 2.0 + 1.0 - e; p = dot(db, db) < dot(da, da) ? 1 : 0; return ivec4(p == 1 ? b : a); }
+float fit(vec4 a, vec4 b) { // the nearest of the 16 steps for each pixel; the block's squared error
+  q0 = quant(a, p0); q1 = quant(b, p1); vec4 w = vec4(q0 * 2 + p0), v = vec4(q1 * 2 + p1) - w; float len = dot(v, v), err = 0.0; lo4 = hi4 = 0u;
+  for (int i = 0; i < 16; i++) { vec4 c = px(i); float t = len > 0.0 ? clamp(dot(c - w, v) / len, 0.0, 1.0) : 0.0; int k = int(t * 15.0 + 0.5); if (i < 8) lo4 |= uint(k) << (4 * i); else hi4 |= uint(k) << (4 * i - 32); vec4 d = w + v * W4(k) - c; err += dot(d, d); }
+  return err; }
+void main() {
+  at = ivec2(gl_FragCoord.xy) * 4; vec4 m = vec4(0.0);
+  if (cut == 1) { vec4 c = vec4(0.0); for (int i = 0; i < 16; i++) { vec4 q = px(i); if (q.a > 7.5) c += vec4(q.rgb, 1.0); } if (c.a > 0.5) bare = c.rgb / c.a; } // under no leaf: the leaves' own colour, which costs nothing and bleeds nothing
+  for (int i = 0; i < 16; i++) m += px(i); m /= 16.0;
+  vec4 c0 = vec4(0.0), c1 = c0, c2 = c0, c3 = c0; for (int i = 0; i < 16; i++) { vec4 d = px(i) - m; c0 += d * d.x; c1 += d * d.y; c2 += d * d.z; c3 += d * d.w; }
+  vec4 x = c0; float g = c0.x; if (c1.y > g) { x = c1; g = c1.y; } if (c2.z > g) { x = c2; g = c2.z; } if (c3.w > g) x = c3; // the line the block's pixels lie along
+  for (int k = 0; k < 6; k++) { x = vec4(dot(c0, x), dot(c1, x), dot(c2, x), dot(c3, x)); vec4 y = abs(x); x /= max(max(max(y.x, y.y), max(y.z, y.w)), 1e-6); }
+  x /= max(length(x), 1e-6); float lo = 1e9, hi = -1e9; for (int i = 0; i < 16; i++) { float t = dot(px(i) - m, x); lo = min(lo, t); hi = max(hi, t); }
+  vec4 a = clamp(m + x * lo, 0.0, 255.0), b = clamp(m + x * hi, 0.0, 255.0), ka = a, kb = b; float best = 1e9; // then twice with the ends that suit the steps just chosen best (least squares); the best of the three is taken
+  for (int n = 0; n < 4; n++) { bool last = n == 3; if (last) { a = ka; b = kb; } float err = fit(a, b); if (last) break; if (err < best) { best = err; ka = a; kb = b; }
+    float P = 0.0, Q = 0.0, R = 0.0; vec4 s0 = vec4(0.0), s1 = s0; for (int i = 0; i < 16; i++) { vec4 c = px(i); float f = W4(step4(i)), h = 1.0 - f; P += h * h; Q += f * h; R += f * f; s0 += h * c; s1 += f * c; }
+    float D = P * R - Q * Q; if (D > 1e-5) { a = clamp((R * s0 - Q * s1) / D, 0.0, 255.0); b = clamp((P * s1 - Q * s0) / D, 0.0, 255.0); } }
+  if ((lo4 & 15u) > 7u) { ivec4 t = q0; q0 = q1; q1 = t; int u = p0; p0 = p1; p1 = u; lo4 = ~lo4; hi4 = ~hi4; } // the first pixel's top bit isn't stored: it has to be 0
+  uvec4 r = uvec4(q0), s = uvec4(q1);
+  o = uvec4(64u | r.r << 7 | s.r << 14 | r.g << 21 | s.g << 28, s.g >> 4 | r.b << 3 | s.b << 10 | r.a << 17 | s.a << 24 | uint(p0) << 31, uint(p1) | (lo4 & 7u) << 1 | (lo4 & 4294967280u), hi4); // mode, r r g g b b a a (7 each), the two low bits, 3 + 15 x 4 bits of steps
+}`, TEST = HEAD + `
+uniform sampler2D S2; uniform sampler2DArray A2; uniform int deep;
+void main() { ivec2 c = ivec2(gl_FragCoord.xy); int l = (c.y * 16 + c.x) % deep; float e = 0.0; // 65536 pixels from all over it, pressed and not
+  for (int i = 0; i < 256; i++) { ivec2 p = (c * 16 + ivec2(i & 15, i >> 4)) * sz / 256; vec4 a = lay < 0 ? enc(texelFetch(S, p, 0)) : enc(texelFetch(A, ivec3(p, l), 0)), d = a - (lay < 0 ? enc(texelFetch(S2, p, 0)) : enc(texelFetch(A2, ivec3(p, l), 0))); if (cut == 1) d.rgb *= a.a / 255.0; e += dot(d, d); }
+  o = uvec4(uint(e), 0u, 0u, 0u); }`;
 
-// ---- on the page
-let W = null, seq = 0; const wait = new Map(), Q = [];
-function worker() {
-  if (W !== null) return W;
-  try { W = new Worker(URL.createObjectURL(new Blob([`${bc7.toString()}\n(${work.toString()})();`], { type: 'text/javascript' }))); W.onmessage = e => { const f = wait.get(e.data.id); wait.delete(e.data.id); if (f) f(e.data); }; W.onerror = () => { for (const f of wait.values()) f({ error: 'worker' }); wait.clear(); W = false; }; }
-  catch (e) { W = false; }
-  return W;
-}
-export function pressTextures(THREE, renderer, list) {
-  const gl = renderer.getContext(), ext = gl.getExtension('EXT_texture_compression_bptc'); if (!ext || typeof OffscreenCanvas === 'undefined' || typeof createImageBitmap === 'undefined') return;
-  for (const t of list) if (t && t.isTexture && !t.isDataTexture && !t.isCompressedTexture && !Q.includes(t) && t.image && t.image.width * t.image.height >= 1024 * 1024) Q.push(t);
-  if (!running && Q.length) run(THREE, renderer, gl, ext);
-}
-let running = false;
-async function run(THREE, renderer, gl, ext) {
-  running = PRESS.busy = true; const rest = ms => new Promise(r => setTimeout(r, ms));
-  while (Q.length) {
-    const t = Q.shift(), P = renderer.properties.get(t), was = P.__webglTexture, im = t.image; if (!was || !im || !worker()) { if (!was && im && W !== false && (t._wait = (t._wait || 0) + 1) < 60) { Q.push(t); if (!Q.some(q => renderer.properties.get(q).__webglTexture)) { PRESS.busy = false; await rest(4000); PRESS.busy = true; } } continue; } // not on the card yet: later
-    const srgb = t.colorSpace === THREE.SRGBColorSpace; let bmp; try { bmp = await createImageBitmap(im, { imageOrientation: t.flipY ? 'flipY' : 'none', premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); } catch (e) { continue; }
-    const id = ++seq, r = await new Promise(res => { wait.set(id, res); W.postMessage({ id, im: bmp, srgb }, [bmp]); });
-    if (r.error || r.db < (srgb ? MIN_DB.colour : MIN_DB.data) || P.__webglTexture !== was || t.image !== im) { PRESS.kept++; continue; } // (thrown away or changed meanwhile)
-    const tx = gl.createTexture(), fmt = srgb ? ext.COMPRESSED_SRGB_ALPHA_BPTC_UNORM_EXT : ext.COMPRESSED_RGBA_BPTC_UNORM_EXT, st = renderer.state, S = r.mips, wrap = w => w === THREE.RepeatWrapping ? gl.REPEAT : w === THREE.MirroredRepeatWrapping ? gl.MIRRORED_REPEAT : gl.CLAMP_TO_EDGE;
-    st.bindTexture(gl.TEXTURE_2D, tx); gl.texStorage2D(gl.TEXTURE_2D, S.length, fmt, S[0].w, S[0].h);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wrap(t.wrapS)); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wrap(t.wrapT)); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-    { const an = renderer.extensions.get('EXT_texture_filter_anisotropic'); if (an && t.anisotropy > 1) gl.texParameterf(gl.TEXTURE_2D, an.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(t.anisotropy, renderer.capabilities.getMaxAnisotropy())); }
-    let sent = 0; for (let k = 0; k < S.length; k++) { st.bindTexture(gl.TEXTURE_2D, tx); gl.compressedTexSubImage2D(gl.TEXTURE_2D, k, 0, 0, S[k].w, S[k].h, fmt, S[k].d); st.unbindTexture(); sent += S[k].d.length; if (sent > 1e6) { sent = 0; await rest(16); } } // a megabyte or so a frame
-    if (P.__webglTexture !== was) { gl.deleteTexture(tx); continue; }
-    P.__webglTexture = tx; gl.deleteTexture(was); PRESS.done++; PRESS.saved += im.width * im.height * 4 * (1.333 - 0.333);
-    await rest(400);
-  }
-  running = PRESS.busy = false;
+const asked = new WeakMap(), queue = new Map(); // texture -> its render target, if any; texture -> what is known of it (its picture may be let go right after)
+export function press(t, cut = false, target = null) { if (t) { if (cut) t.userData.cut = true; asked.set(t, target); queue.set(t, null); } return t; }
+
+export function installPress(THREE, renderer) {
+  const gl = renderer.getContext(), ext = gl.getExtension('EXT_texture_compression_bptc'); if (!ext) return;
+  const isPicture = im => (typeof HTMLImageElement !== 'undefined' && im instanceof HTMLImageElement) || (typeof ImageBitmap !== 'undefined' && im instanceof ImageBitmap);
+  Object.defineProperty(THREE.Texture.prototype, 'onUpdate', { configurable: true, set(f) { this._onUpdate = f; }, get() { const k = know(this); if (k) queue.set(this, k); return this._onUpdate; } }); // three reads it when a texture has just gone up
+  const bind = gl.bindTexture, del = gl.deleteTexture; // a pressed texture stands in for the one three knows
+  gl.bindTexture = function (T, x) { bind.call(gl, T, x && x._pressed || x); }; gl.deleteTexture = function (x) { if (x && x._pressed) { del.call(gl, x._pressed); x._pressed = null; } else del.call(gl, x); };
+
+  let made = null; const make = () => {
+    const prog = fs => { const p = gl.createProgram(); for (const [k, s] of [[gl.VERTEX_SHADER, VERT], [gl.FRAGMENT_SHADER, fs]]) { const h = gl.createShader(k); gl.shaderSource(h, s); gl.compileShader(h); gl.attachShader(p, h); } gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) { console.warn('[press]', gl.getProgramInfoLog(p)); return null; }
+      const U = {}; for (const k of ['S', 'A', 'S2', 'A2', 'lay', 'lvl', 'srgb', 'cut', 'sz', 'deep']) U[k] = gl.getUniformLocation(p, k); gl.useProgram(p); gl.uniform1i(U.S, 0); gl.uniform1i(U.A, 1); gl.uniform1i(U.S2, 2); gl.uniform1i(U.A2, 3); return { p, U }; };
+    const a = prog(PACK), b = prog(TEST); return a && b ? { pack: a, test: b, fb: gl.createFramebuffer(), look: gl.createFramebuffer(), vao: gl.createVertexArray(), buf: gl.createBuffer(), back: gl.createBuffer(), rt: null, w: 0, h: 0 } : null; };
+  const target = (M, w, h) => { gl.bindFramebuffer(gl.FRAMEBUFFER, M.fb); if (w > M.w || h > M.h) { M.w = Math.max(w, M.w); M.h = Math.max(h, M.h); if (M.rt) del.call(gl, M.rt); M.rt = gl.createTexture(); gl.activeTexture(gl.TEXTURE4); bind.call(gl, gl.TEXTURE_2D, M.rt); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA32UI, M.w, M.h); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, M.rt, 0); } gl.viewport(0, 0, w, h); };
+
+  // what is known of a texture that is up: its size there, levels and layers; null: leave it
+  const know = t => {
+    const im = t.image, mine = asked.has(t); if (!im || t.userData.raw || t.isCompressedTexture || t.isDepthTexture || t.isCubeTexture || t.isData3DTexture || t.isVideoTexture || !(mine || isPicture(im)) || t.magFilter !== THREE.LinearFilter || t.format !== THREE.RGBAFormat || t.type !== THREE.UnsignedByteType) return null;
+    let w = im.width, h = im.height; const D = im.depth > 1 || t.isDataArrayTexture ? im.depth : 0, most = renderer.capabilities.maxTextureSize; // (src/lean.js: the limit for the picture just asked for)
+    if (!D && !t.isRenderTargetTexture && Math.max(w, h) > most) { const k = most / Math.max(w, h); w = Math.floor(w * k); h = Math.floor(h * k); } if (w % 4 || h % 4 || w * h < SMALL) return null;
+    const mip = t.minFilter !== THREE.LinearFilter && t.minFilter !== THREE.NearestFilter; return { w, h, D, levels: !mip ? 1 : t.mipmaps && t.mipmaps.length ? t.mipmaps.length : Math.floor(Math.log2(Math.max(w, h))) + 1 };
+  };
+  const letGo = rt => { const p = rt && renderer.properties.get(rt); if (p && p.__webglFramebuffer) { gl.deleteFramebuffer(p.__webglFramebuffer); p.__webglFramebuffer = null; } }; // a deleted picture stays whole in memory while a framebuffer still has it attached (1 GB of trees)
+  let going = null; // pressed, its error on the way back from the card
+  const start = (M, t, was, k) => {
+    const { w, h, D, levels } = k, T = D ? gl.TEXTURE_2D_ARRAY : gl.TEXTURE_2D, u = D ? 1 : 0; gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST); gl.disable(gl.STENCIL_TEST); gl.disable(gl.SCISSOR_TEST); gl.disable(gl.CULL_FACE); gl.colorMask(true, true, true, true); gl.bindVertexArray(M.vao);
+    for (let i = 0; i < 4; i++) { gl.activeTexture(gl.TEXTURE0 + i); bind.call(gl, gl.TEXTURE_2D, null); bind.call(gl, gl.TEXTURE_2D_ARRAY, null); gl.bindSampler(i, null); }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, M.look); if (D) gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, was, 0, 0); else gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, was, 0);
+    const ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE, q = n => gl.getFramebufferAttachmentParameter(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, n), srgb = ok && q(gl.FRAMEBUFFER_ATTACHMENT_COLOR_ENCODING) === gl.SRGB, plain = ok && q(gl.FRAMEBUFFER_ATTACHMENT_ALPHA_SIZE) === 8 && q(gl.FRAMEBUFFER_ATTACHMENT_RED_SIZE) === 8;
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, null, 0); if (!plain) return null;
+    const fmt = srgb ? ext.COMPRESSED_SRGB_ALPHA_BPTC_UNORM_EXT : ext.COMPRESSED_RGBA_BPTC_UNORM_EXT, tx = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + u); bind.call(gl, T, was);
+    const keep = [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T, gl.TEXTURE_MAG_FILTER, gl.TEXTURE_MIN_FILTER].map(n => [n, gl.getTexParameter(T, n)]), an = gl.getExtension('EXT_texture_filter_anisotropic'), af = an && gl.getTexParameter(T, an.TEXTURE_MAX_ANISOTROPY_EXT);
+    gl.activeTexture(gl.TEXTURE2 + u); bind.call(gl, T, tx); if (D) gl.texStorage3D(T, levels, fmt, w, h, D); else gl.texStorage2D(T, levels, fmt, w, h); for (const [n, v] of keep) gl.texParameteri(T, n, v); if (af > 1) gl.texParameterf(T, an.TEXTURE_MAX_ANISOTROPY_EXT, af);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); gl.pixelStorei(gl.UNPACK_ROW_LENGTH, 0); gl.pixelStorei(gl.PACK_ALIGNMENT, 4);
+    const P = M.pack; gl.useProgram(P.p); gl.uniform1i(P.U.srgb, srgb ? 1 : 0); gl.uniform1i(P.U.cut, t.userData.cut ? 1 : 0);
+    for (let l = 0; l < levels; l++) { const lw = Math.max(1, w >> l), lh = Math.max(1, h >> l), bw = Math.ceil(lw / 4), bh = Math.ceil(lh / 4), n = bw * bh * 16; gl.uniform1i(P.U.lvl, l); gl.uniform2i(P.U.sz, lw, lh);
+      for (let z = 0; z < (D || 1); z++) { target(M, bw, bh); gl.uniform1i(P.U.lay, D ? z : -1); gl.drawArrays(gl.TRIANGLES, 0, 3);
+        gl.bindBuffer(gl.PIXEL_PACK_BUFFER, M.buf); gl.bufferData(gl.PIXEL_PACK_BUFFER, n, gl.STREAM_COPY); gl.readPixels(0, 0, bw, bh, gl.RGBA_INTEGER, gl.UNSIGNED_INT, 0); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); // (the blocks never leave the card)
+        gl.bindBuffer(gl.PIXEL_UNPACK_BUFFER, M.buf); gl.activeTexture(gl.TEXTURE2 + u); if (D) gl.compressedTexSubImage3D(T, l, 0, 0, z, lw, lh, 1, fmt, n, 0); else gl.compressedTexSubImage2D(T, l, 0, 0, lw, lh, fmt, n, 0); gl.bindBuffer(gl.PIXEL_UNPACK_BUFFER, null); } }
+    const C = M.test; gl.useProgram(C.p); gl.uniform1i(C.U.srgb, srgb ? 1 : 0); gl.uniform1i(C.U.cut, t.userData.cut ? 1 : 0); gl.uniform2i(C.U.sz, w, h); gl.uniform1i(C.U.lay, D ? 0 : -1); gl.uniform1i(C.U.deep, D || 1); target(M, 16, 16); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, M.back); gl.bufferData(gl.PIXEL_PACK_BUFFER, 4096, gl.STREAM_READ); gl.readPixels(0, 0, 16, 16, gl.RGBA_INTEGER, gl.UNSIGNED_INT, 0); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+    const g = { t, was, tx, srgb, w, h, D, bytes: w * h * (D || 1) * (levels > 1 ? 4 : 3), fence: gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0) }; gl.flush(); return g;
+  };
+  const finish = (M, g, wait) => { // false: not back yet
+    if (gl.clientWaitSync(g.fence, 0, 0) === gl.TIMEOUT_EXPIRED && !wait) return false; gl.deleteSync(g.fence); const B = new Uint32Array(1024); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, M.back); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, B); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+    let e = 0; for (let i = 0; i < 1024; i += 4) e += B[i]; const db = 10 * Math.log10(65025 / Math.max(e / 262144, 1e-4)), good = db >= (g.t.userData.cut ? MIN_DB.cut : g.srgb ? MIN_DB.colour : MIN_DB.data) && renderer.properties.get(g.t).__webglTexture === g.was; // (or thrown away meanwhile)
+    if (PRESS.log.length < 2000) PRESS.log.push([+db.toFixed(1), g.srgb ? 'colour' : 'data', g.w + 'x' + g.h + (g.D ? 'x' + g.D : ''), g.t.name || (g.t.image && g.t.image.src || '').slice(-40), good]);
+    if (good) { g.was._pressed = g.tx; del.call(gl, g.was); letGo(asked.get(g.t)); PRESS.done++; PRESS.saved += g.bytes; } else { del.call(gl, g.tx); g.was._raw = true; PRESS.kept++; } return true;
+  };
+  const step = PRESS.step = (n = 1, wait = false) => {
+    if ((!queue.size && !going) || renderer.getRenderTarget() || gl.isContextLost()) return; const M = made || (made = make() || false); if (!M) { queue.clear(); return; } let did = 0;
+    if (going) { if (!finish(M, going, wait)) return; going = null; did++; }
+    for (const [t, known] of queue) { const was = renderer.properties.get(t).__webglTexture; if (!was) { if (!asked.has(t)) queue.delete(t); continue; } // (asked for before it went up: later)
+      queue.delete(t); if (was._pressed || was._raw) continue; const k = known || know(t); if (!k) continue; if (going) { finish(M, going, true); going = null; } going = start(M, t, was, k); did++; if (!going) was._raw = true; if (did >= n) break; }
+    if (did) { gl.bindVertexArray(null); gl.bindFramebuffer(gl.FRAMEBUFFER, null); for (let i = 0; i < 5; i++) { gl.activeTexture(gl.TEXTURE0 + i); bind.call(gl, gl.TEXTURE_2D, null); bind.call(gl, gl.TEXTURE_2D_ARRAY, null); } renderer.resetState(); } PRESS.busy = queue.size > 0 || !!going;
+  };
+  setInterval(() => step(1), 60);
 }

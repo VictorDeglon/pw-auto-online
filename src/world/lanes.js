@@ -127,6 +127,9 @@ export function planTapers(roads, signals) {
       for (const [p, q] of [[a, b], [b, a]]) roads[c[p].i][c[p].e ? 'j1' : 'j0'] = c[p].e ? [c[q].sx, c[q].sz] : [-c[q].sx, -c[q].sz]; // (the way the next piece runs: both end on the same line across the street, so there's no crack between them)
       for (const [p, q, r] of [[a, b, A], [b, a, B]]) { const o = roads[c[q].i]; if (r.x.pk && o.x.pk && c[p].e === 0 && c[q].e === 1) r.x = { ...r.x, back: null, pk: { ...r.x.pk, from: o.x.pk.n * o.x.pk.w } }; } // a turn lane carried on from the piece before: it's open already
       if (Math.abs(dw) < 0.05 || across(c[a], c[b])) continue; if (dw > 0) taper(c[a], dw, c[b]); else taper(c[b], -dw, c[a]); } }
+  // a lane or a drive in two pieces: both end on the same line across it too, or the ground beside it stopped square at each and left a notch up to a metre deep outside the bend
+  const L6 = new Map(); roads.forEach((r, i) => { if (!r || r[1] !== 6 || !r[3] || r[3].length < 4) return; const p = r[3], m = p.length; r.j0 = r.j1 = null; for (const e of [0, 1]) { const k = e ? m - 2 : 0, b = e ? k - 2 : 2, q = key(p[k], p[k + 1]), l = Math.hypot(p[b] - p[k], p[b + 1] - p[k + 1]) || 1; let c = L6.get(q); if (!c) L6.set(q, c = []); c.push({ i, e, x: (p[b] - p[k]) / l, z: (p[b + 1] - p[k + 1]) / l }); } });
+  for (const [q, c] of L6) { if (c.length !== 2 || c[0].i === c[1].i || at.has(q)) continue; const [a, b] = c; if (a.x * b.x + a.z * b.z > 0.2) continue; for (const [u, v] of [[a, b], [b, a]]) roads[u.i][u.e ? 'j1' : 'j0'] = u.e ? [v.x, v.z] : [-v.x, -v.z]; }
   return n;
 }
 // where line k of the road's section (its usual offset o) runs s metres along: from the next piece's own line, over the taper. null: it isn't painted there yet
