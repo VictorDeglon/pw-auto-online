@@ -11,16 +11,19 @@ export const LOOK = {
   A: [0xd9c9a8, 0x9a8468, 0x5b6468, 0xcfc8ba], L: [0xd4c2a0, 0x8f7b62, GREEN, 0xc4b79f], B: [0xdccfb4, 0x9a8468, 0x5b6468, 0xc9bca6], C: [0xd2c3a6, 0x86735c, GREEN, 0xd4cebf], D: [0xcdbb98, 0x86735c, 0x5b6468, 0xb9ad99],
   E: [0xdacbaa, 0x86735c, GREEN, 0xc9c0b0], F: [0xe0d4ba, 0x9a8468, 0x5b6468, 0xe4e2dc], J: [0xc9b694, 0x7d6b55, GREEN, 0xbdb09d], H: [0xdbcdb0, 0x9a8468, 0x5b6468, 0xdedacf], K: [0xc9ad86, 0x7d6b55, GREEN, 0xb7aea0], G: [0xd7c8a8, 0x84725c, GREEN, 0xe6e4dd],
   P: [0xdbcfb3, 0x9a8468, GREEN, 0xb58a6a], U: [0xcfae8a, 0x8a6a50, 0x5b6468, 0x9f7f63], W: [0xdfd6c2, 0x8f8474, GREEN, 0xf0efec], N: [0xd8c7a4, 0x8a7860, GREEN, 0xb9b3a7], S: [0xd0bf9d, 0x8a7860, GREEN, 0xb4aea2], R: [0xd8c7a4, 0x8a7860, 0x5b6468, 0xb9b3a7], M: [0xcdbb98, 0x8a7860, GREEN, 0xb9b3a7],
-  Q: [0xd8c7a4, 0x8a7860, 0x5b6468, 0xb4aea2], T: [0xd3bd98, 0x8c7658, 0x4a5256, 0xc6b79c],
+  Q: [0xd8c7a4, 0x8a7860, 0x5b6468, 0xb4aea2], T: [0xc9b595, 0x7f6b52, 0x4a5256, 0xc6b79c],
 };
+// each building's glazing, the same for all of its windows, inside and out, near and far: [frames, the glass's tint, how much light it keeps out]
+const GREY = 0x8f979b, BRONZE = 0x4b4640, GLAZE = { A: [BRONZE], L: [BRONZE], K: [BRONZE], N: [GREY, [0.075, 0.105, 0.1], 0.46], R: [GREY, [0.075, 0.105, 0.1], 0.46], Q: [GREY, [0.075, 0.105, 0.1], 0.46], M: [GREY, [0.075, 0.105, 0.1], 0.46], T: [GREY, [0.085, 0.105, 0.115], 0.3] };
+export const glazing = id => { const [f = ALU, t = [0.085, 0.115, 0.1], k = 0.42] = GLAZE[id] || []; return [f, t, k]; };
 const add = (a, t, s, n, o) => [a[0] + t[0] * s + n[0] * o, a[1] + t[1] * s + n[1] * o];
 
 // one face of a wall: `off` metres along its normal, facing `dir` (1: with the normal), y0..y1, its openings cut out
 function face(B, m, w, off, dir, y0, y1, holes, c, s0 = 0, s1 = w.len) {
-  if (s1 - s0 < 0.01 || y1 - y0 < 0.01) return; const N = [w.n[0] * dir, 0, w.n[1] * dir], rh = (w.t[0] * N[2] - w.t[1] * N[0]) < 0; // rh: along t then up turns the wrong way for this normal
+  if (s1 - s0 < 0.01 || y1 - y0 < 0.01) return; const N = [w.n[0] * dir, 0, w.n[1] * dir], rh = (w.t[0] * N[2] - w.t[1] * N[0]) < 0, K = Math.round((w.a[0] * 1.37 + w.a[1] * 2.11 + dir * 9) % 47 / 1.6) * 1.6; // (K: every wall starts its plaster and its stains somewhere else) rh: along t then up turns the wrong way for this normal
   const hs = holes.filter(h => h.s1 > s0 && h.s0 < s1 && h.y1 > y0 && h.y0 < y1), as = [...new Set([s0, s1, ...hs.flatMap(h => [h.s0, h.s1])])].filter(v => v >= s0 && v <= s1).sort((p, q) => p - q);
   for (let i = 0; i + 1 < as.length; i++) { const a = as[i], b = as[i + 1], mid = (a + b) / 2; if (b - a < 1e-4) continue; let y = y0; const over = hs.filter(h => h.s0 < mid && h.s1 > mid).sort((p, q) => p.y0 - q.y0);
-    for (const h of [...over, { y0: y1, y1 }]) { if (h.y0 > y + 1e-4) { const p = add(w.a, w.t, a, w.n, off), q = add(w.a, w.t, b, w.n, off), Y0 = y, Y1 = Math.min(h.y0, y1), at = w.at || 0, of = w.of || w.len, V = [Y0 - y0, Y1 - y0, y1 - y0]; if (rh) B.quad(m, [q[0], Y0, q[1]], [p[0], Y0, p[1]], [p[0], Y1, p[1]], [q[0], Y1, q[1]], N, [-b, Y0, -a, Y0, -a, Y1, -b, Y1], c, [at + b, at + a, of, ...V]); else B.quad(m, [p[0], Y0, p[1]], [q[0], Y0, q[1]], [q[0], Y1, q[1]], [p[0], Y1, p[1]], N, [a, Y0, b, Y0, b, Y1, a, Y1], c, [at + a, at + b, of, ...V]); } y = Math.max(y, h.y1); } }
+    for (const h of [...over, { y0: y1, y1 }]) { if (h.y0 > y + 1e-4) { const p = add(w.a, w.t, a, w.n, off), q = add(w.a, w.t, b, w.n, off), Y0 = y, Y1 = Math.min(h.y0, y1), at = w.at || 0, of = w.of || w.len, V = [Y0 - y0, Y1 - y0, y1 - y0]; if (rh) B.quad(m, [q[0], Y0, q[1]], [p[0], Y0, p[1]], [p[0], Y1, p[1]], [q[0], Y1, q[1]], N, [K - b, Y0, K - a, Y0, K - a, Y1, K - b, Y1], c, [at + b, at + a, of, ...V]); else B.quad(m, [p[0], Y0, p[1]], [q[0], Y0, q[1]], [q[0], Y1, q[1]], [p[0], Y1, p[1]], N, [K + a, Y0, K + b, Y0, K + b, Y1, K + a, Y1], c, [at + a, at + b, of, ...V]); } y = Math.max(y, h.y1); } }
 }
 // a slab in a wall's frame: s0..s1 along it, o0..o1 along its normal, y0..y1
 export function slab(B, m, w, s0, s1, o0, o1, y0, y1, c) {
@@ -62,12 +65,12 @@ function solar(B, u0, v0, u1, v1, deck) {
 
 // the outside of a building into B; its glass into G (one mesh a building: src/campus/index.js turns it clear up close)
 export function shell(THREE, b, L, B, G) {
-  prepare(L); const [wall, base, band, roof] = LOOK[b.id], y = b.y, rough = b.id === 'T' ? 'adobe' : 'stucco', shift = h => ({ ...h, y0: h.y0, y1: h.y1 });
+  prepare(L); const [wall, base, band, roof] = LOOK[b.id], y = b.y, rough = 'stucco', shift = h => ({ ...h, y0: h.y0, y1: h.y1 });
   for (const w of L.walls) { const r = w.left, o = w.right, fy = y + r.y;
     if (!o) { // outdoors
-      if (r.type === 'terrace') { slab(B, rough, w, 0, w.len, -0.2, 0, fy - 0.3, fy + 0.7, wall); rail(B, w, fy + 0.7, 0.42); continue; }
+      if (r.type === 'terrace') { let s = 0; for (const h of [...w.holes.filter(h => h.k === 'gap'), { s0: w.len, s1: w.len }]) { if (h.s0 > s + 0.05) { slab(B, rough, w, s, h.s0, -0.2, 0, fy - 0.3, fy + 0.7, wall); rail(B, w, fy + 0.7, 0.42, s, h.s0); } if (h.s1 > h.s0) slab(B, rough, w, h.s0, h.s1, -0.2, 0, fy - 0.3, fy - 0.004, wall); s = h.s1; } continue; }
       const top = y + r.top + (r.over ? 0 : PAR), H = w.holes.map(h => shift({ ...h, y0: h.y0 + fy, y1: h.y1 + fy }));
-      if (r.fl === 0) { face(B, rough, w, 0, 1, fy + 0.6, top, H, wall); face(B, 'cast', w, 0.035, 1, fy - 0.9, fy + 0.6, H, base, -0.035, w.len + 0.035); slabTop(B, w, 0, w.len, 0, 0.035, fy + 0.6, H, base); } else face(B, rough, w, 0, 1, fy, top, H, wall);
+      if (r.fl === 0) { face(B, rough, w, 0, 1, fy + 0.6, top, H, wall); face(B, 'cast', w, 0.035, 1, fy - (b.deep || 0.9), fy + 0.6, H, base, -0.035, w.len + 0.035); slabTop(B, w, 0, w.len, 0, 0.035, fy + 0.6, H, base); } else face(B, rough, w, 0, 1, fy, top, H, wall);
       if (!r.over) { slab(B, 'trim', w, -0.02, w.len + 0.02, -0.3, 0.05, top, top + 0.06, band); face(B, rough, w, -0.27, -1, y + r.top, top, [], wall); const by = y + r.top - 0.42; slab(B, 'paint', w, 0, w.len, 0, 0.03, by, by + 0.3, band); }
       for (const h of w.holes) opening(B, G, w, h, fy, r, T_OUT);
     } else if (r.fl === o.fl) { const a = r.over || r.deck ? 1e3 : r.top, c = o.over || o.deck ? 1e3 : o.top; // where a tall room stands over a low roof
@@ -75,24 +78,30 @@ export function shell(THREE, b, L, B, G) {
       if (open) { const t = r.type === 'terrace' ? r : o, q = t === r ? o : r, dir = t === r ? -1 : 1, H = w.holes.map(h => ({ ...h, y0: h.y0 + fy, y1: h.y1 + fy })); if (q.type === 'terrace') continue; const W2 = dir > 0 ? w : { ...w, n: [-w.n[0], -w.n[1]] }; face(B, rough, W2, 0, 1, fy, y + q.top + PAR, H, wall); slab(B, 'trim', W2, 0, w.len, -0.3, 0.05, y + q.top + PAR, y + q.top + PAR + 0.06, band); for (const h of w.holes) opening(B, G, W2, h, fy, q, T_OUT); continue; }
       if (Math.abs(a - c) > 0.3 && Math.min(a, c) < 900) { const hiLeft = a > c, W2 = hiLeft ? w : { ...w, n: [-w.n[0], -w.n[1]] }, lo = y + Math.min(a, c), hi = y + Math.max(hiLeft ? r.top : o.top); face(B, rough, W2, 0, 1, lo, hi + PAR, [], wall); slab(B, 'trim', W2, 0, w.len, -0.3, 0.05, hi + PAR, hi + PAR + 0.06, band); face(B, rough, W2, -0.27, -1, hi, hi + PAR, [], wall); } }
   }
-  for (const r of L.rooms) { if (r.over || r.type === 'terrace') continue; if (r.deck) { flat(THREE, B, 'cast', r.ring, y + b.fh, true, 0xc9a88a); continue; } flat(THREE, B, 'roof', r.ring, y + r.top, true, roof); }
+  for (const r of L.rooms) { if (r.type === 'terrace') { flat(THREE, B, 'cast', r.ring, y + b.fh, true, 0xc9a88a); continue; } if (r.over || r.deck) continue; flat(THREE, B, 'roof', r.ring, y + r.top, true, roof); }
 }
 function slabTop(B, w, s0, s1, o0, o1, y, holes, c) { const hs = holes.filter(h => h.y0 < y && h.y1 > y).sort((p, q) => p.s0 - q.s0); let s = s0; for (const h of [...hs, { s0: s1, s1 }]) { if (h.s0 > s + 0.01) { const a = add(w.a, w.t, s, w.n, o0), b = add(w.a, w.t, h.s0, w.n, o0), cc = add(w.a, w.t, h.s0, w.n, o1), d = add(w.a, w.t, s, w.n, o1), rh = (w.t[0] * w.n[1] - w.t[1] * w.n[0]) < 0, q = rh ? [a, d, cc, b] : [a, b, cc, d]; const V = q.map(p => [p[0], y, p[1]]); B.quad('cast', ...(rh ? [V[0], V[1], V[2], V[3]].reverse() : [V[0], V[1], V[2], V[3]].reverse()), [0, 1, 0], [0, 0, 1, 0, 1, 0.1, 0, 0.1], c); } s = Math.max(s, h.s1); } }
-function rail(B, w, y, h) { for (const e of [0.45, 1]) slab(B, 'iron', w, 0, w.len, -0.12, -0.08, y + h * e - 0.02, y + h * e + 0.02, 0x2c3134); const n = Math.max(1, Math.round(w.len / 1.5)); for (let i = 0; i <= n; i++) slab(B, 'iron', w, Math.min(w.len - 0.04, i / n * w.len), Math.min(w.len, i / n * w.len + 0.04), -0.12, -0.08, y, y + h, 0x2c3134); }
+function rail(B, w, y, h, a = 0, b = w.len) { for (const e of [0.45, 1]) slab(B, 'iron', w, a, b, -0.12, -0.08, y + h * e - 0.02, y + h * e + 0.02, 0x2c3134); const n = Math.max(1, Math.round((b - a) / 1.5)); for (let i = 0; i <= n; i++) { const s = Math.min(b - 0.04, a + i / n * (b - a)); slab(B, 'iron', w, s, s + 0.04, -0.12, -0.08, y, y + h, 0x2c3134); } }
 // frame, sill and glass of a window; frame and glazed top light of a door
 function opening(B, G, w, h, fy, r, T) {
-  const y0 = fy + h.y0, y1 = fy + h.y1, f = 0.055, a = h.s0, b = h.s1, col = r.type === 'lobby' || r.type === 'cafe' ? 0x4a4f52 : ALU;
+  const y0 = fy + h.y0, y1 = fy + h.y1, f = 0.055, a = h.s0, b = h.s1, col = glazing(r.b.id)[0], air = [fy, r.h, r.type === 'lobby' ? 1 : 0]; if (h.wall) return curtain(B, G, w, a, b, y0, y1, fy, col, air);
   // the wall's cut edges, plastered like its face
   const rv = (s0, s1, yy0, yy1, side) => { const d = side === 's' ? 0.004 : 0; slab(B, 'stucco', w, s0 - d, s1 + d, -T, 0, yy0, yy1, 0xcfc3a9); };
   rv(a - 0.012, a, y0, y1, 's'); rv(b, b + 0.012, y0, y1, 's'); rv(a, b, y1, y1 + 0.012); if (h.k === 'win') rv(a, b, y0 - 0.012, y0);
   if (h.k === 'win') {
     const o0 = -0.17, o1 = -0.11; slab(B, 'trim', w, a, a + f, o0, o1, y0, y1, col); slab(B, 'trim', w, b - f, b, o0, o1, y0, y1, col); slab(B, 'trim', w, a, b, o0, o1, y0, y0 + f, col); slab(B, 'trim', w, a, b, o0, o1, y1 - f, y1, col);
     const tall = y1 - y0 > 1.9; if (tall) slab(B, 'trim', w, a, b, o0, o1, fy + 2.18, fy + 2.18 + f, col); else if (b - a > 1.25) slab(B, 'trim', w, (a + b) / 2 - f / 2, (a + b) / 2 + f / 2, o0, o1, y0, y1, col);
-    slab(B, 'cast', w, a - 0.06, b + 0.06, -0.1, 0.06, y0 - 0.07, y0, 0xc9c2b4); pane(G, w, a + f, b - f, -0.14, y0 + f, y1 - f);
+    slab(B, 'cast', w, a - 0.06, b + 0.06, -0.1, 0.06, y0 - 0.07, y0, 0xc9c2b4); pane(G, w, a + f, b - f, -0.14, y0 + f, y1 - f, air);
   } else if (h.k === 'roll') { slab(B, 'rib', w, a, b, -0.16, -0.1, y0, y1, 0x9aa39c); for (const s of [a, b - 0.09]) slab(B, 'trim', w, s, s + 0.09, -0.2, -0.04, y0, y1, GREEN); slab(B, 'trim', w, a, b, -0.2, -0.02, y1 - 0.22, y1, GREEN);
   } else { const j = 0.06; for (const s of [a, b - j]) slab(B, 'trim', w, s, s + j, -0.2, -0.05, y0, y1, GREEN); slab(B, 'trim', w, a, b, -0.2, -0.05, y1 - j, y1, GREEN); slab(B, 'steel', w, a, b, -0.24, 0.02, y0, y0 + 0.012, 0x8b8f92); }
 }
-function pane(G, w, s0, s1, o, y0, y1) { const p = add(w.a, w.t, s0, w.n, o), q = add(w.a, w.t, s1, w.n, o), rh = (w.t[0] * w.n[1] - w.t[1] * w.n[0]) < 0, N = [w.n[0], 0, w.n[1]], c = [1, 1, 1]; if (rh) G.quad('glass', [q[0], y0, q[1]], [p[0], y0, p[1]], [p[0], y1, p[1]], [q[0], y1, q[1]], N, [0, 0, 1, 0, 1, 1, 0, 1], c); else G.quad('glass', [p[0], y0, p[1]], [q[0], y0, q[1]], [q[0], y1, q[1]], [p[0], y1, p[1]], N, [0, 0, 1, 0, 1, 1, 0, 1], c); }
+// a glass wall: grey mullions a stride and a half apart, two rails across, and on the north half ladders of perforated steel standing off it for shade
+function curtain(B, G, w, a, b, y0, y1, fy, col, air) {
+  const n = Math.max(1, Math.round((b - a) / 1.5)), f = 0.032, fins = w.a[1] < -98; for (let i = 0; i <= n; i++) { const s = a + (b - a) * i / n, k = i === 0 ? [a, a + f * 2] : i === n ? [b - f * 2, b] : [s - f, s + f]; slab(B, 'trim', w, ...k, -0.2, -0.04, y0, y1, col);
+    if (fins && i > 0 && y0 < fy + 1) { for (const o of [0.02, 0.26]) slab(B, 'trim', w, s - 0.012, s + 0.012, o, o + 0.05, fy + 0.25, y1 - 0.1, 0xb9bfc1); for (let y = fy + 0.5; y < y1 - 0.2; y += 0.62) slab(B, 'trim', w, s - 0.01, s + 0.01, 0.07, 0.26, y, y + 0.2, 0xb9bfc1); } }
+  for (const [p, q] of [[y0, y0 + 0.07], [fy + 2.62, fy + 2.68], [fy + 5.2, fy + 5.26], [y1 - 0.09, y1]]) if (p > y0 - 0.01 && q < y1 + 0.01) slab(B, 'trim', w, a, b, -0.19, -0.05, p, q, col); pane(G, w, a + 0.02, b - 0.02, -0.12, y0 + 0.03, y1 - 0.03, air);
+}
+function pane(G, w, s0, s1, o, y0, y1, c = [0, 3, 0]) { const p = add(w.a, w.t, s0, w.n, o), q = add(w.a, w.t, s1, w.n, o), rh = (w.t[0] * w.n[1] - w.t[1] * w.n[0]) < 0, N = [w.n[0], 0, w.n[1]]; if (rh) G.quad('glass', [q[0], y0, q[1]], [p[0], y0, p[1]], [p[0], y1, p[1]], [q[0], y1, q[1]], N, [0, 0, 1, 0, 1, 1, 0, 1], c); else G.quad('glass', [p[0], y0, p[1]], [q[0], y0, q[1]], [q[0], y1, q[1]], [p[0], y1, p[1]], N, [0, 0, 1, 0, 1, 1, 0, 1], c); }
 
 // what each kind of room is finished in: floor [material, colour], walls [paint, wainscot or null, its height], ceiling
 const FIN = {
@@ -170,7 +179,7 @@ export const box = f => { let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (let i =
 export function blocks(b, L) {
   const out = []; for (const w of L.walls) { const r = w.left, ext = !w.right || (w.left.type === 'terrace') !== (w.right.type === 'terrace'), low = r.type === 'terrace' && !w.right, o0 = ext ? -T_OUT : -T_IN / 2, o1 = ext ? 0.03 : T_IN / 2, fy = b.y + r.y, two = b.floors === 2;
     const top = low ? fy + 1.12 : fy + (two && !r.fl ? b.fh - 0.15 : w.right ? Math.min(Math.max(r.h, w.right.h), 9) : r.top - r.y + PAR); let s = 0;
-    for (const h of [...w.holes.filter(h => h.k === 'door' || h.k === 'open').sort((p, q) => p.s0 - q.s0), { s0: w.len, s1: w.len }]) { if (h.s0 > s + 0.04) { const e = ext ? 0 : 0.02, a = add(w.a, w.t, s - (s === 0 ? e : 0), w.n, o0), c = add(w.a, w.t, h.s0, w.n, o0), d = add(w.a, w.t, h.s0, w.n, o1), f = add(w.a, w.t, s - (s === 0 ? e : 0), w.n, o1); out.push([[...a, ...c, ...d, ...f], fy - (r.fl ? 0 : 0.5), top, r.fl]); } s = Math.max(s, h.s1); } }
+    for (const h of [...w.holes.filter(h => h.k === 'door' || h.k === 'open' || h.k === 'gap').sort((p, q) => p.s0 - q.s0), { s0: w.len, s1: w.len }]) { if (h.s0 > s + 0.04) { const e = ext ? 0 : 0.02, a = add(w.a, w.t, s - (s === 0 ? e : 0), w.n, o0), c = add(w.a, w.t, h.s0, w.n, o0), d = add(w.a, w.t, h.s0, w.n, o1), f = add(w.a, w.t, s - (s === 0 ? e : 0), w.n, o1); out.push([[...a, ...c, ...d, ...f], fy - (r.fl ? 0 : 0.5), top, r.fl]); } s = Math.max(s, h.s1); } }
   return out;
 }
 

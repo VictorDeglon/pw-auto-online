@@ -12,15 +12,17 @@
 import { WEAR, WEAR_BUMP } from './wear.js';
 // how each material wears (src/world/wear.js): what's under it (0 stucco's coats, 1 wood, 2 brick, 3 metal, 4 concrete), how
 // much its edges lose, how much it cracks, how dirty it gets. Under a roof everything lasts longer. Not here: it doesn't.
-export const WEARS = { stucco: [0, 0.75, 0.55, 0.3], adobe: [0, 0.85, 0.7, 0.32], brick: [2, 0.6, 0.25, 0.35], siding: [1, 0.65, 0, 0.32], wood: [1, 0.7, 0, 0.3], planks: [1, 0.65, 0, 0.3], concrete: [4, 0.65, 0.65, 0.36], cast: [4, 0.65, 0.65, 0.34], stain: [4, 0.6, 0.7, 0.36],
+export const WEARS = { stucco: [0, 0.3, 0.55, 0.3], adobe: [0, 0.3, 0.6, 0.32], brick: [2, 0.6, 0.25, 0.35], siding: [1, 0.65, 0, 0.32], wood: [1, 0.7, 0, 0.3], planks: [1, 0.65, 0, 0.3], concrete: [4, 0.65, 0.65, 0.36], cast: [4, 0.65, 0.65, 0.34], stain: [4, 0.6, 0.7, 0.36],
   paint: [1, 0.55, 0.1, 0.22], trim: [3, 0.4, 0, 0.18], cmu: [4, 0.6, 0.4, 0.36], stone: [4, 0.6, 0.3, 0.36], planksV: [1, 0.7, 0, 0.32], steel: [3, 0.35, 0, 0.25], iron: [3, 0.7, 0, 0.3], corr: [3, 0.6, 0, 0.4], rib: [3, 0.55, 0, 0.32], slat: [1, 0.4, 0, 0.2], clay: [2, 0.7, 0.2, 0.3], tile: [4, 0.35, 0.35, 0.22], vct: [4, 0.2, 0.15, 0.22], terrazzo: [4, 0.3, 0.3, 0.18],
   check: [4, 0.25, 0.3, 0.22], epoxy: [4, 0.4, 0.5, 0.3], maple: [1, 0.2, 0, 0.12], flat: [4, 0.3, 0.5, 0.42], roof: [4, 0.3, 0.5, 0.42], asphalt: [4, 0.4, 0.9, 0.4], acoustic: [4, 0.2, 0, 0.15] };
 const WEAR_FS = /* glsl */`#include <color_fragment>
 { vec4 sE = vec4(vE.x, vE.y - vE.x, vE.z, vE.w - vE.z); float sEd = min(min(sE.x, sE.y), min(sE.z, sE.w)), sW = min(0.045, 0.2 * min(vE.y, vE.w)), sN = wFlake(vM + 0.37, 0.83) * 0.72 + wFlake(vM.yx, 0.19) * 0.28, sF = wFlake(vM, 0.27);
   float sPx = max(length(dFdx(vM)), length(dFdy(vM))), sP = vE.y > 1e-4 ? (1.0 - smoothstep(0.0, max(sW, 1e-4), sEd)) * uWr.y * (1.0 - smoothstep(0.22, 0.75, sPx / max(sW, 1e-4))) : 0.0; sChip = (1.0 - smoothstep(sP - 0.04, sP, sN)) * step(0.004, sP); float sDeep = 1.0 - smoothstep(sP * 0.4 - 0.03, sP * 0.4, sN), sRim = (1.0 - smoothstep(sP, sP + 0.08, sN)) * step(0.004, sP) - sChip;
   diffuseColor.rgb = mix(diffuseColor.rgb, wUnder(uWr.x, sDeep, sF), sChip * 0.92); diffuseColor.rgb *= 1.0 - 0.32 * sRim;
-  vec2 sC = uWr.z > 0.0 ? wCrack(vM + 1.7, 3.3, uWr.z * smoothstep(0.3, 0.75, wFlake(vM, 12.7))) : vec2(0.0); diffuseColor.rgb *= (1.0 - 0.82 * sC.x) * (1.0 - 0.22 * sC.y);
-  { float sD = textureLod(uWear, vec2(vM.x / 2.9, vM.y / 17.0), 4.0).b * 0.55 + textureLod(uWear, vM.yx / 13.0 + 0.41, 4.5).b * 0.45; diffuseColor.rgb *= 1.0 - uWr.w * (0.75 * smoothstep(0.38, 0.72, sD)) * vec3(0.9, 0.97, 1.06); } sRel = -0.0035 * sC.x - (0.0012 + 0.0025 * sDeep) * sChip; }`;
+  vec2 sC = uWr.z > 0.0 ? (uWr.x < 0.5 ? wHair(vM + 1.7, 3.3, uWr.z * 0.8 * smoothstep(0.3, 0.75, wFlake(vM, 12.7))) * vec2(0.5, 0.8) : wCrack(vM + 1.7, 3.3, uWr.z * smoothstep(0.3, 0.75, wFlake(vM, 12.7)))) : vec2(0.0); diffuseColor.rgb *= (1.0 - 0.82 * sC.x) * (1.0 - 0.22 * sC.y);
+  { float sUp = abs((vec4(normalize(vNormal), 0.0) * viewMatrix).y), sSoil = textureLod(uWear, vM / 7.3, 4.0).b * 0.5 + textureLod(uWear, vM.yx / 19.0 + 0.41, 4.5).b * 0.5, sRun = textureLod(uWear, vec2(vM.x / 2.3, vM.y / 23.0), 3.0).b * 0.6 + textureLod(uWear, vec2(vM.x / 6.1 + 0.3, vM.y / 31.0), 4.0).b * 0.4; /* flat: soiled in patches; upright: runs below whatever the rain drips from, and an uneven film */
+    float sTop = vE.w > 1e-4 ? exp(-sE.w * 0.8) : 0.4, sD = mix(0.95 * smoothstep(0.36, 0.7, sRun) * sTop + 0.3 * smoothstep(0.36, 0.7, sSoil), 0.75 * smoothstep(0.38, 0.72, sSoil), smoothstep(0.5, 0.8, sUp)); diffuseColor.rgb *= 1.0 - uWr.w * sD * vec3(0.9, 0.97, 1.06); }
+  sRel = -0.0035 * sC.x - (0.0012 + 0.0025 * sDeep) * sChip; }`;
 export function createSetKit({ THREE, T = {}, canvasTex }) {
   const M = new Map(), S = (set, tile, o = {}) => ({ set, tile, ...o });
   const DEF = { // scanned: [set, metres a tile]; the rest are drawn or plain

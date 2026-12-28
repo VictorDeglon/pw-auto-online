@@ -4117,7 +4117,7 @@ async function plantNature() {
               if (offLimits(x, z, 1) || inParkingLot(x, z) || onPaving(x, z) || (PADS && PADS.at(x, z) !== null) || collideCircle(bp, 0.8, false)) continue;
               const lib = NATURE.lib.species.get('iceplant'), IV = lib.variants[0], s3 = (1.6 + rr2() * 1.4) / Math.max(0.2, IV.width); if (V.add('iceplant', x, groundAt(x, z) - 0.05, z, rr2() * TAU, s3, 0, [0.9 + rr2() * 0.15, 0.95, 0.85])) ni++; if (rg3() < 0.3) gazania(rg3, x, z, 3 + Math.floor(rg3() * 4), 1.6); } } }
         NATURE.iceplant = ni; NATURE.gazania = nGz; await show(); }
-      { const C = NATURE.cover, bb = PHS.state.bb; let n = 0; if (bb) for (let x = bb[0]; x < bb[2]; x += 4) for (let z = bb[1]; z < bb[3]; z += 4) { const q = C.at(x, z), X = C.x0 + (Math.floor((x - C.x0) / C.mpp) + 0.5) * C.mpp, Z = C.z0 + (Math.floor((z - C.z0) / C.mpp) + 0.5) * C.mpp; if (q && PHS.lawnAt(X, Z)) { q[0] = 255; n++; } } if (n) C.tex.needsUpdate = true; } // the school's own lawns
+      { const C = NATURE.cover, bb = PHS.state.bb; let n = 0; if (bb) for (let x = bb[0]; x < bb[2]; x += 4) for (let z = bb[1]; z < bb[3]; z += 4) { const q = C.at(x, z), X = C.x0 + (Math.floor((x - C.x0) / C.mpp) + 0.5) * C.mpp, Z = C.z0 + (Math.floor((z - C.z0) / C.mpp) + 0.5) * C.mpp; if (q && PHS.lawnAt(X, Z)) { q[0] = 255; n++; } else if (q && PHS.hardAt(X, Z)) { q[0] = q[1] = q[2] = q[3] = 0; n++; } } if (n) C.tex.needsUpdate = true; } // the school's own lawns; nothing grows on its paving or up through its floors
     } catch (e) { console.error('[nature] cover map', e); }
   }
   if (NATURE.cover) {
