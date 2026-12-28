@@ -136,5 +136,5 @@ export function createGunShops({ THREE, scene, K, ROOMS, heightAt, addPoly, gunM
   function floorAt(x, z) { const S = near(x, z); if (!S) return null; const [u, v] = local(S, x, z), wide = S.style === 'metal' || S.style === 'brick' ? 2.6 : W; if (Math.abs(u) <= W && v >= 0 && v <= D) return S.y; if (Math.abs(u) <= wide && v >= -PORCH && v < 0) return S.y; if (Math.abs(u) <= 1.5 && v < -PORCH && v > -PORCH - RAMP) return S.y + S.foot * (-PORCH - v) / RAMP; return null; }
   function roomAt(x, z, y) { const S = near(x, z); if (!S) return null; const [u, v] = local(S, x, z); return Math.abs(u) < W - T && v > T * 0.5 && v < D - T && (y === undefined || (y > S.y - 1 && y < S.y + H)) ? S : null; }
   function clampCam(S, v) { v.y = Math.max(S.y + 0.3, Math.min(S.y + H - 0.25, v.y)); }
-  return { build, update, floorAt, roomAt, clampCam, stage, view, probe, list };
+  return { build, update, floorAt, roomAt, clampCam, stage, view, probe, list, H };
 }

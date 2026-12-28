@@ -82,6 +82,8 @@ export function createHomes(o) {
     },
     floorAt(x, z) { for (const R of open) if (within(R, x, z)) { const [u, v] = local(R, x, z); return R.fy + (R.A.gar && R.A.roomAt(u, v) === R.A.gar.room ? GAR_Y : 0); } return null; },
     roomAt(x, z) { for (const R of open) if (within(R, x, z)) return R; return null; },
+    // which of its rooms that is, those a wide opening joins counted as one (src/camera.js stays in it with you)
+    cell(R, x, z) { if (!R.zone) { const Z = R.zone = R.A.rooms.map((_, i) => i); for (const w of R.A.ways) if (w.wide && w.l >= 0 && w.r >= 0 && Z[w.l] !== Z[w.r]) { const a = Z[w.l], b = Z[w.r]; for (let i = 0; i < Z.length; i++) if (Z[i] === b) Z[i] = a; } } const [u, v] = local(R, x, z), i = R.A.roomAt(u, v); return i < 0 ? i : R.zone[i] ?? i; },
     clampCam(R, v) { v.y = Math.max(R.fy + 0.35, Math.min(R.fy + CEIL - 0.22, v.y)); },
     get open() { return open; }, get busy() { return !!job; }, get shut() { return shut; },
   };

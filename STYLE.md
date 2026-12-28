@@ -287,6 +287,9 @@ horizon line, not in leather, wood, badges or emoji.
 ## World rules
 
 - Real scale: people 1.75 m, cars their real size, roads their real width. Camera 56°.
+- The camera (`src/camera.js`) keeps near you: over the shoulder at 3.7 m on foot, 2.25 m in a room, 7.8 m behind a car. It's
+  a ball swept out from your head, so nothing solid is ever between you two; it's in the room you're in and follows you
+  through doors.
 - **Roads are the real ones, lane for lane** (`data/roads.json` from OpenStreetMap, `tools/world/roadlanes.py`; `src/world/lanes.js`).
   One cross-section per road decides its width, paint, medians, turn lanes, the traffic's lanes and the signal heads, so they
   can't disagree. Where the map doesn't say, it goes by the street's class; nothing wider than fits between the houses.
@@ -758,7 +761,11 @@ Tried out on paper, steel and clay. Nothing here adds blood or wounds; what a hi
   with steps sloping to the deep end; the water itself is a Fresnel mirror over the shell, which turns turquoise with
   depth and carries the sun's caustics. Some are lit at night. Cast coping, a light concrete deck, the ground and grass
   cut out round each pool (`setPoolHoles`, `src/nature/ground.js`).
-- **Lakes** (`src/world/lakes.js`): dark and cold under many small flat waves, never bright blue. Waves cross it with the wind, smaller in the
+- **Lakes** (`src/world/lakes.js`): under many small flat waves the colour of the sky a good way up, deeper and greyer than the sky itself. In a photograph from the
+  hill above Lake Poway's spit the water is (75, 129, 181) at the far side and (78, 131, 181) nearer by, under a sky of (177, 217, 240) low down: never near black, never
+  turquoise. Wind-roughened water is no mirror: hills lie in it as a soft smear, or not at all at noon, never as a sharp picture and never as dots.
+  At the edge it is clear: the sand itself with the sun's net of light on it, then a dull olive-teal at a metre, then lost in the blue by three, with no line anywhere
+  and never emerald. Waves cross it with the wind, smaller in the
   lee and near the shore, with gusts darkening it in patches and calm slicks between them; whitecaps when it blows, rings
   where rain lands, foam lapping along the edge. The land always meets the water in a bank: the ground slopes down
   under it with no gap, step or water standing proud. From the water out: the bed seen through clear shallows, wet dark
