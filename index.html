@@ -4247,7 +4247,10 @@ function paveBulb(e, curb, sw) {
   const P = (a, r) => { const c = Math.cos(a), s = Math.sin(a), k = c * e.tx + s * e.tz > 0 ? 0.2 : 0; return [cx + e.tx * k + c * r, cz + e.tz * k + s * r]; }, open = a => { let d = Math.abs(((a - back) % (2 * Math.PI) + 3 * Math.PI) % (2 * Math.PI) - Math.PI); return d < mouth; };
   for (let k = 0; k < N; k++) { const a0 = k / N * 2 * Math.PI, a1 = (k + 1) / N * 2 * Math.PI, A = P(a0, R), B = P(a1, R);
     groundTri(ch.road, cx, cz, A[0], A[1], B[0], B[1], ROAD_TOP + 0.004, [1, 1, 1]); }
-  if (curb) walkRound().bulb(ch.side, e, sw, open, e.bi !== undefined && ROADS && ROADS.bulbStops ? ROADS.bulbStops(e.bi) : []);
+  const stops = e.bi !== undefined && ROADS && ROADS.bulbStops ? ROADS.bulbStops(e.bi) : []; if (curb) walkRound().bulb(ch.side, e, sw, open, stops);
+  if (e.bi !== undefined && ROADS && ROADS.hasApron && ROADS.hasApron(e.bi)) { // the graded ground round it, from the back of its walk (or under the asphalt's edge) out to the land, as along a street
+    const r = curb ? R + sw - 0.05 : R - 0.1, M = Math.max(N, Math.ceil(r * Math.PI)), lay = p => { if (p.length > 2) for (const _ of apron(ch, p, 0, -1, e.bi)); }; let p = [];
+    for (let k = 0; k <= M; k++) { const a = back + k / M * 2 * Math.PI; if (open(a)) { lay(p); p = []; } else p.push(...P(a, r)); } lay(p); }
 }
 // Walls and fences along the streets, the way Poway's run: a tan split-face block wall with pilasters where back yards
 // meet a main road; a white three-rail ranch fence along the country roads of the horse-property north; and on a
