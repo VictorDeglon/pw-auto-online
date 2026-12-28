@@ -61,31 +61,30 @@ Menus and network with a made-up world (`joining.mjs`), from the click, in milli
 
 | | Before (60 ms) | Now (60 ms) | Now (slow line) |
 |---|---|---|---|
-| Play online to a list you can pick from | 502 | 366 | 1,393 |
-| Create account to in the room | 1,355 | 1,284 | 6,389 |
-| Create account to control | 1,357 | 1,541 | 6,656 |
-| Server click to control, signed in, a moment after the menu opens | 262 | 516 | 5,068 |
-| Server click to control, signed in, at once | 733 | 961 | 4,752 |
-| Free roam to control, no server | 223 | 409 | 1,784 |
-| Three seconds of building where you'll stand, to control | 269, **into an unbuilt place** | 3,331, covered | 4,222, covered |
-| Main menu, and in again | 133, 258 | 68, 547 | 46, 1,536 |
-| Main menu, server silent | 10,030 | 50 | 205 |
-| A server that never answers | **stuck, over 40 s, and the next click too** | 12,020 to the menu and the reason, next click 670 | 12,053, next click 3,741 |
-| Line back, to in the room again | 3,022 (players who left stayed drawn) | 2,248 | 4,729 |
+| Play online to a list you can pick from | 502 | 428 | 1,304 |
+| Create account to in the room | 1,355 | 1,330 | 6,157 |
+| Create account to control | 1,357 | 1,587 | 6,418 |
+| Server click to control, signed in, a moment after the menu opens | 262 | 492 | 3,356 |
+| Server click to control, signed in, at once | 733 | 1,149 | 5,664 |
+| Free roam to control, no server | 223 | 314 | 317 |
+| Three seconds of building where you'll stand, to control | 269, **into an unbuilt place** | 3,284, covered | 3,315, covered |
+| Main menu, and in again | 133, 258 | 7, 500 | 38, 1,459 |
+| Main menu, server silent | 10,030 | 21 | 26 |
+| A server that never answers | **stuck, over 40 s, and the next click too** | 11,985 to the menu and the reason, next click 620 | 11,974, next click 3,489 |
+| Line back, to in the room again | 3,022 (players who left stayed drawn) | 2,269 | 4,178 |
 
 The quarter second more before control is on purpose: the cover's fade and the first frames drawn behind it. The old code gave
 control on the first frame, before there was anything to see.
 
 The old code was tried on 18 of the 19 cases, and 12 did not hold: no way back out of a join, a silent server, a place not built in time, an exact spot
 somebody already stood on, being seen first at the wrong place, a link to a server, signing in from the server list, and others. All 19 hold now, on both lines.
-(`far` was the one that failed in the full run on the slow line: the test's own time limit didn't allow for the line. It compares with the slower of the two halves now.)
 
 
 ## Testing it
 
 ```bash
-node tools/net/joining.mjs                 # the menus, the network, two or more players: 19 cases, 45 seconds
-node tools/net/joining.mjs --lat 300       # the same on a slow line: 80 seconds
+node tools/net/joining.mjs                 # the menus, the network, two or more players: 19 cases, 45 seconds, 2.6 GB (--at-once 3: 73 seconds, less)
+node tools/net/joining.mjs --lat 300       # the same on a slow line: 80 seconds (--at-once 3: 169)
 node tools/net/joining.mjs --only dropped,silent --log --all
 node tools/net/arrival.mjs --shots         # the real game, frame by frame, with pictures: minutes, 6 to 10 GB
 ```
