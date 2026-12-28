@@ -99,15 +99,33 @@ float lN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
 float lF(vec2 p) { return lN(p) * 0.55 + lN(p * 2.13 + 7.3) * 0.3 + lN(p * 4.37 + 1.9) * 0.15; }
 `;
 
-function waterMaterial(THREE, WU, normals, grab) {
+// The sky the water sends back, worked out from the dome's own colours (src/sky.js) at four heights, away from the sun, beside it and toward it. The lower presets have no map of the sky to mirror, and where there is one it can lag
+// behind (a jump in time, a slow computer): without this the lake shows nothing but its own dark body, and bottle green over the sand
+const SKY_H = [0.02, 0.15, 0.4, 1];
+function skyLight(THREE, scene) {
+  const U = { uLkSky: { value: Array.from({ length: 12 }, () => new THREE.Vector3()) }, uLkSun: { value: new THREE.Vector2(1, 0) } }, f = THREE.DataUtils.fromHalfFloat, mx = (a, b, k) => [0, 1, 2].map(i => a[i] + (b[i] - a[i]) * k), clamp = v => Math.max(0, Math.min(1, v)), st = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); }; const last = new THREE.Vector3(9, 9, 9); let S = null, n = 0;
+  const look = (cs, h) => { const v = k => S[k].value, sy = v('sunDir').y, dusk = v('dusk'), night = v('night'), cloud = v('cloud'), clear = v('uAir').y, top = v('top').toArray(), hor = v('horizon').toArray(); let c = mx(hor, top, Math.pow(h, 0.45 + dusk * 0.25));
+    if (clear > 0) { const { data, width: W, height: H } = v('tAir').image, x = Math.sqrt(Math.acos(cs) / Math.PI) * (W - 1), y = Math.sqrt(Math.asin(h) / (Math.PI / 2)) * (H - 1), i = Math.min(W - 2, Math.floor(x)), j = Math.min(H - 2, Math.floor(y)), t = (a, b) => [0, 1, 2].map(k => f(data[(b * W + a) * 4 + k])); c = mx(c, mx(mx(t(i, j), t(i + 1, j), x - i), mx(t(i, j + 1), t(i + 1, j + 1), x - i), y - j).map(q => q * v('uAir').x), clear); }
+    const g = clamp(sy * 4 + 0.25), az = cs * 0.5 + 0.5, low = mx([0.85, 0.16, 0.08], [1, 0.42, 0.12], st(0, 0.06, h)), up = mx([1, 0.72, 0.32], top.map((q, k) => q * 0.4 + [0.55, 0.18, 0.42][k] * 0.6), st(0.12, 0.45, h)); let band = mx(low, up, st(0.04, 0.2, h)); band = mx(band, [0.7, 0.17, 0.25], (1 - g) * 0.45 * st(0, 0.3, h));
+    c = mx(c, band.map(q => q * 1.25), clamp(dusk * Math.pow(az, 1.6 + 2 * g) * Math.exp(-h * (3.2 - dusk * 1.4)) * 1.35 * (1 - 0.5 * clear)) * (1 - cloud * 0.6)); const town = v('glow') * night * Math.exp(-h * 9) * 0.055 * (1 + cloud * 1.5); return c.map((q, k) => q + [1, 0.6, 0.36][k] * town); };
+  return { U, update() { const due = n++ % 10 === 0; if (!S && due) S = (scene.children.find(m => m.material && m.material.uniforms && m.material.uniforms.tAir) || {}).material?.uniforms; if (!S) return; const d = S.sunDir.value; if (!due && d.distanceToSquared(last) < 1e-4) return; last.copy(d); // (at once after a jump in time)
+     U.uLkSun.value.set(d.x, d.z); if (U.uLkSun.value.lengthSq() < 1e-6) U.uLkSun.value.set(1, 0); U.uLkSun.value.normalize(); for (let a = 0; a < 3; a++) for (let h = 0; h < 4; h++) U.uLkSky.value[a * 4 + h].fromArray(look(a - 1, SKY_H[h])); } };
+}
+const SKY_GLSL = /* glsl */`
+uniform vec3 uLkSky[12]; uniform vec2 uLkSun;
+vec3 lakeSky(vec3 r) { float c = dot(r.xz, uLkSun) / max(length(r.xz), 1e-4), h = max(abs(r.y), 0.02), k = min(abs(c), 1.0), a = clamp((h - 0.02) / 0.13, 0.0, 1.0), b = clamp((h - 0.15) / 0.25, 0.0, 1.0), e = clamp((h - 0.4) / 0.6, 0.0, 1.0);
+  vec3 s = mix(mix(mix(uLkSky[4], uLkSky[5], a), uLkSky[6], b), uLkSky[7], e), t = c > 0.0 ? mix(mix(mix(uLkSky[8], uLkSky[9], a), uLkSky[10], b), uLkSky[11], e) : mix(mix(mix(uLkSky[0], uLkSky[1], a), uLkSky[2], b), uLkSky[3], e); return mix(s, t, k * k); }
+`;
+
+function waterMaterial(THREE, WU, normals, grab, skyU) {
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.05, metalness: 0, envMapIntensity: 1, transparent: true });
   m.onBeforeCompile = sh => {
-    Object.assign(sh.uniforms, WU, grab.U, grab.waves.U(WATERS.lake));
+    Object.assign(sh.uniforms, WU, grab.U, grab.waves.U(WATERS.lake), skyU);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aD; varying vec4 vD; varying vec3 vWP; uniform float uTime, uWind;\n#define WV_N ' + grab.waves.n + '.0\n' + WAVE_GLSL + WAVES_GLSL)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         vD = aD; vWP = (modelMatrix * vec4(position, 1.0)).xyz; { float w = smoothstep(260.0, 120.0, distance(vWP, cameraPosition)); if (w > 0.0) { vec3 l = lakeLap(vWP.xz, aD.x, uWind * (0.4 + 0.6 * aD.w), uTime, aD.yz); transformed.y += (l.x + (wavesV(vWP.xz, 5.0).x + ripples(vWP.xz).x * 0.6) * smoothstep(0.0, -10.0, aD.x)) * w; } }`);
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec4 vD; varying vec3 vWP; uniform float uTime, uWind, uDay, uRain;\n#define WV_N ' + grab.waves.n + '.0\n' + NOISE + WAVE_GLSL + WAVES_GLSL + GRAB_GLSL)
+      .replace('#include <common>', '#include <common>\nvarying vec4 vD; varying vec3 vWP; uniform float uTime, uWind, uDay, uRain;\n#define WV_N ' + grab.waves.n + '.0\n' + NOISE + WAVE_GLSL + WAVES_GLSL + GRAB_GLSL + SKY_GLSL)
       .replace('#include <color_fragment>', `#include <color_fragment>
         vec2 lp = vWP.xz; float lDist = vViewPosition.z, w = clamp(uWind * (0.45 + 0.55 * vD.w), 0.12, 2.2);
         // the wind's waves, all of them (waves.js), smaller in the lee of the shore and on a pond, with slicks of still water between; and what boats, swimmers and drops have set going
@@ -142,17 +160,18 @@ function waterMaterial(THREE, WU, normals, grab) {
           vec3 V = normalize(vViewPosition), Vw = normalize(cameraPosition - vWP); float cv = clamp(dot(normal, V), 0.03, 1.0), rough2 = wv.w * (1.0 - foam), s1 = sqrt(rough2), F = 0.02 + 0.98 * pow(1.0 - cv, 5.0 * exp(-2.69 * s1)) / (1.0 + 22.7 * s1 * sqrt(s1)); // (the mean over the waves too small to see: Bruneton, Neyret and Holzschuch 2010)
           float flatV = length(Vw.xz), lift = min(0.5 * rough2 * flatV / max(Vw.y, 0.02), 0.9 * s1); vec3 toMe = vec3(Vw.x, 0.0, Vw.z) / max(flatV, 1e-3);
           vec3 seenN = normalize((viewMatrix * vec4(normalize(vec3(-slope.x, 1.0, -slope.y) + toMe * lift), 0.0)).xyz), flat3 = normalize((viewMatrix * vec4(normalize(vec3(-slope.x * 0.45, 1.0, -slope.y * 0.45) + toMe * lift * 0.35), 0.0)).xyz), R = reflect(-V, flat3); // (the marched ray takes less of the ripples: the rest is in the smear)
-          vec3 sky = reflectedLight.indirectSpecular;
+          vec3 sky = lakeSky(reflect(-Vw, normalize(vec3(-slope.x, 1.0, -slope.y) + toMe * lift)));
           #if defined(USE_ENVMAP) && defined(STANDARD)
-          sky = getIBLRadiance(V, seenN, waveRough(0.05, rough2 * 0.5)) * F;
+          sky = max(sky, getIBLRadiance(V, seenN, waveRough(0.05, rough2 * 0.5))); // (with its clouds)
           #endif
+          sky *= F;
           vec4 hit = F > 0.03 ? gSmear(-vViewPosition, R, s1 * 1.5 + min(0.12, 0.7 * length(fwidth(slope)))) : vec4(0.0);
           vec3 spec = reflectedLight.directSpecular + mix(sky, hit.rgb * F, hit.a * (1.0 - foam));
           vec3 body = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse, T = through * (1.0 - foam) * (1.0 - F);
           outgoingLight = body * (1.0 - T) + under * T + spec; diffuseColor.a = 1.0 - smoothstep(0.0, 1.2, vD.x) * step(uGrab.z, 0.5); }
         #include <opaque_fragment>`);
   };
-  m.customProgramCacheKey = () => 'lake5'; return m;
+  m.customProgramCacheKey = () => 'lake6'; return m;
 }
 
 // The band the water has worked, laid on the terrain's own facets over the ground's colour and clear at its upper edge: scanned
@@ -227,7 +246,7 @@ export function shoreStones(L, clear) {
 export let lakeWaves = null; // the waves the lakes lie under, once there is water: for what a town sets afloat (its wake, how it rides)
 export function lakeWater(THREE, scene, L, o) {
   lakeWaves = o.grab.waves;
-  const mat = waterMaterial(THREE, o.WU, o.normals, o.grab), shoreMat = shoreMaterial(THREE, o.WU, o.ground), reedGeo = reedGeometry(THREE), meshes = [], reeds = [];
+  const light = skyLight(THREE, scene), mat = waterMaterial(THREE, o.WU, o.normals, o.grab, light.U), shoreMat = shoreMaterial(THREE, o.WU, o.ground), reedGeo = reedGeometry(THREE), meshes = [], reeds = [];
   const reedMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, side: THREE.DoubleSide });
   reedMat.onBeforeCompile = sh => { sh.uniforms.uTime = o.WU.uTime; sh.uniforms.uWind = o.WU.uWind; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime, uWind;').replace('#include <begin_vertex>', `#include <begin_vertex>
     { vec3 b = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz; float k = position.y * position.y * 0.035 * uWind; transformed.xz += vec2(sin(uTime * 1.7 + b.x * 0.4 + b.z * 0.3), cos(uTime * 1.3 + b.z * 0.5)) * k; }`); }; reedMat.customProgramCacheKey = () => 'tule1';
@@ -248,5 +267,5 @@ export function lakeWater(THREE, scene, L, o) {
       const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3(), sc = new THREE.Vector3();
       for (const l of sp.values()) { const m = new THREE.InstancedMesh(reedGeo, reedMat, l.length); l.forEach(([x, y, z, h], i) => { const s = 0.75 + h * 0.6; M.compose(v.set(x, y, z), Q.setFromAxisAngle(up, h * 40), sc.set(s * 1.1, s, s * 1.1)); m.setMatrixAt(i, M); }); m.computeBoundingSphere(); m.name = 'tules'; m.receiveShadow = true; m.matrixAutoUpdate = false; scene.add(m); reeds.push(m); } }
   }
-  return { mat, shoreMat, meshes, reeds, update(camera) { for (const m of reeds) m.visible = m.boundingSphere.center.distanceTo(camera.position) < 260; } };
+  return { mat, shoreMat, meshes, reeds, update(camera) { light.update(); for (const m of reeds) m.visible = m.boundingSphere.center.distanceTo(camera.position) < 260; } };
 }
