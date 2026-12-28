@@ -8710,7 +8710,7 @@ function updatePlayer(dt) {
     mx /= ml; mz /= ml; speed = (sprint && !player.crouch ? 7.2 : 3.4) * (1 + 0.05 * skill('runner')); if (player.aiming) speed = skill('heavy') ? 3.4 : 2.4; if (player.crouch) speed = 1.8; speed *= player.burden || 1; // heist bags (src/story/heists.js)
     if (CH.speed) speed *= 3; if (CH.fly && player.air > 0.5) speed = sprint ? 38 : 14;
     if (player.health < 30 && speed > 3) speed *= 0.8; // hurt: you can't run flat out
-    if (player.air <= 0 && !CH.fly) speed *= brushDrag(player.pos.x, player.pos.z) * (onSand(player.pos.x, player.pos.z) ? 0.8 : 1); // thick chaparral: you push through it; soft sand drags at your feet
+    if (player.air <= 0 && !CH.fly) speed *= brushDrag(player.pos.x, player.pos.z) * (onSand(player.pos.x, player.pos.z) ? 0.8 : 1) * (1 - 0.6 * clamp(((player.wade || 0) - 0.15) / 1.1, 0, 1)); // thick chaparral: you push through it; soft sand drags at your feet
     // a body takes a moment to get going and to stop: about a fifth of a second to a jog, under half a second to a
     // sprint (in the air, flying or with the speed cheat: at once)
     if (CH.fly || CH.speed || player.air > 0.05) player.spd = speed; else { const s0 = player.spd || 0; player.spd = speed > s0 ? Math.min(speed, s0 + 16 * dt) : Math.max(speed, s0 - 22 * dt); }
@@ -8781,6 +8781,11 @@ function updatePlayer(dt) {
   } else if (player.groundBaseY !== undefined && !CH.fly) { const a = feet - curGround; if (a <= 0 && player.vy < 0) player.vy = 0; player.air = Math.max(0, a); }
   player.groundBaseY = curGround; player.lastX = player.pos.x; player.lastZ = player.pos.z; player.lastFloor = roomFloor();
   player.pos.y = curGround + player.air;
+  }
+  { // in the water: it parts round you, splashes when you drop in, and (below) holds you back the deeper it is
+    const p = player.pos, top = WATER && WATER.waves && (!INTERIORS || INTERIORS.floorAt(p.x, p.z) == null) ? waterOver(p.x, p.z, p.y) : null, deep = top === null ? 0 : top - p.y, was = player.wade || 0, l = player.wadeAt;
+    if (deep > 0.05) { if (deep > 0.15 && was < 0.05 && player.air > 0.02) { WATER.waves.drop(p.x, p.z, 0.5, 3, 0.6); if (S2) S2.clip('drip', 0.9, 0); } if (l && was > 0 && deep < 1.9) { const v = 1 / Math.max(dt, 1e-3), vx = (p.x - l[0]) * v, vz = (p.z - l[1]) * v; if (vx * vx + vz * vz < 400) WATER.waves.wake(p.x, p.z, vx, vz, 0.5); } }
+    player.wade = deep; player.wadeAt = deep > 0 ? [p.x, p.z] : null;
   }
   if (mouseDown) { if (player.weapon > 0 && player.shootCd <= 0) playerShoot(); else if (player.weapon === 0 && player.punchCd <= 0) playerPunch(); }
   greetCd -= dt;
