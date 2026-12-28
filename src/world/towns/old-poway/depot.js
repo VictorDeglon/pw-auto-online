@@ -15,8 +15,8 @@ const plane = d => YE + d * SL, soffit = d => plane(d) - 0.17;
 export function depot(P, cx, cz) {
   const [g0, g1] = ground(P, cx - 6, cx + 7, cz - 13, cz + 12), fl = g1 + 0.07;
   const sky = q => { const x = q[0] - cx, y = q[1] - fl, z = q[2] - cz, d = Math.min(X - Math.abs(x), S - z, z - N); if (d < 0.02 || y > plane(d) - 0.06) return 1; const u = Math.atan2(Math.max(0, YE - y), d); return Math.min(1, 0.5 + 0.62 * (1 - Math.cos(u))); };
-  P.at(cx, fl, cz, 0, () => P.under(sky, () => { slab(P, g0 - fl, sky, cx, fl, cz); room(P); roof(P); shed(P); names(P); things(P); }));
-  stationYard(P); stationGreen(P); gravel(P, [-143.6, -1070.6, -136.4, -1070.6, -136.4, -1062.4, -140, -1061.6, -143.8, -1062.8], { h: 0.075, edge: 0.9 }); waterTower(P, -139.9 - P.C.x, -1066.5 - P.C.z); // the tank stands in the track's own rock
+  P.at(cx, fl, cz, 0, () => P.under(sky, () => { for (const f of [P => slab(P, g0 - fl, sky, cx, fl, cz), room, roof, shed, names, things]) P.later(() => f(P)); }));
+  P.later(() => stationYard(P)); P.later(() => stationGreen(P)); gravel(P, [-143.6, -1070.6, -136.4, -1070.6, -136.4, -1062.4, -140, -1061.6, -143.8, -1062.8], { h: 0.075, edge: 0.9 }); P.later(() => waterTower(P, -139.9 - P.C.x, -1066.5 - P.C.z)); // the tank stands in the track's own rock
   P.leaves(cx - X, cx + X, cz + N, cz + S, 90, { y: fl }); P.weeds([cx - 6.5, cz + N], [cx - 6.5, cz + S], { per: 1.6 });
 }
 
