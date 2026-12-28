@@ -84,6 +84,7 @@ async function main() {
     await cdp.send('Runtime.enable', {}, S); await cdp.send('Page.enable', {}, S);
     await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false }, S);
     const url = `${base}index.html?nk=firebase&audit&packs=0&gfx=${opt('gfx', 'medium')}&worldcheck`;
+    await cdp.send('Page.addScriptToEvaluateOnNewDocument', { source: `addEventListener('webglcontextlost', e => { const m = document.getElementById('loadmsg'); console.error('the graphics context was lost at "' + (m ? m.textContent : '') + '": ' + (e.statusMessage || 'no reason given')); }, true)` }, S);
     log('loading', url); const t0 = Date.now();
     await cdp.send('Page.navigate', { url }, S);
     // the loading screen says Ready (src/ui/shell.js bootDone) once the world is built
@@ -96,6 +97,7 @@ async function main() {
       if (/Stopped/.test(await ev(`(document.querySelector('#boot .boot-label') || {}).textContent || ''`).catch(() => ''))) throw new Error('the game stopped loading: ' + s.msg);
     }
     log(`world ready in ${Math.round((Date.now() - t0) / 1000)} s`);
+    if (await ev(`__gtp.renderer.getContext().isContextLost()`)) throw new Error('the graphics context was lost while loading: nothing drawn could be measured. The browser said: ' + errTail.split('\n').filter(l => /gpu|gl|vulkan|context|memory/i.test(l)).slice(-12).join('\n'));
     if (opt('repl')) return await repl(+opt('repl'), ev, cdp, S);
     const opts = { full: flag('full'), sample: +opt('sample', 0) || undefined, seed: opt('seed') !== undefined ? +opt('seed') : undefined, only: opt('only') ? opt('only').split(',') : undefined,
       at: opt('at') ? opt('at').split(',').map(Number) : undefined, add: opt('add') ? opt('add').split(';').map(p => p.split(',').map(Number)) : undefined, shots: flag('shots') || !!opt('at') };

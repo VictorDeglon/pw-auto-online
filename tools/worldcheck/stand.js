@@ -8,30 +8,29 @@
 export const FLOAT = 0.08, SINK = 0.08;
 const PX = 384, STEP = 4, HEAD = 1.9, DEEP = 40, r2 = v => Math.round(v * 100) / 100, wait = ms => new Promise(r => setTimeout(r, ms));
 // what isn't ground: grass, leaves, plants, people, cars, water, light and glass (by name, or by what draws it)
-const SOFT = /impost|near:|grass|blade|turf|clump|leaf|leaves|litter|roots|tree-wells|scree|brush|skirt|flower|shrub|weed|fallen|bird|smoke|dust|puff|shadow|glow|halo|flare|beam|sky|cloud|water|sea|foam|rain|spark|wire|cable|tracer|sprite|flag|puddle/i;
+const SOFT = /impost|near:|grass|blade|turf|clump|leaf|leaves|litter|roots|tree-wells|scree|brush|skirt|flower|shrub|weed|fallen|bird|smoke|dust|puff|shadow|glow|halo|flare|sky|cloud|water|^sea|ocean|foam|rain$|spark|tracer|sprite|puddle/i;
 
-let look = false; // the game's own picture is only drawn when it's asked for (each costs a second or two without a graphics card)
 async function enter(G) { // past the title and the way in, once
-  if (G.player.__stand) return; G.player.__stand = true; const $ = id => document.getElementById(id), R = G.renderer, f = R.render; R.render = function (s, c) { if (s === G.scene && !look) return; f.call(R, s, c); };
+  if (G.player.__stand) return; G.player.__stand = true; const $ = id => document.getElementById(id), R = G.renderer, f = R.render; R.render = function (s, c) { if (s === G.scene) return; f.call(R, s, c); }; /* the game's own picture isn't drawn (a second or two each without a graphics card): only shoot()'s, below */
   if ($('bootgo')) $('bootgo').click(); await wait(900); if ($('menu') && !$('menu').hidden) { $('play').click(); await wait(1500); } for (let k = 0; k < 240 && G.ARRIVE && G.ARRIVE.on; k++) { G.setPaused(false); G.step(2, 1 / 30); await wait(120); }
   if (G.cheat) { G.cheat.CH.god = true; G.cheat.CH.ghost = true; } if (G.setWeather) G.setWeather('clear', true); G.hour = 13;
 }
 export async function goTo(G, x, z, ms = 420000) { // stand there and step the game until what streams in has arrived; -1: it never did
   await enter(G); const t0 = performance.now(), R = G.renderer, O = G.OUTER, there = () => Math.hypot(G.player.pos.x - x, G.player.pos.z - z) < 60, on = async (n, t) => { G.setPaused(false); G.step(n, 1 / 60); await wait(t); };
-  G.placeAt({ x, z, rot: 0 }); while (!(there() && (!O || !O.builtAt || O.builtAt(x, z)))) { if (performance.now() - t0 > ms) return -1; await on(1, 20); if (!there() && O.builtAt(x, z)) G.placeAt({ x, z, rot: 0 }); }
+  G.placeAt({ x, z, rot: 0 }); while (!(there() && (!O || !O.builtAt || O.builtAt(x, z)))) { if (performance.now() - t0 > ms) return -1; await on(1, 20); if (!there()) G.placeAt({ x, z, rot: 0 }); } /* (the game holds you there while it loads, and puts you back when it takes too long: ask again) */
   if (G.buildNear) await G.buildNear(x, z, 90); let same = 0, last = -1; while (performance.now() - t0 < ms && same < 12) { await on(4, 15); const q = R.info.memory.geometries; same = Math.abs(q - last) < 6 ? same + 1 : 0; last = q; }
   G.setPaused(true); return Math.round(performance.now() - t0);
 }
-function reader(G) {
-  const T = G.THREE, R = G.renderer, rt = new T.WebGLRenderTarget(PX, PX, { type: T.HalfFloatType }); rt.depthTexture = new T.DepthTexture(PX, PX, T.FloatType);
+export function reader(G) {
+  const T = G.THREE, R = G.renderer, lost = () => { if (R.getContext().isContextLost()) throw new Error('the graphics context is lost: nothing drawn can be measured'); }, rt = new T.WebGLRenderTarget(PX, PX, { type: T.HalfFloatType }); rt.depthTexture = new T.DepthTexture(PX, PX, T.FloatType);
   const out = new T.WebGLRenderTarget(PX, PX, { type: T.FloatType, format: T.RGBAFormat, minFilter: T.NearestFilter, magFilter: T.NearestFilter });
   const quad = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { t: { value: rt.depthTexture } }, vertexShader: 'varying vec2 v; void main() { v = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: 'uniform sampler2D t; varying vec2 v; void main() { gl_FragColor = vec4(texture2D(t, v).r); }' })), qs = new T.Scene(); quad.frustumCulled = false; qs.add(quad);
   const cam = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1), px = new Float32Array(PX * PX * 4); cam.rotation.x = -Math.PI / 2; cam.matrixAutoUpdate = true;
   // depth to the first thing drawn under the plane y = a x + b z + c, over a square of 2 h metres round (x, z)
   return { px, shoot(scene, x, z, h, [a, b, c]) {
-      const y0 = a * x + b * z + c; cam.position.set(x, y0, z); cam.updateMatrixWorld(true); const k = 2 / DEEP;
+      const y0 = a * x + b * z + c; cam.layers.mask = G.camera.layers.mask | 0xffff; cam.position.set(x, y0, z); cam.updateMatrixWorld(true); const k = 2 / DEEP;
       cam.projectionMatrix.set(1 / h, 0, 0, 0, 0, 1 / h, 0, 0, a * k, -b * k, -k, (a * x + b * z + c - y0) * k - 1, 0, 0, 0, 1); cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert(); cam.updateProjectionMatrix = () => { };
-      const was = R.getRenderTarget(), sh = R.shadowMap.autoUpdate, ac = R.autoClear; R.shadowMap.autoUpdate = false; R.autoClear = true; try { R.setRenderTarget(rt); R.clear(); look = true; R.render(scene, cam); look = false; R.setRenderTarget(out); R.render(qs, cam); R.readRenderTargetPixels(out, 0, 0, PX, PX, px); } finally { look = false; R.setRenderTarget(was); R.shadowMap.autoUpdate = sh; R.autoClear = ac; }
+      const was = R.getRenderTarget(), sh = R.shadowMap.autoUpdate, ac = R.autoClear; R.shadowMap.autoUpdate = false; R.autoClear = true; try { R.setRenderTarget(rt); R.clear(); G.scene = null; R.render(scene, cam); G.scene = scene; R.setRenderTarget(out); R.render(qs, cam); R.readRenderTargetPixels(out, 0, 0, PX, PX, px); lost(); } finally { G.scene = scene; R.setRenderTarget(was); R.shadowMap.autoUpdate = sh; R.autoClear = ac; }
       return (i, j) => { const d = px[(j * PX + i) * 4], X = x + ((i + 0.5) / PX * 2 - 1) * h, Z = z - ((j + 0.5) / PX * 2 - 1) * h; return d >= 0.99999 ? null : a * X + b * Z + c - d * DEEP; }; },
     free() { rt.dispose(); out.dispose(); quad.geometry.dispose(); quad.material.dispose(); } };
 }
@@ -41,6 +40,13 @@ export function hideSoft(G) { // -> put it all back
     const m = [].concat(o.material)[0] || {}; if (SOFT.test(o.name || '') || SOFT.test(m.name || '') || m.blending === T.AdditiveBlending || (m.transparent && !m.polygonOffset && m.opacity < 0.9) || m.depthWrite === false && !m.polygonOffset) hide(o); });
   for (const v of G.vehicles || []) if (v.g) hide(v.g); else if (v.mesh) hide(v.mesh); for (const p of G.peds || []) if (p.rig && p.rig.g) hide(p.rig.g); if (G.player && G.player.rig) hide(G.player.rig.g);
   return () => { for (const o of off) o.visible = true; };
+}
+// which mesh draws what is seen at a spot: half of what's there hidden at a time until it goes
+function culprit(G, look, X, Z, y) {
+  let L = []; const same = () => { const h = look(); return h !== null && Math.abs(h - y) < 0.03; }; G.scene.traverseVisible(o => { if (o.isMesh || o.isLine || o.isPoints || o.isSprite) L.push(o); });
+  { const was = L.map(o => o.layers.mask); for (const o of L) o.layers.mask = 0; const still = same(); L.forEach((o, i) => { o.layers.mask = was[i]; }); if (still) return 'no mesh of the scene'; } if (!same()) return 'gone when drawn again';
+  while (L.length > 1) { const A = L.slice(0, L.length >> 1), B = L.slice(L.length >> 1), was = A.map(o => o.layers.mask); for (const o of A) o.layers.mask = 0; const still = same(); A.forEach((o, i) => { o.layers.mask = was[i]; }); L = still ? B : A; }
+  const o = L[0], m = o && [].concat(o.material)[0] || {}; return o ? [o.name, m.name, m.type, o.isInstancedMesh ? 'x' + o.count : '', (o.parent && o.parent.name) || '', Object.keys(o.userData).slice(0, 6).join(',')].join('/') : 'nothing';
 }
 // every triangle drawn within R of a place, by 2 m cell: names from the top down, and short level rays, without asking whole chunks
 function soup(G, x, z, R) {
@@ -65,10 +71,11 @@ export async function stand(spots, { move = true, names = 3, log = () => { } } =
     // the plane they lie on, a head's height over them
     let sx = 0, sz = 0, sy = 0, xx = 0, zz = 0, xz = 0, xy = 0, zy = 0; for (let k = 0; k < N * N; k++) { const [X, Z] = at(k % N, Math.floor(k / N)), u = X - x, v = Z - z, y = S[k]; sx += u; sz += v; sy += y; xx += u * u; zz += v * v; xz += u * v; xy += u * y; zy += v * y; } const D = xx * zz - xz * xz, a = (xy * zz - zy * xz) / D, b = (zy * xx - xy * xz) / D, c0 = sy / (N * N) - a * x - b * z;
     const R = []; for (let k = 0; k < N * N; k++) { const [X, Z] = at(k % N, Math.floor(k / N)); R.push(S[k] - (a * X + b * Z + c0)); } const rs = R.slice().sort((p, r) => p - r), hi = rs[Math.floor(rs.length * 0.98)];
-    const back = hideSoft(G); let see, Q; try { see = rd.shoot(G.scene, x, z, half, [a, b, c0 + hi + HEAD]); Q = soup(G, x, z, half + 1); } finally { back(); }
+    const back = hideSoft(G); let see, Q; const plane = [a, b, c0 + hi + HEAD]; try { see = rd.shoot(G.scene, x, z, half, plane); Q = soup(G, x, z, half + 1); } catch (e) { back(); throw e; }
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const k = j * N + i, [X, Z] = at(i, j), y = S[k]; if (R[k] > hi + HEAD - 0.3) continue; q.x = X; q.y = y; q.z = Z; if (A.collideCircle(q, 0.3) && Math.hypot(q.x - X, q.z - Z) > 0.01) continue; row.n++;
-      const h = see(i * STEP + STEP / 2, j * STEP + STEP / 2); if (h === null) { row.hole++; W.push(['hole', X, Z, 9]); continue; } const d = h - y; if (d < -FLOAT) { row.float++; W.push(['float', X, Z, d]); } else if (d > SINK && d < 0.5) { row.sink++; W.push(['sink', X, Z, d]); } else if (d >= 0.5 && d < 1.5) { row.through++; W.push(['through', X, Z, d]); } }
-    W.sort((p, r) => Math.abs(r[3]) - Math.abs(p[3])); const seen = []; for (const kind of ['float', 'sink', 'hole', 'through']) { let n = 0; for (const w of W) { if (w[0] !== kind || seen.some(s => Math.hypot(s[1] - w[1], s[2] - w[2]) < 5)) continue; seen.push(w); P.pos.y = G.groundAt(w[1], w[2]) + up; const y = A.standAt(w[1], w[2]); row.worst.push({ kind, x: r2(w[1]), z: r2(w[2]), d: r2(w[3]), feet: r2(y), drawn: Q.down(w[1], y + 1.7, w[2]) }); if (++n >= names) break; } }
+      const h = see(i * STEP + STEP / 2, j * STEP + STEP / 2); if (h === null) { row.hole++; W.push(['hole', X, Z, 9, i * STEP + STEP / 2, j * STEP + STEP / 2, k]); continue; } const d = h - y; if (d < -FLOAT) { row.float++; W.push(['float', X, Z, d, i * STEP + STEP / 2, j * STEP + STEP / 2, k]); } else if (d > SINK && d < 0.5) { row.sink++; W.push(['sink', X, Z, d, i * STEP + STEP / 2, j * STEP + STEP / 2, k]); } else if (d >= 0.5 && d < 1.5) { row.through++; W.push(['through', X, Z, d, i * STEP + STEP / 2, j * STEP + STEP / 2, k]); } }
+    W.sort((p, r) => Math.abs(r[3]) - Math.abs(p[3])); const seen = []; for (const kind of ['float', 'sink', 'hole', 'through']) { let n = 0; for (const w of W) { if (w[0] !== kind || seen.some(s => Math.hypot(s[1] - w[1], s[2] - w[2]) < 5)) continue; seen.push(w); P.pos.y = G.groundAt(w[1], w[2]) + up; const y = A.standAt(w[1], w[2]); row.worst.push({ kind, x: r2(w[1]), z: r2(w[2]), d: r2(w[3]), feet: r2(y), drawn: Q.down(w[1], y + 1.7, w[2]), by: kind !== 'hole' && n < 1 ? culprit(G, () => rd.shoot(G.scene, x, z, half, plane)(w[4], w[5]), w[1], w[2], w[3] + S[w[6]]) : '' }); if (++n >= names) break; } }
+    back();
     P.pos.y = yWas; Object.assign(row, bump(G, A, x, z, half), ghosts(G, A, Q, x, z, half, up)); rows.push(row); if (window.__rows) window.__rows.push(row); log(`${name}: ${row.n} spots, float ${row.float}, sink ${row.sink}, hole ${row.hole}, through ${row.through}; ${row.trees} trees ${row.stones} stones, pass ${row.pass}; ${row.edges} walls, ghost ${row.ghost}`); await wait(0);
   } } finally { rd.free(); }
   return rows;
