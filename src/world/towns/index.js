@@ -24,14 +24,14 @@
 //     from y to y2 along dir [x, z]; you step up onto it from up to 0.7 m below, and walk under one that is higher. water(wx, wz) -> { d: metres from the waterline, under 0 in it, y: its level } or null,
 //     each(fn): fn(dt, night, you) every frame while it stands } ; may be a generator (function*): a yield is a breath between frames.
 // One mesh a material for a whole place (merge, or instances), nothing drawn past r, textures shared through K: docs/ARCHITECTURE.md has the budget.
-import { regionAt } from '../regions.js';
+import { regionAt } from '../regions.js'; import { inNorth } from '../infill.js';
 import oldPoway from './old-poway.js'; import tracts from './tracts.js'; import north from './north.js'; import ring from './ring.js'; import coast from './coast.js'; import city from './city.js';
 
 export const TOWNS = [oldPoway, tracts, north, ring, coast, city];
 const inside = (T, x, z) => { for (const b of T.boxes || []) if (x >= b[0] && x < b[2] && z >= b[1] && z < b[3]) return true; return false; };
 let BY = null; const byRegion = id => (BY ||= new Map(TOWNS.flatMap(T => (T.regions || []).map(r => [r, T])))).get(id) || null;
 const APART = [[100, -5300, 1900, -3600]]; // Poway High and Espola Road (zone 1): built in the shared files, no town's
-export const townAt = (x, z) => APART.some(b => x >= b[0] && x < b[2] && z >= b[1] && z < b[3]) ? null : TOWNS.find(T => inside(T, x, z)) || byRegion(regionAt(x, z).id); // a box first (Poway's zones), else the neighbourhood's name
+export const townAt = (x, z) => APART.some(b => x >= b[0] && x < b[2] && z >= b[1] && z < b[3]) ? null : inNorth(x, z) ? ring : TOWNS.find(T => inside(T, x, z)) || byRegion(regionAt(x, z).id); // a box first (Poway's zones), else the neighbourhood's name
 const say = (T, what, e) => { if (!(T.said ||= new Set()).has(what)) { T.said.add(what); console.warn('[towns]', T.id, what, e); } }; // one town's mistake never stops the world
 export function townLook(o, S) { const T = townAt(o.x, o.z); if (T && T.look) try { T.look(o, S); } catch (e) { say(T, 'look', e); } return T; }
 export function townPlan(P, o, S) { const T = townAt(o.x, o.z); if (T && T.plan) try { T.plan(P, o, S); } catch (e) { say(T, 'plan', e); } return P; }

@@ -656,6 +656,7 @@ import { loadRocks, loadBoulders, pickStone, createScree } from './src/nature/ro
 import { createFauna } from './src/nature/fauna.js';
 import { createDust } from './src/fx/dust.js';
 import { lanesPerDir, laneOffset, arrivalDir, canArrive, buildIntersections } from './src/roadnet.js';
+import { addInfill, infillRoads, infillClass } from './src/world/infill.js';
 import { applyLanes, densityOf, inset, driveLanes, laneAllows, laneFor, section, recordFromWidth } from './src/world/lanes.js';
 import { placeRoadSigns, guideSigns, STOP_LEGEND } from './src/world/roadsigns.js';
 import { fontsReady } from './src/world/signfaces.js';
@@ -816,7 +817,9 @@ const CORE_FILL = await fetch('data/corefill.json').then(r => r.ok ? r.json() : 
 const ROAD_FIT = roadFitter(D.buildings); // a road widens to its real width only as far as the buildings along it allow
 // what the map knows of each road: its lanes, turn lanes, bike lanes and paint, the signs on it, the turns it bans, and the streets
 // round the town poway-data.js left out (data/roads.json, src/world/lanes.js). null (no such file): the old widths by class
-const LANES = await fetch('data/roads.json').then(r => r.ok ? r.json() : null).then(R => R && applyLanes(D, R, { clear: ROAD_FIT.clear, density: densityOf(D.buildings) })).catch(e => { console.warn('[roads] no lane data', e); return null; });
+const INFILL = await fetch('data/infill.json').then(r => r.ok ? r.json() : null).catch(() => null); // the ground between the towns: what its buildings are, its drives, walks, parking, parks, ponds and schools (src/world/infill.js)
+const LANES = await fetch('data/roads.json').then(r => r.ok ? r.json() : null).then(R => R && applyLanes(D, infillRoads(R, INFILL), { clear: ROAD_FIT.clear, density: densityOf(D.buildings) })).catch(e => { console.warn('[roads] no lane data', e); return null; });
+if (INFILL) console.info('[infill]', addInfill(D, INFILL), 'of', INFILL.what.length, 'outlines told what they are,', INFILL.areas.length, 'areas,', INFILL.roads.length, 'drives and walks');
 if (LANES) console.info('[roads] real lanes', JSON.stringify(LANES.stats));
 if (!LANES) { // which drawn roads are one-way carriageways: the graph edge of the same name nearest the road's middle says
   const byName = new Map();
@@ -957,7 +960,7 @@ const POST = createPost(THREE, renderer, camera, postLevel(), { msaa: GFX.aa ? G
 const BLUR_KEY = 'pw-auto-online-blur'; let blurOn = !matchMedia('(prefers-reduced-motion: reduce)').matches; try { const v = localStorage.getItem(BLUR_KEY); if (v !== null) blurOn = v === '1'; } catch (e) { } if (POST.R) POST.R.blur.on = blurOn; // motion blur: Settings
 // what grows where (src/world/biomes.js): asked for now, in by the time the ground layers and the plants are
 const BIOME_P = loadBiomes(); let BM = null;
-const BCLASS_P = fetch('data/bclass.json').then(r => r.ok ? r.json() : null).catch(() => null); let BCLS = null; // what each core building is, its levels and roof (tools/world/coretags.py): one character per poway-data building
+const BCLASS_P = fetch('data/bclass.json').then(r => r.ok ? r.json() : null).then(C => infillClass(C, D)).catch(() => null); let BCLS = null; // what each core building is, its levels and roof (tools/world/coretags.py): one character per poway-data building
 const LEVELS_P = fetch('data/roadlevels.json').then(r => r.ok ? r.json() : null).catch(() => null); // bridges: which stretches of road are decks (tools/world/coretags.py)
 const MIDDLES_P = fetch('data/medians.json').then(r => r.ok ? r.json() : null).catch(() => null); // divided streets whose middle is only painted, read off the aerial, and the bare bits of their junctions to pave (tools/world/roadcheck.mjs --bare)
 const CANOPY_P = fetch('data/canopy.json').then(r => r.ok ? r.json() : null).catch(() => null); // the trees the survey missed, read off the photo (tools/nature/canopy.py)
