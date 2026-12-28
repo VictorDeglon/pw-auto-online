@@ -82,8 +82,8 @@ export function createSkyEnv(THREE, renderer, SKYFX, size = 128, lite = false) {
     texture, target,
     get diffuse() { return DIFF.value; }, set diffuse(k) { DIFF.value = k; }, get sat() { return SAT.value; }, set sat(k) { SAT.value = k; }, U: { envDiffuse: DIFF, envRough: ROUGH, envSat: SAT },
     // ground: { near, far, haze } as THREE.Color (radiance of the ground below and toward the horizon, and the haze)
-    // sky: what the whole sky gives a level piece of ground (irradiance)
-    setGround(near, far, haze, sky) { UP.value.copy(sky).multiplyScalar(1 / Math.PI); LOW.value.copy(near).lerp(far, 0.3); GU.gNear.value.copy(near); GU.gFar.value.copy(far); GU.gHaze.value.copy(haze); },
+    // sky: what the whole sky gives a level piece of ground (irradiance); the picture tools leave it out
+    setGround(near, far, haze, sky) { if (sky) UP.value.copy(sky).multiplyScalar(1 / Math.PI); LOW.value.copy(near).lerp(far, 0.3); GU.gNear.value.copy(near); GU.gFar.value.copy(far); GU.gHaze.value.copy(haze); },
     update(dt, force = false) {
       since += dt;
       if (step < 0) {

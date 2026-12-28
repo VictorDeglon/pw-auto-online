@@ -101,8 +101,9 @@ function remoteAI(p, dt) {
   const st = rem.st, k = 1 - Math.exp(-dt * LERP), age = Math.min(0.4, (performance.now() - rem.lastT) / 1000);
   const ex = st.x + Math.sin(st.r) * st.spd * age, ez = st.z + Math.cos(st.r) * st.spd * age; // where they are by now
   const dx = ex - p.pos.x, dz = ez - p.pos.z, far = dx * dx + dz * dz > 40 * 40;
-  if (far) { p.pos.set(st.x, st.y, st.z); } // teleported / fast travel: snap
-  else { p.pos.x += dx * k; p.pos.z += dz * k; p.pos.y += (st.y - p.pos.y) * k; }
+  if (far) p.pos.set(st.x, st.y, st.z); // teleported / fast travel: snap
+  else { p.pos.x += dx * k; p.pos.z += dz * k; }
+  p.pos.y = rem.y = far || rem.y === undefined ? st.y : rem.y + (st.y - rem.y) * k; // (theirs, kept apart: the page stands them on what is drawn there)
   let dr = st.r - p.rotY; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); p.rotY += dr * k;
   if (p.rig.human && ctx.showGun) ctx.showGun(p.rig, st.w && st.w !== 'fists' ? st.w : null);
   else if (p.rig.gun) p.rig.gun.visible = !!st.w && st.w !== 'fists';
