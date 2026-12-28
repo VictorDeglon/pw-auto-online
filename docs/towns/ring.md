@@ -43,7 +43,8 @@ Leaves are 8 scanned sprigs and 5 drawn blades on one sheet; they sway. Close be
 - `Y.lamp(kind, x, y, z, nx, nz, k)` in the frame being built. `spanish coach barn updown jelly sign pack` are the game's own (`src/world/lampwork.js`); `hung` (an iron lantern on a rod), `bulb` (under a wire) and `can` (under a ceiling) are made the same way here. The nearest 14 of a kind within 24 m are whole, the rest a light copy.
 - A bulb is traced behind its glass at some forty times white (three times what the shared lamps have), and that is what the picture's bloom takes up. A flat shape a little over white (what all of these were) does not bloom. What glows with no bulb to see is `Y.B` material `glow`; its red says how: over 1.4 it burns by day too, under 0.6 a lit panel, between them a lens, grey by day and five times as bright at night.
 - One lamp in fourteen is out, by its number in its place. `Y.lamp` gives back whether it burns: `if (Y.lamp(...)) Y.pour(...)`. (Asking again by position went wrong: a hand's breadth between lamp and light, and a dead lamp lit its wall.)
-- Light on things is `Y.wash` sheets: `Y.pour` over the floor under a lamp, `Y.beam` on the wall it hangs on (it fades out before its own edge). Keep a sheet within a centimetre of the floor and its depth offset small: both draw it over the foot of whatever stands behind it. They add up: under a row of lamps keep each near 0.13, a wall near 0.3.
+- The eight nearest lamps are real lights (`lamplight.js`): every material the kit builds takes them through its own reflection (`lit`), so relief shows. Its `KIND` table holds how bright each kind is. A wall lantern's light stands 42 cm off its wall, or it would only graze it. The game's own ground can't take them.
+- Light from lamps farther off, and on the game's own ground (`land: 1`), is `Y.wash` sheets, added to what is there: `Y.pour` over the floor under a lamp, `Y.beam` on the wall it hangs on (it fades out before its own edge). Keep a sheet within a centimetre of the floor and its depth offset small: both draw it over the foot of whatever stands behind it. They add up: under a row of lamps keep each near 0.13, a wall near 0.3.
 - Geometry kept from one place to the next has `userData.shared`, or the game frees it as you leave.
 
 ## Reflections (`reflect.js`)
@@ -57,6 +58,7 @@ Glass, steel, chrome, terrazzo and the lake mirror what is round you: a cube of 
 
 ## Looking at it
 - `ringshot.mjs PLACE name:x,up,z,tx,ty,tz,hour,fov`: a textured picture in Node, no browser, by day only. It does not draw what a material's own shader adds: rooms behind glass, reflections, rain streaks, waves, slab joints.
+- `ringgl.mjs PLACE name:x,up,z,tx,ty,tz,hour,fov`: the game's own renderer in Node, half a minute, no browser, by night too: every shader, the lamps' light, glass, fountain. The ground is plain paving and the car park or street round the place is missing. `LAMPS=1` lists which lamps burn.
 - `ringview.mjs ring/PLACE --out DIR ...`: the browser, for those; `--round 200` for the buildings round it.
   Swimming pools near by are dug and filled with the game's own code (`ringpools.page.js`); before 27 December the green in such pictures was the lawn, seen through the deck's hole.
   `--game` puts the game's own light loops, haze and shadow maps in; `--try FILE` runs a list of [name, script, undo script] on the page and draws each view again after it: the quick way to ask which light or map is at fault.

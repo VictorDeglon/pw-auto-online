@@ -77,7 +77,7 @@ function treeTests(trees, w, radius, stats) {
     if (c) for (const bi of c.b) {
       const P = w.polys[bi];
       if (x < P.minx - 1 || x > P.maxx + 1 || z < P.minz - 1 || z > P.maxz + 1) continue;
-      if (pointInPoly(x, z, P.p) || polyEdgeDist(x, z, P.p) < 0.8) { stats.building++; return DROP; }
+      if (pointInPoly(x, z, P.p) || polyEdgeDist(x, z, P.p) < (P.wall ? 0.05 : 0.8)) { stats.building++; return DROP; } // (a fence or a yard wall: a tree may stand right by it, src/world/treeways.js has seen to its trunk)
     }
     // pools (+0.7 m coping)
     const pb = poolBins.get(Math.floor(x / PB) * 100000 + Math.floor(z / PB));

@@ -19,6 +19,7 @@
 // Beyond the brush radius the wild shrubs are real plants (src/nature/wild.js, impostors far off: src/nature/vegetation.js).
 import { HOLE_U, HOLE_GLSL, TURF_GLSL, BLADES_ON } from './ground.js';
 import { PAINT_U, PAINT_GLSL } from './paint.js';
+import { keptAt, lawnYard } from './kept.js';
 import { PRESS_U, PRESS_GLSL } from './press.js';
 import { BG } from '../budget.js';
 import { GUST_GLSL } from './vegetation.js';
@@ -59,9 +60,9 @@ export async function buildCoverMap(THREE, opts) {
   // golf (G); urban density (B) and the lawn flag (A) are filled in below. The ground shader reads it (setGroundLand).
   const hsh = v => { const t = Math.sin(v * 12.9898) * 43758.5453; return t - Math.floor(t); };
   const ly = mk(); ly.fillStyle = '#000'; ly.fillRect(x0, z0, x1 - x0, z1 - z0); ly.lineJoin = 'round'; ly.lineWidth = 22;
-  for (const b of opts.buildings) if (b[1] === 0 && b[0] < 8.5) {
+  for (const b of opts.buildings) if ((b[1] === 0 && b[0] < 8.5) || keptAt(b[2][0], b[2][1])) { // (where lawns are kept, everything stands in one: offices, flats and shops too)
     const p = b[2]; let cx = 0, cz = 0; for (let i = 0; i < p.length; i += 2) { cx += p[i]; cz += p[i + 1]; } cx /= p.length / 2; cz /= p.length / 2; if (opts.noYard && opts.noYard(cx, cz)) continue;
-    ly.fillStyle = ly.strokeStyle = hsh(Math.round(cx) * 0.137 + Math.round(cz) * 0.311) < 0.6 ? 'rgb(255,0,0)' : 'rgb(110,0,0)'; // ~6 in 10 yards are lawn
+    ly.fillStyle = ly.strokeStyle = lawnYard(cx, cz) ? 'rgb(255,0,0)' : 'rgb(110,0,0)'; // ~6 in 10 yards are lawn
     ly.beginPath(); ly.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) ly.lineTo(p[i], p[i + 1]); ly.closePath(); ly.stroke(); ly.fill();
   }
   ly.globalCompositeOperation = 'lighter'; ly.fillStyle = 'rgb(0,255,0)';
@@ -80,7 +81,7 @@ export async function buildCoverMap(THREE, opts) {
     const k = i * 4; let grass, brush, dry, tall;
     const px = x0 + (i % W + 0.5) * mpp, pz = z0 + (Math.floor(i / W) + 0.5) * mpp;
     const steep = Y[k] || Y[k + 1] ? opts.slopeAt ? opts.slopeAt(px, pz) : 0 : 0; // (rise over run)
-    const yard = Math.min(1, Y[k] / 110) * (1 - ss(0.45, 0.65, steep)), urban = ss(2, 9, builtAt(px, pz)), lawnLot = Y[k] > 180 ? 1 : 0;
+    const urban = ss(2, 9, builtAt(px, pz)), kept = keptAt(px, pz), more = kept && !Y[k] && urban > 0.3 && !(opts.noYard && opts.noYard(px, pz)) && (opts.slopeAt ? opts.slopeAt(px, pz) : 0) < 0.3, yard = more ? 1 : Math.min(1, Y[k] / 110) * (1 - ss(0.45, 0.65, steep)), lawnLot = more || Y[k] > 180 ? 1 : 0; /* (more: the ground between them, wherever it's flat enough to mow) */
     let park = Y[k + 1] / 255 * (1 - ss(0.24, 0.36, steep)); // a park or field is watered turf only where the photo shows it green: its dry hillsides stay wild, and so does anything too steep to mow
     if (A[k + 3] < 128) { // no photo: the outer hills are dry grass with chaparral patches
       const v = hash(i); grass = 0; brush = 0.45 + 0.35 * v; dry = 0.8; tall = 0.9; park = 0;
@@ -96,7 +97,7 @@ export async function buildCoverMap(THREE, opts) {
       const mx = Math.max(r, g, b), chroma = (mx - Math.min(r, g, b)) / (mx + 0.01);
       const paved = Math.max(ss(0.17, 0.26, lum) * (1 - ss(0.06, 0.14, yellow)), // concrete, driveways
         (1 - ss(0.10, 0.20, chroma)) * ss(0.02, 0.04, lum) * (1 - ss(0.05, 0.10, green))); // asphalt lots: grey, neither green nor gold
-      park *= ss(0.05, 0.14, green) * ss(0.05, 0.08, lum); // green and bright: turf, not the dark olive of the scrub
+      if (!kept) park *= ss(0.05, 0.14, green) * ss(0.05, 0.08, lum); // green and bright: turf, not the dark olive of the scrub
       grass = wLawn * (1 - paved);                                               // the photo's own green lawns
       brush = (wLit * 0.95 + wDry * 0.3 + wSoil * 0.1) * (1 - paved);
       dry = Math.min(1, wDry + wSoil * 0.85 + wLit * 0.35);
@@ -342,6 +343,7 @@ const VS_BODY = /* glsl */`
   vec4 cv = texture2D(uCover, cuv);
   float dens = uKind < 0.5 ? min(1.0, cv.r * 1.8) : uKind < 1.5 ? min(1.0, cv.g * 1.3) : uKind < 2.5 ? min(1.0, max(cv.a * 1.7 + cv.b * 0.55 * (1.0 - cv.r) * (1.0 - cv.g * 0.85) * step(0.02, cv.a), smoothstep(0.065, 0.14, cv.b) * (1.0 - cv.r) * (0.6 - cv.g * 0.35)))
     : step(0.04, cv.b) * (1.0 - cv.r) * min(1.0, 0.2 + 1.1 * (1.0 - cv.g * 0.6) * (1.0 - cv.a * 0.7)); // 0 lawn, 1 brush, 2 wild grass (sparser dry grass on the dry ground too, little under thick brush), 3 gravel and twigs: on natural ground (B > 0: it's masked off roads, roofs and lots), most where it's bare
+  float kept = uKind < 0.5 ? keptAt(wp) : 0.0, edge = 1.0; if (kept > 0.5) dens = keptLawn(texture2D(uLand, cuv)); // a kept lawn (kept.js) runs right up to the walks: what keeps it off them is the painted distance to the edge
   dens *= step(cm.x, cuv.x) * step(cuv.x, 1.0 - cm.x) * step(cm.y, cuv.y) * step(cuv.y, 1.0 - cm.y);
   // wild ground isn't an even lawn: the grass lies in drifts with bare decomposed granite between them, the brush in
   // stands and clearings, the stones and twigs thickest in the gaps (noise over the world, the same at every distance)
@@ -350,7 +352,7 @@ const VS_BODY = /* glsl */`
   else if (uKind > 0.5 && uKind < 1.5) dens = min(1.0, dens * mix(0.2, 0.9, smoothstep(0.35, 0.65, drift)));
   else if (uKind > 2.5) dens = min(1.0, dens * mix(1.35, 0.65, smoothstep(0.3, 0.72, drift)));
   vec4 pt = uKind < 2.5 && dens > 0.0 ? paintAt(wp) : vec4(0.0); // painted here (src/nature/paint.js): how much, how long, how well, and bare earth
-  dens *= clamp(1.0 + pt.x, 0.0, 1.5) * (1.0 - smoothstep(0.3, 0.75, pt.w));
+  if (kept > 0.5) { edge = pt.z; dens *= step(0.5, pt.y) * step(-0.1, edge); pt = vec4(0.0); } else dens *= clamp(1.0 + pt.x, 0.0, 1.5) * (1.0 - smoothstep(0.3, 0.75, pt.w));
   // thin out with distance so the far ring is cheaper to look at, then fade out at the edge
 #ifdef BLADES
   float thin = uKind < 0.5 ? mix(1.0, 0.8, smoothstep(uR * 0.5, uR, dist)) : mix(1.0, 0.55, smoothstep(uR * 0.4, uR, dist));
@@ -359,9 +361,9 @@ const VS_BODY = /* glsl */`
 #endif
   float keep = dens * thin - h3;
   if (keep <= 0.0 || poolHole(wp, 1.6) > 0.5) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); return; } // nothing grows in a pool or on its deck
-  float mow = mowAt(wp); if (mow <= 0.0) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); return; } // a drive, a walk, a porch's steps
+  float mow = kept > 0.5 ? 1.0 : mowAt(wp); if (mow <= 0.0) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); return; } // a drive, a walk, a porch's steps
   float unmown = 0.0; if (dist < 34.0) for (int k = 0; k < 12; k++) { vec4 t = uTrunk[k]; if (t.z <= 0.0) break; float d = distance(wp, t.xy) + (h4 - 0.5) * 0.25; // round a trunk: bare or littered, and a rim the mower can't reach
-    keep -= (1.0 - smoothstep(t.z * 1.05, max(t.w, t.z * 1.05 + 0.1), d)) * (t.w > t.z * 1.3 ? 1.0 : 0.35); unmown = max(unmown, (1.0 - smoothstep(0.12, 0.45, abs(d - max(t.w, t.z + 0.1))))); }
+    keep -= (1.0 - smoothstep(t.z * 1.05, max(t.w, t.z * 1.05 + 0.1), d)) * (t.w > t.z * 1.3 ? 1.0 : 0.35); unmown = max(unmown, (1.0 - kept) * (1.0 - smoothstep(0.12, 0.45, abs(d - max(t.w, t.z + 0.1))))); }
   if (keep <= 0.0) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); return; }
   // a tuft near its turn to go is small: as the grass thins (with distance, toward a drift's edge) tufts shrink into the
   // ground one by one instead of blinking out, so nothing pops as you move
@@ -371,24 +373,25 @@ const VS_BODY = /* glsl */`
   // this blade: where it stands in the tuft, how tall, which way it leans and how far it droops; its width is added at the end, in metres
   float b1 = gh(hc + position.z * 1.37 + 3.1), b2 = gh(hc + position.z * 2.11 + 9.7), b3 = gh(hc + position.z * 3.07 + 21.3), b4 = gh(hc + position.z * 1.73 + 33.9);
   // a lawn's tufts differ: clover in patches (leaves on thin stems), and over it a thin layer of flowers: white clover heads, yellow daisies and dandelions, most of them in yards
-  float lawn = 1.0 - step(0.5, uKind), flw = 0.0; if (lawn > 0.5) { float fl = smoothstep(0.3, 0.6, texture2D(uLand, cuv).g); clv = step(0.5, tfClover(wp, fl)) * step(0.12, h4); stand = clamp(tfStand(wp, dist) + pt.y * 0.28, 0.0, 1.0);
+  float lawn = 1.0 - step(0.5, uKind), flw = 0.0; if (lawn > 0.5) { float fl = smoothstep(0.3, 0.6, texture2D(uLand, cuv).g); clv = step(0.5, tfClover(wp, fl)) * step(0.12, h4) * (1.0 - kept); stand = kept > 0.5 ? mix(tfStand(wp, dist), 0.62, 0.65) : clamp(tfStand(wp, dist) + pt.y * 0.28, 0.0, 1.0);
   #ifdef FLOWERS
-    flw = 1.0; if (h2 < (clv > 0.5 ? 0.25 : 0.97 - 0.3 * smoothstep(0.58, 0.8, tfN(tfT(wp, 0.33, 71.0)))) || fl * h1 > 0.45) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); return; }
+    flw = 1.0; if (h2 < (clv > 0.5 ? 0.25 : 0.97 - 0.3 * smoothstep(0.58, 0.8, tfN(tfT(wp, 0.33, 71.0)))) || fl * h1 > 0.45 || kept > 0.5) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); return; }
   #endif
   }
   float bv = position.y, stalk = min(aHead.x, 1.0) * max(flw, 1.0 - lawn), ba = b1 * 6.2831853, wildB = step(1.5, uKind), br = sqrt(b2) * 0.31, bl = mix(ba + (b4 - 0.5) * 2.4, ckA - ang + (b4 - 0.5) * 2.0, wildB * 0.45), tight = lawn * (1.0 - clv) * step(0.52, h1), bend = (uKind < 0.5 ? mix(mix(0.22 + 0.62 * b2 * b3, br * 1.5 + 0.08 * b3, tight), 0.75, clv * (1.0 - stalk)) : 0.1 + 0.42 * b3 * b3) * mix(1.0, 0.55, stalk) * (1.0 + wildB * 0.35 * ck2);
+  if (kept > 0.5) { bend = 0.06 + 0.24 * b2 * b3; tight = 0.0; } // (thick grass holds itself up)
   bl += tight * 3.14159; // (a hair system's clump: some tufts draw their tips together, the others fall open, with a gap of shade between)
-  float bh = mix(mix(uKind < 0.5 ? 0.62 : 0.42, 1.0, b3), 1.12 + 0.3 * b2, stalk) * (1.0 + lawn * (1.0 - stalk) * 0.55 * step(0.955, b4)); vec2 bd = vec2(cos(bl), sin(bl)); // one in twenty the mower laid over and missed
+  float bh = mix(mix(uKind < 0.5 ? 0.62 : 0.42, 1.0, b3), 1.12 + 0.3 * b2, stalk) * (1.0 + lawn * (1.0 - stalk) * 0.55 * step(0.955 + 0.04 * kept, b4)); if (kept > 0.5) bh = mix(bh, 1.0, 0.78); vec2 bd = vec2(cos(bl), sin(bl)); // one in twenty the mower laid over and missed
   vec3 p = vec3(vec2(cos(ba), sin(ba)) * br + bd * bend * bv * bv * bh, 0.0).xzy; p.y = bh * (bv - bend * 0.55 * bv * bv);
 #else
-  if (uKind < 0.5) stand = clamp(tfStand(wp, dist) + pt.y * 0.28, 0.0, 1.0);
+  if (uKind < 0.5) { stand = kept > 0.5 ? mix(tfStand(wp, dist), 0.62, 0.65) : clamp(tfStand(wp, dist) + pt.y * 0.28, 0.0, 1.0); if (kept > 0.5 && edge < 0.09) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); return; } }
   vec3 p = position;
 #endif
   float sc;
   // the edge of the ring: clumps sink into the ground instead of dithering away
   float sink = smoothstep(0.0, 1.0, vFade) * grow * kg;
   float field = 0.0, brome = 0.0, sprout = 0.0, mustard = 0.0; // wild grass: patches of brome (lower, redder) among the oats (taller, paler); the new green; dead mustard
-  if (uKind < 0.5) { field = smoothstep(0.3, 0.6, texture2D(uLand, cuv).g); sc = mix((0.05 + 0.045 * h4) * mix(0.55, 1.75, stand), (0.045 + 0.028 * h4) * mix(0.7, 1.4, stand), field) * mix(1.0, 0.8, clv) * sink * mix(1.0, uBig, 0.22) * (1.0 + unmown * 0.9 * h2) * min(1.0, 0.7 + 0.3 * mow); p.xz *= 0.42 * (0.8 + 0.4 * h2) * uBig; p.y *= sc; }                     // mown lawn
+  if (uKind < 0.5) { field = smoothstep(0.3, 0.6, texture2D(uLand, cuv).g); sc = mix((0.05 + 0.045 * h4) * mix(0.55, 1.75, stand), (0.045 + 0.028 * h4) * mix(0.7, 1.4, stand), field) * mix(1.0, 0.8, clv) * sink * mix(1.0, uBig, 0.22) * (1.0 + unmown * 0.9 * h2) * min(1.0, 0.7 + 0.3 * mow); if (kept > 0.5) sc = (0.056 + 0.008 * h4) * mix(0.9, 1.1, stand) * sink * mix(1.0, uBig, 0.16); p.xz *= 0.42 * (0.8 + 0.4 * h2) * uBig; p.y *= sc; }                     // mown lawn; a kept one is cut level, long enough to shade its own roots
   else if (uKind > 2.5) { sc = (0.55 + 0.6 * h4) * sink; p.xz *= sc; } // a patch of gravel or twigs, half a metre to a metre across
   else if (uKind > 1.5) { brome = step(0.5, vn(wp * 0.06 + 11.0) * 0.8 + h4 * 0.2 + (cv.b - 0.5) * 0.15); float tk = (0.72 + 0.56 * vn(wp * 0.08 + 3.1)) * mix(1.0, 0.62, brome);
     // the new grass: short green tufts among the straw after the rains, thickest in the hollows and on the cooler ground
@@ -403,6 +406,9 @@ const VS_BODY = /* glsl */`
   else { sc = (0.3 + 0.42 * h4) * (0.6 + 0.5 * dens) * sink * min(1.0, 0.35 + mow); p *= sc; p.y *= 0.8; } // the scrub's low litter and seedlings, knee-high at most: the shrubs themselves are src/nature/wild.js's
   { float tl = pt.y > 0.0 ? 1.0 + 1.15 * pt.y : 1.0 + 0.62 * pt.y; p.y *= tl; p.xz *= mix(1.0, tl, uKind < 0.5 ? 0.35 : 0.6); }
   p = vec3(cs * p.x + sn * p.z, p.y, -sn * p.x + cs * p.z);
+#ifdef BLADES
+  if (kept > 0.5 && edge < 0.32 * uBig) { vec2 o = vec2(cos(ba), sin(ba)) * br * 0.42 * (0.8 + 0.4 * h2) * uBig, q = wp + vec2(cs * o.x + sn * o.y, -sn * o.x + cs * o.y); if (paintAt(q).z < 0.045 + 0.016 * b3) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); return; } } // each blade by where it roots: the edger's cut is a line
+#endif
   // wind: gusts roll across the field as waves (a travelling noise), the blades bend with height
   float hy = max(p.y, 0.0), ph = dot(wp, vec2(0.21, 0.17));
   float wave = windGust(wp) * 0.65 + 0.35 * (0.5 + 0.5 * sin(dot(wp, uWindDir) * 0.4 - uTime * 2.3 + 3.0 * vn(wp * 0.11)));
@@ -420,7 +426,7 @@ const VS_BODY = /* glsl */`
 #endif
 #ifdef BLADES
   { // its width: a few millimetres, never much under a pixel (far ones wider and fewer), turned any way, its faces lit a little apart
-    float half_ = max((uKind < 0.5 ? 0.0024 : 0.0027) * mix(1.0, uBig, 0.6), dist * 0.00056) * mix(1.0, 0.5, stalk) * (0.75 + 0.5 * b2) * (uKind < 0.5 ? 1.0 : 1.0 + brome * 0.25 + sprout * 0.5), fa = bl + ang + 1.5708 + (b2 - 0.5) * 1.6; vec2 fd = vec2(cos(fa), -sin(fa));
+    float half_ = max((uKind < 0.5 ? 0.0024 : 0.0027) * mix(1.0, uBig, 0.6), dist * 0.00056) * mix(1.0, 0.5, stalk) * (0.75 + 0.5 * b2) * (uKind < 0.5 ? 1.0 + 0.4 * kept : 1.0 + brome * 0.25 + sprout * 0.5), fa = bl + ang + 1.5708 + (b2 - 0.5) * 1.6; vec2 fd = vec2(cos(fa), -sin(fa));
     { vec2 ey = (wp - cameraPosition.xz) / max(dist, 0.1), pr = vec2(-ey.y, ey.x); float on = dot(fd, pr); fd = normalize(fd + pr * (on < 0.0 ? -1.0 : 1.0) * max(0.0, 0.55 - abs(on)) * 1.4); } // one seen edge-on is turned a little, so it never thins to nothing
     if (uKind < 0.5 && aHead.x > 1.5) { float an = aHead.z * 0.8976 + h1 * 6.28, r = clv > 0.5 ? 0.0085 : 0.0125; vec2 o = vec2(cos(an), sin(an)); p.y = sc * bh * (0.985 - bend * 0.55) + (clv > 0.5 ? (aHead.y - 0.35) * r * 1.5 : aHead.y * r * 0.25); p.xz += (o * aHead.y * (clv > 0.5 ? 1.0 - 0.55 * aHead.y : 1.0) + vec2(-o.y, o.x) * position.x * 0.5) * max(r, dist * 0.0011); }
     else if (aHead.x > 1.5) { float n = aHead.z, sd = fract(n * 0.5) < 0.25 ? 1.0 : -1.0, L = (0.016 + 0.012 * gh(hc + n * 5.3 + position.z)) * (1.0 - sprout); p.xz += fd * sd * (0.004 + 0.02 * (1.0 - bv)); p.y -= aHead.y * L; p.xz += fd.yx * vec2(1.0, -1.0) * position.x * max(0.0036, dist * 0.0009) * (1.0 - sprout); }
@@ -449,7 +455,7 @@ const VS_BODY = /* glsl */`
 #else
       h3,
 #endif
-      stand, pt.z) * (0.9 + 0.2 * h3) * mix(mix(0.62, 0.85, smoothstep(8.0, 30.0, dist)), mix(1.3, 1.13, smoothstep(8.0, 30.0, dist)), t);
+      stand, kept > 0.5 ? 2.0 : pt.z) * (0.9 + 0.2 * h3) * mix(mix(0.62, 0.85, smoothstep(8.0, 30.0, dist)), mix(1.3, 1.13, smoothstep(8.0, 30.0, dist)), t);
   } else if (uKind > 1.5) { // wild grass in the dry season: cured oats straw to pale gold, brome red-tan, last year's thatch grey; green only where the ground stays wet
     vec3 oat = mix(vec3(0.33, 0.25, 0.12), vec3(0.38, 0.30, 0.16), h2), brm = mix(vec3(0.27, 0.185, 0.10), vec3(0.31, 0.225, 0.13), h2), old = vec3(0.29, 0.26, 0.19), green = vec3(0.12, 0.125, 0.045);
     vec3 c = mix(oat, brm, brome); c = mix(c, old, smoothstep(0.6, 0.95, h3) * 0.45);
@@ -467,7 +473,7 @@ const VS_BODY = /* glsl */`
     vGC = c * (0.85 + 0.3 * h3);
   }
 #ifdef BLADES
-  vGC *= mix(uKind < 0.5 ? 0.8 : 0.72, uKind < 0.5 ? 1.2 : 1.28, b4) * (aHead.x > 1.5 ? 1.12 : 1.0); if (uKind < 0.5) vGC = mix(vGC, vec3(0.32, 0.265, 0.13), step(mix(0.93, 0.975, field), b2) * 0.65);
+  vGC *= mix(uKind < 0.5 ? 0.8 + 0.08 * kept : 0.72, uKind < 0.5 ? 1.2 - 0.08 * kept : 1.28, b4) * (aHead.x > 1.5 ? 1.12 : 1.0); if (uKind < 0.5) vGC = mix(vGC, vec3(0.32, 0.265, 0.13), step(mix(mix(0.93, 0.975, field), 0.988, kept), b2) * 0.65);
   if (uKind < 0.5 && aHead.x > 1.5) vGC = clv > 0.5 ? mix(vec3(0.5, 0.42, 0.33), vec3(0.72, 0.71, 0.63), aHead.y) : mix(vec3(0.62, 0.36, 0.02), vec3(0.8, 0.6, 0.03), aHead.y); // each blade its own tone; in a lawn the odd one gone to straw (hardly any on a park's)
   vGC *= 1.0 + gleam * (uKind < 0.5 ? 0.16 : 0.42) * t + ps.z * 0.2; vLeaf = vec2(position.x * 0.5 + 0.5, aHead.x > 1.5 ? 0.95 : bv); vSeed = h4;
 #else
