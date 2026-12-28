@@ -28,6 +28,22 @@ The sea lies at 0 in most viewers and at `C.sea` in the game. Anything that work
 - `strew.js` lays loose things as things: boulders in heaps under a cliff that is steep enough to drop them, cobbles in
   banks, kelp along the last tide's reach, driftwood, dune grass; on soil clods, grit, twigs and leaves. It goes by the
   place alone, so it is the same each time, and it draws only what is near.
+- The cliffs' light is told apart from their colour (`bluffmat.js`: `kSun`, how much sun gets to a point; `kSky`, how much
+  sky). A bed that stands out throws its shade down the wall, long at noon and gone in the evening (`kLedges`); buttresses
+  and gullies shade each other by where the sun stands (`kGully`); a crack sees neither. Low down, the sunlit beach throws
+  warm light back up. Never darken the rock's colour for shade: it would be the same all day.
+- A crack is a line: the scan much lower than what lies round it (`kCrack`), and upright joints, each in its own strip of wall with a
+  foot and a head, stepping aside at the beds, some forked (`kJoint`), never finer than a pixel so they hold from the
+  water. Lines drawn along a noise's contour turned sideways and read as scribble; dark low spots everywhere are noise.
+- Nothing on the walls repeats: the beds swell, thin and dip along the coast (`strata.js` `bedLine` for the mesh, `FOLD`
+  for the shader: one sum, change both), each patch of wall takes the scans from another place (`kPatch`, `kTriP`), and
+  worn, nearly smooth stretches lie between the broken ones.
+- `stonemat.js` is the loose stones close up: `breakUp` gives the scanned boulders finer triangles and broken faces,
+  `stoneSkin` true depth in each stone's own frame, its grain by the metre. Cobbles come in five shapes.
+  A stone sits by the lowest ground under it (`seat` in `strew.js`), or its downhill side hangs in the air.
+- The beds' dark lines are one soft shade, never three on one another, and `kBand` (`bluffmat.js`) lets a stretch of ledges fade into plain wall and come back. Cracks and joints stay dark: they are apart from it.
+- What grows on the cliffs is `cliffplants.js`: sagebrush, buckwheat, a berry bush, a dry one and hanging ice plant, on ledges, in gullies, on the gentler slopes and the rim; from 4.8 m up, never on a trail, hardly any on
+  a wall or a fan of loose sand. They stand on the rock as it is drawn. The brush on top and behind is the game's own (`brushAt` in `bluff.js` says how thick). `coaststones.mjs` counts both and says which stand too high.
 - Near the edge of a drop no stone is put down (`brink` in `strew.js`): the drawn rock stands up to a metre further back
   there than the land it was made of, and a stone would hang in the air.
 - `loose.js` is the dry sand's own lumps. Feet and wheels press them. Whatever lies on the sand asks `bumps` for them.
@@ -79,6 +95,10 @@ slot's exact size are our guess: no photograph confirmed them.
 
 `bones.js` is the skeleton on the empty beach north of the Gliderport: eleven metres of an animal that never lived. A
 bone is stiff and lies at the height of the sand under its middle.
+
+- Mapped footpaths: the game grades each one level across with a bank of its own. `src/world/towns/coast/footline.js` lists the stretches the coast leaves out (`floors.js` `cut`): paths mapped straight down a cliff, and paths that moved the ground under one of our trails. `tools/world/footcuts.mjs` finds them (`--part 1/4` … `--join`); so far only the bluffs from Torrey Pines to La Jolla Farms are done.
+- `tools/world/coastground.js` now grades as `src/world/outer.js` does (`bank: true`). Before, the coast's pictures showed banks 8 to 15 m high beside paths that the game never had.
+- Flat Rock stands as high as in the photograph (a man's height over the wet sand), its walls in beds; the corner toward the beach is broken down and is the way up.
 
 ## Checks
 
