@@ -326,7 +326,7 @@ export class RoadSurface {
       }
     }
     this._oneCorner(corners, cuts);
-    this.planMedians(); // (its cuts are merged with the junctions')
+    this._walksOff = true; this.planMedians(); this._walksOff = false; // (its cuts are merged with the junctions'; a median opens a little wide of the lane that goes through it: _pick)
     this.flat = 0; for (const c of corners) if (c.town && this._inRoadway(c)) { c.town = false; c.ramp = null; c.flat = true; this.flat++; }
     this.trimmed = this._trimWalks(cut);
     for (const c of cuts) if (c) for (const k in c) { // merge each side's intervals
@@ -655,8 +655,8 @@ export class RoadSurface {
     for (let k = 0; k < n; k++) {
       const j = pair ? (k ? M % 65536 : Math.floor(M / 65536)) : M[k]; if (!this.roads[j]) continue;
       this._near(j, x, z, q); if (this.spans[j] && this.inSpan(j, q.s, -0.5)) continue;
-      const sc = q.d - this.hw(j, q.s), rk = sc < 0 ? sc - 50 : sc - (this.curb[j] ? this.sw[j] : 0), cap = this._past(j, q); // (rk: off the asphalt a street's walk is its own, however near a lane runs beside it)
-      if (best < 0 || (sc < 0 && bs < 0 ? (cap !== bc && this._over.has(j * 65536 + best) === this._over.has(best * 65536 + j) ? bc : this._dom(j, best)) : rk < bk)) { best = j; bs = sc; bk = rk; bc = cap; }
+      const sc = q.d - this.hw(j, q.s), rk = sc < 0 ? sc - 50 : sc - (this.curb[j] ? this.sw[j] : 0), cap = this._past(j, q); // (rk: off the asphalt a street's walk is its own, however near a lane (class 6) runs beside it)
+      if (best < 0 || (sc < 0 && bs < 0 ? (cap !== bc && this._over.has(j * 65536 + best) === this._over.has(best * 65536 + j) ? bc : this._dom(j, best)) : !this._walksOff && (this.roads[j][1] === 6) !== (this.roads[best][1] === 6) ? rk < bk : sc < bs)) { best = j; bs = sc; bk = rk; bc = cap; }
     }
     return best < 0 ? ri : best;
   }
