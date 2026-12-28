@@ -770,7 +770,7 @@ import { createHarbor } from './src/world/harbor.js';
 import { createTrailers } from './src/world/trailers.js';
 import { roofBoards } from './src/world/surf.js';
 import { createParking } from './src/world/parking.js';
-import { regionAt, sectorAt, SECTOR, REGIONS, initRegionBanner, updateRegion } from './src/world/regions.js';
+import { regionAt, sectorAt, SECTOR, REGIONS, initRegionBanner, updateRegion } from './src/world/regions.js'; import { BETWEEN } from './src/world/towns/city/districts.js';
 import * as SHOP from './src/ui/shop.js';
 import { createCheats } from './src/ui/cheats.js';
 import { renderCredits } from './src/ui/credits.js';
@@ -2822,7 +2822,11 @@ function genBuilding(B, ch, F) {
     const roofG = ch[ROOF_GB[mat]] || ch.roofB, rcol = mat === 'membrane' ? hex(0xb4afa3).multiplyScalar((0.7 + P.r2 * 0.35) / 0.045) : hex(0xffffff).multiplyScalar(0.85 + P.r2 * 0.2);
     const contour = []; for (let i = 0; i < n; i++) contour.push(new THREE.Vector2(flat[i * 2], flat[i * 2 + 1]));
     let tris; try { tris = THREE.ShapeUtils.triangulateShape(contour, []); } catch (e) { tris = []; }
-    for (const t of tris) tri(roofG, [contour[t[0]].x, top, contour[t[0]].y], [contour[t[1]].x, top, contour[t[1]].y], [contour[t[2]].x, top, contour[t[2]].y], rcol, rcol, rcol, [contour[t[0]].x, contour[t[0]].y], [contour[t[1]].x, contour[t[1]].y], [contour[t[2]].x, contour[t[2]].y], 0, 1, 0);
+    if (RF.slab >= 0 && arr) { // a bare cast slab (Tijuana's): concrete in its own colour, or red or white sealer brushed on, thicker here than there, dark where the rain stands
+      const sv = FAC, c0 = hex(RF.slab), lay = slot.L, shade = (x, z) => { const h = Math.sin(x * 1.31 + P.r1 * 40) * Math.sin(z * 1.17 + P.r2 * 40), q = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453; return c0.clone().multiplyScalar(0.9 + h * 0.13 + (q - Math.floor(q)) * 0.2); }; FAC = null; slot.L = WA.id('concrete_smooth');
+      const cut = (a, b, c, k) => { if (!k) { tri(slot, [a[0], top, a[1]], [b[0], top, b[1]], [c[0], top, c[1]], shade(...a), shade(...b), shade(...c), a, b, c, 0, 1, 0); return; } const m = (p, q) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], d = m(a, b), e = m(b, c), f = m(c, a); cut(a, d, f, k - 1); cut(d, b, e, k - 1); cut(f, e, c, k - 1); cut(d, e, f, k - 1); };
+      for (const t of tris) { const q = t.map(k => [contour[k].x, contour[k].y]); cut(...q, Math.abs((q[1][0] - q[0][0]) * (q[2][1] - q[0][1]) - (q[2][0] - q[0][0]) * (q[1][1] - q[0][1])) > 24 ? 2 : 1); } slot.L = lay; FAC = sv;
+    } else for (const t of tris) tri(roofG, [contour[t[0]].x, top, contour[t[0]].y], [contour[t[1]].x, top, contour[t[1]].y], [contour[t[2]].x, top, contour[t[2]].y], rcol, rcol, rcol, [contour[t[0]].x, contour[t[0]].y], [contour[t[1]].x, contour[t[1]].y], [contour[t[2]].x, contour[t[2]].y], 0, 1, 0);
     const lip = top + RF.parapet, eave = RF.parapet ? 0 : RF.eave || (P.type === TYPE.house ? 0.6 : 0);
     if (RF.parapet) {
       const gb = ch.wall[matIdx], cap = wallC.clone().multiplyScalar(0.92); FAC = [1, 100, STYLE.shed, 0];
@@ -2844,6 +2848,7 @@ function genBuilding(B, ch, F) {
       FAC = [1, 100, STYLE.shed, 0]; if (arr) slot0.L = trimL; for (const t of M_.under) tri(ch.wall[0], t[0], t[1], t[2], wallC, wallC, wallC, [t[3][0], t[3][1] + 50], [t[4][0], t[4][1] + 50], [t[5][0], t[5][1] + 50], t[6][0], t[6][1], t[6][2]); FAC = null; if (arr) slot0.L = matIdx === 0 ? skinL : keep[1];
     }
     if (P.units) { const unitC = hex(0xc9c8c3); FAC = [1, 100, STYLE.shed, 0]; for (const u of roofUnits(flat, top, P.area, mulberry(Math.floor(P.seed * 9e5)), P.units)) { box3(ch.wall[3], u.x, u.y, u.z, u.w, u.h, u.d, unitC); kit.push({ k: 'hvac', x: u.x, y: u.y, z: u.z, sx: u.w, sy: u.h, sz: u.d, c: 0xd4d3ce }); } FAC = null; }
+    if (P.atop && KIT_REACH) kit.push(...P.atop(flat, top)); // (what a town's own roofs carry: Tijuana's tanks, wash lines and bare steel)
   }
   if (P.type === TYPE.deck) { // a parking structure: a concrete spandrel at every level, the dark open floor between
     const BC = hex(0xbab7af), st = (top - g) / Math.max(1, P.floors); if (arr) slot.L = WA.id('concrete_smooth');
@@ -10309,14 +10314,17 @@ function bigMapBase(W, H, dpr) {
   { // Region names: ONLY shown when zoomed all the way out (mpp >= 9.5)
     const a = clamp((v.mpp - 9.5) / 3.0, 0, 1); if (a > 0.02) {
       g.save(); g.globalAlpha = a; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
-      for (const r of REGIONS) {
+      const put = [], ranked = [...REGIONS, ...BETWEEN.slice().sort((p, q) => q.r - p.r)]; // the neighbourhoods between: quieter, the wide ones first, and only where no name stands already
+      for (const r of ranked) {
         if (v.mpp > 22 && (!r.outer || r.r < 2600) && r.id !== 'town-center') continue;
         const [x, y] = toS(r.x, r.z); if (x < -200 || y < -60 || x > W + 200 || y > H + 60 || !fogSeen(r.x, r.z, 0.3)) continue;
-        const fs = clamp(24 - v.mpp * 0.4, 15, 26) * dpr * (r.district === 'Poway' ? 1 : 0.85);
+        const fs = clamp(24 - v.mpp * 0.4, 15, 26) * dpr * (r.district === 'Poway' ? 1 : r.between ? 0.66 : 0.85);
+        g.font = `400 ${fs}px Anton, Impact, sans-serif`; const hw = g.measureText((v.mpp > 22 && r.id === 'town-center' ? 'Poway' : r.name).toUpperCase()).width / 2 + 7 * dpr, hh = fs * 0.8, B = [x - hw, y - hh, x + hw, y + hh];
+        if (r.between && put.some(q => q[0] < B[2] && q[2] > B[0] && q[1] < B[3] && q[3] > B[1])) continue; put.push(B);
         g.save(); g.translate(x, y); g.rotate(((r.x * 13 + r.z * 7) % 7 - 3) * 0.012);
         g.font = `400 ${fs}px Anton, Impact, sans-serif`; const t = (v.mpp > 22 && r.id === 'town-center' ? 'Poway' : r.name).toUpperCase();
-        g.lineWidth = 5 * dpr; g.strokeStyle = col('night', 0.85); g.strokeText(t, 0, 0); g.fillStyle = col('bone'); g.fillText(t, 0, 0);
-        g.fillStyle = col('ember'); g.fillRect(-fs * 1.2, fs * 0.62, fs * 2.4, 3 * dpr);
+        g.lineWidth = 5 * dpr; g.strokeStyle = col('night', 0.85); g.strokeText(t, 0, 0); g.fillStyle = col('bone', r.between ? 0.8 : 1); g.fillText(t, 0, 0);
+        if (!r.between) { g.fillStyle = col('ember'); g.fillRect(-fs * 1.2, fs * 0.62, fs * 2.4, 3 * dpr); }
         if (a > 0.4) { const w = g.measureText(t).width / 2 + 4 * dpr; regions.push([x - w, y - fs * 0.62, x + w, y + fs * 0.75]); }
         g.restore();
       }

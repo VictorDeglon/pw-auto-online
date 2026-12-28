@@ -23,7 +23,48 @@ The strokes go to the shared ground painter (`src/nature/paint.js`), so the soil
 
 Walks and slabs are poured 8 cm proud of the lot, with edges (`index.html` `pave`): on dirt there is no grass to hide a floating one.
 
+## The avenues under the names
+
+`src/world/towns/city/avenues.js` builds the shops along ten avenues and two of their cross streets: University in Hillcrest, North Park and City Heights, Fifth and 30th, Adams Avenue twice, Park Boulevard, the Gaslamp's Fifth, Logan Avenue, El Cajon Boulevard, Third Avenue in Chula Vista. 244 fronts, 505 shops, every name made up.
+Every front stands where the map has it: `node tools/towns/city/mains.mjs --streets tools/towns/city/avenues.json --to src/world/towns/city/avenues-data.js --tall 12 --sides` reads them (what is over 12 m stays the game's own). It also measures how far off the curb is, so lamps, bins and trees stay behind it, and moves a front back that would leave no walk.
+The builder is `streets.js` (`streets(DATA, TOWN, { trades, shops, row })`), grown out of the one the four old main streets have and made of Old Poway's kit; `sheets.js` keeps the painted signs' sheets small and takes them off the graphics card when nobody is near; `avenues.js` holds what makes each street itself: words, trades, walls, crowns, awnings, how many upper floors, how many empty, how many lit signs.
+`murals.js` paints the side walls the map leaves in view (3 m clear or more): twelve pictures on one shared sheet, faded adverts on the Gaslamp's brick, a lowrider in Barrio Logan, lemons in Chula Vista.
+To look at a stretch: `node tools/towns/placegl.mjs city/PLACE,PLACE,... --at x,z --road az,half --turned --out DIR name:across,up,along,...` (ten seconds, the game's own shaders, day or night).
+
+## Roofs over the line
+
+`src/world/towns/city/roofs.js` says what stands on each flat roof in Tijuana: a water tank on a stand of blocks with its pipe (three houses in four), the columns' steel left standing for the next floor (two in five), a wash line, a gas cylinder, spare blocks.
+`rules.js` hangs it on the plan as `P.atop(flat, top)`; the page passes what it returns to the shared kit (`src/world/bldkit.js`, which gained the kinds `drum` and `bars`), so everything is instanced and only there near the camera. About nineteen pieces a roof.
+Any other town can set `P.atop` the same way.
+
+## Names on the map
+
+The big map writes the neighbourhoods between the towns (`districts.js` BETWEEN) under the towns' own names: smaller, without the bar, the wide ones first, and only where no name stands already.
+
+## Names over the avenues
+
+`src/world/towns/city/gateways.js`. San Diego's neighbourhoods hang their names across the main street; so do these, each near the crossing the real one hangs at:
+
+| Name | Over | How it hangs |
+|---|---|---|
+| Hillcrest | University Avenue at Fifth | two poles and a cable |
+| North Park | University Avenue at 30th | two poles and a cable |
+| Normal Heights | Adams Avenue at Felton | two poles and a cable |
+| Kensington | Adams Avenue at Marlborough | two poles and a cable |
+| University Heights | Park Boulevard at Meade | two poles and a cable, with the ostrich and the trolley |
+| The Boulevard | El Cajon Boulevard at Utah | two poles and a cable |
+| City Heights | University Avenue at 43rd | an arch of pipe |
+| Barrio Logan | Chicano Park Boulevard at National | an arch of pipe |
+| Gaslamp Quarter | Fifth Avenue between K and L | an iron arch, letter by letter, a globe on each post |
+| Third Avenue Village | Third Avenue at E Street, Chula Vista | an iron arch |
+| El Reloj | Avenida Revolución at Primera, Tijuana | sixty metres of steel, a clock hung in it on guys |
+
+- **Where they stand** comes from the map: `node tools/towns/city/gates.mjs` looks past each crossing for the first spot where both posts are on the walk, off every lane and clear of houses and corners. Run it again if the roads there change.
+- **A letter is one set of strokes**, used twice: painted on the sheet metal and bent in glass in front of it. One tube in thirty has gone out. The lowest cabinet is 5.7 m over the road.
+- **Makeshift:** the cabinets' outlines, colours and lettering, the poles, and how the arch's steel is panelled. They follow the manner of their year, not a drawing.
+- **Pictures:** `node tools/towns/placegl.mjs city/gate-hillcrest --road AZ,HALF --turned --out DIR day:2,1.6,-15,0,5.9,0,15,60`, the game's own shaders, sky and bloom, by day or night, in about ten seconds and without a browser. It draws any town's place.
+
 ## Not done
 
-- By hand: a gateway sign and avenue in City Heights and North Park, Third Avenue in Chula Vista, downtown's blocks under 45 m, roof tanks and bare rebar in Tijuana.
+- By hand: downtown's blocks under 45 m away from Fifth Avenue; Chicano Park's painted pillars.
 - The districts' names are not on the map screen yet.
