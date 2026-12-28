@@ -4515,7 +4515,7 @@ function inParkingLot(x, z) {
 }
 function* paveRoadSteps(t, w, p, rd) {
   if (t === 6) { const out = PHS.outside(p); if (out) { for (const q of out) yield* paveRoadSteps(t, w, q, rd); return; } } // a service road onto the campus: its own ground draws the rest
-  const n = p.length / 2; if (!p.tp && t < 6) { const r0 = rd && rd.rs ? rd.rs.roads[rd.ri] : rd; if (r0) { p.j0 = r0.j0; p.j1 = r0.j1; if (r0.tp) { p.tp = r0.tp; p.s0 = 0; } } }
+  const n = p.length / 2; if (!p.tp) { const r0 = rd && rd.rs ? rd.rs.roads[rd.ri] : rd; if (r0) { p.j0 = r0.j0; p.j1 = r0.j1; if (r0.tp) { p.tp = r0.tp; p.s0 = 0; } } }
   // a dead end with a cul-de-sac (src/world/roadends.js): the curb, walk and markings stop where they meet the bulb
   const ends = rd && rd.ends, cut = (e, o) => e && e.kind === 'bulb' ? Math.max(0, Math.sqrt(Math.max(0, e.R * e.R - o * o)) - e.off) : 0;
   const c0 = cut(ends && ends[0], w / 2), c1 = cut(ends && ends[1], w / 2);
