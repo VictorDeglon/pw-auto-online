@@ -70,10 +70,10 @@ export function createDealers(H) {
       [[-8.5, 6], [-3.5, 6], [1.5, 6], [-6, 16.9]].forEach(([lx, lz], i) => {
         const e = pool[(idx * 37 + i * 11) % pool.length], [x, z] = wp(lx, lz), r = s.rot + Math.PI, y = H.heightAt(x, z);
         const c = Math.cos(r), sn = Math.sin(r), hl = e.L / 2, hw = e.W / 2, P = []; for (const [u, v] of [[-hw, -hl], [hw, -hl], [hw, hl], [-hw, hl]]) P.push(x + c * u + sn * v, z - sn * u + c * v); H.addPoly(P, y, y + e.H);
-        lotQ.push(() => H.sfLoad(e.id).then(sc => { if (!sc) return; const m = H.buildCar(e.t, 0xffffff, 'sf-' + e.id); m.g.position.set(x, y, z); m.g.rotation.y = r;
-          H.TUNE.applyLook({ m, spec: { L: m.L, W: m.W, H: m.H } }, { paint: H.TUNE.COLORS[1 + ((idx * 7 + i * 5) % 23)][1], finish: (i + idx) % 3, parts: { rims: 1 + (i % 4) } }); }));
+        lotQ.push({ x, z, load: () => H.sfLoad(e.id).then(sc => { if (!sc) return; const m = H.buildCar(e.t, 0xffffff, 'sf-' + e.id); m.g.position.set(x, y, z); m.g.rotation.y = r;
+          H.TUNE.applyLook({ m, spec: { L: m.L, W: m.W, H: m.H } }, { paint: H.TUNE.COLORS[1 + ((idx * 7 + i * 5) % 23)][1], finish: (i + idx) % 3, parts: { rims: 1 + (i % 4) } }); }) });
       });
-      if (!lotT) lotT = setTimeout(function next() { const f = lotQ.shift(); if (f) f().catch(() => { }).then(() => setTimeout(next, 400)); }, 8000);
+      if (!lotT) lotT = setTimeout(function next() { if (!lotQ.length) return; const p = H.at(), i = p ? lotQ.findIndex(q => (q.x - p.x) ** 2 + (q.z - p.z) ** 2 < 640000) : -1; if (i < 0) return void setTimeout(next, 2000); lotQ.splice(i, 1)[0].load().catch(() => { }).then(() => setTimeout(next, 400)); }, 8000); // (each takes a third of a second to fit out: once you play, and only the lots within 800 m)
     });
     const [px, pz] = wp(6, 14), [sx, sz] = wp(9.8, 4.5), [ox, oz] = wp(-7.5, 2);
     const Dl = { name, kind: 'car', x: sx, z: sz, pad: { x: px, z: pz, y: H.heightAt(px, pz), rot: s.rot + Math.PI * 0.75 }, exit: { x: ox, z: oz, rot: s.rot + Math.PI }, g }; // a bought car waits at the front, nose to the road

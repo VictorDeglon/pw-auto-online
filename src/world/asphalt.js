@@ -6,6 +6,7 @@
 //   SPREAD              GLSL. where the asphalt laps over the concrete beside it: no paver stops on a line, the hot mix runs on over the gutter's lip by a finger here and a hand there, thins out and drops crumbs. The road lies on under
 //                       the gutter (index.html), so the concrete's shader leaves itself out there and the road's own stones show; it draws only the mat's rounded rim, its shade, the crumbs and the film of oil before it
 //   paintEdges(gb)      for the paint: how far each corner of a triangle is from the figure's outline (three edges, m), so its edge can be ragged and stand up
+import { pause } from '../pause.js';
 export const ASPHALT = /* glsl */`
 uniform sampler2D uOld, uGrain, uBroke;
 vec3 asScan(vec2 wp, float dz, out float stone) { // two goes at the scan, turned and shifted, each where the other isn't; stone: how much lighter or darker the stones are than the mean, -1..1
@@ -55,15 +56,17 @@ export function brokenTexture(THREE, N = 512) {
     const stone = Math.max(0, 1 - (S[3] / 0.015) ** 2) * (0.4 + 0.6 * rnd(S[1], S[2], 43)), hole = lost * sm(-0.004, 0.02, rag + (lost > 0.98 ? 0.03 : 0)) * (0.82 + 0.18 * noise(x, y, 20, 12) - 0.24 * stone), o = (j * N + i) * 4; // (two lost plates side by side are one hole)
     D[o] = Math.round(255 * Math.min(1, Math.max(gap, sunk))); D[o + 1] = Math.round(255 * Math.max(0, Math.min(1, hole))); D[o + 2] = Math.round(255 * rnd(A[1], A[2], 23)); D[o + 3] = Math.round(255 * stone * (0.5 + 0.5 * rnd(S[1], S[2], 44))); } };
   const t = new THREE.DataTexture(D, N, N, THREE.RGBAFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true;
-  t.userData.ready = (async () => { for (let j = 0; j < N; j++) { row(j); if (j % 12 === 11) await new Promise(r => setTimeout(r, 0)); } t.needsUpdate = true; })(); return t; // (a few rows at a time: whole asphalt till then)
+  t.userData.ready = (async () => { for (let j = 0; j < N; j++) { row(j); if (j % 12 === 11) await pause(); } t.needsUpdate = true; })(); return t; // (a few rows at a time: whole asphalt till then)
 }
 // after a street's strip is laid (index.html ribbon): from: the first of its vertices; hw: half the asphalt's width there (m); s0, L: where along its piece the strip's uv began and how long it is
 export function seams(gb, from, hw, s0, L) { const U = gb.uv.a, C = gb.c.a; for (let i = from, n = gb.p.length / 3; i < n; i++) { const a = U[i * 2 + 1] * 7 - s0; C[i * 3 + 1] = 2 + Math.max(0, hw - Math.abs(U[i * 2] * 7)); C[i * 3 + 2] = 2 + Math.max(0, Math.min(30, a, L - a)); } }
-export function paintEdges(gb) {
-  const P = gb.p.a, V = gb.p.length / 3, id = new Int32Array(V), at = new Map(), ed = new Map(), E = new Float32Array(V * 3); let n = 0;
-  for (let i = 0; i < V; i++) { const k = Math.round(P[i * 3] * 400) * 67108864 + Math.round(P[i * 3 + 2] * 400), o = at.get(k); if (o === undefined) { at.set(k, n); id[i] = n++; } else id[i] = o; }
-  const key = (a, b) => a < b ? a * 16777216 + b : b * 16777216 + a;
-  for (let t = 0; t + 2 < V; t += 3) for (let e = 0; e < 3; e++) { const k = key(id[t + e], id[t + (e + 1) % 3]); ed.set(k, (ed.get(k) || 0) + 1); }
-  for (let t = 0; t + 2 < V; t += 3) for (let e = 0; e < 3; e++) { const a = t + e, b = t + (e + 1) % 3, c = t + (e + 2) % 3; let h = 9; if (ed.get(key(id[a], id[b])) === 1) { const ex = P[b * 3] - P[a * 3], ez = P[b * 3 + 2] - P[a * 3 + 2], l = Math.hypot(ex, ez); h = l > 1e-4 ? Math.abs(ex * (P[c * 3 + 2] - P[a * 3 + 2]) - ez * (P[c * 3] - P[a * 3])) / l : 9; E[a * 3 + e] = E[b * 3 + e] = 0; E[c * 3 + e] = h; } else E[a * 3 + e] = E[b * 3 + e] = E[c * 3 + e] = 9; }
+export function paintEdges(gb) { // (tables of plain numbers: every sidewalk and slab goes through here while the streets stream in, and Maps took five times as long)
+  const P = gb.p.a, V = gb.p.length / 3, E = new Float32Array(V * 3).fill(9), id = new Int32Array(V); let size = 16; while (size < V * 2) size *= 2; const mask = size - 1;
+  const QX = new Int32Array(V), QZ = new Int32Array(V), at = new Int32Array(size).fill(-1); let n = 0;
+  for (let i = 0; i < V; i++) { const x = Math.round(P[i * 3] * 400), z = Math.round(P[i * 3 + 2] * 400); let h = Math.imul(x, 73856093) ^ Math.imul(z, 19349663); h = (h ^ (h >>> 15)) & mask; while (at[h] >= 0 && (QX[at[h]] !== x || QZ[at[h]] !== z)) h = (h + 1) & mask; if (at[h] < 0) { QX[n] = x; QZ[n] = z; at[h] = n; id[i] = n++; } else id[i] = at[h]; }
+  const A = new Int32Array(size).fill(-1), B = new Int32Array(size), N = new Int32Array(size), slot = new Int32Array(V).fill(-1); // (one side per corner: at most V of them)
+  const steep = i => { const a = i * 3, ux = P[a + 3] - P[a], uy = P[a + 4] - P[a + 1], uz = P[a + 5] - P[a + 2], vx = P[a + 6] - P[a], vy = P[a + 7] - P[a + 1], vz = P[a + 8] - P[a + 2], y = uz * vx - ux * vz, x = uy * vz - uz * vy, z = ux * vy - uy * vx; return y * y < 0.25 * (x * x + y * y + z * z); }; // a slab's skirt down into the ground: the slab ends where it starts
+  for (let i = 0, up = true; i < V; i++) { if (i % 3 === 0) up = !steep(i); if (!up) continue; let a = id[i], b = id[i % 3 === 2 ? i - 2 : i + 1]; if (a > b) { const t = a; a = b; b = t; } let h = Math.imul(a, 73856093) ^ Math.imul(b, 19349663); h = (h ^ (h >>> 15)) & mask; while (A[h] >= 0 && (A[h] !== a || B[h] !== b)) h = (h + 1) & mask; A[h] = a; B[h] = b; N[h]++; slot[i] = h; }
+  for (let a = 0; a < V; a++) { if (slot[a] < 0 || N[slot[a]] !== 1) continue; const e = a % 3, t = a - e, b = t + (e + 1) % 3, c = t + (e + 2) % 3, ex = P[b * 3] - P[a * 3], ez = P[b * 3 + 2] - P[a * 3 + 2], l = Math.hypot(ex, ez); E[a * 3 + e] = E[b * 3 + e] = 0; E[c * 3 + e] = l > 1e-4 ? Math.abs(ex * (P[c * 3 + 2] - P[a * 3 + 2]) - ez * (P[c * 3] - P[a * 3])) / l : 9; }
   return E;
 }

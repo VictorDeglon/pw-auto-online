@@ -4,10 +4,12 @@
 // and then; on a big moment (a long jump, a finish, a knock-out) the whole crowd jumps up, arms in the air.
 // Sound: a crowd murmur near the stands, and cheers made on the fly (a dozen "yeah" voices through vowel filters,
 // a roar and applause), all synthesized; nothing to download.
-//   createCrowd(seats, opts) -> { mesh, update(dt), cheer(power) }   seats: [{ x, y, z, ry }] in the world's frame
+//   createCrowd(seats, opts) -> { stands, update(dt), cheer(power) }   seats: [{ x, y, z, ry }] in the world's frame
 //   CHEER.at(x, z, power) / CHEER.near(dist, level) / CHEER.update(dt)
 import { ctx } from '../ctx.js';
 import { rng } from './kit.js';
+import { FAR } from '../nature/vegetation.js';
+import { BODY, crowdSheet, cardGeo, CARD_VS_HEAD, CARD_VS, CARD_PS, CARD_FS } from './crowdcard.js';
 
 const SHIRTS = ['#c8423b', '#2f4f7f', '#f1efe8', '#8b9096', '#3d6b45', '#e0b03a', '#1d6f7a', '#6d2333', '#6a4c93', '#e07a3f', '#232428', '#8fb8de', '#d77fa1', '#4a7a9c', '#b5543a', '#e8d9b5', '#2e8a57', '#ffb000', '#5b3a29', '#9c2f2f'];
 const PANTS = ['#2b3d5c', '#1f2c45', '#3a4a66', '#4e5a6e', '#2a2a2c', '#6b5b45', '#8a7c62', '#55595e', '#33415c'];
@@ -24,12 +26,7 @@ function bodyGeo() { // feet at y = 0, facing +z. part: 0 legs, 1 torso, 2 left 
     for (let i = 0; i < P.length / 3; i++) { part.push(p); col.push(c); }
     for (const k of g.index.array) idx.push(base + k);
   };
-  box(0.15, 0.82, 0.17, -0.1, 0, 0, 0, 0); box(0.15, 0.82, 0.17, 0.1, 0, 0, 0, 0);
-  box(0.4, 0.6, 0.23, 0, 0.82, 0, 1, 1);
-  box(0.11, 0.3, 0.12, -0.265, 1.12, 0, 2, 1); box(0.1, 0.32, 0.11, -0.265, 0.8, 0, 2, 2);
-  box(0.11, 0.3, 0.12, 0.265, 1.12, 0, 3, 1); box(0.1, 0.32, 0.11, 0.265, 0.8, 0, 3, 2);
-  box(0.09, 0.08, 0.09, 0, 1.42, 0, 4, 2); box(0.2, 0.23, 0.21, 0, 1.49, 0.01, 4, 2);
-  box(0.22, 0.07, 0.23, 0, 1.7, 0, 4, 3); box(0.22, 0.14, 0.05, 0, 1.57, -0.1, 4, 3);
+  for (const b of BODY) box(...b);
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
   g.setAttribute('part', new THREE.Float32BufferAttribute(part, 1)); g.setAttribute('cid', new THREE.Float32BufferAttribute(col, 1)); g.setIndex(idx);
@@ -61,9 +58,10 @@ const VERT_BODY = `
   vCol = cid < 0.5 ? iPants : cid < 1.5 ? iShirt : cid < 2.5 ? iSkin : iHair;
 `;
 
-// seats: [{ x, y, z, ry }] in the parent group's frame
+// seats: [{ x, y, z, ry, s }] in the parent group's frame. Each stand (s, else each 60 m of ground) is drawn on its own, so the ones behind you cost
+// nothing, and past FAR.people metres as cards (src/games/crowdcard.js): two triangles a person in place of 132
 export function createCrowd(seats, { seed = 1, parent, cast = false } = {}) {
-  const { THREE } = ctx, R = rng(seed), n = seats.length, geo = bodyGeo().clone();
+  const { THREE } = ctx, R = rng(seed), n = seats.length;
   const a = { iShirt: new Float32Array(n * 3), iPants: new Float32Array(n * 3), iSkin: new Float32Array(n * 3), iHair: new Float32Array(n * 3), iAnim: new Float32Array(n * 4) };
   const c = new THREE.Color(), set = (arr, i, hex) => { c.set(hex).convertSRGBToLinear(); arr[i * 3] = c.r; arr[i * 3 + 1] = c.g; arr[i * 3 + 2] = c.b; };
   const pick = L => L[(R() * L.length) | 0];
@@ -71,7 +69,6 @@ export function createCrowd(seats, { seed = 1, parent, cast = false } = {}) {
     set(a.iShirt, i, pick(SHIRTS)); set(a.iPants, i, pick(PANTS)); set(a.iSkin, i, pick(SKINS)); set(a.iHair, i, pick(HAIRS));
     a.iAnim.set([R(), (R() * 4) | 0, i, 0.4 + R() * 0.6], i * 4);
   }
-  for (const k in a) geo.setAttribute(k, new THREE.InstancedBufferAttribute(a[k], k === 'iAnim' ? 4 : 3));
   const U = { uTime: { value: 0 }, uCheer: { value: 0 }, uWave: { value: 0 } };
   const mat = new THREE.MeshLambertMaterial({ color: 0xffffff });
   mat.onBeforeCompile = sh => {
@@ -82,14 +79,24 @@ export function createCrowd(seats, { seed = 1, parent, cast = false } = {}) {
     sh.fragmentShader = 'varying vec3 vCol;\n' + sh.fragmentShader.replace('vec4 diffuseColor = vec4( diffuse, opacity );', 'vec4 diffuseColor = vec4( diffuse * vCol, opacity );');
   };
   mat.customProgramCacheKey = () => 'pao-crowd';
-  const mesh = new THREE.InstancedMesh(geo, mat, n), M = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), p = new THREE.Vector3(), s = new THREE.Vector3();
-  seats.forEach((st, i) => { q.setFromAxisAngle(up, st.ry || 0); const k = 0.92 + R() * 0.16; s.set(k, k, k); p.set(st.x, st.y || 0, st.z); mesh.setMatrixAt(i, M.compose(p, q, s)); });
-  mesh.castShadow = cast; mesh.receiveShadow = false; mesh.computeBoundingSphere(); mesh.boundingSphere.radius += 3;
-  if (parent) parent.add(mesh);
+  const M = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), p = new THREE.Vector3(), sc = new THREE.Vector3(), by = new Map(), stands = [], size = seats.map(() => 0.92 + R() * 0.16);
+  seats.forEach((st, i) => { const k = st.s ?? Math.floor(st.x / 60) + ',' + Math.floor(st.z / 60); let L = by.get(k); if (!L) by.set(k, L = []); L.push(i); });
+  for (const L of by.values()) {
+    const at = {}; for (const k in a) { const w = k === 'iAnim' ? 4 : 3, d = new Float32Array(L.length * w); L.forEach((i, j) => { for (let c = 0; c < w; c++) d[j * w + c] = a[k][i * w + c]; }); at[k] = new THREE.InstancedBufferAttribute(d, w); }
+    const mesh = new THREE.InstancedMesh(bodyGeo().clone(), mat, L.length); for (const k in at) mesh.geometry.setAttribute(k, at[k]);
+    L.forEach((i, j) => { const st = seats[i]; q.setFromAxisAngle(up, st.ry || 0); sc.setScalar(size[i]); p.set(st.x, st.y || 0, st.z); mesh.setMatrixAt(j, M.compose(p, q, sc)); });
+    mesh.castShadow = cast; mesh.receiveShadow = false; mesh.computeBoundingSphere(); mesh.boundingSphere.radius += 3; if (parent) parent.add(mesh); stands.push({ mesh, card: null, at });
+  }
+  crowdSheet(THREE).then(tex => { if (!tex) return; const cm = new THREE.MeshLambertMaterial(); cm.onBeforeCompile = sh => { Object.assign(sh.uniforms, U, { uCards: { value: tex } });
+      sh.vertexShader = CARD_VS_HEAD + sh.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n' + CARD_VS).replace('#include <begin_vertex>', 'vec3 transformed = ' + CARD_PS + ';');
+      sh.fragmentShader = 'uniform sampler2D uCards; varying vec3 vC0; varying vec3 vC1; varying vec3 vC2; varying vec3 vC3; varying vec2 vCd;\n' + sh.fragmentShader.replace('vec4 diffuseColor = vec4( diffuse, opacity );', CARD_FS); };
+    cm.customProgramCacheKey = () => 'pao-crowd-card';
+    for (const S of stands) { const c = new THREE.InstancedMesh(cardGeo(THREE), cm, S.mesh.count); for (const k in S.at) c.geometry.setAttribute(k, S.at[k]); c.instanceMatrix = S.mesh.instanceMatrix; c.boundingSphere = S.mesh.boundingSphere; c.visible = false; c.receiveShadow = false; if (S.mesh.parent) S.mesh.parent.add(c); S.card = c; } });
+  const near = () => { const cam = ctx.camera && ctx.camera.position; if (!cam) return; for (const S of stands) { if (!S.card) continue; const b = S.mesh.boundingSphere, d = p.copy(b.center).applyMatrix4(S.mesh.matrixWorld).distanceTo(cam) - b.radius, far = d > (S.card.visible ? 0.9 : 1) * FAR.people; S.card.visible = far; S.mesh.visible = !far; } };
   let cheerT = 0, cheerP = 0;
   return {
-    mesh, seats,
-    update(dt) { U.uTime.value += dt; cheerT = Math.max(0, cheerT - dt); const want = cheerT > 0 ? cheerP : 0; U.uCheer.value += (want - U.uCheer.value) * (1 - Math.exp(-dt * (want > U.uCheer.value ? 6 : 1.5))); },
+    stands, seats,
+    update(dt) { near(); U.uTime.value += dt; cheerT = Math.max(0, cheerT - dt); const want = cheerT > 0 ? cheerP : 0; U.uCheer.value += (want - U.uCheer.value) * (1 - Math.exp(-dt * (want > U.uCheer.value ? 6 : 1.5))); },
     cheer(power = 1, secs = 3.5) { cheerP = Math.max(cheerT > 0 ? cheerP : 0, Math.min(1, power)); cheerT = Math.max(cheerT, secs); },
     wave(on) { U.uWave.value = on ? 1 : 0; },
   };
@@ -97,12 +104,13 @@ export function createCrowd(seats, { seed = 1, parent, cast = false } = {}) {
 
 // rows of seats on a grandstand: from (x0, z0) along the stand's length (dir = yaw the crowd faces), `rows` deep,
 // stepping up `rise` per row. Returns seats in the group's frame; fill: 0..1 of the seats taken
+let standN = 0;
 export function standSeats(x, z, len, ry, rows, { rise = 0.45, depth = 0.85, y0 = 0.5, gap = 0.62, fill = 0.85, seed = 3 } = {}) {
-  const R = rng(seed), out = [], fx = Math.sin(ry), fz = Math.cos(ry), rx = fz, rz = -fx;
+  const R = rng(seed), out = [], s = 'stand' + standN++, fx = Math.sin(ry), fz = Math.cos(ry), rx = fz, rz = -fx;
   for (let r = 0; r < rows; r++) for (let u = -len / 2; u <= len / 2; u += gap) {
     if (R() > fill) continue;
     const back = r * depth, jitter = (R() - 0.5) * 0.18;
-    out.push({ x: x + rx * (u + jitter) - fx * back, y: y0 + r * rise, z: z + rz * (u + jitter) - fz * back, ry: ry + (R() - 0.5) * 0.5 });
+    out.push({ x: x + rx * (u + jitter) - fx * back, y: y0 + r * rise, z: z + rz * (u + jitter) - fz * back, ry: ry + (R() - 0.5) * 0.5, s });
   }
   return out;
 }

@@ -12,6 +12,7 @@
 // Out of town the biome map (src/world/biomes.js) says which: the trees of the woodlands it has (live oaks in the
 // canyons, sycamores down the creeks, pines in the mountains), the shrubs of its scrub.
 
+import { pause } from '../pause.js';
 import { pointInPoly } from '../world/treeFilter.js';
 import { BIOME_PLANTS } from '../world/biomes.js';
 
@@ -138,18 +139,19 @@ export function fitCrown(ctx, sp, V, x, z, scale, least = 2.2) {
   const s = scale * Math.max(0, d) / R; return V.height * s < least ? 0 : s;
 }
 // where a plant's foot goes: the lowest ground under its trunk, so no trunk stands on air on a slope. A palm's trunk
-// can lean out from its model's origin, and a scan can start a little above it (BASE: the model's own lift, by height)
-const BASE = { jacaranda: 0.035 };
+// can lean out from its model's origin, and a scan can start a little above it or stand on the roots it was dug up with (a palm's skirt of them is 0.3 to 0.5 m high: it goes under, and the swell of the
+// trunk with it, so it comes out of the ground as a palm does). SUNK: how much of a model's height that is
+export const SUNK = { jacaranda: 0.035, palm_queen: 0.036, palm_fan: 0.036, palm_date: 0.024 };
 export function rootY(groundAt, x, z, sp, scale, V) {
   const palm = sp.startsWith('palm'), H = V ? V.height * scale : 6, R = Math.min(2, Math.max(0.35, palm ? H * 0.1 : Math.min(H * 0.04, 0.9)));
   let y = groundAt(x, z); for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; y = Math.min(y, groundAt(x + Math.cos(a) * R, z + Math.sin(a) * R)); }
-  return y - (BASE[sp] || 0) * H;
+  return y - (SUNK[sp] || 0) * H;
 }
 // random numbers of one tree, the same whatever order the trees are planted in
 export function treeRandom(i, seed = 1234) { let s = (i * 2654435761 + seed) % 2147483647 || 1; return () => (s = (s * 16807) % 2147483647) / 2147483647; }
 
 // returns { trees: [x, z, ...] for collision, counts }
-const idle = () => new Promise(r => setTimeout(r, 0));
+const idle = pause;
 export async function assignPlants(D, filt, ctx, veg, seed = 1234) { // async: it yields to the game every few ms
   let tY = performance.now(); const counts = {}, trees = [], refs = [], n = D.trees.length / 4;
   for (let i = 0; i < n; i++) {

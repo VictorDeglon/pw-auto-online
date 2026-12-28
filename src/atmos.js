@@ -10,11 +10,12 @@
 //   - a bank: one layer with a bottom and a top, soft at both, drifting in patches. By weather it is the mist lying in the
 //     valley at dawn, the marine layer's deck cutting the hilltops off, curtains of rain, or the dust of a Santa Ana.
 //     Its depth along the ray has a closed form too (a pair of soft steps, integrated), so it costs no ray march.
+//   - past 1.4 km each metre counts for less than the one before it, so the far ridges (src/world/farland.js) stay apart instead of ending in one white
 //   - the end of the view still fades into the horizon colour (scene.fog.near/far), so the world's edge never shows.
 // The extra uniforms are shared arrays, added to each material's uniforms when three builds its program
 // (Material.onBuild), so nothing recompiles when they change.
-//   const ATM = createAtmosphere(THREE)   ATM.update({ ... })   (index.html, updateWeather)
-export function createAtmosphere(THREE) {
+//   const ATM = createAtmosphere(THREE, lite)   (lite: the bank without its patches)   ATM.update({ ... })   (index.html, updateWeather)
+export function createAtmosphere(THREE, lite = false) {
   // haze: density at y = 0, 1 / height scale, max opacity; air: density, sun-lobe strength, end-fade softness
   const P = new Float32Array([0.0006, 1 / 140, 1, 0]);
   const Q = new Float32Array([0.00022, 1, 0.7, 0]);
@@ -52,23 +53,23 @@ export function createAtmosphere(THREE) {
   uniform vec4 fogP, fogQ, fogSun, fogBank, fogDrift; uniform vec3 fogSunCol, fogHaze, fogAir, fogBankCol;
   float fogStep(float x) { return max(x, 0.) + log(1. + exp(-abs(x))); } // the integral of a soft step
   vec3 atmosphere(vec3 col) {
-    float d = length(vFogRay); vec3 dir = vFogRay / max(d, 1e-3);
+    float d = length(vFogRay); vec3 dir = vFogRay / max(d, 1e-3), fR = vFogRay; if (d > 1400.) { float n = 1400. + 1800. * log(1. + (d - 1400.) / 1800.); fR *= n / d; d = n; }
     // haze: the optical depth of an exponential layer along the ray, closed form
-    float yc = cameraPosition.y, dy = vFogRay.y * fogP.y;
+    float yc = cameraPosition.y, dy = fR.y * fogP.y;
     float k = abs(dy) < 1e-3 ? 1. - dy * .5 : (1. - exp(-dy)) / dy;
     float dc = max(d - fogQ.z, 0.), tH = fogP.x * exp(-yc * fogP.y) * dc * k;
     float tA = fogQ.x * dc, tB = 0.;
     if (fogBank.x > 1e-6) {
-      vec2 a = (vec2(yc, yc + vFogRay.y) - fogBank.y) / fogBank.w, b = (vec2(yc, yc + vFogRay.y) - fogBank.z) / fogBank.w;
-      float run = abs(vFogRay.y) < .05 ? 1. / (1. + exp(-a.x)) - 1. / (1. + exp(-b.x)) : (fogStep(a.y) - fogStep(a.x) - fogStep(b.y) + fogStep(b.x)) * fogBank.w / vFogRay.y;
-      vec2 q = (cameraPosition.xz + vFogRay.xz) * fogDrift.z + fogDrift.xy, q2 = (cameraPosition.xz + vFogRay.xz * .45) * fogDrift.z + fogDrift.xy;
-      float n = sin(q.x + 1.7 * sin(q.y * .8 + 1.3)) * sin(q.y * 1.13 + 1.4 * sin(q.x * .7)) + .5 * sin(q.x * 2.7 + 2. * sin(q.y * 1.9)) * sin(q.y * 2.3 + q.x) + .6 * sin(q2.x * 1.3 + 1.5 * sin(q2.y)) * sin(q2.y * 1.5);
+      vec2 a = (vec2(yc, yc + fR.y) - fogBank.y) / fogBank.w, b = (vec2(yc, yc + fR.y) - fogBank.z) / fogBank.w;
+      float run = abs(fR.y) < .05 ? 1. / (1. + exp(-a.x)) - 1. / (1. + exp(-b.x)) : (fogStep(a.y) - fogStep(a.x) - fogStep(b.y) + fogStep(b.x)) * fogBank.w / fR.y;
+      ${lite ? 'float n = 0.;' : `vec2 q = (cameraPosition.xz + vFogRay.xz) * fogDrift.z + fogDrift.xy, q2 = (cameraPosition.xz + vFogRay.xz * .45) * fogDrift.z + fogDrift.xy;
+      float n = sin(q.x + 1.7 * sin(q.y * .8 + 1.3)) * sin(q.y * 1.13 + 1.4 * sin(q.x * .7)) + .5 * sin(q.x * 2.7 + 2. * sin(q.y * 1.9)) * sin(q.y * 2.3 + q.x) + .6 * sin(q2.x * 1.3 + 1.5 * sin(q2.y)) * sin(q2.y * 1.5);`}
       tB = fogBank.x * d * clamp(run, 0., 1.) * max(0., 1. + n * fogDrift.w);
     }
     vec3 xA = vec3(.62, 1., 1.72), tau = tH * vec3(.97, 1., 1.05) + tA * xA + tB, T = exp(-tau);
     // light scattered toward the eye: haze (sky + forward-scattered sun) and air (blue-grey, a little sun)
     float g = fogSun.w, cs = dot(dir, fogSun.xyz), g2 = g * g;
-    float mie = (1. - g2) / pow(1. + g2 - 2. * g * cs, 1.5) * .25;
+    float mq = 1. + g2 - 2. * g * cs, mie = (1. - g2) / (mq * sqrt(mq)) * .25;
     vec3 inH = fogHaze + fogSunCol * mie * fogQ.y;
     vec3 inA = fogAir + fogSunCol * (.08 + .5 * mie * fogQ.y * .15);
     vec3 inB = fogBankCol + fogSunCol * mie * fogQ.y * 1.25;

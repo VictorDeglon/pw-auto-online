@@ -49,7 +49,7 @@ async function errText(e) { // nakama-js rejects with a fetch Response for API e
 }
 export function explain(e) {
   const c = typeof e === 'string' ? e : String((e && (e.message || e.code || e.status)) || e);
-  if (/timeout|Failed to fetch|NetworkError|ECONNREFUSED|socket/i.test(c)) return 'Can\'t reach the game server right now. Check your connection and try again.';
+  if (/timeout|timed out|no answer|did not answer|Failed to fetch|NetworkError|ECONNREFUSED|socket/i.test(c)) return 'Can\'t reach the game server right now. Check your connection and try again.';
   return c.length < 160 ? c : 'Could not reach the game server.';
 }
 
@@ -225,9 +225,9 @@ async function rooms() {
   const now = performance.now(); for (const [sid, match] of Object.entries(r.rooms || {})) liveRooms[sid] = { match, at: now };
   return { counts: r.counts, ms };
 }
-export function watchServers(cb, every = 4000) {
+export function watchServers(cb, every = 4000, lost) { // lost(): the counts stopped coming
   let stop = false, timer = 0;
-  const tick = async () => { if (stop) return; try { const r = await rooms(); if (!stop) cb(r.counts, r.ms); } catch (e) { } if (!stop && every) timer = setTimeout(tick, every); };
+  const tick = async () => { if (stop) return; try { const r = await withTimeout(rooms(), 6000, 'no answer'); if (!stop) cb(r.counts, r.ms); } catch (e) { if (!stop && lost) lost(); } if (!stop && every) timer = setTimeout(tick, every); };
   tick(); return () => { stop = true; clearTimeout(timer); };
 }
 async function sockRpc(id, body) { const r = await socket.rpc(id, JSON.stringify(body || {})); return r && r.payload ? JSON.parse(r.payload) : {}; }
@@ -289,12 +289,15 @@ function dropSocket() { // close ours on purpose: no "connection lost", no rejoi
   const old = socket; socket = null; NET.connected = false; old.ondisconnect = () => { };
   try { old.adapter.onError = () => { }; } catch (e) { } // a late error on it: nakama-js would close it again, and throw
   try { old.disconnect(false); } catch (e) { }
+  // nakama-js only closes one that is open. One still connecting has to be closed too: a browser opens one connection to
+  // a server at a time, so a stuck one held back every later one, for minutes
+  try { if (old.adapter._socket) old.adapter._socket.close(); } catch (e) { }
 }
-let opening = null, socketUser = ''; // the socket being opened, and the name it carries (from the session it opened with)
+let opening = null, openingAt = 0, socketUser = ''; // the socket being opened, and the name it carries (from the session it opened with)
 function openSocket() {
   if (socket && NET.connected) return Promise.resolve(socket);
   if (opening) return opening;
-  const p = opening = (async () => {
+  openingAt = performance.now(); const p = opening = (async () => {
     const s = await ensureSession();
     const sk = socket = client.createSocket(!!cfg.ssl, false); socketUser = s.username;
     sk.onmatchdata = onData;
@@ -302,38 +305,59 @@ function openSocket() {
       if (socket !== sk) return;
       const was = NET.connected; NET.connected = false; socket = null; if (was && joinedSid) { emit('connection', false); rejoin(joinedSid); }
     };
-    await withTimeout(sk.connect(s, true), 10000, 'connection timed out');
+    try { await withTimeout(sk.connect(s, true), 10000, 'connection timed out'); } catch (e) { if (socket === sk) dropSocket(); throw e; }
     if (socket !== sk) throw new Error('connection replaced');
     NET.connected = true;
     return sk;
   })().finally(() => { if (opening === p) opening = null; });
   return p;
 }
-async function enterRoom(sid, skin, state, room) {
-  let r = await (room || rpcSafe('room_join', { sid }));
+async function enterRoom(sid, skin, state, room, off = () => false) { // off(): called off meanwhile
+  let r = await (room || rpcSafe('room_join', { sid })); if (off()) throw OFF;
   NET.offset = r.t - Date.now();
   welcomed = null;
   matchId = r.match;
   const got = new Promise(res => { welcomed = res; });
   const meta = { s: skin || NET.skin || '', p: JSON.stringify(pack(state || lastState)) }; // others get your look and place with the join
   let m;
+  if (!socket) throw new Error('socket closed');
   try { m = await socket.joinMatch(r.match, undefined, meta); }
   catch (e) { // a room the counts named has closed since: ask for the server's room after all
     if (!r.known || !/not found|no match/i.test(String((e && e.message) || e))) throw e;
-    delete liveRooms[sid]; r = await rpcSafe('room_join', { sid }); NET.offset = r.t - Date.now(); matchId = r.match;
+    delete liveRooms[sid]; r = await rpcSafe('room_join', { sid }); if (off()) throw OFF; NET.offset = r.t - Date.now(); matchId = r.match;
     m = await socket.joinMatch(r.match, undefined, meta);
   }
+  if (off()) throw OFF; // (the socket it went over is closed: giveUp, leave)
   matchId = (m && m.match_id) || r.match;
   await withTimeout(got, 8000, 'the room did not answer');
 }
-// claim the name and go live; resolves { ok } or { ok: false, err }. A kept session the server no longer accepts (its
+// A join is one attempt, and it always ends: { ok: true }, { ok: false, err }, or { ok: false, off: true } when it was
+// called off (cancelJoin, or a newer join). One that takes longer than JOIN_MS is given up. Giving up closes the socket,
+// so a room that answers late never holds a player who isn't there; the next join (or the menu) opens another.
+const JOIN_MS = 12000, TRY_MS = 5500, OFF = new Error('called off'); NET.limits = { rejoin: 45000 }; // ms (the tests shorten it)
+let attempt = 0, callOff = null;
+export function join(sid, name, skin, state) {
+  if (callOff) callOff();
+  const my = ++attempt, off = () => my !== attempt;
+  return new Promise(res => {
+    const end = r => { if (callOff === stop) callOff = null; clearTimeout(timer); res(r); };
+    const giveUp = r => { if (off()) return; attempt++; prepared = null; matchId = null; wantSid = null; dropSocket(); unlock(); end(r); };
+    const stop = () => giveUp({ ok: false, off: true, err: '' }), timer = setTimeout(() => giveUp({ ok: false, err: explain('timeout') }), JOIN_MS);
+    callOff = stop;
+    joinNow(sid, name, skin, state, off).then(r => { if (!off()) { if (!r.ok) { matchId = null; unlock(); } end(r); } });
+  });
+}
+export function cancelJoin() { if (callOff) callOff(); }
+function unlock() { if (lockRelease && !NET.server) { lockRelease(); lockRelease = null; } } // other tabs may go online as this account now
+// claim the name and go live. A kept session the server no longer accepts (its
 // keys changed, the account was reset: "Auth token invalid") is dropped and the join tried once more with a fresh one.
-export async function join(sid, name, skin, state, again) {
+async function joinNow(sid, name, skin, state, off, again) {
   const T0 = performance.now(), T = {};
   try {
     if (!SERVERS.some(s => s.id === sid)) return { ok: false, err: 'Unknown server.' };
-    if (NET.server) await leave();
+    if (NET.server) await leave(true);
     if (!(await claimOnline())) await becomeTabGuest(); // another tab of this browser is online as this account
+    if (off()) throw OFF;
     T.lock = Math.round(performance.now() - T0);
     // the name box already found this name taken: go straight to the variation it offered
     const offered = nextAlt && nextAlt.name === name ? nextAlt.alt : null; nextAlt = null;
@@ -352,51 +376,66 @@ export async function join(sid, name, skin, state, again) {
         else throw e;
       }
     }
+    if (off()) throw OFF;
     T.name = Math.round(performance.now() - T0);
     // the socket carries the name it opened with (or is opening with): a new name needs a new socket
-    const keepSocket = !socket || socketUser === session.username;
+    // one that has been opening since well before the click is stuck: a fresh one, rather than waiting for that
+    const stuck = !!opening && performance.now() - openingAt > 1500, under = !stuck && !!opening, keepSocket = !stuck && (!socket || socketUser === session.username);
     const room = preparedRoom(sid, keepSocket) || (knownRoom(sid) ? Promise.resolve(knownRoom(sid)) : rpcSafe('room_join', { sid })); room.catch(() => { }); // the room alongside the socket
     T.room = Math.round(performance.now() - T0);
     if (!keepSocket) dropSocket();
-    await openSocket(); T.socket = Math.round(performance.now() - T0);
-    NET.players.clear(); NET.session = { sk: 0, sd: 0, streak: 0 };
-    wantSid = sid; NET.skin = skin || ''; await enterRoom(sid, skin, state, room);
+    let go = 0; const enter = async asked => {
+      const my = ++go, gone = () => off() || my !== go; await openSocket(); if (gone()) throw OFF; T.socket = Math.round(performance.now() - T0);
+      NET.players.clear(); NET.session = { sk: 0, sd: 0, streak: 0 };
+      wantSid = sid; NET.skin = skin || ''; await enterRoom(sid, skin, state, asked, gone); if (gone()) throw OFF;
+    };
+    try { await withTimeout(enter(room), under ? TRY_MS * 0.6 : TRY_MS, 'timeout'); } // (one already on its way gets less)
+    catch (e) { // no answer on this connection (it died quietly, or never opened): once more on a fresh one, in the time left
+      if (off()) throw OFF; if (!e || e.code !== 'timeout') throw e;
+      go++; dropSocket(); matchId = null; T.again = Math.round(performance.now() - T0); await enter(null);
+    }
     T.inside = Math.round(performance.now() - T0); console.info('[net] joined %s in %d ms', sid, T.inside, T); // where a join's time went (ms from the click)
     NET.server = sid; NET.name = name; NET.skin = skin || ''; NET.joinedAt = serverNow(); joinedSid = sid;
     HOME.open = true;
     lastSent = ''; sendState(state, skin);
     return { ok: true };
   } catch (e) {
+    if (off()) return { ok: false, off: true, err: '' };
     console.warn('[net] join', e); wantSid = null;
     const t = e instanceof Error ? e.message : await errText(e);
     if (!again && ((e && e.status === 401) || /token invalid|unauthori[sz]ed|unauthenticated/i.test(t))) {
       dropSocket(); session = null; acct.loaded = false;
       try { sessStore().removeItem(SESSION_KEY); } catch (x) { }
-      return join(sid, name, skin, state, true);
+      return joinNow(sid, name, skin, state, off, true);
     }
     return { ok: false, err: explain(t) };
   }
 }
-export async function leave() {
+export async function leave(keepLock) { // keepLock: straight on to another server
   if (!NET.server && !matchId) return;
-  const mid = matchId; matchId = null; joinedSid = null; wantSid = null;
-  if (mid && socket) { try { await socket.leaveMatch(mid); } catch (e) { } }
+  const mid = matchId, sk = socket; matchId = null; joinedSid = null; wantSid = null;
+  // gone here at once: nobody waits for a server that may not answer. One that hasn't confirmed it in three seconds has its socket closed
+  if (mid && sk) withTimeout(sk.leaveMatch(mid), 3000, 'no answer').catch(() => { if (socket === sk && !matchId) dropSocket(); });
   HOME.open = false;
   for (const id of NET.players.keys()) emit('player:remove', id);
   NET.players.clear(); NET.server = null; NET.name = null; shown.clear(); emit('traffic:on', false); emit('peds:on', false);
-  if (lockRelease) { lockRelease(); lockRelease = null; } // other tabs may go online as this account now
+  if (keepLock !== true) unlock();
   if (NET.world) { NET.world = ''; emit('game:out', { g: '', lost: true }); }
 }
-let rejoining = false;
-async function rejoin(sid) { // the connection dropped: reconnect and go back into the same server
-  if (rejoining) return; rejoining = true;
-  for (let i = 0; i < 8 && joinedSid === sid; i++) {
-    await new Promise(r => setTimeout(r, 1500 + 1500 * i));
-    try { await openSocket(); await enterRoom(sid, NET.skin, null); emit('connection', true); rejoining = false; return; } catch (e) { console.warn('[net] rejoin', e); }
+// The connection dropped: back into the same server, where you stood. The first try comes at once, then every one to five
+// seconds, and straight away when the computer says it is online again; after NET.limits.rejoin it's given up and the menu says so.
+let rejoining = false, wakeUp = null;
+async function rejoin(sid) {
+  if (rejoining) return; rejoining = true; const end = Date.now() + NET.limits.rejoin, off = () => joinedSid !== sid;
+  for (let i = 0; !off() && Date.now() < end; i++) {
+    await new Promise(r => { wakeUp = r; setTimeout(r, i ? Math.min(5000, 700 + 700 * i) : 250); }); wakeUp = null; if (off()) break;
+    try { await withTimeout(openSocket(), 7000, 'connection timed out'); if (off()) break; await enterRoom(sid, NET.skin, null, null, off); if (off()) break; lastSent = ''; rejoining = false; emit('connection', true); return; }
+    catch (e) { if (off()) break; console.warn('[net] rejoin', e && e.message || e); if (e && e.code === 'timeout') dropSocket(); }
   }
   rejoining = false;
-  if (joinedSid === sid) { await leave(); emit('kicked', 'Lost the connection to the game server.'); }
+  if (!off()) { await leave(); emit('kicked', 'Lost the connection to the game server.'); }
 }
+if (typeof addEventListener === 'function') addEventListener('online', () => { if (wakeUp) wakeUp(); });
 
 // players in another world (Poway or a crew garage) stay in NET.players (the player list) but out of sight:
 // remote.js only ever hears about the ones in yours
@@ -422,6 +461,7 @@ function onData(m) {
   switch (m.op_code) {
     case OP.WELCOME: {
       NET.offset = d.t - Date.now();
+      { const here = new Set((d.roster || []).map(r => r.id)); for (const id of [...NET.players.keys()]) if (!here.has(id)) { NET.players.delete(id); if (shown.delete(id)) emit('player:remove', id); } } // back after a drop: whoever left meanwhile
       for (const r of d.roster || []) upsert(r);
       for (const r of d.ruins || []) emit('ruin', { ...r, old: true, age: Math.max(0, (d.t - r.t) / 1000) });
       for (const c of d.crowds || []) emit('crowd', c);

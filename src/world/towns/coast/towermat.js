@@ -19,7 +19,7 @@ export function towerSkin(THREE, { night }) { holes(THREE);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
 attribute vec3 aG; attribute vec4 aW, aK; varying vec2 vT; varying vec3 vTG, vTP, vTN; varying vec4 vTW, vTK; varying float vTD;`)
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvT = uv; vTG = aG; vTW = aW; vTK = aK; vTP = (modelMatrix * vec4(position, 1.0)).xyz; vTN = mat3(modelMatrix) * normal; vTD = distance(vTP, cameraPosition);')
-      .replace('#include <project_vertex>', '#include <project_vertex>\ngl_Position.z = min(gl_Position.z, gl_Position.w * 0.99994); // (past the end of the view, but still there)');
+      .replace('#include <project_vertex>', '#include <project_vertex>\ngl_Position.z = min(gl_Position.z, gl_Position.w * 0.9999985); // (past the end of the view, but still there)');
     if (!/attribute vec2 uv;/.test(sh.vertexShader)) sh.vertexShader = sh.vertexShader.replace('#include <uv_pars_vertex>', '#include <uv_pars_vertex>');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
 uniform float uTNight; uniform vec4 uHA[6], uHB[6]; uniform mediump sampler2DArray fC, fN; varying vec2 vT; varying vec3 vTG, vTP, vTN; varying vec4 vTW, vTK; varying float vTD; float tGl, tRo, tMe; vec3 tNo, tGlow;

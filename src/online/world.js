@@ -16,6 +16,7 @@
 // buildings are also kept in ruins/<index> for 2 minutes (until they rebuild) so someone joining later sees the same rubble.
 //   initWorld(hooks)  updateWorld(dt)  WORLD.following (uid | null)  puppetHurt(p, dmg, by)  puppetCarDamage(v, d, blast)
 import { NET, on, sendEvent, sendCrowd, clearCrowd } from './net.js';
+import { knockStep } from '../carphys.js';
 
 export const WORLD = { following: null, leading: false, peds: new Map(), cars: new Map(), crowds: new Map(), cops: new Map(), copsOut: false, stats: { pub: 0, recv: 0, bytes: 0 } };
 const NEAR = 200, FAR = 320, PUB_R = 260, PUB_EVERY = 0.5, FRESH = 3500;
@@ -145,6 +146,7 @@ function stepCars(list, dt) {
     if (dx * dx + dz * dz > 900) { v.pos.x = P.tx; v.pos.z = P.tz; } else { const k = 1 - Math.exp(-dt * 7); v.pos.x += dx * k; v.pos.z += dz * k; }
     let dr = P.tr - v.rotY; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); v.rotY += dr * Math.min(1, dt * 7);
     v.speed = P.sp; v.vel.set(fx * P.sp, fz * P.sp); v.braking = !!(P.fl & 8); v.parked = !!(P.fl & 2); v.ind = P.fl & 16 ? 1 : 0;
+    if (v.knock) { const K = knockStep(v, tx, tz, P.tr, P.sp, 1.2, dt); v.pos.x = K.x; v.pos.z = K.z; v.rotY = K.r; if (!K.k) { v.vel.set(K.vx, K.vz); v.speed = v.vel.x * v.fx + v.vel.y * v.fz; v.braking = true; } } // just hit here (src/carphys.js)
     H.settle(v, dt);
   }
 }
