@@ -6487,6 +6487,7 @@ function hurtPlayer(amt, src) {
   if (player.inCar && src !== 'explosion') { damageCar(player.inCar, amt * 0.7, null); amt *= 0.35 * (skill('stunt') ? 0.5 : 1); }
   if (player.health - amt <= 0 && skill('laststand') && !player.lastStand) { player.lastStand = true; amt = player.health - 1; player.shieldUntil = simTime + 3; notify('<b>Last Stand.</b> Three seconds. Make them count.', 'red', 2500); } // once a life
   player.health -= amt; player.lastHurt = simTime;
+  if (player.rig.hero && !player.inCar && amt >= 2) player.rig.hero.do('wince', { over: true, fast: true, speed: 1.2 });
   if (!player.inCar && amt >= 4 && player.health > 0 && !player.rollT && !player.slideT && (src === 'gun' || src === 'pvp' || src === 'punch')) playOnce(player.rig, HITS[Math.floor(Math.random() * HITS.length)], { speed: 1.25, out: 0.2 }); // flinch
   $('vignette').style.boxShadow = 'inset 0 0 160px 40px rgba(200,20,20,.55)';
   setTimeout(() => $('vignette').style.boxShadow = '', 160);
@@ -7828,7 +7829,7 @@ const EMOTES = [['wave', 'Wave', fig('M16 13l-5 6M16 13l7-8')], ['cheer', 'Cheer
 const DANCES = ['dance', 'dance2', 'salsa', 'samba', 'charleston', 'uprock', 'robot', 'twist', 'chicken', 'rumba', 'runningman'], LONG_EMOTES = new Set(['dance', 'sitground', 'campfire']);
 // a person with gestures of their own (src/people/hero.js) does those over whatever their legs are doing, and keeps the crowd's for the rest
 const nodIcon = '<g fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="16" cy="13" r="6"/><path d="M8 26c2-5 14-5 16 0M26 8v8M23.500 13.500l2.500 2.500 2.500-2.500"/></g>';
-const HERO_EMOTES = [['@chin', 'Chin up', nodIcon], ['@nod', 'Nod', nodIcon], ['@no', 'Shake your head', nodIcon], ['@point', 'Point', fig('M16 13l-5 6M16 13h11')], ['@come', 'Come here', fig('M16 13l-5 6M16 13l6 3 2-6')], ['@waveoff', 'Wave it off', fig('M16 13l-5 6M16 13l9 1')], ['@shrug', 'Shrug', fig('M16 13l-6-1-2-3M16 13l6-1 2-3')], ['@palms', 'What?', fig('M16 13l-6 2-3-2M16 13l6 2 3-2')], ['@thumbback', 'Over there', fig('M16 13l-5 6M16 13l5-1 4-5')], ['@knuckles', 'Crack your knuckles', fig('M16 13l-5 4 5 1 5-1z')], ['@jacket', 'Jacket off or on', fig('M16 13l-4 3 2 3M16 13l4 3-2 3')]];
+const HERO_EMOTES = [['@chin', 'Chin up', nodIcon], ['@nod', 'Nod', nodIcon], ['@no', 'Shake your head', nodIcon], ['@point', 'Point', fig('M16 13l-5 6M16 13h11')], ['@come', 'Come here', fig('M16 13l-5 6M16 13l6 3 2-6')], ['@waveoff', 'Wave it off', fig('M16 13l-5 6M16 13l9 1')], ['@shrug', 'Shrug', fig('M16 13l-6-1-2-3M16 13l6-1 2-3')], ['@palms', 'What?', fig('M16 13l-6 2-3-2M16 13l6 2 3-2')], ['@thumbback', 'Over there', fig('M16 13l-5 6M16 13l5-1 4-5')], ['@smirk', 'Smirk', nodIcon], ['@laugh', 'Laugh it off', nodIcon], ['@sizeup', 'Size them up', nodIcon], ['@knuckles', 'Crack your knuckles', fig('M16 13l-5 4 5 1 5-1z')], ['@jacket', 'Jacket off or on', fig('M16 13l-4 3 2 3M16 13l4 3-2 3')]];
 const emotes = () => player.rig && player.rig.hero ? [...HERO_EMOTES, ...EMOTES.filter(e => !['point', 'shrug'].includes(e[0]))] : EMOTES;
 // Z: he points at what you're looking at, with the gun if it's in his hand; held with Shift, he tells them to move along
 const _pt = new THREE.Vector3(); function pointAt(move) {
