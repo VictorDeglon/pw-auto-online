@@ -201,8 +201,8 @@ float tfClover(vec2 p, float field) { return smoothstep(0.57, 0.72, tfN(tfT(p, 0
 // a kept lawn (src/nature/kept.js): one tall fescue, fed and watered all year and cut every week. Deep green, even, the mower's passes in it; and still no carpet: a blade in sixty has gone to straw, a little of it is paler
 vec3 turfKept(vec2 p, vec2 look, float dist, vec2 sun, float pick, float h) {
   float big = tfN(tfT(p, 0.11, 21.3)), mid = tfN(tfT(p, 0.55, 3.7)), w = 0.56, s = p.x / w + (mid - 0.5) * 0.07, up = smoothstep(-0.2, 0.2, sin(s * 3.14159)) * 2.0 - 1.0;
-  vec3 c = mix(vec3(0.074, 0.142, 0.043), vec3(0.126, 0.205, 0.066), smoothstep(0.08, 0.92, pick * 0.78 + mid * 0.22));
-  c = mix(c, vec3(0.168, 0.208, 0.077), smoothstep(0.62, 0.9, big + (pick - 0.5) * 0.4) * 0.4); c = mix(c, vec3(0.255, 0.235, 0.115), step(0.983, pick) * 0.6);
+  vec3 c = mix(vec3(0.063, 0.113, 0.047), vec3(0.106, 0.166, 0.074), smoothstep(0.08, 0.92, pick * 0.78 + mid * 0.22));
+  c = mix(c, vec3(0.134, 0.172, 0.082), smoothstep(0.62, 0.9, big + (pick - 0.5) * 0.4) * 0.4); c = mix(c, vec3(0.235, 0.215, 0.12), step(0.988, pick) * 0.5);
   c *= 1.0 + up * -look.y * 0.11 * (1.0 - smoothstep(26.0, 80.0, dist)); // laid up the strip, then back down it
   float sl = length(sun), lee = tfStand(p + sun / max(sl, 0.01) * 0.06, dist) - h; c *= (1.0 + (h - 0.6) * 0.5) * (1.0 - clamp(lee * min(sl, 1.6) * 0.45, -0.14, 0.26));
   return c * (0.94 + 0.12 * big);

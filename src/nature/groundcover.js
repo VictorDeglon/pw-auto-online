@@ -379,9 +379,9 @@ const VS_BODY = /* glsl */`
   #endif
   }
   float bv = position.y, stalk = min(aHead.x, 1.0) * max(flw, 1.0 - lawn), ba = b1 * 6.2831853, wildB = step(1.5, uKind), br = sqrt(b2) * 0.31, bl = mix(ba + (b4 - 0.5) * 2.4, ckA - ang + (b4 - 0.5) * 2.0, wildB * 0.45), tight = lawn * (1.0 - clv) * step(0.52, h1), bend = (uKind < 0.5 ? mix(mix(0.22 + 0.62 * b2 * b3, br * 1.5 + 0.08 * b3, tight), 0.75, clv * (1.0 - stalk)) : 0.1 + 0.42 * b3 * b3) * mix(1.0, 0.55, stalk) * (1.0 + wildB * 0.35 * ck2);
-  if (kept > 0.5) { bend = 0.1 + 0.34 * b2 * b3; tight = 0.0; } // (thick grass holds itself up)
+  if (kept > 0.5) { bend = 0.06 + 0.24 * b2 * b3; tight = 0.0; } // (thick grass holds itself up)
   bl += tight * 3.14159; // (a hair system's clump: some tufts draw their tips together, the others fall open, with a gap of shade between)
-  float bh = mix(mix(uKind < 0.5 ? 0.62 : 0.42, 1.0, b3), 1.12 + 0.3 * b2, stalk) * (1.0 + lawn * (1.0 - stalk) * 0.55 * step(0.955 + 0.04 * kept, b4)); if (kept > 0.5) bh = mix(bh, 1.0, 0.62); vec2 bd = vec2(cos(bl), sin(bl)); // one in twenty the mower laid over and missed
+  float bh = mix(mix(uKind < 0.5 ? 0.62 : 0.42, 1.0, b3), 1.12 + 0.3 * b2, stalk) * (1.0 + lawn * (1.0 - stalk) * 0.55 * step(0.955 + 0.04 * kept, b4)); if (kept > 0.5) bh = mix(bh, 1.0, 0.78); vec2 bd = vec2(cos(bl), sin(bl)); // one in twenty the mower laid over and missed
   vec3 p = vec3(vec2(cos(ba), sin(ba)) * br + bd * bend * bv * bv * bh, 0.0).xzy; p.y = bh * (bv - bend * 0.55 * bv * bv);
 #else
   if (uKind < 0.5) { stand = kept > 0.5 ? mix(tfStand(wp, dist), 0.62, 0.65) : clamp(tfStand(wp, dist) + pt.y * 0.28, 0.0, 1.0); if (kept > 0.5 && edge < 0.09) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); return; } }
@@ -391,7 +391,7 @@ const VS_BODY = /* glsl */`
   // the edge of the ring: clumps sink into the ground instead of dithering away
   float sink = smoothstep(0.0, 1.0, vFade) * grow * kg;
   float field = 0.0, brome = 0.0, sprout = 0.0, mustard = 0.0; // wild grass: patches of brome (lower, redder) among the oats (taller, paler); the new green; dead mustard
-  if (uKind < 0.5) { field = smoothstep(0.3, 0.6, texture2D(uLand, cuv).g); sc = mix((0.05 + 0.045 * h4) * mix(0.55, 1.75, stand), (0.045 + 0.028 * h4) * mix(0.7, 1.4, stand), field) * mix(1.0, 0.8, clv) * sink * mix(1.0, uBig, 0.22) * (1.0 + unmown * 0.9 * h2) * min(1.0, 0.7 + 0.3 * mow); if (kept > 0.5) sc = (0.066 + 0.014 * h4) * mix(0.86, 1.14, stand) * sink * mix(1.0, uBig, 0.16); p.xz *= 0.42 * (0.8 + 0.4 * h2) * uBig; p.y *= sc; }                     // mown lawn; a kept one is cut level, long enough to shade its own roots
+  if (uKind < 0.5) { field = smoothstep(0.3, 0.6, texture2D(uLand, cuv).g); sc = mix((0.05 + 0.045 * h4) * mix(0.55, 1.75, stand), (0.045 + 0.028 * h4) * mix(0.7, 1.4, stand), field) * mix(1.0, 0.8, clv) * sink * mix(1.0, uBig, 0.22) * (1.0 + unmown * 0.9 * h2) * min(1.0, 0.7 + 0.3 * mow); if (kept > 0.5) sc = (0.056 + 0.008 * h4) * mix(0.9, 1.1, stand) * sink * mix(1.0, uBig, 0.16); p.xz *= 0.42 * (0.8 + 0.4 * h2) * uBig; p.y *= sc; }                     // mown lawn; a kept one is cut level, long enough to shade its own roots
   else if (uKind > 2.5) { sc = (0.55 + 0.6 * h4) * sink; p.xz *= sc; } // a patch of gravel or twigs, half a metre to a metre across
   else if (uKind > 1.5) { brome = step(0.5, vn(wp * 0.06 + 11.0) * 0.8 + h4 * 0.2 + (cv.b - 0.5) * 0.15); float tk = (0.72 + 0.56 * vn(wp * 0.08 + 3.1)) * mix(1.0, 0.62, brome);
     // the new grass: short green tufts among the straw after the rains, thickest in the hollows and on the cooler ground
@@ -473,7 +473,7 @@ const VS_BODY = /* glsl */`
     vGC = c * (0.85 + 0.3 * h3);
   }
 #ifdef BLADES
-  vGC *= mix(uKind < 0.5 ? 0.8 : 0.72, uKind < 0.5 ? 1.2 : 1.28, b4) * (aHead.x > 1.5 ? 1.12 : 1.0); if (uKind < 0.5) vGC = mix(vGC, vec3(0.32, 0.265, 0.13), step(mix(mix(0.93, 0.975, field), 0.988, kept), b2) * 0.65);
+  vGC *= mix(uKind < 0.5 ? 0.8 + 0.08 * kept : 0.72, uKind < 0.5 ? 1.2 - 0.08 * kept : 1.28, b4) * (aHead.x > 1.5 ? 1.12 : 1.0); if (uKind < 0.5) vGC = mix(vGC, vec3(0.32, 0.265, 0.13), step(mix(mix(0.93, 0.975, field), 0.988, kept), b2) * 0.65);
   if (uKind < 0.5 && aHead.x > 1.5) vGC = clv > 0.5 ? mix(vec3(0.5, 0.42, 0.33), vec3(0.72, 0.71, 0.63), aHead.y) : mix(vec3(0.62, 0.36, 0.02), vec3(0.8, 0.6, 0.03), aHead.y); // each blade its own tone; in a lawn the odd one gone to straw (hardly any on a park's)
   vGC *= 1.0 + gleam * (uKind < 0.5 ? 0.16 : 0.42) * t + ps.z * 0.2; vLeaf = vec2(position.x * 0.5 + 0.5, aHead.x > 1.5 ? 0.95 : bv); vSeed = h4;
 #else
