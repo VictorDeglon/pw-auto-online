@@ -651,7 +651,7 @@ import { loadBiomes, BIOMES, BIOME_PLANTS } from './src/world/biomes.js';
 import { createPerfHud } from './src/ui/perfhud.js';
 import { buildCoverMap, GroundCover, scatterOnCover, loadCards } from './src/nature/groundcover.js';
 import { loadPHPlants, grassCard, groundCard } from './src/nature/phplants.js';
-import { growTrees, growShrubs, GROWN } from './src/nature/proctrees.js';
+import { growTrees, growShrubs, GROWN, __crowns } from './src/nature/proctrees.js';
 import { wildPlanner } from './src/nature/wild.js';
 import { loadRocks, loadBoulders, pickStone, createScree } from './src/nature/rocks.js';
 import { createFauna } from './src/nature/fauna.js';
@@ -3958,7 +3958,7 @@ async function plantNature() {
     for (const [k, sp] of rocks) NATURE.lib.species.set(k, sp); rockList = list;
   } catch (e) { console.warn('[nature] boulders', e); }
   await prepare(THREE, renderer, NATURE.lib.species.values()); // one draw a plant, and lighter copies for the middle distance
-  const V = NATURE.veg = new Vegetation(THREE, NATURE.lib, scene, NATURE.U, { farLayer: FAR_LAYER, reach: true }); PLANTED.add(V); SOLIDS = createSolid({ vegs: () => PLANTED, soft: (sp, h) => !(TREE_H[sp] || /^(palm|yucca|avocado)/.test(sp)) || sp === 'scruboak' || h < 2, loose: (x0, z0, x1, z1, L) => { if (COAST && COAST.strew) COAST.strew.stones(x0, z0, x1, z1, L, egg); } }); // reach: only the plants within view of you are in the buffers
+  const V = NATURE.veg = new Vegetation(THREE, NATURE.lib, scene, NATURE.U, { farLayer: FAR_LAYER, reach: true }); PLANTED.add(V); SOLIDS = createSolid({ vegs: () => PLANTED, soft: (sp, h) => h < 2 || /^(chap|scruboak)/.test(sp) || !(TREE_H[sp] || __crowns.CROWNS[sp] || /^(palm|yucca)/.test(sp)), /* (__crowns: every tree the game grows, the towns' own too) */ loose: (x0, z0, x1, z1, L) => { if (COAST && COAST.strew) COAST.strew.stones(x0, z0, x1, z1, L, egg); } }); // reach: only the plants within view of you are in the buffers
   { const cj = await CANOPY_P, L = cj && cj.trees; if (L && !D.canopy) { D.canopy = L.length / 3; const n0 = D.trees.length / 4; for (let i = 0; i < L.length; i += 3) D.trees.push(L[i] / 10, L[i + 1] / 10, 4, L[i + 2] / 10); treeWays(D.trees, BLD, { blocked: noTrunk, from: n0, breaks: false }); } }
   { const L = []; for (const c of EDGE_WALLS.values()) for (const e of c) L.push(e); if (L.length) { const n = treeWays(D.trees, [], { blocked: noTrunk, breaks: false, lines: L }); console.info('[trees] moved off a street wall', n.moved); } } // (the walls along the streets stand by now)
   const treeKey = bakeKey('trees', D.trees.length, PLANT_CLEAR.length, D.buildings.length, (D.pools || []).length, 'lanes-6'), treePre = await bakeGet(treeKey); // which trees pass the cleanup: from the last visit when it's there

@@ -6,8 +6,12 @@ import { dirname, join, resolve } from 'path';
 import { fileURLToPath } from 'url';
 import { studio } from '../world/softshot.mjs';
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..'), say = process.argv.includes('--v'), MAX = 0.12, R = 0.35;
-const S = await studio(), { THREE } = S, { createSolid } = await S.game('src/nature/solid.js'), { growOne } = await S.game('src/nature/proctrees.js'), { readGranite } = await S.game('src/nature/granite.js');
-const species = new Map(), order = [], inst = new Map(), grid = new Map(), kinds = ['oak', 'sycamore', 'eucalyptus', 'pepper', 'olive', 'jacaranda', 'willow', 'birch', 'crape'];
+const S = await studio(), { THREE } = S, { createSolid } = await S.game('src/nature/solid.js'), { growOne, __crowns } = await S.game('src/nature/proctrees.js'), { readGranite } = await S.game('src/nature/granite.js');
+const species = new Map(), order = [], inst = new Map(), grid = new Map(), kinds = ['oak', 'sycamore', 'eucalyptus', 'pepper', 'olive', 'jacaranda', 'willow', 'birch', 'crape', 'camphor', 'sweetgum', 'pistache'];
+await S.game('src/world/towns/old-poway/trees.js'); // (a town's own trees)
+{ // is every tree the game grows one to the page? (its own rule, read out of index.html: a kind it takes for brush lets you walk through its trunk)
+  const page = readFileSync(join(ROOT, 'index.html'), 'utf8'), TREE_H = new Function('return ' + page.match(/const TREE_H = (\{[^\n]*?\});/)[1])(), soft = new Function('TREE_H', '__crowns', 'return ' + page.match(/soft: (\(sp, h\) => [^\n]*?\)\)), \/\*/)[1])(TREE_H, __crowns), through = Object.keys({ ...TREE_H, ...__crowns.CROWNS }).filter(k => !/^(chap|scruboak)/.test(k) && soft(k, 6));
+  if (through.length) { console.error('you can walk through these trees:', through.join(', ')); process.exit(1); } console.log(Object.keys({ ...TREE_H, ...__crowns.CROWNS }).length + ' kinds of tree, all with trunks that stop you'); }
 const buf = readFileSync(join(ROOT, 'assets/nature/rocks/granite.bin')), stones = readGranite(THREE, buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.length));
 const put = (sp, lods, variants, list) => { species.set(sp, { lods, variants }); const A = { P: [], S: [], T: [] }; list.forEach((p, i) => { A.P.push(p.x, p.y, p.z, p.a); A.S.push(p.s); A.T.push(0, 0, 0, p.v); A.maxS = Math.max(A.maxS || 0, p.s); const k = Math.floor(p.x / 64) * 100000 + Math.floor(p.z / 64); (grid.get(k) || grid.set(k, []).get(k)).push(order.length, i); }); order.push(sp); inst.set(sp, A); };
 const box = g => { g.computeBoundingBox(); const b = g.boundingBox; return { height: b.max.y, width: Math.max(b.max.x - b.min.x, b.max.z - b.min.z) }; };
