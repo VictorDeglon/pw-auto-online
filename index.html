@@ -1248,7 +1248,7 @@ gltfLoader.setDRACOLoader(new DRACOLoader().setDecoderPath('https://cdn.jsdelivr
 }
 const SF = createSF(gltfLoader, { onUploaded: t => texMean(t), upload: t => renderer.initTexture(t), onUnload: id => { // nothing uses it any more: its template's merged copies go too (sfMerge); onUploaded: a texture's last look at its pixels (sfFar)
   const t = carProto.get('sf-' + id); carProto.delete('sf-' + id); if (!t) return;
-  for (const root of [t.body, ...t.wheels.map(w => w.mesh)]) root.traverse(o => { if (o.isMesh) { o.geometry.dispose(); if (o.material.name === 'Plain' || o.material.userData.own) o.material.dispose(); } });
+  for (const root of [t.body, ...t.wheels.flatMap(w => w.brake ? [w.mesh, w.brake] : [w.mesh])]) root.traverse(o => { if (o.isMesh) { o.geometry.dispose(); if (o.material.name === 'Plain' || o.material.userData.own) o.material.dispose(); } });
 } });
 const SF_WARM = SF.warm(['sedan', 'suv', 'pickup', 'sports', 'van', 'police'], 3); // a few of each kind of car fetched alongside the world, for the first traffic
 // a 1x1 stand-in so a material compiles with its map from the start and the real image can be swapped in later
@@ -5685,6 +5685,7 @@ function sfTemplate(name) {
   const k = CAR_SCALE * (e.s || 1), body = new THREE.Group(), wheels = [], v = new THREE.Vector3();
   const bb = sfMerge(src.getObjectByName('body') || src, new THREE.Vector3());
   body.add(bb); body.scale.setScalar(k);
+  const brakeOf = (nm, hub) => { const b = src.getObjectByName(nm.replace('wheel', 'brake')); return b ? sfMerge(b, hub) : null; }; // our own cars (tools/fleet/pack): the calipers steer with a wheel but don't spin
   for (const nm of ['wheel-front-left', 'wheel-front-right', 'wheel-back-left', 'wheel-back-right']) {
     const w = src.getObjectByName(nm); if (!w) continue;
     w.getWorldPosition(v); const mesh = sfMerge(w, v);
@@ -5694,9 +5695,11 @@ function sfTemplate(name) {
     for (const o of mesh.children) o.geometry.translate(-c.x, -c.y, -c.z);
     const hub = v.clone().add(c); if (hub.y - r < 0.01) hub.y = r + 0.01;
     let far = 0; for (const o of mesh.children) { const p = o.geometry.attributes.position; for (let i = 0; i < p.count; i++) far = Math.max(far, Math.hypot(p.getY(i), p.getZ(i))); }
-    wheels.push({ x: hub.x * k, y: hub.y * k, z: hub.z * k, front: nm.includes('front'), right: nm.includes('right'), mesh, scale: [k, k, k], still: far > r * 1.12 }); // not round (a fender or a brake in with it): spun, it would cut through the road
+    wheels.push({ x: hub.x * k, y: hub.y * k, z: hub.z * k, front: nm.includes('front'), right: nm.includes('right'), mesh, brake: brakeOf(nm, hub), scale: [k, k, k], still: far > r * 1.12 }); // not round (a fender or a brake in with it): spun, it would cut through the road
   }
-  const fm = sfFar(bb, wheels, k); if (fm) body.add(fm); // in the same frame as bb (the body's scale applies to both)
+  const lo = src.getObjectByName('body-lo'), lb = lo && sfMerge(lo, new THREE.Vector3()), lp = lb && lb.children.find(o => o.material.name === 'Body'); // our own cars bring the whole car in few triangles, wheels and all: drawn from SF_DETAIL_M on
+  if (lp) { lp.userData.lo = true; lp.userData.detail = false; lp.userData.noShadow = true; lp.visible = false; for (const o of lb.children) o.userData.detail = false; }
+  const fm = lp ? sfFar(lb, [], k) : sfFar(bb, wheels, k); if (lp) body.add(lp); if (fm) body.add(fm); // in the same frame as bb (the body's scale applies to both)
   const px = sfProxy(bb, wheels, k); if (px) body.add(px, px.shade);
   const out = new THREE.Group(), root = new THREE.Group(); root.add(body); out.add(root);
   const t = { body: out, wheels, L: e.L * CAR_SCALE, W: e.W * CAR_SCALE, H: e.H * CAR_SCALE, wr: (e.r || 0.34) * CAR_SCALE, dim: { sf: e.id } };
@@ -5705,7 +5708,7 @@ function sfTemplate(name) {
 // their own materials stay, except that the paint takes the car's colour, the glass is the game's and the lamps light up
 function sfMaterial(src, nm, tint) {
   if (nm === 'Body') {
-    const m = new THREE.MeshPhysicalMaterial({ map: src.map || null, normalMap: src.normalMap || null, roughness: SKYENV ? 0.38 : 0.32, metalness: SKYENV ? 0.3 : 0.35, clearcoat: 1, clearcoatRoughness: SKYENV ? 0.03 : 0.08, envMapIntensity: SKYENV ? 1 : 1.1 });
+    const m = new THREE.MeshPhysicalMaterial({ map: src.map || null, normalMap: src.normalMap || null, roughness: SKYENV ? 0.38 : 0.32, metalness: SKYENV ? 0.3 : 0.35, clearcoat: 1, clearcoatRoughness: SKYENV ? 0.03 : 0.08, envMapIntensity: SKYENV ? 1 : 1.1, vertexColors: !!src.vertexColors });
     m.userData.base = new THREE.Color(1, 1, 1); m.color = m.userData.base.clone().multiply(hex(tint)); return m;
   }
   if (/^Glass_/.test(nm)) return SKYENV ? new THREE.MeshPhysicalMaterial({ color: 0x0a0d10, roughness: 0.02, metalness: 0.1, clearcoat: 1, clearcoatRoughness: 0.01, envMapIntensity: 1.3, transparent: true, opacity: 0.86 })
@@ -5757,11 +5760,12 @@ function calmCar(m) {
   };
 }
 function sfLevel(m, lvl) {
-  const far = lvl === 2 && !!m.far, prox = lvl === 3 && !!m.proxy, rest = !far && !prox; // a car without a far mesh or a proxy keeps its shell
+  const far = (lvl === 2 || (lvl === 1 && !!m.lo)) && !!m.far, prox = lvl === 3 && !!m.proxy, rest = !far && !prox; // a car without a far mesh or a proxy keeps its shell
   for (const o of m.detail) hidePart(o, lvl === 0);
-  for (const o of m.shell) { o.castShadow = lvl === 0 && !m.shade; hidePart(o, m.paint.includes(o) ? !prox : rest); }
+  for (const o of m.shell) { o.castShadow = lvl === 0 && !m.shade; hidePart(o, m.paint.includes(o) && !(m.lo && far) ? !prox : rest); }
+  if (m.lo) hidePart(m.lo, far);
   if (m.far) hidePart(m.far, far); if (m.proxy) hidePart(m.proxy, prox);
-  for (const w of m.wheels) hidePart(w.piv, lvl <= 1 || (rest && lvl === 2));
+  for (const w of m.wheels) hidePart(w.piv, m.lo ? rest : lvl <= 1 || (rest && lvl === 2));
 }
 function sfLod() {
   const c = camera.position, k = GFX.lod; SF_LVL[1] = SF_FAR_M * k; SF_LVL[2] = SF_PROXY_M * k;
@@ -5819,14 +5823,14 @@ function buildCar(type, tint, model, wealth) {
   const standIn = !name || (!!want && name !== want);
   if (name) SF.use(name.slice(3)); // held while this body exists: whoever throws it away calls releaseCar (Vehicle.remove does)
   const g = new THREE.Group(), mats = new Map(), body = T.body.clone(true);
-  let far = null, proxy = null, shade = null; const paint = [];
+  let far = null, proxy = null, shade = null, lo = null; const paint = [];
   body.traverse(o => {
     if (!o.isMesh) return;
     if (o.userData.far) { far = o; return; } // shared material and geometry (sfFar)
     if (o.userData.shade) { shade = o; return; } // its shadow's stand-in (sfProxy)
     if (o.userData.proxy) { proxy = o; const pm = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.25 }); pm.userData.base = new THREE.Color(1, 1, 1); pm.color = pm.userData.base.clone().multiply(hex(tint)); pm.name = 'proxy'; o.material = pm; mats.set(pm, pm); return; } // its own paint (sfProxy)
     if (!mats.has(o.material)) { const src = o.material, nm = src.name || '', m = sfMaterial(src, nm, tint); m.name = nm; mats.set(src, m); }
-    o.material = mats.get(o.material); o.castShadow = !o.userData.noShadow;
+    o.material = mats.get(o.material); o.castShadow = !o.userData.noShadow; if (o.userData.lo) lo = o;
   });
   g.add(body);
   const detail = [], shell = []; body.traverse(o => { if (o.userData.detail) detail.push(o); else if (o.isMesh && o.castShadow && o !== shade) { shell.push(o); if (o.material.name === 'Body') paint.push(o); } });
@@ -5834,11 +5838,11 @@ function buildCar(type, tint, model, wealth) {
   for (const w of T.wheels) {
     const piv = new THREE.Group(); piv.position.set(w.x, w.y, w.z); g.add(piv);
     const wm = w.mesh.clone(); wm.scale.set(w.scale[0], w.scale[1], w.scale[2]);
-    wm.traverse(o => { if (o.isMesh) o.castShadow = false; }); piv.add(wm);
+    wm.traverse(o => { if (o.isMesh) o.castShadow = false; }); piv.add(wm); if (w.brake) { const b = w.brake.clone(); b.scale.copy(wm.scale); piv.add(b); }
     wheels.push({ piv, w: wm, front: w.front, still: !!w.still, ix: (w.front ? 0 : 2) + (w.x > 0 ? 0 : 1), rot: 0 }); // ix: its tyre in src/carphys.js (0 front left .. 3 rear right; +x is the car's left)
   }
   const beam = headlightBeam(THREE, T.L, T.W); g.add(beam); // the pool of its headlights on the road, at night
-  const M = { g, body, wheels, bars: null, beam, mats: [...mats.values()].filter(m => m.userData.base), allMats: [...mats.values()], L: T.L, W: T.W, H: T.H, wr: T.wr, model: name, want: standIn ? want : null, empty: !name, detail, shell, near: true, far: paint.length ? far : null, proxy, shade, ownSh: false, paint, lvl: 0, standIn };
+  const M = { g, body, wheels, bars: null, beam, mats: [...mats.values()].filter(m => m.userData.base), allMats: [...mats.values()], L: T.L, W: T.W, H: T.H, wr: T.wr, model: name, want: standIn ? want : null, empty: !name, detail, shell, near: true, far: paint.length ? far : null, lo: far && lo, proxy, shade, ownSh: false, paint, lvl: 0, standIn };
   if (shade) body.traverse(o => { if (o !== shade) o.castShadow = false; });
   calmCar(M);
   // The first car of a Sketchfab model brings materials no program has been built for: it joins the scene once they're
@@ -9272,6 +9276,14 @@ function trafficSim(sec, dt = 1 / 30) { // headless: traffic, peds and populatio
 let trafficT = 0;
 
 const _cog = new THREE.Vector3(), DAMAGED_CAR_S = 300;
+// a car in the water moves it: rings where it goes in, then a wake for as long as it rolls (src/world/waves.js)
+function carInWater(v, dt) {
+  const c = camera.position, W = WATER && WATER.waves; if (!W || (v.pos.x - c.x) ** 2 + (v.pos.z - c.z) ** 2 > 3600) { v.inWater = false; return; }
+  const still = v.vel.x * v.vel.x + v.vel.y * v.vel.y < 0.1; if (still && v.wetAt === v.pos.x) return; v.wetAt = v.pos.x;
+  const y = waterOver(v.pos.x, v.pos.z, v.pos.y); if (y === null || y - v.pos.y < 0.08) { v.inWater = false; return; }
+  if (!v.inWater) { v.inWater = true; W.drop(v.pos.x, v.pos.z, 1.5, 5, 1); }
+  if (!still) W.wake(v.pos.x, v.pos.z, v.vel.x, v.vel.y, 1.8, dt);
+}
 function updateVehicles(dt) {
   const f = focusPos(); updateDebris(dt);
   for (const v of vehicles.slice()) {
@@ -9362,6 +9374,7 @@ function updateVehicles(dt) {
     v.wheelRot = (v.wheelRot + fsp * dt / (v.m.wr || 0.34)) % TAU; // spec has no wr: dividing by it made every wheel NaN, so none drew
     carPose(v, fsp, dt);
     if (!v.m.two && !v.air) wheelFx(v.wfxKey || (v.wfxKey = 'v' + (++WFX_N) + ':'), v.m, v.pos.x, v.pos.y, v.pos.z, v.rotY, fsp, v.driver ? v.skid || 0 : 0, v.skidK || 0, dt);
+    if (!v.air) carInWater(v, dt);
     NIGHTL.carLights(v.m, v.driver && !v.dead ? nightAmount : 0, !!v.braking && !v.dead && !!v.driver); // lights on while someone drives it; the brake lights when they brake
     if (v.m.bars) { const on = v.siren && Math.floor(simTime * 6) % 2 === 0; v.m.bars[0].material.color.setHex(v.siren ? (on ? 0xff2020 : 0x300000) : 0x400000); v.m.bars[1].material.color.setHex(v.siren ? (!on ? 0x2050ff : 0x000830) : 0x000a40); }
   }
