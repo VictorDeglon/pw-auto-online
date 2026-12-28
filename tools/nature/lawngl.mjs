@@ -25,4 +25,4 @@ for (const [k, x, z, s] of [['oak', -22, 8, 0.9], ['jacaranda', -38, 2, 1], ['ol
 const cards = await loadCards(THREE, 'assets/pbr/atlas/', {}), GC = new GroundCover(THREE, scene, cover, land, U, { quality: 1, cards }); GC.shared.uSkyAmb.value.setRGB(0.29, 0.38, 0.52); say('laid out');
 for (const v of args) { const [n, a] = v.split(':'), [px, pz, up, tx, tz, ty, hour = 15, fov = 55] = a.split(',').map(Number), ph = (hour - 6) / 12 * Math.PI, c = new THREE.PerspectiveCamera(fov, w / h, 0.1, 2500); c.position.set(px, land(px, pz) + up, pz); c.lookAt(tx, land(tx, tz) + ty, tz); c.updateMatrixWorld(true);
   U.uSunDir.value.set(Math.cos(ph), Math.sin(ph) * 0.94, Math.sin(ph) * 0.34).normalize(); U.uSunCol.value.setRGB(1, 0.9, 0.74).multiplyScalar(3.6); U.uTime.value = 3; U.uCam.value.copy(c.position); GC.update(c); GC.view(c); G.camera.near = 0.1; await G.shoot({ eye: c.position.toArray(), at: [tx, land(tx, tz) + ty, tz], fov, hour, out: `${OUT}/${n}.jpg` }); }
-say('done'); process.exit(process.exitCode || 0);
+say('done, at most', Math.round(process.resourceUsage().maxRSS / 1024), 'MB'); process.exit(process.exitCode || 0);
