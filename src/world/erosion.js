@@ -11,7 +11,7 @@
 //   const E = await loadErosion(THREE, { hgw, hgh })     null when the map isn't there or the GPU can't hold it (then the ground is as it was)
 //   E.settle({ land, mesh, keep })                       leaves out every cell built on since: pressed under a road, cut finer (a shore), or keep(i, j)
 //   E.clipmap({ mesh, normal, xOf, zOf, materials })     -> { group, update(px, py) }  px, py: you, in cells
-import { imagePixels } from '../pixels.js';
+import { imagePixels } from '../pixels.js'; import { dropPixels } from '../lean.js';
 
 const S = 4, STEP = 0.02; // posts a cell; metres a step of the map
 export const ERO_U = { gEro: { value: null }, gEroN: { value: [1, 1, 0] }, gClip: { value: [0, 0, 0, 0] }, gFine: { value: [0, 0, 0, 0] } }; // gEroN: posts across and down, 1 when there is a map; gClip: the cells the nested grids cover, gFine: the ones the finest cover
@@ -68,7 +68,7 @@ export async function loadErosion(THREE, { hgw, hgh, maxTexture = 8192, base = '
     for (let j = 0; j < hgh - 1; j++) for (let i = 0; i < CW; i++) if (!on[j * CW + i]) for (let y = 0; y <= S; y++) { const o = (j * S + y) * W + i * S; for (let x = 0; x <= S; x++) d[o + x] = 0; } // a cell's rim stays put when its neighbour does
     for (let y = 0; y < H; y++) { const cj = Math.min(hgh - 2, y >> 2), fy = Math.min(b.height - 1, y >> 1); for (let x = 0; x < W; x++) { const o = y * W + x; T[o * 2] = d[o] + 128; T[o * 2 + 1] = on[cj * CW + Math.min(CW - 1, x >> 2)] ? Math.max(1, fx[(fy * b.width + Math.min(b.width - 1, x >> 1)) * 4]) : 0; } }
     const t = new THREE.DataTexture(T, W, H, THREE.RGFormat, THREE.UnsignedByteType); t.unpackAlignment = 1; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.name = 'erosion'; t.needsUpdate = true;
-    E.tex = ERO_U.gEro.value = t; ERO_U.gEroN.value = [W, H, 1]; return E.cells;
+    E.tex = ERO_U.gEro.value = dropPixels(t); ERO_U.gEroN.value = [W, H, 1]; return E.cells;
   };
   E.clipmap = opts => clipmap(THREE, E, hgw, hgh, opts); return E;
 }

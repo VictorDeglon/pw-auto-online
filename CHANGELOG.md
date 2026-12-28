@@ -8,8 +8,24 @@ update you ship**, and add an entry here at the same time:
 
 `0.0.0` is the first commit. The numbers below were assigned afterwards, one per day of work in the git history.
 
+## Unreleased
+
+- **A camera that stays with you:** closer over the shoulder, closer still indoors. It stays in the room you're in, follows you through
+  the door, and never goes through a wall however you turn.
+
 ## 0.16.0 (2026-12-28) Fresh Map
 
+- **One city:** the towns now run into each other. 466,000 real houses stand on the county's streets that were empty, and small makeshift
+  grids of homes, workshops, storage and farms fill the open land in between, joined to the real roads.
+- **Wider islands:** the halves of the bigger roads part between crossings, with trees, sage, flowers and boulders between them; palms by the
+  coast, jacaranda in the city, oaks inland.
+- **New street lamps:** four kinds, modelled down to the wire and the glass: cool LED heads, sodium cobra heads, old low-pressure boxes and
+  globes in the old quarters.
+- **Signs you can read:** hundreds of new signs with proper lettering, each faded, rusted or bent by its own years; road signs throw your
+  headlights back at night.
+- **Roads with depth:** cracks go down into the stone, lane paint is worn and grimy but still there, and no seams show.
+- **Better ground:** dry brown leaves, tan granite, creeks with a lace of bubbles where they drop.
+- **Level bridges:** decks that run side by side meet at one height, and the road onto a bridge flattens out before the joint.
 - **Towns built by hand:** Old Poway Park and its railway, Poway's neighbourhoods, the lakes and hills of the north,
   Rancho Bernardo and the coast each have their own buildings, signs, plants and wear.
 - **Houses that open:** front doors, garage doors and the doors between rooms swing, and there are rooms behind them.

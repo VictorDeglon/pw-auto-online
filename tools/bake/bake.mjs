@@ -1,0 +1,10 @@
+// Works out once what a player's first visit would have to (src/bakecache.js): loads the game headless without any kept results, takes what it stored and writes it to assets/bake/, with a stamp of the files it came from (stamp.mjs).
+//   node tools/bake/bake.mjs               about 4 minutes and 6 GB; run it on the exact files of a release, before the packs are built
+import { spawnSync } from 'child_process'; import { mkdtempSync, readdirSync, readFileSync, writeFileSync, mkdirSync, rmSync, existsSync } from 'fs'; import { tmpdir } from 'os'; import { createHash } from 'crypto'; import { join, dirname, resolve } from 'path'; import { fileURLToPath } from 'url'; import { stamp } from './stamp.mjs';
+const R = resolve(dirname(fileURLToPath(import.meta.url)), '../..'), T = mkdtempSync(join(tmpdir(), 'bake-')), before = stamp(R), OUT = join(R, 'assets/bake');
+const r = spawnSync(process.execPath, [join(R, 'tools/perf/bench.mjs'), '--gfx', 'medium', '--label', 'bake', '--bake', T, '--timeout', '1500', '--out', T], { stdio: 'inherit', env: { ...process.env } }); if (r.status !== 0) { console.error('the load failed: nothing written'); process.exit(1); }
+if (stamp(R) !== before) { console.error('the files changed meanwhile: nothing written'); process.exit(1); }
+const L = JSON.parse(readFileSync(join(T, 'keys.json'), 'utf8')), files = {}; if (!L.length) { console.error('nothing was kept'); process.exit(1); }
+if (existsSync(OUT)) for (const f of readdirSync(OUT)) if (/\.(bin|json)$/.test(f)) rmSync(join(OUT, f)); mkdirSync(OUT, { recursive: true });
+for (const { key, file } of L) { const b = readFileSync(join(T, file)), [name, , ...parts] = key.split('|'), f = `${name}-${createHash('sha256').update(b).digest('hex').slice(0, 8)}.bin`; writeFileSync(join(OUT, f), b); files[name] = { file: f, parts: parts.join('|') }; console.log(name.padEnd(12), (b.length / 1048576).toFixed(2), 'MB'); }
+writeFileSync(join(OUT, 'index.json'), JSON.stringify({ stamp: before, files }, null, 1) + '\n'); rmSync(T, { recursive: true, force: true }); console.log('stamp', before);

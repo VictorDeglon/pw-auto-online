@@ -98,6 +98,8 @@ Real Poway, at real scale, in sun-baked colour. Nothing toy-like, nothing plasti
     packs over loading doors, the school caged jars by its doors and banks of floodlights that light the grass (they multiply what's there: a
     chalk line stays a chalk line). One house lamp in six is off, one in thirty flickers
   - filaments are warm (2700 K), packs and floodlights cold; a lamp you can walk up to throws its own light on its wall
+  - in the towns round Poway the eight nearest lamps are real lights on the buildings (`src/world/towns/ring/lamplight.js`): plaster shows its trowel marks
+    and tile its joints under them, moon or no moon. Light painted on is added to a surface, never multiplied with it: five times nothing is dark
 - **Everything has been used** (`src/patina.js`; indoors `src/world/roommat.js`): no surface is one flat colour. Every material carries a layer
   scanned from real ones: fine grain, hairline scratches, dust with lint in it, finger marks, what rain has run down. How much depends on what it is:
   brushed steel shows its lines, car paint only hairlines when the sun is near them, galvanised poles their streaks, rubber and stone almost nothing
@@ -132,6 +134,12 @@ Real Poway, at real scale, in sun-baked colour. Nothing toy-like, nothing plasti
 - **Long drives:** a house that stands far back has a drive all the way to its street or lane (`src/world/longdrives.js`):
   one car wide, round houses, pools and steep ground, square onto the road, its mailbox at the end. Never a slab that stops
   in the brush. Fences, trails and street walls open where a drive goes through.
+- **Trees and what people built** (`src/world/treeways.js`): a tree never stands through a fence, a wall or a roof. Where one grew in a fence line
+  the fence gave way: boards snapped and leaning, a rail hanging, vinyl cracked off its post, blocks pushed out and lying at the foot, the gap as wide
+  as the trunk needed. A crown beside a building is fitted to the room there is: turned, set smaller, or left out.
+- **Kept lawns** (`src/nature/kept.js`): Rancho Bernardo waters, feeds and mows. Its lawns are thick tall fescue, a deep green (never lime), cut level,
+  with the mower's passes in them and a spade's cut along every walk, drive and bed: a dark finger-wide trench, then grass. No clover, no worn
+  patches, no dry edges; one blade in a hundred has gone to straw. The rest of the map keeps the dry lawns described below.
 - **Trails that are really there** (`src/world/trails.js`) run where they run in life: Espola Road's is decomposed granite on
   the west side behind a lodge-pole fence. Elsewhere country roads get one by chance.
 - **Trail markers:** a squared timber post where each trail meets a street, a rider, a walker and a bicycle cut in it.
@@ -279,6 +287,9 @@ horizon line, not in leather, wood, badges or emoji.
 ## World rules
 
 - Real scale: people 1.75 m, cars their real size, roads their real width. Camera 56°.
+- The camera (`src/camera.js`) keeps near you: over the shoulder at 3.7 m on foot, 2.25 m in a room, 7.8 m behind a car. It's
+  a ball swept out from your head, so nothing solid is ever between you two; it's in the room you're in and follows you
+  through doors.
 - **Roads are the real ones, lane for lane** (`data/roads.json` from OpenStreetMap, `tools/world/roadlanes.py`; `src/world/lanes.js`).
   One cross-section per road decides its width, paint, medians, turn lanes, the traffic's lanes and the signal heads, so they
   can't disagree. Where the map doesn't say, it goes by the street's class; nothing wider than fits between the houses.
@@ -540,6 +551,8 @@ horizon line, not in leather, wood, badges or emoji.
   - a sign's age is its place times what it is made of and who keeps it: stop, speed and school signs hardly age, a bank's and a clinic's are kept,
     a liquor store's, a workshop's and a watch sign's are not. Faded, streaked under the bolts, stickered, bent, and always readable
   - by night neither a lit face nor sheeting in your headlights outshines its own words
+  - along the way (`src/world/wayside.js`, the whole county): a warning as far ahead as the State asks before a real bend or dip, arrows on the outside of a
+    tight one, limits, parking plates down main streets, watch signs where people live, deer, rocks and fire season in the back country, a city's name at its line
 - **Business signs** (`src/world/bizsigns.js`): every business that isn't a storefront in a centre (those have their
   own, `src/world/shops.js`) wears its name: channel letters or a lit cabinet over its door, on its street front, in a
   face chosen by trade (as storefronts are). The names are made up and sound local (an invented place word with the
@@ -752,7 +765,11 @@ Tried out on paper, steel and clay. Nothing here adds blood or wounds; what a hi
   with steps sloping to the deep end; the water itself is a Fresnel mirror over the shell, which turns turquoise with
   depth and carries the sun's caustics. Some are lit at night. Cast coping, a light concrete deck, the ground and grass
   cut out round each pool (`setPoolHoles`, `src/nature/ground.js`).
-- **Lakes** (`src/world/lakes.js`): dark and cold under many small flat waves, never bright blue. Waves cross it with the wind, smaller in the
+- **Lakes** (`src/world/lakes.js`): under many small flat waves the colour of the sky a good way up, deeper and greyer than the sky itself. In a photograph from the
+  hill above Lake Poway's spit the water is (75, 129, 181) at the far side and (78, 131, 181) nearer by, under a sky of (177, 217, 240) low down: never near black, never
+  turquoise. Wind-roughened water is no mirror: hills lie in it as a soft smear, or not at all at noon, never as a sharp picture and never as dots.
+  At the edge it is clear: the sand itself with the sun's net of light on it, then a dull olive-teal at a metre, then lost in the blue by three, with no line anywhere
+  and never emerald. Waves cross it with the wind, smaller in the
   lee and near the shore, with gusts darkening it in patches and calm slicks between them; whitecaps when it blows, rings
   where rain lands, foam lapping along the edge. The land always meets the water in a bank: the ground slopes down
   under it with no gap, step or water standing proud. From the water out: the bed seen through clear shallows, wet dark
