@@ -284,9 +284,9 @@ export function createCarMods(THREE) {
     const rimC = RIM_COLORS[P.rims | 0][1];
     for (const w of m.wheels) w.w.traverse(o => {
       if (!o.isMesh || Array.isArray(o.material) || o.userData.tuning) return;
-      if (!o.userData.ownMat) { o.material = o.material.clone(); o.userData.ownMat = true; o.userData.base = o.material.color.clone(); }
+      if (!o.userData.ownMat) { o.material = o.material.clone(); o.userData.ownMat = true; o.userData.base = o.material.color.clone(); o.userData.mr = [o.material.metalness, o.material.roughness]; }
       const b0 = o.userData.base; if (b0.r * 0.3 + b0.g * 0.6 + b0.b * 0.1 < 0.18) return; // the tyre stays rubber
-      o.material.color.copy(rimC != null ? new THREE.Color(rimC) : b0); o.material.metalness = rimC === 0xd8dde2 || rimC === 0xd4a017 ? 0.95 : rimC != null ? 0.6 : 0.1; o.material.roughness = rimC != null ? 0.22 : 0.6;
+      o.material.color.copy(rimC != null ? new THREE.Color(rimC) : b0); o.material.metalness = rimC === 0xd8dde2 || rimC === 0xd4a017 ? 0.95 : rimC != null ? 0.6 : o.material.vertexColors ? o.userData.mr[0] : 0.1; o.material.roughness = rimC != null ? 0.22 : o.material.vertexColors ? o.userData.mr[1] : 0.6; /* our own cars' stock rims keep their metal */
     });
     fitRims(m, look.rimStyle | 0, rimC);
     // parts and livery

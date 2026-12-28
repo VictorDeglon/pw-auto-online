@@ -287,6 +287,9 @@ horizon line, not in leather, wood, badges or emoji.
 ## World rules
 
 - Real scale: people 1.75 m, cars their real size, roads their real width. Camera 56°.
+- The camera (`src/camera.js`) keeps near you: over the shoulder at 3.7 m on foot, 2.25 m in a room, 7.8 m behind a car. It's
+  a ball swept out from your head, so nothing solid is ever between you two; it's in the room you're in and follows you
+  through doors.
 - **Roads are the real ones, lane for lane** (`data/roads.json` from OpenStreetMap, `tools/world/roadlanes.py`; `src/world/lanes.js`).
   One cross-section per road decides its width, paint, medians, turn lanes, the traffic's lanes and the signal heads, so they
   can't disagree. Where the map doesn't say, it goes by the street's class; nothing wider than fits between the houses.
@@ -548,6 +551,8 @@ horizon line, not in leather, wood, badges or emoji.
   - a sign's age is its place times what it is made of and who keeps it: stop, speed and school signs hardly age, a bank's and a clinic's are kept,
     a liquor store's, a workshop's and a watch sign's are not. Faded, streaked under the bolts, stickered, bent, and always readable
   - by night neither a lit face nor sheeting in your headlights outshines its own words
+  - along the way (`src/world/wayside.js`, the whole county): a warning as far ahead as the State asks before a real bend or dip, arrows on the outside of a
+    tight one, limits, parking plates down main streets, watch signs where people live, deer, rocks and fire season in the back country, a city's name at its line
 - **Business signs** (`src/world/bizsigns.js`): every business that isn't a storefront in a centre (those have their
   own, `src/world/shops.js`) wears its name: channel letters or a lit cabinet over its door, on its street front, in a
   face chosen by trade (as storefronts are). The names are made up and sound local (an invented place word with the

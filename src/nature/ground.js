@@ -18,7 +18,7 @@
 // Beyond ~500 m the textures give way to the same layers' colours (far off, dark wild ground takes the colour of the
 // chaparral on it). Outside the photo coverage ("outer hills") the same layers are driven by procedural chaparral /
 // grassland patches instead of the photo.
-import { imagePixels } from '../pixels.js';
+import { imagePixels } from '../pixels.js'; import { LEAN, dropPixels } from '../lean.js';
 import { ERO_U, ERO_GLSL } from '../world/erosion.js';
 import { PAINT_U, PAINT_GLSL } from './paint.js';
 import { BIOMES, BIOME_LOOK, BIOME_DEBUG } from '../world/biomes.js';
@@ -29,7 +29,7 @@ const MEANS = { soil: [0.2968, 0.1629, 0.0735], dry: [0.0525, 0.0676, 0.0102], l
 const TILE = [2.6, 1.6, 1.4, 1.8, 3.4, 2.4, 2.4, 3.1, 1.5, 1.9]; // metres per texture repeat
 
 async function loadArray(THREE, renderer, url, layers, srgb) {
-  const img = await imagePixels(url); // decoded and read back in a worker (src/pixels.js)
+  const img = await imagePixels(url, LEAN.ground); // decoded and read back in a worker (src/pixels.js)
   const w = img.width, h = img.height / layers;
   const data = new Uint8Array(img.data.buffer);
   const t = new THREE.DataArrayTexture(data, w, h, layers);
@@ -37,7 +37,7 @@ async function loadArray(THREE, renderer, url, layers, srgb) {
   t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter;
   t.generateMipmaps = true; t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   if (srgb) t.colorSpace = THREE.SRGBColorSpace;
-  t.needsUpdate = true; return t;
+  t.needsUpdate = true; return dropPixels(t);
 }
 
 export async function loadGround(THREE, renderer, base = 'assets/nature/') {
@@ -79,7 +79,7 @@ uniform float gEdgeOn; uniform vec4 gEdge; uniform float gEdgeW; uniform float g
 uniform sampler2D gLand; uniform float gLandOn; uniform vec4 gLandR;
 #ifndef USE_MAP // (ground with no photo of its own: its colours from the map's middle, nothing painted)
 uniform sampler2D gTint;
-vec4 paintAt(vec2 p) { return vec4(0.0); }
+vec4 paintAt(vec2 p) { return vec4(0.0); } float keptAt(vec2 p) { return 0.0; } float keptLawn(vec4 land) { return 0.0; }
 #else
 ${PAINT_GLSL}
 #endif
@@ -233,7 +233,26 @@ vec3 turf(vec2 p, float field, vec2 look, float dist, vec2 sun, float pick, floa
 }
 `;
 export const BLADES_ON = { value: 0 }; // 1 where lawns are drawn as blades (groundcover.js sets it): what shows between them is then their shade
-export const HOLE_U = { gHoles: { value: null }, gHoleP: { value: null }, gHoleR: { value: [0, 0, 16, 0] }, gHoleOn: { value: 0 } };
+// An Apple chip takes 16 pictures in a fragment shader and refuses one with more: no ground at all, and no word of it but
+// in the console. So what is only read texel by texel (the pools' cut-outs, the pads, the biomes: RGBA8; the pools' and the
+// pads' tables: floats) lies side by side in two pictures, not five. tools/perf/samplers.js counts them.
+//   lay('holes' | 'pads' | 'bio', THREE, { data, w, h })      lay('holeT' | 'padT', ...)     put in, or replaced
+export const GRID_U = { gGrid: { value: null }, gTable: { value: null }, gGridA: { value: [0, 0, 0, 0] }, gGridB: { value: [0, 0, 0, 0] } }; // where each starts: A holes (x, y), biomes (x, y); B pads (x, y), the two tables' first rows
+const GRID_GLSL = /* glsl */`
+#ifndef GRID_GLSL
+#define GRID_GLSL
+uniform highp sampler2D gGrid; uniform highp sampler2D gTable; uniform vec4 gGridA, gGridB;
+#endif
+`;
+const laid = {};
+function lay(name, THREE, piece) {
+  laid[name] = piece; const flat = !name.endsWith('T'), none = { w: 0, h: 0 }, P = flat ? [laid.holes || none, laid.bio || none, laid.pads || none] : [laid.holeT || none, none, laid.padT || none], [a, b, c] = P;
+  const W = Math.max(a.w + b.w, c.w), top = Math.max(a.h, b.h), H = top + c.h, all = new (flat ? Uint8Array : Float32Array)(W * H * 4);
+  const put = (p, x, y) => { for (let j = 0; j < p.h; j++) all.set(p.data.subarray(j * p.w * 4, (j + 1) * p.w * 4), ((y + j) * W + x) * 4); }; put(a, 0, 0); put(b, a.w, 0); put(c, 0, top);
+  const t = new THREE.DataTexture(all, W, H, THREE.RGBAFormat, flat ? THREE.UnsignedByteType : THREE.FloatType); t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; t.needsUpdate = true; t.name = flat ? 'ground:grids' : 'ground:tables';
+  const U = GRID_U[flat ? 'gGrid' : 'gTable']; if (U.value) U.value.dispose(); U.value = dropPixels(t); if (flat) { GRID_U.gGridA.value = [0, 0, a.w, 0]; GRID_U.gGridB.value = [0, top, GRID_U.gGridB.value[2], GRID_U.gGridB.value[3]]; } else GRID_U.gGridB.value = [GRID_U.gGridB.value[0], GRID_U.gGridB.value[1], 0, top];
+}
+export const HOLE_U = { ...GRID_U, gHoleR: { value: [0, 0, 16, 0] }, gHoleOn: { value: 0 } };
 // tracks pressed into soft sand (src/world/tracks.js): a texture following the player, R the dent, G the sand pushed up
 // beside it; the ground darkens in the dents and takes their slopes
 // the beaches (src/world/water.js keeps them current): the ocean's field of signed distance to the waterline round
@@ -244,15 +263,15 @@ const TRACK_GLSL = /* glsl */`
 uniform sampler2D gTrk; uniform vec4 gTrkWin;
 vec2 trkAt(vec2 p) { vec2 uv = (p - gTrkWin.xy) / gTrkWin.z; if (gTrkWin.w < 0.5 || uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) return vec2(0.0); return texture2D(gTrk, uv).rg; }
 float trkH(vec2 p) { vec2 t = trkAt(p); return (t.g * 0.7 - t.r) * 0.1; } // metres: down in the rut, up on its berm`;
-export const HOLE_GLSL = /* glsl */`
-uniform sampler2D gHoles, gHoleP; uniform vec4 gHoleR; uniform float gHoleOn;
+export const HOLE_GLSL = GRID_GLSL + /* glsl */`
+uniform vec4 gHoleR; uniform float gHoleOn;
 float poolHole(vec2 p, float m) { // m: extra margin (the grass also keeps off the deck)
   if (gHoleOn < 0.5) return 0.0;
   vec2 g = (p - gHoleR.xy) / gHoleR.z; if (g.x < 0.0 || g.y < 0.0 || g.x >= gHoleR.w || g.y >= gHoleR.w) return 0.0;
-  vec4 c = floor(texture2D(gHoles, (floor(g) + 0.5) / gHoleR.w) * 255.0 + 0.5);
+  vec4 c = floor(texelFetch(gGrid, ivec2(g) + ivec2(gGridA.xy), 0) * 255.0 + 0.5);
   for (int k = 0; k < 2; k++) {
     float id = (k == 0 ? c.r * 256.0 + c.g : c.b * 256.0 + c.a) - 1.0; if (id < 0.0) continue;
-    int t = int(id) * 2; vec4 a = texelFetch(gHoleP, ivec2(t % 1024, t / 1024), 0), b = texelFetch(gHoleP, ivec2((t + 1) % 1024, (t + 1) / 1024), 0);
+    int t = int(id) * 2; vec4 a = texelFetch(gTable, ivec2(t % 1024, t / 1024 + int(gGridB.z)), 0), b = texelFetch(gTable, ivec2((t + 1) % 1024, (t + 1) / 1024 + int(gGridB.z)), 0);
     if (m > 1.0 && b.z > 0.5) continue; // (the grass: this place has a ground of its own)
     vec2 d = p - a.xy, l = vec2(d.x * b.x + d.y * b.y, -d.x * b.y + d.y * b.x);
     if (abs(l.x) < a.z + m && abs(l.y) < a.w + m) return 1.0;
@@ -264,9 +283,9 @@ float poolHole(vec2 p, float m) { // m: extra margin (the grass also keeps off t
 // ground only: the walls along a pad's edge stand vertical. A grid texture (RGBA8 texels, two pad numbers each, up
 // to four texels a 16 m cell) and a table of the pads (centre, half sizes, along, level, rounded corners).
 //   setPadCuts(THREE, PADS.cuts())
-export const PAD_U = { gPads: { value: null }, gPadP: { value: null }, gPadR: { value: [0, 0, 16, 0] }, gPadN: { value: [0, 0, 2] }, gPadOn: { value: 0 } };
-export const PAD_GLSL = /* glsl */`
-uniform sampler2D gPads, gPadP; uniform vec4 gPadR; uniform vec3 gPadN; uniform float gPadOn;
+export const PAD_U = { ...GRID_U, gPadR: { value: [0, 0, 16, 0] }, gPadN: { value: [0, 0, 2] }, gPadOn: { value: 0 } };
+export const PAD_GLSL = GRID_GLSL + /* glsl */`
+uniform vec4 gPadR; uniform vec3 gPadN; uniform float gPadOn;
 float padCut(vec3 p, vec3 n) { // 1: inside a pad, and not at its level
   if (gPadOn < 0.5 || normalize(n).y < 0.3) return 0.0;
   vec2 g = (p.xz - gPadR.xy) / gPadR.z; if (g.x < 0.0 || g.y < 0.0 || g.x >= gPadN.x || g.y >= gPadN.y) return 0.0;
@@ -274,10 +293,10 @@ float padCut(vec3 p, vec3 n) { // 1: inside a pad, and not at its level
   int W = int(gPadN.z);
   for (int h = 0; h < 4; h++) {
     if (h >= W) break;
-    vec4 e = floor(texelFetch(gPads, ivec2(c.x * W + h, c.y), 0) * 255.0 + 0.5);
+    vec4 e = floor(texelFetch(gGrid, ivec2(c.x * W + h, c.y) + ivec2(gGridB.xy), 0) * 255.0 + 0.5);
     for (int k = 0; k < 2; k++) {
       float id = (k == 0 ? e.r * 256.0 + e.g : e.b * 256.0 + e.a) - 1.0; if (id < 0.0) return 0.0;
-      int t = int(id) * 2; vec4 a = texelFetch(gPadP, ivec2(t % 1024, t / 1024), 0), b = texelFetch(gPadP, ivec2((t + 1) % 1024, (t + 1) / 1024), 0);
+      int t = int(id) * 2; vec4 a = texelFetch(gTable, ivec2(t % 1024, t / 1024 + int(gGridB.w)), 0), b = texelFetch(gTable, ivec2((t + 1) % 1024, (t + 1) / 1024 + int(gGridB.w)), 0);
       vec2 d = p.xz - a.xy, l = vec2(dot(d, b.xy), d.x * b.y - d.y * b.x);
       if (abs(l.x) >= a.z || abs(l.y) >= a.w) continue;
       if (b.w < 0.0) { // an apron: a height at each corner (src/world/pads.js cuts)
@@ -292,9 +311,8 @@ float padCut(vec3 p, vec3 n) { // 1: inside a pad, and not at its level
   return 0.0;
 }`;
 export function setPadCuts(THREE, { grid, nx, nz, slots, rect, table }) {
-  const gt = new THREE.DataTexture(grid, nx * slots / 2, nz, THREE.RGBAFormat, THREE.UnsignedByteType); gt.magFilter = gt.minFilter = THREE.NearestFilter; gt.generateMipmaps = false; gt.needsUpdate = true;
-  const pt = new THREE.DataTexture(table, 1024, table.length / 4096, THREE.RGBAFormat, THREE.FloatType); pt.magFilter = pt.minFilter = THREE.NearestFilter; pt.generateMipmaps = false; pt.needsUpdate = true;
-  PAD_U.gPads.value = gt; PAD_U.gPadP.value = pt; PAD_U.gPadR.value = [rect[0], rect[1], rect[2], 0]; PAD_U.gPadN.value = [nx, nz, slots / 2]; PAD_U.gPadOn.value = 1;
+  lay('pads', THREE, { data: grid, w: nx * slots / 2, h: nz }); lay('padT', THREE, { data: table, w: 1024, h: table.length / 4096 });
+  PAD_U.gPadR.value = [rect[0], rect[1], rect[2], 0]; PAD_U.gPadN.value = [nx, nz, slots / 2]; PAD_U.gPadOn.value = 1;
 }
 export function setPoolHoles(THREE, pools, cell = 16, margin = 0.3) {
   if (!pools.length) return;
@@ -309,9 +327,8 @@ export function setPoolHoles(THREE, pools, cell = 16, margin = 0.3) {
       if (!G[o] && !G[o + 1]) { G[o] = id >> 8; G[o + 1] = id & 255; } else if (!G[o + 2] && !G[o + 3]) { G[o + 2] = id >> 8; G[o + 3] = id & 255; }
     }
   });
-  const gt = new THREE.DataTexture(G, N, N, THREE.RGBAFormat, THREE.UnsignedByteType); gt.magFilter = gt.minFilter = THREE.NearestFilter; gt.generateMipmaps = false; gt.needsUpdate = true;
-  const pt = new THREE.DataTexture(P, 1024, P.length / 4096, THREE.RGBAFormat, THREE.FloatType); pt.magFilter = pt.minFilter = THREE.NearestFilter; pt.generateMipmaps = false; pt.needsUpdate = true;
-  HOLE_U.gHoles.value = gt; HOLE_U.gHoleP.value = pt; HOLE_U.gHoleR.value = [x0, z0, cell, N]; HOLE_U.gHoleOn.value = 1;
+  lay('holes', THREE, { data: G, w: N, h: N }); lay('holeT', THREE, { data: P, w: 1024, h: P.length / 4096 });
+  HOLE_U.gHoleR.value = [x0, z0, cell, N]; HOLE_U.gHoleOn.value = 1;
 }
 
 // What grows where (src/world/biomes.js): the biome map and each biome's look in one RGBA8 texture (the terrain is
@@ -319,7 +336,7 @@ export function setPoolHoles(THREE, pools, cell = 16, margin = 0.3) {
 // biome (canopy tint + rocky, grass tint + shrub, soil tint + sage, rock tint + trees, the debug colour; tints / 2.5).
 //   setBiomes(THREE, BM, { half })   BM: loadBiomes(); half: every other cell (62.5 m), for the light presets
 //   BIO_U.gBioDbg.value = 1 | 2      ?dbg=biome (each biome flat), ?dbg=slope (red rock, green grass, blue scrub)
-export const BIO_U = { gBio: { value: null }, gBioR: { value: [0, 0, 1, 0] }, gBioN: { value: [1, 1] }, gBioDbg: { value: 0 } };
+export const BIO_U = { ...GRID_U, gBioR: { value: [0, 0, 1, 0] }, gBioN: { value: [1, 1] }, gBioDbg: { value: 0 } };
 export function setBiomes(THREE, BM, { half = false } = {}) {
   let { w, h, data, cell } = BM;
   if (half) { const w2 = w >> 1, h2 = h >> 1, d2 = new Uint8Array(w2 * h2); for (let j = 0; j < h2; j++) for (let i = 0; i < w2; i++) d2[j * w2 + i] = data[j * 2 * w + i * 2]; w = w2; h = h2; data = d2; cell *= 2; }
@@ -329,16 +346,14 @@ export function setBiomes(THREE, BM, { half = false } = {}) {
     const L = BIOME_LOOK[k], o = (h * tw + id * 5) * 4, t = c => c.map(v => q(v / 2.5));
     buf.set([...t(L.canopy), q(L.rocky), ...t(L.dry), q(L.shrub), ...t(L.soil), q(L.sage), ...t(L.rock), q(L.trees), ...BIOME_DEBUG[k], 255], o);
   });
-  const tex = new THREE.DataTexture(buf, tw, h + 1, THREE.RGBAFormat, THREE.UnsignedByteType);
-  tex.magFilter = tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false; tex.needsUpdate = true;
-  if (BIO_U.gBio.value) BIO_U.gBio.value.dispose();
-  BIO_U.gBio.value = tex; BIO_U.gBioR.value = [BM.x0, BM.z0, cell, 1]; BIO_U.gBioN.value = [w, h];
+  lay('bio', THREE, { data: buf, w: tw, h: h + 1 });
+  BIO_U.gBioR.value = [BM.x0, BM.z0, cell, 1]; BIO_U.gBioN.value = [w, h];
 }
-const BIO_GLSL = /* glsl */`
-uniform sampler2D gBio; uniform vec4 gBioR; uniform vec2 gBioN; uniform float gBioDbg;
+const BIO_GLSL = GRID_GLSL + /* glsl */`
+uniform vec4 gBioR; uniform vec2 gBioN; uniform float gBioDbg;
 vec4 bA, bB, bC, bD; vec3 bE; // the look here: canopy + rocky, grass + shrub, soil + sage, rock + trees, debug colour
 int bioAt(ivec2 c) {
-  c = clamp(c, ivec2(0), ivec2(gBioN) - 1); vec4 t = texelFetch(gBio, ivec2(c.x >> 2, c.y), 0); int k = c.x & 3;
+  c = clamp(c, ivec2(0), ivec2(gBioN) - 1); vec4 t = texelFetch(gGrid, ivec2(c.x >> 2, c.y) + ivec2(gGridA.zw), 0); int k = c.x & 3;
   return int((k == 0 ? t.r : k == 1 ? t.g : k == 2 ? t.b : t.a) * 255.0 + 0.5);
 }
 // two cells a little apart along noise-warped lines, averaged: a biome's edge frays and wanders over ~80 m, never
@@ -350,8 +365,8 @@ void bioLook(vec2 p) {
   vec4 a = vec4(0), b = vec4(0), c = vec4(0), d = vec4(0), e = vec4(0); int row = int(gBioN.y);
   for (int s = 0; s < 2; s++) {
     int id = bioAt(ivec2(floor(q + (s == 0 ? wv : vec2(0.5) - wv * 0.6)))) * 5;
-    a += texelFetch(gBio, ivec2(id, row), 0); b += texelFetch(gBio, ivec2(id + 1, row), 0); c += texelFetch(gBio, ivec2(id + 2, row), 0);
-    d += texelFetch(gBio, ivec2(id + 3, row), 0); e += texelFetch(gBio, ivec2(id + 4, row), 0);
+    a += texelFetch(gGrid, ivec2(id, row) + ivec2(gGridA.zw), 0); b += texelFetch(gGrid, ivec2(id + 1, row) + ivec2(gGridA.zw), 0); c += texelFetch(gGrid, ivec2(id + 2, row) + ivec2(gGridA.zw), 0);
+    d += texelFetch(gGrid, ivec2(id + 3, row) + ivec2(gGridA.zw), 0); e += texelFetch(gGrid, ivec2(id + 4, row) + ivec2(gGridA.zw), 0);
   }
   const vec4 K = vec4(1.25, 1.25, 1.25, 0.5); bA = a * K; bB = b * K; bC = c * K; bD = d * K; bE = e.rgb * 0.5;
 }`;

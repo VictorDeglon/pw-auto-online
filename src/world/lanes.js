@@ -184,7 +184,8 @@ export function applyLanes(D, R, { clear, density }) {
   for (const r of A.roads) D.roads.push(r); for (const e of A.edges) D.edges.push(e);
   const er = [...R.edges, ...A.er], rr = [...R.roads, ...A.rr];
   // a new street that meets an old one in its middle: the old road gets a point there (junctions are found by the points they share)
-  for (const r of A.roads) { if (r[1] > 5) continue; const p = r[3]; for (const e of [0, p.length - 2]) { const x = p[e], z = p[e + 1]; for (let j = 0; j < nR; j++) { const q = D.roads[j], o = q[3]; if (q[1] > 5) continue; let hit = -1;
+  const box = new Float64Array(nR * 4); for (let j = 0; j < nR; j++) { const o = D.roads[j][3]; let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (let k = 0; k < o.length; k += 2) { if (o[k] < x0) x0 = o[k]; if (o[k] > x1) x1 = o[k]; if (o[k + 1] < z0) z0 = o[k + 1]; if (o[k + 1] > z1) z1 = o[k + 1]; } box[j * 4] = x0 - 0.6; box[j * 4 + 1] = z0 - 0.6; box[j * 4 + 2] = x1 + 0.6; box[j * 4 + 3] = z1 + 0.6; } // (only the roads whose box the end is in: a few of thousands)
+  for (const r of A.roads) { if (r[1] > 5) continue; const p = r[3]; for (const e of [0, p.length - 2]) { const x = p[e], z = p[e + 1]; for (let j = 0; j < nR; j++) { if (x < box[j * 4] || z < box[j * 4 + 1] || x > box[j * 4 + 2] || z > box[j * 4 + 3]) continue; const q = D.roads[j], o = q[3]; if (q[1] > 5) continue; let hit = -1;
     for (let k = 0; k + 3 < o.length; k += 2) { const ax = o[k], az = o[k + 1], dx = o[k + 2] - ax, dz = o[k + 3] - az; if (Math.hypot(ax - x, az - z) < 0.6 || Math.hypot(ax + dx - x, az + dz - z) < 0.6) { hit = -1; break; } const u = ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1); if (u > 0 && u < 1 && Math.hypot(ax + dx * u - x, az + dz * u - z) < 0.5) hit = k + 2; }
     if (hit > 0) o.splice(hit, 0, x, z); } } }
   // and the old edge is cut there

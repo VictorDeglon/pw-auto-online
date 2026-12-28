@@ -12,10 +12,14 @@
 // hang off it), punch, phase. Animation: idle / walk / run / sprint chosen from speed, plus talk and wave.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { leanLoader } from './lean.js';
 import { clone as skClone } from 'three/addons/utils/SkeletonUtils.js';
 import { person, nameAll } from './people.js';
 import { dress as looks } from './people/looks.js'; // people made by tools/humans/people (Marco): their skin, hair and eyes,
-import { live } from './people/life.js';            // and what moves their faces
+import { live } from './people/life.js';            // and what moves their faces,
+import { joints } from './people/joints.js';        // the helper joints that keep their limbs round,
+import { coat } from './people/coat.js';            // and a jacket that is worn over them
+import { hero } from './people/hero.js';
 import { splitSkin, dress } from './wardrobe.js'; // a skin can carry a look: "Male_Adult_18~a2104…" (src/wardrobe.js)
 export { splitSkin };
 
@@ -69,14 +73,21 @@ async function loadClip(loader, s, c) {
 }
 // the rest of the clips (crouch, cheer, dance, laugh, listen, talk2, look, injured, stroll), fetched in the background
 export async function loadExtraClips() {
-  if (HUMANS.mx && !HUMANS.mx.moreIn) { HUMANS.mx.moreIn = true; const loader = new GLTFLoader(); await Promise.all(['m', 'f'].map(s => loadPack(loader, s, 'more'))); return; }
+  if (HUMANS.mx && !HUMANS.mx.moreIn) { HUMANS.mx.moreIn = true; const loader = leanLoader(THREE, new GLTFLoader(), 1024); await Promise.all(['m', 'f'].map(s => loadPack(loader, s, 'more'))); return; }
   if (!HUMANS.extra || !HUMANS.extra.length) return;
-  const loader = new GLTFLoader(), list = HUMANS.extra; HUMANS.extra = [];
+  const loader = leanLoader(THREE, new GLTFLoader(), 1024), list = HUMANS.extra; HUMANS.extra = [];
   for (const c of list) await Promise.all(['m', 'f'].map(s => loadClip(loader, s, c)));
 }
-export function hasClip(r, k) { return !!(r && (r.actions[k] || (HUMANS.clips[r.sex] || {})[k])); }
+export function hasClip(r, k) { return !!(r && (r.actions[k] || mine(r, k) || (HUMANS.clips[r.sex] || {})[k])); }
+// movements of one person's own (outlaws.json "clips": a file of animations made for that body by tools/humans/anim). P.own: whole movements, played instead of everyone's of that name;
+// P.pack.layers: gestures, laid over whatever the legs do (src/people/hero.js); P.pack.facts: what each is (its ground speed, when it leaves the ground and lands, where the hands hold on)
+const mine = (r, k) => r && r.proto && r.proto.own && r.proto.own[k], factOf = (r, k) => mine(r, k) && r.proto.pack.facts[k];
+async function addPack(P, a) {
+  if (!a || !a.clips) return P; try { const g = await leanLoader(THREE, new GLTFLoader(), 1024).loadAsync(BASE + a.clips), facts = (g.scene.userData || {}).moves || {}; P.own = {}; P.pack = { facts, layers: new Map(), moved: new Set() }; for (const c of g.animations) { for (const t of c.tracks) P.pack.moved.add(t.name.split('.')[0]); if ((facts[c.name] || {}).layer) P.pack.layers.set(c.name, c); else P.own[c.name] = c; } }
+  catch (e) { console.warn('[humans] moves', a.clips, e); } return P;
+}
 export async function loadHumans(opts = {}) {
-  const loader = new GLTFLoader(), poolSize = opts.pool ?? 14;
+  const loader = leanLoader(THREE, new GLTFLoader(), 1024), poolSize = opts.pool ?? 14;
   const res = await fetch(BASE + 'manifest.json'); if (!res.ok) throw new Error('humans manifest: HTTP ' + res.status);
   const man = await res.json(); HUMANS.manifest = man;
   // the outlaws join the list; the first of them is the skin a new player starts in
@@ -126,7 +137,7 @@ function protoOf(g, a) { const P = { root: prep(g.scene), sex: (a || {}).sex || 
 async function addLevels(P, a) {
   if (!a || !a.lods) return P; const bone = new Map(); let home = null; P.root.traverse(o => { if (o.isBone) bone.set(o.name, o); if (o.isSkinnedMesh) { o.userData.level = 0; home = home || o.parent; } });
   await Promise.all(a.lods.map(async (f, i) => { try {
-    const g = await new GLTFLoader().loadAsync(BASE + f), ms = []; g.scene.traverse(o => { if (o.isSkinnedMesh) ms.push(o); }); if (a.live) looks(g.scene);
+    const g = await leanLoader(THREE, new GLTFLoader(), 1024).loadAsync(BASE + f), ms = []; g.scene.traverse(o => { if (o.isSkinnedMesh) ms.push(o); }); if (a.live) looks(g.scene);
     for (const m of ms) { const S = m.skeleton, B = S.bones.map(b => bone.get(b.name)); if (B.some(b => !b)) throw new Error('a bone is missing in ' + f); if (!S.pw) S.pw = new THREE.Skeleton(B, S.boneInverses); m.userData.level = i + 1; m.castShadow = m.name !== 'eyes'; m.receiveShadow = true; m.frustumCulled = false; home.add(m); m.bind(S.pw, m.bindMatrix); }
     P.levels = Math.max(P.levels || 0, i + 1);
   } catch (e) { console.warn('[humans] level', f, e); } }));
@@ -137,11 +148,11 @@ const FAR = [8, 26];
 function level(r) {
   const v = HUMANS.view; let k = 0;
   if (v && r.g.parent === v.scene) { const d = v.camera.position.distanceTo(r.g.position) * Math.tan(v.camera.fov * Math.PI / 360) * 1.6; while (k < r.proto.levels && d > FAR[k] * (r.level > k ? 0.9 : 1)) k++; } // (a little give, so nobody flickers between two)
-  if (k !== r.level) { r.level = k; for (const m of r.tiers) m.visible = m.userData.level === k; }
+  if (k !== r.level) { r.level = k; for (const m of r.tiers) m.visible = m.userData.level === k && !m.userData.off; }
 }
 async function loadAvatar(loader, n) {
   const a = HUMANS.manifest.avatars.find(x => x.name === n);
-  try { const g = await loader.loadAsync(fileOf(a || { name: n })); HUMANS.proto.set(n, await addLevels(protoOf(g, a), a)); }
+  try { const g = await loader.loadAsync(fileOf(a || { name: n })); const P = protoOf(g, a); await Promise.all([addLevels(P, a), addPack(P, a)]); HUMANS.proto.set(n, P); }
   catch (e) { console.warn('[humans] avatar', n, e); }
 }
 function fillPools(skip) {
@@ -167,7 +178,7 @@ export function ensureAvatar(name) {
   if (pending.has(name)) return pending.get(name);
   const info = HUMANS.manifest.avatars.find(a => a.name === name);
   const ref = info.file && REF[info.sex || 'm'] !== name ? ensureAvatar(REF[info.sex || 'm']) : null; // an outlaw: the body its clips come from, in first
-  const p = new GLTFLoader().loadAsync(fileOf(info)).then(async g => { const P = await addLevels(protoOf(g, info), info); if (HUMANS.prepare) await HUMANS.prepare(P.root); if (ref) await ref; HUMANS.proto.set(name, P); return true; }) // prepare: index.html builds its shaders first
+  const p = leanLoader(THREE, new GLTFLoader(), 1024).loadAsync(fileOf(info)).then(async g => { const P = protoOf(g, info); await Promise.all([addLevels(P, info), addPack(P, info)]); if (HUMANS.prepare) await HUMANS.prepare(P.root); if (ref) await ref; HUMANS.proto.set(name, P); return true; }) // prepare: index.html builds its shaders first
     .catch(e => { console.warn('[humans] avatar', name, e); return false; }).finally(() => pending.delete(name));
   pending.set(name, p); return p;
 }
@@ -202,6 +213,11 @@ export function pickAvatar(kind) {
   return pool[Math.floor(Math.random() * pool.length)];
 }
 
+// The jackets worn over a body (src/people/coat.js), moved once a frame when everyone has been posed: the game calls this just before it draws.
+// wind: THREE.Vector3, m/s, or nothing. Only those near enough to be drawn at the first level of detail cost anything.
+const COATS = new Set();
+export function tickCoats(dt, wind) { for (const r of COATS) if (r.g.parent) r.coat.update(dt, wind); }
+
 // gun / phone: meshes to put in the right hand (the caller's existing prop meshes)
 export function makeHuman(skin, props = {}) {
   const { avatar: name, look } = splitSkin(skin);
@@ -213,10 +229,10 @@ export function makeHuman(skin, props = {}) {
   const r = { human: true, name, sex: HUMANS.clips[P.sex] && Object.keys(HUMANS.clips[P.sex]).length ? P.sex : 'm', g, body, inst, mixer, actions, cur: null, once: null, idleK: IDLES[Math.floor(Math.random() * IDLES.length)], armR, armL: new THREE.Group(), legL: new THREE.Group(), legR: new THREE.Group(), phase: Math.random() * 10, punch: 0, gun: props.gun || new THREE.Object3D(), phone: props.phone || new THREE.Object3D() };
   const holder = new THREE.Group(); holder.add(r.gun); r.gun.position.set(0, 0, 0.08); r.gun.rotation.set(0, 0, 0); g.add(holder); r.gun = holder; // placed by holdWeapon
   r.phone.position.set(0.05, 0, 0.03); armR.add(r.phone);
-  r.proto = P; warmProto(P);
+  r.proto = P; warmProto(P); if (P.own) { r.hero = hero(r, P.pack, { reach, holdWeapon, playOnce }); r.idleK = 'idle'; }
   if (P.live || P.levels) { // one skeleton for all the meshes that share one (clone gives each its own, and each would send its bones to the graphics card), a face that moves, a level of detail
     const by = new Map(); r.tiers = []; inst.traverse(o => { if (!o.isSkinnedMesh) return; const S = by.get(o.skeleton.boneInverses); if (S) o.bind(S, o.bindMatrix); else by.set(o.skeleton.boneInverses, o.skeleton); if (P.levels) r.tiers.push(o); });
-    if (P.levels) level(r); if (P.live) r.life = live(inst, { seed: 1 + Math.floor(Math.random() * 1e6) });
+    if (P.levels) level(r); if (P.live) { r.life = live(inst, { seed: 1 + Math.floor(Math.random() * 1e6) }); joints(inst); r.coat = coat(r); if (r.coat && r.coat.mesh) COATS.add(r); if (P.levels) { r.level = undefined; level(r); } }
   }
   setAction(r, 'idle', 0); r.mixer.setTime(Math.random() * 3); quietBones(inst);
   if (look) try { dress(THREE, r, P.root, look); } catch (e) { console.warn('[wardrobe]', e); } // hats, glasses, chains, bags; height and build
@@ -251,30 +267,31 @@ export function fastSkeletons(THREE) {
 export function speak(r, text) { return r && r.life ? r.life.say(text) : 0; }
 // a rig that's gone for good: its skeleton's bone texture is the GPU's to free (one per character, never shared)
 export function freeHuman(r) {
-  if (!r || !r.human) return;
+  if (!r || !r.human) return; COATS.delete(r); if (r.coat && r.coat.mesh) r.coat.mesh.geometry.dispose();
   r.g.traverse(o => { if (o.isSkinnedMesh && o.skeleton) o.skeleton.dispose(); });
   if (r.mixer) { r.mixer.stopAllAction(); r.mixer.uncacheRoot(r.inst); }
 }
 
 // the clip a rig plays for a key: women walk their own walk, outlaws swagger (when those clips are in)
 const ALIAS = { f: { walk: 'fwalk' }, outlaw: { walk: 'swagger' } }, IDLES = ['idle', 'idle', 'idle2', 'idle3', 'bored']; // ('look' turns the whole body round: a pose, not an idle)
-function clipKey(r, k) { const a = (ALIAS[r.proto && r.proto.retarget ? 'outlaw' : r.sex] || {})[k]; return a && (HUMANS.clips[r.sex] || {})[a] ? a : k; }
+function clipKey(r, k) { if (mine(r, k)) return k; const a = (ALIAS[r.proto && r.proto.retarget ? 'outlaw' : r.sex] || {})[k]; return a && (HUMANS.clips[r.sex] || {})[a] ? a : k; }
+const onceOf = (r, k) => { const f = factOf(r, k); return f ? !f.loop : HUMANS.once.has(k); }, phOf = (r, k) => mine(r, k) ? 0 : PH[k]; // (one's own gaits all start as the left heel comes down)
 function makeAction(r, k, budget) { // made when first wanted (clips that arrived after this rig was made too); budget: see clipFor
   const ck = clipKey(r, k), c = r.proto ? clipFor(r.proto, ck, HUMANS.clips[r.sex] || {}, budget) : (HUMANS.clips[r.sex] || {})[ck]; if (!c) return null;
-  const a = r.actions[k] = r.mixer.clipAction(c); if (HUMANS.once.has(ck)) { a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; }
+  const a = r.actions[k] = r.mixer.clipAction(c); if (onceOf(r, ck)) { a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; }
   return a;
 }
 // where each looping gait plants its left foot, as a part of its cycle (measured on the reference bodies): going from
 // one gait to another, the next starts at the same point of the stride instead of from its first frame
 const PH = { walk: 0.27, fwalk: 0.21, swagger: 0.26, cowgirl: 0.23, run: 0.24, jog: 0.74, sprint: 0.22, stroll: 0.26, crouchwalk: 0.26, injured: 0.55, drunk: 0.7, textwalk: 0.41,
   pistolwalk: 0.21, pistolrun: 0.2, riflewalk: 0.27, riflerun: 0.24, walkback: 0.78, strafeL: 0.29, strafeR: 0.68 };
-const inStep = (a, ka, b, kb) => (((a.time / a.getClip().duration - PH[ka] + PH[kb]) % 1 + 1) % 1) * b.getClip().duration; // b's time, in step with a
+const inStep = (r, a, ka, b, kb) => (((a.time / a.getClip().duration - phOf(r, ka) + phOf(r, kb)) % 1 + 1) % 1) * b.getClip().duration; // b's time, in step with a
 function setAction(r, k, fade = 0.25, budget) {
   if (!r.actions[k] && !makeAction(r, k, budget)) { if (k === 'idle' || (!r.actions.idle && !makeAction(r, 'idle'))) return; k = 'idle'; } // no such clip: stand
   if (r.cur === k) return;
   const next = r.actions[k], prev = r.cur && r.actions[r.cur]; if (!next) return; // (nothing to play it from yet)
   next.reset(); next.setEffectiveWeight(1); next.play();
-  if (prev && PH[r.cur] !== undefined && PH[k] !== undefined) next.time = inStep(prev, r.cur, next, k); // gait to gait: in step
+  if (prev && PH[r.cur] !== undefined && PH[k] !== undefined) next.time = inStep(r, prev, r.cur, next, k); // gait to gait: in step
   if (prev && fade > 0) prev.crossFadeTo(next, fade, false); else if (prev) prev.setEffectiveWeight(0);
   r.cur = k;
 }
@@ -284,19 +301,21 @@ function setAction(r, k, fade = 0.25, budget) {
 // hold (stay on the last frame until another one-shot or stopOnce: a body that fell). r.onceN counts them, so the game
 // can tell other players (src/online/remote.js plays the same ones).
 export function playOnce(r, k, o = {}) {
+  if (r && r.hero && r.proto.pack.layers.has(k) && o.g) return r.hero.do(k, { over: true }); // (a gesture another player's game says he made)
   if (!r || !r.human || !hasClip(r, k)) return false;
   if (r.cur === k) r.cur = null; // the same move again: from the top
   setAction(r, k, o.fade ?? 0.1);
   const a = r.actions[k]; if (!a || r.cur !== k) return false;
+  if (mine(r, k)) o = { hold: o.hold, fade: o.fade, out: o.out ?? 0.18, from: o.mine && o.from, speed: o.mine && o.speed }; // (what part of a clip to play was worked out for everyone else's)
   const dur = a.getClip().duration, to = Math.min(1, o.to ?? 1); a.time = (o.from || 0) * dur; a.timeScale = o.speed || 1;
-  if (to < 1) { a.setLoop(THREE.LoopRepeat, Infinity); a.clampWhenFinished = false; } else if (HUMANS.once.has(clipKey(r, k))) { a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; }
+  if (to < 1) { a.setLoop(THREE.LoopRepeat, Infinity); a.clampWhenFinished = false; } else if (onceOf(r, clipKey(r, k))) { a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; }
   r.once = { k, end: to * dur, out: o.hold ? 0 : o.out ?? 0.15, hold: !!o.hold }; r.onceK = k; r.onceO = o; r.onceN = (r.onceN || 0) + 1;
   return true;
 }
 export function stopOnce(r) { if (r && r.once) r.once = null; }
 // the ground a walk or run clip covers at its own pace (m/s, measured by tools/humans/mixamo.mjs), so feet don't slide
 const V0 = { walk: 1.35, run: 3.6, sprint: 5.6, stroll: 1.05, injured: 3 }; // the Rocketbox clips'
-const paceOf = (r, k) => { const ck = clipKey(r, k); return (HUMANS.mx && HUMANS.mx.v[ck]) || V0[k] || 1.4; };
+const paceOf = (r, k) => { const f = factOf(r, k); if (f && f.v) return f.v; const ck = clipKey(r, k); return (HUMANS.mx && HUMANS.mx.v[ck]) || V0[k] || 1.4; };
 // what to play for a speed and a mode: standing still, a mode is a pose or an emote (wave, cheer, dance, sit, …) when
 // there's a clip of that name; moving, it picks the gait. r.longGun: the gun in hand is a long one; r.strafe: -1 left,
 // 1 right, 2 backwards (aiming while moving)
@@ -312,7 +331,7 @@ function pick(r, speed, mode) {
     if (mode && has(mode)) return mode;
     return has(r.idleK) ? r.idleK : 'idle';
   }
-  const gait = speed < 2.6 ? 'walk' : speed < 5.2 ? 'run' : 'sprint', or = (k, fb = gait) => has(k) ? k : fb;
+  const gait = r.hero ? speed < 1.1 && has('stroll') ? 'stroll' : speed < 2.25 ? 'walk' : speed < 4.45 ? 'run' : 'sprint' : speed < 2.6 ? 'walk' : speed < 5.2 ? 'run' : 'sprint', or = (k, fb = gait) => has(k) ? k : fb;
   if (mode === 'aim') return r.strafe === -1 ? or('strafeL') : r.strafe === 1 ? or('strafeR') : r.strafe === 2 ? or('walkback') : speed < 2.6 ? or(r.longGun ? 'riflewalk' : 'pistolwalk') : or(r.longGun ? 'riflerun' : 'pistolrun');
   if (mode === 'swim') return or('swim');
   if (mode === 'crouch') return or('crouchwalk');
@@ -326,9 +345,9 @@ function pick(r, speed, mode) {
 const PUNCHES = [['punch', { from: 0.48, to: 0.8, speed: 1.3 }], ['hook', { from: 0.38, to: 0.64, speed: 1.3 }], ['uppercut', { from: 0.2, to: 0.75, speed: 1.4 }], ['punch', { from: 0.48, to: 0.8, speed: 1.3 }], ['kick', { from: 0.15, to: 0.75, speed: 1.4 }]];
 // near the speed where one gait gives way to the next, both play, weighted across the band (a walk breaks into a run,
 // a run opens into a sprint), in step and at one cadence: [the other gait, its weight] or null
-const BAND = [['walk', 'run', 2.05, 3.15], ['run', 'sprint', 4.6, 5.8]];
+const BAND = [['walk', 'run', 2.05, 3.15], ['run', 'sprint', 4.6, 5.8]], MYBAND = [['stroll', 'walk', 0.85, 1.35], ['walk', 'run', 1.85, 2.65], ['run', 'sprint', 3.8, 5.1]];
 function pairOf(r, k, speed) {
-  for (const [a, b, lo, hi] of BAND) if ((k === a || k === b) && speed > lo && speed < hi && hasClip(r, a) && hasClip(r, b)) { const t = (speed - lo) / (hi - lo), w = t * t * (3 - 2 * t); return k === a ? [b, w] : [a, 1 - w]; }
+  for (const [a, b, lo, hi] of r.hero ? MYBAND : BAND) if ((k === a || k === b) && speed > lo && speed < hi && hasClip(r, a) && hasClip(r, b)) { const t = (speed - lo) / (hi - lo), w = t * t * (3 - 2 * t); return k === a ? [b, w] : [a, 1 - w]; }
   return null;
 }
 function letGo(r) { const o = r.loco2 && r.actions[r.loco2]; if (o && r.loco2 !== r.cur) o.fadeOut(0.2); r.loco2 = null; }
@@ -342,10 +361,10 @@ export function animHuman(r, speed, dt, mode) {
   }
   let k2 = null;
   if (!k) {
-    k = pick(r, speed, mode); if (speed >= 0.25 && ((HUMANS.mx && HUMANS.mx.v[clipKey(r, k)]) || V0[k])) ts = speed / paceOf(r, k); // gaits keep pace with the ground
+    k = pick(r, speed, mode); if (speed >= 0.25 && ((factOf(r, k) || {}).v || (HUMANS.mx && HUMANS.mx.v[clipKey(r, k)]) || V0[k])) ts = speed / paceOf(r, k); // gaits keep pace with the ground
     const pair = !mode && speed >= 0.25 ? pairOf(r, k, speed) : null;
     if (pair && r.cur === pair[0] && r.loco2 === k && r.actions[k]) { r.cur = k; r.loco2 = pair[0]; } // past the band's middle: the two swap places, no fade (both are playing)
-    else setAction(r, k, r.cur && r.actions[r.cur] && HUMANS.once.has(clipKey(r, r.cur)) ? 0.2 : 0.25, 4); // (an outlaw's clip not made yet: 4 ms of it a frame, in the idle meanwhile)
+    else setAction(r, k, r.cur && r.actions[r.cur] && onceOf(r, clipKey(r, r.cur)) ? 0.2 : r.hero && /^idle/.test(k) && /^idle/.test(r.cur) ? 0.9 : 0.25, 4); // (an outlaw's clip not made yet: 4 ms of it a frame, in the idle meanwhile)
     const a = r.actions[r.cur];
     if (pair && r.cur === k && a) {
       k2 = pair[0]; const b = r.actions[k2] || makeAction(r, k2, 4);
@@ -354,19 +373,21 @@ export function animHuman(r, speed, dt, mode) {
         const w2 = pair[1], d1 = a.getClip().duration, d2 = b.getClip().duration, fade = a.weight > 0 ? Math.min(1, a.getEffectiveWeight() / a.weight) : 1;
         const f = (1 - w2) * speed / paceOf(r, k) / d1 + w2 * speed / paceOf(r, k2) / d2; // strides a second: between the two
         a.weight = 1 - w2; b.weight = w2 * fade; a.timeScale = Math.min(2.2, Math.max(0.5, f * d1)); b.timeScale = a.timeScale * d2 / d1;
-        b.time = inStep(a, k, b, k2);
+        b.time = inStep(r, a, k, b, k2);
       } else k2 = null;
     }
     if (!k2) { if (a && a.weight !== 1 && r.loco2) a.weight = 1; k = r.cur || k; if (r.actions[k]) r.actions[k].timeScale = Math.min(2.2, Math.max(0.5, ts)); }
   }
   if (r.loco2 && r.loco2 !== k2) { letGo(r); const a = r.actions[r.cur]; if (a && a.weight !== 1) a.weight = 1; }
-  r.mixer.update(dt);
+  if (r.hero) r.hero.before(); r.mixer.update(dt); if (r.hero) r.hero.after(dt);
   if (r.tiers) level(r); if (r.life) { r.life.out(!!(r.once && r.once.hold && /^die/.test(r.once.k))); r.life.update(dt, !r.level); } // blinks, breath, glances, words (src/people/life.js)
   r.phone.visible = mode === 'phone';
   if (r.punch > 0) r.punch -= dt;
   if (r.ownAim) return; // the player's arms are posed by the game with the camera's aim
   if (mode === 'hands') { handsUp(r); return; }
-  if (mode === 'aim') holdWeapon(r, _t.set(Math.sin(r.g.rotation.y), 0, Math.cos(r.g.rotation.y)), { twoHand: true, grip: 0.12, dt });
+  if (r.hero && (mode === 'aim' || r.gun.visible)) { const on = r.hero.weapon('x', { long: r.longGun, aim: mode === 'aim', dt }); r.hero.hold(mode === 'aim' ? _t.set(Math.sin(r.g.rotation.y), 0, Math.cos(r.g.rotation.y)).clone() : null, { twoHand: true, grip: r.longGun ? 0.35 : 0.06, dt }); if (r.guns) r.gun.visible = !!on; }
+  else if (mode === 'aim') holdWeapon(r, _t.set(Math.sin(r.g.rotation.y), 0, Math.cos(r.g.rotation.y)), { twoHand: true, grip: 0.12, dt });
+  else if (r.hero && r.hero.gun) r.hero.weapon(null, { dt });
   else if (r.gun.visible) holdWeapon(r, null, { dt });
 }
 
@@ -422,6 +443,7 @@ function alignOf(P, S, T) { // per Biped bone name: the turn that makes the outl
 // budget (ms): how long this call may work. A clip left half done carries on at the next call (the warm-up below fills
 // them in spare moments); without a budget it's finished there and then. A long dance is ~800 frames of the whole rig.
 function clipFor(P, k, clips, budget = Infinity) {
+  if (P.own && P.own[k]) return P.own[k];
   if (!P.retarget) return clips[k] || null;
   if (P.clips[k]) return P.clips[k];
   const c = clips[k] || (HUMANS.clips.m || {})[k]; if (!c) return null;
@@ -492,7 +514,7 @@ const NOT_OUTLAW = new Set([...Object.keys(ALIAS.outlaw), ...Object.values(ALIAS
 function warmProto(P) {
   if (!P || !P.retarget || P.warmed || !HUMANS.mx) return;
   P.warmed = true;
-  for (const k of HUMANS.mx.packs.core || []) if (!P.clips[k] && !NOT_OUTLAW.has(k) && ((HUMANS.clips[P.sex] || {})[k] || (HUMANS.clips.m || {})[k])) WARM.push([P, k]);
+  for (const k of HUMANS.mx.packs.core || []) if (!P.clips[k] && !(P.own && P.own[k]) && !NOT_OUTLAW.has(k) && ((HUMANS.clips[P.sex] || {})[k] || (HUMANS.clips.m || {})[k])) WARM.push([P, k]);
   if (!warmOn && WARM.length) { warmOn = true; warmStep(); }
 }
 function warmStep() {

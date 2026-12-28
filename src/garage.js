@@ -162,5 +162,5 @@ export function createGarages({ THREE, scene, K, ROOMS, heightAt, addPoly, clear
   function roomAt(x, z, y) { const S = near(x, z); if (!S) return null; const [u, v] = local(S, x, z); return Math.abs(u) < W - T && v > T * 0.5 && v < D - T && (y === undefined || (y > S.y - 1 && y < S.y + AG.H)) ? S : null; }
   function clampCam(S, v) { v.y = Math.max(S.y + 0.3, Math.min(S.y + AG.H - 0.9, v.y)); }
   function lampsIn(S) { return [[-2.0, BAY - 2.0], [2.0, BAY + 2.0], [2.0, BAY - 2.0], [-2.0, BAY + 2.0]].map(([x, z]) => { const [wx, wz] = world(S, x, z); return { x: wx, y: S.y + AG.H - 0.6, z: wz }; }); }
-  return { build, update, floorAt, roomAt, clampCam, lampsIn, list };
+  return { build, update, floorAt, roomAt, clampCam, lampsIn, list, H: AG.H };
 }
