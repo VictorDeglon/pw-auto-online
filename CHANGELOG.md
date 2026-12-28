@@ -12,7 +12,7 @@ update you ship**, and add an entry here at the same time:
 
 - **Smoother on small computers:** the game holds much less in memory and spreads its building work over more frames, so there are fewer
   and shorter hitches. Pictures are packed by the graphics chip as they arrive, at the same quality.
-- **A quicker first visit:** the hillside lots and the towns' planting come ready-made now, not only the land.
+- **A quicker first visit:** the towns' planting comes ready-made now, not only the land.
 - **Cars that turn when you turn:** quicker steering, more grip and more pull. Hits go by weight: your car takes the knock, stays on the
   ground and stops, where a tap from behind online could push it down the whole street.
 - **Marco's arms:** hands and sleeves stay out of his body when he climbs, his hair and jacket no longer turn pale against the sun, and

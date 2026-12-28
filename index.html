@@ -4340,25 +4340,28 @@ function piecesOf(p, cuts) {
 }
 // a junction corner's curb return (src/world/roadsurface.js planJunctions): asphalt filling the old square corner up to
 // the return, the gutter and the curb round it, and in town the sidewalk carried round the corner
-function paveCorner(c) {
+function paveCorner(c) { for (const _ of paveCornerSteps(c)); }
+function* paveCornerSteps(c) {
   const ch = chunkAt(c.x, c.z), a0 = Math.atan2(c.ta[1] - c.cz, c.ta[0] - c.cx); let da = Math.atan2(c.tb[1] - c.cz, c.tb[0] - c.cx) - a0;
   if (da > Math.PI) da -= Math.PI * 2; if (da < -Math.PI) da += Math.PI * 2; // the short way round: the side facing the junction
   const N = Math.max(4, arcN(c.R + PAN, da)), at = (k, r) => { const a = a0 + da * k / N; return [c.cx + Math.cos(a) * r, c.cz + Math.sin(a) * r]; };
   { const far = Math.hypot(c.ta[0] - c.qx, c.ta[1] - c.qz), M = 1 + Math.max(1, Math.min(6, Math.ceil(far / 1.6))), W = [1, 1, 1], pt = (k, m) => { if (m < 2) return at(k, c.R + m * 0.45); const p = at(k, c.R + 0.45), t = (m - 1) / (M - 1); return [p[0] + (c.qx - p[0]) * t, p[1] + (c.qz - p[1]) * t]; }; // (in rows out from the return, the first under the gutter pan corner for corner, so the pan lies on it)
-    for (let k = 0; k < N; k++) for (let m = 0; m < M; m++) { const a = pt(k, m), b = pt(k + 1, m), d = pt(k, m + 1); if (Math.abs((b[0] - a[0]) * (d[1] - a[1]) - (b[1] - a[1]) * (d[0] - a[0])) < 1e-4) continue; if (m === M - 1) groundTri(ch.road, a[0], a[1], b[0], b[1], c.qx, c.qz, ROAD_TOP, W); else { const e = pt(k + 1, m + 1); groundTri(ch.road, a[0], a[1], b[0], b[1], e[0], e[1], ROAD_TOP, W); groundTri(ch.road, a[0], a[1], e[0], e[1], d[0], d[1], ROAD_TOP, W); } } }
+    for (let k = 0; k < N; k++) { if (k % 3 === 2) yield; for (let m = 0; m < M; m++) { const a = pt(k, m), b = pt(k + 1, m), d = pt(k, m + 1); if (Math.abs((b[0] - a[0]) * (d[1] - a[1]) - (b[1] - a[1]) * (d[0] - a[0])) < 1e-4) continue; if (m === M - 1) groundTri(ch.road, a[0], a[1], b[0], b[1], c.qx, c.qz, ROAD_TOP, W); else { const e = pt(k + 1, m + 1); groundTri(ch.road, a[0], a[1], b[0], b[1], e[0], e[1], ROAD_TOP, W); groundTri(ch.road, a[0], a[1], e[0], e[1], d[0], d[1], ROAD_TOP, W); } } } }
+  yield;
   if (!c.town) return;
   const ring = (gb, r0, r1, lift, col) => { for (let k = 0; k < N; k++) { const a = at(k, r0), b = at(k + 1, r0), d = at(k, r1), e = at(k + 1, r1); const wd = Math.abs(r1 - r0), v0 = Math.abs(da) * c.R * k / N, v1 = Math.abs(da) * c.R * (k + 1) / N; groundTri(gb, a[0], a[1], b[0], b[1], e[0], e[1], lift, col, [-1, v0], [-1, v1], [-1 - wd, v1]); groundTri(gb, a[0], a[1], e[0], e[1], d[0], d[1], lift, col, [-1, v0], [-1 - wd, v1], [-1 - wd, v0]); } };
-  ring(ch.side, c.R, c.R + PAN, 0.07, PAN_C); if (c.xg) crossGutter(c.xg); // the gutter pan, on the road side, and the cross gutter over a side street's mouth
+  ring(ch.side, c.R, c.R + PAN, 0.07, PAN_C); if (c.xg) crossGutter(c.xg); yield; // the gutter pan, on the road side, and the cross gutter over a side street's mouth
   // the walk, in columns round the curve; a corner with a ramp (src/world/roadsurface.js planRamp) has straight ones along the
   // ramp's sides and its flares' (sl: metres off its middle line), with rows at the curb, the ramp's top and the walk's back
   const Q = c.ramp; // the pad of raised domes at the ramp's foot, set into it: yellow on most, brick red on some; the oldest ramps have none (under -90 across: the walk's shader draws it)
   const hue = Q ? Math.abs(Math.sin(c.x * 12.9 + c.z * 78.2) * 43758.5) % 1 : 1, PAD = hue < 0.62 ? [0.86, 0.5, 0.03] : hue < 0.74 ? [0.32, 0.08, 0.05] : null;
-  walkRound().corner(ch.side, c, PAD);
+  yield* walkRound().cornerSteps(ch.side, c, PAD); yield;
   if (AER.ground) { // the ground inside the corner, from the walk's back edge down to the block's (as apron() does along a street)
     // in rings a metre or so apart, each corner at the built ground's height (the mesh is held down under the road, so it dips here) with the ground's own slope, so it's one smooth shoulder: two wide rings made a creased, stepped fan
     const r0 = Math.max(0.3, c.R - c.sw + 0.04), M = Math.max(2, Math.min(7, Math.ceil(r0 / 1.1))), yAt = (x, z) => { const m = meshAt(x, z), b = builtAt(x, z); return m === null || m === undefined ? b : Math.max(b, m); };
     const memo = new Map(), pt = (k, r) => { const q = k * 16 + r; let v = memo.get(q); if (v) return v; const p = at(k, r0 + (0.15 - r0) * r / M), h = 0.7, y = yAt(p[0], p[1]); v = [p[0], r === 0 ? builtAt(p[0], p[1]) + 0.055 : y, p[1]]; const gx = (yAt(p[0] + h, p[1]) - yAt(p[0] - h, p[1])) / (2 * h), gz = (yAt(p[0], p[1] + h) - yAt(p[0], p[1] - h)) / (2 * h), l = Math.hypot(gx, 1, gz); v.n = [-gx / l, 1 / l, -gz / l]; memo.set(q, v); return v; };
     for (let k = 0; k < N; k++) for (let r = 0; r < M; r++) {
+      if (r === 0 && k) yield;
       const A = pt(k, r), B = pt(k + 1, r), C = pt(k + 1, r + 1), D = pt(k, r + 1), ua = groundUV(A[0], A[2]), ub = groundUV(B[0], B[2]), uc = groundUV(C[0], C[2]), ud = groundUV(D[0], D[2]);
       if (ua[0] !== ub[0] || ua[0] !== uc[0] || ua[0] !== ud[0]) continue;
       let gb = ch.apron.get(ua[0]); if (!gb) ch.apron.set(ua[0], gb = new GB(true));
@@ -4779,7 +4782,8 @@ function* buildLazy(L) {
   L.phase = 'roads'; for (const [t, w, p0, rd] of L.roads) { const dk = rd && rd.ri !== undefined && ROADS.spans && ROADS.spans[rd.ri] ? rd.ri : -1; PAVE_DECK = dk; // (set only while this road's own steps run)
     for (const _ of paveRoadSteps(t, w, densify(p0, 3), rd)) if (due()) { CHUNK_SINK = null; PAVE_DECK = -1; yield; CHUNK_SINK = lc; PAVE_DECK = dk; }
     PAVE_DECK = -1; }
-  for (const [list, lay] of [[L.corners, paveCorner], [L.medians, paveMedian], [L.fills, paveFill], [L.strips, q => PAINT.strip(chunkAt(q.p[0], q.p[1]).line, q)]]) for (const q of list) { lay(q); if (due()) { CHUNK_SINK = null; yield; CHUNK_SINK = lc; } } // (corners: the junctions' curb returns, src/world/roadsurface.js planJunctions)
+  for (const c of L.corners) for (const _ of paveCornerSteps(c)) if (due()) { CHUNK_SINK = null; yield; CHUNK_SINK = lc; }
+  for (const [list, lay] of [[L.medians, paveMedian], [L.fills, paveFill], [L.strips, q => PAINT.strip(chunkAt(q.p[0], q.p[1]).line, q)]]) for (const q of list) { lay(q); if (due()) { CHUNK_SINK = null; yield; CHUNK_SINK = lc; } } // (corners: the junctions' curb returns, src/world/roadsurface.js planJunctions)
   L.phase = 'buildings'; for (const B of L.blds) { if (B.dead || B.gone) { B.drawn = false; continue; } buildingGeom(B, lc); if (due()) { CHUNK_SINK = null; yield; CHUNK_SINK = lc; } }
   CHUNK_SINK = MEMO_FOR = null;
   L.phase = 'meshes'; const tmp = new THREE.Group(); for (const _ of meshChunkSteps(lc, tmp, { lod: [], free: true })) if (due()) yield;
