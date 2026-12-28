@@ -23,7 +23,7 @@ export const PRESETS = {
   potato: { label: 'Potato', note: 'Old laptops and school Chromebooks. No shadows or grass, short view, few people.',
     tex: 512, lean: { sheets: 0.6, near: 0.5, walls: 256, ground: 0.5 }, scale: 0.6, minScale: 0.45, aa: false, shadows: 0, grass: 0, view: 750, peds: 26, traffic: 18, parked: 14, pool: 5, pedDraw: 80, veg: 900, fps: 60, look: 0, ibl: 0, atmos: 0, ao: 0, csm: 0, lod: 0.6, vol: 0 },
   low: { label: 'Low', note: 'Integrated graphics. Light grass, no shadows.',
-    tex: 1024, lean: { sheets: 0.72, near: 0.5, walls: 256, ground: 0.5 }, scale: 0.8, minScale: 0.55, aa: false, shadows: 0, grass: 0.35, view: 1100, peds: 44, traffic: 34, parked: 26, pool: 8, pedDraw: 100, veg: 1400, fps: 60, look: 1, ibl: 0, atmos: 0, ao: 0, csm: 0, lod: 0.8, vol: 0 },
+    tex: 512, lean: { sheets: 0.72, near: 0.5, walls: 256, ground: 0.5 }, scale: 0.8, minScale: 0.55, aa: false, shadows: 0, grass: 0.35, view: 1100, peds: 44, traffic: 34, parked: 26, pool: 8, pedDraw: 100, veg: 1400, fps: 60, look: 1, ibl: 0, atmos: 0, ao: 0, csm: 0, lod: 0.8, vol: 0 },
   medium: { label: 'Medium', note: 'Most laptops. Shadows on, contact shade, grass at medium density, sky reflections, bloom and haze.',
     tex: 2048, scale: 1, minScale: 0.7, aa: true, shadows: 1024, grass: 0.9, view: 1500, peds: 64, traffic: 48, parked: 42, pool: 12, pedDraw: 120, veg: 2000, fps: 60, look: 3, msaa: 0, ibl: 128, atmos: 1, ao: 6, csm: 2, casc: { near: 1024, far: 1536, nearHalf: 30, farHalf: 200, taps: [6, 10] }, lod: 1, vol: 12, volDiv: 4, blur: 6, clouds: 1024 },
   high: { label: 'High', note: 'Gaming laptops and desktops. Adds finer contact shade and sharper shadows near you.',

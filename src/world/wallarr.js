@@ -11,6 +11,7 @@
 //   layers below it are scans, whose detail alpha is their occlusion; the generated ones after have it baked into their
 //   colour, and their alpha is a height made from that, for the parallax only
 import { UNDER } from './wear.js';
+import { press } from '../texpress.js';
 const SCANS = [ // name, file stem in assets/pbr, metres per repeat, painted
   ['stucco', 'stucco', 2.6, 1], ['stucco_rough', 'stucco_rough', 2.2, 1], ['tiltup', 'tiltup', 3.5, 1], ['brick', 'brick', 2.4, 0],
   ['brick_painted', 'brick_painted', 2.4, 1], ['siding_weathered', 'siding', 2.0, 0], ['metal_wall', 'metal_wall', 2.0, 1],
@@ -83,7 +84,7 @@ export async function createWallArray(THREE, { size = 512, aniso = 8, pbr = 'ass
     t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = aniso;
     if (srgb) t.colorSpace = THREE.SRGBColorSpace;
     t.onUpdate = () => { t.image.data = null; t.onUpdate = null; }; // the copy on the graphics card is all that's needed
-    t.needsUpdate = true; return t;
+    t.needsUpdate = true; return press(t);
   };
   const layers = []; for (let i = 0; i < 64; i++) layers.push(new THREE.Vector4(inv[i], mean[i] || 1, paint[i] + 2 * (under[i] || 0), depth[i]));
   const tA = tex(A, true), tN = tex(N, false); A = N = null; // (id() below shares their scope: held here, they'd stay for good)

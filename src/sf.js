@@ -15,6 +15,7 @@
 //   SF.credits() -> every entry, for the credits screen
 // entry: { id, n: title, a: author, l: licence, u: Sketchfab page, k: kind, t: car type, tier 0..3, L, W, H, r, f: file,
 //   s: scale to its real length, fw: how often it's on the street, ph: what the real car is (src/carphys.js) }
+import { idle } from './lean.js';
 const IDLE_MS = 90000, POOL = 4, ROTATE_MS = 40000, MAX_LOADING = 3;
 const CAR_TEX = 512; // a car's textures are cut to this as it loads, and its normal and AO maps dropped: at 1024 a street of them took 1.5 GB of GPU memory
 const TIER_WEALTH = [0.25, 0.5, 0.75, 0.95]; // economy, everyday, luxury, exotic: the zone wealth each fits best
@@ -108,7 +109,7 @@ export function createSF(loader, hooks = {}) {
 
 // The cut to CAR_TEX px runs in a worker: createImageBitmap's resize of a decoded image ran on the page's own thread
 // (1.6 s of a load for the first cars). An image the worker can't resize comes back as it was.
-let rw = null, rseq = 0; const rwait = new Map();
+let rw = null, rseq = 0; const rwait = new Map(), rest = idle(() => rwait.size, () => { if (rw) { rw.terminate(); rw = null; } });
 function resizer() {
   if (rw !== null) return rw;
   try {
@@ -122,7 +123,7 @@ function resizer() {
 function cut(im, w, h) {
   const W = typeof ImageBitmap !== 'undefined' && im instanceof ImageBitmap ? resizer() : false;
   if (!W) return createImageBitmap(im, { resizeWidth: w, resizeHeight: h, resizeQuality: 'medium' });
-  const id = ++rseq; return new Promise(res => { rwait.set(id, res); W.postMessage({ id, im, w, h }, [im]); });
+  const id = ++rseq; return new Promise(res => { rwait.set(id, res); W.postMessage({ id, im, w, h }, [im]); rest(); });
 }
 // Once a car's texture is on the GPU its decoded copy (an ImageBitmap, ~1 MB at 512 px) is let go: a few hundred cars'
 // worth was ~370 MB held for nothing (nothing re-uploads them; a model loaded again brings fresh ones). onUploaded(t)

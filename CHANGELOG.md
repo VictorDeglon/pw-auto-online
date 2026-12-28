@@ -8,10 +8,38 @@ update you ship**, and add an entry here at the same time:
 
 `0.0.0` is the first commit. The numbers below were assigned afterwards, one per day of work in the git history.
 
-## Unreleased
+## 0.16.3 (2026-12-28) Solid Ground
 
+- **Smoother on small computers:** the game holds much less in memory and spreads its building work over more frames, so there are fewer
+  and shorter hitches. Pictures are packed by the graphics chip as they arrive, at the same quality.
+- **A quicker first visit:** the towns' planting comes ready-made now, not only the land.
+- **Cars that turn when you turn:** quicker steering, more grip and more pull. Hits go by weight: your car takes the knock, stays on the
+  ground and stops, where a tap from behind online could push it down the whole street.
+- **Marco's arms:** hands and sleeves stay out of his body when he climbs, his hair and jacket no longer turn pale against the sun, and
+  he has more small habits when he stands around.
+
+## 0.16.2 (2026-12-28) Solid Ground
+
+- **The ground shows on Macs again:** at Medium and above the land was left out on Macs, with the plants, roads and houses standing on
+  nothing. Its surface read 17 pictures at once and those graphics chips take 16. It now reads 14.
+
+## 0.16.1 (2026-12-28) Solid Ground
+
+- **The game no longer runs out of memory:** the page needs far less of it on small computers, where 0.16.0 could stall while loading or
+  come up without its ground. Pictures are only as large as the machine has room for.
+- **The ground is there when you are:** its pictures load behind the loading screen, and are asked for again when the line drops them.
+- **A faster way in:** most of what your computer worked out on a first visit now comes ready-made.
+- **When the graphics give out**, the game says so, keeps your progress and offers to load again one setting lower.
 - **A camera that stays with you:** closer over the shoulder, closer still indoors. It stays in the room you're in, follows you through
   the door, and never goes through a wall however you turn.
+- **Marco moves like a person:** captured walks, runs, jumps, vaults and climbs, a jacket that swings, and he opens the car door to get in.
+- **The Arroyo:** our own first car, in two trims and real paint colours.
+- **Downtown:** paved from wall to wall, street trees in iron grates, shop fronts with rooms behind them, lit after dark; the ballpark, and an
+  aircraft carrier at Navy Pier.
+- **Old Poway's shops are fitted out:** books, guitars, bicycles, clocks, cloth, flowers and tack, each behind its own glass.
+- **Coast:** cliffs that throw their own shade through the day, with plants on their ledges.
+- **Flatter junctions and level bridges**, and warning signs where the road asks for them.
+- **A drier county:** dust, wind and dry brush.
 
 ## 0.16.0 (2026-12-28) Fresh Map
 
@@ -65,6 +93,12 @@ update you ship**, and add an entry here at the same time:
   median's turn lane where there is one, and don't make turns the signs ban.
 - **Running the right way:** a frightened walker turns and runs back along their own sidewalk instead of jumping to
   the one across the street. Someone at a shop door runs inside, and in a park they run to the far side.
+- **Into the game without a hitch:** joining and building the place you'll stand happen side by side behind one cover with a
+  way back, the camera settles in behind you, and you never arrive in a wall, a car, a road, a lake or another player.
+- **A connection that lets go:** a server that doesn't answer gives you the menu and the reason instead of a frozen
+  screen, a dropped line gets you back in where you stood, and leaving never waits.
+- **Links to a server:** `?join=asgard` takes a friend straight there, and signing in on a new computer no longer forgets
+  the server you picked.
 
 ## 0.15.0 (2026-12-25) Dry Season
 

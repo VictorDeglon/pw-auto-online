@@ -3,21 +3,31 @@
 import * as THREE from 'three';
 const PARS = '#include <lights_physical_pars_fragment>', SIG = 'const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in PhysicalMaterial material, inout ReflectedLight reflectedLight';
 const put = (s, a, b) => { if (!s.includes(a)) console.warn('people/looks: no ' + a); return s.replace(a, b); };
-const patch = (m, key, f, v) => { const old = m.onBeforeCompile; m.onBeforeCompile = (s, r) => { if (old) old.call(m, s, r); s.fragmentShader = f(s.fragmentShader); if (v) s.vertexShader = v(s.vertexShader); }; m.customProgramCacheKey = () => 'people-' + key; m.needsUpdate = true; };
+// The sun's soft shadow (src/cascades.js) reads how a surface slopes off how the shadow map's place changes from pixel to pixel, and follows that slope half a metre out. On triangles a few
+// millimetres wide, kilometres from the middle of the map, those differences are mostly rounding, and a body shades itself in rows of fine lines. Here the slope is the smooth surface's own.
+const slope = f => { const C = THREE.ShaderChunk.lights_fragment_begin, a = 'ax = dFdx( c0 ), ay = dFdy( c0 ), bx = dFdx( c1 ), by = dFdy( c1 )'; if (!C.includes(a)) return f; // (one plain map: Low, the character editor)
+  return f.replace('#include <common>', `#include <common>
+#if defined( USE_SHADOWMAP ) && ( NUM_DIR_LIGHT_SHADOWS == 2 )
+  uniform mat4 directionalShadowMatrix[ NUM_DIR_LIGHT_SHADOWS ];
+#endif`).replace('#include <lights_fragment_begin>', C.replace(a, `pS = normalize( cross( nonPerturbedNormal, abs( nonPerturbedNormal.y ) < 0.9 ? vec3( 0.0, 1.0, 0.0 ) : vec3( 1.0, 0.0, 0.0 ) ) ), pT_ = cross( nonPerturbedNormal, pS ), wS = pS * mat3( viewMatrix ), wT = pT_ * mat3( viewMatrix ), ax = mat3( directionalShadowMatrix[ 0 ] ) * wS, ay = mat3( directionalShadowMatrix[ 0 ] ) * wT, bx = mat3( directionalShadowMatrix[ 1 ] ) * wS, by = mat3( directionalShadowMatrix[ 1 ] ) * wT`)); };
+const TAG = (import.meta.url.split('?')[1] || ''); // (a page that loads another version of this file to compare gets that one's shaders, not the first's)
+const patch = (m, key, f, v) => { const old = m.onBeforeCompile; m.onBeforeCompile = (s, r) => { if (old) old.call(m, s, r); s.fragmentShader = slope(f(s.fragmentShader)); if (v) s.vertexShader = v(s.vertexShader); }; m.customProgramCacheKey = () => 'people-' + key + TAG; m.needsUpdate = true; };
 
+// Seen flat against the sun every surface turns into a mirror in three.js. Cloth and stubble are full of holes and don't: a leather shoulder went pale as skin, short dark hair went grey.
+const DULL = (face, edge) => `material.specularColor *= ${face.toFixed(2)}; material.specularF90 = ${edge.toFixed(2)};\n    #include <lights_fragment_begin>`;
 // Skin: red light travels furthest under it, so red wraps past the edge of shadow and ignores the pores, blue does neither; two shines (skin and the oil on it); ears glow with the sun behind them (the map's blue channel).
 function skin(m) {
   m.envMapIntensity = 0.5;
   patch(m, 'skin', f => put(put(f, PARS, `${PARS}
     vec3 pplN; float pplThin;
     void RE_Direct_Skin(${SIG}) {
-      vec3 L = directLight.direction; float nd = dot(geometryNormal, L), ng = dot(pplN, L); vec3 n = mix(vec3(ng), vec3(nd), vec3(0.35, 0.75, 0.9)), w = vec3(0.17, 0.085, 0.055), d = clamp((n + w) / (1.0 + w), 0.0, 1.0);
+      vec3 L = directLight.direction; float nd = dot(geometryNormal, L), ng = dot(pplN, L); vec3 n = mix(vec3(ng), vec3(nd), vec3(0.35, 0.75, 0.9)), w = vec3(0.095, 0.055, 0.04), d = clamp((n + w) / (1.0 + w), 0.0, 1.0);
       reflectedLight.directDiffuse += (d + vec3(0.9, 0.16, 0.05) * pplThin * pow(saturate(dot(geometryViewDir, -normalize(L + pplN * 0.35))), 2.5) * 0.8) * directLight.color * BRDF_Lambert(material.diffuseColor);
       PhysicalMaterial oil = material; oil.roughness = max(0.26, material.roughness * 0.78); vec3 s = BRDF_GGX(L, geometryViewDir, geometryNormal, material) * 0.62 + BRDF_GGX(L, geometryViewDir, normalize(geometryNormal + pplN), oil) * 0.10;
       reflectedLight.directSpecular += saturate(nd) * directLight.color * s;
     }
     #undef RE_Direct
-    #define RE_Direct RE_Direct_Skin`), '#include <lights_fragment_begin>', `pplN = nonPerturbedNormal; pplThin = texelRoughness.b; material.specularColor *= 0.8;
+    #define RE_Direct RE_Direct_Skin`), '#include <lights_fragment_begin>', `material.diffuseColor = mix(vec3(dot(material.diffuseColor, vec3(0.2126, 0.7152, 0.0722))), material.diffuseColor, 0.86) * 1.34; pplN = nonPerturbedNormal; pplThin = texelRoughness.b; material.specularColor *= 0.8;
     #include <lights_fragment_begin>`));
 }
 // How many samples a pixel of the picture being drawn has: with several, a hair covers a share of them (alphaToCoverage); with one, a share of the pixels.
@@ -63,11 +73,11 @@ export function fuzz(skin) {
   for (let i = 0; i < I.length; i += 3) { const [x, y, z] = [I[i], I[i + 1], I[i + 2]]; if (A.getW(x) + A.getW(y) + A.getW(z) < 0.05) continue; keep.push(x, y, z); a.fromBufferAttribute(P, x); b.fromBufferAttribute(P, y).sub(a); c.fromBufferAttribute(P, z).sub(a); area += b.cross(c).length(); flat += Math.abs((U.getX(y) - U.getX(x)) * (U.getY(z) - U.getY(x)) - (U.getX(z) - U.getX(x)) * (U.getY(y) - U.getY(x))); }
   if (!keep.length || !flat) return null; g.setIndex(keep); g.instanceCount = SHELLS; g.setAttribute('shell', new THREE.InstancedBufferAttribute(Float32Array.from({ length: SHELLS }, (_, i) => (i + 0.6) / SHELLS), 1)); const n = Math.sqrt(area / (flat * wide * high)) / 0.00045;
   const m = new THREE.MeshStandardMaterial({ name: 'fuzz', map: M.map, roughness: 0.6, metalness: 0, envMapIntensity: 0.3, transparent: true, depthWrite: true }), u = { f_col: { value: new THREE.Vector3(...H) }, f_grey: { value: M.userData.grey || 0 }, f_n: { value: new THREE.Vector2(wide * n, high * n) } };
-  patch(m, 'fuzz', f => put(put(f, '#include <common>', '#include <common>\nuniform vec3 f_col; uniform vec2 f_n; uniform float f_grey; varying float vShell, vDen;'), '#include <map_fragment>', `{ vec2 q = vMapUv * f_n, c = floor(q); vec3 r = fract(sin(vec3(dot(c, vec2(12.99, 78.23)), dot(c, vec2(39.35, 11.13)), dot(c, vec2(73.16, 52.24)))) * 43758.5453); float d = length(q - c - 0.5 - (r.xy - 0.5) * 0.5), px = fwidth(q.x) + fwidth(q.y), far = smoothstep(0.7, 1.8, px);
-      float hair = (1.0 - smoothstep(0.26, 0.42, d + 0.16 * vShell)) * step(vShell, 0.55 + 0.45 * r.z) * step(fract(r.x * 7.31 + r.y), vDen * 1.1); diffuseColor.a = mix(hair, 0.42 * clamp(vDen, 0.0, 1.0) * (1.0 - 0.7 * vShell), far); if (diffuseColor.a < 0.05) discard; diffuseColor.rgb = mix(f_col, vec3(0.34, 0.33, 0.315), step(r.y, f_grey)) * (0.3 + 0.7 * vShell); }`),
+  patch(m, 'fuzz', f => put(put(put(f, '#include <common>', '#include <common>\nuniform vec3 f_col; uniform vec2 f_n; uniform float f_grey; varying float vShell, vDen;'), '#include <map_fragment>', `{ vec2 q = vMapUv * f_n, c = floor(q); vec3 r = fract(sin(vec3(dot(c, vec2(12.99, 78.23)), dot(c, vec2(39.35, 11.13)), dot(c, vec2(73.16, 52.24)))) * 43758.5453); float d = length(q - c - 0.5 - (r.xy - 0.5) * 0.5), px = fwidth(q.x) + fwidth(q.y), far = smoothstep(0.7, 1.8, px);
+      float hair = (1.0 - smoothstep(0.26, 0.42, d + 0.16 * vShell)) * step(vShell, 0.55 + 0.45 * r.z) * step(fract(r.x * 7.31 + r.y), vDen * 1.1); diffuseColor.a = mix(hair, 0.42 * clamp(vDen, 0.0, 1.0) * (1.0 - 0.7 * vShell), far); if (diffuseColor.a < 0.05) discard; diffuseColor.rgb = mix(f_col, vec3(0.34, 0.33, 0.315), step(r.y, f_grey)) * (0.3 + 0.7 * vShell); }`), '#include <lights_fragment_begin>', DULL(0.3, 0.12)),
     v => put(put(v, '#include <common>', '#include <common>\nattribute vec4 _fuzz; attribute float shell; varying float vShell, vDen;'), '#include <begin_vertex>', `#include <begin_vertex>
       { float l = length(_fuzz.xyz) * ${(0.0127).toFixed(4)}; vShell = shell; vDen = _fuzz.w; transformed += normalize(normal * 0.8 + _fuzz.xyz / max(length(_fuzz.xyz), 1e-4) * (0.35 + 0.5 * shell)) * l * shell; }`));
   const old = m.onBeforeCompile; m.onBeforeCompile = (x, r) => { old(x, r); Object.assign(x.uniforms, u); }; const o = new THREE.SkinnedMesh(g, m); o.name = 'fuzz'; o.frustumCulled = false; o.castShadow = false; o.receiveShadow = true; return o;
 }
-const HOW = { skin, hair, eye, cloth: m => { m.envMapIntensity = 0.5; } };
+const HOW = { skin, hair, eye, cloth: m => { m.envMapIntensity = 0.5; patch(m, 'cloth', f => put(f, '#include <lights_fragment_begin>', DULL(0.6, 0.3))); } };
 export function dress(root) { const done = new Set(), short = []; root.traverse(o => { if (!o.isMesh) return; for (const m of [].concat(o.material)) { const n = (m.name || '').split('.')[0]; if (!done.has(m) && HOW[n]) { done.add(m); HOW[n](m); for (const t of [m.map, m.normalMap, m.roughnessMap]) if (t) t.anisotropy = 8; } } if (o.name === 'eyes') o.castShadow = false; if (o.isSkinnedMesh && o.geometry.attributes._fuzz) short.push(o); }); for (const o of short) { const f = fuzz(o); if (f) { o.parent.add(f); f.bind(o.skeleton, o.bindMatrix); } } return done.size; }
