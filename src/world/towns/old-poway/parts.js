@@ -13,7 +13,7 @@ export { ROOM, C, rgb, rng, preview };
 
 export function partsFor(Cx, name) {
   const P = townKit(Cx, name), { quad, tri, board, box, rod, tube, lathe, prism, at, R, pick, rnd, near, solid, block, floor, gy, sub, add, cross, nrm, len } = P;
-  P.wall = (p, q, y, fn) => { const L = Math.hypot(q[0] - p[0], q[1] - p[1]); at(p[0], y, p[1], Math.atan2(-(q[1] - p[1]), q[0] - p[0]), () => fn(L)); };
+  P.wall = (p, q, y, fn) => { const L = Math.hypot(q[0] - p[0], q[1] - p[1]); at(p[0], y, p[1], Math.atan2(-(q[1] - p[1]), q[0] - p[0]), () => P.later(() => fn(L))); };
   // the walls of a house with its corners given clockwise on the map as you'd walk round it with the house on your left (x east, z south: south side first, west to east)
   P.walls = (pts, y, fn) => pts.forEach((p, i) => P.wall(p, pts[(i + 1) % pts.length], y, L => fn(i, L)));
   const wW = (peel, bare, grime) => [peel, bare ? 1 : 0, grime, rnd()];
@@ -174,7 +174,10 @@ export function partsFor(Cx, name) {
   P.F = { rye: '400 {s}px "Rye", "Rockwell", serif', osw: '600 {s}px "Oswald", "Arial Narrow", sans-serif', cond: '700 {s}px "Barlow Condensed", "Arial Narrow", sans-serif', lob: '400 {s}px "Lobster", "Brush Script MT", cursive', jos: '700 {s}px "Josefin Sans", "Futura", sans-serif', play: '800 {s}px "Playfair Display", Georgia, serif', arch: '400 {s}px "Archivo Black", Impact, sans-serif', yel: '400 {s}px "Yellowtail", cursive', mont: '800 {s}px "Montserrat", sans-serif', pop: '700 {s}px "Poppins", sans-serif', lil: '400 {s}px "Lilita One", sans-serif', kan: 'italic 800 {s}px "Kanit", sans-serif' };
   // a painted board: ground, a ruled border, one or two lines
   P.painted = (lines, bg, fg, o = {}) => (g, w, h) => { g.fillStyle = bg; g.fillRect(0, 0, w, h); for (let i = 0; i < 60; i++) { g.fillStyle = `rgba(${i % 2 ? '255,255,255' : '0,0,0'},.025)`; g.fillRect(0, (i * 37 % 100) / 100 * h, w, h * 0.012); } const b = Math.min(w, h) * 0.06; if (o.border !== 0) { g.strokeStyle = o.border || fg; g.lineWidth = Math.max(0.6, b * 0.28); g.strokeRect(b, b, w - 2 * b, h - 2 * b); } if (o.back) o.back(g, w, h); const n = lines.reduce((s, l) => s + (l[2] ?? 1), 0), H = h - b * 3.4; let y = b * 1.7; for (const [s, f, k = 1, col] of lines) { const q = H * k / n; P.text(g, s, w / 2, y + q / 2 + q * 0.04, w - b * 5, q * 0.86, P.F[f] || f, col || fg, o); y += q; } };
-  lampParts(P); return P;
+  lampParts(P);
+  // these give nothing back, so they can wait their turn (kit.js, later)
+  for (const k of ['streetLamp', 'bench', 'trash', 'table', 'ribbon', 'boardwalk', 'slope', 'win', 'door', 'gableRoof', 'gableRoofZ', 'meters', 'unit', 'patch', 'string']) { const f = P[k]; P[k] = (...a) => P.later(() => f(...a)); }
+  return P;
 }
 // the highest and lowest ground under a rectangle of the bench, for a floor that clears it and a footing that reaches down
 export const ground = (P, x0, x1, z0, z1) => { let a = 1e9, b = -1e9; for (let i = 0; i <= 4; i++) for (let j = 0; j <= 4; j++) { const v = P.gy(x0 + (x1 - x0) * i / 4, z0 + (z1 - z0) * j / 4); a = Math.min(a, v); b = Math.max(b, v); } return [a, b]; };
