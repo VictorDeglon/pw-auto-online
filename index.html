@@ -446,8 +446,10 @@ button.mini{align-self:flex-start;font:700 12px/1 var(--ui);letter-spacing:.08em
   <footer class="boot-bottom">
     <div class="boot-left">
       <div id="boottip" class="boot-tip"></div>
-      <div class="boot-status"><span class="boot-label">Loading</span><span id="loadmsg" class="boot-msg">Starting the engine…</span></div>
-      <div class="road" aria-hidden="true"><div class="road-fill" id="loadfill"></div><div class="road-car" id="loadcar"></div></div>
+      <div id="bootbar"><div id="bootload">
+        <div class="boot-status"><span class="boot-label">Loading</span><span id="loadmsg" class="boot-msg">Starting the engine…</span></div>
+        <div class="road" aria-hidden="true"><div class="road-fill" id="loadfill"></div><div class="road-car" id="loadcar"></div></div>
+      </div></div>
       <button class="mbtn primary boot-go" id="bootgo" hidden>Enter Poway <kbd>Enter</kbd></button>
     </div>
     <div class="boot-right"><span class="boot-place">Poway, CA</span><span class="ver-stamp" id="verstamp"></span></div>
@@ -462,7 +464,7 @@ button.mini{align-self:flex-start;font:700 12px/1 var(--ui);letter-spacing:.08em
     <nav class="mnav" id="mnav">
       <div class="mgroup" role="group" aria-label="Play">
         <button class="mbtn primary" data-go="online">Play online <small id="onlinesub"></small></button>
-        <button class="mbtn" id="play" disabled>Free roam</button>
+        <button class="mbtn" id="play">Free roam</button>
       </div>
       <div class="mgroup" role="group" aria-label="You">
         <button class="mbtn" data-go="career">Career <small id="careersub">Levels, skills, leaderboards</small></button>
@@ -475,6 +477,7 @@ button.mini{align-self:flex-start;font:700 12px/1 var(--ui);letter-spacing:.08em
         <button class="mbtn" data-go="credits">Credits</button>
       </div>
     </nav>
+    <div id="menuload"></div>
   </div>
 
   <section class="screen" id="scr-online" hidden>
@@ -691,7 +694,7 @@ import { carDoor, prepDoor } from './src/cardoor.js'; // the driver's door, cut 
 const lips = (r, text) => { if (r && r.hero) r.hero.say(text); return lips0(r, text); }; // whoever has gestures of their own talks with their hands too (src/people/hero.js)
 import { fastSkeletons, HUMANS, loadHumans, loadCrowd, loadExtraClips, makeHuman, animHuman, pickAvatar, holdWeapon, bones, ensureAvatar, setPlayerAvatar, splitSkin, loadSwim, ragdoll, freeHuman, plantFeet, ride, playOnce, stopOnce, hasClip } from './src/humans.js';
 import { buildTwoWheeler, TWO_COLORS } from './src/twowheel.js';
-import { lowerNext, loadGfx, makeScaler, makeGovernor, makeFill } from './src/gfx.js';
+import { lowerNext, loadGfx, makeScaler, makeGovernor, makeKeeper, makeFill } from './src/gfx.js';
 import { NET, HOME, on as onNet, sendState, sendHit, feed as netFeed, sendEvent, setRuin, connectHome, serverNow } from './src/online/net.js';
 import { WORLD, initWorld, updateWorld, resetWorld, puppetAI, puppetHurt, puppetCarDamage, claimPuppetCar } from './src/online/world.js';
 import { createCarMods } from './src/carmods.js';
@@ -723,7 +726,7 @@ import { createEntries } from './src/world/entries.js'; // a neighbourhood's nam
 import { buildWaterworks, onWorks, inWorks } from './src/world/waterworks.js'; // the plant above the school: tanks, basins, the covered reservoir
 import { createContact } from './src/world/contact.js'; // the dark patch under cars and people
 import { createDealers } from './src/dealers.js';
-import { pause } from './src/pause.js';
+import { pause, breathe } from './src/pause.js';
 import * as CARPHYS from './src/carphys.js'; // how a car drives: tyres, load, engine, gearbox, brakes, aids
 import { VERSION } from './src/version.js';
 import { bakeGet, bakePut, bakeKey } from './src/bakecache.js'; // the slow parts of a load kept on the player's computer
@@ -1237,11 +1240,10 @@ function slopeAt(x, z, out) { // gradient dy/dx, dy/dz
 
 // ============================================================ asset loading
 const loadState = { done: 0, total: 0 };
-let buildN = 0; // the loading bar: downloads fill 0-62 %, then each world-building step moves it on
 // Bytes for the loading screen. Images are streamed (fetchBlobURL), so their size is known as soon as they start and
 // every chunk counts; everything else (scripts, models, JSON) is counted from resource timing when it finishes.
 // DL.on goes false when the loading screen is done: later downloads (loadLater) don't touch it.
-const DL = { on: true, done: 0, total: 0, shown: 0, streamed: new Set(), msg: '' };
+const DL = { on: true, done: 0, total: 0, streamed: new Set(), msg: '' };
 try {
   new PerformanceObserver(list => {
     if (!DL.on) return;
@@ -1257,21 +1259,25 @@ async function fetchBlobURL(url) {
   if (count) DL.total += got - len; // no length header, or a compressed one
   return URL.createObjectURL(new Blob(parts, { type: r.headers.get('content-type') || '' }));
 }
+const BOOT_T = { t: performance.now(), msg: 'Starting', base: 'Starting', took: {} }; // the loading screen's steps, timed in the console ([boot])
+// The bar runs at the pace of the last visit: every step gets the share of it that it took then (on a first visit, the
+// seconds below), stretched by how this one is going. It never goes back.
+const PACE_KEY = 'pw-auto-online-pace', PACE = { 'Grading the roads…': 4, 'Shaping the terrain…': 4, 'Raising buildings… #': 6, 'Laying out the yards…': 6, 'Filling in # houses from the photo…': 4, 'Posting street signs…': 4, 'Striping parking lots…': 2, 'Meshing the town…': 2, 'Preparing the shaders… #': 4, 'Preparing the shadows… #': 3 };
+try { Object.assign(PACE, JSON.parse(localStorage.getItem(PACE_KEY) || '{}')); } catch (e) { }
+const paceOf = k => PACE[k] || 0.3; let barAt = 0;
 function showProgress() {
   if (!DL.on) return;
-  if (buildN) { SHELL.bootProgress(0.62 + 0.36 * Math.min(1, buildN / 12), DL.msg); return; }
-  DL.shown = Math.max(DL.shown, DL.total ? DL.done / DL.total : 0); // new downloads raise the total; the bar never goes back
-  const mb = b => (b / 1048576).toFixed(1);
-  const [got, all] = PACKS.busy && PACKS.total ? [Math.min(PACKS.got, PACKS.total), PACKS.total] : [DL.done, DL.total]; // with packs streaming in, what comes over the network
-  SHELL.bootProgress(0.02 + 0.6 * DL.shown, DL.total ? `${DL.msg} ${Math.min(99, Math.floor(DL.shown * 100))}% · ${mb(got)} of ${mb(all)} MB` : DL.msg);
+  let was = 0, spent = 0, all = 0; for (const k of new Set([...Object.keys(PACE), ...Object.keys(BOOT_T.took), BOOT_T.base])) all += paceOf(k); for (const k in BOOT_T.took) if (k !== BOOT_T.base) { was += paceOf(k); spent += BOOT_T.took[k]; }
+  const slow = was > 3 ? Math.max(0.3, spent / was) : 1, here = (performance.now() - BOOT_T.t) / 1000 / slow;
+  barAt = Math.max(barAt, Math.min(0.99, (was + Math.min(paceOf(BOOT_T.base) * 0.95, here)) / all));
+  const mb = b => (b / 1048576).toFixed(1), [got, size] = PACKS.busy && PACKS.total ? [Math.min(PACKS.got, PACKS.total), PACKS.total] : [DL.done, DL.total]; // with packs streaming in, what comes over the network
+  SHELL.bootProgress(barAt, loadState.done < loadState.total && size - got > 1e5 ? `${DL.msg} ${mb(got)} of ${mb(size)} MB` : DL.msg);
 }
 const progTimer = setInterval(() => { if (DL.on) showProgress(); else clearInterval(progTimer); }, 250); // streams move between progress() calls
 if (document.fonts) for (const f of ['400 40px "Anton"', '800 40px Overpass', '700 40px Overpass', '600 40px Overpass', '600 40px "Barlow Condensed"', '700 40px "Barlow Condensed"', '400 40px "Rye"']) document.fonts.load(f).catch(() => null); // the signs' faces (dealers, the auto shop), drawn once: fetched now, long before
-const BOOT_T = { t: performance.now(), msg: 'Starting' }; // the loading screen's steps, timed in the console ([boot])
 function progress(msg) {
   if (!DL.on) return;
-  { const base = String(msg).replace(/[\d,.]+%?/g, '#'), now = performance.now(); if (base !== BOOT_T.base) { console.info('[boot]', BOOT_T.msg, ((now - BOOT_T.t) / 1000).toFixed(1) + 's'); Object.assign(BOOT_T, { t: now, msg, base }); } }
-  if (loadState.total && loadState.done >= loadState.total && !/Loading|Reading/.test(msg)) buildN++;
+  { const base = String(msg).replace(/[\d,.]+%?/g, '#'), now = performance.now(); if (base !== BOOT_T.base) { console.info('[boot]', BOOT_T.msg, ((now - BOOT_T.t) / 1000).toFixed(1) + 's'); BOOT_T.took[BOOT_T.base] = (BOOT_T.took[BOOT_T.base] || 0) + (now - BOOT_T.t) / 1000; Object.assign(BOOT_T, { t: now, msg, base }); } }
   DL.msg = msg; showProgress();
 }
 const texLoader = new THREE.TextureLoader(), gltfLoader = leanLoader(THREE, new GLTFLoader());
@@ -1365,20 +1371,9 @@ async function loadAssets() {
   // plain colours, for as long as the real surfaces aren't in (and if they never come)
   const plain = (rough, off = 0) => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: rough, polygonOffset: !!off, polygonOffsetFactor: -off, polygonOffsetUnits: -off * 2 });
   M.walls = [plain(0.95), plain(0.85), plain(0.9), plain(0.9)]; M.roofClay = plain(0.9); M.roofShingle = M.roofFlat = plain(1); M.road = plain(0.9, 4); M.side = plain(0.95, 5); /* over the asphalt (-4), so the gutter pans show; under the paint (-6) */ M.line = plain(0.7, 6);
-  // the real surfaces: scanned materials, facades, worn asphalt, jointed concrete, tile roofs (src/world/surfaces.js)
-  try {
-    SURF = await loadSurfaces(THREE, loadTex); weatherWalk(THREE, SURF.side, { sand: sandMap(THREE) });
-    M.walls = SURF.walls; M.road = SURF.road; M.side = SURF.side; M.line = SURF.line;
-    M.roofClay = SURF.roofs.clay; M.roofShingle = SURF.roofs.shingle; M.roofFlat = SURF.roofs.gravel; M.roofTile = SURF.roofs.tile; M.roofBitumen = SURF.roofs.flat;
-    M.awning = awningMaterial();
-    try { // walls clad from the array: any material on any wall, one mesh a chunk (src/world/wallarr.js)
-      WALLARR = await createWallArray(THREE, { size: LEAN.walls, aniso: Math.min(8, MAXANISO) }); M.wallArr = openable(THREE, wallArrayMaterial(THREE, SURF, WALLARR, !!GFX.pom));
-      WALL_L0 = ['stucco', 'stucco_rough', 'brick', 'tiltup'].map(n => WALLARR.id(n));
-    } catch (e) { console.error('[walls] the wall array failed; walls keep their four materials', e); WALLARR = null; }
-  } catch (e) { console.error('[surfaces]', e); }
+  await null; // (the rest of this file has run by then)
   M.pool = waterMat(0x3fb4c8, 0.22, 0.25);
   M.pole = new THREE.MeshStandardMaterial({ color: 0x55585c, roughness: 0.6, metalness: 0.4 });
-  LAMPS = createLamps(THREE, M.pole, { scene, wear: GFX.id !== 'potato' && SURF && SURF.T.wear ? { value: SURF.T.wear.c } : null }); M.lampPole = LAMPS.mat.pole; M.lampHead = LAMPS.mat.head; M.lampGlow = LAMPS.mat.glow(glowTex); M.lampHalo = LAMPS.mat.halo; // the street lamps (src/world/lamps.js)
   M.signal = new THREE.MeshBasicMaterial({ color: 0xffffff });
   // terrain: the photo-classified PBR ground layers, each in its own colour, near and far (src/nature/ground.js)
   GROUND_RELIEF.on = GFX.id !== 'potato' && GFX.id !== 'low' ? 1 : 0; // the far relief (a few ms of a light computer's frame): Medium and up
@@ -1404,9 +1399,19 @@ async function loadAssets() {
     WATER = createWater(THREE, scene, { grab: GRAB, normals: waterNormals(), seaLevel: () => exag(0) - HBASE, groundAt: (x, z) => OUTER.ready && !inCorePhoto(x, z) ? OUTER.terrainAt(x, z) : coreTerrainAt(x, z),
       free: (x, z, r) => !offLimits(x, z, r) && !buildingsNear(x, z, r + 2).some(B => pip(x, z, B.flat) || polyEdgeDist2(x, z, B.flat) < r) });
     M.pool = WATER.pool.water; M.poolWall = WATER.pool.shell; M.sea = WATER.sea;
-    COAST_P.then(c => c && c.water(WATER, { scene, normals: waterNormals(), grab: GRAB, loadTex })).catch(e => console.error('[coast] sea', e));
   } catch (e) { console.error('[water]', e); }
-  STREAMS_P.then(d => { if (d && WATER && !CREEKS) try { CREEKS = createStreams(THREE, scene, WATER.WU, waterNormals(), d, { groundAt, grab: GRAB, q: { potato: 0, low: 0.3 }[GFX.id] ?? 1 }); } catch (e) { console.error('[creeks]', e); } });
+  // the real surfaces: scanned materials, facades, worn asphalt, jointed concrete, tile roofs (src/world/surfaces.js)
+  try {
+    SURF = await loadSurfaces(THREE, loadTex); weatherWalk(THREE, SURF.side, { sand: sandMap(THREE) });
+    M.walls = SURF.walls; M.road = SURF.road; M.side = SURF.side; M.line = SURF.line;
+    M.roofClay = SURF.roofs.clay; M.roofShingle = SURF.roofs.shingle; M.roofFlat = SURF.roofs.gravel; M.roofTile = SURF.roofs.tile; M.roofBitumen = SURF.roofs.flat;
+    M.awning = awningMaterial();
+    try { // walls clad from the array: any material on any wall, one mesh a chunk (src/world/wallarr.js)
+      WALLARR = await createWallArray(THREE, { size: LEAN.walls, aniso: Math.min(8, MAXANISO) }); M.wallArr = openable(THREE, wallArrayMaterial(THREE, SURF, WALLARR, !!GFX.pom));
+      WALL_L0 = ['stucco', 'stucco_rough', 'brick', 'tiltup'].map(n => WALLARR.id(n));
+    } catch (e) { console.error('[walls] the wall array failed; walls keep their four materials', e); WALLARR = null; }
+  } catch (e) { console.error('[surfaces]', e); }
+  LAMPS = createLamps(THREE, M.pole, { scene, wear: GFX.id !== 'potato' && SURF && SURF.T.wear ? { value: SURF.T.wear.c } : null }); M.lampPole = LAMPS.mat.pole; M.lampHead = LAMPS.mat.head; M.lampGlow = LAMPS.mat.glow(glowTex); M.lampHalo = LAMPS.mat.halo; // the street lamps (src/world/lamps.js)
   await concreteP; M.coping = new THREE.MeshStandardMaterial({ map: TX.concrete, roughness: 0.9, color: 0xffffff, vertexColors: true, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 });
 
   M.post = new THREE.MeshStandardMaterial({ color: 0x6b5236, roughness: 0.9 });
@@ -2482,7 +2487,7 @@ function addBuilding(b, lazy, CX, bi, keep) { // lazy: true the core's, 2 an out
   const roofC = photo ? hex(0xffffff) : (rcol >= 0 ? hex(rcol) : (kind === 0 ? pick(reg ? REGION_ROOFS[reg] : roofK === 'C' ? ROOF_CLAY : ROOF_SHINGLE) : hex(0xb8b4ac)));
   // what it is, from its footprint, kind, height and zone (src/world/bldgen.js); its looks from a hash of where it stands,
   // so every player sees the same building (the old picks above still run: the stream of srand stays as it was)
-  const P = SURF ? planAmong(flat, h, kind, cx, cz, CX, rcol, lazy === true, bi) : null;
+  const P = planAmong(flat, h, kind, cx, cz, CX, rcol, lazy === true, bi);
   if (P) {
     style = P.style; floors = P.floors; matIdx = P.wall;
     if (bcol < 0 && P.wallHex >= 0) wallC = hex(P.wallHex).multiplyScalar(0.94 + P.r1 * 0.1);
@@ -2500,14 +2505,14 @@ function addBuilding(b, lazy, CX, bi, keep) { // lazy: true the core's, 2 an out
   }
   if (P && P.sign && !(lazy === true && inWorks(cx, cz))) (BIZ || (BIZ = createBizSigns({ streets: () => STREETS, shop: () => SHOPSIGNS || (SHOPSIGNS = createShopSigns(SIGNKIT)), kit: () => SIGNKIT, spotOf: signSpot, plot: signPlot }))).add(B); // its name over its door (src/world/bizsigns.js), drawn near
   B.hp0 = B.hp; B.i = BLD.length; BLD.push(B); bldOfPoly.set(poly, B);
-  if (SURF && style === STYLE.house && ROADS) { // the yard: driveway, walk, side walls, AC, bins, shrubs, a tree (src/world/yards.js)
+  if (style === STYLE.house && ROADS) { // the yard: driveway, walk, side walls, AC, bins, shrubs, a tree (src/world/yards.js)
     B.roles = wallRoles(flat);
     B.yard = townYard({ flat, roles: B.roles, cx, cz, h, P, seed: B.seed, rural: (zoneHere(cx, cz) || {}).kind === 'rural' }, { onRoad: (x, z) => ROADS.onRoad(x, z, 0), inside: ROAD_FIT.inside, level: builtAt }) || planYard(flat, B.roles, { garage: B.plan && B.plan.garage, oneCar: B.plan && B.plan.oneCar, onRoad: (x, z) => ROADS.onRoad(x, z, 0), inside: ROAD_FIT.inside, level: builtAt }, mulberry(Math.floor(B.seed * 1e6) + 11)); if (B.yard && !B.yard.own) townDress(B.yard, { region: regionAt(cx, cz).id, x: cx, z: cz, seed: B.seed, look: P && P.look, inland: COAST ? COAST.inland(cx, cz) : 1e9 }, { onRoad: (x, z) => ROADS.onRoad(x, z, 0), inside: ROAD_FIT.inside }, mulberry(Math.floor(B.seed * 1e6) + 77));
     { const c = townCol(B); if (c) { B.wallC = wallC = c.wall; B.roofC = c.roof; B.col = wallC.getHex(); } }
     if (B.yard && keep) for (const q of yardKeep(B.yard)) keep.add(q, B);
   }
   const rest = () => {
-  if (SURF && style === STYLE.house && ROADS) {
+  if (style === STYLE.house && ROADS) {
     const Y = B.yard;
     if (Y) {
       if (keep && Y.fences.length) { const K = keep.near(cx, cz, 34, B); if (K.length) trimFences(Y, (x, z) => K.some(q => pip(x, z, q))); } for (const q of yardPaving(Y)) clearPlants(q);
@@ -2533,10 +2538,10 @@ function addBuilding(b, lazy, CX, bi, keep) { // lazy: true the core's, 2 an out
       if (Y.tree) GARDEN.push([Y.tree[2], Y.tree[0], Y.tree[1], 0]);
     }
   }
-  if (SURF && style === STYLE.house) { // one front door: the main street wall has it, the others beside it are windows (role 3)
+  if (style === STYLE.house) { // one front door: the main street wall has it, the others beside it are windows (role 3)
     if (!B.roles) B.roles = wallRoles(flat); let m = B.yard ? B.yard.fi : -1; if (m < 0) { let L = 0; for (const f of wallFrames(flat)) if (B.roles[f.i] === 1 && f.len > L) { L = f.len; m = f.i; } }
     for (let i = 0; i < n; i++) if (B.roles[i] === 1 && i !== m) B.roles[i] = 3; }
-  if (SURF && P && ROADS && !B.pad && (kind === 0 || B.yard) && [TYPE.house, TYPE.garage, TYPE.row, TYPE.apartment].includes(P.type)) hillside(B, base, h, B.roles || wallRoles(flat), keep);
+  if (P && ROADS && !B.pad && (kind === 0 || B.yard) && [TYPE.house, TYPE.garage, TYPE.row, TYPE.apartment].includes(P.type)) hillside(B, base, h, B.roles || wallRoles(flat), keep);
   const farGb = B.canopy ? null : chunkAt(cx, cz).far; if (farGb && !townFar(B, (a, b, c, col, n) => tri(farGb, a, b, c, col, col, col, farGb.uv && _FN, _FN, _FN, n[0], n[1], n[2]), Math.min(mn, B.base + 0.6) - 0.3, B.ground ?? base + 0.6)) farProxy(farGb, flat, Math.min(mn, B.base + 0.6) - 0.3, B.top, wallC, photo ? pickAt(ROOF_SHINGLE, B.seed) : roofC, FARWALL && { style: B.style ?? STYLE.shop, roles: B.roles || shopRoles(B, wallRoles(flat, B.lotWall ?? -1)), floors: B.floors || 1, ground: B.ground ?? base + 0.6, fi: B.yard && B.yard.gar ? B.yard.fi : -1, side: B.yard && B.yard.gar && B.yard.gar.side, hip: [STYLE.house, STYLE.apartment, STYLE.shed].includes(B.style) }); // (once its level is known: a graded lot moves it)
   if (lazy) { const L = lazyOf(chunkAt(cx, cz), true); L.blds.push(B); B.lazy = L; } else buildingGeom(B, chunkAt(cx, cz));
   };
@@ -3090,9 +3095,9 @@ function addDriveway(q, B, long = !!(B.yard && B.yard.long)) { const xs = q.map(
 // is (x, z) within m of a drive or a front walk (not house me's; only the long ones)
 function onDriveway(x, z, m = 0, me = null, long = false) { for (const e of DRIVEWAYS.get(Math.floor(x / 32) * 100003 + Math.floor(z / 32)) || []) if (e.B !== me && (!long || e.long) && x > e.x0 - m && x < e.x1 + m && z > e.z0 - m && z < e.z1 + m && nearQuad(e.q, x, z, Math.max(0.01, m))) return true; return false; }
 const nearFlat = (f, x, z, m) => { for (let i = 0, n = f.length / 2, j = n - 1; i < n; j = i++) { const ax = f[j * 2], az = f[j * 2 + 1], dx = f[i * 2] - ax, dz = f[i * 2 + 1] - az, l = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l)); if (Math.hypot(ax + dx * t - x, az + dz * t - z) < m) return true; } return false; };
-function cutDrives() {
+async function cutDrives() {
   if (!ROADS || !ROADS.addDrive) return; let n = 0, cut = 0, open = 0; const t0 = performance.now();
-  for (const B of BLD) {
+  for (const B of BLD) { await breathe();
     const Y = B && B.yard; if (!Y || !Y.drive) continue; const Q = Y.drive, L = Math.hypot(Q[3][0] - Q[0][0], Q[3][1] - Q[0][1]), dx = (Q[3][0] - Q[0][0]) / L, dz = (Q[3][1] - Q[0][1]) / L, mx = (Q[2][0] + Q[3][0]) / 2, mz = (Q[2][1] + Q[3][1]) / 2;
     if (!(L > 0.4) || !ROADS.onRoad(mx + dx * 0.1, mz + dz * 0.1, 0)) continue; n++;
     const q = ROADS.query(mx + dx * 0.1, mz + dz * 0.1, {}); if (!q) continue; const curb = ROADS.curb[q.road], on = curb ? (x, z) => ROADS.onRoad(x, z, -0.04) : (x, z) => ROADS.onAsphalt(x, z, -0.04), E = [];
@@ -3107,7 +3112,7 @@ function cutDrives() {
     const env = { ground: drapeAt, onRoad: (x, z) => ROADS.onRoad(x, z, 0),
       blocked: (x, z, m) => (m > 1.8 && PADS && (PADS.at(x, z) !== null || [[1, 0], [-1, 0], [0, 1], [0, -1], [0.7, 0.7], [-0.7, 0.7], [0.7, -0.7], [-0.7, -0.7]].some(([a, b]) => PADS.at(x + a * 1.9, z + b * 1.9) !== null))) || PHS.phsSkip(x, z) || inWorks(x, z) || inGrove(x, z) || wet(x, z, m) || onDriveway(x, z, m - 0.6, me) || buildingsNear(x, z, m).some(N => pip(x, z, N.flat) || nearFlat(N.flat, x, z, m)),
       roadAt: (x, z) => { const q = ROADS.query(x, z, _q); if (!q) return null; const r = ROADS.roads[q.road]; return r[1] < 2 || q.d > r[2] / 2 + 14 ? null : { x: q.cx, z: q.cz, half: r[2] / 2 + (ROADS.curb[q.road] ? ROADS.sw[q.road] : 0), road: q.road }; } };
-    for (const B of L) { const Y = B.yard; if (!Y || !Y.drive || !Y.gar || PHS.phsSkip(B.cx, B.cz)) continue; const Q = Y.drive, l = Math.hypot(Q[3][0] - Q[0][0], Q[3][1] - Q[0][1]) || 1, ux = (Q[3][0] - Q[0][0]) / l, uz = (Q[3][1] - Q[0][1]) / l; if (ROADS.onRoad((Q[2][0] + Q[3][0]) / 2 + ux * 0.8, (Q[2][1] + Q[3][1]) / 2 + uz * 0.8, 0.6)) continue;
+    for (const B of L) { await breathe(); const Y = B.yard; if (!Y || !Y.drive || !Y.gar || PHS.phsSkip(B.cx, B.cz)) continue; const Q = Y.drive, l = Math.hypot(Q[3][0] - Q[0][0], Q[3][1] - Q[0][1]) || 1, ux = (Q[3][0] - Q[0][0]) / l, uz = (Q[3][1] - Q[0][1]) / l; if (ROADS.onRoad((Q[2][0] + Q[3][0]) / 2 + ux * 0.8, (Q[2][1] + Q[3][1]) / 2 + uz * 0.8, 0.6)) continue;
       me = B; const R = longDrive(Q, env); if (!R) { tally.none++; continue; } const curb = ROADS.curb[R.road]; if (curb) { const m = ROADS.addDrive(R.x, R.z, R.dx, R.dz, R.half + 0.2); if (!m) { tally.none++; continue; } Y.cut = m; }
       const on = curb ? (x, z) => ROADS.onRoad(x, z, -0.04) : (x, z) => ROADS.onAsphalt(x, z, -0.04), last = R.quads[R.quads.length - 1]; for (const k of [2, 3]) { const [x, z] = last[k]; let dx = R.dx, dz = R.dz, d = -1.4; while (d < 3 && !on(x + dx * d, z + dz * d)) d += 0.1; if (d >= 3) { const q = ROADS.query(x, z, _q); if (!q || q.road !== R.road) continue; const l = Math.hypot(q.cx - x, q.cz - z) || 1; dx = (q.cx - x) / l; dz = (q.cz - z) / l; d = 0; while (d < 8 && !on(x + dx * d, z + dz * d)) d += 0.1; } /* (a street that ends there: to its nearest edge) */ if (d < 8) last[k] = [x + dx * d, z + dz * d]; } // both corners to the street's own edge
       Y.long = R; for (const q of R.quads) { addDriveway(q, B); clearPlants(q.flat()); } if (Y.mail) { const s = R.half + 0.55, e = curb ? 0.5 : ROADS.sw[R.road] + 0.9; Y.mail = [R.x - R.dx * e - R.dz * s, R.z - R.dz * e + R.dx * s, Math.atan2(R.dx, R.dz), Y.mail[3]]; Y.mailTo = [R.dx, R.dz]; } tally.made++; }
@@ -3125,16 +3130,16 @@ function openGaps() { // you can walk through where the trunk broke it: the run'
 }
 // The front of every house against its ground, once the drives have cut their curbs: where the hill runs across a drive it's
 // graded to meet the garage door square; a door under the lawn gets a path cut down to it; one well over it, steps to walk up
-function gradeFronts() {
+async function gradeFronts() {
   if (!PADS || !PADS.apron) return; const t0 = performance.now(); let drives = 0, paths = 0, flights = 0;
-  for (const B of BLD) {
+  for (const B of BLD) { await breathe();
     const Y = B && B.yard, y = B && B.ground; if (!Y || y === undefined || !inCorePhoto(B.cx, B.cz, 60)) continue; const F = Y.f, pt = (u, d) => [F.ax + F.tx * u + F.ox * d, F.az + F.tz * u + F.oz * d];
     const strip = (u0, u1, len, fill) => { const a = y - drapeAt(...pt(u0 + 0.1, 0.4)), b = y - drapeAt(...pt(u1 - 0.1, 0.4)), lo = Math.min(a, b), hi = Math.max(a, b); if (!(lo < -0.12 || (fill && hi > 0.12)) || lo < -2.3 || hi > 2.3) return false;
       const q = PADS.apron(F, u0, u1, len, y - 0.07, drapeAt); if (!q || !PADS.add({ pads: [q], stairs: [] }, padMesh)) return false; (Y.aprons ||= []).push([u0, u1, len]); return true; };
     if (Y.gar && Y.drive && gradeDrive(B, Y)) drives++; else if (Y.gar && Y.drive) { const Q = Y.drive, G = Y.gar, len = Math.min(10, Math.hypot(Q[3][0] - Q[0][0], Q[3][1] - Q[0][1]) - 0.6, Math.hypot(Q[2][0] - Q[1][0], Q[2][1] - Q[1][1]) - 0.6); if (len > 2 && strip(G.gx0 - 0.35, G.gx0 + G.gw + 0.35, len, true)) drives++; }
     { const uc = Y.door + 0.48, deep = Math.max(drapeAt(...pt(uc - 0.7, 0.4)), drapeAt(...pt(uc + 0.7, 0.4))) - y; if (deep > 0.12) { let d = 1; const want = Math.min(7, Math.max(2.4, deep / 0.18)); while (d < want) { const p = pt(uc, d + 0.6); if (ROADS.onRoad(p[0], p[1], 0.2) || ROAD_FIT.inside(p[0], p[1])) break; d += 0.2; } if (d > 1.4 && strip(Y.door - 0.35, Y.door + 1.31, d, false)) paths++; } }
   }
-  for (const B of BLD) { // (every yard's ground settled)
+  for (const B of BLD) { await breathe(); // (every yard's ground settled)
     const Y = B && B.yard; if (!Y || !inCorePhoto(B.cx, B.cz, 60)) continue; const s = Y.steps = frontSteps(B); if (!s) continue; const F = Y.f, run = s.n * 0.3, at = d => [s.mx + F.ox * (d - 0.65), s.mz + F.oz * (d - 0.65)], c = at(1.3 + run / 2); flights++;
     PADS.addStairs([{ cx: s.mx, cz: s.mz, tx: F.tx, tz: F.tz, hu: 0.78, hv: 0.65, y: s.fy + 0.02, g: 0 }, { cx: c[0], cz: c[1], tx: F.ox, tz: F.oz, hu: run / 2, hv: 0.7, y: (s.fy + s.y1) / 2 + 0.01, g: -(s.fy + 0.02 - s.y1) / run }]);
     const W = Y.walk; if (W) { const L = Math.hypot(W[3][0] - W[0][0], W[3][1] - W[0][1]), k = (1.25 + run) / L; if (k > 0.9) Y.walk = null; else { const m = (a, b) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]; Y.walk = [m(W[0], W[3]), m(W[1], W[2]), W[2], W[3]]; } } // the walk starts at their foot
@@ -3720,7 +3725,7 @@ function stopLine(e, o, dir, word) {
   const L = e.x ? driveLanes(e.x, e.ow ? 1 : dir) : [{ o: e.ow ? 0 : e.w / 4, w: e.ow ? e.w - 0.6 : e.w / 2 - 0.4 }], q = nearestEdge(o.x, o.z, 4, f => f === e) || o, tx = q.tx * dir, tz = q.tz * dir, a = L[0].o - L[0].w / 2 + 0.15, b = e.w / 2 - 0.35, m = (a + b) / 2, gb = chunkAt(q.x, q.z).line; if (b - a < 1) return;
   bar(gb, q.x - tz * m, q.z + tx * m, -tz, tx, b - a, 0.35, PAINT_TOP, [0.93, 0.93, 0.9]); if (word) for (const l of L) { const x = q.x - tz * l.o - tx * 4.6, z = q.z + tx * l.o - tz * 4.6; PAINT.fig(gb, x, z, tx, tz, STOP_LEGEND, [0.92, 0.92, 0.89]); }
 }
-function buildSigns() {
+async function buildSigns() {
   const stopR = SIGN.stop;
   for (const [x, z, heading] of LANES ? stopLoose : []) { // (those at a junction: junctionKit)
     const hx = Math.sin(heading), hz = Math.cos(heading), ne = nearestEdge(x, z, 12, e => !e.outer && e.t <= 5); if (!ne) continue; const e = edges[ne.e], dir = ne.tx * hx + ne.tz * hz > 0 ? 1 : -1, tx = ne.tx * dir, tz = ne.tz * dir, sx = ne.x - tz * (e.w / 2 + 1.1), sz = ne.z + tx * (e.w / 2 + 1.1); if (!signOk(sx, sz)) continue;
@@ -3731,7 +3736,7 @@ function buildSigns() {
     if (signOk(sx, sz)) { signQuad(sx, y + 2.0, sz, -hx, -hz, 0.75, 0.75, stopR); signPoles.push(sx, y, sz, 2.4); }
     const bxp = x - hx * 1.5, bzp = z - hz * 1.5; bar(chunkAt(x, z).line, bxp, bzp, rx, rz, w * 0.45, 0.5, 0.06, [0.92, 0.92, 0.9]);
   }
-  for (const [x, z, ang, w] of (D.crossings || [])) { // zebra across the road (yellow in a school zone, as in California)
+  for (const [x, z, ang, w] of (D.crossings || [])) { await breathe(); // zebra across the road (yellow in a school zone, as in California)
     if (LANES ? w === 2 || nearSignal(x, z, 26) : nearSignal(x, z, 30)) continue; // signalised intersections paint their own crosswalks (src/signals.js)
     const cc = Math.cos(ang), cs = Math.sin(ang), ne = nearestEdge(x, z, 9, e => !e.outer && e.t <= 5), on = ne && (!LANES || Math.abs(ne.tx * cc + ne.tz * cs) > 0.8); if (LANES && !on) continue;
     const e = LANES ? edges[ne.e] : null, tx = e ? ne.tx : cc, tz = e ? ne.tz : cs, nx = -tz, nz = tx, gb = chunkAt(x, z).line, col = inSchoolZone(x, z) ? [0.96, 0.78, 0.08] : [0.93, 0.93, 0.9]; // w: its kind, 0 two lines, 1 bars
@@ -3742,21 +3747,22 @@ function buildSigns() {
   }
   { // every other junction in town: crosswalks on each leg, and a stop line and STOP sign where a side street stops
     const jStops = [], mapped = (x, z) => !LANES && (D.stops || []).some(q => hyp(q[0] - x, q[1] - z) < 16);
-    const crossed = (x, z) => (D.crossings || []).some(q => hyp(q[0] - x, q[1] - z) < 9);
-    for (let n = 0; n < nodeCount; n++) junctionKit(n, jStops, mapped, crossed);
+    const CX = new Map(), ck = (a, b) => a * 100003 + b; for (const q of D.crossings || []) { const k = ck(Math.floor(q[0] / 16), Math.floor(q[1] / 16)); let l = CX.get(k); if (!l) CX.set(k, l = []); l.push(q); }
+    const crossed = (x, z) => { const a = Math.floor(x / 16), b = Math.floor(z / 16); for (let i = a - 1; i <= a + 1; i++) for (let j = b - 1; j <= b + 1; j++) { const l = CX.get(ck(i, j)); if (l && l.some(q => hyp(q[0] - x, q[1] - z) < 9)) return true; } return false; };
+    for (let n = 0; n < nodeCount; n++) { junctionKit(n, jStops, mapped, crossed); await breathe(); }
     for (const [sx, sz, fx, fz, all] of jStops) { const y = heightAt(sx, sz); signQuad(sx, y + 2.0, sz, fx, fz, 0.75, 0.75, stopR); if (all) signQuad(sx, y + 1.78, sz, fx, fz, 0.46, 0.17, SIGN.allWay); signPoles.push(sx, y, sz, 2.75); }
     console.info('[junctions] stop signs added', jStops.length);
   }
-  buildStreetKit();
+  await pause(); buildStreetKit(); await pause();
   if (LANES) { // the rest of the road signs, from the map (src/world/roadsigns.js)
     const K = { D, edges, nodeEdges, NX, edgePos, nearestEdge, noTurn: NO_TURN, medians: (ROADS.medians || []), SIGN, kit: SIGNKIT, heightAt, ok: signOk, nearSignal, bar, fig: PAINT.fig, line: (x, z) => chunkAt(x, z).line, quad: (x, y, z, fx, fz, w, h, f) => signQuad(x, y, z, fx, fz, w, h, f), post: (x, z, h) => signPoles.push(x, heightAt(x, z), z, h) };
     console.info('[signs]', JSON.stringify(placeRoadSigns(K)));
     { const taken = []; for (let i = 0; i < signPoles.length; i += 4) taken.push(signPoles[i], signPoles[i + 2]); // and what stands along the way (src/world/wayside.js)
       const W = wayside({ edges: edges.filter(e => !e.outer).map(e => ({ p: e.pts, w: e.w, t: e.t, ow: e.ow, mph: e.mph, name: e.name, i: e.i, ramp: e.ramp || !!(e.x && e.x.link) })), halts: haltsAt, SIGN, heightAt, ok: signOk, city: cityOf, taken, homes: D.buildings.flatMap(b => [b[2][0], b[2][1]]), paths: D.roads.filter(r => r[1] >= 4 && TRAILISH.test(D.names[r[0]] || '')).map(r => r[3]),
-        sign: (x, z, h, ...F) => { const y = heightAt(x, z); for (const [r, b, fx, fz] of F) signQuad(x, y + b, z, fx, fz, 0, 0, r); signPoles.push(x, y, z, h); } }); let r; do r = W.next(); while (!r.done); console.info('[signs] along the way', JSON.stringify(r.value)); }
+        sign: (x, z, h, ...F) => { const y = heightAt(x, z); for (const [r, b, fx, fz] of F) signQuad(x, y + b, z, fx, fz, 0, 0, r); signPoles.push(x, y, z, h); } }); let r; do { r = W.next(); await breathe(); } while (!r.done); console.info('[signs] along the way', JSON.stringify(r.value)); }
     const gm = guideSigns(THREE, K); if (gm) { scene.add(gm); console.info('[signs] guide', gm.userData.count); }
   }
-  { let k = 0; for (let n = 0; n < nodeCount; n++) if (bladesAt(n)) k++; console.info('[signs] street names at', k, 'corners'); } // wherever two named streets meet
+  { let k = 0; for (let n = 0; n < nodeCount; n++) { if (bladesAt(n)) k++; await breathe(); } console.info('[signs] street names at', k, 'corners'); } // wherever two named streets meet
   // speed limit signs along posted roads
   if (!LANES) for (const e of edges) {
     if (!e.mph || !SIGN.speed.has(e.mph) || e.len < 120) continue;
@@ -4562,7 +4568,7 @@ function* meshChunkSteps(ch, grp, out) { // one mesh per step (the outer tiles s
   for (const [gi, gb] of ch.roofGs) { const mat = M.terrain[gi]; bld(yield* gb.meshSteps(mat ? new THREE.MeshStandardMaterial({ map: mat.map, roughness: 0.95 }) : M.roofShingle, true, out.free)); }
   ch.wall = null; ch.roofGs = null;
 }
-async function buildWorld() {
+async function buildWorld(assets) {
   const tick = pause;
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), v = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
   // ---- terrain inside the aerial grid: 1024 px chunks of 12.8 m cells, photo-textured
@@ -4580,7 +4586,7 @@ async function buildWorld() {
     await tick(); }
   const landStep = (inv, s, i, j) => { const a = [0, 0], b = [0, 0]; inv(i, j, a); inv(i + s, j + s, b); return [b[0] - a[0], b[1] - a[1]]; }; // metres between posts, east and south
   const LN = landNormals(LAND, HGW, HGH, ...landStep(aerInv, CELLPX, AER.W / 2, AER.H / 2));
-  SHORE = LAKE_LAND.refine({ G: MESHG, nx: HGW, ny: HGH, pos: (i, j, out) => aerInv(i * CELLPX, j * CELLPX, out), cell: 12.8, skip: (x, z) => ROADS.onRoad(x, z, 1) });
+  await breathe(); SHORE = LAKE_LAND.refine({ G: MESHG, nx: HGW, ny: HGH, pos: (i, j, out) => aerInv(i * CELLPX, j * CELLPX, out), cell: 12.8, skip: (x, z) => ROADS.onRoad(x, z, 1) });
   { const t0 = performance.now(), E = await ERO_P; if (E) { // the erosion worked out over these hills, but for what has been built on
       const n = E.settle({ land: LAND, mesh: MESHG, keep: (i, j) => { if (SHORE.has(j * HGW + i)) return true; aerInv((i + 0.5) * CELLPX, (j + 0.5) * CELLPX, _tmpA); return onWorks(_tmpA[0], _tmpA[1]) || PHS.phsSkip(_tmpA[0], _tmpA[1]); } }); ERO = E;
       ERO_CLIP = E.clipmap({ mesh: MESHG, normal: (i, j, o) => LN.at(i, j, o, 0), xOf: i => aerInv(i * CELLPX, 0, _tmpA)[0], zOf: j => aerInv(0, j * CELLPX, _tmpA)[1], materials: M.terrain, tile: k => [k % AER.ground.gnx, Math.floor(k / AER.ground.gnx)], fine: GFX.id !== 'potato' && GFX.id !== 'low' }); scene.add(ERO_CLIP.group);
@@ -4593,7 +4599,7 @@ async function buildWorld() {
   };
   for (let cj = 0; cj < nchz; cj++) for (let ci = 0; ci < nchx; ci++) {
     const i0 = ci * cellsPer, j0 = cj * cellsPer, i1 = Math.min(HGW - 1, i0 + cellsPer), j1 = Math.min(HGH - 1, j0 + cellsPer);
-    if (i1 <= i0 || j1 <= j0) continue;
+    if (i1 <= i0 || j1 <= j0) continue; await breathe();
     const W = i1 - i0 + 1, H = j1 - j0 + 1, pos0 = new Float32Array(W * H * 3), nrm0 = new Float32Array(W * H * 3), uv0 = new Float32Array(W * H * 2), idx = [], fine = [];
     const gi = Math.floor(ci * CH / G), gj = Math.floor(cj * CH / G);
     for (let j = 0; j <= j1 - j0; j++) for (let i = 0; i <= i1 - i0; i++) {
@@ -4614,7 +4620,7 @@ async function buildWorld() {
     const step = 60, R0 = -6000, R1x = AER.W + 6000, R1z = AER.H + 6000; const cols = [];
     const lo = hex('#8c8a5e'), mid = hex('#6f7a4a'), hi = hex('#8f8068');
     const verts = [], uvs = []; let W = 0, H = 0;
-    for (let py = R0; py <= R1z; py += step) { W = 0; for (let px = R0; px <= R1x; px += step) { aerInv(px, py, _tmpA); const inside = px > 0 && py > 0 && px < AER.W && py < AER.H; const h = heightAt(_tmpA[0], _tmpA[1]) - (inside ? 1.5 : 0) - (ROADS ? ROADS.carveAt(_tmpA[0], _tmpA[1]) : 0); verts.push(_tmpA[0], h, _tmpA[1]); uvs.push(_tmpA[0] / 30, _tmpA[1] / 30); const c = h < 60 ? lo.clone().lerp(mid, h / 60) : mid.clone().lerp(hi, clamp((h - 60) / 300, 0, 1)); cols.push(c.r, c.g, c.b); W++; } H++; }
+    for (let py = R0; py <= R1z; py += step) { await breathe(); W = 0; for (let px = R0; px <= R1x; px += step) { aerInv(px, py, _tmpA); const inside = px > 0 && py > 0 && px < AER.W && py < AER.H; const h = heightAt(_tmpA[0], _tmpA[1]) - (inside ? 1.5 : 0) - (ROADS ? ROADS.carveAt(_tmpA[0], _tmpA[1]) : 0); verts.push(_tmpA[0], h, _tmpA[1]); uvs.push(_tmpA[0] / 30, _tmpA[1] / 30); const c = h < 60 ? lo.clone().lerp(mid, h / 60) : mid.clone().lerp(hi, clamp((h - 60) / 300, 0, 1)); cols.push(c.r, c.g, c.b); W++; } H++; }
     const idx = []; const inner = (i, j) => { const px = R0 + i * step, py = R0 + j * step; return px > step && py > step && px < AER.W - step && py < AER.H - step; };
     for (let j = 0; j < H - 1; j++) for (let i = 0; i < W - 1; i++) { if (inner(i, j) && inner(i + 1, j) && inner(i, j + 1) && inner(i + 1, j + 1)) continue; const a = j * W + i, b = a + 1, c = a + W, d = c + 1; idx.push(a, d, b, a, c, d); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3)); g.setIndex(idx);
@@ -4658,7 +4664,7 @@ async function buildWorld() {
   progress('Raising ' + D.buildings.length.toLocaleString() + ' mapped buildings…'); await tick();
   let count = 0;
   const BCX = contextIndex(D.buildings.map(b => b[2]), D.areas, D.pois.map(p => [p[1], p[2], p[3], p[0]])); // what's round each one (src/world/bldgen.js)
-  if (SURF && AER.ground) PADS = createPads(PHOTO_R); // hillside houses get graded pads as they register
+  if (AER.ground) PADS = createPads(PHOTO_R); // hillside houses get graded pads as they register
   { const g = new Map(); for (const p of D.pools || []) { const k = Math.floor(p[0] / 64) * 4096 + Math.floor(p[1] / 64); let a = g.get(k); if (!a) g.set(k, a = []); a.push(p); } POOL_GRID = g; }
   BCLS = await BCLASS_P; if (BCLS && BCLS.cls && CORE_FILL && BCLS.cls.length + CORE_FILL.b.length === D.buildings.length) for (const k of ['cls', 'lev', 'roof']) if (BCLS[k]) BCLS[k] += (k === 'lev' ? '0' : '.').repeat(CORE_FILL.b.length); /* (the filled-in ones: nothing known) */ if (BCLS && BCLS.cls && BCLS.cls.length !== D.buildings.length) { console.warn('[bclass] for another poway-data.js: not used'); BCLS = null; }
   const KEEP = lotKeep(), LOTS = []; // every house first, then the lots round them
@@ -4669,14 +4675,14 @@ async function buildWorld() {
   progress('Filling in ' + D.houses.length.toLocaleString() + ' houses from the photo…'); await tick();
   count = 0;
   for (const hs of D.houses) { if (PHS.phsSkip(hs[0], hs[1])) continue; addHouse(hs[0], hs[1], hs[2], hs[3], hs[4], hs[5], hs[6]); if (++count % 3000 === 0) { progress(`Building houses… ${count.toLocaleString()}`); await tick(); } } // PHS
-  cutDrives(); gradeFronts(); settleTrees();
+  await cutDrives(); await gradeFronts(); await pause(); settleTrees(); await pause();
   { const t0 = performance.now(); SHOP_PLAN = planShops({ BLD, POIS, heightAt, open: (x, z) => inParkingLot(x, z) || offLimits(x, z, 0), isRetail: B => B.plan.type === 'shop' || B.plan.type === 'strip' || B.plan.type === 'bigbox', other: (x, z, B) => ROAD_FIT.inside(x, z) && !pip(x, z, B.flat) });
     console.info('[shops]', SHOP_PLAN.bays.length, 'storefronts in', SHOP_PLAN.centres.length, 'centres,', SHOP_PLAN.bays.filter(b => !b.fill).length, 'of them mapped stores,', Math.round(performance.now() - t0), 'ms'); }
-  { const t0 = performance.now(); finishPads(); console.info('[pads]', PADS ? PADS.n : 0, 'terraces on graded lots: planned in', Math.round(PAD_MS), 'ms, added to the terrain in', Math.round(performance.now() - t0), 'ms'); POOL_GRID = null; }
+  await pause(); { const t0 = performance.now(); finishPads(); console.info('[pads]', PADS ? PADS.n : 0, 'terraces on graded lots: planned in', Math.round(PAD_MS), 'ms, added to the terrain in', Math.round(performance.now() - t0), 'ms'); POOL_GRID = null; }
   progress('Digging ' + (D.pools || []).length.toLocaleString() + ' pools…'); await tick();
   { const PL = (D.pools || []).filter(p => !PHS.phsSkip(p[0], p[1])); for (const p of PL) addPool(p); setPoolHoles(THREE, [...PL, ...PHS.holes()]); } // PHS has its own ground and pool; the ground is cut out where each pool is
-  progress('Posting street signs…'); await tick();
-  await fontsReady(); buildSignAtlas(); await SIGNKIT.T.wait(STREETS.faces); await buildEdgeWalls(); buildSigns();
+  progress('Loading textures and models…'); await assets(); progress('Posting street signs…'); await tick();
+  await fontsReady(); buildSignAtlas(); await SIGNKIT.T.wait(STREETS.faces); await buildEdgeWalls(); await buildSigns();
   try { WORKS = buildWaterworks({ THREE, scene, groundAt: heightAt, addPoly, onRoad: (x, z, m) => !!ROADS && ROADS.onRoad(x, z, m), merge: BGU.mergeGeometries }); } catch (e) { console.warn('waterworks:', e); }
   try { const q = { x: 0, z: 0 }; ENTRIES = createEntries({ THREE, scene, merge: BGU.mergeGeometries, roads: D.roads, zones: REBUILT, groundAt: heightAt, addPoly, onRoad: (x, z, m) => offLimits(x, z, m), blocked: (x, z, r) => { q.x = x; q.z = z; return ROAD_FIT.inside(x, z) || onDriveway(x, z, r + 0.2) || !!collideCircle(q, r, false); }, plant: (sp, x, z, s) => SETPLANTS.push({ x, z, sp, s, by: 'h', bed: true }), trailOf: ri => { const ts = ROADS && ROADS.trailSide ? ROADS.trailSide(ri) : 0; return ts ? ts * (D.roads[ri][2] / 2 + ROADS.sw[ri] + 1.4) : 0; } }); console.info('[entries]', ENTRIES.list.length, 'of', ENTRIES.mouths.length, 'street mouths'); } catch (e) { console.warn('entries:', e); }
   // ---- parking lots: stalls painted in every mapped lot (src/world/parking.js)
@@ -10620,6 +10626,7 @@ function grassPushes(mine) {
   return _gpush;
 }
 const fillStep = makeFill(GFX, scaleStep, f => { if (NATURE.gc) NATURE.gc.setFill(f); }); // denser grass out of spare time only
+const keep = makeKeeper(GFX, scaleStep, (G, gpu) => { TRAFFIC_N = G.traffic; NATURE.U.uFar.value = G.veg; if (POST.R) POST.R.less = gpu; updateChunkVisibility(focusPos().x, focusPos().z); });
 const govern = makeGovernor(GFX, scaleStep, P => {
   TRAFFIC_N = P.traffic; NATURE.U.uFar.value = P.veg;
   const sz = P.shadows || 512; if (sun.castShadow && sun.shadow.mapSize.x > sz) { sun.shadow.mapSize.set(sz, sz); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } } // (turning shadows off would rebuild every shader)
@@ -10655,7 +10662,7 @@ function frame(now) {
   }
   if (BRICK > 1 && worldReady) { const until = performance.now() + (performance.now() - fT0) * (BRICK - 1); while (performance.now() < until) { } }
   if (worldReady) BG.frame(performance.now() - fT0, STREAM_MS);
-  if (worldReady && LATER_DONE && running && !paused && $('menu').hidden) { const work = (performance.now() - fT0) / 1000; govern(raw, work, STREAM_MS > 8); if (!FPS_BG) fillStep(raw, work, STREAM_MS > 8); }
+  if (worldReady && LATER_DONE && running && !paused && $('menu').hidden) { const work = (performance.now() - fT0) / 1000; govern(raw, work, STREAM_MS > 8); keep(raw, work, STREAM_MS > 8); if (!FPS_BG) fillStep(raw, work, STREAM_MS > 8); }
   PERF.frameEnd(performance.now() - fT0); PROF.end();
 }
 const MUSIC = createMusic();
@@ -10770,11 +10777,11 @@ let GROUND_P = null, GROUND_IN = null; // (layGround)
     } catch (e) { console.error('[bridges]', e); } }
   computeWalks();
   COAST = await COAST_P; if (await OUTER.init()) addOuterLandmarks(); // the outer world's tile index (assets/world), when there is one
-  progress('Loading textures and models…');
-  await assetsP;
-  const phsCtx = { THREE, scene, K: null, T: SURF && SURF.T, ground: TX.ground, canvasTex, terrainAt: heightAt0, addPoly, polys, notify, LAT0, LON0, KX, KZ }; // PHS
-  if (SURF) SETKIT = createSetKit({ THREE, T: SURF.T, canvasTex }); if (SURF && TX.ground) { phsCtx.K = SETKIT; await PHS.initPHS(phsCtx); } // PHS: where the campus is, for the skips + GTP_NATURE_EXCLUDE; its ground's heights
-  await buildWorld();
+  if (WATER && COAST) Promise.resolve(COAST.water(WATER, { scene, normals: waterNormals(), grab: GRAB, loadTex })).catch(e => console.error('[coast] sea', e));
+  await STREAMS_P.then(d => { if (d && WATER && !CREEKS) try { CREEKS = createStreams(THREE, scene, WATER.WU, waterNormals(), d, { groundAt, grab: GRAB, q: { potato: 0, low: 0.3 }[GFX.id] ?? 1 }); } catch (e) { console.error('[creeks]', e); } }); // the sea and the creeks: they need the land's heights
+  const phsCtx = { THREE, scene, K: null, T: null, ground: TX.ground, canvasTex, terrainAt: heightAt0, addPoly, polys, notify, LAT0, LON0, KX, KZ }; // PHS
+  await PHS.initPHS(phsCtx); // PHS: where the campus is, for the skips + GTP_NATURE_EXCLUDE; its ground's heights
+  await buildWorld(async () => { await assetsP; if (SURF) { phsCtx.T = SURF.T; phsCtx.K = SETKIT = createSetKit({ THREE, T: SURF.T, canvasTex }); } }); // worked out while the textures and models are still coming; waited for once they're needed
   progress('Raising commercial architecture & plazas…'); await pause();
   initArchWorld();
   initBuilder();
@@ -10835,9 +10842,10 @@ let GROUND_P = null, GROUND_IN = null; // (layGround)
   drawFrame(); // one frame behind the loading screen: the post chain's passes (src/post.js) build their programs here, not in the first frame you see
   keepAll();
   console.info('[boot]', BOOT_T.msg, ((performance.now() - BOOT_T.t) / 1000).toFixed(1) + 's;', 'ready after', (performance.now() / 1000).toFixed(1) + 's');
+  try { localStorage.setItem(PACE_KEY, JSON.stringify(BOOT_T.took)); } catch (e) { }
   worldReady = true; DL.on = false; last = performance.now(); performance.mark('pao:ready'); // marks for tools/packs/order.js
   SHELL.bootDone(`${D.buildings.length.toLocaleString()} buildings, ${D.roads.length.toLocaleString()} streets, ${(D.trees.length / 4).toLocaleString()} trees.`);
-  $('play').disabled = false; $('newgame').hidden = !hadSave;
+  $('newgame').hidden = !hadSave;
   MUSIC.prep(); // the first exploring song, fetched while you're on the menu
   { const sn = startSpot('online'); if (sn.x > B.minx && sn.x < B.maxx && sn.z > B.minz && sn.z < B.maxz) pinLazy('online', sn.x, sn.z); } // where an online game starts: built in the background while you're in the menu
   loadLater(); startCareer();
@@ -11155,7 +11163,7 @@ async function wearSkin(name) {
 }
 $('play').addEventListener('click', () => {
   if (running && paused) { SHELL.hideMenu(); setPaused(false); $('play').firstChild.textContent = 'Free roam '; return; } // "Back to game"
-  startOffline();
+  if (SHELL.whenBuilt(startOffline)) startOffline();
 });
 // damage another player dealt you, applied here so everyone agrees on who is down
 onNet('hit', h => {

@@ -72,7 +72,7 @@ export function planLot(o, Q) {
   return Y;
 }
 // is (x, z) in the quad, or within m of it
-export function within(q, x, z, m) { let inside = false, best = 1e18; for (let i = 0, j = q.length - 1; i < q.length; j = i++) { const [ax, az] = q[j], [bx, bz] = q[i]; if ((az > z) !== (bz > z) && x < (bx - ax) * (z - az) / (bz - az) + ax) inside = !inside; const dx = bx - ax, dz = bz - az, L = dx * dx + dz * dz, t = L ? clamp(((x - ax) * dx + (z - az) * dz) / L, 0, 1) : 0; u = ax + dx * t - x, v = az + dz * t - z, d = u * u + v * v; if (d < best) best = d; } return inside || (m > 0 && best < m * m); }
+export function within(q, x, z, m) { let inside = false, best = 1e18; for (let i = 0, j = q.length - 1; i < q.length; j = i++) { const [ax, az] = q[j], [bx, bz] = q[i]; if ((az > z) !== (bz > z) && x < (bx - ax) * (z - az) / (bz - az) + ax) inside = !inside; const dx = bx - ax, dz = bz - az, L = dx * dx + dz * dz, t = L ? clamp(((x - ax) * dx + (z - az) * dz) / L, 0, 1) : 0; const u = ax + dx * t - x, v = az + dz * t - z, d = u * u + v * v; if (d < best) best = d; } return inside || (m > 0 && best < m * m); }
 
 // ---------------------------------------------------------------- drawn
 const PEB = [1.35, 1.28, 1.16], EARTH = { gravel: [[1.02, 0.9, 0.74], [0.8, 0.78, 0.75], [0.98, 0.93, 0.83], [1, 0.83, 0.6], [0.92, 0.84, 0.74], [0.66, 0.4, 0.31]], dg: [[1, 0.855, 0.63], [0.94, 0.82, 0.65], [0.87, 0.75, 0.56]], bark: [[0.4, 0.36, 0.33], [0.33, 0.31, 0.29], [0.46, 0.32, 0.26]] }; // (bark on the tanned granite scan, surfaces.js S.trail, which gives back 35, 26 and 18 % itself: weathered grey-brown, not red)

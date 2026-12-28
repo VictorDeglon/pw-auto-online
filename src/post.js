@@ -464,13 +464,13 @@ function realistic(THREE, renderer, U, O, VS) {
   }
   return {
     reset() { reset = true; },
-    set ao(k) { aoK = k; }, get ao() { return aoK; }, dof, sun, blur,
+    set ao(k) { aoK = k; }, get ao() { return aoK; }, dof, sun, blur, less: 0, // less: what a slow machine leaves out (src/gfx.js makeKeeper: 1 the lens, 2 the mist's shafts, 3 the traced shade)
     render(rt, cam, size, night) {
       ensure(size);
       const now = performance.now(), dt = lastT ? Math.min(0.25, (now - lastT) / 1000) : 0; lastT = now;
       // bloom chain down
       down0U.tSrc.value = rt.texture; down0U.uTx.value.set(1 / size.x, 1 / size.y); pass(down0, mips[0]);
-      const dofR = dofT && rt.depthTexture ? O.dof * 0.5 * dof.k * Math.min(1, size.y / 1080) : 0; // half-res pixels, scaled to the screen
+      const less = this.less, dofR = dofT && rt.depthTexture && less < 1 ? O.dof * 0.5 * dof.k * Math.min(1, size.y / 1080) : 0; // half-res pixels, scaled to the screen
       if (dofR > 0.3) { dofU.tSrc.value = mips[0].texture; dofU.tDep.value = rt.depthTexture; dofU.uTx.value.set(1 / mips[0].width, 1 / mips[0].height);
         dofU.uP.value.set(cam.near, cam.far, Math.max(1, dof.focus * 3, dof.floor), dofR); pass(dofM, dofT); CU.tDof.value = dofT.texture; CU.uDof.value.set(1, dofT.width, dofT.height, 0); } else CU.uDof.value.x = 0;
       downU.tExp.value = expT[expI].texture; downU.uExpK.value = CU.uExpK.value;
@@ -483,19 +483,19 @@ function realistic(THREE, renderer, U, O, VS) {
       // bloom chain up
       for (let i = MIPS - 2; i >= 1; i--) { upU.tSrc.value = mips[i + 1].texture; upU.uTx.value.set(1 / mips[i + 1].width, 1 / mips[i + 1].height); pass(up, mips[i], false); }
       // rays: ambient occlusion
-      if (RAYS && rt.depthTexture) {
+      if (RAYS && rt.depthTexture && less < 3) {
         RAYS.render(rt, mips[0].texture, cam, size, { near: sun.near, far: sun.far, sunDir: sun.dir, mirrors: true, exp: expT[expI].texture, expK: CU.uExpK.value });
         CU.tAO.value = RAYS.gi.texture; CU.uAO.value = aoK; CU.uRays.value.set(0.5, RAYS.sun ? sun.k : 0, RAYS.mirror ? 1 : 0, 0); if (RAYS.sun) CU.tSunR.value = RAYS.sun.texture; if (RAYS.mirror) CU.tMir.value = RAYS.mirror.texture;
       } else { CU.uAO.value = 0; CU.uRays.value.set(0, 0, 0, 0); }
       CU.tBloom.value = mips[1].texture; CU.uBloomTx.value.set(1 / mips[1].width, 1 / mips[1].height); CU.tExp.value = expT[expI].texture; finU.uAA.value = rt.samples ? 0 : 1;
       CU.tDepC.value = rt.depthTexture || null; if (!rt.depthTexture) CU.uCloudSh.value.w = 0; else CU.uIPV.value.copy(cam.matrixWorld).multiply(cam.projectionMatrixInverse);
-      const L = VOL && rt.depthTexture && O.vol.light && O.vol.light();
+      const L = VOL && rt.depthTexture && less < 2 && O.vol.light && O.vol.light();
       if (L && L.castShadow && L.shadow.map && VOL.U.uMed.value.x > 1e-6) {
         const vt = VOL.render(rt.depthTexture, cam, size, L);
         CU.tVol.value = vt.texture; CU.uVol.value.set(1, vt.width, vt.height, 0); CU.uVolZ.value.set(cam.near, cam.far);
       } else CU.uVol.value.x = 0;
       CU.uBloom.value = 0.42 + night * 0.65; CU.tGlare.value = glareT.texture; CU.uGlare.value = 0.03 + night * 0.022;
-      pass(comp, outT); finU.uTx.value.set(1 / size.x, 1 / size.y); finU.tSrc.value = shutter(rt, cam, size, dt).texture; pass(fin, null);
+      pass(comp, outT); finU.uTx.value.set(1 / size.x, 1 / size.y); finU.tSrc.value = shutter(rt, cam, size, less ? 0 : dt).texture; pass(fin, null);
     },
     // what the eye adaptation sees (reads back its 1x1 target: for tests, never every frame)
     debug() {

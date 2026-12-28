@@ -282,7 +282,9 @@ horizon line, not in leather, wood, badges or emoji.
 - **Loading screen:** the sunset drive (`assets/ui/sunset-drive.webp`): a muscle car on the coast road at sundown,
   palms, the pier and the mountains. The wordmark top left, "SUN. DUST. OPPORTUNITY." top right, the tip, the status and
   the horizon-line progress bar bottom left, "POWAY, CA" and the version bottom right. The art drifts in slowly (a
-  Ken Burns push); the menu reuses it, darkened on the left.
+  Ken Burns push); the menu reuses it, darkened on the left. The menu doesn't wait for the town: Enter works as soon as
+  the page does, and the horizon line carries on at the foot of the menu. A game picked before the town is there brings
+  the loading screen back and starts by itself once it is.
 
 ## World rules
 

@@ -55,7 +55,9 @@ export function loadGfx() {
   const auto = !(PRESETS[q]) && !(s && PRESETS[s.preset]);
   const brick = new URLSearchParams(location.search).has('brick'); // testing a very slow computer (index.html BRICK)
   const id = PRESETS[q] ? q : brick ? 'potato' : s && PRESETS[s.preset] ? s.preset : a && PRESETS[a.id] && a.from === detected ? a.id : detected; // (a new guess for this machine forgets the old adjustment)
-  return { id, auto, detected, tier: id, dynamic: s ? s.dynamic !== false : true, ...PRESETS[id] };
+  const G = { id, auto, detected, tier: id, dynamic: s ? s.dynamic !== false : true, ...PRESETS[id] }, D = PRESETS[detected];
+  if (D.lean && !G.lean) Object.assign(G, { tex: 1024, lean: D.lean, shadows: Math.min(2048, G.shadows) }); // more than this machine's memory takes: the look stays, its pictures come in half size (a full set swapped to disk and froze)
+  return G;
 }
 // the graphics gave out: the next load goes a preset lower, whoever chose this one. Its label, or null at the lowest
 export function lowerNext(G) { const i = ORDER.indexOf(G.id); if (i < 1) return null; const id = ORDER[i - 1]; if (G.auto) saveAuto(id, G.detected); else saveGfx(id, G.dynamic); return PRESETS[id].label; }
@@ -67,7 +69,7 @@ export function saveGfx(id, dynamic) { try { localStorage.setItem(KEY, JSON.stri
 // computer gives up detail (the preset steps down, makeGovernor) before it gives up sharpness.
 export const hdFloor = () => Math.min(Math.max(1, devicePixelRatio), 720 / Math.max(1, Math.min(innerWidth, innerHeight)));
 export function makeScaler(G, setRatio) {
-  let acc = 0, n = 0, cur = Math.max(hdFloor(), Math.min(devicePixelRatio, G.scale)), maxR, minR, target;
+  let calm = 0, wait = 6, tried = 0, acc = 0, n = 0, cur = Math.max(hdFloor(), Math.min(devicePixelRatio, G.scale)), maxR, minR, target;
   const retarget = () => {
     const hd = hdFloor(); maxR = Math.max(hd, Math.min(devicePixelRatio, G.scale)); minR = Math.max(hd, Math.min(maxR, G.minScale)); target = 1 / G.fps;
     if (cur > maxR || cur < minR) { cur = Math.min(maxR, Math.max(minR, cur)); setRatio(cur); }
@@ -79,8 +81,10 @@ export function makeScaler(G, setRatio) {
     if (acc < 1.5) return;
     const avg = acc / n; acc = 0; n = 0;
     let next = cur;
-    if (avg > target * 1.18) next = Math.max(minR, cur * 0.88);       // too slow: render fewer pixels
+    tried -= 1.5;
+    if (avg > target * 1.18) { next = Math.max(minR, cur * 0.88); calm = 0; if (tried > 0) { tried = 0; wait = Math.min(300, wait * 2); } } // too slow: render fewer pixels
     else if (avg < target * 0.8) next = Math.min(maxR, cur * 1.06);   // headroom: sharpen back up
+    else if (avg < target * 1.05 && cur < maxR - 0.01 && (calm += 1.5) >= wait) { next = Math.min(maxR, cur * 1.08); calm = 0; tried = 6; } // on time (a 60 Hz screen never shows more headroom than that): try it sharper, less often after each try that didn't hold
     if (Math.abs(next - cur) > 0.02) { cur = next; setRatio(cur); }
   }
   step.atMin = () => !G.dynamic || cur <= minR + 0.01; step.atMax = () => cur >= maxR - 0.01; step.retarget = retarget;
@@ -134,5 +138,30 @@ export function makeGovernor(G, scaler, apply, note) {
       for (const k of LIVE) G[k] = P[k]; scaler.retarget(); apply(P); if (note) note(P.label);
     }
     if (fast > 60 && !up && i < ORDER.indexOf(G.detected)) { up = true; saveAuto(ORDER[i + 1], G.detected); } // a minute of headroom: one step back up, next time
+  };
+}
+
+// A preset picked by hand stays (makeGovernor leaves it alone), but not at the price of the frame rate: where a machine
+// can't hold it, what shows least is given up a step at a time, and comes back after a while of time to spare (a longer
+// while after each try that didn't hold). Two ladders. gpu, once the resolution is at its lowest: 1 the lens (depth of
+// field, motion blur), 2 the mist's shafts, 3 the traced shade, and 720 rows. cpu, when the frame's own work is what's
+// late: 1-4 how far and how many, in quarters of the way to Low's numbers. Same calls as the governor; apply(G, gpu, cpu).
+const COUNTS = ['view', 'pedDraw', 'peds', 'traffic', 'parked', 'veg', 'lod'];
+export function makeKeeper(G, scaler, apply) {
+  if (G.auto || !G.dynamic) return () => { };
+  const P = { ...G }, L = PRESETS.low, at = { gpu: 0, cpu: 0 }, given = []; let t = 0, n = 0, wk = 0, calm = 0, wait = 16, tried = 0, cool = 3;
+  const move = (k, d) => {
+    at[k] += d; cool = 2; calm = 0;
+    for (const c of COUNTS) if (P[c] > L[c]) { const v = P[c] + (L[c] - P[c]) * at.cpu / 4; G[c] = c === 'lod' ? v : Math.round(v); }
+    G.minScale = at.gpu > 2 ? 0 : P.minScale; scaler.retarget(); apply(G, at.gpu, at.cpu);
+  };
+  return function keep(sec, work, spike) {
+    if (spike || sec > 0.5 || (cool -= sec) > 0) return;
+    t += sec; n++; wk += work; if (t < 2) return;
+    const T = 1 / G.fps, avg = t / n, w = wk / n; tried -= t; t = n = wk = 0;
+    if (avg > T * 1.12) {
+      const k = w > T * 0.8 && at.cpu < 4 ? 'cpu' : !scaler.atMin() ? null : at.gpu < 3 ? 'gpu' : at.cpu < 4 ? 'cpu' : null; calm = 0;
+      if (k) { if (tried > 0) wait = Math.min(600, wait * 2); tried = 0; given.push(k); move(k, 1); }
+    } else if (given.length && avg < T * 1.05 && (given.at(-1) === 'cpu' ? w < T * 0.65 : scaler.atMax()) && (calm += 2) >= wait) { tried = 12; move(given.pop(), -1); }
   };
 }

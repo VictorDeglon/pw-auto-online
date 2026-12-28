@@ -56,15 +56,28 @@ export function bootProgress(frac, msg) {
   if (msg) $('loadmsg').textContent = msg;
 }
 function nextTip() { const t = $('boottip'); t.style.opacity = 0; setTimeout(() => { t.textContent = TIPS[tipI++ % TIPS.length]; t.style.opacity = 1; }, 350); }
+// The menu doesn't wait for the town: Enter works from the start, and the bar goes along to the menu's foot. A game picked
+// before the town is there is kept, and starts by itself once it is.
+let picked = null; // { go, scr }
+const bar = to => $(to).append($('bootload'));
+function bootButton(text, fn) {
+  const go = $('bootgo'); go.firstChild.textContent = text + ' '; go.hidden = false; go.onclick = fn; go.focus();
+  removeEventListener('keydown', bootKey); addEventListener('keydown', bootKey);
+}
+const bootKey = e => { if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); $('bootgo').onclick(); } };
+function bootLeave(scr) { removeEventListener('keydown', bootKey); picked = null; $('boot').classList.add('out'); setTimeout(() => { if (!picked) $('boot').hidden = true; }, 650); if (!H.ready()) bar('menuload'); showMenu(scr); }
+function bootOpen() { const sid = wish.get(); bootButton(sid ? `Join ${serverName(sid)}` : 'Enter Poway', () => { bootLeave(sid ? 'online' : undefined); if (sid) joinWish(sid); }); }
+export function whenBuilt(go) { // true: it's there. false: go is kept for when it is
+  if (H.ready()) return true;
+  const scr = screen; hideMenu(); picked = { go, scr }; bar('bootbar'); $('boot').hidden = false; $('boot').classList.remove('out'); bootButton('Back to menu', () => bootLeave(scr)); return false;
+}
 export function bootDone(msg) {
   bootProgress(1, msg); clearInterval(tipTimer); bootLabel('Ready'); warmUp(); // loading is over: get the connection ready while the player looks up
-  const go = $('bootgo'), sid = wish.get(); if (sid) go.firstChild.textContent = `Join ${serverName(sid)} `; go.hidden = false; go.focus();
-  const enter = () => { removeEventListener('keydown', key); $('boot').classList.add('out'); setTimeout(() => { $('boot').hidden = true; }, 650); showMenu(sid ? 'online' : undefined); if (sid) joinWish(sid); };
-  const key = e => { if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); enter(); } };
-  go.onclick = enter; addEventListener('keydown', key);
+  if (picked) { const p = picked; bootLeave(p.scr); setTimeout(p.go, 0); }
+  else if (!$('menu').hidden) { setTimeout(() => { $('menuload').hidden = true; }, 2500); H.arrive.aim(screen === 'online' ? 'online' : 'solo'); }
 }
 export function bootFail(msg) { $('loadmsg').textContent = msg; clearInterval(tipTimer); bootLabel('Stopped'); }
-function bootLabel(t) { const l = document.querySelector('#boot .boot-label'); if (l) l.textContent = t; } // the caption beside the status
+function bootLabel(t) { const l = document.querySelector('.boot-label'); if (l) l.textContent = t; } // the caption beside the status
 
 // A server to join as soon as the game has loaded: from a link (?join=asgard, to send to a friend), or the one picked
 // just before signing in (loading the account's save starts the page again: src/online/cloud.js).
@@ -113,7 +126,7 @@ function open(name) {
   if (screen === 'career' && name !== 'career') closeCareer();
   if (screen === 'online' && name !== 'online' && unwatch) { unwatch(); unwatch = null; }
   screen = name;
-  if (H && H.arrive && !(H.playing && H.playing())) H.arrive.aim(name === 'online' ? 'online' : 'solo'); // the world where you're about to start streams in meanwhile
+  if (H && H.arrive && H.ready() && !(H.playing && H.playing())) H.arrive.aim(name === 'online' ? 'online' : 'solo'); // the world where you're about to start streams in meanwhile
   if (name === 'online') openServers(); else why = '';
   if (name === 'character') openChar();
   if (name === 'career') openCareer();
@@ -170,7 +183,7 @@ function updateOnlineSub() { const tot = Object.values(counts).reduce((a, b) => 
 // signed in to one is asked to sign in or create one first (src/ui/account.js). On Firebase there are no accounts,
 // so the name box below asks for a name each time.
 async function pickServer(sid) {
-  if (joining) return; // one at a time: a second click changes nothing
+  if (joining || !whenBuilt(() => pickServer(sid))) return; // one at a time: a second click changes nothing
   if (NET.server === sid && NET.connected && H.playing && H.playing()) { H.resume(); return; } // already there: back to the game
   if (!ACCOUNT) { askName(sid); return; }
   const a = ACCOUNT.info(); if (a.login) { joinAs(sid, a.username); return; }
@@ -295,7 +308,7 @@ function lockList() { // everything in the edited look that isn't yours yet: [{ 
 }
 function openChar() {
   const list = $('charitems');
-  if (!HUMANS.manifest) { list.textContent = 'People are still loading…'; setTimeout(() => { if (screen === 'character') openChar(); }, 800); return; }
+  if (!HUMANS.manifest || !H.ready()) { list.textContent = 'People are still loading…'; setTimeout(() => { if (screen === 'character') openChar(); }, 800); return; }
   if (!ed) { keepWorn(); const s = splitSkin(worn()); ed = { avatar: s.avatar || HUMANS.player, L: decodeLook(s.look) }; }
   for (const b of $('chartabs').children) b.onclick = () => { ctab = b.dataset.t; renderTab(); };
   renderTab(); preview();
@@ -510,7 +523,7 @@ export function initShell(hooks) {
   $('skylock').onchange = () => { H.setSky({ lock: $('skylock').checked }); openSettings(); };
   $('wxfreeze').onchange = () => { H.setSky({ freeze: $('wxfreeze').checked }); openSettings(); };
   $('skyhour').oninput = () => { H.setSky({ hour: +$('skyhour').value }); $('skyhourv').textContent = clockLabel(+$('skyhour').value); };
-  $('gfxapply').onclick = applyGfx;
+  $('gfxapply').onclick = applyGfx; bootOpen();
   $('gfxsub').textContent = PRESETS[H.gfx.id].label;
   if (profile.skin) $('skinsub').textContent = skinLabel(profile.skin);
   $('chatform').addEventListener('submit', async e => { // cheats are checked first and never leave this machine
