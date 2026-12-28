@@ -4,6 +4,7 @@
 //   const kit = createCarKit(THREE, { renderer, BGU });
 //   const m = kit.build('sedan', kit.paint());   // -> { g, body, wheels, bars, mats, lights, L, W, wr, dispose }
 //   m.lights.update({ brake, ind, hazard, head, reverse, t });
+import { ink } from './world/ink.js'; // (a plate's letters, in the game's own faces)
 export function createCarKit(THREE, { renderer = null, BGU = null } = {}) {
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), lerp = (a, b, t) => a + (b - a) * t;
   const sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -399,20 +400,20 @@ export function createCarKit(THREE, { renderer = null, BGU = null } = {}) {
     g.fillStyle = '#2a2a2c'; g.fillRect(0, 0, 128, 64);
     const gr = g.createLinearGradient(0, 0, 0, 64); gr.addColorStop(0, '#fbfbf8'); gr.addColorStop(1, '#e4e8ec');
     g.fillStyle = gr; g.beginPath(); g.roundRect ? g.roundRect(2, 2, 124, 60, 5) : g.rect(2, 2, 124, 60); g.fill();
-    g.fillStyle = '#c4161c'; g.font = 'bold 11px Arial, Helvetica, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('CALIFORNIA', 64, 11);
-    g.fillStyle = '#1b2a5c'; g.font = 'bold 30px "Arial Narrow", Arial, Helvetica, sans-serif'; g.save(); g.translate(64, 38); g.scale(0.78, 1.05); g.fillText(txt, 0, 0); g.restore();
-    g.fillStyle = '#1b2a5c'; g.font = '6px Arial, sans-serif'; g.fillText('POWAY  COUNTY  DMV', 64, 57);
+    g.fillStyle = '#c4161c'; g.font = '400 17px Yellowtail, cursive'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('California', 64, 11);
+    g.fillStyle = '#1b2a5c'; g.font = '700 35px "Barlow Condensed", "Arial Narrow", sans-serif'; g.save(); g.translate(64, 37.5); g.scale(0.98, 1.05); g.fillText(txt, 0, 0); g.restore();
+    g.fillStyle = '#1b2a5c'; g.font = '600 7px "Barlow Condensed", sans-serif'; g.fillText('dmv.ca.gov', 64, 57);
     g.restore();
   }
   let plateTex = null;
   if (plateCv) {
-    plateCv.width = 128 * PCOLS; plateCv.height = 64 * PROWS; const g = plateCv.getContext('2d');
-    for (let k = 0; k < PCOLS * PROWS; k++) drawPlate(g, (k % PCOLS) * 128, ((k / PCOLS) | 0) * 64, 128, 64, plateText());
-    plateTex = new THREE.CanvasTexture(plateCv); plateTex.colorSpace = THREE.SRGBColorSpace; plateTex.anisotropy = 4;
+    plateCv.width = 128 * PCOLS; plateCv.height = 64 * PROWS; const N = Array.from({ length: PCOLS * PROWS }, plateText); plateTex = new THREE.CanvasTexture(plateCv);
+    ink(plateCv.getContext('2d'), plateCv.width, plateCv.height, g => N.forEach((t, k) => drawPlate(g, (k % PCOLS) * 128, ((k / PCOLS) | 0) * 64, 128, 64, t)), () => { plateTex.needsUpdate = true; });
+    plateTex.colorSpace = THREE.SRGBColorSpace; plateTex.anisotropy = 4;
   }
   function plateFor(text) {
     if (!plateTex) return null;
-    if (text) { const c = document.createElement('canvas'); c.width = 256; c.height = 128; drawPlate(c.getContext('2d'), 0, 0, 256, 128, String(text).toUpperCase().slice(0, 7)); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.userData.own = true; return t; }
+    if (text) { const c = document.createElement('canvas'); c.width = 256; c.height = 128; const t = new THREE.CanvasTexture(c); ink(c.getContext('2d'), 256, 128, g => drawPlate(g, 0, 0, 256, 128, String(text).toUpperCase().slice(0, 7)), () => { t.needsUpdate = true; }); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.userData.own = true; return t; }
     const k = (Math.random() * PCOLS * PROWS) | 0, t = plateTex.clone();
     t.repeat.set(1 / PCOLS, 1 / PROWS); t.offset.set((k % PCOLS) / PCOLS, 1 - (((k / PCOLS) | 0) + 1) / PROWS); t.needsUpdate = true; return t;
   }

@@ -23,7 +23,7 @@ Real Poway, at real scale, in sun-baked colour. Nothing toy-like, nothing plasti
   - colour up by about a third where it is dull, by a seventh in the sky, and hardly at all where a warm colour is strong already: paint and plants
     sing, but wood, terracotta and skin stay the colour they are (measured against photographs: they had come out twice as strong as real)
   - highlights a little amber by hue (warm things only: the sky stays blue), shadows a little blue, black near black
-  - greens stay green: a hair toward olive, never lime, never brown
+  - the grade itself leaves green alone (a hair toward olive, never lime); how dry a plant is comes from the plant (Dry country, below)
   - a filmic S-curve (0.28), no bleach; grain so faint you have to look for it (0.006); a light vignette
 - **Poway's own light is a soft, warm gold, at every hour of the day, not only at the golden one.** The sun comes through dry, dusty air and off tan ground,
   so nothing it falls on is neutral grey or white. Measured in a daylight photograph of Twin Peaks and its tracts from the hill above
@@ -113,6 +113,12 @@ Real Poway, at real scale, in sun-baked colour. Nothing toy-like, nothing plasti
   stand-ins' thin edges glow the same way. Looking into a golden-hour sun, trees are dark crowns with lit rims.
 - **Dust** (`src/fx/dust.js`): forward-scattered motes. Most visible looking into the sun, thicker over dirt than
   lawns, none in rain or at night.
+- **Dry country:** it has not rained for months, and it shows everywhere. Leaves are olive, khaki and grey-green with dust on them, never lime; shrubs carry straw
+  and rust; yards are half straw, and only a watered park or a fairway still reads green (a tired one). The wind is always up a little and comes in gusts you can
+  watch cross a field. It lifts dust (`src/fx/blowdust.js`): low torn sheets running over bare ground and on across the road, a dust devil now and then far out in
+  the open, a cloud behind any wheel that leaves the pavement. Sheets are thin (you always see the ground through them), lie low, glow against the sun, and are
+  gone in the wet. Dust is a thing in the air, never a veil over the picture: the hills stay sharp behind it.
+- **Sharp all the way:** no depth of field in play. Only the showroom softens what is behind the car.
 - **World palette:** stucco creams and tans, terracotta and concrete tile, grey sidewalks, mid-grey sun-bleached
   asphalt (darker down the middle of each lane where the oil drips, paler and smoother in the wheel tracks, dusty along the
   gutters; cracks are black but few, long ones with quiet stretches between, never a web over the whole street), golden wild oats, olive chaparral, tan decomposed granite, warm granite boulders. Wild ground is never
@@ -296,6 +302,10 @@ horizon line, not in leather, wood, badges or emoji.
     ends) is paved, while a roundabout keeps its round island whole (`node tools/world/roadcheck.mjs --bare`)
   - a median under 1.9 m is concrete; a wider one in town is planted (`src/nature/medians.js`): tan gravel or bark, never lawn, with low
     drought-hardy plants in drifts and a row of trees from 2.6 m; nothing tall within 14 m of its ends, no tree within 24
+  - where there is room the two halves of a divided road in town bow apart between crossings (`tools/world/islands.mjs` into `data/roads.json`
+    `isl`), a stretch more, a stretch less, some not at all, up to 7.6 m; never faster than one metre in twenty-two, back together 10 to 46 m before
+    a crossing, bridge or end. A wide island is a small dry garden: big trees in a loose double row, something flowering or a queen palm between
+    them, sages and toyon waist high down the middle, low plants along the curbs, a few boulders sunk into the ground
   - nothing stands in a median but its plants, its KEEP RIGHT sign and the signals: hydrants, lamps, poles, boxes and painted curbs
     keep to the outer curb. No walk crosses one, a drive stops at the edge of the street, and the gaps between the two halves of a
     divided street are asphalt, never bare dirt
@@ -319,8 +329,11 @@ horizon line, not in leather, wood, badges or emoji.
     of raised domes at its foot (yellow on most, brick red on some, none on the oldest)
   - curbs are poured as the San Diego regional standard drawings have them (G-2, G-3): 15 cm high, the face leaning back a third
     of that, its top edge rounded off, a trowelled 15 cm top with a groove behind it, then the walk; an 18 in concrete gutter pan
-    tipped toward the curb, with a seam where the asphalt meets it. Joints every 5 ft across a walk, every 15 ft in curb and
-    gutter. Sand, leaves and a dark line of old water lie along the flow line. A median's curb leans back more and has no gutter
+    tipped toward the curb. The asphalt meets it raggedly, never on a ruled line: laid hot it ran two or three fingers over the
+    concrete, a hand's width now and then, thinning into its fines and crumbs (`src/world/asphalt.js` SPREAD). Joints every 5 ft across a walk, every 15 ft in curb and
+    gutter. A joint is a slot over two
+    fingers deep, near black inside and still a dark line at the end of the block; its lips are chipped, dirt lies on them, and only its far wall's top
+    takes the sun as you stand over it (`src/world/cracks.js` kTrenchD). Sand, leaves and a dark line of old water lie along the flow line. A median's curb leans back more and has no gutter
   - a walk is level from its curb to its back edge, never leaning toward a lot or an alley beside it, and no ground shows
     through it; its curb stands the same height over the gutter all along. The road is never level with the walk but at ramps and drives
   - every house's drive cuts the curb (G-14): from a 1 in lip at the gutter up to the walk's height in its first metre, with a 0.9 m
@@ -529,6 +542,12 @@ horizon line, not in leather, wood, badges or emoji.
 - **Industrial:** corrugated metal or tilt-up sheds behind a low parapet, roll-up doors and rooftop units.
 - **Greenhouses:** pale glass walls under a low glass gable in a white frame. **Barns:** board-and-batten in barn red,
   brown or white under a metal gable. **Gyms and sports halls:** tall tilt-up walls under a low metal roof.
+- **Every sign is made, not printed** (`src/world/signkit.js`, `streetsigns.js`, `shopsigns.js`; one board by itself: `signboard.js`): letters stand off the wall
+  on their pins with their own shadow, wood is routed, sheet steel bends, neon is a tube. Anything still painted on a canvas uses `FACE` and `ink()`
+  (`src/world/ink.js`), so no sign is ever blurred or in a machine's own font.
+  - a sign's age is its place times what it is made of and who keeps it: stop, speed and school signs hardly age, a bank's and a clinic's are kept,
+    a liquor store's, a workshop's and a watch sign's are not. Faded, streaked under the bolts, stickered, bent, and always readable
+  - by night neither a lit face nor sheeting in your headlights outshines its own words
 - **Business signs** (`src/world/bizsigns.js`): every business that isn't a storefront in a centre (those have their
   own, `src/world/shops.js`) wears its name: channel letters or a lit cabinet over its door, on its street front, in a
   face chosen by trade (as storefronts are). The names are made up and sound local (an invented place word with the
@@ -752,9 +771,10 @@ Tried out on paper, steel and clay. Nothing here adds blood or wounds; what a hi
 - **Fountains:** tiered cast stone, water sheeting off each bowl, a jet, spray, on a round paved court.
 - **Creeks** (`src/world/streams.js`, traced from the terrain by `src/world/streamtrace.js` into `data/streams.json`):
   they run in the valley bottoms where the land drains, not where a map says, and go under roads and lots through
-  culverts. Clear tea-brown water, green-dark where it's deepest, the sand and cobbles of the bed showing at the edges,
+  culverts. Clear tea-brown water, olive-dark where it's deepest, the sand and cobbles of the bed showing at the edges,
   a band of dark wet sand either side and no grass in the bed. The ripples run downstream on a flow map, faster down
-  steep stretches, where it turns to white water and throws spray. Seasonal like the real ones: full after the winter
+  steep stretches, where it breaks into a lace of grey-white bubbles with the dark water in its holes (never a solid
+  white patch) and throws spray. Seasonal like the real ones: full after the winter
   rains, by late summer a thread of water and pools in a dry bed.
 
 ## Streets, edges and nature

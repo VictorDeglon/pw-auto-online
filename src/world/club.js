@@ -7,6 +7,8 @@
 // you come near.
 //   const CLUB = buildClub(H)   CLUB.update(dt, focus, night)   CLUB.at -> { x, z }
 // H: { THREE, scene, heightAt, addPoly, ensureAvatar, makeHuman, animHuman, notify }
+import { hang } from './signboard.js';
+import { CLS } from './signkit.js';
 export const CLUB_AT = { x: -4339, z: -2437.7, rot: -1.866 }; // found clear of buildings, roads and parks, facing its street
 const W = 24, DP = 18, HT = 6, DOOR = 2.6;
 const CAST = [ // who's in, where (local metres: +z is the front door), doing what
@@ -59,8 +61,7 @@ export function buildClub(H) {
   box(5.4, 0.22, 2.6, trim, 0, 3.55, DP / 2 + 1.3);
   box(5.4, 0.04, 0.04, glow('#ff3fa4', 2.2), 0, 3.44, DP / 2 + 2.6); // a neon tube along the canopy's edge
   for (const x of [-2.5, 2.5]) box(0.12, 3.5, 0.12, trim, x, 1.75, DP / 2 + 2.5);
-  const sign = signTex(THREE), signMat = new THREE.MeshBasicMaterial({ map: sign, transparent: true, toneMapped: false, depthWrite: false });
-  const signMesh = new THREE.Mesh(new THREE.PlaneGeometry(11, 2.75), signMat); signMesh.position.set(0, 4.75, DP / 2 + 0.2); g.add(signMesh);
+  const nameSign = hang(THREE, { w: 11, h: 2.75, seed: 0.4, age: 0.3, cls: CLS.plastic, lit: 1, gap: 0.2, fonts: ['yellow', 'slim'] }, (s, deep) => { deep.text('Velvet Javelina', { font: 'yellow', cap: 1.1, y: 1.42, max: 10, col: '#ff4fb4', as: 'neon', dz: 0.06 }); deep.text('CABARET  ·  LOUNGE  ·  21+', { font: 'slim', cap: 0.36, y: 0.72, max: 9, col: '#3fe0ff', as: 'neon', dz: 0.05, sp: 0.06 }); }); nameSign.position.set(0, 4.75, DP / 2 + 0.2); g.add(nameSign); // neon (src/world/signboard.js)
   const brass = M({ color: 0xc9a14a, roughness: 0.3, metalness: 1 }), rope = M({ color: 0x8a0f24, roughness: 0.7 });
   for (const x of [1.9, 4.2]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.09, 1.0, 12), brass); p.position.set(x, 0.5, DP / 2 + 1.6); g.add(p); const b = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 8), brass); b.position.set(x, 1.03, DP / 2 + 1.6); g.add(b); }
   const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(1.9, 0.95, DP / 2 + 1.6), new THREE.Vector3(3.05, 0.62, DP / 2 + 1.6), new THREE.Vector3(4.2, 0.95, DP / 2 + 1.6)]);
@@ -120,7 +121,6 @@ export function buildClub(H) {
       g.visible = d < 900; if (!g.visible) return; // far off: nothing to draw
       roofM.colorWrite = roofM.depthWrite = !inside;
       if (inside && !greeted) { greeted = true; H.notify && H.notify('<b>The Velvet Javelina</b>. Cabaret every night.', '', 3500); }
-      signMat.color.setScalar(0.55 + 0.6 * night);
       t += dt; ball.rotation.y += dt * 0.6;
       for (let i = 0; i < beams.length; i += 2) { const k = i / 2, sw = Math.sin(t * 0.9 + k * 1.7) * 0.35; beams[i].rotation.z = sw; beams[i + 1].position.x = -4.2 + k * 2.8 - Math.sin(sw) * 2.6; }
       if (d < 90) for (const p of people) H.animHuman(p.r, 0, dt, p.m);
@@ -162,14 +162,6 @@ function sprayTex(THREE) {
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; return t;
 }
 
-// the neon over the door: the name in script, a line under it
-function signTex(THREE) {
-  const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 256; const x = cv.getContext('2d');
-  x.textAlign = 'center'; x.textBaseline = 'middle';
-  for (const [blur, a] of [[28, 0.9], [10, 1], [0, 1]]) { x.shadowColor = '#ff2fa0'; x.shadowBlur = blur; x.fillStyle = blur ? `rgba(255,80,190,${a})` : '#ffe3f4'; x.font = '120px Yellowtail, cursive'; x.fillText('Velvet Javelina', 512, 108); }
-  x.shadowColor = '#3fe0ff'; x.shadowBlur = 16; x.fillStyle = '#bff6ff'; x.font = '600 40px "Barlow Condensed", sans-serif'; x.fillText('CABARET  ·  LOUNGE  ·  21+', 512, 210);
-  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
-}
 // the booth's front: an equalizer frozen mid-beat
 function eqTex(THREE) {
   const cv = document.createElement('canvas'); cv.width = 256; cv.height = 64; const x = cv.getContext('2d'); x.fillStyle = '#07060a'; x.fillRect(0, 0, 256, 64);

@@ -3,7 +3,8 @@
 //   const P = createPrints(THREE)     for (const _ of P.draw()) ...   draws it a few pieces at a time (yields between them)
 //   P.tex, P.cells ([[x, y, w, h], ...] as fractions of the sheet, 0 is none)     P.id('menu.pizza')     P.list('pack') -> ids     P.tone(id) -> the colour of the rest of its packet
 const U = 128, NX = 16, NY = 28;
-const SANS = '"Helvetica Neue", Arial, "Liberation Sans", sans-serif', BLACK = '"Arial Black", "Helvetica Neue", "Liberation Sans", Arial, sans-serif', SERIF = 'Georgia, "Times New Roman", "Liberation Serif", serif', SCRIPT = '"Brush Script MT", "Segoe Script", "Snell Roundhand", Georgia, cursive', MONO = '"Courier New", "Liberation Mono", monospace';
+import { FACE, facesIn } from './ink.js';
+const SANS = FACE.sans, BLACK = FACE.black, SERIF = FACE.serif, SCRIPT = 'Yellowtail, "Segoe Script", cursive', MONO = FACE.type; // (the game's own faces: ink.js)
 
 // packets: name, line under it, ground, ink, accent, how it's laid out, and a picture (what's in it)
 const PACKS = [
@@ -127,7 +128,7 @@ export function createPrints(THREE) {
 
   return {
     tex, cells, get ready() { return done; }, id(n) { const i = ids.get(n); if (!i) console.warn('[prints] no', n); return i || 0; }, list: n => groups.get(n) || [], tone: i => tones[i], kind: i => kinds.get(i),
-    *draw() { let t0 = performance.now(); for (const j of jobs.splice(0)) { j(); if (performance.now() - t0 > 5) { yield; t0 = performance.now(); } } done = true; tex.needsUpdate = true; },
+    *draw() { let t0 = performance.now(); const all = jobs.splice(0); facesIn([SANS, BLACK, SERIF, SCRIPT, MONO].flatMap(f => [`20px ${f}`, `bold 20px ${f}`]), () => { let i = 0; const go = () => { const t = performance.now(); while (i < all.length && performance.now() - t < 5) all[i++](); if (i < all.length) setTimeout(go, 20); else tex.needsUpdate = true; }; go(); }); for (const j of all) { j(); if (performance.now() - t0 > 5) { yield; t0 = performance.now(); } } done = true; tex.needsUpdate = true; },
     canvas: cv, left: () => used.reduce((a, v) => a + !v, 0),
   };
 }
