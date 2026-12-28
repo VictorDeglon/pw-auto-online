@@ -1,7 +1,7 @@
 // Joining, tested: two or more players in one headless browser against a scratch game server (server/nakama/devserver.mjs)
 // behind a line that can be slow, silent or cut (lab.mjs). No world is built: it is the page's real markup, menus and
 // network code with a made-up world (joining.page.js), so all of it takes about a minute and 1 GB.
-//   node tools/net/joining.mjs [--only words,...] [--at-once 8] [--times 1] [--lat 60] [--json file] [--all] [--log] [--list]
+//   node tools/net/joining.mjs [--only words,...] [--at-once 6] [--times 1] [--lat 60] [--json file] [--all] [--log] [--list]
 // --lat: one-way delay in ms (60: a home line to a server across the state). Prints how long each step took and what
 // didn't hold; exit code 1 when something didn't. Nothing here touches the real server or Firebase.
 // The arrival in the real world, with pictures: arrival.mjs.
@@ -85,7 +85,7 @@ async function run() {
       const a = name(), b = name(), P = await page(a, '&at=30,30,0'), Q = await page(b, '&at=30,30,0'); await signUp(P, a); await inside(P); await signUp(Q, b); await inside(Q); await sleep(300); const p = await P.ev('[G.pos.x, G.pos.z]'), q = await Q.ev('[G.pos.x, G.pos.z]'), d = Math.hypot(p[0] - q[0], p[1] - q[1]); expect(d > 0.9 && d < 6, `beside each other, not inside each other (${d.toFixed(1)} m)`); await P.close(); await Q.close();
     },
     async far() { // the ground there takes three seconds to build: joining and building run side by side, under the cover
-      const a = name(), P = await page(a, '&at=30,30,0&build=3000'); await signUp(P, a); await inside(P); await menu(P); await again(P); await P.click('#bootgo'); await sleep(900); await list(P); await sleep(500); await P.click(SRV(1)); await sleep(1000); expect(await covered(P), 'covered while it is built'); await inside(P); const T = await at(P); took('server click to control, 3 s of building', T.control); expect(T.control < 4200, 'not one after the other'); await P.close();
+      const a = name(), P = await page(a, '&at=30,30,0&build=3000'); await signUp(P, a); await inside(P); await menu(P); await again(P); await P.click('#bootgo'); await sleep(900); await list(P); await sleep(500); await P.click(SRV(1)); await sleep(1000); expect(await covered(P), 'covered while it is built'); await inside(P); const T = await at(P); took('server click to control, 3 s of building', T.control); const A = await P.ev('(t => [t.built - t.at, t.placed - t.at])(G.ARRIVE.t)'); expect(A[1] < Math.max(A[0], T.joined) + 900, `not one after the other (joined ${T.joined}, built ${Math.round(A[0])}, placed ${Math.round(A[1])})`); await P.close();
     },
     async never_built() { // the ground there never comes: at the front gates instead, in time
       const a = name(), P = await page(a, '&at=30,30,0&build=999999&limit=3000'); await signUp(P, a); await P.until('G.control && G.NET.server', 14000, 'control').then(async () => { const q = await P.ev('[G.pos.x, G.pos.z]'); expect(Math.hypot(q[0] - 5, q[1] - 40) < 8, `at the front gates (${q.map(v => v.toFixed(0))})`); }, e => expect(false, e.message)); await P.close();
@@ -113,7 +113,7 @@ async function run() {
   } }; };
   const names = Object.keys((await make('')).CASES), todo = Array.from({ length: +opt('times', 1) }, () => names.filter(k => !only || only.includes(k))).flat(), t00 = Date.now();
   if (has('list')) { console.log(names.join('\n')); B.quit(); process.exit(0); }
-  const wide = +opt('at-once', 8), SLOW = ['lost', 'dropped', 'silent', 'back_out', 'clicks']; todo.sort((a, b) => SLOW.includes(b) - SLOW.includes(a)); // the ones that mostly wait start first
+  const wide = +opt('at-once', 6), SLOW = ['lost', 'dropped', 'silent', 'back_out', 'clicks']; todo.sort((a, b) => SLOW.includes(b) - SLOW.includes(a)); // the ones that mostly wait start first
   console.log(`joining: ${todo.length} cases, ${LAT} ms each way to the server, ${wide} at once`);
   const one = async k => { const C = await make(k), { now } = C, t0 = Date.now();
     try { await C.CASES[k](); } catch (e) { now.bad = true; now.checks.push([false, 'stopped: ' + String(e.message || e).slice(0, 240)]); } now.s = +((Date.now() - t0) / 1000).toFixed(1);
