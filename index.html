@@ -657,7 +657,8 @@ import { createFauna } from './src/nature/fauna.js';
 import { createDust } from './src/fx/dust.js'; import { createBlowDust } from './src/fx/blowdust.js';
 import { lanesPerDir, laneOffset, arrivalDir, canArrive, buildIntersections } from './src/roadnet.js';
 import { addInfill, infillRoads, infillClass } from './src/world/infill.js';
-import { treeWays, spansOf, splinters, rubble } from './src/world/treeways.js';
+import { treeWays, spansOf } from './src/world/treeways.js';
+import { wreck, reach, shade } from './src/world/brokenfence.js';
 import { applyLanes, densityOf, inset, driveLanes, laneAllows, laneFor, section, recordFromWidth } from './src/world/lanes.js';
 import { placeRoadSigns, guideSigns, STOP_LEGEND } from './src/world/roadsigns.js';
 import { fontsReady } from './src/world/signfaces.js';
@@ -3224,7 +3225,7 @@ function yardWall(ch, B, w, bc) {
   const as = (L, fn) => { const g = ch.wall[0], L0 = g.L; if (L >= 0) g.L = L; fn(g); g.L = L0; }, bk = split && blockL >= 0 ? hex(0xf2e2c8) : bc; // (split-face keeps its own colour, warmed to the tan of the local block)
   const stain = WOOD.clone().multiplyScalar(1 / Math.max(WOOD.r, WOOD.g, WOOD.b)).lerp(new THREE.Color(1, 1, 1), 0.45).multiplyScalar(0.72 + (B.seed * 71 % 1) * 0.28); // (the boards keep their own grain and colour under it)
   const boards = (a, b, y0, y1, half) => { if (boardL >= 0) as(boardL, g => box(g, a, b, y0, y1, half, stain)); else box(ch.wood, a, b, y0, y1, half, WOOD); };
-  const GP = (w.gaps || []).map(g => [g.s - g.g - 0.55, g.s + g.g + 0.55, g]); // (a trunk has broken it there: src/world/treeways.js)
+  const wkind = w.kind === 'wood' || w.kind === 'vinyl' || w.kind === 'rail' ? w.kind : 'block', GP = (w.gaps || []).map(g => { const room = [Math.max(0, g.s - g.g - (w.gate ? g1 : 0)), Math.max(0, w.len - g.s - g.g)], R = reach(g, wkind, ...room); return [g.s - g.g - R[0], g.s + g.g + R[1], g, room]; }); // (a trunk has broken it there: src/world/treeways.js)
   const span = (s0, s1, fn) => { let o = [[s0, s1]]; for (const [a, b] of [...(w.gate ? [[g0, g1]] : []), ...GP]) o = o.flatMap(([p, q]) => q <= a || p >= b ? [[p, q]] : [[p, Math.max(p, a)], [Math.min(q, b), q]].filter(v => v[1] - v[0] > 0.01)); for (const [p, q] of o) fn(p, q); }; // the parts off the gate and off a gap
   const solid = kind === 'block' || kind === 'pilaster' || kind === 'stone' || kind === 'inner', pieceAt = s => { for (let k = 0; k < P.length; k += 4) if (s <= P[k + 1] + 1e-3) return k; return P.length - 4; };
   for (let k = 0; k < P.length; k += 4) {
@@ -3249,12 +3250,13 @@ function yardWall(ch, B, w, bc) {
       else if (kind === 'pilaster' || kind === 'iron') { as(blockL, g => box(g, s - 0.21, s + 0.21, lo, top + 0.12, 0.21, bk)); box(ch.wall[0], s - 0.25, s + 0.25, top + 0.12, top + 0.2, 0.25, cap); }
       else if (kind === 'vinyl') { box(ch.wall[3], s - 0.065, s + 0.065, mid, top + 0.05, 0.065, VINYL); box(ch.wall[3], s - 0.08, s + 0.08, top + 0.05, top + 0.1, 0.08, VINYL); }
       else box(ch.wood, s - 0.05, s + 0.05, mid, top + 0.04, 0.05, WOOD.clone().multiplyScalar(0.75)); } }
-  for (const [a, b, g] of GP) for (const dir of [1, -1]) { // what's left beside the trunk: steps of block, snapped boards, rail ends; and what fell
-    const e = dir > 0 ? g.s + g.g : g.s - g.g, k = pieceAt(e), lo = P[k + 2], mid = P[k + 3], put = (u, v, y0, y1, half, gb, col) => { const p = e + dir * u, q = e + dir * v; box(gb, Math.max(0, Math.min(p, q)), Math.min(w.len, Math.max(p, q)), y0, y1, half, col); }, soft = kind === 'wood' || kind === 'vinyl', gb = kind === 'vinyl' ? ch.wall[3] : ch.wood, c = kind === 'vinyl' ? VINYL : WOOD;
-    if (solid) as(w.stone ? stoneL : blockL, gb => { for (let i = 0; i < 4; i++) put(Math.min(0.5, 0.17 * i + 0.1 * (i * g.k * 7 % 1)), 0.56, i ? mid + i * w.top / 4 : lo, mid + (i + 1) * w.top / 4, 0.1, gb, w.stone ? STONE : bk); }); else as(blockL, gb => put(0.05, 0.56, lo, mid + 0.15, 0.1, gb, bk));
-    if (soft) for (const q of splinters(g, dir > 0 ? 1 : 0, w.top - 0.21)) if (q.s + q.w < 0.58) for (let i = 0, n = q.cut && kind === 'wood' ? 3 : 1; i < n; i++) put(q.s + q.w * i / n, q.s + q.w * (i + 1) / n, mid + 0.21, mid + 0.21 + q.h - (n > 1 ? q.cut * ((q.s * 91.7 + i * 0.618 + g.k * 7) % 1) : 0), 0.013, gb, c.clone().multiplyScalar((0.85 + 0.3 * (q.s * 37.1 % 1)) * (1 + 0.1 * (i % 2)))); /* (torn along the grain) */
-    if (kind === 'rail') for (const [i, hh] of [0.45, 0.85, 1.12].entries()) put(0.5 * ((g.k * 7.3 + i * 0.4) % 1), 0.56, mid + hh, mid + hh + 0.09, 0.03, ch.wood, WOOD.clone().multiplyScalar(0.9));
-    if (dir > 0 && solid) for (const q of rubble(g)) { const [x, z] = at(g.s + q.s), X = x + w.nx * q.d, Z = z + w.nz * q.d, y = drapeAt(X, Z); as(blockL, gb => obox(gb, X, Z, Math.cos(q.a), Math.sin(q.a), 0.195, 0.1, y - 0.03, y + 0.16, bk)); } }
+  for (const [a, b, g, room] of GP) { // what the trunk left of it, and what fell (src/world/brokenfence.js); under boards the course of block goes too
+    const low = s => P[pieceAt(s) + 2], line = s => P[pieceAt(s) + 3] + (solid ? 0 : 0.16), nx = -w.tz, nz = w.tx, over = (c, m) => { const o = hex(c); o.r /= m[0]; o.g /= m[1]; o.b /= m[2]; return o; }, lay = n => stoneL >= 0 ? WALLARR.id(n) ?? -1 : -1, cedarL = lay('cedar'), coreL = lay('cmu_split_face'), rustL = lay('metal_rust'), wall = ch.wall[0];
+    const SK = { board: boardL >= 0 ? [wall, boardL, stain] : [ch.wood, -1, WOOD], torn: cedarL >= 0 ? [wall, cedarL, over(0xd9bc8a, [0.196, 0.101, 0.032])] : [ch.wood, -1, hex(0xd9bc8a)], rail: [ch.wood, -1, WOOD.clone().multiplyScalar(0.85)], vinyl: [ch.wall[3], -1, VINYL], block: w.stone ? [wall, stoneL, STONE] : [wall, blockL, bk], core: [wall, coreL, coreL >= 0 ? over(0xbfb5a4, [0.318, 0.318, 0.318]) : hex(0xbfb5a4)], cap: [wall, -1, cap], dark: [wall, -1, hex(0x231e19)], steel: rustL >= 0 ? [wall, rustL, hex(0xffffff)] : [wall, -1, hex(0x5a2f1c)] };
+    const off = u => [500 + u[0], 500 + u[1]], put = (sk, p, q, t, ua, ub, uc, n, tone) => { const [gb, L, c0] = SK[sk], L0 = gb.L, sv = FAC; if (L >= 0) gb.L = L; FAC = [1000, 1000, STYLE.shed, 0.5]; tri(gb, p, q, t, shade(c0, tone, 0), shade(c0, tone, 1), shade(c0, tone, 2), off(ua), off(ub), off(uc), n[0], n[1], n[2]); FAC = sv; gb.L = L0; };
+    wreck({ kind: wkind, g, room, h: solid ? w.top : w.top - 0.16, th: 0.2, base: line, low, ground: (s, d) => { const [x, z] = at(s); return drapeAt(x + nx * d, z + nz * d); }, W: (s, y, d) => { const [x, z] = at(s); return [x + nx * d, y, z + nz * d]; }, V: (s, y, d) => [w.tx * s + nx * d, y, w.tz * s + nz * d], put });
+    if (!solid) as(blockL, gb => { for (const [p, q] of [[a, g.s - g.g - 0.04], [g.s + g.g + 0.04, b]]) for (const [e, f, k] of p < g.s - g.g ? [[p, q - 0.2, 0.15], [q - 0.2, q, 0.02]] : [[p, p + 0.2, 0.02], [p + 0.2, q, 0.15]]) if (f - e > 0.03) box(gb, e, f, low((p + q) / 2), P[pieceAt((p + q) / 2) + 3] + k, 0.1, bk); });
+  }
   if (!w.gate || kind === 'rail') return;
   // the gate, swung open into the yard on its hinge by the house
   const a = 1.25, gx = w.tx * Math.cos(a) + w.nx * Math.sin(a), gz = w.tz * Math.cos(a) + w.nz * Math.sin(a), [hx, hz] = at(g0 + 0.03), hw = w.gw / 2 - 0.03, cx = hx + gx * hw, cz = hz + gz * hw, gy = w.gy;
