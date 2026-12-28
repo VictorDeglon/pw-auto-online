@@ -16,6 +16,7 @@
 // Options: --chrome <path> (or WORLDCHECK_CHROME), --gpu (use the GPU; default is SwiftShader, the same everywhere),
 //   --out <dir>, --url <base> (check a running server instead of starting one), --overlay <dir> (files served in
 //   place of the repo's, same paths: the game as it was, checked by today's checker), --gfx <preset> (default medium),
+//   --tex 512 (three shrinks every picture to that: two GB less; the hills' gullies are left out),
 //   --timeout <minutes> (default 90), --sample <n>, --seed <n>, --shots (screenshots of the worst spots),
 //   --shots-at "x,z[,yaw,pitch,dist,name];..." (screenshots of these views too, named), --quiet.
 // Exit code: 0 clean, 1 findings over the thresholds in check.js (GATE), 2 the checker itself failed.
@@ -85,7 +86,7 @@ async function main() {
     await cdp.send('Runtime.enable', {}, S); await cdp.send('Page.enable', {}, S);
     await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false }, S);
     const url = `${base}index.html?nk=firebase&audit&packs=0&gfx=${opt('gfx', 'medium')}&worldcheck`;
-    await cdp.send('Page.addScriptToEvaluateOnNewDocument', { source: `addEventListener('webglcontextlost', e => { const m = document.getElementById('loadmsg'); console.error('the graphics context was lost at "' + (m ? m.textContent : '') + '": ' + (e.statusMessage || 'no reason given')); }, true)` }, S);
+    await cdp.send('Page.addScriptToEvaluateOnNewDocument', { source: (opt('tex') ? `{ const P = WebGL2RenderingContext.prototype, g = P.getParameter; P.getParameter = function (k) { return k === 3379 ? ${+opt('tex')} : g.call(this, k); }; }\n` : '') + `addEventListener('webglcontextlost', e => { window.__glLost = (window.__glLost || 0) + 1; const m = document.getElementById('loadmsg'); console.error('the graphics context was lost at "' + (m ? m.textContent : '') + '": ' + (e.statusMessage || 'no reason given')); }, true)` }, S);
     log('loading', url); const t0 = Date.now();
     await cdp.send('Page.navigate', { url }, S);
     // the loading screen says Ready (src/ui/shell.js bootDone) once the world is built

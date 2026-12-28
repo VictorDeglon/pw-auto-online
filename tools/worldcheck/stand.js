@@ -30,7 +30,7 @@ export async function snap(x, z, { y, yaw = 0.6, pitch = 0.12, dist = 4.5, hour 
 }
 export function reader(G) {
   const T = G.THREE, R = G.renderer; if (!R.__wasLost) { R.__wasLost = { n: 0 }; R.domElement.addEventListener('webglcontextlost', () => R.__wasLost.n++); }
-  const n0 = R.__wasLost.n, lost = () => { if (R.getContext().isContextLost() || R.__wasLost.n !== n0) throw new Error('the graphics context is lost: nothing drawn can be measured'); }, rt = new T.WebGLRenderTarget(PX, PX, { type: T.HalfFloatType }); rt.depthTexture = new T.DepthTexture(PX, PX, T.FloatType);
+  const n0 = R.__wasLost.n, lost = () => { if (window.__glLost || R.getContext().isContextLost() || R.__wasLost.n !== n0) /* (once lost, what the game had dropped from memory never comes back whole) */ throw new Error('the graphics context is lost: nothing drawn can be measured'); }, rt = new T.WebGLRenderTarget(PX, PX, { type: T.HalfFloatType }); rt.depthTexture = new T.DepthTexture(PX, PX, T.FloatType);
   const out = new T.WebGLRenderTarget(PX, PX, { type: T.FloatType, format: T.RGBAFormat, minFilter: T.NearestFilter, magFilter: T.NearestFilter });
   const quad = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { t: { value: rt.depthTexture } }, vertexShader: 'varying vec2 v; void main() { v = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: 'uniform sampler2D t; varying vec2 v; void main() { gl_FragColor = vec4(texture2D(t, v).r); }' })), qs = new T.Scene(); quad.frustumCulled = false; qs.add(quad);
   const cam = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1), px = new Float32Array(PX * PX * 4); cam.rotation.x = -Math.PI / 2; cam.matrixAutoUpdate = true;
@@ -73,6 +73,7 @@ function soup(G, x, z, R, more = []) {
 }
 export async function stand(spots, { move = true, names = 3, log = () => { } } = {}) {
   const G = window.__gtp, A = window.__gtpAudit, P = G.player, rd = reader(G), rows = [];
+  if (window.__glLost) throw new Error('the graphics context was lost since the game loaded: start it again');
   try { for (const [name, x, z, half = 24, up = 0] of spots) {
     const ms = move ? await goTo(G, x, z) : 0; if (ms < 0) { log(`${name}: its ground never came`); rows.push({ name, x, z, late: true }); continue; } const yWas = P.pos.y, row = { name, x, z, ms, n: 0, float: 0, sink: 0, hole: 0, through: 0, body: 0, worst: [] }, W = [];
     // where you stand, every half metre or so, where nothing stops you
