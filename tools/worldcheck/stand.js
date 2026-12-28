@@ -11,7 +11,7 @@ const PX = 384, STEP = 4, HEAD = 1.9, DEEP = 40, r2 = v => Math.round(v * 100) /
 const SOFT = /impost|near:|grass|blade|turf|clump|leaf|leaves|litter|roots|tree-wells|scree|brush|skirt|flower|shrub|weed|fallen|bird|smoke|dust|puff|shadow|glow|halo|flare|sky|cloud|water|^sea|ocean|foam|rain$|spark|tracer|sprite|puddle/i;
 
 async function enter(G) { // past the title and the way in, once
-  if (G.player.__stand) return; G.player.__stand = true; const $ = id => document.getElementById(id), R = G.renderer, f = R.render; R.render = function (s, c) { if (s === G.scene) return; f.call(R, s, c); }; /* the game's own picture isn't drawn (a second or two each without a graphics card): only shoot()'s, below */
+  if (G.player.__stand) return; G.player.__stand = true; const $ = id => document.getElementById(id), R = G.renderer, f = R.render; R.render = function (s, c) { if (s === G.scene && !G.player.__seen) return; f.call(R, s, c); }; /* the game's own picture isn't drawn (a second or two each without a graphics card): only shoot()'s, below */
   if ($('bootgo')) $('bootgo').click(); await wait(900); if ($('menu') && !$('menu').hidden) { $('play').click(); await wait(1500); } for (let k = 0; k < 240 && G.ARRIVE && G.ARRIVE.on; k++) { G.setPaused(false); G.step(2, 1 / 30); await wait(120); }
   if (G.cheat) { G.cheat.CH.god = true; G.cheat.CH.ghost = true; } if (G.setWeather) G.setWeather('clear', true); G.hour = 13;
   for (let k = 0; k < 900 && !(window.__gtpAudit.SOLIDS && G.nature && G.nature.treeFilter); k++) { G.setPaused(false); G.step(1, 1 / 60); await wait(300); } // (the planting goes on after the loading screen)
@@ -21,6 +21,12 @@ export async function goTo(G, x, z, ms = 420000) { // stand there and step the g
   G.placeAt({ x, z, rot: 0 }); while (!(there() && (!O || !O.builtAt || O.builtAt(x, z)))) { if (performance.now() - t0 > ms) return -1; await on(1, 20); if (!there()) G.placeAt({ x, z, rot: 0 }); } /* (the game holds you there while it loads, and puts you back when it takes too long: ask again) */
   if (G.buildNear) await G.buildNear(x, z, 90); for (let k = 0; k < 600 && G.nature.left && G.nature.left(x, z, 120); k++) await on(1, 200); /* (what grows round about) */ let same = 0, last = -1; while (performance.now() - t0 < ms && same < 12) { await on(4, 15); const q = R.info.memory.geometries; same = Math.abs(q - last) < 6 ? same + 1 : 0; last = q; }
   G.setPaused(true); return Math.round(performance.now() - t0);
+}
+// a picture of you standing there, from behind: height y (an upper floor, a bridge), yaw and pitch of the camera, metres off
+export async function snap(x, z, { y, yaw = 0.6, pitch = 0.12, dist = 4.5, hour = 13, wide = 1280, high = 720 } = {}) {
+  const G = window.__gtp, A = window.__gtpAudit, P = G.player, R = G.renderer; if (await goTo(G, x, z) < 0) return null; G.setPaused(false); G.hour = hour; P.pos.set(x, y ?? G.groundAt(x, z), z); P.pos.y = A.playerGround(x, z); P.rotY = yaw + Math.PI; P.rig.g.visible = true;
+  for (let i = 0; i < 20; i++) { G.cam.yaw = yaw; G.cam.pitch = pitch; G.cam.dist = dist; G.step(1, 1 / 60); await wait(10); } P.__seen = true; try { for (let i = 0; i < 4; i++) { G.cam.yaw = yaw; G.cam.pitch = pitch; G.cam.dist = dist; G.step(1, 1 / 60); } } finally { P.__seen = false; }
+  const c = document.createElement('canvas'); c.width = wide; c.height = high; c.getContext('2d').drawImage(R.domElement, 0, 0, wide, high); G.setPaused(true); return { pic: c.toDataURL('image/jpeg', 0.88), at: [P.pos.x, P.pos.y, P.pos.z].map(r2), body: r2(P.rig.g.position.y), drawn: r2(A.bodyAt(P.pos.x, P.pos.z, P.pos.y)), lost: R.getContext().isContextLost() };
 }
 export function reader(G) {
   const T = G.THREE, R = G.renderer; if (!R.__wasLost) { R.__wasLost = { n: 0 }; R.domElement.addEventListener('webglcontextlost', () => R.__wasLost.n++); }
