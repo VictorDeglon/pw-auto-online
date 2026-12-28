@@ -1123,13 +1123,14 @@ function heightAt(x, z) { // ... and on the Poway High campus, its own ground (s
 function heightAt0(x, z) {
   if (x > ARENA_X0) return arenaGround(x, z); // the crew-garage worlds, far east of town (src/games)
   if (ROADS && ROADS.dcells) { const d = deckHere(x, z); if (d !== null) return d; }
-  if (ROADS && ROADS.onRoad(x, z, 0.2)) return builtAt(x, z) + ROAD_TOP;
+  if (ROADS && ROADS.onRoad(x, z, 0.2)) { const m = medianHere(x, z); return m !== null ? m : builtAt(x, z) + ROAD_TOP; }
   if (MESH_READY) { const g = meshAt(x, z); if (g !== null) return benchOver(x, z, g); }
   return builtAt(x, z);
 }
 // the graded strip beside a road where it stands above the terrain mesh (drawn by apron(); src/world/roadsurface.js apronAt)
 function benchOver(x, z, g) { if (PADS && PADS.at(x, z) !== null) return g; return benchOver0(x, z, g); }
-function benchOver0(x, z, g) { const b = ROADS && ROADS.apronAt ? ROADS.apronAt(x, z, terrainAt, coreMeshAt, inParkingLot) ?? (OUTER.ready ? OUTER.apronAt(x, z, inParkingLot) : null) : null; return b !== null && b > g ? b : g; }
+function benchOver0(x, z, g) { const b = ROADS && ROADS.apronAt ? ROADS.apronAt(x, z, terrainAt, coreMeshAt, inParkingLot) ?? (OUTER.ready ? OUTER.apronAt(x, z, inParkingLot) : null) : null, m = medianHere(x, z); return Math.max(g, b ?? g, m ?? g); }
+function medianHere(x, z) { const h = ROADS && ROADS.medianTop && ROADS.medians ? ROADS.medianTop(x, z, builtAt, MESH_READY) ?? (OUTER.ready ? OUTER.medianTop(x, z) : null) : null; return h === null ? null : h + 0.064; } // the ground between two carriageways, as paveMedian draws it
 // the ground as it was before any pad was graded into it (src/world/pads.js plans from this)
 function natAt(x, z) { const g = coreMeshAt(x, z); return g !== null ? benchOver0(x, z, g) : builtAt(x, z); }
 function builtAt(x, z) {

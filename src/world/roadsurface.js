@@ -190,6 +190,15 @@ export class RoadSurface {
     if (!this._mg) { const g = this._mg = new Map(); (this.medians || []).forEach((m, n) => { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const p of [m.L, m.R]) for (let k = 0; k < p.length; k += 2) { x0 = Math.min(x0, p[k]); x1 = Math.max(x1, p[k]); z0 = Math.min(z0, p[k + 1]); z1 = Math.max(z1, p[k + 1]); } for (let i = Math.floor(x0 / 32); i <= Math.floor(x1 / 32); i++) for (let j = Math.floor(z0 / 32); j <= Math.floor(z1 / 32); j++) { const k = i * 100003 + j; let l = g.get(k); if (!l) g.set(k, l = []); l.push(n); } }); }
     const l = this._mg.get(Math.floor(x / 32) * 100003 + Math.floor(z / 32)); return !!l && l.some(n => inMedian(this.medians[n], x, z));
   }
+  // how high the ground between two carriageways lies at (x, z) as it is drawn (index.html paveMedian: flat from one edge to the other), without its thickness; null off it. at(x, z): the road surface; keep: its corners won't change any more
+  medianTop(x, z, at, keep) {
+    if (!this._mg) this.medianAt(x, z); const l = this._mg.get(Math.floor(x / 32) * 100003 + Math.floor(z / 32)); if (!l) return null;
+    for (const i of l) { const m = this.medians[i], L = m.L, R = m.R, n = L.length / 2, e = m.town && m.t !== 0 ? m.usual < 1.9 ? 0.1 : 0.26 : 0; // (inside its curbs)
+      const P = (k, a, b) => { const dx = b[k * 2] - a[k * 2], dz = b[k * 2 + 1] - a[k * 2 + 1], d = e / (Math.hypot(dx, dz) || 1); return [a[k * 2] + dx * d, a[k * 2 + 1] + dz * d]; }, H = keep ? m.top ||= new Float32Array(n * 2).fill(NaN) : null, y = (k, s, p) => { const j = k * 2 + s; if (H && H[j] === H[j]) return H[j]; const h = at(p[0], p[1]); if (H) H[j] = h; return h; };
+      for (let k = 0; k < n - 1; k++) { if (Math.min(L[k * 2], L[k * 2 + 2], R[k * 2], R[k * 2 + 2]) > x || Math.max(L[k * 2], L[k * 2 + 2], R[k * 2], R[k * 2 + 2]) < x || Math.min(L[k * 2 + 1], L[k * 2 + 3], R[k * 2 + 1], R[k * 2 + 3]) > z || Math.max(L[k * 2 + 1], L[k * 2 + 3], R[k * 2 + 1], R[k * 2 + 3]) < z) continue;
+        const a = P(k, L, R), c = P(k + 1, R, L); for (const [q, s, v] of [[P(k + 1, L, R), k + 1, 0], [P(k, R, L), k, 1]]) { const ux = q[0] - a[0], uz = q[1] - a[1], vx = c[0] - a[0], vz = c[1] - a[1], D = ux * vz - uz * vx; if (Math.abs(D) < 1e-6) continue; const f = ((x - a[0]) * vz - (z - a[1]) * vx) / D, g = ((z - a[1]) * ux - (x - a[0]) * uz) / D; if (f < -1e-6 || g < -1e-6 || f + g > 1.000001) continue; const h = y(k, 0, a); return h + (y(s, v, q) - h) * f + (y(k + 1, 1, c) - h) * g; } } }
+    return null;
+  }
   // is (x, z) on the asphalt of a street (not a drive), m metres wider? (not: a road that doesn't count.) A bridge's deck overhead doesn't
   onStreet(x, z, m = 0, not = -1) { return this.streetAt(x, z, m, not) >= 0; }
   streetAt(x, z, m = 0, not = -1) { // (its number, or -1)

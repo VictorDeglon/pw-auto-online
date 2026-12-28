@@ -38,7 +38,7 @@ export function hideSoft(G) { // -> put it all back
   const off = [], hide = o => { if (o.visible) { o.visible = false; off.push(o); } }, T = G.THREE;
   G.scene.traverse(o => { if (!o.visible) return; if (o.isSprite || o.isPoints || o.isLine) return hide(o); if (o.isSkinnedMesh || o.geometry && o.geometry.isInstancedBufferGeometry) return hide(o); if (!o.isMesh) { if (/car|ped|rig|vehicle/i.test(o.name || '')) hide(o); return; }
     const m = [].concat(o.material)[0] || {}; if (SOFT.test(o.name || '') || SOFT.test(m.name || '') || m.blending === T.AdditiveBlending || (m.transparent && !m.polygonOffset && m.opacity < 0.9) || m.depthWrite === false && !m.polygonOffset) hide(o); });
-  for (const v of G.vehicles || []) if (v.g) hide(v.g); else if (v.mesh) hide(v.mesh); for (const p of G.peds || []) if (p.rig && p.rig.g) hide(p.rig.g); if (G.player && G.player.rig) hide(G.player.rig.g);
+  for (const v of G.vehicles || []) if (v.m && v.m.g) hide(v.m.g); /* (cars stop you themselves: carCircles) */ for (const p of G.peds || []) if (p.rig && p.rig.g) hide(p.rig.g); if (G.player && G.player.rig) hide(G.player.rig.g);
   return () => { for (const o of off) o.visible = true; };
 }
 // which mesh draws what is seen at a spot: half of what's there hidden at a time until it goes
