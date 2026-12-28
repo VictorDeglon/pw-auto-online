@@ -8,7 +8,7 @@
 const DATA = 'pao-packs', META = 'pao-packs-meta', KEEP = [DATA, META];
 const KEY = h => '/__pack/' + h, MKEY = '/__pack/manifest';
 const CHUNK = 6 << 20, GAP = 256 << 10; // bytes per streamed request; an already-stored run shorter than GAP is fetched again rather than splitting a request
-const TYPES = { js: 'text/javascript', mjs: 'text/javascript', json: 'application/json', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', glb: 'model/gltf-binary', gz: 'application/gzip', m4a: 'audio/mp4', mp3: 'audio/mpeg', ktx2: 'image/ktx2', bin: 'application/octet-stream', txt: 'text/plain' };
+const TYPES = { js: 'text/javascript', mjs: 'text/javascript', json: 'application/json', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', glb: 'model/gltf-binary', gz: 'application/gzip', m4a: 'audio/mp4', mp4: 'video/mp4', webm: 'video/webm', mp3: 'audio/mpeg', ktx2: 'image/ktx2', bin: 'application/octet-stream', txt: 'text/plain' };
 const typeOf = p => TYPES[p.slice(p.lastIndexOf('.') + 1).toLowerCase()] || 'application/octet-stream';
 const PACKED = /^\/(assets\/|data\/|poway-data\.js$)/;
 

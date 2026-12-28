@@ -806,6 +806,7 @@ import { createCarMark } from './src/ui/carmark.js'; // your parked car's dust m
 import { RESERVED } from './src/reserved.js';
 import { createArrival } from './src/arrival.js'; // from the click to standing in the world (docs/joining.md)
 import { COVER } from './src/ui/cover.js'; // covers the view while the place you're going is still being built
+import { createOpening } from './src/story/opening.js'; // the film before the game: from the click to the world (tools/story/film)
 import { createOuter } from './src/world/outer.js';
 import { createFarLand } from './src/world/farland.js';
 import { drawFog, fogSeen, fogOpenAll, FOG } from './src/ui/fog.js'; // map discovery (fog of war); online, the whole map
@@ -5382,7 +5383,8 @@ function duckMusic(depth) { // a blast pushes the music back for a moment, then 
   if (!musicBus || depth < 0.06) return; const t = AC.currentTime, g = musicBus.gain;
   g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(Math.max(0.4, Math.min(g.value, 1 - depth)), t + 0.04); g.linearRampToValueAtTime(1, t + 1.8);
 }
-function mixNow() { if (mix) for (const k in mix) mix[k].gain.value = k === 'vol' ? 0.55 * MY.vol : MY[k]; }
+let HUSH = 1, hushT = 0; function mixNow() { if (mix) for (const k in mix) mix[k].gain.value = k === 'vol' ? 0.55 * MY.vol * HUSH : MY[k]; }
+function hushTo(to, ms) { const from = HUSH, t0 = performance.now(); clearInterval(hushT); hushT = setInterval(() => { const u = Math.min(1, (performance.now() - t0) / ms); HUSH = MUSIC.volume = from + (to - from) * u; mixNow(); MUSIC.update(0); if (u >= 1) clearInterval(hushT); }, 30); } // everything the game plays, down for the film and back up
 function initAudio() {
   if (AC) return;
   try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; }
@@ -7287,7 +7289,9 @@ function standable(x, z) {
 }
 // ---- the way into a game, from the click to having control (src/arrival.js; the whole flow: docs/joining.md)
 const CALM = matchMedia('(prefers-reduced-motion: reduce)'), AVIEW = { dist: 0, pitch: 0 }; let planT = 0;
-const ARRIVE = createArrival({ cover: COVER,
+const OPEN = createOpening({ cover: COVER, files: [['opening-1080.mp4', 'video/mp4', 1080], ['opening-1080.webm', 'video/webm', 1080], ['opening-720.mp4', 'video/mp4', 720]].map(([f, type, h]) => ({ src: 'assets/film/' + f, type, h })), // (the film before the game, instead of the cover: src/story/opening.js)
+  hud: () => ['topright', 'mapwrap', 'street', 'helpline'].map($), quiet: on => hushTo(on ? 0 : 1, on ? 350 : 2200), volume: () => MY.vol * (MY.fx + MY.music) / 2, lock: () => { if (canLock) lockPointer(); } });
+const ARRIVE = createArrival({ cover: { show: (t, o) => OPEN.show(t, o), hide: () => ARRIVE.phase === 'open' ? OPEN.hide() : OPEN.drop(), done: () => OPEN.done() },
   spot: mode => { const s = startSpot(mode); pinLazy(mode === 'online' ? 'online' : 'solo', s.x, s.z); return s; },
   home: () => ({ x: spawnPt.x, z: spawnPt.z, rot: spawnPt.rot }), step: offStreet, ok: standable, ground: (x, z) => heightAt(x, z), street: (x, z) => sidewalkNear(x, z),
   built: sp => OUTER.builtAt(sp.x, sp.z) && areaBuilt(sp.x, sp.z, 220),
@@ -7584,14 +7588,14 @@ addEventListener('wheel', e => { // mouse wheel or two-finger scroll: steps thro
 }, { passive: true });
 addEventListener('mousemove', e => {
   if (WHEEL.open) { const W = WHEEL.cur(); if (document.pointerLockElement) W.move(e.movementX, e.movementY); else W.hover(e.clientX, e.clientY); return; }
-  if (!running || paused || mapOpen || travelOpen) return;
+  if (!running || paused || mapOpen || travelOpen || ARRIVE.held) return;
   const s = (player.aiming ? 0.0016 * [1, 0.6, Math.min(0.45, camera.fov / 48)][scope] * MY.aim : 0.0026) * MY.sens;
   cam.yaw -= e.movementX * s; cam.pitch = clamp(cam.pitch + (MY.flip ? -s : s) * e.movementY, -0.35, 1.25); cam.lastMouse = simTime;
 });
 document.addEventListener('pointerlockchange', () => {
   const was = locked; locked = document.pointerLockElement === cv;
   // not for the cheat sheet (it frees the mouse to be clicked) or a chat that just closed (Esc in chat also drops the lock)
-  if (was && !locked && running && !mapOpen && !travelOpen && !openMenu() && !SHELL.isChatOpen() && !CHEAT.open && SHELL.chatClosedAgo() > 600) setPaused(true); // a menu (the weapon wheel too) frees the mouse on purpose
+  if (was && !locked && running && !ARRIVE.on && !mapOpen && !travelOpen && !openMenu() && !SHELL.isChatOpen() && !CHEAT.open && SHELL.chatClosedAgo() > 600) setPaused(true); // a menu (the weapon wheel too) frees the mouse on purpose
 });
 // ---- one menu at a time. openMenu() names the one that's up; closeMenus(keep) shuts every other one.
 function openMenu() { return shopOpen ? 'shop' : garageOpen ? 'garage' : (SALES && SALES.open) ? 'dealer' : mapOpen ? 'map' : travelOpen ? 'travel' : (typeof CHEAT !== 'undefined' && CHEAT.open) ? 'cheats' : (typeof WHEEL !== 'undefined' && WHEEL.open) ? 'wheel' : SOCIAL.isOpen ? 'social' : null; }
@@ -11254,7 +11258,7 @@ initWorld({
 });
 SHELL.initShell({
   THREE, gfx: GFX, ready: () => worldReady, state: () => netState(),
-  startOnline, startOffline, arrive: ARRIVE, playing: () => running, resume: () => { SHELL.hideMenu(); setPaused(false); $('play').firstChild.textContent = 'Free roam '; }, gone: goneOnline, toMenu: () => toMenu(), toMenuScreen, wear: wearSkin, cheat: t => CHEAT.handle(t), credits: el => renderCredits(el, SF),
+  startOnline, startOffline, arrive: ARRIVE, film: OPEN, playing: () => running, resume: () => { SHELL.hideMenu(); setPaused(false); $('play').firstChild.textContent = 'Free roam '; }, gone: goneOnline, toMenu: () => toMenu(), toMenuScreen, wear: wearSkin, cheat: t => CHEAT.handle(t), credits: el => renderCredits(el, SF),
   closet: { money: () => save.money, spend: n => { if (save.money < n) return false; save.money -= n; persist(); sfx.cash && sfx.cash(); return true; }, // the wardrobe (src/wardrobe.js)
     ach: id => !!(save.ach && save.ach[id]), level: () => (PROG.me && PROG.me.lvl) || 0, wardrobe: () => save.wardrobe || (save.wardrobe = { owned: {}, look: '' }), persist },
   blur: () => blurOn, setBlur: on => { blurOn = on; if (POST.R) POST.R.blur.on = on; try { localStorage.setItem(BLUR_KEY, on ? '1' : '0'); } catch (e) { } },
