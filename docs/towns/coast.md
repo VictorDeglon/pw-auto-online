@@ -13,6 +13,8 @@ ask it and nothing else of the coast. Those calls are made by `tools/world/coast
 - `node tools/world/coastpatch.mjs --patch FILE` writes them as a patch for the shared branch; it says which of its
   replacements no longer find their place. Run it again whenever the shared files move on.
 - `--overlay DIR` writes the changed files into a folder, to try the game without touching them.
+- A replacement whose new text is in the file already is counted as fitting and left alone, so the same list serves a
+  branch that has taken part of it.
 
 The sea lies at 0 in most viewers and at `C.sea` in the game. Anything that works in heights over the sea adds `C.sea`.
 
@@ -26,6 +28,13 @@ The sea lies at 0 in most viewers and at `C.sea` in the game. Anything that work
 - `strew.js` lays loose things as things: boulders in heaps under a cliff that is steep enough to drop them, cobbles in
   banks, kelp along the last tide's reach, driftwood, dune grass; on soil clods, grit, twigs and leaves. It goes by the
   place alone, so it is the same each time, and it draws only what is near.
+- Near the edge of a drop no stone is put down (`brink` in `strew.js`): the drawn rock stands up to a metre further back
+  there than the land it was made of, and a stone would hang in the air.
+- `loose.js` is the dry sand's own lumps. Feet and wheels press them. Whatever lies on the sand asks `bumps` for them.
+- `far.js` is the sea from the near water out to 150 km, with Catalina on it (`data/towns/coast/far.json`, made by
+  `tools/world/farsea.mjs` from elevation tiles). The island is drawn one and a half times its height and the earth is
+  flat here, so all of it shows. `fence.js` is the wall nobody sees, 100 feet out from the open shore; planes, piers and
+  the bays pass.
 - `soil.js` is the banks' bare soil, `mats.js` ice plant as a skin over it, `floors.js` and `laid.js` the floors the
   places lay for themselves.
 - `cuts.js`: a street the coast cuts short keeps its own stored heights. They go by a street's place in its tile, so
@@ -49,6 +58,28 @@ the rose hotel (`resort.js`), the loading screen's drive (`drive.js`), the board
 (`boardwalk.js`), the wooden coaster (`mission.js`), Coronado's hotel (`coronet.js`). The streets between: `streets.js`,
 `blocks.js`, `yards.js`. Real businesses have invented names here.
 
+## Trails and bones
+
+Three ways down the bluffs, each from OpenStreetMap's line (© OpenStreetMap contributors, ODbL), baked into
+`trailline.js` by `tools/world/trails.mjs`:
+
+- the Beach Trail at Torrey Pines: timber and steel steps, down to Flat Rock and its pools (`flatrock.js`);
+- the Gliderport trail to Black's Beach: a worn path, steps of driftwood where it is steep;
+- the Ho Chi Minh Trail: a slot in the sandstone with steps cut in it, a gully with a plank over it, a rope at the last
+  drop.
+
+What hikers write of them gave the order of things on the way down. The look of the steps and rails, the colours and the
+slot's exact size are our guess: no photograph confirmed them.
+
+- `trails.js` cuts the way into the land (`shape`), says how high a foot stands (`at`) and which mapped paths it replaces
+  (`on`).
+- `trailmesh.js` draws a strip of rock 12 m to each side, fine enough for the steps. The big cliff mesh goes under it and
+  comes up to meet it at its edge (`low` in `bluff.js`). A change to one needs the other.
+- `trailstones.js` lays what has come off the banks.
+
+`bones.js` is the skeleton on the empty beach north of the Gliderport: eleven metres of an animal that never lived. A
+bone is stiff and lies at the height of the sand under its middle.
+
 ## Checks
 
 | what | how |
@@ -57,6 +88,7 @@ the rose hotel (`resort.js`), the loading screen's drive (`drive.js`), the board
 | solids and floors at the right height over the sea | `tools/world/coastsea.mjs` |
 | a tile with the coast in it: ground through streets, and the coast's meshes lying over one | `tools/world/coastlevels.mjs x,z --over` |
 | the sand's sheet against the rock under it: ledges, rock showing through | `tools/world/coastrim.mjs "x,z"` |
+| stones that hang in the air, a trail's path under the cliff mesh | `tools/world/coaststones.mjs` (all three trails, fifteen seconds) |
 | faces turned inside out, faces that flicker | `tools/world/coastfaces.mjs`, `tools/world/coastclash.mjs` |
 | roads after a change to curbs or corners | `tools/world/roadcheck.mjs` |
 | a picture without a browser | `tools/world/coastshot.mjs` |
@@ -66,5 +98,5 @@ the foam and the walks' finish have to be judged in the browser.
 
 ## Not begun
 
-The Gliderport, Torrey pines, Mission Bay's lawns, Coronado's ferry landing, Del Mar, the railway, Encinitas, Carlsbad
+The Gliderport's field, Torrey pines as trees, Mission Bay's lawns, Coronado's ferry landing, Del Mar, the railway, Encinitas, Carlsbad
 and Rancho Santa Fe's village.

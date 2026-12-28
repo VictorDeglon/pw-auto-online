@@ -50,6 +50,7 @@ export function createOuter(E) {
 
   O.init = async () => {
     try {
+    O.fill = fetch('assets/world/f/list.json').then(r => r.ok ? r.json() : null).then(l => new Set(l || [])).catch(() => null);
     O.signs = Promise.all([fetch('assets/world/signs.json.gz'), fontsReady()]).then(v => v[0]).then(r => r.ok ? gunzipJSON(r) : null).then(j => j && j.tiles).catch(() => null); // what the freeways' signs say, by tile and road (tools/world/freewaysigns.py)
       const r = await fetch('assets/world/index.json'); if (!r.ok) return false;
       const idx = await r.json(); O.idx = idx;
@@ -164,7 +165,8 @@ export function createOuter(E) {
     try {
       const gp = fetch(`assets/world/g/${t.k}.json.gz`).then(r => r.ok ? gunzipJSON(r) : null).catch(() => null); // its roads' heights (tools/world/grades.mjs); without them it works them out itself, and has no bridges
       const r = await fetch(`assets/world/t/${t.k}.json.gz`); if (!r.ok) throw new Error(r.status); t.sg = ((await O.signs) || {})[t.k];
-      const d = await gunzipJSON(r), g = await gp; if (!O.tiles.has(t.k)) return; t.gd = g;
+      const fp = ((await O.fill) || new Set()).has(t.k) ? fetch(`assets/world/f/${t.k}.json.gz`).then(r => r.ok ? gunzipJSON(r) : null).catch(() => null) : null; // the houses the map leaves out on its streets (tools/world/footprints.py)
+      const d = await gunzipJSON(r), g = await gp, f = await fp; if (!O.tiles.has(t.k)) return; t.gd = g; if (f) { d.b ||= []; for (const b of f.b) d.b.push([b[0] * 0.1, b[2] || 0, b[1], 0, b[3]]); if (f.ar) (d.ar ||= []).push(...f.ar); }
       t.d = d; t.prep = prepare(t); O.preps.push(t); tries.delete(t.k); // run a few milliseconds a frame in update()
     } catch (e) {
       console.warn('[outer] tile', t.k, e); t.failed = true;
@@ -198,14 +200,14 @@ export function createOuter(E) {
     for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) { const n = (a || b) && O.tiles.get(key(t.i + a, t.j + b)); if (n && n.border) for (const q of n.border) real.set(four(...ends(q[1])), q); }
     const near = (p, q) => { for (let k = 0; k < p.length; k += 2) { let m = 1e9; for (let s = 0; s + 3 < q.length; s += 2) { const ux = q[s + 2] - q[s], uz = q[s + 3] - q[s + 1], u = Math.max(0, Math.min(1, ((p[k] - q[s]) * ux + (p[k + 1] - q[s + 1]) * uz) / (ux * ux + uz * uz || 1))); m = Math.min(m, Math.hypot(q[s] + ux * u - p[k], q[s + 1] + uz * u - p[k + 1])); } if (m > 1.5) return false; } return true; }; // (two streets between the same two corners: the other one isn't it)
     const same = p => { const [a, b, c, e] = ends(p); for (let i = 0; i < 81; i++) { const q = real.get(four(a + i % 3 - 1, b + (i / 3 | 0) % 3 - 1, c + (i / 9 | 0) % 3 - 1, e + (i / 27 | 0) % 3 - 1)); if (q && near(p, q[1])) return q; } return null; };
-    for (const x of d.x || []) { const p = Array.from(abs(x[2])), q = same(p); roads.push([-1, x[0], q ? q[0] : E.roadWidth ? E.roadWidth(x[0], x[1] * E.ROAD_SCALE, 0) : x[1] * E.ROAD_SCALE, q ? q[1].slice() : p, 0]); }
+    for (const x of d.x || []) for (const p of E.cutRoad ? (E.cutRoad('', Array.from(abs(x[2])), x[0]) || [Array.from(abs(x[2]))]).map(l => Array.from(l.p || l)) : [Array.from(abs(x[2]))]) { const q = same(p); roads.push([-1, x[0], q ? q[0] : E.roadWidth ? E.roadWidth(x[0], x[1] * E.ROAD_SCALE, 0) : x[1] * E.ROAD_SCALE, q ? q[1].slice() : p, 0]); }
     // the streets as curves, as in the core (lanes.js roundBends): the ends stay, and the neighbours' roads are in here too, so a street goes over a tile's edge without a kink
     // (drives keep their straight pieces, and the points where they meet a street stay)
     { const pt = (x, z) => Math.round(x * 10) * 4194304 + Math.round(z * 10), pins = new Set(); for (const r of roads) if (r[1] > 5) for (let k = 0; k < r[3].length; k += 2) pins.add(pt(r[3][k], r[3][k + 1]));
       const g = netSteps(roads.map(r => r[1] > 5 ? null : { p: r[3] }), { half: i => roads[i][2] / 2 + 2, more: () => ({ fair: 0.25, fine: 1.4 }), fixed: (x, z) => pins.has(pt(x, z)), joins: (i, j) => (roads[i][1] === 0) === (roads[j][1] === 0) }); let q = g.next(); while (!q.done) { if (due()) yield; q = g.next(); }
       q.value.forEach((q, i) => { if (!q || q.p.length < 4) return; roads[i][3] = q.p; if (i < t.ownN) t.edges[i].p = Float32Array.from(q.p); }); }
     t.roads = roads;
-    t.blds = []; for (const b of d.b || []) { t.blds.push([b[0], b[1], Array.from(abs(b[2])), b[3] * 0.1]); if (due()) yield; }
+    t.blds = []; for (const b of d.b || []) { t.blds.push([b[0], b[1], Array.from(abs(b[2])), b[3] * 0.1, b[4]]); if (due()) yield; }
     t.areas = (d.ar || []).map(a => [a[0], Array.from(abs(a[1]))]); // parks, parking, school grounds: what's round each building
     yield;
     t.phase = 'paint';
@@ -319,7 +321,7 @@ export function createOuter(E) {
     for (const b of t.blds) {
       if (b[2].length < 6) continue;
       const kind = !CX && b[1] === 0 && area(b[2]) > 450 ? 1 : b[1]; // a big "building=yes" is not a house (with surroundings, src/world/bldgen.js tells)
-      const rest = E.addBuilding([b[0], kind, b[2], kind === 0 ? 1 : 0, -1, -1, 0, 0, 0, 0, 0, 0, 0, 0, 0], E.lazyPiece ? 2 : false, CX, undefined, keep); if (rest) lots.push(rest); // drawn from its footprint and surroundings, when it's near (index.html buildLazy); its far proxy now
+      const rest = E.addBuilding([b[0], kind, b[2], kind === 0 ? 1 : 0, -1, -1, 0, 0, 0, 0, 0, 0, 0, 0, 0], E.lazyPiece ? 2 : false, CX, b[4], keep); if (rest) lots.push(rest); // drawn from its footprint and surroundings, when it's near (index.html buildLazy); its far proxy now
       n++; if (due()) { off(); yield; on(); }
     }
     for (const f of lots) { f(); if (due()) { off(); yield; on(); } }

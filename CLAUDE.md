@@ -21,6 +21,8 @@ README.md covers running, the emulators and the Firebase setup.
   every shader without a browser, `gunview.mjs` and `rangeview.mjs` photograph them (usage in their headers).
 - Pictures without a browser, about twenty seconds each and any number at once: `tools/world/softshot.mjs` (a library; its header shows how) draws what a module
   builds with the real textures, the grown trees, turf, sun shadows and a simple sky. Never show flat-coloured pictures of the game's things.
+- The game's own renderer in Node, no browser, half a minute: `node tools/nature/lawngl.mjs` draws a kept front lawn, `node tools/world/towns/ringgl.mjs PLACE` a place of the towns round Poway by day or night
+  (usage in their headers). About 2 GB each: one at a time.
 - The hills' gullies are baked: after roads or buildings change, `node tools/world/erode.mjs` (three and a half minutes; `--try` for one window).
 - Online state: `src/online/net.js` (database), `src/online/remote.js` (other players as Peds), `database.rules.json`
   (who may write what). Change the rules and the client together, and test with two emulator clients.

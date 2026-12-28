@@ -83,7 +83,9 @@ Real Poway, at real scale, in sun-baked colour. Nothing toy-like, nothing plasti
   - bloom belongs to lights: only what is brighter than white glows (a bulb, a lens, a tail lamp, neon, a lit sign, the sun on chrome or water), in its
     own colour, tight round the source with a wide faint skirt, by day as by night. It never lies over the rest of the picture as a veil: a wall, a cloud
     or a white car doesn't bloom. What's many times brighter also throws a short six-pointed star, a little coloured at its tips
-  - street lamps are cobra heads: most streets white LED (4000 K), older ones amber sodium behind a glass bowl. They don't come on
+  - street lamps are four kinds, a street at a time: white LED (4000 K) with separate diodes, amber sodium cobra heads, long low-pressure
+    boxes, and caged globes on iron posts in the old quarters. Their glass is looked through: by day you can read the bulb, its arc and its
+    wire; by night the arc is a thin white-hot core and the glass only glows, never a white plate. They don't come on
     together: each strikes when its own cell says it's dark, stutters, and warms up over some seconds, sodium from a dull pink.
     About one in fifty is failing and cycles. The light they throw does what the bulb does. A few moths at each on warm nights
   - indoors: clear bulbs with a filament you can see, frosted ones, tubes behind their lens, neon in bent glass. Neon hums (a few
@@ -96,6 +98,8 @@ Real Poway, at real scale, in sun-baked colour. Nothing toy-like, nothing plasti
     packs over loading doors, the school caged jars by its doors and banks of floodlights that light the grass (they multiply what's there: a
     chalk line stays a chalk line). One house lamp in six is off, one in thirty flickers
   - filaments are warm (2700 K), packs and floodlights cold; a lamp you can walk up to throws its own light on its wall
+  - in the towns round Poway the eight nearest lamps are real lights on the buildings (`src/world/towns/ring/lamplight.js`): plaster shows its trowel marks
+    and tile its joints under them, moon or no moon. Light painted on is added to a surface, never multiplied with it: five times nothing is dark
 - **Everything has been used** (`src/patina.js`; indoors `src/world/roommat.js`): no surface is one flat colour. Every material carries a layer
   scanned from real ones: fine grain, hairline scratches, dust with lint in it, finger marks, what rain has run down. How much depends on what it is:
   brushed steel shows its lines, car paint only hairlines when the sun is near them, galvanised poles their streaks, rubber and stone almost nothing
@@ -130,6 +134,12 @@ Real Poway, at real scale, in sun-baked colour. Nothing toy-like, nothing plasti
 - **Long drives:** a house that stands far back has a drive all the way to its street or lane (`src/world/longdrives.js`):
   one car wide, round houses, pools and steep ground, square onto the road, its mailbox at the end. Never a slab that stops
   in the brush. Fences, trails and street walls open where a drive goes through.
+- **Trees and what people built** (`src/world/treeways.js`): a tree never stands through a fence, a wall or a roof. Where one grew in a fence line
+  the fence gave way: boards snapped and leaning, a rail hanging, vinyl cracked off its post, blocks pushed out and lying at the foot, the gap as wide
+  as the trunk needed. A crown beside a building is fitted to the room there is: turned, set smaller, or left out.
+- **Kept lawns** (`src/nature/kept.js`): Rancho Bernardo waters, feeds and mows. Its lawns are thick tall fescue, a deep green (never lime), cut level,
+  with the mower's passes in them and a spade's cut along every walk, drive and bed: a dark finger-wide trench, then grass. No clover, no worn
+  patches, no dry edges; one blade in a hundred has gone to straw. The rest of the map keeps the dry lawns described below.
 - **Trails that are really there** (`src/world/trails.js`) run where they run in life: Espola Road's is decomposed granite on
   the west side behind a lodge-pole fence. Elsewhere country roads get one by chance.
 - **Trail markers:** a squared timber post where each trail meets a street, a rider, a walker and a bicycle cut in it.
@@ -292,6 +302,10 @@ horizon line, not in leather, wood, badges or emoji.
     ends) is paved, while a roundabout keeps its round island whole (`node tools/world/roadcheck.mjs --bare`)
   - a median under 1.9 m is concrete; a wider one in town is planted (`src/nature/medians.js`): tan gravel or bark, never lawn, with low
     drought-hardy plants in drifts and a row of trees from 2.6 m; nothing tall within 14 m of its ends, no tree within 24
+  - where there is room the two halves of a divided road in town bow apart between crossings (`tools/world/islands.mjs` into `data/roads.json`
+    `isl`), a stretch more, a stretch less, some not at all, up to 7.6 m; never faster than one metre in twenty-two, back together 10 to 46 m before
+    a crossing, bridge or end. A wide island is a small dry garden: big trees in a loose double row, something flowering or a queen palm between
+    them, sages and toyon waist high down the middle, low plants along the curbs, a few boulders sunk into the ground
   - nothing stands in a median but its plants, its KEEP RIGHT sign and the signals: hydrants, lamps, poles, boxes and painted curbs
     keep to the outer curb. No walk crosses one, a drive stops at the edge of the street, and the gaps between the two halves of a
     divided street are asphalt, never bare dirt
@@ -315,8 +329,11 @@ horizon line, not in leather, wood, badges or emoji.
     of raised domes at its foot (yellow on most, brick red on some, none on the oldest)
   - curbs are poured as the San Diego regional standard drawings have them (G-2, G-3): 15 cm high, the face leaning back a third
     of that, its top edge rounded off, a trowelled 15 cm top with a groove behind it, then the walk; an 18 in concrete gutter pan
-    tipped toward the curb, with a seam where the asphalt meets it. Joints every 5 ft across a walk, every 15 ft in curb and
-    gutter. Sand, leaves and a dark line of old water lie along the flow line. A median's curb leans back more and has no gutter
+    tipped toward the curb. The asphalt meets it raggedly, never on a ruled line: laid hot it ran two or three fingers over the
+    concrete, a hand's width now and then, thinning into its fines and crumbs (`src/world/asphalt.js` SPREAD). Joints every 5 ft across a walk, every 15 ft in curb and
+    gutter. A joint is a slot over two
+    fingers deep, near black inside and still a dark line at the end of the block; its lips are chipped, dirt lies on them, and only its far wall's top
+    takes the sun as you stand over it (`src/world/cracks.js` kTrenchD). Sand, leaves and a dark line of old water lie along the flow line. A median's curb leans back more and has no gutter
   - a walk is level from its curb to its back edge, never leaning toward a lot or an alley beside it, and no ground shows
     through it; its curb stands the same height over the gutter all along. The road is never level with the walk but at ramps and drives
   - every house's drive cuts the curb (G-14): from a 1 in lip at the gutter up to the walk's height in its first metre, with a 0.9 m
@@ -525,6 +542,12 @@ horizon line, not in leather, wood, badges or emoji.
 - **Industrial:** corrugated metal or tilt-up sheds behind a low parapet, roll-up doors and rooftop units.
 - **Greenhouses:** pale glass walls under a low glass gable in a white frame. **Barns:** board-and-batten in barn red,
   brown or white under a metal gable. **Gyms and sports halls:** tall tilt-up walls under a low metal roof.
+- **Every sign is made, not printed** (`src/world/signkit.js`, `streetsigns.js`, `shopsigns.js`; one board by itself: `signboard.js`): letters stand off the wall
+  on their pins with their own shadow, wood is routed, sheet steel bends, neon is a tube. Anything still painted on a canvas uses `FACE` and `ink()`
+  (`src/world/ink.js`), so no sign is ever blurred or in a machine's own font.
+  - a sign's age is its place times what it is made of and who keeps it: stop, speed and school signs hardly age, a bank's and a clinic's are kept,
+    a liquor store's, a workshop's and a watch sign's are not. Faded, streaked under the bolts, stickered, bent, and always readable
+  - by night neither a lit face nor sheeting in your headlights outshines its own words
 - **Business signs** (`src/world/bizsigns.js`): every business that isn't a storefront in a centre (those have their
   own, `src/world/shops.js`) wears its name: channel letters or a lit cabinet over its door, on its street front, in a
   face chosen by trade (as storefronts are). The names are made up and sound local (an invented place word with the
@@ -735,7 +758,11 @@ Tried out on paper, steel and clay. Nothing here adds blood or wounds; what a hi
   with steps sloping to the deep end; the water itself is a Fresnel mirror over the shell, which turns turquoise with
   depth and carries the sun's caustics. Some are lit at night. Cast coping, a light concrete deck, the ground and grass
   cut out round each pool (`setPoolHoles`, `src/nature/ground.js`).
-- **Lakes** (`src/world/lakes.js`): dark and cold under many small flat waves, never bright blue. Waves cross it with the wind, smaller in the
+- **Lakes** (`src/world/lakes.js`): under many small flat waves the colour of the sky a good way up, deeper and greyer than the sky itself. In a photograph from the
+  hill above Lake Poway's spit the water is (75, 129, 181) at the far side and (78, 131, 181) nearer by, under a sky of (177, 217, 240) low down: never near black, never
+  turquoise. Wind-roughened water is no mirror: hills lie in it as a soft smear, or not at all at noon, never as a sharp picture and never as dots.
+  At the edge it is clear: the sand itself with the sun's net of light on it, then a dull olive-teal at a metre, then lost in the blue by three, with no line anywhere
+  and never emerald. Waves cross it with the wind, smaller in the
   lee and near the shore, with gusts darkening it in patches and calm slicks between them; whitecaps when it blows, rings
   where rain lands, foam lapping along the edge. The land always meets the water in a bank: the ground slopes down
   under it with no gap, step or water standing proud. From the water out: the bed seen through clear shallows, wet dark
@@ -748,9 +775,10 @@ Tried out on paper, steel and clay. Nothing here adds blood or wounds; what a hi
 - **Fountains:** tiered cast stone, water sheeting off each bowl, a jet, spray, on a round paved court.
 - **Creeks** (`src/world/streams.js`, traced from the terrain by `src/world/streamtrace.js` into `data/streams.json`):
   they run in the valley bottoms where the land drains, not where a map says, and go under roads and lots through
-  culverts. Clear tea-brown water, green-dark where it's deepest, the sand and cobbles of the bed showing at the edges,
+  culverts. Clear tea-brown water, olive-dark where it's deepest, the sand and cobbles of the bed showing at the edges,
   a band of dark wet sand either side and no grass in the bed. The ripples run downstream on a flow map, faster down
-  steep stretches, where it turns to white water and throws spray. Seasonal like the real ones: full after the winter
+  steep stretches, where it breaks into a lace of grey-white bubbles with the dark water in its holes (never a solid
+  white patch) and throws spray. Seasonal like the real ones: full after the winter
   rains, by late summer a thread of water and pools in a dry bed.
 
 ## Streets, edges and nature

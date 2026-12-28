@@ -4,11 +4,12 @@
 //   wear(H, Y, r, o)         once drive, walks and fences are known: into WEAR, for the town's paint()
 import { rng } from './pen.js';
 const SALT = 56;
-export const PLANTS = [], WEAR = []; // PLANTS: [species, x, z, metres high, { v: which form, a: turned }]; WEAR: [points, radius, [how much, how long, how well, dirt], edge]
+export const PLANTS = [], WEAR = [], EDGES = []; // EDGES: [outline or middle, radius] of the beds and the rings round trees in a kept lawn (src/nature/kept.js)
+// PLANTS: [species, x, z, metres high, { v: which form, a: turned }]; WEAR: [points, radius, [how much, how long, how well, dirt], edge]
 const SH = { hawthorn: ['shrub', 0], box: ['shrub', 1], oleander: ['shrub', 2], rosemary: ['shrub', 3], lantana: ['shrub', 4], bougain: ['shrub', 5], pitto: ['shrub', 6], photinia: ['shrub', 7], cone: ['clipped', 0], ball: ['clipped', 1], block: ['clipped', 2], juniper: ['chamise', 3], dead: ['bush', 3], sage: ['sage', 5], brush: ['bottlebrush', 0] };
-const GARDENS = { lawn: ['clipped', 'mixed', 'mixed', 'hedge', 'worn', 'clipped', 'flowers'], dry: ['gravel', 'gravel', 'juniper', 'dg', 'bark', 'bark', 'dg'] };
+const GARDENS = { kept: ['clipped', 'mixed', 'flowers', 'hedge', 'clipped', 'flowers', 'hedge'], lawn: ['clipped', 'mixed', 'mixed', 'hedge', 'worn', 'clipped', 'flowers'], dry: ['gravel', 'gravel', 'juniper', 'dg', 'bark', 'bark', 'dg'] };
 export function plantFront(H, Y, _, o) {
-  const { pt, line, clear, offPave, deep, u0, u1, de, lawn } = o, kind = Y.kind = GARDENS[lawn ? 'lawn' : 'dry'][Math.floor(rng(H.sk + SALT)() * 7)], ry = Math.atan2(-Y.f.tz, Y.f.tx), r = rng(H.sk + SALT * 3), of = L => L[Math.floor(r() * L.length)]; // (its own dice: planting more never moves a fence)
+  const { pt, line, clear, offPave, deep, u0, u1, de, lawn } = o, kind = Y.kind = GARDENS[Y.kept ? 'kept' : lawn ? 'lawn' : 'dry'][Math.floor(rng(H.sk + SALT)() * 7)], ry = Math.atan2(-Y.f.tz, Y.f.tx), r = rng(H.sk + SALT * 3), of = L => L[Math.floor(r() * L.length)]; // (its own dice: planting more never moves a fence)
   const put = (n, u, d, h, m = 0.25, a) => { const p = pt(u, d), q = SH[n] || [n]; if (!offPave(p, m) || !clear(p)) return false; PLANTS.push([q[0], p[0], p[1], h * (0.88 + r() * 0.24), { v: q[1], a }]); return true; };
   // the windows of each stretch of front wall, as [middle, half width]
   const wins = (a, b, w) => H.EG.filter(e => e.side === 'front' && Math.abs(e.a[1] - w) < 0.2).flatMap(e => (H.ops.g[e.i] || []).filter(h => h.k === 'win').map(h => [e.a[0] + e.T[0] * (h.u0 + h.u1) / 2, (h.u1 - h.u0) / 2, h.v0])).filter(q => q[0] > a && q[0] < b).sort((p, q) => p[0] - q[0]);
@@ -51,6 +52,7 @@ export function wear(H, Y, r, o) {
   if (Y.tree) add([Y.tree[0], Y.tree[1]], 0.85, [-1, -0.6, -0.3, 0.8], { rag: 0.5, soft: 0.5, freq: 1.4 });
   for (const [x, z, q] of Y.rounds || []) add([x, z], q + 0.05, [-1, 0, 0, 1], { rag: 0, soft: 0.06, grit: 0 });
   if (Y.way) { const L = [Y.way[0][0], ...Y.way.map(q => q[3])].map((a, i) => { const b = i ? Y.way[i - 1][2] : Y.way[0][1]; return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; }); add(L.flat(), 0.58, [-1, 0, 0, 0], { rag: 0, soft: 0.05, grit: 0 }); } // (no blade comes up through it)
+  if (Y.kept) { for (const q of Y.beds) EDGES.push([q.flat(), 0.1]); if (Y.tree) EDGES.push([[Y.tree[0], Y.tree[1]], (Y.rounds || []).some(q => Math.hypot(q[0] - Y.tree[0], q[1] - Y.tree[1]) < 0.5) ? 0 : 0.62]); for (const [x, z, q] of Y.rounds || []) EDGES.push([[x, z], q + 0.08]); return; }
   if (!Y.lawn || deep < 2.5) return; const bad = Y.kind === 'worn' ? 1 : 0.35 + Y.age * 0.4;
   for (let i = 0, n = 1 + Math.floor(bad * 3.5); i < n; i++) add(pt(u0 + r() * (u1 - u0), 1.6 + r() * Math.max(0.4, deep - 2.4)), 0.8 + r() * 1.7, [-0.25 * bad, -0.25, -0.9, Y.kind === 'worn' && r() < 0.6 ? 0.65 : 0], { rag: 0.55, soft: 0.95, freq: 0.7, grit: 0.4 }); // where the sprinklers don't reach
   const walk = (a, b, w) => { const L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 1.5 || L > 16) return; const n = Math.ceil(L / 1.6), P = [], bow = (r() - 0.5) * 0.7; for (let i = 0; i <= n; i++) { const t = i / n, e = Math.sin(t * 3.14) * bow; P.push(a[0] + (b[0] - a[0]) * t - (b[1] - a[1]) / L * e, a[1] + (b[1] - a[1]) * t + (b[0] - a[0]) / L * e); } add(P, w, [-0.9, -0.7, -0.4, 0.8], { rag: 0.5, soft: 0.7, freq: 1.5, grit: 0.35 }); };
