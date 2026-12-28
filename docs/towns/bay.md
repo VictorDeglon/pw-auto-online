@@ -18,8 +18,10 @@ Built so far (work in progress): downtown's towers, their lobbies and street fro
 - `arch.js`: the arch over the foot of Fifth Avenue, modelled from photographs on Wikimedia Commons (looked at, nothing copied from them).
 - Signs: `signSheet(C, px, size, { shared: 'name' })` lets places print on one sheet between them; give each sign a `key`.
 
-Weights: fronts 49,000 to 106,000 triangles and 7 to 25 draws a tower (a building longer than 90 m is cut in lengths of 46 m, each its own place), seven towers' at once in the densest blocks (ten in one spot); lobbies 32,000 to 41,000 and 16 to 21; a street square up to 160,000 and 17, two thirds of it instances of lamps and meters; the arch 68,000 and 3; the carrier 125,000 and 9.
+Weights: fronts 49,000 to 100,000 triangles, a few up to 143,000 by what their shops sell, and 7 to 25 draws a tower (a building longer than 90 m is cut in lengths of 46 m, each its own place), seven towers' at once in the densest blocks (ten in one spot); lobbies 32,000 to 41,000 and 16 to 21; a street square up to 160,000 and 17, two thirds of it instances of lamps and meters; the arch 68,000 and 3; the carrier 125,000 and 9; the ballpark 200,000 and 16, and up to 60,000 more in seats near you.
 
-SEEN
+What was seen, and where. All of it in the viewer that runs the game's own shaders in Node (`tools/world/coastgl.mjs`), none of it in the running game yet: the skyline, three lobbies and their lifts, a street by day and by night with its paving and light, two shop rooms, the arch by day and night, the carrier from the water, its deck and the pier, the ballpark from the air, a seat, a gate and at night. The ground under the ballpark was checked with the game's tile builder (`tools/world/coastlevels.mjs`): level from wall to wall, the streets round it as they were.
 
-Next: Broadway Pier, the cruise terminal, the convention centre, the ballpark, the depot, the County building, the murals under the bridge, the shipyards, National City; then Old Town's plaza.
+The viewer draws a country trail and a rail fence along downtown's streets when it runs with `--houses 0`: with no houses near it takes them for country roads. The game does not.
+
+Next: Broadway Pier, the cruise terminal, the convention centre, Seaport Village, the depot, the County building, the murals under the bridge, the shipyards, National City; then Old Town's plaza.
