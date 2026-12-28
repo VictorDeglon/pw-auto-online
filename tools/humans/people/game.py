@@ -17,6 +17,27 @@ for s, S, M in (('left', 'L', 'Left'), ('right', 'R', 'Right')):
     for f in ('thumb', 'index', 'middle', 'ring', 'pinky'): BONES.update({f'{s}_hand_{f}_{i}': f'{M}Hand{f.title()}{i}' for i in (1, 2, 3)})
 tri = lambda Q: np.concatenate([Q[:, [0, 1, 2]], Q[:, [0, 2, 3]]]) if Q.shape[1] == 4 else Q
 triuv = lambda U: np.concatenate([U[:, [0, 1, 2]], U[:, [0, 2, 3]]]) if U.shape[1] == 4 else U
+def trim(k, P, f, u, w, sewn):
+    """What is sewn to a garment goes where the garment went when it was ironed and let out: sewn[garment] = points before and after, normals, weights. Buttons (the jacket's) and studs (the shirt's) sit on it in one piece; the collar lies over jacket and flaps."""
+    from scipy.spatial import cKDTree; from scipy.sparse import coo_matrix, csgraph
+    A, B, N, W = sewn['henley' if k == 'studs' else 'jacket']; T = cKDTree(A)
+    def moved(X, n=4): d, i = T.query(X, n); q = 1 / (d + .001); q /= q.sum(1, keepdims=True); return ((B - A)[i] * q[..., None]).sum(1), i, q
+    if k in ('flaps', 'collar'):
+        P = P + moved(P)[0]; P = rig.clear(P, B, N, .0016 if k == 'flaps' else .0022)
+        if k == 'collar' and 'flaps' in sewn: # (only its falling tips are near them)
+            Fp, Fn = sewn['flaps'][1:3]; _, i = T.query(Fp); out = (Fn * N[i]).sum(1) > .3; P = rig.clear(P, Fp[out], N[i][out], .0024) if out.any() else P
+        return P, f, u, w
+    _, lab = csgraph.connected_components(coo_matrix((np.ones(len(f) * 2), (f[:, [0, 1]].ravel(), f[:, [1, 2]].ravel())), (len(P),) * 2), directed=False); P, w = P.copy(), w.copy(); keep = np.ones(len(f), bool)
+    flap = None
+    if k == 'buttons' and 'flaps' in sewn: a_, b_, n_, w_ = sewn['flaps']; o = (n_ * N[T.query(a_)[1]]).sum(1) > .3; flap = a_[o], b_[o], n_[o], w_[o], cKDTree(a_[o])
+    for c in np.unique(lab[f[:, 0]]):
+        m = lab == c; mid = P[m].mean(0); on = flap if flap and flap[4].query(mid)[0] < .012 else (A, B, N, W, T); d, i = on[4].query(mid, 4); q = 1 / (d + .001); q /= q.sum(); at = q @ on[1][i]; n = q @ on[2][i]; n /= np.linalg.norm(n)
+        X = P[m] - mid; ax = np.linalg.svd(X, full_matrices=False)[2][2]; ax = ax * np.sign(ax @ n or 1); v, co = np.cross(ax, n), ax @ n; X = X + np.cross(v, X) + np.cross(v, np.cross(v, X)) / (1 + co)  # its flat side to the cloth
+        X = X + mid + q @ (on[1] - on[0])[i]; r = np.linalg.norm(X - X.mean(0), axis=1).max(); nb = on[1][np.linalg.norm(on[1] - at, axis=1) < r * 1.15]; X = X + n * (.0002 + max(0, ((nb - at) @ n).max() if len(nb) else 0) - ((X - at) @ n).min()); P[m] = X; w[m] = q @ on[3][i]
+        if k == 'buttons' and 'collar_' in sewn and sewn['collar_'].query(X.mean(0))[0] < .008: keep &= ~m[f[:, 0]]  # under the collar: it only pokes through
+    if (~keep).any(): print('buttons under the collar', int((~keep).sum()), 'triangles left out')
+    return P, f[keep], u[keep], w
+
 def weld(P, F, UV):
     """One vertex for each point and place in the picture: (source vertex, uv, triangles)."""
     k = np.c_[F.ravel(), np.round(UV.reshape(-1, 2) * 16384).astype(np.int64)]; _, first, inv = np.unique(k, axis=0, return_index=True, return_inverse=True); return F.ravel()[first], UV.reshape(-1, 2)[first], inv.reshape(-1, 3)
@@ -131,13 +152,13 @@ def main():
         fz = cards.fuzz(D, V[src] - sunk); fz[~np.isin(np.arange(len(src)), np.unique(F[:len(parts[0][2])]))] = 0; hd_ = d.get('hair', {}); g.j['meshes'][-1]['primitives'][0]['attributes']['_FUZZ'] = g.acc(np.int8(np.round(np.clip(np.c_[fz[:, :3] / cards.FUZZ, fz[:, 3]], -1, 1) * 127)), 'VEC4', 5120, True); g.j['materials'][sk]['extras'] = dict(hair=[round(float(x), 4) for x in cards.tone(hd_.get('melanin', .8), hd_.get('redness', .3))], grey=float(hd_.get('grey', 0) or 0)); print('fuzz', int((fz[F[:len(parts[0][2])]][..., 3].sum(1) > .05).sum()), 'triangles')
     # ---- clothes: every garment in its corner of one picture
     from scipy.sparse import csr_matrix
-    n = K['cloths']; nn = K['clothN']; cc = np.full((n, n, 3), 90, np.uint8); cn = np.zeros((nn, nn, 3), np.float32); cn[..., 2] = 1; co = np.full((n // 2, n // 2, 3), (0, 200, 255), np.uint8); fl = sorted((f for f in os.listdir(D) if f.startswith('cloth_')), key=lambda f: (f != 'cloth_henley.npz', f)); C = {f[6:-4]: np.load(D + f) for f in fl}; big = {k: len(v['F']) for k, v in C.items() if k in TEX}; st = sum(big.values()); OUT_ = {'cloth': [[], [], [], [], [], []], 'jacket': [[], [], [], [], [], []]}; coat = None; lay = [(V[np.unique(Q[pt == 1])], N[np.unique(Q[pt == 1])])]
+    n = K['cloths']; nn = K['clothN']; cc = np.full((n, n, 3), 90, np.uint8); cn = np.zeros((nn, nn, 3), np.float32); cn[..., 2] = 1; co = np.full((n // 2, n // 2, 3), (0, 200, 255), np.uint8); fl = [f for f in os.listdir(D) if f.startswith('cloth_')]; first = ['cloth_henley.npz', 'cloth_jacket.npz', 'cloth_flaps.npz', 'cloth_collar.npz']; fl.sort(key=lambda f: (first.index(f) if f in first else 9, f)); sewn = {}; ON = {'buttons': 'jacket', 'studs': 'henley', 'flaps': 'jacket', 'collar': 'jacket'}; C = {f[6:-4]: np.load(D + f) for f in fl}; big = {k: len(v['F']) for k, v in C.items() if k in TEX}; st = sum(big.values()); OUT_ = {'cloth': [[], [], [], [], [], []], 'jacket': [[], [], [], [], [], []]}; coat = None; lay = [(V[np.unique(Q[pt == 1])], N[np.unique(Q[pt == 1])])]
     share = {'jacket': .40, 'jeans': .26, 'henley': .26, 'boots': .11, 'collar': .05, 'belt': .02, 'flaps': .02, 'loops': .01}
     if 'buttons' in C and 'collar' in C:  # a button that sits under the collar only pokes through it
         from scipy.sparse import coo_matrix, csgraph; from scipy.spatial import cKDTree as KD; v = dict(C['buttons']); f, P = v['Q'], v['V']; _, lab = csgraph.connected_components(coo_matrix((np.ones(len(f) * 2), (f[:, [0, 1]].ravel(), f[:, [1, 2]].ravel())), (len(P),) * 2), directed=False); mid = np.array([P[lab == i].mean(0) for i in range(lab.max() + 1)]); near = KD(C['collar']['V']).query(mid)[0] < 0; keep = ~near[lab[f[:, 0]]]; v['Q'], v['uv'] = f[keep], v['uv'][keep]; C['buttons'] = v; print('buttons left out', int(near.sum()))
     deep = []
     for k, v in C.items():
-        P, f, u = v['V'].astype(float), v['Q'], v['uv'].astype(float); w = np.asarray(csr_matrix((v['S_data'], v['S_ind'], v['S_ptr']), (len(P), len(V))) @ W64); P = tl.at(P, w); P = rig.clear(P, *lay[-1], .0055 if k == 'jacket' else .0022) if tl.on and k in ('henley', 'jacket') else P
+        P, f, u = v['V'].astype(float), v['Q'], v['uv'].astype(float); w = np.asarray(csr_matrix((v['S_data'], v['S_ind'], v['S_ptr']), (len(P), len(V))) @ W64); P0 = P = tl.at(P, w); P = rig.clear(P, *lay[-1], .0055 if k == 'jacket' else .0022) if tl.on and k in ('henley', 'jacket') else P
         if k == 'jacket':
             in_ = [lay[-1]] + [(lambda q, wq, fq: (tl.at(q, wq), net.normals(tl.at(q, wq), fq)))(C[o]['V'].astype(float), np.asarray(csr_matrix((C[o]['S_data'], C[o]['S_ind'], C[o]['S_ptr']), (len(C[o]['V']), len(V))) @ W64), C[o]['Q']) for o in ('jeans', 'belt', 'loops') if o in C]
             Q_ = net.iron(P, f); m_ = net.smooth((np.linalg.norm(Q_ - P, axis=1) - .0005) / .002); P = Q_
@@ -145,14 +166,17 @@ def main():
                 for l_ in in_: P = P + (rig.clear(P, *l_, .0065) - P) * m_[:, None]
                 if r_ < 2: P = net.even(P, f, m_, 6)
         if k == 'henley' and 'jacket' in C: P = net.tuck(P, f, C['jacket']['V'].astype(float)); P = rig.clear(P, V, N, .0022)
-        w = rig.split(P, squeeze(w), bn, JN)[0]; vn = np.zeros_like(P); fn = np.cross(P[f[:, 1]] - P[f[:, 0]], P[f[:, 2]] - P[f[:, 0]]); [np.add.at(vn, f[:, i], fn) for i in range(3)]; vn = _n(vn); under = np.zeros(len(f), bool)
+        if ON.get(k) in sewn: P, f, u, w = trim(k, P, f, u, w, sewn)
+        w0 = w; w = rig.split(P, squeeze(w), bn, JN)[0]; vn = np.zeros_like(P); fn = np.cross(P[f[:, 1]] - P[f[:, 0]], P[f[:, 2]] - P[f[:, 0]]); [np.add.at(vn, f[:, i], fn) for i in range(3)]; vn = _n(vn); under = np.zeros(len(f), bool)
         if k == 'henley': lay.append((P, vn))
+        if k in ('henley', 'jacket', 'flaps'): sewn[k] = (P0, P, vn, w0)
+        if k == 'collar': from scipy.spatial import cKDTree as KD; sewn['collar_'] = KD(P)
         if k in ('henley', 'jeans', 'belt'): deep.append((P, vn))
         x0, y0, ww, hh = TEX.get(k, SWATCH.get(k, (.9, .9)) + (.02, .02))
         if lod and k == 'boots' and 'plan' in v: keep = v['panel'] < 3; f, u = f[keep], u[keep]  # no laces from afar
         if k == 'henley' and 'jacket' in C: shown = lambda fc: ((fc[:, 2] > -.01) & (np.abs(fc[:, 0]) < .15) | (fc[:, 1] > J[names.index('neck')][1] - .05) & (np.abs(fc[:, 0]) < .15)) & ((lod < 2) | (np.abs(fc[:, 0]) < .095))  # the rest of the shirt is under the jacket
         if k in SWATCH: u = np.zeros_like(u) + .5; rgb = np.clip(v['tint'], 0, 1); rgb = np.uint8(np.where(rgb < .0031, rgb * 12.92, 1.055 * np.maximum(rgb, 1e-6) ** (1 / 2.4) - .055) * 255); cc[int(y0 * n):int((y0 + hh) * n), int(x0 * n):int((x0 + ww) * n)] = rgb[::-1]; co[int(y0 * n / 2):int((y0 + hh) * n / 2), int(x0 * n / 2):int((x0 + ww) * n / 2)] = (255 if k == 'buckle' else 0, 90 if k == 'buckle' else 110, 255)
-        s_, uv, f2 = weld(P, f, u); tgt = K['small'] // 8 if k in SWATCH else int(K['cloth'] * share.get(k, .02)); f2 = simplify(P[s_], np.c_[vn[s_], uv], [.35, .35, .35, .3, .3], f2, tgt, (.06 if k in SWATCH else .04 if k == 'collar' else .015) * (1 + 3 * lod)); under = ~shown(P[s_][f2].mean(1)) if k == 'henley' and 'jacket' in C else np.zeros(len(f2), bool); f2, s2, uv2 = compact(f2, s_, uv); n2 = vn[s2]; PP, NN, UU, WW, FF, HH = OUT_['jacket' if k in ('jacket', 'collar', 'flaps', 'studs') else 'cloth']; nv = sum(len(x) for x in PP)
+        s_, uv, f2 = weld(P, f, u); tgt = K['small'] // 8 if k in SWATCH else int(K['cloth'] * share.get(k, .02)); f2 = simplify(P[s_], np.c_[vn[s_], uv], [.35, .35, .35, .3, .3], f2, tgt, (.06 if k in SWATCH else .04 if k == 'collar' else .015) * (1 + 3 * lod)); under = ~shown(P[s_][f2].mean(1)) if k == 'henley' and 'jacket' in C else np.zeros(len(f2), bool); f2, s2, uv2 = compact(f2, s_, uv); n2 = vn[s2]; PP, NN, UU, WW, FF, HH = OUT_['jacket' if k in ('jacket', 'collar', 'flaps', 'buttons') else 'cloth']; nv = sum(len(x) for x in PP)
         if k == 'jacket' and lod == 0: coat = net.net(P, f, w, J, names, bn); coat['back'] = np.minimum(*(net.room(coat['P'], *l_) for l_ in (lay[-1], (V, N))))
         if k in TEX:
             pw, ph = int(ww * n), int(hh * n); X, Y = int(x0 * n), int(y0 * n); cc[Y:Y + ph, X:X + pw] = area(read(f'{k}_colour.png'), pw, ph); co[Y // 2:(Y + ph) // 2, X // 2:(X + pw) // 2] = area(read(f'{k}_orm.png'), pw // 2, ph // 2) * np.array([0, 1, 1], np.uint8); r = int(max(ww, hh) * nn); im = bake(P, vn, f, u, P[s2], n2, f2, uv2, read(f'{k}_height.png').astype(np.float32) / 65535 - .5, 4., r); cn[int(y0 * nn):int(y0 * nn) + int(hh * nn), int(x0 * nn):int(x0 * nn) + int(ww * nn)] = _n(area(im, int(ww * nn), int(hh * nn)))

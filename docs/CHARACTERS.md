@@ -248,7 +248,7 @@ Rendered on 27 December. The stubble, the squint and the uneven spots of colour 
 
 Marco, up close: 39,448 triangles (skin 12,621, clothes 16,179, hair 9,984, eyes 664), 29,870 vertices, 4 draws, 54 bones, 44.0 MB of textures, 2.35 MB to download. The first try had 48,596: a hair card now has two to six pieces by its length, and the collar could not be simplified until its picture was mended. For comparison, the outlaws have 18,000 triangles, 1 to 5 draws and 6 to 84 MB. Shadows draw each part once more.
 
-Two tools for trying things quickly: `shadercheck.mjs` compiles the patched shaders in a second without a browser, and `peopleview.mjs --hold FILE` keeps its page open and reads the shaders and the model anew when told to.
+Two tools for trying things quickly: `shadercheck.mjs` compiles the patched shaders in a second without a browser, and `peopleview.mjs --hold FILE` keeps its page open and reads the shaders and the model anew when told to. `persongl.mjs` draws him beside pedestrians with the game's own renderer, sun, shadows and grade in Node, in about ten seconds and 1.6 GB: look there first (`node tools/humans/persongl.mjs --out DIR row:0,5,1.4,.95,15.5,34 side:-75,.8,1.76,1.74`; `--walk 1.4` has him walking).
 
 **A face that moves.** The file carries fifteen face shapes (blink left and right, squint, wide, down, brows up and down, smile, frown, jaw, ee, oo, press, f/v, sneer), 0.35 MB together because only the points that move are stored. `src/people/life.js` plays them: `live(root)` gives blinks, eyes that jump from point to point with the head after them, breath, moods and a mouth that follows words (`say`). `glbface.py FILE.glb OUT.jpg smile blink_l=1+blink_r=1` draws the shapes without a browser.
 
