@@ -5012,7 +5012,7 @@ function outerRoads(core) {
   o.deckAt = (x, z, ter, out, y, fx, fz) => core.deckAt(x, z, ter, out, y, fx, fz) || (OUTER.ready ? OUTER.deckAt(x, z, out, y, fx, fz) : null); o.deckOf = (ri, x, z, ter, out) => core.deckOf(ri, x, z, ter, out); // (bridges: the core's own caches)
   return o;
 }
-let CLIFFS = null; const cliffKit = () => CLIFFS || (CLIFFS = { mat: cliffMaterial(THREE, graniteScans(THREE).U, GFX.id === 'low' ? { sink: 7, sun: 0 } : GFX.id === 'medium' ? { sink: 11, sun: 4 } : undefined), weeds: crackWeeds(THREE) }); // bare rock (src/world/cliffs.js)
+let CLIFFS = null; const cliffKit = () => CLIFFS || (CLIFFS = { mat: cliffMaterial(THREE, graniteScans(THREE).U, GFX.id === 'low' ? { sink: 7, sun: 0 } : GFX.id === 'medium' ? { sink: 11, sun: 4 } : undefined), weeds: crackWeeds(THREE), step: GFX.lite ? 0.75 : 0.5 }); // bare rock (src/world/cliffs.js; step: how finely it's shaped by the roads, m)
 const OUTER = createOuter({ budget: bgBudget,
   THREE, scene, M, ROAD_SCALE, roadWidth, lanesOf: LANES ? (t, w, ow, mph) => t > 5 ? null : section(recordFromWidth(t, w, ow), t, { town: t >= 2, fast: (mph || 0) >= 50 }) : null, exag, HBASE: () => HBASE, focus: () => ARRIVE.focus || focusPos(), // (on the way into a game, or about to be: round where it starts)
   view: () => GFX.view, longRoad: p => polyLen(p) > LONG_ROAD, reachOf: p => reachOf(p), chunkOff: (c, x, z, r) => chunkOff(c, x, z, r), lodNear: () => LOD_NEAR, lodFine: () => LOD_FINE, lodBld: () => LOD_BLD, lodVis: (m, near, fine, bld) => lodVis(m, near, fine, bld), shadowNear: () => SHADOW_NEAR, hurry: () => !!worldHold || ARRIVE.on, idle: () => !running,
