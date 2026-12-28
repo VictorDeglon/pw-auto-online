@@ -363,11 +363,11 @@ export class RoadSurface {
               const px = x + nx * sg * (h + d), pz = z + nz * sg * (h + d); if (owner(px, pz) < 0 || !this._query(px, pz, q)) continue; let j = q.road; if (j === i) continue;
               if (this.spans && last[sg] >= 0 && Math.abs(q.tx * tx + q.tz * tz) < 0.9 && this.inSpan(j, q.s, 3) && !this.inSpan(i, at, 1)) { j = last[sg]; this._near(j, px, pz, q); } // a bridge crosses above: the other side is still the one it was // (a cell both roads reach into: whichever the point itself is nearer)
               if (roads[j] && roads[j][1] === 6 && q.d < this.hw(j, q.s) && Math.abs(q.tx * tx + q.tz * tz) < 0.75 && !(this.spans && this.inSpan(j, q.s, 2))) { for (const [key, r] of runs) if (((key >> 1) & 1) === (sg > 0 ? 1 : 0)) r.shut = true; break; } // a drive or a crossover goes through: the median is open there
-              if (j < i || !roads[j] || !half(roads[j]) || ((small || roads[j][1] > 3) && roads[i][0] !== roads[j][0])) break; // (each pair once, from the lower index)
+              if (!roads[j]) break; const hj = half(roads[j]), mate = hj && !((small || roads[j][1] > 3) && roads[i][0] !== roads[j][0]); if ((hj && j < i) || (!mate && (d > 2 || roads[j][1] > 5))) break; // (each pair once, from the lower index. No mate: some other street, whose asphalt may lie right against it, with a slot under a metre wide between them)
               if (Math.abs(q.tx * tx + q.tz * tz) < 0.9) break;
               const wj = this.hw(j, q.s), sj = (x - q.cx) * -q.tz + (z - q.cz) * q.tx > 0 ? 1 : -1, bare = Math.hypot(q.cx - x, q.cz - z) - h - wj; // (sj: the median's side of road j)
-              if (bare > 18 || q.s < 0.02 || q.s > this.len[j] - 0.02) break;
-              last[sg] = j; let a = left(i, at, sg), b = left(j, q.s, sj); const touch = bare < 0.4; // side by side with no room between: no median, and no walk between them either
+              if (bare > 18 || (!mate && (bare > 1 || bare < 0.03)) || q.s < 0.02 || q.s > this.len[j] - 0.02) break;
+              last[sg] = j; let a = left(i, at, sg), b = left(j, q.s, sj); const touch = bare < (mate ? 0.4 : 1); // side by side with no room between: no median, and no walk between them either
               if (!touch && bare - a - b < 0.35) { const u = Math.max(0, bare - 0.35) / (a + b); a *= u; b *= u; }
               const key = (j * 2 + (sg > 0 ? 1 : 0)) * 2 + (touch ? 1 : 0); let r = runs.get(key);
               if (!r || r.shut || at - r.s1 > 5) { if (r) all.push(r); runs.set(key, r = { a: [tx, tz], along: q.tx * tx + q.tz * tz, i, j, sg, sj, touch, s0: at, s1: at, j0: q.s, j1: q.s, L: [], R: [], gap: [] }); }
@@ -396,7 +396,7 @@ export class RoadSurface {
       if (plain) { A.r.to[A.e] = B; B.r.to[B.e] = A; } else this._fill(A, B, fills); }
     for (const A of ends) { if (A.used || A.r.touch) continue; let b = null, bd = 16; const gx = Math.floor(A.x / G), gz = Math.floor(A.z / G); // an end left over a few metres short of the next median, whose own end is taken: paved too
       for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const B of grid.get((gx + i) * 100003 + gz + j) || []) { if (B.r === A.r || A.ux * B.ux + A.uz * B.uz > -0.75) continue; const dx = B.x - A.x, dz = B.z - A.z, l = Math.hypot(dx, dz); if (l < bd && l > 0.5 && (dx * A.ux + dz * A.uz) / l > 0.75) { bd = l; b = B; } } if (b) { A.used = true; A.r.tied = true; this._fill(A, b, fills); } }
-    for (const r of all) { const m = r.tied ? 5 : 3; if (r.tied || r.s1 - r.s0 >= 7) { cut(r.i, r.sg > 0 ? '1' : '-1', r.s0 - m, r.s1 + m); cut(r.j, r.sj > 0 ? '1' : '-1', r.j0 - m, r.j1 + m); } // no walks along it
+    for (const r of all) { const m = r.tied ? 5 : 3, n = r.gap.length - 1, a = r.gap[0] > 7 ? 0.3 : m, b = r.gap[n] > 7 ? 0.3 : m; if (r.tied || r.s1 - r.s0 >= 7) { cut(r.i, r.sg > 0 ? '1' : '-1', r.s0 - a, r.s1 + b); cut(r.j, r.sj > 0 ? '1' : '-1', r.j0 + (r.j1 < r.j0 ? a : -a), r.j1 + (r.j1 < r.j0 ? -b : b)); /* (where it begins wide there's room for both walks up to it: cut short of it they left a hole) */ } // no walks along it
       if (r.touch && r.gap.length > 1 && r.s1 - r.s0 >= 7) { const f = []; for (let k = 0; k < r.gap.length; k++) f.push(this._across(r, k)); if (r.same && r.t === 0) f.gore = r.a; fills.push(f); } } // (gore: the wedge where a ramp leaves or joins; the way its traffic runs)
     const done = new Set();
     for (const r0 of all) { if (r0.touch || done.has(r0)) continue; let r = r0, e = 0; for (let g = 0; g < 999 && r.to[e]; g++) { const N = r.to[e]; if (N.r === r0) break; r = N.r; e = 1 - N.e; } // back to where it starts: (r, e) its first end
