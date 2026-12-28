@@ -12,7 +12,7 @@ S = 512
 LAYERS = [ # name, ambientCG id
     ('tweed', 'Fabric030'), ('weave', 'Fabric061'), ('linen', 'Fabric066'), ('leather', 'Leather026'), ('carpet', 'Carpet012'), ('plastic', 'Plastic013A'), ('powder', 'Plastic012A'),
     ('brushed', 'Metal009'), ('smooth', 'Metal055A'), ('bronze', 'Metal007'), ('plaster', 'PaintedPlaster017'), ('walnut', 'Wood051'), ('oak', 'Wood049'), ('paper', 'Paper001'), ('card', 'Cardboard004'),
-    ('rubber', 'Rubber004'), ('terrazzo', 'Terrazzo013'), ('terrazzo2', 'Terrazzo005'), ('marble', 'Marble012'), ('black', 'Marble016'), ('travertine', 'Travertine009'), ('enamel', 'PaintedMetal012')]
+    ('rubber', 'Rubber004'), ('terrazzo', 'Terrazzo013'), ('terrazzo2', 'Terrazzo005'), ('marble', 'Marble012'), ('black', 'Marble016'), ('travertine', 'Travertine009'), ('enamel', 'PaintedMetal012'), ('herring', 'PavingStones137'), ('slabs', 'PavingStones126A')]
 MARKS = [[('Scratches005', 'Opacity'), ('Fingerprints009', 'Opacity'), ('SurfaceImperfections015', 'Opacity')], [('PaintedMetal004', 'Metalness'), ('Leaking005', 'Opacity'), ('SurfaceImperfections013', 'Opacity')]]
 cache = sys.argv[1]; os.makedirs(cache, exist_ok=True)
 def get(a, k):

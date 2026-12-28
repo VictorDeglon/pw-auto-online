@@ -17,7 +17,7 @@ import { BLOCKS } from './coast/blocks.js';
 import { coastLook, coastPlan } from './coast/streets.js';
 import { trailPlace } from './coast/trailmesh.js'; import { LINES as TRAILS } from './coast/trails.js';
 import { bones, BONES } from './coast/bones.js';
-import { TOWERPLACES, TOWERBOXES, towerSkip } from './coast/towers.js'; import { LOBBYPLACES } from './coast/lobby.js'; import { BASEPLACES } from './coast/towerbase.js'; import { STREETPLACES } from './coast/citystreet.js'; import { ARCHPLACES } from './coast/arch.js'; import { THINGS } from './coast/citythings.js';
+import { TOWERPLACES, TOWERBOXES, towerSkip } from './coast/towers.js'; import { LOBBYPLACES } from './coast/lobby.js'; import { BASEPLACES } from './coast/towerbase.js'; import { STREETPLACES } from './coast/citystreet.js'; import { ARCHPLACES } from './coast/arch.js'; import { TREES } from './coast/citypaving.js'; import { PAVED } from './coast/citypave.js'; import { THINGS } from './coast/citythings.js';
 import { sunsetDrive, drivePlants, driveSkip, DRIVE } from './coast/drive.js';
 const at = (P, s) => { const l = Math.hypot(P.ux, P.uz), p = [P.ox + P.ux / l * s, P.oz + P.uz / l * s]; return { x: p[0], z: p[1] }; };
 const one = (build, as) => function* (C) { if (as) C = Object.assign(Object.create(C), { K: fewer(C.K, as) }); const it = build(C); if (it && it.next) yield* it; yield* gather(C); deepen(C.THREE, C.group); }; // built, then one mesh a material, then given its depth
@@ -30,7 +30,8 @@ export default {
   cutRoad: cut, // (name, points) -> [points, ...]: a street or path runs up to the floors laid here and stops there; [] when all of it is ours
   skipRoad: ours, // (name, points): the boardwalk, the pier decks and the Cove's walk are laid here, wall, sand and all
   skip: (flat, cx, cz) => driveSkip(cx, cz) || towerSkip(cx, cz) || pierSkip(cx, cz) || missionSkip(flat, cx, cz) || coronetSkip(flat, cx, cz) || coralinaSkip(cx, cz),
-  plants(add, U) { drivePlants(add, U); covePlants(add, U); walkPlants(add); coronetPlants(add); coralinaPlants(add); },
+  plants(add, U) { drivePlants(add, U); covePlants(add, U); walkPlants(add); coronetPlants(add); coralinaPlants(add); for (const [sp, x, z, h] of TREES) add(sp, x, z, h); /* downtown's street trees */ },
+  clear: PAVED, // downtown is paved from its sidewalks to its walls (citypave.js)
   under, keep, // where the drawn ground passes below a floor of ours, and where nothing grows (floors.js; outer.js and the planters have to ask, see requests.md)
   cars: [DRIVE.car], // parked for whoever finds the spot (asked for in requests.md; the viewer draws it)
   things: THINGS, // and its bins, racks, bus stops and what lies in its gutters: the game's own street models (citythings.js)
