@@ -11,6 +11,8 @@ Numbers come from `node tools/perf/bench.mjs` (see [Measuring](#measuring)).
 | The town's data | `poway-data.js` (generated) | roads, footprints, trees, pools; never edited by hand |
 | Town chunks, 400 m | `index.html` `buildLazy`, `planLazy`, `updateChunkVisibility` | ~25 growable buffers (`GB`) a chunk, one mesh a look; far off, one `farProxy` mesh. Two jobs a chunk: streets (`ch.lazy`) out to the view distance, buildings and yards (`ch.lazyB`) only from `LOD_BLD` + 180 m in, where they start to be drawn, dropped again 320 m past that. Outer tiles' chunks wait in the same queue (`LAZY_OUT`, `lazyPiece`, `dropPiece`) |
 | Everything past the town, out to 50 km | `src/world/outer.js` | square tiles, each with its own ground, roads, buildings and plants |
+| The county past the end of the view, to 15 km | `src/world/farland.js` | one mesh round you, heights from `assets/world/farland.bin.gz` (`tools/world/farland.mjs`); everything else is still culled at the preset's view |
+| Things far off | plants `src/nature/strips.js`, building walls `src/world/farwall.js`, crowds `src/games/crowdcard.js` | outlines and small sheets baked by `tools/world/strips.mjs`, `facades.mjs`, `crowdcards.mjs`; they hold shapes and masks, never light, so every look and hour lights them itself. `far` in `src/gfx.js` says how near they start |
 | Ground height and what you stand on | `src/world/roadsurface.js`, `src/world/pads.js`, `heightAt` / `coarseMeshAt` | roads graded into the land, house pads cut in; at a junction the through street keeps its surface and the others ease into its edge, blended by one rule that gives the same height whichever road it is asked from (`_surf`), so there is no step where they meet (see Known faults for the few left) |
 | Ground look | `src/nature/ground.js`, `src/world/surfaces.js`, `src/world/wallarr.js` | scanned materials in texture arrays, chosen in the shader |
 | Trees, shrubs, succulents | `src/nature/placement.js` (which plant where), `vegetation.js` (drawing), `proctrees.js` (grown in code), `packnear.js` | see below |
@@ -22,7 +24,7 @@ Numbers come from `node tools/perf/bench.mjs` (see [Measuring](#measuring)).
 | Wear | `src/world/wear.js`, `assets/pbr/wear.webp` | cracks, chipped corners, grime: one shared map read by walls, roads, walks, roofs and the pieces |
 | Cars | `src/sf.js` (models), `src/carphys.js`, `buildCar` / `sfLevel` / `sfLod` | four levels: full, shell, merged, proxy |
 | People | `src/humans.js`, `src/wardrobe.js`, `src/people.js` | skinned, ~90 bones each |
-| Sky, light, shadows, picture | `src/sky.js`, `skyenv.js`, `atmos.js`, `cascades.js`, `nightlights.js`, `post.js` | two shadow maps: 34 m round you every frame, 300 m every third |
+| Sky, light, shadows, picture | `src/sky.js`, `skyenv.js`, `atmos.js`, `cascades.js`, `nightlights.js`, `post.js` | two shadow maps: 34 m round you every frame, 300 m every third. Potato and Low (`lite`) show the same picture for less: one shadow map of what stands still, redrawn as you move (`createSunMap`), soft shadows under people and cars (`src/world/contact.js`), sky light from two colours, no multisampling |
 | Water | `src/world/water.js` | by kind; the sea has a distance-to-shore field that follows you |
 | Collision | building footprints, `addPoly` prisms, `heightAt`, circles for plants and poles | hashed in cells; **not** the drawn triangles |
 | Online | `src/online/*`, `server/nakama/*` | rules and client change together |

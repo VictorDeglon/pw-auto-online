@@ -26,7 +26,7 @@ import { fineGround, fineAt, fineMesh, fineSlope } from './fineground.js';
 import { buildBridges } from './bridges.js';
 import { place, lengthOf, cutGrades } from './towns/coast/cuts.js';
 
-// what's built and kept follows the graphics preset's view distance (Potato 750 m .. Ultra 2600 m), measured from you
+// what's built and kept follows the graphics preset's view distance (Potato 750 m .. Ultra 3000 m), measured from you
 // to the nearest edge of a tile: built within view + 300 m, data a tile further out (so roads crossing in have heights)
 const BUILD_PAD = 300, UNBUILD_PAD = 1500, DATA_PAD = 2300, DROP_PAD = 4500;
 const SUB = 4;                   // a tile's meshes are split 4 x 4 (500 m): drawn, detailed and shadowed by distance
@@ -98,6 +98,9 @@ export function createOuter(E) {
     const q = t.rs.query(x, z, {}); if (!q || q.d - t.roads[q.road][2] / 2 > 25) return '';
     const n = t.roads[q.road][0]; return n >= 0 && t.d ? t.d.names[n] || '' : '';
   };
+  // how far round (x, z) the ground is built: to the nearest tile that should be there and isn't yet (max: far enough)
+  O.gap = (x, z, max) => { let best = max; for (let j = Math.floor((z - max) / T); j <= Math.floor((z + max) / T); j++) for (let i = Math.floor((x - max) / T); i <= Math.floor((x + max) / T); i++) {
+    const t = O.tiles.get(key(i, j)), x0 = i * T, z0 = j * T; if (t && t.built || !O.has(i, j) || E.inCorePhoto(x0, z0, 0) && E.inCorePhoto(x0 + T, z0 + T, 0)) continue; best = Math.min(best, rectDist({ x0, z0 }, { x, z })); } return best; };
   O.builtAt = (x, z) => { const t = tileOf(x, z); return !!(t && t.built) || !O.has(Math.floor(x / T), Math.floor(z / T)); };
 
   // ---------------------------------------------------------------- streaming

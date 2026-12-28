@@ -237,7 +237,7 @@ export function createPads(rect) {
       // only what holds the ground up between a terrace at ty and the land beside it, no fence on it; bare: no coping either (it's in someone's way)
       const face = (pa, pb, ty, bare) => { const [ax, az] = pt(...pa), [bx, bz] = pt(...pb), len = hyp(bx - ax, bz - az); if (len < 0.12) return; const tx = (bx - ax) / len, tz = (bz - az) / len, m = Math.max(1, Math.round(len / 2)), pieces = []; let step = 0;
         for (let j = 0; j < m; j++) { const s0 = len * j / m, s1 = len * (j + 1) / m; let a = ty, b = ty; for (const s of [s0, (s0 + s1) / 2, s1]) { const h = H.nat(ax + tx * s, az + tz * s); a = Math.min(a, h); b = Math.max(b, h); step = Math.max(step, Math.abs(h - ty)); } pieces.push(mm(s0), mm(s1), mm(a - 0.25), mm(b)); }
-        if (step > 0.04) lot.walls.push({ ax, az, tx, tz, nx: -tz, nz: tx, len, kind: 'inner', stone: priv === 'stone', top: bare ? -0.01 : step < 0.6 ? 0 : 0.9, low: step < 0.6, bare, gate: 0, gw: 0, gy: ty, step, pieces }); };
+        if (step > 0.04) lot.walls.push({ ax, az, tx, tz, nx: -tz, nz: tx, len, kind: 'inner', stone: priv === 'stone', top: bare ? -0.01 : step < 0.6 ? 0 : 0.9, low: step < 0.6, bare, gate: 0, gw: 0, gy: ty, step, pieces: pieces.slice() }); };
       const gaps = (a, b, got, fn) => { const L = hyp(b[0] - a[0], b[1] - a[1]) || 1, at = s => [a[0] + (b[0] - a[0]) * s / L, a[1] + (b[1] - a[1]) * s / L]; let s = 0; for (const [p, q] of got) { const s0 = hyp(p[0] - a[0], p[1] - a[1]); if (s0 - s > 0.12) fn(at(s), at(s0)); s = Math.max(s, hyp(q[0] - a[0], q[1] - a[1])); } if (L - s > 0.12) fn(at(s), b); };
       const wall = (pts, ty, gate = 0) => { // a run of straight walls through (u, d) points, 9 cm inside the lot; where it has to open, the face of the cut stays
         for (let i = 0; i < pts.length - 1; i++) { const got = free(pts[i], pts[i + 1]); gaps(pts[i], pts[i + 1], got, (a, b) => face(a, b, ty, true)); for (const [pa, pb, first] of got) {
@@ -248,7 +248,7 @@ export function createPads(rect) {
             for (const tt of [s0, (s0 + s1) / 2, s1]) { const h = H.nat(ax + tx * tt, az + tz * tt); a = Math.min(a, h); b = Math.max(b, h); step = Math.max(step, Math.abs(h - ty)); fall = Math.max(fall, ty - h); }
             pieces.push(mm(s0), mm(s1), mm(a - 0.25), mm(b)); }
           const g = i === 0 && first && gate && len >= 0.9, kind = fall > 1 && !gate ? open : priv, top = OPEN.has(kind) ? OPEN_H : step < 0.6 ? WALL_H : GUARD_H;
-          lot.walls.push({ ax: ax + nx * 0.09, az: az + nz * 0.09, tx, tz, nx, nz, len, kind, stone: priv === 'stone', top, gate: g ? 1 : 0, gw: g ? Math.min(1, len - 0.2) : 0, gy: ty, step, pieces });
+          lot.walls.push({ ax: ax + nx * 0.09, az: az + nz * 0.09, tx, tz, nx, nz, len, kind, stone: priv === 'stone', top, gate: g ? 1 : 0, gw: g ? Math.min(1, len - 0.2) : 0, gy: ty, step, pieces: pieces.slice() });
         } }
       };
       // the lot's front edge where the house stands back from it (an L, a deep porch): a low wall under it, or up to the ground beyond. (Nothing was there: a slot you saw the sky through)

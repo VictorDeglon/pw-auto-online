@@ -66,12 +66,16 @@ Real Poway, at real scale, in sun-baked colour. Nothing toy-like, nothing plasti
   and the weather: thickest on a dawn with the marine layer (burnt off by nine), gold at golden hour, faint at a clear
   noon, heavy in fog and rain, dusty on a Santa Ana; under cloud the beams go and the mist stays. By night the moon
   lights it, faintly. It reaches 120 m on Medium and 230 m on High and Ultra (the far shadow cascade).
-- **Distance** (`src/atmos.js`; Medium and up): the air is part of the picture, and each weather has its own. The first fifty metres or so are always
+- **One look, five budgets:** every preset shows the same world in the same light: the same sky, sun, haze, film curve and colour, the same far hills. What a slower computer gives
+  up is how much and how fine, never the mood: fewer people and cars, less grass, smaller textures, fewer steps in the clouds. On Potato and Low the shade comes from one soft shadow map of what
+  stands still, and people and cars throw a plain soft shadow of their own; the sky's light comes from two colours, and only paint, glass and water mirror it.
+- **Distance** (`src/atmos.js`): the air is part of the picture, and each weather has its own. The first fifty metres or so are always
   crisp; behind them every ridge is a step paler and bluer than the one before, never one flat grey, and never a wall. *Clear:* four or five
   separate ridges, the last a blue-grey shape. *Dawn:* mist lies in the low ground, ten or fifteen metres deep, in drifting banks with roofs and treetops
   standing out of it. *Golden hour:* the haze glows amber on the sun's side and stays blue on the other. *Marine layer:* a deck of cloud cuts the hilltops off
   and the street below is grey, soft and clear for a few hundred metres. *Rain:* slate blue, in curtains that cross the hills. *Santa Ana:* hard clear light
-  over torn, low tan dust. Low and Potato keep a plain fade.
+  over torn, low tan dust. The land never ends where the streets do: past the end of the view the county goes on
+  for 15 km (`src/world/farland.js`), Black Mountain, Palomar and the backcountry ridges standing one behind another, each a little nearer the sky's own colour.
 - **Night:** the town's own light carries it. The sky's fill is about a third of the day's and the moon is a faint
   blue-white key (brighter the fuller it is), so headlight pools, street lamps and lit windows are what you see by.
   Windows light by the hour (`LIT_H` in index.html): about 60% of homes' in the evening, fewer from half past ten, a
@@ -426,8 +430,8 @@ horizon line, not in leather, wood, badges or emoji.
   far stand-ins are gathered round you, not the whole map's every frame).
 - Distance detail, so the frame stays light: scanned shrubs hand over to their stand-ins at 22 m (14 m on Potato and
   Low, 30 m on Ultra), trees at 50-85 m; the fine wild grass runs to 60 m and its coarse ring beyond; pool copings and
-  road markings go at 200-420 m by preset, sidewalks and facade detail at the old 380-1100 m; past 260-700 m by preset
-  a building is its far proxy (its footprint raised in its wall colour under a cap in its roof's, no windows); people
+  road markings go at 200-560 m by preset, sidewalks and facade detail at 380-1400 m; past 260-950 m by preset
+  a building is its far proxy (its footprint raised in its wall colour with its own row of windows and doors, under a cap in its roof's; no windows on Potato); people
   are drawn to 80-200 m; the detailed power poles reach 130-150 m (towers 520-620 m), stand-ins beyond. The far shadow
   cascade (34-300 m, High and Ultra) carries only the buildings and the trees; cars, people, poles and signs shadow
   the near one.
@@ -935,7 +939,7 @@ Tried out on paper, steel and clay. Nothing here adds blood or wounds; what a hi
   Where the ground falls away it shows lower levels with windows (`hillside`), never a tall blank wall. Every house has one front door, on its main street wall, and windows beside it.
 - **Shade is never black**: contact shade stops at 42% of the sky's light.
 - **Nothing floats**: every car and person has a soft dark patch on the ground under it (`src/world/contact.js`), on every
-  preset. Where there are no sun shadows (Low, Potato) it is stronger; it softens and fades as a car leaves the ground.
+  preset. Where people and cars are left out of the sun's map (Low, Potato) it is stronger, and a soft shadow lies away from the sun; it softens and fades as a car leaves the ground.
 - **Rain shaped the hills** (`data/erosion.webp`, `src/world/erosion.js`): every open slope is cut by ravines, gullies and rills that branch
   and join downhill, over the measured shape and never more than 2.4 m from it. A gully's floor is pale washed grit, its sides hold
   the greenest, closest brush, the spurs between are thin and bare. The ground shows no triangles, near or far. Yards, lots, roads

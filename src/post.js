@@ -31,7 +31,7 @@ export function createPost(THREE, renderer, camera, level = 2, opts = {}) {
   let rt = null, rtKind = '';
   // ink and ambient occlusion read the depth texture. Ink has always run without MSAA (the outlines hide most of the
   // jaggies); the realistic look keeps 4x MSAA and three resolves the depth into the depth texture with the colour.
-  function wantKind() { return level === 3 ? (O.msaa && webgl2 ? 'm' + O.msaa : 's') + (O.ao || O.vol || O.dof || O.blur ? 'd' : '') : level === 2 ? 'sd' : 'm4'; }
+  function wantKind() { return level === 3 ? (O.msaa && webgl2 ? 'm' + O.msaa : 's') + (O.ao || O.vol || O.dof || O.blur || O.lite ? 'd' : '') : level === 2 ? 'sd' : 'm4'; }
   function makeTarget(kind) {
     renderer.getDrawingBufferSize(size);
     const t = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples: kind[0] === 'm' && webgl2 ? parseInt(kind.slice(1)) : 0 });
@@ -348,9 +348,9 @@ function realistic(THREE, renderer, U, O, VS) {
       }
       if (uSun.z > .001) { // light shafts: march toward the sun, gathering what's brighter than the exposed white (sky round
         // the sun gets through, trees, roofs and hills block it), so rays stream past whatever stands in front of the sun
-        vec2 dl = (uSun.xy - vUv) * (1. / 28.); vec2 q = vUv; float dec = 1.; vec3 acc = vec3(0.);
-        for (int i = 0; i < 28; i++) { q += dl; vec3 sm = texture2D(tCol, clamp(q, 0., 1.)).rgb * ex; float b = max(dot(sm, vec3(.2126, .7152, .0722)) - 1.1, 0.); acc += min(sm, vec3(8.)) * b * dec; dec *= .955; }
-        col += acc * (uSun.z * (uVol.x > 0. ? .011 : .022)) * vec3(1., .82, .58);       // (half as strong over the mist's own shafts)
+        vec2 dl = (uSun.xy - vUv) * (1. / ${O.lite ? '10' : '28'}.); vec2 q = vUv; float dec = 1.; vec3 acc = vec3(0.);
+        for (int i = 0; i < ${O.lite ? 10 : 28}; i++) { q += dl; vec3 sm = texture2D(tCol, clamp(q, 0., 1.)).rgb * ex; float b = max(dot(sm, vec3(.2126, .7152, .0722)) - 1.1, 0.); acc += min(sm, vec3(8.)) * b * dec; dec *= ${O.lite ? '.879' : '.955'}; }
+        col += acc * (uSun.z * (uVol.x > 0. ? .011 : ${O.lite ? '.0616' : '.022'})) * vec3(1., .82, .58);       // (half as strong over the mist's own shafts)
       }
       col *= mix(vec3(1.), vec3(1.1, 1., .86), uDusk);                                   // golden-hour white balance
       vec3 t = filmic(col);

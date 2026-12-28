@@ -766,7 +766,7 @@ import { createSkyEnv } from './src/skyenv.js';
 import { createPatina } from './src/patina.js';
 import { createLampField } from './src/world/lampfield.js';
 import { smoothPanels } from './src/smooth.js';
-import { patchMirrors } from './src/rays.js'; import { createCascades, attachShade, FAR_LAYER, SHADE_LAYER } from './src/cascades.js';
+import { patchMirrors } from './src/rays.js'; import { createCascades, createSunMap, attachShade, FAR_LAYER, SHADE_LAYER } from './src/cascades.js';
 import { createComposer, procSongs } from './src/audio/composer.js';
 import { createSfx2 } from './src/audio/sfx2.js';
 import { planShops, buildShops, shopRoles, PLAZA_CENTER } from './src/world/shops.js';
@@ -802,6 +802,7 @@ import { RESERVED } from './src/reserved.js';
 import { createArrival } from './src/arrival.js'; // from the click to standing in the world (docs/joining.md)
 import { COVER } from './src/ui/cover.js'; // covers the view while the place you're going is still being built
 import { createOuter } from './src/world/outer.js';
+import { createFarLand } from './src/world/farland.js';
 import { drawFog, fogSeen, fogOpenAll, FOG } from './src/ui/fog.js'; // map discovery (fog of war); online, the whole map
 import { garageMarks } from './src/world/garages.js';
 import { CINE } from './src/story/cutscene.js';
@@ -963,7 +964,7 @@ scene.matrixAutoUpdate = false;
 // street furniture cells (kitCells): one root that never moves, so thousands of instanced meshes cost no matrix work
 const KIT_CELLS = [], KIT_ROOT = new THREE.Group(); KIT_ROOT.name = 'kit-cells'; KIT_ROOT.matrixAutoUpdate = false; KIT_ROOT.matrixWorldAutoUpdate = false; scene.add(KIT_ROOT);
 scene.fog = new THREE.Fog(0xbfd4e6, 300, 1500);
-const ATM = GFX.atmos ? createAtmosphere(THREE) : null; // Medium and up: height fog + aerial perspective in every material (src/atmos.js)
+const ATM = GFX.atmos ? createAtmosphere(THREE, GFX.lite) : null; // height fog + aerial perspective in every material (src/atmos.js)
 { // the version: the loading screen's stamp and a line under the menu (src/version.js, CHANGELOG.md)
   const st = document.getElementById('verstamp'); if (st) st.innerHTML = `UPDATE ${VERSION.n}<small>${VERSION.name.toUpperCase()}</small>`;
   const col = document.querySelector('#menu .menu-col'); if (col) { const d = document.createElement('div'); d.className = 'menu-ver'; d.textContent = `Update ${VERSION.n} · ${VERSION.name}`; col.appendChild(d); }
@@ -971,7 +972,7 @@ const ATM = GFX.atmos ? createAtmosphere(THREE) : null; // Medium and up: height
 const BASE_FOV = 56; // a natural lens: the old 65 degrees shrank everything and bent the edges
 const camera = new THREE.PerspectiveCamera(BASE_FOV, innerWidth / innerHeight, 0.5, 2600);
 const VOL_OFF = /[?&]vol=0\b/.test(location.search); // testing: the realistic look without the light in the air (?dbg=vol: the light in the air alone, ?dbg=ao: the occlusion)
-const POST = createPost(THREE, renderer, camera, postLevel(), { msaa: GFX.aa ? GFX.msaa ?? 4 : 0, ao: GFX.ao || 0, blur: /[?&]blur=0\b/.test(location.search) ? 0 : GFX.blur || 0, dof: /[?&]dof=0\b/.test(location.search) ? 0 : GFX.dof || 0,
+const POST = createPost(THREE, renderer, camera, postLevel(), { msaa: GFX.aa ? GFX.msaa ?? 4 : 0, lite: !!GFX.lite, ao: GFX.ao || 0, blur: /[?&]blur=0\b/.test(location.search) ? 0 : GFX.blur || 0, dof: /[?&]dof=0\b/.test(location.search) ? 0 : GFX.dof || 0,
   vol: GFX.vol && GFX.shadows && !VOL_OFF ? { steps: GFX.vol, div: GFX.volDiv || 2, light: () => CASC ? CASC.far : sun } : null }); // the far cascade covers ~300 m of shafts
 { const d = (location.search.match(/[?&]dbg=(\w+)/) || [])[1]; if (POST.R && (d === 'vol' || d === 'ao')) POST.R.U.CU.uDbg.value = d === 'vol' ? 2 : 1; if (d === 'biome' || d === 'slope') BIO_U.gBioDbg.value = d === 'biome' ? 1 : 2; } // ?dbg=biome, ?dbg=slope: the ground (src/nature/ground.js)
 const BLUR_KEY = 'pw-auto-online-blur'; let blurOn = !matchMedia('(prefers-reduced-motion: reduce)').matches; try { const v = localStorage.getItem(BLUR_KEY); if (v !== null) blurOn = v === '1'; } catch (e) { } if (POST.R) POST.R.blur.on = blurOn; // motion blur: Settings
@@ -1024,7 +1025,7 @@ Object.assign(sun.shadow.camera, { left: -120, right: 120, top: 120, bottom: -12
 sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.08;
 scene.add(sun, sun.target);
 // a sharp shadow map near the camera and a coarse one further out, both soft (src/cascades.js)
-const CASC = GFX.csm && GFX.shadows ? createCascades(THREE, scene, sun, { near: Math.min(2048, GFX.shadows), far: GFX.shadows, ...(GFX.casc || {}) }) : null;
+const CASC = GFX.csm === 1 ? createSunMap(THREE, scene, sun, { size: GFX.shadows, ...(GFX.casc || {}) }) : GFX.csm && GFX.shadows ? createCascades(THREE, scene, sun, { near: Math.min(2048, GFX.shadows), far: GFX.shadows, ...(GFX.casc || {}) }) : null;
 patchMirrors(THREE); if (POST.R) { POST.R.sun.near = GFX.shadows ? sun : null; POST.R.sun.far = CASC ? CASC.far : null; } // (src/rays.js: whose maps say where the sun shines)
 if (CASC) CASC.attach(renderer); attachShade(THREE, renderer); // the far map's own pass: only the buildings and trees (FAR_LAYER)
 
@@ -1032,13 +1033,13 @@ if (CASC) CASC.attach(renderer); attachShade(THREE, renderer); // the far map's 
 // the town's glow on the night sky. updateWeather sets its uniforms.
 const SKYFX = createSky(THREE), skyU = SKYFX.U, sky = SKYFX.mesh; scene.add(sky);
 // Medium and up: that sky, filtered into the environment map everything reflects and is lit by (src/skyenv.js)
-const CLOUDS = GFX.clouds && renderer.capabilities.isWebGL2 ? createClouds(THREE, renderer, SKYFX, { size: GFX.clouds, steps: GFX.clouds > 1024 ? 72 : 56 }) : null; // clouds with depth (src/clouds.js)
+const CLOUDS = GFX.clouds && renderer.capabilities.isWebGL2 ? createClouds(THREE, renderer, SKYFX, { size: GFX.clouds, steps: GFX.lite ? 30 : GFX.clouds > 1024 ? 88 : 56 }) : null; // clouds with depth (src/clouds.js)
 if (CLOUDS) renderer.domElement.addEventListener('webglcontextrestored', () => CLOUDS.rebuild());
-const SKYENV = GFX.ibl ? createSkyEnv(THREE, renderer, SKYFX, GFX.ibl) : null;
+const SKYENV = GFX.ibl ? createSkyEnv(THREE, renderer, SKYFX, GFX.ibl, GFX.lite) : null;
 if (SKYENV) scene.environment = SKYENV.texture;
 const vegHemi = { color: new THREE.Color(), groundColor: new THREE.Color(), intensity: 1 }; // what the impostor trees light themselves with
 // grain, scratches, dust, rain runs, finger marks and the wet, on every standard material (src/patina.js), as far as you could see them
-const PATINA = GFX.ibl ? createPatina(THREE, { reach: { medium: 18, high: 28, ultra: 36 }[GFX.id] || 22, aniso: Math.min(8, renderer.capabilities.getMaxAnisotropy()) }) : null;
+const PATINA = GFX.ibl && !GFX.lite ? createPatina(THREE, { reach: { medium: 18, high: 28, ultra: 36 }[GFX.id] || 22, aniso: Math.min(8, renderer.capabilities.getMaxAnisotropy()) }) : null;
 window.__gtpFX = { SKYENV, ATM, CASC, hemi, sun, PATINA }; // for tests: the light and camera tiers
 
 // ============================================================ geo: aerial pixel space + terrain
@@ -1646,7 +1647,7 @@ let POLY_HOLD = null; // an outer tile being built keeps its walls out of the co
 function addPoly(flat, base, top) {
   let minx = 1e9, maxx = -1e9, minz = 1e9, maxz = -1e9;
   for (let i = 0; i < flat.length; i += 2) { minx = Math.min(minx, flat[i]); maxx = Math.max(maxx, flat[i]); minz = Math.min(minz, flat[i + 1]); maxz = Math.max(maxz, flat[i + 1]); }
-  const idx = polys.length; polys.push({ p: Array.isArray(flat) ? flat.slice() : Array.from(flat), base, top, minx, maxx, minz, maxz, stamp: 0 });
+  const idx = polys.length; polys.push({ p: Array.isArray(flat) ? flat.slice() : Array.from(flat), base, top, minx, maxx, minz, maxz, stamp: 0, wall: 0, brk: null }); // (walls fill the last two in: made here, they cost nothing extra)
   if (POLY_HOLD) POLY_HOLD.push(idx); else gridAdd(minx, minz, maxx, maxz, 'b', idx);
 }
 function releasePolys(list) { for (const i of list) { const P = polys[i]; if (P && !P.gone) gridAdd(P.minx, P.minz, P.maxx, P.maxz, 'b', i); } list.length = 0; }
@@ -3796,7 +3797,7 @@ function brushDrag(x, z) {
 const REBUILT = [[100, -5300, 1900, -3600], ...townRebuilt()]; // [x0, z0, x1, z1] of the zones done so far (docs/ZONES.md): entries, planted banks
 const SETPLANTS = []; // [{ x, z, sp, s, by: 'h' | 'w', t }]: plants somebody put in a certain place: entries' beds, road banks
 const GARDEN = []; // [species, x, z, scale (0: a tree's own size)]: shrubs and yard trees the houses planted (src/world/yards.js)
-const NATURE = { lib: null, veg: null, U: (u => (u.uFar.value = GFX.veg, u.uNear.value = clamp(GFX.veg / 28, 35, 90), u.uSamples.value = GFX.aa && GFX.look === 3 ? GFX.msaa ?? 4 : 4, u))(natureUniforms(THREE)), filter: null, counts: null, cover: null, gc: null, shrubs: 0 }; // src/nature state (uNear: real tree meshes out to ~85 m on High, impostors beyond)
+const NATURE = { lib: null, veg: null, U: (u => (u.uFar.value = GFX.veg, u.uNear.value = clamp(GFX.veg / 28, 35, 90), u.uSamples.value = GFX.lite ? 0 : GFX.aa && GFX.look === 3 ? GFX.msaa ?? 4 : 4, u))(natureUniforms(THREE)), filter: null, counts: null, cover: null, gc: null, shrubs: 0 }; // src/nature state (uNear: real tree meshes out to ~85 m on High, impostors beyond)
 // grass and brush density: ?grass=0 turns them off, ?grass=0.5 halves them (src/nature/groundcover.js)
 // the scanned shrubs' real meshes are heavy (a scrub oak is 16,000 triangles, all alpha-tested leaves) and by 25 m one
 // is a few dozen pixels: they hand over to their impostors there, not at the trees' 50-85 m
@@ -4769,6 +4770,7 @@ async function buildWorld(assets) {
 // ============================================================ the outer world (src/world/outer.js, assets/world)
 // 50 km on every side of the core, streamed in 2 km tiles. These hooks hand the tiles the core's own builders (road
 // paving, buildings, collision, the road graph), so the two halves of the world look and behave the same.
+let FARLAND = null, farGap = 0, farGapT = 0; // the county past the end of the view (src/world/farland.js)
 let OUTER_HILLS = null; // the procedural ring around the photo: replaced by the outer tiles when they exist
 // ---- the core's streets and buildings, chunk by chunk: built within view (a few ms a frame), dropped far away. Their
 // collision, destruction records and the road surface exist from the start; only the drawn geometry comes and goes.
@@ -5208,7 +5210,7 @@ function drawFrame() {
   // what grows round you, by where the camera ended up this frame: only the grass and the near plants in the picture
   const now = performance.now(), dt = Math.min(0.1, (now - VEG_T.at) / 1000); VEG_T.at = now;
   if (ERO_CLIP) { aerPx(camera.position.x, camera.position.z, _tmpA); ERO_CLIP.update(_tmpA[0] / CELLPX, _tmpA[1] / CELLPX); } if (NATURE.gc) NATURE.gc.view(camera); if (NATURE.brush) NATURE.brush.view(camera); if (NATURE.veg) NATURE.veg.follow(0, camera); OUTER.vegNear(dt, camera); PROF.mark('nearVeg');
-  CONTACT ||= createContact({ THREE, scene, strong: !GFX.shadows }); ON_FOOT[0] = player.inCar || player.ride || FLY.craft ? null : player; CONTACT.update(camera.position, vehicles, peds, groundAt, ON_FOOT);
+  CONTACT ||= createContact({ THREE, scene, strong: GFX.lite }); if (POST.R) { CONTACT.sun.copy(POST.R.sun.dir); CONTACT.k = POST.R.sun.k * (1 - weather.cloud * 0.8); } ON_FOOT[0] = player.inCar || player.ride || FLY.craft ? null : player; CONTACT.update(camera.position, vehicles, peds, groundAt, ON_FOOT);
   if (POST.R && POST.R.blur.on) { const B = POST.R.blur, near = (p, r) => (p.x - camera.position.x) ** 2 + (p.z - camera.position.z) ** 2 < r * r; // what moves by itself stays sharp (or streaks by its own way)
     if (!player.inCar) B.of(player, player.pos.x, player.pos.y + 0.95, player.pos.z, 1.25, player.pos.y + 0.03); for (const v of vehicles) if (v === player.inCar || (!v.parked && Math.abs(v.speed) > 1 && near(v.pos, 70))) B.of(v, v.pos.x, v.pos.y + 0.8, v.pos.z, 2.7, v.pos.y + 0.12); }
   POST.render(scene, camera, nightAmount);
@@ -5220,10 +5222,10 @@ function updateSignals() { if (SIGNALS) SIGNALS.update(signalAspect, nightAmount
 // facade details, pools) goes too, and only chunks near you cast shadows. Most of the draw calls were far detail.
 // the thinnest of it (pool copings, road markings) goes sooner, at LOD_FINE: past ~300 m a coping is under a pixel wide
 // but was a quarter of a million triangles of the town in view
-const LOD_KEYS = new Set(['side', 'line', 'pool', 'poolWall', 'coping']), LOD_NEAR = { potato: 380, low: 520, medium: 680, high: 850, ultra: 1100 }[GFX.id] || 680, SHADOW_NEAR = 520;
-const LOD_FINE_KEYS = new Set(['line', 'coping']), LOD_FINE = { potato: 200, low: 240, medium: 280, high: 320, ultra: 420 }[GFX.id] || 280;
+const LOD_KEYS = new Set(['side', 'line', 'pool', 'poolWall', 'coping']), LOD_NEAR = { potato: 380, low: 520, medium: 680, high: 850, ultra: 1400 }[GFX.id] || 680, SHADOW_NEAR = 520;
+const LOD_FINE_KEYS = new Set(['line', 'coping']), LOD_FINE = { potato: 200, low: 240, medium: 280, high: 320, ultra: 560 }[GFX.id] || 280;
 // past LOD_BLD a chunk's buildings are its far proxies (farProxy): one draw, no windows, a tenth of the triangles
-const LOD_BLD = { potato: 260, low: 330, medium: 420, high: 520, ultra: 700 }[GFX.id] || 420;
+const LOD_BLD = { potato: 260, low: 330, medium: 420, high: 520, ultra: 950 }[GFX.id] || 420;
 const lodVis = (m, near, fine, bld) => { const L = m.userData.lod; m.visible = L === 2 ? fine : L === 3 ? bld : L === 4 ? !bld : near; };
 function updateChunkVisibility(fx, fz) {
   let shown = 0, detail = 0; planLazy(fx, fz, running ? undefined : -1); // on the menu: only the places you'll start (LAZY_PINS)
@@ -6982,7 +6984,7 @@ function updateAtmos(dt, day, night, hor, top, ld) {
     _gN.add(_sc.copy(SODIUM).multiplyScalar(0.012 * night));
     _gF.copy(_gN).lerp(hor, 0.35); _hz.copy(hor);
     if (NATURE.gc) { const a = NATURE.gc.shared.uSkyAmb.value.copy(_sky), l = a.r * 0.2126 + a.g * 0.7152 + a.b * 0.0722, s = SKYENV.sat; a.setRGB(l + (a.r - l) * s, l + (a.g - l) * s, l + (a.b - l) * s).multiplyScalar(SKYENV.diffuse); }
-    SKYENV.setGround(_gN, _gF, _hz);
+    SKYENV.setGround(_gN, _gF, _hz, _sky);
     SKYENV.update(dt);
   }
   if (ATM) {
@@ -7037,9 +7039,13 @@ function updateWeather(dt) {
   if (weather.storm > 0.5) { lightningT -= dt; if (lightningT <= 0) { lightningT = rand(4, 14); const d = rand(300, 5000); flash = clamp(1.4 - d / 4500, 0.35, 1); sfx.thunder(clamp(1.25 - d / 5000, 0.3, 1), d); } } // the flash, then the thunder a second per 343 m later
   flash = Math.max(0, flash - dt * 4); skyU.flash.value = flash * 0.5;
   scene.fog.color.copy(hor).lerp(hex('#e98a52'), skyU.dusk.value * 0.35); scene.background = null; POST.U.uDusk.value = skyU.dusk.value;
-  const far = Math.min(GFX.view, lerp(2300, ATM ? 950 : 140, Math.pow(weather.fog, 0.8))) * (1 - weather.rain * 0.3) * (1 - weather.haze * 0.25);
-  scene.fog.far = far; scene.fog.near = far * (ATM ? 0.5 : weather.fog > 0.5 ? 0.05 : 0.22); // with ATM the near/far pair is only the fade at the end of the view (a long one: no hard edge)
-  const cfar = Math.min(2600, far + 200); if (Math.abs(camera.far - cfar) > 30) { camera.far = cfar; camera.updateProjectionMatrix(); }
+  const far = Math.min(GFX.view, lerp(Math.max(2300, GFX.view), ATM ? 950 : 140, Math.pow(weather.fog, 0.8))) * (1 - weather.rain * 0.3) * (1 - weather.haze * 0.25);
+  let sight = far; scene.fog.end = far; if (FARLAND && FARLAND.ready) { // the land goes on past that; thick air ends it sooner
+    const p = focusPos(); if ((farGapT -= dt) <= 0) { farGapT = 0.5; farGap = OUTER.gap(p.x, p.z, GFX.view); } FARLAND.update(p.x, p.z, farGap);
+    sight = Math.max(far, FARLAND.reach * Math.pow(950 / FARLAND.reach, Math.sqrt(weather.fog)) * (1 - weather.rain * 0.6) * (1 - weather.haze * 0.5)); FARLAND.cull = far + 200;
+  }
+  scene.fog.far = sight; scene.fog.near = sight * (ATM ? 0.5 : weather.fog > 0.5 ? 0.05 : 0.22); // with ATM the near/far pair is only the fade at the end of the view (a long one: no hard edge)
+  const cfar = sight > far ? sight + 200 : far + 200; if (Math.abs(camera.far - cfar) > Math.max(30, cfar * 0.01)) { camera.far = cfar; camera.updateProjectionMatrix(); }
   // by night the key light is the moon when it's up (stronger the fuller it is), else soft light from high overhead;
   // it fades out for a moment as the sun hands over so the shadows don't jump
   const ld = sy > -0.03 ? sunDir : _nightDir.set(0.2, 1, 0.35).normalize().lerp(moon.dir, moonUp).normalize();
@@ -10788,7 +10794,7 @@ let GROUND_P = null, GROUND_IN = null; // (layGround)
   if (OUTER.ready) { // the outer tiles carry on where the core photo ends: no procedural ring, no fade at the photo's edge
     if (OUTER_HILLS) scene.remove(OUTER_HILLS);
     for (const u of TX.ground.users || []) u.gEdgeOn.value = 0;
-    loadImage('assets/world/overview.jpg').then(img => { const b = OUTER.bounds(); if (img) groundImgs.splice(0, 0, { img, x0: OUTER.idx.i0 * OUTER.idx.tile, z0: OUTER.idx.j0 * OUTER.idx.tile, x1: (OUTER.idx.i1 + 1) * OUTER.idx.tile, z1: (OUTER.idx.j1 + 1) * OUTER.idx.tile, tile: 'overview' }); photoMask = null; });
+    loadImage('assets/world/overview.jpg').then(img => { const b = OUTER.bounds(), X = OUTER.idx, q = X.tile; if (img && ATM) { FARLAND = createFarLand(THREE, scene, camera, { rect: [X.i0 * q, X.j0 * q, (X.i1 + 1) * q, (X.j1 + 1) * q], at: v => exag(v) - HBASE, fine: !GFX.lite }); FARLAND.load(img).catch(e => console.warn('[farland]', e)); } if (img) groundImgs.splice(0, 0, { img, x0: OUTER.idx.i0 * OUTER.idx.tile, z0: OUTER.idx.j0 * OUTER.idx.tile, x1: (OUTER.idx.i1 + 1) * OUTER.idx.tile, z1: (OUTER.idx.j1 + 1) * OUTER.idx.tile, tile: 'overview' }); photoMask = null; });
   }
   progress('Building Poway High…'); if (phsCtx.K) await PHS.loadPHS(phsCtx); // PHS
   if (SURF && SURF.T.wear && GFX.id !== 'potato') { LFIELD = createLampField(THREE, scene, { wear: { value: SURF.T.wear.c }, night: SURF.U.uNight, time: LAMPS.U.uLampT }); const SL = PHS.state.lamps; if (SL) { LFIELD.add('jelly', SL.jelly); LFIELD.add('flood', SL.flood); for (const q of SL.pitches) LFIELD.pitch(q, heightAt, SL.flood); } }
@@ -10844,6 +10850,7 @@ let GROUND_P = null, GROUND_IN = null; // (layGround)
   console.info('[boot]', BOOT_T.msg, ((performance.now() - BOOT_T.t) / 1000).toFixed(1) + 's;', 'ready after', (performance.now() / 1000).toFixed(1) + 's');
   try { localStorage.setItem(PACE_KEY, JSON.stringify(BOOT_T.took)); } catch (e) { }
   worldReady = true; DL.on = false; last = performance.now(); performance.mark('pao:ready'); // marks for tools/packs/order.js
+  { let k = []; for (let i = 0; i < 5; i++) k.push(new ArrayBuffer(100 << 20)); k = null; } // (never touched, so they cost nothing: they only make the browser clear up now what loading left behind, about 1 GB)
   SHELL.bootDone(`${D.buildings.length.toLocaleString()} buildings, ${D.roads.length.toLocaleString()} streets, ${(D.trees.length / 4).toLocaleString()} trees.`);
   $('newgame').hidden = !hadSave;
   MUSIC.prep(); // the first exploring song, fetched while you're on the menu
