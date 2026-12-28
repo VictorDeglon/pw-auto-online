@@ -23,6 +23,14 @@ The strokes go to the shared ground painter (`src/nature/paint.js`), so the soil
 
 Walks and slabs are poured 8 cm proud of the lot, with edges (`index.html` `pave`): on dirt there is no grass to hide a floating one.
 
+## The avenues under the names
+
+`src/world/towns/city/avenues.js` builds the shops along ten avenues and two of their cross streets: University in Hillcrest, North Park and City Heights, Fifth and 30th, Adams Avenue twice, Park Boulevard, the Gaslamp's Fifth, Logan Avenue, El Cajon Boulevard, Third Avenue in Chula Vista. 244 fronts, 505 shops, every name made up.
+Every front stands where the map has it: `node tools/towns/city/mains.mjs --streets tools/towns/city/avenues.json --to src/world/towns/city/avenues-data.js --tall 12 --sides` reads them (what is over 12 m stays the game's own). It also measures how far off the curb is, so lamps, bins and trees stay behind it, and moves a front back that would leave no walk.
+The builder is `streets.js` (`streets(DATA, TOWN, { trades, shops, row })`), grown out of the one the four old main streets have and made of Old Poway's kit; `sheets.js` keeps the painted signs' sheets small and takes them off the graphics card when nobody is near; `avenues.js` holds what makes each street itself: words, trades, walls, crowns, awnings, how many upper floors, how many empty, how many lit signs.
+`murals.js` paints the side walls the map leaves in view (3 m clear or more): twelve pictures on one shared sheet, faded adverts on the Gaslamp's brick, a lowrider in Barrio Logan, lemons in Chula Vista.
+To look at a stretch: `node tools/towns/placegl.mjs city/PLACE,PLACE,... --at x,z --road az,half --turned --out DIR name:across,up,along,...` (ten seconds, the game's own shaders, day or night).
+
 ## Roofs over the line
 
 `src/world/towns/city/roofs.js` says what stands on each flat roof in Tijuana: a water tank on a stand of blocks with its pipe (three houses in four), the columns' steel left standing for the next floor (two in five), a wash line, a gas cylinder, spare blocks.
@@ -58,5 +66,5 @@ The big map writes the neighbourhoods between the towns (`districts.js` BETWEEN)
 
 ## Not done
 
-- By hand: the avenues under the signs in City Heights and North Park, Third Avenue's shops in Chula Vista, downtown's blocks under 45 m.
+- By hand: downtown's blocks under 45 m away from Fifth Avenue; Chicano Park's painted pillars.
 - The districts' names are not on the map screen yet.
