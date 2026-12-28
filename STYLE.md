@@ -551,6 +551,8 @@ horizon line, not in leather, wood, badges or emoji.
   - a sign's age is its place times what it is made of and who keeps it: stop, speed and school signs hardly age, a bank's and a clinic's are kept,
     a liquor store's, a workshop's and a watch sign's are not. Faded, streaked under the bolts, stickered, bent, and always readable
   - by night neither a lit face nor sheeting in your headlights outshines its own words
+  - along the way (`src/world/wayside.js`, the whole county): a warning as far ahead as the State asks before a real bend or dip, arrows on the outside of a
+    tight one, limits, parking plates down main streets, watch signs where people live, deer, rocks and fire season in the back country, a city's name at its line
 - **Business signs** (`src/world/bizsigns.js`): every business that isn't a storefront in a centre (those have their
   own, `src/world/shops.js`) wears its name: channel letters or a lit cabinet over its door, on its street front, in a
   face chosen by trade (as storefronts are). The names are made up and sound local (an invented place word with the
