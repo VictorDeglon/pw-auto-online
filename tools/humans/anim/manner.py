@@ -50,3 +50,32 @@ def clear(c, wrap=False, most=26, sides='LR', loose=.012):
             g = np.degrees(d / .5); w = max(3, int(c.hz * .12)); md = 'wrap' if wrap else 'nearest'; g = smooth(widest(g, 2 * w + 1, mode=md), w * .5, mode=md); swing_out(c, S, np.minimum(g, most))
         left = max(left, inside(c, S, 0).max())
     return left
+
+BODY = None; _mesh = None  # the body his movements are made for (moves.setup)
+def keep_out(c, sides='LR', free=None, wrap=False, rounds=4, slack=(.003, .012)):
+    """The same by the real thing: his meshes posed, every frame, and an arm whose hand or sleeve is in his body or his legs pushed out the way that surface faces. slack: how far a hand, a sleeve may sink in (cloth gives); free: by side, 0 where the hand has hold of something."""
+    global _mesh; import clash; from draw import Body; from sheet import world
+    if _mesh is None: B = Body(BODY); _mesh = B, clash.parts(B)
+    B, K = _mesh; n = len(c); mode = 'wrap' if wrap else 'nearest'; ix = K['ix']; hp, jp = B.parts[ix.index('skin')], B.parts[ix.index('jacket')]
+    of = lambda q, i, S: i[(q['W'][i] * np.array([(f'_{S}_' in B.names[j] or B.names[j].startswith('Left' if S == 'L' else 'Right')) for j in q['joints']])[q['J'][i]]).sum(1) > .5]; HI = {S: of(hp, K['hand'], S)[::2] for S in 'LR'}; SI = {S: of(jp, K['sleeve'], S)[::2] for S in 'LR'}; left = 0; cp = B.parts[ix.index('cloth')]; LEG = np.zeros(len(cp['P']), int); LEG[of(cp, np.where(K['low'])[0], 'L')] = 1; LEG[of(cp, np.where(K['low'])[0], 'R')] = 2
+    for r in range(rounds):
+        P = c.P; V = {S: np.zeros((n, 3)) for S in sides}; Y = {S: np.zeros((n, 3)) for S in 'LR'}
+        for f in range(n):
+            o = B.skin(world(B, c, f, P), only=['skin', 'jacket', 'cloth']); J, C, H = o[ix.index('jacket')], o[ix.index('cloth')], o[ix.index('skin')]; m = K['low'] | K['shirt']; Q, N = np.r_[J[0][K['body']], C[0][m]], np.r_[J[1][K['body']], C[1][m]]; t = clash.cKDTree(Q); leg = np.r_[np.zeros(K['body'].sum(), int), LEG[m]]
+            for S in sides:
+                best = 0
+                for pts, sl in ((H[0][HI[S]], slack[0]), (J[0][SI[S]], slack[1])):
+                    if not len(pts): continue
+                    d, i = t.query(pts, 3); h = np.where(d[:, 0] < .09, (-((pts[:, None] - Q[i]) * N[i]).sum(2)).min(1), -1) - sl; k = h.argmax()
+                    if h[k] > best: best = h[k]; w = np.maximum(h, 0) ** 2; V[S][f] = _n((N[i].mean(1) * w[:, None]).sum(0)) * h[k]; q = leg[i[k, 0]]; free and q and Y['LR'[q - 1]].__setitem__(f, -V[S][f] * (1 - free[S][f]))
+        left = 0
+        for S in 'LR':  # (a hand that has hold of something stays: the knee under it goes round it, the foot where it was)
+            v = Y[S]; g = np.linalg.norm(v, axis=1)
+            if g.max() < .002: continue
+            left = max(left, g.max()); m = c.man; th, ca, fo = (m.at[f'{S}_{x}'] for x in ('Thigh', 'Calf', 'Foot')); a = _n(P[:, fo] - P[:, th]); r = P[:, ca] - P[:, th]; r = r - (r * a).sum(1)[:, None] * a; d = np.maximum(np.linalg.norm(r, axis=1), .08); u = np.cross(a, r / d[:, None]); s = (v * u).sum(1); w = int(c.hz * .10); s = np.sign(s[np.abs(s).argmax()]) * smooth(widest(np.abs(s), 2 * w + 1), w * .5); s = np.where(np.abs(s) > 0, s, 0); W = turn_(a, np.degrees(np.clip(s / d, -.5, .5))); keep = c.R[:, fo].copy(); L = c.local(); L[:, th] = np.swapaxes(c.R[:, m.par[th]], -1, -2) @ W @ c.R[:, th]; c.from_local(L); L = c.local(); L[:, fo] = np.swapaxes(c.R[:, m.par[fo]], -1, -2) @ keep; c.from_local(L); P = c.P
+        for S in sides:
+            v = V[S] * (free[S][:, None] if free else 1); g = np.linalg.norm(v, axis=1); left = max(left, g.max())
+            if g.max() < .002: continue
+            w = max(3, int(c.hz * .10)); g2 = smooth(widest(g, 2 * w + 1, mode=mode), w * .5, mode=mode); u = smooth(v, w * .8, axis=0, mode=mode); u = _n(u) * (g2 * (free[S] if free else 1))[:, None]; m = c.man; up, ha = m.at[S + '_UpperArm'], m.at[S + '_Hand']; a = P[:, ha] - P[:, up]; ax = np.cross(a, u); l = np.linalg.norm(a, axis=1); deg = np.degrees(np.minimum(np.linalg.norm(ax, axis=1) / l ** 2, .35)); W = turn_(np.where(np.linalg.norm(ax, axis=1)[:, None] > 1e-9, ax, [0, 1, 0]), deg); L = c.local(); p = m.par[up]; L[:, up] = np.swapaxes(c.R[:, p], -1, -2) @ W @ c.R[:, up]; c.from_local(L)
+        if left < .002: break
+    return left

@@ -788,7 +788,7 @@ import { setGroundTint, setGroundLand, setPoolHoles, setPadCuts, TRACK_U, SHORE_
 import { createPress } from './src/nature/press.js';
 import { createPaint } from './src/nature/paint.js'; // worn paths, dry edges, gopher mounds: the masks painted over the grass
 import { dedupePools } from './src/world/pools.js';
-import { pressTextures, PRESS } from './src/texpress.js'; import { capPictures, leanLoader, packCanvas, LEAN } from './src/lean.js';
+import { installPress, press, PRESS } from './src/texpress.js'; import { capPictures, leanArrays, leanLoader, packCanvas, idle, LEAN } from './src/lean.js';
 import { createPads, clipRect, fenceKind, levelWall } from './src/world/pads.js';
 import { brandLogo, brandKeyOf } from './src/world/plazas/brands.js';
 import { createTracks } from './src/world/tracks.js';
@@ -925,7 +925,7 @@ const postLevel = () => { try { const v = localStorage.getItem(POST_KEY); if (v 
 // full-screen triangle pair, and 4 samples of colour and depth there were memory and a resolve a frame for nothing
 fastSkeletons(THREE);
 const renderer = new THREE.WebGLRenderer({ antialias: GFX.aa && postLevel() === 0, stencil: false, powerPreference: 'high-performance' });
-capPictures(THREE, renderer, GFX.tex); Object.assign(LEAN, GFX.lean); // (src/lean.js: no more on the card than the machine has memory for)
+capPictures(THREE, renderer, GFX.tex); leanArrays(THREE, renderer); Object.assign(LEAN, GFX.lean); if (!/[?&]nopress\b/.test(location.search)) installPress(THREE, renderer); // (src/lean.js: no more on the card than the machine has memory for)
 if (window.__MEM) { const P = renderer.properties, get = P.get, T = window.__TEX = new Map(); P.get = o => { if (o && o.isTexture && !T.has(o.uuid)) T.set(o.uuid, new WeakRef(o)); return get(o); }; } // (?memtrace: every texture there is, tools/perf/census.js)
 const scaleStep = makeScaler(GFX, r => renderer.setPixelRatio(r)); // dynamic resolution
 renderer.setSize(innerWidth, innerHeight);
@@ -1133,7 +1133,14 @@ function benchOver0(x, z, g) { const b = ROADS && ROADS.apronAt ? ROADS.apronAt(
 function medianHere(x, z) { const h = ROADS && ROADS.medianTop && ROADS.medians ? ROADS.medianTop(x, z, builtAt, MESH_READY) ?? (OUTER.ready ? OUTER.medianTop(x, z) : null) : null; return h === null ? null : h + 0.064; } // the ground between two carriageways, as paveMedian draws it
 // the ground as it was before any pad was graded into it (src/world/pads.js plans from this)
 function natAt(x, z) { const g = coreMeshAt(x, z); return g !== null ? benchOver0(x, z, g) : builtAt(x, z); }
-function builtAt(x, z) {
+// While a chunk is paved the same spots are asked again and again (a strip's two triangles, the strip beside it, a curb's three rows):
+// each answer is kept by its exact place, for that chunk's own steps only (MEMO_FOR, buildLazy).
+let MEMO_FOR = null; const MEMO_N = 8192, memoOf = f => { const X = new Float64Array(MEMO_N).fill(NaN), Z = new Float64Array(MEMO_N), H = new Float64Array(MEMO_N);
+  const g = (x, z) => { const k = (Math.imul(x * 64 | 0, 73856093) ^ Math.imul(z * 64 | 0, 19349663)) >>> 19; if (X[k] === x && Z[k] === z) return H[k]; const h = f(x, z); if (typeof h === 'number') { X[k] = x; Z[k] = z; H[k] = h; } return h; };
+  g.clear = () => X.fill(NaN); return g; };
+const builtKept = memoOf(built0), drapeKept = memoOf(drape0);
+function builtAt(x, z) { return MEMO_FOR !== null && CHUNK_SINK === MEMO_FOR ? builtKept(x, z) : built0(x, z); }
+function built0(x, z) {
   if (ROADS) { const h = ROADS.surfaceAt(x, z, terrainAt); if (h !== null) return h; }
   return terrainAt(x, z);
 }
@@ -1272,7 +1279,10 @@ function progress(msg) {
 }
 const texLoader = new THREE.TextureLoader(), gltfLoader = leanLoader(THREE, new GLTFLoader());
 const _texMean = new WeakMap(); // texMean's cache (up here: car textures can go up, and let go of their pixels, before the car code below has run)
-gltfLoader.setDRACOLoader(new DRACOLoader().setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/libs/draco/gltf/')); // the Sketchfab models' meshes are Draco-packed
+{ // the Sketchfab models' meshes are Draco-packed; its four workers go when nothing has been unpacked for a while
+  const D = new DRACOLoader().setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/libs/draco/gltf/'), done = D._releaseTask, rest = idle(() => D.workerPool.some(w => w._taskLoad > 0), () => { for (const w of D.workerPool) w.terminate(); D.workerPool.length = 0; });
+  D._releaseTask = function (...a) { done.apply(this, a); rest(); }; gltfLoader.setDRACOLoader(D);
+}
 { // no model comes in see-through: a material with transmission makes three draw the whole scene once more, every frame it's in view
   const parse = gltfLoader.parse.bind(gltfLoader);
   gltfLoader.parse = (data, path, onLoad, onError) => parse(data, path, g => { g.scene.traverse(o => { if (o.material) for (const m of [].concat(o.material)) if (m.transmission) m.transmission = 0; }); onLoad(g); }, onError);
@@ -1452,15 +1462,19 @@ async function loadAssets() {
 // a growable Float32Array with the push and length of the plain array it replaced: the town's meshes are millions of
 // numbers, and plain arrays (grown a boxed number at a time, then copied into the GPU buffers) were most of a chunk's build
 const NO_F32 = new Float32Array(0);
+// builders' buffers go round: every street tile grew two dozen by doubling and threw them all away, gigabytes of it on a drive
+const F32_FREE = new Map(); let f32Held = 0;
+function f32Take(n, was, l) { let k = 768; while (k < n) k *= 2; const a = F32_FREE.get(k), b = a && a.length ? a.pop() : null; if (!b) { const c = new Float32Array(k); c.set(was); return c; } f32Held -= k; b.set(was.length > l ? was.subarray(0, l) : was); b.fill(0, l); return b; }
+function f32Give(a) { const k = a.length; if (k < 768 || f32Held + k > 12e6) return; let l = F32_FREE.get(k); if (!l) F32_FREE.set(k, l = []); l.push(a); f32Held += k; } // (48 MB at most)
 class FBuf { // a growable Float32Array; most of a chunk's ~25 builders stay empty, so nothing is allocated until the first push
   constructor() { this.a = NO_F32; this.length = 0; }
   push() {
     const n = arguments.length, l = this.length;
-    if (l + n > this.a.length) { const b = new Float32Array(Math.max(this.a.length * 2, l + n, 768)); b.set(this.a); this.a = b; }
+    if (l + n > this.a.length) { const b = f32Take(Math.max(this.a.length * 2, l + n), this.a, l); f32Give(this.a); this.a = b; }
     const a = this.a; for (let i = 0; i < n; i++) a[l + i] = arguments[i]; this.length = l + n;
   }
   // room for n more: the caller writes them itself from the returned index on (no boxed numbers through push's arguments)
-  room(n) { const l = this.length; if (l + n > this.a.length) { const b = new Float32Array(Math.max(this.a.length * 2, l + n, 768)); b.set(this.a); this.a = b; } this.length = l + n; return l; }
+  room(n) { const l = this.length; if (l + n > this.a.length) { const b = f32Take(Math.max(this.a.length * 2, l + n), this.a, l); f32Give(this.a); this.a = b; } this.length = l + n; return l; }
 }
 function put9(fb, a, b, c, d, e, f, g, h, i) { const o = fb.room(9), A = fb.a; A[o] = a; A[o + 1] = b; A[o + 2] = c; A[o + 3] = d; A[o + 4] = e; A[o + 5] = f; A[o + 6] = g; A[o + 7] = h; A[o + 8] = i; }
 class GB {
@@ -1469,10 +1483,11 @@ class GB {
   // corner that's the same in every way as one of the triangle before is stored once and pointed at: four corners a face
   // in place of six. Normals go in 1 byte a part on buildings (they're flat) and 2 on the ground, facade data in 2:
   // together about half the memory, and a third fewer corners for the card to work out.
-  mesh(mat, shadow = true, free = false) { // free: nothing but a building's positions stays in memory once it's on the GPU (see dropArray)
+  mesh(mat, shadow, free) { const it = this.meshSteps(mat, shadow, free); let r; do r = it.next(); while (!r.done); return r.value; }
+  *meshSteps(mat, shadow = true, free = false) { // a slice at a time (a chunk's walls at once were a 0.2 s hitch); free: nothing but a building's positions stays in memory once it's on the GPU (see dropArray)
     const V = this.p.length / 3; if (!V) return null;
     const P = this.p.a, N = this.n.a, C = this.c.a, U = this.uv && this.uv.a, F = this.f && this.f.a, W = this.m && this.m.a, ED = mat.userData.paint ? paintEdges(this) : null, at = new Uint32Array(V + 1), ix = V < 65536 ? new Uint16Array(V) : new Uint32Array(V); let n = 0;
-    for (let i = 0; i < V; i++) { // (packed in place: n never passes i)
+    const weld = (from, to) => { for (let i = from; i < to; i++) { // (packed in place: n never passes i)
       let j = -1; const t = i - i % 3, i3 = i * 3;
       for (let q = t - 3; q < t && q >= 0; q++) { const o = at[q], o3 = o * 3;
         if (P[o3] !== P[i3] || P[o3 + 2] !== P[i3 + 2] || P[o3 + 1] !== P[i3 + 1] || N[o3] !== N[i3] || N[o3 + 1] !== N[i3 + 1] || N[o3 + 2] !== N[i3 + 2] || C[o3] !== C[i3] || C[o3 + 1] !== C[i3 + 1] || C[o3 + 2] !== C[i3 + 2]) continue;
@@ -1482,21 +1497,22 @@ class GB {
       if (j < 0) { j = n++; if (j !== i) { const j3 = j * 3; P[j3] = P[i3]; P[j3 + 1] = P[i3 + 1]; P[j3 + 2] = P[i3 + 2]; N[j3] = N[i3]; N[j3 + 1] = N[i3 + 1]; N[j3 + 2] = N[i3 + 2]; C[j3] = C[i3]; C[j3 + 1] = C[i3 + 1]; C[j3 + 2] = C[i3 + 2];
         if (U) { U[j * 2] = U[i * 2]; U[j * 2 + 1] = U[i * 2 + 1]; } if (W) W[j] = W[i]; if (ED) { ED[j3] = ED[i3]; ED[j3 + 1] = ED[i3 + 1]; ED[j3 + 2] = ED[i3 + 2]; } if (F) for (let c = 0; c < 4; c++) F[j * 4 + c] = F[i * 4 + c]; } }
       ix[i] = at[i] = j;
-    }
+    } };
+    for (let i = 0; i < V; i += 9000) { weld(i, Math.min(V, i + 9000)); if (V > 9000) yield; }
     at[V] = n; this._at = this.k ? at : null; // where each corner went, for the ranges buildings keep (rangeIn)
-    const g = new THREE.BufferGeometry(), S = !!F || mat.userData.flat, Nq = new (S ? Int8Array : Int16Array)(n * 4), Q = S ? 127 : 32767; for (let i = 0; i < n; i++) for (let c = 0; c < 3; c++) Nq[i * 4 + c] = Math.round(N[i * 3 + c] * Q);
+    const g = new THREE.BufferGeometry(), S = !!F || mat.userData.flat, Nq = new (S ? Int8Array : Int16Array)(n * 4), Q = S ? 127 : 32767; for (let i = 0; i < n; i++) for (let c = 0; c < 3; c++) Nq[i * 4 + c] = Math.round(N[i * 3 + c] * Q); if (V > 9000) yield;
     g.setIndex(new THREE.BufferAttribute(n < 65536 && ix.BYTES_PER_ELEMENT === 4 ? new Uint16Array(ix) : ix, 1));
     g.setAttribute('position', new THREE.BufferAttribute(P.slice(0, n * 3), 3));
     g.setAttribute('normal', new THREE.BufferAttribute(Nq, 4, true));
     g.setAttribute('color', new THREE.BufferAttribute(C.slice(0, n * 3), 3)); // (copies cut to size: the builder's buffers grow by doubling, and a piece behind the camera holds its arrays until it's first drawn)
-    if (U) g.setAttribute('uv', new THREE.BufferAttribute(U.slice(0, n * 2), 2));
+    if (U) g.setAttribute('uv', new THREE.BufferAttribute(U.slice(0, n * 2), 2)); if (V > 9000) yield;
     if (F) { const H = new Uint16Array(n * 4); for (let i = 0; i < n * 4; i++) H[i] = i > 3 && F[i] === F[i - 4] ? H[i - 4] : THREE.DataUtils.toHalfFloat(F[i]); g.setAttribute('fac', new THREE.Float16BufferAttribute(H, 4)); }
     if (W) g.setAttribute('aWL', new THREE.BufferAttribute(W.slice(0, n), 1));
     if (ED) g.setAttribute('aEd', new THREE.BufferAttribute(ED.slice(0, n * 3), 3));
     g.computeBoundingSphere();
-    if (free) { for (const k in g.attributes) if (k !== 'position' || !this.k) g.attributes[k].onUpload(dropArray); g.index.onUpload(dropArray); } // (k: buildings keep ranges into it, so a collapse can move them)
+    if (free) { for (const k in g.attributes) if (k !== 'position' || !this.k) g.attributes[k].onUpload(freeArray); g.index.onUpload(freeArray); } // (k: buildings keep ranges into it, so a collapse can move them)
     const m = new THREE.Mesh(g, mat); m.castShadow = shadow; m.receiveShadow = true; m.matrixAutoUpdate = false; m.updateMatrix();
-    this._mesh = m; this.p = this.n = this.c = this.uv = this.f = this.m = null; // buildings keep vertex ranges into this mesh (collapse); the builders' own copies go
+    this._mesh = m; for (const b of [this.p, this.n, this.c, this.uv, this.f, this.m]) if (b) { f32Give(b.a); b.a = NO_F32; } this.p = this.n = this.c = this.uv = this.f = this.m = null; // buildings keep vertex ranges into this mesh (collapse); the builders' own copies go
     return m;
   }
 }
@@ -1508,6 +1524,7 @@ class GB {
 function rangeIn(g, a, e) { const M = g._at; return M ? [M[a], M[e]] : [a, e]; }
 const KEEP_ARRAYS = /[?&]audit\b/.test(location.search); // the ground audit reads every mesh's vertices (tools/audit/ground-audit.js)
 function dropArray() { if (!KEEP_ARRAYS) this.array = null; }
+function freeArray() { if (KEEP_ARRAYS) return; const a = this.array; this.array = null; if (a && a.buffer.transfer) a.buffer.transfer(0); } // (an array nobody else has, given back at once: left to the garbage collector they piled up to a gigabyte while the town was built round you)
 // its arrays are gone, so the GPU has the only copy: never dispose it and draw it again (the chunks pinned at the start spots stay built however far you go)
 function gpuOnly(g) { if (g.index && !g.index.array) return true; for (const k in g.attributes) { const a = g.attributes[k]; if (!a.isInterleavedBufferAttribute && !a.array) return true; } return false; }
 // triangle whose winding is flipped so its normal agrees with the hint (hx,hy,hz)
@@ -1542,6 +1559,9 @@ let FAC = null; const FAC0 = [1, 1, STYLE.shed, 0]; // the facade of the wall be
 let PAVE_DECK = -1, DECK_RS = null; const _pdq = {}; /* DECK_RS: an outer tile's road surface, when it is one of its roads */ // the road being paved when it has a bridge (buildLazy): its deck stretches lie on the deck
 function drapeAt(x, z) {
   if (PAVE_DECK >= 0) { const q = DECK_RS ? OUTER.deckOf(DECK_RS, PAVE_DECK, x, z, _pdq) : ROADS.deckOf(PAVE_DECK, x, z, terrainAt, _pdq); if (q) return q.h; }
+  return MEMO_FOR !== null && CHUNK_SINK === MEMO_FOR ? drapeKept(x, z) : drape0(x, z);
+}
+function drape0(x, z) {
   if (ROADS && ROADS.onRoad(x, z, 0.5)) return builtAt(x, z);
   const g = MESH_READY ? meshAt(x, z) : null;
   return g !== null ? benchOver(x, z, g) : builtAt(x, z);
@@ -1651,7 +1671,7 @@ let POLY_HOLD = null; // an outer tile being built keeps its walls out of the co
 function addPoly(flat, base, top) {
   let minx = 1e9, maxx = -1e9, minz = 1e9, maxz = -1e9;
   for (let i = 0; i < flat.length; i += 2) { minx = Math.min(minx, flat[i]); maxx = Math.max(maxx, flat[i]); minz = Math.min(minz, flat[i + 1]); maxz = Math.max(maxz, flat[i + 1]); }
-  const idx = polys.length; polys.push({ p: Float32Array.from(flat), base, top, minx, maxx, minz, maxz, stamp: 0 });
+  const idx = polys.length; polys.push({ p: Array.isArray(flat) ? flat.slice() : Array.from(flat), base, top, minx, maxx, minz, maxz, stamp: 0 });
   if (POLY_HOLD) POLY_HOLD.push(idx); else gridAdd(minx, minz, maxx, maxz, 'b', idx);
 }
 function releasePolys(list) { for (const i of list) { const P = polys[i]; if (P && !P.gone) gridAdd(P.minx, P.minz, P.maxx, P.maxz, 'b', i); } list.length = 0; }
@@ -2185,7 +2205,7 @@ function densify(p, step) {
   return out;
 }
 // textured ribbon on the terrain. uvs: u across (0..1 => width/6 tiles), v along in metres/6
-function ribbon(gb, p, width, off, lift, col, texW, mid, u0 = 0, hw = 0) { // hw: half the asphalt's width, for the road's own strips (src/world/asphalt.js seams). mid: the texture's u is metres / texW from the street's middle (the asphalt's seams and cracks go by it), not from the strip's edge
+function* ribbonSteps(gb, p, width, off, lift, col, texW, mid, u0 = 0, hw = 0) { // hw: half the asphalt's width, for the road's own strips (src/world/asphalt.js seams). mid: the texture's u is metres / texW from the street's middle (the asphalt's seams and cracks go by it), not from the strip's edge
   const n = p.length / 2; if (n < 2) return;
   const L = [], R = []; let along = 0; const V = [];
   for (let i = 0; i < n; i++) {
@@ -2203,7 +2223,7 @@ function ribbon(gb, p, width, off, lift, col, texW, mid, u0 = 0, hw = 0) { // hw
   const ul = mid ? (off + width / 2) / (texW || 6) : u0, uw = mid ? (off - width / 2) / (texW || 6) : u0 + width / (texW || 6), from = gb.p.length / 3;
   for (let i = 0; i < n - 1; i++) {
     groundTri(gb, L[i * 2], L[i * 2 + 1], R[i * 2], R[i * 2 + 1], L[i * 2 + 2], L[i * 2 + 3], lift, col, [ul, V[i]], [uw, V[i]], [ul, V[i + 1]]);
-    groundTri(gb, R[i * 2], R[i * 2 + 1], R[i * 2 + 2], R[i * 2 + 3], L[i * 2 + 2], L[i * 2 + 3], lift, col, [uw, V[i]], [uw, V[i + 1]], [ul, V[i + 1]]);
+    groundTri(gb, R[i * 2], R[i * 2 + 1], R[i * 2 + 2], R[i * 2 + 3], L[i * 2 + 2], L[i * 2 + 3], lift, col, [uw, V[i]], [uw, V[i + 1]], [ul, V[i + 1]]); if (i % 8 === 7) yield;
   }
   if (hw) seams(gb, from, hw, V[0] * texW, along);
 }
@@ -2223,7 +2243,6 @@ function unfold(V, sg) {
 const PAN = 0.457, BATTER = 0.05, PAN_C = [0.8, 0.79, 0.75], WALK_C = [0.86, 0.85, 0.81], CURB_C = { r: 0.8, g: 0.79, b: 0.75 };
 let TILE_TINT = null, CORE_TINT = null; const noTint = () => null, shopMiddles = B => B.filter(b => b[1] === 1 || b[1] === 2).map(b => { let x = 0, z = 0; const n = b[2].length / 2; for (let k = 0; k < n; k++) { x += b[2][k * 2] / n; z += b[2][k * 2 + 1] / n; } return [x, z]; }); // what is painted on a curb: the tile being paved, the core
 let _roundW = null; const walkRound = () => _roundW || (_roundW = roundWalk({ triRound, drapeAt, builtAt, inset, unfold, breakCurb, curbBite, DROP, BACK, curbTint: (x, z) => (TILE_TINT || CORE_TINT || noTint)(x, z) }));
-function curbEdge(gb, p, w2, sw, sg, pan) { walkRound().edge(gb, p, w2, sw, sg, pan); }
 // the ground behind a curbed walk, drawn with the terrain's own material (photo and detail layers, src/nature/ground.js):
 // from walk height at the walk's back edge down onto the terrain mesh 14 m out, following the road surface's bench and
 // slope (src/world/roadsurface.js benchAt) in between, so there's no pit and no wall between the sidewalk and the yards
@@ -2231,7 +2250,7 @@ function curbEdge(gb, p, w2, sw, sg, pan) { walkRound().edge(gb, p, w2, sw, sg, 
 // the terrain mesh or the walk's height, whichever is higher, down to the mesh 14 m out; heightAt has no strip there)
 const APRON_OUT = [0, 1.5, 4.5, 9, 14], _apN = [0, 1, 0];
 function folds(p, i, x, z, r) { const n = p.length / 2, q = (r - 0.35) * (r - 0.35); for (let j = Math.max(0, i - 16), e = Math.min(n, i + 17); j < e; j++) { const dx = p[j * 2] - x, dz = p[j * 2 + 1] - z; if (dx * dx + dz * dz < q) return true; } return false; } // is that point nearer another bit of the line than the one it was drawn out from, r away?
-function apron(ch, p, off, sg, ri, RS = ROADS) { // (RS: an outer tile's road surface, or ROADS) rings, heights and stops: src/world/roadsurface.js apronRings, apronY, apronStop (as apronAt answers them)
+function* apron(ch, p, off, sg, ri, RS = ROADS) { // (a few rows at a time) (RS: an outer tile's road surface, or ROADS) rings, heights and stops: src/world/roadsurface.js apronRings, apronY, apronStop (as apronAt answers them)
   const n = p.length / 2; if (n < 2 || !AER.ground || !ROADS) return;
   const core = ri >= 0 && !!RS.apronRings, APRON = core ? RS.apronRings(ri) : APRON_OUT, curb = !core || !!RS.curb[ri], under = RS === ROADS ? coreMeshAt : (x, z) => OUTER.meshAt(x, z), rows = []; let along = p.s0 || 0;
   for (let i = 0; i < n; i++) {
@@ -2240,7 +2259,7 @@ function apron(ch, p, off, sg, ri, RS = ROADS) { // (RS: an outer tile's road su
     if (i < n - 1) { const dx = p[i * 2 + 2] - p[i * 2], dz = p[i * 2 + 3] - p[i * 2 + 1], l = Math.hypot(dx, dz) || 1; tx += dx / l; tz += dz / l; }
     { const j = i === 0 ? p.j0 : i === n - 1 ? p.j1 : null; if (j) { tx += j[0]; tz += j[1]; } }
     const tl = Math.hypot(tx, tz) || 1; tx /= tl; tz /= tl; const nx = -tz, nz = tx;
-    let stop = null; // the apron ends where other paving starts: it used to climb over a road lower down (in a cut, across a median), a walk, a lot
+    if (i % 6 === 5) yield; let stop = null; // the apron ends where other paving starts: it used to climb over a road lower down (in a cut, across a median), a walk, a lot
     rows.push(APRON.map((d, k) => { if (stop) return stop; const oT = p.tp ? inset(p.tp, along, off) : off, o = oT + sg * d, x = p[i * 2] + nx * o, z = p[i * 2 + 1] + nz * o;
       if (k > 0 && (core ? RS.apronStop(x, z, ri, inParkingLot) : ROADS.onAsphalt(x, z, 0.6))) { const o2 = oT + sg * (core && RS.shelf && RS !== ROADS ? RS.apronCut(p[i * 2] + nx * oT, p[i * 2 + 1] + nz * oT, nx * sg, nz * sg, APRON, k, ri, inParkingLot) : APRON[k - 1] + 0.05), x2 = p[i * 2] + nx * o2, z2 = p[i * 2 + 1] + nz * o2; return (stop = [x2, builtAt(x2, z2) + 0.04, z2]); }
       if (k > 0 && folds(p, i, x, z, Math.abs(o))) { let a = k > 1 ? APRON[k - 1] : 0.02, b = d; for (let t = 0; t < 6; t++) { const m = (a + b) / 2, q = oT + sg * m; if (folds(p, i, p[i * 2] + nx * q, p[i * 2 + 1] + nz * q, Math.abs(q))) b = m; else a = m; } const q = oT + sg * a, x2 = p[i * 2] + nx * q, z2 = p[i * 2 + 1] + nz * q; return (stop = [x2, builtAt(x2, z2) + 0.04, z2]); } // the inside of a tight bend: it meets the strip from the bend's other end there, and used to run on and cross it
@@ -3856,7 +3875,7 @@ async function uploadInSteps(roots, onStep, ms = 40) {
   const list = texturesOf(roots); let t = performance.now();
   for (let i = 0; i < list.length; i++) {
     const tx = list[i]; if (tx.isRenderTargetTexture || (tx.image === undefined && !tx.isDataTexture)) continue;
-    try { renderer.initTexture(tx); } catch (e) { }
+    try { renderer.initTexture(tx); } catch (e) { } PRESS.step(3, true); // (pressed as they come: they never all lie there as plain pixels)
     if (performance.now() - t > ms) { if (onStep) onStep(i / list.length); await new Promise(r => setTimeout(r, 0)); t = performance.now(); }
   }
 }
@@ -3978,11 +3997,11 @@ async function plantNature() {
   if (ROADS && SURF) { const mp = medianPlants(ROADS.medians || [], 22000); for (const g of mp.low) SETPLANTS.push(g); for (const g of mp.trees) if (!ROADS.onAsphalt(g[1], g[2], 0.7)) GARDEN.push(g); console.info('[nature] medians', mp.low.length, 'plants', mp.trees.length, 'trees'); }
   for (const g of GARDEN) tileOf(g[1], g[2]).gardens.push(g);
   for (const g of groveTrees()) (tileOf(g.x, g.z).groves ||= []).push(g);
-  const setKey = bakeKey('setplants', D.roads.length, D.buildings.length, SETPLANTS.length, 'towns-1'), setWas = await bakeGet(setKey), setN = SETPLANTS.length; if (setWas) for (const p of setWas) SETPLANTS.push(p); else {
+  const setKey = bakeKey('setplants', D.roads.length, D.buildings.length, SETPLANTS.length, 'towns-2'), setWas = await bakeGet(setKey), setN = SETPLANTS.length; if (setWas) for (const p of setWas) SETPLANTS.push(p); else {
   if (ROADS) for (const b of bankPlants({ roads: D.roads, zones: REBUILT, side: ri => [ROADS.sw[ri] || 0, ROADS.trailSide ? ROADS.trailSide(ri) : 0], groundAt, homes: (x, z) => buildingsNear(x, z, 45).length > 0 })) SETPLANTS.push(b);
-  townPlants(q => SETPLANTS.push(q), { heightAt: groundAt, offLimits }); bakePut(setKey, SETPLANTS.slice(setN)); }
+  townPlants(q => { for (const k in q) if (typeof q[k] === 'number') q[k] = k === 'x' || k === 'z' ? Math.round(q[k] * 100) / 100 : Math.round(q[k] * 1000) / 1000; SETPLANTS.push(q); }, { heightAt: groundAt, offLimits }); bakePut(setKey, SETPLANTS.slice(setN)); }
   for (const g of shoreStones(LAKE_LAND, (x, z, r) => !offLimits(x, z, r) && !buildingsNear(x, z, r + 2).length)) SETPLANTS.push(g); // granite along the lakes' banks
-  for (const g of SETPLANTS) if (inCorePhoto(g.x, g.z)) (tileOf(g.x, g.z).set ||= []).push(g); // (the others go in with their outer tile: plantTile)
+  { let k = 0; for (const g of SETPLANTS) if (inCorePhoto(g.x, g.z)) (tileOf(g.x, g.z).set ||= []).push(g); else SETPLANTS[k++] = g; SETPLANTS.length = k; } // (the others go in with their outer tile: plantTile)
   const seedOf = (t, k) => (((t.i * 73856093) ^ (t.j * 19349663) ^ (k * 83492791)) >>> 0) % 2147483646 + 1;
   // a patch of gazania (Poly Haven, CC0: the yellow and orange daisy of SoCal front beds and banks), n clumps round x, z
   const GZ = NATURE.lib.species.get('gazania'); let nGz = 0;
@@ -4028,6 +4047,7 @@ async function plantNature() {
       if (sc && V.add(sp, g.x, rootY(groundAt, g.x, g.z, sp, sc, GV) - 0.05, g.z, rr() * TAU, sc, vi, g.t.map((v, k) => v * t0[k]))) { col.push(g.x, g.z, sp, idx); counts.grove = (counts.grove || 0) + 1; }
     }
     for (let k = 0; k < col.length; k += 4) addProp({ kind: 'tree', x: col[k], z: col[k + 1], veg: [col[k + 2], col[k + 3]], alive: true });
+    t.trees = t.rocks = t.gardens = t.set = t.groves = null; // (planted)
   };
   // ---- brush, bushes, pebbles, stones and dead branches over the cover map (the photo's brush and bare dirt)
   const FEAT = { potato: 0.6, low: 0.8, medium: 1.3, high: 1.7, ultra: 2.2 }[GFX.id] || 1, fs = 1 / Math.sqrt(FEAT); // ground detail (pebbles, stones, dead branches) by preset: denser on stronger machines
@@ -4168,7 +4188,7 @@ async function plantNature() {
       try { if (!t.a) await plantA(t); if (NATURE.cover && !t.b) await plantB(t); await show(); } catch (e) { console.warn('[nature] tile', t.i, t.j, e); t.a = t.b = true; }
       if (++n % 4 === 0) await tick();
     }
-    bakePut(treeKey, { state: F.state, radius: F.radius }); // for the next visit
+    bakePut(treeKey, { state: F.state, radius: F.radius }); F.free(); // for the next visit
     console.info('[nature] map planted in', ((performance.now() - t0) / 1000).toFixed(1) + 's:', counts, 'scatter', sc, 'trees filtered', F.stats, 'ground cover instances', NATURE.gc ? NATURE.gc.instances : 0);
   })();
   console.info('[nature] the tiles round you are planted; the rest of the map streams in');
@@ -4353,25 +4373,28 @@ function piecesOf(p, cuts) {
 }
 // a junction corner's curb return (src/world/roadsurface.js planJunctions): asphalt filling the old square corner up to
 // the return, the gutter and the curb round it, and in town the sidewalk carried round the corner
-function paveCorner(c) {
+function paveCorner(c) { for (const _ of paveCornerSteps(c)); }
+function* paveCornerSteps(c) {
   const ch = chunkAt(c.x, c.z), a0 = Math.atan2(c.ta[1] - c.cz, c.ta[0] - c.cx); let da = Math.atan2(c.tb[1] - c.cz, c.tb[0] - c.cx) - a0;
   if (da > Math.PI) da -= Math.PI * 2; if (da < -Math.PI) da += Math.PI * 2; // the short way round: the side facing the junction
   const N = Math.max(4, arcN(c.R + PAN, da)), at = (k, r) => { const a = a0 + da * k / N; return [c.cx + Math.cos(a) * r, c.cz + Math.sin(a) * r]; };
   { const far = Math.hypot(c.ta[0] - c.qx, c.ta[1] - c.qz), M = 1 + Math.max(1, Math.min(6, Math.ceil(far / 1.6))), W = [1, 1, 1], pt = (k, m) => { if (m < 2) return at(k, c.R + m * 0.45); const p = at(k, c.R + 0.45), t = (m - 1) / (M - 1); return [p[0] + (c.qx - p[0]) * t, p[1] + (c.qz - p[1]) * t]; }; // (in rows out from the return, the first under the gutter pan corner for corner, so the pan lies on it)
-    for (let k = 0; k < N; k++) for (let m = 0; m < M; m++) { const a = pt(k, m), b = pt(k + 1, m), d = pt(k, m + 1); if (Math.abs((b[0] - a[0]) * (d[1] - a[1]) - (b[1] - a[1]) * (d[0] - a[0])) < 1e-4) continue; if (m === M - 1) groundTri(ch.road, a[0], a[1], b[0], b[1], c.qx, c.qz, ROAD_TOP, W); else { const e = pt(k + 1, m + 1); groundTri(ch.road, a[0], a[1], b[0], b[1], e[0], e[1], ROAD_TOP, W); groundTri(ch.road, a[0], a[1], e[0], e[1], d[0], d[1], ROAD_TOP, W); } } }
+    for (let k = 0; k < N; k++) { if (k % 3 === 2) yield; for (let m = 0; m < M; m++) { const a = pt(k, m), b = pt(k + 1, m), d = pt(k, m + 1); if (Math.abs((b[0] - a[0]) * (d[1] - a[1]) - (b[1] - a[1]) * (d[0] - a[0])) < 1e-4) continue; if (m === M - 1) groundTri(ch.road, a[0], a[1], b[0], b[1], c.qx, c.qz, ROAD_TOP, W); else { const e = pt(k + 1, m + 1); groundTri(ch.road, a[0], a[1], b[0], b[1], e[0], e[1], ROAD_TOP, W); groundTri(ch.road, a[0], a[1], e[0], e[1], d[0], d[1], ROAD_TOP, W); } } } }
+  yield;
   if (!c.town) return;
   const ring = (gb, r0, r1, lift, col) => { for (let k = 0; k < N; k++) { const a = at(k, r0), b = at(k + 1, r0), d = at(k, r1), e = at(k + 1, r1); const wd = Math.abs(r1 - r0), v0 = Math.abs(da) * c.R * k / N, v1 = Math.abs(da) * c.R * (k + 1) / N; groundTri(gb, a[0], a[1], b[0], b[1], e[0], e[1], lift, col, [-1, v0], [-1, v1], [-1 - wd, v1]); groundTri(gb, a[0], a[1], e[0], e[1], d[0], d[1], lift, col, [-1, v0], [-1 - wd, v1], [-1 - wd, v0]); } };
-  ring(ch.side, c.R, c.R + PAN, 0.07, PAN_C); if (c.xg) crossGutter(c.xg); // the gutter pan, on the road side, and the cross gutter over a side street's mouth
+  ring(ch.side, c.R, c.R + PAN, 0.07, PAN_C); if (c.xg) crossGutter(c.xg); yield; // the gutter pan, on the road side, and the cross gutter over a side street's mouth
   // the walk, in columns round the curve; a corner with a ramp (src/world/roadsurface.js planRamp) has straight ones along the
   // ramp's sides and its flares' (sl: metres off its middle line), with rows at the curb, the ramp's top and the walk's back
   const Q = c.ramp; // the pad of raised domes at the ramp's foot, set into it: yellow on most, brick red on some; the oldest ramps have none (under -90 across: the walk's shader draws it)
   const hue = Q ? Math.abs(Math.sin(c.x * 12.9 + c.z * 78.2) * 43758.5) % 1 : 1, PAD = hue < 0.62 ? [0.86, 0.5, 0.03] : hue < 0.74 ? [0.32, 0.08, 0.05] : null;
-  walkRound().corner(ch.side, c, PAD);
+  yield* walkRound().cornerSteps(ch.side, c, PAD); yield;
   if (AER.ground) { // the ground inside the corner, from the walk's back edge down to the block's (as apron() does along a street)
     // in rings a metre or so apart, each corner at the built ground's height (the mesh is held down under the road, so it dips here) with the ground's own slope, so it's one smooth shoulder: two wide rings made a creased, stepped fan
     const r0 = Math.max(0.3, c.R - c.sw + 0.04), M = Math.max(2, Math.min(7, Math.ceil(r0 / 1.1))), yAt = (x, z) => { const m = meshAt(x, z), b = builtAt(x, z); return m === null || m === undefined ? b : Math.max(b, m); };
     const memo = new Map(), pt = (k, r) => { const q = k * 16 + r; let v = memo.get(q); if (v) return v; const p = at(k, r0 + (0.15 - r0) * r / M), h = 0.7, y = yAt(p[0], p[1]); v = [p[0], r === 0 ? builtAt(p[0], p[1]) + 0.055 : y, p[1]]; const gx = (yAt(p[0] + h, p[1]) - yAt(p[0] - h, p[1])) / (2 * h), gz = (yAt(p[0], p[1] + h) - yAt(p[0], p[1] - h)) / (2 * h), l = Math.hypot(gx, 1, gz); v.n = [-gx / l, 1 / l, -gz / l]; memo.set(q, v); return v; };
     for (let k = 0; k < N; k++) for (let r = 0; r < M; r++) {
+      if (r === 0 && k) yield;
       const A = pt(k, r), B = pt(k + 1, r), C = pt(k + 1, r + 1), D = pt(k, r + 1), ua = groundUV(A[0], A[2]), ub = groundUV(B[0], B[2]), uc = groundUV(C[0], C[2]), ud = groundUV(D[0], D[2]);
       if (ua[0] !== ub[0] || ua[0] !== uc[0] || ua[0] !== ud[0]) continue;
       let gb = ch.apron.get(ua[0]); if (!gb) ch.apron.set(ua[0], gb = new GB(true));
@@ -4449,16 +4472,16 @@ function pocketStrip(gb, p, X, W, col) {
 // A carriageway with shoulders: the lanes worn pale, or in concrete slabs (those have coordinates of their own in the uv, src/world/surfaces.js PCC: 40 + half the lanes from the left), and either side the darker, smoother asphalt nobody drives on
 function* laneStrips(gb, p, w, X, slab) {
   const L = [...X.F, ...X.B].sort((a, b) => a.o - b.o), l = L[0], r = L[L.length - 1], a = Math.max(-w / 2, l.o - l.w / 2 - 0.12), b = Math.min(w / 2, r.o + r.w / 2 + (slab ? 0.3 : 0.12)), N = Math.max(1, Math.round((b - a) / 3.66)), one = [1, 1, 1], old = [0.86, 0.86, 0.86];
-  const strip = (u0, u1, on) => { if (u1 - u0 < 0.05) return; for (const [c, d] of crowned(u0, u1)) { const k = gb.uv.length; ribbon(gb, p, d - c, (c + d) / 2, ROAD_TOP, on ? one : old, 7, true, 0, w / 2); if (on && slab) for (let i = k, U = gb.uv.a; i < gb.uv.length; i += 2) U[i] = 40 + (U[i] * 7 - a) / (b - a) * N / 2; } };
-  strip(a, b, true); yield; strip(-w / 2, a); strip(b, w / 2);
+  const strip = function* (u0, u1, on) { if (u1 - u0 < 0.05) return; for (const [c, d] of crowned(u0, u1)) { const k = gb.uv.length; yield* ribbonSteps(gb, p, d - c, (c + d) / 2, ROAD_TOP, on ? one : old, 7, true, 0, w / 2); if (on && slab) for (let i = k, U = gb.uv.a; i < gb.uv.length; i += 2) U[i] = 40 + (U[i] * 7 - a) / (b - a) * N / 2; } };
+  yield* strip(a, b, true); yield; yield* strip(-w / 2, a); yield* strip(b, w / 2);
 }
 // The edge of a road without a curb (src/world/verge.js): from an arm's length in on the asphalt, out over the crushed rock to where the grass takes over. sg: which side; wide: how far the rock goes, m
-function vergeStrip(gb, p, off, sg, wide, RS, ri) {
+function* vergeStrip(gb, p, off, sg, wide, RS, ri) {
   const n = p.length / 2; if (n < 2) return; const rows = [], K = VERGE.length; let along = p.s0 || 0, L = 0; for (let i = 1; i < n; i++) L += Math.hypot(p[i * 2] - p[i * 2 - 2], p[i * 2 + 1] - p[i * 2 - 1]); let at = 0;
   for (let i = 0; i < n; i++) { let tx = 0, tz = 0; if (i > 0) { const dx = p[i * 2] - p[i * 2 - 2], dz = p[i * 2 + 1] - p[i * 2 - 1], l = Math.hypot(dx, dz) || 1; tx += dx / l; tz += dz / l; along += l; at += l; } if (i < n - 1) { const dx = p[i * 2 + 2] - p[i * 2], dz = p[i * 2 + 3] - p[i * 2 + 1], l = Math.hypot(dx, dz) || 1; tx += dx / l; tz += dz / l; } { const j = i === 0 ? p.j0 : i === n - 1 ? p.j1 : null; if (j) { tx += j[0]; tz += j[1]; } }
     const tl = Math.hypot(tx, tz) || 1, nx = -tz / tl * sg, nz = tx / tl * sg, o = sg * (p.tp ? inset(p.tp, along, off) : off), fade = Math.min(1, Math.min(at, L - at) / 5); let stop = null;
     const x0 = p[i * 2], z0 = p[i * 2 + 1], sand = sandAt(x0, z0), g = patchy(x0 * 0.03, z0 * 0.03); let prev = null;
-    rows.push(VERGE.map((d, k) => { if (stop) return stop; const x = x0 + nx * (o + d), z = z0 + nz * (o + d); if (k > 1 && (RS && RS.apronStop ? RS.apronStop(x, z, ri, inParkingLot) : ROADS.onAsphalt(x, z, 0.3))) return (stop = { ...prev, u: 9 });
+    if (i % 5 === 4) yield; rows.push(VERGE.map((d, k) => { if (stop) return stop; const x = x0 + nx * (o + d), z = z0 + nz * (o + d); if (k > 1 && (RS && RS.apronStop ? RS.apronStop(x, z, ri, inParkingLot) : ROADS.onAsphalt(x, z, 0.3))) return (stop = { ...prev, u: 9 });
       const y = k < 2 ? drapeAt(x, z) + ROAD_TOP + 0.004 : Math.max(benchOver(x, z, meshAt(x, z) ?? builtAt(x, z)), k === 2 ? drapeAt(x, z) - 0.02 : -1e9) + 0.012; return (prev = { x, y, z, u: d, f: fade, c: { r: Math.min(1, wide * (0.55 + 0.9 * g) / 2.5), g: sand, b: Math.min(1, 0.35 + g) } }); })); }
   for (let i = 0; i < n - 1; i++) for (let k = 0; k < K - 1; k++) { const a = rows[i][k], b = rows[i + 1][k], c = rows[i + 1][k + 1], d = rows[i][k + 1], P = q => [q.x, q.y, q.z]; if (a.u > 8 && b.u > 8) continue; for (const [u, v, w2] of [[a, b, c], [a, c, d]]) tri(gb, P(u), P(v), P(w2), u.c, v.c, w2.c, [u.u, u.f], [v.u, v.f], [w2.u, w2.f], 0, 1, 0); }
 }
@@ -4497,20 +4520,19 @@ function* paveRoadSteps(t, w, p, rd) {
   const sideP = (sg, line = p) => piecesOf(line, [...(J ? J[sg > 0 ? '1' : '-1'] : []), ...ends2(c0, c1), ...DK]);
   if (t >= 1 && t <= 5 && curb) for (const sg of [1, -1]) {
     const M = ri >= 0 && RS.withMouths, pk = M ? sideP(sg, RS.withMouths(ri, p, sg)) : sideP(sg), pb = M ? sideP(sg, RS.withMouths(ri, p, sg, true)) : pk; // (points where the walk comes down to each drive)
-    for (const q of pb) apron(ch, q, sg * (w / 2 + sw - 0.05), sg, ri, RS); // the graded ground behind the walk, up to walk height
+    for (const q of pb) { yield* apron(ch, q, sg * (w / 2 + sw - 0.05), sg, ri, RS); yield; } // the graded ground behind the walk, up to walk height
     for (const q of pk) {
-      curbEdge(ch.side, q, w / 2, sw, sg, w >= 6);
+      yield* walkRound().edgeSteps(ch.side, q, w / 2, sw, sg, w >= 6); yield;
     }
-    yield;
   }
   // out in the country: Poway's multi-use trail along one side, decomposed granite behind a post-and-rail fence
   const ts = ri >= 0 && RS.trailSide ? RS.trailSide(ri) : 0;
-  if (ts) { for (const q of sideP(ts)) trail(ch, q, ts * (w / 2 + sw + 1.4), ts, ri); yield; }
+  if (ts) for (const q of sideP(ts)) { trail(ch, q, ts * (w / 2 + sw + 1.4), ts, ri); yield; }
   // no curb: the graded ground from under the asphalt's edge out to the land, so the road and its shoulder stand on
   // ground instead of over the trench the terrain is carved into under it
-  if (!curb && ri >= 0 && RS.hasApron && RS.hasApron(ri)) { for (const sg of [1, -1]) for (const q of sideP(sg)) apron(ch, q, sg * (w / 2 - 0.1), sg, ri, RS); yield; }
+  if (!curb && ri >= 0 && RS.hasApron && RS.hasApron(ri)) { for (const sg of [1, -1]) for (const q of sideP(sg)) { yield* apron(ch, q, sg * (w / 2 - 0.1), sg, ri, RS); yield; } }
   // where a road has no curb its asphalt ends ragged, under crushed rock and blown dust, and the grass begins past that (STYLE.md, "Where a road ends")
-  if (SURF && !curb && t >= 0 && t <= 5 && w >= 5) for (const sg of [1, -1]) for (const q of sideP(sg)) { vergeStrip(ch.verge, q, sg * w / 2, sg, t <= 1 ? 1.7 : Math.max(0.8, sw * 0.75), RS, ri); yield; }
+  if (SURF && !curb && t >= 0 && t <= 5 && w >= 5) for (const sg of [1, -1]) for (const q of sideP(sg)) { yield* vergeStrip(ch.verge, q, sg * w / 2, sg, t <= 1 ? 1.7 : Math.max(0.8, sw * 0.75), RS, ri); yield; }
   // the asphalt in two halves: the crown along the middle sheds rain to the gutters (src/world/roadsurface.js CROWN)
   const rc = t === 6 ? [0.7, 0.7, 0.7] : [1, 1, 1];
   const row = rd && rd.rs && rd.ri >= 0 ? rd.rs.roads[rd.ri] : rd, pcc = row && row.x && row.x.F.length && t <= 1 && (row.pcc || (!(rd && rd.rs) && t === 0 && !row.x.link && row.x.F.length > 2)) ? row.x : null;
@@ -4518,10 +4540,10 @@ function* paveRoadSteps(t, w, p, rd) {
   let aisle = false; if (t === 6 && Lp < 70) for (let k = 0; k < n * 2 - 1 && !aisle; k++) { const a = k >> 1, b = Math.min(n - 1, a + (k & 1)), x = (p[a * 2] + p[b * 2]) / 2, z = (p[a * 2 + 1] + p[b * 2 + 1]) / 2; aisle = inParkingLot(x, z) || inParkingLot(x + 5, z) || inParkingLot(x - 5, z) || inParkingLot(x, z + 5) || inParkingLot(x, z - 5); } // a drive aisle in a mapped lot, or the drive in to one from the street: asphalt, not a house's concrete driveway
   const off6 = q => { const cs = t === 6 && RS && RS.driveOff ? RS.driveOff(q) : null; return cs && cs.length ? piecesOf(q, cs) : [q]; };
   if (t === 6 && Lp < 70 && !aisle) { // a house's driveway: concrete, laid under the street's walk and gutter so they run across its mouth
-    yield; for (const q of off6(pA)) ribbon(ch.side, q, w, 0, 0.05, [0.8, 0.79, 0.76], 1, false, 4);
+    yield; for (const q of off6(pA)) yield* ribbonSteps(ch.side, q, w, 0, 0.05, [0.8, 0.79, 0.76], 1, false, 4);
   } else if (pcc || shoulders) { yield; for (const _ of laneStrips(ch.road, pA, w, pcc || row.x, !!pcc)) yield; // its lanes, and the shoulders beside them
   } else { yield; const lift = t === 6 ? 0.05 : ROAD_TOP; // (service drives and lots stop at the edge of the street they join)
-    for (const q of off6(pA)) for (const [a, b] of w >= 6 ? crowned(-w / 2, w / 2) : [[-w / 2, w / 2]]) { ribbon(ch.road, q, b - a, (a + b) / 2, lift, rc, 7, true, 0, w / 2); yield; } }
+    for (const q of off6(pA)) for (const [a, b] of w >= 6 ? crowned(-w / 2, w / 2) : [[-w / 2, w / 2]]) { yield* ribbonSteps(ch.road, q, b - a, (a + b) / 2, lift, rc, 7, true, 0, w / 2); yield; } }
   yield;
   const X = rd && (rd.x || (rd.rs && rd.ri >= 0 && rd.rs.roads[rd.ri] && rd.rs.roads[rd.ri].x)) || null;
   if (X && t <= 5) { // its real lanes: the paint, and the turn lanes cut into its median (src/world/roadpaint.js)
@@ -4554,23 +4576,23 @@ function* paveRoadSteps(t, w, p, rd) {
   if (ends) for (const e of ends) if (e && e.kind === 'bulb') paveBulb(e, curb, sw); // (barricades and their signs: buildStreetKit)
 }
 // a chunk's geometry -> meshes in grp; returns the small stuff (hidden far away) as lod
-function meshChunk(ch, grp) { const out = { lod: [] }; for (const _ of meshChunkSteps(ch, grp, out)); return out; }
+function meshChunk(ch, grp) { const out = { lod: [], free: true }; for (const _ of meshChunkSteps(ch, grp, out)); return out; }
 function* meshChunkSteps(ch, grp, out) { // one mesh per step (the outer tiles spread them over frames)
   for (const k of ['road', 'path', 'verge']) if (ch[k] && ch[k].p && ch[k].p.length) { soften(ch[k]); yield; } // asphalt shaded as one surface
   const lod = out.lod;
   // the buildings (walls, roofs, facades, awnings) are lod 3: past LOD_BLD the chunk's far proxies (lod 4) stand in
   const bld = m => { if (m) { m.userData.lod = 3; if (m.castShadow) m.layers.enable(FAR_LAYER); lod.push(m); grp.add(m); } }; // (and they shadow the far cascade: src/cascades.js)
-  if (ch.far) { const m = ch.far.mesh(M.far || (M.far = farMat()), false, out.free); if (m) { m.userData.lod = 4; m.visible = false; lod.push(m); grp.add(m); } ch.far = null; }
-  if (ch.wall[0].b) { bld(ch.wall[0].b.mesh(M.wallArr, true, out.free)); yield; } // every wall material in one mesh (the wall array)
-  else for (let i = 0; i < ch.wall.length; i++) { bld(ch.wall[i].mesh(M.walls[i], true, out.free)); yield; }
-  ch.roofP.forEach((gb, i) => bld(gb.mesh(M.roofPhoto[i], true, out.free))); ch.roofP = null;
-  if (ch.awn) { bld(ch.awn.mesh(M.awning, true, out.free)); ch.awn = null; } // shop awnings and canopies
+  if (ch.far) { const m = yield* ch.far.meshSteps(M.far || (M.far = farMat()), false, out.free); if (m) { m.userData.lod = 4; m.visible = false; lod.push(m); grp.add(m); } ch.far = null; }
+  if (ch.wall[0].b) { bld(yield* ch.wall[0].b.meshSteps(M.wallArr, true, out.free)); yield; } // every wall material in one mesh (the wall array)
+  else for (let i = 0; i < ch.wall.length; i++) { bld(yield* ch.wall[i].meshSteps(M.walls[i], true, out.free)); yield; }
+  for (let i = 0; i < ch.roofP.length; i++) { bld(yield* ch.roofP[i].meshSteps(M.roofPhoto[i], true, out.free)); yield; } ch.roofP = null;
+  if (ch.awn) { bld(yield* ch.awn.meshSteps(M.awning, true, out.free)); ch.awn = null; } // shop awnings and canopies
   for (const [key, mat, sh] of [['roofC', M.roofClay, true], ['roofT', M.roofTile || M.roofClay, true], ['roofB', M.roofBitumen || M.roofFlat, true], ['roofS', M.roofShingle, true], ['roofF', M.roofFlat, true], ['side', M.side, false], ['road', M.road, false], ['line', M.line, false], ['pool', M.pool, false], ['poolWall', M.poolWall, false], ['coping', M.coping, false]]) {
-    const m = ch[key].mesh(mat, sh, out.free); if (m) { if (key === 'line' && mat.transparent) m.renderOrder = -1; /* (the paint before anything else you can see through) */ if (key[0] === 'r' && key[1] === 'o' && key !== 'road') { bld(m); ch[key] = null; yield; continue; } if (LOD_KEYS.has(key)) { m.userData.lod = LOD_FINE_KEYS.has(key) ? 2 : 1; lod.push(m); } grp.add(m); } ch[key] = null; yield;
+    const m = yield* ch[key].meshSteps(mat, sh, out.free); if (m) { if (key === 'line' && mat.transparent) m.renderOrder = -1; /* (the paint before anything else you can see through) */ if (key[0] === 'r' && key[1] === 'o' && key !== 'road') { bld(m); ch[key] = null; yield; continue; } if (LOD_KEYS.has(key)) { m.userData.lod = LOD_FINE_KEYS.has(key) ? 2 : 1; lod.push(m); } grp.add(m); } ch[key] = null; yield;
   }
-  for (const [gi, gb] of ch.apron) { const m = gb.mesh(M.terrain[gi] || M.outer, false, out.free); if (m) { m.receiveShadow = true; m.name = 'apron'; grp.add(m); } } ch.apron = null; // (an outer tile dresses them in its own ground: src/world/outer.js)
-  if (SURF) for (const [key, mat] of [['lip', SURF.lip], ['trail', SURF.trail], ['path', SURF.path], ['verge', SURF.verge], ['wood', SURF.wood], ['hedge', SURF.hedge]]) { const m = ch[key].mesh(mat, key !== 'trail' && key !== 'path' && key !== 'verge' && key !== 'lip', out.free); if (m) { m.receiveShadow = true; grp.add(m); } ch[key] = null; }
-  for (const [gi, gb] of ch.roofGs) { const mat = M.terrain[gi]; bld(gb.mesh(mat ? new THREE.MeshStandardMaterial({ map: mat.map, roughness: 0.95 }) : M.roofShingle, true, out.free)); }
+  for (const [gi, gb] of ch.apron) { const m = yield* gb.meshSteps(M.terrain[gi] || M.outer, false, out.free); if (m) { m.receiveShadow = true; m.name = 'apron'; grp.add(m); } } ch.apron = null; // (an outer tile dresses them in its own ground: src/world/outer.js)
+  if (SURF) for (const [key, mat] of [['lip', SURF.lip], ['trail', SURF.trail], ['path', SURF.path], ['verge', SURF.verge], ['wood', SURF.wood], ['hedge', SURF.hedge]]) { const m = yield* ch[key].meshSteps(mat, key !== 'trail' && key !== 'path' && key !== 'verge' && key !== 'lip', out.free); if (m) { m.receiveShadow = true; grp.add(m); } ch[key] = null; }
+  for (const [gi, gb] of ch.roofGs) { const mat = M.terrain[gi]; bld(yield* gb.meshSteps(mat ? new THREE.MeshStandardMaterial({ map: mat.map, roughness: 0.95 }) : M.roofShingle, true, out.free)); }
   ch.wall = null; ch.roofGs = null;
 }
 async function buildWorld() {
@@ -4673,7 +4695,7 @@ async function buildWorld() {
   { const g = new Map(); for (const p of D.pools || []) { const k = Math.floor(p[0] / 64) * 4096 + Math.floor(p[1] / 64); let a = g.get(k); if (!a) g.set(k, a = []); a.push(p); } POOL_GRID = g; }
   BCLS = await BCLASS_P; if (BCLS && BCLS.cls && CORE_FILL && BCLS.cls.length + CORE_FILL.b.length === D.buildings.length) for (const k of ['cls', 'lev', 'roof']) if (BCLS[k]) BCLS[k] += (k === 'lev' ? '0' : '.').repeat(CORE_FILL.b.length); /* (the filled-in ones: nothing known) */ if (BCLS && BCLS.cls && BCLS.cls.length !== D.buildings.length) { console.warn('[bclass] for another poway-data.js: not used'); BCLS = null; }
   const KEEP = lotKeep(), LOTS = []; // every house first, then the lots round them
-  const padKey = bakeKey('pads', D.buildings.length, D.roads.length, (D.pools || []).length, 'lots-1'); PADS_PRE = PADS ? await bakeGet(padKey) : null;
+  const padKey = bakeKey('pads', D.buildings.length, D.roads.length, (D.pools || []).length, 'lots-2'); PADS_PRE = PADS ? await bakeGet(padKey) : null;
   let tB = performance.now(), bi = -1; for (const b of D.buildings) { bi++; if (PHS.phsSkipFlat(b[2]) || onWorks((b[2][0] + b[2][4]) / 2, (b[2][1] + b[2][5]) / 2)) continue; /* (the plant's tanks are its own: waterworks.js) */ { const f = addBuilding(b, true, BCX, bi, KEEP); if (f) LOTS.push(f); } ++count; if (performance.now() - tB > 40) { progress(`Raising buildings… ${count.toLocaleString()}`); await tick(); tB = performance.now(); } } // PHS; drawn chunk by chunk near you (lazyOf)
   for (const f of LOTS) { f(); if (performance.now() - tB > 40) { progress('Laying out the yards…'); await tick(); tB = performance.now(); } }
   if (PADS && !PADS_PRE) bakePut(padKey, PADS_OUT); PADS_PRE = PADS_OUT = null;
@@ -4789,14 +4811,14 @@ const BLD_AHEAD = 180; // how far short of LOD_BLD a chunk's buildings start bui
 const lazyQueue = []; let lazyJob = null;
 function* buildLazy(L) {
   const lc = newChunk(L.ch.cx, L.ch.cz), due = lazyDue;
-  CHUNK_SINK = lc;
+  CHUNK_SINK = MEMO_FOR = lc; builtKept.clear(); drapeKept.clear();
   L.phase = 'roads'; for (const [t, w, p0, rd] of L.roads) { const dk = rd && rd.ri !== undefined && ROADS.spans && ROADS.spans[rd.ri] ? rd.ri : -1; PAVE_DECK = dk; // (set only while this road's own steps run)
     for (const _ of paveRoadSteps(t, w, densify(p0, 3), rd)) if (due()) { CHUNK_SINK = null; PAVE_DECK = -1; yield; CHUNK_SINK = lc; PAVE_DECK = dk; }
     PAVE_DECK = -1; }
-  for (const c of L.corners) paveCorner(c); // the junctions' curb returns (src/world/roadsurface.js planJunctions)
-  for (const m of L.medians) paveMedian(m); for (const f of L.fills) paveFill(f); for (const q of L.strips) PAINT.strip(chunkAt(q.p[0], q.p[1]).line, q);
+  for (const c of L.corners) for (const _ of paveCornerSteps(c)) if (due()) { CHUNK_SINK = null; yield; CHUNK_SINK = lc; }
+  for (const [list, lay] of [[L.medians, paveMedian], [L.fills, paveFill], [L.strips, q => PAINT.strip(chunkAt(q.p[0], q.p[1]).line, q)]]) for (const q of list) { lay(q); if (due()) { CHUNK_SINK = null; yield; CHUNK_SINK = lc; } } // (corners: the junctions' curb returns, src/world/roadsurface.js planJunctions)
   L.phase = 'buildings'; for (const B of L.blds) { if (B.dead || B.gone) { B.drawn = false; continue; } buildingGeom(B, lc); if (due()) { CHUNK_SINK = null; yield; CHUNK_SINK = lc; } }
-  CHUNK_SINK = null;
+  CHUNK_SINK = MEMO_FOR = null;
   L.phase = 'meshes'; const tmp = new THREE.Group(); for (const _ of meshChunkSteps(lc, tmp, { lod: [], free: true })) if (due()) yield;
   const old = L.meshes; L.meshes = [...tmp.children]; for (const m of L.meshes) L.ch.group.add(m);
   for (const m of old) { L.ch.group.remove(m); m.geometry.dispose(); } // a rebuild: the old meshes go only now
@@ -4912,7 +4934,7 @@ function dropPolys([a, b]) {
     for (let gx = Math.floor(P.minx / CELL); gx <= Math.floor(P.maxx / CELL); gx++) for (let gz = Math.floor(P.minz / CELL); gz <= Math.floor(P.maxz / CELL); gz++) {
       const c = cgrid.get(ckey(gx, gz)); if (!c) continue; const j = c.b.indexOf(i); if (j >= 0) c.b.splice(j, 1);
     }
-    P.p = new Float32Array(0);
+    P.p = [];
   }
 }
 function dropBuildings([a, b]) { for (let i = a; i < b; i++) { const B = BLD[i]; if (!B) continue; B.dead = true; B.gone = true; B.ranges = []; bldOfPoly.delete(B.poly); if (BIZ) BIZ.forget(B); } }
@@ -6250,7 +6272,7 @@ function carHitWorld(v) {
     if (h) {
       const dx = p.x - c[k * 2], dz = p.z - c[k * 2 + 1]; v.pos.x += dx; v.pos.z += dz;
       const vn = v.vel.x * h.x + v.vel.y * h.z;
-      if (vn < 0) { v.vel.x -= 1.15 * vn * h.x; v.vel.y -= 1.15 * vn * h.z; { const tx = -h.z, tz = h.x, vt = v.vel.x * tx + v.vel.y * tz, f = Math.sign(vt) * Math.min(Math.abs(vt), -vn * 0.4); v.vel.x -= f * tx; v.vel.y -= f * tz; } /* scraping along it takes speed off too */ if (-vn > (worst || 0)) { worst = -vn; _wn.x = h.x; _wn.z = h.z; _wn.px = c[k * 2] - h.x * r; _wn.pz = c[k * 2 + 1] - h.z * r; } } // crumples, barely bounces
+      if (vn < 0) { v.vel.x -= 1.05 * vn * h.x; v.vel.y -= 1.05 * vn * h.z; { const tx = -h.z, tz = h.x, vt = v.vel.x * tx + v.vel.y * tz, f = Math.sign(vt) * Math.min(Math.abs(vt), -vn * 0.4); v.vel.x -= f * tx; v.vel.y -= f * tz; } /* scraping along it takes speed off too */ if (-vn > (worst || 0)) { worst = -vn; _wn.x = h.x; _wn.z = h.z; _wn.px = c[k * 2] - h.x * r; _wn.pz = c[k * 2 + 1] - h.z * r; } } // crumples, barely bounces
     }
   }
   if (worst > 4) {
@@ -6262,7 +6284,6 @@ function carHitWorld(v) {
     dentCar(v, cx + v.fx * v.spec.L * 0.3 * Math.sign(v.speed || 1), v.pos.y + 0.7, cz + v.fz * v.spec.L * 0.3 * Math.sign(v.speed || 1), hx, 0, hz, Math.min(0.35, Math.max(0, worst - 7) * 0.025), 1.5);
     { const fd = hx * v.fx + hz * v.fz; if (Math.abs(fd) > 0.5) { const e = fd < 0 ? 1 : -1; dentCar(v, v.pos.x + v.fx * v.spec.L * 0.36 * e, v.pos.y + v.spec.H * 0.85, v.pos.z + v.fz * v.spec.L * 0.36 * e, 0, -1, 0, Math.min(0.3, (worst - 4) * 0.025), 1.2); } } // hood / trunk buckles
     if (worst > 10) shards(v, Math.min(8, worst * 0.4));
-    if (worst > 30) launchCar(v, Math.min(1.6, (worst - 30) * 0.08), (worst - 30) * 0.03 * Math.sign(v.speed || 1), 0); // only a huge hit lifts the rear, a little
     { const rx = _wn.px - v.pos.x, rz = _wn.pz - v.pos.z, I = (v.spec.L * v.spec.L + v.spec.W * v.spec.W) / 12; v.spinV = clamp((v.spinV || 0) + (hx * rz - hz * rx) * worst * 0.9 / I * 0.12, -1.2, 1.2); CARPHYS.settleHit(v, worst / 14); } // a glancing hit turns the car a little; then the tyres have it
   }
 }
@@ -6526,6 +6547,7 @@ function hurtPlayer(amt, src) {
   if (player.inCar && src !== 'explosion') { damageCar(player.inCar, amt * 0.7, null); amt *= 0.35 * (skill('stunt') ? 0.5 : 1); }
   if (player.health - amt <= 0 && skill('laststand') && !player.lastStand) { player.lastStand = true; amt = player.health - 1; player.shieldUntil = simTime + 3; notify('<b>Last Stand.</b> Three seconds. Make them count.', 'red', 2500); } // once a life
   player.health -= amt; player.lastHurt = simTime;
+  if (player.rig.hero && !player.inCar && amt >= 2) player.rig.hero.do('wince', { over: true, fast: true, speed: 1.2 });
   if (!player.inCar && amt >= 4 && player.health > 0 && !player.rollT && !player.slideT && (src === 'gun' || src === 'pvp' || src === 'punch')) playOnce(player.rig, HITS[Math.floor(Math.random() * HITS.length)], { speed: 1.25, out: 0.2 }); // flinch
   $('vignette').style.boxShadow = 'inset 0 0 160px 40px rgba(200,20,20,.55)';
   setTimeout(() => $('vignette').style.boxShadow = '', 160);
@@ -7896,7 +7918,7 @@ const EMOTES = [['wave', 'Wave', fig('M16 13l-5 6M16 13l7-8')], ['cheer', 'Cheer
 const DANCES = ['dance', 'dance2', 'salsa', 'samba', 'charleston', 'uprock', 'robot', 'twist', 'chicken', 'rumba', 'runningman'], LONG_EMOTES = new Set(['dance', 'sitground', 'campfire']);
 // a person with gestures of their own (src/people/hero.js) does those over whatever their legs are doing, and keeps the crowd's for the rest
 const nodIcon = '<g fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="16" cy="13" r="6"/><path d="M8 26c2-5 14-5 16 0M26 8v8M23.500 13.500l2.500 2.500 2.500-2.500"/></g>';
-const HERO_EMOTES = [['@chin', 'Chin up', nodIcon], ['@nod', 'Nod', nodIcon], ['@no', 'Shake your head', nodIcon], ['@point', 'Point', fig('M16 13l-5 6M16 13h11')], ['@come', 'Come here', fig('M16 13l-5 6M16 13l6 3 2-6')], ['@waveoff', 'Wave it off', fig('M16 13l-5 6M16 13l9 1')], ['@shrug', 'Shrug', fig('M16 13l-6-1-2-3M16 13l6-1 2-3')], ['@palms', 'What?', fig('M16 13l-6 2-3-2M16 13l6 2 3-2')], ['@thumbback', 'Over there', fig('M16 13l-5 6M16 13l5-1 4-5')], ['@knuckles', 'Crack your knuckles', fig('M16 13l-5 4 5 1 5-1z')], ['@jacket', 'Jacket off or on', fig('M16 13l-4 3 2 3M16 13l4 3-2 3')]];
+const HERO_EMOTES = [['@chin', 'Chin up', nodIcon], ['@nod', 'Nod', nodIcon], ['@no', 'Shake your head', nodIcon], ['@point', 'Point', fig('M16 13l-5 6M16 13h11')], ['@come', 'Come here', fig('M16 13l-5 6M16 13l6 3 2-6')], ['@waveoff', 'Wave it off', fig('M16 13l-5 6M16 13l9 1')], ['@shrug', 'Shrug', fig('M16 13l-6-1-2-3M16 13l6-1 2-3')], ['@palms', 'What?', fig('M16 13l-6 2-3-2M16 13l6 2 3-2')], ['@thumbback', 'Over there', fig('M16 13l-5 6M16 13l5-1 4-5')], ['@smirk', 'Smirk', nodIcon], ['@laugh', 'Laugh it off', nodIcon], ['@sizeup', 'Size them up', nodIcon], ['@knuckles', 'Crack your knuckles', fig('M16 13l-5 4 5 1 5-1z')], ['@jacket', 'Jacket off or on', fig('M16 13l-4 3 2 3M16 13l4 3-2 3')]];
 const emotes = () => player.rig && player.rig.hero ? [...HERO_EMOTES, ...EMOTES.filter(e => !['point', 'shrug'].includes(e[0]))] : EMOTES;
 // Z: he points at what you're looking at, with the gun if it's in his hand; held with Shift, he tells them to move along
 const _pt = new THREE.Vector3(); function pointAt(move) {
@@ -9028,7 +9050,7 @@ function updatePlayer(dt) {
   if (r.human && !player.dead && player.air <= 0.01 && !(player.rollT > 0) && !(player.slideT > 0) && !player.climb && !CH.fly) { // feet on the ground you can see
     const gy0 = Math.max(standAt(player.pos.x, player.pos.z), townFloor(player.pos.x, player.pos.z, player.pos.y)); r.g.position.y = gy0; plantFeet(r, feetAt, gy0, dt); // (on stairs, each foot on its step)
   }
-  if (me && player.climb && player.climb.hands) for (const [S, a, b] of player.climb.hands) { const c = player.climb, t = c.t * c.rate, k = Math.min(1, (t - a) / 0.09 + 0.35, (b - t) / 0.1); if (k > 0) me.plant(S, _pt.set(c.grip.x + Math.cos(player.rotY) * (S === 'L' ? 0.22 : -0.22), c.grip.y + 0.045, c.grip.z - Math.sin(player.rotY) * (S === 'L' ? 0.22 : -0.22)), Math.min(1, k)); }
+  if (me && player.climb && player.climb.hands) for (const [S, a, b] of player.climb.hands) { const c = player.climb, t = c.t * c.rate, k = Math.min(1, (t - a) / 0.09 + 0.35, (b - t) / 0.1); if (k > 0) me.plant(S, _pt.set(c.grip.x + Math.cos(player.rotY) * (S === 'L' ? 0.31 : -0.31), c.grip.y + 0.045, c.grip.z - Math.sin(player.rotY) * (S === 'L' ? 0.22 : -0.22)), Math.min(1, k)); }
   player.mode = pmode;
   r.gun.visible = player.weapon > 0;
   if (r.human) { // the Rocketbox player: real gun models, arms posed along the camera's aim
@@ -9543,8 +9565,8 @@ function updateVehicles(dt) {
       if (v.driver === 'cop' && v.mode !== 'pursuit' && !v.dead) { const ne = nearestEdge(v.pos.x, v.pos.z, 30, e => e.t <= 5); if (ne) { v.agent = agentFromNearest(ne, v.fx, v.fz); v.mode = 'rail'; } }
       if (v.leaving && !v.driver) { if (hyp(f.x - v.pos.x, f.z - v.pos.z) > 120) v.remove(); }
     }
-    if (v.mode !== 'rail' || v === player.inCar) collideCars(v);
-    if (v === player.inCar && online) collideRemoteCars(v);
+    if (v.mode !== 'rail' || v === player.inCar) collideCars(v, dt);
+    if (v === player.inCar && online) collideRemoteCars(v, dt);
     const sp = Math.hypot(v.vel.x, v.vel.y) || Math.abs(v.mode === 'rail' ? v.speed : 0);
     if (sp > 2.5 && dP < 150) {
       const c = carCircles(v), r = v.spec.W / 2 + 0.3;
@@ -9613,7 +9635,7 @@ function carPose(v, fsp, dt) {
 }
 // another player's car: on this screen it is where their game says it is and doesn't move, so my car takes its share
 // of the bounce, by weight and speed (their state), and their game does the same for their car. Damage: each side its own.
-function collideRemoteCars(v) {
+function collideRemoteCars(v, dt) {
   const c1 = carChain(v), r1 = v.spec.W / 2;
   for (const rem of REMOTES.values()) {
     const car = rem.car, st = rem.st; if (!car || !st || !st.car || st.dead) continue;
@@ -9626,16 +9648,14 @@ function collideRemoteCars(v) {
       if (q > pen && d > 1e-4) { pen = q; nx = dx / d; nz = dz / d; px = (bx + c1[a]) / 2; pz = (bz + c1[a + 1]) / 2; }
     }
     if (pen <= 0) continue;
-    v.pos.x -= nx * pen; v.pos.z -= nz * pen; // they don't move on this screen: my car is pushed clear
+    { const out = pen * (1 - Math.exp(-dt * 12)); v.pos.x -= nx * out; v.pos.z -= nz * out; } // they don't move on this screen: my car is eased clear
+    if (car.knock) continue; // this hit is already taken: until their game has answered, their car only stands in the way
     // their velocity as their car is drawn here (it lags their reports a little; their reported speed may already be after
     // the bounce on their screen, which would make this side feel nothing)
-    const ovx = car.vx ?? Math.sin(st.r) * st.spd, ovz = car.vz ?? Math.cos(st.r) * st.spd, rv = (ovx - v.vel.x) * nx + (ovz - v.vel.y) * nz;
-    if (rv >= 0) continue;
-    const m1 = carMass(v), m2 = clamp(W * L * H * 120, 700, 16000), j = -(1 + 0.22) * rv / (1 / m1 + 1 / m2), imp = -rv;
-    v.vel.x -= j / m1 * nx; v.vel.y -= j / m1 * nz;
-    { const rx = px - v.pos.x, rz = pz - v.pos.z, I = m1 * (v.spec.L * v.spec.L + v.spec.W * v.spec.W) / 12; v.spinV = clamp((v.spinV || 0) + (-j * nx * rz + j * nz * rx) / I * 0.6, -1.5, 1.5); }
+    const O = { pos: g, vel: { x: car.vx ?? Math.sin(st.r) * st.spd, y: car.vz ?? Math.cos(st.r) * st.spd }, spec: { L, W, H } }, m1 = carMass(v), m2 = clamp(W * L * H * 120, 700, 16000);
+    const imp = CARPHYS.bump(v, m1, O, m2, nx, nz, px, pz); if (!imp) continue;
+    if (imp > 0.3) CARPHYS.knock(car, g.x, g.z, yaw, O.vel, O.spinV); if (imp > 0.5) CARPHYS.settleHit(v, imp / 14); // src/online/remote.js draws it stopping
     if (imp > 3) {
-      CARPHYS.settleHit(v, imp / 14);
       if (imp > 7) carCrashed(v, imp);
       bus.emit('car:crash', { a: v, b: null, impact: imp });
       damageCar(v, imp * 1.6 * clamp(2 * m2 / (m1 + m2), 0.4, 1.6), null);
@@ -9644,12 +9664,13 @@ function collideRemoteCars(v) {
     }
   }
 }
-function collideCars(v) {
+function collideCars(v, dt) {
   const r1 = v.spec.W / 2; let c1 = null;
   for (let i = 0; i < vehicles.length; i++) { // every pair, but only two compares for one that's far off (and nothing allocated)
     const o = vehicles[i], ox = o.pos.x - v.pos.x, oz = o.pos.z - v.pos.z, far = 4 + (v.spec.L + o.spec.L) / 2;
     if (ox > far || ox < -far || oz > far || oz < -far || o === v || ox * ox + oz * oz > far * far) continue;
     if (Math.abs(o.pos.y - v.pos.y) > Math.max(o.spec.H, v.spec.H) * 0.9) continue; // one is flying over the other
+    if ((v.net || v.puppet) && (o.net || o.puppet)) continue; // both driven by the room or the leader: it keeps them apart
     if (!c1) c1 = carChain(v); // (from where it was before any push, for all of them)
     const c2 = carChain(o), r2 = o.spec.W / 2;
     let pen = 0, nx = 0, nz = 0, px = 0, pz = 0; // the deepest touching pair: one push, one impulse
@@ -9660,18 +9681,13 @@ function collideCars(v) {
     if (pen <= 0) continue;
     {
       if (o.mode === 'rail') { o.mode = 'free'; o.vel.set(o.fx * o.speed, o.fz * o.speed); o.agent = null; o.crashed = true; }
-      v.pos.x -= nx * pen * 0.5; v.pos.z -= nz * pen * 0.5; o.pos.x += nx * pen * 0.5; o.pos.z += nz * pen * 0.5;
-      const rv = (o.vel.x - v.vel.x) * nx + (o.vel.y - v.vel.y) * nz;
-      if (rv < 0) {
-        // momentum by weight, with a crumple (little bounce): a bus shrugs off a hatchback, the hatchback goes flying sideways
-        const m1 = carMass(v), m2 = carMass(o), j = -(1 + 0.22) * rv / (1 / m1 + 1 / m2);
-        v.vel.x -= j / m1 * nx; v.vel.y -= j / m1 * nz; o.vel.x += j / m2 * nx; o.vel.y += j / m2 * nz;
-        const imp = -rv;
-        // an off-centre hit spins a car (yaw) instead of throwing it: angular impulse = r x J over the body's inertia
-        const spinBy = (car, m, jx, jz) => { const rx = px - car.pos.x, rz = pz - car.pos.z, I = m * (car.spec.L * car.spec.L + car.spec.W * car.spec.W) / 12; car.spinV = clamp((car.spinV || 0) + (jx * rz - jz * rx) / I * 0.6, -1.5, 1.5); };
-        if (imp > 2) { spinBy(v, m1, -j * nx, -j * nz); spinBy(o, m2, j * nx, j * nz); }
+      const m1 = carMass(v), m2 = carMass(o), out = pen * (1 - Math.exp(-dt * 12)), a = out * m2 / (m1 + m2), b = out - a; // eased apart, the lighter one more: pushed clear in one frame, it jumped
+      v.pos.x -= nx * a; v.pos.z -= nz * a; o.pos.x += nx * b; o.pos.z += nz * b; for (const [c, d] of [[v, -a], [o, b]]) if (c.knock) { c.knock.x += nx * d; c.knock.z += nz * d; }
+      const imp = CARPHYS.bump(v, m1, o, m2, nx, nz, px, pz); // momentum by weight, where they touch
+      if (imp > 0) {
+        for (const [c, d] of [[v, o], [o, v]]) if ((c.net || c.puppet) && imp > 0.3 && !d.parked) { CARPHYS.knock(c, c.pos.x, c.pos.z, c.rotY, c.vel, c.spinV); if (c.net) netCarHit(c, 0.1); } // moved by the room or the leader: it takes the hit here at once, and they're told
+        if (imp > 0.5) { CARPHYS.settleHit(v, imp / 14 * Math.min(1, m2 / m1)); CARPHYS.settleHit(o, imp / 14 * Math.min(1, m1 / m2)); } // the wheels take up the new speed, and the slide dies down
         if (imp > 3) {
-          CARPHYS.settleHit(v, imp / 14 * Math.min(1, m2 / m1)); CARPHYS.settleHit(o, imp / 14 * Math.min(1, m1 / m2)); // the wheels take up the new speed, and the slide dies down
           if (imp > 7) { carCrashed(v, imp); carCrashed(o, imp); }
           if (v.driver === 'player' || o.driver === 'player') bus.emit('car:crash', { a: v, b: o, impact: imp });
           const share = 2 * m1 / (m1 + m2); // the lighter car takes more of it
@@ -9684,11 +9700,6 @@ function collideCars(v) {
           const mx = px, mz = pz, dd = Math.min(0.3, Math.max(0, imp - 4) * 0.018);
           dentCar(v, mx, v.pos.y + 0.7, mz, -nx, 0, -nz, dd, 1.3); dentCar(o, mx, o.pos.y + 0.7, mz, nx, 0, nz, dd * 1.2, 1.4);
           if (imp > 9) shards(o, Math.min(8, imp * 0.4));
-          if (imp > 24) { // only a violent side hit from something heavier lifts a car, a tall light one most, and not far
-            const side = nx * o.fz - nz * o.fx, fwd = nx * o.fx + nz * o.fz, heavier = clamp(m1 / m2, 0.3, 3), tall = clamp(o.spec.H / o.spec.W, 0.6, 1.4);
-            const k = (imp - 24) * 0.1 * heavier, lift = Math.min(2.4, k * Math.abs(side));
-            if (lift > 0.5) launchCar(o, lift, fwd * Math.min(0.8, k * 0.2), -Math.sign(side) * Math.min(1.3, k * 0.6 * tall));
-          }
           sfx.crash(volAt(v.pos.x, v.pos.z) * Math.min(1, imp / 12)); sparks(px, v.pos.y + 0.7, pz);
           if (v.driver === 'player') {
             shake = Math.min(1, imp / 18);
@@ -10728,7 +10739,7 @@ function tick(rdt) {
   const dt = rdt * timeScale; simTime += dt;
   PROF.mark('dust'); const tOut = performance.now(); OUTER.update(rdt); const usedOut = performance.now() - tOut; PROF.mark('outer');
   { const tL = performance.now(); updateLazy(worldHold ? 30 : Math.max(0.5, Math.min(bgBudget(lazyQueue.length > 6 ? 6 : 4), (lazyQueue.length > 6 ? 6 : 4) - usedOut * 0.5))); STREAM_MS += usedOut + performance.now() - tL; } PROF.mark('lazy'); /* streaming shares the frame: what the outer tiles took, the core's chunks give up */ cullCore(rdt); PROF.mark('cull'); // the world streams first: nothing else in the frame can hold it up
-  if (ARRIVE.held) keys.clear(); updatePlayer(CH.slowmo && !player.dead ? rdt : dt); if (ARRIVE.held && ARRIVE.at) { player.pos.x = ARRIVE.at.x; player.pos.z = ARRIVE.at.z; } /* (arriving: you stay put until you have control) */ PROF.mark('player'); if (PILOT && !player.dead) PILOT.update(CH.slowmo ? rdt : dt); updateArsenal(dt); updateGun(dt); PROF.mark('arsenal'); updateCheats(dt); updateNukeWaves(); updateGore(dt); if (!JET.on && JET.abandoned > 0) updateJet(dt); updateScore(rdt); PROF.mark('score'); const t0 = performance.now(); updateNetTraffic(); updateNetPeds(); trafficPre(dt); PROF.mark('trafficPre'); updateVehicles(dt); trafficTime(performance.now() - t0);
+  if (ARRIVE.held) keys.clear(); updatePlayer(CH.slowmo && !player.dead ? rdt : dt); if (ARRIVE.held && ARRIVE.at) { player.pos.x = ARRIVE.at.x; player.pos.z = ARRIVE.at.z; } /* (arriving: you stay put until you have control) */ PROF.mark('player'); if (PILOT && !player.dead) PILOT.update(CH.slowmo ? rdt : dt); updateArsenal(dt); updateGun(dt); PROF.mark('arsenal'); updateCheats(dt); updateNukeWaves(); updateGore(dt); if (!JET.on && JET.abandoned > 0) updateJet(dt); updateScore(rdt); PROF.mark('score'); const t0 = performance.now(); updateNetTraffic(dt); updateNetPeds(); trafficPre(dt); PROF.mark('trafficPre'); updateVehicles(dt); trafficTime(performance.now() - t0);
   PROF.mark('vehicles'); updatePeds(dt); updateCrowd(dt); if (online) { updateRemotes(dt); updateWorld(dt); } updatePolice(dt); updatePopulation(dt); sfLod(); SKIDS.update(simTime); RUTS.update(simTime); if ((sfTickT += dt) > 1) { sfTickT = 0; SF.tick(performance.now()); sfSwap(); } if (!GAMES.inside) { const f = focusPos(); sfPlacer().update(f.x, f.z, dt); } updatePickups(dt); updateJob(dt); updateStory(dt); updateGps(dt); PROF.mark('peds+police'); updateWeather(dt); PROF.mark('weather');
   updatePlanes(dt, keys, cam, mouseDown);
   MILITARY.update(dt);
@@ -10899,7 +10910,6 @@ async function loadLater() {
   await step('street things', loadStreetLife);
   await step('harbor', loadHarbor);
   console.info('[later] everything in after', ((performance.now() - t0) / 1000).toFixed(1) + 's'); performance.mark('pao:later'); LATER_DONE = true; if (ROADS) Object.getPrototypeOf(ROADS).lighten(); /* what the load asked of the roads, over and over: 240 MB */ setTimeout(packSheets, 20000);
-  if (!/[?&]nopress\b/.test(location.search)) setTimeout(() => pressTextures(THREE, renderer, [...M.terrain.map(m => m.map), ...M.roofPhoto.map(m => m.map), ...(SURF ? Object.values(SURF.T).flatMap(s => Object.values(s)) : [])]), 3000); // the big scans and photos at a quarter of their memory (src/texpress.js)
 }
 // ---- the small things of the streets (src/world/streetkit.js, streetlife.js, streetplan.js): bins, hydrants, valve lids, mailboxes, AC
 // units, bus stops, what stands outside the shops and behind them, what's dropped in the gutter. STLIFE_Q: shop fronts built before they were ready
@@ -10966,7 +10976,7 @@ function layGround() { return GROUND_IN || (GROUND_IN = (async () => {
 async function loadGroundPhotos() {
   const gm = AER.ground; if (!gm) return;
   await Promise.all(M.terrain.map(async (m, k) => {
-    const t = await sure(() => loadTex(`assets/ground/g_${k % gm.gnx}_${Math.floor(k / gm.gnx)}.jpg`, true, false)); if (!t) return; t.userData.px = 1024; // (until src/texpress.js has it whole at a quarter of the memory)
+    const t = await sure(() => loadTex(`assets/ground/g_${k % gm.gnx}_${Math.floor(k / gm.gnx)}.jpg`, true, false)); if (!t) return; t.userData.px = 2048; // (whole: src/texpress.js holds it at a quarter of the memory)
     t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.anisotropy = Math.min(8, MAXANISO);
     const old = m.map; m.map = t; if (old && old.isDataTexture) old.dispose();
   }));
