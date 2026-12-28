@@ -48,5 +48,5 @@ Walks and slabs are poured 8 cm proud of the lot, with edges (`index.html` `pave
 
 ## Not done
 
-- By hand: a gateway sign and avenue in City Heights and North Park, Third Avenue in Chula Vista, downtown's blocks under 45 m, roof tanks and bare rebar in Tijuana.
+- By hand: the avenues under the signs in City Heights and North Park, Third Avenue's shops in Chula Vista, downtown's blocks under 45 m, roof tanks and bare rebar in Tijuana.
 - The districts' names are not on the map screen yet.
