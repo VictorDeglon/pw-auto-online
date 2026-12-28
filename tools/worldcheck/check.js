@@ -18,10 +18,14 @@
 //   plants     trees and shrubs on roads, walks, driveways, lots, in buildings, pools or water; grass on paving
 //   blur       textures without mipmaps, with low anisotropy on ground seen at a glance, or too coarse for how close
 //              you see them; post effects and render scale that soften the picture
+//   stand      (only when asked for: --only stand, a few minutes a place, far towns too) you stand on what is drawn and what stops you is
+//              there: tools/worldcheck/stand.js at PLACES, one or more in each town
 export const CHECKS = ['roads', 'steps', 'ground', 'layers', 'spikes', 'buildings', 'plants', 'blur'];
 const PER_CHUNK = new Set(['steps', 'ground', 'layers', 'spikes']);
 // the gate a scheduled run fails on: counts over these (spots, not texels)
-export const GATE = { 'spikes.nan': 0, 'ground.hole': 0, 'steps.ledge': 0, 'plants.asphalt': 0, 'roads.spike': 0 };
+export const GATE = { 'spikes.nan': 0, 'ground.hole': 0, 'steps.ledge': 0, 'plants.asphalt': 0, 'roads.spike': 0, 'stand.float': 0, 'stand.hole': 0, 'stand.pass': 0, 'stand.ghost': 0 };
+const ALLOW = { float: 0.004, sink: 0.01, hole: 0.002, through: 0.01, pass: 0, ghost: 0.05 }; // of the spots, trunks and walls looked at: what one place may have before it counts
+export const PLACES = [['a tract in Poway', -1821, -4775], ['the high school', 991, -4071], ['a street with islands', -4150, -2190], ['a steep street', -5113, -441], ['Lake Poway', 2662, -5140], ['Umbria Way', 556, -3802], ['Newton', -6180, 29329], ['Berkeley', -720, 22290], ['the homes up north', 752, -30444], ['the works', 11368, -27125], ['the bluffs', -22230, 12104], ['the coast', -23783, -7712]];
 
 const wait = () => new Promise(r => setTimeout(r, 0));
 const r1 = v => Math.round(v * 10) / 10, r2 = v => Math.round(v * 100) / 100;
@@ -59,6 +63,9 @@ export async function run(opts = {}) {
   if (want.has('plants')) { say('plants'); for (let t = 0; t < 240 && !(G.nature && G.nature.treeFilter); t++) await new Promise(r => setTimeout(r, 500)); F.plants = await checkPlants(ctx); }
   if (want.has('buildings')) { say('buildings'); F.buildings = await checkBuildings(ctx); }
   if (want.has('blur')) { say('blur'); F.blur = await checkBlur(ctx); }
+  if (opts.only && want.has('stand')) { say('stand'); const { stand } = await import('/tools/worldcheck/stand.js'), S = F.stand = new Found('you stand on what is drawn, and what stops you is there (stand.js)');
+    for (const r of await stand(opts.at ? [['here', ...opts.at]] : PLACES, { log: say })) { if (r.late) { S.notes.push(`${r.name}: its ground never came`); continue; } S.notes.push(`${r.name}: ${r.n} spots, float ${r.float}, sink ${r.sink}, hole ${r.hole}, through ${r.through}; ${r.trees} trees ${r.stones} stones, pass ${r.pass}; ${r.edges} walls, ghost ${r.ghost}`);
+      for (const k in ALLOW) { const of = k === 'pass' ? r.trees + r.stones : k === 'ghost' ? r.edges : r.n; if (!(r[k] > ALLOW[k] * of)) continue; const w = (r.worst || []).find(w => w.kind === k), g = (r.ghosts || [])[0]; S.add(k, w ? w.x : g && k === 'ghost' ? g[0] : r.x, w ? w.z : g && k === 'ghost' ? g[1] : r.z, w ? w.d : r[k], `${r.name}: ${r[k]} of ${of}`, w && (w.by || (w.drawn || [])[0]) || ''); } } }
   // chunk by chunk (each built, then looked at from above on the GPU)
   const list = pickChunks(G, A, opts), scope = opts.at ? `the chunk round (${opts.at.join(', ')})` : opts.full ? `all ${list.length} chunks` : `${list.length} of ${ctx.nChunks} chunks (sample ${list.seed})`;
   if ([...PER_CHUNK].some(k => want.has(k))) {

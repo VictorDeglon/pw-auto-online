@@ -9,6 +9,7 @@
 //   node tools/worldcheck/run.mjs --full               every chunk (an hour or more without a GPU)
 //   node tools/worldcheck/run.mjs --at 1200,-300       one spot in detail, plus screenshots of what it finds there
 //   node tools/worldcheck/run.mjs --only roads,plants  just some checks (see check.js CHECKS)
+//   node tools/worldcheck/run.mjs --only stand         do you stand on, and bump into, what you see: twelve places in every town, about forty minutes (--at X,Z: one)
 //   node tools/worldcheck/run.mjs --add "1042,-4399;-4593,1884"   the sample plus the chunks round these spots
 //   node tools/worldcheck/run.mjs --repl 9229          load the world and keep it: POST JavaScript to
 //                                                      http://127.0.0.1:9229/ and get the result back (for probing)

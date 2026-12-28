@@ -14,6 +14,7 @@ async function enter(G) { // past the title and the way in, once
   if (G.player.__stand) return; G.player.__stand = true; const $ = id => document.getElementById(id), R = G.renderer, f = R.render; R.render = function (s, c) { if (s === G.scene) return; f.call(R, s, c); }; /* the game's own picture isn't drawn (a second or two each without a graphics card): only shoot()'s, below */
   if ($('bootgo')) $('bootgo').click(); await wait(900); if ($('menu') && !$('menu').hidden) { $('play').click(); await wait(1500); } for (let k = 0; k < 240 && G.ARRIVE && G.ARRIVE.on; k++) { G.setPaused(false); G.step(2, 1 / 30); await wait(120); }
   if (G.cheat) { G.cheat.CH.god = true; G.cheat.CH.ghost = true; } if (G.setWeather) G.setWeather('clear', true); G.hour = 13;
+  for (let k = 0; k < 900 && !(window.__gtpAudit.SOLIDS && G.nature && G.nature.treeFilter); k++) { G.setPaused(false); G.step(1, 1 / 60); await wait(300); } // (the planting goes on after the loading screen)
 }
 export async function goTo(G, x, z, ms = 420000) { // stand there and step the game until what streams in has arrived; -1: it never did
   await enter(G); const t0 = performance.now(), R = G.renderer, O = G.OUTER, there = () => Math.hypot(G.player.pos.x - x, G.player.pos.z - z) < 60, on = async (n, t) => { G.setPaused(false); G.step(n, 1 / 60); await wait(t); };
@@ -82,7 +83,7 @@ export async function stand(spots, { move = true, names = 3, log = () => { } } =
 }
 // walk into every trunk and stone about, from four sides at a walking pace, and see where that stops you against the model's own shape
 function bump(G, A, x, z, R) {
-  const S = A.SOLIDS, o = { trees: 0, stones: 0, pass: 0, bad: [] }; if (!S) return { ...o, pass: -1 };
+  const S = A.SOLIDS, o = { trees: 0, stones: 0, pass: 0, bad: [] }; if (!S) throw new Error('nothing is planted yet: trunks and stones could not be tried');
   for (const e of S.around(x, z, R)) { if (!e.E && !(e.lib.lods && e.lib.lods[e.v])) continue; e.stone ? o.stones++ : o.trees++;
     const W = e.stone ? [[e.x, e.z, 0]] : S.wood(e); if (!W.length) continue; const [cx, cz, cr] = W[0], p = { x: 0, y: 0, z: 0 };
     for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + 0.4, ux = Math.cos(a), uz = Math.sin(a), far = (e.stone ? e.R : cr) + 1; let stop = 0; for (let d = far; d > 0; d -= 0.08) { p.x = cx + ux * d; p.z = cz + uz * d; p.y = G.groundAt(p.x, p.z); const X = p.x, Z = p.z; if (A.collideCircle(p, 0.35, true, undefined, 0.45) && Math.hypot(p.x - X, p.z - Z) > 0.005) { stop = d; break; } }
