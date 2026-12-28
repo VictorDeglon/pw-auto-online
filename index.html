@@ -702,6 +702,7 @@ import { createGunModels } from './src/guns/models.js';
 import { GUNS, tune, magOf } from './src/guns/specs.js'; // magazines, recoil, what a shop fits
 import { createAction } from './src/guns/action.js';
 import { createScopeView, scopeFov } from './src/guns/scopeview.js'; // what you see through one
+import { createFollow, builtRay, FOOT as CAMFOOT, HEAD as CAMHEAD } from './src/camera.js'; // the camera that follows you
 import { createRanges, IN as RANGE_IN, OUT_AT as RANGE_AT } from './src/guns/range.js'; // the shooting ranges
 import { createSkids } from './src/fx/skids.js';
 import { createNukeFX, WAVE_SPEED as NUKE_WAVE_SPEED } from './src/fx/nuke.js';
@@ -6642,7 +6643,7 @@ function parkPlanes() {
 let AIR = null, AIRT = null; // aircraft models and the air traffic (src/aircraft.js), loaded after the loading screen
 function cheatToast(name, on) { notify(on === undefined ? `<b>${name}</b>` : `<b>${name}</b> ${on ? 'on' : 'off'}`, on === false ? '' : 'green', 1800); tone(on === false ? 520 : 1040, 0.06, 'triangle', 0.12); }
 function aimPoint(maxD = 900) { // where the crosshair lands (ground, wall or a person)
-  camera.getWorldDirection(_sd); const o = camera.position.clone().addScaledVector(_sd, cam.dist * 0.9), hit = hitscan(o, _sd, maxD, 'player');
+  camera.getWorldDirection(_sd); const o = camera.position.clone().addScaledVector(_sd, camReach()), hit = hitscan(o, _sd, maxD, 'player');
   return o.addScaledVector(_sd, Math.min(hit.t, maxD));
 }
 function runCheat(id, arg) {
@@ -7889,7 +7890,7 @@ function playerShoot() {
   const steady = (player.aiming ? 0.8 : 1) * (player.crouch ? 0.8 : 1), quiet = T.quiet;
   player.arsenal[w.id]--; player.shootCd = cdOf(w); player.shots = (player.shots || 0) + 1; player.rig.punch = 0; if (!G) player.rig.recoil = Math.min(2, (player.rig.recoil || 0) + ((HOLD[w.id] || {}).kick ?? 0.5) * steady); GUN.cyc = 0; GUN.dryCyc = false;
   camera.getWorldDirection(_sd);
-  const o = camera.position.clone().addScaledVector(_sd, cam.dist * 0.9), muzzle = gunPoint('muzzle');
+  const o = camera.position.clone().addScaledVector(_sd, camReach()), muzzle = gunPoint('muzzle');
   if (G) { // the kick: up and a little to one side, most of it settling back, some of it yours to pull down
     ACT.fire(G, T, steady); shake = Math.max(shake, G.shake * (quiet ? 0.7 : 1));
   }
@@ -9995,49 +9996,46 @@ function updatePopulation(dt) {
 }
 
 // ============================================================ camera
-const camPos = new THREE.Vector3(); let timeScale = 1;
+let timeScale = 1;
 const SCOPE = createScopeView($('scope')), SCOPE_AT = [0, 0], glassOn = () => { const w = WEAPONS[player.weapon]; return w ? tuneOf(w).zoom || (w.id === 'sniper' ? 10 : 0) : 0; }; // how strong the glass on this gun is, 0: none
+// what's solid to the camera, the ground under it, and the room you're in (src/camera.js does the rest)
+const _co = {}, _croom = { key: null, lo: 0, hi: 0, same: null, door: 1.1, slope: false, open: false }, _cdeck = {};
+function camGround(x, z, y) { const h0 = HINT_Y; HINT_Y = y; const g = (INTERIORS ? INTERIORS.floorAt(x, z) : null) ?? PHS.floorAt(x, z, y) ?? (GSHOPS ? GSHOPS.floorAt(x, z) : null) ?? (RANGES ? RANGES.floorAt(x, z, y) : null) ?? heightAt(x, z); HINT_Y = h0; return Math.max(g, BUILDER ? BUILDER.surfaceAt(x, z, y) : -1e9, townFloor(x, z, y)); }
+function camCeiling(x, z, y) { if (!ROADS || !ROADS.dcells) return null; const q = ROADS.deckAt(x, z, terrainAt, _cdeck); return q && !q.tube && q.h > y + 2.6 ? q.h - 1.2 : null; } // a bridge overhead, its girders
+const FOLLOW = createFollow({ cgrid, polys, key: ckey, CELL, stamp: () => ++stampN, treeC, treeDead, ground: camGround, ceiling: camCeiling, vehicles: () => vehicles, blocked: (ox, oy, oz, ux, uy, uz, max) => BUILDER && BUILDER.structures.length ? builtRay(BUILDER.structures, ox, oy, oz, ux, uy, uz, max, 0) : max,
+  cutAway: (P, x, z) => { for (const c of P.cut) { const dx = x - c.cx, dz = z - c.cz; if (Math.abs(dx * c.ux + dz * c.uz) < c.hu && Math.abs(dx * c.uz - dz * c.ux) < c.hv) return true; } return false; } });
+const camReach = () => Math.max(0.2, FOLLOW.now * 0.95); // from the camera to level with you: where a shot along the crosshair starts
+const inRoomOf = { // the same room, for each kind there is
+  shop: (x, z) => INTERIORS.roomAt(x, z) === _croom.key, school: (x, z, y) => { const q = PHS.roomAt(x, z, y); return !!q && q.r === _croom.key; }, gun: (x, z, y) => GSHOPS.roomAt(x, z, y) === _croom.key, range: (x, z, y) => RANGES.roomAt(x, z, y) === _croom.key, garage: (x, z, y) => GARS.roomAt(x, z, y) === _croom.key, any: () => true,
+  home: (x, z) => HOMES.roomAt(x, z) === _croom.at && HOMES.cell(_croom.at, x, z) === _croom.key, arch: (x, z) => { const b = _croom.key; return x > b.minX && x < b.maxX && z > b.minZ && z < b.maxZ; },
+  out: (x, z, y) => !(INTERIORS && INTERIORS.roomAt(x, z)) && !(HOMES && HOMES.open.length && HOMES.roomAt(x, z)) && !(GSHOPS && GSHOPS.roomAt(x, z, y)) && !(RANGES && RANGES.roomAt(x, z, y)) && !PHS.roomAt(x, z, y) };
+function camRoom(p, car) { const R = _croom, x = p.x, z = p.z, y = p.y; let q; R.open = false; R.slope = false; R.door = 1.1;
+  const set = (key, lo, hi, same) => { R.key = key; R.lo = lo; R.hi = hi; R.same = car ? inRoomOf.any : same; return R; };
+  if (ARCH_WORLD && ARCH_WORLD.isInside() && (q = ARCH_WORLD.currentInterior())) return set(q, q.floorY, q.ceilY, inRoomOf.arch);
+  if (INTERIORS && (q = INTERIORS.roomAt(x, z))) return set(q, q.fy, q.fy + q.H, inRoomOf.shop);
+  if (!car) { if ((q = PHS.roomAt(x, z, y))) { R.slope = q.r.type === 'stairs' || !!q.r.floor; return set(q.r, q.fy, q.cy, inRoomOf.school); } if (GSHOPS && (q = GSHOPS.roomAt(x, z, y))) return set(q, q.y, q.y + (GSHOPS.H || 3), inRoomOf.gun); if (RANGES && (q = RANGES.roomAt(x, z, y))) return set(q, q.y, q.y + 2.7, inRoomOf.range); }
+  if (GARS && (q = GARS.roomAt(x, z, y))) return set(q, q.y, q.y + (GARS.H || 3), inRoomOf.garage);
+  if (HOMES && HOMES.open.length && (q = HOMES.roomAt(x, z))) { R.at = q; return set(HOMES.cell(q, x, z), q.fy, q.fy + 2.44, inRoomOf.home); }
+  R.key = null; R.lo = -1e9; R.hi = 1e9; R.same = inRoomOf.out; R.open = true; R.door = 0.7; return car ? null : R; }
 function updateCamera(dt) {
-  if (CINE.camera(camera, dt)) { sky.position.copy(camera.position); headlight.intensity = 0; return; } // a cutscene has it (src/story/cutscene.js)
-  const f = focusPos(); const inCar = player.inCar; const aiming = player.aiming;
-  let dist = aiming ? (scope ? 1.4 : 2.6) : cam.dist;
+  if (CINE.camera(camera, dt)) { sky.position.copy(camera.position); headlight.intensity = 0; FOLLOW.cut(); if (camera.near !== 0.5) { camera.near = 0.5; camera.updateProjectionMatrix(); } return; } // a cutscene has it (src/story/cutscene.js)
+  const f = focusPos(); const inCar = player.inCar; const aiming = player.aiming; let dist = 0;
   if (inCar) {
     const sp = inCar.vel.length();
     if (simTime - cam.lastMouse > 1.5 && sp > 2) { const want = Math.atan2(inCar.vel.x, inCar.vel.y) + Math.PI; const back = inCar.speed < -1 ? inCar.rotY : want; cam.yaw += wrapA(back - cam.yaw) * Math.min(1, dt * 2.5); cam.pitch = lerp(cam.pitch, 0.22, dt); }
     camera.fov = lerp(camera.fov, BASE_FOV + clamp(sp * 0.4, 0, 18), dt * 2); camera.updateProjectionMatrix();
-    dist = 9 + clamp(sp * 0.06, 0, 3);
   } else { const glass = glassOn(), want = aiming ? [48, 30, glass ? scopeFov(glass) : 22][scope] : BASE_FOV; if (Math.abs(camera.fov - want) > 0.1) { camera.fov = lerp(camera.fov, want, Math.min(1, dt * 10)); camera.updateProjectionMatrix(); } }
   { const z = aiming && !inCar && scope === 2 ? glassOn() : 0; SCOPE.show(!!z, z, z ? scopeFov(z) : 0, nightAmount); SCOPE.move(dt, wrapA(cam.yaw - SCOPE_AT[0]), cam.pitch - SCOPE_AT[1], GUN.cyc < 0.045 ? dt * 25 : 0, clamp(1 - player.speed / 4, 0, 1)); SCOPE_AT[0] = cam.yaw; SCOPE_AT[1] = cam.pitch; document.body.classList.toggle('scoped', !!(aiming && scope)); document.body.classList.toggle('glass', !!z); }
-  const ty = f.y + (inCar ? 2.0 : (player.dead ? 0.5 : 1.65));
-  const tx = f.x + (aiming ? Math.cos(cam.yaw) * 0.6 : 0), tz = f.z + (aiming ? -Math.sin(cam.yaw) * 0.6 : 0);
-  const cp = Math.cos(cam.pitch), dx = Math.sin(cam.yaw) * cp, dy = Math.sin(cam.pitch), dz = Math.cos(cam.yaw) * cp;
-  let d = dist;
-  const isInside = ARCH_WORLD && ARCH_WORLD.isInside();
-  const curInterior = isInside ? ARCH_WORLD.currentInterior() : null, shopRoom = !isInside && INTERIORS ? INTERIORS.roomAt(player.pos.x, player.pos.z) : null, schoolRoom = !isInside && !shopRoom && !inCar ? PHS.roomAt(player.pos.x, player.pos.z, player.pos.y) : null, gunRoom = !isInside && !shopRoom && !inCar && GSHOPS ? GSHOPS.roomAt(player.pos.x, player.pos.z, player.pos.y) : null;
-  const rangeRoom = !isInside && !shopRoom && !schoolRoom && !gunRoom && !inCar && RANGES ? RANGES.roomAt(player.pos.x, player.pos.z, player.pos.y) : null;
-  const garRoom = !isInside && !shopRoom && !schoolRoom && !gunRoom && GARS ? GARS.roomAt(player.pos.x, player.pos.z, player.pos.y) : null;
-  const homeRoom = !isInside && !shopRoom && !schoolRoom && !gunRoom && !garRoom && HOMES && HOMES.open.length ? HOMES.roomAt(player.pos.x, player.pos.z) : null;
-  if (homeRoom) { const hitT = rayBuildings(tx, ty, tz, dx * dist, dy * dist, dz * dist, 1); d = Math.min(dist, inCar ? 5 : 2.6); if (hitT < 1) d = Math.min(d, Math.max(0.45, dist * hitT - 0.22)); } else if (schoolRoom || gunRoom || rangeRoom) { const hitT = rayBuildings(tx, ty, tz, dx * dist, dy * dist, dz * dist, 1); d = Math.min(dist, gunRoom || rangeRoom ? 3.4 : 5.5); if (hitT < 1) d = Math.min(d, Math.max(0.5, dist * hitT - 0.25)); }
-  else if (!isInside && !shopRoom) {
-    const hitT = rayBuildings(tx, ty, tz, dx * dist, dy * dist, dz * dist, 1); if (hitT < 1) d = Math.max(1.2, dist * hitT - 0.4);
-    const tt = rayTerrain(tx, ty, tz, dx * d, dy * d, dz * d); if (tt < 1) d = Math.max(1.2, d * tt - 0.3);
-  } else {
-    d = Math.min(dist, 2.2);
-  }
-  camPos.set(tx + dx * d, ty + dy * d, tz + dz * d);
-  if (homeRoom) { if (HOMES.roomAt(camPos.x, camPos.z)) HOMES.clampCam(homeRoom, camPos); } else if (shopRoom) INTERIORS.clampCam(shopRoom, camPos); else if (schoolRoom) PHS.clampCam(schoolRoom, camPos); else if (gunRoom) GSHOPS.clampCam(gunRoom, camPos); else if (rangeRoom) RANGES.clampCam(rangeRoom, camPos); else if (garRoom && GARS.roomAt(camPos.x, camPos.z)) GARS.clampCam(garRoom, camPos);
-  else if (isInside && curInterior) {
-    camPos.x = clamp(camPos.x, curInterior.minX + 0.35, curInterior.maxX - 0.35);
-    camPos.z = clamp(camPos.z, curInterior.minZ + 0.35, curInterior.maxZ - 0.35);
-    camPos.y = clamp(camPos.y, curInterior.floorY + 0.6, curInterior.ceilY - 0.3);
-  } else {
-    camPos.y = Math.max(camPos.y, heightAt(camPos.x, camPos.z) + 0.6);
-  }
-  if (player.dead) { cam.yaw += dt * 0.3; }
-  camera.position.lerp(camPos, 1 - Math.exp(-dt * (inCar ? 10 : 18)));
-  camera.lookAt(tx, ty + (aiming ? 0.1 : 0.2), tz);
-  if (POST.R) { POST.R.dof.focus = camera.position.distanceTo(_dofV.set(tx, ty, tz)); POST.R.dof.k = 0; POST.R.dof.floor = 70; } // no depth of field in play: the hills stay as sharp as the road (the showroom keeps its soft background)
-  if (shake > 0) { camera.position.x += rand(-1, 1) * shake * 0.4; camera.position.y += rand(-1, 1) * shake * 0.3; shake = Math.max(0, shake - dt * 2); }
+  if (player.dead) cam.yaw += dt * 0.3;
+  const craft = !!(player.ride || FLY.craft || JET.on), feet = inCar ? inCar.pos : f, room = craft ? null : camRoom(feet, !!inCar), inn = room && !room.open, C = _co;
+  C.x = f.x; C.y = f.y; C.z = f.z; C.yaw = cam.yaw; C.pitch = cam.pitch; C.aspect = camera.aspect; C.fov = camera.fov; C.mine = inCar || null; C.room = room; C.car = !!inCar || craft;
+  if (C.car) { const long = inCar ? Math.max(0, inCar.spec.L - 5.2) * 0.7 : 0; dist = craft ? cam.dist : (cam.dist < 6 ? 5 : 7.8) + long + clamp(inCar.vel.length() * 0.06, 0, 2.8); if (inn) dist = Math.min(dist, 5); C.eye = inCar ? (cam.dist < 6 ? 1.7 : 2) + Math.min(1.4, long * 0.3) : 1.65; C.side = 0; C.lift = 0.2; C.r = 0.3; C.rate = craft ? 18 : 10; C.lag = craft ? 8 : 3; }
+  else { const k = clamp(cam.dist / 6.5, 1, 3); dist = aiming ? (scope ? 1.4 : inn ? CAMFOOT.aimRoom : CAMFOOT.aim) : inn ? CAMFOOT.room : (player.speed > 5 ? CAMFOOT.run : CAMFOOT.walk) * k; C.eye = player.dead ? 0.5 : player.crouch ? CAMHEAD - 0.42 : CAMHEAD; C.side = player.dead ? 0 : aiming ? CAMFOOT.sideAim : inn ? CAMFOOT.sideRoom : CAMFOOT.side; C.lift = 0.1; C.r = CAMFOOT.r; C.rate = 14; C.lag = 0.3; }
+  C.dist = dist; FOLLOW.step(dt, C); camera.position.set(FOLLOW.x, FOLLOW.y, FOLLOW.z); camera.lookAt(FOLLOW.x + FOLLOW.lx, FOLLOW.y + FOLLOW.ly, FOLLOW.z + FOLLOW.lz);
+  if (camera.near !== FOLLOW.near) { camera.near = FOLLOW.near; camera.updateProjectionMatrix(); }
+  { const own = !C.car && !player.dead; if (own && FOLLOW.hide) { if (player.rig.g.visible) { player.rig.g.visible = false; cam.hid = true; } } else if (cam.hid) { cam.hid = false; if (!C.car) player.rig.g.visible = true; } } // (right behind your eyes: your own body would fill the picture)
+  if (POST.R) { POST.R.dof.focus = camera.position.distanceTo(_dofV.set(f.x, FOLLOW.head, f.z)); POST.R.dof.k = 0; POST.R.dof.floor = 70; } // no depth of field in play: the hills stay as sharp as the road (the showroom keeps its soft background)
+  if (shake > 0) { const k = Math.min(shake, 3 * Math.max(0, FOLLOW.gap - 0.12)); camera.position.x += rand(-1, 1) * k * 0.4; camera.position.y += rand(-1, 1) * k * 0.3; /* (never into the wall beside it) */ shake = Math.max(0, shake - dt * 2); }
   sky.position.copy(camera.position);
   if (inCar && nightAmount > 0.3) { headlight.intensity = 400; headlight.position.set(inCar.pos.x + inCar.fx * 2.4, inCar.pos.y + 1.0, inCar.pos.z + inCar.fz * 2.4); headlight.target.position.set(inCar.pos.x + inCar.fx * 25, inCar.pos.y, inCar.pos.z + inCar.fz * 25); }
   else { const w = WEAPONS[player.weapon], gm = !player.dead && player.weapon > 0 && player.rig.guns && player.rig.guns[w.id], U = gm && gm.visible && gm.userData; // on foot it is the light on your gun, when it's dark or you aim
@@ -10891,6 +10889,7 @@ $('newgame').addEventListener('click', () => {
 });
 requestAnimationFrame(frame);
 // for the ground and collision audit (tools/audit/ground-audit.js): kept off the window.__gtp line so it doesn't conflict
+window.__gtpCam = { FOLLOW, update: updateCamera, room: camRoom, ground: camGround, get HOMES() { return HOMES; }, get GARS() { return GARS; }, PHS }; // for the camera's checks in the game
 window.__gtpAudit = { M, SURF: () => SURF, TERR, get PADS() { return PADS; }, inParkingLot, collideCircle, meshAt, pedArea, feetAt, edges, walkable, pip, polys, cgrid, ckey, CELL, D, CHUNK, updateChunkVisibility, onSand,
   chimneys: () => ({ cells: CHIMNEYS.size, n: [...CHIMNEYS.values()].reduce((t, v) => t + v.length / 4, 0), share: fireShare(), month: clock.month, live: chimSmoke.life.filter(l => l > 0).length }),
   GFX: () => GFX, PLANT_CLEAR, GARDEN, mapAreas, standAt, builtAt, natAt, inBuilding: (x, z) => ROAD_FIT.inside(x, z) }; // (and for tools/worldcheck/check.js: the preset, the places kept clear of plants, the map's areas, the ground functions)

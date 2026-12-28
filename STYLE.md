@@ -287,6 +287,9 @@ horizon line, not in leather, wood, badges or emoji.
 ## World rules
 
 - Real scale: people 1.75 m, cars their real size, roads their real width. Camera 56°.
+- The camera (`src/camera.js`) keeps near you: over the shoulder at 3.7 m on foot, 2.25 m in a room, 7.8 m behind a car. It's
+  a ball swept out from your head, so nothing solid is ever between you two; it's in the room you're in and follows you
+  through doors.
 - **Roads are the real ones, lane for lane** (`data/roads.json` from OpenStreetMap, `tools/world/roadlanes.py`; `src/world/lanes.js`).
   One cross-section per road decides its width, paint, medians, turn lanes, the traffic's lanes and the signal heads, so they
   can't disagree. Where the map doesn't say, it goes by the street's class; nothing wider than fits between the houses.
