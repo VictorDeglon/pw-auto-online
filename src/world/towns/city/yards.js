@@ -26,6 +26,8 @@ export function paint(p) { P = p; const W = waiting; waiting = []; for (const L 
 export function dress(Y, o, H, rnd) {
   const E = Q[eraOf(o.x, o.z)]; if (!Y || !E) return Y; const F = Y.f, fl = Y.len, G = Y.gar, mex = E === Q.mex || E === Q.plan, pt = (u, d) => [F.ax + F.tx * u + F.ox * d, F.az + F.tz * u + F.oz * d], clear = p => !H.inside(p[0], p[1]) && !H.onRoad(p[0], p[1]);
   const reach = u => { for (let d = 0.6; d < 16; d += 0.3) { const p = pt(u, d); if (H.onRoad(p[0], p[1])) return d - 0.35; if (H.inside(p[0], p[1])) return 0; } return 11; }; // how far out the lot goes before the sidewalk
+  // a house right on the sidewalk has a doorstep, not a landing out over the gutter
+  if (Y.stoop) { const d = Math.max(0.3, Math.min(1.3, reach(Y.door + 0.48))); if (d < 1.25) { Y.stoop = [pt(Y.door - 0.3, 0), pt(Y.door + 1.26, 0), pt(Y.door + 1.26, d), pt(Y.door - 0.3, d)]; if (d < 0.7) Y.walk = null; } }
   // the ground between the drive and the walk, bay by bay: [u0, u1, how deep at each end]
   const cut = [[Y.door - 0.3, Y.door + 1.26]]; if (G && Y.drive) cut.push([G.gx0 - 0.45, G.gx0 + G.gw + 0.45]); cut.sort((a, b) => a[0] - b[0]);
   const bays = []; let u = -1.2; for (const [a, b] of [...cut, [fl + 1.2, 1e9]]) { if (a - u > 1.2) { const da = reach(u + 0.15), db = reach(a - 0.15); if (Math.min(da, db) > 1.8) bays.push([u, a, da, db]); } u = Math.max(u, b); }
