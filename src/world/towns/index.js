@@ -24,14 +24,14 @@
 //     from y to y2 along dir [x, z]; you step up onto it from up to 0.7 m below, and walk under one that is higher. water(wx, wz) -> { d: metres from the waterline, under 0 in it, y: its level } or null,
 //     each(fn): fn(dt, night, you) every frame while it stands } ; may be a generator (function*): a yield is a breath between frames.
 // One mesh a material for a whole place (merge, or instances), nothing drawn past r, textures shared through K: docs/ARCHITECTURE.md has the budget.
-import { regionAt } from '../regions.js';
+import { regionAt } from '../regions.js'; import { inNorth } from '../infill.js';
 import oldPoway from './old-poway.js'; import tracts from './tracts.js'; import north from './north.js'; import ring from './ring.js'; import coast from './coast.js'; import city from './city.js';
 
 export const TOWNS = [oldPoway, tracts, north, ring, coast, city];
 const inside = (T, x, z) => { for (const b of T.boxes || []) if (x >= b[0] && x < b[2] && z >= b[1] && z < b[3]) return true; return false; };
 let BY = null; const byRegion = id => (BY ||= new Map(TOWNS.flatMap(T => (T.regions || []).map(r => [r, T])))).get(id) || null;
 const APART = [[100, -5300, 1900, -3600]]; // Poway High and Espola Road (zone 1): built in the shared files, no town's
-export const townAt = (x, z) => APART.some(b => x >= b[0] && x < b[2] && z >= b[1] && z < b[3]) ? null : TOWNS.find(T => inside(T, x, z)) || byRegion(regionAt(x, z).id); // a box first (Poway's zones), else the neighbourhood's name
+export const townAt = (x, z) => APART.some(b => x >= b[0] && x < b[2] && z >= b[1] && z < b[3]) ? null : inNorth(x, z) ? ring : TOWNS.find(T => inside(T, x, z)) || byRegion(regionAt(x, z).id); // a box first (Poway's zones), else the neighbourhood's name
 const say = (T, what, e) => { if (!(T.said ||= new Set()).has(what)) { T.said.add(what); console.warn('[towns]', T.id, what, e); } }; // one town's mistake never stops the world
 export function townLook(o, S) { const T = townAt(o.x, o.z); if (T && T.look) try { T.look(o, S); } catch (e) { say(T, 'look', e); } return T; }
 export function townPlan(P, o, S) { const T = townAt(o.x, o.z); if (T && T.plan) try { T.plan(P, o, S); } catch (e) { say(T, 'plan', e); } return P; }
@@ -66,7 +66,7 @@ export function createTowns(E) {
       floor: (p, y, y2 = y, dir = null) => { let a = 1e9, b = 1e9, c = -1e9, d = -1e9, s0 = 1e9, s1 = -1e9; for (let i = 0; i < p.length; i += 2) { a = Math.min(a, p[i]); c = Math.max(c, p[i]); b = Math.min(b, p[i + 1]); d = Math.max(d, p[i + 1]); if (dir) { const s = p[i] * dir[0] + p[i + 1] * dir[1]; s0 = Math.min(s0, s); s1 = Math.max(s1, s); } } const B = on.box; B[0] = Math.min(B[0], a); B[1] = Math.min(B[1], b); B[2] = Math.max(B[2], c); B[3] = Math.max(B[3], d); on.floors.push({ p, a, b, c, d, y, y2, dir, s0, s1 }); } };
     if (E.more) Object.assign(C, E.more()); let it = null; try { const r = p.build(C); it = r && typeof r.next === 'function' ? r : null; } catch (e) { say(T, p.id, e); } job = { q, it }; }
   function finish(q) { const on = q.on; on.done = q.lit = true; on.group.traverse(o => { o.matrixAutoUpdate = false; o.updateMatrix(); }); scene.add(on.group); on.group.updateMatrixWorld(true); on.group.visible = true; }
-  function drop(q) { const on = q.on; q.on = null; if (job && job.q === q) job = null; scene.remove(on.group); on.group.traverse(o => { if (o.isInstancedMesh) o.dispose(); if (o.geometry && !o.geometry.userData.shared) o.geometry.dispose(); }); for (const i of on.solids) E.dropPolys([i, i + 1]); }
+  function drop(q) { const on = q.on; q.on = null; if (job && job.q === q) job = null; scene.remove(on.group); if (on.group.userData.left) on.group.userData.left(); on.group.traverse(o => { if (o.isInstancedMesh) o.dispose(); if (o.geometry && !o.geometry.userData.shared) o.geometry.dispose(); }); for (const i of on.solids) E.dropPolys([i, i + 1]); }
   // the highest floor of a town's under (x, z) that somebody at height y can be standing on or step up to; null where there is none
   function floorAt(x, z, y = 1e9) { let h = null; for (const q of P) { const on = q.on; if (!on || !on.done || !on.floors.length || x < on.box[0] || x > on.box[2] || z < on.box[1] || z > on.box[3]) continue;
     for (const f of on.floors) { if (x < f.a || x > f.c || z < f.b || z > f.d) continue; const p = f.p; let n = false; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) if (p[i + 1] > z !== p[j + 1] > z && x < (p[j] - p[i]) * (z - p[i + 1]) / (p[j + 1] - p[i + 1]) + p[i]) n = !n;

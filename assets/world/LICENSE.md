@@ -18,3 +18,6 @@ Built by `tools/world/` (see its README for how). The game's credits name the sa
 Changes: OpenStreetMap ways and footprints were cut to 2 km tiles, simplified, and stored as game coordinates;
 photos were reprojected to the same tiles and re-encoded; the vegetation map's communities were grouped into the
 game's 26 biomes and sampled at 31.25 m cell centres, and the cells it doesn't cover were classed from the ground.
+
+`f/` and `data/corefill.json`: building outlines from Microsoft's Global ML Building Footprints and US Building Footprints, ODbL
+(https://github.com/microsoft/GlobalMLBuildingFootprints, https://github.com/microsoft/USBuildingFootprints), placed by `tools/world/footprints.py`.

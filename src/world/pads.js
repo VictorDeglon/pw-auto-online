@@ -40,10 +40,10 @@ export function fenceKind(look, rural, r) {
       : look === 'cottage' || look === 'bungalow' ? (r() < 0.6 ? 'wood' : 'vinyl') : look === 'modern' ? 'block' : r() < 0.4 ? 'wood' : r() < 0.2 ? 'vinyl' : r() < 0.5 ? 'pilaster' : 'block'; // (tract yards: cedar boards most of all)
 }
 // a level lot's fence from a to b as a wall of the kind above, in 2.4 m pieces stepped with the ground (hAt)
-export function levelWall([x0, z0, x1, z1, gate], kind, hAt) {
-  const len = Math.hypot(x1 - x0, z1 - z0); if (len < 0.5) return null; const tx = (x1 - x0) / len, tz = (z1 - z0) / len, n = Math.max(1, Math.round(len / 2.4)), pieces = new Float32Array(n * 4), g = gate && len >= 1.4;
+export function levelWall(f, kind, hAt) {
+  const [x0, z0, x1, z1, gate] = f;   const len = Math.hypot(x1 - x0, z1 - z0); if (len < 0.5) return null; const tx = (x1 - x0) / len, tz = (z1 - z0) / len, n = Math.max(1, Math.round(len / 2.4)), pieces = new Float32Array(n * 4), g = gate && len >= 1.4;
   for (let i = 0; i < n; i++) { const s0 = len * i / n, s1 = len * (i + 1) / n, a = hAt(x0 + tx * s0, z0 + tz * s0), b = hAt(x0 + tx * s1, z0 + tz * s1); pieces.set([s0, s1, Math.min(a, b) - 0.25, Math.max(a, b)], i * 4); }
-  return { ax: x0, az: z0, tx, tz, nx: -tz, nz: tx, len, kind, stone: kind === 'stone', top: OPEN.has(kind) ? OPEN_H : WALL_H, gate: g ? 1 : 0, gw: g ? 1 : 0, gy: hAt(x0 + tx * 0.6, z0 + tz * 0.6), step: 0, pieces };
+  return { ax: x0, az: z0, tx, tz, nx: -tz, nz: tx, len, kind, stone: kind === 'stone', top: OPEN.has(kind) ? OPEN_H : WALL_H, gate: g ? 1 : 0, gw: g ? 1 : 0, gy: hAt(x0 + tx * 0.6, z0 + tz * 0.6), step: 0, pieces, gaps: f.gaps || null }; // (gaps: where a trunk has broken it, src/world/treeways.js)
 }
 export function createPads(rect) {
   const [X0, Z0, X1, Z1] = rect, NX = Math.max(1, Math.ceil((X1 - X0) / CELL)), NZ = Math.max(1, Math.ceil((Z1 - Z0) / CELL));

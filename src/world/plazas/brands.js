@@ -2,6 +2,7 @@
 // in the same family) but its name is nudged a letter or two, so nothing here is a real company's trademark. Signs are
 // drawn at the proportions of the sign they go on, so the lettering is never stretched.
 //   brandLogo(THREE, key, aspect = 4.4) -> CanvasTexture (redrawn once the web fonts arrive)
+//   brandSheet(THREE, width) -> { tex, W, H, rect(key) -> [x, y, w, h] }: the marks strip shops use, 4 to 1, on one texture, each drawn when first asked for
 //   parodyName(name) -> the parody of a real store name (OpenStreetMap POIs), or the name unchanged
 //   brandKeyOf(name) -> the key of a real store's parody mark here (for brandLogo), or null
 //   BRAND_FONTS: the Google Fonts families these use (index.html loads them)
@@ -127,11 +128,16 @@ function draw(rec) { const g = rec.canvas.getContext('2d'); g.setTransform(rec.c
 export function brandLogo(THREE, key, aspect = 4.4) {
   if (!BRANDS[key]) return null;
   const H = Math.round(1024 / Math.max(0.8, aspect)), hit = made.find(m => m.key === key && m.H === H); if (hit) return hit.tex;
-  const canvas = document.createElement('canvas'); canvas.width = 512; canvas.height = Math.round(H / 2); // half size: plenty for a 6 m sign
+  const canvas = document.createElement('canvas'); canvas.width = 1024; canvas.height = H;
   const tex = new THREE.CanvasTexture(canvas); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8; tex.userData.brandKey = key;
   const rec = { key, H, canvas, tex }; made.push(rec); draw(rec);
   if (!fontsReady) whenFonts().then(() => draw(rec));
   return tex;
+}
+export function brandSheet(THREE, width = 2048) {
+  const cw = width / 2, ch = cw / 4, rows = 12, canvas = document.createElement('canvas'), at = new Map(); canvas.width = width; canvas.height = ch * rows; const g = canvas.getContext('2d'), tex = new THREE.CanvasTexture(canvas); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8; tex.name = 'brand-sheet'; let wait = false;
+  const paint = (key, [x, y]) => { g.save(); g.beginPath(); g.rect(x, y, cw, ch); g.clip(); g.translate(x, y); g.scale(cw / 1024, cw / 1024); BRANDS[key].draw(g, 1024, 256); g.restore(); tex.needsUpdate = true; };
+  return { tex, W: width, H: ch * rows, rect(key) { if (!BRANDS[key]) return null; let r = at.get(key); if (r) return r; const i = at.size; if (i >= rows * 2) return null; at.set(key, r = [(i % 2) * cw, (i >> 1) * ch, cw, ch]); paint(key, r); if (!fontsReady && !wait) { wait = true; whenFonts().then(() => { for (const [k, q] of at) paint(k, q); }); } return r; } };
 }
 let fontP = null;
 function whenFonts() {

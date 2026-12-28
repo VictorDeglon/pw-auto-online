@@ -4,6 +4,7 @@
 // rows 1.. from the north edge.
 //   regionAt(x, z) -> region   sectorAt(x, z) -> 'F5'   SECTOR (grid frame for the map)
 //   initRegionBanner()  updateRegion(x, z, dt)   shows a banner when you cross into a new region
+import { between, border } from './towns/city/districts.js'; // the neighbourhoods between these: asked where none of these reaches
 export const REGIONS = [
   // Poway
   { id: 'old-poway', name: 'Old Poway', district: 'Poway', x: -170, z: -1080, col: '#d9a441', tag: 'Trains, barns and the Saturday market' },
@@ -107,8 +108,9 @@ const COUNTY = { id: 'county', name: 'San Diego County', district: 'Back country
 const REACH = 1700;
 export function regionAt(x, z) {
   let best = null, bd = 1; // the nearest anchor, measured in its own reach
-  for (const r of REGIONS) { const R = r.r || REACH, d = ((r.x - x) ** 2 + (r.z - z) ** 2) / (R * R); if (d < bd) { bd = d; best = r; } }
-  return best || (x > SECTOR.x0 - 3000 && x < SECTOR.x0 + SECTOR.cols * SECTOR.size + 3000 && z > SECTOR.z0 - 3000 && z < SECTOR.z0 + SECTOR.rows * SECTOR.size + 3000 ? WILD : COUNTY);
+  const south = z > 42000 && z > border(x); // (Tijuana's circle reaches over the line, and San Ysidro's back)
+  for (const r of REGIONS) { if (z > 42000 && south !== (r.id === 'tijuana')) continue; const R = r.r || REACH, d = ((r.x - x) ** 2 + (r.z - z) ** 2) / (R * R); if (d < bd) { bd = d; best = r; } }
+  return best || between(x, z) || (x > SECTOR.x0 - 3000 && x < SECTOR.x0 + SECTOR.cols * SECTOR.size + 3000 && z > SECTOR.z0 - 3000 && z < SECTOR.z0 + SECTOR.rows * SECTOR.size + 3000 ? WILD : COUNTY);
 }
 // map bounds from poway-data.js ([-5969, -8391, 7461, 3275]): 14 columns x 12 rows of 1 km
 export const SECTOR = { x0: -5969, z0: -8391, size: 1000, cols: 14, rows: 12 };

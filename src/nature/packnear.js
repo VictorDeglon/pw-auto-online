@@ -8,6 +8,7 @@
 // taken from its light and dark (0).
 export const isLeaf = m => !!m.map && (m.transparent || m.alphaTest > 0 || /leaf|frond|foliage|needle|petal|blade/i.test(m.name || '')); // the leaf cards (their texture has alpha; some GLBs, the palms', mark them opaque: by name, else each card is a solid triangle)
 
+import { LEAN } from '../lean.js';
 let quad = null;
 function blitter(THREE) {
   if (quad) return quad;
@@ -27,7 +28,7 @@ export function packNear(THREE, renderer, rec, keepImages = false) { // keepImag
     const im = t.image; let k = t.source; // (the grown trees' leaf sheets are raw data, not pictures: the same one is the same source)
     if (!im.data) { B.g.clearRect(0, 0, 16, 16); B.g.drawImage(im, 0, 0, 16, 16); k = im.width + 'x' + im.height + ':' + B.g.getImageData(0, 0, 16, 16).data.join(); }
     let i = seen.get(k); if (i === undefined) { seen.set(k, i = layers.length); layers.push(t); W = Math.max(W, im.width); H = Math.max(H, im.height); } return i; };
-  const use = lods.map(l => l.mats.map(m => layerOf(m.map))); if (layers.length > 256) return;
+  const use = lods.map(l => l.mats.map(m => layerOf(m.map))); if (layers.length > 256) return; const K = Math.max(W, H) > 256 ? LEAN.near : 1; W *= K; H *= K; // (K: at this part of their size, src/lean.js)
   const rt = new THREE.WebGLArrayRenderTarget(W, H, layers.length, { depthBuffer: false }), T = rt.texture;
   T.format = THREE.RGBAFormat; T.type = THREE.UnsignedByteType; T.colorSpace = THREE.SRGBColorSpace; T.wrapS = T.wrapT = THREE.RepeatWrapping; T.minFilter = THREE.LinearMipmapLinearFilter; T.magFilter = THREE.LinearFilter; T.anisotropy = 4; T.generateMipmaps = false; T.name = 'near:' + rec.name;
   const was = renderer.getRenderTarget(), ac = renderer.autoClear; renderer.autoClear = false;
@@ -37,7 +38,7 @@ export function packNear(THREE, renderer, rec, keepImages = false) { // keepImag
   const pack = { tex: T, rt, uArr: { value: T } };
   lods.forEach((l, j) => {
     const n = l.geo.attributes.position.count, A = new Uint16Array(n * 4), C = l.geo.attributes.color;
-    for (const G of l.geo.groups) { const m = l.mats[G.materialIndex], lay = use[j][G.materialIndex], leaf = isLeaf(m) ? 1 : 0, deep = m.map.userData.deep, w = leaf ? m.map.image.width : Math.round((deep || 0.007) * 1e4), h = leaf ? m.map.image.height : deep ? 1 + (m.map.userData.bark || 0) : 0, c = m.color;
+    for (const G of l.geo.groups) { const m = l.mats[G.materialIndex], lay = use[j][G.materialIndex], leaf = isLeaf(m) ? 1 : 0, deep = m.map.userData.deep, w = leaf ? m.map.image.width * K : Math.round((deep || 0.007) * 1e4), h = leaf ? m.map.image.height * K : deep ? 1 + (m.map.userData.bark || 0) : 0, c = m.color;
       for (let i = G.start; i < G.start + G.count; i++) { A[i * 4] = lay; A[i * 4 + 1] = leaf; A[i * 4 + 2] = w; A[i * 4 + 3] = h; if (c.r !== 1 || c.g !== 1 || c.b !== 1) C.setXYZ(i, C.getX(i) * c.r, C.getY(i) * c.g, C.getZ(i) * c.b); } }
     if (!l.geo.attributes.aWnd) { // a scanned plant: its fronds and sprigs swing by how far out from the crown's middle they are, each side on its own phase
       const P = l.geo.attributes.position, W = new Uint8Array(n * 4); let cx = 0, cz = 0, m = 0; for (let i = 0; i < n; i++) if (A[i * 4 + 1]) { cx += P.getX(i); cz += P.getZ(i); m++; } cx /= m || 1; cz /= m || 1;
