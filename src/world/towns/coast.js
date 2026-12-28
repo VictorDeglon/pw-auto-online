@@ -17,7 +17,7 @@ import { BLOCKS } from './coast/blocks.js';
 import { coastLook, coastPlan } from './coast/streets.js';
 import { trailPlace } from './coast/trailmesh.js'; import { LINES as TRAILS } from './coast/trails.js';
 import { bones, BONES } from './coast/bones.js';
-import { TOWERPLACES, TOWERBOXES, towerSkip } from './coast/towers.js'; import { LOBBYPLACES } from './coast/lobby.js'; import { BASEPLACES } from './coast/towerbase.js'; import { STREETPLACES } from './coast/citystreet.js'; import { ARCHPLACES } from './coast/arch.js'; import { TREES } from './coast/citypaving.js'; import { PAVED } from './coast/citypave.js'; import { THINGS } from './coast/citythings.js';
+import { TOWERPLACES, TOWERBOXES, towerSkip } from './coast/towers.js'; import { LOBBYPLACES } from './coast/lobby.js'; import { BASEPLACES } from './coast/towerbase.js'; import { STREETPLACES } from './coast/citystreet.js'; import { ARCHPLACES } from './coast/arch.js'; import { CARRIERPLACES, carrierSkip } from './coast/carrier.js'; import { TREES } from './coast/citypaving.js'; import { PAVED } from './coast/citypave.js'; import { THINGS } from './coast/citythings.js';
 import { sunsetDrive, drivePlants, driveSkip, DRIVE } from './coast/drive.js';
 const at = (P, s) => { const l = Math.hypot(P.ux, P.uz), p = [P.ox + P.ux / l * s, P.oz + P.uz / l * s]; return { x: p[0], z: p[1] }; };
 const one = (build, as) => function* (C) { if (as) C = Object.assign(Object.create(C), { K: fewer(C.K, as) }); const it = build(C); if (it && it.next) yield* it; yield* gather(C); deepen(C.THREE, C.group); }; // built, then one mesh a material, then given its depth
@@ -29,7 +29,7 @@ export default {
   shapes: SHAPES, onFloor, // the ground at the piers' heads; is there a floor of ours at (x, z)
   cutRoad: cut, // (name, points) -> [points, ...]: a street or path runs up to the floors laid here and stops there; [] when all of it is ours
   skipRoad: ours, // (name, points): the boardwalk, the pier decks and the Cove's walk are laid here, wall, sand and all
-  skip: (flat, cx, cz) => driveSkip(cx, cz) || towerSkip(cx, cz) || pierSkip(cx, cz) || missionSkip(flat, cx, cz) || coronetSkip(flat, cx, cz) || coralinaSkip(cx, cz),
+  skip: (flat, cx, cz) => driveSkip(cx, cz) || towerSkip(cx, cz) || carrierSkip(cx, cz) || pierSkip(cx, cz) || missionSkip(flat, cx, cz) || coronetSkip(flat, cx, cz) || coralinaSkip(cx, cz),
   plants(add, U) { drivePlants(add, U); covePlants(add, U); walkPlants(add); coronetPlants(add); coralinaPlants(add); for (const [sp, x, z, h] of TREES) add(sp, x, z, h); /* downtown's street trees */ },
   clear: PAVED, // downtown is paved from its sidewalks to its walls (citypave.js)
   under, keep, // where the drawn ground passes below a floor of ours, and where nothing grows (floors.js; outer.js and the planters have to ask, see requests.md)
@@ -52,6 +52,7 @@ export default {
     ...TRAILS.map((t, i) => { const m = t.point(t.len / 2); return { id: 'trail-' + t.id, x: m.x, z: m.z, r: 760, near: 640, build: one(trailPlace(i), { iron: 'steel' }) }; }), // the trails down to Black's and Torrey Pines beach (trails.js)
     { id: 'bones', x: BONES.x, z: BONES.z, r: 460, near: 340, build: one(bones) }, // something odd on the empty beach (bones.js)
     ...TOWERPLACES.map(t => ({ ...t, build: one(t.build) })), // downtown's towers close by; from afar they are one mesh (towers.js)
+    ...CARRIERPLACES, // the aircraft carrier at Navy Pier (carrier.js)
     ...ARCHPLACES, // the arch over Fifth Avenue (arch.js)
     ...STREETPLACES, // downtown's meters, lamps, banners, street names, parking signs, carts (citystreet.js)
     ...BASEPLACES, // the foot of each: shopfronts, stone, steel doors, the way down to the cars (towerbase.js)
