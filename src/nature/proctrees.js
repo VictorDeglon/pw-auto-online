@@ -10,7 +10,7 @@
 // the upper hemisphere, albedo + normals), all species sharing one atlas, so they join the same instanced draws.
 //   const lib2 = await growTrees(THREE, renderer, base)   -> Map(name -> species) to merge into the vegetation lib
 
-import { imagePixels } from '../pixels.js';
+import { imagePixels } from '../pixels.js'; import { LEAN } from '../lean.js';
 const G = 8; // views per side, as the scanned species
 
 const idle = () => new Promise(r => setTimeout(r, 0)); // growing and baking yield to the game's frames between pieces
@@ -851,7 +851,7 @@ export async function growTrees(THREE, renderer, base = 'assets/pbr/atlas/', opt
 // impostor atlas (src/nature/rocks.js uses it too)
 export async function speciesFrom(THREE, renderer, S, opts = {}) {
   const all = []; for (const [name, sp] of Object.entries(S)) sp.list.forEach((v, i) => all.push({ ...v, name, i })); // (the species' name, not the model's own: a stone is called round1)
-  const cell = opts.cell || 112, cols = opts.cols || 4, rows = Math.ceil(all.length / cols), W = cols * G * cell, H = rows * G * cell;
+  const cell = Math.round((opts.cell || 112) * LEAN.sheets / 8) * 8, cols = opts.cols || 4, rows = Math.ceil(all.length / cols), W = cols * G * cell, H = rows * G * cell;
   const rtA = new THREE.WebGLRenderTarget(W, H, { samples: 4, generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
   rtA.texture.colorSpace = THREE.SRGBColorSpace;
   const rtN = new THREE.WebGLRenderTarget(W / 2, H / 2, { samples: 4, generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });

@@ -324,7 +324,7 @@ export class RoadSurface {
     const grid = this._cg = new Map(); // the corners by 16 m cell, for the height and asphalt queries
     corners.forEach((c, n) => { const xs = [c.qx, c.ta[0], c.tb[0], c.cx], zs = [c.qz, c.ta[1], c.tb[1], c.cz]; if (c.ramp) for (const s of [1, -1]) { const a = c.R - c.ramp.L; xs.push(c.cx + c.ramp.ux * a - c.ramp.uz * s * 1.5); zs.push(c.cz + c.ramp.uz * a + c.ramp.ux * s * 1.5); }
       for (let gx = Math.floor(Math.min(...xs) / 16); gx <= Math.floor(Math.max(...xs) / 16); gx++) for (let gz = Math.floor(Math.min(...zs) / 16); gz <= Math.floor(Math.max(...zs) / 16); gz++) { const k = gx * 100003 + gz; let l = grid.get(k); if (!l) grid.set(k, l = []); l.push(n); } });
-    return corners.length;
+    this._ready = true; this._n8 = null; return corners.length;
   }
   // ---------------------------------------------------------------- medians
   // A divided road is two carriageways in the data (and a frontage road runs beside the main one). Where two big roads
@@ -599,7 +599,7 @@ export class RoadSurface {
       let l = this.dlist.get(o); if (!l) this.dlist.set(o, l = []); if (!l.includes(i)) l.push(i); }
   }
   _paintSeg(i, ax, az, bx, bz, w2, r, cells, score, cutA = false, cutB = false) { // cut: that end square
-    {
+    { this._n8 = null;
       const gx0 = Math.max(0, Math.floor((Math.min(ax, bx) - r - this.x0) / CELL)), gx1 = Math.min(this.nx - 1, Math.floor((Math.max(ax, bx) + r - this.x0) / CELL));
       const gz0 = Math.max(0, Math.floor((Math.min(az, bz) - r - this.z0) / CELL)), gz1 = Math.min(this.nz - 1, Math.floor((Math.max(az, bz) + r - this.z0) / CELL));
       if (!this._c) this._c = { x: 0, z: 0, t: 0 }; const sx = bx - ax, sz = bz - az, L2 = sx * sx + sz * sz, r2 = r * r; // (segClosest written out: millions of cells)
@@ -794,9 +794,13 @@ export class RoadSurface {
   onAsphalt(x, z, margin = 0) {
     const q = this.query(x, z); return !!q && (q.d <= this.hw(q.road, q.s) + margin || this.inFillet(x, z) || !!this.pocketAt(x, z, margin) || this.fillAt(x, z));
   }
+  // surely more than m metres off any asphalt (a turn lane's and a paved gap's too): read from the raster, so most "is there a road here?" need no distances at all. false: it has to be worked out
+  _off(x, z, m) { const N = this._n8 || this._far(), gx = Math.floor((x - this.x0) / CELL), gz = Math.floor((z - this.z0) / CELL); return gx < 0 || gz < 0 || gx >= this.nx || gz >= this.nz || N[gz * this.nx + gx] * 0.25 > m + CELL * 0.7072; }
+  _far() { const S = this.score, N = this._n8 = new Uint8Array(S.length); this.swMax = 0; for (let i = 0; i < this.sw.length; i++) if (this.sw[i] > this.swMax) this.swMax = this.sw[i]; for (let i = 0; i < N.length; i++) { const v = S[i]; N[i] = v <= 0 ? 0 : v >= 63.5 ? 255 : v * 4; }
+    if (this.dcells) for (let i = 0; i < N.length; i++) if (this.dcells[i]) N[i] = 0; /* (at a bridge's end) */ for (const g of [this._pg, this._fg]) if (g) for (const k of g.keys()) { const a = Math.round(k / 100003), b = k - a * 100003, x0 = Math.max(0, Math.floor((a * 16 - this.x0) / CELL)), x1 = Math.min(this.nx - 1, Math.floor((a * 16 + 16 - this.x0) / CELL)), z0 = Math.max(0, Math.floor((b * 16 - this.z0) / CELL)), z1 = Math.min(this.nz - 1, Math.floor((b * 16 + 16 - this.z0) / CELL)); for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) N[z * this.nx + x] = 0; } return N; }
   // on asphalt, sidewalk or shoulder
   onRoad(x, z, margin = 0) {
-    const q = this.query(x, z); return !!q && (q.d <= this.hw(q.road, q.s) + this.sw[q.road] + margin || !!this.pocketAt(x, z, margin) || this.fillAt(x, z));
+    if (this._ready && this._off(x, z, this.swMax + margin)) return false; const q = this.query(x, z); return !!q && (q.d <= this.hw(q.road, q.s) + this.sw[q.road] + margin || !!this.pocketAt(x, z, margin) || this.fillAt(x, z));
   }
   // behind a curbed sidewalk: the graded ground (the bench at walk height, then the slope back to the hills), which the
   // coarse terrain mesh can't follow (it's held under the asphalt); null elsewhere
@@ -823,14 +827,14 @@ export class RoadSurface {
   // a corner's fillet, or a parking lot (lotAt: index.html lays a lot on the terrain mesh itself, so the strip over it
   // would hide it and stand you above it)
   apronStop(x, z, ri, lotAt) {
-    const q = this.query(x, z, this._qs || (this._qs = {})); // (its own object: the caller's query stays put)
-    if (q && q.road !== ri && q.d <= this.hw(q.road, q.s) + this.sw[q.road] + 0.3) return true; if (this.pocketAt(x, z, 0.3)) return true;
+    if (!this._ready || !this._off(x, z, this.swMax + 0.3)) { const q = this.query(x, z, this._qs || (this._qs = {})); // (its own object: the caller's query stays put)
+      if (q && q.road !== ri && q.d <= this.hw(q.road, q.s) + this.sw[q.road] + 0.3) return true; if (this.pocketAt(x, z, 0.3)) return true; }
     return this.inFillet(x, z) || (!!lotAt && lotAt(x, z));
   }
   // outside Poway a strip that is stopped runs on to the very edge of what stops it (the ground between two carriageways, or a road and its frontage road): how far out that is
   apronCut(px, pz, ux, uz, R, j, ri, lotAt) { let a = R[j - 1] + 0.05, b = R[j]; for (let i = 0; i < 5; i++) { const m = (a + b) / 2; if (this.apronStop(px + ux * m, pz + uz * m, ri, lotAt)) b = m; else a = m; } return a; } // (px, pz: where the strip starts, ux, uz: the way out)
   apronAt(x, z, terrainAt, meshAt, lotAt) {
-    const q = this.query(x, z); if (!q) return null;
+    if (this._ready && this._off(x, z, this.swMax + 14.2)) return null; const q = this.query(x, z); if (!q) return null;
     const ri = q.road; if (!this.hasApron(ri)) return null;
     const R = this.apronRings(ri), dd = q.d - this.apronEdge(ri, q.s); if (dd < 0 || dd > R[R.length - 1]) return null;
     const cx = q.cx, cz = q.cz, d = q.d || 1, ux = (x - cx) / d, uz = (z - cz) / d, e = this.apronEdge(ri, q.s), curb = !!this.curb[ri]; // (copied: the calls below move this._q)
@@ -916,7 +920,7 @@ export class RoadSurface {
     if (q && q.d < this.hw(q.road, q.s) + 0.5 && !(this.spans[q.road] && this.inSpan(q.road, q.s, 1))) { const ri = q.road, h = this._raw(ri, q, x, z, terrainAt); if (h === h) { N.put(gx, gz, ri + 1, h + this._rc); return; } } N.put(gx, gz, 65535, 0); }
   _lvAll() { const S = this._bent = new Bits(this.nx * this.nz); this._mixed.each(o => S.add(o)); for (const F of this.folds) if (F) for (const f of F) { const R = Math.ceil(f.r / CELL), a = Math.floor((f.x - this.x0) / CELL), b = Math.floor((f.z - this.z0) / CELL); for (let i = -R; i <= R; i++) for (let j = -R; j <= R; j++) if (i * i + j * j <= R * R && a + i >= 0 && b + j >= 0 && a + i < this.nx && b + j < this.nz) S.add((b + j) * this.nx + a + i); } return S; } // where the road is levelled: where roads meet, and in sharp bends
   // the game is built: what was kept for building it can go (it's worked out again, for the few spots near you), and never grows that big again
-  lighten() { this._lv = this._ln = null; this.lvMax = 60000; }
+  lighten() { this._lv = this._ln = null; this.lvMax = 60000; if (this._n8) this.score = null; } // (score: only painting needs it)
   _kin(ri) { const K = this._kins || (this._kins = new Map()); let k = K.get(ri); if (!k) { K.set(ri, k = new Set([ri])); for (const a of this._adj.get(ri) || []) { k.add(a); for (const b of this._adj.get(a) || []) k.add(b); } } return k; } // the roads that hang together with it: those it meets, and those they meet
   // how far off road j's asphalt road i begins to give way to it at (x, z): JOIN round the point where they meet, MIX_R where they only pass
   _reach(i, j, x, z) { const L = this._meet.get(i < j ? i * 65536 + j : j * 65536 + i); if (!L) return MIX_R; let k = 0; for (let a = 0; a < L.length; a += 3) k = Math.max(k, 1 - ease((Math.hypot(x - L[a], z - L[a + 1]) - L[a + 2]) / 15)); return MIX_R + (JOIN - MIX_R) * k; }
@@ -1286,7 +1290,7 @@ export class RoadSurface {
   // how far to push the terrain mesh down under the built surface so nothing pokes through it
   // (only under the asphalt and walk: the bench beyond is the visible ground, so the mesh matches heightAt there)
   carveAt(x, z, depth = 0.35) {
-    const q = this.query(x, z); if (!q) return 0;
+    if (this._ready && this._off(x, z, this.swMax + 14.2)) return 0; const q = this.query(x, z); if (!q) return 0;
     const edge = this.hw(q.road, q.s) + this.sw[q.road];
     if (q.d <= edge) return depth;
     if (this.shelf && this.hasApron(q.road)) { const R = this.apronRings(q.road), n = R.length, e = this.apronEdge(q.road, q.s), a = e + R[n - 2] + 0.4, b = e + R[n - 1] - 0.4; return q.d <= a ? depth : Math.max(0, depth * (1 - (q.d - a) / (b - a))); } // (outside Poway the mesh lies low under the whole graded strip, which carries the bank's true shape)
