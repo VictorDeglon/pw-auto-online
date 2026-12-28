@@ -2334,7 +2334,7 @@ function walls(ch, flat, base, top, wallC, matIdx, F) {
     const j = (i + 1) % n; const ax = flat[i * 2], az = flat[i * 2 + 1], bx = flat[j * 2], bz = flat[j * 2 + 1];
     const dx = bx - ax, dz = bz - az, len = Math.hypot(dx, dz); if (len < 0.05) continue;
     const ox = S > 0 ? dz : -dz, oz = S > 0 ? -dx : dx;
-    FAC = F ? [len, vt, F.style + 8 * (F.roles[i] || 0) + 32 * (S > 0 ? 1 : 0) + 64 * Math.min(7, F.floors) + (i === F.fi && F.gar ? 512 + 1024 * F.gar.side : 0) + (F.ent2 && F.roles[i] === 1 ? 512 : 0), wallSeed(F.look || 0, F.seed + i * 0.1371)] : null; // (a big box's garage bit: two entrances)
+    FAC = F ? [len, vt, F.style + 8 * (F.roles[i] || 0) + 32 * (S > 0 ? 1 : 0) + 64 * (Math.min(31, F.floors) & 7) + 2048 * (Math.min(31, F.floors) >> 3) + (i === F.fi && F.gar ? 512 + 1024 * F.gar.side : 0) + (F.ent2 && F.roles[i] === 1 ? 512 : 0), wallSeed(F.look || 0, F.seed + i * 0.1371)] : null; // (a big box's garage bit: two entrances)
     const bare = !!(F && F.only && !F.only.has(i)); if (bare) FAC = [1000, 1000, STYLE.shed, 0.5]; // a level that's in the hill on this side: plain
     const W = F && F.wains, role = F ? F.roles[i] || 0 : 0, ys = W && role & 1 && gb.m ? g + W.h : -1e9, wseed = F ? wallSeed(F.look || 0, F.seed + i * 0.1371) : 0;
     const ops = F && !bare && (F.recess || ys > -1e8) ? openings({ style: F.style, role, len, fH: vt, floors: F.floors, seed: wseed, gBit: i === F.fi && F.gar ? 1 : 0, gSide: F.gar ? F.gar.side : 0 }) : null;
