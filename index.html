@@ -3,12 +3,12 @@
 <script>if (/[?&]memtrace\b/.test(location.search)) (() => { // ?memtrace: live typed-array memory by the code that made it; __MEM() in the console lists the biggest
   const live = new Map(), bufs = new WeakSet(), reg = new FinalizationRegistry(([k, n]) => live.set(k, live.get(k) - n));
   const site = () => new Error().stack.split('\n').slice(4, 7).map(s => s.trim().replace(/^at /, '').replace(/https?:\/\/[^/]+\/[^ )]*?([^/ )]+:\d+):\d+/g, '$1').slice(0, 90)).join(' < ');
-  const note = (o, n) => { if (n < 1 << 16) return; const k = site(); live.set(k, (live.get(k) || 0) + n); reg.register(o, [k, n]); };
+  const note = (o, n) => { if (n < 1 << 12) return; const k = site(); live.set(k, (live.get(k) || 0) + n); reg.register(o, [k, n]); };
   for (const T of [Float32Array, Float64Array, Uint32Array, Int32Array, Uint16Array, Int16Array, Uint8Array, Int8Array, Uint8ClampedArray]) { const P = new Proxy(T, { construct(t, a, nt) {
     const o = Reflect.construct(t, a, nt), b = o.buffer; if (!bufs.has(b)) { bufs.add(b); note(b, b.byteLength); } return o; } }); window[T.name] = P; T.prototype.constructor = P; } // three compares array.constructor with the global
   const AB = ArrayBuffer; window.ArrayBuffer = new Proxy(AB, { construct(t, a, nt) { const o = Reflect.construct(t, a, nt); bufs.add(o); note(o, o.byteLength); return o; } }); AB.prototype.constructor = window.ArrayBuffer;
   const ab = Response.prototype.arrayBuffer; Response.prototype.arrayBuffer = async function () { const o = await ab.call(this); bufs.add(o); note(o, o.byteLength); return o; };
-  window.__MEM = (min = 4) => [...live].filter(e => e[1] > min * 1048576).sort((a, b) => b[1] - a[1]).slice(0, 40).map(([k, v]) => (v / 1048576).toFixed(0).padStart(5) + ' MB  ' + k).join('\n');
+  window.__MEM = (min = 4, most = 40) => [...live].filter(e => e[1] > min * 1048576).sort((a, b) => b[1] - a[1]).slice(0, most).map(([k, v]) => (v / 1048576).toFixed(0).padStart(5) + ' MB  ' + k).join('\n');
 })();</script>
 <script>
 // Asset packs (sw.js, tools/packs/README.md): the game's files are kept on this computer once downloaded. This starts
@@ -10604,6 +10604,7 @@ function tick(rdt) {
 // ============================================================ boot
 let worldReady = false;
 let ROOF_TEX_P = null; // the roof photos' download, started with the others (loadRoofPhotos)
+let GROUND_P = null, GROUND_IN = null; // (layGround)
 (async () => {
   progress('Reading the elevation map…');
   const timP = loadImage('assets/terrain.png');
@@ -10796,16 +10797,15 @@ async function loadHarbor() {
 }
 // The ground's own pictures: its layers (soil, dry grass, rock: src/nature/ground.js), what grows where, and the photo from above. Behind the loading screen, since the
 // world without them is a brown blur; each asked for again when the line drops it. (0.16.0 fetched them after everything else: on a slow line they never seemed to come)
-const sure = async (f, n = 4) => { for (let i = 1; ; i++) { try { const r = await f(); if (r || i >= n) return r; } catch (e) { if (i >= n) throw e; } await new Promise(r => setTimeout(r, 1200 * i)); } };
-let GROUND_P = null, GROUND_IN = null;
-const layGround = () => GROUND_IN || (GROUND_IN = (async () => {
+async function sure(f, n = 4) { for (let i = 1; ; i++) { try { const r = await f(); if (r || i >= n) return r; } catch (e) { if (i >= n) throw e; } await new Promise(r => setTimeout(r, 1200 * i)); } }
+function layGround() { return GROUND_IN || (GROUND_IN = (async () => {
   const [g, bm] = await Promise.all([GROUND_P || (GROUND_P = sure(() => loadGround(THREE, renderer))), BIOME_P, loadGroundPhotos()]);
   if (g) setGround(TX.ground, g); BM = bm; if (BM) setBiomes(THREE, BM, { half: GFX.id === 'potato' || GFX.id === 'low' }); // the light presets: 62.5 m cells, a quarter of the memory
-})().catch(e => { GROUND_IN = GROUND_P = null; throw e; }));
+})().catch(e => { GROUND_IN = GROUND_P = null; throw e; })); }
 async function loadGroundPhotos() {
   const gm = AER.ground; if (!gm) return;
   await Promise.all(M.terrain.map(async (m, k) => {
-    const t = await sure(() => loadTex(`assets/ground/g_${k % gm.gnx}_${Math.floor(k / gm.gnx)}.jpg`, true, false)); if (!t) return;
+    const t = await sure(() => loadTex(`assets/ground/g_${k % gm.gnx}_${Math.floor(k / gm.gnx)}.jpg`, true, false)); if (!t) return; t.userData.px = 1024; // (until src/texpress.js has it whole at a quarter of the memory)
     t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.anisotropy = Math.min(8, MAXANISO);
     const old = m.map; m.map = t; if (old && old.isDataTexture) old.dispose();
   }));
@@ -10816,7 +10816,7 @@ async function loadGroundPhotos() {
 async function loadRoofPhotos() { // ROOF_TEX_P: started with the other downloads at the start of the load
   const ts = await (ROOF_TEX_P || Promise.all(['assets/roofs0.jpg', 'assets/roofs1.jpg'].map(u => loadTex(u, true, false))));
   ts.forEach((t, i) => {
-    if (!t) return; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.anisotropy = Math.min(8, MAXANISO);
+    if (!t) return; t.userData.px = 1024; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.anisotropy = Math.min(8, MAXANISO);
     const old = TX.roofs[i]; TX.roofs[i] = t; M.roofPhoto[i].map = t; if (old && old.isDataTexture) old.dispose();
   });
   // small copies to read each house's real roof colour from (roofPhotoColor), then rebuild what's already drawn with them

@@ -70,14 +70,14 @@ async function loadClip(loader, s, c) {
 }
 // the rest of the clips (crouch, cheer, dance, laugh, listen, talk2, look, injured, stroll), fetched in the background
 export async function loadExtraClips() {
-  if (HUMANS.mx && !HUMANS.mx.moreIn) { HUMANS.mx.moreIn = true; const loader = leanLoader(THREE, new GLTFLoader()); await Promise.all(['m', 'f'].map(s => loadPack(loader, s, 'more'))); return; }
+  if (HUMANS.mx && !HUMANS.mx.moreIn) { HUMANS.mx.moreIn = true; const loader = leanLoader(THREE, new GLTFLoader(), 1024); await Promise.all(['m', 'f'].map(s => loadPack(loader, s, 'more'))); return; }
   if (!HUMANS.extra || !HUMANS.extra.length) return;
-  const loader = leanLoader(THREE, new GLTFLoader()), list = HUMANS.extra; HUMANS.extra = [];
+  const loader = leanLoader(THREE, new GLTFLoader(), 1024), list = HUMANS.extra; HUMANS.extra = [];
   for (const c of list) await Promise.all(['m', 'f'].map(s => loadClip(loader, s, c)));
 }
 export function hasClip(r, k) { return !!(r && (r.actions[k] || (HUMANS.clips[r.sex] || {})[k])); }
 export async function loadHumans(opts = {}) {
-  const loader = leanLoader(THREE, new GLTFLoader()), poolSize = opts.pool ?? 14;
+  const loader = leanLoader(THREE, new GLTFLoader(), 1024), poolSize = opts.pool ?? 14;
   const res = await fetch(BASE + 'manifest.json'); if (!res.ok) throw new Error('humans manifest: HTTP ' + res.status);
   const man = await res.json(); HUMANS.manifest = man;
   // the outlaws join the list; the first of them is the skin a new player starts in
@@ -127,7 +127,7 @@ function protoOf(g, a) { const P = { root: prep(g.scene), sex: (a || {}).sex || 
 async function addLevels(P, a) {
   if (!a || !a.lods) return P; const bone = new Map(); let home = null; P.root.traverse(o => { if (o.isBone) bone.set(o.name, o); if (o.isSkinnedMesh) { o.userData.level = 0; home = home || o.parent; } });
   await Promise.all(a.lods.map(async (f, i) => { try {
-    const g = await leanLoader(THREE, new GLTFLoader()).loadAsync(BASE + f), ms = []; g.scene.traverse(o => { if (o.isSkinnedMesh) ms.push(o); }); if (a.live) looks(g.scene);
+    const g = await leanLoader(THREE, new GLTFLoader(), 1024).loadAsync(BASE + f), ms = []; g.scene.traverse(o => { if (o.isSkinnedMesh) ms.push(o); }); if (a.live) looks(g.scene);
     for (const m of ms) { const S = m.skeleton, B = S.bones.map(b => bone.get(b.name)); if (B.some(b => !b)) throw new Error('a bone is missing in ' + f); if (!S.pw) S.pw = new THREE.Skeleton(B, S.boneInverses); m.userData.level = i + 1; m.castShadow = m.name !== 'eyes'; m.receiveShadow = true; m.frustumCulled = false; home.add(m); m.bind(S.pw, m.bindMatrix); }
     P.levels = Math.max(P.levels || 0, i + 1);
   } catch (e) { console.warn('[humans] level', f, e); } }));
@@ -168,7 +168,7 @@ export function ensureAvatar(name) {
   if (pending.has(name)) return pending.get(name);
   const info = HUMANS.manifest.avatars.find(a => a.name === name);
   const ref = info.file && REF[info.sex || 'm'] !== name ? ensureAvatar(REF[info.sex || 'm']) : null; // an outlaw: the body its clips come from, in first
-  const p = leanLoader(THREE, new GLTFLoader()).loadAsync(fileOf(info)).then(async g => { const P = await addLevels(protoOf(g, info), info); if (HUMANS.prepare) await HUMANS.prepare(P.root); if (ref) await ref; HUMANS.proto.set(name, P); return true; }) // prepare: index.html builds its shaders first
+  const p = leanLoader(THREE, new GLTFLoader(), 1024).loadAsync(fileOf(info)).then(async g => { const P = await addLevels(protoOf(g, info), info); if (HUMANS.prepare) await HUMANS.prepare(P.root); if (ref) await ref; HUMANS.proto.set(name, P); return true; }) // prepare: index.html builds its shaders first
     .catch(e => { console.warn('[humans] avatar', name, e); return false; }).finally(() => pending.delete(name));
   pending.set(name, p); return p;
 }
