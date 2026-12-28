@@ -1,13 +1,13 @@
-// Lettering that stays sharp however near you stand: every letter is kept once, as its distance to its own edge, in one small grey sheet (4 MB). A sign's
+// Lettering that stays sharp however near you stand: every letter is kept once, as its distance to its own edge, in one grey sheet (8 MB). A sign's
 // letters are little quads off that sheet (src/world/signkit.js), so a thousand street names cost what their letters do, and a shop's sign has as fine an
 // edge at two metres as at sixty. Letters are made the first time a sign asks for one, from open typefaces the page loads (Google Fonts, all OFL or Apache).
-//   const T = createType(THREE, { size: [2048, 2048] })
+//   const T = createType(THREE, { size: [4096, 2048], renderer })     renderer: new letters go up alone then, not with the whole sheet again (T.flush, once a mesh is made)
 //   T.ready(['road', 'rye']) -> true once those faces are in (asks for them if not)      T.wait(keys) -> a promise for the same
 //   T.set('road', 'Poway Rd', { cap, sp, max }) -> { w, L: [{ g, x, y, k }], q }          laid out in metres from the first letter's left, base line at 0
 //   T.icon('taco') -> a picture kept the same way                                         T.tex, T.EM, T.PAD
 const F = (f, sp = 0, o = {}) => ({ f, sp, ...o });
 export const TYPE = {
-  road: F('700 {s}px Overpass', 0.045), roadb: F('800 {s}px Overpass', 0.05), stencil: F('700 {s}px "Stardos Stencil"', 0.04), stencil2: F('400 {s}px "Saira Stencil One"', 0.03),
+  road: F('700 {s}px Overpass', 0.045, { em: 88 }), roadb: F('800 {s}px Overpass', 0.05, { em: 88 }), stencil: F('700 {s}px "Stardos Stencil"', 0.04), stencil2: F('400 {s}px "Saira Stencil One"', 0.03),
   // grotesques, for channel letters and cabinets
   heavy: F('400 {s}px "Archivo Black"', 0.01), wide: F('800 {s}px Montserrat', 0.02), round: F('900 {s}px "Nunito Sans"', 0.01), geo: F('700 {s}px Poppins', 0.01), deco: F('700 {s}px "Josefin Sans"', 0.04), slim: F('700 {s}px "Barlow Condensed"', 0.02), tall: F('600 {s}px Oswald', 0.02), poster: F('400 {s}px Anton', 0.015), fat: F('400 {s}px "Bowlby One"', 0.01),
   sport: F('italic 800 {s}px Kanit', 0), race: F('400 {s}px "Racing Sans One"', 0.01), fugaz: F('400 {s}px "Fugaz One"', 0), jolly: F('400 {s}px "Lilita One"', 0.01), chewy: F('400 {s}px Chewy', 0.01), passion: F('700 {s}px "Passion One"', 0.01),
@@ -17,7 +17,7 @@ export const TYPE = {
   lobster: F('400 {s}px Lobster', 0, { script: 1 }), pacifico: F('400 {s}px Pacifico', 0, { script: 1 }), yellow: F('400 {s}px Yellowtail', 0, { script: 1 }), dafoe: F('400 {s}px "Mr Dafoe"', 0, { script: 1 }), oleo: F('700 {s}px "Oleo Script"', 0, { script: 1 }), kaushan: F('400 {s}px "Kaushan Script"', 0, { script: 1 }), leck: F('400 {s}px "Leckerli One"', 0, { script: 1 }), lora: F('italic 700 {s}px Lora', 0.01, { script: 1 }),
   marker: F('400 {s}px "Permanent Marker"', 0, { hand: 1 }), brush: F('400 {s}px "Caveat Brush"', 0, { hand: 1 }), rock: F('400 {s}px "Rock Salt"', 0, { hand: 1 }),
 };
-export const EM = 88, PAD = 12; // a letter's size on the sheet, and how far round it the distance is known, in pixels
+export const EM = 66, PAD = 9; // a letter's size on the sheet, and how far round it the distance is known, in pixels (the road letters are kept larger: em)
 const INF = 1e20;
 // squared distance along one row or column (Felzenszwalb and Huttenlocher's lower envelope of parabolas)
 function edt1(f, o, st, n, d, v, z) { v[0] = 0; z[0] = -INF; z[1] = INF; let k = 0; for (let q = 0; q < n; q++) d[q] = f[o + q * st];
@@ -25,32 +25,38 @@ function edt1(f, o, st, n, d, v, z) { v[0] = 0; z[0] = -INF; z[1] = INF; let k =
   for (let q = 0, i = 0; q < n; q++) { while (z[i + 1] < q) i++; const r = v[i]; f[o + q * st] = d[r] + (q - r) * (q - r); } }
 function edt(g, w, h, d, v, z) { for (let x = 0; x < w; x++) edt1(g, x, w, h, d, v, z); for (let y = 0; y < h; y++) edt1(g, y * w, 1, w, d, v, z); }
 
-export function createType(THREE, { size = [2048, 2048], aniso = 8 } = {}) {
+export function createType(THREE, { size = [4096, 2048], aniso = 8, renderer = null } = {}) {
   const [W, H] = size, data = new Uint8Array(W * H), tex = new THREE.DataTexture(data, W, H, THREE.RedFormat, THREE.UnsignedByteType);
   tex.generateMipmaps = true; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.magFilter = THREE.LinearFilter; tex.anisotropy = aniso; tex.unpackAlignment = 1; tex.name = 'sign-type'; tex.needsUpdate = true;
   const cv = document.createElement('canvas'), CW = 256, CH = 256; cv.width = CW; cv.height = CH; const g = cv.getContext('2d', { willReadFrequently: true }), G = new Map(), M = new Map(), state = new Map();
-  const inn = new Float64Array(CW * CH), out = new Float64Array(CW * CH), d = new Float64Array(CW), v = new Uint16Array(CW), z = new Float64Array(CW + 1); let cx = 0, cy = 0, rowH = 0, full = false, n = 0;
-  const font = (k, s = EM) => TYPE[k].f.replace('{s}', s) + ', "Barlow Condensed", sans-serif';
-  const place = (w, h) => { if (cx + w > W) { cx = 0; cy += rowH + 1; rowH = 0; } if (cy + h > H) { if (!full) console.warn('[signs] the type sheet is full'); full = true; return null; } const p = [cx, cy]; cx += w + 1; rowH = Math.max(rowH, h); return p; };
+  const inn = new Float64Array(CW * CH), out = new Float64Array(CW * CH), d = new Float64Array(CW), v = new Uint16Array(CW), z = new Float64Array(CW + 1); let cy = 0, full = false, n = 0, dirty = null;
+  const emOf = k => TYPE[k].em || EM, L0 = new Map(), font = (k, s = emOf(k)) => TYPE[k].f.replace('{s}', s) + ', "Barlow Condensed", sans-serif';
+  // shelves by height: a letter goes on the lowest one it fits that isn't much too tall for it
+  const shelves = [], place = (w, h) => { let b = null; for (const q of shelves) if (q.h >= h && q.h <= h + 7 && q.x + w <= W && (!b || q.h < b.h)) b = q; if (!b) { const H1 = Math.ceil(h / 5) * 5; if (cy + H1 <= H) { shelves.push(b = { y: cy, h: H1, x: 0 }); cy += H1 + 1; } else for (const q of shelves) if (q.h >= h && q.x + w <= W && (!b || q.h < b.h)) b = q; } if (!b) { if (!full) console.warn('[signs] the type sheet is full'); full = true; return null; } const p = [b.x, b.y]; b.x += w + 1; return p; };
   // what's drawn on the canvas (w by h) to distances on the sheet
   function keep(w, h) { const I = g.getImageData(0, 0, w, h).data, p = place(w, h); if (!p) return null; const N = w * h; inn.fill(0, 0, N); out.fill(INF, 0, N);
     for (let i = 0; i < N; i++) { const a = I[i * 4 + 3] / 255; if (a <= 0) continue; if (a >= 1) { out[i] = 0; inn[i] = INF; } else { const e = 0.5 - a; out[i] = e > 0 ? e * e : 0; inn[i] = e < 0 ? e * e : 0; } }
     edt(out, w, h, d, v, z); for (let i = 0; i < N; i++) if (I[i * 4 + 3] === 0) inn[i] = 0; edt(inn, w, h, d, v, z);
     for (let y = 0; y < h; y++) for (let x = 0, i = y * w, o = (p[1] + y) * W + p[0]; x < w; x++, i++, o++) { const s = Math.sqrt(inn[i]) - Math.sqrt(out[i]); data[o] = Math.max(0, Math.min(255, Math.round(128 + s * 127 / PAD))); }
-    n++; tex.needsUpdate = true; return p; }
+    n++; if (dirty) { dirty[0] = Math.min(dirty[0], p[1]); dirty[1] = Math.max(dirty[1], p[1] + h); } else dirty = [p[1], p[1] + h]; return p; }
+  // new letters to the card: the rows they are on, not the sheet
+  function flush() { if (!dirty) return; const [a, b] = dirty; dirty = null; const pr = renderer && renderer.properties.get(tex); if (!pr || !pr.__webglInit || pr.__version !== tex.version) { tex.needsUpdate = true; return; }
+    const gl = renderer.getContext(); renderer.state.bindTexture(gl.TEXTURE_2D, pr.__webglTexture); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.pixelStorei(gl.UNPACK_ROW_LENGTH, 0); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, a, W, b - a, gl.RED, gl.UNSIGNED_BYTE, data, a * W); gl.generateMipmap(gl.TEXTURE_2D); }
   function letter(k, c) { const id = k + c, hit = G.get(id); if (hit !== undefined) return hit; g.font = font(k); if ('letterSpacing' in g) g.letterSpacing = '0px'; g.textAlign = 'left'; g.textBaseline = 'alphabetic'; const m = g.measureText(c), l = Math.ceil(m.actualBoundingBoxLeft), r = Math.ceil(m.actualBoundingBoxRight), t = Math.ceil(m.actualBoundingBoxAscent), b = Math.ceil(m.actualBoundingBoxDescent); let q = null;
     if (r + l > 0 && t + b > 0) { const w = Math.min(CW, l + r + PAD * 2), h = Math.min(CH, t + b + PAD * 2); g.clearRect(0, 0, w, h); g.fillStyle = '#fff'; g.fillText(c, l + PAD, t + PAD); const p = keep(w, h); if (p) q = { u: p[0], v: p[1], w, h, ox: -(l + PAD), oy: t + PAD }; } // ox, oy: its corner from the pen, y up
     G.set(id, q); return q; }
   const capOf = k => { let c = M.get(k); if (!c) { g.font = font(k, 100); c = Math.max(0.3, (g.measureText('H').actualBoundingBoxAscent || 70) / 100); M.set(k, c); } return c; };
-  const ask = k => { if (state.has(k)) return; state.set(k, 0); const done = () => { state.set(k, 1); M.delete(k); }; if (typeof document === 'undefined' || !document.fonts || !document.fonts.load) return done(); Promise.race([document.fonts.load(font(k, 40).split(',')[0], 'Hag'), new Promise(r => setTimeout(r, 9000))]).then(done, done); };
-  const T = { tex, EM, PAD, W, H, get count() { return n; }, get used() { return (cy + rowH) / H; },
+  const ask = k => { if (state.has(k)) return; state.set(k, 0); const done = () => { state.set(k, 1); M.delete(k); for (const q of L0.keys()) if (q.startsWith(k + '|')) L0.delete(q); }; if (typeof document === 'undefined' || !document.fonts || !document.fonts.load) return done(); Promise.race([document.fonts.load(font(k, 40).split(',')[0], 'Hag'), new Promise(r => setTimeout(r, 9000))]).then(done, done); };
+  const WARM = [], T = { tex, EM, PAD, W, H, flush, emOf, get count() { return n; }, get used() { let a = 0; for (const q of shelves) a += q.x * q.h; return Math.max(a / (W * H), cy / H * 0.5); },
     ready(keys) { let ok = true; for (const k of keys) { if (!TYPE[k]) continue; ask(k); if (!state.get(k)) ok = false; } return ok; },
     wait: keys => new Promise(ok => { const go = () => T.ready(keys) ? ok() : setTimeout(go, 60); go(); }),
     // cap: the capitals' height in metres; sp: more or less room between letters (em); max: no wider than this (narrower letters first, then smaller ones)
-    set(k, s, { cap = 0.1, sp = 0, max = 0, min = 0.74 } = {}) { const c = capOf(k), t = TYPE[k], em = cap / c, L = []; g.font = font(k); if ('letterSpacing' in g) g.letterSpacing = '0px'; const gap = (t.sp + sp) * EM; let x = 0; const N = [...s];
-      let pre = '', x0 = 0; for (let i = 0; i < N.length; i++) { const w1 = g.measureText(pre + N[i]).width; g.font = font(k); const q = N[i] === ' ' ? null : letter(k, N[i]); g.font = font(k); const wc = g.measureText(N[i]).width; x = w1 - wc + i * gap; if (q) L.push({ g: q, x, i, c: N[i] }); pre += N[i]; x0 = w1 + i * gap; }
-      const w0 = x0 / EM * em; let q = 1, z2 = 1; if (max && w0 > max) { q = Math.max(min, max / w0); z2 = Math.min(1, max / (w0 * q)); } const kx = em / EM * q * z2, ky = em / EM * z2; for (const l of L) { l.x *= kx; l.kx = kx; l.ky = ky; } return { w: w0 * q * z2, cap: cap * z2, L, kx, ky }; },
-    icon(name, draw) { const id = '\u0001' + name; let q = G.get(id); if (q !== undefined) return q; const D = draw || ICONS[name]; q = null; if (D) { const s = 150 + PAD * 2; g.clearRect(0, 0, s, s); g.save(); g.translate(PAD, PAD); g.scale(1.5, 1.5); g.fillStyle = g.strokeStyle = '#fff'; g.lineCap = g.lineJoin = 'round'; D(g); g.restore(); const p = keep(s, s); if (p) q = { u: p[0], v: p[1], w: s, h: s, ox: -PAD, oy: 150 + PAD, box: 150 }; } G.set(id, q); return q; },
+    set(k, s, { cap = 0.1, sp = 0, max = 0, min = 0.74 } = {}) { const c = capOf(k), t = TYPE[k], E = emOf(k), em = cap / c, id = k + '|' + sp.toFixed(3) + '|' + s; let q0 = L0.get(id);
+      if (!q0) { const L = [], N = [...s], gap = (t.sp + sp) * E; g.font = font(k); if ('letterSpacing' in g) g.letterSpacing = '0px'; let pre = '', x0 = 0; for (let i = 0; i < N.length; i++) { const w1 = g.measureText(pre + N[i]).width, wc = g.measureText(N[i]).width, q = N[i] === ' ' ? null : letter(k, N[i]), x = w1 - wc + i * gap; g.font = font(k); if (q) L.push([q, x, i, N[i]]); pre += N[i]; x0 = w1 + i * gap; } if (L0.size > 6000) L0.clear(); L0.set(id, q0 = { L, w: x0 / E }); }
+      const w0 = q0.w * em; let q = 1, z2 = 1; if (max && w0 > max) { q = Math.max(min, max / w0); z2 = Math.min(1, max / (w0 * q)); } const kx = em / E * q * z2, ky = em / E * z2; return { w: w0 * q * z2, cap: cap * z2, L: q0.L.map(([g2, x, i, c2]) => ({ g: g2, x: x * kx, i, c: c2, kx, ky })), kx, ky }; },
+    // letters made ahead of need, one or two a frame: warm(faces) lines them up, warm() makes some
+    warm(keys, ms = 0.7) { if (keys) { for (const k of keys) for (const c of k === 'road' ? 'abcdefghijklmnoprstuvwyABCDEFGHIJKLMNOPRSTVW0123456789' : 'ETAONRISHLDCUMPGBYFWKV0123456789$.&') WARM.push([k, c]); return; } const t0 = performance.now(); while (WARM.length && performance.now() - t0 < ms) letter(...WARM.shift()); if (!WARM.length) flush(); },
+    icon(name, draw) { const id = '\u0001' + name; let q = G.get(id); if (q !== undefined) return q; const D = draw || ICONS[name]; q = null; if (D) { const s = 132 + PAD * 2; g.clearRect(0, 0, s, s); g.save(); g.translate(PAD, PAD); g.scale(1.32, 1.32); g.fillStyle = g.strokeStyle = '#fff'; g.lineCap = g.lineJoin = 'round'; D(g); g.restore(); const p = keep(s, s); if (p) q = { u: p[0], v: p[1], w: s, h: s, ox: -PAD, oy: 132 + PAD, box: 132 }; } G.set(id, q); return q; },
   };
   return T;
 }
@@ -81,6 +87,7 @@ export const ICONS = {
   pizza: g => { P(g, [6, 22], [50, 2, 94, 22], [52, 98]); cut(g, () => { S(g, 3.4, [12, 30], [50, 13, 88, 30]); O(g, 38, 42, 8); O(g, 62, 44, 8); O(g, 51, 66, 7); }); },
   bottle: g => { P(g, [41, 2], [59, 2], [59, 28], [74, 38, 74, 52], [74, 97], [26, 97], [26, 52], [26, 38, 41, 28]); cut(g, () => g.fillRect(32, 58, 36, 22)); },
   flame: g => { P(g, [52, 2], [58, 24, 74, 38], [92, 58, 78, 82], [66, 98, 50, 98], [18, 96, 18, 66], [20, 48, 32, 40], [32, 56, 42, 56], [40, 28, 52, 2]); cut(g, () => P(g, [52, 58], [68, 74, 60, 88], [50, 96, 42, 86], [38, 76, 52, 58])); },
+  ring: g => { g.lineWidth = 9; g.beginPath(); g.roundRect(6, 30, 88, 40, 9); g.stroke(); },
   arrow: g => { P(g, [2, 38], [58, 38], [58, 12], [98, 50], [58, 88], [58, 62], [2, 62]); },
   star: g => { g.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 19.5 : 49; g.lineTo(50 + Math.cos(a) * r, 52 + Math.sin(a) * r); } g.fill(); },
   boot: g => { P(g, [32, 4], [46, 9, 62, 4], [62, 46], [64, 62, 84, 66], [97, 70, 96, 84], [62, 84], [52, 78], [50, 90], [32, 90], [28, 60, 32, 40]); cut(g, () => { S(g, 2.2, [40, 16], [47, 26, 54, 16]); S(g, 2.2, [40, 26], [47, 36, 54, 26]); }); },

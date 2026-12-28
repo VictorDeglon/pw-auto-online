@@ -2,7 +2,7 @@
 //   placeOf(x, z) -> a key of TOWNS below, or null       look(o, S), plan(P, o, S): src/world/towns/index.js
 // house: the styles of src/world/bldgen.js, weighed; roof: [kind of tile, colour, weight]; walls: paint; skin: cladding for a share of the houses (skinK) in place of the style's own;
 // two: how many of the big ones are two floors high; stone: a foot of stone on the front; strip: how shops are fronted; clay: civic buildings roofed in clay
-import { regionAt } from '../../regions.js';
+import { regionAt } from '../../regions.js'; import { inNorth } from '../../infill.js';
 import { TYPE } from '../../bldgen.js';
 const RED = [['clay', 0xa2654a, 5], ['clay', 0xb0785a, 4], ['clay', 0x955f4c, 3]], BLEND = [['tile', 0x9b5f43, 5], ['tile', 0xa97a5c, 4], ['tile', 0x8a5a44, 3], ['clay', 0xad7458, 2]], BROWN = [['tile', 0x6e5a4a, 5], ['tile', 0x7d6a58, 4], ['shingle', 0x5f5247, 4], ['tile', 0x8a7560, 2]], GREY = [['tile', 0x77756f, 5], ['tile', 0x666b66, 3], ['tile', 0x8b8174, 3], ['tile', 0x5d554d, 2]], COMP = [['shingle', 0x6a625a, 5], ['shingle', 0x77706a, 4], ['shingle', 0x55504b, 3], ['shingle', 0x7d6d5c, 3], ['tile', 0x8f7a64, 1]];
 export const RULES = {
@@ -33,7 +33,7 @@ export const RULES = {
 };
 const BY = { 'rancho-bernardo': 'bernardo', westwood: 'bernardo', 'high-country': 'bernardo', 'bernardo-heights': 'heights', 'carmel-mountain': 'carmel', 'cm-plaza': 'carmel', 'highland-ranch': 'carmel', 'rolling-hills': 'carmel', 'sabre-springs': 'sabre', penasquitos: 'penasquitos', 'scripps-ranch': 'scripps', 'carmel-valley': 'valley', tierrasanta: 'tierra', 'mira-mesa': 'mira', clairemont: 'clairemont', utc: 'utc', 'kearny-mesa': 'mesa', miramar: 'mesa', 'sorrento-valley': 'mesa' };
 export const FOURS = [-9300, -8400, -5450, -5350]; // (4S Ranch has no name of its own on the game's map: north of Black Mountain, west of the freeway)
-export const placeOf = (x, z) => x > FOURS[0] && x < FOURS[2] && z > FOURS[1] && z < FOURS[3] ? 'four' : BY[regionAt(x, z).id] || null;
+export const placeOf = (x, z) => x > FOURS[0] && x < FOURS[2] && z > FOURS[1] && z < FOURS[3] ? 'four' : BY[regionAt(x, z).id] || (inNorth(x, z) ? 'bernardo' : null);
 const dice = (x, z, k) => { let h = Math.imul(Math.round(x * 2), 73856093) ^ Math.imul(Math.round(z * 2), 19349663) ^ Math.imul(k, 83492791); h = Math.imul(h ^ h >>> 15, 0x2c1b3c6d); h = Math.imul(h ^ h >>> 12, 0x297a2d39); return ((h ^ h >>> 15) >>> 0) / 4294967296; };
 const draw = (L, u, w) => { let s = 0; for (const e of L) s += w(e); u *= s; for (const e of L) if ((u -= w(e)) <= 0) return e; return L[L.length - 1]; };
 export function look(o) { const k = placeOf(o.x, o.z), T = RULES[k]; if (T) o.arch = { house: T.house, strip: T.strip, civicClay: T.clay }; }

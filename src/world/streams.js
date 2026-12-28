@@ -4,7 +4,7 @@
 //    edges; a Fresnel mirror like the rest of the water. It runs: the ripples are carried downstream by a flow map
 //    (two phases of the same normals, each dragged along the flow and faded out as it stretches, the classic Valve
 //    trick), fastest down the middle and where the bed is steep, with eddies swirling the slow water at the sides.
-//  - riffles: white water where the bed drops (foam streaked out along the flow), and spray thrown up at the steepest
+//  - riffles: broken water where the bed drops (a lace of bubbles drawn out along the flow, never a white patch), and spray thrown up at the steepest
 //    drops; a band of dark wet sand and gravel either side.
 //  - the season: winter's rains fill them; by summer most are a thread of water in a dry bed (uFlow, from the month).
 //   const C = createStreams(THREE, scene, WU, normals, data, { groundAt, q, grab })   (WU: src/world/water.js's uniforms)
@@ -84,18 +84,23 @@ export function createStreams(THREE, scene, WU, normals, data, o) {
         // riffles: foam carried by the same two phases (never uTime * speed: speed changes across, and the shear grows with time),
         // and a line of it caught at the edges
         float fo = mix(cFo(s0), cFo(s1 + 5.1), wph);
-        float foam = smoothstep(0.6, 0.76, fo + min(0.14, slope * 1.0)) * smoothstep(0.025, 0.08, slope);
-        foam = max(foam, smoothstep(0.55, 0.75, cF(mp * 0.9 + vec2(0.0, -uTime * 0.2))) * smoothstep(0.7, 0.95, u) * water * 0.6);
-        foam *= water;
+        float foam = smoothstep(0.56, 0.84, fo + min(0.12, slope * 0.7)) * smoothstep(0.05, 0.17, slope);
+        foam = max(foam, smoothstep(0.58, 0.8, cF(mp * 0.9 + vec2(0.0, -uTime * 0.2))) * smoothstep(0.72, 0.95, u) * 0.45);
+        // broken water is lace, not paint: threads round the bubbles, holes with the dark water in them, thicker only where it falls; far off, their average
+        float px = max(length(dFdx(mp)), length(dFdy(mp))), near = 1.0 - smoothstep(0.05, 0.22, px);
+        vec2 l0 = vec2(s0.x * 5.5, s0.y * 3.4), l1 = vec2(s1.x * 5.5, s1.y * 3.4) + 2.7;
+        float t0 = 1.0 - abs(cN(l0) * 2.0 - 1.0), t1 = 1.0 - abs(cN(l1) * 2.0 - 1.0), f0 = 1.0 - abs(cN(l0 * 2.7 + 4.1) * 2.0 - 1.0), f1 = 1.0 - abs(cN(l1 * 2.7 + 4.1) * 2.0 - 1.0);
+        float lace = mix(t0 * 0.6 + f0 * 0.4, t1 * 0.6 + f1 * 0.4, wph); lace = smoothstep(0.86 - 0.42 * foam, 1.02 - 0.3 * foam, lace);
+        foam *= mix(0.3, lace, near) * water;
         // colour: the bed through clear water at the edge, brown-green where it's deep; foam white; the wet bank dark
-        vec3 bed = vec3(0.16, 0.13, 0.09) * (0.8 + 0.4 * cN(mp * 1.7)), deepC = vec3(0.03, 0.042, 0.028); // tea-brown, green where it's deep
+        vec3 bed = vec3(0.16, 0.13, 0.09) * (0.8 + 0.4 * cN(mp * 1.7)), deepC = vec3(0.036, 0.037, 0.024); // tea-brown, an olive tinge where it's deep
         vec3 wc = mix(bed, deepC, smoothstep(0.0, 1.0, deep) * min(1.0, hw * 0.45 + 0.3));
-        wc = mix(wc, vec3(0.75, 0.78, 0.76) * (0.35 + 0.65 * uDay), foam);
+        wc = mix(wc, vec3(0.5, 0.505, 0.47) * (0.35 + 0.65 * uDay), foam * 0.9);
         float gr = cN(mp * 2.3), cob = smoothstep(0.55, 0.75, cN(mp * 3.7 + 11.0));      // sand, and cobbles in it
         vec3 bank = mix(mix(vec3(0.24, 0.205, 0.15), vec3(0.17, 0.16, 0.14), cob) * (0.8 + 0.35 * gr), vec3(0.07, 0.06, 0.045) * (0.75 + 0.5 * gr), wetB);
         diffuseColor.rgb = mix(bank, wc, water);
         diffuseColor.a = mix(max(bedZ * 0.7, wetB * 0.75), mix(0.5, 0.9, deep), water) * smoothstep(0.0, 1.0, ends + (cN(vec2(along * 0.2, vR.x)) - 0.5) * 0.3); // clear at the edge: the bed shows
-        diffuseColor.a = max(diffuseColor.a, foam * 0.9);`)
+        diffuseColor.a = max(diffuseColor.a, foam * 0.85);`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
         roughnessFactor = mix(mix(0.95, 0.6, wetB), mix(0.05, 0.4, foam), water);`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
@@ -104,7 +109,7 @@ export function createStreams(THREE, scene, WU, normals, data, o) {
           normal = normalize((viewMatrix * vec4(normalize(gW + wB * rip.x + wT * rip.y), 0.0)).xyz); }`);
     mirror(mat, sh, o.grab, 'water * (1.0 - foam)');
   };
-  mat.customProgramCacheKey = () => 'creek3';
+  mat.customProgramCacheKey = () => 'creek4';
   const meshes = [];
   for (const t of tiles.values()) {
     const g = new THREE.BufferGeometry();
