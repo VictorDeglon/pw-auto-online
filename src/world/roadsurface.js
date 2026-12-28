@@ -205,7 +205,7 @@ export class RoadSurface {
   onStreet(x, z, m = 0, not = -1) { return this.streetAt(x, z, m, not) >= 0; }
   streetAt(x, z, m = 0, not = -1) { // (its number, or -1)
     const gx = Math.floor((x - this.x0) / CELL), gz = Math.floor((z - this.z0) / CELL); if (gx < 0 || gz < 0 || gx >= this.nx || gz >= this.nz) return -1;
-    const o = gz * this.nx + gx, a = this.cells[o] - 1; if (a < 0) return -1; const M = this._multi.get(o), q = this._qs || (this._qs = {}), one = j => { const r = j === not ? null : this.roads[j]; if (!r || r[1] < 0 || r[1] > 5) return false; this._near(j, x, z, q); return q.d < this.hw(j, q.s) + m && !(this.spans && this.spans[j] && this.inSpan(j, q.s, -0.5)); };
+    const o = gz * this.nx + gx, a = this.cells[o] - 1; if (a < 0) return -1; const M = this._multi.get(o), q = this._qs || (this._qs = {}), one = j => { const r = j === not ? null : this.roads[j]; if (!r || r[1] < 0 || r[1] > 5) return false; this._near(j, x, z, q); return q.d < this.hw(j, q.s) + m && !this.bare(q) && !(this.spans && this.spans[j] && this.inSpan(j, q.s, -0.5)); };
     if (M === undefined) return one(a) ? a : -1; if (typeof M === 'number') { const u = M % 65536, v = Math.floor(M / 65536); return one(u) ? u : one(v) ? v : -1; } for (const j of M) if (one(j)) return j; return -1;
   }
   // the stretches of line p that lie on a street's asphalt: a drive's concrete stops at the street's edge, half a metre in under its gutter
@@ -659,6 +659,17 @@ export class RoadSurface {
     return best < 0 ? ri : best;
   }
   _past(j, q) { return this.len[j] > 1 && (q.s < 0.01 || q.s > this.len[j] - 0.01) && Math.abs((q.x - q.cx) * q.tx + (q.z - q.cz) * q.tz) > 0.02; } // out past road j's end (a bulb is all end: it has none)
+  // is q's spot out past the end of its road, where nothing of it is laid? A wide street that stops on a narrow one's middle line reaches out past its far side, a dead end all round.
+  // (Not where it goes on in another piece, nor a bulb.) query, surfaceAt and onRoad count it as road
+  bare(q) { return this._past(q.road, q) && Math.abs((q.x - q.cx) * q.tx + (q.z - q.cz) * q.tz) > 0.3 && this._cont(q.road, q.s > this.len[q.road] / 2 ? 1 : 0) < 0; }
+  // the road whose asphalt or walk is really laid at (x, z) or nearest it: as query, but for such ends; null if none is near
+  laidBy(x, z, out) {
+    const q = this.query(x, z, out); if (!q || !this.bare(q)) return q; const r = q.road; let j0 = -1, bs = 1e9; const o = this._qb || (this._qb = {});
+    for (const j of this._stripsBy(x, z) || []) { if (j === r) continue; this._near(j, x, z, o); if (this.bare(o) || (this.spans[j] && this.inSpan(j, o.s, -0.5))) continue; const e = o.d - this.hw(j, o.s) - this.sw[j]; if (e < bs) { bs = e; j0 = j; } }
+    return j0 < 0 ? null : this._near(j0, x, z, out || o);
+  }
+  // nothing laid at (x, z), though onRoad has it on a road
+  bareAt(x, z, m = 0) { const q = this.query(x, z); if (!q || !this.bare(q) || this.inFillet(x, z) || this.fillAt(x, z)) return false; const o = this.laidBy(x, z, this._ql2 || (this._ql2 = {})); return !o || o.d > this.hw(o.road, o.s) + this.sw[o.road] + m; }
   // road a has the junction, b gives way: the one that runs through where the other ends (in one piece, or on into the next piece of
   // its street), then the wider, then the first in the list
   _dom(a, b) { const G = this.given; if (G && !G[a] !== !G[b]) return !!G[a]; const o = this._over.has(a * 65536 + b); if (o !== this._over.has(b * 65536 + a)) return o; const la = this._link(a), lb = this._link(b); if (la !== lb) return lb; const wa = this._wide(a), wb = this._wide(b); return wa !== wb ? wa > wb : a < b; }
@@ -850,7 +861,7 @@ export class RoadSurface {
   // would hide it and stand you above it)
   apronStop(x, z, ri, lotAt) {
     if (!this._ready || !this._off(x, z, this.swMax + 0.3)) { const q = this.query(x, z, this._qs || (this._qs = {})); // (its own object: the caller's query stays put)
-      if (q && q.road !== ri && q.d <= this.hw(q.road, q.s) + this.sw[q.road] + 0.3) return true; if (this.pocketAt(x, z, 0.3)) return true; }
+      if (q && q.road !== ri && q.d <= this.hw(q.road, q.s) + this.sw[q.road] + 0.3 && !this.bare(q)) return true; if (this.pocketAt(x, z, 0.3)) return true; }
     return this.inFillet(x, z) || (!!lotAt && lotAt(x, z));
   }
   // outside Poway a strip that is stopped runs on to the very edge of what stops it (the ground between two carriageways, or a road and its frontage road): how far out that is
