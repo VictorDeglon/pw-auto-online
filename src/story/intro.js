@@ -13,9 +13,12 @@
 // createIntro(E) -> a show for playShow (src/story/cutscene.js). E: { THREE, scene, camera, R (the indoor range: src/guns/range.js), X
 // (src/guns/fx.js), K (src/world/setkit.js), people (src/humans.js), gun(id, fitted), GUNS, tune, createAction, sound: { gun(id, loud),
 // clip(name, loud, rate) }, flash(x, y, z, power, seconds), probe(place) -> what metal reflects there (RANGES.probe), volume() 0..1, song: false for no sound }
+// E.cut(kit) -> { list, cues, moves, bare }: other shots than these with the same people, hands and guns (the film before the game: tools/story/film). bare: no range about them, only R.P, R.rot and R.light
 // Places are in the range's own metres: x across, y up, z in from the front wall (src/guns/range.js R.P); a: which way someone
 // faces, 0 down range, a quarter turn is toward +x.
-import { handOf } from '../hands.js';
+import { handOf, rigArms, rounder } from '../hands.js';
+import { living, loose } from './living.js';
+import { live } from '../people/life.js';
 import { joinSkin, decodeLook, ITEMS } from '../wardrobe.js';
 export const SONG = { file: 'assets/music/Bad_Investment_intro.m4a', bpm: 138, first: -0.247, end: 58.2 };
 export const at = k => SONG.first + k * 60 / SONG.bpm, beatAt = t => (t - SONG.first) * SONG.bpm / 60;
@@ -39,10 +42,10 @@ export function createIntro(E) {
   const Z = new V3(0, 0, 1), UP = new V3(0, 1, 0), _v = new V3(), _w = new V3(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion();
 
   // ------------------------------------------------------------------ people
-  function person(skin) {
+  let people = 0; function person(skin) {
     const r = H.makeHuman(skin); if (!r) return null; r.ownAim = true; r.idleK = 'idle'; const own = new Map(); // their own copy of what they wear, lit by the room's lamps like everything else in here
     r.g.traverse(m => { if (!m.isMesh) return; m.frustumCulled = false; const one = q => { if (!own.has(q)) { const c = q.clone(); c.defines = { ...q.defines }; if (Object.hasOwn(q, 'onBeforeCompile')) { c.onBeforeCompile = q.onBeforeCompile; c.customProgramCacheKey = q.customProgramCacheKey; } own.set(q, R.light.patch(c)); }; return own.get(q); }; m.material = Array.isArray(m.material) ? m.material.map(one) : one(m.material); });
-    scene.add(r.g); const A = { r, x: 0, z: 0, a: 0, v: 0, y: 0, mode: null, aim: null, hand: null, left: null, dir: null, look: null, lookW: 1, gun: null, guns: {}, act: E.createAction({ rand: () => 0.5 }), cyc: 9, turn: 0, rel: null, one: false, own, brass: [] };
+    loose(THREE, r.g); if (!r.life) r.life = live(r.inst, { seed: 11 + people * 7 }); const arms = rigArms(THREE, r.g); r.g.traverse(m => { if (m.isSkinnedMesh) m.geometry = rounder(THREE, m.geometry, 2); }); scene.add(r.g); const A = { r, arms, pull: 0, open: 0, x: 0, z: 0, a: 0, v: 0, y: 0, mode: null, aim: null, hand: null, left: null, dir: null, look: null, lookW: 1, gun: null, guns: {}, act: E.createAction({ rand: () => 0.5 }), cyc: 9, turn: 0, rel: null, one: false, own, brass: [] }; A.live = living(THREE, A, H, { seed: 1 + people++ * 2.3 });
     r.gun.visible = false; return A;
   }
   function arm(A, id, fitted) { // what's in their hands
@@ -55,27 +58,29 @@ export function createIntro(E) {
     const B = H.bones(A.r), k = A.r.recoil || 0; A.r.g.updateMatrixWorld(true); dd.copy(d); dd.y += k * 0.1; dd.normalize(); left.crossVectors(UP, dd).normalize(); up.crossVectors(dd, left); B.ru.getWorldPosition(g1); B.lu.getWorldPosition(g2); g1.lerp(g2, 0.47); g1.y = Math.max(g1.y, g2.y); g1.addScaledVector(dd, 0.43 - k * 0.05).addScaledVector(UP, 0.105 + k * 0.012).addScaledVector(left, -0.012);
     H.reach(B.ru, B.rf, B.rh, g1, pole.copy(UP).multiplyScalar(-1).addScaledVector(left, -0.55)); g2.copy(g1).addScaledVector(left, 0.062).addScaledVector(up, -0.035).addScaledVector(dd, 0.0); H.reach(B.lu, B.lf, B.lh, g2, pole.copy(UP).multiplyScalar(-1).addScaledVector(left, 0.55)); carry(A, dd); A.r.recoil = Math.max(0, k);
   }
-  function hands(A, other) { // each hand closed on what it holds; other: how the left one does, if it does
-    const B = H.bones(A.r), q = A.gun, h = A.hands || (A.hands = { r: handOf(THREE, B.rh), l: handOf(THREE, B.lh) }), U = q.U.hand || [HOLD[q.id].grip, -0.03], spin = A.turn && Math.abs(Math.sin(A.turn / 2)) > 0.02; A.r.g.updateMatrixWorld(true);
-    if (h.r) { const on = spin ? q.g.parent : q.g, how = spin ? 'loose' : 'grip'; left.set(1, 0, 0).applyQuaternion(A.r.g.getWorldQuaternion(_q)); H.reach(B.ru, B.rf, B.rh, h.r.wrist(on, how, null, g1), pole.copy(UP).multiplyScalar(-1).addScaledVector(left, -0.4)); h.r.hold(on, how); }
-    if (h.l && other) { H.reach(B.lu, B.lf, B.lh, h.l.wrist(q.g, other, other === 'under' ? U : null, g1), pole.copy(UP).multiplyScalar(-1).addScaledVector(left, 0.3)); h.l.hold(q.g, other); }
+  function hands(A, other) { // each hand closed on what it holds (src/hands.js); other: how the left one does, if it does
+    const B = H.bones(A.r), q = A.gun, h = grips(A), U = other === 'under' ? q.U.hand || [HOLD[q.id].grip, -0.03] : null, spin = A.turn && Math.abs(Math.sin(A.turn / 2)) > 0.02; A.r.g.updateMatrixWorld(true); left.set(1, 0, 0).applyQuaternion(A.r.g.getWorldQuaternion(_q));
+    if (h.r) { const on = spin ? q.g.parent : q.g; if (spin) h.r.solve(q.g, 'grip'); on.userData.holds ||= q.g.userData.holds; H.reach(B.ru, B.rf, B.rh, h.r.wrist(on, 'grip', null, g1), pole.copy(UP).multiplyScalar(-1).addScaledVector(left, -0.4)); h.r.hold(on, 'grip', null, { pull: spin ? 1 : A.pull, open: spin ? 0.8 : A.open }); }
+    if (h.l && other) { A.leftBusy = true; H.reach(B.lu, B.lf, B.lh, h.l.wrist(q.g, other, U, g1), pole.copy(UP).multiplyScalar(-1).addScaledVector(left, 0.3)); h.l.hold(q.g, other, U); }
   }
-  const bent = A => A.bent || (A.bent = (() => { const B = H.bones(A.r), f = n => A.r.inst.getObjectByName(n); return [B.sp, B.ru, B.rf, B.rh, B.lu, B.lf, B.lh, f('Bip01_Neck'), f('Bip01_Head'), ...[B.rh, B.lh].flatMap(b => { const h = handOf(THREE, b); return h ? h.bones.slice(1) : []; })].filter(Boolean).map(b => ({ b, q: null })); })());
+  const grips = A => { const B = H.bones(A.r); return A.hands || (A.hands = { r: handOf(THREE, B.rh, A.r.g), l: handOf(THREE, B.lh, A.r.g) }); };
+  const bent = A => A.bent || (A.bent = (() => { const B = H.bones(A.r), f = n => A.r.inst.getObjectByName(n); return [...A.live.bones, B.sp, B.ru, B.rf, B.rh, B.lu, B.lf, B.lh, f('Bip01_Neck'), f('Bip01_Head'), ...Object.values(grips(A)).flatMap(h => h ? h.bones.slice(1) : [])].filter(Boolean).map(b => ({ b, q: null })); })());
   function pose(A, dt) {
     if (!A) return; const r = A.r, B = H.bones(r); for (const o of bent(A)) if (o.q) o.b.quaternion.copy(o.q); // (a clip that holds a bone still doesn't write it again: turns would pile up)
     r.g.position.copy(P(A.x, 0.013 + A.y, A.z)); r.g.rotation.y = R.rot - A.a; H.animHuman(r, A.v, dt, A.mode === 'up' ? 'hands' : A.mode); for (const o of bent(A)) (o.q || (o.q = new THREE.Quaternion())).copy(o.b.quaternion); if (A.mode === 'up') H.handsUp(r);
-    if (A.look) H.glance(r, W(A.look), A.lookW); const q = A.gun;
+    if (A.look) H.glance(r, W(A.look), A.lookW); A.live.before(dt); if (A.also) A.also(A, dt); grips(A); A.leftBusy = false; const q = A.gun;
     if (q) { A.cyc += dt; A.act.step(dt, { G: q.G, T: q.T, U: q.U, cyc: A.cyc, dry: false, R: A.rel, rounds: 5, down: A.cyc < 0.09, aiming: false, still: 1, low: false, cd: 0.1 }); r.recoil = A.act.arm * 1.4; q.g.rotation.set(-(A.act.flip || 0) * 1.5 - A.turn, 0, A.act.roll || 0); }
     if (A.hand) { H.reach(B.ru, B.rf, B.rh, W(A.hand), dirW(...(A.elbow || [0, -1, 0]))); if (q) { carry(A, A.dir ? dirW(...A.dir) : dirW(Math.sin(A.a), -0.2, Math.cos(A.a))); hands(A, null); } }
-    else if (q && (A.aim || A.rel)) { B.ru.getWorldPosition(_v); const d = A.aim ? W(A.aim).sub(_v).normalize() : dirW(Math.sin(A.a), -0.12, Math.cos(A.a)).normalize(); if (q.id === 'pistol' && !A.one && !A.hip && !A.rel) both(A, d); else H.holdWeapon(r, d, { ...HOLD[q.id], ...(A.one ? { twoHand: false, pose: 'one' } : A.hip ? { pose: 'hip' } : {}), dt, reload: A.rel ? A.rel.t / A.rel.dur : undefined, well: q.U.well }); hands(A, A.rel || A.left ? null : q.id !== 'pistol' ? 'under' : A.one || A.hip ? null : 'cup'); if (A.act.hands) A.act.hands(q.g, B.lh, A.rel); }
+    else if (q && (A.aim || A.rel)) { B.ru.getWorldPosition(_v); const d = A.aim ? W(A.aim).sub(_v).normalize().addScaledVector(UP, A.drift ? A.drift[1] : 0) : dirW(Math.sin(A.a), -0.12, Math.cos(A.a)).normalize(); if (q.id === 'pistol' && !A.one && !A.hip && !A.rel) both(A, d); else H.holdWeapon(r, d, { ...HOLD[q.id], ...(A.one ? { twoHand: false, pose: 'one' } : A.hip ? { pose: 'hip' } : {}), dt, reload: A.rel ? A.rel.t / A.rel.dur : undefined, well: q.U.well }); hands(A, A.rel || A.left ? null : q.id !== 'pistol' ? 'under' : A.one || A.hip ? null : 'cup'); if (A.act.hands) A.act.hands(q.g, B.lh, A.rel); }
     else if (q) { H.holdWeapon(r, null, { dt }); hands(A, null); }
     if (A.left) H.reach(B.lu, B.lf, B.lh, W(A.left), dirW(...(A.elbowL || [0, -1, 0])));
+    if (A.rel && q) A.leftBusy = true; if (A.after) A.after(A, dt); A.live.after(dt); if (A.arms) A.arms.step();
     for (let i = A.brass.length - 1; i >= 0; i--) if ((A.brass[i] -= dt) <= 0) { A.brass.splice(i, 1); const e = q && q.U.eject; if (e) { const p = q.g.localToWorld(_v.copy(e)).clone(), s = new V3(-1, 0, 0).applyQuaternion(q.g.getWorldQuaternion(_q)); X.casing(p, s.multiplyScalar(rand(1.5, 2.4)).add(_w.set(rand(-0.3, 0.3), rand(1.3, 2.1), rand(-0.3, 0.3))), q.G.casing[0], q.G.casing[1], q.G.casing[2] || 0); } }
   }
   const muzzleOf = A => A.gun.g.localToWorld(_v.copy(A.gun.U.muzzle)).clone();
   // one shot, at a place in the room (or along the barrel): flash, kick, brass, and the round goes where it goes
   function fire(A, to, o = {}) {
-    if (!A || !A.gun) return; const q = A.gun, m = muzzleOf(A), d = to ? W(to).sub(m).normalize() : new V3(0, 0, 1).applyQuaternion(q.g.getWorldQuaternion(_q)); A.act.fire(q.G, q.T, 1); A.cyc = 0; if (q.G.casing) A.brass.push(A.act.ejectAt(q.G, q.U));
+    if (!A || !A.gun) return; const q = A.gun, m = muzzleOf(A), d = to ? W(to).sub(m).normalize() : new V3(0, 0, 1).applyQuaternion(q.g.getWorldQuaternion(_q)); A.act.fire(q.G, q.T, 1); A.cyc = 0; A.live.kick(o.kick ?? 1); if (q.G.casing) A.brass.push(A.act.ejectAt(q.G, q.U));
     const near = o.near ?? 1; X.muzzle(m, d, q.G.flash * 0.62 * (o.big || 1) * near, false, q.U.device || 'bare', q.g); E.flash(m.x + d.x * 0.6, m.y + d.y * 0.6 + 0.15, m.z + d.z * 0.6, 4 * (o.big || 1) * near, 0.09); shake = Math.max(shake, o.shake ?? 0.5); if (R.life.shot) R.life.shot(); else if (R.shot) R.shot();
     if (o.sheet) { const [i, x, y] = o.sheet, it = sheet(i); it.punch(x, -it.h / 2 + y, 0.0078); it.v += 0.12; it.tv += x * 1.5; }
   }
@@ -275,19 +280,21 @@ export function createIntro(E) {
   ].sort((a, b) => a[0] - b[0]);
   function volley(k = 1) { for (const A of [C(), B()]) { pose(A, 0); fire(A, null, { big: 1.5, shake: 1.3 * k }); } sound.gun('shotgun', k); sound.gun('rifle', 0.7 * k); }
 
+  let cut = null; if (E.cut) { cut = E.cut({ THREE, scene, R, X, K, H, D, P, W, C, B, T, dirW, toRoom, stand, walk, shooter, watcher, arm, fire, pose, hole, hung, blank, sheet, muzzleOf, flash: E.flash, sound, lx, home, target, spot, GOLD, GUNS, LANE, AWAY, clamp, lerp, ease, out, part, mix, facing, rand, lay, UP }); LIST.splice(0, 1e9, ...cut.list); CUES.splice(0, 1e9, ...cut.cues.sort((a, b) => a[0] - b[0])); }
   // ------------------------------------------------------------------ the clock and the picture
   const STEPS = [...LIST.map(([a, b, o]) => ({ k: a, a, b, o })), ...CUES.map(([k, f]) => ({ k, f }))].sort((p, q) => p.k - q.k || (p.f ? 1 : 0) - (q.f ? 1 : 0));
   function step(k, dt) { // to beat k; what falls between is done in its order, nothing twice, nothing missed
     while (cue < STEPS.length && STEPS[cue].k <= k) { const s = STEPS[cue++]; if (s.f) s.f(); else { shot = s; slow = s.o.slow || 1; if (s.o.enter) s.o.enter(); if (s.o.tick) s.o.tick(s.k, 0, 0); } }
     if (!shot) return; const u = part(k, shot.a, shot.b), d = Math.min(dt, 0.1) * slow; if (shot.o.tick) shot.o.tick(k, u, d); for (const A of [D.cowboy, D.suit, D.clerk]) pose(A, d);
-    { // the neon: three tries, then it holds; the red lamp turns twice a bar. Their light is painted: a sheet of it over the wall, a little on the people (a real lamp this near burns machined metal white)
+    if (D.glow && D.beacon) { // the neon: three tries, then it holds; the red lamp turns twice a bar. Their light is painted: a sheet of it over the wall, a little on the people (a real lamp this near burns machined metal white)
       const n = blackout ? 0 : k < 11 ? 0.04 : k < 11.5 ? (Math.floor(k * 16) % 3 ? 0.15 : 1) : k < 11.75 ? 0.2 : 1, s = strobe && !blackout ? Math.max(0, Math.cos((k % 1) * Math.PI * 2)) ** 3 : 0; D.glow.color.copy(D.glowC).multiplyScalar(n); D.beacon.material.color.setRGB(0.2 + s * 9, 0.01 + s * 0.25, 0.01 + s * 0.12);
       D.pink.material.opacity = n; D.red.material.opacity = s; D.pink.visible = n > 0.01; D.red.visible = D.red2.visible = s > 0.01;
       for (const A of [D.cowboy, D.suit, D.clerk]) if (A) { const p = n * 0.05 * clamp(1.6 - A.z * 0.42, 0, 1), q = s * 0.16; for (const m of A.own.values()) if (m.emissive) { if (m.map && m.emissiveMap !== m.map && !m.userData.lit) { m.userData.lit = true; m.emissiveMap = m.map; m.needsUpdate = true; } if (m.userData.lit) { m.emissive.setRGB(p + q, p * 0.25 + q * 0.06, p * 0.5 + q * 0.03); m.emissiveIntensity = 1; } } } }
     // the camera: a hand holds it; a shot knocks it; a kick pushes it in
     const [e, l, fov, roll = 0] = shot.o.cam(k, u), t = at(k), a = W(e), b = W(l), n = (f, p) => Math.sin(t * f + p) * 0.6 + Math.sin(t * f * 2.3 + p * 2) * 0.4, far = a.distanceTo(b); shake *= Math.exp(-Math.min(dt, 0.1) * 9);
+    if (cut && cut.steady) { cam = { pos: [a.x, a.y, a.z], look: [b.x, b.y, b.z], fov, roll, far }; return; }
     a.x += n(1.7, 1) * 0.004; a.y += n(1.3, 2) * 0.004 + shake * n(61, 0) * 0.012; b.x += (n(1.1, 3) * 0.004 + shake * n(53, 1) * 0.011) * far; b.y += (n(1.5, 4) * 0.004 + shake * n(47, 2) * 0.013) * far;
-    let push = 0; for (const q of KICKS) if (k >= q && k < q + 2) push = Math.exp(-(k - q) * 3.4); cam = { pos: [a.x, a.y, a.z], look: [b.x, b.y, b.z], fov: fov * (1 - 0.045 * push), roll }; cam.far = far;
+    let push = 0; for (const q of cut ? cut.kicks || [] : KICKS) if (k >= q && k < q + 2) push = Math.exp(-(k - q) * 3.4); cam = { pos: [a.x, a.y, a.z], look: [b.x, b.y, b.z], fov: fov * (1 - 0.045 * push), roll }; cam.far = far;
   }
   const I = {
     set: D, cuts: LIST.map(([a, b]) => [a, b]), get beat() { return beatAt(last); }, get far() { return cam ? cam.far : 5; },
@@ -295,11 +302,11 @@ export function createIntro(E) {
     async ready() {
       const skin = s => { if (!Array.isArray(s)) return s; const L = decodeLook(''); L.glasses = [ITEMS.glasses.findIndex(q => q.id === s[1]), 0]; return joinSkin(s[0], L); }; await Promise.all([CAST.cowboy, CAST.suit[0], CAST.clerk].map(n => H.ensureAvatar(n))); if (H.loadExtraClips) await H.loadExtraClips();
       { const q = E.probe && E.probe(P(3.6, 1, 3)); if (q) { D.probe = q; D.lamps = q.glow; q.glow = 9; } } // the lamps in polished brass: seen this close they'd burn it white
-      build(); D.cowboy = person(CAST.cowboy); D.suit = person(skin(CAST.suit)); D.clerk = person(CAST.clerk); if (!D.cowboy || !D.suit) { I.free(); return false; }
-      D.packed = [['pistol', { finish: 2 }, -0.12, 0.05], ['pistol', { finish: 3 }, 0.09, 0.055], ['pistol', { finish: 0, muzzle: 1 }, -0.03, -0.07]].map(([id, o, x, z]) => { const g = E.gun(id, o); g.rotation.set(0, Math.PI / 2, -Math.PI / 2, 'YXZ'); g.position.set(x, 0.092, z); g.visible = false; D.bag.add(g); return g; });
-      for (const A of [D.cowboy, D.suit, D.clerk]) if (A) { stand(A, 4, 2.5, 0); for (const m of ['idle', 'walk', 'aim', 'laugh', 'listen', 'bored', 'look', 'text', 'hands', 'talk']) for (let i = 0; i < 40; i++) { H.animHuman(A.r, m === 'walk' ? 1.4 : 0, 0.02, m === 'walk' || m === 'idle' ? null : m); if (A.r.cur === m || i > 3 && A.r.actions[m]) break; } } // every move made now, not in the middle of a bar
+      if (!cut || !cut.bare) build(); D.cowboy = person(CAST.cowboy); D.suit = person(skin(CAST.suit)); D.clerk = cut ? null : person(CAST.clerk); if (!D.cowboy || !D.suit) { I.free(); return false; }
+      D.packed = cut ? [] : [['pistol', { finish: 2 }, -0.12, 0.05], ['pistol', { finish: 3 }, 0.09, 0.055], ['pistol', { finish: 0, muzzle: 1 }, -0.03, -0.07]].map(([id, o, x, z]) => { const g = E.gun(id, o); g.rotation.set(0, Math.PI / 2, -Math.PI / 2, 'YXZ'); g.position.set(x, 0.092, z); g.visible = false; D.bag.add(g); return g; });
+      for (const A of [D.cowboy, D.suit, D.clerk]) if (A) { stand(A, 4, 2.5, 0); for (const m of ['idle', 'walk', 'aim', 'laugh', 'listen', 'bored', 'look', 'text', 'hands', 'talk', ...(cut && cut.moves || [])]) for (let i = 0; i < 40; i++) { H.animHuman(A.r, m === 'walk' ? 1.4 : 0, 0.02, m === 'walk' || m === 'idle' ? null : m); if (A.r.cur === m || i > 3 && A.r.actions[m]) break; } } // every move made now, not in the middle of a bar
       arm(D.cowboy, 'pistol', GOLD); arm(D.cowboy, 'shotgun', {}); arm(D.suit, 'pistol', GOLD); arm(D.suit, 'rifle', { optic: 1 }); arm(D.cowboy, null); arm(D.suit, null);
-      D.was = R.lanes.map(L => L.d); for (const i of [1, 3]) sheet(i).fresh(); blank(LANE);
+      D.was = R.lanes.map(L => L.d); if (!cut || !cut.bare) { for (const i of [1, 3]) sheet(i).fresh(); blank(LANE); } if (cut && cut.ready) cut.ready();
       if (E.song !== false) { el = new Audio(); el.preload = 'auto'; el.src = SONG.file; await new Promise(r => { el.oncanplaythrough = el.onerror = r; setTimeout(r, 8000); el.load(); }); }
       return true;
     },
@@ -312,7 +319,7 @@ export function createIntro(E) {
     free() {
       if (D.probe) { D.probe.glow = D.lamps; D.probe = null; }
       for (const A of [D.cowboy, D.suit, D.clerk]) if (A) { scene.remove(A.r.g); H.freeHuman(A.r); for (const m of A.own.values()) m.dispose(); } D.cowboy = D.suit = D.clerk = null; for (const g of [D.set, D.fly, D.toss]) if (g) scene.remove(g);
-      if (D.was) for (const i of [1, 2, 3]) sheet(i).fresh(); if (D.was) R.lanes.forEach((L, i) => { L.d = L.go = D.was[i]; L.v = 0; });
+      if (D.was && D.was.length) for (const i of [1, 2, 3]) sheet(i).fresh(); if (D.was) R.lanes.forEach((L, i) => { L.d = L.go = D.was[i]; L.v = 0; });
     },
   };
   return I;
