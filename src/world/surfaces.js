@@ -455,11 +455,11 @@ function lineMaterial(THREE, U, set, old) {
           if (lum > 0.4) {
             float stone; asScan(wp, dz, stone); float ax = vGuv.x * 7.0, al = vGuv.y * 7.0, road = step(vGuv.x, 100.0), lp = abs(fract(ax / 3.5) - 0.5) * 3.5, track = mix(0.6, smoothstep(0.4, 0.7, lp) * (1.0 - smoothstep(1.1, 1.5, lp)), road), fade = smoothstep(5.0, 30.0, dz); // (far off, the flakes' average)
             // how thick it still lies: thin where tyres run and where it is old, gone from the tips of the stones first
-            float f1 = wFlake(wp, 0.62), f2 = wFlake(wp.yx, 0.17), f3 = wFlake(wp, 5.3), f4 = wFlake(wp, 1.7), f5 = sFbm(wp * 0.21 + 60.0), share = 0.17 + 0.3 * smoothstep(0.35, 0.7, rw.x) * (0.4 + f3) + 0.26 * track * f3 + 0.36 * smoothstep(0.46, 0.68, f5);
+            float f1 = wFlake(wp, 0.62), f2 = wFlake(wp.yx, 0.17), f3 = wFlake(wp, 5.3), f4 = wFlake(wp, 1.7), f5 = sFbm(wp * 0.21 + 60.0), share = 0.07 + 0.14 * smoothstep(0.35, 0.7, rw.x) * (0.4 + f3) + 0.13 * track * f3 + 0.3 * smoothstep(0.58, 0.74, f5);
             float ed = min(vEd.x, min(vEd.y, vEd.z)) - 0.012 * f1 - 0.007 * f2, coat = f1 * 0.5 + f2 * 0.3 - 0.13 * stone + 0.2 * clamp(ed / 0.05, 0.0, 1.0), skin = smoothstep(-0.02, 0.09, coat - share);
             a = mix(skin, 1.0 - share * 0.62, fade) * smoothstep(-0.5, 0.5, ed / max(px * 0.6, 0.0025));
             vec2 wq = mat2(0.94, 0.34, -0.34, 0.94) * wp, ck = wCrack(wq, 7.3, (rw.x * 0.8 * (1.0 - 0.65 * rw.y) + 0.04) * rw.z); a *= 1.0 - ck.x; // a crack in the street is a crack in its paint
-            if (road > 0.5 && dz < 170.0) { vec2 g; float tone; vec4 cr = rCracks(wp, ax, al, clamp(rw.x * 0.8 + 0.12, 0.0, 1.0) * (0.35 + 0.65 * rw.z), rw, g, tone); a *= 1.0 - max(cr.x, 0.96 * cr.y); c *= 1.0 - 0.25 * cr.z; }
+            if (road > 0.5 && dz < 170.0) { vec2 g; float tone; vec4 cr = rCracks(wp, ax, al, clamp(rw.x * 0.8 + 0.12, 0.0, 1.0) * (0.35 + 0.65 * rw.z), rw, g, tone); a *= 1.0 - max(cr.x, 0.7 * cr.y); c *= 1.0 - 0.25 * cr.z; }
             // the years on it: greyed by the sun, a film of rubber and oil dragged along by tyres, dust in the hollows between the stones, drips
             float film = smoothstep(0.4, 0.85, wFlake(vec2(vGuv.x * 9.0, vGuv.y * 1.1) + wp * (1.0 - road) * 0.4, 1.0)), gr = 0.2 + 0.32 * film * (0.4 + 0.6 * track) + 0.3 * smoothstep(0.4, 0.7, sFbm(wp * 0.6 + 21.0)) + 0.14 * f3 + 0.16 * smoothstep(0.0, -0.8, stone);
             c = mix(c, vec3(dot(c, vec3(0.3, 0.6, 0.1))), 0.1 + 0.14 * rw.x); c *= 0.86 * (0.86 + 0.24 * f4) * (1.0 + 0.16 * stone); c = mix(c, vec3(0.115, 0.1, 0.08), clamp(gr, 0.0, 0.75)); c = mix(c, vec3(0.05), 0.5 * smoothstep(0.86, 0.96, wFlake(wp, 3.1)) * track);
