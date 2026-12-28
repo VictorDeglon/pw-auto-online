@@ -2,7 +2,7 @@
 // and filled here too), cut off just over your head, and every spot you can walk to measured against where your feet go there
 // (standAt). Then every trunk and stone round about is walked into. Runs in the loaded game (run.mjs --only stand, or --repl):
 //   const m = await import('/tools/worldcheck/stand.js'); await m.stand([['name', x, z, half = 24, up = 0], ...])
-// float: the ground drawn is that far under your feet (you walk on air); sink: that far over them (you wade in it); hole: nothing drawn.
+// body: your body is drawn more than 12 cm off where the game has you. float: the ground drawn is that far under your feet (you walk on air); sink: that far over them (you wade in it); hole: nothing drawn.
 // through: something drawn half a metre to a metre and a half high there that doesn't stop you. pass: a trunk or stone you can walk
 // into by more than 12 cm. ghost: a wall, fence or box that stops you (its outline, every 2 m) with nothing drawn within 15 cm of it.
 export const FLOAT = 0.08, SINK = 0.08;
@@ -19,11 +19,12 @@ async function enter(G) { // past the title and the way in, once
 export async function goTo(G, x, z, ms = 420000) { // stand there and step the game until what streams in has arrived; -1: it never did
   await enter(G); const t0 = performance.now(), R = G.renderer, O = G.OUTER, there = () => Math.hypot(G.player.pos.x - x, G.player.pos.z - z) < 60, on = async (n, t) => { G.setPaused(false); G.step(n, 1 / 60); await wait(t); };
   G.placeAt({ x, z, rot: 0 }); while (!(there() && (!O || !O.builtAt || O.builtAt(x, z)))) { if (performance.now() - t0 > ms) return -1; await on(1, 20); if (!there()) G.placeAt({ x, z, rot: 0 }); } /* (the game holds you there while it loads, and puts you back when it takes too long: ask again) */
-  if (G.buildNear) await G.buildNear(x, z, 90); let same = 0, last = -1; while (performance.now() - t0 < ms && same < 12) { await on(4, 15); const q = R.info.memory.geometries; same = Math.abs(q - last) < 6 ? same + 1 : 0; last = q; }
+  if (G.buildNear) await G.buildNear(x, z, 90); for (let k = 0; k < 600 && G.nature.left && G.nature.left(x, z, 120); k++) await on(1, 200); /* (what grows round about) */ let same = 0, last = -1; while (performance.now() - t0 < ms && same < 12) { await on(4, 15); const q = R.info.memory.geometries; same = Math.abs(q - last) < 6 ? same + 1 : 0; last = q; }
   G.setPaused(true); return Math.round(performance.now() - t0);
 }
 export function reader(G) {
-  const T = G.THREE, R = G.renderer, lost = () => { if (R.getContext().isContextLost()) throw new Error('the graphics context is lost: nothing drawn can be measured'); }, rt = new T.WebGLRenderTarget(PX, PX, { type: T.HalfFloatType }); rt.depthTexture = new T.DepthTexture(PX, PX, T.FloatType);
+  const T = G.THREE, R = G.renderer; if (!R.__wasLost) { R.__wasLost = { n: 0 }; R.domElement.addEventListener('webglcontextlost', () => R.__wasLost.n++); }
+  const n0 = R.__wasLost.n, lost = () => { if (R.getContext().isContextLost() || R.__wasLost.n !== n0) throw new Error('the graphics context is lost: nothing drawn can be measured'); }, rt = new T.WebGLRenderTarget(PX, PX, { type: T.HalfFloatType }); rt.depthTexture = new T.DepthTexture(PX, PX, T.FloatType);
   const out = new T.WebGLRenderTarget(PX, PX, { type: T.FloatType, format: T.RGBAFormat, minFilter: T.NearestFilter, magFilter: T.NearestFilter });
   const quad = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { t: { value: rt.depthTexture } }, vertexShader: 'varying vec2 v; void main() { v = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: 'uniform sampler2D t; varying vec2 v; void main() { gl_FragColor = vec4(texture2D(t, v).r); }' })), qs = new T.Scene(); quad.frustumCulled = false; qs.add(quad);
   const cam = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1), px = new Float32Array(PX * PX * 4); cam.rotation.x = -Math.PI / 2; cam.matrixAutoUpdate = true;
@@ -65,19 +66,19 @@ function soup(G, x, z, R) {
 export async function stand(spots, { move = true, names = 3, log = () => { } } = {}) {
   const G = window.__gtp, A = window.__gtpAudit, P = G.player, rd = reader(G), rows = [];
   try { for (const [name, x, z, half = 24, up = 0] of spots) {
-    const ms = move ? await goTo(G, x, z) : 0; if (ms < 0) { log(`${name}: its ground never came`); rows.push({ name, x, z, late: true }); continue; } const yWas = P.pos.y, row = { name, x, z, ms, n: 0, float: 0, sink: 0, hole: 0, through: 0, worst: [] }, W = [];
+    const ms = move ? await goTo(G, x, z) : 0; if (ms < 0) { log(`${name}: its ground never came`); rows.push({ name, x, z, late: true }); continue; } const yWas = P.pos.y, row = { name, x, z, ms, n: 0, float: 0, sink: 0, hole: 0, through: 0, body: 0, worst: [] }, W = [];
     // where you stand, every half metre or so, where nothing stops you
     const N = PX / STEP, S = new Float32Array(N * N), at = (i, j) => [x + ((i * STEP + STEP / 2 + 0.5) / PX * 2 - 1) * half, z - ((j * STEP + STEP / 2 + 0.5) / PX * 2 - 1) * half], q = { x: 0, y: 0, z: 0 };
-    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const [X, Z] = at(i, j); P.pos.y = (G.groundAt(X, Z) || 0) + up; S[j * N + i] = A.standAt(X, Z); }
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const [X, Z] = at(i, j); P.pos.y = (G.groundAt(X, Z) || 0) + up; const y = A.playerGround(X, Z), b = S[j * N + i] = A.bodyAt(X, Z, y); if (Math.abs(b - y) > 0.12) { row.body++; if (!row.apart || Math.abs(b - y) > Math.abs(row.apart[2])) row.apart = [r2(X), r2(Z), r2(b - y)]; } }
     // the plane they lie on, a head's height over them
     let sx = 0, sz = 0, sy = 0, xx = 0, zz = 0, xz = 0, xy = 0, zy = 0; for (let k = 0; k < N * N; k++) { const [X, Z] = at(k % N, Math.floor(k / N)), u = X - x, v = Z - z, y = S[k]; sx += u; sz += v; sy += y; xx += u * u; zz += v * v; xz += u * v; xy += u * y; zy += v * y; } const D = xx * zz - xz * xz, a = (xy * zz - zy * xz) / D, b = (zy * xx - xy * xz) / D, c0 = sy / (N * N) - a * x - b * z;
     const R = []; for (let k = 0; k < N * N; k++) { const [X, Z] = at(k % N, Math.floor(k / N)); R.push(S[k] - (a * X + b * Z + c0)); } const rs = R.slice().sort((p, r) => p - r), hi = rs[Math.floor(rs.length * 0.98)];
     const back = hideSoft(G); let see, Q; const plane = [a, b, c0 + hi + HEAD]; try { see = rd.shoot(G.scene, x, z, half, plane); Q = soup(G, x, z, half + 1); } catch (e) { back(); throw e; }
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const k = j * N + i, [X, Z] = at(i, j), y = S[k]; if (R[k] > hi + HEAD - 0.3) continue; q.x = X; q.y = y; q.z = Z; if (A.collideCircle(q, 0.3) && Math.hypot(q.x - X, q.z - Z) > 0.01) continue; row.n++;
       const h = see(i * STEP + STEP / 2, j * STEP + STEP / 2); if (h === null) { row.hole++; W.push(['hole', X, Z, 9, i * STEP + STEP / 2, j * STEP + STEP / 2, k]); continue; } const d = h - y; if (d < -FLOAT) { row.float++; W.push(['float', X, Z, d, i * STEP + STEP / 2, j * STEP + STEP / 2, k]); } else if (d > SINK && d < 0.5) { row.sink++; W.push(['sink', X, Z, d, i * STEP + STEP / 2, j * STEP + STEP / 2, k]); } else if (d >= 0.5 && d < 1.5) { row.through++; W.push(['through', X, Z, d, i * STEP + STEP / 2, j * STEP + STEP / 2, k]); } }
-    W.sort((p, r) => Math.abs(r[3]) - Math.abs(p[3])); const seen = []; for (const kind of ['float', 'sink', 'hole', 'through']) { let n = 0; for (const w of W) { if (w[0] !== kind || seen.some(s => Math.hypot(s[1] - w[1], s[2] - w[2]) < 5)) continue; seen.push(w); P.pos.y = G.groundAt(w[1], w[2]) + up; const y = A.standAt(w[1], w[2]); row.worst.push({ kind, x: r2(w[1]), z: r2(w[2]), d: r2(w[3]), feet: r2(y), drawn: Q.down(w[1], y + 1.7, w[2]), by: kind !== 'hole' && n < 1 ? culprit(G, () => rd.shoot(G.scene, x, z, half, plane)(w[4], w[5]), w[1], w[2], w[3] + S[w[6]]) : '' }); if (++n >= names) break; } }
+    W.sort((p, r) => Math.abs(r[3]) - Math.abs(p[3])); const seen = []; for (const kind of ['float', 'sink', 'hole', 'through']) { let n = 0; for (const w of W) { if (w[0] !== kind || seen.some(s => Math.hypot(s[1] - w[1], s[2] - w[2]) < 5)) continue; seen.push(w); P.pos.y = G.groundAt(w[1], w[2]) + up; const y = A.bodyAt(w[1], w[2], A.playerGround(w[1], w[2])); row.worst.push({ kind, x: r2(w[1]), z: r2(w[2]), d: r2(w[3]), feet: r2(y), drawn: Q.down(w[1], y + 1.7, w[2]), by: kind !== 'hole' && n < 3 ? culprit(G, () => rd.shoot(G.scene, x, z, half, plane)(w[4], w[5]), w[1], w[2], w[3] + S[w[6]]) : '' }); if (++n >= names) break; } }
     back();
-    P.pos.y = yWas; Object.assign(row, bump(G, A, x, z, half), ghosts(G, A, Q, x, z, half, up)); rows.push(row); if (window.__rows) window.__rows.push(row); log(`${name}: ${row.n} spots, float ${row.float}, sink ${row.sink}, hole ${row.hole}, through ${row.through}; ${row.trees} trees ${row.stones} stones, pass ${row.pass}; ${row.edges} walls, ghost ${row.ghost}`); await wait(0);
+    P.pos.y = yWas; Object.assign(row, bump(G, A, x, z, half), ghosts(G, A, Q, x, z, half, up)); rows.push(row); if (window.__rows) window.__rows.push(row); log(`${name}: ${row.n} spots, float ${row.float}, sink ${row.sink}, hole ${row.hole}, through ${row.through}, body off ${row.body}; ${row.trees} trees ${row.stones} stones, pass ${row.pass}; ${row.edges} walls, ghost ${row.ghost}`); await wait(0);
   } } finally { rd.free(); }
   return rows;
 }
