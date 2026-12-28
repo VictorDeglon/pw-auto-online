@@ -90,10 +90,10 @@ async function main() {
     await cdp.send('Page.addScriptToEvaluateOnNewDocument', { source: (opt('tex') ? `{ const P = WebGL2RenderingContext.prototype, g = P.getParameter; P.getParameter = function (k) { return k === 3379 ? ${+opt('tex')} : g.call(this, k); }; }\n` : '') + `addEventListener('webglcontextlost', e => { window.__glLost = (window.__glLost || 0) + 1; const m = document.getElementById('loadmsg'); console.error('the graphics context was lost at "' + (m ? m.textContent : '') + '": ' + (e.statusMessage || 'no reason given')); }, true)` }, S);
     log('loading', url); const t0 = Date.now();
     await cdp.send('Page.navigate', { url }, S);
-    // the loading screen says Ready (src/ui/shell.js bootDone) once the world is built
+    // the page marks pao:ready once the world is built (the menu opens before that)
     for (let last = '', since = Date.now();;) {
       await new Promise(r => setTimeout(r, 2000));
-      const s = await ev(`(() => { const g = document.getElementById('bootgo'), m = document.getElementById('loadmsg'); return { ready: !!(window.__gtp && g && !g.hidden), msg: m ? m.textContent : '' }; })()`).catch(() => ({ ready: false, msg: '…' }));
+      const s = await ev(`(() => { const m = document.getElementById('loadmsg'); return { ready: !!window.__gtp && performance.getEntriesByName('pao:ready').length > 0, msg: m ? m.textContent : '' }; })()`).catch(() => ({ ready: false, msg: '…' }));
       if (s.msg !== last) { log('  ', s.msg); last = s.msg; since = Date.now(); }
       else if (Date.now() - since > 5 * 60e3) throw new Error('loading stalled for five minutes at: ' + s.msg + (pageErr ? ' (page error: ' + pageErr + ')' : ''));
       if (s.ready) break;
