@@ -3,6 +3,8 @@
 //                       asBroke(wp, ...) worn-out asphalt with its depth: plates come apart, some of them gone, down to the rock under it, ray-marched
 //   brokenTexture(THREE)   the plates and holes: r how far down a gap or a settled plate is, g how deep a hole, b a tone for each plate, a the stones in the holes. 2.4 m, repeats
 //   seams(gb)           what the road's vertices say in their colour (r: its shade; g: 2 + metres to the edge of its piece; b: 2 + metres to its end): a street's own cracks fade out before either
+//   SPREAD              GLSL. where the asphalt laps over the concrete beside it: no paver stops on a line, the hot mix runs on over the gutter's lip by a finger here and a hand there, thins out and drops crumbs. The road lies on under
+//                       the gutter (index.html), so the concrete's shader leaves itself out there and the road's own stones show; it draws only the mat's rounded rim, its shade, the crumbs and the film of oil before it
 //   paintEdges(gb)      for the paint: how far each corner of a triangle is from the figure's outline (three edges, m), so its edge can be ragged and stand up
 export const ASPHALT = /* glsl */`
 uniform sampler2D uOld, uGrain, uBroke;
@@ -25,6 +27,22 @@ float asBroke(vec2 wp, float k, float dz, vec2 run, vec2 sun, inout vec3 c, inou
   vec3 rock = mix(vec3(0.085, 0.074, 0.062), vec3(0.23, 0.21, 0.185), s.a) * (0.75 + 0.5 * s.b), e = c * mix(1.0, 0.8 + 0.4 * s.b, gaps * (1.0 - far)); // (each plate has weathered in its own way; under them the crushed rock of the base)
   e = mix(e, rock, smoothstep(0.35, 0.75, hole)); e = mix(e, e * 0.3 + vec3(0.008, 0.006, 0.004), smoothstep(0.15, 0.7, s.r) * gaps * (1.0 - smoothstep(0.35, 0.75, hole)) * 0.85); // (dirt in the gaps)
   e *= 1.0 - 0.62 * sh; c = mix(e, c * (1.0 - 0.3 * gaps), far); pit = max(pit, clamp(t / 0.02, 0.0, 1.0) * 0.6 * (1.0 - far)); return t * (1.0 - far);
+}
+`;
+export const SPREAD = /* glsl */`
+// d: metres from the concrete's edge, inward; wp: where in the world. c, rel: the concrete's colour and relief, changed. True: the asphalt covers it
+bool asSpread(vec2 wp, float d, float most, inout vec3 c, inout float rel) {
+  float px = max(fwidth(d), 1e-4), near = 1.0 - smoothstep(0.006, 0.03, px); if (d > 0.22 + px) return false;
+  float slow = sVn(wp * 0.7 + 3.0), mid = sVn(wp * 3.1 + 17.0), lump = sVn(wp * 11.0 + 5.0), a = wFlake(wp, 0.43), b = wFlake(wp.yx + 0.37, 0.12), g = wFlake(wp + 0.21, 0.31);
+  float run = 0.022 + 0.045 * smoothstep(0.2, 0.85, slow) * (0.45 + 0.8 * mid) + 0.07 * smoothstep(0.68, 0.95, mid) * smoothstep(0.35, 0.7, slow); // (mostly two or three fingers; now and then a tongue as wide as a hand)
+  run = max(0.0, run + 0.034 * (mid - 0.5) + 0.03 * (lump - 0.5) + 0.022 * (a - 0.5) + 0.012 * (b - 0.5) * near) * most;
+  float s = run - d, w = 0.01 + 0.012 * lump; if (s > w * mix(0.8, 0.25 + 1.3 * b, near) + 0.35 * px) return true;
+  vec3 mat = vec3(0.24, 0.226, 0.21) * mix(1.0, 0.62 + 0.8 * b, near); float on = smoothstep(-0.5 * px - 0.001, 0.5 * px + 0.001, s), up = clamp(s / w, 0.0, 1.0), out0 = max(-s, 0.0);
+  float reach = 0.03 + 0.075 * slow * mid + 0.025 * a, thin = 1.0 - clamp(out0 / reach, 0.0, 1.0); // before the mat a skim of its fines, thinner and thinner, lying in the concrete's pores; and crumbs
+  float skim = smoothstep(0.0, 0.16, thin * 1.15 - 0.25 - 0.75 * mix(0.5, g * 0.55 + b * 0.45, near)), bit = smoothstep(0.0, 0.05, b * 0.62 + a * 0.38 - 0.7 - 0.22 * out0 / 0.1) * near;
+  c *= 1.0 - 0.2 * thin; c = mix(c, vec3(0.25, 0.2, 0.135) * (0.7 + 0.6 * a), 0.4 * thin * smoothstep(0.5, 0.75, mid)); // (the film of oil, and dust caught against it)
+  c = mix(c, mat * 0.92, 0.85 * skim); c = mix(c, mat, 0.3 * thin * (1.0 - near)); c = mix(c, mat * (0.45 + 0.6 * g), bit); rel += 0.0012 * skim + 0.0035 * bit; c *= 1.0 - (0.12 + 0.2 * near) * (1.0 - smoothstep(0.0, 0.006 + px, out0)) * (1.0 - on);
+  c = mix(c, mat * mix(0.94, 0.66 + 0.34 * up, near), on); rel = mix(rel, 0.0012 + 0.009 * sqrt(max(0.0, 1.0 - (1.0 - up) * (1.0 - up))) + 0.003 * (b - 0.5) * near, on); return false;
 }
 `;
 export function brokenTexture(THREE, N = 512) {

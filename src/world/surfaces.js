@@ -17,7 +17,7 @@
 //   style 0 house, 1 shop, 2 big box, 3 office, 4 shed,
 //   5 apartment, 6 garage (sectional doors along the street side), 7 townhouse row (a unit every ~6.5 m: a front door
 //   each on the street, a garage each behind); role 0 side, 1 street front, 2 back
-import { ASPHALT, brokenTexture } from './asphalt.js';
+import { ASPHALT, SPREAD, brokenTexture } from './asphalt.js';
 import { vergeMaterial } from './verge.js';
 import { retro } from './retro.js';
 import { WEAR, WEAR_BUMP, WEAR_PIT, WEAR_SUN, ROAD_WEAR } from './wear.js';
@@ -479,7 +479,7 @@ function walkMaterial(THREE, set, stain, U) {
     Object.assign(sh.uniforms, U, { uStain: { value: stain.c }, uWalkLum: { value: avgLum(set.c) } });
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + GROUND_VS_HEAD).replace('#include <begin_vertex>', '#include <begin_vertex>\n' + GROUND_VS);
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vWPos; varying vec2 vGuv; uniform sampler2D uStain; uniform float uWalkLum;\n' + NOISE + WEAR_BUMP + '\nfloat gJoint = 0.0, gRel = 0.0, gWet = 0.0, gGloss = 0.0;')
+      .replace('#include <common>', '#include <common>\nvarying vec3 vWPos; varying vec2 vGuv; uniform sampler2D uStain; uniform float uWalkLum;\n' + NOISE + WEAR_BUMP + SPREAD + '\nfloat gJoint = 0.0, gRel = 0.0, gWet = 0.0, gGloss = 0.0;')
       .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n' + WEAR_PIT)
       .replace('#include <map_fragment>', `#ifdef USE_MAP
           // vGuv.y: metres along. vGuv.x: metres back from the curb's foot on a walk (4 and up: any other slab); under zero, what else is poured
@@ -516,10 +516,10 @@ function walkMaterial(THREE, set, stain, U) {
             gRel -= 0.038 * (1.0 - m / 0.457); float st = wFlake(vec2(along * 0.16, m * 1.4), 1.1), fl = 1.0 - smoothstep(0.02, 0.1 + 0.2 * st, m), sand = (1.0 - smoothstep(0.03, 0.26, m)) * smoothstep(0.45, 0.8, wFlake(vec2(along * 0.4, m + 5.0), 2.9));
             c *= 1.0 - 0.42 * fl; c = mix(c, vec3(0.3, 0.24, 0.165) * (0.7 + 0.6 * wFlake(vWPos.xz, 0.31)), 0.75 * sand); c *= mix(0.55, 1.0, smoothstep(0.0, 0.1, m)); // (and in the shade of the curb)
             gWet = smoothstep(0.66, 0.78, sFbm(vec2(along * 0.021, floor(vWPos.x * 0.004) * 3.0))) * (1.0 - smoothstep(0.05 + 0.06 * st, 0.12 + 0.08 * st, m)); c *= 1.0 - 0.45 * gWet;
-            float lip = max(0.01, 0.9 * fwidth(m)); float seam = smoothstep(0.457 - lip - 0.012 * n1, 0.457 - lip * 0.2, m); c *= 1.0 - 0.8 * seam * clamp(0.016 / lip, 0.0, 1.0); gRel -= 0.01 * seam; c = mix(c, vec3(0.03), 0.8 * step(m, 0.457) * smoothstep(0.4, 0.45, m) * step(0.8, n2)); // (tar dragged over the lip)
+            if (asSpread(vWPos.xz, 0.457 - m, 1.0, c, gRel)) discard; // (the road's asphalt laps over it, no two feet alike: src/world/asphalt.js)
           }
           if (xgut) { float o = -10.0 - X, v = abs(o - 1.524); gRel += 0.015 * v; float st = wFlake(vec2(along * 0.16, o * 0.5), 1.1); c *= 1.0 - 0.4 * (1.0 - smoothstep(0.05, 0.25 + 0.5 * st, v)); c *= 1.0 - 0.3 * smoothstep(0.55, 0.85, wFlake(vec2(along, o * 0.12), 3.1)); // tyres have greyed it
-            float w = max(0.01, 0.9 * fwidth(o)), e = min(o, 3.05 - o); c *= 1.0 - 0.75 * (1.0 - smoothstep(w * 0.3, w, e)) * clamp(0.016 / w, 0.0, 1.0); }
+            float w = max(0.01, 0.9 * fwidth(o)), e = min(o, 3.05 - o); c *= 1.0 - 0.75 * (1.0 - smoothstep(w * 0.3, w, e)) * clamp(0.016 / w, 0.0, 1.0); if (asSpread(vWPos.xz, e, 0.8, c, gRel)) discard; }
           c = mix(c, vec3(0.13, 0.11, 0.09), 0.62 * gJoint); wPit = max(wPit, 0.45 * gJoint); // (a groove a few millimetres wide with dirt in it: brown, never ink)
           if (paintF || paintT) { // curb paint, coat over coat, each stretch its own years: chipped to the concrete along the edge and in flakes, an older coat's shade where the newest has gone, tyres
             // rubbed black along the face, grit dulling the foot, chalky where the sun has had it; its colour is the vertex colour's
@@ -539,7 +539,7 @@ function walkMaterial(THREE, set, stain, U) {
         #endif`);
   };
   { const f = m.onBeforeCompile; m.onBeforeCompile = (sh, r) => { f(sh, r); sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n{ float dv = length(vViewPosition); if (dv < 60.0) normal = normalize(mix(wBump(-vViewPosition, normal, gRel, faceDirection), normal, smoothstep(36.0, 60.0, dv))); }').replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.22, gWet); roughnessFactor -= gGloss;'); }; }
-  m.customProgramCacheKey = () => 'walk12';
+  m.customProgramCacheKey = () => 'walk13';
   return m;
 }
 
