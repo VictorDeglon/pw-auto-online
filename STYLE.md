@@ -246,7 +246,7 @@ horizon line, not in leather, wood, badges or emoji.
   by hairlines; the chosen cell a key; filters as a segmented control.
 - **Settings:** nine short sections behind one row of tabs (Graphics, Picture, World, People and cars, Camera and mouse, Sound, On screen, Time and weather, Progress), one section on
   screen at a time. Whatever has an amount is a slider from 1 to 10, and 5 is the game as this file describes it, marked by a notch on the track; whatever is there or not is a switch. A
-  change shows at once; the few that need a new load say so and bring up Apply. A row that does nothing right now is dimmed and says why. A new setting is one line in `src/settings.js`.
+  change shows at once (opened from a paused game, the menu steps aside while a slider moves, leaving that row and the world); the few that need a new load say so and bring up Apply. A row that does nothing right now is dimmed and says why. A new setting is one line in `src/settings.js`.
 - **HUD: quiet until it matters, in segments.** On screen all the time: the minimap with its thin bone ring, and one
   small glass segment top right with the clock and money. Each other block (the wanted stars, the weapon, the street
   and the dash, the job or waypoint) is its own small segment that shows when it changes or applies, then fades:

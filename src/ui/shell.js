@@ -103,7 +103,7 @@ async function joinWish(sid) {
 
 // ---------------------------------------------------------------- main menu
 export function showMenu(scr) {
-  $('menu').hidden = false; $('menu').style.display = '';
+  $('menu').hidden = false; $('menu').style.display = ''; $('menu').classList.toggle('over', !!(H && H.playing && H.playing()));
   updateOnlineSub(); warmUp();
   open(scr || (H && H.ready() ? null : null));
 }
@@ -418,16 +418,22 @@ function buildRows() {
   for (const t of TUNE) {
     const l = document.createElement('label'), s = document.createElement('span'), i = document.createElement('input'), o = document.createElement('output'); l.className = (t.sw ? 'check' : 'range') + ' tile'; l.dataset.tune = t.id;
     s.append(t.label, document.createElement('small')); i.type = t.sw ? 'checkbox' : 'range'; if (!t.sw) Object.assign(i, { min: 1, max: 10, step: t.step || 1 }); l.append(s, i); if (!t.sw) l.append(o);
-    i.addEventListener('input', () => { setTune(t.id, t.sw ? i.checked : +i.value); showRows(); });
+    i.addEventListener('input', () => { setTune(t.id, t.sw ? i.checked : +i.value); showRows(); if (['picture', 'world', 'camera', 'display'].includes(t.sec)) aside(l, i); });
     $('scr-settings').querySelector(`[data-sec="${t.sec}"] .seglist`).append(l);
   }
   $('setreset').onclick = () => { for (const t of TUNE) if (t.sec === sec) setTune(t.id, null); showRows(); };
+}
+let asideT = 0; // over a paused game the menu steps aside while a setting moves: that row, and the world it changes
+function aside(l, i) {
+  const M = $('menu'), back = () => { if (i.matches(':active')) { asideT = setTimeout(back, 300); return; } M.classList.remove('aside'); l.classList.remove('held'); };
+  if (!M.classList.contains('over')) return; clearTimeout(asideT); for (const o of M.querySelectorAll('.held')) if (o !== l) o.classList.remove('held'); M.classList.add('aside'); l.classList.add('held'); asideT = setTimeout(back, 900);
 }
 function showRows() {
   for (const t of TUNE) if (t.sec === sec) {
     const l = $('scr-settings').querySelector(`[data-tune="${t.id}"]`), i = l.querySelector('input'), v = tuneOf(t.id), why = H.cant(t.id) || (H.look() < (t.look || 0) ? 'Needs the ' + (t.look > 1 ? 'Realistic look.' : 'look switched on.') : '');
     if (t.sw) i.checked = v; else { i.value = v; l.querySelector('output').textContent = v; } i.disabled = !!why; l.classList.toggle('off', !!why); l.querySelector('small').textContent = why || t.note || '';
   }
+  $('mblur').disabled = !H.gfx.blur; $('mblur').closest('.tile').classList.toggle('off', !H.gfx.blur);
   $('setreset').hidden = !isTuned(sec); $('gfxapply').hidden = pick === H.gfx.pick && $('dynres').checked === H.gfx.dynamic && ![...atLoad].some(([t, v]) => tuneOf(t.id) !== v);
 }
 const clockLabel = h => { const m = Math.round(h * 60) % 1440, hh = Math.floor(m / 60); return `${(hh + 11) % 12 + 1}:${String(m % 60).padStart(2, '0')} ${hh < 12 ? 'AM' : 'PM'}`; };

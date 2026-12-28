@@ -10672,8 +10672,9 @@ const HUDPARTS = ['map', 'street', 'purse', 'tips', 'goal', 'feed']; // put away
 function applyTune(id) {
   if (id in GFX.base || id === 'res') { tuned(GFX, GFX.base); TRAFFIC_N = GFX.traffic; NATURE.U.uFar.value = GFX.veg; scaleStep.retarget(); updateChunkVisibility(focusPos().x, focusPos().z); }
   if (HUDPARTS.includes(id)) document.body.classList.toggle('no-' + id, !MY[id]); if (id === 'hud') fitHud(); if (id === 'fps') PERF.show(MY.fps);
-  POST.tune(); mixNow();
+  POST.tune(); mixNow(); redraw(id === 'fov' || id === 'dist');
 }
+function redraw(cam) { if (!running || !paused) return; updateWeather(0.001); if (cam) for (let i = 0; i < 40; i++) updateCamera(0.05); VIEWHOLD.n = 0; } // the held picture behind the menus, with what just changed
 onTune(applyTune); HUDPARTS.forEach(applyTune); if (MY.fps) PERF.show(true);
 function frame(now) {
   requestAnimationFrame(frame); if (capSkip(now)) return; // the cap: skip this refresh (the time carries into the next frame's step)
@@ -11259,7 +11260,7 @@ SHELL.initShell({
   fps: () => FPS_CAP, setFps: n => setFpsCap(n), notify,
   look: () => POST.level, setLook: n => { POST.setLevel(n); try { localStorage.setItem(POST_KEY, String(n)); } catch (e) { } },
   cant: id => id === 'peds' && online && NETPEDS.on || id === 'traffic' && online && NETTRAFFIC.on ? 'Set by the server while you are online.' : id === 'day' && online ? 'The server keeps the time while you are online.' : (id === 'dust' && GFX.id === 'potato') || (id === 'haze' && !ATM) || (id === 'smear' && !(GFX.blur && blurOn)) ? (id === 'smear' && GFX.blur ? 'Turn on motion blur first.' : 'Not at this graphics level.') : '', // why a setting does nothing right now
-  sky: () => ({ ...SKY }), setSky: p => { Object.assign(SKY, p); saveSky(); }, weathers: () => WEATHER_ORDER.map(k => [k, WEATHERS[k].name]),
+  sky: () => ({ ...SKY }), setSky: p => { Object.assign(SKY, p); saveSky(); redraw(); }, weathers: () => WEATHER_ORDER.map(k => [k, WEATHERS[k].name]),
   chatClosed: () => { if (running && !paused && !mapOpen && !travelOpen && !CHEAT.open && !document.pointerLockElement) lockPointer(); }, // take the mouse back
 });
 

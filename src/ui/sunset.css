@@ -689,3 +689,8 @@ body.pad .tv-list :focus,body.pad .s-guns :focus,body.pad #dealer .dl-list :focu
 #scr-settings .tile small:empty{display:none}
 #scr-settings .tile.off{opacity:.5;cursor:default} #scr-settings .tile.off input{pointer-events:none}
 .setfoot{display:flex;gap:8px;min-height:38px}
+#menu.over::before,#menu.over::after{display:none} /* over a paused game: the game is the backdrop */
+#menu.over .menu-col,#menu.over #scr-settings>*,#menu.over #scr-settings .tile{transition:opacity var(--t-hover) var(--ease)}
+#menu.aside .menu-col,#menu.aside #scr-settings>:not(.group),#menu.aside #scr-settings .tile:not(.held){opacity:0}
+#menu.aside>#scr-settings{background:none!important;-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:none!important}
+#menu.aside #scr-settings .seglist{background:none!important;box-shadow:none!important} #menu.aside #scr-settings .tile.held{background:var(--plate)!important;border-radius:10px}
