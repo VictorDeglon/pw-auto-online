@@ -70,7 +70,7 @@ class Stage:
         for bi, b in enumerate(bodies):
             for p, q in zip(b[0].parts, b[0].skin(b[1], b[2] if len(b) > 2 else None, None, b[3] if len(b) > 3 else None)):
                 if q is not None: D.append((F32(q[0]), F32(q[1]), p['uv'], p['C'], p['F'][:p['open'] // 3] if p['open'] and not s.bare else p['F'], p['tex'], p['mode'], bi + 1))
-        for P, N, F, c in extra: D.append((F32(P), F32(N), F32(np.zeros((len(P), 2))), F32(np.tile(c, (len(P), 1))), np.ascontiguousarray(F, np.int32), None, 0, 90))
+        for P, N, F, c in extra: D.append((F32(P), F32(N), F32(np.zeros((len(P), 2))), F32(c if np.ndim(c) > 1 else np.tile(c, (len(P), 1))), np.ascontiguousarray(F, np.int32), None, 0, 90))
         A = np.concatenate([d[0] for d in D]); c = (A.min(0) + A.max(0)) / 2; R = np.linalg.norm(A - c, axis=1).max() + .1; z = -s.sun; x = np.cross(z, [0, 1, 0]); x /= np.linalg.norm(x); y = np.cross(x, z); q = n / 2 / R
         S = F32(np.stack([np.r_[x * q, n / 2 - x @ c * q], np.r_[y * q, n / 2 - y @ c * q], np.r_[z, -z @ c], [0, 0, 0, 1]])); sm = np.full((n, n), 1e9, np.float32); sun = F32(s.sun)
         for d in D: L.shadow(len(d[0]), fp(d[0]), len(d[4]), ip(d[4]), fp(S), n, fp(sm))
