@@ -15,6 +15,7 @@ import { gather, fewer } from './coast/kit.js';
 import { deepen } from './coast/depth.js';
 import { BLOCKS } from './coast/blocks.js';
 import { coastLook, coastPlan } from './coast/streets.js';
+import { trailPlace } from './coast/trailmesh.js'; import { LINES as TRAILS } from './coast/trails.js';
 import { sunsetDrive, drivePlants, driveSkip, DRIVE } from './coast/drive.js';
 const at = (P, s) => { const l = Math.hypot(P.ux, P.uz), p = [P.ox + P.ux / l * s, P.oz + P.uz / l * s]; return { x: p[0], z: p[1] }; };
 const one = (build, as) => function* (C) { if (as) C = Object.assign(Object.create(C), { K: fewer(C.K, as) }); const it = build(C); if (it && it.next) yield* it; yield* gather(C); deepen(C.THREE, C.group); }; // built, then one mesh a material, then given its depth
@@ -44,6 +45,7 @@ export default {
     { id: 'comber', ...COMBER, r: 1500, near: 520, build: one(comber, { rubber: 'leather', gloss: 'trim', chrome: 'steel', iron: 'steel', roof: 'siding' }) },
     { id: 'coronet', ...CORONET, r: 1700, near: 900, build: one(coronet, { iron: 'steel', brick: 'brick' }) },
     { id: 'coralina', x: CORALINA.x, z: CORALINA.z, r: 1100, near: 520, build: one(coralina, { chrome: 'steel', iron: 'steel', paint: 'trim' }) },
+    ...TRAILS.map((t, i) => { const m = t.point(t.len / 2); return { id: 'trail-' + t.id, x: m.x, z: m.z, r: 760, near: 640, build: one(trailPlace(i), { iron: 'steel' }) }; }), // the trails down to Black's and Torrey Pines beach (trails.js)
     // the sea cliffs, 240 m at a time: a coarse wall far off, the real one as you come near (needs the game to hand over C.bluffs, see requests.md)
     ...RUNS.map((q, i) => ({ id: 'cliff-' + i, x: q[3], z: q[4], r: 1900, near: 1800, build: C => cliffs(C, q, CAVES) })),
   ],

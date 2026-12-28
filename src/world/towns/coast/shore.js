@@ -36,7 +36,9 @@ export function createShore(J) {
     if (k === 1 || k === 3) { const b = beachHeight(s, a, e) + (k === 3 && u > 0 ? 0.35 * sm(2, 14, u) : 0); return s > 0 ? b : mix(b, Math.max(dem, 1.2), sm(w * 0.62, w, u)); }
     if (k === 2) return s > 0 ? -0.35 - Math.min(s, 40) * 0.075 - Math.max(0, s - 40) * 0.02 : Math.max(dem, Math.min(0.35 + u * 0.09, 1.3));
     return s > 0 ? -0.9 - Math.min(s, 30) * 0.09 : Math.max(dem, 0.8); }
-  function ground(x, z, dem) { const low = dem < 3; const q = near(x, z, low ? 1800 : 150); return q ? height(q, dem) : dem; } // (low ground far from any shore may still be sea: look further)
+  // no shore within 150 m: then all of its 64 m square lies on one side of it. The height data has hills ten metres high out at sea in places (off Carlsbad), left over from how it was made
+  const FAR = new Map(), out = (x, z) => { const k = Math.floor(x / 64) * 65536 + Math.floor(z / 64); let v = FAR.get(k); if (v === undefined) { const q = near(x, z, 2600); v = !!q && q.s > 0; if (FAR.size > 60000) FAR.clear(); FAR.set(k, v); } return v; };
+  function ground(x, z, dem) { const low = dem < 3; const q = near(x, z, low ? 1800 : 150) || (!low && out(x, z) ? near(x, z, 2700) : null); return q ? height(q, dem) : dem; } // (low ground far from any shore may still be sea: look further)
   const flat = q => q && (q.k === 1 || q.k === 3) && q.s > -q.w && q.s < 70; // where sand.js draws the beach itself
 
   // ---------------------------------------------------------------- round you, for the GPU

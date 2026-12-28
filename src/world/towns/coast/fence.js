@@ -1,0 +1,9 @@
+// The end of the world, as a wall nobody sees: 100 feet out from the open shore, for whoever wades, swims or drives there. (The map's other sides: index.html boundsClamp, 100 feet inside its edge.)
+//   const hold = createFence({ shore, sea })      hold(pos) -> true when it pushed: call it after every step; pos: { x, y, z }, moved along the wall, so you slide on it
+// It stands in the water only: a pier, a bridge, a boat's bay and all that flies go past it. Whoever drops into the sea further out (off a pier's end) can come in, not go further.
+export const OUT = 30.48;
+export function createFence({ shore, sea, isOpen = null }) { const was = new WeakMap();
+  return p => { const w = was.get(p); if (p.y > sea() + 2.6) { if (w) w.s = -1e9; return false; } const q = shore.near(p.x, p.z, 60) || shore.near(p.x, p.z, 1400); if (!q || q.s <= OUT) { if (w) w.s = -1e9; return false; } if (q.e < 0.2) { if (w) w.s = q.s; return false; } // (e: how open to the swell; a harbour or a bay has none)
+    const jump = !w || w.s === -1e9 || Math.hypot(p.x - w.x, p.z - w.z) > 40; if (jump && q.s > OUT + 6) { was.set(p, { s: q.s, x: p.x, z: p.z }); return false; } // it came down out here
+    const lim = Math.max(OUT, w && w.s > OUT ? w.s : OUT), over = q.s - lim; let hit = false; if (over > 0) { const h = 1.5, a = shore.near(p.x + h, p.z, 1500), b = shore.near(p.x - h, p.z, 1500), c = shore.near(p.x, p.z + h, 1500), d = shore.near(p.x, p.z - h, 1500); if (a && b && c && d) { const gx = a.s - b.s, gz = c.s - d.s, l = Math.hypot(gx, gz); if (l > 0.3) { p.x -= gx / l * over; p.z -= gz / l * over; hit = true; } else if (w) { p.x = w.x; p.z = w.z; hit = true; } } }
+    const s = Math.max(OUT, Math.min(q.s, lim)); if (w) { w.s = s; w.x = p.x; w.z = p.z; } else was.set(p, { s, x: p.x, z: p.z }); return hit; }; }
