@@ -8,7 +8,7 @@
 export const FLOAT = 0.08, SINK = 0.08;
 const PX = 384, STEP = 4, HEAD = 1.9, DEEP = 40, r2 = v => Math.round(v * 100) / 100, wait = ms => new Promise(r => setTimeout(r, ms));
 // what isn't ground: grass, leaves, plants, people, cars, water, light and glass (by name, or by what draws it)
-const SOFT = /impost|near:|grass|blade|turf|clump|leaf|leaves|litter|roots|tree-wells|scree|brush|skirt|flower|shrub|weed|fallen|bird|smoke|dust|puff|shadow|glow|halo|flare|sky|cloud|water|^sea|ocean|foam|rain$|spark|tracer|sprite|puddle/i;
+const SOFT = /impost|(near|mid):(?!boulder)|trailside:|grass|blade|turf|clump|leaf|leaves|litter|roots|tree-wells|scree|brush|skirt|flower|shrub|weed|fallen|bird|smoke|dust|puff|shadow|glow|halo|flare|sky|cloud|water|^sea|ocean|foam|rain$|spark|tracer|sprite|puddle/i;
 
 async function enter(G) { // past the title and the way in, once
   if (G.player.__stand) return; G.player.__stand = true; const $ = id => document.getElementById(id), R = G.renderer, f = R.render; R.render = function (s, c) { if (s === G.scene && !G.player.__seen) return; f.call(R, s, c); }; /* the game's own picture isn't drawn (a second or two each without a graphics card): only shoot()'s, below */
