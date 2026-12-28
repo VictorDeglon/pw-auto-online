@@ -6,6 +6,7 @@
 //   ROOMS.build({ W, H, D, look, fit, win: [x0, x1, y0, y1], door, dw, seed, matrix, name, b })   a generator: yields as it goes ('wait': for the
 //     shaders), returns { group, mats, solids, tris }. Room space: x along the front (0..W), y up from the floor, z in from the glass (0..D);
 //     openings: [[x0, x1, y0, y1], ...] where the front is a wall with windows, not all glass, and a door dh high;
+//     own: { sky, sun, eye } how much of the sky and the sun its front gets (a shop under an arcade: less) and how bright all of it looks (from a sunny street: darker), changed whenever you like;
 //     matrix turns it into the world (roomMatrix). fit(K): a generator that furnishes it (roomparts.js); look: its finishes (roomshell.js)
 //   ROOMS.prop(room, make)   something in it that turns or moves
 //   ROOMS.daylight(sky, sun, dir)   the colours of the sky and the sun outside, and the way to it, every frame     ROOMS.free(room)
@@ -34,7 +35,7 @@ export function createRooms(o) {
     K.mirror = (side, a, c, y0, y1) => holes.push({ side, a, b: c, y0, y1 }); // side 'L' or 'R', from a to c along it: what's in the room shows in it
     yield* q.fit(K); yield; const S = (q.shell || shell)(K, look); yield; if (K.win && !K.openings) entrance(K); if (!q.shell) { age(K); yield; yield* dress(K); } yield; const SC = yield* drawScreens(THREE, K); yield;
     const lum = c => c[0] * 0.21 + c[1] * 0.72 + c[2] * 0.07, floor = meanOf(look.floor), wall = meanOf(look.wall), light = yield* bake({ W, H, D, lamps: [...S.lamps, ...K.lamps], windows: K.wins, glass: q.glass, cells: q.cells, occ: K.occ, mesh: M, target: look.level || 0.85, floor: Math.min(0.6, lum(floor)), walls: Math.min(0.75, lum(wall)) }); yield;
-    const mats = RM.room({ W, H, D, wall, floor, ceil: S.over, air: S.air, cove: S.cove, tone: look.tone ?? 0xffffff, lat: S.lat, pan: S.pan, wins: K.wins, glass: q.glass, garage: q.garage, lamp: look.light || [1, 0.96, 0.9], warm: look.warm || [1, 0.72, 0.42], light, mirrors: holes, screens: SC, goods: K.items.length + K.hangs.length > 0, wear: [K.wear, K.r() * 9, K.r() * 9, K.door ?? W / 2] });
+    const mats = RM.room({ W, H, D, wall, floor, ceil: S.over, air: S.air, cove: S.cove, tone: look.tone ?? 0xffffff, lat: S.lat, pan: S.pan, wins: K.wins, glass: q.glass, garage: q.garage, lamp: look.light || [1, 0.96, 0.9], warm: look.warm || [1, 0.72, 0.42], light, mirrors: holes, screens: SC, goods: K.items.length + K.hangs.length > 0, own: q.own, wear: [K.wear, K.r() * 9, K.r() * 9, K.door ?? W / 2] });
     const group = new THREE.Group(); group.name = q.name || 'room'; group.matrixAutoUpdate = false; group.matrix.copy(q.matrix);
     const add = (geo, m, order, mx) => { const me = new THREE.Mesh(geo, m); me.matrixAutoUpdate = false; if (mx) me.matrix.copy(mx); me.renderOrder = order; group.add(me); return me; }, g = M.geometry(THREE); yield; const st = stockOf(K, THREE); yield;
     add(g, mats.solid, 0); if (GL.n) add(GL.geometry(THREE), mats.glass, 3); for (const [side, m] of mats.mirror) { const mx = new THREE.Matrix4().makeScale(-1, 1, 1); if (side === 'R') mx.setPosition(2 * W, 0, 0); add(g, m, 1, mx); const at = mats.goodsIn.find(q => q[0] === side); if (at) for (const G of st.groups) add(G.geo, at[1], 1, mx); }
