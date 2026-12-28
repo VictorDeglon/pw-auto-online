@@ -12,7 +12,7 @@
 //   COAST.air(o)                  coastAir (air.js) for where you stand
 import { createShore } from './shore.js';
 import { createBluffs } from './bluff.js';
-import { SHAPES, under, onFloor } from './floors.js';
+import { SHAPES, under, onFloor, level, levelled, levelIn } from './floors.js';
 import { setLots } from './lotland.js';
 import { createSea } from './sea.js';
 import { createSand, loadSand } from './sand.js';
@@ -28,12 +28,12 @@ export async function createCoast({ THREE, sea, loadJSON = u => fetch(u).then(r 
   // the top of the beach as it is drawn: the sheet of sand goes from point to point, 8 m apart (shore.js field), so where the land steps up at a cliff's foot it is not where the land is. Whatever lies in the sand or walks on it goes by this. Over the sea's level; null: not known yet
   const nodes = new Map(), node = (i, j) => { const k = i * 65536 + j; let y = nodes.get(k); if (y !== undefined) return y; const x = i * 8 + 4, z = j * 8 + 4, d = L.dem(x, z), q = S.near(x, z, 260); if (d === null || !q) return null; y = (q.k === 1 || q.k === 3) && q.s < 0 && q.s > -q.w - 24 ? L.bed(x, z, d) : S.ground(x, z, q.s < 0 ? d : 3); if (nodes.size > 30000) nodes.clear(); nodes.set(k, y); return y; };
   L.sheet = (x, z) => { const a = (x - 4) / 8, b = (z - 4) / 8, i = Math.floor(a), j = Math.floor(b), u = a - i, v = b - j, p = node(i, j), q = node(i + 1, j), r = node(i, j + 1), s = node(i + 1, j + 1); return p === null || q === null || r === null || s === null ? null : (p * (1 - u) + q * u) * (1 - v) + (r * (1 - u) + s * u) * v; };
-  O.land = (x, z, h) => { const lo = h - sea() < 3; if (!coastal(x, z) && !lo) return h; const s = sea(); let y = L.land(x, z, h - s); for (const f of SHAPES) y = f(x, z, y); return y + s; }; // (low ground far from the shore may be sea all the same: the height data's water lies anywhere)
+  O.land = (x, z, h) => { h = level(x, z, h - sea()) + sea(); const lo = h - sea() < 3; if (!coastal(x, z) && !lo) return h; const s = sea(); let y = L.land(x, z, h - s); for (const f of SHAPES) y = f(x, z, y); return y + s; }; // (low ground far from the shore may be sea all the same: the height data's water lies anywhere)
   const sand = (x, z) => { const q = S.near(x, z, 220); return q && S.flat(q) ? q : null; };
-  O.post = (x, z, h, half = 15.7) => { if (!coastal(x, z)) return h - sea() < 3 ? O.land(x, z, h) : h; const s = sea(), d = h - s; let y = L.under(x, z, d, half); for (const f of SHAPES) y = Math.max(y, f(x, z, y)); if (sand(x, z)) y = Math.min(y, S.ground(x, z, d) - 0.38); return y - under(x, z, half) + s; };
+  O.post = (x, z, h, half = 15.7) => { h = level(x, z, h - sea()) + sea(); if (levelled(x, z)) return h - 0.3; /* (a floor of ours lies on it) */ if (!coastal(x, z)) return h - sea() < 3 ? O.land(x, z, h) : h; const s = sea(), d = h - s; let y = L.under(x, z, d, half); for (const f of SHAPES) y = Math.max(y, f(x, z, y)); if (sand(x, z)) y = Math.min(y, S.ground(x, z, d) - 0.38); return y - under(x, z, half) + s; };
   const rough = (x, z, y) => { const Z = O.ocean && O.ocean.sand && O.ocean.sand.loose, d = Z ? Z.at(x, z) : null; return d === null ? bumps(x, z, y) : d; }; // the lumps of the loose sand, and what feet have made of them
   O.stand = (x, z, m, h) => { if (!coastal(x, z)) return m; const q = S.near(x, z, 220); if (!q) return m; if (S.flat(q) && q.s < 0) { const y = L.sheet(x, z); if (y !== null) return Math.max(m, (L.kindAt(x, z) >= 0 ? Math.max(y, L.over(O.land(x, z, h) - sea(), y)) : y) + rough(x, z, y) + sea()); } { const t = trailNear(x, z, 9); if (t) { const y = trailAt(x, z, O.land(x, z, h) - sea()) + sea(); return t.i > t.t.len - 14 ? Math.max(m, y) : y; } } /* (every step of it; at its very top the street or path it leaves is graded over it) */ return S.flat(q) || L.kindAt(x, z) >= 0 && q.s > -200 ? Math.max(m, O.land(x, z, h)) : m; };
-  O.tile = (x0, z0, T) => { for (let x = x0 + CELL / 2; x < x0 + T; x += CELL) for (let z = z0 + CELL / 2; z < z0 + T; z += CELL) if (coastal(x, z)) return true; return false; };
+  O.tile = (x0, z0, T) => { if (levelIn(x0, z0, T)) return true; for (let x = x0 + CELL / 2; x < x0 + T; x += CELL) for (let z = z0 + CELL / 2; z < z0 + T; z += CELL) if (coastal(x, z)) return true; return false; };
   O.wet = p => { let n = 0; for (let i = 0; i < p.length; i += 2) { const q = S.near(p[i], p[i + 1], 300); if (q && q.s > 6) n++; } return n * 2 > p.length / 2; };
   O.onFloor = onFloor; O.inland = (x, z) => { if (!coastal(x, z)) { const q = S.near(x, z, 6000); return q ? -q.s : 1e9; } const q = S.near(x, z, 900); return q ? -q.s : 900; };
   O.more = () => ({ sea: sea(), bluffs: L, below: (x, z, m = 0) => under(x, z, m) || (O.road && O.road(x, z, m) ? 0.35 : 0), /* (streets too: the cliffs' rock dives under them, or it lies over every road cut into the hill) */ waveAt: (x, z, t) => O.ocean ? O.ocean.waveAt(x, z, t) : { y: 0, s: 2000, br: 0, ww: 0, crest: 0 } });
