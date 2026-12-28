@@ -1,5 +1,5 @@
 // The shooting ranges photographed, shot at, and a gun going off frame by frame, with the game's own code in a headless browser: one to four minutes without a graphics card.
-//   node tools/guns/rangeview.mjs --out DIR [--w --h --limit s] [--low | --potato] [--casc] [--rays n] [--vol] [--as loops,air,mirror,blur,dof,ambient] [--frames n] [--dbg n] [--map n] [--msaa n] [--land FILE] step ...          the steps in order:
+//   node tools/guns/rangeview.mjs --out DIR [--w --h --limit s] [--low | --potato] [--casc] [--rays n] [--vol] [--as loops,air,mirror,blur,dof,ambient,probe] [--frames n] [--dbg n] [--map n] [--msaa n] [--land FILE] step ...          the steps in order:
 //     name:out|in,x,y,z,tx,ty,tz[,hour[,fov]]        a picture, from x, y, z to tx, ty, tz in the range's own metres (outdoors: across, up, down range; indoors: across, up, in from the door)
 //     fire:GUN[+att],out|in,x,y,z,tx,ty,tz,n[,spread]   n rounds, a quarter of a second apart, spread in metres at the target; then run:SECONDS lets things swing and fall
 //     air:WIND[,WET[,RAIN]]      the weather from here on: 0.2 still, 0.45 a usual afternoon, 1.4 a storm; how wet things are and how hard it rains, 0 to 1
@@ -7,7 +7,7 @@
 //     name:bench,GUN[+att],yaw,open,x,y,z,tx,ty,tz[,fov]   a gun lying on the third stand's mat, seen from x, y, z (indoors); open 1: slide back, magazine out
 //     name:shotat,GUN[+att],x,y,z,tx,ty,tz,fov,ms,ms,...    one shot from the third stand, drawn at each time from one place
 //     file:PATH      JavaScript run in the page (window.PAGE: scene, camera, renderer, R, POST); what it returns is printed
-// --casc: the sun's shadows as the game draws them on Medium and up (src/cascades.js); --rays 10: its bounced light and corner shade (src/rays.js); --vol: its light in the air; --as: more of what the game does, by name (its rolled light loops, haze, mirrors, motion blur, far blur, sky light in the shade); --frames: how many to draw before a picture; --dbg: one of the finishing pass's layers alone; --map: the sun's near map cut to n from the second picture on
+// --casc: the sun's shadows as the game draws them on Medium and up (src/cascades.js); --rays 10: its bounced light and corner shade (src/rays.js); --vol: its light in the air; --as: more of what the game does, by name (its rolled light loops, haze, mirrors, motion blur, far blur, sky light in the shade, the ring's window reflections); --frames: how many to draw before a picture; --dbg: one of the finishing pass's layers alone; --map: the sun's near map cut to n from the second picture on
 // --land: the ground round the outdoor range (see ranges.mjs), else a gentle slope
 import { mkdirSync, readFileSync } from 'fs'; import { join, resolve } from 'path'; import { openPage, importmap } from '../viewer.mjs';
 const args = process.argv.slice(2), take = (n, d) => { const i = args.indexOf(n); return i >= 0 ? args.splice(i, 2)[1] : d; }, has = n => { const i = args.indexOf(n); return i >= 0 && !!args.splice(i, 1); };
