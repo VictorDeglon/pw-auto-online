@@ -11,7 +11,7 @@ import { tmpdir } from 'os';
 import { CDP, findChrome } from './worldcheck/run.mjs';
 export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 export const importmap = () => readFileSync(ROOT + '/index.html', 'utf8').match(/<script type="importmap">[\s\S]*?<\/script>/)[0];
-const TYPES = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.html': 'text/html' };
+const TYPES = { '.css': 'text/css', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.html': 'text/html' };
 export async function openPage(html, { w = 1280, h = 760, limit = 100, gpu = false, mobile = false } = {}) {
   const prof = mkdtempSync(join(tmpdir(), 'pwview-')), t0 = Date.now(), log = (...a) => console.log(((Date.now() - t0) / 1000).toFixed(0) + ' s', ...a);
   const srv = createServer((q, r) => { const u = decodeURIComponent(q.url.split('?')[0]); if (u === '/') { r.setHeader('content-type', 'text/html'); r.end(html); return; } const f = join(ROOT, u);

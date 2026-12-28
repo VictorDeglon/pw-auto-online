@@ -18,7 +18,7 @@
 // Beyond ~500 m the textures give way to the same layers' colours (far off, dark wild ground takes the colour of the
 // chaparral on it). Outside the photo coverage ("outer hills") the same layers are driven by procedural chaparral /
 // grassland patches instead of the photo.
-import { imagePixels } from '../pixels.js';
+import { imagePixels } from '../pixels.js'; import { LEAN, dropPixels } from '../lean.js';
 import { ERO_U, ERO_GLSL } from '../world/erosion.js';
 import { PAINT_U, PAINT_GLSL } from './paint.js';
 import { BIOMES, BIOME_LOOK, BIOME_DEBUG } from '../world/biomes.js';
@@ -29,7 +29,7 @@ const MEANS = { soil: [0.2968, 0.1629, 0.0735], dry: [0.0525, 0.0676, 0.0102], l
 const TILE = [2.6, 1.6, 1.4, 1.8, 3.4, 2.4, 2.4, 3.1, 1.5, 1.9]; // metres per texture repeat
 
 async function loadArray(THREE, renderer, url, layers, srgb) {
-  const img = await imagePixels(url); // decoded and read back in a worker (src/pixels.js)
+  const img = await imagePixels(url, LEAN.ground); // decoded and read back in a worker (src/pixels.js)
   const w = img.width, h = img.height / layers;
   const data = new Uint8Array(img.data.buffer);
   const t = new THREE.DataArrayTexture(data, w, h, layers);
@@ -37,7 +37,7 @@ async function loadArray(THREE, renderer, url, layers, srgb) {
   t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter;
   t.generateMipmaps = true; t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   if (srgb) t.colorSpace = THREE.SRGBColorSpace;
-  t.needsUpdate = true; return t;
+  t.needsUpdate = true; return dropPixels(t);
 }
 
 export async function loadGround(THREE, renderer, base = 'assets/nature/') {
@@ -79,7 +79,7 @@ uniform float gEdgeOn; uniform vec4 gEdge; uniform float gEdgeW; uniform float g
 uniform sampler2D gLand; uniform float gLandOn; uniform vec4 gLandR;
 #ifndef USE_MAP // (ground with no photo of its own: its colours from the map's middle, nothing painted)
 uniform sampler2D gTint;
-vec4 paintAt(vec2 p) { return vec4(0.0); }
+vec4 paintAt(vec2 p) { return vec4(0.0); } float keptAt(vec2 p) { return 0.0; } float keptLawn(vec4 land) { return 0.0; }
 #else
 ${PAINT_GLSL}
 #endif

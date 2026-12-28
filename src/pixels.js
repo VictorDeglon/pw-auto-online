@@ -4,11 +4,11 @@
 // one to five seconds. Falls back to the main thread where workers can't draw (no OffscreenCanvas).
 //   const { data, width, height } = await imagePixels(url)
 const SRC = `onmessage = async e => {
-  const { id, blob } = e.data;
+  const { id, blob, k } = e.data;
   try {
     const bm = await createImageBitmap(blob, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
-    const c = new OffscreenCanvas(bm.width, bm.height), g = c.getContext('2d', { willReadFrequently: true });
-    g.drawImage(bm, 0, 0); const d = g.getImageData(0, 0, bm.width, bm.height); bm.close();
+    const c = new OffscreenCanvas(Math.round(bm.width * k), Math.round(bm.height * k)), g = c.getContext('2d', { willReadFrequently: true });
+    g.imageSmoothingQuality = 'high'; g.drawImage(bm, 0, 0, c.width, c.height); const d = g.getImageData(0, 0, c.width, c.height); bm.close();
     postMessage({ id, width: d.width, height: d.height, data: d.data.buffer }, [d.data.buffer]);
   } catch (err) { postMessage({ id, err: String(err && err.message || err) }); }
 };`;
@@ -22,16 +22,16 @@ function getWorker() {
   } catch (e) { worker = false; }
   return worker;
 }
-async function onMain(blob) {
+async function onMain(blob, k = 1) {
   const bm = await createImageBitmap(blob, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
-  const c = document.createElement('canvas'); c.width = bm.width; c.height = bm.height; const g = c.getContext('2d', { willReadFrequently: true });
-  g.drawImage(bm, 0, 0); const d = g.getImageData(0, 0, bm.width, bm.height); bm.close();
+  const c = document.createElement('canvas'); c.width = Math.round(bm.width * k); c.height = Math.round(bm.height * k); const g = c.getContext('2d', { willReadFrequently: true });
+  g.imageSmoothingQuality = 'high'; g.drawImage(bm, 0, 0, c.width, c.height); const d = g.getImageData(0, 0, c.width, c.height); bm.close();
   return { width: d.width, height: d.height, data: d.data };
 }
-export async function imagePixels(url) {
+export async function imagePixels(url, k = 1) { // k: at this part of its size
   const r = await fetch(url); if (!r.ok) throw new Error('HTTP ' + r.status + ' ' + url);
   const blob = await r.blob(), w = getWorker();
-  if (!w) return onMain(blob);
+  if (!w) return onMain(blob, k);
   const id = ++seq;
-  return new Promise((res, rej) => { wait.set(id, { res, rej }); w.postMessage({ id, blob }); }).catch(() => onMain(blob));
+  return new Promise((res, rej) => { wait.set(id, { res, rej }); w.postMessage({ id, blob, k }); }).catch(() => onMain(blob, k));
 }
