@@ -28,7 +28,7 @@ const FRONT_GATE = [342.9, 88.8], C = Math.cos(THETA), Sn = Math.sin(THETA), ST 
 const OPEN = 27, CLEAR = 15, DROP = 120, ROOMS = 24; // metres: a building's inside shows, its glass is clear, it's let go; how far furniture is drawn
 const S = { F: null, poly: null, bb: null, cx: 0, cz: 0, ready: false, root: null, g: null, B: [], doors: [], swing: new Set(), steps: null, dy: 0, ctx: null, scan: 0, near: [], last: null, zone: null, on: false, trees: [], notes: new Map() };
 export const state = S;
-const sight = b => b.id === 'T' ? 44 : OPEN; // (the theatre's lobby is all glass: you see into it from across its plaza)
+const sight = b => b.id === 'T' ? 44 : OPEN, clearAt = b => b.id === 'T' ? 27 : CLEAR; // (the theatre's lobby is all glass: you see into it from across its plaza)
 
 // ------------------------------------------------------------------ frames
 const toLocal = (x, z) => { const e = (x - S.F.ox) / S.F.s, n = (S.F.oz - z) / S.F.s; return [e * C + n * Sn, e * Sn - n * C]; };
@@ -103,7 +103,9 @@ function banks(q) { for (const [p, side] of CURBS) for (let i = 0; i + 3 < p.len
 
 // ------------------------------------------------------------------ small models: boxes in one material
 function boxes(THREE, list) {
-  const p = [], n = [], c = [], col = new THREE.Color(); for (const [x0, x1, y0, y1, z0, z1, h] of list) { if (!(x1 > x0 && y1 > y0 && z1 > z0)) continue; col.setHex(h); const F = [[[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], [0, 0, 1]], [[x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], [0, 0, -1]], [[x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [1, 0, 0]], [[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], [-1, 0, 0]], [[x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0], [0, 1, 0]]]; if (y0 > 1.2) F.push([[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], [0, -1, 0]]);
+  const p = [], n = [], c = [], col = new THREE.Color(); for (const [x0, x1, y0, y1, z0, z1, h, round] of list) { if (!(x1 > x0 && y1 > y0 && z1 > z0)) continue; col.setHex(h);
+    if (round) { const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, R = (x1 - x0) / 2, N = R > 0.4 ? 18 : 10, at = i => [Math.cos(i / N * 6.2832), Math.sin(i / N * 6.2832)]; for (let i = 0; i < N; i++) { const [a, b] = at(i), [d, e] = at(i + 1), P = (s, t, y) => [cx + s * R, y, cz + t * R]; for (const [q, m] of [[P(d, e, y0), [d, 0, e]], [P(a, b, y0), [a, 0, b]], [P(a, b, y1), [a, 0, b]], [P(d, e, y0), [d, 0, e]], [P(a, b, y1), [a, 0, b]], [P(d, e, y1), [d, 0, e]], [[cx, y1, cz], [0, 1, 0]], [P(d, e, y1), [0, 1, 0]], [P(a, b, y1), [0, 1, 0]]]) { p.push(...q); n.push(...m); c.push(col.r, col.g, col.b); } } continue; }
+    const F = [[[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], [0, 0, 1]], [[x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], [0, 0, -1]], [[x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [1, 0, 0]], [[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], [-1, 0, 0]], [[x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0], [0, 1, 0]]]; if (y0 > 1.2) F.push([[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], [0, -1, 0]]);
     for (const f of F) for (const i of [0, 1, 2, 0, 2, 3]) { p.push(...f[i]); n.push(...f[4]); c.push(col.r, col.g, col.b); } }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(p.length / 3 * 2), 2)); return g;
 }
@@ -179,6 +181,7 @@ let _m4, _q, _p, _sc, _ax; const setLeaf = (D, l) => { _q.setFromAxisAngle(_ax, 
 // Near and far it's the same glass: a tint that keeps out so much of the light, and the sky mirrored in it. Up close the
 // real rooms show through; from farther off, where they aren't built, a room is drawn in the glass itself: walls, floor,
 // lit ceiling, seen at the angle you look from.
+// (a lobby, `big`, is never dark in the evening)
 function glassMesh(THREE, parts) {
   const n = parts.reduce((t, q) => t + q.p.length / 3, 0), P = new Float32Array(n * 3), N = new Float32Array(n * 3), K = new Float32Array(n * 4); let o = 0; parts.forEach((q, i) => { P.set(q.p, o * 3); N.set(q.n, o * 3); for (let k = 0; k < q.p.length / 3; k++) K.set([i, q.c[k * 3], q.c[k * 3 + 1], q.c[k * 3 + 2]], (o + k) * 4); o += q.p.length / 3; });
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); g.setAttribute('aK', new THREE.BufferAttribute(K, 4)); const tint = new Float32Array(24 * 4); S.B.forEach((b, i) => { const [, t, k] = glazing(b.id); tint.set([...t, k], i * 4); });
@@ -194,7 +197,7 @@ vec3 cgIn() { vec3 d = normalize(vP - vE), t = vec3(vG.z, 0., -vG.x); float z = 
   if (k == b) { if (d.y > 0.) { vec2 f = abs(fract(vec2(X, Z) / vec2(2.4, 1.8)) - .5); q = vec3(.78, .77, .73) + vec3(1.5, 1.45, 1.3) * mix(step(f.x, .25) * step(f.y, .17), .17, clamp(px * .6, 0., 1.)); } else q = mix(vec3(.3, .27, .22), vec3(.24, .28, .28), step(.6, r)); }
   else { q = k == e ? wall : wall * .84; if (k == e && r < .7 && big < .5) q = mix(q, vec3(.9, .9, .88), step(abs(X - W * .5), 1.8) * step(abs(Y - 1.55), .6)); q *= mix(1., .55, step(Y, .1)); }
   if (big < .5) q = mix(q, vec3(.16, .13, .1), smoothstep(.74, .7, Y) * step(.35, fract(X * .61 + floor(Z * .7) * .37)) * step(.8, Z) * .75); // desks, more or less
-  return q * (.5 + .5 * exp(-Z * .16)) * mix(1., mix(.05, 1., step(.45, fract(r * 7.3))), cgNight); }`)
+  return q * (.5 + .5 * exp(-Z * .16)) * mix(1., mix(.05, 1., step(.45, max(fract(r * 7.3), big))), cgNight); }`)
       .replace('#include <map_fragment>', 'diffuseColor = vec4(vT.rgb * vT.a * .22, 1. - (1. - vT.a) * vC); cgRoom = cgIn() * .34 * (1. - vT.a) * (1. - vC);')
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor = vec3(.085);').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += cgRoom;').replace('#include <premultiplied_alpha_fragment>', ''); }; m.customProgramCacheKey = () => 'campus-glass2'; m.name = 'campusGlass';
   const q = new THREE.Mesh(g, m); q.name = 'campus:glass'; q.renderOrder = 2; return q;
@@ -266,7 +269,7 @@ function furniture(b, u, v, y) { // only what's in the rooms round you
 function note(key, html, dur = 3000, cool = 20) { const now = performance.now() / 1000, t = S.notes.get(key); if (t !== undefined && now - t < cool) return; S.notes.set(key, now); if (S.ctx.notify) S.ctx.notify(html, '', dur); }
 export function updatePHS(dt, pos, people, night = 0) {
   if (!S.ready || !pos) return; const far = Math.hypot(pos.x - S.cx, pos.z - S.cz); S.root.visible = S.root.matrixWorldAutoUpdate = far < 1900; if (!S.root.visible) return; S.plates.visible = far < 420; const [u, v] = toLocal(pos.x, pos.z), y = pos.y ?? 0; S.glassU.cgNight.value = night;
-  for (const b of S.near) { const d = away(b, u, v), t = b.open ? 1 - ss((d - CLEAR) / (sight(b) - CLEAR - 2)) : 0; b.clear += (t - b.clear) * Math.min(1, dt * 5); if (Math.abs(b.clear - t) < 0.004) b.clear = t; S.glassU.cgClear.value[b.i] = b.clear; if (b.group && b.open) b.group.visible = d < sight(b); }
+  for (const b of S.near) { const d = away(b, u, v), t = b.open ? 1 - ss((d - clearAt(b)) / (sight(b) - clearAt(b) - 2)) : 0; b.clear += (t - b.clear) * Math.min(1, dt * 5); if (Math.abs(b.clear - t) < 0.004) b.clear = t; S.glassU.cgClear.value[b.i] = b.clear; if (b.group && b.open) b.group.visible = d < sight(b); }
   if (S.job) { const t0 = performance.now(); while (performance.now() - t0 < 3) if (S.job.it.next().done) { S.job = null; S.scan = 0; break; } }
   if (S.swing.size) { for (const D of S.swing) { D.a += Math.sign(D.open - D.a) * Math.min(Math.abs(D.open - D.a), dt * 2.6); for (const l of D.leaves) setLeaf(D, l); if (D.a === D.open) S.swing.delete(D); } for (const m of [S.leaf, S.leafG, S.pane]) m.instanceMatrix.needsUpdate = true; }
   if ((S.scan -= dt) > 0) return; S.scan = 0.16;

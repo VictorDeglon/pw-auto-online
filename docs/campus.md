@@ -30,5 +30,7 @@ squared metres: u east, v south, heights from the survey. `toGame(u, v)` turns t
 
 - `node tools/campus/walk.mjs` walks into every room and up every stair, and up each way out of doors (`ways` for those alone; five seconds). Run it
   after any change to the plan, stairs or signs with posts.
+- `node --expose-gc --max-old-space-size=420 tools/campus/campusgl.mjs DIR name:u_v,up,tu_tv,ty[,hour[,fov]]` draws the campus by itself in the game's own shaders, fifteen
+  seconds for four views, about 2.5 GB: signs, walls, glass, rooms, day or night. One at a time.
 - `node tools/towns/blockgl.mjs --campus --at u_v,60 --out DIR name:u_v,up,tu_tv,ty[,hour]` draws it in the game's own shaders on its real land.
   The campus's trees are not in those pictures.
