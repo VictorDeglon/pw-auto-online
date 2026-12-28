@@ -202,7 +202,7 @@ void main() {
   float cs = cos(iPos.w), sn = sin(iPos.w);
   #define ROT(v) vec3(cs * (v).x + sn * (v).z, (v).y, -sn * (v).x + cs * (v).z)
   #define IROT(v) vec3(cs * (v).x - sn * (v).z, (v).y, sn * (v).x + cs * (v).z)
-  vec3 cW = iPos.xyz + ROT(cr.xyz) * s;
+  vec3 cW = iPos.xyz + ROT(cr.xyz) * s; float sunk = 0.0;
   { // out of the picture (or of the shadow map's square): dropped here, before the frames are worked out
     vec4 cc = projectionMatrix * viewMatrix * vec4(cW, 1.0); float m = R * s * 1.3; vec2 e = m * vec2(projectionMatrix[0][0], projectionMatrix[1][1]);
     if (s <= 0.0 || abs(cc.x) > cc.w + e.x + m * abs(projectionMatrix[2][3]) || abs(cc.y) > cc.w + e.y + m * abs(projectionMatrix[2][3]) || cc.w < -m) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); return; } }
@@ -219,7 +219,7 @@ void main() {
   if (dBase < uPart.x || dBase >= uPart.y) vFade = 0.0; // the other mesh's: strips nearer, the box round it further off
   #endif
   if (vFade <= 0.0 || dBase > farD) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); return; }
-  vFade *= 1.0 - smoothstep(farD * 0.86, farD, dBase); // out at the far end it dithers away over the last stretch, never pops
+  sunk = smoothstep(farD * 0.86, farD, dBase); // out at the far end it sinks into the ground over the last stretch, never pops (dithered away, a ridge had gnats over it)
   vec3 toCam = normalize(cameraPosition - cW);
   #endif
   vec3 vO = IROT(toCam); vO.y = max(vO.y, 0.0); vO = normalize(vO + vec3(0.0, 1e-4, 0.0));
@@ -240,6 +240,7 @@ void main() {
   vec3 pW = cW + ROT(rel) * s;
   { // the same lean as the near mesh's trunk (so the hand-over doesn't jump)
     float is = 1.0 / max(s, 1e-3), hgt = max(pW.y - iPos.y, 0.0) * is; vec2 w = windLean(iPos.xz, hgt, windGust(iPos.xz)); pW.xz += w * s; }
+  pW = mix(pW, iPos.xyz, sunk);
   vec2 f0 = floor(g), fr = g - f0, f1 = min(f0 + 1.0, uG - 1.0);
   vec2 blk = uBlk[vi];
   vUv0 = frameUv(f0, rel, R, blk); vUv1 = frameUv(vec2(f1.x, f0.y), rel, R, blk);

@@ -106,7 +106,7 @@ export function createSfx2(AC, master, motor = master, nature = master) { // thr
     const S = loop('screech', () => { const n = AC.createBufferSource(); n.buffer = nb; n.loop = true; const f = AC.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 2200; f.Q.value = 6; const g = AC.createGain(); g.gain.value = 0; n.connect(f).connect(g).connect(out); n.start(); return { f, g }; });
     const t = now(); S.g.gain.setTargetAtTime(Math.min(0.22, a * 0.22), t, 0.05); S.f.frequency.setTargetAtTime(1900 + Math.sin(t * 23) * 250 + a * 500, t, 0.02);
   };
-  api.wind = a => {
+  api.wind = a => { a = a || 0; // (NaN would throw)
     const W = loop('wind', () => { const n = AC.createBufferSource(); n.buffer = brown; n.loop = true; const f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 400; const g = AC.createGain(); g.gain.value = 0; n.connect(f).connect(g).connect(nature); n.start(); return { f, g }; });
     const t = now(); W.g.gain.setTargetAtTime(Math.min(0.5, a * 0.5), t, 0.2); W.f.frequency.setTargetAtTime(300 + a * 1600, t, 0.2);
   };

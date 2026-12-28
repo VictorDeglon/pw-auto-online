@@ -1005,7 +1005,7 @@ function disposeSoon(m) { if (compiling) laterDispose.push(m); else m.dispose();
 { const c = renderer.compile.bind(renderer), ca = renderer.compileAsync.bind(renderer); renderer.compile = (...a) => aimed(() => c(...a));
   renderer.compileAsync = (...a) => {
     compiling++; let open = true; const done = () => { if (!open) return; open = false; if (--compiling === 0) for (const m of laterDispose.splice(0)) m.dispose(); };
-    const p = aimed(() => ca(...a)); p.then(done, done); setTimeout(done, 30000); return p;
+    const p = aimed(() => ca(...a)); p.then(done, done); setTimeout(done, 180000); return p; /* (a slow computer's first compile can take over a minute) */
   }; }
 const fitHud = () => document.documentElement.style.setProperty('--hs', (MY.hud * Math.max(0.6, Math.min(1, innerWidth / 1440, innerHeight / 860))).toFixed(3)); // the corner HUD's scale (#topright, #street, ...)
 fitHud();
