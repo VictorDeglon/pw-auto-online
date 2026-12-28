@@ -17,7 +17,7 @@ import { BLOCKS } from './coast/blocks.js';
 import { coastLook, coastPlan } from './coast/streets.js';
 import { trailPlace } from './coast/trailmesh.js'; import { LINES as TRAILS } from './coast/trails.js';
 import { bones, BONES } from './coast/bones.js';
-import { TOWERPLACES, TOWERBOXES, towerSkip } from './coast/towers.js'; import { LOBBYPLACES } from './coast/lobby.js'; import { BASEPLACES } from './coast/towerbase.js'; import { STREETPLACES } from './coast/citystreet.js'; import { THINGS } from './coast/citythings.js';
+import { TOWERPLACES, TOWERBOXES, towerSkip } from './coast/towers.js'; import { LOBBYPLACES } from './coast/lobby.js'; import { BASEPLACES } from './coast/towerbase.js'; import { STREETPLACES } from './coast/citystreet.js'; import { ARCHPLACES } from './coast/arch.js'; import { THINGS } from './coast/citythings.js';
 import { sunsetDrive, drivePlants, driveSkip, DRIVE } from './coast/drive.js';
 const at = (P, s) => { const l = Math.hypot(P.ux, P.uz), p = [P.ox + P.ux / l * s, P.oz + P.uz / l * s]; return { x: p[0], z: p[1] }; };
 const one = (build, as) => function* (C) { if (as) C = Object.assign(Object.create(C), { K: fewer(C.K, as) }); const it = build(C); if (it && it.next) yield* it; yield* gather(C); deepen(C.THREE, C.group); }; // built, then one mesh a material, then given its depth
@@ -51,6 +51,7 @@ export default {
     ...TRAILS.map((t, i) => { const m = t.point(t.len / 2); return { id: 'trail-' + t.id, x: m.x, z: m.z, r: 760, near: 640, build: one(trailPlace(i), { iron: 'steel' }) }; }), // the trails down to Black's and Torrey Pines beach (trails.js)
     { id: 'bones', x: BONES.x, z: BONES.z, r: 460, near: 340, build: one(bones) }, // something odd on the empty beach (bones.js)
     ...TOWERPLACES.map(t => ({ ...t, build: one(t.build) })), // downtown's towers close by; from afar they are one mesh (towers.js)
+    ...ARCHPLACES, // the arch over Fifth Avenue (arch.js)
     ...STREETPLACES, // downtown's meters, lamps, banners, street names, parking signs, carts (citystreet.js)
     ...BASEPLACES, // the foot of each: shopfronts, stone, steel doors, the way down to the cars (towerbase.js)
     ...LOBBYPLACES, // the way into each: canopy, doors that move, the lobby (lobby.js)
