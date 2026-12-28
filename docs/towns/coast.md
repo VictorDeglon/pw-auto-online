@@ -41,6 +41,9 @@ The sea lies at 0 in most viewers and at `C.sea` in the game. Anything that work
 - `stonemat.js` is the loose stones close up: `breakUp` gives the scanned boulders finer triangles and broken faces,
   `stoneSkin` true depth in each stone's own frame, its grain by the metre. Cobbles come in five shapes.
   A stone sits by the lowest ground under it (`seat` in `strew.js`), or its downhill side hangs in the air.
+- The beds' dark lines are one soft shade, never three on one another, and `kBand` (`bluffmat.js`) lets a stretch of ledges fade into plain wall and come back. Cracks and joints stay dark: they are apart from it.
+- What grows on the cliffs is `cliffplants.js`: sagebrush, buckwheat, a berry bush, a dry one and hanging ice plant, on ledges, in gullies, on the gentler slopes and the rim; from 4.8 m up, never on a trail, hardly any on
+  a wall or a fan of loose sand. They stand on the rock as it is drawn. The brush on top and behind is the game's own (`brushAt` in `bluff.js` says how thick). `coaststones.mjs` counts both and says which stand too high.
 - Near the edge of a drop no stone is put down (`brink` in `strew.js`): the drawn rock stands up to a metre further back
   there than the land it was made of, and a stone would hang in the air.
 - `loose.js` is the dry sand's own lumps. Feet and wheels press them. Whatever lies on the sand asks `bumps` for them.
