@@ -71,14 +71,13 @@ function segX(ax, az, bx, bz, cx, cz, dx, dz) {
   const t = ((cx - ax) * (dz - cz) - (cz - az) * (dx - cx)) / d, u = ((cx - ax) * (bz - az) - (cz - az) * (bx - ax)) / d;
   return t > 1e-6 && t < 1 - 1e-6 && u > 1e-6 && u < 1 - 1e-6 ? [ax + (bx - ax) * t, az + (bz - az) * t, t, u] : null;
 }
+const CUM = new WeakMap(); // how far along each corner of a line is: walked once, not for every point asked for
 function pointAlong(p, s, out) {
-  let cum = 0; const n = p.length;
-  for (let k = 0; k < n - 2; k += 2) {
-    const dx = p[k + 2] - p[k], dz = p[k + 3] - p[k + 1], L = Math.hypot(dx, dz);
-    if (cum + L >= s || k === n - 4) { const f = L ? Math.max(0, Math.min(1, (s - cum) / L)) : 0; out[0] = p[k] + dx * f; out[1] = p[k + 1] + dz * f; out[2] = L ? dx / L : 1; out[3] = L ? dz / L : 0; return out; }
-    cum += L;
-  }
-  out[0] = p[0]; out[1] = p[1]; out[2] = 1; out[3] = 0; return out;
+  let c = CUM.get(p); if (!c || c.length !== p.length >> 1) { c = new Float64Array(p.length >> 1); for (let k = 2; k < p.length; k += 2) c[k >> 1] = c[(k >> 1) - 1] + Math.hypot(p[k] - p[k - 2], p[k + 1] - p[k - 1]); CUM.set(p, c); }
+  if (c.length < 2) { out[0] = p[0]; out[1] = p[1]; out[2] = 1; out[3] = 0; return out; }
+  let a = 0, b = c.length - 2; while (a < b) { const m = (a + b) >> 1; if (c[m + 1] >= s) b = m; else a = m + 1; }
+  const k = a * 2, dx = p[k + 2] - p[k], dz = p[k + 3] - p[k + 1], L = Math.hypot(dx, dz), f = L ? Math.max(0, Math.min(1, (s - c[a]) / L)) : 0;
+  out[0] = p[k] + dx * f; out[1] = p[k + 1] + dz * f; out[2] = L ? dx / L : 1; out[3] = L ? dz / L : 0; return out;
 }
 
 // a median's end in town: rounded, as they're poured (the chains drawn in to a half circle over the last metres). end 0 the start, 1 the end
@@ -760,8 +759,15 @@ export class RoadSurface {
     const ax = (x - q.cx) * q.tx + (z - q.cz) * q.tz; if ((q.s < 0.01 && ax < -(CELL / 2 + 0.5)) || (q.s > this.len[ri] - 0.01 && ax > CELL / 2 + 0.5)) return null; // (out past the road's end: the deck ends square)
     q.tube = this.spans[ri][0][2] < 0; q.road = ri; if (where) return q;
     q.h = this.profileAt(ri, this._along1(ri, q, x, z), terrainAt); const L = this.len[ri], e = q.s > L - 0.01 ? 1 : 0; if (L > 2 && (e ? ax > 0 : q.s < 0.01 && ax < 0)) { const c = this._cont(ri, e), b = Math.min(4, L / 2), out = Math.abs(ax), h1 = c >= 0 && this.len[c >> 1] > out ? this.profileAt(c >> 1, c & 1 ? this.len[c >> 1] - out : out, terrainAt) : NaN; q.h = h1 === h1 && Math.abs(h1 - q.h) < 0.5 ? h1 : q.h + Math.max(-0.12, Math.min(0.12, (q.h - this.profileAt(ri, e ? L - b : b, terrainAt)) / b)) * out; } // (past its end it lies as the road that meets it does, or keeps its slope)
+    if (q.h === q.h) { const M = this._deckInto(ri); if (M.length) { const t = this._qi || (this._qi = {}); let w = 0, hm = 0, be = 1e9; // (a ramp that joins on the bridge: it comes to lie as the road it joins does, over fourteen metres)
+      for (const m of M) { this._near(m, x, z, t); if (!this.inSpan(m, t.s, 1)) continue; const e = t.d - this.roads[m][2] / 2; if (!(e < 14) || !(e < be)) continue; const L2 = this.len[m], over = t.s < 0.01 || t.s > L2 - 0.01 ? Math.abs((x - t.cx) * t.tx + (z - t.cz) * t.tz) : 0; if (over > 5) continue;
+        const h = this.profileAt(m, this._along1(m, t, x, z), terrainAt); if (!(Math.abs(h - q.h) < 1.5)) continue; be = e; hm = h; w = (1 - ease(Math.max(0, e) / 14)) * (1 - ease(over / 5)); }
+      if (w > 0) q.h += (hm - q.h) * w; } }
     return q.h === q.h ? q : null;
   }
+  // the bridges road ri's own deck joins and gives way to: they share a point of the map, and it isn't the same street going on
+  _deckInto(ri) { const C = this._dinto || (this._dinto = new Map()); let M = C.get(ri); if (M) return M; M = []; C.set(ri, M); if (!this._adj) return M; const on = [this._cont(ri, 0) >> 1, this._cont(ri, 1) >> 1];
+    for (const m of new Set(this._adj.get(ri) || [])) if (m !== ri && !on.includes(m) && this.spans[m] && this.spans[m][0][2] >= 0 && this.roads[m][1] <= 5 && this._dom(m, ri)) M.push(m); return M; }
   // a long road's segments in blocks of SEGS, each block's bounding box, and the length along the road at each point
   // (summed in the same order as _query's own loop, so the answers are the same to the last bit)
   _blocks(p) {
@@ -1195,7 +1201,7 @@ export class RoadSurface {
       if (!S0.none) { const tw = this._twin(j, P, terrainAt, S0.T); if (tw) this._cap(P, tw.lo, S0.SG, tw.hi, stepOf(this.len[j])); } nat.set(j, P); } return P; };
     const at = (j, P, s) => { const x = Math.min(P.length - 1.001, pidx(P.length, this.len[j], s)), i = Math.floor(x); return P[i] + (P[i + 1] - P[i]) * (x - i); };
     const arr = j => { let A = LIFT.get(j); if (!A) LIFT.set(j, A = new Float32Array(profN(this.len[j]))); return A; };
-    const put = (j, s, h) => { const A = arr(j), x = pidx(A.length, this.len[j], s), i0 = Math.min(A.length - 1, Math.floor(x)), i1 = Math.min(A.length - 1, Math.ceil(x)); if (h > A[i0]) A[i0] = h; if (h > A[i1]) A[i1] = h; }; // (both samples round it: what's read between them is no less)
+    const put = (j, s, h) => { const A = arr(j), x0 = pidx(A.length, this.len[j], s), x = Math.abs(x0 - Math.round(x0)) < 0.01 ? Math.round(x0) : x0 /* (on a sample but for the rounding: that one's alone, or its neighbour got it too and the deck went up and down from one to the next) */, i0 = Math.min(A.length - 1, Math.floor(x)), i1 = Math.min(A.length - 1, Math.ceil(x)); if (h > A[i0]) A[i0] = h; if (h > A[i1]) A[i1] = h; }; // (both samples round it: what's read between them is no less)
     const ramp = (j, end, h0, skip, add = null) => { // (add: a Set; the falloff is added on, once a sample, instead of kept as the most) // down from h0, skip metres in from road j's end (0 its start), walking away from that end over R metres, on into the next pieces
       const R = Math.max(RAMP_MIN, h0 / RAMP_G); let d = 0, cur = j, e = end, first = true, seen = new Set();
       while (d < R && cur >= 0 && !seen.has(cur)) { seen.add(cur); const L = this.len[cur];
