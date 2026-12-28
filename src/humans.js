@@ -228,7 +228,7 @@ export function makeHuman(skin, props = {}) {
   const r = { human: true, name, sex: HUMANS.clips[P.sex] && Object.keys(HUMANS.clips[P.sex]).length ? P.sex : 'm', g, body, inst, mixer, actions, cur: null, once: null, idleK: IDLES[Math.floor(Math.random() * IDLES.length)], armR, armL: new THREE.Group(), legL: new THREE.Group(), legR: new THREE.Group(), phase: Math.random() * 10, punch: 0, gun: props.gun || new THREE.Object3D(), phone: props.phone || new THREE.Object3D() };
   const holder = new THREE.Group(); holder.add(r.gun); r.gun.position.set(0, 0, 0.08); r.gun.rotation.set(0, 0, 0); g.add(holder); r.gun = holder; // placed by holdWeapon
   r.phone.position.set(0.05, 0, 0.03); armR.add(r.phone);
-  r.proto = P; warmProto(P); if (P.own) { r.hero = hero(r, P.pack, { reach, holdWeapon }); r.idleK = 'idle'; }
+  r.proto = P; warmProto(P); if (P.own) { r.hero = hero(r, P.pack, { reach, holdWeapon, playOnce }); r.idleK = 'idle'; }
   if (P.live || P.levels) { // one skeleton for all the meshes that share one (clone gives each its own, and each would send its bones to the graphics card), a face that moves, a level of detail
     const by = new Map(); r.tiers = []; inst.traverse(o => { if (!o.isSkinnedMesh) return; const S = by.get(o.skeleton.boneInverses); if (S) o.bind(S, o.bindMatrix); else by.set(o.skeleton.boneInverses, o.skeleton); if (P.levels) r.tiers.push(o); });
     if (P.levels) level(r); if (P.live) { r.life = live(inst, { seed: 1 + Math.floor(Math.random() * 1e6) }); joints(inst); r.coat = coat(r); if (r.coat && r.coat.mesh) COATS.add(r); if (P.levels) { r.level = undefined; level(r); } }
@@ -300,6 +300,7 @@ function setAction(r, k, fade = 0.25, budget) {
 // hold (stay on the last frame until another one-shot or stopOnce: a body that fell). r.onceN counts them, so the game
 // can tell other players (src/online/remote.js plays the same ones).
 export function playOnce(r, k, o = {}) {
+  if (r && r.hero && r.proto.pack.layers.has(k) && o.g) return r.hero.do(k, { over: true }); // (a gesture another player's game says he made)
   if (!r || !r.human || !hasClip(r, k)) return false;
   if (r.cur === k) r.cur = null; // the same move again: from the top
   setAction(r, k, o.fade ?? 0.1);
@@ -362,7 +363,7 @@ export function animHuman(r, speed, dt, mode) {
     k = pick(r, speed, mode); if (speed >= 0.25 && ((factOf(r, k) || {}).v || (HUMANS.mx && HUMANS.mx.v[clipKey(r, k)]) || V0[k])) ts = speed / paceOf(r, k); // gaits keep pace with the ground
     const pair = !mode && speed >= 0.25 ? pairOf(r, k, speed) : null;
     if (pair && r.cur === pair[0] && r.loco2 === k && r.actions[k]) { r.cur = k; r.loco2 = pair[0]; } // past the band's middle: the two swap places, no fade (both are playing)
-    else setAction(r, k, r.cur && r.actions[r.cur] && onceOf(r, clipKey(r, r.cur)) ? 0.2 : 0.25, 4); // (an outlaw's clip not made yet: 4 ms of it a frame, in the idle meanwhile)
+    else setAction(r, k, r.cur && r.actions[r.cur] && onceOf(r, clipKey(r, r.cur)) ? 0.2 : r.hero && /^idle/.test(k) && /^idle/.test(r.cur) ? 0.9 : 0.25, 4); // (an outlaw's clip not made yet: 4 ms of it a frame, in the idle meanwhile)
     const a = r.actions[r.cur];
     if (pair && r.cur === k && a) {
       k2 = pair[0]; const b = r.actions[k2] || makeAction(r, k2, 4);
@@ -383,8 +384,10 @@ export function animHuman(r, speed, dt, mode) {
   if (r.punch > 0) r.punch -= dt;
   if (r.ownAim) return; // the player's arms are posed by the game with the camera's aim
   if (mode === 'hands') { handsUp(r); return; }
-  if (mode === 'aim') holdWeapon(r, _t.set(Math.sin(r.g.rotation.y), 0, Math.cos(r.g.rotation.y)), { twoHand: true, grip: 0.12, dt });
-  else if (r.gun.visible) { if (r.hero) r.hero.hold(null, { dt }); else holdWeapon(r, null, { dt }); }
+  if (r.hero && (mode === 'aim' || r.gun.visible)) { const on = r.hero.weapon('x', { long: r.longGun, aim: mode === 'aim', dt }); r.hero.hold(mode === 'aim' ? _t.set(Math.sin(r.g.rotation.y), 0, Math.cos(r.g.rotation.y)).clone() : null, { twoHand: true, grip: r.longGun ? 0.35 : 0.06, dt }); if (r.guns) r.gun.visible = !!on; }
+  else if (mode === 'aim') holdWeapon(r, _t.set(Math.sin(r.g.rotation.y), 0, Math.cos(r.g.rotation.y)), { twoHand: true, grip: 0.12, dt });
+  else if (r.hero && r.hero.gun) r.hero.weapon(null, { dt });
+  else if (r.gun.visible) holdWeapon(r, null, { dt });
 }
 
 // ---- outlaws: the clips re-aimed onto a rig of another shape

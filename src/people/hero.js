@@ -12,7 +12,7 @@ const track = (K, t) => { if (t <= K[0][0]) return K[0][1]; for (let i = 1; i < 
 const FINGER = /^(Left|Right)Hand/, RIGHT = /^(Bip01_R_|Right)/, LEFT = /^(Bip01_L_|Left)/, TALK = ['say1', 'say2', 'say3', 'easy'], GUNTALK = ['gun_say1', 'gun_say2', 'gun_say3'];
 const HABITS = [['neck', 3], ['knuckles', 2], ['jacket', 3], ['jaw', 2], ['hair', 2], ['dust', 1.5], ['watch', 1.5], ['nose', 1.5], ['hip', 2], ['brow', 1]], GUNHABITS = [['gun_look', 2], ['gun_tap', 4], ['neck', 2]], GOING = [['hair', 1], ['jacket', 2], ['nose', 1.5], ['watch', 1], ['dust', 1]];
 const choose = L => { let s = 0; for (const l of L) s += l[1]; s *= Math.random(); for (const l of L) if ((s -= l[1]) <= 0) return l[0]; return L[0][0]; };
-const I = new THREE.Quaternion(), Q = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), Q3 = new THREE.Quaternion(), M = new THREE.Matrix4(), A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3(), D = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), Y = new THREE.Vector3(0, 1, 0), X = new THREE.Vector3(1, 0, 0);
+const X1 = new THREE.Vector3(1, 0, 0), I = new THREE.Quaternion(), Q = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), Q3 = new THREE.Quaternion(), M = new THREE.Matrix4(), A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3(), D = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), Y = new THREE.Vector3(0, 1, 0), X = new THREE.Vector3(1, 0, 0);
 export function hero(r, pack, kit) {
   const bone = new Map(); r.inst.traverse(o => { if (o.isBone) bone.set(o.name, o); });
   const n = k => bone.get('Bip01_' + k), F = pack.facts, all = [...bone.values()].filter(b => pack.moved.has(b.name)), was = all.map(b => b.quaternion.clone()), pel = n('Pelvis'), pelWas = pel.position.clone(); let kept = false;
@@ -51,7 +51,7 @@ export function hero(r, pack, kit) {
     },
     do(k, o = {}) {
       const l = layer(k); if (!l || r.once && !o.over) return false; const mine = l.sides; if (!o.over) for (const g of on) if (!g.off && (g.k === k || [...mine].some(s => g.l.sides.includes(s)) || !mine && !g.l.sides)) return false; if (o.over) for (const g of on) if ([...mine].some(s => g.l.sides.includes(s))) g.off = true;
-      if (aimW > .1 && mine && !o.over) return false; if (gun && mine.includes('R') && !F[k].gun) return false; on.push({ k, l, t: o.from || 0, w: o.w ?? 1, now: 0, speed: o.speed || 1, aim: o.aim, fast: o.fast }); H.n = (H.n || 0) + 1; H.last = k; return true;
+      if (aimW > .1 && mine && !o.over) return false; if (gun && mine.includes('R') && !F[k].gun) return false; on.push({ k, l, t: o.from || 0, w: o.w ?? 1, now: 0, speed: o.speed || 1, aim: o.aim, fast: o.fast }); r.onceK = k; r.onceO = { g: 1 }; r.onceN = (r.onceN || 0) + 1; return true;
     },
     stop(k) { for (const g of on) if (!k || g.k === k) g.off = true; }, doing(k) { return on.find(g => !g.off && (!k || g.k === k)); },
     // words: he starts moving a moment before he speaks, one gesture a sentence or so, never the same twice running
@@ -62,17 +62,17 @@ export function hero(r, pack, kit) {
     // ---- the gun. It comes from the back of his belt and goes round his finger on the way; a long one has no finger to go round
     weapon(id, o = {}) {
       const dt = o.dt || 1 / 60; if (id !== want) { const had = gun; want = id; H.stop('gun_draw'); H.stop('gun_away'); if (id) { gT = 0; state = 'draw'; gun = id; H.long = !!o.long; H.do('gun_draw', { over: true, fast: true, speed: o.long ? .85 : 1 }); carry = 'gun_ready'; carryT = t + 2.2; carryW = 0; } else if (had) { gT = 0; state = 'away'; H.do('gun_away', { over: true, fast: true }); carry = 'gun_ready'; } }
-      gT += dt * (H.long ? .85 : 1); aimW = sat(aimW + (o.aim ? dt * 8 : -dt * 4.5)); if (o.aim) lastAim = t; const busy = o.aim || o.busy; H.turn = 0;
+      gT += dt * (H.long ? .85 : 1); aimW = sat(aimW + (o.aim ? dt * (o.fire ? 16 : 8) : -dt * 4.5)); if (o.aim) lastAim = t; const busy = o.aim || o.busy; H.turn = 0;
       if (state === 'draw') { const f = F.gun_draw; if (busy) { state = 'out'; H.stop('gun_draw'); } else if (gT >= f.s) state = 'out'; else { if (!H.long) H.turn = track(f.spin, gT) * Math.PI / 180; if (gT < f.gone[1]) return null; } }
       else if (state === 'away') { const f = F.gun_away; if (gT >= f.gone[0]) { state = 'none'; gun = null; carry = null; carryW = 0; return null; } if (!H.long) H.turn = track(f.spin, gT) * Math.PI / 180; return gun; }
       if (state !== 'out') return state === 'none' ? null : gun; const pose = busy || t - lastAim < 1.6 || t < carryT ? 'gun_ready' : H.slung ? 'gun_shoulder' : 'gun_low'; if (pose !== carry) { carry = pose; carryW = Math.min(carryW, .0); } return gun;
     },
     get drawn() { return state === 'out' || state === 'draw'; },
-    hold(dir, o = {}) {
+    hold: (dir, o = {}) => {
       const R = arms.R, L = arms.L; r.g.updateMatrixWorld(true); const g = r.gun;
       if (dir && aimW > 0) { // the aim, as humans.js poses it, taken up over an eighth of a second; the hands turned to the grip
-        const k = ease(aimW), S = [spine[2], ...R.slice(1), ...L.slice(1)]; H.q0 = H.q0 || S.map(() => new THREE.Quaternion()); S.forEach((b, i) => H.q0[i].copy(b.quaternion)); kit.holdWeapon(r, dir, o); H.grip('R', D.copy(dir), UP); if (o.twoHand) { const long = (o.grip || 0) >= .15; A.crossVectors(UP, dir).normalize(); H.grip('L', C.copy(dir).addScaledVector(A, long ? -.35 : -.55).normalize(), long ? B.copy(A).multiplyScalar(.9).addScaledVector(UP, .35) : B.copy(UP).addScaledVector(A, .2)); }
-        S.forEach((b, i) => { Q.copy(b.quaternion); b.quaternion.copy(H.q0[i]).slerp(Q, k); }); const l = layer('gun_ready'); for (const x of l.T) if (x.finger) { const c = x.f.evaluate(0); x.b.quaternion.slerp(Q.set(c[0], c[1], c[2], c[3]), k); } if (o.twoHand) for (const x of l.T) if (x.finger && x.R) { const b = bone.get(x.b.name.replace('Right', 'Left')); if (b) b.quaternion.slerp(Q.set(x.b.quaternion.x, -x.b.quaternion.y, -x.b.quaternion.z, x.b.quaternion.w), k * .8); } r.g.updateMatrixWorld(true);
+        const k = ease(aimW), S = [spine[2], ...R.slice(1), ...L.slice(1)]; H.q0 = H.q0 || S.map(() => new THREE.Quaternion()); S.forEach((b, i) => H.q0[i].copy(b.quaternion)); kit.holdWeapon(r, dir, o); H.grip('R', D.copy(dir), UP); if (o.twoHand && o.reload === undefined) { const long = (o.grip || 0) >= .15, left = new THREE.Vector3().crossVectors(UP, dir).normalize(), gp = R[3].getWorldPosition(new THREE.Vector3()).add(B.copy(hand.R.at).applyQuaternion(R[3].getWorldQuaternion(Q))); const pt = gp.addScaledVector(dir, long ? o.grip : .018).addScaledVector(UP, long ? -.012 : -.028).addScaledVector(left, long ? 0 : .012); const go = () => H.grip('L', C.copy(dir).addScaledVector(left, long ? -.35 : -.5).normalize(), long ? A.copy(left).multiplyScalar(.9).addScaledVector(UP, .35) : A.copy(UP).addScaledVector(left, .15)); go(); B.copy(hand.L.at).applyQuaternion(L[3].getWorldQuaternion(Q)); pt.sub(B); kit.reach(L[1], L[2], L[3], pt, new THREE.Vector3(0, -1, 0).addScaledVector(left, .5)); go(); }
+        S.forEach((b, i) => { Q.copy(b.quaternion); b.quaternion.copy(H.q0[i]).slerp(Q, k); }); const l = layer('gun_ready'); for (const x of l.T) if (x.finger) { const c = x.f.evaluate(0); x.b.quaternion.slerp(Q.set(c[0], c[1], c[2], c[3]), k); } if (o.twoHand) for (const x of l.T) if (x.finger && x.R) { const b = bone.get(x.b.name.replace('Right', 'Left').replace('Middle', 'Index')), b2 = x.b.name.includes('Middle') && bone.get(x.b.name.replace('Right', 'Left')); if (x.b.name.includes('Index')) continue; if (b2) b2.quaternion.slerp(Q.set(x.b.quaternion.x, -x.b.quaternion.y, -x.b.quaternion.z, x.b.quaternion.w), k * .85); if (b) b.quaternion.slerp(Q.set(x.b.quaternion.x, -x.b.quaternion.y, -x.b.quaternion.z, x.b.quaternion.w), k * .8); } r.g.updateMatrixWorld(true);
       } else r.recoil = Math.max(0, (r.recoil || 0) - (o.dt || 1 / 60) * 8);
       // in his palm, whatever the arm is doing
       const h = R[3]; h.getWorldQuaternion(Q); h.getWorldPosition(A); A.add(B.copy(hand.R.at).applyQuaternion(Q)); Q.multiply(hand.R.q);
@@ -87,7 +87,7 @@ export function hero(r, pack, kit) {
     // ---- on foot: you say where, he goes there as someone would. ax, az: the way asked for (0, 0: nowhere). run: flat out. clear: nothing and nobody just ahead, so a walk may open into a jog.
     // Returns { x, z: m/s, speed, yaw }. He turns no faster than legs can at that pace, comes off a run into a turn, takes a step or two to stop, and never slides sideways.
     walk(dt, o) {
-      if (yaw === null || o.reset) { yaw = o.yaw; v = o.reset ? 0 : v; w = 0; } if (Math.abs(wrap(yaw - o.yaw)) > .01) yaw = o.yaw;
+      if (yaw === null) { yaw = o.yaw; v = o.v0 || 0; w = 0; } if (Math.abs(wrap(yaw - o.yaw)) > .01) yaw = o.yaw;
       const go = o.ax || o.az ? Math.atan2(o.ax, o.az) : null, d = go === null ? 0 : wrap(go - yaw), ad = Math.abs(d); held = go === null ? 0 : held + dt; stuck = o.moved !== undefined && v > .5 && go !== null && o.moved < v * o.dt0 * .25 ? stuck + dt : Math.max(0, stuck - dt * 4);
       const top = o.top || 7.2, k = o.k ?? 1; let goal = go === null ? 0 : (o.run ? top : o.clear && !slow && held > 1.7 ? 3.4 : o.careful ? 1.25 : 1.5) * k; if (o.max) goal = Math.min(goal, o.max);
       if (goal > 1.2) goal = lerp(goal, Math.min(goal, 1.1), ease(sat((ad - .5) / 1.3))); if (ad > 1.9 && v < 1) goal = Math.min(goal, .25); if (stuck > .35) goal = Math.min(goal, .2);
@@ -96,12 +96,28 @@ export function hero(r, pack, kit) {
       const a = (v - v0) / Math.max(dt, 1e-3); pitch += (sat(a * .014, -.1, .085) - pitch) * (1 - Math.exp(-dt * 7)); bank += (sat(-w * v * .017, -.17, .17) - bank) * (1 - Math.exp(-dt * 8));
       H.d = d; H.go = go; return { x: Math.sin(yaw) * v, z: Math.cos(yaw) * v, speed: v, yaw };
     },
+    // ---- into a car and out of it. D: its door (src/cardoor.js) or null; o: { W, H, world(x, y, z, out): a place in the car's room, yaw(): the way it points, rate }. at: where he has to stand to begin (car's room: x, z, turned)
+    board(kind, D, o) {
+      const f = F[kind], a = o.rate || 1.2, low = sat((1.24 - o.H) / .17) * .36, x0 = (D ? D.skin : o.W / 2 - .02) - .55, z0 = D ? D.hinge[1] - 1 : .1, up = sat(o.H - .98 - low * .3, .17, .95) - f.seat, wide = D ? Math.min(1, 1.12 / (D.hinge[1] - D.edge)) : 1, W = f.way, P = new THREE.Vector3(), place = t => { const i = Math.min(W.length - 1.001, t * 30), n = Math.floor(i), k = i - n; return [0, 1, 2].map(c => lerp(W[n][c], W[n + 1][c], k)); }; let t = 0;
+      const J = { kind, s: f.s, at: [x0 + W[0][0], z0 + W[0][1], W[0][2]], end: [x0 + W[W.length - 1][0], z0 + W[W.length - 1][1], W[W.length - 1][2]], get t() { return t; }, get done() { return t >= (kind === 'getin' ? f.door[f.door.length - 2][0] + .06 : f.s - .02); }, get open() { return track(f.door, t) * wide; },
+        start() { r.once = null; kit.playOnce(r, kind, { fade: kind === 'getin' ? .16 : 0, hold: true }); },
+        // before the body is posed: where he is, how far the door stands open
+        step(dt) { t = Math.min(f.s, t + dt * a); const [x, z, y] = place(t), e0 = low * .5, s = ease(sat(kind === 'getin' ? (t - f.sit[0] + e0) / (f.sit[1] - f.sit[0]) : (t - f.sit[0]) / (f.sit[1] - f.sit[0] + e0))), k = kind === 'getin' ? s : 1 - s; J.dy = up * k; J.k = k; o.world(x0 + x, 0, z0 + z + low * .45 * k, P); /* (a low roof: down sooner, further forward and lying back) */ r.g.position.set(P.x, P.y + J.dy, P.z); r.g.rotation.y = o.yaw() + y; if (D) D.open(J.open); const A_ = r.actions[kind]; if (A_ && r.once && r.once.k === kind) { A_.paused = false; A_.timeScale = 0; A_.time = Math.min(t, A_.getClip().duration - 1e-3); } },
+        // after: his hand on the door where it really is, the foot still on the road kept there
+        touch() { const h = f.hold, b = h[0][0], e = h[h.length - 1][0];
+          if (low > 0) { const q = Q3.setFromAxisAngle(X1, -low * J.k); n('Pelvis').quaternion.multiply(q); q.invert(); n('L_Thigh').quaternion.premultiply(q); n('R_Thigh').quaternion.premultiply(q); const u = kind === 'getin' ? t : f.s - t * 1.1, d = low * 1.5 * Math.max(0, 1 - Math.abs(u - .88) / .36); if (d > 0) { Q3.setFromAxisAngle(X1, d); n('Spine').quaternion.multiply(Q3); Q3.setFromAxisAngle(X1, d * .5); n('Spine2').quaternion.multiply(Q3); } r.g.updateMatrixWorld(true); }
+          if (D && t > b && t < e) { let i = 0; while (i < h.length - 2 && h[i + 1][0] < t) i++; const u = sat((t - h[i][0]) / (h[i + 1][0] - h[i][0])), g = c => lerp(h[i][c], h[i + 1][c], u); D.at(J.open, g(1), Math.min(D.belt - .03, g(2) + Math.min(0, J.dy) * .6), g(3), P); o.world(P.x, P.y, P.z, P); H.plant('L', P, Math.min(1, (t - b) / .07 + .3, (e - t) / .07)); }
+          if (Math.abs(J.dy) > .02 && (kind === 'getin' ? t < f.foot : t > f.foot)) H.stepDown('L', J.dy * (J.dy > 0 ? 1 - ease(sat((kind === 'getin' ? t - f.foot + .3 : f.foot + .3 - t) / .3)) : 1)); } };
+      return J;
+    },
+    stepDown(S, d) { const th = n(S + '_Thigh'), ca = n(S + '_Calf'), ft = n(S + '_Foot'); r.g.updateMatrixWorld(true); const q = ft.getWorldQuaternion(new THREE.Quaternion()), p = ft.getWorldPosition(new THREE.Vector3()); p.y -= d; const y = r.g.rotation.y; kit.reach(th, ca, ft, p, new THREE.Vector3(Math.sin(y), .3, Math.cos(y))); ft.parent.getWorldQuaternion(Q3).invert(); ft.quaternion.copy(Q3.multiply(q)); th.updateMatrixWorld(true); },
     halt() { v = w = pitch = bank = 0; yaw = null; },
     // the small things. o: { still, speed, cam: the way the camera looks (radians), camP, near: { pos, d } of whoever is closest, calm: nothing is happening, talk }
     live(dt, o) {
       if (o.still) H.stillT = (H.stillT || 0) + dt; else H.stillT = 0; let y = 0, p = 0; const c = wrap(o.cam - r.g.rotation.y);
       if (o.look) { y = o.look[0]; p = o.look[1]; } else if (H.go != null && Math.abs(H.d) > .12) y = H.d; else if (o.near && o.near.d < 3.2 && Math.abs(wrap(Math.atan2(o.near.x, o.near.z) - r.g.rotation.y)) < 1.1) { y = wrap(Math.atan2(o.near.x, o.near.z) - r.g.rotation.y); p = -.02; } else if (Math.abs(c) < 1.9) { y = c * (o.still ? .85 : .5); p = (o.camP || 0) * .6; } H.look(y, p, dt, o.still ? 1 : .55);
       if (t < talkTill && H.more > 0 && !on.some(g => g.l.sides)) { H.more--; const L = gun ? GUNTALK : TALK; H.do(L[Math.floor(Math.random() * L.length)], { w: .75 }); }
+      if (H.stillT > 0 && r.cur && /^idle/.test(r.cur) && t > (H.idleAt || 0)) { H.idleAt = t + 7 + Math.random() * 8; const L = ['idle', 'idle', 'idle2', 'idle3', 'idle4'].filter(k => k !== r.idleK); r.idleK = L[Math.floor(Math.random() * L.length)]; }
       if (!o.calm || r.once) { habitAt = Math.max(habitAt, t + 4); return null; } if (t > habitAt && !on.length && t > talkTill) { habitAt = t + (o.still ? 7 + Math.random() * 11 : 16 + Math.random() * 22); const k = choose(o.still ? gun ? GUNHABITS : HABITS : gun ? [['gun_tap', 1]] : GOING); if (gun && Math.random() < .3) H.slung = !H.slung; if (o.speed < 2.4 && H.do(k, { w: .92, speed: .9 + Math.random() * .2 })) return k; } return null;
     }
   };

@@ -561,7 +561,7 @@ button.mini{align-self:flex-start;font:700 12px/1 var(--ui);letter-spacing:.08em
   <section class="screen" id="scr-controls" hidden>
     <header><h2>Controls</h2></header>
     <div class="keygroups">
-      <div class="group"><h4 class="cap">On foot</h4><div class="seglist"><div class="tile krow"><span>Move</span><kbd>W A S D</kbd></div><div class="tile krow"><span>Look</span><kbd>Mouse</kbd></div><div class="tile krow"><span>Sprint</span><kbd>Shift</kbd></div><div class="tile krow"><span>Jump · glide</span><kbd>Space</kbd></div><div class="tile krow"><span>Crouch · slide</span><kbd>C</kbd></div><div class="tile krow"><span>Roll</span><kbd>X</kbd></div><div class="tile krow"><span>Emotes</span><kbd>U</kbd></div></div></div>
+      <div class="group"><h4 class="cap">On foot</h4><div class="seglist"><div class="tile krow"><span>Move</span><kbd>W A S D</kbd></div><div class="tile krow"><span>Look</span><kbd>Mouse</kbd></div><div class="tile krow"><span>Sprint</span><kbd>Shift</kbd></div><div class="tile krow"><span>Jump · glide</span><kbd>Space</kbd></div><div class="tile krow"><span>Crouch · slide</span><kbd>C</kbd></div><div class="tile krow"><span>Roll</span><kbd>X</kbd></div><div class="tile krow"><span>Emotes</span><kbd>U</kbd></div><div class="tile krow"><span>Point at it</span><kbd>Z</kbd></div><div class="tile krow"><span>Keep walking</span><kbd>Caps</kbd></div></div></div>
       <div class="group"><h4 class="cap">Fighting</h4><div class="seglist"><div class="tile krow"><span>Attack</span><kbd>Click</kbd></div><div class="tile krow"><span>Aim</span><kbd>Right click</kbd></div><div class="tile krow"><span>Aim lock</span><kbd>Q</kbd></div><div class="tile krow"><span>Zoom</span><kbd>Z</kbd></div><div class="tile krow"><span>Weapons</span><kbd>1–0</kbd></div><div class="tile krow"><span>Weapon wheel</span><kbd>Tab</kbd></div><div class="tile krow"><span>Detonate</span><kbd>G</kbd></div></div></div>
       <div class="group"><h4 class="cap">Vehicles</h4><div class="seglist"><div class="tile krow"><span>Get in · out</span><kbd>F</kbd></div><div class="tile krow"><span>Car jump</span><kbd>X</kbd></div><div class="tile krow"><span>Call your car</span><kbd>N</kbd></div><div class="tile krow"><span>Radio wheel</span><kbd>Q</kbd></div><div class="tile krow"><span>Next station</span><kbd>R</kbd></div></div></div>
       <div class="group"><h4 class="cap">Town</h4><div class="seglist"><div class="tile krow"><span>Talk · use</span><kbd>E</kbd></div><div class="tile krow"><span>Map</span><kbd>M</kbd></div><div class="tile krow"><span>Fast travel</span><kbd>K</kbd></div><div class="tile krow"><span>Build</span><kbd>B</kbd></div><div class="tile krow"><span>Courier job</span><kbd>J</kbd></div><div class="tile krow"><span>Weather · hour</span><kbd>Y / T</kbd></div><div class="tile krow"><span>Chat</span><kbd>Enter</kbd></div><div class="tile krow"><span>Players</span><kbd>L</kbd></div><div class="tile krow"><span>Voices</span><kbd>V</kbd></div><div class="tile krow"><span>Pause</span><kbd>Esc</kbd></div></div></div>
@@ -684,7 +684,9 @@ import { police, crime, setWanted, reportCall, updatePolice, resetPolice, copPed
 import { updateInteract, useInteract, addInteract } from './src/interact.js';
 import { steerTo } from './src/drive.js';
 import { CLIMB, startClimb, stepClimb, climbClip, rayFoot } from './src/moves.js'; // vaulting and climbing
-import { glance, speak as lips } from './src/humans.js';
+import { glance, speak as lips0, tickCoats } from './src/humans.js';
+import { carDoor, prepDoor } from './src/cardoor.js'; // the driver's door, cut out of a car's body and hung on a hinge
+const lips = (r, text) => { if (r && r.hero) r.hero.say(text); return lips0(r, text); }; // whoever has gestures of their own talks with their hands too (src/people/hero.js)
 import { fastSkeletons, HUMANS, loadHumans, loadCrowd, loadExtraClips, makeHuman, animHuman, pickAvatar, holdWeapon, bones, ensureAvatar, setPlayerAvatar, splitSkin, loadSwim, ragdoll, freeHuman, plantFeet, ride, playOnce, stopOnce, hasClip } from './src/humans.js';
 import { buildTwoWheeler, TWO_COLORS } from './src/twowheel.js';
 import { loadGfx, makeScaler, makeGovernor, makeFill } from './src/gfx.js';
@@ -5392,6 +5394,8 @@ const sfx = {
   clank: v => { tone(rand(150, 230), 0.16, 'square', 0.22 * v, 70); tone(rand(900, 1400), 0.07, 'triangle', 0.12 * v, null, 0.03); noise(0.35, 'bandpass', 1800, 0.25 * v); },
   whoosh: v => { noise(0.6, 'bandpass', 500, 0.35 * v); },
   boom: v => { noise(1.6, 'lowpass', 220, 1.2 * v); tone(60, 1.2, 'sine', 0.9 * v, 25); },
+  latch: v => { tone(rand(1500, 1900), 0.03, 'square', 0.05 * v, 700); noise(0.05, 'bandpass', 2600, 0.3 * v); noise(0.12, 'bandpass', 700, 0.12 * v, 0.03); }, // a car door's handle
+  slam: v => { tone(82, 0.16, 'sine', 0.55 * v, 42); noise(0.09, 'lowpass', 520, 0.8 * v); noise(0.05, 'bandpass', 1900, 0.18 * v, 0.012); }, // and the door shut
   horn: v => { tone(392, 0.45, 'square', 0.18 * v); tone(494, 0.45, 'square', 0.15 * v); },
   cash: () => { tone(988, 0.08, 'square', 0.15); tone(1319, 0.2, 'square', 0.15, null, 0.08); },
   thunder: (v, d = 2000) => { const delay = d / 343; if (d < 900) noise(0.35, 'highpass', 1800, 0.55 * v, delay); noise(5.5 + d / 900, 'lowpass', d < 900 ? 320 : 150, 1.15 * v, delay); noise(3.2, 'lowpass', 70, 0.9 * v, delay + rand(0.4, 1.4)); }, // crack, then the long roll
@@ -7455,6 +7459,8 @@ addEventListener('keydown', e => {
   if (!garageOpen && (!BUILDER || !BUILDER.active)) { const k = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9', 'Digit0', 'Minus', 'Equal'].indexOf(e.code); if (k >= 0) { if (travelOpen) travelTo(k); else selectWeapon(k); } }
   if (e.code === 'KeyG') detonateStickies();
   if (e.code === 'KeyQ' && !player.inCar && (!BUILDER || !BUILDER.active)) { aimLock = !aimLock; notify(aimLock ? 'Aim lock on (Q). Z zooms the scope.' : 'Aim lock off.', '', 1400); }
+  if (e.code === 'CapsLock' && player.rig.hero && !player.inCar) { const h = player.rig.hero; h.slow = !h.slow; notify(h.slow ? 'Keeping to a walk (Caps Lock).' : 'Walks, and breaks into a jog when the way is clear.', '', 1800); }
+  if (e.code === 'KeyZ' && !e.repeat && !player.aiming && !player.inCar && !player.dead && player.rig.hero) pointAt(e.shiftKey);
   if (e.code === 'KeyZ' && player.aiming) { scope = (scope + 1) % 3; if (S2) S2.clip('dry', 0.2); }
   if (e.code === 'KeyB' && !player.inCar && !player.dead) { if (BUILDER) BUILDER.toggle(); }
   if (e.code === 'KeyK') toggleTravel();
@@ -7564,7 +7570,46 @@ function updateRide() {
 }
 // getting in and out: walk to the driver's door, crouch and slide into the seat (then you're inside); out, the reverse.
 // The car holds its brake until you're in, and you can't walk off until you're out.
+// Marco opens the door (src/cardoor.js cuts it out of the car's own body), gets in and pulls it shut (hero.js board; clips getin, getout)
+const DOORS = new Set(); let doorPrep = null, doorT = 0;
+const doorOf = v => { const m = v.m; if (m.door === undefined || m.doorD !== v.dentTotal) { m.door = !m.two && !m.empty && m.model ? carDoor(THREE, m.body, doorSize(m)) : null; m.doorD = v.dentTotal; } return m.door; };
+const doorSize = m => ({ W: m.W, H: m.H, wheels: m.wheels.map(w => ({ x: w.piv.position.x, y: w.piv.position.y, z: w.piv.position.z, front: w.front })) });
+function boardCar(kind, v) {
+  const me = player.rig.hero, m = v.m; if (!me || !me.board || m.two || m.empty || !m.model || v.air || v.dead || v.flipped || Math.abs(v.roll) > 0.3 || Math.abs(v.pitch) > 0.3) return null;
+  let D = null; try { D = doorOf(v); } catch (e) { console.warn('door', e); } if (!D) return null;
+  const J = me.board(kind, D, { W: m.W, H: m.H, world: (x, y, z, o) => { m.body.updateWorldMatrix(true, false); return m.body.localToWorld(o.set(x, y, z)); }, yaw: () => v.rotY, rate: police.wanted > 0 || keys.has('ShiftLeft') || keys.has('ShiftRight') ? 1.6 : 1.2 });
+  const at = kind === 'getin' ? J.at : J.end, p = m.body.localToWorld(_v3.set(at[0], 0, at[1])).clone(), q = p.clone(); if (Math.abs(heightAt(p.x, p.z) - p.y) > 0.5) return null; collideCircle(q, 0.3); if (hyp(q.x - p.x, q.z - p.z) > 0.28) return null; // a wall beside the door
+  J.D = D; J.v = v; J.spot = p; return J;
+}
+function tickDoors(dt) { // one left open swings shut; and the car he's walking up to has its door worked out before he gets there, a little each frame
+  for (const d of DOORS) { const A = player.seatAnim; if (A && A.J && A.J.D === d.D && !A.walk) { const o = d.D.deg; if (o > 1 && d.was <= 1) sfx.latch(1); if (o <= 1 && d.was > 1) sfx.slam(1); d.was = o; if (d.v.removed) DOORS.delete(d); continue; } const o = Math.max(0, d.D.deg - 190 * dt); d.D.open(o); if (o <= 0) { if (d.was > 1) sfx.slam(volAt(d.v.pos.x, d.v.pos.z, 40)); DOORS.delete(d); } else d.was = o; }
+  if (doorPrep) { const t = performance.now(); try { while (performance.now() - t < 1.2) if (doorPrep.next().done) { doorPrep = null; break; } } catch (e) { doorPrep = null; } return; }
+  if ((doorT -= dt) > 0 || player.inCar || !player.rig.hero) return; doorT = 0.3; const v = nearestCar(9); if (v && v.m.model && !v.m.two && !v.m.empty && v.m.prepped !== v.m.model) { v.m.prepped = v.m.model; doorPrep = prepDoor(THREE, v.m.body, doorSize(v.m)); }
+}
+function stepBoard(A, dt) {
+  const J = A.J, v = A.v, r = player.rig;
+  if (A.walk) { // round the car to the driver's door, never through it
+    const w = A.walk[0], dx = w[0] - A.x, dz = w[1] - A.z, d = hyp(dx, dz), V = A.fast; A.v0 = lerp(A.v0, V, 1 - Math.exp(-7 * dt)); const s = Math.min(d, A.v0 * dt); if (d > 1e-3) { A.x += dx / d * s; A.z += dz / d * s; }
+    const last = A.walk.length === 1, want = last && d < 0.45 ? J.at[2] : Math.atan2(dx, dz); A.yaw += wrapA(want - A.yaw) * (1 - Math.exp(-11 * dt)); if (d < (last ? 0.05 : 0.3)) A.walk.shift();
+    const p = J.world(A.x, A.z); r.g.visible = true; r.g.position.set(p.x, Math.max(heightAt(p.x, p.z), p.y - 0.3), p.z); r.g.rotation.y = v.rotY + A.yaw; r.body.rotation.set(0, 0, 0); r.body.position.y = 0; animRig(r, A.v0 * (last ? clamp(d / 0.5, 0.25, 1) : 1), dt, null);
+    if (!A.walk.length) { A.walk = null; A.off = [A.x - J.at[0], A.z - J.at[1], wrapA(A.yaw - J.at[2])]; J.start(); DOORS.add({ D: J.D, v, was: 0 }); } return;
+  }
+  r.g.visible = true; r.body.rotation.set(0, 0, 0); r.body.position.y = 0; J.step(dt); if (A.off) { const k = Math.max(0, 1 - J.t / 0.3), e = k * k * (3 - 2 * k), c = Math.cos(v.rotY), s = Math.sin(v.rotY); r.g.position.x += (A.off[0] * c + A.off[1] * s) * e; r.g.position.z += (A.off[1] * c - A.off[0] * s) * e; r.g.rotation.y += A.off[2] * e; if (!k) A.off = null; }
+  animRig(r, 0, dt, null); J.touch();
+  const walkOff = A.kind === 'out' && J.t > J.s * 0.72 && (keys.has('KeyW') || keys.has('KeyA') || keys.has('KeyS') || keys.has('KeyD')); // his feet are down and you're already going: he leaves the door to swing shut
+  if (!J.done && !walkOff) return; player.seatAnim = null; stopOnce(r);
+  if (A.kind === 'in') { J.D.open(0); if (player.inCar === v) r.g.visible = false; } else { player.pos.x = r.g.position.x; player.pos.z = r.g.position.z; player.pos.y = r.g.position.y; player.rotY = r.g.rotation.y; }
+}
+function startBoard(kind, v) { // kind 'in': from where you stand; 'out': from the seat. null: do it the plain way
+  const J = boardCar(kind === 'in' ? 'getin' : 'getout', v); if (!J) return null; const m = v.m; J.world = (x, z) => m.body.localToWorld(_v3.set(x, 0, z));
+  if (kind === 'out') { player.pos.copy(J.spot); player.pos.y = heightAt(J.spot.x, J.spot.z); player.rotY = v.rotY + J.end[2]; J.start(); DOORS.add({ D: J.D, v, was: 0 }); return { kind, v, J, t: 0 }; }
+  const p = m.body.worldToLocal(_v3.set(player.pos.x, player.pos.y, player.pos.z)), hw = m.W / 2 + 0.42, hl = m.L / 2 + 0.45, walk = []; let x = p.x, z = p.z, far = 0;
+  if (x < hw - 0.35) { const f = (hl - z) + (hl - J.at[1]), b = (hl + z) + (hl + J.at[1]), s = f < b ? 1 : -1; if (x < -m.W / 2 && Math.abs(z) < hl) walk.push([-hw, s * hl]); else if (Math.abs(z) < hl) walk.push([x, s * hl]); walk.push([hw, s * hl]); } walk.push([J.at[0], J.at[1]]);
+  { let a = x, b = z; for (const w of walk) { far += hyp(w[0] - a, w[1] - b); a = w[0]; b = w[1]; } }
+  return { kind, v, J, t: 0, walk, x, z, yaw: wrapA(player.rotY - v.rotY), v0: Math.min(3, player.speed || 0), fast: police.wanted > 0 || far > 3 ? 3.6 : 1.7 };
+}
 function stepSeatAnim(dt) {
+  if (player.seatAnim.J) { const A = player.seatAnim; if (A.v && !A.v.removed && A.v.m.door === A.J.D) { stepBoard(A, dt); return; } player.seatAnim = null; stopOnce(player.rig); if (player.inCar) player.rig.g.visible = false; return; }
   const A = player.seatAnim, v = A.v, r = player.rig; A.t += dt; const k = Math.min(1, A.t / A.dur);
   if (!v || v.removed) { player.seatAnim = null; if (player.inCar) r.g.visible = false; return; }
   const sx = v.fz, sz = -v.fx, W = v.spec.W, L = v.spec.L;
@@ -7605,6 +7650,7 @@ function toggleCar() {
     player.rotY = v.rotY; v.driver = null; player.inCar = null; player.rig.g.visible = true; cam.dist = 6.5;
     if (player.bodyHome) { player.rig.body.position.copy(player.bodyHome); player.bodyHome = null; player.rig.g.rotation.set(0, player.rotY, 0); } // off the bike: the body back where it stands
     player.seatAnim = up > 1.5 ? null : { kind: 'out', v, t: 0, dur: 0.55, x1: player.pos.x, z1: player.pos.z }; // climb out of the seat
+    if (up < 0.4 && v.vel.length() < 2.5) { const A = startBoard('out', v); if (A) { player.seatAnim = A; player.air = 0; } }
     if (engine) engine.g.gain.value = 0; radioStop();
     bus.emit('car:exit', { vehicle: v }); lastLeft = v;
     return;
@@ -7628,7 +7674,7 @@ function toggleCar() {
   v.mine = true;
   player.inCar = v; v.driver = 'player'; v.mode = 'free'; v.parked = false; v.agent = null; cam.dist = v.m.two ? 4.6 : 9;
   if (v.m.two) { player.bodyHome = player.rig.body.position.clone(); player.seatAnim = null; } else // a bike or a scooter: you hop on
-  player.seatAnim = { kind: 'in', v, t: 0, dur: Math.min(1.1, 0.5 + hyp(v.pos.x - player.pos.x, v.pos.z - player.pos.z) * 0.08), x0: player.pos.x, z0: player.pos.z }; // walk to the door, get in
+  player.seatAnim = startBoard('in', v) || { kind: 'in', v, t: 0, dur: Math.min(1.1, 0.5 + hyp(v.pos.x - player.pos.x, v.pos.z - player.pos.z) * 0.08), x0: player.pos.x, z0: player.pos.z }; // walk to the door, get in
   if (v.vel.length() < 0.1) v.vel.set(0, 0);
   if (radio.on && v.type === 'sports') { radio.st = 0; radio.track = STATIONS[0].tracks.findIndex(t => t.electro); radio.fromStart = true; } // a supercar: Out of Pocket, from the top
   if (radio.on) radioPlay(false);
@@ -7780,9 +7826,21 @@ const EMOTES = [['wave', 'Wave', fig('M16 13l-5 6M16 13l7-8')], ['cheer', 'Cheer
   ['dance', 'Dance', fig('M16 13l-7-6M16 13l6 5')], ['sitground', 'Sit', '<g fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="13" cy="6" r="3" fill="currentColor" stroke="none"/><path d="M13 10l1 9h7v9M13 13l5 4M8 19v10M8 20h14"/></g>'],
   ['campfire', 'Warm your hands', '<g fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="9" r="3" fill="currentColor" stroke="none"/><path d="M9 13l1 8-4 7M10 21h5M9 15l7 1"/></g><path d="M24 29c-4 0-5-3-4-6 1 2 2 2 2 0 0-3 2-5 4-7 0 3 3 4 3 8 0 3-2 5-5 5z" fill="currentColor"/>']];
 const DANCES = ['dance', 'dance2', 'salsa', 'samba', 'charleston', 'uprock', 'robot', 'twist', 'chicken', 'rumba', 'runningman'], LONG_EMOTES = new Set(['dance', 'sitground', 'campfire']);
+// a person with gestures of their own (src/people/hero.js) does those over whatever their legs are doing, and keeps the crowd's for the rest
+const nodIcon = '<g fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="16" cy="13" r="6"/><path d="M8 26c2-5 14-5 16 0M26 8v8M23.500 13.500l2.500 2.500 2.500-2.500"/></g>';
+const HERO_EMOTES = [['@chin', 'Chin up', nodIcon], ['@nod', 'Nod', nodIcon], ['@no', 'Shake your head', nodIcon], ['@point', 'Point', fig('M16 13l-5 6M16 13h11')], ['@come', 'Come here', fig('M16 13l-5 6M16 13l6 3 2-6')], ['@waveoff', 'Wave it off', fig('M16 13l-5 6M16 13l9 1')], ['@shrug', 'Shrug', fig('M16 13l-6-1-2-3M16 13l6-1 2-3')], ['@palms', 'What?', fig('M16 13l-6 2-3-2M16 13l6 2 3-2')], ['@thumbback', 'Over there', fig('M16 13l-5 6M16 13l5-1 4-5')], ['@knuckles', 'Crack your knuckles', fig('M16 13l-5 4 5 1 5-1z')], ['@jacket', 'Jacket off or on', fig('M16 13l-4 3 2 3M16 13l4 3-2 3')]];
+const emotes = () => player.rig && player.rig.hero ? [...HERO_EMOTES, ...EMOTES.filter(e => !['point', 'shrug'].includes(e[0]))] : EMOTES;
+// Z: he points at what you're looking at, with the gun if it's in his hand; held with Shift, he tells them to move along
+const _pt = new THREE.Vector3(); function pointAt(move) {
+  const h = player.rig.hero, d = camera.getWorldDirection(new THREE.Vector3()), hit = hitscan(camera.position, d, 60, null), at = hit && hit.ped ? hit.ped.pos : null; if (at) _pt.set(at.x, at.y + 1.3, at.z); else _pt.copy(camera.position).addScaledVector(d, Math.max(6, hit && hit.t || 40));
+  const a = Math.atan2(_pt.x - player.pos.x, _pt.z - player.pos.z), off = wrapA(a - player.rotY); h.lookAt = { p: _pt.clone(), t: 1.8 }; if (Math.abs(off) > 1.2 && player.speed < 0.3) h.face = a;
+  h.do(h.gun ? move ? 'gun_move' : Math.random() < 0.7 ? 'gun_point' : 'gun_there' : move ? 'waveoff' : 'point', { over: true, aim: _pt.clone() });
+  if (hit && hit.ped && !hit.ped.isCop && h.gun) { const q = hit.ped; if (q.state === 'walk' || q.state === 'idle') { q.glanceSeed = 0; q.gw = Math.max(q.gw || 0, 0.4); if (Math.random() < 0.6) q.talk('nervous'); } }
+}
 let lastEmote = 0;
 function doEmote(i) {
-  const [k] = EMOTES[i] || EMOTES[0]; lastEmote = i;
+  const L = emotes(), [k] = L[i] || L[0]; lastEmote = i;
+  if (k[0] === '@') { const h = player.rig.hero; if (k === '@jacket') { const c = player.rig.coat; h.do('jacket', { over: true }); if (c && c.wear) setTimeout(() => c.wear(!c.worn), 800); } else if (h.gun && k === '@point') pointAt(false); else h.do(k.slice(1), { over: true }); return; }
   const ds = DANCES.filter(d => hasClip(player.rig, d));
   emote = k === 'dance' && ds.length ? ds[Math.floor(Math.random() * ds.length)] : k; emoteT = LONG_EMOTES.has(k) ? 600 : 4.5;
   if (k === 'dance') ACH.bump('danced');
@@ -7793,7 +7851,7 @@ function doEmote(i) {
 }
 const EW = createWheel({ title: 'Emotes', help: 'Point to choose · let go of U to play it · tap U to keep it open',
   stickyHelp: 'Swipe, ← → or a number to choose · click, Enter or U to play it · Esc to close',
-  items: () => EMOTES.map(([k, label, icon]) => ({ label, sub: k === 'dance' ? 'A different one each time' : LONG_EMOTES.has(k) ? 'Until you move' : '', icon })),
+  items: () => emotes().map(([k, label, icon]) => ({ label, sub: k === 'dance' ? 'A different one each time' : LONG_EMOTES.has(k) ? 'Until you move' : '', icon })),
   current: () => lastEmote, onPick: i => doEmote(i), onClose: () => { if (running && !paused && !openMenu()) lockPointer(); }, tick: () => tone(1500, 0.015, 'square', 0.05) });
 const WHEEL = { get open() { return WW.open || RW.open || EW.open; }, cur() { return WW.open ? WW : RW.open ? RW : EW; }, cancel() { WW.cancel(); RW.cancel(); EW.cancel(); } };
 const WHEEL_DIGITS = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9', 'Digit0', 'Minus', 'Equal'];
@@ -8676,6 +8734,7 @@ function padDrive() {
   return _pd.st || _pd.thr || _pd.hand ? _pd : null;
 }
 const _eng = { rpm: 0, gear: 1, cyl: 4, red: 6500 };
+const _cw = new THREE.Vector3(); function coatWind() { const w = NATURE.U ? NATURE.U.uWind.value : 0.4, santa = weather.key === 'santaana', g = 1 + 0.5 * Math.sin(simTime * 1.7) * Math.sin(simTime * 0.63 + 1); return player.lastFloor != null ? _cw.set(0, 0, 0) : _cw.set((santa ? -0.85 : 1) * w * 4 * g, 0, (santa ? -0.5 : 0.15) * w * 4 * g); } // the air on a jacket, m/s
 function updatePlayer(dt) {
   player.punchCd -= dt; player.shootCd -= dt;
   if (player.dead) { if (player.ride) endRide(); if (FLY.craft) PILOT.leave(); if (player.inPlane) exitPlane(); player.seatAnim = null; player.deadT -= dt / timeScale; if (player.rig.human && player.rig.once) animHuman(player.rig, 0, dt, null); if (player.deadT <= 0) respawn(); return; }
@@ -8736,13 +8795,24 @@ function updatePlayer(dt) {
   // a slide starts from a sprint when you crouch; a dodge roll (X) goes where you're moving; both cut through gunfire
   if (crouchKey && sprint && ml > 0 && !player.slideT && !player.rollT && player.air <= 0.01 && !player.crouch) { player.slideT = 0.75; player.slideDir = [mx / ml, mz / ml]; sfx.whoosh(0.5); playOnce(player.rig, 'slide', MOVES.slide); }
   player.crouch = crouchKey && !player.slideT;
+  const me = player.rig.hero || null, easy = me && !player.aiming && !(mouseDown && player.weapon > 0) && !CH.fly && !CH.speed && !player.climb && !player.fling; if (me && !(easy && player.air <= 0.05 && !(player.rollT > 0) && !(player.slideT > 0))) me.halt();
   if (player.rollT > 0 || player.slideT > 0) {
     const roll = player.rollT > 0, T = roll ? player.rollT : player.slideT, v = roll ? ROLL_V : 4 + T * 8, d = roll ? player.rollDir : player.slideDir;
     player.pos.x += d[0] * v * dt; player.pos.z += d[1] * v * dt; player.rotY = Math.atan2(d[0], d[1]); speed = v; player.spd = Math.min(v, 7.2); player.moveDir = d; // (out of it at a run)
     if (roll) player.rollT = Math.max(0, player.rollT - dt); else player.slideT = Math.max(0, player.slideT - dt);
     if (Math.random() < 0.4) smoke.emit(player.pos.x, player.pos.y + 0.1, player.pos.z, rand(-.5, .5), 0.4, rand(-.5, .5), 0.4, 0.6, 0.55, 0.5, 0.45, 0.6, 0);
   }
-  else if (player.knock > 0) { player.knock -= dt; player.spd = 0; }
+  else if (player.knock > 0) { player.knock -= dt; player.spd = 0; if (me) me.halt(); }
+  else if (easy && player.air <= 0.05) { // somebody with a walk of their own: the keys say where, he goes there (src/people/hero.js walk)
+    const inside = !!(ARCH_WORLD && ARCH_WORLD.isInside && ARCH_WORLD.isInside()) || (player.lastFloor != null), k = (1 + 0.05 * skill('runner')) * (player.burden || 1) * (player.health < 30 ? 0.8 : 1) * brushDrag(player.pos.x, player.pos.z) * (onSand(player.pos.x, player.pos.z) ? 0.8 : 1) * (1 - 0.6 * clamp(((player.wade || 0) - 0.15) / 1.1, 0, 1));
+    if (ml > 0) { mx /= ml; mz /= ml; emote = null; me.face = null; } else if (me.face != null) { player.rotY += clamp(wrapA(me.face - player.rotY) * 6, -3.6, 3.6) * dt; if (Math.abs(wrapA(me.face - player.rotY)) < 0.05) me.face = null; }
+    const o = me.walk(dt, { ax: ml > 0 ? mx : 0, az: ml > 0 ? mz : 0, run: sprint && !player.crouch, clear: !inside && !player.crowded && !player.crouch, careful: inside, max: player.crouch ? 1.8 : 0, k, yaw: player.rotY, v0: player.spd || 0, moved: player.movedD, dt0: player.movedT || dt });
+    speed = player.spd = o.speed; if (speed > 0.01 || ml > 0) player.rotY = o.yaw; player.moveDir = [Math.sin(o.yaw), Math.cos(o.yaw)]; player.pos.x += o.x * dt; player.pos.z += o.z * dt;
+  }
+  else if (easy) { // in the air he goes on the way he was going, with a little say in it
+    const L = ml || 1, s = player.spd || 0; let d = player.moveDir || [0, 0]; if (ml > 0) { const vx = d[0] * s + mx / L * 7 * dt, vz = d[1] * s + mz / L * 7 * dt, n = Math.hypot(vx, vz), v = Math.min(n, Math.max(s, 2)); d = n > 1e-3 ? [vx / n, vz / n] : d; player.spd = v; if (v > 1) player.rotY += wrapA(Math.atan2(d[0], d[1]) - player.rotY) * Math.min(1, dt * 4); }
+    speed = player.spd || 0; player.moveDir = d; player.pos.x += d[0] * speed * dt; player.pos.z += d[1] * speed * dt;
+  }
   else if (ml === 0 && (player.spd || 0) > 0.05 && player.moveDir && player.air <= 0.05 && !CH.fly) { // let go of the keys: a step or two to stop
     player.spd = Math.max(0, player.spd - 22 * dt); speed = player.spd; player.pos.x += player.moveDir[0] * speed * dt; player.pos.z += player.moveDir[1] * speed * dt;
   }
@@ -8771,18 +8841,22 @@ function updatePlayer(dt) {
     if (!player.dead && player.air <= 0.01 && speed > 0.6) { player.stepD = (player.stepD || 0) + speed * dt; const stride = speed > 5 ? 1.7 : speed > 2.5 ? 1.45 : 1.1;
       if (player.stepD > stride) { player.stepD = 0; S2.step(ROADS && ROADS.onRoad(player.pos.x, player.pos.z, 0.2) ? 'asphalt' : areaKindAt(player.pos.x, player.pos.z) === 1 ? 'grass' : 'dirt', speed > 5 ? 1 : 0.7); } } }
   if (player.climb) { // mid-vault or mid-climb: no walls (you're going over them), no gravity, the move places you
-    const o = stepClimb(player, dt); player.pos.x = o.x; player.pos.z = o.z; player.vy = 0; player.rotY = player.climbRot ?? player.rotY;
+    const o = stepClimb(player, dt); if (me && player.rig.once && player.climb) player.rig.actions[player.rig.once.k].time = player.climb.t * player.climb.rate; player.pos.x = o.x; player.pos.z = o.z; player.vy = 0; player.rotY = player.climbRot ?? player.rotY;
     if (o.done) { const g = playerGround(o.x, o.z); player.groundBaseY = g; player.air = Math.max(0, o.y - g); } else { player.groundBaseY = o.y; player.air = 0; } // over a wall: down the other side
     player.lastX = o.x; player.lastZ = o.z; player.pos.y = player.groundBaseY + player.air;
   } else {
   if (keys.has('Space') && player.air <= 0.001 && !CH.fly) { // facing a fence, a wall, a bench, a ledge: over it or up it (src/moves.js); else a jump
     const fx = Math.sin(player.rotY), fz = Math.cos(player.rotY), ob = !player.aiming && !player.crouch && !(player.weapon > 0 && mouseDown) ? obstacleAhead(player.pos.x, player.pos.z, fx, fz, player.pos.y) : null;
-    const kind = ob && startClimb(player, ob, player.pos.y);
-    if (kind) { keys.delete('Space'); player.climbRot = player.rotY; player.spd = 0; const [k, o] = climbClip(kind, c => hasClip(player.rig, c)); playOnce(player.rig, k, o); }
+    const kind = ob && startClimb(player, ob, player.pos.y, me ? me.facts : null, player.spd || 0);
+    if (kind && me && player.climb.k) { keys.delete('Space'); player.climbRot = player.rotY; player.climbV = player.spd || 0; playOnce(player.rig, player.climb.k, { fade: 0.12 }); }
+    else if (kind) { keys.delete('Space'); player.climbRot = player.rotY; player.spd = 0; const [k, o] = climbClip(kind, c => hasClip(player.rig, c)); playOnce(player.rig, k, o); }
+    else if (me && !CH.jump) { if (!player.jumpIn) { const k = speed > 2.2 ? 'runjump' : 'jump'; playOnce(player.rig, k, { fade: 0.08 }); player.jumpIn = me.facts[k].up; player.jumpK = k; } } // he bends his knees first; off the ground below
     else { player.vy = CH.jump ? 17 : 5.2; const run = speed > 3; playOnce(player.rig, run ? 'runjump' : 'jump', run ? MOVES.runjump : MOVES.jump); }
   }
+  if (player.jumpIn > 0) { player.jumpIn -= dt; if (player.jumpIn <= 0) { player.jumpIn = 0; if (player.air <= 0.05) player.vy = 4.7; } }
   if (player.fling) { player.pos.x += player.fling[0] * dt; player.pos.z += player.fling[1] * dt; const k = Math.exp(-dt * 0.25); player.fling[0] *= k; player.fling[1] *= k; }
   const wasAir = player.air > 0, vy0 = player.vy;
+  if (me && player.jumpK) { const R = player.rig, f = me.facts[player.jumpK], a = R.once && R.once.k === player.jumpK ? R.actions[player.jumpK] : null; if (!a) player.jumpK = null; else if (wasAir) a.time = Math.min(a.time, f.down - 0.03); else if (!(player.jumpIn > 0) && a.time > f.up + 0.05) { a.time = Math.max(a.time, f.down); player.jumpK = null; } } // his feet meet the ground when the ground is there
   if (CH.fly) { player.vy = ((keys.has('Space') ? 1 : 0) - (keys.has('KeyC') ? 1 : 0)) * (sprint ? 26 : 11); player.fling = null; } // flight: no gravity, Space up, C down
   else player.vy = Math.max(-55, player.vy - (CH.moon ? 4 : 15) * dt);
   player.air = Math.max(0, player.air + player.vy * dt);
@@ -8819,6 +8893,7 @@ function updatePlayer(dt) {
     if (player.groundBaseY - curGround > 0.45 + moved * 1.2) { player.air = Math.max(0, feet - curGround); player.vy = 0; } // off an edge
     else player.air = 0; // a step down, a kerb, a steep bit: still on your feet
   } else if (player.groundBaseY !== undefined && !CH.fly) { const a = feet - curGround; if (a <= 0 && player.vy < 0) player.vy = 0; player.air = Math.max(0, a); }
+  if (player.lastX !== undefined) { player.movedD = Math.hypot(player.pos.x - player.lastX, player.pos.z - player.lastZ); player.movedT = dt; }
   player.groundBaseY = curGround; player.lastX = player.pos.x; player.lastZ = player.pos.z; player.lastFloor = roomFloor();
   player.pos.y = curGround + player.air;
   }
@@ -8828,10 +8903,14 @@ function updatePlayer(dt) {
     player.wade = deep; player.wadeAt = deep > 0 ? [p.x, p.z] : null;
   }
   if (mouseDown) { if (player.weapon > 0 && player.shootCd <= 0) playerShoot(); else if (player.weapon === 0 && player.punchCd <= 0) playerPunch(); }
-  greetCd -= dt;
+  greetCd -= dt; let near = null, nd = 5, crowd = false; const fwx = Math.sin(player.rotY), fwz = Math.cos(player.rotY);
   for (const p of peds) {
     if (p.state === 'dead' || p.state === 'fly') continue;
     const dx = p.pos.x - player.pos.x, dz = p.pos.z - player.pos.z, d = Math.hypot(dx, dz);
+    if (me && d < 5) { // he walks as if the pavement were his, and they seem to agree: whoever is in his way looks up, and steps out of it
+      const f = dx * fwx + dz * fwz, b = dx * fwz - dz * fwx; if (d < nd && f > 0) { nd = d; near = p; } if (f > 0.2 && Math.abs(b) < 1.3) crowd = true;
+      if (speed > 0.6 && f > 0 && f < 1.2 + speed * 1.4 && Math.abs(b) < 0.95 && !p.isCop && !p.remote && (p.state === 'walk' || p.state === 'roam' || p.state === 'idle' || p.state === 'group')) { const s = p.waySide || (p.waySide = Math.abs(b) > 0.12 ? Math.sign(b) : p.seed < 0.5 ? -1 : 1), k = s * (1.05 - Math.abs(b)); p.way = { x: fwz * k, z: -fwx * k, t: 1.1 }; p.glanceSeed = 0; p.gw = Math.max(p.gw || 0, 0.25); }
+    }
     if (d < 0.75 && d > 1e-3) {
       p.pos.x = player.pos.x + dx / d * 0.75; p.pos.z = player.pos.z + dz / d * 0.75;
       if (speed > 2 && !p.isCop && (p.state === 'walk' || p.state === 'roam')) { p.anger += speed > 5 ? 40 : 25; p.talk('bump'); save.rep -= 0.5; if (p.anger > 90 && p.personality === 'tough') { p.state = 'fight'; p.timer = 12; p.talk('fight'); } }
@@ -8848,6 +8927,7 @@ function updatePlayer(dt) {
       else if (save.rep >= -60 && Math.random() < 0.6) p.talk('greet', '');
     }
   }
+  player.crowded = crowd;
   if (player.aiming) {
     camera.getWorldDirection(_v3);
     const h = hitscan(camera.position, _v3, 40, null);
@@ -8859,25 +8939,31 @@ function updatePlayer(dt) {
   r.g.position.copy(player.pos); r.g.rotation.y = player.rotY;
   if (emote) { emoteT -= dt; if (emoteT <= 0) emote = null; }
   const pmode = player.aiming || (player.weapon > 0 && mouseDown) ? 'aim' : player.weapon === 0 && mouseDown ? 'fists' : player.air > 1.2 && player.vy < -4 && !CH.fly ? 'fall' : player.crouch ? 'crouch' : emote ? emote : player.health < 30 ? 'injured' : null;
+  if (me) { // where he looks, his habits (src/people/hero.js live)
+    if (me.lookAt && (me.lookAt.t -= dt) <= 0) me.lookAt = null; const L = me.lookAt, lx = L && L.p.x - player.pos.x, lz = L && L.p.z - player.pos.z;
+    me.live(dt, { still: speed < 0.1 && ml === 0, speed, cam: Math.atan2(fwdX, fwdZ), camP: -(cam.pitch || 0) * 0.5, look: L ? [wrapA(Math.atan2(lx, lz) - player.rotY), Math.atan2(L.p.y - player.pos.y - 1.7, Math.hypot(lx, lz))] : null, near: near && !player.aiming ? { x: near.pos.x - player.pos.x, z: near.pos.z - player.pos.z, d: nd } : null, calm: !emote && !player.aiming && !mouseDown && player.air <= 0.01 && !player.climb && !player.crouch && !(player.rollT > 0) && player.health > 30 && simTime - (player.lastHurt || -99) > 8 && !GUN.rel });
+  }
   animRig(r, player.rollT > 0 ? 0 : speed, dt, pmode);
   const clipMove = r.human && r.once && (r.once.k === 'roll' || r.once.k === 'slide'); // the Mixamo roll and slide (src/humans.js): no tumbling the whole body
   if (player.rollT > 0 && !clipMove) { const k = 1 - player.rollT / ROLL_T; r.body.rotation.x = k * Math.PI * 2; r.body.position.y = 0.55 - Math.abs(Math.cos(k * Math.PI)) * 0.45; }
   else if (player.slideT > 0 && !clipMove) { r.body.rotation.x = -1.05; r.body.position.y = 0.25; }
   else if (player.crouch && speed > 0.2 && !(r.human && hasClip(r, 'crouchwalk'))) { r.body.rotation.x = 0.35; r.body.position.y = -0.25; }
-  else if (!player.dead) { r.body.rotation.x = 0; r.body.position.y = 0; }
+  else if (!player.dead) { r.body.rotation.x = me && player.air <= 0.05 && !player.climb ? me.lean : 0; r.body.position.y = 0; }
   { // leaning into a turn, the more so the faster (none in the air or mid-move)
     const tr = wrapA(player.rotY - (player.prevRot ?? player.rotY)) / Math.max(dt, 1e-3); player.prevRot = player.rotY; player.turn = (player.turn || 0) + (tr - (player.turn || 0)) * Math.min(1, dt * 8);
-    r.body.rotation.z = player.dead || player.air > 0.05 || player.climb || player.rollT > 0 || player.slideT > 0 ? 0 : clamp(-player.turn * speed * 0.018, -0.16, 0.16);
+    r.body.rotation.z = player.dead || player.air > 0.05 || player.climb || player.rollT > 0 || player.slideT > 0 ? 0 : me && easy ? me.bank : clamp(-player.turn * speed * 0.018, -0.16, 0.16);
   }
   if (r.human && !player.dead && player.air <= 0.01 && !(player.rollT > 0) && !(player.slideT > 0) && !player.climb && !CH.fly) { // feet on the ground you can see
     const gy0 = Math.max(standAt(player.pos.x, player.pos.z), townFloor(player.pos.x, player.pos.z, player.pos.y)); r.g.position.y = gy0; plantFeet(r, feetAt, gy0, dt); // (on stairs, each foot on its step)
   }
+  if (me && player.climb && player.climb.hands) for (const [S, a, b] of player.climb.hands) { const c = player.climb, t = c.t * c.rate, k = Math.min(1, (t - a) / 0.09 + 0.35, (b - t) / 0.1); if (k > 0) me.plant(S, _pt.set(c.grip.x + Math.cos(player.rotY) * (S === 'L' ? 0.22 : -0.22), c.grip.y + 0.045, c.grip.z - Math.sin(player.rotY) * (S === 'L' ? 0.22 : -0.22)), Math.min(1, k)); }
   player.mode = pmode;
   r.gun.visible = player.weapon > 0;
   if (r.human) { // the Rocketbox player: real gun models, arms posed along the camera's aim
-    r.ownAim = true; const w = WEAPONS[player.weapon]; showGun(r, w.id);
-    if (player.weapon > 0) { const aim = player.aiming || mouseDown, R = GUN.rel; if (aim) camera.getWorldDirection(_v3); else if (R) _v3.set(Math.sin(player.rotY), -0.12, Math.cos(player.rotY)).normalize(); const m = r.guns && r.guns[w.id]; holdWeapon(r, aim || R ? _v3 : null, { ...(HOLD[w.id] || {}), dt, reload: R ? (R.shell ? (R.t / R.shell) % 1 : R.t / R.dur) : undefined, shells: !!(R && R.shell), well: m && m.userData.well, ...(m && m.userData.hand && (HOLD[w.id].grip || 0) >= 0.15 ? { grip: m.userData.hand[0] - (m.userData.pump ? m.userData.travel * ACT.back : 0) } : {}) });
+    r.ownAim = true; const w = WEAPONS[player.weapon]; if (!me) showGun(r, w.id);
+    if (player.weapon > 0) { const aim = player.aiming || mouseDown, R = GUN.rel; if (aim) camera.getWorldDirection(_v3); else if (R) _v3.set(Math.sin(player.rotY), -0.12, Math.cos(player.rotY)).normalize(); const m = r.guns && r.guns[w.id]; if (me) { const id = me.weapon(w.id, { long: (HOLD[w.id].grip || 0) >= 0.15, aim: aim || !!R, fire: mouseDown, dt }); showGun(r, id); r.gun.visible = !!id; } (me ? me.hold : holdWeapon)(...(me ? [] : [r]), aim || R ? _v3 : null, { ...(HOLD[w.id] || {}), dt, reload: R ? (R.shell ? (R.t / R.shell) % 1 : R.t / R.dur) : undefined, shells: !!(R && R.shell), well: m && m.userData.well, ...(m && m.userData.hand && (HOLD[w.id].grip || 0) >= 0.15 ? { grip: m.userData.hand[0] - (m.userData.pump ? m.userData.travel * ACT.back : 0) } : {}) });
       if (m && (aim || R)) { r.gun.rotateX(-ACT.flip); r.gun.rotateZ(ACT.roll); } const B = m && bones(r); if (B && B.lh) { if (R) r.g.updateMatrixWorld(true); ACT.hands(m, B.lh, R); } }
+    else if (me) { const id = me.weapon(null, { dt }); if (id) { showGun(r, id); r.gun.visible = true; me.hold(null, { dt }); } } // (on its way back to his belt)
   }
 }
 
@@ -9605,13 +9691,13 @@ function updatePeds(dt) {
         speed = 1.28 * p.walkMul * (weather.rain > 0.3 ? 1.15 : 1); // m/s: people walk 1.1-1.5 (a little quicker in the rain)
         advance(p.agent, speed * dt, true);
         laneSample(p.agent, 0, walkOff, _tmp, true); laneSample(p.agent, 1.5, walkOff, _tmp2, true);
-        const k = 1 - Math.exp(-dt * 3); p.pos.x = lerp(p.pos.x, _tmp.x, k); p.pos.z = lerp(p.pos.z, _tmp.z, k);
+        const k = 1 - Math.exp(-dt * 3); if (p.way) { p.wx = lerp(p.wx || 0, p.way.t > 0 ? p.way.x : 0, 1 - Math.exp(-dt * 5)); p.wz = lerp(p.wz || 0, p.way.t > 0 ? p.way.z : 0, 1 - Math.exp(-dt * 5)); p.way.t -= dt; if (p.way.t < -2) { p.way = null; p.wx = p.wz = p.waySide = 0; } _tmp.x += p.wx || 0; _tmp.z += p.wz || 0; } p.pos.x = lerp(p.pos.x, _tmp.x, k); p.pos.z = lerp(p.pos.z, _tmp.z, k);
         p.rotY += wrapA(Math.atan2(_tmp2.x - p.pos.x, _tmp2.z - p.pos.z) - p.rotY) * Math.min(1, dt * 5);
         if (Math.random() < dt * 0.02) { p.state = 'idle'; p.timer = rand(2, 6); }
         p.anger = Math.max(0, p.anger - dt * 4); if (p.anger < 40) p.setMarker(null); else p.setMarker(angryMat);
         break;
       }
-      case 'idle': p.timer -= dt; if (p.timer <= 0) p.state = p.home ? 'roam' : 'walk'; break;
+      case 'idle': if (p.way) { if (p.way.t > 0) { const k = 1.5 * dt; p.pos.x += p.way.x * k; p.pos.z += p.way.z * k; speed = 0.8; } p.way.t -= dt; if (p.way.t < -2) p.way = null, p.waySide = 0; } p.timer -= dt; if (p.timer <= 0) p.state = p.home ? 'roam' : 'walk'; break;
       case 'hands': { // at gunpoint: frozen, facing you, hands up; once the gun's off them they run
         mode = 'hands'; p.rotY += wrapA(Math.atan2(player.pos.x - p.pos.x, player.pos.z - p.pos.z) - p.rotY) * Math.min(1, dt * 4);
         p.timer -= dt; if (p.timer <= 0) { p.talk('flee'); p.flee(player.pos.x, player.pos.z, 12); if (!p.callT) { p.callT = rand(3, 6); p.pendingSev = 2; p.pendingWhy = 'robbery'; } }
@@ -10594,7 +10680,7 @@ function tick(rdt) {
   saveT -= rdt; if (saveT <= 0) { saveT = 10; persist(); }
   if (online) netTick(rdt);
   GAMES.update(rdt); PROF.mark('net+save'); // crew garages (src/games): last, so a world can override what the frame set up
-  poseRider(); drawFrame(); PROF.mark('render');
+  tickDoors(Math.min(dt, 0.05)); poseRider(); if (GFX.id !== 'potato') tickCoats(Math.min(dt, 0.05), coatWind()); PROF.mark('coats'); drawFrame(); PROF.mark('render');
 }
 
 // ============================================================ boot

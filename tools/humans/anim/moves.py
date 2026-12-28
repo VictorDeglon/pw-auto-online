@@ -121,14 +121,31 @@ def low_ok(c):
 def runstop(): c = take('16_57', .30, 1.75); way = spot(c); carry(c, head=3, still=.5, out=3, wrist=.4, turn_head=.4); return Made(ends(c, None, calm(), 16), way=np.round(way[::2, 1], 3))
 @move('runstart')
 def runstart(): c = take('104_54', .60, 1.78); way = spot(c); carry(c, head=4, still=.5, out=2, wrist=.4, turn_head=.4); return Made(ends(c, calm(), None, 8), way=np.round(way[::2, 1], 3))
+def over(c, way, y, H, D):
+    """Goes over a bar H high and D deep: finds where it has to stand for him to clear it best (metres from where he starts), then lifts whatever foot would still touch it."""
+    from scipy.ndimage import maximum_filter1d; z = way[:, 1]; best = None
+    def low(at): # how far each foot and shin is into it, per frame
+        P = c.P; o = {}
+        for S in 'LR':
+            a, t, k = (P[:, c.man.at[f'{S}_{x}']] + np.c_[0 * z, y * H, z] for x in ('Foot', 'Toe0', 'Calf')); f = c.R[:, c.man.at[f'{S}_Foot']] @ np.array([0, 0, 1.]); pts = [(a, .075), (a - f * .06, .07), (t + f * .07, .045), (t, .055), (a * .6 + k * .4, .07)]; d = np.zeros(len(c))
+            for p, r_ in pts: near = np.clip((D / 2 + .10 - np.abs(p[:, 2] - at)) / .06, 0, 1); d = np.maximum(d, np.where(near > 0, H + r_ + .02 - p[:, 1], 0) * near)
+            o[S] = np.maximum(d, 0)
+        return o
+    for at in np.arange(.5, z[-1] - .4, .02):
+        d = low(at); e = max(d['L'].max(), d['R'].max()); best = min(best or (9, 0), (e, at))
+    for _ in range(5):
+        d = low(best[1]); ft = feet_of(c)
+        for S in 'LR': ft[S][:, 1] += smooth(maximum_filter1d(d[S], 7), 2.5)
+        legs(c, ft)
+    d = low(best[1]); print('  over at', round(float(best[1]), 2), 'feet in it by', round(float(best[0]), 3), 'now', round(float(max(d['L'].max(), d['R'].max())), 3)); return round(float(best[1]), 2)
 @move('vault')
 def vault():
     """Over something waist high at a run: a foot off, the left hand down on it as he goes over, both feet down beyond."""
-    c = take('127_25', .42, 1.42); way = spot(c); H = .85; t = np.arange(len(c)) / 60; y = np.interp(t, [0, .10, .22, .34, .46, .60, .72, 1], [0, .0, .42, .93, 1.02, .62, .0, 0]); y = smooth(y, 3); c.hips[:, 1] -= y * H; carry(c, head=6, still=.4, out=2, wrist=.4, turn_head=.4); add_local(c, 'Pelvis', 'Z', 14 * np.exp(-((t - .38) / .16) ** 2)); return Made(c, way=np.round(np.c_[way[::2, 1] / way[-1, 1], y[::2]], 3), hand=[['L', .24, .52]], go=round(float(way[-1, 1]), 2), raw=True)
+    c = take('127_25', .42, 1.42); way = spot(c); H = .85; t = np.arange(len(c)) / 60; y = np.interp(t, [0, .10, .22, .34, .46, .60, .72, 1], [0, .0, .42, .93, 1.02, .62, .0, 0]); y = smooth(y, 3); c.hips[:, 1] -= y * H; carry(c, head=6, still=.4, out=2, wrist=.4, turn_head=.4); add_local(c, 'Pelvis', 'Z', 14 * np.exp(-((t - .38) / .16) ** 2)); at = over(c, way, y, 1.0, .30); return Made(c, over=at, way=np.round(np.c_[way[::2, 1] / way[-1, 1], y[::2]], 3), hand=[['L', .24, .52]], go=round(float(way[-1, 1]), 2), raw=True)
 @move('hop')
 def hop():
     """Over something knee high without slowing down."""
-    c = take('127_33', .62, 1.62); way = spot(c); t = np.arange(len(c)) / 60; y = smooth(np.interp(t, [0, .06, .24, .62, .82, 1], [0, 0, .85, 1, .1, 0]), 4); c.hips[:, 1] -= y * .32; carry(c, head=5, still=.4, out=2, wrist=.35, turn_head=.4); return Made(c, way=np.round(np.c_[way[::2, 1] / way[-1, 1], y[::2]], 3), go=round(float(way[-1, 1]), 2))
+    c = take('127_33', .62, 1.62); way = spot(c); t = np.arange(len(c)) / 60; y = smooth(np.interp(t, [0, .06, .24, .62, .82, 1], [0, 0, .85, 1, .1, 0]), 4); c.hips[:, 1] -= y * .32; carry(c, head=5, still=.4, out=2, wrist=.35, turn_head=.4); at = over(c, way, y, .6, .36); return Made(c, over=at, way=np.round(np.c_[way[::2, 1] / way[-1, 1], y[::2]], 3), go=round(float(way[-1, 1]), 2))
 def pack(made, out):
     """A .glb of animations only: the joints' names, a track each, quaternions in 16 bits; what the game wants to know goes in the scene's extras."""
     import struct; N = [n for n in MAN.names if MAN.names.index(n) == 0 or True]; bones = [i for i, n in enumerate(MAN.names) if not is_help(n)]; buf = bytearray(); acc, view, anim, facts = [], [], [], {}

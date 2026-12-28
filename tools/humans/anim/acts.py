@@ -82,7 +82,7 @@ def lifted(c, y, H, way=None):
     y = smooth(np.asarray(y, float), 2); c.hips[:, 1] -= y * H; return y
 def climber(name, H, T, ks, rise, ahead, hand):
     def f():
-        c = whole(M.calm(), T, ks); t = np.arange(len(c)) / 60; y = lifted(c, np.interp(t, *zip(*rise)), H); z = smooth(np.interp(t, *zip(*ahead)), 2); c.hips[:, 2] -= z; return Made(c, raw=True, way=np.round(np.c_[z[::2] / z[-1], y[::2]], 3), hand=hand, go=round(float(z[-1]), 2), tall=H)
+        c = whole(M.calm(), T, ks); t = np.arange(len(c)) / 60; y = lifted(c, np.interp(t, *zip(*rise)), H); z = smooth(np.interp(t, *zip(*ahead)), 2); c.hips[:, 2] -= z; return Made(c, raw=True, way=np.round(np.c_[z[::2] / z[-1], y[::2]], 3), hand=hand, go=round(float(z[-1]), 2), tall=H, wall=w)
     M.MOVES[name] = (f, {})
 # a wall 1.9 m high, its face .42 m ahead: a jump, both hands on the top, the feet run up it, an elbow and a knee over, and he stands
 H, w = 1.9, .42; a = .087
@@ -107,3 +107,38 @@ climber('mantle', H, 1.15, [
   dict(t=.88, hips=(0, H + .86, w + .27), pelvis=(14, 0, 0), chest=(8, 0, 0), head=(-8, 0, 0), LF=(.12, H + .17, w + .32, 14, 6), RF=(-.13, H + a, w + .20, 0, -8), RK=(-.12, 0, 1), R=(-.32, H + .80, w + .34), L=(.32, H + .80, w + .40), Rh=(.1, -.8, .6, .9, 0, .3), Lh=(-.1, -.8, .6, -.9, 0, .3), Rf='half', Lf='half', Re=(-.6, -.4, -.7), Le=(.6, -.4, -.7)),
   dict(t=1.15, hips=(0, H + .985, w + .34), pelvis=(2, 0, 0), chest=(0, 0, 0), head=(-1, 0, 0), LF=(.12, H + a, w + .37, 0, 8), RF=(-.12, H + a, w + .29, 0, -8), RK=(-.1, 0, 1), R=(-.31, H + .92, w + .38), L=(.31, H + .92, w + .40), Rh=(.05, -1, .2, .9, 0, .2), Lh=(-.05, -1, .2, -.9, 0, .2))],
   [(0, 0), (.17, 0), (.40, .42), (.62, .80), (.88, 1), (1.15, 1)], [(0, 0), (.17, .02), (.40, .16), (.62, w + .02), (.88, w + .26), (1.15, w + .33)], [['L', .17, .64], ['R', .17, .64]])
+# ---- into a car, from the driver's side. The room here is the car's: 0 is the ground under his hips once he sits, x to the car's left (its door), z to its nose. The door's hinge is a metre ahead of him, its handle beside him.
+# way: where he stands and which way he's turned (x, z, radians), thirty times a second; what's in the clip is only what's left of it. door: (seconds, how far it's open, in degrees); sit: the seconds in which his hips go down to a seat (.52 m up here; the game moves him for one that isn't)
+SEAT, HINGE, REACH_ = .52, (.55, 1.0), 1.02
+def edge(deg, back=.06, y=.86, out=.03): # a point on the door, near its free edge, when it stands open so far
+    a = np.radians(deg); r_ = REACH_ - back; return (HINGE[0] + np.sin(a) * r_ + np.cos(a) * out, y, HINGE[1] - np.cos(a) * r_ + np.sin(a) * out)
+def seated(t, hands=True):
+    k = dict(t=t, hips=(0, SEAT, 0), pelvis=(-24, 0, 0), chest=(16, 0, 0), head=(8, 0, 0), RF=(-.09, .20, .80, -28, -6), LF=(.17, .20, .74, -22, 8), RK=(-.25, 1, .6), LK=(.3, 1, .6))
+    if hands: k.update(R=(-.19, .93, .36), L=(.19, .93, .36), Rh=(.35, .55, .75, .8, -.55, .2), Lh=(-.35, .55, .75, -.8, -.55, .2), Rf='wheel', Lf='wheel', Re=(-.55, -.8, -.1), Le=(.55, -.8, -.1))
+    return k
+def getin_keys():
+    w = 'half'; K = [
+     dict(t=0, hips=(.98, .985, -.30), pelvis=(2, -58, 0), chest=(0, 0, 0), head=(4, 0, 0), LF=(1.06, .087, -.18, 0, -48), RF=(.88, .087, -.42, 0, -68), LK=(-.7, 0, .6), RK=(-.8, 0, .3), L=(.98, .92, .02), R=(.74, .95, -.60), Lh=(-.7, -.7, .4, .2, .3, -.9), Rh=(-.5, -.9, .1, .5, 0, .8), Le=(.6, -.7, -.3), Re=(-.3, -.6, -.8), Lf='half', Rf='half'),
+     dict(t=.24, hips=(.94, .955, -.29), pelvis=(8, -58, 0), chest=(7, 8, 0), head=(16, 6, 0), LF=(1.06, .087, -.18, 0, -48), RF=(.88, .087, -.42, 0, -68), L=edge(0), Lh=(-.95, .05, .1, .1, .95, .2), Lf='hook', Le=(.75, -.6, -.2), R=(.72, .97, -.55), Rf='half'),
+     dict(t=.46, hips=(1.00, .965, -.36), pelvis=(5, -46, 0), chest=(4, 14, 0), head=(8, 8, 0), LF=(1.12, .11, -.30, 14, -40), RF=(.90, .087, -.42, 0, -62), L=edge(30), Lh=(-.8, .1, .55, .1, .95, .2), Lf='hook', Le=(.8, -.6, -.2), R=(.70, 1.02, -.42), Rh=(-.7, .2, .5, .3, -.8, .4)),
+     dict(t=.68, hips=(.86, .94, -.27), pelvis=(10, -36, 4), chest=(10, 12, 4), head=(6, 4, 0), LF=(1.10, .087, -.22, 0, -30), RF=(.62, .46, -.05, 6, -34), RK=(-.5, .7, .8), LK=(-.3, 0, 1), L=edge(60, .10, .98), Lh=(-.2, .5, .8, .5, -.4, .75), Lf='hook', R=(.52, 1.06, -.30), Rh=(-.85, .3, .35, .2, -.9, .3), Rf='relaxed', Re=(-.4, -.5, -.8)),
+     dict(t=.92, hips=(.48, .70, -.10), pelvis=(27, -26, 12), chest=(33, 8, 10), head=(-16, 0, -4), LF=(1.02, .10, -.02, 12, -22), RF=(.08, .36, .46, 0, -14), RK=(-.35, 1, .6), LK=(.1, .3, 1), L=edge(64, .12, .98), Lh=(.1, .5, .8, .6, -.4, .7), Lf='hook', R=(.02, .93, .30), Rh=(-.45, .4, .8, .6, -.75, .1), Rf='grip', Re=(-.6, -.7, -.3), up=(4, 0)),
+     dict(t=1.14, hips=(.08, SEAT + .03, -.03), pelvis=(10, -12, 5), chest=(30, 5, 6), head=(-6, 8, 0), LF=(.72, .12, .30, 8, 4), RF=(-.07, .20, .76, -20, -8), RK=(-.25, 1, .6), LK=(.35, .8, .8), L=edge(64, .16, .90), Lh=(.4, .3, .85, .7, -.3, .6), Lf='hook', Le=(.8, -.6, -.1), R=(-.14, .94, .36), Rh=(.35, .55, .75, .8, -.55, .2), Rf='wheel', up=(0, 0)),
+     dict(t=1.38, hips=(.01, SEAT, 0), pelvis=(-20, 4, 0), chest=(17, 12, 0), head=(8, 14, 0), LF=(.42, .40, .52, 4, 10), RF=(-.09, .20, .80, -28, -6), LK=(.5, 1, .5), L=edge(60, .28, .76), Lh=(.6, 0, .8, .7, -.1, -.6), Lf='hook', Le=(.8, -.7, .0), R=(-.19, .93, .36), Rf='wheel'),
+     dict(t=1.58, hips=(0, SEAT, 0), pelvis=(-24, 2, 0), chest=(15, 8, 0), head=(8, 12, 0), LF=(.18, .22, .73, -20, 8), LK=(.3, 1, .6), L=edge(38, .30, .74, -.05), Lh=(.5, 0, .85, .8, -.1, -.6), Lf='hook', Le=(.8, -.7, -.1)),
+     dict(t=1.80, hips=(0, SEAT, 0), pelvis=(-24, 0, 0), chest=(16, 3, 0), head=(8, 6, 0), LF=(.17, .20, .74, -22, 8), L=(.42, .74, .30), Lh=(.35, .05, .9, .85, -.1, -.5), Lf='hook', Le=(.6, -.8, -.4)),
+     seated(2.10), seated(2.2)]
+    return K
+HOLDS = [[.20, .06, .86, .03], [.50, .06, .86, .03], [.70, .09, .98, .02], [.92, .12, .98, 0], [1.14, .16, .90, -.02], [1.38, .28, .76, -.05], [1.76, .30, .74, -.06]] # his left hand on the door: when, how far from its free edge, how high, how far off its skin
+DOOR = [[0, 0], [.27, 0], [.46, 30], [.68, 60], [.92, 64], [1.40, 62], [1.58, 38], [1.80, 0], [2.2, 0]]
+def carway(c):
+    """His place and heading taken out of the clip: (x, z, yaw) a frame, smooth."""
+    q = to_q(c.R[:, 0]); y = 2 * np.arctan2(q[:, 1], q[:, 3]); y = smooth(np.unwrap((y + np.pi) % (2 * np.pi) - np.pi), 5, mode='nearest'); xz = smooth(c.hips[:, [0, 2]], 3, axis=0, mode='nearest'); T = rot('Y', -y); h = c.hips.copy(); h[:, [0, 2]] -= xz; c.hips = np.einsum('fij,fj->fi', T, h); c.R = np.einsum('fij,fbjk->fbik', T, c.R); return np.c_[xz, y]
+@M.move('getin')
+def getin(): c = whole(M.calm(), 2.2, getin_keys(), ease=.8); w = carway(c); return Made(c, raw=True, way=np.round(w[::2], 3), door=DOOR, sit=[.62, 1.12], seat=SEAT, foot=1.16, hold=HOLDS)
+@M.move('getout')
+def getout():
+    """The same the other way round, and quicker once he's up."""
+    c = whole(M.calm(), 2.2, getin_keys(), ease=.8); T = 1.85; f = lambda t: np.interp(t, [0, .28, .62, 1.05, 1.45, T], [2.05, 1.72, 1.36, .88, .42, 0]); n = int(T * 60) + 1; t = np.arange(n) / 60; c = M.warp(c, smooth(f(t), 5, mode='nearest') * 60); w = carway(c); d = np.interp(f(t), *zip(*DOOR)); back = lambda x: round(float(np.interp(-x, -f(t), t)), 3); return Made(c, raw=True, way=np.round(w[::2], 3), door=[[round(float(a), 3), round(float(b), 1)] for a, b in zip(t[::4], d[::4])], sit=[back(1.12), back(.62)], seat=SEAT, foot=back(1.16), hold=[[back(a), *k] for a, *k in HOLDS[::-1]])
+@M.move('drive', loop=True)
+def drive(): c = whole(M.calm(), 2.0, [seated(0), seated(2.0)]); return Made(c.cut(0, 120), raw=True, seat=SEAT)
