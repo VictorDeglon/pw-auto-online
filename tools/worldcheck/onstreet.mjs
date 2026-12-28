@@ -1,7 +1,7 @@
 // Do your feet touch the street? Every street of Poway laid by the page's own code (index.html, read out by name; no browser, about 1.5 GB), and the page's own standAt
 // asked every metre along it and every 30 cm across, from three metres outside its walk or shoulder to the other side, against the highest triangle laid there.
 //   node tools/worldcheck/onstreet.mjs [--at X,Z[,RADIUS]] [--every 1] [--list 12] [--part 1/12] [--json FILE]        a place in half a minute, a twelfth of Poway in about one
-// air: feet over what is drawn; deep: feet under it. Exit code 1 when more than 1 in 1000 spots is over 4 cm out (GATE). Browser version, with everything drawn: stand.js
+// air: feet over what is drawn; deep: feet under it. Exit code 1 when more than 1 in 100 spots is over 8 cm out (GATE). Browser version, with everything drawn: stand.js
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'; import { join } from 'node:path'; import { spawnSync } from 'node:child_process'; import { studio } from '../world/softshot.mjs'; import { ROOT, core, coreLand } from '../world/county.mjs'; import { stamp } from '../bake/stamp.mjs';
 globalThis.location ??= { search: '?audit' }; const args = process.argv.slice(2), take = (n, d) => { const i = args.indexOf(n); return i >= 0 ? args.splice(i, 2)[1] : d; }, AT = take('--at', null), EVERY = +take('--every', 1), LIST = +take('--list', 12), [PA, PB] = take('--part', '1/1').split('/').map(Number), JF = take('--json', null), GATE = 0.01, OUT = 0.04;
 const t0 = performance.now(), S = await studio(), { THREE } = S, D = core(), CL = coreLand(D), json = f => JSON.parse(readFileSync(join(ROOT, f), 'utf8')), g = f => S.game('src/world/' + f + '.js');
