@@ -575,7 +575,7 @@ export function groundPatch(ground, opts = {}) {
             if (kCrack > 0.01) { float dk = kCrack * (1.0 - smoothstep(24.0, 60.0, dd) * 0.5); float up = smoothstep(0.16, 0.52, L0.a); sC *= mix(1.0, mix(0.28, 1.0, up), dk); gPit = dk * (1.0 - up); } } // the cracks go down into the dark
           if (w.y > 0.01) { L1 = gLayer(1, pp, n1); v1 = gCav; }
           if (w.z > 0.01) L2 = gLayer(2, pp, n2);
-          if (w.w > 0.01) { L3 = gLayer(3, pp, n3); v3 = gCav; float kl = kLeaf * (1.0 - xeri); if (kl > 0.01) { vec3 nk; vec4 Lk = gLayer(9, pp, nk); float t = clamp((kl * 2.0 - 1.0 + (Lk.a - L3.a) * 0.7) * 3.0 + 0.5, 0.0, 1.0); { float g = dot(Lk.rgb, vec3(0.3, 0.55, 0.15)); Lk.rgb = mix(g * vec3(1.16, 0.98, 0.76), Lk.rgb, 0.22); } /* oak and brush drop grey-brown leaves here, not a red autumn's */ L3 = mix(L3, Lk, t); n3 = normalize(mix(n3, nk, t)); v3 = mix(v3, gCav, t); } }
+          if (w.w > 0.01) { L3 = gLayer(3, pp, n3); v3 = gCav; float kl = kLeaf * (1.0 - xeri); if (kl > 0.01) { vec3 nk; vec4 Lk = gLayer(9, pp, nk); float t = clamp((kl * 2.0 - 1.0 + (gNoise(pp * 2.7 + 5.0) - 0.5) * 0.8) * 0.8 + (Lk.a - L3.a) * 1.3 + 0.5, 0.0, 1.0); { float g = dot(Lk.rgb, vec3(0.3, 0.55, 0.15)); Lk.rgb = mix(g * vec3(1.16, 0.98, 0.76), Lk.rgb, 0.22); } /* oak and brush drop grey-brown leaves here, not a red autumn's */ L3 = mix(L3, vec4(mix(Lk.rgb / gMean[9] * gMean[3], Lk.rgb * vec3(0.86, 1.02, 1.12), 0.33), Lk.a), t); n3 = normalize(mix(n3, nk, t)); v3 = mix(v3, gCav, t); } }
           if (wRock > 0.01) LR = gRock(vWp, Nw, nR);
           // height blend: the layer whose texture stands higher wins at the transition
           vec4 h4 = vec4(L0.a, L1.a, L2.a, L3.a) * 0.6 + w * 1.0; float hr = LR.a * 0.6 + wRock;

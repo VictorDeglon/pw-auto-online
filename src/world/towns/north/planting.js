@@ -8,7 +8,7 @@ import { PATHS, lineOf, offOf } from './paths.js';
 import { CORRALS } from './estates-data.js';
 import { POWAY, FACE } from './dams.js';
 import { RAMONA_SHORE } from './dam-data.js';
-import { shorePlants } from './shore.js';
+import { shorePlants } from './shore.js'; import { betweenPlants } from './between.js';
 const h1 = (a, b, c = 0) => { const s = Math.sin(a * 12.9898 + b * 78.233 + c * 37.7) * 43758.5453; return s - Math.floor(s); };
 const inside = (p, x, z) => { let c = false; for (let i = 0, n = p.length, j = n - 2; i < n; j = i, i += 2) if (p[i + 1] > z !== p[j + 1] > z && x < (p[j] - p[i]) * (z - p[i + 1]) / (p[j + 1] - p[i + 1]) + p[i]) c = !c; return c; };
 // how a spot lies: north 1 .. south -1 (by how steep it is), and how steep
@@ -56,4 +56,6 @@ export function northPlants(add, U, clear) { const G = ground(clear), off = (x, 
   // ---- shade by the corrals: one good tree each on the south west, where the afternoon sun comes from, and on the windy side of the bigger yards a row of gums or peppers somebody planted fifty years ago
   for (const [x, z, t, w, d, n] of CORRALS) { const c = Math.cos(t), s = Math.sin(t), at = (u, v) => [x + u * c + v * s, z - u * s + v * c], K = [[-w / 2 - 6, -d / 2 - 4], [w / 2 + 6, -d / 2 - 4], [w / 2 + 6, d / 2 + 6], [-w / 2 - 6, d / 2 + 6]].map(p => at(...p)).sort((a, b) => (a[0] - a[1]) - (b[0] - b[1])), sp = ['pepper', 'oak', 'pepper', 'eucalyptus', 'oak'][n % 5]; set(sp, ...K[0], { pepper: 7.5, oak: 8, eucalyptus: 15 }[sp] * (0.85 + h1(x, z) * 0.4), 4.5, 1.2); if (h1(z, x) < 0.45) set('oak', ...K[1], 6 + h1(x, z, 3) * 3, 4, 1.2);
     if (w > 25 && n % 3 === 0) { const g = n % 2 ? 'eucalyptus' : 'pepper'; for (let u = -w / 2 - 4; u < w / 2 + 6; u += g === 'pepper' ? 7.4 : 5.2) { const j = h1(u, x); if (j < 0.12) continue; const p = at(u + (j - 0.5) * 1.2, -d / 2 - 8.5 + (h1(x, u) - 0.5) * 1.1); set(g, p[0], p[1], (g === 'pepper' ? 6.4 : 14) * (0.8 + j * 0.45), 2.6, 1); } } }
+
+  betweenPlants(set, brush, U); // and the hill country between all of it (between.js)
 }

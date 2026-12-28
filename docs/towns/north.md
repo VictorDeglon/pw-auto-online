@@ -22,6 +22,7 @@ Zones 8, 9, 10, 11 and 13 of [ZONES.md](../ZONES.md), then everything out to Jul
 | Cuyamaca | some 2,100 dead trunks, grey or charred, in stands on the slopes; rail fences on the meadows; the park's sign and a board about the 2003 fire | `backcountry.js` |
 | Orchards and groves | apples round Julian, citrus and avocado at Valley Center, Fallbrook and San Pasqual (49 blocks); four fruit stands, two of them with a barn; the gum trees at Ramona's western gate | `backcountry.js` |
 | Lake Hodges, Mission Trails | the foot bridge's thin ribbon in three spans, the dam of leaning arches between buttresses, the ruined mission dam in its gorge with its look-out | `waterworks.js` |
+| The hill country between all of these | 1,755 granite outcrops on knobs and brows with what broke off them, 42 km of gullies with stones, sand, leaves, fallen trunks and their trees, 36 km of narrow tracks from trail to outcrop, 1,600 grey skeletons of brush from the fire of 2007; worked out from the land and the aerial by `make_between.mjs` | `between.js`, `between-data.js` |
 | Everything between | which kinds of house stand where, and barns where the map only says "building" | `rules.js` |
 
 All names on boards and shops are made up; place and trail names are real.
@@ -55,6 +56,12 @@ And how it reads:
 
 Mistakes made here, so that nobody repeats them: boulders simplified by clustering turned into mushrooms on the skyline (keep the widest ring at the ground); trails traced from the map ran over streets;
 a rock face laid on a height grid let the ground through at every hollow (lift it by how hollow the ground is, `hollow()` in `lake.js`).
+
+## The whole on one grid
+
+`node tools/towns/north/between.mjs` lays Green Valley to Mount Woodson out in squares of 250 m and says what stands in each. Before `between.js`, 77 of 352 squares held nothing of their own and 88 only a trail or a road; now none is empty.
+What fills them is found, not strewn: water runs down the real slopes until four hectares drain through a cell, and there a gully begins; granite shows where the ground stands out from what is round it, most where the aerial is pale;
+a track leaves the nearest trail and goes round the hill the way a deer does. After a trail, a dam or a lake is added, run `make_between.mjs` again.
 
 ## Numbers
 

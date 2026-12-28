@@ -37,7 +37,7 @@ export function createCascades(THREE, scene, sun, { near: nearSize = 2048, far: 
 		float det = dx.x * dy.y - dx.y * dy.x; vec2 sl = abs( det ) > 1e-16 ? vec2( dy.y * dx.z - dx.y * dy.z, dx.x * dy.z - dy.x * dx.z ) / det : vec2( 0.0 );
 		float k = W / Z, steep = length( sl ) / k; if ( steep > 3.0 ) { sl *= 3.0 / steep; steep = 3.0; } // (metres deeper a metre across; beyond that it's an edge, not a slope)
 		float eps = ( 0.012 + texel * W * ( 0.35 + 0.8 * steep ) ) / Z, R = lim.y / W, n = 0.0, zb = 0.0;
-		for ( int i = 0; i < ${taps[0]}; i ++ ) { float q = float( i ), a = q * 2.39996323 + turn; vec2 o = vec2( cos( a ), sin( a ) ) * sqrt( ( q + 0.5 ) / ${f(taps[0])} ) * R;
+		for ( int i = 0; i < ${taps[0]}; i ++ ) { float q = float( i ), a = q * 2.39996323 + turn; vec2 o = vec2( cos( a ), sin( a ) ) * ( q / ${f(taps[0])} ) * R;
 			float d = unpackRGBAToDepth( texture2D( map, c.xy + o ) ); if ( d < c.z + dot( o, sl ) - eps ) { n += 1.0; zb += d; } }
 		if ( n < 0.5 ) return 1.0;
 		float r = clamp( ( c.z - zb / n ) * Z * ${f(SOFT.sun)}, lim.x, lim.y ) / W, s = 0.0;
