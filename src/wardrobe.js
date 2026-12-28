@@ -12,6 +12,7 @@
 //   ITEMS, SLOTS, PALETTES, lockOf(item | avatarEntry, C) -> null | { price } | { need: 'text' }
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
+import { measureFace, buildGlasses } from './glasses.js';
 export const VERSION = 'a';
 export const SLOTS = [['hat', 'Hats'], ['glasses', 'Glasses'], ['neck', 'Neck'], ['back', 'Back']];
 export const PALETTES = {
@@ -140,9 +141,13 @@ export function anchorsFor(THREE, key, frame, root) {
   const bone = n => root.getObjectByName(n);
   const headB = bone('Bip01_Head'), neckB = bone('Bip01_Neck') || headB, spineB = bone('Bip01_Spine2') || bone('Bip01_Spine1') || neckB;
   const hb = headB ? headB.getWorldPosition(new THREE.Vector3()).applyMatrix4(toFrame) : null;
+  // which way the head is turned at this moment (some of the idles look aside, or hold it on one side): its own ear to ear
+  // line, from how far its bone has moved since the mesh was bound to it. Hats and glasses are measured along that, upright
+  // as they stand; taken along the body instead they'd be fitted askew, and a pair of glasses a few centimetres off the face
+  const turn = headTurn(THREE, root, headB, toFrame), face = turn && hb ? new THREE.Matrix4().makeTranslation(hb.x, hb.y, hb.z).multiply(turn).multiply(new THREE.Matrix4().makeTranslation(-hb.x, -hb.y, -hb.z)) : new THREE.Matrix4(), toFace = face.clone().invert();
   // the head mesh can carry long hair down the back or over a shoulder: the middle is the head bone's, and only what's
   // above that joint counts
-  let head = meshPoints(n => /_head$|^skin$/i.test(n)); const mid = hb ? hb.x : head.reduce((s, p) => s + p.x, 0) / Math.max(1, head.length);
+  let head = meshPoints(n => /_head$|^skin$/i.test(n)).map(p => p.applyMatrix4(toFace)); const mid = hb ? hb.x : head.reduce((s, p) => s + p.x, 0) / Math.max(1, head.length);
   head = head.filter(p => Math.abs(p.x - mid) < 0.13 && (!hb || p.y > hb.y));
   const box = new THREE.Box3().setFromPoints(head.length ? head : [new THREE.Vector3(0, 1.62, 0), new THREE.Vector3(0, 1.75, 0.1)]);
   const cx = hb ? hb.x : (box.min.x + box.max.x) / 2;
@@ -151,12 +156,10 @@ export function anchorsFor(THREE, key, frame, root) {
   let nose = null; for (const p of head) if (Math.abs(p.x - cx) < 0.025 && p.y < box.max.y - 0.115 && (!hb || p.y > hb.y + 0.02) && (!nose || p.z > nose.z)) nose = p; // under a fringe
   nose = nose || new THREE.Vector3(cx, box.max.y - 0.16, box.max.z);
   const eyeY = nose.y + 0.036;
-  // the lenses stand just clear of whatever is furthest forward behind them (brows, cheekbones), not of the nose
-  let lens = nose.z - 0.016; for (const p of head) if (Math.abs(p.y - eyeY) < 0.022 && Math.abs(p.x - cx) > 0.012 && Math.abs(p.x - cx) < 0.06) lens = Math.max(lens, p.z);
   let w0 = 1e9, w1 = -1e9; for (const p of head) if (p.y > eyeY + 0.025 && p.y < eyeY + 0.06) { w0 = Math.min(w0, p.x); w1 = Math.max(w1, p.x); }
   const width = w1 > w0 ? w1 - w0 : 0.145;
   // hair cards (the see-through layer) can sit above the scalp: the hat goes over them
-  const hair = meshPoints(n => /_opacity$|^hair$/i.test(n), p => p.y > box.max.y - 0.08 && Math.abs(p.x - cx) < 0.12 && p.z > nose.z - 0.26);
+  const hair = meshPoints(n => /_opacity$|^hair$/i.test(n)).map(p => p.applyMatrix4(toFace)).filter(p => p.y > box.max.y - 0.08 && Math.abs(p.x - cx) < 0.12 && p.z > nose.z - 0.26);
   const over = p => Math.abs(p.x - cx) < 0.07 && Math.abs(p.z - nose.z + 0.1) < 0.075; // over the skull, not a bun or a ponytail behind it
   let top = -1e9; for (const p of head.concat(hair)) if (over(p)) top = Math.max(top, p.y); if (top < -1e8) top = box.max.y;
   let cz = 0, nz = 0; for (const p of head.concat(hair)) if (p.y > top - 0.05 && over(p)) { cz += p.z; nz++; } // the crown's middle
@@ -165,22 +168,31 @@ export function anchorsFor(THREE, key, frame, root) {
   const spineP = spineB ? spineB.getWorldPosition(new THREE.Vector3()).applyMatrix4(toFrame) : new THREE.Vector3(cx, neckP.y - 0.25, cz);
   const torso = surface(n => /_body$|^cloth$/i.test(n), p => Math.abs(p.x - spineP.x) < 0.15 && p.y > spineP.y - 0.37 && p.y < neckP.y + 0.08);
   let back = spineP.z - 0.12; for (const p of torso) if (Math.abs(p.y - spineP.y) < 0.06 && Math.abs(p.x - spineP.x) < 0.1) back = Math.min(back, p.z);
-  const rel = (b, p) => { // a point in the character's frame as a transform in bone b's space (upright, facing the way they do)
-    if (!b) return null; const m = new THREE.Matrix4().copy(frame.matrixWorld).multiply(new THREE.Matrix4().makeTranslation(p.x, p.y, p.z));
+  const rel = (b, p, on) => { // a point in the character's frame as a transform in bone b's space (upright, facing the way they do)
+    if (!b) return null; const m = new THREE.Matrix4().copy(frame.matrixWorld); if (on) m.multiply(on); m.multiply(new THREE.Matrix4().makeTranslation(p.x, p.y, p.z));
     return { bone: b.name, m: new THREE.Matrix4().copy(b.matrixWorld).invert().multiply(m) };
   };
   // the torso's front and back surface, for straps over the shoulders and across the chest, a pack against the back
   // and a chain clear of a thick collar; in the back anchor's terms
   const tor = torsoMap(torso, surface(n => /_head$/i.test(n), p => Math.abs(p.x - spineP.x) < 0.15 && p.y > neckP.y - 0.06 && p.y < neckP.y + 0.06), spineP.x, spineP.y, back, neckP.y - spineP.y + 0.02);
+  const worn = measureFace(THREE, root, headB, toFrame, n => /_head$|^skin$/i.test(n));
   const A = {
     width: Math.max(0.12, Math.min(0.18, width)), torso: tor,
     neckAt: [neckP.x - spineP.x, neckP.y - 0.01 - spineP.y, neckP.z + 0.015 - back], // the neck anchor in the torso map's terms
-    hat: rel(headB, new THREE.Vector3(cx, top, cz)),
-    glasses: rel(headB, new THREE.Vector3(cx, eyeY, Math.min(nose.z, lens + 0.007))),
+    hat: rel(headB, new THREE.Vector3(cx, top, cz), face),
+    glasses: worn ? { bone: headB.name, m: worn.m } : rel(headB, new THREE.Vector3(cx, eyeY, nose.z - 0.053), face), fit: worn && worn.fit, // (src/glasses.js)
     neck: rel(neckB, new THREE.Vector3(neckP.x, neckP.y - 0.01, neckP.z + 0.015)),
     back: rel(spineB, new THREE.Vector3(spineP.x, spineP.y, back)),
   };
   anchorCache.set(key, A); return A;
+}
+
+// the head's turn from straight ahead, as a rotation in the character's frame: aside and over to a shoulder, not up or down.
+// null: not known, or too far round to be sure of
+function headTurn(THREE, root, headB, toFrame) {
+  let D = null; root.traverse(o => { if (D || !o.isSkinnedMesh || !headB) return; const i = o.skeleton.bones.indexOf(headB); if (i >= 0) D = new THREE.Matrix4().copy(toFrame).multiply(headB.matrixWorld).multiply(o.skeleton.boneInverses[i]).multiply(o.bindMatrix); });
+  if (!D) return null; const x = new THREE.Vector3(D.elements[0], D.elements[1], D.elements[2]).normalize(); if (x.x < 0) x.negate(); if (!(x.x > 0.8)) return null; // (the meshes are bound with x across them)
+  const z = new THREE.Vector3().crossVectors(x, new THREE.Vector3(0, 1, 0)).normalize(), y = new THREE.Vector3().crossVectors(z, x); return new THREE.Matrix4().makeBasis(x, y, z);
 }
 
 // The torso as a coarse depth map: on a 4 cm grid across (x) and up (y) from the back anchor, how far forward the front
@@ -225,7 +237,7 @@ function mat(THREE, kind, hex) {
   else if (base === 'lens') Object.assign(o, { roughness: 0.08, metalness: 0.35 }); // tinted, and mirrored where there's a sky to mirror
   else if (base === 'clear') Object.assign(o, { roughness: 0.05, metalness: 0, transparent: true, opacity: 0.25 });
   if (kind.endsWith('2')) o.side = THREE.DoubleSide; // thin shells (brims, lenses) seen from both sides
-  const m = new THREE.MeshStandardMaterial(o); m.name = 'wardrobe'; matCache.set(k, m); return m;
+  const m = new THREE.MeshStandardMaterial(o); m.name = 'wardrobe'; m.defines.NO_MIRROR = ''; matCache.set(k, m); return m; // (NO_MIRROR: src/rays.js. A lens three centimetres wide came out in dashes)
 }
 const lathe = (THREE, pts, seg = 32) => new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), seg);
 function oval(geo, sz = 1.12) { geo.scale(1, 1, sz); return geo; } // heads are longer than they are wide
@@ -237,7 +249,6 @@ function peak(T, w, d, curve = 1) {
   e.computeVertexNormals(); return e;
 }
 const brimGeo = T => cachedGeo('cap.brim', () => peak(T, 0.088, 0.078));
-const templeGeo = T => cachedGeo('glasses.temple', () => new T.BoxGeometry(0.004, 0.006, 0.11));
 // a strap lying on the torso (tor: torsoMap), through points [x, dy, side]: dy below the shoulders' top at x, side 'f'
 // on the front, 'b' on the back, 's' under the arm, 't' over the shoulder; or a point of its own [x, y, z, 'p'] (where it
 // meets a bag). Built for the one body it's on, a flat band w wide.
@@ -371,41 +382,7 @@ const BUILD = {
       return g;
     },
   },
-  glasses: {
-    shades(T, hex, frame = '#141414') {
-      const g = new T.Group(), lens = mat(T, 'lens', hex), fr = mat(T, 'plastic', frame);
-      const lg = cachedGeo('shades.lens', () => { const s = new T.Shape(), w = 0.026, h = 0.019, r = 0.008; s.moveTo(-w + r, h); s.lineTo(w - r, h); s.quadraticCurveTo(w, h, w, h - r); s.lineTo(w * 0.85, -h + r); s.quadraticCurveTo(w * 0.8, -h, w * 0.8 - r, -h); s.lineTo(-w * 0.8 + r, -h); s.quadraticCurveTo(-w * 0.85, -h, -w * 0.9, -h + r); s.lineTo(-w, h - r); s.quadraticCurveTo(-w, h, -w + r, h); return new T.ExtrudeGeometry(s, { depth: 0.003, bevelEnabled: true, bevelThickness: 0.002, bevelSize: 0.002, bevelSegments: 1 }); });
-      add(g, lg, lens, -0.033, 0, 0, 0, 0.12); add(g, lg, lens, 0.033, 0, 0, 0, -0.12);
-      add(g, cachedGeo('shades.top', () => new T.BoxGeometry(0.135, 0.008, 0.008)), fr, 0, 0.018, 0.001);
-      const tg = templeGeo(T);
-      add(g, tg, fr, -0.068, 0.012, -0.055, 0, 0.06); add(g, tg, fr, 0.068, 0.012, -0.055, 0, -0.06);
-      return g;
-    },
-    round(T, hex) {
-      const g = new T.Group(), fr = mat(T, 'metal', hex), lens = mat(T, 'clear', '#dfe8ee');
-      const rim = cachedGeo('round.rim', () => new T.TorusGeometry(0.021, 0.0022, 6, 28)), lg = cachedGeo('round.lens', () => new T.CircleGeometry(0.0205, 24));
-      for (const s of [-1, 1]) { add(g, rim, fr, s * 0.032, 0, 0); add(g, lg, lens, s * 0.032, 0, -0.001); }
-      add(g, cachedGeo('round.bridge', () => new T.TorusGeometry(0.008, 0.0016, 4, 10, Math.PI)), fr, 0, 0.004, 0);
-      const tg = templeGeo(T); add(g, tg, fr, -0.06, 0.004, -0.055, 0, 0.08); add(g, tg, fr, 0.06, 0.004, -0.055, 0, -0.08);
-      return g;
-    },
-    aviators(T, hex, frame = '#c4c6cc') {
-      const g = new T.Group(), fr = mat(T, 'metal', frame), lens = mat(T, 'lens2', hex);
-      const lg = cachedGeo('av.lens', () => { const s = new T.Shape(); s.moveTo(-0.026, 0.017); s.quadraticCurveTo(0, 0.022, 0.026, 0.015); s.quadraticCurveTo(0.03, -0.012, 0.012, -0.024); s.quadraticCurveTo(-0.01, -0.03, -0.024, -0.012); s.quadraticCurveTo(-0.03, 0.006, -0.026, 0.017); return new T.ExtrudeGeometry(s, { depth: 0.002, bevelEnabled: false }); });
-      add(g, lg, lens, -0.034, 0, 0, 0, 0.12); const r = add(g, lg, lens, 0.034, 0, 0, 0, -0.12); r.scale.x = -1;
-      add(g, cachedGeo('av.bar', () => new T.BoxGeometry(0.03, 0.002, 0.002)), fr, 0, 0.016, 0.001);
-      add(g, cachedGeo('av.bridge', () => new T.TorusGeometry(0.008, 0.0015, 4, 10, Math.PI)), fr, 0, 0.006, 0);
-      const tg = templeGeo(T); add(g, tg, fr, -0.064, 0.012, -0.055, 0, 0.06); add(g, tg, fr, 0.064, 0.012, -0.055, 0, -0.06);
-      return g;
-    },
-    goldav(T, hex) { return BUILD.glasses.aviators(T, hex, '#d4af37'); },
-    wrap(T, hex) {
-      const g = new T.Group(), lens = mat(T, 'lens2', hex), fr = mat(T, 'plastic', '#1e2226');
-      add(g, cachedGeo('wrap.lens', () => { const c = new T.CylinderGeometry(0.1, 0.1, 0.036, 28, 1, true, -0.62, 1.24); c.scale(0.8, 1, 0.55); c.translate(0, 0, -0.055); return c; }), lens, 0, 0, 0);
-      const tg = templeGeo(T); add(g, tg, fr, -0.068, 0.008, -0.06, 0, 0.05); add(g, tg, fr, 0.068, 0.008, -0.06, 0, -0.05);
-      return g;
-    },
-  },
+  glasses: Object.fromEntries(['shades', 'round', 'aviators', 'wrap', 'goldav'].map(k => [k, (T, hex, fit) => buildGlasses(T, k, hex, fit)])), // made to the face (A.fit; none: a plain one)
   neck: { // the chain and the lei follow this body's collar line (A: its measurements; none: a plain one)
     chain(T, hex, A, pendant = false) {
       const g = new T.Group(), m = mat(T, 'metal', hex), line = neckLine(T, A, pendant ? 0.085 : 0.05);
@@ -492,7 +469,8 @@ export function dress(THREE, r, protoRoot, code) {
     const make = BUILD[slot][item.id]; if (!make) continue;
     const bone = r.inst.getObjectByName(an.bone); if (!bone) continue;
     const pivot = new THREE.Group(); an.m.decompose(pivot.position, pivot.quaternion, pivot.scale);
-    const thing = make(THREE, colorOf(item, L[slot][1]), A); if (slot === 'hat') thing.scale.setScalar(Math.max(0.92, Math.min(1.06, A.width / 0.16)));
+    const thing = make(THREE, colorOf(item, L[slot][1]), slot === 'glasses' ? A.fit : A);
+    if (slot === 'hat') thing.scale.setScalar(Math.max(0.92, Math.min(1.06, A.width / 0.16)));
     if (slot === 'neck' && (item.id === 'bandana' || item.id === 'headphones')) { // round a thick collar
       const [kx, ky, kz] = A.neckAt, reach = Math.max(A.torso.f(kx, ky) - kz, kz - A.torso.b(kx, ky + 0.02)), k = Math.max(0.92, Math.min(1.4, (reach + 0.012) / 0.075));
       thing.scale.set((1 + k) / 2, 1, k);
