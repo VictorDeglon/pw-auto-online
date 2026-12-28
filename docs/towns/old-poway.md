@@ -20,9 +20,27 @@ rooms behind glass), `parts.js`, `frame.js`.
 
 ## Craft: shopfronts, signs, small timber buildings
 - One mesh a material for a whole place, wear carried by the corners (peel, bare, grime, rust), so a street of different fronts stays near 12 to 19 draws.
-- Rooms behind glass without geometry: the ray is followed into a box (van Dongen, *Interior Mapping*, 2008).
+- From far off a room is a picture: the ray is followed into a box (van Dongen, *Interior Mapping*, 2008). Up close it is a room (below).
 - A front is made of parts with their own depth: plinth, sill, glazing bars, transom, sign band, cornice. Difference comes from proportion, opening and roof line, not from colour alone.
 - The back is built as carefully as the front: doors, vents, meters, downspouts, bins, pallets.
+
+## Craft: rooms behind the glass
+- Asked for on 27 December: no fake interior drawn on top of a worn front. So within the near distance (45 to 60 m) every shop front has a real room four and a half to six metres deep (`inside.js`), built of the same boards, plaster and iron as the outside and worn as much: planks rubbed pale on the way in and one of them out, lino with squares missing, a dado, plaster gone to its laths, a ceiling with a stain, a door marked STAFF. Six trades (store, cafe, diner, office, salon, dress shop) and an empty unit with a ladder and a sheet over something. Small windows and glazed doors have a shallow one: curtains, a blind come down on one side, a pot on the sill (`nook`).
+- Farther off the old picture of a room takes over: `P.mid` is shown exactly when `P.near` is not. The two levels swap whole.
+- The glass is clear (`P.pane`): dust in the corners, a wiped patch, runs, and the street opposite mirrored more the flatter you look at it. It adds its light, so it needs no second picture of the scene.
+- A room costs no lamp. Each corner knows its share of the street's sky and what the room's own lamps give it (`P.indoors`, attribute `aL`), worked out when it is built. One lamp in most rooms is dead.
+- Bills on the glass (`papers.js`): two to five a pane, thick by the door and thin away from it, crooked, faded, a foot curling; some torn off, some only the tape. The house's words in old gold leaf, now and then a crack with tape along it.
+- A long centre gets the lean kind (`lean`): dropped ceiling, big lino, boxed goods. 14 rooms of the full kind were 100,000 triangles.
+
+## Craft: how worn
+- Wear was turned down twice on request (paint "coming off way too much, same with the bricks"). `AGE` in `mats.js` is one dial for all of it: paint, brick, rust, signs, stains. Dark paint gives way to dark wood; pale chips on a black front read as noise.
+- A picture tool that shades in its own code must be checked against the shader line by line whenever the shader changes. Ours was three rounds behind and showed twice the wear the game had.
+
+## Craft: water
+- The fountain, the pool, the creek and the horse trough take the game's one set of waves (`water.js`, `src/world/waves.js`) as soon as the game hands them over (`C.waves`); until then they lie still.
+
+## Craft: the train
+- It runs its loop to a timetable (`trainrun.js`): everybody online sees it at the same place. It waits at the station, eases away, whistles for the crossings and eases in again. Rods, crossheads, valve gear, bell, air pump, brakes, lamps and the wigwags at the crossings move; steam and smoke come from where the engine makes them (`steam.js`), and the sounds are made, not recorded (`trainsound.js`).
 
 ## Craft: light under roofs, and lamps
 - A corner carries the share of the sky that reaches it (its colour's alpha; `P.under` for a whole room, `P.roofed` for anything that leans on a wall: porch, awning, canopy, balcony). `P.roofed` works on whatever stands

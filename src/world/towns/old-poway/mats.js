@@ -31,7 +31,7 @@ const BUMP = '#include <normal_fragment_maps>\n{ float k = nearK(); if (k > 0.01
 
 // The kit's walls and concrete, worn less than its shops' are: over a whole street front its dirt reads as camouflage. [kind, edges lost, cracks, dirt] as src/world/setkit.js has them.
 // PLAIN: scans with a strong colour of their own (tile is deep red, brick and stone are brown): a colour laid on them came out nearly black or red on red; here most of the scan's own colour is taken out, so a thing is the colour it is given.
-export const AGE = 0.62; // one dial for how far gone the whole town is: paint let go, edges knocked off, rust, faded signs (1: as first built, which was too much)
+export const AGE = 0.7; // one dial for how far gone the whole town is: paint let go, edges knocked off, rust, faded signs (1: as first built, which was too much)
 const CALM = { stucco: [0, 0.5, 0.26, 0.06], adobe: [0, 0.6, 0.35, 0.1], cast: [4, 0.5, 0.3, 0.13], cmu: [4, 0.5, 0.2, 0.13], stone: [4, 0.4, 0.08, 0.14], brick: [2, 0.5, 0.12, 0.14], clay: [2, 0.35, 0, 0.16] },
   // how uneven the wall itself is, in hand's breadths and metres (1: plaster floated by hand), and whether its scan may be cut up and turned (0: it has courses)
   UNEVEN = { stucco: [1, 1], adobe: [1.5, 1], cast: [0.55, 1], cmu: [0.35, 0], stone: [0.6, 0], brick: [0.22, 0], clay: [0.3, 0] }, PLAIN = { clay: 0.9, brick: 0.6, stone: 0.8 };
@@ -83,8 +83,8 @@ ${INDOOR}
   paint *= 1.0 - 0.34 * smoothstep(0.36, 0.9, max(paint.r, max(paint.g, paint.b))); // (white paint out of doors is never white)
   paint = mix(paint, mix(vec3(0.34, 0.325, 0.275), vec3(0.19, 0.205, 0.16), smoothstep(0.3, 0.5, lm)) * (0.75 + 0.5 * n), 0.45 * min(1.0, coat)); // under the last coat, an older one: a pale primer, or a green
   paint *= (1.0 - 0.3 * crk * min(1.0, vW.x * 1.7)) * (1.0 + 0.16 * lip) * (1.0 - 0.6 * split); // split along the grain; a lifted edge catches the light
-  float keep = mix(smoothstep(0.24, 0.66, fl), 0.5, ft); vec3 bare = mix(mix(col * 1.08, grey * mix(1.0, clamp(lm * 4.2, 0.2, 1.0), 0.8), 0.24 + 0.36 * smoothstep(0.42, 0.92, big)), col * vec3(0.86, 0.81, 0.76), keep) * mix(0.35, 1.0, clamp(L, 0.0, 1.0)) * (0.8 + 0.3 * L) * mix(vec3(1.0), hue, 0.85) * (1.0 - 0.25 * crk); // stained boards: silver where the weather took the stain (no lighter than the stain lets it be), dark where it holds, in long streaks down the grain, checked along it
-  diffuseColor.rgb = mix(mix(paint, mix(grey, paint * 0.7, 0.35) * (1.0 - 0.4 * nook) * (1.0 - 0.3 * crk), gChip), bare, vW.y);
+  float keep = mix(smoothstep(0.24, 0.66, fl), 0.5, ft); vec3 bare = mix(mix(col * 1.08, grey * mix(1.0, clamp(lm * 4.2, 0.2, 1.0), 0.8), 0.17 + 0.28 * smoothstep(0.42, 0.92, big)), col * vec3(0.86, 0.81, 0.76), keep) * mix(0.35, 1.0, clamp(L, 0.0, 1.0)) * (0.8 + 0.3 * L) * mix(vec3(1.0), hue, 0.85) * (1.0 - 0.25 * crk); // stained boards: silver where the weather took the stain (no lighter than the stain lets it be), dark where it holds, in long streaks down the grain, checked along it
+  diffuseColor.rgb = mix(mix(paint, mix(grey, paint * mix(1.25, 0.7, smoothstep(0.04, 0.3, lm)), mix(0.74, 0.4, smoothstep(0.04, 0.3, lm))) /* (dark paint gives way to dark wood: no white specks on a black front) */ * (1.0 - 0.4 * nook) * (1.0 - 0.3 * crk), gChip), bare, vW.y);
   float run = wFlake(vec2(vM.x * 1.3 + sd, vM.y * 0.12), 1.3); diffuseColor.rgb *= 1.0 - vW.z * (0.18 + 0.62 * smoothstep(0.45, 0.95, run)) * vec3(0.62, 0.7, 0.82);
   //VARNISH
   // nailed to its studs: two heads every 0.61 m, never quite in line, each in its dent; iron stains bare wood black along the grain and paint a thin brown
