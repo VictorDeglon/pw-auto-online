@@ -36,7 +36,13 @@ export function evenGrades(RoadSurface, { bend = BEND } = {}) {
       for (const [k, [j, rev], fin] of [[0, T[0], 0], [D.length - 1, T[T.length - 1], 1]]) { const P = this.prof[j], up = (fin ? 1 - rev : rev) ? 1 : 0, e = P[up ? P.length - 1 : 0], raw = this._smooth(j, ter); if (!raw.none && this.dcells && this._deckEnd(j, up)) { D[k] = e; W[k] = 1e6; } /* (at a bridge: exactly there) */ else if (!raw.none && Math.abs(e - raw.P[(fin ? 1 - rev : rev) ? P.length - 1 : 0]) > 0.02 && W[k] < 2) { D[k] = e; W[k] = 4000; } }
       // near a height it is held to, the land counts for less: the way down from it is the line's own
       const F = W.slice(); W.forEach((w, i) => { if (w > 2) for (let d = 1; d < 22; d++) for (const k of [i - d, i + d]) if (F[k] < 2) F[k] = Math.min(F[k], 0.04 + 0.96 * (d / 22) ** 2); });
-      const lam = (1 / (2 * Math.sin(Math.PI * ST / (bend[this.roads[ri][1]] || 80)))) ** 4, Y = even(D, F, lam);
+      const lam = (1 / (2 * Math.sin(Math.PI * ST / (bend[this.roads[ri][1]] || 80)))) ** 4; let Y = even(D, F, lam);
+      { // a street that ends on its own middle (a loop on a stem), or where it began: there it is as high as itself
+        const N = D.length, ends = [0, 1].map(fin => { const [j, rev] = T[fin ? T.length - 1 : 0], p = this.roads[j][3], up = (fin ? 1 - rev : rev) ? 1 : 0, o = up ? p.length - 2 : 0; return [p[o], p[o + 1], fin ? N - 1 : 0]; }); let tied = false;
+        for (const [ex, ez, k] of ends) { if (F[k] > 1e5) continue; let hit = -1; T.forEach(([j, rev], t) => { const p = this.roads[j][3], [b, m, L] = at[t]; let c = 0, best = this.roads[j][2] / 2 + 0.5; /* (rounding the bends moved the corner it ended on: the nearest spot of the line) */
+            for (let i = 0; i + 3 < p.length; i += 2) { const ux = p[i + 2] - p[i], uz = p[i + 3] - p[i + 1], l = Math.hypot(ux, uz), f = l > 0 ? Math.max(0, Math.min(1, ((ex - p[i]) * ux + (ez - p[i + 1]) * uz) / (l * l))) : 0, d = Math.hypot(p[i] + ux * f - ex, p[i + 1] + uz * f - ez); if (d < best) { const g = L > 0 ? (c + f * l) / L : 0, q = b + (rev ? 1 - g : g) * m; if (Math.abs(q - k) * ST > 14) { best = d; hit = Math.min(N - 1, Math.max(0, Math.round(q))); } } c += l; } });
+          if (hit < 0) continue; const both = hit === 0 || hit === N - 1, h = both ? (Y[0] + Y[N - 1]) / 2 : Y[hit]; for (const i of both ? [hit, k] : [k]) { D[i] = h; F[i] = 4000; for (let d = 1; d < 22; d++) for (const v of [i - d, i + d]) if (F[v] < 2) F[v] = Math.min(F[v], 0.04 + 0.96 * (d / 22) ** 2); } tied = true; }
+        if (tied) Y = even(D, F, lam); }
       T.forEach(([j, rev], t) => { const P = this.prof[j], n = P.length, [b, m] = at[t]; for (let i = 0; i < n; i++) { const x = Math.min(m - 0.001, (rev ? 1 - i / (n - 1) : i / (n - 1)) * m), k = Math.floor(x); P[i] = Y[b + k] + (Y[b + k + 1] - Y[b + k]) * (x - k); } }); }
     for (const [j] of T) { if (prov !== undefined) { this.prov[j] = prov; this.hadProv = true; } E.set(j, this.prof[j]); } };
 }
