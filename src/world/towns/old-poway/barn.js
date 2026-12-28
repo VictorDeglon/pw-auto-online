@@ -63,9 +63,9 @@ export function barn(P, C0) {
     // ---- what stops you
     const T = 0.12, B = (a, b, c, d) => P.block(a, b, c, d, -1, g.h); for (const [x, p, q] of [[g.a, g.zw, g.z1], [g.c, g.ze, g.z1], [g.e, g.z0, g.ze], [g.ww, g.zs, g.zw], [g.sw, g.z0, g.zs]]) B(x - T, x + T, p, q); B(g.ww, g.a, g.zw - T, g.zw + T); B(g.c, g.e, g.ze - T, g.ze + T); B(g.sw, g.ww, g.zs - T, g.zs + T);
     for (const [z, list, p, q] of [[g.z1, S, g.a, g.c], [g.z0, N, g.sw, g.e]]) { const E = [p, ...list.flatMap(d => [d[0] - d[1] / 2, d[0] + d[1] / 2]), q]; for (let i = 0; i < E.length; i += 2) if (E[i + 1] - E[i] > 0.05) B(E[i], E[i + 1], z - T, z + T); for (const d of list) if (!d[3]) B(d[0] - d[1] / 2, d[0] + d[1] / 2, z - 0.06, z + 0.06); }
-    P.under(share, () => hall(P, g, share, fl));
+    P.under(share, () => P.later(() => hall(P, g, share, fl)));
   });
-  yard(P, C0); barnYard(P); barnGreen(P);
+  P.later(() => yard(P, C0)); P.later(() => barnYard(P)); barnGreen(P);
 }
 
 // under a gable the wet comes down from the rake in tongues, longer where the boards lie open

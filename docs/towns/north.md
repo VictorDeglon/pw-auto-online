@@ -69,8 +69,8 @@ Triangles and draws of these places alone, counted in Node by `tools/towns/north
 
 | Places | Round you at most |
 |---|---|
-| Lake Poway's dam, counted 28 December (28,583 stones on the two dams, each a third in the heap) | 650,000 triangles, 61 draws (it was 914,000), 20,000 of them Ramona's dam across the hills (it was 186,000) |
-| Ramona's dam and its boulders, the same day | 473,000 triangles, 58 draws (it had grown to 995,000 when its rocks were cut finer) |
+| Lake Poway's dam, counted 28 December (32,445 stones on the two dams, each a third in the heap) | 464,000 triangles, 67 draws, and 139,000 more for the shadows near you (that morning 650,000, 61 and 283,000) |
+| Ramona's dam and its boulders, the same day | 377,000 triangles, 63 draws, and 87,000 for shadows (that morning 473,000, 58 and 226,000). A stone is cut as fine as it is large to the eye, one that a finer cut stands for is no longer drawn below it, and fine stones throw the shadow of their plain cut |
 | Woodson: ledge, top, trail | 500,000 triangles, 82 draws (it was 2.36 million and 249) |
 | Creeks | 205,000 triangles, 41 draws |
 | Estates, corrals, High Valley | 212,000 triangles, 167 draws |
@@ -113,7 +113,7 @@ wall and floor (`cup`).
 ## How it was looked at, and what is left
 
 Three ways: the studio without a browser (`tools/towns/north/shot.mjs` over `tools/world/softshot.mjs`: real scans, grown trees, sun shadows; a material's own shader is stood in for), one place in the browser with the game's own
-code (`tools/towns/north/look.mjs`), and the running game (`tools/towns/gameview.mjs`). Checks that run in Node, each about a minute: `census.mjs` (triangles, draws; `--round ID` for what is really drawn from a spot), `evencheck.mjs`
+code (`tools/towns/north/look.mjs`), and the running game (`tools/towns/gameview.mjs`). Checks that run in Node, each about a minute: `census.mjs` (triangles, draws; `--round ID` for what is really drawn from a spot, and for the shadows there), `evencheck.mjs`
 (rails, fences and walls on an even line), `walkcheck.mjs` (steps in the old streets' walks), `stonecheck.mjs` (no stone hangs in the air), `squares.mjs` (what stands in each 250 m square).
 
 **A fault of the page, not of the game (found 27 December):** the shared plants gather their full models in `follow()`, and `look.page.js` did not call it. Every tree, set shrub and shared boulder within 55 m of the camera was missing from
@@ -140,7 +140,7 @@ Mountain and Lake Poway with its dam; 2 of 50,509 on half the trails. Then the r
 **Seen in the running game, 27 December** (one run, no errors): Lake Poway, the canyon under Ramona's dam, the ledge. Too much blue haze on the far hills, and the depth of field left whole pictures soft.
 
 **The lake alone, in three seconds** (`node tools/towns/north/lakelook.mjs name:x,up,z,tx,ty,tz,hour,fov`, offsets from the lakeside trail): the shared water with its waves, the bed, the far hills and a hire boat, by the game's own shaders in
-Node. Its water was matched to "Mount Woodson Trail and Lake Poway 09.jpg" by measuring both: the colours are in STYLE.md under Lakes. The running game showed the water darker than this tool does; why is not known yet.
+Node. Its water was matched to "Mount Woodson Trail and Lake Poway 09.jpg" by measuring both: the colours are in STYLE.md under Lakes. A picture from the running game once showed the water nearly black: it had no sky to mirror. The two lower presets never have a map of the sky, and on the higher ones it can be missing or hours behind, so the lake now works out the sky's light for itself from the dome's colours (`skyLight` in `src/world/lakes.js`) and takes whichever is brighter. `--plain` draws it as the lower presets do, `--stale 5` with a map still at night.
 
 **Seen in the studio only:** the scatter round trailheads, camp, picnic ground, shelter, stage stop and Iron Mountain; the open fire rings and tanks; the earth shoulders of Ramona's service road.
 

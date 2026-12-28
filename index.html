@@ -702,7 +702,7 @@ import { initNetTraffic, updateNetTraffic, NETTRAFFIC, netCarHit, netCarTake } f
 import { initNetPeds, updateNetPeds, NETPEDS, netPedHit } from './src/online/peds.js';
 import * as SHELL from './src/ui/shell.js';
 import { createFX } from './src/fx/fx.js';
-import { createGunFX } from './src/guns/fx.js'; // muzzle flash, brass, tracers, bullet holes
+import { createGunFX } from './src/guns/fx.js'; import { createBlast } from './src/guns/blast.js'; // muzzle flash, brass, tracers, bullet holes; explosions
 import { createGunModels } from './src/guns/models.js';
 import { GUNS, tune, magOf } from './src/guns/specs.js'; // magazines, recoil, what a shop fits
 import { createAction } from './src/guns/action.js';
@@ -5396,6 +5396,8 @@ const GFXG = createGunFX({ THREE, scene, camera, sun, hemi, quality: { potato: 0
   dust: (x, y, z, vx, vz, size, much) => { if (BLOW && weather.wet < 0.3 && weather.rain < 0.05) BLOW.puff(x, y, z, vx, vz, size, much); },
   floorAt: (x, z, y) => (RANGES && RANGES.floorAt(x, z, y)) ?? (GSHOPS && GSHOPS.floorAt(x, z)) ?? standAt(x, z), get post() { return POST.R; }, get wind() { return NATURE.U && (GUNWIND.dir = NATURE.U.uWindDir, GUNWIND.base = NATURE.U.uWindBase, GUNWIND); },
   onCase: (x, y, z, hull, n, v = 2) => { if (S2) S2.clip(hull ? 'hull' : 'brass', Math.min(0.14, 0.05 * v), Math.hypot(x - camera.position.x, z - camera.position.z)); } }); // src/guns/fx.js
+const BLAST = createBlast({ THREE, scene, camera, X: GFXG, quality: { potato: 0, low: 0.6, medium: 1, high: 1.2, ultra: 1.5 }[GFX.id] ?? 1, flash: (x, y, z, p, t) => FX.flash(x, y, z, p, t, 0) }); // src/guns/blast.js
+FX.explosion = (x, y, z, R) => { const wet = waterOver(x, z, Math.min(y, heightAt(x, z))), on = wet !== null && y < wet + R * 0.5, road = !on && !!ROADS && ROADS.onRoad(x, z, 0.5); BLAST.go(x, on ? wet : y, z, R, { wet: on, dust: road ? [0.3, 0.295, 0.29] : [0.4, 0.32, 0.22], dry: weather.wet > 0.3 || weather.rain > 0.05 ? 0.12 : road ? 0.35 : 0.3 + 0.6 * dryAt(x, z) }); }; // (a wall that comes down asks for one too: src/world/builder.js)
 // someone else's shot: the flash at their gun, the odd tracer from an automatic, dust where it lands, and if it comes
 // close to you the snap of it going past. (ax, ay, az): the muzzle; (bx, by, bz): where it's going
 const _ta = new THREE.Vector3(), _tb = new THREE.Vector3(), _td = new THREE.Vector3(), _tn = new THREE.Vector3(0, 1, 0); let snapT = 0;
@@ -5466,6 +5468,22 @@ function ambienceStep(dt, indoors) {
   else { ambT = rand(0.6, 2.2); if (green + wild > 0.25) sfx.cricket(0.6 + wild * 0.5); if (wild > 0.4 && Math.random() < 0.02) sfx.howl(0.8); }
 }
 function volAt(x, z, range = 90) { const p = focusPos(); return clamp(1 - Math.hypot(x - p.x, z - p.z) / range, 0, 1); }
+// doors and what else moves in the towns' places (src/world/towns): a shop's door, the brass bell over it, its latch; an office's sliding doors and its elevator
+const TOWN_WHO = { x: 0, y: 0, z: 0, car: false, room: false }, townWho = () => { const p = player.pos; TOWN_WHO.x = p.x; TOWN_WHO.y = p.y; TOWN_WHO.z = p.z; TOWN_WHO.car = !!player.inCar; return TOWN_WHO; };
+function townSound(k, x, y, z) {
+  const v = volAt(x, z, 26); if (v < 0.06) return;
+  if (k === 'shopdoor') { noise(0.04, 'highpass', 2600, 0.05 * v); noise(0.5, 'bandpass', 360, 0.04 * v, 0.03); }
+  else if (k === 'bell') for (let i = 0; i < 4; i++) { const g = 0.09 * v * [1, 0.55, 0.7, 0.3][i], t = [0.05, 0.17, 0.33, 0.52][i]; tone(2380, 1.1, 'sine', g, 0, t); tone(3910, 0.6, 'sine', g * 0.5, 0, t); tone(6120, 0.25, 'sine', g * 0.22, 0, t); }
+  else if (k === 'latch') { noise(0.045, 'highpass', 1900, 0.09 * v); noise(0.14, 'bandpass', 170, 0.24 * v, 0.012); }
+  else if (k === 'slide') { noise(0.75, 'bandpass', 420, 0.05 * v); tone(74, 0.7, 'sine', 0.035 * v, 92); noise(0.06, 'highpass', 2100, 0.03 * v, 0.02); } // an office's glass doors
+  else if (k === 'thud') { noise(0.1, 'lowpass', 210, 0.24 * v); noise(0.04, 'bandpass', 900, 0.05 * v, 0.015); }
+  else if (k === 'button') { noise(0.022, 'highpass', 3000, 0.07 * v); tone(1240, 0.07, 'sine', 0.05 * v, null, 0.03); }
+  else if (k === 'liftdoor') { noise(1.35, 'bandpass', 300, 0.05 * v); tone(58, 1.3, 'triangle', 0.045 * v, 66); noise(0.05, 'bandpass', 1500, 0.06 * v); noise(0.09, 'lowpass', 260, 0.14 * v, 1.3); }
+  else if (k === 'clunk') { noise(0.05, 'bandpass', 620, 0.15 * v); noise(0.24, 'lowpass', 120, 0.26 * v, 0.03); tone(47, 0.4, 'sine', 0.09 * v, 62, 0.05); }
+  else if (k === 'ding' || k === 'dong') for (const [i, f] of (k === 'ding' ? [1318.5] : [1318.5, 1046.5]).entries()) { const t = i * 0.42; tone(f, 1.5, 'sine', 0.12 * v, null, t); tone(f * 2.76, 0.7, 'sine', 0.03 * v, null, t); tone(f * 5.4, 0.18, 'sine', 0.015 * v, null, t); } // up: one stroke, down: two
+  else if (k.startsWith('hum:')) { const s = +k.slice(4), f = 46 + 34 * s; tone(f, 0.34, 'triangle', (0.02 + 0.03 * s) * v); tone(f * 4.02, 0.32, 'sine', 0.007 * v); noise(0.32, 'bandpass', 240 + 300 * s, (0.006 + 0.016 * s) * v); }
+  else if (k.startsWith('muzak:')) { const i = +k.slice(6) % 64, b = i >> 4, C = [[57, 60, 64, 67], [62, 65, 69, 72], [55, 59, 62, 65], [60, 64, 67, 71]][b], hz = n => 440 * 2 ** ((n - 69) / 12), M = '4..7..9.7...4...5..9..c.9...5...7.b...e.b.7.5...4...7...c.......'[i]; if (!(i % 16)) for (const n of C) tone(hz(n), 1.5, 'sine', 0.0085 * v); if (i % 16 === 0 || i % 16 === 6 || i % 16 === 10) tone(hz(C[0] - 12 + (i % 16 === 10 ? 7 : 0)), 0.3, 'sine', 0.022 * v); if (i % 8 === 4) noise(0.03, 'highpass', 5200, 0.006 * v); if (M !== '.') tone(hz(72 + parseInt(M, 16) - 0), 0.42, 'triangle', 0.013 * v); } // what every elevator plays, out of a small loudspeaker
+}
 const sfx = {
   gun: v => { noise(0.18, 'highpass', 900, 0.9 * v); noise(0.35, 'lowpass', 300, 0.8 * v); },
   punch: v => { tone(110, 0.12, 'sine', 0.7 * v, 50); noise(0.08, 'lowpass', 900, 0.5 * v); },
@@ -7097,7 +7115,7 @@ function updateWeather(dt) {
   { // where the sun sits on screen, for the light shafts (src/post.js); they fade as it leaves the frame, sets or clouds over
     _sunSV.copy(camera.position).addScaledVector(ld, 3000).project(camera);
     const off = Math.max(0, Math.max(Math.abs(_sunSV.x), Math.abs(_sunSV.y)) - 1), front = _sunSV.z < 1 ? 1 : 0;
-    POST.U.uSun.value.set(_sunSV.x * 0.5 + 0.5, _sunSV.y * 0.5 + 0.5, front * Math.max(0, 1 - off * 1.4) * smooth(-0.02, 0.12, ld.y) * (1 - weather.cloud * 0.75) * (1 - nightAmount));
+    POST.U.uSun.value.set(_sunSV.x * 0.5 + 0.5, _sunSV.y * 0.5 + 0.5, front * Math.max(0, 1 - off * 1.4) * smooth(-0.02, 0.12, ld.y) * (1 - weather.cloud * 0.75) * (1 - nightAmount) * (TOWN_WHO.room ? 0 : 1)); // (in a town's room its lamps would streak)
   }
   { // cloud shadows on the ground (src/post.js): the same cover the sky draws, fair-weather cumulus coming and going
     const fair = 0.09 * Math.sin(simTime * 0.0071) + 0.06 * Math.sin(simTime * 0.0173 + 1.3), cov = clamp(weather.cloud + Math.max(0, fair + 0.05) * (1 - weather.cloud), 0, 1);
@@ -8165,7 +8183,7 @@ function explosionAt(x, y, z, R, by) {
   if (S2) S2.boom(R, 1, Math.hypot(x - f.x, z - f.z)); else sfx.boom(volAt(x, z, 260)); duckMusic(0.55 * volAt(x, z, 260) * Math.min(1, R / 8)); shake = Math.max(shake, clamp(1.3 - Math.hypot(x - f.x, z - f.z) / 80, 0, 1.2)); flash = Math.max(flash, 0.8);
   if (by === 'player' || by === 'chain') bus.emit('explosion', { x, z, R });
   if (online && by === 'player') sendEvent('boom', { x, y, z, R });
-  FX.explosion(x, y, z, R); // fireballs, shockwave, flash, embers, smoke column, flying dirt (src/fx/fx.js)
+  FX.explosion(x, y, z, R); // the fire, the soot, what it throws and its flash (src/guns/blast.js)
   const wet = waterOver(x, z, Math.min(y, heightAt(x, z))); if (wet !== null && y < wet + R * 0.5) { if (WATER && WATER.waves) WATER.waves.drop(x, z, Math.min(3, R * 0.2), 6, 1); const p = new THREE.Vector3(x, wet, z), n = new THREE.Vector3(0, 1, 0); for (let i = 0; i < 5; i++) GFXG.impact(p, n, 'water', new THREE.Vector3(0, -1, 0), 3); } // on the water: a column of it, and a ring that runs out
   else { decal(x, z, R * 0.55, scorchMat); const dry = BLOW && weather.wet < 0.3 && weather.rain < 0.05 && y < heightAt(x, z) + R * 0.4 ? dryAt(x, z) : 0; if (dry > 0.15) for (let i = 0; i < 9; i++) { const a = i * 0.698 + Math.random() * 0.5, c = Math.cos(a), s = Math.sin(a), px = x + c * R * 0.35, pz = z + s * R * 0.35; BLOW.puff(px, heightAt(px, pz), pz, c * R * 0.9, s * R * 0.9, R * rand(0.22, 0.4), 0.28 + 0.4 * dry); } } // on dry ground a skirt of dust runs out from under it
   blastBuildings(x, z, R, by);
@@ -8255,7 +8273,7 @@ const RCARD = { t: 0 }, RSKY = {}, RSOUND = { glass: 'glassy' };
 function rangeCard(title, lines) { const el = $('rcard'); clearTimeout(RCARD.t); el.hidden = !title; if (!title) return; el.innerHTML = `<i>${escName(title)}</i>` + lines.map(([n, t]) => `<div><b>${escName(n)}</b> ${escName(t)}</div>`).join(''); RCARD.t = setTimeout(() => { el.hidden = true; }, 9000); }
 function setupRanges() {
   if (RANGES || !SETKIT) return; try {
-    RANGES = createRanges({ THREE, scene, K: SETKIT, ROOMS, X: GFXG, heightAt, addPoly, clear: clearPlants, plant: q => SETPLANTS.push(q), quality: { potato: 0, low: 0.6, medium: 1, high: 1.2, ultra: 1.5 }[GFX.id] ?? 1, sky: () => (RSKY.u = NATURE.U, RSKY.wet = weather.wet, RSKY.rain = weather.rain, RSKY.cloud = weather.cloud, RSKY.night = nightAmount, RSKY.hour = hour, RSKY), light: { sun, hemi }, lamp: (x, y, z, p) => FX.flash(x, y, z, p, p ? 9 : 0.01, 0), lamps: () => LFIELD, card: rangeCard, say(name, vol, p, rate = 1) { if (!S2) return; const d = p ? camera.position.distanceTo(p) : 0; if (d < 420) S2.clip(RSOUND[name] || name, vol, d, 0, rate); } });
+    RANGES = createRanges({ THREE, scene, K: SETKIT, ROOMS, X: GFXG, heightAt, addPoly, clear: clearPlants, plant: q => SETPLANTS.push(q), quality: { potato: 0, low: 0.6, medium: 1, high: 1.2, ultra: 1.5 }[GFX.id] ?? 1, sky: () => (RSKY.u = NATURE.U, RSKY.wet = weather.wet, RSKY.rain = weather.rain, RSKY.cloud = weather.cloud, RSKY.night = nightAmount, RSKY.hour = hour, RSKY), light: { sun, hemi }, lamp: (x, y, z, p) => FX.flash(x, y, z, p, p ? 9 : 0.01, 0, 0xffd2a0), lamps: () => LFIELD, card: rangeCard, say(name, vol, p, rate = 1) { if (!S2) return; const d = p ? camera.position.distanceTo(p) : 0; if (d < 420) S2.clip(RSOUND[name] || name, vol, d, 0, rate); } });
     const q = { x: 0, z: 0 }, { HW, D } = RANGE_IN, free = (x, z, r) => { q.x = x; q.z = z; return !collideCircle(q, r, false) && !(ROADS && ROADS.onRoad(x, z, 1)) && !offLimits(x, z, 1); };
     let at = null; for (const { shop: S } of DEALERS) { const c = Math.cos(S.rot), s = Math.sin(S.rot); for (const side of [-1, 1]) { const w = (lx, lz) => [S.cx + c * lx + s * lz, S.cz - s * lx + c * lz], mid = side * (GSITE.W + HW + 0.05); let ok = true, lo = 1e9, hi = -1e9, front = heightAt(...w(mid + 2.6, -2)); for (let i = 0; i < 5 && ok; i++) for (let j = 0; j < 8; j++) { const [x, z] = w(mid + side * (-HW + 1.2 + i * (HW * 2 - 0.6) / 4), -1.5 + j * (D + 2) / 7), h = heightAt(x, z); lo = Math.min(lo, h); hi = Math.max(hi, h); if (!free(x, z, 0.6)) { ok = false; break; } } if (ok && hi - lo < 1.8 && hi - front < 0.8) { const [x, z] = w(mid, 0.9); at = { x, z, rot: S.rot }; break; } } if (at) break; }
     if (!at && DEALERS[0]) at = garageSite(DEALERS[0].x, DEALERS[0].z, e => e.t >= 2 && e.t <= 5, [0, 60, 120, 190, 270, 380], HW + 0.4, D, 5); // no shop has the room: the nearest frontage that does
@@ -8470,7 +8488,7 @@ function initExtras() {
       garage: garageList().length, ownedAll: WEAPONS.every((w, i) => !w.id || w.id === 'fists' || owned(i)) }; } });
   bus.on('shop:buy', e => { if (e.kind === 'buy') ACH.bump('bought'); if (e.kind === 'upgrade' && e.level >= 3) ACH.bump('maxUpgrades'); });
 }
-function updateArsenal(dt) { ACH.tickAchievements(dt); updateDestruction(dt); FX.update(dt); updateFallers(dt); updateProjectiles(dt); updateAvengers(dt); for (const D of DEALERS) { D.rig.g.rotation.y += Math.sin(simTime * 0.7) * dt * 0.2; if (D.rig.human && hyp(D.x - player.pos.x, D.z - player.pos.z) < 60) animHuman(D.rig, 0, dt, null); } }
+function updateArsenal(dt) { ACH.tickAchievements(dt); updateDestruction(dt); FX.update(dt); BLAST.update(dt); updateFallers(dt); updateProjectiles(dt); updateAvengers(dt); for (const D of DEALERS) { D.rig.g.rotation.y += Math.sin(simTime * 0.7) * dt * 0.2; if (D.rig.human && hyp(D.x - player.pos.x, D.z - player.pos.z) < 60) animHuman(D.rig, 0, dt, null); } }
 
 // ============================================================ breakables: trees, street lights and sign posts snap
 // A car at speed goes through them (losing a little speed); slow, a tree still stops you. Each one falls over where
@@ -10211,12 +10229,14 @@ const camReach = () => Math.max(0.2, FOLLOW.now * 0.95); // from the camera to l
 const inRoomOf = { // the same room, for each kind there is
   shop: (x, z) => INTERIORS.roomAt(x, z) === _croom.key, school: (x, z, y) => { const q = PHS.roomAt(x, z, y); return !!q && q.r === _croom.key; }, gun: (x, z, y) => GSHOPS.roomAt(x, z, y) === _croom.key, range: (x, z, y) => RANGES.roomAt(x, z, y) === _croom.key, garage: (x, z, y) => GARS.roomAt(x, z, y) === _croom.key, any: () => true,
   home: (x, z) => HOMES.roomAt(x, z) === _croom.at && HOMES.cell(_croom.at, x, z) === _croom.key, arch: (x, z) => { const b = _croom.key; return x > b.minX && x < b.maxX && z > b.minZ && z < b.maxZ; },
-  out: (x, z, y) => !(INTERIORS && INTERIORS.roomAt(x, z)) && !(HOMES && HOMES.open.length && HOMES.roomAt(x, z)) && !(GSHOPS && GSHOPS.roomAt(x, z, y)) && !(RANGES && RANGES.roomAt(x, z, y)) && !PHS.roomAt(x, z, y) };
+  out: (x, z, y) => !(INTERIORS && INTERIORS.roomAt(x, z)) && !(HOMES && HOMES.open.length && HOMES.roomAt(x, z)) && !(GSHOPS && GSHOPS.roomAt(x, z, y)) && !(RANGES && RANGES.roomAt(x, z, y)) && !PHS.roomAt(x, z, y) && !(TOWNSIDE && TOWNSIDE.roomAt(x, z, y)),
+  town: (x, z, y) => { const q = _croom.key; return q.inside(x, z, y) && (!q.view || q.view(x, z, y)); } };
 function camRoom(p, car) { const R = _croom, x = p.x, z = p.z, y = p.y; let q; R.open = false; R.slope = false; R.door = 1.1;
   const set = (key, lo, hi, same) => { R.key = key; R.lo = lo; R.hi = hi; R.same = car ? inRoomOf.any : same; return R; };
   if (ARCH_WORLD && ARCH_WORLD.isInside() && (q = ARCH_WORLD.currentInterior())) return set(q, q.floorY, q.ceilY, inRoomOf.arch);
   if (INTERIORS && (q = INTERIORS.roomAt(x, z))) return set(q, q.fy, q.fy + q.H, inRoomOf.shop);
   if (!car) { if ((q = PHS.roomAt(x, z, y))) { R.slope = q.r.type === 'stairs' || !!q.r.floor; return set(q.r, q.fy, q.cy, inRoomOf.school); } if (GSHOPS && (q = GSHOPS.roomAt(x, z, y))) return set(q, q.y, q.y + (GSHOPS.H || 3), inRoomOf.gun); if (RANGES && (q = RANGES.roomAt(x, z, y))) return set(q, q.y, q.y + 2.7, inRoomOf.range); }
+  if (!car && TOWNSIDE && (q = TOWNSIDE.roomAt(x, z, y))) { R.slope = !!q.slope; return set(q, q.lo, q.hi, inRoomOf.town); } // (a shop or a hall in a town: its C.room)
   if (GARS && (q = GARS.roomAt(x, z, y))) return set(q, q.y, q.y + (GARS.H || 3), inRoomOf.garage);
   if (HOMES && HOMES.open.length && (q = HOMES.roomAt(x, z))) { R.at = q; return set(HOMES.cell(q, x, z), q.fy, q.fy + 2.44, inRoomOf.home); }
   R.key = null; R.lo = -1e9; R.hi = 1e9; R.same = inRoomOf.out; R.open = true; R.door = 0.7; return car ? null : R; }
@@ -10230,7 +10250,7 @@ function updateCamera(dt) {
   } else { const glass = glassOn(), want = aiming ? [48, 30, glass ? scopeFov(glass) : 22][scope] : BASE_FOV; if (Math.abs(camera.fov - want) > 0.1) { camera.fov = lerp(camera.fov, want, Math.min(1, dt * 10)); camera.updateProjectionMatrix(); } }
   { const z = aiming && !inCar && scope === 2 ? glassOn() : 0; SCOPE.show(!!z, z, z ? scopeFov(z) : 0, nightAmount); SCOPE.move(dt, wrapA(cam.yaw - SCOPE_AT[0]), cam.pitch - SCOPE_AT[1], GUN.cyc < 0.045 ? dt * 25 : 0, clamp(1 - player.speed / 4, 0, 1)); SCOPE_AT[0] = cam.yaw; SCOPE_AT[1] = cam.pitch; document.body.classList.toggle('scoped', !!(aiming && scope)); document.body.classList.toggle('glass', !!z); }
   if (player.dead) cam.yaw += dt * 0.3;
-  const craft = !!(player.ride || FLY.craft || JET.on), feet = inCar ? inCar.pos : f, room = craft ? null : camRoom(feet, !!inCar), inn = room && !room.open, C = _co;
+  const craft = !!(player.ride || FLY.craft || JET.on), feet = inCar ? inCar.pos : f, room = craft ? null : camRoom(feet, !!inCar), inn = room && !room.open, C = _co; TOWN_WHO.room = !!inn && room.same === inRoomOf.town;
   C.x = f.x; C.y = f.y; C.z = f.z; C.yaw = cam.yaw; C.pitch = cam.pitch; C.aspect = camera.aspect; C.fov = camera.fov; C.mine = inCar || null; C.room = room; C.car = !!inCar || craft;
   if (C.car) { const long = inCar ? Math.max(0, inCar.spec.L - 5.2) * 0.7 : 0; dist = craft ? cam.dist : (cam.dist < 6 ? 5 : 7.8) + long + clamp(inCar.vel.length() * 0.06, 0, 2.8); if (inn) dist = Math.min(dist, 5); C.eye = inCar ? (cam.dist < 6 ? 1.7 : 2) + Math.min(1.4, long * 0.3) : 1.65; C.side = 0; C.lift = 0.2; C.r = 0.3; C.rate = craft ? 18 : 10; C.lag = craft ? 8 : 3; }
   else { const k = clamp(cam.dist / 6.5, 1, 3); dist = aiming ? (scope ? 1.4 : inn ? CAMFOOT.aimRoom : CAMFOOT.aim) : inn ? CAMFOOT.room : (player.speed > 5 ? CAMFOOT.run : CAMFOOT.walk) * k; C.eye = player.dead ? 0.5 : player.crouch ? CAMHEAD - 0.42 : CAMHEAD; C.side = player.dead ? 0 : aiming ? CAMFOOT.sideAim : inn ? CAMFOOT.sideRoom : CAMFOOT.side; C.lift = 0.1; C.r = CAMFOOT.r; C.rate = 14; C.lag = 0.3; }
@@ -10842,7 +10862,7 @@ let GROUND_P = null, GROUND_IN = null; // (layGround)
   }
   progress('Building Poway High…'); if (phsCtx.K) await PHS.loadPHS(phsCtx); // PHS
   if (SURF && SURF.T.wear && GFX.id !== 'potato') { LFIELD = createLampField(THREE, scene, { wear: { value: SURF.T.wear.c }, night: SURF.U.uNight, time: LAMPS.U.uLampT }); const SL = PHS.state.lamps; if (SL) { LFIELD.add('jelly', SL.jelly); LFIELD.add('flood', SL.flood); for (const q of SL.pitches) LFIELD.pitch(q, heightAt, SL.flood); } }
-  if (SETKIT) TOWNSIDE = createTowns({ THREE, scene, K: SETKIT, ROOMS, heightAt, addPoly, polyCount: () => polys.length, dropPolys, night: SURF.U.uNight, lamps: () => LFIELD, water: (x, z) => { const q = LAKE_LAND && LAKE_LAND.at(x, z); return q && q.L ? { d: q.d, y: q.L.y } : null; }, ready: (x, z) => inCorePhoto(x, z) || !OUTER.ready || !!OUTER.meshAt(x, z), more: () => ({ walk: SURF.side, sea: OUTER.seaLevel(), waves: WATER && WATER.waves, ...(COAST ? COAST.more() : null) }) });
+  if (SETKIT) TOWNSIDE = createTowns({ THREE, scene, K: SETKIT, ROOMS, heightAt, addPoly, polyCount: () => polys.length, polys: () => polys, dropPolys, who: townWho, sound: townSound, night: SURF.U.uNight, lamps: () => LFIELD, water: (x, z) => { const q = LAKE_LAND && LAKE_LAND.at(x, z); return q && q.L ? { d: q.d, y: q.L.y } : null; }, ready: (x, z) => inCorePhoto(x, z) || !OUTER.ready || !!OUTER.meshAt(x, z), more: () => ({ walk: SURF.side, sea: OUTER.seaLevel(), waves: WATER && WATER.waves, ...(COAST ? COAST.more() : null) }) });
   if (KIT_REACH && WALLARR && SURF && SURF.T.wear) HOMES = createHomes({ THREE, scene, ROOMS, addPoly, polys, heightAt, block: k => theKit().geo(k) || theKit().geo('door6'), mat: () => HOME_MAT ||= blockMaterial({ value: SURF.T.wear.c }, SURF.U.uNight, LAMPS && LAMPS.U.uLampT), sound: (k, x, y, z) => { const v = volAt(x, z, 40); if (v < 0.05) return; if (k === 'gate') { tone(62, 2.3, 'sawtooth', 0.035 * v, 58); noise(2.3, 'bandpass', 420, 0.05 * v); noise(0.12, 'lowpass', 300, 0.22 * v, 2.3); } else { noise(0.05, 'highpass', 2400, 0.07 * v); noise(k === 'shut' ? 0.16 : 0.3, 'bandpass', k === 'shut' ? 190 : 520, (k === 'shut' ? 0.3 : 0.05) * v, 0.06); } } });
   try { buildCampusFrontage(); } catch (e) { console.warn('[campus] frontage', e); }
   prepMapImages();
@@ -10882,7 +10902,7 @@ let GROUND_P = null, GROUND_IN = null; // (layGround)
   for (let i = 0; i < Math.round(GFX.traffic * 0.85); i++) spawnTraffic(sp0.x, sp0.z, 20, 340, true);
   for (let i = 0; i < Math.round(GFX.peds * 0.8); i++) spawnPed(sp0.x, sp0.z, 10, 200);
   progress('Uploading textures…'); await uploadInSteps(scene.children, f => { DL.msg = `Uploading textures… ${Math.round(f * 100)}%`; showProgress(); });
-  progress('Warming up the effects…'); GFXG.warm(true); await FX.warm(renderer, camera, POST.level > 0 ? AIM_RT : null); GFXG.warm(false); await NUKE_FX.warm(renderer, camera);
+  progress('Warming up the effects…'); GFXG.warm(true); BLAST.warm(true); await FX.warm(renderer, camera, POST.level > 0 ? AIM_RT : null); GFXG.warm(false); BLAST.warm(false); await NUKE_FX.warm(renderer, camera);
   DUST = DUST || createDust(THREE, scene); // made by the first frame otherwise, and its shader compiled inside it
   progress('Preparing the shaders…'); await compileInSteps(compileUnits(scene.children), f => { DL.msg = `Preparing the shaders… ${Math.round(f * 100)}%`; showProgress(); }); // a piece at a time: the bar moves, nothing compiles in the first frame
   if (renderer.compileAsync) await renderer.compileAsync(scene, camera).catch(() => { });
