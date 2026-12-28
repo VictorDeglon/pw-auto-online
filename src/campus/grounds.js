@@ -3,6 +3,7 @@
 // clean edges; the rest is built on it: lines and courts, the stands, lights, fences, carports, portables, canopies,
 // tables and trees. Places come from OpenStreetMap, lidar and the aerial photo (see plan.js), in the same squared frame.
 import { inside } from './plan.js';
+import { facesIn } from '../world/ink.js';
 export const GRID = { u0: 0, v0: -624, st: 4, nu: 104, nv: 142 }; // assets/campus/ground.bin: cm over 236 m
 const G = 0x1f4636, STEEL = 0x9aa0a3, WHITE = 0xf2f2ee;
 
@@ -145,12 +146,12 @@ export function furnishGrounds(THREE, K, B, F, H, put) {
 }
 function field(THREE, K, F, H) { F.field = { u: 327.6, v: -446.5, w: 49, l: 109.7, H }; }
 // the artificial turf's own picture: yard lines, numbers, hash marks, the soccer lines in yellow, the letter at midfield
-export function fieldCanvas(make = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h })) {
-  const S = 18, W = 49 * S, L = 109.7 * S, c = make(Math.round(W), Math.round(L)), g = c.getContext('2d'), yd = 0.9144 * S; for (let i = 0; i < 24; i++) { g.fillStyle = i % 2 ? '#3f6a3c' : '#38613a'; g.fillRect(0, i * L / 24, W, L / 24 + 1); } for (let i = 0; i < 26000; i++) { g.fillStyle = i % 2 ? 'rgba(20,40,18,.18)' : 'rgba(120,150,96,.14)'; g.fillRect((i * 7919) % W, (i * 104729 + i * i * 13) % L, 1.5, 3); }
+export function fieldCanvas(make = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h }), again = null) {
+  const S = 18, W = 49 * S, L = 109.7 * S, c = make(Math.round(W), Math.round(L)), g = c.getContext('2d'), yd = 0.9144 * S, draw = () => { for (let i = 0; i < 24; i++) { g.fillStyle = i % 2 ? '#3f6a3c' : '#38613a'; g.fillRect(0, i * L / 24, W, L / 24 + 1); } for (let i = 0; i < 26000; i++) { g.fillStyle = i % 2 ? 'rgba(20,40,18,.18)' : 'rgba(120,150,96,.14)'; g.fillRect((i * 7919) % W, (i * 104729 + i * i * 13) % L, 1.5, 3); }
   const x0 = W / 2 - 26.65 * yd, x1 = W / 2 + 26.65 * yd, y0 = L / 2 - 60 * yd; g.fillStyle = '#1f4f39'; g.fillRect(x0, y0, x1 - x0, 10 * yd); g.fillRect(x0, y0 + 110 * yd, x1 - x0, 10 * yd); g.strokeStyle = '#e3bf3c'; g.lineWidth = 2; g.strokeRect(6, L / 2 - 53 * S, W - 12, 106 * S); g.beginPath(); g.moveTo(6, L / 2); g.lineTo(W - 6, L / 2); g.stroke(); g.beginPath(); g.arc(W / 2, L / 2, 9.15 * S, 0, 7); g.stroke(); for (const s of [-1, 1]) g.strokeRect(W / 2 - 20.15 * S, s < 0 ? L / 2 - 53 * S : L / 2 + 36.5 * S, 40.3 * S, 16.5 * S);
   g.strokeStyle = g.fillStyle = '#eef0ea'; g.lineWidth = 3; g.strokeRect(x0, y0, x1 - x0, 120 * yd); for (let i = 0; i <= 20; i++) { const y = y0 + (10 + i * 5) * yd; g.beginPath(); g.moveTo(x0, y); g.lineTo(x1, y); g.stroke(); if (i < 20) for (let k = 1; k < 5; k++) for (const x of [x0 + yd, x1 - yd * 1.7, W / 2 - 9 * yd, W / 2 + 8.4 * yd]) g.fillRect(x, y + k * yd - 1, yd * 0.7, 2.4); }
-  g.font = `700 ${2.2 * yd}px Georgia, serif`; g.textAlign = 'center'; for (let i = 1; i < 10; i++) { const n = String(i <= 5 ? i * 10 : 100 - i * 10), y = y0 + (10 + i * 10) * yd; for (const [x, a] of [[x0 + 9 * yd, Math.PI / 2], [x1 - 9 * yd, -Math.PI / 2]]) { g.save(); g.translate(x, y); g.rotate(a); g.fillText(n[0], -1.3 * yd, 0.8 * yd); g.fillText(n[1], 1.3 * yd, 0.8 * yd); g.restore(); } }
-  g.save(); g.translate(W / 2, L / 2); g.rotate(-Math.PI / 2); g.font = `900 ${11 * yd}px Georgia, serif`; g.lineWidth = 14; g.strokeStyle = '#26302b'; g.strokeText('P', 0, 3.9 * yd); g.fillStyle = '#c6ccca'; g.fillText('P', 0, 3.9 * yd); g.restore(); g.fillStyle = '#e9ece6'; g.font = `900 ${6.4 * yd}px sans-serif`; for (const [y, a] of [[y0 + 5 * yd, Math.PI], [y0 + 115 * yd, 0]]) { g.save(); g.translate(W / 2, y); g.rotate(a); g.fillText('TITANS', 0, 2.3 * yd); g.restore(); } return c;
+  g.font = `400 ${2.0 * yd}px "Alfa Slab One", Rockwell, serif`; g.textAlign = 'center'; for (let i = 1; i < 10; i++) { const n = String(i <= 5 ? i * 10 : 100 - i * 10), y = y0 + (10 + i * 10) * yd; for (const [x, a] of [[x0 + 9 * yd, Math.PI / 2], [x1 - 9 * yd, -Math.PI / 2]]) { g.save(); g.translate(x, y); g.rotate(a); g.fillText(n[0], -1.3 * yd, 0.8 * yd); g.fillText(n[1], 1.3 * yd, 0.8 * yd); g.restore(); } }
+  g.save(); g.translate(W / 2, L / 2); g.rotate(-Math.PI / 2); g.font = `400 ${10 * yd}px "Alfa Slab One", Rockwell, serif`; g.lineWidth = 14; g.strokeStyle = '#26302b'; g.strokeText('P', 0, 3.9 * yd); g.fillStyle = '#c6ccca'; g.fillText('P', 0, 3.9 * yd); g.restore(); g.fillStyle = '#e9ece6'; g.font = `400 ${6 * yd}px "Archivo Black", "Arial Black", sans-serif`; for (const [y, a] of [[y0 + 5 * yd, Math.PI], [y0 + 115 * yd, 0]]) { g.save(); g.translate(W / 2, y); g.rotate(a); g.fillText('TITANS', 0, 2.3 * yd); g.restore(); } }; draw(); facesIn(['400 20px "Alfa Slab One"', '400 20px "Archivo Black"'], () => { draw(); if (again) again(); }); return c;
 }
 // where its trees stand: [kind, u, v, height]. Kinds are the game's own species (src/nature/placement.js)
 function TREES() {

@@ -81,6 +81,12 @@ Sidewalks and curbs only where it is built up (`RoadSurface` decides by how dens
   `src/world/pads.js` levels each lot and streets there get their walks.
 - **Along the new links and the last streets of each town:** levelled lots with a drive and a base building each: storage, farm
   sheds, a petrol station, a motel, a nursery, workshops. A list in `data/`, so a town's session can take one over.
+- **The land in between (done 2026-12-28):** `node tools/world/outskirts.mjs --write` lays small makeshift grids on flat, open, unprotected land with
+  no street or building of its own: 111 of them, 156 km of streets joined to real roads at real junctions, 4,137 base buildings (homes, workshops,
+  storage, farms, a motel or a petrol station by the main road), some lots left empty; the ground under each is one gentle plane. `--clear` takes
+  them out again. A town's session that wants one over takes the tile's `gr` out and designs the place. Then `grades.mjs --write`.
+- **Empty real streets (done 2026-12-28):** `tools/world/footprints.py` puts the real outline of every house on the county's streets
+  (`assets/world/f/`, `data/corefill.json`; Microsoft's open building outlines, ODbL), 466,485 of them.
 - **The map's edge:** a road that runs out gets a proper end: a turnaround, a barrier, a sign; freeways a crossover back.
 
 ## Order of work

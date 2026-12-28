@@ -1,6 +1,8 @@
 // School props: furniture, wall fixtures, safety equipment, vending. Registered into the kit by createPropKit.
 // Real-world sizes in metres. See kit.js for anchors and the action context.
 
+import { FACE } from '../world/ink.js';
+
 export function schoolKinds(K) {
   const { THREE, M, tex, parts, add, pivot, on, tween, after, ease, play, say, wallet, heal, pick, live, builders: B } = K;
   const PI = Math.PI;
@@ -625,9 +627,9 @@ export function schoolKinds(K) {
       const Y = p.y ?? 0.6, red = M.paint(0xc41a1a, 0.28, 0.2), z = 0.075;
       const label = tex.make('ext-label', 256, 128, (g, w, h) => {
         g.fillStyle = '#c41a1a'; g.fillRect(0, 0, w, h); g.fillStyle = '#f4f4f0'; g.fillRect(70, 8, 116, h - 16);
-        g.fillStyle = '#111'; g.font = 'bold 22px Arial'; g.textAlign = 'center'; g.fillText('FIRE', 128, 34); g.fillText('EXTINGUISHER', 128, 58);
+        g.fillStyle = '#111'; g.font = `600 22px ${FACE.cond}`; g.textAlign = 'center'; g.fillText('FIRE', 128, 34); g.fillText('EXTINGUISHER', 128, 58);
         g.fillStyle = '#0b5'; g.fillRect(80, 70, 28, 28); g.fillStyle = '#c11'; g.fillRect(114, 70, 28, 28); g.fillStyle = '#16c'; g.beginPath(); g.arc(162, 84, 14, 0, 7); g.fill();
-        g.fillStyle = '#fff'; g.font = 'bold 18px Arial'; g.fillText('A', 94, 91); g.fillText('B', 128, 91); g.fillText('C', 162, 91);
+        g.fillStyle = '#fff'; g.font = `600 18px ${FACE.sans}`; g.fillText('A', 94, 91); g.fillText('B', 128, 91); g.fillText('C', 162, 91);
       });
       add(obj, parts(`ext|${Y}`, b => {
         b.box(M.steelBlack, 0.05, 0.12, 0.012, 0, Y + 0.45, 0.006); b.box(M.steelBlack, 0.06, 0.012, 0.05, 0, Y + 0.4, 0.03);
@@ -738,7 +740,7 @@ export function schoolKinds(K) {
       let lcd = null, count = 10000 + ((Math.random() * 30000) | 0);
       const drawLcd = () => lcd.redraw((g, w, h) => {
         g.fillStyle = '#06140a'; g.fillRect(0, 0, w, h); g.fillStyle = '#4cff79'; g.textAlign = 'center';
-        g.font = 'bold 13px Arial'; g.fillText('BOTTLES SAVED', w / 2, 20); g.font = 'bold 26px "Courier New", monospace'; g.fillText(count.toLocaleString('en-US').padStart(6, '0'), w / 2, 50);
+        g.font = `600 14px ${FACE.cond}`; g.fillText('BOTTLES SAVED', w / 2, 20); g.font = `700 26px ${FACE.type}`; g.fillText(count.toLocaleString('en-US').padStart(6, '0'), w / 2, 50);
       });
       if (filler) {
         lcd = tex.dynamic(128, 64, () => {}); drawLcd();
@@ -772,9 +774,9 @@ export function schoolKinds(K) {
     g.fillStyle = 'rgba(255,255,255,0.12)'; for (let i = 0; i < 12; i++) { g.beginPath(); g.arc(Math.random() * w, Math.random() * h, 20 + Math.random() * 60, 0, 7); g.fill(); }
     g.save(); g.translate(w / 2, h * 0.47); g.rotate(-0.12);
     g.fillStyle = '#f4f4f0'; g.beginPath(); g.moveTo(-60, 260); g.lineTo(60, 260); g.lineTo(60, -120); g.quadraticCurveTo(60, -180, 25, -210); g.lineTo(25, -280); g.lineTo(-25, -280); g.lineTo(-25, -210); g.quadraticCurveTo(-60, -180, -60, -120); g.closePath(); g.fill();
-    g.fillStyle = '#d01c1c'; g.fillRect(-60, -40, 120, 120); g.fillStyle = '#fff'; g.font = 'bold 34px Georgia'; g.textAlign = 'center'; g.fillText('FIZZ', 0, 30); g.restore();
-    g.fillStyle = '#fff'; g.font = 'bold italic 72px Georgia'; g.textAlign = 'center'; g.fillText('Ice Cold', w / 2, 110);
-    g.font = 'bold 40px Arial'; g.fillText('DRINKS', w / 2, h - 60);
+    g.fillStyle = '#d01c1c'; g.fillRect(-60, -40, 120, 120); g.fillStyle = '#fff'; g.font = `400 34px ${FACE.black}`; g.textAlign = 'center'; g.fillText('FIZZ', 0, 30); g.restore();
+    g.fillStyle = '#fff'; g.font = '400 86px Yellowtail, cursive'; g.textAlign = 'center'; g.fillText('Ice Cold', w / 2, 110);
+    g.font = `400 40px ${FACE.black}`; g.fillText('DRINKS', w / 2, h - 60);
   });
   B.vending_machine = {
     anchor: 'floor', desc: "vending machine 0.9 x 0.8 x 1.83, lit product window (params.variant 'snack'|'drink', price = 1.5, heal = 15, color)",

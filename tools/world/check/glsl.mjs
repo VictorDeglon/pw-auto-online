@@ -1,4 +1,4 @@
-// Do the look's shaders compile? The picture's passes (src/post.js, src/rays.js, src/volumetrics.js), the sun's soft shadows, leaves near and far, walks, asphalt, paint and lamps, each put together as three.js 0.160 would
+// Do the look's shaders compile? The picture's passes (src/post.js, src/rays.js, src/volumetrics.js), the sun's soft shadows, leaves near and far, walks, asphalt, paint, lamps and signs, each put together as three.js 0.160 would
 // (its includes, light counts and prefix) and compiled with glslangValidator, no browser: seconds, not a turn in the queue.
 //   GLSLANG=/path/to/glslangValidator node tools/world/check/glsl.mjs [name,...]      Debian and Ubuntu: apt-get download glslang-tools; dpkg -x it anywhere. It wants three at build/cache/three.module.js (softshot.mjs fetches it)
 // It finds syntax, types and names; how a thing looks it cannot tell. Three's own few warnings are left out.
@@ -33,4 +33,5 @@ for (const [n, o] of [['medium', { msaa: 0, ao: 6, vol: { steps: 12, div: 4 } }]
   const q = V.IMPOSTOR.placed(THREE, sp, U, { n: 8, head: 'vec4 iPos; float iS; vec4 iTV; float brushF; bool place() { iPos = vec4(position, 1.0); iS = 1.0; iTV = vec4(1.0); brushF = 1.0; return true; }'.replace('vec4 iPos; float iS; vec4 iTV; ', ''), own: {}, shadow: true, key: 'x' }); DIRS = 2; q.mat.vertexShader = q.mat.vertexShader.replace(/^/, ''); check('plant far', q.mat); check('plant far shadow', q.depth);
   for (const leaf of [true, false]) { const m0 = new THREE.MeshStandardMaterial({ map: tex(), alphaTest: leaf ? 0.5 : 0, name: leaf ? 'leaf' : 'wood' }); check('plant near ' + m0.name, V.Vegetation.prototype.nearMat.call({ THREE, U }, m0, sp, {}), true); } }
 { const { bridgeMaterial } = await J('src/world/bridgeconcrete.js'), { cliffMaterial } = await J('src/world/cliffs.js'), t = tex(), U = { uGc0: { value: t }, uGn0: { value: t }, uGc1: { value: t }, uGn1: { value: t } }; check('bridge concrete', bridgeMaterial(THREE, maps, {})); check('cliffs', cliffMaterial(THREE, U)); }
+{ const { createSignKit } = await J('src/world/signkit.js'), kit = createSignKit(THREE, { T: { tex: tex(), W: 4096, H: 2048, EM: 66, PAD: 9 }, atlas: tex() }); check('signs', kit.mat); check('signs that stand off the wall', kit.relief); }
 console.log(`${n} materials, ${bad} do not compile`); process.exit(bad ? 1 : 0);
