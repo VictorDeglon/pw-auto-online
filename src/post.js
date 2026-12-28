@@ -22,6 +22,7 @@
 //   msaa: samples for the realistic look's HDR target (4 on High+). 0 = no MSAA, edge-directed AA in the composite
 //   instead (Medium: 4x MSAA cost ~2.5 ms a frame on the dev Mac, the edge AA a fraction of that).
 //   post.setLevel(n)   post.U.* (uniforms index.html sets: uDusk)   post.debug() -> what the eye adaptation sees
+import { T } from './settings.js';
 import { createVolumetrics } from './volumetrics.js';
 import { createRays } from './rays.js';
 export function createPost(THREE, renderer, camera, level = 2, opts = {}) {
@@ -31,7 +32,7 @@ export function createPost(THREE, renderer, camera, level = 2, opts = {}) {
   let rt = null, rtKind = '';
   // ink and ambient occlusion read the depth texture. Ink has always run without MSAA (the outlines hide most of the
   // jaggies); the realistic look keeps 4x MSAA and three resolves the depth into the depth texture with the colour.
-  function wantKind() { return level === 3 ? (O.msaa && webgl2 ? 'm' + O.msaa : 's') + (O.ao || O.vol || O.dof || O.blur ? 'd' : '') : level === 2 ? 'sd' : 'm4'; }
+  function wantKind() { return level === 3 ? (O.msaa && webgl2 ? 'm' + O.msaa : 's') + (O.ao || O.vol || O.dof || O.blur || O.lite ? 'd' : '') : level === 2 ? 'sd' : 'm4'; }
   function makeTarget(kind) {
     renderer.getDrawingBufferSize(size);
     const t = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples: kind[0] === 'm' && webgl2 ? parseInt(kind.slice(1)) : 0 });
@@ -41,7 +42,7 @@ export function createPost(THREE, renderer, camera, level = 2, opts = {}) {
   const U = {
     tCol: { value: null }, tDep: { value: null }, uRes: { value: new THREE.Vector2() }, uTime: { value: 0 },
     uNear: { value: camera.near }, uFar: { value: camera.far }, uExp: { value: 1 }, uInk: { value: 1 }, uFx: { value: 1 }, uNight: { value: 0 }, uDusk: { value: 0 }, uDbg: { value: 0 },
-    uSun: { value: new THREE.Vector3(0.5, 0.5, 0) }, uGrade: { value: 1 }, // sun on screen (uv, strength) for the light shafts; the colour grade's strength
+    uSun: { value: new THREE.Vector3(0.5, 0.5, 0) }, uGrade: { value: 1 }, uTune: { value: new THREE.Vector4(1, 1, 1, 0) }, uCorn: { value: 1 }, uGrainK: { value: 1 }, // sun on screen (uv, strength) for the light shafts; the colour grade's strength
     uCloudSh: { value: new THREE.Vector4(0, 1, 0, 0) }, uCloudT: { value: 0 }, uCloudCov: { value: 0.75 }, tCsh: { value: null }, uCsC: { value: new THREE.Vector4(0, 0, 1, 0) }, // cloud shadows: sun direction + strength, wind time, cover threshold
   };
   const VS = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }';
@@ -50,7 +51,8 @@ export function createPost(THREE, renderer, camera, level = 2, opts = {}) {
     vertexShader: VS,
     fragmentShader: /* glsl */`
       precision highp float; precision highp sampler2D;
-      uniform sampler2D tCol, tDep; uniform vec2 uRes; uniform float uTime, uNear, uFar, uExp, uInk, uFx, uNight, uDusk, uDbg; varying vec2 vUv;
+      uniform sampler2D tCol, tDep; uniform vec2 uRes; uniform float uTime, uNear, uFar, uExp, uInk, uFx, uNight, uDusk, uDbg, uCorn, uGrainK; uniform vec4 uTune; varying vec2 vUv;
+      vec3 tune(vec3 t) { t = pow(max(t, 0.), vec3(1. / uTune.x)); t = (t - .5) * uTune.y + .5; t = mix(vec3(dot(t, vec3(.2126, .7152, .0722))), t, uTune.z); return clamp(t * vec3(1. + .07 * uTune.w, 1., 1. - .1 * uTune.w), 0., 1.); }
       float lin(vec2 uv){ float d = texture2D(tDep, uv).x; float z = d * 2. - 1.; return 2. * uNear * uFar / (uFar + uNear - z * (uFar - uNear)); }
       vec3 aces(vec3 x){ // three.js ACESFilmicToneMapping
         const mat3 I = mat3(.59719, .07600, .02840, .35458, .90834, .13383, .04823, .01566, .83777);
@@ -90,8 +92,8 @@ export function createPost(THREE, renderer, camera, level = 2, opts = {}) {
         t = clamp((t - .5) * (1. + .04 * uFx + .06 * uDusk) + .5, 0., 1.);
         vec3 band = floor(t * 8. + .5) / 8.; t = mix(t, band, .08 * uFx);                          // a hint of cel shading
         t *= 1. - ink * .6;
-        t *= 1. - uFx * .18 * smoothstep(.12, .6, r2 * 1.6); // vignette
-        t += (h(vUv * uRes) - .5) * .035 * uFx; // grain, after the curve so it reads in the darks too
+        t = tune(t) * (1. - uFx * uCorn * .18 * smoothstep(.12, .6, r2 * 1.6)); // the player's settings, and the vignette
+        t += (h(vUv * uRes) - .5) * .035 * min(uGrainK, 3.) * uFx; // grain, after the curve so it reads in the darks too
         gl_FragColor = vec4(t, 1.);
         if (uDbg > 0.) { float d0 = lin(vUv), dr = lin(vUv + vec2(px.x, 0.)); gl_FragColor = vec4(d0 / 50., abs(dr - d0) / max(d0, 1.) * 10., texture2D(tDep, vUv).x, 1.); }
       }`,
@@ -100,8 +102,10 @@ export function createPost(THREE, renderer, camera, level = 2, opts = {}) {
   const pscene = new THREE.Scene(); pscene.add(quad); const pcam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   const R = realistic(THREE, renderer, U, O, VS);
   function setLevel(n) { level = n; U.uInk.value = n === 2 ? 1 : 0; U.uFx.value = n >= 1 ? 1 : 0; if (rt && (!n || rtKind !== wantKind())) { rt.dispose(); rt = null; } if (n === 3) R.reset(); }
-  setLevel(level);
+  const tune = () => { U.uTune.value.set(T.light, T.contrast, T.colour, T.warm); U.uCorn.value = T.corners; U.uGrainK.value = T.grain; U.uGrade.value = T.grade; R.tune(); }; // the picture settings (src/settings.js)
+  tune(); setLevel(level);
   return {
+    tune,
     get level() { return level; }, setLevel, U, opts: O, R, debug: () => R.debug(), get target() { return rt; },
     render(scene, cam, night = 0) {
       if (!level) { renderer.render(scene, cam); return; }
@@ -279,13 +283,14 @@ function realistic(THREE, renderer, U, O, VS) {
   const CU = {
     tCol: U.tCol, uRes: U.uRes, uTime: U.uTime, uNight: U.uNight, uDusk: U.uDusk, tBloom: { value: null }, tGlare: { value: null }, uGlare: { value: 0 }, tExp: { value: null }, tAO: { value: null }, tSunR: { value: null }, tMir: { value: null }, uRays: { value: new THREE.Vector4(0, 0, 0, 0) },
     uBloom: { value: 0.5 }, uBloomTx: { value: new THREE.Vector2() }, uExpK: { value: 1 }, uAO: { value: 0 }, uDbg: { value: 0 }, uAA: { value: 0 },
-    uSun: U.uSun, uGrade: U.uGrade, tDepC: { value: null }, uIPV: { value: new THREE.Matrix4() }, uCloudSh: U.uCloudSh, uCloudT: U.uCloudT, uCloudCov: U.uCloudCov, tCsh: U.tCsh, uCsC: U.uCsC,
+    uSun: U.uSun, uGrade: U.uGrade, uTune: U.uTune, uCorn: U.uCorn, tDepC: { value: null }, uIPV: { value: new THREE.Matrix4() }, uCloudSh: U.uCloudSh, uCloudT: U.uCloudT, uCloudCov: U.uCloudCov, tCsh: U.tCsh, uCsC: U.uCsC,
     tVol: { value: null }, uVol: { value: new THREE.Vector4(0, 1, 0.1, 1000) }, // on, resolution x, y, ...: near and far in uVolZ
     tDof: { value: null }, uDof: { value: new THREE.Vector4(0, 0, 0, 0) }, uDofP: dofU.uP, // on, half-res size; near, far, focus, blur
     uVolZ: { value: new THREE.Vector2(0.1, 1000) }, uHeat: { value: new THREE.Vector4() }, // the air over a hot barrel: where on the screen, how wide, how strong (heat below)
   };
   const comp = sm(/* glsl */`
     uniform sampler2D tCsh; uniform vec4 uCsC; // the shadows of the clouds with depth (src/clouds.js): centre x and z, width, on
+    uniform vec4 uTune; uniform float uCorn; vec3 tune(vec3 t) { t = pow(max(t, 0.), vec3(1. / uTune.x)); t = (t - .5) * uTune.y + .5; t = mix(vec3(dot(t, vec3(.2126, .7152, .0722))), t, uTune.z); return clamp(t * vec3(1. + .07 * uTune.w, 1., 1. - .1 * uTune.w), 0., 1.); }
     uniform sampler2D tCol, tBloom, tGlare, tExp, tAO, tSunR, tMir, tDepC, tVol, tDof; uniform vec4 uRays; uniform vec2 uBloomTx; uniform vec4 uDof, uDofP; uniform vec2 uRes, uVolZ; uniform float uTime, uNight, uDusk, uBloom, uGlare, uExpK, uAO, uDbg, uGrade, uCloudT, uCloudCov; uniform vec3 uSun; uniform vec4 uCloudSh, uVol, uHeat; uniform mat4 uIPV;
     float lz(float d) { float z = d * 2. - 1.; return 2. * uVolZ.x * uVolZ.y / (uVolZ.y + uVolZ.x - z * (uVolZ.y - uVolZ.x)); }
     vec4 volAt(vec2 uv) { // the mist's low-resolution result brought up to this pixel: bilinear, but each of the 4 texels
@@ -348,9 +353,9 @@ function realistic(THREE, renderer, U, O, VS) {
       }
       if (uSun.z > .001) { // light shafts: march toward the sun, gathering what's brighter than the exposed white (sky round
         // the sun gets through, trees, roofs and hills block it), so rays stream past whatever stands in front of the sun
-        vec2 dl = (uSun.xy - vUv) * (1. / 28.); vec2 q = vUv; float dec = 1.; vec3 acc = vec3(0.);
-        for (int i = 0; i < 28; i++) { q += dl; vec3 sm = texture2D(tCol, clamp(q, 0., 1.)).rgb * ex; float b = max(dot(sm, vec3(.2126, .7152, .0722)) - 1.1, 0.); acc += min(sm, vec3(8.)) * b * dec; dec *= .955; }
-        col += acc * (uSun.z * (uVol.x > 0. ? .011 : .022)) * vec3(1., .82, .58);       // (half as strong over the mist's own shafts)
+        vec2 dl = (uSun.xy - vUv) * (1. / ${O.lite ? '10' : '28'}.); vec2 q = vUv; float dec = 1.; vec3 acc = vec3(0.);
+        for (int i = 0; i < ${O.lite ? 10 : 28}; i++) { q += dl; vec3 sm = texture2D(tCol, clamp(q, 0., 1.)).rgb * ex; float b = max(dot(sm, vec3(.2126, .7152, .0722)) - 1.1, 0.); acc += min(sm, vec3(8.)) * b * dec; dec *= ${O.lite ? '.879' : '.955'}; }
+        col += acc * (uSun.z * (uVol.x > 0. ? .011 : ${O.lite ? '.0616' : '.022'})) * vec3(1., .82, .58);       // (half as strong over the mist's own shafts)
       }
       col *= mix(vec3(1.), vec3(1.1, 1., .86), uDusk);                                   // golden-hour white balance
       vec3 t = filmic(col);
@@ -373,7 +378,7 @@ function realistic(THREE, renderer, U, O, VS) {
         t = mix(t, max(g, 0.), uGrade);
       }
       t = srgb(clamp(t, 0., 1.));
-      t *= 1. - .16 * smoothstep(.12, .62, r2 * 1.6);                                    // a light vignette
+      t = tune(t) * (1. - uCorn * .16 * smoothstep(.12, .62, r2 * 1.6));                 // the player's settings (src/settings.js), and a light vignette
       gl_FragColor = vec4(t, 1.);
       if (uDbg > 1.5) gl_FragColor = vec4(srgb(clamp(filmic(volAt(vUv).rgb * ex), 0., 1.)), 1.); // the light in the air alone
       else if (uDbg > 0.) gl_FragColor = vec4(uDbg < .6 ? texture2D(tAO, vUv).rgb * ex : uDbg < .8 ? texture2D(tSunR, vUv).rrr : uDbg < .9 ? texture2D(tMir, vUv).rgb * ex : vec3(uAO > 0. ? texture2D(tAO, vUv).a : 1.), 1.); // the occlusion alone (0.5: what bounces, 0.7: contact shadows, 0.85: reflections)
@@ -464,13 +469,13 @@ function realistic(THREE, renderer, U, O, VS) {
   }
   return {
     reset() { reset = true; },
-    set ao(k) { aoK = k; }, get ao() { return aoK; }, dof, sun, blur,
+    set ao(k) { aoK = k; }, get ao() { return aoK; }, dof, sun, blur, less: 0, // less: what a slow machine leaves out (src/gfx.js makeKeeper: 1 the lens, 2 the mist's shafts, 3 the traced shade)
     render(rt, cam, size, night) {
       ensure(size);
       const now = performance.now(), dt = lastT ? Math.min(0.25, (now - lastT) / 1000) : 0; lastT = now;
       // bloom chain down
       down0U.tSrc.value = rt.texture; down0U.uTx.value.set(1 / size.x, 1 / size.y); pass(down0, mips[0]);
-      const dofR = dofT && rt.depthTexture ? O.dof * 0.5 * dof.k * Math.min(1, size.y / 1080) : 0; // half-res pixels, scaled to the screen
+      const less = this.less, dofR = dofT && rt.depthTexture && less < 1 ? O.dof * 0.5 * dof.k * Math.min(1, size.y / 1080) : 0; // half-res pixels, scaled to the screen
       if (dofR > 0.3) { dofU.tSrc.value = mips[0].texture; dofU.tDep.value = rt.depthTexture; dofU.uTx.value.set(1 / mips[0].width, 1 / mips[0].height);
         dofU.uP.value.set(cam.near, cam.far, Math.max(1, dof.focus * 3, dof.floor), dofR); pass(dofM, dofT); CU.tDof.value = dofT.texture; CU.uDof.value.set(1, dofT.width, dofT.height, 0); } else CU.uDof.value.x = 0;
       downU.tExp.value = expT[expI].texture; downU.uExpK.value = CU.uExpK.value;
@@ -483,19 +488,19 @@ function realistic(THREE, renderer, U, O, VS) {
       // bloom chain up
       for (let i = MIPS - 2; i >= 1; i--) { upU.tSrc.value = mips[i + 1].texture; upU.uTx.value.set(1 / mips[i + 1].width, 1 / mips[i + 1].height); pass(up, mips[i], false); }
       // rays: ambient occlusion
-      if (RAYS && rt.depthTexture) {
+      if (RAYS && rt.depthTexture && less < 3) {
         RAYS.render(rt, mips[0].texture, cam, size, { near: sun.near, far: sun.far, sunDir: sun.dir, mirrors: true, exp: expT[expI].texture, expK: CU.uExpK.value });
         CU.tAO.value = RAYS.gi.texture; CU.uAO.value = aoK; CU.uRays.value.set(0.5, RAYS.sun ? sun.k : 0, RAYS.mirror ? 1 : 0, 0); if (RAYS.sun) CU.tSunR.value = RAYS.sun.texture; if (RAYS.mirror) CU.tMir.value = RAYS.mirror.texture;
       } else { CU.uAO.value = 0; CU.uRays.value.set(0, 0, 0, 0); }
       CU.tBloom.value = mips[1].texture; CU.uBloomTx.value.set(1 / mips[1].width, 1 / mips[1].height); CU.tExp.value = expT[expI].texture; finU.uAA.value = rt.samples ? 0 : 1;
       CU.tDepC.value = rt.depthTexture || null; if (!rt.depthTexture) CU.uCloudSh.value.w = 0; else CU.uIPV.value.copy(cam.matrixWorld).multiply(cam.projectionMatrixInverse);
-      const L = VOL && rt.depthTexture && O.vol.light && O.vol.light();
+      const L = VOL && rt.depthTexture && less < 2 && O.vol.light && O.vol.light();
       if (L && L.castShadow && L.shadow.map && VOL.U.uMed.value.x > 1e-6) {
         const vt = VOL.render(rt.depthTexture, cam, size, L);
         CU.tVol.value = vt.texture; CU.uVol.value.set(1, vt.width, vt.height, 0); CU.uVolZ.value.set(cam.near, cam.far);
       } else CU.uVol.value.x = 0;
-      CU.uBloom.value = 0.42 + night * 0.65; CU.tGlare.value = glareT.texture; CU.uGlare.value = 0.03 + night * 0.022;
-      pass(comp, outT); finU.uTx.value.set(1 / size.x, 1 / size.y); finU.tSrc.value = shutter(rt, cam, size, dt).texture; pass(fin, null);
+      CU.uBloom.value = (0.42 + night * 0.65) * T.glow; CU.tGlare.value = glareT.texture; CU.uGlare.value = (0.03 + night * 0.022) * T.glow;
+      pass(comp, outT); finU.uTx.value.set(1 / size.x, 1 / size.y); finU.tSrc.value = shutter(rt, cam, size, less ? 0 : dt).texture; pass(fin, null);
     },
     // what the eye adaptation sees (reads back its 1x1 target: for tests, never every frame)
     debug() {
@@ -505,6 +510,6 @@ function realistic(THREE, renderer, U, O, VS) {
     },
     heat(x, y, r, k) { CU.uHeat.value.set(x, y, Math.max(r, 1e-3), k); }, // src/guns/fx.js
     get last() { return mips.length ? { tex: mips[0].texture, k: 1 } : null; }, // the frame before, half its size: what guns reflect (the smaller ones hold only what glows)
-    U: { CU, adaptU, finU, downU, upU }, VOL, RAYS,
+    U: { CU, adaptU, finU, downU, upU }, VOL, RAYS, tune() { finU.uCrisp.value = 0.75 * T.crisp; finU.uGrain.value = 0.006 * T.grain; blur.shutter = T.smear / 100; },
   };
 }

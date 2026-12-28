@@ -9,12 +9,13 @@
 //       front, edged with a mow curb), bed: 0 bark | 1 decomposed granite | 2 river rock, fences: [[x0, z0, x1, z1, gate?]],
 //       ac: [x, z, rot], bins: [[x, z, rot, colour]], shrubs: [[x, z, scale]], tree: [x, z, species] | null,
 //       mail: [x, z, rot, white?] | null (a mailbox on a post at the end of the drive) }
+const hyp = (a, b) => Math.sqrt(a * a + b * b); // (Math.hypot is ten times the work for the same number)
 export const BIN_COLORS = [0x1c1d1f, 0x1f4f9e, 0x2f6b34]; // trash, recycling, green waste
 
 export function planYard(flat, roles, H, rnd) {
   const n = flat.length / 2; let fi = -1, fl = 0;
   let S = 0; for (let i = 0; i < n; i++) { const j = (i + 1) % n; S += flat[i * 2] * flat[j * 2 + 1] - flat[j * 2] * flat[i * 2 + 1]; }
-  for (let i = 0; i < n; i++) { if (roles[i] !== 1) continue; const j = (i + 1) % n, L = Math.hypot(flat[j * 2] - flat[i * 2], flat[j * 2 + 1] - flat[i * 2 + 1]); if (L > fl) { fl = L; fi = i; } }
+  for (let i = 0; i < n; i++) { if (roles[i] !== 1) continue; const j = (i + 1) % n, L = hyp(flat[j * 2] - flat[i * 2], flat[j * 2 + 1] - flat[i * 2 + 1]); if (L > fl) { fl = L; fi = i; } }
   if (fi < 0 || fl < 5) return null;
   const j = (fi + 1) % n, ax = flat[fi * 2], az = flat[fi * 2 + 1], tx = (flat[j * 2] - ax) / fl, tz = (flat[j * 2 + 1] - az) / fl;
   const ox = S > 0 ? tz : -tz, oz = S > 0 ? -tx : tx; // out of the house
@@ -45,7 +46,7 @@ export function planYard(flat, roles, H, rnd) {
     let u = 0.15; const D = 1.15;
     for (const [c0, c1] of [...cut, [fl - 0.15, 1e9]]) { if (c0 - u > 1.2 && clear(pt((u + c0) / 2, D)) && clear(pt(u, D)) && clear(pt(c0, D))) Y.beds.push([pt(u, 0), pt(c0, 0), pt(c0, D), pt(u, D)]); u = Math.max(u, c1); }
   }
-  if (Y.drive && rnd() < 0.7) { const d = Math.hypot(Y.drive[3][0] - Y.drive[0][0], Y.drive[3][1] - Y.drive[0][1]), uM = G.gx0 < 1 ? G.gx0 + G.gw + 0.75 : G.gx0 - 0.75, p = pt(uM, d - 0.55); if (clear(p)) Y.mail = [p[0], p[1], Math.atan2(ox, oz), rnd() < 0.35]; }
+  if (Y.drive && rnd() < 0.7) { const d = hyp(Y.drive[3][0] - Y.drive[0][0], Y.drive[3][1] - Y.drive[0][1]), uM = G.gx0 < 1 ? G.gx0 + G.gw + 0.75 : G.gx0 - 0.75, p = pt(uM, d - 0.55); if (clear(p)) Y.mail = [p[0], p[1], Math.atan2(ox, oz), rnd() < 0.35]; }
   // side yards: a block wall with a gate from each front corner (set back 1.5 m) out to the lot line (half way to the
   // neighbour's wall, so two neighbours don't each build one), then back along it
   for (const [u, dir] of [[0, -1], [fl, 1]]) {
@@ -80,12 +81,12 @@ export function planYard(flat, roles, H, rnd) {
 // the side fences cut short of whatever hit(x, z) says is another house's (its drive, its front walk, its porch)
 export function trimFences(Y, hit) {
   const F = Y.f, out = [];
-  const run = (x0, z0, x1, z1) => { const L = Math.hypot(x1 - x0, z1 - z0); for (let s = 0; s <= L; s += 0.25) if (hit(x0 + (x1 - x0) * s / L, z0 + (z1 - z0) * s / L)) return Math.max(0, s - 0.4); return L; };
+  const run = (x0, z0, x1, z1) => { const L = hyp(x1 - x0, z1 - z0); for (let s = 0; s <= L; s += 0.25) if (hit(x0 + (x1 - x0) * s / L, z0 + (z1 - z0) * s / L)) return Math.max(0, s - 0.4); return L; };
   for (let i = 0; i < Y.fences.length; i++) {
-    const f = Y.fences[i], L = Math.hypot(f[2] - f[0], f[3] - f[1]), b = !Y.fences[i + 1] || Y.fences[i + 1][4] ? null : Y.fences[i + 1]; if (!f[4]) continue;
+    const f = Y.fences[i], L = hyp(f[2] - f[0], f[3] - f[1]), b = !Y.fences[i + 1] || Y.fences[i + 1][4] ? null : Y.fences[i + 1]; if (!f[4]) continue;
     const s = run(f[0], f[1], f[2], f[3]), e = s >= L - 0.01 ? [f[2], f[3]] : [f[0] + (f[2] - f[0]) * s / L, f[1] + (f[3] - f[1]) * s / L]; if (s < 1.3) continue;
     out.push([f[0], f[1], e[0], e[1], 1]); if (!b) continue;
-    const bl = Math.hypot(b[2] - b[0], b[3] - b[1]), ex = e[0] - F.ox * bl, ez = e[1] - F.oz * bl, q = run(e[0], e[1], ex, ez); if (q > 1.5) out.push([e[0], e[1], e[0] - F.ox * q, e[1] - F.oz * q]);
+    const bl = hyp(b[2] - b[0], b[3] - b[1]), ex = e[0] - F.ox * bl, ez = e[1] - F.oz * bl, q = run(e[0], e[1], ex, ez); if (q > 1.5) out.push([e[0], e[1], e[0] - F.ox * q, e[1] - F.oz * q]);
   }
   Y.fences = out;
 }
@@ -96,7 +97,7 @@ export function nearQuad(q, x, z, m) {
     const [ax, az] = q[j], [bx, bz] = q[i];
     if ((az > z) !== (bz > z) && x < (bx - ax) * (z - az) / (bz - az) + ax) inside = !inside;
     const dx = bx - ax, dz = bz - az, L = dx * dx + dz * dz, t = L ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L)) : 0;
-    best = Math.min(best, Math.hypot(ax + dx * t - x, az + dz * t - z));
+    best = Math.min(best, hyp(ax + dx * t - x, az + dz * t - z));
   }
   return inside || best < m;
 }

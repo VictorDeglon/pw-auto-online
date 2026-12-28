@@ -5,7 +5,7 @@
 //   S.gun(id, vol, dist, suppressed)  S.clip(name, vol, dist, in)  S.boom(R, vol, dist)  S.ricochet(v)  S.glass(v)  S.crunch(v)  S.step(surface, v)  S.ui(kind)
 //   S.engine(speed, throttle, on, real?)  S.screech(amount)  S.wind(amount)    (call the last three every frame)
 import { createGunBank } from './guns.js';
-export function createSfx2(AC, master) {
+export function createSfx2(AC, master, motor = master, nature = master) { // three ways out, each with its own volume in Settings
   const SR = AC.sampleRate, nb = AC.createBuffer(1, SR * 2, SR), nd = nb.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
   const brown = AC.createBuffer(1, SR * 2, SR), bd = brown.getChannelData(0); { let l = 0; for (let i = 0; i < bd.length; i++) { l = (l + 0.02 * (Math.random() * 2 - 1)) / 1.02; bd[i] = l * 3.5; } }
   const out = AC.createGain(); out.gain.value = 1; out.connect(master);
@@ -84,8 +84,8 @@ export function createSfx2(AC, master) {
       const g = AC.createGain(); g.gain.value = 0; const f = AC.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = 2;
       const o1 = AC.createOscillator(), o2 = AC.createOscillator(), o3 = AC.createOscillator(); o1.type = 'sawtooth'; o2.type = 'square'; o3.type = 'sine';
       const g2 = AC.createGain(); g2.gain.value = 0.35; const g3 = AC.createGain(); g3.gain.value = 0.6;
-      o1.connect(f); o2.connect(g2).connect(f); o3.connect(g3).connect(g); f.connect(g).connect(out);
-      const n = AC.createBufferSource(); n.buffer = nb; n.loop = true; const nf = AC.createBiquadFilter(); nf.type = 'bandpass'; nf.frequency.value = 500; nf.Q.value = 1.5; const ng = AC.createGain(); ng.gain.value = 0; n.connect(nf).connect(ng).connect(out);
+      o1.connect(f); o2.connect(g2).connect(f); o3.connect(g3).connect(g); f.connect(g).connect(motor);
+      const n = AC.createBufferSource(); n.buffer = nb; n.loop = true; const nf = AC.createBiquadFilter(); nf.type = 'bandpass'; nf.frequency.value = 500; nf.Q.value = 1.5; const ng = AC.createGain(); ng.gain.value = 0; n.connect(nf).connect(ng).connect(motor);
       for (const o of [o1, o2, o3]) o.start(); n.start();
       return { g, f, o1, o2, o3, ng, nf, gear: 1, rpm: 900 };
     });
@@ -106,8 +106,8 @@ export function createSfx2(AC, master) {
     const S = loop('screech', () => { const n = AC.createBufferSource(); n.buffer = nb; n.loop = true; const f = AC.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 2200; f.Q.value = 6; const g = AC.createGain(); g.gain.value = 0; n.connect(f).connect(g).connect(out); n.start(); return { f, g }; });
     const t = now(); S.g.gain.setTargetAtTime(Math.min(0.22, a * 0.22), t, 0.05); S.f.frequency.setTargetAtTime(1900 + Math.sin(t * 23) * 250 + a * 500, t, 0.02);
   };
-  api.wind = a => {
-    const W = loop('wind', () => { const n = AC.createBufferSource(); n.buffer = brown; n.loop = true; const f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 400; const g = AC.createGain(); g.gain.value = 0; n.connect(f).connect(g).connect(out); n.start(); return { f, g }; });
+  api.wind = a => { a = a || 0; // (NaN would throw)
+    const W = loop('wind', () => { const n = AC.createBufferSource(); n.buffer = brown; n.loop = true; const f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 400; const g = AC.createGain(); g.gain.value = 0; n.connect(f).connect(g).connect(nature); n.start(); return { f, g }; });
     const t = now(); W.g.gain.setTargetAtTime(Math.min(0.5, a * 0.5), t, 0.2); W.f.frequency.setTargetAtTime(300 + a * 1600, t, 0.2);
   };
   api.silence = () => { for (const k in L) { const x = L[k]; x.g.gain.setTargetAtTime(0, now(), 0.05); if (x.ng) x.ng.gain.setTargetAtTime(0, now(), 0.05); } };

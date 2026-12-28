@@ -17,6 +17,7 @@
 //    anti-aliased alpha cut that keeps thin blades from vanishing with distance, and a fade that shrinks the clumps
 //    into the ground at the edge of the ring instead of dithering them away.
 // Beyond the brush radius the wild shrubs are real plants (src/nature/wild.js, impostors far off: src/nature/vegetation.js).
+import { pause } from '../pause.js';
 import { HOLE_U, HOLE_GLSL, TURF_GLSL, BLADES_ON } from './ground.js';
 import { PAINT_U, PAINT_GLSL } from './paint.js';
 import { keptAt, lawnYard } from './kept.js';
@@ -28,7 +29,7 @@ import { GUST_GLSL } from './vegetation.js';
 // opts: { bounds: [x0, z0, x1, z1], drawAerial(ctx), roads, buildings, houses, pools, areas, mpp }
 // long jobs work in slices of a few milliseconds and yield to the game's frames between them (one big block froze the
 // game for seconds right after it started)
-const idle = () => new Promise(r => setTimeout(r, 0));
+const idle = pause;
 function slicer(ms) { let t = performance.now(); return async () => { if (performance.now() - t > (ms ?? BG.slice)) { await idle(); t = performance.now(); } }; } // BG.slice: what the frames leave (src/budget.js)
 const inPoly = (x, z, p) => { let c = false; for (let i = 0, n = p.length / 2, j = n - 1; i < n; j = i++) { const zi = p[i * 2 + 1], zj = p[j * 2 + 1]; if (zi > z !== zj > z && x < (p[j * 2] - p[i * 2]) * (z - zi) / (zj - zi) + p[i * 2]) c = !c; } return c; };
 export async function buildCoverMap(THREE, opts) {
@@ -126,7 +127,7 @@ export async function buildCoverMap(THREE, opts) {
   const tex = new THREE.DataTexture(out, W, H, THREE.RGBAFormat, THREE.UnsignedByteType);
   tex.magFilter = THREE.LinearFilter; tex.minFilter = THREE.LinearFilter; tex.flipY = false; tex.needsUpdate = true;
   const landTex = new THREE.DataTexture(land, W, H, THREE.RGBAFormat, THREE.UnsignedByteType);
-  landTex.magFilter = THREE.LinearFilter; landTex.minFilter = THREE.LinearFilter; landTex.flipY = false; landTex.needsUpdate = true;
+  landTex.magFilter = THREE.LinearFilter; landTex.minFilter = THREE.LinearFilter; landTex.flipY = false; landTex.needsUpdate = true; // (its pixels stay: src/nature/landcover.js copies them into its window at the edge of town)
   const at = (x, z) => { const i = Math.floor((x - x0) / mpp), j = Math.floor((z - z0) / mpp); if (i < 0 || j < 0 || i >= W || j >= H) return null; return out.subarray((j * W + i) * 4, (j * W + i) * 4 + 4); };
   return { tex, landTex, x0, z0, sx: W * mpp, sz: H * mpp, mpp, at, data: out, land, W, H };
 }

@@ -477,9 +477,9 @@ function walkMaterial(THREE, set, stain, U) {
   const m = new THREE.MeshStandardMaterial({ map: set.c, normalMap: set.n, normalScale: new THREE.Vector2(0.6, 0.6), roughnessMap: set.arm, vertexColors: true, roughness: 1, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -10 });
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, U, { uStain: { value: stain.c }, uWalkLum: { value: avgLum(set.c) } });
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + GROUND_VS_HEAD).replace('#include <begin_vertex>', '#include <begin_vertex>\n' + GROUND_VS);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aEd; varying vec3 vEd;\n' + GROUND_VS_HEAD).replace('#include <begin_vertex>', '#include <begin_vertex>\nvEd = aEd * 65.535;\n' + GROUND_VS);
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vWPos; varying vec2 vGuv; uniform sampler2D uStain; uniform float uWalkLum;\n' + NOISE + WEAR_BUMP + SPREAD + '\nfloat gJoint = 0.0, gRel = 0.0, gWet = 0.0, gGloss = 0.0;')
+      .replace('#include <common>', '#include <common>\nvarying vec3 vWPos, vEd; varying vec2 vGuv; uniform sampler2D uStain; uniform float uWalkLum;\n' + NOISE + WEAR_BUMP + SPREAD + '\nfloat gJoint = 0.0, gRel = 0.0, gWet = 0.0, gGloss = 0.0;')
       .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n' + WEAR_PIT)
       .replace('#include <map_fragment>', `#ifdef USE_MAP
           // vGuv.y: metres along. vGuv.x: metres back from the curb's foot on a walk (4 and up: any other slab); under zero, what else is poured
@@ -535,11 +535,18 @@ function walkMaterial(THREE, set, stain, U) {
           }
           float gum = step(0.985, sH21(floor(vWPos.xz * 3.0))) * (1.0 - smoothstep(0.03, 0.06, length(fract(vWPos.xz * 3.0) - 0.5) / 3.0));
           if (X >= 0.0) c = mix(c, c * 0.45, gum * 0.7);                              // gum and drips
+          if (X >= 0.205 && vEd.x + vEd.y + vEd.z > 1e-3) { // where the slab stops the ground doesn't: soil and dead grass lie over its edge by a finger or a hand, never in a line, and thin out over half a metre
+            float ed = min(vEd.x, min(vEd.y, vEd.z)), det = dFdx(X) * dFdy(along) - dFdy(X) * dFdx(along), dX = (dFdx(ed) * dFdy(along) - dFdy(ed) * dFdx(along)) / (abs(det) > 1e-12 ? det : 1e-12);
+            if (ed < 0.7 && (X >= 4.0 || dX < -0.5)) { // (a street's walk: only its far side; where one piece of it meets the next there is no edge)
+              vec2 wp = vWPos.xz; float a = sFbm(wp * 1.3), b = sVn(wp * 5.7), g = sVn(wp * 31.0), bite = 0.012 + 0.22 * smoothstep(0.36, 0.72, a) + 0.05 * b, lay = 1.0 - smoothstep(bite - 0.012, bite + 0.018, ed + (g - 0.5) * 0.035);
+              float veil = (1.0 - smoothstep(0.0, 0.25 + 0.45 * a, ed)) * smoothstep(0.15, 0.75, 0.55 * a + 0.25 * b + 0.2 * g) * 0.7; vec3 soil = mix(vec3(0.3, 0.235, 0.105), vec3(0.38, 0.285, 0.175), sVn(wp * 0.8)) * (0.7 + 0.35 * g + 0.2 * b); // dead grass here, bare soil there
+              c = mix(c, soil, max(lay * 0.94, veil)); gRel += 0.006 * lay * (0.6 + 0.6 * g); }
+          }
           diffuseColor.rgb *= c;
         #endif`);
   };
   { const f = m.onBeforeCompile; m.onBeforeCompile = (sh, r) => { f(sh, r); sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n{ float dv = length(vViewPosition); if (dv < 60.0) normal = normalize(mix(wBump(-vViewPosition, normal, gRel, faceDirection), normal, smoothstep(36.0, 60.0, dv))); }').replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.22, gWet); roughnessFactor -= gGloss;'); }; }
-  m.customProgramCacheKey = () => 'walk13';
+  m.customProgramCacheKey = () => 'walk14'; m.userData.paint = 2;
   return m;
 }
 
@@ -550,7 +557,7 @@ function roofMaterial(THREE, set, U, o) {
   const m = new THREE.MeshStandardMaterial({ map: set ? set.c : null, normalMap: set ? set.n : null, normalScale: new THREE.Vector2(1, 1), roughnessMap: set ? set.arm : null, aoMap: set ? set.arm : null, vertexColors: true, roughness: o.rough ?? 1, metalness: 0 });
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, U, { uDesat: { value: o.desat || 0 }, uDepth: { value: (o.depth || 0.03) / o.tile }, uTile: { value: o.tiles || 0 } });
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + GROUND_VS_HEAD).replace('#include <begin_vertex>', '#include <begin_vertex>\n' + GROUND_VS);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aEd; varying vec3 vEd;\n' + GROUND_VS_HEAD).replace('#include <begin_vertex>', '#include <begin_vertex>\nvEd = aEd * 65.535;\n' + GROUND_VS);
     let fs = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWPos; varying vec2 vGuv; uniform float uDesat, uDepth, uTile;\n' + NOISE);
     if (o.shingle) fs = fs.replace('#include <map_fragment>', `{ // asphalt shingles: courses of tabs, granules, a slight sun fade
         vec2 q = vGuv / vec2(0.33, 0.143); float row = floor(q.y), off = sH11(row) * 0.5;
@@ -649,7 +656,14 @@ export function createSurfaces(THREE, T) {
   // planting beds and lake shores: decomposed granite (tinted to bark or river rock by the vertex colour)
   S.lip = roofMaterial(THREE, T.gravel, U, { tile: 2.5, desat: 0.3, depth: 0.015 }); Object.assign(S.lip, { polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -12 }); // loose ground over a walk's edge
   S.trail = new THREE.MeshStandardMaterial({ map: T.dg.c, normalMap: T.dg.n, roughnessMap: T.dg.arm, vertexColors: true, roughness: 1, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 });
-  S.trail.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + TAN).replace('#include <map_fragment>', '#include <map_fragment>\n  diffuseColor.rgb = tanned(diffuseColor.rgb);'); }; S.trail.customProgramCacheKey = () => 'trail-tan';
+  // a bed's bark, a dirt drive, a planted median: none ends on a ruled line. Its outline (aEd, as the paint's) is eaten into by a hand, here and there by a foot, and loose bits lie past that
+  S.trail.userData.paint = 2; S.trail.onBeforeCompile = sh => {
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aEd; varying vec3 vEd; varying vec2 vTw;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvEd = aEd * 65.535; vTw = (modelMatrix * vec4(position, 1.0)).xz;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vEd; varying vec2 vTw;\n' + NOISE + TAN).replace('#include <map_fragment>', `#include <map_fragment>
+  diffuseColor.rgb = tanned(diffuseColor.rgb);
+  if (vEd.x + vEd.y + vEd.z > 1e-4) { // (all nothing: a mesh that was never measured)
+    float ed = min(vEd.x, min(vEd.y, vEd.z)), rag = 0.02 + 0.34 * smoothstep(0.35, 0.75, sFbm(vTw * 0.9)) + 0.11 * sVn(vTw * 6.1); if (ed < rag && sVn(vTw * 23.0) < 0.6 + 0.4 * smoothstep(rag, rag * 0.4, ed)) discard;
+    diffuseColor.rgb *= 0.8 + 0.2 * smoothstep(0.0, 0.12, ed - rag); }`); }; S.trail.customProgramCacheKey = () => 'trail-tan2';
   S.path = pathMaterial(THREE, T, pathN); S.verge = vergeMaterial(THREE, T, NOISE, avgLum); // (the edge of a road without a curb: src/world/verge.js)
   S.wood = new THREE.MeshStandardMaterial({ map: T.wood.c, normalMap: T.wood.n, roughnessMap: T.wood.arm, vertexColors: true, roughness: 1 });
   S.hedge = new THREE.MeshStandardMaterial({ map: T.lawn.c, normalMap: T.lawn.n, normalScale: new THREE.Vector2(1.5, 1.5), vertexColors: true, roughness: 0.95 });
