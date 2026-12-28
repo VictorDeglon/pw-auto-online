@@ -4246,7 +4246,8 @@ function paveBulb(e, curb, sw) {
   const ch = chunkAt(e.cx, e.cz), R = e.R, N = arcN(R, 2 * Math.PI), cx = e.cx, cz = e.cz, mouth = Math.asin(Math.min(1, (e.w / 2) / R)) + 0.04, back = Math.atan2(-e.tz, -e.tx);
   const P = (a, r) => { const c = Math.cos(a), s = Math.sin(a), k = c * e.tx + s * e.tz > 0 ? 0.2 : 0; return [cx + e.tx * k + c * r, cz + e.tz * k + s * r]; }, open = a => { let d = Math.abs(((a - back) % (2 * Math.PI) + 3 * Math.PI) % (2 * Math.PI) - Math.PI); return d < mouth; };
   for (let k = 0; k < N; k++) { const a0 = k / N * 2 * Math.PI, a1 = (k + 1) / N * 2 * Math.PI, A = P(a0, R), B = P(a1, R);
-    groundTri(ch.road, cx, cz, A[0], A[1], B[0], B[1], ROAD_TOP + 0.004, [1, 1, 1]); }
+    const a = P(a0, R / 2), b = P(a1, R / 2); // (a ring half way: on a steep street one flat wedge from the middle lay 12 cm under your feet)
+    groundTri(ch.road, cx, cz, a[0], a[1], b[0], b[1], ROAD_TOP + 0.004, [1, 1, 1]); groundTri(ch.road, a[0], a[1], A[0], A[1], B[0], B[1], ROAD_TOP + 0.004, [1, 1, 1]); groundTri(ch.road, a[0], a[1], B[0], B[1], b[0], b[1], ROAD_TOP + 0.004, [1, 1, 1]); }
   const stops = e.bi !== undefined && ROADS && ROADS.bulbStops ? ROADS.bulbStops(e.bi) : []; if (curb) walkRound().bulb(ch.side, e, sw, open, stops);
   if (e.bi !== undefined && ROADS && ROADS.hasApron && ROADS.hasApron(e.bi)) { // the graded ground round it, from the back of its walk (or under the asphalt's edge) out to the land, as along a street
     const r = curb ? R + sw - 0.05 : R - 0.1, M = Math.max(N, Math.ceil(r * Math.PI)), lay = p => { if (p.length > 2) for (const _ of apron(ch, p, 0, -1, e.bi)); }; let p = [];
