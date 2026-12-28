@@ -323,7 +323,9 @@ horizon line, not in leather, wood, badges or emoji.
     of that, its top edge rounded off, a trowelled 15 cm top with a groove behind it, then the walk; an 18 in concrete gutter pan
     tipped toward the curb. The asphalt meets it raggedly, never on a ruled line: laid hot it ran two or three fingers over the
     concrete, a hand's width now and then, thinning into its fines and crumbs (`src/world/asphalt.js` SPREAD). Joints every 5 ft across a walk, every 15 ft in curb and
-    gutter. Sand, leaves and a dark line of old water lie along the flow line. A median's curb leans back more and has no gutter
+    gutter. A joint is a slot over two
+    fingers deep, near black inside and still a dark line at the end of the block; its lips are chipped, dirt lies on them, and only its far wall's top
+    takes the sun as you stand over it (`src/world/cracks.js` kTrenchD). Sand, leaves and a dark line of old water lie along the flow line. A median's curb leans back more and has no gutter
   - a walk is level from its curb to its back edge, never leaning toward a lot or an alley beside it, and no ground shows
     through it; its curb stands the same height over the gutter all along. The road is never level with the walk but at ramps and drives
   - every house's drive cuts the curb (G-14): from a 1 in lip at the gutter up to the walk's height in its first metre, with a 0.9 m
