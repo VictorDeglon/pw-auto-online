@@ -12,6 +12,7 @@
 //   const L = planLakes(areas, natural)     areas: D.areas (kind 0 = water); natural(x, z): the ground before any lake
 //   L.list -> [{ p, y, bb, area }]          L.dist(x, z) -> metres from the waterline (under 0 in the water), FAR away from any
 //   L.shape(x, z, h) -> the ground there    L.refine(o) -> the finer cells, see there
+//   lakeWaves                               the waves on them (waves.js), null before there is water
 //   const W = lakeWater(THREE, scene, L, { WU, normals, grab, ground, facets })     W.update(camera)
 //     facets([x0, z0, x1, z1], f): calls f([p00, p10, p01, p11], flip) for each fine facet pair of the terrain in there (flip: split p10-p01)
 import { GRAB_GLSL } from './waterfx.js';
@@ -111,34 +112,47 @@ function waterMaterial(THREE, WU, normals, grab) {
         vec2 lp = vWP.xz; float lDist = vViewPosition.z, w = clamp(uWind * (0.45 + 0.55 * vD.w), 0.12, 2.2);
         // the wind's waves, all of them (waves.js), smaller in the lee of the shore and on a pond, with slicks of still water between; and what boats, swimmers and drops have set going
         float gust = smoothstep(0.3, 0.75, lF(lp * 0.017 - vec2(0.35, 0.9) * uTime * 0.05 * w)), slick = smoothstep(0.62, 0.8, lN(lp * vec2(0.012, 0.045) + 3.7)) * (1.0 - smoothstep(0.9, 1.5, w));
-        float rk = (0.75 + 0.35 * gust) * (1.0 - 0.72 * slick) * mix(0.55, 1.0, vD.w) * mix(0.4, 1.0, smoothstep(0.0, -14.0, vD.x)); vec4 wv = waves(lp), rp = ripples(lp); wv *= vec4(vec3(rk), rk * rk);
+        float rk = (0.75 + 0.35 * gust) * (1.0 - 0.45 * slick) * mix(0.55, 1.0, vD.w) * mix(0.4, 1.0, smoothstep(0.0, -14.0, vD.x)); vec4 wv = waves(lp), rp = ripples(lp); wv *= vec4(vec3(rk), rk * rk);
         vec2 slope = lakeLap(lp, vD.x, w, uTime, vD.yz).yz / (1.0 + lDist * 0.01) + wv.yz + rp.yz;
         if (uRain > 0.01 && lDist < 60.0) for (int i = 0; i < 2; i++) { // rings where the drops land
           vec2 g = lp * (i == 0 ? 2.1 : 3.3) + float(i) * 5.3, c = floor(g), f = fract(g) - 0.5; float h = lH(c + float(i) * 17.0), t = fract(uTime * 1.1 + h * 9.0), q = lH(c + floor(uTime * 1.1 + h * 9.0) * 3.1);
           if (q < uRain) { vec2 o = f - (vec2(lH(c + 3.3), lH(c + 8.1)) - 0.5) * 0.4; float r = length(o), e = (r - t * 0.45) * 38.0; slope += o / max(r, 1e-3) * sin(e) * exp(-e * e * 0.12) * (1.0 - t) * 0.5 * (1.0 - smoothstep(25.0, 60.0, lDist)); } }
         // what's under it: the bed on screen, or by the distance to the shore when there's no copy of the picture
         float depth = vD.x > 0.0 ? 0.03 : max(0.02, -vD.x * (0.2 - 0.012 * vD.x)); vec3 under = vec3(0.1, 0.075, 0.045) * (0.3 + 0.7 * uDay) * (0.75 + 0.5 * lN(lp * 1.7)); float path = depth / max(0.12, abs(normalize(vWP - cameraPosition).y));
-        if (uGrab.z > 0.5) { vec4 g = gRefract(slope, lDist); under = g.rgb; path = g.w; }
-        vec3 through = exp(-path * mix(vec3(1.25, 1.0, 1.75), vec3(0.95, 0.55, 0.78), vD.w));                    // a pond is full of silt and tannin (blue goes first), the reservoir clearer (red does)
+        if (uGrab.z > 0.5) { // how deep it is under the spot you see. Further out than the terrain's fine cells, by the distance to the shore: what is drawn under it ends in steps there; a shelf or a shoal you can see stays what it is
+          vec4 g = gRefract(slope, lDist); under = g.rgb; float seen = g.w / lDist * abs(vWP.y - cameraPosition.y); depth = max(seen, 0.0) + min(max(depth - seen, 0.0), 5.0) * smoothstep(-2.5, -7.5, vD.x + (lF(lp * 0.13 + 6.0) - 0.5) * 3.0) * smoothstep(1.7, 3.3, seen); }
+        // light bends down as it goes in: from the bank you look into the water far more steeply than at it, so sand under half a metre shows from wherever you stand
+        float dn = abs(normalize(vWP - cameraPosition).y), bent = sqrt(1.0 - (1.0 - dn * dn) / 1.777); path = depth * (1.0 / bent + 1.1); // (there and back: the sun's way in, and yours)
+        { // the sun through the waves: each crest is a lens and each trough spreads the light, so a net of bright lines swims over the bed with the very waves above it, sharp a foot down, gone two metres down
+          float cd = max(length(dFdx(lp)), length(dFdy(lp))), on = smoothstep(0.02, 0.16, depth) * exp(-depth * 0.9) * (1.0 - smoothstep(0.04, 0.13, cd)) * uDay * (1.0 - uRain);
+          if (on > 0.004) { const float e = 0.07; float a = 0.62 * depth / e; vec2 c = lp + vec2(0.3, 0.5) * depth, w0 = waves(c).yz, wx = waves(c + vec2(e, 0.0)).yz - w0, wz = waves(c + vec2(0.0, e)).yz - w0;
+            float J = (1.0 + a * wx.x) * (1.0 + a * wz.y) - a * a * wx.y * wz.x; under *= mix(1.0, clamp(1.0 / max(abs(J), 0.24), 0.62, 3.0), on * 0.8); } }
+        vec3 through = exp(-path * mix(vec3(1.25, 1.0, 1.75), vec3(0.6, 0.35, 0.29), vD.w));                    // a pond is full of silt and tannin (blue goes first); the reservoir is clear: red goes first, so its sand turns olive, then teal, then is lost in the blue
         // foam: whitecaps in a blow, and the thin line that comes and goes where the water laps the bank
         float cap = smoothstep(0.66, 0.82, lF(lp * 0.33 - uTime * vec2(0.1, 0.24)) + gust * 0.12) * smoothstep(1.15, 1.9, w) * smoothstep(-8.0, -30.0, vD.x);
-        float lap = 0.5 + 0.5 * sin(vD.x * 1.5 - uTime * 1.9 + sin(dot(lp, vec2(0.11, 0.07))) * 1.4), shallow = min(path * 0.35, depth);
+        float lap = 0.5 + 0.5 * sin(vD.x * 1.5 - uTime * 1.9 + sin(dot(lp, vec2(0.11, 0.07))) * 1.4), shallow = depth;
         float bub = smoothstep(0.35, 0.75, lN(lp * 38.0 + uTime * 0.3)) * 0.6 + smoothstep(0.45, 0.8, lN(lp * 91.0 - uTime * 0.2)) * 0.4;
         float edge = (1.0 - smoothstep(0.004, 0.014 + 0.022 * lap, shallow)) * smoothstep(0.38, 0.66, lF(lp * 1.7 + vec2(uTime * 0.12, -uTime * 0.09))) * bub * w * (0.25 + 0.75 * vD.w);
         float foam = clamp(max(cap * 0.8 + edge * 0.6, rp.w * 0.85), 0.0, 0.85);
-        diffuseColor.rgb = mix(mix(mix(vec3(0.036, 0.038, 0.018), vec3(0.024, 0.036, 0.026), vD.w), mix(vec3(0.014, 0.02, 0.011), vec3(0.009, 0.024, 0.026), vD.w), smoothstep(0.4, 4.0, depth)), vec3(0.62, 0.62, 0.58), foam); // green over the shallows' silt, black-green over the deep`)
+        diffuseColor.rgb = mix(mix(mix(vec3(0.036, 0.038, 0.018), vec3(0.03, 0.056, 0.05), vD.w), mix(vec3(0.014, 0.02, 0.011), vec3(0.015, 0.04, 0.058), vD.w), smoothstep(0.3, 3.4, depth)), vec3(0.62, 0.62, 0.58), foam); // what the water itself sends back: a dull teal over the shelf, grey-blue over the deep (a pond: silt, then black-green)`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(waveRough(0.05, wv.w), 0.7, foam);') // (far off, the waves too small to see spread the light)
       .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(waveNormal(slope, normalize(cameraPosition - vWP)), 0.0)).xyz);')
       .replace('#include <opaque_fragment>', `
-        { vec3 V = normalize(vViewPosition); float cv = clamp(dot(normal, V), 0.0, 1.0), F = 0.02 + 0.98 * pow(1.0 - max(cv, 0.06), 5.0);
-          vec3 flat3 = normalize((viewMatrix * vec4(normalize(vec3(-slope.x * 0.45, 1.0, -slope.y * 0.45)), 0.0)).xyz), R = reflect(-V, flat3); // (the marched ray takes less of the ripples: the rest is in the blur of the sky)
-          vec4 hit = F > 0.03 ? gReflect(-vViewPosition, R) : vec4(0.0);
-          vec3 spec = reflectedLight.directSpecular + mix(reflectedLight.indirectSpecular, hit.rgb * F, hit.a * (1.0 - foam));
+        { // water the wind has roughened is no mirror. Of its waves you see the sides that face you, so it shows sky from higher up than a mirror would, less of it at a low angle, and the far bank only as a tall soft smear
+          vec3 V = normalize(vViewPosition), Vw = normalize(cameraPosition - vWP); float cv = clamp(dot(normal, V), 0.03, 1.0), rough2 = wv.w * (1.0 - foam), s1 = sqrt(rough2), F = 0.02 + 0.98 * pow(1.0 - cv, 5.0 * exp(-2.69 * s1)) / (1.0 + 22.7 * s1 * sqrt(s1)); // (the mean over the waves too small to see: Bruneton, Neyret and Holzschuch 2010)
+          float flatV = length(Vw.xz), lift = min(0.5 * rough2 * flatV / max(Vw.y, 0.02), 0.9 * s1); vec3 toMe = vec3(Vw.x, 0.0, Vw.z) / max(flatV, 1e-3);
+          vec3 seenN = normalize((viewMatrix * vec4(normalize(vec3(-slope.x, 1.0, -slope.y) + toMe * lift), 0.0)).xyz), flat3 = normalize((viewMatrix * vec4(normalize(vec3(-slope.x * 0.45, 1.0, -slope.y * 0.45) + toMe * lift * 0.35), 0.0)).xyz), R = reflect(-V, flat3); // (the marched ray takes less of the ripples: the rest is in the smear)
+          vec3 sky = reflectedLight.indirectSpecular;
+          #if defined(USE_ENVMAP) && defined(STANDARD)
+          sky = getIBLRadiance(V, seenN, waveRough(0.05, rough2 * 0.5)) * F;
+          #endif
+          vec4 hit = F > 0.03 ? gSmear(-vViewPosition, R, s1 * 1.5 + min(0.12, 0.7 * length(fwidth(slope)))) : vec4(0.0);
+          vec3 spec = reflectedLight.directSpecular + mix(sky, hit.rgb * F, hit.a * (1.0 - foam));
           vec3 body = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse, T = through * (1.0 - foam) * (1.0 - F);
           outgoingLight = body * (1.0 - T) + under * T + spec; diffuseColor.a = 1.0 - smoothstep(0.0, 1.2, vD.x) * step(uGrab.z, 0.5); }
         #include <opaque_fragment>`);
   };
-  m.customProgramCacheKey = () => 'lake3'; return m;
+  m.customProgramCacheKey = () => 'lake5'; return m;
 }
 
 // The band the water has worked, laid on the terrain's own facets over the ground's colour and clear at its upper edge: scanned
@@ -210,7 +224,9 @@ export function shoreStones(L, clear) {
   return out;
 }
 
+export let lakeWaves = null; // the waves the lakes lie under, once there is water: for what a town sets afloat (its wake, how it rides)
 export function lakeWater(THREE, scene, L, o) {
+  lakeWaves = o.grab.waves;
   const mat = waterMaterial(THREE, o.WU, o.normals, o.grab), shoreMat = shoreMaterial(THREE, o.WU, o.ground), reedGeo = reedGeometry(THREE), meshes = [], reeds = [];
   const reedMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, side: THREE.DoubleSide });
   reedMat.onBeforeCompile = sh => { sh.uniforms.uTime = o.WU.uTime; sh.uniforms.uWind = o.WU.uWind; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime, uWind;').replace('#include <begin_vertex>', `#include <begin_vertex>
