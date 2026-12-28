@@ -664,6 +664,10 @@ Tried out on paper, steel and clay. Nothing here adds blood or wounds; what a hi
   the air). Its shape comes from the muzzle: a ball from a bare barrel, three to five thin tongues from a flash hider, two
   sideways fans from a brake, almost nothing from a suppressor. No two are alike, one shot in four shows hardly any. Never a drawn star, never a
   cartoon tongue. By day it is small and pale; at night it lights what's near for a frame or two.
+- **A blast is one body of burning gas and soot**, not balls: white-hot for two or three frames, then it rolls over itself, goes orange in the folds and black outside,
+  and is smoke within a second. It rises, leans with the wind and thins out from its edges in. It throws clods and a few burning pieces that trail smoke, and a skirt of
+  dust in the colour of the ground runs out under it. On water there is hardly any fire: a white column goes up, stands for a moment and falls back as rain. No outline,
+  no shining bubble, no cubes.
 - **Smoke is thin**, blue-grey against dark, warm where the sun is in it; it leaves fast, stops within a metre and drifts with the wind. A hot barrel trails a
   thread of it and the air over it shakes. Sparks are few, short and straight.
 - **Brass** leaves spinning, glints, rings when it lands, rolls and lies there. Rifle cases have a neck and a shoulder, shotgun hulls are ribbed
