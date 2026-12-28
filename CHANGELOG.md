@@ -8,7 +8,7 @@ update you ship**, and add an entry here at the same time:
 
 `0.0.0` is the first commit. The numbers below were assigned afterwards, one per day of work in the git history.
 
-## 0.17.0 (2026-12-29) The Long View
+## 0.17.0 (2026-12-28) The Long View
 
 - **You can see the whole county:** hills and mountains stand behind the town, out to 15 km, in place of a flat end to the world.
 - **One look on every computer:** Potato and Low have Ultra's light, sky, clouds, haze and film colour now, drawn a much lighter way.
