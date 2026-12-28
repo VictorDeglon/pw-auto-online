@@ -46,7 +46,7 @@ export const clock = {
 // Santa Anas blow from October to January, dry and hot off the desert. A thunderstorm is a thing you remember: the summer monsoon over the mountains, or a winter front.
 // month: 1..12; r: 0..1, evenly spread
 const RAIN = [0.075, 0.085, 0.065, 0.03, 0.01, 0.004, 0.003, 0.003, 0.006, 0.018, 0.04, 0.065], STORM = [0.004, 0.005, 0.004, 0.002, 0.001, 0, 0.004, 0.005, 0.004, 0.003, 0.003, 0.004];
-const MARINE = [0.1, 0.12, 0.16, 0.24, 0.5, 0.56, 0.34, 0.26, 0.24, 0.2, 0.13, 0.1], SANTA = [0.07, 0.03, 0.02, 0.005, 0, 0, 0, 0, 0.02, 0.09, 0.11, 0.1];
+const MARINE = [0.1, 0.12, 0.16, 0.24, 0.5, 0.56, 0.34, 0.26, 0.24, 0.2, 0.13, 0.1], SANTA = [0.14, 0.08, 0.05, 0.02, 0, 0, 0, 0, 0.05, 0.15, 0.19, 0.18];
 const CLOUDY = [0.14, 0.14, 0.13, 0.1, 0.07, 0.05, 0.05, 0.05, 0.06, 0.09, 0.11, 0.14];
 export function climate(r, month, hour) {
   const m = Math.max(0, Math.min(11, month - 1)), h = ((hour % 24) + 24) % 24, sea = h < 9 ? 1 : h < 11.5 ? 0.45 : h < 19 ? 0.02 : h < 22 ? 0.3 : 0.75; // the marine layer keeps its own hours
