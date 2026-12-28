@@ -289,7 +289,7 @@ horizon line, not in leather, wood, badges or emoji.
   - a median under 1.9 m is concrete; a wider one in town is planted (`src/nature/medians.js`): tan gravel or bark, never lawn, with low
     drought-hardy plants in drifts and a row of trees from 2.6 m; nothing tall within 14 m of its ends, no tree within 24
   - where there is room the two halves of a divided road in town bow apart between crossings (`tools/world/islands.mjs` into `data/roads.json`
-    `isl`), a stretch more, a stretch less, some not at all, up to 7.6 m; never faster than one metre in fifteen, back together 10 to 46 m before
+    `isl`), a stretch more, a stretch less, some not at all, up to 7.6 m; never faster than one metre in twenty-two, back together 10 to 46 m before
     a crossing, bridge or end. A wide island is a small dry garden: big trees in a loose double row, something flowering or a queen palm between
     them, sages and toyon waist high down the middle, low plants along the curbs, a few boulders sunk into the ground
   - nothing stands in a median but its plants, its KEEP RIGHT sign and the signals: hydrants, lamps, poles, boxes and painted curbs
