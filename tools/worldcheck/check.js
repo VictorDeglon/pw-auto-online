@@ -25,7 +25,7 @@ const PER_CHUNK = new Set(['steps', 'ground', 'layers', 'spikes']);
 // the gate a scheduled run fails on: counts over these (spots, not texels)
 export const GATE = { 'spikes.nan': 0, 'ground.hole': 0, 'steps.ledge': 0, 'plants.asphalt': 0, 'roads.spike': 0, 'stand.float': 0, 'stand.hole': 0, 'stand.pass': 0, 'stand.ghost': 0, 'stand.body': 0 };
 const ALLOW = { float: 0.004, sink: 0.01, hole: 0.002, through: 0.01, pass: 0, ghost: 0.05, body: 0.002 }; // of the spots, trunks and walls looked at: what one place may have before it counts
-export const PLACES = [['a tract in Poway', -1821, -4775], ['the high school', 991, -4071], ['a street with islands', -4150, -2190], ['a steep street', -5113, -441], ['Lake Poway', 2662, -5140], ['Umbria Way', 556, -3802], ['Newton', -6180, 29329], ['Berkeley', -720, 22290], ['the homes up north', 752, -30444], ['the works', 11368, -27125], ['the bluffs', -22230, 12104], ['the coast', -23783, -7712]];
+export const PLACES = [['a tract in Poway', -1821, -4775], ['the high school', 991, -4071], ['a street with islands', -4150, -2190], ['a steep street', -5113, -441], ['Lake Poway', 2662, -5140, 14], ['Umbria Way', 556, -3802], ['Newton', -6180, 29329], ['Berkeley', -720, 22290], ['the homes up north', 752, -30444], ['the works', 11368, -27125], ['the bluffs', -22230, 12104], ['the coast', -23783, -7712]];
 
 const wait = () => new Promise(r => setTimeout(r, 0));
 const r1 = v => Math.round(v * 10) / 10, r2 = v => Math.round(v * 100) / 100;
