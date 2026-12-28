@@ -80,6 +80,10 @@ slot's exact size are our guess: no photograph confirmed them.
 `bones.js` is the skeleton on the empty beach north of the Gliderport: eleven metres of an animal that never lived. A
 bone is stiff and lies at the height of the sand under its middle.
 
+- Mapped footpaths: the game grades each one level across with a bank of its own. `src/world/towns/coast/footline.js` lists the stretches the coast leaves out (`floors.js` `cut`): paths mapped straight down a cliff, and paths that moved the ground under one of our trails. `tools/world/footcuts.mjs` finds them (`--part 1/4` … `--join`); so far only the bluffs from Torrey Pines to La Jolla Farms are done.
+- `tools/world/coastground.js` now grades as `src/world/outer.js` does (`bank: true`). Before, the coast's pictures showed banks 8 to 15 m high beside paths that the game never had.
+- Flat Rock stands as high as in the photograph (a man's height over the wet sand), its walls in beds; the corner toward the beach is broken down and is the way up.
+
 ## Checks
 
 | what | how |
