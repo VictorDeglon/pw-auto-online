@@ -28,6 +28,17 @@ The sea lies at 0 in most viewers and at `C.sea` in the game. Anything that work
 - `strew.js` lays loose things as things: boulders in heaps under a cliff that is steep enough to drop them, cobbles in
   banks, kelp along the last tide's reach, driftwood, dune grass; on soil clods, grit, twigs and leaves. It goes by the
   place alone, so it is the same each time, and it draws only what is near.
+- The cliffs' light is told apart from their colour (`bluffmat.js`: `kSun`, how much sun gets to a point; `kSky`, how much
+  sky). A bed that stands out throws its shade down the wall, long at noon and gone in the evening (`kLedges`); buttresses
+  and gullies shade each other by where the sun stands (`kGully`); a crack sees neither. Low down, the sunlit beach throws
+  warm light back up. Never darken the rock's colour for shade: it would be the same all day.
+- A crack is a line: the scan much lower than what lies round it (`kCrack`), and long splits that wander down the wall
+  (`kJoint`), never finer than a pixel so they hold from the water. Dark low spots everywhere are noise, not cracks.
+- Nothing on the walls repeats: the beds swell, thin and dip along the coast (`strata.js` `bedLine` for the mesh, `FOLD`
+  for the shader: one sum, change both), each patch of wall takes the scans from another place (`kPatch`, `kTriP`), and
+  worn, nearly smooth stretches lie between the broken ones.
+- `stonemat.js` is the loose stones close up: `breakUp` gives the scanned boulders finer triangles and broken faces,
+  `stoneSkin` true depth in each stone's own frame, its grain by the metre. Cobbles come in five shapes.
 - Near the edge of a drop no stone is put down (`brink` in `strew.js`): the drawn rock stands up to a metre further back
   there than the land it was made of, and a stone would hang in the air.
 - `loose.js` is the dry sand's own lumps. Feet and wheels press them. Whatever lies on the sand asks `bumps` for them.
