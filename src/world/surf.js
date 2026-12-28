@@ -9,6 +9,8 @@
 //  - roofBoards(car): a roof rack and a board or two strapped on it
 //   import { surfboardGeometry, surfShack, roofBoards, boardMaterial } from './surf.js'
 
+import { nameBoard } from './signboard.js';
+import { ink, aged } from './ink.js';
 export function surfboardGeometry(THREE, kind = 'short') {
   const P = { short: [1.85, 0.255, 0.062, 0.17, 0.11, 0.035, 3], fish: [1.73, 0.27, 0.065, 0.24, 0.07, 0.03, 2], long: [2.75, 0.29, 0.075, 0.2, 0.14, 0.03, 1], soft: [2.44, 0.3, 0.085, 0.24, 0.09, 0.03, 3] }[kind] || [1.85, 0.255, 0.062, 0.17, 0.11, 0.035, 3];
   const [L, Wm, T, tailW, noseR, tailR, fins] = P, NS = 28, NA = 14, pos = [], col = [], idx = [];
@@ -38,13 +40,13 @@ let BOARD_MAT = null;
 export function boardMaterial(THREE) { return BOARD_MAT || (BOARD_MAT = new THREE.MeshPhysicalMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.32, clearcoat: 0.8, clearcoatRoughness: 0.15, side: THREE.DoubleSide })); }
 export const BOARD_COLORS = [0xf6f6f2, 0xf6f6f2, 0xf3e2b8, 0x5ec6e8, 0xf2c94c, 0xef6b5b, 0x7fd1ae, 0x2c3e66, 0xf28fb0, 0xffffff];
 
-function signTex(THREE, lines, bg, fg, w = 512, h = 160) {
-  const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d');
-  g.fillStyle = bg; g.fillRect(0, 0, w, h); g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle';
-  lines.forEach(([t, size, font], i) => { g.font = `${font || '900'} ${size}px "Arial Black", Impact, sans-serif`; g.fillText(t, w / 2, h * (i + 0.5) / lines.length); });
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+// the feather flag: SURF down it, on sailcloth
+function flagTex(THREE) {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 1024; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  ink(c.getContext('2d'), 256, 1024, (g, w, h) => { g.fillStyle = '#d94c3a'; g.fillRect(0, 0, w, h); g.fillStyle = '#f2b23c'; g.fillRect(0, h * 0.94, w, h * 0.06); g.fillStyle = '#fbf6e9'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '400 236px Anton, Impact, sans-serif'; [...'SURF'].forEach((l, i) => g.fillText(l, w / 2, h * (0.13 + i * 0.225))); aged(g, w, h, { age: 0.6, seed: 5, on: 'paper' }); }, () => { t.needsUpdate = true; });
+  return t;
 }
-const SHACK_NAMES = [['SWELL SHACK', 'SURF RENTALS · LESSONS'], ['LOW TIDE SURF', 'BOARDS · WETSUITS · BOOGIES'], ['PACIFIC DRIFT', 'SURF RENTALS'], ['SALT & WAX', 'RENTALS · DING REPAIR']];
+const SHACK_NAMES = [['Swell Shack', 'SURF RENTALS · LESSONS'], ['Low Tide Surf', 'BOARDS · WETSUITS · BOOGIES'], ['Pacific Drift', 'SURF RENTALS'], ['Salt & Wax', 'RENTALS · DING REPAIR']];
 // a rental stand on the sand: x across the front (the counter faces +z, toward the water)
 export function surfShack(THREE, i = 0) {
   const g = new THREE.Group(), M = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.8, ...o });
@@ -57,7 +59,7 @@ export function surfShack(THREE, i = 0) {
   add(new THREE.BoxGeometry(3.5, 0.1, 2.9), trim, 0, 2.58, 0);                                    // the roof
   for (let k = 0; k < 7; k++) add(new THREE.BoxGeometry(3.6 / 7, 0.03, 1.4), k % 2 ? canvasB : canvasA, -1.8 + 3.6 / 14 + k * 3.6 / 7, 2.35, 1.95, 0.32); // the awning, striped
   const [name, sub] = SHACK_NAMES[i % SHACK_NAMES.length];
-  add(new THREE.PlaneGeometry(2.9, 0.62), new THREE.MeshStandardMaterial({ map: signTex(THREE, [[name, 64], [sub, 34, '700']], '#f4efe2', '#1b3550'), roughness: 0.6 }), 0, 2.95, 1.45 + 0.01);
+  { const [bg, fg, face] = [['#f4efe2', '#12606e', 'lobster'], ['#1f7f8c', '#fbf3df', 'pacifico'], ['#f2c65a', '#1b3550', 'yellow'], ['#f4efe2', '#d2503a', 'chewy']][i % 4], q = nameBoard(THREE, { name, sub, w: 2.9, h: 0.62, bg, fg, face, small: 'slim', look: 'wood', seed: 0.17 + i * 0.27, age: 0.45 + (i * 0.37 % 1) * 0.4 }); q.position.set(0, 2.95, 1.46); g.add(q); }
   add(new THREE.BoxGeometry(3.0, 0.7, 0.06), trim, 0, 2.95, 1.42);
   // the rack of soft tops, the wetsuits on their rail
   const geo = surfboardGeometry(THREE, 'soft'), bm = boardMaterial(THREE), cols = [0x5ec6e8, 0xf2c94c, 0xef6b5b, 0x7fd1ae, 0xf6f6f2, 0x2c7fd1];
@@ -68,7 +70,7 @@ export function surfShack(THREE, i = 0) {
   // the feather flag
   add(new THREE.CylinderGeometry(0.02, 0.025, 4.2, 6), M(0x999999, { metalness: 0.7 }), -2.2, 2.1, 2.4);
   const fl = new THREE.PlaneGeometry(0.75, 3.0, 1, 8), P = fl.attributes.position; for (let k = 0; k < P.count; k++) { const y = P.getY(k); P.setX(k, P.getX(k) + 0.375 + Math.sin((y + 1.5) * 0.9) * 0.08 * (P.getX(k) + 0.375)); } fl.computeVertexNormals();
-  add(fl, new THREE.MeshStandardMaterial({ map: signTex(THREE, [['S', 120], ['U', 120], ['R', 120], ['F', 120]], '#d94c3a', '#ffffff', 128, 512), side: THREE.DoubleSide, roughness: 0.8 }), -2.2, 2.6, 2.4);
+  add(fl, new THREE.MeshStandardMaterial({ map: flagTex(THREE), side: THREE.DoubleSide, roughness: 0.8 }), -2.2, 2.6, 2.4);
   return g;
 }
 // a roof rack with a board or two strapped down, for a car whose roof is at y = H (its length L, width W)

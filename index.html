@@ -76,7 +76,7 @@ window.PAO_DATA = PACKS.ready.then(() => {
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Overpass:wght@600;700;800&family=Permanent+Marker&family=Roboto+Slab:wght@700&family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&family=Mr+Dafoe&family=Ultra&family=Yellowtail&family=Stardos+Stencil:wght@700&family=Bevan&display=swap">
 <!-- the plaza shops' sign typefaces (src/world/plazas/brands.js) -->
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Kanit:ital,wght@1,800&family=Poppins:wght@600;700&family=Playfair+Display:ital,wght@0,800;1,800&family=Cormorant+Garamond:wght@700&family=Nunito+Sans:wght@800;900&family=Lilita+One&family=Montserrat:wght@800&family=Arvo:wght@700&family=Josefin+Sans:wght@700&family=Pacifico&family=Lobster&family=Lora:ital,wght@1,700&family=Oswald:wght@600&family=Alfa+Slab+One&family=Bowlby+One&family=Caveat+Brush&family=Chewy&family=Fugaz+One&family=Holtwood+One+SC&family=Kaushan+Script&family=Leckerli+One&family=Oleo+Script:wght@700&family=Passion+One:wght@700&family=Racing+Sans+One&family=Rock+Salt&family=Rye&family=Smokum&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Kanit:ital,wght@1,800&family=Poppins:wght@600;700&family=Playfair+Display:ital,wght@0,800;1,800&family=Cormorant+Garamond:wght@700&family=Nunito+Sans:wght@800;900&family=Lilita+One&family=Montserrat:wght@800&family=Arvo:wght@700&family=Josefin+Sans:wght@700&family=Pacifico&family=Lobster&family=Lora:ital,wght@0,500;0,700;1,500;1,700&family=Courier+Prime:wght@700&family=Oswald:wght@600&family=Alfa+Slab+One&family=Bowlby+One&family=Caveat+Brush&family=Chewy&family=Fugaz+One&family=Holtwood+One+SC&family=Kaushan+Script&family=Leckerli+One&family=Oleo+Script:wght@700&family=Passion+One:wght@700&family=Racing+Sans+One&family=Rock+Salt&family=Rye&family=Smokum&display=swap">
 <style>
 /* Layout: full-bleed 3D view; HUD pinned to the corners like a dashboard. One deliberate dark look. */
 :root{
@@ -662,6 +662,8 @@ import { placeRoadSigns, guideSigns, STOP_LEGEND } from './src/world/roadsigns.j
 import { fontsReady } from './src/world/signfaces.js';
 import { createType } from './src/world/signtype.js';
 import { createShopSigns } from './src/world/shopsigns.js';
+import { useSignKit } from './src/world/signboard.js'; // one sign by itself, on a building that is made when you come near
+import { ink } from './src/world/ink.js'; // lettering on canvases: the game's own faces, drawn again when they come
 import { createSignKit } from './src/world/signkit.js';
 import { drawStreetSheet } from './src/world/streetsheet.js';
 import { createStreetSigns, blockAt } from './src/world/streetsigns.js';
@@ -1292,8 +1294,8 @@ const EDGE_WALLS = new Map(); // the block walls along the streets, two spans at
 let ROAD_ENDS = []; const EDGE_SPOTS = { wall: [], ranch: [], gate: [] }; // where buildEdgeWalls put things (tests)
 const M = {};    // materials
 const canvasTex = (w, h, draw, srgb = true) => {
-  const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
-  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+  const c = document.createElement('canvas'); c.width = w; c.height = h; const t = new THREE.CanvasTexture(c); ink(c.getContext('2d'), w, h, draw, () => { t.needsUpdate = true; }); // (again, if its typefaces were still on their way: src/world/ink.js)
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 };
 function dotTex(inner, outer) {
   return canvasTex(64, 64, (g) => { const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, inner); gr.addColorStop(1, outer); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); });
@@ -3507,7 +3509,7 @@ const signPoles = [];
 function buildSignAtlas() {
   const size = GFX.id === 'potato' ? 1024 : GFX.id === 'low' || GFX.id === 'medium' ? 2048 : 4096; SIGN = drawStreetSheet({ size, px: 13 * size / 4096 });
   const t = new THREE.CanvasTexture(SIGN.canvas); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = Math.min(16, renderer.capabilities.getMaxAnisotropy()); SIGN.tex = t; t.onUpdate = () => { t.onUpdate = null; SIGN.canvas.width = SIGN.canvas.height = 1; }; // (its pixels are let go once they're on the GPU: 64 MB)
-  SIGNKIT = createSignKit(THREE, { T: createType(THREE, { aniso: t.anisotropy, renderer }), atlas: t }); STREETS = createStreetSigns({ THREE, scene, kit: SIGNKIT, SIGN, heightAt, lod: GFX.lod });
+  SIGNKIT = createSignKit(THREE, { T: createType(THREE, { aniso: t.anisotropy, renderer }), atlas: t }); STREETS = createStreetSigns({ THREE, scene, kit: SIGNKIT, SIGN, heightAt, lod: GFX.lod }); useSignKit(SIGNKIT);
 }
 // one face of the sheet, bolted in front of its post, facing (fx, fz), its lower edge at y
 // where a place's own sign stands: beside the street it looks onto, square to it, clear of the road, the lots, the walls and the other signs
@@ -5542,8 +5544,8 @@ function animRig(r, speed, dt, mode) {
   else if (mode === 'fists') { r.armL.rotation.x = -1.1; r.armR.rotation.x = -1.1; }
   if (r.punch > 0) { r.punch -= dt; r.armR.rotation.x = -1.6 * Math.sin(Math.min(1, r.punch / 0.25) * Math.PI); }
 }
-const angryMat = new THREE.SpriteMaterial({ map: canvasTex(64, 64, g => { g.fillStyle = '#d4302f'; g.beginPath(); g.arc(32, 32, 28, 0, TAU); g.fill(); g.fillStyle = '#fff'; g.font = 'bold 44px Arial'; g.textAlign = 'center'; g.fillText('!', 32, 48); }), depthTest: false });
-const phoneMat = new THREE.SpriteMaterial({ map: canvasTex(64, 64, g => { g.fillStyle = '#3b7bff'; g.beginPath(); g.arc(32, 32, 28, 0, TAU); g.fill(); g.fillStyle = '#fff'; g.font = 'bold 26px Arial'; g.textAlign = 'center'; g.fillText('911', 32, 42); }), depthTest: false });
+const angryMat = new THREE.SpriteMaterial({ map: canvasTex(64, 64, g => { g.fillStyle = '#d4302f'; g.beginPath(); g.arc(32, 32, 28, 0, TAU); g.fill(); g.fillStyle = '#fff'; g.font = '400 42px Anton, Impact, sans-serif'; g.textAlign = 'center'; g.fillText('!', 32, 49); }), depthTest: false });
+const phoneMat = new THREE.SpriteMaterial({ map: canvasTex(64, 64, g => { g.fillStyle = '#3b7bff'; g.beginPath(); g.arc(32, 32, 28, 0, TAU); g.fill(); g.fillStyle = '#fff'; g.font = '700 30px "Barlow Condensed", "Arial Narrow", sans-serif'; g.textAlign = 'center'; g.fillText('911', 32, 42); }), depthTest: false });
 
 // ============================================================ vehicles (Sketchfab cars: src/sf.js; how they drive: src/carphys.js)
 const CAR = {
@@ -7116,7 +7118,7 @@ function plantFlagpoles(sp) {
     g.fillStyle = '#5c8a3a'; g.fillRect(70, 128, 160, 8);
     g.fillStyle = '#6b4226'; g.beginPath(); g.ellipse(150, 98, 58, 24, 0, 0, TAU); g.fill(); g.beginPath(); g.ellipse(205, 84, 18, 15, -0.3, 0, TAU); g.fill();
     for (const lx of [104, 126, 170, 192]) g.fillRect(lx, 108, 12, 22);
-    g.fillStyle = '#3b2414'; g.font = 'bold 21px Georgia, serif'; g.textAlign = 'center'; g.fillText('CALIFORNIA  REPUBLIC', 150, 162); });
+    g.fillStyle = '#3b2414'; g.font = '700 19px "Roboto Slab", Rockwell, serif'; g.textAlign = 'center'; g.fillText('CALIFORNIA REPUBLIC', 150, 162); });
   const poles = [];
   for (const [along, H, tex, fw] of [[5.5, 12, us, 2.2], [8.5, 10.5, ca, 1.9]]) {
     const x = sp.x + nx * 4.6 + ne.tx * along, z = sp.z + nz * 4.6 + ne.tz * along, y = heightAt(x, z);

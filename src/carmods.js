@@ -9,6 +9,7 @@
 //   T.lookKey(look) / T.lookOf(key)   what other players need to draw it    T.glow(car, night)   once a frame
 //   catalogs: T.MODS T.COLORS T.FINISHES T.TRIMS T.GLASS T.HEADLIGHTS T.NEONS T.RIM_COLORS T.RIM_STYLES T.LIVERIES T.PARTS
 import { VCAP } from './carphys.js';
+import { ink } from './world/ink.js';
 export function createCarMods(THREE) {
   // ---------------------------------------------------------------- catalogs (indices are saved: only ever append)
   const MODS = {
@@ -67,7 +68,7 @@ export function createCarMods(THREE) {
   }
 
   // ---------------------------------------------------------------- materials
-  const tex = (w, h, draw, rep) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; if (rep) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep, rep); } return t; };
+  const tex = (w, h, draw, rep) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const t = new THREE.CanvasTexture(c); ink(c.getContext('2d'), w, h, draw, () => { t.needsUpdate = true; }); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; if (rep) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep, rep); } return t; };
   const carbonTex = tex(64, 64, (g, w, h) => { // a 2x2 twill weave
     g.fillStyle = '#121316'; g.fillRect(0, 0, w, h);
     for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) { const gr = g.createLinearGradient(x * 16, y * 16, x * 16 + 16, y * 16 + 16), on = (x + y) % 2; gr.addColorStop(0, on ? '#2c2f35' : '#17181b'); gr.addColorStop(1, on ? '#16171a' : '#25282d'); g.fillStyle = gr; g.fillRect(x * 16, y * 16, 16, 16); }
@@ -214,7 +215,7 @@ export function createCarMods(THREE) {
       if (k === 2) { g.fillStyle = ink; g.fillRect(0, h * 0.42, w, h * 0.16); g.fillStyle = '#f0b23a'; g.fillRect(0, h * 0.62, w, h * 0.05); }
       if (k === 3) { const gr = g.createLinearGradient(w, 0, 0, 0); gr.addColorStop(0, '#ffe14a'); gr.addColorStop(0.45, '#ff7a1a'); gr.addColorStop(1, 'rgba(212,22,28,0)'); g.fillStyle = gr; g.beginPath(); g.moveTo(w, h * 0.2); for (let i = 0; i <= 7; i++) { const x = w - i * w / 7, a = h * (0.35 + 0.25 * Math.sin(i * 1.9)); g.quadraticCurveTo(x + w / 14, a - h * 0.25, x, a); } g.lineTo(0, h * 0.95); g.lineTo(w, h * 0.95); g.fill(); }
       if (k === 4) { for (let y = 0; y < 8; y++) for (let x = 0; x < 4; x++) if ((x + y) % 2) { g.fillStyle = ink; g.fillRect(w * 0.4 + x * w * 0.05, y * h / 8, w * 0.05, h / 8); } }
-      if (k === 5) { g.fillStyle = '#f2f2ef'; g.beginPath(); g.arc(w * 0.5, h * 0.5, h * 0.36, 0, Math.PI * 2); g.fill(); g.fillStyle = '#121316'; g.font = `900 ${h * 0.5}px Arial Black, Arial`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(7 + ((paint || 3) % 90)), w * 0.5, h * 0.53); }
+      if (k === 5) { g.fillStyle = '#f2f2ef'; g.beginPath(); g.arc(w * 0.5, h * 0.5, h * 0.36, 0, Math.PI * 2); g.fill(); g.fillStyle = '#121316'; g.font = `400 ${h * 0.5}px "Archivo Black", "Arial Black", sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(7 + ((paint || 3) % 90)), w * 0.5, h * 0.53); }
       if (k === 6) { g.fillStyle = ink; g.beginPath(); for (let i = 0; i < 6; i++) { const x = w * (0.15 + i * 0.13); g.moveTo(x, h * 0.8); g.quadraticCurveTo(x + w * 0.09, h * 0.2, x + w * 0.16, h * 0.55); g.quadraticCurveTo(x + w * 0.08, h * 0.5, x, h * 0.8); } g.fill(); }
     });
     m = new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: 0.35, metalness: 0.1, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });

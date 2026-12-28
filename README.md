@@ -157,3 +157,8 @@ MacLeod, incompetech.com (CC BY 4.0). Firebase JS SDK (Apache-2.0). meshoptimize
 
 A fan-made game. Not affiliated with or endorsed by the City of Poway, Poway Unified School District or any business
 shown.
+
+Signs are lettered in typefaces from Google Fonts. Apache License 2.0: Chewy, Ultra, Smokum, Yellowtail, Permanent Marker, Rock Salt, Roboto Slab. SIL
+Open Font License: Overpass, Stardos Stencil, Archivo Black, Montserrat, Nunito Sans, Poppins, Josefin Sans, Barlow, Barlow Condensed, Oswald, Anton,
+Bowlby One, Kanit, Racing Sans One, Fugaz One, Lilita One, Passion One, Alfa Slab One, Bevan, Arvo, Rye, Holtwood One SC, Playfair Display, Cormorant
+Garamond, Lora, Lobster, Pacifico, Mr Dafoe, Oleo Script, Kaushan Script, Leckerli One, Caveat Brush, Courier Prime.
