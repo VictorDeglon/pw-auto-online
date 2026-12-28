@@ -48,20 +48,22 @@ def simplify(p, eps=0.35):  # a closed outline without its repeated last point: 
     return p
 def area(p): return abs(sum(p[i - 1][0] * p[i][1] - p[i][0] * p[i - 1][1] for i in range(len(p)))) / 2
 
-def read_old(f):  # the older file, a zip of one GeoJSON with a feature a line: [(tile), -1, outline] of the county
-    import zipfile; out = []; first = re.compile(rb'\[\[\[(-?[\d.]+), ?(-?[\d.]+)\]')
+G = 22  # (m) 
+def read_old(job):  # the older file, a zip of one GeoJSON with a feature a line: [(tile), -1, outline] of the county
+    import zipfile; f, seen = job; out = []; first = re.compile(rb'\[\[\[(-?[\d.]+), ?(-?[\d.]+)\]')
     with zipfile.ZipFile(f) as Z, Z.open(Z.namelist()[0]) as F:
         for line in F:
             m = first.search(line)
             if not m or not (-117.7 < float(m[1]) < -116.4 and 32.4 < float(m[2]) < 33.5): continue
             q = json.loads(line[m.start():line.rindex(b']]]') + 3]); p = [to_game(la, lo) for lo, la in q[0][:-1]]; x = sum(v[0] for v in p) / len(p); z = sum(v[1] for v in p) / len(p)
             if not (BOUNDS[0] <= x <= BOUNDS[2] and BOUNDS[1] <= z <= BOUNDS[3]): continue
+            a, b = int(x // G), int(z // G)
+            if any((a + u, b + v) in seen for u in (-2, -1, 0, 1, 2) for v in (-2, -1, 0, 1, 2)): continue
             p = simplify(p)
             if len(p) >= 3 and 14 < area(p) < 60000: out.append(((math.floor(x / TILE), math.floor(z / TILE)), -1, [(round(a, 1), round(b, 1)) for a, b in p]))
     return out
 
 def read(f):  # -> [(tile i, j), height, outline]
-    if f.endswith('.zip'): return read_old(f)
     out = []; num = re.compile(r'"height": (-?[\d.]+)')
     for line in gzip.open(f, 'rt'):
         h = float(num.search(line).group(1)); c = line.index('"coordinates": '); q = json.loads(line[c + 15:line.rindex('}}')])
@@ -134,16 +136,15 @@ def place(job):
 
 if __name__ == '__main__':
     if A[:1] == ['fetch']: fetch(); sys.exit()
-    os.makedirs(os.path.join(OUT, 'f'), exist_ok=True); T = defaultdict(list); fs = [os.path.join(DIR, f) for f in sorted(os.listdir(DIR)) if f.endswith('.csv.gz') or f.endswith('.geojson.zip')]; old = []; seen = set(); G = 22
+    os.makedirs(os.path.join(OUT, 'f'), exist_ok=True); T = defaultdict(list); fs = [os.path.join(DIR, f) for f in sorted(os.listdir(DIR)) if f.endswith('.csv.gz')]; old = os.path.join(DIR, OLD.split('/')[-1]); seen = set()
+    with Pool(min(4, JOBS)) as P:
+        for L in P.imap_unordered(read, fs):
+            for k, h, p in L: T[k].append((h, p)); seen.add((int(sum(q[0] for q in p) / len(p) // G), int(sum(q[1] for q in p) / len(p) // G)))
+    if os.path.exists(old): # (by itself, not in a worker: a million outlines are not passed about)
+        L = read_old((old, seen)); print('from the older file, where the new one has a hole', len(L), flush=True)
+        for k, h, p in L: T[k].append((h, p))
+    del seen
     with Pool(JOBS) as P:
-        for f, L in zip(fs, P.imap(read, fs, chunksize=1)):
-            if f.endswith('.zip'): old = L; continue
-            for k, h, p in L: T[k].append((h, p)); seen.add((int(p[0][0] // G), int(p[0][1] // G)))
-        n = 0
-        for k, h, p in old:
-            a, b = int(p[0][0] // G), int(p[0][1] // G)
-            if not any((a + u, b + v) in seen for u in (-2, -1, 0, 1, 2) for v in (-2, -1, 0, 1, 2)): T[k].append((h, p)); n += 1
-        print('from the older file, where the new one has a hole', n, 'of', len(old), flush=True)
         print('outlines', sum(map(len, T.values())), 'in', len(T), 'tiles', flush=True); n = g = mv = wt = 0; core = []
         for r in P.imap_unordered(place, T.items(), chunksize=4): n += r[1]; g += r[2]; core += r[3]; mv += r[4]; wt += r[5]
     json.dump(sorted(f[:-8] for f in os.listdir(os.path.join(OUT, 'f')) if f.endswith('.json.gz')), open(os.path.join(OUT, 'f', 'list.json'), 'w'), separators=(',', ':'))
