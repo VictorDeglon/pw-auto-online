@@ -698,7 +698,7 @@ import { initNetTraffic, updateNetTraffic, NETTRAFFIC, netCarHit, netCarTake } f
 import { initNetPeds, updateNetPeds, NETPEDS, netPedHit } from './src/online/peds.js';
 import * as SHELL from './src/ui/shell.js';
 import { createFX } from './src/fx/fx.js';
-import { createGunFX } from './src/guns/fx.js'; // muzzle flash, brass, tracers, bullet holes
+import { createGunFX } from './src/guns/fx.js'; import { createBlast } from './src/guns/blast.js'; // muzzle flash, brass, tracers, bullet holes; explosions
 import { createGunModels } from './src/guns/models.js';
 import { GUNS, tune, magOf } from './src/guns/specs.js'; // magazines, recoil, what a shop fits
 import { createAction } from './src/guns/action.js';
@@ -5336,6 +5336,8 @@ const GFXG = createGunFX({ THREE, scene, camera, sun, hemi, quality: { potato: 0
   dust: (x, y, z, vx, vz, size, much) => { if (BLOW && weather.wet < 0.3 && weather.rain < 0.05) BLOW.puff(x, y, z, vx, vz, size, much); },
   floorAt: (x, z, y) => (RANGES && RANGES.floorAt(x, z, y)) ?? (GSHOPS && GSHOPS.floorAt(x, z)) ?? standAt(x, z), get post() { return POST.R; }, get wind() { return NATURE.U && (GUNWIND.dir = NATURE.U.uWindDir, GUNWIND.base = NATURE.U.uWindBase, GUNWIND); },
   onCase: (x, y, z, hull, n, v = 2) => { if (S2) S2.clip(hull ? 'hull' : 'brass', Math.min(0.14, 0.05 * v), Math.hypot(x - camera.position.x, z - camera.position.z)); } }); // src/guns/fx.js
+const BLAST = createBlast({ THREE, scene, camera, X: GFXG, quality: { potato: 0, low: 0.6, medium: 1, high: 1.2, ultra: 1.5 }[GFX.id] ?? 1, flash: (x, y, z, p, t) => FX.flash(x, y, z, p, t, 0) }); // src/guns/blast.js
+FX.explosion = (x, y, z, R) => { const wet = waterOver(x, z, Math.min(y, heightAt(x, z))), on = wet !== null && y < wet + R * 0.5, road = !on && !!ROADS && ROADS.onRoad(x, z, 0.5); BLAST.go(x, on ? wet : y, z, R, { wet: on, dust: road ? [0.3, 0.295, 0.29] : [0.4, 0.32, 0.22], dry: weather.wet > 0.3 || weather.rain > 0.05 ? 0.12 : road ? 0.35 : 0.3 + 0.6 * dryAt(x, z) }); }; // (a wall that comes down asks for one too: src/world/builder.js)
 // someone else's shot: the flash at their gun, the odd tracer from an automatic, dust where it lands, and if it comes
 // close to you the snap of it going past. (ax, ay, az): the muzzle; (bx, by, bz): where it's going
 const _ta = new THREE.Vector3(), _tb = new THREE.Vector3(), _td = new THREE.Vector3(), _tn = new THREE.Vector3(0, 1, 0); let snapT = 0;
@@ -8016,7 +8018,7 @@ function explosionAt(x, y, z, R, by) {
   if (S2) S2.boom(R, 1, Math.hypot(x - f.x, z - f.z)); else sfx.boom(volAt(x, z, 260)); duckMusic(0.55 * volAt(x, z, 260) * Math.min(1, R / 8)); shake = Math.max(shake, clamp(1.3 - Math.hypot(x - f.x, z - f.z) / 80, 0, 1.2)); flash = Math.max(flash, 0.8);
   if (by === 'player' || by === 'chain') bus.emit('explosion', { x, z, R });
   if (online && by === 'player') sendEvent('boom', { x, y, z, R });
-  FX.explosion(x, y, z, R); // fireballs, shockwave, flash, embers, smoke column, flying dirt (src/fx/fx.js)
+  FX.explosion(x, y, z, R); // the fire, the soot, what it throws and its flash (src/guns/blast.js)
   const wet = waterOver(x, z, Math.min(y, heightAt(x, z))); if (wet !== null && y < wet + R * 0.5) { if (WATER && WATER.waves) WATER.waves.drop(x, z, Math.min(3, R * 0.2), 6, 1); const p = new THREE.Vector3(x, wet, z), n = new THREE.Vector3(0, 1, 0); for (let i = 0; i < 5; i++) GFXG.impact(p, n, 'water', new THREE.Vector3(0, -1, 0), 3); } // on the water: a column of it, and a ring that runs out
   else { decal(x, z, R * 0.55, scorchMat); const dry = BLOW && weather.wet < 0.3 && weather.rain < 0.05 && y < heightAt(x, z) + R * 0.4 ? dryAt(x, z) : 0; if (dry > 0.15) for (let i = 0; i < 9; i++) { const a = i * 0.698 + Math.random() * 0.5, c = Math.cos(a), s = Math.sin(a), px = x + c * R * 0.35, pz = z + s * R * 0.35; BLOW.puff(px, heightAt(px, pz), pz, c * R * 0.9, s * R * 0.9, R * rand(0.22, 0.4), 0.28 + 0.4 * dry); } } // on dry ground a skirt of dust runs out from under it
   blastBuildings(x, z, R, by);
@@ -8316,7 +8318,7 @@ function initExtras() {
       garage: garageList().length, ownedAll: WEAPONS.every((w, i) => !w.id || w.id === 'fists' || owned(i)) }; } });
   bus.on('shop:buy', e => { if (e.kind === 'buy') ACH.bump('bought'); if (e.kind === 'upgrade' && e.level >= 3) ACH.bump('maxUpgrades'); });
 }
-function updateArsenal(dt) { ACH.tickAchievements(dt); updateDestruction(dt); FX.update(dt); updateFallers(dt); updateProjectiles(dt); updateAvengers(dt); for (const D of DEALERS) { D.rig.g.rotation.y += Math.sin(simTime * 0.7) * dt * 0.2; if (D.rig.human && hyp(D.x - player.pos.x, D.z - player.pos.z) < 60) animHuman(D.rig, 0, dt, null); } }
+function updateArsenal(dt) { ACH.tickAchievements(dt); updateDestruction(dt); FX.update(dt); BLAST.update(dt); updateFallers(dt); updateProjectiles(dt); updateAvengers(dt); for (const D of DEALERS) { D.rig.g.rotation.y += Math.sin(simTime * 0.7) * dt * 0.2; if (D.rig.human && hyp(D.x - player.pos.x, D.z - player.pos.z) < 60) animHuman(D.rig, 0, dt, null); } }
 
 // ============================================================ breakables: trees, street lights and sign posts snap
 // A car at speed goes through them (losing a little speed); slow, a tree still stops you. Each one falls over where
@@ -10697,7 +10699,7 @@ let ROOF_TEX_P = null; // the roof photos' download, started with the others (lo
   for (let i = 0; i < Math.round(GFX.traffic * 0.85); i++) spawnTraffic(sp0.x, sp0.z, 20, 340, true);
   for (let i = 0; i < Math.round(GFX.peds * 0.8); i++) spawnPed(sp0.x, sp0.z, 10, 200);
   progress('Uploading textures…'); await uploadInSteps(scene.children, f => { DL.msg = `Uploading textures… ${Math.round(f * 100)}%`; showProgress(); });
-  progress('Warming up the effects…'); GFXG.warm(true); await FX.warm(renderer, camera, POST.level > 0 ? AIM_RT : null); GFXG.warm(false); await NUKE_FX.warm(renderer, camera);
+  progress('Warming up the effects…'); GFXG.warm(true); BLAST.warm(true); await FX.warm(renderer, camera, POST.level > 0 ? AIM_RT : null); GFXG.warm(false); BLAST.warm(false); await NUKE_FX.warm(renderer, camera);
   DUST = DUST || createDust(THREE, scene); // made by the first frame otherwise, and its shader compiled inside it
   progress('Preparing the shaders…'); await compileInSteps(compileUnits(scene.children), f => { DL.msg = `Preparing the shaders… ${Math.round(f * 100)}%`; showProgress(); }); // a piece at a time: the bar moves, nothing compiles in the first frame
   if (renderer.compileAsync) await renderer.compileAsync(scene, camera).catch(() => { });
