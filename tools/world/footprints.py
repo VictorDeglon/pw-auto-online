@@ -137,14 +137,15 @@ def place(job):
 if __name__ == '__main__':
     if A[:1] == ['fetch']: fetch(); sys.exit()
     os.makedirs(os.path.join(OUT, 'f'), exist_ok=True); T = defaultdict(list); fs = [os.path.join(DIR, f) for f in sorted(os.listdir(DIR)) if f.endswith('.csv.gz')]; old = os.path.join(DIR, OLD.split('/')[-1]); seen = set()
-    with Pool(min(4, JOBS)) as P:
-        for L in P.imap_unordered(read, fs):
+    W = Pool(JOBS) # (the ones that place: started while this is small, so none carries the outlines)
+    with Pool(min(3, JOBS), maxtasksperchild=1) as P:
+        for L in P.imap_unordered(read, fs, chunksize=1):
             for k, h, p in L: T[k].append((h, p)); seen.add((int(sum(q[0] for q in p) / len(p) // G), int(sum(q[1] for q in p) / len(p) // G)))
     if os.path.exists(old): # (by itself, not in a worker: a million outlines are not passed about)
         L = read_old((old, seen)); print('from the older file, where the new one has a hole', len(L), flush=True)
         for k, h, p in L: T[k].append((h, p))
     del seen
-    with Pool(JOBS) as P:
+    with W as P:
         print('outlines', sum(map(len, T.values())), 'in', len(T), 'tiles', flush=True); n = g = mv = wt = 0; core = []
         for r in P.imap_unordered(place, T.items(), chunksize=4): n += r[1]; g += r[2]; core += r[3]; mv += r[4]; wt += r[5]
     json.dump(sorted(f[:-8] for f in os.listdir(os.path.join(OUT, 'f')) if f.endswith('.json.gz')), open(os.path.join(OUT, 'f', 'list.json'), 'w'), separators=(',', ':'))
