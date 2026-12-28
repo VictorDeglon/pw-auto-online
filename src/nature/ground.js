@@ -216,6 +216,9 @@ vec3 turf(vec2 p, float field, vec2 look, float dist, vec2 sun, float pick, floa
   // its relief: the hollows between tufts and humps lie in shade, their sunny sides catch the light, the far sides don't
   float sl = length(sun), lee = tfStand(p + sun / max(sl, 0.01) * 0.06, dist) - h, amp = mix(1.0, 0.75, field);
   c *= (1.0 + (h - 0.58) * 0.7 * amp) * (1.0 - clamp(lee * min(sl, 1.6) * 0.7, -0.22, 0.42) * amp);
+  // a dry year: most yards are watered twice a week at best. Straw comes through everywhere, in drifts the sprinklers don't reach, and dust lies in the green; parks hold out longer
+  float dr = clamp(smoothstep(0.3, 0.72, big * 0.55 + lot * 0.45 + (pick - 0.5) * 0.28 - well * 0.3) * mix(0.8, 0.42, field) + mix(0.22, 0.1, field), 0.0, 0.92), tl = dot(c, vec3(0.3, 0.6, 0.1));
+  c = mix(mix(c, tl * vec3(1.14, 1.02, 0.6), 0.45), mix(vec3(0.33, 0.268, 0.148), vec3(0.262, 0.205, 0.112), mid) * (0.55 + tl * 2.0), dr);
   return c * (0.92 + 0.16 * big);
 }
 `;
