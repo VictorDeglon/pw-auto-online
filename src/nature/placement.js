@@ -78,7 +78,7 @@ function buildContext(D, w) {
     return -1;
   };
   return { built, valley, areaKind, biome: w.biome || null, heightAt: w.groundAt || w.heightAt, slopeAt: w.slopeAt, reject: w.reject, water: w.water || null,
-    room(x, z, far) { let m = far; if (!w.cgrid || !w.polys) return m; const seen = new Set(); for (let a = Math.floor((x - far) / w.CELL); a <= Math.floor((x + far) / w.CELL); a++) for (let b = Math.floor((z - far) / w.CELL); b <= Math.floor((z + far) / w.CELL); b++) { const c = w.cgrid.get(w.ckey(a, b)); if (c) for (const i of c.b) { if (seen.has(i)) continue; seen.add(i); const P = w.polys[i], p = P.p; if (!p || x < P.minx - m || x > P.maxx + m || z < P.minz - m || z > P.maxz + m) continue; for (let k = 0, j = p.length - 2; k < p.length; j = k, k += 2) { const dx = p[k] - p[j], dz = p[k + 1] - p[j + 1], t = Math.max(0, Math.min(1, ((x - p[j]) * dx + (z - p[j + 1]) * dz) / (dx * dx + dz * dz || 1))); m = Math.min(m, Math.hypot(x - p[j] - dx * t, z - p[j + 1] - dz * t)); } } } return m; } }; // metres to the nearest building, as far as `far`
+    room(x, z, far, over = -1e9) { let m = far; if (!w.cgrid || !w.polys) return m; const seen = new Set(); for (let a = Math.floor((x - far) / w.CELL); a <= Math.floor((x + far) / w.CELL); a++) for (let b = Math.floor((z - far) / w.CELL); b <= Math.floor((z + far) / w.CELL); b++) { const c = w.cgrid.get(w.ckey(a, b)); if (c) for (const i of c.b) { if (seen.has(i)) continue; seen.add(i); const P = w.polys[i], p = P.p; if (!p || P.wall || P.top < over || x < P.minx - m || x > P.maxx + m || z < P.minz - m || z > P.maxz + m) continue; for (let k = 0, j = p.length - 2; k < p.length; j = k, k += 2) { const dx = p[k] - p[j], dz = p[k + 1] - p[j + 1], t = Math.max(0, Math.min(1, ((x - p[j]) * dx + (z - p[j + 1]) * dz) / (dx * dx + dz * dz || 1))); m = Math.min(m, Math.hypot(x - p[j] - dx * t, z - p[j + 1] - dz * t)); } } } return m; } }; // metres to the nearest building, as far as `far`
 }
 
 // one detection i (radius r) to a plant: picks the species, size and tint and adds it to veg. rnd: random numbers for this
@@ -124,12 +124,18 @@ export function plantOne(D, i, r, ctx, veg, rnd) {
   if (!low && MINH[want] && TREE_SPECIES.has(want)) scale = Math.max(scale, (MINH[want] * (0.85 + rnd() * 0.5)) / Math.max(0.3, V.height));
   scale = Math.max(scale, MINS[sp] || 0.5) * (0.92 + rnd() * 0.16);
   if ((low || !TREE_SPECIES.has(want)) && ctx.reject && ctx.reject(x, z, V.width * scale * 0.5 + 0.3)) return null; // a shrub's crown mustn't reach over a road or a walk
-  if (ctx.room && !low && TREE_SPECIES.has(want)) { const R = V.width * scale * 0.43, d = ctx.room(x, z, R + 0.7) - 0.7; if (d < R) { scale *= Math.max(0, d) / R; if (V.height * scale < Math.min(2.2, 0.6 * (MINH[want] || 4))) return null; } } // (0.7: the eaves)
+  if (!low && TREE_SPECIES.has(want)) { scale = fitCrown(ctx, sp, V, x, z, scale, Math.min(2.2, 0.6 * (MINH[want] || 4))); if (!scale) return null; }
   const t0 = TINT[want] || TINT[sp] || [1, 1, 1], tint = bt ? [t0[0] * bt[0], t0[1] * bt[1], t0[2] * bt[2]] : t0, b = 0.88 + rnd() * 0.24, h = rnd() * 0.08 - 0.04;
   const y = rootY(ctx.heightAt, x, z, sp, scale, V) - 0.08 * scale;
   const instIdx = veg.n(sp);
   veg.add(sp, x, y, z, rnd() * Math.PI * 2, scale, vi, [tint[0] * b * (1 + h), tint[1] * b, tint[2] * b * (1 - h)]);
   return [sp, instIdx, !low && TREE_SPECIES.has(want)];
+}
+// a tree beside a house grows no wider than the room it has: its scale, less where the crown would go through a roof, or 0 when what is left is under `least` metres high. A palm's crown may
+// stand over a roof it clears (0.7: the eaves)
+export function fitCrown(ctx, sp, V, x, z, scale, least = 2.2) {
+  if (!ctx.room || !TREE_SPECIES.has(sp)) return scale; const R = V.width * scale * 0.43, H = V.height * scale, d = ctx.room(x, z, R + 0.7, sp.startsWith('palm') ? ctx.heightAt(x, z) + H * 0.62 : -1e9) - 0.7; if (d >= R) return scale;
+  const s = scale * Math.max(0, d) / R; return V.height * s < least ? 0 : s;
 }
 // where a plant's foot goes: the lowest ground under its trunk, so no trunk stands on air on a slope. A palm's trunk
 // can lean out from its model's origin, and a scan can start a little above it (BASE: the model's own lift, by height)
