@@ -131,7 +131,7 @@ export function createFollow(w) {
       const v = Math.sqrt(vx * vx + vz * vz); if (v > 0.8) { const k = Math.min(0.2, (car ? 3 : 0.8) / v), g = v * k; if (sweep(hx, hy, hz, vx / v, 0, vz / v, g, 0.1, inn) >= g) { const a = sweep(hx + vx * k, hy, hz + vz * k, ux, uy, uz, hard, r, inn); if (a < hard) soft = Math.min(soft, hard - (hard - a) * 0.8); } }
     }
     if (fresh || jump) s = Math.min(s, soft); fresh = false; if (s > len) s = len;
-    if (s > hard) { if (s - hard > 0.05) held = 0.12; s = hard; } else if (soft < s) s += (soft - s) * e(inn ? 9 : 7); else if (held > 0) held -= dt; else s += (soft - s) * e(inn ? 4 : 3.2); if (len - s < 0.004 && soft >= len) s = len;
+    if (s > hard) { if (s - hard > 0.05) held = 0.12; s = hard; } if (soft < s) s += (soft - s) * e(inn ? 9 : 7); else if (held > 0) held -= dt; else s += (soft - s) * e(inn ? 4 : 3.2); if (len - s < 0.004 && soft >= len) s = len;
     s = clear(hx, hy, hz, ux, uy, uz, s, r, inn); if (s > hard) s = hard;
     F.x = hx + ux * s; F.y = hy + uy * s; F.z = hz + uz * s; F.now = Math.max(0, (hx - F.x) * F.lx + (hy - F.y) * F.ly + (hz - F.z) * F.lz);
     F.hide = !car && s < (F.hide ? 0.62 : 0.52); F.head = hy;
