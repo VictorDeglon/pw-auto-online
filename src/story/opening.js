@@ -3,6 +3,7 @@
 //                                                            quiet(on): the game's own sound off and on again   volume(): 0..1
 //   O.prep()             once the menu is there: fetches the film, so the click starts it
 //   O.show(text, { back })   the click: the menu's picture is the film's first, so the menu just goes; Escape goes back, as with the cover
+//   O.say(text)          other words for a long wait (the arrival's: a far place still being built)
 //   O.done()             true once the film is over (or there is none): the arrival waits for it before it lets you in
 //   O.hide()             the world is ready and the film is over: into the sign, and the HUD comes together out of sand (src/ui/sand.js)
 // The world not ready when the film ends: its last picture, the sign, goes on coming slowly nearer, for as long as it takes; after a few seconds it says what it's waiting for, with a way back.
@@ -30,6 +31,7 @@ export function createOpening({ cover, files, hud = () => [], quiet = () => { },
       const fail = () => { if (mode !== 'film') return; mode = 'cover'; cover.show(text, o); el.classList.remove('on'); quiet(false); }; v.play().catch(e => { if (mode !== 'film' || e.name === 'AbortError') return; v.muted = true; v.play().catch(fail); }); // (a browser that wants a fresher click before it lets a page make a sound: the picture alone)
       clearInterval(tick); tick = setInterval(() => { if (mode !== 'film') { clearInterval(tick); return; } const t = v.currentTime, n = now(); if (t !== last) { last = t; moved = n; } if (!t && n - at > TIMES.start + 1600) fail(); if (O.done() && !push) {  push = v.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.09)' }], { duration: 14000, fill: 'forwards', easing: 'ease-out' }); O.over = n; } if (push && n - O.over > TIMES.wait && !w.classList.contains('in')) w.classList.add('in'); }, 60);
     },
+    say(text) { if (mode === 'film') cap.textContent = text; else if (mode === 'cover' && cover.say) cover.say(text); },
     done() { if (mode !== 'film') return true; return v.ended || !!v.error || (document.hidden ? false : now() - moved > TIMES.stuck); },
     hide() {
       if (!O.on) return; O.on = false; back = null; if (mode !== 'film') { mode = ''; cover.hide(); sandIn(hud()); return; }
