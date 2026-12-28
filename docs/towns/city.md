@@ -23,6 +23,16 @@ The strokes go to the shared ground painter (`src/nature/paint.js`), so the soil
 
 Walks and slabs are poured 8 cm proud of the lot, with edges (`index.html` `pave`): on dirt there is no grass to hide a floating one.
 
+## Roofs over the line
+
+`src/world/towns/city/roofs.js` says what stands on each flat roof in Tijuana: a water tank on a stand of blocks with its pipe (three houses in four), the columns' steel left standing for the next floor (two in five), a wash line, a gas cylinder, spare blocks.
+`rules.js` hangs it on the plan as `P.atop(flat, top)`; the page passes what it returns to the shared kit (`src/world/bldkit.js`, which gained the kinds `drum` and `bars`), so everything is instanced and only there near the camera. About nineteen pieces a roof.
+Any other town can set `P.atop` the same way.
+
+## Names on the map
+
+The big map writes the neighbourhoods between the towns (`districts.js` BETWEEN) under the towns' own names: smaller, without the bar, the wide ones first, and only where no name stands already.
+
 ## Names over the avenues
 
 `src/world/towns/city/gateways.js`. San Diego's neighbourhoods hang their names across the main street; so do these, each near the crossing the real one hangs at:
@@ -48,5 +58,5 @@ Walks and slabs are poured 8 cm proud of the lot, with edges (`index.html` `pave
 
 ## Not done
 
-- By hand: the avenues under the signs in City Heights and North Park, Third Avenue's shops in Chula Vista, downtown's blocks under 45 m, roof tanks and bare rebar in Tijuana.
+- By hand: the avenues under the signs in City Heights and North Park, Third Avenue's shops in Chula Vista, downtown's blocks under 45 m.
 - The districts' names are not on the map screen yet.
