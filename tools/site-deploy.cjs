@@ -5,6 +5,7 @@
 // some hundred files the queue stands still until each file times out. Here each answer is read to its end, 16 files at a time.
 const { execSync } = require('child_process'), fs = require('fs'), path = require('path');
 const T = path.resolve(fs.realpathSync(execSync('command -v firebase', { shell: '/bin/sh' }).toString().trim()), '../../..'), fb = require(T), { Uploader } = require(T + '/lib/deploy/hosting/uploader.js'), cwd = path.resolve(process.argv[2] || path.join(__dirname, '..'));
+{ const r = require('child_process').spawnSync(process.execPath, [path.join(cwd, 'tools/bake/stamp.mjs'), cwd], { encoding: 'utf8' }); if (r.status) { console.error('assets/bake/ was not made from these files (run tools/bake/bake.mjs on them, then build the packs): ' + r.stdout + r.stderr); process.exit(1); } } // (players would get yesterday\'s land under today\'s roads)
 let n = 0, bytes = 0; const log = s => console.log(new Date().toTimeString().slice(0, 8), s);
 Uploader.prototype.uploadHandler = async function (hash) {
   const f = this.hashMap[hash], size = this.sizeMap[f] || 0, c = new AbortController(), t = setTimeout(() => c.abort(), 60000 + size / 20); // (50 kB/s is slow enough)

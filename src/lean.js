@@ -1,8 +1,8 @@
 // What the page and the graphics card keep. A Mac with 8 GB ran out of memory loading 0.16.0 (the graphics process alone
 // reached 5 GB), and what didn't fit wasn't drawn: the ground first. Three things here, all of them seen in tools/perf/census.js:
 //   capPictures(THREE, renderer, px)   a picture over px a side goes to the card smaller (three shrinks what is over the card's own
-//                                      limit; the limit it is told is px for pictures, twice that for canvases with lettering). A
-//                                      texture with userData.whole is left alone. renderer.capabilities.maxSheet: the card's true limit
+//                                      limit; the limit it is told is px for pictures, at least 2048 for canvases, which have the lettering). A
+//                                      texture with userData.whole is left alone, one with userData.px may be that large. renderer.capabilities.maxSheet: the card's true limit
 //   leanLoader(THREE, gltfLoader)      a model's pictures as <img>: the browser keeps the file and lets its pixels go, where an
 //                                      ImageBitmap held them for good (330 MB)
 //   dropPixels(texture)                a data texture nothing reads again: its bytes go once they are on the card
@@ -12,11 +12,11 @@ export function capPictures(THREE, renderer, px) {
   const C = renderer.capabilities, real = C.maxSheet = C.maxTextureSize; if (!px || px >= real) return; let limit = real;
   const d = Object.getOwnPropertyDescriptor(THREE.Texture.prototype, 'image'); // three asks for the picture, then for the limit: the first says which limit it is
   Object.defineProperty(THREE.Texture.prototype, 'image', { configurable: true, set: d.set, get() { const im = this.source.data; limit = real;
-    if (im && !this.userData.whole) { if ((typeof HTMLImageElement !== 'undefined' && im instanceof HTMLImageElement) || (typeof ImageBitmap !== 'undefined' && im instanceof ImageBitmap)) limit = px; else if (typeof HTMLCanvasElement !== 'undefined' && im instanceof HTMLCanvasElement) limit = px * 2; } return im; } });
+    if (im && !this.userData.whole) { if ((typeof HTMLImageElement !== 'undefined' && im instanceof HTMLImageElement) || (typeof ImageBitmap !== 'undefined' && im instanceof ImageBitmap)) limit = Math.max(px, this.userData.px || 0); else if (typeof HTMLCanvasElement !== 'undefined' && im instanceof HTMLCanvasElement) limit = Math.max(2048, px * 2); } return im; } });
   Object.defineProperty(C, 'maxTextureSize', { configurable: true, get: () => limit });
 }
-export function leanLoader(THREE, loader) {
-  loader.register(parser => { const T = new THREE.TextureLoader(parser.options.manager); T.setCrossOrigin(parser.options.crossOrigin); T.setRequestHeader(parser.options.requestHeader); parser.textureLoader = T; return { name: 'lean_pictures' }; }); return loader;
+export function leanLoader(THREE, loader, px = 0) { // px: these pictures may be that large (people's: their faces come close)
+  loader.register(parser => { const T = new THREE.TextureLoader(parser.options.manager); T.setCrossOrigin(parser.options.crossOrigin); T.setRequestHeader(parser.options.requestHeader); if (px) { const load = T.load; T.load = (u, ok, ...r) => load.call(T, u, t => { t.userData.px = px; ok && ok(t); }, ...r); } parser.textureLoader = T; return { name: 'lean_pictures' }; }); return loader;
 }
 export function dropPixels(t) { const f = t.onUpdate; t.onUpdate = function (x) { if (f) f.call(this, x); t.onUpdate = null; if (t.image && t.image.data) t.image.data = null; }; return t; }
 export async function packCanvas(renderer, t) {

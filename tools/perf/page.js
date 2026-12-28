@@ -22,6 +22,7 @@ window.__bench = (() => {
   const unseen = n => { const R = g.renderer, f = R.render; R.render = (s, c) => { if (s !== g.scene) f.call(R, s, c); }; /* (the sky's light map and the clouds still go on) */ try { return step(n); } finally { R.render = f; } };
   let where = null;
   // to a view, stepped until what streams in there has stopped changing: how long that took in work, and its worst step
+  const goTo = p => { VIEWS.there = () => p; return go('there'); }; // anywhere: { x, z, rot }
   async function go(name) {
     await enter(); const p = VIEWS[name](); where = p; g.hour = 13; GL.reset(); let sum = 0, worst = 0;
     g.placeAt({ x: p.x, z: p.z, rot: p.rot || 0 }); let same = 0, last = '', n = 0; const t0 = performance.now();
@@ -82,5 +83,5 @@ window.__bench = (() => {
   // (the eye adapts over seconds; a shot has a few frames, so its exposure is set at once from what the first one drew. Without it every picture came out at the wrong brightness)
   async function shot(n = 1) { step(3, 1 / 60); GL.skip = false; try { step(1, 1 / 60); if (g.POST && g.POST.R) g.POST.R.reset(); step(n, 1 / 60); return g.renderer.domElement.toDataURL('image/jpeg', 0.9); } finally { GL.skip = true; } }
   const load = () => { const m = n => { const e = performance.getEntriesByName(n)[0]; return e ? r1(e.startTime / 1000) : 0; }, res = performance.getEntriesByType('resource'); return { readyS: m('pao:ready'), allS: m('pao:later'), programs: GL.prog.n, files: res.length, MB: r1(res.reduce((a, e) => a + (e.encodedBodySize || 0), 0) / MB), bufMB: r1(GL.mem.buf / MB), texMB: r1(GL.mem.tex / MB), rtMB: r1(GL.mem.rb / MB), longTasksS: r1(g.prof.tasks.reduce((a, t) => a + t.ms, 0) / 1000) }; };
-  return { VIEWS, go, measure, drive, shot, load, step, enter, textures };
+  return { goTo, VIEWS, go, measure, drive, shot, load, step, enter, textures };
 })(); 0
