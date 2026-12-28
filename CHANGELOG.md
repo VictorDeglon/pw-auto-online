@@ -65,6 +65,12 @@ update you ship**, and add an entry here at the same time:
   median's turn lane where there is one, and don't make turns the signs ban.
 - **Running the right way:** a frightened walker turns and runs back along their own sidewalk instead of jumping to
   the one across the street. Someone at a shop door runs inside, and in a park they run to the far side.
+- **Into the game without a hitch:** joining and building the place you'll stand happen side by side behind one cover with a
+  way back, the camera settles in behind you, and you never arrive in a wall, a car, a road, a lake or another player.
+- **A connection that lets go:** a server that doesn't answer gives you the menu and the reason instead of a frozen
+  screen, a dropped line gets you back in where you stood, and leaving never waits.
+- **Links to a server:** `?join=asgard` takes a friend straight there, and signing in on a new computer no longer forgets
+  the server you picked.
 
 ## 0.15.0 (2026-12-25) Dry Season
 

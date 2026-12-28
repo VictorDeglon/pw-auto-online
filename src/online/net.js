@@ -20,6 +20,7 @@ if (CFG && !NK) { const iv = setInterval(async () => { if (await reachable(CFG))
 export const NET = impl.NET, HOME = impl.HOME, ACCOUNT = impl.ACCOUNT || null, PRO = impl.PRO || null;
 export const on = impl.on, serverNow = impl.serverNow, explain = impl.explain, initNet = impl.initNet, watchServers = impl.watchServers;
 export const ping = impl.ping, validName = impl.validName, join = impl.join, unpack = impl.unpack;
+export const cancelJoin = impl.cancelJoin || (() => { }); // call off a join under way: it ends with { ok: false, off: true }
 export const leave = LOCAL ? (...a) => { LOCAL.stop(); return impl.leave(...a); } : impl.leave;
 // in a local crew-garage world your position stays here (the others would see you 90 km east of town)
 export const sendState = LOCAL ? (st, skin) => { if (!LOCAL.inWorld) impl.sendState(st, skin); LOCAL.state(st, skin); } : impl.sendState;

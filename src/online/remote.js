@@ -13,7 +13,7 @@ import { shownName } from './shown.js';
 
 const R = new Map(); // uid -> remote
 export const REMOTES = R;
-const LERP = 12, DRAW = 650, TAG = 140, AIR_DRAW = 6000; // smoothing rate; draw distance (m); name tag distance (m); aircraft are seen from far
+const LERP = 12, DRAW = 650, TAG = 140, AIR_DRAW = 6000, LOOK_MS = 2500; // smoothing rate; draw distance (m); name tag distance (m); aircraft are seen from far
 
 // name tag with a health bar under the name; redrawn when their health changes
 function drawTag(s, text, color, hp) {
@@ -48,15 +48,16 @@ async function add(d) {
   if (rem.again) { rem.again = false; reskin(rem); } // their avatar came in while the stand-in was being made
   ctx.notify(`<b>${esc(shownName(rem.name, rem.id, rem.skin))}</b> is in town.`, '', 3500);
 }
-// keeps the old body (if any) on screen until the new one is ready. Someone who just arrived shows at once: if their
-// avatar isn't loaded here yet (a download from the asset host can take a while, or stall) they're a stand-in until
-// it is, then their own look (reskin); wait: a skin change, where the old body stays up meanwhile
+// keeps the old body (if any) on screen until the new one is ready. Someone who just arrived shows as soon as their
+// avatar is loaded here; one that takes longer than LOOK_MS (the asset host can be slow, or stall) has a stand-in until
+// it's in, then their own look (reskin); wait: a skin change, where the old body stays up meanwhile
 async function spawnPed(rem, wait) {
   const { THREE } = ctx;
   let avatar = rem.skin && HUMANS.ready && !RESERVED.has(splitSkin(rem.skin).avatar) ? rem.skin : null; // nobody online can wear a story character's skin (their look rides along: src/wardrobe.js)
   if (avatar && !HUMANS.proto.has(splitSkin(avatar).avatar)) {
     if (wait) { if (!(await ensureAvatar(avatar))) avatar = null; }
-    else { const want = avatar; avatar = null; ensureAvatar(want).then(ok => { if (ok && R.get(rem.id) === rem && rem.skin === want) reskin(rem); }); }
+    else { const want = avatar, got = ensureAvatar(want), ok = await Promise.race([got, new Promise(r => setTimeout(r, LOOK_MS, null))]); // seen once, as themselves, when that doesn't take long
+      if (!ok) avatar = null; if (ok === null) got.then(y => { if (y && R.get(rem.id) === rem && rem.skin === want) reskin(rem); }); }
   }
   const p = new ctx.Ped(rem.st.x, rem.st.z, { remote: true, look: { kind: 'civ', avatar, gun: false } });
   if (ctx.renderer && ctx.renderer.compileAsync) { // compile the new body's shaders off the frame before it shows (a skin swap used to hitch); never waits long

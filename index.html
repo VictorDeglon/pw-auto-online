@@ -793,6 +793,8 @@ import { brandLogo, brandKeyOf } from './src/world/plazas/brands.js';
 import { createTracks } from './src/world/tracks.js';
 import { updateBeacons } from './src/online/beacons.js';
 import { createCarMark } from './src/ui/carmark.js'; // your parked car's dust marker
+import { RESERVED } from './src/reserved.js';
+import { createArrival } from './src/arrival.js'; // from the click to standing in the world (docs/joining.md)
 import { COVER } from './src/ui/cover.js'; // covers the view while the place you're going is still being built
 import { createOuter } from './src/world/outer.js';
 import { drawFog, fogSeen, fogOpenAll, FOG } from './src/ui/fog.js'; // map discovery (fog of war); online, the whole map
@@ -892,7 +894,7 @@ try {
 } catch (e) { }
 clock.init(save.clock);
 function persist() {
-  if (worldReady && running && !player.dead && !worldHold && !GAMES.inside) { // solo and online each keep their own place (STYLE.md, "Where you start")
+  if (worldReady && running && !player.dead && !worldHold && !ARRIVE.on && !GAMES.inside) { // solo and online each keep their own place (STYLE.md, "Where you start")
     const v = player.inCar && !player.inCar.dead && !player.inCar.isCop ? player.inCar : null, m = MYCAR.v && !MYCAR.v.removed && !MYCAR.v.dead ? MYCAR.v : null, c = v || m;
     const at = { x: +player.pos.x.toFixed(2), z: +player.pos.z.toFixed(2), rotY: +player.rotY.toFixed(3), car: c && !(c.tommy && !c.ownedId && !online) ? { type: c.type, tint: c.tint, model: c.m && c.m.model || undefined, tommy: !!c.tommy, owned: c.ownedId || undefined, health: Math.round(c.health) } : null }; // (solo, Tommy's starter gets towed: src/story/story.js)
     pinLazy(online ? 'online' : 'solo', at.x, at.z); // (the other mode's start stays built)
@@ -4997,8 +4999,8 @@ function outerRoads(core) {
 }
 let CLIFFS = null; const cliffKit = () => CLIFFS || (CLIFFS = { mat: cliffMaterial(THREE, graniteScans(THREE).U, GFX.id === 'low' ? { sink: 7, sun: 0 } : GFX.id === 'medium' ? { sink: 11, sun: 4 } : undefined), weeds: crackWeeds(THREE) }); // bare rock (src/world/cliffs.js)
 const OUTER = createOuter({ budget: bgBudget,
-  THREE, scene, M, ROAD_SCALE, roadWidth, lanesOf: LANES ? (t, w, ow, mph) => t > 5 ? null : section(recordFromWidth(t, w, ow), t, { town: t >= 2, fast: (mph || 0) >= 50 }) : null, exag, HBASE: () => HBASE, focus: () => focusPos(),
-  view: () => GFX.view, longRoad: p => polyLen(p) > LONG_ROAD, reachOf: p => reachOf(p), chunkOff: (c, x, z, r) => chunkOff(c, x, z, r), lodNear: () => LOD_NEAR, lodFine: () => LOD_FINE, lodBld: () => LOD_BLD, lodVis: (m, near, fine, bld) => lodVis(m, near, fine, bld), shadowNear: () => SHADOW_NEAR, hurry: () => !!worldHold, idle: () => !running,
+  THREE, scene, M, ROAD_SCALE, roadWidth, lanesOf: LANES ? (t, w, ow, mph) => t > 5 ? null : section(recordFromWidth(t, w, ow), t, { town: t >= 2, fast: (mph || 0) >= 50 }) : null, exag, HBASE: () => HBASE, focus: () => ARRIVE.focus || focusPos(), // (on the way into a game, or about to be: round where it starts)
+  view: () => GFX.view, longRoad: p => polyLen(p) > LONG_ROAD, reachOf: p => reachOf(p), chunkOff: (c, x, z, r) => chunkOff(c, x, z, r), lodNear: () => LOD_NEAR, lodFine: () => LOD_FINE, lodBld: () => LOD_BLD, lodVis: (m, near, fine, bld) => lodVis(m, near, fine, bld), shadowNear: () => SHADOW_NEAR, hurry: () => !!worldHold || ARRIVE.on, idle: () => !running,
   inCorePhoto, coreTerrainAt, coreMeshAt, newChunk, meshChunk, meshChunkSteps, setSink: (ch, tint = null) => { CHUNK_SINK = ch; TILE_TINT = tint; }, tintOf: t => curbTints({ roads: t.edges.map(e => [e.name, e.t, e.w, e.p]), shops: shopMiddles(t.blds), cuts: t.rs.cuts || [], corners: t.rs.corners || [], hw: (ri, s) => t.rs.hw(ri, s), seed: (t.i * 7919 + t.j * 104729 & 0x3fffffff) + 11 }),
   holdPolys: list => { POLY_HOLD = list; }, releasePolys,
   paveRoad: (t, w, p, rd) => paveRoad(t, w, p, rd), paveRoadSteps: (t, w, p, rd) => outerPave(t, w, p, rd), bridgeMat: () => BRIDGES && BRIDGES.mat, scans: () => SURF && SURF.T, cliffs: () => cliffKit(), cones: (t, kit) => outerCones(t, kit), mark: (ri, rs, x, z, tx, tz, polys, col, lift) => { PAVE_DECK = rs.spans && rs.spans[ri] ? ri : -1; DECK_RS = rs; PAINT.fig(chunkAt(x, z).line, x, z, tx, tz, polys, col, lift); PAVE_DECK = -1; DECK_RS = null; }, addRails: rails => addRails(rails), paveCorner: c => paveCorner(c), paveMedian: m => paveMedian(m), paveFill: f => paveFill(f), // rd: { rs, ri } the tile's road surface
@@ -6507,7 +6509,7 @@ Object.defineProperty(player, 'ammo', { get() { return this.arsenal.pistol | 0; 
 // Haggler: part of what you spend in shops comes back
 function haggle(n) { const r = skill('haggler'); if (r && n > 0) save.money += Math.round(n * 0.04 * r); }
 function hurtPlayer(amt, src) {
-  if (player.dead || CH.god || simTime < (player.shieldUntil || 0)) return; // Comeback: a short shield after respawning
+  if (player.dead || CH.god || ARRIVE.on || simTime < (player.shieldUntil || 0)) return; // Comeback: a short shield after respawning
   amt *= 1 - 0.05 * skill('tough');
   if (skill('guardian') && COMPANIONS.some(c => c.state !== 'dead' && hyp(c.pos.x - player.pos.x, c.pos.z - player.pos.z) < 15)) amt *= 0.85; // Guardian
   if (player.evasive && (src === 'gun' || src === 'pvp') && Math.random() < 0.5) return; // a roll or slide can make them miss
@@ -7246,6 +7248,36 @@ function startSpot(mode) {
   if (validSpot(sp)) return { x: sp.x, z: sp.z, rot: sp.rotY || 0, car: sp.car || null };
   return { x: spawnPt.x, z: spawnPt.z, rot: spawnPt.rot, car: mode === 'online' ? { type: 'sports', tint: 0xf0b23a, tommy: true, health: 100 } : null, first: true }; // online, Tommy's gold car is everyone's starter; solo, the story has it towed
 }
+function offStreet(sp) { // left in a car in the road: stand on the nearer sidewalk
+  const ne = nearestEdge(sp.x, sp.z, 30, e => e.t >= 1 && e.t <= 5); if (!ne || ne.dist >= edges[ne.e].w / 2 + 0.4) return sp;
+  const o = walkOff(edges[ne.e]), sd = Math.sign(-ne.tz * (sp.x - ne.x) + ne.tx * (sp.z - ne.z)) || 1; return Object.assign({}, sp, { x: ne.x - ne.tz * o * sd, z: ne.z + ne.tx * o * sd });
+}
+// somewhere a person can stand: off the road, gentle dry ground, nothing solid, no car and nobody there already
+const _std = { x: 0, y: 0, z: 0 };
+function standable(x, z) {
+  if (offLimits(x, z, 0.3)) return false;
+  const y = heightAt(x, z); if (waterOver(x, z, y) !== null) return false;
+  for (const [a, b] of [[0.6, 0], [-0.6, 0], [0, 0.6], [0, -0.6]]) if (Math.abs(heightAt(x + a, z + b) - y) > 0.6) return false;
+  _std.x = x; _std.y = y; _std.z = z; collideCircle(_std, 0.42, true, y); if (hyp(_std.x - x, _std.z - z) > 0.01) return false;
+  for (const v of vehicles) { if (v.removed || v.hidden) continue; const dx = x - v.pos.x, dz = z - v.pos.z; if (Math.abs(dx * v.fx + dz * v.fz) < v.spec.L / 2 + 0.6 && Math.abs(dx * v.fz - dz * v.fx) < v.spec.W / 2 + 0.6) return false; }
+  for (const p of peds) if (!p.removed && !p.remote && hyp(p.pos.x - x, p.pos.z - z) < 0.9) return false; // (the other players: others, below)
+  return true;
+}
+// ---- the way into a game, from the click to having control (src/arrival.js; the whole flow: docs/joining.md)
+const CALM = matchMedia('(prefers-reduced-motion: reduce)'), AVIEW = { dist: 0, pitch: 0 }; let planT = 0;
+const ARRIVE = createArrival({ cover: COVER,
+  spot: mode => { const s = startSpot(mode); pinLazy(mode === 'online' ? 'online' : 'solo', s.x, s.z); return s; },
+  home: () => ({ x: spawnPt.x, z: spawnPt.z, rot: spawnPt.rot }), step: offStreet, ok: standable, ground: (x, z) => heightAt(x, z), street: (x, z) => sidewalkNear(x, z),
+  built: sp => OUTER.builtAt(sp.x, sp.z) && areaBuilt(sp.x, sp.z, 220),
+  build: sp => { OUTER.update(0.016); const t = performance.now(); if (t - planT > 250) { planT = t; planLazy(sp.x, sp.z, 260); } updateLazy(25); },
+  others: () => [...NET.players.values()].filter(v => v.p && (v.g || '') === NET.world).map(v => v.p),
+  look: () => { const w = splitSkin(SHELL.profile.skin || '').avatar; return w && HUMANS.ready && !RESERVED.has(w) && player.rig.avatar !== w ? wearSkin(SHELL.profile.skin) : null; }, // your own look, when it wasn't in at load
+  leaving: mode => { if (running) persist(); keys.clear(); mouseDown = rightDown = false; planT = 0; if (mode === 'online') { resetWorld(); homeHp = 100; } }, // the game under way keeps its place; what the room says from here on is about the new one
+  view: k => { // the camera comes in behind you: a little back and up at first. It lets go of whatever you move yourself
+    const d = CALM.matches ? 6.5 : lerp(9, 6.5, k), p = CALM.matches ? 0.12 : lerp(0.26, 0.12, k);
+    if (!k) { camera.fov = BASE_FOV; camera.updateProjectionMatrix(); } else if (player.inCar) return;
+    if (!k || cam.dist === AVIEW.dist) cam.dist = d; if (!k || cam.pitch === AVIEW.pitch) cam.pitch = p; AVIEW.dist = d; AVIEW.pitch = p;
+  } });
 // put the player on foot at a spot, with the car they left in parked beside them. Far out in the county the move
 // waits (held) until the ground there is built; the loading cover stays up meanwhile (COVER), so it's never a void.
 function placeAt(sp) {
@@ -7254,9 +7286,8 @@ function placeAt(sp) {
   if (MYCAR.v && !MYCAR.v.removed && MYCAR.v.driver !== 'player') MYCAR.v.remove();
   MYCAR.v = null;
   if (sp.car && sp.car.tommy) for (const v of vehicles.slice()) if (v.tommy) v.remove();
-  { const ne = nearestEdge(sp.x, sp.z, 30, e => e.t >= 1 && e.t <= 5); // left in a car in the road: stand on the nearer sidewalk
-    if (ne && ne.dist < edges[ne.e].w / 2 + 0.4) { const o = walkOff(edges[ne.e]), sd = Math.sign(-ne.tz * (sp.x - ne.x) + ne.tx * (sp.z - ne.z)) || 1; sp = Object.assign({}, sp, { x: ne.x - ne.tz * o * sd, z: ne.z + ne.tx * o * sd }); } }
-  player.pos.set(sp.x, heightAt(sp.x, sp.z), sp.z); player.rotY = sp.rot; cam.yaw = sp.rot + Math.PI; cam.pitch = 0.12; player.air = 0; player.vy = 0; player.fling = null;
+  sp = offStreet(sp);
+  player.pos.set(sp.x, heightAt(sp.x, sp.z), sp.z); player.pos.y = playerGround(sp.x, sp.z); player.rotY = sp.rot; cam.yaw = sp.rot + Math.PI; cam.pitch = 0.12; player.air = 0; player.vy = 0; player.fling = null;
   if (sp.x > B.minx && sp.x < B.maxx && sp.z > B.minz && sp.z < B.maxz && !areaBuilt(sp.x, sp.z, 220)) COVER.until(buildLazyNear(sp.x, sp.z, 260)); // the streets round you first (pinned start spots are built already)
   const car = sp.car; if (car && CAR[car.type]) {
   const c = curbBeside(sp, 7) || { x: sp.x + Math.cos(sp.rot) * 3.5, z: sp.z - Math.sin(sp.rot) * 3.5, rot: sp.rot };
@@ -7435,7 +7466,7 @@ const keys = new Set(); let aimLock = false, scope = 0, emote = null, emoteT = 0
 let mouseDown = false, rightDown = false, locked = false, running = false, paused = false, lockAskT = 0;
 const cam = { yaw: Math.PI, pitch: 0.28, dist: 6.5, lastMouse: -10 };
 addEventListener('keydown', e => {
-  if (!running || SHELL.isChatOpen() || !$('menu').hidden || !$('namebox').hidden) return;
+  if (!running || ARRIVE.held || SHELL.isChatOpen() || !$('menu').hidden || !$('namebox').hidden) return;
   if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && e.code !== 'Escape') return; // typing in a box (the dealer's search) isn't playing
   if (!paused) CHEAT.key(e); // the cheat sheet's phrase typed straight on the keyboard (src/ui/cheats.js)
   if (!paused && !mapOpen && !garageOpen && !travelOpen && !CHEAT.open) {
@@ -8353,12 +8384,17 @@ function arrive(T) {
 
 // far away in the outer world: wait (held where you're going) until its tiles are built, then finish the move
 let worldHold = null;
-function holdFor(x, z, then) { worldHold = { x, z, then, t: 0 }; COVER.show('Loading the area'); } // covered until it's there: never a void of sky and haze
-function updateHold(dt) {
-  const H = worldHold; if (!H) return; H.t += dt;
+const HOLD_MS = 20000; // a place that isn't there by then: back where you were, and told so
+function holdFor(x, z, then) { const f = focusPos(); worldHold = { x, z, then, at: performance.now(), from: [f.x, f.y, f.z] }; COVER.show('Loading the area'); } // covered until it's there: never a void of sky and haze
+function updateHold() {
+  const H = worldHold; if (!H) return;
   const v = player.inCar, y = heightAt(H.x, H.z) + 2;
   if (v) { v.pos.set(H.x, y, H.z); v.vel.set(0, 0); player.pos.copy(v.pos); } else { player.pos.set(H.x, y, H.z); player.air = 0; }
-  if ((OUTER.builtAt(H.x, H.z) && areaBuilt(H.x, H.z, 150)) || H.t > 30) { worldHold = null; COVER.hide(); H.then(); }
+  if (OUTER.builtAt(H.x, H.z) && areaBuilt(H.x, H.z, 150)) { worldHold = null; COVER.hide(); H.then(); }
+  else if (performance.now() - H.at > HOLD_MS) {
+    worldHold = null; COVER.hide(); player.pos.set(...H.from); player.air = 0; if (v) { v.pos.set(...H.from); settleCar(v); player.pos.copy(v.pos); }
+    notify('That part of the map isn’t loading. You’re back where you were.', 'red', 5000);
+  }
 }
 // jump anywhere (the travel menu, tests): onto the nearest street, once that part of the world is there
 function teleport(x, z, name) { arrive({ name: name || streetAt(x, z) || 'Somewhere', x, z, road: true }); }
@@ -10152,7 +10188,7 @@ function updateCamera(dt) {
   C.x = f.x; C.y = f.y; C.z = f.z; C.yaw = cam.yaw; C.pitch = cam.pitch; C.aspect = camera.aspect; C.fov = camera.fov; C.mine = inCar || null; C.room = room; C.car = !!inCar || craft;
   if (C.car) { const long = inCar ? Math.max(0, inCar.spec.L - 5.2) * 0.7 : 0; dist = craft ? cam.dist : (cam.dist < 6 ? 5 : 7.8) + long + clamp(inCar.vel.length() * 0.06, 0, 2.8); if (inn) dist = Math.min(dist, 5); C.eye = inCar ? (cam.dist < 6 ? 1.7 : 2) + Math.min(1.4, long * 0.3) : 1.65; C.side = 0; C.lift = 0.2; C.r = 0.3; C.rate = craft ? 18 : 10; C.lag = craft ? 8 : 3; }
   else { const k = clamp(cam.dist / 6.5, 1, 3); dist = aiming ? (scope ? 1.4 : inn ? CAMFOOT.aimRoom : CAMFOOT.aim) : inn ? CAMFOOT.room : (player.speed > 5 ? CAMFOOT.run : CAMFOOT.walk) * k; C.eye = player.dead ? 0.5 : player.crouch ? CAMHEAD - 0.42 : CAMHEAD; C.side = player.dead ? 0 : aiming ? CAMFOOT.sideAim : inn ? CAMFOOT.sideRoom : CAMFOOT.side; C.lift = 0.1; C.r = CAMFOOT.r; C.rate = 14; C.lag = 0.3; }
-  C.dist = dist; FOLLOW.step(dt, C); camera.position.set(FOLLOW.x, FOLLOW.y, FOLLOW.z); camera.lookAt(FOLLOW.x + FOLLOW.lx, FOLLOW.y + FOLLOW.ly, FOLLOW.z + FOLLOW.lz);
+  C.dist = dist; if (ARRIVE.phase === 'draw') FOLLOW.cut(); FOLLOW.step(dt, C); camera.position.set(FOLLOW.x, FOLLOW.y, FOLLOW.z); camera.lookAt(FOLLOW.x + FOLLOW.lx, FOLLOW.y + FOLLOW.ly, FOLLOW.z + FOLLOW.lz);
   if (camera.near !== FOLLOW.near) { camera.near = FOLLOW.near; camera.updateProjectionMatrix(); }
   { const own = !C.car && !player.dead; if (own && FOLLOW.hide) { if (player.rig.g.visible) { player.rig.g.visible = false; cam.hid = true; } } else if (cam.hid) { cam.hid = false; if (!C.car) player.rig.g.visible = true; } } // (right behind your eyes: your own body would fill the picture)
   if (POST.R) { POST.R.dof.focus = camera.position.distanceTo(_dofV.set(f.x, FOLLOW.head, f.z)); POST.R.dof.k = 0; POST.R.dof.floor = 70; } // no depth of field in play: the hills stay as sharp as the road (the showroom keeps its soft background)
@@ -10639,6 +10675,7 @@ function tick(rdt) {
   TUNE.glow(player.inCar, nightAmount);
   scaleStep(rdt);
   if (!worldReady) return;
+  if (ARRIVE.tick()) return; // on the way into a game, the ground there still building (ARRIVE does that): nothing to draw behind the cover
   PROF.mark('pre'); if (NATURE.veg) NATURE.veg.update(rdt, camera, sun, SKYENV ? vegHemi : hemi); if (NATURE.skirts) NATURE.skirts.update(rdt, camera); if (NATURE.scree) NATURE.scree.update(camera.position.x, camera.position.z); if (NATURE.roadside) NATURE.roadside.update(camera.position, bgBudget(1.5)); if (NATURE.cliffs) NATURE.cliffs.update(camera.position.x, camera.position.z, bgBudget(2.5)); if (NATURE.settle) NATURE.settle.update(camera); PROF.mark('veg');
   WATER_T.value += rdt; updateBoats(rdt);
   if (NATURE.gc) { const v = player.inCar; if (NATURE.gc.month !== clock.month) NATURE.gc.season(NATURE.gc.month = clock.month); NATURE.gc.update(camera, grassPushes(v)); }
@@ -10665,7 +10702,7 @@ function tick(rdt) {
     visT -= rdt; if (visT <= 0) { visT = 1; updateChunkVisibility(cx, cz); }
     // where a solo and an online game start, built a little each frame while you're on the menu, so going in is
     // instant; once they're there the menu does no world work at all
-    if (worldReady && (!OUTER.builtAt(player.pos.x, player.pos.z) || lazyQueue.length || lazyJob)) { OUTER.update(rdt); updateLazy(3); }
+    { const f = ARRIVE.focus || player.pos; if (!OUTER.builtAt(f.x, f.z) || lazyQueue.length || lazyJob) { OUTER.update(rdt); updateLazy(3); } }
     if ($('menu').hidden) drawFrame(); return; // the main menu's painting (src/ui/sunset.css) covers the screen: the town under it was a whole frame drawn for nothing
   }
   // in play the mouse is captured and hidden; in any menu it's free and shown. Esc in play pauses (pointerlockchange);
@@ -10682,7 +10719,7 @@ function tick(rdt) {
   const dt = rdt * timeScale; simTime += dt;
   PROF.mark('dust'); const tOut = performance.now(); OUTER.update(rdt); const usedOut = performance.now() - tOut; PROF.mark('outer');
   { const tL = performance.now(); updateLazy(worldHold ? 30 : Math.max(0.5, Math.min(bgBudget(lazyQueue.length > 6 ? 6 : 4), (lazyQueue.length > 6 ? 6 : 4) - usedOut * 0.5))); STREAM_MS += usedOut + performance.now() - tL; } PROF.mark('lazy'); /* streaming shares the frame: what the outer tiles took, the core's chunks give up */ cullCore(rdt); PROF.mark('cull'); // the world streams first: nothing else in the frame can hold it up
-  updatePlayer(CH.slowmo && !player.dead ? rdt : dt); PROF.mark('player'); if (PILOT && !player.dead) PILOT.update(CH.slowmo ? rdt : dt); updateArsenal(dt); updateGun(dt); PROF.mark('arsenal'); updateCheats(dt); updateNukeWaves(); updateGore(dt); if (!JET.on && JET.abandoned > 0) updateJet(dt); updateScore(rdt); PROF.mark('score'); const t0 = performance.now(); updateNetTraffic(); updateNetPeds(); trafficPre(dt); PROF.mark('trafficPre'); updateVehicles(dt); trafficTime(performance.now() - t0);
+  if (ARRIVE.held) keys.clear(); updatePlayer(CH.slowmo && !player.dead ? rdt : dt); if (ARRIVE.held && ARRIVE.at) { player.pos.x = ARRIVE.at.x; player.pos.z = ARRIVE.at.z; } /* (arriving: you stay put until you have control) */ PROF.mark('player'); if (PILOT && !player.dead) PILOT.update(CH.slowmo ? rdt : dt); updateArsenal(dt); updateGun(dt); PROF.mark('arsenal'); updateCheats(dt); updateNukeWaves(); updateGore(dt); if (!JET.on && JET.abandoned > 0) updateJet(dt); updateScore(rdt); PROF.mark('score'); const t0 = performance.now(); updateNetTraffic(); updateNetPeds(); trafficPre(dt); PROF.mark('trafficPre'); updateVehicles(dt); trafficTime(performance.now() - t0);
   PROF.mark('vehicles'); updatePeds(dt); updateCrowd(dt); if (online) { updateRemotes(dt); updateWorld(dt); } updatePolice(dt); updatePopulation(dt); sfLod(); SKIDS.update(simTime); RUTS.update(simTime); if ((sfTickT += dt) > 1) { sfTickT = 0; SF.tick(performance.now()); sfSwap(); } if (!GAMES.inside) { const f = focusPos(); sfPlacer().update(f.x, f.z, dt); } updatePickups(dt); updateJob(dt); updateStory(dt); updateGps(dt); PROF.mark('peds+police'); updateWeather(dt); PROF.mark('weather');
   updatePlanes(dt, keys, cam, mouseDown);
   MILITARY.update(dt);
@@ -10702,7 +10739,7 @@ function tick(rdt) {
   if (PARK && !WORLD.following) PARK.update(dt, focusPos());
   PROF.mark('plaza+park'); sigT -= rdt; if (sigT <= 0) { sigT = 0.1; updateSignals(); }
   smoke.update(dt); fire.update(dt); updateChimneys(dt); chimSmoke.update(dt); NUKE_FX.update(rdt, skyU.horizon.value);
-  PROF.mark('fx'); updateHold(rdt); updateCamera(rdt); updateBubbles(rdt); updateHud(rdt); PROF.mark('hud'); drawMinimap(); PROF.mark('minimap'); updateBeacons(rdt);
+  PROF.mark('fx'); updateHold(); updateCamera(rdt); updateBubbles(rdt); updateHud(rdt); PROF.mark('hud'); drawMinimap(); PROF.mark('minimap'); updateBeacons(rdt);
   if (MYCAR.v && (MYCAR.v.removed || MYCAR.v.dead || player.inCar === MYCAR.v)) MYCAR.v = null; // back in it (or it's gone): no more marker
   CARMARK.update(camera, MYCAR.v && running && !paused && $('menu').hidden && !worldHold ? MYCAR.v : null, player.pos);
   const f = focusPos(); visT -= rdt; if (visT <= 0) { visT = 0.5; updateChunkVisibility(f.x, f.z); } if (BKIT) BKIT.update(camera.position.x, camera.position.z, rdt); if (STREETS) STREETS.update(camera.position.x, camera.position.z); PROF.mark('chunkVis');
@@ -11026,7 +11063,7 @@ window.__gtpCam = { FOLLOW, update: updateCamera, room: camRoom, ground: camGrou
 window.__gtpAudit = { M, SURF: () => SURF, TERR, get PADS() { return PADS; }, inParkingLot, collideCircle, meshAt, pedArea, feetAt, edges, walkable, pip, polys, cgrid, ckey, CELL, D, CHUNK, updateChunkVisibility, onSand,
   chimneys: () => ({ cells: CHIMNEYS.size, n: [...CHIMNEYS.values()].reduce((t, v) => t + v.length / 4, 0), share: fireShare(), month: clock.month, live: chimSmoke.life.filter(l => l > 0).length }),
   GFX: () => GFX, PLANT_CLEAR, GARDEN, mapAreas, standAt, builtAt, natAt, inBuilding: (x, z) => ROAD_FIT.inside(x, z) }; // (and for tools/worldcheck/check.js: the preset, the places kept clear of plants, the map's areas, the ground functions)
-window.__gtp = { get STLIFE() { return STLIFE; }, get FORE() { return FORE; }, PRESS, get gps() { return { route: gpsR, line: gps }; }, get lazyLeft() { return lazyQueue.length + (lazyJob ? 1 : 0); }, gun: { GUN, reload: () => reloadGun(), press: (fire, aim) => { mouseDown = !!fire; rightDown = !!aim; }, get shots() { return player.shots | 0; }, take(id, att) { player.arsenal[id] = maxOf(WEAPONS.find(w => w.id === id)); if (att) (save.attach ||= {})[id] = att; player.weapon = WEAPONS.findIndex(w => w.id === id); } }, GAMES, curb: { cars: curbCars, update: dt => updateCurbParking(dt) }, MYCAR, startSpot, placeAt, prof: PROF, get POWER() { return POWER; }, loadPower, get HARBOR() { return HARBOR; }, get CREEKS() { return CREEKS; }, get BRIDGES() { return BRIDGES; }, get WATER() { return WATER; }, EDGE_SPOTS, Vehicle, CAR, settleCar, get ROAD_ENDS() { return ROAD_ENDS; }, OUTER, teleport, openGarage, closeGarage, SHOW, get SALES() { return SALES; }, get GSHOPS() { return GSHOPS; }, get RANGES() { return RANGES; }, SHOP, garageSite, lakeShore, ll, BLD, buildingsNear, SURF: () => SURF, AIRPORT_PLANES, get garageOpen() { return garageOpen; }, get BUILDER() { return BUILDER; }, edgesN: () => edges.length, polysN: () => polys.length, polysAt: i => polys[i], get PARK() { return PARK; }, get INTERIORS() { return INTERIORS; }, get SIGNALS() { return SIGNALS; }, skyU, dentCar, PROPS, fellProp, fallers, get PILOT() { return PILOT; }, FLY, spawnJet, cheat: { handle: t => CHEAT.handle(t), CHEAT, CH, JET, WW, RW, closeMenus, SCORE, nukeAt, nukeBlast, NUKE_FX, BLD_REPAIR: () => rebuilding.length }, busyAt, HOME, NET, WORLD, PROPS, fellProp, toggleMap: () => toggleMap(), toggleTravel: () => toggleTravel(), CHUNK_STATS, POST, get PLAZA() { return PLAZA; }, crowd: { groups, startPullOver, startToCar, campusWant, get campusC() { return campusC; } }, renderer, explosionAt, BLD, FX, collapseBuilding, ACH, openShop: D => openShop(D || DEALERS[0]), closeShop, DEALERS, pctl: { get emote() { return emote; } }, nature: NATURE, player, vehicles, peds, police, keys, cam, toggleCar, crime, setWeather, setWanted, save, persist, heightAt, groundAt, terrainAt, offLimits, boats, LAKES, get ROADS() { return ROADS; }, get DEALER() { return DEALER; }, scene, camera, THREE, chunks, aerPx, ctx, bus, clock, story: storyDebug, setPaused, HGdata: () => ({ HG, HGW, HGH, HBASE }), step: (n, dt) => { for (let i = 0; i < n; i++) tick(dt); }, buildNear: (x, z, r) => buildLazyNear(x, z, r), roofPhoto: i => ({ dark: roofPhotoDark(BLD[i]), colour: roofPhotoColor(BLD[i]) }), stepProf: (n, dt) => { for (let i = 0; i < n; i++) { PROF.start(); tick(dt); PROF.end(); } }, traffic: { inters, signalAspect, lightState, stats: trafficStats, teleport: trafficTeleport, dump: trafficDump, sim: trafficSim, TS, ctlAt, juncs, edges, get n() { return TRAFFIC_N; }, set n(k) { TRAFFIC_N = k; } }, signalAspect, get simTime() { return simTime; }, get hour() { return hour; }, set hour(h) { hour = h; } };
+window.__gtp = { ARRIVE, get STLIFE() { return STLIFE; }, get FORE() { return FORE; }, PRESS, get gps() { return { route: gpsR, line: gps }; }, get lazyLeft() { return lazyQueue.length + (lazyJob ? 1 : 0); }, gun: { GUN, reload: () => reloadGun(), press: (fire, aim) => { mouseDown = !!fire; rightDown = !!aim; }, get shots() { return player.shots | 0; }, take(id, att) { player.arsenal[id] = maxOf(WEAPONS.find(w => w.id === id)); if (att) (save.attach ||= {})[id] = att; player.weapon = WEAPONS.findIndex(w => w.id === id); } }, GAMES, curb: { cars: curbCars, update: dt => updateCurbParking(dt) }, MYCAR, startSpot, placeAt, prof: PROF, get POWER() { return POWER; }, loadPower, get HARBOR() { return HARBOR; }, get CREEKS() { return CREEKS; }, get BRIDGES() { return BRIDGES; }, get WATER() { return WATER; }, EDGE_SPOTS, Vehicle, CAR, settleCar, get ROAD_ENDS() { return ROAD_ENDS; }, OUTER, teleport, openGarage, closeGarage, SHOW, get SALES() { return SALES; }, get GSHOPS() { return GSHOPS; }, get RANGES() { return RANGES; }, SHOP, garageSite, lakeShore, ll, BLD, buildingsNear, SURF: () => SURF, AIRPORT_PLANES, get garageOpen() { return garageOpen; }, get BUILDER() { return BUILDER; }, edgesN: () => edges.length, polysN: () => polys.length, polysAt: i => polys[i], get PARK() { return PARK; }, get INTERIORS() { return INTERIORS; }, get SIGNALS() { return SIGNALS; }, skyU, dentCar, PROPS, fellProp, fallers, get PILOT() { return PILOT; }, FLY, spawnJet, cheat: { handle: t => CHEAT.handle(t), CHEAT, CH, JET, WW, RW, closeMenus, SCORE, nukeAt, nukeBlast, NUKE_FX, BLD_REPAIR: () => rebuilding.length }, busyAt, HOME, NET, WORLD, PROPS, fellProp, toggleMap: () => toggleMap(), toggleTravel: () => toggleTravel(), CHUNK_STATS, POST, get PLAZA() { return PLAZA; }, crowd: { groups, startPullOver, startToCar, campusWant, get campusC() { return campusC; } }, renderer, explosionAt, BLD, FX, collapseBuilding, ACH, openShop: D => openShop(D || DEALERS[0]), closeShop, DEALERS, pctl: { get emote() { return emote; } }, nature: NATURE, player, vehicles, peds, police, keys, cam, toggleCar, crime, setWeather, setWanted, save, persist, heightAt, groundAt, terrainAt, offLimits, boats, LAKES, get ROADS() { return ROADS; }, get DEALER() { return DEALER; }, scene, camera, THREE, chunks, aerPx, ctx, bus, clock, story: storyDebug, setPaused, HGdata: () => ({ HG, HGW, HGH, HBASE }), step: (n, dt) => { for (let i = 0; i < n; i++) tick(dt); }, buildNear: (x, z, r) => buildLazyNear(x, z, r), roofPhoto: i => ({ dark: roofPhotoDark(BLD[i]), colour: roofPhotoColor(BLD[i]) }), stepProf: (n, dt) => { for (let i = 0; i < n; i++) { PROF.start(); tick(dt); PROF.end(); } }, traffic: { inters, signalAspect, lightState, stats: trafficStats, teleport: trafficTeleport, dump: trafficDump, sim: trafficSim, TS, ctlAt, juncs, edges, get n() { return TRAFFIC_N; }, set n(k) { TRAFFIC_N = k; } }, signalAspect, get simTime() { return simTime; }, get hour() { return hour; }, set hour(h) { hour = h; } };
 // ============================================================ menus and online play (src/ui/shell.js, src/online/*)
 let online = false, badgeT = 0, lastHit = null, SENS = 1;
 const INPUT_KEY = 'pw-auto-online-input';
@@ -11067,27 +11104,47 @@ function beginPlay() {
   running = true; last = performance.now(); lockPointer();
   if (player.inCar && radio.on) radioPlay(false);
 }
-function startOffline() {
-  let was = running;
-  if (online) { if (running) persist(); SHELL.leaveServer(); clearRemotes(); resetWorld(); online = false; fogOpenAll(false); was = false; } // from a server straight to free roam: the solo game's own place
-  if (!was) placeAt(startSpot('solo')); beginPlay(); $('pausesrv').textContent = 'FREE ROAM';
-  if (was) return;
-  if (hadSave && save.player) notify(`Welcome back to Poway. Progress restored: <b>$${Math.round(save.money).toLocaleString()}</b>, ${clock.label()}.`, 'green', 6000);
-  else notify(PHS.spawnPoint() ? 'Welcome to <b>Poway Automobile Online</b>. You start at Poway High. Your brother Tommy is waiting out front.' : 'Welcome to <b>Poway Automobile Online</b>. Your gold car is parked at the curb.', 'green', 9000);
-  if (save.rep < -60) notify(`Locals remember you. Reputation: ${repLabel()}.`, 'red', 7000);
+// What a game left you in doesn't come along into the next one: out of the car, the plane or somebody's passenger seat,
+// on your feet, no deputies after you.
+function freshStart() {
+  if (player.ride) endRide(); if (FLY.craft && PILOT) { PILOT.leave(); if (FLY.craft) { if (FLY.craft.b) FLY.craft.b.piloted = false; FLY.craft = null; } } if (player.inPlane) exitPlane(); // (out on a lake: left there)
+  if (JET.on) { leaveJet(); JET.abandoned = 0; if (JET.m) JET.m.visible = false; } leaveCarNow(); CH.fly = false;
+  if (player.dead) { player.dead = false; player.lastStand = false; player.rig.body.rotation.set(0, 0, 0); player.rig.body.position.y = 0; stopOnce(player.rig); $('big').hidden = true; bigTimer = 0; }
+  player.knock = 0; player.seatAnim = null; player.speed = 0; player.rig.g.visible = true; worldHold = null; visT = 0; resetPolice();
 }
-function startOnline(sid, name) {
-  if (running && !online) persist(); // (the solo game's place, before this one takes over)
-  clearRemotes(); resetWorld(); syncRemotes(); online = true; fogOpenAll(true); lastHit = null; homeHp = 100; connectHome(sid, name); // online, everyone has the whole map
-  placeAt(startSpot('online')); // on foot where you last were online (or the front gates), your car parked by you
-  ACH.addTo('servers', sid);
-  beginPlay(); SHELL.serverBadge(); $('pausesrv').textContent = NET.server ? name.toUpperCase() : 'ONLINE';
-  if (job) { job = null; jobBeam.visible = false; $('job').hidden = true; }
-  _np.copy(focusPos()); sendState(netState());
-  notify(`You're on <b>${sid.replace(/^./, c => c.toUpperCase())}</b> as <b>${name}</b>. Other players show on the map. <b>Enter</b> to chat, hold <b>L</b> for the player list.`, 'green', 8000);
+function startOffline() {
+  if (running && !online) { beginPlay(); return; } // (still in it)
+  if (!ARRIVE.begin('solo', { text: 'Loading Poway', back: () => ARRIVE.cancel() })) return;
+  if (online) { SHELL.leaveServer(); clearRemotes(); resetWorld(); online = false; fogOpenAll(false); running = false; } // from a server straight to free roam: the solo game's own place
+  ARRIVE.enter((sp, late) => {
+    freshStart(); placeAt(sp); if (hadSave && save.player) player.health = clamp(save.player.health || 100, 35, 100);
+    beginPlay(); $('pausesrv').textContent = 'FREE ROAM';
+    if (late) notify(LATE, 'red', 7000);
+    if (hadSave && save.player) notify(`Welcome back to Poway. Progress restored: <b>$${Math.round(save.money).toLocaleString()}</b>, ${clock.label()}.`, 'green', 6000);
+    else notify(PHS.spawnPoint() ? 'Welcome to <b>Poway Automobile Online</b>. You start at Poway High. Your brother Tommy is waiting out front.' : 'Welcome to <b>Poway Automobile Online</b>. Your gold car is parked at the curb.', 'green', 9000);
+    if (save.rep < -60) notify(`Locals remember you. Reputation: ${repLabel()}.`, 'red', 7000);
+  });
+}
+const LATE = 'The place you left isn’t loading, so you’re at Poway High’s front gates.';
+function startOnline(sid, name) { // in the room already, the cover up and the place you'll stand building since the click (src/ui/shell.js, attempt)
+  if (!ARRIVE.on) ARRIVE.begin('online', { text: `Joining ${name}` });
+  ARRIVE.enter((sp, late) => {
+    online = true; fogOpenAll(true); lastHit = null; connectHome(sid, name); // online, everyone has the whole map
+    freshStart(); player.health = homeHp; syncRemotes(); // (the others in the room, any not here yet)
+    placeAt(sp); // on foot where you last were online (or the front gates), your car parked by you
+    ACH.addTo('servers', sid);
+    beginPlay(); SHELL.serverBadge(); $('pausesrv').textContent = NET.server ? name.toUpperCase() : 'ONLINE';
+    if (job) { job = null; jobBeam.visible = false; $('job').hidden = true; }
+    _np.copy(focusPos()); sendState(netState());
+    if (late) notify(LATE, 'red', 7000);
+    notify(`You're on <b>${sid.replace(/^./, c => c.toUpperCase())}</b> as <b>${name}</b>. Other players show on the map. <b>Enter</b> to chat, hold <b>L</b> for the player list.`, 'green', 8000);
+  });
+}
+function goneOnline() { // a move to another server that didn't happen: the one before was left for it, so that game is over
+  if (!online || NET.server) return; clearRemotes(); resetWorld(); online = false; fogOpenAll(false); running = paused = false; showHud(false); $('play').firstChild.textContent = 'Free roam ';
 }
 async function toMenu(screen) {
-  persist(); // this game's place (solo or online) while it's still this game
+  ARRIVE.cancel(); persist(); // this game's place (solo or online) while it's still this game
   if (online) { await SHELL.leaveServer(); clearRemotes(); resetWorld(); online = false; fogOpenAll(false); }
   running = false; if (paused) { paused = false; $('pause').classList.remove('show'); }
   if (document.pointerLockElement) document.exitPointerLock();
@@ -11123,6 +11180,7 @@ onNet('hit', h => {
 // with the home server (server/): it owns health. It sends ours whenever another player hits us or it refuses a change.
 let homeHp = 100;
 onNet('hp', m => {
+  if (ARRIVE.on) { if (m.h <= 0) HOME.send({ t: 'respawn' }); else homeHp = m.h; return; } // (hurt before you're even there: it doesn't count)
   if (!online) return; homeHp = m.h;
   if (m.by) { lastHit = { name: m.by, w: m.w, t: simTime }; if (m.h > 0 && Math.random() < 0.4) notify(`<b>${escName(shownName(String(m.by)))}</b> hit you (${String(m.w || '').replace(/[<>&]/g, '')}).`, 'red', 1800); }
   if (player.dead) return;
@@ -11174,7 +11232,7 @@ initWorld({
 });
 SHELL.initShell({
   THREE, gfx: GFX, ready: () => worldReady, state: () => netState(),
-  startOnline, startOffline, toMenu: () => toMenu(), toMenuScreen, wear: wearSkin, cheat: t => CHEAT.handle(t), credits: el => renderCredits(el, SF),
+  startOnline, startOffline, arrive: ARRIVE, playing: () => running, resume: () => { SHELL.hideMenu(); setPaused(false); $('play').firstChild.textContent = 'Free roam '; }, gone: goneOnline, toMenu: () => toMenu(), toMenuScreen, wear: wearSkin, cheat: t => CHEAT.handle(t), credits: el => renderCredits(el, SF),
   closet: { money: () => save.money, spend: n => { if (save.money < n) return false; save.money -= n; persist(); sfx.cash && sfx.cash(); return true; }, // the wardrobe (src/wardrobe.js)
     ach: id => !!(save.ach && save.ach[id]), level: () => (PROG.me && PROG.me.lvl) || 0, wardrobe: () => save.wardrobe || (save.wardrobe = { owned: {}, look: '' }), persist },
   blur: () => blurOn, setBlur: on => { blurOn = on; if (POST.R) POST.R.blur.on = on; try { localStorage.setItem(BLUR_KEY, on ? '1' : '0'); } catch (e) { } },
