@@ -626,7 +626,8 @@ export class RoadSurface {
   _past(j, q) { return this.len[j] > 1 && (q.s < 0.01 || q.s > this.len[j] - 0.01) && Math.abs((q.x - q.cx) * q.tx + (q.z - q.cz) * q.tz) > 0.02; } // out past road j's end (a bulb is all end: it has none)
   // road a has the junction, b gives way: the one that runs through where the other ends (in one piece, or on into the next piece of
   // its street), then the wider, then the first in the list
-  _dom(a, b) { const G = this.given; if (G && !G[a] !== !G[b]) return !!G[a]; const o = this._over.has(a * 65536 + b); if (o !== this._over.has(b * 65536 + a)) return o; const la = this._link(a), lb = this._link(b); if (la !== lb) return lb; const wa = this.roads[a][2], wb = this.roads[b][2]; return wa !== wb ? wa > wb : a < b; }
+  _dom(a, b) { const G = this.given; if (G && !G[a] !== !G[b]) return !!G[a]; const o = this._over.has(a * 65536 + b); if (o !== this._over.has(b * 65536 + a)) return o; const la = this._link(a), lb = this._link(b); if (la !== lb) return lb; const wa = this._wide(a), wb = this._wide(b); return wa !== wb ? wa > wb : a < b; }
+  _wide(i) { const r = this.roads[i]; return r[1] === 6 ? r[2] * 0.01 : r.x && r.x.o && r[1] < 4 ? r[2] * 2 : r[2]; } // (a drive never has the junction before a street, however wide; one half of a divided road counts as the whole)
   _link(i) { const K = this._links || (this._links = []); if (K[i] === undefined) K[i] = this.len[i] > 1 && this.len[i] < 14 && this._next(i, 0) < 0 && this._next(i, 1) < 0; return K[i]; } // a few metres of asphalt from one carriageway across to the other: it lies as they do, however wide
   // the points roads share: which of two streets runs through (_over), where one gives way in its middle (_mids), and to whom at its
   // ends (_gives[ri][end]: the roads it gives way to there, its own street's next piece left out)
@@ -646,7 +647,7 @@ export class RoadSurface {
       for (const a of l) if (!(this.len[a.i] > 1)) for (const b of l) if (b.i !== a.i) this._meet.set(a.i < b.i ? a.i * 65536 + b.i : b.i * 65536 + a.i, [roads[a.i][3][0], roads[a.i][3][1], (roads[a.i][2] + roads[b.i][2]) / 2 + JOIN]); // (a cul-de-sac's bulb and its street)
       // the streets here, each with its pieces; the one that runs through goes first, then the wider, then the first in the list. By
       // street, not piece by piece: at a four-way of equals each piece could outrank the next one round
-      const G = []; for (const a of l) { if (a.g) continue; const g = a.g = { m: [a], thru: a.mid, w: roads[a.i][2], i: a.i }; for (const b of l) if (!b.g && b.i === a.i) { b.g = g; g.m.push(b); } G.push(g); }
+      const G = []; for (const a of l) { if (a.g) continue; const g = a.g = { m: [a], thru: a.mid, w: this._wide(a.i), i: a.i }; for (const b of l) if (!b.g && b.i === a.i) { b.g = g; g.m.push(b); } G.push(g); }
       const fit = (a, b) => { const wa = roads[a.i][2], wb = roads[b.i][2]; return -(a.dx * b.dx + a.dz * b.dz) * Math.min(wa, wb) / Math.max(wa, wb); }, two = []; // pieces that end here and carry on into each other: the straightest and most alike first
       for (const g of G) for (const h of G) if (g !== h && g.i < h.i && g.m.length === 1 && h.m.length === 1 && !g.thru && !h.thru && this._goesOn(g.m[0], h.m[0])) two.push([fit(g.m[0], h.m[0]), g, h]);
       two.sort((p, q) => q[0] - p[0]); for (const [, g, h] of two) { if (g.gone || h.gone || g.thru || h.thru) continue; g.m.push(h.m[0]); g.thru = true; g.w = Math.max(g.w, h.w); g.i = Math.min(g.i, h.i); h.gone = true; }
@@ -1225,7 +1226,7 @@ export class RoadSurface {
       const now = (x, L, s) => { const u = Math.min(x.n - 1.001, Math.max(0, pidx(x.n, L, s))), i = Math.floor(u), f = u - i; return (x.H[i] + x.c[i]) * (1 - f) + (x.H[i + 1] + x.c[i + 1]) * f; };
       for (let it = 0; it < 40; it++) { off = 0; for (const [j, x] of X) { const W = new Float64Array(x.n).fill(1), D = new Float64Array(x.n), T = TIE.get(j) || []; if (x.n < 2) continue;
         for (const [s, b, sb] of T) { const y = X.get(b); if (!y || y.n < 2) continue; const u = Math.min(x.n - 1, Math.max(0, pidx(x.n, this.len[j], s))), k = Math.round(u), t = now(y, this.len[b], sb) - now(x, this.len[j], s) + x.c[k]; if (it) off = Math.max(off, Math.abs(t - x.c[k])); D[k] += 6000 * t; W[k] += 6000; }
-        for (let k = 0; k < x.n; k++) { if (x.S[k] && x.c[k] < -0.02) x.low[k] = 1; if (x.low[k]) W[k] += 20000; D[k] /= W[k]; } x.c = x.n < 3 ? D : even(D, W, x.lam); } if (it > 3 && off < 0.012) break; }
+        for (let k = 0; k < x.n; k++) { if (x.S[k] && x.c[k] < -0.02) x.low[k] = 1; else if (x.low[k] && W[k] > 2 && D[k] > 0) x.low[k] = 0; /* (let go as soon as its neighbour asks it up) */ if (x.low[k]) W[k] += 20000; D[k] /= W[k]; } x.c = x.n < 3 ? D : even(D, W, x.lam); } if (it > 3 && off < 0.012) break; }
       for (const [j, x] of X) { let any = false; for (let k = 0; k < x.n; k++) if (Math.abs(x.c[k]) > 0.004) any = true; if (!any) continue; level++; const A = arr(j); for (let k = 0; k < x.n; k++) A[k] += x.c[k]; } }
     this.liftStats = { bridges: nb, raised, roads: LIFT.size, joints, met, level, off: +off.toFixed(3) };
     return LIFT;
