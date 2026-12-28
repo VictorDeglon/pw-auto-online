@@ -309,7 +309,10 @@ export class RoadSurface {
         let th = B.a - A.a; if (th <= 0) th += Math.PI * 2; if (th > Math.PI * 0.92 || th < 0.25) continue; // a straight side of a through street, or a sliver
         if (A.i === B.i && th > Math.PI * 0.75) continue; // one street bending a little through the junction
         const town = this.curb[A.i] || this.curb[B.i], t = Math.min(roads[A.i][1], roads[B.i][1]);
-        const R = town ? (t <= 2 ? 7 : t === 3 ? 6 : 4.5) : 3, sn = Math.sin(th), dA = A.w / 2 + R, dB = B.w / 2 + R;
+        let R = town ? (t <= 2 ? 7 : t === 3 ? 6 : 4.5) : 3; const sn = Math.sin(th), cs0 = Math.cos(th), a2 = A.w / 2, b2 = B.w / 2, along = (r, p, q) => (q + r + (p + r) * cs0) / sn; // (along: how far out along p's street a return of radius r begins)
+        // a narrow street that bends into a wide one: so small a return began past the wide one's end, and left a hole there. It's drawn out until it begins a step along both
+        if (Math.min(along(R, a2, b2), along(R, b2, a2)) < 0.6) { const r = (0.6 * sn - Math.min(b2 + a2 * cs0, a2 + b2 * cs0)) / (1 + cs0), u = along(r, a2, b2), v = along(r, b2, a2); if (r < 60 && u < 45 && v < 45 && u < A.L * 0.9 && v < B.L * 0.9) R = r; }
+        const dA = a2 + R, dB = b2 + R;
         let cx = x + (dB * A.dx + dA * B.dx) / sn, cz = z + (dB * A.dz + dA * B.dz) / sn;
         let sA = (cx - x) * A.dx + (cz - z) * A.dz, sB = (cx - x) * B.dx + (cz - z) * B.dz;
         if (sA > 45 || sB > 45 || sA > A.L * 0.9 || sB > B.L * 0.9) continue; // too sharp an angle, or a stub
@@ -323,6 +326,7 @@ export class RoadSurface {
         const q = 1 / sn; let qx = x + (B.w / 2 * A.dx + A.w / 2 * B.dx) * q, qz = z + (B.w / 2 * A.dz + A.w / 2 * B.dz) * q; // where the two curb lines met
         const ta = T ? T.ta : [x + A.dx * sA + (cx - x - A.dx * sA) * (A.w / 2) / dA, z + A.dz * sA + (cz - z - A.dz * sA) * (A.w / 2) / dA];
         const tb = T ? T.tb : [x + B.dx * sB + (cx - x - B.dx * sB) * (B.w / 2) / dB, z + B.dz * sB + (cz - z - B.dz * sB) * (B.w / 2) / dB]; if (T) { qx = T.qx; qz = T.qz; }
+        if (R > 8) { const l = hyp(x - qx, z - qz), f = l ? Math.min(1, 2 / l) : 0; qx += (x - qx) * f; qz += (z - qz) * f; } // (drawn out along a shallow bend: the asphalt up to it reaches well under both streets', or a slot stays along the curb)
         corners.push({ x, z, cx, cz, R, qx, qz, ta, tb, town: !!(this.curb[A.i] && this.curb[B.i]), sw: Math.min(this.sw[A.i], this.sw[B.i]), ra: A.i, rb: B.i, th, cs }); this.planRamp(corners[corners.length - 1]);
       }
     }
