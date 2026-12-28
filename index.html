@@ -644,7 +644,7 @@ import { loadVegetation, prepare, Vegetation, natureUniforms, skirtMaterial } fr
 import { createBrush } from './src/nature/brush.js';
 import { createLandCover, COAST_SHORT } from './src/nature/landcover.js';
 import { createSkirts } from './src/nature/skirts.js';
-import { createSolid } from './src/nature/solid.js'; // what stops you among the plants
+import { createSolid, egg } from './src/nature/solid.js'; // what stops you among the plants
 import { createSettle } from './src/nature/settle.js';
 import { makeContext, plantOne, fitCrown, treeRandom, palmScale, resolveSpecies, rootY, TINT } from './src/nature/placement.js';
 import { loadBiomes, BIOMES, BIOME_PLANTS } from './src/world/biomes.js';
@@ -1624,6 +1624,7 @@ const CELL = 32;
 const cgrid = new Map();
 const polys = []; // {p, base, top, minx,maxx,minz,maxz, stamp}
 const treeC = []; // the power poles' feet (trees and stones: SOLIDS)
+let POSTS = null; // the street lamps and sign posts still standing, by 16 m cell (addProp)
 let SOLIDS = null; const PLANTED = new Set(); // src/nature/solid.js: the trunks and stones you see, from the plantings that stand (the middle's, each outer tile's)
 let stampN = 1;
 const ckey = (gx, gz) => (gx + 4000) * 10000 + (gz + 4000);
@@ -1682,6 +1683,9 @@ function collideCircle(pos, r, withTrees = true, y, step = 0.15) { // step: how 
       if (d < rr && d > 1e-4) { pos.x = tx + dx / d * rr; pos.z = tz + dz / d * rr; hit = _hitN; hit.x = dx / d; hit.z = dz / d; hit.depth = rr - d; hit.poly = null; }
     }
   }
+  if (withTrees && POSTS) for (let gx = Math.floor((pos.x - r - 0.1) / 16); gx <= Math.floor((pos.x + r + 0.1) / 16); gx++) for (let gz = Math.floor((pos.z - r - 0.1) / 16); gz <= Math.floor((pos.z + r + 0.1) / 16); gz++) { const c = POSTS.get(gx * 100000 + gz); if (c) for (const p of c) {
+    if (!p.alive || p.kind !== 'lamp' && p.kind !== 'sign') continue; const dx = pos.x - p.x, dz = pos.z - p.z, rr = r + (p.kind === 'lamp' ? 0.1 : 0.04), d = Math.hypot(dx, dz); if (d >= rr || d < 1e-4 || y !== undefined && y > heightAt(p.x, p.z) + (p.kind === 'lamp' ? 8 : p.h || 2.4)) continue;
+    pos.x = p.x + dx / d * rr; pos.z = p.z + dz / d * rr; hit = _hitN; hit.x = dx / d; hit.z = dz / d; hit.depth = rr - d; hit.poly = null; } }
   if (SOLIDS) { const s = SOLIDS.collide(pos, r, y !== undefined ? y : pos.y === undefined ? undefined : pos.y + step, withTrees); if (s) { hit = _hitN; hit.x = s.x; hit.z = s.z; hit.depth = s.depth; hit.poly = null; } }
   if (typeof BUILDER !== 'undefined' && BUILDER) {
     const bHit = BUILDER.collide(pos, r, y);
@@ -3949,7 +3953,7 @@ async function plantNature() {
     for (const [k, sp] of rocks) NATURE.lib.species.set(k, sp); rockList = list;
   } catch (e) { console.warn('[nature] boulders', e); }
   await prepare(THREE, renderer, NATURE.lib.species.values()); // one draw a plant, and lighter copies for the middle distance
-  const V = NATURE.veg = new Vegetation(THREE, NATURE.lib, scene, NATURE.U, { farLayer: FAR_LAYER, reach: true }); PLANTED.add(V); SOLIDS = createSolid({ vegs: () => PLANTED, soft: (sp, h) => !(TREE_H[sp] || sp === 'yucca') || sp === 'scruboak' || h < 2 }); // reach: only the plants within view of you are in the buffers
+  const V = NATURE.veg = new Vegetation(THREE, NATURE.lib, scene, NATURE.U, { farLayer: FAR_LAYER, reach: true }); PLANTED.add(V); SOLIDS = createSolid({ vegs: () => PLANTED, soft: (sp, h) => !(TREE_H[sp] || /^(palm|yucca|avocado)/.test(sp)) || sp === 'scruboak' || h < 2, loose: (x0, z0, x1, z1, L) => { if (COAST && COAST.strew) COAST.strew.stones(x0, z0, x1, z1, L, egg); } }); // reach: only the plants within view of you are in the buffers
   { const cj = await CANOPY_P, L = cj && cj.trees; if (L && !D.canopy) { D.canopy = L.length / 3; const n0 = D.trees.length / 4; for (let i = 0; i < L.length; i += 3) D.trees.push(L[i] / 10, L[i + 1] / 10, 4, L[i + 2] / 10); treeWays(D.trees, BLD, { blocked: noTrunk, from: n0, breaks: false }); } }
   { const L = []; for (const c of EDGE_WALLS.values()) for (const e of c) L.push(e); if (L.length) { const n = treeWays(D.trees, [], { blocked: noTrunk, breaks: false, lines: L }); console.info('[trees] moved off a street wall', n.moved); } } // (the walls along the streets stand by now)
   const treeKey = bakeKey('trees', D.trees.length, PLANT_CLEAR.length, D.buildings.length, (D.pools || []).length, 'lanes-6'), treePre = await bakeGet(treeKey); // which trees pass the cleanup: from the last visit when it's there
@@ -8422,7 +8426,7 @@ function updateArsenal(dt) { ACH.tickAchievements(dt); updateDestruction(dt); FX
 // ============================================================ breakables: trees, street lights and sign posts snap
 // A car at speed goes through them (losing a little speed); slow, a tree still stops you. Each one falls over where
 // it stood and stays down.
-const PROPS = [], propGrid = new Map(), PG = 16;
+const PROPS = [], propGrid = POSTS = new Map(), PG = 16;
 const pkey = (x, z) => Math.floor(x / PG) * 100000 + Math.floor(z / PG);
 function addProp(p) { PROPS.push(p); const k = pkey(p.x, p.z); let c = propGrid.get(k); if (!c) propGrid.set(k, c = []); c.push(p); }
 const treeDead = new Set(); // collision indices of utility poles that have been knocked down
@@ -11060,7 +11064,7 @@ $('newgame').addEventListener('click', () => {
 requestAnimationFrame(frame);
 // for the ground and collision audit (tools/audit/ground-audit.js): kept off the window.__gtp line so it doesn't conflict
 window.__gtpCam = { FOLLOW, update: updateCamera, room: camRoom, ground: camGround, get HOMES() { return HOMES; }, get GARS() { return GARS; }, PHS }; // for the camera's checks in the game
-window.__gtpAudit = { M, SURF: () => SURF, TERR, get PADS() { return PADS; }, inParkingLot, collideCircle, meshAt, pedArea, feetAt, edges, walkable, pip, polys, cgrid, ckey, CELL, D, CHUNK, updateChunkVisibility, onSand,
+window.__gtpAudit = { M, standAt, playerGround, groundAt, benchOver, townFloor, PLANTED, get SOLIDS() { return SOLIDS; }, SURF: () => SURF, TERR, get PADS() { return PADS; }, inParkingLot, collideCircle, meshAt, pedArea, feetAt, edges, walkable, pip, polys, cgrid, ckey, CELL, D, CHUNK, updateChunkVisibility, onSand,
   chimneys: () => ({ cells: CHIMNEYS.size, n: [...CHIMNEYS.values()].reduce((t, v) => t + v.length / 4, 0), share: fireShare(), month: clock.month, live: chimSmoke.life.filter(l => l > 0).length }),
   GFX: () => GFX, PLANT_CLEAR, GARDEN, mapAreas, standAt, builtAt, natAt, inBuilding: (x, z) => ROAD_FIT.inside(x, z) }; // (and for tools/worldcheck/check.js: the preset, the places kept clear of plants, the map's areas, the ground functions)
 window.__gtp = { ARRIVE, get STLIFE() { return STLIFE; }, get FORE() { return FORE; }, PRESS, get gps() { return { route: gpsR, line: gps }; }, get lazyLeft() { return lazyQueue.length + (lazyJob ? 1 : 0); }, gun: { GUN, reload: () => reloadGun(), press: (fire, aim) => { mouseDown = !!fire; rightDown = !!aim; }, get shots() { return player.shots | 0; }, take(id, att) { player.arsenal[id] = maxOf(WEAPONS.find(w => w.id === id)); if (att) (save.attach ||= {})[id] = att; player.weapon = WEAPONS.findIndex(w => w.id === id); } }, GAMES, curb: { cars: curbCars, update: dt => updateCurbParking(dt) }, MYCAR, startSpot, placeAt, prof: PROF, get POWER() { return POWER; }, loadPower, get HARBOR() { return HARBOR; }, get CREEKS() { return CREEKS; }, get BRIDGES() { return BRIDGES; }, get WATER() { return WATER; }, EDGE_SPOTS, Vehicle, CAR, settleCar, get ROAD_ENDS() { return ROAD_ENDS; }, OUTER, teleport, openGarage, closeGarage, SHOW, get SALES() { return SALES; }, get GSHOPS() { return GSHOPS; }, get RANGES() { return RANGES; }, SHOP, garageSite, lakeShore, ll, BLD, buildingsNear, SURF: () => SURF, AIRPORT_PLANES, get garageOpen() { return garageOpen; }, get BUILDER() { return BUILDER; }, edgesN: () => edges.length, polysN: () => polys.length, polysAt: i => polys[i], get PARK() { return PARK; }, get INTERIORS() { return INTERIORS; }, get SIGNALS() { return SIGNALS; }, skyU, dentCar, PROPS, fellProp, fallers, get PILOT() { return PILOT; }, FLY, spawnJet, cheat: { handle: t => CHEAT.handle(t), CHEAT, CH, JET, WW, RW, closeMenus, SCORE, nukeAt, nukeBlast, NUKE_FX, BLD_REPAIR: () => rebuilding.length }, busyAt, HOME, NET, WORLD, PROPS, fellProp, toggleMap: () => toggleMap(), toggleTravel: () => toggleTravel(), CHUNK_STATS, POST, get PLAZA() { return PLAZA; }, crowd: { groups, startPullOver, startToCar, campusWant, get campusC() { return campusC; } }, renderer, explosionAt, BLD, FX, collapseBuilding, ACH, openShop: D => openShop(D || DEALERS[0]), closeShop, DEALERS, pctl: { get emote() { return emote; } }, nature: NATURE, player, vehicles, peds, police, keys, cam, toggleCar, crime, setWeather, setWanted, save, persist, heightAt, groundAt, terrainAt, offLimits, boats, LAKES, get ROADS() { return ROADS; }, get DEALER() { return DEALER; }, scene, camera, THREE, chunks, aerPx, ctx, bus, clock, story: storyDebug, setPaused, HGdata: () => ({ HG, HGW, HGH, HBASE }), step: (n, dt) => { for (let i = 0; i < n; i++) tick(dt); }, buildNear: (x, z, r) => buildLazyNear(x, z, r), roofPhoto: i => ({ dark: roofPhotoDark(BLD[i]), colour: roofPhotoColor(BLD[i]) }), stepProf: (n, dt) => { for (let i = 0; i < n; i++) { PROF.start(); tick(dt); PROF.end(); } }, traffic: { inters, signalAspect, lightState, stats: trafficStats, teleport: trafficTeleport, dump: trafficDump, sim: trafficSim, TS, ctlAt, juncs, edges, get n() { return TRAFFIC_N; }, set n(k) { TRAFFIC_N = k; } }, signalAspect, get simTime() { return simTime; }, get hour() { return hour; }, set hour(h) { hour = h; } };

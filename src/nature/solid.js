@@ -2,7 +2,8 @@
 // what you bump into is what you see. A tree felled, a plant hidden, a tile dropped: it stops nothing any more. Nothing is worked out
 // while the game loads: a cell's list when someone first comes near it, a model's shape when something first comes up to one.
 //
-//   const S = createSolid({ vegs, soft })     vegs() -> the plantings that stand     soft(species, metres high): brush you push through
+//   const S = createSolid({ vegs, soft, loose })     vegs() -> the plantings that stand     soft(species, metres high): brush you push through
+//     loose(x0, z0, x1, z1, L)                pushes the stones others laid there (the coast's: strew.js): { stone, x, y, z, R, E: egg(...) }
 //     S.collide(pos, r, y, trees)             moves a circle out of what stands higher than y there -> { x, z, depth } (the way out) or null
 //     S.top(x, z)                             the top of the stone at x, z, or -1e9: you stand on that
 //     S.ray(ox, oy, oz, ux, uz, slope, max)   metres along the level direction to the first trunk or stone, or Infinity
@@ -35,7 +36,10 @@ export function relief(g) {
   return { H, B, x0, z0, kx, kz };
 }
 
-export function createSolid({ vegs, soft }) {
+// a stone by its size and the way it lies, as an egg: m, the turn and the size of half of it (a Matrix4's elements); -> what topOf wants of it
+export function egg(m) { const q = (i, j) => m[i] * m[j] + m[4 + i] * m[4 + j] + m[8 + i] * m[8 + j], a = q(0, 0), b = q(0, 1), c = q(0, 2), d = q(1, 1), e = q(1, 2), f = q(2, 2), A = d * f - e * e, B = c * e - b * f, C = b * e - c * d, D = a * A + b * B + c * C || 1e-9; return [A / D, B / D, C / D, (a * f - c * c) / D, (b * c - a * e) / D, (a * d - b * b) / D]; } // (x'Qx = 1: xx, xy, xz, yy, yz, zz)
+
+export function createSolid({ vegs, soft, loose }) {
   const cut = new WeakMap(), rel = new WeakMap(), L = []; // models' shapes; the list gathered last
   function cellOf(V, k) { // the trunks and stones of one of a planting's cells
     const c = V.grid.get(k); if (!c) return NONE; const S = V.solid || (V.solid = new Map()), was = S.get(k); if (was && was.n === c.length) return was;
@@ -48,7 +52,7 @@ export function createSolid({ vegs, soft }) {
   function gather(x0, z0, x1, z1) { // what may reach into a box
     L.length = 0; for (const V of vegs()) { if (!V || !V.order) continue; const C = V.opts.cell, m = wide(V);
       for (let gx = Math.floor((x0 - m) / C); gx <= Math.floor((x1 + m) / C); gx++) for (let gz = Math.floor((z0 - m) / C); gz <= Math.floor((z1 + m) / C); gz++) for (const e of cellOf(V, gx * 100000 + gz)) if (e.x + e.R > x0 && e.x - e.R < x1 && e.z + e.R > z0 && e.z - e.R < z1 && e.A.S[e.i]) L.push(e); }
-    return L;
+    if (loose) loose(x0, z0, x1, z1, L); return L;
   }
   function wood(e) { // its stems where they stand, [x, z, r]; until the model is in, one as thick as such a tree is
     if (e.W) return e.W; const lod = e.lib.lods && e.lib.lods[e.v], tall = e.M.height * e.s, c = Math.cos(e.a), s = Math.sin(e.a); if (!lod) return [[e.x, e.z, Math.min(0.45, 0.05 + tall * 0.014)]];
@@ -57,6 +61,7 @@ export function createSolid({ vegs, soft }) {
     e.R = e.W.reduce((r, w) => Math.max(r, Math.hypot(w[0] - e.x, w[1] - e.z) + w[2]), 0); e.up = e.y + tall * (e.sp.startsWith('palm') ? 0.94 : 0.45); return e.W;
   }
   function topOf(e, x, z, under) { // -1e9 off it; under: its underside, 1e9 off it
+    if (e.E) { const [xx, xy, xz, yy, yz, zz] = e.E, X = x - e.x, Z = z - e.z, b = (xy * X + yz * Z) / yy, w = b * b - (xx * X * X + 2 * xz * X * Z + zz * Z * Z - 1) / yy; return w < 0 ? under ? 1e9 : -1e9 : e.y - b + (under ? -1 : 1) * Math.sqrt(w); }
     let T = rel.get(e.M); if (!T) { const lod = e.lib.lods && e.lib.lods[e.v]; if (!lod) return under ? 1e9 : -1e9; rel.set(e.M, T = relief(lod.geo)); }
     const X = (x - e.x) / e.s, Z = (z - e.z) / e.s, c = Math.cos(e.a), s = Math.sin(e.a), u = (X * c - Z * s - T.x0) * T.kx, v = (X * s + Z * c - T.z0) * T.kz; if (u < 0 || v < 0 || u > N - 1 || v > N - 1) return under ? 1e9 : -1e9;
     if (under) { const y = T.B[Math.round(v) * N + Math.round(u)]; return y < 1e8 ? y < -1e7 ? -1e9 : e.y + y * e.s : 1e9; }
@@ -69,7 +74,7 @@ export function createSolid({ vegs, soft }) {
     collide(pos, r, y, trees = true) {
       let hit = null; for (const e of gather(pos.x - r, pos.z - r, pos.x + r, pos.z + r)) {
         const dx = pos.x - e.x, dz = pos.z - e.z, d = Math.hypot(dx, dz) || 1e-6; if (d > e.R + r) continue;
-        if (e.stone) { const ux = dx / d, uz = dz / d, lo = Math.max(y ?? -1e9, e.y + e.M.foot * e.s), hi = y === undefined ? 1e9 : lo + TALL, b = r * 0.35; // in along the way you came, to where it stands up in front of you (a body wide)
+        if (e.stone) { const ux = dx / d, uz = dz / d, lo = Math.max(y ?? -1e9, e.E ? e.y : e.y + e.M.foot * e.s), hi = y === undefined ? 1e9 : lo + TALL, b = r * 0.35; // in along the way you came, to where it stands up in front of you (a body wide)
           const at = (o, w) => { const X = e.x + ux * o - uz * w, Z = e.z + uz * o + ux * w; return topOf(e, X, Z) > lo && topOf(e, X, Z, true) < hi; };
           let o = Math.min(e.R, d + 0.05); while (o > 0 && !at(o, 0) && !at(o, b) && !at(o, -b)) o -= 0.04; if (o <= 0 || d >= o + r) continue; pos.x = e.x + ux * (o + r); pos.z = e.z + uz * (o + r); hit = OUT; hit.x = ux; hit.z = uz; hit.depth = o + r - d; continue; }
         if (!trees) continue; for (let k = 0; k < 2; k++) for (const w of wood(e)) { /* twice: out of one stem may be into the next */ if (y > (e.up ?? e.y + 6)) break; const wx = pos.x - w[0], wz = pos.z - w[1], q = Math.hypot(wx, wz), rr = r + w[2]; if (q < rr && q > 1e-4) { pos.x = w[0] + wx / q * rr; pos.z = w[1] + wz / q * rr; hit = OUT; hit.x = wx / q; hit.z = wz / q; hit.depth = rr - q; } }
