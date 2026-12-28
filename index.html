@@ -637,7 +637,7 @@ import { createGarages, GAR } from './src/garage.js';
 import { createGunShops, SHOP as GSITE } from './src/gunshop.js';
 import { loadGround, groundPatch, groundStandIn, setGround, GROUND_RELIEF, setBiomes, BIO_U } from './src/nature/ground.js';
 import { createTreeFilter } from './src/world/treeFilter.js';
-import { RoadSurface, crownAt } from './src/world/roadsurface.js';
+import { RoadSurface } from './src/world/roadsurface.js';
 import { landNormals } from './src/world/landnormals.js';
 import { loadErosion } from './src/world/erosion.js';
 import { loadVegetation, prepare, Vegetation, natureUniforms, skirtMaterial } from './src/nature/vegetation.js';
@@ -1215,10 +1215,13 @@ function offLimits(x, z, margin = 1) { return !!ROADS && ROADS.onRoad(x, z, marg
 function groundAt(x, z) { const g = meshAt(x, z); return g !== null ? benchOver(x, z, g) : builtAt(x, z); }
 // the surface a foot actually lands on: the asphalt and walk ribbons as they are drawn (tools/worldcheck/stand.js measures it); elsewhere the
 // rendered ground mesh (not the smooth height, which a 4 m mesh only approximates)
-const townFloor = (x, z, y) => Math.max(TOWNSIDE ? TOWNSIDE.floorAt(x, z, y) ?? -1e9 : -1e9, SOLIDS ? SOLIDS.top(x, z) : -1e9); // a porch, a deck, a dock, a footbridge; the top of a stone
-const _pvQ = {}; // how far the asphalt or concrete drawn here stands off heightAt (which has its thickness), null where none is laid: a road without a curb has a dirt shoulder (the graded strip, as groundAt has it), a lane under 6 m is drawn flat across
+const townFloor = (x, z, y) => Math.max(TOWNSIDE ? TOWNSIDE.floorAt(x, z, y) ?? -1e9 : -1e9, SOLIDS ? SOLIDS.top(x, z) : -1e9, STEPS.size ? stepAt(x, z, y) : -1e9); // a porch, a deck, a dock, a footbridge; the top of a stone; the step at a front door
+const STEPS = new Map(), stepKey = (x, z) => Math.floor(x / 8) * 65536 + Math.floor(z / 8); // the houses whose front steps are drawn, by 8 m cell; a house's treads: [x, z, tx, tz, half along, half across, height, slope along] (drawYard)
+function stepAt(x, z, y = 1e9) { const L = STEPS.get(stepKey(x, z)); let h = -1e9; if (L) for (const B of L) if (!B.gone) for (const s of B.treads) { const dx = x - s[0], dz = z - s[1], a = dx * s[2] + dz * s[3], t = s[6] + s[7] * a; if (Math.abs(a) <= s[4] && Math.abs(dx * s[3] - dz * s[2]) <= s[5] && t <= y + 0.6 && t > h) h = t; } return h; }
+function layTreads(B, L) { B.treads = L; for (const s of L) for (const [a, b] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) { const k = stepKey(s[0] + s[2] * s[4] * a + s[3] * s[5] * b, s[1] + s[3] * s[4] * a - s[2] * s[5] * b); let S = STEPS.get(k); if (!S) STEPS.set(k, S = new Set()); S.add(B); } }
+const _pvQ = {}; // how far the asphalt or concrete drawn here stands off heightAt (which has its thickness), null where none is laid: a road without a curb has a dirt shoulder (the graded strip, as groundAt has it), a lane lies a centimetre lower
 function laidAt(x, z) { if (ROADS.dcells && deckHere(x, z) !== null) return 0.007; const q = ROADS.laidBy(x, z, _pvQ), w2 = q ? ROADS.hw(q.road, q.s) : 0;
-  if (q && q.d <= w2 + ROADS.sw[q.road]) { if (ROADS.curb[q.road]) return 0.007; if (q.d <= w2) return ROADS.roads[q.road][1] === 6 && w2 < 3 ? crownAt(q.d) - crownAt(w2) - 0.003 : 0.007; } else if (OUTER.ready && OUTER.curbAt(x, z)) return 0.007;
+  if (q && q.d <= w2 + ROADS.sw[q.road]) { if (ROADS.curb[q.road]) return 0.007; if (q.d <= w2) return ROADS.roads[q.road][1] === 6 ? -0.003 : 0.007; } else if (OUTER.ready && OUTER.curbAt(x, z)) return 0.007;
   return ROADS.onAsphalt(x, z, 0) ? 0.007 : null; }
 function standAt(x, z) {
   const own = ownFloor(x, z); if (own !== null) return Math.max(own + 0.005, townFloor(x, z, own + 0.6)); // (the town's own ground lies hidden under it, metres off at the school)
@@ -3254,13 +3257,13 @@ function drawYard(ch, B) {
     const q = Y.stoop, mx = (q[0][0] + q[2][0]) / 2, mz = (q[0][1] + q[2][1]) / 2, y = Math.max(cAt(q[0][0], q[0][1]), cAt(q[1][0], q[1][1]), cAt(mx, mz));
     const at = d => [mx + F.ox * (d - 0.65), mz + F.oz * (d - 0.65)], st = Y.steps !== undefined ? Y.steps : frontSteps(B);
     if (st) { const { n, y1, fy } = st; // a door more than a step up (a house on a slope): a porch at its sill and a flight down to the walk
-      obox(ch.wall[3], mx, mz, F.tx, F.tz, 0.78, 0.65, st.foot, fy + 0.02, CONC);
+      obox(ch.wall[3], mx, mz, F.tx, F.tz, 0.78, 0.65, st.foot, fy + 0.02, CONC); { const run = n * 0.3, c = at(1.3 + run / 2); layTreads(B, [[mx, mz, F.tx, F.tz, 0.78, 0.65, fy + 0.02, 0], [c[0], c[1], F.ox, F.oz, run / 2, 0.7, (fy + y1) / 2 + 0.01, -(fy + 0.02 - y1) / run]]); }
       const [sx, sz] = at(1.3); yardStairs(ch, { x: sx, z: sz, tx: F.ox, tz: F.oz, y0: fy + 0.02, y1, n, tread: 0.3, w: 1.4 }, BLOCK_C[Math.floor(B.seed * 997) % BLOCK_C.length]); FAC = [1, 100, STYLE.shed, 0];
       if (fy - y1 > 0.75) for (const sd of [-0.72, 0.72]) { const c = hex(0x1c1b19), Q = (d, o) => { const [x, z] = at(d); return [x + F.tx * sd + F.ox * o, z + F.tz * sd + F.oz * o]; }; // its handrails
         for (let k = 0; k <= n; k += Math.max(2, Math.round(n / 3))) { const [x, z] = Q(1.3 + k * 0.3, 0); obox(ch.coping, x, z, F.tx, F.tz, 0.02, 0.02, fy - k * (fy - y1) / n + 0.25, fy - k * (fy - y1) / n + 0.92, c); }
         const [ax, az] = Q(1.25, 0), [bx, bz] = Q(1.3 + n * 0.3, 0), h0 = fy + 0.93, h1 = y1 + 0.93, wx = F.tx * 0.022, wz = F.tz * 0.022; for (const s of [1, -1]) { tri(ch.coping, [ax + wx * s, h0 - 0.05, az + wz * s], [bx + wx * s, h1 - 0.05, bz + wz * s], [bx + wx * s, h1, bz + wz * s], c, c, c, [0, 0], [1, 0], [1, 0.05], F.tx * s, 0, F.tz * s); tri(ch.coping, [ax + wx * s, h0 - 0.05, az + wz * s], [bx + wx * s, h1, bz + wz * s], [ax + wx * s, h0, az + wz * s], c, c, c, [0, 0], [1, 0.05], [0, 0.05], F.tx * s, 0, F.tz * s); }
         tri(ch.coping, [ax - wx, h0, az - wz], [bx - wx, h1, bz - wz], [bx + wx, h1, bz + wz], c, c, c, [0, 0], [1, 0], [1, 0.05], 0, 1, 0); tri(ch.coping, [ax - wx, h0, az - wz], [bx + wx, h1, bz + wz], [ax + wx, h0, az + wz], c, c, c, [0, 0], [1, 0.05], [0, 0.05], 0, 1, 0); }
-    } else if (!Y.own) obox(ch.wall[3], mx, mz, F.tx, F.tz, 0.78, 0.65, y - 0.3, y + 0.17, CONC);
+    } else if (!Y.own) { obox(ch.wall[3], mx, mz, F.tx, F.tz, 0.78, 0.65, y - 0.3, y + 0.17, CONC); layTreads(B, [[mx, mz, F.tx, F.tz, 0.78, 0.65, y + 0.17, 0]]); }
   }
   if (Y.gar && !Y.own) { // a trim header over the garage door and a coach light each side
     const G = Y.gar, gy = B.ground ?? B.base, hu = G.gw / 2 + 0.16, gc = B.wallC.clone().multiplyScalar(1.08), u = G.gx0 + G.gw / 2, x = F.ax + F.tx * u + F.ox * 0.04, z = F.az + F.tz * u + F.oz * 0.04;
@@ -4562,7 +4565,7 @@ function* paveRoadSteps(t, w, p, rd) {
     yield; for (const q of off6(pA)) for (const e of [1, -1]) yield* ribbonSteps(ch.side, q, w / 2, e * w / 4, 0.05, [0.8, 0.79, 0.76], 1, false, e > 0 ? 4 : 4 + w / 2); // (in two halves: one flat board 5 m across lay up to 14 cm over the wheels where the ground turns under it)
   } else if (pcc || shoulders) { yield; for (const _ of laneStrips(ch.road, pA, w, pcc || row.x, !!pcc)) yield; // its lanes, and the shoulders beside them
   } else { yield; const lift = t === 6 ? 0.05 : ROAD_TOP; // (service drives and lots stop at the edge of the street they join)
-    for (const q of off6(pA)) for (const [a, b] of w >= 6 ? crowned(-w / 2, w / 2) : [[-w / 2, w / 2]]) { yield* ribbonSteps(ch.road, q, b - a, (a + b) / 2, lift, rc, 7, true, 0, w / 2); yield; } }
+    for (const q of off6(pA)) for (const [a, b] of crowned(-w / 2, w / 2)) { yield* ribbonSteps(ch.road, q, b - a, (a + b) / 2, lift, rc, 7, true, 0, w / 2); yield; } }
   yield;
   const X = rd && (rd.x || (rd.rs && rd.ri >= 0 && rd.rs.roads[rd.ri] && rd.rs.roads[rd.ri].x)) || null;
   if (X && t <= 5) { // its real lanes: the paint, and the turn lanes cut into its median (src/world/roadpaint.js)
