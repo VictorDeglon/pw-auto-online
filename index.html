@@ -5383,7 +5383,7 @@ function ambienceStep(dt, indoors) {
 }
 function volAt(x, z, range = 90) { const p = focusPos(); return clamp(1 - Math.hypot(x - p.x, z - p.z) / range, 0, 1); }
 // doors and what else moves in the towns' places (src/world/towns): a shop's door, the brass bell over it, its latch; an office's sliding doors and its elevator
-const TOWN_WHO = { x: 0, y: 0, z: 0, car: false }, townWho = () => { const p = player.pos; TOWN_WHO.x = p.x; TOWN_WHO.y = p.y; TOWN_WHO.z = p.z; TOWN_WHO.car = !!player.inCar; return TOWN_WHO; };
+const TOWN_WHO = { x: 0, y: 0, z: 0, car: false, room: false }, townWho = () => { const p = player.pos; TOWN_WHO.x = p.x; TOWN_WHO.y = p.y; TOWN_WHO.z = p.z; TOWN_WHO.car = !!player.inCar; return TOWN_WHO; };
 function townSound(k, x, y, z) {
   const v = volAt(x, z, 26); if (v < 0.06) return;
   if (k === 'shopdoor') { noise(0.04, 'highpass', 2600, 0.05 * v); noise(0.5, 'bandpass', 360, 0.04 * v, 0.03); }
@@ -7023,7 +7023,7 @@ function updateWeather(dt) {
   { // where the sun sits on screen, for the light shafts (src/post.js); they fade as it leaves the frame, sets or clouds over
     _sunSV.copy(camera.position).addScaledVector(ld, 3000).project(camera);
     const off = Math.max(0, Math.max(Math.abs(_sunSV.x), Math.abs(_sunSV.y)) - 1), front = _sunSV.z < 1 ? 1 : 0;
-    POST.U.uSun.value.set(_sunSV.x * 0.5 + 0.5, _sunSV.y * 0.5 + 0.5, front * Math.max(0, 1 - off * 1.4) * smooth(-0.02, 0.12, ld.y) * (1 - weather.cloud * 0.75) * (1 - nightAmount));
+    POST.U.uSun.value.set(_sunSV.x * 0.5 + 0.5, _sunSV.y * 0.5 + 0.5, front * Math.max(0, 1 - off * 1.4) * smooth(-0.02, 0.12, ld.y) * (1 - weather.cloud * 0.75) * (1 - nightAmount) * (TOWN_WHO.room ? 0 : 1)); // (in a town's room its lamps would streak)
   }
   { // cloud shadows on the ground (src/post.js): the same cover the sky draws, fair-weather cumulus coming and going
     const fair = 0.09 * Math.sin(simTime * 0.0071) + 0.06 * Math.sin(simTime * 0.0173 + 1.3), cov = clamp(weather.cloud + Math.max(0, fair + 0.05) * (1 - weather.cloud), 0, 1);
@@ -10030,7 +10030,7 @@ function updateCamera(dt) {
   const rangeRoom = !isInside && !shopRoom && !schoolRoom && !gunRoom && !inCar && RANGES ? RANGES.roomAt(player.pos.x, player.pos.z, player.pos.y) : null;
   const garRoom = !isInside && !shopRoom && !schoolRoom && !gunRoom && GARS ? GARS.roomAt(player.pos.x, player.pos.z, player.pos.y) : null;
   const homeRoom = !isInside && !shopRoom && !schoolRoom && !gunRoom && !garRoom && HOMES && HOMES.open.length ? HOMES.roomAt(player.pos.x, player.pos.z) : null;
-  const townRoom = !isInside && !shopRoom && !schoolRoom && !gunRoom && !homeRoom && !inCar && TOWNSIDE ? TOWNSIDE.roomAt(player.pos.x, player.pos.z, player.pos.y) : null; // a room of a town's place (its C.room)
+  const townRoom = !isInside && !shopRoom && !schoolRoom && !gunRoom && !homeRoom && !inCar && TOWNSIDE ? TOWNSIDE.roomAt(player.pos.x, player.pos.z, player.pos.y) : null; TOWN_WHO.room = !!townRoom; // a room of a town's place (its C.room)
   if (homeRoom) { const hitT = rayBuildings(tx, ty, tz, dx * dist, dy * dist, dz * dist, 1); d = Math.min(dist, inCar ? 5 : 2.6); if (hitT < 1) d = Math.min(d, Math.max(0.45, dist * hitT - 0.22)); } else if (schoolRoom || gunRoom || rangeRoom) { const hitT = rayBuildings(tx, ty, tz, dx * dist, dy * dist, dz * dist, 1); d = Math.min(dist, gunRoom || rangeRoom ? 3.4 : 5.5); if (hitT < 1) d = Math.min(d, Math.max(0.5, dist * hitT - 0.25)); }
   else if (!isInside && !shopRoom && !townRoom) {
     const hitT = rayBuildings(tx, ty, tz, dx * dist, dy * dist, dz * dist, 1); if (hitT < 1) d = Math.max(1.2, dist * hitT - 0.4);
