@@ -1,5 +1,5 @@
 // The game's signs in Node, close to, from across the street and from down it, by day and by night, with the game's own sign code, shaders, light and grade (tools/world/glshot.mjs). Ten seconds or so.
-//   node tools/world/signview.mjs street|shops|roadside|all OUTDIR [--only name,name] [--size 1280x720]
+//   node tools/world/signview.mjs street|wear|shops|centre|hung|all OUTDIR [--only name,name] [--size 1280x720]
 //   needs build/softshot (see softshot.mjs) and, in build/softshot/fonts, the open typefaces the signs use (github.com/google/fonts): without one its letters fall back and it says so
 import { readdirSync, existsSync, mkdirSync } from 'node:fs'; import { join } from 'node:path'; import { createRequire } from 'node:module';
 import { studio } from './softshot.mjs'; import { glstage } from './glshot.mjs';
@@ -12,7 +12,7 @@ await T.wait(Object.keys(TYPE)); const kit = createSignKit(THREE, { T, atlas: te
 const lay = (kind, size, x, z, y = 0, rep = 2) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(size[0], size[1]).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: kind.c, roughness: 0.95, map: kind.map || null })); m.position.set(x, y, z); m.receiveShadow = true; G.scene.add(m); return m; };
 const HEAD = new THREE.SpotLight(0xfff2dc, 0, 120, 0.5, 0.5, 1.2); G.scene.add(HEAD, HEAD.target);
 const shoot = async (name, eye, at, o = {}) => { HEAD.intensity = o.hour > 19 && !o.dark ? 90 : 0; HEAD.position.set(eye[0] + 0.4, 0.8, eye[2] + 0.3); HEAD.target.position.set(at[0], at[1] * 0.75, at[2]); HEAD.target.updateMatrixWorld(); const night = o.hour > 19 || o.hour < 5; kit.U.night.value = night ? 1 : 0; const ph = ((o.hour ?? 10.5) - 6) / 12 * Math.PI; kit.U.shSun.value.set(Math.cos(ph), Math.sin(ph) * 0.94, Math.sin(ph) * 0.34).normalize(); await G.shoot({ eye, at, fov: 50, hour: 10.5, ...o, out: join(OUT, name + '.jpg') }); };
-const ctx = { S, G, THREE, T, kit, SIGN, shoot, want, lay, createStreetSigns };
+const ctx = { S, G, THREE, T, kit, SIGN, shoot, want, lay, createStreetSigns, asked: only };
 if (what === 'street' || what === 'all') await street(ctx); if (what === 'wear' || what === 'all') await wear(ctx); if (what !== 'street' && what !== 'wear') { const m = await import('./signscenes.mjs').catch(e => { console.log(e.message); return {}; }); for (const k of what === 'all' ? Object.keys(m) : [what]) if (m[k]) await m[k](ctx); }
 console.log('letters kept:', T.count, 'type sheet', (T.used * 100).toFixed(0) + ' %'); process.exit(0);
 

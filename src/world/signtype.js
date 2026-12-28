@@ -7,7 +7,7 @@
 //   T.icon('taco') -> a picture kept the same way                                         T.tex, T.EM, T.PAD
 const F = (f, sp = 0, o = {}) => ({ f, sp, ...o });
 export const TYPE = {
-  road: F('700 {s}px Overpass', 0.045, { em: 88 }), roadb: F('800 {s}px Overpass', 0.05, { em: 88 }), stencil: F('700 {s}px "Stardos Stencil"', 0.04), stencil2: F('400 {s}px "Saira Stencil One"', 0.03),
+  road: F('700 {s}px Overpass', 0.045, { em: 88 }), roadb: F('800 {s}px Overpass', 0.05, { em: 88 }), stencil: F('700 {s}px "Stardos Stencil"', 0.04),
   // grotesques, for channel letters and cabinets
   heavy: F('400 {s}px "Archivo Black"', 0.01), wide: F('800 {s}px Montserrat', 0.02), round: F('900 {s}px "Nunito Sans"', 0.01), geo: F('700 {s}px Poppins', 0.01), deco: F('700 {s}px "Josefin Sans"', 0.04), slim: F('700 {s}px "Barlow Condensed"', 0.02), tall: F('600 {s}px Oswald', 0.02), poster: F('400 {s}px Anton', 0.015), fat: F('400 {s}px "Bowlby One"', 0.01),
   sport: F('italic 800 {s}px Kanit', 0), race: F('400 {s}px "Racing Sans One"', 0.01), fugaz: F('400 {s}px "Fugaz One"', 0), jolly: F('400 {s}px "Lilita One"', 0.01), chewy: F('400 {s}px Chewy', 0.01), passion: F('700 {s}px "Passion One"', 0.01),

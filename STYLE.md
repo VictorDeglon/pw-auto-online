@@ -532,6 +532,12 @@ horizon line, not in leather, wood, badges or emoji.
 - **Industrial:** corrugated metal or tilt-up sheds behind a low parapet, roll-up doors and rooftop units.
 - **Greenhouses:** pale glass walls under a low glass gable in a white frame. **Barns:** board-and-batten in barn red,
   brown or white under a metal gable. **Gyms and sports halls:** tall tilt-up walls under a low metal roof.
+- **Every sign is made, not printed** (`src/world/signkit.js`, `streetsigns.js`, `shopsigns.js`; one board by itself: `signboard.js`): letters stand off the wall
+  on their pins with their own shadow, wood is routed, sheet steel bends, neon is a tube. Anything still painted on a canvas uses `FACE` and `ink()`
+  (`src/world/ink.js`), so no sign is ever blurred or in a machine's own font.
+  - a sign's age is its place times what it is made of and who keeps it: stop, speed and school signs hardly age, a bank's and a clinic's are kept,
+    a liquor store's, a workshop's and a watch sign's are not. Faded, streaked under the bolts, stickered, bent, and always readable
+  - by night neither a lit face nor sheeting in your headlights outshines its own words
 - **Business signs** (`src/world/bizsigns.js`): every business that isn't a storefront in a centre (those have their
   own, `src/world/shops.js`) wears its name: channel letters or a lit cabinet over its door, on its street front, in a
   face chosen by trade (as storefronts are). The names are made up and sound local (an invented place word with the

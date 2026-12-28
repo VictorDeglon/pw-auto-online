@@ -76,7 +76,7 @@ window.PAO_DATA = PACKS.ready.then(() => {
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Overpass:wght@600;700;800&family=Permanent+Marker&family=Roboto+Slab:wght@700&family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&family=Mr+Dafoe&family=Ultra&family=Yellowtail&family=Stardos+Stencil:wght@700&family=Bevan&display=swap">
 <!-- the plaza shops' sign typefaces (src/world/plazas/brands.js) -->
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Kanit:ital,wght@1,800&family=Poppins:wght@600;700&family=Playfair+Display:ital,wght@0,800;1,800&family=Cormorant+Garamond:wght@700&family=Nunito+Sans:wght@800;900&family=Lilita+One&family=Montserrat:wght@800&family=Arvo:wght@700&family=Josefin+Sans:wght@700&family=Pacifico&family=Lobster&family=Lora:ital,wght@1,700&family=Oswald:wght@600&family=Alfa+Slab+One&family=Bowlby+One&family=Caveat+Brush&family=Chewy&family=Fugaz+One&family=Holtwood+One+SC&family=Kaushan+Script&family=Leckerli+One&family=Oleo+Script:wght@700&family=Passion+One:wght@700&family=Racing+Sans+One&family=Rock+Salt&family=Rye&family=Smokum&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Kanit:ital,wght@1,800&family=Poppins:wght@600;700&family=Playfair+Display:ital,wght@0,800;1,800&family=Cormorant+Garamond:wght@700&family=Nunito+Sans:wght@800;900&family=Lilita+One&family=Montserrat:wght@800&family=Arvo:wght@700&family=Josefin+Sans:wght@700&family=Pacifico&family=Lobster&family=Lora:ital,wght@0,500;0,700;1,500;1,700&family=Courier+Prime:wght@700&family=Oswald:wght@600&family=Alfa+Slab+One&family=Bowlby+One&family=Caveat+Brush&family=Chewy&family=Fugaz+One&family=Holtwood+One+SC&family=Kaushan+Script&family=Leckerli+One&family=Oleo+Script:wght@700&family=Passion+One:wght@700&family=Racing+Sans+One&family=Rock+Salt&family=Rye&family=Smokum&display=swap">
 <style>
 /* Layout: full-bleed 3D view; HUD pinned to the corners like a dashboard. One deliberate dark look. */
 :root{
@@ -662,6 +662,8 @@ import { placeRoadSigns, guideSigns, STOP_LEGEND } from './src/world/roadsigns.j
 import { fontsReady } from './src/world/signfaces.js';
 import { createType } from './src/world/signtype.js';
 import { createShopSigns } from './src/world/shopsigns.js';
+import { useSignKit } from './src/world/signboard.js'; // one sign by itself, on a building that is made when you come near
+import { ink } from './src/world/ink.js'; // lettering on canvases: the game's own faces, drawn again when they come
 import { createSignKit } from './src/world/signkit.js';
 import { drawStreetSheet } from './src/world/streetsheet.js';
 import { createStreetSigns, blockAt } from './src/world/streetsigns.js';
@@ -1292,8 +1294,8 @@ const EDGE_WALLS = new Map(); // the block walls along the streets, two spans at
 let ROAD_ENDS = []; const EDGE_SPOTS = { wall: [], ranch: [], gate: [] }; // where buildEdgeWalls put things (tests)
 const M = {};    // materials
 const canvasTex = (w, h, draw, srgb = true) => {
-  const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
-  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+  const c = document.createElement('canvas'); c.width = w; c.height = h; const t = new THREE.CanvasTexture(c); ink(c.getContext('2d'), w, h, draw, () => { t.needsUpdate = true; }); // (again, if its typefaces were still on their way: src/world/ink.js)
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 };
 function dotTex(inner, outer) {
   return canvasTex(64, 64, (g) => { const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, inner); gr.addColorStop(1, outer); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); });
@@ -2197,6 +2199,7 @@ function curbEdge(gb, p, w2, sw, sg, pan) { walkRound().edge(gb, p, w2, sw, sg, 
 // (an outer tile's curbed road (RS its own surface, ri its own index) keeps the strip it always had: walk height, then
 // the terrain mesh or the walk's height, whichever is higher, down to the mesh 14 m out; heightAt has no strip there)
 const APRON_OUT = [0, 1.5, 4.5, 9, 14], _apN = [0, 1, 0];
+function folds(p, i, x, z, r) { const n = p.length / 2, q = (r - 0.35) * (r - 0.35); for (let j = Math.max(0, i - 16), e = Math.min(n, i + 17); j < e; j++) { const dx = p[j * 2] - x, dz = p[j * 2 + 1] - z; if (dx * dx + dz * dz < q) return true; } return false; } // is that point nearer another bit of the line than the one it was drawn out from, r away?
 function apron(ch, p, off, sg, ri, RS = ROADS) { // (RS: an outer tile's road surface, or ROADS) rings, heights and stops: src/world/roadsurface.js apronRings, apronY, apronStop (as apronAt answers them)
   const n = p.length / 2; if (n < 2 || !AER.ground || !ROADS) return;
   const core = ri >= 0 && !!RS.apronRings, APRON = core ? RS.apronRings(ri) : APRON_OUT, curb = !core || !!RS.curb[ri], under = RS === ROADS ? coreMeshAt : (x, z) => OUTER.meshAt(x, z), rows = []; let along = p.s0 || 0;
@@ -2209,6 +2212,7 @@ function apron(ch, p, off, sg, ri, RS = ROADS) { // (RS: an outer tile's road su
     let stop = null; // the apron ends where other paving starts: it used to climb over a road lower down (in a cut, across a median), a walk, a lot
     rows.push(APRON.map((d, k) => { if (stop) return stop; const oT = p.tp ? inset(p.tp, along, off) : off, o = oT + sg * d, x = p[i * 2] + nx * o, z = p[i * 2 + 1] + nz * o;
       if (k > 0 && (core ? RS.apronStop(x, z, ri, inParkingLot) : ROADS.onAsphalt(x, z, 0.6))) { const o2 = oT + sg * (core && RS.shelf && RS !== ROADS ? RS.apronCut(p[i * 2] + nx * oT, p[i * 2 + 1] + nz * oT, nx * sg, nz * sg, APRON, k, ri, inParkingLot) : APRON[k - 1] + 0.05), x2 = p[i * 2] + nx * o2, z2 = p[i * 2 + 1] + nz * o2; return (stop = [x2, builtAt(x2, z2) + 0.04, z2]); }
+      if (k > 0 && folds(p, i, x, z, Math.abs(o))) { let a = k > 1 ? APRON[k - 1] : 0.02, b = d; for (let t = 0; t < 6; t++) { const m = (a + b) / 2, q = oT + sg * m; if (folds(p, i, p[i * 2] + nx * q, p[i * 2 + 1] + nz * q, Math.abs(q))) b = m; else a = m; } const q = oT + sg * a, x2 = p[i * 2] + nx * q, z2 = p[i * 2 + 1] + nz * q; return (stop = [x2, builtAt(x2, z2) + 0.04, z2]); } // the inside of a tight bend: it meets the strip from the bend's other end there, and used to run on and cross it
       if (PADS && PADS.at(x, z) !== null) { const g = meshAt(x, z); return [x, (g ?? builtAt(x, z)) - 0.1, z]; } // a graded house pad draws its own ground: under it
       if (!core) { const m = meshAt(x, z), b = builtAt(x, z); return [x, k === 0 ? b + 0.055 : k === APRON.length - 1 ? (m ?? b) : Math.max(m ?? -1e9, b), z]; }
       const y = RS.apronY(k, APRON.length, builtAt(x, z), under(x, z), curb); return [x, y, z]; }));
@@ -3509,7 +3513,7 @@ const signPoles = [];
 function buildSignAtlas() {
   const size = GFX.id === 'potato' ? 1024 : GFX.id === 'low' || GFX.id === 'medium' ? 2048 : 4096; SIGN = drawStreetSheet({ size, px: 13 * size / 4096 });
   const t = new THREE.CanvasTexture(SIGN.canvas); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = Math.min(16, renderer.capabilities.getMaxAnisotropy()); SIGN.tex = t; t.onUpdate = () => { t.onUpdate = null; SIGN.canvas.width = SIGN.canvas.height = 1; }; // (its pixels are let go once they're on the GPU: 64 MB)
-  SIGNKIT = createSignKit(THREE, { T: createType(THREE, { aniso: t.anisotropy, renderer }), atlas: t }); STREETS = createStreetSigns({ THREE, scene, kit: SIGNKIT, SIGN, heightAt, lod: GFX.lod });
+  SIGNKIT = createSignKit(THREE, { T: createType(THREE, { aniso: t.anisotropy, renderer }), atlas: t }); STREETS = createStreetSigns({ THREE, scene, kit: SIGNKIT, SIGN, heightAt, lod: GFX.lod }); useSignKit(SIGNKIT);
 }
 // one face of the sheet, bolted in front of its post, facing (fx, fz), its lower edge at y
 // where a place's own sign stands: beside the street it looks onto, square to it, clear of the road, the lots, the walls and the other signs
@@ -5545,8 +5549,8 @@ function animRig(r, speed, dt, mode) {
   else if (mode === 'fists') { r.armL.rotation.x = -1.1; r.armR.rotation.x = -1.1; }
   if (r.punch > 0) { r.punch -= dt; r.armR.rotation.x = -1.6 * Math.sin(Math.min(1, r.punch / 0.25) * Math.PI); }
 }
-const angryMat = new THREE.SpriteMaterial({ map: canvasTex(64, 64, g => { g.fillStyle = '#d4302f'; g.beginPath(); g.arc(32, 32, 28, 0, TAU); g.fill(); g.fillStyle = '#fff'; g.font = 'bold 44px Arial'; g.textAlign = 'center'; g.fillText('!', 32, 48); }), depthTest: false });
-const phoneMat = new THREE.SpriteMaterial({ map: canvasTex(64, 64, g => { g.fillStyle = '#3b7bff'; g.beginPath(); g.arc(32, 32, 28, 0, TAU); g.fill(); g.fillStyle = '#fff'; g.font = 'bold 26px Arial'; g.textAlign = 'center'; g.fillText('911', 32, 42); }), depthTest: false });
+const angryMat = new THREE.SpriteMaterial({ map: canvasTex(64, 64, g => { g.fillStyle = '#d4302f'; g.beginPath(); g.arc(32, 32, 28, 0, TAU); g.fill(); g.fillStyle = '#fff'; g.font = '400 42px Anton, Impact, sans-serif'; g.textAlign = 'center'; g.fillText('!', 32, 49); }), depthTest: false });
+const phoneMat = new THREE.SpriteMaterial({ map: canvasTex(64, 64, g => { g.fillStyle = '#3b7bff'; g.beginPath(); g.arc(32, 32, 28, 0, TAU); g.fill(); g.fillStyle = '#fff'; g.font = '700 30px "Barlow Condensed", "Arial Narrow", sans-serif'; g.textAlign = 'center'; g.fillText('911', 32, 42); }), depthTest: false });
 
 // ============================================================ vehicles (Sketchfab cars: src/sf.js; how they drive: src/carphys.js)
 const CAR = {
@@ -7120,7 +7124,7 @@ function plantFlagpoles(sp) {
     g.fillStyle = '#5c8a3a'; g.fillRect(70, 128, 160, 8);
     g.fillStyle = '#6b4226'; g.beginPath(); g.ellipse(150, 98, 58, 24, 0, 0, TAU); g.fill(); g.beginPath(); g.ellipse(205, 84, 18, 15, -0.3, 0, TAU); g.fill();
     for (const lx of [104, 126, 170, 192]) g.fillRect(lx, 108, 12, 22);
-    g.fillStyle = '#3b2414'; g.font = 'bold 21px Georgia, serif'; g.textAlign = 'center'; g.fillText('CALIFORNIA  REPUBLIC', 150, 162); });
+    g.fillStyle = '#3b2414'; g.font = '700 19px "Roboto Slab", Rockwell, serif'; g.textAlign = 'center'; g.fillText('CALIFORNIA REPUBLIC', 150, 162); });
   const poles = [];
   for (const [along, H, tex, fw] of [[5.5, 12, us, 2.2], [8.5, 10.5, ca, 1.9]]) {
     const x = sp.x + nx * 4.6 + ne.tx * along, z = sp.z + nz * 4.6 + ne.tz * along, y = heightAt(x, z);
@@ -10607,7 +10611,7 @@ let ROOF_TEX_P = null; // the roof photos' download, started with the others (lo
   }
   progress('Building Poway High…'); if (phsCtx.K) await PHS.loadPHS(phsCtx); // PHS
   if (SURF && SURF.T.wear && GFX.id !== 'potato') { LFIELD = createLampField(THREE, scene, { wear: { value: SURF.T.wear.c }, night: SURF.U.uNight, time: LAMPS.U.uLampT }); const SL = PHS.state.lamps; if (SL) { LFIELD.add('jelly', SL.jelly); LFIELD.add('flood', SL.flood); for (const q of SL.pitches) LFIELD.pitch(q, heightAt, SL.flood); } }
-  if (SETKIT) TOWNSIDE = createTowns({ THREE, scene, K: SETKIT, ROOMS, heightAt, addPoly, polyCount: () => polys.length, dropPolys, night: SURF.U.uNight, lamps: () => LFIELD, water: (x, z) => { const q = LAKE_LAND && LAKE_LAND.at(x, z); return q && q.L ? { d: q.d, y: q.L.y } : null; }, ready: (x, z) => inCorePhoto(x, z) || !OUTER.ready || !!OUTER.meshAt(x, z), more: () => ({ walk: SURF.side, sea: OUTER.seaLevel(), ...(COAST ? COAST.more() : null) }) });
+  if (SETKIT) TOWNSIDE = createTowns({ THREE, scene, K: SETKIT, ROOMS, heightAt, addPoly, polyCount: () => polys.length, dropPolys, night: SURF.U.uNight, lamps: () => LFIELD, water: (x, z) => { const q = LAKE_LAND && LAKE_LAND.at(x, z); return q && q.L ? { d: q.d, y: q.L.y } : null; }, ready: (x, z) => inCorePhoto(x, z) || !OUTER.ready || !!OUTER.meshAt(x, z), more: () => ({ walk: SURF.side, sea: OUTER.seaLevel(), waves: WATER && WATER.waves, ...(COAST ? COAST.more() : null) }) });
   if (KIT_REACH && WALLARR && SURF && SURF.T.wear) HOMES = createHomes({ THREE, scene, ROOMS, addPoly, polys, heightAt, block: k => theKit().geo(k) || theKit().geo('door6'), mat: () => HOME_MAT ||= blockMaterial({ value: SURF.T.wear.c }, SURF.U.uNight, LAMPS && LAMPS.U.uLampT), sound: (k, x, y, z) => { const v = volAt(x, z, 40); if (v < 0.05) return; if (k === 'gate') { tone(62, 2.3, 'sawtooth', 0.035 * v, 58); noise(2.3, 'bandpass', 420, 0.05 * v); noise(0.12, 'lowpass', 300, 0.22 * v, 2.3); } else { noise(0.05, 'highpass', 2400, 0.07 * v); noise(k === 'shut' ? 0.16 : 0.3, 'bandpass', k === 'shut' ? 190 : 520, (k === 'shut' ? 0.3 : 0.05) * v, 0.06); } } });
   try { buildCampusFrontage(); } catch (e) { console.warn('[campus] frontage', e); }
   prepMapImages();

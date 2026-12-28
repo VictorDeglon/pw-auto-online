@@ -3,14 +3,14 @@
 // the vertex data stays small numbers (the worlds are 80-120 km out; float32 vertices that far would shimmer).
 import { shownName } from '../online/shown.js';
 import { ctx } from '../ctx.js';
+import { ink } from '../world/ink.js';
 
 export const FONT_D = 'Anton, Impact, sans-serif', FONT_U = '"Barlow Condensed", "Arial Narrow", Arial, sans-serif';
 
 // a canvas texture: draw(g, w, h). repeat: [u, v] tiles (wraps), or null (clamped)
 export function canvasTex(w, h, draw, repeat = null, srgb = true) {
   const { THREE } = ctx, c = document.createElement('canvas'); c.width = w; c.height = h;
-  const g = c.getContext('2d'); draw(g, w, h);
-  const t = new THREE.CanvasTexture(c); if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+  const t = new THREE.CanvasTexture(c); ink(c.getContext('2d'), w, h, draw, () => { t.needsUpdate = true; }); if (srgb) t.colorSpace = THREE.SRGBColorSpace;
   if (repeat) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(repeat[0], repeat[1]); }
   t.anisotropy = Math.min(8, ctx.renderer.capabilities.getMaxAnisotropy()); t.needsUpdate = true;
   return t;
@@ -105,7 +105,7 @@ export function screenStand(screen, lift = 3, legs = true) {
   return g;
 }
 // a flat sign with text (distance boards, labels): a plane facing +z
-export function textSign(text, { w = 4, h = 1.6, bg = '#f3ede1', fg = '#13161c', font = FONT_D, px = 256, border = null } = {}) {
+export function textSign(text, { w = 4, h = 1.6, bg = '#f3ede1', fg = '#13161c', font = FONT_D, px = 512, border = null } = {}) {
   const { THREE } = ctx, H = Math.round(px * h / w);
   const t = canvasTex(px, H, (g) => {
     g.fillStyle = bg; g.fillRect(0, 0, px, H); if (border) { g.strokeStyle = border; g.lineWidth = px * 0.04; g.strokeRect(0, 0, px, H); }
