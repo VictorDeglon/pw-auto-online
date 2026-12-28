@@ -6,8 +6,8 @@
 //    see is where water meets ground, not an outline.
 //  - the shore: a band of wet decomposed granite and mud, darkest at the water, with a line of drift where it last stood
 //    higher, and stands of tule reeds in the shallows.
-//  - the water: waves by the wind and the open water before them, small ones turning in to the shore and lapping at it,
-//    gusts crossing as darker patches of ripples, rings of rain, whitecaps in a blow. It mirrors what stands on the far
+//  - the water: the wind's waves (src/world/waves.js), small and many, the last of them turning in to the shore and lapping at it,
+//    gusts crossing as darker patches of ripples, wakes behind boats and rings round swimmers, rings of rain, whitecaps in a blow. It mirrors what stands on the far
 //    bank and lets the bed show in the shallows (src/world/waterfx.js); without that copy of the picture, the sky.
 //   const L = planLakes(areas, natural)     areas: D.areas (kind 0 = water); natural(x, z): the ground before any lake
 //   L.list -> [{ p, y, bb, area }]          L.dist(x, z) -> metres from the waterline (under 0 in the water), FAR away from any
@@ -15,6 +15,7 @@
 //   const W = lakeWater(THREE, scene, L, { WU, normals, grab, ground, facets })     W.update(camera)
 //     facets([x0, z0, x1, z1], f): calls f([p00, p10, p01, p11], flip) for each fine facet pair of the terrain in there (flip: split p10-p01)
 import { GRAB_GLSL } from './waterfx.js';
+import { WAVES_GLSL, WATERS } from './waves.js';
 import { smoothLine } from './curves.js';
 const RIM = 24, BIN = 16, FAR = 99;
 
@@ -85,44 +86,14 @@ export function planLakes(areas, natural) {
 }
 
 // ---------------------------------------------------------------- the water
-const LAP = [3.1, 2.6]; // what comes in to the shore: two metres from crest to crest (wave number, speed)
-// Wind on a lake a few hundred metres across raises small flat waves, a hand to two metres long (deep water: speed = sqrt(g k)), never a swell. They come from all over the windward half, each a sharp crest over a round trough, and each
-// pushes the finer ones riding on it aside, so no crest runs straight or far and nothing repeats: water, not corrugated iron. They come and go in patches. Each fades out before it is finer than a dot of the picture; what is lost comes back
-// as roughness (z)
-const CHOP = Array.from({ length: 11 }, (_, i) => { const k = 6.2832 / (1.75 * 0.79 ** i), a = 1.95 + (((i * 0.618034 + 0.31) % 1) - 0.5) * (1.9 + i * 0.09); return [Math.cos(a), Math.sin(a), k, Math.sqrt(9.81 * k * (1 + (k / 370) ** 2)), (i * 2.399) % 6.2832]; });
 const WAVE_GLSL = /* glsl */`
-vec3 lakeChop(vec2 p, float w, float t) {
-  vec2 fx = dFdx(p), fy = dFdy(p); float dot1 = max(length(fx), length(fy)); vec3 r = vec3(0.0); float g1 = lN(p * 0.075 + vec2(t * 0.03, 40.0)), g2 = lN(p * 0.21 + vec2(9.0, -t * 0.05)), g3 = lN(p * 0.9 + vec2(t * 0.11, 23.0));
-  vec2 q = p + (vec2(lN(p * 0.45 + vec2(t * 0.06, 3.0)), lN(p * 0.45 + vec2(31.0, -t * 0.05))) - 0.5) * 1.1;
-  ${CHOP.map(([x, z, k, s, f], i) => `{ float see = 1.0 - smoothstep(0.9, 2.4, dot1 * ${k.toFixed(2)}), a = w * ${(0.062 * 0.965 ** i).toFixed(4)} * (0.3 + 1.1 * ${['g1', 'g2', '(1.0 - g1)', 'g3', '(1.0 - g2)', 'g1', '(1.0 - g3)', 'g2', 'g3', '(1.0 - g1)', '(1.0 - g2)'][i]}); r.z += a * a * 0.12 * (1.0 - see); if (see > 0.0) { vec2 d = vec2(${x.toFixed(3)}, ${z.toFixed(3)}); float h = dot(q, d) * ${k.toFixed(3)} - t * ${s.toFixed(3)} + ${f.toFixed(2)}, c = exp(sin(h) - 1.0) * cos(h); r.xy += d * a * see * c; q -= d * c * ${(0.36 / k).toFixed(4)}; } }`).join('\n  ')}
-  return r; }
-vec2 lakeLap(vec2 p, float d, float w, float t, vec2 sh) { float near = smoothstep(-9.0, -2.0, d) * smoothstep(1.0, -1.2, d), ph = d * ${LAP[0].toFixed(1)} - t * ${LAP[1].toFixed(1)} + sin(dot(p, vec2(0.11, 0.07))) * 1.4 + lN(p * 0.4) * 2.5; return sh * cos(ph) * 0.045 * (0.6 + 0.5 * w) * near; }
-// What boats leave behind: Kelvin's wedge, 19.5 degrees to each side whatever the speed. Every wave in it runs with the boat, so its length goes by the boat's speed and the way it runs: k = g / v2 / cos2. At each spot two of them meet,
-// one crossing the track, one running out along the arm; two boats' waves simply add, so where wakes cross they build and cancel. Down the middle the screw leaves a smooth lane. A: where, which way; B: speed, bend of its course, beam, how strong
-#define WAKES ${8}
-uniform vec4 uWkA[WAKES], uWkB[WAKES];
-vec4 lakeWakes(vec2 p) { vec4 o = vec4(0.0); vec2 fx = dFdx(p), fy = dFdy(p);
-  for (int i = 0; i < WAKES; i++) { vec4 A = uWkA[i], B = uWkB[i]; if (B.w <= 0.0) break; vec2 r = p - A.xy; if (dot(r, r) > 28900.0) continue;
-    vec2 f = A.zw, l = vec2(-f.y, f.x); float a = dot(r, f), b = dot(r, l), s = -a, n = b, bend = 0.0;
-    if (abs(B.y) > 1e-4) { float R = 1.0 / B.y, g = sign(R); bend = atan(-a, abs(R) - g * b); s = abs(R) * bend; n = R - g * length(vec2(a, b - R)); bend *= g; } // (along the course it came by, not a straight line)
-    float an = abs(n); if (s < -1.0 || s > 150.0 || an > 0.37 * s + 2.5) continue;
-    float cb = cos(bend), sb = sin(bend); vec2 F = cb * f - sb * l, S = (cb * l + sb * f) * (n < 0.0 ? -1.0 : 1.0); float k0 = 9.81 / (B.x * B.x), sf = max(s, 0.05), h = an / sf, q = sqrt(max(0.0, 1.0 - 8.0 * h * h)), hh = max(min(h, 0.35355), 1e-4);
-    float live = smoothstep(1.9, 0.9, abs(bend)) * smoothstep(150.0, 70.0, s) * smoothstep(-0.5, 2.0, s) * B.w, out1 = exp(-max(0.0, h - 0.345) * sf * 2.2), top = (0.11 + 0.05 * min(B.x, 3.0)) * live * out1 * sqrt(5.0 / (sf + 5.0)) / sqrt(q + 0.22);
-    for (int e = 0; e < 2; e++) { float tb = (e == 0 ? 1.0 - q : 1.0 + q) / (4.0 * hh), sec2 = 1.0 + tb * tb, c = 1.0 / sqrt(sec2), sn = tb * c, k = k0 * sec2, am = top * (e == 0 ? 0.42 * smoothstep(0.0, 0.22, h) + 0.12 : exp(-0.22 * tb * tb)); vec2 dir = -F * c - S * sn;
-      float see = 1.0 - smoothstep(0.7, 2.2, length(vec2(dot(fx, dir), dot(fy, dir))) * k); if (see * am > 0.0005) o.xy += dir * am * see * cos(k * (sf * c - an * sn) + (e == 0 ? 0.8 : -0.8)); }
-    float wd = 0.42 * B.z + 0.13 * sqrt(sf), lane = (1.0 - smoothstep(0.55, 1.15, an / wd)) * step(0.0, s) * B.w; o.w = max(o.w, lane * exp(-s / 48.0)); o.z = max(o.z, max(lane * exp(-s / (1.3 * B.x)), (1.0 - smoothstep(0.0, 0.16 + 0.03 * s, abs(an - 0.3 * s - 0.25 * B.z))) * exp(-s / (1.1 * B.x)) * 0.8 * B.w) * smoothstep(1.0, 2.8, B.x)); }
-  return o; }
+// the last of the waves, turning in to the shore and lapping at it: height and slope at p, d metres from the shore (under 0: over water), w the wind, sh the way to the shore. (The open water's: waves.js)
+vec3 lakeLap(vec2 p, float d, float w, float t, vec2 sh) { vec3 r = vec3(0.0);
+  float near = smoothstep(-16.0, -3.0, d) * smoothstep(1.0, -1.2, d), k = 1.5, ph = d * k - t * 1.9 + sin(dot(p, vec2(0.11, 0.07))) * 1.4, a = 0.013 * (0.6 + 0.5 * w) * near; // turning in to the shore
+  float c = sin(ph); r += vec3((c * abs(c) * 0.5 + c * 0.5) * a, sh * cos(ph) * a * k); return r; }
 `;
-// a boat says every frame where it is: key (any object), its spot, the way it goes (a unit vector), its speed (m/s), how its course bends (1/m, to its left: from (fx, fz) toward (-fz, fx)), its beam (m)
-const BOATS = new Map(), WKA = new Float32Array(32), WKB = new Float32Array(32); let NOW = 0, TURN = 0;
-export function wake(key, x, z, fx, fz, v, bend = 0, beam = 1.5) { let b = BOATS.get(key); if (!b) BOATS.set(key, b = { v, bend: 0, t: NOW, turn: TURN }); const dt = Math.min(0.2, Math.max(0, NOW - b.t)), e = 1 - Math.exp(-dt / 5), k = Math.max(-0.045, Math.min(0.045, bend)); b.fresh ? (b.v += (v - b.v) * e, b.bend += (k - b.bend) * e) : (b.v = v, b.bend = k, b.fresh = true); b.x = x; b.z = z; b.fx = fx; b.fz = fz; b.beam = beam; b.t = NOW; b.turn = TURN; }
-// the same for a boat that only knows where it is: its way, its speed and its bend are read off how it moves
-export function trail(key, x, z, dt, beam = 1.5) { let b = BOATS.get(key); if (!b || b.px === undefined || !(dt > 0)) { if (!b) BOATS.set(key, b = { v: 0, bend: 0, t: NOW, turn: TURN, fresh: true, x, z, fx: 0, fz: 1, beam }); b.px = x; b.pz = z; return; } const dx = x - b.px, dz = z - b.pz, l = Math.hypot(dx, dz), v = l / dt; b.px = x; b.pz = z; if (l > 30) return; const go = v > 0.15, fx = go ? dx / l : b.fx, fz = go ? dz / l : b.fz; wake(key, x, z, fx, fz, v, go ? (b.fx * fz - b.fz * fx) / l : 0, beam); }
-// how high the wakes stand at a spot (m) and which way they lean there, all but one boat's own: what rocks a boat at anchor
-export function wakeAt(x, z, but) { const o = [0, 0, 0]; for (const [key, b] of BOATS) { if (key === but || b.v < 0.4) continue; const dx = x - b.x, dz = z - b.z, s = -(dx * b.fx + dz * b.fz), n = -dx * b.fz + dz * b.fx, an = Math.abs(n); if (s < 1 || s > 150 || an > 0.36 * s + 1) continue; const h = Math.min(0.35355, Math.max(1e-4, an / s)), q = Math.sqrt(Math.max(0, 1 - 8 * h * h)), k0 = 9.81 / (b.v * b.v), tb = (1 + q) / (4 * h), c = 1 / Math.hypot(1, tb), k = k0 * (1 + tb * tb), a = (0.11 + 0.05 * Math.min(b.v, 3)) * Math.sqrt(5 / (s + 5)) * Math.exp(-0.22 * tb * tb) * Math.min(1, (150 - s) / 60), ph = k * (s * c - an * tb * c) - 0.8; o[0] += a / k * Math.sin(ph); const g = a * Math.cos(ph), S = n < 0 ? -1 : 1; o[1] += g * (-b.fx * c + b.fz * S * tb * c); o[2] += g * (-b.fz * c - b.fx * S * tb * c); } return o; }
-function wakesFor(eye, t) { if (t < NOW) for (const b of BOATS.values()) b.t = t; NOW = t; TURN++; const L = []; for (const [key, b] of BOATS) { if (TURN - b.turn > 90) { BOATS.delete(key); continue; } /* (nobody has spoken for it for ninety pictures: gone) */ const d = Math.hypot(b.x - eye.x, b.z - eye.z), w = Math.max(0, Math.min(1, (b.v - 0.25) / 0.6)); if (d < 900 && w > 0) L.push([d, b, w]); } L.sort((a, b) => a[0] - b[0]); WKB.fill(0); L.slice(0, 8).forEach(([, b, w], i) => { WKA.set([b.x, b.z, b.fx, b.fz], i * 4); WKB.set([Math.max(0.5, b.v), b.bend, b.beam, w], i * 4); }); }
 const NOISE = /* glsl */`
-float lH(vec2 p) { uvec2 q = uvec2(ivec2(floor(p * 16.0 + 0.5))); uint n = q.x * 1597334677u ^ q.y * 3812015801u; n ^= n >> 15; n *= 2246822519u; n ^= n >> 13; n *= 3266489917u; n ^= n >> 16; return float(n >> 8) * (1.0 / 16777216.0); }
+float lH(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float lN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(lH(i), lH(i + vec2(1, 0)), f.x), mix(lH(i + vec2(0, 1)), lH(i + vec2(1, 1)), f.x), f.y); }
 float lF(vec2 p) { return lN(p) * 0.55 + lN(p * 2.13 + 7.3) * 0.3 + lN(p * 4.37 + 1.9) * 0.15; }
 `;
@@ -130,41 +101,38 @@ float lF(vec2 p) { return lN(p) * 0.55 + lN(p * 2.13 + 7.3) * 0.3 + lN(p * 4.37 
 function waterMaterial(THREE, WU, normals, grab) {
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.05, metalness: 0, envMapIntensity: 1, transparent: true });
   m.onBeforeCompile = sh => {
-    Object.assign(sh.uniforms, WU, grab.U, { uWN: { value: normals }, uWkA: { value: WKA }, uWkB: { value: WKB } });
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aD; varying vec4 vD; varying vec3 vWP;')
+    Object.assign(sh.uniforms, WU, grab.U, grab.waves.U(WATERS.lake));
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aD; varying vec4 vD; varying vec3 vWP; uniform float uTime, uWind;\n#define WV_N ' + grab.waves.n + '.0\n' + WAVE_GLSL + WAVES_GLSL)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-        vD = aD; vWP = (modelMatrix * vec4(position, 1.0)).xyz; // (waves this small are all in how the light falls: a net of four metres can't lift them)`);
+        vD = aD; vWP = (modelMatrix * vec4(position, 1.0)).xyz; { float w = smoothstep(260.0, 120.0, distance(vWP, cameraPosition)); if (w > 0.0) { vec3 l = lakeLap(vWP.xz, aD.x, uWind * (0.4 + 0.6 * aD.w), uTime, aD.yz); transformed.y += (l.x + (wavesV(vWP.xz, 5.0).x + ripples(vWP.xz).x * 0.6) * smoothstep(0.0, -10.0, aD.x)) * w; } }`);
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec4 vD; varying vec3 vWP; uniform sampler2D uWN; uniform float uTime, uWind, uDay, uRain;\n' + NOISE + WAVE_GLSL + GRAB_GLSL)
+      .replace('#include <common>', '#include <common>\nvarying vec4 vD; varying vec3 vWP; uniform float uTime, uWind, uDay, uRain;\n#define WV_N ' + grab.waves.n + '.0\n' + NOISE + WAVE_GLSL + WAVES_GLSL + GRAB_GLSL)
       .replace('#include <color_fragment>', `#include <color_fragment>
         vec2 lp = vWP.xz; float lDist = vViewPosition.z, w = clamp(uWind * (0.45 + 0.55 * vD.w), 0.12, 2.2);
-        // gusts: patches of ripples crossing with the wind, slicks of still water between them
+        // the wind's waves, all of them (waves.js), smaller in the lee of the shore and on a pond, with slicks of still water between; and what boats, swimmers and drops have set going
         float gust = smoothstep(0.3, 0.75, lF(lp * 0.017 - vec2(0.35, 0.9) * uTime * 0.05 * w)), slick = smoothstep(0.62, 0.8, lN(lp * vec2(0.012, 0.045) + 3.7)) * (1.0 - smoothstep(0.9, 1.5, w));
-        float rk = (0.35 + 0.85 * gust) * (1.0 - 0.75 * slick) * (0.45 + 0.5 * w) * mix(0.45, 1.0, smoothstep(0.0, -12.0, vD.x)); // (sheltered along the shore)
-        vec4 wk = lakeWakes(lp); rk *= 1.0 - 0.8 * wk.w; // (the lane behind a boat lies smooth)
-        vec2 a1 = texture2D(uWN, lp * vec2(0.155, 0.23) + uTime * vec2(0.021, 0.047) * w).xy * 2.0 - 1.0, a2 = texture2D(uWN, lp * vec2(0.37, 0.52) - uTime * vec2(0.053, -0.094) * w).xy * 2.0 - 1.0, a3 = texture2D(uWN, lp.yx * 0.93 + uTime * vec2(-0.12, 0.15)).xy * 2.0 - 1.0; // (tiles of 6, 2 and 1 m: ripples of a hand to half a metre)
-        float fd = 1.0 / (1.0 + lDist * 0.004), ff = 1.0 / (1.0 + lDist * 0.02); vec3 ch = lakeChop(lp, rk, uTime);
-        vec2 slope = ch.xy + lakeLap(lp, vD.x, w, uTime, vD.yz) + (a1 * 0.03 + a2 * 0.045 * fd + a3 * 0.05 * ff) * rk + wk.xy;
+        float rk = (0.75 + 0.35 * gust) * (1.0 - 0.72 * slick) * mix(0.55, 1.0, vD.w) * mix(0.4, 1.0, smoothstep(0.0, -14.0, vD.x)); vec4 wv = waves(lp), rp = ripples(lp); wv *= vec4(vec3(rk), rk * rk);
+        vec2 slope = lakeLap(lp, vD.x, w, uTime, vD.yz).yz / (1.0 + lDist * 0.01) + wv.yz + rp.yz;
         if (uRain > 0.01 && lDist < 60.0) for (int i = 0; i < 2; i++) { // rings where the drops land
           vec2 g = lp * (i == 0 ? 2.1 : 3.3) + float(i) * 5.3, c = floor(g), f = fract(g) - 0.5; float h = lH(c + float(i) * 17.0), t = fract(uTime * 1.1 + h * 9.0), q = lH(c + floor(uTime * 1.1 + h * 9.0) * 3.1);
           if (q < uRain) { vec2 o = f - (vec2(lH(c + 3.3), lH(c + 8.1)) - 0.5) * 0.4; float r = length(o), e = (r - t * 0.45) * 38.0; slope += o / max(r, 1e-3) * sin(e) * exp(-e * e * 0.12) * (1.0 - t) * 0.5 * (1.0 - smoothstep(25.0, 60.0, lDist)); } }
         // what's under it: the bed on screen, or by the distance to the shore when there's no copy of the picture
         float depth = vD.x > 0.0 ? 0.03 : max(0.02, -vD.x * (0.2 - 0.012 * vD.x)); vec3 under = vec3(0.1, 0.075, 0.045) * (0.3 + 0.7 * uDay) * (0.75 + 0.5 * lN(lp * 1.7)); float path = depth / max(0.12, abs(normalize(vWP - cameraPosition).y));
-        if (uGrab.z > 0.5) { vec4 g = gRefract(slope, lDist); under = g.rgb; path = max(g.w, path * smoothstep(-3.0, -9.0, vD.x + (lF(lp * 0.13 + 6.0) - 0.5) * 5.0)); } // (the shelf along the bank ends where the terrain's fine cells do, in steps of twelve metres: by there the water is deep whatever is drawn under it)
+        if (uGrab.z > 0.5) { vec4 g = gRefract(slope, lDist); under = g.rgb; path = g.w; }
         vec3 through = exp(-path * mix(vec3(1.25, 1.0, 1.75), vec3(0.95, 0.55, 0.78), vD.w));                    // a pond is full of silt and tannin (blue goes first), the reservoir clearer (red does)
         // foam: whitecaps in a blow, and the thin line that comes and goes where the water laps the bank
         float cap = smoothstep(0.66, 0.82, lF(lp * 0.33 - uTime * vec2(0.1, 0.24)) + gust * 0.12) * smoothstep(1.15, 1.9, w) * smoothstep(-8.0, -30.0, vD.x);
-        float lap = 0.5 + 0.5 * sin(vD.x * ${LAP[0].toFixed(1)} - uTime * ${LAP[1].toFixed(1)} + sin(dot(lp, vec2(0.11, 0.07))) * 1.4 + lN(lp * 0.4) * 2.5), shallow = min(path * 0.35, depth);
+        float lap = 0.5 + 0.5 * sin(vD.x * 1.5 - uTime * 1.9 + sin(dot(lp, vec2(0.11, 0.07))) * 1.4), shallow = min(path * 0.35, depth);
         float bub = smoothstep(0.35, 0.75, lN(lp * 38.0 + uTime * 0.3)) * 0.6 + smoothstep(0.45, 0.8, lN(lp * 91.0 - uTime * 0.2)) * 0.4;
         float edge = (1.0 - smoothstep(0.004, 0.014 + 0.022 * lap, shallow)) * smoothstep(0.38, 0.66, lF(lp * 1.7 + vec2(uTime * 0.12, -uTime * 0.09))) * bub * w * (0.25 + 0.75 * vD.w);
-        float churn = wk.z * smoothstep(0.62 - 0.5 * wk.z, 0.9 - 0.4 * wk.z, lN(lp * 5.0) * 0.5 + bub * 0.6), foam = clamp(cap * 0.8 + edge * 0.6 + churn * 0.75, 0.0, 0.8);
+        float foam = clamp(max(cap * 0.8 + edge * 0.6, rp.w * 0.85), 0.0, 0.85);
         diffuseColor.rgb = mix(mix(mix(vec3(0.036, 0.038, 0.018), vec3(0.024, 0.036, 0.026), vD.w), mix(vec3(0.014, 0.02, 0.011), vec3(0.009, 0.024, 0.026), vD.w), smoothstep(0.4, 4.0, depth)), vec3(0.62, 0.62, 0.58), foam); // green over the shallows' silt, black-green over the deep`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(0.04 + 0.05 * rk + min(0.16, lDist * 0.00022) + min(0.1, ch.z * 14.0), 0.7, foam);') // (far off, the ripples too small to see spread the light)
-      .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(normalize(vec3(-slope.x, 1.0, -slope.y)), 0.0)).xyz);')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(waveRough(0.05, wv.w), 0.7, foam);') // (far off, the waves too small to see spread the light)
+      .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(waveNormal(slope, normalize(cameraPosition - vWP)), 0.0)).xyz);')
       .replace('#include <opaque_fragment>', `
         { vec3 V = normalize(vViewPosition); float cv = clamp(dot(normal, V), 0.0, 1.0), F = 0.02 + 0.98 * pow(1.0 - max(cv, 0.06), 5.0);
           vec3 flat3 = normalize((viewMatrix * vec4(normalize(vec3(-slope.x * 0.45, 1.0, -slope.y * 0.45)), 0.0)).xyz), R = reflect(-V, flat3); // (the marched ray takes less of the ripples: the rest is in the blur of the sky)
-          float calm = 1.0 - smoothstep(0.00015, 0.0011, ch.z); vec4 hit = F > 0.03 && calm > 0.0 ? gReflect(-vViewPosition, R) : vec4(0.0); hit.a *= calm; // (where the ripples are too fine to draw they still scatter what the water mirrors: only a slick shows the far shore)
+          vec4 hit = F > 0.03 ? gReflect(-vViewPosition, R) : vec4(0.0);
           vec3 spec = reflectedLight.directSpecular + mix(reflectedLight.indirectSpecular, hit.rgb * F, hit.a * (1.0 - foam));
           vec3 body = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse, T = through * (1.0 - foam) * (1.0 - F);
           outgoingLight = body * (1.0 - T) + under * T + spec; diffuseColor.a = 1.0 - smoothstep(0.0, 1.2, vD.x) * step(uGrab.z, 0.5); }
@@ -264,5 +232,5 @@ export function lakeWater(THREE, scene, L, o) {
       const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3(), sc = new THREE.Vector3();
       for (const l of sp.values()) { const m = new THREE.InstancedMesh(reedGeo, reedMat, l.length); l.forEach(([x, y, z, h], i) => { const s = 0.75 + h * 0.6; M.compose(v.set(x, y, z), Q.setFromAxisAngle(up, h * 40), sc.set(s * 1.1, s, s * 1.1)); m.setMatrixAt(i, M); }); m.computeBoundingSphere(); m.name = 'tules'; m.receiveShadow = true; m.matrixAutoUpdate = false; scene.add(m); reeds.push(m); } }
   }
-  return { mat, shoreMat, meshes, reeds, update(camera) { wakesFor(camera.position, o.WU.uTime.value); for (const m of reeds) m.visible = m.boundingSphere.center.distanceTo(camera.position) < 260; } };
+  return { mat, shoreMat, meshes, reeds, update(camera) { for (const m of reeds) m.visible = m.boundingSphere.center.distanceTo(camera.position) < 260; } };
 }

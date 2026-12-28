@@ -185,10 +185,12 @@ export function createOuter(E) {
       const x = x0 + i * HC, z = z0 + j * HC, k = j * HN + i;
       hN[k] = E.inCorePhoto(x, z, 2) ? E.coreTerrainAt(x, z) : E.exag(d.h[k] * 0.1) - E.HBASE();
     }
-    t.hN = hN; O.epoch++;
+    t.hN = hN; O.epoch++; { const S = coast(); if (S) { S.raw = O.rawAt; S.road = O.onRoad; S.drop(); } }
     // roads: own edges then context copies, in the core's road format [name, type, width, pts, mph]
     const roads = [];
-    t.edges = (d.e || []).map(e => { const p = abs(e[6]), X = E.lanesOf ? E.lanesOf(e[2], e[3], e[4], e[7]) : null, w = X ? X.w : E.roadWidth ? E.roadWidth(e[2], e[3] * E.ROAD_SCALE, e[4]) : e[3] * E.ROAD_SCALE, rd = [e[5], e[2], w, Array.from(p), e[7]]; if (X) rd.x = X; roads.push(rd); return { a: e[0], b: e[1], t: e[2], w, x: X || undefined, ow: e[4], name: e[5] >= 0 ? d.names[e[5]] : '', p, mph: e[7], fl: e[8] }; }); if (t.sg) for (const k in t.sg) if (t.edges[k]) { t.edges[k].sg = t.sg[k]; if (t.sg[k][7]) roads[k].pcc = 1; }
+    let cuts = 0; const from = [], raw = [], pieces = (e, i) => { const p = abs(e[6]), L = E.cutRoad ? E.cutRoad(e[5] >= 0 ? d.names[e[5]] : '', p, e[2]) : null; raw[i] = lengthOf(p); if (!L || L.length === 1 && L[0].length === p.length) { from.push([i, 0, 1]); return [e]; } cuts++; // a street or path that runs onto a floor a town lays itself stops there
+      const same = (q, i) => Math.hypot(q[i] - p[i ? p.length - 2 : 0], q[i + 1] - p[i ? p.length - 1 : 1]) < 0.05; return L.map(q => { from.push([i, ...place(p, q)]); const o = e.slice(); o[0] = same(q, 0) ? e[0] : 'c' + t.k + ':' + cuts++; o[1] = same(q, q.length - 2) ? e[1] : 'c' + t.k + ':' + cuts++; o.p = Float32Array.from(q); return o; }); };
+    t.edges = (d.e || []).flatMap(pieces).map(e => { const p = e.p || abs(e[6]), X = E.lanesOf ? E.lanesOf(e[2], e[3], e[4], e[7]) : null, w = X ? X.w : E.roadWidth ? E.roadWidth(e[2], e[3] * E.ROAD_SCALE, e[4]) : e[3] * E.ROAD_SCALE, rd = [e[5], e[2], w, Array.from(p), e[7]]; if (X) rd.x = X; roads.push(rd); return { a: e[0], b: e[1], t: e[2], w, x: X || undefined, ow: e[4], name: e[5] >= 0 ? d.names[e[5]] : '', p, mph: e[7], fl: e[8] }; }); if (t.sg) for (const k in t.sg) if (t.edges[k]) { t.edges[k].sg = t.sg[k]; if (t.sg[k][7]) roads[k].pcc = 1; }
     t.ownN = roads.length;
     // the neighbours' streets near the border: as they are where that tile is here already (the copies are rough, up to half a metre off, and a street that lay twice was a bump at every border), else the copy
     const ends = p => [Math.round(p[0]), Math.round(p[1]), Math.round(p[p.length - 2]), Math.round(p[p.length - 1])], real = new Map(), four = (a, b, c, e) => a + ',' + b + ',' + c + ',' + e; t.border = [];

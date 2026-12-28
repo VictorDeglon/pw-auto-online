@@ -19,6 +19,7 @@
 import { surfboardGeometry, boardMaterial, surfShack, BOARD_COLORS } from './surf.js';
 import { createWrack } from './wrack.js';
 import { mirror } from './waterfx.js';
+import { WAVES_GLSL, WATERS } from './waves.js';
 const NOISE = /* glsl */`
 float wH21(vec2 p) { uvec2 q = uvec2(ivec2(floor(p * 64.0 + 0.5))); uint n = q.x * 1597334677u ^ q.y * 3812015801u; n ^= n >> 15; n *= 2246822519u; n ^= n >> 13; n *= 3266489917u; n ^= n >> 16; return float(n >> 8) * (1.0 / 16777216.0); }
 vec2 wH22(vec2 p) { return fract(sin(vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)))) * 43758.5453); }
@@ -77,15 +78,13 @@ function poolMaterials(THREE, WU, normals, grab) {
     transparent: true, premultipliedAlpha: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -3 });
   water.userData.normals = normals;
   water.onBeforeCompile = sh => {
-    Object.assign(sh.uniforms, WU, { uWN: { value: normals } });
+    Object.assign(sh.uniforms, WU, grab.waves.U(WATERS.pool));
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWP = (modelMatrix * vec4(position, 1.0)).xyz;');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vWP; uniform sampler2D uWN; uniform float uTime, uWind;')
+      .replace('#include <common>', '#include <common>\nvarying vec3 vWP; uniform float uTime, uWind;\n#define WV_N ' + grab.waves.n + '.0\n' + WAVES_GLSL)
       .replace('#include <normal_fragment_maps>', `
-        { vec2 p = vWP.xz; vec3 a = texture2D(uWN, p * 0.21 + uTime * vec2(0.021, 0.013)).xyz * 2.0 - 1.0, b = texture2D(uWN, p * 0.53 - uTime * vec2(0.017, -0.024)).xyz * 2.0 - 1.0;
-          vec2 s = (a.xy * 0.6 + b.xy * 0.4) * (0.07 + 0.05 * uWind);
-          normal = normalize((viewMatrix * vec4(normalize(vec3(-s.x, 1.0, -s.y)), 0.0)).xyz); }`)
+        { vec4 wv = waves(vWP.xz), rp = ripples(vWP.xz); normal = normalize((viewMatrix * vec4(waveNormal(wv.yz + rp.yz, normalize(cameraPosition - vWP)), 0.0)).xyz); }`)
       .replace('#include <opaque_fragment>', `
         { float cv = clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), F = 0.02 + 0.98 * pow(1.0 - cv, 5.0);
           diffuseColor.a = clamp(0.06 + F, 0.0, 1.0); }
@@ -93,34 +92,28 @@ function poolMaterials(THREE, WU, normals, grab) {
       .replace('#include <premultiplied_alpha_fragment>', '');
     mirror(water, sh, grab);
   };
-  water.customProgramCacheKey = () => 'poolwater2';
+  water.customProgramCacheKey = () => 'poolwater3';
   return { shell, water };
 }
 
 // ---------------------------------------------------------------- the far sea
-function darkWater(THREE, WU, normals, o) {
+function darkWater(THREE, WU, grab, o) {
   const m = new THREE.MeshStandardMaterial({ color: o.color, roughness: o.rough ?? 0.07, metalness: 0, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -3 });
   m.onBeforeCompile = sh => {
-    Object.assign(sh.uniforms, WU, { uWN: { value: normals } });
+    Object.assign(sh.uniforms, WU, grab.waves.U(WATERS.sea));
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWP = (modelMatrix * vec4(position, 1.0)).xyz;');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vWP; uniform sampler2D uWN; uniform float uTime, uWind; uniform vec4 uHole;\n' + NOISE)
+      .replace('#include <common>', '#include <common>\nvarying vec3 vWP; uniform float uTime, uWind; uniform vec4 uHole;\n#define WV_N ' + grab.waves.n + '.0\n' + NOISE + WAVES_GLSL)
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
         ${o.hole ? 'if (uHole.w > 0.5 && max(abs(vWP.x - uHole.x), abs(vWP.z - uHole.y)) < uHole.z) discard; // the near sea grid is drawn here' : ''}`)
       .replace('#include <normal_fragment_maps>', `
         float chop = 0.0;
-        { vec2 p = vWP.xz; float w = clamp(uWind, 0.2, 2.0);
-          vec3 a = texture2D(uWN, p * ${o.s1} + uTime * vec2(0.031, 0.019) * w).xyz * 2.0 - 1.0;
-          vec3 b = texture2D(uWN, p * ${o.s2} + uTime * vec2(-0.043, 0.027) * w).xyz * 2.0 - 1.0;
-          vec3 c = texture2D(uWN, p * ${o.s3} - uTime * vec2(0.012, 0.035)).xyz * 2.0 - 1.0;
-          vec2 s = (a.xy * 0.45 + b.xy * 0.35 + c.xy * 0.2) * (${o.k} * (0.55 + 0.6 * w));
-          chop = length(s);
-          normal = normalize((viewMatrix * vec4(normalize(vec3(-s.x, 1.0, -s.y)), 0.0)).xyz); }
+        { vec4 wv = waves(vWP.xz); chop = length(wv.yz); normal = normalize((viewMatrix * vec4(waveNormal(wv.yz, normalize(cameraPosition - vWP)), 0.0)).xyz); roughnessFactor = waveRough(roughnessFactor, wv.w); }
         { float cap = smoothstep(0.5, 0.75, wFbm(vWP.xz * 0.35 + uTime * 0.25) + chop * 0.8) * smoothstep(0.9, 1.6, uWind); // whitecaps in a blow
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.78, 0.8, 0.8), cap * 0.7); roughnessFactor = mix(roughnessFactor, 0.8, cap); }`);
   };
-  m.customProgramCacheKey = () => 'darkwater1' + (o.hole ? 'h' : '');
+  m.customProgramCacheKey = () => 'darkwater2' + (o.hole ? 'h' : '');
   return m;
 }
 
@@ -162,7 +155,7 @@ function createOcean(THREE, scene, WU, normals, seaLevel, groundAt, free, grab) 
   geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e6);
   const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.06, metalness: 0 });
   mat.onBeforeCompile = sh => {
-    Object.assign(sh.uniforms, WU, U, { uWN: { value: normals } });
+    Object.assign(sh.uniforms, WU, U, grab.waves.U(WATERS.sea));
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nuniform float uTime; varying vec3 vWP; varying vec3 vSurf;\n' + OCEAN_WAVE)
       .replace('#include <beginnormal_vertex>', `
@@ -171,7 +164,7 @@ function createOcean(THREE, scene, WU, normals, seaLevel, groundAt, free, grab) 
         vec3 objectNormal = normalize(vec3(-(hx - h0) / 0.6, 1.0, -(hz - h0) / 0.6));`)
       .replace('#include <begin_vertex>', `vec3 transformed = position; transformed.y = h0; vWP = vec3(wp0.x, uSea + h0, wp0.z); vSurf = vec3(br, ww, cr);`);
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vWP; varying vec3 vSurf; uniform sampler2D uWN, uField; uniform vec2 uFC; uniform float uFS, uTime, uWind; uniform vec3 uSunDir;\n' + NOISE)
+      .replace('#include <common>', '#include <common>\nvarying vec3 vWP; varying vec3 vSurf; uniform sampler2D uField; uniform vec2 uFC; uniform float uFS, uTime, uWind; uniform vec3 uSunDir;\n#define WV_N ' + grab.waves.n + '.0\n' + NOISE + WAVES_GLSL)
       .replace('#include <color_fragment>', `
         float s = texture2D(uField, (vWP.xz - uFC) / uFS + 0.5).r, br = vSurf.x, ww = vSurf.y, cr = vSurf.z;
         vec3 deep = vec3(0.012, 0.05, 0.07), shallow = vec3(0.06, 0.17, 0.16);                  // Pacific blue-black; green over the sand bar
@@ -185,9 +178,7 @@ function createOcean(THREE, scene, WU, normals, seaLevel, groundAt, free, grab) 
         float foam = clamp(max(crest * smoothstep(0.3, 0.55, n + 0.2), max(white, lace)), 0.0, 1.0);
         diffuseColor.rgb = mix(col, vec3(0.86, 0.88, 0.87), foam);`)
       .replace('#include <normal_fragment_maps>', `
-        { vec2 p = vWP.xz; vec3 a = texture2D(uWN, p * 0.05 + uTime * vec2(0.02, 0.012)).xyz * 2.0 - 1.0, b = texture2D(uWN, p * 0.17 - uTime * vec2(0.03, -0.021)).xyz * 2.0 - 1.0;
-          vec2 sl = (a.xy * 0.55 + b.xy * 0.45) * 0.18 * (0.6 + 0.4 * clamp(uWind, 0.3, 1.8)) * (1.0 - foam * 0.7);
-          normal = normalize(normal + (viewMatrix * vec4(-sl.x, 0.0, -sl.y, 0.0)).xyz); }`) // the small chop on top of the swell
+        { vec4 wv = waves(vWP.xz), rp = ripples(vWP.xz); vec2 sl = wv.yz * (1.0 - foam * 0.7) + rp.yz; normal = normalize(normal + (viewMatrix * vec4(-sl.x, 0.0, -sl.y, 0.0)).xyz); roughnessFactor = mix(waveRough(roughnessFactor, wv.w), roughnessFactor, foam); }`) // the small chop on top of the swell
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
         roughnessFactor = mix(roughnessFactor, 0.85, foam);`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
@@ -196,7 +187,7 @@ function createOcean(THREE, scene, WU, normals, seaLevel, groundAt, free, grab) 
           totalEmissiveRadiance += vec3(0.05, 0.2, 0.16) * face * pow(max(dot(-V, uSunDir), 0.0), 2.0) * 0.6; }`);
     mirror(mat, sh, grab, '1.0 - foam');
   };
-  mat.customProgramCacheKey = () => 'ocean2';
+  mat.customProgramCacheKey = () => 'ocean3';
   const mesh = new THREE.Mesh(geo, mat); mesh.frustumCulled = false; mesh.visible = false; mesh.receiveShadow = true; mesh.name = 'ocean:near'; mesh.renderOrder = 1; scene.add(mesh); // after the land: its mirror looks in the picture so far
   const O = { mesh, U, active: false, cx: 1e9, cz: 1e9, wet: false, retry: 0, job: null };
   const isSea = (x, z, sea) => { const h = groundAt(x, z); return !(h === null || h === undefined || h > sea + 0.3); };
@@ -405,12 +396,12 @@ function createFountains(THREE, scene, WU, poolWater) {
 export function createWater(THREE, scene, o) {
   const WU = { uTime: { value: 0 }, uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color(1, 1, 1) }, uNight: { value: 0 }, uDay: { value: 1 }, uWind: { value: 1 }, uRain: { value: 0 }, uHole: { value: new THREE.Vector4() } };
   const pool = poolMaterials(THREE, WU, o.normals, o.grab);
-  const sea = darkWater(THREE, WU, o.normals, { color: new THREE.Color(0.012, 0.045, 0.065), s1: '0.012', s2: '0.05', s3: '0.15', k: '0.14', hole: true });
+  const sea = darkWater(THREE, WU, o.grab, { color: new THREE.Color(0.012, 0.045, 0.065), hole: true });
   const ocean = createOcean(THREE, scene, WU, o.normals, o.seaLevel, o.groundAt, o.free, o.grab);
   const fountain = createFountains(THREE, scene, WU, pool.water);
   const W = { // (ocean: the coast's own takes its place once its pictures are in, src/world/towns/coast/hookup.js)
-    WU, pool, sea, ocean, fountain,
-    update(dt, cam, e) {
+    WU, pool, sea, ocean, fountain, waves: o.grab.waves, // waves.js: W.waves.wake(...) behind what moves on it, W.waves.drop(...) where something falls in
+    update(dt, cam, e) { W.waves.update(dt, cam, e.wind);
       WU.uTime.value += dt; WU.uSunDir.value.copy(e.sunDir); WU.uSunCol.value.copy(e.sunCol); WU.uNight.value = e.night; WU.uDay.value = e.day; WU.uWind.value = e.wind; WU.uRain.value = e.rain || 0;
       W.ocean.update(cam, WU.uTime.value); const h = W.ocean.hole(); WU.uHole.value.set(h[0], h[1], h[2], h[3]);
     },

@@ -1,0 +1,43 @@
+// What you see through a scope: the round of the eyepiece, the marks etched in the glass, and the dark edge that slides in when the eye is off centre.
+//   const V = createScopeView(el, { tint })     el: a full-window element; tint: the black of the eyepiece and the marks, 'r g b'
+//   V.fov(zoom) -> the camera's angle for a scope of that power (the game's compromise: less than the real thing, or a 14x would show one window of a house)
+//   V.show(on, zoom, fov, night)                every frame; draws again only when something changed
+//   V.move(dt, yaw, pitch, kick, still)         how far the view turned since the last frame (radians), the shot's kick 0..1, how still you stand 0..1
+// The marks are true: each step is so many thousandths of the distance (a mil), whatever the zoom, so a drop read at one range holds.
+const WIDE = 48, TAU = Math.PI * 2;
+export const scopeFov = zoom => WIDE / (1 + (zoom - 1) * 0.5);
+
+export function createScopeView(el, { tint = '9 9 10' } = {}) {
+  const canvas = () => { const c = document.createElement('canvas'); c.style.cssText = 'position:absolute;inset:0;width:100%;height:100%'; el.appendChild(c); return c; };
+  el.textContent = ''; const glass = canvas(), shade = document.createElement('div'); shade.style.cssText = 'position:absolute;left:50%;top:50%;border-radius:50%;pointer-events:none;will-change:transform'; el.insertBefore(shade, glass);
+  let key = '', R = 0, open = 0, on = false, x = 0, y = 0, vx = 0, vy = 0, t = 0; const ink = a => `rgb(${tint} / ${a})`;
+
+  function draw(zoom, fov, night) {
+    const w = innerWidth, h = innerHeight, d = Math.min(2, devicePixelRatio || 1); glass.width = Math.round(w * d); glass.height = Math.round(h * d); const c = glass.getContext('2d'); c.scale(d, d); c.translate(w / 2, h / 2); R = Math.min(w, h) * 0.43;
+    // the eyepiece: black beyond the glass, its rubber lip and the turned edge inside it catching a little light from above
+    c.fillStyle = ink(0.985); c.beginPath(); c.rect(-w / 2, -h / 2, w, h); c.arc(0, 0, R, 0, TAU, true); c.fill(); let g = c.createRadialGradient(0, 0, R * 0.99, 0, 0, R * 1.3); g.addColorStop(0, 'rgba(70,68,66,.0)'); g.addColorStop(0.08, 'rgba(70,68,66,.5)'); g.addColorStop(0.2, 'rgba(46,45,44,.35)'); g.addColorStop(0.26, 'rgba(20,20,20,.5)'); g.addColorStop(0.3, 'rgba(58,57,55,.3)'); g.addColorStop(1, 'rgba(12,12,12,0)');
+    c.save(); c.beginPath(); c.arc(0, 0, R * 1.3, 0, TAU); c.arc(0, 0, R, 0, TAU, true); c.clip(); c.fillStyle = g; c.fillRect(-R * 1.4, -R * 1.4, R * 2.8, R * 2.8); g = c.createLinearGradient(0, -R * 1.3, 0, R * 1.3); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.45, ink(0.55)); g.addColorStop(1, ink(0.9)); c.fillStyle = g; c.fillRect(-R * 1.4, -R * 1.4, R * 2.8, R * 2.8); c.restore();
+    // the edge of the picture: it darkens, and splits into a warm and a cold line where the glass bends light most
+    g = c.createRadialGradient(0, 0, R * 0.7, 0, 0, R); g.addColorStop(0, ink(0)); g.addColorStop(0.72, ink(0.1)); g.addColorStop(0.92, ink(0.42)); g.addColorStop(1, ink(0.96)); c.fillStyle = g; c.beginPath(); c.arc(0, 0, R + 0.5, 0, TAU); c.fill(); for (const [r, s, a] of [[0.962, '255,150,60', 0.13], [0.949, '90,150,255', 0.11]]) { c.strokeStyle = `rgba(${s},${a})`; c.lineWidth = R * 0.012; c.beginPath(); c.arc(0, 0, R * r, 0, TAU); c.stroke(); }
+    g = c.createRadialGradient(-R * 0.35, -R * 0.45, 0, -R * 0.2, -R * 0.3, R * 1.1); g.addColorStop(0, 'rgba(255,240,214,.035)'); g.addColorStop(1, 'rgba(120,170,150,.03)'); c.fillStyle = g; c.beginPath(); c.arc(0, 0, R, 0, TAU); c.fill(); // the coating's faint cast
+    for (let i = 0, s = 7; i < 9; i++) { s = (s * 16807) % 2147483647; const a = s / 2147483647 * TAU, q = R * (0.35 + 0.6 * ((s >> 8) % 1000) / 1000), r = 1.2 + (s >> 4) % 5; g = c.createRadialGradient(Math.cos(a) * q, Math.sin(a) * q, 0, Math.cos(a) * q, Math.sin(a) * q, r * 2); g.addColorStop(0, ink(0.12)); g.addColorStop(1, ink(0)); c.fillStyle = g; c.fillRect(Math.cos(a) * q - r * 2, Math.sin(a) * q - r * 2, r * 4, r * 4); } // specks on the glass, out of focus
+
+    // the marks. m: pixels to a mil; a step is the smallest round number of mils the eye can part
+    const m = h / 2 / Math.tan(fov * Math.PI / 360) / 1000, step = [1, 2, 5, 10, 20].find(q => q * m >= 11) || 20, S = step * m, hair = Math.max(1, R * 0.0021), red = `rgba(255,${night > 0.4 ? 60 : 44},24,${night > 0.4 ? 0.8 : 0.95})`, line = (x0, y0, x1, y1, lw = hair, col = ink(0.92)) => { c.strokeStyle = col; c.lineWidth = lw; c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke(); }, num = (s, px, py, al = 'center') => { c.fillStyle = ink(0.85); c.font = `600 ${Math.max(9, R * 0.028)}px "Barlow Condensed", "Arial Narrow", sans-serif`; c.textAlign = al; c.textBaseline = 'middle'; c.fillText(s, px, py); };
+    c.save(); c.beginPath(); c.arc(0, 0, R * 0.985, 0, TAU); c.clip(); c.lineCap = 'butt';
+    if (zoom < 5) { // the prism scope: a lit arrowhead in a broken ring, a short ladder under it
+      const a = R * 0.032, q = R * 0.17; for (const [s, k] of [[1, 1], [0, 1.0]]) { c.strokeStyle = s ? ink(0.6) : red; c.lineWidth = s ? hair * 3.4 : hair * 2; c.lineJoin = 'miter'; c.beginPath(); c.moveTo(-a * k, a * 1.15); c.lineTo(0, 0); c.lineTo(a * k, a * 1.15); c.stroke(); }
+      c.lineWidth = hair * 3.2; c.strokeStyle = ink(0.88); for (const [f, e] of [[0.09, 0.41], [0.59, 0.91]]) { c.beginPath(); c.arc(0, 0, q, f * Math.PI, e * Math.PI); c.stroke(); c.beginPath(); c.arc(0, 0, q, -e * Math.PI, -f * Math.PI); c.stroke(); } for (let i = 1; i <= 6; i++) { const py = i * S * 1.0 + a, l = R * (0.045 - i * 0.004); if (py > R * 0.8) break; line(-l, py, l, py, hair * 1.3); if (i % 2 === 0) num(String(i * step), l + R * 0.02, py, 'left'); } line(0, a * 1.5, 0, Math.min(6 * S + a, R * 0.8), hair); for (const s of [-1, 1]) line(s * R, 0, s * q * 1.5, 0, hair * 3.4); }
+    else { // a cross as fine as a hair, posts at its ends, a mark at every step, longer at every fifth; the long scope has a tree of them below
+      const post = Math.min(R * 0.72, Math.ceil(R * 0.55 / (S * 5)) * S * 5), gap = S * 0.42, N = Math.floor(post / S), tree = zoom > 12; for (const [ux, uy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { line(ux * gap, uy * gap, ux * post, uy * post); line(ux * post, uy * post, ux * R, uy * R, hair * 5.5); for (let i = 1; i <= N; i++) { const p = i * S, l = R * (i % 5 ? 0.011 : 0.024); line(ux * p - uy * l, uy * p - ux * l, ux * p + uy * l, uy * p + ux * l, hair * (i % 5 ? 1 : 1.25)); if (i % 5 === 0 && uy >= 0 && p < R * 0.92) num(String(i * step), ux * p + (uy ? R * 0.042 : 0), uy ? p : R * 0.05); } }
+      if (tree) for (let i = 2; i <= N; i += 2) { const n = Math.min(6, 1 + i); for (let k = 1; k <= n; k++) for (const s of [-1, 1]) { const px = s * k * S, py = i * S; if (Math.hypot(px, py) > R * 0.86) continue; if (k % 2) { c.fillStyle = ink(0.85); c.beginPath(); c.arc(px, py, hair * 1.1, 0, TAU); c.fill(); } else line(px - R * 0.008, py, px + R * 0.008, py); } }
+      c.fillStyle = red; c.shadowColor = 'rgba(255,60,20,.9)'; c.shadowBlur = night > 0.4 ? R * 0.02 : R * 0.008; c.beginPath(); c.arc(0, 0, hair * 1.35, 0, TAU); c.fill(); c.shadowBlur = 0; }
+    c.restore();
+    // the shade: a hole in the dark a little wider than the picture, so it shows only when it slides
+    const D = R * 5; shade.style.width = shade.style.height = D + 'px'; shade.style.marginLeft = shade.style.marginTop = -D / 2 + 'px'; shade.style.background = `radial-gradient(circle, ${ink(0)} ${R * 0.93}px, ${ink(0.5)} ${R * 1.0}px, ${ink(0.97)} ${R * 1.13}px)`;
+  }
+  function show(want, zoom = 4, fov = 20, night = 0) { if (want !== on) { on = want; el.hidden = !on; open = 0; x = y = vx = vy = 0; } if (!on) return; const k = [zoom, fov.toFixed(2), innerWidth, innerHeight, night > 0.4 ? 1 : 0].join(); if (k !== key) { key = k; draw(zoom, fov, night); } }
+  // the eye trails behind the turning gun, is thrown off by the shot and finds its way back; it is never quite still
+  function move(dt, yaw = 0, pitch = 0, kick = 0, still = 1) { if (!on) return; dt = Math.min(dt, 0.05); t += dt; open = Math.min(1, open + dt / 0.2); const L = R * 0.3, sway = R * (0.012 + 0.03 * (1 - still)); vx += yaw * R * 7; vy += pitch * R * 7 - kick * R * 3.2; vx += (-120 * x - 17 * vx) * dt; vy += (-120 * y - 17 * vy) * dt; x = Math.max(-L, Math.min(L, x + vx * dt)); y = Math.max(-L, Math.min(L, y + vy * dt)); const e = 1 - Math.pow(1 - open, 3); shade.style.transform = `translate(${(x + Math.sin(t * 0.9) * sway).toFixed(1)}px,${(y + Math.sin(t * 1.7 + 1) * sway * 0.8).toFixed(1)}px) scale(${(0.45 + 0.55 * e).toFixed(3)})`; }
+  return { show, move, fov: scopeFov, get on() { return on; } };
+}

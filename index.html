@@ -136,9 +136,8 @@ html,body{height:100%;margin:0;overflow:hidden;background:var(--night);color:var
 #cross.hot::before,#cross.hot::after{background:var(--blood)}
 #cross.hit{animation:hitp .18s ease-out} #cross.hit::before,#cross.hit::after{background:var(--bone);box-shadow:0 0 6px var(--bone)} #cross.head::before,#cross.head::after{background:var(--flare)}
 @keyframes hitp{from{transform:scale(1.4)}}
-#scope{inset:0;background:radial-gradient(circle at 50% 50%,transparent 0 31vmin,rgb(var(--night-rgb) / .92) 31.4vmin);pointer-events:none}
-#scope::before{content:"";position:absolute;left:50%;top:50%;width:62vmin;height:62vmin;transform:translate(-50%,-50%);border-radius:50%;box-shadow:inset 0 0 40px rgb(var(--night-rgb) / .6);background:linear-gradient(transparent calc(50% - .5px),rgb(var(--night-rgb) / .85) calc(50% - .5px) calc(50% + .5px),transparent 0),linear-gradient(90deg,transparent calc(50% - .5px),rgb(var(--night-rgb) / .85) calc(50% - .5px) calc(50% + .5px),transparent 0)}
-body.scoped #cross{opacity:.5}
+#scope{inset:0;pointer-events:none;overflow:hidden} /* drawn by src/guns/scopeview.js */
+body.scoped #cross{opacity:.5} body.glass #cross{opacity:0}
 #job{top:calc(150px + env(safe-area-inset-top,0px));right:18px;text-align:right;font:600 18px/1.3 var(--ui)}
 #wpinfo{top:calc(215px + env(safe-area-inset-top,0px));right:18px;text-align:right;font:600 18px/1.3 var(--ui);color:var(--flare)}
 #wpinfo b{color:var(--bone);font:400 26px/1 var(--display);display:block}
@@ -422,6 +421,7 @@ button.mini{align-self:flex-start;font:700 12px/1 var(--ui);letter-spacing:.08em
   <div id="job" class="hud" hidden></div>
   <div id="wpinfo" class="hud" hidden></div>
   <div id="mstat" class="hud" hidden></div>
+  <div id="rcard" class="hud" hidden></div>
 </div>
 <div id="mapwrap" class="hud" hidden>
   <canvas id="minimap" width="210" height="210"></canvas>
@@ -679,8 +679,8 @@ import { police, crime, setWanted, reportCall, updatePolice, resetPolice, copPed
 import { updateInteract, useInteract, addInteract } from './src/interact.js';
 import { steerTo } from './src/drive.js';
 import { CLIMB, startClimb, stepClimb, climbClip, rayFoot } from './src/moves.js'; // vaulting and climbing
-import { glance } from './src/humans.js';
-import { fastSkeletons, HUMANS, loadHumans, loadCrowd, loadExtraClips, makeHuman, animHuman, pickAvatar, holdWeapon, ensureAvatar, setPlayerAvatar, splitSkin, loadSwim, ragdoll, freeHuman, plantFeet, ride, playOnce, stopOnce, hasClip } from './src/humans.js';
+import { glance, speak as lips } from './src/humans.js';
+import { fastSkeletons, HUMANS, loadHumans, loadCrowd, loadExtraClips, makeHuman, animHuman, pickAvatar, holdWeapon, bones, ensureAvatar, setPlayerAvatar, splitSkin, loadSwim, ragdoll, freeHuman, plantFeet, ride, playOnce, stopOnce, hasClip } from './src/humans.js';
 import { buildTwoWheeler, TWO_COLORS } from './src/twowheel.js';
 import { loadGfx, makeScaler, makeGovernor, makeFill } from './src/gfx.js';
 import { NET, HOME, on as onNet, sendState, sendHit, feed as netFeed, sendEvent, setRuin, connectHome, serverNow } from './src/online/net.js';
@@ -694,7 +694,10 @@ import * as SHELL from './src/ui/shell.js';
 import { createFX } from './src/fx/fx.js';
 import { createGunFX } from './src/guns/fx.js'; // muzzle flash, brass, tracers, bullet holes
 import { createGunModels } from './src/guns/models.js';
-import { GUNS, ATTACH, magOf, has } from './src/guns/specs.js'; // magazines, recoil, what a shop fits
+import { GUNS, tune, magOf } from './src/guns/specs.js'; // magazines, recoil, what a shop fits
+import { createAction } from './src/guns/action.js';
+import { createScopeView, scopeFov } from './src/guns/scopeview.js'; // what you see through one
+import { createRanges, IN as RANGE_IN, OUT_AT as RANGE_AT } from './src/guns/range.js'; // the shooting ranges
 import { createSkids } from './src/fx/skids.js';
 import { createNukeFX, WAVE_SPEED as NUKE_WAVE_SPEED } from './src/fx/nuke.js';
 import { createDaylight } from './src/daylight.js';
@@ -728,7 +731,7 @@ import { createForecourts } from './src/world/forecourt.js'; // what stands unde
 import { tracedTrails, treadAt, TREAD_D } from './src/world/trails.js'; // the trails that are really there
 import { longDrive } from './src/world/longdrives.js'; // the drives of the houses that stand far back
 import { createWater } from './src/world/water.js';
-import { planLakes, lakeWater, shoreStones, trail as boatWake } from './src/world/lakes.js';
+import { planLakes, lakeWater, shoreStones } from './src/world/lakes.js';
 import { createGrab } from './src/world/waterfx.js';
 import { retro } from './src/world/retro.js';
 import { findRoadEnds, bulbRoads } from './src/world/roadends.js';
@@ -3961,7 +3964,7 @@ async function plantNature() {
       const cx = hx0 + (gi + 0.5) * HG, cz = hz0 + (gj + 0.5) * HG, dd = Math.hypot(Math.max(0, P.minx - cx, cx - P.maxx), Math.max(0, P.minz - cz, cz - P.maxz)), lv = dd < 16 ? 2 : dd < 32 ? 1 : 0;
       if (lv > HM[gj * hnx + gi]) HM[gj * hnx + gi] = lv; } }
   const houseAt = (x, z) => { const gi = Math.floor((x - hx0) / HG), gj = Math.floor((z - hz0) / HG); return gi < 0 || gj < 0 || gi >= hnx || gj >= hnz ? 0 : HM[gj * hnx + gi]; };
-  const keepWild = (x, z, r) => inGrove(x, z) || onWorks(x, z) || keepOut(x, z, r), keepOut = (x, z, r) => offLimits(x, z, r + 0.4) || inParkingLot(x, z) || inPoolAt(x, z, r) || solidAt(x, z) || onPaving(x, z) || (PADS && PADS.at(x, z) !== null) || (!!ROADS && ROADS.inFillet(x, z)) || ROAD_FIT.inside(x, z); // a crown r across mustn't reach a road or a walk
+  const keepWild = (x, z, r) => inGrove(x, z) || onWorks(x, z) || keepOut(x, z, r), keepOut = (x, z, r) => offLimits(x, z, r + 0.4) || TOWN_CLEAR.at(x, z) || inParkingLot(x, z) || inPoolAt(x, z, r) || solidAt(x, z) || onPaving(x, z) || (PADS && PADS.at(x, z) !== null) || (!!ROADS && ROADS.inFillet(x, z)) || ROAD_FIT.inside(x, z); // a crown r across mustn't reach a road or a walk
   const WILD = NATURE.wild = wildPlanner({ veg: V, groundAt, slopeAt, biome: biomeAt, valley: ctx.valley, house: houseAt, keepOut: keepWild, density: Math.pow(Q, 0.6), breathe }); /* (fewer on smaller presets, not as few as the grass) */
   NATURE.keepOut = keepOut; /* (for tools/worldcheck) */
   const plantB = async t => {
@@ -4027,14 +4030,14 @@ async function plantNature() {
         for (const ar of D.areas) { if (ar[0] !== 2) continue; const q = ar[1], m = q.length / 2; let a2 = 0; for (let i = 0, j = m - 1; i < m; j = i++) a2 += q[j * 2] * q[i * 2 + 1] - q[i * 2] * q[j * 2 + 1]; if (Math.abs(a2) < 2400) continue; const sg = a2 > 0 ? 1 : -1;
           for (let i = 0; i < m; i++) { const j = (i + 1) % m, ax = q[i * 2], az = q[i * 2 + 1], L = Math.hypot(q[j * 2] - ax, q[j * 2 + 1] - az); if (L < 1) continue; const tx = (q[j * 2] - ax) / L, tz = (q[j * 2 + 1] - az) / L;
             for (let s2 = 0; s2 < L; s2 += 2.6) for (const o of [4.6 + rr2() * 3, 8 + rr2() * 6]) { const x = ax + tx * s2 + sg * tz * o, z = az + tz * s2 - sg * tx * o; bp.x = x; bp.z = z;
-              if (offLimits(x, z, 1) || inParkingLot(x, z) || (PADS && PADS.at(x, z) !== null) || collideCircle(bp, 0.8, false)) continue;
+              if (offLimits(x, z, 1) || inParkingLot(x, z) || onPaving(x, z) || (PADS && PADS.at(x, z) !== null) || collideCircle(bp, 0.8, false)) continue;
               const lib = NATURE.lib.species.get('iceplant'), IV = lib.variants[0], s3 = (1.6 + rr2() * 1.4) / Math.max(0.2, IV.width); if (V.add('iceplant', x, groundAt(x, z) - 0.05, z, rr2() * TAU, s3, 0, [0.9 + rr2() * 0.15, 0.95, 0.85])) ni++; if (rg3() < 0.3) gazania(rg3, x, z, 3 + Math.floor(rg3() * 4), 1.6); } } }
         // and the banks along a shopping centre building's other walls (not its storefronts, src/world/shops.js)
         for (const B of new Set(SHOP_PLAN ? SHOP_PLAN.bays.map(b => b.B) : [])) { const f = B.flat, m = f.length / 2;
           for (let i = 0; i < m; i++) { if (B.shopWalls && B.shopWalls.has(i)) continue; const j = (i + 1) % m, ax = f[i * 2], az = f[i * 2 + 1], L = Math.hypot(f[j * 2] - ax, f[j * 2 + 1] - az); if (L < 5) continue;
             const tx = (f[j * 2] - ax) / L, tz = (f[j * 2 + 1] - az) / L; let nx = tz, nz = -tx; if (pip(ax + tx * L / 2 + nx * 0.5, az + tz * L / 2 + nz * 0.5, f)) { nx = -nx; nz = -nz; }
             for (let s2 = 1; s2 < L - 1; s2 += 2.6) for (const o of [2.5 + rr2() * 3, 6 + rr2() * 6]) { const x = ax + tx * s2 + nx * o, z = az + tz * s2 + nz * o; bp.x = x; bp.z = z;
-              if (offLimits(x, z, 1) || inParkingLot(x, z) || (PADS && PADS.at(x, z) !== null) || collideCircle(bp, 0.8, false)) continue;
+              if (offLimits(x, z, 1) || inParkingLot(x, z) || onPaving(x, z) || (PADS && PADS.at(x, z) !== null) || collideCircle(bp, 0.8, false)) continue;
               const lib = NATURE.lib.species.get('iceplant'), IV = lib.variants[0], s3 = (1.6 + rr2() * 1.4) / Math.max(0.2, IV.width); if (V.add('iceplant', x, groundAt(x, z) - 0.05, z, rr2() * TAU, s3, 0, [0.9 + rr2() * 0.15, 0.95, 0.85])) ni++; if (rg3() < 0.3) gazania(rg3, x, z, 3 + Math.floor(rg3() * 4), 1.6); } } }
         NATURE.iceplant = ni; NATURE.gazania = nGz; await show(); }
       { const C = NATURE.cover, bb = PHS.state.bb; let n = 0; if (bb) for (let x = bb[0]; x < bb[2]; x += 4) for (let z = bb[1]; z < bb[3]; z += 4) { const q = C.at(x, z), X = C.x0 + (Math.floor((x - C.x0) / C.mpp) + 0.5) * C.mpp, Z = C.z0 + (Math.floor((z - C.z0) / C.mpp) + 0.5) * C.mpp; if (q && PHS.lawnAt(X, Z)) { q[0] = 255; n++; } } if (n) C.tex.needsUpdate = true; } // the school's own lawns
@@ -5046,7 +5049,8 @@ function updateBoats(dt) {
   const t = WATER_T.value;
   for (const b of boats) {
     if (Math.abs(b.x - camera.position.x) > 1500 || Math.abs(b.z - camera.position.z) > 1500) { b.m.visible = false; continue; }
-    b.m.visible = true; if (!b.moored) boatWake(b, b.m.position.x, b.m.position.z, dt, b.kind === 'kayak' ? 0.7 : b.kind === 'pontoon' ? 2.4 : 1.6); if (b.piloted) continue; // someone's at the helm (src/pilot.js); what they leave behind on the water: lakes.js
+    b.m.visible = true; if (WATER && Math.abs(b.x - camera.position.x) < 60 && Math.abs(b.z - camera.position.z) < 60) { const q = b.m.position, l = b.last || (b.last = [q.x, q.z]), v = 1 / Math.max(dt, 1e-3), vx = (q.x - l[0]) * v, vz = (q.z - l[1]) * v; l[0] = q.x; l[1] = q.z; if (vx * vx + vz * vz < 2500) WATER.waves.wake(q.x, q.z, vx, vz, b.kind === 'kayak' ? 0.7 : b.kind === 'pontoon' ? 2.4 : 1.7, dt); } else b.last = null; // its wake (src/world/waves.js)
+    if (b.piloted) continue; // someone's at the helm (src/pilot.js)
     if (b.moored) { b.m.position.set(b.x, b.lake.y + Math.sin(t * 1.3 + b.ph) * 0.05 - 0.12, b.z); b.m.rotation.set(Math.sin(t * 0.9 + b.ph) * 0.02, b.h, Math.sin(t * 1.1 + b.ph * 2) * 0.03, 'YXZ'); continue; } // yours, tied up
     const nx = b.x + Math.sin(b.h) * b.sp * dt * 6, nz = b.z + Math.cos(b.h) * b.sp * dt * 6; // look ahead
     if (!pip(nx, nz, b.lake.p) || polyEdgeDist2(nx, nz, b.lake.p) < 7) b.turn = 1.2; else if (Math.random() < dt * 0.05) b.turn = rand(-0.4, 0.4);
@@ -5258,8 +5262,10 @@ function updateGore(dt) {
   for (let i = pools.length - 1; i >= 0; i--) { const P = pools[i]; P.t += dt; const k = Math.min(1, P.t / P.dur); P.m.scale.setScalar(P.r * (0.15 + 0.85 * (1 - (1 - k) * (1 - k)))); if (k >= 1 || !P.m.parent) pools.splice(i, 1); }
 }
 function sparks(x, y, z, n = 6) { for (let i = 0; i < n; i++) fire.emit(x, y, z, rand(-4, 4), rand(0, 4), rand(-4, 4), rand(0.08, 0.18), rand(0.15, 0.35), 1, 0.75, 0.3, 0, 15); }
-const GFXG = createGunFX({ THREE, scene, camera, heightAt: (x, z) => heightAt(x, z), smoke, fire, FX, quality: { potato: 0.35, low: 0.6, medium: 1, high: 1.2, ultra: 1.5 }[GFX.id] || 1,
-  onCase: (x, y, z, hull, n) => { if (S2) S2.clip(hull ? 'hull' : 'brass', n ? 0.05 : 0.11, Math.hypot(x - camera.position.x, z - camera.position.z)); } }); // src/guns/fx.js
+const GUNWIND = {}; let RANGES = null; // the ranges: src/guns/range.js
+const GFXG = createGunFX({ THREE, scene, camera, sun, hemi, quality: { potato: 0, low: 0.6, medium: 1, high: 1.2, ultra: 1.5 }[GFX.id] ?? 1, flash: (x, y, z, p, t) => FX.flash(x, y, z, p, t, 1),
+  floorAt: (x, z, y) => (RANGES && RANGES.floorAt(x, z, y)) ?? (GSHOPS && GSHOPS.floorAt(x, z)) ?? standAt(x, z), get post() { return POST.R; }, get wind() { return NATURE.U && (GUNWIND.dir = NATURE.U.uWindDir, GUNWIND.base = NATURE.U.uWindBase, GUNWIND); },
+  onCase: (x, y, z, hull, n, v = 2) => { if (S2) S2.clip(hull ? 'hull' : 'brass', Math.min(0.14, 0.05 * v), Math.hypot(x - camera.position.x, z - camera.position.z)); } }); // src/guns/fx.js
 // someone else's shot: the flash at their gun, the odd tracer from an automatic, dust where it lands, and if it comes
 // close to you the snap of it going past. (ax, ay, az): the muzzle; (bx, by, bz): where it's going
 const _ta = new THREE.Vector3(), _tb = new THREE.Vector3(), _td = new THREE.Vector3(), _tn = new THREE.Vector3(0, 1, 0); let snapT = 0;
@@ -5434,7 +5440,7 @@ function say(ent, text, kind = '', speakIt = true) {
   const el = document.createElement('div'); el.className = 'bub ' + kind; el.textContent = text; $('bubbles').appendChild(el);
   ent.bub = { el, ent, t: 3.2 }; bubbles.push(ent.bub);
   if (bubbles.length > 7) { const b = bubbles.shift(); b.el.remove(); b.ent.bub = null; }
-  if (speakIt) speak(text, ent.pos.x, ent.pos.z, ent.isCop ? 0.7 : ent.voice || 1);
+  lips(ent.rig, text); if (speakIt) speak(text, ent.pos.x, ent.pos.z, ent.isCop ? 0.7 : ent.voice || 1);
 }
 const _v3 = new THREE.Vector3();
 function updateBubbles(dt) {
@@ -6899,7 +6905,7 @@ function updateAtmos(dt, day, night, hor, top, ld) {
     ATM.update({
       sunDir: ld, sunCol: _sc, haze: _hz, air: _air,
       hazeDensity: 0.00056 + Math.pow(F, 1.6) * 0.0056 + weather.rain * 0.0013 + weather.haze * 0.0007 + weather.cloud * 0.00015 + skyU.dusk.value * 0.0003 + (CA ? CA.haze : 0),
-      hazeScale: (150 + F * 260 + weather.rain * 120) * (CA ? CA.hazeScale : 1), airDensity: 0.00013 + weather.rain * 0.00025 + weather.haze * 0.0001,
+      hazeScale: (200 + F * 260 + weather.rain * 120) * (CA ? CA.hazeScale : 1), airDensity: 0.00013 + weather.rain * 0.00025 + weather.haze * 0.0001,
       glow: (1 - weather.cloud * 0.8) * (1 + 0.35 * skyU.dusk.value) * (CA ? CA.glow : 1), mieG: 0.72 + skyU.dusk.value * 0.08, clear: 60 * (1 - F) * (1 - weather.rain * 0.6),
       bank: ATM.weather(dt, { fog: F, rain: weather.rain, haze: weather.haze, cloud: weather.cloud, dawn: dawnK, dusk: skyU.dusk.value, night }, camera.position.x, camera.position.z, heightAt, { x: wU.uWindDir.value.x, z: wU.uWindDir.value.y, speed: 1.5 + 3.5 * wU.uWindBase.value }, _hz, C.hazeHor),
     });
@@ -7443,7 +7449,7 @@ addEventListener('wheel', e => { // mouse wheel or two-finger scroll: steps thro
 addEventListener('mousemove', e => {
   if (WHEEL.open) { const W = WHEEL.cur(); if (document.pointerLockElement) W.move(e.movementX, e.movementY); else W.hover(e.clientX, e.clientY); return; }
   if (!running || paused || mapOpen || travelOpen) return;
-  const s = (player.aiming ? 0.0016 * [1, 0.6, 0.3][scope] : 0.0026) * SENS;
+  const s = (player.aiming ? 0.0016 * [1, 0.6, Math.min(0.45, camera.fov / 48)][scope] : 0.0026) * SENS;
   cam.yaw -= e.movementX * s; cam.pitch = clamp(cam.pitch + e.movementY * s, -0.35, 1.25); cam.lastMouse = simTime;
 });
 document.addEventListener('pointerlockchange', () => {
@@ -7669,14 +7675,19 @@ const HOLD = { pistol: { twoHand: true, grip: 0.06, kick: 0.6 }, smg: { twoHand:
 const MOVES = { roll: { from: 0.08, to: 0.85, speed: 1.2 }, slide: { from: 0.12, to: 0.75, speed: 1.28 }, jump: { from: 0.45, speed: 1 }, runjump: { from: 0.66, speed: 1 },
   land: { speed: 1.4, out: 0.25 }, hardland: { from: 0.3, speed: 1.2, out: 0.25 } };
 const ROLL_T = 0.75, ROLL_V = 6.2, HITS = ['hit', 'hitgut', 'hithead']; // a dodge roll: seconds, m/s
-const GMOD = createGunModels(THREE);
+const GMOD = createGunModels(THREE, { patina: PATINA, fine: !!PATINA });
 function gunModel(id, att) { return GMOD.build(id, att || {}); } // src/guns/models.js: +Z the muzzle, the origin in the hand
-function equipGuns(rig) { // swap the holder's contents for one model per weapon
+function equipGuns(rig) { // an empty holder: each gun is built the first time it is drawn (showGun)
   if (!rig || !rig.gun || !rig.gun.isGroup) return;
-  rig.gun.clear(); rig.guns = {};
-  for (const w of WEAPONS) if (w.id !== 'fists') { const m = gunModel(w.id, attOf(w)); m.visible = false; rig.gun.add(m); rig.guns[w.id] = m; }
+  rig.gun.clear(); rig.guns = {}; if (rig === player.rig || !player.rig) GUNPREP.t = 0;
 }
-function showGun(rig, id) { rig.longGun = !!(id && HOLD[id] && (HOLD[id].grip || 0) >= 0.15); if (!rig.guns) return; for (const k in rig.guns) rig.guns[k].visible = k === id; }
+function showGun(rig, id) { rig.longGun = !!(id && HOLD[id] && (HOLD[id].grip || 0) >= 0.15); if (!rig.guns) return; if (id && id !== 'fists' && !rig.guns[id]) { const mine = rig === player.rig, m = gunModel(id, { ...attOf({ id }), held: mine, copy: mine ? 0 : undefined }); rig.gun.add(m); rig.guns[id] = m; } for (const k in rig.guns) rig.guns[k].visible = k === id; } // yours close up, everyone else's in the shop's plainer version
+// the guns you own, got ready a piece at a time while nothing else is going on, so drawing one doesn't stop the game
+const GUNPREP = { t: 0, it: null, done: new Set() };
+function prepGuns(dt) {
+  if ((GUNPREP.t += dt) < 4 || GAMES.inside) return; if (GUNPREP.it) { if (GUNPREP.it.next().done) GUNPREP.it = null; GUNPREP.t = 3.75; return; }
+  for (const w of WEAPONS) { if (w.id === 'fists' || player.arsenal[w.id] === undefined) continue; const k = w.id + JSON.stringify(attOf(w)); if (GUNPREP.done.has(k)) continue; GUNPREP.done.add(k); GUNPREP.it = GMOD.prepare(w.id, { ...attOf(w), copy: 0 }); return; } GUNPREP.t = -6;
+}
 function selectWeapon(i) {
   if (!WEAPONS[i]) return;
   if (!owned(i)) {
@@ -7685,8 +7696,8 @@ function selectWeapon(i) {
     return;
   }
   if (player.weapon !== i) { GUN.rel = null; GUN.brass = 0; GUN.spin = 0; }
-  player.weapon = i; player.shootCd = Math.max(player.shootCd, i ? 0.28 : 0.15);
-  if (S2) { if (i) { S2.clip('draw', 0.4); S2.warmGun(WEAPONS[i].id, has(attOf(WEAPONS[i]), 'muzzle')); } } else tone(1200, 0.03, 'sine', 0.15);
+  player.weapon = i; player.shootCd = Math.max(player.shootCd, i ? 0.28 * tuneOf(WEAPONS[i]).draw : 0.15); ACT.still();
+  if (S2) { if (i) { S2.clip('draw', 0.4); S2.warmGun(WEAPONS[i].id, tuneOf(WEAPONS[i]).quiet); } } else tone(1200, 0.03, 'sine', 0.15);
   if (player.rig) { const w = WEAPONS[player.weapon]; showGun(player.rig, w.id); }
   {
     const w = WEAPONS[player.weapon];
@@ -7752,13 +7763,14 @@ let hitT = 0;
 function hitMarker(head) { const c = $('cross'); c.classList.remove('hit', 'head'); void c.offsetWidth; c.classList.add('hit'); if (head) c.classList.add('head'); clearTimeout(hitT); hitT = setTimeout(() => c.classList.remove('hit', 'head'), 180); if (S2) S2.clip('mark', head ? 0.6 : 0.35); }
 // ---- the gun in your hands (src/guns/specs.js): rounds in the magazine (player.arsenal counts every round you have,
 // these included), the reload under way, the spread opening up, the kick still settling, the action cycling
-const GUN = { mag: {}, rel: null, bloom: 0, up: 0, cu: 0, side: 0, cs: 0, drift: 0, spin: 0, cyc: 99, brass: 0, down: false };
-const gunSpec = w => (w && GUNS[w.id]) || null, attOf = w => ((save.attach || {})[w.id]) || {}, magSize = w => magOf(w.id, attOf(w));
+const GUN = { mag: {}, rel: null, bloom: 0, spin: 0, cyc: 99, brass: 0, down: false };
+const ACT = createAction({ THREE, drop: (m, g) => GFXG.dropMag && GFXG.dropMag(m, g) }); // src/guns/action.js: the kick, the slide, the magazine in the hand
+const gunSpec = w => (w && GUNS[w.id]) || null, attOf = w => ((save.attach || {})[w.id]) || {}, magSize = w => magOf(w.id, attOf(w)), tuneOf = w => tune(w.id, attOf(w));
 function inMag(w) { const n = magSize(w), all = player.arsenal[w.id] | 0; if (!n) return all; const m = GUN.mag[w.id]; return Math.min(all, m === undefined ? n : m); }
 function reloadGun(auto) {
   const w = WEAPONS[player.weapon], G = gunSpec(w), n = w && G && G.mag ? magSize(w) : 0; if (!n || GUN.rel || GAMES.noShoot()) return false;
   const have = inMag(w), need = Math.min(n, player.arsenal[w.id] | 0) - have; if (need <= 0) { if (!auto && S2) S2.clip('dry', 0.25); return false; }
-  const quick = (1 - 0.08 * upLv(w, 'rate')) * (player.inCar ? 1.15 : 1);
+  const quick = (1 - 0.08 * upLv(w, 'rate')) * (player.inCar ? 1.15 : 1) * tuneOf(w).reload;
   GUN.rel = { id: w.id, t: 0, dur: (G.shell ? G.shell * need + G.reload : G.reload) * quick, shell: G.shell ? G.shell * quick : 0, put: 0, need, step: 0, empty: have === 0 }; return true;
 }
 function stepReload(dt) {
@@ -7767,7 +7779,7 @@ function stepReload(dt) {
   if (R.shell) { while (R.put < R.need && R.t >= (R.put + 0.8) * R.shell) { R.put++; GUN.mag[w.id] = inMag(w) + 1; if (S2) S2.clip('shell', 0.5); } if (R.t > R.shell * R.need + 0.12 && !R.racked) { R.racked = true; GUN.cyc = 0; GUN.dryCyc = true; if (S2) S2.clip('rack', 0.55); } }
   else if (w.id === 'rpg' || w.id === 'gl') { cue(0.22, 'magout', 0.4); cue(0.62, 'tube', 0.6); }
   else { cue(0.14, 'magout', 0.5); cue(0.56, 'magin', 0.6); if (R.empty || w.id === 'sniper') cue(0.8, 'rack', 0.55); }
-  if (k >= 1) { GUN.mag[w.id] = Math.min(magSize(w), player.arsenal[w.id] | 0); GUN.rel = null; }
+  if (k >= 1) { GUN.mag[w.id] = Math.min(magSize(w) + (R.empty || R.shell || w.id === 'rpg' || w.id === 'gl' ? 0 : 1), player.arsenal[w.id] | 0); GUN.rel = null; } // not run dry: one more stays in the chamber
 }
 // a point on the gun as it's held (its muzzle, its ejection port), in the world; from the car, the window
 const _gunp = new THREE.Vector3();
@@ -7779,70 +7791,85 @@ function wallNormal(o, d, t) {
   if (Math.abs(a - t) < 0.4 && Math.abs(b - t) < 0.4) { _w1.copy(_wr).multiplyScalar(e).addScaledVector(d, a - t); _w2.copy(_wu).multiplyScalar(e).addScaledVector(d, b - t); const n = new THREE.Vector3().crossVectors(_w1, _w2).normalize(); if (n.dot(d) > 0) n.negate(); if (n.lengthSq() > 0.5) return n; }
   return new THREE.Vector3(-d.x, 0, -d.z).normalize();
 }
+// how high the water stands over a point of the ground, or null
+function waterOver(x, z, y) { for (const lk of LAKES) if (lk.y > y && x >= lk.bb[0] && x <= lk.bb[2] && z >= lk.bb[1] && z <= lk.bb[3] && pip(x, z, lk.p)) return lk.y; const s = WATER && OUTER.ready && !inCorePhoto(x, z) ? OUTER.seaLevel() : null; return s !== null && y < s - 0.05 ? s : null; }
 function bulletHit(o, d, hit, hp, k, first) { // what the round does where it lands
   const far = Math.hypot(hp.x - player.pos.x, hp.z - player.pos.z), snd = (n, v) => { if (S2 && first) S2.clip(n, v, far); };
   if (hit.wall) { GFXG.impact(hp, wallNormal(o, d, hit.t), 'wall', d, k); snd('stone', 0.4); if (S2 && first && Math.random() < 0.07) S2.ricochet(0.35); }
+  else if (hit.ground && d.y < -1e-3 && waterOver(hp.x, hp.z, hp.y) !== null) { const s = (waterOver(hp.x, hp.z, hp.y) - hp.y) / -d.y, p = hp.clone().addScaledVector(d, -s); GFXG.impact(p, new THREE.Vector3(0, 1, 0), 'water', d, k); if (WATER && WATER.waves) WATER.waves.drop(p.x, p.z, 0.15, 0.6, 0.3); snd('drip', 0.9); } // into a lake or the sea: a spout where it goes in, and rings
   else if (hit.ground) { const road = ROADS && ROADS.onRoad(hp.x, hp.z, 0.5), e = 0.3, n = new THREE.Vector3(heightAt(hp.x - e, hp.z) - heightAt(hp.x + e, hp.z), 2 * e, heightAt(hp.x, hp.z - e) - heightAt(hp.x, hp.z + e)).normalize(); GFXG.impact(hp, n, road ? 'asphalt' : 'dirt', d, k); snd(road ? 'stone' : 'dirt', 0.4); if (S2 && first && road && Math.random() < 0.12) S2.ricochet(0.4); }
   else if (hit.car) { const v = hit.car, n = new THREE.Vector3(hp.x - v.pos.x, 0, hp.z - v.pos.z).normalize(); GFXG.impact(hp, n, 'metal', d, k); snd('metal', 0.45); if (Math.random() < 0.25) dentCar(v, hp.x, hp.y, hp.z, d.x, d.y, d.z, 0.02, 0.35); }
   else if (hit.heli) { GFXG.impact(hp, new THREE.Vector3(-d.x, 0, -d.z), 'metal', d, k); snd('metal', 0.4); }
   else if (hit.ped) snd('flesh', 0.5);
 }
 function throwBrass(w, G) { const p = !player.inCar && G.casing && gunPoint('eject'); if (!p) return; const m = player.rig.guns[w.id], s = new THREE.Vector3(-1, 0, 0).applyQuaternion(m.getWorldQuaternion(new THREE.Quaternion())), back = w.id === 'minigun' ? 0 : 0.7; GFXG.casing(p, s.multiplyScalar(rand(1.7, 2.8)).add(_sp.set(-_sd.x * back + rand(-.3, .3), w.id === 'minigun' ? rand(-1, 0) : rand(1.2, 2.2), -_sd.z * back + rand(-.3, .3))), G.casing[0], G.casing[1], G.casing[2] || 0); }
+// a round on its way: what is near is hit at once, what is far when it gets there, a little lower (g over the time it took)
+const FLIGHT = [];
+function flyShot(b, muzzle) {
+  const seg = Math.min(b.left, b.gone ? 80 : 60), hit = hitscan(b.o, b.d, seg, player.inCar ? 'player' : null), first = b.gone === 0; let hp = b.o.clone().addScaledVector(b.d, hit.t); const struck = RANGES && RANGES.ray(b.o, b.d, hit.t);
+  if (first && b.k === 0 && b.G && b.G.tracer && player.shots % b.G.tracer === 0) GFXG.tracer(muzzle, struck ? struck.p : hit.t < seg - 0.01 ? hp : b.o.clone().addScaledVector(b.d, Math.min(b.left, 260)), b.v);
+  if (struck) { if (b.k === 0 && struck.it) hitMarker(false); if (RANGES.hit(struck, b)) { const t = struck.t + 0.02; b.o.addScaledVector(b.d, t); b.gone += t; b.left -= t; b.v *= 0.96; if (b.left > 1) { b.t = 0; FLIGHT.push(b); } } else if (b.k === 0) bus.emit('shot:fired', { from: 'player', hit }); return; } if (hit.t < seg - 0.01) { if (hit.stock && STRUCK.length < 24) STRUCK.push({ x: hp.x, y: hp.y, z: hp.z, dx: b.d.x, dy: b.d.y, dz: b.d.z, j: 1.5 }); landShot(b, hit, hp); return; }
+  b.o.copy(hp); b.o.y -= 4.9 * (seg / b.v) ** 2; b.d.y -= 9.8 * seg / (b.v * b.v); b.d.normalize(); b.gone += seg; b.left -= seg; b.t = seg / b.v; if (b.left > 1) FLIGHT.push(b); else if (b.k === 0) bus.emit('shot:fired', { from: 'player', hit });
+}
+function stepShots(dt) { for (let i = FLIGHT.length - 1; i >= 0; i--) { const b = FLIGHT[i]; if ((b.t -= dt) <= 0) { FLIGHT.splice(i, 1); flyShot(b, null); } } }
+function landShot(b, hit, hp) {
+  const { w, G, T, o, d, k } = b, fall = clamp(1.2 - 0.6 * (b.gone + hit.t) / (w.range * T.range), 0.55, 1); // it loses its punch on the way
+  bulletHit(o, d, hit, hp, w.pellets ? 0.45 : 1, k === 0);
+  if (hit.ped && k === 0) { hitMarker(hit.head); if (hit.head) ACH.bump('headshots'); }
+  if (CH.boom && k === 0) explosionAt(hp.x, hp.y, hp.z, 4.5, 'player');
+  if (hit.ped) {
+    const p = hit.ped, dmg = (hit.head ? Math.max(150, w.dmg[1] * 2) : rand(w.dmg[0], w.dmg[1]) * fall) * dmgMul(w) * T.dmg, wasCop = p.isCop; p.hitDir = d;
+    if (w.push && p.state !== 'dead') p.knock(d.x * w.push, 3, d.z * w.push, dmg, 'player'); else p.damage(dmg, 'player');
+    if (p.state !== 'dead') crime('assault', p.pos.x, p.pos.z, wasCop ? 3 : 2, p);
+  } else if (hit.car) {
+    damageCar(hit.car, w.car, 'player');
+    if (hit.car.driver === 'ai' && Math.random() < 0.3) { const pd = ejectDriver(hit.car, false); pd.scare(player.pos.x, player.pos.z, 'gun'); }
+    if (hit.car.isCop) crime('assault', hp.x, hp.z, 2);
+  } else if (hit.heli) hit.heli.health -= w.car * 1.3;
+  if (k === 0) bus.emit('shot:fired', { from: 'player', hit });
+}
 function playerShoot() {
   if (GAMES.noShoot()) return; // crew garages: only the seeker has a weapon
-  const w = WEAPONS[player.weapon]; if (!w || !w.id || w.id === 'fists') return; const G = gunSpec(w), A = attOf(w);
+  const w = WEAPONS[player.weapon]; if (!w || !w.id || w.id === 'fists') return; const G = gunSpec(w), T = tuneOf(w);
   if ((player.arsenal[w.id] | 0) <= 0) { if (S2) S2.clip('dry', 0.5); notify(`Out of ${w.name.toLowerCase()} ammo.`, '', 1600); player.shootCd = 0.4; cycleWeapon(-1); return; }
   if (GUN.rel) { if (GUN.rel.shell && inMag(w) > 0) GUN.rel = null; else return; } // a shotgun fires with what's in it
   if (G && G.mag && inMag(w) <= 0) { if (S2) S2.clip('dry', 0.5); player.shootCd = 0.25; reloadGun(true); return; }
   if (G && G.spin && GUN.spin < 1) return; // the barrels come up to speed first
   if (G && G.mag) GUN.mag[w.id] = inMag(w) - 1;
-  const steady = (has(A, 'grip') ? ATTACH.grip.kick : 1) * (player.aiming ? 0.8 : 1) * (player.crouch ? 0.8 : 1), quiet = has(A, 'muzzle');
-  player.arsenal[w.id]--; player.shootCd = cdOf(w); player.shots = (player.shots || 0) + 1; player.rig.punch = 0; player.rig.recoil = Math.min(2, (player.rig.recoil || 0) + ((HOLD[w.id] || {}).kick ?? 0.5) * steady); GUN.cyc = 0; GUN.dryCyc = false;
+  const steady = (player.aiming ? 0.8 : 1) * (player.crouch ? 0.8 : 1), quiet = T.quiet;
+  player.arsenal[w.id]--; player.shootCd = cdOf(w); player.shots = (player.shots || 0) + 1; player.rig.punch = 0; if (!G) player.rig.recoil = Math.min(2, (player.rig.recoil || 0) + ((HOLD[w.id] || {}).kick ?? 0.5) * steady); GUN.cyc = 0; GUN.dryCyc = false;
   camera.getWorldDirection(_sd);
   const o = camera.position.clone().addScaledVector(_sd, cam.dist * 0.9), muzzle = gunPoint('muzzle');
   if (G) { // the kick: up and a little to one side, most of it settling back, some of it yours to pull down
-    const up = G.up * steady * rand(0.85, 1.15); GUN.up += up; GUN.drift += up * 0.28; GUN.side += rand(-1, 1) * G.side * steady; shake = Math.max(shake, G.shake * (quiet ? 0.7 : 1));
+    ACT.fire(G, T, steady); shake = Math.max(shake, G.shake * (quiet ? 0.7 : 1));
   }
   const snapped = CH.aimbot && aimbotDir(o, _sd, w.range || 300);
-  if (w.proj) { if (G) GFXG.muzzle(muzzle, _sd, G.flash, w.id === 'gl'); launchProjectile(w.proj, muzzle, _sd.clone()); return; }
-  const move = player.inCar ? 1 : 1 + Math.min(1, player.speed / 6) * 0.6 + (player.air > 0.1 ? 1.2 : 0), hipK = has(A, 'laser') ? ATTACH.laser.hip : 1, aimK = has(A, 'optic') ? ATTACH.optic.aim : 1;
+  if (w.proj) { if (G) GFXG.muzzle(muzzle, _sd, G.flash, w.id === 'gl', w.id === 'gl' ? 'can' : 'tube'); launchProjectile(w.proj, muzzle, _sd.clone()); return; }
+  const move = player.inCar ? 1 : 1 + Math.min(1, player.speed / 6) * 0.6 + (player.air > 0.1 ? 1.2 : 0), hipK = T.hip, aimK = T.aim;
   const spread = snapped ? 0 : (player.aiming ? w.aim * aimK : w.spread * hipK * move) * accMul(w) * (w.pellets ? 1 : 1 + GUN.bloom); if (G) GUN.bloom = Math.min(G.bloom[1] - 1, GUN.bloom + G.bloom[0]);
   for (let k = 0; k < (w.pellets || 1); k++) {
     const d = _sd.clone().add(_sp.set(rand(-spread, spread), rand(-spread, spread), rand(-spread, spread))).normalize();
-    const hit = hitscan(o, d, w.range, player.inCar ? 'player' : null), hp = o.clone().addScaledVector(d, hit.t), stock = hit.stock && STRUCK.length < 24 && STRUCK.push({ x: hp.x, y: hp.y, z: hp.z, dx: d.x, dy: d.y, dz: d.z, j: 1.5 }), fall = clamp(1.2 - 0.6 * hit.t / w.range, 0.55, 1); // it loses its punch on the way
-    if (G && G.tracer && player.shots % G.tracer === 0) GFXG.tracer(muzzle, hp, G.v);
-    if (hit.t < w.range - 0.5) bulletHit(o, d, hit, hp, w.pellets ? 0.45 : 1, k === 0);
-    if (hit.ped && k === 0) { hitMarker(hit.head); if (hit.head) ACH.bump('headshots'); }
-    if (CH.boom && k === 0 && hit.t < w.range - 1) explosionAt(hp.x, hp.y, hp.z, 4.5, 'player');
-    if (hit.ped) {
-      const p = hit.ped, dmg = (hit.head ? Math.max(150, w.dmg[1] * 2) : rand(w.dmg[0], w.dmg[1]) * fall) * dmgMul(w) * (quiet ? ATTACH.muzzle.dmg : 1), wasCop = p.isCop; p.hitDir = d;
-      if (w.push && p.state !== 'dead') p.knock(d.x * w.push, 3, d.z * w.push, dmg, 'player'); else p.damage(dmg, 'player');
-      if (p.state !== 'dead') crime('assault', p.pos.x, p.pos.z, wasCop ? 3 : 2, p);
-    } else if (hit.car) {
-      damageCar(hit.car, w.car, 'player');
-      if (hit.car.driver === 'ai' && Math.random() < 0.3) { const pd = ejectDriver(hit.car, false); pd.scare(player.pos.x, player.pos.z, 'gun'); }
-      if (hit.car.isCop) crime('assault', hp.x, hp.z, 2);
-    } else if (hit.heli) hit.heli.health -= w.car * 1.3;
-    if (k === 0) bus.emit('shot:fired', { from: 'player', hit });
+    const v = (G ? G.v : 400) * T.v; d.y += 4.9 * (v > 600 ? 100 : 25) / (v * v); // sighted in at a hundred metres, a handgun at twenty-five
+    flyShot({ w, G, T, o: o.clone(), d, v, left: w.range * T.range, gone: 0, k, t: 0 }, muzzle);
   }
-  GFXG.muzzle(muzzle, _sd, G ? G.flash : 0.5, quiet); if (G && G.casing) { if (G.cycle) GUN.brass = G.cycle; else throwBrass(w, G); }
-  if (S2) S2.gun(w.id, 1, 0, quiet); else sfx.gun(w.id === 'sniper' || w.id === 'shotgun' ? 1.4 : w.id === 'minigun' || w.id === 'smg' ? 0.6 : 1);
-  if (!quiet || peds.some(p => p.state !== 'dead' && hyp(p.pos.x - player.pos.x, p.pos.z - player.pos.z) < 9)) { crime('gunfire', player.pos.x, player.pos.z, 1); if (NATURE.fauna) NATURE.fauna.startle(player.pos.x, player.pos.z, quiet ? 25 : 90); } /* the birds go up */ // suppressed, only someone close by hears it
+  const gm = player.rig.guns && player.rig.guns[w.id], dev = gm ? gm.userData.device : 'bare'; GFXG.muzzle(muzzle, _sd, (G ? G.flash : 0.5) * (quiet ? 1 : T.flash), quiet, dev, gm); if (G && G.casing) GUN.brass = ACT.ejectAt(G, gm && gm.userData);
+  const onRange = RANGES && RANGES.on(player.pos, _sd); if (onRange) { RANGES.shot(quiet); if (NATURE.fauna) NATURE.fauna.startle(player.pos.x, player.pos.z, quiet ? 25 : 90); } if (S2) { S2.place = RANGES ? RANGES.place(player.pos) : null; S2.ears = !!S2.place; S2.gun(w.id, 1, 0, quiet); } else sfx.gun(w.id === 'sniper' || w.id === 'shotgun' ? 1.4 : w.id === 'minigun' || w.id === 'smg' ? 0.6 : 1);
+  if (!onRange && !quiet || !onRange && peds.some(p => p.state !== 'dead' && hyp(p.pos.x - player.pos.x, p.pos.z - player.pos.z) < 9)) { crime('gunfire', player.pos.x, player.pos.z, 1); if (NATURE.fauna) NATURE.fauna.startle(player.pos.x, player.pos.z, quiet ? 25 : 90); } /* the birds go up */ // suppressed, only someone close by hears it
 }
 // once a frame: the reload, the kick, the spread closing up, the action and the barrels
 function updateGun(dt) {
   const w = WEAPONS[player.weapon], G = gunSpec(w), m = G && player.rig.guns && player.rig.guns[w.id]; stepReload(dt);
-  const settle = G ? G.settle : 8, f = Math.min(1, dt * 26); GUN.up *= Math.exp(-settle * dt); GUN.side *= Math.exp(-settle * dt);
-  { const a = (GUN.up - GUN.cu) * f, b = (GUN.side - GUN.cs) * f, c = GUN.drift * f; GUN.cu += a; GUN.cs += b; GUN.drift -= c; if (Math.abs(a) + Math.abs(b) + c > 1e-6) { cam.pitch = clamp(cam.pitch - a - c, -0.35, 1.25); cam.yaw += b; } }
+  stepShots(dt); prepGuns(dt);
   GUN.bloom = Math.max(0, GUN.bloom - dt * 4.5); { const c = $('cross'), s = (1 + GUN.bloom * 0.35).toFixed(2); if (hudFx.bloom !== s) { hudFx.bloom = s; c.style.scale = s; } }
   if (GUN.brass > 0 && (GUN.brass -= dt) <= 0 && G && G.cycle && !player.dead) { camera.getWorldDirection(_sd); throwBrass(w, G); }
   const spinning = G && G.spin && mouseDown && !player.dead && (player.arsenal[w.id] | 0) > 0 && !GAMES.noShoot(); if (spinning && !GUN.down && S2) S2.clip('spin', 0.5); GUN.down = !!spinning; GUN.spin = clamp(GUN.spin + (spinning ? dt / G.spin : -dt / 1.4), 0, 1);
-  GUN.cyc += dt; if (m && m.visible) {
-    const U = m.userData, R = GUN.rel; if (U.barrels) U.barrels.rotation.z += GUN.spin * 34 * dt;
-    if (U.slide) { const t = GUN.cyc - (G.cycle && !GUN.dryCyc ? G.cycle : 0), T = G.cycle ? 0.24 : Math.min(0.085, w.cd * 0.8 || 0.08), k = t > 0 && t < T ? Math.sin(Math.PI * Math.pow(t / T, 0.7)) : 0; U.slide.position.z = -U.travel * Math.max(k, G.mag && !G.cycle && inMag(w) === 0 && !R ? 1 : R && R.empty && !R.shell && R.t / R.dur < 0.84 && !G.cycle ? 1 : 0); } // locked back when it's empty
-    if (U.mag && G.mag) { const k = R && !R.shell ? R.t / R.dur : 1, out = k < 0.14 ? 0 : k < 0.26 ? (k - 0.14) / 0.12 : k < 0.44 ? 1 : k < 0.56 ? 1 - (k - 0.44) / 0.12 : 0; if (w.id === 'rpg') { U.mag.visible = R ? k > 0.44 : inMag(w) > 0; U.mag.position.z = out * 0.35; } else { U.mag.visible = !(out >= 1); U.mag.position.y = -out * 0.13; } }
-    if (U.laser) U.laser.visible = player.aiming || mouseDown; GFXG.barrelSmoke(m.localToWorld(_gunp.copy(U.muzzle)), dt);
-  }
+  GUN.cyc += dt; { const live = G && m && m.visible, U = live ? m.userData : null, R = GUN.rel, T = G ? tuneOf(w) : null;
+    ACT.step(dt, { G, T, U, cyc: GUN.cyc, dry: GUN.dryCyc, R, rounds: G ? inMag(w) : 1, down: mouseDown && !player.dead, aiming: player.aiming, still: clamp(1 - player.speed / 5, 0, 1), low: player.crouch, cd: w.cd });
+    const V = ACT.view; if (Math.abs(V.up) + Math.abs(V.side) > 1e-7) { cam.pitch = clamp(cam.pitch - V.up, -0.35, 1.25); cam.yaw += V.side; } if (G) player.rig.recoil = ACT.arm;
+    if (U) { if (U.barrels) U.barrels.rotation.z += GUN.spin * 34 * dt;
+      if (U.mag && (w.id === 'rpg' || w.id === 'gl')) { const k = R ? R.t / R.dur : 1, out = k < 0.14 ? 0 : k < 0.26 ? (k - 0.14) / 0.12 : k < 0.44 ? 1 : k < 0.56 ? 1 - (k - 0.44) / 0.12 : 0; if (w.id === 'rpg') { U.mag.visible = R ? k > 0.44 : inMag(w) > 0; U.mag.position.z = out * 0.35; } else { U.mag.visible = out < 1; U.mag.position.y = -out * 0.13; } }
+      if (U.laser) U.laser.visible = player.aiming || mouseDown; if (U.material) { const h = Math.max(0, GFXG.heat - 0.9) * 1.1; U.material.userData.u.uHot.value = h; } GFXG.barrelSmoke(m.localToWorld(_gunp.copy(U.muzzle)), dt, U.device); } }
+  { const S = GSHOPS && !player.inCar && GSHOPS.roomAt(player.pos.x, player.pos.z, player.pos.y); GMOD.finish.room(S ? GSHOPS.probe(S) : RANGES ? RANGES.probe(player.pos) : null); GMOD.finish.see(PATINA && POST.R ? POST.R.last : null, camera); GMOD.finish.hold(GUNSTAGE.D ? 0 : 1); } // what the metal reflects: the room, and what was on the screen
   GFXG.update(dt);
 }
 const gunText = w => { const G = gunSpec(w), all = player.arsenal[w.id] | 0; if (!G || !G.mag) return `${w.name} ${all}`; return GUN.rel ? `${w.name} reloading` : `${w.name} ${inMag(w)} / ${all - inMag(w)}`; };
@@ -7919,7 +7946,8 @@ function explosionAt(x, y, z, R, by) {
   if (by === 'player' || by === 'chain') bus.emit('explosion', { x, z, R });
   if (online && by === 'player') sendEvent('boom', { x, y, z, R });
   FX.explosion(x, y, z, R); // fireballs, shockwave, flash, embers, smoke column, flying dirt (src/fx/fx.js)
-  decal(x, z, R * 0.55, scorchMat);
+  const wet = waterOver(x, z, Math.min(y, heightAt(x, z))); if (wet !== null && y < wet + R * 0.5) { if (WATER && WATER.waves) WATER.waves.drop(x, z, Math.min(3, R * 0.2), 6, 1); const p = new THREE.Vector3(x, wet, z), n = new THREE.Vector3(0, 1, 0); for (let i = 0; i < 5; i++) GFXG.impact(p, n, 'water', new THREE.Vector3(0, -1, 0), 3); } // on the water: a column of it, and a ring that runs out
+  else decal(x, z, R * 0.55, scorchMat);
   blastBuildings(x, z, R, by);
   if (typeof BUILDER !== 'undefined' && BUILDER) BUILDER.onExplosion(x, y, z, R, by);
   { // trees, street lights and sign posts in the blast go down
@@ -8000,10 +8028,24 @@ function setupDealer() {
     if (kp.x < B.minx || kp.x > B.maxx || kp.z < B.minz || kp.z > B.maxz) { if (OUTER.ready) dealersWaiting.push([di, name, kp.x, kp.z]); continue; }
     addDealer(di, name, kp);
   }
+  setupRanges();
+}
+// the shooting ranges (src/guns/range.js): one built onto the first gun shop with room beside it, one out in the back country
+const RCARD = { t: 0 }, RSKY = {}, RSOUND = { glass: 'glassy' };
+function rangeCard(title, lines) { const el = $('rcard'); clearTimeout(RCARD.t); el.hidden = !title; if (!title) return; el.innerHTML = `<i>${escName(title)}</i>` + lines.map(([n, t]) => `<div><b>${escName(n)}</b> ${escName(t)}</div>`).join(''); RCARD.t = setTimeout(() => { el.hidden = true; }, 9000); }
+function setupRanges() {
+  if (RANGES || !SETKIT) return; try {
+    RANGES = createRanges({ THREE, scene, K: SETKIT, ROOMS, X: GFXG, heightAt, addPoly, clear: clearPlants, plant: q => SETPLANTS.push(q), quality: { potato: 0, low: 0.6, medium: 1, high: 1.2, ultra: 1.5 }[GFX.id] ?? 1, sky: () => (RSKY.u = NATURE.U, RSKY.wet = weather.wet, RSKY.rain = weather.rain, RSKY.cloud = weather.cloud, RSKY.night = nightAmount, RSKY.hour = hour, RSKY), light: { sun, hemi }, lamp: (x, y, z, p) => FX.flash(x, y, z, p, p ? 9 : 0.01, 0), lamps: () => LFIELD, card: rangeCard, say(name, vol, p, rate = 1) { if (!S2) return; const d = p ? camera.position.distanceTo(p) : 0; if (d < 420) S2.clip(RSOUND[name] || name, vol, d, 0, rate); } });
+    const q = { x: 0, z: 0 }, { HW, D } = RANGE_IN, free = (x, z, r) => { q.x = x; q.z = z; return !collideCircle(q, r, false) && !(ROADS && ROADS.onRoad(x, z, 1)) && !offLimits(x, z, 1); };
+    let at = null; for (const { shop: S } of DEALERS) { const c = Math.cos(S.rot), s = Math.sin(S.rot); for (const side of [-1, 1]) { const w = (lx, lz) => [S.cx + c * lx + s * lz, S.cz - s * lx + c * lz], mid = side * (GSITE.W + HW + 0.05); let ok = true, lo = 1e9, hi = -1e9, front = heightAt(...w(mid + 2.6, -2)); for (let i = 0; i < 5 && ok; i++) for (let j = 0; j < 8; j++) { const [x, z] = w(mid + side * (-HW + 1.2 + i * (HW * 2 - 0.6) / 4), -1.5 + j * (D + 2) / 7), h = heightAt(x, z); lo = Math.min(lo, h); hi = Math.max(hi, h); if (!free(x, z, 0.6)) { ok = false; break; } } if (ok && hi - lo < 1.8 && hi - front < 0.8) { const [x, z] = w(mid, 0.9); at = { x, z, rot: S.rot }; break; } } if (at) break; }
+    if (!at && DEALERS[0]) at = garageSite(DEALERS[0].x, DEALERS[0].z, e => e.t >= 2 && e.t <= 5, [0, 60, 120, 190, 270, 380], HW + 0.4, D, 5); // no shop has the room: the nearest frontage that does
+    if (at) RANGES.indoor(at); else console.warn('[ranges] nowhere for the indoor one'); RANGES.outdoor(RANGE_AT);
+    for (const p of RANGES.spots) addInteract({ x: p.x, z: p.z, r: p.r, label: p.label, when: () => !player.inCar && p.label() !== null, onUse: p.use });
+  } catch (e) { console.warn('[ranges]', e); RANGES = null; }
 }
 function addDealer(di, name, kp) {
   {
-    const site = garageSite(kp.x, kp.z, e => e.t >= 2 && e.t <= 5, [0, 60, 120, 190, 270], GSITE.W + 0.4, GSITE.D, GSITE.PORCH + GSITE.RAMP + 2.6); if (!site) { console.warn('[gun shops] nowhere for', name); return; }
+    const site = garageSite(kp.x, kp.z, e => e.t >= 2 && e.t <= 5, [0, 60, 120, 190, 270, 360, 460, 580], GSITE.W + 0.4, GSITE.D, GSITE.PORCH + GSITE.RAMP + 2.6); if (!site) { console.warn('[gun shops] nowhere for', name); return; }
     const S = GSHOPS.build(site, { name, style: DEALER_SPOTS[di][3], seed: di + 1 }), rig = buildRig({ skin: '#8d5a3b', shirt: '#1d1d1d', pants: '#2b2b2b', hair: '#111111' });
     rig.g.position.set(S.dealer.x, S.dealer.y, S.dealer.z); rig.g.rotation.y = S.dealer.rot; scene.add(rig.g);
     const D = { x: S.x, z: S.z, rig, name, shop: S }; DEALERS.push(D); if (!DEALER) DEALER = D;
@@ -8060,14 +8102,15 @@ let shopOpen = false;
 function openShop(D) {
   if (shopOpen) return; shopOpen = true; travelOpen = true; keys.clear(); mouseDown = rightDown = false;
   if (document.pointerLockElement) document.exitPointerLock();
-  GUNSTAGE.D = D; GUNSTAGE.dist = 1; showHud(false); SHOP.openShop(D, player.weapon ? WEAPONS[player.weapon].id : ''); sfx.cash();
+  GUNSTAGE.D = D; GUNSTAGE.dist = 1; GUNSTAGE.look = null; showHud(false); SHOP.openShop(D, player.weapon ? WEAPONS[player.weapon].id : ''); sfx.cash();
 }
 function closeShop() { if (!shopOpen) return; shopOpen = false; travelOpen = false; SHOP.closeShop(); GUNSTAGE.D = null; camera.clearViewOffset(); camera.updateProjectionMatrix(); if (running) showHud(true); persist(); lockPointer(); }
 // the shop's own showroom: the camera at the bench, the chosen gun turning on it in the space left of the panel (drag to turn it, scroll to come closer)
-const GUNSTAGE = { D: null, dist: 1, drag: null, last: 0 };
+const GUNSTAGE = { D: null, dist: 1, drag: null, last: 0, look: null, at: [0, 0], near: 0 }, MOUNT_TURN = { barrel: 0.4, muzzle: 0.75, optic: -0.35, grip: 0.3, laser: Math.PI - 0.5, mag: 0.15, stock: -0.6 }; // which way it turns to show you a mount
 function gunStage(dt) {
-  const S = GUNSTAGE.D && GUNSTAGE.D.shop; if (!S) return; if (!GUNSTAGE.drag && performance.now() - GUNSTAGE.last > 1800) S.turn += dt * 0.45;
-  GSHOPS.update(dt, player.pos); const V = GSHOPS.view(S, GUNSTAGE.dist); camera.fov = BASE_FOV; camera.position.copy(V.eye); camera.lookAt(V.at);
+  const S = GUNSTAGE.D && GUNSTAGE.D.shop; if (!S) return; const L = GUNSTAGE.look, f = Math.min(1, dt * 6), M = L && S.mounts && S.mounts[L]; if (!GUNSTAGE.drag && performance.now() - GUNSTAGE.last > 1800) { if (M) S.turn += wrapA(MOUNT_TURN[L] - S.turn) * Math.min(1, dt * 4.5); else S.turn += dt * 0.45; }
+  if (M) { GUNSTAGE.at[0] += (M[0] - GUNSTAGE.at[0]) * f; GUNSTAGE.at[1] += (M[1] - GUNSTAGE.at[1]) * f; } GUNSTAGE.near += ((M ? 1 : 0) - GUNSTAGE.near) * f; GMOD.finish.room(GSHOPS.probe(S)); GMOD.finish.hold(0); GMOD.finish.see(PATINA && POST.R ? POST.R.last : null, camera);
+  GSHOPS.update(dt, player.pos); const V = GSHOPS.view(S, GUNSTAGE.dist, GUNSTAGE.at, GUNSTAGE.near); camera.fov = BASE_FOV; camera.position.copy(V.eye); camera.lookAt(V.at);
   if (POST.R) { POST.R.dof.focus = V.d * 0.9; POST.R.dof.k = 2; POST.R.dof.floor = 0; }
   const P = $('shop') && $('shop').firstElementChild, pw = P ? P.offsetWidth : 0; if (pw && pw < innerWidth * 0.8) camera.setViewOffset(innerWidth, innerHeight, pw / 2, 0, innerWidth, innerHeight); else camera.clearViewOffset(); camera.updateProjectionMatrix(); sky.position.copy(camera.position);
 }
@@ -8078,7 +8121,7 @@ function gunStageInput(el) {
   el.addEventListener('wheel', e => { if (e.target !== el) return; e.preventDefault(); GUNSTAGE.dist = clamp(GUNSTAGE.dist * (e.deltaY > 0 ? 1.08 : 1 / 1.08), 0.7, 1.6); }, { passive: false });
 }
 function fitGun(id, o) { // what's fitted to a gun, saved, and on the one in your hands
-  const A = save.attach && typeof save.attach === 'object' ? save.attach : (save.attach = {}); A[id] = { ...(A[id] || {}), ...o }; if (player.rig) { equipGuns(player.rig); const w = WEAPONS[player.weapon]; showGun(player.rig, w && w.id !== 'fists' ? w.id : null); }
+  const A = save.attach && typeof save.attach === 'object' ? save.attach : (save.attach = {}); A[id] = { ...(A[id] || {}), ...o }; if (GUN.mag[id] !== undefined && 'mag' in o) GUN.mag[id] = Math.min(GUN.mag[id], magOf(id, A[id])); if (GUN.rel && GUN.rel.id === id) GUN.rel = null; /* a smaller magazine holds what it holds */ if (player.rig) { equipGuns(player.rig); const w = WEAPONS[player.weapon]; showGun(player.rig, w && w.id !== 'fists' ? w.id : null); }
 }
 // effective weapon stats with the upgrades bought for it
 function upLv(w, k) { return (((save.upgrades || {})[w.id] || {})[k]) | 0; }
@@ -8088,9 +8131,11 @@ function cdOf(w) { return (w.cd || 0.3) * (1 - SHOP.UPGRADES.rate.step * upLv(w,
 function accMul(w) { return (1 - SHOP.UPGRADES.acc.step * upLv(w, 'acc')) * (1 - 0.1 * skill('steady')) * (player.inCar ? 1 - 0.15 * skill('driveby') : 1); }
 // skills that only count against NPCs (other players' damage is capped by the room, server/nakama/index.js): Dead Eye, Outlaw
 function npcDmgMul() { return (skill('deadeye') && player.aiming && !player.inCar && player.speed < 0.5 ? 1.3 : 1) * (skill('outlaw') && police.wanted > 0 ? 1.15 : 1); }
-function weaponStats(w) {
+function weaponStats(w, att = attOf(w)) {
+  const T = tune(w.id, att), G = gunSpec(w);
   const per = w.dmg ? (w.dmg[0] + w.dmg[1]) / 2 * (w.pellets || 1) : w.id === 'airstrike' ? 900 : 320;
-  return { dmg: per * dmgMul(w) / 300, rate: Math.min(1, 0.05 / cdOf(w)), acc: w.spread ? 1 - w.spread * accMul(w) * 9 : 0.5, cap: maxOf(w) / ((w.max || 1) * 1.9) };
+  return { dmg: per * dmgMul(w) * T.dmg / 300, rate: Math.min(1, 0.05 / cdOf(w)), acc: w.spread ? 1 - (w.spread * (0.4 + 0.6 * T.hip) * 0.5 + w.aim * T.aim * 2.4) * accMul(w) * 9 : 0.5, cap: maxOf(w) / ((w.max || 1) * 1.9),
+    control: G ? 1 - Math.sqrt(G.up * T.kick / 0.09) * 0.95 : undefined, reach: w.range ? Math.sqrt(w.range * T.range / 800) : undefined, handling: G ? clamp(1.25 - 0.5 * T.draw * (0.6 + (HOLD[w.id].grip || 0)) - G.reload * T.reload * 0.09, 0, 1) : undefined, quiet: G ? clamp(1.08 - G.heard * T.heard / 130, 0, 1) : undefined, mag: G && G.mag ? Math.sqrt(magOf(w.id, att) / 90) : undefined, rounds: magOf(w.id, att) };
 }
 // ============================================================ fast travel (K)
 let travelOpen = false, TRAVEL = [], TESTER_FAST_TRAVEL = false;
@@ -8189,7 +8234,7 @@ function initExtras() {
   }
   if (!save.upgrades || typeof save.upgrades !== 'object') save.upgrades = {};
   SHOP.initShop({ weapons: WEAPONS, money: () => save.money, spend: n => { if (save.money < n) { tone(200, 0.08, 'square', 0.2); return false; } save.money -= n; haggle(n); return true; },
-    arsenal: player.arsenal, upgrades: save.upgrades, owned, maxOf, stats: weaponStats, notify, sfx, close: closeShop, icons: WICONS, fitted: id => ((save.attach || {})[id]) || {}, fit: fitGun, input: gunStageInput, stage: (id, f) => { if (GSHOPS && GUNSTAGE.D) GSHOPS.stage(GUNSTAGE.D.shop, id, f); },
+    arsenal: player.arsenal, upgrades: save.upgrades, owned, maxOf, stats: weaponStats, notify, sfx, close: closeShop, icons: WICONS, fitted: id => ((save.attach || {})[id]) || {}, fit: fitGun, look: k => { GUNSTAGE.look = k; GUNSTAGE.last = 0; }, click: () => { if (S2) S2.clip('magin', 0.35); }, input: gunStageInput, stage: (id, f) => { if (GSHOPS && GUNSTAGE.D) GSHOPS.stage(GUNSTAGE.D.shop, id, f); },
     onBuy: (kind, w, k, lv) => { bus.emit('shop:buy', { kind, weapon: w.id, upgrade: k, level: lv }); if (kind === 'buy') player.weapon = WEAPONS.indexOf(w); persist(); } });
   setupDealer(); setupTravel(); setupGarage(); setupCarDealers(); initRegionBanner();
   try { if (SHOP_PLAN) PLAZA = buildShops({ THREE, scene, PLAN: SHOP_PLAN, heightAt, things: b => { if (STLIFE) STLIFE.PLAN.store(b); else STLIFE_Q.push(b); }, addInteract, notify, sfx, hour: () => hour, inCar: () => player.inCar, brandCanvas: n => { const k = brandKeyOf(n), t = k && brandLogo(THREE, k, 4); return t ? t.image : null; }, interiorOpen: s => !!INTERIORS && INTERIORS.isOpen(s), lamps: () => LFIELD });
@@ -8560,7 +8605,7 @@ function boundsClamp(p) { // the edge of the world: the core, or the outer world
 let greetCd = 0;
 // the ground the player stands on at (x, z): a shop's level floor, the terrain, or what the builder made
 function playerGround(x, z) { // (at the school: its rooms, upper floors, stairs and stands)
-  const f = INTERIORS ? INTERIORS.floorAt(x, z) : null, h0 = HINT_Y; HINT_Y = player.pos.y; const hg = f ?? PHS.floorAt(x, z, player.pos.y) ?? (GSHOPS ? GSHOPS.floorAt(x, z) : null) ?? heightAt(x, z); HINT_Y = h0; return Math.max(hg, typeof BUILDER !== 'undefined' && BUILDER ? BUILDER.surfaceAt(x, z, player.pos.y) : -1e9, townFloor(x, z, player.pos.y)); }
+  const f = INTERIORS ? INTERIORS.floorAt(x, z) : null, h0 = HINT_Y; HINT_Y = player.pos.y; const hg = f ?? PHS.floorAt(x, z, player.pos.y) ?? (GSHOPS ? GSHOPS.floorAt(x, z) : null) ?? (RANGES ? RANGES.floorAt(x, z, player.pos.y) : null) ?? heightAt(x, z); HINT_Y = h0; return Math.max(hg, typeof BUILDER !== 'undefined' && BUILDER ? BUILDER.surfaceAt(x, z, player.pos.y) : -1e9, townFloor(x, z, player.pos.y)); }
 // what's in front, within reach, to vault or climb (src/moves.js): a wall, a fence, a bench (the collision footprints),
 // or a step in the ground itself (a terrace's retaining wall); null if nothing
 function obstacleAhead(x, z, fx, fz, feet) {
@@ -8776,7 +8821,8 @@ function updatePlayer(dt) {
   r.gun.visible = player.weapon > 0;
   if (r.human) { // the Rocketbox player: real gun models, arms posed along the camera's aim
     r.ownAim = true; const w = WEAPONS[player.weapon]; showGun(r, w.id);
-    if (player.weapon > 0) { const aim = player.aiming || mouseDown, R = GUN.rel; if (aim) camera.getWorldDirection(_v3); else if (R) _v3.set(Math.sin(player.rotY), -0.12, Math.cos(player.rotY)).normalize(); const m = r.guns && r.guns[w.id]; holdWeapon(r, aim || R ? _v3 : null, { ...(HOLD[w.id] || {}), dt, reload: R ? (R.shell ? (R.t / R.shell) % 1 : R.t / R.dur) : undefined, shells: !!(R && R.shell), well: m && m.userData.well }); }
+    if (player.weapon > 0) { const aim = player.aiming || mouseDown, R = GUN.rel; if (aim) camera.getWorldDirection(_v3); else if (R) _v3.set(Math.sin(player.rotY), -0.12, Math.cos(player.rotY)).normalize(); const m = r.guns && r.guns[w.id]; holdWeapon(r, aim || R ? _v3 : null, { ...(HOLD[w.id] || {}), dt, reload: R ? (R.shell ? (R.t / R.shell) % 1 : R.t / R.dur) : undefined, shells: !!(R && R.shell), well: m && m.userData.well, ...(m && m.userData.hand && (HOLD[w.id].grip || 0) >= 0.15 ? { grip: m.userData.hand[0] - (m.userData.pump ? m.userData.travel * ACT.back : 0) } : {}) });
+      if (m && (aim || R)) { r.gun.rotateX(-ACT.flip); r.gun.rotateZ(ACT.roll); } const B = m && bones(r); if (B && B.lh) { if (R) r.g.updateMatrixWorld(true); ACT.hands(m, B.lh, R); } }
   }
 }
 
@@ -9895,6 +9941,7 @@ function updatePopulation(dt) {
 
 // ============================================================ camera
 const camPos = new THREE.Vector3(); let timeScale = 1;
+const SCOPE = createScopeView($('scope')), SCOPE_AT = [0, 0], glassOn = () => { const w = WEAPONS[player.weapon]; return w ? tuneOf(w).zoom || (w.id === 'sniper' ? 10 : 0) : 0; }; // how strong the glass on this gun is, 0: none
 function updateCamera(dt) {
   if (CINE.camera(camera, dt)) { sky.position.copy(camera.position); headlight.intensity = 0; return; } // a cutscene has it (src/story/cutscene.js)
   const f = focusPos(); const inCar = player.inCar; const aiming = player.aiming;
@@ -9904,17 +9951,18 @@ function updateCamera(dt) {
     if (simTime - cam.lastMouse > 1.5 && sp > 2) { const want = Math.atan2(inCar.vel.x, inCar.vel.y) + Math.PI; const back = inCar.speed < -1 ? inCar.rotY : want; cam.yaw += wrapA(back - cam.yaw) * Math.min(1, dt * 2.5); cam.pitch = lerp(cam.pitch, 0.22, dt); }
     camera.fov = lerp(camera.fov, BASE_FOV + clamp(sp * 0.4, 0, 18), dt * 2); camera.updateProjectionMatrix();
     dist = 9 + clamp(sp * 0.06, 0, 3);
-  } else { const want = aiming ? [48, 30, 14][scope] : BASE_FOV; if (Math.abs(camera.fov - want) > 0.1) { camera.fov = lerp(camera.fov, want, Math.min(1, dt * 10)); camera.updateProjectionMatrix(); } }
-  $('scope').hidden = !(aiming && scope === 2); document.body.classList.toggle('scoped', !!(aiming && scope));
+  } else { const glass = glassOn(), want = aiming ? [48, 30, glass ? scopeFov(glass) : 22][scope] : BASE_FOV; if (Math.abs(camera.fov - want) > 0.1) { camera.fov = lerp(camera.fov, want, Math.min(1, dt * 10)); camera.updateProjectionMatrix(); } }
+  { const z = aiming && !inCar && scope === 2 ? glassOn() : 0; SCOPE.show(!!z, z, z ? scopeFov(z) : 0, nightAmount); SCOPE.move(dt, wrapA(cam.yaw - SCOPE_AT[0]), cam.pitch - SCOPE_AT[1], GUN.cyc < 0.045 ? dt * 25 : 0, clamp(1 - player.speed / 4, 0, 1)); SCOPE_AT[0] = cam.yaw; SCOPE_AT[1] = cam.pitch; document.body.classList.toggle('scoped', !!(aiming && scope)); document.body.classList.toggle('glass', !!z); }
   const ty = f.y + (inCar ? 2.0 : (player.dead ? 0.5 : 1.65));
   const tx = f.x + (aiming ? Math.cos(cam.yaw) * 0.6 : 0), tz = f.z + (aiming ? -Math.sin(cam.yaw) * 0.6 : 0);
   const cp = Math.cos(cam.pitch), dx = Math.sin(cam.yaw) * cp, dy = Math.sin(cam.pitch), dz = Math.cos(cam.yaw) * cp;
   let d = dist;
   const isInside = ARCH_WORLD && ARCH_WORLD.isInside();
   const curInterior = isInside ? ARCH_WORLD.currentInterior() : null, shopRoom = !isInside && INTERIORS ? INTERIORS.roomAt(player.pos.x, player.pos.z) : null, schoolRoom = !isInside && !shopRoom && !inCar ? PHS.roomAt(player.pos.x, player.pos.z, player.pos.y) : null, gunRoom = !isInside && !shopRoom && !inCar && GSHOPS ? GSHOPS.roomAt(player.pos.x, player.pos.z, player.pos.y) : null;
+  const rangeRoom = !isInside && !shopRoom && !schoolRoom && !gunRoom && !inCar && RANGES ? RANGES.roomAt(player.pos.x, player.pos.z, player.pos.y) : null;
   const garRoom = !isInside && !shopRoom && !schoolRoom && !gunRoom && GARS ? GARS.roomAt(player.pos.x, player.pos.z, player.pos.y) : null;
   const homeRoom = !isInside && !shopRoom && !schoolRoom && !gunRoom && !garRoom && HOMES && HOMES.open.length ? HOMES.roomAt(player.pos.x, player.pos.z) : null;
-  if (homeRoom) { const hitT = rayBuildings(tx, ty, tz, dx * dist, dy * dist, dz * dist, 1); d = Math.min(dist, inCar ? 5 : 2.6); if (hitT < 1) d = Math.min(d, Math.max(0.45, dist * hitT - 0.22)); } else if (schoolRoom || gunRoom) { const hitT = rayBuildings(tx, ty, tz, dx * dist, dy * dist, dz * dist, 1); d = Math.min(dist, gunRoom ? 3.4 : 5.5); if (hitT < 1) d = Math.min(d, Math.max(0.5, dist * hitT - 0.25)); }
+  if (homeRoom) { const hitT = rayBuildings(tx, ty, tz, dx * dist, dy * dist, dz * dist, 1); d = Math.min(dist, inCar ? 5 : 2.6); if (hitT < 1) d = Math.min(d, Math.max(0.45, dist * hitT - 0.22)); } else if (schoolRoom || gunRoom || rangeRoom) { const hitT = rayBuildings(tx, ty, tz, dx * dist, dy * dist, dz * dist, 1); d = Math.min(dist, gunRoom || rangeRoom ? 3.4 : 5.5); if (hitT < 1) d = Math.min(d, Math.max(0.5, dist * hitT - 0.25)); }
   else if (!isInside && !shopRoom) {
     const hitT = rayBuildings(tx, ty, tz, dx * dist, dy * dist, dz * dist, 1); if (hitT < 1) d = Math.max(1.2, dist * hitT - 0.4);
     const tt = rayTerrain(tx, ty, tz, dx * d, dy * d, dz * d); if (tt < 1) d = Math.max(1.2, d * tt - 0.3);
@@ -9922,7 +9970,7 @@ function updateCamera(dt) {
     d = Math.min(dist, 2.2);
   }
   camPos.set(tx + dx * d, ty + dy * d, tz + dz * d);
-  if (homeRoom) { if (HOMES.roomAt(camPos.x, camPos.z)) HOMES.clampCam(homeRoom, camPos); } else if (shopRoom) INTERIORS.clampCam(shopRoom, camPos); else if (schoolRoom) PHS.clampCam(schoolRoom, camPos); else if (gunRoom) GSHOPS.clampCam(gunRoom, camPos); else if (garRoom && GARS.roomAt(camPos.x, camPos.z)) GARS.clampCam(garRoom, camPos);
+  if (homeRoom) { if (HOMES.roomAt(camPos.x, camPos.z)) HOMES.clampCam(homeRoom, camPos); } else if (shopRoom) INTERIORS.clampCam(shopRoom, camPos); else if (schoolRoom) PHS.clampCam(schoolRoom, camPos); else if (gunRoom) GSHOPS.clampCam(gunRoom, camPos); else if (rangeRoom) RANGES.clampCam(rangeRoom, camPos); else if (garRoom && GARS.roomAt(camPos.x, camPos.z)) GARS.clampCam(garRoom, camPos);
   else if (isInside && curInterior) {
     camPos.x = clamp(camPos.x, curInterior.minX + 0.35, curInterior.maxX - 0.35);
     camPos.z = clamp(camPos.z, curInterior.minZ + 0.35, curInterior.maxZ - 0.35);
@@ -9933,11 +9981,12 @@ function updateCamera(dt) {
   if (player.dead) { cam.yaw += dt * 0.3; }
   camera.position.lerp(camPos, 1 - Math.exp(-dt * (inCar ? 10 : 18)));
   camera.lookAt(tx, ty + (aiming ? 0.1 : 0.2), tz);
-  if (POST.R) { POST.R.dof.focus = camera.position.distanceTo(_dofV.set(tx, ty, tz)); POST.R.dof.k = 1; POST.R.dof.floor = 70; } // depth of field: sharp out to what you look at, far off a little soft
+  if (POST.R) { POST.R.dof.focus = camera.position.distanceTo(_dofV.set(tx, ty, tz)); POST.R.dof.k = 0; POST.R.dof.floor = 70; } // no depth of field in play: the hills stay as sharp as the road (the showroom keeps its soft background)
   if (shake > 0) { camera.position.x += rand(-1, 1) * shake * 0.4; camera.position.y += rand(-1, 1) * shake * 0.3; shake = Math.max(0, shake - dt * 2); }
   sky.position.copy(camera.position);
   if (inCar && nightAmount > 0.3) { headlight.intensity = 400; headlight.position.set(inCar.pos.x + inCar.fx * 2.4, inCar.pos.y + 1.0, inCar.pos.z + inCar.fz * 2.4); headlight.target.position.set(inCar.pos.x + inCar.fx * 25, inCar.pos.y, inCar.pos.z + inCar.fz * 25); }
-  else headlight.intensity = 0;
+  else { const w = WEAPONS[player.weapon], gm = !player.dead && player.weapon > 0 && player.rig.guns && player.rig.guns[w.id], U = gm && gm.visible && gm.userData; // on foot it is the light on your gun, when it's dark or you aim
+    if (U && U.light && (player.aiming || mouseDown || nightAmount > 0.35)) { headlight.intensity = 90; gm.localToWorld(headlight.position.copy(U.light)); gm.localToWorld(headlight.target.position.copy(U.light).setZ(U.light.z + 20)); } else headlight.intensity = 0; }
 }
 
 // ============================================================ minimap + big map (aerial photo underlay)
@@ -10460,7 +10509,7 @@ function tick(rdt) {
   updateInteract(); PROF.mark('planes+gangs');
   if (BUILDER) BUILDER.update(dt);
   if (ARCH_WORLD) { ARCH_WORLD.update(dt); if ((archCullT -= rdt) <= 0) { archCullT = 0.25; const f = focusPos(); cullFar(ARCH_WORLD.group, f.x, f.z, GFX.view + 150); cullFar(ARCH_WORLD.plazas && ARCH_WORLD.plazas.group, f.x, f.z, GFX.view + 150); } }
-  PROF.mark('arch'); PHS.updatePHS(dt, focusPos(), peds, nightAmount); if (GSHOPS) GSHOPS.update(dt, focusPos()); if (GARS) GARS.update(dt, focusPos()); PROF.mark('phs'); // PHS
+  PROF.mark('arch'); PHS.updatePHS(dt, focusPos(), peds, nightAmount); if (GSHOPS) GSHOPS.update(dt, focusPos()); if (GARS) GARS.update(dt, focusPos()); if (RANGES) RANGES.update(dt, focusPos()); PROF.mark('phs'); // PHS
   if (PLAZA) PLAZA.update(focusPos(), nightAmount);
   if (INTERIORS) INTERIORS.update(player.pos.x, player.pos.z, !player.inCar); if (HOMES) { const p = focusPos(), v = player.inCar; HOMES.update(dt, { x: p.x, y: p.y, z: p.z, car: !!v, speed: v && v.vel ? v.vel.length() : 0 }); }
   if (ROOMS.wanted) { const p = player.pos, q = ROOMS.was || p, k = 1 / Math.max(dt, 1e-3); ROOMS.see(camera.position.x, camera.position.z); // what's on the shelves: drawn whole near you, and it moves when you walk into it or shoot it
@@ -10572,7 +10621,7 @@ let ROOF_TEX_P = null; // the roof photos' download, started with the others (lo
   if (renderer.compileAsync) await renderer.compileAsync(scene, camera).catch(() => { });
   await warmShadows(scene.children, f => { DL.msg = `Preparing the shadows… ${Math.round(f * 100)}%`; showProgress(); });
   await warmVehicles();
-  await warmCrowd(); HUMANS.prepare = root => warmLoose([root]); // the avatars in so far, then every one fetched from now on (the crowd, a uniform, swimwear, another player's skin): its shaders before anyone wears it
+  HUMANS.view = { scene, camera }; await warmCrowd(); HUMANS.prepare = root => warmLoose([root]); // the avatars in so far, then every one fetched from now on (the crowd, a uniform, swimwear, another player's skin): its shaders before anyone wears it
   drawFrame(); // one frame behind the loading screen: the post chain's passes (src/post.js) build their programs here, not in the first frame you see
   keepAll();
   console.info('[boot]', BOOT_T.msg, ((performance.now() - BOOT_T.t) / 1000).toFixed(1) + 's;', 'ready after', (performance.now() / 1000).toFixed(1) + 's');
@@ -10782,7 +10831,7 @@ requestAnimationFrame(frame);
 window.__gtpAudit = { M, SURF: () => SURF, TERR, get PADS() { return PADS; }, inParkingLot, collideCircle, meshAt, pedArea, feetAt, edges, walkable, pip, polys, cgrid, ckey, CELL, D, CHUNK, updateChunkVisibility, onSand,
   chimneys: () => ({ cells: CHIMNEYS.size, n: [...CHIMNEYS.values()].reduce((t, v) => t + v.length / 4, 0), share: fireShare(), month: clock.month, live: chimSmoke.life.filter(l => l > 0).length }),
   GFX: () => GFX, PLANT_CLEAR, GARDEN, mapAreas, standAt, builtAt, natAt, inBuilding: (x, z) => ROAD_FIT.inside(x, z) }; // (and for tools/worldcheck/check.js: the preset, the places kept clear of plants, the map's areas, the ground functions)
-window.__gtp = { get STLIFE() { return STLIFE; }, get FORE() { return FORE; }, PRESS, get gps() { return { route: gpsR, line: gps }; }, get lazyLeft() { return lazyQueue.length + (lazyJob ? 1 : 0); }, gun: { GUN, reload: () => reloadGun(), press: (fire, aim) => { mouseDown = !!fire; rightDown = !!aim; }, get shots() { return player.shots | 0; } }, GAMES, curb: { cars: curbCars, update: dt => updateCurbParking(dt) }, MYCAR, startSpot, placeAt, prof: PROF, get POWER() { return POWER; }, loadPower, get HARBOR() { return HARBOR; }, get CREEKS() { return CREEKS; }, get BRIDGES() { return BRIDGES; }, get WATER() { return WATER; }, EDGE_SPOTS, Vehicle, CAR, settleCar, get ROAD_ENDS() { return ROAD_ENDS; }, OUTER, teleport, openGarage, closeGarage, SHOW, get SALES() { return SALES; }, get GSHOPS() { return GSHOPS; }, SHOP, garageSite, lakeShore, ll, BLD, buildingsNear, SURF: () => SURF, AIRPORT_PLANES, get garageOpen() { return garageOpen; }, get BUILDER() { return BUILDER; }, edgesN: () => edges.length, polysN: () => polys.length, polysAt: i => polys[i], get PARK() { return PARK; }, get INTERIORS() { return INTERIORS; }, get SIGNALS() { return SIGNALS; }, skyU, dentCar, PROPS, fellProp, fallers, get PILOT() { return PILOT; }, FLY, spawnJet, cheat: { handle: t => CHEAT.handle(t), CHEAT, CH, JET, WW, RW, closeMenus, SCORE, nukeAt, nukeBlast, NUKE_FX, BLD_REPAIR: () => rebuilding.length }, busyAt, HOME, NET, WORLD, PROPS, fellProp, toggleMap: () => toggleMap(), toggleTravel: () => toggleTravel(), CHUNK_STATS, POST, get PLAZA() { return PLAZA; }, crowd: { groups, startPullOver, startToCar, campusWant, get campusC() { return campusC; } }, renderer, explosionAt, BLD, FX, collapseBuilding, ACH, openShop: D => openShop(D || DEALERS[0]), closeShop, DEALERS, pctl: { get emote() { return emote; } }, nature: NATURE, player, vehicles, peds, police, keys, cam, toggleCar, crime, setWeather, setWanted, save, persist, heightAt, groundAt, terrainAt, offLimits, boats, LAKES, get ROADS() { return ROADS; }, get DEALER() { return DEALER; }, scene, camera, THREE, chunks, aerPx, ctx, bus, clock, story: storyDebug, setPaused, HGdata: () => ({ HG, HGW, HGH, HBASE }), step: (n, dt) => { for (let i = 0; i < n; i++) tick(dt); }, buildNear: (x, z, r) => buildLazyNear(x, z, r), roofPhoto: i => ({ dark: roofPhotoDark(BLD[i]), colour: roofPhotoColor(BLD[i]) }), stepProf: (n, dt) => { for (let i = 0; i < n; i++) { PROF.start(); tick(dt); PROF.end(); } }, traffic: { inters, signalAspect, lightState, stats: trafficStats, teleport: trafficTeleport, dump: trafficDump, sim: trafficSim, TS, ctlAt, juncs, edges, get n() { return TRAFFIC_N; }, set n(k) { TRAFFIC_N = k; } }, signalAspect, get simTime() { return simTime; }, get hour() { return hour; }, set hour(h) { hour = h; } };
+window.__gtp = { get STLIFE() { return STLIFE; }, get FORE() { return FORE; }, PRESS, get gps() { return { route: gpsR, line: gps }; }, get lazyLeft() { return lazyQueue.length + (lazyJob ? 1 : 0); }, gun: { GUN, reload: () => reloadGun(), press: (fire, aim) => { mouseDown = !!fire; rightDown = !!aim; }, get shots() { return player.shots | 0; }, take(id, att) { player.arsenal[id] = maxOf(WEAPONS.find(w => w.id === id)); if (att) (save.attach ||= {})[id] = att; player.weapon = WEAPONS.findIndex(w => w.id === id); } }, GAMES, curb: { cars: curbCars, update: dt => updateCurbParking(dt) }, MYCAR, startSpot, placeAt, prof: PROF, get POWER() { return POWER; }, loadPower, get HARBOR() { return HARBOR; }, get CREEKS() { return CREEKS; }, get BRIDGES() { return BRIDGES; }, get WATER() { return WATER; }, EDGE_SPOTS, Vehicle, CAR, settleCar, get ROAD_ENDS() { return ROAD_ENDS; }, OUTER, teleport, openGarage, closeGarage, SHOW, get SALES() { return SALES; }, get GSHOPS() { return GSHOPS; }, get RANGES() { return RANGES; }, SHOP, garageSite, lakeShore, ll, BLD, buildingsNear, SURF: () => SURF, AIRPORT_PLANES, get garageOpen() { return garageOpen; }, get BUILDER() { return BUILDER; }, edgesN: () => edges.length, polysN: () => polys.length, polysAt: i => polys[i], get PARK() { return PARK; }, get INTERIORS() { return INTERIORS; }, get SIGNALS() { return SIGNALS; }, skyU, dentCar, PROPS, fellProp, fallers, get PILOT() { return PILOT; }, FLY, spawnJet, cheat: { handle: t => CHEAT.handle(t), CHEAT, CH, JET, WW, RW, closeMenus, SCORE, nukeAt, nukeBlast, NUKE_FX, BLD_REPAIR: () => rebuilding.length }, busyAt, HOME, NET, WORLD, PROPS, fellProp, toggleMap: () => toggleMap(), toggleTravel: () => toggleTravel(), CHUNK_STATS, POST, get PLAZA() { return PLAZA; }, crowd: { groups, startPullOver, startToCar, campusWant, get campusC() { return campusC; } }, renderer, explosionAt, BLD, FX, collapseBuilding, ACH, openShop: D => openShop(D || DEALERS[0]), closeShop, DEALERS, pctl: { get emote() { return emote; } }, nature: NATURE, player, vehicles, peds, police, keys, cam, toggleCar, crime, setWeather, setWanted, save, persist, heightAt, groundAt, terrainAt, offLimits, boats, LAKES, get ROADS() { return ROADS; }, get DEALER() { return DEALER; }, scene, camera, THREE, chunks, aerPx, ctx, bus, clock, story: storyDebug, setPaused, HGdata: () => ({ HG, HGW, HGH, HBASE }), step: (n, dt) => { for (let i = 0; i < n; i++) tick(dt); }, buildNear: (x, z, r) => buildLazyNear(x, z, r), roofPhoto: i => ({ dark: roofPhotoDark(BLD[i]), colour: roofPhotoColor(BLD[i]) }), stepProf: (n, dt) => { for (let i = 0; i < n; i++) { PROF.start(); tick(dt); PROF.end(); } }, traffic: { inters, signalAspect, lightState, stats: trafficStats, teleport: trafficTeleport, dump: trafficDump, sim: trafficSim, TS, ctlAt, juncs, edges, get n() { return TRAFFIC_N; }, set n(k) { TRAFFIC_N = k; } }, signalAspect, get simTime() { return simTime; }, get hour() { return hour; }, set hour(h) { hour = h; } };
 // ============================================================ menus and online play (src/ui/shell.js, src/online/*)
 let online = false, badgeT = 0, lastHit = null, SENS = 1;
 const INPUT_KEY = 'pw-auto-online-input';

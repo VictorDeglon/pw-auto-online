@@ -282,11 +282,11 @@ function realistic(THREE, renderer, U, O, VS) {
     uSun: U.uSun, uGrade: U.uGrade, tDepC: { value: null }, uIPV: { value: new THREE.Matrix4() }, uCloudSh: U.uCloudSh, uCloudT: U.uCloudT, uCloudCov: U.uCloudCov, tCsh: U.tCsh, uCsC: U.uCsC,
     tVol: { value: null }, uVol: { value: new THREE.Vector4(0, 1, 0.1, 1000) }, // on, resolution x, y, ...: near and far in uVolZ
     tDof: { value: null }, uDof: { value: new THREE.Vector4(0, 0, 0, 0) }, uDofP: dofU.uP, // on, half-res size; near, far, focus, blur
-    uVolZ: { value: new THREE.Vector2(0.1, 1000) },
+    uVolZ: { value: new THREE.Vector2(0.1, 1000) }, uHeat: { value: new THREE.Vector4() }, // the air over a hot barrel: where on the screen, how wide, how strong (heat below)
   };
   const comp = sm(/* glsl */`
     uniform sampler2D tCsh; uniform vec4 uCsC; // the shadows of the clouds with depth (src/clouds.js): centre x and z, width, on
-    uniform sampler2D tCol, tBloom, tGlare, tExp, tAO, tSunR, tMir, tDepC, tVol, tDof; uniform vec4 uRays; uniform vec2 uBloomTx; uniform vec4 uDof, uDofP; uniform vec2 uRes, uVolZ; uniform float uTime, uNight, uDusk, uBloom, uGlare, uExpK, uAO, uDbg, uGrade, uCloudT, uCloudCov; uniform vec3 uSun; uniform vec4 uCloudSh, uVol; uniform mat4 uIPV;
+    uniform sampler2D tCol, tBloom, tGlare, tExp, tAO, tSunR, tMir, tDepC, tVol, tDof; uniform vec4 uRays; uniform vec2 uBloomTx; uniform vec4 uDof, uDofP; uniform vec2 uRes, uVolZ; uniform float uTime, uNight, uDusk, uBloom, uGlare, uExpK, uAO, uDbg, uGrade, uCloudT, uCloudCov; uniform vec3 uSun; uniform vec4 uCloudSh, uVol, uHeat; uniform mat4 uIPV;
     float lz(float d) { float z = d * 2. - 1.; return 2. * uVolZ.x * uVolZ.y / (uVolZ.y + uVolZ.x - z * (uVolZ.y - uVolZ.x)); }
     vec4 volAt(vec2 uv) { // the mist's low-resolution result brought up to this pixel: bilinear, but each of the 4 texels
       // counts only as much as its depth matches this pixel's, so a trunk against a lit shaft keeps a clean edge
@@ -314,7 +314,8 @@ function realistic(THREE, renderer, U, O, VS) {
     ${FILM}
     void main() {
       vec2 px = 1. / uRes, c = vUv - .5; float r2 = dot(c, c);
-      #define CTAP(o) clamp(texture2D(tCol, vUv + (o)).rgb, 0., 60.)
+      vec2 hv = vUv; if (uHeat.w > 0.) { vec2 d = (vUv - uHeat.xy) * vec2(uRes.x / uRes.y, 1.) / uHeat.z; float k = uHeat.w * exp(-d.x * d.x * 3. - max(d.y, 0.) * 1.1) * smoothstep(-.12, .1, d.y); if (k > .004) hv += (vec2(cN(d * vec2(9., 5.) - vec2(0., uTime * 6.)), cN(d * vec2(8., 6.) + vec2(7., -uTime * 7.))) - .5) * k * .03 * uHeat.z * 2.; }
+      #define CTAP(o) clamp(texture2D(tCol, hv + (o)).rgb, 0., 60.)
       vec3 col = CTAP(vec2(0.));
       float dc = uDof.x > 0. ? dCoc(dLz(texture2D(tDepC, vUv).r, uDofP), uDofP) : 0.;
       if (dc * uDofP.w > .3) col = mix(col, dofAt(vUv, dc), smoothstep(.3, 1.2, dc * uDofP.w)); // depth of field
@@ -502,6 +503,8 @@ function realistic(THREE, renderer, U, O, VS) {
       const f = half ? THREE.DataUtils.fromHalfFloat : x => x;
       return { ev: +f(b[0]).toFixed(3), meanLog2Lum: +f(b[1]).toFixed(3), target: +f(b[2]).toFixed(3), base: +adaptU.uBase.value.toFixed(3) };
     },
+    heat(x, y, r, k) { CU.uHeat.value.set(x, y, Math.max(r, 1e-3), k); }, // src/guns/fx.js
+    get last() { return mips.length ? { tex: mips[0].texture, k: 1 } : null; }, // the frame before, half its size: what guns reflect (the smaller ones hold only what glows)
     U: { CU, adaptU, finU, downU, upU }, VOL, RAYS,
   };
 }
