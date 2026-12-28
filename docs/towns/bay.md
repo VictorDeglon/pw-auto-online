@@ -24,4 +24,6 @@ What was seen, and where. All of it in the viewer that runs the game's own shade
 
 The viewer draws a country trail and a rail fence along downtown's streets when it runs with `--houses 0`: with no houses near it takes them for country roads. The game does not.
 
+Still to be looked at: the ballpark's last round (calmer turf, lit mound; the plaza's slabs were seen), the slimmer bicycles, the window posts that end at the sill, and the towers' roofs after 28 December, when 82 rooftop units that hung past the wall of 37 towers were put back on their roofs or left out (`seat`, `holds` in `towers.js`; counted, not seen). One tower's upper shaft (-11393, 26382) still reaches a little past its foot. The land beside the carrier is black in the viewer without grass; whether it is in the game too is not known.
+
 Next: Broadway Pier, the cruise terminal, the convention centre, Seaport Village, the depot, the County building, the murals under the bridge, the shipyards, National City; then Old Town's plaza.
