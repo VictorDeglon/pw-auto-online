@@ -15,9 +15,12 @@
 //  - Resistances: aero drag 1/2 rho CdA v^2 (CdA by body, never more than lets the car reach its real top speed),
 //    rolling resistance Crr Fz, gravity along a slope
 //  - Brakes: front-biased, ABS (not on old cars) letting go of a wheel as it slips past the tyre's peak; the handbrake locks the rears
-//  - Aids on modern cars: traction control trims power to a spinning wheel; stability control brakes one front wheel
-//    when the car yaws faster than it's being steered, and takes power off while the tail is stepping out. Steering for a keyboard: the wheel angle you can ask for falls
-//    with speed to about what the front tyres can use, and turns at the rate a driver turns a wheel
+//  - Aids, on old cars too (a keyboard's throttle is all or nothing): traction control trims power to a spinning wheel;
+//    stability control brakes one front wheel when the car yaws faster than it's being steered, and takes power off while
+//    the tail is stepping out. Steering for a keyboard: full lock in a quarter of a second, but never past the angle the
+//    front tyres pull hardest at, so holding the key down turns the car as tightly as it can go at any speed
+//  - Crashes (bump, knock): one impulse where the cars touch, by their weight, with next to no bounce
+// How it feels, in numbers, and what a hit does to a car: node tools/cars/handling.mjs --check
 //  - Steps of at most 1/120 s (as many as a frame needs), so it behaves the same at 20 fps as at 144.
 // Units: metres, seconds, kilograms, newtons, radians. Car frame: f forward (sin yaw, cos yaw), s to the left
 // (cos yaw, -sin yaw); a positive yaw rate turns f toward s, a positive steer turns left.
@@ -39,7 +42,7 @@ const CDA = { sports: 0.62, sedan: 0.68, police: 0.72, suv: 0.98, pickup: 1.12, 
 
 // A car's physics from its catalogue spec (e.ph) or, for anything without one, its kind; T: the built car (m: L, W,
 // H, wr and wheels with their positions). Done once per body.
-export function makePhys(ph, type, m) {
+export function makePhys(ph, type, m, lift = 1) {
   const kind = type === 'police' ? 'sedan' : type;
   const D = ph || DEFAULTS[kind] || DEFAULTS.sedan;
   const lay = D.lay || 'FR', ev = lay[0] === 'E', mass = D.m, kw = D.kw, top = topOf(D.top || 50);
@@ -60,13 +63,13 @@ export function makePhys(ph, type, m) {
   const cvt = !ev && D.g === 1; // a CVT: drawn as ten close ratios that change in no time
   const classic = D.old != null ? !!D.old : !cvt && (D.g || 6) <= 4 && top < 56, aids = !classic; // old: from before ABS, traction and stability control (roster.mjs oldOf)
   const sporty = type === 'sports' || kw / mass > 0.2, RF = 0.64; // RF: the front's share of the roll stiffness
-  const mu = kw / mass > 0.3 ? 1.16 : sporty ? 1.08 : kind === 'pickup' || kind === 'van' ? 0.94 : 1.0; // hypercars on semi-slicks, sports tyres, road tyres, truck tyres
+  const mu = kw / mass > 0.27 ? 1.3 : sporty ? 1.2 : kind === 'pickup' || kind === 'van' ? 1.02 : 1.1; // hypercars on semi-slicks, sports tyres, road tyres, truck tyres
   // engine: redline and where peak torque and power sit; a torque curve through both
   const turbo = !ev && D.nm / kw > 1.75;
   const nk = D.nm / kw; // torque for its power: a high-revving engine makes its power with less of it
   const red = ev ? 0 : classic ? 5200 : kind === 'pickup' || kind === 'suv' || kind === 'van' ? 5900 : sporty ? (nk < 1.4 ? 8600 : nk < 1.6 ? 7500 : 6600) : 6500;
   let rP = red * 0.9, rT0 = turbo ? 1900 : red * 0.45, rT1 = turbo ? red * 0.62 : red * 0.62;
-  let Tm = D.nm; const P = kw * 1000;
+  let Tm = D.nm * lift; const P = kw * 1000 * lift;
   if (!ev) { const need = P / (rP / RPM); if (need > Tm) { rP = Math.min(red * 0.97, P / Tm * RPM); if (P / (rP / RPM) > Tm) Tm = P / (rP / RPM); } }
   const TP = ev ? 0 : P / (rP / RPM);
   // drag: the body's, but low enough that the power can push the car to its real top speed (a limiter can cut it)
@@ -83,6 +86,10 @@ export function makePhys(ph, type, m) {
   const step = nTop > 1 ? Math.pow(r1 / rTop, 1 / (nTop - 1)) : 1;
   const gears = []; for (let i = 0; i < n; i++) gears.push(r1 / Math.pow(step, i));
   const rev = gears[0] * 0.95;
+  // a slow car is no fun to wait for: past what a car of its kind takes from 0 to 100 km/h, most of the rest is made up
+  // with more pull (a 19 s Lada does it in about 11). Its top speed stays its own
+  const t100 = zeroTo100(mass, P, Tm, gears, R, eff, DRIVE[lay] ?? 0, wf, mu), par = type === 'sports' ? 5.2 : 7.5;
+  if (lift === 1 && t100 > par) return makePhys(ph, type, m, t100 / (par + (t100 - par) * 0.15));
   // brakes: enough to lock every wheel on dry asphalt, about 60:40
   const Tb = mass * G * 1.25 * R;
   return {
@@ -91,7 +98,7 @@ export function makePhys(ph, type, m) {
     Ie: ev ? 0.06 : clamp(0.08 + mass / 9000, 0.12, 0.35), Iw: clamp(0.6 + R * R * 9, 1.1, 2.4), CdA, Crr, top: vTop,
     Tbf: Tb * 0.6 / 2, Tbr: Tb * 0.4 / 2, Th: mass * G * 0.9 * R, kP: (type === 'pickup' || type === 'van') && kw < 200 ? 0.15 : 0.11, aP: sporty ? 0.105 : 0.13,
     dMax: type === 'sports' ? 0.56 : 0.62, rf: RF, aids, cyl: ev ? 0 : kw < 110 ? 4 : kw < 240 ? 6 : kw < 520 ? 8 : 12, shiftT: ev ? 0 : cvt ? 0.01 : sporty && n >= 7 ? 0.09 : classic ? 0.45 : 0.25, cvt,
-    acc0: 100 / zeroTo100(mass, P, Tm, gears, R, eff, DRIVE[lay] ?? 0, wf, mu),
+    acc0: 100 / t100,
   };
 }
 // a rough 0-100 km/h time, for the showroom numbers (power and grip limited); acc0 is 100 over it (km/h a second)
@@ -139,6 +146,30 @@ export function settleHit(v, hard = 1) {
   S.tc = 1; S.shift = 0; S.ax *= 0.3; S.ay *= 0.3; S.calm = Math.max(S.calm || 0, clamp(hard, 0.3, 1));
   if (!P.ev && S.gear > 0) { let g = 1; for (let i = 0; i < P.gears.length; i++) { g = i + 1; if (Math.abs(w) * P.gears[i] * RPM < P.red * 0.7) break; } S.gear = g; }
 }
+// Two cars touching at (px, pz), n from a to b: one impulse there, by both cars' weight and how hard it is to turn them, with
+// next to no bounce (bodies crumple). a, b: { pos, vel, spec, ph, yawV }; m: their weight. Changes both speeds, adds the
+// turn to spinV, and returns the speed they met at (0: already parting).
+export function bump(a, ma, b, mb, nx, nz, px, pz) {
+  const arm = c => nx * (pz - c.pos.z) - nz * (px - c.pos.x), I = (c, m) => (c.ph && c.ph.Izz) || m * (c.spec.L ** 2 + c.spec.W ** 2) / 12 * 0.9, yaw = c => (c.yawV || 0) + (c.spinV || 0);
+  const ca = arm(a), cb = arm(b), Ia = I(a, ma), Ib = I(b, mb), rv = (b.vel.x - a.vel.x) * nx + (b.vel.y - a.vel.y) * nz + yaw(b) * cb - yaw(a) * ca;
+  if (rv >= 0) return 0;
+  for (const c of [a, b]) if (c.pw && Math.hypot(c.vel.x, c.vel.y) < 1.5) c.pw.park = true; // it was standing: the driver's foot is on the brake, so a knock doesn't send it rolling
+  const j = -1.08 * rv / (1 / ma + 1 / mb + ca * ca / Ia + cb * cb / Ib);
+  a.vel.x -= j / ma * nx; a.vel.y -= j / ma * nz; b.vel.x += j / mb * nx; b.vel.y += j / mb * nz;
+  a.spinV = clamp((a.spinV || 0) - j * ca / Ia, -1.2, 1.2); b.spinV = clamp((b.spinV || 0) + j * cb / Ib, -1.2, 1.2);
+  return -rv;
+}
+// A car another game moves (the room's traffic, another player's) hears of a hit a moment later, and until then its reports
+// drive it on through you. So here it takes the hit at once like any car, slides to a stop, and eases back to where they
+// say it is once they've had time to answer: after `wait` s, or as soon as it drives on (sp > 1 m/s). o.knock: { x, z, r, vx, vz } to draw
+export function knock(o, x, z, r, vel, spin) { o.knock = { x, z, r, vx: vel.x, vz: vel.y, w: spin || 0, t: 0, k: 0 }; }
+export function knockStep(o, x, z, r, sp, wait, dt) {
+  const K = o.knock; K.t += dt;
+  if (!K.k) { const s = Math.hypot(K.vx, K.vz), n = Math.max(0, s - 8 * dt) / (s || 1); K.vx *= n; K.vz *= n; K.x += K.vx * dt; K.z += K.vz * dt; K.r += K.w * dt; K.w *= Math.exp(-4 * dt); }
+  if (K.k || (K.t > 0.8 && sp > 1) || K.t > wait) { K.k = Math.min(1, K.k + dt / 1.2); const q = Math.min(1, dt / (1.2 * (1.001 - K.k) + dt)); K.x += (x - K.x) * q; K.z += (z - K.z) * q; K.r += Math.atan2(Math.sin(r - K.r), Math.cos(r - K.r)) * q; }
+  if (K.k >= 1) o.knock = null;
+  return K;
+}
 const _F = [0, 0], _w0 = [0, 0, 0, 0];
 // One frame of driving. inp: { thr -1..1 (S brakes, then reverses), steer -1..1 (+ left), brake (a held stop),
 // hand (handbrake), dt }. env: { mu (surface x weather x tyres), crr, power (x damage, x upgrades), grip, vmax (a
@@ -158,18 +189,21 @@ export function drive(v, P, inp, env) {
 function step(v, P, S, inp, env, h) {
   const m = P.mass, th = v.rotY, fx = Math.sin(th), fz = Math.cos(th), sx = fz, sz = -fx;
   const vx = v.vel.x, vz = v.vel.y, vf = vx * fx + vz * fz, vs = vx * sx + vz * sz, sp = Math.hypot(vx, vz);
-  const muS = P.mu * env.mu * env.grip;
+  const town = inp.hand ? 0 : clamp((25 - sp) / 12, 0, 1), muS = P.mu * env.mu * env.grip * (1 + 0.25 * town), muF = inp.hand ? 1 : 1.03 + 0.1 * town; // up to 90 km/h a little more grip than the real tyres have, the front ones most: from a camera behind the car, the real figure reads as slow
   // ---- pedals and the gear lever: S brakes, and once stopped reverses; W does the same the other way round
   let thr = inp.thr;
   if (S.gear > 0 && thr < 0 && vf < 0.6 && !inp.brake) S.gear = -1;
   else if (S.gear < 0 && thr > 0 && vf > -0.6) S.gear = 1;
   let acc = S.gear > 0 ? Math.max(thr, 0) : Math.max(-thr, 0), brk = S.gear > 0 ? Math.max(-thr, 0) : Math.max(thr, 0);
-  if (inp.brake) { brk = 1; acc = 0; }
+  if (S.park && (Math.abs(thr) > 0.02 || (sp < 0.1 && Math.abs(S.r) < 0.05))) S.park = false;
+  if (inp.brake || S.park) { brk = 1; acc = 0; }
   else if (env.player && acc < 0.02 && brk < 0.02 && Math.abs(vf) < 0.4) brk = 0.3; // your foot on the brake at a standstill
   if (Math.abs(vf) > env.vmax || (S.gear < 0 && vf < -12)) acc = 0; // a governor (the game's own speed caps; reverse never past ~27 mph)
   // ---- steering: what you ask for, limited by speed to about what the front tyres can turn the car with
-  const lim = Math.min(P.dMax, Math.atan(P.wb * Math.max(0.3, muS) * G * 1.15 / Math.max(vf * vf, 1)) + 0.045);
-  const want = clamp(inp.steer, -1, 1) * (inp.hand ? Math.min(P.dMax, lim * 1.8) : lim), rate = (Math.abs(want) < Math.abs(S.d) ? 4.2 : 2.6) * (env.player ? 1 : 1.6);
+  // (and never further past the way the front axle is moving than its tyres pull hardest at: turned more, they only plow)
+  const bf = Math.sign(inp.steer) * Math.atan2(vs + (P.zf - P.zc) * S.r, Math.max(Math.abs(vf), 3)) * (vf < 0 ? -1 : 1);
+  const lim = Math.min(P.dMax, Math.atan(P.wb * Math.max(0.3, muS) * G * 1.15 / Math.max(vf * vf, 1)) + 0.045, vf < 0 ? 9 : Math.max(0.06, bf + P.aP * 1.05));
+  const want = clamp(inp.steer, -1, 1) * (inp.hand ? Math.min(P.dMax, lim * 1.3) : lim), rate = (Math.abs(want) < Math.abs(S.d) ? 4.2 : 2.6) * (env.player ? 1 : 1.6);
   S.d += clamp(want - S.d, -rate * h, rate * h);
   // ---- load on each wheel: static, plus the lagged transfer from braking, accelerating and cornering
   const zf = P.zf - P.zc, zr = P.zr - P.zc, Wt = m * G, lx = m * S.ax * P.hcg / P.wb, ly = m * S.ay * P.hcg;
@@ -214,7 +248,7 @@ function step(v, P, S, inp, env, h) {
     }
   }
   // traction control: less power while a driven wheel spins up
-  if (env.aids && P.aids && acc > 0) {
+  if (env.aids && acc > 0) {
     let k = 0; for (let i = 0; i < 4; i++) if (isD(i)) k = Math.max(k, S.kap[i] * Math.sign(Tout || 1));
     const over = k / P.kP - 1.15; // the slip it holds: a little past the peak, where the tyre pulls hardest
     S.tc = over > 0 ? Math.max(0.08, S.tc - h * (4 + over * 40)) : Math.min(1, S.tc + h * 2.5);
@@ -223,10 +257,10 @@ function step(v, P, S, inp, env, h) {
   // when the tail is stepping out (yawing past what the steering asks, or the car sliding sideways past ~6 degrees)
   // take power off too, as real systems do: full throttle and full lock is then a fast corner, not a spin
   let escL = 0, escR = 0;
-  if (env.aids && P.aids && !inp.hand && Math.abs(vf) > 3) {
+  if (env.aids && !inp.hand && Math.abs(vf) > 3) {
     const rRef = vf * Math.tan(S.d) / (P.wb + 0.0025 * vf * vf), rMax = muS * G / Math.max(Math.abs(vf), 1);
     const want = clamp(rRef, -rMax, rMax), err = S.r - want;
-    if (Math.abs(err) > 0.12) { const k = clamp((Math.abs(err) - 0.12) * 2.5, 0, 1) * P.Tbf * 0.8; if (err > 0) escR = k; else escL = k; } // turning left too fast: brake the right front
+    if (Math.abs(err) > 0.12) { const k = clamp((Math.abs(err) - 0.12) * 2.5, 0, 1) * P.Tbf * 0.8; if (err * want < 0 && Math.abs(S.r) < Math.abs(want)) { } else if (err > 0) escR = k; else escL = k; } // turning left too fast: brake the right front (too slowly: nothing, those tyres are busy turning)
     const dir = Math.sign(want || S.r), out = -dir * Math.atan2(vs, Math.abs(vf)); // the slide toward the outside of the turn (a car going round slowly points outside its travel the other way)
     const over = Math.abs(S.r) > Math.abs(want) && S.r * want >= 0 ? Math.abs(err) - 0.1 : 0, cut = clamp(Math.max(over * 3, (out - 0.1) * 5), 0, 0.85);
     if (cut > 0 && acc > 0) S.tc = Math.min(S.tc, 1 - cut);
@@ -242,7 +276,7 @@ function step(v, P, S, inp, env, h) {
     const fwx = cd * fx + sd * sx, fwz = cd * fz + sd * sz, swx = cd * sx - sd * fx, swz = cd * sz - sd * fz;
     const px = vx + S.r * (l * sx - u * fx), pz = vz + S.r * (l * sz - u * fz); // the hub's velocity
     const wvx = px * fwx + pz * fwz, wvy = px * swx + pz * swz;
-    const fzi = Fz[i], mui = muS * (1.12 - 0.12 * fzi / Math.max(1, m * G / 4)); // grip grows slower than load
+    const fzi = Fz[i], mui = muS * (front ? muF : 1) * (1.12 - 0.12 * fzi / Math.max(1, m * G / 4)); // grip grows slower than load
     const kp = P.kP, ap = P.aP, Vx = Math.max(Math.abs(wvx), 3), Vy = Math.max(Math.abs(wvx), 4);
     const tany = wvy / Vy;
     const force = w => { // longitudinal and lateral force at wheel speed w (out: _F)
@@ -280,7 +314,7 @@ function step(v, P, S, inp, env, h) {
   }
   // ---- integrate: the centre of mass and the yaw
   const ax = FX / m, az = FZw / m;
-  v.vel.x += ax * h; v.vel.y += az * h; S.r += MZ / P.Izz * h;
+  v.vel.x += ax * h; v.vel.y += az * h; S.r += MZ / (P.Izz * (inp.hand ? 1.1 : 0.65)) * h; /* (turns in quicker than its weight says, but not into a handbrake slide; a crash's spin goes by the whole of it, in bump) */
   // at a near standstill with the brakes on, stop dead (no creeping on a hill)
   if ((brk > 0.5 || inp.hand) && Math.hypot(v.vel.x, v.vel.y) < 0.08 && acc < 0.05) { v.vel.x = v.vel.y = 0; S.r *= 0.5; }
   v.rotY += S.r * h;

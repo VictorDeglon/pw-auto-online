@@ -6249,7 +6249,7 @@ function carHitWorld(v) {
     if (h) {
       const dx = p.x - c[k * 2], dz = p.z - c[k * 2 + 1]; v.pos.x += dx; v.pos.z += dz;
       const vn = v.vel.x * h.x + v.vel.y * h.z;
-      if (vn < 0) { v.vel.x -= 1.15 * vn * h.x; v.vel.y -= 1.15 * vn * h.z; { const tx = -h.z, tz = h.x, vt = v.vel.x * tx + v.vel.y * tz, f = Math.sign(vt) * Math.min(Math.abs(vt), -vn * 0.4); v.vel.x -= f * tx; v.vel.y -= f * tz; } /* scraping along it takes speed off too */ if (-vn > (worst || 0)) { worst = -vn; _wn.x = h.x; _wn.z = h.z; _wn.px = c[k * 2] - h.x * r; _wn.pz = c[k * 2 + 1] - h.z * r; } } // crumples, barely bounces
+      if (vn < 0) { v.vel.x -= 1.05 * vn * h.x; v.vel.y -= 1.05 * vn * h.z; { const tx = -h.z, tz = h.x, vt = v.vel.x * tx + v.vel.y * tz, f = Math.sign(vt) * Math.min(Math.abs(vt), -vn * 0.4); v.vel.x -= f * tx; v.vel.y -= f * tz; } /* scraping along it takes speed off too */ if (-vn > (worst || 0)) { worst = -vn; _wn.x = h.x; _wn.z = h.z; _wn.px = c[k * 2] - h.x * r; _wn.pz = c[k * 2 + 1] - h.z * r; } } // crumples, barely bounces
     }
   }
   if (worst > 4) {
@@ -6261,7 +6261,6 @@ function carHitWorld(v) {
     dentCar(v, cx + v.fx * v.spec.L * 0.3 * Math.sign(v.speed || 1), v.pos.y + 0.7, cz + v.fz * v.spec.L * 0.3 * Math.sign(v.speed || 1), hx, 0, hz, Math.min(0.35, Math.max(0, worst - 7) * 0.025), 1.5);
     { const fd = hx * v.fx + hz * v.fz; if (Math.abs(fd) > 0.5) { const e = fd < 0 ? 1 : -1; dentCar(v, v.pos.x + v.fx * v.spec.L * 0.36 * e, v.pos.y + v.spec.H * 0.85, v.pos.z + v.fz * v.spec.L * 0.36 * e, 0, -1, 0, Math.min(0.3, (worst - 4) * 0.025), 1.2); } } // hood / trunk buckles
     if (worst > 10) shards(v, Math.min(8, worst * 0.4));
-    if (worst > 30) launchCar(v, Math.min(1.6, (worst - 30) * 0.08), (worst - 30) * 0.03 * Math.sign(v.speed || 1), 0); // only a huge hit lifts the rear, a little
     { const rx = _wn.px - v.pos.x, rz = _wn.pz - v.pos.z, I = (v.spec.L * v.spec.L + v.spec.W * v.spec.W) / 12; v.spinV = clamp((v.spinV || 0) + (hx * rz - hz * rx) * worst * 0.9 / I * 0.12, -1.2, 1.2); CARPHYS.settleHit(v, worst / 14); } // a glancing hit turns the car a little; then the tyres have it
   }
 }
@@ -9544,8 +9543,8 @@ function updateVehicles(dt) {
       if (v.driver === 'cop' && v.mode !== 'pursuit' && !v.dead) { const ne = nearestEdge(v.pos.x, v.pos.z, 30, e => e.t <= 5); if (ne) { v.agent = agentFromNearest(ne, v.fx, v.fz); v.mode = 'rail'; } }
       if (v.leaving && !v.driver) { if (hyp(f.x - v.pos.x, f.z - v.pos.z) > 120) v.remove(); }
     }
-    if (v.mode !== 'rail' || v === player.inCar) collideCars(v);
-    if (v === player.inCar && online) collideRemoteCars(v);
+    if (v.mode !== 'rail' || v === player.inCar) collideCars(v, dt);
+    if (v === player.inCar && online) collideRemoteCars(v, dt);
     const sp = Math.hypot(v.vel.x, v.vel.y) || Math.abs(v.mode === 'rail' ? v.speed : 0);
     if (sp > 2.5 && dP < 150) {
       const c = carCircles(v), r = v.spec.W / 2 + 0.3;
@@ -9614,7 +9613,7 @@ function carPose(v, fsp, dt) {
 }
 // another player's car: on this screen it is where their game says it is and doesn't move, so my car takes its share
 // of the bounce, by weight and speed (their state), and their game does the same for their car. Damage: each side its own.
-function collideRemoteCars(v) {
+function collideRemoteCars(v, dt) {
   const c1 = carChain(v), r1 = v.spec.W / 2;
   for (const rem of REMOTES.values()) {
     const car = rem.car, st = rem.st; if (!car || !st || !st.car || st.dead) continue;
@@ -9627,16 +9626,14 @@ function collideRemoteCars(v) {
       if (q > pen && d > 1e-4) { pen = q; nx = dx / d; nz = dz / d; px = (bx + c1[a]) / 2; pz = (bz + c1[a + 1]) / 2; }
     }
     if (pen <= 0) continue;
-    v.pos.x -= nx * pen; v.pos.z -= nz * pen; // they don't move on this screen: my car is pushed clear
+    { const out = pen * (1 - Math.exp(-dt * 12)); v.pos.x -= nx * out; v.pos.z -= nz * out; } // they don't move on this screen: my car is eased clear
+    if (car.knock) continue; // this hit is already taken: until their game has answered, their car only stands in the way
     // their velocity as their car is drawn here (it lags their reports a little; their reported speed may already be after
     // the bounce on their screen, which would make this side feel nothing)
-    const ovx = car.vx ?? Math.sin(st.r) * st.spd, ovz = car.vz ?? Math.cos(st.r) * st.spd, rv = (ovx - v.vel.x) * nx + (ovz - v.vel.y) * nz;
-    if (rv >= 0) continue;
-    const m1 = carMass(v), m2 = clamp(W * L * H * 120, 700, 16000), j = -(1 + 0.22) * rv / (1 / m1 + 1 / m2), imp = -rv;
-    v.vel.x -= j / m1 * nx; v.vel.y -= j / m1 * nz;
-    { const rx = px - v.pos.x, rz = pz - v.pos.z, I = m1 * (v.spec.L * v.spec.L + v.spec.W * v.spec.W) / 12; v.spinV = clamp((v.spinV || 0) + (-j * nx * rz + j * nz * rx) / I * 0.6, -1.5, 1.5); }
+    const O = { pos: g, vel: { x: car.vx ?? Math.sin(st.r) * st.spd, y: car.vz ?? Math.cos(st.r) * st.spd }, spec: { L, W, H } }, m1 = carMass(v), m2 = clamp(W * L * H * 120, 700, 16000);
+    const imp = CARPHYS.bump(v, m1, O, m2, nx, nz, px, pz); if (!imp) continue;
+    if (imp > 0.3) CARPHYS.knock(car, g.x, g.z, yaw, O.vel, O.spinV); if (imp > 0.5) CARPHYS.settleHit(v, imp / 14); // src/online/remote.js draws it stopping
     if (imp > 3) {
-      CARPHYS.settleHit(v, imp / 14);
       if (imp > 7) carCrashed(v, imp);
       bus.emit('car:crash', { a: v, b: null, impact: imp });
       damageCar(v, imp * 1.6 * clamp(2 * m2 / (m1 + m2), 0.4, 1.6), null);
@@ -9645,12 +9642,13 @@ function collideRemoteCars(v) {
     }
   }
 }
-function collideCars(v) {
+function collideCars(v, dt) {
   const r1 = v.spec.W / 2; let c1 = null;
   for (let i = 0; i < vehicles.length; i++) { // every pair, but only two compares for one that's far off (and nothing allocated)
     const o = vehicles[i], ox = o.pos.x - v.pos.x, oz = o.pos.z - v.pos.z, far = 4 + (v.spec.L + o.spec.L) / 2;
     if (ox > far || ox < -far || oz > far || oz < -far || o === v || ox * ox + oz * oz > far * far) continue;
     if (Math.abs(o.pos.y - v.pos.y) > Math.max(o.spec.H, v.spec.H) * 0.9) continue; // one is flying over the other
+    if ((v.net || v.puppet) && (o.net || o.puppet)) continue; // both driven by the room or the leader: it keeps them apart
     if (!c1) c1 = carChain(v); // (from where it was before any push, for all of them)
     const c2 = carChain(o), r2 = o.spec.W / 2;
     let pen = 0, nx = 0, nz = 0, px = 0, pz = 0; // the deepest touching pair: one push, one impulse
@@ -9661,18 +9659,13 @@ function collideCars(v) {
     if (pen <= 0) continue;
     {
       if (o.mode === 'rail') { o.mode = 'free'; o.vel.set(o.fx * o.speed, o.fz * o.speed); o.agent = null; o.crashed = true; }
-      v.pos.x -= nx * pen * 0.5; v.pos.z -= nz * pen * 0.5; o.pos.x += nx * pen * 0.5; o.pos.z += nz * pen * 0.5;
-      const rv = (o.vel.x - v.vel.x) * nx + (o.vel.y - v.vel.y) * nz;
-      if (rv < 0) {
-        // momentum by weight, with a crumple (little bounce): a bus shrugs off a hatchback, the hatchback goes flying sideways
-        const m1 = carMass(v), m2 = carMass(o), j = -(1 + 0.22) * rv / (1 / m1 + 1 / m2);
-        v.vel.x -= j / m1 * nx; v.vel.y -= j / m1 * nz; o.vel.x += j / m2 * nx; o.vel.y += j / m2 * nz;
-        const imp = -rv;
-        // an off-centre hit spins a car (yaw) instead of throwing it: angular impulse = r x J over the body's inertia
-        const spinBy = (car, m, jx, jz) => { const rx = px - car.pos.x, rz = pz - car.pos.z, I = m * (car.spec.L * car.spec.L + car.spec.W * car.spec.W) / 12; car.spinV = clamp((car.spinV || 0) + (jx * rz - jz * rx) / I * 0.6, -1.5, 1.5); };
-        if (imp > 2) { spinBy(v, m1, -j * nx, -j * nz); spinBy(o, m2, j * nx, j * nz); }
+      const m1 = carMass(v), m2 = carMass(o), out = pen * (1 - Math.exp(-dt * 12)), a = out * m2 / (m1 + m2), b = out - a; // eased apart, the lighter one more: pushed clear in one frame, it jumped
+      v.pos.x -= nx * a; v.pos.z -= nz * a; o.pos.x += nx * b; o.pos.z += nz * b; for (const [c, d] of [[v, -a], [o, b]]) if (c.knock) { c.knock.x += nx * d; c.knock.z += nz * d; }
+      const imp = CARPHYS.bump(v, m1, o, m2, nx, nz, px, pz); // momentum by weight, where they touch
+      if (imp > 0) {
+        for (const [c, d] of [[v, o], [o, v]]) if ((c.net || c.puppet) && imp > 0.3 && !d.parked) { CARPHYS.knock(c, c.pos.x, c.pos.z, c.rotY, c.vel, c.spinV); if (c.net) netCarHit(c, 0.1); } // moved by the room or the leader: it takes the hit here at once, and they're told
+        if (imp > 0.5) { CARPHYS.settleHit(v, imp / 14 * Math.min(1, m2 / m1)); CARPHYS.settleHit(o, imp / 14 * Math.min(1, m1 / m2)); } // the wheels take up the new speed, and the slide dies down
         if (imp > 3) {
-          CARPHYS.settleHit(v, imp / 14 * Math.min(1, m2 / m1)); CARPHYS.settleHit(o, imp / 14 * Math.min(1, m1 / m2)); // the wheels take up the new speed, and the slide dies down
           if (imp > 7) { carCrashed(v, imp); carCrashed(o, imp); }
           if (v.driver === 'player' || o.driver === 'player') bus.emit('car:crash', { a: v, b: o, impact: imp });
           const share = 2 * m1 / (m1 + m2); // the lighter car takes more of it
@@ -9685,11 +9678,6 @@ function collideCars(v) {
           const mx = px, mz = pz, dd = Math.min(0.3, Math.max(0, imp - 4) * 0.018);
           dentCar(v, mx, v.pos.y + 0.7, mz, -nx, 0, -nz, dd, 1.3); dentCar(o, mx, o.pos.y + 0.7, mz, nx, 0, nz, dd * 1.2, 1.4);
           if (imp > 9) shards(o, Math.min(8, imp * 0.4));
-          if (imp > 24) { // only a violent side hit from something heavier lifts a car, a tall light one most, and not far
-            const side = nx * o.fz - nz * o.fx, fwd = nx * o.fx + nz * o.fz, heavier = clamp(m1 / m2, 0.3, 3), tall = clamp(o.spec.H / o.spec.W, 0.6, 1.4);
-            const k = (imp - 24) * 0.1 * heavier, lift = Math.min(2.4, k * Math.abs(side));
-            if (lift > 0.5) launchCar(o, lift, fwd * Math.min(0.8, k * 0.2), -Math.sign(side) * Math.min(1.3, k * 0.6 * tall));
-          }
           sfx.crash(volAt(v.pos.x, v.pos.z) * Math.min(1, imp / 12)); sparks(px, v.pos.y + 0.7, pz);
           if (v.driver === 'player') {
             shake = Math.min(1, imp / 18);
@@ -10729,7 +10717,7 @@ function tick(rdt) {
   const dt = rdt * timeScale; simTime += dt;
   PROF.mark('dust'); const tOut = performance.now(); OUTER.update(rdt); const usedOut = performance.now() - tOut; PROF.mark('outer');
   { const tL = performance.now(); updateLazy(worldHold ? 30 : Math.max(0.5, Math.min(bgBudget(lazyQueue.length > 6 ? 6 : 4), (lazyQueue.length > 6 ? 6 : 4) - usedOut * 0.5))); STREAM_MS += usedOut + performance.now() - tL; } PROF.mark('lazy'); /* streaming shares the frame: what the outer tiles took, the core's chunks give up */ cullCore(rdt); PROF.mark('cull'); // the world streams first: nothing else in the frame can hold it up
-  if (ARRIVE.held) keys.clear(); updatePlayer(CH.slowmo && !player.dead ? rdt : dt); if (ARRIVE.held && ARRIVE.at) { player.pos.x = ARRIVE.at.x; player.pos.z = ARRIVE.at.z; } /* (arriving: you stay put until you have control) */ PROF.mark('player'); if (PILOT && !player.dead) PILOT.update(CH.slowmo ? rdt : dt); updateArsenal(dt); updateGun(dt); PROF.mark('arsenal'); updateCheats(dt); updateNukeWaves(); updateGore(dt); if (!JET.on && JET.abandoned > 0) updateJet(dt); updateScore(rdt); PROF.mark('score'); const t0 = performance.now(); updateNetTraffic(); updateNetPeds(); trafficPre(dt); PROF.mark('trafficPre'); updateVehicles(dt); trafficTime(performance.now() - t0);
+  if (ARRIVE.held) keys.clear(); updatePlayer(CH.slowmo && !player.dead ? rdt : dt); if (ARRIVE.held && ARRIVE.at) { player.pos.x = ARRIVE.at.x; player.pos.z = ARRIVE.at.z; } /* (arriving: you stay put until you have control) */ PROF.mark('player'); if (PILOT && !player.dead) PILOT.update(CH.slowmo ? rdt : dt); updateArsenal(dt); updateGun(dt); PROF.mark('arsenal'); updateCheats(dt); updateNukeWaves(); updateGore(dt); if (!JET.on && JET.abandoned > 0) updateJet(dt); updateScore(rdt); PROF.mark('score'); const t0 = performance.now(); updateNetTraffic(dt); updateNetPeds(); trafficPre(dt); PROF.mark('trafficPre'); updateVehicles(dt); trafficTime(performance.now() - t0);
   PROF.mark('vehicles'); updatePeds(dt); updateCrowd(dt); if (online) { updateRemotes(dt); updateWorld(dt); } updatePolice(dt); updatePopulation(dt); sfLod(); SKIDS.update(simTime); RUTS.update(simTime); if ((sfTickT += dt) > 1) { sfTickT = 0; SF.tick(performance.now()); sfSwap(); } if (!GAMES.inside) { const f = focusPos(); sfPlacer().update(f.x, f.z, dt); } updatePickups(dt); updateJob(dt); updateStory(dt); updateGps(dt); PROF.mark('peds+police'); updateWeather(dt); PROF.mark('weather');
   updatePlanes(dt, keys, cam, mouseDown);
   MILITARY.update(dt);
