@@ -6,6 +6,7 @@
 //   initNetTraffic()  updateNetTraffic()  NETTRAFFIC.on  netCarHit(v, damage)  netCarTake(v)  clearNetTraffic()
 import { on, trafficHit, trafficTake } from './net.js';
 import { ctx } from '../ctx.js';
+import { knockStep } from '../carphys.js';
 
 const TYPES = ['sedan', 'sedan', 'sedan', 'suv', 'suv', 'pickup', 'van', 'sports', 'bus']; // server/nakama/traffic.js TR_TYPES
 const DELAY = 220; // ms behind the newest snapshot: a snapshot every 200 ms, plus a little for the network
@@ -44,7 +45,7 @@ export function onSnap(d) { // exported for tests; normally fed by the room (on 
 }
 
 // every frame, before the vehicles are drawn
-export function updateNetTraffic() {
+export function updateNetTraffic(dt) {
   if (!NETTRAFFIC.on || !NETTRAFFIC.cars.size) return;
   const t = performance.now() - DELAY;
   for (const v of NETTRAFFIC.cars.values()) {
@@ -56,6 +57,7 @@ export function updateNetTraffic() {
     const r = a.r + dr * k, sp = a.v + (b.v - a.v) * k;
     v.pos.x = a.x + (b.x - a.x) * k; v.pos.z = a.z + (b.z - a.z) * k; v.rotY = r; v.speed = sp; v.vel.set(Math.sin(r) * sp, Math.cos(r) * sp);
     v.braking = b.v < a.v - 0.3;
+    if (v.knock) { const K = knockStep(v, v.pos.x, v.pos.z, r, sp, 10, dt); v.pos.x = K.x; v.pos.z = K.z; v.rotY = K.r; if (!K.k) { v.vel.set(K.vx, K.vz); v.speed = v.vel.x * v.fx + v.vel.y * v.fz; v.braking = true; } } // just hit here
     ctx.settleCar(v); // height and tilt from the ground under it
   }
 }
