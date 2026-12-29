@@ -661,7 +661,7 @@ import { createLandCover, COAST_SHORT } from './src/nature/landcover.js';
 import { createSkirts } from './src/nature/skirts.js';
 import { createSolid, egg } from './src/nature/solid.js'; // what stops you among the plants
 import { createSettle } from './src/nature/settle.js';
-import { makeContext, plantOne, fitCrown, treeRandom, palmScale, resolveSpecies, rootY, TINT } from './src/nature/placement.js';
+import { makeContext, plantOne, fitCrown, roomIn, treeRandom, palmScale, resolveSpecies, rootY, TINT } from './src/nature/placement.js';
 import { loadBiomes, BIOMES, BIOME_PLANTS } from './src/world/biomes.js';
 import { createPerfHud } from './src/ui/perfhud.js';
 import { buildCoverMap, GroundCover, scatterOnCover, loadCards } from './src/nature/groundcover.js'; import { keptAt } from './src/nature/kept.js';
@@ -2215,7 +2215,7 @@ function socalRegion(x, z, y) {
   if (lon > -116.93 || (y !== undefined && y > (typeof exag === 'function' ? exag(520) - HBASE : 1e9))) return 'back';
   return 'valley';
 }
-const pickW2 = list => { let t = 0; for (const [, w] of list) t += w; let r = Math.random() * t; for (const [k, w] of list) { r -= w; if (r <= 0) return k; } return list[0][0]; };
+const pickW2 = (list, rnd = Math.random) => { let t = 0; for (const [, w] of list) t += w; let r = rnd() * t; for (const [k, w] of list) { r -= w; if (r <= 0) return k; } return list[0][0]; };
 function binAdd(minx, minz, maxx, maxz, kind, idx) {
   for (let gx = Math.floor(minx / MB); gx <= Math.floor(maxx / MB); gx++) for (let gz = Math.floor(minz / MB); gz <= Math.floor(maxz / MB); gz++) {
     const k = ckey(gx, gz); let c = mapBins.get(k); if (!c) { c = { r: [], a: [] }; mapBins.set(k, c); } c[kind].push(idx);
@@ -4039,7 +4039,7 @@ async function plantNature() {
   if (ROADS && SURF) { const mp = medianPlants(ROADS.medians || [], 64000); for (const g of mp.low) SETPLANTS.push(g); for (const g of mp.trees) if (!ROADS.onAsphalt(g[1], g[2], 0.7)) GARDEN.push(g); console.info('[nature] medians', mp.low.length, 'plants', mp.trees.length, 'trees'); }
   for (const g of GARDEN) tileOf(g[1], g[2]).gardens.push(g);
   for (const g of groveTrees()) (tileOf(g.x, g.z).groves ||= []).push(g);
-  const setKey = bakeKey('setplants', D.roads.length, D.buildings.length, SETPLANTS.length, 'towns-2'), setWas = await bakeGet(setKey), setN = SETPLANTS.length; if (setWas) for (const p of setWas) SETPLANTS.push(p); else {
+  const setKey = bakeKey('setplants', D.roads.length, D.buildings.length, SETPLANTS.length, 'towns-3'), setWas = await bakeGet(setKey), setN = SETPLANTS.length; if (setWas) for (const p of setWas) SETPLANTS.push(p); else {
   if (ROADS) for (const b of bankPlants({ roads: D.roads, zones: REBUILT, side: ri => [ROADS.sw[ri] || 0, ROADS.trailSide ? ROADS.trailSide(ri) : 0], groundAt, homes: (x, z) => buildingsNear(x, z, 45).length > 0 })) SETPLANTS.push(b);
   townPlants(q => { for (const k in q) if (typeof q[k] === 'number') q[k] = k === 'x' || k === 'z' ? Math.round(q[k] * 100) / 100 : Math.round(q[k] * 1000) / 1000; SETPLANTS.push(q); }, { heightAt: groundAt, offLimits }); bakePut(setKey, SETPLANTS.slice(setN)); }
   for (const g of shoreStones(LAKE_LAND, (x, z, r) => !offLimits(x, z, r) && !buildingsNear(x, z, r + 2).length)) SETPLANTS.push(g); // granite along the lakes' banks
@@ -5109,7 +5109,7 @@ OUTER.onBuilt = t => { outerSpots(t); if (NATURE.roadside) NATURE.roadside.reset
 // building; trees are solid and can be knocked down, like the core's
 // is (x, z) on ground a town has built on or paved? (its outlines, in 32 m bins)
 const TOWN_CLEAR = { M: null, at(x, z) { if (!this.M) { const M = this.M = new Map(); for (const q of townClears()) { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let i = 0; i < q.length; i += 2) { x0 = Math.min(x0, q[i]); x1 = Math.max(x1, q[i]); z0 = Math.min(z0, q[i + 1]); z1 = Math.max(z1, q[i + 1]); } for (let i = Math.floor(x0 / 32); i <= Math.floor(x1 / 32); i++) for (let j = Math.floor(z0 / 32); j <= Math.floor(z1 / 32); j++) { const k = i * 100003 + j; (M.get(k) || M.set(k, []).get(k)).push(q); } } } const c = this.M.get(Math.floor(x / 32) * 100003 + Math.floor(z / 32)); return !!c && c.some(q => pip(x, z, q)); } };
-const _slo = [0, 0];
+const _slo = [0, 0], CROWNS = { heightAt: (x, z) => groundAt(x, z), room: (x, z, far, over) => OUT_ROOM(x, z, far, Math.max(over, groundAt(x, z) + 2.2)) }, OUT_ROOM = roomIn({ polys, cgrid, ckey, CELL }); // the free room round a tree outside Poway (fitCrown); a bench or a low wall is no matter to a crown
 const SCRUB_TINT = { scruboak: [0.78, 0.74, 0.6], chapbig: [0.88, 0.8, 0.68], chap: [0.88, 0.8, 0.72], chamise: [0.95, 0.9, 0.84], sage: [1, 0.97, 0.93], any: [0.88, 0.82, 0.74] };
 function plantTile(t, img) {
   if (!NATURE.lib || !NATURE.veg) return null; // the species are still arriving: OUTER.plantAll() plants it once they're in
@@ -5132,11 +5132,11 @@ function plantTile(t, img) {
     const bt = BP ? BP.tint : [1, 1, 1];
     if (tree && nt < 5000) {
       const town = (dens.get(Math.floor(x / 125) * 100000 + Math.floor(z / 125)) || 0) >= 3, R = REGION_TREES[socalRegion(x, z, y)];
-      const E = town || !BP || !BP.trees.length ? [pickW2(town ? R.town : R.wildTree), 1] : pickE(BP.trees);
+      const E = town || !BP || !BP.trees.length ? [pickW2(town ? R.town : R.wildTree, RN), 1] : pickE(BP.trees);
       const sp = resolveSpecies(NATURE.lib, E[0]) || (town ? 'olive' : 'oak'), lib = NATURE.lib.species.get(sp); if (!lib || !lib.variants || !lib.variants.length) continue;
-      const vi = Math.floor(RN() * lib.variants.length), V = lib.variants[vi], th = (!town && E[2]) || TREE_H[sp] || [6, 10];
-      const s2 = sp.startsWith('palm') ? palmScale(sp, V, RN) : rnd(th[0], th[1]) / Math.max(0.5, V.height), tint = [rnd(0.85, 1.05) * bt[0], rnd(0.9, 1.08) * bt[1], rnd(0.85, 1) * bt[2]];
-      if (!veg.add(sp, x, y, z, rnd(0, TAU), s2, vi, tint)) continue; if (th[1] < 4) { nt++; continue; } // (a tall shrub of the scrub: brush to push through, no trunk to hit)
+      const vi = Math.floor(RN() * lib.variants.length), V = lib.variants[vi], th = (!town && E[2]) || TREE_H[sp] || [6, 10],
+        s0 = sp.startsWith('palm') ? palmScale(sp, V, RN) : rnd(th[0], th[1]) / Math.max(0.5, V.height), tint = [rnd(0.85, 1.05) * bt[0], rnd(0.9, 1.08) * bt[1], rnd(0.85, 1) * bt[2]], turn = rnd(0, TAU), s2 = fitCrown(CROWNS, sp, V, x, z, s0); // (no crown through a roof or a wall: it grows as wide as the room it has, or not at all)
+      if (!s2 || !veg.add(sp, x, y, z, turn, s2, vi, tint)) continue; if (th[1] < 4) { nt++; continue; } // (a tall shrub of the scrub: brush to push through, no trunk to hit)
       const pr = { kind: 'tree', x, z, veg: [sp, veg.n(sp) - 1], vegObj: veg, alive: true }; addProp(pr); kit.props.push(pr); nt++;
     } else if (brush && ns < 7000) {
       const E = BP && BP.brush.length ? pickE(BP.brush) : ['scruboak', 1], sp = resolveSpecies(NATURE.lib, E[0]) || 'scruboak', lib = NATURE.lib.species.get(sp); if (!lib || !lib.variants || !lib.variants.length) continue;
@@ -5145,8 +5145,8 @@ function plantTile(t, img) {
     }
   }
   for (const g of SETPLANTS) { if (g.x < t.x0 || g.x >= t.x0 + 2000 || g.z < t.z0 || g.z >= t.z0 + 2000 || inCorePhoto(g.x, g.z)) continue; // what the towns planted in a certain place
-    const sp = resolveSpecies(NATURE.lib, g.sp), lib = sp && NATURE.lib.species.get(sp); if (!lib || !lib.variants || !lib.variants.length) continue; const vi = Math.floor(RN() * lib.variants.length), V = lib.variants[vi], s2 = g.by === 'w' ? g.s / Math.max(0.3, V.width) : g.s / Math.max(0.3, V.height);
-    if (!veg.add(sp, g.x, groundAt(g.x, g.z), g.z, rnd(0, TAU), s2, vi, [rnd(0.92, 1.04), rnd(0.94, 1.05), rnd(0.9, 1)])) continue;
+    const sp = resolveSpecies(NATURE.lib, g.sp), lib = sp && NATURE.lib.species.get(sp); if (!lib || !lib.variants || !lib.variants.length) continue; const v0 = Math.floor(RN() * lib.variants.length), vi = g.v >= 0 ? g.v % lib.variants.length : v0, V = lib.variants[vi], s1 = g.by === 'w' ? g.s / Math.max(0.3, V.width) : g.s / Math.max(0.3, V.height), s2 = g.med ? s1 : fitCrown(CROWNS, sp, V, g.x, g.z, s1), turn = rnd(0, TAU), tint = [rnd(0.92, 1.04), rnd(0.94, 1.05), rnd(0.9, 1)]; // (med: sized and turned to its place already; v, a, t: which one of its kind, how it stands, its colour, as in Poway)
+    if (!s2 || !veg.add(sp, g.x, groundAt(g.x, g.z), g.z, g.a ?? turn, s2, vi, g.t || tint)) continue;
     if (g.s > 3.5 && TREE_H[sp] && sp !== 'scruboak') { const pr = { kind: 'tree', x: g.x, z: g.z, veg: [sp, veg.n(sp) - 1], vegObj: veg, alive: true }; addProp(pr); kit.props.push(pr); } }
   if (t.rs && t.rs.medians && GFX.id !== 'potato') { // the islands of its divided streets: dry gardens like the middle's, with the trees the region plants
     const inT = (x, z) => x >= t.x0 && x < t.x0 + 2000 && z >= t.z0 && z < t.z0 + 2000 && !inCorePhoto(x, z), mp = medianPlants(t.rs.medians.filter(m => m.L && m.gap), 5000, (x, z, h) => { const L = REGION_TREES[socalRegion(x, z, groundAt(x, z))].town; let q = h * L.reduce((s, e) => s + e[1], 0); for (const [k, w] of L) if ((q -= w) < 0) return k; return L[0][0]; });
@@ -11064,6 +11064,9 @@ async function loadLater() {
 // ---- the small things of the streets (src/world/streetkit.js, streetlife.js, streetplan.js): bins, hydrants, valve lids, mailboxes, AC
 // units, bus stops, what stands outside the shops and behind them, what's dropped in the gutter. STLIFE_Q: shop fronts built before they were ready
 let STLIFE = null; const STLIFE_Q = [];
+// is a tree somebody planted outside Poway (SETPLANTS: the towns' street trees) within r of (x, z)?
+let TRUNKS = null; function trunkAt(x, z, r) { if (!TRUNKS) { TRUNKS = new Map(); for (const g of SETPLANTS) if (g.by === 'h' && g.s > 2.5) { const k = Math.floor(g.x / 16) * 65536 + Math.floor(g.z / 16), L = TRUNKS.get(k); L ? L.push(g) : TRUNKS.set(k, [g]); } }
+  for (let a = Math.floor((x - r) / 16); a <= Math.floor((x + r) / 16); a++) for (let b = Math.floor((z - r) / 16); b <= Math.floor((z + r) / 16); b++) for (const g of TRUNKS.get(a * 65536 + b) || []) if ((g.x - x) ** 2 + (g.z - z) ** 2 < r * r) return true; return false; }
 const _slp = { x: 0, z: 0 };
 // the surface as it's drawn: a drive and a front walk are slabs 8 cm up, a lot's asphalt lies 3.5 cm on the ground
 const drawnAt = (x, z) => { const y = heightAt(x, z); return onDriveway(x, z) ? drapeAt(x, z) + 0.08 : inParkingLot(x, z) && !offLimits(x, z, 0.2) ? Math.max(y, drapeAt(x, z) + 0.035) : y; };
@@ -11075,7 +11078,7 @@ async function loadStreetLife() {
     ready: (x, z, s) => { let out = 1; for (const [a, b] of [[0, 0], [s, 0], [0, s], [s, s]]) if (!inCorePhoto(x + a, z + b)) { if (!OUTER.ready || !OUTER.builtAt(x + a, z + b)) return 0; out = 2; } return out; } });
   const shopNear = (x, z) => { for (const B of buildingsNear(x, z, 42)) if (B.style === STYLE.shop || B.style === STYLE.big) return true; return false; };
   const PLAN = planStreets(LIFE, { edges, edgePos, ROADS, BLD, trade: B => (B.style === STYLE.shop || B.style === STYLE.big) && !B.canopy && !PHS.phsSkip(B.cx, B.cz), lots: PARK ? PARK.lots : [], kitSpots, shopNear, nearSignal, signOk, offLimits, onDriveway, inside: ROAD_FIT.inside, inMed, nearestEdge, zone: zoneHere, outer: (x, z) => !inCorePhoto(x, z), roadsAt: (x, z) => { if (inCorePhoto(x, z)) return ROADS; for (const t of OUTER.tiles.values()) if (x >= t.x0 && x < t.x0 + 2000 && z >= t.z0 && z < t.z0 + 2000) return t.rs; return null; }, mess: townMess, things: townThings(), stands: townStands().filter(p => !inCorePhoto(p[0], p[1])),
-    blocked: (x, z, r) => { _slp.x = x; _slp.z = z; return !!collideCircle(_slp, r, true); }, poles: (x0, z0) => poles.get(Math.floor(x0 / 48 + 0.01) * 65536 + Math.floor(z0 / 48 + 0.01)) || [],
+    trunk: trunkAt, blocked: (x, z, r) => { _slp.x = x; _slp.z = z; return !!collideCircle(_slp, r, true); }, poles: (x0, z0) => poles.get(Math.floor(x0 / 48 + 0.01) * 65536 + Math.floor(z0 / 48 + 0.01)) || [],
     porch: B => { const Y = B.yard, q = Y.stoop; if (!q || B.gone) return null; const st = Y.steps !== undefined ? Y.steps : frontSteps(B); return st ? st.fy + 0.022 : Math.max(drapeAt(q[0][0], q[0][1]), drapeAt(q[1][0], q[1][1]), drapeAt((q[0][0] + q[2][0]) / 2, (q[0][1] + q[2][1]) / 2)) + 0.172; } });
   LIFE.solid((P, y0, y1) => addPoly(P, y0, y1), i => dropPolys([i, i + 1]), i => !!polys[i].gone); for (const b of STLIFE_Q.splice(0)) PLAN.store(b); for (const q of townThings()) LIFE.put(...q); LIFE.warm(camera.position.x, camera.position.z); LIFE.update(camera); await showCompiled(sceneSince(before));
   STLIFE = { LIFE, PLAN, KIT }; console.info('[street things]', JSON.stringify(PLAN.counts()), KIT.names.length, 'kinds');
