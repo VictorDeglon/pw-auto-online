@@ -1009,6 +1009,7 @@ Tried out on paper, steel and clay. Nothing here adds blood or wounds; what a hi
   grass, shrubs and trees near and far (the far trees sway like the near ones, so the hand-over doesn't jump).
 - Fences and walls are physical: cars smash through wood fences easily and block walls only fast, and pay for it.
 - The sky moves: clouds billow and drift, fair-weather cumulus come and go, and their shadows cross the ground.
+- A fair-weather cloud is one whole cloud with billows on it, white in the sun, grey only underneath: no loose balls of cloud about it, no straight sides, no combed streaks.
 - Clouds have depth from Medium up (`src/clouds.js`): cumulus stand on flat feet 1.4 km up, a kilometre and a half tall at
   most, soft wisps below and cauliflower heads above, bright where the sun gets in and never darker than a blue-grey
   underneath by day. Fair days have a few, with miles of blue between; the marine layer and rain are a low, even deck. Far
