@@ -237,7 +237,7 @@ def main(M, DRAW, ONLY=('t1', 't2')):
                 fl.append({'k': r[0], 'n': nm[i], 'h': H[i], 'id': r[2] if isinstance(r[2], str) else 0, 'f': [round(v * 100) for v in np.array(tri).reshape(-1, 2).__sub__((-15200, 25200)).ravel()]})
             res['levels'].append({'spaces': fl, 'segs': segs, 'items': items, 'hang': hang, 'doors': doors, 'out': [[round(x, 2), round(z, 2)] for x, z in M.OUT[T].exterior.coords[:-1]], 'floor': [[[round(x, 2), round(z, 2)] for x, z in q.buffer(.14, join_style='mitre').simplify(.02).exterior.coords[:-1]] for q in parts(walk[L].difference(hollow))], 'holes': [[[round(x, 2), round(z, 2)] for x, z in h.simplify(.02).coords[:-1]] for q in parts(walk[L].difference(hollow)) for h in q.interiors]})
             print(T, L, 'spaces', len(reg), 'walls', len(segs), 'items', len(items), 'signs', len(hang), 'doors', len(doors))
-        reach(T, F, S, LI, FE, M)
+        for L, w in enumerate(reach(T, F, S, LI, FE, M)): res['levels'][L]['ways'] = w
         if DRAW: draw(T, F, S, LI, HO, DRAW)
         f = f'{M.ROOT}/data/towns/airport/{T}.json'; json.dump({'o': [-15200, 25200], 'lv': LV[T], **res}, open(f, 'w'), separators=(',', ':')); print(f'{T}.json', os.path.getsize(f) // 1024, 'KB')
 def reach(T, F, S, LI, FE, M, k=.2):
@@ -278,6 +278,33 @@ def reach(T, F, S, LI, FE, M, k=.2):
                 m = np.zeros(1); c = r[1].representative_point(); lab = {near(L, (x, z), 3) for x, z in [(c.x, c.y)] + [(p.x, p.y) for p in shapely.points(np.random.default_rng(1).uniform(r[1].bounds[:2], r[1].bounds[2:], (60, 2))) if r[1].contains(p)]} - {0}
                 if not any((L, v) in seen for v in lab): bad.append(f'{r[0]} {f["nm"][i]} at {c.x:.0f},{c.y:.0f} floor {L}')
     print(T, 'on foot: every gate, shop and washroom reached' if not bad else ('NOT REACHED: ' + '; '.join(bad)))
+    # the ways people walk (life.js): from the curb, the stairs and security to every gate, and from the stairs to the belts and the curb below; as short as may be, but off the walls
+    from scipy.sparse import coo_matrix; from scipy.sparse.csgraph import dijkstra
+    out = []
+    for L, f in enumerate(F):
+        m = 3; fr = ok[L] > 0; d = edt(fr)[1::m, 1::m] * k; g = fr[1::m, 1::m] & (d > .12); h, w = g.shape; ix = np.arange(h * w).reshape(h, w); I = []; J_ = []; V = []
+        for dy, dx, n in ((0, 1, 1), (1, 0, 1), (1, 1, 1.4142), (1, -1, 1.4142)):
+            ya, yb = slice(0, h - dy), slice(dy, h); xa, xb = (slice(0, w - dx), slice(dx, w)) if dx >= 0 else (slice(-dx, w), slice(0, w + dx)); a, b = g[ya, xa], g[yb, xb]; e = a & b; c = n * (1 + 1.6 * np.exp(-np.minimum(d[ya, xa], d[yb, xb]) / .8)); I.append(ix[ya, xa][e]); J_.append(ix[yb, xb][e]); V.append(c[e])
+        G = coo_matrix((np.concatenate(V), (np.concatenate(I), np.concatenate(J_))), shape=(h * w, h * w)).tocsr()
+        def cell_(p):
+            j, i = int((p[1] - z0) / k / m), int((p[0] - x0) / k / m); r = 5; w_ = g[max(0, j - r):j + r + 1, max(0, i - r):i + r + 1]; q = np.argwhere(w_)
+            if not len(q): return -1
+            q = q + (max(0, j - r), max(0, i - r)); b = q[np.argmin((q[:, 0] - j) ** 2 + (q[:, 1] - i) ** 2)]; return int(ix[b[0], b[1]])
+        curb = [(d_['p'][0] + d_['n'][0] * 1.4, d_['p'][1] + d_['n'][1] * 1.4) for d_ in f['doors'] if d_['k'] == 'curb']; st = []
+        for s in S: a, b = np.array(s['a']), np.array(s['b']); e = (b - a) / np.hypot(*(b - a)); st.append(tuple(b + e * 1.6) if L else tuple(a - e * 1.6))
+        gates = [(d_['p'][0] + d_['n'][0] * 1.4, d_['p'][1] + d_['n'][1] * 1.4) for d_ in f['doors'] if d_['k'] == 'gate']; belts = [(i[1] + math.sin(i[3]) * 3.4, i[2] + math.cos(i[3]) * 3.4) for i in f['items'] if i[0] == 'belt']; ws = []
+        for A, B in ((curb + st[::3], gates),) if L else ((st[::2], belts + curb), (belts, curb)):
+            A = [q for q in map(cell_, A) if q >= 0]; B = [q for q in map(cell_, B) if q >= 0]
+            if not A or not B: continue
+            D, P, src = dijkstra(G, directed=False, indices=A, return_predecessors=True, min_only=True); D2 = [dijkstra(G, directed=False, indices=a, return_predecessors=True) for a in A[:3]] if not L else []
+            for n, b in enumerate(B):
+                for pr in [P] + [p2 for _, p2 in D2[n % 3:n % 3 + 1]]:
+                    c = [b]
+                    while pr[c[-1]] >= 0: c.append(int(pr[c[-1]]))
+                    if len(c) < 12: continue
+                    l = LineString([(x0 + (q % w * m + 1.5) * k, z0 + (q // w * m + 1.5) * k) for q in c[::-1]]).simplify(.35); ws.append([round(v, 1) for p in l.coords for v in p])
+        out.append(ws); print(T, L, 'ways', len(ws), sum(len(q) // 2 for q in ws), 'points')
+    return out
 def draw(T, F, S, LI, HO, DIR):
     from PIL import Image, ImageDraw
     C = {'hall': (70, 90, 120), 'gate': (50, 120, 80), 'wait': (60, 110, 80), 'tsa': (110, 110, 60), 'ticket': (120, 80, 120), 'shop': (150, 100, 40), 'food': (160, 70, 45), 'wc': (40, 100, 150), 'lounge': (120, 60, 120), 'bag': (60, 105, 120), 'dine': (110, 100, 70), 'terrace': (70, 110, 55)}; k = 6

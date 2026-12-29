@@ -138,10 +138,13 @@ for r, n in sorted(GN.items(), key=lambda e: int(e[0])):
             if L < 3: continue
             h = ((t[0] - f[0]) / L, (t[1] - f[1]) / L); dx, dz = e[0] - t[0], e[1] - t[1]; along, off = dx * h[0] + dz * h[1], dx * h[1] - dz * h[0]
             if -14 < along < 9 and 1 < off < 14 and (best is None or abs(along) + off < best[0]): best = (abs(along) + off, h, (t[0] + h[0] * (along + NOSE), t[1] + h[1] * (along + NOSE)), w)
+    turned = r == '51' and best and best[1]                                             # (its line is drawn the wrong way round: the bridge's head opens west, so the aircraft stands west of it with its nose to the building)
+    if turned: best = None
     if best: h, nose, line = best[1], best[2], best[3]['p'] if hyp(best[3]['p'][-1], best[2]) < hyp(best[3]['p'][0], best[2]) else best[3]['p'][::-1]
     else:
         north = UV(*e)[1] < UV(*n['p'])[1]; h = (-UZ, UX) if north else (UZ, -UX); l = (h[1], -h[0])
         if r == '101': h = (-UX, -UZ); l = (h[1], -h[0])
+        if turned: h = (-turned[0], -turned[1]); l = (h[1], -h[0])
         c = (e[0] - l[0] * SIDE, e[1] - l[1] * SIDE); nose = (c[0] + h[0] * NOSE, c[1] + h[1] * NOSE); line = [(nose[0] - h[0] * 62, nose[1] - h[1] * 62), nose]
     if best and hyp(line[-1], nose) > .5: line = list(line) + [nose]
     l = (h[1], -h[0]); door = (nose[0] - h[0] * NOSE + l[0] * SIDE, nose[1] - h[1] * NOSE + l[1] * SIDE)

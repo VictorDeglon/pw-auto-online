@@ -1,11 +1,11 @@
 // The airfield: runway 9/27, taxiways, aprons and stands, their paint, lights and signs, the fence and the wind cones. All of it lies in one plane (field.js) from fence to fence.
-import { plane, DROP, RIM } from './field.js'; import { HOUSES } from './site.js'; import { load, many, piece, repeat, dots } from './kit.js';
+import { lit, masts } from './flood.js'; import { plane, DROP, RIM } from './field.js'; import { HOUSES } from './site.js'; import { load, many, piece, repeat, dots } from './kit.js';
 const KIND = { run: 1, runC: 8, taxi: 2, conc: 0, green: 3, earth: 4, seal: 5, emas: 6, yard: 7 };
 const RW = { x: -14446.1, z: 25030.35, ux: 0.96126, uz: 0.27565, half: 1427.7 }; // the runway's middle and which way it runs (its two published ends)
 // one material for all of it: scans of asphalt, concrete and gravel, toned by what it is; joints, tar seams, tyre rubber where they land, oil and dust, all by the metre
-function paveMat({ THREE, K }) {
+function paveMat({ THREE, K, group, x, z }) {
   const T = K.T, A = T.asphalt || {}, Q = T.concrete || {}, G = T.gravel || {}, m = new THREE.MeshStandardMaterial({ map: A.c || null, normalMap: A.n || null, normalScale: new THREE.Vector2(0.7, 0.7), roughness: 0.96 }); m.name = 'airfield';
-  m.onBeforeCompile = s => { Object.assign(s.uniforms, { tQ: { value: Q.c || A.c }, tG: { value: G.c || A.c }, uRw: { value: new THREE.Vector4(RW.x, RW.z, RW.ux, RW.uz) } });
+  m.onBeforeCompile = s => { Object.assign(s.uniforms, { tQ: { value: Q.c || A.c }, tG: { value: G.c || A.c }, uRw: { value: new THREE.Vector4(RW.x + group.position.x - x, RW.z + group.position.z - z, RW.ux, RW.uz) } });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float kd; varying float vK; varying vec2 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvK = kd; vW = (modelMatrix * vec4(position, 1.0)).xz;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
 uniform sampler2D tQ, tG; uniform vec4 uRw; varying float vK; varying vec2 vW;
@@ -28,20 +28,20 @@ float aL(float x, float w, float px) { float d = abs(fract(x) - 0.5); return (1.
     else { float a = aL(r.y / 3.81 + 0.02 * aN(vec2(r.x / 9.0, 3.0)), 0.006, px / 3.81); c *= 1.0 - 0.28 * a; /* the paver's lanes */ float n = abs(aN(p / 8.7 + aN(p / 2.1) * 0.35) - 0.5), w = fwidth(n); c = mix(c, vec3(0.035), 0.75 * (1.0 - smoothstep(0.006, 0.006 + w, n)) * clamp(0.012 / max(w, 1e-4), 0.0, 1.0) * step(0.46, aN(p / 71.0 + 4.0)) * step(1.5, k)); } } /* cracks sealed with tar */
   if ((k > 0.5 && k < 1.5) || k > 7.5) { float w = exp(-pow((r.x + ${(RW.half - 304.8 - 420).toFixed(1)}) / 300.0, 2.0)) * 0.7 + exp(-pow((r.x - ${(RW.half - 551.7 - 420).toFixed(1)}) / 330.0, 2.0)), v = abs(r.y), t = exp(-pow((v - 3.4) / 3.0, 2.0)) * (0.55 + 0.75 * aN(vec2(r.x / 90.0, r.y * 1.9))); c = mix(c, vec3(0.022, 0.022, 0.024), clamp(w * t, 0.0, 0.88)); /* rubber */ c *= 1.0 - 0.18 * exp(-pow((v - 3.6) / 2.2, 2.0)); }
   diffuseColor.rgb *= c; }`); };
-  return m; }
+  return lit(m); }
 function paintMat({ THREE, K }) { const A = K.T.asphalt || {}, m = new THREE.MeshStandardMaterial({ vertexColors: true, normalMap: A.n || null, normalScale: new THREE.Vector2(0.45, 0.45), roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }); m.name = 'airfield paint';
   m.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = (modelMatrix * vec4(position, 1.0)).xz;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
 varying vec2 vW; float bH(vec2 p) { p = fract(p * vec2(0.1031, 0.1130)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); } float bN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(bH(i), bH(i + vec2(1, 0)), f.x), mix(bH(i + vec2(0, 1)), bH(i + vec2(1, 1)), f.x), f.y); }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
-{ float w = bN(vW * 31.0) * 0.4 + bN(vW * 67.0) * 0.3 + bN(vW * 1.3) * 0.3, o = bN(vW / 21.0); diffuseColor.rgb *= 0.8 + 0.25 * o; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.16, 0.155, 0.145), 0.1 + 0.42 * smoothstep(0.58, 0.95, w + 0.2 * o)); }`); }; return m; }
+{ float w = bN(vW * 31.0) * 0.4 + bN(vW * 67.0) * 0.3 + bN(vW * 1.3) * 0.3, o = bN(vW / 21.0); diffuseColor.rgb *= 0.8 + 0.25 * o; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.16, 0.155, 0.145), 0.1 + 0.42 * smoothstep(0.58, 0.95, w + 0.2 * o)); }`); }; return lit(m); }
 const V = { w: [0.78, 0.78, 0.76], y: [0.82, 0.5, 0.035], k: [0.022, 0.022, 0.024], r: [0.55, 0.035, 0.03] };
 function sheet(C, tris, o, lift, m, name) { const { THREE } = C; let n = 0; for (const [, t] of tris) n += t.length / 2; const p = new Float32Array(n * 3), u = new Float32Array(n * 2), N = new Float32Array(n * 3), k = new Float32Array(n), c = new Float32Array(n * 3), s = C.sea ?? 0; let i = 0;
   for (const [kd, t, col] of tris) for (let j = 0; j < t.length; j += 2, i++) { const x = o[0] + t[j] / 100, z = o[1] + t[j + 1] / 100; p[i * 3] = x - C.x; p[i * 3 + 1] = plane(x, z) + s + lift; p[i * 3 + 2] = z - C.z; N[i * 3 + 1] = 1; u[i * 2] = x / 3; u[i * 2 + 1] = z / 3; k[i] = kd; if (col) c.set(col, i * 3); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.BufferAttribute(u, 2)); g.setAttribute('kd', new THREE.BufferAttribute(k, 1)); g.setAttribute('color', new THREE.BufferAttribute(c, 3)); const q = new THREE.Mesh(g, m); q.name = name; q.receiveShadow = true; C.group.add(q); return q; }
 const inP = (x, z, p) => { let n = false; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) if (p[i + 1] > z !== p[j + 1] > z && x < (p[j] - p[i]) * (z - p[i + 1]) / (p[j + 1] - p[i + 1]) + p[i]) n = !n; return n; };
 export function* buildField(C) {
-  const { THREE, K } = C, J = yield* load('field'), s = C.sea ?? 0, Y = (x, z) => plane(x, z) + s, PM = paveMat(C);
+  const { THREE, K } = C, J = yield* load('field'), s = C.sea ?? 0, Y = (x, z) => plane(x, z) + s, PM = paveMat(C); masts(C, J);
   sheet(C, Object.entries(J.tri).map(([n, t]) => [KIND[n], t]), J.o, 0, PM, 'paving'); yield;
   // its rim: the shoulder's edge runs down into the ground, all the way round
   { const E = J.edge, n = E.length, t = [], A = E.reduce((a, p, i) => { const q = E[(i + 1) % n]; return a + p[0] * q[1] - q[0] * p[1]; }, 0) > 0 ? 1 : -1, nor = E.map((p, i) => { const a = E[(i + n - 1) % n], b = E[(i + 1) % n], h = (q, r) => { const l = Math.hypot(r[0] - q[0], r[1] - q[1]) || 1; return [(r[1] - q[1]) / l * A, -(r[0] - q[0]) / l * A]; }, u = h(a, p), v = h(p, b), k = 1 + u[0] * v[0] + u[1] * v[1]; return [(u[0] + v[0]) / Math.max(k, 0.4), (u[1] + v[1]) / Math.max(k, 0.4)]; });
