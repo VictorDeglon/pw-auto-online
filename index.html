@@ -2801,7 +2801,7 @@ function planFor(flat, h, kind, cx, cz, CX, rcol, core, bi) { // what planBuildi
   const S = shapeOf(flat), ne = nearestEdge(cx, cz, 80, STREET), retail = core && kind === 2; // the core's kind 2 is retail, the county's civic
   const BC = core && BCLS && bi >= 0 ? BCLS : null, lev = BC ? parseInt(BC.lev[bi] || '0', 36) || 0 : 0;
   return [S, { h, kind: retail ? 1 : kind, retail, unsure: core && kind === 1, zone: zoneHere(cx, cz).kind, region: regionAt(cx, cz).id, x: cx, z: cz, ctx: CX ? CX.at(cx, cz, S, flat) : null, street: ne ? { t: edges[ne.e].t, d: ne.dist } : null, roofCol: rcol,
-    cls: typeof bi === 'string' ? bi : core && inWorks(cx, cz) ? 'i' : BC ? BC.cls[bi] : null, lev, roofTag: BC && BC.roof ? BC.roof[bi] : null }];
+    cls: typeof bi === 'string' ? bi : core && inWorks(cx, cz) ? 'i' : BC ? BC.cls[bi] : null, lev, roofTag: BC && BC.roof ? BC.roof[bi] : null, trade: BC && BC.here ? BC.here[bi] : null }];
 }
 const NOWALL = new Set(), LOW_SKIP = new Set(['meter', 'gas', 'vent', 'bib', 'bibHose']); // (a house is served once, on its main floor)
 const ROOF_GB = { clay: 'roofC', tile: 'roofT', shingle: 'roofS', metal: 'roofB', gravel: 'roofF', membrane: 'roofB' };
