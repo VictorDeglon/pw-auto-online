@@ -2,7 +2,7 @@
 // (tools/world/glnode.mjs, whose header says what it needs once). The same block as blockview.mjs (a browser) and blocksoft.mjs (no shaders), built by the page's own code (blockcode.mjs).
 //   node tools/towns/blockgl.mjs --at x,z[,radius] --out DIR [--w 1280 --h 720] [--busy N[,metres]] [--bare: no grass or trees] name:px,pz,up,tx,tz,ty[,hour[,fov]] ...   or   name=N,side,back,up[,hour[,fov[,look[,ty]]]]   the Nth house of the block (-1: nearest)
 // --busy N: the N spots where most has piled up (src/world/streetjunk.js), seen from the street's side
-//   --homes: the houses within 26 m of where you stand are open (src/world/homes): their rooms behind the windows, lamps and curtains by the hour, a floor above; stand inside one and the picture is of its room (on level ground: a slope would come up through their floors, and they stay shut)
+//   --homes: the houses within 26 m of where you stand are open (src/world/homes): their rooms behind the windows, lamps and curtains by the hour, a floor above; stand inside one and the picture is of its room (on level ground unless --slope says otherwise: the hill then ends at their walls)
 //   --campus: Poway High and the performing arts center on the real land, the insides near you too (tools/campus/standing.mjs); --at and the views' places may then be u_v, the campus's own metres (u east, v south).
 // Else the ground is a plain slope with the towns' painted wear; its broad colour is the outer map's dry soil, not a photo's.
 import { mkdirSync } from 'node:fs'; import { resolve, join } from 'node:path'; import { pathToFileURL } from 'node:url'; import { createRequire } from 'node:module';
