@@ -1,5 +1,5 @@
 // The small plants people put round the station and the barn, leaf by leaf (src/nature/flora: the same plants as everywhere), stood by hand after the photographs and drawn with the place they stand in:
-// the full plant from near, a thinned one inside it for far. verdure(P, list): [[name, x, z, size, { health, bloom, turn }]], world metres. stationGreen(P), barnGreen(P): the two lists.
+// the full plant from near, a thinned one inside it for far. verdure(P, list): [[name, x, z, size, { health, bloom, turn, up: over the ground }]], world metres. stationGreen(P), barnGreen(P): the two lists.
 import { grow, SPECIES } from '../../../nature/flora/species.js';
 import { Plant, lin } from '../../../nature/flora/grow.js';
 import MAP from './parkmap.js';
@@ -12,7 +12,7 @@ const BANK = new Map(); // one kind in a few shapes, grown once: name, shape, mo
 const month = () => globalThis.OPMONTH || new Date().getMonth() + 1;
 const shape = (name, i, o) => { const k = [name, i, o.health ?? 1, o.bloom ?? '', month()].join(); let b = BANK.get(k); if (!b) { const own = OWN[name], p = own ? new Plant(i * 7919 + 11) : grow(name, i + 1, { month: month(), health: o.health ?? 1, ...(o.bloom === undefined ? {} : { bloom: o.bloom }) }); if (own) own(p); BANK.set(k, b = own ? [p.fit(2, 420), p.fit(1, 4300)] : [p.fit(2, 170), p.fit(1, 1150)]); } return b; };
 export function verdure(P, list) { for (const [name, x, z, s = 1, o = {}] of list) { if (!SPECIES[name] && !OWN[name]) { console.warn('[old-poway] no plant', name); continue; } const X = x - P.C.x, Z = z - P.C.z, h = Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1, w = [0.86 + h * 0.26, 0.9 + (h * 7 % 1) * 0.2, 0.88 + (h * 13 % 1) * 0.2];
-  P.at(X, P.gy(X, Z) - 0.015, Z, o.turn ?? h * 40, () => P.later(() => { const [far, near] = shape(name, Math.floor(h * 3), o); P.grown(far, s * 0.93, w); P.near(() => P.grown(near, s, w)); })); } }
+  P.at(X, P.gy(X, Z) - 0.015 + (o.up || 0), Z, o.turn ?? h * 40, () => P.later(() => { const [far, near] = shape(name, Math.floor(h * 3), o); P.grown(far, s * 0.93, w); P.near(() => P.grown(near, s, w)); })); } }
 const seg = (a, b, f) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = [-(b[1] - a[1]) / l, (b[0] - a[0]) / l]; f((t, k) => [a[0] + (b[0] - a[0]) * t / l + n[0] * k, a[1] + (b[1] - a[1]) * t / l + n[1] * k], l); };
 const pathD = (x, z) => { let m = 1e9; for (const [, ...f] of MAP.paths) for (let i = 0; i + 3 < f.length; i += 2) { const dx = f[i + 2] - f[i], dz = f[i + 3] - f[i + 1], t = Math.max(0, Math.min(1, ((x - f[i]) * dx + (z - f[i + 1]) * dz) / (dx * dx + dz * dz || 1))); m = Math.min(m, Math.hypot(f[i] + dx * t - x, f[i + 1] + dz * t - z) - 0.95); } return m; }; // (a walk is 1.9 m wide)
 // fountain grass gone to straw in two loose rows inside the low rail, thick by the engine and thinner towards the street, one clump cut back (w02)
