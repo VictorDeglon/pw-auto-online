@@ -11,7 +11,7 @@ The names are the map's (OpenStreetMap, © its contributors, ODbL); the game's o
 | | Places | By hand | By the system | As something else | Not yet |
 |---|---|---|---|---|---|
 | Inside the city of Poway | 423 | 2 | 406 | 7 | 8 |
-| Round it | 567 | 0 | 511 | 30 | 26 |
+| Round it | 567 | 0 | 514 | 27 | 26 |
 
 198 more are outdoors (parks, courses, parking, memorials) and not listed.
 
@@ -650,7 +650,7 @@ How much a place is seen: the streets within 180 m of it, the big ones counting 
 | 186 | 7-Eleven | convenience | by the system | buy food | -3753, -6289 |
 | 187 | Einstein Bros. Bagels | fast food | by the system | eat | -2251, -4662 |
 | 188 | Bosmar Spa | massage | by the system | rest | -4037, -5786 |
-| 189 | (an insurance) | insurance | by the system | work, deliveries | -4634, 1641 |
+| 189 | (an insurance) | insurance | opens as something else | its building opens as cafe, mexican, retail | -4634, 1641 |
 | 190 | (a dentist) | dentist | by the system | get patched up | -4013, -5804 |
 | 191 | Japanese Auto Care | car repair | by the system | work an hour, have your car seen to, deliveries | -4031, -6112 |
 | 192 | 7-Eleven | convenience | by the system | buy food | -5204, -4989 |
@@ -660,7 +660,7 @@ How much a place is seen: the streets within 180 m of it, the big ones counting 
 | 196 | Pac Trust Bank | bank | by the system | bank your money | -3766, -6632 |
 | 197 | Bank of America | bank | by the system | bank your money | -3694, -6623 |
 | 198 | Gardenia Spa | massage | by the system | rest | -4086, -5681 |
-| 199 | LaBelle Nail Boutique | beauty | opens as something else | its building opens as cafe, mexican, retail | -4640, 1641 |
+| 199 | LaBelle Nail Boutique | beauty | by the system | a manicure | -4640, 1641 |
 | 200 | Fitness Together | fitness centre | by the system | work out | -4087, -5676 |
 | 201 | Circulation Desk | reception desk | not yet | no sort of room for it yet | -3779, -7179 |
 | 202 | (a company) | company | by the system | work, deliveries | -4745, -7062 |
@@ -760,7 +760,7 @@ How much a place is seen: the streets within 180 m of it, the big ones counting 
 | 296 | RB Donuts | fast food | by the system | eat | -3742, -6320 |
 | 297 | (a dentist) | dentist | by the system | get patched up | -3854, -6376 |
 | 298 | Sprouts Farmers Market | supermarket | by the system | buy food | -2186, -4803 |
-| 299 | Odies Grooming | pet grooming | opens as something else | its building opens as market, fitness, mexican | -5233, -4967 |
+| 299 | Odies Grooming | pet grooming | by the system | hold a puppy | -5233, -4967 |
 | 300 | (a dentist) | dentist | by the system | get patched up | -3866, -6372 |
 | 301 | (a consulting) | consulting | by the system | work, deliveries | -3990, -6282 |
 | 302 | McDonald's | fast food | by the system | eat | -3854, -2425 |
@@ -896,7 +896,7 @@ How much a place is seen: the streets within 180 m of it, the big ones counting 
 | 432 | U.S. Bank | bank | by the system | bank your money | -3850, -2252 |
 | 433 | J&E Cleaners | dry cleaning | by the system | change your jacket | -3618, -6376 |
 | 434 | European Wax Center | beauty | by the system | change your looks | -3835, -2276 |
-| 435 | MyPoint Credit Union Rancho Bernardo | bank | opens as something else | its building opens as salon, cleaners | -3664, -6350 |
+| 435 | MyPoint Credit Union Rancho Bernardo | bank | by the system | bank your money | -3664, -6350 |
 | 436 | GameStop | video games | by the system | new clothes | -3855, -2248 |
 | 437 | Kumon | prep school | by the system | help out | -3615, -6365 |
 | 438 | Hallmark | gift | by the system | new clothes | -3829, -2289 |
@@ -980,7 +980,7 @@ How much a place is seen: the streets within 180 m of it, the big ones counting 
 | 516 | Pizza Hut | restaurant | by the system | eat | -3881, -7003 |
 | 517 | T.O Nailology | beauty | by the system | a manicure | -3568, -6795 |
 | 518 | Mount Woodson Fire Station #86 | fire station | by the system | pay fines, deliveries | 7297, -5346 |
-| 519 | The Coffee Bean & Tea Leaf | cafe | opens as something else | its building opens as office, retail, clinic | -3966, -2663 |
+| 519 | The Coffee Bean & Tea Leaf | cafe | by the system | eat | -3966, -2663 |
 | 520 | (a tailor) | tailor | by the system | change your jacket | -3563, -6796 |
 | 521 | Bernardo Heights Middle School | school | by the system | help out | -2789, -4131 |
 | 522 | Barnes & Noble | books | by the system | new clothes | -4107, -2369 |
