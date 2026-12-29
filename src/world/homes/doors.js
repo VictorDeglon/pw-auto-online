@@ -2,6 +2,7 @@
 // (src/world/blocks.js, towns/*/parts.js), cut into its sections, in the light of day; what faces a room is in the room's own.
 //   frontDoor(THREE, { geo, w, h, c, two, side }, mat) -> { group, set(k) }      k: 0 shut .. 1 open; the group's frame: the middle of the opening's foot, x along the wall, y up, z out
 //   garageDoor(THREE, { geo, w, h, c, kind }, mat) -> { group, set(k) }          kind: 'sections' | 'tilt'
+//   glassDoor(THREE, { w, h, c, two, side }, mat, glass) -> the same as frontDoor, with panes you see through
 //   leaf(M, S, o)   a door inside, its hinge at 0, its face along +x: { w, h, k: which way (z) its thickness goes, skin, knob, style: 'six' | 'flush' | 'back' }
 const clip = (P, v, keep) => { const O = [], n = P.length; for (let i = 0; i < n; i++) { const a = P[i], b = P[(i + 1) % n], e = (a[1] - v) * keep, f = (b[1] - v) * keep; if (e >= 0) O.push(a); if ((e > 0 && f < 0) || (e < 0 && f > 0)) { const t = e / (e - f); O.push(a.map((q, k) => q + (b[k] - q) * t)); } } return O; };
 class Tris { constructor() { this.p = []; this.n = []; this.c = []; this.k = []; }
@@ -32,6 +33,13 @@ export function frontDoor(THREE, o, mat) {
   const { geo, w, h, c, two } = o, group = new THREE.Group(), L = [], m4 = new THREE.Matrix4(), t4 = new THREE.Matrix4(); group.name = 'home:door'; group.matrixAutoUpdate = false; const n = two ? 2 : 1, lw = w / n - (two ? 0.01 : 0);
   const leaves = Array.from({ length: n }, (_, i) => { const s = two ? (i ? 1 : -1) : o.side, T = new Tris(); cutOf(T, geo, lw, h, null, 0, 0); const m = piece(THREE, T, mat, c, group); L.push(m); return { m, s }; });
   return { ...kit(THREE, group, L), leaves: leaves.map(l => ({ s: l.s, w: lw })), set(k) { for (const { m, s } of leaves) { m4.makeRotationY(-s * k * MOST).setPosition(s * w / 2, 0, 0); t4.makeTranslation(-s * lw / 2, 0, 0); m.matrix.multiplyMatrices(m4, t4); m.matrixWorldNeedsUpdate = true; } group.updateMatrixWorld(true); } };
+}
+// a glazed door, one leaf or a pair, in an aluminium frame of colour c: stiles, rails, a pull either side; its glass is `glass` (a material you see through)
+export function glassDoor(THREE, o, mat, glass) {
+  const { w, h, c, two } = o, group = new THREE.Group(), L = [], m4 = new THREE.Matrix4(), t4 = new THREE.Matrix4(); group.name = 'home:door'; group.matrixAutoUpdate = false; const n = two ? 2 : 1, lw = w / n - (two ? 0.008 : 0), W1 = [1, 1, 1], K = [0.3, 1, 1], P = [0.2, 0, 1];
+  const leaves = Array.from({ length: n }, (_, i) => { const s = two ? (i ? 1 : -1) : o.side || 1, T = new Tris(), a = -lw / 2, b = lw / 2, y1 = h - 0.05, e = -s * (lw / 2 - 0.1); T.box(a, a + 0.055, 0.015, y1, -0.022, 0.022, W1, K); T.box(b - 0.055, b, 0.015, y1, -0.022, 0.022, W1, K); T.box(a + 0.055, b - 0.055, 0.015, 0.24, -0.022, 0.022, W1, K); T.box(a + 0.055, b - 0.055, y1 - 0.075, y1, -0.022, 0.022, W1, K);
+    for (const z of [-1, 1]) { T.box(e - 0.012, e + 0.012, 0.86, 1.34, z * 0.07 - 0.012, z * 0.07 + 0.012, STEEL, P); for (const y of [0.9, 1.3]) T.box(e - 0.008, e + 0.008, y - 0.008, y + 0.008, Math.min(z * 0.02, z * 0.06), Math.max(z * 0.02, z * 0.06), STEEL, P); } const m = piece(THREE, T, mat, c, group), g = new THREE.Mesh(new THREE.PlaneGeometry(lw - 0.11, y1 - 0.315).translate(0, (0.24 + y1 - 0.075) / 2, 0), glass); g.matrixAutoUpdate = false; g.renderOrder = 4; group.add(g); L.push(m); return { m, g, s }; });
+  const k0 = kit(THREE, group, L); return { ...k0, free() { for (const l of leaves) l.g.geometry.dispose(); k0.free(); }, leaves: leaves.map(l => ({ s: l.s, w: lw })), set(k) { for (const { m, g, s } of leaves) { m4.makeRotationY(-s * k * MOST).setPosition(s * w / 2, 0, 0); t4.makeTranslation(-s * lw / 2, 0, 0); m.matrix.multiplyMatrices(m4, t4); g.matrix.copy(m.matrix); m.matrixWorldNeedsUpdate = g.matrixWorldNeedsUpdate = true; } group.updateMatrixWorld(true); } };
 }
 export const MOST = 1.72; // how far a door swings (a little past square)
 

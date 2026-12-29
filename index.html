@@ -698,7 +698,7 @@ import { initCareer, fetchBoard } from './src/ui/career.js';
 import { createBillboards } from './src/world/billboards.js';
 import { VERGE, patchy, createRoadside } from './src/world/verge.js'; import { seams, paintEdges } from './src/world/asphalt.js'; import { cliffMaterial, crackWeeds, createCliffField, sandAt, rockAt } from './src/world/cliffs.js'; import { graniteScans } from './src/nature/granite.js'; // the steep ground: bare rock
 import { clock, climate, laMonth } from './src/clock.js';
-import { police, crime, setWanted, reportCall, updatePolice, resetPolice, copPedAI, rammedCop, aimedAtCop, drawPoliceMap, initPolice } from './src/police.js';
+import { police, crime, setWanted, reportCall, updatePolice, resetPolice, copPedAI, rammedCop, aimedAtCop, drawPoliceMap, initPolice, easeWanted } from './src/police.js';
 import { updateInteract, useInteract, addInteract } from './src/interact.js';
 import { steerTo } from './src/drive.js';
 import { CLIMB, startClimb, stepClimb, climbClip, rayFoot } from './src/moves.js'; // vaulting and climbing
@@ -785,7 +785,7 @@ import { patchMirrors } from './src/rays.js'; import { createCascades, createSun
 import { createComposer, procSongs } from './src/audio/composer.js';
 import { createSfx2 } from './src/audio/sfx2.js';
 import { planShops, buildShops, shopRoles, PLAZA_CENTER } from './src/world/shops.js';
-import { createInteriors } from './src/world/interiors.js';
+import { createInteriors } from './src/world/interiors.js'; import { createErrands } from './src/world/errands.js'; import { entryFor, entryHoles, entryKit, entryClear, enter, doorsNear } from './src/world/anydoor.js';
 import { createRooms } from './src/world/rooms.js';
 import { buildClub } from './src/world/club.js'; // the Velvet Javelina, by the plaza's club strip: walk in (the shops' rooms are src/world/interiors.js)
 import { createPower } from './src/world/power.js';
@@ -822,7 +822,7 @@ import { createFarLand } from './src/world/farland.js';
 import { drawFog, fogSeen, fogOpenAll, FOG } from './src/ui/fog.js'; // map discovery (fog of war); online, the whole map
 import { createMap3D } from './src/ui/map3d.js'; import { MAPPLACES, addMapPlaces } from './src/ui/mapplaces.js'; import { TOWERS, LOW } from './src/world/towns/coast/towerdata.js'; // the big map as a model (STYLE.md)
 import { garageMarks } from './src/world/garages.js';
-import { CINE } from './src/story/cutscene.js';
+import { CINE } from './src/story/cutscene.js'; import { isUnlocked } from './src/story/unlocks.js';
 import { createBuilder } from './src/world/builder.js';
 import { createPowayArchitecture } from './src/world/poway_architecture.js';
 import { MILITARY } from './src/military.js';
@@ -1144,7 +1144,7 @@ function heightAt(x, z) { // ... and on the Poway High campus, its own ground (s
   const f = ownFloor(x, z); return f !== null ? f : heightAt0(x, z);
 }
 function ownFloor(x, z) { // a place with a floor or ground of its own instead of the town's: a garage, an open home, the school; else null
-  if (GARS) { const f = GARS.floorAt(x, z); if (f !== null) return f; } if (HOMES && HOMES.open.length) { const f = HOMES.floorAt(x, z); if (f !== null) return f; }
+  if (GARS) { const f = GARS.floorAt(x, z); if (f !== null) return f; } if (HOMES && HOMES.open.length) { const f = HOMES.floorAt(x, z, HINT_Y); if (f !== null) return f; }
   return PHS.groundAt(x, z);
 }
 function floorIn(x, z, y) { // the level floor somebody at height y stands on: a shop, the school's rooms, upper floors, stairs and stands, a gun shop, a range; else null
@@ -2423,6 +2423,7 @@ function walls(ch, flat, base, top, wallC, matIdx, F) {
     const holes = F && F.recess && role !== 2 && ops ? ops.filter(q => q.k === 'win' || q.k === 'door' || q.k === 'garage').map(q => q.k === 'door' && F.recess.alcove && role === 1
       ? { u0: q.u0 - 0.3, u1: q.u1 + 0.3, v0: 0, v1: 2.55, d: 0.9 } : { u0: q.u0, u1: q.u1, v0: q.v0, v1: q.v1, d: q.k === 'win' ? F.recess.win : q.k === 'door' ? 0.2 : 0.17 }).filter(q => q.u0 > 0.05 && q.u1 < len - 0.05) : [];
     if (F && F.shopHoles && F.shopHoles.get(i)) for (const q of F.shopHoles.get(i)) holes.push({ u0: q.u0, u1: q.u1, v0: Math.max(vb, q.y0 - g), v1: q.y1 - g, d: 0.25, through: true }); // a storefront's opening, its glass in front (src/world/shops.js)
+    if (F && F.entry && F.entry.i === i) { const e = entryHoles(F.entry, g); for (let k = holes.length - 1; k >= 0; k--) if (holes[k].v0 < e.v1 && holes[k].v1 > e.v0 && holes[k].u0 < e.u1 + 0.05 && holes[k].u1 > e.u0 - 0.05) holes.splice(k, 1); holes.push(e); } // the way in (src/world/anydoor.js), in place of the painted one
     const ul = Math.hypot(ox, oz) || 1, tx = dx / len, tz = dz / len, nx = ox / ul, nz = oz / ul;
     wallFace(gb, ax, az, tx, tz, nx, nz, len, g, vb, vt, holes, wallC, ys > base + 0.05 && ys < top - 0.5 ? { v: ys - g, L: W.L, c: W.c } : null);
     if (ys > base + 0.05 && ys < top - 0.5) { // the wainscot's cap, broken at the doors, garage doors and storefronts
@@ -2459,7 +2460,7 @@ function wallFace(gb, ax, az, tx, tz, nx, nz, len, g, vb, vt, holes, wallC, W) {
   }
   gb.L = L0;
   for (const h of holes) { // the opening: its back (the facade, painted) and its four reveals (plain); a shop's goes right through
-    FAC = fac; if (!h.through) quad(P(h.u0, h.v0, h.d), P(h.u1, h.v0, h.d), P(h.u1, h.v1, h.d), P(h.u0, h.v1, h.d), [h.u0, h.v0], [h.u1, h.v0], [h.u1, h.v1], [h.u0, h.v1], wallC, nx, 0, nz);
+    FAC = h.paint ? [1000, 1000, STYLE.shed, 0.5] : fac; const q = h.paint ? 500 : 0; if (!h.through) quad(P(h.u0, h.v0, h.d), P(h.u1, h.v0, h.d), P(h.u1, h.v1, h.d), P(h.u0, h.v1, h.d), [h.u0 + q, h.v0 + q], [h.u1 + q, h.v0 + q], [h.u1 + q, h.v1 + q], [h.u0 + q, h.v1 + q], h.paint ? hex(h.paint) : wallC, nx, 0, nz);
     FAC = [1000, 1000, STYLE.shed, 0.5]; const r = wallC.clone().multiplyScalar(0.94), w = h.u1 - h.u0, ht = h.v1 - h.v0;
     quad(P(h.u0, h.v0), P(h.u0, h.v0, h.d), P(h.u0, h.v1, h.d), P(h.u0, h.v1), [500, 500], [500 + h.d, 500], [500 + h.d, 500 + ht], [500, 500 + ht], r, tx, 0, tz);
     quad(P(h.u1, h.v0, h.d), P(h.u1, h.v0), P(h.u1, h.v1), P(h.u1, h.v1, h.d), [500, 500], [500 + h.d, 500], [500 + h.d, 500 + ht], [500, 500 + ht], r, -tx, 0, -tz);
@@ -2843,8 +2844,9 @@ function genBuilding(B, ch, F) {
   const homey = P.type === TYPE.house || P.type === TYPE.garage || P.type === TYPE.row || P.type === TYPE.apartment; // their openings are cut into the wall
   F.recess = homey ? { win: P.trim && P.trim.win === 'stucco' ? 0.24 : 0.13, alcove: !!(P.trim && P.trim.alcove) } : null; F.ent2 = !!(P.box && P.box.entries === 2);
   const roles0 = F.roles; if (B.shopWalls) { F.roles = Uint8Array.from(F.roles); for (const i of B.shopWalls) F.roles[i] = 0; } // a shopping centre's storefronts are real (src/world/shops.js): the shader, the kit and the awnings leave those walls plain
-  const low = B.low ? B.low.map((only, k) => ({ ...F, ground: g - STOREY * (k + 1), floors: 1, roles: new Uint8Array(n), fi: -1, gar: null, ent2: false, wains: null, shopHoles: null, only })) : null; // a hillside home's lower levels (hillside)
-  const S = walls(ch, flat, low ? g : base, wallTop, wallCs, matIdx, F), fr = wallFrames(flat), roles = F.roles, vt = wallTop - g, kit = [];
+  const low = B.low ? B.low.map((only, k) => ({ ...F, ground: g - STOREY * (k + 1), floors: 1, roles: new Uint8Array(n), fi: -1, gar: null, ent2: false, wains: null, shopHoles: null, entry: null, only })) : null; // a hillside home's lower levels (hillside)
+  const fr = wallFrames(flat); if (B.entry === undefined) { B.entry = null; if (KIT_REACH && arr && (!homey || P.type === TYPE.apartment || P.type === TYPE.garage) && !low && !B.shopHoles) try { B.entry = entryFor(B, { fr, roles: F.roles, g, vt: wallTop - g, floors: F.floors, seeds: fr.map((f, i) => wallSeed(F.look || 0, F.seed + i * 0.1371)), gBit: fr.map(() => F.ent2 ? 1 : 0), gSide: 0, wallTop, heightAt, other: (x, z) => ROAD_FIT.inside(x, z) && !pip(x, z, flat), skip: B.shopWalls }); } catch (e) { console.warn('[door]', B.i, e); } }
+  F.entry = B.entry; const S = walls(ch, flat, low ? g : base, wallTop, wallCs, matIdx, F), roles = F.roles, vt = wallTop - g, kit = [];
   if (low) { for (const q of low) walls(ch, flat, q.ground, q.ground + STOREY, wallCs, matIdx, q); const y0 = g - STOREY * low.length; if (y0 > base + 0.02) walls(ch, flat, base, y0, wallCs, matIdx, { ...low[0], ground: y0, only: NOWALL });
     FAC = [1, 100, STYLE.shed, 0]; for (const f of fr) if (low[0].only.has(f.i)) obox(slot0, f.ax + f.tx * f.len / 2 + f.ox * 0.03, f.az + f.tz * f.len / 2 + f.oz * 0.03, f.tx, f.tz, f.len / 2 + 0.03, 0.05, g - 0.16, g + 0.05, wallCs.clone().multiplyScalar(1.08)); FAC = null; } // a belly band at the floor line
   const upper = split ? upperBands(slot, flat, F, S, split, wallTop, wallCs, g) : null; // the wing's upper storey
@@ -2854,7 +2856,7 @@ function genBuilding(B, ch, F) {
     gBit: fr.map((f, i) => i === F.fi && F.gar ? 1 : 0), gSide: F.gar ? F.gar.side : 0, eaves: R && R.eaves, gables: R && R.gable, bands: upper, ent2: F.ent2, stucco: /^(stucco|plaster)/.test(P.skin || ''), wallTop, wallHex: wallCs.getHex() };
   B.vw = { fr, roles, o: FKO, low: B.low, on: null }; // for what grows on the walls (wallsNear)
   const FK = KIT_REACH || P.trim && P.trim.porch || P.box ? facadeKit(fr, roles, P, FKO) : null;
-  if (FK && KIT_REACH) kit.push(...FK.items);
+  if (FK && KIT_REACH) kit.push(...(B.entry ? entryClear(B.entry, FK.items) : FK.items)); if (B.entry) { kit.push(...entryKit(B.entry)); enter(B, B.entry); }
   const lowKit = near => { const out = []; if (low) for (const q of low) { const f2 = fr.filter(f => q.only.has(f.i)), z = f2.map(() => 0), K = facadeKit(f2, z, { ...P, split: null, trim: P.trim && { ...P.trim, porch: false, patio: false, balcony: false, alcove: false } }, { ...FKO, g: q.ground, fH: STOREY, floors: 1, wallTop: g, seeds: f2.map(f => FKO.seeds[f.i]), gBit: z, eaves: null, gables: null, bands: null, ent2: false, near });
     out.push(...(near ? K.blocks.filter(b => !LOW_SKIP.has(b.hi)) : K.items)); } return out; };
   if (low && KIT_REACH) kit.push(...lowKit(false));
@@ -2905,10 +2907,10 @@ function genBuilding(B, ch, F) {
         tri(gb, [ax, top + 0.05, az], [bx, top + 0.05, bz], [bx, lip, bz], cap, cap, cap, [0, 0], [L, 0], [L, 0.7], -ox, 0, -oz); tri(gb, [ax, top + 0.05, az], [bx, lip, bz], [ax, lip, az], cap, cap, cap, [0, 0], [L, 0.7], [0, 0.7], -ox, 0, -oz); }
       FAC = null;
       if (P.cornice) for (const q of cornice(fr, lip)) plain(ch.wall[matIdx], q, wallC.clone().multiplyScalar(1.05));
-      if (P.box) { const signs = bigBoxGeom(slot, P, F, fr, roles, g, top, lip, wallCs, WA, arr); if (!B.signs && signs.length) B.signs = signs.map(boxSign).filter(Boolean); if (B.signs) for (const m of B.signs) m.visible = true; }
+      if (P.box) { const signs = bigBoxGeom(slot, P, F, fr, roles, g, top, lip, wallCs, WA, arr, B); if (!B.signs && signs.length) B.signs = signs.map(boxSign).filter(Boolean); if (B.signs) for (const m of B.signs) m.visible = true; }
       else if (P.raised) { const rf = raisedFront(fr, roles, lip - 0.3, P.type === TYPE.bigbox ? 3.4 : 2.4, rr, P.type === TYPE.bigbox); if (rf) { // a taller false front, capped
         const f = rf.f, um = (rf.u0 + rf.u1) / 2, x = f.ax + f.tx * um + f.ox * 0.12, z = f.az + f.tz * um + f.oz * 0.12, hu = (rf.u1 - rf.u0) / 2;
-        obox(ch.wall[matIdx], x, z, f.tx, f.tz, hu, 0.16, rf.y0, rf.y1, wallC); obox(ch.wall[matIdx], x + f.ox * 0.05, z + f.oz * 0.05, f.tx, f.tz, hu + 0.15, 0.26, rf.y1, rf.y1 + 0.3, wallC.clone().multiplyScalar(1.05)); } }
+        obox(ch.wall[matIdx], x, z, f.tx, f.tz, hu, 0.16, rf.y0, rf.y1, wallC, true); obox(ch.wall[matIdx], x + f.ox * 0.05, z + f.oz * 0.05, f.tx, f.tz, hu + 0.15, 0.26, rf.y1, rf.y1 + 0.3, wallC.clone().multiplyScalar(1.05), true); } }
     }
     if (eave > 0) { if (arr) slot0.L = trimL; eaveSlab(ch, fr, top, eave, roofG, rcol, TRIM); if (arr) slot0.L = matIdx === 0 ? skinL : keep[1]; }
     if (P.mansard) { // a skirt of clay tile on the street walls (all round a small pad), hiding the parapet
@@ -2927,7 +2929,7 @@ function genBuilding(B, ch, F) {
   if (P.tower) churchTower(ch, B, P, fr, roles0, g, wallTop, R, wallCs);
   if (FK) for (const bc of FK.balconies) { // balcony slabs (their rails are in the near kit)
     const f = bc.f, um = (bc.u0 + bc.u1) / 2, hd = bc.d / 2; if (arr) slot.L = WA.id('concrete_smooth');
-    obox(ch.wall[matIdx], f.ax + f.tx * um + f.ox * hd, f.az + f.tz * um + f.oz * hd, f.tx, f.tz, (bc.u1 - bc.u0) / 2, hd, bc.y - 0.16, bc.y, hex(0xd9d6cf)); if (arr) slot.L = skinL; }
+    obox(ch.wall[matIdx], f.ax + f.tx * um + f.ox * hd, f.az + f.tz * um + f.oz * hd, f.tx, f.tz, (bc.u1 - bc.u0) / 2, hd, bc.y - 0.16, bc.y, hex(0xd9d6cf), true); if (arr) slot.L = skinL; }
   // floor bands where the storeys meet (the facade shader's storey heights)
   if (P.bands && P.floors >= 2) { const st = P.style === STYLE.office ? Math.max(3.4, vt / P.floors) : Math.max(2.6, vt / P.floors); for (const q of bands(fr, g, P.floors, st)) plain(ch.wall[matIdx], q, wallC.clone().multiplyScalar(1.07)); }
   // awnings and canopies over the shop fronts
@@ -2941,7 +2943,7 @@ function genBuilding(B, ch, F) {
   }
   if (arr) { slot.L = keep[0]; slot0.L = keep[1]; } // the chunk's slots back on their own layers for whatever comes next
   if (B.yard) drawYard(ch, B); else if (B.cut) cutWalls(ch, B);
-  if (!B.kit && KIT_REACH) { B.kit = true; theKit().add(B, kit, () => facadeKit(fr, roles, P, { ...FKO, near: true }).blocks.concat(lowKit(true))); } // the small repeated things, instanced near the camera (src/world/bldkit.js)
+  if (!B.kit && KIT_REACH) { B.kit = true; theKit().add(B, kit, () => { const near = facadeKit(fr, roles, P, { ...FKO, near: true }).blocks.concat(lowKit(true)); return B.entry ? entryClear(B.entry, near).concat(entryKit(B.entry, true)) : near; }); } // the small repeated things, instanced near the camera (src/world/bldkit.js)
 }
 // a canopy's posts (P.type canopy): along each edge, in from it, every 9 m (a gas station's) or 6 m (a carport's)
 function canopyPosts(flat, gas) { const out = [], inset = gas ? 1.4 : 0.35, step = gas ? 9 : 6;
@@ -2977,10 +2979,10 @@ function churchTower(ch, B, P, fr, roles, g, wallTop, R, wallC) {
   const T = Math.max(3.2, Math.min(5.5, Math.sqrt(P.area) * 0.17)), hT = T / 2, u = P.r3 < 0.5 ? hT + 0.2 : f.len - hT - 0.2;
   const cx = f.ax + f.tx * u - f.ox * hT, cz = f.az + f.tz * u - f.oz * hT;
   const ridge = R ? roofTopNear(R, cx, cz, 80) : wallTop, yT = Math.max(ridge + 5.5, g + 13), gb = ch.wall[B.matIdx];
-  obox(gb, cx, cz, f.tx, f.tz, hT, hT, g - 0.3, yT, wallC);
+  obox(gb, cx, cz, f.tx, f.tz, hT, hT, wallTop - 0.05, yT, wallC); // (from the eaves up: below them the front wall is its face, windows and all, and the nave is behind it)
   obox(gb, cx, cz, f.tx, f.tz, hT + 0.02, hT + 0.02, yT - 2.4, yT - 0.9, hex(0x2a2724));
-  obox(gb, cx, cz, f.tx, f.tz, hT + 0.22, hT + 0.22, yT - 0.05, yT + 0.3, wallC.clone().multiplyScalar(1.06));
-  const top = yT + 0.3, apex = top + T * 0.7, rg = ch[ROOF_GB[P.roof.mat]] || ch.roofS, rc = hex(0xffffff).multiplyScalar(0.82), ex = hT + 0.3, sl = Math.hypot(ex, apex - top);
+  obox(gb, cx, cz, f.tx, f.tz, hT + 0.22, hT + 0.22, yT - 0.05, yT + 0.3, wallC.clone().multiplyScalar(1.06), true);
+  const top = yT + 0.3, apex = top + T * 0.7, rg = ch[ROOF_GB[P.roof.mat]] || ch.roofS, rc = hex(0xffffff).multiplyScalar(0.82), ex = hT + 0.23, sl = Math.hypot(ex, apex - top);
   const C4 = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => [cx + f.tx * a * ex + f.ox * b * ex, top, cz + f.tz * a * ex + f.oz * b * ex]), A = [cx, apex, cz];
   for (let k = 0; k < 4; k++) { const p = C4[k], q = C4[(k + 1) % 4], mx = (p[0] + q[0]) / 2 - cx, mz = (p[2] + q[2]) / 2 - cz, ml = Math.hypot(mx, mz) || 1;
     tri(rg, p, q, A, rc, rc, rc, [p[0], p[2]], [q[0], q[2]], [A[0], A[2]], mx / ml * (apex - top) / sl, ex / sl, mz / ml * (apex - top) / sl); }
@@ -3000,7 +3002,7 @@ let LFIELD = null; // the lamps over shop signs, at the school's doors and round
 let BKIT = null; const theKit = () => BKIT || (BKIT = createBldKit(scene, { opens: m => openable(THREE, m), reach: () => KIT_REACH, blocks: townBlocks, wear: { value: SURF && SURF.T.wear && SURF.T.wear.c }, night: SURF && SURF.U.uNight, time: LAMPS && LAMPS.U.uLampT })), KIT_REACH = { potato: 0, low: 170, medium: 250, high: 330, ultra: 430 }[GFX.id] ?? 250;
 // a big box's front (P.box): a tower over each entrance the facade shader paints, a glass vestibule out under the canopy,
 // pilasters on the panel joints, an accent band under the parapet (two on a warehouse club), on its street walls
-function bigBoxGeom(slot, P, F, fr, roles, g, top, lip, wallC, WA, arr) {
+function bigBoxGeom(slot, P, F, fr, roles, g, top, lip, wallC, WA, arr, B0) {
   const B = P.box, L0 = slot.L, lay = n => { if (arr) slot.L = WA.id(n); }, sv = FAC, signs = [], BR = B.brand;
   for (const f of fr) {
     const role = roles[f.i] || 0; if (f.len < 6 || role === 2) continue;
@@ -3015,15 +3017,16 @@ function bigBoxGeom(slot, P, F, fr, roles, g, top, lip, wallC, WA, arr) {
     for (const e of ents) {
       // the tower: a raised block of wall over the entrance, capped
       lay(BR && BR.tower ? 'trim_paint' : B.club ? 'concrete_smooth' : 'stucco_fine'); const tw = B.club ? 13 : 9, rise = B.club ? 2.2 : 3.6, [tx0, tz0] = at(e, 0.3), tc = BR && BR.tower ? hex(BR.tower) : wallC.clone().multiplyScalar(1.03);
-      obox(slot, tx0, tz0, f.tx, f.tz, tw, 0.32, top - 1, lip + rise, tc); obox(slot, tx0, tz0, f.tx, f.tz, tw + 0.25, 0.45, lip + rise, lip + rise + 0.3, BR && BR.tower ? tc.clone().multiplyScalar(0.85) : wallC.clone().multiplyScalar(0.9));
+      obox(slot, tx0, tz0, f.tx, f.tz, tw, 0.32, top - 1, lip + rise, tc, true); obox(slot, tx0, tz0, f.tx, f.tz, tw + 0.25, 0.45, lip + rise, lip + rise + 0.3, BR && BR.tower ? tc.clone().multiplyScalar(0.85) : wallC.clone().multiplyScalar(0.9), true);
       if (BR && BR.sign) { const [sx, sz] = at(e, 0.66), h = Math.min(lip + rise - top + 0.4, (tw * 2 - 2) / 4.4); signs.push({ key: BR.sign, x: sx, z: sz, y: (top - 1 + lip + rise) / 2, ox: f.ox, oz: f.oz, w: h * 4.4, h }); } // the chain's sign on the tower
       if (!B.vestibule) continue;
       // the vestibule: glass on three sides (the storefront the shader paints), a slab roof
       lay(B.club ? 'concrete_smooth' : 'stucco_fine'); const D = 3.6, H = 4.4, hw = 5.5, vt = H + 0.3;
+      const E = B0.entry, eu = E && E.i === f.i ? (E.cut[0] + E.cut[1]) / 2 : -1e9, way = Math.abs(eu - e) < hw - 1.5 ? eu - e + hw : null;
       const face = (u0, d0, u1, d1, nx, nz, seed) => { const [ax, az] = at(u0, d0), [bx, bz] = at(u1, d1), len = Math.hypot(bx - ax, bz - az), tx = (bx - ax) / len, tz = (bz - az) / len, dir = tx * -nz + tz * nx > 0 ? 1 : 0;
-        FAC = [len, H, STYLE.shop + 8 + 32 * dir + 64, seed]; wallFace(slot, ax, az, tx, tz, nx, nz, len, g, -0.3, H, [], wallC, null); };
+        FAC = [len, H, STYLE.shop + 8 + 32 * dir + 64, seed]; wallFace(slot, ax, az, tx, tz, nx, nz, len, g, -0.3, H, way !== null && len > 2 * hw - 0.1 ? [{ u0: way - 1.2, u1: way + 1.2, v0: -0.3, v1: 2.5, d: 0.12, through: true }] : [], wallC, null); };
       face(e - hw, D, e + hw, D, f.ox, f.oz, (F.seed + e * 0.01) % 1); face(e - hw, 0.05, e - hw, D, -f.tx, -f.tz, (F.seed + 0.31) % 1); face(e + hw, D, e + hw, 0.05, f.tx, f.tz, (F.seed + 0.57) % 1);
-      FAC = sv; const [vx, vz] = at(e, D / 2); obox(slot, vx, vz, f.tx, f.tz, hw + 0.15, D / 2 + 0.15, g + H, g + vt, wallC.clone().multiplyScalar(0.92));
+      FAC = sv; const [vx, vz] = at(e, D / 2); obox(slot, vx, vz, f.tx, f.tz, hw + 0.15, D / 2 + 0.15, g + H, g + vt, wallC.clone().multiplyScalar(0.92), true);
     }
   }
   slot.L = L0; FAC = sv; return signs;
@@ -3434,12 +3437,13 @@ function lotPole(x, z) {
   for (const s of [1, -1]) { obox(ch.wall[3], x + s * 0.55, z, 1, 0, 0.5, 0.05, y + 9.0, y + 9.1, hex(0x2e2a26)); obox(ch.wall[3], x + s * 1.05, z, 1, 0, 0.35, 0.2, y + 8.85, y + 9.05, hex(0x2e2a26)); }
   FAC = sv;
 }
-// a box from y0 to y1 centred on (cx, cz), half hu along (tx, tz) and half ho across it; no bottom
-function obox(gb, cx, cz, tx, tz, hu, ho, y0, y1, col) {
+// a box from y0 to y1 centred on (cx, cz), half hu along (tx, tz) and half ho across it; no bottom unless it's asked for (under: a cap or a slab people look up at)
+function obox(gb, cx, cz, tx, tz, hu, ho, y0, y1, col, under = false) {
   const ox = tz, oz = -tx, P = (su, so, y) => [cx + tx * su * hu + ox * so * ho, y, cz + tz * su * hu + oz * so * ho], H = y1 - y0, top = col.clone().multiplyScalar(1.06);
   const sv = FAC; FAC = [1000, 1000, STYLE.shed, 0.5]; // mid-wall of a plain one: no door, no grime at the foot, no corner shading (uvs at 500)
   const q = (a, b, c, d, nx, ny, nz, cc, w, h) => { tri(gb, a, b, c, cc, cc, cc, [500, 500], [500 + w, 500], [500 + w, 500 + h], nx, ny, nz); tri(gb, a, c, d, cc, cc, cc, [500, 500], [500 + w, 500 + h], [500, 500 + h], nx, ny, nz); };
   q(P(-1, -1, y1), P(1, -1, y1), P(1, 1, y1), P(-1, 1, y1), 0, 1, 0, top, 2 * hu, 2 * ho);
+  if (under) q(P(-1, 1, y0), P(1, 1, y0), P(1, -1, y0), P(-1, -1, y0), 0, -1, 0, col, 2 * hu, 2 * ho);
   q(P(-1, -1, y0), P(1, -1, y0), P(1, -1, y1), P(-1, -1, y1), -ox, 0, -oz, col, 2 * hu, H);
   q(P(1, 1, y0), P(-1, 1, y0), P(-1, 1, y1), P(1, 1, y1), ox, 0, oz, col, 2 * hu, H);
   q(P(-1, 1, y0), P(-1, -1, y0), P(-1, -1, y1), P(-1, 1, y1), -tx, 0, -tz, col, 2 * ho, H);
@@ -3496,7 +3500,8 @@ function blastBuildings(x, z, R, by) {
   }
 }
 const ROOMS = createRooms({ THREE, wear: () => SURF && SURF.T.wear && SURF.T.wear.c, patina: () => PATINA, aniso: Math.min(8, renderer.capabilities.getMaxAnisotropy()), compile: g => renderer.compileAsync(g, camera, scene) }); // the rooms you walk into: what they're made of (src/world/rooms.js)
-let PLAZA = null, SHOP_PLAN = null, INTERIORS = null, HOMES = null, HOME_MAT = null; // the shopping centres' storefronts (src/world/shops.js), the one you walk up to opened (src/world/interiors.js)
+const doorSound = (k, x, y, z) => { const v = volAt(x, z, 40); if (v < 0.05) return; if (k === 'gate') { tone(62, 2.3, 'sawtooth', 0.035 * v, 58); noise(2.3, 'bandpass', 420, 0.05 * v); noise(0.12, 'lowpass', 300, 0.22 * v, 2.3); } else { noise(0.05, 'highpass', 2400, 0.07 * v); noise(k === 'shut' ? 0.16 : 0.3, 'bandpass', k === 'shut' ? 190 : 520, (k === 'shut' ? 0.3 : 0.05) * v, 0.06); } };
+let PLAZA = null, SHOP_PLAN = null, INTERIORS = null, ERRANDS = null, HOMES = null, HOME_MAT = null; // the shopping centres' storefronts (src/world/shops.js), the one you walk up to opened (src/world/interiors.js)
 let CLUB = null; // the Velvet Javelina (src/world/club.js)
 let ENTRIES = null; // the neighbourhoods' names at their streets' mouths (src/world/entries.js)
 let WORKS = null; // the water works above the school (src/world/waterworks.js)
@@ -7613,6 +7618,7 @@ addEventListener('keydown', e => {
   if (garageOpen) { if (e.code === 'KeyE' || e.code === 'Escape') closeGarage(); return; } // the garage menu has the keyboard
   if (shopOpen) { if (e.code === 'KeyE' || e.code === 'Escape') closeShop(); return; }
   if (SALES && SALES.open) { if (e.code === 'KeyE' || e.code === 'Escape') SALES.close(); return; } // a car lot or the marina
+  if (ERRANDS && ERRANDS.key(e.code)) return; // a shop's list is up (src/world/errands.js)
   if (e.code === 'KeyF') toggleCar();
   if (e.code === 'KeyE') {
     { // someone with their hands up in front of you: rob them
@@ -8169,7 +8175,7 @@ function playerShoot() {
     flyShot({ w, G, T, o: o.clone(), d, v, left: w.range * T.range, gone: 0, k, t: 0 }, muzzle);
   }
   const gm = heldGun(w), dev = gm ? gm.userData.device : 'bare'; GFXG.muzzle(muzzle, _sd, (G ? G.flash : 0.5) * (quiet ? 1 : T.flash), quiet, dev, gm); if (G && G.casing) GUN.brass = ACT.ejectAt(G, gm && gm.userData);
-  const onRange = RANGES && RANGES.on(player.pos, _sd); if (onRange) { RANGES.shot(quiet); if (NATURE.fauna) NATURE.fauna.startle(player.pos.x, player.pos.z, quiet ? 25 : 90); } if (S2) { S2.place = RANGES ? RANGES.place(player.pos) : null; S2.ears = !!S2.place; S2.gun(w.id, 1, 0, quiet, late); } else sfx.gun(w.id === 'sniper' || w.id === 'shotgun' ? 1.4 : w.id === 'minigun' || w.id === 'smg' ? 0.6 : 1);
+  const onRange = RANGES && RANGES.on(player.pos, _sd); if (onRange) { RANGES.shot(quiet); if (NATURE.fauna) NATURE.fauna.startle(player.pos.x, player.pos.z, quiet ? 25 : 90); } if (S2) { heardIn(); S2.gun(w.id, 1, 0, quiet, late); } else sfx.gun(w.id === 'sniper' || w.id === 'shotgun' ? 1.4 : w.id === 'minigun' || w.id === 'smg' ? 0.6 : 1);
   if (!onRange && !quiet || !onRange && peds.some(p => p.state !== 'dead' && hyp(p.pos.x - player.pos.x, p.pos.z - player.pos.z) < 9)) { crime('gunfire', player.pos.x, player.pos.z, 1); if (NATURE.fauna) NATURE.fauna.startle(player.pos.x, player.pos.z, quiet ? 25 : 90); } /* the birds go up */ // suppressed, only someone close by hears it
 }
 // once a frame: the reload, the kick, the spread closing up, the action and the barrels
@@ -8185,6 +8191,7 @@ function updateGun(dt) {
     if (U) { if (U.barrels) U.barrels.rotation.z += GUN.spin * 34 * dt;
       if (U.mag && (w.id === 'rpg' || w.id === 'gl')) { const k = R ? R.t / R.dur : 1, out = k < 0.14 ? 0 : k < 0.26 ? (k - 0.14) / 0.12 : k < 0.44 ? 1 : k < 0.56 ? 1 - (k - 0.44) / 0.12 : 0; if (w.id === 'rpg') { U.mag.visible = R ? k > 0.44 : inMag(w) > 0; U.mag.position.z = out * 0.35; } else { U.mag.visible = out < 1; U.mag.position.y = -out * 0.13; } }
       if (U.laser) U.laser.visible = player.aiming || mouseDown; if (U.material) { const h = Math.max(0, GFXG.heat - 0.9) * 1.1, u = U.material.userData.u; u.uHot.value = h; if (u.uFoul && KEEP) u.uFoul.value = KEEP.dirt(w.id); } GFXG.barrelSmoke(m.localToWorld(_gunp.copy(U.muzzle)), dt, U.device); } }
+  if (S2) heardIn();
   { const S = GSHOPS && !player.inCar && GSHOPS.roomAt(player.pos.x, player.pos.z, player.pos.y); const Pr = S ? GSHOPS.probe(S) : RANGES ? RANGES.probe(player.pos) : null; GMOD.finish.room(Pr); GFXG.room(Pr, S ? 0 : 1); GMOD.finish.see(PATINA && POST.R ? POST.R.last : null, camera); GMOD.finish.hold(GUNSTAGE.D ? 0 : 1); } // what the metal reflects: the room, and what was on the screen
   GFXG.update(dt);
 }
@@ -8536,7 +8543,9 @@ function initExtras() {
     onBuy: (kind, w, k, lv) => { bus.emit('shop:buy', { kind, weapon: w.id, upgrade: k, level: lv }); if (kind === 'buy') { player.weapon = WEAPONS.indexOf(w); delete GUN.mag[w.id]; } if (CLERK && GUNSTAGE.D) CLERK.thank(GUNSTAGE.D); persist(); } });
   setupDealer(); setupTravel(); setupGarage(); setupCarDealers(); initRegionBanner();
   try { if (SHOP_PLAN) PLAZA = buildShops({ THREE, scene, PLAN: SHOP_PLAN, heightAt, things: b => { if (STLIFE) STLIFE.PLAN.store(b); else STLIFE_Q.push(b); }, addInteract, notify, sfx, hour: () => hour, inCar: () => player.inCar, kit: () => SIGNKIT, brandKey: brandKeyOf, flat: GFX.id === 'potato' || GFX.id === 'low', post: C => { const q = signPlot(C.x, C.z, 170); if (q) { const a = q.fz * 1.7, b = -q.fx * 1.7, c = q.fx * 0.3, d = q.fz * 0.3; addPoly([q.x - a - c, q.z - b - d, q.x + a - c, q.z + b - d, q.x + a + c, q.z + b + d, q.x - a + c, q.z - b + d], q.y - 0.5, q.y + 2.4); } return q; }, interiorOpen: s => !!INTERIORS && INTERIORS.isOpen(s), lamps: () => LFIELD });
-    if (PLAZA) INTERIORS = createInteriors({ THREE, scene, ROOMS, SHOPS: PLAZA, heightAt, addPoly, polys, poly: B => polys[B.poly], plantsAside }); } catch (e) { console.warn('shops:', e); }
+    if (PLAZA) INTERIORS = createInteriors({ THREE, scene, ROOMS, SHOPS: PLAZA, heightAt, addPoly, polys, poly: B => polys[B.poly], plantsAside, more: doorsNear, block: k => theKit().geo(k), mat: () => HOME_MAT ||= blockMaterial({ value: SURF.T.wear.c }, SURF.U.uNight, LAMPS && LAMPS.U.uLampT), sound: doorSound }); 
+    if (INTERIORS) ERRANDS = createErrands({ rooms: () => [INTERIORS, HOMES], car: () => { const v = MYCAR.v; return v && !v.dead && hyp(v.pos.x - player.pos.x, v.pos.z - player.pos.z) < 45 ? v : null; }, player, save, now: () => simTime, hour: () => hour, day: () => clock.date, police, crime, ease: easeWanted, notify, sfx, persist, addInteract, isOpen: s => PLAZA.isOpen(s), job: () => job, startJob,
+      sleep: () => { if (online) return false; if (hour >= 7) clock.addDays(1); hour = 7; return true; }, mayRob: () => player.weapon > 0 && (!!online || isUnlocked('crime:stickup')) }); } catch (e) { console.warn('shops:', e); }
   try { CLUB = buildClub({ THREE, scene, heightAt, addPoly: (flat, base, top) => { addPoly(flat, base, top); return polys.length - 1; }, ensureAvatar, makeHuman, animHuman, notify }); } catch (e) { console.warn('club:', e); }
   ACH.initAchievements({ save, persist, bus, sfx, probe: () => {
     const v = player.inCar; return { mph: v ? Math.abs(v.speed || 0) * 2.237 : 0, airT: v && v.air ? v.airT : 0, wanted: police.wanted, inCar: !!v, hour,
@@ -8996,7 +9005,7 @@ function updatePlayer(dt) {
   }
   else if (player.knock > 0) { player.knock -= dt; player.spd = 0; if (me) me.halt(); }
   else if (easy && player.air <= 0.05) { // somebody with a walk of their own: the keys say where, he goes there (src/people/hero.js walk)
-    const inside = !!(ARCH_WORLD && ARCH_WORLD.isInside && ARCH_WORLD.isInside()) || (player.lastFloor != null), k = (1 + 0.05 * skill('runner')) * (player.burden || 1) * (player.health < 30 ? 0.8 : 1) * brushDrag(player.pos.x, player.pos.z) * (onSand(player.pos.x, player.pos.z) ? 0.8 : 1) * (1 - 0.6 * clamp(((player.wade || 0) - 0.15) / 1.1, 0, 1));
+    const inside = !!(ARCH_WORLD && ARCH_WORLD.isInside && ARCH_WORLD.isInside()) || (player.lastFloor != null), k = (1 + 0.05 * skill('runner')) * (player.pep > simTime ? 1.07 : 1) * (player.burden || 1) * (player.health < 30 ? 0.8 : 1) * brushDrag(player.pos.x, player.pos.z) * (onSand(player.pos.x, player.pos.z) ? 0.8 : 1) * (1 - 0.6 * clamp(((player.wade || 0) - 0.15) / 1.1, 0, 1));
     if (ml > 0) { mx /= ml; mz /= ml; emote = null; me.face = null; } else if (me.face != null) { player.rotY += clamp(wrapA(me.face - player.rotY) * 6, -3.6, 3.6) * dt; if (Math.abs(wrapA(me.face - player.rotY)) < 0.05) me.face = null; }
     const o = me.walk(dt, { ax: ml > 0 ? mx : 0, az: ml > 0 ? mz : 0, run: sprint && !player.crouch, clear: !inside && !player.crowded && !player.crouch, careful: inside, max: player.crouch ? 1.8 : 0, k, yaw: player.rotY, v0: player.spd || 0, moved: player.movedD, dt0: player.movedT || dt });
     speed = player.spd = o.speed; if (speed > 0.01 || ml > 0) player.rotY = o.yaw; player.moveDir = [Math.sin(o.yaw), Math.cos(o.yaw)]; player.pos.x += o.x * dt; player.pos.z += o.z * dt;
@@ -9069,7 +9078,7 @@ function updatePlayer(dt) {
   // walked, not fallen: only off a real edge do you fall (the more ground covered this frame, the more give: a hillside
   // at a sprint). Anything higher is a wall: you don't climb it by walking into it, nor rise onto it mid-jump unless
   // your feet clear it; a shop's doorway (its own level floor) and the builder's surfaces always let you through.
-  const roomFloor = () => (INTERIORS ? INTERIORS.floorAt(player.pos.x, player.pos.z) : null) ?? (HOMES ? HOMES.floorAt(player.pos.x, player.pos.z) : null), floorHere = roomFloor();
+  const roomFloor = () => (INTERIORS ? INTERIORS.floorAt(player.pos.x, player.pos.z) : null) ?? (HOMES ? HOMES.floorAt(player.pos.x, player.pos.z, player.pos.y) : null), floorHere = roomFloor();
   const groundAtP = playerGround;
   let curGround = groundAtP(player.pos.x, player.pos.z);
   const feet = (player.groundBaseY ?? curGround) + player.air; // (air: over the ground it was last frame)
@@ -9811,6 +9820,10 @@ function collideCars(v, dt) {
     }
   }
 }
+const _ear = new THREE.Vector3();
+function heardIn() { // how gunfire sounds where you are (src/audio/sfx2.js): the ranges say for themselves, any other room answers at once, and what is outside it comes through its walls
+  const P = RANGES ? RANGES.place(player.pos) : null; S2.place = P; S2.ears = !!P; if (P || player.inCar) return; const R = camRoom(_ear.set(player.pos.x, player.pos.y + 1.5, player.pos.z), false); if (R && !R.open && R.hi < 1e8) { S2.place = 'inside'; S2.high = R.hi - R.lo; }
+}
 function copShot(x, y, z, acc, dmg) {
   const P = focusPos(); const tgtY = P.y + 1.2;
   const d = hyp(P.x - x, P.z - z);
@@ -10289,8 +10302,8 @@ const FOLLOW = createFollow({ cgrid, polys, topAt, key: ckey, CELL, stamp: () =>
 const camReach = () => Math.max(0.2, FOLLOW.now * 0.95); // from the camera to level with you: where a shot along the crosshair starts
 const inRoomOf = { // the same room, for each kind there is
   shop: (x, z) => INTERIORS.roomAt(x, z) === _croom.key, school: (x, z, y) => { const q = PHS.roomAt(x, z, y); return !!q && q.r === _croom.key; }, gun: (x, z, y) => GSHOPS.roomAt(x, z, y) === _croom.key, range: (x, z, y) => RANGES.roomAt(x, z, y) === _croom.key, garage: (x, z, y) => GARS.roomAt(x, z, y) === _croom.key, any: () => true,
-  home: (x, z) => HOMES.roomAt(x, z) === _croom.at && HOMES.cell(_croom.at, x, z) === _croom.key, arch: (x, z) => { const b = _croom.key; return x > b.minX && x < b.maxX && z > b.minZ && z < b.maxZ; },
-  out: (x, z, y) => !(INTERIORS && INTERIORS.roomAt(x, z)) && !(HOMES && HOMES.open.length && HOMES.roomAt(x, z)) && !(GSHOPS && GSHOPS.roomAt(x, z, y)) && !(RANGES && RANGES.roomAt(x, z, y)) && !PHS.roomAt(x, z, y) && !(TOWNSIDE && TOWNSIDE.roomAt(x, z, y)),
+  home: (x, z, y) => HOMES.same(_croom.at, _croom.key, x, z, y), arch: (x, z) => { const b = _croom.key; return x > b.minX && x < b.maxX && z > b.minZ && z < b.maxZ; },
+  out: (x, z, y) => !(INTERIORS && INTERIORS.roomAt(x, z)) && !(HOMES && HOMES.open.length && HOMES.roomAt(x, z, y)) && !(GSHOPS && GSHOPS.roomAt(x, z, y)) && !(RANGES && RANGES.roomAt(x, z, y)) && !PHS.roomAt(x, z, y) && !(TOWNSIDE && TOWNSIDE.roomAt(x, z, y)),
   town: (x, z, y) => { const q = _croom.key; return q.inside(x, z, y) && (!q.view || q.view(x, z, y)); } };
 function camRoom(p, car) { const R = _croom, x = p.x, z = p.z, y = p.y; let q; R.open = false; R.slope = false; R.door = 1.1;
   const set = (key, lo, hi, same) => { R.key = key; R.lo = lo; R.hi = hi; R.same = car ? inRoomOf.any : same; return R; };
@@ -10299,7 +10312,7 @@ function camRoom(p, car) { const R = _croom, x = p.x, z = p.z, y = p.y; let q; R
   if (!car) { if ((q = PHS.roomAt(x, z, y))) { R.slope = q.r.type === 'stairs' || !!q.r.floor; return set(q.r, q.fy, q.cy, inRoomOf.school); } if (GSHOPS && (q = GSHOPS.roomAt(x, z, y))) return set(q, q.y, q.y + (GSHOPS.H || 3), inRoomOf.gun); if (RANGES && (q = RANGES.roomAt(x, z, y))) return set(q, q.y, q.y + 2.7, inRoomOf.range); }
   if (!car && TOWNSIDE && (q = TOWNSIDE.roomAt(x, z, y))) { R.slope = !!q.slope; return set(q, q.lo, q.hi, inRoomOf.town); } // (a shop or a hall in a town: its C.room)
   if (GARS && (q = GARS.roomAt(x, z, y))) return set(q, q.y, q.y + (GARS.H || 3), inRoomOf.garage);
-  if (HOMES && HOMES.open.length && (q = HOMES.roomAt(x, z))) { R.at = q; return set(HOMES.cell(q, x, z), q.fy, q.fy + 2.44, inRoomOf.home); }
+  if (HOMES && HOMES.open.length && (q = HOMES.roomAt(x, z, y))) { const v = HOMES.view(q, x, z, y); R.at = q; R.slope = v.slope; return set(v.key, v.lo, v.hi, inRoomOf.home); }
   R.key = null; R.lo = -1e9; R.hi = 1e9; R.same = inRoomOf.out; R.open = true; R.door = 0.7; return car ? null : R; }
 function updateCamera(dt) {
   if (CINE.camera(camera, dt)) { sky.position.copy(camera.position); headlight.intensity = 0; FOLLOW.cut(); if (camera.near !== 0.5) { camera.near = 0.5; camera.updateProjectionMatrix(); } return; } // a cutscene has it (src/story/cutscene.js)
@@ -10880,7 +10893,7 @@ function tick(rdt) {
   if (ARCH_WORLD) { ARCH_WORLD.update(dt); if ((archCullT -= rdt) <= 0) { archCullT = 0.25; const f = focusPos(); cullFar(ARCH_WORLD.group, f.x, f.z, GFX.view + 150); cullFar(ARCH_WORLD.plazas && ARCH_WORLD.plazas.group, f.x, f.z, GFX.view + 150); } }
   PROF.mark('arch'); PHS.updatePHS(dt, focusPos(), peds, nightAmount); if (GSHOPS) GSHOPS.update(dt, focusPos()); if (GARS) GARS.update(dt, focusPos()); if (RANGES) RANGES.update(dt, focusPos()); PROF.mark('phs'); // PHS
   if (PLAZA) PLAZA.update(focusPos(), nightAmount);
-  if (INTERIORS) INTERIORS.update(player.pos.x, player.pos.z, !player.inCar); if (HOMES) { const p = focusPos(), v = player.inCar; HOMES.update(dt, { x: p.x, y: p.y, z: p.z, car: !!v, speed: v && v.vel ? v.vel.length() : 0 }); }
+  if (INTERIORS) INTERIORS.update(player.pos.x, player.pos.z, !player.inCar); if (ERRANDS) ERRANDS.update(dt); if (HOMES) { const p = focusPos(), v = player.inCar; HOMES.update(dt, { x: p.x, y: p.y, z: p.z, car: !!v, speed: v && v.vel ? v.vel.length() : 0 }); }
   if (ROOMS.wanted) { const p = player.pos, q = ROOMS.was || p, k = 1 / Math.max(dt, 1e-3); ROOMS.see(camera.position.x, camera.position.z); // what's on the shelves: drawn whole near you, and it moves when you walk into it or shoot it
     ROOMS.stir(dt, player.inCar ? [] : [{ x: p.x, z: p.z, r: 0.3, y0: p.y, y1: p.y + 1.7, vx: (p.x - q.x) * k, vz: (p.z - q.z) * k }], STRUCK); STRUCK.length = 0; ROOMS.was = { x: p.x, z: p.z }; }
   if (CLUB) CLUB.update(dt, focusPos(), nightAmount);
@@ -10947,7 +10960,7 @@ let GROUND_P = null, GROUND_IN = null; // (layGround)
   progress('Building Poway High…'); if (phsCtx.K) await PHS.loadPHS(phsCtx); // PHS
   if (SURF && SURF.T.wear && GFX.id !== 'potato') { LFIELD = createLampField(THREE, scene, { wear: { value: SURF.T.wear.c }, night: SURF.U.uNight, time: LAMPS.U.uLampT }); const SL = PHS.state.lamps; if (SL) { LFIELD.add('jelly', SL.jelly); LFIELD.add('flood', SL.flood); for (const q of SL.pitches) LFIELD.pitch(q, heightAt, SL.flood); } }
   if (SETKIT) TOWNSIDE = createTowns({ THREE, scene, K: SETKIT, ROOMS, heightAt, addPoly, polyCount: () => polys.length, polys: () => polys, dropPolys, who: townWho, sound: townSound, night: SURF.U.uNight, lamps: () => LFIELD, water: (x, z) => { const q = LAKE_LAND && LAKE_LAND.at(x, z); return q && q.L ? { d: q.d, y: q.L.y } : null; }, ready: (x, z) => inCorePhoto(x, z) || !OUTER.ready || !!OUTER.meshAt(x, z), more: () => ({ walk: SURF.side, sea: OUTER.seaLevel(), waves: WATER && WATER.waves, ...(COAST ? COAST.more() : null) }) });
-  if (KIT_REACH && WALLARR && SURF && SURF.T.wear) HOMES = createHomes({ THREE, scene, ROOMS, addPoly, polys, heightAt, block: k => theKit().geo(k) || theKit().geo('door6'), mat: () => HOME_MAT ||= blockMaterial({ value: SURF.T.wear.c }, SURF.U.uNight, LAMPS && LAMPS.U.uLampT), sound: (k, x, y, z) => { const v = volAt(x, z, 40); if (v < 0.05) return; if (k === 'gate') { tone(62, 2.3, 'sawtooth', 0.035 * v, 58); noise(2.3, 'bandpass', 420, 0.05 * v); noise(0.12, 'lowpass', 300, 0.22 * v, 2.3); } else { noise(0.05, 'highpass', 2400, 0.07 * v); noise(k === 'shut' ? 0.16 : 0.3, 'bandpass', k === 'shut' ? 190 : 520, (k === 'shut' ? 0.3 : 0.05) * v, 0.06); } } });
+  if (KIT_REACH && WALLARR && SURF && SURF.T.wear) HOMES = createHomes({ THREE, scene, ROOMS, addPoly, polys, heightAt, block: k => theKit().geo(k) || theKit().geo('door6'), mat: () => HOME_MAT ||= blockMaterial({ value: SURF.T.wear.c }, SURF.U.uNight, LAMPS && LAMPS.U.uLampT), sound: doorSound });
   try { buildCampusFrontage(); } catch (e) { console.warn('[campus] frontage', e); }
   prepMapImages();
   pickSpawn(); plantFlagpoles(spawnPt);

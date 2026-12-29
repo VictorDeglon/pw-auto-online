@@ -17,6 +17,7 @@
 //   bay: { name, cat, B, w (wall), c (centre along it), width, base, top, gh (glass height), gw, dc, dw (door centre and
 //          width along the wall), depth (into the building), x, z (in front of its door) }   B.shopHoles: the openings
 //   SHOPS.paintedGlass(bay, show): the painted room on the glass on or off (src/world/interiors.js opens the real one)
+import { STANDS } from './stands.js';
 import { parodyName, brandSheet } from './plazas/brands.js';
 import { createShopSigns, styleOf } from './shopsigns.js'; import { hash2 } from './signkit.js'; import { blockAt } from './streetsigns.js';
 export const PLAZA_CENTER = { x: -4300, z: -2350 };
@@ -36,6 +37,8 @@ const CATS = [
   ['pets', /pet|dog|groom|paw|doggz/i, { w: 8, aw: 0.3, pal: ['#00639c', '#e87722', '#1f7a3a'], neon: 'OPEN', out: ['bench'], room: 'shop' }],
   ['fitness', /fitness|yoga|martial|karate|gym|crossfit|pilates|dance|boxing/i, { w: 10, aw: 0, pal: ['#111111', '#c8102e', '#ff6a13'], neon: null, out: [], room: 'gym' }],
   ['phone', /at&t|t-mobile|verizon|cricket|wireless|mobile/i, { w: 8, aw: 0, pal: ['#00a8e0', '#e20074', '#cd040b'], neon: null, out: [], room: 'shop' }],
+  ['clinic', /dental|dentist|orthodon|clinic|medical|urgent care|chiropract|physical therap|animal hospital|veterinar|eye care/i, { w: 8, aw: 0.2, pal: ['#0f6e84', '#1b365d', '#2e6a4f'], neon: null, out: [], room: 'office' }],
+  ['classroom', /tutor|learning|academy|school of|music school|lessons/i, { w: 8, aw: 0.2, pal: ['#c8102e', '#0057b8', '#e8a200'], neon: null, out: [], room: 'office' }],
   ['office', /tax|insurance|dental|dentist|clinic|medical|realty|real estate|mail|ship|print|loan|check|optometr|eye|vision|lenscraft|scrubs|clear choice|good feet|hear/i, { w: 8, aw: 0.2, pal: ['#1b365d', '#2e4a3a', '#4a4a4a'], neon: null, out: [], room: 'office' }],
   ['liquor', /liquor|wine|spirits|bevmo|smoke shop|vape|cigar|distiller|7-eleven|circle k|beer|hop stop|cellars/i, { w: 8, aw: 0, pal: ['#1b1b1b', '#7a1f2b', '#c8102e', '#00563f'], neon: 'LIQUOR', out: ['ice'], room: 'liquor' }],
   ['market', /market|grocery|produce|foods|swadeshi|meats & eats/i, { w: 12, aw: 0.4, pal: ['#2f6b34', '#c8102e', '#8a5a2b'], neon: 'OPEN', out: ['carts', 'produce'], room: 'grocery' }],
@@ -57,10 +60,18 @@ const FILL = [
   ['nails', 'Sunrise Nails & Spa'], ['nails', 'Lotus Nail Lounge'], ['salon', 'Bella Hair Studio'], ['salon', 'Shear Elegance'], ['barber', 'Classic Cuts Barbers'],
   ['cafe', 'Mesa Grind Coffee'], ['cafe', 'Peak Brew'], ['sweets', 'Sunny Donuts'], ['sweets', 'Frost Yogurt'], ['asian', 'Golden Wok'], ['asian', 'Pho Poway'],
   ['asian', 'Sakura Teriyaki'], ['mexican', 'Casa Verde Taqueria'], ['indian', 'Mediterranean Grill'], ['pizza', 'Hilltop Pizza'], ['sandwich', 'Canyon Deli'],
-  ['cleaners', 'Mesa Cleaners'], ['office', 'Palomar Tax Service'], ['office', 'Twin Peaks Dental'], ['office', 'Granite Insurance'], ['office', 'Ship & Print'],
+  ['cleaners', 'Mesa Cleaners'], ['office', 'Palomar Tax Service'], ['clinic', 'Twin Peaks Dental'], ['office', 'Granite Insurance'], ['office', 'Ship & Print'],
   ['fitness', 'Rancho Yoga'], ['fitness', 'Tiger Martial Arts'], ['liquor', 'Corner Vape & Smoke'], ['retail', 'Party Supply Co.'], ['phone', 'Poway Wireless'],
   ['retail', 'Trail Cyclery'], ['retail', 'Desert Bloom Florist'], ['retail', 'Mesa Jewelers'], ['pets', 'Wag & Wash'], ['spa', 'Serenity Massage'],
 ];
+
+// the map knows of more shops than the game's own list: what sort they are and where (stands.js), under names of ours
+const OURS = { clinic: ['Creekside Family Dentistry', 'Old Grove Dental', 'Garden Road Veterinary', 'Stone Canyon Physical Therapy', 'Green Valley Eye Care', 'Sage Hill Orthodontics'], classroom: ['Little Owl Tutoring', 'Keystone Learning Center', 'Allegro Music School', 'Bright Path Academy'], fitness: ['Iron Oak Gym', 'Blue Heron Yoga', 'Red Crane Martial Arts', 'Barbell Barn Gym', 'Second Position Dance', 'Hillcrest Pilates'],
+  salon: ['Willow & Comb Salon', 'Copper Mirror Hair', 'Golden Hour Hair Studio', 'Velvet Chair Salon'], barber: ['Straight Edge Barbers', 'Old Stage Barber Shop'], nails: ['Pearl Nails', 'Polished Nail Bar', 'Sunrise Nails & Spa'], spa: ['Quiet Hands Massage', 'Stillwater Spa'], bank: ['Granite Peak Bank', 'Valley Oak Credit Union', 'Foothill Savings Bank'], pharmacy: ['Corner Oak Pharmacy', 'Twin Oaks Pharmacy'],
+  cleaners: ['Crisp & Pressed Cleaners', 'Mesa Cleaners'], pets: ['Muddy Paws Grooming', 'Wag & Wash'], phone: ['Ridgeline Wireless', 'Signal Hill Mobile'], office: ['Palomar Tax Service', 'Granite Insurance', 'Ridge & Vale Realty', 'Ship & Print'], liquor: ['Stagecoach Liquor', 'Corner Cellars', 'Old Coach Spirits'], market: ['Creek Road Market', 'Four Corners Market', 'Quail Market'],
+  pizza: ['Hilltop Pizza', 'Brick Kiln Pizza'], burger: ['Dusty Road Burgers', 'Big Oak Burger'], mexican: ['Casa Verde Taqueria', 'El Farolito Tacos', 'La Palma Taqueria'], sandwich: ['Canyon Deli', 'Bread & Pickle Subs'], sweets: ['Sunny Donuts', 'Frost Yogurt', 'Butter & Crumb Bakery'], cafe: ['Mesa Grind Coffee', 'Peak Brew Coffee', 'Lost Hour Cafe'], wings: ['Smokestack Wings', 'Cluck Yard Chicken'], indian: ['Saffron Kitchen Tandoor', 'Mediterranean Grill'], asian: ['Golden Wok', 'Sakura Teriyaki', 'Jade Garden Thai', 'Little Crane Ramen'],
+  retail: ['Trail Cyclery', 'Desert Bloom Florist', 'Mesa Jewelers', 'Paper Lantern Gifts', 'Second Story Books', 'Oak & Iron Hardware'] };
+function mapped(pois) { const out = []; for (const t in STANDS) { const cat = t === 'studio' ? 'fitness' : t, N = OURS[cat]; if (!N) continue; for (let i = 0; i < STANDS[t].length; i += 2) { const x = STANDS[t][i], z = STANDS[t][i + 1]; if (pois.some(p => { const d = Math.abs(p.x - x) + Math.abs(p.z - z); return d < 14 || (d < 45 && catOf(p.name, p.type) === cat); })) continue; out.push({ name: N[hash(x + ':' + z) % N.length], type: 'shop', cat, x, z }); } } return out; }
 
 function hash(s) { let h = 2166136261; for (const c of String(s)) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
 function pip(x, z, f) { let ins = false; const n = f.length / 2; for (let i = 0, j = n - 1; i < n; j = i++) { const xi = f[i * 2], zi = f[i * 2 + 1], xj = f[j * 2], zj = f[j * 2 + 1]; if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) ins = !ins; } return ins; }
@@ -92,7 +103,7 @@ export function planShops({ BLD, POIS, isRetail, other, heightAt, open = () => t
     return true; };
   const faces = w => { if (w.faces === undefined) { w.faces = 0; for (const t of [0.25, 0.5, 0.75]) for (const d of [6, 12, 20]) if (open(w.ax + w.ux * w.L * t + w.nx * d, w.az + w.uz * w.L * t + w.nz * d)) w.faces++; } return w.faces; }; // how much lot or street the wall looks onto
   const placeLevel = (w, t, width) => { const c = place(w, t, width); if (c === null || level(w, c, width)) return c; w.used.pop(); return null; };
-  const bays = [], pois = POIS.filter(p => SHOP_TYPES.has(p.type));
+  const bays = [], pois = POIS.filter(p => SHOP_TYPES.has(p.type)); pois.push(...mapped(pois));
   // centres: the stores in them, linked within 150 m; a building belongs to the centre of the stores in or by it
   const grid = new Map(), key = (x, z) => Math.floor(x / 200) * 100000 + Math.floor(z / 200);
   for (const B of blds) { const k = key(B.cx, B.cz); let a = grid.get(k); if (!a) grid.set(k, a = []); a.push(B); }
@@ -101,7 +112,7 @@ export function planShops({ BLD, POIS, isRetail, other, heightAt, open = () => t
   for (const p of pois) {
     let best = null, bd = 25; if (near(p.x, p.z, 80).some(B => B.plan.type === 'bigbox' && pip(p.x, p.z, B.flat))) continue; // inside a big box: that store's
     for (const B of near(p.x, p.z, 80)) { if (B.plan.type === 'bigbox') continue; let d = pip(p.x, p.z, B.flat) ? 0 : 1e9; if (d) for (const w of W.get(B)) { const t = Math.max(0, Math.min(w.L, (p.x - w.ax) * w.ux + (p.z - w.az) * w.uz)); d = Math.min(d, Math.hypot(p.x - w.ax - w.ux * t, p.z - w.az - w.uz * t)); } if (d < bd) { bd = d; best = B; } }
-    if (best) { let a = tenants.get(best); if (!a) tenants.set(best, a = []); a.push({ p, cat: catOf(p.name, p.type) }); }
+    if (best) { let a = tenants.get(best); if (!a) tenants.set(best, a = []); a.push({ p, cat: p.cat || catOf(p.name, p.type) }); }
   }
   const busy = new Map(); for (const p of pois) for (const B of near(p.x, p.z, 90)) if (Math.hypot(B.cx - p.x, B.cz - p.z) < 90) busy.set(B, (busy.get(B) || 0) + 1); // in a shopping centre: two stores mapped close by
   for (const B of blds) {
@@ -329,7 +340,7 @@ export function buildShops(o) {
   const isOpen = (s, hour) => s.type === 'cinema' ? hour >= 10 || hour < 0.5 : s.cat === 'bank' ? hour >= 9 && hour < 17 : s.type === 'fast_food' || s.cat === 'cafe' || s.cat === 'sweets' ? hour >= 6 && hour < 22 : s.cat === 'liquor' ? hour >= 7 || hour < 1 : hour >= 9.5 && hour < 21;
   let t = 0;
   return {
-    center: PLAZA_CENTER, stores, PLAN,
+    center: PLAZA_CENTER, stores, PLAN, isOpen: s => isOpen(s, o.hour()),
     update(f, nightAmt) {
       night.v = nightAmt;
       if ((t -= 1) <= 0) { t = 20; for (const C of PLAN.centres) { const d = Math.hypot(f.x - C.x, f.z - C.z); if (!C.built && d < 900) buildCentre(C); else if (C.built && d > 1500) dropCentre(C); } }
