@@ -4162,7 +4162,7 @@ async function plantNature() {
     const gravelCard = await groundCard(THREE, gltfLoader, renderer).catch(() => null); // gravel, stones and twigs for the bare ground (phplants.js)
     const cards = await loadCards(THREE, undefined, { tall: tallCard, lawn: lawnCard, gravel: gravelCard }).catch(e => { console.warn('[nature] scanned grass cards', e); return null; });
     const before = new Set(scene.children);
-    const standAt = (x, z) => PHS.groundAt(x, z) ?? groundAt(x, z); NATURE.gc = new GroundCover(THREE, scene, NATURE.cover, standAt, NATURE.U, { quality: GRASS_Q, cards, mowAt: (x, z) => { if (onPaving(x, z) || (GARS && GARS.floorAt(x, z) !== null)) return -0.3; const h = houseAt(x, z); return h >= 2 ? 0.26 : h ? 0.55 : COAST_SHORT[biomeAt(x, z)] || 1; } }); // (short toward the sea)
+    const standAt = (x, z) => PHS.groundAt(x, z) ?? groundAt(x, z); NATURE.gc = new GroundCover(THREE, scene, NATURE.cover, standAt, NATURE.U, { quality: GRASS_Q, cards, mowAt: (x, z) => { if (onPaving(x, z) || (GARS && GARS.floorAt(x, z) !== null) || !NATURE.paint && (inParkingLot(x, z) || offLimits(x, z, -0.2))) return -0.3; /* (paint.js says it of lots and lanes; on low there is none, and grass stood on their asphalt) */ const h = houseAt(x, z); return h >= 2 ? 0.26 : h ? 0.55 : COAST_SHORT[biomeAt(x, z)] || 1; } }); // (short toward the sea)
     const gcNew = sceneSince(before); for (const m of gcNew) m.visible = false; await showCompiled(gcNew.map(m => (m.visible = true, m)));
     const C = NATURE.cover; setGroundLand(TX.ground, C.landTex, [C.x0, C.z0, C.sx, C.sz]); // lawns and dry gardens in the ground itself
     // the same for the outer world, tile by tile as their photos come in (src/nature/landcover.js): grass and brush everywhere, not only here
