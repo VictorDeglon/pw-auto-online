@@ -11,6 +11,12 @@
   window.__MEM = (min = 4, most = 40) => [...live].filter(e => e[1] > min * 1048576).sort((a, b) => b[1] - a[1]).slice(0, most).map(([k, v]) => (v / 1048576).toFixed(0).padStart(5) + ' MB  ' + k).join('\n');
 })();</script>
 <script>
+{ // a file of the game's that doesn't come through is asked for again, twice: one lost download took every road's and wall's surface with it, and the roads went glaring white
+  const get = self.fetch.bind(self);
+  self.fetch = async (u, o) => { for (let i = 0; ; i++) try { return await get(u, o); } catch (e) { if (i > 1 || !(e instanceof TypeError) || o && o.body || new URL(u && u.url || u, location.href).origin !== location.origin) throw e; await new Promise(r => setTimeout(r, 400 * 3 ** i)); } };
+}
+</script>
+<script>
 // Asset packs (sw.js, tools/packs/README.md): the game's files are kept on this computer once downloaded. This starts
 // the service worker, tells it where the packs are (nakama.json "assets", written at deploy time), streams the loading
 // screen's pack and only then loads the map data, so a first visit gets that from the asset host too. Without service

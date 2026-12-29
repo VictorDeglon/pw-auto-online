@@ -28,7 +28,8 @@ export const ROLE = { side: 0, front: 1, back: 2 };
 const SETS = ['asphalt', 'asphalt_old', 'concrete', 'concrete_stain', 'stucco', 'stucco_rough', 'tiltup', 'brick', 'siding',
   'roof_clay', 'roof_tile', 'roof_flat', 'gravel', 'trail', 'wood', 'dg'];
 export async function loadSurfaces(THREE, loadTex, base = 'assets/pbr/') {
-  const T = {};
+  const T = {}, STAND = { c: [118, 113, 106], n: [128, 128, 255], arm: [255, 225, 0] }, load = loadTex; // STAND: what a picture that is lost looks like (dusty grey, flat, dull), so the others are still used
+  loadTex = (url, srgb) => load(url, srgb).then(t => { if (t) return t; t = new THREE.DataTexture(new Uint8Array([...STAND[/_(\w+)\.webp$/.exec(url)?.[1].split('_').pop()] || [128, 128, 128], 255]), 1, 1); t.wrapS = t.wrapT = THREE.RepeatWrapping; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t; });
   await Promise.all([...SETS.flatMap(n => [['c', true], ['n', false], ['arm', false]].map(([k, srgb]) =>
     loadTex(`${base}${n}_${k}.webp`, srgb).then(t => { (T[n] || (T[n] = {}))[k] = t; }))),
     loadTex(`${base}wear.webp`, false).then(t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; T.wear = { c: t }; }),
