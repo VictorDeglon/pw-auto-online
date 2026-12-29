@@ -735,7 +735,7 @@ import { createPilot, BOATS as BOAT_STATS } from './src/pilot.js';
 import { groveTrees, inGrove, GROVES } from './src/world/groves.js'; // the avocado and citrus rows
 import { medianGround, medianPlants } from './src/nature/medians.js'; // the divided roads' planted medians
 import { bankPlants } from './src/nature/banks.js'; // what holds the slopes beside the main roads
-import { createTowns, townGrade, townOpen, townYard, townDraw, townCol, townFar, townBlocks, townLook, townPlan, townSkips, townPlants, townRebuilt, townThings, townClears, townPaint, townLots, townStands, townPools, townCut, townDress, townMess, townKeeps, townFloored, townOwn, TOWNS } from './src/world/towns/index.js'; // each town's own houses, plants and landmarks, one file a town
+import { groundWatch } from './src/world/towns/settled.js'; import { createTowns, townGrade, townOpen, townYard, townDraw, townCol, townFar, townBlocks, townLook, townPlan, townSkips, townPlants, townRebuilt, townThings, townClears, townPaint, townLots, townStands, townPools, townCut, townDress, townMess, townKeeps, townFloored, townOwn, TOWNS } from './src/world/towns/index.js'; // each town's own houses, plants and landmarks, one file a town
 import { createEntries } from './src/world/entries.js'; // a neighbourhood's name where its street leaves the main road; the avocado stall
 import { buildWaterworks, onWorks, inWorks } from './src/world/waterworks.js'; // the plant above the school: tanks, basins, the covered reservoir
 import { createContact } from './src/world/contact.js'; // the dark patch under cars and people
@@ -8523,7 +8523,7 @@ function updateHold() {
   const H = worldHold; if (!H) return;
   const v = player.inCar, y = heightAt(H.x, H.z) + 2, b = OUTER.building, at = OUTER.preps.length + '|' + (b && b.k + b.work) + '|' + lazyQueue.length; if (at !== H.seen) { H.seen = at; H.at = performance.now(); }
   if (v) { v.pos.set(H.x, y, H.z); v.vel.set(0, 0); player.pos.copy(v.pos); } else { player.pos.set(H.x, y, H.z); player.air = 0; }
-  if (OUTER.builtAt(H.x, H.z) && areaBuilt(H.x, H.z, 150)) { worldHold = null; COVER.hide(); H.then(); }
+  if (OUTER.builtAt(H.x, H.z) && areaBuilt(H.x, H.z, 150) && (!TOWNSIDE || TOWNSIDE.up(H.x, H.z, 120) || performance.now() - (H.land ||= performance.now()) > 5000)) { worldHold = null; COVER.hide(); H.then(); } // (and what stands right there: it is set down once the ground is)
   else if (performance.now() - H.at > (OUTER.building || OUTER.preps.length || lazyJob ? HOLD_MAX : HOLD_MS)) {
     worldHold = null; COVER.hide(); player.pos.set(...H.from); player.air = 0; if (v) { v.pos.set(...H.from); settleCar(v); player.pos.copy(v.pos); }
     notify('That part of the map isn’t loading. You’re back where you were.', 'red', 5000);
@@ -10962,7 +10962,7 @@ let GROUND_P = null, GROUND_IN = null; // (layGround)
   }
   progress('Building Poway High…'); if (phsCtx.K) await PHS.loadPHS(phsCtx); // PHS
   if (SURF && SURF.T.wear && GFX.id !== 'potato') { LFIELD = createLampField(THREE, scene, { wear: { value: SURF.T.wear.c }, night: SURF.U.uNight, time: LAMPS.U.uLampT }); const SL = PHS.state.lamps; if (SL) { LFIELD.add('jelly', SL.jelly); LFIELD.add('flood', SL.flood); for (const q of SL.pitches) LFIELD.pitch(q, heightAt, SL.flood); } }
-  if (SETKIT) TOWNSIDE = createTowns({ THREE, scene, K: SETKIT, ROOMS, heightAt, addPoly, polyCount: () => polys.length, polys: () => polys, dropPolys, who: townWho, sound: townSound, night: SURF.U.uNight, lamps: () => LFIELD, water: (x, z) => { const q = LAKE_LAND && LAKE_LAND.at(x, z); return q && q.L ? { d: q.d, y: q.L.y } : null; }, ready: (x, z) => inCorePhoto(x, z) || !OUTER.ready || !!OUTER.meshAt(x, z), more: () => ({ walk: SURF.side, sea: OUTER.seaLevel(), waves: WATER && WATER.waves, ...(COAST ? COAST.more() : null) }) });
+  if (SETKIT) TOWNSIDE = createTowns({ THREE, scene, K: SETKIT, ROOMS, heightAt, addPoly, polyCount: () => polys.length, polys: () => polys, dropPolys, who: townWho, sound: townSound, night: SURF.U.uNight, lamps: () => LFIELD, water: (x, z) => { const q = LAKE_LAND && LAKE_LAND.at(x, z); return q && q.L ? { d: q.d, y: q.L.y } : null; }, ready: groundWatch({ outer: () => OUTER, core: (x, z) => inCorePhoto(x, z), focus: focusPos, view: () => GFX.view }), hurry: () => !!worldHold, more: () => ({ walk: SURF.side, sea: OUTER.seaLevel(), waves: WATER && WATER.waves, ...(COAST ? COAST.more() : null) }) });
   if (KIT_REACH && WALLARR && SURF && SURF.T.wear) HOMES = createHomes({ THREE, scene, ROOMS, people: homePeople(), locks: homeLocks(), addPoly, polys, heightAt, block: k => theKit().geo(k) || theKit().geo('door6'), mat: () => HOME_MAT ||= blockMaterial({ value: SURF.T.wear.c }, SURF.U.uNight, LAMPS && LAMPS.U.uLampT), sound: doorSound });
   try { buildCampusFrontage(); } catch (e) { console.warn('[campus] frontage', e); }
   prepMapImages();
