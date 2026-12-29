@@ -46,7 +46,7 @@ Leaves are 8 scanned sprigs and 5 drawn blades on one sheet; they sway. Close be
 - The eight nearest lamps are real lights (`lamplight.js`): every material the kit builds takes them through its own reflection (`lit`), so relief shows. Its `KIND` table holds how bright each kind is. A wall lantern's light stands 42 cm off its wall, or it would only graze it. The game's own ground can't take them.
 - Light from lamps farther off, and on the game's own ground (`land: 1`), is `Y.wash` sheets, added to what is there: `Y.pour` over the floor under a lamp, `Y.beam` on the wall it hangs on (it fades out before its own edge). Keep a sheet within a centimetre of the floor and its depth offset small: both draw it over the foot of whatever stands behind it. They add up: under a row of lamps keep each near 0.13, a wall near 0.3.
 - Geometry kept from one place to the next has `userData.shared`, or the game frees it as you leave.
-- `storage.js`: two yards of self-storage (`storeClear`: their ground), what waits there for summer, and six metal sheds.
+- `storage.js`: two yards of self-storage (`storeClear`: their ground), what waits there for summer, and eight metal sheds.
 - `school.js`: the schools, 60 buildings and their covered walks, and the fire station (footprints: `schooldata.js`), the courts between them; the five little brown-roofed ones by the mission kit.
 - `stadium.js`: the high school's track, field and stands; `stadiumLand` makes the ground under them level (`land` in `ring.js`).
 - `belvedere.js`: the open pavilion behind the town centre's name (footprint 16205).
