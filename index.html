@@ -4428,7 +4428,7 @@ function* paveCornerSteps(c) {
 // concrete when it's narrow and planted when it's wide; a freeway's gets a concrete barrier down the middle (solid to
 // cars) on a paved strip, or on dirt when it's wide; out in the country plain dirt
 // the asphalt across a divided road where its median stops for a street (src/world/roadsurface.js fills), a hair under the street's own
-function paveFill(f) { const s = f[f.length >> 1], ch = chunkAt((s[0] + s[2]) / 2, (s[1] + s[3]) / 2); for (let k = 0; k + 1 < f.length; k++) { const a = f[k], b = f[k + 1], w = Math.hypot(a[2] - a[0], a[3] - a[1]) / 7, l = Math.hypot(b[0] - a[0], b[1] - a[1]) / 7; groundTri(ch.road, a[0], a[1], b[0], b[1], b[2], b[3], ROAD_TOP - 0.006, [1, 1, 1], [0, k * l], [0, k * l + l], [w, k * l + l]); groundTri(ch.road, a[0], a[1], b[2], b[3], a[2], a[3], ROAD_TOP - 0.006, [1, 1, 1], [0, k * l], [w, k * l + l], [w, k * l]); } if (f.gore) goreBars(f, f.gore, ch); }
+function paveFill(f) { const at = (x, z) => ROADS.besideCurb(drapeAt, x, z), s = f[f.length >> 1], ch = chunkAt((s[0] + s[2]) / 2, (s[1] + s[3]) / 2); for (let k = 0; k + 1 < f.length; k++) { const a = f[k], b = f[k + 1], w = Math.hypot(a[2] - a[0], a[3] - a[1]) / 7, l = Math.hypot(b[0] - a[0], b[1] - a[1]) / 7; groundTri(ch.road, a[0], a[1], b[0], b[1], b[2], b[3], ROAD_TOP - 0.006, [1, 1, 1], [0, k * l], [0, k * l + l], [w, k * l + l], at); groundTri(ch.road, a[0], a[1], b[2], b[3], a[2], a[3], ROAD_TOP - 0.006, [1, 1, 1], [0, k * l], [w, k * l + l], [w, k * l], at); } if (f.gore) goreBars(f, f.gore, ch); }
 // the wedge between a freeway and its ramp: a white bar every six metres, bent toward the traffic coming at it. rows: [Lx, Lz, Rx, Rz] across it; dir: the way the traffic runs
 function goreBars(rows, dir, ch) {
   const M = rows.map(q => [(q[0] + q[2]) / 2, (q[1] + q[3]) / 2]), C = [0.88, 0.88, 0.85]; let left = 2;
@@ -4443,7 +4443,7 @@ function paveMedian(m) {
   const top = fwy ? (narrow || m.most < 6 ? ch.road : ch.path) : !m.town ? ch.path : narrow || !SURF ? ch.side : ch.trail;
   const col = top === ch.side ? [0.74, 0.73, 0.69] : top === ch.road ? [1, 1, 1] : top === ch.trail ? medianGround(m).tint : fwy ? [0.74, 0.61, 0.46] : [1, 1, 1], lift = top === ch.road ? ROAD_TOP : 0.064;
   const S = [0]; for (let k = 1; k < n; k++) S.push(S[k - 1] + Math.hypot(L[k * 2] - L[k * 2 - 2], L[k * 2 + 1] - L[k * 2 - 1]));
-  const ins = (k, chain, e) => { const o = chain === L ? R : L, dx = o[k * 2] - chain[k * 2], dz = o[k * 2 + 1] - chain[k * 2 + 1], l = Math.hypot(dx, dz) || 1; return [chain[k * 2] + dx / l * e, chain[k * 2 + 1] + dz / l * e]; };
+  const ins = (k, chain, e) => ROADS.medianIn(chain, chain === L ? R : L, k, e);
   const GR = [], edge = m.town && !fwy ? (narrow ? MCURB : 0.26) : 0; // the curbs' tops: a concrete band along each edge of a planted median
   for (let k = 0; k < n - 1; k++) {
     const a = ins(k, L, edge), b = ins(k + 1, L, edge), c = ins(k + 1, R, edge), d = ins(k, R, edge);
@@ -4454,11 +4454,11 @@ function paveMedian(m) {
     if (edge > MCURB) for (const [ch0, e0, e1] of [[L, MCURB, edge], [R, MCURB, edge]]) { const p0 = ins(k, ch0, e0), p1 = ins(k + 1, ch0, e0), p2 = ins(k + 1, ch0, e1), p3 = ins(k, ch0, e1); groundTri(ch.side, p0[0], p0[1], p1[0], p1[1], p2[0], p2[1], 0.066, WALK_C, [0.05, S[k]], [0.05, S[k + 1]], [0.18, S[k + 1]]); groundTri(ch.side, p0[0], p0[1], p2[0], p2[1], p3[0], p3[1], 0.066, WALK_C, [0.05, S[k]], [0.18, S[k + 1]], [0.18, S[k]]); }
   }
   if (m.town && !fwy) { // the curb faces, from each carriageway's gutter up to the median's top
-    const out = (k, chain) => { let x = 0, z = 0; for (const j of [k - 1, k]) { if (j < 0 || j > n - 2) continue; const u = chain[j * 2 + 2] - chain[j * 2], v = chain[j * 2 + 3] - chain[j * 2 + 1], l = Math.hypot(u, v) || 1; x += v / l; z -= u / l; } const o = chain === L ? R : L, l = Math.hypot(x, z) || 1, s = (chain[k * 2] - o[k * 2]) * x + (chain[k * 2 + 1] - o[k * 2 + 1]) * z < 0 ? -1 : 1; return [x / l * s, z / l * s]; }; // which way the curb looks at point k: the mean of its two faces
+    const foot = (k, chain) => { const y = e => { const p = ins(k, chain, e); return drapeAt(p[0], p[1]); }, h = y(-0.1), l = Math.min(y(-0.3), y(-0.5)); return h - l > 0.08 ? l : h; }; // (round a median's end a hand's width outside can still read as high as its top: the curb was gone there)
     for (const chain of [L, R]) for (let k = 0; k < n - 1; k++) {
-      const a = [chain[k * 2], chain[k * 2 + 1]], b = [chain[k * 2 + 2], chain[k * 2 + 3]], at = ins(k, chain, MCURB), bt = ins(k + 1, chain, MCURB), ai = ins(k, chain, MCURB + 0.03), bi = ins(k + 1, chain, MCURB + 0.03), ao = ins(k, chain, -0.1), bo = ins(k + 1, chain, -0.1);
-      const ta = drapeAt(ai[0], ai[1]) + 0.0655, tb = drapeAt(bi[0], bi[1]) + 0.0655, ba = Math.min(ta - 0.02, drapeAt(ao[0], ao[1]) + ROAD_TOP - 0.02), bb = Math.min(tb - 0.02, drapeAt(bo[0], bo[1]) + ROAD_TOP - 0.02);
-      const oa = out(k, chain), ob = out(k + 1, chain), na = faceN(oa[0], oa[1], MCURB, ta - ba), nb = faceN(ob[0], ob[1], MCURB, tb - bb), a3 = [a[0], ba, a[1]], b3 = [bt[0], tb, bt[1]]; // outward: towards the carriageway
+      const a = [chain[k * 2], chain[k * 2 + 1]], b = [chain[k * 2 + 2], chain[k * 2 + 3]], at = ins(k, chain, MCURB), bt = ins(k + 1, chain, MCURB), ai = ins(k, chain, MCURB + 0.03), bi = ins(k + 1, chain, MCURB + 0.03);
+      const ta = drapeAt(ai[0], ai[1]) + 0.0655, tb = drapeAt(bi[0], bi[1]) + 0.0655, ba = Math.min(ta - 0.02, foot(k, chain) + ROAD_TOP - 0.02), bb = Math.min(tb - 0.02, foot(k + 1, chain) + ROAD_TOP - 0.02);
+      const na = faceN(at[2], at[3], MCURB, ta - ba), nb = faceN(bt[2], bt[3], MCURB, tb - bb), a3 = [a[0], ba, a[1]], b3 = [bt[0], tb, bt[1]]; // outward: towards the carriageway
       triRound(ch.side, a3, [b[0], bb, b[1]], b3, CURB_C, [-3, S[k]], [-3, S[k + 1]], [-2, S[k + 1]], na, nb, nb); triRound(ch.side, a3, b3, [at[0], ta, at[1]], CURB_C, [-3, S[k]], [-2, S[k + 1]], [-2, S[k]], na, nb, na);
     }
   }
