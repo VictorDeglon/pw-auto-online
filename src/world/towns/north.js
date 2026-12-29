@@ -25,7 +25,7 @@ const clear = [...lakeClear(), ...shoreClear(), ...damClear(), ...woodsonClear()
 export default {
   id: 'north', boxes: [[-1600, -5600, 100, -3500], [-1600, -8400, 1300, -5600], [1300, -7000, 7500, -4200], [2400, -4200, 5400, -600], [2200, 1300, 6500, 3300]],
   regions: ['green-valley', 'valle-verde', 'lake-poway', 'iron-mountain', 'blue-sky', 'mt-woodson', 'sycamore', 'ramona', 'julian', 'palomar', 'cuyamaca', 'alpine', 'lakeside', 'fallbrook', 'valley-center', 'safari-park', 'lake-hodges', 'mission-trails', 'backcountry', 'county'],
-  look, plan,
+  look, plan, fit: true,
   skip: (flat, cx, cz) => lakeSkips(cx, cz) || backSkips(cx, cz) || roofSkips(cx, cz),
   land: damLand, lakes: damLakes,
   clear: [...clear, ...viewClear()],
