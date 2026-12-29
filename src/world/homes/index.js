@@ -3,6 +3,7 @@
 // between the rooms open ahead of you. Its walls stop you and its floors carry you, a car in the garage too. Two at most are open; one closes when you have left. The same house has the
 // same rooms for everybody online; whether its doors stand open is your own business.
 //   moveIn(B, { f, y (its floor), front: { u, w, nu, nw, wide, k, c, two }, gate: { ... , kind } | null, was (its garage was drawn open), year, seed, house: () -> its plan })
+//     or, for a flat in a bigger building (../anydoor.js): plan: () -> what fromTract gives, area: { x, z (its middle along the wall and in from it), hu, hv }: only that much of the building's mass lets go
 //   const HOMES = createHomes({ THREE, scene, ROOMS, addPoly, polys, heightAt, block: name -> geometry, mat: () -> the blocks' material, sound(kind, x, y, z) })
 //   HOMES.update(dt, { x, y, z, car, speed })   HOMES.floorAt(x, z, y) -> height or null (y: how high whoever asks stands; left out: downstairs)
 //   HOMES.roomAt(x, z, y)   HOMES.view(R, x, z, y) -> { key, lo, hi, slope }, HOMES.same(R, key, x, z, y): the room the camera keeps to
@@ -21,7 +22,7 @@ export function createHomes(o) {
   const place = (h, q) => q.p ||= W(h, q.u, q.w), way = (h, q) => q.n ||= D(h, q.nu, q.nw);
 
   function* build(h) {
-    const H = h.house(), q0 = fromTract(H, 0.15), A = planHome(q0); if (!A) return null; yield; const S = yield* stairOf(A, H, q0, 0.15); if (S) A.stair = S.st; yield; const seed = Math.abs(Math.round(h.B.cx * 7 + h.B.cz * 13)) + 1, q = homeRoom(A, { seed, year: h.year });
+    const H = h.plan ? null : h.house(), q0 = H ? fromTract(H, 0.15) : h.plan(), A = planHome(q0); if (!A) return null; yield; const S = H ? yield* stairOf(A, H, q0, 0.15) : null; if (S) A.stair = S.st; yield; const seed = Math.abs(Math.round(h.B.cx * 7 + h.B.cz * 13)) + 1, q = homeRoom(A, { seed, year: h.year });
     const c0 = W(h, q0.u0, q0.w0), P = (x, z) => [c0[0] + h.f.tx * x - h.f.ox * z, c0[1] + h.f.tz * x - h.f.oz * z];
     for (let x = 0.4; x < A.W; x += 1) for (let z = 0.4; z < A.D; z += 1) if (A.inside(x, z)) { const p = P(x, z), low = A.gar && A.roomAt(x, z) === A.gar.room ? GAR_Y : 0; if (o.heightAt(p[0], p[1]) > h.y + low - 0.015) return null; } // the hill comes up through its floor
     const R = { h, A, P, look: q.look, W: A.W, D: A.D, fy: h.y, seed, up: S && { A: S.A, du: S.du, dw: S.dw, rise: S.rise, room: null, P: (x, z) => P(x + S.du, z + S.dw) } }; const m = roomMatrix(THREE, [c0[0], h.y, c0[1]], h.f.tx, h.f.tz, h.f.ox, h.f.oz); R.room = yield* ROOMS.build({ ...q, matrix: m }); yield; doors(R); return R;
@@ -62,12 +63,12 @@ export function createHomes(o) {
   function show(R) {
     const { h } = R; if (h.B.dead || h.B.gone) { free(R); return; } scene.add(R.room.group); R.room.group.updateMatrixWorld(true); for (const p of R.parts) { scene.add(p.group); p.group.updateMatrixWorld(true); }
     if (h.ids) { for (const i of h.ids.all) polys[i].dead = false; R.front.id = h.ids.front; if (R.gate) R.gate.id = h.ids.gate; } else { const all = walls(R); h.ids = { all, front: R.front.id, gate: R.gate ? R.gate.id : -1 }; } // (kept for the next time)
-    const BP = polys[h.B.poly]; if (BP) BP.dead = true; R.open = openings(R); open.push(R); setOpenings(open.map(R => R.open)); }
+    const BP = polys[h.B.poly]; if (BP && h.area) { const q = h.area, c = W(h, q.x, q.z - 0.55); (BP.cut || (BP.cut = [])).push(R.cut = { cx: c[0], cz: c[1], ux: h.f.tx, uz: h.f.tz, hu: q.hu + 0.1, hv: q.hv + 0.65 }); } else if (BP) BP.dead = true; R.open = openings(R); open.push(R); setOpenings(open.map(R => R.open)); }
   // the floor above comes and goes with you
   function showUp(R) { const U = R.up, { h } = R; if (!open.includes(R)) { U.room = U.new; freeUp(R, false); return; } U.room = U.new; U.new = null; scene.add(U.room.group); U.room.group.updateMatrixWorld(true); if (h.above) for (const i of h.above) polys[i].dead = false; else { h.above = []; for (const [x0, x1, z0, z1, y1] of U.room.solids) { o.addPoly([[x0, z0], [x1, z0], [x1, z1], [x0, z1]].flatMap(([x, z]) => U.P(x, z)), h.y + U.rise, h.y + U.rise + y1); const i = polys.length - 1; polys[i].deck = true; h.above.push(i); } } if (h.foot >= 0) polys[h.foot].dead = true; R.open = openings(R); setOpenings(open.map(R => R.open)); }
   function freeUp(R, again = true) { const U = R.up; if (!U || !U.room) return; for (const d of U.inner || []) d.pr.free(); ROOMS.free(U.room); U.room = U.inner = null; for (const i of R.h.above || []) polys[i].dead = true; if (!again) return; if (R.h.foot >= 0) polys[R.h.foot].dead = false; R.open = openings(R); setOpenings(open.map(R => R.open)); }
   function free(R) { for (const p of R.parts || []) p.free(); for (const b of R.front ? R.front.back : []) b.pr.free(); for (const d of R.inner || []) d.pr.free(); ROOMS.free(R.room); }
-  function close(R) { if (job && job.up === R) job = null; freeUp(R, false); free(R); for (const i of R.h.ids.all) polys[i].dead = true; const BP = polys[R.h.B.poly]; if (BP && !R.h.B.dead) BP.dead = false; open.splice(open.indexOf(R), 1); setOpenings(open.map(R => R.open)); }
+  function close(R) { if (job && job.up === R) job = null; freeUp(R, false); free(R); for (const i of R.h.ids.all) polys[i].dead = true; const BP = polys[R.h.B.poly]; if (BP && R.cut) BP.cut = BP.cut.filter(c => c !== R.cut); else if (BP && !R.h.B.dead) BP.dead = false; open.splice(open.indexOf(R), 1); setOpenings(open.map(R => R.open)); }
   const drop = () => { if (job && job.R) free(job.R); job = null; };
   const local = (R, x, z) => { const c = R.P(0, 0), a = x - c[0], b = z - c[1], f = R.h.f; return [a * f.tx + b * f.tz, -(a * f.ox + b * f.oz)]; };
   const within = (R, x, z, m = 0) => { const [u, v] = local(R, x, z); return u > -m && u < R.W + m && v > -m && v < R.D + m && (R.A.inside(u, v) || (m > 0 && [[-m, 0], [m, 0], [0, -m], [0, m]].some(([a, b]) => R.A.inside(u + a, v + b)))); };

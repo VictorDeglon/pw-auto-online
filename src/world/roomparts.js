@@ -3,7 +3,7 @@
 // Every piece is made about its own middle on the floor with its front toward -z; K.at(x, z, turn, fn) puts it in the room: 0 looks at the
 // glass, 1 to the right, 2 into the room, 3 to the left.
 //   K.box / rbox / cyl / lathe / tube / surf / print     draw (and block the light, if they're big enough to)
-//   K.solid(x0, x1, z0, z1, h)   what you walk into       K.lamp(x, y, z, p)   a warm lamp's light       K.pane(...)   clear glass
+//   K.solid(x0, x1, z0, z1, h)   what you walk into   K.spot(what, x, z)   what can be done there       K.lamp(x, y, z, p)   a warm lamp's light       K.pane(...)   clear glass
 //   K.pendant, sconce, troffer, trackHead, downlight, paperLantern   the lamps (roomlamps.js)
 //   K.chair, stool, table, booth, sofa (roomseats.js)   K.plant, trailer, potted, vase, pot (roomplants.js)   K.show, showLean, screen (roomscreens.js)
 //   K.counter, till, espresso, pastries, cooler, range ...   the pieces     K.outlet, switch, thermostat, nails, guard   what's on the walls
@@ -32,6 +32,7 @@ export function createKit(o) {
   K.cyl = (x, z, y0, y1, rad, c, seg, q) => { M.cyl(x, z, y0, y1, rad, c, seg, q); if (rad > 0.09) K.occlude(x - rad * 0.8, x + rad * 0.8, y0, y1, z - rad * 0.8, z + rad * 0.8); };
   for (const k of ['lathe', 'tube', 'surf', 'quad', 'print', 'lean', 'face']) K[k] = (...a) => M[k](...a);
   K.solid = (x0, x1, z0, z1, h = 2.6) => solids.push([...room(x0, x1, z0, z1), h]);
+  K.spots = []; K.spot = (what, x = 0, z = 0) => K.spots.push({ what, x: M.wx(x, z), z: M.wz(x, z) }); // somebody standing here can do something (src/world/errands.js)
   K.lamp = (x, y, z, p = 0.5) => lamps.push({ x: M.wx(x, z), y: y + M.oy, z: M.wz(x, z), p: p * (K.burn ?? 1), g: 2 });
   // no copies: one of a row put down by hand. d: metres out of line, a: radians turned, k: how far its colour has strayed
   K.loose = (fn, q = {}) => { let v; const t = M.tint, k = 1 + (r() - 0.5) * (q.k ?? 0.24), w = (r() - 0.5) * 0.07, d = q.d ?? 0.02; M.tint = [k * (1 + w), k, k * (1 - w)].map((v, i) => Math.sqrt(v) * (t ? t[i] : 1)); M.at((r() - 0.5) * 2 * d, 0, (r() - 0.5) * 2 * d, (r() - 0.5) * 2 * (q.a ?? 0.05), () => { v = fn(K); }); M.tint = t; return v; };
