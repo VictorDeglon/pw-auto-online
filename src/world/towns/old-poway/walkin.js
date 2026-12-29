@@ -5,9 +5,11 @@
 //   shell(P, flat, h) the building's outline, place metres, and C.solid's handle
 //   walkIns(C, P)     when the place stands (raise.js): two rooms at most, for whoever stands before them, built a little each frame, dropped when you've walked on. Modelled on ../ring/inside.js
 import { roomMatrix } from '../../rooms.js';
-import { FIT, LOOKS } from '../../roomtrades.js';
+import { FIT as TRADES, LOOKS as FINISH } from '../../roomtrades.js';
+import { PLACE_FIT, PLACE_LOOKS } from '../../roomplaces.js';
 import { skin } from '../../roommat.js';
 import { nook } from './inside.js';
+const FIT = { ...TRADES, ...PLACE_FIT }, LOOKS = { ...FINISH, ...PLACE_LOOKS }; // shops, and what isn't a shop: a clinic, a workshop, a lobby, a classroom
 const BACK = 0.17, PANE = -0.07, NEAR = 12, FAR = 21, MOST = 2, SLICE = 3, TALL = 0.012; // the room starts behind the frames; where its glass is; metres to build at, to let go at; ms a frame; its floor lies on the walk's slab
 export const note = (P, T) => { const o = P.px([0, 0, 0]), t = P.nx([1, 0, 0]), n = P.nx([0, 0, 1]); (P.WALK ||= []).push(Object.assign(T, { o, t: [t[0], t[2]], n: [n[0], n[2]] })); return T; };
 // a double door of glass in a wall with windows of its own (a restaurant, a bank): draws it, notes it. e: { x0, x1, x, w, h, col, frame, wins: [[middle, y, w, h]], name, fit, kind, walk, hw or h: its room's height } -> { T, stuck }
@@ -19,9 +21,8 @@ export const shell = (P, flat, h) => { const q = []; for (let i = 0; i < flat.le
 const NAMES = [[/pizza|slice|hearth|trattoria/, 'pizza'], [/taco|comal|chuy|brava|cantina|agave/, 'mexican'], [/ramen|noodle|koi|wok|thai(?!.*massage)|lemongrass|teriyaki/, 'asian'], [/curry|tandoor/, 'indian'], [/bbq|smoke ring|honeycomb|pancake|burger|grill|diner|coffee shop/, 'burger'], [/tavern|still|wing|taproom|lanes/, 'wings'], [/donut|scoop|bakery|candy/, 'sweets'], [/coffee|caf|kettle|bean|brew|tea/, 'cafe'], [/deli|sub|table|fig/, 'sandwich'],
   [/barber|haircut|clip/, 'barber'], [/nail/, 'nails'], [/massage|spa|tan &/, 'spa'], [/braid|brow|salon|hair/, 'salon'], [/bank|savings/, 'bank'], [/drug|pharmac/, 'pharmacy'], [/liquor|bottle|smokes/, 'liquor'], [/laundry|cleaner|alteration|stitch/, 'cleaners'], [/fresco|mercado|market|mart|grocer|feed|dollar/, 'market'], [/paws|aquarium|pets/, 'pets'], [/yoga|karate|dojo|barre|ballet|dance/, 'studio'], [/iron oak|fitness|gym/, 'fitness'], [/cell|phone/, 'phone'],
   [/dental|clinic|doctor|hospital|medical|veterinary|optical|vision/, 'clinic'], [/transmission|gearhead|auto|tire|repair|upholstery|smog|radiator|muffler/, 'works'], [/motel|inn\b|lodge/, 'lobby'], [/scholars|preschool/, 'classroom'], [/tax|travel|mail|parcel|keys|insurance|law|tails|realty/, 'office']];
-const UNTIL = { clinic: 'office', works: 'retail', lobby: 'office', classroom: 'office' }; // (a fit that isn't there)
-export const fitFor = T => { const has = k => FIT[k] ? k : UNTIL[k] || 'retail', n = String(T.name || '').toLowerCase(); if (T.fit) return has(T.fit); for (const [r, k] of NAMES) if (r.test(n)) return has(k); return { 1: 'cafe', 2: 'sandwich', 3: 'office', 4: 'salon' }[T.kind] || 'retail'; };
-const THIN = { mexican: 'pizza', salon: 'barber', burger: 'pizza', wings: 'pizza' }, DEEP = { market: 24, retail: 16, pharmacy: 20, fitness: 18, bank: 13, office: 13, studio: 15, nails: 11, barber: 10, phone: 9, liquor: 14 }; // one bay wide: laid out like these; how deep at most
+export const fitFor = T => { const has = k => FIT[k] ? k : 'retail', n = String(T.name || '').toLowerCase(); if (T.fit) return has(T.fit); for (const [r, k] of NAMES) if (r.test(n)) return has(k); return { 1: 'cafe', 2: 'sandwich', 3: 'office', 4: 'salon' }[T.kind] || 'retail'; };
+const THIN = { mexican: 'pizza', salon: 'barber', burger: 'pizza', wings: 'pizza' }, DEEP = { market: 24, retail: 16, pharmacy: 20, fitness: 18, bank: 13, office: 13, studio: 15, nails: 11, barber: 10, phone: 9, liquor: 14, clinic: 14, works: 18, lobby: 13, classroom: 12 }; // one bay wide: laid out like these; how deep at most
 
 const inside = (q, x, z) => { let c = false; for (let i = 0, n = q.length, j = n - 2; i < n; j = i, i += 2) if (q[i + 1] > z !== q[j + 1] > z && x < (q[j] - q[i]) * (z - q[i + 1]) / (q[j + 1] - q[i + 1]) + q[i]) c = !c; return c; };
 const V = (T, u, v) => [T.o[0] + T.t[0] * u - T.n[0] * v, T.o[2] + T.t[1] * u - T.n[1] * v]; // u along the front, v in from its face
