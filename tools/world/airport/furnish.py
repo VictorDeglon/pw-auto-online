@@ -8,7 +8,7 @@ from shapely.ops import unary_union as U
 # what each shop has on its shelves (src/world/towns/airport/goods.js CAT): 0 snacks and drinks, 1 books, 2 clothes, 3 electronics, 4 gifts, 5 glasses, 6 cards
 KIND = {'Harbor News': (1, 0, 1), 'Sandpiper Books': (1,), 'Tide & Thread': (2,), 'Longshore Market': (0,), 'Voltage': (3,), 'Cove Optics': (5,), 'Bluff & Bay': (2, 5, 4), 'Kelp Forest Gifts': (4, 4, 2), 'Mission Paper Co.': (6, 6, 1), 'Surfline Supply': (2, 2, 5), 'Old Mesa Market': (0,), 'Lantern Bay': (4, 6), 'Palomar Goods': (2, 4), 'Gull & Anchor': (2, 4, 0), 'Harbor Goods': (0, 4, 0)}
 SIZE = {'bench': (2.62, .72, .86), 'bench2': (2.62, 1.5, .86), 'desk': (2.5, .85, 1.12), 'counter': (1.8, .8, 1.08), 'kiosk': (.56, .5, 1.5), 'xray': (1.15, 8.6, 1.45), 'scan': (1.9, 1.2, 2.3), 'podium': (.75, .6, 1.12), 'shelf': (1.22, .46, 2.1), 'gond': (1.3, .92, 1.35), 'rack': (1.25, .62, 1.4), 'till': (1.7, .72, 1.02), 'fcount': (1.3, .82, 1.12), 'fback': (1.3, .62, 2.5), 'table': (.8, 1.9, .75), 'table4': (1.9, 1.9, .75), 'high': (.7, 1.5, 1.05), 'stall': (1.0, 1.62, 2.05), 'sink': (.86, .56, .88), 'urinal': (.8, .4, 1.25),
-        'belt': (13.0, 4.6, .95), 'plant': (1.7, .66, 1.9), 'pot': (.7, .7, 2.1), 'bin': (.95, .46, 1.15), 'col': (.84, .84, 9), 'armchair': (.86, .84, .98), 'vend': (.98, .84, 1.92), 'atm': (.62, .62, 1.55), 'charge': (2.4, .8, 1.06), 'fountain': (1.0, .42, 1.1), 'info': (2.6, 1.0, 1.1), 'tree': (2.6, 2.6, 5.0), 'stand': (2.6, 1.7, 2.6)}
+        'belt': (13.0, 4.6, .95), 'plant': (1.7, .66, 1.9), 'pot': (.7, .7, 2.1), 'bin': (.95, .46, 1.15), 'col': (.84, .84, 9), 'armchair': (.86, .84, .98), 'vend': (.98, .84, 1.92), 'atm': (.62, .62, 1.55), 'charge': (2.4, .8, 1.06), 'fountain': (1.0, .42, 1.1), 'info': (2.6, 1.0, 1.1), 'tree': (2.6, 2.6, 5.0), 'stand': (2.6, 1.7, 2.6), 'carts': (.8, 3.6, 1.35), 'cart': (.62, 1.08, 1.05), 'clean': (1.6, .6, 1.5), 'wet': (.34, .36, .67), 'boxes': (.9, .76, 1.6), 'wheel': (.72, 1.95, .95), 'pram': (.52, .95, 1.0), 'works': (2.4, 2.4, 2.4)}
 RUN_THROUGH = {'scan'}                                               # you walk through it: only its two sides stop you
 LANDSIDE = {61, 14724873, 14724574, 900, 1106486666, 71}
 def main(M, DRAW, ONLY=('t1', 't2')):
@@ -265,6 +265,7 @@ def main(M, DRAW, ONLY=('t1', 't2')):
                         if kind == 'seats': [put('bench2', x + ca * e, z - sa * e, ang, 1 + no % 2, room=room[i]) for e in (-2.35, 2.35)]; put('plant', x, z, ang, room=room[i])
                         elif kind == 'stand': put('stand', x, z, ang + (math.pi if no % 4 == 1 else 0), (no // 2) % 6, room=room[i])
                         else: put('tree', x, z, ang, room=room[i])
+            lived_in(L, reg, nb, front, edge, room, put, hang, H, doors, items, segs, [w for w in json.load(open(f'{M.ROOT}/data/towns/airport/shell.json'))[T]['walls'] if w[0] == L and w[1] == 0])
             # ---- on foot from the doors: every spot 0.4 m from what stops you
             f.update(occ=occ, items=items, segs=segs, doors=doors, hang=hang, room=room, H=H, nm=nm, hollow=hollow, GD=GD)
             fl = []
@@ -279,6 +280,67 @@ def main(M, DRAW, ONLY=('t1', 't2')):
         for L, w in enumerate(reach(T, F, S, LI, FE, M)): res['levels'][L].update(w)
         if DRAW: draw(T, F, S, LI, HO, DRAW)
         f = f'{M.ROOT}/data/towns/airport/{T}.json'; json.dump({'o': [-15200, 25200], 'lv': LV[T], **res}, open(f, 'w'), separators=(',', ':')); print(f'{T}.json', os.path.getsize(f) // 1024, 'KB')
+def lived_in(L, reg, nb, front, edge, room, put, hang, H, doors, items, segs, blind):
+    """what makes it a place in use: trolleys, a cleaner's cart, wet floors, deliveries, wheelchairs, a ceiling being seen to; and the walls that were bare: pictures, posters, notices, extinguishers"""
+    rg = np.random.default_rng(31); got = {}; gate = [d['p'] for d in doors if d['k'] == 'gate']
+    def on(p, a, b, w):                                                      # how far along a..b p lies, if it is on it with w / 2 to spare either way
+        D = math.hypot(b[0] - a[0], b[1] - a[1]) or 1; t = ((b[0] - a[0]) / D, (b[1] - a[1]) / D); s = (p[0] - a[0]) * t[0] + (p[1] - a[1]) * t[1]; return s if w / 2 - .05 < s < D - w / 2 + .05 and abs((p[0] - a[0]) * t[1] - (p[1] - a[1]) * t[0]) < .5 else None
+    def solid(p, w):                                                         # is there a wall behind it, from the floor up, without a doorway? (glass and open fronts carry nothing)
+        for q in segs:
+            if q['k'] not in ('W', 'W2', 'F') or q['h'][0] > 1: continue
+            s = on(p, q['a'], q['b'], w)
+            if s is not None and not any(c[0] < s + w / 2 + .1 and c[1] > s - w / 2 - .1 for c in q.get('c') or []) and (q['k'] != 'F' or any(on(p, b[2:4], b[4:6], w) is not None for b in blind)): return True
+        return False
+    def near(p, L_, r): return any(math.hypot(p[0] - q[0], p[1] - q[1]) < r for q in L_)
+    runs = {i: [(dd, u, v, edge.distance(Point((u[0] + v[0]) / 2, (u[1] + v[1]) / 2)) < .12) for j, vv in nb.get(i, {}).items() if j < 0 or front.get(j) not in (None, i) or reg[j][0] == 'tsa' for dd, u, v in vv if dd > 2.4] for i in range(len(reg))}
+    def wall(i, kind, n, pad=.12, *more):                                    # n of a kind with their backs to the walls of space i, wherever there is room
+        L_ = [q for q in runs[i] if q[0] > SIZE[kind][0] + .8]; ok = 0
+        for _ in range(n * 14):
+            if ok >= n or not L_: break
+            dd, u, v, _f = L_[int(rg.integers(0, len(L_)))]; w, dp = SIZE[kind][0], SIZE[kind][1] / 2 + .07; s = float(rg.uniform(w / 2 + .3, dd - w / 2 - .3)); t = ((v[0] - u[0]) / dd, (v[1] - u[1]) / dd); m = (-t[1], t[0]); p = (u[0] + t[0] * s + m[0] * dp, u[1] + t[1] * s + m[1] * dp)
+            if not near(p, gate, 3.2) and put(kind, *p, math.atan2(*m), *more, room=room[i], pad=pad): ok += 1
+        got[kind] = got.get(kind, 0) + ok
+    def about(i, kind, n, by, far, *more):                                   # n of a kind left beside something else, turned anyhow
+        S = [q for q in items if q[0] in by and room[i].contains(Point(q[1], q[2]))]; ok = 0
+        for _ in range(n * 16):
+            if ok >= n or not S: break
+            q = S[int(rg.integers(0, len(S)))]; a = float(rg.uniform(0, 6.283)); r = max(SIZE[q[0]][:2]) / 2 + float(rg.uniform(*far)); p = (q[1] + math.sin(a) * r, q[2] + math.cos(a) * r)
+            if not near(p, gate, 3.2) and put(kind, *p, float(rg.uniform(-3.14, 3.14)), *more, room=room[i], pad=.3): ok += 1
+        got[kind] = got.get(kind, 0) + ok
+    big = sorted((i for i, r in enumerate(reg) if r[0] == 'hall'), key=lambda i: -reg[i][1].area)
+    for i, r in enumerate(reg):
+        k, A = r[0], r[1].area; few = lambda every: int(A / every + rg.random())
+        if k in ('hall', 'bag', 'ticket'):
+            wall(i, 'wheel', few(1500)); wall(i, 'clean', few(1900)); wall(i, 'carts', few(1300) if L == 0 else few(5000)); about(i, 'cart', few(420), ('col', 'bench2', 'belt', 'plant', 'counter', 'bin'), (.35, 1.4), int(rg.integers(0, 3))); about(i, 'wet', few(1100), ('fountain', 'bin', 'vend', 'stand', 'plant'), (.7, 1.6)); wall(i, 'boxes', few(2600), .12, int(rg.integers(0, 3)))
+        elif k == 'gate': rg.random() < .6 and about(i, 'pram', 1, ('bench2', 'bench'), (.3, .8), int(rg.integers(0, 3))); rg.random() < .55 and about(i, 'cart', 1, ('bench2', 'col', 'charge'), (.3, 1.0), int(rg.integers(0, 3))); rg.random() < .5 and wall(i, 'wheel', 1)
+        elif k in ('shop', 'food', 'dine'): rg.random() < (.45 if k != 'dine' else 1) and wall(i, 'boxes', 1 if k != 'dine' else 2, .1, int(rg.integers(0, 3))); k == 'dine' and about(i, 'wet', 2, ('table', 'table4'), (.6, 1.3))
+        elif k == 'wc': rg.random() < .5 and about(i, 'wet', 1, ('sink', 'stall'), (.6, 1.2))
+    for i in big[:2]:                                                        # one ladder under an open ceiling
+        S = [q for q in items if q[0] == 'col' and room[i].contains(Point(q[1], q[2]))]; rg.shuffle(S)
+        for q in S:
+            if any(put('works', q[1] + math.sin(a) * 2.3, q[2] + math.cos(a) * 2.3, a, room=room[i], pad=.5) for a in np.arange(0, 6.2, .785)): got['works'] = got.get('works', 0) + 1; break
+    # the walls: no more than six metres of nothing
+    thick = [q for q in segs if q['k'] == 'W2' and any((e := on(((q['a'][0] + q['b'][0]) / 2, (q['a'][1] + q['b'][1]) / 2), b[2:4], b[4:6], 0)) is not None and math.hypot((q['a'][0] + q['b'][0]) / 2 - b[2] - (b[4] - b[2]) * e / math.dist(b[2:4], b[4:6]), (q['a'][1] + q['b'][1]) / 2 - b[3] - (b[5] - b[3]) * e / math.dist(b[2:4], b[4:6])) < .12 for b in blind)]  # (inside.js makes a wall that stands in the facade thicker)
+    low = [(q[1], q[2]) for q in items if q[0] in ('bin', 'charge')]; tall = [(q[1], q[2]) for q in items if q[0] in ('vend', 'atm', 'plant', 'pot', 'shelf', 'carts', 'tree', 'fountain')]; exts = []
+    WIDE = {'art': 5.0, 'ad': 2.3, 'pins': 1.6, 'ext': .4, 'case': 1.8}; TALL = tall; WIDE |= {'air': 9, 'shop': 5, 'food': 5, 'lounge': 5, 'wcsign': 1.2}; seen = [(h[1], h[2], h[3], WIDE[h[0]]) for h in hang if h[0] in ('ad', 'wcsign', 'shop', 'food', 'air', 'lounge')]
+    for i, r in enumerate(reg):
+        if r[0] not in ('hall', 'bag', 'gate', 'wait', 'dine', 'tsa', 'ticket'): continue
+        tall = [q for q in TALL if room[i].distance(Point(q)) < .1]
+        for dd, u, v, fa in runs[i]:
+            t = ((v[0] - u[0]) / dd, (v[1] - u[1]) / dd); m = (-t[1], t[0]); a = math.atan2(*m); s = 1.0 if dd < 4 else float(rg.uniform(1.2, 2.2)); last = None
+            def hang_at(s, ks):
+                o = .12 if any(on((u[0] + t[0] * s, u[1] + t[1] * s), q['a'], q['b'], .2) is not None for q in thick) else .06; p = (u[0] + t[0] * s + m[0] * o, u[1] + t[1] * s + m[1] * o); left = 2 * min(s, dd - s) - .2
+                if near(p, [d['p'] for d in doors], 2.2): return
+                ks = [k for k in ks if (k == 'ext' or WIDE[k] < left) and not (k == 'art' and H[i] < 4.4) and not (k == 'ext' and near(p, exts, 17)) and solid(p, WIDE[k]) and not near(p, tall, max(1.25, WIDE[k] / 2 + .65)) and not (k in ('ad', 'ext') and near(p, low, WIDE[k] / 2 + (.75 if k == 'ad' else 1.35))) and not any(math.hypot(p[0] - q[0], p[1] - q[1]) < (WIDE[k] + q[3]) / 2 + .3 for q in seen if math.cos(a - q[2]) > -.5)]  # (what hangs on the back of the same wall is in nobody's way)
+                if not ks: return
+                w = np.array([{'art': 3, 'ad': 3, 'pins': 1.4, 'ext': 1, 'case': 1.6}[k] for k in ks]); k = ks[int(rg.choice(len(ks), p=w / w.sum()))]
+                hang.append([k, round(p[0], 2), round(p[1], 2), round(a, 4), (got.get(k, 0) * 5 + i) % 12]); seen.append((*p, a, WIDE[k])); got[k] = got.get(k, 0) + 1; k == 'ext' and exts.append(p); return k
+            for q in np.arange(dd / 2 if dd < 16 else 5.5, dd - 2.6, 14):    # the big picture first, in the middle of a long wall
+                if rg.random() < .7: any(hang_at(q + e, ['art']) for e in (0, 1, -1, 2, -2))
+            while s < dd - .5:
+                k = hang_at(s, [k for k in ('ad', 'pins', 'ext', 'case') if k != last]); last = k or last; s += {'ad': 3.6, 'pins': 3.0, 'ext': 2.2, 'case': 3.4, None: .8}[k]
+    for j, h in enumerate([h for h in hang if h[0] == 'ad']): h[4] = j * 5 % 12             # (no poster next to its double)
+    print('   lived in', L, got)
 def hang_ways(f, ws, wide):
     """signs over the halls: at every spot the gates that lie beyond it, by the ways people walk to them, and where those ways turn next: straight on, left, right. On the back of each the way out."""
     GP = {d['id']: d['p'] for d in f['doors'] if d['k'] == 'gate'}; W = []
