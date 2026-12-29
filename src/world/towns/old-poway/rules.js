@@ -1,6 +1,8 @@
 // Old Poway by rule: which footprints of the map my own buildings replace, the ground they stand on, the car parks the map lacks, and what
 // the streets between them are made of: cottages round the old town, 1960s and 70s homes behind the shops, and along Poway Road a
 // different kind of small centre every block or so.
+import { PLAZA_LAND } from './plaza.js';
+import { PARK_LAND } from './parkgrounds.js';
 import MAP from './parkmap.js';
 import { BEDLAND } from './beds.js';
 import { LOOP, SPURS } from './rail.js';
@@ -24,11 +26,13 @@ const MINE = [[-1168.6, 564.7], [-1151, 570], [-133.5, -1172.3], [-171.6, -1128.
 MINE.push([-164.9, -140.9], [-61.3, -151.2], [-65.9, -135.1], [-142.7, -333.3]); // Midland Road's churches (midchurch.js)
 MINE.push([-491.3, -31.9], [-35.1, -90.4], [1046.9, 198.9], [1133.7, 479.2], [1329.3, 452.7], [1356.6, 450.4]); // the side streets' churches and the preschool (sidechurch.js)
 MINE.push([-1592.2, 472.7, 1]); // an outline of the shopping centre that stood here before the flats of 6373 and 6374
+MINE.push([-1286.3, 583.5], [-1316.3, 739.6], [-1298.2, 736.7]); // the park's shelter (parkgrounds.js), the swim center's north building (swimcenter.js)
 for (const k in ROADLOT) MINE.push([...ROADLOT[k].mid, 1]);
 export const skip = (flat, x, z) => { const m = MINE.find(m => Math.abs(m[0] - x) < 1.5 && Math.abs(m[1] - z) < 1.5); return m ? (m[2] ? 'solid' : true) : false; };
 
 // ---- what stands there: nobody parks in it, nothing grows through it
 export const STAND = [
+  ...PLAZA_LAND, ...PARK_LAND,
   ...DEALYARD,
   box(-503, -481, -39, -25), box(-47.5, -27, -100.5, -62), box(1016.5, 1075.5, 187, 212), box(1121, 1155, 466, 487), box(1319, 1339.5, 436, 471), box(1339.5, 1369.5, 441.5, 466), // the side streets'
   box(-191, -146, -156, -114.5), box(-85, -41.5, -162, -144.5), box(-86.5, -46, -142, -124.5), box(-155, -127, -352, -326), // Midland Road's churches
@@ -49,7 +53,7 @@ export const LOTS = [[-64, -1010, -46.5, -1010, -46.5, -940, -68, -940, -68, -85
 // ---- the streets between
 const pick = (r, list) => { let t = 0; for (const q of list) t += q[1]; r *= t; for (const [k, w] of list) if ((r -= w) <= 0) return k; return list[0][0]; };
 const hash = (a, b, c = 0) => { const s = Math.sin(a * 127.1 + b * 311.7 + c * 74.7) * 43758.5453; return s - Math.floor(s); };
-const oldTown = (x, z) => x > -420 && x < 130 && z > -1420 && z < -640, shopRow = (x, z) => { const t = (x + 3150) / 4150, c = x < -2560 ? 940 - (x + 3150) * 0.03 : x < -2160 ? 890 : x < -1720 ? 640 : 392; return t > 0 && t < 1.02 && Math.abs(z - c) < (x < -1720 ? 230 : 190); };
+export const oldTown = (x, z) => x > -420 && x < 130 && z > -1420 && z < -640, shopRow = (x, z) => { const t = (x + 3150) / 4150, c = x < -2560 ? 940 - (x + 3150) * 0.03 : x < -2160 ? 890 : x < -1720 ? 640 : 392; return t > 0 && t < 1.02 && Math.abs(z - c) < (x < -1720 ? 230 : 190); };
 // the kinds of small centre Poway Road is made of, and the years they come from; one kind to a stretch of about 130 m, never the same as next door
 const KINDS = ['arcade', 'mansard', 'box', 'sixties', 'timber', 'block'];
 const kindAt = (x, z) => { const i = Math.floor(x / 130), j = Math.floor((z + 60) / 170); let k = Math.floor(hash(i, j) * 6), a = Math.floor(hash(i - 1, j) * 6); if (a === k) k = (k + 1 + Math.floor(hash(i, j, 3) * 4)) % 6; return KINDS[k]; };
