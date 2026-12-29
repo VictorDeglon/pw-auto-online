@@ -20,8 +20,8 @@ control. One owner runs it, whatever you picked: `src/arrival.js`.
 ## The film before the game
 
 `src/story/opening.js` plays it in the cover's place, every time, from its start: its first picture is the menu's own. The world is built
-behind it, and `src/arrival.js` waits for its story to be told (`cover.done()`, 14.35 s in) before step 5, so you have control inside
-fifteen seconds of the click. In detail:
+behind it, and `src/arrival.js` waits for its story to be told (`cover.done()`, 35.2 s in) before step 5, so you have control about
+thirty-six seconds after the click. In detail:
 
 - **The world isn't ready yet:** the last picture, the town's sign, comes slowly nearer for as long as it takes. After 3.5 s it says what it's
   waiting for, with a **Back** button. You never see a half-built world.
@@ -29,11 +29,11 @@ fifteen seconds of the click. In detail:
   is. If it has to hold, the loading bar is at its foot. A server that asks for an account first keeps the plain loading screen.
 - **No film:** less motion asked for, a browser that can't play it, or a line too slow to have it within 2.5 s of the click: the plain cover.
 - **Sound:** the game's own goes down in 0.35 s and comes back over 2.2 s; the film's follows the volumes in Settings.
-- **The mouse** is taken on the click: fifteen seconds later the browser would want a fresh one. Letting go of it (Escape) is Back.
+- **The mouse** is taken on the click: half a minute later the browser would want a fresh one. Letting go of it (Escape) is Back.
 - The files are `assets/film/opening-*`; the page fetches the one that fits the screen once the menu is there. They are made by
-  `tools/story/film` (the coast road in Node, the range in a page, `sound.py`, `join.sh`).
+  `tools/story/film` (the menu's picture taken apart by `plates.py` and `dome.py`, the coast road in Node, the range in a page, our song *Bad Investment* cut by `song.py`, `sound.py`, `join.sh`).
 
-`node tools/story/openingview.mjs --film assets/film/opening-1080.webm` tries all of this with the real arrival on a small page, half a minute.
+`node tools/story/openingview.mjs --film assets/film/opening-1080.webm` tries all of this with the real arrival on a small page, a minute and a half.
 
 What starts before the click: at the end of loading the page signs in and opens its connection; opening the server list
 starts the ground where an online game begins; pointing at a server warms up its room.
