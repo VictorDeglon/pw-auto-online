@@ -2,6 +2,7 @@
 An item is [type, x, z, turn, more...]; its front looks along (sin turn, cos turn). SIZE has every type's width, depth and height: inside.js draws it to that size, and that size is what stops you."""
 import json, math, os
 import numpy as np, shapely
+import re
 from shapely.geometry import Polygon, LineString, Point, box
 from shapely.ops import unary_union as U
 # what each shop has on its shelves (src/world/towns/airport/goods.js CAT): 0 snacks and drinks, 1 books, 2 clothes, 3 electronics, 4 gifts, 5 glasses, 6 cards
@@ -278,6 +279,37 @@ def main(M, DRAW, ONLY=('t1', 't2')):
         for L, w in enumerate(reach(T, F, S, LI, FE, M)): res['levels'][L].update(w)
         if DRAW: draw(T, F, S, LI, HO, DRAW)
         f = f'{M.ROOT}/data/towns/airport/{T}.json'; json.dump({'o': [-15200, 25200], 'lv': LV[T], **res}, open(f, 'w'), separators=(',', ':')); print(f'{T}.json', os.path.getsize(f) // 1024, 'KB')
+def hang_ways(f, ws, wide):
+    """signs over the halls: at every spot the gates that lie beyond it, by the ways people walk to them, and where those ways turn next: straight on, left, right. On the back of each the way out."""
+    GP = {d['id']: d['p'] for d in f['doors'] if d['k'] == 'gate'}; W = []
+    for q, wd in zip(ws, wide):
+        e = q[-2:]; k = min(GP, key=lambda g: math.hypot(GP[g][0] - e[0], GP[g][1] - e[1]))
+        if math.hypot(GP[k][0] - e[0], GP[k][1] - e[1]) < 5: W.append((k, LineString(list(zip(q[::2], q[1::2])))))
+    halls = [r[1] for r in f['reg'] if r[0] == 'hall']; tsa = [r[1] for r in f['reg'] if r[0] == 'tsa']; put = []; SEC = U(tsa) if tsa else None
+    old = [(h[1], h[2]) for h in f['hang'] if h[0] in ('gate', 'fids', 'tsa')]; rows = lambda n: ', '.join(n)
+    def names(ks):
+        ks = sorted(set(ks), key=lambda v: int(re.sub(r'[^0-9]', '', v))); num = [int(re.sub(r'[^0-9]', '', v)) for v in ks]
+        return ('Gate ' if len(ks) == 1 else 'Gates ') + (ks[0] if len(ks) == 1 else f'{ks[0]}, {ks[1]}' if len(ks) == 2 else f'{ks[0]} \u2013 {ks[-1]}')
+    for k, l in sorted(W, key=lambda w: -w[1].length):
+        s = 9.
+        while s < l.length - 16:
+            p, a, b = l.interpolate(s), l.interpolate(max(0, s - 3)), l.interpolate(s + 3); d = np.array([b.x - a.x, b.y - a.y]); n = np.hypot(*d)
+            if n < 5.2 or not any(h.buffer(-2.2).contains(p) for h in halls) or any(math.hypot(p.x - x, p.y - y) < 27 for x, y, *_ in put) or any(math.hypot(p.x - x, p.y - y) < 5.5 for x, y in old): s += 3; continue
+            d /= n; side = {'on': [], 'left': [], 'right': []}
+            for g, m in W:
+                t = m.project(p)
+                if m.interpolate(t).distance(p) > 6 or m.length - t < 2: continue
+                q0, q1 = m.interpolate(max(0, t - 1.5)), m.interpolate(min(m.length, t + 1.5)); e = np.array([q1.x - q0.x, q1.y - q0.y])
+                if e @ d < .3 * np.hypot(*e): continue
+                z = m.interpolate(min(m.length, t + 17)); v = np.array([z.x - p.x, z.y - p.y]); fwd, rt = v @ d, v @ np.array([-d[1], d[0]]); an = math.degrees(math.atan2(rt, fwd)); side['on' if abs(an) < 42 else 'right' if an > 0 else 'left'].append(g)
+            L_ = [[names(side[w]), ar] for w, ar in (('on', -1.5708), ('left', 3.1416), ('right', 0)) if side[w]]
+            if not L_: s += 6; continue
+            before = SEC is not None and LineString([(p.x, p.y), l.coords[-1]]).length > 0 and any(l.intersection(r).length > 0 and l.project(l.intersection(r).centroid) > s for r in tsa)
+            if before: L_ = [['Security', -1.5708], ['All gates', -1.5708]]
+            a_ = math.atan2(-d[0], -d[1]); f['hang'].append(['way', round(p.x, 2), round(p.y, 2), round(a_, 4), L_])
+            if not before: f['hang'].append(['way', round(p.x + d[0] * .13, 2), round(p.y + d[1] * .13, 2), round(a_ + math.pi, 4), [['Baggage claim', -1.5708], ['Exit', -1.5708]]])
+            put.append((p.x, p.y, L_)); s += 27
+    print('   ways signed', len(put), [v[2] for v in put][:6])
 def reach(T, F, S, LI, FE, M, k=.2):
     from PIL import Image, ImageDraw
     from scipy.ndimage import distance_transform_edt as edt, label
@@ -352,6 +384,7 @@ def reach(T, F, S, LI, FE, M, k=.2):
             for x, z in rg.uniform(b_[:2], b_[2:], (int((b_[2] - b_[0]) * (b_[3] - b_[1]) / 9), 2)):
                 j, i = cell((x, z)); d_ = free[min(H - 1, j), min(W - 1, i)]
                 if d_ > 1.15 and r[1].contains(Point(x, z)) and all(math.hypot(x - s_[0], z - s_[1]) > (4.6 if r[0] != 'bag' else 3.6) for s_ in spots): spots.append([round(float(x), 1), round(float(z), 1), 1 if d_ < 1.5 else 2 if d_ < 2 else 4])
+        if L: hang_ways(f, ws, wide)
         out.append({'ways': ws, 'wide': wide, 'spots': spots}); print(T, L, 'ways', len(ws), sum(len(q) // 2 for q in ws), 'points,', len(spots), 'places to stand about')
     return out
 def draw(T, F, S, LI, HO, DIR):
