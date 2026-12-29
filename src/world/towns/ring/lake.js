@@ -6,6 +6,7 @@ import { yard, lin, tone, rng, pick } from './kit.js';
 import { reflects, watch, probeOf } from './reflect.js';
 import { leaf } from './green.js';
 import { terraceOf, finishTerrace } from './terrace.js';
+import { WAVES_GLSL, WATERS } from '../../waves.js';
 
 export const LAKE = { x0: -6860, z0: 4240, x1: -4900, z1: 5270, in: [-6300, 4960] }; // round it, and a spot in the middle
 const DAM = [[-6784, 4872], [-6768, 4930], [-6738, 4990], [-6702, 5054], [-6664, 5120], [-6634, 5180], [-6604, 5226], [-6560, 5244], [-6490, 5236], [-6400, 5226], [-6300, 5208]]; // the crest, north to east
@@ -15,18 +16,20 @@ const FLOATS = [[-6285, 4868, 0.2, -1], [-5944, 4826, 1.35, -1], [-5706, 4700, 0
 const WATER = { m: null, u: null };
 function water(C) {
   const { THREE } = C; if (WATER.m) return WATER; const u = WATER.u = { uT: { value: 0 } }, m = WATER.m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.05, metalness: 0 }); m.name = 'ring:lake'; m.userData = { tile: 1, patina: false, sees: true };
-  m.onBeforeCompile = sh => { Object.assign(sh.uniforms, u);
+  const sea = C.waves, WV = sea && sea.U(WATERS.lake); if (sea) m.onBeforeRender = () => sea.seen(); // (the one set of waves the whole game has: src/world/waves.js)
+  m.onBeforeCompile = sh => { Object.assign(sh.uniforms, u, WV);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aD; varying float vD; varying vec3 vWp;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvD = aD; vWp = (modelMatrix * vec4(position, 1.0)).xyz;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
       uniform float uT; varying float vD; varying vec3 vWp; float lH(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
       vec3 lN(vec2 p) { vec2 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f), d = 6.0 * f * (1.0 - f); float a = lH(i), b = lH(i + vec2(1.0, 0.0)), c = lH(i + vec2(0.0, 1.0)), e = lH(i + 1.0), k = a - b - c + e; return vec3(a + (b - a) * u.x + (c - a) * u.y + k * u.x * u.y, d * (vec2(b - a, c - a) + k * u.yx)); } // a hump and its slopes
-      float lG = 0.0, lF = 0.0;`)
+      float lG = 0.0, lF = 0.0;${sea ? `\n#define WV_N ${sea.n}.0\n${WAVES_GLSL}\nvec4 lW = vec4(0.0), lR = vec4(0.0);` : ''}`)
       .replace('#include <color_fragment>', `lF = length(vWp - cameraPosition); lG = smoothstep(0.35, 0.75, lN(vWp.xz * 0.011 + vec2(uT * 0.021, uT * 0.013)).x * 0.65 + lN(vWp.xz * 0.037 - vec2(uT * 0.05, 0.0)).x * 0.35); // where a gust is
-        float dp = smoothstep(0.0, 26.0, vD); diffuseColor.rgb = mix(vec3(0.062, 0.068, 0.036), vec3(0.010, 0.026, 0.030), dp) * (0.92 + 0.16 * lG); // green over the shelf, nearly black where it is deep`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(0.035, 0.1, lG) + 0.17 * smoothstep(60.0, 700.0, lF);')
-      .replace('#include <normal_fragment_maps>', `{ vec2 g = vec2(0.0), q = vWp.xz; float a = mix(0.25, 1.0, lG) * smoothstep(-1.0, 9.0, vD) + 0.12, fade; for (int i = 0; i < 5; i++) { float fi = float(i), w = 0.42 * pow(1.93, fi), an = 0.7 + fi * 1.27; vec2 dr = vec2(cos(an * 0.55 + 0.3), sin(an * 0.55 + 0.3)); fade = 1.0 - smoothstep(14.0, 40.0, lF * w * 0.05); g += fade * a * 0.032 * lN(mat2(cos(an), -sin(an), sin(an), cos(an)) * q * w * vec2(1.0, 1.0) + dr * uT * (0.55 + 0.28 * fi)).yz * mat2(cos(an), -sin(an), sin(an), cos(an)); }
+        float dp = smoothstep(0.0, 26.0, vD); diffuseColor.rgb = mix(vec3(0.062, 0.068, 0.036), vec3(0.010, 0.026, 0.030), dp) * (0.92 + 0.16 * lG); // green over the shelf, nearly black where it is deep
+${sea ? 'lW = waves(vWp.xz); lR = ripples(vWp.xz); { float k = 0.14 + 0.86 * smoothstep(-1.0, 14.0, vD); lW *= vec4(vec3(k), k * k); } diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.80, 0.83, 0.82), lR.w * 0.8); /* (calmer in the lee of the bank) */' : ''}`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n' + (sea ? 'roughnessFactor = mix(waveRough(0.035, lW.w), 0.75, lR.w);' : 'roughnessFactor = mix(0.035, 0.1, lG) + 0.17 * smoothstep(60.0, 700.0, lF);'))
+      .replace('#include <normal_fragment_maps>', sea ? 'normal = normalize((viewMatrix * vec4(waveNormal(lW.yz + lR.yz, normalize(cameraPosition - vWp)), 0.0)).xyz);' : `{ vec2 g = vec2(0.0), q = vWp.xz; float a = mix(0.25, 1.0, lG) * smoothstep(-1.0, 9.0, vD) + 0.12, fade; for (int i = 0; i < 5; i++) { float fi = float(i), w = 0.42 * pow(1.93, fi), an = 0.7 + fi * 1.27; vec2 dr = vec2(cos(an * 0.55 + 0.3), sin(an * 0.55 + 0.3)); fade = 1.0 - smoothstep(14.0, 40.0, lF * w * 0.05); g += fade * a * 0.032 * lN(mat2(cos(an), -sin(an), sin(an), cos(an)) * q * w * vec2(1.0, 1.0) + dr * uT * (0.55 + 0.28 * fi)).yz * mat2(cos(an), -sin(an), sin(an), cos(an)); }
         normal = normalize((viewMatrix * vec4(normalize(vec3(-g.x, 1.0, -g.y)), 0.0)).xyz); }`); };
-  m.customProgramCacheKey = () => 'ring-lake'; reflects(m, C, { p: 'vWp' }); return WATER;
+  m.customProgramCacheKey = () => 'ring-lake' + (sea ? '-w' : ''); reflects(m, C, { p: 'vWp' }); return WATER;
 }
 function* sheet(C) { // squares of 10 m wherever the ground is under the level; vD: metres to the shore, for its colour and its waves
   const { THREE } = C, G = C.heightAt, S = 10, nx = Math.ceil((LAKE.x1 - LAKE.x0) / S), nz = Math.ceil((LAKE.z1 - LAKE.z0) / S), H = new Float32Array((nx + 1) * (nz + 1)), at = (i, j) => j * (nx + 1) + i; let y = 1e9;
