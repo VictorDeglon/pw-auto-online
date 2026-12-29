@@ -185,11 +185,11 @@ export function* autoshop(K) {
 
   // ---- the back wall
   at(4.6, back, 0, () => bench(K, 5.6, L)); yield; at(8.45, back - 0.02, 0, () => chest(K, L.chest)); at(0.85, back - 0.72, 0, () => compressor(K, L.boats ? 0x2c6b3f : 0x1f5f96)); yield; at(10.0, back, 0, () => K.doorSet(L.lower ? L.lower[1] : wood('oak', 0x6b4c30), 'sign.office', 0.95)); at(12.35, back, 0, () => parts(K, 2.7, L)); yield;
-  at(4.2, back, 0, () => { if (L.neon) K.neon(L.neon, 2.0, 0.5, 3.25); else K.board('sign.bays', 2.4, 0.6, 3.25, L.casing); }); at(10.0, back, 0, () => K.clock(2.65)); at(8.45, back, 0, () => K.poster(K.P.id('list.auto'), 0.72, 1.08, 2.75)); K.exit(10.0, back - 0.01, 2.2); at(12.35, back, 0, () => plates2(K, r));
+  at(4.2, back, 0, () => { if (L.neon) K.neon(L.neon, 2.0, 0.5, 3.25); else K.board(K.P.id('sign.bays'), 2.4, 0.6, 3.25, L.casing); }); at(10.0, back, 0, () => K.clock(2.65)); at(8.45, back, 0, () => K.poster(K.P.id('list.auto'), 0.72, 1.08, 2.75)); K.exit(10.0, back - 0.01, 2.2); at(12.35, back, 0, () => plates2(K, r));
 
   // ---- the left wall: tyres, air, the torch, oil
-  at(0.03, 3.75, 1, () => tyreRack(K, 4.3)); yield; at(0, 7.15, 1, () => { reel2(K, L); }); at(0, 8.05, 1, () => { K.extinguisher(); }); at(0.02, 9.1, 1, () => { K.at(0, -0.34, 0, () => torch(K)); }); at(0, 9.1, 1, () => K.board('sign.eyes', 0.8, 0.4, 2.1, coat(0x2b2d2e))); yield;
-  at(0.45, 10.7, 1, () => { drum(K, -0.32, 0.1, 0x1f3f7a, { pump: 1 }); drum(K, 0.33, 0.08, 0x2b2d30, { funnel: 1, band: 0xd9a21e }); }); at(0, 10.7, 1, () => K.board('sign.waste', 0.8, 0.4, 1.9, coat(0x2b2d2e))); at(0.35, 12.05, 1, () => { for (let k = 0; k < 4; k++) wheel(K, 'y', [0, 0.118 + k * 0.228, 0.0], k === 3 ? 2 : -1, ALLOY); K.solid(-0.34, 0.34, -0.34, 0.34, 0.95); }); yield;
+  at(0.03, 3.75, 1, () => tyreRack(K, 4.3)); yield; at(0, 7.15, 1, () => { reel2(K, L); }); at(0, 8.05, 1, () => { K.extinguisher(); }); at(0.02, 9.1, 1, () => { K.at(0, -0.34, 0, () => torch(K)); }); at(0, 9.1, 1, () => K.board(K.P.id('sign.eyes'), 0.8, 0.4, 2.1, coat(0x2b2d2e))); yield;
+  at(0.45, 10.7, 1, () => { drum(K, -0.32, 0.1, 0x1f3f7a, { pump: 1 }); drum(K, 0.33, 0.08, 0x2b2d30, { funnel: 1, band: 0xd9a21e }); }); at(0, 10.7, 1, () => K.board(K.P.id('sign.waste'), 0.8, 0.4, 1.9, coat(0x2b2d2e))); at(0.35, 12.05, 1, () => { for (let k = 0; k < 4; k++) wheel(K, 'y', [0, 0.118 + k * 0.228, 0.0], k === 3 ? 2 : -1, ALLOY); K.solid(-0.34, 0.34, -0.34, 0.34, 0.95); }); yield;
 
   // ---- the right wall: an engine on its stand, a hoist, benches of parts
   at(W - 1.25, 2.6, 2.6, () => engine(K)); yield; at(W - 0.85, 4.75, 3, () => hoist(K, coat(L.boats ? 0x1f5f96 : 0xb3261c))); at(W, 6.9, 3, () => { bodywork(K, L); }); yield; at(W - 0.02, 8.75, 3, () => chest(K, L.chest === 0x1c1d1f ? 0xb5631f : 0x232629, 1.0)); at(W, 10.1, 3, () => sink(K)); at(W, 11.1, 3, () => fuses(K)); at(W, 8.75, 3, () => K.poster(K.P.id('sign.nosmoke'), 0.8, 0.4, 2.1)); yield;
