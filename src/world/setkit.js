@@ -12,7 +12,7 @@
 import { WEAR, WEAR_BUMP } from './wear.js';
 // how each material wears (src/world/wear.js): what's under it (0 stucco's coats, 1 wood, 2 brick, 3 metal, 4 concrete), how
 // much its edges lose, how much it cracks, how dirty it gets. Under a roof everything lasts longer. Not here: it doesn't.
-export const WEARS = { stucco: [0, 0.2, 0.5, 0.3], adobe: [0, 0.24, 0.6, 0.32], brick: [2, 0.6, 0.25, 0.35], siding: [1, 0.65, 0, 0.32], wood: [1, 0.7, 0, 0.3], planks: [1, 0.65, 0, 0.3], concrete: [4, 0.65, 0.65, 0.36], cast: [4, 0.65, 0.65, 0.34], stain: [4, 0.6, 0.7, 0.36],
+export const WEARS = { stucco: [0, 0.2, 0.5, 0.3], adobe: [0, 0.24, 0.6, 0.32], dash: [0, 0.1, 0.4, 0.3], brick: [2, 0.6, 0.25, 0.35], siding: [1, 0.65, 0, 0.32], wood: [1, 0.7, 0, 0.3], planks: [1, 0.65, 0, 0.3], concrete: [4, 0.65, 0.65, 0.36], cast: [4, 0.65, 0.65, 0.34], stain: [4, 0.6, 0.7, 0.36],
   paint: [1, 0.55, 0.1, 0.22], trim: [3, 0.4, 0, 0.18], cmu: [4, 0.6, 0.4, 0.36], stone: [4, 0.6, 0.3, 0.36], planksV: [1, 0.7, 0, 0.32], steel: [3, 0.35, 0, 0.25], iron: [3, 0.7, 0, 0.3], corr: [3, 0.6, 0, 0.4], rib: [3, 0.55, 0, 0.32], slat: [1, 0.4, 0, 0.2], clay: [2, 0.7, 0.2, 0.3], tile: [4, 0.35, 0.35, 0.22], vct: [4, 0.2, 0.15, 0.22], terrazzo: [4, 0.3, 0.3, 0.18],
   check: [4, 0.25, 0.3, 0.22], epoxy: [4, 0.4, 0.5, 0.3], maple: [1, 0.2, 0, 0.12], flat: [4, 0.3, 0.5, 0.42], roof: [4, 0.3, 0.5, 0.42], asphalt: [4, 0.4, 0.9, 0.4], acoustic: [4, 0.2, 0, 0.15] };
 const WEAR_FS = /* glsl */`#include <color_fragment>
@@ -26,7 +26,7 @@ const WEAR_FS = /* glsl */`#include <color_fragment>
 export function createSetKit({ THREE, T = {}, canvasTex }) {
   const M = new Map(), S = (set, tile, o = {}) => ({ set, tile, ...o });
   const DEF = { // scanned: [set, metres a tile]; the rest are drawn or plain
-    stucco: S('stucco', 2.6, { white: 1 }), adobe: S('stucco_rough', 2.2, { white: 1, bump: 1.4 }), brick: S('brick', 2.4), siding: S('siding', 2, { white: 0.7 }), wood: S('wood', 1.6), concrete: S('concrete', 2.6), cast: S('concrete', 2.6, { white: 1 }), maple: S('wood', 1.6, { white: 0.9 }), tiltup: S('tiltup', 3.5, { white: 1 }),
+    stucco: S('stucco', 2.6, { white: 1 }), adobe: S('stucco_rough', 2.2, { white: 1, bump: 1.4 }), dash: S('stucco_rough', 1.3, { white: 1, bump: 0.62 }), brick: S('brick', 2.4), siding: S('siding', 2, { white: 0.7 }), wood: S('wood', 1.6), concrete: S('concrete', 2.6), cast: S('concrete', 2.6, { white: 1 }), maple: S('wood', 1.6, { white: 0.9 }), tiltup: S('tiltup', 3.5, { white: 1 }),
     stain: S('concrete_stain', 3), flat: S('roof_flat', 3), clay: S('roof_clay', 2), asphalt: S('asphalt', 3), gravel: S('gravel', 2),
     paint: { color: 0xffffff, rough: 0.62 }, trim: { color: 0xffffff, rough: 0.45 }, steel: { color: 0xffffff, rough: 0.36, metal: 0.85 }, iron: { color: 0xffffff, rough: 0.55, metal: 0.6 }, chrome: { color: 0xffffff, rough: 0.14, metal: 1 }, rubber: { color: 0xffffff, rough: 0.92 }, gloss: { color: 0xffffff, rough: 0.12 }, felt: { color: 0xffffff, rough: 1 }, leather: { color: 0xffffff, rough: 0.5 },
     corr: { draw: [128, 128, (c, w, h) => { for (let x = 0; x < w; x++) { const v = 150 + 78 * Math.sin(x / w * Math.PI * 8); c.fillStyle = `rgb(${v | 0},${v | 0},${v + 4 | 0})`; c.fillRect(x, 0, 1, h); } c.fillStyle = 'rgba(90,60,30,.10)'; for (let i = 0; i < 40; i++) c.fillRect(Math.random() * w, Math.random() * h, 1 + Math.random() * 2, 6 + Math.random() * 40); }], tile: 0.5, rough: 0.48, metal: 0.55, bump: 1.6 },

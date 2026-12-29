@@ -91,7 +91,7 @@ export function createSignKit(THREE, { T, atlas = null, bright = 1 } = {}) {
 { vec3 q = reflectedLight.directDiffuse / max(diffuseColor.rgb, vec3(0.004)); float e = max(q.r, max(q.g, q.b)), k = 0.3, o = e > k ? k + 0.2 * (1.0 - exp((k - e) / 2.0)) : e; reflectedLight.directDiffuse *= mix(1.0, o / max(e, 1e-4), uSgNight); reflectedLight.directSpecular *= mix(1.0, 0.25, uSgNight); }`) // by night your own lamps can't burn the words out: the light is held back, not the colour, so black stays black
         .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance = sgEmit;').replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.rgb += sgGlow;');
       retro(sh, 'sgRetro'); };
-    m.customProgramCacheKey = () => 'signkit18' + (relief ? 'r' : ''); return m; };
+    m.customProgramCacheKey = () => 'signkit19' + (relief ? 'r' : ''); return m; };
   const white = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); white.colorSpace = THREE.SRGBColorSpace; white.needsUpdate = true;
   const mat = make(atlas, false); let rel = null;
   return { T, U, CLS, mat, scripts: new Set(Object.keys(TYPE).filter(k => TYPE[k].script)), get relief() { return rel || (rel = make(atlas, true)); }, make, builder: () => new Builder(), setAtlas(t) { mat.map = t; if (rel) rel.map = t; },
@@ -175,6 +175,8 @@ gl_FragDepth = sDepth;
   if (sC == 6) sCol *= 1.0 - 0.07 * sMid * smoothstep(0.3, 0.5, abs(fract(sP.x * 210.0) - 0.5)); // twin-wall plastic: its flutes show
   if (sC == 7) { float w = sgF(sQ * vec2(3.0, 5.0)), s = sgN(vec2(sQ.x * 60.0 + sQ.y * 25.0, sQ.y * 5.0)); if (sInk < 0.5) sCol += vec3(0.06) * smoothstep(0.35, 0.8, w * 0.7 + s * 0.4); else sA *= 0.72 + 0.34 * sgN(sQ * 420.0) * sFine + 0.2 * (1.0 - sFine); }
   if (sC == 8) { float gr = sgN(vec2(sQ.x * 6.0, sQ.y * 90.0 + sgN(sQ * 3.0) * 9.0)); if (sInk < 0.5) sCol *= 0.8 + 0.32 * gr; else sA *= clamp(0.8 + 0.5 * sgN(sQ * vec2(60.0, 300.0)), 0.0, 1.0); }
+  if (sK == 2 && sFace && ag > 0.05) { // letters that stand off the wall: rain draws lines down their faces, dust stays along the edges, the film is thicker here and there
+    float x = sQ.x * 31.0, run = smoothstep(0.5, 0.9, sgN(vec2(x, sQ.y * 1.3)) * 0.7 + sgN(vec2(x * 2.9, sQ.y * 2.6)) * 0.35), rimD = smoothstep(0.03, 0.0, sgD(vMapUv)) * (0.5 + 0.7 * patch1), k = ag * (1.35 * run * (0.4 + 0.6 * sh2) + 0.55 * rimD + 0.6 * smoothstep(0.35, 0.8, patch0)) * sMid; sCol = mix(sCol, sCol * vec3(0.55, 0.5, 0.42), clamp(k, 0.0, 0.6)); sgRough = mix(sgRough, 0.85, clamp(k, 0.0, 0.8)); }
   if (plate && sC != 9) {
     // dust, low down and where rain never gets; lines of dirt the rain has drawn from the top
     float low = smoothstep(min(0.3, sS.y * 0.45), 0.0, sP.y), dust = ag * (0.10 + 0.55 * low * (0.5 + 0.8 * patch1)) * (0.6 + 0.7 * patch0); vec3 dc = vec3(0.34, 0.265, 0.185); sCol = mix(sCol, dc, clamp(dust * (sC == 1 ? 0.4 : 0.62), 0.0, 0.7)); sgRough = mix(sgRough, 0.95, clamp(dust, 0.0, 0.8)); sgRetro *= 1.0 - 0.6 * dust;
