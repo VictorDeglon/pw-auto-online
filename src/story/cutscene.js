@@ -7,6 +7,8 @@
 //   playCutscene(id, m, H)    from the 'cutscene' mission step; resolves when it's over
 //   updateCutscene(dt)        every frame (story update)
 //   SCENES[id].stage(m, H)    put the actors in place before the scene starts (the 'stage' step)
+//   playShow(show)            a scene cut to a song (src/story/intro.js): one clock, the song's own, says where every
+//                             camera, move and shot is, so nothing drifts from the beat; resolves true if it was skipped
 import { ctx } from '../ctx.js';
 import { routeEdges } from '../drive.js';
 
@@ -26,14 +28,18 @@ body.cine #cinebars::before,body.cine #cinebars::after{height:10.5vh}
 #cinecard{position:fixed;left:6vw;bottom:calc(10.5vh + 22px);z-index:7;pointer-events:none;color:var(--bone);opacity:0;transition:opacity .9s ease;
   font:400 clamp(22px,2.6vw,34px)/1.05 var(--display,Anton,Impact,sans-serif);letter-spacing:.08em;text-shadow:0 2px 10px rgb(var(--night-rgb) / .8)}
 #cinecard small{display:block;font:600 15px/1.3 var(--ui,Arial);letter-spacing:.24em;color:rgb(var(--bone-rgb) / .7)}
+body.show #cineskip span{display:none}
 #cineskip{position:fixed;right:24px;bottom:calc(10.5vh + 14px);z-index:7;pointer-events:none;color:rgb(var(--bone-rgb) / .55);font:600 13px/1 var(--ui,Arial);letter-spacing:.14em;opacity:0;transition:opacity .6s}
 body.cine #cineskip{opacity:1}
 #cineskip kbd{font:inherit;border:1px solid rgb(var(--bone-rgb) / .45);border-radius:4px;padding:2px 6px;margin:0 2px}
 #cinetitle{position:fixed;inset:0;z-index:8;pointer-events:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;opacity:0;transition:opacity .6s ease;color:var(--bone);text-align:center}
 #cinetitle b{font:400 clamp(40px,7vw,92px)/1 var(--display,Anton,Impact,sans-serif);letter-spacing:.06em}
-#cinetitle span{font:600 16px/1.2 var(--ui,Arial);letter-spacing:.3em;color:rgb(var(--bone-rgb) / .65);text-transform:uppercase}`;
+#cinetitle span{font:600 16px/1.2 var(--ui,Arial);letter-spacing:.3em;color:rgb(var(--bone-rgb) / .65);text-transform:uppercase}
+body.cine.show #cinefade,body.cine.show #cinetitle{transition:none}
+#cinetitle.words{gap:0} #cinetitle.words b{font-size:clamp(44px,10.5vw,190px);line-height:1.02;letter-spacing:.015em} #cinetitle.words b:not(.on){visibility:hidden}
+#cineflash{position:fixed;inset:0;z-index:7;pointer-events:none;background:#fff3dc;opacity:0}`;
 
-const C = { active: false, scene: null, beats: null, i: -1, t: 0, s: null, m: null, H: null, cam: null, resolve: null, skip: false, fov: 50, el: null };
+const C = { active: false, show: null, scene: null, beats: null, i: -1, t: 0, s: null, m: null, H: null, cam: null, resolve: null, skip: false, fov: 50, el: null };
 let ui = null;
 function ensureUI() {
   if (ui) return ui;
@@ -41,9 +47,10 @@ function ensureUI() {
   const bars = document.createElement('div'); bars.id = 'cinebars';
   const fade = document.createElement('div'); fade.id = 'cinefade';
   const card = document.createElement('div'); card.id = 'cinecard';
-  const skip = document.createElement('div'); skip.id = 'cineskip'; skip.innerHTML = '<kbd>E</kbd> next line · <kbd>SPACE</kbd> skip';
+  const skip = document.createElement('div'); skip.id = 'cineskip'; skip.innerHTML = '<span><kbd>E</kbd> next line · </span><kbd>SPACE</kbd> skip';
   const title = document.createElement('div'); title.id = 'cinetitle';
-  document.body.append(bars, fade, card, skip, title);
+  const flash = document.createElement('div'); flash.id = 'cineflash';
+  document.body.append(bars, fade, card, skip, title, flash);
   // while a scene plays the game doesn't get the keys or the mouse (Esc still pauses)
   const block = e => {
     if (!C.active || e.metaKey || e.ctrlKey) return; // browser shortcuts still work
@@ -51,12 +58,13 @@ function ensureUI() {
       if (e.code === 'Escape') return;
       if (e.code === 'Space' || e.code === 'Enter') C.skip = true;
       else if (e.code === 'KeyE' && C.H) C.H.skipLine();
+      if (C.show && C.show.nudge) C.show.nudge(); // (a browser that wouldn't start the song by itself will now)
     }
     if (e.type === 'keyup' && e.code === 'Escape') return;
     e.stopImmediatePropagation(); if (e.type !== 'keyup') e.preventDefault();
   };
   for (const t of ['keydown', 'keyup', 'mousedown', 'mouseup', 'wheel', 'contextmenu']) addEventListener(t, block, { capture: true, passive: false });
-  ui = { fade, card, title };
+  ui = { fade, card, title, flash };
   return ui;
 }
 // a title over black ("FOUR DAYS LATER"); null fades back to the game
@@ -76,6 +84,7 @@ export const CINE = {
     const c = C.cam;
     if (c.blend && C.prev) { const k = ease(c.blend); camera.position.set(lerp(C.prev.pos[0], c.pos[0], k), lerp(C.prev.pos[1], c.pos[1], k), lerp(C.prev.pos[2], c.pos[2], k)); camera.lookAt(lerp(C.prev.look[0], c.look[0], k), lerp(C.prev.look[1], c.look[1], k), lerp(C.prev.look[2], c.look[2], k)); }
     else { camera.position.set(c.pos[0], c.pos[1], c.pos[2]); camera.lookAt(c.look[0], c.look[1], c.look[2]); }
+    if (c.roll) camera.rotateZ(c.roll);
     const fov = c.fov || 50; if (Math.abs(camera.fov - fov) > 0.05) { camera.fov = fov; camera.updateProjectionMatrix(); }
     return true;
   },
@@ -180,9 +189,25 @@ function updateBurners(dt) {
     for (let j = 0; j < n; j++) ctx.fire.emit(b.v.pos.x + (Math.random() - 0.5) * 2.2, b.v.pos.y + 0.4 + Math.random() * 0.8, b.v.pos.z + (Math.random() - 0.5) * 2.2, (Math.random() - 0.5) * 0.6, 1.8 + Math.random() * 2, (Math.random() - 0.5) * 0.6, 0.6 + Math.random() * 0.7 * k, 0.5 + Math.random() * 0.4, 1, 0.45 + Math.random() * 0.25, 0.1, -0.3, -1.5);
   }
 }
+// show: { begin(ui), at(dt) -> seconds into it, update(t, dt) -> { pos, look, fov, roll } or null when it's over, finish(skipped), nudge() }
+// ui: { fade(0..1), flash(0..1), card(html | null), words([...], how many are up) }
+export function playShow(show) {
+  const u = ensureUI(), set = (el, v) => { v = v.toFixed(3); if (el.o !== v) { el.o = v; el.style.opacity = v; } }; let up = '';
+  const words = (list, n = list ? list.length : 0) => { const k = list ? list.join('|') : ''; if (k !== up) { up = k; u.title.classList.toggle('words', !!list); u.title.innerHTML = ''; for (const w of list || []) { const b = document.createElement('b'); b.textContent = w; u.title.append(b); } } if (list) [...u.title.children].forEach((b, i) => b.classList.toggle('on', i < n)); u.title.style.opacity = list ? '1' : '0'; };
+  return new Promise(resolve => {
+    Object.assign(C, { active: true, show, scene: null, beats: [], H: null, s: {}, i: -1, t: 0, cam: null, prev: null, resolve, skip: false });
+    ctx.keys && ctx.keys.clear(); document.body.classList.add('cine', 'show'); show.begin({ fade: k => set(u.fade, k), flash: k => set(u.flash, k), card, words });
+  });
+}
+function stepShow(dt) {
+  const S = C.show, skipped = C.skip, cam = skipped ? null : S.update(S.at(dt), dt); if (cam) { C.cam = cam; return; }
+  const r = C.resolve; S.finish(skipped); card(null); Object.assign(C, { active: false, show: null, cam: null, resolve: null, skip: false }); document.body.classList.remove('cine', 'show'); ctx.keys && ctx.keys.clear();
+  if (ctx.camera) { ctx.camera.fov = 65; ctx.camera.updateProjectionMatrix(); } r && r(skipped);
+}
 export function updateCutscene(dt) {
   updateBurners(dt);
   if (!C.active) return;
+  if (C.show) { stepShow(dt); return; }
   if (C.skip && !C.skipping) { // fade, jump to the end state, fade back
     C.skipping = true; fadeTo(1); C.H.clear();
     setTimeout(() => { C.skipping = false; C.skip = false; const b = C.beats[C.i]; if (b && b.exit) b.exit(C.s); C.i = C.beats.length; end(); fadeTo(0); }, 600);
