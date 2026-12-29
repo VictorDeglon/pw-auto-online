@@ -595,25 +595,25 @@ const HOSE_C = [0x1d4a26, 0x2f5d3a, 0x9a8c6c, 0x2b2c2e, 0x35506a]; // garden hos
 const LAMP_W = { coach: 'wash0', spanish: 'wash0', jelly: 'wash0', updown: 'wash1', barn: 'wash2' }, LAMP_OF = { spanish: [['spanish', 0.8], ['coach', 1]], modern: [['updown', 0.85], ['jelly', 1]], ranch: [['barn', 0.55], ['coach', 0.9], ['jelly', 1]], cottage: [['coach', 0.7], ['barn', 1]], bungalow: [['coach', 0.55], ['barn', 0.85], ['jelly', 1]], estate: [['coach', 0.6], ['spanish', 1]] }, LAMP_ANY = [['coach', 0.5], ['spanish', 0.66], ['updown', 0.8], ['barn', 0.92], ['jelly', 1]];
 export const lampOf = (look, r) => { const k = (LAMP_OF[look] || LAMP_ANY).find(q => r <= q[1])[0]; return ['lamp-' + k, LAMP_W[k]]; };
 const pickN = (w, k, b, n) => { const x = w * k + b; return Math.floor((x - Math.floor(x)) * n); };
-export function openings(o) {
-  const { style, role, fH } = o, own = ownOf(o.seed), floors = Math.max(1, Math.min(31, o.floors)), main = role === 1, front = main || role === 3, back = role === 2, out = []; // (3: a street wall beside the main one, windows but no door)
+export function openings(o0) { // (its length and height as the shader has them, rounded to half floats: with the exact ones a wall of 7.2 m came out with two windows here and one there)
+  const o = { ...o0, len: half(o0.len), fH: half(o0.fH) }, { style, role, fH } = o, own = ownOf(o.seed), floors = Math.max(1, Math.min(31, o.floors)), main = role === 1, front = main || role === 3, back = role === 2, out = []; // (3: a street wall beside the main one, windows but no door)
   if (style === 0 || style === 5 || style === 7) { // a house, apartments, a hall, townhouses (a unit at a time on the street and back walls)
     const unit = style === 7 && (front || back) ? Math.max(1, Math.floor(o.len / 6.5 + 0.5)) : 1, uw = o.len / unit;
-    for (let ui = 0; ui < unit; ui++) {
+    for (let ui = 0; ui < unit; ui++) { // (1.29 beside a door and the 0.002: off the round lengths the map is full of, where the two would fall either way)
       const off = ui * uw, len = uw, gBit = style === 7 && (front || back) ? (back ? 1 : 0) : o.gBit, gSide = style === 7 && (front || back) ? ui % 2 : o.gSide;
       const st = Math.max(2.6, fH / floors), gw = len > 11 ? 4.9 : 2.75, gx0 = gSide ? 0.9 : len - 0.9 - gw;
       const hasG = gBit && ((front && style === 0) || (back && style === 7)), door = main && len > 3;
-      const dx0 = hasG ? (gx0 < 1 ? Math.min(gx0 + gw + (len < 12.5 ? 0.5 : 1.7), len - 1.6) : Math.max(gx0 - (len < 12.5 ? 1.46 : 2.7), 0.6)) : len < 9.5 ? 0.75 : len * 0.5 - 0.48;
+      const dx0 = hasG ? (gx0 < 1 ? Math.min(gx0 + gw + (len < 12.5 ? 0.5 : 1.7), len - 1.6) : Math.max(gx0 - (len < 12.5 ? 1.46 : 2.7), 0.6)) : len < 9.497 ? 0.75 : len * 0.5 - 0.48;
       if (hasG) out.push({ k: 'garage', u0: off + gx0, u1: off + gx0 + gw, v0: 0, v1: 2.15, fl: 0 });
       if (door) out.push({ k: 'door', u0: off + dx0, u1: off + dx0 + 0.96, v0: 0, v1: 2.1, fl: 0 });
-      const n = Math.floor((len - 0.6) / (front ? 3.3 : 3.9)); if (n < 1) continue;
+      const n = Math.floor((len - 0.6) / (front ? 3.3 : 3.9) + 0.002); if (n < 1) continue;
       const sp = len / n, sk = Math.floor(own * 13);
       for (let fl = 0; fl < floors; fl++) for (let k = 0; k < n; k++) {
-        const hp = Math.min(2.6, sp - 0.7) * 0.5, pic = front && fl === 0 && sp >= 3.2 && (k + sk) % 3 === 0 && !(door && (k + 0.5) * sp + hp > dx0 - 0.35 && (k + 0.5) * sp - hp < dx0 + 1.3), bath = !front && !back && n > 1 && (k * 2 + sk + fl) % 5 === 0;
+        const hp = Math.min(2.6, sp - 0.7) * 0.5, pic = front && fl === 0 && sp >= 3.2 && (k + sk) % 3 === 0 && !(door && (k + 0.5) * sp + hp > dx0 - 0.35 && (k + 0.5) * sp - hp < dx0 + 1.29), bath = !front && !back && n > 1 && (k * 2 + sk + fl) % 5 === 0;
         const slide = back && fl === 0 && style === 0 && sp >= 2.9 && k === sk % n, wide = back && fl === 0 && !slide && sp >= 3.4 && (k + sk) % 2 === 0, blank = !front && !back && n > 2 && (k + sk) % 4 === 3;
         const cx = (k + 0.5) * sp, ww = slide ? Math.min(2.4, sp - 0.5) : pic ? Math.min(2.6, sp - 0.7) : wide ? Math.min(2.2, sp - 0.8) : bath ? 0.75 : front && fl === 0 ? 1.8 : 1.5;
         const wh = slide ? 2.05 : pic ? 1.55 : wide ? 1.4 : bath ? 0.7 : fl > 0 ? 1.2 : 1.32, sill = (slide ? 0.04 : pic ? 0.62 : wide ? 0.85 : bath ? 1.5 : 0.92) + fl * st, a = cx - ww / 2, b = cx + ww / 2;
-        if (blank || (hasG && fl === 0 && b > gx0 - 0.4 && a < gx0 + gw + 0.4) || (door && fl === 0 && b > dx0 - 0.35 && a < dx0 + 1.3) || sill + wh > fl * st + st - 0.25) continue;
+        if (blank || (hasG && fl === 0 && b > gx0 - 0.4 && a < gx0 + gw + 0.4) || (door && fl === 0 && b > dx0 - 0.35 && a < dx0 + 1.29) || sill + wh > fl * st + st - 0.25) continue;
         out.push({ k: 'win', u0: off + a, u1: off + b, v0: sill, v1: sill + wh, fl, pic, bath, slide });
       }
     }
