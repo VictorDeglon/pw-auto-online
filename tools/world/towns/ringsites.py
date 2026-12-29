@@ -3,6 +3,7 @@
 centres, the ground under each, which side faces the street and which has the loading yard.
 
   python3 -I tools/world/towns/ringsites.py [--aerial DIR]      writes src/world/towns/ring/sites.js
+  ... --sets ringsites-tech.json --to sites4.js                 the technology park west of the freeway and the clay roofs east of it
 
 Footprints and roads: poway-data.js (OpenStreetMap contributors and Microsoft, ODbL). --aerial: a folder of USGS NAIP pictures (public
 domain), named NAME.jpg with NAME,x,z,width in DIR/index.txt: a concrete loading court is far paler from above than an asphalt lot, so
@@ -110,6 +111,8 @@ def tidy(f):
     return [round(v, 1) for q in p for v in q]
 
 B = [(b[4] if len(b) == 5 and '--outer' in args else i, b[0], b[1], b[2], abs(area(b[2]))) for i, b in enumerate(D['buildings'])]; NEAR = {}
+SPLIT = [(int(k), v) for q in SETS.values() for k, v in q.get('split', {}).items()]  # (a footprint that is several buildings: a tower on its podium. Each part has a number, a height and an outline of its own)
+GONE = [b[3] for b in B if any(b[0] == k for k, _ in SPLIT)]; B = [b for b in B if all(b[0] != k for k, _ in SPLIT)] + [(i, h, 2, f, abs(area(f))) for _, v in SPLIT for i, h, f in v]
 for b in B: NEAR.setdefault((int(b[3][0] // 128), int(b[3][1] // 128)), []).append(b)
 def others(x, z, me):
     for i in (-1, 0, 1):
@@ -164,13 +167,15 @@ def twice(b, L):
         if inside(cx, cz, q[3]) and sum(inside(cx + (f[i] - cx) * .8, cz + (f[i + 1] - cz) * .8, q[3]) for i in range(0, 2 * n, 2)) > n * .7: return True
     return False
 
-out = {}; CUTS = {}; docks = 0; GONE = []
+out = {}; CUTS = {}; docks = 0
 for name, q in SETS.items():
     x0, z0, x1, z1 = q['box']; L = []; shops = q.get('shops')
     here = [b for b in B if x0 - 150 <= b[3][0] < x1 + 150 and z0 - 150 <= b[3][1] < z1 + 150] if shops else []
     for i, h, kind, f, a in B:
         cx, cz = sum(f[0::2]) / (len(f) // 2), sum(f[1::2]) / (len(f) // 2)
-        if not (x0 <= cx < x1 and z0 <= cz < z1) or a < q.get('min', 300) or h < q.get('tall', 0) or i in q.get('not', ()) or (kind == 0 and a < q.get('home', 520)) or any(c[0] <= cx < c[2] and c[1] <= cz < c[3] for c in q.get('cut', ())): continue
+        if i in q.get('gone', ()): GONE.append(f); continue
+        if i in q.get('only', ()): pass  # (named one by one: the technology park has a reservoir, a school and a storage yard among its halls)
+        elif 'only' in q or not (x0 <= cx < x1 and z0 <= cz < z1) or a < q.get('min', 300) or h < q.get('tall', 0) or i in q.get('not', ()) or (kind == 0 and a < q.get('home', 520)) or any(c[0] <= cx < c[2] and c[1] <= cz < c[3] for c in q.get('cut', ())): continue
         if shops and twice((i, h, kind, f, a), here): GONE.append(f); continue
         g = tidy(f)
         if area(g) < 0: g = [v for k in range(len(g) - 2, -1, -2) for v in g[k:k + 2]]     # one way round for all: outward is (-tz, tx) turned below
