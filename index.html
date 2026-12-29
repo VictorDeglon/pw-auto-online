@@ -8161,7 +8161,7 @@ function playerShoot() {
     flyShot({ w, G, T, o: o.clone(), d, v, left: w.range * T.range, gone: 0, k, t: 0 }, muzzle);
   }
   const gm = heldGun(w), dev = gm ? gm.userData.device : 'bare'; GFXG.muzzle(muzzle, _sd, (G ? G.flash : 0.5) * (quiet ? 1 : T.flash), quiet, dev, gm); if (G && G.casing) GUN.brass = ACT.ejectAt(G, gm && gm.userData);
-  const onRange = RANGES && RANGES.on(player.pos, _sd); if (onRange) { RANGES.shot(quiet); if (NATURE.fauna) NATURE.fauna.startle(player.pos.x, player.pos.z, quiet ? 25 : 90); } if (S2) { S2.place = RANGES ? RANGES.place(player.pos) : null; S2.ears = !!S2.place; S2.gun(w.id, 1, 0, quiet, late); } else sfx.gun(w.id === 'sniper' || w.id === 'shotgun' ? 1.4 : w.id === 'minigun' || w.id === 'smg' ? 0.6 : 1);
+  const onRange = RANGES && RANGES.on(player.pos, _sd); if (onRange) { RANGES.shot(quiet); if (NATURE.fauna) NATURE.fauna.startle(player.pos.x, player.pos.z, quiet ? 25 : 90); } if (S2) { heardIn(); S2.gun(w.id, 1, 0, quiet, late); } else sfx.gun(w.id === 'sniper' || w.id === 'shotgun' ? 1.4 : w.id === 'minigun' || w.id === 'smg' ? 0.6 : 1);
   if (!onRange && !quiet || !onRange && peds.some(p => p.state !== 'dead' && hyp(p.pos.x - player.pos.x, p.pos.z - player.pos.z) < 9)) { crime('gunfire', player.pos.x, player.pos.z, 1); if (NATURE.fauna) NATURE.fauna.startle(player.pos.x, player.pos.z, quiet ? 25 : 90); } /* the birds go up */ // suppressed, only someone close by hears it
 }
 // once a frame: the reload, the kick, the spread closing up, the action and the barrels
@@ -8177,6 +8177,7 @@ function updateGun(dt) {
     if (U) { if (U.barrels) U.barrels.rotation.z += GUN.spin * 34 * dt;
       if (U.mag && (w.id === 'rpg' || w.id === 'gl')) { const k = R ? R.t / R.dur : 1, out = k < 0.14 ? 0 : k < 0.26 ? (k - 0.14) / 0.12 : k < 0.44 ? 1 : k < 0.56 ? 1 - (k - 0.44) / 0.12 : 0; if (w.id === 'rpg') { U.mag.visible = R ? k > 0.44 : inMag(w) > 0; U.mag.position.z = out * 0.35; } else { U.mag.visible = out < 1; U.mag.position.y = -out * 0.13; } }
       if (U.laser) U.laser.visible = player.aiming || mouseDown; if (U.material) { const h = Math.max(0, GFXG.heat - 0.9) * 1.1, u = U.material.userData.u; u.uHot.value = h; if (u.uFoul && KEEP) u.uFoul.value = KEEP.dirt(w.id); } GFXG.barrelSmoke(m.localToWorld(_gunp.copy(U.muzzle)), dt, U.device); } }
+  if (S2) heardIn();
   { const S = GSHOPS && !player.inCar && GSHOPS.roomAt(player.pos.x, player.pos.z, player.pos.y); const Pr = S ? GSHOPS.probe(S) : RANGES ? RANGES.probe(player.pos) : null; GMOD.finish.room(Pr); GFXG.room(Pr, S ? 0 : 1); GMOD.finish.see(PATINA && POST.R ? POST.R.last : null, camera); GMOD.finish.hold(GUNSTAGE.D ? 0 : 1); } // what the metal reflects: the room, and what was on the screen
   GFXG.update(dt);
 }
@@ -9802,6 +9803,10 @@ function collideCars(v, dt) {
       }
     }
   }
+}
+const _ear = new THREE.Vector3();
+function heardIn() { // how gunfire sounds where you are (src/audio/sfx2.js): the ranges say for themselves, any other room answers at once, and what is outside it comes through its walls
+  const P = RANGES ? RANGES.place(player.pos) : null; S2.place = P; S2.ears = !!P; if (P || player.inCar) return; const R = camRoom(_ear.set(player.pos.x, player.pos.y + 1.5, player.pos.z), false); if (R && !R.open && R.hi < 1e8) { S2.place = 'inside'; S2.high = R.hi - R.lo; }
 }
 function copShot(x, y, z, acc, dmg) {
   const P = focusPos(); const tgtY = P.y + 1.2;
