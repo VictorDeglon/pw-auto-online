@@ -149,9 +149,13 @@ Inside it `field.js` gives the land, and the map's roads come in at the heights 
 
 ## What you can do
 
-Walk from either curb to every gate and back, by stairs, escalators or elevators. Check in, ask the way, order, shop, draw money, drink. Board any aircraft at the end of its
-bridge or from below its nose: it is pushed back, green lights lead to runway 27, and it is yours to fly. Drive the baggage tugs. Watch others come and go: one aircraft moves on
-the taxiways at a time.
+Walk from either curb to every gate and back, by stairs, escalators or elevators; the signs overhead name the gates that really lie that way. Check in, ask the way. Buy at 1343
+counters, shelves, carts and machines: each shop has its own things at its own prices, food is eaten, what can be worn goes on you. Draw money, drink, sit down in any seat. Board any aircraft
+at the end of its bridge or from below its nose: it is pushed back, green lights lead to runway 27, and it is yours to fly. Drive the baggage tugs (11 m/s). Watch others come and go: one
+aircraft moves on the taxiways at a time.
+
+The halls fill with the timetable: the seats at a gate before its flight, the ropes before security in the morning and at five, tables at mealtimes, a line at the door while a flight boards,
+and few people late at night. Out on the curbs people wait with their bags. Within 17 m they are the game's own people, moving; farther off a lighter crowd (`folk.bin`).
 
 ## Files and checks
 
@@ -162,14 +166,17 @@ the taxiways at a time.
 | `shell.js`, `carry.js`, `inside.js` | the outsides; floors, stairs, escalators, elevators; walls, shops, seats |
 | `things.js`, `signs.js`, `flights.js` | furniture; signs and boards; the timetable |
 | `gates.js`, `planes.js`, `stands.js`, `traffic.js` | bridges and what serves them; the aircraft; where they roll; who comes and goes |
-| `life.js`, `board.js` | people and what you can do; boarding, tugs |
-| `curbs.js`, `others.js` | decks, canopies, curbs; tower, hangars, garages, the rest |
+| `who.js`, `folk.js`, `life.js` | who is where at what hour; the light crowd; the people near you, walkers, boarding lines |
+| `trade.js`, `goods.js`, `seated.js` | what is sold and for how much, sitting down; what stands on the shelves; the crowd's sitting poses |
+| `sound.js`, `board.js` | the halls' murmur, chimes and calls; boarding, tugs |
+| `curbs.js`, `front.js`, `others.js` | decks, pavilions, foot bridges; palms, benches, the sculpture, who waits outside; tower, hangars, garages, the lounge for service members, the rest |
 
 - `node tools/world/airport/check.mjs [t1|t2]`, about 20 s: builds every place, finds what lies out of bounds, then walks from the curbs to every gate, aircraft, apron stair, room and
   back, rides the elevators, and looks for holes and blocked ways.
 - `node tools/world/airport/flights.mjs [HOURS]`, about 20 s: hours of traffic; nothing may jump, sink, turn on the spot or come too near a parked aircraft.
 - `node tools/world/airport/check.mjs --faces ['^(t1|curb1|gates1)']`, under a minute a part: no two faces in one plane.
-- `node tools/world/airport/boardcheck.mjs`, about 20 s: boards every aircraft that is in, taxies it along the lights and takes off, with the game's own flying.
+- `node tools/world/airport/boardcheck.mjs`, about 30 s: boards every aircraft that is in, taxies it along the lights and takes off, with the game's own flying; drives a tug with the game's own driving.
+- `node tools/world/airport/tradecheck.mjs`, a few seconds: buys everything at every counter and sits in the seats.
 - `node tools/world/airport/ground.mjs` and `groundcheck.mjs`: the game's own ground, streets and decks round the airport against ours.
 - `bash tools/world/airport/make.sh`: all the data again.
 - Pictures: `node tools/towns/placegl.mjs airport/field,t1,... --with tools/world/airport/withgame.mjs --at -14600,25050 --out DIR name:...` (the land outside is not in them).
@@ -177,8 +184,9 @@ the taxiways at a time.
 ## Not finished
 
 - Not in the game yet: the hooks in `src/world/towns/index.js`, `outer.js`, `bridges.js`, `coast/hookup.js` and `index.html` are asked for, not made. Nothing here has been seen in the running game.
-- Not built: the foot bridges and pavilions before Terminal 1, the USO, the economy lot and its solar roofs, palms and planting, the sculpture, hanging signs along the ways.
-- Left by the checks: a service road of the map's at -14156, 25311 still lies 1.1 m under the paving; the land shows through it by up to 0.2 m near -14314, 24562; one steep edge at -13240, 25108.
+- Not built: the solar roofs over the economy lot and Terminal 2's lots (the game itself paves, stripes and fills those lots).
+- Left by the ground check: before Terminal 2 the curb is 24 cm high for some ten metres round -15775, 25251, where 15 is meant; for 40 m round -15992, 25248 the street's walk runs up to a metre under the
+  building's own floor, where there is no door.
 - Security has 16 lanes at Terminal 1, the real one 13.
 
 ## Sources
@@ -192,4 +200,4 @@ the taxiways at a time.
 | [Wikipedia](https://en.wikipedia.org/wiki/San_Diego_International_Airport) | history, terminals | CC BY-SA 4.0, facts only |
 | [Gensler](https://www.gensler.com), press photographs | how Terminal 1 looks inside and out | looked at, none kept |
 | Aircraft model | `assets/aircraft/LICENSE.md` | CC BY 3.0 |
-| People | Microsoft Rocketbox | MIT |
+| People, near and far (`assets/towns/airport/folk.bin` is made from the same) | Microsoft Rocketbox | MIT |
