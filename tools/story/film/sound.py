@@ -160,8 +160,9 @@ def noises():
     rp = curve([(26.9, 900), (27.1, 4600), (27.5, 1700), (27.9, 2600), (28, 5200), (28.9, 8600), (29, 6500), (30, 8700), (30.1, 6900), (31.2, 8600), (31.3, 7100), (34, 8300)], 26.9, 34); lo = curve([(26.9, 1), (27.15, 1), (27.3, .1), (27.9, .4), (28, 1), (28.93, 1), (28.97, .15), (29.05, 1), (30, 1), (30.05, .15), (30.13, 1), (34, 1)], 26.9, 34); e3 = engine(rp, lo, 12, 5, 1.8); kk = np.arange(len(e3)) / SR / B + 26.9; m.add(doppler(e3, np.interp(kk, [26.9, 28, 28.9, 29.6, 31, 34], [5, 6, 2.6, 9, 34, 150])) * np.interp(kk, [26.9, 27, 32.4, 33.6], [0, 1, 1, 0]), at(26.9), 2.9, 0); m.add(screech(at(1.0), 1100, 12), at(28), .4, .1); m.add(swish(.5, 260, 2800), at(28.95) - .25, 1.3, .2)
     t = T(at(4)); m.add(bp(noise(len(t)), 150, 900) * np.interp(t, [0, 1, at(4)], [0, .45, .15]) * .35, at(30.6), 1.1)
     m.add(swish(at(2.6), 200, 3200, .96), at(31.4), .9); return m.x
-def master(x):
-    x = np.vstack([bp(c, 28) for c in x]); r = np.sqrt(np.convolve((x ** 2).mean(0), np.ones(4800) / 4800, 'same') + 1e-9); g = np.minimum(1, (.24 / r)) ** .45; x = x * g; x = np.tanh(x * 1.5) * .86; f = int(.5 * SR); x[:, -f:] *= np.linspace(1, 0, f) ** 1.5; x[:, :200] *= np.linspace(0, 1, 200); return x
+EASE, DRIVE = .3, .8 # how far loud stretches are held down, how hard the peaks are pressed: enough for small speakers, little enough that three shots still jump out
+def master(x): # (the level: the highest peak, between the samples too, at -2 dB, so no player's converter or the packed files clip)
+    x = np.vstack([bp(c, 28) for c in x]); r = np.sqrt(np.convolve((x ** 2).mean(0), np.ones(4800) / 4800, 'same') + 1e-9); g = np.minimum(1, (.24 / r)) ** EASE; x = x * g; x = np.tanh(x * DRIVE); from scipy.signal import resample_poly; x *= .8 / max(abs(resample_poly(c, 4, 1)).max() for c in x); f = int(.5 * SR); x[:, -f:] *= np.linspace(1, 0, f) ** 1.5; x[:, :200] *= np.linspace(0, 1, 200); return x
 def report(a, b): # what each beat is made of, so the balance can be read where it can't be heard
     for k in range(0, 34, 2): i, j = int(at(k) * SR), int(at(k + 2) * SR); q = lambda x: 20 * np.log10(np.sqrt((x[:, i:j] ** 2).mean()) + 1e-6); print(f'{k:3d}-{k + 2:<3d} track {q(a):6.1f} dB  noises {q(b):6.1f} dB  noises peak {abs(b[:, i:j]).max():.2f}')
 if __name__ == '__main__':
