@@ -4,8 +4,10 @@ import { house, clad, lit, ROOM } from './frame.js';
 import { hydrant, lotLamp } from './stucco.js';
 const X = (P, x) => x - P.C.x, Z = (P, z) => z - P.C.z, HP = Math.PI / 2, CAST = { mat: 'k:cast' };
 export const tall = (x, w = 0.85, h = 2.6, y = 0.7, o = {}) => [x, y, w, h, { lights: [1, 4], style: 'fixed', ...o }], slide = (x, w = 1.8, h = 1.2, y = 0.95) => [x, y, w, h, { lights: [2, 1], style: 'fixed' }];
-// a landing before a side door, in its wall's frame, with steps down to the ground
-export const landing = (P, x, w = 1.2) => { P.box(x - w, x + w, -1.3, -0.004, 0.02, 1.35, 0xb9b0a0, { ...CAST, skip: 'y-' }); P.floor([x - w, 0.02, x + w, 0.02, x + w, 1.35, x - w, 1.35], 0); if (P.gy(x, 1.9) < -0.1) P.steps(x - w, x + w, 0, 1.35, 0xb9b0a0, { bare: 1 }); };
+// a concrete walk on the ground, in whatever frame it is called in: x0 to x1, z0 to z1
+export const paved = (P, x0, x1, z0, z1, col = 0xc3b69e) => P.patch('k:cast', x0, x1, z0, z1, col, { h: 0.045, cell: 1.5 });
+// a landing before a side door, in its wall's frame, with steps down to the ground, and a walk on from there if it has somewhere to go
+export const landing = (P, x, w = 1.2, on = 0) => { if (on) paved(P, x - w, x + w, 1.3, 1.3 + on); P.box(x - w, x + w, -1.3, -0.004, 0.02, 1.35, 0xb9b0a0, { ...CAST, skip: 'y-' }); P.floor([x - w, 0.02, x + w, 0.02, x + w, 1.35, x - w, 1.35], 0); if (P.gy(x, 1.9) < -0.1) P.steps(x - w, x + w, 0, 1.35, 0xb9b0a0, { bare: 1 }); };
 // a wooden cross, flat against what is behind it
 export const cross = (P, x, y, z, h, col = 0x6b4a30) => { const t = h * 0.045; P.box(x - t, x + t, y, y + h, z, z + 0.12, col, { peel: 0.12, grain: 'y' }); P.box(x - h * 0.29, x + h * 0.29, y + h * 0.62, y + h * 0.62 + t * 2, z + 0.005, z + 0.115, col, { peel: 0.12, grain: 'x' }); };
 // a portico: four piers on stone feet, a gable roof run back into the big one, boards under it, the cross in its gable
@@ -40,16 +42,19 @@ export function chapel(P) { const w = 15.6, d = 36.8, col = 0xe6e0d0, trim = 0xf
     for (const s of [-1, 1]) { P.tub(s * 2.6, d / 2 + 0.6, { y: 0 }); P.bench(s * 5.2, d / 2 + 0.5, 0, { col: 0x7b5636 }); }
     const y = 3.9 + 4.7, z = d / 2 - 3; for (const [a, c] of [[-0.62, -0.62], [0.62, -0.62], [0.62, 0.62], [-0.62, 0.62]]) P.box(a - 0.08, a + 0.08, y - 0.7, y + 1.7, z + c - 0.08, z + c + 0.08, trim, { peel: 0.3, grain: 'y' }); P.box(-0.78, 0.78, y - 0.75, y + 0.25, z - 0.78, z + 0.78, col, { peel: 0.25 }); P.box(-0.72, 0.72, y + 1.55, y + 1.72, z - 0.72, z + 0.72, trim, { peel: 0.3 }); P.hipRoof(-0.7, 0.7, z - 0.7, z + 0.7, y + 1.72, { pitch: 1.5, over: 0.18, trim, col: roof });
     P.lathe(0, y + 0.72, z, [[0.36, 0], [0.33, 0.05], [0.24, 0.22], [0.2, 0.46], [0.12, 0.56], [0, 0.58]], 0x9a7a3a, { rough: 0.4, metal: 0.8, rust: 0.3, seg: 20 }); P.rod([-0.6, y + 1.36, z], [0.6, y + 1.36, z], 0.04, 0x3a3634, { metal: 0.6, rough: 0.5 }); P.unit(4, 1.2 + b.g, -d / 2 - 1.2, 1.2, 1.1, 0.9); });
+  // the court before it, pale and open, and the walk down to the street
+  paved(P, X(P, -99), X(P, -86.2), Z(P, -139.5), Z(P, -127.5), 0xd0c4ac); paved(P, X(P, -94.6), X(P, -92.4), Z(P, -127.5), Z(P, -117.6));
   // the school rooms: flat-roofed, pale, a covered walk along the patio side
   house(P, { x: X(P, -62.9), z: Z(P, -153.2), w: 40.6, d: 15.2, h: 3.3, up: 0.14, clad: 'stucco', col: 0xddd2ba, trim: 0x8a2f24, sash: 0x4a4a46, base: 'k:cast', bcol: 0xb3a994, roof: { type: 'gable', rise: 0.7, over: 1.1, col: 0xcfcabc, look: 1 }, room: lit(ROOM.office),
     S: { win: [slide(3.6), slide(7.4), slide(14.6), slide(18.4), slide(25.6), slide(29.4), slide(36.6)], door: [[10.8, { w: 1.0, panels: 'two', col: dr, walk: { name: 'Sunday school', fit: 'classroom', x0: 1, x1: 12.6, deep: 11 } }], [22, { w: 1.0, panels: 'glass', col: dr, walk: { name: 'Chapel hall', fit: 'hall', x0: 13.4, x1: 31, deep: 12 } }], [33.4, { w: 1.0, panels: 'two', col: dr }]], more(L) { for (const x of [10.8, 22, 33.4]) landing(P, x); for (const x of [9.7, 20.9, 32.3]) P.lantern(x, 2.3); } },
     N: { win: [4, 12, 20, 28, 36].map(x => slide(x, 1.6, 0.8, 1.9)) }, E: { win: [slide(4), slide(11)] }, W: { win: [slide(4), slide(11)] } });
   hydrant(P, X(P, -104), Z(P, -118)); }
 // ---- the hall on the corner: tilt-up white, a flat roof with a deep fascia, slits of coloured glass
-export function cornerHall(P) { const w = 23, d = 23.4, col = 0xe8e4d8, trim = 0x54606a;
-  house(P, { x: X(P, -142.3), z: Z(P, -339.4), turn: HP, w, d, h: 5.6, up: 0.12, clad: 'stucco', col, trim, sash: 0x3a4248, base: 'k:cast', bcol: 0xb3a994, roof: { type: 'gable', rise: 0.9, over: 0.9, col: 0xd6d4cc, look: 1 }, room: lit(ROOM.office),
+export function cornerHall(P) { const w = 23.4, d = 22.6, col = 0xe8e4d8, trim = 0x54606a;
+  house(P, { x: X(P, -142.3), z: Z(P, -339.6), w, d, h: 5.6, up: 0.12, clad: 'stucco', col, trim, sash: 0x3a4248, base: 'k:cast', bcol: 0xb3a994, roof: { type: 'gable', rise: 0.9, over: 0.9, col: 0xd6d4cc, look: 1 }, room: lit(ROOM.office),
     S: { win: [tall(2.6, 0.5, 3.4), tall(4.0, 0.5, 3.4), tall(5.4, 0.5, 3.4), tall(17.6, 0.5, 3.4), tall(19.0, 0.5, 3.4), tall(20.4, 0.5, 3.4)], door: [[w / 2, { w: 1.9, h: 2.4, col: 0x54606a, walk: { name: 'House of Bread', fit: 'church', x0: 1.2, x1: w - 1.2, deep: 15, high: 4.4 } }]], more() { cross(P, w / 2, 3.5, 0.03, 1.8, 0x54606a); P.sign('hbread', 4, 4.75, 0.06, 5.2, 0.6, P.painted([['HOUSE OF BREAD', 'jos']], '#54606a', '#f4efe2', {}), { edge: 0x54606a }); } },
     E: { win: [slide(5), slide(18)], door: [[11.5, { w: 1.0, panels: 'two', col: 0x54606a }]], more() { landing(P, 11.5); } }, N: { win: [slide(5, 1.6, 0.8, 2.4)] },
-    W: { win: [slide(3.4), slide(18.6)], door: [[6.4, { w: 1.0, panels: 'glass', col: 0x54606a, walk: { name: 'Bread pantry', fit: 'hall', x0: 0.8, x1: 13, deep: 7 } }]], more() { landing(P, 6.4); P.lantern(5.3, 2.3); P.sign('pantry', 3.4, 2.75, 0.06, 2.4, 0.42, P.painted([['FOOD PANTRY', 'osw']], '#f4efe2', '#54606a', {}), { edge: 0x54606a }); } } }, b => {
+    W: { win: [slide(3.4), slide(18.6)], door: [[6.4, { w: 1.0, panels: 'glass', col: 0x54606a, walk: { name: 'Bread pantry', fit: 'hall', x0: 0.8, x1: 13, deep: 7 } }]], more() { landing(P, 6.4, 1.2, 2.2); P.lantern(5.3, 2.3); P.sign('pantry', 3.4, 2.75, 0.06, 2.4, 0.42, P.painted([['FOOD PANTRY', 'osw']], '#f4efe2', '#54606a', {}), { edge: 0x54606a }); } } }, b => {
     P.box(-3.4, 3.4, b.g - 0.3, -0.004, d / 2 + 0.02, d / 2 + 3.2, 0xb9b0a0, { ...CAST, skip: 'y-' }); P.floor([-3.4, d / 2, 3.4, d / 2, 3.4, d / 2 + 3.2, -3.4, d / 2 + 3.2], 0); if (P.gy(0, d / 2 + 3.8) < -0.1) P.steps(-3.4, 3.4, 0, d / 2 + 3.2, 0xb9b0a0, { bare: 1 });
-    P.box(-3.6, 3.6, 2.95, 3.2, d / 2, d / 2 + 3.3, trim, { peel: 0.12, grain: 'x' }); for (const s of [-1, 1]) { P.rod([s * 3.2, 0, d / 2 + 3], [s * 3.2, 2.95, d / 2 + 3], 0.06, 0x54606a, { rough: 0.5, metal: 0.4, rust: 0.2 }); P.tub(s * 2.7, d / 2 + 0.6, { y: 0 }); } P.unit(3, 6.1, 2, 1.5, 1.2, 1.0); }); }
+    P.box(-3.6, 3.6, 2.95, 3.2, d / 2, d / 2 + 3.3, trim, { peel: 0.12, grain: 'x' }); for (const s of [-1, 1]) { P.rod([s * 3.2, 0, d / 2 + 3], [s * 3.2, 2.95, d / 2 + 3], 0.06, 0x54606a, { rough: 0.5, metal: 0.4, rust: 0.2 }); P.tub(s * 2.7, d / 2 + 0.6, { y: 0 }); } P.unit(3, 6.1, 2, 1.5, 1.2, 1.0); });
+  paved(P, X(P, -146.4), X(P, -138.2), Z(P, -325.2), Z(P, -318.4)); }
