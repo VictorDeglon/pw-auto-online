@@ -4413,7 +4413,7 @@ function* paveCornerSteps(c) {
   yield* walkRound().cornerSteps(ch.side, c, PAD); yield; }
   if (AER.ground) { // the ground inside the corner, from the walk's back edge (out in the country the asphalt's, from under it) down to the block's (as apron() does along a street)
     // in rings a metre or so apart, each corner at the built ground's height (the mesh is held down under the road, so it dips here) with the ground's own slope, so it's one smooth shoulder: two wide rings made a creased, stepped fan
-    const r0 = c.town ? Math.max(0.3, c.R - c.sw + 0.04) : c.R + 0.1, up = c.town ? 0.055 : 0.01, M = Math.max(2, Math.min(7, Math.ceil(r0 / 1.1))), yAt = (x, z) => { const m = meshAt(x, z), b = builtAt(x, z); return m === null || m === undefined ? b : Math.max(b, m); };
+    const r0 = c.town ? Math.max(0.3, c.R - c.sw + 0.04) : c.R + 0.1, up = c.town ? 0.055 : 0.01, M = Math.max(2, Math.min(7, Math.ceil(r0 / 1.1))), yAt = (x, z) => { const d = ROADS.medianTop(x, z, builtAt, MESH_READY); if (d !== null) return d + 0.03; /* (a planted median: just under it) */ const m = meshAt(x, z), b = builtAt(x, z); return m === null || m === undefined ? b : Math.max(b, m); };
     const memo = new Map(), pt = (k, r) => { const q = k * 16 + r; let v = memo.get(q); if (v) return v; const p = at(k, r0 - Math.min(r0 - 0.15, 14) * r / M), h = 0.7, y = yAt(p[0], p[1]); v = [p[0], r === 0 ? builtAt(p[0], p[1]) + up : y, p[1]]; const gx = (yAt(p[0] + h, p[1]) - yAt(p[0] - h, p[1])) / (2 * h), gz = (yAt(p[0], p[1] + h) - yAt(p[0], p[1] - h)) / (2 * h), l = Math.hypot(gx, 1, gz); v.n = [-gx / l, 1 / l, -gz / l]; memo.set(q, v); return v; };
     for (let k = 0; k < N; k++) for (let r = 0; r < M; r++) {
       if (r === 0 && k) yield;
@@ -4560,7 +4560,7 @@ function* paveRoadSteps(t, w, p, rd) {
   const row = rd && rd.rs && rd.ri >= 0 ? rd.rs.roads[rd.ri] : rd, pcc = row && row.x && row.x.F.length && t <= 1 && (row.pcc || (!(rd && rd.rs) && t === 0 && !row.x.link && row.x.F.length > 2)) ? row.x : null;
   const shoulders = !pcc && !curb && t <= 5 && row && row.x && row.x.F.length + row.x.B.length && !row.x.pk && w / 2 - Math.max(...[...row.x.F, ...row.x.B].map(l => Math.abs(l.o) + l.w / 2)) > 0.7;
   let aisle = false; if (t === 6 && Lp < 70) for (let k = 0; k < n * 2 - 1 && !aisle; k++) { const a = k >> 1, b = Math.min(n - 1, a + (k & 1)), x = (p[a * 2] + p[b * 2]) / 2, z = (p[a * 2 + 1] + p[b * 2 + 1]) / 2; aisle = inParkingLot(x, z) || inParkingLot(x + 5, z) || inParkingLot(x - 5, z) || inParkingLot(x, z + 5) || inParkingLot(x, z - 5); } // a drive aisle in a mapped lot, or the drive in to one from the street: asphalt, not a house's concrete driveway
-  const off6 = q => { const cs = t === 6 && RS && RS.driveOff ? RS.driveOff(q) : null; return cs && cs.length ? piecesOf(q, cs) : [q]; };
+  const off6 = q => { const cs = t === 6 && RS && RS.driveOff ? RS.driveOff(q, w / 2) : null; return cs && cs.length ? piecesOf(q, cs) : [q]; };
   if (t === 6 && Lp < 70 && !aisle) { // a house's driveway: concrete, laid under the street's walk and gutter so they run across its mouth
     yield; for (const q of off6(pA)) for (const e of [1, -1]) yield* ribbonSteps(ch.side, q, w / 2, e * w / 4, 0.05, [0.8, 0.79, 0.76], 1, false, e > 0 ? 4 : 4 + w / 2); // (in two halves: one flat board 5 m across lay up to 14 cm over the wheels where the ground turns under it)
   } else if (pcc || shoulders) { yield; for (const _ of laneStrips(ch.road, pA, w, pcc || row.x, !!pcc)) yield; // its lanes, and the shoulders beside them
