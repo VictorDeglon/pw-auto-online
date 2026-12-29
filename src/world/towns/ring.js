@@ -13,7 +13,7 @@ import { homePlaces, homesTaken } from './ring/homes.js'; import { tankPlaces, t
 import { storePlaces, storeClear, stored } from './ring/storage.js'; import { schoolPlaces, schoolTaken, schoolClear, schoolTrees, walked } from './ring/school.js'; import { stadium, stadiumLand, stadiumClear, stadiumTaken } from './ring/stadium.js';
 import { techPlaces, techTaken, techOffices, techHalls, techPaved } from './ring/tech.js';
 import { mesaPlaces, mesaTaken, TOWER } from './ring/mesa.js';
-import { plazaPlaces, plazaTaken, plazaStand, plazaClear, plazaRoofs } from './ring/plaza.js';
+import { plazaPlaces, plazaTaken, plazaStand, plazaClear, gateTrees, plazaRoofs } from './ring/plaza.js';
 import { roofsOf, fitted, treeClear, refit } from './ring/roofs.js';
 import { morePlaces, morePools, moreClear, moreTrees, morePaint } from './ring/more.js';
 import { THINGS, CORRALS } from './ring/things.js';
@@ -35,7 +35,7 @@ export default {
   // a footprint is ours if its corners are (tidying dropped a few and rounded the rest, so most of them is enough). 'solid': what stands there stops you like the building did
   skip: (flat, cx, cz) => { if (Math.hypot(cx - TOWER[0], cz - TOWER[1]) < 6) return 'solid'; for (const [x, z] of stadiumTaken) if (Math.abs(flat[0] - x) < 0.3 && Math.abs(flat[1] - z) < 0.3) return true; for (const q of [...TANK_AT, BELVEDERE]) if (Math.hypot(cx - q[0], cz - q[1]) < 5) return true; if (stored(cx, cz) || walked(cx, cz, flat)) return true; let k = 0; const n = flat.length / 2; for (let i = 0; i < n; i++) { const x = Math.round(flat[i * 2]), z = Math.round(flat[i * 2 + 1]); let on = false; for (let a = -1; a < 2 && !on; a++) for (let b = -1; b < 2 && !on; b++) on = mine.has((x + a) + ',' + (z + b)); if (on) k++; } return k >= 3 && k > n * 0.45 ? 'solid' : false; },
   clear: [...SPORT_CLEAR, ...golfClear(), ...bedClears(), ...courtClear(), ...plazaClear, ...campusPaved, ...techPaved, ...treeClear(), ...moreClear, ...tankClear, ...storeClear, ...schoolClear, ...stadiumClear, ...marginClear], lots: [...LOTS, ...LOTS2], stand: [...plazaStand, ...campusPaved, ...techPaved, ...CORRALS], pools: morePools, things: THINGS, // (parking the map lacks, traced from the air: tools/world/towns/ringlots.py and ringaisles.py)
-  plants: (put, U) => { const add = fitted(put, roofDist); refit(put); ringPlants([...park, ...techHalls], [...SITES['rb-offices'], ...techOffices])(add, U); wallPlants(add, U); edgePlants(add, U); alongPlants(add, U); moreTrees(add); paseoTrees(add); schoolTrees(add); isleTrees(add); },
+  plants: (put, U) => { const add = fitted(put, roofDist); refit(put); ringPlants([...park, ...techHalls], [...SITES['rb-offices'], ...techOffices])(add, U); wallPlants(add, U); edgePlants(add, U); alongPlants(add, U); moreTrees(add); paseoTrees(add); schoolTrees(add); isleTrees(add); gateTrees(add); },
   paint: P => { ringPaint(P); morePaint(P); },
   // the houses the core never had, along its north and south edges (src/world/infill.js): planned and drawn by the tracts' house kit, in the years Rancho Bernardo and its neighbours were built
   yard(o, Q) { if (!o.P || o.P.type !== TYPE.house || !inEdges(o.cx, o.cz)) return null; const Y = planLot({ ...o, span: o.cz < 0 ? [1974, 1989] : [1978, 1990], rural: !!o.rural }, Q); if (Y) o.P.split = null; return Y; }, draw: (B, T) => tracts.draw(B, T), col: B => tracts.col(B), far: (B, put, y0, ground) => tracts.far(B, put, y0, ground),
