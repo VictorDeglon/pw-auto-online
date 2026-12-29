@@ -7,6 +7,7 @@ import { LOOP, SPURS } from './rail.js';
 import { YARD, STATION } from './yard.js';
 import { TYPE } from '../../bldgen.js';
 import { CARPARKS } from './carparks.js';
+import { DEALYARD } from './dealers.js';
 import ROADLOT from './roadlots.js'; // outlines of the map that are built on as they are
 const box = (x0, x1, z0, z1) => [x0, z0, x1, z0, x1, z1, x0, z1];
 const turned = (cx, cz, t, x0, x1, z0, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]].flatMap(([x, z]) => [cx + x * Math.cos(t) + z * Math.sin(t), cz - x * Math.sin(t) + z * Math.cos(t)]);
@@ -26,6 +27,7 @@ export const skip = (flat, x, z) => { const m = MINE.find(m => Math.abs(m[0] - x
 
 // ---- what stands there: nobody parks in it, nothing grows through it
 export const STAND = [
+  ...DEALYARD,
   ...Object.values(ROADLOT).map(l => l.poly.flat()), box(-2603.5, -2588, 861, 876.5), box(-2819, -2803, 859, 866),
   ...[[-171.55, -1128.15, 11, 16], [-157, -1138, 11, 8], [-126.2, -1131.4, 3.6, 5.2], [-129.95, -1113.2, 7, 7.6], [-190.45, -1097.6, 6.4, 6.4]].map(([x, z, a, b]) => box(x - a, x + a, z - b, z + b)), box(-211, -164, -1071, -1054.5), box(-137, -115.5, -1092, -1057), box(-145, -120.5, -1187, -1159.5),
   box(-98, -64.5, -1016, -994), box(-98.8, -67, -993, -946.5), box(-101.8, -81.5, -934, -890.5), box(-70, -45.5, -940, -846), box(-97, -69, -1223, -1168), box(-90.5, -64, -1267.5, -1244), box(-83, -51, -1298.5, -1275.5), box(-90, -53, -1325, -1306), box(-169, -134, -1317.5, -1298.5),

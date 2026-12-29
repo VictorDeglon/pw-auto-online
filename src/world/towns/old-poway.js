@@ -1,4 +1,5 @@
 // Old Poway, the civic centre and Poway Road (zones 2, 3, 4 of docs/ZONES.md): what is so here and nowhere else. See docs/TOWNS.md, docs/towns/old-poway.md.
+import { DEALERS } from './old-poway/dealers.js';
 import { preview } from './old-poway/parts.js';
 import { raise } from './old-poway/raise.js';
 import { depot } from './old-poway/depot.js';
@@ -68,6 +69,6 @@ export default {
   regions: ['old-poway', 'town-center', 'civic-center'],
   look: (o, S) => MAIN.onMain(o.x, o.z) ? undefined : look(o, S), plan: (P, o, S) => MAIN.onMain(o.x, o.z) ? P : plan(P, o, S), skip: (f, x, z) => MAIN.skip(f, x, z) || skip(f, x, z),
   plants: (add, U) => { plants(add, U); MAIN.plants(add); }, paint,
-  clear: [...CLEAR, ...MAIN.STANDS], stand: [...STAND, ...MAIN.STANDS], lots: LOTS, // (stand: the game's car parks lay no stall there; lots: car parks the map lacks. Both asked for in the notes, harmless until then)
+  clear: [...CLEAR, ...MAIN.STANDS], stand: [...STAND, ...MAIN.STANDS], lots: LOTS, dealers: DEALERS, // (stand: the game's car parks lay no stall there; lots: car parks the map lacks. Both asked for in the notes, harmless until then)
   places: [...PLACES, ...MAIN.PLACES, ...(preview() ? [together('midland', -84, -960, ['mercantile', 'row-n', 'row-s', 'packing', 'market', 'signs-row']), together('park', -165, -1100, ['depot', 'barn', 'loop', 'train', 'hall', 'green', 'museum', 'market', 'signs']), together('road', -658, 380, ['town', 'star', 'bucks', 'auto']), together('west', -2850, 930, ['west', 'west-b', 'west-signs', 'yard', 'village', 'teller', 'station']), together('civic', -1000, 500, ['library', 'sheriff', 'city-hall', 'fire', 'centre', 'pool', 'courts'])] : [])],
 };
