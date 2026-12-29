@@ -190,6 +190,17 @@ Outside the core, squares of 1 km (first column: z of the square's north side; t
 - **Satin metal** (`PAT.satin` in `src/world/roommat.js`): brushed so fine that a wall of it is calm; plain `'steel'` shows its strokes and suits small things.
 - **Tools**: `ringinside.mjs` walks into every one of them with the game's own rules, along the walls, up in the elevator and down the stair, with the game's camera behind it, and names what is wrong. `ringgl.mjs PLACE --walk` photographs them (`name@SHOP:` in the shop's own metres).
 
+## The schools' names, mascots and signs (29 December)
+
+Every school has a made-up name, a mascot and colours (`SET` and `GATES` in `school.js`): Lomas Verdes High School (Coyotes), Granite Creek Middle School (Hawks), Sycamore Glen (Foxes), Quail Hollow (the Covey), Live Oak Knoll (Owls), Copper Canyon (Bobcats), Manzanita Mesa (Roadrunners) and Canyon Wren (Wrens) elementary schools, Little Acorns Preschool, and Fire Station 58.
+
+- **One drawing, three ways** (`art.js`): mascots and words are stacks of coloured plates drawn in `tools/world/towns/schoolart.py` and kept as shapes in `artdata.js`. `raised` cuts them from metal, plate on plate with bevelled edges, standing off the wall; `painted` lays them on a wall as paint; `floored` stencils them on the ground, or dyes them into the stadium's turf. `farOff` is the flat shape for the far copy of a school, so a name doesn't appear out of nothing.
+- **Paint that knows its wall** (`N.coat`, `plaster.js`): paint lies in the relief of the wall under it (`coat(colour, 'block' | 'split' | ..., worn)`), is thin on what stands out and has flaked there, and lets the block show through.
+- **Block walls** (`'cmu'` smooth painted block, `N.split` split face): scans with depth like the plaster ones. Schools stand on split block to the sill; the big halls are block to the eave.
+- **Printed things** (`schoolsigns.js`, `N.board`, drawn by `tools/world/towns/schoolsigns.py`): notices, room numbers, rest-room signs, vinyl banners, posters, boards with slide-in letters, a map of the campus, sponsors on the scoreboard. Colour, slopes and wear on one sheet, fetched when the first school is built.
+- **Which wall says what**: `FRONT` in `school.js`, by building and wall. **Gate signs**: `GATES`; what is posted along the drives: `POSTS`.
+- To change a word or a mascot: edit the drawing, run the tool with a folder of the typefaces (its header says which), look at `--look`.
+
 ## The ground between the towns (27 December)
 
 The core had streets and nothing on them north of z -6641 and south of z 2800: the northern third of Rancho Bernardo and the edge toward Scripps Ranch. Now 6,300 buildings stand there on their real outlines.
@@ -198,3 +209,16 @@ The core had streets and nothing on them north of z -6641 and south of z 2800: t
 - **What each is, and the ground round it**: `data/infill.json`, made by `tools/world/infill.mjs` from OpenStreetMap: about 400 of the outlines are flats, terraces, shops, offices, halls, schools, churches or the inn; the rest are houses. Also 20 ponds, 63 parks and pitches, 42 school grounds and fairways, 75 car parks (41 mapped, 34 laid round their own lanes), 88 km of private drives and service roads and 45 km of walks (`tools/world/infillways.py` first, needs shapely), joined to the streets where they meet; no traffic drives on them. `src/world/infill.js` puts them on the ends of `D.buildings` and `D.areas` and grows `data/bclass.json` to match. After the outlines change, run `infill.mjs DIR --write` again.
 - **The houses** are the tracts' (`tracts/yard.js`, `planLot`), in the years 1974 to 1989, asked for by `yard` in `ring.js`. The north edge is Rancho Bernardo's whoever's box it falls in (`inNorth`).
 - **Golf**: the inn's course and Oaks North, 60 greens (`ringgolf.py --add`); their ponds are lakes of the game's own.
+
+### The sports park's pitches (29 December)
+
+- The two caged pitches stand on one level pad at 132.6 m (`sportLand` in `sportspark.js`, handed on by `ring.js` as `land`). The survey's ground falls 1.1 m across them; before, the turf was a slab over that slope, so people stood in it to their knees and weeds came up through it.
+- The map's own outlines of the hub, two dugouts and four small roofs are left out (`sportTaken`): the hub is built by hand, and the map's version stood inside it with its windows lit. Where the four roofs were, there are open shade shelters with a table.
+- Each pitch has a gate in its north side: one leaf shut, one standing open.
+- Floodlight (`floodlit.js`): a sheet that multiplies what is under it, so no surface may be lit through two of them: all sheets go into the depth first, and only the foremost at a pixel is drawn (`once`). Where walls stand on a sheet's edge pass `snug: true` (hardly pulled towards the eye) and cut the walls out with `hole`; keep the sheet at one height.
+
+### Still to do at the schools (seen in the running game, 29 December)
+
+- 74 map outlines within 45 m of our school buildings are not taken over, so the game makes glass-fronted shops of them. At the high school they are one hall under a single pyramid roof (the map has it in eight pieces round -2911, -3915), blocks at -2937, -3975, at -2941, -3954 (two pieces) and at -2952, -3886 (two pieces), and some small ones; rows of about 100 m2 at the elementary schools look like portable classrooms (not yet checked against the air photo).
+- The coyote stencil at -2949, -3953 lies under one of those blocks: move it when the block is built.
+- A few posts (rules, drop-off) stand up to 3.5 m inside a car park's edge.

@@ -8,9 +8,12 @@ import { reflects } from './reflect.js';
 export const GOLD = [1.0, 0.71, 0.29], BRONZE = [0.80, 0.50, 0.26], has = k => k in LETTERS;
 const done = new Map();
 function shapes(key) { // -> triangles as [x, y, step] three by three with their slopes, and the rim's edges, in dots from the drawing's middle
-  let q = done.get(key); if (q) return q; const [W, H, thick, steps, s] = LETTERS[key], b = atob(s); let i = 0; const n = () => { let v = 0, k = 1, c; do { c = b.charCodeAt(i++); v += (c & 127) * k; k *= 128; } while (c > 127); return v & 1 ? -(v + 1) / 2 : v / 2; };
-  const V = [], T = [], R = [], Z = [0, ...steps]; let x = 0, y = 0, a = 0; for (let k = n(); k--;) { x += n(); y += n(); V.push([x / 16 - W / 2, y / 16 - H / 2, n()]); } for (let k = n(); k--;) { const t = []; for (let j = 0; j < 3; j++) t.push(V[a += n()]); T.push(t); } let lo = 1e9, hi = -1e9; for (let k = n(); k--;) { const w = []; for (let m = n(); m--;) w.push(V[a += n()]); R.push(w); for (const p of w) { lo = Math.min(lo, p[0]); hi = Math.max(hi, p[0]); } }
-  done.set(key, q = { W, H, thick, Z, T, R, lo, hi }); return q;
+  let q = done.get(key); if (q) return q; const [W, H, thick, steps, s] = LETTERS[key]; done.set(key, q = { W, H, thick, Z: [0, ...steps], ...unpack(s, W, H) }); return q;
+}
+export function unpack(s, W, H) { // the numbers of ringletters.py -> T, R, and how far left and right they go
+  const b = atob(s); let i = 0; const n = () => { let v = 0, k = 1, c; do { c = b.charCodeAt(i++); v += (c & 127) * k; k *= 128; } while (c > 127); return v & 1 ? -(v + 1) / 2 : v / 2; };
+  const V = [], T = [], R = []; let x = 0, y = 0, a = 0; for (let k = n(); k--;) { x += n(); y += n(); V.push([x / 16 - W / 2, y / 16 - H / 2, n()]); } for (let k = n(); k--;) { const t = []; for (let j = 0; j < 3; j++) t.push(V[a += n()]); T.push(t); } let lo = 1e9, hi = -1e9; for (let k = n(); k--;) { const w = []; for (let m = n(); m--;) w.push(V[a += n()]); R.push(w); for (const p of w) { lo = Math.min(lo, p[0]); hi = Math.max(hi, p[0]); } }
+  return { T, R, lo, hi };
 }
 export function cast(B, m, M, key, w, z, o = {}) {
   const q = shapes(key), k = w / q.W, f = (o.deep ?? 1) * k, c = o.metal || GOLD, on = o.lit ? 2 : 0, X = o.x || 0, Y = o.y || 0, h0 = q.thick * k * (o.stand ?? 1); let b = B.bins.get(M); if (!b) { B.quad(m, [0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 1], [0, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0]); b = B.bins.get(M); }

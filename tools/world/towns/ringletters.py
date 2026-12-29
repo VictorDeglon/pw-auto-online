@@ -61,7 +61,7 @@ def mesh(g, steps, tol): # -> points [x, y, step], triangles, outline edges
         if p.area < 1.2: continue
         for l in (p.exterior, *p.interiors): # the way round that has the shape on its left when y runs up
             c = list(l.coords)[:-1]; a = sum(u[0] * v[1] - v[0] * u[1] for u, v in zip(c, c[1:] + c[:1])); c = c if (a < 0) == (l is p.exterior) else c[::-1]; W.append([put(x, y, 0) for x, y in c])
-        was = p
+        was = p; k, nxt = 0, Polygon()
         for k, d in enumerate(steps):
             nxt = p.buffer(-d, join_style='mitre', mitre_limit=3).simplify(tol * 0.5); nxt = nxt.intersection(was.buffer(-0.02)) if not nxt.is_empty else nxt
             nxt = unary_union([q for q in polys(nxt) if q.area > 0.5])
@@ -77,7 +77,7 @@ def pack(V, T, W, h): # zigzag, seven bits at a time; points as steps from the l
         while v > 127: o.append(v & 127 | 128); v >>= 7
         o.append(v)
     n(len(V)); a = b = 0
-    for x, y, k in V: y = h * 16 - y; n(x - a); n(y - b); n(k); a, b = x, y
+    for x, y, k in V: y = round(h * 16) - y; n(x - a); n(y - b); n(k); a, b = x, y
     n(len(T)); a = 0
     for t in T:
         for i in t: n(i - a); a = i
