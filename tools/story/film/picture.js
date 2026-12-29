@@ -20,13 +20,13 @@ vec2 uvOf(vec3 p){ vec2 q = vec2(p.x, -p.y) / -p.z * ${F}. + vec2(${CX}., ${CY}.
 void main(){ vec2 uv = uvOf(vR), q = mix(uBox.xy, uBox.zw, uv);
 #ifdef FAR
   if (q.y < 474.) { float k = smoothstep(470., 330., q.y) * uLive; vec2 w = vec2(n2(q * .011 + uT * .05), n2(q * .013 + 9. - uT * .04)) - .5; q += k * (vec2(-3.2 * uT, .25 * uT) * (1. + .5 * smoothstep(300., 40., q.y)) * .55 + w * 3.); } /* the clouds go by */
-  else if (q.x > 880. && q.y > 487. && q.y < 700.) { float d = (q.y - 487.) / 200., k = uLive * smoothstep(0., .04, d); q += k * vec2(n2(vec2(q.x * .05, q.y * .5 - uT * 1.6)) - .5, n2(vec2(q.x * .04 + 5., q.y * .42 + uT * 1.9)) - .5) * vec2(5., 2.6) * (.35 + d * 2.); } /* the sea's light breaks up and comes together */
+  else if (q.x > 880. && q.y > 487. && q.y < 700.) { float d = (q.y - 487.) / 200., k = uLive * smoothstep(0., .04, d); q += k * vec2(n2(vec2(q.x * .05, q.y * .5 - uT * 1.6)) - .5, n2(vec2(q.x * .04 + 5., q.y * .42 + uT * 1.9)) - .5) * vec2(3.4, 1.9) * (.35 + d * 2.) * (1. - smoothstep(936., 956., q.x) * smoothstep(1424., 1404., q.x) * smoothstep(568., 576., q.y) * smoothstep(622., 612., q.y)); } /* the sea's light breaks up and comes together; the pier in it stands still */
   uv = (q - uBox.xy) / (uBox.zw - uBox.xy);
 #endif
   vec4 c = texture2D(tex, uv);
 #ifdef FAR
   if (q.y > 487. && q.y < 700. && q.x > 900.) { float s = smoothstep(90., 20., abs(q.x - 1400. - (q.y - 487.) * .05)), g = n2(vec2(q.x * .16, q.y * .75 - uT * 4.)) * n2(vec2(q.x * .31 + 7., q.y * 1.3 + uT * 5.3)); c.rgb *= 1. + uLive * (s * (g * 1.5 - .36) + (1. - s) * (g - .25) * .3); }
-  if (q.y > 455. && q.y < 690. && q.x > 540. && q.x < 1110.) { float l = max(c.r, max(c.g, c.b)), p = smoothstep(.42, .7, l) * smoothstep(1080., 960., q.x); c.rgb *= 1. + uLive * p * .55 * sin(uT * (3. + 6. * h2(floor(q / 5.))) + 40. * h2(floor(q / 5.) + 3.)); } /* the lamps of the town */
+  if (q.y > 455. && q.y < 690. && q.x > 540. && q.x < 1110.) { float l = max(c.r, max(c.g, c.b)), p = smoothstep(.07, .22, l - dot(texture2D(tex, uv, 5.).rgb, vec3(.4, .4, .2))) * smoothstep(.3, .5, l) * smoothstep(480., 496., q.y) * smoothstep(1080., 960., q.x) * (1. - smoothstep(872., 888., q.x) * smoothstep(524., 533., q.y)); c.rgb *= 1. + uLive * p * .42 * sin(uT * (3. + 6. * h2(floor(q / 3.))) + 40. * h2(floor(q / 3.) + 3.)); } /* the lamps of the town: what is brighter than what's round it, not the sky and not the surf */
 #endif
 #ifdef CAR
   float red = smoothstep(.16, .5, c.r - max(c.g, c.b) * 1.15) * step(690., q.y) * step(q.y, 752.); c.rgb *= 1. + red * uLamp.x; c.rgb += red * uLamp.x * vec3(.16, .015, .006); c.rgb += vec3(.5, .035, .015) * uLamp.y * exp(-pow((q.y - 722.) / 34., 2.)) * (exp(-pow((q.x - 252.) / 62., 2.)) + exp(-pow((q.x - 592.) / 62., 2.))) * .5;
