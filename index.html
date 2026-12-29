@@ -8853,8 +8853,9 @@ function boundsClamp(p) { // the edge of the world: the core, or the outer world
 }
 let greetCd = 0;
 // the ground the player stands on at (x, z): a shop's level floor, the terrain, or what the builder made
+function landAt(x, z) { return COAST && COAST.rocky && COAST.rocky(x, z) && !offLimits(x, z, 0) ? groundAt(x, z, true) : heightAt(x, z); } // (on the sea cliffs the rock as it is carved, metres off the even height in places)
 function walkGround(x, z, y) { // what carries somebody at height y (at the school: its rooms, upper floors, stairs and stands)
-  const h0 = HINT_Y; HINT_Y = y; const hg = floorIn(x, z, y) ?? heightAt(x, z); HINT_Y = h0; return Math.max(hg, typeof BUILDER !== 'undefined' && BUILDER ? BUILDER.surfaceAt(x, z, y) : -1e9, townFloor(x, z, y)); }
+  const h0 = HINT_Y; HINT_Y = y; const hg = floorIn(x, z, y) ?? landAt(x, z); HINT_Y = h0; return Math.max(hg, typeof BUILDER !== 'undefined' && BUILDER ? BUILDER.surfaceAt(x, z, y) : -1e9, townFloor(x, z, y)); }
 function playerGround(x, z) { return walkGround(x, z, player.pos.y); }
 function seenAt(x, z, y) { const up = y - walkGround(x, z, y); return bodyAt(x, z, y) + (up > 0.2 ? up : 0); } // where to draw somebody whose own game says they are at height y: on what is drawn there, or in the air over it
 // what's in front, within reach, to vault or climb (src/moves.js): a wall, a fence, a bench (the collision footprints),
@@ -10228,7 +10229,7 @@ let timeScale = 1;
 const SCOPE = createScopeView($('scope')), SCOPE_AT = [0, 0], glassOn = () => { const w = WEAPONS[player.weapon]; return w ? tuneOf(w).zoom || (w.id === 'sniper' ? 10 : 0) : 0; }; // how strong the glass on this gun is, 0: none
 // what's solid to the camera, the ground under it, and the room you're in (src/camera.js does the rest)
 const _co = {}, _croom = { key: null, lo: 0, hi: 0, same: null, door: 1.1, slope: false, open: false }, _cdeck = {};
-function camGround(x, z, y) { const h0 = HINT_Y; HINT_Y = y; const g = floorIn(x, z, y) ?? heightAt(x, z); HINT_Y = h0; return Math.max(g, BUILDER ? BUILDER.surfaceAt(x, z, y) : -1e9, townFloor(x, z, y)); }
+function camGround(x, z, y) { const h0 = HINT_Y; HINT_Y = y; const g = floorIn(x, z, y) ?? landAt(x, z); HINT_Y = h0; return Math.max(g, BUILDER ? BUILDER.surfaceAt(x, z, y) : -1e9, townFloor(x, z, y)); }
 function camCeiling(x, z, y) { if (!ROADS || !ROADS.dcells) return null; const q = ROADS.deckAt(x, z, terrainAt, _cdeck); return q && !q.tube && q.h > y + 2.6 ? q.h - 1.2 : null; } // a bridge overhead, its girders
 const FOLLOW = createFollow({ cgrid, polys, topAt, key: ckey, CELL, stamp: () => ++stampN, treeC, treeDead, trunks: (x, z, R, T, n) => SOLIDS ? SOLIDS.trunks(x, z, R, T, n) : n, ground: camGround, ceiling: camCeiling, vehicles: () => vehicles, blocked: (ox, oy, oz, ux, uy, uz, max) => BUILDER && BUILDER.structures.length ? builtRay(BUILDER.structures, ox, oy, oz, ux, uy, uz, max, 0) : max,
   cutAway: (P, x, z) => { for (const c of P.cut) { const dx = x - c.cx, dz = z - c.cz; if (Math.abs(dx * c.ux + dz * c.uz) < c.hu && Math.abs(dx * c.uz - dz * c.ux) < c.hv) return true; } return false; } });
