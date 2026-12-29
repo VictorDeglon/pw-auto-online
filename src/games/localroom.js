@@ -1,9 +1,11 @@
-// The crew garages without the game server (the Firebase backup, or a copy with no nakama.json): the browser runs the
+// The crew garages without the game server (playing alone, the Firebase backup, or a copy with no nakama.json): the browser runs the
 // server's own module (src/games/room-module.js, generated from server/nakama/index.js) as a room with only you in it,
 // so the doors still open and Long Jump and the races work, solo, judged by the same rules, with your best times kept
 // on this computer. Hide & Seek needs other players to start. Same interface as net-nakama.js's GAMENET, made by
-// src/online/net.js when the transport has none:
+// src/online/net.js:
 //   const L = createLocalNet(NET, emit)   L.ready()  L.join(g)  L.leave()  L.act(a, o)  L.state(st, skin)  L.stop()  L.inWorld
+//   L.tick(dt)   every frame of the game: the room's clock is the game's, so a race waits while the game is paused and is
+//                timed fairly on a computer too slow to keep up with the wall's clock.  L.now() that clock  L.me() your id in the room
 const OP = { STATE: 1, GAME_JOIN: 41, GAME_LEAVE: 42, GAME_ACT: 43 };
 const EVENTS = { 50: 'game:in', 51: 'game:out', 52: 'game:state', 53: 'game:event', 54: 'game:board' };
 const BOARDS = 'pw-auto-online-local-boards'; // the crew boards' records on this computer
@@ -53,15 +55,16 @@ function runtime() {
 }
 
 export function createLocalNet(NET, emit) {
-  let R = null, starting = null, last = null, skin = '', inWorld = false;
+  let R = null, starting = null, last = null, skin = '', inWorld = false, T = Date.now(), owed = 0;
+  const DateR = function () { return new Date(T); }; DateR.now = () => Math.round(T);
   const me = () => ({ userId: 'local-' + (NET.uid || 'me'), sessionId: 'local', username: NAME_RE.test(NET.name || '') ? NET.name : 'Player', node: 'local' });
   const logger = { info() { }, debug() { }, warn: (...a) => console.warn('[local room]', ...a), error: (...a) => console.error('[local room]', ...a) };
   async function start() {
-    if (R) return R; if (starting) return starting;
+    if (R) return R; if (starting) return starting; T = Date.now();
     starting = (async () => {
       const load = (await import('./room-module.js')).default, nk = runtime(), reg = {};
       const initializer = new Proxy({}, { get: (_, n) => (a, b) => { if (n === 'registerMatch') reg[a] = b; } });
-      load()({ env: {} }, logger, nk, initializer);
+      load(DateR)({ env: {} }, logger, nk, initializer);
       const H = reg.pw_room, init = H.matchInit({}, logger, nk, { sid: NET.server || 'local' }), P = me();
       const M = { H, nk, state: init.state, tick: 0, queue: [] };
       M.dispatcher = {
@@ -76,22 +79,23 @@ export function createLocalNet(NET, emit) {
       const a = H.matchJoinAttempt({}, logger, nk, M.dispatcher, 0, M.state, P, { s: skin, p: JSON.stringify(pack(last)) });
       if (!a.accept) throw new Error(a.rejectMessage || 'the local room said no');
       M.state = H.matchJoin({}, logger, nk, M.dispatcher, 0, a.state, [P]).state;
-      M.timer = setInterval(() => {
+      M.every = 1 / (init.tickRate || 10); M.step = () => {
         M.tick++; const msgs = M.queue.splice(0);
         try { const out = H.matchLoop({}, logger, nk, M.dispatcher, M.tick, M.state, msgs); if (out) M.state = out.state; } catch (e) { logger.error(e); }
-      }, 1000 / (init.tickRate || 10));
+      };
       return (R = M);
     })();
     try { return await starting; } finally { starting = null; }
   }
   const send = (op, o) => { if (R) R.queue.push({ sender: me(), opCode: op, data: JSON.stringify(o), reliable: true }); };
   return {
-    ready: () => !!NET.server,
+    ready: () => true, now: () => Math.round(T), me: () => me().userId,
+    tick(dt) { T += dt * 1000; if (!R) return; owed = Math.min(0.5, owed + dt); while (owed >= R.every) { owed -= R.every; R.step(); } },
     async join(g) { try { await start(); send(OP.STATE, { p: pack(last), s: skin }); send(OP.GAME_JOIN, { g: String(g) }); } catch (e) { logger.error(e); emit('game:out', { g: String(g), err: 'That garage couldn\'t open here. Try again.' }); } },
     leave() { send(OP.GAME_LEAVE, {}); },
     act(a, o = {}) { send(OP.GAME_ACT, { ...o, a: String(a) }); },
     state(st, sk) { last = st; if (sk) skin = sk; if (R) send(OP.STATE, sk ? { p: pack(st), s: sk } : { p: pack(st) }); },
-    stop() { if (R) { clearInterval(R.timer); R = null; } inWorld = false; },
+    stop() { R = null; inWorld = false; },
     get inWorld() { return inWorld; },
   };
 }

@@ -48,10 +48,12 @@ var GAME_DEFS = (function () {
     for (i = -h; i < 0; i += step) p.push([i, r]);
     return p;
   }
+  // pit: the pit lane, straight beside the start: from a to b metres along the way past the start line (behind it: minus),
+  // lat metres to the right of it (the paddock's side), the boxes from b0 to b1
   var COURSES = {
-    race0: { hw: 9, laps: 3, closed: true, pts: [[-120, 0], [120, 0], [330, 0], [450, -40], [500, -160], [450, -290], [330, -330], [220, -270], [160, -160], [50, -120], [-70, -200], [-110, -330], [-230, -410], [-380, -380], [-470, -260], [-480, -120], [-380, -20]] },
-    race1: { hw: 8, laps: 0, closed: false, pts: [[0, 0], [250, 0], [450, 60], [600, 200], [620, 380], [520, 520], [380, 600], [330, 760], [420, 900], [620, 940], [820, 880], [980, 960], [1060, 1140], [1000, 1320], [860, 1420], [880, 1600], [1000, 1720]] },
-    race2: { hw: 12, laps: 4, closed: true, pts: stadium(640, 170, 40) },
+    race0: { hw: 9, laps: 3, closed: true, pit: { a: -95, b: 205, lat: 23, b0: -14, b1: 118 }, pts: [[-120, 0], [120, 0], [330, 0], [450, -40], [500, -160], [450, -290], [330, -330], [220, -270], [160, -160], [50, -120], [-70, -200], [-110, -330], [-230, -410], [-380, -380], [-470, -260], [-480, -120], [-380, -20]] },
+    race1: { hw: 8, laps: 0, closed: false, pit: { a: -150, b: 24, lat: 22, b0: -112, b1: -20 }, pts: [[0, 0], [250, 0], [450, 60], [600, 200], [620, 380], [520, 520], [380, 600], [330, 760], [420, 900], [620, 940], [820, 880], [980, 960], [1060, 1140], [1000, 1320], [860, 1420], [880, 1600], [1000, 1720]] },
+    race2: { hw: 12, laps: 4, closed: true, pit: { a: -150, b: 170, lat: 26, b0: -62, b1: 70 }, pts: stadium(640, 170, 40) },
   };
   function cr(p0, p1, p2, p3, t) { var t2 = t * t, t3 = t2 * t; return 0.5 * (2 * p1 + (p2 - p0) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 + (3 * p1 - p0 - 3 * p2 + p3) * t3); }
   // centre line every `step` m along a Catmull-Rom spline through the points: [x0, z0, x1, z1, ...]
@@ -86,7 +88,10 @@ var GAME_DEFS = (function () {
     var last = c.closed ? S.n - Math.round(every / 2) : S.n - 1;
     for (i = 0; i < last; i += every) { var t = tangent(S, i, c.closed); gates.push([S.s[i * 2], S.s[i * 2 + 1], t[0], t[1], c.hw + 5]); }
     if (!c.closed) { var te = tangent(S, S.n - 1, false); gates.push([S.s[S.n * 2 - 2], S.s[S.n * 2 - 1], te[0], te[1], c.hw + 5]); }
-    S.gates = gates; S.hw = c.hw; S.laps = c.laps; S.closed = c.closed; courseCache[id] = S;
+    if (c.pit) { var g0 = gates[0]; for (i = 0; i < gates.length; i++) { // the lines run on across the pit lane, so a car in the pits passes them too
+      var gx = gates[i][0] - g0[0], gz = gates[i][1] - g0[1], al = gx * g0[2] + gz * g0[3], la = gz * g0[2] - gx * g0[3];
+      if (al > c.pit.a - 10 && al < c.pit.b + 10 && Math.abs(la) < 8) gates[i][4] = c.pit.lat + 9; } }
+    S.gates = gates; S.pit = c.pit || null; S.hw = c.hw; S.laps = c.laps; S.closed = c.closed; courseCache[id] = S;
     return S;
   }
   // grid slot i (0..7): two staggered columns behind the start line; [x, z, rot] in the course's frame
@@ -97,6 +102,12 @@ var GAME_DEFS = (function () {
     else { x = S.s[0] - t[0] * back - t[1] * lat; z = S.s[1] - t[1] * back + t[0] * lat; }
     return [x, z, Math.atan2(t[0], t[1])];
   }
+
+  var PIT_N = 8, PIT_HW = 4.5; // boxes, half the lane's width
+  function pitAt(id, s, off) { // a point of the pit lane: s metres past the start line, off metres right of the lane's middle; [x, z, rot]
+    var S = courseOf(id), g = S.gates[0], l = S.pit.lat + (off || 0); return [g[0] + g[2] * s - g[3] * l, g[1] + g[3] * s + g[2] * l, Math.atan2(g[2], g[3])];
+  }
+  function pitBox(id, i) { var P = courseOf(id).pit; return pitAt(id, P.b0 + (P.b1 - P.b0) * (i + 0.5) / PIT_N, 0.9); }
 
   // ---- hide and seek: a downtown grid. Streets every PITCH m (7 each way), four traffic lanes and a parking lane on
   // each side; traffic loops through tunnels in the wall of towers around the edge
@@ -200,10 +211,19 @@ var GAME_DEFS = (function () {
     out.prog = S.closed ? lap * ng + inLap : inLap;
     return out;
   }
+  // the other way round: how many seconds after the green light the plan has a bot d metres past the start line
+  function botWhen(id, si, k, d) {
+    var S = courseOf(id), T = botTable(id, si), L = S.n * STEP, lap = S.closed ? Math.max(0, Math.min(T.laps - 1, Math.floor(d / L))) : 0;
+    if (d <= 0) return Math.sqrt(2 * Math.max(0, d + T.back) / BOT.acc) / k;
+    var x = (d - lap * L) / STEP, j = Math.min(T.m - 1, Math.floor(x)), f = Math.min(1, x - j), tab = lap ? T.tf : T.t1;
+    return ((lap ? T.t1[T.m] + (lap - 1) * T.tf[T.m] : 0) + tab[j] + (tab[j + 1] - tab[j]) * f) / k;
+  }
+  // the levels a driver alone can race at: how good the rivals are (their k), how many there are
+  var LEVELS = [{ id: 'club', k0: 0.8, k1: 0.9, n: 5 }, { id: 'pro', k0: 0.88, k1: 0.98, n: 7 }, { id: 'ace', k0: 0.96, k1: 1.05, n: 7 }];
   return { X0: X0, GAP: GAP, GARAGES: GARAGES, BAY_W: BAY_W, bayDoor: bayDoor, garageOf: garageOf, ARENAS: ARENAS, IDS: IDS, arenaAt: arenaAt,
     RAMP: RAMP, RAMP_LEN: RAMP_LEN, RAMP_H: RAMP_H, COURSES: COURSES, courseOf: courseOf, gridSlot: gridSlot, tangent: tangent,
     HS: HS, hsStreet: hsStreet, hsSpots: hsSpots, TUN: TUN, tunnelFloor: tunnelFloor, groundLocal: groundLocal, hills: hills,
-    BOT: BOT, BOT_NAMES: BOT_NAMES, botAt: botAt, botTable: botTable };
+    BOT: BOT, BOT_NAMES: BOT_NAMES, botAt: botAt, botTable: botTable, botWhen: botWhen, LEVELS: LEVELS, PIT_N: PIT_N, PIT_HW: PIT_HW, pitAt: pitAt, pitBox: pitBox };
 })();
 // END SHARED
 export const DEFS = GAME_DEFS;
