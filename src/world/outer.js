@@ -255,6 +255,7 @@ export function createOuter(E) {
     t.phase = 'ground'; yield* fineGround(t, { HN, HC, natural, core: (x, z) => E.inCorePhoto(x, z, -1) ? E.coreMeshAt(x, z) : null, due, post: coast() && coast().tile(t.x0, t.z0, T) ? (x, z, half) => { const h = O.rawAt(x, z); return h === null ? null : coast().post(x, z, h, half); } : null });
     const d = t.d, g = new THREE.Group(), C = T / SUB; t.group = g; t.phase = 'terrain'; g.matrixAutoUpdate = false; // static: matrices once, not every frame
     const subs = []; for (let b = 0; b < SUB; b++) for (let a = 0; a < SUB; a++) { const cx = t.x0 + (a + 0.5) * C, cz = t.z0 + (b + 0.5) * C, sg = new THREE.Group(); sg.matrixAutoUpdate = false; g.add(sg); subs.push({ cx, cz, ch: E.newChunk(cx, cz), group: sg, near: null, sh: null }); }
+    if (E.banks) { E.banks.drop(t.banks); t.banks = E.banks.keep(); for (const s of subs) s.ch.banks = t.banks; } // (feet read the banks beside its streets as they are drawn: src/world/banks.js)
     let own = null; const ch = (x, z) => own || subs[Math.min(SUB - 1, Math.max(0, Math.floor((z - t.z0) / C))) * SUB + Math.min(SUB - 1, Math.max(0, Math.floor((x - t.x0) / C)))].ch; // the chunk sink: the piece under (x, z)
     // while this tile's builders run: meshes go to its pieces, and anything solid waits (t.pend) until it's drawn
     t.pend = []; const on = () => { E.setSink(ch, t.tint, t.phase === 'roads' ? O.epoch + 1 : 0); E.holdPolys(t.pend); }, off = () => { E.setSink(null); E.holdPolys(null); };
@@ -287,7 +288,7 @@ export function createOuter(E) {
     let n = 0;
     for (const e of t.edges) {
       const rd = t.rs ? { rs: t.rs, ri: n } : null; // its walk, curb and junction cuts: the tile's road surface (own roads come first there)
-      if (E.longRoad && E.longRoad(e.p)) { const m = (e.p.length >> 2) * 2, sg = new THREE.Group(); sg.matrixAutoUpdate = false; g.add(sg); subs.push({ cx: e.p[m], cz: e.p[m + 1], reach: E.reachOf(e.p), ch: own = E.newChunk(e.p[m], e.p[m + 1]), group: sg, near: null, sh: null }); } // (a long one: a piece of its own, by its own distance)
+      if (E.longRoad && E.longRoad(e.p)) { const m = (e.p.length >> 2) * 2, sg = new THREE.Group(); sg.matrixAutoUpdate = false; g.add(sg); subs.push({ cx: e.p[m], cz: e.p[m + 1], reach: E.reachOf(e.p), ch: own = Object.assign(E.newChunk(e.p[m], e.p[m + 1]), { banks: t.banks }), group: sg, near: null, sh: null }); } // (a long one: a piece of its own, by its own distance)
       if (E.paveRoadSteps) { for (const _ of E.paveRoadSteps(e.t, e.w, densify(e.p, 3), rd)) if (due()) { off(); yield; on(); } } // a long road pauses part way
       else E.paveRoad(e.t, e.w, densify(e.p, 3), rd);
       own = null; E.mapRoad(e);
@@ -372,6 +373,7 @@ export function createOuter(E) {
       if (t.partial) { t.polys = [t.polys[0], E.polyCount()]; t.bld = [t.bld[0], E.bldCount()]; }
     }
     if (E.dropPiece && t.subs) for (const sb of t.subs) E.dropPiece(sb);
+    if (E.banks) { E.banks.drop(t.banks); t.banks = null; }
     for (const G of [t.group, t.staging]) if (G) { E.scene.remove(G); G.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
     if (t.mat) t.mat.dispose(); if (t.signMat) { t.signMat.map.dispose(); t.signMat.dispose(); t.signMat = null; } if (t.photo) { t.photo.dispose(); E.mapPhoto(t, null); }
     E.dropPolys(t.polys); E.dropBuildings(t.bld);
