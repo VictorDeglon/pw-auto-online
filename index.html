@@ -4587,7 +4587,7 @@ function* paveRoadSteps(t, w, p, rd) {
   const X = rd && (rd.x || (rd.rs && rd.ri >= 0 && rd.rs.roads[rd.ri] && rd.rs.roads[rd.ri].x)) || null;
   if (X && t <= 5) { // its real lanes: the paint, and the turn lanes cut into its median (src/world/roadpaint.js)
     const opt = { tp: p.tp, mph: rd[4] || rd.mph || 0, cuts: paintCuts(ri, RS, p, c0, c1, Lp), skip: rd.rec && (rd.rec.e || X.link) && RS && RS.query ? (x, z) => { const q = RS.query(x, z, _skq); return !!q && q.road !== ri && !(RS.roads[q.road].rec && RS.roads[q.road].rec.e) && q.d < RS.hw(q.road, q.s) - 0.3; } : null };
-    if (X.pk && X.F.length && RS.pocketW) { const W = s => RS.pocketW(ri, s); pocketStrip(ch.road, p, X, W, rc); yield; PAINT.pocketLines(ch.line, p, X, { ...opt, width: W, L1: opt.cuts.reduce((a, c) => c[2] === 1 && c[1] > Lp - 0.5 ? Math.max(a, Lp - c[0]) : a, 0) }); }
+    if (X.pk && X.F.length && RS.pocketW) { const W = s => RS.pocketW(ri, Math.min(s, RS.len[ri])); /* (its last point can lie a hair past the length kept for the road: no width there, and the lane's last 3 m at the stop line were a hole) */ pocketStrip(ch.road, p, X, W, rc); yield; PAINT.pocketLines(ch.line, p, X, { ...opt, width: W, L1: opt.cuts.reduce((a, c) => c[2] === 1 && c[1] > Lp - 0.5 ? Math.max(a, Lp - c[0]) : a, 0) }); }
     yield* PAINT.paint(ch.line, p, X, opt);
   } else {
   // markings from the same lane layout traffic drives by (src/roadnet.js laneOffset): a centre gap of 2.8 m or more is
