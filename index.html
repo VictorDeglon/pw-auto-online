@@ -656,7 +656,7 @@ import { createSettle } from './src/nature/settle.js';
 import { makeContext, plantOne, fitCrown, treeRandom, palmScale, resolveSpecies, rootY, TINT } from './src/nature/placement.js';
 import { loadBiomes, BIOMES, BIOME_PLANTS } from './src/world/biomes.js';
 import { createPerfHud } from './src/ui/perfhud.js';
-import { buildCoverMap, GroundCover, scatterOnCover, loadCards } from './src/nature/groundcover.js';
+import { buildCoverMap, GroundCover, scatterOnCover, loadCards } from './src/nature/groundcover.js'; import { keptAt } from './src/nature/kept.js';
 import { loadPHPlants, grassCard, groundCard } from './src/nature/phplants.js';
 import { growTrees, growShrubs, GROWN, __crowns } from './src/nature/proctrees.js';
 import { wildPlanner } from './src/nature/wild.js';
@@ -4140,18 +4140,18 @@ async function plantNature() {
           for (let s2 = 0; s2 < L; s2 += 2.6) for (const sg of [-1, 1]) { const o = sg * (r[2] / 2 + 4.5 + rr2() * 10), x = ax + tx * s2 - tz * o, z = az + tz * s2 + tx * o; if (offLimits(x, z, 1) || rr2() < 0.25) continue;
             const lib = NATURE.lib.species.get('iceplant'), IV = lib.variants[0], s3 = (1.6 + rr2() * 1.4) / Math.max(0.2, IV.width); if (V.add('iceplant', x, groundAt(x, z) - 0.05, z, rr2() * TAU, s3, 0, [0.9 + rr2() * 0.15, 0.95, 0.85])) ni++; if (rg3() < 0.12) gazania(rg3, x, z, 2 + Math.floor(rg3() * 3), 1.6); } } }
         // and on the banks round the parking lots: the strip between a lot (paved with 4 m round it, lotAsphalt) and its street
-        const bp = { x: 0, z: 0 };
+        const bp = { x: 0, z: 0 }, byLot = (x, z) => TOWN_CLEAR.at(x, z) || [[4.2, 0], [-4.2, 0], [0, 4.2], [0, -4.2]].some(([a, b]) => inParkingLot(x + a, z + b)), level = (x, z) => Math.hypot(groundAt(x + 1.5, z) - groundAt(x - 1.5, z), groundAt(x, z + 1.5) - groundAt(x, z - 1.5)) < 0.6; /* never in the asphalt round the next lot; where lawns are kept (src/nature/kept.js), only on a bank */
         for (const ar of D.areas) { if (ar[0] !== 2) continue; const q = ar[1], m = q.length / 2; let a2 = 0; for (let i = 0, j = m - 1; i < m; j = i++) a2 += q[j * 2] * q[i * 2 + 1] - q[i * 2] * q[j * 2 + 1]; if (Math.abs(a2) < 2400) continue; const sg = a2 > 0 ? 1 : -1;
           for (let i = 0; i < m; i++) { const j = (i + 1) % m, ax = q[i * 2], az = q[i * 2 + 1], L = Math.hypot(q[j * 2] - ax, q[j * 2 + 1] - az); if (L < 1) continue; const tx = (q[j * 2] - ax) / L, tz = (q[j * 2 + 1] - az) / L;
             for (let s2 = 0; s2 < L; s2 += 2.6) for (const o of [4.6 + rr2() * 3, 8 + rr2() * 6]) { const x = ax + tx * s2 + sg * tz * o, z = az + tz * s2 - sg * tx * o; bp.x = x; bp.z = z;
-              if (offLimits(x, z, 1) || inParkingLot(x, z) || onPaving(x, z) || (PADS && PADS.at(x, z) !== null) || collideCircle(bp, 0.8, false)) continue;
+              if (offLimits(x, z, 1) || inParkingLot(x, z) || byLot(x, z) || onPaving(x, z) || (PADS && PADS.at(x, z) !== null) || keptAt(x, z) && level(x, z) || collideCircle(bp, 0.8, false)) continue;
               const lib = NATURE.lib.species.get('iceplant'), IV = lib.variants[0], s3 = (1.6 + rr2() * 1.4) / Math.max(0.2, IV.width); if (V.add('iceplant', x, groundAt(x, z) - 0.05, z, rr2() * TAU, s3, 0, [0.9 + rr2() * 0.15, 0.95, 0.85])) ni++; if (rg3() < 0.3) gazania(rg3, x, z, 3 + Math.floor(rg3() * 4), 1.6); } } }
         // and the banks along a shopping centre building's other walls (not its storefronts, src/world/shops.js)
         for (const B of new Set(SHOP_PLAN ? SHOP_PLAN.bays.map(b => b.B) : [])) { const f = B.flat, m = f.length / 2;
           for (let i = 0; i < m; i++) { if (B.shopWalls && B.shopWalls.has(i)) continue; const j = (i + 1) % m, ax = f[i * 2], az = f[i * 2 + 1], L = Math.hypot(f[j * 2] - ax, f[j * 2 + 1] - az); if (L < 5) continue;
             const tx = (f[j * 2] - ax) / L, tz = (f[j * 2 + 1] - az) / L; let nx = tz, nz = -tx; if (pip(ax + tx * L / 2 + nx * 0.5, az + tz * L / 2 + nz * 0.5, f)) { nx = -nx; nz = -nz; }
             for (let s2 = 1; s2 < L - 1; s2 += 2.6) for (const o of [2.5 + rr2() * 3, 6 + rr2() * 6]) { const x = ax + tx * s2 + nx * o, z = az + tz * s2 + nz * o; bp.x = x; bp.z = z;
-              if (offLimits(x, z, 1) || inParkingLot(x, z) || onPaving(x, z) || (PADS && PADS.at(x, z) !== null) || collideCircle(bp, 0.8, false)) continue;
+              if (offLimits(x, z, 1) || inParkingLot(x, z) || byLot(x, z) || onPaving(x, z) || (PADS && PADS.at(x, z) !== null) || keptAt(x, z) && level(x, z) || collideCircle(bp, 0.8, false)) continue;
               const lib = NATURE.lib.species.get('iceplant'), IV = lib.variants[0], s3 = (1.6 + rr2() * 1.4) / Math.max(0.2, IV.width); if (V.add('iceplant', x, groundAt(x, z) - 0.05, z, rr2() * TAU, s3, 0, [0.9 + rr2() * 0.15, 0.95, 0.85])) ni++; if (rg3() < 0.3) gazania(rg3, x, z, 3 + Math.floor(rg3() * 4), 1.6); } } }
         NATURE.iceplant = ni; NATURE.gazania = nGz; await show(); }
       { const C = NATURE.cover, bb = PHS.state.bb; let n = 0; if (bb) for (let x = bb[0]; x < bb[2]; x += 4) for (let z = bb[1]; z < bb[3]; z += 4) { const q = C.at(x, z), X = C.x0 + (Math.floor((x - C.x0) / C.mpp) + 0.5) * C.mpp, Z = C.z0 + (Math.floor((z - C.z0) / C.mpp) + 0.5) * C.mpp; if (q && PHS.lawnAt(X, Z)) { q[0] = 255; n++; } else if (q && PHS.hardAt(X, Z)) { q[0] = q[1] = q[2] = q[3] = 0; n++; } } if (n) C.tex.needsUpdate = true; } // the school's own lawns; nothing grows on its paving or up through its floors
