@@ -318,7 +318,8 @@ void main() {
     gl_FragColor = vec4(alb * (E * ao + uSunC * sn * max(nl, 0.0)) + thru * (Eb * ao * 0.62 + uSunC * sn * max(-nl, 0.0)) + F * (room(vR, r, rough, E * 0.5) * ao * (lf ? 0.9 : 0.35) + uSunC * sp * sn), 1.0); }
   else {
   vec2 q = uv * vM.x + (vMean.w > -2.0 ? vec2(fract(vMean.w * 7.31), fract(vMean.w * 3.77)) : vec2(0.0)); float pt = floor(vK.y + 0.5), k = max(vK.z, 0.005), turn = 1.0; if (pt > 0.5 && pt < 8.5 || pt > 9.5 && pt < 20.5 || pt > 27.5) q = uv * vM.x; else if (pt == 9.0) { turn = fract(vMean.w * 17.3) > 0.5 ? -1.0 : 1.0; q = q * turn; } vec3 tx = texture(tC, vec3(q, vK.x)).rgb, nt = texture(tN, vec3(q, vK.x)).rgb; float keep = step(0.5, fract(vM.w)), rel = floor(vM.w) * 0.1;
-  vec3 alb = keep > 0.5 ? tx * vTint : vTint * (vM.z > 0.5 ? mix(vec3(1.0), tx / vMean.rgb, 0.4) : min(tx / vMean.rgb, vec3(2.6))); float rough = clamp(nt.b * vM.y, 0.05, 1.0), metal = vM.z, cav = 1.0, grt = 0.0; vec2 s = (nt.xy * 2.0 - 1.0) * rel * turn; s.y = -s.y; vec3 n = N; if (pt == 29.0) { s *= 0.16; rough = rough * 0.4 + 0.32; pt = 0.0; } // satin: metal brushed so fine you see a sheen, not the strokes
+  vec3 tm = tx / vMean.rgb; if (vK.x == ${ID.concrete}.0) tm = mix(vec3(dot(tm, vec3(0.3333))), tm, 0.2); // (the scan is a brown slab with red and olive in it: made grey a channel at a time that came out pink and green)
+  vec3 alb = keep > 0.5 ? tx * vTint : vTint * (vM.z > 0.5 ? mix(vec3(1.0), tm, 0.4) : min(tm, vec3(2.6))); float rough = clamp(nt.b * vM.y, 0.05, 1.0), metal = vM.z, cav = 1.0, grt = 0.0; vec2 s = (nt.xy * 2.0 - 1.0) * rel * turn; s.y = -s.y; vec3 n = N; if (pt == 29.0) { s *= 0.16; rough = rough * 0.4 + 0.32; pt = 0.0; } // satin: metal brushed so fine you see a sheen, not the strokes
   // patterns: k in metres is how big one is
   bool cloth = vK.x == ${ID.linen}.0 || vK.x > ${ID.jersey}.0 - 0.5 && vK.x < ${ID.melange}.5;
   if (pt > 0.5) {
