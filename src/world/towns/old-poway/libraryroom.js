@@ -2,33 +2,16 @@
 // the computers behind a curved, dotted glass; the teens' yellow bookcase; the children's room with the alphabet on its wall, a ribbon of light and fish on the floor. (Seen in photographs, built anew: no brand, no real cover, nobody's name.)
 //   libraryRoom(C, y, mass)   opens it from its place: y: its floor; mass: what of the shell (C.solid's handles) is hollow while somebody is near
 // Its metres and measures: libraryplan.js. Its furniture: libraryfit.js.
-import { roomMatrix } from '../../rooms.js';
 import { skin as S, PAT } from '../../roommat.js';
+import { C_, paint, wall, sash, hole, slope, tri, daylight, roomKit } from './publicroom.js';
 import { BLACK, lit } from '../../roomparts.js';
 import { insides } from '../ring/inside.js';
-import { glyphs, lettersReady } from './glyphs.js';
 import { DOORX, BACK, SOUTH, W, D, H, NAVE, KIDS, WING, bay, CLERE, HIGH, wingY, kidsY, naveY, WIN, WELLS, WELL, DOOR } from './libraryplan.js';
 import { furnish, FONTS, WORDS, word, beam } from './libraryfit.js';
 
-const N = NAVE, G = WING, Q = KIDS, clamp = (v, a, b) => v < a ? a : v > b ? b : v, ease = t => t * t * (3 - 2 * t);
+const N = NAVE, G = WING, Q = KIDS, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 // where there is floor: [u0, u1, v0, v1, how high its ceiling is there]
 export const ZONES = [[14.9, 28.3, -0.3, 2.62, () => 3, 'the way in'], [N.u0, N.u1, 2.6, N.v1, naveY, 'the nave'], [11.6, 15.1, 5.2, 13.2, () => 2.75, 'behind the desk'], [28.1, 31.6, 3.6, 10.4, () => 2.85, 'holds'], [28.1, 31.4, Q.v0, Q.v1, () => 2.85, 'the children\'s aisle'], [31.4, Q.u1, Q.v0, Q.v1, kidsY, 'the children\'s room'], [G.u0, 13.4, G.v0, G.mid, wingY, 'the wing'], [13.4, 15.1, G.v0, G.mid, () => 2.85, 'the wing\'s aisle'], [G.u0, G.u2, G.mid, G.v1, wingY, 'the stacks']];
-const zoneAt = (u, v, m = 0) => ZONES.find(z => u > z[0] + m && u < z[1] - m && v > z[2] + m && v < z[3] - m);
-
-const paint = (c, o = {}) => S('paint', c, { bev: 0, ...o });
-const C_ = { wall: paint(0xf1e7d0), white: paint(0xf4efe2), teal: paint(0x2b7d92), blue: paint(0x4fa3c9), yellow: paint(0xd8c22c), plank: S('oak', 0xcdb285, { pat: PAT.slat, size: 0.14, bev: 0 }), beam: S('oak', 0xb59a6c, { bev: 6 }), dark: S('oak', 0x7d5a3c, { pat: PAT.slat, size: 0.14, bev: 0 }), darkbeam: S('oak', 0x6d4d34, { bev: 6 }), base: S('rubber', 0x5b3a2c, { bev: 2 }), frame: S('steel', 0x3a332d, { pat: PAT.satin }), tile: S('acoustic', 0xf1efe8, { pat: PAT.tile, size: 0.61, bev: 0 }), bar: S('paint', 0xe8e6de, { bev: 1 }) };
-
-// a wall along u (at v) or along v (at u), t thick, with holes [a, b, from, to]; A: what faces the lesser side, B: the greater. It shuts out light and stands in your way where it reaches the floor
-function wall(K, ax, at, t, a0, a1, y0, y1, holes, A, B, o = {}) { const { M } = K, al = ax === 'u' ? [1, 0, 0] : [0, 0, 1], out = ax === 'u' ? [0, 0, 1] : [1, 0, 0], P = (a, y, d) => ax === 'u' ? [a, y, at + d] : [at + d, y, a], neg = v => v.map(q => -q), up = [0, 1, 0], xs = [...new Set([a0, a1, ...holes.flatMap(h => [h[0], h[1]])])].filter(x => x >= a0 && x <= a1).sort((p, q) => p - q);
-  const slab = (a, b, lo, hi) => { if (b - a < 1e-3 || hi - lo < 1e-3) return; if (A) M.face(...P(a, lo, 0), al, up, b - a, hi - lo, neg(out), A, 0.21, a, 20 + lo); if (B) M.face(...P(a, lo, t), al, up, b - a, hi - lo, out, B, 0.21, a, 20 + lo); const e = ax === 'u' ? [a, b, lo, hi, at, at + t] : [at, at + t, lo, hi, a, b]; K.occlude(...e); if (lo < 0.05 && o.solid !== 0) K.solid(e[0], e[1], e[4], e[5], hi); if (lo < 0.05 && o.base !== 0) for (const [f, d0, d1] of [[A, -0.014, 0], [B, t, t + 0.014]]) if (f) ax === 'u' ? M.box(a, b, 0, 0.11, at + d0, at + d1, C_.base) : M.box(at + d0, at + d1, 0, 0.11, a, b, C_.base); };
-  for (let i = 0; i + 1 < xs.length; i++) { const a = xs[i], b = xs[i + 1], c = (a + b) / 2, H2 = holes.filter(h => c > h[0] && c < h[1]).sort((p, q) => p[2] - q[2]); let y = y0; for (const h of H2) { slab(a, b, y, h[2]); y = h[3]; } slab(a, b, y, y1); }
-  for (const [a, b, lo, hi, j] of holes) { const s = j || B || A; if (a > a0) M.face(...P(a, lo, 0), out, up, t, hi - lo, al, s, 0.21, 0, 20 + lo); if (b < a1) M.face(...P(b, lo, 0), out, up, t, hi - lo, neg(al), s, 0.21, 0, 20 + lo); if (hi < y1) M.face(...P(a, hi, 0), al, out, b - a, t, [0, -1, 0], s, 0.21, a, 0); if (lo > y0 + 0.02) M.face(...P(a, lo, 0), al, out, b - a, t, up, s, 0.21, a, 0); } }
-// a window's frame and panes in such a wall, d behind its face: bars [across, up]; wood in a warm bronze
-function sash(K, ax, at, [c, a, lo, hi], bars = [2, 1], sk = C_.frame) { const { M } = K, g = 0.026, b = (p, q, y0, y1) => ax === 'u' ? M.box(p, q, y0, y1, at - 0.03, at + 0.03, sk, { under: true }) : M.box(at - 0.03, at + 0.03, y0, y1, p, q, sk, { under: true }), x0 = c - a, x1 = c + a; b(x0, x0 + g * 2, lo, hi); b(x1 - g * 2, x1, lo, hi); b(x0, x1, lo, lo + g * 2); b(x0, x1, hi - g * 2, hi); for (let i = 1; i < bars[0]; i++) b(x0 + 2 * a * i / bars[0] - g, x0 + 2 * a * i / bars[0] + g, lo, hi); for (let i = 1; i < bars[1]; i++) { const y = lo + (hi - lo) * (i / bars[1]) ; b(x0, x1, y - g, y + g); } ax === 'u' ? K.pane(x0, x1, lo, hi, at, at) : K.pane(at, at, lo, hi, x0, x1); }
-const hole = ([c, a, lo, hi]) => [c - a, c + a, lo, hi];
-// a sloping underside from (u0, y0) to (u1, y1), along v
-const slope = (K, u0, y0, u1, y1, v0, v1, sk) => { const L = Math.hypot(u1 - u0, y1 - y0), B = [(u1 - u0) / L, (y1 - y0) / L, 0]; K.M.face(u0, y0, v0, B, [0, 0, 1], L, v1 - v0, [B[1], -B[0], 0].map(q => q * Math.sign(B[0])), sk, 0.12, 0, v0); K.occlude(Math.min(u0, u1), Math.max(u0, u1), Math.min(y0, y1), Math.min(y0, y1) + 0.1, v0, v1, 0.5); };
-const tri = (K, a, b, c, sk) => K.M.quad(a, b, c, c, sk, true);
 
 function* structure(K, q) { const { M } = K, L = q.lamps, w = C_.wall, down = (x, z, y, p = 0.7, R = 6) => { K.fitting(() => K.downlight(x, z, y)); L.push({ x, y: y - 0.03, z, g: 0, R, p }); }, flat = (u0, u1, v0, v1, y, sk) => { M.face(u0, y, v0, [1, 0, 0], [0, 0, 1], u1 - u0, v1 - v0, [0, -1, 0], sk, 0.3, u0, v0); K.occlude(u0, u1, y, y + 0.1, v0, v1); };
   // ---- the nave: its walls with the narrow windows, each running out below in a wedge
@@ -63,24 +46,8 @@ function* structure(K, q) { const { M } = K, L = q.lamps, w = C_.wall, down = (x
   const at = [20.4, 25.6, 30.8, 36.0]; for (const v of at) { post(28.41, v, 2.86, C_.white); post(31.0, v, 2.86, C_.blue, 0.29); } at.forEach((v, i) => { const [t, c, f] = [['play', 0x2b8396, FONTS.round], ['read', 0xe0785a, FONTS.serif], ['sing', 0xc8d43a, FONTS.script], ['talk', 0xa9c86a, FONTS.round]][i], sk = paint(c); for (const [a, x, z] of [[2, 28.41, v + 0.311], [0, 28.41, v - 0.311]]) K.at(x, z, a, () => word(K, t, -0.07, 0.5, -0.002, 0.62, sk, f, { turn: 1 })); });
   M.box(N.u1 - 0.12, N.u1, 0, 5.0, 10.55, 11.55, C_.white, { under: true }); K.solid(N.u1 - 0.12, N.u1, 10.55, 11.55, 3); }
 
-const shellOf = q => () => ({ lat: [0, 0, 1, 1, 0, 0], pan: [0.05, 0.05, 1, 0], lamps: q.lamps, air: [], over: 0xd8c8a4, cove: null });
-
 const leaf = M => { const w = DOOR.half, h = DOOR.top - 0.03, z = 0.02, T = C_.frame, u = { under: true }; M.box(0, 0.05, 0.012, h, -z, z, T, u); M.box(w - 0.05, w, 0.012, h, -z, z, T, u); M.box(0.05, w - 0.05, 0.012, 0.2, -z, z, T, u); M.box(0.05, w - 0.05, h - 0.09, h, -z, z, T, u); };
+const kit = roomKit({ door: DOOR, zones: ZONES, name: 'library', fonts: Object.values(FONTS), words: WORDS, cells: 110000, corners: 1.25e6, structure, furnish, leaf, look: { floor: S('carpet', 0x6f6550), wall: C_.wall, ceil: C_.white, light: [1, 0.95, 0.86], warm: [1, 0.74, 0.45], level: 0.72, wear: 0.16, mess: 0.45 },
+  glass: [...daylight(WIN.south, 'v', G.u0, 1), ...daylight(WIN.west, 'u', G.v1, -1), ...daylight(WIN.teens, 'u', N.v1, -1), ...daylight(WIN.kids, 'v', Q.u1, -1), ...daylight(WIN.end, 'u', Q.v1, -1), ...daylight(WIN.slits, 'v', Q.u1, -1)] });
 
 export function libraryRoom(C, y, mass) { const g = DOOR.glass; insides(C, [{ x: DOORX, z: SOUTH, tx: 0, tz: -1, back: BACK, W, D, H, y, mass, way: g, door: [DOOR.u - DOOR.half, DOOR.u + DOOR.half], glass: [], name: 'POWAY LIBRARY', seed: 4417, near: 46, far: 78, zones: ZONES, boxes: [[-2, W + 2, -1, 12, /:(room|pane)$/, -1.5, D + 1.5]], kit }]); }
-
-function kit({ C, R, THREE, at, into, here, clear }) { const say = (q, k) => C.sound && C.sound(k, ...at(q, DOOR.u, 1.2, 0)), area = (q, x0, x1, z0, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]].flatMap(([x, z]) => { const p = at(q, x, 0, z); return [p[0], p[2]]; });
-  const swing = q => { const o = ease(q.e) * (DOOR.half - 0.06); q.leaves[0].set(DOOR.u - DOOR.half - o, 0, -0.2, 0); q.leaves[1].set(DOOR.u + o, 0, -0.2, 0); };
-  function* build(q) { yield* lettersReady(Object.values(FONTS)); const m = p => roomMatrix(THREE, p, q.tx, q.tz, q.nx, q.nz); q.lamps = []; q.polys = []; q.own = { sky: 0.9, sun: 1, eye: 1 };
-    const look = { floor: S('carpet', 0x6f6550), wall: C_.wall, ceil: C_.white, light: [1, 0.95, 0.86], warm: [1, 0.74, 0.45], level: 0.72, wear: 0.16, mess: 0.45 }, glass = (L, ax, a, s, d) => L.map(([c, h, lo, hi]) => ({ x: ax === 'u' ? c : a, z: ax === 'u' ? a : c, y: (lo + hi) / 2, a: h, h: (hi - lo) / 2, nx: ax === 'u' ? 0 : s, nz: ax === 'u' ? s : 0 }));
-    q.room = yield* R.build({ W, H, D, look, fit: function* (K) { K.THREE = THREE; for (const w of WORDS) { glyphs(THREE, ...w); yield; } yield* structure(K, q); yield* furnish(K, q); }, shell: shellOf(q), b: { h: 4417, name: q.name, cat: 'office' }, seed: 4417, own: q.own, door: DOOR.u, dw: DOOR.glass[1] - DOOR.glass[0], dh: DOOR.head, openings: [], cells: 110000, corners: 1.25e6,
-      glass: [...glass(WIN.south, 'v', G.u0, 1), ...glass(WIN.west, 'u', G.v1, -1), ...glass(WIN.teens, 'u', N.v1, -1), ...glass(WIN.kids, 'v', Q.u1, -1), ...glass(WIN.end, 'u', Q.v1, -1), ...glass(WIN.slits, 'v', Q.u1, -1)], matrix: m(here(at(q, 0, 0, 0))), world: m(at(q, 0, 0, 0)), name: 'library' }); yield;
-    q.leaves = [0, 1].map(() => { const l = R.prop(q.room, leaf), p = new THREE.Mesh(new THREE.PlaneGeometry(DOOR.half - 0.1, DOOR.top - 0.32), clear()); p.position.set(DOOR.half / 2, 0.2 + (DOOR.top - 0.32) / 2, 0); p.renderOrder = 4; l.mesh.add(p); return l; }); q.e = 0; swing(q); }
-  function show(q) { q.walls = []; q.floors = []; q.gaps = []; if (!C.cut) return; for (const [x0, x1, z0, z1, h] of q.room.solids) q.walls.push(C.solid(area(q, x0, x1, z0, z1), q.y - 0.3, q.y + h)); for (const [P, h] of q.polys) q.walls.push(C.solid(P.flatMap(([x, z]) => { const p = at(q, x, 0, z); return [p[0], p[2]]; }), q.y - 0.3, q.y + h));
-    for (const [u0, u1, v0, v1] of ZONES) { const c = at(q, (u0 + u1) / 2, 0, (v0 + v1) / 2), cut = { cx: c[0], cz: c[2], ux: q.tx, uz: q.tz, hu: (u1 - u0) / 2 + 0.12, hv: (v1 - v0) / 2 + 0.12 }; for (const i of q.mass) q.gaps.push(C.cut(i, cut));  q.floors.push(C.floor(area(q, u0, u1, v0 < 0 ? -1.1 : v0, v1), q.y)); } // (as wide as each room, not the block: from outside the rest still stands)
-    { const c = at(q, DOOR.u, 0, -0.55); for (const i of q.mass) q.gaps.push(C.cut(i, { cx: c[0], cz: c[2], ux: q.tx, uz: q.tz, hu: DOOR.half - 0.33, hv: 0.6 })); } // (and the doorway itself, for as far as you are wide)
-    q.inn = C.room({ lo: q.y, hi: q.y + H - 0.3, slope: true, inside: (x, z, h) => { const [u, v] = into(q, x, z); return h > q.y - 1 && h < q.y + H && !!zoneAt(u, v); }, view: (x, z, h) => { const [u, v] = into(q, x, z), a = zoneAt(u, v, 0.16); return !!a && h < q.y + a[4](u) - 0.2; } }); }
-  function close(q) { for (const i of q.walls) C.unsolid(i); for (const f of q.gaps) f(); for (const f of q.floors) C.unfloor(f); if (q.inn) q.inn(); q.inn = null; for (const l of q.leaves) { l.mesh.traverse(m => { if (m !== l.mesh && m.geometry) m.geometry.dispose(); }); l.free(); } }
-  function move(q, dt, you) { const [u, v] = into(q, you.x, you.z), want = !you.car && Math.abs(u - DOOR.u) < 1.9 && v > -2.9 && v < 2.6 && Math.abs(you.y - q.y) < 2.5, was = q.e; q.e = clamp(q.e + (want ? 1.55 : -0.8) * dt, 0, 1); if (q.e === was) return; if (want ? !was : was === 1) say(q, 'slide'); if (!q.e) say(q, 'thud'); swing(q); }
-  return { build, show, close, move }; }
-export { C_ as SKIN };

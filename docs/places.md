@@ -10,7 +10,7 @@ The names are the map's (OpenStreetMap, © its contributors, ODbL); the game's o
 
 | | Places | By hand | By the system | As something else | Not yet |
 |---|---|---|---|---|---|
-| Inside the city of Poway | 423 | 2 | 406 | 7 | 8 |
+| Inside the city of Poway | 423 | 4 | 404 | 7 | 8 |
 | Round it | 567 | 0 | 531 | 19 | 17 |
 
 198 more are outdoors (parks, courses, parking, memorials) and not listed.
@@ -147,7 +147,7 @@ How much a place is seen: the streets within 180 m of it, the big ones counting 
 | 111 | O'Reilly Auto Parts | car parts | by the system | new clothes | -717, 365 |
 | 112 | Mesa View Baptist Church | place of worship | by the system | light a candle, sit a while | -2613, 506 |
 | 113 | Poway Fire Station 1 | fire station | by the system | pay fines, deliveries | -586, 629 |
-| 114 | Poway Community Library | library | by the system | pay fines, deliveries | -1032, 443 |
+| 114 | Poway Community Library | library | **by hand** | every public room, after its published photographs | -1032, 443 |
 | 115 | Poway Powersports | motorcycle | by the system | new clothes | 997, 336 |
 | 116 | Ogden Cleaners | dry cleaning | by the system | change your jacket | -251, 529 |
 | 117 | AO Nails & Lashes | beauty | by the system | a manicure | 8, 312 |
@@ -294,7 +294,7 @@ How much a place is seen: the streets within 180 m of it, the big ones counting 
 | 258 | Kohl's | department store | by the system | new clothes | -1285, 2387 |
 | 259 | Phenix Salon Suites Poway | hairdresser | by the system | change your looks | -652, 521 |
 | 260 | Massage Lux | massage | by the system | rest | -2989, 902 |
-| 261 | City Council Chambers | townhall | by the system | pay fines, deliveries | -666, 688 |
+| 261 | City Council Chambers | townhall | **by hand** | the lobby and the chamber, after its published photograph; the offices beside it: hall and counters | -666, 688 |
 | 262 | Home depot Garden center | garden centre | by the system | new clothes | -81, 2499 |
 | 263 | Don's Liquor | alcohol | by the system | buy a drink | -721, 491 |
 | 264 | Jack in the Box | fast food | by the system | eat | -2503, 875 |

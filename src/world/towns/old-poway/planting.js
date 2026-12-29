@@ -42,10 +42,12 @@ const ofPark = (x, z, r, R, G, B) => { const L = 0.3 * R + 0.59 * G + 0.11 * B, 
   return pick(h, L < 58 ? [['oak', 66], ['schinus', 16], ['camphor', 10], ['pistache', 8]] : warm > 0.36 ? [['schinus', 34], ['camphor', 24], ['oak', 22], ['pistache', 12], ['sweetgum', 8]] : [['oak', 34], ['grove', 30], ['schinus', 18], ['eucalyptus', 8], ['pistache', 10]]); };
 // Poway Road, one kind to a stretch as a city plants, and each stretch its own
 const ROAD = [['sweetgum', 26], ['crape', 20], ['plane', 22], ['fernpine', 16], ['oak', 16]];
+// city hall's court: queen palms in their beds of stones, shade over the walk and by the drive (as the pictures of it show)
+const COURT = [['palm_queen', -686.8, 673.2, 9.4], ['palm_queen', -686.1, 675.4, 10.2], ['palm_queen', -687.7, 681.6, 9.8], ['palm_queen', -687.4, 683.9, 9], ['palm_queen', -683.4, 654.2, 10], ['camphor', -684, 647.4, 7.6], ['oak', -671.8, 666, 8], ['camphor', -682.6, 696.8, 7.4], ['crape', -676.6, 698.6, 4.8]].map(t => [...t, 1]);
 export const inPark = (x, z) => x > -256 && x < -108 && z > -1240 && z < -1028;
 // every tree with its crown's half width: rules.js plants them, worn.js wears the ground under them
 export const HOLD = new Set(); // set on purpose where the game would clear a wild plant away: in a well, in the yard's own earth (only asphalt is out of bounds then)
-export const STANDS = (() => { const out = []; const put = (sp, x, z, h, r) => out.push([sp, x, z, h, r]); for (const [sp, x, z, h, hold] of [...BY_PHOTO, ...MIDLAND]) { put(sp, x, z, h, h / (FORM[sp] || [2.9])[0] / 2); if (hold) HOLD.add(out[out.length - 1]); }
+export const STANDS = (() => { const out = []; const put = (sp, x, z, h, r) => out.push([sp, x, z, h, r]); for (const [sp, x, z, h, hold] of [...BY_PHOTO, ...MIDLAND, ...COURT]) { put(sp, x, z, h, h / (FORM[sp] || [2.9])[0] / 2); if (hold) HOLD.add(out[out.length - 1]); }
   // before the station the photograph (w02) shows open ground; the shade on it falls from trees beside and behind whoever took it
   const open = (x, z) => x > -139 && x < -121.5 && z > -1062 && z < -1033;
   const free = (x, z, r) => out.every(q => Math.hypot(q[1] - x, q[2] - z) > Math.max(3.2, (q[4] + r) * 0.62));
