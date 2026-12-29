@@ -2,7 +2,8 @@
 // the streets between them are made of: cottages round the old town, 1960s and 70s homes behind the shops, and along Poway Road a
 // different kind of small centre every block or so.
 import { PLAZA_LAND } from './plaza.js';
-import { PARK_LAND } from './parkgrounds.js';
+import { PARK_LAND, WALKS } from './parkgrounds.js';
+import { BALL_LAND, SOUTHWALKS } from './ballparks.js';
 import MAP from './parkmap.js';
 import { BEDLAND } from './beds.js';
 import { LOOP, SPURS } from './rail.js';
@@ -32,7 +33,7 @@ export const skip = (flat, x, z) => { const m = MINE.find(m => Math.abs(m[0] - x
 
 // ---- what stands there: nobody parks in it, nothing grows through it
 export const STAND = [
-  ...PLAZA_LAND, ...PARK_LAND,
+  ...PLAZA_LAND, ...PARK_LAND, ...BALL_LAND,
   ...DEALYARD,
   box(-503, -481, -39, -25), box(-47.5, -27, -100.5, -62), box(1016.5, 1075.5, 187, 212), box(1121, 1155, 466, 487), box(1319, 1339.5, 436, 471), box(1339.5, 1369.5, 441.5, 466), // the side streets'
   box(-191, -146, -156, -114.5), box(-85, -41.5, -162, -144.5), box(-86.5, -46, -142, -124.5), box(-155, -127, -352, -326), // Midland Road's churches
@@ -44,7 +45,7 @@ export const STAND = [
   front([-2848.8, 866.9], [-2806.8, 825.8], 22.5), box(-2860.5, -2855.5, 836.5, 839.5), front([-2904.4, 969.5], [-2895.2, 1007], 15.5), front([-2895.6, 1008.2], [-2894.4, 1039.5], 17.5), box(-2885, -2879, 1044, 1048),
   box(-2654, -2621, 860.5, 887.5), box(-2616, -2591.5, 919, 936), box(-2627.5, -2603, 937, 952.5), box(-2632, -2628.5, 917.5, 922.5),
   front([-714.6, 505.8], [-713.8, 420.4], 21), front([-659.8, 367.6], [-657.4, 305.6], 13.5, 3.2), box(-401.5, -364, 357, 375.5), box(-404, -370, 349, 353.2), front([-112.8, 335.6], [-112, 275.8], 20)];
-const PAVED = [...way(LOOP, 3.4, true), ...SPURS.flatMap(s => way(s, 3.2)), ...MAP.paths.flatMap(([k, ...f]) => { const p = []; for (let i = 0; i < f.length; i += 2) p.push([f[i], f[i + 1]]); return way(p, 2.4); }),
+const PAVED = [...[...WALKS, ...SOUTHWALKS].flatMap(([w, ...p]) => way(p, w + 0.3)), ...way(LOOP, 3.4, true), ...SPURS.flatMap(s => way(s, 3.2)), ...MAP.paths.flatMap(([k, ...f]) => { const p = []; for (let i = 0; i < f.length; i += 2) p.push([f[i], f[i + 1]]); return way(p, 2.4); }),
   Array.from({ length: 16 }, (_, i) => [-154.9 + Math.cos(i / 16 * 6.2832) * 10.2, -1098.4 + Math.sin(i / 16 * 6.2832) * 10.2]).flat(), box(-119.3, -114.4, -1207, -1151), box(-119.3, -114.4, -1146, -1043.5), box(-119.3, -114.4, -1016, -957), box(-601, -574, 592, 667), box(-2633.5, -2589, 918, 961)];
 export const CLEAR = [...STAND, ...PAVED, ...BEDLAND, YARD, STATION];
 // ---- car parks the map doesn't have, off the aerial: behind Midland's shops, and the big one beside the auto court
