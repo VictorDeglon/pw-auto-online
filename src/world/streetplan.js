@@ -7,7 +7,7 @@
 //     roadsAt(x, z): the road surface that answers there (an outer tile has its own), mess(x, z): how much piles up round a house there, 0..1 (streetjunk.js); 1: Tijuana,
 //     outer(x, z): beyond the core (inside() doesn't know the buildings there: they are looked up here), stands: [[x, z, ...], ...] what a town has built itself, things: [[model, x, z], ...] what a town has set out itself: along those streets nothing is added to the walks }
 //   PLAN.grow()   the map beyond the core comes in tiles: takes in the streets and houses added to edges and BLD since the last time (LIFE holds a square back until its tile stands)
-import { junk } from './streetjunk.js';
+import { junk } from './streetjunk.js'; import { outdoors } from './outspots.js';
 const TAU = Math.PI * 2, CELL = 48;
 const dice = s => { let n = (Math.imul((s | 0) ^ 0x5bd1e995, 2654435761 | 0) >>> 0) || 7; const f = () => { n ^= n << 13; n >>>= 0; n ^= n >>> 17; n ^= n << 5; n >>>= 0; return n / 4294967296; }; f(); f(); return f; }, seedAt = (x, z, k = 0) => Math.imul(Math.round(x * 7), 73856093) ^ Math.imul(Math.round(z * 7), 19349663) ^ Math.imul(k + 1, 83492791);
 const pick = (r, a) => a[Math.min(a.length - 1, r() * a.length | 0)];
@@ -114,7 +114,7 @@ export function planStreets(LIFE, HH) {
     if (set.has('aframe') || r() < 0.3) use('aframe#' + (r() * 3 | 0), b.dc + sg * 1.45, 1.6, (r() - 0.5) * 0.5);
     if (set.has('bikes') || (!set.has('patio') && !set.has('bistro') && r() < 0.08)) { const t = b.c + sg * (W / 2 - 1.1); use('uracks', t, 1.5); for (const k of [-0.42, 0.18]) if (r() < 0.75) use('bike#' + (r() * 3 | 0), t + k, 1.5, (r() - 0.5) * 0.12, { tint: pick(r, PAINTS.bike) }); }
     if (set.has('ice')) { use('icebox', b.c + sg * (W / 2 - 1.1), 0.48); use('propane', b.c + sg * (W / 2 - 3.1), 0.48); }
-    if (set.has('ice') || set.has('atm') || r() < 0.06) use('vending#' + (r() * 2 | 0), b.dc + sg * 1.75, 0.46);
+    if (set.has('ice') || set.has('atm') || r() < 0.06) { const t = b.dc + sg * 1.75, p = at(t, 0.86); use('vending#' + (r() * 2 | 0), t, 0.46); (b.spots ||= []).push(outdoors('vend', p[0], y, p[1])); }
     if (set.has('carts')) { const t = b.c + sg * (W / 2 - 1.4), c = pick(r, PAINTS.trolley); for (let k = 0; k < 7; k++) use('trolley', t + (r() - 0.5) * 0.03, 1.0 + k * 0.27, Math.PI + (r() - 0.5) * 0.03, { tint: c }); use('trolley', t - sg * 1.6, 2.1, 1.3, { tint: c }); }
     if (set.has('bench')) use('bench', b.c + sg * (W / 2 - 1.4), 0.55, 0, { tint: pick(r, PAINTS.bench) });
     if (r() < 0.55) { const t = Math.abs(b.dc - sg * 1.3 - b.c) < W / 2 - 0.3 ? b.dc - sg * 1.3 : b.dc + sg * 1.15; use(r() < 0.55 ? 'canwood' : 'cansteel', t, 0.5, 0, { tint: pick(r, PAINTS.bin) }); use('flat_butts', t, 1.05, r() * 6, { y: 0 }); }

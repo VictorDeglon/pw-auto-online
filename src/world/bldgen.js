@@ -248,7 +248,7 @@ const BOX_BRANDS = [
   [/smart ?& ?final/i, { accent: 0xd52b1e, entries: 1 }], [/lowe'?s/i, { accent: 0x00508f }], [/home depot/i, { accent: 0xf96302 }],
 ];
 // big stores the map has only as an unlabelled footprint (OpenStreetMap's POI is missing): a point inside each, its name
-export const MAPLESS_STORES = [['shop', -2377, -2266, 'Target']]; // 14823 Pomerado Rd: 10,450 m2, Starbucks inside
+export const MAPLESS_STORES = [['shop', -2377, -2266, 'Target'], ['fuel', 1067, 389, '7-Eleven']]; // 14823 Pomerado Rd: 10,450 m2, Starbucks inside; a small canopy with pumps
 const COMMERCE = new Set(['shop', 'restaurant', 'fast_food', 'cafe', 'bank', 'fuel']), CIVIC = new Set(['fire_station', 'post_office', 'library', 'police']);
 //   o: { h, kind (0 house/yes, 1 commercial, 2 civic), retail (a mapped store), unsure (the core's kind 1: not
 //        necessarily commercial), zone, region (id), x, z, ctx (contextIndex),

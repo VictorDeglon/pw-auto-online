@@ -11,7 +11,7 @@ The names are the map's (OpenStreetMap, © its contributors, ODbL); the game's o
 
 | | Places | By hand | A hand-made building | By the system | As something else | Not yet |
 |---|---|---|---|---|---|---|
-| Inside the city of Poway | 423 | 4 | 266 | 142 | 3 | 8 |
+| Inside the city of Poway | 423 | 4 | 266 | 143 | 3 | 7 |
 | Round it | 567 | 0 | 380 | 160 | 11 | 16 |
 
 198 more are outdoors (parks, courses, parking, memorials) and not listed.
@@ -21,12 +21,12 @@ The names are the map's (OpenStreetMap, © its contributors, ODbL); the game's o
 | | Buildings | Made by hand | By the system, with a door that opens |
 |---|---|---|---|
 | houses | 30,480 | 343 | the towns' own work (`src/world/homes`) |
-| every other building | 1,796 | 902 | 884 |
+| every other building | 1,795 | 902 | 883 |
 | detached garages | 1,339 | 72 | 1,256 |
 | apartment buildings | 953 | 194 | 758 |
 | sheds | 719 | 23 | 654 |
 | terraces | 389 | 35 | the towns' own work (`src/world/homes`) |
-| canopies | 214 | 17 | open anyway |
+| canopies | 215 | 17 | open anyway |
 | parking decks | 7 | 5 | open anyway |
 
 ## Inside the city, the most seen first
@@ -53,7 +53,7 @@ How much a place is seen: the streets within 180 m of it, the big ones counting 
 | 16 | 300 Building | school | by the system | help out | -90, -2103 |
 | 17 | Poway Adult School Office | educational institution | by the system | work, deliveries | -73, -2073 |
 | 18 | Santorini Island Grill | fast food | by the system | eat | 1051, -1944 |
-| 19 | 76 | fuel | by the system | buy food | 1010, -1981 |
+| 19 | 76 | fuel | by the system | fill up the car, buy food | 1010, -1981 |
 | 20 | Star Station Smog Check | vehicle inspection | **hand-made building** |  | -205, 348 |
 | 21 | Stater Bros. | supermarket | **hand-made building** |  | -224, 458 |
 | 22 | Swagyu Chop Shop | butcher | by the system | buy food | 1044, -1945 |
@@ -118,7 +118,7 @@ How much a place is seen: the streets within 180 m of it, the big ones counting 
 | 81 | Sharkey's Cuts for Kids | hairdresser | **hand-made building** |  | -3042, 960 |
 | 82 | Hamburger Factory | restaurant | **hand-made building** |  | -175, -1068 |
 | 83 | Lutheran Church of the Incarnation | place of worship | by the system | light a candle, sit a while | -1412, -6524 |
-| 84 | 7-Eleven | fuel | by the system | buy food | 1067, 389 |
+| 84 | 7-Eleven | fuel | by the system | fill up the car, buy food | 1067, 389 |
 | 85 | Pedder Hyundai of Poway | car | **hand-made building** |  | 382, 361 |
 | 86 | Chipotle | fast food | **hand-made building** |  | -328, 367 |
 | 87 | Fire Station 2 | fire station | by the system | pay fines, deliveries | 374, -6562 |
@@ -270,7 +270,7 @@ How much a place is seen: the streets within 180 m of it, the big ones counting 
 | 233 | Ramada | hotel | **hand-made building** |  | -2442, 813 |
 | 234 | Cully's Restaurant | restaurant | **hand-made building** |  | -741, 298 |
 | 235 | Poway Performing Arts Theatre | theatre | **hand-made building** |  | -754, 296 |
-| 236 | Mobil | fuel | not yet | no building there | -2514, -2428 |
+| 236 | Mobil | fuel | by the system | fill up the car | -2514, -2428 |
 | 237 | A New Twist | hairdresser | **hand-made building** |  | -735, 298 |
 | 238 | (ice cream, in a house) | ice cream | not yet | drawn as a house |  |
 | 239 | Pomerado Christian Church | place of worship | by the system | light a candle, sit a while | -1973, -4938 |
@@ -488,7 +488,7 @@ How much a place is seen: the streets within 180 m of it, the big ones counting 
 | 23 | Chroma Nails Lounge & Spa | beauty | **hand-made building** |  | -4457, -2187 |
 | 24 | Swift Repairs | electronics repair | **hand-made building** |  | -5109, -1947 |
 | 25 | (an optician) | optician | **hand-made building** |  | -4458, -2171 |
-| 26 | Chevron | fuel | by the system | buy food | -5153, -1887 |
+| 26 | Chevron | fuel | by the system | fill up the car | -5153, -1887 |
 | 27 | Zen Modern Asian Bistro | restaurant | **hand-made building** |  | -5339, -277 |
 | 28 | Meats & Eats | deli | **hand-made building** |  | -3966, -6098 |
 | 29 | Footwear etc. | shoes | **hand-made building** |  | -3941, -6169 |
@@ -498,7 +498,7 @@ How much a place is seen: the streets within 180 m of it, the big ones counting 
 | 33 | Submarina | fast food | by the system | eat | -3714, -7141 |
 | 34 | Public House | restaurant | by the system | eat | -5801, 2703 |
 | 35 | (a dentist) | dentist | **hand-made building** |  | -5105, -1945 |
-| 36 | Mobil | fuel | by the system | buy food | -3718, -6986 |
+| 36 | Mobil | fuel | by the system | fill up the car, buy food | -3718, -6986 |
 | 37 | Burros and Fries | restaurant | by the system | eat | -5733, 1365 |
 | 38 | Sleep Number | bed | **hand-made building** |  | -4520, -2117 |
 | 39 | DHL | post office | **hand-made building** |  | -5072, -641 |
@@ -531,7 +531,7 @@ How much a place is seen: the streets within 180 m of it, the big ones counting 
 | 66 | Evans Tire | tyres | **hand-made building** |  | -5042, -2000 |
 | 67 | Nova Nail Spa | beauty | **hand-made building** |  | -5061, -675 |
 | 68 | Comerica Bank | bank | **hand-made building** |  | -4417, -2282 |
-| 69 | Shell | fuel | by the system | buy food | -2372, -6467 |
+| 69 | Shell | fuel | by the system | fill up the car, buy food | -2372, -6467 |
 | 70 | Conways Irish Pub | bar | **hand-made building** |  | -4462, -1934 |
 | 71 | Stir Fresh Mongolian Grill | restaurant | by the system | eat | -3736, -7241 |
 | 72 | The Nail Lounge & Spa | beauty | **hand-made building** |  | -5319, -311 |
@@ -563,7 +563,7 @@ How much a place is seen: the streets within 180 m of it, the big ones counting 
 | 98 | L&L Hawaiian Barbecue | fast food | **hand-made building** |  | -3759, -2462 |
 | 99 | Nékter Juice Bar | fast food | **hand-made building** |  | -3764, -2465 |
 | 100 | Sushi Kyodai | restaurant | **hand-made building** |  | -3666, -2528 |
-| 101 | Arco | fuel | by the system | buy food | -3715, -6920 |
+| 101 | Arco | fuel | by the system | fill up the car, buy food | -3715, -6920 |
 | 102 | Flippin' Pizza | fast food | **hand-made building** |  | -3768, -2467 |
 | 103 | RB Center | commercial | not yet | no sort of room for it yet | -3646, -6920 |
 | 104 | (a jeweller) | jeweller | **hand-made building** |  | -3772, -2469 |

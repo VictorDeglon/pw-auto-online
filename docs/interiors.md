@@ -64,6 +64,7 @@ Tens of thousands of buildings can't be made by hand, so `src/world/anydoor.js` 
 - **Which places are done**: `docs/places.md`, made by `node tools/world/places.mjs --write`.
 - **What a room looks like**: by trade, `PLACE_LOOKS` and `PLACE_FIT` in `roomplaces.js` (church, classroom, works, clinic, lobby, counter, hall, shed, barn, greenhouse, garage), `LOOKS` and `FIT` in `roomtrades.js` (shops, food, offices, banks).
 - **What you can do in it**: `src/world/errands.js`: `TILL` by trade, for whoever stands behind a till, and `SPOT` by what the room calls a spot. A fit-out says where with `K.spot('heal', x, z)`; a new sort of errand is one line in `SPOT`.
+- **Out of doors** (`src/world/outspots.js`): the pumps under a station's canopy, the cash machine at a bank's front and the soda machines by the shops work the same way. A shop front's are in its bay's `spots`; a town puts its own with `C.spot('pump', x, y, z)`.
 - **Who stands behind the till**: `src/world/staff.js` puts somebody at a room's first `K.till` (without one: by the bench, the front of the class, or in the middle of an office or a restaurant), on the nearest clear floor behind it, for as long as the room is open and the place is. Leave them 0.6 m between the till and what's behind it (solid things count: `K.solid`). They greet you, mind a drawn gun, put their hands up when the till is robbed, call the Sheriff if it goes on, and won't serve you for a while after.
 
 A building made by hand takes the place of the worked-out one. Three ways, from the least work to the most:
