@@ -438,7 +438,7 @@ function patchNear(mat, U, sway, leaf, pack = null) { // pack: leaves and wood i
           vec2 tsz = ${pack ? 'vLay.zw' : 'vec2(textureSize(map, 0))'}; vec2 dx = lgx * tsz, dy = lgy * tsz;
           float mip = max(0.0, 0.5 * log2(max(dot(dx, dx), dot(dy, dy))));
           { vec3 fN = cross(dFdx(vViewPosition), dFdy(vViewPosition)); float fL = length(fN), dist = length(vViewPosition), face = fL > 0.0 ? abs(dot(fN, vViewPosition)) / (fL * dist) : 1.0; // a spray of leaves turned edge on to you is its picture drawn out into streaks: close by it thins and goes, the ones that face you are the bush
-            diffuseColor.a *= mix(smoothstep(0.08, 0.42, face), 1.0, smoothstep(14.0, 28.0, dist)); }
+            diffuseColor.a *= mix(smoothstep(0.2, 0.7, face), 1.0, smoothstep(14.0, 28.0, dist)); }
           float a0 = diffuseColor.a; diffuseColor.a *= 1.0 + mip * 0.25;
           float cov = clamp((diffuseColor.a - 0.5) / max(fwidth(diffuseColor.a), 1e-3) + 0.5, 0.0, 1.0); // alpha to coverage: MSAA-smooth leaf edges
           // further off a twig of leaves is a few pixels and its cut-out one solid lump: there the grain (leafgrain.js) says which leaves are there, so a crown stays

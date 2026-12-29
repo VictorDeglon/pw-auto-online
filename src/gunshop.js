@@ -57,6 +57,7 @@ export function createGunShops({ THREE, scene, K, ROOMS, heightAt, addPoly, gunM
     // the doors stand open, against the wall inside
     for (const s of [-1, 1]) { const x = s * (DOOR + 0.03); B.box('paint', Math.min(x, x + s * 0.05), Math.max(x, x + s * 0.05), 0.02, DH - 0.03, T, T + DOOR - 0.04, tr); B.box('glass', Math.min(x - s * 0.004, x + s * 0.054), Math.max(x - s * 0.004, x + s * 0.054), 1.0, DH - 0.35, T + 0.16, T + DOOR - 0.2); B.rod('chrome', [x - s * 0.06, 0.9, T + DOOR - 0.16], [x - s * 0.06, 1.35, T + DOOR - 0.16], 0.012, 0xd9dcdf, 6); }
     B.box('paint', -DOOR - 0.09, -DOOR, 0, DH + 0.09, -0.03, T + 0.02, tr); B.box('paint', DOOR, DOOR + 0.09, 0, DH + 0.09, -0.03, T + 0.02, tr); B.box('paint', -DOOR, DOOR, DH, DH + 0.09, -0.03, T + 0.02, tr);
+    B.box('cast', -W + T, W - T, low, -0.03, T, D - T, 0x8f897d); // a bare slab until the room is built (update): you'd see the dirt outside
     // the porch and its ramp
     const deck = S.style === 'west' ? 'planks' : 'cast', dc = S.style === 'west' ? 0xa58058 : S.style === 'adobe' ? 0xb98d6a : 0xbdb8ac, pw = S.style === 'metal' || S.style === 'brick' ? 2.6 : W;
     B.box(deck, -pw, pw, low, 0, -PORCH, 0, dc); { const f = S.foot, a = -PORCH - RAMP; B.sheet('cast', [-1.5, f - 0.02, a], [-1.5, 0, -PORCH], [1.5, 0, -PORCH], [1.5, f - 0.02, a], 0xc4bfb3); for (const s of [-1.5, 1.5]) { const q = [[s, f - 0.4, a], [s, f - 0.02, a], [s, 0, -PORCH], [s, f - 0.4, -PORCH]]; B.sheet('cast', ...(s > 0 ? q : q.reverse()), 0xaaa599); } }
