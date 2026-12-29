@@ -9,7 +9,7 @@ const N = 8, REACH = 34, SETS = new Set(), P = new Float32Array(N * 4), C = new 
 export const LIGHT_U = { uLnP: { value: P }, uLnC: { value: C }, uLnY: { value: [0, 0, 0, 0] } }; // place and strength; colour and whether it only shines down; you, and how far the real light goes (0: none burns)
 const WARM = [1, 0.66, 0.33], SOFT = [1, 0.78, 0.52], COOL = [0.88, 0.95, 1];
 // each kind's light: how bright (candela, near enough), its colour, where the bulb is from the point it hangs by [up, out], and whether a shade keeps it from the wall over it
-const KIND = { spanish: [6.5, WARM, -0.06, 0.17, 1], coach: [6.5, WARM, -0.04, 0.13, 1], hung: [8, WARM, 0.15, 0, 1], jelly: [6, SOFT, -0.02, 0.14, 1], barn: [10, SOFT, -0.05, 0.27, 1], sign: [7, SOFT, 0.1, 0.32, 1], updown: [6, SOFT, 0, 0.1, 0], can: [7, SOFT, -0.05, 0, 1], pack: [20, COOL, -0.03, 0.16, 1] };
+const KIND = { spanish: [6.5, WARM, -0.06, 0.17, 1], coach: [6.5, WARM, -0.04, 0.13, 1], hung: [8, WARM, 0.15, 0, 1], jelly: [6, SOFT, -0.02, 0.14, 1], barn: [10, SOFT, -0.05, 0.27, 1], sign: [7, SOFT, 0.1, 0.32, 1], updown: [6, SOFT, 0, 0.1, 0], can: [7, SOFT, -0.05, 0, 1], pack: [20, COOL, -0.03, 0.16, 1], bed: [3.6, SOFT, 0.24, 0, 0] };
 const GLSL = /* glsl */`
 uniform vec4 uLnP[${N}], uLnC[${N}], uLnY;
 `, SUM = /* glsl */`
