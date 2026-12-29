@@ -41,13 +41,13 @@ export function actionsFor(cur, S) {
   if (shut) acts.push({ label: 'Empty the till', once: 'till', wait: 4, steal: ['burglary', 1, 60, 220] });
   else { if (cur.what === 'till' && S.rob) acts.push({ label: 'Rob the till', once: 'till', wait: 4, steal: ['robbery', 2, 140, 460] }); acts.push(...(cur.what === 'till' ? TILL[cur.trade] || [] : (SPOT[cur.what] || { acts: [] }).acts)); }
   return acts.map(a => { const cost = val(a.cost, S) || 0, done = a.once && E.done[cur.id + (a.once === 'day' ? a.label : a.once)] === S.day;
-    const off = done ? 'not again today' : !cur.open && STAFFED.test(cur.what) ? 'nobody\'s in at this hour' : hot && !a.steal && !a.loot && !a.theft && !(a.mend && !a.cost) ? 'not with deputies outside' : cost > S.save.money ? 'you can\'t afford it' : a.hurt && player.health >= 100 ? 'nothing wrong with you' : a.mend && !S.car ? 'bring your car up to the door' : a.mend && S.car.health >= 100 ? 'nothing wrong with it' : a.fine && !police.wanted ? 'nothing to pay' : a.fine && police.wanted > 2 ? 'they want you, not your money' : a.ease && !police.wanted ? 'nobody\'s looking for you' : a.bank === 'in' && S.save.money < 1 ? 'your pockets are empty' : a.bank && a.bank !== 'in' && E.bank < 1 ? 'nothing in it' : a.job && S.busy ? 'finish the job you have' : '';
+    const off = done ? 'not again today' : S.refused && !a.steal ? 'they won\'t serve you' : !cur.open && STAFFED.test(cur.what) ? 'nobody\'s in at this hour' : hot && !a.steal && !a.loot && !a.theft && !(a.mend && !a.cost) ? 'not with deputies outside' : cost > S.save.money ? 'you can\'t afford it' : a.hurt && player.health >= 100 ? 'nothing wrong with you' : a.mend && !S.car ? 'bring your car up to the door' : a.mend && S.car.health >= 100 ? 'nothing wrong with it' : a.fine && !police.wanted ? 'nothing to pay' : a.fine && police.wanted > 2 ? 'they want you, not your money' : a.ease && !police.wanted ? 'nobody\'s looking for you' : a.bank === 'in' && S.save.money < 1 ? 'your pockets are empty' : a.bank && a.bank !== 'in' && E.bank < 1 ? 'nothing in it' : a.job && S.busy ? 'finish the job you have' : '';
     return { label: val(a.label, S), cost, off, act: a }; });
 }
 
 export function createErrands(o) {
   const { player, save, police, notify, sfx } = o, E = save.errands && typeof save.errands === 'object' ? save.errands : (save.errands = {}); E.bank = +E.bank || 0; E.done = E.done || {}; let cur = null, el = null, wait = null, shown = '';
-  const state = () => ({ player, save, police, E, now: o.now(), day: o.day(), busy: !!o.job(), rob: o.mayRob(), car: o.car() });
+  const state = () => ({ refused: !!(o.refuses && cur && o.refuses(cur.R)), player, save, police, E, now: o.now(), day: o.day(), busy: !!o.job(), rob: o.mayRob(), car: o.car() });
   // a night's interest, and yesterday's list forgotten
   const morning = () => { const d = o.day(); if (E.day === d) return; if (E.day) { const n = Math.min(14, Math.max(1, Math.round((Date.parse(d) - Date.parse(E.day)) / 864e5) || 1)); E.bank = Math.round(E.bank * 1.004 ** n); } E.day = d; for (const k in E.done) if (E.done[k] !== d) delete E.done[k]; };
   // every till and spot of an open room, where it is in the world
@@ -83,6 +83,6 @@ export function createErrands(o) {
       if (wait) { wait.t += dt; const w = wait; if (player.dead || player.inCar || Math.hypot(player.pos.x - w.x, player.pos.z - w.z) > 1.2) { hide(); return; } const b = el && el.querySelector('u b'); if (b) b.style.width = `${Math.min(100, w.t / w.need * 100).toFixed(1)}%`; if (w.t >= w.need) { wait = null; hide(); give(w.c, w.a, w.cost); } return; }
       if ((t -= dt) > 0) return; t = 0.12; const c = near(); if (up() && (!c || c !== cur) && (!cur || Math.hypot(cur.x - player.pos.x, cur.z - player.pos.z) > LEAVE || player.dead || player.inCar)) hide(); if (!up()) { cur = c; if (c) { IT.x = c.x; IT.z = c.z; } } else show(); },
     key(code) { if (!up()) return false; if (code === 'KeyE' || code === 'Escape') { hide(); return true; } const k = /^(Digit|Numpad)([1-9])$/.exec(code); if (!k) return false; choose(+k[2] - 1); return true; },
-    get at() { return cur; }, get open() { return up(); },
+    get at() { return cur; }, get open() { return up(); }, get robbing() { return !!(wait && wait.a.steal); }, staffed: R => isOpen({ trade: R.trade, R }),
   };
 }

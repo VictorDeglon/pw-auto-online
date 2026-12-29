@@ -6,7 +6,7 @@
 //   entryHoles(E) -> the opening for walls()      entryKit(E, near) -> its frame, step and lamp, and near the closed door itself (bldkit.js)      entryClear(E, items): the kit's own pieces that would stand in it left out
 //   enter(B, E)   a building with a door, drawn        doorsNear(x, z, r, fn)   fn(store): what interiors.js opens
 //   HAND: a place made by hand. handMade({ x, z, r, trade, look, fit, name, door, W, D, H }) -> takes the place of what would be worked out for the building that stands there (docs/interiors.md)
-import { openings } from './bldgen.js'; import { moveIn } from './homes/index.js'; import { standsIn } from './stands.js';
+import { openings } from './bldgen.js'; import { moveIn } from './homes/index.js'; import { mainStand } from './infill.js';
 const hash = n => { n = Math.imul(n ^ n >>> 15, 0x2c1b3c6d); n = Math.imul(n ^ n >>> 12, 0x297a2d39); return (n ^ n >>> 15) >>> 0; }, hx = c => '#' + c.toString(16).padStart(6, '0');
 const pip = (x, z, f) => { let c = false; for (let i = 0, n = f.length, j = n - 2; i < n; j = i, i += 2) { const zi = f[i + 1], zj = f[j + 1]; if ((zi > z) !== (zj > z) && x < (f[j] - f[i]) * (z - zi) / (zj - zi) + f[i]) c = !c; } return c; };
 
@@ -26,10 +26,12 @@ const R = (trade, door, W, D, H = 3.6, min = [3, 3.6]) => ({ trade, door, W, D, 
 const byTrade = (t, h) => t === 'food' ? R(FOOD[h % FOOD.length], 'glass', 11, 14) : t === 'bank' ? R('bank', 'glass', 12, 13) : t === 'fuel' ? R('market', 'glass', 13, 11) : t === 'clinic' ? R('clinic', 'glass', 11, 13) : t === 'office' ? R('office', 'glass', 10, 13, 3.0) : t === 'church' ? R('church', 'pair', 13, 24, 6.5, [5, 7])
   : t === 'school' ? R('classroom', 'steel', 10, 9, 3.2, [5, 5]) : t === 'hotel' ? R('lobby', 'glass', 14, 12) : t === 'gym' ? R('fitness', 'glass', 15, 18, 4.2) : t === 'works' ? R('works', 'steel', 16, 18, 5.6, [4, 5]) : t === 'fire' || t === 'civic' ? R('counter', 'glass', 12, 12) : null;
 // what the map says is in it (stands.js): the trade there's most of
-function mapped(f, big) { const L = standsIn(f).filter(p => !big || /^(market|retail|fitness)$/.test(p.trade)), n = {}; /* (a counter inside a big store doesn't make the store) */ for (const p of L) n[p.trade] = (n[p.trade] || 0) + 1; const t = big && n.market ? 'market' : Object.keys(n).sort((a, b) => n[b] - n[a])[0]; if (!t) return null;
+const mapped = (f, big) => { const t = mainStand(f, big); return t ? roomOf(t, big) : null; };
+function roomOf(t, big) {
   const as = { church: 'church', classroom: 'school', lobby: 'hotel', fitness: 'gym', works: 'works', clinic: 'clinic', office: 'office', bank: 'bank', counter: 'civic' }[t]; return as ? byTrade(as) : t === 'hall' ? R('hall', 'pair', 14, 18, 5, [4.5, 5]) : big && /market|retail/.test(t) ? R(t, 'glass', 26, 24, 4.2) : R(t, 'glass', 11, 14); }
 export function placeOf(P, h, f) {
   const T = P.type, t = P.sign && P.sign.trade, K = f && !/^(shed|barn|greenhouse|garage|apartment|house|row|hotel|church)$/.test(T) && mapped(f, T === 'bigbox'); if (K) return K;
+  if ((T === 'shop' || T === 'strip' || T === 'warehouse' && P.sign && P.sign.trade === 'food') && P.sign && P.sign.room) return roomOf(P.sign.room); // (what its sign says)
   if (T === 'shop' || T === 'strip') return byTrade(t, h) || R(SHOPS[h % SHOPS.length], 'glass', 10, 14);
   if (T === 'bigbox') return R(h % 3 ? 'market' : 'retail', 'glass', 26, 24, 4.2);
   if (T === 'warehouse') return P.sub === 'gym' ? byTrade('gym') : byTrade('works');

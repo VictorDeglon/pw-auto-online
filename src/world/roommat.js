@@ -149,7 +149,7 @@ export function* bake({ W, H, D, lamps, windows, glass = null, occ, mesh = null,
   for (const b of occ) { const s = b[6] ?? 1, d = [b[1] - b[0], b[3] - b[2], b[5] - b[4]], m = d[0] <= d[1] && d[0] <= d[2] ? 0 : d[1] <= d[2] ? 1 : 2, lo = [b[0] / sx, b[2] / sy, b[4] / sz], hi = [b[1] / sx, b[3] / sy, b[5] / sz], i0 = lo.map(v => Math.max(0, Math.floor(v))), i1 = hi.map((v, a) => Math.min([nx, ny, nz][a] - 1, Math.floor(v - 1e-6))), fr = (a, i) => a === m ? 1 : Math.min(1, Math.min(hi[a], i + 1) - Math.max(lo[a], i));
     for (let k = i0[2]; k <= i1[2]; k++) for (let j = i0[1]; j <= i1[1]; j++) for (let i = i0[0]; i <= i1[0]; i++) { const c = at(i, j, k); O[c] = Math.min(1, O[c] + fr(0, i) * fr(1, j) * fr(2, k) * s); } }
   yield; const E = [0, 1, 2, 3, 4, 5].map(() => new Float32Array(n * 3)), Ew = [0, 1, 2, 3, 4, 5].map(() => new Float32Array(n)); // from +x, -x, +y, -y, +z, -z: lamps, window, warm; Ew: what of the ceiling lamps' light is warm (a lamp's ws)
-  const src = lamps.filter(l => l.p > 0.01).map(l => ({ ...l, R: l.R ?? (l.g === 2 ? 3.6 : 6.5), down: l.g !== 2 && !l.all })); for (const w of windows || []) { const m = Math.max(1, Math.round((w[1] - w[0]) / 1.8)); for (let q = 0; q < m; q++) src.push({ x: w[0] + (w[1] - w[0]) * (q + 0.5) / m, y: (w[2] + w[3]) / 2, z: 0.02, p: (w[1] - w[0]) / m * (w[3] - w[2]) / 2.6, g: 1, R: 30, win: true }); }
+  const src = lamps.filter(l => l.p > 0.01).map(l => ({ ...l, R: l.R ?? (l.g === 2 ? 3.6 : 6.5), down: l.down ?? (l.g !== 2 && !l.all) })); for (const w of windows || []) { const m = Math.max(1, Math.round((w[1] - w[0]) / 1.8)); for (let q = 0; q < m; q++) src.push({ x: w[0] + (w[1] - w[0]) * (q + 0.5) / m, y: (w[2] + w[3]) / 2, z: 0.02, p: (w[1] - w[0]) / m * (w[3] - w[2]) / 2.6, g: 1, R: 30, win: true }); }
   for (const w of glass || []) if (!w.dark) { const m = Math.max(1, Math.round(w.a / 0.9)); for (let q = 0; q < m; q++) { const s = w.a * 2 * ((q + 0.5) / m - 0.5); src.push({ x: w.x + w.nx * 0.05 - w.nz * s, y: w.y, z: w.z + w.nz * 0.05 + w.nx * s, p: w.a * w.h * 4 / m / 2.6, g: 1, R: 9, win: true, nx: w.nx, nz: w.nz }); } } // (windows in any wall: { x, y, z: the middle, a: half as wide, h: half as high, nx, nz: the way in })
   let t0 = now();
   for (const l of src) { const k0 = Math.max(0, Math.floor((l.z - l.R) / sz)), k1 = Math.min(nz - 1, Math.ceil((l.z + l.R) / sz)), i0 = Math.max(0, Math.floor((l.x - l.R) / sx)), i1 = Math.min(nx - 1, Math.ceil((l.x + l.R) / sx)), R2 = l.R * l.R;
@@ -422,6 +422,8 @@ void main() {
   vec3 sh = normalize(uSunD + eye); float sp = sunny > 0.0 ? pow(max(dot(n, sh), 0.0), 2.0 / (rough * rough * rough * rough + 0.002)) * min(40.0, 0.3 / (rough * rough * rough * rough + 0.004)) : 0.0;
   gl_FragColor = vec4(alb * (1.0 - metal) * (E * ao + uSunC * sunny) + spec * (R * so + uSunC * sp * sunny), 1.0);
   if (cloth) gl_FragColor.rgb += (sqrt(alb) * 0.5 + 0.05) * (E * ao + uSunC * sunny * 0.6) * pow(1.0 - nv, 3.2) * 0.42; } // the light caught by its nap, seen along it
+  // at an edge, with several samples a pixel, a surface is worked out a hair outside itself, and some of the patterns above run away there: one dot thousands of times too bright, and the glow made a flare of it. No lamp in a room is over 40
+  { vec3 c = gl_FragColor.rgb; if (!(c.r + c.g + c.b < 120.0) || c.r < 0.0 || c.g < 0.0 || c.b < 0.0) gl_FragColor.rgb = vTint * 0.35 * lightOf(cube(clamp(vR, vec3(0.05), uDim - 0.05), normalize(vN))); }
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
 }
