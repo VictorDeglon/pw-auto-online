@@ -41,15 +41,17 @@ const FIELD = /* glsl */`${HEAD}
 uniform sampler3D tShape, tDetail; uniform vec3 uCam, uSunD; uniform vec2 uWindO; uniform float uCov, uT;
 const float R2 = 12742000.; // twice the Earth's radius
 float alt(vec3 p) { return p.y + dot(p.xz, p.xz) / R2; } // height above the ground, over the curve (p from the camera's foot)
+float weather(vec2 q) { return texture(tShape, vec3(q / 26000., .31 + uT * .00012)).g * .8 + texture(tShape, vec3(q.yx / 9700., .77)).g * .2; } // (more of the small one leaves single balls of cloud about the sky)
 float cloudAt(vec3 p, bool fine) { // extinction a metre
   float hf = (alt(p) - ${BASE.toFixed(1)}) / ${THICK.toFixed(1)}; if (hf <= 0. || hf >= 1.) return 0.;
   vec3 q = vec3(p.xz + uCam.xz - uWindO, hf * ${THICK.toFixed(1)}).xzy; q.xz += hf * 260.; // the tops lean downwind
   // the weather: where there's cloud at all, in patches some kilometres across
-  float w = texture(tShape, vec3(q.xz / 26000., .31 + uT * .00012)).g * .8 + texture(tShape, vec3(q.zx / 9700., .77)).g * .2; // (more of the small one leaves single balls of cloud about the sky)
+  float w = weather(q.xz);
   // (few clouds: small patches, each a whole cloud inside a narrow edge, not scraps of big ones)
   // (its outline swells and pinches with the billows, a metre up from the foot more than at it, and narrows toward the top: cut straight up it was a marshmallow)
   float lo = .86 - uCov * .92, few = 1. - smoothstep(.2, .5, uCov); if (w + .12 + .03 * few < lo) return 0.;
-  if (few > 0.) { vec3 l = texture(tShape, q * vec3(1., .8, 1.) / 2700. + .37).gba; float b = l.x * .6 + l.y * .4 - .5; w += few * ((b > 0. ? b * .12 : b * .24) * smoothstep(0., .12, hf) + .012 - .05 * hf); } // (inward more than out: swelling out it left balls of cloud all about)
+  if (few > 0.) { const vec2 o = vec2(1500., 0.); float a = (weather(q.xz + o) + weather(q.xz - o) + weather(q.xz + o.yx) + weather(q.xz - o.yx)) * .25; w += few * min(0., (a + .12 - lo) * 4. + 0.03); // (a scrap with clear sky 800 m to every side of it is no cloud: it goes)
+    vec3 l = texture(tShape, q * vec3(1., .8, 1.) / 2700. + .37).gba; float b = l.x * .6 + l.y * .4 - .5; w += few * ((b > 0. ? b * .12 : b * .24) * smoothstep(0., .12, hf) + .012 - .05 * hf); } // (inward more than out: swelling out it left balls of cloud all about)
   float e0 = smoothstep(lo, lo + mix(.11, .32, sat(uCov * 1.8)), w + .12), c = e0 * mix(.74, .97, uCov); if (c <= .01) return 0.;
   // cumulus: flat feet, round shoulders, the bigger the cover the taller; an overcast is a thick low deck
   // (its top comes down to nothing at the patch's edge: a dome; held at half height there it ended in walls, a loaf in the sky)
