@@ -69,6 +69,11 @@ The sea lies at 0 in most viewers and at `C.sea` in the game. Anything that work
   names the streets that lie on it, `cuts.js` drops their stored heights and they follow the land.
 - Whoever asks for a height before a tile is in gets one made up from the middle of the map. `O.brush` (`hookup.js`) therefore grows nothing
   where `O.meshAt` has no answer yet: the brush is laid out 600 m round you, sooner than its ground, and hung over the beach as a sheet in the sky.
+- The game's walks are drawn a little nearer than they are (`polygonOffset`). Whatever lies on one within a few centimetres is hidden by it, asphalt and
+  paint as well: leave the walk out under such a thing (`strip` does that for `DRIVES`).
+- A lobby is built once, on whatever ground is there at the time, and the first ground of a tile is a rough one. `lobbyground.js` holds the highest lasting
+  ground under each lobby; `coastlevels.mjs X,Z --floors --keep` writes it, one tile at a time. Do it again after land or streets change.
+- `coastview.page.js` draws a street's curb and walk only if enough houses stand along it, so it has to know those outside the picture as well.
 - `cut` (`floors.js`) never hands back a street with as many points as it had: `outer.js` counts them to see whether it was cut.
 - `loose.js` is the dry sand's own lumps. Feet and wheels press them. Whatever lies on the sand asks `bumps` for them.
 - `far.js` is the sea from the near water out to 150 km, with Catalina on it (`data/towns/coast/far.json`, made by
@@ -103,7 +108,32 @@ lamps, rails, benches, boards and booths one place per 92 m (`quay-1` ...), the 
 the car park along Harbor Drive six (`quay-lot-1` ...), and beds where it is too narrow to park (`quay-garden`).
 The museum's ships were houses on the map (`quaySkip` leaves them out); their stages are `harbor.js`'s.
 Of the ships `ships.js` has the iron bark so far: her hull from three functions (`stem`, `stern`, `half`: half her width at a height), masts and
-yards from a table. You go aboard over the gangway. The steam ferry, the yacht, the frigate and the submarine are still open water.
+yards from a table. You go aboard over the gangway. The floats the ships are boarded
+from are `STAGES` in `quay.js`.
+The steam ferry is `ferry.js`: a double-ender 85 m long, `ship-ferry` the ship seen across the bay, `ship-ferry-2` rails, boats, benches and lines. You go
+aboard over the gangway onto the open deck at her shore end; her cabins are shut.
+The restaurants on the timber pier are `portside.js` (`harborside` the shell, `harborside-2` terraces, stair, kiosk, doors and signs, `harborside-3` the
+rooms): the roof is one curve (`arc`, `under`), the dome an icosahedron split four ways and cut off at the floor (`geodesic`). You can walk through the
+dining room, up the stair, over the deck and into the dome. Its names are made up; the map's own house there is left out by `quaySkip`.
+Either side of the ferry lie `museum.js`'s two ships: `ship-ray`, a black submarine 46 m long, bow to the walk, and `ship-alder`, a steam yacht 40 m long, stern to the walk
+(`-2` of each: rails, gangway, lines, signal flags, lamps, the board on the walk). Both decks can be walked, neither has rooms inside. Names and histories are made up. A hull is one
+function, half its width at (z, y); `skin` lays plates over it and `onSkin` puts ports, slots and letters on it. The map's other three berths (x -13109 to -12986, z 26410 to 26421) are still open water.
+The two flat roofs of 21 by 24 m on the squares at the foot of Broadway are `pavilion.js`: folded white steel on leaning legs, a visitors' desk under the north one, a glass cafe under the
+south one. The map's houses there are left out by `quaySkip`. Their rooms have floors of their own, so `ROOMS`
+(`quayline.js`) keeps the walk out from under them: the walk is drawn a little nearer than it is and hides what lies a few centimetres over it.
+The two big piers are `cruise.js`, after a free aerial photo: `cruise-liner` a ship of 290 m along B Street Pier (seen from 2.6 km; `wide` is half her width, the
+functions `floorY`, `aftOf`, `foreOf` say how high each deck is and how far it goes), `cruise-terminal` the white shed with a ticket hall you can walk into, `cruise-apron` trailers,
+containers, masts and lanes between the two, `cruise-pierhall` the blue hall with the saw roof on Broadway Pier. You can't go aboard; the pier hall is shut. All names are made up.
+The carrier's own pier is `navypier.js`: her visitors' car park, `navy-lot` paint, booth and masts, `navy-cars-1` ... the cars. Those, and `quay-cars-1` ... behind the walk (`stood` in `quay.js`),
+are the light cars of `../ring/stalled.js` through `standCars`. They are plain up close, so both leave some stalls empty (`freeStalls`) and `coast.js` hands them out as `stalls` for the game's own cars.
+
+Two things that go wrong without a word, both met here: a sign sheet that is full leaves out the signs that come after (the console says `sheet full`: give it a bigger sheet or fewer pixels a
+metre), and a sheet with a doubled corner, a triangle, had no direction to face when the doubled one came first (`pens` in `finish.js` now turns it round).
+
+Harbor Drive meets all this at a height of its own: `STREET` (`quayline.js`) lists where the back edge of its walk lies and how high, read off the built
+road with `coastlevels.mjs --line`, `EASE` is where our level ground ends, and between the two `quay.js` lays a slope (`seam`), beds along the car park,
+or a low wall where there is no room. The map's streets out to the piers end at `EASE`; `DRIVES` go on from there as asphalt between flush bands.
+After Harbor Drive changes, measure `STREET` again.
 
 ## Trails and bones
 
