@@ -10,8 +10,8 @@ The names are the map's (OpenStreetMap, © its contributors, ODbL); the game's o
 
 | | Places | By hand | By the system | As something else | Not yet |
 |---|---|---|---|---|---|
-| Inside the city of Poway | 423 | 2 | 404 | 8 | 9 |
-| Round it | 567 | 0 | 504 | 37 | 26 |
+| Inside the city of Poway | 423 | 2 | 406 | 7 | 8 |
+| Round it | 567 | 0 | 511 | 30 | 26 |
 
 198 more are outdoors (parks, courses, parking, memorials) and not listed.
 
@@ -280,7 +280,7 @@ How much a place is seen: the streets within 180 m of it, the big ones counting 
 | 244 | Convenient Food Mart | convenience | by the system | buy food | -604, 438 |
 | 245 | Carl's Jr. | fast food | by the system | eat | -2510, -2464 |
 | 246 | Express Car Wash | car wash | by the system | work an hour, have your car seen to, deliveries | -619, 446 |
-| 247 | City Office Building | public building | opens as something else | its building opens as market | -707, 659 |
+| 247 | City Office Building | public building | by the system | pay fines, deliveries | -707, 659 |
 | 248 | (an estate agent) | estate agent | by the system | work, deliveries | -462, 251 |
 | 249 | Nova Luna | fitness centre | by the system | work out | -2997, 907 |
 | 250 | Domino's | fast food | by the system | eat | -2455, 2869 |
@@ -454,7 +454,7 @@ How much a place is seen: the streets within 180 m of it, the big ones counting 
 | 418 | (a kindergarten) | kindergarten | by the system | help out | -2513, -3794 |
 | 419 | Palomar UC San Diego Health Poway | hospital | by the system | get patched up | -1957, -4070 |
 | 420 | Meadowbrook Middle School | school | by the system | help out | -2833, -561 |
-| 421 | Tierra Bonita Elementary School | school | not yet | no building there | 483, -2325 |
+| 421 | Tierra Bonita Elementary School | school | by the system | help out | 483, -2325 |
 | 422 | The Lookout at Lake Poway | cafe | by the system | eat | 2019, -5164 |
 | 423 | Poway High School | school | **by hand** | the campus: classrooms, halls, gym | 850, -4304 |
 
@@ -751,11 +751,11 @@ How much a place is seen: the streets within 180 m of it, the big ones counting 
 | 287 | (an accountant) | accountant | by the system | work, deliveries | -3871, -6364 |
 | 288 | (an estate agent) | estate agent | by the system | work, deliveries | -3861, -6369 |
 | 289 | Fandory Factory | educational institution | by the system | work, deliveries | -3631, -6613 |
-| 290 | Starbucks | cafe | opens as something else | its building opens as market | -2459, -6382 |
+| 290 | Starbucks | cafe | by the system | eat | -2459, -6382 |
 | 291 | (a photographer) | photographer | by the system | new clothes | -3815, -7046 |
 | 292 | (a dentist) | dentist | by the system | get patched up | -3874, -6364 |
 | 293 | (an optometrist) | optometrist | by the system | get patched up | -5798, 1280 |
-| 294 | Chicken Charlie's Table | restaurant | opens as something else | its building opens as market | -2525, -6426 |
+| 294 | Chicken Charlie's Table | restaurant | by the system | eat | -2525, -6426 |
 | 295 | Thai2You | restaurant | by the system | eat | -5231, -4968 |
 | 296 | RB Donuts | fast food | by the system | eat | -3742, -6320 |
 | 297 | (a dentist) | dentist | by the system | get patched up | -3854, -6376 |
@@ -786,7 +786,7 @@ How much a place is seen: the streets within 180 m of it, the big ones counting 
 | 322 | (a dentist) | dentist | by the system | get patched up | -3979, -6281 |
 | 323 | Rancho Bernardo Pet Hospital | veterinary | by the system | get patched up | -3966, -5897 |
 | 324 | Rancho Bernardo Post Office | post office | by the system | pay fines, deliveries | -3646, -6280 |
-| 325 | Village Mail and Move | postal | opens as something else | its building opens as market | -2524, -6415 |
+| 325 | Village Mail and Move | postal | by the system | work, deliveries | -2524, -6415 |
 | 326 | (a therapist) | therapist | by the system | work, deliveries | -3964, -6273 |
 | 327 | Supercuts | hairdresser | by the system | change your looks | -3930, -2200 |
 | 328 | (an alternative) | alternative | by the system | get patched up | -3985, -6285 |
@@ -805,7 +805,7 @@ How much a place is seen: the streets within 180 m of it, the big ones counting 
 | 341 | UCSD Rancho Bernardo Research Clinic | research | by the system | work, deliveries | -3851, -6390 |
 | 342 | (a dentist) | dentist | by the system | get patched up | -3864, -6380 |
 | 343 | Hometown Taste | restaurant | by the system | eat | -3737, -6340 |
-| 344 | United States Post Office | post office | opens as something else | its building opens as market | -4367, -2544 |
+| 344 | United States Post Office | post office | by the system | pay fines, deliveries | -4367, -2544 |
 | 345 | (a doctors) | doctors | by the system | get patched up | -5807, 1287 |
 | 346 | La Jolla Funding Group, LLC | money lender | by the system | bank your money | -3651, -6570 |
 | 347 | Corinthian Title Companuy | money lender | by the system | bank your money | -3625, -6593 |
@@ -826,7 +826,7 @@ How much a place is seen: the streets within 180 m of it, the big ones counting 
 | 362 | (an estate agent) | estate agent | by the system | work, deliveries | -3644, -6308 |
 | 363 | Islands | restaurant | by the system | eat | -3834, -2894 |
 | 364 | Burma Place | restaurant | by the system | eat | -3732, -6350 |
-| 365 | ProfessioNail and Spa | beauty | opens as something else | its building opens as market | -2524, -6406 |
+| 365 | ProfessioNail and Spa | beauty | by the system | a manicure | -2524, -6406 |
 | 366 | (an insurance) | insurance | by the system | work, deliveries | -3828, -6423 |
 | 367 | (a sculptor) | sculptor | by the system | work an hour, have your car seen to, deliveries | -4340, -3024 |
 | 368 | Timely Health | clinic | by the system | get patched up | -3092, -3073 |
@@ -844,7 +844,7 @@ How much a place is seen: the streets within 180 m of it, the big ones counting 
 | 380 | Stretch U | fitness centre | by the system | work out | -3633, -6327 |
 | 381 | Panda Express | fast food | by the system | eat | -3833, -3019 |
 | 382 | PKI Sushi | restaurant | by the system | eat | -3648, -6317 |
-| 383 | Papa John's | fast food | opens as something else | its building opens as market | -2519, -6399 |
+| 383 | Papa John's | fast food | by the system | eat | -2519, -6399 |
 | 384 | Center for the Protection of Inherent Rights | ngo | by the system | work, deliveries | -3638, -6564 |
 | 385 | Naturally Desi | fast food | by the system | eat | -3638, -6328 |
 | 386 | Tresses Salon | hairdresser | by the system | change your looks | -3630, -6334 |
@@ -865,7 +865,7 @@ How much a place is seen: the streets within 180 m of it, the big ones counting 
 | 401 | Dirty Dogs | pet grooming | by the system | hold a puppy | -3899, -2199 |
 | 402 | Spoon Thai | restaurant | by the system | eat | -2219, -4800 |
 | 403 | Kelly’s Pub | pub | by the system | eat | -5264, -4941 |
-| 404 | Starbucks | cafe | opens as something else | its building opens as market | -2516, -6390 |
+| 404 | Starbucks | cafe | by the system | eat | -2516, -6390 |
 | 405 | Dubu San Diego Tofu Company | restaurant | by the system | eat | -3664, -6323 |
 | 406 | Sapphire Indian Cuisine | restaurant | by the system | eat | -3645, -6544 |
 | 407 | (a company) | company | by the system | work, deliveries | -4420, -6632 |
