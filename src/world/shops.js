@@ -329,7 +329,7 @@ export function buildShops(o) {
   const isOpen = (s, hour) => s.type === 'cinema' ? hour >= 10 || hour < 0.5 : s.cat === 'bank' ? hour >= 9 && hour < 17 : s.type === 'fast_food' || s.cat === 'cafe' || s.cat === 'sweets' ? hour >= 6 && hour < 22 : s.cat === 'liquor' ? hour >= 7 || hour < 1 : hour >= 9.5 && hour < 21;
   let t = 0;
   return {
-    center: PLAZA_CENTER, stores, PLAN,
+    center: PLAZA_CENTER, stores, PLAN, isOpen: s => isOpen(s, o.hour()),
     update(f, nightAmt) {
       night.v = nightAmt;
       if ((t -= 1) <= 0) { t = 20; for (const C of PLAN.centres) { const d = Math.hypot(f.x - C.x, f.z - C.z); if (!C.built && d < 900) buildCentre(C); else if (C.built && d > 1500) dropCentre(C); } }

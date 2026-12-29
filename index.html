@@ -697,7 +697,7 @@ import { initCareer, fetchBoard } from './src/ui/career.js';
 import { createBillboards } from './src/world/billboards.js';
 import { VERGE, patchy, createRoadside } from './src/world/verge.js'; import { seams, paintEdges } from './src/world/asphalt.js'; import { cliffMaterial, crackWeeds, createCliffField, sandAt, rockAt } from './src/world/cliffs.js'; import { graniteScans } from './src/nature/granite.js'; // the steep ground: bare rock
 import { clock, climate, laMonth } from './src/clock.js';
-import { police, crime, setWanted, reportCall, updatePolice, resetPolice, copPedAI, rammedCop, aimedAtCop, drawPoliceMap, initPolice } from './src/police.js';
+import { police, crime, setWanted, reportCall, updatePolice, resetPolice, copPedAI, rammedCop, aimedAtCop, drawPoliceMap, initPolice, easeWanted } from './src/police.js';
 import { updateInteract, useInteract, addInteract } from './src/interact.js';
 import { steerTo } from './src/drive.js';
 import { CLIMB, startClimb, stepClimb, climbClip, rayFoot } from './src/moves.js'; // vaulting and climbing
@@ -784,7 +784,7 @@ import { patchMirrors } from './src/rays.js'; import { createCascades, createSun
 import { createComposer, procSongs } from './src/audio/composer.js';
 import { createSfx2 } from './src/audio/sfx2.js';
 import { planShops, buildShops, shopRoles, PLAZA_CENTER } from './src/world/shops.js';
-import { createInteriors } from './src/world/interiors.js'; import { entryFor, entryHoles, entryKit, entryClear, enter, doorsNear } from './src/world/anydoor.js';
+import { createInteriors } from './src/world/interiors.js'; import { createErrands } from './src/world/errands.js'; import { entryFor, entryHoles, entryKit, entryClear, enter, doorsNear } from './src/world/anydoor.js';
 import { createRooms } from './src/world/rooms.js';
 import { buildClub } from './src/world/club.js'; // the Velvet Javelina, by the plaza's club strip: walk in (the shops' rooms are src/world/interiors.js)
 import { createPower } from './src/world/power.js';
@@ -821,7 +821,7 @@ import { createFarLand } from './src/world/farland.js';
 import { drawFog, fogSeen, fogOpenAll, FOG } from './src/ui/fog.js'; // map discovery (fog of war); online, the whole map
 import { createMap3D } from './src/ui/map3d.js'; import { MAPPLACES, addMapPlaces } from './src/ui/mapplaces.js'; import { TOWERS, LOW } from './src/world/towns/coast/towerdata.js'; // the big map as a model (STYLE.md)
 import { garageMarks } from './src/world/garages.js';
-import { CINE } from './src/story/cutscene.js';
+import { CINE } from './src/story/cutscene.js'; import { isUnlocked } from './src/story/unlocks.js';
 import { createBuilder } from './src/world/builder.js';
 import { createPowayArchitecture } from './src/world/poway_architecture.js';
 import { MILITARY } from './src/military.js';
@@ -3498,7 +3498,7 @@ function blastBuildings(x, z, R, by) {
 }
 const ROOMS = createRooms({ THREE, wear: () => SURF && SURF.T.wear && SURF.T.wear.c, patina: () => PATINA, aniso: Math.min(8, renderer.capabilities.getMaxAnisotropy()), compile: g => renderer.compileAsync(g, camera, scene) }); // the rooms you walk into: what they're made of (src/world/rooms.js)
 const doorSound = (k, x, y, z) => { const v = volAt(x, z, 40); if (v < 0.05) return; if (k === 'gate') { tone(62, 2.3, 'sawtooth', 0.035 * v, 58); noise(2.3, 'bandpass', 420, 0.05 * v); noise(0.12, 'lowpass', 300, 0.22 * v, 2.3); } else { noise(0.05, 'highpass', 2400, 0.07 * v); noise(k === 'shut' ? 0.16 : 0.3, 'bandpass', k === 'shut' ? 190 : 520, (k === 'shut' ? 0.3 : 0.05) * v, 0.06); } };
-let PLAZA = null, SHOP_PLAN = null, INTERIORS = null, HOMES = null, HOME_MAT = null; // the shopping centres' storefronts (src/world/shops.js), the one you walk up to opened (src/world/interiors.js)
+let PLAZA = null, SHOP_PLAN = null, INTERIORS = null, ERRANDS = null, HOMES = null, HOME_MAT = null; // the shopping centres' storefronts (src/world/shops.js), the one you walk up to opened (src/world/interiors.js)
 let CLUB = null; // the Velvet Javelina (src/world/club.js)
 let ENTRIES = null; // the neighbourhoods' names at their streets' mouths (src/world/entries.js)
 let WORKS = null; // the water works above the school (src/world/waterworks.js)
@@ -7604,6 +7604,7 @@ addEventListener('keydown', e => {
   if (garageOpen) { if (e.code === 'KeyE' || e.code === 'Escape') closeGarage(); return; } // the garage menu has the keyboard
   if (shopOpen) { if (e.code === 'KeyE' || e.code === 'Escape') closeShop(); return; }
   if (SALES && SALES.open) { if (e.code === 'KeyE' || e.code === 'Escape') SALES.close(); return; } // a car lot or the marina
+  if (ERRANDS && ERRANDS.key(e.code)) return; // a shop's list is up (src/world/errands.js)
   if (e.code === 'KeyF') toggleCar();
   if (e.code === 'KeyE') {
     { // someone with their hands up in front of you: rob them
@@ -8524,7 +8525,9 @@ function initExtras() {
     onBuy: (kind, w, k, lv) => { bus.emit('shop:buy', { kind, weapon: w.id, upgrade: k, level: lv }); if (kind === 'buy') player.weapon = WEAPONS.indexOf(w); persist(); } });
   setupDealer(); setupTravel(); setupGarage(); setupCarDealers(); initRegionBanner();
   try { if (SHOP_PLAN) PLAZA = buildShops({ THREE, scene, PLAN: SHOP_PLAN, heightAt, things: b => { if (STLIFE) STLIFE.PLAN.store(b); else STLIFE_Q.push(b); }, addInteract, notify, sfx, hour: () => hour, inCar: () => player.inCar, kit: () => SIGNKIT, brandKey: brandKeyOf, flat: GFX.id === 'potato' || GFX.id === 'low', post: C => { const q = signPlot(C.x, C.z, 170); if (q) { const a = q.fz * 1.7, b = -q.fx * 1.7, c = q.fx * 0.3, d = q.fz * 0.3; addPoly([q.x - a - c, q.z - b - d, q.x + a - c, q.z + b - d, q.x + a + c, q.z + b + d, q.x - a + c, q.z - b + d], q.y - 0.5, q.y + 2.4); } return q; }, interiorOpen: s => !!INTERIORS && INTERIORS.isOpen(s), lamps: () => LFIELD });
-    if (PLAZA) INTERIORS = createInteriors({ THREE, scene, ROOMS, SHOPS: PLAZA, heightAt, addPoly, polys, poly: B => polys[B.poly], plantsAside, more: doorsNear, block: k => theKit().geo(k), mat: () => HOME_MAT ||= blockMaterial({ value: SURF.T.wear.c }, SURF.U.uNight, LAMPS && LAMPS.U.uLampT), sound: doorSound }); } catch (e) { console.warn('shops:', e); }
+    if (PLAZA) INTERIORS = createInteriors({ THREE, scene, ROOMS, SHOPS: PLAZA, heightAt, addPoly, polys, poly: B => polys[B.poly], plantsAside, more: doorsNear, block: k => theKit().geo(k), mat: () => HOME_MAT ||= blockMaterial({ value: SURF.T.wear.c }, SURF.U.uNight, LAMPS && LAMPS.U.uLampT), sound: doorSound }); 
+    if (INTERIORS) ERRANDS = createErrands({ rooms: () => [INTERIORS], player, save, now: () => simTime, hour: () => hour, day: () => clock.date, police, crime, ease: easeWanted, notify, sfx, persist, addInteract, isOpen: s => PLAZA.isOpen(s), job: () => job, startJob,
+      sleep: () => { if (online) return false; if (hour >= 7) clock.addDays(1); hour = 7; return true; }, mayRob: () => player.weapon > 0 && (!!online || isUnlocked('crime:stickup')) }); } catch (e) { console.warn('shops:', e); }
   try { CLUB = buildClub({ THREE, scene, heightAt, addPoly: (flat, base, top) => { addPoly(flat, base, top); return polys.length - 1; }, ensureAvatar, makeHuman, animHuman, notify }); } catch (e) { console.warn('club:', e); }
   ACH.initAchievements({ save, persist, bus, sfx, probe: () => {
     const v = player.inCar; return { mph: v ? Math.abs(v.speed || 0) * 2.237 : 0, airT: v && v.air ? v.airT : 0, wanted: police.wanted, inCar: !!v, hour,
@@ -8984,7 +8987,7 @@ function updatePlayer(dt) {
   }
   else if (player.knock > 0) { player.knock -= dt; player.spd = 0; if (me) me.halt(); }
   else if (easy && player.air <= 0.05) { // somebody with a walk of their own: the keys say where, he goes there (src/people/hero.js walk)
-    const inside = !!(ARCH_WORLD && ARCH_WORLD.isInside && ARCH_WORLD.isInside()) || (player.lastFloor != null), k = (1 + 0.05 * skill('runner')) * (player.burden || 1) * (player.health < 30 ? 0.8 : 1) * brushDrag(player.pos.x, player.pos.z) * (onSand(player.pos.x, player.pos.z) ? 0.8 : 1) * (1 - 0.6 * clamp(((player.wade || 0) - 0.15) / 1.1, 0, 1));
+    const inside = !!(ARCH_WORLD && ARCH_WORLD.isInside && ARCH_WORLD.isInside()) || (player.lastFloor != null), k = (1 + 0.05 * skill('runner')) * (player.pep > simTime ? 1.07 : 1) * (player.burden || 1) * (player.health < 30 ? 0.8 : 1) * brushDrag(player.pos.x, player.pos.z) * (onSand(player.pos.x, player.pos.z) ? 0.8 : 1) * (1 - 0.6 * clamp(((player.wade || 0) - 0.15) / 1.1, 0, 1));
     if (ml > 0) { mx /= ml; mz /= ml; emote = null; me.face = null; } else if (me.face != null) { player.rotY += clamp(wrapA(me.face - player.rotY) * 6, -3.6, 3.6) * dt; if (Math.abs(wrapA(me.face - player.rotY)) < 0.05) me.face = null; }
     const o = me.walk(dt, { ax: ml > 0 ? mx : 0, az: ml > 0 ? mz : 0, run: sprint && !player.crouch, clear: !inside && !player.crowded && !player.crouch, careful: inside, max: player.crouch ? 1.8 : 0, k, yaw: player.rotY, v0: player.spd || 0, moved: player.movedD, dt0: player.movedT || dt });
     speed = player.spd = o.speed; if (speed > 0.01 || ml > 0) player.rotY = o.yaw; player.moveDir = [Math.sin(o.yaw), Math.cos(o.yaw)]; player.pos.x += o.x * dt; player.pos.z += o.z * dt;
@@ -10864,7 +10867,7 @@ function tick(rdt) {
   if (ARCH_WORLD) { ARCH_WORLD.update(dt); if ((archCullT -= rdt) <= 0) { archCullT = 0.25; const f = focusPos(); cullFar(ARCH_WORLD.group, f.x, f.z, GFX.view + 150); cullFar(ARCH_WORLD.plazas && ARCH_WORLD.plazas.group, f.x, f.z, GFX.view + 150); } }
   PROF.mark('arch'); PHS.updatePHS(dt, focusPos(), peds, nightAmount); if (GSHOPS) GSHOPS.update(dt, focusPos()); if (GARS) GARS.update(dt, focusPos()); if (RANGES) RANGES.update(dt, focusPos()); PROF.mark('phs'); // PHS
   if (PLAZA) PLAZA.update(focusPos(), nightAmount);
-  if (INTERIORS) INTERIORS.update(player.pos.x, player.pos.z, !player.inCar); if (HOMES) { const p = focusPos(), v = player.inCar; HOMES.update(dt, { x: p.x, y: p.y, z: p.z, car: !!v, speed: v && v.vel ? v.vel.length() : 0 }); }
+  if (INTERIORS) INTERIORS.update(player.pos.x, player.pos.z, !player.inCar); if (ERRANDS) ERRANDS.update(dt); if (HOMES) { const p = focusPos(), v = player.inCar; HOMES.update(dt, { x: p.x, y: p.y, z: p.z, car: !!v, speed: v && v.vel ? v.vel.length() : 0 }); }
   if (ROOMS.wanted) { const p = player.pos, q = ROOMS.was || p, k = 1 / Math.max(dt, 1e-3); ROOMS.see(camera.position.x, camera.position.z); // what's on the shelves: drawn whole near you, and it moves when you walk into it or shoot it
     ROOMS.stir(dt, player.inCar ? [] : [{ x: p.x, z: p.z, r: 0.3, y0: p.y, y1: p.y + 1.7, vx: (p.x - q.x) * k, vz: (p.z - q.z) * k }], STRUCK); STRUCK.length = 0; ROOMS.was = { x: p.x, z: p.z }; }
   if (CLUB) CLUB.update(dt, focusPos(), nightAmount);
