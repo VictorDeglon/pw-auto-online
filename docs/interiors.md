@@ -96,6 +96,8 @@ To see and check one, each under a minute, one at a time:
 
 - `node tools/world/places.mjs --at x,z`: the building there, its door and its room. `--doors church`: every door of a kind.
 - `node tools/world/places.mjs --walk church,flat 3`: walks into three of each, through the door, to every counter and spot, and out again.
+- A flat's front door may be locked, by the same rule as a house's (`src/world/homes/locks.js`: who is up, the hour, the day). Hold E to pick it; from inside it always opens. `LOCKS=1 node tools/world/places.mjs --walk flat 8` tries that; a script that walks in by itself opens it first with `HOMES.locks.pick(R, 'front')`, as `tools/world/doorwalk.js` does.
+- `uOn` in `src/world/roommat.js` says which lamps' own faces are lit (x: on the ceiling and behind drawn curtains, y: standing about). It is 1, 1 unless somebody sets it; only homes do.
 - `node --no-warnings tools/world/roomgl.mjs --out DIR clinic:14x18`: a picture of such a room.
 - `node tools/world/errandcheck.mjs`: every errand tried once.
 

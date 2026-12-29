@@ -21,7 +21,7 @@ export function lookOf(o) {
     sofa: S(r() < 0.3 ? 'leather' : 'linen', pick(r, [0xa58a66, 0x6d7f86, 0x8a8f7a, 0xc2b499, 0x7a4d36, 0x59656b, 0xb3a58c])), seat: S('linen', pick(r, [0x9b6a44, 0x5f7a82, 0xb49a68, 0x7c8468])), dark: S('walnut', pick(r, [0x8a5f3c, 0x6f4a30, 0xa87b4e])), cloth: [pick(r, [0xc7694a, 0xd9a441, 0x4f7f86, 0xe4d8c0]), pick(r, [0x3f6f7a, 0xb5533c, 0x9aa86a, 0xf0e6d2])], curtain: S('linen', curtain, { bev: 0 }), curtainLit: S('lit', [0xf0b878, 0xe39a5c, 0xb9b088, 0xeba860, 0xd08444][CURTAINS.indexOf(curtain)], { lit: 0.42, bev: 0, pat: PAT.tuft }), frame: o.frame ?? pick(r, [0xf2f1ec, 0xf2f1ec, 0x8f8b84, 0x4e3a2b]) };
 }
 // SWITCH: the materials know which lamps are on (roommat.js: uOn) and what lies behind a drawn curtain. Until they do a lamp's own face glows or not as it was when the house was built, and a curtain is cloth
-export const SWITCH = false;
+export const SWITCH = true;
 const shade = (L, c, k, stands = 0) => lit(c, SWITCH || !L.burn || L.burn[L.aloft ? 2 : stands] ? k : 0.05); // (L.burn: on the ceilings, standing about, upstairs)
 const floorOf = (L, k) => k === 'garage' ? L.slab : k === 'kitchen' || k === 'laundry' ? (L.redone && L.wood.name === 'laminate' ? L.wood : L.tile) : k === 'bath' ? L.bathTile : k === 'bed' ? L.carpet : L.public, wallOf = (L, q) => q.kind === 'garage' ? L.white : q.kind === 'kitchen' || q.kind === 'bath' || q.kind === 'hall' || q.kind === 'well' || q.kind === 'laundry' ? L.white : q.kind === 'bed' && q.id % 3 === 0 ? L.accent : L.wall;
 
