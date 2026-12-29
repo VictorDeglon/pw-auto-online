@@ -48,7 +48,7 @@ export function weatherWalk(THREE, m, { sand = null, box = [-36000, -32000, 3000
   m.onBeforeCompile = (sh, r) => { f.call(m, sh, r); Object.assign(sh.uniforms, U); let s = sh.fragmentShader; const a = s.indexOf('if (paintF || paintT) {'), b = s.indexOf('gGloss = ', a), e = s.indexOf('}', b), g = s.indexOf('float gum = step(', e);
     if (a < 0 || b < 0 || g < 0) { console.warn('[coast] the walk material has changed: its paint and sand are left as they are'); return; }
     s = crisp(s.slice(0, a) + PAINT + s.slice(e + 1, g) + WORN + s.slice(g)); sh.fragmentShader = s.replace('float gJoint = 0.0', HEAD + SLABS + '\nfloat gJoint = 0.0'); };
-  m.customProgramCacheKey = () => key + '-coast11'; return m; }
+  m.customProgramCacheKey = () => key + '-coast12'; return m; }
 export function sandMap(THREE, url = 'assets/towns/coast/sandmap.webp') { const t = new THREE.TextureLoader().load(url); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; return t; }
 // ---------------------------------------------------------------- the curb's shape where it is broken
 export function breakCurb(p, w2, sg) { const n = p.length / 2; if (n < 2) return p; const o = [], at = (x, z, tx, tz) => curbBite(x - tz * sg * (w2 + 0.03), z + tx * sg * (w2 + 0.03)); let hit = false; for (let i = 0; i + 1 < n; i++) { const x = p[i * 2], z = p[i * 2 + 1], dx = p[i * 2 + 2] - x, dz = p[i * 2 + 3] - z, l = Math.hypot(dx, dz), m = Math.floor(l / 0.22); o.push(x, z); if (l < 0.5) continue; const tx = dx / l, tz = dz / l; let was = 0;
