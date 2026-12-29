@@ -20,7 +20,7 @@ export function homeLocks() {
     when: () => { const c = ctx.clock; return { hour: ctx.hour ?? 12, day: c && c.date ? c.doy : 0, weekday: c && c.date ? c.weekday : 3, dark: (ctx.nightAmount ?? 0) > 0.35 }; },
     hold: q => ctx.holdE({ ...q, online: true }), crime: (x, z) => crime('burglary', x, z, 1),
     // down at the lock: a step to where you work from, your face to the door, both hands on it (index.html draws player.task)
-    pose(t) { const p = P(); if (!t) { p.task = null; return; } const k = 1 - Math.exp(-(t.dt || 0.016) * 9); p.pos.x += (t.x - p.pos.x) * k; p.pos.z += (t.z - p.pos.z) * k; p.rotY += Math.atan2(Math.sin(t.rot - p.rotY), Math.cos(t.rot - p.rotY)) * k; p.task = { mode: 'crouch', hands: t.hands, k: t.k }; },
+    pose(t) { const p = P(); if (!t) { p.task = null; return; } const k = 1 - Math.exp(-(t.dt || 0.016) * 9); p.pos.x += (t.x - p.pos.x) * k; p.pos.z += (t.z - p.pos.z) * k; p.rotY += Math.atan2(Math.sin(t.rot - p.rotY), Math.cos(t.rot - p.rotY)) * k; p.task = { mode: t.mode, hands: t.hands, grip: t.grip, low: t.low, at: { x: t.lock[0], y: t.lock[1], z: t.lock[2] }, k: t.k }; },
     entered: R => { if (!ctx.online) ctx.notify('<b>You\'re in.</b> Go through the drawers. Quietly.', '', 3600); },
   };
 }

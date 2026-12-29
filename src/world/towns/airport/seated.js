@@ -1,0 +1,3 @@
+// Movements put together from two of the game's own: the legs of one who sits, the arms and head of one who reads a phone, talks into it or drinks. They join the clips src/humans.js plays, under these names.
+const UP = /Spine1|Spine2|Neck|Head|Clavicle|UpperArm|Forearm|Hand|Finger|Jaw|Eye/, SITS = { sittext: 'text', sitphone: 'phone', sitdrink: 'drink' };
+export function seated(HU, THREE) { for (const s of ['m', 'f']) { const C = HU.HUMANS.clips[s]; if (!C || !C.sit) continue; for (const k in SITS) { const up = C[SITS[k]]; if (C[k] || !up) continue; C[k] = new THREE.AnimationClip(k, up.duration, [...C.sit.tracks.filter(t => !UP.test(t.name)), ...up.tracks.filter(t => UP.test(t.name) && !/\.position$/.test(t.name))]); } } }

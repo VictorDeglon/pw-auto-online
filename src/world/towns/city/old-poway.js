@@ -4,6 +4,7 @@
 //   lemon     the lemon packers' Broadway of 1928 to 1955: low stucco in fruit colours, flat canopies, big painted names, half of it due for paint
 //   elcajon   the boxed-in valley's market street, 1925 to 1960: wide brick and stucco fronts under steel canopies, the arch over it
 //   lakeside  boards and porches: a cattle town that has stood in for others in the pictures since 1911
+import { walkIns } from '../old-poway/walkin.js';
 import DATA from './mains-data.js';
 import { partsFor } from '../old-poway/parts.js';
 import { raise } from '../old-poway/raise.js';
@@ -61,7 +62,7 @@ function* build(C, R) { const P = partsFor(C, R.id), T = TOWN[R.town], X = x => 
       let u = 2 + r() * 5; while (u < w - 2) { const k = r(), v = Math.min(front, 6.4) + (front > 3.4 ? -0.5 : walk > 8.5 ? 0.5 : 1.3); if (k < 0.34) P.streetLamp(u, v + 0.3, 0, { arms: k < 0.12 ? 2 : 1 }); else if (k < 0.56 && front > 3.6) P.bench(u, v - 0.5, Math.PI, { peel: 0.22, col: pick(r, [0x6a4a30, 0x4f5f4a, 0x7a5a3c]) }); else if (k < 0.7) P.trash(u, v); u += 7 + r() * 8; }
       let a = 0; const sum = L.reduce((t, q) => t + q.w, 0); for (const q of L) { const l = w * q.w / sum; if (q.shut) P.at(a, P.gy(a + l / 2, 1.2) + 0.065, 0, 0, () => vacant(P, 0.38, l - 0.38, 2.95, { glass: -0.09, open: 1 })); a += l; } });
     yield; }
-  yield* P.finish({ near: 55, main: 165 }); if (!globalThis.process?.versions?.node) signs(C); }
+  yield* P.finish({ near: 55, main: 165 }); if (P.WALK) walkIns(C, P); if (C.spot) for (const q of P.SPOTS || []) C.spot(...q); if (!globalThis.process?.versions?.node) signs(C); }
 export const SKIPS = ROWS.flatMap(R => R.B.map(({ b }) => [b[7], b[8]]));
 export const skip = (flat, x, z) => SKIPS.some(m => Math.abs(m[0] - x) < 0.6 && Math.abs(m[1] - z) < 0.6) ? 'solid' : false;
 // the ground each stands on, with what is paved before it
