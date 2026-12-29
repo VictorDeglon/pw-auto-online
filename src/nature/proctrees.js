@@ -138,6 +138,7 @@ async function barkMat(THREE, base, kind) {
   const band = n * 0.22; for (let y = 0; y < n * 2; y++) { const off = Math.abs(y - n * 1.5), t = Math.max(0, Math.min(1, 0.5 + (n / 2 - Math.min(off, n * 2 - off)) / band)); // t: 0 in the lower tile, 1 in the upper, between them near a join
     for (let x = 0; x < n; x++) { const row = (k * n + n - 1 - y % n) * s.width, a = (row + x) * 4, b = (row + (x + n / 2) % n) * 4, o = (y * n + x) * 4, u = t <= 0 ? 0 : t >= 1 ? 1 : Math.max(0, Math.min(1, 0.5 + (t - 0.5) * 2.2 + (s.data[b + n * 4] - s.data[a + n * 4]) / 90)); for (let c = 0; c < 3; c++) d[o + c] = s.data[a + c] + (s.data[b + c] - s.data[a + c]) * u; d[o + 3] = s.data[a + n * 4] + (s.data[b + n * 4] - s.data[a + n * 4]) * u; } }
   if (kind === 'birch') birchPaint(d, n, rng(88));
+  if (kind === 'manz') for (let o = 0; o < d.length; o += 4) { const l = (d[o] * 0.3 + d[o + 1] * 0.6 + d[o + 2] * 0.1) * 1.05; d[o] += (l * 1.2 - d[o]) * 0.3; d[o + 1] += (l * 0.96 - d[o + 1]) * 0.3; d[o + 2] += (l * 0.82 - d[o + 2]) * 0.3; } // (mahogany: in full sun the scan's red read as paint)
   const t = new THREE.DataTexture(d, n, n * 2, THREE.RGBAFormat, THREE.UnsignedByteType); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = 8; t.needsUpdate = true; t.userData.deep = deep; t.userData.bark = kind === 'birch' ? 6 : k; return t;
 }
