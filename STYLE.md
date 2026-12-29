@@ -284,6 +284,17 @@ horizon line, not in leather, wood, badges or emoji.
   garages, gun shops, hospitals, parks, food…), each row its icon (drawn by the map's own code) and a word. Click a row
   to hide or show that kind; "All" brings everything back; the choice is remembered. Missions, your job, the waypoint
   and the route always show. On a phone the sidebar folds to a Filter button.
+- **The big map is a model on a table** (`src/ui/map3d.js`): the county cut in flat facets, twice as steep as it is, under a
+  low sun from the west, seen from the south at a fixed tilt; north stays up and it never turns. Nine palette colours and
+  no photo, texture or cast shadow: land dust to bone, its shade dusk, sea and lakes dusk with a bone shoreline and rings
+  drawn off it, contour lines, freeways and big roads flare, streets bone, houses plain bone blocks, trees and lawns cash.
+  Very little detail on purpose: a freeway is a ribbon and a house is a box.
+  - *Toys:* every place somebody modeled stands on it as a toy of itself (`src/ui/mapplaces.js`), a few boxes with one
+    ember or blood part, never smaller than can be read, with its name over it and no icon. A new modeled place gets a row there.
+  - *What moves:* light planes take off from the airstrips, a jet from the airport, helicopters from the hospital and
+    the carrier, a train rounds the depot, boats. Nothing else: no traffic, no people.
+  - Settings > On screen > 3D map switches to the flat map, which keeps the photo and the sector grid; it also stands
+    in while the model loads or when it can't. The minimap is always flat.
 - **The world holds still behind menus:** while the main menu, the pause card, the big map, the shop, the cheat sheet
   or fast travel covers the view, the town keeps running but stops drawing (the last frame stays), so menus answer at
   once and the glass blur costs nothing.
