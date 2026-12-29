@@ -271,7 +271,7 @@ horizon line, not in leather, wood, badges or emoji.
   screen a piece hangs on, settle in a low heap under it, and climb from the bottom up into its letters, icons and map. Only the pieces' opacity changes. It is the one
   flourish of its size in the interface: nothing else uses it. With less motion asked for the HUD just fades in.
 - **The film before the game** (`src/story/opening.js`, made by `tools/story/film`): from the click into any game to the world. It opens on the menu's picture, not on a copy
-  that fades: the picture itself comes alive (palms, sea, clouds, the car's lamps) and its own tire smoke carries it into the street. Every shot after that stands under
+  that fades: the picture itself comes alive (palms, sea, clouds, the car's lamps) and its own tire smoke carries it into the street: a wall that rolls across, the painted road ahead of it, the real one sharp behind it, sun and sky standing still, never a frame of only smoke. Every shot after that stands under
   that picture's sky, painted on all the way round (`dome.py`), in its low amber sun and its palette, dark for dark and light for light (`finish.js`); it ends on the
   town's sign. No bars, no titles; our own song *Bad Investment*, every cut on its beat (138 a minute) and each scene as long as it needs. A shutter open half a frame:
   speed smears, but every picture is crisp, and it is never open across a cut. Its cars, people, street and room are

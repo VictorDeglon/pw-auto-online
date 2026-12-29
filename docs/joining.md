@@ -33,6 +33,19 @@ thirty-six seconds after the click. In detail:
 - The files are `assets/film/opening-*`; the page fetches the one that fits the screen once the menu is there. They are made by
   `tools/story/film` (the menu's picture taken apart by `plates.py` and `dome.py`, the coast road in Node, the range in a page, our song *Bad Investment* cut by `song.py`, `sound.py`, `join.sh`).
 
+### Making the film again
+
+Everything is timed in beats of the song (`cut.js`: 138 a minute, 80 of them; the frames are numbered from beat 0, so parts can be made in any order and a run that is stopped goes on where it was).
+
+1. The menu's picture taken apart: `Z=2 python3 tools/story/film/plates.py build/film2/p2 SHARP.png` (`sharpen.py` makes the sharp one), then `python3 tools/story/film/dome.py build/film2/p2` (its sky, all the way round).
+2. Beats 0 to 16.2, the picture itself: `node tools/story/film/open.mjs build/film2/p2 --film build/film2/final/open,60,0,16.2 --sub 12` (small; `--part 0/3` for three at once).
+3. The street: `node tools/story/film/coast.mjs --r 260 --out build/film2/final --w 1920 --h 1080 --do FILE`, with `chase.js {"film":"chase","fps":60,"from":16.2,"to":36,"sub":12}` and
+   `sign.js {"film":"sign","fps":60,"from":66,"to":88,"sub":12}` in FILE (about 4.6 GB, one at a time).
+4. The range and the lot: `node tools/story/film/film.mjs --lot --out build/film2/final/range --w 1920 --h 1080 --sub 12 film:range,60,36,66` (about 3 GB).
+5. The sound: `python3 tools/story/film/sound.py build/film/snd film.wav`. Together: `bash tools/story/film/join.sh assets/film/opening-1080.mp4 film.wav 60 DIR ...`, the same for `.webm` and with `SIZE=1280:720`.
+
+The first frame has to be the menu's picture, to the eye exactly: look at both before anything is shipped.
+
 `node tools/story/openingview.mjs --film assets/film/opening-1080.webm` tries all of this with the real arrival on a small page, a minute and a half.
 
 What starts before the click: at the end of loading the page signs in and opens its connection; opening the server list
@@ -64,7 +77,7 @@ starts the ground where an online game begins; pointing at a server warms up its
 | The ground where you'll stand | 12 s, then 6 s for the front gates | the front gates, and a message |
 | Your own look | 2.5 s | in anyway; it's put on when it arrives |
 | The first frames | 2.5 s | in anyway |
-| The film before the game | its story is told at 14.35 s; 40 s at the very most | in anyway |
+| The film before the game | its story is told at 35.2 s; 40 s at the very most | in anyway |
 | Another player's look | 2.5 s | a stand-in until it's there |
 | Player counts in the list | 6 s | "The game server isn't answering. Trying again…" |
 | Leaving a room | none: it goes on in the background | |
