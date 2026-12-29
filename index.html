@@ -10517,7 +10517,7 @@ function drawBigMap() {
   const toS = M3 ? (x, z, up) => { const p = M3.toScreen(x, z, up); return [p[0] * dpr, p[1] * dpr]; } : (x, z) => [W / 2 + (x - v.cx) * sc, H / 2 + (z - v.cz) * sc];
   g.setTransform(1, 0, 0, 1, 0, 0); let regions; if (M3) { g.clearRect(0, 0, W, H); regions = regionNames(g, W, H, dpr, toS); } else { const base = bigMapBase(W, H, dpr); regions = base.regions; g.drawImage(base.canvas, 0, 0); }
   const f = focusPos(), [px, py] = toS(f.x, f.z);
-  if (gps && gps.length > 2) { g.lineCap = g.lineJoin = 'round'; g.strokeStyle = col('flare'); g.lineWidth = Math.max(3, 3 / v.mpp) * dpr; g.setLineDash([6 * dpr, 4 * dpr]); g.beginPath(); for (let k = 0; k < gps.length; k += 2) { const [x, y] = toS(gps[k], gps[k + 1]); k ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke(); g.setLineDash([]); }
+  if (gps && gps.length > 2) { g.lineCap = g.lineJoin = 'round'; g.strokeStyle = col('flare'); g.lineWidth = Math.max(3, 3 / v.mpp) * dpr; if (!M3) g.setLineDash([6 * dpr, 4 * dpr]); g.beginPath(); for (let k = 0; k < gps.length; k += 2) { const [x, y] = toS(gps[k], gps[k + 1]); k ? g.lineTo(x, y) : g.moveTo(x, y); } if (M3) { g.strokeStyle = col('night'); g.lineWidth = 8 * dpr; g.stroke(); g.strokeStyle = col('ember'); g.lineWidth = 4.5 * dpr; } g.stroke(); g.setLineDash([]); } // (on the model the main roads are flare themselves)
   { const R = 40 * v.mpp, [ax, ay] = toS(f.x + R, f.z), [bx, by] = toS(f.x, f.z + R), A = [(ax - px) / R, (ay - py) / R, (bx - px) / R, (by - py) / R]; g.save(); g.setTransform(...A, px - A[0] * f.x - A[2] * f.z, py - A[1] * f.x - A[3] * f.z); drawPoliceMap(g, v.mpp); g.restore(); } // (it draws in metres: the map round you, taken as flat)
   // markers: clustered, labels kept apart; players, missions and the waypoint wait at the screen's edge when off it
   const mg = 12 * dpr, e0 = 36 * dpr, e1 = 172 * dpr, e2 = W - 36 * dpr, e3 = H - 84 * dpr, cx = W / 2, cy = H / 2;
@@ -10528,7 +10528,8 @@ function drawBigMap() {
   };
   const items = MAPKIT.layoutMarks(mapMarks(true), { toScreen: toS, toEdge, cluster: 30 * dpr, onMap: (x, y) => x > -20 && y > -20 && x < W + 20 && y < H + 20 });
   const you = [px - 22 * dpr, py - 46 * dpr, px + 22 * dpr, py + 18 * dpr]; // you, and the YOU tag over you
-  bmDrawn = MAPKIT.drawItems(g, items, { s: dpr, r: 10, labels: 'all', font: 14, busy: [...regions, you], from: f, clip: [0, 0, W, H] });
+  const panels = ['mapfilter', 'maphere', 'mapclose'].map(id => $(id)).filter(Boolean).map(e => { const b = e.getBoundingClientRect(); return [b.left * dpr, b.top * dpr, b.right * dpr, b.bottom * dpr]; }).concat([[W - 88 * dpr, 70 * dpr, W, 154 * dpr], [W - 140 * dpr, H - 70 * dpr, W, H]]); // no name half under a panel, the compass or the scale
+  bmDrawn = MAPKIT.drawItems(g, items, { s: dpr, r: 10, labels: 'all', font: 14, busy: [...regions, you, ...panels], from: f, clip: [0, 0, W, H] });
   const facing = player.inCar ? player.inCar.rotY : player.rotY;
   MAPKIT.drawSelf(g, px, py, Math.PI - facing, dpr * 1.15, performance.now() / 1000);
   g.font = `700 ${13 * dpr}px "Barlow Condensed", Arial`; g.textAlign = 'center'; g.textBaseline = 'middle';
@@ -10594,7 +10595,7 @@ function clearWaypoint(quiet) { waypoint = null; wpBeam.visible = false; gps = n
       else if (it && it.m.kind === 'pin' || waypoint && hyp(waypoint.x - x, waypoint.z - z) < 15 * mapView.mpp) clearWaypoint();
       else if (it && it.m.label) setWaypoint(it.m.x, it.m.z, it.m.label);
       else { let poi = null, pd = 22 * mapView.mpp; for (const p of LANDMARKS) { const d = hyp(p.x - x, p.z - z); if (d < pd) { pd = d; poi = p; } } if (poi) setWaypoint(poi.x, poi.z, poi.name); else setWaypoint(x, z, streetAt(x, z)); }
-      drawBigMap();
+      gpsT = gpsWait = 0; updateGps(0); drawBigMap(); // (the way there shows at once: the world stands still behind the map)
     }
     drag = null;
   });
