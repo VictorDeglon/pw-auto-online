@@ -32,7 +32,7 @@
 //     each(fn): fn(dt, night, you) every frame while it stands } ; may be a generator (function*): a yield is a breath between frames.
 // One mesh a material for a whole place (merge, or instances), nothing drawn past r, textures shared through K: docs/ARCHITECTURE.md has the budget.
 import { regionAt } from '../regions.js'; import { inNorth } from '../infill.js';
-import { laid } from '../../nature/solid.js'; import { createFit } from './fit.js';
+import { laid } from '../../nature/solid.js'; import { createFit } from './fit.js'; import { groundUnder, moved } from './settled.js';
 import airport from './airport.js'; import oldPoway from './old-poway.js'; import tracts from './tracts.js'; import north from './north.js'; import ring from './ring.js'; import coast from './coast.js'; import city from './city.js';
 
 export const TOWNS = [airport, oldPoway, tracts, north, ring, coast, city];
@@ -70,7 +70,7 @@ export const townStands = () => TOWNS.flatMap(T => T.stand || []); // what stand
 export const townRebuilt = () => TOWNS.flatMap(T => T.rebuilt || []);
 
 const rng = s => () => (s = Math.imul(s ^ s >>> 15, 0x2c1b3c6d) + 0x9e3779b9 | 0, ((s ^ s >>> 13) >>> 0) / 4294967296);
-// E: { THREE, scene, K, ROOMS, heightAt, addPoly(flat, y0, y1), polyCount(), polys() -> them all, sound(kind, x, y, z), who() -> { x, y, z, car }, dropPolys([from, to]), night: { value }, ready(x, z) -> the ground there has arrived, lamps() }
+// E: { THREE, scene, K, ROOMS, heightAt, addPoly(flat, y0, y1), polyCount(), polys() -> them all, sound(kind, x, y, z), who() -> { x, y, z, car }, dropPolys([from, to]), night: { value }, ready(x, z) -> is the ground there? (./settled.js: 0 wait, 1 roughly, 2 as it will stay), hurry() -> nobody is watching: take more of the frame, lamps() }
 export function createTowns(E) {
   const { THREE, scene } = E, P = [], ON = [], LAY = new Map(), ROCK = new Map(), LC = 16, RC = 8, key = (i, j) => i * 65536 + j; let job = null, t = 0;
   // ground laid over the land, by 16 m squares; a piece's own triangles by 2 m squares, the first time anybody comes near it
@@ -101,10 +101,12 @@ export function createTowns(E) {
   const driveAt = (x, z, y) => { let h = laidAt(x, z); for (const q of ON) h = higher(h, floorOf(q.on, x, z, y - 0.3)); return higher(h, F.top(x, z, y - 0.4)) ?? -1e9; }; // what carries wheels whose car is at height y: the ground laid there, a deck, a bridge, a kerb, a log (up a step of 0.3 to 0.4 m, no higher)
   const roomAt = (x, z, y) => { for (const q of ON) if (q.on && q.on.done) for (const r of q.on.rooms) if (r.inside(x, z, y)) return r; return null; };
   const lampsIn = (x, y, z) => { const r = roomAt(x, z, y); return r && r.lamps ? r.lamps(x, y, z) : null; }; // the lamps of the hall you are in, for the game's few real lights: they light people there at night
-  return { list: P, floorAt, driveAt, roomAt, lampsIn, laidAt, rocks, fit: F, hit: F.collide, ray: F.ray,
+  // does everything stand that belongs within r of (x, z)? (what "Loading the area" waits for)
+  const up = (x, z, r) => P.every(q => q.on && q.on.done || Math.hypot(q.p.x - x, q.p.z - z) > Math.min(q.near, r));
+  return { list: P, up, floorAt, driveAt, roomAt, lampsIn, laidAt, rocks, fit: F, hit: F.collide, ray: F.ray,
     update(dt, you, night) { t -= dt;
-      if (t <= 0) { t = 0.4; let best = null, bd = 1e9; for (const q of P) { const d = Math.hypot(q.p.x - you.x, q.p.z - you.z); if (q.on) { if (d > q.near + 80) drop(q); else if (q.on.done) q.on.group.visible = d < q.p.r; } else if (d < q.near && d < bd && (!E.ready || E.ready(q.p.x, q.p.z))) { best = q; bd = d; } } if (best && !job) start(best); }
-      if (job) { const t0 = performance.now(); let end = !job.it; try { while (!end && performance.now() - t0 < 3) end = job.it.next().done; } catch (e) { say(job.q.T, job.q.p.id, e); end = true; } if (end) { finish(job.q); job = null; } }
+      if (t <= 0) { t = 0.4; let best = null, bd = 1e9; for (const q of P) { const d = Math.hypot(q.p.x - you.x, q.p.z - you.z); if (q.on) { if (d > q.near + 80) drop(q); else if (q.on.done) { q.on.group.visible = d < q.p.r; if (q.low && !job && E.ready(q.p.x, q.p.z) === 2) { const was = q.low; q.low = null; if (moved(was, groundUnder(E.heightAt, q.p.x, q.p.z))) drop(q); } /* (it was set down by the posts, from far off: the ground is there now, so once more if it lies higher or lower) */ } } else if (d < q.near && d < bd && (!E.ready || E.ready(q.p.x, q.p.z))) { best = q; bd = d; } } if (best && !job) { best.low = E.ready && E.ready(best.p.x, best.p.z) === 1 ? groundUnder(E.heightAt, best.p.x, best.p.z) : null; start(best); } }
+      if (job) { const t0 = performance.now(); let end = !job.it; try { while (!end && performance.now() - t0 < (E.hurry && E.hurry() ? 20 : 3)) end = job.it.next().done; } catch (e) { say(job.q.T, job.q.p.id, e); end = true; } if (end) { finish(job.q); job = null; } }
       else { // nothing to build: the hitboxes of what stands nearest, from 45 m off
         if (!fitting) { let best = null, bd = 45; for (const q of ON) { const on = q.on, r = on.reach; if (!on.done || !r || on.fit || on.unfit) continue; const d = Math.hypot(Math.max(r[0] - you.x, you.x - r[2], 0), Math.max(r[1] - you.z, you.z - r[3], 0)); if (d < bd) { bd = d; best = q; } } if (best) fitting = { q: best, on: best.on, it: F.read(best.on.group, best.p.x, best.p.z) }; }
         if (fitting) { const t0 = performance.now(); try { while (performance.now() - t0 < 2) { const s = fitting.it.next(); if (s.value && !fitting.on.fit) fitting.on.fit = s.value; if (s.done) { const on = fitting.on, L = E.polys ? E.polys() : null; if (L) on.solids = on.solids.filter(i => { const Q = L[i]; if (!Q || Q.deck || Q.cut || Q.top - under((Q.minx + Q.maxx) / 2, (Q.minz + Q.maxz) / 2) > 4.5) return true; E.dropPolys([i, i + 1]); return false; }); /* (the boxes somebody set for them by hand: gone, but for what stands higher than the fit looks) */ fitting = null; break; } } } catch (e) { say(fitting.q.T, fitting.q.p.id + ' fit', e); fitting.on.unfit = true; fitting = null; } } }
