@@ -89,7 +89,7 @@ export function createFlight(api) {
     net.position.set(land[1] + 12, 4.5, 0); net.rotation.y = Math.PI / 2; group.add(net); wallPoly(o[0] + land[1] + 12, o[1] - land[2] - 12, o[0] + land[1] + 12, o[1] + land[2] + 12, 0.6, -10, 9);
   }
   const b = A.bounds; fence(group, A, [[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]], true);
-  horizon(group, -100, 0, 1900, { lo: '#9eaab5', hi: '#6e6a52', seed: 3, h0: 70, h1: 300 });
+  horizon(group, -100, 0, 1900, { lo: '#b4b2a8', seed: 3, h0: 70, h1: 300 });
   // ---- the boards: a huge one at the end of the strip, one at the start of the lane, one by the ramp
   const screens = [createScreen({ w: 34, h: 19, title: 'LONGEST JUMPS', sub: 'DISTANCE FROM THE LIP · AIR TIME · ALL-TIME', px: 1280 }), createScreen({ w: 15, h: 8.4, title: 'LONGEST JUMPS', sub: 'DISTANCE · AIR TIME' }), createScreen({ w: 15, h: 8.4, title: 'LONGEST JUMPS', sub: 'DISTANCE · AIR TIME' })];
   const s0 = screenStand(screens[0], 6); s0.position.set(land[1] + 40, 0, 0); s0.rotation.y = -Math.PI / 2; group.add(s0);

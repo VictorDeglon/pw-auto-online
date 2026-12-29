@@ -760,6 +760,20 @@ Tried out on paper, steel and clay. Nothing here adds blood or wounds; what a hi
 - Cars come and go: every minute or so one turns in off the street, both doors roll up for it, and it goes down out of sight. It
   never appears or disappears in view.
 
+### Kirkham Raceway's tracks (`src/games/tarmac.js`, `land.js`, `trackside.js`, `pits.js`)
+
+- The road first. It is old asphalt laid in lanes, in stretches of different ages: sun-bleached, newer and darker, cut open and
+  filled again, its joints and cracks run with tar. Over that lies the racing: a dark, shiny band of rubber on the line the cars
+  take, darkest where they brake and lean, locked-up tyre marks ending at the corners, crumbs of rubber and dust off the line,
+  dirt dragged in at the edges. White edge lines and red and white kerbs, the paint worn through where tyres run.
+- Round it the back country: straw-coloured dry grass, bare tan ground along the edge where cars have run wide, raked gravel
+  outside the tight corners, grey-green brush further off, golden hills with dark chaparral behind. Green only where someone waters:
+  the strip before the pits. Never a lawn all over.
+- One ground, never two: nothing is drawn under the road, and the land's own mesh stops where the strip beside the road begins.
+- Concrete walls in 4 m pieces, scuffed by tyres at the corners; a catch fence where people stand behind; boards of the town's
+  own made-up firms. The pits: white walls, a red roof, team colours one to a bay.
+- Things that move are few and far: flags, balloons over the hills, marshals, the crowd.
+
 ## Poway High (`src/campus/`)
 
 - Built from public footprints, survey heights and aerial photos, not from a bought model. Every building is hollow: you

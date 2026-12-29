@@ -39,14 +39,16 @@ export function racingLine(S, wide) {
 // what a rival drives: every cup has its own class of car (by how good its drivers are, k), who has which by their number
 const CLASS = [['mazda-miata-mx-5-na-d51fcd', 'honda-civic-type-r-98-free-asset-b9604d', 'lexus-lc-500-3f6118', 'honda-civic-type-r-98-free-asset-b9604d'], ['2021-bmw-m4-competition-d3f07b', 'lexus-lc-500-3f6118', 'free-dodge-challenger-srt-38a1fd', 'bmw-m6-gran-coupe-f13215', '2021-bmw-m4-competition-d3f07b'], ['porsche-911-597734', 'chevrolet-camaro-zl1-4b58ae', 'porsche-911-597734', '2021-bmw-m4-competition-d3f07b']];
 export const carOf = (k, c) => { const L = CLASS[k < 0.885 ? 0 : k < 0.965 ? 1 : 2]; return 'sf-' + L[c % L.length]; };
-export function createRivals({ id, S, o, gnd, api, car }) {
+// how fast a good car goes round on that line: m/s at each sample (what the road's rubber and tyre marks are laid by)
+export function paceOf(S, line, lat = 11, brk = 8.5) { const n = S.n, C = S.closed, V = new Float32Array(n); for (let i = 0; i < n; i++) V[i] = Math.min(62, Math.sqrt(lat / Math.max(1e-5, Math.abs(line.k[i])))); for (let p = 0; p < 2; p++) for (let i = n - (C ? 1 : 2); i >= 0; i--) V[i] = Math.min(V[i], Math.sqrt(V[(i + 1) % n] ** 2 + 2 * brk * S.step)); return V; }
+export function createRivals({ id, S, o, gnd, api, car, line = null }) {
   const n = S.n, STP = S.step, hw = S.hw, C = S.closed, L = n * STP, LEN = C ? L : (n - 1) * STP;
   const T = []; for (let i = 0; i < n; i++) T.push(DEFS.tangent(S, i, C));
   const at = i => C ? ((i % n) + n) % n : clamp(i, 0, n - 1);
-  let line = null, crest = null; // (made for the first race: a tenth of a second's work)
+  let crest = null; // (made for the first race: a tenth of a second's work)
   const kc = new Float64Array(n); for (let i = 0; i < n; i++) { const a = T[at(i - 3)], b = T[at(i + 3)]; kc[i] = Math.atan2(a[1] * b[0] - a[0] * b[1], a[0] * b[0] + a[1] * b[1]) / (6 * STP); }
   function prepare() {
-    if (line) return; line = racingLine(S, hw - 1.7); crest = new Float64Array(n).fill(99);
+    if (crest) return; line ||= racingLine(S, hw - 1.7); crest = new Float64Array(n).fill(99);
     if (DEFS.ARENAS[id].ground === 'hills') for (let i = 3; i < n - 3; i++) { const y = j => { const t = T[j], l = line.lat[j]; return gnd(S.s[j * 2] - t[1] * l, S.s[j * 2 + 1] + t[0] * l); }, c = (y(i + 3) - 2 * y(i) + y(i - 3)) / (9 * STP * STP); if (c < -1e-4) crest[i] = Math.sqrt(15 / -c); } // over a crest no faster than keeps the wheels down
   }
   // the course at s metres past the start line, lat metres right of its middle: x, z (of the world), the way it goes

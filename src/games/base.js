@@ -3,6 +3,7 @@
 // under it); hills on the horizon; fences. All in the world's own frame (the group sits at the world's origin).
 import { ctx } from '../ctx.js';
 import { DEFS } from './defs.js';
+import { NOISE } from './land.js';
 import { canvasTex, concreteTex, rng, wallPoly, textSign, speckle, FONT_D } from './kit.js';
 
 const T = DEFS.TUN, SHELL = 42, SHELL_H = 7.6, CEIL = 6.6;
@@ -104,19 +105,28 @@ export function groundMat(base, cols, tile = 8, seed = 5) {
   const { THREE } = ctx;
   return new THREE.MeshStandardMaterial({ map: canvasTex(512, 512, (g, w, h) => speckle(g, w, h, base, cols, 9000, 0.6, 3, seed), [1, 1]), roughness: 1 });
 }
-// hills all round the horizon (no fog on them, so they read through the haze): a ring of ridges that stays centred on
-// the camera just inside its far plane (which is shorter on the low graphics presets), like a backdrop
-export function horizon(group, cx, cz, r = 1750, { lo = '#8f9fb0', hi = '#5d6b5a', seed = 9, h0 = 60, h1 = 260 } = {}) {
-  const { THREE } = ctx, R = rng(seed), N = 220, pos = [], col = [], c0 = new THREE.Color(lo), c1 = new THREE.Color(hi), idx = [];
-  const ridge = []; for (let i = 0; i < N; i++) { const a = i / N * Math.PI * 2; ridge.push(h0 + (h1 - h0) * (0.5 + 0.3 * Math.sin(a * 3 + seed) + 0.2 * Math.sin(a * 7.3 + 1) + 0.12 * (R() - 0.5))); }
-  for (let i = 0; i <= N; i++) {
-    const a = i / N * Math.PI * 2, x = Math.cos(a), z = Math.sin(a), h = ridge[i % N];
-    pos.push(x, -40, z, x, h, z); col.push(c0.r, c0.g, c0.b, c1.r, c1.g, c1.b);
-    if (i < N) { const k = i * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }
-  }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx);
-  const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, side: THREE.DoubleSide })); m.frustumCulled = false; m.renderOrder = -1;
-  m.onBeforeRender = (rd, sc, cam) => { const k = Math.min(r, cam.far * 0.9); m.matrixWorld.makeScale(k, 1, k).setPosition(cam.position.x, 0, cam.position.z); m.modelViewMatrix.multiplyMatrices(cam.matrixWorldInverse, m.matrixWorld); m.normalMatrix.getNormalMatrix(m.modelViewMatrix); };
+// hills all round the horizon (no fog on them, so they read through the haze): a ring that stays centred on the camera just inside
+// its far plane (which is shorter on the low graphics presets), like a backdrop. Three ranges, one behind the other: dry grass and dark
+// chaparral on the near one, its gullies running down, the far ones paler and bluer. lo: the haze, brush, grass: the hills' own colours
+export function horizon(group, cx, cz, r = 1750, { lo = '#a9b8c4', brush = '#4d4d38', grass = '#a08a5c', seed = 9, h0 = 60, h1 = 260, sun = 0.8 } = {}) {
+  const { THREE } = ctx, N = 900, pos = [], hs = [], idx = [], R = rng(seed), P = new Float32Array(512).map(() => R()), vn = x => { const i = Math.floor(x), f = x - i, u = f * f * (3 - 2 * f); return P[((i % 512) + 512) % 512] * (1 - u) + P[(((i + 1) % 512) + 512) % 512] * u; };
+  const loop = (a, k, s) => { const t = a / (Math.PI * 2) * k, w = Math.max(0, (t - k + 1)); return vn(s + t) * (1 - w) + vn(s + t - k) * w; }; // k humps round the ring, closing on itself
+  const ridge = (a, s) => loop(a, 7, s) * 0.5 + loop(a, 17, s + 60) * 0.27 + loop(a, 43, s + 130) * 0.13 + loop(a, 110, s + 210) * 0.07 + loop(a, 260, s + 330) * 0.03;
+  for (let i = 0; i <= N; i++) { const a = i / N * Math.PI * 2, x = Math.cos(a), z = Math.sin(a), H = [0.72, 0.92, 1.12].map((k, j) => (h0 + (h1 - h0) * Math.max(0, ridge(a, j * 97.3 + seed) * 1.9 - 0.42)) * k), top = Math.max(...H);
+    pos.push(x, -40, z, x, top, z); hs.push(...H, ...H); if (i < N) { const k = i * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aH', new THREE.Float32BufferAttribute(hs, 3)); g.setIndex(idx);
+  const mat = new THREE.MeshBasicMaterial({ fog: false, side: THREE.DoubleSide }), U = { uLo: { value: new THREE.Color(lo) }, uB: { value: new THREE.Color(brush) }, uG: { value: new THREE.Color(grass) }, uS: { value: sun } };
+  mat.onBeforeCompile = sh => { Object.assign(sh.uniforms, U); sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aH; varying vec3 vH, vP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvH = aH; vP = position;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vH, vP; uniform vec3 uLo, uB, uG; uniform float uS;\n' + NOISE + `
+vec3 hill(vec2 d, float y, float h, float k, float s) { // d: which way (unit); y: how high; h: this range's own top there
+  float t = clamp(y / max(h, 1.0), 0.0, 1.0); vec2 q = d * 1900.0; float wob = vn3(vec3(q / 90.0, y / 45.0 + s)) - 0.5; // in metres
+  vec2 a = q / 62.0 + s + wob * 1.3; float sp = 0.65 * vn(a) + 0.35 * vn(a * 2.6 + 9.0), s2 = 0.65 * vn(a + 0.3) + 0.35 * vn(a * 2.6 + 9.0 + 0.5), lit = clamp(0.5 + (s2 - sp) * 1.5, 0.0, 1.0); // spurs and gullies: which flank looks at the sun
+  float sc = 0.5 * vn3(vec3(q / 75.0, y / 38.0) + s) + 0.3 * vn3(vec3(q / 26.0, y / 17.0) + s + 5.0) + 0.2 * vn3(vec3(q / 9.0, y / 7.0) + s + 11.0), br = smoothstep(0.4, 0.56, sc + 0.1 * (0.5 - lit) + 0.05 * (0.5 - t)), tuft = vn3(vec3(q / 4.0, y / 3.0));
+  return mix(uG * (0.88 + 0.24 * tuft), uB * (0.7 + 0.6 * tuft), br * 0.9) * mix(0.72, 1.1, lit * uS + (1.0 - uS) * 0.5); }`)
+      .replace('#include <map_fragment>', `{ vec2 d = normalize(vP.xz); float y = vP.y, w = max(fwidth(y), 0.01); vec3 c = mix(hill(d, y, vH.z, 0.6, 71.0), uLo * vec3(0.93, 0.97, 1.05), 0.66);
+        c = mix(c, mix(hill(d, y, vH.y, 0.8, 33.0), uLo * vec3(0.97, 0.99, 1.02), 0.42), smoothstep(-w, w, vH.y - y)); c = mix(c, mix(hill(d, y, vH.x, 1.0, 5.0), uLo, 0.2), smoothstep(-w, w, vH.x - y)); c = mix(c, uLo, 0.75 * exp(-max(y, 0.0) / 20.0)); diffuseColor.rgb = c; }`); };
+  mat.customProgramCacheKey = () => 'racehills1'; const m = new THREE.Mesh(g, mat); m.frustumCulled = false; m.renderOrder = -1;
+  m.onBeforeRender = (rd, sc, cam) => { const k = Math.min(r, cam.far * 0.9); m.matrixWorld.makeScale(k, k / r, k).setPosition(cam.position.x, 0, cam.position.z); m.modelViewMatrix.multiplyMatrices(cam.matrixWorldInverse, m.matrixWorld); m.normalMatrix.getNormalMatrix(m.modelViewMatrix); };
   group.add(m); return m;
 }
 // a post-and-rail fence along a closed or open polyline (local), with collision

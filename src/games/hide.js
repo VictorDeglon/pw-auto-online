@@ -158,7 +158,7 @@ export function createHide(api) {
   const crowd2 = createCrowd(plazaFolk, { seed: 78, parent: group });
   const screen = createScreen({ w: 30, h: 16.9, title: 'HIDE & SEEK', sub: 'ROUND STATUS', accent: '#ff4fd8', px: 1024 });
   { const s = screenStand(screen, 2, false); s.position.set(rx - rw + 4, rh, rz + rw - 4); s.rotation.y = Math.atan2(-rx, -rz); group.add(s); }
-  horizon(group, 0, 0, 1800, { lo: '#a7b2bd', hi: '#7d8794', seed: 5, h0: 40, h1: 140 });
+  horizon(group, 0, 0, 1800, { lo: '#b0b9c1', seed: 5, sun: 0.35, h0: 40, h1: 140 });
 
   // ---- cars: traffic, the parked ones, and other players' cars (drawn the same way)
   ctx.scene.add(group);
