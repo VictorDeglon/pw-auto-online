@@ -6,7 +6,7 @@ import { BEDLAND } from './beds.js';
 import { LOOP, SPURS } from './rail.js';
 import { YARD, STATION } from './yard.js';
 import { TYPE } from '../../bldgen.js';
-import { CARPARKS } from './carparks.js';
+import { CARPARKS, APRONS } from './carparks.js';
 import { DEALYARD } from './dealers.js';
 import ROADLOT from './roadlots.js'; // outlines of the map that are built on as they are
 const box = (x0, x1, z0, z1) => [x0, z0, x1, z0, x1, z1, x0, z1];
@@ -21,6 +21,7 @@ const MINE = [[-133.5, -1172.3], [-171.6, -1128.2], [-157, -1137.8, 1], [-153.7,
   [-1055.2, 534.7, 1], [-1041, 441.8], [-704.9, 666.6], [-668.4, 686.2, 1], [-584.1, 637.9, 1], [-1271.9, 752.8], [-1202, 737.9], [-1209.4, 696.6],
   [-2979.3, 895.9], [-2976.8, 935.2], [-3038.3, 969.3], [-2904.2, 905], [-2832.6, 841.5, 1], [-2615.2, 944.9, 1], [-2609.2, 927.4], [-2633.2, 868.8, 1], [-2890.2, 1012],
   [-725.2, 462.9, 1], [-663, 327.8, 1], [-665.7, 360.2, 1], [-386.7, 365.4, 1], [-386.8, 357.6], [-124.6, 313.7, 1]];
+MINE.push([-164.9, -140.9], [-61.3, -151.2], [-65.9, -135.1], [-142.7, -333.3]); // Midland Road's churches (midchurch.js)
 MINE.push([-1592.2, 472.7, 1]); // an outline of the shopping centre that stood here before the flats of 6373 and 6374
 for (const k in ROADLOT) MINE.push([...ROADLOT[k].mid, 1]);
 export const skip = (flat, x, z) => { const m = MINE.find(m => Math.abs(m[0] - x) < 1.5 && Math.abs(m[1] - z) < 1.5); return m ? (m[2] ? 'solid' : true) : false; };
@@ -28,6 +29,7 @@ export const skip = (flat, x, z) => { const m = MINE.find(m => Math.abs(m[0] - x
 // ---- what stands there: nobody parks in it, nothing grows through it
 export const STAND = [
   ...DEALYARD,
+  box(-191, -146, -156, -114.5), box(-85, -41.5, -162, -144.5), box(-86.5, -46, -142, -124.5), box(-155, -127, -352, -326), // Midland Road's churches
   ...Object.values(ROADLOT).map(l => l.poly.flat()), box(-2603.5, -2588, 861, 876.5), box(-2819, -2803, 859, 866),
   ...[[-171.55, -1128.15, 11, 16], [-157, -1138, 11, 8], [-126.2, -1131.4, 3.6, 5.2], [-129.95, -1113.2, 7, 7.6], [-190.45, -1097.6, 6.4, 6.4]].map(([x, z, a, b]) => box(x - a, x + a, z - b, z + b)), box(-211, -164, -1071, -1054.5), box(-137, -115.5, -1092, -1057), box(-145, -120.5, -1187, -1159.5),
   box(-98, -64.5, -1016, -994), box(-98.8, -67, -993, -946.5), box(-101.8, -81.5, -934, -890.5), box(-70, -45.5, -940, -846), box(-97, -69, -1223, -1168), box(-90.5, -64, -1267.5, -1244), box(-83, -51, -1298.5, -1275.5), box(-90, -53, -1325, -1306), box(-169, -134, -1317.5, -1298.5),
@@ -40,7 +42,7 @@ const PAVED = [...way(LOOP, 3.4, true), ...SPURS.flatMap(s => way(s, 3.2)), ...M
   Array.from({ length: 16 }, (_, i) => [-154.9 + Math.cos(i / 16 * 6.2832) * 10.2, -1098.4 + Math.sin(i / 16 * 6.2832) * 10.2]).flat(), box(-119.3, -114.4, -1207, -1151), box(-119.3, -114.4, -1146, -1043.5), box(-119.3, -114.4, -1016, -957), box(-601, -574, 592, 667), box(-2633.5, -2589, 918, 961)];
 export const CLEAR = [...STAND, ...PAVED, ...BEDLAND, YARD, STATION];
 // ---- car parks the map doesn't have, off the aerial: behind Midland's shops, and the big one beside the auto court
-export const LOTS = [[-64, -1010, -46.5, -1010, -46.5, -940, -68, -940, -68, -852, -98, -852, -98, -889.5, -80.5, -889.5, -80.5, -939, -98, -939, -98, -946, -64, -946], [-110, 268, -52, 268, -52, 376, -72, 376, -72, 353, -140, 353, -140, 337.5, -110, 337.5], ...CARPARKS];
+export const LOTS = [[-64, -1010, -46.5, -1010, -46.5, -940, -68, -940, -68, -852, -98, -852, -98, -889.5, -80.5, -889.5, -80.5, -939, -98, -939, -98, -946, -64, -946], [-110, 268, -52, 268, -52, 376, -72, 376, -72, 353, -140, 353, -140, 337.5, -110, 337.5], ...CARPARKS, ...APRONS];
 
 // ---- the streets between
 const pick = (r, list) => { let t = 0; for (const q of list) t += q[1]; r *= t; for (const [k, w] of list) if ((r -= w) <= 0) return k; return list[0][0]; };

@@ -1,5 +1,5 @@
 // Old Poway, the civic centre and Poway Road (zones 2, 3, 4 of docs/ZONES.md): what is so here and nowhere else. See docs/TOWNS.md, docs/towns/old-poway.md.
-import { DEALERS } from './old-poway/dealers.js';
+import { DEALERS } from './old-poway/dealers.js'; import { APRONS } from './old-poway/carparks.js';
 import { preview } from './old-poway/parts.js';
 import { raise } from './old-poway/raise.js';
 import { depot } from './old-poway/depot.js';
@@ -14,7 +14,7 @@ import { library, sheriff, cityHall, fire, centre, pool, courts } from './old-po
 import { beds } from './old-poway/beds.js';
 import { atLibrary, atCityHall, atSheriff, atFire } from './old-poway/people.js';
 import { west, westB, westLot, yard, station, teller, village, town, star, bucks, auto } from './old-poway/roadside.js';
-import { motorWorks, cottages } from './old-poway/midnorth.js'; import * as WEND from './old-poway/roadwest.js'; import * as WMID from './old-poway/roadmid.js'; import * as BEND from './old-poway/roadbend.js'; import * as VILL from './old-poway/roadvillage.js'; import * as CORE from './old-poway/roadcore.js'; import * as EAST from './old-poway/roadeast.js'; import * as END from './old-poway/roadend.js'; import * as CREEK from './old-poway/roadcreek.js'; import * as NORTH from './old-poway/roadnorth.js';
+import { motorWorks, cottages } from './old-poway/midnorth.js'; import { fellowship, chapel, cornerHall } from './old-poway/midchurch.js'; import * as WEND from './old-poway/roadwest.js'; import * as WMID from './old-poway/roadmid.js'; import * as BEND from './old-poway/roadbend.js'; import * as VILL from './old-poway/roadvillage.js'; import * as CORE from './old-poway/roadcore.js'; import * as EAST from './old-poway/roadeast.js'; import * as END from './old-poway/roadend.js'; import * as CREEK from './old-poway/roadcreek.js'; import * as NORTH from './old-poway/roadnorth.js';
 import { skip, look, plan, plants, CLEAR, STAND, LOTS } from './old-poway/rules.js';
 import { paint } from './old-poway/worn.js';
 import { signs, signsRow } from './old-poway/signs.js';
@@ -37,6 +37,7 @@ const PLACES = [{ id: 'depot', x: -126.2, z: -1074.7, r: 260, near: 330, build: 
     { id: 'packing', x: -58, z: -894, r: 480, near: 500, build: C => raise(C, 'packing', [packing], { near: 75, main: 200 }) },
     { id: 'clinic', x: -82, z: -1185, r: 420, near: 440, build: C => raise(C, 'clinic', [clinic], { near: 70, main: 190 }) },
     { id: 'motor-works', x: -151, z: -1308, r: 420, near: 440, build: C => raise(C, 'motor-works', [motorWorks], { near: 60, main: 180 }) },
+    { id: 'fellowship', x: -168, z: -134, r: 420, near: 440, build: C => raise(C, 'fellowship', [fellowship], { near: 70, main: 200 }) }, { id: 'chapel', x: -65, z: -142, r: 420, near: 440, build: C => raise(C, 'chapel', [chapel], { near: 65, main: 190 }) }, { id: 'corner-hall', x: -142, z: -339, r: 420, near: 440, build: C => raise(C, 'corner-hall', [cornerHall], { near: 60, main: 180 }) },
     { id: 'cottages', x: -73, z: -1287, r: 420, near: 440, build: C => raise(C, 'cottages', [cottages], { near: 65, main: 190 }) },
     { id: 'lot', x: -74, z: -1082, r: 220, near: 260, build: C => raise(C, 'lot', [lot], { near: 80, main: 220 }) },
     place('library', -1013, 445, 480, [library, P => beds(P, 'library'), atLibrary, (P, C) => { canopy(C); libraryRoom(C, C.libraryFloor, C.libraryMass); }], 70, 210), place('sheriff', -1050, 535, 460, [sheriff, P => beds(P, 'sheriff'), atSheriff], 70, 200), place('city-hall', -700, 655, 460, [cityHall, P => beds(P, 'city-hall'), atCityHall], 70, 200), place('fire', -588, 630, 440, P => { fire(P); atFire(P); }, 70, 190),
@@ -69,6 +70,6 @@ export default {
   regions: ['old-poway', 'town-center', 'civic-center'],
   look: (o, S) => MAIN.onMain(o.x, o.z) ? undefined : look(o, S), plan: (P, o, S) => MAIN.onMain(o.x, o.z) ? P : plan(P, o, S), skip: (f, x, z) => MAIN.skip(f, x, z) || skip(f, x, z),
   plants: (add, U) => { plants(add, U); MAIN.plants(add); }, paint,
-  clear: [...CLEAR, ...MAIN.STANDS], stand: [...STAND, ...MAIN.STANDS], lots: LOTS, dealers: DEALERS, // (stand: the game's car parks lay no stall there; lots: car parks the map lacks. Both asked for in the notes, harmless until then)
+  clear: [...CLEAR, ...MAIN.STANDS], stand: [...STAND, ...APRONS, ...MAIN.STANDS], lots: LOTS, dealers: DEALERS, // (stand: the game's car parks lay no stall there; lots: car parks the map lacks. Both asked for in the notes, harmless until then)
   places: [...PLACES, ...MAIN.PLACES, ...(preview() ? [together('midland', -84, -960, ['mercantile', 'row-n', 'row-s', 'packing', 'market', 'signs-row']), together('park', -165, -1100, ['depot', 'barn', 'loop', 'train', 'hall', 'green', 'museum', 'market', 'signs']), together('road', -658, 380, ['town', 'star', 'bucks', 'auto']), together('west', -2850, 930, ['west', 'west-b', 'west-signs', 'yard', 'village', 'teller', 'station']), together('civic', -1000, 500, ['library', 'sheriff', 'city-hall', 'fire', 'centre', 'pool', 'courts'])] : [])],
 };
