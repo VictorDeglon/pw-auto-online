@@ -9,28 +9,17 @@
 import { ctx } from '../ctx.js';
 import { rng } from './kit.js';
 import { FAR } from '../nature/vegetation.js';
-import { BODY, crowdSheet, cardGeo, CARD_VS_HEAD, CARD_VS, CARD_PS, CARD_FS } from './crowdcard.js';
+import { body, crowdSheet, cardGeo, CARD_VS_HEAD, CARD_VS, CARD_PS, CARD_FS } from './crowdcard.js';
 
-const SHIRTS = ['#c8423b', '#2f4f7f', '#f1efe8', '#8b9096', '#3d6b45', '#e0b03a', '#1d6f7a', '#6d2333', '#6a4c93', '#e07a3f', '#232428', '#8fb8de', '#d77fa1', '#4a7a9c', '#b5543a', '#e8d9b5', '#2e8a57', '#ffb000', '#5b3a29', '#9c2f2f'];
+const SHIRTS = ['#a8403a', '#2f4f7f', '#f1efe8', '#8b9096', '#3d6b45', '#e0b03a', '#1d6f7a', '#6d2333', '#6a4c93', '#dfe3e6', '#232428', '#8fb8de', '#d77fa1', '#4a7a9c', '#3b4654', '#e8d9b5', '#2e8a57', '#c9c2b2', '#5b3a29', '#767f6b'];
 const PANTS = ['#2b3d5c', '#1f2c45', '#3a4a66', '#4e5a6e', '#2a2a2c', '#6b5b45', '#8a7c62', '#55595e', '#33415c'];
 const SKINS = ['#f1c9a5', '#e0ac85', '#c68863', '#8d5a3b', '#5e3b26', '#f6d7bd', '#b07650'];
 const HAIRS = ['#2a1d14', '#4b3020', '#8c6a3c', '#c9a46b', '#1a1a1a', '#9a9a9a', '#7a3b1e'];
 
 let GEO = null;
-function bodyGeo() { // feet at y = 0, facing +z. part: 0 legs, 1 torso, 2 left arm, 3 right arm, 4 head; col: 0 pants 1 shirt 2 skin 3 hair
-  if (GEO) return GEO;
-  const { THREE } = ctx, pos = [], nor = [], part = [], col = [], idx = [];
-  const box = (w, h, d, x, y, z, p, c) => { // indexed: 24 vertices a box
-    const g = new THREE.BoxGeometry(w, h, d).translate(x, y + h / 2, z), P = g.attributes.position.array, N = g.attributes.normal.array, base = pos.length / 3;
-    for (let i = 0; i < P.length; i++) { pos.push(P[i]); nor.push(N[i]); }
-    for (let i = 0; i < P.length / 3; i++) { part.push(p); col.push(c); }
-    for (const k of g.index.array) idx.push(base + k);
-  };
-  for (const b of BODY) box(...b);
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
-  g.setAttribute('part', new THREE.Float32BufferAttribute(part, 1)); g.setAttribute('cid', new THREE.Float32BufferAttribute(col, 1)); g.setIndex(idx);
-  return (GEO = g);
+function bodyGeo() {
+  if (GEO) return GEO; const { THREE } = ctx, B = body(), g = new THREE.BufferGeometry();
+  for (const [n, k] of [['position', 3], ['normal', 3], ['part', 1], ['cid', 1]]) g.setAttribute(n, new THREE.Float32BufferAttribute(B[n], k)); g.setIndex(B.index); return (GEO = g);
 }
 
 const VERT_HEAD = `
@@ -39,6 +28,7 @@ attribute vec3 iShirt; attribute vec3 iPants; attribute vec3 iSkin; attribute ve
 uniform float uTime; uniform float uCheer; uniform float uWave;
 varying vec3 vCol;
 mat3 rotX(float a) { float c = cos(a), s = sin(a); return mat3(1.0, 0.0, 0.0, 0.0, c, s, 0.0, -s, c); }
+mat3 rotY(float a) { float c = cos(a), s = sin(a); return mat3(c, 0.0, -s, 0.0, 1.0, 0.0, s, 0.0, c); }
 mat3 rotZ(float a) { float c = cos(a), s = sin(a); return mat3(c, s, 0.0, -s, c, 0.0, 0.0, 0.0, 1.0); }
 `;
 // arms swing about the shoulder: forward (x axis) for clapping, sideways (z axis) for arms in the air
@@ -51,15 +41,15 @@ const VERT_BODY = `
   float up = ch * (2.55 + 0.25 * sin(t * 5.5 + side)) * (st < 2.5 || side > 0.0 ? 1.0 : 0.3);
   float fwd = clap * (1.15 + 0.18 * sin(t * 15.0)) + (1.0 - ch) * (1.0 - clap) * 0.06 * sin(t * 1.3);
   mat3 R = mat3(1.0);
-  if (part > 1.5 && part < 3.5) R = rotZ(side * up) * rotX(-fwd);
-  vec3 piv = vec3(side * 0.265, 1.42, 0.0);
+  if (part > 1.5 && part < 3.5) R = rotZ(side * up) * rotY(-side * clap * 0.4) * rotX(-fwd);
+  vec3 piv = vec3(side * 0.205, 1.4, 0.0);
   float bob = ch * abs(sin(t * 4.6)) * (st > 1.5 ? 0.32 : 0.12) + (1.0 - ch) * 0.015 * sin(t * 1.7);
   float lean = (1.0 - ch) * 0.05 * sin(t * 0.9);
   vCol = cid < 0.5 ? iPants : cid < 1.5 ? iShirt : cid < 2.5 ? iSkin : iHair;
 `;
 
 // seats: [{ x, y, z, ry, s }] in the parent group's frame. Each stand (s, else each 60 m of ground) is drawn on its own, so the ones behind you cost
-// nothing, and past FAR.people metres as cards (src/games/crowdcard.js): two triangles a person in place of 132
+// nothing, and past FAR.people metres as cards (src/games/crowdcard.js): two triangles a person in place of about 250
 export function createCrowd(seats, { seed = 1, parent, cast = false } = {}) {
   const { THREE } = ctx, R = rng(seed), n = seats.length;
   const a = { iShirt: new Float32Array(n * 3), iPants: new Float32Array(n * 3), iSkin: new Float32Array(n * 3), iHair: new Float32Array(n * 3), iAnim: new Float32Array(n * 4) };

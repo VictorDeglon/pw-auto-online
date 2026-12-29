@@ -54,8 +54,8 @@ varying vec2 vL; uniform sampler2D uMask, tG, tGn, tD, tDn, tR, tRn, tS, tSn; un
         worn *= 1.0 - 0.85 * smoothstep(0.3, 0.7, k.a); bare = clamp(max(bare * (1.0 - k.a), worn), 0.0, 1.0); float wet = smoothstep(0.4, 0.7, k.a + (n3 - 0.5) * 0.35) * (1.0 - worn), mown = 1.0 - smoothstep(12.0, 22.0, sd + (n2 - 0.5) * 5.0);
         // dry grass: the turf scan's blades, bleached to straw; greyer and thinner where the soil is poor, a green weed here and there
         vec4 ga = texture2D(tG, w / 1.7), gb = texture2D(tG, t2 / 2.3 + 0.3); float gm = smoothstep(0.35, 0.65, vn(s * 0.31)), gl = lum(mix(ga.rgb, gb.rgb, gm)) / 0.147;
-        vec3 straw = mix(vec3(0.325, 0.232, 0.112), vec3(0.235, 0.187, 0.112), smoothstep(0.3, 0.7, n2)); straw = mix(straw, vec3(0.36, 0.275, 0.15), smoothstep(0.55, 0.8, n3) * 0.6); straw = mix(straw, vec3(0.13, 0.128, 0.058), smoothstep(0.66, 0.8, vn(s * 0.21 + 40.0)) * 0.55 * (1.0 - 0.6 * mown));
-        vec3 grass = straw * mix(1.0, 0.3 + 0.7 * gl, 0.35 + 0.55 * near); grass = mix(grass, mix(vec3(0.095, 0.128, 0.034), vec3(0.17, 0.165, 0.055), n3) * (0.35 + 0.65 * gl), wet);
+        vec3 straw = mix(vec3(0.325, 0.232, 0.112), vec3(0.235, 0.187, 0.112), smoothstep(0.3, 0.7, n2)); straw = mix(straw, vec3(0.36, 0.275, 0.15), smoothstep(0.55, 0.8, n3) * 0.6); straw = mix(straw, vec3(0.13, 0.128, 0.058), smoothstep(0.6, 0.95, vn(s * 0.21 + 40.0) + (n3 - 0.5) * 0.55 + (fine - 0.5) * 0.25) * 0.5 * (1.0 - 0.6 * mown));
+        vec3 grass = straw * mix(1.0, 0.3 + 0.7 * gl, 0.35 + 0.55 * near); float dry = smoothstep(0.38, 0.66, n2 * 0.5 + vn(s * 0.23 + 21.0) * 0.3 + n3 * 0.2), mow = 0.93 + 0.14 * smoothstep(-0.25, 0.25, sin(sd * 2.1)); grass = mix(grass, mix(mix(vec3(0.088, 0.103, 0.036), vec3(0.145, 0.138, 0.056), n3), straw * 0.82, dry * 0.75) * mow * mix(1.0, 0.3 + 0.7 * gl, 0.4 + 0.6 * near), wet); /* the lawn by the pits: watered when somebody thinks of it, mown along the road */
         // bare ground: decomposed granite, stonier in places
         float st = smoothstep(0.45, 0.6, vn(s * 0.17 + 9.0) * 0.7 + n3 * 0.3); vec3 da = texture2D(tD, w / 3.1).rgb, db = texture2D(tD, t2 / 4.3 + 0.2).rgb, so = mix(da, db, gm) * vec3(0.98, 1.1, 1.38), sg = texture2D(tS, t2 / 2.9).rgb * vec3(1.04, 1.0, 0.94); so = mix(so, sg, st); so *= 0.86 + 0.28 * n2; so = mix(so, vec3(lum(so)) * vec3(1.18, 1.0, 0.78), 0.35);
         // wheels have gone through it: two dark lines and pale dust between, along the road
@@ -63,13 +63,14 @@ varying vec2 vL; uniform sampler2D uMask, tG, tGn, tD, tDn, tR, tRn, tS, tSn; un
         // gravel traps, raked along the bend
         vec3 gr = mix(texture2D(tR, w / 1.9).rgb, texture2D(tR, t2 / 2.6).rgb, gm) * vec3(0.86, 0.8, 0.72); float rk = sin(sd * 11.0 + n3 * 1.5), rakeOn = near * trap * 0.7; gr *= (0.86 + 0.2 * n3) * (1.0 + 0.16 * rk * rakeOn); gr = mix(gr, so, 0.35 * smoothstep(0.5, 0.75, n2));
         float gh = clamp(bare + (0.62 - gl * 0.5) * 0.5 * near * step(0.02, bare) * (1.0 - bare), 0.0, 1.0); gh = smoothstep(0.35, 0.65, gh); // (a blade stands over the soil round it)
-        float cl = sin(w.x * 0.021 + 1.3) * cos(w.y * 0.017 - 0.7) + sin(w.x * 0.047 - w.y * 0.039) * 0.6, lit = smoothstep(0.35, 1.1, cl + (n3 - 0.5) * 0.9 + (n2 - 0.5) * 0.8) * smoothstep(8.0, 14.0, sd) * (1.0 - k.b); // litter under the brush
-        vec3 c = mix(grass, so, gh); c = mix(c, vec3(0.115, 0.092, 0.058) * (0.7 + 0.6 * n3), 0.6 * lit); c = mix(c, gr, trap); c *= 0.9 + 0.2 * n1;
+        float cl = sin(w.x * 0.021 + 1.3) * cos(w.y * 0.017 - 0.7) + sin(w.x * 0.047 - w.y * 0.039) * 0.6, m2 = vn(s * 0.23 + 21.0), lit = smoothstep(0.3, 1.25, cl + (n3 - 0.5) * 1.1 + (n2 - 0.5) * 1.5 + (m2 - 0.5) * 1.3) * smoothstep(8.0, 14.0, sd) * (1.0 - k.b); // litter under the brush
+        vec3 c = mix(grass, so, gh); c = mix(c, vec3(0.115, 0.092, 0.058) * (0.7 + 0.6 * n3), 0.6 * lit); float away = smoothstep(170.0, 900.0, dz), dn = smoothstep(0.34, 0.72, n1 * 0.55 + n2 * 0.3 + 0.12 * cl + 0.16) * 0.55 + 0.38 * away, bu = smoothstep(-0.04, 0.12, dn - 0.12 - 0.8 * (0.55 * m2 + 0.45 * n3)) * smoothstep(90.0, 260.0, dz) * smoothstep(9.0, 16.0, sd) * (1.0 - k.b) * (1.0 - wet); c = mix(c, vec3(0.098, 0.09, 0.05) * (0.7 + 0.7 * n3), bu * 0.75); /* past the bushes that stand there: from far off and low down brush hides the ground between */ c = mix(c, gr, trap); c *= 0.9 + 0.2 * n1;
         diffuseColor.rgb = c; if (near > 0.0) { vec2 a = texture2D(tGn, w / 1.7).xy * 2.0 - 1.0, d = mix(texture2D(tDn, w / 3.1).xy, texture2D(tSn, t2 / 2.9).xy, st) * 2.0 - 1.0, r = texture2D(tRn, w / 1.9).xy * 2.0 - 1.0; lN = mix(mix(a * 1.1, d * 1.2, gh), r * 1.2, trap) * near; }
         lR = mix(0.97, 0.9, trap);
       }`)
+      .replace('#include <fog_fragment>', '{ vec3 clearAir = gl_FragColor.rgb;\n#include <fog_fragment>\ngl_FragColor.rgb = mix(clearAir, gl_FragColor.rgb, mix(1.0, 0.36, smoothstep(120.0, 700.0, length(vViewPosition)))); }') // (the plain never thins out more than the hills that stand behind it)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = lR;')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(normal + mat3(viewMatrix) * vec3(lN.x, 0.0, -lN.y));');
   };
-  m.customProgramCacheKey = () => 'raceland1'; return m;
+  m.customProgramCacheKey = () => 'raceland4'; return m;
 }

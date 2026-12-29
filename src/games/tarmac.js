@@ -50,7 +50,7 @@ export function roadMaterial(T, { hw, len, dirt = 0.5, seed = 0, grid = 0 }) {
     c *= 1.0 - 0.5 * seam * min(1.0, 0.03 / pu + 0.2); tar = max(tar, 0.8 * poured * smoothstep(0.3, 0.5, vn(vec2(v * 0.13, lane + 3.0))) * (1.0 - smoothstep(0.022, 0.034 + pu, abs(ju + wob))) * min(1.0, 0.055 / pu)); tar = max(tar, 0.8 * (1.0 - smoothstep(0.035, 0.05 + pv, abs(dj + (n3 - 0.5) * 0.08))) * min(1.0, 0.08 / pv));
     // cuts and repairs: dark new squares with a sealed edge, some small and by hand
     { vec2 cell = vec2(lw, 27.0), q = vec2(u + uHw, v) / cell, ci = floor(q), f = (q - ci) * cell; float ph = h21(ci + 7.0 + uSd), h1 = h21(ci + 71.0), h2 = h21(ci + 37.0); if (ph > 0.8) { vec2 lo = vec2(0.3 + h1, 3.0 + 9.0 * h2), hi = lo + vec2(1.2 + (lw - 2.0) * h2 * 0.8, ph > 0.93 ? 11.0 : 1.4 + 3.5 * h1), e = min(f - lo, hi - f) + (n3 - 0.5) * 0.05; float d = min(e.x, e.y), in1 = smoothstep(-pu, pu, d);
-        c = mix(c, mix(vec3(0.050, 0.050, 0.052), vec3(0.085, 0.083, 0.080), h1) * (1.0 + 0.6 * stone) * (0.85 + 0.3 * n3), in1); age = mix(age, 0.15, in1); tar = max(tar, (1.0 - smoothstep(0.04, 0.055 + pu, abs(d - 0.01))) * min(1.0, 0.1 / pu) * step(0.35, h2)); } }
+        c = mix(c, mix(vec3(0.050, 0.050, 0.052), vec3(0.085, 0.083, 0.080), h1) * (1.0 + 0.6 * stone) * (0.85 + 0.3 * n3), in1); age = mix(age, 0.15, in1); tar = max(tar, 0.7 * (1.0 - smoothstep(0.016 + 0.014 * n3, 0.034 + pu, abs(d - 0.01))) * min(1.0, 0.05 / pu) * step(0.35, h2) * smoothstep(0.25, 0.45, vn(w * 0.7 + 30.0))); } }
     // cracks: fine ones all over the old stretches, long ones that somebody has run tar into
     { float oldK = smoothstep(0.62, 0.95, age + (n2 - 0.5) * 0.7); vec3 k1 = texture2D(tW, w / 5.3).rgb, k2 = texture2D(tW, t2 / 8.5 + 0.2).rgb; float cr = smoothstep(0.62, 0.9, k1.g) * oldK * (0.4 + 0.6 * near), sn = smoothstep(0.84, 0.93, k2.g) * smoothstep(0.52, 0.66, vn(w * 0.05 + 80.0)) * smoothstep(0.35, 0.7, age);
       c *= 1.0 - 0.42 * cr; gNo += 0.0; tar = max(tar, sn * 0.75); }
@@ -60,18 +60,19 @@ export function roadMaterial(T, { hw, len, dirt = 0.5, seed = 0, grid = 0 }) {
     // locked wheels: pairs of black lines that end where the corner begins
     if (brk > 0.12) for (int i = 0; i < 3; i++) { float fi = float(i), L = 31.0 + 9.0 * fi, cv = v / L + fi * 0.37, ci = floor(cv), f = fract(cv) * L, h = h21(vec2(ci, 90.0 + fi)), g = h21(vec2(ci, 130.0 + fi)); if (h > 0.45) { float a0 = 2.0 + 8.0 * g, a1 = a0 + 7.0 + 15.0 * h, x = d - (g - 0.5) * 5.0 - (f - a0) * (h - 0.72) * 0.05, m = min(abs(x - 0.76), abs(x + 0.76) + step(0.86, g) * 9.0), on = smoothstep(a0, a0 + 5.0, f) * (1.0 - smoothstep(a1 - 1.0, a1, f));
         rub = max(rub, on * (1.0 - smoothstep(0.085, 0.13 + pu, m)) * min(1.0, 0.2 / pu) * (0.6 + 0.4 * st) * smoothstep(0.12, 0.4, brk) * 0.92); } }
-    c = mix(c, vec3(0.0165, 0.0165, 0.0175) * (1.0 + 0.5 * stone), rub); ro -= 0.27 * rub;
+    c = mix(c, vec3(0.0165, 0.0165, 0.0175) * (1.0 + 0.5 * stone), rub); ro -= 0.15 * rub;
     // off the line in the corners the crumbs: black bits on asphalt nobody sweeps
     float off = smoothstep(2.6, 5.0, abs(d)) * smoothstep(0.1, 0.4, max(lean, brk)); c *= 1.0 + 0.1 * off; if (dz < 30.0) { float cm = smoothstep(0.9, 0.95, vn(w * 47.0) * 0.6 + vn(w * 91.0) * 0.44 + 0.13 * smoothstep(0.45, 0.8, n3)) * off * (1.0 - smoothstep(8.0, 22.0, dz)); c = mix(c, vec3(0.02), 0.75 * cm); }
     // where they line up for the start: oil, and the black of wheels spun
-    if (uGrid > 0.5) { float gz = smoothstep(95.0, 80.0, uLen - v) * step(uLen * 0.5, v) + (1.0 - smoothstep(30.0, 60.0, v)); if (gz > 0.0) { float a = smoothstep(0.62, 0.8, vn(w * 0.55 + 15.0)), l = 1.0 - smoothstep(0.1, 0.3, abs(abs(abs(u) - uHw * 0.36) - 0.75)); c = mix(c, vec3(0.02), gz * clamp(0.35 * a + 0.45 * l * vn(vec2(u * 5.0, v * 0.12)), 0.0, 0.7)); ro -= 0.2 * a * gz; } }
+    if (uGrid > 0.5) { float gz = smoothstep(95.0, 80.0, uLen - v) * step(uLen * 0.5, v) + (1.0 - smoothstep(30.0, 60.0, v)); if (gz > 0.0) { float a = smoothstep(0.62, 0.8, vn(w * 0.55 + 15.0)), l = 1.0 - smoothstep(0.1, 0.3, abs(abs(abs(u) - uHw * 0.36) - 0.75)); c = mix(c, vec3(0.02), gz * clamp(0.35 * a + 0.45 * l * vn(vec2(u * 5.0, v * 0.12)), 0.0, 0.7)); ro -= 0.05 * a * gz; } }
     // ---- dirt from the edges, in with the wheels that ran wide
     float edge = uHw - abs(u), du = smoothstep(2.4, 0.0, edge + (n2 - 0.5) * 3.4 + (n3 - 0.5) * 1.2) * uDirt * (1.0 - 0.75 * core); c = mix(c, vec3(0.235, 0.176, 0.108) * (0.75 + 0.5 * n3), du * 0.62); c = mix(c, c * vec3(1.1, 1.02, 0.9), uDirt * 0.5 * smoothstep(0.4, 0.75, n2)); ro = mix(ro, 0.97, du);
-    c = mix(c, vec3(0.013, 0.012, 0.012), tar * 0.9 * (1.0 - 0.6 * du)); ro = mix(ro, 0.62, tar * (1.0 - du));
+    c = mix(c, vec3(0.013, 0.012, 0.012), tar * 0.9 * (1.0 - 0.6 * du)); ro = mix(ro, 0.74, tar * (1.0 - du));
     // ---- the edge lines, thick paint gone from the tops of the stones first
     float le = abs(edge - 0.42) - 0.09, on = 1.0 - smoothstep(-pu * 0.5, pu * 0.5 + 0.004, le + (fract(n3 * 9.0) - 0.5) * 0.012), thin = 0.2 + 0.36 * smoothstep(0.35, 0.7, n3) + 0.5 * clamp(rub * 1.4, 0.0, 1.0) + 0.5 * du; on *= mix(1.0 - 0.5 * thin, smoothstep(thin - 0.12, thin + 0.1, 0.62 - 0.3 * stone + 0.35 * (vn(w * 23.0) - 0.5)), near);
     c = mix(c, vec3(0.60, 0.585, 0.54) * (0.86 + 0.2 * n3) * (1.0 - 0.3 * du), on * (1.0 - tar)); ro = mix(ro, 0.7, on);
-    diffuseColor.rgb = c; gRo = clamp(ro, 0.3, 1.0); if (near > 0.0) gNo = (texture2D(tN, w / 3.1).xy * 2.0 - 1.0) * 1.15 * near * (1.0 - 0.75 * tar) * (1.0 - 0.35 * rub);
+    diffuseColor.rgb = c; gRo = clamp(ro, 0.7, 1.0); // (smoother than this it mirrors the blue sky and looks wet)
+     if (near > 0.0) gNo = (texture2D(tN, w / 3.1).xy * 2.0 - 1.0) * 1.15 * near * (1.0 - 0.75 * tar) * (1.0 - 0.35 * rub);
   }`, 'gRo', 'vec3(gNo.x, 0.0, -gNo.y)', true);
 }
 
@@ -96,7 +97,7 @@ export function createTarmac({ id, S, hw, gnd, group, T, line, V, open, kerbs = 
   const { THREE } = ctx, n = S.n, C = S.closed, at = i => C ? ((i % n) + n) % n : Math.max(0, Math.min(n - 1, i)), add = (g, m, o = {}) => { const q = new THREE.Mesh(g, m); q.receiveShadow = true; Object.assign(q, o); group.add(q); return q; };
   // how hard they brake at each sample (what the line's own speeds say), and how hard they lean; smoothed along the way
   const brk = new Float32Array(n), lean = new Float32Array(n), bend = new Float32Array(n), soft = (A, r) => { const B = A.slice(); for (let i = 0; i < n; i++) { let s = 0; for (let k = -r; k <= r; k++) s += B[at(i + k)]; A[i] = s / (2 * r + 1); } };
-  for (let i = 0; i < n; i++) { const a = V[i], b = V[at(i + 1)]; brk[i] = Math.max(0, Math.min(1, (a * a - b * b) / (2 * S.step) / 7)); lean[i] = Math.max(0, Math.min(1, V[i] * V[i] * Math.abs(line.k[i]) / 9 - 0.15)) * Math.sign(line.k[i] || 1); bend[i] = Math.min(1, Math.abs(line.k[i]) * 32); } soft(brk, 2); soft(lean, 2); soft(bend, 4);
+  for (let i = 0; i < n; i++) { const a = V[i], b = V[at(i + 1)]; brk[i] = Math.max(0, Math.min(1, (a * a - b * b) / (2 * S.step) / 7)); lean[i] = Math.max(0, Math.min(1, V[i] * V[i] * Math.abs(line.k[i]) / 9 - 0.15)) * Math.sign(line.k[i] || 1); bend[i] = Math.min(1, Math.abs(line.k[i]) * 70); } soft(brk, 2); soft(lean, 2); soft(bend, 4);
   const out = i => { const k = line.k[i]; return Math.abs(k) < 1e-4 ? 0 : k > 0 ? 1 : -1; }; // (a bend to the left: its outside is on the right)
   // how far off the walls stand: a run of gravel outside the tight corners, as far as the next piece of road leaves room
   const off = { 1: new Float32Array(n).fill(WALL), '-1': new Float32Array(n).fill(WALL) }; if (gravel) for (const s of [1, -1]) { const A = off[s]; for (let i = 0; i < n; i++) { const o = out(i) === s ? Math.max(0, Math.min(1, (bend[i] - 0.3) / 0.35)) : 0; if (!o) continue; const t = DEFS.tangent(S, i, C); let room = 11; for (const e of [6, 12]) { const x = S.s[i * 2] - t[1] * s * (hw + WALL + e), z = S.s[i * 2 + 1] + t[0] * s * (hw + WALL + e); for (let j = 0; j < n; j += 2) { const g = Math.abs(i - j); if (Math.min(g, C ? n - g : g) < 24) continue; if (Math.hypot(S.s[j * 2] - x, S.s[j * 2 + 1] - z) < hw * 1 + WALL + 9) room = Math.min(room, e - 6); } } for (let k = -4; k <= 4; k++) if (open(at(i + k), -s)) room = 0; A[i] = WALL + room * o; } soft(A, 5); soft(A, 3); }
@@ -105,7 +106,7 @@ export function createTarmac({ id, S, hw, gnd, group, T, line, V, open, kerbs = 
   const road = add(ribbonGeo({ S, gnd, attrs, cols: [-hw, -hw / 2, 0, hw / 2, hw].map(u => [u, 0.06]) }), roadMaterial(T, { hw, len, dirt, seed: id.charCodeAt(4) % 7, grid: 1 }));
   // ---- kerbs: where the cars go over the edge, inside at the apex and outside on the way out. 1.3 m, a slope up of a finger's breadth and a drop behind
   const run = new Float32Array(n), side = i => line.lat[i] > hw - 4.2 ? 1 : line.lat[i] < -(hw - 4.2) ? -1 : 0, has = { 1: new Uint8Array(n), '-1': new Uint8Array(n) };
-  for (let i = 0; i < n; i++) { const s = side(i); if (s && bend[i] > 0.18) for (let k = -3; k <= 3; k++) has[s][at(i + k)] = 1; } for (let i = 0; i < n; i++) for (const s of [1, -1]) if (!has[s][i] && bend[i] > 0.75) has[s][i] = 1;
+  for (let i = 0; i < n; i++) { const s = side(i); if (s && bend[i] > 0.36) for (let k = -3; k <= 3; k++) has[s][at(i + k)] = 1; } for (let i = 0; i < n; i++) for (const s of [1, -1]) if (!has[s][i] && bend[i] > 0.75) has[s][i] = 1;
   const km = kerbMaterial(T, kerbs);
   for (const s of [-1, 1]) { const g = ribbonGeo({ S, gnd, sel: i => has[s][i] && has[s][at(i - 1)], cols: [[0, 0.055], [0.22, 0.075], [0.8, 0.095], [1.18, 0.1], [1.3, 0.02]].map(([u, y]) => [s * (hw + u), y]), attrs: i => [0, Math.max(0, 1 - Math.abs(line.lat[i] * s - hw + 1.6) / 3.2) * (0.35 + 0.65 * bend[i]), 0, 0] }), t = g.attributes.aT, r = g.attributes.aR; for (let i = 0; i < t.count; i++) r.setW(i, (Math.abs(t.getX(i)) - hw) / 1.3); if (g.index.count) add(g, km); }
   // ---- walls: concrete in 4 m pieces, 1.1 m high, wider at the foot; painted at the bends

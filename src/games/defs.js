@@ -134,7 +134,7 @@ var GAME_DEFS = (function () {
       plaza: [-70, -70], counts: { wait: 12, hide: 30, seek: 180, end: 10 } },
     race0: { kind: 'race', name: 'Kirkham Circuit', o: [X0 + GAP * 3, 0], sky: [15.2, 'sunny'], ground: 'flat',
       in: [-260, 120, Math.PI / 2], out: [-260, 165, -Math.PI / 2], bounds: [-700, -620, 700, 380] },
-    race1: { kind: 'race', name: 'Canyon Sprint', o: [X0 + GAP * 4, 0], sky: [17.8, 'clear'], ground: 'hills',
+    race1: { kind: 'race', name: 'Canyon Sprint', o: [X0 + GAP * 4, 0], sky: [16.3, 'clear'], ground: 'hills',
       in: [-150, 95, Math.PI / 2], out: [-150, 140, -Math.PI / 2], bounds: [-400, -300, 1400, 1950] },
     race2: { kind: 'race', name: 'Poway Speedway', o: [X0 + GAP * 5, 0], sky: [12.4, 'sunny'], ground: 'flat',
       in: [-120, 300, Math.PI / 2], out: [-120, 345, -Math.PI / 2], bounds: [-700, -420, 700, 520] },

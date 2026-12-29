@@ -763,16 +763,25 @@ Tried out on paper, steel and clay. Nothing here adds blood or wounds; what a hi
 ### Kirkham Raceway's tracks (`src/games/tarmac.js`, `land.js`, `trackside.js`, `pits.js`)
 
 - The road first. It is old asphalt laid in lanes, in stretches of different ages: sun-bleached, newer and darker, cut open and
-  filled again, its joints and cracks run with tar. Over that lies the racing: a dark, shiny band of rubber on the line the cars
-  take, darkest where they brake and lean, locked-up tyre marks ending at the corners, crumbs of rubber and dust off the line,
+  filled again, its joints and cracks run with tar. Over that lies the racing: a dark, dull band of rubber on the line the cars
+  take (never wet: nothing on a dry road mirrors the sky), darkest where they brake and lean, locked-up tyre marks ending at the corners, crumbs of rubber and dust off the line,
   dirt dragged in at the edges. White edge lines and red and white kerbs, the paint worn through where tyres run.
 - Round it the back country: straw-coloured dry grass, bare tan ground along the edge where cars have run wide, raked gravel
   outside the tight corners, grey-green brush further off, golden hills with dark chaparral behind. Green only where someone waters:
-  the strip before the pits. Never a lawn all over.
+  the strip before the pits. Never a lawn all over, and even that strip
+  goes to straw in places. Far off the brush closes up; the plain is never hazier than the hills behind it, or it reads as a lake.
 - One ground, never two: nothing is drawn under the road, and the land's own mesh stops where the strip beside the road begins.
 - Concrete walls in 4 m pieces, scuffed by tyres at the corners; a catch fence where people stand behind; boards of the town's
   own made-up firms. The pits: white walls, a red roof, team colours one to a bay.
 - Things that move are few and far: flags, balloons over the hills, marshals, the crowd.
+- The stands: steel columns behind the last row, a rail before the first, the raceway's own cloth along the front, faded and dusty.
+  People have round limbs, hands and shoes, near and far; everyday clothes, white, grey and denim as often as a colour.
+
+### Things to join in with (`src/outings/`)
+
+- They happen out in the world whether you come or not: a car broken down on the shoulder with its hazards on, a meet in a lot after
+  dark, bikes by the trail, fish in the lake. No marker in the air: you see the thing itself, a mark on the map, and a line of text at hand.
+- One small panel at the bottom while you do it, in the game's own type: a bar, a mark to hit, one line saying what to press.
 
 ## Poway High (`src/campus/`)
 

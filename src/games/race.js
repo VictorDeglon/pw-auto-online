@@ -31,7 +31,7 @@ export function createRace(api) {
   // ---- ground and backdrop
   const holes = buildTunnels(group, A, id === 'race0' ? '#3df2ff' : id === 'race1' ? '#7dff6a' : '#ff5d3d');
   const b = A.bounds, K = ctx.setKit, T = K && K.T && K.T.asphalt ? K.T : null; // (its scans; without them, plain colours)
-  horizon(group, (b[0] + b[2]) / 2, (b[1] + b[3]) / 2, 1900, id === 'race1' ? { lo: '#c4b29c', brush: '#574a35', grass: '#b08a55', seed: 7, h0: 70, h1: 300 } : { seed: id === 'race2' ? 23 : 11, h0: 40, h1: 210 });
+  horizon(group, (b[0] + b[2]) / 2, (b[1] + b[3]) / 2, 1900, id === 'race1' ? { brush: '#54492f', grass: '#b08f58', seed: 7, h0: 70, h1: 300 } : { seed: id === 'race2' ? 23 : 11, h0: 40, h1: 210 });
   { const pa = new THREE.Mesh(new THREE.PlaneGeometry(220, 130).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: concreteTex([16, 10], '#a29d93'), roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -1 })); pa.position.set(pad[0] - 40, 0.02, pad[1]); pa.receiveShadow = true; group.add(pa); }
 
   const N = S.closed ? n + 1 : n, side = (i, off) => { const k = i % n, [x, z] = P(k), t = Tn(k); return [x + t[1] * off, z - t[0] * off]; }; // +off: left of the direction of travel
@@ -68,11 +68,15 @@ export function createRace(api) {
   arch.visible = false; group.add(arch);
 
   // ---- grandstands with people: along the start straight (and the finish of the sprint), and on a couple of corners
-  const stands = [], seats = [], roofs = [], conc = new THREE.MeshStandardMaterial({ map: concreteTex([8, 1]), roughness: 0.95 });
+  const stands = [], seats = [], roofs = [], frame = [], band = [], conc = new THREE.MeshStandardMaterial({ map: concreteTex([8, 1], '#8f897e'), roughness: 0.95 });
   function stand(i, s, len, rows = 7) { // at sample i, on side s (+1 right of travel), facing the track
-    const [x, z] = side(i, s * (Math.max(tar.wallAt(i, -s), tar.wallAt(i - 5, -s), tar.wallAt(i + 5, -s)) + 6)), t = Tn(i % n), face = Math.atan2(-t[1] * s, t[0] * s), fx = Math.sin(face), fz = Math.cos(face), y = gnd(x, z);
-    for (let r = 0; r < rows; r++) stands.push({ x: x - fx * (r * 0.85 + 0.42), y: y - 0.3, z: z - fz * (r * 0.85 + 0.42), ry: face, sx: len, sy: 0.8 + r * 0.45, sz: 0.85 });
+    const [x, z] = side(i, s * (Math.max(tar.wallAt(i, -s), tar.wallAt(i - 5, -s), tar.wallAt(i + 5, -s)) + 6)), t = Tn(i % n), face = Math.atan2(-t[1] * s, t[0] * s), fx = Math.sin(face), fz = Math.cos(face); let y = -1e9, lo = 1e9; for (const k of [-0.5, -0.25, 0, 0.25, 0.5]) for (const q of [0, rows * 0.85]) { const g = gnd(x + fz * len * k - fx * q, z - fx * len * k - fz * q); y = Math.max(y, g); lo = Math.min(lo, g); } const deep = y - lo + 0.3; // (on a slope it stands on a base down to the lowest corner)
+    for (let r = 0; r < rows; r++) stands.push({ x: x - fx * (r * 0.85 + 0.42), y: y - deep, z: z - fz * (r * 0.85 + 0.42), ry: face, sx: len, sy: 0.5 + deep + r * 0.45, sz: 0.85 });
     roofs.push({ x: x - fx * rows * 0.43, y: y + 5.6 + rows * 0.45, z: z - fz * rows * 0.43, ry: face, sx: len + 1, sy: 0.3, sz: rows * 0.85 + 2 });
+    { const at = (r, f) => [x + fz * r + fx * f, z - fx * r + fz * f], back = -rows * 0.85 - 0.15, top = y + 5.6 + rows * 0.45, nb = Math.max(2, Math.round(len / 9)); // what holds the roof up: columns behind the last row, a raking beam over each; a rail before the first row
+      for (let k = 0; k <= nb; k++) { const r = (k / nb - 0.5) * (len - 0.6), [cx, cz] = at(r, back), lo2 = gnd(cx, cz) - 0.3, [mx, mz] = at(r, back / 2 + 0.3); frame.push({ x: cx, y: lo2, z: cz, ry: face, sx: 0.24, sy: top - lo2, sz: 0.3 }, { x: mx, y: top - 0.34, z: mz, ry: face, sx: 0.16, sy: 0.34, sz: rows * 0.85 + 1.4 }); }
+      for (let k = 0; k <= Math.round(len / 2.4); k++) { const [cx, cz] = at((k / Math.round(len / 2.4) - 0.5) * (len - 0.2), -0.05); frame.push({ x: cx, y: y + 0.5, z: cz, ry: face, sx: 0.05, sy: 1.02, sz: 0.05 }); } for (const h of [0.55, 1.0]) { const [cx, cz] = at(0, -0.05); frame.push({ x: cx, y: y + 0.5 + h, z: cz, ry: face, sx: len, sy: 0.05, sz: 0.05 }); }
+      for (let k = 0; k < Math.round(len / 10); k++) { const w = len / Math.round(len / 10), [cx, cz] = at(-len / 2 + (k + 0.5) * w, 0.03); band.push({ x: cx, y: y - Math.min(0.72, deep - 0.3) + 0.12 + (deep < 1 ? 0.3 : 0), z: cz, ry: face, sx: w, sy: deep < 1 ? 0.62 : 1.05, sz: 1 }); } }
     seats.push(...standSeats(x, z, len - 2, face, rows, { y0: y + 0.5, seed: i * 13 + s }).map(q => Object.assign(q, {})));
     rectPoly(o[0] + x - fx * rows * 0.43, o[1] + z - fz * rows * 0.43, len / 2 + 0.5, rows * 0.43 + 0.6, face, -10, 12);
     return [x, z];
@@ -82,6 +86,10 @@ export function createRace(api) {
   for (const [i, len] of plan) standAt.push(stand(Math.min(n - 1, i), sideAway(i), len));
   const trackside = createTrackside({ id, S, o, hw, gnd, group, tar, mask, open: (i, s) => towardPad(((i % n) + n) % n, -s), stands: plan.map(([i, len]) => ({ i: Math.min(n - 1, i), side: -sideAway(i), len })), solid: (x0, z0, x1, z1, w, top) => wallPoly(o[0] + x0, o[1] + z0, o[0] + x1, o[1] + z1, w, -20, top) });
   group.add(instanced(baseBox(1, 1, 1), conc, stands)); group.add(instanced(baseBox(1, 1, 1), new THREE.MeshStandardMaterial({ color: 0x2c3340, roughness: 0.6, metalness: 0.4 }), roofs));
+  group.add(instanced(baseBox(1, 1, 1), new THREE.MeshStandardMaterial({ color: 0x4a5058, roughness: 0.55, metalness: 0.45 }), frame));
+  group.add(instanced(new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0), new THREE.MeshStandardMaterial({ roughness: 0.8, map: canvasTex(1280, 134, (g, w, h) => { // the raceway's own cloth along the front, sun and dust in it
+    g.fillStyle = '#e6dfcd'; g.fillRect(0, 0, w, h); g.fillStyle = '#8e2a22'; g.fillRect(0, 0, w, h * 0.1); g.fillRect(0, h * 0.9, w, h * 0.1); for (let i = 0; i < 8; i++) for (let j = 0; j < 4; j++) if ((i + j) % 2) { g.fillStyle = '#26241f'; g.fillRect(24 + i * 20, h * 0.1 + j * h * 0.2, 20, h * 0.2); } g.fillStyle = '#8e2a22'; g.textBaseline = 'middle'; g.textAlign = 'center'; g.font = `400 ${h * 0.56}px Anton, Impact, sans-serif`; g.fillText('KIRKHAM RACEWAY', w * 0.42, h * 0.52, w * 0.46); g.fillStyle = '#3b3a35'; g.font = `600 ${h * 0.27}px "Barlow Condensed", Arial Narrow, sans-serif`; g.fillText('POWAY, CALIFORNIA', w * 0.81, h * 0.52, w * 0.27);
+    const d = g.createLinearGradient(0, 0, 0, h); d.addColorStop(0, 'rgba(120,96,64,.05)'); d.addColorStop(1, 'rgba(110,84,52,.42)'); g.fillStyle = d; g.fillRect(0, 0, w, h); for (let i = 0; i < 26; i++) { g.fillStyle = `rgba(90,70,48,${0.04 + 0.08 * ((i * 37) % 10) / 10})`; g.fillRect((i * 173) % w, 0, 2 + (i % 5) * 4, h); } }) }), band, { cast: false }));
   const crowd = createCrowd(seats, { seed: 41 + id.charCodeAt(4), parent: group });
   // the board, past the stand across from the pits, facing the grid; banners
   const screen = createScreen({ w: 16, h: 9, title: 'FASTEST TIMES', sub: `${A.name.toUpperCase()} · ${S.laps ? S.laps + ' LAPS' : 'POINT TO POINT'} · ALL-TIME`, accent: '#3df2ff' });
