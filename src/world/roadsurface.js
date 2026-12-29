@@ -693,7 +693,7 @@ export class RoadSurface {
     return j0 < 0 ? null : this._near(j0, x, z, out || o);
   }
   // nothing laid at (x, z), though onRoad has it on a road
-  bareAt(x, z, m = 0) { const q = this.query(x, z); if (!q) return false; if (!this.bare(q)) return this._unlaid(q, x, z); if (this.inFillet(x, z) || this.fillAt(x, z)) return false; const o = this.laidBy(x, z, this._ql2 || (this._ql2 = {})); return !o || o.d > this.hw(o.road, o.s) + this.sw[o.road] + m || this._unlaid({ ...o }, x, z); }
+  bareAt(x, z, m = 0) { const q = this.query(x, z); if (!q) return false; if (!this.bare(q)) return this._unlaid(q, x, z); if (this.inFillet(x, z) || this.fillAt(x, z) || this._curls(q.road, q.s, x, z, this.sw[q.road] + m)) return false; const o = this.laidBy(x, z, this._ql2 || (this._ql2 = {})); return !o || o.d > this.hw(o.road, o.s) + this.sw[o.road] + m || this._unlaid({ ...o }, x, z); }
   // where q's road has nothing laid and no other has: beside it where its walk is left out (for a corner, a median), a sliver between two streets too narrow for one; and outside the
   // bend where it goes on in another piece at an angle, both cut off square (j0, j1: the seams that aren't, lanes.js). You stood on a walk, or a road, that isn't there
   _unlaid({ road: i, s, d, cx, cz, tx, tz }, x, z) {
@@ -702,7 +702,13 @@ export class RoadSurface {
     if (!gone(i, { x, z, s, cx, cz, tx, tz }) && (d <= this.hw(i, s) + EDGE || !this.curb[i] || !cut(i, s, (x - cx) * -tz + (z - cz) * tx))) return false;
     if (this.medianAt(x, z) || this.inFillet(x, z) || this.fillAt(x, z) || this.pocketAt(x, z) || this._inWedge(x, z)) return false;
     const o = this._qu || (this._qu = {}); for (const j of this._stripsBy(x, z) || []) { if (j === i) continue; this._near(j, x, z, o); const w = this.hw(j, o.s); if (!gone(j, o) && (o.d <= w + EDGE || (o.d <= w + this.sw[j] + 3 && !cut(j, o.s, (x - o.cx) * -o.tz + (z - o.cz) * o.tx)))) return false; } // (3: behind another street's walk lies its shelf)
-    return true;
+    return !this._curls(i, s, x, z, EDGE);
+  }
+  // does road i lie over (x, z) with an earlier stretch of its own, where it curls round past its own end (s: that end)? w: how far out from its asphalt still counts
+  _curls(i, s, x, z, w) {
+    const p = this.roads[i][3], L = this.len[i], n = p.length; if (!(L > 1) || n < 8 || (s > 0.5 && s < L - 0.5)) return false;
+    for (let d = s > 1 ? -2 : 2, k = d < 0 ? n - 2 : 0, run = 0; k + d >= 0 && k + d < n && run < 120; k += d) { const dx = p[k + d] - p[k], dz = p[k + d + 1] - p[k + 1], l = hyp(dx, dz); if (!l) continue; const t = ((x - p[k]) * dx + (z - p[k + 1]) * dz) / l; if (t >= 0 && t <= l && Math.abs((x - p[k]) * dz - (z - p[k + 1]) * dx) / l <= this.hw(i, d < 0 ? L - run - t : run + t) + w) return true; run += l; }
+    return false;
   }
   // in the wedge a corner fills: its gutter, the walk that goes round it and the ground behind, which is drawn from that walk's height
   _inWedge(x, z) {
