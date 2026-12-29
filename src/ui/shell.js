@@ -3,6 +3,7 @@
 //   ready()                 the world is built
 //   startOffline()          free roam
 //   arrive                  the way into the world (src/arrival.js): the cover, the place you'll stand, control
+//   film                    the film before the game (src/story/opening.js); none: the loading screen and the cover as they are
 //   playing(), resume()     a game is under way behind the menu; back to it
 //   gone()                  a join was called off or failed: if the game behind the menu was on a server it left, it's over
 //   startOnline(sid, name)  joined: drop into the world as that player (the account's name; on Firebase, the one typed)
@@ -68,13 +69,13 @@ function bootButton(text, fn) {
 const bootKey = e => { if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); $('bootgo').onclick(); } };
 function bootLeave(scr) { removeEventListener('keydown', bootKey); picked = null; $('boot').classList.add('out'); setTimeout(() => { if (!picked) $('boot').hidden = true; }, 650); if (!H.ready()) bar('menuload'); showMenu(scr); }
 function bootOpen() { const sid = wish.get(); bootButton(sid ? `Join ${serverName(sid)}` : 'Enter Poway', () => { bootLeave(sid ? 'online' : undefined); if (sid) joinWish(sid); }); }
-export function whenBuilt(go) { // true: it's there. false: go is kept for when it is
+export function whenBuilt(go, straight = true) { // true: it's there. false: go is kept for when it is, and the film runs over the loading screen meanwhile (straight: nothing is asked before you're in)
   if (H.ready()) return true;
-  const scr = screen; hideMenu(); picked = { go, scr }; bar('bootbar'); $('boot').hidden = false; $('boot').classList.remove('out'); bootButton('Back to menu', () => bootLeave(scr)); return false;
+  const scr = screen; hideMenu(); picked = { go, scr }; bar('bootbar'); $('boot').hidden = false; $('boot').classList.remove('out'); const back = () => { if (H.film) H.film.drop(); bootLeave(scr); }; bootButton('Back to menu', back); if (straight && H.film) H.film.early('Building Poway', { back, bar: $('bootload') }); return false;
 }
 export function bootDone(msg) {
   bootProgress(1, msg); clearInterval(tipTimer); bootLabel('Ready'); warmUp(); // loading is over: get the connection ready while the player looks up
-  if (picked) { const p = picked; bootLeave(p.scr); setTimeout(p.go, 0); }
+  if (picked) { const p = picked; bootLeave(p.scr); setTimeout(() => { p.go(); if (H.film && !H.arrive.on) H.film.drop(); }, 0); } // (it didn't lead straight in: something is asked first)
   else if (!$('menu').hidden) { setTimeout(() => { $('menuload').hidden = true; }, 2500); H.arrive.aim(screen === 'online' ? 'online' : 'solo'); }
 }
 export function bootFail(msg) { $('loadmsg').textContent = msg; clearInterval(tipTimer); bootLabel('Stopped'); }
@@ -103,6 +104,7 @@ async function joinWish(sid) {
 
 // ---------------------------------------------------------------- main menu
 export function showMenu(scr) {
+  if (H && H.film) H.film.prep(); // (the loading screen has had its turn)
   $('menu').hidden = false; $('menu').style.display = ''; $('menu').classList.toggle('over', !!(H && H.playing && H.playing()));
   updateOnlineSub(); warmUp();
   open(scr || (H && H.ready() ? null : null));
@@ -184,7 +186,7 @@ function updateOnlineSub() { const tot = Object.values(counts).reduce((a, b) => 
 // signed in to one is asked to sign in or create one first (src/ui/account.js). On Firebase there are no accounts,
 // so the name box below asks for a name each time.
 async function pickServer(sid) {
-  if (joining || !whenBuilt(() => pickServer(sid))) return; // one at a time: a second click changes nothing
+  const me = ACCOUNT && ACCOUNT.info(); if (joining || !whenBuilt(() => pickServer(sid), !!me && (!!me.login || !me.loaded))) return; // one at a time: a second click changes nothing
   if (NET.server === sid && NET.connected && H.playing && H.playing()) { H.resume(); return; } // already there: back to the game
   if (!ACCOUNT) { askName(sid); return; }
   const a = ACCOUNT.info(); if (a.login) { joinAs(sid, a.username); return; }

@@ -6,12 +6,12 @@
 //   to the sun       a short ray for the shadow no map is fine enough for: a kerb's nose, a wiper, a leaf on the ground. Only where the map says the sun shines
 //   the mirror       on what is smooth (patchMirrors: a material tells how smooth in the picture's fourth channel): the street that is really there, lamps and all
 // What isn't in the picture can't be hit: then the sky map's reflection and light stay as they were.
-//   patchMirrors(THREE)   once, before materials compile        const RAYS = createRays(THREE, pass, sm, { n })      n: taps for sky and bounce
+//   patchMirrors(THREE)   once, before materials compile (a material with defines.NO_MIRROR stays out: too small a thing for half-size rays, like a pair of glasses)        const RAYS = createRays(THREE, pass, sm, { n })      n: taps for sky and bounce
 //   RAYS.render(rt, colour, camera, size, { light, sunDir, on })   -> sets RAYS.gi, RAYS.sun, RAYS.mirror (targets; half size)
 export function patchMirrors(THREE) {
   const C = THREE.ShaderChunk; if (C.opaque_fragment.includes('mirror')) return;
   C.opaque_fragment += `
-#if defined( OPAQUE ) && defined( STANDARD ) // how smooth it is, for the mirror rays (src/rays.js): 2 and its roughness
+#if defined( OPAQUE ) && defined( STANDARD ) && ! defined( NO_MIRROR ) // how smooth it is, for the mirror rays (src/rays.js): 2 and its roughness
 	{ float mirror = material.roughness;
 	#ifdef USE_CLEARCOAT
 		if ( material.clearcoat > 0.5 ) mirror = material.clearcoatRoughness;

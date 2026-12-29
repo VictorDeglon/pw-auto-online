@@ -5,8 +5,9 @@ control. One owner runs it, whatever you picked: `src/arrival.js`.
 
 ## The one path
 
-1. **The click.** The cover comes up at once ("Joining Asgard", "Loading Poway") with a **Back** button after a second;
-   Escape does the same. A second click, or a click on another server, changes nothing while one is under way.
+1. **The click.** The film before the game starts at once (below), or the plain cover where there is no film ("Joining Asgard",
+   "Loading Poway", a **Back** button after a second). Escape goes back from either. A second click, or a click on another server,
+   changes nothing while one is under way.
 2. **Two things at the same time**, behind the cover: the room is joined, and the ground where you'll stand is built.
    Your place goes along with the request for the room, so the others see you where you arrive and nowhere before.
 3. **You're put down**: where you last were in that kind of game, or at the front gates of Poway High the first time.
@@ -15,6 +16,24 @@ control. One owner runs it, whatever you picked: `src/arrival.js`.
 4. **A few frames are drawn behind the cover**, so what they have to load doesn't stutter in your face.
 5. **The cover lifts** over 0.3 s, the camera settles in behind you over 0.9 s (not with reduced motion), and you have
    control 0.2 s in. Until then keys do nothing and nothing can hurt you.
+
+## The film before the game
+
+`src/story/opening.js` plays it in the cover's place, every time, from its start: its first picture is the menu's own. The world is built
+behind it, and `src/arrival.js` waits for its story to be told (`cover.done()`, 14.35 s in) before step 5, so you have control inside
+fifteen seconds of the click. In detail:
+
+- **The world isn't ready yet:** the last picture, the town's sign, comes slowly nearer for as long as it takes. After 3.5 s it says what it's
+  waiting for, with a **Back** button. You never see a half-built world.
+- **A click before the town is built** (the menu opens early): the film starts over the loading screen, and the way in takes it over where it
+  is. If it has to hold, the loading bar is at its foot. A server that asks for an account first keeps the plain loading screen.
+- **No film:** less motion asked for, a browser that can't play it, or a line too slow to have it within 2.5 s of the click: the plain cover.
+- **Sound:** the game's own goes down in 0.35 s and comes back over 2.2 s; the film's follows the volumes in Settings.
+- **The mouse** is taken on the click: fifteen seconds later the browser would want a fresh one. Letting go of it (Escape) is Back.
+- The files are `assets/film/opening-*`; the page fetches the one that fits the screen once the menu is there. They are made by
+  `tools/story/film` (the coast road in Node, the range in a page, `sound.py`, `join.sh`).
+
+`node tools/story/openingview.mjs --film assets/film/opening-1080.webm` tries all of this with the real arrival on a small page, half a minute.
 
 What starts before the click: at the end of loading the page signs in and opens its connection; opening the server list
 starts the ground where an online game begins; pointing at a server warms up its room.
@@ -28,7 +47,7 @@ starts the ground where an online game begins; pointing at a server warms up its
 | **Back again** | Already signed in: pick a server and you're in, where you last were. |
 | **Signing in on another computer** | The account's save is loaded, which starts the page again. It remembers the server you picked: the start button says "Join Asgard". The same save as this browser's needs no restart. |
 | **A friend's link** | `?join=asgard` (silverwood, elysium, asgard, avalon, vaeloria). The start button says "Join Asgard". |
-| **While the world is still loading** | The loading screen covers the menu, so nothing can be picked too early. A link or a remembered server joins as soon as it lifts. |
+| **While the world is still loading** | The menu is there early. What you pick starts by itself once the town is built, with the film running meanwhile; **Back to menu** lets go of it. |
 | **The connection drops** | You stay where you are and the chat says so. It tries at once, then every 1.4 to 5 s, and right away when the computer is online again. Whoever left meanwhile is gone when you're back. |
 | **It stays down** | After 45 s you're at the server list, with the reason. Pick a server and you're back where you were. |
 | **Main menu** | At once, also when the server isn't answering. Your place is kept, separately for solo and online. |
@@ -45,6 +64,7 @@ starts the ground where an online game begins; pointing at a server warms up its
 | The ground where you'll stand | 12 s, then 6 s for the front gates | the front gates, and a message |
 | Your own look | 2.5 s | in anyway; it's put on when it arrives |
 | The first frames | 2.5 s | in anyway |
+| The film before the game | its story is told at 14.35 s; 40 s at the very most | in anyway |
 | Another player's look | 2.5 s | a stand-in until it's there |
 | Player counts in the list | 6 s | "The game server isn't answering. Trying again…" |
 | Leaving a room | none: it goes on in the background | |
