@@ -178,11 +178,12 @@ ${THREE.ShaderChunk.lights_fragment_maps.replace(/getIBLRadiance\(\s*geometryVie
   }
 #endif`;
   // the sun (the first lamp far off) is followed through the cells: soft where the gun shades itself
-  const LF = THREE.ShaderChunk.lights_fragment_begin.replace(/getDirectionalLightInfo\(\s*directionalLight,\s*directLight\s*\);/, m => m + `
-#if UNROLLED_LOOP_INDEX == 0
+  // (three's own loop over the suns counts them; the shadows' code for one or two maps, src/cascades.js, names the first outright and has no count to ask for: asked there, the shader doesn't compile and the gun isn't drawn)
+  const SELF = `
 		{ vec3 ld = normalize((vec4(directLight.direction, 0.0) * modelViewMatrix).xyz), l0 = gP + gN * 0.0034; float s = 1.0, d = 0.004; if (dot(gN, ld) > 0.0) for (int i = 0; i < 7; i++) { s *= 1.0 - smoothstep(0.25, 0.85, gCell(l0 + ld * d, float(i) * 0.24)); d *= 1.5; } directLight.color *= s; }
-#endif
-`);
+`, LF = THREE.ShaderChunk.lights_fragment_begin.replace(/directionalLights\[\s*(\w+)\s*\];\s*getDirectionalLightInfo\(\s*directionalLight,\s*directLight\s*\);/g, (m, i) => m + (i === '0' ? SELF : `
+#if UNROLLED_LOOP_INDEX == 0${SELF}#endif
+`));
 
   let blocks = 0; const mats = new Map(), USE = [0.42, 0.3, 0.56, 0.36, 0.5, 0.66, 0.24, 0.47];
   const black = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); black.needsUpdate = true; const seen = { uLast: { value: black }, uLastK: { value: new THREE.Vector4() }, uRoom: { value: new THREE.Vector4() }, uHold: { value: new THREE.Vector4() }, uRoomM: { value: new THREE.Matrix4() }, uRoomC: { value: [new THREE.Color(), new THREE.Color(), new THREE.Color()] }, uRoomL: { value: Array.from({ length: 6 }, () => new THREE.Vector4()) } };
@@ -194,7 +195,7 @@ ${THREE.ShaderChunk.lights_fragment_maps.replace(/getIBLRadiance\(\s*geometryVie
     m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 1 }); m.name = 'gun'; if (fine) m.defines.GUN_FINE = 1; m.userData.patina = { style: 'none' }; m.envMapIntensity = 1.25;
     const u = m.userData.u = { uTab: { value: table(fin) }, uSheet: { value: sheet }, uUse: { value: new THREE.Vector4(USE[copy & 7], copy * 0.73, copy * 1.31, copy * 0.41) }, uHot: { value: 0 }, uFoul: { value: 0 }, uSelf: { value: self(fin) }, uVox: { value: vox.tex }, uVoxAt: { value: vox.at }, uVoxN: { value: vox.n }, ...seen };
     m.onBeforeCompile = s => { Object.assign(s.uniforms, u); s.vertexShader = s.vertexShader.replace('#include <common>', PV).replace('#include <begin_vertex>', MV); s.fragmentShader = s.fragmentShader.replace('#include <common>', PF).replace('#include <normal_fragment_maps>', MF).replace('#include <lights_fragment_begin>', LF).replace('#include <lights_fragment_maps>', RF()).replace('#include <lights_physical_pars_fragment>', GD).replace('#include <aomap_fragment>', AF); };
-    m.customProgramCacheKey = () => 'gun-finish-13' + (fine ? 'f' : ''); mats.set(k, m); return m;
+    m.customProgramCacheKey = () => 'gun-finish-14' + (fine ? 'f' : ''); mats.set(k, m); return m;
   }
   // once a frame: what is on the screen (POST.R.last, the frame before) and the camera it was seen with; null: nothing
   function see(last, cam, k = 0.85) { const K = seen.uLastK.value; if (!last || !cam) { K.x = 0; return; } seen.uLast.value = last.tex; const e = cam.projectionMatrix.elements; K.set(last.k, e[0], e[5], k); }
