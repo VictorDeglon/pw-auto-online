@@ -135,6 +135,26 @@ road with `coastlevels.mjs --line`, `EASE` is where our level ground ends, and b
 or a low wall where there is no room. The map's streets out to the piers end at `EASE`; `DRIVES` go on from there as asphalt between flush bands.
 After Harbor Drive changes, measure `STREET` again.
 
+### South of the carrier
+
+`southline.js` holds the numbers of this shore, from the carrier's stern to the convention centre: the edge as one line (`at(s, d)`: metres along
+it, metres inland; `edge(x, z)` the other way round), the marks where one stretch ends (`MARK`), what the walk is laid with (`WALKS`), and what is
+levelled (`MOLE`, `VILLAGE`, `EASTSIDE`). What asks for a height gets it from there: the ground under it, the bed in front, streets that run on the
+mole (`onMoleWay`: the level stored for them lay half a metre too low), and which mapped houses are left out because one of ours stands there.
+
+| file | what it builds |
+| --- | --- |
+| `rockshore.js` | the bank of loose rock (scanned stones near, one mesh far), kerbs, walk, rail, lamps |
+| `village.js` | 27 shops and the mole's three houses, cut from their mapped outlines (`COTS`), one of five ways of building each; signs, awnings, tubs, lanes |
+| `carousel.js` | a pavilion and 34 carved horses that turn; the horses are made by `tools/world/coasthorse.mjs` |
+| `tunaharbor.js` | the fishing mole: docks, pier, 16 work boats, nets, traps, market, car park, the restaurant's court and deck, the park |
+| `housemat.js` | field stone with depth |
+
+A boat is one function of its length, its sort (troller, seiner, crabber) and its colours; `FLEET` says where each lies. The hull is a skin over
+stations (`skin` in `museum.js`), so whatever is fixed to it asks `onSkin` for its place. The big restaurant stands half over the bank, as the map
+has it, on piles; the bay walk stops on either side and goes round by the court. Nets are one draped skin whose meshes the finish shader draws (`net`).
+Every name on a boat, a sign and the memorial is made up.
+
 ## Trails and bones
 
 Three ways down the bluffs, each from OpenStreetMap's line (© OpenStreetMap contributors, ODbL), baked into

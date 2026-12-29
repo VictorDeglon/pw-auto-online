@@ -4,10 +4,10 @@
 //                               and whether the street lies on ground we have levelled: then its stored heights are not used
 //   cutGrades(read, lens, from, raw)      read(lens) -> { given, levels } or null: readGrades for the streets as the map has them; lens: the lengths of the streets as they are now, the tile's own first;
 //                               from: for each of its own [the map's street, a, b]; raw: the lengths of the map's streets, straight from point to point
-import { onForecourt } from './quayline.js';
+import { onForecourt } from './quayline.js'; import { onMoleWay } from './southline.js';
 const STEP = 3;
 export const lengthOf = p => { let L = 0; for (let k = 0; k + 3 < p.length; k += 2) L += Math.hypot(p[k + 2] - p[k], p[k + 3] - p[k + 1]); return L; };
-export function place(p, q) { const L = lengthOf(p) || 1, at = (x, z) => { let b = 1e9, w = 0, s = 0; for (let k = 0; k + 3 < p.length; k += 2) { const dx = p[k + 2] - p[k], dz = p[k + 3] - p[k + 1], l = Math.hypot(dx, dz), t = l ? Math.max(0, Math.min(1, ((x - p[k]) * dx + (z - p[k + 1]) * dz) / (l * l))) : 0, d = Math.hypot(p[k] + dx * t - x, p[k + 1] + dz * t - z); if (d < b - 1e-6) { b = d; w = s + l * t; } s += l; } return w / L; }, a = at(q[0], q[1]), b = at(q[q.length - 2], q[q.length - 1]); return [a, a <= b ? b : 1, onForecourt(p)]; } // (a ring closes where it began)
+export function place(p, q) { const L = lengthOf(p) || 1, at = (x, z) => { let b = 1e9, w = 0, s = 0; for (let k = 0; k + 3 < p.length; k += 2) { const dx = p[k + 2] - p[k], dz = p[k + 3] - p[k + 1], l = Math.hypot(dx, dz), t = l ? Math.max(0, Math.min(1, ((x - p[k]) * dx + (z - p[k + 1]) * dz) / (l * l))) : 0, d = Math.hypot(p[k] + dx * t - x, p[k + 1] + dz * t - z); if (d < b - 1e-6) { b = d; w = s + l * t; } s += l; } return w / L; }, a = at(q[0], q[1]), b = at(q[q.length - 2], q[q.length - 1]); return [a, a <= b ? b : 1, onForecourt(p) || onMoleWay(p)]; } // (a ring closes where it began)
 export function cutGrades(read, lens, from, raw) {
   const own = from.length, L = raw.slice(); from.forEach(([i, a, b], k) => { if (a === 0 && b === 1) L[i] = lens[k]; }); const G = read([...L, ...lens.slice(own)]); if (!G) return null;
   const given = [], levels = {}, off = own - raw.length;
