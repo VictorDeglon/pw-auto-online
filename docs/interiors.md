@@ -57,6 +57,7 @@ What is different on purpose: the real fronts carry people's names, ours say CIT
 
 **Guessed**, because no plan or photograph of it is public: everything inside. A public lobby, a counter behind glass with records at work beyond it, a room for reports and one for interviews, as published guides for such stations have them. The rest is staff's and can't be reached.
 The story uses its front and the yard behind it (`src/story/places.js`: `sheriff`, `impound`): both stay open.
+What can be done there: give the room a `trade` in its list (`publicroom.js` hands it on with the rest `errands.js` asks for) and mark the counter with `K.spot('civic', x, z)` on the public's side. A `K.till` has its far side, where the clerk stands (`staff.js`), at its own +z: `ringinside.mjs` says so when somebody would stand among the public, or can't get to a spot.
 A near window of the shell (`P.win`) builds a little box of a room behind its pane, which doesn't fold away when the real room opens: give it `nook: 0`.
 
 ## The camera in narrow places
