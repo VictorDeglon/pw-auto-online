@@ -17,7 +17,8 @@ Matched against it on 29 December 2026: 884 named places in and round Poway, lai
 | Sheriff's station | `towns/old-poway` | shell, a porch with glass doors | **front, porch and planted court; lobby, report room, interview room, their layout guessed** (29 December 2026) |
 | Fire station 1 | `towns/old-poway` | shell, and a wrong one: its bays faced north, and it had a tower | **turned round after the aerial, its apron, court and yard; the engines' hall with its own roll-up door, the lobby; the watch room behind the counter is seen, not entered; what stands where is guessed** (29 December 2026) |
 | The ten-screen cinema on Community Road | `towns/old-poway` | shell | being built (29 December 2026) |
-| Post office, the small theater on Poway Road, heritage museum | | not checked yet | |
+| Post office on Midland Road | `towns/old-poway` | shell, and a wrong one: a supermarket's tall front | **front, porch with its boxes, roof, belfry and court after photographs and the aerial; the customers' room, its place and windows true, what stands in it guessed** (29 December 2026) |
+| The small theater on Poway Road, heritage museum | | not checked yet | |
 
 ## Businesses
 
@@ -71,6 +72,15 @@ A near window of the shell (`P.win`) builds a little box of a room behind its pa
 - **Guessed**: every colour, the signs, the canopy, where each thing stands inside, the crew's names (nobody's). No photograph of the front was found, and no plan of this building is public.
 - **The road lies about 80 cm below the bays' floor**: the apron is one plane falling 4.5 %, so there is no step at any door; the lobby's floor lies 20 cm lower than the hall's.
 - **A roll-up door** in the room kit: `door.roll` = its number of panels (`roomKit` in `publicroom.js`). It opens for somebody on foot within 6 m, not for a car.
+
+## Post office: what it was measured from
+
+`postoffice.js` (outside, porch, court), `postroom.js` (the customers' room), both in `src/world/towns/old-poway`.
+
+- **The outline and the roof** (a skirt of metal round a flat roof with 6 by 4 skylights), the belfry's place, the court with its two planters and the slanted parking are off the USGS aerial (public domain).
+- **The front** is measured from three public photographs of 2010 and 2012 on waymarking.com, looked at and not copied: eleven gaps of 2.44 m between twelve piers of slump block, which gates stood open, a rafter every 1.22 m, the lettering's style. That page also says where things are: the customers' room is small and in the north-east corner, the rest of the front is a porch behind a fence, with the boxes in it.
+- **Counter and writing desks** follow the federal rules for public counters (Access Board, ABA 904 and 902.3): a stretch no higher than 91 cm, writing tops between 71 and 86 cm.
+- **Guessed**: how deep the porch is (4 m), which boxes hang where, everything that stands in the customers' room, the west side. The plaque by the name and the weathervane are ours.
 
 ## The camera in narrow places
 
