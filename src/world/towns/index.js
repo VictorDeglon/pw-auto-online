@@ -13,6 +13,9 @@
 //     lots: [[x, z, ...], ...]                                  parking lots the map hasn't got: paved, striped, planted and parked in for you
 //     stand: [[x, z, ...], ...]                                 what stands in a mapped lot without being a footprint (pumps, an arcade): nothing is laid there
 //     land: [{ box, h(x, z, h, natural) -> height, own(x, z): 0 to 1, where the road beside it doesn't level the ground (14 m of shelf, 16 to ease out) }], lakes: [{ p, y, name }]   ground and water the elevation data has never heard of
+//     dug: [{ box: [x0, z0, x1, z1], at(x, z, land) -> height or null, wet(x, z) -> the water's level or null, holes: [[x, z, long, wide, turn], ...] }]   ground of your own under the town's: a pool, a skate park's bowls. Feet, wheels
+//                     and the camera stand on at() (null: the town's ground; land(x, z): how high that is), the ground is cut out over holes (no more than two of them in any 16 m), wet() is waded and swum in
+//     dry: [[x0, z0, x1, z1], ...]                              no pool in here, whatever the air photo's blue looked like (a shade sail, a blue court)
 //     clear: [[x0, z0, x1, z1, ...], ...]                       ground you have built on or paved, as polygons: no trees, grass or litter there
 //     plants(add, U)  the core's plants somebody put in a certain place: add(species, x, z, height in metres)
 //     paint(P)        the ground as people have worn it (src/nature/paint.js), blades and earth alike: P.brush([x, z, x, z, ...], radius in metres,
@@ -25,6 +28,7 @@
 //     from y to y2 along dir [x, z]; you step up onto it from up to 0.7 m below, and walk under one that is higher. water(wx, wz) -> { d: metres from the waterline, under 0 in it, y: its level } or null,
 //     solid(flat, y0, y1, deck) gives back a handle (deck: only in the way of who stands between y0 - 1.2 and y1: a room with a floor over it): cut(handle, { cx, cz, ux, uz, hu, hv }) opens a gap in it for whoever walks in (null where nobody can) -> a function that shuts it; unsolid(handle). floor gives back its piece: change its y and it carries
 //     you along (an elevator); unfloor(piece). room({ inside(x, z, y), lo, hi: its floor and ceiling, slope: true when its floor climbs, view(x, z, y): where in it the camera may be }) keeps the camera in a room of yours -> a function that ends it. sound(kind, x, y, z): shopdoor, bell, latch (townSound in index.html)
+//     spot(what, x, y, z): something can be done here, out of doors, in world coordinates: 'pump', 'atm', 'vend' (SPOT in src/world/errands.js). A room with what it takes there (room, P, trade, store, fy: as interiors.js has) gets its errands too, and somebody behind its till (staff.js)
 //     who() -> { x, y, z, car }: the player (each's `you` is the eye you see through, metres behind)
 //     each(fn): fn(dt, night, you) every frame while it stands } ; may be a generator (function*): a yield is a breath between frames.
 // One mesh a material for a whole place (merge, or instances), nothing drawn past r, textures shared through K: docs/ARCHITECTURE.md has the budget.
@@ -33,6 +37,10 @@ import oldPoway from './old-poway.js'; import tracts from './tracts.js'; import 
 
 export const TOWNS = [oldPoway, tracts, north, ring, coast, city];
 const inside = (T, x, z) => { for (const b of T.boxes || []) if (x >= b[0] && x < b[2] && z >= b[1] && z < b[3]) return true; return false; };
+const boxed = (q, x, z) => x > q[0] && z > q[1] && x < q[2] && z < q[3]; let DUG = null, DRY = null; const dugs = () => DUG ||= TOWNS.flatMap(T => T.dug || []);
+export const townDug = (x, z, land) => { for (const q of dugs()) if (boxed(q.box, x, z)) { const h = q.at(x, z, land); if (h !== null) return h; } return null; }; // ground of a town's own, under the town's: its height, or null
+export const townWet = (x, z) => { for (const q of dugs()) if (q.wet && boxed(q.box, x, z)) { const h = q.wet(x, z); if (h !== null) return h; } return null; }; // the level of the water in it, or null
+export const townHoles = () => dugs().flatMap(q => q.holes || []), townDry = (x, z) => (DRY ||= TOWNS.flatMap(T => T.dry || [])).some(q => boxed(q, x, z));
 let BY = null; const byRegion = id => (BY ||= new Map(TOWNS.flatMap(T => (T.regions || []).map(r => [r, T])))).get(id) || null;
 const APART = [[100, -5300, 1900, -3600]]; // Poway High and Espola Road (zone 1): built in the shared files, no town's
 export const townAt = (x, z) => APART.some(b => x >= b[0] && x < b[2] && z >= b[1] && z < b[3]) ? null : inNorth(x, z) ? ring : TOWNS.find(T => inside(T, x, z)) || byRegion(regionAt(x, z).id); // a box first (Poway's zones), else the neighbourhood's name
@@ -58,6 +66,7 @@ export function townFar(B, put, y0, ground) { const Y = B.yard; if (Y && Y.own &
 export const townBlocks = () => Object.assign({}, ...TOWNS.map(T => T.blocks ? T.blocks() : {}));
 export const townThings = () => TOWNS.flatMap(T => T.things || []); // things of src/world/streetmodels.js in a set place, [[model, x, z, turn, { tint, s, y }], ...]
 export const townLots = () => TOWNS.flatMap(T => T.lots || []); // parking lots the map hasn't got, [[x, z, ...], ...]
+export const townDealers = () => TOWNS.flatMap(T => T.dealers || []); // car lots a town has built where a car can be bought, [{ name, at: [x, z, turn], pad: [x, z], exit: [x, z, turn] }, ...] (yard in src/dealers.js)
 export const townPools = () => TOWNS.flatMap(T => T.pools || []); // swimming pools the map has not got, [[x, z, length, width, turn], ...]: dug and filled like the rest
 export const townStands = () => TOWNS.flatMap(T => T.stand || []); // what stands in a mapped lot without being a footprint, [[x, z, ...], ...]: no stall, island or lamp there
 export const townRebuilt = () => TOWNS.flatMap(T => T.rebuilt || []);
@@ -67,9 +76,10 @@ const rng = s => () => (s = Math.imul(s ^ s >>> 15, 0x2c1b3c6d) + 0x9e3779b9 | 0
 export function createTowns(E) {
   const { THREE, scene } = E, P = []; let job = null, t = 0;
   for (const T of TOWNS) for (const p of T.places || []) P.push({ T, p, on: null, near: p.near ?? p.r + 60 });
-  function start(q) { const { T, p } = q, group = new THREE.Group(); group.position.set(p.x, 0, p.z); group.name = 'town:' + T.id + '/' + p.id; group.visible = false; const on = q.on = { group, solids: [], floors: [], rooms: [], box: [1e9, 1e9, -1e9, -1e9], each: [], done: false }, night = E.night || { value: 0 };
+  function start(q) { const { T, p } = q, group = new THREE.Group(); group.position.set(p.x, 0, p.z); group.name = 'town:' + T.id + '/' + p.id; group.visible = false; const on = q.on = { group, solids: [], floors: [], rooms: [], spots: [], box: [1e9, 1e9, -1e9, -1e9], each: [], done: false }, night = E.night || { value: 0 };
     const C = { THREE, group, x: p.x, z: p.z, K: E.K, ROOMS: E.ROOMS, heightAt: E.heightAt, night, rnd: rng(Math.imul(p.x | 0, 73856093) ^ Math.imul(p.z | 0, 19349663) | 1), solid: (flat, y0, y1, deck) => { const i = E.polyCount(); on.solids.push(i); E.addPoly(flat, y0, y1); if (deck && E.polys) E.polys()[i].deck = true; return i; }, unsolid: i => { E.dropPolys([i, i + 1]); on.solids = on.solids.filter(k => k !== i); },
       cut: E.polys ? (i, c) => { const A = E.polys(), P = A[i]; if (!P) return () => { }; const R = Math.hypot(c.hu, c.hv), L = [P]; /* and what the map itself has there: its own building stays a wall under the town's (townSkips, 'solid'), and nobody got in */ for (let k = 0; k < A.length; k++) { const Q = A[k]; if (Q !== P && !Q.dead && !Q.deck && Q.minx < c.cx + R && Q.maxx > c.cx - R && Q.minz < c.cz + R && Q.maxz > c.cz - R && !on.solids.includes(k)) L.push(Q); } for (const Q of L) (Q.cut || (Q.cut = [])).push(c); return () => { for (const Q of L) Q.cut = Q.cut.filter(q => q !== c); }; } : null, room: r => { on.rooms.push(r); return () => { on.rooms = on.rooms.filter(q => q !== r); }; }, sound: E.sound || (() => { }), who: E.who || null, unfloor: f => { on.floors = on.floors.filter(q => q !== f); }, lamp: (kind, m) => { const L = E.lamps && E.lamps(), e = m.elements; if (L && !q.lit) L.add(kind, [[e[12], e[13], e[14], e[8], e[10]]]); /* (the field keeps them for good) */ }, each: f => on.each.push(f), water: E.water || (() => null),
+      spot: (what, x, y, z) => { on.spots.push({ x, y, z, room: { tills: [], spots: [{ what, x: 0, z: 0 }] }, P: () => [x, y, z], store: { x, z }, trade: 'yard' }); },
       floor: (p, y, y2 = y, dir = null) => { let a = 1e9, b = 1e9, c = -1e9, d = -1e9, s0 = 1e9, s1 = -1e9; for (let i = 0; i < p.length; i += 2) { a = Math.min(a, p[i]); c = Math.max(c, p[i]); b = Math.min(b, p[i + 1]); d = Math.max(d, p[i + 1]); if (dir) { const s = p[i] * dir[0] + p[i + 1] * dir[1]; s0 = Math.min(s0, s); s1 = Math.max(s1, s); } } const B = on.box; B[0] = Math.min(B[0], a); B[1] = Math.min(B[1], b); B[2] = Math.max(B[2], c); B[3] = Math.max(B[3], d); const f = { p, a, b, c, d, y, y2, dir, s0, s1 }; on.floors.push(f); return f; } };
     if (E.more) Object.assign(C, E.more()); let it = null; try { const r = p.build(C); it = r && typeof r.next === 'function' ? r : null; } catch (e) { say(T, p.id, e); } job = { q, it }; }
   function finish(q) { const on = q.on; on.done = q.lit = true; on.group.traverse(o => { o.matrixAutoUpdate = false; o.updateMatrix(); }); scene.add(on.group); on.group.updateMatrixWorld(true); on.group.visible = true; }
@@ -78,8 +88,9 @@ export function createTowns(E) {
   function floorAt(x, z, y = 1e9) { let h = null; for (const q of P) { const on = q.on; if (!on || !on.done || !on.floors.length || x < on.box[0] || x > on.box[2] || z < on.box[1] || z > on.box[3]) continue;
     for (const f of on.floors) { if (x < f.a || x > f.c || z < f.b || z > f.d) continue; const p = f.p; let n = false; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) if (p[i + 1] > z !== p[j + 1] > z && x < (p[j] - p[i]) * (z - p[i + 1]) / (p[j + 1] - p[i + 1]) + p[i]) n = !n;
       if (!n) continue; const v = f.dir ? f.y + (f.y2 - f.y) * (x * f.dir[0] + z * f.dir[1] - f.s0) / (f.s1 - f.s0 || 1) : f.y; if (v < y + 0.7 && (h === null || v > h)) h = v; } } return h; }
+  const out = { roomAt(x, z, y) { let b = null, d = 3; for (const q of P) if (q.on && q.on.done) for (const s of q.on.spots) { const r = Math.hypot(s.x - x, s.z - z); if (r < d && Math.abs(s.y - y) < 2.5) { d = r; b = s; } } return b; } }; // each spot out of doors is a room of its own, for errands.js
   const roomAt = (x, z, y) => { for (const q of P) if (q.on && q.on.done) for (const r of q.on.rooms) if (r.inside(x, z, y)) return r; return null; };
-  return { list: P, floorAt, roomAt,
+  return { list: P, floorAt, roomAt, out, get tended() { return P.flatMap(q => q.on && q.on.done ? q.on.rooms.filter(r => r.P && r.room && r.room.tills) : []); },
     update(dt, you, night) { t -= dt;
       if (t <= 0) { t = 0.4; let best = null, bd = 1e9; for (const q of P) { const d = Math.hypot(q.p.x - you.x, q.p.z - you.z); if (q.on) { if (d > q.near + 80) drop(q); else if (q.on.done) q.on.group.visible = d < q.p.r; } else if (d < q.near && d < bd && (!E.ready || E.ready(q.p.x, q.p.z))) { best = q; bd = d; } } if (best && !job) start(best); }
       if (job) { const t0 = performance.now(); let end = !job.it; try { while (!end && performance.now() - t0 < 3) end = job.it.next().done; } catch (e) { say(job.q.T, job.q.p.id, e); end = true; } if (end) { finish(job.q); job = null; } }

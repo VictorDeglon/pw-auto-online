@@ -728,6 +728,7 @@ import { createRanges, IN as RANGE_IN, OUT_AT as RANGE_AT } from './src/guns/ran
 import { createSkids } from './src/fx/skids.js';
 import { createNukeFX, WAVE_SPEED as NUKE_WAVE_SPEED } from './src/fx/nuke.js';
 import { createDaylight } from './src/daylight.js';
+import { townDug, townWet, townHoles, townDry } from './src/world/towns/index.js'; // ground a town has dug below the land: a pool, a skate park
 import { createSky } from './src/sky.js';
 import { createClouds } from './src/clouds.js';
 import { loadAircraft, createAirTraffic, makeAircraft, parkAircraft, helipad } from './src/aircraft.js';
@@ -735,7 +736,7 @@ import { createPilot, BOATS as BOAT_STATS } from './src/pilot.js';
 import { groveTrees, inGrove, GROVES } from './src/world/groves.js'; // the avocado and citrus rows
 import { medianGround, medianPlants } from './src/nature/medians.js'; // the divided roads' planted medians
 import { bankPlants } from './src/nature/banks.js'; // what holds the slopes beside the main roads
-import { createTowns, townYard, townDraw, townCol, townFar, townBlocks, townLook, townPlan, townSkips, townPlants, townRebuilt, townThings, townClears, townPaint, townLots, townStands, townPools, townCut, townDress, townMess, townKeeps, townFloored, townOwn, TOWNS } from './src/world/towns/index.js'; // each town's own houses, plants and landmarks, one file a town
+import { createTowns, townYard, townDraw, townCol, townFar, townBlocks, townLook, townPlan, townSkips, townPlants, townRebuilt, townThings, townClears, townPaint, townLots, townDealers, townStands, townPools, townCut, townDress, townMess, townKeeps, townFloored, townOwn, TOWNS } from './src/world/towns/index.js'; // each town's own houses, plants and landmarks, one file a town
 import { createEntries } from './src/world/entries.js'; // a neighbourhood's name where its street leaves the main road; the avocado stall
 import { buildWaterworks, onWorks, inWorks } from './src/world/waterworks.js'; // the plant above the school: tanks, basins, the covered reservoir
 import { createContact } from './src/world/contact.js'; // the dark patch under cars and people
@@ -837,7 +838,7 @@ const D = window.POWAY_DATA; for (const p of townLots()) D.areas.push([2, p]); /
 // the pools were found by their blue in the air photos, and so were blue-painted tennis courts: one inside a pitch is a court, not a hole in the ground
 if (D.pools && D.areas) { const A = D.areas.filter(a => a[0] === 3).map(a => { const p = a[1]; let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (let i = 0; i < p.length; i += 2) { x0 = Math.min(x0, p[i]); x1 = Math.max(x1, p[i]); z0 = Math.min(z0, p[i + 1]); z1 = Math.max(z1, p[i + 1]); } return { p, x0, z0, x1, z1 }; }), inP = (x, z, p) => { let n = false; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) if (p[i + 1] > z !== p[j + 1] > z && x < (p[j] - p[i]) * (z - p[i + 1]) / (p[j + 1] - p[i + 1]) + p[i]) n = !n; return n; };
   D.pools = D.pools.filter(q => !A.some(a => q[0] > a.x0 && q[0] < a.x1 && q[1] > a.z0 && q[1] < a.z1 && inP(q[0], q[1], a.p))); }
-for (const p of townPools()) (D.pools ||= []).push(p);
+if (D.pools) D.pools = D.pools.filter(p => !townDry(p[0], p[1])); for (const p of townPools()) (D.pools ||= []).push(p);
 if (D.pools) { const P = dedupePools(D.pools); if (P.dropped) { console.info('[pools]', P.dropped, 'traced twice (or a spa over its pool): the smaller of each dropped'); D.pools = P; } } // (src/world/pools.js)
 // K-12 schools (OpenStreetMap POIs): school zones get yellow crosswalks, SCHOOL signs and 25 mph "when children are present"
 const SCHOOLS = (D.pois || []).filter(p => p[1] === 'school' && /Elementary|Middle School|High School|Christian School|Saint/.test(p[0]) && !/Preschool/.test(p[0])).map(p => [p[2], p[3]]);
@@ -1145,7 +1146,7 @@ function heightAt(x, z) { // ... and on the Poway High campus, its own ground (s
 }
 function ownFloor(x, z) { // a place with a floor or ground of its own instead of the town's: a garage, an open home, the school; else null
   if (GARS) { const f = GARS.floorAt(x, z); if (f !== null) return f; } if (HOMES && HOMES.open.length) { const f = HOMES.floorAt(x, z, HINT_Y); if (f !== null) return f; }
-  return PHS.groundAt(x, z);
+  return PHS.groundAt(x, z) ?? townDug(x, z, heightAt0);
 }
 function floorIn(x, z, y) { // the level floor somebody at height y stands on: a shop, the school's rooms, upper floors, stairs and stands, a gun shop, a range; else null
   return (INTERIORS ? INTERIORS.floorAt(x, z) : null) ?? PHS.floorAt(x, z, y) ?? (GSHOPS ? GSHOPS.floorAt(x, z) : null) ?? (RANGES ? RANGES.floorAt(x, z, y) : null);
@@ -4761,7 +4762,7 @@ async function buildWorld(assets) {
     console.info('[shops]', SHOP_PLAN.bays.length, 'storefronts in', SHOP_PLAN.centres.length, 'centres,', SHOP_PLAN.bays.filter(b => !b.fill).length, 'of them mapped stores,', Math.round(performance.now() - t0), 'ms'); }
   await pause(); { const t0 = performance.now(); finishPads(); console.info('[pads]', PADS ? PADS.n : 0, 'terraces on graded lots: planned in', Math.round(PAD_MS), 'ms, added to the terrain in', Math.round(performance.now() - t0), 'ms'); POOL_GRID = null; }
   progress('Digging ' + (D.pools || []).length.toLocaleString() + ' pools…'); await tick();
-  { const PL = (D.pools || []).filter(p => !PHS.phsSkip(p[0], p[1])); for (const p of PL) addPool(p); setPoolHoles(THREE, [...PL, ...PHS.holes()]); } // PHS has its own ground and pool; the ground is cut out where each pool is
+  { const PL = (D.pools || []).filter(p => !PHS.phsSkip(p[0], p[1])); for (const p of PL) addPool(p); setPoolHoles(THREE, [...PL, ...PHS.holes(), ...townHoles()]); } // PHS has its own ground and pool; the ground is cut out where each pool is
   progress('Loading textures and models…'); await assets(); progress('Posting street signs…'); await tick();
   await fontsReady(); buildSignAtlas(); await SIGNKIT.T.wait(STREETS.faces); await buildEdgeWalls(); await buildSigns();
   try { WORKS = buildWaterworks({ THREE, scene, groundAt: heightAt, addPoly, onRoad: (x, z, m) => !!ROADS && ROADS.onRoad(x, z, m), merge: BGU.mergeGeometries }); } catch (e) { console.warn('waterworks:', e); }
@@ -8101,7 +8102,7 @@ function wallNormal(o, d, t) {
   return new THREE.Vector3(-d.x, 0, -d.z).normalize();
 }
 // how high the water stands over a point of the ground, or null
-function waterOver(x, z, y) { for (const lk of LAKES) if (lk.y > y && x >= lk.bb[0] && x <= lk.bb[2] && z >= lk.bb[1] && z <= lk.bb[3] && pip(x, z, lk.p)) return lk.y; const s = WATER && OUTER.ready && !inCorePhoto(x, z) ? OUTER.seaLevel() : null; return s !== null && y < s - 0.05 ? s : null; }
+function waterOver(x, z, y) { const own = townWet(x, z); if (own !== null) return own > y ? own : null; for (const lk of LAKES) if (lk.y > y && x >= lk.bb[0] && x <= lk.bb[2] && z >= lk.bb[1] && z <= lk.bb[3] && pip(x, z, lk.p)) return lk.y; const s = WATER && OUTER.ready && !inCorePhoto(x, z) ? OUTER.seaLevel() : null; return s !== null && y < s - 0.05 ? s : null; }
 // what a wall there is made of (src/guns/strike.js matter): a trunk or a stone, a fence, a building's own wall, the room's walls and what stands in it
 const HEARD = { wall: ['stone', 0.4, 0.07], block: ['stone', 0.4, 0.1], tile: ['stone', 0.4, 0.08], stone: ['stone', 0.45, 0.22], plaster: ['paper', 0.8], wood: ['wood', 0.5], bark: ['wood', 0.55], vinyl: ['clay', 0.3], glass: ['glassy', 0.5], lamp: ['glassy', 0.4], card: ['paper', 0.7], metal: ['metal', 0.45], rubber: ['dirt', 0.45], plastic: ['clay', 0.3] }; // each one's sound, how loud, how often it sings off
 const ROOMSTUFF = { gun: ['tile', 'plaster', 'plaster'], range: ['block', 'wood', 'block'], home: ['wood', 'plaster', 'plaster'], school: ['tile', 'plaster', 'block'], shop: ['tile', 'plaster', 'plaster'], town: ['tile', 'plaster', 'plaster'], arch: ['tile', 'plaster', 'plaster'], garage: ['block', 'wood', 'plaster'] }; // floor, ceiling, walls
@@ -8349,7 +8350,7 @@ function setupCarDealers() {
   if (SALES) return;
   SALES = createDealers({
     THREE, scene, CAR, TUNE, buildCar, carBase, boatModel, boatKinds: () => Object.keys(BOAT_STATS),
-    sfCars: () => SF.cars, sfGet: id => SF.get(id), sfLoad: id => SF.load(id), sfReady: SF.ready, releaseCar: m => { if (m && m.model && m.model.startsWith('sf-')) SF.drop(m.model.slice(3)); }, at: () => worldReady ? player.pos : null, ll, site: garageSite, heightAt, addPoly, canvasTex, water: lakeShore, clearPlants,
+    sfCars: () => SF.cars, sfGet: id => SF.get(id), sfLoad: id => SF.load(id), sfReady: SF.ready, releaseCar: m => { if (m && m.model && m.model.startsWith('sf-')) SF.drop(m.model.slice(3)); }, at: () => worldReady ? player.pos : null, ll, lots: townDealers, site: garageSite, heightAt, addPoly, canvasTex, water: lakeShore, clearPlants,
     addInteract: o => addInteract({ ...o, when: () => !player.inCar && !FLY.craft }),
     person(x, z, rot) { const rig = buildRig({ kind: 'civ', skin: '#c58c5c', shirt: '#f4f4f2', pants: '#22252b', hair: '#2a1d14' }); rig.g.position.set(x, heightAt(x, z), z); rig.g.rotation.y = rot; scene.add(rig.g); collideCircle({ x, z }, 0.5); return rig; },
     money: () => save.money, spend: n => { save.money -= n; persist(); }, notify, sfx,
@@ -8544,9 +8545,9 @@ function initExtras() {
   setupDealer(); setupTravel(); setupGarage(); setupCarDealers(); initRegionBanner();
   try { if (SHOP_PLAN) PLAZA = buildShops({ THREE, scene, PLAN: SHOP_PLAN, heightAt, things: b => { if (STLIFE) STLIFE.PLAN.store(b); else STLIFE_Q.push(b); }, addInteract, notify, sfx, hour: () => hour, inCar: () => player.inCar, kit: () => SIGNKIT, brandKey: brandKeyOf, flat: GFX.id === 'potato' || GFX.id === 'low', post: C => { const q = signPlot(C.x, C.z, 170); if (q) { const a = q.fz * 1.7, b = -q.fx * 1.7, c = q.fx * 0.3, d = q.fz * 0.3; addPoly([q.x - a - c, q.z - b - d, q.x + a - c, q.z + b - d, q.x + a + c, q.z + b + d, q.x - a + c, q.z - b + d], q.y - 0.5, q.y + 2.4); } return q; }, interiorOpen: s => !!INTERIORS && INTERIORS.isOpen(s), lamps: () => LFIELD });
     if (PLAZA) INTERIORS = createInteriors({ THREE, scene, ROOMS, SHOPS: PLAZA, heightAt, addPoly, polys, poly: B => polys[B.poly], plantsAside, more: doorsNear, block: k => theKit().geo(k), mat: () => HOME_MAT ||= blockMaterial({ value: SURF.T.wear.c }, SURF.U.uNight, LAMPS && LAMPS.U.uLampT), sound: doorSound }); 
-    if (INTERIORS) STAFF = createStaff({ scene, open: () => INTERIORS.open, within: (R, x, z) => INTERIORS.roomAt(x, z) === R, here: R => ERRANDS.staffed(R), robbing: () => ERRANDS.robbing, drop: freeHuman, figure: () => { const r = HUMANS.ready && buildRig({ kind: 'civ' }); return r && r.human ? r : null; },
+    if (INTERIORS) STAFF = createStaff({ scene, open: () => TOWNSIDE ? [...INTERIORS.open, ...TOWNSIDE.tended] : INTERIORS.open, within: (R, x, z) => INTERIORS.roomAt(x, z) === R || !!TOWNSIDE && TOWNSIDE.roomAt(x, z, player.pos.y) === R, here: R => ERRANDS.staffed(R), robbing: () => ERRANDS.robbing, drop: freeHuman, figure: () => { const r = HUMANS.ready && buildRig({ kind: 'civ' }); return r && r.human ? r : null; },
       clerk: { THREE, say, glance, hour: () => hour, anim: (r, sp, dt, mode) => animHuman(r, sp, dt, mode), call: (D, kind) => { if (kind === 'threat') crime('assault', player.pos.x, player.pos.z, 1); notify(`${D.name || 'Somebody in there'} has called the Sheriff.`, 'red', 3600); } } });
-    if (INTERIORS) ERRANDS = createErrands({ refuses: R => STAFF.refuses(R), rooms: () => [INTERIORS, HOMES], car: () => { const v = MYCAR.v; return v && !v.dead && hyp(v.pos.x - player.pos.x, v.pos.z - player.pos.z) < 45 ? v : null; }, player, save, now: () => simTime, hour: () => hour, day: () => clock.date, police, crime: (k, x, z, s) => { crime(k, x, z, s); const c = ERRANDS && ERRANDS.at, R = k === 'burglary' && HOMES && c && /drawers|bench/.test(c.what) ? HOMES.roomAt(player.pos.x, player.pos.z, player.pos.y) : null; if (R) homeFound(R); }, ease: easeWanted, notify, sfx, persist, addInteract, isOpen: s => PLAZA.isOpen(s), job: () => job, startJob, mayHire: () => !online && COMPANIONS.length < 3 + skill('leader'), hire: (role, x, z) => { const p = new Ped(x, z); peds.push(p); SOCIAL.recruitCompanion(p, role); },
+    if (INTERIORS) ERRANDS = createErrands({ refuses: R => STAFF.refuses(R), rooms: () => [INTERIORS, HOMES, TOWNSIDE, TOWNSIDE && TOWNSIDE.out], car: () => { const v = MYCAR.v; return v && !v.dead && hyp(v.pos.x - player.pos.x, v.pos.z - player.pos.z) < 45 ? v : null; }, player, save, now: () => simTime, hour: () => hour, day: () => clock.date, police, crime: (k, x, z, s) => { crime(k, x, z, s); const c = ERRANDS && ERRANDS.at, R = k === 'burglary' && HOMES && c && /drawers|bench/.test(c.what) ? HOMES.roomAt(player.pos.x, player.pos.z, player.pos.y) : null; if (R) homeFound(R); }, ease: easeWanted, notify, sfx, persist, addInteract, isOpen: s => PLAZA.isOpen(s), job: () => job, startJob, mayHire: () => !online && COMPANIONS.length < 3 + skill('leader'), hire: (role, x, z) => { const p = new Ped(x, z); peds.push(p); SOCIAL.recruitCompanion(p, role); },
       sleep: () => { if (online) return false; if (hour >= 7) clock.addDays(1); hour = 7; return true; }, mayRob: () => player.weapon > 0 && (!!online || isUnlocked('crime:stickup')) }); } catch (e) { console.warn('shops:', e); }
   try { CLUB = buildClub({ THREE, scene, heightAt, addPoly: (flat, base, top) => { addPoly(flat, base, top); return polys.length - 1; }, ensureAvatar, makeHuman, animHuman, notify }); } catch (e) { console.warn('club:', e); }
   ACH.initAchievements({ save, persist, bus, sfx, probe: () => {
@@ -9141,7 +9142,7 @@ function updatePlayer(dt) {
   const r = player.rig;
   r.g.position.copy(player.pos); r.g.rotation.y = player.rotY;
   if (emote) { emoteT -= dt; if (emoteT <= 0) emote = null; }
-  const pmode = player.aiming || (player.weapon > 0 && mouseDown) ? 'aim' : player.weapon === 0 && mouseDown ? 'fists' : player.air > 1.2 && player.vy < -4 && !CH.fly ? 'fall' : player.crouch ? 'crouch' : player.task ? player.task.mode : emote ? emote : player.health < 30 ? 'injured' : null;
+  const pmode = player.aiming || (player.weapon > 0 && mouseDown) ? 'aim' : player.weapon === 0 && mouseDown ? 'fists' : player.air > 1.2 && player.vy < -4 && !CH.fly ? 'fall' : (player.wade || 0) > 1.15 && player.wade < 2.2 && player.air < 0.3 ? 'swim' : player.crouch ? 'crouch' : player.task ? player.task.mode : emote ? emote : player.health < 30 ? 'injured' : null;
   if (me) { // where he looks, his habits (src/people/hero.js live)
     if (me.lookAt && (me.lookAt.t -= dt) <= 0) me.lookAt = null; const L = me.lookAt || (player.task && player.task.at ? { p: player.task.at } : null), lx = L && L.p.x - player.pos.x, lz = L && L.p.z - player.pos.z;
     me.live(dt, { still: speed < 0.1 && ml === 0, speed, cam: Math.atan2(fwdX, fwdZ), camP: -(cam.pitch || 0) * 0.5, look: L ? [wrapA(Math.atan2(lx, lz) - player.rotY), Math.atan2(L.p.y - player.pos.y - 1.7, Math.hypot(lx, lz))] : null, near: near && !player.aiming ? { x: near.pos.x - player.pos.x, z: near.pos.z - player.pos.z, d: nd } : null, calm: !emote && !player.aiming && !mouseDown && player.air <= 0.01 && !player.climb && !player.crouch && !player.task && !(player.rollT > 0) && player.health > 30 && simTime - (player.lastHurt || -99) > 8 && !GUN.rel });
@@ -10962,7 +10963,7 @@ let GROUND_P = null, GROUND_IN = null; // (layGround)
   }
   progress('Building Poway High…'); if (phsCtx.K) await PHS.loadPHS(phsCtx); // PHS
   if (SURF && SURF.T.wear && GFX.id !== 'potato') { LFIELD = createLampField(THREE, scene, { wear: { value: SURF.T.wear.c }, night: SURF.U.uNight, time: LAMPS.U.uLampT }); const SL = PHS.state.lamps; if (SL) { LFIELD.add('jelly', SL.jelly); LFIELD.add('flood', SL.flood); for (const q of SL.pitches) LFIELD.pitch(q, heightAt, SL.flood); } }
-  if (SETKIT) TOWNSIDE = createTowns({ THREE, scene, K: SETKIT, ROOMS, heightAt, addPoly, polyCount: () => polys.length, polys: () => polys, dropPolys, who: townWho, sound: townSound, night: SURF.U.uNight, lamps: () => LFIELD, water: (x, z) => { const q = LAKE_LAND && LAKE_LAND.at(x, z); return q && q.L ? { d: q.d, y: q.L.y } : null; }, ready: (x, z) => inCorePhoto(x, z) || !OUTER.ready || !!OUTER.meshAt(x, z), more: () => ({ walk: SURF.side, sea: OUTER.seaLevel(), waves: WATER && WATER.waves, ...(COAST ? COAST.more() : null) }) });
+  if (SETKIT) TOWNSIDE = createTowns({ THREE, scene, K: SETKIT, ROOMS, heightAt, addPoly, polyCount: () => polys.length, polys: () => polys, dropPolys, who: townWho, sound: townSound, night: SURF.U.uNight, lamps: () => LFIELD, water: (x, z) => { const q = LAKE_LAND && LAKE_LAND.at(x, z); return q && q.L ? { d: q.d, y: q.L.y } : null; }, ready: (x, z) => inCorePhoto(x, z) || !OUTER.ready || !!OUTER.meshAt(x, z), more: () => ({ walk: SURF.side, sea: OUTER.seaLevel(), waves: WATER && WATER.waves, pool: WATER && WATER.pool, ...(COAST ? COAST.more() : null) }) });
   if (KIT_REACH && WALLARR && SURF && SURF.T.wear) HOMES = createHomes({ THREE, scene, ROOMS, people: homePeople(), locks: homeLocks(), addPoly, polys, heightAt, block: k => theKit().geo(k) || theKit().geo('door6'), mat: () => HOME_MAT ||= blockMaterial({ value: SURF.T.wear.c }, SURF.U.uNight, LAMPS && LAMPS.U.uLampT), sound: doorSound });
   try { buildCampusFrontage(); } catch (e) { console.warn('[campus] frontage', e); }
   prepMapImages();
