@@ -164,7 +164,7 @@ Real Poway, at real scale, in sun-baked colour. Nothing toy-like, nothing plasti
   jacaranda, California pepper, blue gum, western sycamore) are grown limb by limb (`crown` in
   `src/nature/proctrees.js`): trunk, limbs, branches and twigs out to the skin of a lobed crown, and on the twigs sprays
   of real-size scanned leaves (or compound leaves built from their leaflets), every leaf its own shape with sky between,
-  so the limbs show through. A crown is nearly black inside and bright only at its sunny top and rim (in a photo half of a tree is in
+  so the limbs show through. Close by you never see a spray from its edge, where its picture is drawn out into streaks: it thins and goes, and the ones that face you are the bush. A crown is nearly black inside and bright only at its sunny top and rim (in a photo half of a tree is in
   its own shade). Each species has its habit: an
   olive's silver-grey leaves on a gnarled, often many-stemmed trunk; a live oak low and wider than it's tall, dark;
   a pepper tree's curtain of hanging twigs with pink berries in winter; a gum's open clumps of hanging leaves high on a
