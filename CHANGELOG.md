@@ -8,6 +8,16 @@ update you ship**, and add an entry here at the same time:
 
 `0.0.0` is the first commit. The numbers below were assigned afterwards, one per day of work in the git history.
 
+## 0.18.0 (2026-12-29) The Table Map
+
+- **The big map is a model on a table:** hills with height, the towns' buildings, and little models of 54 real places. Small planes take off from
+  the airports, and a helicopter lifts off. Click anywhere and your route shows at once. If you like the flat map better, Settings > On screen >
+  3D map brings it back. The small map in the corner stays flat.
+- **No more sinking into gun shop floors:** you and everyone else stand on the floor you see, in shops, at the school and upstairs. The gun shops
+  have a floor from the moment you walk up to them.
+- **Roads no longer turn glaring white:** that was a picture that got lost on the way. The game asks for it again now, and goes on in plain grey
+  without it.
+
 ## 0.17.0 (2026-12-28) The Long View
 
 - **You can see the whole county:** hills and mountains stand behind the town, out to 15 km, in place of a flat end to the world.
