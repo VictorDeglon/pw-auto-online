@@ -1,0 +1,195 @@
+# San Diego International Airport
+
+The whole airport as it stood at the end of December 2026, measured from public sources and built in the game. Code in
+`src/world/towns/airport.js` and `src/world/towns/airport/`, data in `data/towns/airport/`, tools in `tools/world/airport/`.
+Every place, shop and airline name on it is invented; the real ones carry marks we don't use.
+
+**How to read the numbers.** Game metres: x east, z south, heights over the sea (the game's sea lies at y = -111.52; relief is drawn 1.12 times
+its height, the airport's own levels are used as they are). **M** = measured from a map or a published figure, **P** = read off photographs, **G** = guessed.
+
+## The field
+
+| What | Value | |
+|---|---|---|
+| Runway 9/27 | 2,865 x 61 m (9,401 x 200 ft), asphalt and concrete, grooved | M |
+| Its ends | runway 9 at -15818.4, 24636.7; runway 27 at -13073.8, 25424.0 | M |
+| Heights there | thresholds 4.2 m and 5.0 m (13.9 and 16.4 ft), field 5.1 m | M |
+| Displaced thresholds | runway 9: 305 m (1,000 ft); runway 27: 552 m (1,810 ft) | M |
+| Declared, runway 27 | take-off 2,865 m, landing 2,314 m | M |
+| Declared, runway 9 | take-off run 2,524 m, landing 2,219 m | M |
+| Markings | precision marks both ends, arrows and chevrons before the thresholds | M, P |
+| Lights | edge (white, amber at the end), middle line, touchdown zones, green thresholds, red ends, blue taxiway edges | M |
+| Slope lights | runway 9 left 3.30°, runway 27 right 3.50°, four boxes each, white from above and red from below | M |
+| Arrestor bed | 96 x 66 m (315 x 218 ft) of crushable blocks, west end | M |
+| Taxiways | A, A3-A7, AA7, B, B1, B2, B4-B10, C, C1-C6, D, F, H, J, P, X: 135 lines, 25 holding lines | M |
+| Shoulders | green paint 9-10 m wide with yellow bars, round dark sealed or bare ground | P |
+| Paving | light concrete on aprons and the west and north taxiways, asphalt on the runway and taxiway B | P |
+
+The field is one plane: `5.1 - 0.00025 (x + 14600) + 0.0005 (z - 25100)`, within 0.5 m of the survey nearly everywhere (`field.js`). Its rim runs down to the land outside.
+
+**Left out:** the approach lights of both runways stand outside the fence, on the neighbours' land and in the boat channel. The edge lights of taxiway C are out of
+service in the official notes; ours are lit.
+
+## The terminals
+
+| | Terminal 1 | Terminal 2 |
+|---|---|---|
+| Footprint | 38,825 m² (M) | West 40,805 m², East 15,365 m² (M) |
+| Ground floor | 5.3 m (M ± 0.3) | 5.6 m (M ± 0.3) |
+| Departures floor | 11.5 m (G, from the deck outside) | 11.8 m (G, the same) |
+| Roof | hall 24 m, concourse 19 m (M: 90 ft at its highest; the rest P) | West 18.5 m, East 18.3 m (M: 12 m tall; P) |
+| Gates | 101-122 (M); 122 is closed | East 20-32, West 33-51 (M) |
+| Check-in | 50 counters, 35 kiosks (real: 66 and 69, M) | 39 counters, 48 kiosks (G) |
+| Security | 16 lanes (real: 13 planned, M; the map draws 17) | 14 lanes in two halls (M, map) |
+| Bag belts | 7 (M) | 6 (M, map) |
+| Shops and food | 10 shops, 11 kitchens, food hall, terrace (count P, places G) | 22 shops, 15 kitchens, a lounge (M, map) |
+| Stairs, escalators, elevators | 3, 6, 2 (M, map) | 5, 9, 5 (M, map) |
+
+**Open today.** Terminal 1's new building opened on 23 September 2025; 21 of its gates are in use, and nine more are planned for 2028. That second part (`phase1b`) is
+a building site here too, behind its shut fence, with a crane. The old Terminal 1 is gone. Terminal 2 West dates from 2013, its customs hall from 2018: gates 46-51 take
+arrivals from abroad, whose corridor to customs is there behind doors that stay shut. The commuter terminal is gone.
+
+**Inside.** Terminal 2's rooms follow the map room by room. Of Terminal 1 the map has the outline, counters, checkpoint, gates, doors, stairs and two washrooms; the
+concourse's shops, kitchens, washrooms, food hall and terrace are our layout, from photographs of the real ones and their published number.
+
+### Every gate
+
+Door: where you leave the building, on the departures floor. Nose: where the aircraft's nose comes to rest. Heading: where it points, from north. Terminal 2's noses and
+headings come from the painted lead-in lines (M); Terminal 1's from the ends of its jet bridges (G, within about 3 m). Gate 51's line is mapped the wrong way round and was turned.
+"No" aircraft: a neighbour's wing would be in the way, so that stand is empty.
+
+| Gate | Where | Door x, z | Nose x, z | Heading | Aircraft |
+|---|---|---|---|---|---|
+| 20 | Terminal 2 East | -15356, 25209 | -15373, 25188 | 188° | no |
+| 21 | Terminal 2 East | -15419, 25217 | -15420, 25192 | 194° | yes |
+| 22 | Terminal 2 East | -15495, 25180 | -15492, 25151 | 247° | yes |
+| 23 | Terminal 2 East | -15522, 25147 | -15544, 25155 | 110° | yes |
+| 24 | Terminal 2 East | -15505, 25106 | -15488, 25088 | 275° | yes |
+| 25 | Terminal 2 East | -15527, 25093 | -15549, 25104 | 97° | yes |
+| 26 | Terminal 2 East | -15509, 25073 | -15477, 25043 | 263° | yes |
+| 27 | Terminal 2 East | -15551, 25034 | -15573, 25051 | 85° | yes |
+| 28 | Terminal 2 East | -15492, 25005 | -15482, 24996 | 255° | yes |
+| 29 | Terminal 2 East | -15570, 25013 | -15597, 25021 | 142° | yes |
+| 30 | Terminal 2 East | -15495, 24998 | -15489, 24973 | 211° | yes |
+| 31 | Terminal 2 East | -15556, 25010 | -15579, 24979 | 169° | yes |
+| 32 | Terminal 2 East | -15504, 25003 | -15516, 24990 | 166° | yes |
+| 33 | Terminal 2 West | -15607, 25205 | -15634, 25195 | 190° | yes |
+| 34 | Terminal 2 West | -15656, 25204 | -15680, 25186 | 199° | yes |
+| 35 | Terminal 2 West | -15731, 25186 | -15735, 25164 | 220° | yes |
+| 36 | Terminal 2 West | -15768, 25124 | -15759, 25101 | 260° | yes |
+| 37 | Terminal 2 West | -15768, 25072 | -15749, 25049 | 266° | yes |
+| 38 | Terminal 2 West | -15768, 25032 | -15753, 25008 | 263° | yes |
+| 39 | Terminal 2 West | -15756, 24984 | -15748, 24966 | 262° | yes |
+| 40 | Terminal 2 West | -15761, 24958 | -15745, 24932 | 232° | yes |
+| 41 | Terminal 2 West | -15765, 24952 | -15768, 24931 | 196° | yes |
+| 42 | Terminal 2 West | -15782, 24945 | -15800, 24920 | 179° | yes |
+| 43 | Terminal 2 West | -15797, 24948 | -15824, 24929 | 140° | yes |
+| 44 | Terminal 2 West | -15808, 24958 | -15840, 24962 | 123° | yes |
+| 45 | Terminal 2 West | -15813, 24971 | -15829, 24992 | 87° | yes |
+| 46 | Terminal 2 West | -15808, 25022 | -15830, 25041 | 85° | yes |
+| 47 | Terminal 2 West | -15816, 25093 | -15847, 25104 | 118° | yes |
+| 48 | Terminal 2 West | -15892, 25187 | -15907, 25171 | 163° | yes |
+| 49 | Terminal 2 West | -15961, 25186 | -15977, 25167 | 182° | yes |
+| 50 | Terminal 2 West | -15982, 25179 | -16018, 25158 | 179° | yes |
+| 51 | Terminal 2 West | -16015, 25186 | -16079, 25160 | 169° | yes |
+| 101 | Terminal 1 | -14438, 25339 | -14416, 25329 | 286° | yes |
+| 102 | Terminal 1 | -14439, 25330 | -14429, 25316 | 196° | yes |
+| 103 | Terminal 1 | -14458, 25365 | -14430, 25384 | 16° | yes |
+| 104 | Terminal 1 | -14462, 25318 | -14476, 25299 | 196° | no |
+| 105 | Terminal 1 | -14500, 25353 | -14476, 25371 | 16° | yes |
+| 106 | Terminal 1 | -14485, 25311 | -14499, 25293 | 196° | yes |
+| 107 | Terminal 1 | -14540, 25341 | -14512, 25362 | 16° | no |
+| 108 | Terminal 1 | -14516, 25302 | -14537, 25281 | 196° | yes |
+| 109 | Terminal 1 | -14579, 25330 | -14553, 25351 | 16° | yes |
+| 110 | Terminal 1 | -14554, 25291 | -14576, 25270 | 196° | yes |
+| 111 | Terminal 1 | -14613, 25321 | -14589, 25344 | 16° | no |
+| 112 | Terminal 1 | -14593, 25280 | -14614, 25261 | 196° | yes |
+| 113 | Terminal 1 | -14644, 25312 | -14624, 25335 | 16° | yes |
+| 114 | Terminal 1 | -14640, 25267 | -14662, 25246 | 196° | yes |
+| 115 | Terminal 1 | -14679, 25256 | -14699, 25236 | 196° | yes |
+| 116 | Terminal 1 | -14718, 25244 | -14738, 25225 | 196° | yes |
+| 117 | Terminal 1 | -14759, 25233 | -14780, 25214 | 196° | yes |
+| 118 | Terminal 1 | -14814, 25217 | -14839, 25194 | 196° | no |
+| 119 | Terminal 1 | -14849, 25207 | -14873, 25184 | 196° | yes |
+| 120 | Terminal 1 | -14896, 25193 | -14919, 25171 | 196° | yes |
+| 121 | Terminal 1 | -14934, 25183 | -14949, 25157 | 196° | no |
+| 122 | Terminal 1 | -14972, 25172 | -14973, 25147 | 196° | closed |
+
+Each has its number inside and on the bridge, seats, a counter, a board with its next flight, a jet bridge you can walk to its end, a stair from there to the apron, and a
+painted stand. **Stands without a bridge**, nose x, z (M): W4 (-16165, 25114), W3 (-16173, 25036), W2 (-16167, 24984), 13 (-15977, 24903), 14 (-15979, 24956), 12 (-15966, 24869), 11 (-15932, 24832), N10 (-14000, 24926), N9 (-14046, 24910), N8 (-14089, 24898), N7 (-14131, 24886), N6 (-14173, 24874), N5 (-14215, 24862), N4 (-14257, 24848), N3 (-14300, 24836), N2 (-14342, 24824), N1 (-14401, 24806), 4 (-14017, 24667), 3 (-14076, 24586), 2 (-14134, 24509), 5 (-13958, 24793), 1 (-14210, 24513).
+
+## Roads, curbs, parking
+
+- **Two levels.** Arrivals at the ground floor, departures on a deck at the upper floor's height, at both terminals (outlines M, heights from the survey ± 0.3 m). Curb
+  lengths: Terminal 1 departures 270 m, arrivals 360 m (885 and 1,180 ft, M).
+- **Parking.** Terminal 1 plaza at -15092, 25360: 32,628 m², five storeys, 5,200 places, five light wells (M). Terminal 2 plaza at -15683, 25377: 29,686 m², three
+  levels, 2,900 places, six wells (M). Economy lot at -13945, 24517 and the lots west of Terminal 2 (M).
+- **Rental car center** at -13602, 24623: 51,483 m², 16 m tall, spiral ramps near -13717, 24467 and -13461, 24743 (M).
+
+## The other buildings
+
+| What | Where | Size | |
+|---|---|---|---|
+| Control tower | -14286, 24704 | 40 m, base 4.2 m | M |
+| Fire station | -14382, 24723 | 2,145 m² | which building it is: G |
+| Field operations | -14469, 24768 | 946 m² | use: G |
+| Fuel tanks | -14433, 24648 and -14414, 24614 | 11.9 m radius (M), 14.6 m tall (G) | |
+| Cargo | -14275, 24530 | 11 m tall (G) | outline M |
+| Private terminal, hangars | -13549, 24930; -13473, 24884; -13377, 24978 | 15 m tall | M |
+| Airline support | -14097, 25433 | 9.5 m tall (G) | outline M |
+| Utility plant | -15496, 25430 | 12 m tall | M |
+| Offices | -16159, 25184 | 29 m (95 ft) tall, six storeys (G) | M |
+
+**Not ours:** the Coast Guard station, the Marine depot, Harbor Island, Pump Station 2, the fire academy.
+
+## The edges
+
+The airport is what its fence holds, and the terminals' own streets, up to but not with North Harbor Drive. Outside it the coast's land, roads and water are left as they are.
+Inside it `field.js` gives the land, and the map's roads come in at the heights in `site.js` (`GRADES`).
+
+## What you can do
+
+Walk from either curb to every gate and back, by stairs, escalators or elevators. Check in, ask the way, order, shop, draw money, drink. Board any aircraft at the end of its
+bridge or from below its nose: it is pushed back, green lights lead to runway 27, and it is yours to fly. Drive the baggage tugs. Watch others come and go: one aircraft moves on
+the taxiways at a time.
+
+## Files and checks
+
+| File | What it makes |
+|---|---|
+| `site.js`, `field.js` | the ground's heights, what is taken from the map, the roads' heights |
+| `paving.js`, `flood.js` | paving, paint, lights, signs; the apron's floodlight |
+| `shell.js`, `carry.js`, `inside.js` | the outsides; floors, stairs, escalators, elevators; walls, shops, seats |
+| `things.js`, `signs.js`, `flights.js` | furniture; signs and boards; the timetable |
+| `gates.js`, `planes.js`, `stands.js`, `traffic.js` | bridges and what serves them; the aircraft; where they roll; who comes and goes |
+| `life.js`, `board.js` | people and what you can do; boarding, tugs |
+| `curbs.js`, `others.js` | decks, canopies, curbs; tower, hangars, garages, the rest |
+
+- `node tools/world/airport/check.mjs [t1|t2]`, about 20 s: builds every place, finds what lies out of bounds, then walks from the curbs to every gate, aircraft, apron stair, room and
+  back, rides the elevators, and looks for holes and blocked ways.
+- `node tools/world/airport/flights.mjs [HOURS]`, about 20 s: hours of traffic; nothing may jump, sink, turn on the spot or come too near a parked aircraft.
+- `node tools/world/airport/check.mjs --faces ['^(t1|curb1|gates1)']`, under a minute a part: no two faces in one plane.
+- `node tools/world/airport/boardcheck.mjs`, about 20 s: boards every aircraft that is in, taxies it along the lights and takes off, with the game's own flying.
+- `node tools/world/airport/ground.mjs` and `groundcheck.mjs`: the game's own ground, streets and decks round the airport against ours.
+- `bash tools/world/airport/make.sh`: all the data again.
+- Pictures: `node tools/towns/placegl.mjs airport/field,t1,... --with tools/world/airport/withgame.mjs --at -14600,25050 --out DIR name:...` (the land outside is not in them).
+
+## Not finished
+
+- Not in the game yet: the hooks in `src/world/towns/index.js`, `outer.js`, `bridges.js`, `coast/hookup.js` and `index.html` are asked for, not made. Nothing here has been seen in the running game.
+- Not built: the foot bridges and pavilions before Terminal 1, the USO, the economy lot and its solar roofs, palms and planting, the sculpture, hanging signs along the ways.
+- Left by the checks: a service road of the map's at -14156, 25311 still lies 1.1 m under the paving; the land shows through it by up to 0.2 m near -14314, 24562; one steep edge at -13240, 25108.
+- Security has 16 lanes at Terminal 1, the real one 13.
+
+## Sources
+
+| Source | Used for | Licence |
+|---|---|---|
+| [OpenStreetMap](https://www.openstreetmap.org), taken on 29 December 2026 | outlines, rooms, gates, stands, taxiways, roads, fences | ODbL 1.0, © OpenStreetMap contributors; what is made from it in `data/towns/airport/` is under the same licence |
+| [USGS / USDA NAIP aerials](https://www.usgs.gov/centers/eros/science/usgs-eros-archive-aerial-photography-national-agriculture-imagery-program-naip) | paint, paving, roofs, what stands where | public domain |
+| [AirNav, KSAN](https://www.airnav.com/airport/KSAN), FAA data of 24 December 2026 | runway, lights, distances, frequencies | FAA data, public domain; the page looked at only |
+| [San Diego International Airport](https://www.san.org) and its [New T1](https://newt1.com) pages | what opened when, counts of gates, counters, lanes, belts | looked at only |
+| [Wikipedia](https://en.wikipedia.org/wiki/San_Diego_International_Airport) | history, terminals | CC BY-SA 4.0, facts only |
+| [Gensler](https://www.gensler.com), press photographs | how Terminal 1 looks inside and out | looked at, none kept |
+| Aircraft model | `assets/aircraft/LICENSE.md` | CC BY 3.0 |
+| People | Microsoft Rocketbox | MIT |

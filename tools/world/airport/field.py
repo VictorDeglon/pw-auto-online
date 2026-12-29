@@ -27,7 +27,7 @@ import streets; _h = streets.heights(); _keep = []
 for r in streets.of(FENCE):
     if r['up'] or r['p'].distance(FENCE) > 24: continue
     for s in np.arange(0, r['p'].length + 4, 4):
-        q = r['p'].interpolate(s); y = _h(q.x, q.y); d = abs(y - (5.1 - 2.5e-4 * (q.x + 14600) + 5e-4 * (q.y - 25100))) if y is not None else 0; _keep.append(q.buffer(r['w'] + 1.4 + 2.4 * max(0, d - .7), 8))
+        q = r['p'].interpolate(s); y = _h(q.x, q.y); y = float(np.interp(s / r['p'].length, np.linspace(0, 1, len(r['h'])), r['h'])) if y is None and r['h'] else y; d = y - (5.1 - 2.5e-4 * (q.x + 14600) + 5e-4 * (q.y - 25100)) if y is not None else 0; _keep.append(q.buffer(r['w'] + (4.6 if d > .15 else 1.4) + 2.4 * max(0, abs(d) - .7), 8))   # (the land goes up to a higher one from farther off)
 FENCE = FENCE.difference(unary_union(_keep)).buffer(-2.5, join_style='mitre').buffer(2.5, join_style='mitre', mitre_limit=2); FENCE = max(getattr(FENCE, 'geoms', [FENCE]), key=lambda g: g.area).simplify(.4); FENCE = Polygon([(round(x, 1), round(z, 1)) for x, z in FENCE.exterior.coords])
 assert FENCE.is_valid and FENCE.geom_type == 'Polygon'; print('inside the fence', round(FENCE.area / 1e4), 'ha')
 poly = lambda i: Polygon(by[i]['p']).buffer(0)

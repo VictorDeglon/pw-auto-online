@@ -30,8 +30,10 @@ def tiles(L=((-9, 12), (-8, 12), (-7, 12))):
                     h.append(v / 100 - SEA)
             out.append({'t': e[2], 'a': e[0], 'b': e[1], 'w': e[3], 'n': d['names'][e[5]] if e[5] >= 0 else '', 'p': dec(e[6], i * 2000, j * 2000), 'up': up.get(n), 'h': h, 'tile': (i, j), 'i': n})
     return out
+def copies(L=((-9, 12), (-8, 12), (-7, 12)), kind=None):   # roads of a neighbour that reach into a tile are in it too, clipped: other ends, the same line
+    return [p for i, j in L for x in json.loads(gzip.open(f'{ROOT}/assets/world/t/{i}_{j}.json.gz').read()).get('x') or [] if kind is None or x[0] == kind for p in [dec(x[2], i * 2000, j * 2000)] if len(p) > 1]
 ZONE = Polygon([(-16100, 25212), (-15860, 25235), (-15400, 25215), (-15340, 25235), (-15000, 25245), (-14740, 25320), (-14640, 25450), (-14440, 25478), (-14700, 25478), (-14990, 25462), (-15240, 25462), (-15600, 25476), (-15838, 25478), (-15872, 25470), (-15872, 25395), (-15860, 25320), (-15900, 25275), (-16100, 25240)])
-FRONT = {'t1': (LineString([(-15075, 25256), (-14745, 25352)]), 34), 't2': (LineString([(-15930, 25262), (-15790, 25268), (-15440, 25270)]), 30)}
+FRONT = {'t1': (LineString([(-15075, 25256), (-14745, 25352)]), 34), 't2': (LineString([(-15975, 25251), (-15930, 25262), (-15790, 25268), (-15440, 25270)]), 30)}
 DECKS = {'t1': (LineString([(-15060, 25290), (-14812, 25361)]), 16), 't2': (LineString([(-15800, 25296), (-15480, 25301)]), 12)}
 def solve(LV, ROOM=6.0, ST=5.0):
     E = [e for e in tiles() if e['t'] <= 5 and e['h'] and 'Harbor' not in e['n'] and LineString(e['p']).intersection(ZONE).length > 0.6 * LineString(e['p']).length]
@@ -125,6 +127,11 @@ def solve(LV, ROOM=6.0, ST=5.0):
     out, steep = [], []
     for e in E:
         y = h[e['x']]; s = np.abs(np.diff(y)) / e['st']; steep.append((round(float(s.max()) * 100, 1), e['n'], [round(v) for v in (*e['p'][0], *e['p'][-1])])); L = e['L'].length; K = max(1, round(L / 6)); out.append({'k': [round(v, 1) for v in (*e['p'][0], *e['p'][-1])], 'h': [round(float(v), 2) for v in np.interp(np.linspace(0, 1, K + 1), np.linspace(0, 1, len(y)), y)]})
+    done = {tuple(o['k']) for o in out}
+    for p in copies():
+        k = [round(v, 1) for v in (*p[0], *p[-1])]; l = LineString(p); e = next((e for e in E if e['L'].distance(l) < .5 and all(e['L'].distance(Point(q)) < .5 for q in p) and l.length > 6), None)
+        if e is None or tuple(k) in done: continue
+        done.add(tuple(k)); K = max(1, round(l.length / 6)); s = [e['L'].project(l.interpolate(i / K, normalized=True)) / e['L'].length for i in range(K + 1)]; out.append({'k': k, 'h': [round(float(v), 2) for v in np.interp(s, np.linspace(0, 1, len(e['x'])), h[e['x']])]})
     steep.sort(reverse=True); return out, {'pieces': len(E), 'crossings': len(XS), 'short': short, 'steepest %': steep[:6], 'turns': turn + 1, 'E': E, 'h': h, 'X': X}
 if __name__ == '__main__':
     o, r = solve({'t1': (5.2, 11.2), 't2': (5.8, 11.8)}); E, h = r.pop('E'), r.pop('h'); X = r.pop('X'); print(r); print(len(json.dumps(o)))

@@ -9,7 +9,8 @@ from shapely.ops import unary_union as U
 sys.path.insert(0, os.path.dirname(__file__)); import terminals as M, roads as RD
 from osmdata import ways, ROOT
 P, R, LV, way, parts = M.P, M.R, M.LV, M.way, M.parts; CURB = .15
-from streets import LOW, HIGH as HIGHC, FENCE
+from streets import LOW, HIGH as HIGHC, FENCE, OWN
+STUBS = U([l.difference(FENCE).buffer(1.5) for l in OWN]).difference(U([LOW, HIGHC]))   # (what sticks out of the fence of them goes too)
 T1, T2 = M.OUT['t1'], M.OUT['t2']; touch = lambda g, t: U([q for q in parts(g) if q.distance(t) < .3 and q.area > 1.5 and q.boundary.intersection(t.buffer(.3)).length > 2])
 clean = lambda g: g.buffer(-.12, join_style='mitre').buffer(.12, join_style='mitre')
 # ---- at the lower level: paving from the front to the walk
@@ -25,11 +26,22 @@ for t in DECK:
     s, b = DECK[t]; assert all(q.buffer(.2).intersects(s) and q.buffer(.4).intersects(M.OUT[t]) for q in b), t; print(t, 'forecourt', round((F1 if t == 't1' else F2).area), 'm2, upper curb', round(s.area), 'm2, its edge along the road', round(s.boundary.intersection(HIGHC.buffer(.3)).length), 'm')
 # ---- the site module
 grades, rep = RD.solve({t: (LV[t][0] - CURB, LV[t][1] - CURB) for t in LV}); print({k: v for k, v in rep.items() if k in ('pieces', 'crossings', 'short', 'steepest %')})
+from streets import heights; _h = heights(); _cut = U([FENCE, T1, T2, F1, F2, S1, S2, *B1, *B2, STUBS]).buffer(.4)   # a footpath ends at a forecourt at the forecourt's height, and has ten metres to get there
+for p in [e['p'] for e in RD.tiles() if e['t'] == 6] + RD.copies(kind=6):
+    if len(p) < 2: continue
+    for q in (g for g in shapely.get_parts(LineString(p).difference(_cut)) if g.length > .3):
+        for F, lv in ((F1, LV['t1'][0]), (F2, LV['t2'][0])):
+            e = [Point(q.coords[0]).distance(F) < 1.2, Point(q.coords[-1]).distance(F) < 1.2]
+            if not any(e) or q.intersects(HIGHC): continue
+            if q.length < 6 or all(e): STUBS = STUBS.union(q.buffer(1.5)); continue
+            K = max(2, round(q.length / 3)); y = [_h(*q.interpolate(i / K, normalized=True).coords[0]) for i in range(K + 1)]; near = 0 if e[0] else K; know = [v for v in y if v is not None]
+            if len(know) < 2: continue
+            y = [v if v is not None else know[0] if i < K / 2 else know[-1] for i, v in enumerate(y)]; up = lv - y[near]; grades.append({'k': [round(v, 1) for v in (*q.coords[0], *q.coords[-1])], 'h': [round(v + up * max(0, 1 - abs(i - near) * q.length / K / 10), 2) for i, v in enumerate(y)]}); print('a path up to', lv, 'at', [round(v) for v in q.coords[near and -1]], round(up, 2))
 r1 = lambda g: [round(v, 2) for x, z in g.exterior.coords[:-1] for v in (x, z)]; flat = lambda g: [r1(q) for q in parts(g)]
 pads = [[r1(FENCE), None]] + [[r1(q.simplify(.05)), LV[t][0]] for t, g in (('t1', U([T1, F1])), ('t2', U([T2, F2]))) for q in parts(g.buffer(.3, join_style='mitre').buffer(-.3, join_style='mitre'))]
 ours = [w for w in ways() if ('building' in w['t'] or 'building:part' in w['t'] or w['t'].get('man_made') == 'storage_tank') and len(w['p']) > 3]
 take = U([T1, T2, FENCE, S1, S2, way(1509308364), way(485854395), *GAR.values(), *(way(i) for i in (1369723513, 1369723514, 1373756447, 485854393, 1209532858, 410854624, 404391137, 404391226, 404391535, 565202001, 404393196))])
-out = {'LEVELS': LV, 'PADS': pads, 'GRADES': [[*g['k'], g['h']] for g in grades], 'TAKE': [r1(q.simplify(.2)) for q in parts(take)], 'HOUSES': [r1(q.simplify(.3)) for q in parts(U([T1, T2]).buffer(.6))], 'CUT': [r1(q.simplify(.1)) for q in parts(U([FENCE, T1, T2, F1, F2, S1, S2, *B1, *B2]).buffer(.4))], 'OPEN': [r1(q) for q in parts(U([S1, S2]).buffer(1.9, join_style='mitre'))], 'BARE': [r1(q.simplify(.5)) for q in parts(U([FENCE, T1, T2, F1, F2, *GAR.values()]).buffer(1.5))]}
+out = {'LEVELS': LV, 'PADS': pads, 'GRADES': [[*g['k'], g['h']] for g in grades], 'TAKE': [r1(q.simplify(.2)) for q in parts(take)], 'HOUSES': [r1(q.simplify(.3)) for q in parts(U([T1, T2]).buffer(.6))], 'CUT': [r1(q.simplify(.1)) for q in parts(U([FENCE, T1, T2, F1, F2, S1, S2, *B1, *B2, STUBS]).buffer(.4))], 'OPEN': [r1(q) for q in parts(U([S1, S2]).buffer(1.9, join_style='mitre'))], 'BARE': [r1(q.simplify(.5)) for q in parts(U([FENCE, T1, T2, F1, F2, *GAR.values()]).buffer(1.5))]}
 js = '''// Made by tools/world/airport/curbs.py: don't edit. The airport's ground, roads and what of the map it takes the place of, in the game's metres; heights over the sea.
 // LEVELS: each terminal's ground and departures floor. PADS: [outline, level] (null: the airfield's own plane, field.js). GRADES: [x0, z0, x1, z1 (a road piece's ends), heights evenly between]. TAKE: buildings the map has here are ours.
 // HOUSES: the terminals, a little wide (the airfield's fence stops at them). CUT: no path or service road of the map's in here. OPEN: no barrier along a deck's edge in here (the departures curbs). BARE: nothing grows here.
