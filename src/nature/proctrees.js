@@ -10,10 +10,12 @@
 // the upper hemisphere, albedo + normals), all species sharing one atlas, so they join the same instanced draws.
 //   const lib2 = await growTrees(THREE, renderer, base)   -> Map(name -> species) to merge into the vegetation lib
 
-import { imagePixels } from '../pixels.js';
+import { pause, breathe } from '../pause.js';
+import { imagePixels } from '../pixels.js'; import { LEAN } from '../lean.js';
+import { press } from '../texpress.js';
 const G = 8; // views per side, as the scanned species
 
-const idle = () => new Promise(r => setTimeout(r, 0)); // growing and baking yield to the game's frames between pieces
+const idle = () => breathe(16); // growing yields to the game's frames between pieces; the pictures of it, two a frame (pause): they're the card's work
 
 function rng(seed) { let a = seed >>> 0; return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 
@@ -766,7 +768,7 @@ export function inSeason(name, atlas, month = 6) {
   else if (name === 'jacaranda') { cover = m === 3 || m === 4 ? T(1.15, 1.1, -26, 0.3, 0.6) : 1; if (m === 5 || m === 6) { a.heads = { cells: [0, 1, 2, 4, 5, 7], len: 0.3, col: [132, 112, 204] }; cover = 0.8; } }
   return { atlas: a, cover };
 }
-export const __crowns = { crown, CROWNS, Builder, rng }; // (for tools: grow one without a page)
+export const __crowns = { crown, CROWNS, Builder, rng, makeVariants }; // (for tools: grow one without a page; makeVariants(THREE, base, skip) for the palms, cypresses and pines, which have no crown)
 const atlasSeed = name => 1000 + name.length * 31 + name.charCodeAt(0), treeSeed = (name, i) => 2000 + i * 17 + name.charCodeAt(1) * 7;
 // one grown tree on its own, for tools/tree-lab.html: { geo, mats, atlas (the sprigs' canvas), stats }
 export async function growOne(THREE, name, i = 0, { base = 'assets/pbr/atlas/', detail = 1, month = 6 } = {}) {
@@ -851,7 +853,7 @@ export async function growTrees(THREE, renderer, base = 'assets/pbr/atlas/', opt
 // impostor atlas (src/nature/rocks.js uses it too)
 export async function speciesFrom(THREE, renderer, S, opts = {}) {
   const all = []; for (const [name, sp] of Object.entries(S)) sp.list.forEach((v, i) => all.push({ ...v, name, i })); // (the species' name, not the model's own: a stone is called round1)
-  const cell = opts.cell || 112, cols = opts.cols || 4, rows = Math.ceil(all.length / cols), W = cols * G * cell, H = rows * G * cell;
+  const cell = Math.round((opts.cell || 112) * LEAN.sheets / 8) * 8, cols = opts.cols || 4, rows = Math.ceil(all.length / cols), W = cols * G * cell, H = rows * G * cell;
   const rtA = new THREE.WebGLRenderTarget(W, H, { samples: 4, generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
   rtA.texture.colorSpace = THREE.SRGBColorSpace;
   const rtN = new THREE.WebGLRenderTarget(W / 2, H / 2, { samples: 4, generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
@@ -884,7 +886,7 @@ export async function speciesFrom(THREE, renderer, S, opts = {}) {
       const k = borrow(); renderer.shadowMap.enabled = false; renderer.setRenderTarget(rt);
       if (i === 0) { renderer.setClearColor(col, ca); renderer.clear(); }
       renderer.autoClear = false; scene.add(list[i]); renderer.render(scene, cam); scene.remove(list[i]); giveBack(k);
-      await idle();
+      if (i & 1) await pause();
     }
   };
   await pass(rtA, meshesA, new THREE.Color(0, 0, 0), 0); // onto transparent black: premultiplied, so edges and mips carry no background colour
@@ -893,7 +895,7 @@ export async function speciesFrom(THREE, renderer, S, opts = {}) {
   // the bake is antialiased (4 samples); keeping a multisampled target alive holds 4 more copies of the atlas in GPU
   // memory for nothing, so copy each into a plain one with mipmaps and let the multisampled one go
   const plain = (src, srgb, gain = 1) => { // gain: a thin crown shrunk to a few texels has under half cover, which the 0.5 cut in play would drop: lift it (colour with it, it's premultiplied)
-    const dst = new THREE.WebGLRenderTarget(src.width, src.height, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter });
+    const dst = new THREE.WebGLRenderTarget(src.width, src.height, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter }); // (a depth nobody reads was 400 MB over all the sheets)
     if (srgb) dst.texture.colorSpace = THREE.SRGBColorSpace;
     const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: { map: { value: src.texture }, gain: { value: gain } }, depthTest: false, depthWrite: false, blending: THREE.NoBlending,
       vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: 'uniform sampler2D map; uniform float gain; varying vec2 vUv; void main() { vec4 t = texture2D(map, vUv); gl_FragColor = t * min(gain, 1.0 / max(t.a, 1e-3)); if (gain == 1.0) gl_FragColor = t; }' }));
@@ -911,7 +913,7 @@ export async function speciesFrom(THREE, renderer, S, opts = {}) {
       variants: vs.map(v => ({ name: name + v.i, block: v.block, center: v.center, radius: v.radius, height: v.height, width: v.width, lod: true })),
       lods: vs.map(v => ({ geo: v.geo, mats: v.mats, ...(v.lo ? { thin: v.lo } : {}) })) });
   }
-  out.targets = [tA, tN];
+  press(tA.texture, true, tA); press(tN.texture, true, tN); out.targets = [tA, tN];
   return out;
 }
 

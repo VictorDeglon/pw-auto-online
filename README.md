@@ -1,8 +1,8 @@
 # Poway Automobile Online
 
 Free-roam driving and mayhem in a real-scale Poway, California, in the browser. Steal cars, outrun the Sheriff,
-tune your ride at the garage, and play with friends on one of five online servers: **Silverwood, Emberfall,
-Stormhaven, Moonhollow and Frostvale**.
+tune your ride at the garage, and play with friends on one of five online servers: **Silverwood, Elysium,
+Asgard, Avalon and Vaeloria**.
 
 The town is built from real data: OpenStreetMap streets and buildings, USGS elevation and aerial imagery. Around it,
 50 km of San Diego County each way (the beaches, La Jolla, downtown San Diego, Miramar, Escondido, the back country,
@@ -66,7 +66,7 @@ python3 -m http.server 8642
 ```
 
 Open http://localhost:8642/. Free roam works without anything else. URL options: `?gfx=potato|low|medium|high|ultra`,
-`?grass=0..2`.
+`?grass=0..2`, `?join=silverwood` (straight onto a server: a link to send a friend).
 
 ### Online play against local emulators
 
@@ -157,3 +157,8 @@ MacLeod, incompetech.com (CC BY 4.0). Firebase JS SDK (Apache-2.0). meshoptimize
 
 A fan-made game. Not affiliated with or endorsed by the City of Poway, Poway Unified School District or any business
 shown.
+
+Signs are lettered in typefaces from Google Fonts. Apache License 2.0: Chewy, Ultra, Smokum, Yellowtail, Permanent Marker, Rock Salt, Roboto Slab. SIL
+Open Font License: Overpass, Stardos Stencil, Archivo Black, Montserrat, Nunito Sans, Poppins, Josefin Sans, Barlow, Barlow Condensed, Oswald, Anton,
+Bowlby One, Kanit, Racing Sans One, Fugaz One, Lilita One, Passion One, Alfa Slab One, Bevan, Arvo, Rye, Holtwood One SC, Playfair Display, Cormorant
+Garamond, Lora, Lobster, Pacifico, Mr Dafoe, Oleo Script, Kaushan Script, Leckerli One, Caveat Brush, Courier Prime.

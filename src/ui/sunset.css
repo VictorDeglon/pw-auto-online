@@ -182,6 +182,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--ember)!important;outl
 .boot-tip{font:500 16px/1.45 var(--ui)!important;color:rgb(var(--bone-rgb) / .86)!important;text-shadow:0 1px 6px rgb(var(--night-rgb) / .6)!important;max-width:44ch;min-height:2.9em;margin:0 0 6px}
 .boot-tip:empty{visibility:hidden}
 .boot-status{display:flex;align-items:baseline;gap:14px;min-width:0;width:100%}
+#bootbar,#bootload,#menuload{width:100%} #bootload{display:flex;flex-direction:column;gap:12px} #menuload:empty{display:none} #menuload .boot-status{flex-direction:column;gap:8px}
 .boot-label{font:500 12px/1 var(--caps);letter-spacing:.38em;text-transform:uppercase;color:var(--bone)}
 .boot-msg{font:500 14px/1.25 var(--ui)!important;letter-spacing:.02em!important;color:var(--dust)!important;min-height:0}
 .road{position:relative;width:100%;height:2px!important;background:rgb(var(--bone-rgb) / .22)!important;border:0!important;overflow:visible!important}
@@ -672,3 +673,24 @@ body.pad .tv-list :focus,body.pad .s-guns :focus,body.pad #dealer .dl-list :focu
   #travel .tv-list button kbd{grid-row:1 / span 2;align-self:center}
   #travel .tv-list button small{grid-column:2;margin-left:0!important}
 }
+
+/* the graphics gave out (index.html graphicsLost): over everything, one way on */
+#gfxlost{position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:14px;padding:8vw;background:var(--night);color:var(--bone)}
+#gfxlost h2{margin:0;font-size:clamp(34px,5vw,64px);line-height:1}
+#gfxlost p{margin:0;max-width:52ch;color:var(--dust);font-size:18px;line-height:1.45}
+#gfxlost button{margin-top:10px;padding:14px 26px;border:0;background:var(--ember);color:var(--night);font:inherit;font-size:20px;font-weight:700;cursor:pointer}
+#gfxlost button:focus-visible{outline:3px solid var(--flare);outline-offset:3px}
+
+/* ---------------------------------------------------------------- settings: sections behind tabs, sliders from 1 to 10 with a notch where the game comes (src/settings.js) */
+#settabs{align-self:stretch} #settabs [hidden]{display:none!important}
+#scr-settings .group[hidden],.no-map #mapwrap,.no-street #street,.no-purse #topright,.no-tips #helpline,.no-tips #tipcard,.no-goal #objective,.no-feed #feed,.no-feed #killfeed{display:none!important}
+#scr-settings .tile.range[data-tune] input{background:linear-gradient(90deg,transparent calc((100% - 14px) * 4 / 9 + 6px),var(--dust) 0 calc((100% - 14px) * 4 / 9 + 8px),transparent 0),rgb(var(--bone-rgb) / .16)!important}
+#scr-settings .tile.range[data-tune] output{min-width:3ch;font-variant-numeric:tabular-nums;color:var(--bone)}
+#scr-settings .tile small:empty{display:none}
+#scr-settings .tile.off{opacity:.5;cursor:default} #scr-settings .tile.off input{pointer-events:none}
+.setfoot{display:flex;gap:8px;min-height:38px}
+#menu.over::before,#menu.over::after{display:none} /* over a paused game: the game is the backdrop */
+#menu.over .menu-col,#menu.over #scr-settings>*,#menu.over #scr-settings .tile{transition:opacity var(--t-hover) var(--ease)}
+#menu.aside .menu-col,#menu.aside #scr-settings>:not(.group),#menu.aside #scr-settings .tile:not(.held){opacity:0}
+#menu.aside>#scr-settings{background:none!important;-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:none!important}
+#menu.aside #scr-settings .seglist{background:none!important;box-shadow:none!important} #menu.aside #scr-settings .tile.held{background:var(--plate)!important;border-radius:10px}

@@ -20,9 +20,40 @@ rooms behind glass), `parts.js`, `frame.js`.
 
 ## Craft: shopfronts, signs, small timber buildings
 - One mesh a material for a whole place, wear carried by the corners (peel, bare, grime, rust), so a street of different fronts stays near 12 to 19 draws.
-- Rooms behind glass without geometry: the ray is followed into a box (van Dongen, *Interior Mapping*, 2008).
+- From far off a room is a picture: the ray is followed into a box (van Dongen, *Interior Mapping*, 2008). Up close it is a room (below).
 - A front is made of parts with their own depth: plinth, sill, glazing bars, transom, sign band, cornice. Difference comes from proportion, opening and roof line, not from colour alone.
 - The back is built as carefully as the front: doors, vents, meters, downspouts, bins, pallets.
+
+## Craft: rooms behind the glass
+- Asked for on 27 December: no fake interior drawn on top of a worn front. So within the near distance (up to 36 m, from the street side) every shop front has a real room four and a half to six metres deep (`inside.js`), built of the same boards, plaster and iron as the outside and worn as much: planks rubbed pale on the way in and one of them out, lino with squares missing, a dado, plaster gone to its laths, a ceiling with a stain, a door marked STAFF. Six trades (store, cafe, diner, office, salon, dress shop) and an empty unit with a ladder and a sheet over something. Small windows and glazed doors have a shallow one: curtains, a blind come down on one side, a pot on the sill (`nook`).
+- Farther off the old picture of a room takes over: `P.mid` is shown exactly when `P.near` is not. They swap a front at a time.
+- The glass is clear (`P.pane`): dust in the corners, a wiped patch, runs, and the street opposite mirrored more the flatter you look at it. It adds its light, so it needs no second picture of the scene.
+- A room costs no lamp. Each corner knows its share of the street's sky and what the room's own lamps give it (`P.indoors`, attribute `aL`), worked out when it is built. One lamp in most rooms is dead.
+- "Less empty" (28 December): on top of its furniture each room gathers what thirty years leave (`fill.js`): along the walls (crates, sacks, barrels, a stove, a piano, a jukebox, dryers, filing, sofas, suitcases), on them (clock, coats on hooks, a cork board, tools, plates, hats, pictures), hung from the ceiling, and in the middle (bins of fruit, heaped tables, tables somebody just left, a ring of clothes). `inside.js` marks what is taken (`mark`), so nothing stands in anything else and the way in from the door stays clear. `build/op/fillmap.mjs` counts it: 4 to 13 things along the walls and 5 to 11 on them a room, a quarter to half of the floor taken.
+- The room is the one the sign promises (`trades.js`, 28 December): a bookshop's shelves hold only books, a record shop has bins of sleeves and covers on the wall, a cycle shop a bicycle on the floor and wheels hung up, and so on for eighteen trades (pawn, clocks, tack, shoes, market, tailor, fabric, flowers, saloon, tattoo, barber, sweets, antiques, music, hardware). The main streets hand the trade over with the shop (`trade`); elsewhere it is read from the name on the board. A trade says which room it starts from, what its shelves hold (`goods`, drawn by `row` in `inside.js`) and what stands and hangs about (`wall`, `mid`, `hang`, `up`).
+- Nothing hung in rows: hats, plates, clocks and covers are each off their place by a hand's breadth, and now and then one is missing. A hole in the plaster has a ragged edge and is rare (one wall in five).
+- Until 28 December the side walls of every room faced outward, so what each trade had on them stood behind the wall and the walls were lit from the wrong side: that was most of why rooms looked bare and dark. `P.wall(p, q)` looks to the right of the way it runs. `build/op/side.mjs` counts corners outside the room.
+- What pays for it: a face that looks away from every corner of its window can never be seen, so it isn't kept (`P.indoors(light, fn, corners)`, `sift` in `kit.js`). Full rooms cost about what the bare ones did.
+- Bills on the glass (`papers.js`): two to five a pane, thick by the door and thin away from it, crooked, faded, a foot curling; some torn off, some only the tape. The house's words in old gold leaf, now and then a crack with tape along it.
+- At night the bulbs are tungsten gold (1, 0.6, 0.25), by day paler. What lies on the walk (joints, cracks, gum) is drawn in the walk's own concrete: in the general material the lamps lit the joints and not the walk round them, and they glowed like wires.
+- A long centre gets the lean kind (`lean`): dropped ceiling, big lino, boxed goods. 14 rooms of the full kind were 100,000 triangles.
+
+## Craft: light enough, and no stop in the picture
+- **A little at a time.** A place goes up in turns (`raise.js`): its shops, walls, roofs, rooms and single things are put off with `P.later(fn)`, each a turn of its own; then `P.finish` turns them into meshes, also in turns. At one go a row took one to two seconds in Node; now nearly every turn is under 20 ms, the longest (a barn roof, first growth of a plant) 100 to 240. What builds inside `P.later` must not hand a value to what comes after it, and rolls its own numbers.
+- **The same place every visit.** A sign is painted on the first visit only, so its painting rolls numbers of its own (from its key) and never takes the place's. `signs(C)` cuts the sheet to size once the place stands: a sign asked for later would stay blank.
+- **Rooms in fronts.** Rooms are grouped for each 30 m or so of one front (`P.front`) and show only from the street before them, up to 36 m off (30 at the west centre); beyond that, the picture of a room stands in. Inside: fewer facets, no caps on thin rods, no shadows.
+- **One plain shape throws the shadows.** Each level has one stand-in, its corners welded, on the shadow layer both sun maps draw; nothing else of a place casts. Before, buildings here threw no shadow past 34 m and every material was drawn into the near map again.
+- Roof tiles show their round ends only in the row at the eave; hanging signs' scrolls and chains, café chairs and bulbs are near only.
+
+## Craft: how worn
+- Wear was turned down twice on request (paint "coming off way too much, same with the bricks"). `AGE` in `mats.js` is one dial for all of it: paint, brick, rust, signs, stains. Dark paint gives way to dark wood; pale chips on a black front read as noise.
+- A picture tool that shades in its own code must be checked against the shader line by line whenever the shader changes. Ours was three rounds behind and showed twice the wear the game had.
+
+## Craft: water
+- The fountain, the pool, the creek and the horse trough take the game's one set of waves (`water.js`, `src/world/waves.js`) as soon as the game hands them over (`C.waves`); until then they lie still.
+
+## Craft: the train
+- It runs its loop to a timetable (`trainrun.js`): everybody online sees it at the same place. It waits at the station, eases away, whistles for the crossings and eases in again. Rods, crossheads, valve gear, bell, air pump, brakes, lamps and the wigwags at the crossings move; steam and smoke come from where the engine makes them (`steam.js`), and the sounds are made, not recorded (`trainsound.js`).
 
 ## Craft: light under roofs, and lamps
 - A corner carries the share of the sky that reaches it (its colour's alpha; `P.under` for a whole room, `P.roofed` for anything that leans on a wall: porch, awning, canopy, balcony). `P.roofed` works on whatever stands
@@ -72,10 +103,13 @@ Forms checked against Wikimedia Commons photographs (looked at only, nothing cop
 "September 2007" and "Poway midland railroad" (CC BY 2.0), "Poway Depot", "Poway Midland Railroad" (CC BY-SA 3.0). Aerials: USGS NAIP, public domain. Park furniture, paths and track: OpenStreetMap contributors, ODbL.
 
 ## Numbers (triangles / draws a place; the guide is 150,000 / 12)
-Built one by one in Node on the real land, 27 December, with no bad numbers in any of the 32:
-depot 107,130 / 16, barn 116,138 / 16, loop 78,564 / 7, train 60,658 / 33 (every car its own meshes), hall 129,904 / 17, park green 167,046 / 14, museum 58,680 / 15, market 143,134 / 10, mercantile 59,644 / 12, north row 88,032 / 19, south row 85,160 / 19, packing house 108,568 / 12, clinic 41,786 / 15, lot 11,286 / 12;
-library 148,089 / 20, sheriff 67,756 / 18, city hall 80,790 / 19, fire 30,652 / 14, centre 58,125 / 17, pool 56,186 / 17, courts 9,452 / 6; west centre 156,934 / 20, its pads 108,676 / 21, its signs 4,412 / 7, yard 80,972 / 17, village 50,124 / 18, bank 18,518 / 17, station 25,270 / 15, town 63,864 / 17, star 49,778 / 18, drive-through 16,249 / 15, auto court 31,642 / 16.
-Over on triangles: the park green and the west centre. Over on draws: nearly all, by a few. Frame rate not measured.
+Built one by one in Node on the real land, 28 December, all 117 places, no bad numbers. The first figure is everything but the pictures of rooms, never all drawn at once.
+west 220,533 / 55, green 163,141 / 16, row-s 161,248 / 34, depot 145,403 / 19, row-n 142,807 / 34, hall 133,375 / 17, library 128,366 / 21, market 125,738 / 10, yard 123,997 / 29, west-b 118,576 / 33, barn 116,940 / 21, packing 115,728 / 13, star 115,520 / 30, town 113,846 / 35, village 93,830 / 36, city-hall 76,480 / 21, mercantile 75,277 / 20, train 73,671 / 62, loop 69,560 / 6, museum 65,256 / 16, sheriff 61,877 / 21, pool 52,098 / 18, centre 49,503 / 20, clinic 48,412 / 16, auto 43,508 / 29, fire 38,280 / 18, signs 30,173 / 10, station 27,443 / 16, teller 18,648 / 17, bucks 16,178 / 16, lot 12,222 / 12, courts 10,642 / 7, signs-row 10,414 / 8, arch-elcajon 8,684 / 6, big-lemon 6,393 / 10, west-signs 3,982 / 7, clock-lamesa 2,112 / 2, sign-lakeside 1,332 / 5.
+La Mesa: 17 places, 102,956 on average, the fullest 162,719. Lemon Grove: 27, 65,170, 137,902. El Cajon: 21, 72,845, 143,651. Lakeside: 14, 76,494, 179,479.
+
+Drawn at once, by the game's own switching, walking about before the place (the most / on average within 50 m / from 127 m off):
+west 196,881 / 149,056 / 59,850 (it was about 269,000 at every spot within 60 m), row-s 163,338 / 115,829 / 50,702, green 163,141 / 163,141 / 123,530, lamesa-2 161,854 / 106,557 / 43,984, lakeside-10 158,719 / 118,977 / 58,848, lamesa-13 151,453 / 101,186 / 42,228, row-n 143,669 / 110,208 / 47,740, library 128,415 / 128,415 / 74,026, star 115,356 / 71,184 / 16,748. For shadows, four draws a place.
+Over on triangles: the west centre from right before its middle, the park green everywhere, four more by a hair at their worst spot. Over on draws: nearly all; rooms by fronts added some. Frame rate not measured.
 
 ## What was seen, and where
 - **In the running game (a real graphics chip, afternoon light, 27 December):** the station from the places of three photographs, the barn from two, the barn at night, the train, Midland Road's north row, the library's back. The shapes of the station and the barn match their photographs closely. The shade under eaves was far too dark and blue, paint peeled evenly like camouflage, the yard was too orange, the lamps by the barn's name threw almost no light.
@@ -86,6 +120,7 @@ Over on triangles: the park green and the west centre. Over on draws: nearly all
 - **In the running game again (27 December, the shared light with its warm sun, day, dusk and night):** the station, the barn, Midland Road's shops. Ground, boards, doors and rock are close to the photographs now, the
   fountain grass stands by the rail. **No tree was drawn in any of these pictures**, so the new planting has only been seen in the software renderer. At night the barn's name board stays dark under its lamps; the shade on the
   station's floor is too blue; the engine's front is too pale.
+- **Without a browser (28 December, the slimmer places):** the west centre and Midland Road's north row before and after, side by side: buildings, signs, tiles and shadows the same, goods in the rooms arranged differently. The folded-roof row (star) with real rooms behind its slanted glass, by day and night; the pawn shop, barber, diner and Poway Road's rooms. **None of it in the running game yet:** the stand-in shadows, rooms coming and going at 36 m, the sheets cut to size and a place going up in turns have not been seen by a browser.
 
 ## Not done
 - Find out why the running game drew no trees around the town (the pictures may be taken before the plants are listed), then look at the planting there.

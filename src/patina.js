@@ -115,7 +115,8 @@ export function createPatina(THREE, { url = './assets/pbr/', reach = 26, aniso =
   const C = THREE.ShaderChunk, put = (k, s) => { C[k] = C[k] + s; };
   put('clipping_planes_pars_vertex', PARS_V); put('clipping_planes_vertex', MAIN_V); put('clipping_planes_pars_fragment', PARS_F); put('normal_fragment_maps', MAIN_F);
   put('clearcoat_normal_fragment_begin', COAT_N); put('lights_physical_fragment', COAT);
-  const none = [new THREE.Vector4(), new THREE.Vector4()], own = m => {
+  // (all four written out: a bare Vector4 has w 1, which here is brushed lines at full strength, and every face and lens wore them)
+  const none = [new THREE.Vector4(0, 0, 0, 0), new THREE.Vector4(0, 0, 0, 0)], own = m => {
     const u = m.userData.patina; if (u === false) return none;
     if (!u && (m.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile || m.alphaTest > 0)) return none;
     const s = Object.assign({}, STYLES[u && u.style || styleOf(m)], u || null); return [new THREE.Vector4(s.hair, s.dust, s.grain, s.lines), new THREE.Vector4(s.marks, s.runs, s.edge, s.tile)];

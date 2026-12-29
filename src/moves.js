@@ -16,7 +16,8 @@ export function climbClip(kind, has) {
   return has('ledgeclimb') ? ['ledgeclimb', {}] : ['climb', { from: 0, to: 0.75, speed: 1.7, out: 0.2 }];
 }
 // b: { pos: {x, z}, rotY }; feet: the feet's height now. Starts b.climb and returns its kind, or null (nothing to climb)
-export function startClimb(b, ob, feet) {
+// own: what a person's own clips say of themselves (src/people/hero.js facts): which one, how far along it and up it he is at each moment (way), when his hands hold on
+export function startClimb(b, ob, feet, own = null, v = 0) {
   if (!ob) return null; const h = ob.top - feet;
   if (h < CLIMB.up || h > CLIMB.climb || ob.d > CLIMB.reach || ob.d < -0.05) return null;
   const fx = Math.sin(b.rotY), fz = Math.cos(b.rotY), at = (d, y) => ({ x: b.pos.x + fx * d, z: b.pos.z + fz * d, y });
@@ -29,13 +30,22 @@ export function startClimb(b, ob, feet) {
     const kind = h > CLIMB.vault ? 'climb' : 'mantle', onto = ob.walk !== false;
     b.climb = { kind, t: 0, T: kind === 'climb' ? 0.95 + h * 0.3 : 0.6 + h * 0.2, A, F: at(Math.max(0, ob.d - 0.32), feet), B: at(onto ? ob.d + Math.min(0.55, Math.max(0.3, ob.depth * 0.5)) : ob.d + ob.depth + 0.3, ob.top), split: kind === 'climb' ? 0.62 : 0.5 };
   } else return null; // a building's wall: nothing up there
+  const c = b.climb, k = own && (c.kind === 'vault' ? own.hop && h < 0.8 && v > 2.6 ? 'hop' : 'vault' : c.kind), f = k && own[k];
+  if (f && f.way) { const d = c.kind === 'vault' ? ob.d + ob.depth / 2 : ob.d + 0.1; c.k = k; c.way = f.way; c.rate = c.kind === 'vault' ? 1.12 : 1.06; c.T = f.s / c.rate; c.top = ob.top; c.hands = f.hand || null; c.grip = at(d, ob.top); c.t = 0;
+    // the thing isn't where it was when the clip was made: what's too much or too little of the way to it is made up on the way there, and beyond it he goes at the clip's own pace
+    c.go = f.go; c.f = [fx, fz]; if (c.kind === 'vault') { c.over = f.over; c.near = d / f.over; c.B = at(d + f.go - f.over, ob.far); if (ob.depth > 0.7) { c.B = at(ob.d + ob.depth + 0.8, ob.far); c.far = (ob.d + ob.depth + 0.8 - d) / (f.go - f.over); } } else { c.more = ob.d - f.wall; const to = ob.d - f.wall + f.go; c.B = at(ob.walk !== false ? to : ob.d + ob.depth + 0.3, ob.top); c.last = (ob.walk !== false ? to : ob.d + ob.depth + 0.3) - c.more - f.go; }
+  }
   return b.climb.kind;
 }
 // advances it; returns the feet's position { x, y, z } and done
 const _o = { x: 0, y: 0, z: 0, done: false };
 export function stepClimb(b, dt) {
   const c = b.climb; c.t += dt; const u = Math.min(1, c.t / c.T); _o.done = u >= 1;
-  if (c.kind === 'vault') { // across at an even pace, the feet on an arc that clears the top where it passes over it
+  if (c.way) { // as the clip goes: [how far along, how much of the height], thirty times a second
+    const W = c.way, i = Math.min(W.length - 1.001, u * (W.length - 1)), n = Math.floor(i), f = i - n, s = W[n][0] + (W[n + 1][0] - W[n][0]) * f, y = W[n][1] + (W[n + 1][1] - W[n][1]) * f, up = c.top - c.A.y;
+    const g = s * c.go, z = c.kind === 'vault' ? g < c.over ? g * c.near : c.over * c.near + (g - c.over) * (c.far || 1) : g + c.more * ease(Math.min(1, u * c.T * c.rate / 0.3)) + c.last * ease(Math.max(0, u * 2.5 - 1.5));
+    _o.x = c.A.x + c.f[0] * z; _o.z = c.A.z + c.f[1] * z; _o.y = c.A.y + y * up + (c.kind === 'vault' ? (c.B.y - c.A.y) * ease(s) : 0);
+  } else if (c.kind === 'vault') { // across at an even pace, the feet on an arc that clears the top where it passes over it
     const s = u, m = (c.over[0] + c.over[1]) / 2, lift = c.peak - Math.max(c.A.y, c.B.y), w = Math.max(m, 1 - m);
     _o.x = c.A.x + (c.B.x - c.A.x) * s; _o.z = c.A.z + (c.B.z - c.A.z) * s;
     _o.y = c.A.y + (c.B.y - c.A.y) * ease(s) + lift * Math.max(0, 1 - ((s - m) / w) ** 2);
@@ -49,8 +59,8 @@ export function stepClimb(b, dt) {
 }
 // what's in front: the first of a set of 2-D footprints a ray from (x, z) along (dx, dz) enters within maxD, with how
 // deep it is along the ray. polys: iterable of { p: flat [x0, z0, ...], top, base }; feet: skip ones whose base is above
-// them (an awning, a raised box). Returns { d, depth, top } or null
-export function rayFoot(x, z, dx, dz, maxD, polys, feet) {
+// them (an awning, a raised box); topAt(P, x, z): how high one stands there. Returns { d, depth, top } or null
+export function rayFoot(x, z, dx, dz, maxD, polys, feet, topAt = P => P.top) {
   let best = null;
   for (const P of polys) {
     if (P.dead || P.base > feet + 0.4) continue; const p = P.p, n = p.length / 2; let tin = Infinity, tout = -Infinity, hits = 0;
@@ -59,8 +69,8 @@ export function rayFoot(x, z, dx, dz, maxD, polys, feet) {
       const t = ((ax - x) * ez - (az - z) * ex) / den, s = ((ax - x) * dz - (az - z) * dx) / den; if (s < 0 || s > 1 || t < 0) continue;
       hits++; if (t < tin) tin = t; if (t > tout) tout = t;
     }
-    if (!hits || tin > maxD) continue; const depth = hits >= 2 ? tout - tin : 0.3;
-    if (!best || tin < best.d) best = { d: tin, depth, top: P.top };
+    if (!hits || tin > maxD) continue; const depth = hits >= 2 ? tout - tin : 0.3, top = topAt(P, x + dx * tin, z + dz * tin); if (top < feet) continue; // (the low end of a wall that steps down the hill)
+    if (!best || tin < best.d) best = { d: tin, depth, top };
   }
   return best;
 }

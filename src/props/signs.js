@@ -7,6 +7,7 @@
 // with its bottom edge at y = 0 (caller positions it).
 import * as THREE_ from 'three';
 import { FONTS, rrect, fit } from './tex.js';
+import { ink } from '../world/ink.js';
 
 export function signFactory(THREE, { anisotropy = 4, envMap = null } = {}) {
   const texCache = new Map(), matCache = new Map(), geoCache = new Map();
@@ -53,9 +54,9 @@ export function signFactory(THREE, { anisotropy = 4, envMap = null } = {}) {
     const key = JSON.stringify([o.key, o.text, o.lines, o.w, o.h, o.bg, o.fg, o.border, o.shape, o.font, o.sub, o.kind]);
     let t = texCache.get(key); if (t) return t;
     const scale = 512 / Math.max(o.w, o.h), W = Math.max(32, Math.round(o.w * scale)), H = Math.max(32, Math.round(o.h * scale));
-    const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
-    if (o.draw) o.draw(g, W, H);
-    else {
+    const c = document.createElement('canvas'); c.width = W; c.height = H; const face = o.font || (/^(octagon|pentagon|diamond)$/.test(o.shape) || o.post ? FONTS.ROAD : FONTS.SANS);
+    t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = Math.max(8, anisotropy);
+    ink(c.getContext('2d'), W, H, o.draw || (g => {
       pathOn(g, o.shape, W, H, 0); g.fillStyle = o.bg; g.fill();
       if (o.border) { g.lineWidth = Math.min(W, H) * 0.035; g.strokeStyle = o.border; pathOn(g, o.shape, W, H, Math.min(W, H) * 0.045); g.stroke(); }
       const lines = o.lines || String(o.text ?? '').split('\n');
@@ -64,10 +65,9 @@ export function signFactory(THREE, { anisotropy = 4, envMap = null } = {}) {
       const lh = Math.min(H * (o.shape === 'diamond' ? 0.5 : 0.78) / n, H * 0.62);
       let y = H / 2 - (n * lh) / 2 + lh / 2 + (o.shape === 'pentagon' ? H * 0.1 : 0);
       g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = o.fg;
-      for (const l of lines) { fit(g, l, W * inner, lh * 0.82, o.font || FONTS.SANS, 'bold'); g.fillText(l, W / 2, y + lh * 0.04); y += lh; }
-      if (o.sub) { fit(g, o.sub, W * inner, lh * 0.42, o.font || FONTS.SANS, 'bold'); g.fillText(o.sub, W / 2, y - lh * 0.15); }
-    }
-    t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = anisotropy;
+      for (const l of lines) { fit(g, l, W * inner, lh * 0.82, face, 'bold'); g.fillText(l, W / 2, y + lh * 0.04); y += lh; }
+      if (o.sub) { fit(g, o.sub, W * inner, lh * 0.42, face, 'bold'); g.fillText(o.sub, W / 2, y - lh * 0.15); }
+    }), () => { t.needsUpdate = true; });
     texCache.set(key, t); return t;
   }
 

@@ -6,6 +6,8 @@
 //   const DL = createDealers(H)   DL.setup()   DL.openAt(D)   DL.close()   DL.open   DL.target (what the camera circles)
 //   H: { THREE, scene, CAR, TUNE, buildCar, carBase, releaseCar(m), sfCars(), sfGet(id), sfLoad(id), sfReady, boatModel, boatKinds(), ll, site, heightAt, addPoly, addInteract, canvasTex, clearPlants(poly),
 //        person(x, z, rot, i), money(), spend(n), addCar(listing, spot), addBoat(listing, D), notify, sfx, opened(), closed() }
+import { hang } from './world/signboard.js';
+import { CLS } from './world/signkit.js';
 export function createDealers(H) {
   const { THREE } = H;
   const BOATS = [ // the boat models: src/world/boatmodels.js; how they handle: src/pilot.js BOATS
@@ -41,7 +43,8 @@ export function createDealers(H) {
     for (let k = 0; k < pa.count; k++) { const lx = pa.getX(k), lz = pa.getZ(k) + z0 + d / 2, wx = cx + Math.cos(rot) * lx + Math.sin(rot) * lz, wz = cz - Math.sin(rot) * lx + Math.cos(rot) * lz; pa.setXYZ(k, lx, H.heightAt(wx, wz) - y + 0.04, lz); }
     geo.computeVertexNormals(); const o = new THREE.Mesh(geo, m); o.receiveShadow = true; g.add(o); return o;
   }
-  const sign = (text, sub, w, h, col) => new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ toneMapped: false, color: new THREE.Color(1.5, 1.5, 1.5), map: H.canvasTex(1024, Math.round(1024 * h / w), c => { const W = 1024, Hh = Math.round(1024 * h / w); c.fillStyle = '#0f1115'; c.fillRect(0, 0, W, Hh); c.fillStyle = col; let fs = Math.round(Hh * 0.42); c.font = `400 ${fs}px "Anton", "Barlow Condensed", sans-serif`; const tw = c.measureText(text).width; if (tw > W * 0.9) { fs = Math.floor(fs * W * 0.9 / tw); c.font = `400 ${fs}px "Anton", "Barlow Condensed", sans-serif`; } c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(text, W / 2, Hh * 0.42); c.fillStyle = '#9aa0a8'; c.font = `600 ${Math.round(Hh * 0.16)}px "Barlow Condensed", sans-serif`; c.fillText(sub, W / 2, Hh * 0.8); }) }));
+  // a lit cabinet with the name in it, its case behind the face (src/world/signboard.js); h over w: a pylon's, the name over the line
+  const sign = (text, sub, w, h, col, seed = 0.3) => hang(THREE, { w, h, seed, age: 0.12 + 0.3 * seed, cls: CLS.plastic, lit: 1, fonts: ['poster', 'geo'] }, s => { s.box(-0.05, -0.05, -0.12, w + 0.05, h + 0.05, -0.004, '#1b1d20', 0); s.plate({ bg: '#101a2c', line: col, r: 0.03, bi: 0.05, bw: 0.022, back: false }); const t = h > w; s.text(text, { font: 'poster', cap: t ? h * 0.2 : h * 0.42, y: t ? h * 0.52 : h * 0.4, max: w * 0.84, col: '#ffffff' }); s.text(sub, { font: 'geo', cap: t ? h * 0.12 : h * 0.12, y: t ? h * 0.24 : h * 0.17, max: w * 0.8, col, sp: 0.1 }); });
   function carLot(name, s, idx) {
     const y = H.heightAt(s.x, s.z), g = new THREE.Group(); g.position.set(s.x, y, s.z); g.rotation.y = s.rot;
     const wp = (lx, lz) => [s.x + Math.cos(s.rot) * lx + Math.sin(s.rot) * lz, s.z - Math.sin(s.rot) * lx + Math.cos(s.rot) * lz];
@@ -51,9 +54,9 @@ export function createDealers(H) {
     for (const [x, z] of [[-11, 13], [-11, 20.5], [-1, 13], [-1, 20.5], [-6, 13]]) box(0.25, 4.6, 0.25, x, 2.3, z, mat.frame);
     box(10.6, 0.35, 8, -6, 4.75, 16.75, mat.frame, false); box(10.2, 4.4, 0.06, -6, 2.25, 13, mat.glass, false); box(0.06, 4.4, 7.5, -11, 2.25, 16.75, mat.glass, false); box(0.06, 4.4, 7.5, -1, 2.25, 16.75, mat.glass, false);
     box(10.2, 4.4, 0.2, -6, 2.25, 20.5, mat.white); groundPlane(g, s.x, s.z, s.rot, y, 10, 7.5, 13, mat.white).position.y += 0.02;
-    const sg = sign(name.toUpperCase(), 'NEW · PRE-OWNED · EXOTIC', 10, 1.1, '#3df2ff'); sg.position.set(-6, 5.5, 12.85); sg.rotation.y = Math.PI; g.add(sg);
+    const sg = sign(name.toUpperCase(), 'NEW · PRE-OWNED · EXOTIC', 10, 1.1, '#6fd6ff', 0.2 + idx * 0.23 % 0.7); sg.position.set(-6, 5.5, 12.85); sg.rotation.y = Math.PI; g.add(sg);
     // a pylon sign at the road and flags
-    box(0.5, 9, 0.5, 10.4, 4.5, 1.2, mat.frame); const py = sign(name.split(' ')[0].toUpperCase(), 'CARS', 3, 3.6, '#f0b23a'); py.position.set(10.4, 7.4, 0.9); py.rotation.y = Math.PI; g.add(py);
+    box(0.5, 9, 0.5, 10.4, 4.5, 1.2, mat.frame); const py = sign(name.split(' ')[0].toUpperCase(), 'CARS', 3, 3.6, '#f0b23a', 0.5 + idx * 0.17 % 0.5); py.position.set(10.4, 7.4, 0.9); py.rotation.y = Math.PI; g.add(py);
     for (let i = 0; i < 4; i++) { box(0.08, 7, 0.08, -10.5 + i * 6, 3.5, 0.6, mat.frame); const f = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.9), new THREE.MeshStandardMaterial({ color: [0xc4161c, 0x1f5fff, 0xf0b23a, 0xf2f2ef][i], side: THREE.DoubleSide, roughness: 0.8 })); f.position.set(-9.8 + i * 6, 6.4, 0.6); g.add(f); }
     // the turntable for previews, and four cars on show
     const pad = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.2, 0.08, 48), mat.pad); pad.position.set(6, H.heightAt(...wp(6, 14)) - y + 0.07, 14); // the camera circles it 6-7 m out: nothing tall inside that ring pad.receiveShadow = true; g.add(pad);
@@ -67,10 +70,10 @@ export function createDealers(H) {
       [[-8.5, 6], [-3.5, 6], [1.5, 6], [-6, 16.9]].forEach(([lx, lz], i) => {
         const e = pool[(idx * 37 + i * 11) % pool.length], [x, z] = wp(lx, lz), r = s.rot + Math.PI, y = H.heightAt(x, z);
         const c = Math.cos(r), sn = Math.sin(r), hl = e.L / 2, hw = e.W / 2, P = []; for (const [u, v] of [[-hw, -hl], [hw, -hl], [hw, hl], [-hw, hl]]) P.push(x + c * u + sn * v, z - sn * u + c * v); H.addPoly(P, y, y + e.H);
-        lotQ.push(() => H.sfLoad(e.id).then(sc => { if (!sc) return; const m = H.buildCar(e.t, 0xffffff, 'sf-' + e.id); m.g.position.set(x, y, z); m.g.rotation.y = r;
-          H.TUNE.applyLook({ m, spec: { L: m.L, W: m.W, H: m.H } }, { paint: H.TUNE.COLORS[1 + ((idx * 7 + i * 5) % 23)][1], finish: (i + idx) % 3, parts: { rims: 1 + (i % 4) } }); }));
+        lotQ.push({ x, z, load: () => H.sfLoad(e.id).then(sc => { if (!sc) return; const m = H.buildCar(e.t, 0xffffff, 'sf-' + e.id); m.g.position.set(x, y, z); m.g.rotation.y = r;
+          H.TUNE.applyLook({ m, spec: { L: m.L, W: m.W, H: m.H } }, { paint: H.TUNE.COLORS[1 + ((idx * 7 + i * 5) % 23)][1], finish: (i + idx) % 3, parts: { rims: 1 + (i % 4) } }); }) });
       });
-      if (!lotT) lotT = setTimeout(function next() { const f = lotQ.shift(); if (f) f().catch(() => { }).then(() => setTimeout(next, 400)); }, 8000);
+      if (!lotT) lotT = setTimeout(function next() { if (!lotQ.length) return; const p = H.at(), i = p ? lotQ.findIndex(q => (q.x - p.x) ** 2 + (q.z - p.z) ** 2 < 640000) : -1; if (i < 0) return void setTimeout(next, 2000); lotQ.splice(i, 1)[0].load().catch(() => { }).then(() => setTimeout(next, 400)); }, 8000); // (each takes a third of a second to fit out: once you play, and only the lots within 800 m)
     });
     const [px, pz] = wp(6, 14), [sx, sz] = wp(9.8, 4.5), [ox, oz] = wp(-7.5, 2);
     const Dl = { name, kind: 'car', x: sx, z: sz, pad: { x: px, z: pz, y: H.heightAt(px, pz), rot: s.rot + Math.PI * 0.75 }, exit: { x: ox, z: oz, rot: s.rot + Math.PI }, g }; // a bought car waits at the front, nose to the road
@@ -84,7 +87,7 @@ export function createDealers(H) {
     const plank = (w, d, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, 0.18, d), mat.deck); o.position.set(0, y + 0.45, z); o.castShadow = o.receiveShadow = true; g.add(o); };
     plank(3, 34, 15); plank(14, 3, 26); plank(14, 3, 8);
     for (let z = 0; z <= 32; z += 4) for (const sx of [-1.4, 1.4]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 3, 8), mat.frame); p.position.set(sx, y - 0.8, z); g.add(p); }
-    const sg = sign(name.toUpperCase(), 'BOATS · SALES · SLIPS', 7, 1.1, '#3df2ff'); sg.position.set(0, y + 3.2, 0.2); sg.rotation.y = Math.PI; g.add(sg); // read from the shore const post = new THREE.Mesh(new THREE.BoxGeometry(0.25, 3, 0.25), mat.frame); post.position.set(0, y + 1.6, 0.4); g.add(post);
+    const sg = sign(name.toUpperCase(), 'BOATS · SALES · SLIPS', 7, 1.1, '#6fd6ff', 0.8); sg.position.set(0, y + 3.2, 0.2); sg.rotation.y = Math.PI; g.add(sg); /* read from the shore */ const post = new THREE.Mesh(new THREE.BoxGeometry(0.25, 3, 0.25), mat.frame); post.position.set(0, y + 1.6, 0.4); g.add(post);
     H.scene.add(g);
     const at = d => ({ x: W.x + W.dx * d, z: W.z + W.dz * d });
     const sales = at(-3), padP = at(30), Dl = { name, kind: 'boat', x: sales.x, z: sales.z, pad: { x: padP.x + W.dz * 8, z: padP.z - W.dx * 8, y, rot: Math.atan2(W.dx, W.dz) + 1.2, water: true }, slip: k => { const p = at(6 + (k % 3) * 8), side = k % 6 < 3 ? 4.6 : -4.6; return { x: p.x + W.dz * side, z: p.z - W.dx * side, y, rot: Math.atan2(W.dx, W.dz) }; }, g, water: W }; // slip(k): where your k-th boat ties up, beside the dock

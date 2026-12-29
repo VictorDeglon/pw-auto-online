@@ -22,6 +22,7 @@ Zones 8, 9, 10, 11 and 13 of [ZONES.md](../ZONES.md), then everything out to Jul
 | Cuyamaca | some 2,100 dead trunks, grey or charred, in stands on the slopes; rail fences on the meadows; the park's sign and a board about the 2003 fire | `backcountry.js` |
 | Orchards and groves | apples round Julian, citrus and avocado at Valley Center, Fallbrook and San Pasqual (49 blocks); four fruit stands, two of them with a barn; the gum trees at Ramona's western gate | `backcountry.js` |
 | Lake Hodges, Mission Trails | the foot bridge's thin ribbon in three spans, the dam of leaning arches between buttresses, the ruined mission dam in its gorge with its look-out | `waterworks.js` |
+| The hill country between all of these | 1,755 granite outcrops on knobs and brows with what broke off them, 42 km of gullies with stones, sand, leaves, fallen trunks and their trees, 36 km of narrow tracks from trail to outcrop, 1,600 grey skeletons of brush from the fire of 2007; worked out from the land and the aerial by `make_between.mjs` | `between.js`, `between-data.js` |
 | Everything between | which kinds of house stand where, and barns where the map only says "building" | `rules.js` |
 
 All names on boards and shops are made up; place and trail names are real.
@@ -56,14 +57,20 @@ And how it reads:
 Mistakes made here, so that nobody repeats them: boulders simplified by clustering turned into mushrooms on the skyline (keep the widest ring at the ground); trails traced from the map ran over streets;
 a rock face laid on a height grid let the ground through at every hollow (lift it by how hollow the ground is, `hollow()` in `lake.js`).
 
+## The whole on one grid
+
+`node tools/towns/north/between.mjs` lays Green Valley to Mount Woodson out in squares of 250 m and says what stands in each. Before `between.js`, 77 of 352 squares held nothing of their own and 88 only a trail or a road; now none is empty.
+What fills them is found, not strewn: water runs down the real slopes until four hectares drain through a cell, and there a gully begins; granite shows where the ground stands out from what is round it, most where the aerial is pale;
+a track leaves the nearest trail and goes round the hill the way a deer does. After a trail, a dam or a lake is added, run `make_between.mjs` again.
+
 ## Numbers
 
 Triangles and draws of these places alone, counted in Node by `tools/towns/north/census.mjs` (no graphics card here, so no frame rate is claimed). "Round you" is the worst spot, everything drawn from there.
 
 | Places | Round you at most |
 |---|---|
-| Lake Poway (its dam alone: 333,000 and 88, it was 451,000 and 82) | about 480,000 triangles, 212 draws, Ramona's dam across the hills not counted |
-| Ramona's dam and its boulders | 398,000 triangles, 115 draws |
+| Lake Poway's dam, counted 28 December (32,445 stones on the two dams, each a third in the heap) | 464,000 triangles, 67 draws, and 139,000 more for the shadows near you (that morning 650,000, 61 and 283,000) |
+| Ramona's dam and its boulders, the same day | 377,000 triangles, 63 draws, and 87,000 for shadows (that morning 473,000, 58 and 226,000). A stone is cut as fine as it is large to the eye, one that a finer cut stands for is no longer drawn below it, and fine stones throw the shadow of their plain cut |
 | Woodson: ledge, top, trail | 500,000 triangles, 82 draws (it was 2.36 million and 249) |
 | Creeks | 205,000 triangles, 41 draws |
 | Estates, corrals, High Valley | 212,000 triangles, 167 draws |
@@ -88,6 +95,8 @@ From photographs of trails in the same brush a few miles off (Wikimedia Commons,
 - The tread is not even: water has cut rills, boots have worn a hollow, stones stick out by a third of their height, most of them along the sides where feet and water leave them.
 - Stone lies in drifts, with stretches of none between, and carries the trail's own dust.
 - What grows at the edge is one kind for some way, then another: monkeyflower on the cool side, buckwheat and sagebrush on the dry one.
+- It has not rained for months: over half of what `planting.js` sets stands dry (straw, rust, or grey and dead, in patches), the glossy tall bushes are few and keep to the gullies and the north faces. Dryness comes from the kind and
+  its tint, never from a leaf colour of this town's own.
 
 So the sheet of dirt thins out grain by grain and is gone before its own rim (`dirtMat`: whatever the noise says, nothing is left at the edge of the mesh; before, its straight sides showed as shapes in the ground). `Y.path` gives back
 its own surface, and everything beside it lies on that. `sheetcheck.mjs` asks at 4.4 million spots whether the hill comes through: 25,327 before, 737 now (0.02 %), the deepest of them by 15 cm at a single spot of one path (leaving out two spots at z = 3275, where the inner land's data end and the check has no ground to compare with).
@@ -104,7 +113,7 @@ wall and floor (`cup`).
 ## How it was looked at, and what is left
 
 Three ways: the studio without a browser (`tools/towns/north/shot.mjs` over `tools/world/softshot.mjs`: real scans, grown trees, sun shadows; a material's own shader is stood in for), one place in the browser with the game's own
-code (`tools/towns/north/look.mjs`), and the running game (`tools/towns/gameview.mjs`). Checks that run in Node, each about a minute: `census.mjs` (triangles, draws; `--round ID` for what is really drawn from a spot), `evencheck.mjs`
+code (`tools/towns/north/look.mjs`), and the running game (`tools/towns/gameview.mjs`). Checks that run in Node, each about a minute: `census.mjs` (triangles, draws; `--round ID` for what is really drawn from a spot, and for the shadows there), `evencheck.mjs`
 (rails, fences and walls on an even line), `walkcheck.mjs` (steps in the old streets' walks), `stonecheck.mjs` (no stone hangs in the air), `squares.mjs` (what stands in each 250 m square).
 
 **A fault of the page, not of the game (found 27 December):** the shared plants gather their full models in `follow()`, and `look.page.js` did not call it. Every tree, set shrub and shared boulder within 55 m of the camera was missing from
@@ -114,7 +123,7 @@ its pictures, while the soil heaped round the boulders lay there as flat ovals. 
 both load clean. **Not yet seen in the running game:** any of it.
 
 **What the browser showed that the studio could not.** The yard's ground turned to black specks past six metres: its relief was read 4 mm apart at any distance (`yardShader`, now read over a dot of the picture and gone where a dot is
-wider than a clod). Painted trim had a broken black line along every edge, and painted walls half-metre blots like camouflage: both from the shared kit's wear, with a fix for each in `asked.mjs` (4 and 5).
+wider than a clod). Painted trim had a broken black line along every edge, and painted walls half-metre blots like camouflage: both from the shared kit's wear, fixed there since (what this town asks of shared files goes in `asked.mjs`; the list is empty now).
 
 **Stones.** Each leans with its slope and goes down until its underside touches and a third of its height is buried (`settle` in `kit.js`, `bed` in `dams.js`). Before, 15,397 of 85,587 failed. After: 0 of 26,776 on Mount Woodson, Iron
 Mountain and Lake Poway with its dam; 2 of 50,509 on half the trails. Then the rest: 0 of 74,343 along the creeks, 0 of 16,444 on Ramona's dam, 2 of 50,306 on the other half of the trails (pebbles of 10 and
@@ -129,6 +138,9 @@ Mountain and Lake Poway with its dam; 2 of 50,509 on half the trails. Then the r
 - The thin ledge on Mount Woodson: level and rooted. A pasture with cattle (its tank had a lid: open now), a corral, Julian's first corner (the page draws a plain street there, so how lots meet asphalt is judged in the game only).
 
 **Seen in the running game, 27 December** (one run, no errors): Lake Poway, the canyon under Ramona's dam, the ledge. Too much blue haze on the far hills, and the depth of field left whole pictures soft.
+
+**The lake alone, in three seconds** (`node tools/towns/north/lakelook.mjs name:x,up,z,tx,ty,tz,hour,fov`, offsets from the lakeside trail): the shared water with its waves, the bed, the far hills and a hire boat, by the game's own shaders in
+Node. Its water was matched to "Mount Woodson Trail and Lake Poway 09.jpg" by measuring both: the colours are in STYLE.md under Lakes. A picture from the running game once showed the water nearly black: it had no sky to mirror. The two lower presets never have a map of the sky, and on the higher ones it can be missing or hours behind, so the lake now works out the sky's light for itself from the dome's colours (`skyLight` in `src/world/lakes.js`) and takes whichever is brighter. `--plain` draws it as the lower presets do, `--stale 5` with a map still at night.
 
 **Seen in the studio only:** the scatter round trailheads, camp, picnic ground, shelter, stage stop and Iron Mountain; the open fire rings and tanks; the earth shoulders of Ramona's service road.
 

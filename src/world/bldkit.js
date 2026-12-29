@@ -11,7 +11,7 @@
 //   const KIT = createBldKit(scene, { reach: () => metres })
 // Within a stone's throw the plain boxes give way to the detailed building blocks (src/world/blocks.js): an item's `hi` is
 // the block that takes its place there, with the same matrix; an item with no `k` is only ever seen that near.
-//   KIT.add(B, items)   items: [{ hi: a block's name, k: 'hvac' | 'dish' | 'turbine' | 'box' | 'metal' | 'shutter' | 'reja' | 'rail', x, y (bottom), z, ry,
+//   KIT.add(B, items)   items: [{ hi: a block's name, k: 'hvac' | 'dish' | 'turbine' | 'drum' | 'box' | 'metal' | 'bars' | 'shutter' | 'reja' | 'rail', x, y (bottom), z, ry,
 //                       sx, sy, sz, c (0xrrggbb) }]
 //   KIT.add(B, items, () => blocks)   blocks: more items, wanted only near
 //   KIT.dirty()         something fell or rose again: refill on the next update
@@ -55,6 +55,8 @@ function turbineGeo() { // a whirlybird on its throat
   ]);
 }
 
+function drumGeo() { return part(new THREE.LatheGeometry([[0, 0], [0.5, 0], [0.5, 0.27], [0.47, 0.29], [0.47, 0.31], [0.5, 0.33], [0.5, 0.56], [0.47, 0.58], [0.47, 0.6], [0.5, 0.62], [0.49, 0.8], [0.24, 0.92], [0.24, 0.985], [0.2, 1], [0, 1]].map(p => new THREE.Vector2(...p)), 14), [1, 1, 1], 0, 0, 0); } // a water tank: ribbed, a shoulder, a lid; 1 m each way, scaled per instance
+function barsGeo() { return mergeGeometries([...[[-0.45, -0.45, 1], [0.45, -0.45, 0.9], [0.45, 0.45, 0.96], [-0.45, 0.45, 0.85]].map(([x, z, h]) => part(new THREE.BoxGeometry(0.1, h, 0.1), [1, 1, 1], x, h / 2, z)), part(new THREE.BoxGeometry(1.05, 0.012, 1.05), [0.8, 0.8, 0.8], 0, 0.7, 0)]); } // a column's four bars and a tie, standing for the next floor; 1 m each way
 function unitBox() { return part(new THREE.BoxGeometry(1, 1, 1), [1, 1, 1], 0, 0.5, 0); } // 1 m, standing on y = 0, scaled per instance
 function shutterGeo() { // a louvred shutter 1 x 1 m, 3.5 cm thick: stiles, rails, slats
   const P = [part(new THREE.BoxGeometry(1, 1, 0.015), [0.8, 0.8, 0.8], 0, 0.5, -0.008)];
@@ -80,7 +82,7 @@ export function createBldKit(scene, o = {}) {
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.3 });
   const paint = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0 }), iron = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.45 });
   const kinds = { hvac: { geo: hvacGeo(), shadow: true, near: 1 }, dish: { geo: dishGeo(), shadow: false, near: 1 }, turbine: { geo: turbineGeo(), shadow: false, near: 1 },
-    box: { geo: unitBox(), shadow: false, near: 0.66, mat: paint }, metal: { geo: unitBox(), shadow: false, near: 0.66, mat: iron }, shutter: { geo: shutterGeo(), shadow: false, near: 0.66, mat: paint },
+    drum: { geo: drumGeo(), shadow: true, near: 1, mat: paint }, box: { geo: unitBox(), shadow: false, near: 0.66, mat: paint }, metal: { geo: unitBox(), shadow: false, near: 0.66, mat: iron }, bars: { geo: barsGeo(), shadow: false, near: 0.66, mat: iron }, shutter: { geo: shutterGeo(), shadow: false, near: 0.66, mat: paint },
     reja: { geo: rejaGeo(), shadow: false, near: 0.66, mat: iron }, rail: { geo: railGeo(), shadow: false, near: 0.66, mat: iron } };
   if (o.wear && o.wear.value) { const bm = blockMaterial(o.wear, o.night, o.time); if (o.opens) o.opens(bm); if (o.night) { const wm = washMat(o.night, o.time || { value: 0 }); for (const k of [0, 1, 2]) kinds['+wash' + k] = { geo: washGeo(k), shadow: false, near: 0, mat: wm }; } for (const [k, geo] of Object.entries({ ...blocks(), ...(o.blocks ? o.blocks() : {}) })) kinds['+' + k] = { geo, shadow: false, near: 0, mat: bm }; }
   const HI = kinds['+board'] ? () => Math.max(30, reach() * 0.2) : () => 0; // how near the blocks stand in: 50 m on Medium

@@ -1,0 +1,3 @@
+// The game's own gun sounds (src/audio/guns.js) as files, for sound.py:  node tools/story/film/clips.mjs DIR
+import { writeFileSync, mkdirSync } from 'fs'; import { renderShot, renderClip } from '../../../src/audio/guns.js';
+const dir = process.argv[2], SR = 48000; mkdirSync(dir, { recursive: true }); const put = (n, d) => writeFileSync(`${dir}/${n}.f32`, Buffer.from(Float32Array.from(d).buffer)); for (let i = 1; i <= 3; i++) put('shot' + i, renderShot('pistol', false, SR, i)); for (const n of ['magin', 'rack', 'draw', 'brass', 'spin', 'metal', 'snap', 'ric', 'dry']) for (let i = 1; i <= 3; i++) put(n + i, renderClip(n, SR, i));

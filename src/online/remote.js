@@ -10,10 +10,11 @@ import { NET, on, unpack } from './net.js';
 import { HUMANS, ensureAvatar, splitSkin } from '../humans.js';
 import { makeAircraft } from '../aircraft.js';
 import { shownName } from './shown.js';
+import { knockStep } from '../carphys.js';
 
 const R = new Map(); // uid -> remote
 export const REMOTES = R;
-const LERP = 12, DRAW = 650, TAG = 140, AIR_DRAW = 6000; // smoothing rate; draw distance (m); name tag distance (m); aircraft are seen from far
+const LERP = 12, DRAW = 650, TAG = 140, AIR_DRAW = 6000, LOOK_MS = 2500; // smoothing rate; draw distance (m); name tag distance (m); aircraft are seen from far
 
 // name tag with a health bar under the name; redrawn when their health changes
 function drawTag(s, text, color, hp) {
@@ -48,15 +49,16 @@ async function add(d) {
   if (rem.again) { rem.again = false; reskin(rem); } // their avatar came in while the stand-in was being made
   ctx.notify(`<b>${esc(shownName(rem.name, rem.id, rem.skin))}</b> is in town.`, '', 3500);
 }
-// keeps the old body (if any) on screen until the new one is ready. Someone who just arrived shows at once: if their
-// avatar isn't loaded here yet (a download from the asset host can take a while, or stall) they're a stand-in until
-// it is, then their own look (reskin); wait: a skin change, where the old body stays up meanwhile
+// keeps the old body (if any) on screen until the new one is ready. Someone who just arrived shows as soon as their
+// avatar is loaded here; one that takes longer than LOOK_MS (the asset host can be slow, or stall) has a stand-in until
+// it's in, then their own look (reskin); wait: a skin change, where the old body stays up meanwhile
 async function spawnPed(rem, wait) {
   const { THREE } = ctx;
   let avatar = rem.skin && HUMANS.ready && !RESERVED.has(splitSkin(rem.skin).avatar) ? rem.skin : null; // nobody online can wear a story character's skin (their look rides along: src/wardrobe.js)
   if (avatar && !HUMANS.proto.has(splitSkin(avatar).avatar)) {
     if (wait) { if (!(await ensureAvatar(avatar))) avatar = null; }
-    else { const want = avatar; avatar = null; ensureAvatar(want).then(ok => { if (ok && R.get(rem.id) === rem && rem.skin === want) reskin(rem); }); }
+    else { const want = avatar, got = ensureAvatar(want), ok = await Promise.race([got, new Promise(r => setTimeout(r, LOOK_MS, null))]); // seen once, as themselves, when that doesn't take long
+      if (!ok) avatar = null; if (ok === null) got.then(y => { if (y && R.get(rem.id) === rem && rem.skin === want) reskin(rem); }); }
   }
   const p = new ctx.Ped(rem.st.x, rem.st.z, { remote: true, look: { kind: 'civ', avatar, gun: false } });
   if (ctx.renderer && ctx.renderer.compileAsync) { // compile the new body's shaders off the frame before it shows (a skin swap used to hitch); never waits long
@@ -99,8 +101,9 @@ function remoteAI(p, dt) {
   const st = rem.st, k = 1 - Math.exp(-dt * LERP), age = Math.min(0.4, (performance.now() - rem.lastT) / 1000);
   const ex = st.x + Math.sin(st.r) * st.spd * age, ez = st.z + Math.cos(st.r) * st.spd * age; // where they are by now
   const dx = ex - p.pos.x, dz = ez - p.pos.z, far = dx * dx + dz * dz > 40 * 40;
-  if (far) { p.pos.set(st.x, st.y, st.z); } // teleported / fast travel: snap
-  else { p.pos.x += dx * k; p.pos.z += dz * k; p.pos.y += (st.y - p.pos.y) * k; }
+  if (far) p.pos.set(st.x, st.y, st.z); // teleported / fast travel: snap
+  else { p.pos.x += dx * k; p.pos.z += dz * k; }
+  p.pos.y = rem.y = far || rem.y === undefined ? st.y : rem.y + (st.y - rem.y) * k; // (theirs, kept apart: the page stands them on what is drawn there)
   let dr = st.r - p.rotY; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); p.rotY += dr * k;
   if (p.rig.human && ctx.showGun) ctx.showGun(p.rig, st.w && st.w !== 'fists' ? st.w : null);
   else if (p.rig.gun) p.rig.gun.visible = !!st.w && st.w !== 'fists';
@@ -161,10 +164,12 @@ export function updateRemotes(dt) {
     if (rem.car) {
       const g = rem.car.g; g.visible = show;
       if (rem.tag && rem.tag.parent !== g) { g.add(rem.tag); }
-      const ox = g.position.x, oz = g.position.z;
-      g.position.lerp(p.pos, 1 - Math.exp(-dt * LERP)); if (p.pos.distanceToSquared(g.position) > 1600) { g.position.copy(p.pos); rem.car.vx = rem.car.vz = 0; }
-      else if (dt > 0) { const k2 = 1 - Math.exp(-dt * 8); rem.car.vx = (rem.car.vx || 0) + ((g.position.x - ox) / dt - (rem.car.vx || 0)) * k2; rem.car.vz = (rem.car.vz || 0) + ((g.position.z - oz) / dt - (rem.car.vz || 0)) * k2; } // how the car moves as drawn: crashes go by this
-      g.rotation.set(st.car.p, p.rotY, st.car.rl, 'YXZ');
+      const ox = g.position.x, oz = g.position.z, K = rem.car.knock && dt > 0 ? knockStep(rem.car, p.pos.x, p.pos.z, p.rotY, 0, 0.6, dt) : null; // just hit here: it stops on this screen before their game has told us
+      if (K) { g.position.set(K.x, g.position.y + (p.pos.y - g.position.y) * (1 - Math.exp(-dt * LERP)), K.z); rem.car.vx = K.vx; rem.car.vz = K.vz; }
+      else g.position.lerp(p.pos, 1 - Math.exp(-dt * LERP));
+      if (p.pos.distanceToSquared(g.position) > 1600) { g.position.copy(p.pos); rem.car.vx = rem.car.vz = 0; }
+      else if (dt > 0 && !K) { const k2 = 1 - Math.exp(-dt * 8); rem.car.vx = (rem.car.vx || 0) + ((g.position.x - ox) / dt - (rem.car.vx || 0)) * k2; rem.car.vz = (rem.car.vz || 0) + ((g.position.z - oz) / dt - (rem.car.vz || 0)) * k2; } // how the car moves as drawn: crashes go by this
+      g.rotation.set(st.car.p, K ? K.r : p.rotY, st.car.rl, 'YXZ');
       // their wheels turn with their speed (backwards in reverse), the front ones steer as they steer, their lamps
       // light at night, and their tyres lay the same marks and dust as yours (index.html wheelFx)
       const fwd = st.car.f !== null && st.car.f !== undefined ? st.car.f : st.spd, k8 = 1 - Math.exp(-dt * 10);

@@ -2,6 +2,7 @@
 make(folder, d, k) -> dict(P, N, UV, F, tex): one mesh, one RGBA picture (colour already in it)."""
 import os, numpy as np, cv2
 _n = lambda v: v / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-12)
+WIDE = (.0045, .009, .02)  # half a strip's width (m), about, by level of detail
 SEG = ((.055, 6), (.036, 5), (.022, 4), (.012, 3), (0, 2))  # a card's pieces by its length (m): short hair at the sides hardly bends
 def tone(mel, red):
     """Linear colour of hair in bulk: from blond at melanin .2 to black at 1, along pigment's own (logarithmic) scale."""
@@ -38,7 +39,11 @@ def make(D, d, lod=0, res=1024):
         s = order[a:e]
         if len(s) < 12: continue
         m = P[s].mean(0); t = _n(np.gradient(m, axis=0)); up = _n(m - C0); sd = _n(np.cross(t, up)); q = P[s] - m; ac = (q * sd).sum(-1); hh = (q * up).sum(-1).mean(1); parts = 3 if len(s) > 150 and lod == 0 else 2 if lod < 2 else 1; r = np.argsort(np.argsort(hh)) * parts // len(s)
-        for j in range(parts): g = s[r == j]; len(g) > 6 and groups.append(g)
+        for j in range(parts):
+            g = s[r == j]
+            if len(g) <= 6: continue
+            x = ac[r == j].mean(1); w = np.percentile(np.abs(ac[r == j] - x.mean()), 80); n = int(np.clip(np.ceil(w / WIDE[lod]), 1, 4)); cut = np.argsort(np.argsort(x + rng.normal(0, w * .12, len(x)))) * n // len(x)  # a wide lock is several strips side by side, or it lies there like a plank
+            for q_ in range(n): (cut == q_).sum() > 6 and groups.append(g[cut == q_])
     G = []
     for g in groups:
         m = P[g].mean(0); t = _n(np.gradient(m, axis=0)); up = _n(m - C0); sd = _n(np.cross(t, up)); sd = _n(sd + sd.mean(0) * .5); ac = ((P[g] - m) * sd).sum(-1); half = np.clip(np.percentile(np.abs(ac), 88, axis=0) * 1.12, .0012, .020); G.append((g, m, up, sd, ac, half, np.linalg.norm(np.diff(m, axis=0), axis=1).sum()))
@@ -54,6 +59,9 @@ def make(D, d, lod=0, res=1024):
     for i, (g, m, up, sd, ac, half, l) in enumerate(G):
         seg = max(1, next(q for a, q in SEG if l >= a) - 2 * lod); pick = np.round(np.linspace(0, 1, seg + 1) * (k - 1)).astype(int); c = m[pick]; h = half[pick]; near = np.argsort(np.abs(np.log(exl / l)))[:4]; e = int(near[rng.integers(len(near))]); tg = _n(np.gradient(m, axis=0)); tan.append(np.repeat(tg[pick], 2, 0)); p, n, uv, f = strip(c, sd[pick], h, _n(up[pick] * .75 + _n(np.gradient(c, axis=0)) * .0 + np.array([0, .15, 0])), pick / (k - 1)); uv[:, 0] = 1 - uv[:, 0] if rng.random() < .5 else uv[:, 0]; put(p, n, uv, f, (e % 8) * TW, (e // 8) * TH, TW, TH)
     nh = sum(len(f) for f in out[3])
+    # what lies under other hair is dark, and no two locks are quite alike: without that a head of hair is one lump
+    A = P.reshape(-1, 3) - C0; ra = np.linalg.norm(A, axis=1); bins = lambda v, q: (np.clip(((np.arctan2(v[:, 0], v[:, 2]) / np.pi + 1) * 18).astype(int), 0, 35), np.clip(((v[:, 1] / q + 1) * 9).astype(int), 0, 17)); far = np.zeros((36, 18)); a_, b_ = bins(A, ra); o = np.argsort(ra); far[a_[o], b_[o]] = ra[o]  # how far out the hair reaches each way
+    fa = np.where(far > 0, far, np.nan); fa = np.nanmean(np.stack([np.roll(fa, k_, 0) for k_ in (-1, 0, 1)]), 0); Q_ = np.concatenate(out[0]) - C0; rq = np.linalg.norm(Q_, axis=1); a_, b_ = bins(Q_, rq); deep = np.nan_to_num(fa[a_, b_] - rq); lk = np.concatenate([np.full(len(p_), rng.uniform(.78, 1.16)) for p_ in out[0]]); shade_ = (.26 + .74 * np.exp(-np.clip(deep - .003, 0, 1) / .009)) * lk
     # brows and lashes: a ribbon through the strands' own middle line, carrying a picture of exactly those strands
     y0 = 2 * TH; W2, H2 = res // 2, res // 8
     for f, sh in (('brows', .75), ('lashes', .28)):
@@ -76,4 +84,4 @@ def make(D, d, lod=0, res=1024):
                     for _ in range(3): dd, jj = tr.query(g_, 6); wq = 1 / (dd + .0008); wq /= wq.sum(1, keepdims=True); nq = _n((b['N'][sk][jj] * wq[..., None]).sum(1)); g_ = g_ + nq * (.0012 - ((g_ - (V[sk][jj] * wq[..., None]).sum(1)) * nq).sum(1))[:, None]
                     G_ = g_.reshape(G_.shape)
                 p = G_.reshape(-1, 3); uv = np.stack([np.c_[uu, np.full(n, 1 - q)] for q in vs_], 1).reshape(-1, 2); i = (np.arange(n - 1)[:, None] * rows + np.arange(rows - 1)).ravel(); F = np.concatenate([np.c_[i, i + rows, i + rows + 1], np.c_[i, i + rows + 1, i + 1]]); F = F if si > 0 else F[:, ::-1]; nr = np.tile([.0, .25, 1.], (len(p), 1)); tan.append(np.tile([si * .95, .1, -.2] if f == 'brows' else [0, .5, .85], (len(p), 1))); put(p, _n(nr), uv, F, X0, Y0, W2, H2, p if f == 'brows' else np.repeat(lo, 2, 0))
-    return dict(P=np.concatenate(out[0]), N=np.concatenate(out[1]), UV=np.concatenate(out[2]), F=np.concatenate(out[3]), T=_n(np.concatenate(tan)), follow=np.concatenate(follow), tex=img, cards=len(G), hair_tris=nh)
+    return dict(P=np.concatenate(out[0]), N=np.concatenate(out[1]), UV=np.concatenate(out[2]), F=np.concatenate(out[3]), T=_n(np.concatenate(tan)), follow=np.concatenate(follow), C=np.r_[shade_, np.full(nv - len(shade_), .86)], tex=img, cards=len(G), hair_tris=nh)
