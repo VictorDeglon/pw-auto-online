@@ -279,6 +279,18 @@ float poolHole(vec2 p, float m) { // m: extra margin (the grass also keeps off t
   }
   return 0.0;
 }`;
+// A house whose rooms you can walk into (src/world/homes): the hill it was set into stops at its walls. No texture: two houses at most, HOLES boxes each, nothing to do while none is open
+//   setHomeHoles([{ at: [x, z], t: [tx, tz], o: [ox, oz], boxes: [[x0, x1, z0, z1]] }])   a place in it (u, v) is at + t u - o v
+export const HOLES = 12, HOME_U = { gHomeN: { value: [0, 0] }, gHomeA: { value: [0, 0, 1, 0, 0, 0, 1, 0] }, gHomeO: { value: [0, 1, 0, 1] }, gHomeB: { value: new Array(HOLES * 8).fill(0) } };
+export function setHomeHoles(L) { const N = [0, 0]; L.slice(0, 2).forEach((h, i) => { N[i] = Math.min(HOLES, h.boxes.length); HOME_U.gHomeA.value.splice(i * 4, 4, h.at[0], h.at[1], h.t[0], h.t[1]); HOME_U.gHomeO.value.splice(i * 2, 2, h.o[0], h.o[1]); h.boxes.slice(0, HOLES).forEach((b, k) => HOME_U.gHomeB.value.splice((i * HOLES + k) * 4, 4, ...b)); }); HOME_U.gHomeN.value = N; }
+export const HOME_GLSL = /* glsl */`
+uniform vec2 gHomeN; uniform vec4 gHomeA[2]; uniform vec2 gHomeO[2]; uniform vec4 gHomeB[${HOLES * 2}];
+float homeHole(vec2 p) {
+  if (gHomeN.x + gHomeN.y < 0.5) return 0.0;
+  for (int i = 0; i < 2; i++) { float n = i == 0 ? gHomeN.x : gHomeN.y; vec2 d = p - gHomeA[i].xy; if (n < 0.5 || dot(d, d) > 3600.0) continue; vec2 q = vec2(dot(d, gHomeA[i].zw), -dot(d, gHomeO[i]));
+    for (int k = 0; k < ${HOLES}; k++) { if (float(k) >= n) break; vec4 b = gHomeB[i * ${HOLES} + k]; if (q.x > b.x && q.x < b.y && q.y > b.z && q.y < b.w) return 1.0; } }
+  return 0.0;
+}`;
 // Graded pads (src/world/pads.js): inside a pad the ground keeps only what lies at the pad's level (its top, added to
 // the terrain tile under it); the hill cut away for it and the slope it's filled out over are skipped. Up-facing
 // ground only: the walls along a pad's edge stand vertical. A grid texture (RGBA8 texels, two pad numbers each, up
@@ -384,7 +396,7 @@ export function groundPatch(ground, opts = {}) {
     gTile: { value: TILE }, gPhotoBias: { value: opts.photoBias ?? 1.5 }, gNear: { value: opts.near ?? 140 }, gFar: { value: opts.far ?? 520 }, // detail out to here: nearer, the photo's smear showed past the first street
     gProcedural: { value: opts.procedural ? 1 : 0 }, gDetail: { value: opts.detail ?? 1 }, gRelief: { value: GROUND_RELIEF.on },
     gEdgeOn: { value: opts.edge ? 1 : 0 }, gEdge: { value: opts.edge || [0, 0, 0, 0] }, gEdgeW: { value: opts.edgeW ?? 300 }, gTint: { value: null }, gTintOn: { value: 0 },
-    gLand: { value: null }, gLandOn: { value: 0 }, gLandR: { value: [0, 0, 1, 1] }, gBlades: BLADES_ON, ...PAINT_U, ...HOLE_U, ...PAD_U, ...TRACK_U, ...SHORE_U, ...BIO_U, ...ERO_U, gTileAt: { value: opts.tileAt || [0, 0] },
+    gLand: { value: null }, gLandOn: { value: 0 }, gLandR: { value: [0, 0, 1, 1] }, gBlades: BLADES_ON, ...PAINT_U, ...HOLE_U, ...HOME_U, ...PAD_U, ...TRACK_U, ...SHORE_U, ...BIO_U, ...ERO_U, gTileAt: { value: opts.tileAt || [0, 0] },
   };
   (ground.users || (ground.users = [])).push(uniforms); // so setGround can swap the layers in later
   return sh => {
@@ -393,9 +405,10 @@ export function groundPatch(ground, opts = {}) {
       .replace('#include <common>', '#include <common>\nvarying vec3 vWp; varying vec3 vWn;')
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWp = (modelMatrix * vec4(transformed, 1.0)).xyz; vWn = normalize(mat3(modelMatrix) * objectNormal);');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\n' + COMMON + '\nvec3 gNormalW; float gF; float gSandWet; uniform float gBlades; float gPit = 0.0; /* how far down a crack or between two stones: no gleam, little sky */\n' + HOLE_GLSL + PAD_GLSL + TRACK_GLSL + BIO_GLSL + TURF_GLSL)
+      .replace('#include <common>', '#include <common>\n' + COMMON + '\nvec3 gNormalW; float gF; float gSandWet; uniform float gBlades; float gPit = 0.0; /* how far down a crack or between two stones: no gleam, little sky */\n' + HOLE_GLSL + HOME_GLSL + PAD_GLSL + TRACK_GLSL + BIO_GLSL + TURF_GLSL)
       .replace('#include <map_fragment>', /* glsl */`
       if (poolHole(vWp.xz, 0.0) > 0.5) discard; // a pool here (setPoolHoles)
+      if (homeHole(vWp.xz) > 0.5) discard; // an open house's floor (setHomeHoles)
       if (padCut(vWp, vWn) > 0.5) discard; // cut away or filled over for a graded pad (setPadCuts)
       #ifdef CORE_LAND
         vec2 gCell = (gTileAt + vec2(vMapUv.x, 1.0 - vMapUv.y)) * 320.0; // 320 cells to a photo tile
