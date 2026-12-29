@@ -36,6 +36,9 @@ export function racingLine(S, wide) {
   return { lat: a, k: K };
 }
 
+// what a rival drives: every cup has its own class of car (by how good its drivers are, k), who has which by their number
+const CLASS = [['mazda-miata-mx-5-na-d51fcd', 'honda-civic-type-r-98-free-asset-b9604d', 'lexus-lc-500-3f6118', 'honda-civic-type-r-98-free-asset-b9604d'], ['2021-bmw-m4-competition-d3f07b', 'lexus-lc-500-3f6118', 'free-dodge-challenger-srt-38a1fd', 'bmw-m6-gran-coupe-f13215', '2021-bmw-m4-competition-d3f07b'], ['porsche-911-597734', 'chevrolet-camaro-zl1-4b58ae', 'porsche-911-597734', '2021-bmw-m4-competition-d3f07b']];
+export const carOf = (k, c) => { const L = CLASS[k < 0.885 ? 0 : k < 0.965 ? 1 : 2]; return 'sf-' + L[c % L.length]; };
 export function createRivals({ id, S, o, gnd, api, car }) {
   const n = S.n, STP = S.step, hw = S.hw, C = S.closed, L = n * STP, LEN = C ? L : (n - 1) * STP;
   const T = []; for (let i = 0; i < n; i++) T.push(DEFS.tangent(S, i, C));
@@ -63,12 +66,16 @@ export function createRivals({ id, S, o, gnd, api, car }) {
     const k = at(bi), t = T[k], dx = x - S.s[k * 2], dz = z - S.s[k * 2 + 1]; q.s = bi * STP + dx * t[0] + dz * t[1]; q.lat = dz * t[0] - dx * t[1]; return q;
   }
 
+  // ---- the pits (a long race: everyone comes in once): how far right of the middle the way in, the lane and the way out are at s metres past the line
+  const PL = S.pit, IN = 110, boxAt = i => PL.b0 + (PL.b1 - PL.b0) * (i + 0.5) / DEFS.PIT_N, ease = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
+  function pitWay(s, box, from) { // s: metres past the start line (minus: before it)
+    const lane = PL.lat - 1.9, into = ease((s - box + 17) / 12) - ease((s - box - 4) / 11); if (s < PL.a) return from + (lane - from) * ease((s - PL.a + IN) / IN); if (s > PL.b) return lane + (from - lane) * ease((s - PL.b) / IN); return lane + into * 2.8; }
   const list = [], others = new Map(); let t0 = 0, host = false, endT = 0, repT = 0, laps = S.laps;
   const lagOf = B => (api.now() - t0) / 1000 - DEFS.botWhen(id, B.si, B.k, B.s, laps);
 
   // what this driver in this car can do: the speed to be at round the whole course
   function profile(B) {
-    const P = B.v.ph, sk = B.skill, V = B.V || (B.V = new Float32Array(n)), mu = P ? P.mu : 1.1, lat = mu * G * (0.66 + 0.24 * sk), brk = mu * G * (0.5 + 0.28 * sk); B.lat0 = lat; B.brk = brk;
+    const P = B.v.ph, sk = B.skill, V = B.V || (B.V = new Float32Array(n)), mu = P ? P.mu : 1.1, lat = mu * G * (0.55 + 0.29 * sk), brk = mu * G * (0.42 + 0.32 * sk); B.lat0 = lat; B.brk = brk;
     for (let i = 0; i < n; i++) V[i] = Math.min(90, crest[i], Math.sqrt(lat / Math.max(1e-5, Math.abs(line.k[i]))));
     for (let p = 0; p < (C ? 2 : 1); p++) for (let i = n - (C ? 1 : 2); i >= 0; i--) V[i] = Math.min(V[i], Math.sqrt(V[at(i + 1)] ** 2 + 2 * brk * STP));
   }
@@ -81,7 +88,7 @@ export function createRivals({ id, S, o, gnd, api, car }) {
     clear(); prepare(); t0 = r.t0; laps = r.laps || S.laps; host = !r.h || r.h === api.myId(); endT = 0;
     for (const [u, name, si, k, c] of r.b) {
       const ch = q => { const x = Math.sin(c * 12.9898 + q * 78.233) * 43758.5453; return x - Math.floor(x); }; // its character, the same in every game that watches
-      const slot = DEFS.gridSlot(id, si), B = { u, name, si, k, c, skill: clamp((k - 0.78) / 0.27, 0, 1.05), push: ch(1), nerve: ch(2), wild: ch(3), react: 0.12 + 0.45 * ch(4) * (1.2 - k * 0.6), off: 0, side: 0, sideT: 0, err: 0, errT: 0, tow: 0, done: false, gone: '', wait: 0, best: 0 };
+      const slot = DEFS.gridSlot(id, si), B = { u, name, si, k, c, skill: clamp((k - 0.78) / 0.27, 0, 1.05), push: ch(1), nerve: ch(2), wild: ch(3), react: 0.12 + 0.45 * ch(4) * (1.2 - k * 0.6), off: 0, side: 0, sideT: 0, err: 0, errT: 0, tow: 0, pitLap: C && PL && r.laps > S.laps ? Math.max(1, Math.round(r.laps / 2 - 0.5 + (ch(5) - 0.5) * 2.2)) : 0, pit: '', done: false, gone: '', wait: 0, best: 0 };
       const row = Math.floor(si / 2), back = 9 + row * 10 + (si % 2) * 5; list.push(B); put(B, -back, (si % 2 ? -1 : 1) * hw * 0.42, 0);
       B.v.pos.x = o[0] + slot[0]; B.v.pos.z = o[1] + slot[1]; B.v.rotY = slot[2]; ctx.settleCar(B.v); B.off = B.lat - val(line.lat, B.s);
     }
@@ -96,6 +103,8 @@ export function createRivals({ id, S, o, gnd, api, car }) {
   const pt = [0, 0, 0, 0];
   function drive(v, dt) {
     const B = v.bot, e = (api.now() - t0) / 1000, sp = v.vel.length(); locate(B, v.pos.x, v.pos.z); B.sp = sp;
+    if (B.pitLap && !B.done && !B.pit && B.s > B.pitLap * L + PL.a - IN - 12) B.pit = 'in'; // it comes in at the end of its lap
+    if (B.pit && B.pit !== 'over') { pits(v, B, dt, sp); return; }
     if (e < B.react || B.hold) { steerTo(v, v.pos.x + v.fx * 20, v.pos.z + v.fz * 20, dt, { stop: true }); return; }
     const all = [...list, ...others.values()], base = val(line.lat, B.s), half = v.spec.W / 2, room = hw - half - 0.25;
     let vmax = 99, want = 0, tow = 0, lo = -room, hi = room;
@@ -150,6 +159,17 @@ export function createRivals({ id, S, o, gnd, api, car }) {
     B.stuck = sp < 2.5 && !B.done ? B.stuck + dt : 0; if (B.stuck > 5 || (Math.abs(B.lat) > hw + 26 && !B.done)) B.reset = true;
   }
 
+  // the pit lane: in at the limit, stop on the mark, four tyres and a tank, and away
+  function pits(v, B, dt, sp) {
+    const s = B.s - B.pitLap * L, box = boxAt(B.si), base = val(line.lat, B.s), to = box - s; let vmax = s < PL.a ? Math.min(val(B.V, B.s), 16 + Math.max(0, PL.a - 15 - s) * 0.24) : s < PL.b ? 16.2 : 60, ld = clamp(4 + sp * 0.4, 5, 24);
+    if (B.pit === 'in') { vmax = Math.min(vmax, Math.sqrt(Math.max(0, to - 0.4) * 2 * 4.2) + 0.2); if (to < 1.3 && sp < 5 || to < -3) { B.pit = 'box'; B.pitT = 5.5 + 3 * (1 - B.skill) + Math.random() * 2; } }
+    if (B.pit === 'box') { v.vel.multiplyScalar(Math.exp(-dt * 9)); v.speed = v.vel.length(); const lane = PL.lat - 1.9, busy = [...list, ...others.values()].some(q => { if (q === B || !q.v || q.v.removed) return false; const ds = ((q.s - B.s) % L + L * 1.5) % L - L / 2; return ds > -34 && ds < 7 && Math.abs(q.lat - lane) < 2 && (q.v.vel.length() > 1 || ds > -7); }); /* (it waits for a gap in the lane) */ if ((B.pitT -= dt) <= 0 && (!busy || B.pitT < -12)) { B.pit = 'out'; B.fresh = true; v.health = Math.max(v.health, 95); } ctx.settleCar(v, dt); return; }
+    for (const q of [...list, ...others.values()]) { if (q === B || !q.v || q.v.removed) continue; let ds = q.s - B.s; ds = ((ds % L) + L * 1.5) % L - L / 2; const len = (q.v.spec.L + v.spec.L) / 2; if (ds > 0 && ds < 40 && Math.abs(q.lat - B.lat) < (q.v.spec.W + v.spec.W) / 2 + 0.25) vmax = Math.min(vmax, q.v.vel.length() + Math.max(-6, (ds - len - 1.5) * 0.9)); }
+    if (B.pit === 'out' && s > PL.b + IN) { B.pit = 'over'; B.off = B.lat - base; return; }
+    const sa = B.s + ld, lat = pitWay(s + ld, B.pit === 'out' ? -1e4 : box, val(line.lat, sa)); along(sa, B.pit === 'out' && s < box + 12 ? Math.min(PL.lat + 0.9, lat + 2.8 * ease((box + 12 - s - ld) / 12)) : lat, pt); steerTo(v, pt[0], pt[1], dt, { maxSpeed: Math.max(1.2, vmax), lat: 9 });
+    B.stuck = 0; B.jam = sp < 0.6 ? (B.jam || 0) + dt : 0; if (B.jam > 14) { B.jam = 0; B.pit = 'over'; B.reset = true; } // (a jam nobody gets out of: back on the track)
+  }
+
   // ---- all of them, once a frame
   function update(dt) {
     if (!list.length) return; if (endT && (endT -= dt) <= 0) { clear(); return; }
@@ -170,5 +190,5 @@ export function createRivals({ id, S, o, gnd, api, car }) {
     }
   }
   function order() { return [...list.map(B => ({ u: B.u, name: B.name, s: B.s, sp: B.sp || 0, B, out: !!B.gone, fin: B.fin })), ...[...others.values()].map(q => ({ u: q.key, s: q.s, sp: q.v.vel.length(), q, fin: q.fin }))].sort((a, b) => (a.out ? 1 : 0) - (b.out ? 1 : 0) || (a.fin ?? 1e9) - (b.fin ?? 1e9) || b.s - a.s); }
-  return { list, others, start, clear, update, track, order, along, locate, prepare, put, get line() { prepare(); return line; }, val, get on() { return list.length > 0; }, get t0() { return t0; }, end(secs) { if (list.length && !endT) endT = secs; }, lag(l) { if (!host) list.forEach((B, i) => { B.lag = l[i] || 0; }); }, L, LEN };
+  return { list, others, start, clear, update, track, order, along, locate, pitWay, boxAt, prepare, put, get line() { prepare(); return line; }, val, get on() { return list.length > 0; }, get t0() { return t0; }, end(secs) { if (list.length && !endT) endT = secs; }, lag(l) { if (!host) list.forEach((B, i) => { B.lag = l[i] || 0; }); }, L, LEN };
 }

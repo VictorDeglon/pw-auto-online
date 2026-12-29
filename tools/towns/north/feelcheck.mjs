@@ -50,7 +50,7 @@ function tile(x0, z0) {
   for (let k = 0; k < M * M; k++) on[k] = V.top[k] - S3[k] > 0.08 && !wall1[k] && !wet(k); book('wade', 6, k => [V.top[k] - V.s[k], tags[V.tb[k]]]);
   for (let k = 0; k < M * M; k++) on[k] = V.s[k] - T3[k] > 0.08 && !wall1[k] && !wet(k); book('air', 6, k => [V.s[k] - V.top[k], near.length ? 'over ' + (tags[V.tb[k]] || 'the land') : '']);
   for (let k = 0; k < M * M; k++) on[k] = V.mid[k] && !wall2[k] && !wet(k); book('through', 2, k => [1, tags[V.mid[k]]]);
-  for (let k = 0; k < M * M; k++) on[k] = V.wall[k] && !any2[k]; book('ghost', 4, k => [1, ['', 'a wall', 'a stone', 'its fit'][V.wall[k]]]); return true;
+  { const open = new Uint8Array(M * M); for (let k = 0; k < M * M; k++) open[k] = V.wall[k] ? 0 : 1; const edge = spread(open, 2); for (let k = 0; k < M * M; k++) on[k] = V.wall[k] && !any2[k] && edge[k]; } /* (only its outside, where you'd meet it: the middle of a boulder or a closed building is nobody's business) */ book('ghost', 4, k => [1, ['', 'a wall', 'a stone', 'its fit'][V.wall[k]]]); return true;
 }
 const WIN = AT ? [(([x, z, h = 40]) => [x - h, z - h, x + h, z + h])(AT.split(',').map(Number))] : BOX ? [BOX.split(',').map(Number)] : [[1650, -6350, 3000, -4600], [3000, -7500, 4000, -6700]], T = []; for (const [a, b, c, d] of WIN) for (let z = b; z < d - 1; z += S) for (let x = a; x < c - 1; x += S) { const q = L.lakes.at(x + S / 2, z + S / 2); T.push([x, z]); }
 let n = 0; const t0 = performance.now(), mine = T.filter((_, i) => Math.floor(i / T.length * pn) === pi); for (const [x, z] of mine) if (tile(x, z)) n++;

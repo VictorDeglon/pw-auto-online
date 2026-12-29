@@ -11,7 +11,10 @@ import { canvasTex, concreteTex, instanced, baseBox, rectPoly, wallPoly, createS
 import { buildTunnels, flatGround, gridGround, groundMat, horizon, fence, arrival } from './base.js';
 import { createCrowd, standSeats, CHEER } from './crowd.js';
 import { HUD, lapTime } from './hud.js';
-import { createRivals } from './rivals.js';
+import { createRivals, carOf } from './rivals.js';
+import { createRaceday } from './raceday.js';
+import { createPits } from './pits.js';
+import { createTV } from './tv.js';
 
 const BAR_OFF = 4.5; // barrier distance outside the asphalt edge
 
@@ -54,7 +57,7 @@ export function createRace(api) {
   const kmat = new THREE.MeshStandardMaterial({ map: kerbT, roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   ribbon(-hw - 1.3, -hw, 0.09, kmat, 3, i => curv(i) > 0.06); ribbon(hw, hw + 1.3, 0.09, kmat, 3, i => curv(i) > 0.06);
   // barriers, open toward the paddock near it, so you can drive on from there
-  const towardPad = (i, s) => { const [x, z] = P(i % n), t = Tn(i % n), nx = t[1] * s, nz = -t[0] * s; return Math.hypot(pad[0] - x, pad[1] - z) < 190 && (pad[0] - x) * nx + (pad[1] - z) * nz > 0; };
+  const towardPad = (i, s) => { const [x, z] = P(i % n), t = Tn(i % n), nx = t[1] * s, nz = -t[0] * s; if (S.pit && s < 0) { const g = S.gates[0], ex = x - g[0], ez = z - g[1], al = ex * g[2] + ez * g[3], la = ez * g[2] - ex * g[3]; if (Math.abs(la) < 40 && al > S.pit.a - 85 && al < S.pit.b + (S.closed ? 85 : 5)) return true; } /* (and along the pit lane, its way in and out) */ return Math.hypot(pad[0] - x, pad[1] - z) < 190 && (pad[0] - x) * nx + (pad[1] - z) * nz > 0; };
   const wallMat = new THREE.MeshStandardMaterial({ map: concreteTex([1, 1], '#d9d4c9'), roughness: 0.9 });
   for (const s of [-1, 1]) {
     const pos = [], idx = []; let k = 0;
@@ -106,9 +109,9 @@ export function createRace(api) {
   for (const [i, len] of plan) standAt.push(stand(Math.min(n - 1, i), sideAway(i), len));
   group.add(instanced(baseBox(1, 1, 1), conc, stands)); group.add(instanced(baseBox(1, 1, 1), new THREE.MeshStandardMaterial({ color: 0x2c3340, roughness: 0.6, metalness: 0.4 }), roofs));
   const crowd = createCrowd(seats, { seed: 41 + id.charCodeAt(4), parent: group });
-  // the board, by the paddock, facing the grid; banners
+  // the board, past the stand across from the pits, facing the grid; banners
   const screen = createScreen({ w: 16, h: 9, title: 'FASTEST TIMES', sub: `${A.name.toUpperCase()} · ${S.laps ? S.laps + ' LAPS' : 'POINT TO POINT'} · ALL-TIME`, accent: '#3df2ff' });
-  { const st = screenStand(screen, 3); const [x, z] = side(4, sideAway(4) * -1 * (hw + BAR_OFF + 10)); st.position.set(x, gnd(x, z), z); st.rotation.set(0, Math.atan2(-Tn(4)[0], -Tn(4)[1]), 0); /* faces back down the grid */ group.add(st); rectPoly(o[0] + x, o[1] + z, 6, 1.5, st.rotation.y, -5, 20); }
+  { const st = screenStand(screen, 3); const e = 28, [x, z] = side(e, sideAway(e) * (hw + BAR_OFF + 10)); st.position.set(x, gnd(x, z), z); st.rotation.set(0, Math.atan2(-Tn(e)[0], -Tn(e)[1]), 0); /* faces back down the grid */ group.add(st); rectPoly(o[0] + x, o[1] + z, 6, 1.5, st.rotation.y, -5, 20); }
   const b2 = createScreen({ w: 12, h: 6.75, title: 'FASTEST TIMES', sub: A.name.toUpperCase(), accent: '#3df2ff' });
   { const st = screenStand(b2, 2.5); st.position.set(pad[0] - 10, 0, pad[1] + 45); st.rotation.y = Math.PI * 0.85; group.add(st); }
   fence(group, A, [[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]].map(([x, z]) => [x, z]), true);
@@ -125,50 +128,65 @@ export function createRace(api) {
 
   ctx.scene.add(group);
   // ---- the rivals (rivals.js): real cars that race you
-  const riv = createRivals({ id, S, o, gnd, api, car: B => ({ type: 'sports', tint: ctx.CAR_TINTS[B.c % ctx.CAR_TINTS.length], model: B.model }) });
+  const riv = createRivals({ id, S, o, gnd, api, car: B => ({ type: 'sports', tint: ctx.CAR_TINTS[B.c % ctx.CAR_TINTS.length], model: B.model || carOf(B.k, B.c) }) });
+  // the race office, the pits, the television cameras
+  const day = createRaceday({ id, S, o, api, riv }), pits = createPits({ id, S, o, gnd, group, riv, day }), tv = createTV({ S, o, gnd, riv, hw }); let order = null, liveT = 0, last = 0;
   // ---- the race, as this game sees it
   let st = null, rows = null, run = null, t = 0, lastBeep = 0, finishedT = 0;
   const me = () => api.myId();
   const fmt = r => (r || []).map(x => ({ rank: x.rank, name: x.name, val: lapTime(x.score), sub: x.sub && S.laps ? 'lap ' + lapTime(x.sub) : '' }));
   function board(r) { rows = r; screen.draw(fmt(rows), '', api.myName()); b2.draw(fmt(rows), '', api.myName()); }
   function setLights(k, green) { lights.forEach((l, i) => l.material.color.set(green ? 0x22ff55 : i < k ? 0xff1a1a : 0x220000)); }
+  const labels = (r, i) => ({ n: `${i + 1}. ${r[1]}`, v: r[4] ? lapTime(r[5]) : r[7] ? 'out' : S.laps ? `lap ${Math.min(st.race.laps || S.laps, r[2] + 1)}` : '', me: r[0] === me(), out: !!r[7] });
   function hud() {
     const now = api.now(), inQ = st && st.q && st.q.includes(me());
     if (run && !run.done) {
       const el = now - run.t0, pos = st && st.race && run.mode === 'race' ? st.race.n.findIndex(r => r[0] === me()) + 1 : 0;
-      HUD.bar(A.name, run.mode === 'tt' ? 'Time trial' : `Race · P${pos || '-'} of ${st && st.race ? st.race.n.length : '-'}`, el < 0 ? '' : lapTime(el), '', S.laps ? `Lap <b>${Math.min(S.laps, run.lap + 1)}/${S.laps}</b>${run.last ? ' · last ' + lapTime(run.last) : ''}` : `Checkpoint <b>${run.gate}/${S.gates.length - 1}</b>`);
-      if (st && st.race && run.mode === 'race') HUD.side('Positions', st.race.n.map((r, i) => ({ n: `${i + 1}. ${r[1]}`, v: r[4] ? lapTime(r[5]) : r[7] ? 'out' : S.laps ? `lap ${Math.min(S.laps, r[2] + 1)}` : '', me: r[0] === me(), out: !!r[7] })));
+      HUD.bar(A.name, run.mode === 'tt' ? 'Time trial' : `Race · P${pos || '-'} of ${st && st.race ? st.race.n.length : '-'}`, el < 0 ? '' : lapTime(el), '', day.status() || (S.laps) ? day.status() || `Lap <b>${Math.min(run.laps || S.laps, run.lap + 1)}/${run.laps || S.laps}</b>${run.last ? ' · last ' + lapTime(run.last) : ''}` : `Checkpoint <b>${run.gate}/${S.gates.length - 1}</b>`);
+      if (st && st.race && run.mode === 'race') HUD.side('Positions', st.race.n.map(labels));
       else HUD.side('Fastest times', (rows || []).slice(0, 8).map(r => ({ n: `${r.rank}. ${r.name}`, v: lapTime(r.score), me: r.name === api.myName() })));
       return;
     }
     const cd = st && st.cd ? Math.max(0, st.cd - now) : 0, waiting = st && st.q ? st.q.length : 0, racing = st && st.race;
     HUD.bar(A.name, S.laps ? `${S.laps} laps · ${(S.len / 1000).toFixed(1)} km a lap` : `${(S.len / 1000).toFixed(1)} km point to point`, cd ? HUD.esc(Math.ceil(cd / 1000) + 's') : '', cd ? 'warn' : '',
-      racing ? `Race on: <b>${racing.n.length}</b> cars` : inQ ? `In the queue (${waiting})${st.cb ? ': nobody else yet, so bots fill the grid' : cd ? ': lining up soon' : ': waiting for another driver'}` : waiting ? `<b>${waiting}</b> waiting to race: <b>C</b> to join` : 'Nobody racing yet');
-    if (racing) HUD.side('Positions', racing.n.map((r, i) => ({ n: `${i + 1}. ${r[1]}`, v: r[4] ? lapTime(r[5]) : r[7] ? 'out' : '', out: !!r[7] })));
+      racing ? `Race on: <b>${racing.n.length}</b> cars` : inQ ? `In the queue (${waiting})${st.cb ? ': nobody else yet, so bots fill the grid' : cd ? ': lining up soon' : ': waiting for another driver'}` : waiting ? `<b>${waiting}</b> waiting to race: <b>C</b> to join` : '<b>E</b> for the race office');
+    if (racing) HUD.side('Positions', racing.n.map(labels));
     else HUD.side('Fastest times', (rows || []).slice(0, 8).map(r => ({ n: `${r.rank}. ${r.name}`, v: lapTime(r.score), me: r.name === api.myName() })));
   }
   function hints() {
     if (run && !run.done) HUD.hint('<kbd>R</kbd> back to the last checkpoint · <kbd>T</kbd> restart (time trial) · <kbd>Backspace</kbd> give up · <kbd>K</kbd> leave');
-    else HUD.hint(`<kbd>T</kbd> time trial · <kbd>C</kbd> ${st && st.q && st.q.includes(me()) ? 'leave the queue' : 'race other players'} · <kbd>K</kbd> leave (or drive into the exit tunnel)`);
+    else if (day.open) HUD.hint('<kbd>&uarr;</kbd> <kbd>&darr;</kbd> choose · <kbd>&larr;</kbd> <kbd>&rarr;</kbd> change · <kbd>Enter</kbd> go · <kbd>E</kbd> close');
+    else if (riv.on) HUD.hint(`<kbd>V</kbd> ${tv.on ? 'back to your car' : 'watch on the raceway\'s cameras'} · <kbd>E</kbd> race office · <kbd>K</kbd> leave`);
+    else HUD.hint(`<kbd>E</kbd> race office · <kbd>T</kbd> time trial · <kbd>C</kbd> ${st && st.q && st.q.includes(me()) ? 'leave the queue' : 'race other players'} · <kbd>K</kbd> leave (or drive into the exit tunnel)`);
+  }
+  // the race on the boards while it runs, and the crowd with it: a place won in front of a stand, a car in the wall, the last lap
+  function live(dt) {
+    if (!riv.on || !st || !st.race) { if (order) { order = null; last = 0; board(rows); } return; }
+    if ((liveT -= dt) > 0) return; liveT = 1; const O = riv.order(), F = O[0]; if (!F) return; const L = riv.L, laps = st.race.laps || S.laps, name = q => q.B ? q.B.name : q.u === 'me' ? api.myName() || 'You' : q.u, lap = S.closed ? Math.max(1, Math.min(laps, Math.floor(F.s / L) + 1)) : 0;
+    const list = O.slice(0, 8).map((q, i) => ({ rank: i + 1, name: name(q), val: q.fin !== undefined ? 'home' : q.out ? 'out' : q.B && (q.B.pit === 'in' || q.B.pit === 'box' || q.B.pit === 'out') ? 'in the pits' : i ? '+' + ((F.s - q.s) / Math.max(12, q.sp || 12)).toFixed(1) : S.closed ? 'lap ' + lap : 'leads', sub: '' }));
+    if (F.s > 0) { screen.draw(list, S.closed ? `LAP ${lap} OF ${laps}` : 'THE RACE', api.myName()); b2.draw(list, 'LIVE', api.myName()); }
+    const now = O.map(q => q.u), at = q => { const p = q.B ? q.B.v.pos : q.q.v.pos; return standAt.reduce((m, [x, z]) => Math.min(m, Math.hypot(p.x - o[0] - x, p.z - o[1] - z)), 1e9); };
+    if (order && F.s > 80) { for (let i = 0; i < Math.min(4, now.length); i++) if (order.indexOf(now[i]) > i && at(O[i]) < 170) { crowd.cheer(i ? 0.45 : 0.75, 2.2); CHEER.burst(i ? 0.3 : 0.55, Math.max(0, 1 - at(O[i]) / 400)); break; } }
+    if (laps && lap === laps && last !== lap) { last = lap; crowd.cheer(0.8, 4); if (run && !run.done && run.mode === 'race') HUD.big('LAST LAP', '', 'small', 1.8); } order = now;
   }
   return {
-    id, A, group, crowd, riv, start: [pad[0] - 30, pad[1], -Math.PI / 2 + Math.PI], mapBg: id === 'race1' ? '#7f7650' : '#5c7440',
+    id, A, group, crowd, riv, day, pits, tv, start: [pad[0] - 30, pad[1], -Math.PI / 2 + Math.PI], mapBg: id === 'race1' ? '#7f7650' : '#5c7440',
     spawn: () => arrival(A),
     onRoad,
     enter() { run = null; hints(); hud(); },
-    leave() { run = null; arch.visible = false; CHEER.stop(); riv.clear(); if (st && st.q && st.q.includes(me())) api.act('quit'); },
-    onState(s) { st = s; if (s.race && s.race.b && s.race.t0 !== riv.t0) riv.start(s.race); if (!s.race) riv.end(20); if (run && run.mode === 'race' && !(s.race)) { /* the room closed the race: results come as an event */ } hud(); hints(); },
+    leave() { run = null; arch.visible = false; CHEER.stop(); riv.clear(); day.leave(); pits.leave(); tv.on = false; if (st && st.q && st.q.includes(me())) api.act('quit'); },
+    onState(s) { st = s; day.onState(s); if (s.race && s.race.b && s.race.t0 !== riv.t0) riv.start(s.race); if (!s.race) riv.end(20); if (run && run.mode === 'race' && !(s.race)) { /* the room closed the race: results come as an event */ } hud(); hints(); },
     onBoard(r) { board(r); hud(); },
     onPlace(e) {
       const at = [e.x - o[0], e.z - o[1], e.rot];
-      if (e.start) { run = { mode: e.start, t0: e.t0, gate: 0, lap: 0, last: 0, done: false }; api.placeCar(at, 0, true); api.hold(Math.max(0.2, (e.t0 - api.now()) / 1000)); HUD.clearBig(); hints(); }
+      if (e.start) { run = { mode: e.start, t0: e.t0, gate: 0, lap: 0, last: 0, done: false, laps: st && st.long && e.start === 'race' ? S.laps * DEFS.LONG : S.laps }; api.placeCar(at, 0, true, e.start === 'race' ? day.look() : null); api.hold(Math.max(0.2, (e.t0 - api.now()) / 1000)); HUD.clearBig(); hints(); }
       else if (e.hold) { api.placeCar(at, 0, false); }
       else api.placeCar(at, 0, !ctx.player.inCar || ctx.player.inCar.dead);
     },
     onEvent(e) {
-      const mine = e.u === me();
+      const mine = e.u === me(); day.event(e, run); pits.event(e, mine);
       if (e.k === 'gate' && mine && run) { run.gate = e.gate; run.lap = e.lap; ctx.tone && ctx.tone(1320, 0.05, 'square', 0.08); }
-      else if (e.k === 'lap' && mine && run) { run.last = e.t; HUD.big(lapTime(e.t), `lap ${e.lap} of ${S.laps}`, 'small', 2); }
+      else if (e.k === 'lap' && mine && run) { run.last = e.t; HUD.big(lapTime(e.t), `lap ${e.lap} of ${run.laps || S.laps}`, 'small', 2); }
       else if (e.k === 'dq' && mine) { run = null; arch.visible = false; HUD.big('OUT', e.why === 'jump start' ? 'Jump start' : e.why === 'too fast' ? 'That was faster than any car goes' : e.why, 'red small', 3); hints(); }
       else if (e.k === 'finish') {
         crowd.cheer(e.place === 1 || e.pb ? 1 : 0.6, 4.5); CHEER.burst(e.place === 1 ? 1 : 0.6, api.near(S.gates[S.closed ? 0 : S.gates.length - 1][0], S.gates[S.closed ? 0 : S.gates.length - 1][1], 500));
@@ -187,6 +205,8 @@ export function createRace(api) {
     },
     key(code) {
       const v = ctx.player.inCar;
+      if (day.key(code, run)) { hints(); return true; }
+      if (code === 'KeyV' && riv.on && !(run && !run.done)) { tv.on = !tv.on; hints(); return true; }
       if (code === 'KeyT') { api.act('tt'); return true; }
       if (code === 'KeyC' && (v || !run)) { api.act(st && st.q && st.q.includes(me()) ? 'quit' : 'join'); return true; }
       if (code === 'KeyR') { if (run && !run.done) api.act('reset'); else api.placeCar(this.start, 0, true); return true; }
@@ -195,7 +215,9 @@ export function createRace(api) {
     },
     respawn() { if (run && !run.done) api.act('reset'); else api.placeCar(this.start, 0, true); },
     update(dt) {
-      t += dt; crowd.update(dt); HUD.update(dt); { const v = ctx.player.inCar; if (riv.on) riv.track('me', v && !v.dead ? v : null); riv.update(dt); }
+      t += dt; crowd.update(dt); HUD.update(dt); { const v = ctx.player.inCar; if (riv.on) riv.track('me', v && !v.dead ? v : null); riv.update(dt); } day.update(dt, run); pits.update(dt, run, st);
+      if (riv.on && !order && day.watching && !(run && !run.done) && !tv.on) { tv.on = true; hints(); } if (tv.on && (!riv.on || run && !run.done)) { tv.on = false; hints(); } if (tv.on) { api.hold(0.2); tv.update(dt); }
+      live(dt);
       const now = api.now();
       if (run && !run.done) {
         const left = run.t0 - now;

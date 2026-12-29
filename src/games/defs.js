@@ -88,9 +88,9 @@ var GAME_DEFS = (function () {
     var last = c.closed ? S.n - Math.round(every / 2) : S.n - 1;
     for (i = 0; i < last; i += every) { var t = tangent(S, i, c.closed); gates.push([S.s[i * 2], S.s[i * 2 + 1], t[0], t[1], c.hw + 5]); }
     if (!c.closed) { var te = tangent(S, S.n - 1, false); gates.push([S.s[S.n * 2 - 2], S.s[S.n * 2 - 1], te[0], te[1], c.hw + 5]); }
-    if (c.pit) { var g0 = gates[0]; for (i = 0; i < gates.length; i++) { // the lines run on across the pit lane, so a car in the pits passes them too
+    if (c.pit) { var g0 = gates[0]; for (i = 0; i < gates.length; i++) { // the lines run on across the pit lane and its ways in and out, so a car in the pits passes them too
       var gx = gates[i][0] - g0[0], gz = gates[i][1] - g0[1], al = gx * g0[2] + gz * g0[3], la = gz * g0[2] - gx * g0[3];
-      if (al > c.pit.a - 10 && al < c.pit.b + 10 && Math.abs(la) < 8) gates[i][4] = c.pit.lat + 9; } }
+      if (al > c.pit.a - 115 && al < c.pit.b + 90 && Math.abs(la) < 8) gates[i][4] = c.pit.lat + 9; } }
     S.gates = gates; S.pit = c.pit || null; S.hw = c.hw; S.laps = c.laps; S.closed = c.closed; courseCache[id] = S;
     return S;
   }
