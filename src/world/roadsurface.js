@@ -683,7 +683,20 @@ export class RoadSurface {
     return j0 < 0 ? null : this._near(j0, x, z, out || o);
   }
   // nothing laid at (x, z), though onRoad has it on a road
-  bareAt(x, z, m = 0) { const q = this.query(x, z); if (!q || !this.bare(q) || this.inFillet(x, z) || this.fillAt(x, z)) return false; const o = this.laidBy(x, z, this._ql2 || (this._ql2 = {})); return !o || o.d > this.hw(o.road, o.s) + this.sw[o.road] + m; }
+  bareAt(x, z, m = 0) { const q = this.query(x, z); if (!q) return false; if (!this.bare(q)) return this._unlaid(q, x, z); if (this.inFillet(x, z) || this.fillAt(x, z)) return false; const o = this.laidBy(x, z, this._ql2 || (this._ql2 = {})); return !o || o.d > this.hw(o.road, o.s) + this.sw[o.road] + m; }
+  // beside q's road, where its walk is left out (for a corner, a median) and nothing else is laid: a sliver between two streets too narrow for one. You stood on the walk that isn't there
+  _unlaid({ road: i, s, d, cx, cz, tx, tz }, x, z) {
+    const cut = (j, s, sd) => { const C = this.cuts && this.cuts[j]; return !!C && C[sd > 0 ? '1' : '-1'].some(v => s > v[0] && s < v[1]); };
+    if (d <= this.hw(i, s) + EDGE || !this.curb[i] || !cut(i, s, (x - cx) * -tz + (z - cz) * tx)) return false;
+    if (this.medianAt(x, z) || this.inFillet(x, z) || this.fillAt(x, z) || this.pocketAt(x, z) || this._inWedge(x, z)) return false;
+    const o = this._qu || (this._qu = {}); for (const j of this._stripsBy(x, z) || []) { if (j === i) continue; this._near(j, x, z, o); const w = this.hw(j, o.s); if (!this.bare(o) && (o.d <= w + EDGE || (o.d <= w + this.sw[j] + 3 && !cut(j, o.s, (x - o.cx) * -o.tz + (z - o.cz) * o.tx)))) return false; } // (3: behind another street's walk lies its shelf)
+    return true;
+  }
+  // in the wedge a corner fills: its gutter, the walk that goes round it and the ground behind, which is drawn from that walk's height
+  _inWedge(x, z) {
+    const L = this._cg && this._cg.get(Math.floor(x / 16) * 100003 + Math.floor(z / 16)); if (!L) return false; const w = v => Math.atan2(Math.sin(v), Math.cos(v));
+    return L.some(n => { const c = this.corners[n], r = hyp(x - c.cx, z - c.cz); if (r > c.R + 0.8) return false; const a0 = Math.atan2(c.ta[1] - c.cz, c.ta[0] - c.cx), da = w(Math.atan2(c.tb[1] - c.cz, c.tb[0] - c.cx) - a0), at = w(Math.atan2(z - c.cz, x - c.cx) - a0); return da > 0 ? at >= 0 && at <= da : at <= 0 && at >= da; });
+  }
   // road a has the junction, b gives way: the one that runs through where the other ends (in one piece, or on into the next piece of
   // its street), then the wider, then the first in the list
   _dom(a, b) { const C = this._dc, i = a * 31 + b & 4095, k = a * 65536 + b; if (C.k[i] === k) return C.v[i] === 1; const r = this._dom0(a, b); C.k[i] = k; C.v[i] = r ? 1 : 0; return r; } // (kept: the same few pairs are asked about at every spot of a junction)
