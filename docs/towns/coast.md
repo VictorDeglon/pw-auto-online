@@ -48,6 +48,13 @@ The sea lies at 0 in most viewers and at `C.sea` in the game. Anything that work
   and the grass shader grows dry grass from that alone, on the beaches' sand as well: one line there is asked for (requests.md coast (11), `coastpatch.mjs`). `coastview.page.js` does it for its own pictures and says how many squares it was.
 - Near the edge of a drop no stone is put down (`brink` in `strew.js`): the drawn rock stands up to a metre further back
   there than the land it was made of, and a stone would hang in the air.
+- Downtown's towers stand on their own streets, not on the height data: it has holes, up to 10 m deep, where a building was
+  being dug when it was flown, and an entrance ends up under the ground or metres above it. `tools/world/towerground.json`
+  is the ground round each tower as the game grades it, `towers.mjs` sets each on it and writes `PADS`: the land under a
+  lobby is level with its sidewalk and fades out over 14 m (`pads` in `floors.js`). Never stop it at the wall: a street's
+  bank carries what is missing at its edge over to the land beside it, and a step there came out 3 m high.
+- A tower placed by hand is checked against the streets and the aerial photo first; three once stood in a street. After
+  moving one: `towers.mjs`, `coastlevels.mjs --floors --write` for its tile, `towers.mjs` again, then `citystreet.mjs`.
 - `loose.js` is the dry sand's own lumps. Feet and wheels press them. Whatever lies on the sand asks `bumps` for them.
 - `far.js` is the sea from the near water out to 150 km, with Catalina on it (`data/towns/coast/far.json`, made by
   `tools/world/farsea.mjs` from elevation tiles). The island is drawn one and a half times its height and the earth is
@@ -109,6 +116,7 @@ bone is stiff and lies at the height of the sand under its middle.
 | every shader compiles, every change found its place | `tools/world/glslcheck.mjs` (needs glslangValidator) |
 | solids and floors at the right height over the sea | `tools/world/coastsea.mjs` |
 | a tile with the coast in it: ground through streets, and the coast's meshes lying over one | `tools/world/coastlevels.mjs x,z --over` |
+| every lobby of a downtown tile: a way in, no earth through its floor | `tools/world/coastlevels.mjs x,z --floors` (half a minute) |
 | the sand's sheet against the rock under it: ledges, rock showing through | `tools/world/coastrim.mjs "x,z"` |
 | stones that hang in the air, a trail's path under the cliff mesh | `tools/world/coaststones.mjs` (all three trails, fifteen seconds) |
 | faces turned inside out, faces that flicker | `tools/world/coastfaces.mjs`, `tools/world/coastclash.mjs` |
