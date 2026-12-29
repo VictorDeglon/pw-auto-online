@@ -349,10 +349,10 @@ horizon line, not in leather, wood, badges or emoji.
     of raised domes at its foot (yellow on most, brick red on some, none on the oldest)
   - curbs are poured as the San Diego regional standard drawings have them (G-2, G-3): 15 cm high, the face leaning back a third
     of that, its top edge rounded off, a trowelled 15 cm top with a groove behind it, then the walk; an 18 in concrete gutter pan
-    tipped toward the curb. The asphalt meets it raggedly, never on a ruled line: laid hot it ran two or three fingers over the
-    concrete, a hand's width now and then, thinning into its fines and crumbs (`src/world/asphalt.js` SPREAD). Joints every 5 ft across a walk, every 15 ft in curb and
+    tipped toward the curb. The asphalt meets it in a nearly straight line, uneven by a finger and no more, thinning into its fines and crumbs (`src/world/asphalt.js` SPREAD).
+    Concrete is clean and true: long straight edges, crisp joints, an even broom finish. Soil lies over a walk's back edge by a finger or two in an even band, never in waves; curbs keep their line. Joints every 5 ft across a walk, every 15 ft in curb and
     gutter. A joint is a slot over two
-    fingers deep, near black inside and still a dark line at the end of the block; its lips are chipped, dirt lies on them, and only its far wall's top
+    fingers deep, near black inside and still a dark line at the end of the block; it is straight and as narrow as the tool that made it (12 mm), its lips whole, a little dirt on them, and only its far wall's top
     takes the sun as you stand over it (`src/world/cracks.js` kTrenchD). Sand, leaves and a dark line of old water lie along the flow line. A median's curb leans back more and has no gutter
   - a walk is level from its curb to its back edge, never leaning toward a lot or an alley beside it, and no ground shows
     through it; its curb stands the same height over the gutter all along. The road is never level with the walk but at ramps and drives
@@ -390,8 +390,8 @@ horizon line, not in leather, wood, badges or emoji.
   - asphalt cracks the way paving does: across the street every ten metres or so, and along it where two passes of the
     paver met. Some are open and black, some sealed with a wide black band of tar; old streets have broken plates in
     the wheel paths and a trench patch with sealed edges where a pipe went in. A new street has a few of the first kind
-    and nothing else, and no two streets are the same age or quite the same grey. Some sidewalk slabs
-    have cracked right across; curbs are chipped along the top, rubbed black by tyres and damp at the foot; roofs have dark runs down the slope and no two tiles from one firing
+    and nothing else, and no two streets are the same age or quite the same grey. One sidewalk slab in eight
+    has cracked, most right across, in a hairline; curbs are rubbed by tyres and damp at the foot, with a small chip here and there and hardly ever a bite; roofs have dark runs down the slope and no two tiles from one firing
   - about a quarter of the houses are badly kept, a quarter look new, the rest are in between.
   - nothing in the game is a stand-in and nothing is factory-new: every surface is modelled, then aged by what happens to
     it (feet, hands, chairs, water, sun, roots), and the plants have moved in where a real one would let them
