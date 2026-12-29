@@ -10,7 +10,7 @@ The names are the map's (OpenStreetMap, © its contributors, ODbL); the game's o
 
 | | Places | By hand | By the system | As something else | Not yet |
 |---|---|---|---|---|---|
-| Inside the city of Poway | 423 | 5 | 403 | 7 | 8 |
+| Inside the city of Poway | 423 | 6 | 402 | 7 | 8 |
 | Round it | 567 | 0 | 531 | 19 | 17 |
 
 198 more are outdoors (parks, courses, parking, memorials) and not listed.
@@ -146,7 +146,7 @@ How much a place is seen: the streets within 180 m of it, the big ones counting 
 | 110 | PP Cut & Shave | hairdresser | by the system | change your looks | -1026, 321 |
 | 111 | O'Reilly Auto Parts | car parts | by the system | new clothes | -717, 365 |
 | 112 | Mesa View Baptist Church | place of worship | by the system | light a candle, sit a while | -2613, 506 |
-| 113 | Poway Fire Station 1 | fire station | by the system | pay fines, deliveries | -586, 629 |
+| 113 | Poway Fire Station 1 | fire station | **by hand** | the engines' hall with its roll-up door, the lobby and its counter, fitted out as the published guide has it; the outside after the aerial | -586, 629 |
 | 114 | Poway Community Library | library | **by hand** | every public room, after its published photographs | -1032, 443 |
 | 115 | Poway Powersports | motorcycle | by the system | new clothes | 997, 336 |
 | 116 | Ogden Cleaners | dry cleaning | by the system | change your jacket | -251, 529 |

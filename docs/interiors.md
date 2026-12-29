@@ -15,7 +15,7 @@ Matched against it on 29 December 2026: 884 named places in and round Poway, lai
 | City hall: the council's chamber, the offices' hall and counters | `towns/old-poway` | shell | **real rooms, real fronts, the court between** (29 December 2026) |
 | Community center | `towns/old-poway` | shell | being built (29 December 2026) |
 | Sheriff's station | `towns/old-poway` | shell, a porch with glass doors | **front, porch and planted court; lobby, report room, interview room, their layout guessed** (29 December 2026) |
-| Fire station 1 | `towns/old-poway` | shell, and a wrong one: the aerial shows its bays opening east on Community Road (and west to the yard), no tower | next: turned round, its bays and lobby |
+| Fire station 1 | `towns/old-poway` | shell, and a wrong one: its bays faced north, and it had a tower | **turned round after the aerial, its apron, court and yard; the engines' hall with its own roll-up door, the lobby; the watch room behind the counter is seen, not entered; what stands where is guessed** (29 December 2026) |
 | The ten-screen cinema on Community Road | `towns/old-poway` | shell | being built (29 December 2026) |
 | Post office, the small theater on Poway Road, heritage museum | | not checked yet | |
 
@@ -60,6 +60,17 @@ What is different on purpose: the real fronts carry people's names, ours say CIT
 The story uses its front and the yard behind it (`src/story/places.js`: `sheriff`, `impound`): both stay open.
 What can be done there: give the room a `trade` in its list (`publicroom.js` hands it on with the rest `errands.js` asks for) and mark the counter with `K.spot('civic', x, z)` on the public's side. A `K.till` has its far side, where the clerk stands (`staff.js`), at its own +z: `ringinside.mjs` says so when somebody would stand among the public, or can't get to a spot.
 A near window of the shell (`P.win`) builds a little box of a room behind its pane, which doesn't fold away when the real room opens: give it `nook: 0`.
+
+## Fire station 1: what it was measured from
+
+`firestation.js` (outside), `firebay.js` (the engines' hall), `firelobby.js` (lobby and watch room), `firetruck.js` (the engines), all in `src/world/towns/old-poway`.
+
+- **The plan** is off the USGS aerial (public domain), on a 10 m grid: four bays, 18 m by 24.6 m, with doors on both sides, east onto Community Road and west to the yard; low rooms north of them; two storeys to the south-west; a rounded room on the south-east corner by the public's door; a planted court by the crossing.
+- **From the city's papers**: here since 1980; part of it has two floors (a stair was replaced); an engine, a medic ambulance, a wildland engine and a reserve engine live here.
+- **How a hall like this is fitted out** is from the published guide for fire stations, UFC 4-730-10 (2006): bays 4.4 m apart, doors 4.27 m high, painted block, a drain under each engine, hoses that carry off the exhaust, cord reels, a lamp by each door, open wire lockers 61 cm square; a watch desk that sees both the public's door and the apron.
+- **Guessed**: every colour, the signs, the canopy, where each thing stands inside, the crew's names (nobody's). No photograph of the front was found, and no plan of this building is public.
+- **The road lies about 80 cm below the bays' floor**: the apron is one plane falling 4.5 %, so there is no step at any door; the lobby's floor lies 20 cm lower than the hall's.
+- **A roll-up door** in the room kit: `door.roll` = its number of panels (`roomKit` in `publicroom.js`). It opens for somebody on foot within 6 m, not for a car.
 
 ## The camera in narrow places
 
