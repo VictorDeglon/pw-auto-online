@@ -10,8 +10,8 @@ The names are the map's (OpenStreetMap, © its contributors, ODbL); the game's o
 
 | | Places | By hand | By the system | As something else | Not yet |
 |---|---|---|---|---|---|
-| Inside the city of Poway | 423 | 2 | 392 | 18 | 11 |
-| Round it | 567 | 0 | 483 | 58 | 26 |
+| Inside the city of Poway | 423 | 2 | 396 | 16 | 9 |
+| Round it | 567 | 0 | 486 | 55 | 26 |
 
 198 more are outdoors (parks, courses, parking, memorials) and not listed.
 
@@ -19,13 +19,13 @@ The names are the map's (OpenStreetMap, © its contributors, ODbL); the game's o
 
 | | Buildings | With a door that opens |
 |---|---|---|
-| houses | 30,508 | the towns' own work (`src/world/homes`) |
-| every other building | 1,814 | 1,803 |
-| detached garages | 1,339 | 1,319 |
-| apartment buildings | 956 | 955 |
+| houses | 30,481 | the towns' own work (`src/world/homes`) |
+| every other building | 1,799 | 1,788 |
+| detached garages | 1,338 | 1,318 |
+| apartment buildings | 952 | 951 |
 | sheds | 719 | 673 |
-| terraces | 391 | the towns' own work (`src/world/homes`) |
-| canopies | 227 | open anyway |
+| terraces | 389 | the towns' own work (`src/world/homes`) |
+| canopies | 214 | open anyway |
 | parking decks | 7 | open anyway |
 
 ## Inside the city, the most seen first
@@ -102,7 +102,7 @@ How much a place is seen: the streets within 180 m of it, the big ones counting 
 | 66 | Midas | car repair | by the system | work an hour, have your car seen to, deliveries | -2011, 556 |
 | 67 | Bank of America | bank | by the system | bank your money | -1964, 509 |
 | 68 | (a kindergarten) | kindergarten | by the system | help out | -35, -79 |
-| 69 | Best Western | hotel | opens as something else | its building opens as salon | 373, 446 |
+| 69 | Best Western | hotel | by the system | sleep | 373, 446 |
 | 70 | Poway Road Mini Storage | storage rental | by the system | work an hour, have your car seen to, deliveries | 976, 435 |
 | 71 | Raising Cane's | fast food | by the system | eat | -1974, 616 |
 | 72 | Saint John of Damascus Orthodox Church | place of worship | by the system | light a candle, sit a while | -1604, -6547 |
@@ -116,7 +116,7 @@ How much a place is seen: the streets within 180 m of it, the big ones counting 
 | 80 | Calvary Chapel of Poway Valley | place of worship | not yet | no building there | -759, 381 |
 | 81 | Sharkey's Cuts for Kids | hairdresser | by the system | change your looks | -3042, 960 |
 | 82 | Hamburger Factory | restaurant | by the system | eat | -175, -1068 |
-| 83 | Lutheran Church of the Incarnation | place of worship | not yet | drawn as a house | -1412, -6524 |
+| 83 | Lutheran Church of the Incarnation | place of worship | by the system | light a candle, sit a while | -1412, -6524 |
 | 84 | 7-Eleven | fuel | by the system | buy food | 1067, 389 |
 | 85 | Pedder Hyundai of Poway | car | by the system | new clothes | 382, 361 |
 | 86 | Chipotle | fast food | by the system | eat | -328, 367 |
@@ -266,10 +266,10 @@ How much a place is seen: the streets within 180 m of it, the big ones counting 
 | 230 | Poway Martial Arts | dojo | by the system | take a class | -765, 296 |
 | 231 | Clarity Nails & Spa | beauty | by the system | a manicure | -720, 473 |
 | 232 | Bongiorno's New York Pizza | restaurant | by the system | eat | -658, 328 |
-| 233 | Ramada | hotel | not yet | drawn as a house | -2442, 813 |
+| 233 | Ramada | hotel | by the system | sleep | -2442, 813 |
 | 234 | Cully's Restaurant | restaurant | by the system | eat | -741, 298 |
 | 235 | Poway Performing Arts Theatre | theatre | by the system | coffee | -754, 296 |
-| 236 | Mobil | fuel | by the system | buy food | -2514, -2428 |
+| 236 | Mobil | fuel | not yet | no building there | -2514, -2428 |
 | 237 | A New Twist | hairdresser | by the system | change your looks | -735, 298 |
 | 238 | (ice cream, in a house) | ice cream | not yet | drawn as a house |  |
 | 239 | Pomerado Christian Church | place of worship | by the system | light a candle, sit a while | -1973, -4938 |
@@ -313,7 +313,7 @@ How much a place is seen: the streets within 180 m of it, the big ones counting 
 | 277 | San Diego Optimum Pharmacy | pharmacy | by the system | buy bandages | -2401, 2910 |
 | 278 | Midland Elementary School | school | by the system | help out | -214, -734 |
 | 279 | Ding Tea | cafe | by the system | eat | -641, 307 |
-| 280 | Poway Christian School | school | opens as something else | its building opens as counter | -2599, 126 |
+| 280 | Poway Christian School | school | by the system | help out | -2599, 126 |
 | 281 | Little Miss Brewing | brewery | by the system | work an hour, have your car seen to, deliveries | -2403, 2905 |
 | 282 | Trident Veterinary Hospital | veterinary | by the system | get patched up | -2423, 2865 |
 | 283 | Round Table Pizza | restaurant | by the system | eat | -333, 312 |
@@ -442,7 +442,7 @@ How much a place is seen: the streets within 180 m of it, the big ones counting 
 | 406 | Great Clips | hairdresser | by the system | change your looks | -2385, -2215 |
 | 407 | Saint Michael Catholic Church | place of worship | by the system | light a candle, sit a while | -2273, -3926 |
 | 408 | Pomerado Elementary School | school | by the system | help out | -2715, 241 |
-| 409 | Painted Rock Elementary School | school | not yet | no building there | -280, -6176 |
+| 409 | Painted Rock Elementary School | school | by the system | help out | -280, -6176 |
 | 410 | Burn Boot Camp | fitness centre | by the system | work out | -2380, -2191 |
 | 411 | Costco | wholesale | by the system | buy food | 194, 2537 |
 | 412 | Poway Community Swim Center | sports centre | by the system | work out | -1315, 741 |
@@ -674,7 +674,7 @@ How much a place is seen: the streets within 180 m of it, the big ones counting 
 | 210 | CVS Pharmacy | chemist | by the system | buy bandages | -3349, -3416 |
 | 211 | (an engineer) | engineer | by the system | work, deliveries | -3848, -6357 |
 | 212 | Domino's | fast food | by the system | eat | -5209, -4984 |
-| 213 | F45 Training | fitness centre | opens as something else | its building opens as phone, nails, sweets | -4607, -2035 |
+| 213 | F45 Training | fitness centre | by the system | work out | -4607, -2035 |
 | 214 | Señor Tequero | fast food | by the system | eat | -4647, 1639 |
 | 215 | Fish District | fast food | by the system | eat | -3892, -2598 |
 | 216 | The Baked Bear | ice cream | by the system | eat | -4374, -2321 |
@@ -718,7 +718,7 @@ How much a place is seen: the streets within 180 m of it, the big ones counting 
 | 254 | Nutmeg Boutique | clothes | by the system | new clothes | -5807, 1342 |
 | 255 | Dot to Dot Atelier | cooking school | by the system | help out | -3403, -3658 |
 | 256 | Californias Taco Shop | restaurant | by the system | eat | -5223, -4975 |
-| 257 | BevMo! | alcohol | opens as something else | its building opens as phone, nails, sweets | -4599, -1998 |
+| 257 | BevMo! | alcohol | by the system | buy a drink | -4599, -1998 |
 | 258 | Grand Journeys | travel agency | by the system | work, deliveries | -3806, -7064 |
 | 259 | (a dentist) | dentist | by the system | get patched up | -3643, -6613 |
 | 260 | (an estate agent) | estate agent | by the system | work, deliveries | -3856, -6367 |
@@ -728,7 +728,7 @@ How much a place is seen: the streets within 180 m of it, the big ones counting 
 | 264 | Budget | car rental | by the system | work, deliveries | -4113, -5863 |
 | 265 | Sonesta ES Suites Carmel Mountain | hotel | by the system | sleep | -4581, -1911 |
 | 266 | (a dentist) | dentist | by the system | get patched up | -3981, -6266 |
-| 267 | Party City | party | opens as something else | its building opens as phone, nails, sweets | -4606, -2019 |
+| 267 | Party City | party | by the system | new clothes | -4606, -2019 |
 | 268 | Cell Phone Repair | mobile phone | by the system | a new number | -4694, 1595 |
 | 269 | Colony Cleaners & Tailors | dry cleaning | by the system | change your jacket | -3789, -2365 |
 | 270 | Pro Barber | hairdresser | by the system | change your looks | -3971, -5870 |
