@@ -1,5 +1,5 @@
-// Community Road north of Poway Road: a superstore of seventeen thousand square meters behind its car park, and before it a corner of small places: two kitchens and a phone shop, two floors of offices, an urgent care, a gym.
-// On the map's outlines (roadlots.js), each with the trade the map gives it; the names are made up. The gym is not on the map: its outline is read off the aerial photograph. centre.js draws them, walkin.js opens them.
+// Community Road north of Poway Road: a superstore of seventeen thousand square meters behind its car park, and before it a corner of small places: two kitchens and a phone shop, two floors of offices and an urgent care.
+// On the map's outlines (roadlots.js), each with the trade the map gives it; the names are made up. centre.js draws them, walkin.js opens them.
 import LOT from './roadlots.js';
 import { centre } from './centre.js';
 import { pylon } from './strips.js';
@@ -10,7 +10,7 @@ export const NORTH = {
   tire: s('BIG VALLEY TIRE & BATTERY', '#1f5a3a', '#fff2d0', 'osw', R.store, { fit: 'works', deep: 14 }),
   thai: s('PADDLE FAN NOODLES', '#7a2418', '#ffe0a0', 'kan', R.diner, { fit: 'asian' }), cell: s('CAN YOU HEAR ME', '#1f4a8a', '#ffffff', 'jos', R.store, { fit: 'phone' }), grill: s('TRES HERMANAS GRILL', '#c8501f', '#fff0c0', 'yel', R.diner, { fit: 'mexican' }), vac: s('FOR LEASE', '#e8e0cc', '#a8281f', 'osw', R.store, { let: 1 }),
   county: s('COUNTY FAMILY OFFICE', '#24405a', '#ffffff', 'jos', R.office, { fit: 'counter' }), brace: s('BRACE YOURSELF ORTHODONTICS', '#e4ece8', '#1f5a6a', 'jos', R.office, { fit: 'clinic' }), knee: s('KNEE DEEP PHYSICAL THERAPY', '#3a6a5a', '#ffffff', 'jos', R.office, { fit: 'fitness' }), rain: s('RAINY DAY INSURANCE', '#24508a', '#ffe8b0', 'osw', R.office, { fit: 'office' }), algebra: s('THE ALGEBRA ATTIC', '#e8b02a', '#2a1c14', 'arch', R.office, { fit: 'classroom' }),
-  ouch: s('SHORT WAIT URGENT CARE', '#a8241f', '#ffffff', 'osw', R.office, { fit: 'clinic' }), gym: s('SWEAT EQUITY', '#1c1c1e', '#ffb02a', 'osw', R.office, { fit: 'fitness', gate: 13, acc: 0x2a2c30, col: 0xb8b2a4, sub: 'GYM · OPEN LATE', deep: 24 }) };
+  ouch: s('SHORT WAIT URGENT CARE', '#a8241f', '#ffffff', 'osw', R.office, { fit: 'clinic' }) };
 const V = NORTH;
 // ---- the superstore: two portals under brown stone, the garden behind its fence at the north end, thirty-four machines on the roof, docks at the back
 export function bigValley(P) { const p = LOT.bigValley.poly;
@@ -23,7 +23,5 @@ export function paddle(P) { centre(P, { poly: LOT.paddle.poly, hw: 5.8, col: 0xd
 export function longWalk(P) { const p = LOT.longWalk.poly, u = LOT.urgent.poly;
   centre(P, { poly: [p[0], p[1], p[14], p[15], p[16], p[17], p[30]], hw: 8.1, col: 0xdccdb0, trim: 0xb86a48, units: 9, fronts: [{ a: 1, b: 2, type: 'flats', hw: 8.1, shops: dp([V.county, V.rain, V.brace, V.algebra, V.knee], 12) }], win: { 0: [3, 1.7, 1.5, 1.0, 2, 3.4], 3: [2, 1.7, 1.5, 1.0, 2, 3.4], 5: [12, 1.7, 1.5, 1.0, 2, 3.4] }, corner: 0 });
   centre(P, { poly: [u[1], u[2], u[4], u[5], u[8], u[11], u[12], u[13]].map(q => [q[0], q[1]]), hw: 4.6, col: 0xe0d6c0, trim: 0xa8241f, units: 3, fronts: [{ a: 1, b: 3, type: 'plain', hw: 4.9, trim: 0xa8241f, col: 0xe0d6c0, shops: dp([V.ouch], 13) }], win: { 4: [3, 1.8, 1.5, 0.9], 7: [3, 1.8, 1.5, 0.9], 6: [3, 1.6, 1.4, 1.0] }, corner: 0 }); hydrant(P, X(P, -507), Z(P, 30)); }
-const GYM = [[-474, 31], [-474, 66.5], [-428.5, 66.5], [-428.5, 31]];
-export function gym(P) { centre(P, { poly: GYM, hw: 7.6, K: 'cmu', col: 0xb8b2a4, trim: 0x2a2c30, roof: 0x4c4e52, units: 9, fronts: [{ a: 1, b: 2, type: 'market', hw: 7.6, shops: [V.gym] }], win: { 2: [5, 2.4, 1.2, 4.4], 0: [5, 2.4, 1.2, 4.4] }, back: [3], corner: 0 }); }
 // ---- the car park: lamps down its rows, the board by the road
-export function northLot(P) { for (const [x, z] of [[-480, 90], [-480, 125], [-450, 90], [-450, 125], [-415, 90], [-415, 125], [-415, 55], [-380, 60], [-380, 95], [-380, 130], [-345, 45], [-345, 80], [-345, 115], [-345, 150]]) lotLamp(P, X(P, x), Z(P, z), 0, 2); pylon.tall(P, X(P, -503.5), Z(P, 158), Math.PI / 2, 'Big Valley Center', [V.food, V.grill, V.gym, V.thai, V.ouch]); }
+export function northLot(P) { for (const [x, z] of [[-480, 90], [-480, 125], [-450, 90], [-450, 125], [-415, 90], [-415, 125], [-415, 55], [-380, 60], [-380, 95], [-380, 130], [-345, 45], [-345, 80], [-345, 115], [-345, 150]]) lotLamp(P, X(P, x), Z(P, z), 0, 2); pylon.tall(P, X(P, -503.5), Z(P, 158), Math.PI / 2, 'Big Valley Center', [V.food, V.grill, V.county, V.thai, V.ouch]); }
