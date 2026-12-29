@@ -16,4 +16,5 @@ const cells = cellsOf(techOffices, { id: 'rb-tech', make: (Y, F, h) => { const H
 const works = cellsOf(techHalls, { id: 'rb-works', size: 300 });
 export const techPlaces = [...cells, ...farBy('rb-tech', cells, { see: 5000, far: (B, H, cx, cz, G) => farOffice(optOf(H))(B, H, cx, cz, G) }, 2600), ...works, ...farBy('rb-works', works, { see: 5000 }, 2600)];
 export const techPaved = pavedOf(techOffices);
+export const techGone = SITES.gone; // (the map's own outlines of what stands there in parts now)
 export const techTaken = [...techOffices, ...techHalls, ...SITES.gone.map(f => [0, 0, 0, 0, 0, [], f])];
