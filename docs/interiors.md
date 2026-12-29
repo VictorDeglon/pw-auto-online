@@ -13,10 +13,11 @@ Matched against it on 29 December 2026: 884 named places in and round Poway, lai
 | Poway High School | `src/campus` | real rooms | the same |
 | Center for the Performing Arts | `src/campus` | real rooms: lobby, house, stage, scene shop | the same |
 | City hall: the council's chamber, the offices' hall and counters | `towns/old-poway` | shell | **real rooms, real fronts, the court between** (29 December 2026) |
-| Community center | `towns/old-poway` | shell | next |
+| Community center | `towns/old-poway` | shell | being built (29 December 2026) |
 | Sheriff's station | `towns/old-poway` | shell, a porch with glass doors | **front, porch and planted court; lobby, report room, interview room, their layout guessed** (29 December 2026) |
 | Fire station 1 | `towns/old-poway` | shell, and a wrong one: the aerial shows its bays opening east on Community Road (and west to the yard), no tower | next: turned round, its bays and lobby |
-| Post office, the small theater on Poway Road, the ten-screen cinema on Community Road, heritage museum | | not checked yet | |
+| The ten-screen cinema on Community Road | `towns/old-poway` | shell | being built (29 December 2026) |
+| Post office, the small theater on Poway Road, heritage museum | | not checked yet | |
 
 ## Businesses
 
