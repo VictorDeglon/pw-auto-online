@@ -185,6 +185,7 @@ Cars have dripped oil in their stalls.
 - `node tools/world/airport/flights.mjs [HOURS]`, about 20 s: hours of traffic; nothing may jump, sink, turn on the spot or come too near a parked aircraft.
 - `node tools/world/airport/check.mjs --faces ['^(t1|curb1|gates1)']`, under a minute a part: no two faces in one plane.
 - `node tools/world/airport/boardcheck.mjs`, about 30 s: boards every aircraft that is in, taxies it along the lights and takes off, with the game's own flying; drives a tug with the game's own driving.
+- `node tools/world/airport/hookcheck.mjs`, three seconds: the shared files' questions are answered only at the airport; nothing changes elsewhere.
 - `node tools/world/airport/tradecheck.mjs`, a few seconds: buys everything at every counter and sits in the seats.
 - `node tools/world/airport/ground.mjs` and `groundcheck.mjs`: the game's own ground, streets and decks round the airport against ours.
 - `node tools/world/airport/check.mjs --build --heavy --faces '^t1b$'`: what takes the triangles in one part.
@@ -194,7 +195,7 @@ Cars have dripped oil in their stalls.
 
 ## Not finished
 
-- Not in the game yet: the hooks in `src/world/towns/index.js`, `outer.js`, `bridges.js`, `coast/hookup.js` and `index.html` are asked for, not made. Nothing here has been seen in the running game.
+- Not yet seen in the running game. What ties it in: `src/world/towns/index.js` (the town, its roads' heights, where a deck has no barrier, a hall's lamps), `outer.js`, `bridges.js`, `coast/hookup.js` (the field's ground) and `index.html`.
 - Not built: the solar roofs over the economy lot and Terminal 2's lots (the game itself paves, stripes and fills those lots).
 - Left by the ground check: before Terminal 2 the curb is 28 cm high for some ten metres round -15775, 25251, where 15 is meant. Edges of the streets' walks run up to a metre or two
   under the floors of Terminal 2 and the garages, out of sight.

@@ -33,9 +33,9 @@
 // One mesh a material for a whole place (merge, or instances), nothing drawn past r, textures shared through K: docs/ARCHITECTURE.md has the budget.
 import { regionAt } from '../regions.js'; import { inNorth } from '../infill.js';
 import { laid } from '../../nature/solid.js'; import { createFit } from './fit.js';
-import oldPoway from './old-poway.js'; import tracts from './tracts.js'; import north from './north.js'; import ring from './ring.js'; import coast from './coast.js'; import city from './city.js';
+import airport from './airport.js'; import oldPoway from './old-poway.js'; import tracts from './tracts.js'; import north from './north.js'; import ring from './ring.js'; import coast from './coast.js'; import city from './city.js';
 
-export const TOWNS = [oldPoway, tracts, north, ring, coast, city];
+export const TOWNS = [airport, oldPoway, tracts, north, ring, coast, city];
 const inside = (T, x, z) => { for (const b of T.boxes || []) if (x >= b[0] && x < b[2] && z >= b[1] && z < b[3]) return true; return false; };
 let BY = null; const byRegion = id => (BY ||= new Map(TOWNS.flatMap(T => (T.regions || []).map(r => [r, T])))).get(id) || null;
 const APART = [[100, -5300, 1900, -3600]]; // Poway High and Espola Road (zone 1): built in the shared files, no town's
@@ -49,6 +49,9 @@ export function townPaint(P) { for (const T of TOWNS) if (T.paint) try { T.paint
 // a road or path of the map as a town leaves it: the pieces still to be paved, [] when it lays all of it itself; the front yard just planned made a town's own; may anything grow at (x, z)?
 export const townOwn = () => { const L = TOWNS.flatMap(T => T.land || []).filter(q => q.own); return L.length ? (x, z) => { for (const q of L) if (x > q.box[0] && z > q.box[1] && x < q.box[2] && z < q.box[3]) return q.own(x, z); return 0; } : null; }; // where a road's shelf stops short (roadsurface.js: own)
 export function townCut(name, p) { let L = [p]; for (const T of TOWNS) if (T.cutRoad) try { L = L.flatMap(q => T.cutRoad(name, q)); } catch (e) { say(T, 'cutRoad', e); } return L; }
+// the heights a town gives a road of the map ([x, z, ...], whole: heights evenly from end to end, over the sea, or null), and where a deck's edge has no barrier because it is a curb people step off at
+export function townGrade(p) { for (const T of TOWNS) if (T.grade) try { const h = T.grade(p); if (h) return h; } catch (e) { say(T, 'grade', e); } return null; }
+export const townOpen = (x, z) => TOWNS.some(T => T.openAt && T.openAt(x, z));
 export function townDress(Y, o, H, rnd) { const T = townAt(o.x, o.z); if (T && T.dress) try { T.dress(Y, o, H, rnd); } catch (e) { say(T, 'dress', e); } return Y; }
 export function townMess(x, z) { const T = townAt(x, z); if (T && T.mess) try { return T.mess(x, z); } catch (e) { say(T, 'mess', e); } return null; }
 export const townKeeps = (x, z, r) => TOWNS.some(T => T.keep && T.keep(x, z, r));
@@ -97,7 +100,8 @@ export function createTowns(E) {
   function floorAt(x, z, y = 1e9) { let h = laidAt(x, z); for (const q of ON) h = higher(h, floorOf(q.on, x, z, y)); return higher(h, F.top(x, z, y)); }
   const driveAt = (x, z, y) => { let h = laidAt(x, z); for (const q of ON) h = higher(h, floorOf(q.on, x, z, y - 0.3)); return higher(h, F.top(x, z, y - 0.4)) ?? -1e9; }; // what carries wheels whose car is at height y: the ground laid there, a deck, a bridge, a kerb, a log (up a step of 0.3 to 0.4 m, no higher)
   const roomAt = (x, z, y) => { for (const q of ON) if (q.on && q.on.done) for (const r of q.on.rooms) if (r.inside(x, z, y)) return r; return null; };
-  return { list: P, floorAt, driveAt, roomAt, laidAt, rocks, fit: F, hit: F.collide, ray: F.ray,
+  const lampsIn = (x, y, z) => { const r = roomAt(x, z, y); return r && r.lamps ? r.lamps(x, y, z) : null; }; // the lamps of the hall you are in, for the game's few real lights: they light people there at night
+  return { list: P, floorAt, driveAt, roomAt, lampsIn, laidAt, rocks, fit: F, hit: F.collide, ray: F.ray,
     update(dt, you, night) { t -= dt;
       if (t <= 0) { t = 0.4; let best = null, bd = 1e9; for (const q of P) { const d = Math.hypot(q.p.x - you.x, q.p.z - you.z); if (q.on) { if (d > q.near + 80) drop(q); else if (q.on.done) q.on.group.visible = d < q.p.r; } else if (d < q.near && d < bd && (!E.ready || E.ready(q.p.x, q.p.z))) { best = q; bd = d; } } if (best && !job) start(best); }
       if (job) { const t0 = performance.now(); let end = !job.it; try { while (!end && performance.now() - t0 < 3) end = job.it.next().done; } catch (e) { say(job.q.T, job.q.p.id, e); end = true; } if (end) { finish(job.q); job = null; } }

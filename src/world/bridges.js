@@ -16,7 +16,7 @@ const UP = [0, 1, 0], DOWN = [0, -1, 0], STEP = 3, SHALLOW = 1.5, BARRIER_WALL =
 import { bridgeMaterial } from './bridgeconcrete.js';
 
 export function buildBridges(THREE, scene, R, o) {
-  const terrainAt = o.terrainAt, groundAt = o.groundAt, meshes = [];
+  const terrainAt = o.terrainAt, groundAt = o.groundAt, openAt = o.openAt, meshes = []; // openAt(x, z): no barrier along a deck's edge here
   const mat = o.mat || (o.T && o.T.concrete ? bridgeMaterial(THREE, o.T) : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88, metalness: 0 }));
   const roads = R.roads, qq = {}, tq = {}, rails = [], posts = [], noses = []; let count = 0; // rails: each barrier's line and heights, for the collision (index.html)
   // the road under a point, if its asphalt or shoulder is there (a bent may not stand on it)
@@ -86,6 +86,7 @@ export function buildBridges(THREE, scene, R, o) {
             if (wall) { kind0 = 1; top = [a[4], b[4]]; quad(A(sg * EA, foot[i][k]), A(sg * EA, 0.0), B(sg * EB, 0.0), B(sg * EB, foot[i + 1][k]), CON, OUT); }
             else { kind0 = 0; top = [a[4], b[4]]; quad(A(sg * EA, -0.2), A(sg * EA, 0.0), B(sg * EB, 0.0), B(sg * EB, -0.2), CON, OUT); kind0 = 4; quad(A(sg * (EA - over), -0.3), A(sg * EA, -0.2), B(sg * EB, -0.2), B(sg * (EB - over), -0.3), SOF, DOWN);
               kind0 = 0; top = [a[4] - 0.3, b[4] - 0.3]; quad(A(sg * inA[k], -DEPTH), A(sg * (EA - over), -0.3), B(sg * (EB - over), -0.3), B(sg * inB[k], -DEPTH), CON, [OUT[0], -0.3, OUT[2]]); }
+            if (openAt && openAt((a[0] + b[0] + (an[0] * EA + bn[0] * EB) * sg) / 2, (a[1] + b[1] + (an[1] * EA + bn[1] * EB) * sg) / 2)) { flush(k); continue; } // (a curb to step off at: no barrier along it)
             kind0 = 3; top = [a[4] + BARRIER_H, b[4] + BARRIER_H];
             const e0 = -BARRIER_W * 1.3, e1 = 0, et = -BARRIER_W * 0.6; // (in from the edge)
             quad(A(sg * (EA + e0), -0.02), A(sg * (EA + et), BARRIER_H), B(sg * (EB + et), BARRIER_H), B(sg * (EB + e0), -0.02), BAR, IN); // its traffic face (sloped, the Caltrans type 60)
