@@ -4486,9 +4486,9 @@ function trimPt(p, s) { let a = 0; for (let i = 0; i + 3 < p.length; i += 2) { c
 const crossingNear = (x, z, r) => (D.crossings || []).some(q => (q[0] - x) ** 2 + (q[1] - z) ** 2 < r * r);
 // the asphalt of a turn lane cut into the median, on the road's left: from the road's edge out to its curb, which moves over as it opens
 function pocketStrip(gb, p, X, W, col) {
-  const P = PAINT.along(p), n = p.length / 2; let a = null;
-  for (let i = 0; i < n; i++) { const s = P.c[i], w = W(s), h = X.w / 2 - (p.tp ? X.w / 2 - Math.abs(inset(p.tp, s, X.w / 2)) : 0), at = o => [p[i * 2] + P.nx[i] * o, p[i * 2 + 1] + P.nz[i] * o], b = w > 0.02 ? [at(-h + 0.05), at(-h - w), s, h, w] : null;
-    if (a && b) { const u = o => o / 7, v = q => q / 7; groundTri(gb, a[0][0], a[0][1], b[0][0], b[0][1], b[1][0], b[1][1], ROAD_TOP, col, [u(-a[3]), v(a[2])], [u(-b[3]), v(b[2])], [u(-b[3] - b[4]), v(b[2])]); groundTri(gb, a[0][0], a[0][1], b[1][0], b[1][1], a[1][0], a[1][1], ROAD_TOP, col, [u(-a[3]), v(a[2])], [u(-b[3] - b[4]), v(b[2])], [u(-a[3] - a[4]), v(a[2])]); }
+  const P = PAINT.along(p), n = p.length / 2; let a = null, b = null; const H = (x, z) => { for (const q of [a, b]) if (q[1][0] === x && q[1][1] === z) return drapeAt(q[5][0], q[5][1]); return drapeAt(x, z); }; // (its outer edge is the median's: the height is asked a hand's width inside, or it came out as the median's top, a hump along the lane)
+  for (let i = 0; i < n; i++) { const s = P.c[i], w = W(s), h = X.w / 2 - (p.tp ? X.w / 2 - Math.abs(inset(p.tp, s, X.w / 2)) : 0), at = o => [p[i * 2] + P.nx[i] * o, p[i * 2 + 1] + P.nz[i] * o], e = i === 0 ? 0.06 : i === n - 1 ? -0.06 : 0, I = at(-h - Math.max(0, w - 0.15)); b = w > 0.02 ? [at(-h + 0.05), at(-h - w), s, h, w, [I[0] + P.nz[i] * e, I[1] - P.nx[i] * e]] : null;
+    if (a && b) { const u = o => o / 7, v = q => q / 7; groundTri(gb, a[0][0], a[0][1], b[0][0], b[0][1], b[1][0], b[1][1], ROAD_TOP, col, [u(-a[3]), v(a[2])], [u(-b[3]), v(b[2])], [u(-b[3] - b[4]), v(b[2])], H); groundTri(gb, a[0][0], a[0][1], b[1][0], b[1][1], a[1][0], a[1][1], ROAD_TOP, col, [u(-a[3]), v(a[2])], [u(-b[3] - b[4]), v(b[2])], [u(-a[3] - a[4]), v(a[2])], H); }
     a = b; }
 }
 // A carriageway with shoulders: the lanes worn pale, or in concrete slabs (those have coordinates of their own in the uv, src/world/surfaces.js PCC: 40 + half the lanes from the left), and either side the darker, smoother asphalt nobody drives on
