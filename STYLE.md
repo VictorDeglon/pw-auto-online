@@ -435,6 +435,7 @@ horizon line, not in leather, wood, badges or emoji.
   again and the least alike of six is kept. The houses either side and behind don't share a wall colour, and the materials are mixed:
   creams and tans lead, as they do here, then sage, clay, ochre, slate, terracotta, charcoal and white; stucco of six
   kinds, lap and board-and-batten siding, slump block, brick of seven kinds, dry stone, cedar and weathered planks.
+  A lace coat's islands are a few centimetres across and a few millimetres thick, from the scan: from the street a wall reads as plain, not as crawling with shapes.
 - Surfaces are scanned PBR (assets/pbr, CC0) with wear: grime at the foot of walls, streaks under sills, patched
   asphalt, stained slabs. Painted corners are chipped to the grey scratch coat at knee and bumper height (more on a
   house no one keeps up), the foot of the wall nicked by the trimmer, the doors scuffed at the bottom; natural brick and
