@@ -17,7 +17,7 @@ import { THINGS, CORRALS } from './ring/things.js';
 import { look, plan, FOURS } from './ring/rules.js';
 import { paseoTrees } from './ring/paseo.js';
 import { ringPlants, edgePlants, alongPlants, ringPaint } from './ring/plants.js';
-import { LOTS } from './ring/lots.js';
+import { LOTS } from './ring/lots.js'; import { LOTS2 } from './ring/lots2.js';
 import { sportspark, SPORT_CLEAR } from './ring/sportspark.js';
 import tracts from './tracts.js'; import { inEdges } from '../infill.js'; import { TYPE } from '../bldgen.js'; import { planLot } from './tracts/yard.js';
 
@@ -31,7 +31,7 @@ export default {
   regions: ['south-poway', 'sportspark', 'highland-ranch', 'rancho-bernardo', 'bernardo-heights', 'high-country', 'westwood', 'rolling-hills', 'cm-plaza', 'carmel-mountain', 'sabre-springs', 'penasquitos', 'scripps-ranch', 'mira-mesa', 'miramar', 'kearny-mesa', 'utc', 'sorrento-valley', 'carmel-valley', 'tierrasanta', 'clairemont'],
   // a footprint is ours if its corners are (tidying dropped a few and rounded the rest, so most of them is enough). 'solid': what stands there stops you like the building did
   skip: (flat, cx, cz) => { if (Math.hypot(cx - TOWER[0], cz - TOWER[1]) < 6) return 'solid'; let k = 0; const n = flat.length / 2; for (let i = 0; i < n; i++) { const x = Math.round(flat[i * 2]), z = Math.round(flat[i * 2 + 1]); let on = false; for (let a = -1; a < 2 && !on; a++) for (let b = -1; b < 2 && !on; b++) on = mine.has((x + a) + ',' + (z + b)); if (on) k++; } return k >= 3 && k > n * 0.45 ? 'solid' : false; },
-  clear: [...SPORT_CLEAR, ...golfClear(), ...bedClears(), ...courtClear(), ...plazaClear, ...campusPaved, ...treeClear(), ...moreClear], lots: LOTS, stand: [...plazaStand, ...campusPaved, ...CORRALS], pools: morePools, things: THINGS, // (parking the map lacks, traced from the air: tools/world/towns/ringlots.py)
+  clear: [...SPORT_CLEAR, ...golfClear(), ...bedClears(), ...courtClear(), ...plazaClear, ...campusPaved, ...treeClear(), ...moreClear], lots: [...LOTS, ...LOTS2], stand: [...plazaStand, ...campusPaved, ...CORRALS], pools: morePools, things: THINGS, // (parking the map lacks, traced from the air: tools/world/towns/ringlots.py and ringaisles.py)
   plants: (put, U) => { const add = fitted(put, roofDist); refit(put); ringPlants(park, SITES['rb-offices'])(add, U); wallPlants(add, U); edgePlants(add, U); alongPlants(add, U); moreTrees(add); paseoTrees(add); },
   paint: P => { ringPaint(P); morePaint(P); },
   // the houses the core never had, along its north and south edges (src/world/infill.js): planned and drawn by the tracts' house kit, in the years Rancho Bernardo and its neighbours were built

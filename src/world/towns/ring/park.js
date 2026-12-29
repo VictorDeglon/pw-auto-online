@@ -3,7 +3,7 @@
 //   cellsOf(sites, { id, size, extra })  -> places for src/world/towns/index.js     farPlace(id, sites, cells)
 import { yard, rng, lin, tone, pick } from './kit.js';
 import { hallOf, hall, farHall, inPoly } from './tiltup.js';
-import { SIGNS, LOTS } from './lots.js';
+import { SIGNS, LOTS } from './lots.js'; import { LOTS2 } from './lots2.js';
 import { DRAINS } from './sites.js';
 import { bedsOf, bedPoly, drawBeds } from './green.js';
 import { finishTerrace } from './terrace.js';
@@ -46,7 +46,7 @@ function grounds(Y, F, h, r, o) {
   const g = SIGNS[h.id]; if (g) slabSign(Y, F, g[0], g[1], g[2], h.name, 10000 + (h.id * 37 % 4200) - h.id % 5, { col: r() < 0.6 ? tone(h.look.base, 1) : lin(0x8e8a80), trim: lin(h.look.accent || h.look.trim), r });
 }
 // how far out from the door the nearest car park begins, metres; 0: none in front, or the building is in the way
-let lotGrid = null; const inLot = (x, z) => { if (!lotGrid) { lotGrid = new Map(); for (const f of LOTS) { const P = []; let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (let i = 0; i < f.length; i += 2) { P.push([f[i], f[i + 1]]); a = Math.min(a, f[i]); c = Math.max(c, f[i]); b = Math.min(b, f[i + 1]); d = Math.max(d, f[i + 1]); } for (let i = Math.floor(a / 64); i <= Math.floor(c / 64); i++) for (let j = Math.floor(b / 64); j <= Math.floor(d / 64); j++) { const k = i * 65536 + j; (lotGrid.get(k) || lotGrid.set(k, []).get(k)).push(P); } } } return (lotGrid.get(Math.floor(x / 64) * 65536 + Math.floor(z / 64)) || []).some(P => inPoly(x, z, P)); };
+let lotGrid = null; const inLot = (x, z) => { if (!lotGrid) { lotGrid = new Map(); for (const f of [...LOTS, ...LOTS2]) { const P = []; let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (let i = 0; i < f.length; i += 2) { P.push([f[i], f[i + 1]]); a = Math.min(a, f[i]); c = Math.max(c, f[i]); b = Math.min(b, f[i + 1]); d = Math.max(d, f[i + 1]); } for (let i = Math.floor(a / 64); i <= Math.floor(c / 64); i++) for (let j = Math.floor(b / 64); j <= Math.floor(d / 64); j++) { const k = i * 65536 + j; (lotGrid.get(k) || lotGrid.set(k, []).get(k)).push(P); } } } return (lotGrid.get(Math.floor(x / 64) * 65536 + Math.floor(z / 64)) || []).some(P => inPoly(x, z, P)); };
 const kerbOf = (h, e, u) => { for (let d = 1.4; d < 24; d += 0.3) { const p = e.at(u, d); if (inPoly(...p, h.P)) return 0; if (inLot(...p)) return d + 0.05; } return 0; };
 const clearOf = (h, e, u, C) => { let d = 1; while (d < 8 && !inPoly(...e.at(u, d + 0.5), h.P)) d += 1; return d; };
 
@@ -55,7 +55,7 @@ export function farPlace(id, sites, cells, o = {}) {
   let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (const s of sites) { const f = s[6]; for (let i = 0; i < f.length; i += 2) { a = Math.min(a, f[i]); c = Math.max(c, f[i]); b = Math.min(b, f[i + 1]); d = Math.max(d, f[i + 1]); } } const x = Math.round((a + c) / 2), z = Math.round((b + d) / 2), R = Math.hypot(c - a, d - b) / 2;
   return { id, x, z, r: R + (o.see || 6500), near: R + (o.see || 6500) + 100, far: true, *build(C) {
     const { THREE } = C, m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 }), L = []; m.name = 'ring:far'; m.userData.patina = false;
-    for (const q of cells) { const P = [], N = [], K = [], B = { quad(p0, p1, p2, p3, n, k) { for (const p of [p0, p1, p2, p0, p2, p3]) { P.push(...p); N.push(...n); K.push(...k); } }, tri(pts, y, k) { for (const t of THREE.ShapeUtils.triangulateShape(pts.map(p => new THREE.Vector2(p[0], p[1])), [])) { const T = t.map(i => pts[i]), up = (T[1][0] - T[0][0]) * (T[2][1] - T[0][1]) - (T[1][1] - T[0][1]) * (T[2][0] - T[0][0]) < 0; for (const p of up ? T : [T[0], T[2], T[1]]) { P.push(p[0], y, p[1]); N.push(0, 1, 0); K.push(...k); } } } };
+    for (const q of cells) { const P = [], N = [], K = [], B = { quad(p0, p1, p2, p3, n, k) { for (const p of [p0, p1, p2, p0, p2, p3]) { P.push(...p); N.push(...n); K.push(...k); } }, tri3(a, b, c, n, k) { for (const p of [a, b, c]) { P.push(...p); N.push(...n); K.push(...k); } }, tri(pts, y, k) { for (const t of THREE.ShapeUtils.triangulateShape(pts.map(p => new THREE.Vector2(p[0], p[1])), [])) { const T = t.map(i => pts[i]), up = (T[1][0] - T[0][0]) * (T[2][1] - T[0][1]) - (T[1][1] - T[0][1]) * (T[2][0] - T[0][0]) < 0; for (const p of up ? T : [T[0], T[2], T[1]]) { P.push(p[0], y, p[1]); N.push(0, 1, 0); K.push(...k); } } } };
       for (const s of q.sites) (o.far || farHall)(B, hallOf(s, C.heightAt), C.x, C.z, C.heightAt); if (q.far) q.far(B, C); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(Int8Array.from(N, v => Math.round(v * 127)), 3, true)); g.setAttribute('color', new THREE.BufferAttribute(Uint8Array.from(K, v => Math.min(255, Math.round(v * 255))), 3, true)); const w = new THREE.Mesh(g, m); w.name = 'ring:far ' + q.id; w.castShadow = false; w.receiveShadow = true; C.group.add(w); L.push([w, q.id]); yield; }
     C.each(() => { const t = now(); for (const [w, k] of L) w.visible = !(t - (seen.get(k) ?? -1e9) < 250); }); } };
 }

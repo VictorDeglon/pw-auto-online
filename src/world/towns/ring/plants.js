@@ -1,7 +1,7 @@
 // The trees the owners of halls and offices plant: one every so often in the strip before the front, pines and gums round the offices, colour by the sign. (The beds along
 // the walls are green.js's; trees seen from the air are in the game already; lawns grow by themselves.)
 import { hallOf } from './tiltup.js';
-import { SIGNS, LOTS } from './lots.js';
+import { SIGNS, LOTS } from './lots.js'; import { LOTS2 } from './lots2.js';
 import { WALLS } from './walldata.js';
 import { bankPlants } from '../../../nature/banks.js';
 import { rng, pick } from './kit.js';
@@ -36,7 +36,7 @@ const SLOPE = [ // [the mat, bushes, trees]
   [['iceplant', 0.24], ['shrub', 'shrub', 'bottlebrush'], ['eucalyptus', 11, 7]], [['gazania', 0.3], ['shrub', 'bush', 'chap'], ['pine', 9, 5]], [['chap', 0.5], ['shrub', 'chap', 'sage'], ['eucalyptus', 12, 7]], [['sage', 0.55], ['chamise', 'sage', 'yucca'], ['pepper', 6, 2.5]], [['iceplant', 0.22], ['chap', 'bush', 'sage'], ['oak', 6, 3]] ];
 export function edgePlants(add, U) {
   const G = U.heightAt, off = U.offLimits || (() => false), n = { hedge: 0, slope: 0, trees: 0, bank: 0 };
-  for (const f of LOTS) { const N = f.length / 2; let A = 0; for (let i = 0; i < N; i++) { const j = (i + 1) % N; A += f[i * 2] * f[j * 2 + 1] - f[j * 2] * f[i * 2 + 1]; } const sg = A > 0 ? 1 : -1, r = rng(Math.round(f[0] * 3 + f[1] * 7)), S = SLOPE[r() * SLOPE.length | 0], hedge = r() < 0.6 ? 'shrub' : 'bottlebrush', tall = 0.65 + r() * 0.35; let run = r() < 0.7, tree = 3 + r() * 8;
+  for (const f of [...LOTS, ...LOTS2]) { const N = f.length / 2; let A = 0; for (let i = 0; i < N; i++) { const j = (i + 1) % N; A += f[i * 2] * f[j * 2 + 1] - f[j * 2] * f[i * 2 + 1]; } const sg = A > 0 ? 1 : -1, r = rng(Math.round(f[0] * 3 + f[1] * 7)), S = SLOPE[r() * SLOPE.length | 0], hedge = r() < 0.6 ? 'shrub' : 'bottlebrush', tall = 0.65 + r() * 0.35; let run = r() < 0.7, tree = 3 + r() * 8;
     for (let i = 0; i < N; i++) { const j = (i + 1) % N, ax = f[i * 2], az = f[i * 2 + 1], L = hyp(f[j * 2] - ax, f[j * 2 + 1] - az); if (L < 5) continue; const tx = (f[j * 2] - ax) / L, tz = (f[j * 2 + 1] - az) / L, nx = tz * sg, nz = -tx * sg; // (out of the car park)
       for (let u = 1.2; u < L - 1; u += 1.35 + r() * 0.4) { if (r() < 0.05) run = !run; const at = o => [ax + tx * u + nx * o, az + tz * u + nz * o]; if (off(...at(1.2), 0.9)) continue; const y0 = G(...at(0.4)), y1 = G(...at(3.2)), up = (y1 - y0) / 2.8; tree -= 1.5;
         if (Math.abs(up) < 0.17) { if (run) { add(hedge, ...at(0.95 + (r() - 0.5) * 0.3), tall * (0.82 + r() * 0.4)); n.hedge++; } continue; }
@@ -48,7 +48,7 @@ const cells = new Set(); const WALLED = (x, z) => { if (!cells.size) for (const 
 
 // ---------------------------------------------------------------- how the ground has been used (src/nature/paint.js)
 export function ringPaint(P) {
-  for (const f of LOTS) { const N = f.length / 2, r = rng(Math.round(f[0] * 5 + f[1] * 11)); let A = 0; for (let i = 0; i < N; i++) { const j = (i + 1) % N; A += f[i * 2] * f[j * 2 + 1] - f[j * 2] * f[i * 2 + 1]; } const sg = A > 0 ? 1 : -1;
+  for (const f of [...LOTS, ...LOTS2]) { const N = f.length / 2, r = rng(Math.round(f[0] * 5 + f[1] * 11)); let A = 0; for (let i = 0; i < N; i++) { const j = (i + 1) % N; A += f[i * 2] * f[j * 2 + 1] - f[j * 2] * f[i * 2 + 1]; } const sg = A > 0 ? 1 : -1;
     for (let i = 0; i < N; i++) { const j = (i + 1) % N, k = (i + 2) % N, a = [f[i * 2], f[i * 2 + 1]], b = [f[j * 2], f[j * 2 + 1]], c = [f[k * 2], f[k * 2 + 1]], L = hyp(b[0] - a[0], b[1] - a[1]); if (L < 9) continue; const tx = (b[0] - a[0]) / L, tz = (b[1] - a[1]) / L, nx = tz * sg, nz = -tx * sg;
       P.brush([a[0] + tx + nx * 0.7, a[1] + tz + nz * 0.7, b[0] - tx + nx * 0.7, b[1] - tz + nz * 0.7], 0.75, [-0.35, -0.3, -0.35, 0.3], { soft: 0.7, rag: 0.5, freq: 0.7, grit: 0.5 }); // the edge by the curb: hot, trodden, first to dry
       if (r() < 0.3) { const u = L * (0.2 + r() * 0.6), l = 4 + r() * 5, s = (r() - 0.5) * 4; P.brush([a[0] + tx * u, a[1] + tz * u, a[0] + tx * (u + s * 0.5) + nx * l * 0.5, a[1] + tz * (u + s * 0.5) + nz * l * 0.5, a[0] + tx * (u + s) + nx * l, a[1] + tz * (u + s) + nz * l], 0.42, [-1, -0.8, -0.3, 0.95], { soft: 0.45, rag: 0.4, freq: 1.1, grit: 0.2 }); } // where people step over to the street
