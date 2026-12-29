@@ -17,7 +17,7 @@ import { BLOCKS } from './coast/blocks.js';
 import { coastLook, coastPlan } from './coast/streets.js';
 import { trailPlace } from './coast/trailmesh.js'; import { LINES as TRAILS } from './coast/trails.js';
 import { bones, BONES } from './coast/bones.js';
-import { TOWERPLACES, TOWERBOXES, towerSkip } from './coast/towers.js'; import { LOBBYPLACES } from './coast/lobby.js'; import { BASEPLACES } from './coast/towerbase.js'; import { STREETPLACES } from './coast/citystreet.js'; import { ARCHPLACES } from './coast/arch.js'; import { CARRIERPLACES, carrierSkip } from './coast/carrier.js'; import { BALLPARKPLACES, ballparkSkip, ballparkPlants } from './coast/ballpark.js'; import { TREES } from './coast/citypaving.js'; import { PAVED } from './coast/citypave.js'; import { THINGS } from './coast/citythings.js';
+import { TOWERPLACES, TOWERBOXES, towerSkip } from './coast/towers.js'; import { LOBBYPLACES } from './coast/lobby.js'; import { BASEPLACES } from './coast/towerbase.js'; import { STREETPLACES } from './coast/citystreet.js'; import { ARCHPLACES } from './coast/arch.js'; import { CARRIERPLACES, carrierSkip } from './coast/carrier.js'; import { BALLPARKPLACES, ballparkSkip, ballparkPlants } from './coast/ballpark.js'; import { TREES } from './coast/citypaving.js'; import { PAVED } from './coast/citypave.js'; import { THINGS } from './coast/citythings.js'; import { QUAYPLACES, LOTPLACES, QUAYTREES, QUAYTHINGS } from './coast/quay.js'; import { quaySkip } from './coast/quayline.js'; import { SHIPPLACES } from './coast/ships.js';
 import { sunsetDrive, drivePlants, driveSkip, DRIVE } from './coast/drive.js';
 const at = (P, s) => { const l = Math.hypot(P.ux, P.uz), p = [P.ox + P.ux / l * s, P.oz + P.uz / l * s]; return { x: p[0], z: p[1] }; };
 const one = (build, as) => function* (C) { if (as) C = Object.assign(Object.create(C), { K: fewer(C.K, as) }); const it = build(C); if (it && it.next) yield* it; yield* gather(C); deepen(C.THREE, C.group); }; // built, then one mesh a material, then given its depth
@@ -29,12 +29,12 @@ export default {
   shapes: [level, ...SHAPES], onFloor, // the ground at the piers' heads; is there a floor of ours at (x, z)
   cutRoad: cut, // (name, points) -> [points, ...]: a street or path runs up to the floors laid here and stops there; [] when all of it is ours
   skipRoad: ours, // (name, points): the boardwalk, the pier decks and the Cove's walk are laid here, wall, sand and all
-  skip: (flat, cx, cz) => driveSkip(cx, cz) || towerSkip(cx, cz) || carrierSkip(cx, cz) || ballparkSkip(cx, cz) || pierSkip(cx, cz) || missionSkip(flat, cx, cz) || coronetSkip(flat, cx, cz) || coralinaSkip(cx, cz),
-  plants(add, U) { drivePlants(add, U); covePlants(add, U); walkPlants(add); coronetPlants(add); coralinaPlants(add); for (const [sp, x, z, h] of TREES) add(sp, x, z, h); ballparkPlants(add); /* downtown's street trees */ },
+  skip: (flat, cx, cz) => driveSkip(cx, cz) || towerSkip(cx, cz) || carrierSkip(cx, cz) || ballparkSkip(cx, cz) || pierSkip(cx, cz) || missionSkip(flat, cx, cz) || coronetSkip(flat, cx, cz) || coralinaSkip(cx, cz) || quaySkip(cx, cz),
+  plants(add, U) { drivePlants(add, U); covePlants(add, U); walkPlants(add); coronetPlants(add); coralinaPlants(add); for (const [sp, x, z, h] of [...TREES, ...QUAYTREES]) add(sp, x, z, h); ballparkPlants(add); /* downtown's street trees */ },
   clear: PAVED, // downtown is paved from its sidewalks to its walls (citypave.js)
   under, keep, // where the drawn ground passes below a floor of ours, and where nothing grows (floors.js; outer.js and the planters have to ask, see requests.md)
   cars: [DRIVE.car], // parked for whoever finds the spot (asked for in requests.md; the viewer draws it)
-  things: THINGS, // and its bins, racks, bus stops and what lies in its gutters: the game's own street models (citythings.js)
+  things: [...THINGS, ...QUAYTHINGS], // and its bins, racks, bus stops and what lies in its gutters: the game's own street models (citythings.js)
   places: [
     { id: 'oceanside-pier', ...at(OCEANSIDE, 190), r: 1500, near: 1300, build: one(oceanside) },
     { id: 'scripps-pier', ...at(SCRIPPS, 160), r: 1500, near: 1300, build: one(scripps) },
@@ -53,6 +53,8 @@ export default {
     { id: 'bones', x: BONES.x, z: BONES.z, r: 460, near: 340, build: one(bones) }, // something odd on the empty beach (bones.js)
     ...TOWERPLACES.map(t => ({ ...t, build: one(t.build) })), // downtown's towers close by; from afar they are one mesh (towers.js)
     ...BALLPARKPLACES, // the ballpark (ballpark.js)
+    ...LOTPLACES.map(b => ({ ...b, r: 330, near: 290, build: one(b.build, { iron: 'steel', leather: 'gloss', rubber: 'dark' }) })), // the car park behind the quay
+    ...[...QUAYPLACES, ...SHIPPLACES].map(p => ({ ...p, build: one(p.build) })), // the quay, its walk and its piers (quay.js), the old ships there (ships.js)
     ...CARRIERPLACES, // the aircraft carrier at Navy Pier (carrier.js)
     ...ARCHPLACES, // the arch over Fifth Avenue (arch.js)
     ...STREETPLACES, // downtown's meters, lamps, banners, street names, parking signs, carts (citystreet.js)
