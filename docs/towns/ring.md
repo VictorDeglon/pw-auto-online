@@ -209,3 +209,10 @@ The core had streets and nothing on them north of z -6641 and south of z 2800: t
 - **What each is, and the ground round it**: `data/infill.json`, made by `tools/world/infill.mjs` from OpenStreetMap: about 400 of the outlines are flats, terraces, shops, offices, halls, schools, churches or the inn; the rest are houses. Also 20 ponds, 63 parks and pitches, 42 school grounds and fairways, 75 car parks (41 mapped, 34 laid round their own lanes), 88 km of private drives and service roads and 45 km of walks (`tools/world/infillways.py` first, needs shapely), joined to the streets where they meet; no traffic drives on them. `src/world/infill.js` puts them on the ends of `D.buildings` and `D.areas` and grows `data/bclass.json` to match. After the outlines change, run `infill.mjs DIR --write` again.
 - **The houses** are the tracts' (`tracts/yard.js`, `planLot`), in the years 1974 to 1989, asked for by `yard` in `ring.js`. The north edge is Rancho Bernardo's whoever's box it falls in (`inNorth`).
 - **Golf**: the inn's course and Oaks North, 60 greens (`ringgolf.py --add`); their ponds are lakes of the game's own.
+
+### The sports park's pitches (29 December)
+
+- The two caged pitches stand on one level pad at 132.6 m (`sportLand` in `sportspark.js`, handed on by `ring.js` as `land`). The survey's ground falls 1.1 m across them; before, the turf was a slab over that slope, so people stood in it to their knees and weeds came up through it.
+- The map's own outlines of the hub, two dugouts and four small roofs are left out (`sportTaken`): the hub is built by hand, and the map's version stood inside it with its windows lit. Where the four roofs were, there are open shade shelters with a table.
+- Each pitch has a gate in its north side: one leaf shut, one standing open.
+- Floodlight (`floodlit.js`): a sheet that multiplies what is under it, so no surface may be lit through two of them: all sheets go into the depth first, and only the foremost at a pixel is drawn (`once`). Where walls stand on a sheet's edge pass `snug: true` (hardly pulled towards the eye) and cut the walls out with `hole`; keep the sheet at one height.
