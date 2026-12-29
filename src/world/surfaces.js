@@ -28,7 +28,8 @@ export const ROLE = { side: 0, front: 1, back: 2 };
 const SETS = ['asphalt', 'asphalt_old', 'concrete', 'concrete_stain', 'stucco', 'stucco_rough', 'tiltup', 'brick', 'siding',
   'roof_clay', 'roof_tile', 'roof_flat', 'gravel', 'trail', 'wood', 'dg'];
 export async function loadSurfaces(THREE, loadTex, base = 'assets/pbr/') {
-  const T = {};
+  const T = {}, STAND = { c: [118, 113, 106], n: [128, 128, 255], arm: [255, 225, 0] }, load = loadTex; // STAND: what a picture that is lost looks like (dusty grey, flat, dull), so the others are still used
+  loadTex = (url, srgb) => load(url, srgb).then(t => { if (t) return t; t = new THREE.DataTexture(new Uint8Array([...STAND[/_(\w+)\.webp$/.exec(url)?.[1].split('_').pop()] || [128, 128, 128], 255]), 1, 1); t.wrapS = t.wrapT = THREE.RepeatWrapping; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t; });
   await Promise.all([...SETS.flatMap(n => [['c', true], ['n', false], ['arm', false]].map(([k, srgb]) =>
     loadTex(`${base}${n}_${k}.webp`, srgb).then(t => { (T[n] || (T[n] = {}))[k] = t; }))),
     loadTex(`${base}wear.webp`, false).then(t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; T.wear = { c: t }; }),
@@ -497,19 +498,19 @@ function walkMaterial(THREE, set, stain, U) {
           // light broom-finished concrete: the scan's relief at a set albedo (sidewalks read lighter than the asphalt)
           float tl = dot(tc.rgb, vec3(0.299, 0.587, 0.114)) / uWalkLum, sl = dot(ts.rgb, vec3(0.299, 0.587, 0.114)) / uWalkLum;
           vec3 c = vec3(0.5, 0.49, 0.46) * mix(1.0 + (tl - 1.0) * (top ? 0.45 : 0.7), sl * 0.92, 0.25 * smoothstep(0.55, 0.8, sFbm(vWPos.xz * 0.15))) * tone;
-          if (X >= 0.205 && X < 4.0) { float br = sin(along * 420.0 + 3.0 * wFlake(vGuv, 0.6)) * (1.0 - smoothstep(0.002, 0.006, px)); c *= 1.0 + 0.045 * br; gRel += 0.0004 * br; } // broomed across
+          if (X >= 0.205 && X < 4.0) { float br = sin(along * 1650.0 + 0.6 * wFlake(vGuv, 0.6)) * (0.6 + 0.4 * wFlake(vec2(along, X * 0.06), 0.09)) * (1.0 - smoothstep(0.0005, 0.0014, px)); c *= 1.0 + 0.035 * br; gRel += 0.00012 * br; } // broomed straight across, a bristle every 4 mm
           c *= 0.9 + 0.1 * smoothstep(0.0, 0.05, edge) * smoothstep(0.0, 0.05, j);                               // tooled edges
           { // some slabs have cracked right across, roots and trucks; the corners and the joints spall; dirt and moss sit in both
-            float hs = sH11(slab * 1.7 + floor(vWPos.x * 0.01) * 5.0), fl = wFlake(vGuv + 3.1, 0.9), sj = fl * 0.75 + wFlake(vGuv.yx, 0.23) * 0.25, jw = 0.006 + 0.05 * smoothstep(0.35, 0.0, sj); vec2 ck = wCrack(vec2(pan || face ? m * 0.6 + hk * 0.15 : X, along) + hs * 40.0, 2.7, (hs > 0.95 ? 0.7 : hs > 0.87 ? 0.3 : 0.0) * (face ? 0.3 : 1.0));
-            float sp = (1.0 - smoothstep(jw, jw + 0.012, min(j, edge))) * step(sj, 0.3 + 0.25 * hs); c = mix(c, vec3(0.36, 0.33, 0.29) * (0.6 + 0.7 * fl), sp * 0.85); ${WEAR_SUN} vec3 V = vWPos - cameraPosition; vec2 vX = vec2(dFdx(X), dFdy(X)), vL = vec2(dFdx(along), dFdy(along)); vec3 qx = dFdx(vWPos), qy = dFdy(vWPos), qn = cross(qx, qy); float q2 = max(dot(qn, qn), 1e-20); vec3 ga = cross(qy, qn), gb = cross(qn, qx), gX = (vX.x * ga + vX.y * gb) / q2, gL = (vL.x * ga + vL.y * gb) / q2; // (which way back from the curb and along it run, in the world)
+            float hs = sH11(slab * 1.7 + floor(vWPos.x * 0.01) * 5.0), fl = wFlake(vGuv + 3.1, 0.9), sj = fl * 0.75 + wFlake(vGuv.yx, 0.23) * 0.25, jw = 0.005 + 0.016 * smoothstep(0.35, 0.0, sj); vec2 ck = wCrack(vec2(pan || face ? m * 0.6 + hk * 0.15 : X, along) + hs * 40.0, 2.7, (hs > 0.95 ? 0.7 : hs > 0.87 ? 0.3 : 0.0) * (face ? 0.3 : 1.0));
+            float sp = (1.0 - smoothstep(jw, jw + 0.012, min(j, edge))) * step(sj, 0.3 + 0.25 * hs); c = mix(c, vec3(0.42, 0.39, 0.35) * (0.7 + 0.5 * fl), sp * 0.7); ${WEAR_SUN} vec3 V = vWPos - cameraPosition; vec2 vX = vec2(dFdx(X), dFdy(X)), vL = vec2(dFdx(along), dFdy(along)); vec3 qx = dFdx(vWPos), qy = dFdy(vWPos), qn = cross(qx, qy); float q2 = max(dot(qn, qn), 1e-20); vec3 ga = cross(qy, qn), gb = cross(qn, qx), gX = (vX.x * ga + vX.y * gb) / q2, gL = (vL.x * ga + vL.y * gb) / q2; // (which way back from the curb and along it run, in the world)
             vec2 vh = vec2(dot(gX, V), dot(gL, V)), su = vec2(dot(gX, wSunW), dot(gL, wSunW)) / max(wSunW.y, 0.12); float vl = max(length(vh), 1e-3); vec3 c0 = c; c *= 1.0 - 0.3 * ck.y;
             c = mix(c, !(pan || face) && ck.x > 0.01 && length(V) < 32.0 ? wHole(vec2(X, along) + hs * 40.0, 2.7, vh / vl, vl / max(-V.y, 0.05), su, c0) : c0 * 0.2, ck.x); wPit = ck.x;
             float dirt = (1.0 - smoothstep(0.0, 0.12, j)) * 0.22 + smoothstep(0.62, 0.95, wFlake(vWPos.xz, 7.0)) * 0.2; c *= 1.0 - dirt; gRel += -0.006 * max(ck.x, sp) - 0.009 * gJoint;
           }
           float n1 = wFlake(vec2(along, hk * 0.3 + X * 0.4), 0.8), n2 = wFlake(vec2(along * 0.3, hk * 0.45 + X), 1.3);
-          if (face) { // a curb's face, foot (0) to top (1): its top edge rounded off and chipped back to the stones by wheels and trash trucks,
+          if (face) { // a curb's face, foot (0) to top (1): its top edge rounded off, chipped to the stones in a few small places,
             // tyres rubbed along it, its foot damp and dirty from the gutter
-            c *= vec3(0.97, 0.95, 0.9) * (0.5 + 0.5 * smoothstep(0.0, 0.5, hk + 0.3 * (n1 - 0.5))); c *= 1.0 - 0.22 * smoothstep(0.55, 0.85, wFlake(vec2(along * 1.7, hk * 0.12), 0.8)); float rub = smoothstep(0.6, 0.82, n2) * smoothstep(0.12, 0.35, hk) * (1.0 - smoothstep(0.85, 1.0, hk)); c *= 1.0 - 0.68 * rub;
+            c *= vec3(0.97, 0.95, 0.9) * (0.5 + 0.5 * smoothstep(0.0, 0.5, hk + 0.3 * (n1 - 0.5))); c *= 1.0 - 0.07 * smoothstep(0.55, 0.85, wFlake(vec2(along * 1.7, hk * 0.12), 0.8)); float rub = smoothstep(0.6, 0.82, n2) * smoothstep(0.12, 0.35, hk) * (1.0 - smoothstep(0.85, 1.0, hk)); c *= 1.0 - 0.68 * rub;
             float ch = smoothstep(0.0, 0.03, 0.34 * smoothstep(0.5, 1.0, hk) - n1); c = mix(c, vec3(0.36, 0.33, 0.29) * (0.55 + 0.7 * n2), ch * 0.9); gRel -= 0.012 * ch;
             float r = clamp((hk - 0.9) / 0.1, 0.0, 1.0); gRel -= 0.013 * (1.0 - sqrt(max(0.0, 1.0 - r * r))); float q = clamp(1.0 - hk / 0.16, 0.0, 1.0); gRel += 0.016 * (1.0 - sqrt(max(0.0, 1.0 - q * q)));
           }
@@ -537,18 +538,18 @@ function walkMaterial(THREE, set, stain, U) {
           }
           float gum = step(0.985, sH21(floor(vWPos.xz * 3.0))) * (1.0 - smoothstep(0.03, 0.06, length(fract(vWPos.xz * 3.0) - 0.5) / 3.0));
           if (X >= 0.0) c = mix(c, c * 0.45, gum * 0.7);                              // gum and drips
-          if (X >= 0.205 && vEd.x + vEd.y + vEd.z > 1e-3) { // where the slab stops the ground doesn't: soil and dead grass lie over its edge by a finger or a hand, never in a line, and thin out over half a metre
+          if (X >= 0.205 && vEd.x + vEd.y + vEd.z > 1e-3) { // where the slab stops the ground doesn't: soil and dead grass lie over its edge by a finger or two, and their dust thins out over a hand's width
             float ed = min(vEd.x, min(vEd.y, vEd.z)), det = dFdx(X) * dFdy(along) - dFdy(X) * dFdx(along), dX = (dFdx(ed) * dFdy(along) - dFdy(ed) * dFdx(along)) / (abs(det) > 1e-12 ? det : 1e-12);
-            if (ed < 0.7 && (X >= 4.0 || dX < -0.5)) { // (a street's walk: only its far side; where one piece of it meets the next there is no edge)
-              vec2 wp = vWPos.xz; float a = sFbm(wp * 1.3), b = sVn(wp * 5.7), g = sVn(wp * 31.0), bite = 0.012 + 0.22 * smoothstep(0.36, 0.72, a) + 0.05 * b, lay = 1.0 - smoothstep(bite - 0.012, bite + 0.018, ed + (g - 0.5) * 0.035);
-              float veil = (1.0 - smoothstep(0.0, 0.25 + 0.45 * a, ed)) * smoothstep(0.15, 0.75, 0.55 * a + 0.25 * b + 0.2 * g) * 0.7; vec3 soil = mix(vec3(0.3, 0.235, 0.105), vec3(0.38, 0.285, 0.175), sVn(wp * 0.8)) * (0.7 + 0.35 * g + 0.2 * b); // dead grass here, bare soil there
+            if (ed > 0.0 && ed < 0.7 && (X >= 4.0 || dX < -0.5)) { // (a street's walk: only its far side; where one piece of it meets the next there is no edge)
+              vec2 wp = vWPos.xz; float a = sFbm(wp * 1.3), b = sVn(wp * 5.7), g = sVn(wp * 31.0), bite = 0.01 + 0.022 * smoothstep(0.4, 0.8, a) + 0.008 * b, lay = 1.0 - smoothstep(bite - 0.012, bite + 0.018, ed + (g - 0.5) * 0.02);
+              float veil = (1.0 - smoothstep(0.0, 0.2 + 0.2 * a, ed)) * smoothstep(0.15, 0.75, 0.55 * a + 0.25 * b + 0.2 * g) * 0.38; vec3 soil = mix(vec3(0.3, 0.235, 0.105), vec3(0.38, 0.285, 0.175), sVn(wp * 0.8)) * (0.7 + 0.35 * g + 0.2 * b); // dead grass here, bare soil there
               c = mix(c, soil, max(lay * 0.94, veil)); gRel += 0.006 * lay * (0.6 + 0.6 * g); }
           }
           diffuseColor.rgb *= c;
         #endif`);
   };
   { const f = m.onBeforeCompile; m.onBeforeCompile = (sh, r) => { f(sh, r); sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n{ float dv = length(vViewPosition); if (dv < 60.0) normal = normalize(mix(wBump(-vViewPosition, normal, gRel, faceDirection), normal, smoothstep(36.0, 60.0, dv))); }').replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.22, gWet); roughnessFactor -= gGloss;'); }; }
-  m.customProgramCacheKey = () => 'walk14'; m.userData.paint = 2;
+  m.customProgramCacheKey = () => 'walk16'; m.userData.paint = 2;
   return m;
 }
 
@@ -651,7 +652,7 @@ export function createSurfaces(THREE, T) {
     flat: roofMaterial(THREE, T.roof_flat, U, { tile: 3, desat: 0.6, depth: 0.01 }),
     gravel: roofMaterial(THREE, T.gravel, U, { tile: 2.5, desat: 0.3, depth: 0.015 }),
   };
-  // country trails (decomposed granite), post-and-rail fences, clipped hedges; uv in metres
+  // country trails (decomposed granite), post-and-rail fences; uv in metres
   const rep = (set, m) => { for (const k of ['c', 'n', 'arm']) if (set && set[k]) set[k].repeat.set(1 / m, 1 / m); };
   const pathN = T.dg.n.clone(); pathN.repeat.set(1, 1); pathN.wrapS = pathN.wrapT = THREE.RepeatWrapping; pathN.needsUpdate = true;
   rep(T.trail, 2.5); rep(T.dg, 2.2); rep(T.wood, 1.6); rep(T.lawn, 0.9);
@@ -668,7 +669,6 @@ export function createSurfaces(THREE, T) {
     diffuseColor.rgb *= 0.8 + 0.2 * smoothstep(0.0, 0.12, ed - rag); }`); }; S.trail.customProgramCacheKey = () => 'trail-tan2';
   S.path = pathMaterial(THREE, T, pathN); S.verge = vergeMaterial(THREE, T, NOISE, avgLum); // (the edge of a road without a curb: src/world/verge.js)
   S.wood = new THREE.MeshStandardMaterial({ map: T.wood.c, normalMap: T.wood.n, roughnessMap: T.wood.arm, vertexColors: true, roughness: 1 });
-  S.hedge = new THREE.MeshStandardMaterial({ map: T.lawn.c, normalMap: T.lawn.n, normalScale: new THREE.Vector2(1.5, 1.5), vertexColors: true, roughness: 0.95 });
   // what a roof material shows on average (linear), so a roof can be tinted to the colour of the real roof in the photo
   const ct = avgColor(T.roof_tile.c), lt = (0.299 * ct[0] + 0.587 * ct[1] + 0.114 * ct[2]) * 1.15;
   S.roofMean = { clay: avgColor(T.roof_clay.c), tile: [lt, lt, lt], shingle: [0.8, 0.8, 0.8] };

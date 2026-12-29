@@ -7,6 +7,8 @@ import { train } from './old-poway/trainrun.js';
 import { barn } from './old-poway/barn.js';
 import { hall, bandstand, plaza, museum, parking, nelson, porter, pottery, walks, market } from './old-poway/green.js';
 import { mercantile, rowN, rowS, packing, clinic, lot } from './old-poway/midland.js';
+import { libraryRoom } from './old-poway/libraryroom.js';
+import { canopy } from './old-poway/librarycourt.js';
 import { library, sheriff, cityHall, fire, centre, pool, courts } from './old-poway/civic.js';
 import { beds } from './old-poway/beds.js';
 import { atLibrary, atCityHall, atSheriff, atFire } from './old-poway/people.js';
@@ -33,7 +35,7 @@ const PLACES = [{ id: 'depot', x: -126.2, z: -1074.7, r: 260, near: 330, build: 
     { id: 'packing', x: -58, z: -894, r: 480, near: 500, build: C => raise(C, 'packing', [packing], { near: 75, main: 200 }) },
     { id: 'clinic', x: -82, z: -1185, r: 420, near: 440, build: C => raise(C, 'clinic', [clinic], { near: 70, main: 190 }) },
     { id: 'lot', x: -74, z: -1082, r: 220, near: 260, build: C => raise(C, 'lot', [lot], { near: 80, main: 220 }) },
-    place('library', -1013, 445, 480, [library, P => beds(P, 'library'), atLibrary], 70, 210), place('sheriff', -1050, 535, 460, [sheriff, P => beds(P, 'sheriff'), atSheriff], 70, 200), place('city-hall', -700, 655, 460, [cityHall, P => beds(P, 'city-hall'), atCityHall], 70, 200), place('fire', -588, 630, 440, P => { fire(P); atFire(P); }, 70, 190),
+    place('library', -1013, 445, 480, [library, P => beds(P, 'library'), atLibrary, (P, C) => { canopy(C); libraryRoom(C, C.libraryFloor, C.libraryMass); }], 70, 210), place('sheriff', -1050, 535, 460, [sheriff, P => beds(P, 'sheriff'), atSheriff], 70, 200), place('city-hall', -700, 655, 460, [cityHall, P => beds(P, 'city-hall'), atCityHall], 70, 200), place('fire', -588, 630, 440, P => { fire(P); atFire(P); }, 70, 190),
     place('centre', -1227, 726, 440, [centre, P => beds(P, 'centre')], 65, 190), place('pool', -1300, 762, 400, pool, 80, 200), place('courts', -1262, 646, 300, courts, 80, 300),
     // Poway Road, west to east
     place('west', -2998, 911, 460, west, 60, 190, 30), place('west-b', -2940, 925, 460, westB, 65, 190), place('west-signs', -2985, 960, 420, westLot, 90, 420), place('yard', -2828, 846, 460, yard, 60, 190), place('village', -2895, 1003, 460, village, 60, 190),

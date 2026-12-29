@@ -66,8 +66,8 @@ export function rings(THREE, sizes = SIZES) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('aC', new THREE.Float32BufferAttribute(C, 2)); g.setIndex(I); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e6); g.userData.step = sizes.at(-1)[0]; g.userData.reach = hole; return g; }
 export const RING_GLSL = /* glsl */`attribute vec2 aC; vec2 ringXZ(vec3 pos) { return mix(pos.xz, floor(pos.xz / aC.x + 0.5) * aC.x, aC.y); }\n`;
 
-export function createSea(THREE, scene, { WU, normals, foam, seaLevel, shore, demAt, grab, beach = null, land = null, Hs = SEA.H }) {
-  const F = shore.field({ THREE, demAt, land }), U = { uField: { value: F.tex }, uKinds: { value: F.kinds }, uFC: { value: new THREE.Vector3(1e9, 1e9, F.size) }, uSea: { value: 0 }, uHs: { value: Hs }, uOff: { value: new THREE.Vector2() }, uFoam: { value: foam } };
+export function createSea(THREE, scene, { WU, normals, foam, seaLevel, shore, demAt, grab, beach = null, land = null, dug = null, Hs = SEA.H }) {
+  const F = shore.field({ THREE, demAt, land, dug }), U = { uField: { value: F.tex }, uKinds: { value: F.kinds }, uFC: { value: new THREE.Vector3(1e9, 1e9, F.size) }, uSea: { value: 0 }, uHs: { value: Hs }, uOff: { value: new THREE.Vector2() }, uFoam: { value: foam } };
   const geo = rings(THREE), mat = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.07, metalness: 0, ior: 1.333, transparent: true, premultipliedAlpha: true, depthWrite: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 });
   if (foam) { foam.wrapS = foam.wrapT = THREE.RepeatWrapping; foam.anisotropy = 8; }
   mat.onBeforeCompile = sh => { Object.assign(sh.uniforms, WU, U, { uWN: { value: normals } }, grab.waves.U(WATERS.sea)); openAir(sh); sh.vertexShader = sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\ngl_Position.z = min(gl_Position.z, gl_Position.w * 0.999999);'); // (on into the far sea, far.js, however short the view)

@@ -29,7 +29,7 @@ export const roomMatrix = (THREE, o, ux, uz, nx, nz) => new THREE.Matrix4().set(
 export function createRooms(o) {
   const { THREE } = o, col = new THREE.Color(), RM = createRoomMaterials(THREE, { aniso: o.aniso || 8, dir: o.dir, wear: o.wear, wearUrl: o.wearUrl, patina: o.patina, patinaUrl: o.patinaUrl }), PR = createPrints(THREE), hue = (h, s, l) => (col.setHSL(h, s, l), [col.r, col.g, col.b]), all = new Set(); let loading = null, drawing = null;
   function* build(q) {
-    const { W, D, H, look } = q, M = new Mesher(60000), GL = new Mesher(4000), holes = []; M.seed = GL.seed = ((q.seed >>> 0) % 2147483000) + 1;
+    const { W, D, H, look } = q, M = new Mesher(q.corners || 60000), GL = new Mesher(4000), holes = []; M.seed = GL.seed = ((q.seed >>> 0) % 2147483000) + 1;
     const K = createKit({ M, GL, prints: PR, P: PR, r: rng(q.seed || 7), W, H, D, b: q.b || {}, look, hue, holes, door: q.door, dw: q.dw, dh: q.dh || 2.2, openings: q.openings, win: q.win, wins: q.openings ? [...q.openings.slice(0, 2), [q.door - q.dw / 2, q.door + q.dw / 2, 0, q.dh || 2.2]] : q.win ? [q.win] : [] });
     K.wear = Math.max(0.12, Math.min(1, (look.wear ?? 0.55) + (K.r() - 0.5) * 0.3)); // how worn this one is
     K.mirror = (side, a, c, y0, y1) => holes.push({ side, a, b: c, y0, y1 }); // side 'L' or 'R', from a to c along it: what's in the room shows in it

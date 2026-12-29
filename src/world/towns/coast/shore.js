@@ -5,7 +5,7 @@
 //   S.near(x, z, r) -> { s, k, e, w, a }     s: metres to the water's edge, + over the sea, - on the land; k: 0 still water, 1 sand, 2 rock, 3 cobble;
 //                                            e: how open to the swell, 0..1; w: how wide the beach is; a: metres along the shore. null: no shore within r
 //   S.ground(x, z, dem) -> height over the sea's level, dem: what the height data says there (over the sea's level too)
-//   S.field({ THREE, demAt }) -> F           the same round you, on a grid of 8 m, as the GPU reads it:  F.build(cx, cz) (a generator), F.at(x, z), F.tex, F.kinds
+//   S.field({ THREE, demAt, land, dug }) -> F         the same round you, on a grid of 8 m, as the GPU reads it:  F.build(cx, cz) (a generator), F.at(x, z), F.tex, F.kinds
 const KM = 128;
 const sm = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }, mix = (a, b, t) => a + (b - a) * t;
 
@@ -43,7 +43,7 @@ export function createShore(J) {
   const flat = q => q && (q.k === 1 || q.k === 3) && q.s > -q.w && q.s < 70; // where sand.js draws the beach itself
 
   // ---------------------------------------------------------------- round you, for the GPU
-  function field({ THREE, demAt, land = null }) { // land: the ground as the cliffs leave it (bluff.js), so the sand ends against their feet
+  function field({ THREE, demAt, land = null, dug = null }) { // land: the ground as the cliffs leave it (bluff.js), so the sand ends against their feet; dug(x, z, y): the bed where it has been dredged, up to a wall (quayline.js)
     const N = 256, C = 8, M = N * N, X = new Uint16Array(M * 4), Y = new Uint8Array(M * 4), H = THREE.DataUtils.toHalfFloat, fd = { S: new Float32Array(M), Q: new Float32Array(M), B: new Float32Array(M), E: new Float32Array(M), K: new Float32Array(M) };
     const tex = new THREE.DataTexture(X, N, N, THREE.RGBAFormat, THREE.HalfFloatType), kinds = new THREE.DataTexture(Y, N, N, THREE.RGBAFormat); for (const t of [tex, kinds]) { t.magFilter = t.minFilter = THREE.LinearFilter; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.generateMipmaps = false; }
     const F = { tex, kinds, N, C, size: N * C, cx: 1e9, cz: 1e9, wet: false };
@@ -57,7 +57,7 @@ export function createShore(J) {
       F.wet = seen.size > 0; if (!F.wet) { F.cx = cx; F.cz = cz; return; } yield;
       for (let pass = 0; pass < 2; pass++) { for (let j = 0; j < N; j++) { for (let i = 0; i < N; i++) { const k = j * N + i, x = x0 + i * C, z = z0 + j * C; if (i && I[k - 1] >= 0) put(k, I[k - 1], x, z); if (j) { if (I[k - N] >= 0) put(k, I[k - N], x, z); if (i && I[k - N - 1] >= 0) put(k, I[k - N - 1], x, z); if (i < N - 1 && I[k - N + 1] >= 0) put(k, I[k - N + 1], x, z); } } if (!(j & 31)) yield; }
         for (let j = N - 1; j >= 0; j--) { for (let i = N - 1; i >= 0; i--) { const k = j * N + i, x = x0 + i * C, z = z0 + j * C; if (i < N - 1 && I[k + 1] >= 0) put(k, I[k + 1], x, z); if (j < N - 1) { if (I[k + N] >= 0) put(k, I[k + N], x, z); if (i < N - 1 && I[k + N + 1] >= 0) put(k, I[k + N + 1], x, z); if (i && I[k + N - 1] >= 0) put(k, I[k + N - 1], x, z); } } if (!(j & 31)) yield; } }
-      for (let j = 0; j < N; j++) { for (let i = 0; i < N; i++) { const k = j * N + i, x = x0 + i * C, z = z0 + j * C, q = say(I[k], x, z), dem = q.s < 0 && q.s > -260 ? demAt(x, z) ?? 3 : 3; S[k] = Math.max(-900, Math.min(2000, q.s)); B[k] = height(q, dem); if (land && (q.k === 1 || q.k === 3) && q.s < 0 && q.s > -q.w - 24) B[k] = land(x, z, dem); /* (hookup.js L.sheet says the same to everyone else) */ Ex[k] = q.e; Kd[k] = q.k; const sh = flat(q); Y[k * 4] = sh ? 255 : 0; Y[k * 4 + 1] = q.k === 2 ? 255 : 0; Y[k * 4 + 2] = q.k === 3 ? 255 : 0; Y[k * 4 + 3] = q.k === 0 ? 255 : 0; } if (!(j & 7)) yield; }
+      for (let j = 0; j < N; j++) { for (let i = 0; i < N; i++) { const k = j * N + i, x = x0 + i * C, z = z0 + j * C, q = say(I[k], x, z), dem = q.s < 0 && q.s > -260 ? demAt(x, z) ?? 3 : 3; S[k] = Math.max(-900, Math.min(2000, q.s)); B[k] = height(q, dem); if (land && (q.k === 1 || q.k === 3) && q.s < 0 && q.s > -q.w - 24) B[k] = land(x, z, dem); /* (hookup.js L.sheet says the same to everyone else) */ if (dug) B[k] = dug(x, z, B[k]); Ex[k] = q.e; Kd[k] = q.k; const sh = flat(q); Y[k * 4] = sh ? 255 : 0; Y[k * 4 + 1] = q.k === 2 ? 255 : 0; Y[k * 4 + 2] = q.k === 3 ? 255 : 0; Y[k * 4 + 3] = q.k === 0 ? 255 : 0; } if (!(j & 7)) yield; }
       const b1 = blur(blur(S, 2), 2); yield; const b2 = blur(blur(S, 9), 9); yield; const eb = blur(blur(Ex, 6), 6); yield; // out at sea the crests run straighter than the shore does
       const Q = new Float32Array(M); for (let k = 0; k < M; k++) { const s = S[k]; Q[k] = mix(mix(s, b1[k], sm(8, 60, s)), b2[k], sm(80, 300, s)); X[k * 4] = H(s); X[k * 4 + 1] = H(Math.max(-60, Math.min(400, B[k]))); X[k * 4 + 2] = H(Q[k]); X[k * 4 + 3] = H(eb[k]); }
       Object.assign(fd, { S, Q, B, E: eb, K: Kd }); tex.needsUpdate = kinds.needsUpdate = true; F.cx = cx; F.cz = cz;
