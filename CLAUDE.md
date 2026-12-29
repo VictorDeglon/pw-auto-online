@@ -19,6 +19,7 @@ README.md covers running, the emulators and the Firebase setup.
   `node tools/nature/natureview.mjs` trees, turf and a pond, `node tools/world/roomview.mjs` the shops' rooms, `node tools/world/matview.mjs` lamps, materials and a car by any light, all with the game's own code (usage in their headers).
 - Guns and ranges: `node tools/guns/pagetest.mjs` runs the page's own gun code in Node (half a minute), `ranges.mjs` shoots at everything on both ranges, `combos.mjs` tries every mix of parts, `shadercheck.mjs` compiles
   every shader without a browser, `gunview.mjs` and `rangeview.mjs` photograph them (usage in their headers).
+- Gunfire on a stage, the page's own gun code with its shaders in Node: `node tools/guns/playgl.mjs --quick` (12 s, 1 GB; `--only flash,walls,ground,close,car,police,room,drive,thrown,soot,rate`; without `--quick` in the game's own light, about 3 GB). `struck.mjs`: every round against a car's panels; `shoptest.mjs`: the gun shops' business and the person behind the counter.
 - Pictures without a browser, about twenty seconds each and any number at once: `tools/world/softshot.mjs` (a library; its header shows how) draws what a module
   builds with the real textures, the grown trees, turf, sun shadows and a simple sky. Never show flat-coloured pictures of the game's things.
 - The game's own renderer in Node, no browser, half a minute: `node tools/nature/lawngl.mjs` draws a kept front lawn, `node tools/world/towns/ringgl.mjs PLACE` a place of the towns round Poway by day or night

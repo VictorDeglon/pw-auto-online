@@ -5413,7 +5413,7 @@ function charPed(p) { // burned: the body goes dark (its own copy of the materia
 function updateGore(dt) {
   for (let i = pools.length - 1; i >= 0; i--) { const P = pools[i]; P.t += dt; const k = Math.min(1, P.t / P.dur); P.m.scale.setScalar(P.r * (0.15 + 0.85 * (1 - (1 - k) * (1 - k)))); if (k >= 1 || !P.m.parent) pools.splice(i, 1); }
 }
-function sparks(x, y, z, n = 6) { for (let i = 0; i < n; i++) fire.emit(x, y, z, rand(-4, 4), rand(0, 4), rand(-4, 4), rand(0.08, 0.18), rand(0.15, 0.35), 1, 0.75, 0.3, 0, 15); }
+function sparks(x, y, z, n = 6) { for (let i = 0; i < n; i++) GFXG.spark(x, y, z, rand(-5, 5), rand(0.3, 4.5), rand(-5, 5), rand(0.25, 0.8), rand(0.003, 0.006), rand(1700, 2500), 3); } // hot metal: streaks that fall (src/guns/fx.js)
 const GUNWIND = {}; let RANGES = null; // the ranges: src/guns/range.js
 const GFXG = createGunFX({ THREE, scene, camera, sun, hemi, quality: { potato: 0, low: 0.6, medium: 1, high: 1.2, ultra: 1.5 }[GFX.id] ?? 1, flash: (x, y, z, p, t) => FX.flash(x, y, z, p, t, 1),
   dust: (x, y, z, vx, vz, size, much) => { if (BLOW && weather.wet < 0.3 && weather.rain < 0.05) BLOW.puff(x, y, z, vx, vz, size, much); },
@@ -5440,7 +5440,11 @@ function shotFrom(p, car, id) {
   const G = GUNS[id], m = !car && p.rig.guns && p.rig.guns[id], U = m && m.visible && p.rig.g.visible ? m.userData : null; if (!G) return; // (a thing that is thrown or launched is seen when it goes off)
   if (U && U.muzzle) m.localToWorld(_sfo.copy(U.muzzle)); else if (car && car.g) { const [x, y, z] = STRIKE.window(car, 1); car.g.localToWorld(_sfo.set(x + 0.4, y, z + 0.3)); } else _sfo.set(p.pos.x + Math.sin(p.rotY) * 0.7, p.pos.y + 1.45, p.pos.z + Math.cos(p.rotY) * 0.7);
   const s = (id === 'shotgun' ? 0.02 : 0.012), a = p.rotY + rand(-s, s); _sfd.set(Math.sin(a), rand(-s, s * 0.6), Math.cos(a)).normalize(); const far = Math.hypot(_sfo.x - camera.position.x, _sfo.z - camera.position.z); if (far < 220) GFXG.muzzle(_sfo, _sfd, G.flash || 0.5, false, U ? U.device : 'bare');
-  if (far > 260) return; const o = _sfo.clone(), d = _sfd.clone(), h = hitscan(o, d, 120, p, true), hp = o.clone().addScaledVector(d, h.t), got = h.car || h.wall || h.ground || h.inn; if (G.tracer && Math.random() * G.tracer < 1) GFXG.tracer(o, hp, G.v); if (got && Math.hypot(hp.x - camera.position.x, hp.z - camera.position.z) < 120) bulletHit(o, d, h, hp, 0.9, true);
+  if (far < 260) roundSeen(_sfo.clone(), _sfd.clone(), G, p);
+}
+// somebody else's round once it has left the gun: its tracer, what it does where it lands, and the crack of one that goes close by you
+function roundSeen(o, d, G, from) {
+  const h = hitscan(o, d, 120, from, true), hp = o.clone().addScaledVector(d, h.t), got = h.car || h.wall || h.ground || h.inn; if (G.tracer && Math.random() * G.tracer < 1) GFXG.tracer(o, hp, G.v); if (got && Math.hypot(hp.x - camera.position.x, hp.z - camera.position.z) < 120) bulletHit(o, d, h, hp, 0.9, true);
   const f = focusPos(), t = clamp((f.x - o.x) * d.x + (f.y + 1.4 - o.y) * d.y + (f.z - o.z) * d.z, 0, h.t), q = Math.hypot(o.x + d.x * t - f.x, o.y + d.y * t - f.y - 1.4, o.z + d.z * t - f.z), now = performance.now(); if (S2 && t > 5 && q < 4 && now - snapT > 60) { snapT = now; S2.clip('snap', 0.5 / (1 + q * 0.6), 0, t / 700); }
 }
 const taserWire = (ax, ay, az, bx, by, bz) => GFXG.wire({ x: ax, y: ay, z: az }, { x: bx, y: by, z: bz });
@@ -7882,7 +7886,7 @@ function hitscan(o, d, range, ignore, soft) { // soft: only looking (a thing tha
     const t = Math.min(tb, th, tl); if (t < best.t) best = { t, ped: p, head: th <= t };
   }
   for (const v of vehicles) {
-    if (v === player.inCar && ignore === 'player') continue;
+    if (v === ignore || (v === player.inCar && ignore === 'player')) continue;
     const h = STRIKE.car(v, o, d, best.t); if (h) best = { t: h.t, car: v, n: h.n, what: h.what, part: h.part };
   }
   const tb = rayBuildings(o.x, o.y, o.z, d.x, d.y, d.z, best.t); if (tb < best.t) best = { t: tb, wall: true, met: RAYED.i };
@@ -8098,7 +8102,7 @@ function bulletHit(o, d, hit, hp, k, first) { // what the round does where it la
   const far = Math.hypot(hp.x - player.pos.x, hp.z - player.pos.z), snd = (n, v) => { if (S2 && first) S2.clip(n, v, far); };
   if (hit.wall || hit.inn) { const q = STRIKE.matter(madeOf(hit, hp)), H = HEARD[q.what] || HEARD.wall; GFXG.impact(hp, hit.n || (hit.stock ? new THREE.Vector3(-d.x, 0, -d.z).normalize() : wallNormal(o, d, hit.t)), q.what, d, k, !hit.stock, q.tint); snd(H[0], H[1]); if (S2 && first && H[2] && Math.random() < H[2]) S2.ricochet(0.35); }
   else if (hit.ground && d.y < -1e-3 && waterOver(hp.x, hp.z, hp.y) !== null) { const s = (waterOver(hp.x, hp.z, hp.y) - hp.y) / -d.y, p = hp.clone().addScaledVector(d, -s); GFXG.impact(p, new THREE.Vector3(0, 1, 0), 'water', d, k); if (WATER && WATER.waves) WATER.waves.drop(p.x, p.z, 0.15, 0.6, 0.3); snd('drip', 0.9); } // into a lake or the sea: a spout where it goes in, and rings
-  else if (hit.ground) { const road = ROADS && ROADS.onRoad(hp.x, hp.z, 0.5), n = landNormal(hp.x, hp.z); GFXG.impact(hp, n, road ? 'asphalt' : 'dirt', d, k); snd(road ? 'stone' : 'dirt', 0.4); if (S2 && first && road && Math.random() < 0.12) S2.ricochet(0.4); }
+  else if (hit.ground) { const road = ROADS && ROADS.onRoad(hp.x, hp.z, 0.5), n = landNormal(hp.x, hp.z), top = standAt(hp.x, hp.z); if (top > hp.y && top < hp.y + 0.35) hp.y = top; /* the road and the walk as they are drawn */ GFXG.impact(hp, n, road ? 'asphalt' : 'dirt', d, k); snd(road ? 'stone' : 'dirt', 0.4); if (S2 && first && road && Math.random() < 0.12) S2.ricochet(0.4); }
   else if (hit.car) { const v = hit.car, H = HEARD[hit.what] || HEARD.metal; GFXG.impact(hp, hit.n, hit.what, d, k, false); if (hit.part === 'body') STRIKE.mark(v, hp, hit.n, hit.what, k); snd(H[0], H[1]); if (hit.what === 'metal' && Math.random() < 0.25) v.dentTotal += 0.005; }
   else if (hit.heli) { GFXG.impact(hp, new THREE.Vector3(-d.x, 0, -d.z), 'metal', d, k); snd('metal', 0.4); }
   else if (hit.ped) { if (hit.ped.netCar) { GFXG.impact(hp, new THREE.Vector3(-d.x, 0, -d.z).normalize(), 'metal', d, k, false); snd('metal', 0.45); } else snd('flesh', 0.5); }
@@ -8173,7 +8177,7 @@ function updateGun(dt) {
     if (U) { if (U.barrels) U.barrels.rotation.z += GUN.spin * 34 * dt;
       if (U.mag && (w.id === 'rpg' || w.id === 'gl')) { const k = R ? R.t / R.dur : 1, out = k < 0.14 ? 0 : k < 0.26 ? (k - 0.14) / 0.12 : k < 0.44 ? 1 : k < 0.56 ? 1 - (k - 0.44) / 0.12 : 0; if (w.id === 'rpg') { U.mag.visible = R ? k > 0.44 : inMag(w) > 0; U.mag.position.z = out * 0.35; } else { U.mag.visible = out < 1; U.mag.position.y = -out * 0.13; } }
       if (U.laser) U.laser.visible = player.aiming || mouseDown; if (U.material) { const h = Math.max(0, GFXG.heat - 0.9) * 1.1, u = U.material.userData.u; u.uHot.value = h; if (u.uFoul && KEEP) u.uFoul.value = KEEP.dirt(w.id); } GFXG.barrelSmoke(m.localToWorld(_gunp.copy(U.muzzle)), dt, U.device); } }
-  { const S = GSHOPS && !player.inCar && GSHOPS.roomAt(player.pos.x, player.pos.z, player.pos.y); GMOD.finish.room(S ? GSHOPS.probe(S) : RANGES ? RANGES.probe(player.pos) : null); GMOD.finish.see(PATINA && POST.R ? POST.R.last : null, camera); GMOD.finish.hold(GUNSTAGE.D ? 0 : 1); } // what the metal reflects: the room, and what was on the screen
+  { const S = GSHOPS && !player.inCar && GSHOPS.roomAt(player.pos.x, player.pos.z, player.pos.y); const Pr = S ? GSHOPS.probe(S) : RANGES ? RANGES.probe(player.pos) : null; GMOD.finish.room(Pr); GFXG.room(Pr, S ? 0 : 1); GMOD.finish.see(PATINA && POST.R ? POST.R.last : null, camera); GMOD.finish.hold(GUNSTAGE.D ? 0 : 1); } // what the metal reflects: the room, and what was on the screen
   GFXG.update(dt);
 }
 const gunText = w => { const G = gunSpec(w), all = player.arsenal[w.id] | 0; if (!G || !G.mag) return `${w.name} ${all}`; return GUN.jam === w.id ? `${w.name} jammed · R` : GUN.rel ? `${w.name} reloading` : `${w.name} ${inMag(w)} / ${all - inMag(w)}`; };
@@ -9806,8 +9810,12 @@ function copShot(x, y, z, acc, dmg) {
   const chance = acc <= 0 ? 0 : clamp(acc - d * 0.008 - (moving ? 0.15 : 0), 0.05, 0.85); // acc 0 = deliberate miss
   if (NATURE.fauna) NATURE.fauna.startle(x, z, 70); if (S2) S2.gun('npc', 0.9, d); else sfx.gun(volAt(x, z, 120) * 0.8);
   const hit = Math.random() < chance;
-  if (hit) { tracer(x, y, z, P.x, tgtY, P.z, 'pistol', true); if (player.inCar) { _tb.set(P.x - _td.x * 1.1, tgtY, P.z - _td.z * 1.1); GFXG.impact(_tb, new THREE.Vector3(-_td.x, 0, -_td.z), 'metal', _td); if (S2) S2.clip('metal', 0.6); } else if (S2) S2.clip('flesh', 0.7); hurtPlayer(dmg, 'gun'); if (!player.inCar) blood(P.x, tgtY, P.z, 6); }
-  else tracer(x, y, z, P.x + rand(-2, 2), tgtY + rand(-1, 1), P.z + rand(-2, 2));
+  // seen: from the gun in their hand if one stands there; into your car's own panels and glass, or past you into whatever is behind you
+  const who = peds.find(p => !p.removed && Math.abs(p.pos.x - x) < 0.9 && Math.abs(p.pos.z - z) < 0.9 && Math.abs(p.pos.y + 1.45 - y) < 0.5), id = who && who.rig.guns && Object.keys(who.rig.guns).find(k => who.rig.guns[k].visible && GUNS[k]), m = id && who.rig.g.visible ? who.rig.guns[id] : null, U = m ? m.userData : null, G = GUNS[id] || GUNS.pistol, o = new THREE.Vector3(x, y, z), ride = who ? null : vehicles.find(v => v !== player.inCar && v.m && Math.abs(v.pos.x - x) < 0.6 && Math.abs(v.pos.z - z) < 0.6 && Math.abs(v.pos.y + 1.5 - y) < 0.6); if (U && U.muzzle) m.localToWorld(o.copy(U.muzzle)); else if (ride) { const s = ride.m.g.worldToLocal(_sfo.set(P.x, P.y, P.z)).x < 0 ? -1 : 1, [wx, wy, wz] = STRIKE.window(ride.m, s); ride.m.g.localToWorld(o.set(wx + s * 0.4, wy, wz + 0.2)); }
+  const side = (Math.random() < 0.5 ? -1 : 1) * rand(0.7, 2.4), px = (P.z - z) / (d || 1), pz = -(P.x - x) / (d || 1), to = hit ? new THREE.Vector3(P.x + rand(-0.3, 0.3), player.inCar ? P.y + rand(0.5, 1.15) : tgtY, P.z + rand(-0.3, 0.3)) : new THREE.Vector3(P.x + px * side, tgtY + rand(-1.1, 0.7), P.z + pz * side), dir = to.clone().sub(o).normalize();
+  if (Math.hypot(o.x - camera.position.x, o.z - camera.position.z) < 220) GFXG.muzzle(o, dir, G.flash || 0.5, false, U ? U.device : 'bare');
+  if (!hit || player.inCar) roundSeen(o, dir, G, who || ride || null); else if (G.tracer && Math.random() * G.tracer < 1) GFXG.tracer(o, to, G.v);
+  if (hit) { if (!player.inCar && S2) S2.clip('flesh', 0.7); hurtPlayer(dmg, 'gun'); if (!player.inCar) blood(P.x, tgtY, P.z, 6); }
   bus.emit('shot:fired', { from: [x, y, z], at: 'player', hit });
   return hit;
 }
