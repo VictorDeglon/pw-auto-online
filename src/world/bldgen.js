@@ -30,16 +30,22 @@ const PLACE = ['Sagebrush', 'Blue Oak', 'Iron Mesa', 'Red Tail', 'Chaparral', 'M
 const SURNAME = ['Ashby', 'Vance', 'Marlowe', 'Kettering', 'Ortega', 'Lindqvist', 'Brandt', 'Whitlock', 'Ferraro', 'Nakamura', 'Castellanos', 'Holloway',
   'Pruitt', 'Galloway', 'Sorensen', 'Delgado', 'Okafor', 'Reyes', 'Hartwell', 'Quinlan'];
 const TRADE = {
-  food: ['Kitchen', 'Grill', 'Cantina', 'Café', 'Diner', 'Bistro', 'Taqueria', 'Smokehouse', 'Noodle House', 'Pizzeria'], bank: ['Savings', 'Credit Union', 'Bank', 'Trust'],
-  fuel: ['Fuel', 'Gas & Go', 'Service', 'Petroleum'], shop: ['Supply', 'Hardware', 'Outfitters', 'Goods', 'Feed & Tack', 'Tire & Auto', 'Furniture', 'Cyclery', 'Florist', 'Market', 'Appliance'],
-  office: ['Dental', 'Insurance', 'Realty', 'Law Group', 'Medical Group', 'Tax Service', 'Chiropractic', 'Engineering', 'Accounting', 'Orthodontics'],
+  bank: ['Savings', 'Credit Union', 'Bank', 'Trust'],
+  fuel: ['Fuel', 'Gas & Go', 'Service', 'Petroleum'], shop: ['Supply', 'Goods'],
+  office: ['Insurance', 'Realty', 'Law Group', 'Tax Service', 'Engineering', 'Accounting'],
   church: ['Community Church', 'Fellowship', 'Chapel', 'Baptist Church', 'Lutheran Church', 'Presbyterian Church', 'Church of the Valley'],
   school: ['Elementary', 'Middle School', 'Academy', 'Preschool', 'Learning Center'], hotel: ['Inn', 'Lodge', 'Suites', 'Motor Inn'],
-  clinic: ['Medical Center', 'Urgent Care', 'Clinic'], civic: ['Community Center', 'Library', 'Senior Center'],
+  clinic: ['Medical Center', 'Urgent Care', 'Clinic', 'Dental', 'Medical Group', 'Chiropractic', 'Orthodontics'], civic: ['Community Center', 'Library', 'Senior Center'],
   works: ['Manufacturing', 'Fabrication', 'Logistics', 'Machine Works', 'Supply Co.', 'Industries'], gym: ['Athletic Club', 'Fitness', 'Sports Center'],
 };
-function bizName(r, trade) { const T = TRADE[trade] || TRADE.shop, t = T[Math.floor(r() * T.length)], pl = PLACE[Math.floor(r() * PLACE.length)];
-  if (trade === 'office' && r() < 0.6) { const a = SURNAME[Math.floor(r() * SURNAME.length)], b = SURNAME[Math.floor(r() * SURNAME.length)]; return (a === b || r() < 0.5 ? a : a + ' & ' + b) + ' ' + t; }
+// the room behind the door (roomtrades.js) says what it's called; one the map names nothing in throws for its room among those of its trade
+const ROOM = { food: ['cafe', 'burger', 'pizza', 'mexican', 'sandwich', 'asian', 'wings'], shop: ['retail', 'market', 'liquor', 'cleaners', 'barber', 'salon', 'phone', 'pets', 'retail', 'retail'] };
+const WORDS = {
+  cafe: ['Café', 'Coffee', 'Coffee House'], burger: ['Grill', 'Diner', 'Kitchen'], pizza: ['Pizzeria', 'Pizza'], mexican: ['Cantina', 'Taqueria', 'Taco Shop'], sandwich: ['Deli', 'Sandwich Co.', 'Bistro'], asian: ['Noodle House', 'Kitchen'], wings: ['Smokehouse', 'Wings'], sweets: ['Bakery', 'Creamery', 'Donuts'], indian: ['Curry House', 'Tandoor'],
+  retail: ['Supply', 'Hardware', 'Outfitters', 'Goods', 'Feed & Tack', 'Furniture', 'Cyclery', 'Florist', 'Appliance'], market: ['Market', 'Grocery'], liquor: ['Liquor', 'Cellars'], cleaners: ['Cleaners'], barber: ['Barbers', 'Barber Shop'], salon: ['Salon', 'Hair Studio'], nails: ['Nails'], spa: ['Day Spa'], phone: ['Wireless', 'Mobile'], pets: ['Pet Supply', 'Grooming'], pharmacy: ['Pharmacy', 'Drugs'], studio: ['Yoga', 'Dance Studio', 'Pilates'], hall: ['Hall', 'Grange Hall', 'Community Hall'],
+}, SIGN = { church: 'church', classroom: 'school', lobby: 'hotel', fitness: 'gym', studio: 'gym', works: 'works', clinic: 'clinic', office: 'office', bank: 'bank', counter: 'civic', hall: 'civic' }; for (const k of [...ROOM.food, 'sweets', 'indian']) SIGN[k] = 'food';
+function bizName(r, trade, room) { const T = WORDS[room] || TRADE[trade] || TRADE.shop, t = T[Math.floor(r() * T.length)], pl = PLACE[Math.floor(r() * PLACE.length)];
+  if ((trade === 'office' || /^(Dent|Chir|Orth)/.test(t)) && r() < 0.6) { const a = SURNAME[Math.floor(r() * SURNAME.length)], b = SURNAME[Math.floor(r() * SURNAME.length)]; return (a === b || r() < 0.5 ? a : a + ' & ' + b) + ' ' + t; }
   if (trade === 'civic' && t === 'Library') return pl + ' Branch Library';
   return pl + ' ' + t; }
 
@@ -289,7 +295,7 @@ export function planBuilding(S, o) {
   }
   // what the map says it is (data/bclass.json, from OSM's tags) wins over the shape's guess; a footprint it says nothing
   // about keeps the guess
-  const CL = !o.cls || o.cls === '.' ? null : o.cls > 'Z' ? o.cls : A > 90 && [TYPE.house, TYPE.row, TYPE.apartment, TYPE.garage].includes(type) ? o.cls.toLowerCase() : null; let sub = null; // (a capital: only where the shape says a home, infill.js)
+  if (o.cls === 'S' && (type === TYPE.bigbox || type === TYPE.office)) type = type === TYPE.bigbox || S.aspect >= 1.8 ? TYPE.strip : TYPE.shop; const CL = !o.cls || o.cls === '.' || o.cls === 'S' ? null : o.cls > 'Z' ? o.cls : A > (o.cls === 'R' ? 45 : 90) && [TYPE.house, TYPE.row, TYPE.apartment, TYPE.garage].includes(type) ? o.cls.toLowerCase() : null; let sub = null; // (a capital: only where the shape says a home, infill.js)
   if (CL) { const T0 = type, low = h <= 3.6;
     if (CL === 'h') { kind = 0; type = A < 22 ? TYPE.shed : low && A < 110 && S.aspect >= 1.6 ? TYPE.garage : TYPE.house; }
     else if (CL === 'a') { kind = 0; type = A > 260 && S.aspect > 2.8 && h < 12 ? TYPE.row : TYPE.apartment; }
@@ -447,10 +453,11 @@ export function planBuilding(S, o) {
   const skylights = pitchedH && r() < (hs === 'estate' || hs === 'tract' ? 0.3 : 0.12), chimneys = chimney ? (A > 300 && r() < 0.5 ? 2 : 1) : 0;
   // its sign (src/world/bizsigns.js): a business or an institution the map names as one; a big box has its chain's sign,
   // a centre's storefronts theirs (src/world/shops.js), a house none
-  const trade = CL === 'd' || poi === 'restaurant' || poi === 'fast_food' || poi === 'cafe' ? 'food' : CL === 'b' || poi === 'bank' ? 'bank' : CL === 'u' || poi === 'fuel' ? 'fuel'
-    : CL === 'o' ? 'office' : CL === 'p' || poi === 'hospital' ? 'clinic' : CL === 'k' ? 'church' : CL === 'e' ? 'school' : CL === 'n' ? 'hotel' : CL === 'f' ? 'fire' : CL === 'l' ? 'civic'
+  let trade = CL === 'd' || poi === 'restaurant' || poi === 'fast_food' || poi === 'cafe' ? 'food' : CL === 'b' || poi === 'bank' ? 'bank' : CL === 'u' || poi === 'fuel' ? 'fuel'
+    : CL === 'o' ? (rnd(o.x, o.z, 43)() > 0.4 ? 'office' : 'clinic') /* four in ten see patients */ : CL === 'p' || poi === 'hospital' ? 'clinic' : CL === 'k' ? 'church' : CL === 'e' ? 'school' : CL === 'n' ? 'hotel' : CL === 'f' ? 'fire' : CL === 'l' ? 'civic'
     : CL === 'z' ? 'gym' : CL === 'w' || CL === 'i' ? 'works' : CL === 'r' || CL === 'm' ? 'shop' : null;
-  const rs = rnd(o.x, o.z, 41), sign = trade && type !== TYPE.bigbox && type !== TYPE.canopy && type !== TYPE.deck && A >= 60 ? { trade, name: trade === 'fire' ? 'Fire Station ' + (1 + Math.floor(rs() * 40)) : bizName(rs, trade), r: rs() } : null;
+  const from = ROOM[trade], room = trade && !/^(fire|hotel|church)$/.test(trade) && o.trade || (from ? from[Math.floor(rnd(o.x, o.z, 47)() * from.length)] : null); if (room) trade = SIGN[room] || 'shop'; // (o.trade: the room of what the map says is in it, infill.js)
+  const rs = rnd(o.x, o.z, 41), sign = trade && type !== TYPE.bigbox && type !== TYPE.canopy && type !== TYPE.deck && A >= 60 ? { trade, room, name: trade === 'fire' ? 'Fire Station ' + (1 + Math.floor(rs() * 40)) : bizName(rs, trade, room), r: rs() } : null;
   return {
     cls: CL, sub, wallHex, tower: type === TYPE.church, sign,
     type, style: FAC[type], floors, storey, wings, wall, area: A, look: hs, walls: wall === 0 ? HS.walls : null, kind, poi, skin, wains, trim,

@@ -12,7 +12,7 @@ Matched against it on 29 December 2026: 884 named places in and round Poway, lai
 | Poway library (Civic Center) | `towns/old-poway` | shell, no door on the court | **real rooms, real front** (29 December 2026) |
 | Poway High School | `src/campus` | real rooms | the same |
 | Center for the Performing Arts | `src/campus` | real rooms: lobby, house, stage, scene shop | the same |
-| City hall and council chambers | `towns/old-poway` | shell | next |
+| City hall: the council's chamber, the offices' hall and counters | `towns/old-poway` | shell | **real rooms, real fronts, the court between** (29 December 2026) |
 | Community center | `towns/old-poway` | shell | next |
 | Sheriff's station | `towns/old-poway` | shell, a porch with glass doors | later: its lobby |
 | Fire station 1 | `towns/old-poway` | shell | later: its bays and lobby |
@@ -35,6 +35,28 @@ No floor plan of it is public that I could find. Which room lies where comes fro
 Guessed: the computer room's second door, the doors to offices and study rooms and what is behind them, the length of the stacks, the back of the children's room.
 What is different on purpose: all posters, book covers and notices are the game's own.
 
+## City hall: what it was measured from
+
+| What | From |
+|---|---|
+| Outlines, roofs, wells of machines, arcades, court, beds, terrace | USGS/USDA aerial photograph (public domain); OpenStreetMap's outlines were the older buildings', so these stand where the photograph has them |
+| Fronts, court, pergola, planters, the chamber from inside | four photographs the civil engineer shows of the finished work (ma-engr.com), looked at and measured from, none kept here |
+| Sizes | the notice of the ground-breaking (Tradeline, December 2002): offices 50,400 sq ft on two floors, council 5,800 sq ft on one, the City Clerk on the first floor |
+
+The council's chamber follows its photograph: five bays, low aisles, cloth panels under a row of small panes, timber hips tied with rods, bowls of light, a horseshoe of oak battens under dark stone, screens let into it.
+**Guessed**, because no plan or photograph of them is public: the council's lobby and side room, and everything inside the offices (a hall under the middle roof the aerial shows, development services on one side of it, customer services on the other, as such buildings are laid out). Upstairs is staff's and can't be reached.
+What is different on purpose: the real fronts carry people's names, ours say CITY OFFICES and CITY COUNCIL CHAMBERS; the figure in the court is our own (someone letting a dove go), as are the seal, the notices and the pictures.
+`cityplan.js` holds the measures both the shells and the rooms are built from. `publicroom.js` is what the public buildings' rooms share: walls with arches, timber hips, tiled ceilings, slate, hinged doors.
+
+## The camera in narrow places
+
+In the library the camera is closer than 0.6 m behind you for 19.6 % of a walk through every corner of it: 80 % in the holds nook, 43 % just inside the doors, 39 % between the stacks, 4 to 8 % in the wing and the children's room. The aisles are 1.2 m wide, as they are there; moving the checkout stands changed nothing. In city hall it is 9 %.
+Making it better is the camera's own work (`src/camera.js`: over the shoulder, or a wider view, when there is a wall behind you), not a room's.
+
+## Building over the map's own outline
+
+The map keeps its own outline of a building as an invisible wall unless the town says it is gone: in `old-poway/rules.js`, `MINE`, a place marked `1` stays solid. Where our building stands on the same outline the doors cut through both. Where it doesn't (city hall: the map has the buildings of before 2002) leave the `1` off, or the old wall stands across the new doors. `ringinside.mjs` walks with the map's walls in place and says "no way into".
+
 ## Every other building: worked out, and how to hand over one made by hand
 
 Tens of thousands of buildings can't be made by hand, so `src/world/anydoor.js` works out a door and a room for each from what it is: its kind and shape (`data/bclass.json`, `bldgen.js`), and what the map has there (`stands.js`: trades and spots, no names). It is worked out as the building is drawn, and the room is built as you walk up and dropped when you leave (`interiors.js`; flats go through `src/world/homes`), so a building far away costs nothing.
@@ -42,6 +64,7 @@ Tens of thousands of buildings can't be made by hand, so `src/world/anydoor.js` 
 - **Which places are done**: `docs/places.md`, made by `node tools/world/places.mjs --write`.
 - **What a room looks like**: by trade, `PLACE_LOOKS` and `PLACE_FIT` in `roomplaces.js` (church, classroom, works, clinic, lobby, counter, hall, shed, barn, greenhouse, garage), `LOOKS` and `FIT` in `roomtrades.js` (shops, food, offices, banks).
 - **What you can do in it**: `src/world/errands.js`: `TILL` by trade, for whoever stands behind a till, and `SPOT` by what the room calls a spot. A fit-out says where with `K.spot('heal', x, z)`; a new sort of errand is one line in `SPOT`.
+- **Who stands behind the till**: `src/world/staff.js` puts somebody at a room's first `K.till` (without one: by the bench, the front of the class, or in the middle of an office or a restaurant), on the nearest clear floor behind it, for as long as the room is open and the place is. Leave them 0.6 m between the till and what's behind it (solid things count: `K.solid`). They greet you, mind a drawn gun, put their hands up when the till is robbed, call the Sheriff if it goes on, and won't serve you for a while after.
 
 A building made by hand takes the place of the worked-out one. Three ways, from the least work to the most:
 

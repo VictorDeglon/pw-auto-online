@@ -33,6 +33,6 @@ export function roadFitter(buildings, G = 24) {
     for (let k = 0; k < pts.length - 2 && half > lo; k += 2) { const ax = pts[k], az = pts[k + 1], bx = pts[k + 2], bz = pts[k + 3], L = hyp(bx - ax, bz - az); if (L < 0.01) continue; const nx = -(bz - az) / L, nz = (bx - ax) / L;
       for (let s = 0; s <= L; s += 4) { const x = ax + (bx - ax) * s / L, z = az + (bz - az) * s / L; while (half > lo && (inside(x + nx * (half + walk), z + nz * (half + walk)) || inside(x - nx * (half + walk), z - nz * (half + walk)))) half -= 0.25; } }
     return Math.max(lo, half) * 2; };
-  fit.inside = inside; // is (x, z) inside any building (the yard planner uses it too)
+  fit.inside = (x, z) => { const c = bins.get(key(Math.floor(x / G), Math.floor(z / G))); if (c) for (const p of c) if (!p.twin && pip(x, z, p)) return true; return false; }; // is (x, z) inside any building that stands (the yard planner uses it too); one the map has twice counts once (infill.js infillClass)
   return fit;
 }

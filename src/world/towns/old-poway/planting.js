@@ -10,6 +10,7 @@ import { YARD, depth } from './yard.js';
 import PARK from '../../../../data/towns/old-poway/parktrees.js';
 import TREES, { VERGE } from '../../../../data/towns/old-poway/trees.js';
 import { bedPlants } from './beds.js';
+import { ROADTREES } from './roadtrees.js';
 const pick = (r, list) => { let t = 0; for (const q of list) t += q[1]; r *= t; for (const [k, w] of list) if ((r -= w) <= 0) return k; return list[0][0]; };
 const hash = (a, b, c = 0) => { const s = Math.sin(a * 127.1 + b * 311.7 + c * 74.7) * 43758.5453; return s - Math.floor(s); };
 export const lineD = (L, x, z, close) => { let m = 1e9; for (let i = 0; i < L.length - (close ? 0 : 1); i++) { const a = L[i], b = L[(i + 1) % L.length], dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1))); m = Math.min(m, Math.hypot(a[0] + dx * t - x, a[1] + dz * t - z)); } return m; };
@@ -42,10 +43,12 @@ const ofPark = (x, z, r, R, G, B) => { const L = 0.3 * R + 0.59 * G + 0.11 * B, 
   return pick(h, L < 58 ? [['oak', 66], ['schinus', 16], ['camphor', 10], ['pistache', 8]] : warm > 0.36 ? [['schinus', 34], ['camphor', 24], ['oak', 22], ['pistache', 12], ['sweetgum', 8]] : [['oak', 34], ['grove', 30], ['schinus', 18], ['eucalyptus', 8], ['pistache', 10]]); };
 // Poway Road, one kind to a stretch as a city plants, and each stretch its own
 const ROAD = [['sweetgum', 26], ['crape', 20], ['plane', 22], ['fernpine', 16], ['oak', 16]];
+// city hall's court: queen palms in their beds of stones, shade over the walk and by the drive (as the pictures of it show)
+const COURT = [['palm_queen', -686.8, 673.2, 9.4], ['palm_queen', -686.1, 675.4, 10.2], ['palm_queen', -687.7, 681.6, 9.8], ['palm_queen', -687.4, 683.9, 9], ['palm_queen', -683.4, 654.2, 10], ['camphor', -684, 647.4, 7.6], ['oak', -671.8, 666, 8], ['camphor', -682.6, 696.8, 7.4], ['crape', -676.6, 698.6, 4.8]].map(t => [...t, 1]);
 export const inPark = (x, z) => x > -256 && x < -108 && z > -1240 && z < -1028;
 // every tree with its crown's half width: rules.js plants them, worn.js wears the ground under them
 export const HOLD = new Set(); // set on purpose where the game would clear a wild plant away: in a well, in the yard's own earth (only asphalt is out of bounds then)
-export const STANDS = (() => { const out = []; const put = (sp, x, z, h, r) => out.push([sp, x, z, h, r]); for (const [sp, x, z, h, hold] of [...BY_PHOTO, ...MIDLAND]) { put(sp, x, z, h, h / (FORM[sp] || [2.9])[0] / 2); if (hold) HOLD.add(out[out.length - 1]); }
+export const STANDS = (() => { const out = []; const put = (sp, x, z, h, r) => out.push([sp, x, z, h, r]); for (const [sp, x, z, h, hold] of [...BY_PHOTO, ...MIDLAND, ...COURT]) { put(sp, x, z, h, h / (FORM[sp] || [2.9])[0] / 2); if (hold) HOLD.add(out[out.length - 1]); }
   // before the station the photograph (w02) shows open ground; the shade on it falls from trees beside and behind whoever took it
   const open = (x, z) => x > -139 && x < -121.5 && z > -1062 && z < -1033;
   const free = (x, z, r) => out.every(q => Math.hypot(q[1] - x, q[2] - z) > Math.max(3.2, (q[4] + r) * 0.62));
@@ -53,6 +56,7 @@ export const STANDS = (() => { const out = []; const put = (sp, x, z, h, r) => o
   for (let i = 0; i < TREES.length; i += 3) { const [x, z, r] = [TREES[i] / 10, TREES[i + 1] / 10, TREES[i + 2] / 10]; if (inPark(x, z) || lineD(LOOP, x, z, true) < 2.4) continue; const h = hash(x, z);
     const sp = x > -112 && x < 60 && z < -820 ? (z < -1030 ? pick(h, [['oak', 70], ['camphor', 14], ['schinus', 16]]) : pick(h, [['camphor', 26], ['sweetgum', 26], ['pistache', 22], ['oak', 26]])) : x < -900 && x > -1500 ? pick(h, [['oak', 28], ['sweetgum', 16], ['eucalyptus', 16], ['schinus', 14], ['fernpine', 10], ['pine', 10], ['crape', 6]]) : pick(h, [['schinus', 20], ['oak', 20], ['eucalyptus', 16], ['camphor', 12], ['fernpine', 10], ['palm_queen', 10], ['olive', 7], ['jacaranda', 5]]);
     put(sp, x, z, tall(sp, r, hash(x, z, 2)), r); }
+  for (const [sp, x, z, r, k] of ROADTREES) if (k || free(x, z, r)) { put(sp, x, z, tall(sp, r, hash(x, z, 2)), r); HOLD.add(out[out.length - 1]); }
   return out; })();
 export function plants(add) { bedPlants(add); for (const t of STANDS) add(t[0], t[1], t[2], t[3], HOLD.has(t) ? { med: true } : undefined);
   for (let i = 0; i < VERGE.length; i += 2) { const x = VERGE[i] / 10, z = VERGE[i + 1] / 10, h = hash(x, z), sp = pick(hash(Math.floor(x / 210), 5), ROAD), [k, lo, hi] = FORM[sp]; add(sp, x, z, k && lo + (hi - lo) * (0.3 + h * 0.35)); for (let j = 0; j < 3; j++) add(['agave', 'sage', 'gazania', 'bottlebrush'][Math.floor(hash(x, z, j) * 4)], x + (hash(x, z, j + 5) - 0.5) * 3, z + (hash(x, z, j + 9) - 0.5) * 1.1, 0.4 + hash(x, z, j + 13) * 0.5); } }
