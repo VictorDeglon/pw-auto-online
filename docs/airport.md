@@ -155,7 +155,15 @@ at the end of its bridge or from below its nose: it is pushed back, green lights
 aircraft moves on the taxiways at a time.
 
 The halls fill with the timetable: the seats at a gate before its flight, the ropes before security in the morning and at five, tables at mealtimes, a line at the door while a flight boards,
-and few people late at night. Out on the curbs people wait with their bags. Within 17 m they are the game's own people, moving; farther off a lighter crowd (`folk.bin`).
+and few people late at night. Out on the curbs people wait with their bags, hand them in at the counters under the pavilions, sit on the benches; in the garages they stand at their trunks. Nobody stands within six metres of their double. Within 17 m they are the game's own people, moving; farther off a lighter crowd (`folk.bin`).
+
+## Used, not new
+
+Nothing here is new. Floors are dull where people walk and stained where they eat (`trod_t1/t2.webp`: routes from door to door and what stands near, worked out from the plan), scuffed by heels and
+wheels, their slabs, carpet squares and ceiling tiles not quite alike; walls are marked by carts up to the hip and by hands above. It stays calm: stains, dust and marks, no flaking.
+People leave bags, coats, papers and cups on the seats beside them, trays and crumbs on the tables, napkins round the bins. There are luggage trolleys, wheelchairs, strollers, cleaners' carts,
+wet-floor signs, deliveries, a ceiling being mended behind cones, machines with a note on them. Walls carry large pictures, posters, notice boards, old photographs and extinguishers, all invented here.
+Cars have dripped oil in their stalls.
 
 ## Files and checks
 
@@ -168,6 +176,7 @@ and few people late at night. Out on the curbs people wait with their bags. With
 | `gates.js`, `planes.js`, `stands.js`, `traffic.js` | bridges and what serves them; the aircraft; where they roll; who comes and goes |
 | `who.js`, `folk.js`, `life.js` | who is where at what hour; the light crowd; the people near you, walkers, boarding lines |
 | `trade.js`, `goods.js`, `seated.js` | what is sold and for how much, sitting down; what stands on the shelves; the crowd's sitting poses |
+| `age.js`, `litter.js` | how worn it is; what people leave about |
 | `sound.js`, `board.js` | the halls' murmur, chimes and calls; boarding, tugs |
 | `curbs.js`, `front.js`, `others.js` | decks, pavilions, foot bridges; palms, benches, the sculpture, who waits outside; tower, hangars, garages, the lounge for service members, the rest |
 
@@ -176,14 +185,17 @@ and few people late at night. Out on the curbs people wait with their bags. With
 - `node tools/world/airport/flights.mjs [HOURS]`, about 20 s: hours of traffic; nothing may jump, sink, turn on the spot or come too near a parked aircraft.
 - `node tools/world/airport/check.mjs --faces ['^(t1|curb1|gates1)']`, under a minute a part: no two faces in one plane.
 - `node tools/world/airport/boardcheck.mjs`, about 30 s: boards every aircraft that is in, taxies it along the lights and takes off, with the game's own flying; drives a tug with the game's own driving.
+- `node tools/world/airport/hookcheck.mjs`, three seconds: the shared files' questions are answered only at the airport; nothing changes elsewhere.
 - `node tools/world/airport/tradecheck.mjs`, a few seconds: buys everything at every counter and sits in the seats.
 - `node tools/world/airport/ground.mjs` and `groundcheck.mjs`: the game's own ground, streets and decks round the airport against ours.
+- `node tools/world/airport/check.mjs --build --heavy --faces '^t1b$'`: what takes the triangles in one part.
+- `python3 tools/world/airport/wear.py` (after `terminals.py`): where the floors are trodden and stained; `node tools/world/airport/folk.mjs`: the lighter crowd.
 - `bash tools/world/airport/make.sh`: all the data again.
 - Pictures: `node tools/towns/placegl.mjs airport/field,t1,... --with tools/world/airport/withgame.mjs --at -14600,25050 --out DIR name:...` (the land outside is not in them).
 
 ## Not finished
 
-- Not in the game yet: the hooks in `src/world/towns/index.js`, `outer.js`, `bridges.js`, `coast/hookup.js` and `index.html` are asked for, not made. Nothing here has been seen in the running game.
+- Not yet seen in the running game. What ties it in: `src/world/towns/index.js` (the town, its roads' heights, where a deck has no barrier, a hall's lamps), `outer.js`, `bridges.js`, `coast/hookup.js` (the field's ground) and `index.html`.
 - Not built: the solar roofs over the economy lot and Terminal 2's lots (the game itself paves, stripes and fills those lots).
 - Left by the ground check: before Terminal 2 the curb is 28 cm high for some ten metres round -15775, 25251, where 15 is meant. Edges of the streets' walks run up to a metre or two
   under the floors of Terminal 2 and the garages, out of sight.
