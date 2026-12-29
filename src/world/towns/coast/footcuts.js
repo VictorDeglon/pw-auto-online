@@ -2,6 +2,8 @@
 //   hangs(name, x, z)      hangsIn(name, box) is there any in it      bare(true): as if there were none (the tool itself)
 import { HANGS } from './footline.js';
 const R = 4.6, G = 8, by = new Map(), key = (i, j) => i * 65536 + j; let off = false;
+// seen in the game and not by the tool, which grades the paths itself where the game has stored heights: lines, a point every 3 m. The lookout's loop on the Gliderport's rim, whose bank stood in the air eight metres over the rock
+const SEEN = { '': [[-20215, 8034, -20217, 8036, -20224, 8033, -20227, 8040, -20222, 8045, -20217, 8046]] }; for (const n in SEEN) { const P = HANGS[n] ||= []; for (const L of SEEN[n]) for (let q = 0; q + 3 < L.length; q += 2) { const l = Math.hypot(L[q + 2] - L[q], L[q + 3] - L[q + 1]), m = Math.max(1, Math.ceil(l / 3)); for (let k = 0; k <= m; k++) P.push(L[q] + (L[q + 2] - L[q]) * k / m, L[q + 1] + (L[q + 3] - L[q + 1]) * k / m); } }
 for (const n in HANGS) { const c = new Map(), P = HANGS[n]; for (let q = 0; q < P.length; q += 2) { const k = key(Math.floor(P[q] / G), Math.floor(P[q + 1] / G)); if (!c.has(k)) c.set(k, []); c.get(k).push(P[q], P[q + 1]); } by.set(n, c); }
 export const bare = v => { off = v; };
 export function hangs(name, x, z) { const c = off ? null : by.get(name || ''); if (!c) return false; const i = Math.floor(x / G), j = Math.floor(z / G); for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) { const L = c.get(key(i + a, j + b)); if (L) for (let q = 0; q < L.length; q += 2) if ((L[q] - x) ** 2 + (L[q + 1] - z) ** 2 < R * R) return true; } return false; }
