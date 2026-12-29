@@ -211,9 +211,9 @@ export class RoadSurface {
     if (M === undefined) return one(a) ? a : -1; if (typeof M === 'number') { const u = M % 65536, v = Math.floor(M / 65536); return one(u) ? u : one(v) ? v : -1; } for (const j of M) if (one(j)) return j; return -1;
   }
   // the stretches of line p that lie on a street's asphalt: a drive's concrete stops at the street's edge, half a metre in under its gutter
-  // (hw: half its width; one that only brushes along a street keeps its other half: that was a hole 2 m deep on Old Coach Road)
+  // (hw: half its width; one that runs along the edge of a road with no curb, or leaves a street's end, keeps the half that sticks out: that was a hole 2 m deep on Old Coach Road)
   driveOff(p, hw = 0) {
-    const out = []; let s = 0, on = -1; for (let k = 0; k + 3 < p.length; k += 2) { const l = hyp(p[k + 2] - p[k], p[k + 3] - p[k + 1]), n = Math.max(1, Math.ceil(l / 0.4)); for (let i = 0; i < n; i++) { const f = (i + 0.5) / n, x = p[k] + (p[k + 2] - p[k]) * f, z = p[k + 1] + (p[k + 3] - p[k + 1]) * f, ox = -(p[k + 3] - p[k + 1]) / (l || 1) * hw, oz = (p[k + 2] - p[k]) / (l || 1) * hw, hit = this.onStreet(x, z, -0.5) && (!hw || [1, -1].every(e => this.onStreet(x + ox * e, z + oz * e, 0.3) || this.inFillet(x + ox * e, z + oz * e))), at = s + l * i / n; if (hit && on < 0) on = at; else if (!hit && on >= 0) { out.push([on, at]); on = -1; } } s += l; }
+    const out = []; let s = 0, on = -1; for (let k = 0; k + 3 < p.length; k += 2) { const l = hyp(p[k + 2] - p[k], p[k + 3] - p[k + 1]), n = Math.max(1, Math.ceil(l / 0.4)); for (let i = 0; i < n; i++) { const f = (i + 0.5) / n, x = p[k] + (p[k + 2] - p[k]) * f, z = p[k + 1] + (p[k + 3] - p[k + 1]) * f, ox = -(p[k + 3] - p[k + 1]) / (l || 1) * hw, oz = (p[k + 2] - p[k]) / (l || 1) * hw, j = this.streetAt(x, z, -0.5), q = this._qs, w = j < 0 ? 0 : this.hw(j, q.s), by = j >= 0 && hw > 0 && (!this.curb[j] && Math.abs(oz * q.tx - ox * q.tz) > 0.8 * hw || q.s < w || q.s > this.len[j] - w), hit = j >= 0 && (!by || [1, -1].every(e => this.onStreet(x + ox * e, z + oz * e, 0.3) || this.inFillet(x + ox * e, z + oz * e))), at = s + l * i / n; if (hit && on < 0) on = at; else if (!hit && on >= 0) { out.push([on, at]); on = -1; } } s += l; }
     if (on >= 0) out.push([on, s + 1]); if (out.length && out[0][0] < 0.01) out[0][0] = -1; return out;
   }
   // What all those cuts leave of a walk can be a scrap a metre or two long, out on the asphalt of the junction (208 of them, most under a
@@ -688,7 +688,7 @@ export class RoadSurface {
   // where q's road has nothing laid and no other has: beside it where its walk is left out (for a corner, a median), a sliver between two streets too narrow for one; and outside the
   // bend where it goes on in another piece at an angle, both cut off square (j0, j1: the seams that aren't, lanes.js). You stood on a walk, or a road, that isn't there
   _unlaid({ road: i, s, d, cx, cz, tx, tz }, x, z) {
-    const cut = (j, s, sd) => { const C = this.cuts && this.cuts[j]; return !!C && C[sd > 0 ? '1' : '-1'].some(v => s > v[0] && s < v[1]); };
+    const cut = (j, s, sd) => { const C = this.len[j] > 1 && this.cuts && this.cuts[j]; return !!C && C[sd > 0 ? '1' : '-1'].some(v => s > v[0] && s < v[1]); };
     const gone = (j, q) => this._past(j, q) && Math.abs((q.x - q.cx) * q.tx + (q.z - q.cz) * q.tz) > 0.05 && !this.roads[j][q.s > this.len[j] / 2 ? 'j1' : 'j0'];
     if (!gone(i, { x, z, s, cx, cz, tx, tz }) && (d <= this.hw(i, s) + EDGE || !this.curb[i] || !cut(i, s, (x - cx) * -tz + (z - cz) * tx))) return false;
     if (this.medianAt(x, z) || this.inFillet(x, z) || this.fillAt(x, z) || this.pocketAt(x, z) || this._inWedge(x, z)) return false;
@@ -913,7 +913,7 @@ export class RoadSurface {
   _stripAt(q, x, z, terrainAt, meshAt, lotAt) {
     const ri = q.road; if (!this.hasApron(ri)) return null;
     const R = this.apronRings(ri), dd = q.d - this.apronEdge(ri, q.s); if (dd < 0 || dd > R[R.length - 1]) return null;
-    { const J = this.cuts && this.cuts[ri], C = J && J[(x - q.cx) * -q.tz + (z - q.cz) * q.tx > 0 ? '1' : '-1'], v = q.s; if (C) for (const c of C) if (v > c[0] && v < c[1]) { if (this.medianAt(x, z) || !this._inWedge(x, z)) return null; break; } } // (between two carriageways no strip is laid, but the ground there; at a corner, the corner's own)
+    { const J = this.len[ri] > 1 && this.cuts && this.cuts[ri], C = J && J[(x - q.cx) * -q.tz + (z - q.cz) * q.tx > 0 ? '1' : '-1'], v = q.s; if (C) for (const c of C) if (v > c[0] && v < c[1]) { if (this.medianAt(x, z) || !this._inWedge(x, z)) return null; break; } } // (between two carriageways no strip is laid, but the ground there; at a corner, the corner's own)
     const cx = q.cx, cz = q.cz, d = q.d || 1, ux = (x - cx) / d, uz = (z - cz) / d, e = this.apronEdge(ri, q.s), curb = !!this.curb[ri]; // (copied: the calls below move this._q)
     let k = 0; while (k < R.length - 2 && dd > R[k + 1]) k++;
     let cut = -1, st; for (let j = 1; j <= k + 1 && cut < 0; j++) if ((st = this.apronStop(cx + ux * (e + R[j]), cz + uz * (e + R[j]), ri, lotAt))) { cut = this.apronCut(cx + ux * e, cz + uz * e, ux, uz, R, j, ri, lotAt); if (dd > cut) return null; k = j - 1; } // stopped on the way out: no strip here
