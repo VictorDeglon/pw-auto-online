@@ -77,6 +77,7 @@ export const plazaRoofs = rbRoofs; // (the arcades' own, outside the footprints)
 const LEANT = [-3734.4, -6568.2]; // (a pepper tree that lay half over behind the first name wall: an upright one stands there now, gateTrees)
 export const gateTrees = add => add('sycamore', LEANT[0], LEANT[1], 7.4);
 export const plazaClear = [...paseoStand, ...PAV.map(([x, z, R]) => ring8(x, z, R)), ring8(SQUARE[0], SQUARE[1], SQUARE[2]), ...rbStand, ...rbRoofs, ...GATES.map(([x, z]) => ring8(x, z, 3.2)), ring8(...LEANT, 0.4)]; // (nothing grows up through a court's brick, under an arcade, in the walk before it, or through a sign)
+export const plazaGone = [...(SITES.gone || []), ...(WEST.gone || []), ...(MORE.gone || [])];
 export const plazaTaken = [...MORE['more-stores'], ...cm, ...term, ...RBS, ...RBE, ...(SITES.gone || []).map(f => [0, 0, 0, 0, 0, [], f])];
 export const gateBeds = GATES.map(([x, z]) => [x, z]); // (planted, not paved: the curb runs along the rim of a sign's bed)
 export const plazaStand = [...paseoStand, ...rbStand, ...GATES.map(([x, z]) => ring8(x, z, 3.4)), ...PAV.map(([x, z, R]) => ring8(x, z, R)), ring8(SQUARE[0], SQUARE[1], SQUARE[2]), ...PYLONS.map(([x, z]) => ring8(x, z, 2.4))];
