@@ -727,7 +727,7 @@ import { createPilot, BOATS as BOAT_STATS } from './src/pilot.js';
 import { groveTrees, inGrove, GROVES } from './src/world/groves.js'; // the avocado and citrus rows
 import { medianGround, medianPlants } from './src/nature/medians.js'; // the divided roads' planted medians
 import { bankPlants } from './src/nature/banks.js'; // what holds the slopes beside the main roads
-import { createTowns, townYard, townDraw, townCol, townFar, townBlocks, townLook, townPlan, townSkips, townPlants, townRebuilt, townThings, townClears, townPaint, townLots, townStands, townPools, townCut, townDress, townMess, townKeeps, townFloored, TOWNS } from './src/world/towns/index.js'; // each town's own houses, plants and landmarks, one file a town
+import { createTowns, townYard, townDraw, townCol, townFar, townBlocks, townLook, townPlan, townSkips, townPlants, townRebuilt, townThings, townClears, townPaint, townLots, townStands, townPools, townCut, townDress, townMess, townKeeps, townFloored, townOwn, TOWNS } from './src/world/towns/index.js'; // each town's own houses, plants and landmarks, one file a town
 import { createEntries } from './src/world/entries.js'; // a neighbourhood's name where its street leaves the main road; the avocado stall
 import { buildWaterworks, onWorks, inWorks } from './src/world/waterworks.js'; // the plant above the school: tanks, basins, the covered reservoir
 import { createContact } from './src/world/contact.js'; // the dark patch under cars and people
@@ -10863,7 +10863,7 @@ let GROUND_P = null, GROUND_IN = null; // (layGround)
   buildHeightGrid(); LAKE_LAND = planLakes(D.areas, (x, z) => { const q = TL.length && inTL(x, z); return q ? q.y - 0.1 : coreTerrainRaw(x, z); });
   progress('Grading the roads…'); await pause();
   ROAD_ENDS = findRoadEnds(D.roads, D.buildings, D.bounds); for (const e of ROAD_ENDS) (D.roads[e.ri].ends || (D.roads[e.ri].ends = []))[e.end] = e; // cul-de-sacs and barricades (src/world/roadends.js)
-  { const core = new RoadSurface([...D.roads, ...bulbRoads(ROAD_ENDS, D.roads)], D.buildings, { levels: ((await LEVELS_P) || {}).roads, flush: ((await MIDDLES_P) || {}).paint, pave: ((await MIDDLES_P) || {}).pave }); { let k = D.roads.length; for (const e of ROAD_ENDS) if (e && e.kind === 'bulb') e.bi = k++; } // the bulbs are road to drive, grade and keep clear; levels: the bridges
+  { const core = new RoadSurface([...D.roads, ...bulbRoads(ROAD_ENDS, D.roads)], D.buildings, { levels: ((await LEVELS_P) || {}).roads, flush: ((await MIDDLES_P) || {}).paint, pave: ((await MIDDLES_P) || {}).pave, own: townOwn() }); { let k = D.roads.length; for (const e of ROAD_ENDS) if (e && e.kind === 'bulb') e.bi = k++; } // the bulbs are road to drive, grade and keep clear; levels: the bridges
     core.traced = tracedTrails(D.roads, D.names); console.info('[roads] junction corners', core.planJunctions()); ROADS = outerRoads(core); D.roads.forEach((r, i) => { r.ri = i; }); CORE_TINT = curbTints({ roads: D.roads, shops: shopMiddles(D.buildings), cuts: core.cuts || [], corners: core.corners || [], hw: (ri, s) => core.hw(ri, s), corner: 0.16 }); // corners and walk cuts: src/world/roadsurface.js
     try { BRIDGES = buildBridges(THREE, scene, core, { T: SURF && SURF.T, terrainAt, groundAt: (x, z) => heightAt(x, z) }); console.info('[roads] bridges', BRIDGES.count, core.liftStats);
       addRails(BRIDGES.rails, BRIDGES.posts);

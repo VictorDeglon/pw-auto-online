@@ -125,7 +125,7 @@ class Planes {
 export class RoadSurface {
   // roads: D.roads ([nameIdx, type, width, pts, mph]); buildings: D.buildings
   constructor(roads, buildings, opts = {}) {
-    this.roads = roads; this.bank = !!opts.bank; this.shelf = this.bank ? 1.2 : FLAT; this.band = opts.band ?? (this.bank ? 26 : 16); /* (bank: the outer tiles: the land keeps its shape beside a road, _bank) */ this.flush = opts.flush && opts.flush.length ? { lines: opts.flush, grid: null } : null; this.pave = opts.pave || []; // (data/medians.json: flush, where a divided street's middle is only painted; pave, the bare bits its junctions leave, [x0, z0, x1, z1] in tenths of a metre)
+    this.roads = roads; this.bank = !!opts.bank; this.shelf = this.bank ? 1.2 : FLAT; this.band = opts.band ?? (this.bank ? 26 : 16); /* (bank: the outer tiles: the land keeps its shape beside a road, _bank) */ this.flush = opts.flush && opts.flush.length ? { lines: opts.flush, grid: null } : null; this.pave = opts.pave || []; this.own = opts.own || null; /* (own(x, z), 0 to 1: ground a town has made for itself, a stadium under a bank: no road's shelf lies over it) */ // (data/medians.json: flush, where a divided street's middle is only painted; pave, the bare bits its junctions leave, [x0, z0, x1, z1] in tenths of a metre)
     let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
     for (const r of roads) { const p = r[3]; for (let k = 0; k < p.length; k += 2) { x0 = Math.min(x0, p[k]); x1 = Math.max(x1, p[k]); z0 = Math.min(z0, p[k + 1]); z1 = Math.max(z1, p[k + 1]); } }
     this.x0 = x0 - 40; this.z0 = z0 - 40;
@@ -1057,8 +1057,8 @@ export class RoadSurface {
     const rd = this.curb[ri] ? Math.max(this.rampDrop(x, z), this.mouthDrop(ri, q, d - w2)) : 0;
     if (q.d <= w2 + sw) return walk - rd;
     const bed = walk - BENCH - rd;
-    if (q.d <= w2 + sw + this.shelf) return bed; if (this.bank) return this._bank(ri, q, x, z, bed, terrainAt);
-    const t = Math.min(1, (q.d - w2 - sw - FLAT) / this.band), s = t * t * (3 - 2 * t), n = terrainAt(x, z);
+    const own = this.own ? this.own(x, z) : 0; if (q.d <= w2 + sw + this.shelf && !(own > 0)) return bed; if (this.bank) return this._bank(ri, q, x, z, bed, terrainAt);
+    const t = Math.max(0, Math.min(1, (q.d - w2 - sw - FLAT) / this.band)), s = Math.max(own, t * t * (3 - 2 * t)), n = terrainAt(x, z);
     return n === null || n === undefined ? bed : bed + (n - bed) * s;
   }
   // The ground beside a road, on land that keeps its own shape: at the road's edge it is as far above or below the land there as the road was built (its fill or its
