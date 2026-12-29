@@ -15,6 +15,9 @@ import { cityHall } from './old-poway/cityhall.js';
 import { court } from './old-poway/citycourt.js';
 import { councilRoom } from './old-poway/councilroom.js';
 import { officesRoom } from './old-poway/cityoffices.js';
+import { commCenter } from './old-poway/commcenter.js';
+import { ballroom } from './old-poway/ballroom.js';
+import { commLobby, mirrorRoom } from './old-poway/commrooms.js';
 import { cinemaRoom, DUG as CINEMA } from './old-poway/cinema.js';
 import { insides } from './ring/inside.js';
 import { beds } from './old-poway/beds.js';
@@ -51,7 +54,7 @@ const PLACES = [{ id: 'depot', x: -126.2, z: -1074.7, r: 260, near: 330, build: 
     { id: 'cottages', x: -73, z: -1287, r: 420, near: 440, build: C => raise(C, 'cottages', [cottages], { near: 65, main: 190 }) },
     { id: 'lot', x: -74, z: -1082, r: 220, near: 260, build: C => raise(C, 'lot', [lot], { near: 80, main: 220 }) },
     place('library', -1013, 445, 480, [library, P => beds(P, 'library'), atLibrary, (P, C) => { canopy(C); libraryRoom(C, C.libraryFloor, C.libraryMass); }], 70, 210), place('sheriff', -1050, 535, 460, [sheriff, P => beds(P, 'sheriff'), atSheriff], 70, 200), place('city-hall', -700, 655, 460, [cityHall, court, P => beds(P, 'city-hall'), atCityHall, (P, C) => insides(C, [councilRoom(C.councilFloor, C.councilMass), officesRoom(C.officeFloor, C.officeMass)])], 70, 200), place('fire', -588, 630, 440, P => { fire(P); atFire(P); }, 70, 190),
-    place('centre', -1227, 726, 440, [centre, P => beds(P, 'centre')], 65, 190), place('pool', -1300, 762, 400, P => dug() ? swimCenter(P) : pool(P), 80, 200), place('courts', -1262, 646, 300, courts, 80, 300), place('skate', -1136, 545, 400, P => dug() && skatePark(P), 75, 200), place('skate-houses', -1160, 566, 420, skateHouses, 60, 180),
+    place('centre', -1226, 714, 440, [commCenter, P => beds(P, 'centre'), (P, C) => insides(C, [commLobby(C.commFloor, C.commFront), ballroom(C.commFloor, C.commHall), mirrorRoom(C.commFloor, C.commWest)])], 75, 200), place('pool', -1300, 762, 400, P => dug() ? swimCenter(P) : pool(P), 80, 200), place('courts', -1262, 646, 300, courts, 80, 300), place('skate', -1136, 545, 400, P => dug() && skatePark(P), 75, 200), place('skate-houses', -1160, 566, 420, skateHouses, 60, 180),
     // Poway Road, west to east
     place('west', -2998, 911, 460, west, 60, 190, 30), place('west-b', -2940, 925, 460, westB, 65, 190), place('west-signs', -2985, 960, 420, westLot, 90, 420), place('yard', -2828, 846, 460, yard, 60, 190), place('village', -2895, 1003, 460, village, 60, 190),
     place('plaza', -2697, 800, 480, WEND.plaza, 60, 190), place('plaza-lot', -2690, 850, 420, WEND.plazaLot, 90, 320), place('south-box', -2766, 990, 460, WEND.southBox, 60, 190), place('south-row', -2722, 1018, 440, WEND.southRow, 60, 190), place('south-big', -2652, 1024, 480, WEND.southBig, 60, 190), place('south-lot', -2690, 960, 420, WEND.southLot, 90, 320),

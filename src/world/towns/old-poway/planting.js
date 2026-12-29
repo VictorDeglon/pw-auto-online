@@ -10,6 +10,7 @@ import { YARD, depth } from './yard.js';
 import PARK from '../../../../data/towns/old-poway/parktrees.js';
 import TREES, { VERGE } from '../../../../data/towns/old-poway/trees.js';
 import { bedPlants } from './beds.js';
+import { commPlants } from './commcenter.js';
 import { ROADTREES } from './roadtrees.js';
 const pick = (r, list) => { let t = 0; for (const q of list) t += q[1]; r *= t; for (const [k, w] of list) if ((r -= w) <= 0) return k; return list[0][0]; };
 const hash = (a, b, c = 0) => { const s = Math.sin(a * 127.1 + b * 311.7 + c * 74.7) * 43758.5453; return s - Math.floor(s); };
@@ -58,7 +59,7 @@ export const STANDS = (() => { const out = []; const put = (sp, x, z, h, r) => o
     put(sp, x, z, tall(sp, r, hash(x, z, 2)), r); }
   for (const [sp, x, z, r, k] of ROADTREES) if (k || free(x, z, r)) { put(sp, x, z, tall(sp, r, hash(x, z, 2)), r); HOLD.add(out[out.length - 1]); }
   return out; })();
-export function plants(add) { bedPlants(add); for (const t of STANDS) add(t[0], t[1], t[2], t[3], HOLD.has(t) ? { med: true } : undefined);
+export function plants(add) { bedPlants(add); commPlants(add); for (const t of STANDS) add(t[0], t[1], t[2], t[3], HOLD.has(t) ? { med: true } : undefined);
   for (let i = 0; i < VERGE.length; i += 2) { const x = VERGE[i] / 10, z = VERGE[i + 1] / 10, h = hash(x, z), sp = pick(hash(Math.floor(x / 210), 5), ROAD), [k, lo, hi] = FORM[sp]; add(sp, x, z, k && lo + (hi - lo) * (0.3 + h * 0.35)); for (let j = 0; j < 3; j++) add(['agave', 'sage', 'gazania', 'bottlebrush'][Math.floor(hash(x, z, j) * 4)], x + (hash(x, z, j + 5) - 0.5) * 3, z + (hash(x, z, j + 9) - 0.5) * 1.1, 0.4 + hash(x, z, j + 13) * 0.5); } }
 // the wells the paved ones stand in, drawn by the place whose paving it is: a curb of old brick on edge, dark earth with its litter, an iron grate gone brown round the trunk
 export function wells(P, x0, x1, z0, z1, h = 0.1) { for (const [, x, z, , , well] of MIDLAND) { if (!well || x < x0 || x > x1 || z < z0 || z > z1) continue; const X = x - P.C.x, Z = z - P.C.z, y = P.gy(X, Z) + h, w = 0.72, m = { rough: 0.75, metal: 0.55, rust: 0.8 };
