@@ -4,8 +4,10 @@ import json, math, os
 import numpy as np, shapely
 from shapely.geometry import Polygon, LineString, Point, box
 from shapely.ops import unary_union as U
+# what each shop has on its shelves (src/world/towns/airport/goods.js CAT): 0 snacks and drinks, 1 books, 2 clothes, 3 electronics, 4 gifts, 5 glasses, 6 cards
+KIND = {'Harbor News': (1, 0, 1), 'Sandpiper Books': (1,), 'Tide & Thread': (2,), 'Longshore Market': (0,), 'Voltage': (3,), 'Cove Optics': (5,), 'Bluff & Bay': (2, 5, 4), 'Kelp Forest Gifts': (4, 4, 2), 'Mission Paper Co.': (6, 6, 1), 'Surfline Supply': (2, 2, 5), 'Old Mesa Market': (0,), 'Lantern Bay': (4, 6), 'Palomar Goods': (2, 4), 'Gull & Anchor': (2, 4, 0), 'Harbor Goods': (0, 4, 0)}
 SIZE = {'bench': (2.62, .72, .86), 'bench2': (2.62, 1.5, .86), 'desk': (2.5, .85, 1.12), 'counter': (1.8, .8, 1.08), 'kiosk': (.56, .5, 1.5), 'xray': (1.15, 8.6, 1.45), 'scan': (1.9, 1.2, 2.3), 'podium': (.75, .6, 1.12), 'shelf': (1.22, .46, 2.1), 'gond': (1.3, .92, 1.35), 'rack': (1.25, .62, 1.4), 'till': (1.7, .72, 1.02), 'fcount': (1.3, .82, 1.12), 'fback': (1.3, .62, 2.5), 'table': (.8, 1.9, .75), 'table4': (1.9, 1.9, .75), 'high': (.7, 1.5, 1.05), 'stall': (1.0, 1.62, 2.05), 'sink': (.86, .56, .88), 'urinal': (.8, .4, 1.25),
-        'belt': (13.0, 4.6, .95), 'plant': (1.7, .66, 1.9), 'pot': (.7, .7, 2.1), 'bin': (.95, .46, 1.15), 'col': (.84, .84, 9), 'armchair': (.86, .84, .98), 'vend': (.98, .84, 1.92), 'atm': (.62, .62, 1.55), 'charge': (2.4, .8, 1.06), 'fountain': (1.0, .42, 1.1), 'info': (2.6, 1.0, 1.1), 'tree': (2.6, 2.6, 5.0), 'cart': (.9, 2.6, 1.05)}
+        'belt': (13.0, 4.6, .95), 'plant': (1.7, .66, 1.9), 'pot': (.7, .7, 2.1), 'bin': (.95, .46, 1.15), 'col': (.84, .84, 9), 'armchair': (.86, .84, .98), 'vend': (.98, .84, 1.92), 'atm': (.62, .62, 1.55), 'charge': (2.4, .8, 1.06), 'fountain': (1.0, .42, 1.1), 'info': (2.6, 1.0, 1.1), 'tree': (2.6, 2.6, 5.0), 'stand': (2.6, 1.7, 2.6)}
 RUN_THROUGH = {'scan'}                                               # you walk through it: only its two sides stop you
 LANDSIDE = {61, 14724873, 14724574, 900, 1106486666, 71}
 def main(M, DRAW, ONLY=('t1', 't2')):
@@ -158,8 +160,16 @@ def main(M, DRAW, ONLY=('t1', 't2')):
                 for k in range(m):
                     s = k * pit; x = p + t * (s + .75); put('xray', *map(float, x), a, k + 1, force=True); y = p + t * (s + .75 + .6 + 1.0); put('scan', *map(float, y), a, force=True); glass(s, s + .17) if .17 > .1 else 0; glass(s + 3.35, s + pit); w = y - d * 1.5; keep.append(LineString([w - d * 5, y + d * 6.5]).buffer(.5))
                     if k % 2 == 0: z = p + t * (s + 2.1) - d * 6.4; put('podium', float(z[0] + t[0] * .9), float(z[1] + t[1] * .9), a + math.pi, room=r[1])
+                # the ropes before it: in halves, five deep where there is room, open at one end and then the other, so that you wind through or pass between the halves
+                for h_ in (.25, .75):
+                    for deep, Lb in ((6, 13), (6, 9), (5, 11), (5, 7), (4, 9), (4, 6), (3, 6)):
+                        Lb = min(Lb, W_ / 2 - 3.4); G_ = 1.5; o = p + t * (W_ * h_) - d * 8.6; e_ = o - d * (deep - 1) * G_; B_ = LineString([o - t * (Lb / 2 + .4), o + t * (Lb / 2 + .4)]).buffer(.01).union(LineString([e_ - t * (Lb / 2 + .4), e_ + t * (Lb / 2 + .4)]).buffer(.01)).convex_hull.buffer(1.3)
+                        if Lb < 4.5 or not U([r[1]] + [reg[j][1] for j in a_]).buffer(.05).covers(B_) or any(B_.intersects(v) for v in occ): continue
+                        for k in range(deep): s0, s1 = (-Lb / 2 + (1.3 if k % 2 else 0), Lb / 2 - (0 if k % 2 else 1.3)); w = o - d * k * G_; f0, f1 = w + t * s0, w + t * s1; segs.append({'k': 'Q', 'a': [round(float(v), 2) for v in f0], 'b': [round(float(v), 2) for v in f1], 'h': [0, .95], 'l': i, 'r': i}); occ.append(LineString([f0, f1]).buffer(.05))
+                        items.append(['maze', round(float(o[0]), 2), round(float(o[1]), 2), round(a, 4), [deep, round(Lb, 2), G_]]); print('   ropes', deep, round(Lb, 1)); keep.append(B_); break
                 hang.append(['tsa', round(float(a0[0] + d[0] * .6), 2), round(float(a0[1] + d[1] * .6), 2), round(a + math.pi, 4)])
             # ---- shops and food
+            kind = lambda i: (lambda q: q[int(rng.integers(0, len(q)))])(KIND.get(nm[i], (0, 4)))
             for i, r in enumerate(reg):
                 if r[0] not in ('shop', 'food', 'lounge') or i not in front: continue
                 g = room[i]; e = nb[i][front[i]]; tot = sum(q[0] for q in e); fr = max(e); d, p, q = fr; t = ((q[0] - p[0]) / d, (q[1] - p[1]) / d); n = (-t[1], t[0]); n = n if g.buffer(.3).contains(Point((p[0] + q[0]) / 2 + n[0] * .8, (p[1] + q[1]) / 2 + n[1] * .8)) else (-n[0], -n[1]); a = math.atan2(-n[0], -n[1]); ax = lambda s, v: (p[0] + t[0] * s + n[0] * v, p[1] + t[1] * s + n[1] * v); b = [((x - p[0]) * t[0] + (z - p[1]) * t[1], (x - p[0]) * n[0] + (z - p[1]) * n[1]) for x, z in r[1].exterior.coords]; s0, s1, dep = min(v[0] for v in b), max(v[0] for v in b), max(v[1] for v in b); keep.append(U([LineString(k[1:]).buffer(1.15) for k in e]).intersection(r[1].buffer(.1)))
@@ -169,9 +179,9 @@ def main(M, DRAW, ONLY=('t1', 't2')):
                     for dd, u, v in [w for j, vv in nb[i].items() if j != front[i] for w in vv]:
                         if dd < 1.4: continue
                         k = int((dd - .1) / 1.24); tt = ((v[0] - u[0]) / dd, (v[1] - u[1]) / dd); nn = (-tt[1], tt[0])
-                        for y in range(k): s = dd / 2 + (y - (k - 1) / 2) * 1.24; put('shelf', u[0] + tt[0] * s + nn[0] * .27, u[1] + tt[1] * s + nn[1] * .27, math.atan2(nn[0], nn[1]), int(rng.integers(0, 5)), room=g)
+                        for y in range(k): s = dd / 2 + (y - (k - 1) / 2) * 1.24; put('shelf', u[0] + tt[0] * s + nn[0] * .27, u[1] + tt[1] * s + nn[1] * .27, math.atan2(nn[0], nn[1]), kind(i), room=g)
                     for v in np.arange(2.9, dep, 2.3):
-                        for s in np.arange(s0 + 2, s1 - 1.2, 2.75): put('gond' if rng.random() < .7 else 'rack', *ax(s, v), a, int(rng.integers(0, 5)), room=g.buffer(-1.0), pad=.05)
+                        for s in np.arange(s0 + 2, s1 - 1.2, 2.75): kd = kind(i); put('rack' if kd == 2 and rng.random() < .6 else 'gond', *ax(s, v), a, kd, room=g.buffer(-1.0), pad=.05)
                 elif r[0] == 'food':
                     big = r[1].area > 125; v = max(2.9, dep - 3.0) if not big else dep * .62; m = int((min(s1 - s0, d + 1) - 1.5) / 1.32); c = (max(s0, -.5) + min(s1, d + .5)) / 2; line = []
                     for k in range(m): s = c + (k - (m - 1) / 2) * 1.32; put('fcount', *ax(s, v), a, i % 6, k, room=g) and line.append(s); put('fback', *ax(s, min(dep - .45, v + 1.95)), a, i % 6, k, room=g)
@@ -204,6 +214,17 @@ def main(M, DRAW, ONLY=('t1', 't2')):
                     dl = ch.length; k = int((dl - 3.4) / .88)
                     for sd in (1, -1):
                         for y in range(k): q = mid + n * (2.2 + y * .88 + .44) + t * sd * .4; put('sink', float(q[0]), float(q[1]), math.atan2(t[0] * sd, t[1] * sd), room=g, pad=.0)
+            # ---- a place too odd in shape for all that still has a counter with somebody behind it
+            for i, r in enumerate(reg):
+                if r[0] not in ('food', 'lounge') or any(it[0] == 'fcount' and r[1].contains(Point(it[1], it[2])) for it in items): continue
+                hg = [q for q in hang if q[0] == r[0] and room[i].distance(Point(q[1], q[2])) < 1.5]; a0 = hg[0][3] if hg else 0.; b = r[1].bounds; best = None
+                for x in np.arange(b[0], b[2], .4):
+                    for z in np.arange(b[1], b[3], .4):
+                        for a in (a0, a0 + math.pi / 2, a0 - math.pi / 2, a0 + math.pi):
+                            fv = (math.sin(a), math.cos(a)); G = rect(x - fv[0] * .75, z - fv[1] * .75, a, 1.34, 2.5); WF = rect(x + fv[0] * 1.1, z + fv[1] * 1.1, a, 1.34, 1.3)
+                            if room[i].covers(G) and r[1].buffer(.1).covers(WF) and not any(G.intersects(o) or WF.intersects(o) for o in occ) and not any(G.intersects(v) for v in keep) and (best is None or room[i].exterior.distance(Point(x, z)) < best[0]): best = (room[i].exterior.distance(Point(x, z)), x, z, a, fv)
+                if not best: print('   no room for a counter in', nm[i]); continue
+                _, x, z, a, fv = best; put('fcount', x, z, a, i % 6, force=True); put('fback', x - fv[0] * 1.62, z - fv[1] * 1.62, a, i % 6, force=True)
             # ---- baggage belts
             for i, r in enumerate(reg):
                 if r[0] != 'bag': continue
@@ -226,6 +247,23 @@ def main(M, DRAW, ONLY=('t1', 't2')):
             for i, r in enumerate(reg):                                               # departure boards where the ways part
                 if r[0] != 'hall' or r[1].area < 500: continue
                 c = r[1].buffer(-4.4); q = shapely.points([(x, z) for x in np.arange(r[1].bounds[0], r[1].bounds[2], 46) for z in np.arange(r[1].bounds[1], r[1].bounds[3], 40)]); [hang.append(['fids', round(p.x, 2), round(p.y, 2), round(ang + (0 if k % 2 else math.pi / 2), 4), 0]) for k, p in enumerate(shapely.shortest_line(c, q)[...].tolist() if False else [Point(shapely.shortest_line(c, s).coords[0]) for s in q if not c.is_empty and c.distance(s) < 12])]
+            # ---- islands down the middle of the wide halls, a walk of three metres and more left on either side: seats with plants between, a stand that sells something, a tree
+            for i, r in enumerate(reg):
+                if r[0] != 'hall' or r[1].area < 260: continue
+                c = room[i].buffer(-4.0); near = r[2] in LANDSIDE; b = r[1].bounds; ca, sa = math.cos(ang), math.sin(ang); cx, cz = (b[0] + b[2]) / 2, (b[1] + b[3]) / 2; g_ = 1.7; nn = int(max(b[2] - b[0], b[3] - b[1]) / g_) + 2; no = 0; cols = {id(o) for o, it in zip(occ, items) if it[0] == 'col'} if len(occ) == len(items) else {id(o) for o in occ if o.area < .75 and any(it[0] == 'col' and abs(it[1] - o.centroid.x) < .02 and abs(it[2] - o.centroid.y) < .02 for it in items)}; seen = []
+                if c.is_empty: continue
+                for p in range(-nn, nn + 1):
+                    for q in range(-nn, nn + 1):
+                        x, z = cx + (p * ca + q * sa) * g_, cz + (-p * sa + q * ca) * g_
+                        if not c.contains(Point(x, z)) or any(math.hypot(x - u, z - v) < 10.4 for u, v in seen): continue
+                        kind = ('seats', 'stand', 'seats', 'tree', 'stand', 'seats', 'stand')[no % 7]
+                        if kind == 'stand' and (near or L == 0): kind = 'seats'
+                        G = rect(x, z, ang, {'seats': 7.4, 'stand': 2.6, 'tree': 2.6}[kind], {'seats': 1.5, 'stand': 4.4, 'tree': 2.6}[kind]); near_ = G.buffer(.32); G = G.buffer(1.5)
+                        if not room[i].covers(G) or any((near_ if id(o) in cols else G).intersects(o) for o in occ) or any(G.intersects(k) for k in keep): continue
+                        no += 1; seen.append((x, z))
+                        if kind == 'seats': [put('bench2', x + ca * e, z - sa * e, ang, 1 + no % 2, room=room[i]) for e in (-2.35, 2.35)]; put('plant', x, z, ang, room=room[i])
+                        elif kind == 'stand': put('stand', x, z, ang + (math.pi if no % 4 == 1 else 0), (no // 2) % 6, room=room[i])
+                        else: put('tree', x, z, ang, room=room[i])
             # ---- on foot from the doors: every spot 0.4 m from what stops you
             f.update(occ=occ, items=items, segs=segs, doors=doors, hang=hang, room=room, H=H, nm=nm, hollow=hollow, GD=GD)
             fl = []
@@ -237,7 +275,7 @@ def main(M, DRAW, ONLY=('t1', 't2')):
                 fl.append({'k': r[0], 'n': nm[i], 'h': H[i], 'id': r[2] if isinstance(r[2], str) else 0, 'f': [round(v * 100) for v in np.array(tri).reshape(-1, 2).__sub__((-15200, 25200)).ravel()]})
             res['levels'].append({'spaces': fl, 'segs': segs, 'items': items, 'hang': hang, 'doors': doors, 'out': [[round(x, 2), round(z, 2)] for x, z in M.OUT[T].exterior.coords[:-1]], 'floor': [[[round(x, 2), round(z, 2)] for x, z in q.buffer(.14, join_style='mitre').simplify(.02).exterior.coords[:-1]] for q in parts(walk[L].difference(hollow))], 'holes': [[[round(x, 2), round(z, 2)] for x, z in h.simplify(.02).coords[:-1]] for q in parts(walk[L].difference(hollow)) for h in q.interiors]})
             print(T, L, 'spaces', len(reg), 'walls', len(segs), 'items', len(items), 'signs', len(hang), 'doors', len(doors))
-        for L, w in enumerate(reach(T, F, S, LI, FE, M)): res['levels'][L]['ways'] = w
+        for L, w in enumerate(reach(T, F, S, LI, FE, M)): res['levels'][L].update(w)
         if DRAW: draw(T, F, S, LI, HO, DRAW)
         f = f'{M.ROOT}/data/towns/airport/{T}.json'; json.dump({'o': [-15200, 25200], 'lv': LV[T], **res}, open(f, 'w'), separators=(',', ':')); print(f'{T}.json', os.path.getsize(f) // 1024, 'KB')
 def reach(T, F, S, LI, FE, M, k=.2):
@@ -250,6 +288,7 @@ def reach(T, F, S, LI, FE, M, k=.2):
         whole = U([r[1] for r in f['reg']]).buffer(.03); im = Image.new('1', (W, H), 0); D = ImageDraw.Draw(im)
         for q in (whole.geoms if hasattr(whole, 'geoms') else [whole]): D.polygon(Q(q.exterior.coords), fill=1); [D.polygon(Q(h.coords), fill=0) for h in q.interiors]
         for it, g in zip(f['items'], [None] * len(f['items'])):
+            if it[0] == 'maze': continue
             w, d, h = SIZE[it[0]]; s, c = math.sin(it[3]), math.cos(it[3]); R = lambda a0, a1, d=d: [(it[1] + lx * c + lz * s, it[2] - lx * s + lz * c) for lx, lz in ((a0, -d / 2), (a1, -d / 2), (a1, d / 2), (a0, d / 2))]
             for a0, a1 in (((-w / 2, -w / 2 + .3), (w / 2 - .3, w / 2)) if it[0] in RUN_THROUGH else ((-w / 2, w / 2),)): D.polygon(Q(R(a0, a1)), fill=0)
         for s in f['segs']:
@@ -303,7 +342,17 @@ def reach(T, F, S, LI, FE, M, k=.2):
                     while pr[c[-1]] >= 0: c.append(int(pr[c[-1]]))
                     if len(c) < 12: continue
                     l = LineString([(x0 + (q % w * m + 1.5) * k, z0 + (q // w * m + 1.5) * k) for q in c[::-1]]).simplify(.35); ws.append([round(v, 1) for p in l.coords for v in p])
-        out.append(ws); print(T, L, 'ways', len(ws), sum(len(q) // 2 for q in ws), 'points')
+        # how much room there is beside each piece of a way (the people on it spread out over that), and where some may stand and talk: clear of what stands there and of the ways
+        full = edt(np.array(np.array(ok[L]) > 0)) * k + .42; room_ = lambda p: float(full[min(H - 1, max(0, int((p[1] - z0) / k))), min(W - 1, max(0, int((p[0] - x0) / k)))]); wide = []
+        for q in ws: P_ = [np.array(q[n:n + 2]) for n in range(0, len(q), 2)]; wide.append([round(min(room_(a + (e - a) * f_) for f_ in np.linspace(0, 1, max(2, int(np.hypot(*(e - a)) / .8)))), 1) for a, e in zip(P_, P_[1:])])
+        busy = Image.new('1', (W, H), 1); D_ = ImageDraw.Draw(busy); [D_.line(Q([q[n:n + 2] for n in range(0, len(q), 2)]), fill=0, width=int(1.1 / k)) for q in ws]; free = np.minimum(full, edt(np.array(busy)) * k + .55); rg = np.random.default_rng(5); spots = []
+        for r in f['reg']:
+            if r[0] not in ('hall', 'bag', 'gate', 'dine', 'terrace'): continue
+            b_ = r[1].bounds
+            for x, z in rg.uniform(b_[:2], b_[2:], (int((b_[2] - b_[0]) * (b_[3] - b_[1]) / 9), 2)):
+                j, i = cell((x, z)); d_ = free[min(H - 1, j), min(W - 1, i)]
+                if d_ > 1.15 and r[1].contains(Point(x, z)) and all(math.hypot(x - s_[0], z - s_[1]) > (4.6 if r[0] != 'bag' else 3.6) for s_ in spots): spots.append([round(float(x), 1), round(float(z), 1), 1 if d_ < 1.5 else 2 if d_ < 2 else 4])
+        out.append({'ways': ws, 'wide': wide, 'spots': spots}); print(T, L, 'ways', len(ws), sum(len(q) // 2 for q in ws), 'points,', len(spots), 'places to stand about')
     return out
 def draw(T, F, S, LI, HO, DIR):
     from PIL import Image, ImageDraw
@@ -313,7 +362,7 @@ def draw(T, F, S, LI, HO, DIR):
         for r in sorted(f['reg'], key=lambda r: -r[1].area): D.polygon(Q(r[1].exterior.coords), fill=C[r[0]])
         for h in U([r[1] for r in f['reg']]).buffer(.02).geoms if hasattr(U([r[1] for r in f['reg']]).buffer(.02), 'geoms') else [U([r[1] for r in f['reg']]).buffer(.02)]: [D.polygon(Q(i.coords), fill=(18, 20, 24)) for i in h.interiors]
         for it in f['items']:
-            w, d, h = SIZE[it[0]]; s, c = math.sin(it[3]), math.cos(it[3]); D.polygon(Q([(it[1] + lx * c + lz * s, it[2] - lx * s + lz * c) for lx, lz in ((-w / 2, -d / 2), (w / 2, -d / 2), (w / 2, d / 2), (-w / 2, d / 2))]), fill=(225, 225, 215) if it[0] != 'col' else (255, 255, 255), outline=(20, 20, 20)); D.line(Q([(it[1], it[2]), (it[1] + s * d / 2, it[2] + c * d / 2)]), fill=(255, 0, 0))
+            w, d, h = SIZE.get(it[0], (.1, .1, 1)); s, c = math.sin(it[3]), math.cos(it[3]); D.polygon(Q([(it[1] + lx * c + lz * s, it[2] - lx * s + lz * c) for lx, lz in ((-w / 2, -d / 2), (w / 2, -d / 2), (w / 2, d / 2), (-w / 2, d / 2))]), fill=(225, 225, 215) if it[0] != 'col' else (255, 255, 255), outline=(20, 20, 20)); D.line(Q([(it[1], it[2]), (it[1] + s * d / 2, it[2] + c * d / 2)]), fill=(255, 0, 0))
         for s in f['segs']: D.line(Q([s['a'], s['b']]), fill={'F': (120, 200, 255), 'W': (255, 255, 255), 'W2': (255, 255, 255), 'S': (255, 170, 60), 'G': (120, 255, 255), 'H': (90, 90, 90), 'T': (120, 200, 255), 'P': (150, 255, 150), 'B': (90, 60, 40), 'Q': (255, 80, 80)}[s['k']], width=2 if s['k'] != 'H' else 1)
         for s in f['segs']:
             for u, v in s.get('c', []): a, e = np.array(s['a']), np.array(s['b']); n = np.hypot(*(e - a)); D.line(Q([a + (e - a) * u / n, a + (e - a) * v / n]), fill=(255, 0, 255), width=4)
