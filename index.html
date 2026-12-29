@@ -658,7 +658,7 @@ import { loadErosion } from './src/world/erosion.js';
 import { loadVegetation, prepare, Vegetation, natureUniforms, skirtMaterial, FAR } from './src/nature/vegetation.js';
 import { createBrush } from './src/nature/brush.js';
 import { createLandCover, COAST_SHORT } from './src/nature/landcover.js';
-import { createSkirts } from './src/nature/skirts.js';
+import { createSkirts } from './src/nature/skirts.js'; import { createEarth } from './src/nature/earth.js';
 import { createSolid, egg } from './src/nature/solid.js'; // what stops you among the plants
 import { createSettle } from './src/nature/settle.js';
 import { makeContext, plantOne, fitCrown, treeRandom, palmScale, resolveSpecies, rootY, TINT } from './src/nature/placement.js';
@@ -4212,9 +4212,19 @@ async function plantNature() {
       NATURE.gc.shared.uTrunk.value = S.trunks; await warmLoose(S.warmSet()); NATURE.skirts = S;
       if (GFX.id !== 'potato') NATURE.cliffs = createCliffField(THREE, { scene, bounds: PHOTO_R, ground: groundAt, sand: sandAt, ...cliffKit(), reach: LOD_NEAR, fine: (x, z) => offLimits(x, z, 45), // the steep ground's rock (src/world/cliffs.js), off the roads, walks, trails, houses and lots
         clear: (x, z) => offLimits(x, z, 0.3) || TOWN_CLEAR.at(x, z) || inParkingLot(x, z) || (ROADS.onTrail && ROADS.onTrail(x, z, 0.4)) || LAKE_LAND.dist(x, z) < 0.5 || buildingsNear(x, z, 3).length ? 0 : offLimits(x, z, 1.4) ? 1 : offLimits(x, z, 3) ? 2 : 12 });
+      const Q = {}, roadEdge = (x, z) => { if (!inCorePhoto(x, z)) return OUTER.ready ? OUTER.edgeAt(x, z) : null; const q = ROADS.query(x, z, Q); return q && ROADS.roads[q.road][1] <= 5 ? { d: q.d - ROADS.hw(q.road, q.s), t: ROADS.roads[q.road][1], curb: !!ROADS.curb[q.road], deck: !!(ROADS.spans && ROADS.spans[q.road] && ROADS.inSpan(q.road, q.s, 1)) } : null; };
+      if (GRASS_Q > 0) { // clods, crumbs, stones, straw and gophers' mounds on the bare ground, all over the map (src/nature/earth.js)
+        const SMO = (a, b, v) => { v = Math.max(0, Math.min(1, (v - a) / (b - a))); return v * v * (3 - 2 * v); }, sea = OUTER.seaLevel() + 0.4;
+        const stuff = (x, z, o, y) => { const c = LC.at(x, z), l = LC.landAt(x, z), lawn = Math.max(c ? c[0] / 255 : 0, l ? Math.max(l[1] / 255, l[3] > 150 ? l[0] / 255 : 0) : 0); if (lawn > 0.45 || y < sea || PHS.groundAt(x, z) !== null) return;
+          const core = inCorePhoto(x, z), e = ROADS ? roadEdge(x, z) : null; if (e && e.deck) return; if (e && !e.curb && e.d > -0.45 && e.d < 0) { o.s = 0.55 * SMO(-0.45, 0, e.d); return; } // (a few lie back over the asphalt)
+          if ((core ? offLimits(x, z, 0) || (!!ROADS && ROADS.inFillet(x, z)) : !!OUTER.onRoad(x, z)) || onPaving(x, z) || inParkingLot(x, z) || inPoolAt(x, z, 0.4) || LAKE_LAND.dist(x, z) < 0.3 || solidAt(x, z)) return;
+          const wild = c ? Math.min(1, Math.max(c[1], c[2], c[3]) / 40) : 0, yard = l ? l[0] / 255 : 0, dry = 1 - lawn / 0.45, b = biomeAt(x, z), sandy = b === 'beach' || b === 'dune' ? 0.05 : 1, tended = Math.max(yard, houseAt(x, z) ? 0.6 : 0);
+          o.e = dry * sandy * (wild * 0.95 + (1 - wild) * 0.5) * (1 - 0.7 * tended); o.s = dry * sandy * (0.45 + 0.35 * wild + 0.2 * tended);
+          if (e && !e.curb && e.d < 3) { const v = 1 - SMO(0.7, 2.6, e.d); o.s = Math.max(o.s, sandy * 1.9 * v); o.e *= 1 - v; } }; // the strip of crushed rock beside a road with no curb
+        const E = createEarth({ THREE, scene, layers: TX.ground, heightAt: standAt, stuff, U: NATURE.U, q: GRASS_Q * (GRASS_Q < 0.6 ? 0.6 : 1) }); await warmLoose(E.layers.map(l => l.mesh)); NATURE.earth = E; }
       if (ROADS) { // dry grass, stones and litter along the roads that have no curb (src/world/verge.js)
-        const Q = {}, R = createRoadside({ THREE, scene, q: { low: 0.3, medium: 0.65 }[GFX.id] ?? 1, time: NATURE.U && NATURE.U.uTime, sand: sandAt, ground: standAt, open: (x, z) => !inParkingLot(x, z) && !(LAKE_LAND.dist(x, z) < 1) && !buildingsNear(x, z, 4).length,
-          edge: (x, z) => { if (!inCorePhoto(x, z)) return OUTER.ready ? OUTER.edgeAt(x, z) : null; const q = ROADS.query(x, z, Q); return q && ROADS.roads[q.road][1] <= 5 ? { d: q.d - ROADS.hw(q.road, q.s), t: ROADS.roads[q.road][1], curb: !!ROADS.curb[q.road], deck: !!(ROADS.spans && ROADS.spans[q.road] && ROADS.inSpan(q.road, q.s, 1)) } : null; } });
+        const R = createRoadside({ THREE, scene, q: { low: 0.3, medium: 0.65 }[GFX.id] ?? 1, time: NATURE.U && NATURE.U.uTime, sand: sandAt, ground: standAt, open: (x, z) => !inParkingLot(x, z) && !(LAKE_LAND.dist(x, z) < 1) && !buildingsNear(x, z, 4).length,
+          edge: roadEdge });
         await warmLoose(Object.values(R.kinds)); NATURE.roadside = R; }
       if (rockLib && GRASS_Q > 0) { const C = createScree(THREE, scene, V, { groundAt, reach: GRASS_Q > 0.7 ? 32 : 20, clear: (x, z, w) => !offLimits(x, z, w * 0.5) && !ROAD_FIT.inside(x, z) && !inParkingLot(x, z) }); if (C) { await warmLoose(C.meshes); NATURE.scree = C; } }
       // weeds in the seams of the streets, leaves in the gutters, fig and bougainvillea up the walls (src/nature/settle.js)
@@ -4646,7 +4656,7 @@ function* meshChunkSteps(ch, grp, out) { // one mesh per step (the outer tiles s
     const m = yield* ch[key].meshSteps(mat, sh, out.free); if (m) { m.name = 'chunk:' + key; /* (for the checks: tools/worldcheck) */ if (key === 'line' && mat.transparent) m.renderOrder = -1; /* (the paint before anything else you can see through) */ if (key[0] === 'r' && key[1] === 'o' && key !== 'road') { bld(m); ch[key] = null; yield; continue; } if (LOD_KEYS.has(key)) { m.userData.lod = LOD_FINE_KEYS.has(key) ? 2 : 1; lod.push(m); } grp.add(m); } ch[key] = null; yield;
   }
   for (const [gi, gb] of ch.apron) { const m = yield* gb.meshSteps(M.terrain[gi] || M.outer, false, out.free); if (m) { m.receiveShadow = true; m.name = 'apron'; grp.add(m); } } ch.apron = null; // (an outer tile dresses them in its own ground: src/world/outer.js)
-  if (SURF) for (const [key, mat] of [['lip', SURF.lip], ['trail', SURF.trail], ['path', SURF.path], ['verge', SURF.verge], ['wood', SURF.wood]]) { const m = yield* ch[key].meshSteps(mat, key !== 'trail' && key !== 'path' && key !== 'verge' && key !== 'lip', out.free); if (m) { m.name = 'chunk:' + key; m.receiveShadow = true; grp.add(m); } ch[key] = null; }
+  if (SURF) for (const [key, mat] of [['lip', SURF.lip], ['trail', SURF.trail], ['path', SURF.path], ['verge', SURF.verge], ['wood', SURF.wood]]) { const m = yield* ch[key].meshSteps(mat, key !== 'trail' && key !== 'path' && key !== 'verge' && key !== 'lip', out.free); if (m) { m.name = 'chunk:' + key; m.receiveShadow = true; if (key === 'verge') m.renderOrder = -0.9; /* (after the paint it lies over, before the stones on it: src/nature/earth.js) */ grp.add(m); } ch[key] = null; }
   for (const [gi, gb] of ch.roofGs) { const mat = M.terrain[gi]; bld(yield* gb.meshSteps(mat ? new THREE.MeshStandardMaterial({ map: mat.map, roughness: 0.95 }) : M.roofShingle, true, out.free)); }
   ch.wall = null; ch.roofGs = null;
 }
@@ -5292,7 +5302,7 @@ function drawFrame() {
   if (FRESH.length) forceFresh();
   // what grows round you, by where the camera ended up this frame: only the grass and the near plants in the picture
   const now = performance.now(), dt = Math.min(0.1, (now - VEG_T.at) / 1000); VEG_T.at = now;
-  if (ERO_CLIP) { aerPx(camera.position.x, camera.position.z, _tmpA); ERO_CLIP.update(_tmpA[0] / CELLPX, _tmpA[1] / CELLPX); } if (NATURE.gc) NATURE.gc.view(camera); if (NATURE.brush) NATURE.brush.view(camera); if (NATURE.veg) NATURE.veg.follow(0, camera); OUTER.vegNear(dt, camera); PROF.mark('nearVeg');
+  if (ERO_CLIP) { aerPx(camera.position.x, camera.position.z, _tmpA); ERO_CLIP.update(_tmpA[0] / CELLPX, _tmpA[1] / CELLPX); } if (NATURE.gc) NATURE.gc.view(camera); if (NATURE.earth) NATURE.earth.view(camera); if (NATURE.brush) NATURE.brush.view(camera); if (NATURE.veg) NATURE.veg.follow(0, camera); OUTER.vegNear(dt, camera); PROF.mark('nearVeg');
   CONTACT ||= createContact({ THREE, scene, strong: GFX.lite }); if (POST.R) { CONTACT.sun.copy(POST.R.sun.dir); CONTACT.k = POST.R.sun.k * (1 - weather.cloud * 0.8); } ON_FOOT[0] = player.inCar || player.ride || FLY.craft ? null : player; CONTACT.update(camera.position, vehicles, peds, groundAt, ON_FOOT);
   if (POST.R && POST.R.blur.on) { const B = POST.R.blur, near = (p, r) => (p.x - camera.position.x) ** 2 + (p.z - camera.position.z) ** 2 < r * r; // what moves by itself stays sharp (or streaks by its own way)
     if (!player.inCar) B.of(player, player.pos.x, player.pos.y + 0.95, player.pos.z, 1.25, player.pos.y + 0.03); for (const v of vehicles) if (v === player.inCar || (!v.parked && Math.abs(v.speed) > 1 && near(v.pos, 70))) B.of(v, v.pos.x, v.pos.y + 0.8, v.pos.z, 2.7, v.pos.y + 0.12); }
@@ -10846,6 +10856,7 @@ function tick(rdt) {
   PROF.mark('pre'); if (NATURE.veg) NATURE.veg.update(rdt, camera, sun, SKYENV ? vegHemi : hemi); if (NATURE.skirts) NATURE.skirts.update(rdt, camera); if (NATURE.scree) NATURE.scree.update(camera.position.x, camera.position.z); if (NATURE.roadside) NATURE.roadside.update(camera.position, bgBudget(1.5)); if (NATURE.cliffs) NATURE.cliffs.update(camera.position.x, camera.position.z, bgBudget(2.5)); if (NATURE.settle) NATURE.settle.update(camera); PROF.mark('veg');
   WATER_T.value += rdt; updateBoats(rdt);
   if (NATURE.gc) { const v = player.inCar; if (NATURE.gc.month !== clock.month) NATURE.gc.season(NATURE.gc.month = clock.month); NATURE.gc.update(camera, grassPushes(v)); }
+  if (NATURE.earth) { NATURE.earth.uniforms.eWet.value = weather.wet || 0; NATURE.earth.update(camera, bgBudget(0.8)); }
   if (NATURE.land) NATURE.land.update(camera.position.x, camera.position.z); if (NATURE.paint) NATURE.paint.update(camera.position.x, camera.position.z, 0.9); if (NATURE.brush) NATURE.brush.update(camera, 1.2);
   PROF.mark('grass'); if (NATURE.fauna) NATURE.fauna.update(rdt);
   { // dust motes in the sun (src/fx/dust.js): by day, dry weather; thicker out in the dirt and brush than over lawns and asphalt

@@ -25,8 +25,8 @@ import { BIOMES, BIOME_LOOK, BIOME_DEBUG } from '../world/biomes.js';
 
 export const GROUND_LAYERS = ['soil', 'dry', 'lawn', 'litter', 'rock', 'sand', 'crack', 'stony', 'clod', 'leaves'];
 // linear mean colour of each layer (tools/nature/pack_ground.py), used to turn a layer into a photo-tinted detail
-const MEANS = { soil: [0.2968, 0.1629, 0.0735], dry: [0.0525, 0.0676, 0.0102], lawn: [0.1268, 0.1625, 0.0306], litter: [0.1539, 0.1129, 0.0738], rock: [0.4071, 0.3452, 0.2771], sand: [0.2993, 0.2221, 0.1269], crack: [0.5146, 0.3652, 0.2318], stony: [0.3216, 0.1873, 0.084], clod: [0.1964, 0.12, 0.0541], leaves: [0.1754, 0.0742, 0.0315] };
-const TILE = [2.6, 1.6, 1.4, 1.8, 3.4, 2.4, 2.4, 3.1, 1.5, 1.9]; // metres per texture repeat
+export const MEANS = { soil: [0.2968, 0.1629, 0.0735], dry: [0.0525, 0.0676, 0.0102], lawn: [0.1268, 0.1625, 0.0306], litter: [0.1539, 0.1129, 0.0738], rock: [0.4071, 0.3452, 0.2771], sand: [0.2993, 0.2221, 0.1269], crack: [0.5146, 0.3652, 0.2318], stony: [0.3216, 0.1873, 0.084], clod: [0.1964, 0.12, 0.0541], leaves: [0.1754, 0.0742, 0.0315] };
+export const TILE = [2.6, 1.6, 1.4, 1.8, 3.4, 2.4, 2.4, 3.1, 1.5, 1.9]; // metres per texture repeat
 
 async function loadArray(THREE, renderer, url, layers, srgb) {
   const img = await imagePixels(url, LEAN.ground); // decoded and read back in a worker (src/pixels.js)
@@ -72,6 +72,15 @@ export function setGround(ground, real) {
 }
 
 // shared GLSL: noise + the layer sampler
+export const NOISE_GLSL = /* glsl */`
+// (an arithmetic hash, not sin's: the ground runs some fifty of these a pixel)
+float gHash(vec2 p) { uvec2 q = uvec2(ivec2(floor(p * 16.0 + 0.5))); uint n = q.x * 1597334677u ^ q.y * 3812015801u; n ^= n >> 15; n *= 2246822519u; n ^= n >> 13; n *= 3266489917u; n ^= n >> 16; return float(n >> 8) * (1.0 / 16777216.0); } // (whole numbers: the usual fract() hash runs out of digits a few kilometres from the middle of the map, and the noise broke into rectangles)
+float gNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(gHash(i), gHash(i + vec2(1, 0)), f.x), mix(gHash(i + vec2(0, 1)), gHash(i + vec2(1, 1)), f.x), f.y); }
+float gFbm2(vec2 p) { return 0.5 * gNoise(p) + 0.25 * gNoise(p * 2.03 + 17.1) + 0.09375; }
+// decomposed granite: tan, redder or paler in places (macro: gFbm2(p * 0.013), macro2: gFbm2(p * 0.045 + 5.1); the biome's own colour comes on top). The clods lying on it take the same (earth.js)
+vec3 gSoil(vec2 p, float macro, float macro2) { return mix(vec3(0.30, 0.22, 0.13), mix(vec3(0.25, 0.165, 0.09), vec3(0.34, 0.275, 0.185), macro2), smoothstep(0.3, 0.7, gFbm2(p * 0.021 + 2.3))) * (0.88 + 0.24 * macro); }
+`;
 const COMMON = /* glsl */`
 uniform highp sampler2DArray gAlb; uniform highp sampler2DArray gNrm;
 uniform vec3 gMean[10]; uniform float gTile[10]; uniform float gPhotoBias; uniform float gNear; uniform float gFar; uniform float gProcedural; uniform float gDetail; uniform float gRelief;
@@ -90,11 +99,7 @@ float gWash; float gCut; // how much water runs here; how far the ground is cut 
 uniform sampler2D gShore; uniform vec4 gShoreR; uniform float gSea;
 #endif
 varying vec3 vWp; varying vec3 vWn;
-// (an arithmetic hash, not sin's: the ground runs some fifty of these a pixel)
-float gHash(vec2 p) { uvec2 q = uvec2(ivec2(floor(p * 16.0 + 0.5))); uint n = q.x * 1597334677u ^ q.y * 3812015801u; n ^= n >> 15; n *= 2246822519u; n ^= n >> 13; n *= 3266489917u; n ^= n >> 16; return float(n >> 8) * (1.0 / 16777216.0); } // (whole numbers: the usual fract() hash runs out of digits a few kilometres from the middle of the map, and the noise broke into rectangles)
-float gNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(gHash(i), gHash(i + vec2(1, 0)), f.x), mix(gHash(i + vec2(0, 1)), gHash(i + vec2(1, 1)), f.x), f.y); }
-// far off the fine octaves only shimmer: gOct (set per pixel from the distance) drops them, their mean kept
+${NOISE_GLSL}// far off the fine octaves only shimmer: gOct (set per pixel from the distance) drops them, their mean kept
 int gOct = 4;
 float gFbm(vec2 p) { float v = 0.0, a = 0.5; for (int i = 0; i < 4; i++) { v += a * (i < gOct ? gNoise(p) : 0.5); p = p * 2.03 + 17.1; a *= 0.5; } return v; }
 // the broad tints (soil, straw, worn lawn, outcrop clumps): two octaves, the rest's mean (they never showed finer)
@@ -107,7 +112,6 @@ vec4 gRills(vec2 p, vec2 g, float dd) { float k = length(g), on = smoothstep(0.0
   for (int i = 0; i < 4; i++) { float seen = 1.0 - smoothstep(cell * 22.0, cell * 46.0, dd); if (seen < 0.01) break; vec3 r = gRill1(p / cell + float(i) * 13.7, dir); float cut = 1.0 - pow(max(0.0, 1.0 - (0.5 + 0.5 * r.x)), 1.6); /* narrow floors, broad spurs */
     o += vec4(r.x * a, r.yz * st, cut * a) * seen; st *= 0.86; dir = normalize(across + vec2(r.z, -r.y) * 0.16 + 1e-4) * 1.2; cell *= 0.42; a *= 0.52; }
   return o * on; }
-float gFbm2(vec2 p) { return 0.5 * gNoise(p) + 0.25 * gNoise(p * 2.03 + 17.1) + 0.09375; }
 // planar sample on the ground plane; a second, rotated sample at 3.7x scale hides tiling. Further out the fine sample
 // averages away to a flat colour, so the coarse one's relief is laid over it (its light and shade, and its normal),
 // growing with distance: the ground keeps its clumps, stones and ruts out to the edge of the detail range.
@@ -143,7 +147,7 @@ vec3 gSink(int k, vec2 xz, vec3 V, vec3 N, float D, vec3 L) {
   float it = 1.0 / gTile[k], fk = float(k), m = gPick(k, xz); mat2 R = m > 0.5 ? gTurn * gScale2(k) : mat2(1.0, 0.0, 0.0, 1.0); vec2 o = vec2(m > 0.5 ? 0.31 : 0.0);
   vec2 ux = R * (vec2(gDx.x, -gDx.y) * it), uy = R * (vec2(gDy.x, -gDy.y) * it); if (m > 0.5) D *= min(2.2, 1.0 / gScale2(k));
   #define GH(q) textureGrad(gAlb, vec3(R * (vec2((q).x, -(q).y) * it) + o, fk), ux, uy).a
-  float vn = max(dot(V, N), 0.22); vec2 T = (V - N * dot(V, N)).xz / vn * D; const float NS = 12.0; float d = 0.0, g = 0.0, p = 1.0 - GH(xz), q = p, e = 0.0;
+  float vn = max(dot(V, N), 0.22); D *= 0.22 + 0.78 * smoothstep(0.1, 0.5, dot(V, N)); /* (looked along the ground a flat scan can only smear: there the modelled earth stands up instead, src/nature/earth.js) */ vec2 T = (V - N * dot(V, N)).xz / vn * D; const float NS = 12.0; float d = 0.0, g = 0.0, p = 1.0 - GH(xz), q = p, e = 0.0;
   for (int i = 0; i < 12; i++) { if (d >= q) break; e = d; p = q; d += 1.0 / NS; q = 1.0 - GH(xz - T * d); }
   { float a = p - e, b = d - q, t = d > 0.0 ? clamp(a / max(a + b, 1e-4), 0.0, 1.0) : 0.0; g = mix(e, d, t); }
   vec2 at = xz - T * g; float lit = 1.0, h0 = 1.0 - g; vec2 S = L.xz / max(L.y, 0.2) * D * g;
@@ -362,7 +366,7 @@ export function setBiomes(THREE, BM, { half = false } = {}) {
   lay('bio', THREE, { data: buf, w: tw, h: h + 1 });
   BIO_U.gBioR.value = [BM.x0, BM.z0, cell, 1]; BIO_U.gBioN.value = [w, h];
 }
-const BIO_GLSL = GRID_GLSL + /* glsl */`
+export const BIO_GLSL = GRID_GLSL + /* glsl */`
 uniform vec4 gBioR; uniform vec2 gBioN; uniform float gBioDbg;
 vec4 bA, bB, bC, bD; vec3 bE; // the look here: canopy + rocky, grass + shrub, soil + sage, rock + trees, debug colour
 int bioAt(ivec2 c) {
@@ -559,7 +563,7 @@ export function groundPatch(ground, opts = {}) {
         // (its colours, shadows, cars and smears never show), so nothing of it seeps through at any distance.
         float macro2 = gFbm2(vWp.xz * 0.045 + 5.1), urb = 0.0;
         if (gLandOn > 0.5) urb = texture2D(gLand, (vWp.xz - gLandR.xy) / gLandR.zw).b;
-        vec3 cSoil = mix(vec3(0.30, 0.22, 0.13), mix(vec3(0.25, 0.165, 0.09), vec3(0.34, 0.275, 0.185), macro2), smoothstep(0.3, 0.7, gFbm2(vWp.xz * 0.021 + 2.3))) * (0.88 + 0.24 * macro) * bC.rgb; // decomposed granite: tan, redder or paler in places (the biome's soil)
+        vec3 cSoil = gSoil(vWp.xz, macro, macro2) * bC.rgb; // decomposed granite: tan, redder or paler in places (the biome's soil)
         cSoil *= mix(vec3(1.0), vec3(1.0, 0.93, 0.88), smoothstep(0.04, 0.16, 1.0 - Nw.y) * (1.0 - lawnZ) * (1.0 - xeri)); // redder on the slopes, where the granite weathers fresh
         cSoil = mix(cSoil, vec3(0.46, 0.36, 0.24) * (0.88 + 0.24 * macro), wSand); // beach sand
         cSoil = mix(cSoil, vec3(0.37, 0.295, 0.2) * (0.86 + 0.28 * gNoise(vWp.xz * 1.3)), washK * 0.8); // a wash's pale grit
