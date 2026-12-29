@@ -2969,7 +2969,7 @@ function churchTower(ch, B, P, fr, roles, g, wallTop, R, wallC) {
   const T = Math.max(3.2, Math.min(5.5, Math.sqrt(P.area) * 0.17)), hT = T / 2, u = P.r3 < 0.5 ? hT + 0.2 : f.len - hT - 0.2;
   const cx = f.ax + f.tx * u - f.ox * hT, cz = f.az + f.tz * u - f.oz * hT;
   const ridge = R ? roofTopNear(R, cx, cz, 80) : wallTop, yT = Math.max(ridge + 5.5, g + 13), gb = ch.wall[B.matIdx];
-  obox(gb, cx, cz, f.tx, f.tz, hT, hT, g - 0.3, yT, wallC);
+  obox(gb, cx, cz, f.tx, f.tz, hT, hT, wallTop - 0.05, yT, wallC); // (from the eaves up: below them the front wall is its face, windows and all, and the nave is behind it)
   obox(gb, cx, cz, f.tx, f.tz, hT + 0.02, hT + 0.02, yT - 2.4, yT - 0.9, hex(0x2a2724));
   obox(gb, cx, cz, f.tx, f.tz, hT + 0.22, hT + 0.22, yT - 0.05, yT + 0.3, wallC.clone().multiplyScalar(1.06));
   const top = yT + 0.3, apex = top + T * 0.7, rg = ch[ROOF_GB[P.roof.mat]] || ch.roofS, rc = hex(0xffffff).multiplyScalar(0.82), ex = hT + 0.3, sl = Math.hypot(ex, apex - top);
