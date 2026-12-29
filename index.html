@@ -150,6 +150,7 @@ body.scoped #cross{opacity:.5} body.glass #cross{opacity:0}
 #helpline{left:244px;bottom:calc(20px + env(safe-area-inset-bottom,0px));font:600 14px/1.4 var(--ui);color:var(--dust);letter-spacing:.04em;max-width:40vw}
 #helpline kbd{font:700 13px var(--ui);color:var(--bone);background:rgb(var(--night-rgb) / .5);padding:0 5px;border-radius:2px}
 #bigmap{position:fixed;inset:0;z-index:20;background:var(--night);display:none;cursor:crosshair}
+body.map3 .hud{visibility:hidden} body.map3 #bigmap{background:none} /* the 3D map is on the game's own canvas, under this */
 #bigmap.show{display:block;animation:mapIn .25s ease-out}
 @keyframes mapIn{from{transform:scale(1.03)}}
 /* ---- polish: HUD motion */
@@ -809,6 +810,7 @@ import { COVER } from './src/ui/cover.js'; // covers the view while the place yo
 import { createOuter } from './src/world/outer.js';
 import { createFarLand } from './src/world/farland.js';
 import { drawFog, fogSeen, fogOpenAll, FOG } from './src/ui/fog.js'; // map discovery (fog of war); online, the whole map
+import { createMap3D } from './src/ui/map3d.js'; import { MAPPLACES, addMapPlaces } from './src/ui/mapplaces.js'; import { TOWERS, LOW } from './src/world/towns/coast/towerdata.js'; // the big map as a model (STYLE.md)
 import { garageMarks } from './src/world/garages.js';
 import { CINE } from './src/story/cutscene.js';
 import { createBuilder } from './src/world/builder.js';
@@ -10272,7 +10274,10 @@ function mapMarks(big) {
   const out = [], f = focusPos(), fl = Math.floor(simTime * 4) % 2;
   if (big) { // places; zoomed far out, only the big ones
     for (const p of LANDMARKS) {
-      if (p.outer) {
+      if (p.model) { // somebody modeled it (src/ui/mapplaces.js): a toy of it stands on the 3D map
+        if (MAP3 && MAP3.on) { if (MAP3.shown(p)) out.push({ kind: 'name', pri: 3, x: p.x, z: p.z, up: MAP3.up(p), color: LM_COLOR[p.type] || 'bone', label: p.name, cat: LM_CAT[p.type] || p.type }); continue; }
+        if (mapView.mpp > p.far) continue;
+      } else if (p.outer) {
         if (!outerLmShown(p, mapView.mpp)) continue;
       } else {
         if (mapView.mpp > 14 && !(MAJOR_LM.has(p.type) || p.type === 'mall' || p.area > 250000 || /High School|Community Park|Old Poway/.test(p.name))) continue;
@@ -10370,18 +10375,24 @@ function drawMinimap() {
 }
 let mapOpen = false, mapView = null, bmTimer = 0, bmBase = null, bmDrawn = [], bmDpr = 1;
 const bm = $('bigmapc'), bctx = bm.getContext('2d');
+let MAP3 = null; // the map as a model on a table (src/ui/map3d.js); .on while it is the one that's open. The flat one stands in until it has loaded, and when it can't
+async function openMap3() {
+  if (!MAP3) { const X = OUTER.idx; MAP3 = createMap3D({ THREE, renderer, rect: [X.i0 * X.tile, X.j0 * X.tile], at: v => exag(v) - HBASE, lakes: LAKES, seen: fogSeen, fog: FOG }); await MAP3.load({ roads: mapRoads, coreRoads: mapRoads.slice(0, D.roads.length), buildings: D.buildings, trees: D.trees, places: MAPPLACES, towers: TOWERS, low: LOW }); }
+  if (mapOpen && MAP3.ready && !MAP3.on) { MAP3.open(); document.body.classList.add('map3'); drawBigMap(); }
+}
+const mapAt = e => MAP3 && MAP3.on ? MAP3.ground(e.clientX, e.clientY) : [mapView.cx + (e.clientX - innerWidth / 2) * mapView.mpp, mapView.cz + (e.clientY - innerHeight / 2) * mapView.mpp]; // the place under the mouse
 function toggleMap() {
   if (!mapOpen) closeMenus('map');
   mapOpen = !mapOpen; $('bigmap').classList.toggle('show', mapOpen); keys.clear(); clearInterval(bmTimer);
-  if (mapOpen) { if (document.pointerLockElement) document.exitPointerLock(); const f = focusPos(); mapView = { cx: f.x, cz: f.z, mpp: 6 }; drawBigMap(); bmTimer = setInterval(drawBigMap, 250); } // other players keep moving
-  else lockPointer();
+  if (mapOpen) { if (document.pointerLockElement) document.exitPointerLock(); const f = focusPos(); mapView = { cx: f.x, cz: f.z, mpp: 6 }; drawBigMap(); bmTimer = setInterval(drawBigMap, 250); if (MY.map3d && OUTER.ready) openMap3(); } // other players keep moving
+  else { if (MAP3 && MAP3.on) { MAP3.close(); document.body.classList.remove('map3'); } lockPointer(); }
 }
 // the parts of the big map that only change when you pan or zoom: photo, streets, sector grid, region names
 function bigMapBase(W, H, dpr) {
   const v = mapView, key = [W, H, v.cx, v.cz, v.mpp, groundImgs.length, FOG.ver].join();
   if (bmBase && bmBase.key === key) return bmBase;
   const cv = bmBase && bmBase.canvas.width === W && bmBase.canvas.height === H ? bmBase.canvas : Object.assign(document.createElement('canvas'), { width: W, height: H });
-  const g = cv.getContext('2d'), sc = dpr / v.mpp, regions = [];
+  const g = cv.getContext('2d'), sc = dpr / v.mpp;
   // Artistic tactical midnight canvas
   g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = col('night'); g.fillRect(0, 0, W, H);
   g.save(); g.translate(W / 2, H / 2); g.scale(sc, sc); g.translate(-v.cx, -v.cz);
@@ -10457,41 +10468,43 @@ function bigMapBase(W, H, dpr) {
     for (let r = 0; r < SECTOR.rows; r++) { const [, y] = toS(0, SECTOR.z0 + (r + 0.5) * SECTOR.size); if (y > 90 * dpr && y < H - 20) tag(String(r + 1), 18 * dpr, y); }
     g.restore();
   }
-  { // Region names: ONLY shown when zoomed all the way out (mpp >= 9.5)
-    const a = clamp((v.mpp - 9.5) / 3.0, 0, 1); if (a > 0.02) {
-      g.save(); g.globalAlpha = a; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
-      const put = [], ranked = [...REGIONS, ...BETWEEN.slice().sort((p, q) => q.r - p.r)]; // the neighbourhoods between: quieter, the wide ones first, and only where no name stands already
-      for (const r of ranked) {
-        if (v.mpp > 22 && (!r.outer || r.r < 2600) && r.id !== 'town-center') continue;
-        const [x, y] = toS(r.x, r.z); if (x < -200 || y < -60 || x > W + 200 || y > H + 60 || !fogSeen(r.x, r.z, 0.3)) continue;
-        const fs = clamp(24 - v.mpp * 0.4, 15, 26) * dpr * (r.district === 'Poway' ? 1 : r.between ? 0.66 : 0.85);
-        g.font = `400 ${fs}px Anton, Impact, sans-serif`; const hw = g.measureText((v.mpp > 22 && r.id === 'town-center' ? 'Poway' : r.name).toUpperCase()).width / 2 + 7 * dpr, hh = fs * 0.8, B = [x - hw, y - hh, x + hw, y + hh];
-        if (r.between && put.some(q => q[0] < B[2] && q[2] > B[0] && q[1] < B[3] && q[3] > B[1])) continue; put.push(B);
-        g.save(); g.translate(x, y); g.rotate(((r.x * 13 + r.z * 7) % 7 - 3) * 0.012);
-        g.font = `400 ${fs}px Anton, Impact, sans-serif`; const t = (v.mpp > 22 && r.id === 'town-center' ? 'Poway' : r.name).toUpperCase();
-        g.lineWidth = 5 * dpr; g.strokeStyle = col('night', 0.85); g.strokeText(t, 0, 0); g.fillStyle = col('bone', r.between ? 0.8 : 1); g.fillText(t, 0, 0);
-        if (!r.between) { g.fillStyle = col('ember'); g.fillRect(-fs * 1.2, fs * 0.62, fs * 2.4, 3 * dpr); }
-        if (a > 0.4) { const w = g.measureText(t).width / 2 + 4 * dpr; regions.push([x - w, y - fs * 0.62, x + w, y + fs * 0.75]); }
-        g.restore();
-      }
-      g.restore();
-    }
-  }
+  const regions = regionNames(g, W, H, dpr, toS);
   { const vg = g.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.max(W, H) * 0.75); vg.addColorStop(0, col('night', 0)); vg.addColorStop(1, col('night', 0.72)); g.fillStyle = vg; g.fillRect(0, 0, W, H); } // vignette
   return (bmBase = { key, canvas: cv, regions });
+}
+// region names, only when zoomed well out; returns the boxes they take
+function regionNames(g, W, H, dpr, toS) {
+  const v = mapView, regions = [];
+  const a = clamp((v.mpp - 9.5) / 3.0, 0, 1); if (a > 0.02) {
+    g.save(); g.globalAlpha = a; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+    const put = [], ranked = [...REGIONS, ...BETWEEN.slice().sort((p, q) => q.r - p.r)]; // the neighbourhoods between: quieter, the wide ones first, and only where no name stands already
+    for (const r of ranked) {
+      if (v.mpp > 22 && (!r.outer || r.r < 2600) && r.id !== 'town-center') continue;
+      const [x, y] = toS(r.x, r.z); if (x < -200 || y < -60 || x > W + 200 || y > H + 60 || !fogSeen(r.x, r.z, 0.3)) continue;
+      const fs = clamp(24 - v.mpp * 0.4, 15, 26) * dpr * (r.district === 'Poway' ? 1 : r.between ? 0.66 : 0.85);
+      g.font = `400 ${fs}px Anton, Impact, sans-serif`; const hw = g.measureText((v.mpp > 22 && r.id === 'town-center' ? 'Poway' : r.name).toUpperCase()).width / 2 + 7 * dpr, hh = fs * 0.8, B = [x - hw, y - hh, x + hw, y + hh];
+      if (r.between && put.some(q => q[0] < B[2] && q[2] > B[0] && q[1] < B[3] && q[3] > B[1])) continue; put.push(B);
+      g.save(); g.translate(x, y); g.rotate(((r.x * 13 + r.z * 7) % 7 - 3) * 0.012);
+      g.font = `400 ${fs}px Anton, Impact, sans-serif`; const t = (v.mpp > 22 && r.id === 'town-center' ? 'Poway' : r.name).toUpperCase();
+      g.lineWidth = 5 * dpr; g.strokeStyle = col('night', 0.85); g.strokeText(t, 0, 0); g.fillStyle = col('bone', r.between ? 0.8 : 1); g.fillText(t, 0, 0);
+      if (!r.between) { g.fillStyle = col('ember'); g.fillRect(-fs * 1.2, fs * 0.62, fs * 2.4, 3 * dpr); }
+      if (a > 0.4) { const w = g.measureText(t).width / 2 + 4 * dpr; regions.push([x - w, y - fs * 0.62, x + w, y + fs * 0.75]); }
+      g.restore();
+    }
+    g.restore();
+  }
+  return regions;
 }
 function drawBigMap() {
   if (!mapOpen) return;
   const dpr = bmDpr = Math.min(devicePixelRatio, 2), W = Math.round(innerWidth * dpr), H = Math.round(innerHeight * dpr);
   if (bm.width !== W || bm.height !== H) { bm.width = W; bm.height = H; }
-  const g = bctx, v = mapView, sc = dpr / v.mpp, base = bigMapBase(W, H, dpr);
-  g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(base.canvas, 0, 0);
-  g.save(); g.translate(W / 2, H / 2); g.scale(sc, sc); g.translate(-v.cx, -v.cz); g.lineCap = g.lineJoin = 'round';
-  if (gps && gps.length > 2) { g.strokeStyle = col('flare'); g.lineWidth = Math.max(3 * v.mpp, 3); g.setLineDash([6 * v.mpp, 4 * v.mpp]); g.beginPath(); for (let k = 0; k < gps.length; k += 2) k ? g.lineTo(gps[k], gps[k + 1]) : g.moveTo(gps[k], gps[k + 1]); g.stroke(); g.setLineDash([]); }
-  drawPoliceMap(g, v.mpp);
-  g.restore();
-  const toS = (x, z) => [W / 2 + (x - v.cx) * sc, H / 2 + (z - v.cz) * sc];
+  const g = bctx, v = mapView, sc = dpr / v.mpp, M3 = MAP3 && MAP3.on ? MAP3 : null; if (M3) M3.view(v, innerWidth, innerHeight);
+  const toS = M3 ? (x, z, up) => { const p = M3.toScreen(x, z, up); return [p[0] * dpr, p[1] * dpr]; } : (x, z) => [W / 2 + (x - v.cx) * sc, H / 2 + (z - v.cz) * sc];
+  g.setTransform(1, 0, 0, 1, 0, 0); let regions; if (M3) { g.clearRect(0, 0, W, H); regions = regionNames(g, W, H, dpr, toS); } else { const base = bigMapBase(W, H, dpr); regions = base.regions; g.drawImage(base.canvas, 0, 0); }
   const f = focusPos(), [px, py] = toS(f.x, f.z);
+  if (gps && gps.length > 2) { g.lineCap = g.lineJoin = 'round'; g.strokeStyle = col('flare'); g.lineWidth = Math.max(3, 3 / v.mpp) * dpr; g.setLineDash([6 * dpr, 4 * dpr]); g.beginPath(); for (let k = 0; k < gps.length; k += 2) { const [x, y] = toS(gps[k], gps[k + 1]); k ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke(); g.setLineDash([]); }
+  { const R = 40 * v.mpp, [ax, ay] = toS(f.x + R, f.z), [bx, by] = toS(f.x, f.z + R), A = [(ax - px) / R, (ay - py) / R, (bx - px) / R, (by - py) / R]; g.save(); g.setTransform(...A, px - A[0] * f.x - A[2] * f.z, py - A[1] * f.x - A[3] * f.z); drawPoliceMap(g, v.mpp); g.restore(); } // (it draws in metres: the map round you, taken as flat)
   // markers: clustered, labels kept apart; players, missions and the waypoint wait at the screen's edge when off it
   const mg = 12 * dpr, e0 = 36 * dpr, e1 = 172 * dpr, e2 = W - 36 * dpr, e3 = H - 84 * dpr, cx = W / 2, cy = H / 2;
   const toEdge = (x, y) => {
@@ -10501,7 +10514,7 @@ function drawBigMap() {
   };
   const items = MAPKIT.layoutMarks(mapMarks(true), { toScreen: toS, toEdge, cluster: 30 * dpr, onMap: (x, y) => x > -20 && y > -20 && x < W + 20 && y < H + 20 });
   const you = [px - 22 * dpr, py - 46 * dpr, px + 22 * dpr, py + 18 * dpr]; // you, and the YOU tag over you
-  bmDrawn = MAPKIT.drawItems(g, items, { s: dpr, r: 10, labels: 'all', font: 14, busy: [...base.regions, you], from: f, clip: [0, 0, W, H] });
+  bmDrawn = MAPKIT.drawItems(g, items, { s: dpr, r: 10, labels: 'all', font: 14, busy: [...regions, you], from: f, clip: [0, 0, W, H] });
   const facing = player.inCar ? player.inCar.rotY : player.rotY;
   MAPKIT.drawSelf(g, px, py, Math.PI - facing, dpr * 1.15, performance.now() / 1000);
   g.font = `700 ${13 * dpr}px "Barlow Condensed", Arial`; g.textAlign = 'center'; g.textBaseline = 'middle';
@@ -10549,12 +10562,12 @@ function clearWaypoint(quiet) { waypoint = null; wpBeam.visible = false; gps = n
   bm.addEventListener('contextmenu', e => e.preventDefault());
   $('mapclose').addEventListener('click', () => { if (mapOpen) toggleMap(); });
   initMapFilter({ map: $('bigmap'), cats: mapCats, redraw: () => { if (mapOpen) drawBigMap(); } }); // the sidebar: which kinds of place show
-  bm.addEventListener('mousedown', e => { if (e.button === 2) { clearWaypoint(); drawBigMap(); return; } drag = { x: e.clientX, y: e.clientY, cx: mapView.cx, cz: mapView.cz, moved: false }; });
-  addEventListener('mousemove', e => { if (!drag || !mapOpen) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (Math.abs(dx) + Math.abs(dy) > 4) drag.moved = true; mapView.cx = drag.cx - dx * mapView.mpp; mapView.cz = drag.cz - dy * mapView.mpp; drawBigMap(); });
+  bm.addEventListener('mousedown', e => { if (e.button === 2) { clearWaypoint(); drawBigMap(); return; } const [wx, wz] = mapAt(e); drag = { x: e.clientX, y: e.clientY, wx, wz, moved: false }; });
+  addEventListener('mousemove', e => { if (!drag || !mapOpen) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (Math.abs(dx) + Math.abs(dy) > 4) drag.moved = true; const [x, z] = mapAt(e); mapView.cx += drag.wx - x; mapView.cz += drag.wz - z; drawBigMap(); });
   addEventListener('mouseup', e => {
     if (!drag || !mapOpen) { drag = null; return; }
     if (!drag.moved) {
-      const x = mapView.cx + (e.clientX - innerWidth / 2) * mapView.mpp, z = mapView.cz + (e.clientY - innerHeight / 2) * mapView.mpp;
+      const [x, z] = mapAt(e);
       if (TESTER_FAST_TRAVEL) {
         teleport(x, z, 'Tester Fast Travel');
         notify(`<b>Teleported to</b> ${streetAt(x, z) || areaAt(x, z) || 'Destination'} [${Math.round(x)}, ${Math.round(z)}]`, 'blue', 3500);
@@ -10734,6 +10747,7 @@ function tick(rdt) {
   // the world holds still behind a covering screen (STYLE.md): it draws twice more (the canvas keeps the last frame), then
   // not at all until something changes it, so the menus answer at once and their glass blur costs nothing. The garage
   // and the dealer are showrooms of the car and keep drawing.
+  if (mapOpen && MAP3 && MAP3.on) { MAP3.draw(rdt); VIEWHOLD.n = 0; return; }
   if (paused || mapOpen || travelOpen || CHEAT.open) { if (garageOpen && player.inCar) { showroom(rdt); VIEWHOLD.n = 0; } else if (SALES && SALES.open && SALES.target) { showroom(rdt, SALES.target, 99, 'dealer'); VIEWHOLD.n = 0; } else if (shopOpen && GUNSTAGE.D) { gunStage(rdt); VIEWHOLD.n = 0; } if (VIEWHOLD.n++ < 2) drawFrame(); return; }
   VIEWHOLD.n = 0;
   timeScale = player.dead ? 0.35 : WHEEL.open && !online ? 0.2 : CH.slowmo ? 0.4 : 1; GRAV = CH.moon ? 7 : 21; CARG = CH.moon ? 3.3 : GAMES.inside ? 21 : 9.81;
@@ -10801,7 +10815,7 @@ let GROUND_P = null, GROUND_IN = null; // (layGround)
       addRails(BRIDGES.rails, BRIDGES.posts);
     } catch (e) { console.error('[bridges]', e); } }
   computeWalks();
-  COAST = await COAST_P; if (await OUTER.init()) addOuterLandmarks(); // the outer world's tile index (assets/world), when there is one
+  COAST = await COAST_P; if (await OUTER.init()) { addOuterLandmarks(); addMapPlaces(LANDMARKS); } // the outer world's tile index (assets/world), when there is one
   if (WATER && COAST) Promise.resolve(COAST.water(WATER, { scene, normals: waterNormals(), grab: GRAB, loadTex })).catch(e => console.error('[coast] sea', e));
   await STREAMS_P.then(d => { if (d && WATER && !CREEKS) try { CREEKS = createStreams(THREE, scene, WATER.WU, waterNormals(), d, { groundAt, grab: GRAB, q: { potato: 0, low: 0.3 }[GFX.id] ?? 1 }); } catch (e) { console.error('[creeks]', e); } }); // the sea and the creeks: they need the land's heights
   const phsCtx = { THREE, scene, K: null, T: null, ground: TX.ground, canvasTex, terrainAt: heightAt0, addPoly, polys, notify, LAT0, LON0, KX, KZ }; // PHS

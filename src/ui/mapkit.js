@@ -115,12 +115,12 @@ export function playerMarks(live) {
   }
   return out;
 }
-// opt: { toScreen(x, z) -> [sx, sy], onMap(sx, sy) -> bool, toEdge(sx, sy) -> [ex, ey, ang] or null when no clamping
+// opt: { toScreen(x, z, up) -> [sx, sy] (up: the mark's own, metres over the land, for a name on the 3D map), onMap(sx, sy) -> bool, toEdge(sx, sy) -> [ex, ey, ang] or null when no clamping
 // is needed, cluster: merge distance (px) }. Returns items { m, x, y, n, members, edge, ang, hd }, most important first.
 export function layoutMarks(marks, opt) {
   const items = [], sorted = marks.slice().sort((a, b) => a.pri - b.pri), c2 = opt.cluster * opt.cluster;
   for (const m of sorted) {
-    let [x, y] = opt.toScreen(m.x, m.z), edge = false, ang = 0;
+    let [x, y] = opt.toScreen(m.x, m.z, m.up), edge = false, ang = 0;
     const e = m.edge ? opt.toEdge(x, y) : null;
     if (e) { [x, y, ang] = e; edge = true; } else if (!opt.onMap(x, y)) continue;
     if (m.group && m.kind !== 'dot') {
@@ -213,6 +213,7 @@ export function drawItems(g, items, o) {
     const it = items[i], m = it.m, x = it.x, y = it.y, r = sizeOf(it);
     const cn = m.kind === 'player' && m.dead && it.n === 1 ? 'dust' : NAMES.includes(m.color) ? m.color : 'bone', C = col(cn); // a palette name (anything else reads as bone)
     if (m.kind === 'dot') { g.fillStyle = C; g.strokeStyle = INK(); g.lineWidth = 1.3 * s; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); g.stroke(); if (it.edge) arrow(g, x, y, it.ang, r - 2 * s, s * 0.7, C); continue; }
+    if (m.kind === 'name') { const box = [x - 18 * s, y - 2 * s, x + 18 * s, y + 36 * s]; drawn.push({ it, box }); busy.push(box); continue; } // (its picture is the model on the 3D map: only the label is drawn, over it)
     if (it.edge) arrow(g, x, y, it.ang, r, s, C);
     if (m.kind === 'pin') { // teardrop pin, the point on the spot (or on the edge marker)
       const py = it.edge ? y + r * 0.9 : y;
