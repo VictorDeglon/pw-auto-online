@@ -3,13 +3,13 @@
 import { house, clad, lit, ROOM } from './frame.js';
 import { hydrant, lotLamp } from './stucco.js';
 const X = (P, x) => x - P.C.x, Z = (P, z) => z - P.C.z, HP = Math.PI / 2, CAST = { mat: 'k:cast' };
-const tall = (x, w = 0.85, h = 2.6, y = 0.7, o = {}) => [x, y, w, h, { lights: [1, 4], style: 'fixed', ...o }], slide = (x, w = 1.8, h = 1.2, y = 0.95) => [x, y, w, h, { lights: [2, 1], style: 'fixed' }];
+export const tall = (x, w = 0.85, h = 2.6, y = 0.7, o = {}) => [x, y, w, h, { lights: [1, 4], style: 'fixed', ...o }], slide = (x, w = 1.8, h = 1.2, y = 0.95) => [x, y, w, h, { lights: [2, 1], style: 'fixed' }];
 // a landing before a side door, in its wall's frame, with steps down to the ground
-const landing = (P, x, w = 1.2) => { P.box(x - w, x + w, -1.3, -0.004, 0.02, 1.35, 0xb9b0a0, { ...CAST, skip: 'y-' }); P.floor([x - w, 0.02, x + w, 0.02, x + w, 1.35, x - w, 1.35], 0); if (P.gy(x, 1.9) < -0.1) P.steps(x - w, x + w, 0, 1.35, 0xb9b0a0, { bare: 1 }); };
+export const landing = (P, x, w = 1.2) => { P.box(x - w, x + w, -1.3, -0.004, 0.02, 1.35, 0xb9b0a0, { ...CAST, skip: 'y-' }); P.floor([x - w, 0.02, x + w, 0.02, x + w, 1.35, x - w, 1.35], 0); if (P.gy(x, 1.9) < -0.1) P.steps(x - w, x + w, 0, 1.35, 0xb9b0a0, { bare: 1 }); };
 // a wooden cross, flat against what is behind it
-const cross = (P, x, y, z, h, col = 0x6b4a30) => { const t = h * 0.045; P.box(x - t, x + t, y, y + h, z, z + 0.12, col, { peel: 0.12, grain: 'y' }); P.box(x - h * 0.29, x + h * 0.29, y + h * 0.62, y + h * 0.62 + t * 2, z + 0.005, z + 0.115, col, { peel: 0.12, grain: 'x' }); };
+export const cross = (P, x, y, z, h, col = 0x6b4a30) => { const t = h * 0.045; P.box(x - t, x + t, y, y + h, z, z + 0.12, col, { peel: 0.12, grain: 'y' }); P.box(x - h * 0.29, x + h * 0.29, y + h * 0.62, y + h * 0.62 + t * 2, z + 0.005, z + 0.115, col, { peel: 0.12, grain: 'x' }); };
 // a portico: four piers on stone feet, a gable roof run back into the big one, boards under it, the cross in its gable
-function portico(P, d, o) { const { w, out, h, rise, roof, wall, trim, back = 5 } = o, a = w / 2, z1 = d + out;
+export function portico(P, d, o) { const { w, out, h, rise, roof, wall, trim, back = 5 } = o, a = w / 2, z1 = d + out;
   P.box(-a - 0.3, a + 0.3, -1.4, -0.004, d + 0.02, z1 + 0.3, 0xb9b0a0, { ...CAST, skip: 'y-' }); P.floor([-a - 0.3, d, a + 0.3, d, a + 0.3, z1 + 0.3, -a - 0.3, z1 + 0.3], 0); if (P.gy(0, z1 + 0.9) < -0.1) P.steps(-a - 0.3, a + 0.3, 0, z1 + 0.3, 0xb9b0a0, { bare: 1 });
   for (const s of [-1, 1]) for (const z of [d + out * 0.42, z1 - 0.45]) { const x = s * (a - 0.45); P.box(x - 0.42, x + 0.42, -0.02, 1.0, z - 0.42, z + 0.42, 0xa99a82, { mat: 'k:stone' }); P.box(x - 0.46, x + 0.46, 1.0, 1.08, z - 0.46, z + 0.46, 0xc9bda4, CAST); P.box(x - 0.28, x + 0.28, 1.08, h, z - 0.28, z + 0.28, wall, { mat: 'k:stucco' }); P.solid([x - 0.42, z - 0.42, x + 0.42, z - 0.42, x + 0.42, z + 0.42, x - 0.42, z + 0.42], 0, h); }
   for (const s of [-1, 1]) P.box(s * (a - 0.45) - 0.16, s * (a - 0.45) + 0.16, h - 0.34, h, d, z1 - 0.1, trim, { peel: 0.12, grain: 'z' }); P.box(-a + 0.1, a - 0.1, h - 0.34, h, z1 - 0.6, z1 - 0.28, trim, { peel: 0.12, grain: 'x' }); P.box(-a, a, h, h + 0.04, d, z1 - 0.1, 0xc9b48e, { peel: 0.1, grain: 'x' });
