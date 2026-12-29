@@ -24,7 +24,7 @@ export const GRAIN_MEAN = '0.5, 0.5, 0.5, 0.72'; // the average leaf, for the ch
 export const GRAIN_GLSL = /* glsl */`
 uniform sampler2D uGrain;
 vec4 leafGrain(vec2 p, vec2 dx, vec2 dy, float leaf) {
-  float px = max(length(dx), length(dy)), L = max(log2(max(px * 4.2 / leaf, 1e-6)), 0.0), l = floor(L), f = smoothstep(0.2, 0.8, L - l), s = ${(LONG / N).toFixed(6)} / (leaf * exp2(l));
+  float px = sqrt(abs(dx.x * dy.y - dx.y * dy.x)), L = max(log2(max(px * 4.2 / leaf, 1e-6)), 0.0), l = floor(L), f = smoothstep(0.2, 0.8, L - l), s = ${(LONG / N).toFixed(6)} / (leaf * exp2(l));
   return mix(textureGrad(uGrain, p * s + l * 0.37, dx * s, dy * s), textureGrad(uGrain, p * s * 0.5 + (l + 1.0) * 0.37, dx * s * 0.5, dy * s * 0.5), f);
 }
 `;
