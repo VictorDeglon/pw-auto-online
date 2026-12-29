@@ -59,8 +59,8 @@ export function stepClimb(b, dt) {
 }
 // what's in front: the first of a set of 2-D footprints a ray from (x, z) along (dx, dz) enters within maxD, with how
 // deep it is along the ray. polys: iterable of { p: flat [x0, z0, ...], top, base }; feet: skip ones whose base is above
-// them (an awning, a raised box). Returns { d, depth, top } or null
-export function rayFoot(x, z, dx, dz, maxD, polys, feet) {
+// them (an awning, a raised box); topAt(P, x, z): how high one stands there. Returns { d, depth, top } or null
+export function rayFoot(x, z, dx, dz, maxD, polys, feet, topAt = P => P.top) {
   let best = null;
   for (const P of polys) {
     if (P.dead || P.base > feet + 0.4) continue; const p = P.p, n = p.length / 2; let tin = Infinity, tout = -Infinity, hits = 0;
@@ -69,8 +69,8 @@ export function rayFoot(x, z, dx, dz, maxD, polys, feet) {
       const t = ((ax - x) * ez - (az - z) * ex) / den, s = ((ax - x) * dz - (az - z) * dx) / den; if (s < 0 || s > 1 || t < 0) continue;
       hits++; if (t < tin) tin = t; if (t > tout) tout = t;
     }
-    if (!hits || tin > maxD) continue; const depth = hits >= 2 ? tout - tin : 0.3;
-    if (!best || tin < best.d) best = { d: tin, depth, top: P.top };
+    if (!hits || tin > maxD) continue; const depth = hits >= 2 ? tout - tin : 0.3, top = topAt(P, x + dx * tin, z + dz * tin); if (top < feet) continue; // (the low end of a wall that steps down the hill)
+    if (!best || tin < best.d) best = { d: tin, depth, top };
   }
   return best;
 }
