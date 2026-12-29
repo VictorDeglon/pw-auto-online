@@ -5,6 +5,7 @@
 //     -> { name, x, z (the counter), dealer: { x, y, z, rot }, door, y }
 //   G.update(dt, pos, night)   shows, builds and drops the insides (a few milliseconds at a time)
 //   G.floorAt(x, z)            the floor, the porch and the ramp up to it, or null     G.roomAt(x, z, y), G.clampCam(room, v)
+//   S.local(x, z), S.world(u, v), S.desk.., S.bench, S.shelf: where things are, for src/guns/shopkeep.js
 //   G.stage(shop, id, fitted)  puts a gun on the bench (null: takes it off)     G.view(shop) where a camera looks at it
 // Styles: adobe (a trading post), metal (a steel and timber outfitters), brick (a pawn shop), west (a false front).
 // Local metres: x across, z in from the front wall, y over the floor. Seen from the street, +x is to the left.
@@ -41,7 +42,7 @@ export function createGunShops({ THREE, scene, K, ROOMS, heightAt, addPoly, gunM
     solid(-W, 0, -DOOR, T, low, R); solid(DOOR, 0, W, T, low, R); solid(-W, 0, -W + T, D, low, R); solid(W - T, 0, W, D, low, R); solid(-W, D - T, W, D, low, R);
     S.solid = solid; for (const [x, z, r] of S.posts) solid(x - r, z - r, x + r, z + r, low, 2.8); for (const [x0, z0, x1, z1, h] of S.rails) solid(x0, z0, x1, z1, 0, h);
     if (clear) clear([...world(S, -W - 1.5, -PORCH - RAMP - 1), ...world(S, W + 1.5, -PORCH - RAMP - 1), ...world(S, W + 1.5, D + 1.5), ...world(S, -W - 1.5, D + 1.5)]);
-    const [x, z] = world(S, -0.6, 9.2), [dx, dz] = world(S, -0.6, 11.35), door = world(S, 0, -PORCH - RAMP - 1); S.madeOf = (part, p) => madeOf(S, part, p); Object.assign(S, { x, z, dealer: { x: dx, y: S.y, z: dz, rot: S.rot + Math.PI }, door }); list.push(S); return S;
+    const [x, z] = world(S, -0.6, 9.2), [dx, dz] = world(S, -0.6, 11.35), door = world(S, 0, -PORCH - RAMP - 1); S.madeOf = (part, p) => madeOf(S, part, p); Object.assign(S, { local: (x2, z2) => local(S, x2, z2), world: (u, v) => world(S, u, v), half: W - T, deep: D - T, desk: 9.68 + IN_Z, deskV: 11.35, deskU: -0.6, deskLo: IN_X - 10.4, deskHi: IN_X - 3.3, /* the counter's front, and where its keeper walks */ bench: world(S, IN_X - GR.W + 1.35, 6.35 + IN_Z), shelf: world(S, IN_X - 3.15, 7.1 + IN_Z), /* where you stand at the smith's bench, and at the ammunition */ x, z, dealer: { x: dx, y: S.y, z: dz, rot: S.rot + Math.PI }, door }); list.push(S); return S;
   }
 
   // ---------------------------------------------------------------- outside
@@ -110,9 +111,9 @@ export function createGunShops({ THREE, scene, K, ROOMS, heightAt, addPoly, gunM
   // ---------------------------------------------------------------- the bench
   function stage(S, id, fitted) { // the chosen gun as it is in your hands, turned about its middle, in the room's own light (probe below)
     if (S.gun) { S.gun.free(); S.gun = null; } S.want = id ? [id, fitted] : null; if (!id || !S.inside) return;
-    const q = gunModel(id, { ...(fitted || {}), held: true, copy: 0 }), box = new THREE.Box3().setFromObject(q), c = box.getCenter(new THREE.Vector3()), s = box.getSize(new THREE.Vector3()), k = Math.min(1.35, 0.95 / Math.max(s.z, 0.2)) * (s.z < 0.35 ? 1.6 : 1), g = new THREE.Group(), U = q.userData;
+    const { foul = 0, ...on } = fitted || {}, q = gunModel(id, { ...on, held: true, copy: 0 }), box = new THREE.Box3().setFromObject(q), c = box.getCenter(new THREE.Vector3()), s = box.getSize(new THREE.Vector3()), k = Math.min(1.35, 0.95 / Math.max(s.z, 0.2)) * (s.z < 0.35 ? 1.6 : 1), g = new THREE.Group(), U = q.userData;
     q.position.copy(c).negate(); const h = new THREE.Group(); h.scale.setScalar(k); h.add(q); g.add(h); scene.add(g); const [x, z] = world(S, BENCH[0], BENCH[1]), [ex, ez] = world(S, BENCH[0], BENCH[1] - 1), face = Math.atan2(z - ez, ex - x);
-    S.gun = { set(turn) { g.position.set(x, S.y + S.gunY, z); g.rotation.y = face + turn; }, free() { scene.remove(g); }, g }; S.gunY = 1.02 + s.y * k * 0.5 + 0.09; S.long = Math.max(s.z, s.y) * k;
+    S.gun = { set(turn) { g.position.set(x, S.y + S.gunY, z); g.rotation.y = face + turn; }, free() { scene.remove(g); }, g, dirt(v) { if (U.material) U.material.userData.u.uFoul.value = v; } }; S.gun.dirt(foul); S.gunY = 1.02 + s.y * k * 0.5 + 0.09; S.long = Math.max(s.z, s.y) * k;
     // where each mount is, from the gun's middle: what the camera goes to when you choose a part for it
     const at = (z, y) => [(z - c.z) * k, (y - c.y) * k], m = U.muzzle || c, b = box; S.mounts = { muzzle: at(m.z - 0.02, m.y), barrel: at(m.z - 0.12, m.y), optic: U.sight ? at(U.sight[1] + 0.09, U.sight[0]) : at(c.z, b.max.y), grip: U.hand ? at(U.hand[0], U.hand[1]) : at(c.z, b.min.y), laser: U.hand ? at(U.hand[0] + 0.03, m.y) : at(m.z * 0.7, m.y - 0.03), mag: U.well ? at(U.well.z, U.well.y) : at(0.1, 0), stock: at(id === 'pistol' ? -0.02 : b.min.z + 0.12, id === 'pistol' ? -0.03 : m.y - 0.02) }; spin(S);
   }

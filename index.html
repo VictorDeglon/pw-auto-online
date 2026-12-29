@@ -642,6 +642,7 @@ import * as PHS from './src/campus/index.js'; // PHS: Poway High School (plans, 
 import { createSetKit } from './src/world/setkit.js';
 import { createGarages, GAR } from './src/garage.js';
 import { createGunShops, SHOP as GSITE } from './src/gunshop.js';
+import { createShopkeep, createClerk } from './src/guns/shopkeep.js'; // what each shop keeps, trials, trade-ins, cleaning; who stands behind the counter
 import { loadGround, groundPatch, groundStandIn, setGround, GROUND_RELIEF, setBiomes, BIO_U } from './src/nature/ground.js';
 import { createTreeFilter } from './src/world/treeFilter.js';
 import { RoadSurface } from './src/world/roadsurface.js';
@@ -8057,6 +8058,7 @@ const gunSpec = w => (w && GUNS[w.id]) || null, attOf = w => ((save.attach || {}
 function inMag(w) { const n = magSize(w), all = player.arsenal[w.id] | 0; if (!n) return all; const m = GUN.mag[w.id]; return Math.min(all, m === undefined ? n : m); }
 function reloadGun(auto) {
   const w = WEAPONS[player.weapon], G = gunSpec(w), n = w && G && G.mag ? magSize(w) : 0; if (!n || GUN.rel || GAMES.noShoot()) return false;
+  if (GUN.jam === w.id) { GUN.rel = { id: w.id, t: 0, dur: 0.75, clear: true, step: 0 }; return true; } // the stuck round comes out by hand
   const have = inMag(w), need = Math.min(n, player.arsenal[w.id] | 0) - have; if (need <= 0) { if (!auto && S2) S2.clip('dry', 0.25); return false; }
   const quick = (1 - 0.08 * upLv(w, 'rate')) * (player.inCar ? 1.15 : 1) * tuneOf(w).reload;
   GUN.rel = { id: w.id, t: 0, dur: (G.shell ? G.shell * need + G.reload : G.reload) * quick, shell: G.shell ? G.shell * quick : 0, put: 0, need, step: 0, empty: have === 0 }; return true;
@@ -8064,6 +8066,7 @@ function reloadGun(auto) {
 function stepReload(dt) {
   const R = GUN.rel; if (!R) return; const w = WEAPONS[player.weapon]; if (!w || w.id !== R.id || player.dead || player.rollT > 0) { GUN.rel = null; return; } // put away, or thrown: start again
   R.t += dt; const k = R.t / R.dur, cue = (at, name, v) => { if (R.step === cue.n && k >= at) { R.step++; if (S2) S2.clip(name, v); } cue.n++; }; cue.n = 0;
+  if (R.clear) { cue(0.3, 'rack', 0.6); if (k >= 0.3 && !R.out) { R.out = true; GUN.cyc = 0; GUN.dryCyc = true; if (inMag(w) > 0) { GUN.mag[w.id] = inMag(w) - 1; player.arsenal[w.id] = Math.max(0, (player.arsenal[w.id] | 0) - 1); camera.getWorldDirection(_sd); throwBrass(w, gunSpec(w)); } } if (k >= 1) { GUN.jam = null; GUN.rel = null; } return; }
   if (R.shell) { while (R.put < R.need && R.t >= (R.put + 0.8) * R.shell) { R.put++; GUN.mag[w.id] = inMag(w) + 1; if (S2) S2.clip('shell', 0.5); } if (R.t > R.shell * R.need + 0.12 && !R.racked) { R.racked = true; GUN.cyc = 0; GUN.dryCyc = true; if (S2) S2.clip('rack', 0.55); } }
   else if (w.id === 'rpg' || w.id === 'gl') { cue(0.22, 'magout', 0.4); cue(0.62, 'tube', 0.6); }
   else { cue(0.14, 'magout', 0.5); cue(0.56, 'magin', 0.6); if (R.empty || w.id === 'sniper') cue(0.8, 'rack', 0.55); }
@@ -8132,6 +8135,8 @@ function playerShoot() {
   const w = WEAPONS[player.weapon]; if (!w || !w.id || w.id === 'fists') return; const G = gunSpec(w), T = tuneOf(w);
   if ((player.arsenal[w.id] | 0) <= 0) { if (S2) S2.clip('dry', 0.5); notify(`Out of ${w.name.toLowerCase()} ammo.`, '', 1600); player.shootCd = 0.4; cycleWeapon(-1); return; }
   if (GUN.rel) { if (GUN.rel.shell && inMag(w) > 0) GUN.rel = null; else return; } // a shotgun fires with what's in it
+  if (GUN.jam === w.id) { if (S2) S2.clip('dry', 0.5); player.shootCd = 0.3; if (simTime > (GUN.jamT || 0)) { GUN.jamT = simTime + 3; notify('A round is stuck in it: <b>R</b> clears it. It wants cleaning.', '', 2600); } return; }
+  if (KEEP) { if (G && G.mag && inMag(w) > 0 && KEEP.jams(w.id)) { GUN.jam = w.id; if (S2) S2.clip('dry', 0.6); player.shootCd = 0.3; return; } KEEP.fired(w.id); }
   if (G && G.mag && inMag(w) <= 0) { if (S2) S2.clip('dry', 0.5); player.shootCd = 0.25; reloadGun(true); return; }
   if (G && G.spin && GUN.spin < 1) return; // the barrels come up to speed first
   if (G && G.mag) GUN.mag[w.id] = inMag(w) - 1;
@@ -8145,7 +8150,7 @@ function playerShoot() {
   const snapped = CH.aimbot && aimbotDir(o, _sd, w.range || 300);
   if (w.proj) { if (G) GFXG.muzzle(muzzle, _sd, G.flash, w.id === 'gl', w.id === 'gl' ? 'can' : 'tube'); launchProjectile(w.proj, muzzle, _sd.clone()); return; }
   const move = player.inCar ? 1 : 1 + Math.min(1, player.speed / 6) * 0.6 + (player.air > 0.1 ? 1.2 : 0), hipK = T.hip, aimK = T.aim;
-  const spread = snapped ? 0 : (player.aiming ? w.aim * aimK : w.spread * hipK * move) * accMul(w) * (w.pellets ? 1 : 1 + GUN.bloom); if (G) GUN.bloom = Math.min(G.bloom[1] - 1, GUN.bloom + G.bloom[0]);
+  const spread = snapped ? 0 : (player.aiming ? w.aim * aimK : w.spread * hipK * move) * accMul(w) * (KEEP ? KEEP.spread(w.id) : 1) * (w.pellets ? 1 : 1 + GUN.bloom); if (G) GUN.bloom = Math.min(G.bloom[1] - 1, GUN.bloom + G.bloom[0]);
   for (let k = 0; k < (w.pellets || 1); k++) {
     const d = _sd.clone(); { const a = rand(0, TAU), r = spread * 1.2 * Math.random() ** 0.62, u = _wr.set(-d.z, 0, d.x).normalize(), v2 = _wu.crossVectors(u, d); d.addScaledVector(u, Math.cos(a) * r).addScaledVector(v2, Math.sin(a) * r).normalize(); } // a round group, closest in the middle
     const v = (G ? G.v : 400) * T.v; d.y += 4.9 * (v > 600 ? 100 : 25) / (v * v); // sighted in at a hundred metres, a handgun at twenty-five
@@ -8162,16 +8167,16 @@ function updateGun(dt) {
   GUN.bloom = Math.max(0, GUN.bloom - dt * 4.5); { const c = $('cross'), s = (1 + GUN.bloom * 0.35).toFixed(2); if (hudFx.bloom !== s) { hudFx.bloom = s; c.style.scale = s; } }
   if (GUN.brass > 0 && (GUN.brass -= dt) <= 0 && G && G.cycle && !player.dead) { camera.getWorldDirection(_sd); throwBrass(w, G); }
   const spinning = G && G.spin && mouseDown && !player.dead && (player.arsenal[w.id] | 0) > 0 && !GAMES.noShoot(); if (spinning && !GUN.down && S2) S2.clip('spin', 0.5); GUN.down = !!spinning; GUN.spin = clamp(GUN.spin + (spinning ? dt / G.spin : -dt / 1.4), 0, 1);
-  GUN.cyc += dt; { const live = G && m && m.visible, U = live ? m.userData : null, R = GUN.rel, T = G ? tuneOf(w) : null;
+  GUN.cyc += dt; { const live = G && m && m.visible, U = live ? m.userData : null, R = GUN.rel && !GUN.rel.clear ? GUN.rel : null, T = G ? tuneOf(w) : null;
     ACT.step(dt, { G, T, U, cyc: GUN.cyc, dry: GUN.dryCyc, R, rounds: G ? inMag(w) : 1, down: mouseDown && !player.dead, aiming: player.aiming, still: clamp(1 - player.speed / 5, 0, 1), low: player.crouch, cd: w.cd });
     const V = ACT.view; if (Math.abs(V.up) + Math.abs(V.side) > 1e-7) { cam.pitch = clamp(cam.pitch - V.up, -0.35, 1.25); cam.yaw += V.side; } if (G) player.rig.recoil = ACT.arm;
     if (U) { if (U.barrels) U.barrels.rotation.z += GUN.spin * 34 * dt;
       if (U.mag && (w.id === 'rpg' || w.id === 'gl')) { const k = R ? R.t / R.dur : 1, out = k < 0.14 ? 0 : k < 0.26 ? (k - 0.14) / 0.12 : k < 0.44 ? 1 : k < 0.56 ? 1 - (k - 0.44) / 0.12 : 0; if (w.id === 'rpg') { U.mag.visible = R ? k > 0.44 : inMag(w) > 0; U.mag.position.z = out * 0.35; } else { U.mag.visible = out < 1; U.mag.position.y = -out * 0.13; } }
-      if (U.laser) U.laser.visible = player.aiming || mouseDown; if (U.material) { const h = Math.max(0, GFXG.heat - 0.9) * 1.1; U.material.userData.u.uHot.value = h; } GFXG.barrelSmoke(m.localToWorld(_gunp.copy(U.muzzle)), dt, U.device); } }
+      if (U.laser) U.laser.visible = player.aiming || mouseDown; if (U.material) { const h = Math.max(0, GFXG.heat - 0.9) * 1.1, u = U.material.userData.u; u.uHot.value = h; if (u.uFoul && KEEP) u.uFoul.value = KEEP.dirt(w.id); } GFXG.barrelSmoke(m.localToWorld(_gunp.copy(U.muzzle)), dt, U.device); } }
   { const S = GSHOPS && !player.inCar && GSHOPS.roomAt(player.pos.x, player.pos.z, player.pos.y); GMOD.finish.room(S ? GSHOPS.probe(S) : RANGES ? RANGES.probe(player.pos) : null); GMOD.finish.see(PATINA && POST.R ? POST.R.last : null, camera); GMOD.finish.hold(GUNSTAGE.D ? 0 : 1); } // what the metal reflects: the room, and what was on the screen
   GFXG.update(dt);
 }
-const gunText = w => { const G = gunSpec(w), all = player.arsenal[w.id] | 0; if (!G || !G.mag) return `${w.name} ${all}`; return GUN.rel ? `${w.name} reloading` : `${w.name} ${inMag(w)} / ${all - inMag(w)}`; };
+const gunText = w => { const G = gunSpec(w), all = player.arsenal[w.id] | 0; if (!G || !G.mag) return `${w.name} ${all}`; return GUN.jam === w.id ? `${w.name} jammed · R` : GUN.rel ? `${w.name} reloading` : `${w.name} ${inMag(w)} / ${all - inMag(w)}`; };
 
 // ---- projectiles
 const LOB = createLobbed({ THREE, scene, X: GFXG, build: id => gunModel(id, { copy: 0 }), gravity: GRAV * 0.55, quality: { potato: 0, low: 0.6 }[GFX.id] ?? 1, floorAt: (x, z, y) => floorIn(x, z, y) ?? standAt(x, z), boom: (x, y, z, R) => explosionAt(x, y, z, R, 'player'), // src/guns/lobbed.js: what you throw or launch
@@ -8288,7 +8293,7 @@ function setupRanges() {
     const q = { x: 0, z: 0 }, { HW, D } = RANGE_IN, free = (x, z, r) => { q.x = x; q.z = z; return !collideCircle(q, r, false) && !(ROADS && ROADS.onRoad(x, z, 1)) && !offLimits(x, z, 1); };
     let at = null; for (const { shop: S } of DEALERS) { const c = Math.cos(S.rot), s = Math.sin(S.rot); for (const side of [-1, 1]) { const w = (lx, lz) => [S.cx + c * lx + s * lz, S.cz - s * lx + c * lz], mid = side * (GSITE.W + HW + 0.05); let ok = true, lo = 1e9, hi = -1e9, front = heightAt(...w(mid + 2.6, -2)); for (let i = 0; i < 5 && ok; i++) for (let j = 0; j < 8; j++) { const [x, z] = w(mid + side * (-HW + 1.2 + i * (HW * 2 - 0.6) / 4), -1.5 + j * (D + 2) / 7), h = heightAt(x, z); lo = Math.min(lo, h); hi = Math.max(hi, h); if (!free(x, z, 0.6)) { ok = false; break; } } if (ok && hi - lo < 1.8 && hi - front < 0.8) { const [x, z] = w(mid, 0.9); at = { x, z, rot: S.rot }; break; } } if (at) break; }
     if (!at && DEALERS[0]) at = garageSite(DEALERS[0].x, DEALERS[0].z, e => e.t >= 2 && e.t <= 5, [0, 60, 120, 190, 270, 380], HW + 0.4, D, 5); // no shop has the room: the nearest frontage that does
-    if (at) RANGES.indoor(at); else console.warn('[ranges] nowhere for the indoor one'); RANGES.outdoor(RANGE_AT);
+    if (at) { RANGES.indoor(at); for (const { shop: S } of DEALERS) if (hyp(S.cx - at.x, S.cz - at.z) < 30) S.lane = true; /* its keeper lends you a gun to try in there */ } else console.warn('[ranges] nowhere for the indoor one'); RANGES.outdoor(RANGE_AT);
     for (const p of RANGES.spots) addInteract({ x: p.x, z: p.z, r: p.r, label: p.label, when: () => !player.inCar && p.label() !== null, onUse: p.use });
   } catch (e) { console.warn('[ranges]', e); RANGES = null; }
 }
@@ -8300,7 +8305,10 @@ function addDealer(di, name, kp) {
     const D = { x: S.x, z: S.z, rig, name, shop: S }; DEALERS.push(D); if (!DEALER) DEALER = D;
     const own = DEALER_SKINS[di % DEALER_SKINS.length]; // each dealer wears their own skin (src/reserved.js), nobody else does
     if (HUMANS.manifest) ensureAvatar(own).then(ok => { if (!ok) return; const nr = buildRig({ kind: 'civ', avatar: own }); if (!nr.human) return; nr.g.position.copy(D.rig.g.position); nr.g.rotation.copy(D.rig.g.rotation); scene.remove(D.rig.g); freeHuman(D.rig); D.rig = nr; scene.add(nr.g); });
-    addInteract({ x: S.x, z: S.z, r: 2.6, label: () => `<b>${name}</b>: guns, ammo, upgrades`, when: () => !player.inCar, onUse: () => openShop(D) });
+    Object.defineProperty(D, 'pos', { get: () => D.rig.g.position }); D.voice = 0.75 + (di * 0.37 % 1) * 0.4; const here = () => !player.inCar && !!GSHOPS.roomAt(player.pos.x, player.pos.z, player.pos.y);
+    for (const u of [-3.4, -0.6, 2.1]) { const [x, z] = S.world(u, S.desk - 0.75); addInteract({ x, z, r: u === -0.6 ? 2.2 : 1.7, label: () => !CLERK || CLERK.serves(D) ? `<b>${name}</b>: buy, sell, try, fit` : `<b>${name}</b>: they won't serve you now`, when: here, onUse: () => { if (CLERK && !CLERK.serves(D)) CLERK.refuse(D); else openShop(D); } }); }
+    { const [x, z] = S.bench, mine = () => { const w = WEAPONS[player.weapon]; return w && KEEP && w.id !== 'fists' && !/^(grenade|sticky|airstrike)$/.test(w.id) ? w : null; }; addInteract({ x, z, r: 1.35, label: () => { const w = mine(); return w ? KEEP.dirt(w.id) > 0.02 ? `Clean the ${w.name.toLowerCase()}` : `The ${w.name.toLowerCase()} is clean` : 'Cleaning bench: take a gun in your hand'; }, when: here, onUse: () => { const w = mine(); if (w) openShop(D, 'care'); } }); }
+    { const [x, z] = S.shelf; addInteract({ x, z, r: 1.5, label: () => { const f = KEEP && KEEP.fill(S); return f && f.list.length ? `Fill up on ammunition: <b>$${f.cost.toLocaleString()}</b>` : 'Ammunition: you carry all you can'; }, when: here, onUse: () => fillUp(D) }); }
   }
 }
 // ---- car lots and the marina (src/dealers.js): talk to the salesperson, preview on the turntable, buy
@@ -8347,11 +8355,30 @@ function dockBoat(o, at) { // one of your boats, tied up at that marina's dock
   const b = { m, lake: at.water.lake, kind: o.kind, x: e.x, z: e.z, h: e.rot, sp: 0, ph: rand(0, TAU), turn: 0, owned: o.id, moored: true }; boats.push(b);
   if (PILOT) PILOT.addBoat(b); // (a pilot made later takes every boat)
 }
+// ---- the shops' business (src/guns/shopkeep.js): made once your save is in
+let KEEP = null, CLERK = null;
+function setupShopkeep() {
+  KEEP = createShopkeep({ weapons: WEAPONS, prices: SHOP.PRICES, save, persist, arsenal: player.arsenal, owned, maxOf, fitted: id => ((save.attach || {})[id]) || {}, refit: fitGun, day: () => clock.daysPlayed | 0, shops: () => DEALERS });
+  CLERK = createClerk({ THREE, say: (D, t) => say(D, t), glance, anim(rig, sp, dt, mode) { if (rig.human) animHuman(rig, sp, dt, mode); }, hour: () => hour, dirt: id => KEEP.dirt(id), call: (D, kind) => { if (kind === 'threat') crime('assault', player.pos.x, player.pos.z, 1); notify(`${D.name} has called the Sheriff. They won't serve you for a while.`, 'red', 3600); } });
+}
+function updateShopkeep(dt) {
+  if (!KEEP) return; const w = WEAPONS[player.weapon], gun = w && w.id !== 'fists' && !player.inCar ? w.id : null; let far = Infinity;
+  for (const D of DEALERS) { const d = hyp(D.x - player.pos.x, D.z - player.pos.z); if (KEEP.loan && KEEP.loan.shop === D.name) far = d; if (d < 60) CLERK.update(D, dt, { pos: player.pos, gun, up: !!gun && !shopOpen && (rightDown || aimLock || mouseDown), fired: player.shots | 0, wanted: police.wanted, open: shopOpen && GUNSTAGE.D === D }); }
+  const e = KEEP.tick(dt, far); if (!e) return; const g = WEAPONS.find(q => q.id === e.L.id), n = g.name.toLowerCase();
+  if (e.what === 'soon') notify(`One minute left on the <b>${n}</b>. Hand it back at a gun shop, or it's yours.`, '', 5000);
+  if (e.what === 'kept') { notify(`The trial is over: the <b>${n}</b> is yours.`, 'green', 5000); bus.emit('shop:buy', { kind: 'buy', weapon: e.L.id }); }
+  if (e.what === 'left') { gaveBack(g); notify(`They took the <b>${n}</b> back at the door.`, '', 4000); }
+}
+function gaveBack(w) { if (GUN.rel && GUN.rel.id === w.id) GUN.rel = null; delete GUN.mag[w.id]; if (WEAPONS[player.weapon] === w) selectWeapon(owned(1) ? 1 : 0); }
+function fillUp(D) { // all you carry, off the shelf, for one price
+  if (CLERK && !CLERK.serves(D)) { CLERK.refuse(D); return; } const f = KEEP.fill(D.shop); if (!f.list.length) { if (S2) S2.clip('dry', 0.3); return; } if (save.money < f.cost) { notify(`That comes to $${f.cost.toLocaleString()}. You have $${Math.round(save.money).toLocaleString()}.`, 'red', 2600); return; }
+  save.money -= f.cost; haggle(f.cost); for (const [w, n] of f.list) player.arsenal[w.id] = (player.arsenal[w.id] | 0) + n; sfx.cash(); if (S2) S2.clip('magin', 0.5); notify(`Filled up: ${f.list.map(([w]) => w.name.toLowerCase()).join(', ')}.`, 'green', 3000); persist(); CLERK.thank(D);
+}
 let shopOpen = false;
-function openShop(D) {
+function openShop(D, tab) {
   if (shopOpen) return; shopOpen = true; travelOpen = true; keys.clear(); mouseDown = rightDown = false;
   if (document.pointerLockElement) document.exitPointerLock();
-  GUNSTAGE.D = D; GUNSTAGE.dist = 1; GUNSTAGE.look = null; showHud(false); SHOP.openShop(D, player.weapon ? WEAPONS[player.weapon].id : ''); sfx.cash();
+  GUNSTAGE.D = D; GUNSTAGE.dist = 1; GUNSTAGE.look = null; showHud(false); SHOP.openShop(D, player.weapon ? WEAPONS[player.weapon].id : '', tab); sfx.cash();
 }
 function closeShop() { if (!shopOpen) return; shopOpen = false; travelOpen = false; SHOP.closeShop(); GUNSTAGE.D = null; camera.clearViewOffset(); camera.updateProjectionMatrix(); if (running) showHud(true); persist(); lockPointer(); }
 // the shop's own showroom: the camera at the bench, the chosen gun turning on it in the space left of the panel (drag to turn it, scroll to come closer)
@@ -8364,7 +8391,11 @@ function gunStage(dt) {
   const P = $('shop') && $('shop').firstElementChild, pw = P ? P.offsetWidth : 0; if (pw && pw < innerWidth * 0.8) camera.setViewOffset(innerWidth, innerHeight, pw / 2, 0, innerWidth, innerHeight); else camera.clearViewOffset(); camera.updateProjectionMatrix(); sky.position.copy(camera.position);
 }
 function gunStageInput(el) {
-  el.addEventListener('pointerdown', e => { const S = GUNSTAGE.D && GUNSTAGE.D.shop; if (e.target !== el || !S) return; GUNSTAGE.drag = { x: e.clientX, turn: S.turn }; try { el.setPointerCapture(e.pointerId); } catch (x) { } });
+  const brush = { x: 0, y: 0, on: false, go: 0 }; // at the bench the pointer is the brush: hold it and rub
+  el.addEventListener('pointerdown', e => { if (e.target !== el || !SHOP.caring()) return; brush.on = true; brush.x = e.clientX; brush.y = e.clientY; try { el.setPointerCapture(e.pointerId); } catch (x) { } });
+  el.addEventListener('pointermove', e => { const S = GUNSTAGE.D && GUNSTAGE.D.shop, id = SHOP.looking(); if (!brush.on || !S || !id || !SHOP.caring()) return; const d = Math.min(60, Math.hypot(e.clientX - brush.x, e.clientY - brush.y)); brush.x = e.clientX; brush.y = e.clientY; if (d < 1 || KEEP.dirt(id) <= 0) return; const v = KEEP.scrub(id, d / 9000); if (S.gun) S.gun.dirt(v); if ((brush.go += d) > 90) { brush.go = 0; if (S2) S2.clip('scrub', 0.3); } if (v <= 0) { if (S2) S2.clip('rack', 0.5); persist(); } SHOP.rubbed(); });
+  for (const k of ['pointerup', 'pointercancel']) el.addEventListener(k, () => { brush.on = false; });
+  el.addEventListener('pointerdown', e => { const S = GUNSTAGE.D && GUNSTAGE.D.shop; if (e.target !== el || !S || SHOP.caring()) return; GUNSTAGE.drag = { x: e.clientX, turn: S.turn }; try { el.setPointerCapture(e.pointerId); } catch (x) { } });
   el.addEventListener('pointermove', e => { const S = GUNSTAGE.D && GUNSTAGE.D.shop; if (!GUNSTAGE.drag || !S) return; S.turn = GUNSTAGE.drag.turn + (e.clientX - GUNSTAGE.drag.x) * 0.009; GUNSTAGE.last = performance.now(); });
   const up = () => { if (GUNSTAGE.drag) { GUNSTAGE.drag = null; GUNSTAGE.last = performance.now(); } }; el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
   el.addEventListener('wheel', e => { if (e.target !== el) return; e.preventDefault(); GUNSTAGE.dist = clamp(GUNSTAGE.dist * (e.deltaY > 0 ? 1.08 : 1 / 1.08), 0.7, 1.6); }, { passive: false });
@@ -8487,9 +8518,10 @@ function initExtras() {
     if (nr.human) { scene.remove(old.g); nr.g.position.copy(old.g.position); nr.g.rotation.copy(old.g.rotation); nr.g.visible = old.g.visible; player.rig = nr; scene.add(nr.g); equipGuns(nr); }
   }
   if (!save.upgrades || typeof save.upgrades !== 'object') save.upgrades = {};
-  SHOP.initShop({ weapons: WEAPONS, money: () => save.money, spend: n => { if (save.money < n) { tone(200, 0.08, 'square', 0.2); return false; } save.money -= n; haggle(n); return true; },
+  setupShopkeep(); SHOP.initShop({ weapons: WEAPONS, money: () => save.money, spend: n => { if (save.money < n) { tone(200, 0.08, 'square', 0.2); return false; } save.money -= n; haggle(n); return true; },
     arsenal: player.arsenal, upgrades: save.upgrades, owned, maxOf, stats: weaponStats, notify, sfx, close: closeShop, icons: WICONS, fitted: id => ((save.attach || {})[id]) || {}, fit: fitGun, look: k => { GUNSTAGE.look = k; GUNSTAGE.last = 0; }, click: () => { if (S2) S2.clip('magin', 0.35); }, input: gunStageInput, stage: (id, f) => { if (GSHOPS && GUNSTAGE.D) GSHOPS.stage(GUNSTAGE.D.shop, id, f); },
-    onBuy: (kind, w, k, lv) => { bus.emit('shop:buy', { kind, weapon: w.id, upgrade: k, level: lv }); if (kind === 'buy') player.weapon = WEAPONS.indexOf(w); persist(); } });
+    keep: KEEP, where: q => setWaypoint(q.x, q.z, q.name), lent(w, L) { player.weapon = WEAPONS.indexOf(w); GUN.rel = null; delete GUN.mag[w.id]; notify(L.lane ? `The <b>${w.name.toLowerCase()}</b> is yours to try. The range is next door.` : `The <b>${w.name.toLowerCase()}</b> is out on trial: ten minutes.`, 'green', 4000); persist(); }, returned(w, L) { gaveBack(w); notify(L.held ? `Handed back. $${L.held.toLocaleString()} returned to you.` : 'Handed back.', 'green', 2600); }, sold(w, n) { gaveBack(w); equipGuns(player.rig); notify(`Sold the <b>${w.name.toLowerCase()}</b> for $${n.toLocaleString()}.`, 'green', 3000); persist(); },
+    onBuy: (kind, w, k, lv) => { bus.emit('shop:buy', { kind, weapon: w.id, upgrade: k, level: lv }); if (kind === 'buy') { player.weapon = WEAPONS.indexOf(w); delete GUN.mag[w.id]; } if (CLERK && GUNSTAGE.D) CLERK.thank(GUNSTAGE.D); persist(); } });
   setupDealer(); setupTravel(); setupGarage(); setupCarDealers(); initRegionBanner();
   try { if (SHOP_PLAN) PLAZA = buildShops({ THREE, scene, PLAN: SHOP_PLAN, heightAt, things: b => { if (STLIFE) STLIFE.PLAN.store(b); else STLIFE_Q.push(b); }, addInteract, notify, sfx, hour: () => hour, inCar: () => player.inCar, kit: () => SIGNKIT, brandKey: brandKeyOf, flat: GFX.id === 'potato' || GFX.id === 'low', post: C => { const q = signPlot(C.x, C.z, 170); if (q) { const a = q.fz * 1.7, b = -q.fx * 1.7, c = q.fx * 0.3, d = q.fz * 0.3; addPoly([q.x - a - c, q.z - b - d, q.x + a - c, q.z + b - d, q.x + a + c, q.z + b + d, q.x - a + c, q.z - b + d], q.y - 0.5, q.y + 2.4); } return q; }, interiorOpen: s => !!INTERIORS && INTERIORS.isOpen(s), lamps: () => LFIELD });
     if (PLAZA) INTERIORS = createInteriors({ THREE, scene, ROOMS, SHOPS: PLAZA, heightAt, addPoly, polys, poly: B => polys[B.poly], plantsAside }); } catch (e) { console.warn('shops:', e); }
@@ -8499,7 +8531,7 @@ function initExtras() {
       garage: garageList().length, ownedAll: WEAPONS.every((w, i) => !w.id || w.id === 'fists' || owned(i)) }; } });
   bus.on('shop:buy', e => { if (e.kind === 'buy') ACH.bump('bought'); if (e.kind === 'upgrade' && e.level >= 3) ACH.bump('maxUpgrades'); });
 }
-function updateArsenal(dt) { ACH.tickAchievements(dt); updateDestruction(dt); FX.update(dt); BLAST.update(dt); updateFallers(dt); updateProjectiles(dt); updateAvengers(dt); for (const D of DEALERS) { D.rig.g.rotation.y += Math.sin(simTime * 0.7) * dt * 0.2; if (D.rig.human && hyp(D.x - player.pos.x, D.z - player.pos.z) < 60) animHuman(D.rig, 0, dt, null); } }
+function updateArsenal(dt) { ACH.tickAchievements(dt); updateDestruction(dt); FX.update(dt); BLAST.update(dt); updateFallers(dt); updateProjectiles(dt); updateAvengers(dt); updateShopkeep(dt); }
 
 // ============================================================ breakables: trees, street lights and sign posts snap
 // A car at speed goes through them (losing a little speed); slow, a tree still stops you. Each one falls over where
