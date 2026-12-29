@@ -752,6 +752,10 @@ export class RoadSurface {
         const r = Math.min(160, (Math.max(...js.map(j => roads[j][2])) / 2 + roads[b.i][2] / 2 + JOIN) / Math.max(0.1, sn)) + 4;
         if (!b.mid) { let e = this._gives.get(b.i); if (!e) this._gives.set(b.i, e = [null, null]); e[b.end] = { js, r }; continue; }
         let m = this._mids.get(b.i); if (!m) this._mids.set(b.i, m = []); if (!m.some(v => Math.abs(v.s - b.s) < 1)) m.push({ s: b.s, js, r }); }
+    // a street that stops on the asphalt of another of its class, short of the point they'd share: the other one runs through, however narrow (Salida del Sol climbed three metres to the end of a side street)
+    if (!this.given) { const { C, grid, seg } = this._xgrid(); this._xg = null; roads.forEach((r, i) => { if (!r || !r[3] || (r[1] !== 4 && r[1] !== 5) || this.len[i] < 14) return; const p = r[3]; for (const e of [0, p.length - 2]) for (const id of grid.get(Math.floor(p[e] / C) * 65536 + Math.floor(p[e + 1] / C)) || []) {
+          const k = id * 7, j = seg[k], q = roads[j]; if (j === i || q[1] !== r[1] || q[2] >= r[2] || this._meet.has(i < j ? i * 65536 + j : j * 65536 + i)) continue; const ux = seg[k + 3] - seg[k + 1], uz = seg[k + 4] - seg[k + 2], t = Math.max(0, Math.min(1, ((p[e] - seg[k + 1]) * ux + (p[e + 1] - seg[k + 2]) * uz) / (ux * ux + uz * uz))), s = seg[k + 5] + seg[k + 6] * t;
+          if (s > 14 && s < this.len[j] - 14 && hyp(p[e] - seg[k + 1] - ux * t, p[e + 1] - seg[k + 2] - uz * t) < q[2] / 2) this._over.add(j * 65536 + i); } }); }
   }
   _goesOn(a, b) { const wa = this.roads[a.i][2], wb = this.roads[b.i][2]; return a.dx * b.dx + a.dz * b.dz < -0.8 && Math.min(wa, wb) > Math.max(wa, wb) * 0.45; } // one street in two pieces
   spanAt(ri, s, margin = 0) { const sp = this.spans[ri]; if (sp) for (const v of sp) if (s >= v[0] - margin && s <= v[1] + margin) return v; return null; }
