@@ -47,7 +47,10 @@ float cloudAt(vec3 p, bool fine) { // extinction a metre
   // the weather: where there's cloud at all, in patches some kilometres across
   float w = texture(tShape, vec3(q.xz / 26000., .31 + uT * .00012)).g * .8 + texture(tShape, vec3(q.zx / 9700., .77)).g * .2; // (more of the small one leaves single balls of cloud about the sky)
   // (few clouds: small patches, each a whole cloud inside a narrow edge, not scraps of big ones)
-  float lo = .86 - uCov * .92, e0 = smoothstep(lo, lo + mix(.11, .32, sat(uCov * 1.8)), w + .12), c = e0 * mix(.74, .97, uCov); if (c <= .01) return 0.;
+  // (its outline swells and pinches with the billows, a metre up from the foot more than at it, and narrows toward the top: cut straight up it was a marshmallow)
+  float lo = .86 - uCov * .92, few = 1. - smoothstep(.2, .5, uCov); if (w + .12 + .03 * few < lo) return 0.;
+  if (few > 0.) { vec3 l = texture(tShape, q * vec3(1., .8, 1.) / 2700. + .37).gba; float b = l.x * .6 + l.y * .4 - .5; w += few * ((b > 0. ? b * .12 : b * .24) * smoothstep(0., .12, hf) + .012 - .05 * hf); } // (inward more than out: swelling out it left balls of cloud all about)
+  float e0 = smoothstep(lo, lo + mix(.11, .32, sat(uCov * 1.8)), w + .12), c = e0 * mix(.74, .97, uCov); if (c <= .01) return 0.;
   // cumulus: flat feet, round shoulders, the bigger the cover the taller; an overcast is a thick low deck
   // (its top comes down to nothing at the patch's edge: a dome; held at half height there it ended in walls, a loaf in the sky)
   float top = mix(.05 + .95 * e0 * (1.6 - .6 * e0), .5, smoothstep(.75, .95, uCov)), g = smoothstep(0., .05, hf) * (1. - smoothstep(top * .35, top, hf));
@@ -74,20 +77,23 @@ void main() {
   bool day = uSunD.y > -.05; vec3 L = day ? uSunD : uMoonD; L = normalize(vec3(L.x, max(L.y, .06), L.z)); float mu = dot(d, L);
   // the light through the cloud: once scattered, and twice more softer and wider (it has bounced about inside)
   float p0 = mix(hg(mu, -.18), hg(mu, .72), .62), p1 = mix(hg(mu, -.09), hg(mu, .36), .62), p2 = mix(hg(mu, -.04), hg(mu, .18), .62);
-  vec3 sun = mix(vec3(1.02, 1., .96), mix(vec3(1., .62, .3), vec3(1., .36, .28), 1. - uGolden), uDusk) * 16.;
+  vec3 sun = mix(vec3(1.02, 1., .96), mix(vec3(1., .62, .3), vec3(1., .36, .28), 1. - uGolden), uDusk) * 19.;
   if (!day) sun = vec3(.62, .7, .9) * uMoonK * 3.2; else sun *= 1. - uNight * .9;
   sun *= 1. - .6 * uRain;
   vec3 aT = mix(uHor, uTop, .45) * (1. - .45 * uRain), aB = uHor * .62 * (1. - .4 * uRain); // sky light from above, and what the ground sends back
   vec3 col = vec3(0.); float T = 1., tw = 0., ts = 0.; float x = t0 + dt * j;
-  for (int i = 0; i < STEPS; i++) { if (float(i) >= n || T < .012) break;
-    vec3 p = vec3(0., uCam.y, 0.) + d * x; float s = cloudAt(p, true);
+  float st = dt, in0 = 0.; // (a small cloud is no wider than a step: from the first bit of one it goes back a step and on in quarters, until it is well out again; in whole steps every cloud was combed upright)
+  for (int i = 0; i < STEPS * 2; i++) { if (x > t0 + len || T < .012) break;
+    vec3 p = vec3(0., uCam.y, 0.) + d * x; float s = cloudAt(p, st < dt);
+    if (st == dt) { if (s > 0.) { x = max(t0, x - dt * .75); st = dt * .25; in0 = x + dt * 1.5; } else x += dt; continue; }
+    if (s > 0.) in0 = x + dt; else if (x > in0) { st = dt; x += dt * .5; continue; }
     if (s > 0.) {
       float od = 0., r = 26., last = 0.; for (int k = 0; k < 5; k++) { od += cloudAt(p + L * (last + r * .5), k < 2) * r; last += r; r *= 2.05; }
       float hf = sat((alt(p) - ${BASE.toFixed(1)}) / ${THICK.toFixed(1)});
       vec3 li = sun * (p0 * exp(-od) + .55 * p1 * exp(-od * .4) + .32 * p2 * exp(-od * .13)) * (1. - .55 * exp(-s * 90.)); // the last: thin rims scatter less back
       li += mix(aB, aT, sqrt(hf)) * .8 + uTown * exp(-hf * 5.);
-      float e = exp(-s * dt); col += T * li * (1. - e); T *= e; tw += x * (1. - e) * T; ts += (1. - e) * T; }
-    x += dt; }
+      float e = exp(-s * st); col += T * li * (1. - e); T *= e; tw += x * (1. - e) * T; ts += (1. - e) * T; }
+    x += st; }
   if (T > .995) return;
   float dist = ts > 0. ? tw / ts : t0, air = 1. - exp(-dist / 34000.), a = (1. - T) * (1. - smoothstep(38000., 70000., t0));
   col = mix(col, uHor * (1. - T), air); // the air between
@@ -134,6 +140,7 @@ export function createClouds(THREE, renderer, SKYFX, o = {}) {
   function tile(i) { const rt = maps[2].rt, a = Math.floor(S / TN), x = i % TN, y = Math.floor(i / TN); rt.scissorTest = true; rt.scissor.set(x * a, y * a, x === TN - 1 ? S - x * a : a, y === TN - 1 ? S - y * a : a); draw(sky, rt); }
   function update(dt, camera) {
     t += dt; wind.x += WIND[0] * dt; wind.y += WIND[1] * dt;
+    if (done && Q.uSunD.value.dot(U0.sunDir.value) < 0.985) { rush = 1; cell = -1; } // (the clock jumped, ten degrees of sun or more: last night's clouds would hang dark in the morning)
     for (let n = rush > 0 || !done ? 4 : 1; n > 0; n--) {
       if (cell < 0) { begin(camera); cell = 0; }
       if (cell === CELLS) { // the last step of a round: the shadows, then everything changes over
