@@ -13,6 +13,7 @@ import { library, sheriff, cityHall, fire, centre, pool, courts } from './old-po
 import { beds } from './old-poway/beds.js';
 import { atLibrary, atCityHall, atSheriff, atFire } from './old-poway/people.js';
 import { west, westB, westLot, yard, station, teller, village, town, star, bucks, auto } from './old-poway/roadside.js';
+import * as WEND from './old-poway/roadwest.js';
 import { skip, look, plan, plants, CLEAR, STAND, LOTS } from './old-poway/rules.js';
 import { paint } from './old-poway/worn.js';
 import { signs, signsRow } from './old-poway/signs.js';
@@ -39,6 +40,9 @@ const PLACES = [{ id: 'depot', x: -126.2, z: -1074.7, r: 260, near: 330, build: 
     place('centre', -1227, 726, 440, [centre, P => beds(P, 'centre')], 65, 190), place('pool', -1300, 762, 400, pool, 80, 200), place('courts', -1262, 646, 300, courts, 80, 300),
     // Poway Road, west to east
     place('west', -2998, 911, 460, west, 60, 190, 30), place('west-b', -2940, 925, 460, westB, 65, 190), place('west-signs', -2985, 960, 420, westLot, 90, 420), place('yard', -2828, 846, 460, yard, 60, 190), place('village', -2895, 1003, 460, village, 60, 190),
+    place('plaza', -2697, 800, 480, WEND.plaza, 60, 190), place('plaza-lot', -2690, 850, 420, WEND.plazaLot, 90, 320), place('south-box', -2766, 990, 460, WEND.southBox, 60, 190), place('south-row', -2722, 1018, 440, WEND.southRow, 60, 190), place('south-big', -2652, 1024, 480, WEND.southBig, 60, 190), place('south-lot', -2690, 960, 420, WEND.southLot, 90, 320),
+    place('trattoria', -3090, 999, 440, WEND.trattoria, 60, 190), place('creek-bar', -2926, 1041, 440, WEND.creekBar, 60, 190), place('barre', -2977, 1015, 440, WEND.corner, 60, 190), place('clinic-court', -2852, 970, 440, WEND.clinicCourt, 60, 190), place('coffee', -2865, 897, 440, WEND.coffee, 60, 190), place('savings', -2819, 882, 440, WEND.savings, 60, 190), place('honeycomb', -2760, 947, 440, WEND.honeycomb, 60, 190),
+    place('minimart', -2606, 865, 440, WEND.minimart, 60, 190), place('bottle', -2612, 1078, 440, WEND.bottleShop, 60, 190), place('creek-yards', -2785, 1050, 460, WEND.creekYards, 60, 190),
     place('teller', -2636, 873, 440, teller, 60, 190), place('station', -2615, 935, 440, station, 65, 190), place('town', -714, 463, 480, town, 65, 200), place('star', -658, 336, 460, star, 60, 190), place('bucks', -384, 365, 420, bucks, 60, 190), place('auto', -122, 305, 440, auto, 65, 190)];
 // several places at once, for the drawing tools only
 const together = (id, x, z, ids) => ({ id: id + '-all', x, z, r: 900, build(C) { for (const p of PLACES.filter(p => ids.includes(p.id))) { const group = new C.THREE.Group(); group.position.set(p.x - x, 0, p.z - z); C.group.add(group); const it = p.build({ ...C, group, x: p.x, z: p.z, all: true }); if (it && it.next) while (!it.next().done); } } });

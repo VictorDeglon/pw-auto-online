@@ -3,8 +3,9 @@
 // The painted signs wait for their letters (at most two and a half seconds), are painted once, and their sheet is cut to size; it leaves the graphics card when the place is dropped.
 import { partsFor } from './parts.js';
 import { lettered, signs } from '../city/sheets.js';
+import { walkIns } from './walkin.js';
 export function* raise(C, id, parts, o = {}) {
   const P = partsFor(C, id); P.slow = !C.all; while (!lettered(P)) yield; P.redrawn = true;
   for (const f of parts) { f(P, C); yield; }
-  yield* P.finish(o); if (!globalThis.process?.versions?.node) signs(C);
+  yield* P.finish(o); if (P.WALK) walkIns(C, P); if (!globalThis.process?.versions?.node) signs(C);
 }

@@ -1,0 +1,12 @@
+// The outlines of the buildings along Poway Road that src/world/towns/old-poway/centre.js builds on, taken from the map (poway-data.js, from OpenStreetMap, ODbL) by their numbers there.
+//   node tools/towns/old-poway/roadlots.mjs            writes src/world/towns/old-poway/roadlots.js again
+//   node tools/towns/old-poway/roadlots.mjs 21 23      prints these with the length of every edge, corner numbers as centre.js uses them
+// Every outline runs so that the outside is on your right (x east, z south). mid: the mean of its corners as the map has them, by which the game knows a footprint (rules.js skip).
+import { readFileSync, writeFileSync } from 'node:fs';
+const root = new URL('../../../', import.meta.url), out = new URL('src/world/towns/old-poway/roadlots.js', root);
+globalThis.window = {}; (0, eval)(readFileSync(new URL('poway-data.js', root), 'utf8')); const B = globalThis.window.POWAY_DATA.buildings;
+// name: number of the building on the map
+export const WHICH = { trattoria: 1349, corner: 867, creekBar: 868, courtMotel: 870, coffee: 12, savings: 17, plaza: 21, southgate: 23, hexa: 24, minimart: 18, minifuel: 27, supply: 20067, kennel: 15934, shed: 11224, bottle: 29 };
+const lot = i => { const f = B[i][2]; let P = []; for (let k = 0; k < f.length; k += 2) P.push([f[k], f[k + 1]]); const mid = [0, 1].map(k => +(P.reduce((s, p) => s + p[k], 0) / P.length).toFixed(1)); if (Math.hypot(P[0][0] - P.at(-1)[0], P[0][1] - P.at(-1)[1]) < 0.05) P.pop(); let a = 0; P.forEach((p, k) => { const q = P[(k + 1) % P.length]; a += p[0] * q[1] - q[0] * p[1]; }); if (a > 0) P = [P[0], ...P.slice(1).reverse()]; return { mid, poly: P.map(p => p.map(v => +v.toFixed(1))) }; };
+const ask = process.argv.slice(2).map(Number); if (ask.length) for (const i of ask) { const { mid, poly } = lot(i); console.log(i, 'mid', mid.join(','), '\n ', poly.map((p, k) => { const q = poly[(k + 1) % poly.length]; return `${k}(${p})>${Math.hypot(q[0] - p[0], q[1] - p[1]).toFixed(1)}`; }).join(' ')); }
+else { const L = Object.entries(WHICH).map(([n, i]) => { const { mid, poly } = lot(i); return `  ${n}: { mid: [${mid}], poly: ${JSON.stringify(poly)} },`; }); writeFileSync(out, `// Outlines of the buildings along Poway Road that are built by hand, in world metres. Written by tools/towns/old-poway/roadlots.mjs from the map (OpenStreetMap, ODbL); don't edit.\nexport default {\n${L.join('\n')}\n};\n`); console.log(L.length, 'outlines written'); }
