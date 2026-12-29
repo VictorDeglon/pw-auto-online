@@ -55,6 +55,26 @@ The sea lies at 0 in most viewers and at `C.sea` in the game. Anything that work
   bank carries what is missing at its edge over to the land beside it, and a step there came out 3 m high.
 - A tower placed by hand is checked against the streets and the aerial photo first; three once stood in a street. After
   moving one: `towers.mjs`, `coastlevels.mjs --floors --write` for its tile, `towers.mjs` again, then `citystreet.mjs`.
+- Downtown's bay ends at a wall, not at a beach: the height data lets the land run down into the water over 20 m. `quayline.js`
+  has the wall's line, the paving's height, the piers and the floors, and everything that asks about the ground there asks it:
+  the land is level to the wall, the bed is 9 m deep right in front of it. The drawn ground's points are 4 or 8 m apart, so
+  a line from a point on land to one in the bay sticks out in front of the wall as a wedge of dirt. `quayPost` lowers only the
+  points next to the wall, and only so far that this line is under water where it passes it; any more and there is a hole wider
+  than the walk. `coastlevels.mjs X,Z --line x0,z0,x1,z1` prints such a section, or several (four numbers each).
+- What the sea itself takes for its bed is `shore.js`'s field, 8 m a cell, and on a still shore that is a gentle slope. A dredged place has
+  to say so there as well (`dug`, `quayBed`), or the water in front of a wall is drawn as shallows over sand.
+- Outside Poway the map's parking lots are not drawn at all: a lot is bare earth until somebody lays it. `LOTS` (`quayline.js`) is the ground
+  between the walk and Harbor Drive, `grounds` (`blocks.js`) lays stalls and beds on any outline.
+- A street's stored heights (`grades.js`) know nothing of ground we level: on the quay they still ran down the old bank. `onForecourt`
+  names the streets that lie on it, `cuts.js` drops their stored heights and they follow the land.
+- Whoever asks for a height before a tile is in gets one made up from the middle of the map. `O.brush` (`hookup.js`) therefore grows nothing
+  where `O.meshAt` has no answer yet: the brush is laid out 600 m round you, sooner than its ground, and hung over the beach as a sheet in the sky.
+- The game's walks are drawn a little nearer than they are (`polygonOffset`). Whatever lies on one within a few centimetres is hidden by it, asphalt and
+  paint as well: leave the walk out under such a thing (`strip` does that for `DRIVES`).
+- A lobby is built once, on whatever ground is there at the time, and the first ground of a tile is a rough one. `lobbyground.js` holds the highest lasting
+  ground under each lobby; `coastlevels.mjs X,Z --floors --keep` writes it, one tile at a time. Do it again after land or streets change.
+- `coastview.page.js` draws a street's curb and walk only if enough houses stand along it, so it has to know those outside the picture as well.
+- `cut` (`floors.js`) never hands back a street with as many points as it had: `outer.js` counts them to see whether it was cut.
 - `loose.js` is the dry sand's own lumps. Feet and wheels press them. Whatever lies on the sand asks `bumps` for them.
 - `far.js` is the sea from the near water out to 150 km, with Catalina on it (`data/towns/coast/far.json`, made by
   `tools/world/farsea.mjs` from elevation tiles). The island is drawn one and a half times its height and the earth is
@@ -83,6 +103,58 @@ the rose hotel (`resort.js`), the loading screen's drive (`drive.js`), the board
 (`boardwalk.js`), the wooden coaster (`mission.js`), Coronado's hotel (`coronet.js`). The streets between: `streets.js`,
 `blocks.js`, `yards.js`. Real businesses have invented names here.
 
+Downtown's bayfront is `quay.js`: the wall, the paving and the four piers are one place seen across the bay (`quay`), the
+lamps, rails, benches, boards and booths one place per 92 m (`quay-1` ...), the landing and the boats another (`quay-boats`),
+the car park along Harbor Drive six (`quay-lot-1` ...), and beds where it is too narrow to park (`quay-garden`).
+The museum's ships were houses on the map (`quaySkip` leaves them out); their stages are `harbor.js`'s.
+Of the ships `ships.js` has the iron bark so far: her hull from three functions (`stem`, `stern`, `half`: half her width at a height), masts and
+yards from a table. You go aboard over the gangway. The floats the ships are boarded
+from are `STAGES` in `quay.js`.
+The steam ferry is `ferry.js`: a double-ender 85 m long, `ship-ferry` the ship seen across the bay, `ship-ferry-2` rails, boats, benches and lines. You go
+aboard over the gangway onto the open deck at her shore end; her cabins are shut.
+The restaurants on the timber pier are `portside.js` (`harborside` the shell, `harborside-2` terraces, stair, kiosk, doors and signs, `harborside-3` the
+rooms): the roof is one curve (`arc`, `under`), the dome an icosahedron split four ways and cut off at the floor (`geodesic`). You can walk through the
+dining room, up the stair, over the deck and into the dome. Its names are made up; the map's own house there is left out by `quaySkip`.
+Either side of the ferry lie `museum.js`'s two ships: `ship-ray`, a black submarine 46 m long, bow to the walk, and `ship-alder`, a steam yacht 40 m long, stern to the walk
+(`-2` of each: rails, gangway, lines, signal flags, lamps, the board on the walk). Both decks can be walked, neither has rooms inside. Names and histories are made up. A hull is one
+function, half its width at (z, y); `skin` lays plates over it and `onSkin` puts ports, slots and letters on it. The map's other three berths (x -13109 to -12986, z 26410 to 26421) are still open water.
+The two flat roofs of 21 by 24 m on the squares at the foot of Broadway are `pavilion.js`: folded white steel on leaning legs, a visitors' desk under the north one, a glass cafe under the
+south one. The map's houses there are left out by `quaySkip`. Their rooms have floors of their own, so `ROOMS`
+(`quayline.js`) keeps the walk out from under them: the walk is drawn a little nearer than it is and hides what lies a few centimetres over it.
+The two big piers are `cruise.js`, after a free aerial photo: `cruise-liner` a ship of 290 m along B Street Pier (seen from 2.6 km; `wide` is half her width, the
+functions `floorY`, `aftOf`, `foreOf` say how high each deck is and how far it goes), `cruise-terminal` the white shed with a ticket hall you can walk into, `cruise-apron` trailers,
+containers, masts and lanes between the two, `cruise-pierhall` the blue hall with the saw roof on Broadway Pier. You can't go aboard; the pier hall is shut. All names are made up.
+The carrier's own pier is `navypier.js`: her visitors' car park, `navy-lot` paint, booth and masts, `navy-cars-1` ... the cars. Those, and `quay-cars-1` ... behind the walk (`stood` in `quay.js`),
+are the light cars of `../ring/stalled.js` through `standCars`. They are plain up close, so both leave some stalls empty (`freeStalls`) and `coast.js` hands them out as `stalls` for the game's own cars.
+
+Two things that go wrong without a word, both met here: a sign sheet that is full leaves out the signs that come after (the console says `sheet full`: give it a bigger sheet or fewer pixels a
+metre), and a sheet with a doubled corner, a triangle, had no direction to face when the doubled one came first (`pens` in `finish.js` now turns it round).
+
+Harbor Drive meets all this at a height of its own: `STREET` (`quayline.js`) lists where the back edge of its walk lies and how high, read off the built
+road with `coastlevels.mjs --line`, `EASE` is where our level ground ends, and between the two `quay.js` lays a slope (`seam`), beds along the car park,
+or a low wall where there is no room. The map's streets out to the piers end at `EASE`; `DRIVES` go on from there as asphalt between flush bands.
+After Harbor Drive changes, measure `STREET` again.
+
+### South of the carrier
+
+`southline.js` holds the numbers of this shore, from the carrier's stern to the convention centre: the edge as one line (`at(s, d)`: metres along
+it, metres inland; `edge(x, z)` the other way round), the marks where one stretch ends (`MARK`), what the walk is laid with (`WALKS`), and what is
+levelled (`MOLE`, `VILLAGE`, `EASTSIDE`). What asks for a height gets it from there: the ground under it, the bed in front, streets that run on the
+mole (`onMoleWay`: the level stored for them lay half a metre too low), and which mapped houses are left out because one of ours stands there.
+
+| file | what it builds |
+| --- | --- |
+| `rockshore.js` | the bank of loose rock (scanned stones near, one mesh far), kerbs, walk, rail, lamps |
+| `village.js` | 27 shops and the mole's three houses, cut from their mapped outlines (`COTS`), one of five ways of building each; signs, awnings, tubs, lanes |
+| `carousel.js` | a pavilion and 34 carved horses that turn; the horses are made by `tools/world/coasthorse.mjs` |
+| `tunaharbor.js` | the fishing mole: docks, pier, 16 work boats, nets, traps, market, car park, the restaurant's court and deck, the park |
+| `housemat.js` | field stone with depth |
+
+A boat is one function of its length, its sort (troller, seiner, crabber) and its colours; `FLEET` says where each lies. The hull is a skin over
+stations (`skin` in `museum.js`), so whatever is fixed to it asks `onSkin` for its place. The big restaurant stands half over the bank, as the map
+has it, on piles; the bay walk stops on either side and goes round by the court. Nets are one draped skin whose meshes the finish shader draws (`net`).
+Every name on a boat, a sign and the memorial is made up.
+
 ## Trails and bones
 
 Three ways down the bluffs, each from OpenStreetMap's line (© OpenStreetMap contributors, ODbL), baked into
@@ -105,7 +177,7 @@ slot's exact size are our guess: no photograph confirmed them.
 `bones.js` is the skeleton on the empty beach north of the Gliderport: eleven metres of an animal that never lived. A
 bone is stiff and lies at the height of the sand under its middle.
 
-- Mapped footpaths: the game grades each one level across with a bank of its own. `src/world/towns/coast/footline.js` lists the stretches the coast leaves out (`floors.js` `cut`): paths mapped straight down a cliff, and paths that moved the ground under one of our trails. `tools/world/footcuts.mjs` finds them (`--part 1/4` … `--join`); so far only the bluffs from Torrey Pines to La Jolla Farms are done.
+- Mapped footpaths: the game grades each one level across with a bank of its own. `src/world/towns/coast/footline.js` lists the stretches the coast leaves out (`floors.js` `cut`): paths mapped straight down a cliff, and paths that moved the ground under one of our trails. `tools/world/footcuts.mjs` finds them (`--part 1/4` … `--join`); what it cannot see (it grades the paths itself, the game has stored heights for some) is listed by hand as `SEEN` in `footcuts.js`; so far only the bluffs from Torrey Pines to La Jolla Farms are done.
 - `tools/world/coastground.js` now grades as `src/world/outer.js` does (`bank: true`). Before, the coast's pictures showed banks 8 to 15 m high beside paths that the game never had.
 - Flat Rock stands as high as in the photograph (a man's height over the wet sand), its walls in beds; the corner toward the beach is broken down and is the way up.
 
@@ -115,13 +187,17 @@ bone is stiff and lies at the height of the sand under its middle.
 | --- | --- |
 | every shader compiles, every change found its place | `tools/world/glslcheck.mjs` (needs glslangValidator) |
 | solids and floors at the right height over the sea | `tools/world/coastsea.mjs` |
-| a tile with the coast in it: ground through streets, and the coast's meshes lying over one | `tools/world/coastlevels.mjs x,z --over` |
+| a tile with the coast in it: ground through streets, and the coast's meshes lying over one | `tools/world/coastlevels.mjs x,z --over` (`--most N`: how many to list) |
 | every lobby of a downtown tile: a way in, no earth through its floor | `tools/world/coastlevels.mjs x,z --floors` (half a minute) |
 | the sand's sheet against the rock under it: ledges, rock showing through | `tools/world/coastrim.mjs "x,z"` |
 | stones that hang in the air, a trail's path under the cliff mesh | `tools/world/coaststones.mjs` (all three trails, fifteen seconds) |
 | faces turned inside out, faces that flicker | `tools/world/coastfaces.mjs`, `tools/world/coastclash.mjs` |
 | roads after a change to curbs or corners | `tools/world/roadcheck.mjs` |
 | a picture without a browser | `tools/world/coastshot.mjs` |
+
+`coastgl.mjs --at x,z --places a,b name:dx,+h,dz,tdx,+th,tdz,hour,fov` is the game's own shaders without a browser, half a minute and 3 GB. It
+lays its ground finer than the game does: whether a post of the drawn ground sticks out of a wall
+is for `coastlevels.mjs --line`.
 
 `coastshot.mjs` draws with the game's own geometry but stands in for some shaders, so the border of wet and dry sand,
 the foam and the walks' finish have to be judged in the browser.

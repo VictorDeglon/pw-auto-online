@@ -34,3 +34,5 @@ The shoreline in `data/towns/coast/shore.json` is made by `tools/world/shore.mjs
 
 Photo scans from ambientCG (https://ambientcg.com), released under CC0 (public domain), packed into two strips by `tools/textures/finish.py`:
 Fabric030, Fabric061, Fabric066, Leather026, Carpet012, Plastic013A, Plastic012A, Metal009, Metal055A, Metal007, PaintedPlaster017, Wood051, Wood049, Paper001, Cardboard004, Rubber004, Terrazzo013, Terrazzo005, Marble012, Marble016, Travertine009, PaintedMetal012, PavingStones137, PavingStones126A, PaintedMetal004, Scratches005, Fingerprints009, SurfaceImperfections015, SurfaceImperfections013, Leaking005.
+
+- `carousel.bin`: the three carved horses of the carousel, modelled for this game by `tools/world/coasthorse.mjs`; no outside source.
