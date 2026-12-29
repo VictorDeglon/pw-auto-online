@@ -43,7 +43,7 @@ const TIPS = [
   'Every server is the same Poway. Pick one with friends on it, or a quiet one to learn the roads.',
   'Space mid-air turns a jump into a glide. Off-road hills launch you further than you think.',
   'Hold Tab online to see who is on your server. Enter opens chat.',
-  'The dealer in the Kirkham Way business park sells everything with a trigger.',
+  'Each gun shop keeps its own stock at its own prices. The people behind the counter lend you one to try, buy yours, and clean it.',
   'Bring a car into your garage to store it, repair it and tune it at the body shop.',
   'Police ignore car theft. The owner does not: they will take the next car and come after you.',
   'Running people over brings the Sheriff, but only up to two stars.',
