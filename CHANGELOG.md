@@ -10,8 +10,8 @@ update you ship**, and add an entry here at the same time:
 
 ## Unreleased
 
-- **A film before every game:** click into any game and the menu's picture comes alive: the palms move, the lamps come on, and its car drives off in its own smoke, with
-  money in the air and deputies behind, past a gunman and a man with a very red car, to the sign at the edge of town, and into the game where you left off. All of it is
+- **A film before every game:** click into any game and the menu's picture comes alive: the palms move, the paint turns into the real
+  coast road in front of you, the lamps come on, and its car drives off, with money in the air and deputies behind, past a gunman and a man with a very red car, to the sign at the edge of town, and into the game where you left off. All of it is
   under that picture's sky and in its colors. The town is built meanwhile, so you never see it half done. It is cut to our own *Bad Investment*, about 35 seconds, and plays
   from the start each time; Escape goes back to the menu, and with less motion asked for there is no film.
 - **The screen comes together out of sand** when you enter a game: money, map and the rest blow in off the hills.

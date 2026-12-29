@@ -60,7 +60,8 @@ def noises():
     e = engine(rpm, ld, 8, 1); k = K(e, 8.9); dist = np.interp(k, [8.9, 16, 16.6, 19, 22, 22.02, 27, 27.02, 29.2, 31, 33, 36.4], [8, 6.6, 6.6, 6, 5.9, 5, 4.4, 56, 2.3, 50, 95, 170]); fade = np.interp(k, [8.9, 9, 34, 36.3], [0, 1, 1, 0]); m.add(doppler(e, dist) * fade, at(8.9), 2.1, -.05); m.add(doppler(bp(e, 1200, 4000), dist) * fade, at(8.9), .8, .1)
     # its wheels: spinning on the spot, then away; and into every bend round somebody
     x = screech(at(3.3), 760, 3); k = K(x, 13.6); m.add(x * np.interp(k, [13.6, 14.4, 15.9, 16.9], [.25, .6, 1, .2]), at(13.6), .5, -.2); w = bp(noise(int(at(3.6) * SR)), 180, 1500); k = K(w, 14.6); m.add(w * np.interp(k, [14.6, 16.1, 16.5, 18.2], [0, .5, 1, 0]), at(14.6), .5, .05)
-    for q, p in ((0, -.7), (.35, 0), (.7, .7)): m.add(swish(at(1.0), 90, 950, .5), at(16.05 + q), .75, p) # (its smoke rolls by, from the left to the right)
+    # the picture turns into the street: air that runs away down the road with the light, beats 4 to 8
+    x = swish(at(4.2), 260, 4200, .75); k = K(x, 4); m.add(x * np.interp(k, [4, 5, 7.4, 8.2], [0, .6, 1, 0]), at(4), .3, .15); m.add(wash(int(at(4.4) * SR), 5) * np.interp(np.arange(int(at(4.4) * SR)) / SR / B, [0, 2.4, 4.4], [0, 1, 0]), at(4), .2, .3)
     for k, d, f, g, p in ((19.1, .9, 960, .26, .2), (21.8, .8, 1010, .22, -.2), (24.4, .9, 900, .24, .25), (27.6, .8, 1040, .16, .3)): m.add(screech(at(d), f, int(k)), at(k), g, p)
     # the deputies
     for a, b, d, ph, f, p in ((17.6, 22, [(17.6, 95), (20, 44), (22, 24)], .1, False, .3), (22, 27, [(22, 20), (25, 15), (27, 15)], .2, True, .2), (27, 31, [(27, 72), (30.2, 3), (31, 24)], .5, True, -.2), (31, 36.4, [(31, 12), (31.4, 22), (36.4, 230)], .0, False, .4)):

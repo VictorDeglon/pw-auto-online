@@ -1,6 +1,6 @@
 // The film before the game (35 seconds), in beats of its song: Bad Investment at 138 a minute, cut to 80 beats by song.py. Everything that happens happens on one of these numbers; the pictures (picture.js, chase.js, range.js, lot.js,
 // sign.js) and the sound (sound.py) both read them here.
-//   0-16   the menu's picture, standing: it wakes, the camera goes slowly in on the car; its lamps, its wheels, smoke; on the drop it goes, and out of the smoke comes the game's own street
+//   0-16   the menu's picture, standing: it wakes, the camera goes slowly in on the car; from 4 to 8 the light runs down the road and leaves the game's own street where there was paint (start.js); its lamps, its engine, its wheels; on the drop it goes, and nothing has been cut
 //   16-22  behind it, round what comes and what's slow, money out of the windows       22-27  before it, low: two deputies behind       27-36  from the pavement: it goes by, they go by, a cowboy takes a bill out of the air and walks
 //   36-40  the same step, the same back: on his heels to the range's door ("when I walk right in")     40-48  "wait, wait, wait": the lane, the gun round his finger     48 49 50  "one, two, three": three rounds     50-56  smoke off the barrel, a finger to his hat
 //   56-64  the drop: a man in a dark suit, his glasses, his car       64-66  away       66-73  along the sea       73-80  the sign where Poway begins, and into it; at 80 the song stops and the game is there
