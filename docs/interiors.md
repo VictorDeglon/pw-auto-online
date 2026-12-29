@@ -53,6 +53,10 @@ What is different on purpose: the real fronts carry people's names, ours say CIT
 In the library the camera is closer than 0.6 m behind you for 19.6 % of a walk through every corner of it: 80 % in the holds nook, 43 % just inside the doors, 39 % between the stacks, 4 to 8 % in the wing and the children's room. The aisles are 1.2 m wide, as they are there; moving the checkout stands changed nothing. In city hall it is 9 %.
 Making it better is the camera's own work (`src/camera.js`: over the shoulder, or a wider view, when there is a wall behind you), not a room's.
 
+## Building over the map's own outline
+
+The map keeps its own outline of a building as an invisible wall unless the town says it is gone: in `old-poway/rules.js`, `MINE`, a place marked `1` stays solid. Where our building stands on the same outline the doors cut through both. Where it doesn't (city hall: the map has the buildings of before 2002) leave the `1` off, or the old wall stands across the new doors. `ringinside.mjs` walks with the map's walls in place and says "no way into".
+
 ## Checking a building
 
 - `node --no-warnings tools/world/towns/ringinside.mjs '^library$' --town old-poway` walks it (about ten seconds): every spot of floor you can get to, walls that let you through, things you see but walk into, things that stop you unseen, the camera behind you. `MAP=plan.png` in front draws it from above.
