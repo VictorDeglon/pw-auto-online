@@ -22,6 +22,7 @@ C2 = way(485854395); S2 = clean(U([C2, box(-15792, 25283, -15487, 25297)]).diffe
 B2 = [U([box(-15788.1, 25245, -15782.9, 25270)]).difference(T2), U([box(-15529.6, 25245, -15524.4, 25275)]).difference(T2)]
 B2 = [max(parts(b), key=lambda q: q.area) for b in B2]
 DECK = {'t1': [S1, B1], 't2': [S2, B2]}; GAR = {'t1': Polygon(next(w for w in ways() if w['id'] == 19366345)['p']).buffer(0), 't2': Polygon(next(w for w in ways() if w['id'] == 19433331)['p']).buffer(0)}
+GARS = {t: max(parts(g.difference(LOW).buffer(-.6, join_style='mitre').buffer(.6, join_style='mitre')), key=lambda v: v.area).simplify(.15) for t, g in {**GAR, 'rental': way(404393196)}.items()}   # (as mapped, less what the streets and their walks take of them)
 for t in DECK: 
     s, b = DECK[t]; assert all(q.buffer(.2).intersects(s) and q.buffer(.4).intersects(M.OUT[t]) for q in b), t; print(t, 'forecourt', round((F1 if t == 't1' else F2).area), 'm2, upper curb', round(s.area), 'm2, its edge along the road', round(s.boundary.intersection(HIGHC.buffer(.3)).length), 'm')
 # ---- the site module
@@ -39,11 +40,19 @@ for p in [e['p'] for e in RD.tiles() if e['t'] == 6] + RD.copies(kind=6):
             y = [v if v is not None else know[0] if i < K / 2 else know[-1] for i, v in enumerate(y)]; up = lv - y[near]; grades.append({'k': [round(v, 1) for v in (*q.coords[0], *q.coords[-1])], 'h': [round(v + up * max(0, 1 - abs(i - near) * q.length / K / 10), 2) for i, v in enumerate(y)]}); print('a path up to', lv, 'at', [round(v) for v in q.coords[near and -1]], round(up, 2))
 r1 = lambda g: [round(v, 2) for x, z in g.exterior.coords[:-1] for v in (x, z)]; flat = lambda g: [r1(q) for q in parts(g)]
 pads = [[r1(FENCE), None]] + [[r1(q.simplify(.05)), LV[t][0]] for t, g in (('t1', U([T1, F1])), ('t2', U([T2, F2]))) for q in parts(g.buffer(.3, join_style='mitre').buffer(-.3, join_style='mitre'))]
+# the garages' ground floors: level with the streets at their doors, the land comes to them flush; the footpaths mapped into them end at a doorway in the wall
+GL = {'t1': 5.35, 't2': 6.4, 'rental': 6.2}; pads += [[r1(g), GL[t], 1] for t, g in GARS.items()]
+def doors(g):
+    D = []
+    for l in (LineString(p) for p in [e['p'] for e in RD.tiles() if e['t'] == 6] + RD.copies(kind=6) if len(p) > 1):
+        for q in shapely.get_parts(l.intersection(g.exterior)):
+            if l.intersection(g).length > 5 and all(q.distance(Point(d)) > 4 for d in D): D.append((round(q.centroid.x, 1), round(q.centroid.y, 1)))
+    return D
 ours = [w for w in ways() if ('building' in w['t'] or 'building:part' in w['t'] or w['t'].get('man_made') == 'storage_tank') and len(w['p']) > 3]
 take = U([T1, T2, FENCE, S1, S2, way(1509308364), way(485854395), *GAR.values(), *(way(i) for i in (1369723513, 1369723514, 1373756447, 485854393, 1209532858, 410854624, 404391137, 404391226, 404391535, 565202001, 404393196))])
-out = {'LEVELS': LV, 'PADS': pads, 'GRADES': [[*g['k'], g['h']] for g in grades], 'TAKE': [r1(q.simplify(.2)) for q in parts(take)], 'HOUSES': [r1(q.simplify(.3)) for q in parts(U([T1, T2]).buffer(.6))], 'CUT': [r1(q.simplify(.1)) for q in parts(U([FENCE, T1, T2, F1, F2, S1, S2, *B1, *B2, STUBS]).buffer(.4))], 'OPEN': [r1(q) for q in parts(U([S1, S2]).buffer(1.9, join_style='mitre'))], 'BARE': [r1(q.simplify(.5)) for q in parts(U([FENCE, T1, T2, F1, F2, *GAR.values()]).buffer(1.5))]}
+out = {'LEVELS': LV, 'PADS': pads, 'GRADES': [[*g['k'], g['h']] for g in grades], 'TAKE': [r1(q.simplify(.2)) for q in parts(take)], 'HOUSES': [r1(q.simplify(.3)) for q in parts(U([T1, T2]).buffer(.6))], 'CUT': [r1(q.simplify(.1)) for q in parts(U([FENCE, T1, T2, F1, F2, S1, S2, *B1, *B2, STUBS, *GARS.values()]).buffer(.4))], 'OPEN': [r1(q) for q in parts(U([S1, S2]).buffer(1.9, join_style='mitre'))], 'BARE': [r1(q.simplify(.5)) for q in parts(U([FENCE, T1, T2, F1, F2, *GARS.values()]).buffer(1.5))]}
 js = '''// Made by tools/world/airport/curbs.py: don't edit. The airport's ground, roads and what of the map it takes the place of, in the game's metres; heights over the sea.
-// LEVELS: each terminal's ground and departures floor. PADS: [outline, level] (null: the airfield's own plane, field.js). GRADES: [x0, z0, x1, z1 (a road piece's ends), heights evenly between]. TAKE: buildings the map has here are ours.
+// LEVELS: each terminal's ground and departures floor. PADS: [outline, level, 1: the land comes to it flush (a garage)] (null: the airfield's own plane, field.js). GRADES: [x0, z0, x1, z1 (a road piece's ends), heights evenly between]. TAKE: buildings the map has here are ours.
 // HOUSES: the terminals, a little wide (the airfield's fence stops at them). CUT: no path or service road of the map's in here. OPEN: no barrier along a deck's edge in here (the departures curbs). BARE: nothing grows here.
 ''' + '\n'.join(f'export const {k} = {json.dumps(v, separators=(",", ":"))};' for k, v in out.items()) + '\n'
 open(ROOT + '/src/world/towns/airport/site.js', 'w').write(js); print('site.js', len(js) // 1024, 'KB')
@@ -51,9 +60,9 @@ tri = lambda g: [round(v * 100) for q in parts(g) for t in shapely.constrained_d
 road = lambda g: [[round(v, 2) for q in l.coords for v in q] for l in M.lines(shapely.line_merge(g.boundary.intersection(HIGHC.buffer(.25)))) if l.length > 3]
 free = lambda s, b: [[round(v, 2) for q in l.coords for v in q] for l in M.lines(shapely.line_merge(s.boundary.difference(U([HIGHC.buffer(.3), *[q.buffer(.05) for q in b]])))) if l.length > .8]
 J = {t: {'low': tri(F1 if t == 't1' else F2), 'lowP': flat(F1 if t == 't1' else F2), 'up': tri(U([s, *b])), 'slab': r1(s), 'bridges': [r1(q) for q in b], 'rail': free(s, b), 'curb': road(s)} for t, (s, b) in DECK.items()}
-J['garages'] = {t: {'p': r1(g.simplify(.3)), 'wells': [r1(Polygon(i)) for i in next(w for w in ways() if w['id'] == {'t1': 19366345, 't2': 19433331}[t])['rings']['inner'] if len(i) > 3]} for t, g in GAR.items()}
+J['garages'] = {t: {'y': GL[t], 'doors': doors(g), 'p': r1(g), 'wells': [r1(Polygon(i)) for i in next(w for w in ways() if w['id'] == {'t1': 19366345, 't2': 19433331}[t])['rings']['inner'] if len(i) > 3]} for t, g in GARS.items() if t != 'rental'}
 J['canopies'] = {'t2': r1(way(485854395)), **{str(i): r1(way(i)) for i in (1369723513, 1369723514, 1373756447, 485854393)}}
-B_ = lambda i: r1(way(i).simplify(.05)); J['bld'] = {'arff': B_(549418965), 'towerbase': B_(485428859), 'ops': B_(565194539), 'fuel': B_(565199569), 'cargo': B_(565202001), 'hangarA': B_(404391137), 'hangarB': B_(404391226), 'hangarC': B_(404391535), 'support': B_(854797600), 'admin': B_(1209532858), 'plant': B_(410854624), 'phase1b': B_(1509308364), 'cab': B_(485428860), 'rental': B_(404393196), 'tankA': B_(565199560), 'tankB': B_(565199563)}
+B_ = lambda i: r1(way(i).simplify(.05)); J['bld'] = {'arff': B_(549418965), 'towerbase': B_(485428859), 'ops': B_(565194539), 'fuel': B_(565199569), 'cargo': B_(565202001), 'hangarA': B_(404391137), 'hangarB': B_(404391226), 'hangarC': B_(404391535), 'support': B_(854797600), 'admin': B_(1209532858), 'plant': B_(410854624), 'phase1b': B_(1509308364), 'cab': B_(485428860), 'rental': r1(GARS['rental']), 'rentalY': GL['rental'], 'tankA': B_(565199560), 'tankB': B_(565199563)}
 json.dump(J, open(ROOT + '/data/towns/airport/curbs.json', 'w'), separators=(',', ':')); print('curbs.json', os.path.getsize(ROOT + '/data/towns/airport/curbs.json') // 1024, 'KB')
 if '--draw' in sys.argv:
     from PIL import Image, ImageDraw

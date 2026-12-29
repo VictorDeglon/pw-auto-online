@@ -149,7 +149,7 @@ Inside it `field.js` gives the land, and the map's roads come in at the heights 
 
 ## What you can do
 
-Walk from either curb to every gate and back, by stairs, escalators or elevators; the signs overhead name the gates that really lie that way. Check in, ask the way. Buy at 1343
+Park, or take one of the cars, in the garages; ride up to their roofs and watch the field. Walk from either curb to every gate and back, by stairs, escalators or elevators; the signs overhead name the gates that really lie that way. Check in, ask the way. Buy at 1343
 counters, shelves, carts and machines: each shop has its own things at its own prices, food is eaten, what can be worn goes on you. Draw money, drink, sit down in any seat. Board any aircraft
 at the end of its bridge or from below its nose: it is pushed back, green lights lead to runway 27, and it is yours to fly. Drive the baggage tugs (11 m/s). Watch others come and go: one
 aircraft moves on the taxiways at a time.
@@ -185,8 +185,8 @@ and few people late at night. Out on the curbs people wait with their bags. With
 
 - Not in the game yet: the hooks in `src/world/towns/index.js`, `outer.js`, `bridges.js`, `coast/hookup.js` and `index.html` are asked for, not made. Nothing here has been seen in the running game.
 - Not built: the solar roofs over the economy lot and Terminal 2's lots (the game itself paves, stripes and fills those lots).
-- Left by the ground check: before Terminal 2 the curb is 24 cm high for some ten metres round -15775, 25251, where 15 is meant; for 40 m round -15992, 25248 the street's walk runs up to a metre under the
-  building's own floor, where there is no door.
+- Left by the ground check: before Terminal 2 the curb is 28 cm high for some ten metres round -15775, 25251, where 15 is meant. Edges of the streets' walks run up to a metre or two
+  under the floors of Terminal 2 and the garages, out of sight.
 - Security has 16 lanes at Terminal 1, the real one 13.
 
 ## Sources
