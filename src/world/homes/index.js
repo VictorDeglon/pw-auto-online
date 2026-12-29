@@ -3,6 +3,7 @@
 // between the rooms open ahead of you. Its walls stop you and its floors carry you, a car in the garage too. Two at most are open; one closes when you have left. The same house has the
 // same rooms for everybody online; whether its doors stand open is your own business.
 //   moveIn(B, { f, y (its floor), front: { u, w, nu, nw, wide, k, c, two }, gate: { ... , kind } | null, was (its garage was drawn open), year, seed, house: () -> its plan })
+//     or, for a flat in a bigger building (../anydoor.js): plan: () -> what fromTract gives, area: { x, z (its middle along the wall and in from it), hu, hv }: only that much of the building's mass lets go
 //   const HOMES = createHomes({ THREE, scene, ROOMS, addPoly, polys, heightAt, block: name -> geometry, mat: () -> the blocks' material, sound(kind, x, y, z) })
 //   HOMES.update(dt, { x, y, z, car, speed })   HOMES.floorAt(x, z) -> height or null   HOMES.roomAt(x, z)   HOMES.clampCam(R, v3)
 import { roomMatrix } from '../rooms.js'; import { skin as S } from '../roommat.js'; import { BRASS, STEEL } from '../roomparts.js';
@@ -19,7 +20,7 @@ export function createHomes(o) {
   const place = (h, q) => q.p ||= W(h, q.u, q.w), way = (h, q) => q.n ||= D(h, q.nu, q.nw);
 
   function* build(h) {
-    const H = h.house(), q0 = fromTract(H, 0.15), A = planHome(q0); if (!A) return null; yield; const seed = Math.abs(Math.round(h.B.cx * 7 + h.B.cz * 13)) + 1, q = homeRoom(A, { seed, year: h.year });
+    const q0 = h.plan ? h.plan() : fromTract(h.house(), 0.15), A = planHome(q0); if (!A) return null; yield; const seed = Math.abs(Math.round(h.B.cx * 7 + h.B.cz * 13)) + 1, q = homeRoom(A, { seed, year: h.year });
     const c0 = W(h, q0.u0, q0.w0), P = (x, z) => [c0[0] + h.f.tx * x - h.f.ox * z, c0[1] + h.f.tz * x - h.f.oz * z];
     for (let x = 0.4; x < A.W; x += 1) for (let z = 0.4; z < A.D; z += 1) if (A.inside(x, z)) { const p = P(x, z), low = A.gar && A.roomAt(x, z) === A.gar.room ? GAR_Y : 0; if (o.heightAt(p[0], p[1]) > h.y + low - 0.015) return null; } // the hill comes up through its floor
     const R = { h, A, P, look: q.look, W: A.W, D: A.D, fy: h.y, seed }; const m = roomMatrix(THREE, [c0[0], h.y, c0[1]], h.f.tx, h.f.tz, h.f.ox, h.f.oz); R.room = yield* ROOMS.build({ ...q, matrix: m }); yield; doors(R); return R;
@@ -50,9 +51,9 @@ export function createHomes(o) {
   function show(R) {
     const { h } = R; if (h.B.dead || h.B.gone) { free(R); return; } scene.add(R.room.group); R.room.group.updateMatrixWorld(true); for (const p of R.parts) { scene.add(p.group); p.group.updateMatrixWorld(true); }
     if (h.ids) { for (const i of h.ids.all) polys[i].dead = false; R.front.id = h.ids.front; if (R.gate) R.gate.id = h.ids.gate; } else { const all = walls(R); h.ids = { all, front: R.front.id, gate: R.gate ? R.gate.id : -1 }; } // (kept for the next time)
-    const BP = polys[h.B.poly]; if (BP) BP.dead = true; R.open = openings(R); open.push(R); setOpenings(open.map(R => R.open)); }
+    const BP = polys[h.B.poly]; if (BP && h.area) { const q = h.area, c = W(h, q.x, q.z - 0.55); (BP.cut || (BP.cut = [])).push(R.cut = { cx: c[0], cz: c[1], ux: h.f.tx, uz: h.f.tz, hu: q.hu + 0.1, hv: q.hv + 0.65 }); } else if (BP) BP.dead = true; R.open = openings(R); open.push(R); setOpenings(open.map(R => R.open)); }
   function free(R) { for (const p of R.parts || []) p.free(); for (const b of R.front ? R.front.back : []) b.pr.free(); for (const d of R.inner || []) d.pr.free(); ROOMS.free(R.room); }
-  function close(R) { free(R); for (const i of R.h.ids.all) polys[i].dead = true; const BP = polys[R.h.B.poly]; if (BP && !R.h.B.dead) BP.dead = false; open.splice(open.indexOf(R), 1); setOpenings(open.map(R => R.open)); }
+  function close(R) { free(R); for (const i of R.h.ids.all) polys[i].dead = true; const BP = polys[R.h.B.poly]; if (BP && R.cut) BP.cut = BP.cut.filter(c => c !== R.cut); else if (BP && !R.h.B.dead) BP.dead = false; open.splice(open.indexOf(R), 1); setOpenings(open.map(R => R.open)); }
   const drop = () => { if (job && job.R) free(job.R); job = null; };
   const local = (R, x, z) => { const c = R.P(0, 0), a = x - c[0], b = z - c[1], f = R.h.f; return [a * f.tx + b * f.tz, -(a * f.ox + b * f.oz)]; };
   const within = (R, x, z, m = 0) => { const [u, v] = local(R, x, z); return u > -m && u < R.W + m && v > -m && v < R.D + m && (R.A.inside(u, v) || (m > 0 && [[-m, 0], [m, 0], [0, -m], [0, m]].some(([a, b]) => R.A.inside(u + a, v + b)))); };

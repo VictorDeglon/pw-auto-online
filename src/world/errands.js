@@ -1,7 +1,7 @@
 // What you can do in a place once you've walked in: buy, eat, get patched up, bank, get a haircut, pay a fine, work an hour, sleep, take what isn't yours. One prompt that
 // goes to the nearest counter or spot of the room you're in (rooms.js says where: room.tills, room.spots); E does it, or opens a short list you pick from by number.
 // The game is never paused for it, so it's the same online; the list closes when you walk off.
-//   const ER = createErrands({ rooms: () => the rooms' modules (each roomAt(x, z)), player, save, now(), hour(), day(), police, crime, ease(n, why), notify, sfx, persist, addInteract, isOpen(store), sleep(), job(), startJob(), can(key), mayRob() })
+//   const ER = createErrands({ rooms: () => the rooms' modules (each roomAt(x, z)), player, save, now(), hour(), day(), police, crime, ease(n, why), notify, sfx, persist, addInteract, isOpen(store), sleep(), job(), startJob(), mayRob(), car(): the one you left near by, or null })
 //   ER.update(dt)      ER.key(code) -> true when the list took the key      actionsFor(cur, S) (exported for tools/world/errandcheck.mjs)
 // A new kind of place: a line in TILL (by trade, src/world/roomtrades.js) or SPOT (by what K.spot(what, x, z) recorded in the room).
 const REACH = 2.4, LEAVE = 3.4, SEEN_S = 8; // metres; how long ago the deputies must have lost sight of you for anyone to serve you
@@ -23,9 +23,11 @@ export const TILL = {
 };
 export const SPOT = {
   candle: { name: 'The candles', acts: [{ label: 'Light a candle', cost: 2, once: 'day', rep: 1, buy: { hp: 10, pep: 0 } }] }, pray: { name: 'The front pew', acts: [{ label: 'Sit a while', wait: 6, buy: { hp: 40, pep: 0, say: 'It\'s quiet in here.' } }] },
-  teach: { name: 'The front of the class', acts: [{ label: 'Help set up the room', once: 'day', wait: 8, rep: 2, pay: [35, 45] }] }, work: { name: 'The workbench', acts: [{ label: 'Work an hour', once: 'day', wait: 10, pay: [70, 110] }, { label: 'Take out a delivery', job: true }] },
+  teach: { name: 'The front of the class', acts: [{ label: 'Help set up the room', once: 'day', wait: 8, rep: 2, pay: [35, 45] }] }, work: { name: 'The workbench', acts: [{ label: 'Work an hour', once: 'day', wait: 10, pay: [70, 110] }, { label: 'Have your car seen to', cost: 90, wait: 6, mend: true }, { label: 'Take out a delivery', job: true }] },
   heal: { name: 'The front desk', acts: [{ label: 'Get patched up', cost: s => Math.max(15, Math.round((100 - s.player.health) * 1.2)), hurt: true, wait: 3, buy: { hp: 100, pep: 0 } }] }, room: { name: 'The front desk', acts: [{ label: 'A room for the night', cost: 85, sleep: true }] },
   civic: { name: 'The counter', acts: [{ label: 'Pay your fines', cost: s => 250 * Math.max(1, s.police.wanted), fine: true }, { label: 'Take papers across town', job: true }] },
+  bench: { name: 'The workbench', acts: [{ label: s => s.car ? `Fix your car (${Math.round(s.car.health)}% left of it)` : 'Fix your car', wait: 8, mend: true }, { label: 'Look through the tools', once: 'day', wait: 4, loot: true }] },
+  fridge: { name: 'The fridge', acts: [{ label: 'Help yourself', once: 'day', wait: 2, theft: true, buy: { hp: 25, pep: 0, say: 'Somebody\'s leftovers.' } }] }, drawers: { name: 'The drawers', acts: [{ label: 'Go through them', once: 'day', wait: 4, loot: true }] },
   coffee: { name: 'The coffee table', acts: [buy('Coffee in a paper cup', 1, 6, 240)] }, rummage: { name: 'The shelves', acts: [{ label: 'Look through it', once: 'day', wait: 4, loot: true }] }, plant: { name: 'The benches', acts: [{ label: 'Pick what\'s ripe', once: 'day', wait: 3, buy: { hp: 15, pep: 0 } }] },
 };
 const HOURS = { church: [6, 21], classroom: [7, 17], works: [6, 18], counter: [8, 17], hall: [8, 22], office: [8, 18] }; // the rest are never shut, or a shop with its own hours
@@ -39,19 +41,19 @@ export function actionsFor(cur, S) {
   if (shut) acts.push({ label: 'Empty the till', once: 'till', wait: 4, steal: ['burglary', 1, 60, 220] });
   else { if (cur.what === 'till' && S.rob) acts.push({ label: 'Rob the till', once: 'till', wait: 4, steal: ['robbery', 2, 140, 460] }); acts.push(...(cur.what === 'till' ? TILL[cur.trade] || [] : (SPOT[cur.what] || { acts: [] }).acts)); }
   return acts.map(a => { const cost = val(a.cost, S) || 0, done = a.once && E.done[cur.id + (a.once === 'day' ? a.label : a.once)] === S.day;
-    const off = done ? 'not again today' : !cur.open && STAFFED.test(cur.what) ? 'nobody\'s in at this hour' : hot && !a.steal && !a.loot ? 'not with deputies outside' : cost > S.save.money ? 'you can\'t afford it' : a.hurt && player.health >= 100 ? 'nothing wrong with you' : a.fine && !police.wanted ? 'nothing to pay' : a.fine && police.wanted > 2 ? 'they want you, not your money' : a.ease && !police.wanted ? 'nobody\'s looking for you' : a.bank === 'in' && S.save.money < 1 ? 'your pockets are empty' : a.bank && a.bank !== 'in' && E.bank < 1 ? 'nothing in it' : a.job && S.busy ? 'finish the job you have' : '';
+    const off = done ? 'not again today' : !cur.open && STAFFED.test(cur.what) ? 'nobody\'s in at this hour' : hot && !a.steal && !a.loot && !a.theft && !(a.mend && !a.cost) ? 'not with deputies outside' : cost > S.save.money ? 'you can\'t afford it' : a.hurt && player.health >= 100 ? 'nothing wrong with you' : a.mend && !S.car ? 'bring your car up to the door' : a.mend && S.car.health >= 100 ? 'nothing wrong with it' : a.fine && !police.wanted ? 'nothing to pay' : a.fine && police.wanted > 2 ? 'they want you, not your money' : a.ease && !police.wanted ? 'nobody\'s looking for you' : a.bank === 'in' && S.save.money < 1 ? 'your pockets are empty' : a.bank && a.bank !== 'in' && E.bank < 1 ? 'nothing in it' : a.job && S.busy ? 'finish the job you have' : '';
     return { label: val(a.label, S), cost, off, act: a }; });
 }
 
 export function createErrands(o) {
   const { player, save, police, notify, sfx } = o, E = save.errands && typeof save.errands === 'object' ? save.errands : (save.errands = {}); E.bank = +E.bank || 0; E.done = E.done || {}; let cur = null, el = null, wait = null, shown = '';
-  const state = () => ({ player, save, police, E, now: o.now(), day: o.day(), busy: !!o.job(), rob: o.mayRob() });
+  const state = () => ({ player, save, police, E, now: o.now(), day: o.day(), busy: !!o.job(), rob: o.mayRob(), car: o.car() });
   // a night's interest, and yesterday's list forgotten
   const morning = () => { const d = o.day(); if (E.day === d) return; if (E.day) { const n = Math.min(14, Math.max(1, Math.round((Date.parse(d) - Date.parse(E.day)) / 864e5) || 1)); E.bank = Math.round(E.bank * 1.004 ** n); } E.day = d; for (const k in E.done) if (E.done[k] !== d) delete E.done[k]; };
   // every till and spot of an open room, where it is in the world
-  function spotsOf(R) { const q = R.room; if (q.errands) return q.errands; const W = (x, z) => R.P(x, z, 0), id = `${Math.round(R.store.x)},${Math.round(R.store.z)}`, L = []; const put = (what, x, z, name) => { const p = W(x, z); L.push({ what, x: p[0], z: p[2], id, name, R, trade: R.trade }); };
+  function spotsOf(R) { const q = R.room; if (q.errands) return q.errands; const at = R.store || { x: R.h.B.cx, z: R.h.B.cz }, id = `${Math.round(at.x)},${Math.round(at.z)}`, L = []; const put = (what, x, z, name) => { const p = R.P(x, z, 0); L.push({ what, x: p[0], z: p[p.length - 1], id, name, R, trade: R.trade }); }; // (a home's P gives x and z, a shop's x, y and z)
     if (TILL[R.trade]) for (const t of q.tills || []) put('till', t.x, t.z, R.store.name); if (TILL[R.trade] && !L.length) put('till', R.W / 2, Math.min(R.D * 0.6, R.D - 1.2), R.store.name); for (const s of q.spots || []) if (SPOT[s.what]) put(s.what, s.x, s.z, SPOT[s.what].name); return q.errands = L; }
-  const isOpen = c => { const h = HOURS[c.trade]; if (h) return o.hour() >= h[0] && o.hour() < h[1]; return c.R.store.bay && !c.R.store.bay.room ? o.isOpen(c.R.store) : true; };
+  const isOpen = c => { const h = HOURS[c.trade]; if (h) return o.hour() >= h[0] && o.hour() < h[1]; return c.R.store && c.R.store.bay && !c.R.store.bay.room ? o.isOpen(c.R.store) : true; };
   function near() { if (player.inCar || player.dead) return null; const { x, z } = player.pos; let best = null, bd = REACH; for (const src of o.rooms()) { const R = src && src.roomAt(x, z, player.pos.y); if (!R || !R.room || !R.P) continue; for (const c of spotsOf(R)) { const d = Math.hypot(c.x - x, c.z - z); if (d < bd) { bd = d; best = c; } } } if (best) best.open = isOpen(best); return best; }
 
   function give(c, a, cost) { const S = state(); if (a.once) E.done[c.id + (a.once === 'day' ? a.label : a.once)] = S.day; if (cost) { save.money -= cost; sfx.cash(); } const say = [];
@@ -61,6 +63,7 @@ export function createErrands(o) {
     if (a.bank) { const n = a.bank === 'in' ? save.money : a.bank === 'out' ? E.bank : Math.min(a.bank, E.bank); if (a.bank === 'in') { save.money -= n; E.bank += n; } else { save.money += n; E.bank -= n; } sfx.cash(); say.push(`$${n0(E.bank)} in the bank. What's in there stays yours, whatever happens to you.`); }
     if (a.steal) { const [kind, sev, lo, hi] = a.steal, n = Math.round(rand(lo, hi)); save.money += n; sfx.cash(); say.push(`+$${n}`); o.crime(kind, c.x, c.z, sev); }
     if (a.loot) { const [what, lo, hi] = LOOT[Math.floor(Math.random() * LOOT.length)], n = Math.round(rand(lo, hi)); save.money += n; say.push(n ? `${what}. +$${n}` : `${what}.`); o.crime('burglary', c.x, c.z, 1); }
+    if (a.theft) o.crime('burglary', c.x, c.z, 1); if (a.mend && S.car) { S.car.health = 100; say.push('Good as new. Under the paint, anyway.'); }
     if (a.sleep) { player.health = 100; say.push(o.sleep() ? 'You slept until seven.' : 'You rested. Good as new.'); } if (a.job) { hide(); o.startJob(); }
     const t = say.filter(Boolean).join(' '); if (t) notify(t, a.steal || a.loot ? '' : 'green', 3200); o.persist(); }
   function choose(k) { const L = actionsFor(cur, state())[k]; if (!L || wait) return; if (L.off) { notify(L.off[0].toUpperCase() + L.off.slice(1) + '.', '', 1800); return; }
