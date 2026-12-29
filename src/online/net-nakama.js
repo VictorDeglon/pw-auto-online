@@ -188,10 +188,11 @@ export const ACCOUNT = {
   },
   async readSave() {
     const s = await ensureSession(), r = await client.readStorageObjects(s, { object_ids: [{ collection: 'save', key: 'game', user_id: s.user_id }] });
-    return r.objects && r.objects[0] ? r.objects[0].value : null;
+    return r.objects && r.objects[0] ? { ...r.objects[0].value, ver: r.objects[0].version } : null;
   },
-  async writeSave(value) {
-    await client.writeStorageObjects(await ensureSession(), [{ collection: 'save', key: 'game', value, permission_read: 1, permission_write: 1 }]);
+  async writeSave(value, version) { // version: the save it replaces ('*': there is none). Another one there now: the server answers 400
+    const r = await client.writeStorageObjects(await ensureSession(), [{ collection: 'save', key: 'game', value, version, permission_read: 1, permission_write: 1 }]);
+    return r.acks[0].version;
   },
 };
 
@@ -442,7 +443,7 @@ if (typeof addEventListener === 'function') addEventListener('online', () => { i
 const shown = new Set();
 function show(id, v) {
   if ((v.g || '') !== NET.world) { if (shown.delete(id)) emit('player:remove', id); return; }
-  if (!v.p) return;
+  if (!v.p || !(Math.abs(v.p.x) < 2e5 && Math.abs(v.p.z) < 2e5)) return; // nowhere in this world
   emit(shown.has(id) ? 'player:update' : 'player:add', { id, ...v }); shown.add(id);
 }
 function setWorld(g) { // you moved between worlds: whoever is there now comes into view, everyone else goes

@@ -38,8 +38,7 @@ export async function initCareer(hooks) {
   if (!ACCOUNT) { updateSub(); return; }
   try { await ACCOUNT.load(); } catch (e) { }
   await refresh(); retryClaims(); updateSub(); renderHud();
-  CLOUD.start();
-  CLOUD.check().then(c => { if (c) askToLoad(c); });
+  CLOUD.start(askToLoad);
   setInterval(() => { if (ACCOUNT && !NET.server) refresh(); }, 5 * 60e3); // progress made on other computers
 }
 function updateSub() {
@@ -70,12 +69,14 @@ function banner(m) {
   b.textContent = m; b.hidden = false; b.classList.remove('out'); clearTimeout(bannerT);
   bannerT = setTimeout(() => { b.classList.add('out'); setTimeout(() => { b.hidden = true; }, 400); }, 4500);
 }
-function askToLoad(c) {
-  if (!H) return;
-  const when = new Date(c.t).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
-  H.notify(`Your account has a newer save from another computer (${esc(when)}). <button class="mini" id="cloudload">Load it</button>`, '', 15000);
-  setTimeout(() => { const b = $('cloudload'); if (b) b.onclick = () => CLOUD.load(c); }, 50);
-}
+// the account holds another save than this computer's: the player picks, here or on the Career screen
+const twoSaves = c => `Your account has another save, from ${esc(new Date(c.t).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}. This computer saves to your account again once you pick one. <button class="mini" data-save="load">Load that one</button> <button class="mini" data-save="keep">Keep this one</button>`;
+function askToLoad(c) { if (H) H.notify(twoSaves(c), '', 15000); if (screenOpen) renderCareer(); }
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('[data-save]'); if (!b || !CLOUD.other()) return;
+  if (b.dataset.save === 'load') { CLOUD.load(CLOUD.other()); return; }
+  CLOUD.keepMine(); const n = b.closest('.note'); if (n) n.remove(); if (screenOpen) renderCareer();
+});
 
 // ---------------------------------------------------------------- Career screen
 export async function openCareer() {
@@ -93,7 +94,7 @@ function renderCareer() {
   const pct = m.need ? Math.min(100, m.xp / m.need * 100) : 100, hours = m.mins >= 60 ? (m.mins / 60).toFixed(1) + ' h' : m.mins + ' min';
   const acc = a.guest
     ? `<p>Not signed in</p><div class="row"><button class="mbtn primary small" data-acct="create">Create account</button><button class="mbtn small" data-acct="signin">Sign in</button></div>`
-    : `<p>Signed in as <b>${esc(a.username)}</b></p><div class="row"><button class="mbtn small" data-acct="signout">Sign out</button></div>`;
+    : `<p>Signed in as <b>${esc(a.username)}</b></p><div class="row"><button class="mbtn small" data-acct="signout">Sign out</button></div>${CLOUD.other() ? `<p class="fine">${twoSaves(CLOUD.other())}</p>` : ''}`;
   const daily = m.daily.map(d => `<div class="ch${d.done ? ' done' : ''}"><div><b>${esc(d.name)}</b><small>${esc(d.desc)}</small></div><span>${d.done ? 'Done' : `${d.prog} / ${d.goal}`} · ${d.xp} XP</span><div class="bar"><i style="width:${Math.min(100, d.prog / d.goal * 100)}%"></i></div></div>`).join('');
   // the trees as tabs; inside one, its rows top to bottom, each with what it takes to open (docs/skill-tree.md)
   const have = TREES.filter(([t]) => PROG.skills.some(x => x.tree === t)); if (!have.some(x => x[0] === skTab)) skTab = (have[0] || ['drive'])[0];

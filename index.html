@@ -711,6 +711,7 @@ import { NET, HOME, on as onNet, sendState, sendHit, feed as netFeed, sendEvent,
 import { WORLD, initWorld, updateWorld, resetWorld, puppetAI, puppetHurt, puppetCarDamage, claimPuppetCar } from './src/online/world.js';
 import { createCarMods } from './src/carmods.js';
 import { initRemotes, updateRemotes, remoteBlips, clearRemotes, syncRemotes, REMOTES } from './src/online/remote.js';
+import { restarting, restart } from './src/online/cloud.js';
 import { shownName } from './src/online/shown.js'; // other players' names as this player sees them (bad-words setting)
 import { initNetTraffic, updateNetTraffic, NETTRAFFIC, netCarHit, netCarTake } from './src/online/traffic.js';
 import { initNetPeds, updateNetPeds, NETPEDS, netPedHit } from './src/online/peds.js';
@@ -913,6 +914,7 @@ try {
 } catch (e) { }
 clock.init(save.clock);
 function persist() {
+  if (restarting) return; // the save just put in place is the one to keep
   if (worldReady && running && !player.dead && !worldHold && !ARRIVE.on && !GAMES.inside) { // solo and online each keep their own place (STYLE.md, "Where you start")
     const v = player.inCar && !player.inCar.dead && !player.inCar.isCop ? player.inCar : null, m = MYCAR.v && !MYCAR.v.removed && !MYCAR.v.dead ? MYCAR.v : null, c = v || m;
     const at = { x: +player.pos.x.toFixed(2), z: +player.pos.z.toFixed(2), rotY: +player.rotY.toFixed(3), car: c && !(c.tommy && !c.ownedId && !online) ? { type: c.type, tint: c.tint, model: c.m && c.m.model || undefined, tommy: !!c.tommy, owned: c.ownedId || undefined, health: Math.round(c.health) } : null }; // (solo, Tommy's starter gets towed: src/story/story.js)
@@ -11114,7 +11116,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) persi
 $('newgame').addEventListener('click', () => {
   if (!confirm('Start a new game? Your money, story progress and stats will be reset.')) return;
   try { localStorage.setItem(SAVE_KEY, JSON.stringify({ version: 3, money: 300, rep: 0, stats: STATS0(), settings: save.settings })); } catch (e) { }
-  location.reload();
+  restart();
 });
 requestAnimationFrame(frame);
 // for the ground and collision audit (tools/audit/ground-audit.js): kept off the window.__gtp line so it doesn't conflict

@@ -194,10 +194,11 @@ export function claimPuppetCar(v) { if (!v.puppet) return; const o = ownerOf(v.p
 
 // ---------------------------------------------------------------- events from everyone
 function findByNid(list, id) { for (const o of list) if (o.nid === id && !o.removed) return o; return null; }
+const onMap = v => typeof v === 'number' && Math.abs(v) < 2e5; // (the mini-game worlds are inside that too) the blast goes through the map's cells round its place: far enough out, that never ends
 function onEvent(ev) {
   switch (ev.k) {
-    case 'boom': if (typeof ev.x === 'number') H.boom(ev.x, ev.y || 0, ev.z, ev.R || 7); break;
-    case 'nuke': if (typeof ev.x === 'number' && H.nuke) H.nuke(ev.x, ev.z); break;
+    case 'boom': if (onMap(ev.x) && onMap(ev.z)) H.boom(ev.x, +ev.y || 0, ev.z, Math.min(20, +ev.R || 7)); break; // 20: the biggest there is, as in database.rules.json
+    case 'nuke': if (onMap(ev.x) && onMap(ev.z) && H.nuke) H.nuke(ev.x, ev.z); break;
     case 'col': if (typeof ev.i === 'number') H.collapse(ev.i, ev.dx || 0, ev.dz || 0); break;
     case 'fell': if (typeof ev.x === 'number') H.fell(ev.x, ev.z, ev.dx || 0, ev.dz || 1); break;
     case 'place_build': if (H.placeBuild) H.placeBuild(ev); break;

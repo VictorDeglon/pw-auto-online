@@ -151,7 +151,7 @@ const server = createServer(async (req, res) => {
       try { return send(200, { id, payload: fn({ userId: uid, username: U.username, env: {} }, logger, nk, payload) }); } catch (e) { return send(400, { message: String(e.message || e) }); }
     }
     if (p === '/v2/storage' && req.method === 'POST') return send(200, { objects: nk.storageRead((J.object_ids || []).map(o => ({ collection: o.collection, key: o.key, userId: o.user_id }))).map(r => ({ collection: r.collection, key: r.key, user_id: r.userId, value: JSON.stringify(r.value), version: r.version })) });
-    if (p === '/v2/storage' && req.method === 'PUT') { const acks = nk.storageWrite((J.objects || []).map(o => ({ collection: o.collection, key: o.key, userId: uid, value: typeof o.value === 'string' ? JSON.parse(o.value) : o.value }))); return send(200, { acks }); }
+    if (p === '/v2/storage' && req.method === 'PUT') { let acks; try { acks = nk.storageWrite((J.objects || []).map(o => ({ collection: o.collection, key: o.key, userId: uid, version: o.version, value: typeof o.value === 'string' ? JSON.parse(o.value) : o.value }))); } catch (e) { return send(400, { message: String(e.message || e) }); } return send(200, { acks }); }
     return send(404, { message: 'not in the dev server: ' + p });
   } catch (e) { logger.error('%s %s: %s', req.method, url.pathname, e.stack || e); send(500, { message: String(e.message || e) }); }
 });

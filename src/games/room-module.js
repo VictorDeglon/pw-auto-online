@@ -316,6 +316,7 @@ function beforeDeleteStorage(ctx, logger, nk, data) {
 function refuse(ctx, logger, nk, data) { return null; } // features the game doesn't use: custom auth, groups, friends, chat channels, relayed matches, parties, matchmaker
 
 // ---------------------------------------------------------------- the room (authoritative match)
+function onMap(v) { return typeof v === 'number' && Math.abs(v) < 2e5; } // Poway and the mini-game worlds are well inside
 function str(nk, data) { try { return typeof data === 'string' ? data : nk.binaryToString(data); } catch (e) { return ''; } }
 function send(dispatcher, op, obj, to) { if (dispatcher) dispatcher.broadcastMessage(op, JSON.stringify(obj), to || null, null, true); }
 function rosterEntry(P) { return { id: P.uid, n: P.name, s: P.skin, lvl: P.lvl, title: P.title, sk: P.sk, sd: P.sd, streak: P.streak, bounty: P.streak >= BOUNTY_STREAK ? 1 : 0, p: P.p, g: P.g || '' }; }
@@ -345,7 +346,7 @@ function matchJoin(ctx, logger, nk, dispatcher, tick, state, presences) {
   for (var i = 0; i < presences.length; i++) {
     var pr = presences[i], old = state.players[pr.userId];
     if (old && old.presence.sessionId !== pr.sessionId) dispatcher.matchKick([old.presence]); // joined again from somewhere else
-    var prog = readProgress(nk, pr.userId).value;
+    var prog; try { prog = readProgress(nk, pr.userId).value; } catch (e) { logger.warn('join of %s: %s', pr.userId, e.message || e); dispatcher.matchKick([pr]); continue; } // (they try again by themselves)
     var P = {
       uid: pr.userId, name: pr.username, presence: pr, skin: '', p: null, at: 0, hp: 100, dead: false, lastTp: 0, lastHeal: 0, hpAt: Date.now(),
       dmgWin: [], lastHitBy: null, lastHitAt: 0, sk: 0, sd: 0, streak: 0, lvl: prog.lvl, title: titleFor(prog.lvl), skills: prog.skills || {},
@@ -354,7 +355,7 @@ function matchJoin(ctx, logger, nk, dispatcher, tick, state, presences) {
     };
     var md = state.pending[pr.userId] || {}; delete state.pending[pr.userId];
     if (typeof md.s === 'string') P.skin = md.s.slice(0, 40);
-    try { var p0 = md.p ? JSON.parse(md.p) : null; if (p0 && isFinite(p0.x) && isFinite(p0.z)) { p0.h = 100; p0.d = 0; P.p = p0; P.at = Date.now(); P.dirty = true; } } catch (e) { }
+    try { var p0 = md.p ? JSON.parse(md.p) : null; if (p0 && onMap(p0.x) && onMap(p0.z)) { p0.h = 100; p0.d = 0; P.p = p0; P.at = Date.now(); P.dirty = true; } } catch (e) { }
     if (!P.p) { P.p = { x: 0, y: 0, z: 0, r: 0, h: 100, d: 0 }; P.at = Date.now(); P.dirty = true; }
     state.players[pr.userId] = P; markRoom(nk, P.uid, state.sid);
     var roster = []; for (var k in state.players) if (k !== P.uid) roster.push(rosterEntry(state.players[k]));
@@ -372,7 +373,7 @@ function matchLeave(ctx, logger, nk, dispatcher, tick, state, presences) {
   for (var i = 0; i < presences.length; i++) {
     var P = state.players[presences[i].userId]; if (!P || P.presence.sessionId !== presences[i].sessionId) continue;
     // leaving in the middle of a fight counts as a death, and the kill goes to whoever was shooting
-    if (!P.dead && P.lastHitBy && Date.now() - P.lastHitAt < ASSIST_MS && state.players[P.lastHitBy]) killed(nk, logger, dispatcher, state, P, state.players[P.lastHitBy], 'rage quit');
+    if (!P.dead && P.lastHitBy && Date.now() - P.lastHitAt < ASSIST_MS && state.players[P.lastHitBy]) try { killed(nk, logger, dispatcher, state, P, state.players[P.lastHitBy], 'rage quit'); } catch (e) { logger.warn('leaving kill of %s: %s', P.uid, e.message || e); }
     if (P.g) leaveGame(nk, logger, dispatcher, state, P);
     flushNpc(nk, logger, null, state, P); flushMinutes(nk, logger, null, state, P, true); leftRoom(nk, P.uid);
     delete state.players[P.uid]; delete state.crowds[P.uid];
@@ -384,7 +385,7 @@ function matchLeave(ctx, logger, nk, dispatcher, tick, state, presences) {
 }
 
 function onState(nk, logger, dispatcher, state, P, q) {
-  var p = q.p; if (!p || typeof p.x !== 'number' || typeof p.z !== 'number' || !isFinite(p.x) || !isFinite(p.z)) return;
+  var p = q.p; if (!p || !onMap(p.x) || !onMap(p.z)) return;
   var now = Date.now();
   if (P.p) {
     var d = Math.hypot(p.x - P.p.x, p.z - P.p.z), dt = Math.max(0.05, (now - P.at) / 1000);
@@ -487,14 +488,22 @@ function flushMinutes(nk, logger, dispatcher, state, P, force) { // time online:
   } catch (e) { logger.warn('minutes for %s: %s', P.uid, e.message || e); }
 }
 
+var EV_NUM = ['x', 'y', 'z', 'R', 'dx', 'dz', 'd', 'i'];
+function cleanEvent(q) { // only what the game itself sends (sendEvent in src/online/net-nakama.js), blasts no bigger than the game's own
+  var ev = { k: String(q.k || '').slice(0, 16) };
+  for (var i = 0; i < EV_NUM.length; i++) if (typeof q[EV_NUM[i]] === 'number' && isFinite(q[EV_NUM[i]])) ev[EV_NUM[i]] = q[EV_NUM[i]];
+  if (ev.R) ev.R = Math.max(0, Math.min(20, ev.R));
+  if (q.id) ev.id = String(q.id).slice(0, 12); if (q.to) ev.to = String(q.to).slice(0, 40); if (q.b) ev.b = 1;
+  return (ev.k === 'boom' || ev.k === 'nuke') && !(onMap(ev.x) && onMap(ev.z)) ? null : ev;
+}
 function matchLoop(ctx, logger, nk, dispatcher, tick, state, messages) {
   var now = Date.now();
   for (var i = 0; i < messages.length; i++) {
     var m = messages[i], P = state.players[m.sender.userId]; if (!P || P.presence.sessionId !== m.sender.sessionId) continue;
     if (now - P.msgWin > 1000) { P.msgWin = now; P.msgN = 0; } if (++P.msgN > 60) continue; // flood guard
     var raw = str(nk, m.data); if (raw.length > 14000) continue;
-    var q; try { q = JSON.parse(raw || '{}'); } catch (e) { continue; }
-    switch (m.opCode) {
+    var q; try { q = JSON.parse(raw || '{}'); } catch (e) { continue; } if (!q || typeof q !== 'object') continue;
+    try { switch (m.opCode) { // an error that gets out of the match functions closes the room for everyone in it
       case OP.STATE: onState(nk, logger, dispatcher, state, P, q); break;
       case OP.HIT: onHit(nk, logger, dispatcher, state, P, q); break;
       case OP.HP: onOwnHealth(nk, logger, dispatcher, state, P, q); break;
@@ -508,8 +517,8 @@ function matchLoop(ctx, logger, nk, dispatcher, tick, state, messages) {
         P.chatAt = now; send(dispatcher, OP.CHAT_OUT, { u: P.uid, n: P.name, m: text, t: now }); break;
       }
       case OP.FEED: if (q.k === 'busted' || q.k === 'wreck') feedOut(dispatcher, state, q.k, { u: P.uid, a: P.name, b: String(q.b || '').slice(0, 16) }); break;
-      case OP.EVENT: { q.u = P.uid; q.t = now; var o = othersIn(state, P); if (o.length) send(dispatcher, OP.EVENT_OUT, q, o);
-        if ((q.k === 'boom' || q.k === 'nuke') && typeof q.x === 'number' && typeof q.z === 'number') (state.pdBooms || (state.pdBooms = [])).push([q.x, q.z, q.k === 'nuke' ? 900 : Math.min(140, (+q.R || 7) * 6)]); // the room's people run from it (peds.js)
+      case OP.EVENT: { q = cleanEvent(q); if (!q) break; q.u = P.uid; q.t = now; var o = othersIn(state, P); if (o.length) send(dispatcher, OP.EVENT_OUT, q, o);
+        if (q.k === 'boom' || q.k === 'nuke') (state.pdBooms || (state.pdBooms = [])).push([q.x, q.z, q.k === 'nuke' ? 900 : (q.R || 7) * 6]); // the room's people run from it (peds.js)
         break; }
       case OP.RUIN: {
         var idx = q.i | 0; if (idx < 0 || P.g) break; var ru = { i: idx, x: +q.x || 0, z: +q.z || 0, t: now, u: P.uid };
@@ -521,7 +530,7 @@ function matchLoop(ctx, logger, nk, dispatcher, tick, state, messages) {
       case OP.GAME_LEAVE: onGameLeave(nk, logger, dispatcher, state, P); break;
       case OP.GAME_ACT: onGameAct(nk, logger, dispatcher, state, P, q); break;
       default: break;
-    }
+    } } catch (e) { logger.warn('message %s of %s: %s', String(m.opCode), P.uid, e.message || e); }
   }
   // 10 times a second: everyone's latest state to everyone in the same world (the client skips its own)
   var W = {}, n = 0;

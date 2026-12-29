@@ -10,6 +10,7 @@
 //   wear(skin)              swap the player's avatar and look (resolves when loaded)
 //   closet                  { money(), spend(n) -> bool, ach(id) -> bool, level(), wardrobe() -> { owned, look }, persist() }
 //   gfx, setVoices(on), voices(), sens(), setSens(v)
+import { push as pushSave } from '../online/cloud.js';
 import { svg as icon } from './icons.js';
 import { NET, initNet, watchServers, ping, join, cancelJoin, leave, sendChat, on as onNet, serverName, validName, explain, prepare, checkName, hasSession, ACCOUNT } from '../online/net.js';
 import { openAccount } from './account.js';
@@ -204,7 +205,7 @@ function renderAcct() {
     p.innerHTML = `<b>${esc(a.username)}</b>`;
     box.append(p, btn('Switch', () => openAccount('signin', { onDone: renderAcct })), btn('Sign out', async () => {
       if (!confirm('Sign out?')) return;
-      await ACCOUNT.signOut().catch(e => console.warn('[account] sign out', e)); renderAcct();
+      await pushSave(true); await ACCOUNT.signOut().catch(e => console.warn('[account] sign out', e)); renderAcct();
     }));
   } else {
     box.append(btn('Sign in', () => openAccount('signin', { onDone: renderAcct }), !!ACCOUNT.lastName()), btn('Create account', () => openAccount('create', { onDone: renderAcct }), !ACCOUNT.lastName()));

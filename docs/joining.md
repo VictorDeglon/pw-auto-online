@@ -86,6 +86,8 @@ somebody already stood on, being seen first at the wrong place, a link to a serv
 node tools/net/joining.mjs                 # the menus, the network, two or more players: 19 cases, 45 seconds, 2.6 GB (--at-once 3: 73 seconds, less)
 node tools/net/joining.mjs --lat 300       # the same on a slow line: 80 seconds (--at-once 3: 169)
 node tools/net/joining.mjs --only dropped,silent --log --all
+node tools/net/cloudcheck.mjs             # the cloud save: every way one save could be written over another, a second
+node tools/net/roomcheck.mjs              # the room stays open whatever a player sends or the database does, a second
 node tools/net/arrival.mjs --shots         # the real game, frame by frame, with pictures: minutes, 6 to 10 GB
 ```
 

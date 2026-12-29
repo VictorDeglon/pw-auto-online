@@ -17,6 +17,9 @@ update you ship**, and add an entry here at the same time:
   have a floor from the moment you walk up to them.
 - **Roads no longer turn glaring white:** that was a picture that got lost on the way. The game asks for it again now, and goes on in plain grey
   without it.
+- **Your save stays yours:** signing in on another computer brings your account's money, cars and progress and keeps them. When the account and
+  the computer hold different saves, the game asks which one to keep, and nothing is overwritten until you choose. "New game" really starts new.
+- **Nobody can freeze your game from afar:** explosions other players send are never bigger than the game's own.
 
 ## 0.17.0 (2026-12-28) The Long View
 

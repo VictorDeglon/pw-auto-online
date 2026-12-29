@@ -1,6 +1,7 @@
 // The page side of tools/net/joining.mjs: the game's real menus, network code and other-player code with a made-up world
 // (flat ground, one street, stick people) instead of the town. window.G is what the tests look at.
 //   ?rejoin=ms  how long a lost connection is tried for (45 s in the game)
+//   ?cash=n     a save with money in it, and the real cloud save (src/online/cloud.js)
 //   ?build=ms   how long the ground where you arrive takes to be built      ?at=x,z,rot   where this player last was online
 const Q = new URLSearchParams(location.search);
 if (Q.get('at')) { const [x, z, r] = Q.get('at').split(',').map(Number); try { if (!localStorage.getItem('jt-at')) localStorage.setItem('jt-at', JSON.stringify({ x, z, rot: r || 0 })); } catch (e) { } }
@@ -12,6 +13,7 @@ import { HUMANS } from '/src/humans.js';
 import { initRemotes, updateRemotes, clearRemotes, syncRemotes, REMOTES } from '/src/online/remote.js';
 import { initAccount } from '/src/ui/account.js';
 import { COVER } from '/src/ui/cover.js';
+import * as CLOUD from '/src/online/cloud.js';
 const AR = await import('/src/arrival.js').catch(() => null), $ = id => document.getElementById(id); // (no arrival.js: the game as it was, for the numbers before)
 const G = window.G = { NET, ACCOUNT, REMOTES, COVER, running: false, paused: false, online: false, starts: [], notes: [], seen: [], pos: { x: 0, y: 0, z: 0 }, rot: 0, control: false, moved: 0, builds: 0 };
 const HOME = { x: 5, z: 40, rot: Math.PI / 2 }, SOLO = { x: -900, z: 300, rot: 0 }, T = window.__t;
@@ -46,8 +48,11 @@ async function toMenu(scr) { if (ARRIVE) ARRIVE.cancel(); keep(); G.control = fa
 G.toMenu = toMenu; G.keep = keep; G.state = state; G.walk = (dx, dz) => { G.pos.x += dx; G.pos.z += dz; };
 let last = performance.now(); (function loop() { requestAnimationFrame(loop); const now = performance.now(), dt = Math.min(0.05, (now - last) / 1000); last = now; if (ARRIVE && ARRIVE.tick(dt)) return; if (!G.running) return; updateRemotes(dt); scene.updateMatrixWorld(); })();
 setInterval(() => { if (G.running && G.online) sendState(state()); }, 66);
-SHELL.initShell({ THREE, gfx: { id: 'high' }, ready: () => true, state, startOnline, startOffline, toMenu, toMenuScreen: n => SHELL.openScreen(n), wear: async () => true, cheat: () => false, credits() { }, arrive: ARRIVE, gone, playing: () => G.running, resume: () => { SHELL.hideMenu(); G.paused = false; },
+SHELL.initShell({ THREE, gfx: { id: 'high', pick: 'high' }, ready: () => true, state, startOnline, startOffline, toMenu, toMenuScreen: n => SHELL.openScreen(n), wear: async () => true, cheat: () => false, credits() { }, arrive: ARRIVE, gone, playing: () => G.running, resume: () => { SHELL.hideMenu(); G.paused = false; },
   closet: { money: () => 0, spend: () => false, ach: () => false, level: () => 1, wardrobe: () => ({ owned: {}, look: '' }), persist() { } }, blur: () => true, setBlur() { }, voices: () => true, setVoices() { }, fps: () => 60, setFps() { }, notify() { }, look: () => 3, setLook() { }, sens: () => 1, setSens() { }, sky: () => ({}), setSky() { }, weathers: () => [], });
-initAccount({ notify() { }, afterCreate: async () => { }, afterSignIn: async () => { if (Q.get('reload') && !sessionStorage.getItem('jt-reloaded')) { sessionStorage.setItem('jt-reloaded', '1'); location.reload(); await new Promise(() => { }); } } }); // ?reload=1: signing in loads the account's save, which starts the page again (src/online/cloud.js)
+// ?cash=n: this computer has a save with that much money, kept as the game keeps it (index.html, persist); signing in loads the account's, which starts the page again
+const SAVE = 'pw-auto-online-v3'; G.save = store(SAVE) || { money: +(Q.get('cash') || 0) }; G.CLOUD = CLOUD;
+const persist = () => { if (!Q.get('cash') || CLOUD.restarting) return; G.save.savedAt = Date.now(); localStorage.setItem(SAVE, JSON.stringify(G.save)); }; persist(); addEventListener('pagehide', persist);
+initAccount({ notify() { }, afterCreate: async () => { if (Q.get('cash')) await CLOUD.push(true); }, afterSignIn: async () => { if (Q.get('cash')) await CLOUD.afterSignIn(); } });
 $('play').disabled = false; $('play').addEventListener('click', () => startOffline());
 SHELL.bootDone('Welcome to Poway'); G.ready = true;
