@@ -3,7 +3,7 @@
 // two, however fast you turn. It comes in at once when something is in the way and eases back out. In a room it stays in that
 // room; through a door it follows you, from the doorway in. No three.js in here (tools/camera/test.mjs runs it in Node).
 //
-//   const F = createFollow({ cgrid, polys, key, CELL, stamp, treeC, treeDead, treeTop(x, z), ground(x, z, y), ceiling(x, z, y) or null,
+//   const F = createFollow({ cgrid, polys, key, CELL, stamp, treeC, treeDead, trunks(x, z, R, out, n) -> n, ground(x, z, y), ceiling(x, z, y) or null,
 //                            vehicles() -> list, blocked(ox, oy, oz, ux, uy, uz, max) -> metres (what players built), cutAway(P, x, z) })
 //   F.step(dt, o)   o: { x, y, z the feet or the car, eye metres over that, yaw, pitch, dist, side, lift, r, rate, lag, car: true in one,
 //                        mine: the car you're in, aspect, fov, room: null, or { key, lo, hi, same(x, z, y), door metres, slope: true where its
@@ -35,6 +35,7 @@ export function createFollow(w) {
       for (let i = 0; i < b.length; i++) { const P = w.polys[b[i]]; if (P.stamp === st) continue; P.stamp = st; if (P.dead || P.gone || P.maxx < x - R || P.minx > x + R || P.maxz < z - R || P.minz > z + R) continue; L[n++] = P; }
       if (t && w.treeC) for (let i = 0; i < t.length; i++) { const k = t[i], tx = w.treeC[k * 2], tz = w.treeC[k * 2 + 1]; if (Math.abs(tx - x) > R || Math.abs(tz - z) > R || (w.treeDead && w.treeDead.has(k))) continue; T[trees * 2] = tx; T[trees * 2 + 1] = tz; trees++; }
     }
+    if (w.trunks) trees = w.trunks(x, z, R, T, trees);
     const V = w.vehicles ? w.vehicles() : null; if (V) for (let k = 0; k < V.length; k++) { const v = V[k]; if (v === mine || !v.pos || !v.spec) continue; const q = R + v.spec.L / 2; if (Math.abs(v.pos.x - x) < q && Math.abs(v.pos.z - z) < q) C[cars++] = v; }
   }
   const thin = (P, room) => !room && P.maxx - P.minx < THIN && P.maxz - P.minz < THIN; // a post in the open: the camera may look past it, but never stands in it
@@ -56,7 +57,7 @@ export function createFollow(w) {
           if (dg > 1e-9 || dg < -1e-9) { let c = -g / dg, d = (l - g) / dg; if (c > d) { const y = c; c = d; d = y; } if (c > a) a = c; if (d < b) b = d; } else if (g < 0 || g > l) { a = 1; b = 0; }
           if (a <= b && b >= t0) { const t = a > t0 ? a : t0; if (t <= t1 && t <= b && !(t <= 0 && q * dq > 0)) hit = t; } }
         { const B = wx * ux + wz * uz, C = wx * wx + wz * wz - r * r, S = B * B - h2 * C; if (S > 0) { const R = Math.sqrt(S), a = (-B - R) / h2, b = (-B + R) / h2; if (b >= t0) { const t = a > t0 ? a : t0; if (t <= t1 && t <= b && !(t <= 0 && B > 0) && t < hit) hit = t; } } } // its corner
-        if (hit < best && !(P.cut && w.cutAway(P, ox + ux * hit, oz + uz * hit))) best = hit < 0 ? 0 : hit;
+        if (hit < best && !(P.cut && w.cutAway(P, ox + ux * hit, oz + uz * hit)) && !(P.step && w.topAt && oy + uy * hit > w.topAt(P, ox + ux * hit, oz + uz * hit) + r)) best = hit < 0 ? 0 : hit;
       }
     }
     for (let k = 0; k < cars; k++) { const v = C[k]; if (Math.abs(v.speed || 0) > 0.6) continue; const t = box(v, ox, oy, oz, ux, uy, uz, best, r); if (t < best) best = t; } // (one that drives past is only kept out of: clear())

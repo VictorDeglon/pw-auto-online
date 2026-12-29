@@ -100,8 +100,8 @@ export function createFX(o) {
   const lights = [new THREE.PointLight(0xffa040, 0, 60, 2), new THREE.PointLight(0xffd080, 0, 40, 2)];
   for (const l of lights) { l.castShadow = false; scene.add(l); }
   const flashes = [];
-  function flash(x, y, z, power, dur, i = 0) {
-    const L = lights[i]; L.position.set(x, y, z); L.distance = power > 40 ? 120 : 40;
+  function flash(x, y, z, power, dur, i = 0, col = i ? 0xffd080 : 0xffa040) { // col: a lamp that borrows the light brings its own
+    const L = lights[i]; L.color.setHex(col); L.position.set(x, y, z); L.distance = power > 40 ? 120 : 40;
     flashes[i] = { L, p: power, t: 0, dur };
   }
   function stepFlash(dt) {

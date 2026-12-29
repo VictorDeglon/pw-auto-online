@@ -6,6 +6,8 @@
 //   lakeside  boards and porches: a cattle town that has stood in for others in the pictures since 1911
 import DATA from './mains-data.js';
 import { partsFor } from '../old-poway/parts.js';
+import { raise } from '../old-poway/raise.js';
+import { lettered, signs } from './sheets.js';
 import { row } from '../old-poway/shopfronts.js';
 import { vacant } from '../old-poway/lived.js';
 import { cracks, mottle, leaves } from '../old-poway/stains.js';
@@ -50,7 +52,7 @@ function shops(town, b) { const T = TOWN[town], [x0, z0, x1, z1, d, H] = b, w = 
 // ---- places: some fifty metres of one side of a street each
 export const ROWS = Object.entries(DATA).flatMap(([town, G]) => G.map((g, i) => { const m = g.reduce((s, b) => [s[0] + (b[0] + b[2]) / 2 / g.length, s[1] + (b[1] + b[3]) / 2 / g.length], [0, 0]); return { town, id: town + '-' + i, x: Math.round(m[0]), z: Math.round(m[1]), B: g.map(b => ({ b, L: shops(town, b) })) }; }));
 const SPOT = new Map(ROWS.flatMap((R, i) => R.B.map(({ b }, j) => [b, i + j])));
-function* build(C, R) { const P = partsFor(C, R.id), T = TOWN[R.town], X = x => x - C.x, Z = z => z - C.z;
+function* build(C, R) { const P = partsFor(C, R.id), T = TOWN[R.town], X = x => x - C.x, Z = z => z - C.z; P.slow = !C.all; while (!lettered(P)) yield; P.redrawn = true;
   for (const { b, L } of R.B) { const [x0, z0, x1, z1, d, , party, , , walk] = b, r = dice(seed(x0, z0, 5)), p = [X(x0), Z(z0)], q = [X(x1), Z(z1)], w = Math.hypot(q[0] - p[0], q[1] - p[1]), s = L[0], wood = WOOD.has(s.clad), front = walk > 8.5 ? 3.1 : Math.max(2.3, walk); /* (nothing paved within reach: a walk as wide as its step, and earth) */
     const n0 = SPOT.get(b), ghost = d > 9 && !(wood && s.clad === 'shake') && r() < 0.68 ? [0, 1].map(e => party.includes(String(e)) ? null : wallOf(P, R.town, ((n0 + e * 2) % 4 + 0.5) / 4)) : null; // (the long blank walls: one of the town's four, never the same as next door)
     row(P, p, q, L, { d, party, pave: 0.03, hw: s.tall ? 6.9 : 3.9, side: s.clad === 'brick' ? s.col : pick(r, T.walls), sideClad: s.clad === 'brick' ? 'brick' : wood ? (r() < 0.5 ? 'corr' : s.clad) : 'stucco', ...(ghost ? { ghost, sideWin: [] } : { sideWin: d > 9 && r() < 0.6 ? [d * 0.3, d * 0.62] : [] }), bins: r() < 0.6 ? 1 : 0 });
@@ -59,7 +61,7 @@ function* build(C, R) { const P = partsFor(C, R.id), T = TOWN[R.town], X = x => 
       let u = 2 + r() * 5; while (u < w - 2) { const k = r(), v = Math.min(front, 6.4) + (front > 3.4 ? -0.5 : walk > 8.5 ? 0.5 : 1.3); if (k < 0.34) P.streetLamp(u, v + 0.3, 0, { arms: k < 0.12 ? 2 : 1 }); else if (k < 0.56 && front > 3.6) P.bench(u, v - 0.5, Math.PI, { peel: 0.22, col: pick(r, [0x6a4a30, 0x4f5f4a, 0x7a5a3c]) }); else if (k < 0.7) P.trash(u, v); u += 7 + r() * 8; }
       let a = 0; const sum = L.reduce((t, q) => t + q.w, 0); for (const q of L) { const l = w * q.w / sum; if (q.shut) P.at(a, P.gy(a + l / 2, 1.2) + 0.065, 0, 0, () => vacant(P, 0.38, l - 0.38, 2.95, { glass: -0.09, open: 1 })); a += l; } });
     yield; }
-  P.done({ near: 55, main: 165 }); }
+  yield* P.finish({ near: 55, main: 165 }); if (!globalThis.process?.versions?.node) signs(C); }
 export const SKIPS = ROWS.flatMap(R => R.B.map(({ b }) => [b[7], b[8]]));
 export const skip = (flat, x, z) => SKIPS.some(m => Math.abs(m[0] - x) < 0.6 && Math.abs(m[1] - z) < 0.6) ? 'solid' : false;
 // the ground each stands on, with what is paved before it
@@ -70,6 +72,6 @@ export const onMain = (x, z) => BOXES.some(b => x >= b[0] && x < b[2] && z >= b[
 // trees in the walk, at the curb, a different stride each time; set by hand where the game would clear a wild plant away
 export const TREES = ROWS.flatMap(R => R.B.flatMap(({ b }) => { const [x0, z0, x1, z1, , , , , , walk] = b, T = TOWN[R.town], l = Math.hypot(x1 - x0, z1 - z0), r = dice(seed(x1, z1, 9)), ux = (x1 - x0) / l, uz = (z1 - z0) / l, out = []; let u = 2 + r() * T.gap * 0.7; while (u < l - 1) { const v = Math.max(2.9, (walk > 8.5 ? 3.4 : walk) + 1.5) + r() * 0.4, sp = pick(r, T.trees); out.push([sp, x0 + ux * u - uz * v, z0 + uz * u + ux * v, { citrus: 3.4, olive: 5.4, oldpepper: 9.5, cottonwood: 12, plane: 9.5, jacaranda: 7.5 }[sp] * (0.85 + r() * 0.35) || 7 + r() * 2.6]); u += T.gap * (0.75 + r() * 0.6); } return out; }));
 export const plants = add => { for (const t of TREES) add(t[0], t[1], t[2], t[3], { med: true }); };
-const mark = (id, x, z, r, fn, near = 90) => ({ id, x, z, r, near: r + 30, build(C) { const P = partsFor(C, id); fn(P); P.done({ near, main: 260 }); } });
+const mark = (id, x, z, r, fn, near = 90) => ({ id, x, z, r, near: r + 30, build: C => raise(C, id, [fn], { near, main: 260 }) });
 export const PLACES = [...ROWS.map(R => ({ id: R.id, x: R.x, z: R.z, r: 420, near: 450, build(C) { return build(C, R); } })),
   mark('big-lemon', 385, 24044, 420, lemon), mark('arch-elcajon', 6752, 18244.6, 700, arch, 140), mark('sign-lakeside', 10590.4, 11190, 600, overhead, 120), mark('clock-lamesa', 1457.8, 21570.3, 300, clock)];

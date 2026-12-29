@@ -77,7 +77,7 @@ export function createOuter(E) {
   const coast = () => E.coast ? E.coast() : null; // the shore's own land (src/world/towns/coast/hookup.js): beaches, cliffs, the sea's bed
   O.rawAt = (x, z) => { const t = tileOf(x, z); return t && t.hN ? gridAt(t, t.hN, x, z) : null; };
   O.terrainAt = (x, z) => { const h = O.rawAt(x, z), S = h === null ? null : coast(); return S ? S.land(x, z, h) : h; };
-  O.meshAt = (x, z) => { const t = tileOf(x, z), m = t && t.fine ? fineAt(t.fine, HC, x - t.x0, z - t.z0) : t && t.hM ? gridAt(t, t.hM, x, z) : null, S = m === null ? null : coast(); return S ? S.stand(x, z, m, gridAt(t, t.hN, x, z)) : m; };
+  O.meshAt = (x, z, feet = false) => { const t = tileOf(x, z), m = t && t.fine ? fineAt(t.fine, HC, x - t.x0, z - t.z0) : t && t.hM ? gridAt(t, t.hM, x, z) : null, S = m === null ? null : coast(); return S ? S.stand(x, z, m, gridAt(t, t.hN, x, z), feet === true) : m; };
   // the natural ground for the road profiles: null where it's an outer tile whose data isn't here yet (the core's coarse
   // fallback is tens of metres off out there; src/world/roadsurface.js makes such a profile provisional instead)
   const natural = (x, z) => { const h = O.terrainAt(x, z); return h !== null ? h : E.inCorePhoto(x, z, 2) || !O.has(Math.floor(x / T), Math.floor(z / T)) ? E.coreTerrainAt(x, z) : null; };
@@ -90,6 +90,8 @@ export function createOuter(E) {
   O.slopeAt = (x, z, out) => { const t = tileOf(x, z); return !!(t && t.fine) && fineSlope(t.fine, HC, x - t.x0, z - t.z0, out); }; // which way the ground there faces
   O.deckOf = (rs, ri, x, z, out) => rs.deckOf(ri, x, z, natural, out);
   O.apronAt = (x, z, lotAt) => { const t = tileOf(x, z); return t && t.rs && t.fine ? t.rs.apronAt(x, z, natural, O.meshAt, lotAt) : null; }; // the graded strip beside a road, over the ground's mesh
+  O.medianTop = (x, z) => { const t = tileOf(x, z); if (!t || !t.built || !t.rs || !t.flat) return null; const M = t.mids && t.mids.medians === t.flat ? t.mids : (t.mids = Object.assign(Object.create(t.rs), { medians: t.flat, _mg: null })); return M.medianTop(x, z, O.surfaceAt, true); }; // the ground between two carriageways, as it was paved
+  O.fillTop = (x, z) => { const t = tileOf(x, z); return t && t.built && t.rs ? t.rs.fillTop(x, z, O.surfaceAt, true) : null; };
   O.edgeAt = (x, z) => { const t = tileOf(x, z); if (!t || !t.built || !t.rs) return null; const rs = t.rs, q = rs.query(x, z, {}); return q && rs.roads[q.road][1] <= 5 ? { d: q.d - rs.hw(q.road, q.s), t: rs.roads[q.road][1], curb: !!rs.curb[q.road], deck: !!(rs.spans && rs.spans[q.road] && rs.inSpan(q.road, q.s, 1)) } : null; }; // how far off the nearest road's asphalt, and which kind of road (src/world/verge.js)
   O.curbAt = (x, z) => { const t = tileOf(x, z); if (!t || !t.rs) return false; const q = t.rs.query(x, z, {}); return !!(q && t.rs.curb[q.road]); }; // a town street here?
   O.loadedAt = (x, z) => { const t = tileOf(x, z); return !!(t && t.ready); };
@@ -253,6 +255,7 @@ export function createOuter(E) {
     t.phase = 'ground'; yield* fineGround(t, { HN, HC, natural, core: (x, z) => E.inCorePhoto(x, z, -1) ? E.coreMeshAt(x, z) : null, due, post: coast() && coast().tile(t.x0, t.z0, T) ? (x, z, half) => { const h = O.rawAt(x, z); return h === null ? null : coast().post(x, z, h, half); } : null });
     const d = t.d, g = new THREE.Group(), C = T / SUB; t.group = g; t.phase = 'terrain'; g.matrixAutoUpdate = false; // static: matrices once, not every frame
     const subs = []; for (let b = 0; b < SUB; b++) for (let a = 0; a < SUB; a++) { const cx = t.x0 + (a + 0.5) * C, cz = t.z0 + (b + 0.5) * C, sg = new THREE.Group(); sg.matrixAutoUpdate = false; g.add(sg); subs.push({ cx, cz, ch: E.newChunk(cx, cz), group: sg, near: null, sh: null }); }
+    if (E.banks) { E.banks.drop(t.banks); t.banks = E.banks.keep(); for (const s of subs) s.ch.banks = t.banks; } // (feet read the banks beside its streets as they are drawn: src/world/banks.js)
     let own = null; const ch = (x, z) => own || subs[Math.min(SUB - 1, Math.max(0, Math.floor((z - t.z0) / C))) * SUB + Math.min(SUB - 1, Math.max(0, Math.floor((x - t.x0) / C)))].ch; // the chunk sink: the piece under (x, z)
     // while this tile's builders run: meshes go to its pieces, and anything solid waits (t.pend) until it's drawn
     t.pend = []; const on = () => { E.setSink(ch, t.tint, t.phase === 'roads' ? O.epoch + 1 : 0); E.holdPolys(t.pend); }, off = () => { E.setSink(null); E.holdPolys(null); };
@@ -285,7 +288,7 @@ export function createOuter(E) {
     let n = 0;
     for (const e of t.edges) {
       const rd = t.rs ? { rs: t.rs, ri: n } : null; // its walk, curb and junction cuts: the tile's road surface (own roads come first there)
-      if (E.longRoad && E.longRoad(e.p)) { const m = (e.p.length >> 2) * 2, sg = new THREE.Group(); sg.matrixAutoUpdate = false; g.add(sg); subs.push({ cx: e.p[m], cz: e.p[m + 1], reach: E.reachOf(e.p), ch: own = E.newChunk(e.p[m], e.p[m + 1]), group: sg, near: null, sh: null }); } // (a long one: a piece of its own, by its own distance)
+      if (E.longRoad && E.longRoad(e.p)) { const m = (e.p.length >> 2) * 2, sg = new THREE.Group(); sg.matrixAutoUpdate = false; g.add(sg); subs.push({ cx: e.p[m], cz: e.p[m + 1], reach: E.reachOf(e.p), ch: own = Object.assign(E.newChunk(e.p[m], e.p[m + 1]), { banks: t.banks }), group: sg, near: null, sh: null }); } // (a long one: a piece of its own, by its own distance)
       if (E.paveRoadSteps) { for (const _ of E.paveRoadSteps(e.t, e.w, densify(e.p, 3), rd)) if (due()) { off(); yield; on(); } } // a long road pauses part way
       else E.paveRoad(e.t, e.w, densify(e.p, 3), rd);
       own = null; E.mapRoad(e);
@@ -294,7 +297,7 @@ export function createOuter(E) {
     if (E.paveCorner && t.rs && t.rs.corners) for (const c of t.rs.corners) { // the curb returns of the junctions in this tile
       if (c.x < t.x0 || c.x >= t.x0 + T || c.z < t.z0 || c.z >= t.z0 + T) continue; E.paveCorner(c); if (due()) { off(); yield; on(); } }
     if (E.paveMedian && t.rs && t.rs.medians) for (const m of t.rs.medians) { // the medians whose middle is in this tile
-      const k = (m.L.length >> 2) * 2, x = m.L[k], z = m.L[k + 1]; if (x < t.x0 || x >= t.x0 + T || z < t.z0 || z >= t.z0 + T) continue; for (const p of flatParts(m, (x, z) => O.surfaceAt(x, z))) E.paveMedian(p); if (due()) { off(); yield; on(); } }
+      const k = (m.L.length >> 2) * 2, x = m.L[k], z = m.L[k + 1]; if (x < t.x0 || x >= t.x0 + T || z < t.z0 || z >= t.z0 + T) continue; for (const p of flatParts(m, (x, z) => O.surfaceAt(x, z))) { (t.flat ||= []).push(p); E.paveMedian(p); } if (due()) { off(); yield; on(); } }
     if (E.paveFill && t.rs && t.rs.fills) for (const f of t.rs.fills) { const s = f[f.length >> 1], x = (s[0] + s[2]) / 2, z = (s[1] + s[3]) / 2; if (x < t.x0 || x >= t.x0 + T || z < t.z0 || z >= t.z0 + T) continue; E.paveFill(f); if (due()) { off(); yield; on(); } } // and the asphalt across them
     off();
     t.phase = 'graph'; for (const _ of E.addEdges(t.edges.filter(e => e.t <= 6), t, due)) yield;
@@ -370,11 +373,12 @@ export function createOuter(E) {
       if (t.partial) { t.polys = [t.polys[0], E.polyCount()]; t.bld = [t.bld[0], E.bldCount()]; }
     }
     if (E.dropPiece && t.subs) for (const sb of t.subs) E.dropPiece(sb);
+    if (E.banks) { E.banks.drop(t.banks); t.banks = null; }
     for (const G of [t.group, t.staging]) if (G) { E.scene.remove(G); G.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
     if (t.mat) t.mat.dispose(); if (t.signMat) { t.signMat.map.dispose(); t.signMat.dispose(); t.signMat = null; } if (t.photo) { t.photo.dispose(); E.mapPhoto(t, null); }
     E.dropPolys(t.polys); E.dropBuildings(t.bld);
     if (t.props) E.dropKit(t.props); if (t.trees && E.dropTrees) E.dropTrees(t.trees);
-    t.group = null; t.staging = null; t.terrain = null; t.terrains = null; t.subs = null; t.built = false; t.photo = null; t.mat = null; t.props = null; t.trees = null; t.polys = [0, 0]; t.bld = [0, 0];
+    t.group = null; t.staging = null; t.terrain = null; t.terrains = null; t.subs = null; t.flat = t.mids = null; t.built = false; t.photo = null; t.mat = null; t.props = null; t.trees = null; t.polys = [0, 0]; t.bld = [0, 0];
   }
   O.rebuildAll = () => { for (const t of [...O.tiles.values()]) unload(t); }; // after a lost graphics context: the tiles' vertices were only on the card
   function unload(t) { unbuild(t); O.tiles.delete(t.k); t.rs = null; t.hN = t.hM = null; t.fine = null; t.d = null; }

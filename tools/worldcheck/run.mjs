@@ -9,12 +9,15 @@
 //   node tools/worldcheck/run.mjs --full               every chunk (an hour or more without a GPU)
 //   node tools/worldcheck/run.mjs --at 1200,-300       one spot in detail, plus screenshots of what it finds there
 //   node tools/worldcheck/run.mjs --only roads,plants  just some checks (see check.js CHECKS)
+//   node tools/worldcheck/run.mjs --only stand         do you stand on, and bump into, what you see: twelve places in every town, about forty minutes (--at X,Z: one)
 //   node tools/worldcheck/run.mjs --add "1042,-4399;-4593,1884"   the sample plus the chunks round these spots
 //   node tools/worldcheck/run.mjs --repl 9229          load the world and keep it: POST JavaScript to
-//                                                      http://127.0.0.1:9229/ and get the result back (for probing)
+//                                                      http://127.0.0.1:9229/ and get the result back (for probing);
+//                                                      POST profile:20 for where the next 20 seconds went, by function
 // Options: --chrome <path> (or WORLDCHECK_CHROME), --gpu (use the GPU; default is SwiftShader, the same everywhere),
 //   --out <dir>, --url <base> (check a running server instead of starting one), --overlay <dir> (files served in
 //   place of the repo's, same paths: the game as it was, checked by today's checker), --gfx <preset> (default medium),
+//   --tex 512 (three shrinks every picture to that: two GB less; the hills' gullies are left out),
 //   --timeout <minutes> (default 90), --sample <n>, --seed <n>, --shots (screenshots of the worst spots),
 //   --shots-at "x,z[,yaw,pitch,dist,name];..." (screenshots of these views too, named), --quiet.
 // Exit code: 0 clean, 1 findings over the thresholds in check.js (GATE), 2 the checker itself failed.
@@ -84,19 +87,21 @@ async function main() {
     await cdp.send('Runtime.enable', {}, S); await cdp.send('Page.enable', {}, S);
     await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false }, S);
     const url = `${base}index.html?nk=firebase&audit&packs=0&gfx=${opt('gfx', 'medium')}&worldcheck`;
+    await cdp.send('Page.addScriptToEvaluateOnNewDocument', { source: (opt('tex') ? `{ const P = WebGL2RenderingContext.prototype, g = P.getParameter; P.getParameter = function (k) { return k === 3379 ? ${+opt('tex')} : g.call(this, k); }; }\n` : '') + `addEventListener('webglcontextlost', e => { window.__glLost = (window.__glLost || 0) + 1; const m = document.getElementById('loadmsg'); console.error('the graphics context was lost at "' + (m ? m.textContent : '') + '": ' + (e.statusMessage || 'no reason given')); }, true)` }, S);
     log('loading', url); const t0 = Date.now();
     await cdp.send('Page.navigate', { url }, S);
-    // the loading screen says Ready (src/ui/shell.js bootDone) once the world is built
+    // the page marks pao:ready once the world is built (the menu opens before that)
     for (let last = '', since = Date.now();;) {
       await new Promise(r => setTimeout(r, 2000));
-      const s = await ev(`(() => { const g = document.getElementById('bootgo'), m = document.getElementById('loadmsg'); return { ready: !!(window.__gtp && g && !g.hidden), msg: m ? m.textContent : '' }; })()`).catch(() => ({ ready: false, msg: '…' }));
+      const s = await ev(`(() => { const m = document.getElementById('loadmsg'); return { ready: !!window.__gtp && performance.getEntriesByName('pao:ready').length > 0, msg: m ? m.textContent : '' }; })()`).catch(() => ({ ready: false, msg: '…' }));
       if (s.msg !== last) { log('  ', s.msg); last = s.msg; since = Date.now(); }
       else if (Date.now() - since > 5 * 60e3) throw new Error('loading stalled for five minutes at: ' + s.msg + (pageErr ? ' (page error: ' + pageErr + ')' : ''));
       if (s.ready) break;
       if (/Stopped/.test(await ev(`(document.querySelector('#boot .boot-label') || {}).textContent || ''`).catch(() => ''))) throw new Error('the game stopped loading: ' + s.msg);
     }
     log(`world ready in ${Math.round((Date.now() - t0) / 1000)} s`);
-    if (opt('repl')) return await repl(+opt('repl'), ev, cdp, S);
+    if (await ev(`__gtp.renderer.getContext().isContextLost()`)) throw new Error('the graphics context was lost while loading: nothing drawn could be measured. The browser said: ' + errTail.split('\n').filter(l => /gpu|gl|vulkan|context|memory/i.test(l)).slice(-12).join('\n'));
+    if (opt('repl')) return await repl(+opt('repl'), ev, (m, p) => cdp.send(m, p || {}, S));
     const opts = { full: flag('full'), sample: +opt('sample', 0) || undefined, seed: opt('seed') !== undefined ? +opt('seed') : undefined, only: opt('only') ? opt('only').split(',') : undefined,
       at: opt('at') ? opt('at').split(',').map(Number) : undefined, add: opt('add') ? opt('add').split(';').map(p => p.split(',').map(Number)) : undefined, shots: flag('shots') || !!opt('at') };
     const rep = await ev(`import('/tools/worldcheck/check.js').then(m => m.run(${JSON.stringify(opts)}))`);
@@ -112,10 +117,15 @@ async function main() {
 }
 
 // keep the loaded world and evaluate whatever is POSTed (127.0.0.1 only), for probing while writing checks
-function repl(port, ev) {
+async function profile(send, s) { // the functions that took the most time themselves, in ms
+  await send('Profiler.enable'); await send('Profiler.setSamplingInterval', { interval: 1000 }); await send('Profiler.start'); await new Promise(r => setTimeout(r, s * 1000)); const { profile: p } = await send('Profiler.stop');
+  const at = new Map(p.nodes.map(n => [n.id, n])), t = {}; p.samples.forEach((id, i) => { const c = at.get(id).callFrame, k = `${c.functionName || '(anonymous)'} ${c.url.split('/').pop()}:${c.lineNumber + 1}`; t[k] = (t[k] || 0) + p.timeDeltas[i] / 1000; });
+  return Object.entries(t).sort((a, b) => b[1] - a[1]).slice(0, 40).map(([k, v]) => Math.round(v) + ' ' + k);
+}
+function repl(port, ev, send) {
   return new Promise(() => {
     http.createServer((req, res) => { let b = ''; req.on('data', d => b += d); req.on('end', async () => {
-      try { const v = await ev(b); res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(v === undefined ? null : v, null, 1)); }
+      try { const v = b.startsWith('profile:') ? await profile(send, +b.slice(8)) : await ev(b); res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(v === undefined ? null : v, null, 1)); }
       catch (e) { res.writeHead(500).end(String(e.message)); } }); }).listen(port, '127.0.0.1', () => log(`repl on http://127.0.0.1:${port}/ (POST JavaScript; Ctrl-C to stop)`));
   });
 }

@@ -66,6 +66,8 @@ export async function buildCoverMap(THREE, opts) {
     ly.fillStyle = ly.strokeStyle = lawnYard(cx, cz) ? 'rgb(255,0,0)' : 'rgb(110,0,0)'; // ~6 in 10 yards are lawn
     ly.beginPath(); ly.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) ly.lineTo(p[i], p[i + 1]); ly.closePath(); ly.stroke(); ly.fill();
   }
+  ly.strokeStyle = 'rgb(255,0,0)'; ly.lineWidth = 32; for (const a of opts.areas) if (a[0] === 2 && keptAt(a[1][0], a[1][1])) { const p = a[1]; if (opts.noYard && opts.noYard(p[0], p[1])) continue; // and round their parking lots, where no building is near: tall straw stood along the curbs
+    ly.beginPath(); ly.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) ly.lineTo(p[i], p[i + 1]); ly.closePath(); ly.stroke(); }
   ly.globalCompositeOperation = 'lighter'; ly.fillStyle = 'rgb(0,255,0)';
   for (const a of opts.areas) if (a[0] === 1 || a[0] === 3) { const p = a[1]; ly.beginPath(); ly.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) ly.lineTo(p[i], p[i + 1]); ly.closePath(); ly.fill(); }
   await slice(); const Y = ly.getImageData(0, 0, W, H).data; await slice();

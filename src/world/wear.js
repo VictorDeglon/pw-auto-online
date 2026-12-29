@@ -3,6 +3,7 @@
 // costs a texture read or two, and it fades with distance by itself.
 //   WEAR            GLSL: put it in the fragment shader's head; the material needs the uniform uWear (S.T.wear.c)
 //     wCrack(m, tile, amt)   m: metres on the surface; amt 0..1: how much of it has cracked. x: the open crack, y: the dirt round it
+//     wHair(m, tile, amt)    a wall's cracks, thin
 //     wCraze(m, tile, amt)   the same for small plates
 //     wFlake(m, tile)        0..1, evenly spread: chip where it's under the share you want gone
 //     wUnder(k, deep, n)     what a chip shows: k 0 stucco (scratch coat, then brown coat), 1 wood, 2 brick or block, 3 metal
@@ -34,6 +35,8 @@ vec2 wCrack(vec2 m, float tile, float amt) {
   return wLines(t * (1.0 - 0.8 * s * (1.0 - s) * 4.0 * 0.5), far, amt, wWave(m * 1.3));
 }
 vec2 wCraze(vec2 m, float tile, float amt) { vec2 q = m / tile; float far = wFar(q); return wLines(texture2D(uWear, q).g, far, amt, wWave(m + 7.0)); }
+// a wall's cracks: a hair to a few millimetres wide, never a gap (x: the line, y: the damp and dust that have crept out of it)
+vec2 wHair(vec2 m, float tile, float amt) { vec2 q = m / tile; float far = wFar(q), n = wWave(m * 1.3), on = smoothstep(0.0, 0.3, amt * 1.3 - n), t = texture2D(uWear, q).r, th = 0.955 - 0.05 * amt + (1.0 - on) * 0.12; return vec2(smoothstep(th - 0.05, th + 0.03, t) / (1.0 + 0.55 * far), smoothstep(th - 0.36, th, t) * 0.4 / (1.0 + 0.6 * far)) * step(0.004, on); }
 float wPit = 0.0;
 vec3 wHole(vec2 m, float tile, vec2 away, float sl, vec2 sun, vec3 c) {
   vec2 e = away * tile / 800.0, a = (m + e) / tile, b = (m - e) / tile; bool s = wWave(m.yx * 1.7 + 4.0) > 0.5; if (s) { a = vec2(-a.y, a.x) * 0.87 + 0.31; b = vec2(-b.y, b.x) * 0.87 + 0.31; }

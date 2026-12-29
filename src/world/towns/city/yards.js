@@ -17,6 +17,9 @@ const Q = {
 // what stands in front, and lives: shade trees that need no water, palms, the lemon by the door
 const HARDY = ['pepper', 'olive', 'palm_fan', 'palm_fan', 'palm_queen', 'jacaranda', 'citrus', 'crape'], KEEN = ['olive', 'crape', 'citrus', 'palm_queen', 'olive', 'sapling', 'jacaranda', 'palm_date'], SOUTH = ['citrus', 'pepper', 'palm_fan', 'olive', 'citrus'];
 const pick = (L, u) => { let s = 0; for (const v of L) s += v; u *= s; for (let i = 0; i < L.length; i++) if ((u -= L[i]) <= 0) return i; return 0; };
+// how much has piled up round the houses of a street (src/world/streetjunk.js): 0 nothing out of place .. 1 a street its own people are still building
+const MESS = { victorian: 0.42, crafts: 0.3, spanish20: 0.2, heights: 0.75, worker: 0.75, postwar: 0.5, sixties: 0.36, seventies: 0.26, nineties: 0.12, two: 0.06, clemente: 0.1, grove: 0.55, estates: 0.05, oldtown: 0.55, adobe: 0.2, flats: 0.35, towers: 0.35, works: 0.88, mex: 1, plan: 0.92 };
+export const mess = (x, z) => MESS[eraOf(x, z)] ?? null;
 let P = null, waiting = []; const had = new Set();
 const lay = L => { let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (const [p, r, k, o] of L) { P.brush(p, r, k, o); for (let i = 0; i < p.length; i += 2) { a = Math.min(a, p[i] - r); c = Math.max(c, p[i] + r); b = Math.min(b, p[i + 1] - r); d = Math.max(d, p[i + 1] + r); } } if (P.touch) P.touch(a, b, c, d); else if (P.redo && P.tex && L.length) again(a, b, c, d); };
 // (what was already painted there is painted again, a street at a time: a tile brings some hundred yards in one go)

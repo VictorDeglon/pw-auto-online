@@ -19,7 +19,7 @@ export function pageCode(WANT, STUBS = [], patches = []) {
   for (const l of src.split('\n').flatMap(l => /^import .*;\s*import /.test(l) ? l.split(/;\s*(?=import )/) : /^(let|const) \w+ = [^;'"`(){}[\]]*;\s*(const|let) /.test(l) ? [l.slice(0, l.indexOf(';') + 1), l.slice(l.indexOf(';') + 1).trim()] : [l])) {
     const im = l.match(/^import\s+(.+?)\s+from\s+'([^']+)'/); if (im) { end(); const from = im[2], s = im[1]; if (/^\*\s+as\s+/.test(s)) imp.set(s.replace(/^\*\s+as\s+/, ''), { from, all: true }); else for (const q of s.replace(/[{}]/g, '').split(',')) { const [a, b] = q.trim().split(/\s+as\s+/); if (a) imp.set(b || a, { from, name: a }); }
       const rest = l.slice(im[0].length).replace(/^\s*;\s*/, ''); if (/^(const|let) /.test(rest)) blocks.push(rest); continue; }
-    if (/^(async function|function|class|const|let)\b/.test(l)) { end(); cur = [l]; if (/^(const|let) .*;(\s*\/\/.*)?$/.test(l) || /^(async )?function.*\}\s*(\/\/.*)?$/.test(l) || /^class .*\}\s*$/.test(l)) end(); }
+    if (/^(async function|function|class|const|let)\b/.test(l)) { end(); cur = [l]; if (/^(const|let) .*;(\s*\/\/.*)?$/.test(l) && l.split('{').length <= l.split('}').length || /^(async )?function.*\}\s*(\/\/.*)?$/.test(l) || /^class .*\}\s*$/.test(l)) end(); }
     else if (cur && /^\s|^[}\])]|^$/.test(l)) { cur.push(l); if (/^[}\])]/.test(l)) end(); } else end();
   } end();
   blocks.forEach((b, bi) => { let m = b.match(/^(?:async function|function|class)\s*\*?\s*(\w+)/); if (m) { byName.set(m[1], bi); return; }

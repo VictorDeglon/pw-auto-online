@@ -117,6 +117,8 @@ export function planTapers(roads, signals) {
   for (const c of at.values()) { const seen = new Set(), P = [], x = roads[c[0].i][3], k0 = c[0].e ? x.length - 2 : 0, light = !!lit && lit.has(Math.floor(x[k0] / 12) * 1e5 + Math.floor(x[k0 + 1] / 12));
     // at a junction with a street of about its own rank (or a signal) a street keeps its full width up to the stop line, and changes across the junction
     const across = (A, B) => { const t = Math.min(roads[A.i][1], roads[B.i][1]); return [...c, ...(c.mid || [])].some(q => q !== A && q !== B && Math.abs(q.dx * A.dx + q.dz * A.dz) < 0.75 && !(roads[q.i].x.link) && (light || (roads[q.i][1] <= 3 && roads[q.i][1] <= t + 1))); };
+    // (a T: past it the narrower piece starts as wide as the other and draws in. On the side with no street there is no corner to hide the step: the asphalt stopped square, 40 cm over the dirt)
+    const plain = (A, B) => { let s = 0; for (const q of c) if (q !== A && q !== B && !roads[q.i].x.link && Math.abs(q.dx * A.dx + q.dz * A.dz) < 0.75) s |= A.dx * q.dz - A.dz * q.dx > 0 ? 1 : 2; return s !== 3 && !(c.mid || []).some(q => q.i !== A.i && q.i !== B.i); };
     // one road that parts into two carriageways: each starts as wide as the whole road and draws in, so the curbs run on without a step
     for (let a = 0; a < c.length; a++) { const A = roads[c[a].i]; if (A.x.o) continue; const q = c.map((_, b) => b).filter(b => roads[c[b].i].x.o && !roads[c[b].i].x.link && -(c[a].dx * c[b].dx + c[a].dz * c[b].dz) > 0.6), i = q.filter(b => c[b].e === 1), o = q.filter(b => c[b].e === 0); if (i.length !== 1 || o.length !== 1) continue;
       for (const b of [a, i[0], o[0]]) seen.add(b); if (!across(c[a], c[i[0]])) for (const b of [i[0], o[0]]) { const dw = (roads[c[b].i][2] - A[2]) / 2; if (Math.abs(dw) > 0.05) taper(c[b], dw, c[a]); } }
@@ -126,7 +128,11 @@ export function planTapers(roads, signals) {
     for (const [, a, b] of P) { if (seen.has(a) || seen.has(b)) continue; seen.add(a); seen.add(b); const A = roads[c[a].i], B = roads[c[b].i], dw = (A[2] - B[2]) / 2;
       for (const [p, q] of [[a, b], [b, a]]) roads[c[p].i][c[p].e ? 'j1' : 'j0'] = c[p].e ? [c[q].sx, c[q].sz] : [-c[q].sx, -c[q].sz]; // (the way the next piece runs: both end on the same line across the street, so there's no crack between them)
       for (const [p, q, r] of [[a, b, A], [b, a, B]]) { const o = roads[c[q].i]; if (r.x.pk && o.x.pk && c[p].e === 0 && c[q].e === 1) r.x = { ...r.x, back: null, pk: { ...r.x.pk, from: o.x.pk.n * o.x.pk.w } }; } // a turn lane carried on from the piece before: it's open already
-      if (Math.abs(dw) < 0.05 || across(c[a], c[b])) continue; if (dw > 0) taper(c[a], dw, c[b]); else taper(c[b], -dw, c[a]); } }
+      if (Math.abs(dw) < 0.05) continue; if (across(c[a], c[b])) { if (Math.abs(dw) > 1.5 && !A.x.o && plain(c[a], c[b])) { if (dw > 0) taper(c[b], -dw, c[a]); else taper(c[a], dw, c[b]); } continue; }
+      if (dw > 0) taper(c[a], dw, c[b]); else taper(c[b], -dw, c[a]); } }
+  // a lane or a drive in two pieces: both end on the same line across it too, or the ground beside it stopped square at each and left a notch up to a metre deep outside the bend
+  const L6 = new Map(); roads.forEach((r, i) => { if (!r || r[1] !== 6 || !r[3] || r[3].length < 4) return; const p = r[3], m = p.length; r.j0 = r.j1 = null; for (const e of [0, 1]) { const k = e ? m - 2 : 0, b = e ? k - 2 : 2, q = key(p[k], p[k + 1]), l = Math.hypot(p[b] - p[k], p[b + 1] - p[k + 1]) || 1; let c = L6.get(q); if (!c) L6.set(q, c = []); c.push({ i, e, x: (p[b] - p[k]) / l, z: (p[b + 1] - p[k + 1]) / l }); } });
+  for (const [q, c] of L6) { if (c.length !== 2 || c[0].i === c[1].i || at.has(q)) continue; const [a, b] = c; if (a.x * b.x + a.z * b.z > 0.2) continue; for (const [u, v] of [[a, b], [b, a]]) roads[u.i][u.e ? 'j1' : 'j0'] = u.e ? [v.x, v.z] : [-v.x, -v.z]; }
   return n;
 }
 // where line k of the road's section (its usual offset o) runs s metres along: from the next piece's own line, over the taper. null: it isn't painted there yet
@@ -204,7 +210,16 @@ export function applyLanes(D, R, { clear, density }) {
   const edge = i => { const v = er[i]; if (!(v >= 0)) return null; const r = D.roads[v >> 1]; return r.x ? [v & 1 ? turned(r.x) : r.x, r[2], r] : null; };
   const bans = R.bans.map(([f, n, g, k]) => [moved.get(f * 131072 + n) ?? f, n, moved.get(g * 131072 + n) ?? g, k]);
   for (const k of ['stops', 'yields', 'signals', 'meters', 'crossings', 'bumps', 'speeds']) D[k] = R[k];
+  lotLanes(D);
   return { edge, bans, stats, nR, nE };
+}
+// the lanes that lie in a parking lot for most of their length: r.lot = 1 (they keep to the lot's own ground: roadsurface.js _smooth)
+function lotLanes(D) {
+  const G = new Map(), key = (x, z) => Math.floor(x / 64) * 100003 + Math.floor(z / 64);
+  for (const a of D.areas || []) { if (a[0] !== 2) continue; const q = a[1]; let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let i = 0; i < q.length; i += 2) { x0 = Math.min(x0, q[i]); x1 = Math.max(x1, q[i]); z0 = Math.min(z0, q[i + 1]); z1 = Math.max(z1, q[i + 1]); }
+    for (let x = Math.floor(x0 / 64); x <= Math.floor(x1 / 64); x++) for (let z = Math.floor(z0 / 64); z <= Math.floor(z1 / 64); z++) { const k = x * 100003 + z; let l = G.get(k); if (!l) G.set(k, l = []); l.push(q); } }
+  const inLot = (x, z) => { const l = G.get(key(x, z)); return !!l && l.some(q => { let n = false; for (let i = 0, j = q.length - 2; i < q.length; j = i, i += 2) if (q[i + 1] > z !== q[j + 1] > z && x < (q[j] - q[i]) * (z - q[i + 1]) / (q[j + 1] - q[i + 1]) + q[i]) n = !n; return n; }); };
+  for (const r of D.roads) { if (r[1] !== 6) continue; const p = r[3]; let L = 0, on = 0; for (let k = 2; k < p.length; k += 2) { const dx = p[k] - p[k - 2], dz = p[k + 1] - p[k - 1], l = Math.hypot(dx, dz), m = Math.max(1, Math.round(l / 6)); L += l; for (let a = 0; a < m; a++) { const t = (a + 0.5) / m; if (inLot(p[k - 2] + dx * t, p[k - 1] + dz * t)) on += l / m; } } if (L && on > L / 2) r.lot = 1; }
 }
 // A divided road's half drawn aside (isl: { road: [[metres along it, metres to its right], ...] }), its traffic's lines and the points they join at with it. Nothing moves at a crossing, a bridge or an end.
 export function bowApart(D, isl, er) {
