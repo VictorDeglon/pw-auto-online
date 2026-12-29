@@ -1,6 +1,6 @@
 // The ring's lamps: the ones the rest of the town has (src/world/lampwork.js), and three more made the same way, for a place built in a yard (kit.js):
 //   Y.lamp(kind, x, y, z, nx, nz, k)      in the frame of whatever is being built; (nx, nz) the way out of the wall, k its size
-//     on a wall: spanish coach barn updown jelly sign pack      hung: its foot at the point, over it a hook     bulb: under a wire     can: under a ceiling
+//     on a wall: spanish coach barn updown jelly sign pack      hung: its foot at the point, over it a hook     bulb: under a wire     can: under a ceiling     bed: on a stake in the ground, (nx, nz) the way it looks
 //   ... gives back whether it burns: one in fourteen has given out, and draws no light on wall or floor either
 // Dark by day, each on at its own moment in the dusk. A bulb is traced behind its glass, forty times as bright as white paper and more, so the picture's bloom and its star of glare take it up (src/post.js).
 // The nearest dozen of a kind are the whole thing; farther off a light copy of the same outline, as bright.
@@ -8,7 +8,7 @@ import { lampBlocks, farLamps } from '../../lampwork.js';
 import { blockMaterial } from '../../blocks.js';
 import { lampSet, shine } from './lamplight.js';
 export const LAMP = { name: 'set:ring-lamp', customProgramCacheKey: () => '' }; // the bin of a yard the lamps' places are kept in: moved about with everything else that is built there
-const KIND = ['spanish', 'coach', 'barn', 'updown', 'jelly', 'sign', 'pack', 'hung', 'bulb', 'can'], NEAR = 24, MOST = 14, TAU = Math.PI * 2;
+const KIND = ['spanish', 'coach', 'barn', 'updown', 'jelly', 'sign', 'pack', 'hung', 'bulb', 'can', 'bed'], NEAR = 24, MOST = 14, TAU = Math.PI * 2;
 export const lampAt = (B, kind, x, y, z, nx = 0, nz = 1, k = 1, on = true) => { let b = B.bins.get(LAMP); if (!b) B.bins.set(LAMP, b = { p: [], n: [], c: [], u: [], e: [], raw: true }); b.p.push(x, y, z); b.n.push(nx, 0, nz); b.c.push(KIND.indexOf(kind), k, on ? 0 : 1); b.u.push(0, 0); };
 // has this one given out? One in fourteen, by its number in the place it belongs to: the same for everyone who comes by
 export const burns = C => { const n = C.lampNo = (C.lampNo || 0) + 1, q = Math.sin(C.x * 0.0317 + C.z * 0.0731 + n * 12.9898) * 43758.5453; return q - Math.floor(q) >= 0.07; };
@@ -43,12 +43,17 @@ const NEW = {
     const F = new Bench(), b = [0, -0.026, 0]; F.is(BRONZE, METAL, 0.3).lathe([[0.061, -0.0755], [0.066, -0.0775], [0.0705, -0.0755], [0.071, -0.07], [0.071, -0.004], [0.079, -0.003], [0.079, 0.001]], 20);
     F.is([0.66, 0.65, 0.62], LIT, 0, b).lathe([[0.036, -0.03], [0.047, -0.052], [0.061, -0.0755]], 20);
     return F.is([5.2, 4.9, 4.4], LIGHT, 0).lathe([[0, -0.034], [0.036, -0.03]], 14); },
+  bed() { // a bronze bullet on a stake, its lens well back under a slanting hood, looking up at what it lights
+    const F = new Bench(), s = 0.72, c = 0.694, A = d => [0, 0.105 + s * d, c * d], V = (q, r, d) => { const o = A(d); return [Math.sin(q) * r, o[1] + Math.cos(q) * r * c, o[2] - Math.cos(q) * r * s]; }, ring = (r0, d0, r1, d1, m = 16) => { for (let k = 0; k < m; k++) { const a = k / m * TAU, b = (k + 1) / m * TAU, n = q => { const g = d1 - d0, h = r0 - r1; return [Math.sin(q) * g, Math.cos(q) * g * c + h * s, -Math.cos(q) * g * s + h * c]; }; F.tri([V(a, r0, d0), V(b, r0, d0), V(b, r1, d1)], [n(a), n(b), n(b)]); F.tri([V(a, r0, d0), V(b, r1, d1), V(a, r1, d1)], [n(a), n(b), n(a)]); } };
+    F.is(BRONZE, METAL, 0.75).rod([0, -0.2, 0], [0, 0.07, 0], 0.011, 8).lathe([[0.03, -0.02], [0.03, 0.006], [0.012, 0.012]], 10).rod([-0.022, 0.082, 0], [0.022, 0.082, 0], 0.014, 8); ring(0, -0.062, 0.03, -0.05); ring(0.03, -0.05, 0.036, -0.03); ring(0.036, -0.03, 0.038, 0.075); ring(0.038, 0.075, 0.041, 0.078); ring(0.041, 0.078, 0.041, 0.112); ring(0.041, 0.112, 0.037, 0.113); ring(0.037, 0.113, 0.035, 0.07);
+    F.is([5.2, 4.7, 3.9], LIGHT, 0); ring(0.035, 0.07, 0, 0.074); return F; },
 };
 const FAR = { // forty to ninety triangles each
   cage: (y0, y1, r0, r1, z, up) => { const F = new Bench().to(0, 0, z); F.is(IRON).lathe([[0, y0 - 0.02], [r0 * 1.12, y0 - 0.006], [r0 * 1.1, y0]], 6, true).lathe([[r1, y1], [r1 * 1.3, y1], [0.02, y1 + up]], 6, true); F.is([1.6, 0.92, 0.38], LIGHT, 0).lathe([[r0, y0], [r1, y1]], 6, true); if (z) F.to(0, 0, 0).is(IRON).rod([0, 0.165, 0], [0, 0.168, z], 0.008, 4).rod([0, -0.08, 0.004], [0, 0.2, 0.004], 0.018, 4); return F; },
   spanish: () => FAR.cage(-0.175, 0.045, 0.058, 0.082, 0.17, 0.064), coach: () => { const F = FAR.cage(-0.135, 0.055, 0.06, 0.09, 0.13, 0.1); return F; }, hung: () => FAR.cage(0.03, 0.3, 0.078, 0.108, 0, 0.12),
   bulb: () => new Bench().is(RUB, RUBBER, 0).lathe([[0.016, -0.055], [0.013, 0.006]], 5).is([3.2, 1.9, 0.8], LIGHT, 0).lathe([[0, -0.14], [0.026, -0.122], [0.026, -0.098], [0.014, -0.06]], 6),
   can: () => new Bench().is(BRONZE).lathe([[0.071, -0.076], [0.071, 0]], 8).is([2.6, 2.4, 2.1], LIGHT, 0).lathe([[0, -0.074], [0.062, -0.0755]], 8),
+  bed: () => new Bench().is(BRONZE).rod([0, -0.2, 0], [0, 0.07, 0], 0.012, 4).rod([0, 0.065, -0.04], [0, 0.18, 0.075], 0.04, 6).is([2.6, 2.3, 1.9], LIGHT, 0).lathe([[0.03, 0.186], [0, 0.19]], 6),
   barn: () => new Bench().is([0.055, 0.06, 0.058]).rod([0, 0, 0], [0, 0.17, 0.1], 0.0105, 4).rod([0, 0.17, 0.1], [0, 0.1, 0.262], 0.0105, 4).to(0, 0.06, 0.262).lathe([[0.128, -0.12], [0.05, -0.05], [0.02, 0.01]], 8).is([3.0, 2.2, 1.4], LIGHT, 0).lathe([[0, -0.108], [0.118, -0.115]], 8),
   updown: () => new Bench().is([0.05, 0.05, 0.052]).to(0, 0, 0.085).lathe([[0.046, -0.1145], [0.046, 0.1145]], 8).is([2.4, 2.2, 1.9], LIGHT, 0).lathe([[0, -0.112], [0.04, -0.1125]], 8).lathe([[0.04, 0.1125], [0, 0.112]], 8),
 };

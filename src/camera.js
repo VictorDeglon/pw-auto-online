@@ -57,7 +57,7 @@ export function createFollow(w) {
           if (dg > 1e-9 || dg < -1e-9) { let c = -g / dg, d = (l - g) / dg; if (c > d) { const y = c; c = d; d = y; } if (c > a) a = c; if (d < b) b = d; } else if (g < 0 || g > l) { a = 1; b = 0; }
           if (a <= b && b >= t0) { const t = a > t0 ? a : t0; if (t <= t1 && t <= b && !(t <= 0 && q * dq > 0)) hit = t; } }
         { const B = wx * ux + wz * uz, C = wx * wx + wz * wz - r * r, S = B * B - h2 * C; if (S > 0) { const R = Math.sqrt(S), a = (-B - R) / h2, b = (-B + R) / h2; if (b >= t0) { const t = a > t0 ? a : t0; if (t <= t1 && t <= b && !(t <= 0 && B > 0) && t < hit) hit = t; } } } // its corner
-        if (hit < best && !(P.cut && w.cutAway(P, ox + ux * hit, oz + uz * hit))) best = hit < 0 ? 0 : hit;
+        if (hit < best && !(P.cut && w.cutAway(P, ox + ux * hit, oz + uz * hit)) && !(P.step && w.topAt && oy + uy * hit > w.topAt(P, ox + ux * hit, oz + uz * hit) + r)) best = hit < 0 ? 0 : hit;
       }
     }
     for (let k = 0; k < cars; k++) { const v = C[k]; if (Math.abs(v.speed || 0) > 0.6) continue; const t = box(v, ox, oy, oz, ux, uy, uz, best, r); if (t < best) best = t; } // (one that drives past is only kept out of: clear())

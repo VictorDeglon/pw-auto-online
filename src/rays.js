@@ -6,12 +6,12 @@
 //   to the sun       a short ray for the shadow no map is fine enough for: a kerb's nose, a wiper, a leaf on the ground. Only where the map says the sun shines
 //   the mirror       on what is smooth (patchMirrors: a material tells how smooth in the picture's fourth channel): the street that is really there, lamps and all
 // What isn't in the picture can't be hit: then the sky map's reflection and light stay as they were.
-//   patchMirrors(THREE)   once, before materials compile        const RAYS = createRays(THREE, pass, sm, { n })      n: taps for sky and bounce
+//   patchMirrors(THREE)   once, before materials compile (a material with defines.NO_MIRROR stays out: too small a thing for half-size rays, like a pair of glasses)        const RAYS = createRays(THREE, pass, sm, { n })      n: taps for sky and bounce
 //   RAYS.render(rt, colour, camera, size, { light, sunDir, on })   -> sets RAYS.gi, RAYS.sun, RAYS.mirror (targets; half size)
 export function patchMirrors(THREE) {
   const C = THREE.ShaderChunk; if (C.opaque_fragment.includes('mirror')) return;
   C.opaque_fragment += `
-#if defined( OPAQUE ) && defined( STANDARD ) // how smooth it is, for the mirror rays (src/rays.js): 2 and its roughness
+#if defined( OPAQUE ) && defined( STANDARD ) && ! defined( NO_MIRROR ) // how smooth it is, for the mirror rays (src/rays.js): 2 and its roughness
 	{ float mirror = material.roughness;
 	#ifdef USE_CLEARCOAT
 		if ( material.clearcoat > 0.5 ) mirror = material.clearcoatRoughness;
@@ -76,12 +76,12 @@ export function createRays(THREE, pass, sm, { n = 10 } = {}) {
     void main() {
       vec2 uv = (floor(gl_FragCoord.xy) * 2. + .5) / uFull; float a = texture2D(tRaw, uv).a - 2.; if (a < 0. || a > .5) { gl_FragColor = vec4(0.); return; }
       vec3 P = at(uv), N = facing(uv, P), V = normalize(P); float z = -P.z, nv = max(-dot(N, V), 0.); vec2 gg = quad(gl_FragCoord.xy); float g = gg.x, g2 = gg.y; if (z > 400.) { gl_FragColor = vec4(0.); return; }
-      vec3 R = normalize(reflect(V, N) + (vec3(g, g2, fract(g + g2 * 3.1)) - .5) * a * a * 1.1); float F = .04 + .96 * pow(1. - nv, 5.); F *= 1. - a * a * 3.4; if (F < .015) { gl_FragColor = vec4(0.); return; }
+      vec3 R = normalize(reflect(V, N) + (vec3(g, g2, fract(g + g2 * 3.1)) - .5) * a * a * 1.1); float F = .04 + .96 * pow(1. - nv, 5.); F *= (1. - a * a * 3.4) * (1. - smoothstep(.26, .42, a)); if (F < .015) { gl_FragColor = vec4(0.); return; }
       vec3 o = P + N * (.01 + z * .002); float t = (.05 + z * .01) * pow(1.27, g), was = 0., found = 0.; vec2 q = uv;
       for (int i = 0; i < 26; i++) { vec3 p = o + R * t; if (p.z > -.1) break; q = toUv(p); if (q.x < 0. || q.y < 0. || q.x > 1. || q.y > 1.) break; float dz = lz(texture2D(tDep, q).x), d = -p.z - dz;
         if (d > 0. && d < .3 + t * .35) { float lo = was, hi = t; for (int k = 0; k < 5; k++) { float m = (lo + hi) * .5; p = o + R * m; q = toUv(p); if (-p.z > lz(texture2D(tDep, q).x)) hi = m; else lo = m; } found = 1.; break; }
         was = t; t *= 1.27; }
-      vec2 e = smoothstep(vec2(0.), vec2(.09), q) * smoothstep(vec2(0.), vec2(.09), 1. - q); float k = found * e.x * e.y * F; gl_FragColor = vec4(min(texture2D(tCol, q).rgb, vec3(40.)) * k, k);
+      vec2 e = smoothstep(vec2(0.), vec2(.09), q) * smoothstep(vec2(0.), vec2(.09), 1. - q); float k = found * e.x * e.y * F * exp(-t * a * a * 3.); /* (what is rough spreads what it mirrors, the further off the more: damp asphalt showed a car's tail as a pane of glass would, cut off square) */ gl_FragColor = vec4(min(texture2D(tCol, q).rgb, vec3(40.)) * k, k);
     }`, miU);
   // ---- smoothed along the surface: four by four, as the noise repeats; what lies at another depth doesn't count
   const blU = { ...base, tSrc: { value: null }, uTx: { value: new THREE.Vector2() }, uW: { value: 1 }, uA: { value: 0 } };

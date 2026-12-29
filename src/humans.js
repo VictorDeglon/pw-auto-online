@@ -550,7 +550,7 @@ export function bones(r) {
 }
 // put the wrist on `target` (world), bending the elbow toward `pole` (a world direction)
 const _s = new THREE.Vector3(), _e = new THREE.Vector3(), _w = new THREE.Vector3(), _ax = new THREE.Vector3(), _pl = new THREE.Vector3(), _el = new THREE.Vector3(), _dw = new THREE.Vector3(); // (swing uses _a/_b/_c)
-function reach(up, fore, hand, target, pole) {
+export function reach(up, fore, hand, target, pole) {
   up.getWorldPosition(_s); fore.getWorldPosition(_e); hand.getWorldPosition(_w);
   const a = _s.distanceTo(_e), b = _e.distanceTo(_w);
   _ax.subVectors(target, _s); let d = _ax.length(); if (d < 1e-4) return; _ax.divideScalar(d);

@@ -23,7 +23,8 @@ README.md covers running, the emulators and the Firebase setup.
   builds with the real textures, the grown trees, turf, sun shadows and a simple sky. Never show flat-coloured pictures of the game's things.
 - The game's own renderer in Node, no browser, half a minute: `node tools/nature/lawngl.mjs` draws a kept front lawn, `node tools/world/towns/ringgl.mjs PLACE` a place of the towns round Poway by day or night
   (usage in their headers; `--walk` opens its shops and halls). About 2 GB each: one at a time.
-- Insides of the ring's towns: `node tools/world/towns/ringinside.mjs [REGEX] [--part 0/9]` walks into every shop and office hall in Node, rides the elevators and says what's in the way. A fence a tree has broken: `tools/towns/brokenview.mjs`.
+- Insides of the ring's towns: `node tools/world/towns/ringinside.mjs [REGEX] [--part 0/9]` walks into every shop and office hall in Node, rides the elevators and says what's in the way; `'^library$' --town old-poway` a public building's rooms, from every side (`docs/interiors.md`: which places can be entered, and what they were measured from). A fence a tree has broken: `tools/towns/brokenview.mjs`.
+- A real block, streets, houses, yards and what has piled up in them, in the game's own shaders without a browser, about a minute: `node tools/towns/blockgl.mjs --at x,z,55 --busy 3 name=-1,0,14,1.7` (usage in its header; about 3 GB, one at a time).
 - The hills' gullies are baked: after roads or buildings change, `node tools/world/erode.mjs` (three and a half minutes; `--try` for one window).
 - Online state: `src/online/net.js` (database), `src/online/remote.js` (other players as Peds), `database.rules.json`
   (who may write what). Change the rules and the client together, and test with two emulator clients.

@@ -10,7 +10,7 @@
 //   tick()                        every frame; true: the world is still being built, draw nothing
 // No wait is open-ended: a place that isn't there in time is swapped for the front gates, which always are.
 const now = () => performance.now(), ms = v => Math.round(v) + ' ms', ease = k => 1 - (1 - k) ** 3;
-export const LIMITS = { build: 12000, home: 6000, look: 2500, draw: 2500, fade: 200, settle: 900 }; // ms (the cover takes 300 to lift; you have control once it's mostly gone)
+export const LIMITS = { build: 12000, home: 6000, look: 2500, draw: 2500, fade: 200, settle: 900, film: 40000 }; // ms (the cover takes 300 to lift; you have control once it's mostly gone)
 
 // somewhere to stand near (x, z): there if it's free, else the nearest place that is, in rings. ok(x, z): nothing in the
 // way and solid ground; others: [{ x, z }] people already standing about. null: nowhere within 14 m.
@@ -60,6 +60,7 @@ export function createArrival(E) {
     A.at = stand(A.sp); // again: the ground is there now, and so are the others
     A.phase = 'draw'; frames = 0; quick = false; A.t.placed = now(); put(A.at, A.late); E.view(0);
     await until(() => frames >= 4 && (quick || now() - A.t.placed > LIM.draw / 2), LIM.draw, my); if (my !== id) return false; // whatever the first frames there have to load, they load behind the cover
+    if (E.cover.done && !(await until(E.cover.done, LIM.film, my)) && my !== id) return false; // the film before the game runs to its end (src/story/opening.js)
     A.phase = 'open'; opened = now(); A.t.seen = opened; E.cover.hide();
     await new Promise(r => setTimeout(r, LIM.fade)); if (my !== id) return false;
     A.on = A.held = false; A.phase = ''; A.focus = null; A.t.control = now();

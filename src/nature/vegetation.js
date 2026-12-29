@@ -10,11 +10,13 @@
 // Placement (assignPlants) turns the aerial tree detections into species: planted trees in town, chaparral and
 // sage scrub in the wild (Poway's hills are shrubland; oaks only along creek bottoms), plus succulents.
 
-import { leafGrain, GRAIN_GLSL } from './leafgrain.js';
+import { pause } from '../pause.js';
+import { leafGrain, GRAIN_GLSL, GRAIN_MEAN } from './leafgrain.js';
 import { isLeaf, packDepth, packNear } from './packnear.js';
 import { crownAO } from './crownao.js';
 import { thin, weld } from './thin.js';
 import { lodReady } from '../meshlod.js';
+import { ROWS, STRIPS_GLSL, cardGeometry, loadStrips, outlineOf } from './strips.js';
 
 export const IGN = 'fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))';
 
@@ -22,7 +24,7 @@ export const IGN = 'fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.0671105
 // maxTex: the impostor atlases are cut down to this many pixels on their long side (up to 3072 x 3072 each, ~290 MB of
 // GPU memory for the set; 1024 on Potato), off the main thread, and their decoded copies let go once they're up.
 export async function loadVegetation(THREE, gltfLoader, renderer, base = 'assets/nature/', { maxTex = 0, drop = null } = {}) {
-  const man = await (await fetch(base + 'veg.json')).json();
+  const [man] = await Promise.all([fetch(base + 'veg.json').then(r => r.json()), loadStrips(THREE, base).catch(e => console.warn('[veg] no outlines: whole cards', e))]);
   if (drop) for (const k of drop) delete man.species[k]; // (drop: species grown in code instead, not downloaded)
   const texLoader = new THREE.TextureLoader();
   const cut = t => { const im = t.image, s = maxTex / Math.max(im.width, im.height); if (!(s < 1) || typeof createImageBitmap === 'undefined') return t;
@@ -68,7 +70,7 @@ export async function lighten(THREE, rec) {
     try { weld(THREE, l.geo); if (!l.geo.boundingBox) l.geo.computeBoundingBox(); const b = l.geo.boundingBox, size = Math.max(b.max.x - b.min.x, b.max.y - b.min.y, b.max.z - b.min.z, 0.1);
       const g = thin(THREE, l.geo, 0.36, { cards: !l.geo.attributes.aLay && [].concat(l.mats || l.mat || []).some(m => m && m.alphaTest > 0), error: Math.min(0.02, thinFrom(rec.near, 40) * 0.0015 / size) }); /* what moves stays about a pixel at that distance */ if (g && l.geo.groups.length) g.addGroup(0, g.index.count, l.geo.groups[0].materialIndex); l.thin = g;
     } catch (e) { console.warn('[veg] no lighter copy:', rec.name, e && e.message || e); }
-    await new Promise(r => setTimeout(r, 0)); }
+    await pause(); }
 }
 
 // a species whose near models all failed keeps its impostors at every distance (they hide inside the near radius, where
@@ -167,6 +169,9 @@ vec3 plantSway(vec3 p, vec3 n, mat4 im, float leaf) { // in the plant's own axes
 `;
 
 // ---------------------------------------------------------------- impostor material
+// (GFX.far, src/gfx.js) strips: how far the trees' cards are strips along their outline, not a box round it (m; 0: a box everywhere);
+// cheap: one picture a pixel and no leaf grain
+export const FAR = { strips: 0, cheap: false, people: 80 };
 const IMP_VS = /* glsl */`
 uniform vec4 uVar[8]; uniform vec2 uBlk[8]; uniform vec2 uBlocks; uniform float uG;
 uniform float uNear, uBand, uFar, uTime, uWind, uGust, uSway;
@@ -177,6 +182,9 @@ varying vec2 vUv0; varying vec2 vUv1; varying vec2 vUv2; varying vec2 vUv3; vary
 varying vec3 vTint; varying float vFade; varying vec3 vBr; varying vec3 vBu; varying vec3 vBf; varying vec4 vCard;
 ${WIND_GLSL}
 #include <fog_pars_vertex>
+#ifdef HUG
+${STRIPS_GLSL}
+#endif
 vec3 decodeDir(vec2 f) {
   vec2 ab = (f + 0.5) / uG * 2.0 - 1.0;
   vec3 d = vec3((ab.x + ab.y) * 0.5, 0.0, (ab.x - ab.y) * 0.5); d.y = 1.0 - abs(d.x) - abs(d.z); return normalize(d);
@@ -194,7 +202,7 @@ void main() {
   float cs = cos(iPos.w), sn = sin(iPos.w);
   #define ROT(v) vec3(cs * (v).x + sn * (v).z, (v).y, -sn * (v).x + cs * (v).z)
   #define IROT(v) vec3(cs * (v).x - sn * (v).z, (v).y, sn * (v).x + cs * (v).z)
-  vec3 cW = iPos.xyz + ROT(cr.xyz) * s;
+  vec3 cW = iPos.xyz + ROT(cr.xyz) * s; float sunk = 0.0;
   { // out of the picture (or of the shadow map's square): dropped here, before the frames are worked out
     vec4 cc = projectionMatrix * viewMatrix * vec4(cW, 1.0); float m = R * s * 1.3; vec2 e = m * vec2(projectionMatrix[0][0], projectionMatrix[1][1]);
     if (s <= 0.0 || abs(cc.x) > cc.w + e.x + m * abs(projectionMatrix[2][3]) || abs(cc.y) > cc.w + e.y + m * abs(projectionMatrix[2][3]) || cc.w < -m) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); return; } }
@@ -207,29 +215,38 @@ void main() {
   vFade = smoothstep(uNear, uNear + uBand, dBase);
   // small plants stop drawing sooner: a 2 m shrub is under a pixel long before uFar, and the photo shows it there anyway
   float farD = uFar * clamp(R * s / 3.5, 0.3, 1.0);
+  #ifdef HUG
+  if (dBase < uPart.x || dBase >= uPart.y) vFade = 0.0; // the other mesh's: strips nearer, the box round it further off
+  #endif
   if (vFade <= 0.0 || dBase > farD) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); return; }
-  vFade *= 1.0 - smoothstep(farD * 0.86, farD, dBase); // out at the far end it dithers away over the last stretch, never pops
+  sunk = smoothstep(farD * 0.86, farD, dBase); // out at the far end it sinks into the ground over the last stretch, never pops (dithered away, a ridge had gnats over it)
   vec3 toCam = normalize(cameraPosition - cW);
   #endif
   vec3 vO = IROT(toCam); vO.y = max(vO.y, 0.0); vO = normalize(vO + vec3(0.0, 1e-4, 0.0));
   vec3 bu = normalize(vec3(0.0, 1.0, 0.0) - vO * vO.y); vec3 br = cross(bu, vO);
-  vec3 rel = (br * position.x + bu * position.y) * R;
+  vec3 n = vO / (abs(vO.x) + abs(vO.y) + abs(vO.z));
+  vec2 g = clamp((vec2(n.x + n.z, n.x - n.z) * 0.5 + 0.5) * uG - 0.5, 0.0, uG - 1.0);
+  #ifdef HUG
+  vec2 pc = hug(position, g, vi, dBase * 1.5 / (450.0 * projectionMatrix[1][1] * R * s)); // (a pixel and a half of room, on a picture 900 high)
+  #else
+  vec2 pc = position.xy;
+  #endif
+  vec3 rel = (br * pc.x + bu * pc.y) * R;
   #ifdef SUN_SHADOW
   // stood upright: slid along the sun's rays (the shadow on the ground stays the same) until it runs up the trunk. Square
   // to the sun it lay across the plant's own foot, and trunks 26 to 55 m off went black below the crown.
-  rel += vO * (position.y * R * min(vO.y / max(length(vO.xz), 1e-3), 2.6) - 0.05 * R);
+  rel += vO * (pc.y * R * min(vO.y / max(length(vO.xz), 1e-3), 2.6) - 0.05 * R);
   #endif
   vec3 pW = cW + ROT(rel) * s;
   { // the same lean as the near mesh's trunk (so the hand-over doesn't jump)
     float is = 1.0 / max(s, 1e-3), hgt = max(pW.y - iPos.y, 0.0) * is; vec2 w = windLean(iPos.xz, hgt, windGust(iPos.xz)); pW.xz += w * s; }
-  vec3 n = vO / (abs(vO.x) + abs(vO.y) + abs(vO.z));
-  vec2 g = clamp((vec2(n.x + n.z, n.x - n.z) * 0.5 + 0.5) * uG - 0.5, 0.0, uG - 1.0);
+  pW = mix(pW, iPos.xyz, sunk);
   vec2 f0 = floor(g), fr = g - f0, f1 = min(f0 + 1.0, uG - 1.0);
   vec2 blk = uBlk[vi];
   vUv0 = frameUv(f0, rel, R, blk); vUv1 = frameUv(vec2(f1.x, f0.y), rel, R, blk);
   vUv2 = frameUv(vec2(f0.x, f1.y), rel, R, blk); vUv3 = frameUv(f1, rel, R, blk);
   vW = vec4((1.0 - fr.x) * (1.0 - fr.y), fr.x * (1.0 - fr.y), (1.0 - fr.x) * fr.y, fr.x * fr.y);
-  vBr = ROT(br); vBu = ROT(bu); vBf = ROT(vO); vTint = iTV.rgb / 128.0; vCard = vec4(position.xy * R * s, fract(iPos.xz * 0.37) * 9.0); // (metres on the card, and a start of its own)
+  vBr = ROT(br); vBu = ROT(bu); vBf = ROT(vO); vTint = iTV.rgb / 128.0; vCard = vec4(pc * R * s, fract(iPos.xz * 0.37) * 9.0); // (metres on the card, and a start of its own)
   vec4 mvPosition = viewMatrix * vec4(pW, 1.0);
   gl_Position = projectionMatrix * mvPosition;
   #include <fog_vertex>
@@ -244,13 +261,24 @@ varying vec3 vTint; varying float vFade; varying vec3 vBr; varying vec3 vBu; var
 #include <common>
 #include <fog_pars_fragment>
 ${GRAIN_GLSL}
+#define GRAIN_MEAN ${GRAIN_MEAN}
 void main() {
   if (${IGN} < 1.0 - vFade) discard;   // complement of the near mesh's dither
   vec2 gx = dFdx(vUv0), gy = dFdy(vUv0), px = (abs(gx) + abs(gy)) * vec2(textureSize(uAlb, 0)); float far = log2(max(px.x, px.y)); // (how many of the picture's texels a pixel covers)
-  vec4 g = leafGrain(vCard.xy + vCard.zw, dFdx(vCard.xy), dFdy(vCard.xy), 0.085);
+  #ifdef CHEAP // Potato and Low: a leaf-sized square takes its view as the leaves do, and all of them are the grain's average leaf
+  vec2 cd = fwidth(vCard.xy); float cs = 0.085 * exp2(ceil(max(log2(max(max(cd.x, cd.y) * 4.2 / 0.085, 1e-6)), 0.0)));
+  vec4 g = vec4(GRAIN_MEAN); float k = fract(sin(dot(floor((vCard.xy + vCard.zw) / cs), vec2(12.9898, 78.233))) * 43758.5453);
+  #else
+  vec4 g = leafGrain(vCard.xy + vCard.zw, dFdx(vCard.xy), dFdy(vCard.xy), 0.085); float k = fract(g.r * 5.0 + g.g * 0.5);
+  #endif
   vec4 w = vW * vW; w /= w.x + w.y + w.z + w.w; vec2 uvM = vW.x > 0.5 || (vW.x >= vW.y && vW.x >= vW.z && vW.x >= vW.w) ? vUv0 : vW.y >= vW.z && vW.y >= vW.w ? vUv1 : vW.z >= vW.w ? vUv2 : vUv3;
-  float k = fract(g.r * 5.0 + g.g * 0.5); vec2 uv = k < w.x ? vUv0 : k < w.x + w.y ? vUv1 : k < w.x + w.y + w.z ? vUv2 : vUv3;
-  float wood = 1.0 - textureGrad(uNrm, uvM, gx, gy).a; if (wood > 0.5) uv = uvM; // the trunk and the limbs (and stones) from the nearest alone: whole
+  vec2 uv = k < w.x ? vUv0 : k < w.x + w.y ? vUv1 : k < w.x + w.y + w.z ? vUv2 : vUv3;
+  #ifdef CHEAP
+  float wood = 0.0;
+  #else
+  float wood = 1.0 - textureGrad(uNrm, uvM, gx, gy).a; if (wood > 0.5) uv = uvM;
+  #endif
+  // the trunk and the limbs (and stones) from the nearest alone: whole
   vec4 a = textureGrad(uAlb, uv, gx * 0.62, gy * 0.62), n4 = textureGrad(uNrm, uv, gx * 0.8, gy * 0.8); float leaf = n4.a * (1.0 - step(0.5, wood));
   if (uPremul > .5) a.rgb /= max(a.a, .02); // baked premultiplied (src/nature/proctrees.js): the true leaf colour right to the edge, no dark rim against the sky
   a.a *= 1.0 + 0.22 * max(0.0, far - 0.6); // smaller mips average leaves with gaps: keep the crown's cover, or trees thin out with distance
@@ -283,7 +311,7 @@ void main() {
   gl_FragColor = packDepthToRGBA(gl_FragCoord.z);
 }`;
 function impostorShadow(THREE, sp, main, U, near) {
-  const m = new THREE.ShaderMaterial({ vertexShader: IMP_VS, fragmentShader: IMP_SH_FS, defines: { SUN_SHADOW: 1 }, side: THREE.DoubleSide });
+  const m = new THREE.ShaderMaterial({ vertexShader: IMP_VS, fragmentShader: IMP_SH_FS, defines: { SUN_SHADOW: 1, ...(main.defines && main.defines.HUG ? { HUG: 1 } : {}) }, side: THREE.DoubleSide });
   m.uniforms = { ...main.uniforms, uCam: U.uCam, uSunDir: U.uSunDir, uShNear: near }; m.name = 'impostor-shadow'; return m;
 }
 function impostorMaterial(THREE, sp, U) {
@@ -291,13 +319,14 @@ function impostorMaterial(THREE, sp, U) {
   const uVar = Array.from({ length: 8 }, (_, i) => { const v = V[Math.min(i, V.length - 1)]; return new THREE.Vector4(v.center[0], v.center[1], v.center[2], v.radius); });
   const uBlk = Array.from({ length: 8 }, (_, i) => { const v = V[Math.min(i, V.length - 1)]; return new THREE.Vector2(v.block[0], v.block[1]); });
   const m = new THREE.ShaderMaterial({
-    vertexShader: IMP_VS, fragmentShader: IMP_FS, fog: true, alphaToCoverage: true,
+    vertexShader: IMP_VS, fragmentShader: IMP_FS, defines: FAR.cheap ? { CHEAP: 1 } : {}, fog: true, alphaToCoverage: true,
     uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {}]),
   });
   Object.assign(m.uniforms, U, sp.hasLod || sp.lods.some(l => l) ? (sp.near != null ? { uNear: { value: sp.near } } : {}) : { uNear: { value: 0 }, uBand: { value: 1e-3 } }, { // sp.near: small plants swap to their impostor sooner
     uAlb: { value: sp.alb }, uNrm: { value: sp.nrm }, uVar: { value: uVar }, uBlk: { value: uBlk }, uSway: { value: sp.sway ?? 0.012 },
     uBlocks: { value: new THREE.Vector2(sp.blocks[0], sp.blocks[1]) }, uG: { value: sp.G }, uTrans: { value: sp.trans ?? 0.18 }, uPremul: { value: sp.premul ? 1 : 0 },
   });
+  const o = outlineOf(THREE, sp); if (o) { m.defines = { ...m.defines, HUG: 1 }; const at = Array.from({ length: 8 }, (_, i) => o.at[Math.min(i, o.at.length - 1)]); Object.assign(m.uniforms, { uStrips: { value: o.tex }, uStripAt: { value: at }, uPart: { value: new THREE.Vector2(1e-3, 1e9) } }); }
   if (sp.imps) sp.imps.push(m);
   return m;
 }
@@ -408,6 +437,8 @@ function patchNear(mat, U, sway, leaf, pack = null) { // pack: leaves and wood i
       .replace('#include <alphatest_fragment>', `if (${LEAF}) { // keep thin leaves from thinning out with the mip level, then cut at 0.5
           vec2 tsz = ${pack ? 'vLay.zw' : 'vec2(textureSize(map, 0))'}; vec2 dx = lgx * tsz, dy = lgy * tsz;
           float mip = max(0.0, 0.5 * log2(max(dot(dx, dx), dot(dy, dy))));
+          { vec3 fN = cross(dFdx(vViewPosition), dFdy(vViewPosition)); float fL = length(fN), dist = length(vViewPosition), face = fL > 0.0 ? abs(dot(fN, vViewPosition)) / (fL * dist) : 1.0; // a spray of leaves turned edge on to you is its picture drawn out into streaks: close by it thins and goes, the ones that face you are the bush
+            diffuseColor.a *= mix(smoothstep(0.2, 0.7, face), 1.0, smoothstep(14.0, 28.0, dist)); }
           float a0 = diffuseColor.a; diffuseColor.a *= 1.0 + mip * 0.25;
           float cov = clamp((diffuseColor.a - 0.5) / max(fwidth(diffuseColor.a), 1e-3) + 0.5, 0.0, 1.0); // alpha to coverage: MSAA-smooth leaf edges
           // further off a twig of leaves is a few pixels and its cut-out one solid lump: there the grain (leafgrain.js) says which leaves are there, so a crown stays
@@ -447,7 +478,7 @@ function patchNear(mat, U, sway, leaf, pack = null) { // pack: leaves and wood i
     }
     sh.fragmentShader = fs;
   };
-  mat.customProgramCacheKey = () => 'nearveg14' + (pack ? 'pack' : leaf ? 'leaf' : '');
+  mat.customProgramCacheKey = () => 'nearveg15' + (pack ? 'pack' : leaf ? 'leaf' : '');
 }
 
 // a packed model's bark for what isn't an instance of it: the roots and twigs laid on the ground round its trees (skirts.js)
@@ -546,7 +577,7 @@ export class Vegetation {
       const key = gx * 100000 + gz, list = a.cells.get(key); if (list) { L.push([d, key, list]); need += list.length; }
     }
     L.sort((p, q) => p[0] - q[0]);
-    if (need > m.geometry.attributes.iS.count) { const old = m.geometry; m.geometry = this._geometry(Math.ceil(need * 1.3)); old.dispose(); } // sized for what's in reach, not for the map
+    if (need > m.geometry.attributes.iS.count) this._swap(m, this._geometry(Math.ceil(need * 1.3), m)); // sized for what's in reach, not for the map
     const g = m.geometry, { iPos: P, iS: S, iTV: T } = g.attributes, p = P.array, s = S.array, t = new Uint32Array(T.array.buffer), aP = a.P, aS = a.S, aT = new Uint32Array(a.T.buffer);
     let k = 0; a.at = new Map(); a.rings = new Float32Array(L.length * 2);
     for (let c = 0; c < L.length; c++) {
@@ -555,7 +586,7 @@ export class Vegetation {
       a.rings[c * 2] = Math.sqrt(L[c][0]); a.rings[c * 2 + 1] = k;
     }
     for (const at of [P, S, T]) { at.clearUpdateRanges(); at.addUpdateRange(0, k * at.itemSize); at.needsUpdate = true; }
-    g.instanceCount = k; a.nIn = k;
+    g.instanceCount = k; a.nIn = k; if (g.strips) { let q = 0; for (let c = 0; c < L.length && a.rings[c * 2] <= FAR.strips + 95; c++) q = a.rings[c * 2 + 1]; g.strips.instanceCount = q; } // (+ more than you move between gathers)
   }
   // with reach on, once a frame: as you move (or plants arrive), re-gather a species at a time, the biggest first
   reach(cx, cz) {
@@ -578,9 +609,9 @@ export class Vegetation {
       let mesh = this.meshes.get(name), si = this.order.indexOf(name);
       if (!mesh) { si = this.order.length; this.order.push(name); mesh = this._impostors(name, a, reach ? 512 : n); if (hide) mesh.visible = false; this.scene.add(mesh); this.added.push(mesh); this.meshes.set(name, mesh); }
       else if (!reach && n > mesh.geometry.attributes.iS.count) { // grow: a bigger buffer, the old one dropped
-        const old = mesh.geometry, g = this._geometry(Math.ceil(n * 1.5));
+        const old = mesh.geometry, g = this._geometry(Math.ceil(n * 1.5), mesh);
         for (const k of ['iPos', 'iS', 'iTV']) g.attributes[k].array.set(old.attributes[k].array.subarray(0, done * g.attributes[k].itemSize));
-        mesh.geometry = g; old.dispose();
+        this._swap(mesh, g);
       }
       if (reach) { // filed by cell; the buffer is refilled with what's in reach (gather), not appended
         const RC = Vegetation.REACH_CELL; a.cells = a.cells || new Map();
@@ -590,7 +621,7 @@ export class Vegetation {
         const g = mesh.geometry, { iPos: P, iS: S, iTV: T } = g.attributes;
         P.array.set(a.P.subarray(done * 4, n * 4), done * 4); S.array.set(a.S.subarray(done, n), done); T.array.set(a.T.subarray(done * 4, n * 4), done * 4);
         if (done) { P.addUpdateRange(done * 4, (n - done) * 4); S.addUpdateRange(done, n - done); T.addUpdateRange(done * 4, (n - done) * 4); }
-        P.needsUpdate = S.needsUpdate = T.needsUpdate = true; g.instanceCount = n; this._bound(name, a, g); mesh.frustumCulled = true;
+        P.needsUpdate = S.needsUpdate = T.needsUpdate = true; g.instanceCount = n; this._bound(name, a, g); mesh.frustumCulled = true; if (g.strips) { g.strips.instanceCount = n; mesh.userData.strips.frustumCulled = true; }
       }
       this.done.set(name, n);
       const C = this.opts.cell; // the cells the near meshes are gathered from
@@ -602,7 +633,11 @@ export class Vegetation {
   }
   // one species' impostors: all of them one draw, and one more in each shadow map for the ones that reach it
   _impostors(name, a, cap) {
-    const { THREE, U } = this, sp = this.lib.species.get(name), mat = impostorMaterial(THREE, sp, U), mesh = new THREE.Mesh(this._geometry(Math.max(512, cap)), mat);
+    const { THREE, U } = this, sp = this.lib.species.get(name), mat = impostorMaterial(THREE, sp, U), tree = sp.near == null || sp.big, hug = !!(mat.defines && mat.defines.HUG), mesh = new THREE.Mesh(undefined, mat); mesh.userData.hug = hug;
+    if (hug && tree && FAR.strips) { // the same plants again, nearer: the card as strips
+      const m = mesh.userData.strips = new THREE.Mesh(undefined, impostorMaterial(THREE, sp, U)); m.material.uniforms.uPart.value.set(0, FAR.strips); mat.uniforms.uPart.value.set(FAR.strips, 1e9);
+      m.name = 'strips:' + name; m.renderOrder = 1; m.frustumCulled = m.castShadow = m.matrixAutoUpdate = false; mesh.add(m); }
+    this._swap(mesh, this._geometry(Math.max(512, cap), mesh));
     mesh.frustumCulled = false; mesh.renderOrder = 1; mesh.name = 'impostors:' + name;
     if (this.opts.nearShadows && !sp.noShadow) {
       const near = { value: 0 }; mesh.castShadow = true; mat.shadowSide = THREE.DoubleSide; mesh.customDepthMaterial = impostorShadow(THREE, sp, mat, U, near); mesh.userData.shNear = near;
@@ -614,12 +649,15 @@ export class Vegetation {
     }
     return mesh;
   }
-  _geometry(cap) {
-    const { THREE } = this, g = new THREE.InstancedBufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
+  _swap(mesh, g) { const old = mesh.geometry; mesh.geometry = g; if (mesh.userData.strips) mesh.userData.strips.geometry = g.strips; if (old) { if (old.strips) old.strips.dispose(); old.dispose(); } }
+  _geometry(cap, mesh) {
+    const { THREE } = this, g = new THREE.InstancedBufferGeometry(), hug = mesh.userData.hug, card = (g, rows) => { const c = cardGeometry(THREE, rows); g.setAttribute('position', c.P); g.setIndex(c.I); };
+    if (hug) card(g, 1); else { g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]); }
     g.setAttribute('iPos', new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4)); g.setAttribute('iS', new THREE.InstancedBufferAttribute(new Float32Array(cap), 1));
     g.setAttribute('iTV', new THREE.InstancedBufferAttribute(new Uint8Array(cap * 4), 4)); g.instanceCount = 0;
-    g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e6); return g; // (three would work one out from the card's four corners)
+    g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e6);
+    if (mesh.userData.strips) { const s = g.strips = new THREE.InstancedBufferGeometry(); card(s, ROWS); for (const k of ['iPos', 'iS', 'iTV']) s.setAttribute(k, g.attributes[k]); s.instanceCount = 0; s.boundingSphere = g.boundingSphere; }
+    return g; // (three would work one out from the card's four corners)
   }
   _bound(name, a, g) { // the sphere round a tile's plants of one kind
     let x0 = 1e9, y0 = 1e9, z0 = 1e9, x1 = -1e9, y1 = -1e9, z1 = -1e9, r = 0; const P = a.P;
@@ -683,7 +721,7 @@ export class Vegetation {
     for (let si = 0; si < this.nearOf.length; si++) { const of = this.nearOf[si]; if (!of) continue; const a = this.inst.get(this.order[si]);
       for (let v = 0; v < of.length; v++) { if (!of[v]) continue; const L = lists[si][v], T = this.thinOf[si];
         const m = this._fillNear(of[v], a, L && L[0], L && L[1]); if (m !== of[v]) { of[v] = m; this.near.set(`${si}/${v}`, m); }
-        if (T && T[v]) T[v] = this._fillNear(T[v], a, L && L[2], L && L[3]);
+        if (T && T[v]) { T[v] = this._fillNear(T[v], a, L && L[2], L && L[3]); T[v].visible = of[v].visible; } // (made while loading, it starts hidden with the full model, and is shown with it)
       } }
   }
   // the plants of one mesh: A cast their own shadows, B are only in view. Returns the mesh (a bigger one when it was full)
@@ -729,6 +767,7 @@ export class Vegetation {
     U.uSunCol.value.copy(sun.color).multiplyScalar(sun.intensity);
     U.uSky.value.copy(hemi.color).multiplyScalar(hemi.intensity); U.uGround.value.copy(hemi.groundColor).multiplyScalar(hemi.intensity);
     const p = camera.position; this.last.t += dt; this.reach(p.x, p.z); this.shadowsFrom();
+    if (this.meshes) for (const m of this.meshes.values()) { const s = m.userData.strips; if (s) s.visible = s.geometry.instanceCount > 0 && s.geometry.boundingSphere.distanceToPoint(p) < FAR.strips; }
   }
   // each species' cards take over casting where its near mesh stops (from right here for one with no near mesh yet)
   shadowsFrom() { if (this.meshes) for (const m of this.meshes.values()) if (m.userData.shNear) m.userData.shNear.value = Math.min(this.opts.shadowNear, m.material.uniforms.uNear.value); }

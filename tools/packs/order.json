@@ -223,7 +223,10 @@
   "assets/ground/g_2_2.jpg",
   "assets/ground/g_3_2.jpg",
   "assets/bake/index.json",
-  "assets/bake/meshg-8c9a7489.bin"
+  "assets/bake/meshg-8c9a7489.bin",
+  "assets/world/farland.bin.gz",
+  "assets/world/facades.json",
+  "assets/nature/strips.json"
  ],
  "later": [
   "assets/music/Sunset_Freeway.m4a",
@@ -389,6 +392,7 @@
   "assets/nature/rocks/b03.glb",
   "assets/nature/rocks/b04.glb",
   "assets/nature/rocks/b05.glb",
-  "assets/nature/rocks/b06.glb"
+  "assets/nature/rocks/b06.glb",
+  "assets/world/crowd.json"
  ]
 }

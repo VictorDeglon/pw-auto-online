@@ -8,6 +8,8 @@
 //          drive(x0, z0, x1, z1, wid) (the apron from the street into the lot) }
 // Each lot is paved; each double row of stalls ends in a curbed, planted island with a tree and a light at each end,
 // lights stand down the long rows, and a concrete apron crosses the walk where cars come in from the street.
+import { pause } from '../pause.js';
+const hyp = (a, b) => Math.sqrt(a * a + b * b); // (Math.hypot is ten times the work for the same number)
 const SW = 2.7, SD = 5.4, AISLE = 7, MODULE = SD * 2 + AISLE;
 
 function pip(x, z, f) { let ins = false; const n = f.length / 2; for (let i = 0, j = n - 1; i < n; j = i++) { const xi = f[i * 2], zi = f[i * 2 + 1], xj = f[j * 2], zj = f[j * 2 + 1]; if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) ins = !ins; } return ins; }
@@ -15,12 +17,12 @@ function area(f) { let s = 0; const n = f.length / 2; for (let i = 0, j = n - 1;
 function rng(seed) { let a = seed >>> 0; return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 
 export function createParking(H) {
-  const lots = [], stalls = [], grid = new Map(), G = 120;
+  const lots = [], stalls = [], grid = new Map(), G = 120, LOOKING = [];
   const gkey = (x, z) => Math.floor(x / G) * 100000 + Math.floor(z / G);
   // ---- layout: rows along the lot's longest edge; back-to-back stall rows with an aisle between each pair
   function layout(poly, li) {
     const n = poly.length / 2; let best = 0, ux = 1, uz = 0;
-    for (let i = 0; i < n; i++) { const j = (i + 1) % n, dx = poly[j * 2] - poly[i * 2], dz = poly[j * 2 + 1] - poly[i * 2 + 1], L = Math.hypot(dx, dz); if (L > best) { best = L; ux = dx / L; uz = dz / L; } }
+    for (let i = 0; i < n; i++) { const j = (i + 1) % n, dx = poly[j * 2] - poly[i * 2], dz = poly[j * 2 + 1] - poly[i * 2 + 1], L = hyp(dx, dz); if (L > best) { best = L; ux = dx / L; uz = dz / L; } }
     const vx = -uz, vz = ux; let u0 = 1e9, u1 = -1e9, v0 = 1e9, v1 = -1e9;
     for (let i = 0; i < n; i++) { const u = poly[i * 2] * ux + poly[i * 2 + 1] * uz, v = poly[i * 2] * vx + poly[i * 2 + 1] * vz; u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v); }
     const lot = { li, poly, ux, uz, vx, vz, stalls: [], cx: 0, cz: 0, entry: null }; let cn = 0;
@@ -56,7 +58,7 @@ export function createParking(H) {
     lot.cx /= cn; lot.cz /= cn;
     const rd = H.nearestRoad(lot.cx, lot.cz); if (rd) lot.entry = rd; // where cars come in from the street
     if (rd && H.drive) { let nx = -rd.tz, nz = rd.tx; if (nx * (lot.cx - rd.x) + nz * (lot.cz - rd.z) < 0) { nx = -nx; nz = -nz; } // the apron in: straight off the curb, across the walk, where the lot meets its street
-      let e = 2; for (; e < 12; e += 1) if (pip(rd.x + nx * e, rd.z + nz * e, poly)) break; if (e < 12) H.drive(rd.x, rd.z, rd.x + nx * (e + 1), rd.z + nz * (e + 1), 8.5); }
+      let e = 2; for (; e < 12; e += 1) if (pip(rd.x + nx * e, rd.z + nz * e, poly)) break; if (e < 12) lot.apron = true, H.drive(rd.x, rd.z, rd.x + nx * (e + 1), rd.z + nz * (e + 1), 8.5); }
     lots.push(lot);
   }
   const api = {
@@ -70,7 +72,7 @@ export function createParking(H) {
       let t = performance.now();
       for (let i = 0; i < areas.length; i++) {
         const a = areas[i]; if (a[0] === 2 && area(a[1]) > 250 && area(a[1]) < 60000) layout(a[1], i);
-        if (performance.now() - t > ms) { await new Promise(r => setTimeout(r, 0)); t = performance.now(); }
+        if (performance.now() - t > ms) { await pause(); t = performance.now(); }
       }
       return stalls.length;
     },
@@ -88,7 +90,7 @@ export function createParking(H) {
     // ---- occupancy around the focus: parked cars appear in stalls as you come near, by time of day and how busy the area is
     _t: 0, _arr: 0,
     update(dt, f) {
-      this._t -= dt; if (this._t > 0) return; this._t = 0.7;
+      findWays(1); this._t -= dt; if (this._t > 0) return; this._t = 0.7;
       const h = H.hour(), day = h > 7 && h < 21 ? 1 : h > 6 && h < 23 ? 0.6 : 0.25;
       const cars = H.vehicles(), parkedHere = cars.filter(v => v.stall && !v.removed).length;
       for (const v of cars) if (v.stall && (v.removed || v.dead || !v.parked && !v.lot)) { if (v.stall.car === v) v.stall.car = null; if (v.removed || v.dead) v.stall = null; } // freed
@@ -98,7 +100,7 @@ export function createParking(H) {
       let budget = Math.max(0, H.cap - parkedHere);
       for (const st of near) {
         if (budget <= 0) break; if (st.car && !st.car.removed) continue;
-        const d = Math.hypot(st.x - f.x, st.z - f.z); if (d < 45 || d > 240) continue; // nobody pops into view next to you
+        const d = hyp(st.x - f.x, st.z - f.z); if (d < 45 || d > 240) continue; // nobody pops into view next to you
         const want = st.home ? (h < 7 || h >= 20 ? 0.88 : h < 9 || h >= 17 ? 0.62 : 0.38) : st.kerb ? 0.3 + 0.2 * (h < 8 || h >= 18 ? 1 : 0) : day * H.busy(st.x, st.z), r = rng(st.i * 7919 + Math.floor(h))();
         if (r < want) { const v = H.spawnParked(st.x, st.z, st.rot, st); if (v) { st.car = v; v.stall = st; budget--; } }
       }
@@ -106,35 +108,62 @@ export function createParking(H) {
       this._arr -= 0.7;
       if (this._arr <= 0 && !(H.still && H.still())) {
         this._arr = 6 + Math.random() * 6;
-        const free = near.filter(st => !st.car && st.lot.entry && Math.hypot(st.x - f.x, st.z - f.z) < 180);
-        if (free.length && Math.random() < 0.7 * day) { const st = free[Math.floor(Math.random() * free.length)], v = H.traffic(st.lot.entry); if (v) arrive(v, st); }
-        const leavers = near.filter(st => st.car && st.car.parked && !st.car.driver && !st.car.mine && !st.car.keep && st.lot.entry && Math.hypot(st.x - f.x, st.z - f.z) < 160);
-        if (leavers.length && Math.random() < 0.5) { const st = leavers[Math.floor(Math.random() * leavers.length)]; H.walkToCar(st.car); }
+        const free = near.filter(st => !st.car && st.lot.entry && hyp(st.x - f.x, st.z - f.z) < 180);
+        if (free.length && Math.random() < 0.7 * day) { const st = free[Math.floor(Math.random() * free.length)], w = wayTo(st); if (w) this._due = { st, w, t: 28 }; }
+        const leavers = near.filter(st => st.car && st.car.parked && !st.car.driver && !st.car.mine && !st.car.keep && st.lot.entry && hyp(st.x - f.x, st.z - f.z) < 160);
+        if (leavers.length && Math.random() < 0.5) { const st = leavers[Math.floor(Math.random() * leavers.length)]; if (wayTo(st)) H.walkToCar(st.car); }
       }
+      // whoever is coming turns in as they pass the way in (picked from anywhere within reach, they drove at it straight through the houses)
+      const due = this._due; if (due) { const { st, w } = due, e = w[0]; if ((due.t -= 0.7) < 0 || st.car) this._due = null; else { const v = H.traffic(e), dx = v && e.x - v.pos.x, dz = v && e.z - v.pos.z; if (v && hyp(dx, dz) < 26 && Math.abs(dx * e.tz - dz * e.tx) < 7 && dx * Math.sin(v.rotY) + dz * Math.cos(v.rotY) > 3) { arrive(v, st, w); this._due = null; } } }
     },
     // per frame for cars on a lot path (called from the vehicle loop)
     step(v, dt) { stepLot(v, dt); },
     depart(v) { depart(v); },
+    way: st => wayTo(st), look: ms => findWays(ms), enter(v, st) { const w = wayTo(st); if (w) arrive(v, st, w); return w; }, // (tools/world/carways.mjs asks every lot, and drives there)
   };
   return api;
 
+  // ---- the way between the street and a stall's aisle: over the lot, its apron and as little else as can be, round buildings, walks and the rows of cars. Worked out once a lot, a little a frame, the first
+  // time somebody wants in or out. (It was a straight line from the street nearest the lot's middle: with a row of shops between, cars drove through the arcade.)
+  function* findWay(lot) {
+    const Q = lot.poly, C = 2.4; let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (let i = 0; i < Q.length; i += 2) { x0 = Math.min(x0, Q[i]); x1 = Math.max(x1, Q[i]); z0 = Math.min(z0, Q[i + 1]); z1 = Math.max(z1, Q[i + 1]); } x0 -= 45; z0 -= 45; x1 += 45; z1 += 45;
+    const W = Math.ceil((x1 - x0) / C), D = Math.ceil((z1 - z0) / C), n = W * D, cost = new Float32Array(n), far = new Float64Array(n), next = new Int32Array(n), cell = (x, z) => { const i = Math.floor((x - x0) / C), j = Math.floor((z - z0) / C); return i >= 0 && j >= 0 && i < W && j < D ? j * W + i : -1; }, X = k => x0 + (k % W + 0.5) * C, Z = k => z0 + (Math.floor(k / W) + 0.5) * C; // cost: 0 not asked yet, under 0 shut
+    const beside = lots.filter(l => l !== lot && l.poly[0] > x0 - 200 && l.poly[0] < x1 + 200 && l.poly[1] > z0 - 200 && l.poly[1] < z1 + 200);
+    for (const l of [lot, ...beside]) for (const st of l.stalls) { const s = Math.sin(st.rot), c = Math.cos(st.rot); for (const a of [-1.9, 0, 1.9]) for (const b of [-0.8, 0.8]) { const k = cell(st.x + s * a + c * b, st.z + c * a - s * b); if (k >= 0) cost[k] = -1; } } yield;
+    const ask = k => { if (cost[k]) return cost[k]; const x = X(k), z = Z(k); return cost[k] = H.blocked(x, z, 1.25) ? -1 : H.onRoad(x, z, 0) || pip(x, z, Q) ? 1 : beside.some(l => pip(x, z, l.poly)) ? 1.2 : 5; };
+    const heap = [], put = (k, d) => { let i = heap.length; heap.push([d, k]); while (i) { const p = i - 1 >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } }, take = () => { const t = heap[0], l = heap.pop(); if (heap.length) { heap[0] = l; for (let i = 0; ;) { const a = i * 2 + 1, b = a + 1; let m = i; if (a < heap.length && heap[a][0] < heap[m][0]) m = a; if (b < heap.length && heap[b][0] < heap[m][0]) m = b; if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; } } return t; };
+    const N8 = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.42], [1, -1, 1.42], [-1, 1, 1.42], [-1, -1, 1.42]]; let steps = 0;
+    const spread = function* (seeds, done) { heap.length = 0; far.fill(1e9); next.fill(-1); for (const k of seeds) if (k >= 0 && far[k]) { far[k] = 0; put(k, 0); } while (heap.length) { const [d, k] = take(); if (d > far[k]) continue; if (done && done(k)) return k; const i = k % W, j = Math.floor(k / W); for (const [a, b, l] of N8) { const u = i + a, v = j + b; if (u < 0 || v < 0 || u >= W || v >= D) continue; const q = v * W + u, c = ask(q); if (c < 0 || (l > 1 && (ask(j * W + u) < 0 || ask(v * W + i) < 0))) continue; const e = d + l * c; if (e < far[q]) { far[q] = e; next[q] = k; put(q, e); } } if (!(++steps % 24)) yield; } return -1; };
+    let e = lot.apron ? lot.entry : null; if (e) { const k = cell(e.x, e.z); if (k < 0 || ask(k) < 0) e = null; }
+    if (!e) { let hit = null; yield* spread(lot.stalls.map(st => cell(st.ax, st.az)), k => { if (cost[k] !== 1 || pip(X(k), Z(k), Q) || !H.onRoad(X(k), Z(k), 0)) return false; const r = H.nearestRoad(X(k), Z(k)); return r && hyp(r.x - X(k), r.z - Z(k)) < 6 && (hit = r); }); e = hit; } // the street reached first over the least open ground
+    if (!e) { lot.way = false; lot.entry = null; return; } // (shut in: nobody comes or goes)
+    yield* spread([cell(e.x, e.z)]); lot.entry = e; lot.way = { e, next, far, cell, X, Z, C, clear: (x, z, u, v) => { const L = hyp(u - x, v - z), m = Math.ceil(L / 0.8); for (let i = 1; i < m; i++) { const k = cell(x + (u - x) * i / m, z + (v - z) * i / m); if (k < 0 || !(cost[k] > 0) || far[k] > 1e8) return false; } return true; } };
+  }
+  function findWays(ms) { const t = performance.now(); if (LOOKING.length) do { const L = LOOKING[0]; if ((L.it ||= findWay(L.lot)).next().done) LOOKING.shift(); } while (LOOKING.length && performance.now() - t < ms); }
+  // [the way in from the street, then corners to go round], or null: not known yet, or there is none
+  function wayTo(st) {
+    const lot = st.lot; if (!lot.entry) return null; if (!lot.poly) return [lot.entry]; if (lot.way === undefined) { lot.way = null; LOOKING.push({ lot }); } const w = lot.way; if (!w) return null;
+    let k = w.cell(st.ax, st.az); if (k < 0 || w.far[k] > 1e8) return null; const P = []; for (let i = 0; k >= 0 && i < 4000; i++, k = w.next[k]) P.push([w.X(k), w.Z(k)]); P.reverse(); P[0] = [w.e.x, w.e.z]; P.push([st.ax, st.az]);
+    const out = [w.e]; let i = 0; while (i < P.length - 1) { let j = Math.min(P.length - 1, i + 40); while (j > i + 1 && !w.clear(...P[i], ...P[j])) j--; if (j < P.length - 1) out.push(P[j]); i = j; } return out;
+  }
+
   // a car follows waypoints: off the street to the lot entrance, along the aisle, nose into the stall
-  function arrive(v, st) {
-    const e = st.lot.entry; st.car = v; v.stall = st;
-    v.lot = { pts: [[e.x, e.z, 7], [st.ax, st.az, 4], [st.x, st.z, 1.8]], i: 0, sp: Math.max(4, v.speed || 8), park: true };
+  function arrive(v, st, w) {
+    const [e, ...turns] = w; st.car = v; v.stall = st;
+    v.lot = { pts: [[e.x, e.z, 7], ...turns.map(p => [...p, 5]), [st.ax, st.az, 4], [st.x, st.z, 1.8]], i: 0, sp: Math.max(4, v.speed || 8), park: true };
     v.mode = 'lot'; v.agent = null;
   }
   function depart(v) {
-    const st = v.stall; if (!st || !st.lot.entry) return; const e = st.lot.entry;
+    const st = v.stall; if (!st || !st.lot.entry) return; const [e, ...turns] = wayTo(st) || [st.lot.entry];
     v.parked = false; v.driver = 'ai';
-    v.lot = { pts: [[st.ax, st.az, 2, true], [e.x, e.z, 5], [e.x + e.tx * 12, e.z + e.tz * 12, 8]], i: 0, sp: 0, leave: true };
+    v.lot = { pts: [[st.ax, st.az, 2, true], ...turns.reverse().map(p => [...p, 5]), [e.x, e.z, 5], [e.x + e.tx * 12, e.z + e.tz * 12, 8]], i: 0, sp: 0, leave: true };
     v.mode = 'lot';
   }
   function stepLot(v, dt) {
     const L = v.lot; if (!L) return; const pt = L.pts[L.i]; if (!pt) { finish(v); return; }
-    const [tx, tz, vmax, rev] = pt, dx = tx - v.pos.x, dz = tz - v.pos.z, d = Math.hypot(dx, dz);
+    const [tx, tz, vmax, rev] = pt, dx = tx - v.pos.x, dz = tz - v.pos.z, d = hyp(dx, dz);
     // don't drive into anyone: wait while a car or a person is right in the way
-    let blocked = false; for (const o of H.vehicles()) { if (o === v || o.removed) continue; const ox = o.pos.x - v.pos.x, oz = o.pos.z - v.pos.z, od = Math.hypot(ox, oz); if (od < 6 && (ox * Math.sin(v.rotY) + oz * Math.cos(v.rotY)) * (rev ? -1 : 1) > 1.5 && od > 0.5) { blocked = true; break; } }
+    let blocked = false; for (const o of H.vehicles()) { if (o === v || o.removed) continue; const ox = o.pos.x - v.pos.x, oz = o.pos.z - v.pos.z, od = hyp(ox, oz); if (od < 6 && (ox * Math.sin(v.rotY) + oz * Math.cos(v.rotY)) * (rev ? -1 : 1) > 1.5 && od > 0.5) { blocked = true; break; } }
     const want = rev ? Math.atan2(-dx, -dz) : Math.atan2(dx, dz);
     const last = L.i === L.pts.length - 1, target = blocked ? 0 : Math.min(vmax, last && L.park ? Math.max(0.8, d * 0.9) : vmax);
     L.sp += Math.sign(target - L.sp) * Math.min(Math.abs(target - L.sp), dt * 4);

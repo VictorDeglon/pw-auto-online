@@ -8,12 +8,12 @@ import { createAtmosphere } from '/src/atmos.js';
 import { createCascades, attachShade, FAR_LAYER } from '/src/cascades.js';
 import { createPost } from '/src/post.js';
 import { growTrees } from '/src/nature/proctrees.js';
-import { Vegetation, natureUniforms, prepare } from '/src/nature/vegetation.js';
+import { Vegetation, natureUniforms, prepare, FAR } from '/src/nature/vegetation.js'; import { loadStrips } from '/src/nature/strips.js';
 import { TINT } from '/src/nature/placement.js';
 import { patchMirrors } from '/src/rays.js';
 import { createLamps } from '/src/world/lamps.js';
 import { createNightLights } from '/src/nightlights.js';
-const { w, h, gfx, sp } = window.VIEW, GFX = PRESETS[gfx], t0 = performance.now(), said = {}, tell = k => { said[k] = Math.round(performance.now() - t0); };
+const { w, h, gfx, sp, far } = window.VIEW, GFX = PRESETS[gfx], t0 = performance.now(), said = {}, tell = k => { said[k] = Math.round(performance.now() - t0); };
 const renderer = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: true, stencil: false }); renderer.setSize(w, h); document.body.appendChild(renderer.domElement);
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.toneMapping = THREE.ACESFilmicToneMapping;
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(56, w / h, 0.5, 2600); scene.fog = new THREE.Fog(0xbfd4e6, 300, 1500);
@@ -40,6 +40,7 @@ const LAMPS = createLamps(THREE, new THREE.MeshStandardMaterial({ color: 0x9aa0a
 const NL = createNightLights(THREE, scene, 4, { lamps: LAMPS, moths: false }), near = (x, z, r) => posts.filter(p => Math.hypot(p.x - x, p.z - z) < r).map(p => ({ ...p })), night3 = new THREE.Vector3(0.2, 1, 0.35).normalize();
 tell('street');
 // the trees: every kind at every distance, on both sides
+Object.assign(FAR, GFX.far, far); if (!FAR.whole) await loadStrips(THREE, '/assets/nature/'); // (--far '{"whole":true}': square cards, as before)
 const all = ['oak', 'olive', 'scruboak', 'slender', 'cypress', 'jacaranda', 'eucalyptus', 'palm_fan', 'palm_date', 'palm_queen', 'pepper', 'citrus', 'avocado', 'pine', 'sycamore', 'willow', 'arroyo', 'birch', 'crape', 'sapling', 'chapbig', 'chap'];
 const lib = { species: await growTrees(THREE, renderer, '/assets/pbr/atlas/', { skip: new Set(all.filter(k => !sp.includes(k))), detail: { medium: 0.8 }[gfx] || 1, month: 6 }) }; tell('grown');
 await prepare(THREE, renderer, lib.species.values()); tell('ready');

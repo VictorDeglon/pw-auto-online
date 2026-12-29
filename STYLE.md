@@ -46,7 +46,8 @@ Real Poway, at real scale, in sun-baked colour. Nothing toy-like, nothing plasti
   - all round, for how much sky it can see and what colour the things in the way are: corners, eaves and the undersides of cars go dark, and a red
     car reddens the kerb beside it
   - toward the sun, for the thin contact shadow no map is fine enough for: under a kerb's nose, a wiper, a door handle, a leaf on the ground
-  - along the mirror, on whatever is smooth (wet asphalt, glass, polished floors, still water): it shows the street that is there, lamps and all
+  - along the mirror, on whatever is smooth (wet asphalt, glass, polished floors, still water): it shows the street that is there, lamps and all.
+    It comes in slowly as a road gets wetter, and what is rough shows only what is close to it: damp asphalt is never a pane of glass, dry asphalt mirrors nothing
 - **Contact shade** (`src/rays.js`; Medium and up): corners, reveals, under cars, eaves
   and bushes go dark. It takes away sky light, not sun, so a sunlit face keeps about half of it; and light bounces
   between coloured surfaces, so a crease in a terracotta wall goes deep terracotta, never grey.
@@ -66,12 +67,16 @@ Real Poway, at real scale, in sun-baked colour. Nothing toy-like, nothing plasti
   and the weather: thickest on a dawn with the marine layer (burnt off by nine), gold at golden hour, faint at a clear
   noon, heavy in fog and rain, dusty on a Santa Ana; under cloud the beams go and the mist stays. By night the moon
   lights it, faintly. It reaches 120 m on Medium and 230 m on High and Ultra (the far shadow cascade).
-- **Distance** (`src/atmos.js`; Medium and up): the air is part of the picture, and each weather has its own. The first fifty metres or so are always
+- **One look, five budgets:** every preset shows the same world in the same light: the same sky, sun, haze, film curve and colour, the same far hills. What a slower computer gives
+  up is how much and how fine, never the mood: fewer people and cars, less grass, smaller textures, fewer steps in the clouds. On Potato and Low the shade comes from one soft shadow map of what
+  stands still, and people and cars throw a plain soft shadow of their own; the sky's light comes from two colours, and only paint, glass and water mirror it.
+- **Distance** (`src/atmos.js`): the air is part of the picture, and each weather has its own. The first fifty metres or so are always
   crisp; behind them every ridge is a step paler and bluer than the one before, never one flat grey, and never a wall. *Clear:* four or five
   separate ridges, the last a blue-grey shape. *Dawn:* mist lies in the low ground, ten or fifteen metres deep, in drifting banks with roofs and treetops
   standing out of it. *Golden hour:* the haze glows amber on the sun's side and stays blue on the other. *Marine layer:* a deck of cloud cuts the hilltops off
   and the street below is grey, soft and clear for a few hundred metres. *Rain:* slate blue, in curtains that cross the hills. *Santa Ana:* hard clear light
-  over torn, low tan dust. Low and Potato keep a plain fade.
+  over torn, low tan dust. The land never ends where the streets do: past the end of the view the county goes on
+  for 15 km (`src/world/farland.js`), Black Mountain, Palomar and the backcountry ridges standing one behind another, each a little nearer the sky's own colour.
 - **Night:** the town's own light carries it. The sky's fill is about a third of the day's and the moon is a faint
   blue-white key (brighter the fuller it is), so headlight pools, street lamps and lit windows are what you see by.
   Windows light by the hour (`LIT_H` in index.html): about 60% of homes' in the evening, fewer from half past ten, a
@@ -159,7 +164,7 @@ Real Poway, at real scale, in sun-baked colour. Nothing toy-like, nothing plasti
   jacaranda, California pepper, blue gum, western sycamore) are grown limb by limb (`crown` in
   `src/nature/proctrees.js`): trunk, limbs, branches and twigs out to the skin of a lobed crown, and on the twigs sprays
   of real-size scanned leaves (or compound leaves built from their leaflets), every leaf its own shape with sky between,
-  so the limbs show through. A crown is nearly black inside and bright only at its sunny top and rim (in a photo half of a tree is in
+  so the limbs show through. Close by you never see a spray from its edge, where its picture is drawn out into streaks: it thins and goes, and the ones that face you are the bush. A crown is nearly black inside and bright only at its sunny top and rim (in a photo half of a tree is in
   its own shade). Each species has its habit: an
   olive's silver-grey leaves on a gnarled, often many-stemmed trunk; a live oak low and wider than it's tall, dark;
   a pepper tree's curtain of hanging twigs with pink berries in winter; a gum's open clumps of hanging leaves high on a
@@ -241,6 +246,9 @@ horizon line, not in leather, wood, badges or emoji.
   small wells; a toggle that's on fills ember. **Settings:** one row per setting in grouped wells, the label left and
   the control right. **Long lists and grids** (servers, presets, achievements, people): cells sharing one well, split
   by hairlines; the chosen cell a key; filters as a segmented control.
+- **Settings:** nine short sections behind one row of tabs (Graphics, Picture, World, People and cars, Camera and mouse, Sound, On screen, Time and weather, Progress), one section on
+  screen at a time. Whatever has an amount is a slider from 1 to 10, and 5 is the game as this file describes it, marked by a notch on the track; whatever is there or not is a switch. A
+  change shows at once (opened from a paused game, the menu steps aside while a slider moves, leaving that row and the world); the few that need a new load say so and bring up Apply. A row that does nothing right now is dimmed and says why. A new setting is one line in `src/settings.js`.
 - **HUD: quiet until it matters, in segments.** On screen all the time: the minimap with its thin bone ring, and one
   small glass segment top right with the clock and money. Each other block (the wanted stars, the weapon, the street
   and the dash, the job or waypoint) is its own small segment that shows when it changes or applies, then fades:
@@ -260,6 +268,13 @@ horizon line, not in leather, wood, badges or emoji.
   panes and notes come in over 200 ms (fade and an 8 px rise or slide) and leave over 140 ms; ease-out
   (`--ease`), never a bounce, spin or overshoot. The one authored moment is an achievement: the horizon draws across
   and the emblem fades up. The loading art's slow push stays. Everything honours `prefers-reduced-motion`.
+- **Arriving: the HUD comes together out of sand** (`src/ui/sand.js`), once each time you enter a game, in 1.4 s: grains in the hills' tan blow in from the side of the
+  screen a piece hangs on, settle in a low heap under it, and climb from the bottom up into its letters, icons and map. Only the pieces' opacity changes. It is the one
+  flourish of its size in the interface: nothing else uses it. With less motion asked for the HUD just fades in.
+- **The film before the game** (`src/story/opening.js`, made by `tools/story/film`): from the click into any game to the world, in the menu picture's
+  own colours (a little deeper and warmer than the game: the curve in `shoot.js`). It opens on the menu's picture and ends on the town's sign. No words, no bars, no
+  titles; every cut on the beat (138 a minute). A shutter open four fifths of a frame, so speed smears the way a camera sees it, and never across a cut. Its cars, people, street and room are
+  the game's own, drawn by the game's own code. Nothing else in the interface is a film, and nothing covers it but the words of a long wait.
 - **No jitter:** motion is transform and opacity only, never width, height, margin or top. Nothing changes size on
   hover or when chosen. Numbers that tick (clock, money, speed, counts) use tabular figures. When a block joins or
   leaves a stack (a HUD segment, a note), the others glide to their new place (`src/ui/motion.js` `flip`), they never
@@ -283,7 +298,9 @@ horizon line, not in leather, wood, badges or emoji.
 - **Loading screen:** the sunset drive (`assets/ui/sunset-drive.webp`): a muscle car on the coast road at sundown,
   palms, the pier and the mountains. The wordmark top left, "SUN. DUST. OPPORTUNITY." top right, the tip, the status and
   the horizon-line progress bar bottom left, "POWAY, CA" and the version bottom right. The art drifts in slowly (a
-  Ken Burns push); the menu reuses it, darkened on the left.
+  Ken Burns push); the menu reuses it, darkened on the left. The menu doesn't wait for the town: Enter works as soon as
+  the page does, and the horizon line carries on at the foot of the menu. A game picked before the town is there brings
+  the loading screen back, under the film before the game, and starts by itself once it is.
 
 ## World rules
 
@@ -333,10 +350,10 @@ horizon line, not in leather, wood, badges or emoji.
     of raised domes at its foot (yellow on most, brick red on some, none on the oldest)
   - curbs are poured as the San Diego regional standard drawings have them (G-2, G-3): 15 cm high, the face leaning back a third
     of that, its top edge rounded off, a trowelled 15 cm top with a groove behind it, then the walk; an 18 in concrete gutter pan
-    tipped toward the curb. The asphalt meets it raggedly, never on a ruled line: laid hot it ran two or three fingers over the
-    concrete, a hand's width now and then, thinning into its fines and crumbs (`src/world/asphalt.js` SPREAD). Joints every 5 ft across a walk, every 15 ft in curb and
+    tipped toward the curb. The asphalt meets it in a nearly straight line, uneven by a finger and no more, thinning into its fines and crumbs (`src/world/asphalt.js` SPREAD).
+    Concrete is clean and true: long straight edges, crisp joints, an even broom finish. Soil lies over a walk's back edge by a finger or two in an even band, never in waves; curbs keep their line and their faces are clean, rubbed by tyres only on the odd stretch. Joints every 5 ft across a walk, every 15 ft in curb and
     gutter. A joint is a slot over two
-    fingers deep, near black inside and still a dark line at the end of the block; its lips are chipped, dirt lies on them, and only its far wall's top
+    fingers deep, near black inside and still a dark line at the end of the block; it is straight and as narrow as the tool that made it (12 mm), its lips whole, a little dirt on them, and only its far wall's top
     takes the sun as you stand over it (`src/world/cracks.js` kTrenchD). Sand, leaves and a dark line of old water lie along the flow line. A median's curb leans back more and has no gutter
   - a walk is level from its curb to its back edge, never leaning toward a lot or an alley beside it, and no ground shows
     through it; its curb stands the same height over the gutter all along. The road is never level with the walk but at ramps and drives
@@ -365,18 +382,23 @@ horizon line, not in leather, wood, badges or emoji.
 - Everything outdoors has been there a while, and shows it the same way (`src/world/wear.js`, one map for all of it):
   - corners and edges are knocked back in flakes to what's underneath: stucco to its grey scratch coat and brown coat,
     paint to bare wood, metal to rust, concrete to its stones. Only true corners: never a seam between two pieces
+    or a run down the middle of a wall. Paint holds on nearly all of a wall: the flakes keep to the last hand's width of a corner and the foot; years show in stains, dust and what's been left lying about
   - cracks are thin, open and dark, with dirt round them, never grey lines. They have depth: the bottom is black, the far wall
     catches the sun and the near one doesn't, and nothing shines or mirrors the sky down inside them. Soil is different:
     Poway's ground is packed sandy earth, crumbs and small stones. It doesn't split into plates; only where a puddle has dried is there a faint net of fine cracks
-    They start at the corners of windows and doors, run, fork and stop. Wood and metal don't crack like this
+  - a plaster wall's cracks are hairs, a few to a house: they start at the corners of windows and doors, run, fork and stop. No wall is crazed all over, and no two
+    patches of plaster show the same marks in rows. Wood and metal don't crack like this
   - asphalt cracks the way paving does: across the street every ten metres or so, and along it where two passes of the
     paver met. Some are open and black, some sealed with a wide black band of tar; old streets have broken plates in
     the wheel paths and a trench patch with sealed edges where a pipe went in. A new street has a few of the first kind
-    and nothing else, and no two streets are the same age or quite the same grey. Some sidewalk slabs
-    have cracked right across; curbs are chipped along the top, rubbed black by tyres and damp at the foot; roofs have dark runs down the slope and no two tiles from one firing
+    and nothing else, and no two streets are the same age or quite the same grey. One sidewalk slab in eight
+    has cracked, most right across, in a hairline; curbs are rubbed by tyres and damp at the foot, with a small chip here and there and hardly ever a bite; roofs have dark runs down the slope and no two tiles from one firing
   - about a quarter of the houses are badly kept, a quarter look new, the rest are in between.
   - nothing in the game is a stand-in and nothing is factory-new: every surface is modelled, then aged by what happens to
     it (feet, hands, chairs, water, sun, roots), and the plants have moved in where a real one would let them
+- **No ruled lines in the ground** (`src/campus/grounds.js`, `SURF.trail` in `src/world/surfaces.js`): where two soft things meet (lawn, bark, bare soil, clay) the line wanders
+  by up to 40 cm, in slow bends with small bites out of them. Only what is poured keeps a straight edge, and even there turf and bark lie over it by a hand, the turf goes thin and dry
+  before it ends, and soil thins out over the slab for about a metre. Beds, dirt drives and planted medians are eaten into along their outline in the same way.
 - **Nature takes the edges:** weeds and grass in the joints of walks, lots and gutters, more where no one walks; leaves
   blown into corners, along curbs and in at open doors; bougainvillea, creeping fig and ivy up some walls, with the
   brown marks where some was pulled off; moss and algae on the north side where a sprinkler hits it; soil splashed up
@@ -429,8 +451,8 @@ horizon line, not in leather, wood, badges or emoji.
   far stand-ins are gathered round you, not the whole map's every frame).
 - Distance detail, so the frame stays light: scanned shrubs hand over to their stand-ins at 22 m (14 m on Potato and
   Low, 30 m on Ultra), trees at 50-85 m; the fine wild grass runs to 60 m and its coarse ring beyond; pool copings and
-  road markings go at 200-420 m by preset, sidewalks and facade detail at the old 380-1100 m; past 260-700 m by preset
-  a building is its far proxy (its footprint raised in its wall colour under a cap in its roof's, no windows); people
+  road markings go at 200-560 m by preset, sidewalks and facade detail at 380-1400 m; past 260-950 m by preset
+  a building is its far proxy (its footprint raised in its wall colour with its own row of windows and doors, under a cap in its roof's; no windows on Potato); people
   are drawn to 80-200 m; the detailed power poles reach 130-150 m (towers 520-620 m), stand-ins beyond. The far shadow
   cascade (34-300 m, High and Ultra) carries only the buildings and the trees; cars, people, poles and signs shadow
   the near one.
@@ -733,6 +755,11 @@ Tried out on paper, steel and clay. Nothing here adds blood or wounds; what a hi
   can walk into every room, and what stops you is what you see.
 - **School colors:** green (`#2a6148`; signs `#1f4636`) and gray (`#c9cfcc`), with warm off-white and tan stucco for the walls
   and a darker band along the foot. No other bright paint outside except the courts and the track.
+- **The front** on Espola Road is painted the school's green: a wall standing out of the counseling building with the name on it, a band either side. The
+  school's shield is ours (a helm over the two peaks), white, silver and green, the same drawing everywhere; never the real logo.
+- **Two floors** where the real ones have two: the way up is an open concrete stair with galvanised rails to a landing under a green steel canopy, a ribbed
+  silver drum behind it. The theatre is tan plaster round a curved wall of glass two floors high, with a gallery behind it.
+- **Glass:** one tint and one frame color a building, the same from inside and out, near and far (`GLAZE` in `src/campus/shell.js`).
 - **Outside:** low, flat-roofed classroom buildings with a painted band under the parapet, steel-framed windows in strips,
   green doors, covered walks on thin steel posts along the doors, downspouts, caged lamps by each door, rooftop units where
   the survey shows them. Each building has its letter and name in school lettering, each room its number by the door.
@@ -754,6 +781,8 @@ Tried out on paper, steel and clay. Nothing here adds blood or wounds; what a hi
 - **Placed by reason, not by dice alone:** bins at the garage corner or at the curb on collection day; litter thick by shops
   and main roads, thin on quiet streets, next to none in the country; trolleys at a grocer's, racks at a cycle shop. A door,
   a drive and a walk stay clear. The same spot always has the same things.
+- **Yards collect things** (`src/world/streetjunk.js`): tyres, lumber, a dead washer, a sofa at the curb. How much goes by the neighbourhood, from almost
+  nothing on an estate to a street its own people are still building in Tijuana. A few things against a wall, never a dump.
 - **Nothing soft is geometric.** Bags slump on a flat foot, fold and are tied in a knot; paper is crumpled, cans are
   crushed, boxes sag and their flaps hang, bins are warped and grimy with lids that don't quite shut. No straight edge or
   flat face on anything that's thrown away.
@@ -919,7 +948,7 @@ Tried out on paper, steel and clay. Nothing here adds blood or wounds; what a hi
   against it; further off the crown as a whole has its lit side and its dark heart.
 - **Bark has depth.** Every grown tree wears a scanned bark in its own colour (`tools/nature/pack_bark.py`): oak, olive and
   pepper grey-brown and furrowed; blue gum smooth cream and blue-grey under hanging brown ribbons; sycamore chalk white
-  with grey and tan plates; pine cinnamon plates; manzanita red and peeling; scrub stems stringy. Its height map cuts the
+  with grey and tan plates; pine cinnamon plates; manzanita dark mahogany and peeling, never a painted red; scrub stems stringy. Its height map cuts the
   furrows up to 2 cm deep near you (`vegetation.js`): they shift as you walk past, are darker inside, and take the sun
   on their edges. The bark goes a whole number of times round a trunk: no seam.
 - **The scrub is real species**: chamise, buckwheat, the sages, coyote brush and monkeyflower are clippings of grown plants
@@ -942,7 +971,7 @@ Tried out on paper, steel and clay. Nothing here adds blood or wounds; what a hi
   Where the ground falls away it shows lower levels with windows (`hillside`), never a tall blank wall. Every house has one front door, on its main street wall, and windows beside it.
 - **Shade is never black**: contact shade stops at 42% of the sky's light.
 - **Nothing floats**: every car and person has a soft dark patch on the ground under it (`src/world/contact.js`), on every
-  preset. Where there are no sun shadows (Low, Potato) it is stronger; it softens and fades as a car leaves the ground.
+  preset. Where people and cars are left out of the sun's map (Low, Potato) it is stronger, and a soft shadow lies away from the sun; it softens and fades as a car leaves the ground.
 - **Rain shaped the hills** (`data/erosion.webp`, `src/world/erosion.js`): every open slope is cut by ravines, gullies and rills that branch
   and join downhill, over the measured shape and never more than 2.4 m from it. A gully's floor is pale washed grit, its sides hold
   the greenest, closest brush, the spurs between are thin and bare. The ground shows no triangles, near or far. Yards, lots, roads
@@ -980,6 +1009,7 @@ Tried out on paper, steel and clay. Nothing here adds blood or wounds; what a hi
   grass, shrubs and trees near and far (the far trees sway like the near ones, so the hand-over doesn't jump).
 - Fences and walls are physical: cars smash through wood fences easily and block walls only fast, and pay for it.
 - The sky moves: clouds billow and drift, fair-weather cumulus come and go, and their shadows cross the ground.
+- A fair-weather cloud is one whole cloud with billows on it, white in the sun, grey only underneath: no loose balls of cloud about it, no straight sides, no combed streaks.
 - Clouds have depth from Medium up (`src/clouds.js`): cumulus stand on flat feet 1.4 km up, a kilometre and a half tall at
   most, soft wisps below and cauliflower heads above, bright where the sun gets in and never darker than a blue-grey
   underneath by day. Fair days have a few, with miles of blue between; the marine layer and rain are a low, even deck. Far

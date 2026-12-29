@@ -15,14 +15,13 @@ import { inflateSync, gunzipSync } from 'zlib';
 import { tmpdir } from 'os';
 import { join, dirname, resolve } from 'path';
 import { fileURLToPath, pathToFileURL } from 'url';
-import { execFileSync } from 'child_process';
+import { execFileSync } from 'child_process'; import { layLanes } from './county.mjs';
 const R0 = resolve(dirname(fileURLToPath(import.meta.url)), '../..'), args = process.argv.slice(2), take = (n, d) => { const i = args.indexOf(n); return i >= 0 ? args.splice(i, 2)[1] : d; }, OUT = take('--out', null), AT = take('--at', '0,0,600').split(',').map(Number), TRY = args.includes('--try');
 const T0 = performance.now(), say = (...a) => console.log(((performance.now() - T0) / 1000).toFixed(1) + ' s', ...a);
 const S = 4, CELL = 12.8, DX = CELL / S, DEEP = 2.4, RELIEF = 1.12;
 const js = readFileSync(R0 + '/poway-data.js', 'utf8'), D = JSON.parse(js.slice(js.indexOf('{'), js.lastIndexOf('}') + 1)), AER = D.aerial, TER = D.terrain, [LAT0, LON0] = D.origin, DEG = Math.PI / 180;
 const TMP = mkdtempSync(join(tmpdir(), 'erode-')); process.on('exit', () => rmSync(TMP, { recursive: true, force: true })); cpSync(R0 + '/src/world', TMP + '/src/world', { recursive: true }); writeFileSync(TMP + '/package.json', '{"type":"module"}');
-const { applyLanes, densityOf } = await import(pathToFileURL(TMP + '/src/world/lanes.js').href), { roadFitter } = await import(pathToFileURL(TMP + '/src/world/roadwidth.js').href);
-applyLanes(D, JSON.parse(readFileSync(R0 + '/data/roads.json', 'utf8')), { clear: roadFitter(D.buildings).clear, density: densityOf(D.buildings) }); say('map read');
+await layLanes(D, f => import(pathToFileURL(join(TMP, f)).href)); say('map read');
 
 // ---- the game's own height grid (index.html buildHeightGrid)
 function png(f) { const b = readFileSync(f); let o = 8, w = 0, h = 0, ch = 3; const id = []; while (o < b.length) { const n = b.readUInt32BE(o), t = b.toString('latin1', o + 4, o + 8), d = b.subarray(o + 8, o + 8 + n); if (t === 'IHDR') { w = d.readUInt32BE(0); h = d.readUInt32BE(4); ch = d[9] === 6 ? 4 : 3; } else if (t === 'IDAT') id.push(d); o += 12 + n; }

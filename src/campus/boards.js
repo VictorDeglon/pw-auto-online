@@ -5,9 +5,9 @@ const SANS = FACE.sans, SERIF = FACE.serif, hand = FACE.hand; // (the game's own
 const N = 6, C = 340, G = '#1f5a41', INK = '#23303a', PAPER = '#f4f1e6';
 const KIND = ['white0', 'white1', 'white2', 'white3', 'plain', 'math', 'math2', 'graph', 'motto', 'books', 'mask', 'map', 'usa', 'flag', 'words', 'words2', 'club', 'safety', 'atom', 'table', 'cell', 'paint', 'paint2', 'gear', 'staff', 'staff2', 'titan', 'menu', 'clock', 'score', 'banner0', 'banner1', 'banner2'];
 export function boardSheet(make = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h }), again = null) { // again(): its faces have come, and it has been drawn once more
-  const cv = make(N * C, N * C), g = cv.getContext('2d'); let s = 9241; const r = () => (s = s * 16807 % 2147483647) / 2147483647;
+  const W = N * C, cv = make(W, W), g = cv.getContext('2d'); let s = 9241; const r = () => (s = s * 16807 % 2147483647) / 2147483647;
   const at = {}, all = () => KIND.forEach((k, i) => { const x = (i % N) * C, y = Math.floor(i / N) * C; at[k] = [x, y]; g.save(); g.beginPath(); g.rect(x, y, C, C); g.clip(); g.translate(x, y); (DRAW[k] || DRAW.plain)(g, C, r); g.restore(); }); all(); facesIn([`600 20px ${SANS}`, `700 20px ${SERIF}`, `400 20px ${hand}`], () => { s = 9241; all(); if (again) again(); });
-  return { canvas: cv, uv: k => { const [x, y] = at[k] || at.plain, e = 3; return [(x + e) / cv.width, 1 - (y + C - e) / cv.height, (x + C - e) / cv.width, 1 - (y + e) / cv.height]; } };
+  return { canvas: cv, uv: k => { const [x, y] = at[k] || at.plain, e = 3; return [(x + e) / W, 1 - (y + C - e) / W, (x + C - e) / W, 1 - (y + e) / W]; } }; // (by W, not by the canvas: the game lets that go once the card has it, src/lean.js, and rooms are hung with pictures later)
 }
 // a scoreboard's figures: seven rows of bulbs, the ones that are out just showing
 const BULBS = { 0: 'abcdef', 1: 'bc', 2: 'abged', 3: 'abgcd', 4: 'fgbc', 6: 'afgedc', 8: 'abcdefg' }, lamps = (g, t, cx, y, w, c) => { const h = w * 1.7, k = w / 4, W = ch => ch === ':' ? k * 2 : w + k * 1.3; let x = cx - ([...t].reduce((a, ch) => a + W(ch), 0) - k * 1.3) / 2; const dot = (X, Y, on) => { g.fillStyle = on ? c : '#26201c'; g.beginPath(); g.arc(X, Y, k * 0.4, 0, 7); g.fill(); };

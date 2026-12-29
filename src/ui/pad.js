@@ -117,7 +117,7 @@ function fire(el) { el.dispatchEvent(new Event('input', { bubbles: true })); el.
 // LB / RB: the next tab in the tab row that's on top
 function tab(d) {
   const items = reachable();
-  for (const row of document.querySelectorAll('.tabs,[role=tablist],.seg,#mnav')) {
+  for (const row of [...document.querySelectorAll('.tabs,[role=tablist],.seg'), ...document.querySelectorAll('#mnav')]) { // (an open screen's own tabs before the main menu)
     const bs = [...row.querySelectorAll('button')].filter(b => items.includes(b)); if (bs.length < 2) continue;
     let i = bs.findIndex(b => b.classList.contains('on') || b.classList.contains('sel') || b.getAttribute('aria-selected') === 'true');
     if (i < 0) i = bs.indexOf(document.activeElement);

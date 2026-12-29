@@ -10,7 +10,7 @@
 // reflections keep the sky as bright as it looks: three's IBL irradiance is patched to multiply by it.
 //   const ENV = createSkyEnv(THREE, renderer, SKYFX, 128)   scene.environment = ENV.texture
 //   ENV.update(dt)   every frame (cheap unless it's refreshing)   ENV.diffuse = k   ENV.sat = k
-export function patchSkyLight(THREE) { // three's own use of an environment, changed for every standard material (once, before any is compiled)
+export function patchSkyLight(THREE, lite) { // three's own use of an environment, changed for every standard material (once, before any is compiled)
   // Rough surfaces also lose most of their reflection to their own micro-shadowing (Unreal takes it from AO as
   // "specular occlusion"); without that a dry road or hillside seen at a low angle turns sky-coloured.
   // Shade isn't lit by the open sky alone: light bounced off sunny walls, ground and trees mixes in, so the sky light in
@@ -21,16 +21,22 @@ export function patchSkyLight(THREE) { // three's own use of an environment, cha
     .replace('#ifdef USE_ENVMAP', '#ifdef USE_ENVMAP\n\tuniform float envDiffuse, envRough, envSat;')
     .replace('return PI * envMapColor.rgb * envMapIntensity;', 'return PI * mix( vec3( dot( envMapColor.rgb, vec3( .2126, .7152, .0722 ) ) ), envMapColor.rgb, envSat ) * envMapIntensity * envDiffuse;')
     .replace('return envMapColor.rgb * envMapIntensity;', 'return envMapColor.rgb * envMapIntensity * mix( 1.0, envRough, roughness * roughness );');
+  // lite (Potato, Low): the same light from two colours, the sky above and the land below, and only what shines looks the reflection up
+  const UP = { value: new THREE.Color(0.5, 0.6, 0.7) }, LOW = { value: new THREE.Color(0.2, 0.18, 0.15) };
+  if (lite) { const a = C.envmap_physical_pars_fragment; C.envmap_physical_pars_fragment = a.replace('uniform float envDiffuse,', 'uniform vec3 envUp, envLow; uniform float envDiffuse,')
+    .replace('vec4 envMapColor = textureCubeUV( envMap, worldNormal, 1.0 );', 'vec4 envMapColor = vec4( mix( envLow, envUp, worldNormal.y * 0.5 + 0.5 ), 1.0 );')
+    .replace('vec4 envMapColor = textureCubeUV( envMap, reflectVec, roughness );', 'vec4 envMapColor = vec4( mix( envLow, envUp, smoothstep( -0.35, 0.35, reflectVec.y ) ), 1.0 ); if ( roughness < 0.55 ) envMapColor = textureCubeUV( envMap, reflectVec, roughness );');
+    if ((C.envmap_physical_pars_fragment.match(/envLow, envUp/g) || []).length !== 2) console.warn('[skyenv] the light version did not apply'); }
   if (!C.envmap_physical_pars_fragment.includes('* envDiffuse;') || !C.envmap_physical_pars_fragment.includes('envRough, roughness')) console.warn('[skyenv] IBL patch did not apply');
   const base = THREE.Material.prototype.onBuild;
   THREE.Material.prototype.onBuild = function (object, parameters, r) {
-    if (parameters.uniforms) { parameters.uniforms.envDiffuse = DIFF; parameters.uniforms.envRough = ROUGH; parameters.uniforms.envSat = SAT; }
+    if (parameters.uniforms) { parameters.uniforms.envDiffuse = DIFF; parameters.uniforms.envRough = ROUGH; parameters.uniforms.envSat = SAT; if (lite) { parameters.uniforms.envUp = UP; parameters.uniforms.envLow = LOW; } }
     return base.call(this, object, parameters, r);
   };
-  return { DIFF, ROUGH, SAT };
+  return { DIFF, ROUGH, SAT, UP, LOW };
 }
-export function createSkyEnv(THREE, renderer, SKYFX, size = 128) {
-  const U = SKYFX.U, { DIFF, ROUGH, SAT } = patchSkyLight(THREE);
+export function createSkyEnv(THREE, renderer, SKYFX, size = 128, lite = false) {
+  const U = SKYFX.U, { DIFF, ROUGH, SAT, UP, LOW } = patchSkyLight(THREE, lite);
   const cubeRT = new THREE.WebGLCubeRenderTarget(size, { type: THREE.HalfFloatType, generateMipmaps: false });
   const cubeCam = new THREE.CubeCamera(1, 1000, cubeRT);
   const scene = new THREE.Scene();
@@ -76,7 +82,8 @@ export function createSkyEnv(THREE, renderer, SKYFX, size = 128) {
     texture, target,
     get diffuse() { return DIFF.value; }, set diffuse(k) { DIFF.value = k; }, get sat() { return SAT.value; }, set sat(k) { SAT.value = k; }, U: { envDiffuse: DIFF, envRough: ROUGH, envSat: SAT },
     // ground: { near, far, haze } as THREE.Color (radiance of the ground below and toward the horizon, and the haze)
-    setGround(near, far, haze) { GU.gNear.value.copy(near); GU.gFar.value.copy(far); GU.gHaze.value.copy(haze); },
+    // sky: what the whole sky gives a level piece of ground (irradiance); the picture tools leave it out
+    setGround(near, far, haze, sky) { if (sky) UP.value.copy(sky).multiplyScalar(1 / Math.PI); LOW.value.copy(near).lerp(far, 0.3); GU.gNear.value.copy(near); GU.gFar.value.copy(far); GU.gHaze.value.copy(haze); },
     update(dt, force = false) {
       since += dt;
       if (step < 0) {

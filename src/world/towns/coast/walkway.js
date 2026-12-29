@@ -6,18 +6,18 @@
 //   curbBite(x, z) -> 0..1            the same bites for the geometry: how much of the curb's top edge is gone there (breakCurb uses it)
 //   breakCurb(p, w2, sg) -> p         a street's line with points added where its curb is broken, so curbEdge can lower the edge there: DROP and BACK metres at 1
 //   CURB: { red, yellow, white, green, blue } the colours; curbPlan(e, U) -> [[from, to, side, colour], ...] which stretch of a town street is painted what, and why
-//   walkMesh(C, rows, o)              a walk of our own in that material: rows [{ s, p: [[x, y, z], ...] }] across, u: metres across (0.21 and up: a walk's slab)
+//   walkMesh(C, rows, o)              a walk of our own in that material: rows [{ s, p: [[x, y, z], ...] }] across, u: metres across (0.21 and up: a walk's slab), feet: it carries you where the ground under it doesn't know of it
 export const DROP = 0.055, BACK = 0.075;
 // the noise of surfaces.js (sH21, sVn), number for number, so the shader and the curb's shape agree on where it is broken
 const h2 = (x, y) => { let n = Math.imul(x * 64, 1597334677) ^ Math.imul(y * 64, 3812015801 | 0); n ^= n >>> 15; n = Math.imul(n, 2246822519 | 0); n ^= n >>> 13; n = Math.imul(n, 3266489917 | 0); n ^= n >>> 16; return (n >>> 8) / 16777216; };
 const vn = (x, y) => { const i = Math.floor(x), j = Math.floor(y); let u = x - i, v = y - j; u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v); return (h2(i, j) * (1 - u) + h2(i + 1, j) * u) * (1 - v) + (h2(i, j + 1) * (1 - u) + h2(i + 1, j + 1) * u) * v; };
 const sm = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-export const curbBite = (x, z) => sm(0.87, 0.98, vn(x * 0.62 + 31.7, z * 0.62 + 11.3));
+export const curbBite = (x, z) => sm(0.955, 1.0, vn(x * 0.62 + 31.7, z * 0.62 + 11.3));
 import { GLSL as SLABS, crisp } from './slabs.js';
 const HEAD = /* glsl */`
 uniform sampler2D uSandT; uniform vec4 uSandB; // how much sand lies about, 0..1, over the coast; its corner and one over its size
 float kSandAt(vec2 p) { vec2 q = (p - uSandB.xy) * uSandB.zw; return uSandB.z > 0.0 && q.x > 0.0 && q.y > 0.0 && q.x < 1.0 && q.y < 1.0 ? texture2D(uSandT, vec2(q.x, 1.0 - q.y)).r : 0.0; }
-float kBite(vec2 p) { return smoothstep(0.87, 0.98, sVn(p * 0.62 + vec2(31.7, 11.3))); }
+float kBite(vec2 p) { return smoothstep(0.955, 1.0, sVn(p * 0.62 + vec2(31.7, 11.3))); }
 `;
 const PAINT = /* glsl */`if (paintF || paintT) { // curb paint is a film: brushed on coat over coat, thick enough to see its edge where it has flaked. Its colour is the vertex colour's
             float up = paintF ? clamp(hk, 0.0, 1.0) : 1.0, bk = paintT ? X + 7.0 : 0.0; vec3 kq = abs(cross(dFdx(vWPos), dFdy(vWPos))); bool ns = abs(dFdx(vWPos.z) * dFdy(along) - dFdy(vWPos.z) * dFdx(along)) < abs(dFdx(vWPos.x) * dFdy(along) - dFdy(vWPos.x) * dFdx(along)); vec2 q = vec2(ns ? vWPos.z : vWPos.x, up * 0.155 + bk); // metres along the curb and round its corner
@@ -48,7 +48,7 @@ export function weatherWalk(THREE, m, { sand = null, box = [-36000, -32000, 3000
   m.onBeforeCompile = (sh, r) => { f.call(m, sh, r); Object.assign(sh.uniforms, U); let s = sh.fragmentShader; const a = s.indexOf('if (paintF || paintT) {'), b = s.indexOf('gGloss = ', a), e = s.indexOf('}', b), g = s.indexOf('float gum = step(', e);
     if (a < 0 || b < 0 || g < 0) { console.warn('[coast] the walk material has changed: its paint and sand are left as they are'); return; }
     s = crisp(s.slice(0, a) + PAINT + s.slice(e + 1, g) + WORN + s.slice(g)); sh.fragmentShader = s.replace('float gJoint = 0.0', HEAD + SLABS + '\nfloat gJoint = 0.0'); };
-  m.customProgramCacheKey = () => key + '-coast10'; return m; }
+  m.customProgramCacheKey = () => key + '-coast12'; return m; }
 export function sandMap(THREE, url = 'assets/towns/coast/sandmap.webp') { const t = new THREE.TextureLoader().load(url); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; return t; }
 // ---------------------------------------------------------------- the curb's shape where it is broken
 export function breakCurb(p, w2, sg) { const n = p.length / 2; if (n < 2) return p; const o = [], at = (x, z, tx, tz) => curbBite(x - tz * sg * (w2 + 0.03), z + tx * sg * (w2 + 0.03)); let hit = false; for (let i = 0; i + 1 < n; i++) { const x = p[i * 2], z = p[i * 2 + 1], dx = p[i * 2 + 2] - x, dz = p[i * 2 + 3] - z, l = Math.hypot(dx, dz), m = Math.floor(l / 0.22); o.push(x, z); if (l < 0.5) continue; const tx = dx / l, tz = dz / l; let was = 0;
@@ -60,9 +60,13 @@ export function curbPlan(e, rnd) { const O = [], put = (a, b, side, c) => { cons
   for (const side of e.side ? [e.side] : [1, -1]) { if (A) put(e.clear || 4, (e.clear || 4) + 6.1, side, 'red'); if (B) put(e.len - (e.clear || 4) - 6.1, e.len - (e.clear || 4), side, 'red'); } for (const [s, side] of e.hyd || []) put(s - 4.6, s + 4.6, side, 'red'); for (const [s, side] of e.stops || []) put(s - 12, s + 6, side, 'red');
   for (const [a, b, side] of e.shops || []) { let s = a + 1; while (s < b - 5) { const r = rnd(), c = r < 0.16 ? 'yellow' : r < 0.30 ? 'green' : r < 0.36 ? 'white' : r < 0.41 ? 'blue' : null, l = c === 'yellow' ? 9 : c === 'blue' ? 6.1 : c === 'white' ? 7.5 : 6.7; if (c) put(s, s + l, side, c); s += l + 6.7 * (1 + Math.floor(rnd() * 3)); } } return O; }
 // ---------------------------------------------------------------- walks of our own
-export function walkMesh(C, rows, { u = null, c = [0.86, 0.85, 0.81], name = 'coast:walk', skirt = 0.3 } = {}) { const { THREE } = C; if (!C.walk || rows.length < 2) return null; const n = rows[0].p.length, P = [], U = [], N = [], K = [], I = []; const across = u || rows[0].p.map((p, i) => 4.2 + i);
+export function walkMesh(C, rows, { u = null, c = [0.86, 0.85, 0.81], name = 'coast:walk', skirt = 0.3, feet = false } = {}) { const { THREE } = C; if (!C.walk || rows.length < 2) return null; const n = rows[0].p.length, P = [], U = [], N = [], K = [], I = []; const across = u || rows[0].p.map((p, i) => 4.2 + i);
   rows.forEach((r, i) => { const a = rows[Math.max(0, i - 1)].p, b = rows[Math.min(rows.length - 1, i + 1)].p; r.p.forEach((p, j) => { P.push(...p); U.push(across[j], r.s); const q = r.p[Math.min(n - 1, j + 1)], o = r.p[Math.max(0, j - 1)], x = [q[0] - o[0], q[1] - o[1], q[2] - o[2]], y = [b[j][0] - a[j][0], b[j][1] - a[j][1], b[j][2] - a[j][2]]; let v = [x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0]]; const l = Math.hypot(...v) || 1, s = v[1] < 0 ? -1 : 1; N.push(v[0] / l * s, v[1] / l * s, v[2] / l * s); K.push(...c); }); });
   const quad = (a, b, d, e) => I.push(a, b, d, a, d, e), up = (() => { const a = 0, b = n, d = 1; return (P[b * 3 + 2] - P[a * 3 + 2]) * (P[d * 3] - P[a * 3]) - (P[b * 3] - P[a * 3]) * (P[d * 3 + 2] - P[a * 3 + 2]) > 0; })(); for (let i = 0; i + 1 < rows.length; i++) for (let j = 0; j + 1 < n; j++) { if (across[j] === across[j + 1]) continue; const a = i * n + j, b = a + n; up ? quad(a, b, b + 1, a + 1) : quad(a, a + 1, b + 1, b); }
+  if (feet && C.floor) for (let i = 0; i + 1 < rows.length; i++) { // what carries you: each length of it as the plane it is drawn in
+    const a = rows[i].p[0], b = rows[i].p[n - 1], d = rows[i + 1].p[n - 1], e = rows[i + 1].p[0], ux = (e[0] + d[0] - a[0] - b[0]) / 2, uz = (e[2] + d[2] - a[2] - b[2]) / 2, uy = (e[1] + d[1] - a[1] - b[1]) / 2, vx = (b[0] + d[0] - a[0] - e[0]) / 2, vz = (b[2] + d[2] - a[2] - e[2]) / 2, vy = (b[1] + d[1] - a[1] - e[1]) / 2, D = ux * vz - uz * vx; if (Math.abs(D) < 1e-4) continue;
+    const gx = (uy * vz - vy * uz) / D, gz = (ux * vy - vx * uy) / D, g = Math.hypot(gx, gz), Q = [a, b, d, e], m = Q.reduce((s, p) => s + p[1], 0) / 4; if (g < 1e-3) { C.floor(Q.flatMap(p => [p[0] + C.x, p[2] + C.z]), m); continue; }
+    const S = Q.map(p => (p[0] * gx + p[2] * gz) / g), c0 = S.reduce((s, v) => s + v, 0) / 4; C.floor(Q.flatMap(p => [p[0] + C.x, p[2] + C.z]), m + g * (Math.min(...S) - c0), m + g * (Math.max(...S) - c0), [gx / g, gz / g]); }
   // its two sides, down into the ground
   for (const j of [0, n - 1]) { const o = P.length / 3; rows.forEach((r, i) => { const p = r.p[j], q = r.p[j ? n - 2 : 1], l = Math.hypot(p[0] - q[0], p[2] - q[2]) || 1; for (const d of [0, skirt]) { P.push(p[0], p[1] - d, p[2]); U.push(7.3 + d, r.s); N.push((p[0] - q[0]) / l, 0, (p[2] - q[2]) / l); K.push(c[0] * (d ? 0.6 : 0.9), c[1] * (d ? 0.58 : 0.9), c[2] * (d ? 0.54 : 0.9)); } }); for (let i = 0; i + 1 < rows.length; i++) { const a = o + i * 2; (j === 0) === up ? quad(a, a + 1, a + 3, a + 2) : quad(a, a + 2, a + 3, a + 1); } }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(K, 3)); g.setIndex(I); g.computeBoundingSphere(); const m = new THREE.Mesh(g, C.walk); m.receiveShadow = true; m.name = name; C.group.add(m); return m; }
