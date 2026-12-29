@@ -216,3 +216,9 @@ The core had streets and nothing on them north of z -6641 and south of z 2800: t
 - The map's own outlines of the hub, two dugouts and four small roofs are left out (`sportTaken`): the hub is built by hand, and the map's version stood inside it with its windows lit. Where the four roofs were, there are open shade shelters with a table.
 - Each pitch has a gate in its north side: one leaf shut, one standing open.
 - Floodlight (`floodlit.js`): a sheet that multiplies what is under it, so no surface may be lit through two of them: all sheets go into the depth first, and only the foremost at a pixel is drawn (`once`). Where walls stand on a sheet's edge pass `snug: true` (hardly pulled towards the eye) and cut the walls out with `hole`; keep the sheet at one height.
+
+### Still to do at the schools (seen in the running game, 29 December)
+
+- 74 map outlines within 45 m of our school buildings are not taken over, so the game makes glass-fronted shops of them. At the high school they are one hall under a single pyramid roof (the map has it in eight pieces round -2911, -3915), blocks at -2937, -3975, at -2941, -3954 (two pieces) and at -2952, -3886 (two pieces), and some small ones; rows of about 100 m2 at the elementary schools look like portable classrooms (not yet checked against the air photo).
+- The coyote stencil at -2949, -3953 lies under one of those blocks: move it when the block is built.
+- A few posts (rules, drop-off) stand up to 3.5 m inside a car park's edge.
