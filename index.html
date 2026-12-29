@@ -5049,6 +5049,7 @@ function outerRoads(core) {
   o.onRoad = (x, z, m) => core.onRoad(x, z, m) || (OUTER.ready && OUTER.onRoad(x, z, m));
   o.onAsphalt = (x, z, m) => core.onAsphalt(x, z, m) || (OUTER.ready && OUTER.onAsphalt(x, z, m));
   o.surfaceAt = (x, z, ter) => { const h = core.surfaceAt(x, z, ter); return h !== null ? h : OUTER.ready ? OUTER.surfaceAt(x, z) : null; };
+  o.profileAt = (ri, s, ter) => core.profileAt(ri, s, ter); o._surf = (ri, q, x, z, ter) => core._surf(ri, q, x, z, ter); // (heights are kept once, by the core)
   o.carveAt = (x, z, d) => core.carveAt(x, z, d) || (OUTER.ready ? OUTER.carveAt(x, z, d) : 0);
   o.deckAt = (x, z, ter, out, y, fx, fz) => core.deckAt(x, z, ter, out, y, fx, fz) || (OUTER.ready ? OUTER.deckAt(x, z, out, y, fx, fz) : null); o.deckOf = (ri, x, z, ter, out) => core.deckOf(ri, x, z, ter, out); // (bridges: the core's own caches)
   return o;

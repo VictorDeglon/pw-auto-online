@@ -21,15 +21,25 @@ export function evenGrades(RoadSurface, { bend = BEND } = {}) {
   Q.planJunctions = function (...a) { const n = plan.apply(this, a); for (const c of this.corners) { c.swa = this.sw[c.ra]; c.swb = this.sw[c.rb]; } this.curbEnds = closeCurbs(this); return n; }; // (how wide each street's walk comes into the corner: roundwalk.js)
   const fresh = (R, ri) => { const P = R.prof && R.prof[ri]; return P && !(R.prov[ri] !== undefined && R.epoch && R.prov[ri] !== R.epoch()) ? P : null; };
   Q.profileAt = function (ri, s, ter) { if (this.given && this.given[ri]) return first.call(this, ri, s, ter); /* (worked out beforehand: src/world/grades.js) */ const E = this._even || (this._even = new Map()); let P = fresh(this, ri); // (E: the profiles made even, by the array itself: one built anew isn't)
+    const M = this._mk; if (M && M.now) { const v = M.of.get(ri); if (v && v !== M.now) M.now.low = Math.min(M.now.low, v.i); } // (read while its street, or one that street leans on, is still being made)
     if (P && (E.get(ri) === P || E.get(ri) === 1)) { const n = P.length, x = Math.max(0, Math.min(n - 1.001, this.len[ri] > 0 ? s / this.len[ri] * (n - 1) : 0)), i = Math.floor(x); return P[i] + (P[i + 1] - P[i]) * (x - i); }
     if (E.get(ri) === 1) return first.call(this, ri, s, ter); // being made: as it was, for whoever asks meanwhile
-    this._line(ri, ter, E); return first.call(this, ri, s, ter); };
+    this._make(ri, ter, E); return first.call(this, ri, s, ter); };
+  // Streets lean on each other in rings (each is the wider one somewhere), so whichever was asked for first was read half made by the rest, and a road's height hung on who asked first: up to 1.6 m, ground over the asphalt.
+  // A ring is found as it closes (Tarjan's strongly connected components) and, if it wasn't begun at its widest street, made again from there: the same heights whatever is asked, in whatever order.
+  Q._make = function (ri, ter, E, again = false) { const M = this._mk || (this._mk = { n: 0, on: [], of: new Map(), now: null }), T = this._street(ri), me = { T: T || [[ri, 0]], i: M.n, low: M.n++ }, up = M.now; for (const [j] of me.T) M.of.set(j, me); M.on.push(me); M.now = me;
+    this._line(ri, ter, E, T); M.now = up; if (up) up.low = Math.min(up.low, me.low); if (me.low < me.i) return;
+    const R = M.on.splice(M.on.indexOf(me)); for (const v of R) for (const [j] of v.T) M.of.delete(j); if (R.length < 2 || again) return;
+    const wide = v => v.T.reduce((w, [j]) => Math.max(w, this.roads[j][2]), 0), low = v => v.T.reduce((w, [j]) => Math.min(w, j), 1e9); let b = R[0]; for (const v of R) { const d = wide(v) - wide(b); if (d > 0 || (d === 0 && low(v) < low(b))) b = v; } if (b === me) return;
+    for (const v of R) for (const [j] of v.T) { E.delete(j); this.prof[j] = undefined; } this._make(b.T[0][0], ter, E, true); };
   // the street ri is a piece of: [[piece, whether it runs backwards], ...] in order
-  Q._street = function (ri) { const own = j => this.len[j] > 0 && !(this.spans && this.spans[j] && this.spans[j].reduce((L, v) => L - (v[1] - v[0]), this.len[j]) < 40) && !(this.given && this.given[j]), /* (a road with a bridge on it is evened up to the bridge: the deck itself stays as it is) */ out = [[ri, 0]], seen = new Set([ri]); if (!own(ri)) return null;
-    for (const way of [1, 0]) { let cur = ri, end = way, L = 0; while (L < 2500) { const c = this._next(cur, end); if (c < 0) break; const j = c >> 1, e = c & 1; if (seen.has(j) || !own(j)) break; const back = this._next(j, e); if (back >> 1 !== cur) break; /* (both ways the same: a fork's third arm is its own street) */ seen.add(j); L += this.len[j]; way ? out.push([j, e]) : out.unshift([j, 1 - e]); cur = j; end = 1 - e; } }
+  Q._street = function (ri) { const own = j => this.len[j] > 0 && !(this.spans && this.spans[j] && this.spans[j].reduce((L, v) => L - (v[1] - v[0]), this.len[j]) < 40) && !(this.given && this.given[j]), /* (a road with a bridge on it is evened up to the bridge: the deck itself stays as it is) */ out = [[ri, 0]], seen = new Set([ri]); let loop = false; if (!own(ri)) return null;
+    for (const way of [1, 0]) { if (loop) break; let cur = ri, end = way; for (;;) { const c = this._next(cur, end); if (c < 0) break; const j = c >> 1, e = c & 1; if (seen.has(j)) { loop = c === ri * 2; break; } if (!own(j) || this._next(j, e) !== cur * 2 + end) break; /* (both ways the same: a fork's third arm is its own street) */ seen.add(j); way ? out.push([j, e]) : out.unshift([j, 1 - e]); cur = j; end = 1 - e; } }
+    if (loop) { let k = 0; out.forEach((v, i) => { if (v[0] < out[k][0]) k = i; }); out.unshift(...out.splice(k)); } // (a ring road begins at its first piece)
+    if (loop ? out[0][1] : out[0][0] > out[out.length - 1][0]) { if (loop) out.push(out.shift()); out.reverse(); for (const v of out) v[1] = 1 - v[1]; } // (and every street runs the same way, whichever piece of it was asked for)
     return out; };
-  Q._line = function (ri, ter, E) {
-    const T = this._street(ri); if (!T) { E.set(ri, 1); first.call(this, ri, 0, ter); E.set(ri, this.prof[ri]); return; } for (const [j] of T) E.set(j, 1);
+  Q._line = function (ri, ter, E, T) {
+    if (!T) { E.set(ri, 1); first.call(this, ri, 0, ter); E.set(ri, this.prof[ri]); return; } for (const [j] of T) E.set(j, 1);
     const mine = new Set(T.map(t => t[0])), D = [], W = [], at = []; let base = 0, prov, none = false; const o = [0, 0], q = {};
     for (const [j, rev] of T) { first.call(this, j, 0, ter); const P = this.prof[j], L = this.len[j], n = P.length, raw = this._smooth(j, ter), S = raw.none ? P : raw.P, half = this.roads[j][2] / 2; if (this.prov[j] !== undefined) prov = this.prov[j]; if (!(P[0] === P[0])) none = true;
       const dual = !!(this.dcells || (this._mids && this._mids.get(j))), val = (A, s) => { const x = Math.min(n - 1.001, s / L * (n - 1)), i = Math.floor(x); return A[i] + (A[i + 1] - A[i]) * (x - i); };
