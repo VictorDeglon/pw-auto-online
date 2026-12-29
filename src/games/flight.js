@@ -12,6 +12,7 @@ import { ctx } from '../ctx.js';
 import { DEFS } from './defs.js';
 import { canvasTex, woodTex, concreteTex, instanced, baseBox, rectPoly, wallPoly, createScreen, screenStand, textSign, createTracks, speckle, rng } from './kit.js';
 import { buildTunnels, flatGround, groundMat, horizon, fence, arrival } from './base.js';
+import { landMask, landMaterial } from './land.js';
 import { createCrowd, standSeats, CHEER } from './crowd.js';
 import { HUD } from './hud.js';
 
@@ -22,11 +23,16 @@ export function createFlight(api) {
   const lane = A.lane, land = A.land, HW = A.rampHw;
   // ---- ground: grassland, a packed-dirt lane and landing strip
   const holes = buildTunnels(group, A, '#ffb020');
-  flatGround(group, [-1200, -800, 1200, 800], holes, groundMat('#7c7a52', ['#6a6a3e', '#8f8659', '#5d5f3a', '#9c8f62'], 10, 4), 10);
+  const T = ctx.setKit && ctx.setKit.T, bx = A.bounds; let mask = null;
+  if (T) { // one ground for all of it (land.js): the lane and the landing strip are where the grass has been scraped off and driven to dust
+    const n = Math.round((land[1] - lane[0] + 60) / 10), S = { n, step: 10, closed: false, s: [] }; for (let i = 0; i < n; i++) S.s.push(lane[0] - 30 + i * 10, 0);
+    const at = (x0, x1, hz, soft) => [(x0 + x1) / 2, 0, (x1 - x0) / 2, hz, 0, soft, 1];
+    mask = landMask({ S, hw: lane[2], b: bx, bare: [at(lane[0] - 30, LIP + 2, lane[2], 3), at(LIP - 6, land[1] + 30, land[2], 4), ...DEFS.TUN ? [A.in, A.out].filter(Boolean).map(q => [q[0], q[1], 14, 30, q[2] || 0, 12, 0.9]) : []] }); }
+  flatGround(group, [-1200, -800, 1200, 800], holes, T ? landMaterial(T, mask, { cut: -99, seed: 37, way: true }) : groundMat('#7c7a52', ['#6a6a3e', '#8f8659', '#5d5f3a', '#9c8f62'], 10, 4), 10);
   const dirt = canvasTex(512, 512, (g, w, h) => speckle(g, w, h, '#9a7b55', ['#82664a', '#ad8d63', '#735a40', '#b89a70'], 12000, 0.5, 2.5, 8), [1, 1]);
   const dirtMat = new THREE.MeshStandardMaterial({ map: dirt, roughness: 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
   const strip = (x0, x1, hw) => { const g = new THREE.PlaneGeometry(x1 - x0, hw * 2).rotateX(-Math.PI / 2).translate((x0 + x1) / 2, 0.015, 0), uv = g.attributes.uv, P = g.attributes.position; for (let i = 0; i < P.count; i++) uv.setXY(i, P.getX(i) / 9, P.getZ(i) / 9); const m = new THREE.Mesh(g, dirtMat); m.receiveShadow = true; group.add(m); };
-  strip(lane[0] - 30, LIP + 2, lane[2]); strip(LIP, land[1] + 30, land[2]);
+  if (!T) { strip(lane[0] - 30, LIP + 2, lane[2]); strip(LIP, land[1] + 30, land[2]); }
   // lines across the landing strip every 25 m (bold every 50), a start line on the lane
   const lines = [];
   for (let d = 25; LIP + d < land[1]; d += 25) lines.push({ x: LIP + d, y: 0.02, z: 0, sx: d % 50 ? 0.25 : 0.5, sy: 1, sz: land[2] * 2 - 4 });
@@ -44,8 +50,14 @@ export function createFlight(api) {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
     wood.wrapS = wood.wrapT = THREE.RepeatWrapping; const deck = new THREE.Mesh(g, deckMat); deck.castShadow = deck.receiveShadow = true; group.add(deck);
     // side skirts (plywood) down to the ground
-    for (const s of [-1, 1]) { const sp = [], si = []; for (let i = 0; i < RAMP.length; i++) { const [u, h] = RAMP[i]; sp.push(u, 0, s * HW, u, h, s * HW); if (i) { const k = i * 2; si.push(...(s > 0 ? [k - 2, k, k - 1, k - 1, k, k + 1] : [k - 2, k - 1, k, k - 1, k + 1, k])); } }
-      const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3)); sg.setIndex(si); sg.computeVertexNormals(); const sk = new THREE.Mesh(sg, new THREE.MeshStandardMaterial({ color: 0x8f6a42, roughness: 0.8, side: THREE.DoubleSide })); sk.castShadow = true; group.add(sk); }
+    const ply = canvasTex(512, 512, (g, w, h) => { // sheets of plywood, 2.4 by 1.2 m, screwed on, rained on, kicked at the bottom
+      for (let r = 0; r < 4; r++) for (let c = 0; c < 2; c++) { const q = rng(r * 7 + c + 3), x = (c + (r % 2 ? 0.5 : 0)) * w / 2, y = r * h / 4; for (const dx of [0, -w]) { g.save(); g.beginPath(); g.rect(x + dx, y, w / 2, h / 4); g.clip(); const l = 40 + q() * 9; g.fillStyle = `hsl(${29 + q() * 5}, ${30 + q() * 8}%, ${l}%)`; g.fillRect(x + dx, y, w / 2, h / 4);
+          for (let i = 0; i < 46; i++) { const yy = y + q() * h / 4, a = q() * 6; g.strokeStyle = q() < 0.6 ? `rgba(70,42,20,${0.05 + q() * 0.12})` : `rgba(235,205,160,${0.04 + q() * 0.09})`; g.lineWidth = 0.6 + q() * 1.6; g.beginPath(); g.moveTo(x + dx, yy); g.bezierCurveTo(x + dx + w / 6, yy + a, x + dx + w / 3, yy - a, x + dx + w / 2, yy + a * 0.4); g.stroke(); }
+          for (let i = 0; i < 5; i++) { const xx = x + dx + q() * w / 2, G = g.createLinearGradient(0, y, 0, y + h / 4); G.addColorStop(0, `rgba(40,26,16,${0.1 + q() * 0.2})`); G.addColorStop(1, 'rgba(40,26,16,0)'); g.fillStyle = G; g.fillRect(xx, y, 2 + q() * 9, h / 4); }
+          g.fillStyle = 'rgba(25,18,12,.75)'; g.fillRect(x + dx, y, w / 2, 1.6); g.fillRect(x + dx, y, 1.6, h / 4); g.fillStyle = 'rgba(30,26,24,.8)'; for (let i = 0; i < 5; i++) for (const e of [7, h / 4 - 6]) g.fillRect(x + dx + 8 + i * (w / 2 - 16) / 4, y + e, 2.4, 2.4); g.restore(); } } }, [1, 1]);
+    ply.wrapS = ply.wrapT = THREE.RepeatWrapping; const skirt = new THREE.MeshStandardMaterial({ map: ply, roughness: 0.88, side: THREE.DoubleSide });
+    for (const s of [-1, 1]) { const sp = [], si = [], su = []; for (let i = 0; i < RAMP.length; i++) { const [u, h] = RAMP[i]; sp.push(u, 0, s * HW, u, h, s * HW); su.push(u / 4.8, 0, u / 4.8, h / 4.8); if (i) { const k = i * 2; si.push(...(s > 0 ? [k - 2, k, k - 1, k - 1, k, k + 1] : [k - 2, k - 1, k, k - 1, k + 1, k])); } }
+      const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3)); sg.setAttribute('uv', new THREE.Float32BufferAttribute(su, 2)); sg.setIndex(si); sg.computeVertexNormals(); const sk = new THREE.Mesh(sg, skirt); sk.castShadow = true; group.add(sk); }
     // the frame: posts every 4 m along both sides and the middle, braces, a steel lip
     const posts = [];
     for (let i = 1; i < RAMP.length; i++) { const [u, h] = RAMP[i]; for (const w of [-HW + 0.3, 0, HW - 0.3]) posts.push({ x: u - 0.2, y: 0, z: w, sx: 0.35, sy: h, sz: 0.35 }); if (i % 2 === 0) posts.push({ x: u - 2, y: h * 0.45, z: 0, sx: 4.2, sy: 0.25, sz: HW * 2 - 0.4, rz: Math.atan2(h, 4) * 0.3 }); }
@@ -79,7 +91,7 @@ export function createFlight(api) {
   { const rp = []; for (const s of [-1, 1]) rp.push([[-262, s * (lane[2] + 4.5)], [-18, s * (lane[2] + 4.5)]]); for (const r of rp) fence(group, A, r, false, { post: 0xd8d2c4, rail: 0xd4302f, h: 1.05, every: 3 }); }
   // ---- flags down the lane, a catch net and tyre wall at the end, the fence round it all
   const flagPoles = [], flags = [], FC = [0xff7a2f, 0x3df2ff, 0xffd23f, 0xff4fd8, 0x7dff6a];
-  for (let x = lane[0] + 40; x < -10; x += 40) for (const s of [-1, 1]) { flagPoles.push({ x, y: 0, z: s * (lane[2] + 2.5), sx: 0.12, sy: 7, sz: 0.12 }); flags.push({ x: x + 0.8, y: 6.2, z: s * (lane[2] + 2.5), sx: 1.6, sy: 1, sz: 1, color: FC[(x / 40 + (s > 0 ? 2 : 0)) % FC.length | 0] }); }
+  for (let x = lane[0] + 40; x < -10; x += 40) for (const s of [-1, 1]) { flagPoles.push({ x, y: 0, z: s * (lane[2] + 2.5), sx: 0.12, sy: 7, sz: 0.12 }); flags.push({ x: x + 0.8, y: 6.2, z: s * (lane[2] + 2.5), sx: 1.6, sy: 1, sz: 1, color: FC[(((x / 40 | 0) + (s > 0 ? 2 : 0)) % FC.length + FC.length) % FC.length] }); }
   group.add(instanced(baseBox(1, 1, 1), new THREE.MeshStandardMaterial({ color: 0xcfd3d8, metalness: 0.6, roughness: 0.4 }), flagPoles));
   const flagMesh = instanced(new THREE.PlaneGeometry(1, 1), new THREE.MeshStandardMaterial({ color: 0xffffff, side: THREE.DoubleSide, roughness: 0.8 }), flags, { cast: false }); group.add(flagMesh);
   { const tyres = []; for (let z = -land[2]; z <= land[2]; z += 1.1) for (let k = 0; k < 3; k++) tyres.push({ x: land[1] + 6, y: k * 0.32, z: z + (k % 2) * 0.5, sx: 1, sy: 1, sz: 1 });

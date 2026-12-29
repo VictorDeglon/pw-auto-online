@@ -38,7 +38,8 @@ export function landMask({ S, hw, b, trap = () => 0, bare = [], green = [] }) {
 }
 
 // strip: true for the strip along the road (hills): the wide mesh leaves out what the strip draws
-export function landMaterial(T, mask, { strip = false, cut = -0.5, seed = 0 } = {}) {
+// way: a dirt lane along x where the mask says bare (the jump club): packed, dusty, wheel tracks end to end
+export function landMaterial(T, mask, { strip = false, cut = -0.5, seed = 0, way = false } = {}) {
   const { THREE } = ctx, m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, polygonOffset: strip, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
   const U = { uMask: { value: mask.tex }, uRect: { value: mask.rect }, uCut: { value: cut }, uSeed: { value: seed }, tG: { value: T.lawn.c }, tGn: { value: T.lawn.n }, tD: { value: T.dg.c }, tDn: { value: T.dg.n }, tR: { value: T.gravel.c }, tRn: { value: T.gravel.n }, tS: { value: T.trail.c }, tSn: { value: T.trail.n } };
   m.onBeforeCompile = sh => {
@@ -60,6 +61,8 @@ varying vec2 vL; uniform sampler2D uMask, tG, tGn, tD, tDn, tR, tRn, tS, tSn; un
         float st = smoothstep(0.45, 0.6, vn(s * 0.17 + 9.0) * 0.7 + n3 * 0.3); vec3 da = texture2D(tD, w / 3.1).rgb, db = texture2D(tD, t2 / 4.3 + 0.2).rgb, so = mix(da, db, gm) * vec3(0.98, 1.1, 1.38), sg = texture2D(tS, t2 / 2.9).rgb * vec3(1.04, 1.0, 0.94); so = mix(so, sg, st); so *= 0.86 + 0.28 * n2; so = mix(so, vec3(lum(so)) * vec3(1.18, 1.0, 0.78), 0.35);
         // wheels have gone through it: two dark lines and pale dust between, along the road
         float rut = (smoothstep(0.35, 0.0, abs(sd - 1.5 - (n2 - 0.5) * 1.6)) + smoothstep(0.35, 0.0, abs(sd - 3.1 - (n2 - 0.5) * 1.6))) * worn * smoothstep(0.35, 0.6, vn(s * 0.03 + 60.0)); so *= 1.0 - 0.3 * rut;
+        ${way ? `float on = smoothstep(0.45, 0.8, k.b + (n3 - 0.5) * 0.5 + (n2 - 0.5) * 0.25), tz = w.y + 0.5 * sin(w.x * 0.012 + w.y * 0.05), tk = smoothstep(0.52, 0.7, vn(vec2(w.x * 0.011 + 3.0, tz * 1.9))) * (0.5 + 0.5 * vn(vec2(w.x * 0.05, tz * 3.0))), du = smoothstep(0.45, 0.75, vn(vec2(w.x * 0.03 + 9.0, tz * 0.7 + 30.0)));
+        so = mix(so, so * vec3(0.86, 0.76, 0.64) * (1.0 - 0.34 * tk) * (1.0 + 0.3 * du), on); bare = max(bare, on);` : ''}
         // gravel traps, raked along the bend
         vec3 gr = mix(texture2D(tR, w / 1.9).rgb, texture2D(tR, t2 / 2.6).rgb, gm) * vec3(0.86, 0.8, 0.72); float rk = sin(sd * 11.0 + n3 * 1.5), rakeOn = near * trap * 0.7; gr *= (0.86 + 0.2 * n3) * (1.0 + 0.16 * rk * rakeOn); gr = mix(gr, so, 0.35 * smoothstep(0.5, 0.75, n2));
         float gh = clamp(bare + (0.62 - gl * 0.5) * 0.5 * near * step(0.02, bare) * (1.0 - bare), 0.0, 1.0); gh = smoothstep(0.35, 0.65, gh); // (a blade stands over the soil round it)
@@ -72,5 +75,5 @@ varying vec2 vL; uniform sampler2D uMask, tG, tGn, tD, tDn, tR, tRn, tS, tSn; un
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = lR;')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(normal + mat3(viewMatrix) * vec3(lN.x, 0.0, -lN.y));');
   };
-  m.customProgramCacheKey = () => 'raceland4'; return m;
+  m.customProgramCacheKey = () => way ? 'raceland5way' : 'raceland5'; return m;
 }
