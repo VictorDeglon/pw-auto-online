@@ -7,7 +7,7 @@
 export const PAN = 0.457, BATTER = 0.05, NOSE = 0.024; // gutter pan, how far the face leans back, the rolled edge's radius
 // The curb is a piece of its own, not the walk's edge: poured first, with the gutter, in a smoother and paler mix. It stands LIP over the walk behind it, and between them runs a gap (GAP: where the curb's back edge goes down, where the walk begins; the shader makes it dark).
 // Where the curb comes down to a ramp or a drive the lip goes with it.
-export const LIP = 0.008, GAP = [0.188, 0.222]; /* (a low lip and a wide gap: from the street a high one hides what is behind it) */ export const lipAt = h => LIP * Math.max(0, Math.min(1, (h - 0.035) / 0.05));
+export const LIP = 0.008, GAP = [0.198, 0.212]; /* (a low lip: from the street a high one hides the gap behind it) */ export const lipAt = h => LIP * Math.max(0, Math.min(1, (h - 0.035) / 0.05));
 const PAN_C = { r: 0.8, g: 0.79, b: 0.75 }, WALK_C = { r: 0.79, g: 0.765, b: 0.7 }, CURB_C = { r: 0.88, g: 0.875, b: 0.85 }, TOP_C = { r: 0.97, g: 0.965, b: 0.945 };
 const nrm = v => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
 // the edge's section, [metres back from the curb's foot, height over it] with the direction it faces [back, up]: the face's top, the roll's middle, where the walk begins

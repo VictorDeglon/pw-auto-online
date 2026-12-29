@@ -91,6 +91,14 @@ function nose(r, end) {
   if (end) { r.L.push(...L.flat()); r.R.push(...R.flat()); r.gap.push(...G); } else { r.L.unshift(...L.reverse().flat()); r.R.unshift(...R.reverse().flat()); r.gap.unshift(...G.reverse()); }
 }
 
+// a point of a median's outline (a: its side, b: the other) moved e metres in, square to its own edge there: straight across to the other side it came out beyond it where the end is round. For what is drawn (index.html paveMedian) and for the feet
+function medianIn(a, b, k, e, out = [0, 0]) {
+  const n = a.length / 2; let x = 0, z = 0, c = 0; for (let j = Math.max(0, k - 1); j <= Math.min(n - 2, k); j++) { const u = a[j * 2 + 2] - a[j * 2], v = a[j * 2 + 3] - a[j * 2 + 1], l = hyp(u, v); if (l < 1e-6) continue; x += v / l; z -= u / l; c++; }
+  const l = hyp(x, z) || 1, s = ((a[k * 2] - b[k * 2]) * x + (a[k * 2 + 1] - b[k * 2 + 1]) * z < 0 ? -1 : 1) / l, w = Math.min(1.4, c / l) * e; out[0] = a[k * 2] - x * s * w; out[1] = a[k * 2 + 1] - z * s * w; out[2] = x * s; out[3] = z * s; return out; // (and the way the curb looks there)
+}
+// the road's height at a point on a median's outline, where at() may already be up on its curb: asphalt laid up to one climbed it
+const besideCurb = (at, x, z) => { const h = at(x, z), m = Math.min(at(x + 0.06, z), at(x - 0.06, z), at(x, z + 0.06), at(x, z - 0.06)); return h - m > 0.06 ? m : h; };
+
 // a median is never narrower than its own two curbs (beside a turn lane the room between the halves can shrink to nothing)
 function atLeast(r, w) {
   const { L, R, gap } = r, n = gap.length; for (let k = 0; k < n; k++) { if (gap[k] >= w) continue; const i = Math.max(0, k - 1) * 2, j = Math.min(n - 1, k + 1) * 2, dx = L[j] + R[j] - L[i] - R[i], dz = L[j + 1] + R[j + 1] - L[i + 1] - R[i + 1], l = hyp(dx, dz) || 1, x = (L[k * 2] + R[k * 2]) / 2, z = (L[k * 2 + 1] + R[k * 2 + 1]) / 2;
@@ -196,13 +204,14 @@ export class RoadSurface {
   medianTop(x, z, at, keep) {
     if (!this._mg) this.medianAt(x, z); const l = this._mg.get(Math.floor(x / 32) * 100003 + Math.floor(z / 32)); if (!l) return null;
     let best = null; for (const i of l) { const m = this.medians[i], L = m.L, R = m.R, n = L.length / 2, e = m.town && m.t !== 0 ? m.usual < 1.9 ? 0.1 : 0.26 : 0; // (inside its curbs)
-      const P = (k, a, b) => { const dx = b[k * 2] - a[k * 2], dz = b[k * 2 + 1] - a[k * 2 + 1], d = e / (hyp(dx, dz) || 1); return [a[k * 2] + dx * d, a[k * 2 + 1] + dz * d]; }, H = keep ? m.top ||= new Float32Array(n * 2).fill(NaN) : null, y = (k, s, p) => { const j = k * 2 + s; if (H && H[j] === H[j]) return H[j]; const h = at(p[0], p[1]); if (H) H[j] = h; return h; };
+      const P = (k, a, b) => medianIn(a, b, k, e), H = keep ? m.top ||= new Float32Array(n * 2).fill(NaN) : null, y = (k, s, p) => { const j = k * 2 + s; if (H && H[j] === H[j]) return H[j]; const h = at(p[0], p[1]); if (H) H[j] = h; return h; };
       for (let k = 0; k < n - 1; k++) { if (Math.min(L[k * 2], L[k * 2 + 2], R[k * 2], R[k * 2 + 2]) > x || Math.max(L[k * 2], L[k * 2 + 2], R[k * 2], R[k * 2 + 2]) < x || Math.min(L[k * 2 + 1], L[k * 2 + 3], R[k * 2 + 1], R[k * 2 + 3]) > z || Math.max(L[k * 2 + 1], L[k * 2 + 3], R[k * 2 + 1], R[k * 2 + 3]) < z) continue;
         const a = P(k, L, R), c = P(k + 1, R, L); for (const [q, s, v] of [[P(k + 1, L, R), k + 1, 0], [P(k, R, L), k, 1]]) { const ux = q[0] - a[0], uz = q[1] - a[1], vx = c[0] - a[0], vz = c[1] - a[1], D = ux * vz - uz * vx; if (Math.abs(D) < 1e-6) continue; const f = ((x - a[0]) * vz - (z - a[1]) * vx) / D, g = ((z - a[1]) * ux - (x - a[0]) * uz) / D; if (f < -1e-6 || g < -1e-6 || f + g > 1.000001) continue; const h = y(k, 0, a), t = h + (y(s, v, q) - h) * f + (y(k + 1, 1, c) - h) * g; if (best === null || t > best) best = t; } } }
     return best;
   }
+  medianIn(a, b, k, e) { return medianIn(a, b, k, e); } besideCurb(at, x, z) { return besideCurb(at, x, z); } // (for index.html paveMedian and paveFill)
   // the same for the asphalt between two roads (the wedge a ramp leaves by, a street through a median: fills, index.html paveFill)
-  fillTop(x, z, at, keep) { const f = this.fills; if (!f || !f.length) return null; if (this._ff !== f) { this._ff = f; this._ft = Object.assign(Object.create(this), { _mg: null, medians: f.map(q => ({ L: q.flatMap(r => [r[0], r[1]]), R: q.flatMap(r => [r[2], r[3]]), t: 0 })) }); } return this._ft.medianTop(x, z, at, keep); }
+  fillTop(x, z, at, keep) { const f = this.fills; if (!f || !f.length) return null; if (this._ff !== f) { this._ff = f; this._ft = Object.assign(Object.create(this), { _mg: null, medians: f.map(q => ({ L: q.flatMap(r => [r[0], r[1]]), R: q.flatMap(r => [r[2], r[3]]), t: 0 })) }); } return this._ft.medianTop(x, z, (a, b) => besideCurb(at, a, b), keep); }
   // is (x, z) on the asphalt of a street (not a drive), m metres wider? (not: a road that doesn't count.) A bridge's deck overhead doesn't
   onStreet(x, z, m = 0, not = -1) { return this.streetAt(x, z, m, not) >= 0; }
   streetAt(x, z, m = 0, not = -1) { // (its number, or -1)

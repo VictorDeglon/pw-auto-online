@@ -268,6 +268,7 @@ vec3 room(vec3 p, vec3 r, float rough, vec3 near) { // what the reflected ray me
   if (t == m.y) { if (r.y > 0.0) { vec2 g = clamp(floor((h.xz - uLat.xy) / uLat.zw + 0.5), vec2(0.0), uVol.w > 0.0 ? vec2(mod(uVol.w, 64.0), floor(uVol.w / 64.0)) : vec2(0.0)), d = abs(h.xz - uLat.xy - g * uLat.zw); float on = uPan.z > 0.5 ? slot(uPan.x, length(d), w) * min(1.0, uPan.x / w) : slot(uPan.x, d.x, w) * slot(uPan.y, d.y, w); c = mix(near, uCeil * lightOf(cube(h, vec3(0.0, -1.0, 0.0))), 0.6) + uLampC * uPan.w * on; } else c = uFloor * lightOf(cube(h, vec3(0.0, 1.0, 0.0))); }
   else if (t == m.z && r.z < 0.0) { c = mix(uWall * near, uSkyC * mix(0.55, 1.5, smoothstep(0.9 - w, 1.6 + w, h.y + r.y * 6.0)), openAt(h.xy, w)) + uWarmC * 0.02; }
   else { vec3 n = t == m.x ? vec3(-sign(r.x), 0.0, 0.0) : vec3(0.0, 0.0, -1.0); c = uWall * lightOf(cube(h, n)); }
+  c = max(c, uWall * near * 0.6); /* (the light grid is black in the front corners: metal that mirrored one had a black stripe down it) */
   return mix(c, near * 0.8, smoothstep(0.55, 0.9, rough)); }
 #ifdef MIRROR
 uniform vec4 uHole[8]; uniform float uHoles, uMx; uniform mat4 projectionMatrix;
