@@ -1,6 +1,6 @@
 // The planned shopping centres: Carmel Mountain's long curve of shops with its two eight-sided pavilions and the freight terminal with three red bands behind it,
 // and Rancho Bernardo's old town centre, white walls under red tile. Built with ring/retail.js on the footprints of ring/sites3.js.
-import { SITES } from './sites3.js';
+import { SITES } from './sites3.js'; import { SITES as WEST } from './sites4.js'; // (WEST: the clay roofs between the town centre and the freeway)
 import { cellsOf, farPlace } from './park.js';
 import { hall, farHall, hallOf, roof, inPoly } from './tiltup.js';
 import { office, farOffice } from './office.js';
@@ -11,7 +11,7 @@ import { pylon } from './mesa.js';
 import { ROW, INK } from './ink.js'; import { PAVED } from './floors.js'; import { terraceOf, finishTerrace, seatAt, hold } from './terrace.js';
 import { N, lin, tone, rng, pick, GLASS } from './kit.js'; import { laneSide, paseoPlaces, paseoStand } from './paseo.js'; import { NAMES, BOARDS, blade, hang, over, named, plate, gate as entrance } from './signs.js'; import { leaf } from './green.js'; import { apron, UP } from './trim.js'; import { insides, shopsIn } from './inside.js';
 
-const meta = new Map(); for (const k in SITES) if (k !== 'gone') for (const s of SITES[k]) meta.set(s[0], { lot: s[7] || [], near: s[8] || [] });
+const meta = new Map(); for (const L of [...Object.keys(SITES).filter(k => k !== 'gone').map(k => SITES[k]), WEST['rb-west']]) for (const s of L) meta.set(s[0], { lot: s[7] || [], near: s[8] || [] });
 const TERMINAL = 3025, SHED = new Set([3026, 2895, 2970, 4301, 13851, 27753]), OFFICE = new Set([2939, 2993, 2987, 2998]);
 const CM = { look: LOOKS.carmel, meta }, OFF = { style: 'ribbon', floors: 2, look: { skin: 0xd7c7ab, trim: 0x9b5a47, metal: 0x3b423e, glass: 'bronze' } };
 
@@ -45,8 +45,8 @@ const things = [small('cm-square', SQUARE[0], SQUARE[1], 190, square), ...PAV.ma
   ...PYLONS.map(([x, z, a], i) => small('cm-pylon' + i, x, z, 330, C => { const Y = YARD(C), F = YARD(C); pylon(Y, F, x, z, a, rng(i * 91 + 7), { n: 6 }); Y.done(C.group); F.done(C.group, { cast: false }); }))];
 
 // ---- Rancho Bernardo's town centre: tile on every edge, arches at the walk
-const RBS = [...SITES['rb-town'], ...SITES['rb-court']], RBE = SITES['rb-east'], RB = { look: LOOKS.bernardo, meta };
-const small2 = H => H.A > 1300 ? 1 : 0, rbSide = (H, e) => { const M = meta.get(H.id); return (M.near[e.i] || 0) > 0.6 ? 'blank' : laneSide(H.id, e.i) ? 'shop' : e === H.front || M.lot[e.i] ? (e.L > 9 ? 'arcade' : 'plain') : e.L > 15 && small2(H) ? 'arch' : 'plain'; }, rbOpts = H => ({ floors: H.tall > 7.6 ? 2 : 1, storey: H.tall > 7.6 ? 3.5 : 4.3, col: pick(rng(H.id), STUCCO), clay: CLAY[H.id % 4], roof: H.A > 700 ? 'skirt' : undefined, sides: e => rbSide(H, e) }), makeRB = (Y, F, H) => missionSteps(Y, F, H, rbOpts(H));
+const RBS = [...SITES['rb-town'], ...SITES['rb-court'], ...WEST['rb-west']], RBE = SITES['rb-east'], RB = { look: LOOKS.bernardo, meta };
+const small2 = H => H.A > 1300 ? 1 : 0, rbSide = (H, e) => { const M = meta.get(H.id); return (M.near[e.i] || 0) > 0.6 ? 'blank' : laneSide(H.id, e.i) ? 'shop' : e === H.front || M.lot[e.i] ? (e.L > 9 ? 'arcade' : 'plain') : e.L > 15 && small2(H) ? 'arch' : 'plain'; }, rbOpts = H => ({ floors: H.tall > 10.5 ? Math.round((H.tall - 1.4) / 3.3) : H.tall > 7.6 ? 2 : 1, storey: H.tall > 10.5 ? 3.3 : H.tall > 7.6 ? 3.5 : 4.3, col: pick(rng(H.id), STUCCO), clay: CLAY[H.id % 4], roof: H.A > 700 ? 'skirt' : undefined, sides: e => rbSide(H, e) }), makeRB = (Y, F, H) => missionSteps(Y, F, H, rbOpts(H));
 // the walk before each front: where there is room for one, [wall, u0, u1, o0, o1, under an arcade]; nothing is parked or painted there, nor in the arcades
 const RBW = new Map(), rbStand = [], rbRoofs = []; { const B = RBS.map(s => hallOf(s, () => 0)), inAny = (x, z, me) => B.some(b => b.id !== me && Math.abs(b.P[0][0] - x) < 130 && inPoly(x, z, b.P)), P2 = f => { const o = []; for (let i = 0; i < f.length; i += 2) o.push([f[i], f[i + 1]]); return o; }, lanes = paseoStand.map(P2);
   for (const H of B) for (const e of H.E) { const k = rbSide(H, e), M = meta.get(H.id), arc = k === 'arcade' && e.L > 6; if (arc) rbRoofs.push([...e.at(0, 0), ...e.at(e.L, 0), ...e.at(e.L, 3.7), ...e.at(0, 3.7)]); if (k === 'shop' || k === 'blank' || !(arc || (e === H.front || M.lot[e.i]) && e.L > 4)) continue; const o0 = arc ? 3.62 : 0.09, o1 = o0 + 2.05, a = arc && e.v0 === -1 ? 3.3 : arc ? 0.2 : 0, b = arc && e.v1 === -1 ? e.L - 3.3 : arc ? e.L - 0.2 : e.L, ok = u => [o0 + 0.1, (o0 + o1) / 2, o1 + 0.5, ...(arc ? [o1 + 2.2, o1 + 3.4] : [])].every(o => { const [x, z] = e.at(u, o); return !inAny(x, z, H.id) && !inPoly(x, z, H.P) && !lanes.some(f => inPoly(x, z, f)); }); let s = -1;
