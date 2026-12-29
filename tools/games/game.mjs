@@ -33,7 +33,7 @@ export async function openGame({ log = false, online = true, hz = 40, seed = 1, 
   P.G.save = given.save || { money: 1500, rep: 0, stats: {}, upgrades: {}, garage: [], boats: [], flags: {} }; P.G.online = online; if (online) N.NET.server = 'local';
   P.G.running = true; P.G.paused = false; const evs = P.mods.get('src/events.js'); P.G.bus = evs.bus || { emit: evs.emit, on: evs.on };
   const cloneCar = (v, x, z, rot) => new g.Vehicle(v.type, x, z, rot, v.tint, v.m.model);
-  const names = ['Vehicle', 'vehicles', 'player', 'drivePhysics', 'carHitWorld', 'settleCar', 'damageCar', 'heightAt', 'focusPos', 'scene', 'camera', 'polys', 'addPoly', 'CAR', 'CAR_TINTS', 'cam', 'keys', 'save', 'bus', 'SF', 'NATURE', 'weather', 'notify', 'big', 'sfx', 'clock', 'carCircles', 'collideCircle', 'launchCar', 'smoke'];
+  const names = ['addRamp', 'Vehicle', 'vehicles', 'player', 'drivePhysics', 'carHitWorld', 'settleCar', 'damageCar', 'heightAt', 'focusPos', 'scene', 'camera', 'polys', 'addPoly', 'CAR', 'CAR_TINTS', 'cam', 'keys', 'save', 'bus', 'SF', 'NATURE', 'weather', 'notify', 'big', 'sfx', 'clock', 'carCircles', 'collideCircle', 'launchCar', 'smoke'];
   ctx.THREE = THREE; for (const k of names) Object.defineProperty(ctx, k, { get: () => g[k], set: v => { P.G[k] = v; }, configurable: true, enumerable: true });
   for (const k of ['simTime', 'hour', 'online', 'running', 'paused', 'nightAmount']) Object.defineProperty(ctx, k, { get: () => P.G[k] ?? g[k], set: v => { P.G[k] = v; }, configurable: true });
   Object.assign(ctx, { cloneCar, tone() { }, bodyWhenLoaded() { }, persist() { }, SKY: { lock: false, hour: 12, weather: 'clear' }, peds: [], renderer: nothing, sky: null, noise() { }, canvasTex: () => new THREE.Texture() });

@@ -52,6 +52,7 @@ export function statements(src) {
   const out = [], n = src.length; let i = 0, depth = 0, start = -1, prev = '', word = '';
   const isW = c => /[\w$]/.test(c), tmpl = [];
   const regexOk = () => prev === '' || /[(,=:[!&|?{};+\-*%~^<>]/.test(prev) || /^(return|typeof|case|in|of|new|delete|void|throw|else|do|await|yield)$/.test(word);
+  const after = k => { for (;;) { while (/\s/.test(src[k] || 'x')) k++; if (src[k] === '/' && src[k + 1] === '/') { while (k < n && src[k] !== '\n') k++; } else if (src[k] === '/' && src[k + 1] === '*') k = src.indexOf('*/', k + 2) + 2; else return src.slice(k, k + 1); } }; // (what comes next, past any comment: one after an if's block used to swallow the line behind it)
   const push = end => { const s = src.slice(start, end), m = /^(?:export\s+)?(async\s+function\*?|function\*?|class|const|let|var|import)\b/.exec(s); if (m) out.push({ kind: m[1].replace(/\s+/g, ' '), a: start, b: end, s }); start = -1; };
   while (i < n) {
     const c = src[i], d = src[i + 1];
@@ -71,7 +72,7 @@ export function statements(src) {
     if ('([{'.includes(c)) depth++;
     if (')]}'.includes(c)) {
       depth--; i++; prev = c; word = '';
-      if (depth === 0 && c === '}' && start >= 0) { const head = src.slice(start, start + 40); if (/^(?:export\s+)?(?:async\s+)?(?:function|class)\b/.test(head) || !/^(?:export\s+)?(?:const|let|var|import)\b/.test(head) && !/^\s*[;.,()?:=+\-*/&|[]/.test(src.slice(i, i + 3))) push(i); }
+      if (depth === 0 && c === '}' && start >= 0) { const head = src.slice(start, start + 40); if (/^(?:export\s+)?(?:async\s+)?(?:function|class)\b/.test(head) || !/^(?:export\s+)?(?:const|let|var|import)\b/.test(head) && !/^[;.,()?:=+\-*/&|[]/.test(after(i))) push(i); }
       continue;
     }
     if (c === ';' && depth === 0) { push(i + 1); i++; prev = ';'; word = ''; continue; }
