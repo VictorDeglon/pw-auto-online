@@ -32,22 +32,26 @@ export function createSfx2(AC, master, motor = master, nature = master) { // thr
   function play(buf, dst, t, gain = 1, rate = 1) { const b = AC.createBufferSource(), g = AC.createGain(); b.buffer = buf; b.playbackRate.value = rate; g.gain.value = gain; b.connect(g).connect(dst); b.start(t); return b; }
   const LAUNCH = { rocket: 'launch', rpg: 'launch', gl: 'thunk', grenade: 'throw', sticky: 'throw', airstrike: 'throw' };
   const api = {
-    gun(id, vol = 1, dist = 0, quiet = false) { // near: the whole report. Far: it arrives late, dull and low, mostly its echo
-      const t = now() + dist / 343, k = LAUNCH[id];
+    gun(id, vol = 1, dist = 0, quiet = false, at = 0) { // at: this much later (an automatic's rounds, spaced as they leave it and not as the frames fall). Near: the whole report. Far: it arrives late, dull and low, mostly its echo
+      const t = now() + dist / 343 + at, k = LAUNCH[id];
       if (k) { const d = chain(vol, dist, 0.45);
         if (k === 'launch') { noise(d, t, 0.03, 'highpass', 2500, 0.6, 0.8); noise(d, t, 1.1, 'bandpass', 620, 0.5, 0.8, 0.01); noise(d, t, 0.35, 'lowpass', 260, 0.8, 1.3, 0.002, brown); noise(d, t + 0.05, 1.4, 'highpass', 1800, 0.5, 0.14, 0.12); }
         else if (k === 'thunk') { play(BANK.clip('tube'), d, t, 0.7, 1.3); noise(d, t, 0.09, 'lowpass', 420, 0.8, 1.4, 0.001, brown); noise(d, t, 0.05, 'bandpass', 1100, 0.8, 0.5); }
         else noise(d, t, 0.16, 'bandpass', 950, 0.7, 0.16, 0.05);
         return; }
-      const d = chain(vol * (quiet ? 0.55 : 0.95), quiet ? dist * 2.2 : dist * 0.8, quiet ? 0.1 : 0.22), b = BANK.shot(id, quiet), r = 0.965 + Math.random() * 0.07, P = dist < 60 ? api.place : null; let out = d;
+      const shut = api.place === 'inside' || api.place === 'room', by = dist < 13, d = chain(vol * (quiet ? 0.55 : 0.95) * (shut && !by ? 0.42 : 1), quiet ? dist * 2.2 : dist * 0.8, shut ? 0.03 : quiet ? 0.1 : 0.22), b = BANK.shot(id, quiet), r = 0.965 + Math.random() * 0.07, P = shut && !by ? null : dist < 60 ? api.place : null; let out = d;
+      if (shut && !by) { const m = AC.createBiquadFilter(); m.type = 'lowpass'; m.frequency.value = 620; m.Q.value = 0.5; m.connect(d); out = m; } // you're indoors and it's out there: through the walls comes the thump of it
       if (P && api.ears) { const m = AC.createBiquadFilter(), g = AC.createGain(); m.type = 'lowpass'; m.frequency.value = 1500; m.Q.value = 0.4; g.gain.value = 0.62; m.connect(g).connect(d); out = m; } // ear defenders: the top comes off it
+      if (P === 'inside') { // a shop, a hall, a room at home: no hills to roll off, so the open air's tail is cut short, and the walls and the ceiling answer within a few hundredths, sooner in a small one
+        const e = AC.createGain(), k = Math.min(2.2, Math.max(0.7, (api.high || 3) / 3)); e.gain.setValueAtTime(1, t); e.gain.setValueAtTime(1, t + 0.05); e.gain.exponentialRampToValueAtTime(0.012, t + 0.3 * k); e.connect(out); play(b, e, t, 1, r); const dull = quiet ? 0.5 : 1;
+        for (const [at, g, f] of [[0.007, 0.5, 5200], [0.013, 0.44, 4300], [0.022, 0.36, 3500], [0.034, 0.27, 2800], [0.055, 0.18, 2100], [0.09, 0.1, 1500]]) { const l = AC.createBiquadFilter(); l.type = 'lowpass'; l.frequency.value = f; l.Q.value = 0.5; l.connect(e); play(b, l, t + at * k * (0.92 + Math.random() * 0.16), g * dull, r * 0.995); } if (id === 'shotgun' || id === 'sniper') play(BANK.clip('rack'), d, t + (id === 'sniper' ? 0.42 : 0.34), 0.3); return; } // (the pump or the bolt worked after it, which the cut took with the tail)
       play(b, out, t, 1, r); if (!P) return; // where it is fired answers: block walls at once, from all sides; a valley late, from far off, twice
       const back = (at, gain, freq, q = 0.5) => { const f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = freq; f.Q.value = q; f.connect(out); play(b, f, t + at, gain * (quiet ? 0.5 : 1), r * 0.995); };
       if (P === 'room') for (const [at, g, f] of [[0.011, 0.6, 3800], [0.019, 0.5, 3000], [0.031, 0.42, 2500], [0.047, 0.34, 2000], [0.083, 0.24, 1500], [0.14, 0.15, 1000]]) back(at * (0.92 + Math.random() * 0.16), g, f); else for (const [at, g, f] of [[0.16, 0.12, 1700], [0.62, 0.17, 620], [1.18, 0.09, 420]]) back(at * (0.94 + Math.random() * 0.12), g, f);
     },
     // handling and impacts: dry magout magin rack shell draw tube brass hull dirt stone metal flesh ric snap spin mark
     clip(name, vol = 1, dist = 0, at = 0, rate = 1) { play(BANK.clip(name), chain(vol, dist, 0.12), now() + dist / 343 + at, 1, (0.94 + Math.random() * 0.12) * rate); },
-    place: null, ears: false, // where you are shooting ('room', 'valley', null) and whether your ears are covered (src/guns/range.js)
+    place: null, ears: false, high: 3, // where you are: 'room' and 'valley' at the ranges (src/guns/range.js), 'inside' any other room, high: its ceiling in metres, null out of doors; and whether your ears are covered
     warmGun(id, quiet) { for (let i = 0; i < 3; i++) setTimeout(() => BANK.warm(id, quiet), 60 + i * 130); }, // before the first shot, a take at a time
     boom(R = 7, vol = 1, dist = 0) { // booms on top of each other share the loudness instead of stacking into a clip
       const T = now(); booms = booms.filter(b => T - b < 0.4); booms.push(T); const pile = 1 / Math.sqrt(booms.length);

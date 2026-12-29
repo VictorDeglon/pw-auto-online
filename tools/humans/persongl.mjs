@@ -2,16 +2,12 @@
 // They stand where the map's own start does, a few kilometres from its middle, as rounding shows out there. About 2 GB.
 //   node tools/humans/persongl.mjs [--out DIR] [--w 1280 --h 720] [--who Hero_Marco] [--beside Male_Adult_03,...] [--walk seconds] name:turn,distance,up,look[,hour[,fov[,side]]] ...
 // turn: degrees round them, 0 in front; up and look: the camera's height and what it looks at, over the ground; side: metres to their left
-import { mkdirSync } from 'node:fs'; import { resolve, join } from 'node:path'; import { createRequire } from 'node:module';
-import { studio } from '../world/softshot.mjs'; import { glstage } from '../world/glshot.mjs';
+import { mkdirSync } from 'node:fs'; import { resolve } from 'node:path';
+import { studio } from '../world/softshot.mjs'; import { glstage } from '../world/glshot.mjs'; import { peopleInNode } from './innode.mjs';
 const args = process.argv.slice(2), take = (n, d) => { const i = args.indexOf(n); return i >= 0 ? args.splice(i, 2)[1] : d; }, OUT = resolve(take('--out', '.')), w = +take('--w', 1280), h = +take('--h', 720), WHO = take('--who', 'Hero_Marco'), BY = take('--beside', 'Male_Adult_03,Female_Adult_02,Male_Adult_08,Female_Adult_05').split(',').filter(Boolean), WALK = +take('--walk', 0); mkdirSync(OUT, { recursive: true });
 const T0 = performance.now(), say = (...a) => console.log(((performance.now() - T0) / 1000).toFixed(1) + ' s', ...a), AT = [991, 150, -4071];
-const S = await studio(), C = createRequire(join(S.home, 'x.js'))('@napi-rs/canvas'); globalThis.ImageData ??= C.ImageData; globalThis.ProgressEvent ??= class extends Event { constructor(t, o) { super(t); Object.assign(this, o); } };
-// a model's pictures, as the page's <img> has them
-{ const blobs = new Map(), net = globalThis.fetch, P = S.THREE.TextureLoader.prototype, file = P.load; let n = 0; URL.createObjectURL = b => { const u = 'blob:' + ++n; blobs.set(u, b); return u; }; URL.revokeObjectURL = u => blobs.delete(u); globalThis.fetch = (q, o) => net(String(q.url || q).replace(/[?#].*$/, ''), o); globalThis.Request = class { constructor(u) { this.url = String(u.url || u); } };
-  P.load = function (u, ok, a, bad) { const b = blobs.get(u); if (!b) return file.call(this, u, ok, a, bad); const t = new S.THREE.Texture(); b.arrayBuffer().then(d => C.loadImage(Buffer.from(d))).then(i => { const c = C.createCanvas(i.width, i.height); c.getContext('2d').drawImage(i, 0, 0); t.image = c; t.needsUpdate = true; ok && ok(t); }).catch(e => { say('picture', e.message); bad && bad(e); }); return t; };
-  globalThis.Image = class { set src(v) { this.width = this.height = 1; setTimeout(() => this.onload && this.onload(), 0); } }; } // (asked only whether it knows WebP)
-const G = await glstage(S, { w, h }), { THREE, scene } = G, humans = await S.game('src/humans.js'), { HUMANS } = humans; HUMANS.view = { scene, camera: G.camera }; G.camera.near = 0.1;
+const S = await studio();
+const G = await glstage(S, { w, h }), { THREE, scene } = G, humans = await peopleInNode(S, say), { HUMANS } = humans; HUMANS.view = { scene, camera: G.camera }; G.camera.near = 0.1;
 await humans.loadHumans({ player: WHO, crowd: false }); for (const n of BY) if (!await humans.ensureAvatar(n)) say('no', n);
 const mat = new THREE.MeshStandardMaterial({ map: await G.loadTex('assets/pbr/concrete_c.webp', true), normalMap: await G.loadTex('assets/pbr/concrete_n.webp', false), roughness: 0.92 }); mat.color.setRGB(3.7, 3.55, 3.3); const gg = new THREE.PlaneGeometry(80, 80).rotateX(-Math.PI / 2), uv = gg.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 40, uv.getY(i) * 40); const floor = new THREE.Mesh(gg, mat); floor.position.set(...AT); floor.receiveShadow = true; scene.add(floor);
 const all = [WHO, ...BY].map((n, i) => { const r = humans.makeHuman(n), s = i ? (i % 2 ? -1 : 1) * 0.85 * Math.ceil(i / 2) : 0; r.g.position.set(AT[0] + s, AT[1], AT[2]); scene.add(r.g); if (r.gun) r.gun.visible = false; return r; }), me = all[0]; let yaw = 0, t = 0;

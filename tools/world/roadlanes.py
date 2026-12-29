@@ -445,6 +445,11 @@ for i, r in enumerate(D['roads'] + addR):
     v.sort(); sep.append(round(v[len(v) // 10], 1) if len(v) > 1 else 0)
 doc = {'src': 'OpenStreetMap contributors, ODbL', 'date': OSM.get('osm3s', {}).get('timestamp_osm_base', '')[:10], 'recs': recs, 'roads': [a for a, _ in roads], 'edges': eroad, 'sep': sep, **out, 'bans': bans,
        'fix': {str(i): v for i, n in enumerate(D['names']) for k, v in nameFix.items() if n == k}, 'add': {'names': names, 'nodes': addN, 'roads': addR, 'edges': addE, 'split': split, 'rr': addRec['roads'], 'er': addRec['edges']}}
+# Route 67's southbound side: the map tile south of the core takes it up 33 m further on than OpenStreetMap's piece here begins
+for P in [r[3] for r in addR] + [e[6] for e in addE]:
+    if P[:2] == [7460.9, 2470.7]: P[:0] = [7467.3, 2503.6]
+for i in range(0, len(addN), 2):
+    if addN[i:i + 2] == [7460.9, 2470.7]: addN[i:i + 2] = [7467.3, 2503.6]
 f = os.path.join(ROOT, 'data', 'roads.json'); json.dump(doc, open(f, 'w', newline='\n'), separators=(',', ':'), ensure_ascii=False)
 km = lambda L: round(sum(math.hypot(p[k + 2] - p[k], p[k + 3] - p[k + 1]) for p in L for k in range(0, len(p) - 3, 2)) / 1000, 1)
 print('edges with no road', sum(1 for e, a in zip(D['edges'], eroad) if a < 0 and e[2] <= 5)); print('records', len(recs), 'roads tagged', sum(a >= 0 for a, _ in roads), 'edges', sum(a >= 0 for a, _ in edges), 'guessed lanes on', sum(1 for a, _ in roads if a >= 0 and recs[a >> 1].get('g')))

@@ -190,6 +190,17 @@ Outside the core, squares of 1 km (first column: z of the square's north side; t
 - **Satin metal** (`PAT.satin` in `src/world/roommat.js`): brushed so fine that a wall of it is calm; plain `'steel'` shows its strokes and suits small things.
 - **Tools**: `ringinside.mjs` walks into every one of them with the game's own rules, along the walls, up in the elevator and down the stair, with the game's camera behind it, and names what is wrong. `ringgl.mjs PLACE --walk` photographs them (`name@SHOP:` in the shop's own metres).
 
+## The schools' names, mascots and signs (29 December)
+
+Every school has a made-up name, a mascot and colours (`SET` and `GATES` in `school.js`): Lomas Verdes High School (Coyotes), Granite Creek Middle School (Hawks), Sycamore Glen (Foxes), Quail Hollow (the Covey), Live Oak Knoll (Owls), Copper Canyon (Bobcats), Manzanita Mesa (Roadrunners) and Canyon Wren (Wrens) elementary schools, Little Acorns Preschool, and Fire Station 58.
+
+- **One drawing, three ways** (`art.js`): mascots and words are stacks of coloured plates drawn in `tools/world/towns/schoolart.py` and kept as shapes in `artdata.js`. `raised` cuts them from metal, plate on plate with bevelled edges, standing off the wall; `painted` lays them on a wall as paint; `floored` stencils them on the ground, or dyes them into the stadium's turf. `farOff` is the flat shape for the far copy of a school, so a name doesn't appear out of nothing.
+- **Paint that knows its wall** (`N.coat`, `plaster.js`): paint lies in the relief of the wall under it (`coat(colour, 'block' | 'split' | ..., worn)`), is thin on what stands out and has flaked there, and lets the block show through.
+- **Block walls** (`'cmu'` smooth painted block, `N.split` split face): scans with depth like the plaster ones. Schools stand on split block to the sill; the big halls are block to the eave.
+- **Printed things** (`schoolsigns.js`, `N.board`, drawn by `tools/world/towns/schoolsigns.py`): notices, room numbers, rest-room signs, vinyl banners, posters, boards with slide-in letters, a map of the campus, sponsors on the scoreboard. Colour, slopes and wear on one sheet, fetched when the first school is built.
+- **Which wall says what**: `FRONT` in `school.js`, by building and wall. **Gate signs**: `GATES`; what is posted along the drives: `POSTS`.
+- To change a word or a mascot: edit the drawing, run the tool with a folder of the typefaces (its header says which), look at `--look`.
+
 ## The ground between the towns (27 December)
 
 The core had streets and nothing on them north of z -6641 and south of z 2800: the northern third of Rancho Bernardo and the edge toward Scripps Ranch. Now 6,300 buildings stand there on their real outlines.

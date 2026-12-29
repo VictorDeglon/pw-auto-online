@@ -435,6 +435,7 @@ horizon line, not in leather, wood, badges or emoji.
   again and the least alike of six is kept. The houses either side and behind don't share a wall colour, and the materials are mixed:
   creams and tans lead, as they do here, then sage, clay, ochre, slate, terracotta, charcoal and white; stucco of six
   kinds, lap and board-and-batten siding, slump block, brick of seven kinds, dry stone, cedar and weathered planks.
+  A lace coat's islands are a few centimetres across and a few millimetres thick, from the scan: from the street a wall reads as plain, not as crawling with shapes.
 - Surfaces are scanned PBR (assets/pbr, CC0) with wear: grime at the foot of walls, streaks under sills, patched
   asphalt, stained slabs. Painted corners are chipped to the grey scratch coat at knee and bumper height (more on a
   house no one keeps up), the foot of the wall nicked by the trimmer, the doors scuffed at the bottom; natural brick and
@@ -639,6 +640,11 @@ horizon line, not in leather, wood, badges or emoji.
 - Inside: a glass counter with handguns on felt, a wall of long guns on pegs, shelves of ammunition, a gunsmith's bench, safes,
   coats, targets. The guns are the game's own models; no real maker's name or mark. The names over the doors are made up.
 - The gun you're looking at turns on the bench in the middle of the floor, sharp against a soft room, as a car does in the garage.
+- **What hangs there is what they sell** (TRADE in `src/guns/shopkeep.js`): rifles and scopes at the outfitters, shotguns, odd pieces and a few empty pegs at the pawn shop, a bit of everything next to the range,
+  launchers at the surplus store. Black, graphite, bare steel, tan and green, now and then a bronze or nickel one; red and gold are for a gun somebody ordered, not for the wall.
+- **Somebody works there.** Whoever stands behind the counter walks along it with you, says a word about what you look at, and puts their hands up when a gun is pointed at them. A gun you have shot a lot is grey in its
+  corners, and a brush takes that off a stroke at a time.
+- Light in pools: the wall of guns and the glass cases are the brightest things in the room, nothing in it burns out to white, and a dark shop stays dark between its lamps.
 
 ## Guns (`src/guns/`)
 
@@ -702,7 +708,8 @@ Tried out on paper, steel and clay. Nothing here adds blood or wounds; what a hi
   dust in the colour of the ground runs out under it. On water there is hardly any fire: a white column goes up, stands for a moment and falls back as rain. No outline,
   no shining bubble, no cubes.
 - **Smoke is thin**, blue-grey against dark, warm where the sun is in it; it leaves fast, stops within a metre and drifts with the wind. A hot barrel trails a
-  thread of it and the air over it shakes. Sparks are few, short and straight.
+  thread of it and the air over it shakes. Sparks are few, short and straight. No edge of it is ever straight, it doesn't stop at a wall in a line, and indoors it takes the light of the
+  room's lamps and hangs where it is: no sun, no wind.
 - **Brass** leaves spinning, glints, rings when it lands, rolls and lies there. Rifle cases have a neck and a shoulder, shotgun hulls are ribbed
   plastic with a brass head.
 - **Every material answers a bullet its own way:** paper a small grey-rimmed hole with a tear or two; painted steel a round splash of bare grey metal with
@@ -1155,4 +1162,5 @@ downtown).
   crickets and coyotes at night, wind gusts outdoors. In a car it's the radio; a supercar comes on to *Out of Pocket*.
 - A shot is layers: the action, the crack, the body, then the place answering (a valley rolls for a second, an indoor range slaps back hard and short). Steel
   rings at its size's own pitch, brass tinkles late. On a range the ear muffs are on: the crack goes, the thump and the ring stay.
+  In any other room the walls and the ceiling answer within a few hundredths of a second and it is over, sooner in a small room; from indoors a shot outside is a dull thump (`tools/audio/heard.mjs` measures it).
 - Thunder follows lightning by the speed of sound. Rain and wind are muffled indoors and in cars.

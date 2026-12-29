@@ -18,10 +18,11 @@ const SCANS = [ // name, file stem in assets/pbr, metres per repeat, painted
   ['block_slump', 'block_slump', 2.4, 1], ['brick_mixed', 'brick_mixed', 2.2, 0], ['brick_wash', 'brick_wash', 2.4, 0], ['brick_buff', 'brick_buff', 1.9, 0], ['brick_thin', 'brick_thin', 2.6, 0],
   ['stone_dry', 'stone_dry', 2.0, 0], ['stone_sand', 'stone_sand', 2.0, 0], ['plaster_earth', 'plaster_earth', 2.4, 0], ['plaster_red', 'plaster_red', 3.0, 0], ['plaster_old', 'plaster_old', 2.8, 1],
   ['cedar', 'cedar', 2.0, 0], ['planks_brown', 'planks_brown', 2.2, 0], ['planks_black', 'planks_black', 2.0, 0], ['planks_peeling', 'planks_peeling', 2.0, 1], ['concrete_board', 'concrete_board', 2.8, 0],
+  ['stucco_lace', 'stucco_rough', 1.25, 1], // (a lace coat: the same scan closer up, its islands a few centimetres; the library's drawn one had worms a hand long)
   ['metal_box', 'metal_box', 2.0, 1], ['metal_rust', 'metal_rust', 2.0, 0], ['panel_smooth', 'panel_smooth', 2.2, 1],
 ];
 const GEN = { // the library's layers used on walls (assets/mat/manifest.json), painted or not
-  stucco_fine: 1, stucco_sand: 1, stucco_lace: 1, stucco_aged: 1, plaster_smooth: 1, siding_lap: 1, siding_board_batten: 1,
+  stucco_fine: 1, stucco_sand: 1, stucco_aged: 1, plaster_smooth: 1, siding_lap: 1, siding_board_batten: 1,
   siding_shiplap_wood: 0, brick_tan: 0, brick_painted_white: 1, cmu_painted: 1, cmu_split_face: 0, stone_ledgestone: 0,
   stone_river_rock: 0, concrete_panel: 1, concrete_smooth: 1, metal_corrugated: 1, wood_fence_cedar: 0, trim_paint: 1,
   garage_door_panels: 1, metal_galvanized: 0, solar_panel: 0,
@@ -30,14 +31,13 @@ const GEN = { // the library's layers used on walls (assets/mat/manifest.json), 
 const DEPTH = { block_slump: 0.01, brick_mixed: 0.012, brick_wash: 0.008, brick_buff: 0.014, brick_thin: 0.006, stone_dry: 0.035, stone_sand: 0.02, cedar: 0.005, planks_brown: 0.006, planks_peeling: 0.005, metal_box: 0.03, metal_rust: 0.016, panel_smooth: 0.006,
   stone_ledgestone: 0.035, stone_river_rock: 0.04, cmu_split_face: 0.016, brick: 0.012, brick_tan: 0.012, brick_painted: 0.008,
   brick_painted_white: 0.008, cmu_painted: 0.008, siding_weathered: 0.012, siding_lap: 0.014, siding_board_batten: 0.012, siding_shiplap_wood: 0.008,
-  wood_fence_cedar: 0.006, metal_wall: 0.012, metal_corrugated: 0.018, garage_door_panels: 0.01, stucco_lace: 0.006, stucco_rough: 0.005,
+  wood_fence_cedar: 0.006, metal_wall: 0.012, metal_corrugated: 0.018, garage_door_panels: 0.01, stucco_lace: 0.004, stucco_rough: 0.005,
   stucco_aged: 0.004, stucco_sand: 0.003, stucco: 0.003, stucco_fine: 0.002 };
-// metres a repeat for the finishes whose own file has them too coarse: the islands of a lace coat are a hand's width, a
-// sand coat's grain is a grain (the library's sizes made them 25 cm and 1 cm)
-const SIZE = { stucco_lace: 1.05, stucco_aged: 1.5, stucco_sand: 1.1, stucco_fine: 1.1, plaster_smooth: 1.6 };
+// metres a repeat for the finishes whose own file has them too coarse: a sand coat's grain is a grain (the library's size made it 1 cm)
+const SIZE = { stucco_aged: 1.5, stucco_sand: 1.1, stucco_fine: 1.1, plaster_smooth: 1.6 };
 // how much of its relief each finish keeps: a knock-down coat stands a few mm off the wall, and at the scans' full strength a low
 // sun made scales of it from across the street
-const RELIEF = { stucco_lace: 0.5, stucco_rough: 0.7, stucco_aged: 0.7, plaster_old: 0.7 };
+const RELIEF = { stucco_lace: 0.8, stucco_rough: 0.7, stucco_aged: 0.7, plaster_old: 0.7 };
 const LIN = new Float32Array(256).map((_, i) => { const c = i / 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); });
 
 export async function pixels(url, size, cell) { // an image (or one cell of a 4 x 4 sheet) as size x size RGBA bytes

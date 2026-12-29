@@ -11,7 +11,7 @@ export const airUniforms = THREE => ({ uTime: { value: 0 }, uWind: { value: 0.4 
 export function gustAt(W, x, z) { const D = W.uWindDir.value, t = W.uTime.value, a = (x * D.x + z * D.y) * 0.021, b = (-x * D.y + z * D.x) * 0.009; return 0.5 + 0.32 * Math.sin(a - t * 1.15 + Math.sin(b) * 1.4) + 0.18 * Math.sin(a * 2.7 - t * 1.9 + b * 3); }
 
 const NOISE = /* glsl */`
-float eh(vec2 p) { p = fract(p * vec2(123.34, 345.45)); p += dot(p, p + 34.345); return fract(p.x * p.y); }
+float eh(vec2 p) { uvec2 u = uvec2(ivec2(floor(p + 0.5))) * uvec2(1597334677u, 3812015801u); return float(((u.x ^ u.y) * 1597334677u) >> 8) / 16777216.0; }
 float en(vec2 x) { vec2 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(mix(eh(i), eh(i + vec2(1.0, 0.0)), f.x), mix(eh(i + vec2(0.0, 1.0)), eh(i + vec2(1.0, 1.0)), f.x), f.y); }
 float ef(vec2 p) { return en(p) * 0.55 + en(p * 2.3 + 3.1) * 0.28 + en(p * 5.1 + 7.7) * 0.17; }
 `;
@@ -65,7 +65,7 @@ export function earthMaterial(THREE, T, W, { rot = 0, fine = true, patch = false
   m.onBeforeCompile = s => { Object.assign(s.uniforms, { eA: { value: A.c || grey }, eAn: { value: A.n || flat }, eAr: { value: A.arm || one(255, 230, 0) }, eB: { value: B.c || grey }, eBn: { value: B.n || flat }, uWet: W.uWet, uRain: W.uRain, uTime: W.uTime, uRot: { value: new THREE.Vector2(Math.cos(rot), Math.sin(rot)) } });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aG; attribute vec2 aS; varying vec4 vG; varying vec2 vS; varying vec3 vEp, vEn, vEv;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvG = aG; vS = aS; vEp = position; vEn = normal; vEv = transpose(mat3(modelMatrix)) * (cameraPosition - (modelMatrix * vec4(position, 1.0)).xyz);');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + EARTH).replace('#include <color_fragment>', EARTH_COL).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = eR;').replace('#include <normal_fragment_maps>', EARTH_NRM).replace('#include <lights_physical_pars_fragment>', EARTH_SUN); };
-  m.customProgramCacheKey = () => 'range-earth-5' + (fine ? 'f' : '') + (patch ? 'p' : ''); return m;
+  m.customProgramCacheKey = () => 'range-earth-6' + (fine ? 'f' : '') + (patch ? 'p' : ''); return m;
 }
 
 // a patch laid over the ground: rows of points, each [x, z, trodden, how much], joined up; a little above it, and drawn a little toward you. A part can lie on something of its own (rows.on(x, z))

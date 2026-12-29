@@ -868,6 +868,9 @@ export function resetPolice() {
   clearCops(true);
 }
 
+// a star or more less, for a new look or a fine paid (src/world/errands.js); the last one gone, everyone drives home
+export function easeWanted(n, why) { const prev = police.wanted; if (!prev) return; if (n >= prev) resetPolice(); else { police.wanted = prev - n; police.heat = 0; } if (why) ctx.notify(why, 'green'); emit('wanted', { level: police.wanted, prev }); }
+
 // Minimap overlay (called inside the minimap's world transform): search area, vision cones,
 // helicopter footprint. Shown while the stars flash, like GTA V's radar.
 export function drawPoliceMap(g, mpp) {

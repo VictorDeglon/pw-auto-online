@@ -19,7 +19,7 @@
 import { svg as icon } from '../ui/icons.js';
 import { ctx } from '../ctx.js';
 import { on, emit } from '../events.js';
-import { addInteract, removeInteract } from '../interact.js';
+import { addInteract, removeInteract } from '../interact.js'; import { homeAt } from '../world/homes/index.js';
 import { police, crime, setWanted, witness, silence, addWatcher } from '../police.js';
 import { isUnlocked } from './unlocks.js';
 import { driveTo } from '../drive.js';
@@ -48,7 +48,7 @@ export const CRIMES = [
   { key: 'crime:chop', name: 'The chop shop', how: 'Drive any stolen car into Kirkham Auto Salvage. Torque pays by the car.', from: 'Night Shift (Doc)' },
   { key: 'crime:parts', name: 'Catalytic converters', how: 'Crouch (C) by a parked car, hold E. Loud: anyone close hears the saw.', from: 'Cat Scratch (Lucky)' },
   { key: 'crime:mugging', name: 'Mugging', how: 'Aim a gun at someone up close. They hand it over, then they call.', from: 'Personal Effects (Rosa)' },
-  { key: 'crime:burglary', name: 'Burglary', how: 'After 9 PM, dark houses can be broken into. Some of them aren\'t empty.', from: 'Open House (Lucky)' },
+  { key: 'crime:burglary', name: 'Burglary', how: 'Most houses are locked. Hold E at the front door or the garage to break in, then go through the drawers. After 9 PM people are asleep; some of them lightly.', from: 'Open House (Lucky)' },
   { key: 'ability:scanner', name: 'Police scanner (ability)', how: 'You hear witnesses dialing 911, and where.', from: 'The Sergeant (Walt)' },
   { key: 'crime:runs', name: 'Cooler runs', how: 'Nina\'s coolers across town against the clock. A deputy who sees you with one: two stars.', from: 'Feed Store (Nina)' },
   { key: 'crime:skim', name: 'ATM skimming', how: 'Plant a skimmer on a bank\'s ATM, come back in a few hours for the card numbers. Mind the camera.', from: 'Card Tricks (Nina)' },
@@ -86,7 +86,7 @@ function take(item, value) {
 
 // ------------------------------------------------------------------ hold E
 let H = null; // { label, t, need, at, r, onDone, cancel }
-function hold(o) { if (H) return; H = Object.assign({ t: 0 }, o); }
+function hold(o) { if (H) return false; H = Object.assign({ t: 0 }, o); return true; }
 function updateHold(dt) {
   if (!H) return;
   const P = ctx.player, f = ctx.focusPos(), away = H.at && hyp(f.x - H.at.x, f.z - H.at.z) > (H.r || 3);
@@ -318,6 +318,13 @@ function houseIt(h) {
     label: () => '<b>Break in</b> (hold E) · no car in the driveway tonight',
     onUse: () => burgle(h),
   }));
+}
+// something worth carrying to the fence, from the drawers of a house you're in: always the first time, three at most from one house in a day
+const FOUND = new Map();
+export function homeFind(id) {
+  if (off()) return; const s = S(), k = id + today(), n = FOUND.get(k) || 0; if (n >= 3 || (n && Math.random() > 0.45)) return;
+  const [it, v] = pick(LOOT.house); if (!take(it, Math.round(v * rand(0.8, 1.2)))) return; FOUND.set(k, n + 1);
+  if (s.burgled[id] !== today()) { s.burgled[id] = today(); done('burglary'); }
 }
 const dark = h => hash(h.id + today()) < 0.45; // not every house is empty tonight
 function burgle(h) {
@@ -568,7 +575,7 @@ export function initCrimes() {
 export function updateCrimes(dt) {
   if (!ready) return;
   updateHold(dt); updateWitnesses(dt); updateCams(dt); updateRun(dt); updateHeists(dt);
-  if (off()) { if (H) { H = null; hud(); } return; }
+  if (off()) { if (H && !(H.online && ctx.online && ctx.running)) { const h = H; H = null; hud(); if (h.onStop) h.onStop('off'); } return; } // (a lock can be picked online too: src/world/homes/locks.js)
   updateMugging(dt); pocketIts(dt); carIts();
   t2 -= dt; if (t2 > 0) return; t2 = 0.5;
   const f = ctx.focusPos();
@@ -576,7 +583,7 @@ export function updateCrimes(dt) {
   for (const sp of SPOTS.store) if (hyp(sp.x - f.x, sp.z - f.z) < 120) { storeIt(sp); if (sp.cam) camFor(sp); }
   for (const sp of SPOTS.bank) if (hyp(sp.x - f.x, sp.z - f.z) < 160) { atmIt(sp); camFor(sp); atmMesh(sp); }
   for (const sp of SPOTS.racket) if (hyp(sp.x - f.x, sp.z - f.z) < 90) racketIt(sp);
-  if (isUnlocked('crime:burglary') && night()) for (const i of housesNear(f.x, f.z, 70)) { const h = house(i); if (h) houseIt(h); }
+  if (isUnlocked('crime:burglary') && night()) for (const i of housesNear(f.x, f.z, 70)) { const h = house(i); if (h && !homeAt(h.cx, h.cz)) houseIt(h); } // (a house with rooms has real locks, and drawers to go through: src/world/homes/locks.js)
   sweep();
   updateDriveways(f); updateRepo(f); updateTruck(0.5, f);
 }

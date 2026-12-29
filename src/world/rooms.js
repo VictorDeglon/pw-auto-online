@@ -40,7 +40,7 @@ export function createRooms(o) {
     const add = (geo, m, order, mx) => { const me = new THREE.Mesh(geo, m); me.matrixAutoUpdate = false; if (mx) me.matrix.copy(mx); me.renderOrder = order; group.add(me); return me; }, g = M.geometry(THREE); yield; const st = stockOf(K, THREE); yield;
     add(g, mats.solid, 0); if (GL.n) add(GL.geometry(THREE), mats.glass, 3); for (const [side, m] of mats.mirror) { const mx = new THREE.Matrix4().makeScale(-1, 1, 1); if (side === 'R') mx.setPosition(2 * W, 0, 0); add(g, m, 1, mx); const at = mats.goodsIn.find(q => q[0] === side); if (at) for (const G of st.groups) add(G.geo, at[1], 1, mx); }
     if (mats.goods) for (const G of st.groups) { const me = add(G.geo, mats.goods, 0); me.name = 'stock ' + G.kind; me.frustumCulled = false; }
-    group.updateMatrixWorld(true); const R = { group, W, D, H, mats, solids: K.solids, stock: createLive(st), see: st.see, groups: st.groups, get tris() { return (M.k + GL.k) / 3 + st.tris; }, things: K.items.length + K.hangs.length, world: q.world || group.matrix }; mats.sun(R.world); all.add(R);
+    group.updateMatrixWorld(true); const R = { group, W, D, H, mats, solids: K.solids, spots: K.spots, tills: K.tills || [], stock: createLive(st), see: st.see, groups: st.groups, get tris() { return (M.k + GL.k) / 3 + st.tris; }, things: K.items.length + K.hangs.length, world: q.world || group.matrix }; mats.sun(R.world); all.add(R);
     if (o.compile) { let done = false; o.compile(group).then(() => { done = true; }, () => { done = true; }); while (!done) yield 'wait'; } return R;
   }
   // something that turns or slides in a room, in the room's own light: make(M) builds it about its own origin -> { mesh, set(x, y, z, turn), free() }
