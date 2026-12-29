@@ -185,6 +185,7 @@ Cars have dripped oil in their stalls.
 - `node tools/world/airport/flights.mjs [HOURS]`, about 20 s: hours of traffic; nothing may jump, sink, turn on the spot or come too near a parked aircraft.
 - `node tools/world/airport/check.mjs --faces ['^(t1|curb1|gates1)']`, under a minute a part: no two faces in one plane.
 - `node tools/world/airport/boardcheck.mjs`, about 30 s: boards every aircraft that is in, taxies it along the lights and takes off, with the game's own flying; drives a tug with the game's own driving.
+- `node tools/world/airport/hookcheck.mjs`, three seconds: the shared files' questions are answered only at the airport; nothing changes elsewhere.
 - `node tools/world/airport/tradecheck.mjs`, a few seconds: buys everything at every counter and sits in the seats.
 - `node tools/world/airport/ground.mjs` and `groundcheck.mjs`: the game's own ground, streets and decks round the airport against ours.
 - `node tools/world/airport/check.mjs --build --heavy --faces '^t1b$'`: what takes the triangles in one part.
