@@ -47,6 +47,8 @@ Leaves are 8 scanned sprigs and 5 drawn blades on one sheet; they sway. Close be
 - Light from lamps farther off, and on the game's own ground (`land: 1`), is `Y.wash` sheets, added to what is there: `Y.pour` over the floor under a lamp, `Y.beam` on the wall it hangs on (it fades out before its own edge). Keep a sheet within a centimetre of the floor and its depth offset small: both draw it over the foot of whatever stands behind it. They add up: under a row of lamps keep each near 0.13, a wall near 0.3.
 - Geometry kept from one place to the next has `userData.shared`, or the game frees it as you leave.
 - `storage.js`: two yards of self-storage (`storeClear`: their ground), what waits there for summer, and six metal sheds.
+- `school.js`: the schools, 60 buildings and their covered walks (footprints: `schooldata.js`), the courts between them; the five little brown-roofed ones by the mission kit.
+- `stadium.js`: the high school's track, field and stands; `stadiumLand` makes the ground under them level (`land` in `ring.js`).
 - `belvedere.js`: the open pavilion behind the town centre's name (footprint 16205).
 - `carpark.js`: the four parking decks by the freeway (2077, 2117 under solar panels, 2164, 2404): open concrete levels with stalls in rows, ramps, a tower with a lit P; the lowest floor follows the ground where that is higher, and the way in is where the street is level with it. `stalled.js`: the cars on them, three light shapes in instances (scenery, nobody drives them; fewer by night), and the light of the decks' tubes.
 - `tanks.js`: two water tanks and a covered reservoir on the hills over the houses.
