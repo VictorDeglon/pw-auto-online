@@ -649,6 +649,7 @@ import * as PHS from './src/campus/index.js'; // PHS: Poway High School (plans, 
 import { createSetKit } from './src/world/setkit.js';
 import { createGarages, GAR } from './src/garage.js';
 import { createGunShops, SHOP as GSITE } from './src/gunshop.js';
+import { createShopkeep, createClerk } from './src/guns/shopkeep.js'; // what each shop keeps, trials, trade-ins, cleaning; who stands behind the counter
 import { loadGround, groundPatch, groundStandIn, setGround, GROUND_RELIEF, setBiomes, BIO_U } from './src/nature/ground.js';
 import { createTreeFilter } from './src/world/treeFilter.js';
 import { RoadSurface } from './src/world/roadsurface.js';
@@ -717,7 +718,7 @@ import { initNetTraffic, updateNetTraffic, NETTRAFFIC, netCarHit, netCarTake } f
 import { initNetPeds, updateNetPeds, NETPEDS, netPedHit } from './src/online/peds.js';
 import * as SHELL from './src/ui/shell.js';
 import { createFX } from './src/fx/fx.js';
-import { createGunFX } from './src/guns/fx.js'; import { createBlast } from './src/guns/blast.js'; // muzzle flash, brass, tracers, bullet holes; explosions
+import { createGunFX } from './src/guns/fx.js'; import { createBlast } from './src/guns/blast.js'; import { createStrike } from './src/guns/strike.js'; import { createLobbed } from './src/guns/lobbed.js'; import { createScorch } from './src/guns/scorch.js'; // muzzle flash, brass, tracers, bullet holes; explosions
 import { createGunModels } from './src/guns/models.js';
 import { GUNS, tune, magOf } from './src/guns/specs.js'; // magazines, recoil, what a shop fits
 import { createAction } from './src/guns/action.js';
@@ -1143,7 +1144,7 @@ function heightAt(x, z) { // ... and on the Poway High campus, its own ground (s
   const f = ownFloor(x, z); return f !== null ? f : heightAt0(x, z);
 }
 function ownFloor(x, z) { // a place with a floor or ground of its own instead of the town's: a garage, an open home, the school; else null
-  if (GARS) { const f = GARS.floorAt(x, z); if (f !== null) return f; } if (HOMES && HOMES.open.length) { const f = HOMES.floorAt(x, z); if (f !== null) return f; }
+  if (GARS) { const f = GARS.floorAt(x, z); if (f !== null) return f; } if (HOMES && HOMES.open.length) { const f = HOMES.floorAt(x, z, HINT_Y); if (f !== null) return f; }
   return PHS.groundAt(x, z);
 }
 function floorIn(x, z, y) { // the level floor somebody at height y stands on: a shop, the school's rooms, upper floors, stairs and stands, a gun shop, a range; else null
@@ -1744,11 +1745,12 @@ function collideCircle(pos, r, withTrees = true, y, step = 0.15) { // step: how 
   const cHit = PHS.collide(pos, r, y); if (cHit) hit = cHit; // the school's furniture
   return hit;
 }
-// first building, trunk or stone hit along a ray (parameter t in units of the direction vector), or Infinity
+// first building, trunk or stone hit along a ray (parameter t in units of the direction vector), or Infinity; RAYED: which (an index into polys, or -2: a trunk or a stone)
+const RAYED = { i: -1 };
 function rayBuildings(ox, oy, oz, dx, dy, dz, maxD) {
   const L = Math.hypot(dx, dz); if (L < 1e-6) return Infinity;
   const ux = dx / L, uz = dz / L, slope = dy / L;
-  const st = ++stampN; let best = Infinity;
+  const st = ++stampN; let best = Infinity; RAYED.i = -1;
   const steps = Math.ceil(maxD * L / (CELL * 0.5)) + 1;
   for (let s = 0; s <= steps; s++) {
     const t = Math.min(s * CELL * 0.5, maxD * L);
@@ -1765,13 +1767,13 @@ function rayBuildings(ox, oy, oz, dx, dy, dz, maxD) {
           const qx = ax - ox, qz = az - oz;
           const tt = (qx * ez - qz * ex) / den, uu = (qx * uz - qz * ux) / den;
           if (tt > 0 && tt < best && uu >= 0 && uu <= 1) {
-            const y = oy + slope * tt; if (y >= P.base && y <= (P.step ? topAt(P, ox + ux * tt, oz + uz * tt) : P.top)) best = tt;
+            const y = oy + slope * tt; if (y >= P.base && y <= (P.step ? topAt(P, ox + ux * tt, oz + uz * tt) : P.top)) { best = tt; RAYED.i = bi; }
           }
         }
       }
     }
   }
-  if (SOLIDS) best = Math.min(best, SOLIDS.ray(ox, oy, oz, ux, uz, slope, Math.min(best, maxD * L)));
+  if (SOLIDS) { const t = SOLIDS.ray(ox, oy, oz, ux, uz, slope, Math.min(best, maxD * L)); if (t < best) { best = t; RAYED.i = -2; } }
   return best / L;
 }
 // terrain hit along a ray: parameter t (0..1 of the vector) or Infinity
@@ -5423,12 +5425,13 @@ function charPed(p) { // burned: the body goes dark (its own copy of the materia
 function updateGore(dt) {
   for (let i = pools.length - 1; i >= 0; i--) { const P = pools[i]; P.t += dt; const k = Math.min(1, P.t / P.dur); P.m.scale.setScalar(P.r * (0.15 + 0.85 * (1 - (1 - k) * (1 - k)))); if (k >= 1 || !P.m.parent) pools.splice(i, 1); }
 }
-function sparks(x, y, z, n = 6) { for (let i = 0; i < n; i++) fire.emit(x, y, z, rand(-4, 4), rand(0, 4), rand(-4, 4), rand(0.08, 0.18), rand(0.15, 0.35), 1, 0.75, 0.3, 0, 15); }
+function sparks(x, y, z, n = 6) { for (let i = 0; i < n; i++) GFXG.spark(x, y, z, rand(-5, 5), rand(0.3, 4.5), rand(-5, 5), rand(0.25, 0.8), rand(0.003, 0.006), rand(1700, 2500), 3); } // hot metal: streaks that fall (src/guns/fx.js)
 const GUNWIND = {}; let RANGES = null; // the ranges: src/guns/range.js
 const GFXG = createGunFX({ THREE, scene, camera, sun, hemi, quality: { potato: 0, low: 0.6, medium: 1, high: 1.2, ultra: 1.5 }[GFX.id] ?? 1, flash: (x, y, z, p, t) => FX.flash(x, y, z, p, t, 1),
   dust: (x, y, z, vx, vz, size, much) => { if (BLOW && weather.wet < 0.3 && weather.rain < 0.05) BLOW.puff(x, y, z, vx, vz, size, much); },
   floorAt: (x, z, y) => (RANGES && RANGES.floorAt(x, z, y)) ?? (GSHOPS && GSHOPS.floorAt(x, z)) ?? standAt(x, z), get post() { return POST.R; }, get wind() { return NATURE.U && (GUNWIND.dir = NATURE.U.uWindDir, GUNWIND.base = NATURE.U.uWindBase, GUNWIND); },
   onCase: (x, y, z, hull, n, v = 2) => { if (S2) S2.clip(hull ? 'hull' : 'brass', Math.min(0.14, 0.05 * v), Math.hypot(x - camera.position.x, z - camera.position.z)); } }); // src/guns/fx.js
+const STRIKE = createStrike({ THREE, X: GFXG, room: p => camRoom(p, false), floorIn }); // src/guns/strike.js: what a round meets
 const BLAST = createBlast({ THREE, scene, camera, X: GFXG, quality: { potato: 0, low: 0.6, medium: 1, high: 1.2, ultra: 1.5 }[GFX.id] ?? 1, flash: (x, y, z, p, t) => FX.flash(x, y, z, p, t, 0) }); // src/guns/blast.js
 FX.explosion = (x, y, z, R) => { const wet = waterOver(x, z, Math.min(y, heightAt(x, z))), on = wet !== null && y < wet + R * 0.5, road = !on && !!ROADS && ROADS.onRoad(x, z, 0.5); BLAST.go(x, on ? wet : y, z, R, { wet: on, dust: road ? [0.3, 0.295, 0.29] : [0.4, 0.32, 0.22], dry: weather.wet > 0.3 || weather.rain > 0.05 ? 0.12 : road ? 0.35 : 0.3 + 0.6 * dryAt(x, z) }); }; // (a wall that comes down asks for one too: src/world/builder.js)
 // someone else's shot: the flash at their gun, the odd tracer from an automatic, dust where it lands, and if it comes
@@ -5443,11 +5446,21 @@ function tracer(ax, ay, az, bx, by, bz, id = 'pistol', hit = false) {
   const f = focusPos(), t = clamp((f.x - ax) * _td.x + (f.y + 1.4 - ay) * _td.y + (f.z - az) * _td.z, 0, L + 30), d = Math.hypot(ax + _td.x * t - f.x, ay + _td.y * t - f.y - 1.4, az + _td.z * t - f.z), now = performance.now();
   if (S2 && t > 5 && d < 4 && now - snapT > 60) { snapT = now; S2.clip('snap', 0.5 / (1 + d * 0.6), 0, t / 700); }
 }
+// another player's shot, as you see it: from the muzzle of the gun in their hands (or their car's window) the way they face, to what is really in its way
+const _sfo = new THREE.Vector3(), _sfd = new THREE.Vector3();
+function shotFrom(p, car, id) {
+  const G = GUNS[id], m = !car && p.rig.guns && p.rig.guns[id], U = m && m.visible && p.rig.g.visible ? m.userData : null; if (!G) return; // (a thing that is thrown or launched is seen when it goes off)
+  if (U && U.muzzle) m.localToWorld(_sfo.copy(U.muzzle)); else if (car && car.g) { const [x, y, z] = STRIKE.window(car, 1); car.g.localToWorld(_sfo.set(x + 0.4, y, z + 0.3)); } else _sfo.set(p.pos.x + Math.sin(p.rotY) * 0.7, p.pos.y + 1.45, p.pos.z + Math.cos(p.rotY) * 0.7);
+  const s = (id === 'shotgun' ? 0.02 : 0.012), a = p.rotY + rand(-s, s); _sfd.set(Math.sin(a), rand(-s, s * 0.6), Math.cos(a)).normalize(); const far = Math.hypot(_sfo.x - camera.position.x, _sfo.z - camera.position.z); if (far < 220) GFXG.muzzle(_sfo, _sfd, G.flash || 0.5, false, U ? U.device : 'bare');
+  if (far < 260) roundSeen(_sfo.clone(), _sfd.clone(), G, p);
+}
+// somebody else's round once it has left the gun: its tracer, what it does where it lands, and the crack of one that goes close by you
+function roundSeen(o, d, G, from) {
+  const h = hitscan(o, d, 120, from, true), hp = o.clone().addScaledVector(d, h.t), got = h.car || h.wall || h.ground || h.inn; if (G.tracer && Math.random() * G.tracer < 1) GFXG.tracer(o, hp, G.v); if (got && Math.hypot(hp.x - camera.position.x, hp.z - camera.position.z) < 120) bulletHit(o, d, h, hp, 0.9, true);
+  const f = focusPos(), t = clamp((f.x - o.x) * d.x + (f.y + 1.4 - o.y) * d.y + (f.z - o.z) * d.z, 0, h.t), q = Math.hypot(o.x + d.x * t - f.x, o.y + d.y * t - f.y - 1.4, o.z + d.z * t - f.z), now = performance.now(); if (S2 && t > 5 && q < 4 && now - snapT > 60) { snapT = now; S2.clip('snap', 0.5 / (1 + q * 0.6), 0, t / 700); }
+}
 const taserWire = (ax, ay, az, bx, by, bz) => GFXG.wire({ x: ax, y: ay, z: az }, { x: bx, y: by, z: bz });
-const decalG = new THREE.CircleGeometry(1, 12).rotateX(-Math.PI / 2);
-const scorchMat = new THREE.MeshBasicMaterial({ color: 0x111111, transparent: true, opacity: 0.75, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -7, polygonOffsetUnits: -14 });
-const decals = [];
-function decal(x, z, r, mat) { const m = new THREE.Mesh(decalG, mat); m.position.set(x, heightAt(x, z) + 0.2, z); m.scale.setScalar(r); scene.add(m); decals.push({ m, t: 90 }); if (decals.length > 40) { const d = decals.shift(); scene.remove(d.m); } }
+const decals = [], SOOT = createScorch({ THREE, scene, floorAt: (x, z, y) => floorIn(x, z, y) ?? standAt(x, z) }); // src/guns/scorch.js: what a blast leaves on the ground
 
 // ============================================================ audio + radio
 let AC = null, master = null, mix = null, musicBus = null, noiseBuf = null, engine = null, siren = null, rainSnd = null, S2 = null; // S2: src/audio/sfx2.js
@@ -7740,7 +7753,7 @@ function updateRide() {
   if (!online || !r || !r.car || r.st.dead) { endRide(!online || !r ? 'Your driver left.' : r.st.dead ? 'Your driver is down.' : 'Your driver got out.'); return; }
   const g = r.car.g, yaw = g.rotation.y, side = (r.car.W || 1.9) * 0.22;
   player.pos.set(g.position.x + Math.cos(yaw) * side, g.position.y, g.position.z - Math.sin(yaw) * side); player.rotY = yaw; player.air = 0; player.vy = 0; player.fling = null;
-  if (mouseDown && player.weapon > 0 && player.shootCd <= 0) playerShoot(); // drive-by from the passenger seat
+  if (mouseDown && player.weapon > 0) pullTrigger(); // drive-by from the passenger seat
 }
 // getting in and out: walk to the driver's door, crouch and slide into the seat (then you're inside); out, the reverse.
 // The car holds its brake until you're in, and you can't walk off until you're out.
@@ -7868,7 +7881,7 @@ function raySphere(ox, oy, oz, dx, dy, dz, cx, cy, cz, r) {
   const d2 = lx * lx + ly * ly + lz * lz - tc * tc; if (d2 > r * r) return Infinity; return tc - Math.sqrt(r * r - d2);
 }
 const STRUCK = []; // shots that met something on a shelf since the last frame
-function hitscan(o, d, range, ignore) {
+function hitscan(o, d, range, ignore, soft) { // soft: only looking (a thing that was thrown): a built wall takes no harm by it
   let best = { t: range };
   for (const p of peds) {
     if (p === ignore || p.state === 'dead') continue;
@@ -7886,20 +7899,21 @@ function hitscan(o, d, range, ignore) {
     const t = Math.min(tb, th, tl); if (t < best.t) best = { t, ped: p, head: th <= t };
   }
   for (const v of vehicles) {
-    if (v === player.inCar && ignore === 'player') continue;
-    const c = carCircles(v);
-    for (let k = 0; k < 2; k++) { const t = raySphere(o.x, o.y, o.z, d.x, d.y, d.z, c[k * 2], v.pos.y + 0.9, c[k * 2 + 1], v.spec.W / 2 + 0.15); if (t < best.t) best = { t, car: v }; }
+    if (v === ignore || (v === player.inCar && ignore === 'player')) continue;
+    const h = STRIKE.car(v, o, d, best.t); if (h) best = { t: h.t, car: v, n: h.n, what: h.what, part: h.part };
   }
-  const tb = rayBuildings(o.x, o.y, o.z, d.x, d.y, d.z, best.t); if (tb < best.t) best = { t: tb, wall: true };
+  const tb = rayBuildings(o.x, o.y, o.z, d.x, d.y, d.z, best.t); if (tb < best.t) best = { t: tb, wall: true, met: RAYED.i };
   if (ROOMS.wanted) { const t = ROOMS.struck(o, d, best.t); if (t !== null && t < best.t) best = { t, wall: true, stock: true }; }
   if (typeof BUILDER !== 'undefined' && BUILDER) {
     const bh = BUILDER.raycast(o, d, best.t);
     if (bh.t < best.t) {
       best = { t: bh.t, wall: true, build: bh.build };
-      BUILDER.damageStructure(bh.build, 140, 'player');
+      if (!soft) BUILDER.damageStructure(bh.build, 140, 'player');
     }
   }
-  const tg = rayTerrain(o.x, o.y, o.z, d.x * best.t, d.y * best.t, d.z * best.t); if (tg < 1) best = { t: tg * best.t, ground: true };
+  const inn = STRIKE.room(o, d, best.t); if (inn) best = { t: inn.t, inn: inn.what, n: inn.n }; // the floor and the ceiling of the room you're in
+  { let s = 0; const T = best.t; if (floorIn(o.x, o.z, o.y - 1.5) !== null) while (s < T && floorIn(o.x + d.x * s, o.z + d.z * s, o.y - 1.5) !== null) s += 0.5; // (the town's own land runs on under a floor, and through it where a building is cut into a slope: it counts from where the shot leaves the room)
+    if (s < T) { const L = T - s, tg = rayTerrain(o.x + d.x * s, o.y + d.y * s, o.z + d.z * s, d.x * L, d.y * L, d.z * L); if (tg < 1) best = { t: s + tg * L, ground: true }; } }
   return best;
 }
 function playerPunch() {
@@ -8038,8 +8052,18 @@ function wheelKey(e) { // an open wheel has the keyboard: ← → (A D) step, a 
 }
 const _sd = new THREE.Vector3(), _sp = new THREE.Vector3();
 function muzzlePos() {
-  return player.inCar ? player.inCar.pos.clone().add(new THREE.Vector3(0, 1.6, 0))
-    : new THREE.Vector3(player.pos.x + Math.sin(player.rotY) * 0.6 + Math.cos(player.rotY) * 0.3, player.pos.y + 1.45, player.pos.z + Math.cos(player.rotY) * 0.6 - Math.sin(player.rotY) * 0.3);
+  const r = player.ride && REMOTES.get(player.ride.id), m = player.inCar ? player.inCar.m : r && r.car; if (m && m.g) { const q = carGun(0); if (q) return q.muzzle; const [x, y, z] = STRIKE.window(m, CARGUN.side); return m.g.localToWorld(new THREE.Vector3(x + CARGUN.side * 0.3, y + 0.05, z + 0.1)); } // (a hand out of the window, for what is thrown)
+  return new THREE.Vector3(player.pos.x + Math.sin(player.rotY) * 0.6 + Math.cos(player.rotY) * 0.3, player.pos.y + 1.45, player.pos.z + Math.cos(player.rotY) * 0.6 - Math.sin(player.rotY) * 0.3);
+}
+// your gun out of the window of the car you drive or ride in: the side you aim to, turned where you look. up: seconds since the last shot
+const CARGUN = { g: null, key: '', side: 1, up: 9, on: null }, _cgd = new THREE.Vector3(), _cgq = new THREE.Quaternion();
+function carGun(dt) {
+  const w = WEAPONS[player.weapon], r = player.ride && REMOTES.get(player.ride.id), m = player.inCar ? player.inCar.m : r && r.car; CARGUN.up = mouseDown ? 0 : CARGUN.up + dt;
+  if (!m || !m.g || !w || !GUNS[w.id] || player.dead || GAMES.noShoot() || !(CARGUN.up < 1.4 || rightDown || aimLock)) { if (CARGUN.g) CARGUN.g.visible = false; return null; }
+  const key = w.id + JSON.stringify(attOf(w)); if (CARGUN.key !== key) { if (CARGUN.g) CARGUN.g.removeFromParent(); CARGUN.g = gunModel(w.id, { ...attOf(w), held: true, copy: 0 }); CARGUN.key = key; CARGUN.on = null; } const g = CARGUN.g; if (CARGUN.on !== m) { m.g.add(g); CARGUN.on = m; } g.visible = true;
+  m.g.updateWorldMatrix(true, false); _cgq.setFromRotationMatrix(m.g.matrixWorld).invert(); camera.getWorldDirection(_cgd).applyQuaternion(_cgq); if (Math.abs(_cgd.x) > 0.2) CARGUN.side = _cgd.x > 0 ? 1 : -1; else if (CARGUN.up > 1) CARGUN.side = player.inCar ? 1 : -1;
+  const p = STRIKE.window(m, CARGUN.side), out = 0.02 + 0.12 * (1 - Math.min(1, Math.abs(_cgd.x) * 1.2)); g.position.set(p[0] + CARGUN.side * out, p[1] - 0.03, p[2] + 0.1); _cgd.normalize(); { const f = Math.hypot(_cgd.x, _cgd.z); g.rotation.set(-Math.asin(clamp(_cgd.y, -1, 1)) - ACT.flip, f > 1e-4 ? Math.atan2(_cgd.x, _cgd.z) : 0, 0, 'YXZ'); } g.updateWorldMatrix(false, true);
+  return { g, muzzle: g.localToWorld(g.userData.muzzle.clone()) };
 }
 let hitT = 0;
 function hitMarker(head) { const c = $('cross'); c.classList.remove('hit', 'head'); void c.offsetWidth; c.classList.add('hit'); if (head) c.classList.add('head'); clearTimeout(hitT); hitT = setTimeout(() => c.classList.remove('hit', 'head'), 180); if (S2) S2.clip('mark', head ? 0.6 : 0.35); }
@@ -8051,6 +8075,7 @@ const gunSpec = w => (w && GUNS[w.id]) || null, attOf = w => ((save.attach || {}
 function inMag(w) { const n = magSize(w), all = player.arsenal[w.id] | 0; if (!n) return all; const m = GUN.mag[w.id]; return Math.min(all, m === undefined ? n : m); }
 function reloadGun(auto) {
   const w = WEAPONS[player.weapon], G = gunSpec(w), n = w && G && G.mag ? magSize(w) : 0; if (!n || GUN.rel || GAMES.noShoot()) return false;
+  if (GUN.jam === w.id) { GUN.rel = { id: w.id, t: 0, dur: 0.75, clear: true, step: 0 }; return true; } // the stuck round comes out by hand
   const have = inMag(w), need = Math.min(n, player.arsenal[w.id] | 0) - have; if (need <= 0) { if (!auto && S2) S2.clip('dry', 0.25); return false; }
   const quick = (1 - 0.08 * upLv(w, 'rate')) * (player.inCar ? 1.15 : 1) * tuneOf(w).reload;
   GUN.rel = { id: w.id, t: 0, dur: (G.shell ? G.shell * need + G.reload : G.reload) * quick, shell: G.shell ? G.shell * quick : 0, put: 0, need, step: 0, empty: have === 0 }; return true;
@@ -8058,14 +8083,15 @@ function reloadGun(auto) {
 function stepReload(dt) {
   const R = GUN.rel; if (!R) return; const w = WEAPONS[player.weapon]; if (!w || w.id !== R.id || player.dead || player.rollT > 0) { GUN.rel = null; return; } // put away, or thrown: start again
   R.t += dt; const k = R.t / R.dur, cue = (at, name, v) => { if (R.step === cue.n && k >= at) { R.step++; if (S2) S2.clip(name, v); } cue.n++; }; cue.n = 0;
+  if (R.clear) { cue(0.3, 'rack', 0.6); if (k >= 0.3 && !R.out) { R.out = true; GUN.cyc = 0; GUN.dryCyc = true; if (inMag(w) > 0) { GUN.mag[w.id] = inMag(w) - 1; player.arsenal[w.id] = Math.max(0, (player.arsenal[w.id] | 0) - 1); camera.getWorldDirection(_sd); throwBrass(w, gunSpec(w)); } } if (k >= 1) { GUN.jam = null; GUN.rel = null; } return; }
   if (R.shell) { while (R.put < R.need && R.t >= (R.put + 0.8) * R.shell) { R.put++; GUN.mag[w.id] = inMag(w) + 1; if (S2) S2.clip('shell', 0.5); } if (R.t > R.shell * R.need + 0.12 && !R.racked) { R.racked = true; GUN.cyc = 0; GUN.dryCyc = true; if (S2) S2.clip('rack', 0.55); } }
   else if (w.id === 'rpg' || w.id === 'gl') { cue(0.22, 'magout', 0.4); cue(0.62, 'tube', 0.6); }
   else { cue(0.14, 'magout', 0.5); cue(0.56, 'magin', 0.6); if (R.empty || w.id === 'sniper') cue(0.8, 'rack', 0.55); }
   if (k >= 1) { GUN.mag[w.id] = Math.min(magSize(w) + (R.empty || R.shell || w.id === 'rpg' || w.id === 'gl' ? 0 : 1), player.arsenal[w.id] | 0); GUN.rel = null; } // not run dry: one more stays in the chamber
 }
 // a point on the gun as it's held (its muzzle, its ejection port), in the world; from the car, the window
-const _gunp = new THREE.Vector3();
-function gunPoint(k) { const w = WEAPONS[player.weapon], m = !player.inCar && !player.ride && player.rig.guns && player.rig.guns[w.id], u = m && m.visible && m.userData[k]; return u ? m.localToWorld(_gunp.copy(u)).clone() : k === 'muzzle' ? muzzlePos() : null; }
+const _gunp = new THREE.Vector3(), heldGun = w => player.inCar || player.ride ? CARGUN.g && CARGUN.g.visible ? CARGUN.g : null : player.rig.guns && w ? player.rig.guns[w.id] : null;
+function gunPoint(k) { const w = WEAPONS[player.weapon], m = heldGun(w), u = m && m.visible && m.userData[k]; return u ? m.localToWorld(_gunp.copy(u)).clone() : k === 'muzzle' ? muzzlePos() : null; }
 // which way the wall you hit faces: two more rays beside the first find the plane
 const _w1 = new THREE.Vector3(), _w2 = new THREE.Vector3(), _wr = new THREE.Vector3(), _wu = new THREE.Vector3();
 function wallNormal(o, d, t) {
@@ -8075,16 +8101,26 @@ function wallNormal(o, d, t) {
 }
 // how high the water stands over a point of the ground, or null
 function waterOver(x, z, y) { for (const lk of LAKES) if (lk.y > y && x >= lk.bb[0] && x <= lk.bb[2] && z >= lk.bb[1] && z <= lk.bb[3] && pip(x, z, lk.p)) return lk.y; const s = WATER && OUTER.ready && !inCorePhoto(x, z) ? OUTER.seaLevel() : null; return s !== null && y < s - 0.05 ? s : null; }
+// what a wall there is made of (src/guns/strike.js matter): a trunk or a stone, a fence, a building's own wall, the room's walls and what stands in it
+const HEARD = { wall: ['stone', 0.4, 0.07], block: ['stone', 0.4, 0.1], tile: ['stone', 0.4, 0.08], stone: ['stone', 0.45, 0.22], plaster: ['paper', 0.8], wood: ['wood', 0.5], bark: ['wood', 0.55], vinyl: ['clay', 0.3], glass: ['glassy', 0.5], lamp: ['glassy', 0.4], card: ['paper', 0.7], metal: ['metal', 0.45], rubber: ['dirt', 0.45], plastic: ['clay', 0.3] }; // each one's sound, how loud, how often it sings off
+const ROOMSTUFF = { gun: ['tile', 'plaster', 'plaster'], range: ['block', 'wood', 'block'], home: ['wood', 'plaster', 'plaster'], school: ['tile', 'plaster', 'block'], shop: ['tile', 'plaster', 'plaster'], town: ['tile', 'plaster', 'plaster'], arch: ['tile', 'plaster', 'plaster'], garage: ['block', 'wood', 'plaster'] }; // floor, ceiling, walls
+function madeOf(hit, hp) {
+  if (hit.stock) return { stuff: 'card' }; if (hit.met === -2) { const y = hp.y + 0.12; for (const e of SOLIDS.around(hp.x, hp.z, 0.4)) if (e.stone && SOLIDS.topOf(e, hp.x, hp.z) > y - 0.4) return { solid: 'stone' }; return { solid: 'wood' }; }
+  const R = camRoom(player.pos, false), kind = R && !R.open && Object.keys(inRoomOf).find(k => inRoomOf[k] === R.same), P = hit.met >= 0 ? polys[hit.met] : null;
+  if (hit.inn) { const g = kind === 'gun' && R.key.madeOf ? R.key.madeOf(hit.inn) : null; return { stuff: g || (ROOMSTUFF[kind] || ROOMSTUFF.shop)[hit.inn === 'floor' ? 0 : 1] }; }
+  if (kind && R.same(hp.x, hp.z, hp.y)) { const g = kind === 'gun' && R.key.madeOf ? R.key.madeOf('wall', hp) : null; return { stuff: g || (P && P.top - P.base < 1.4 ? 'wood' : (ROOMSTUFF[kind] || ROOMSTUFF.shop)[2]) }; } // (what stands lower than a person in a room is a counter, a table, a shelf)
+  if (P && P.brk) return { fence: P.brk }; const B = hit.met >= 0 ? bldOfPoly.get(hit.met) : null; return B ? { house: { glass: B.matIdx === 2, col: B.col } } : {};
+}
 function bulletHit(o, d, hit, hp, k, first) { // what the round does where it lands
   const far = Math.hypot(hp.x - player.pos.x, hp.z - player.pos.z), snd = (n, v) => { if (S2 && first) S2.clip(n, v, far); };
-  if (hit.wall) { GFXG.impact(hp, wallNormal(o, d, hit.t), 'wall', d, k); snd('stone', 0.4); if (S2 && first && Math.random() < 0.07) S2.ricochet(0.35); }
+  if (hit.wall || hit.inn) { const q = STRIKE.matter(madeOf(hit, hp)), H = HEARD[q.what] || HEARD.wall; GFXG.impact(hp, hit.n || (hit.stock ? new THREE.Vector3(-d.x, 0, -d.z).normalize() : wallNormal(o, d, hit.t)), q.what, d, k, !hit.stock, q.tint); snd(H[0], H[1]); if (S2 && first && H[2] && Math.random() < H[2]) S2.ricochet(0.35); }
   else if (hit.ground && d.y < -1e-3 && waterOver(hp.x, hp.z, hp.y) !== null) { const s = (waterOver(hp.x, hp.z, hp.y) - hp.y) / -d.y, p = hp.clone().addScaledVector(d, -s); GFXG.impact(p, new THREE.Vector3(0, 1, 0), 'water', d, k); if (WATER && WATER.waves) WATER.waves.drop(p.x, p.z, 0.15, 0.6, 0.3); snd('drip', 0.9); } // into a lake or the sea: a spout where it goes in, and rings
-  else if (hit.ground) { const road = ROADS && ROADS.onRoad(hp.x, hp.z, 0.5), e = 0.3, n = new THREE.Vector3(heightAt(hp.x - e, hp.z) - heightAt(hp.x + e, hp.z), 2 * e, heightAt(hp.x, hp.z - e) - heightAt(hp.x, hp.z + e)).normalize(); GFXG.impact(hp, n, road ? 'asphalt' : 'dirt', d, k); snd(road ? 'stone' : 'dirt', 0.4); if (S2 && first && road && Math.random() < 0.12) S2.ricochet(0.4); }
-  else if (hit.car) { const v = hit.car, n = new THREE.Vector3(hp.x - v.pos.x, 0, hp.z - v.pos.z).normalize(); GFXG.impact(hp, n, 'metal', d, k); snd('metal', 0.45); if (Math.random() < 0.25) dentCar(v, hp.x, hp.y, hp.z, d.x, d.y, d.z, 0.02, 0.35); }
+  else if (hit.ground) { const road = ROADS && ROADS.onRoad(hp.x, hp.z, 0.5), n = landNormal(hp.x, hp.z), top = standAt(hp.x, hp.z); if (top > hp.y && top < hp.y + 0.35) hp.y = top; /* the road and the walk as they are drawn */ GFXG.impact(hp, n, road ? 'asphalt' : 'dirt', d, k); snd(road ? 'stone' : 'dirt', 0.4); if (S2 && first && road && Math.random() < 0.12) S2.ricochet(0.4); }
+  else if (hit.car) { const v = hit.car, H = HEARD[hit.what] || HEARD.metal; GFXG.impact(hp, hit.n, hit.what, d, k, false); if (hit.part === 'body') STRIKE.mark(v, hp, hit.n, hit.what, k); snd(H[0], H[1]); if (hit.what === 'metal' && Math.random() < 0.25) v.dentTotal += 0.005; }
   else if (hit.heli) { GFXG.impact(hp, new THREE.Vector3(-d.x, 0, -d.z), 'metal', d, k); snd('metal', 0.4); }
-  else if (hit.ped) snd('flesh', 0.5);
+  else if (hit.ped) { if (hit.ped.netCar) { GFXG.impact(hp, new THREE.Vector3(-d.x, 0, -d.z).normalize(), 'metal', d, k, false); snd('metal', 0.45); } else snd('flesh', 0.5); }
 }
-function throwBrass(w, G) { const p = !player.inCar && G.casing && gunPoint('eject'); if (!p) return; const m = player.rig.guns[w.id], s = new THREE.Vector3(-1, 0, 0).applyQuaternion(m.getWorldQuaternion(new THREE.Quaternion())), back = w.id === 'minigun' ? 0 : 0.7; GFXG.casing(p, s.multiplyScalar(rand(1.7, 2.8)).add(_sp.set(-_sd.x * back + rand(-.3, .3), w.id === 'minigun' ? rand(-1, 0) : rand(1.2, 2.2), -_sd.z * back + rand(-.3, .3))), G.casing[0], G.casing[1], G.casing[2] || 0); }
+function throwBrass(w, G) { const p = G.casing && gunPoint('eject'); if (!p) return; const m = heldGun(w), s = new THREE.Vector3(-1, 0, 0).applyQuaternion(m.getWorldQuaternion(new THREE.Quaternion())), back = w.id === 'minigun' ? 0 : 0.7; GFXG.casing(p, s.multiplyScalar(rand(1.7, 2.8)).add(_sp.set(-_sd.x * back + rand(-.3, .3), w.id === 'minigun' ? rand(-1, 0) : rand(1.2, 2.2), -_sd.z * back + rand(-.3, .3))), G.casing[0], G.casing[1], G.casing[2] || 0); }
 // a round on its way: what is near is hit at once, what is far when it gets there, a little lower (g over the time it took)
 const FLIGHT = [];
 function flyShot(b, muzzle) {
@@ -8110,115 +8146,68 @@ function landShot(b, hit, hp) {
   } else if (hit.heli) hit.heli.health -= w.car * 1.3;
   if (k === 0) bus.emit('shot:fired', { from: 'player', hit });
 }
+function pullTrigger() { for (let n = 0; n < 4 && player.shootCd <= 0; n++) playerShoot(); } // as many as were due since the last frame
 function playerShoot() {
   if (GAMES.noShoot()) return; // crew garages: only the seeker has a weapon
   const w = WEAPONS[player.weapon]; if (!w || !w.id || w.id === 'fists') return; const G = gunSpec(w), T = tuneOf(w);
   if ((player.arsenal[w.id] | 0) <= 0) { if (S2) S2.clip('dry', 0.5); notify(`Out of ${w.name.toLowerCase()} ammo.`, '', 1600); player.shootCd = 0.4; cycleWeapon(-1); return; }
   if (GUN.rel) { if (GUN.rel.shell && inMag(w) > 0) GUN.rel = null; else return; } // a shotgun fires with what's in it
+  if (GUN.jam === w.id) { if (S2) S2.clip('dry', 0.5); player.shootCd = 0.3; if (simTime > (GUN.jamT || 0)) { GUN.jamT = simTime + 3; notify('A round is stuck in it: <b>R</b> clears it. It wants cleaning.', '', 2600); } return; }
+  if (KEEP) { if (G && G.mag && inMag(w) > 0 && KEEP.jams(w.id)) { GUN.jam = w.id; if (S2) S2.clip('dry', 0.6); player.shootCd = 0.3; return; } KEEP.fired(w.id); }
   if (G && G.mag && inMag(w) <= 0) { if (S2) S2.clip('dry', 0.5); player.shootCd = 0.25; reloadGun(true); return; }
   if (G && G.spin && GUN.spin < 1) return; // the barrels come up to speed first
   if (G && G.mag) GUN.mag[w.id] = inMag(w) - 1;
   const steady = (player.aiming ? 0.8 : 1) * (player.crouch ? 0.8 : 1), quiet = T.quiet;
-  player.arsenal[w.id]--; player.shootCd = cdOf(w); player.shots = (player.shots || 0) + 1; player.rig.punch = 0; if (!G) player.rig.recoil = Math.min(2, (player.rig.recoil || 0) + ((HOLD[w.id] || {}).kick ?? 0.5) * steady); GUN.cyc = 0; GUN.dryCyc = false;
+  player.arsenal[w.id]--; const cd = cdOf(w), late = cd < 0.16 ? clamp((player.dtf || 0) + player.shootCd, 0, 0.05) : 0; player.shootCd = Math.max(player.shootCd, -0.25) + cd; player.shots = (player.shots || 0) + 1; player.rig.punch = 0; if (!G) player.rig.recoil = Math.min(2, (player.rig.recoil || 0) + ((HOLD[w.id] || {}).kick ?? 0.5) * steady); GUN.cyc = 0; GUN.dryCyc = false;
   camera.getWorldDirection(_sd);
-  const o = camera.position.clone().addScaledVector(_sd, camReach()), muzzle = gunPoint('muzzle');
+  const o = camera.position.clone().addScaledVector(_sd, camReach()); if (player.inCar || player.ride) { CARGUN.up = 0; carGun(0); } const muzzle = gunPoint('muzzle');
   if (G) { // the kick: up and a little to one side, most of it settling back, some of it yours to pull down
     ACT.fire(G, T, steady); shake = Math.max(shake, G.shake * (quiet ? 0.7 : 1));
   }
   const snapped = CH.aimbot && aimbotDir(o, _sd, w.range || 300);
   if (w.proj) { if (G) GFXG.muzzle(muzzle, _sd, G.flash, w.id === 'gl', w.id === 'gl' ? 'can' : 'tube'); launchProjectile(w.proj, muzzle, _sd.clone()); return; }
   const move = player.inCar ? 1 : 1 + Math.min(1, player.speed / 6) * 0.6 + (player.air > 0.1 ? 1.2 : 0), hipK = T.hip, aimK = T.aim;
-  const spread = snapped ? 0 : (player.aiming ? w.aim * aimK : w.spread * hipK * move) * accMul(w) * (w.pellets ? 1 : 1 + GUN.bloom); if (G) GUN.bloom = Math.min(G.bloom[1] - 1, GUN.bloom + G.bloom[0]);
+  const spread = snapped ? 0 : (player.aiming ? w.aim * aimK : w.spread * hipK * move) * accMul(w) * (KEEP ? KEEP.spread(w.id) : 1) * (w.pellets ? 1 : 1 + GUN.bloom); if (G) GUN.bloom = Math.min(G.bloom[1] - 1, GUN.bloom + G.bloom[0]);
   for (let k = 0; k < (w.pellets || 1); k++) {
-    const d = _sd.clone().add(_sp.set(rand(-spread, spread), rand(-spread, spread), rand(-spread, spread))).normalize();
+    const d = _sd.clone(); { const a = rand(0, TAU), r = spread * 1.2 * Math.random() ** 0.62, u = _wr.set(-d.z, 0, d.x).normalize(), v2 = _wu.crossVectors(u, d); d.addScaledVector(u, Math.cos(a) * r).addScaledVector(v2, Math.sin(a) * r).normalize(); } // a round group, closest in the middle
     const v = (G ? G.v : 400) * T.v; d.y += 4.9 * (v > 600 ? 100 : 25) / (v * v); // sighted in at a hundred metres, a handgun at twenty-five
     flyShot({ w, G, T, o: o.clone(), d, v, left: w.range * T.range, gone: 0, k, t: 0 }, muzzle);
   }
-  const gm = player.rig.guns && player.rig.guns[w.id], dev = gm ? gm.userData.device : 'bare'; GFXG.muzzle(muzzle, _sd, (G ? G.flash : 0.5) * (quiet ? 1 : T.flash), quiet, dev, gm); if (G && G.casing) GUN.brass = ACT.ejectAt(G, gm && gm.userData);
-  const onRange = RANGES && RANGES.on(player.pos, _sd); if (onRange) { RANGES.shot(quiet); if (NATURE.fauna) NATURE.fauna.startle(player.pos.x, player.pos.z, quiet ? 25 : 90); } if (S2) { S2.place = RANGES ? RANGES.place(player.pos) : null; S2.ears = !!S2.place; S2.gun(w.id, 1, 0, quiet); } else sfx.gun(w.id === 'sniper' || w.id === 'shotgun' ? 1.4 : w.id === 'minigun' || w.id === 'smg' ? 0.6 : 1);
+  const gm = heldGun(w), dev = gm ? gm.userData.device : 'bare'; GFXG.muzzle(muzzle, _sd, (G ? G.flash : 0.5) * (quiet ? 1 : T.flash), quiet, dev, gm); if (G && G.casing) GUN.brass = ACT.ejectAt(G, gm && gm.userData);
+  const onRange = RANGES && RANGES.on(player.pos, _sd); if (onRange) { RANGES.shot(quiet); if (NATURE.fauna) NATURE.fauna.startle(player.pos.x, player.pos.z, quiet ? 25 : 90); } if (S2) { S2.place = RANGES ? RANGES.place(player.pos) : null; S2.ears = !!S2.place; S2.gun(w.id, 1, 0, quiet, late); } else sfx.gun(w.id === 'sniper' || w.id === 'shotgun' ? 1.4 : w.id === 'minigun' || w.id === 'smg' ? 0.6 : 1);
   if (!onRange && !quiet || !onRange && peds.some(p => p.state !== 'dead' && hyp(p.pos.x - player.pos.x, p.pos.z - player.pos.z) < 9)) { crime('gunfire', player.pos.x, player.pos.z, 1); if (NATURE.fauna) NATURE.fauna.startle(player.pos.x, player.pos.z, quiet ? 25 : 90); } /* the birds go up */ // suppressed, only someone close by hears it
 }
 // once a frame: the reload, the kick, the spread closing up, the action and the barrels
 function updateGun(dt) {
-  const w = WEAPONS[player.weapon], G = gunSpec(w), m = G && player.rig.guns && player.rig.guns[w.id]; stepReload(dt);
+  const w = WEAPONS[player.weapon], G = gunSpec(w); if (player.inCar || player.ride || CARGUN.g && CARGUN.g.visible) carGun(dt); const m = G && heldGun(w); stepReload(dt);
   stepShots(dt); prepGuns(dt);
   GUN.bloom = Math.max(0, GUN.bloom - dt * 4.5); { const c = $('cross'), s = (1 + GUN.bloom * 0.35).toFixed(2); if (hudFx.bloom !== s) { hudFx.bloom = s; c.style.scale = s; } }
   if (GUN.brass > 0 && (GUN.brass -= dt) <= 0 && G && G.cycle && !player.dead) { camera.getWorldDirection(_sd); throwBrass(w, G); }
   const spinning = G && G.spin && mouseDown && !player.dead && (player.arsenal[w.id] | 0) > 0 && !GAMES.noShoot(); if (spinning && !GUN.down && S2) S2.clip('spin', 0.5); GUN.down = !!spinning; GUN.spin = clamp(GUN.spin + (spinning ? dt / G.spin : -dt / 1.4), 0, 1);
-  GUN.cyc += dt; { const live = G && m && m.visible, U = live ? m.userData : null, R = GUN.rel, T = G ? tuneOf(w) : null;
+  GUN.cyc += dt; { const live = G && m && m.visible, U = live ? m.userData : null, R = GUN.rel && !GUN.rel.clear ? GUN.rel : null, T = G ? tuneOf(w) : null;
     ACT.step(dt, { G, T, U, cyc: GUN.cyc, dry: GUN.dryCyc, R, rounds: G ? inMag(w) : 1, down: mouseDown && !player.dead, aiming: player.aiming, still: clamp(1 - player.speed / 5, 0, 1), low: player.crouch, cd: w.cd });
     const V = ACT.view; if (Math.abs(V.up) + Math.abs(V.side) > 1e-7) { cam.pitch = clamp(cam.pitch - V.up, -0.35, 1.25); cam.yaw += V.side; } if (G) player.rig.recoil = ACT.arm;
     if (U) { if (U.barrels) U.barrels.rotation.z += GUN.spin * 34 * dt;
       if (U.mag && (w.id === 'rpg' || w.id === 'gl')) { const k = R ? R.t / R.dur : 1, out = k < 0.14 ? 0 : k < 0.26 ? (k - 0.14) / 0.12 : k < 0.44 ? 1 : k < 0.56 ? 1 - (k - 0.44) / 0.12 : 0; if (w.id === 'rpg') { U.mag.visible = R ? k > 0.44 : inMag(w) > 0; U.mag.position.z = out * 0.35; } else { U.mag.visible = out < 1; U.mag.position.y = -out * 0.13; } }
-      if (U.laser) U.laser.visible = player.aiming || mouseDown; if (U.material) { const h = Math.max(0, GFXG.heat - 0.9) * 1.1; U.material.userData.u.uHot.value = h; } GFXG.barrelSmoke(m.localToWorld(_gunp.copy(U.muzzle)), dt, U.device); } }
-  { const S = GSHOPS && !player.inCar && GSHOPS.roomAt(player.pos.x, player.pos.z, player.pos.y); GMOD.finish.room(S ? GSHOPS.probe(S) : RANGES ? RANGES.probe(player.pos) : null); GMOD.finish.see(PATINA && POST.R ? POST.R.last : null, camera); GMOD.finish.hold(GUNSTAGE.D ? 0 : 1); } // what the metal reflects: the room, and what was on the screen
+      if (U.laser) U.laser.visible = player.aiming || mouseDown; if (U.material) { const h = Math.max(0, GFXG.heat - 0.9) * 1.1, u = U.material.userData.u; u.uHot.value = h; if (u.uFoul && KEEP) u.uFoul.value = KEEP.dirt(w.id); } GFXG.barrelSmoke(m.localToWorld(_gunp.copy(U.muzzle)), dt, U.device); } }
+  { const S = GSHOPS && !player.inCar && GSHOPS.roomAt(player.pos.x, player.pos.z, player.pos.y); const Pr = S ? GSHOPS.probe(S) : RANGES ? RANGES.probe(player.pos) : null; GMOD.finish.room(Pr); GFXG.room(Pr, S ? 0 : 1); GMOD.finish.see(PATINA && POST.R ? POST.R.last : null, camera); GMOD.finish.hold(GUNSTAGE.D ? 0 : 1); } // what the metal reflects: the room, and what was on the screen
   GFXG.update(dt);
 }
-const gunText = w => { const G = gunSpec(w), all = player.arsenal[w.id] | 0; if (!G || !G.mag) return `${w.name} ${all}`; return GUN.rel ? `${w.name} reloading` : `${w.name} ${inMag(w)} / ${all - inMag(w)}`; };
+const gunText = w => { const G = gunSpec(w), all = player.arsenal[w.id] | 0; if (!G || !G.mag) return `${w.name} ${all}`; return GUN.jam === w.id ? `${w.name} jammed · R` : GUN.rel ? `${w.name} reloading` : `${w.name} ${inMag(w)} / ${all - inMag(w)}`; };
 
 // ---- projectiles
-const projs = [];
-const projMat = { rocket: new THREE.MeshStandardMaterial({ color: 0x4a5a3a, roughness: 0.6 }), grenade: new THREE.MeshStandardMaterial({ color: 0x3f4a2e, roughness: 0.7 }), sticky: new THREE.MeshStandardMaterial({ color: 0x222222, emissive: 0xff2020, emissiveIntensity: 0.6 }), flare: new THREE.MeshBasicMaterial({ color: 0xff3020 }) };
-const projGeo = { rocket: new THREE.CylinderGeometry(0.08, 0.08, 0.7, 8).rotateX(Math.PI / 2), ball: new THREE.SphereGeometry(0.12, 10, 8) };
+const LOB = createLobbed({ THREE, scene, X: GFXG, build: id => gunModel(id, { copy: 0 }), gravity: GRAV * 0.55, quality: { potato: 0, low: 0.6 }[GFX.id] ?? 1, floorAt: (x, z, y) => floorIn(x, z, y) ?? standAt(x, z), boom: (x, y, z, R) => explosionAt(x, y, z, R, 'player'), // src/guns/lobbed.js: what you throw or launch
+  meet(p, d, len, mine) { const h = hitscan(p, d, len, mine ? 'player' : null, true), s = RANGES && RANGES.ray(p, d, h.t); if (s) return { t: s.t, n: s.n, what: s.what, soft: s.what === 'dirt' || s.what === 'rubber' || s.what === 'paper' }; if (!(h.car || h.wall || h.ground || h.inn || h.ped || h.build)) return null;
+    const x = p.x + d.x * h.t, z = p.z + d.z * h.t; return { t: Math.max(0, h.t), n: h.n || (h.ground ? landNormal(x, z) : h.ped ? new THREE.Vector3(-d.x, 0.2, -d.z).normalize() : wallNormal(p, d, h.t)), car: h.car, what: h.what, soft: !!h.ped || !!h.ground && !(ROADS && ROADS.onRoad(x, z, 0.5)) }; },
+  sound: (n, v, p) => { if (S2) S2.clip(n, v, Math.hypot(p.x - camera.position.x, p.z - camera.position.z)); }, beep: (f, p) => { if (p.distanceTo(camera.position) < 25) tone(f, 0.04, 'square', 0.12); }, waterAt: (x, z, y) => floorIn(x, z, y + 1) === null ? waterOver(x, z, y) : null, splash: (x, y, z) => { GFXG.impact(_prj.set(x, y, z), new THREE.Vector3(0, 1, 0), 'water', new THREE.Vector3(0, -1, 0), 1.4); if (WATER && WATER.waves) WATER.waves.drop(x, z, 0.3, 1.5, 0.4); if (S2) S2.clip('drip', 0.9, 0); },
+  call(x, z) { notify('Airstrike inbound.', 'red', 2000); for (let k = 0; k < 12; k++) LOB.drop(x + rand(-22, 22), z + rand(-22, 22), 1 + k * 0.28); } }), projs = LOB.list, _prj = new THREE.Vector3(); // the airstrike: a string of big blasts walked across the smoke
+function landNormal(x, z, e = 0.3) { return new THREE.Vector3(heightAt(x - e, z) - heightAt(x + e, z), 2 * e, heightAt(x, z - e) - heightAt(x, z + e)).normalize(); }
 function launchProjectile(kind, from, dir) {
-  const thrown = kind === 'grenade' || kind === 'sticky' || kind === 'flare';
-  const carV = player.inCar ? new THREE.Vector3(player.inCar.vel.x, 0, player.inCar.vel.y) : new THREE.Vector3();
-  let vel;
-  if (kind === 'rocket') { vel = dir.clone().multiplyScalar(75); if (JET.on) vel.addScaledVector(JET.vel, 1); } // from the jet: on top of its own speed, or it overtakes them
-  else if (kind === 'gl') vel = dir.clone().multiplyScalar(42).add(new THREE.Vector3(0, 4, 0));
-  else vel = dir.clone().multiplyScalar(19).add(new THREE.Vector3(0, 6.5, 0)).add(carV);
-  const m = new THREE.Mesh(kind === 'rocket' ? projGeo.rocket : projGeo.ball, projMat[kind] || projMat.grenade);
-  m.position.copy(from); if (kind === 'rocket') m.lookAt(from.clone().add(dir)); scene.add(m);
-  projs.push({ kind, m, vel, t: 0, fuse: kind === 'grenade' ? 2.4 : kind === 'flare' ? 1.6 : 99, stuck: null });
-  if (S2) S2.gun(kind === 'rocket' ? 'rocket' : 'gl', 1); else sfx.gun(kind === 'rocket' ? 1.3 : 0.5); if (!thrown) fire.emit(from.x, from.y, from.z, 0, 0, 0, 1, 0.1, 1, 0.7, 0.3);
+  const v = player.inCar; LOB.go(kind, from, dir, JET.on ? JET.vel : v ? new THREE.Vector3(v.vel.x, 0, v.vel.y) : null, v); // from the jet: on top of its own speed, or it overtakes them
+  if (S2) S2.gun({ rocket: 'rocket', gl: 'gl' }[kind] || 'grenade', 1); else sfx.gun(kind === 'rocket' ? 1.3 : 0.5);
 }
-function detonateStickies() {
-  let n = 0;
-  for (const P of projs) if (P.kind === 'sticky') { P.fuse = 0.05 + n * 0.08; n++; }
-  if (n) tone(880, 0.06, 'square', 0.25);
-}
-const _prj = new THREE.Vector3();
-function updateProjectiles(dt) {
-  for (let i = projs.length - 1; i >= 0; i--) {
-    const P = projs[i], m = P.m; P.t += dt; P.fuse -= dt;
-    if (P.stuck) { // a sticky bomb riding a car
-      if (P.stuck.removed) P.stuck = null;
-      else { const v = P.stuck, c = Math.cos(v.rotY), s = Math.sin(v.rotY); m.position.set(v.pos.x + c * P.ox + s * P.oz, v.pos.y + 1.1, v.pos.z - s * P.ox + c * P.oz); }
-    } else if (!P.rest) {
-      if (P.kind !== 'rocket') P.vel.y -= GRAV * 0.55 * dt; // lobbed things use a softer gravity so throws carry
-      _prj.copy(m.position).addScaledVector(P.vel, dt);
-      if (P.kind === 'rocket') { smoke.emit(m.position.x, m.position.y, m.position.z, rand(-.3, .3), rand(0, .5), rand(-.3, .3), 0.6, 1.2, 0.7, 0.7, 0.7, 1.2); if (Math.random() < 0.6) fire.emit(m.position.x, m.position.y, m.position.z, 0, 0, 0, 0.4, 0.05, 1, 0.6, 0.2); }
-      if (P.kind === 'flare' && Math.random() < 0.8) smoke.emit(m.position.x, m.position.y, m.position.z, 0, 1, 0, 1, 1.5, 0.9, 0.15, 0.1, 2);
-      const gy = heightAt(_prj.x, _prj.z);
-      let hitCar = null, hitPed = false;
-      if (P.t > 0.08) {
-        for (const v of vehicles) if (v !== player.inCar && Math.hypot(v.pos.x - _prj.x, v.pos.z - _prj.z) < v.spec.L / 2 && _prj.y < v.pos.y + v.spec.H + 0.3) { hitCar = v; break; }
-        if (!hitCar) for (const p of peds) if (p.state !== 'dead' && Math.hypot(p.pos.x - _prj.x, p.pos.z - _prj.z) < 0.7 && _prj.y < p.pos.y + 2) { hitPed = true; break; }
-      }
-      const tb = rayBuildings(m.position.x, m.position.y, m.position.z, P.vel.x * dt, P.vel.y * dt, P.vel.z * dt, 1);
-      const wall = tb < 1, ground = _prj.y <= gy + 0.1;
-      if (P.kind === 'rocket' || P.kind === 'gl') {
-        if (wall || ground || hitCar || hitPed || P.t > 6) { if (wall) _prj.copy(m.position).addScaledVector(P.vel, dt * tb); explosionAt(_prj.x, Math.max(_prj.y, gy + 0.3), _prj.z, P.kind === 'rocket' ? 9 : 7, 'player'); scene.remove(m); projs.splice(i, 1); continue; }
-      } else if (P.kind === 'sticky' && (hitCar || ground || wall)) {
-        if (hitCar) { P.stuck = hitCar; const dx = _prj.x - hitCar.pos.x, dz = _prj.z - hitCar.pos.z, c = Math.cos(hitCar.rotY), s = Math.sin(hitCar.rotY); P.ox = c * dx - s * dz; P.oz = s * dx + c * dz; }
-        else { P.rest = true; if (ground) _prj.y = gy + 0.12; else _prj.copy(m.position); }
-        tone(1200, 0.04, 'square', 0.15);
-      } else if (wall) { P.vel.x *= -0.4; P.vel.z *= -0.4; _prj.copy(m.position); }
-      else if (ground) { _prj.y = gy + 0.12; P.vel.y = Math.abs(P.vel.y) * 0.35; P.vel.x *= 0.6; P.vel.z *= 0.6; if (P.vel.length() < 1) P.rest = true; }
-      m.position.copy(_prj);
-      if (P.kind !== 'rocket') { m.rotation.x += dt * 8; m.rotation.z += dt * 5; }
-    } else if (P.kind === 'flare' && Math.random() < 0.8) smoke.emit(m.position.x, m.position.y, m.position.z, rand(-.2, .2), 2, rand(-.2, .2), 1.2, 2.5, 0.9, 0.12, 0.08, 3, -0.2);
-    if (P.fuse <= 0) {
-      const x = m.position.x, y = m.position.y, z = m.position.z; scene.remove(m); projs.splice(i, 1);
-      if (P.kind === 'flare') { // the airstrike: a string of big blasts walked across the flare
-        notify('Airstrike inbound.', 'red', 2000);
-        for (let k = 0; k < 12; k++) strikes.push({ t: 1 + k * 0.28, x: x + rand(-22, 22), z: z + rand(-22, 22) });
-      } else explosionAt(x, y + 0.2, z, P.kind === 'sticky' ? 8 : 7, 'player');
-    }
-  }
-  for (let i = strikes.length - 1; i >= 0; i--) { const S = strikes[i]; S.t -= dt; if (S.t <= 0) { strikes.splice(i, 1); explosionAt(S.x, heightAt(S.x, S.z) + 0.3, S.z, 11, 'player'); } }
-}
-const strikes = [];
+function detonateStickies() { if (LOB.detonate()) tone(880, 0.06, 'square', 0.25); }
+function updateProjectiles(dt) { LOB.update(dt); SOOT.update(dt); }
 // ---- the blast: throws cars and people, wrecks what's close, scorches the ground
 function explosionAt(x, y, z, R, by) {
   if (NATURE.fauna) NATURE.fauna.startle(x, z, 160);
@@ -8229,7 +8218,7 @@ function explosionAt(x, y, z, R, by) {
   if (online && by === 'player') sendEvent('boom', { x, y, z, R });
   FX.explosion(x, y, z, R); // the fire, the soot, what it throws and its flash (src/guns/blast.js)
   const wet = waterOver(x, z, Math.min(y, heightAt(x, z))); if (wet !== null && y < wet + R * 0.5) { if (WATER && WATER.waves) WATER.waves.drop(x, z, Math.min(3, R * 0.2), 6, 1); const p = new THREE.Vector3(x, wet, z), n = new THREE.Vector3(0, 1, 0); for (let i = 0; i < 5; i++) GFXG.impact(p, n, 'water', new THREE.Vector3(0, -1, 0), 3); } // on the water: a column of it, and a ring that runs out
-  else { decal(x, z, R * 0.55, scorchMat); const dry = BLOW && weather.wet < 0.3 && weather.rain < 0.05 && y < heightAt(x, z) + R * 0.4 ? dryAt(x, z) : 0; if (dry > 0.15) for (let i = 0; i < 9; i++) { const a = i * 0.698 + Math.random() * 0.5, c = Math.cos(a), s = Math.sin(a), px = x + c * R * 0.35, pz = z + s * R * 0.35; BLOW.puff(px, heightAt(px, pz), pz, c * R * 0.9, s * R * 0.9, R * rand(0.22, 0.4), 0.28 + 0.4 * dry); } } // on dry ground a skirt of dust runs out from under it
+  else { SOOT.at(x, y, z, R * 0.7); const dry = BLOW && weather.wet < 0.3 && weather.rain < 0.05 && y < heightAt(x, z) + R * 0.4 ? dryAt(x, z) : 0; if (dry > 0.15) for (let i = 0; i < 9; i++) { const a = i * 0.698 + Math.random() * 0.5, c = Math.cos(a), s = Math.sin(a), px = x + c * R * 0.35, pz = z + s * R * 0.35; BLOW.puff(px, heightAt(px, pz), pz, c * R * 0.9, s * R * 0.9, R * rand(0.22, 0.4), 0.28 + 0.4 * dry); } } // on dry ground a skirt of dust runs out from under it
   blastBuildings(x, z, R, by);
   if (typeof BUILDER !== 'undefined' && BUILDER) BUILDER.onExplosion(x, y, z, R, by);
   { // trees, street lights and sign posts in the blast go down
@@ -8321,7 +8310,7 @@ function setupRanges() {
     const q = { x: 0, z: 0 }, { HW, D } = RANGE_IN, free = (x, z, r) => { q.x = x; q.z = z; return !collideCircle(q, r, false) && !(ROADS && ROADS.onRoad(x, z, 1)) && !offLimits(x, z, 1); };
     let at = null; for (const { shop: S } of DEALERS) { const c = Math.cos(S.rot), s = Math.sin(S.rot); for (const side of [-1, 1]) { const w = (lx, lz) => [S.cx + c * lx + s * lz, S.cz - s * lx + c * lz], mid = side * (GSITE.W + HW + 0.05); let ok = true, lo = 1e9, hi = -1e9, front = heightAt(...w(mid + 2.6, -2)); for (let i = 0; i < 5 && ok; i++) for (let j = 0; j < 8; j++) { const [x, z] = w(mid + side * (-HW + 1.2 + i * (HW * 2 - 0.6) / 4), -1.5 + j * (D + 2) / 7), h = heightAt(x, z); lo = Math.min(lo, h); hi = Math.max(hi, h); if (!free(x, z, 0.6)) { ok = false; break; } } if (ok && hi - lo < 1.8 && hi - front < 0.8) { const [x, z] = w(mid, 0.9); at = { x, z, rot: S.rot }; break; } } if (at) break; }
     if (!at && DEALERS[0]) at = garageSite(DEALERS[0].x, DEALERS[0].z, e => e.t >= 2 && e.t <= 5, [0, 60, 120, 190, 270, 380], HW + 0.4, D, 5); // no shop has the room: the nearest frontage that does
-    if (at) RANGES.indoor(at); else console.warn('[ranges] nowhere for the indoor one'); RANGES.outdoor(RANGE_AT);
+    if (at) { RANGES.indoor(at); for (const { shop: S } of DEALERS) if (hyp(S.cx - at.x, S.cz - at.z) < 30) S.lane = true; /* its keeper lends you a gun to try in there */ } else console.warn('[ranges] nowhere for the indoor one'); RANGES.outdoor(RANGE_AT);
     for (const p of RANGES.spots) addInteract({ x: p.x, z: p.z, r: p.r, label: p.label, when: () => !player.inCar && p.label() !== null, onUse: p.use });
   } catch (e) { console.warn('[ranges]', e); RANGES = null; }
 }
@@ -8333,7 +8322,10 @@ function addDealer(di, name, kp) {
     const D = { x: S.x, z: S.z, rig, name, shop: S }; DEALERS.push(D); if (!DEALER) DEALER = D;
     const own = DEALER_SKINS[di % DEALER_SKINS.length]; // each dealer wears their own skin (src/reserved.js), nobody else does
     if (HUMANS.manifest) ensureAvatar(own).then(ok => { if (!ok) return; const nr = buildRig({ kind: 'civ', avatar: own }); if (!nr.human) return; nr.g.position.copy(D.rig.g.position); nr.g.rotation.copy(D.rig.g.rotation); scene.remove(D.rig.g); freeHuman(D.rig); D.rig = nr; scene.add(nr.g); });
-    addInteract({ x: S.x, z: S.z, r: 2.6, label: () => `<b>${name}</b>: guns, ammo, upgrades`, when: () => !player.inCar, onUse: () => openShop(D) });
+    Object.defineProperty(D, 'pos', { get: () => D.rig.g.position }); D.voice = 0.75 + (di * 0.37 % 1) * 0.4; const here = () => !player.inCar && !!GSHOPS.roomAt(player.pos.x, player.pos.z, player.pos.y);
+    for (const u of [-3.4, -0.6, 2.1]) { const [x, z] = S.world(u, S.desk - 0.75); addInteract({ x, z, r: u === -0.6 ? 2.2 : 1.7, label: () => !CLERK || CLERK.serves(D) ? `<b>${name}</b>: buy, sell, try, fit` : `<b>${name}</b>: they won't serve you now`, when: here, onUse: () => { if (CLERK && !CLERK.serves(D)) CLERK.refuse(D); else openShop(D); } }); }
+    { const [x, z] = S.bench, mine = () => { const w = WEAPONS[player.weapon]; return w && KEEP && w.id !== 'fists' && !/^(grenade|sticky|airstrike)$/.test(w.id) ? w : null; }; addInteract({ x, z, r: 1.35, label: () => { const w = mine(); return w ? KEEP.dirt(w.id) > 0.02 ? `Clean the ${w.name.toLowerCase()}` : `The ${w.name.toLowerCase()} is clean` : 'Cleaning bench: take a gun in your hand'; }, when: here, onUse: () => { const w = mine(); if (w) openShop(D, 'care'); } }); }
+    { const [x, z] = S.shelf; addInteract({ x, z, r: 1.5, label: () => { const f = KEEP && KEEP.fill(S); return f && f.list.length ? `Fill up on ammunition: <b>$${f.cost.toLocaleString()}</b>` : 'Ammunition: you carry all you can'; }, when: here, onUse: () => fillUp(D) }); }
   }
 }
 // ---- car lots and the marina (src/dealers.js): talk to the salesperson, preview on the turntable, buy
@@ -8380,11 +8372,30 @@ function dockBoat(o, at) { // one of your boats, tied up at that marina's dock
   const b = { m, lake: at.water.lake, kind: o.kind, x: e.x, z: e.z, h: e.rot, sp: 0, ph: rand(0, TAU), turn: 0, owned: o.id, moored: true }; boats.push(b);
   if (PILOT) PILOT.addBoat(b); // (a pilot made later takes every boat)
 }
+// ---- the shops' business (src/guns/shopkeep.js): made once your save is in
+let KEEP = null, CLERK = null;
+function setupShopkeep() {
+  KEEP = createShopkeep({ weapons: WEAPONS, prices: SHOP.PRICES, save, persist, arsenal: player.arsenal, owned, maxOf, fitted: id => ((save.attach || {})[id]) || {}, refit: fitGun, day: () => clock.daysPlayed | 0, shops: () => DEALERS });
+  CLERK = createClerk({ THREE, say: (D, t) => say(D, t), glance, anim(rig, sp, dt, mode) { if (rig.human) animHuman(rig, sp, dt, mode); }, hour: () => hour, dirt: id => KEEP.dirt(id), call: (D, kind) => { if (kind === 'threat') crime('assault', player.pos.x, player.pos.z, 1); notify(`${D.name} has called the Sheriff. They won't serve you for a while.`, 'red', 3600); } });
+}
+function updateShopkeep(dt) {
+  if (!KEEP) return; const w = WEAPONS[player.weapon], gun = w && w.id !== 'fists' && !player.inCar ? w.id : null; let far = Infinity;
+  for (const D of DEALERS) { const d = hyp(D.x - player.pos.x, D.z - player.pos.z); if (KEEP.loan && KEEP.loan.shop === D.name) far = d; if (d < 60) CLERK.update(D, dt, { pos: player.pos, gun, up: !!gun && !shopOpen && (rightDown || aimLock || mouseDown), fired: player.shots | 0, wanted: police.wanted, open: shopOpen && GUNSTAGE.D === D }); }
+  const e = KEEP.tick(dt, far); if (!e) return; const g = WEAPONS.find(q => q.id === e.L.id), n = g.name.toLowerCase();
+  if (e.what === 'soon') notify(`One minute left on the <b>${n}</b>. Hand it back at a gun shop, or it's yours.`, '', 5000);
+  if (e.what === 'kept') { notify(`The trial is over: the <b>${n}</b> is yours.`, 'green', 5000); bus.emit('shop:buy', { kind: 'buy', weapon: e.L.id }); }
+  if (e.what === 'left') { gaveBack(g); notify(`They took the <b>${n}</b> back at the door.`, '', 4000); }
+}
+function gaveBack(w) { if (GUN.rel && GUN.rel.id === w.id) GUN.rel = null; delete GUN.mag[w.id]; if (WEAPONS[player.weapon] === w) selectWeapon(owned(1) ? 1 : 0); }
+function fillUp(D) { // all you carry, off the shelf, for one price
+  if (CLERK && !CLERK.serves(D)) { CLERK.refuse(D); return; } const f = KEEP.fill(D.shop); if (!f.list.length) { if (S2) S2.clip('dry', 0.3); return; } if (save.money < f.cost) { notify(`That comes to $${f.cost.toLocaleString()}. You have $${Math.round(save.money).toLocaleString()}.`, 'red', 2600); return; }
+  save.money -= f.cost; haggle(f.cost); for (const [w, n] of f.list) player.arsenal[w.id] = (player.arsenal[w.id] | 0) + n; sfx.cash(); if (S2) S2.clip('magin', 0.5); notify(`Filled up: ${f.list.map(([w]) => w.name.toLowerCase()).join(', ')}.`, 'green', 3000); persist(); CLERK.thank(D);
+}
 let shopOpen = false;
-function openShop(D) {
+function openShop(D, tab) {
   if (shopOpen) return; shopOpen = true; travelOpen = true; keys.clear(); mouseDown = rightDown = false;
   if (document.pointerLockElement) document.exitPointerLock();
-  GUNSTAGE.D = D; GUNSTAGE.dist = 1; GUNSTAGE.look = null; showHud(false); SHOP.openShop(D, player.weapon ? WEAPONS[player.weapon].id : ''); sfx.cash();
+  GUNSTAGE.D = D; GUNSTAGE.dist = 1; GUNSTAGE.look = null; showHud(false); SHOP.openShop(D, player.weapon ? WEAPONS[player.weapon].id : '', tab); sfx.cash();
 }
 function closeShop() { if (!shopOpen) return; shopOpen = false; travelOpen = false; SHOP.closeShop(); GUNSTAGE.D = null; camera.clearViewOffset(); camera.updateProjectionMatrix(); if (running) showHud(true); persist(); lockPointer(); }
 // the shop's own showroom: the camera at the bench, the chosen gun turning on it in the space left of the panel (drag to turn it, scroll to come closer)
@@ -8397,7 +8408,11 @@ function gunStage(dt) {
   const P = $('shop') && $('shop').firstElementChild, pw = P ? P.offsetWidth : 0; if (pw && pw < innerWidth * 0.8) camera.setViewOffset(innerWidth, innerHeight, pw / 2, 0, innerWidth, innerHeight); else camera.clearViewOffset(); camera.updateProjectionMatrix(); sky.position.copy(camera.position);
 }
 function gunStageInput(el) {
-  el.addEventListener('pointerdown', e => { const S = GUNSTAGE.D && GUNSTAGE.D.shop; if (e.target !== el || !S) return; GUNSTAGE.drag = { x: e.clientX, turn: S.turn }; try { el.setPointerCapture(e.pointerId); } catch (x) { } });
+  const brush = { x: 0, y: 0, on: false, go: 0 }; // at the bench the pointer is the brush: hold it and rub
+  el.addEventListener('pointerdown', e => { if (e.target !== el || !SHOP.caring()) return; brush.on = true; brush.x = e.clientX; brush.y = e.clientY; try { el.setPointerCapture(e.pointerId); } catch (x) { } });
+  el.addEventListener('pointermove', e => { const S = GUNSTAGE.D && GUNSTAGE.D.shop, id = SHOP.looking(); if (!brush.on || !S || !id || !SHOP.caring()) return; const d = Math.min(60, Math.hypot(e.clientX - brush.x, e.clientY - brush.y)); brush.x = e.clientX; brush.y = e.clientY; if (d < 1 || KEEP.dirt(id) <= 0) return; const v = KEEP.scrub(id, d / 9000); if (S.gun) S.gun.dirt(v); if ((brush.go += d) > 90) { brush.go = 0; if (S2) S2.clip('scrub', 0.3); } if (v <= 0) { if (S2) S2.clip('rack', 0.5); persist(); } SHOP.rubbed(); });
+  for (const k of ['pointerup', 'pointercancel']) el.addEventListener(k, () => { brush.on = false; });
+  el.addEventListener('pointerdown', e => { const S = GUNSTAGE.D && GUNSTAGE.D.shop; if (e.target !== el || !S || SHOP.caring()) return; GUNSTAGE.drag = { x: e.clientX, turn: S.turn }; try { el.setPointerCapture(e.pointerId); } catch (x) { } });
   el.addEventListener('pointermove', e => { const S = GUNSTAGE.D && GUNSTAGE.D.shop; if (!GUNSTAGE.drag || !S) return; S.turn = GUNSTAGE.drag.turn + (e.clientX - GUNSTAGE.drag.x) * 0.009; GUNSTAGE.last = performance.now(); });
   const up = () => { if (GUNSTAGE.drag) { GUNSTAGE.drag = null; GUNSTAGE.last = performance.now(); } }; el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
   el.addEventListener('wheel', e => { if (e.target !== el) return; e.preventDefault(); GUNSTAGE.dist = clamp(GUNSTAGE.dist * (e.deltaY > 0 ? 1.08 : 1 / 1.08), 0.7, 1.6); }, { passive: false });
@@ -8520,9 +8535,10 @@ function initExtras() {
     if (nr.human) { scene.remove(old.g); nr.g.position.copy(old.g.position); nr.g.rotation.copy(old.g.rotation); nr.g.visible = old.g.visible; player.rig = nr; scene.add(nr.g); equipGuns(nr); }
   }
   if (!save.upgrades || typeof save.upgrades !== 'object') save.upgrades = {};
-  SHOP.initShop({ weapons: WEAPONS, money: () => save.money, spend: n => { if (save.money < n) { tone(200, 0.08, 'square', 0.2); return false; } save.money -= n; haggle(n); return true; },
+  setupShopkeep(); SHOP.initShop({ weapons: WEAPONS, money: () => save.money, spend: n => { if (save.money < n) { tone(200, 0.08, 'square', 0.2); return false; } save.money -= n; haggle(n); return true; },
     arsenal: player.arsenal, upgrades: save.upgrades, owned, maxOf, stats: weaponStats, notify, sfx, close: closeShop, icons: WICONS, fitted: id => ((save.attach || {})[id]) || {}, fit: fitGun, look: k => { GUNSTAGE.look = k; GUNSTAGE.last = 0; }, click: () => { if (S2) S2.clip('magin', 0.35); }, input: gunStageInput, stage: (id, f) => { if (GSHOPS && GUNSTAGE.D) GSHOPS.stage(GUNSTAGE.D.shop, id, f); },
-    onBuy: (kind, w, k, lv) => { bus.emit('shop:buy', { kind, weapon: w.id, upgrade: k, level: lv }); if (kind === 'buy') player.weapon = WEAPONS.indexOf(w); persist(); } });
+    keep: KEEP, where: q => setWaypoint(q.x, q.z, q.name), lent(w, L) { player.weapon = WEAPONS.indexOf(w); GUN.rel = null; delete GUN.mag[w.id]; notify(L.lane ? `The <b>${w.name.toLowerCase()}</b> is yours to try. The range is next door.` : `The <b>${w.name.toLowerCase()}</b> is out on trial: ten minutes.`, 'green', 4000); persist(); }, returned(w, L) { gaveBack(w); notify(L.held ? `Handed back. $${L.held.toLocaleString()} returned to you.` : 'Handed back.', 'green', 2600); }, sold(w, n) { gaveBack(w); equipGuns(player.rig); notify(`Sold the <b>${w.name.toLowerCase()}</b> for $${n.toLocaleString()}.`, 'green', 3000); persist(); },
+    onBuy: (kind, w, k, lv) => { bus.emit('shop:buy', { kind, weapon: w.id, upgrade: k, level: lv }); if (kind === 'buy') { player.weapon = WEAPONS.indexOf(w); delete GUN.mag[w.id]; } if (CLERK && GUNSTAGE.D) CLERK.thank(GUNSTAGE.D); persist(); } });
   setupDealer(); setupTravel(); setupGarage(); setupCarDealers(); initRegionBanner();
   try { if (SHOP_PLAN) PLAZA = buildShops({ THREE, scene, PLAN: SHOP_PLAN, heightAt, things: b => { if (STLIFE) STLIFE.PLAN.store(b); else STLIFE_Q.push(b); }, addInteract, notify, sfx, hour: () => hour, inCar: () => player.inCar, kit: () => SIGNKIT, brandKey: brandKeyOf, flat: GFX.id === 'potato' || GFX.id === 'low', post: C => { const q = signPlot(C.x, C.z, 170); if (q) { const a = q.fz * 1.7, b = -q.fx * 1.7, c = q.fx * 0.3, d = q.fz * 0.3; addPoly([q.x - a - c, q.z - b - d, q.x + a - c, q.z + b - d, q.x + a + c, q.z + b + d, q.x - a + c, q.z - b + d], q.y - 0.5, q.y + 2.4); } return q; }, interiorOpen: s => !!INTERIORS && INTERIORS.isOpen(s), lamps: () => LFIELD });
     if (PLAZA) INTERIORS = createInteriors({ THREE, scene, ROOMS, SHOPS: PLAZA, heightAt, addPoly, polys, poly: B => polys[B.poly], plantsAside, more: doorsNear, block: k => theKit().geo(k), mat: () => HOME_MAT ||= blockMaterial({ value: SURF.T.wear.c }, SURF.U.uNight, LAMPS && LAMPS.U.uLampT), sound: doorSound }); 
@@ -8534,7 +8550,7 @@ function initExtras() {
       garage: garageList().length, ownedAll: WEAPONS.every((w, i) => !w.id || w.id === 'fists' || owned(i)) }; } });
   bus.on('shop:buy', e => { if (e.kind === 'buy') ACH.bump('bought'); if (e.kind === 'upgrade' && e.level >= 3) ACH.bump('maxUpgrades'); });
 }
-function updateArsenal(dt) { ACH.tickAchievements(dt); updateDestruction(dt); FX.update(dt); BLAST.update(dt); updateFallers(dt); updateProjectiles(dt); updateAvengers(dt); for (const D of DEALERS) { D.rig.g.rotation.y += Math.sin(simTime * 0.7) * dt * 0.2; if (D.rig.human && hyp(D.x - player.pos.x, D.z - player.pos.z) < 60) animHuman(D.rig, 0, dt, null); } }
+function updateArsenal(dt) { ACH.tickAchievements(dt); updateDestruction(dt); FX.update(dt); BLAST.update(dt); updateFallers(dt); updateProjectiles(dt); updateAvengers(dt); updateShopkeep(dt); }
 
 // ============================================================ breakables: trees, street lights and sign posts snap
 // A car at speed goes through them (losing a little speed); slow, a tree still stops you. Each one falls over where
@@ -8919,7 +8935,7 @@ function padDrive() {
 const _eng = { rpm: 0, gear: 1, cyl: 4, red: 6500 };
 const _cw = new THREE.Vector3(); function coatWind() { const w = NATURE.U ? NATURE.U.uWind.value : 0.4, santa = weather.key === 'santaana', g = 1 + 0.5 * Math.sin(simTime * 1.7) * Math.sin(simTime * 0.63 + 1); return player.lastFloor != null ? _cw.set(0, 0, 0) : _cw.set((santa ? -0.85 : 1) * w * 4 * g, 0, (santa ? -0.5 : 0.15) * w * 4 * g); } // the air on a jacket, m/s
 function updatePlayer(dt) {
-  player.punchCd -= dt; player.shootCd -= dt;
+  player.punchCd -= dt; player.shootCd = Math.max(player.shootCd, 0) - dt; player.dtf = dt; // (what is left over of a frame counts toward the next shot: an automatic keeps its rate at any frame rate)
   if (player.dead) { if (player.ride) endRide(); if (FLY.craft) PILOT.leave(); if (player.inPlane) exitPlane(); player.seatAnim = null; player.deadT -= dt / timeScale; if (player.rig.human && player.rig.once) animHuman(player.rig, 0, dt, null); if (player.deadT <= 0) respawn(); return; }
   if (JET.on) { if (keys.has('KeyF')) { keys.delete('KeyF'); leaveJet(); } else { updateJet(dt); return; } }
   { const rg = skill('regen'), cap = 50 + 15 * rg; if (simTime - player.lastHurt > 6 && player.health < cap) player.health = Math.min(cap, player.health + dt * 2 * (1 + 0.5 * rg)); } // Second Wind
@@ -8962,7 +8978,7 @@ function updatePlayer(dt) {
     if (v.flipped && !v.dead && st && v.vel.length() < 2 && !v.air) { v.flipped = false; launchCar(v, 4.6, 0, -Math.sign(st) * 4.4); } // rock it back over
     carHitWorld(v); brushOnCar(v, dt); boundsClamp(v.pos); settleCar(v, dt);
     player.pos.set(v.pos.x, v.pos.y, v.pos.z); player.rotY = v.rotY;
-    if (mouseDown && player.weapon > 0 && player.shootCd <= 0) playerShoot();
+    if (mouseDown && player.weapon > 0) pullTrigger();
     if (S2) { const sp = Math.abs(v.speed), lat = Math.abs(v.vel.x * v.fz - v.vel.y * v.fx); if (v.m.two && v.m.two.kind === 'bike') S2.engine(0, 0, false); else S2.engine(v.speed * (v.m.two ? 0.6 : 1), Math.abs(thr), !v.dead, v.ph ? Object.assign(_eng, { rpm: v.rpm || 800, gear: v.gear || 1, cyl: v.ph.cyl, red: v.ph.red }) : undefined); S2.screech(!v.air && !v.dead && sp > 4 ? clamp((lat - 2.5) / 6, 0, 1) + (keys.has('Space') && sp > 8 ? 0.5 : 0) : 0); S2.wind(clamp((sp - 22) / 40, 0, 1) + (v.air ? 0.35 : 0)); }
     else if (engine) { const sp = Math.abs(v.speed); engine.o.frequency.value = 45 + sp * 3.2 + (thr ? 10 : 0); engine.o2.frequency.value = 22 + sp * 1.6; engine.f.frequency.value = 350 + sp * 25 + thr * 200; engine.g.gain.value = v.dead ? 0 : 0.09 + thr * 0.04; }
     return;
@@ -9060,7 +9076,7 @@ function updatePlayer(dt) {
   // walked, not fallen: only off a real edge do you fall (the more ground covered this frame, the more give: a hillside
   // at a sprint). Anything higher is a wall: you don't climb it by walking into it, nor rise onto it mid-jump unless
   // your feet clear it; a shop's doorway (its own level floor) and the builder's surfaces always let you through.
-  const roomFloor = () => (INTERIORS ? INTERIORS.floorAt(player.pos.x, player.pos.z) : null) ?? (HOMES ? HOMES.floorAt(player.pos.x, player.pos.z) : null), floorHere = roomFloor();
+  const roomFloor = () => (INTERIORS ? INTERIORS.floorAt(player.pos.x, player.pos.z) : null) ?? (HOMES ? HOMES.floorAt(player.pos.x, player.pos.z, player.pos.y) : null), floorHere = roomFloor();
   const groundAtP = playerGround;
   let curGround = groundAtP(player.pos.x, player.pos.z);
   const feet = (player.groundBaseY ?? curGround) + player.air; // (air: over the ground it was last frame)
@@ -9085,7 +9101,7 @@ function updatePlayer(dt) {
     if (deep > 0.05) { if (deep > 0.15 && was < 0.05 && player.air > 0.02) { WATER.waves.drop(p.x, p.z, 0.5, 3, 0.6); if (S2) S2.clip('drip', 0.9, 0); } if (l && was > 0 && deep < 1.9) { const v = 1 / Math.max(dt, 1e-3), vx = (p.x - l[0]) * v, vz = (p.z - l[1]) * v; if (vx * vx + vz * vz < 400) WATER.waves.wake(p.x, p.z, vx, vz, 0.5); } }
     player.wade = deep; player.wadeAt = deep > 0 ? [p.x, p.z] : null;
   }
-  if (mouseDown) { if (player.weapon > 0 && player.shootCd <= 0) playerShoot(); else if (player.weapon === 0 && player.punchCd <= 0) playerPunch(); }
+  if (mouseDown) { if (player.weapon > 0) pullTrigger(); else if (player.punchCd <= 0) playerPunch(); }
   greetCd -= dt; let near = null, nd = 5, crowd = false; const fwx = Math.sin(player.rotY), fwz = Math.cos(player.rotY);
   for (const p of peds) {
     if (p.state === 'dead' || p.state === 'fly') continue;
@@ -9809,8 +9825,12 @@ function copShot(x, y, z, acc, dmg) {
   const chance = acc <= 0 ? 0 : clamp(acc - d * 0.008 - (moving ? 0.15 : 0), 0.05, 0.85); // acc 0 = deliberate miss
   if (NATURE.fauna) NATURE.fauna.startle(x, z, 70); if (S2) S2.gun('npc', 0.9, d); else sfx.gun(volAt(x, z, 120) * 0.8);
   const hit = Math.random() < chance;
-  if (hit) { tracer(x, y, z, P.x, tgtY, P.z, 'pistol', true); if (player.inCar) { _tb.set(P.x - _td.x * 1.1, tgtY, P.z - _td.z * 1.1); GFXG.impact(_tb, new THREE.Vector3(-_td.x, 0, -_td.z), 'metal', _td); if (S2) S2.clip('metal', 0.6); } else if (S2) S2.clip('flesh', 0.7); hurtPlayer(dmg, 'gun'); if (!player.inCar) blood(P.x, tgtY, P.z, 6); }
-  else tracer(x, y, z, P.x + rand(-2, 2), tgtY + rand(-1, 1), P.z + rand(-2, 2));
+  // seen: from the gun in their hand if one stands there; into your car's own panels and glass, or past you into whatever is behind you
+  const who = peds.find(p => !p.removed && Math.abs(p.pos.x - x) < 0.9 && Math.abs(p.pos.z - z) < 0.9 && Math.abs(p.pos.y + 1.45 - y) < 0.5), id = who && who.rig.guns && Object.keys(who.rig.guns).find(k => who.rig.guns[k].visible && GUNS[k]), m = id && who.rig.g.visible ? who.rig.guns[id] : null, U = m ? m.userData : null, G = GUNS[id] || GUNS.pistol, o = new THREE.Vector3(x, y, z), ride = who ? null : vehicles.find(v => v !== player.inCar && v.m && Math.abs(v.pos.x - x) < 0.6 && Math.abs(v.pos.z - z) < 0.6 && Math.abs(v.pos.y + 1.5 - y) < 0.6); if (U && U.muzzle) m.localToWorld(o.copy(U.muzzle)); else if (ride) { const s = ride.m.g.worldToLocal(_sfo.set(P.x, P.y, P.z)).x < 0 ? -1 : 1, [wx, wy, wz] = STRIKE.window(ride.m, s); ride.m.g.localToWorld(o.set(wx + s * 0.4, wy, wz + 0.2)); }
+  const side = (Math.random() < 0.5 ? -1 : 1) * rand(0.7, 2.4), px = (P.z - z) / (d || 1), pz = -(P.x - x) / (d || 1), to = hit ? new THREE.Vector3(P.x + rand(-0.3, 0.3), player.inCar ? P.y + rand(0.5, 1.15) : tgtY, P.z + rand(-0.3, 0.3)) : new THREE.Vector3(P.x + px * side, tgtY + rand(-1.1, 0.7), P.z + pz * side), dir = to.clone().sub(o).normalize();
+  if (Math.hypot(o.x - camera.position.x, o.z - camera.position.z) < 220) GFXG.muzzle(o, dir, G.flash || 0.5, false, U ? U.device : 'bare');
+  if (!hit || player.inCar) roundSeen(o, dir, G, who || ride || null); else if (G.tracer && Math.random() * G.tracer < 1) GFXG.tracer(o, to, G.v);
+  if (hit) { if (!player.inCar && S2) S2.clip('flesh', 0.7); hurtPlayer(dmg, 'gun'); if (!player.inCar) blood(P.x, tgtY, P.z, 6); }
   bus.emit('shot:fired', { from: [x, y, z], at: 'player', hit });
   return hit;
 }
@@ -10276,8 +10296,8 @@ const FOLLOW = createFollow({ cgrid, polys, topAt, key: ckey, CELL, stamp: () =>
 const camReach = () => Math.max(0.2, FOLLOW.now * 0.95); // from the camera to level with you: where a shot along the crosshair starts
 const inRoomOf = { // the same room, for each kind there is
   shop: (x, z) => INTERIORS.roomAt(x, z) === _croom.key, school: (x, z, y) => { const q = PHS.roomAt(x, z, y); return !!q && q.r === _croom.key; }, gun: (x, z, y) => GSHOPS.roomAt(x, z, y) === _croom.key, range: (x, z, y) => RANGES.roomAt(x, z, y) === _croom.key, garage: (x, z, y) => GARS.roomAt(x, z, y) === _croom.key, any: () => true,
-  home: (x, z) => HOMES.roomAt(x, z) === _croom.at && HOMES.cell(_croom.at, x, z) === _croom.key, arch: (x, z) => { const b = _croom.key; return x > b.minX && x < b.maxX && z > b.minZ && z < b.maxZ; },
-  out: (x, z, y) => !(INTERIORS && INTERIORS.roomAt(x, z)) && !(HOMES && HOMES.open.length && HOMES.roomAt(x, z)) && !(GSHOPS && GSHOPS.roomAt(x, z, y)) && !(RANGES && RANGES.roomAt(x, z, y)) && !PHS.roomAt(x, z, y) && !(TOWNSIDE && TOWNSIDE.roomAt(x, z, y)),
+  home: (x, z, y) => HOMES.same(_croom.at, _croom.key, x, z, y), arch: (x, z) => { const b = _croom.key; return x > b.minX && x < b.maxX && z > b.minZ && z < b.maxZ; },
+  out: (x, z, y) => !(INTERIORS && INTERIORS.roomAt(x, z)) && !(HOMES && HOMES.open.length && HOMES.roomAt(x, z, y)) && !(GSHOPS && GSHOPS.roomAt(x, z, y)) && !(RANGES && RANGES.roomAt(x, z, y)) && !PHS.roomAt(x, z, y) && !(TOWNSIDE && TOWNSIDE.roomAt(x, z, y)),
   town: (x, z, y) => { const q = _croom.key; return q.inside(x, z, y) && (!q.view || q.view(x, z, y)); } };
 function camRoom(p, car) { const R = _croom, x = p.x, z = p.z, y = p.y; let q; R.open = false; R.slope = false; R.door = 1.1;
   const set = (key, lo, hi, same) => { R.key = key; R.lo = lo; R.hi = hi; R.same = car ? inRoomOf.any : same; return R; };
@@ -10286,7 +10306,7 @@ function camRoom(p, car) { const R = _croom, x = p.x, z = p.z, y = p.y; let q; R
   if (!car) { if ((q = PHS.roomAt(x, z, y))) { R.slope = q.r.type === 'stairs' || !!q.r.floor; return set(q.r, q.fy, q.cy, inRoomOf.school); } if (GSHOPS && (q = GSHOPS.roomAt(x, z, y))) return set(q, q.y, q.y + (GSHOPS.H || 3), inRoomOf.gun); if (RANGES && (q = RANGES.roomAt(x, z, y))) return set(q, q.y, q.y + 2.7, inRoomOf.range); }
   if (!car && TOWNSIDE && (q = TOWNSIDE.roomAt(x, z, y))) { R.slope = !!q.slope; return set(q, q.lo, q.hi, inRoomOf.town); } // (a shop or a hall in a town: its C.room)
   if (GARS && (q = GARS.roomAt(x, z, y))) return set(q, q.y, q.y + (GARS.H || 3), inRoomOf.garage);
-  if (HOMES && HOMES.open.length && (q = HOMES.roomAt(x, z))) { R.at = q; return set(HOMES.cell(q, x, z), q.fy, q.fy + 2.44, inRoomOf.home); }
+  if (HOMES && HOMES.open.length && (q = HOMES.roomAt(x, z, y))) { const v = HOMES.view(q, x, z, y); R.at = q; R.slope = v.slope; return set(v.key, v.lo, v.hi, inRoomOf.home); }
   R.key = null; R.lo = -1e9; R.hi = 1e9; R.same = inRoomOf.out; R.open = true; R.door = 0.7; return car ? null : R; }
 function updateCamera(dt) {
   if (CINE.camera(camera, dt)) { sky.position.copy(camera.position); headlight.intensity = 0; FOLLOW.cut(); if (camera.near !== 0.5) { camera.near = 0.5; camera.updateProjectionMatrix(); } return; } // a cutscene has it (src/story/cutscene.js)
@@ -10952,7 +10972,7 @@ let GROUND_P = null, GROUND_IN = null; // (layGround)
     heightAt, los, rayBuildings, collideCircle, addPoly, nearestEdge, edgePos, laneSample, laneOff, walkOff, agentFromNearest, advance, endNode,
     findPath, nearestNode, randomEdgeNear, sidewalkNear, streetAt, areaAt, POIS, LANDMARKS,
     Vehicle, Ped, vehicles, peds, player, carCircles, drivePhysics, carHitWorld, settleCar, damageCar, ejectDriver, killPed, focusPos, hurtPlayer, die, copShot,
-    spawnPickup, spawnTraffic, spawnPed, updateChunkVisibility, notify, big, say, speak, sfx, tone, noise, volAt, blood, sparks, tracer, wire: taserWire, fire, smoke,
+    spawnPickup, spawnTraffic, spawnPed, updateChunkVisibility, notify, big, say, speak, sfx, tone, noise, volAt, blood, sparks, tracer, shotFrom, wire: taserWire, fire, smoke,
     addRamp, explosionAt, keys, ensureAvatar, PLAZA_CENTER, terrainAt, WEAPONS, maxOf, launchCar, unlockTravel: k => refreshTravel(k),
     LINES, buildRig, buildCar, equipGuns, showGun, lam, boxG, canvasTex, heliLight, M, save, persist, weather, setWeather, setWaypoint, clearWaypoint, clock, cam, bus,
     CH, nukeAt, toggleCar, police, JET, addInteract,
@@ -11204,7 +11224,7 @@ window.__gtpCam = { FOLLOW, update: updateCamera, room: camRoom, ground: camGrou
 window.__gtpAudit = { M, get ERO_CLIP() { return ERO_CLIP; }, cellAt: (x, z) => { const o = [0, 0]; aerPx(x, z, o); return [o[0] / CELLPX, o[1] / CELLPX]; }, standAt, bodyAt, playerGround, groundAt, benchOver, banks: BANKS, townFloor, topAt, PLANTED, get SOLIDS() { return SOLIDS; }, SURF: () => SURF, TERR, get PADS() { return PADS; }, inParkingLot, collideCircle, meshAt, pedArea, feetAt, edges, walkable, pip, polys, cgrid, ckey, CELL, D, CHUNK, updateChunkVisibility, onSand,
   chimneys: () => ({ cells: CHIMNEYS.size, n: [...CHIMNEYS.values()].reduce((t, v) => t + v.length / 4, 0), share: fireShare(), month: clock.month, live: chimSmoke.life.filter(l => l > 0).length }),
   GFX: () => GFX, PLANT_CLEAR, GARDEN, mapAreas, standAt, builtAt, natAt, inBuilding: (x, z) => ROAD_FIT.inside(x, z) }; // (and for tools/worldcheck/check.js: the preset, the places kept clear of plants, the map's areas, the ground functions)
-window.__gtp = { ARRIVE, CLOUDS, get STLIFE() { return STLIFE; }, get FORE() { return FORE; }, PRESS, get gps() { return { route: gpsR, line: gps }; }, get lazyLeft() { return lazyQueue.length + (lazyJob ? 1 : 0); }, gun: { GUN, reload: () => reloadGun(), press: (fire, aim) => { mouseDown = !!fire; rightDown = !!aim; }, get shots() { return player.shots | 0; }, take(id, att) { player.arsenal[id] = maxOf(WEAPONS.find(w => w.id === id)); if (att) (save.attach ||= {})[id] = att; player.weapon = WEAPONS.findIndex(w => w.id === id); } }, GAMES, curb: { cars: curbCars, update: dt => updateCurbParking(dt) }, MYCAR, startSpot, placeAt, prof: PROF, get POWER() { return POWER; }, loadPower, get HARBOR() { return HARBOR; }, get CREEKS() { return CREEKS; }, get BRIDGES() { return BRIDGES; }, get WATER() { return WATER; }, EDGE_SPOTS, Vehicle, CAR, settleCar, get ROAD_ENDS() { return ROAD_ENDS; }, OUTER, teleport, openGarage, closeGarage, SHOW, get SALES() { return SALES; }, get GSHOPS() { return GSHOPS; }, get RANGES() { return RANGES; }, SHOP, garageSite, lakeShore, ll, BLD, buildingsNear, SURF: () => SURF, AIRPORT_PLANES, get garageOpen() { return garageOpen; }, get BUILDER() { return BUILDER; }, edgesN: () => edges.length, polysN: () => polys.length, polysAt: i => polys[i], get PARK() { return PARK; }, get INTERIORS() { return INTERIORS; }, get SIGNALS() { return SIGNALS; }, skyU, dentCar, PROPS, fellProp, fallers, get PILOT() { return PILOT; }, FLY, spawnJet, cheat: { handle: t => CHEAT.handle(t), CHEAT, CH, JET, WW, RW, closeMenus, SCORE, nukeAt, nukeBlast, NUKE_FX, BLD_REPAIR: () => rebuilding.length }, busyAt, HOME, NET, WORLD, PROPS, fellProp, toggleMap: () => toggleMap(), toggleTravel: () => toggleTravel(), CHUNK_STATS, POST, get PLAZA() { return PLAZA; }, crowd: { groups, startPullOver, startToCar, campusWant, get campusC() { return campusC; } }, renderer, explosionAt, BLD, FX, collapseBuilding, ACH, openShop: D => openShop(D || DEALERS[0]), closeShop, DEALERS, pctl: { get emote() { return emote; } }, nature: NATURE, player, vehicles, peds, police, keys, cam, toggleCar, crime, setWeather, setWanted, save, persist, heightAt, groundAt, terrainAt, offLimits, boats, LAKES, get ROADS() { return ROADS; }, get DEALER() { return DEALER; }, scene, camera, THREE, chunks, aerPx, ctx, bus, clock, story: storyDebug, setPaused, HGdata: () => ({ HG, HGW, HGH, HBASE }), step: (n, dt) => { for (let i = 0; i < n; i++) tick(dt); }, buildNear: (x, z, r) => buildLazyNear(x, z, r), roofPhoto: i => ({ dark: roofPhotoDark(BLD[i]), colour: roofPhotoColor(BLD[i]) }), stepProf: (n, dt) => { for (let i = 0; i < n; i++) { PROF.start(); tick(dt); PROF.end(); } }, traffic: { inters, signalAspect, lightState, stats: trafficStats, teleport: trafficTeleport, dump: trafficDump, sim: trafficSim, TS, ctlAt, juncs, edges, get n() { return TRAFFIC_N; }, set n(k) { TRAFFIC_N = k; } }, signalAspect, get simTime() { return simTime; }, get hour() { return hour; }, set hour(h) { hour = h; } };
+window.__gtp = { ARRIVE, CLOUDS, get STLIFE() { return STLIFE; }, get FORE() { return FORE; }, PRESS, get gps() { return { route: gpsR, line: gps }; }, get lazyLeft() { return lazyQueue.length + (lazyJob ? 1 : 0); }, gun: { GUN, STRIKE, LOB, SOOT, GFXG, carGun, hitscan, madeOf, floorIn, reload: () => reloadGun(), press: (fire, aim) => { mouseDown = !!fire; rightDown = !!aim; }, get shots() { return player.shots | 0; }, take(id, att) { player.arsenal[id] = maxOf(WEAPONS.find(w => w.id === id)); if (att) (save.attach ||= {})[id] = att; player.weapon = WEAPONS.findIndex(w => w.id === id); } }, GAMES, curb: { cars: curbCars, update: dt => updateCurbParking(dt) }, MYCAR, startSpot, placeAt, prof: PROF, get POWER() { return POWER; }, loadPower, get HARBOR() { return HARBOR; }, get CREEKS() { return CREEKS; }, get BRIDGES() { return BRIDGES; }, get WATER() { return WATER; }, EDGE_SPOTS, Vehicle, CAR, settleCar, get ROAD_ENDS() { return ROAD_ENDS; }, OUTER, teleport, openGarage, closeGarage, SHOW, get SALES() { return SALES; }, get GSHOPS() { return GSHOPS; }, get RANGES() { return RANGES; }, SHOP, garageSite, lakeShore, ll, BLD, buildingsNear, SURF: () => SURF, AIRPORT_PLANES, get garageOpen() { return garageOpen; }, get BUILDER() { return BUILDER; }, edgesN: () => edges.length, polysN: () => polys.length, polysAt: i => polys[i], get PARK() { return PARK; }, get INTERIORS() { return INTERIORS; }, get SIGNALS() { return SIGNALS; }, skyU, dentCar, PROPS, fellProp, fallers, get PILOT() { return PILOT; }, FLY, spawnJet, cheat: { handle: t => CHEAT.handle(t), CHEAT, CH, JET, WW, RW, closeMenus, SCORE, nukeAt, nukeBlast, NUKE_FX, BLD_REPAIR: () => rebuilding.length }, busyAt, HOME, NET, WORLD, PROPS, fellProp, toggleMap: () => toggleMap(), toggleTravel: () => toggleTravel(), CHUNK_STATS, POST, get PLAZA() { return PLAZA; }, crowd: { groups, startPullOver, startToCar, campusWant, get campusC() { return campusC; } }, renderer, explosionAt, BLD, FX, collapseBuilding, ACH, openShop: D => openShop(D || DEALERS[0]), closeShop, DEALERS, pctl: { get emote() { return emote; } }, nature: NATURE, player, vehicles, peds, police, keys, cam, toggleCar, crime, setWeather, setWanted, save, persist, heightAt, groundAt, terrainAt, offLimits, boats, LAKES, get ROADS() { return ROADS; }, get DEALER() { return DEALER; }, scene, camera, THREE, chunks, aerPx, ctx, bus, clock, story: storyDebug, setPaused, HGdata: () => ({ HG, HGW, HGH, HBASE }), step: (n, dt) => { for (let i = 0; i < n; i++) tick(dt); }, buildNear: (x, z, r) => buildLazyNear(x, z, r), roofPhoto: i => ({ dark: roofPhotoDark(BLD[i]), colour: roofPhotoColor(BLD[i]) }), stepProf: (n, dt) => { for (let i = 0; i < n; i++) { PROF.start(); tick(dt); PROF.end(); } }, traffic: { inters, signalAspect, lightState, stats: trafficStats, teleport: trafficTeleport, dump: trafficDump, sim: trafficSim, TS, ctlAt, juncs, edges, get n() { return TRAFFIC_N; }, set n(k) { TRAFFIC_N = k; } }, signalAspect, get simTime() { return simTime; }, get hour() { return hour; }, set hour(h) { hour = h; } };
 // ============================================================ menus and online play (src/ui/shell.js, src/online/*)
 let online = false, badgeT = 0, lastHit = null;
 const _np = new THREE.Vector3(); let _npT = 0, _spd = 0;
