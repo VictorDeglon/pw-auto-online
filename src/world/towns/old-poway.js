@@ -24,7 +24,10 @@ import { skip, look, plan, plants, CLEAR, STAND, LOTS } from './old-poway/rules.
 import { paint } from './old-poway/worn.js';
 import { signs, signsRow } from './old-poway/signs.js';
 import { duff } from './old-poway/planting.js';
+import * as HUB from './index.js'; import { skatePark, skateHouses, SLAB, DUG as BOWLS } from './old-poway/skatepark.js'; // the community park's skate park
+import { swimCenter, DUG as POOL, DRY as NOPOOL, GROUND as POOLSIDE } from './old-poway/swimcenter.js';
 import * as MAIN from './city/old-poway.js'; // the old main streets of La Mesa, Lemon Grove, El Cajon and Lakeside, built from the same kit
+const dug = () => preview() || !!HUB.townDug; // the game can go down into ground of a town's own (its `dug`): without that a bowl would lie buried under the lawn
 const place = (id, x, z, r, fn, near, main, rooms) => ({ id, x, z, r, near: r + 25, build: C => raise(C, id, [fn].flat(), { near, main, rooms }) });
 const PLACES = [{ id: 'depot', x: -126.2, z: -1074.7, r: 260, near: 330, build: C => raise(C, 'depot', [P => depot(P, 0, 0)], {}) },
     { id: 'barn', x: -132.5, z: -1178, r: 300, near: 360, build: C => raise(C, 'barn', [barn], { near: 60 }) },
@@ -47,7 +50,7 @@ const PLACES = [{ id: 'depot', x: -126.2, z: -1074.7, r: 260, near: 330, build: 
     { id: 'cottages', x: -73, z: -1287, r: 420, near: 440, build: C => raise(C, 'cottages', [cottages], { near: 65, main: 190 }) },
     { id: 'lot', x: -74, z: -1082, r: 220, near: 260, build: C => raise(C, 'lot', [lot], { near: 80, main: 220 }) },
     place('library', -1013, 445, 480, [library, P => beds(P, 'library'), atLibrary, (P, C) => { canopy(C); libraryRoom(C, C.libraryFloor, C.libraryMass); }], 70, 210), place('sheriff', -1050, 535, 460, [sheriff, P => beds(P, 'sheriff'), atSheriff], 70, 200), place('city-hall', -700, 655, 460, [cityHall, court, P => beds(P, 'city-hall'), atCityHall, (P, C) => insides(C, [councilRoom(C.councilFloor, C.councilMass), officesRoom(C.officeFloor, C.officeMass)])], 70, 200), place('fire', -588, 630, 440, P => { fire(P); atFire(P); }, 70, 190),
-    place('centre', -1227, 726, 440, [centre, P => beds(P, 'centre')], 65, 190), place('pool', -1300, 762, 400, pool, 80, 200), place('courts', -1262, 646, 300, courts, 80, 300),
+    place('centre', -1227, 726, 440, [centre, P => beds(P, 'centre')], 65, 190), place('pool', -1300, 762, 400, P => dug() ? swimCenter(P) : pool(P), 80, 200), place('courts', -1262, 646, 300, courts, 80, 300), place('skate', -1136, 545, 400, P => dug() && skatePark(P), 75, 200), place('skate-houses', -1160, 566, 420, skateHouses, 60, 180),
     // Poway Road, west to east
     place('west', -2998, 911, 460, west, 60, 190, 30), place('west-b', -2940, 925, 460, westB, 65, 190), place('west-signs', -2985, 960, 420, westLot, 90, 420), place('yard', -2828, 846, 460, yard, 60, 190), place('village', -2895, 1003, 460, village, 60, 190),
     place('plaza', -2697, 800, 480, WEND.plaza, 60, 190), place('plaza-lot', -2690, 850, 420, WEND.plazaLot, 90, 320), place('south-box', -2766, 990, 460, WEND.southBox, 60, 190), place('south-row', -2722, 1018, 440, WEND.southRow, 60, 190), place('south-big', -2652, 1024, 480, WEND.southBig, 60, 190), place('south-lot', -2690, 960, 420, WEND.southLot, 90, 320),
@@ -76,6 +79,6 @@ export default {
   regions: ['old-poway', 'town-center', 'civic-center'],
   look: (o, S) => MAIN.onMain(o.x, o.z) ? undefined : look(o, S), plan: (P, o, S) => MAIN.onMain(o.x, o.z) ? P : plan(P, o, S), skip: (f, x, z) => MAIN.skip(f, x, z) || skip(f, x, z),
   plants: (add, U) => { plants(add, U); MAIN.plants(add); }, paint,
-  clear: [...CLEAR, ...MAIN.STANDS], stand: [...STAND, ...APRONS, ...MAIN.STANDS], lots: LOTS, dealers: DEALERS, // (stand: the game's car parks lay no stall there; lots: car parks the map lacks. Both asked for in the notes, harmless until then)
+  dug: [BOWLS, POOL], dry: NOPOOL, clear: [...CLEAR, SLAB.flat(), ...POOLSIDE, ...MAIN.STANDS], stand: [...STAND, ...APRONS, ...MAIN.STANDS], lots: LOTS, dealers: DEALERS, // (stand: the game's car parks lay no stall there; lots: car parks the map lacks. Both asked for in the notes, harmless until then)
   places: [...PLACES, ...MAIN.PLACES, ...(preview() ? [together('midland', -84, -960, ['mercantile', 'row-n', 'row-s', 'packing', 'market', 'signs-row']), together('park', -165, -1100, ['depot', 'barn', 'loop', 'train', 'hall', 'green', 'museum', 'market', 'signs']), together('road', -658, 380, ['town', 'star', 'bucks', 'auto']), together('west', -2850, 930, ['west', 'west-b', 'west-signs', 'yard', 'village', 'teller', 'station']), together('civic', -1000, 500, ['library', 'sheriff', 'city-hall', 'fire', 'centre', 'pool', 'courts'])] : [])],
 };
