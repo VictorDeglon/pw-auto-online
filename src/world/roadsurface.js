@@ -203,11 +203,11 @@ export class RoadSurface {
   // how high the ground between two carriageways lies at (x, z) as it is drawn (index.html paveMedian: flat from one edge to the other), without its thickness; null off it. at(x, z): the road surface; keep: its corners won't change any more
   medianTop(x, z, at, keep) {
     if (!this._mg) this.medianAt(x, z); const l = this._mg.get(Math.floor(x / 32) * 100003 + Math.floor(z / 32)); if (!l) return null;
-    let best = null; for (const i of l) { const m = this.medians[i], L = m.L, R = m.R, n = L.length / 2, e = m.town && m.t !== 0 ? m.usual < 1.9 ? 0.1 : 0.26 : 0; // (inside its curbs)
+    let best = null, rim = null; for (const i of l) { const m = this.medians[i], L = m.L, R = m.R, n = L.length / 2, e = m.town && m.t !== 0 ? m.usual < 1.9 ? 0.1 : 0.26 : 0; // (inside its curbs)
       const P = (k, a, b) => medianIn(a, b, k, e), H = keep ? m.top ||= new Float32Array(n * 2).fill(NaN) : null, y = (k, s, p) => { const j = k * 2 + s; if (H && H[j] === H[j]) return H[j]; const h = at(p[0], p[1]); if (H) H[j] = h; return h; };
-      for (let k = 0; k < n - 1; k++) { if (Math.min(L[k * 2], L[k * 2 + 2], R[k * 2], R[k * 2 + 2]) > x || Math.max(L[k * 2], L[k * 2 + 2], R[k * 2], R[k * 2 + 2]) < x || Math.min(L[k * 2 + 1], L[k * 2 + 3], R[k * 2 + 1], R[k * 2 + 3]) > z || Math.max(L[k * 2 + 1], L[k * 2 + 3], R[k * 2 + 1], R[k * 2 + 3]) < z) continue;
+      for (let k = 0; k < n - 1; k++) { if (Math.min(L[k * 2], L[k * 2 + 2], R[k * 2], R[k * 2 + 2]) > x || Math.max(L[k * 2], L[k * 2 + 2], R[k * 2], R[k * 2 + 2]) < x || Math.min(L[k * 2 + 1], L[k * 2 + 3], R[k * 2 + 1], R[k * 2 + 3]) > z || Math.max(L[k * 2 + 1], L[k * 2 + 3], R[k * 2 + 1], R[k * 2 + 3]) < z) continue; if (e) rim = m;
         const a = P(k, L, R), c = P(k + 1, R, L); for (const [q, s, v] of [[P(k + 1, L, R), k + 1, 0], [P(k, R, L), k, 1]]) { const ux = q[0] - a[0], uz = q[1] - a[1], vx = c[0] - a[0], vz = c[1] - a[1], D = ux * vz - uz * vx; if (Math.abs(D) < 1e-6) continue; const f = ((x - a[0]) * vz - (z - a[1]) * vx) / D, g = ((z - a[1]) * ux - (x - a[0]) * uz) / D; if (f < -1e-6 || g < -1e-6 || f + g > 1.000001) continue; const h = y(k, 0, a), t = h + (y(s, v, q) - h) * f + (y(k + 1, 1, c) - h) * g; if (best === null || t > best) best = t; } } }
-    return best;
+    return best === null && rim && inMedian(rim, x, z) ? at(x, z) : best; // (on the curb round it: where the carriageway stops short of that, feet fell to the hillside under it, 1.3 m down)
   }
   medianIn(a, b, k, e) { return medianIn(a, b, k, e); } besideCurb(at, x, z) { return besideCurb(at, x, z); } // (for index.html paveMedian and paveFill)
   // the same for the asphalt between two roads (the wedge a ramp leaves by, a street through a median: fills, index.html paveFill)
