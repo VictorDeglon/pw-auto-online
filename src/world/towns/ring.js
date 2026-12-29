@@ -9,7 +9,7 @@ import { communityWalls, wallPlants } from './ring/walls.js';
 import { golfPlaces, golfClear } from './ring/golf.js';
 import { courtPlaces, courtClear } from './ring/courts.js';
 import { lakePlaces } from './ring/lake.js';
-import { homePlaces, homesTaken } from './ring/homes.js';
+import { homePlaces, homesTaken } from './ring/homes.js'; import { tankPlaces, tankClear, TANK_AT } from './ring/tanks.js';
 import { techPlaces, techTaken, techOffices, techHalls, techPaved } from './ring/tech.js';
 import { mesaPlaces, mesaTaken, TOWER } from './ring/mesa.js';
 import { plazaPlaces, plazaTaken, plazaStand, plazaClear, plazaRoofs } from './ring/plaza.js';
@@ -32,11 +32,11 @@ export default {
   id: 'ring', boxes: [[-1600, 1400, 2200, 3300], FOURS], look, plan,
   regions: ['south-poway', 'sportspark', 'highland-ranch', 'rancho-bernardo', 'bernardo-heights', 'high-country', 'westwood', 'rolling-hills', 'cm-plaza', 'carmel-mountain', 'sabre-springs', 'penasquitos', 'scripps-ranch', 'mira-mesa', 'miramar', 'kearny-mesa', 'utc', 'sorrento-valley', 'carmel-valley', 'tierrasanta', 'clairemont'],
   // a footprint is ours if its corners are (tidying dropped a few and rounded the rest, so most of them is enough). 'solid': what stands there stops you like the building did
-  skip: (flat, cx, cz) => { if (Math.hypot(cx - TOWER[0], cz - TOWER[1]) < 6) return 'solid'; let k = 0; const n = flat.length / 2; for (let i = 0; i < n; i++) { const x = Math.round(flat[i * 2]), z = Math.round(flat[i * 2 + 1]); let on = false; for (let a = -1; a < 2 && !on; a++) for (let b = -1; b < 2 && !on; b++) on = mine.has((x + a) + ',' + (z + b)); if (on) k++; } return k >= 3 && k > n * 0.45 ? 'solid' : false; },
-  clear: [...SPORT_CLEAR, ...golfClear(), ...bedClears(), ...courtClear(), ...plazaClear, ...campusPaved, ...techPaved, ...treeClear(), ...moreClear], lots: [...LOTS, ...LOTS2], stand: [...plazaStand, ...campusPaved, ...techPaved, ...CORRALS], pools: morePools, things: THINGS, // (parking the map lacks, traced from the air: tools/world/towns/ringlots.py and ringaisles.py)
+  skip: (flat, cx, cz) => { if (Math.hypot(cx - TOWER[0], cz - TOWER[1]) < 6) return 'solid'; for (const q of TANK_AT) if (Math.hypot(cx - q[0], cz - q[1]) < 5) return true; let k = 0; const n = flat.length / 2; for (let i = 0; i < n; i++) { const x = Math.round(flat[i * 2]), z = Math.round(flat[i * 2 + 1]); let on = false; for (let a = -1; a < 2 && !on; a++) for (let b = -1; b < 2 && !on; b++) on = mine.has((x + a) + ',' + (z + b)); if (on) k++; } return k >= 3 && k > n * 0.45 ? 'solid' : false; },
+  clear: [...SPORT_CLEAR, ...golfClear(), ...bedClears(), ...courtClear(), ...plazaClear, ...campusPaved, ...techPaved, ...treeClear(), ...moreClear, ...tankClear], lots: [...LOTS, ...LOTS2], stand: [...plazaStand, ...campusPaved, ...techPaved, ...CORRALS], pools: morePools, things: THINGS, // (parking the map lacks, traced from the air: tools/world/towns/ringlots.py and ringaisles.py)
   plants: (put, U) => { const add = fitted(put, roofDist); refit(put); ringPlants([...park, ...techHalls], [...SITES['rb-offices'], ...techOffices])(add, U); wallPlants(add, U); edgePlants(add, U); alongPlants(add, U); moreTrees(add); paseoTrees(add); },
   paint: P => { ringPaint(P); morePaint(P); },
   // the houses the core never had, along its north and south edges (src/world/infill.js): planned and drawn by the tracts' house kit, in the years Rancho Bernardo and its neighbours were built
   yard(o, Q) { if (!o.P || o.P.type !== TYPE.house || !inEdges(o.cx, o.cz)) return null; const Y = planLot({ ...o, span: o.cz < 0 ? [1974, 1989] : [1978, 1990], rural: !!o.rural }, Q); if (Y) o.P.split = null; return Y; }, draw: (B, T) => tracts.draw(B, T), col: B => tracts.col(B), far: (B, put, y0, ground) => tracts.far(B, put, y0, ground),
-  places: [...parkCells, sportspark, farPlace('park-far', park, parkCells), ...rbCells, rbFar, ...techPlaces, ...homePlaces, ...centre, ...inn, ...missionFar, ...mesaPlaces, ...plazaPlaces, ...golfPlaces(), ...lakePlaces, ...courtPlaces(), ...morePlaces, ...communityWalls()],
+  places: [...parkCells, sportspark, farPlace('park-far', park, parkCells), ...rbCells, rbFar, ...techPlaces, ...homePlaces, ...tankPlaces, ...centre, ...inn, ...missionFar, ...mesaPlaces, ...plazaPlaces, ...golfPlaces(), ...lakePlaces, ...courtPlaces(), ...morePlaces, ...communityWalls()],
 };
