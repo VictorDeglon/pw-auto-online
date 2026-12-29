@@ -225,6 +225,12 @@ export class RoadSurface {
           if (hit >= 2 || (hit && v - u < 2)) { cs.push([u - 0.01, v + 0.01]); n++; } }
         cs.sort((x, y) => x[0] - y[0]); const out = []; for (const iv of cs) { const last = out[out.length - 1]; if (last && iv[0] <= last[1]) last[1] = Math.max(last[1], iv[1]); else out.push(iv); } C[sd > 0 ? '1' : '-1'] = out; } }); return n;
   }
+  // A walk stops for its street's corner, and some corners don't reach it (two streets that meet at a sharp angle, a corner with no walk of its own, the strip between two carriageways): a hole in
+  // the ground you stood over, since all else has a walk there. There it goes on. Found beforehand (tools/world/roadcheck.mjs --bare), kept with the patches: [road, side, from, to, the road's length]
+  _rewalk() {
+    for (const q of this.pave) { if (q.length !== 5) continue; const [i, sd, a, b, L] = q, C = this.cuts[i], k = sd > 0 ? '1' : '-1'; if (!C || Math.abs(this.len[i] - L) > 0.5) continue;
+      C[k] = C[k].flatMap(([u, v]) => v <= a || u >= b ? [[u, v]] : [[u, a], [b, v]].filter(w => w[1] - w[0] > 0.3)); }
+  }
   // No walk where there's no room for one: across a median, or on another street's asphalt (a corner too sharp for a curb return, the
   // two halves of a divided street a metre apart). Every 2 m, its middle and its back edge.
   _trimWalks(cut) {
@@ -338,7 +344,7 @@ export class RoadSurface {
     for (const c of cuts) if (c) for (const k in c) { // merge each side's intervals
       const l = c[k].sort((p, q) => p[0] - q[0]), out = []; for (const iv of l) { const last = out[out.length - 1]; if (last && iv[0] <= last[1]) last[1] = Math.max(last[1], iv[1]); else out.push(iv.slice()); } c[k] = out;
     }
-    this.stubs = this._dropStubs(); this.crossed = this._planCross();
+    this.stubs = this._dropStubs(); this._rewalk(); this.crossed = this._planCross();
     const grid = this._cg = new Map(); // the corners by 16 m cell, for the height and asphalt queries
     corners.forEach((c, n) => { const xs = [c.qx, c.ta[0], c.tb[0], c.cx], zs = [c.qz, c.ta[1], c.tb[1], c.cz]; if (c.ramp) for (const s of [1, -1]) { const a = c.R - c.ramp.L; xs.push(c.cx + c.ramp.ux * a - c.ramp.uz * s * 1.5); zs.push(c.cz + c.ramp.uz * a + c.ramp.ux * s * 1.5); }
       for (let gx = Math.floor(Math.min(...xs) / 16); gx <= Math.floor(Math.max(...xs) / 16); gx++) for (let gz = Math.floor(Math.min(...zs) / 16); gz <= Math.floor(Math.max(...zs) / 16); gz++) { const k = gx * 100003 + gz; let l = grid.get(k); if (!l) grid.set(k, l = []); l.push(n); } });
@@ -422,7 +428,7 @@ export class RoadSurface {
         // in lengths of about 100 m, each drawn with the ground round it; a, b: whether the median ends there
         const N = c.gap.length, G2 = c.gap.slice().sort((a, b) => a - b), Q = Math.max(1, Math.round(N / 26)); for (let k = 0; k < Q; k++) { const u = Math.round(k * (N - 1) / Q), v = Math.round((k + 1) * (N - 1) / Q); out.push({ ...c, L: c.L.slice(u * 2, v * 2 + 2), R: c.R.slice(u * 2, v * 2 + 2), gap: c.gap.slice(u, v + 1), a: k === 0 && !d0, b: k === Q - 1 && !d1, usual: G2[N >> 2], most: G2[N - 1] }); } } }
     this._fillGaps(fills);
-    for (const q of this.pave) { const [x0, z0, x1, z1] = q.map(v => v / 10); fills.push([[x0, z0, x1, z0], [x0, z1, x1, z1]]); }
+    for (const q of this.pave) { if (q.length !== 4) continue; const [x0, z0, x1, z1] = q.map(v => v / 10); fills.push([[x0, z0, x1, z0], [x0, z1, x1, z1]]); }
     for (let k = fills.length - 1; k >= 0; k--) { const f = fills[k]; if (f.length > 34) { const o = []; for (let u = 0; u < f.length - 1; u += 26) { const q = f.slice(u, u + 27); if (f.gore) q.gore = f.gore; o.push(q); } fills.splice(k, 1, ...o); } }
     const g = new Map(); fills.forEach((f, n) => { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const s of f) { x0 = Math.min(x0, s[0], s[2]); x1 = Math.max(x1, s[0], s[2]); z0 = Math.min(z0, s[1], s[3]); z1 = Math.max(z1, s[1], s[3]); } for (let gx = Math.floor(x0 / 16); gx <= Math.floor(x1 / 16); gx++) for (let gz = Math.floor(z0 / 16); gz <= Math.floor(z1 / 16); gz++) { const k = gx * 100003 + gz; let l = g.get(k); if (!l) g.set(k, l = []); l.push(n); } }); this._fg = g.size ? g : null;
   }
@@ -677,7 +683,20 @@ export class RoadSurface {
     return j0 < 0 ? null : this._near(j0, x, z, out || o);
   }
   // nothing laid at (x, z), though onRoad has it on a road
-  bareAt(x, z, m = 0) { const q = this.query(x, z); if (!q || !this.bare(q) || this.inFillet(x, z) || this.fillAt(x, z)) return false; const o = this.laidBy(x, z, this._ql2 || (this._ql2 = {})); return !o || o.d > this.hw(o.road, o.s) + this.sw[o.road] + m; }
+  bareAt(x, z, m = 0) { const q = this.query(x, z); if (!q) return false; if (!this.bare(q)) return this._unlaid(q, x, z); if (this.inFillet(x, z) || this.fillAt(x, z)) return false; const o = this.laidBy(x, z, this._ql2 || (this._ql2 = {})); return !o || o.d > this.hw(o.road, o.s) + this.sw[o.road] + m; }
+  // beside q's road, where its walk is left out (for a corner, a median) and nothing else is laid: a sliver between two streets too narrow for one. You stood on the walk that isn't there
+  _unlaid({ road: i, s, d, cx, cz, tx, tz }, x, z) {
+    const cut = (j, s, sd) => { const C = this.cuts && this.cuts[j]; return !!C && C[sd > 0 ? '1' : '-1'].some(v => s > v[0] && s < v[1]); };
+    if (d <= this.hw(i, s) + EDGE || !this.curb[i] || !cut(i, s, (x - cx) * -tz + (z - cz) * tx)) return false;
+    if (this.medianAt(x, z) || this.inFillet(x, z) || this.fillAt(x, z) || this.pocketAt(x, z) || this._inWedge(x, z)) return false;
+    const o = this._qu || (this._qu = {}); for (const j of this._stripsBy(x, z) || []) { if (j === i) continue; this._near(j, x, z, o); const w = this.hw(j, o.s); if (!this.bare(o) && (o.d <= w + EDGE || (o.d <= w + this.sw[j] + 3 && !cut(j, o.s, (x - o.cx) * -o.tz + (z - o.cz) * o.tx)))) return false; } // (3: behind another street's walk lies its shelf)
+    return true;
+  }
+  // in the wedge a corner fills: its gutter, the walk that goes round it and the ground behind, which is drawn from that walk's height
+  _inWedge(x, z) {
+    const L = this._cg && this._cg.get(Math.floor(x / 16) * 100003 + Math.floor(z / 16)); if (!L) return false; const w = v => Math.atan2(Math.sin(v), Math.cos(v));
+    return L.some(n => { const c = this.corners[n], r = hyp(x - c.cx, z - c.cz); if (r > c.R + 0.8) return false; const a0 = Math.atan2(c.ta[1] - c.cz, c.ta[0] - c.cx), da = w(Math.atan2(c.tb[1] - c.cz, c.tb[0] - c.cx) - a0), at = w(Math.atan2(z - c.cz, x - c.cx) - a0); return da > 0 ? at >= 0 && at <= da : at <= 0 && at >= da; });
+  }
   // road a has the junction, b gives way: the one that runs through where the other ends (in one piece, or on into the next piece of
   // its street), then the wider, then the first in the list
   _dom(a, b) { const C = this._dc, i = a * 31 + b & 4095, k = a * 65536 + b; if (C.k[i] === k) return C.v[i] === 1; const r = this._dom0(a, b); C.k[i] = k; C.v[i] = r ? 1 : 0; return r; } // (kept: the same few pairs are asked about at every spot of a junction)
