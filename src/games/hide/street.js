@@ -141,6 +141,6 @@ export function dressStreets({ group, o, T, F, streets, kinds, trees, alleys, pl
 
   // ---- each frame
   let lx = 1e9, lz = 1e9, t = 0; function update(dt) { const c = ctx.camera.position, x = c.x - group.position.x, z = c.z - group.position.z; t += dt; W.t.value = t % 1000; amber.color.setHex(t % 1.0 < 0.5 ? 0xffa21a : 0x2a1804); if ((x - lx) ** 2 + (z - lz) ** 2 > 64) { lx = x; lz = z; for (const N of nears) N.fill(x, z); F.update(x, z); } plants.update(dt); }
-  return { update, counts: () => ({ lamps: street.lamps.length, signals: street.signals, trees: treeL.length, things: [...things].map(([k, N]) => k + ' ' + N.L.length).join(', ') }), nears, trees: treeL };
+  return { update, plants, counts: () => ({ lamps: street.lamps.length, signals: street.signals, trees: treeL.length, things: [...things].map(([k, N]) => k + ' ' + N.L.length).join(', ') }), nears, trees: treeL };
 }
 const street = { lamps: [], signals: 0 };
