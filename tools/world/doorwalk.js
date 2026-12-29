@@ -1,7 +1,7 @@
 // Through the doors of the running game, on foot: stands you outside a door, waits for it to be fitted and the room behind it built, holds
 // W until you're well inside, goes to the first thing there is to do and presses E. Says what happened to your feet, and what the game
 // offered. Runs in the loaded game (tools/perf/bench.mjs --hold FILE, a line `js ...`; or tools/worldcheck/run.mjs --repl):
-//   const m = await import('/tools/world/doorwalk.js'); return m.walk([['church', -76.3, -126.2, -0.01, 1], ...])     name, the door, which way is out (places.mjs --at x,z)
+//   const m = await import('/tools/world/doorwalk.js'); return m.walk([['church', -497.6, -162.1, -1, 0.03], ...])     name, the door, which way is out (places.mjs --doors church; not a building a town has made its own)
 // staff: who stands behind the till (src/world/staff.js), how far from you, and what they say
 // m.stand(name, x, z, ox, oz, { inside: 3, back: 0, hour }) leaves you there with the game's own camera behind you, for a picture.
 const wait = ms => new Promise(r => setTimeout(r, ms)), r2 = v => Math.round(v * 100) / 100, text = id => { const e = document.getElementById(id); return e && !e.hidden ? e.textContent.trim().replace(/\s+/g, ' ').slice(0, 160) : ''; };
