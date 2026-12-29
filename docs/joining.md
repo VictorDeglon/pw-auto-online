@@ -39,10 +39,12 @@ Everything is timed in beats of the song (`cut.js`: 138 a minute, 80 of them; th
 
 1. The menu's picture taken apart: `Z=2 python3 tools/story/film/plates.py build/film2/p2 SHARP.png` (`sharpen.py` makes the sharp one), then `python3 tools/story/film/dome.py build/film2/p2` (its sky, all the way round).
 2. Beats 0 to 16.2, the picture itself: `node tools/story/film/open.mjs build/film2/p2 --film build/film2/final/open,60,0,16.2 --sub 12` (small; `--part 0/3` for three at once).
-3. The street: `node tools/story/film/coast.mjs --r 260 --out build/film2/final --w 1920 --h 1080 --do FILE`, with `chase.js {"film":"chase","fps":60,"from":16.2,"to":36,"sub":12}` and
-   `sign.js {"film":"sign","fps":60,"from":66,"to":88,"sub":12}` in FILE (about 4.6 GB, one at a time).
-4. The range and the lot: `node tools/story/film/film.mjs --lot --out build/film2/final/range --w 1920 --h 1080 --sub 12 film:range,60,36,66` (about 3 GB).
+3. The street: `node tools/story/film/coast.mjs --r 260 --out build/film2/final --w 1920 --h 1080 --do FILE`, with `chase.js {"film":"chase","fps":60,"from":16.2,"to":36,"sub":7}` and
+   `sign.js {"film":"sign","fps":60,"from":66,"to":88,"sub":7}` in FILE (about 4 GB at that size, one at a time; `mem.js` in FILE says what it holds, with COUNT=1 in front the chip too).
+4. The range and the lot: `node tools/story/film/film.mjs --lot --out build/film2/final --w 1920 --h 1080 --sub 7 film:range,60,36,66` (about 3 GB).
 5. The sound: `python3 tools/story/film/sound.py build/film/snd film.wav`. Together: `bash tools/story/film/join.sh assets/film/opening-1080.mp4 film.wav 60 DIR ...`, the same for `.webm` and with `SIZE=1280:720`.
+
+What the film draws otherwise than the game: walls and road paint without chipped edges (`clean.mjs`), and past the first hundred metres of water a sea of its own that mirrors the painted sky as far as the horizon (`finish.js`).
 
 The first frame has to be the menu's picture, to the eye exactly: look at both before anything is shipped.
 

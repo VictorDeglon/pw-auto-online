@@ -272,9 +272,9 @@ horizon line, not in leather, wood, badges or emoji.
   flourish of its size in the interface: nothing else uses it. With less motion asked for the HUD just fades in.
 - **The film before the game** (`src/story/opening.js`, made by `tools/story/film`): from the click into any game to the world. It opens on the menu's picture, not on a copy
   that fades: the picture itself comes alive (palms, sea, clouds, the car's lamps) and its own tire smoke carries it into the street: a wall that rolls across, the painted road ahead of it, the real one sharp behind it, sun and sky standing still, never a frame of only smoke. Every shot after that stands under
-  that picture's sky, painted on all the way round (`dome.py`), in its low amber sun and its palette, dark for dark and light for light (`finish.js`); it ends on the
+  that picture's sky, painted on all the way round (`dome.py`), with the sea under it mirroring that sky to the horizon, in its low amber sun and its palette, dark for dark and light for light (`finish.js`); it ends on the
   town's sign. No bars, no titles; our own song *Bad Investment*, every cut on its beat (138 a minute) and each scene as long as it needs. A shutter open half a frame:
-  speed smears, but every picture is crisp, and it is never open across a cut. Its cars, people, street and room are
+  speed smears, but every picture is crisp, and it is never open across a cut. Seen this near nothing has a chipped edge (`clean.mjs`). Its cars, people, street and room are
   the game's own, drawn by the game's own code. Nothing else in the interface is a film, and nothing covers it but the words of a long wait.
 - **No jitter:** motion is transform and opacity only, never width, height, margin or top. Nothing changes size on
   hover or when chosen. Numbers that tick (clock, money, speed, counts) use tabular figures. When a block joins or
