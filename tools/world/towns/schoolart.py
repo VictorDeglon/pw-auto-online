@@ -140,7 +140,7 @@ word('HAWKS', 'HAWKS', 'anton', [('#10332f', 22), (WHITE, 13), ('#2f6a62', 0)], 
 for k, c, d in (('FOXES', '#d2602a', '#4a1d12'), ('OWLS', '#6f8a5c', '#2c2418'), ('BOBCATS', '#c4884a', '#2a1a10'), ('ROADRUNNERS', '#3a6ea0', '#15263a'), ('THE COVEY', '#5a86b4', '#1c2733'), ('LITTLE ACORNS', '#c98b45', '#2f2a1c'), ('WRENS', '#a5623a', '#33201a')): word(k, k, 'lil', [(d, 20), (WHITE, 12), (c, 0)], arc=26, track=0.04)
 word('HOME OF THE', 'HOME OF THE', 'way', [(NAVY, 0)], px=120, track=0.12); word('GO COYOTES', 'GO COYOTES!', 'slab', [(NAVY, 0)], track=0.03)
 # plain letters of cut metal for a wall: names, what a building is, its letter
-PLAIN = ['LOMAS VERDES', 'HIGH SCHOOL', 'GRANITE CREEK', 'MIDDLE SCHOOL', 'SYCAMORE GLEN', 'QUAIL HOLLOW', 'LIVE OAK KNOLL', 'COPPER CANYON', 'MANZANITA MESA', 'CANYON WREN', 'ELEMENTARY SCHOOL', 'PRESCHOOL', 'GYMNASIUM', 'LIBRARY', 'STUDENT UNION', 'THEATRE', 'ADMINISTRATION', 'MULTIPURPOSE', 'CAFETERIA', 'MUSIC', 'SCIENCE', 'ART', 'KINDERGARTEN', 'STATION 58', 'FIRE STATION', *'ABCDEFGHJKLMNPRSTUV']
+PLAIN = ['LOMAS VERDES', 'HIGH SCHOOL', 'GRANITE CREEK', 'MIDDLE SCHOOL', 'SYCAMORE GLEN', 'QUAIL HOLLOW', 'LIVE OAK KNOLL', 'COPPER CANYON', 'MANZANITA MESA', 'CANYON WREN', 'ELEMENTARY SCHOOL', 'PRESCHOOL', 'GYMNASIUM', 'LIBRARY', 'STUDENT UNION', 'THEATRE', 'ADMINISTRATION', 'MULTIPURPOSE', 'CAFETERIA', 'MUSIC', 'SCIENCE', 'ART', 'KINDERGARTEN', 'SNACK BAR', 'STATION 58', 'FIRE STATION', *'ABCDEFGHJKLMNPRSTUV']
 for t in PLAIN: word('=' + t, t, 'way', [('#ffffff', 0)], px=200, track=0.06)
 
 def levels(lay): # a plate lies on whatever it covers a part of
