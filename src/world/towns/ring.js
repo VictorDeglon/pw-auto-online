@@ -9,6 +9,7 @@ import { communityWalls, wallPlants } from './ring/walls.js';
 import { golfPlaces, golfClear } from './ring/golf.js';
 import { courtPlaces, courtClear } from './ring/courts.js';
 import { lakePlaces } from './ring/lake.js';
+import { homePlaces, homesTaken } from './ring/homes.js';
 import { techPlaces, techTaken, techOffices, techHalls, techPaved } from './ring/tech.js';
 import { mesaPlaces, mesaTaken, TOWER } from './ring/mesa.js';
 import { plazaPlaces, plazaTaken, plazaStand, plazaClear, plazaRoofs } from './ring/plaza.js';
@@ -24,9 +25,9 @@ import tracts from './tracts.js'; import { inEdges } from '../infill.js'; import
 
 const HILL = 9; // (three warehouses newer than the ground survey: the map still has a hill where they stand, so they stay as the game makes them)
 const park = SITES.park.filter(s => s[3] - s[2] < HILL), parkCells = cellsOf(park, { id: 'park', drains: 'park' }), mine = new Set();
-const key = (x, z) => Math.round(x) + ',' + Math.round(z); for (const s of [...park, ...taken, ...techTaken, ...mesaTaken, ...plazaTaken]) { const f = s[6]; for (let i = 0; i < f.length; i += 2) mine.add(key(f[i], f[i + 1])); }
+const key = (x, z) => Math.round(x) + ',' + Math.round(z); for (const s of [...park, ...taken, ...techTaken, ...homesTaken, ...mesaTaken, ...plazaTaken]) { const f = s[6]; for (let i = 0; i < f.length; i += 2) mine.add(key(f[i], f[i + 1])); }
 
-export const roofs = [...[...park, ...taken, ...techTaken, ...mesaTaken, ...plazaTaken].map(s => s[6]), ...plazaRoofs], roofDist = roofsOf(roofs);
+export const roofs = [...[...park, ...taken, ...techTaken, ...homesTaken, ...mesaTaken, ...plazaTaken].map(s => s[6]), ...plazaRoofs], roofDist = roofsOf(roofs);
 export default {
   id: 'ring', boxes: [[-1600, 1400, 2200, 3300], FOURS], look, plan,
   regions: ['south-poway', 'sportspark', 'highland-ranch', 'rancho-bernardo', 'bernardo-heights', 'high-country', 'westwood', 'rolling-hills', 'cm-plaza', 'carmel-mountain', 'sabre-springs', 'penasquitos', 'scripps-ranch', 'mira-mesa', 'miramar', 'kearny-mesa', 'utc', 'sorrento-valley', 'carmel-valley', 'tierrasanta', 'clairemont'],
@@ -37,5 +38,5 @@ export default {
   paint: P => { ringPaint(P); morePaint(P); },
   // the houses the core never had, along its north and south edges (src/world/infill.js): planned and drawn by the tracts' house kit, in the years Rancho Bernardo and its neighbours were built
   yard(o, Q) { if (!o.P || o.P.type !== TYPE.house || !inEdges(o.cx, o.cz)) return null; const Y = planLot({ ...o, span: o.cz < 0 ? [1974, 1989] : [1978, 1990], rural: !!o.rural }, Q); if (Y) o.P.split = null; return Y; }, draw: (B, T) => tracts.draw(B, T), col: B => tracts.col(B), far: (B, put, y0, ground) => tracts.far(B, put, y0, ground),
-  places: [...parkCells, sportspark, farPlace('park-far', park, parkCells), ...rbCells, rbFar, ...techPlaces, ...centre, ...inn, ...missionFar, ...mesaPlaces, ...plazaPlaces, ...golfPlaces(), ...lakePlaces, ...courtPlaces(), ...morePlaces, ...communityWalls()],
+  places: [...parkCells, sportspark, farPlace('park-far', park, parkCells), ...rbCells, rbFar, ...techPlaces, ...homePlaces, ...centre, ...inn, ...missionFar, ...mesaPlaces, ...plazaPlaces, ...golfPlaces(), ...lakePlaces, ...courtPlaces(), ...morePlaces, ...communityWalls()],
 };
