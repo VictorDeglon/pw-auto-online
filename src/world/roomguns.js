@@ -6,6 +6,7 @@ import { skin as S, PAT } from './roommat.js';
 import { putModel } from './roommodel.js';
 import { STEEL, CHROME, IRON, BRASS, BLACK, DARK, WHITE, RUBBER, CARD, lit, TAU } from './roomparts.js';
 import { folded } from './roomtrades.js';
+import { TRADE } from '../guns/shopkeep.js';
 export const GR = { W: 11.81, D: 12.01, H: 3.28, BENCH: [5.805, 6.205] };
 const paint = c => S('paint', c, { bev: 0 }), wood = (n, c, q) => S(n, c, { bev: 3, ...q }), top = c => S('quartz', c, { bev: 5 }), seat = c => S('leather', c, { bev: 0 });
 const WALNUT = wood('walnut', 0x5a3a24);
@@ -17,6 +18,8 @@ export const GUN_LOOKS = {
   west: { mess: 0.7, wear: 0.9, floor: wood('boards', 0x7a5a3c, { bev: 0 }), along: 1, wall: wood('oak', 0xa07448, { pat: PAT.bead, size: 0.16, bev: 0 }), front: wood('oak', 0xa07448, { pat: PAT.bead, size: 0.16, bev: 0 }), casing: wood('walnut', 0x4a2c1a), base: wood('walnut', 0x4a2c1a), ceil: 'flat', over: 0x6b4a2e, deck: wood('boards', 0x8a6440, { bev: 0 }), beams: wood('oak', 0x5f4028), hung: 'cone', lamp: S('steel', 0x4a3a2a), light: [1, 0.78, 0.52], level: 0.7, mat: 0x4a3420, wood: wood('oak', 0x6b4426), cap: wood('oak', 0x8a5c34), felt: 0x2f4a34, slat: wood('walnut', 0x5a3a22, { pat: PAT.slat, size: 0.12, bev: 0 }), neon: 'sign.neonArms', jackets: [0x7a4a24, 0x5a3a22, 0x2f3a4a, 0x8a6a3a], seat: seat(0x5a3018), west: 1 },
 };
 
+// what hangs where a gun would that this shop doesn't sell (src/guns/shopkeep.js TRADE): others of its stock, turn about; '' an empty peg, sold this morning. At the pawn shop a few that came in over the counter
+const INSTEAD = { metal: { shotgun: ['rifle'], rpg: ['rifle'] }, brick: { rifle: ['shotgun', '', 'shotgun', 'rifle', 'shotgun', 'shotgun', ''], sniper: ['shotgun', 'sniper', ''], gl: ['smg', ''], rpg: ['shotgun'] }, adobe: { gl: ['smg'], rpg: ['sniper'] }, west: { smg: ['gl'], sniper: ['rifle', 'shotgun'] } };
 export const gunroom = gunModel => function* (K) {
   const { W, D, H, r, box, rbox, cyl, lathe, tube, at, solid, M } = K, L = K.look, BENCH = GR.BENCH;
   // a gun, its left side toward X, its muzzle along Z
@@ -27,7 +30,7 @@ export const gunroom = gunModel => function* (K) {
   const x0 = 1.5, x1 = W - 1.35, zb = D; box(x0, x1, 1.0, 2.72, zb - 0.03, zb, L.slat); for (let k = 0; k <= 3; k++) { const x = x0 + (x1 - x0) * k / 3; box(x - 0.045, x + 0.045, 0.9, 2.72, zb - 0.17, zb, L.wood); }
   box(x0 - 0.06, x1 + 0.06, 2.72, 2.96, zb - 0.42, zb, L.wood, { under: true }); box(x0, x1, 2.706, 2.72, zb - 0.36, zb - 0.3, lit(0xffe2b0, 3.2), { under: true }); for (let x = x0 + 0.5; x < x1; x += 0.95) K.lamp(x, 2.62, zb - 0.42, 0.34);
   box(x0 - 0.04, x1 + 0.04, 0.88, 0.92, zb - 0.5, zb, L.cap); box(x0, x1, 0.1, 0.88, zb - 0.46, zb, L.wood); box(x0 + 0.02, x1 - 0.02, 0, 0.1, zb - 0.42, zb, BLACK); const nd = 9, dw = (x1 - x0) / nd; for (let i = 0; i < nd; i++) for (const [a, b] of [[0.13, 0.35], [0.37, 0.6], [0.62, 0.85]]) { const x = x0 + i * dw; box(x + 0.015, x + dw - 0.015, a, b, zb - 0.478, zb - 0.46, L.wood); tube([[x + dw / 2 - 0.05, (a + b) / 2, zb - 0.48], [x + dw / 2 - 0.05, (a + b) / 2, zb - 0.5], [x + dw / 2 + 0.05, (a + b) / 2, zb - 0.5], [x + dw / 2 + 0.05, (a + b) / 2, zb - 0.48]], 0.005, L.pawn || L.west ? BRASS : STEEL, 5); } yield;
-  const peg = (x, y) => tube([[x, y, zb - 0.03], [x, y, zb - 0.1], [x, y + 0.02, zb - 0.115]], 0.004, CHROME, 5), hang = (id, o, x, y, pegs = [-0.2, 0.12]) => { K.gun(id, o, x, y, zb - 0.085, ...HANG); for (const p of pegs) peg(x + p, y - 0.014); tag(x + 0.2, y - 0.13, zb - 0.045); }, bay = (x1 - x0) / 3, X = k => x0 + bay * k;
+  const peg = (x, y) => tube([[x, y, zb - 0.03], [x, y, zb - 0.1], [x, y + 0.02, zb - 0.115]], 0.004, CHROME, 5), style = Object.keys(GUN_LOOKS).find(k => GUN_LOOKS[k] === L) || 'metal', turns = {}, hang = (id, o, x, y, pegs = [-0.2, 0.12]) => { if (!TRADE[style].keeps.includes(id)) { const q = (INSTEAD[style] || {})[id] || [''], n = turns[id] = (turns[id] ?? -1) + 1; id = q[n % q.length]; o = { finish: [0, 4, 1, 3, 2, 5][(n * 5 + 2) % 6] }; } if (id) K.gun(id, o, x, y, zb - 0.085, ...HANG); for (const p of pegs) peg(x + p, y - 0.014); tag(x + 0.2, y - 0.13, zb - 0.045); }, bay = (x1 - x0) / 3, X = k => x0 + bay * k;
   const LONG = [['rifle', { finish: 0 }], ['rifle', { finish: 1, optic: 1, grip: 1 }], ['rifle', { finish: 2, muzzle: 1 }], ['rifle', { finish: 0, optic: 1, mag: 1 }], ['rifle', { finish: 4 }], ['rifle', { finish: 1, laser: 1 }], ['rifle', { finish: 3 }], ['rifle', { finish: 2, optic: 1 }]];
   for (let i = 0; i < 8; i++) { hang(...LONG[i], X(0) + 0.78 + (i % 2) * 1.32, 2.5 - (i >> 1) * 0.36); yield; }
   for (let i = 0; i < 4; i++) { hang('shotgun', { finish: [0, 4, 3, 1][i], laser: i === 2 ? 1 : 0 }, X(1) + 0.84, 2.5 - i * 0.36); yield; } for (let i = 0; i < 4; i++) { hang('sniper', { finish: [0, 1, 2, 5][i] }, X(1) + 2.22, 2.49 - i * 0.37); yield; }
