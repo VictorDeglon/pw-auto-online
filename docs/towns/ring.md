@@ -212,7 +212,7 @@ The core had streets and nothing on them north of z -6641 and south of z 2800: t
 
 ### The sports park's pitches (29 December)
 
-- The two caged pitches stand on one level pad at 132.6 m (`sportLand` in `sportspark.js`, handed on by `ring.js` as `land`). The survey's ground falls 1.1 m across them; before, the turf was a slab over that slope, so people stood in it to their knees and weeds came up through it.
+- The two caged pitches stand on one level pad at 132.6 m (`sportLand` in `sportspark.js`, handed on by `ring.js` as `land`). The survey's ground falls 1.1 m across them; before, the turf was a slab over that slope, so people stood in it to their knees and weeds came up through it. Its `own` keeps the street above from banking the ground up to itself over the pitches (30 m of it, 70 cm deep on the turf in the running game; the ring's own test tools leave the roads' banks out, so they never showed it). It holds 12 m past the boards, because the drawn ground has a point only every 12.8 m.
 - The map's own outlines of the hub, two dugouts and four small roofs are left out (`sportTaken`): the hub is built by hand, and the map's version stood inside it with its windows lit. Where the four roofs were, there are open shade shelters with a table.
 - Each pitch has a gate in its north side: one leaf shut, one standing open.
 - Floodlight (`floodlit.js`): a sheet that multiplies what is under it, so no surface may be lit through two of them: all sheets go into the depth first, and only the foremost at a pixel is drawn (`once`). Where walls stand on a sheet's edge pass `snug: true` (hardly pulled towards the eye) and cut the walls out with `hole`; keep the sheet at one height.
