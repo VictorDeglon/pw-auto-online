@@ -44,9 +44,9 @@ Everything is timed in beats of the song (`cut.js`: 138 a minute, 80 of them; th
 4. The range and the lot: `node tools/story/film/film.mjs --lot --out build/film2/final --w 1920 --h 1080 --sub 7 film:range,60,36,66` (about 3 GB).
 5. The sound: `python3 tools/story/film/sound.py build/film/snd film.wav`. Together: `bash tools/story/film/join.sh assets/film/opening-1080.mp4 film.wav 60 DIR ...`, the same for `.webm` and with `SIZE=1280:720`.
 
-What the film draws otherwise than the game: walls and road paint without chipped edges (`clean.mjs`), and past the first hundred metres of water a sea of its own that mirrors the painted sky as far as the horizon (`finish.js`).
+What the film draws otherwise than the game: walls, curbs and road paint without chipped edges (`clean.mjs`), and past the first hundred metres of water a sea of its own that mirrors the painted sky as far as the horizon (`finish.js`).
 
-The first frame has to be the menu's picture, to the eye exactly: look at both before anything is shipped.
+The first frame has to be the menu's picture, to the eye exactly: look at both before anything is shipped. Film one thing at a time: two on the same chip and the browser loses its graphics (`film.mjs` then stops with "failed"; start it again, what is done stays done).
 
 `node tools/story/openingview.mjs --film assets/film/opening-1080.webm` tries all of this with the real arrival on a small page, a minute and a half.
 
