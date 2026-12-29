@@ -289,7 +289,7 @@ export function planBuilding(S, o) {
   }
   // what the map says it is (data/bclass.json, from OSM's tags) wins over the shape's guess; a footprint it says nothing
   // about keeps the guess
-  const CL = !o.cls || o.cls === '.' ? null : o.cls > 'Z' ? o.cls : A > 90 && [TYPE.house, TYPE.row, TYPE.apartment, TYPE.garage].includes(type) ? o.cls.toLowerCase() : null; let sub = null; // (a capital: only where the shape says a home, infill.js)
+  if (o.cls === 'S' && type === TYPE.bigbox) type = TYPE.strip; const CL = !o.cls || o.cls === '.' || o.cls === 'S' ? null : o.cls > 'Z' ? o.cls : A > 90 && [TYPE.house, TYPE.row, TYPE.apartment, TYPE.garage].includes(type) ? o.cls.toLowerCase() : null; let sub = null; // (a capital: only where the shape says a home, infill.js)
   if (CL) { const T0 = type, low = h <= 3.6;
     if (CL === 'h') { kind = 0; type = A < 22 ? TYPE.shed : low && A < 110 && S.aspect >= 1.6 ? TYPE.garage : TYPE.house; }
     else if (CL === 'a') { kind = 0; type = A > 260 && S.aspect > 2.8 && h < 12 ? TYPE.row : TYPE.apartment; }
