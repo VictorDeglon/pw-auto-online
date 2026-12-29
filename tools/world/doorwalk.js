@@ -14,6 +14,7 @@ export async function stand(name, x, z, ox, oz, o = {}) {
   g.placeAt({ x: x + ox / l * 5, z: z + oz / l * 5, rot }); let R = null;
   for (let k = 0; k < 400 && performance.now() - t0 < (o.ms || 60000); k++) { blind(3); await wait(15); R = near(x, z); if (R && !(g.INTERIORS && g.INTERIORS.busy)) break; }
   out.waited = r2((performance.now() - t0) / 1000); if (!R) return { ...out, fail: 'no room opened', open: rooms().length };
+  if (R.h) { const L = window.__gtpCam.HOMES.locks; if (L) { out.locked = !!L.of(R).front; L.pick(R, 'front'); } } // (a home's front door may be locked: src/world/homes/locks.js)
   // (the streets still coming in may have moved you: once more from the start)
   g.placeAt({ x: x + ox / l * 5, z: z + oz / l * 5, rot }); blind(20); await wait(10); out.trade = R.trade || (R.h ? 'home' : '?'); out.floor = r2(R.fy); let lo = 1e9, hi = -1e9, deep = -5, jump = 0, y0 = P.pos.y; g.keys.add('KeyW');
   for (let k = 0; k < 360 && deep < (o.inside || 3); k++) { blind(1); deep = (x - P.pos.x) * ox / l + (z - P.pos.z) * oz / l; jump = Math.max(jump, Math.abs(P.pos.y - y0)); y0 = P.pos.y; lo = Math.min(lo, P.pos.y); hi = Math.max(hi, P.pos.y); if (k % 30 === 0) await wait(5); } g.keys.clear(); blind(10);

@@ -661,7 +661,7 @@ import { createLandCover, COAST_SHORT } from './src/nature/landcover.js';
 import { createSkirts } from './src/nature/skirts.js';
 import { createSolid, egg } from './src/nature/solid.js'; // what stops you among the plants
 import { createSettle } from './src/nature/settle.js';
-import { makeContext, plantOne, fitCrown, treeRandom, palmScale, resolveSpecies, rootY, TINT } from './src/nature/placement.js';
+import { makeContext, plantOne, fitCrown, roomIn, treeRandom, palmScale, resolveSpecies, rootY, TINT } from './src/nature/placement.js';
 import { loadBiomes, BIOMES, BIOME_PLANTS } from './src/world/biomes.js';
 import { createPerfHud } from './src/ui/perfhud.js';
 import { buildCoverMap, GroundCover, scatterOnCover, loadCards } from './src/nature/groundcover.js'; import { keptAt } from './src/nature/kept.js';
@@ -735,7 +735,7 @@ import { createPilot, BOATS as BOAT_STATS } from './src/pilot.js';
 import { groveTrees, inGrove, GROVES } from './src/world/groves.js'; // the avocado and citrus rows
 import { medianGround, medianPlants } from './src/nature/medians.js'; // the divided roads' planted medians
 import { bankPlants } from './src/nature/banks.js'; // what holds the slopes beside the main roads
-import { createTowns, townYard, townDraw, townCol, townFar, townBlocks, townLook, townPlan, townSkips, townPlants, townRebuilt, townThings, townClears, townPaint, townLots, townStands, townPools, townCut, townDress, townMess, townKeeps, townFloored, townOwn, TOWNS } from './src/world/towns/index.js'; // each town's own houses, plants and landmarks, one file a town
+import { groundWatch } from './src/world/towns/settled.js'; import { createTowns, townGrade, townOpen, townYard, townDraw, townCol, townFar, townBlocks, townLook, townPlan, townSkips, townPlants, townRebuilt, townThings, townClears, townPaint, townLots, townStands, townPools, townCut, townDress, townMess, townKeeps, townFloored, townOwn, TOWNS } from './src/world/towns/index.js'; // each town's own houses, plants and landmarks, one file a town
 import { createEntries } from './src/world/entries.js'; // a neighbourhood's name where its street leaves the main road; the avocado stall
 import { buildWaterworks, onWorks, inWorks } from './src/world/waterworks.js'; // the plant above the school: tanks, basins, the covered reservoir
 import { createContact } from './src/world/contact.js'; // the dark patch under cars and people
@@ -2215,7 +2215,7 @@ function socalRegion(x, z, y) {
   if (lon > -116.93 || (y !== undefined && y > (typeof exag === 'function' ? exag(520) - HBASE : 1e9))) return 'back';
   return 'valley';
 }
-const pickW2 = list => { let t = 0; for (const [, w] of list) t += w; let r = Math.random() * t; for (const [k, w] of list) { r -= w; if (r <= 0) return k; } return list[0][0]; };
+const pickW2 = (list, rnd = Math.random) => { let t = 0; for (const [, w] of list) t += w; let r = rnd() * t; for (const [k, w] of list) { r -= w; if (r <= 0) return k; } return list[0][0]; };
 function binAdd(minx, minz, maxx, maxz, kind, idx) {
   for (let gx = Math.floor(minx / MB); gx <= Math.floor(maxx / MB); gx++) for (let gz = Math.floor(minz / MB); gz <= Math.floor(maxz / MB); gz++) {
     const k = ckey(gx, gz); let c = mapBins.get(k); if (!c) { c = { r: [], a: [] }; mapBins.set(k, c); } c[kind].push(idx);
@@ -3500,7 +3500,8 @@ function blastBuildings(x, z, R, by) {
   }
 }
 const ROOMS = createRooms({ THREE, wear: () => SURF && SURF.T.wear && SURF.T.wear.c, patina: () => PATINA, aniso: Math.min(8, renderer.capabilities.getMaxAnisotropy()), compile: g => renderer.compileAsync(g, camera, scene) }); // the rooms you walk into: what they're made of (src/world/rooms.js)
-const doorSound = (k, x, y, z) => { const v = volAt(x, z, 40); if (v < 0.05) return; if (k === 'gate') { tone(62, 2.3, 'sawtooth', 0.035 * v, 58); noise(2.3, 'bandpass', 420, 0.05 * v); noise(0.12, 'lowpass', 300, 0.22 * v, 2.3); } else if (k === 'switch') noise(0.02, 'highpass', 2600, 0.12 * v); else if (k === 'pick') { noise(0.018, 'highpass', 3800, 0.13 * v); noise(0.014, 'bandpass', 2300, 0.1 * v, 0.07 + Math.random() * 0.05); } else if (k === 'pry') { noise(0.09, 'bandpass', 760, 0.17 * v); noise(0.16, 'lowpass', 240, 0.2 * v, 0.03); tone(210 + Math.random() * 60, 0.16, 'sawtooth', 0.012 * v, 150); } else if (k === 'unlock') { noise(0.03, 'bandpass', 1500, 0.3 * v); noise(0.05, 'lowpass', 420, 0.34 * v, 0.035); } else { noise(0.05, 'highpass', 2400, 0.07 * v); noise(k === 'shut' ? 0.16 : 0.3, 'bandpass', k === 'shut' ? 190 : 520, (k === 'shut' ? 0.3 : 0.05) * v, 0.06); } };
+const doorSound = (k, x, y, z) => { const v = volAt(x, z, 40); if (v < 0.05) return; if (k === 'gate') { tone(62, 2.3, 'sawtooth', 0.035 * v, 58); noise(2.3, 'bandpass', 420, 0.05 * v); noise(0.12, 'lowpass', 300, 0.22 * v, 2.3); } else if (k === 'switch') noise(0.02, 'highpass', 2600, 0.12 * v); else if (k === 'curtain') { noise(0.55, 'highpass', 3000, 0.045 * v); noise(0.4, 'bandpass', 1300, 0.05 * v, 0.12); } // (rings along the rod, the cloth after them)
+  else if (k === 'pick') { noise(0.018, 'highpass', 3800, 0.13 * v); noise(0.014, 'bandpass', 2300, 0.1 * v, 0.07 + Math.random() * 0.05); } else if (k === 'pry') { noise(0.09, 'bandpass', 760, 0.17 * v); noise(0.16, 'lowpass', 240, 0.2 * v, 0.03); tone(210 + Math.random() * 60, 0.16, 'sawtooth', 0.012 * v, 150); } else if (k === 'unlock') { noise(0.03, 'bandpass', 1500, 0.3 * v); noise(0.05, 'lowpass', 420, 0.34 * v, 0.035); } else { noise(0.05, 'highpass', 2400, 0.07 * v); noise(k === 'shut' ? 0.16 : 0.3, 'bandpass', k === 'shut' ? 190 : 520, (k === 'shut' ? 0.3 : 0.05) * v, 0.06); } };
 let PLAZA = null, SHOP_PLAN = null, INTERIORS = null, ERRANDS = null, STAFF = null, HOMES = null, HOME_MAT = null; // the shopping centres' storefronts (src/world/shops.js), the one you walk up to opened (src/world/interiors.js)
 let CLUB = null; // the Velvet Javelina (src/world/club.js)
 let ENTRIES = null; // the neighbourhoods' names at their streets' mouths (src/world/entries.js)
@@ -4019,7 +4020,7 @@ async function plantNature() {
     for (const [k, sp] of rocks) NATURE.lib.species.set(k, sp); rockList = list;
   } catch (e) { console.warn('[nature] boulders', e); }
   await prepare(THREE, renderer, NATURE.lib.species.values()); // one draw a plant, and lighter copies for the middle distance
-  const V = NATURE.veg = new Vegetation(THREE, NATURE.lib, scene, NATURE.U, { farLayer: FAR_LAYER, reach: true }); PLANTED.add(V); SOLIDS = createSolid({ vegs: () => PLANTED, soft: (sp, h) => h < 2 || /^(chap|scruboak)/.test(sp) || !(TREE_H[sp] || __crowns.CROWNS[sp] || /^(palm|yucca)/.test(sp)), /* (__crowns: every tree the game grows, the towns' own too) */ loose: (x0, z0, x1, z1, L) => { if (COAST && COAST.strew) COAST.strew.stones(x0, z0, x1, z1, L, egg); } }); // reach: only the plants within view of you are in the buffers
+  const V = NATURE.veg = new Vegetation(THREE, NATURE.lib, scene, NATURE.U, { farLayer: FAR_LAYER, reach: true }); PLANTED.add(V); SOLIDS = createSolid({ vegs: () => PLANTED, soft: (sp, h) => h < 2 || /^(chap|scruboak)/.test(sp) || !(TREE_H[sp] || __crowns.CROWNS[sp] || /^(palm|yucca)/.test(sp)), /* (__crowns: every tree the game grows, the towns' own too) */ loose: (x0, z0, x1, z1, L) => { if (COAST && COAST.strew) COAST.strew.stones(x0, z0, x1, z1, L, egg); if (TOWNSIDE) TOWNSIDE.rocks(x0, z0, x1, z1, L); }, nets: () => TOWNSIDE }); // reach: only the plants within view of you are in the buffers
   { const cj = await CANOPY_P, L = cj && cj.trees; if (L && !D.canopy) { D.canopy = L.length / 3; const n0 = D.trees.length / 4; for (let i = 0; i < L.length; i += 3) D.trees.push(L[i] / 10, L[i + 1] / 10, 4, L[i + 2] / 10); treeWays(D.trees, BLD, { blocked: noTrunk, from: n0, breaks: false }); } }
   { const L = []; for (const c of EDGE_WALLS.values()) for (const e of c) L.push(e); if (L.length) { const n = treeWays(D.trees, [], { blocked: noTrunk, breaks: false, lines: L }); console.info('[trees] moved off a street wall', n.moved); } } // (the walls along the streets stand by now)
   const treeKey = bakeKey('trees', D.trees.length, PLANT_CLEAR.length, D.buildings.length, (D.pools || []).length, 'lanes-6'), treePre = await bakeGet(treeKey); // which trees pass the cleanup: from the last visit when it's there
@@ -4039,7 +4040,7 @@ async function plantNature() {
   if (ROADS && SURF) { const mp = medianPlants(ROADS.medians || [], 64000); for (const g of mp.low) SETPLANTS.push(g); for (const g of mp.trees) if (!ROADS.onAsphalt(g[1], g[2], 0.7)) GARDEN.push(g); console.info('[nature] medians', mp.low.length, 'plants', mp.trees.length, 'trees'); }
   for (const g of GARDEN) tileOf(g[1], g[2]).gardens.push(g);
   for (const g of groveTrees()) (tileOf(g.x, g.z).groves ||= []).push(g);
-  const setKey = bakeKey('setplants', D.roads.length, D.buildings.length, SETPLANTS.length, 'towns-2'), setWas = await bakeGet(setKey), setN = SETPLANTS.length; if (setWas) for (const p of setWas) SETPLANTS.push(p); else {
+  const setKey = bakeKey('setplants', D.roads.length, D.buildings.length, SETPLANTS.length, 'towns-3'), setWas = await bakeGet(setKey), setN = SETPLANTS.length; if (setWas) for (const p of setWas) SETPLANTS.push(p); else {
   if (ROADS) for (const b of bankPlants({ roads: D.roads, zones: REBUILT, side: ri => [ROADS.sw[ri] || 0, ROADS.trailSide ? ROADS.trailSide(ri) : 0], groundAt, homes: (x, z) => buildingsNear(x, z, 45).length > 0 })) SETPLANTS.push(b);
   townPlants(q => { for (const k in q) if (typeof q[k] === 'number') q[k] = k === 'x' || k === 'z' ? Math.round(q[k] * 100) / 100 : Math.round(q[k] * 1000) / 1000; SETPLANTS.push(q); }, { heightAt: groundAt, offLimits }); bakePut(setKey, SETPLANTS.slice(setN)); }
   for (const g of shoreStones(LAKE_LAND, (x, z, r) => !offLimits(x, z, r) && !buildingsNear(x, z, r + 2).length)) SETPLANTS.push(g); // granite along the lakes' banks
@@ -5101,7 +5102,7 @@ const OUTER = createOuter({ budget: bgBudget,
   terrainMaterial: proc => { const m = new THREE.MeshStandardMaterial({ map: proc ? null : (M.outerHold || (M.outerHold = holdTex(0x8a8260))), roughness: 1 }); m.onBeforeCompile = groundPatch(TX.ground, { photoBias: 1.5, procedural: !!proc }); return m; }, // one shared stand-in until the photo's in
   loadPhoto: url => loadTex(url, true, false).then(t => { if (t) t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; return t; }),
   mapPhoto: (t, img) => { const i = groundImgs.findIndex(g => g.tile === t.k); if (i >= 0) groundImgs.splice(i, 1); if (img) groundImgs.splice(groundImgs[0] && groundImgs[0].tile === 'overview' ? 1 : 0, 0, { img, x0: t.x0, z0: t.z0, x1: t.x0 + 2000, z1: t.z0 + 2000, tile: t.k }); }, // over the overview, under the core's photos
-  coast: () => COAST, cutRoad: (n, p, t) => COAST && t >= 6 && COAST.wet(p) ? [] : townCut(n, p), // (footpaths mapped along a pier lie over the sea)
+  grade: townGrade, openAt: townOpen, coast: () => COAST, cutRoad: (n, p, t) => COAST && t >= 6 && COAST.wet(p) ? [] : townCut(n, p), // (footpaths mapped along a pier lie over the sea)
   seaLevel: () => exag(0) - HBASE, seaMat: () => M.sea || (M.sea = waterMat(0x1d4a66, 0.012, 0.35)),
 });
 OUTER.onBuilt = t => { outerSpots(t); if (NATURE.roadside) NATURE.roadside.reset(); if (STLIFE) STLIFE.PLAN.grow(); }; // (its streets' and houses' small things: src/world/streetplan.js)
@@ -5109,7 +5110,7 @@ OUTER.onBuilt = t => { outerSpots(t); if (NATURE.roadside) NATURE.roadside.reset
 // building; trees are solid and can be knocked down, like the core's
 // is (x, z) on ground a town has built on or paved? (its outlines, in 32 m bins)
 const TOWN_CLEAR = { M: null, at(x, z) { if (!this.M) { const M = this.M = new Map(); for (const q of townClears()) { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let i = 0; i < q.length; i += 2) { x0 = Math.min(x0, q[i]); x1 = Math.max(x1, q[i]); z0 = Math.min(z0, q[i + 1]); z1 = Math.max(z1, q[i + 1]); } for (let i = Math.floor(x0 / 32); i <= Math.floor(x1 / 32); i++) for (let j = Math.floor(z0 / 32); j <= Math.floor(z1 / 32); j++) { const k = i * 100003 + j; (M.get(k) || M.set(k, []).get(k)).push(q); } } } const c = this.M.get(Math.floor(x / 32) * 100003 + Math.floor(z / 32)); return !!c && c.some(q => pip(x, z, q)); } };
-const _slo = [0, 0];
+const _slo = [0, 0], CROWNS = { heightAt: (x, z) => groundAt(x, z), room: (x, z, far, over) => OUT_ROOM(x, z, far, Math.max(over, groundAt(x, z) + 2.2)) }, OUT_ROOM = roomIn({ polys, cgrid, ckey, CELL }); // the free room round a tree outside Poway (fitCrown); a bench or a low wall is no matter to a crown
 const SCRUB_TINT = { scruboak: [0.78, 0.74, 0.6], chapbig: [0.88, 0.8, 0.68], chap: [0.88, 0.8, 0.72], chamise: [0.95, 0.9, 0.84], sage: [1, 0.97, 0.93], any: [0.88, 0.82, 0.74] };
 function plantTile(t, img) {
   if (!NATURE.lib || !NATURE.veg) return null; // the species are still arriving: OUTER.plantAll() plants it once they're in
@@ -5132,11 +5133,11 @@ function plantTile(t, img) {
     const bt = BP ? BP.tint : [1, 1, 1];
     if (tree && nt < 5000) {
       const town = (dens.get(Math.floor(x / 125) * 100000 + Math.floor(z / 125)) || 0) >= 3, R = REGION_TREES[socalRegion(x, z, y)];
-      const E = town || !BP || !BP.trees.length ? [pickW2(town ? R.town : R.wildTree), 1] : pickE(BP.trees);
+      const E = town || !BP || !BP.trees.length ? [pickW2(town ? R.town : R.wildTree, RN), 1] : pickE(BP.trees);
       const sp = resolveSpecies(NATURE.lib, E[0]) || (town ? 'olive' : 'oak'), lib = NATURE.lib.species.get(sp); if (!lib || !lib.variants || !lib.variants.length) continue;
-      const vi = Math.floor(RN() * lib.variants.length), V = lib.variants[vi], th = (!town && E[2]) || TREE_H[sp] || [6, 10];
-      const s2 = sp.startsWith('palm') ? palmScale(sp, V, RN) : rnd(th[0], th[1]) / Math.max(0.5, V.height), tint = [rnd(0.85, 1.05) * bt[0], rnd(0.9, 1.08) * bt[1], rnd(0.85, 1) * bt[2]];
-      if (!veg.add(sp, x, y, z, rnd(0, TAU), s2, vi, tint)) continue; if (th[1] < 4) { nt++; continue; } // (a tall shrub of the scrub: brush to push through, no trunk to hit)
+      const vi = Math.floor(RN() * lib.variants.length), V = lib.variants[vi], th = (!town && E[2]) || TREE_H[sp] || [6, 10],
+        s0 = sp.startsWith('palm') ? palmScale(sp, V, RN) : rnd(th[0], th[1]) / Math.max(0.5, V.height), tint = [rnd(0.85, 1.05) * bt[0], rnd(0.9, 1.08) * bt[1], rnd(0.85, 1) * bt[2]], turn = rnd(0, TAU), s2 = fitCrown(CROWNS, sp, V, x, z, s0); // (no crown through a roof or a wall: it grows as wide as the room it has, or not at all)
+      if (!s2 || !veg.add(sp, x, y, z, turn, s2, vi, tint)) continue; if (th[1] < 4) { nt++; continue; } // (a tall shrub of the scrub: brush to push through, no trunk to hit)
       const pr = { kind: 'tree', x, z, veg: [sp, veg.n(sp) - 1], vegObj: veg, alive: true }; addProp(pr); kit.props.push(pr); nt++;
     } else if (brush && ns < 7000) {
       const E = BP && BP.brush.length ? pickE(BP.brush) : ['scruboak', 1], sp = resolveSpecies(NATURE.lib, E[0]) || 'scruboak', lib = NATURE.lib.species.get(sp); if (!lib || !lib.variants || !lib.variants.length) continue;
@@ -5145,8 +5146,8 @@ function plantTile(t, img) {
     }
   }
   for (const g of SETPLANTS) { if (g.x < t.x0 || g.x >= t.x0 + 2000 || g.z < t.z0 || g.z >= t.z0 + 2000 || inCorePhoto(g.x, g.z)) continue; // what the towns planted in a certain place
-    const sp = resolveSpecies(NATURE.lib, g.sp), lib = sp && NATURE.lib.species.get(sp); if (!lib || !lib.variants || !lib.variants.length) continue; const vi = Math.floor(RN() * lib.variants.length), V = lib.variants[vi], s2 = g.by === 'w' ? g.s / Math.max(0.3, V.width) : g.s / Math.max(0.3, V.height);
-    if (!veg.add(sp, g.x, groundAt(g.x, g.z), g.z, rnd(0, TAU), s2, vi, [rnd(0.92, 1.04), rnd(0.94, 1.05), rnd(0.9, 1)])) continue;
+    const sp = resolveSpecies(NATURE.lib, g.sp), lib = sp && NATURE.lib.species.get(sp); if (!lib || !lib.variants || !lib.variants.length) continue; const v0 = Math.floor(RN() * lib.variants.length), vi = g.v >= 0 ? g.v % lib.variants.length : v0, V = lib.variants[vi], s1 = g.by === 'w' ? g.s / Math.max(0.3, V.width) : g.s / Math.max(0.3, V.height), s2 = g.med ? s1 : fitCrown(CROWNS, sp, V, g.x, g.z, s1), turn = rnd(0, TAU), tint = [rnd(0.92, 1.04), rnd(0.94, 1.05), rnd(0.9, 1)]; // (med: sized and turned to its place already; v, a, t: which one of its kind, how it stands, its colour, as in Poway)
+    if (!s2 || !veg.add(sp, g.x, groundAt(g.x, g.z), g.z, g.a ?? turn, s2, vi, g.t || tint)) continue;
     if (g.s > 3.5 && TREE_H[sp] && sp !== 'scruboak') { const pr = { kind: 'tree', x: g.x, z: g.z, veg: [sp, veg.n(sp) - 1], vegObj: veg, alive: true }; addProp(pr); kit.props.push(pr); } }
   if (t.rs && t.rs.medians && GFX.id !== 'potato') { // the islands of its divided streets: dry gardens like the middle's, with the trees the region plants
     const inT = (x, z) => x >= t.x0 && x < t.x0 + 2000 && z >= t.z0 && z < t.z0 + 2000 && !inCorePhoto(x, z), mp = medianPlants(t.rs.medians.filter(m => m.L && m.gap), 5000, (x, z, h) => { const L = REGION_TREES[socalRegion(x, z, groundAt(x, z))].town; let q = h * L.reduce((s, e) => s + e[1], 0); for (const [k, w] of L) if ((q -= w) < 0) return k; return L[0][0]; });
@@ -6115,7 +6116,7 @@ const _gp = { y: 0, p: 0, r: 0 };
 // driving up it and off the lip launches the car like any crest. Few at a time, so the check is a short loop.
 const RAMPS = [];
 function rampH(x, z) { let h = -1e9; for (const r of RAMPS) { const dx = x - r.x, dz = z - r.z, u = dx * r.dx + dz * r.dz, w = -dx * r.dz + dz * r.dx; if (u >= 0 && u <= r.len && Math.abs(w) <= r.wid / 2) h = Math.max(h, r.y + r.h * (u / r.len)); } return h; }
-function gh(x, z, curY) { const h = heightAt(x, z), rh = RAMPS.length ? rampH(x, z) : -1e9, bh = typeof BUILDER !== 'undefined' && BUILDER ? BUILDER.surfaceAt(x, z, curY) : -1e9; return Math.max(h, rh, bh, STEPS.size ? stepAt(x, z, h, true) : -1e9); } // (a poured drive lies 8 cm over the lawn: cars stood in it up to the rims)
+function gh(x, z, curY) { const h = heightAt(x, z), rh = RAMPS.length ? rampH(x, z) : -1e9, bh = typeof BUILDER !== 'undefined' && BUILDER ? BUILDER.surfaceAt(x, z, curY) : -1e9; return Math.max(h, rh, bh, STEPS.size ? stepAt(x, z, h, true) : -1e9, TOWNSIDE ? TOWNSIDE.driveAt(x, z, HINT_Y === HINT_Y ? HINT_Y : h) : -1e9); } // (a poured drive lies 8 cm over the lawn: cars stood in it up to the rims)
 const rampMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, metalness: 0.2 });
 function addRamp(x, z, rot, o = {}) {
   const len = o.len || 16, wid = o.wid || 6.5, h = o.h || 4.2, dx = Math.sin(rot), dz = Math.cos(rot), y = heightAt(x, z) + 0.02;
@@ -8523,7 +8524,7 @@ function updateHold() {
   const H = worldHold; if (!H) return;
   const v = player.inCar, y = heightAt(H.x, H.z) + 2, b = OUTER.building, at = OUTER.preps.length + '|' + (b && b.k + b.work) + '|' + lazyQueue.length; if (at !== H.seen) { H.seen = at; H.at = performance.now(); }
   if (v) { v.pos.set(H.x, y, H.z); v.vel.set(0, 0); player.pos.copy(v.pos); } else { player.pos.set(H.x, y, H.z); player.air = 0; }
-  if (OUTER.builtAt(H.x, H.z) && areaBuilt(H.x, H.z, 150)) { worldHold = null; COVER.hide(); H.then(); }
+  if (OUTER.builtAt(H.x, H.z) && areaBuilt(H.x, H.z, 150) && (!TOWNSIDE || TOWNSIDE.up(H.x, H.z, 120) || performance.now() - (H.land ||= performance.now()) > 5000)) { worldHold = null; COVER.hide(); H.then(); } // (and what stands right there: it is set down once the ground is)
   else if (performance.now() - H.at > (OUTER.building || OUTER.preps.length || lazyJob ? HOLD_MAX : HOLD_MS)) {
     worldHold = null; COVER.hide(); player.pos.set(...H.from); player.air = 0; if (v) { v.pos.set(...H.from); settleCar(v); player.pos.copy(v.pos); }
     notify('That part of the map isn’t loading. You’re back where you were.', 'red', 5000);
@@ -10911,7 +10912,7 @@ function tick(rdt) {
   const f = focusPos(); visT -= rdt; if (visT <= 0) { visT = 0.5; updateChunkVisibility(f.x, f.z); } if (BKIT) BKIT.update(camera.position.x, camera.position.z, rdt); if (STREETS) STREETS.update(camera.position.x, camera.position.z); PROF.mark('chunkVis');
   if (bigTimer > 0) { bigTimer -= rdt; if (bigTimer <= 0) $('big').hidden = true; }
   updateSand(rdt); if (POWER) POWER.update(camera, renderer, nightAmount); if (STLIFE) STLIFE.LIFE.update(camera); if (FORE) FORE.update(rdt, camera.position); if (HARBOR) HARBOR.update(camera, nightAmount); if (TOWNSIDE) TOWNSIDE.update(rdt, camera.position, nightAmount); if (TRAILERS) TRAILERS.update(camera); PROF.mark('power+harbor');
-  { const t = performance.now() / 1000; if (LAMPS) LAMPS.day(nightAmount, t, Math.min(1, 0.12 + weather.fog * 0.8 + weather.haze * 0.35 + weather.rain * 0.4)); if (LAMPS) LAMPS.around(camera.position.x, camera.position.z, lampsNear, GFX.id === 'low' ? 22 : 42); if (LFIELD) { LFIELD.around(camera.position.x, camera.position.z); LFIELD.day(nightAmount); } ROOMS.tick(t); NIGHTL.update(camera, nightAmount, lampsNear, rdt, t, 0.25 + 0.75 * Math.max(0, Math.cos((clock.month - 8) / 6 * Math.PI)), (GARS && (S => S && GARS.lampsIn(S))(GARS.roomAt(camera.position.x, camera.position.z, camera.position.y))) || (HOMES && nightAmount > 0.35 ? HOMES.lampsIn(camera.position.x, camera.position.y, camera.position.z) : null)); } if (FLAGS) FLAGS.update(rdt, camera.position); if (AIRT) AIRT.update(dt, nightAmount, focusPos()); // street lamps' light, aircraft
+  { const t = performance.now() / 1000; if (LAMPS) LAMPS.day(nightAmount, t, Math.min(1, 0.12 + weather.fog * 0.8 + weather.haze * 0.35 + weather.rain * 0.4)); if (LAMPS) LAMPS.around(camera.position.x, camera.position.z, lampsNear, GFX.id === 'low' ? 22 : 42); if (LFIELD) { LFIELD.around(camera.position.x, camera.position.z); LFIELD.day(nightAmount); } ROOMS.tick(t); NIGHTL.update(camera, nightAmount, lampsNear, rdt, t, 0.25 + 0.75 * Math.max(0, Math.cos((clock.month - 8) / 6 * Math.PI)), (GARS && (S => S && GARS.lampsIn(S))(GARS.roomAt(camera.position.x, camera.position.z, camera.position.y))) || (HOMES && nightAmount > 0.35 ? HOMES.lampsIn(camera.position.x, camera.position.y, camera.position.z) : null) || (TOWNSIDE && nightAmount > 0.35 ? TOWNSIDE.lampsIn(camera.position.x, camera.position.y, camera.position.z) : null)); } if (FLAGS) FLAGS.update(rdt, camera.position); if (AIRT) AIRT.update(dt, nightAmount, focusPos()); // street lamps' light, aircraft
   repT += dt; if (repT > 30) { repT = 0; if (police.wanted === 0 && save.rep < 0) save.rep += 1; }
   saveT -= rdt; if (saveT <= 0) { saveT = 10; persist(); }
   if (online) netTick(rdt);
@@ -10962,8 +10963,8 @@ let GROUND_P = null, GROUND_IN = null; // (layGround)
   }
   progress('Building Poway High…'); if (phsCtx.K) await PHS.loadPHS(phsCtx); // PHS
   if (SURF && SURF.T.wear && GFX.id !== 'potato') { LFIELD = createLampField(THREE, scene, { wear: { value: SURF.T.wear.c }, night: SURF.U.uNight, time: LAMPS.U.uLampT }); const SL = PHS.state.lamps; if (SL) { LFIELD.add('jelly', SL.jelly); LFIELD.add('flood', SL.flood); for (const q of SL.pitches) LFIELD.pitch(q, heightAt, SL.flood); } }
-  if (SETKIT) TOWNSIDE = createTowns({ THREE, scene, K: SETKIT, ROOMS, heightAt, addPoly, polyCount: () => polys.length, polys: () => polys, dropPolys, who: townWho, sound: townSound, night: SURF.U.uNight, lamps: () => LFIELD, water: (x, z) => { const q = LAKE_LAND && LAKE_LAND.at(x, z); return q && q.L ? { d: q.d, y: q.L.y } : null; }, ready: (x, z) => inCorePhoto(x, z) || !OUTER.ready || !!OUTER.meshAt(x, z), more: () => ({ walk: SURF.side, sea: OUTER.seaLevel(), waves: WATER && WATER.waves, ...(COAST ? COAST.more() : null) }) });
-  if (KIT_REACH && WALLARR && SURF && SURF.T.wear) HOMES = createHomes({ THREE, scene, ROOMS, people: homePeople(), locks: homeLocks(), addPoly, polys, heightAt, block: k => theKit().geo(k) || theKit().geo('door6'), mat: () => HOME_MAT ||= blockMaterial({ value: SURF.T.wear.c }, SURF.U.uNight, LAMPS && LAMPS.U.uLampT), sound: doorSound });
+  if (SETKIT) TOWNSIDE = createTowns({ THREE, scene, K: SETKIT, ROOMS, heightAt, addPoly, polyCount: () => polys.length, polys: () => polys, dropPolys, who: townWho, sound: townSound, night: SURF.U.uNight, lamps: () => LFIELD, water: (x, z) => { const q = LAKE_LAND && LAKE_LAND.at(x, z); return q && q.L ? { d: q.d, y: q.L.y } : null; }, ready: groundWatch({ outer: () => OUTER, core: (x, z) => inCorePhoto(x, z), focus: focusPos, view: () => GFX.view }), hurry: () => !!worldHold, more: () => ({ walk: SURF.side, sea: OUTER.seaLevel(), waves: WATER && WATER.waves, ...(COAST ? COAST.more() : null) }) });
+  if (KIT_REACH && WALLARR && SURF && SURF.T.wear) HOMES = createHomes({ THREE, scene, ROOMS, compile: g => renderer.compileAsync(g, camera, scene), people: homePeople(), locks: homeLocks(), addPoly, polys, heightAt, block: k => theKit().geo(k) || theKit().geo('door6'), mat: () => HOME_MAT ||= blockMaterial({ value: SURF.T.wear.c }, SURF.U.uNight, LAMPS && LAMPS.U.uLampT), sound: doorSound });
   try { buildCampusFrontage(); } catch (e) { console.warn('[campus] frontage', e); }
   prepMapImages();
   pickSpawn(); plantFlagpoles(spawnPt);
@@ -11064,6 +11065,9 @@ async function loadLater() {
 // ---- the small things of the streets (src/world/streetkit.js, streetlife.js, streetplan.js): bins, hydrants, valve lids, mailboxes, AC
 // units, bus stops, what stands outside the shops and behind them, what's dropped in the gutter. STLIFE_Q: shop fronts built before they were ready
 let STLIFE = null; const STLIFE_Q = [];
+// is a tree somebody planted outside Poway (SETPLANTS: the towns' street trees) within r of (x, z)?
+let TRUNKS = null; function trunkAt(x, z, r) { if (!TRUNKS) { TRUNKS = new Map(); for (const g of SETPLANTS) if (g.by === 'h' && g.s > 2.5) { const k = Math.floor(g.x / 16) * 65536 + Math.floor(g.z / 16), L = TRUNKS.get(k); L ? L.push(g) : TRUNKS.set(k, [g]); } }
+  for (let a = Math.floor((x - r) / 16); a <= Math.floor((x + r) / 16); a++) for (let b = Math.floor((z - r) / 16); b <= Math.floor((z + r) / 16); b++) for (const g of TRUNKS.get(a * 65536 + b) || []) if ((g.x - x) ** 2 + (g.z - z) ** 2 < r * r) return true; return false; }
 const _slp = { x: 0, z: 0 };
 // the surface as it's drawn: a drive and a front walk are slabs 8 cm up, a lot's asphalt lies 3.5 cm on the ground
 const drawnAt = (x, z) => { const y = heightAt(x, z); return onDriveway(x, z) ? drapeAt(x, z) + 0.08 : inParkingLot(x, z) && !offLimits(x, z, 0.2) ? Math.max(y, drapeAt(x, z) + 0.035) : y; };
@@ -11075,7 +11079,7 @@ async function loadStreetLife() {
     ready: (x, z, s) => { let out = 1; for (const [a, b] of [[0, 0], [s, 0], [0, s], [s, s]]) if (!inCorePhoto(x + a, z + b)) { if (!OUTER.ready || !OUTER.builtAt(x + a, z + b)) return 0; out = 2; } return out; } });
   const shopNear = (x, z) => { for (const B of buildingsNear(x, z, 42)) if (B.style === STYLE.shop || B.style === STYLE.big) return true; return false; };
   const PLAN = planStreets(LIFE, { edges, edgePos, ROADS, BLD, trade: B => (B.style === STYLE.shop || B.style === STYLE.big) && !B.canopy && !PHS.phsSkip(B.cx, B.cz), lots: PARK ? PARK.lots : [], kitSpots, shopNear, nearSignal, signOk, offLimits, onDriveway, inside: ROAD_FIT.inside, inMed, nearestEdge, zone: zoneHere, outer: (x, z) => !inCorePhoto(x, z), roadsAt: (x, z) => { if (inCorePhoto(x, z)) return ROADS; for (const t of OUTER.tiles.values()) if (x >= t.x0 && x < t.x0 + 2000 && z >= t.z0 && z < t.z0 + 2000) return t.rs; return null; }, mess: townMess, things: townThings(), stands: townStands().filter(p => !inCorePhoto(p[0], p[1])),
-    blocked: (x, z, r) => { _slp.x = x; _slp.z = z; return !!collideCircle(_slp, r, true); }, poles: (x0, z0) => poles.get(Math.floor(x0 / 48 + 0.01) * 65536 + Math.floor(z0 / 48 + 0.01)) || [],
+    trunk: trunkAt, blocked: (x, z, r) => { _slp.x = x; _slp.z = z; return !!collideCircle(_slp, r, true); }, poles: (x0, z0) => poles.get(Math.floor(x0 / 48 + 0.01) * 65536 + Math.floor(z0 / 48 + 0.01)) || [],
     porch: B => { const Y = B.yard, q = Y.stoop; if (!q || B.gone) return null; const st = Y.steps !== undefined ? Y.steps : frontSteps(B); return st ? st.fy + 0.022 : Math.max(drapeAt(q[0][0], q[0][1]), drapeAt(q[1][0], q[1][1]), drapeAt((q[0][0] + q[2][0]) / 2, (q[0][1] + q[2][1]) / 2)) + 0.172; } });
   LIFE.solid((P, y0, y1) => addPoly(P, y0, y1), i => dropPolys([i, i + 1]), i => !!polys[i].gone); for (const b of STLIFE_Q.splice(0)) PLAN.store(b); for (const q of townThings()) LIFE.put(...q); LIFE.warm(camera.position.x, camera.position.z); LIFE.update(camera); await showCompiled(sceneSince(before));
   STLIFE = { LIFE, PLAN, KIT }; console.info('[street things]', JSON.stringify(PLAN.counts()), KIT.names.length, 'kinds');

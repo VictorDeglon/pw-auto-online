@@ -10,7 +10,7 @@ The names are the map's (OpenStreetMap, © its contributors, ODbL); the game's o
 
 | | Places | By hand | By the system | As something else | Not yet |
 |---|---|---|---|---|---|
-| Inside the city of Poway | 423 | 4 | 404 | 7 | 8 |
+| Inside the city of Poway | 423 | 5 | 403 | 7 | 8 |
 | Round it | 567 | 0 | 531 | 19 | 17 |
 
 198 more are outdoors (parks, courses, parking, memorials) and not listed.
@@ -248,7 +248,7 @@ How much a place is seen: the streets within 180 m of it, the big ones counting 
 | 212 | Kingdom Hall | place of worship | by the system | light a candle, sit a while | 1138, 476 |
 | 213 | Boot Barn | clothes | by the system | new clothes | -59, 234 |
 | 214 | Shell | fuel | by the system | buy food | -608, 423 |
-| 215 | Poway Sheriff Station | police | by the system | pay fines, deliveries | -1059, 534 |
+| 215 | Poway Sheriff Station | police | **by hand** | the lobby, its counter, a report room and an interview room, laid out as such stations are; the outside after the aerial | -1059, 534 |
 | 216 | All star glass | car repair | by the system | work an hour, have your car seen to, deliveries | -2191, 719 |
 | 217 | AT&T | mobile phone | by the system | a new number | -2971, 932 |
 | 218 | Trinity Baptist Church | place of worship | by the system | light a candle, sit a while | 1355, 454 |

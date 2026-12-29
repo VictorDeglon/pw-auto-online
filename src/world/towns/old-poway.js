@@ -10,7 +10,7 @@ import { hall, bandstand, plaza, museum, parking, nelson, porter, pottery, walks
 import { mercantile, rowN, rowS, packing, clinic, lot } from './old-poway/midland.js';
 import { libraryRoom } from './old-poway/libraryroom.js';
 import { canopy } from './old-poway/librarycourt.js';
-import { library, sheriff, fire, centre, pool, courts } from './old-poway/civic.js';
+import { library, sheriff, fire, pool, courts } from './old-poway/civic.js';
 import { cityHall } from './old-poway/cityhall.js';
 import { court } from './old-poway/citycourt.js';
 import { councilRoom } from './old-poway/councilroom.js';
@@ -19,6 +19,7 @@ import { commCenter } from './old-poway/commcenter.js';
 import { ballroom } from './old-poway/ballroom.js';
 import { commLobby, mirrorRoom } from './old-poway/commrooms.js';
 import { cinemaRoom, DUG as CINEMA } from './old-poway/cinema.js';
+import { sheriffRoom } from './old-poway/sheriffroom.js';
 import { insides } from './ring/inside.js';
 import { beds } from './old-poway/beds.js';
 import { atLibrary, atCityHall, atSheriff, atFire } from './old-poway/people.js';
@@ -55,7 +56,7 @@ const PLACES = [{ id: 'depot', x: -126.2, z: -1074.7, r: 260, near: 330, build: 
     { id: 'lantern-chapel', x: -491, z: -32, r: 420, near: 440, build: C => raise(C, 'lantern-chapel', [SIDE.lanternChapel], { near: 60, main: 180 }) }, { id: 'quail-school', x: -37, z: -86, r: 420, near: 440, build: C => raise(C, 'quail-school', [SIDE.quailSchool], { near: 60, main: 180 }) }, { id: 'canyon-light', x: 1046, z: 199, r: 420, near: 440, build: C => raise(C, 'canyon-light', [SIDE.canyonLight], { near: 70, main: 200 }) }, { id: 'hill-grace', x: 1137, z: 475, r: 420, near: 440, build: C => raise(C, 'hill-grace', [SIDE.hillGrace], { near: 60, main: 180 }) }, { id: 'open-door', x: 1343, z: 454, r: 420, near: 440, build: C => raise(C, 'open-door', [SIDE.openDoor], { near: 65, main: 190 }) },
     { id: 'cottages', x: -73, z: -1287, r: 420, near: 440, build: C => raise(C, 'cottages', [cottages], { near: 65, main: 190 }) },
     { id: 'lot', x: -74, z: -1082, r: 220, near: 260, build: C => raise(C, 'lot', [lot], { near: 80, main: 220 }) },
-    place('library', -1013, 445, 480, [library, P => beds(P, 'library'), atLibrary, (P, C) => { canopy(C); libraryRoom(C, C.libraryFloor, C.libraryMass); }], 70, 210), place('sheriff', -1050, 535, 460, [sheriff, P => beds(P, 'sheriff'), atSheriff], 70, 200), place('city-hall', -700, 655, 460, [cityHall, court, P => beds(P, 'city-hall'), atCityHall, (P, C) => insides(C, [councilRoom(C.councilFloor, C.councilMass), officesRoom(C.officeFloor, C.officeMass)])], 70, 200), place('fire', -588, 630, 440, P => { fire(P); atFire(P); }, 70, 190),
+    place('library', -1013, 445, 480, [library, P => beds(P, 'library'), atLibrary, (P, C) => { canopy(C); libraryRoom(C, C.libraryFloor, C.libraryMass); }], 70, 210), place('sheriff', -1050, 535, 460, [sheriff, P => beds(P, 'sheriff'), atSheriff, (P, C) => insides(C, [sheriffRoom(C.sheriffFloor, C.sheriffMass)])], 70, 200), place('city-hall', -700, 655, 460, [cityHall, court, P => beds(P, 'city-hall'), atCityHall, (P, C) => insides(C, [councilRoom(C.councilFloor, C.councilMass), officesRoom(C.officeFloor, C.officeMass)])], 70, 200), place('fire', -588, 630, 440, P => { fire(P); atFire(P); }, 70, 190),
     place('centre', -1226, 714, 440, [commCenter, P => beds(P, 'centre'), (P, C) => insides(C, [commLobby(C.commFloor, C.commFront), ballroom(C.commFloor, C.commHall), mirrorRoom(C.commFloor, C.commWest)])], 75, 200), place('pool', -1300, 762, 400, P => dug() ? swimCenter(P) : pool(P), 80, 200), place('courts', -1262, 646, 300, courts, 80, 300), place('skate', -1136, 545, 400, P => dug() && skatePark(P), 75, 200), place('playground', -1331, 620, 380, playground, 48, 170), place('picnic', -1286, 582, 380, picnic, 40, 160), place('hoops', -1327.5, 578, 380, hoops, 40, 160), place('park-walks', -1318, 612, 340, parkWalks, 70, 200), place('park-wells', -1200, 645, 340, parkWells, 90, 240), place('skate-houses', -1160, 566, 420, skateHouses, 60, 180),
     // Poway Road, west to east
     place('west', -2998, 911, 460, west, 60, 190, 30), place('west-b', -2940, 925, 460, westB, 65, 190), place('west-signs', -2985, 960, 420, westLot, 90, 420), place('yard', -2828, 846, 460, yard, 60, 190), place('village', -2895, 1003, 460, village, 60, 190),

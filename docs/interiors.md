@@ -14,8 +14,8 @@ Matched against it on 29 December 2026: 884 named places in and round Poway, lai
 | Center for the Performing Arts | `src/campus` | real rooms: lobby, house, stage, scene shop | the same |
 | City hall: the council's chamber, the offices' hall and counters | `towns/old-poway` | shell | **real rooms, real fronts, the court between** (29 December 2026) |
 | Community center | `towns/old-poway` | shell | next |
-| Sheriff's station | `towns/old-poway` | shell, a porch with glass doors | later: its lobby |
-| Fire station 1 | `towns/old-poway` | shell | later: its bays and lobby |
+| Sheriff's station | `towns/old-poway` | shell, a porch with glass doors | **front, porch and planted court; lobby, report room, interview room, their layout guessed** (29 December 2026) |
+| Fire station 1 | `towns/old-poway` | shell, and a wrong one: the aerial shows its bays opening east on Community Road (and west to the yard), no tower | next: turned round, its bays and lobby |
 | Post office, the small theater on Poway Road, the ten-screen cinema on Community Road, heritage museum | | not checked yet | |
 
 ## Businesses
@@ -47,6 +47,18 @@ The council's chamber follows its photograph: five bays, low aisles, cloth panel
 **Guessed**, because no plan or photograph of them is public: the council's lobby and side room, and everything inside the offices (a hall under the middle roof the aerial shows, development services on one side of it, customer services on the other, as such buildings are laid out). Upstairs is staff's and can't be reached.
 What is different on purpose: the real fronts carry people's names, ours say CITY OFFICES and CITY COUNCIL CHAMBERS; the figure in the court is our own (someone letting a dove go), as are the seal, the notices and the pictures.
 `cityplan.js` holds the measures both the shells and the rooms are built from. `publicroom.js` is what the public buildings' rooms share: walls with arches, timber hips, tiled ceilings, slate, hinged doors.
+
+## The sheriff's station: what it was measured from
+
+| What | From |
+|---|---|
+| Outline, roofs, porch between two wings, planted court, carport, walled yard | USGS/USDA aerial photograph (public domain) |
+| That interview rooms open off a main one, that there is a holding area | the county's yearly inspection reports, 2015 to 2023 (sdcourt.ca.gov) |
+
+**Guessed**, because no plan or photograph of it is public: everything inside. A public lobby, a counter behind glass with records at work beyond it, a room for reports and one for interviews, as published guides for such stations have them. The rest is staff's and can't be reached.
+The story uses its front and the yard behind it (`src/story/places.js`: `sheriff`, `impound`): both stay open.
+What can be done there: give the room a `trade` in its list (`publicroom.js` hands it on with the rest `errands.js` asks for) and mark the counter with `K.spot('civic', x, z)` on the public's side. A `K.till` has its far side, where the clerk stands (`staff.js`), at its own +z: `ringinside.mjs` says so when somebody would stand among the public, or can't get to a spot.
+A near window of the shell (`P.win`) builds a little box of a room behind its pane, which doesn't fold away when the real room opens: give it `nook: 0`.
 
 ## The camera in narrow places
 
@@ -85,6 +97,8 @@ To see and check one, each under a minute, one at a time:
 
 - `node tools/world/places.mjs --at x,z`: the building there, its door and its room. `--doors church`: every door of a kind.
 - `node tools/world/places.mjs --walk church,flat 3`: walks into three of each, through the door, to every counter and spot, and out again.
+- A flat's front door may be locked, by the same rule as a house's (`src/world/homes/locks.js`: who is up, the hour, the day). Hold E to pick it; from inside it always opens. `LOCKS=1 node tools/world/places.mjs --walk flat 8` tries that; a script that walks in by itself opens it first with `HOMES.locks.pick(R, 'front')`, as `tools/world/doorwalk.js` does.
+- `uOn` in `src/world/roommat.js` says which lamps' own faces are lit (x: on the ceiling and behind drawn curtains, y: standing about). It is 1, 1 unless somebody sets it; only homes do.
 - `node --no-warnings tools/world/roomgl.mjs --out DIR clinic:14x18`: a picture of such a room.
 - `node tools/world/errandcheck.mjs`: every errand tried once.
 
@@ -92,3 +106,5 @@ To see and check one, each under a minute, one at a time:
 
 - `node --no-warnings tools/world/towns/ringinside.mjs '^library$' --town old-poway` walks it (about ten seconds): every spot of floor you can get to, walls that let you through, things you see but walk into, things that stop you unseen, the camera behind you. `MAP=plan.png` in front draws it from above.
 - `node --no-warnings tools/world/towns/ringgl.mjs library --town old-poway --near 1 --walk --out DIR a:34,1.7,-1,17,2,-4,10.5,70 b@POWAY_LIBRARY:21.6,1.65,2.8,21.6,2.9,30,10.5,75` draws it, `b` in the room's own metres.
+
+Curtains, tied back, drawn or stirred, are one mesh to a room, folded in the shader from how much cloth there is and how far it is drawn (`src/world/homes/curtains.js`); `node tools/world/homegl.mjs twin x,z --out DIR a:0:1:sun b:1:0.5:near` draws a house's windows in the game's shaders (20 s, 1.7 GB) and says how far they swing.
