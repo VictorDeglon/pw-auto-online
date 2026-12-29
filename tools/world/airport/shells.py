@@ -41,6 +41,7 @@ for t in ('t1', 't2'):
                     u, v = sorted((l.project(p), l.project(q)))
                     if v - u > .3: iv.append([u, v, s['h'][1]])
             dd = [[l.project(p), w, k, i] for p, w, k, i in D if p.distance(l) < .6 and 0 < l.project(p) < n]
+            dd += [[l.project(p) if 0 < l.project(p) < n else (p.x - a[0]) * d[0] + (p.y - a[1]) * d[1], w, 'cut', i] for p, w, k, i in D if abs((p.x - a[0]) * d[1] - (p.y - a[1]) * d[0]) < .7 and (-w / 2 < (p.x - a[0]) * d[0] + (p.y - a[1]) * d[1] <= 0 or n <= (p.x - a[0]) * d[0] + (p.y - a[1]) * d[1] < n + w / 2) and n > .6]    # (a door on the corner of two walls opens both)
             for q in dd:
                 if not any(u <= q[0] <= v for u, v, _ in iv): iv.append([max(0, q[0] - q[1] / 2 - .4), min(n, q[0] + q[1] / 2 + .4), 3.3])
             cut = sorted({0, n, *(x for u, v, _ in iv for x in (u, v))}); run = []
@@ -50,8 +51,8 @@ for t in ('t1', 't2'):
                 if run and run[-1][2] == g and not any(abs(q[0] - u) < 1e-6 for q in dd): run[-1][1] = v
                 else: run.append([u, v, g])
             m = Point(l.interpolate(n / 2).x - d[1] * .4, l.interpolate(n / 2).y + d[0] * .4); top = 5.55 if L == 0 else high(m); outer = L == 1 and t == 't1' and terr.buffer(.3).contains(l)
-            for u, v, g in run: p, q = l.interpolate(u), l.interpolate(v); walls.append([L, g, *(round(x, 2) for x in (p.x, p.y, q.x, q.y)), 0, top, zi(l.interpolate((u + v) / 2)), [[round(x[0] - u, 2), *x[1:]] for x in dd if u <= x[0] <= v]])
-        nd = sum(len(w[9]) for w in walls if w[0] == L); nd != len(D) and print([(round(q.x, 1), round(q.y, 1), k, i, round(q.distance(reg.exterior), 2), [round(float(v), 1) for v in UV((q.x, q.y))]) for q, w, k, i in D if q.distance(reg.exterior) > .5], 'terrace', [round(v) for v in terr.bounds] if not terr.is_empty else ''); assert nd == len(D), (t, L, 'doors placed', nd, 'of', len(D))
+            for u, v, g in run: p, q = l.interpolate(u), l.interpolate(v); walls.append([L, g, *(round(x, 2) for x in (p.x, p.y, q.x, q.y)), 0, top, zi(l.interpolate((u + v) / 2)), [[round(x[0] - u, 2), *x[1:]] for x in dd if u <= x[0] <= v or x[2] == 'cut' and x[0] + x[1] / 2 > u and x[0] - x[1] / 2 < v]])
+        nd = sum(d[2] != 'cut' for w in walls if w[0] == L for d in w[9]); nd != len(D) and print([(round(q.x, 1), round(q.y, 1), k, i, round(q.distance(reg.exterior), 2), [round(float(v), 1) for v in UV((q.x, q.y))]) for q, w, k, i in D if q.distance(reg.exterior) > .5], 'terrace', [round(v) for v in terr.bounds] if not terr.is_empty else ''); assert nd == len(D), (t, L, 'doors placed', nd, 'of', len(D))
     if t == 't1':
         for l in M.lines(shapely.line_merge(terr.boundary.difference(body.buffer(.12)))):
             for a, b in zip(l.coords, l.coords[1:]):

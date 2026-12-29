@@ -37,6 +37,13 @@ def main(M, DRAW, ONLY=('t1', 't2')):
             if L == 0: curb = [P(u, 368) for u in ((965.3, 1037.7, 1068, 1105, 1160.8, 1185.3))] if T == 't1' else [n['p'] for n in M.N if n['t'].get('entrance') == 'main' and '0' in (n['t'].get('level') or '').split(';') and -15945 < n['p'][0] < -15100]
             else: curb = [P(966, 368), P(1160.8, 368)] if T == 't1' else [(-15787.9, 25254.9), (-15527.0, 25253.8)]
             gates = [(k, p) for k, p in GN.items() if (len(k) == 3) == (T == 't1')] if L else []
+            def split(w):                                                          # a straight wall that is the building's front for a part of its length only
+                l = LineString(w[:2]); near = l.intersection(edge.buffer(.2)); out = []
+                if w[3] >= 0 or near.is_empty or near.length > l.length - .5: return [w]
+                for q in parts_of(near) + parts_of(l.difference(edge.buffer(.2))):
+                    u, v = sorted((l.project(Point(q.coords[0])), l.project(Point(q.coords[-1])))); v - u > .05 and out.append([tuple(l.interpolate(u).coords[0]), tuple(l.interpolate(v).coords[0]), *w[2:]])
+                return out
+            parts_of = lambda g: [q for q in getattr(g, 'geoms', [g]) if q.geom_type == 'LineString' and not q.is_empty]; walls = [p for w in walls for p in split(w)]
             FW = [w for w in walls if w[3] < 0 and edge.distance(Point((w[0][0] + w[1][0]) / 2, (w[0][1] + w[1][1]) / 2)) < .2]
             def on_front(p, w, near):
                 best = None
@@ -228,7 +235,7 @@ def main(M, DRAW, ONLY=('t1', 't2')):
                     for t in shapely.constrained_delaunay_triangles(q.simplify(.01)).geoms:
                         if t.area > 1e-3: c = list(t.exterior.coords)[:3]; s = (c[1][0] - c[0][0]) * (c[2][1] - c[0][1]) - (c[1][1] - c[0][1]) * (c[2][0] - c[0][0]); tri += [v for p in (c if s < 0 else [c[0], c[2], c[1]]) for v in p]
                 fl.append({'k': r[0], 'n': nm[i], 'h': H[i], 'id': r[2] if isinstance(r[2], str) else 0, 'f': [round(v * 100) for v in np.array(tri).reshape(-1, 2).__sub__((-15200, 25200)).ravel()]})
-            res['levels'].append({'spaces': fl, 'segs': segs, 'items': items, 'hang': hang, 'doors': doors, 'out': [[round(x, 2), round(z, 2)] for x, z in M.OUT[T].exterior.coords[:-1]], 'floor': [[[round(x, 2), round(z, 2)] for x, z in q.simplify(.02).exterior.coords[:-1]] for q in parts(walk[L].difference(hollow))], 'holes': [[[round(x, 2), round(z, 2)] for x, z in h.simplify(.02).coords[:-1]] for q in parts(walk[L].difference(hollow)) for h in q.interiors]})
+            res['levels'].append({'spaces': fl, 'segs': segs, 'items': items, 'hang': hang, 'doors': doors, 'out': [[round(x, 2), round(z, 2)] for x, z in M.OUT[T].exterior.coords[:-1]], 'floor': [[[round(x, 2), round(z, 2)] for x, z in q.buffer(.14, join_style='mitre').simplify(.02).exterior.coords[:-1]] for q in parts(walk[L].difference(hollow))], 'holes': [[[round(x, 2), round(z, 2)] for x, z in h.simplify(.02).coords[:-1]] for q in parts(walk[L].difference(hollow)) for h in q.interiors]})
             print(T, L, 'spaces', len(reg), 'walls', len(segs), 'items', len(items), 'signs', len(hang), 'doors', len(doors))
         reach(T, F, S, LI, FE, M)
         if DRAW: draw(T, F, S, LI, HO, DRAW)

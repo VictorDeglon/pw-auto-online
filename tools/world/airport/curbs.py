@@ -18,7 +18,7 @@ F2 = touch(clean(box(-15958, 25236, -15440, 25284).difference(U([T2, FENCE, LOW]
 # ---- at the upper one: the curb itself, the bridges to the doors
 S1 = clean(R(893.6, 1168.4, 391.6, 424).difference(HIGHC)); S1 = max(parts(S1), key=lambda q: q.area); B1 = [R(963.4, 968.6, 367.75, 391.7), R(1158.2, 1163.4, 367.75, 391.7)]
 C2 = way(485854395); S2 = clean(U([C2, box(-15792, 25283, -15487, 25297)]).difference(HIGHC)); S2 = max(parts(S2), key=lambda q: q.area)
-B2 = [U([box(-15790.6, 25245, -15785.4, 25270)]).difference(T2), U([box(-15529.6, 25245, -15524.4, 25275)]).difference(T2)]
+B2 = [U([box(-15788.1, 25245, -15782.9, 25270)]).difference(T2), U([box(-15529.6, 25245, -15524.4, 25275)]).difference(T2)]
 B2 = [max(parts(b), key=lambda q: q.area) for b in B2]
 DECK = {'t1': [S1, B1], 't2': [S2, B2]}; GAR = {'t1': Polygon(next(w for w in ways() if w['id'] == 19366345)['p']).buffer(0), 't2': Polygon(next(w for w in ways() if w['id'] == 19433331)['p']).buffer(0)}
 for t in DECK: 
