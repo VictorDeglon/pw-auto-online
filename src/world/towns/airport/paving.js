@@ -14,7 +14,7 @@ float aN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
 vec3 aD(sampler2D t, vec2 u) { vec3 c = texture2D(t, u).rgb, m = textureLod(t, u, 9.0).rgb; return c / max(dot(m, vec3(0.2126, 0.7152, 0.0722)), 0.02); }
 float aL(float x, float w, float px) { float d = abs(fract(x) - 0.5); return (1.0 - smoothstep(w, w + px, 0.5 - d)) * clamp(w * 2.0 / max(px, 1e-4), 0.0, 1.0); }`)
       .replace('#include <map_fragment>', `
-{ vec2 p = vW, q = p - uRw.xy, r = vec2(dot(q, uRw.zw), dot(q, vec2(-uRw.w, uRw.z))); float k = floor(vK + 0.5), px = max(length(dFdx(p)), length(dFdy(p)));
+{ vec2 p = vW, q = p - uRw.xy, r = vec2(dot(q, uRw.zw), dot(q, vec2(-uRw.w, uRw.z))); float k = floor(vK + 0.5), px = max(max(length(dFdx(p)), length(dFdy(p))), 0.002);
   float big = aN(p / 61.0) * 0.6 + aN(p / 17.0) * 0.4, mid = aN(p / 5.3), fine = aN(p / 1.1); vec3 c;
   bool conc = k < 0.5 || k > 7.5, soil = k > 3.5 && k < 4.5;
   if (conc) { vec2 s = r / 7.62, id = floor(s); c = vec3(0.475, 0.45, 0.4) * mix(vec3(1.0), aD(tQ, p / 2.6), 0.8) * (0.9 + 0.17 * aH(id)) * (0.86 + 0.26 * big);
@@ -25,7 +25,7 @@ float aL(float x, float w, float px) { float d = abs(fract(x) - 0.5); return (1.
     c *= mix(vec3(1.0), aD(map, p / 3.0), 0.85) * (0.82 + 0.34 * big);
     if (k > 2.5 && k < 3.5) c = mix(c, vec3(0.15, 0.142, 0.13) * (0.8 + 0.4 * fine), 0.62 * smoothstep(0.55, 0.85, mid * 0.55 + big * 0.5)); /* the green wears through to the asphalt */
     else if (k > 5.5 && k < 6.5) c *= 1.0 - 0.45 * max(aL(r.x / 1.22, 0.012, px / 1.22), aL(r.y / 1.22, 0.012, px / 1.22)); /* crushable blocks */
-    else { float a = aL(r.y / 3.81 + 0.02 * aN(vec2(r.x / 9.0, 3.0)), 0.006, px / 3.81); c *= 1.0 - 0.28 * a; /* the paver's lanes */ float n = abs(aN(p / 8.7 + aN(p / 2.1) * 0.35) - 0.5), w = fwidth(n); c = mix(c, vec3(0.035), 0.75 * (1.0 - smoothstep(0.006, 0.006 + w, n)) * clamp(0.012 / max(w, 1e-4), 0.0, 1.0) * step(0.46, aN(p / 71.0 + 4.0)) * step(1.5, k)); } } /* cracks sealed with tar */
+    else { float a = aL(r.y / 3.81 + 0.02 * aN(vec2(r.x / 9.0, 3.0)), 0.006, px / 3.81); c *= 1.0 - 0.28 * a; /* the paver's lanes */ float n = abs(aN(p / 8.7 + aN(p / 2.1) * 0.35) - 0.5), g = max(length(vec2(dFdx(n), dFdy(n))) / px, 0.02), w = n / g; /* metres from the crack's middle: a hand wide, however it runs */ c = mix(c, vec3(0.05), 0.6 * (1.0 - smoothstep(0.035, 0.035 + px, w)) * clamp(0.07 / px, 0.0, 1.0) * step(0.46, aN(p / 71.0 + 4.0)) * step(1.5, k)); } } /* cracks sealed with tar */
   if ((k > 0.5 && k < 1.5) || k > 7.5) { float w = exp(-pow((r.x + ${(RW.half - 304.8 - 420).toFixed(1)}) / 300.0, 2.0)) * 0.7 + exp(-pow((r.x - ${(RW.half - 551.7 - 420).toFixed(1)}) / 330.0, 2.0)), v = abs(r.y), t = exp(-pow((v - 3.4) / 3.0, 2.0)) * (0.55 + 0.75 * aN(vec2(r.x / 90.0, r.y * 1.9))); c = mix(c, vec3(0.022, 0.022, 0.024), clamp(w * t, 0.0, 0.88)); /* rubber */ c *= 1.0 - 0.18 * exp(-pow((v - 3.6) / 2.2, 2.0)); }
   diffuseColor.rgb *= c; }`); };
   return lit(m); }
