@@ -5,9 +5,11 @@
 //   36-40  the same step, the same back: on his heels to the range's door ("when I walk right in")     40-48  "wait, wait, wait": the lane, the gun round his finger     48 49 50  "one, two, three": three rounds     50-56  smoke off the barrel, a finger to his hat
 //   56-64  the drop: a man in a dark suit, his glasses, his car       64-66  away       66-73  along the sea       73-80  the sign where Poway begins, and into it; at 80 the song stops and the game is there
 export const BPM = 138, BEATS = 80, at = k => k * 60 / BPM, beatAt = t => t * BPM / 60, SHOTS = [48, 49, 50];
-export const SCENES = { picture: [0, 16.3], chase: [16.3, 36], range: [36, 56], lot: [56, 66], sign: [66, 80] };
+export const SCENES = { picture: [0, 16.3], chase: [16.3, 40], range: [36, 56], lot: [56, 66], sign: [66, 80] };
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, hermite = (K, k) => { if (k <= K[0][0]) return [K[0][1], 0]; const n = K.length - 1; if (k >= K[n][0]) return [K[n][1], 0]; let i = 0; while (K[i + 1][0] <= k) i++; const m = j => j <= 0 || j >= n || (K[j + 1][1] - K[j][1]) * (K[j][1] - K[j - 1][1]) <= 0 ? 0 : ((K[j + 1][1] - K[j][1]) / (K[j + 1][0] - K[j][0]) + (K[j][1] - K[j - 1][1]) / (K[j][0] - K[j - 1][0])) / 2, h = K[i + 1][0] - K[i][0], t = (k - K[i][0]) / h, a = K[i][1], b = K[i + 1][1], p = m(i) * h, q = m(i + 1) * h, t2 = t * t, t3 = t2 * t; return [(2 * t3 - 3 * t2 + 1) * a + (t3 - 2 * t2 + t) * p + (3 * t2 - 2 * t3) * b + (t3 - t2) * q, ((6 * t2 - 6 * t) * a + (3 * t2 - 4 * t + 1) * p + (6 * t - 6 * t2) * b + (3 * t2 - 2 * t) * q) / h]; };
 export { hermite };
+// Between the shot behind the car and the one before it the street's own clock goes back four beats: the same stretch once more, from the front. world(t): what time it is in the street when the film has run t seconds
+export const CUT = 22, AGAIN = 4, world = t => t < at(CUT) - 1e-6 ? t : t - at(AGAIN);
 // ---- who drives where. speed: [[beat, m/s], ...]; off: [[beat, metres right of the road's middle], ...]; s0: metres down the road at beat 16; back: comes the other way; meet: the beat the first car is beside it (s0 follows from that); gap: how far behind the first car
 const T = k => 16.3 + (k - 3.1) * 1.36, E = 40;
 export const RUN = {
