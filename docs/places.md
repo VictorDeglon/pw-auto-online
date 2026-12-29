@@ -10,8 +10,8 @@ The names are the map's (OpenStreetMap, © its contributors, ODbL); the game's o
 
 | | Places | By hand | By the system | As something else | Not yet |
 |---|---|---|---|---|---|
-| Inside the city of Poway | 423 | 2 | 396 | 16 | 9 |
-| Round it | 567 | 0 | 486 | 55 | 26 |
+| Inside the city of Poway | 423 | 2 | 404 | 8 | 9 |
+| Round it | 567 | 0 | 504 | 37 | 26 |
 
 198 more are outdoors (parks, courses, parking, memorials) and not listed.
 
@@ -151,7 +151,7 @@ How much a place is seen: the streets within 180 m of it, the big ones counting 
 | 115 | Poway Powersports | motorcycle | by the system | new clothes | 997, 336 |
 | 116 | Ogden Cleaners | dry cleaning | by the system | change your jacket | -251, 529 |
 | 117 | AO Nails & Lashes | beauty | by the system | a manicure | 8, 312 |
-| 118 | Poway Animal Hospital | veterinary | opens as something else | its building opens as mexican | -2915, 1041 |
+| 118 | Poway Animal Hospital | veterinary | by the system | get patched up | -2915, 1041 |
 | 119 | Rocket | convenience | by the system | buy food | -2404, 846 |
 | 120 | Tutoring Club | prep school | by the system | help out | -1026, 314 |
 | 121 | Jersey Mike's Subs | fast food | by the system | eat | -2491, -2543 |
@@ -173,7 +173,7 @@ How much a place is seen: the streets within 180 m of it, the big ones counting 
 | 137 | Floaties Swim School | sports centre | by the system | work out | -963, 333 |
 | 138 | Sunshine Salong & Spa | beauty | by the system | change your looks | -1023, 309 |
 | 139 | Advanced Care Veterinary Hospital | veterinary | by the system | get patched up | -2430, 928 |
-| 140 | (a dentist) | dentist | by the system | get patched up | -496, 21 |
+| 140 | (a dentist) | dentist | opens as something else | its building opens as counter | -496, 21 |
 | 141 | Benni's Salon | hairdresser | by the system | change your looks | -3050, 932 |
 | 142 | Jiffy Lube | car repair | by the system | work an hour, have your car seen to, deliveries | -494, 634 |
 | 143 | Silverado Liquor & Cigar | alcohol | by the system | buy a drink | -2496, -2529 |
@@ -192,7 +192,7 @@ How much a place is seen: the streets within 180 m of it, the big ones counting 
 | 156 | PW Mart | alcohol | by the system | buy a drink | -2612, 1078 |
 | 157 | Thai Ladle | restaurant | by the system | eat | -3043, 929 |
 | 158 | Ross | department store | by the system | new clothes | -87, 223 |
-| 159 | Monique's Skin & Hair Salon | hairdresser | opens as something else | its building opens as retail | -2388, -2387 |
+| 159 | Monique's Skin & Hair Salon | hairdresser | by the system | change your looks | -2388, -2387 |
 | 160 | Jersey Mike's Subs | fast food | by the system | eat | -719, 438 |
 | 161 | Mainstream Bar & Grill | restaurant | by the system | eat | -571, 528 |
 | 162 | Friends of the Poway Library Bookstore | books | opens as something else | its building opens as counter | -1001, 458 |
@@ -200,7 +200,7 @@ How much a place is seen: the streets within 180 m of it, the big ones counting 
 | 164 | AutoZone | car parts | by the system | new clothes | -573, 487 |
 | 165 | Ace Tutoring | prep school | by the system | help out | -2423, -2438 |
 | 166 | Poway Smoke Shop | tobacco | by the system | buy a drink | -302, 308 |
-| 167 | Poway DMV | government | opens as something else | its building opens as clinic | -469, 17 |
+| 167 | Poway DMV | government | by the system | pay fines, deliveries | -469, 17 |
 | 168 | Brigantine | restaurant | by the system | eat | -490, 444 |
 | 169 | Marines | government | by the system | pay fines, deliveries | -3037, 926 |
 | 170 | Hampton Inn & Suites | hotel | by the system | sleep | 644, 2339 |
@@ -216,7 +216,7 @@ How much a place is seen: the streets within 180 m of it, the big ones counting 
 | 180 | Twin Peaks Cleaners | dry cleaning | by the system | change your jacket | -2434, -2451 |
 | 181 | Eversun | beauty | by the system | change your looks | -2983, 937 |
 | 182 | Ichizen Sushi and Japanese Cuisine | restaurant | by the system | eat | -719, 447 |
-| 183 | (an audiologist) | audiologist | opens as something else | its building opens as retail | -2393, -2384 |
+| 183 | (an audiologist) | audiologist | by the system | get patched up | -2393, -2384 |
 | 184 | Lynch Dance Institute | dancing school | by the system | take a class | -2890, 1030 |
 | 185 | La Michoacana | ice cream | by the system | eat | -306, 308 |
 | 186 | Costco Gasoline | fuel | by the system | buy food | -107, 2642 |
@@ -246,7 +246,7 @@ How much a place is seen: the streets within 180 m of it, the big ones counting 
 | 210 | Harney | restaurant | by the system | eat | -2900, 975 |
 | 211 | Poway Post Office | post office | by the system | pay fines, deliveries | -217, 226 |
 | 212 | Kingdom Hall | place of worship | by the system | light a candle, sit a while | 1138, 476 |
-| 213 | Boot Barn | clothes | opens as something else | its building opens as market | -59, 234 |
+| 213 | Boot Barn | clothes | by the system | new clothes | -59, 234 |
 | 214 | Shell | fuel | by the system | buy food | -608, 423 |
 | 215 | Poway Sheriff Station | police | by the system | pay fines, deliveries | -1059, 534 |
 | 216 | All star glass | car repair | by the system | work an hour, have your car seen to, deliveries | -2191, 719 |
@@ -285,7 +285,7 @@ How much a place is seen: the streets within 180 m of it, the big ones counting 
 | 249 | Nova Luna | fitness centre | by the system | work out | -2997, 907 |
 | 250 | Domino's | fast food | by the system | eat | -2455, 2869 |
 | 251 | El Pollo Loco | fast food | by the system | eat | -2482, 945 |
-| 252 | Five Below | variety store | opens as something else | its building opens as market | -41, 234 |
+| 252 | Five Below | variety store | by the system | new clothes | -41, 234 |
 | 253 | (a dentist) | dentist | by the system | get patched up | -2336, 2934 |
 | 254 | Discount Tire | tyres | by the system | work an hour, have your car seen to, deliveries | -2029, 680 |
 | 255 | (an optometrist) | optometrist | by the system | get patched up | -634, 522 |
@@ -333,7 +333,7 @@ How much a place is seen: the streets within 180 m of it, the big ones counting 
 | 297 | Mount Olive Lutheran Preschool | school | opens as something else | its building opens as church | 1081, 179 |
 | 298 | Family Life Christian Fellowship Church | place of worship | by the system | light a candle, sit a while | -2599, 69 |
 | 299 | Wells Fargo | bank | by the system | bank your money | -2519, -2235 |
-| 300 | iLoveKickboxing.com | fitness centre | opens as something else | its building opens as clinic | -2541, 930 |
+| 300 | iLoveKickboxing.com | fitness centre | by the system | work out | -2541, 930 |
 | 301 | My Gym | indoor play | by the system | coffee | -2951, 884 |
 | 302 | Christian Life Assembly | place of worship | by the system | light a candle, sit a while | 850, -1931 |
 | 303 | Smart & Final | supermarket | by the system | buy food | -2676, 1026 |
@@ -352,8 +352,8 @@ How much a place is seen: the streets within 180 m of it, the big ones counting 
 | 316 | Saint Michaels School | school | by the system | help out | -2182, -3966 |
 | 317 | (a dentist) | dentist | by the system | get patched up | -2550, 936 |
 | 318 | The Habit Burger Grill | fast food | by the system | eat | -367, 513 |
-| 319 | Subway | fast food | opens as something else | its building opens as retail | -2139, 589 |
-| 320 | Pina Smoothies | fast food | opens as something else | its building opens as retail | -2138, 545 |
+| 319 | Subway | fast food | by the system | eat | -2139, 589 |
+| 320 | Pina Smoothies | fast food | by the system | eat | -2138, 545 |
 | 321 | Lavender M Spa | massage | by the system | rest | -2739, 1015 |
 | 322 | (an upholsterer) | upholsterer | by the system | work an hour, have your car seen to, deliveries | -2735, 1014 |
 | 323 | Poway Fashion Hair | hairdresser | by the system | change your looks | -2717, 1013 |
@@ -470,7 +470,7 @@ How much a place is seen: the streets within 180 m of it, the big ones counting 
 | 6 | Huntington Learning Center | prep school | by the system | help out | -5104, -719 |
 | 7 | James Coffee | cafe | by the system | eat | -5113, -710 |
 | 8 | Chipotle | fast food | by the system | eat | -4442, -2167 |
-| 9 | Salon Ardor | hairdresser | opens as something else | its building opens as clinic | -5119, -1951 |
+| 9 | Salon Ardor | hairdresser | by the system | change your looks | -5119, -1951 |
 | 10 | All Day Pet Hospital | veterinary | opens as something else | its building opens as asian | -5071, -614 |
 | 11 | Sammy's Woodfire Pizza and Grille | restaurant | by the system | eat | -5770, 2623 |
 | 12 | 7-Eleven | convenience | by the system | buy food | -5327, -272 |
@@ -479,13 +479,13 @@ How much a place is seen: the streets within 180 m of it, the big ones counting 
 | 15 | Rubio's | fast food | by the system | eat | -3963, -6106 |
 | 16 | Rubio's | fast food | by the system | eat | -5780, 2608 |
 | 17 | Presotea | cafe | by the system | eat | -3704, -7141 |
-| 18 | Blue Orchid Spa | massage | opens as something else | its building opens as clinic | -5113, -1949 |
+| 18 | Blue Orchid Spa | massage | by the system | rest | -5113, -1949 |
 | 19 | (a dentist) | dentist | opens as something else | its building opens as asian | -5069, -622 |
 | 20 | LifeBridge Church | place of worship | by the system | light a candle, sit a while | -4209, -8135 |
 | 21 | Firestone | car repair | by the system | work an hour, have your car seen to, deliveries | -3944, -6161 |
 | 22 | Navy Federal Credit Union | bank | by the system | bank your money | -3717, -7034 |
 | 23 | Chroma Nails Lounge & Spa | beauty | by the system | a manicure | -4457, -2187 |
-| 24 | Swift Repairs | electronics repair | opens as something else | its building opens as clinic | -5109, -1947 |
+| 24 | Swift Repairs | electronics repair | by the system | work an hour, have your car seen to, deliveries | -5109, -1947 |
 | 25 | (an optician) | optician | by the system | work, deliveries | -4458, -2171 |
 | 26 | Chevron | fuel | by the system | buy food | -5153, -1887 |
 | 27 | Zen Modern Asian Bistro | restaurant | by the system | eat | -5339, -277 |
@@ -507,7 +507,7 @@ How much a place is seen: the streets within 180 m of it, the big ones counting 
 | 43 | JD Non-Toxic Nail Spa | beauty | by the system | a manicure | -3968, -6090 |
 | 44 | Jack in the Box | fast food | by the system | eat | -5071, -1995 |
 | 45 | Stitch Veterinary Urgent Care and Surgery | veterinary | not yet | no building there | -5833, 2725 |
-| 46 | 7-Eleven | convenience | opens as something else | its building opens as clinic | -5093, -1933 |
+| 46 | 7-Eleven | convenience | by the system | buy food | -5093, -1933 |
 | 47 | Prime Smoke & Vape | tobacco | by the system | buy a drink | -3970, -6086 |
 | 48 | 76 | fuel | by the system | buy food | -4370, -7090 |
 | 49 | Chevron | fuel | by the system | buy food | -4437, -7029 |
@@ -533,7 +533,7 @@ How much a place is seen: the streets within 180 m of it, the big ones counting 
 | 69 | Shell | fuel | by the system | buy food | -2372, -6467 |
 | 70 | Conways Irish Pub | bar | by the system | eat | -4462, -1934 |
 | 71 | Stir Fresh Mongolian Grill | restaurant | by the system | eat | -3736, -7241 |
-| 72 | The Nail Lounge & Spa | beauty | opens as something else | its building opens as clinic | -5319, -311 |
+| 72 | The Nail Lounge & Spa | beauty | by the system | a manicure | -5319, -311 |
 | 73 | Arco | fuel | by the system | buy food | -5734, 1316 |
 | 74 | Sombrero Mexican Food | fast food | by the system | eat | -4471, -1935 |
 | 75 | SalonCentric | hairdresser supply | opens as something else | its building opens as asian | -5042, -699 |
@@ -543,7 +543,7 @@ How much a place is seen: the streets within 180 m of it, the big ones counting 
 | 79 | Kangnam Korean BBQ | restaurant | by the system | eat | -3757, -7084 |
 | 80 | HINAR Dessert Bar & Cafe | cafe | not yet | drawn as a house | -5836, 2696 |
 | 81 | Hair Dynamics | hairdresser | opens as something else | its building opens as asian | -5043, -691 |
-| 82 | Russian School of Mathematics | prep school | opens as something else | its building opens as clinic | -5313, -320 |
+| 82 | Russian School of Mathematics | prep school | by the system | help out | -5313, -320 |
 | 83 | Denny's | restaurant | by the system | eat | -3893, -6229 |
 | 84 | Broken Yolk Cafe | restaurant | by the system | eat | -4339, -2158 |
 | 85 | (repair, in a house) | repair | not yet | drawn as a house |  |
@@ -605,7 +605,7 @@ How much a place is seen: the streets within 180 m of it, the big ones counting 
 | 141 | Hope Christian Preschool | school | by the system | help out | -3895, -5970 |
 | 142 | Greek Corner Cafe | restaurant | by the system | eat | -3731, -2363 |
 | 143 | Happy Nails and Spa | beauty | not yet | no building there | -5873, 2691 |
-| 144 | Petco | pet | opens as something else | its building opens as retail | -4541, -2345 |
+| 144 | Petco | pet | by the system | hold a puppy | -4541, -2345 |
 | 145 | (an office) | office | by the system | work, deliveries | -5561, -316 |
 | 146 | Shoe Repair | shoe repair | by the system | change your jacket | -3737, -2366 |
 | 147 | Rancho Bernardo Branch Library | library | opens as something else | its building opens as classroom | -3762, -7179 |
@@ -656,17 +656,17 @@ How much a place is seen: the streets within 180 m of it, the big ones counting 
 | 192 | 7-Eleven | convenience | by the system | buy food | -5204, -4989 |
 | 193 | San Diego City Fire Station 42 | fire station | by the system | pay fines, deliveries | -3583, -2536 |
 | 194 | 3CAT | vacant | not yet | no sort of room for it yet | -4035, -5792 |
-| 195 | Dressed 2 Dance | dancing school | opens as something else | its building opens as spa | -4085, -5689 |
+| 195 | Dressed 2 Dance | dancing school | by the system | take a class | -4085, -5689 |
 | 196 | Pac Trust Bank | bank | by the system | bank your money | -3766, -6632 |
 | 197 | Bank of America | bank | by the system | bank your money | -3694, -6623 |
 | 198 | Gardenia Spa | massage | by the system | rest | -4086, -5681 |
 | 199 | LaBelle Nail Boutique | beauty | opens as something else | its building opens as cafe, mexican, retail | -4640, 1641 |
-| 200 | Fitness Together | fitness centre | opens as something else | its building opens as spa | -4087, -5676 |
+| 200 | Fitness Together | fitness centre | by the system | work out | -4087, -5676 |
 | 201 | Circulation Desk | reception desk | not yet | no sort of room for it yet | -3779, -7179 |
 | 202 | (a company) | company | by the system | work, deliveries | -4745, -7062 |
-| 203 | Champelly | hairdresser | by the system | rest | -4088, -5668 |
+| 203 | Champelly | hairdresser | by the system | change your looks | -4088, -5668 |
 | 204 | Boba Cafe Drive-Thru | kiosk | by the system | buy food | -3795, -6346 |
-| 205 | New Waves Scrubs | clothes | opens as something else | its building opens as spa | -4089, -5661 |
+| 205 | New Waves Scrubs | clothes | by the system | new clothes | -4089, -5661 |
 | 206 | (an office) | office | by the system | work, deliveries | -5586, -237 |
 | 207 | Staples | stationery | by the system | new clothes | -4556, -2303 |
 | 208 | Ivy Leaf Education Center | educational institution | by the system | work, deliveries | -4008, -5821 |
@@ -762,10 +762,10 @@ How much a place is seen: the streets within 180 m of it, the big ones counting 
 | 298 | Sprouts Farmers Market | supermarket | by the system | buy food | -2186, -4803 |
 | 299 | Odies Grooming | pet grooming | opens as something else | its building opens as market, fitness, mexican | -5233, -4967 |
 | 300 | (a dentist) | dentist | by the system | get patched up | -3866, -6372 |
-| 301 | (a consulting) | consulting | opens as something else | its building opens as clinic | -3990, -6282 |
+| 301 | (a consulting) | consulting | by the system | work, deliveries | -3990, -6282 |
 | 302 | McDonald's | fast food | by the system | eat | -3854, -2425 |
 | 303 | (a dentist) | dentist | by the system | get patched up | -3842, -6387 |
-| 304 | VIP MedSpa Clinic | beauty | opens as something else | its building opens as clinic | -3983, -6279 |
+| 304 | VIP MedSpa Clinic | beauty | by the system | change your looks | -3983, -6279 |
 | 305 | Vons | supermarket | not yet | no building there | -5931, 2719 |
 | 306 | (an alternative) | alternative | by the system | get patched up | -3846, -6384 |
 | 307 | (an alternative) | alternative | by the system | get patched up | -3816, -7055 |
@@ -787,10 +787,10 @@ How much a place is seen: the streets within 180 m of it, the big ones counting 
 | 323 | Rancho Bernardo Pet Hospital | veterinary | by the system | get patched up | -3966, -5897 |
 | 324 | Rancho Bernardo Post Office | post office | by the system | pay fines, deliveries | -3646, -6280 |
 | 325 | Village Mail and Move | postal | opens as something else | its building opens as market | -2524, -6415 |
-| 326 | (a therapist) | therapist | opens as something else | its building opens as clinic | -3964, -6273 |
+| 326 | (a therapist) | therapist | by the system | work, deliveries | -3964, -6273 |
 | 327 | Supercuts | hairdresser | by the system | change your looks | -3930, -2200 |
 | 328 | (an alternative) | alternative | by the system | get patched up | -3985, -6285 |
-| 329 | (a lawyer) | lawyer | opens as something else | its building opens as clinic | -3968, -6276 |
+| 329 | (a lawyer) | lawyer | by the system | work, deliveries | -3968, -6276 |
 | 330 | Rancho Bernardo Annex Post Office | post office | by the system | pay fines, deliveries | -3738, -6801 |
 | 331 | (a dentist) | dentist | by the system | get patched up | -3923, -2192 |
 | 332 | Boto Sushi | restaurant | by the system | eat | -3916, -2182 |
@@ -822,7 +822,7 @@ How much a place is seen: the streets within 180 m of it, the big ones counting 
 | 358 | (an engineer) | engineer | by the system | work, deliveries | -3870, -6381 |
 | 359 | (a healthcare) | healthcare | by the system | get patched up | -3962, -6278 |
 | 360 | (an alternative) | alternative | by the system | get patched up | -3979, -6289 |
-| 361 | (an insurance) | insurance | opens as something else | its building opens as clinic | -3966, -6282 |
+| 361 | (an insurance) | insurance | by the system | work, deliveries | -3966, -6282 |
 | 362 | (an estate agent) | estate agent | by the system | work, deliveries | -3644, -6308 |
 | 363 | Islands | restaurant | by the system | eat | -3834, -2894 |
 | 364 | Burma Place | restaurant | by the system | eat | -3732, -6350 |
@@ -919,18 +919,18 @@ How much a place is seen: the streets within 180 m of it, the big ones counting 
 | 455 | IHOP | restaurant | by the system | eat | -3703, -6411 |
 | 456 | Belmont Village Senior Living Sabre Springs | social facility | opens as something else | its building opens as flat | -5865, 501 |
 | 457 | Dingeman Elementary School | school | by the system | help out | -5276, 2855 |
-| 458 | Code Ninjas | training | opens as something else | its building opens as market | -3593, -6404 |
+| 458 | Code Ninjas | training | by the system | help out | -3593, -6404 |
 | 459 | Short Music Store | music | by the system | new clothes | -3268, -3005 |
 | 460 | Bushfire Kitchen | restaurant | by the system | eat | -3562, -6599 |
-| 461 | El Misa Cafe | cafe | opens as something else | its building opens as market | -3614, -6408 |
-| 462 | Roberto's Taco Shop RB | fast food | opens as something else | its building opens as market | -3613, -6415 |
+| 461 | El Misa Cafe | cafe | by the system | eat | -3614, -6408 |
+| 462 | Roberto's Taco Shop RB | fast food | by the system | eat | -3613, -6415 |
 | 463 | Chinese Bible Church of San Diego - Main Campus - Building 2 | place of worship | by the system | light a candle, sit a while | -3192, -2959 |
 | 464 | (a kindergarten) | kindergarten | by the system | help out | -3870, 1468 |
 | 465 | The Church at Rancho Bernardo | place of worship | by the system | light a candle, sit a while | -4006, -6639 |
 | 466 | San Diego Gymnastics & Parkour | fitness centre | by the system | work out | -3542, -6626 |
 | 467 | Costco Tire Center | tyres | by the system | work an hour, have your car seen to, deliveries | -3829, -2968 |
 | 468 | Vons | supermarket | by the system | buy food | -3474, -6739 |
-| 469 | CVS Pharmacy | chemist | by the system | buy food | -3600, -6442 |
+| 469 | CVS Pharmacy | chemist | by the system | buy bandages | -3600, -6442 |
 | 470 | North City Presbyterian Church | church | by the system | light a candle, sit a while | -3875, 1421 |
 | 471 | Kaiser Permanente Rancho Bernardo Medical Offices | clinic | opens as something else | its building opens as office | -3846, -7231 |
 | 472 | Manna's Martial Arts | school | by the system | help out | -3489, -3052 |
