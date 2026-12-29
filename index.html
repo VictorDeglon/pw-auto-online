@@ -9141,8 +9141,8 @@ function updatePlayer(dt) {
   if (emote) { emoteT -= dt; if (emoteT <= 0) emote = null; }
   const pmode = player.aiming || (player.weapon > 0 && mouseDown) ? 'aim' : player.weapon === 0 && mouseDown ? 'fists' : player.air > 1.2 && player.vy < -4 && !CH.fly ? 'fall' : player.crouch ? 'crouch' : player.task ? player.task.mode : emote ? emote : player.health < 30 ? 'injured' : null;
   if (me) { // where he looks, his habits (src/people/hero.js live)
-    if (me.lookAt && (me.lookAt.t -= dt) <= 0) me.lookAt = null; const L = me.lookAt, lx = L && L.p.x - player.pos.x, lz = L && L.p.z - player.pos.z;
-    me.live(dt, { still: speed < 0.1 && ml === 0, speed, cam: Math.atan2(fwdX, fwdZ), camP: -(cam.pitch || 0) * 0.5, look: L ? [wrapA(Math.atan2(lx, lz) - player.rotY), Math.atan2(L.p.y - player.pos.y - 1.7, Math.hypot(lx, lz))] : null, near: near && !player.aiming ? { x: near.pos.x - player.pos.x, z: near.pos.z - player.pos.z, d: nd } : null, calm: !emote && !player.aiming && !mouseDown && player.air <= 0.01 && !player.climb && !player.crouch && !(player.rollT > 0) && player.health > 30 && simTime - (player.lastHurt || -99) > 8 && !GUN.rel });
+    if (me.lookAt && (me.lookAt.t -= dt) <= 0) me.lookAt = null; const L = me.lookAt || (player.task && player.task.at ? { p: player.task.at } : null), lx = L && L.p.x - player.pos.x, lz = L && L.p.z - player.pos.z;
+    me.live(dt, { still: speed < 0.1 && ml === 0, speed, cam: Math.atan2(fwdX, fwdZ), camP: -(cam.pitch || 0) * 0.5, look: L ? [wrapA(Math.atan2(lx, lz) - player.rotY), Math.atan2(L.p.y - player.pos.y - 1.7, Math.hypot(lx, lz))] : null, near: near && !player.aiming ? { x: near.pos.x - player.pos.x, z: near.pos.z - player.pos.z, d: nd } : null, calm: !emote && !player.aiming && !mouseDown && player.air <= 0.01 && !player.climb && !player.crouch && !player.task && !(player.rollT > 0) && player.health > 30 && simTime - (player.lastHurt || -99) > 8 && !GUN.rel });
   }
   animRig(r, player.rollT > 0 ? 0 : speed, dt, pmode);
   const clipMove = r.human && r.once && (r.once.k === 'roll' || r.once.k === 'slide'); // the Mixamo roll and slide (src/humans.js): no tumbling the whole body
@@ -9158,7 +9158,7 @@ function updatePlayer(dt) {
     const gy0 = bodyAt(player.pos.x, player.pos.z, player.pos.y); r.g.position.y = gy0; plantFeet(r, (x, z) => bodyAt(x, z, player.pos.y, true), gy0, dt); // (on stairs, each foot on its step)
   }
   if (me && player.climb && player.climb.hands) for (const [S, a, b] of player.climb.hands) { const c = player.climb, t = c.t * c.rate, k = Math.min(1, (t - a) / 0.09 + 0.35, (b - t) / 0.1); if (k > 0) me.plant(S, _pt.set(c.grip.x + Math.cos(player.rotY) * (S === 'L' ? 0.31 : -0.31), c.grip.y + 0.045, c.grip.z - Math.sin(player.rotY) * (S === 'L' ? 0.22 : -0.22)), Math.min(1, k)); }
-  if (me && player.task && player.task.hands && speed < 0.5) for (const [S, x, y, z] of player.task.hands) me.plant(S, _pt.set(x, y, z), player.task.k); // (at a lock: src/world/homes/locks.js)
+  if (me && player.task && player.task.hands && speed < 0.5) for (const [S, x, y, z] of player.task.hands) { const T = player.task, g = T.grip && T.k > 0.6 && T.grip[S]; me.plant(S, _pt.set(x, y, z), T.k, T.low || 0); if (g) me.grip(S, _pt.set(...g[0]).normalize(), _v3.set(...g[1])); } // (at a lock: src/world/homes/locks.js)
   player.mode = pmode;
   r.gun.visible = player.weapon > 0;
   if (r.human) { // the Rocketbox player: real gun models, arms posed along the camera's aim
