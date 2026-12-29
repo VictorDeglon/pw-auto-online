@@ -32,7 +32,7 @@ export function leanArrays(THREE, renderer, { wait = 10000, least = 8192 } = {})
   Object.defineProperty(P, 'array', { configurable: true, get() { return this._card ? back(this) : this._a; }, set(v) { this._a = v; this._card = null; } });
   const mk = gl.createBuffer.bind(gl), del = gl.deleteBuffer.bind(gl);
   gl.createBuffer = () => (last = mk()); gl.deleteBuffer = b => { if (b && ours.has(b)) return; if (b) gone.add(b); del(b); }; // (ours: the only copy left; it goes with its attribute, or serves when that is drawn again)
-  P.onUploadCallback = function () { if (!this._stay && this.usage === THREE.StaticDrawUsage && this._a && this._a.byteLength >= least) L.push([this, this.version, last, performance.now()]); }; // (an attribute with its own onUpload looks after itself)
+  P.onUploadCallback = function () { const b = this._buf && !gone.has(this._buf) ? this._buf : last; this._buf = b; /* (three calls this for a changed shape too, when no buffer is made: then it is still in its own, not in the last one made) */ if (!this._stay && this.usage === THREE.StaticDrawUsage && this._a && this._a.byteLength >= least) L.push([this, this.version, b, performance.now()]); }; // (an attribute with its own onUpload looks after itself)
   setInterval(() => { const now = performance.now(); while (L.length && now - L[0][3] > wait) { const [t, v, buf] = L.shift(), a = t._a; if (!a || t._card || t._stay || t.version !== v || gone.has(buf)) continue;
     t._card = { buf, C: a.constructor, o: a.byteOffset, n: a.length, ref: new WeakRef(a.buffer) }; t._a = null; ours.add(buf); LEAN.freed += a.byteLength; } }, 1000);
 }
