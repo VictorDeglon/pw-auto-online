@@ -2,7 +2,7 @@
 import { SITES } from './sites.js';
 import { cellsOf, farPlace } from './park.js';
 import { office, farOffice } from './office.js';
-import { mission, farMission, tower, fountain, arcade, CLAY, STUCCO } from './mission.js';
+import { missionSteps, farMission, tower, fountain, arcade, CLAY, STUCCO } from './mission.js';
 import { nameWall, court, clutter, blockWall, slabSign } from './site.js'; import { SIGNS } from './lots.js';
 import { lin, tone, pick, rng } from './kit.js';
 import { insides } from './inside.js'; import { lobbyOf } from './lobby.js'; // (the halls behind their glass, with an elevator)
@@ -22,7 +22,7 @@ export const rbFar = farPlace('rb-campus-far', rbOffices, rbCells, { far: farOff
 // ---- the town centre's great house round its court, and the club
 const HOUSE = SITES['rb-center'].filter(s => s[0] === 21002), CLUB = (SITES['rb-inn'] || []).filter(s => s[0] === 17249); // (the inn itself lies north of where the map has streets)
 const HOUSE_O = { floors: 3, storey: 3.2, roof: 'skirt', col: STUCCO[1], clay: CLAY[0], sides: e => e.L > 17 ? 'balcony' : e.L > 9 ? 'arch' : 'plain' }, clubOf = h => ({ floors: 1, storey: 3.9, col: STUCCO[2], clay: CLAY[1], sides: e => e === h.front || e.L > 26 ? 'arcade' : e.L > 13 ? 'balcony' : 'plain' });
-export const centre = cellsOf(HOUSE, { id: 'rb-house', make: (Y, F, h) => mission(Y, F, h, HOUSE_O), grounds() { }, beds: { front: 0, side: 0.6, back: 0.6 }, size: 900 });
-export const inn = cellsOf(CLUB, { id: 'rb-club', make: (Y, F, h) => mission(Y, F, h, clubOf(h)), grounds() { }, beds: { front: 0, side: 0.8, back: 0.8, skip: e => e.L > 26 }, size: 1200 });
+export const centre = cellsOf(HOUSE, { id: 'rb-house', make: (Y, F, h) => missionSteps(Y, F, h, HOUSE_O), grounds() { }, beds: { front: 0, side: 0.6, back: 0.6 }, size: 900 });
+export const inn = cellsOf(CLUB, { id: 'rb-club', make: (Y, F, h) => missionSteps(Y, F, h, clubOf(h)), grounds() { }, beds: { front: 0, side: 0.8, back: 0.8, skip: e => e.L > 26 }, size: 1200 });
 export const missionFar = [farPlace('rb-house-far', HOUSE, centre, { far: farMission(() => HOUSE_O) }), farPlace('rb-club-far', CLUB, inn, { far: farMission(clubOf) })];
 export const taken = [...rbOffices, ...HOUSE, ...CLUB];
