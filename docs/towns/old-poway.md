@@ -48,6 +48,7 @@ rooms behind glass), `parts.js`, `frame.js`.
 - **Old Poway's own buildings** (`frame.js` `house`) open the same way: a door of a side takes `walk: { name, fit, x0, x1, deep }`, where x0 and x1 are the stretch of that side its room lies behind. Give it steps from the ground up to the sill (`P.steps`, with a landing), or it can't be reached. The hall is walked into as it is drawn, with nothing taken out.
 - **Cars are sold** at ten lots (`dealers.js`): where the seller stands, the turntable, where a bought car waits. The game takes the list from the town's `dealers` once `src/dealers.js` asks for it.
 - **Midland Road's three churches** are in `midchurch.js`: a nave, a hall with coffee, classrooms, an office.
+- **The side streets' four churches and a preschool** are in `sidechurch.js`, built the same way.
 - **Car parks the map lacks** are in `carparks.js`, drawn round what is paved in the aerial, along the driveways the map does have. Without one the game lays grass and dirt before a shop. Look at the driveways before calling a dark block a roof: one "building" was fresh asphalt.
 - What to run after a change: the walk to every door on the real ground, every door opened and shut again (is the front whole afterwards?), and from each door round the furniture to a counter with something to do.
 

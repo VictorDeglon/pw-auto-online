@@ -1,5 +1,7 @@
 // Car parks the map doesn't have, read off the aerial photograph (USGS, public domain) along its own driveways: [x, z, ...] world metres, each round what is paved. Buildings may stand inside: nobody parks in them (rules.js STAND).
 export const CARPARKS = [
+  // the side streets' churches and the preschool
+  [-71, -106, -48, -105.5, -48.4, -62, -70, -62], [1312, 438, 1320, 438, 1320, 478, 1312, 478], [1373, 438, 1398, 436, 1398, 470, 1373, 470],
   // Community Road, north: the superstore's
   [-499, 69, -478, 69, -478, 31, -431, 31, -431, 33, -404, 33, -404, 6, -312, 6, -309, 58, -318, 60, -320, 70, -320, 158, -311, 160, -311, 187, -499, 187],
   // Midland Road's corner, and east of it on the south side
