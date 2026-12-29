@@ -4,6 +4,7 @@
 //   running(C, x, y, z, { falls: [{ r, y0, y1 }], pools: [{ r, y, hits, n }], seed }) -> group    metres from the place; falls: lip radius, height of the lip and of the water it lands in;
 //     pools: a round of water, `hits` how far out the threads land in it, n how many rings to work out
 import { createGrab, GRAB_GLSL } from '../../waterfx.js';
+import { WAVES_GLSL, WATERS } from '../../waves.js';
 
 export const V0 = 0.28, reach = (r, h) => r + V0 * Math.sqrt(2 * h / 9.8); // how fast it leaves the lip; how far out it is after h metres
 const W = { m: null };
@@ -16,7 +17,8 @@ float wA = 1.0, wFoam = 0.0, wPx = 0.0, wLap = 0.0, wGlow = 0.0; vec2 wS = vec2(
 
 function materials(C) {
   if (W.m) return W; const { THREE } = C, U = W.U = { uT: { value: 0 }, uN: C.night, tGrab: { value: null }, tGrabD: { value: null }, uGP: { value: new THREE.Matrix4() }, uGrab: { value: new THREE.Vector4(0.1, 1000, 0, 22) } };
-  let G = null; const look = (r, scene, camera) => { G ||= createGrab(THREE, r, { steps: 22 }); G.before(r, scene, camera); for (const k in G.U) U[k].value = G.U[k].value; }; // (made when the first of it is drawn: only then is there a renderer to ask)
+  let G = null; const sea = C.waves, SEA = sea ? `\n#define WV_N ${sea.n}.0\n${WAVES_GLSL}` : ''; if (sea) Object.assign(U, sea.U(WATERS.fountain)); // (the wind on it, and what falls in: the one set of waves the whole game has)
+  const look = (r, scene, camera) => { if (sea) sea.seen(); G ||= createGrab(THREE, r, { steps: 22 }); G.before(r, scene, camera); for (const k in G.U) U[k].value = G.U[k].value; }; // (made when the first of it is drawn: only then is there a renderer to ask)
   const make = (name, rough, vert, vmain, frag, shape, normal, behind) => { const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: rough, metalness: 0, transparent: true, premultipliedAlpha: true, depthWrite: false, side: THREE.DoubleSide, fog: false }); m.name = 'ring:' + name; m.userData = { tile: 1, patina: false }; m.onBeforeRender = look;
     m.onBeforeCompile = sh => { Object.assign(sh.uniforms, U); sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uT;\n' + vert).replace('#include <begin_vertex>', '#include <begin_vertex>\n' + vmain);
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uT, uN;\n' + frag + NOISE + GRAB_GLSL).replace('#include <color_fragment>', shape).replace('#include <normal_fragment_maps>', normal)
@@ -26,7 +28,7 @@ function materials(C) {
           #if defined(USE_ENVMAP) && defined(RE_IndirectSpecular)
           { vec4 hit = gReflect(-vViewPosition, reflect(-geometryViewDir, normal)); radiance = mix(radiance, hit.rgb, hit.a); }
           #endif`); };
-    m.customProgramCacheKey = () => 'ring-' + name; return m; };
+    m.customProgramCacheKey = () => 'ring-' + name + (sea ? '-w' : ''); return m; };
   // ---- falling. aF: how far round (0..1), metres fallen, the lip's radius, the whole fall; aG: which fountain
   W.m = { fall: make('fall', 0.1, 'attribute vec4 aF; attribute float aG; varying vec4 vF; varying float vG; varying vec3 vT;',
     `vF = aF; vG = aG; { vec2 o = normalize(position.xz); vT = normalize(normalMatrix * vec3(-o.y, 0.0, o.x)); float k = aF.y / aF.w; transformed.xz += o * k * (0.010 * sin(aF.x * 44.0 - uT * 5.0 + aF.y * 9.0) + 0.006 * sin(aF.x * 101.0 + uT * 8.3)); }`,
@@ -45,11 +47,11 @@ function materials(C) {
         totalEmissiveRadiance += min(texture2D(tGrab, wuv + o).rgb, vec3(6.0)) * vec3(0.94, 0.975, 0.985) * (1.0 - wf) * (1.0 - wFoam); } else diffuseColor.a *= 0.22 + wf + 0.6 * wFoam;
       float up = smoothstep(0.12, 0.5, uN) * exp(-1.6 * (vF.w - vF.y)); totalEmissiveRadiance += vec3(1.0, 0.70, 0.38) * up * (0.028 + 0.5 * wS.x * wS.x * wS.x * wS.x + 1.25 * wFoam) * (0.5 + wGlow); // by night the lamp below runs up inside it, to its edges`),
   // ---- lying. aP: metres from the middle; aQ: how far out the threads land, how many of them, which fountain
-  pool: make('basin', 0.045, 'attribute vec2 aP; attribute vec3 aQ; varying vec2 vP; varying vec3 vQ;', 'vP = aP; vQ = aQ;', 'varying vec2 vP; varying vec3 vQ;\n',
+  pool: make('basin', 0.045, 'attribute vec2 aP; attribute vec3 aQ; varying vec2 vP, vWq; varying vec3 vQ;', 'vP = aP; vQ = aQ; vWq = (modelMatrix * vec4(position, 1.0)).xz;', 'varying vec2 vP, vWq; varying vec3 vQ;\n' + SEA,
     `{ float px = length(fwidth(vP)), fine = 1.0 - smoothstep(0.012, 0.04, px); vec2 g = vec2(0.0);
       for (float i = 0.0; i < 14.0; i += 1.0) { if (i >= vQ.y) break; float a = wh(i + vQ.z * 31.0), b = wh(i * 5.3 + vQ.z * 7.0), an = (i + a * 0.8) / vQ.y * 6.28319; vec2 o = vP - vec2(cos(an), sin(an)) * vQ.x * (0.94 + 0.12 * b); float d = max(length(o), 1e-3), ph = 6.28319 * (d / (0.045 + 0.02 * b) - uT * (4.2 + 2.0 * a)), k = (0.55 + 0.45 * sin(uT * (1.3 + a) + b * 40.0)) * exp(-d * 2.1) / (1.0 + d * 5.0) * smoothstep(0.0, 0.03, d) * fine;
         g += o / d * cos(ph) * k * 0.62; wLap -= sin(ph) * k; if (d < 0.16) { float rag = wn2(o * 95.0 + vec2(uT * 7.0, i * 13.0)) * 0.6 + wn2(o * 210.0 - vec2(i * 7.0, uT * 11.0)) * 0.4; wFoam = max(wFoam, smoothstep(0.42, 0.72, rag + 0.5 * (1.0 - d / 0.075)) * (1.0 - smoothstep(0.05, 0.13, d)) * (0.45 + 0.4 * wn(uT * 9.0 + i * 9.0))); } }
-      { vec2 q = vP * 17.0 + vec2(uT * 1.1, -uT * 0.8), e = vec2(0.35, 0.0); float c = wn2(q) + 0.5 * wn2(q * 2.3 - uT * 1.7); g += fine * 0.34 * vec2(wn2(q + e) + 0.5 * wn2((q + e) * 2.3 - uT * 1.7) - c, wn2(q + e.yx) + 0.5 * wn2((q + e.yx) * 2.3 - uT * 1.7) - c); } /* chop, where the rings have crossed one another too often to count */ g += fine * 0.02 * vec2(sin(vP.x * 31.0 + uT * 2.1) + sin(vP.y * 47.0 - uT * 2.9), sin(vP.y * 37.0 - uT * 1.7) + sin(vP.x * 53.0 + uT * 3.3)); wS = g; wPx = 0.12 * (1.0 - fine); diffuseColor = vec4(vec3(0.80, 0.84, 0.86) * wFoam, 1.0); }`,
+      ${sea ? 'vec4 sw = waves(vWq), sr = ripples(vWq); g += sw.yz * 2.1 + sr.yz; wFoam = max(wFoam, sr.w * 0.8); /* chop, where the rings have crossed one another too often to count */' : `{ vec2 q = vP * 17.0 + vec2(uT * 1.1, -uT * 0.8), e = vec2(0.35, 0.0); float c = wn2(q) + 0.5 * wn2(q * 2.3 - uT * 1.7); g += fine * 0.34 * vec2(wn2(q + e) + 0.5 * wn2((q + e) * 2.3 - uT * 1.7) - c, wn2(q + e.yx) + 0.5 * wn2((q + e.yx) * 2.3 - uT * 1.7) - c); }`} wS = g; wPx = 0.12 * (1.0 - fine); diffuseColor = vec4(vec3(0.80, 0.84, 0.86) * wFoam, 1.0); }`,
     'normal = normalize((viewMatrix * vec4(normalize(vec3(-wS.x, 1.0, -wS.y)), 0.0)).xyz);',
     `if (uGrab.z > 0.5) { vec3 wn0 = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz); vec4 b = gRefract((normal - wn0).xy * 1.9, wz); totalEmissiveRadiance += b.rgb * exp(-min(b.a, 3.0) * vec3(0.62, 0.20, 0.17)) * (1.0 + clamp(wLap * 1.5, -0.4, 1.5) + (0.55 * wNet(vP, uT) - 0.16) * mix(1.0, 0.45, uN)) * (1.0 - wf) * (1.0 - wFoam); } // the floor through it, with the rings' bright nets on it
       else diffuseColor.a = clamp(0.08 + wf + wFoam, 0.0, 1.0);`) };
