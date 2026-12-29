@@ -4105,8 +4105,8 @@ async function plantNature() {
       if (rf() < 0.18) { const a = 3.8 + rf() * 1.5; put('bottlebrush', x + nx * a, z + nz * a, 2.2 + rf() * 1.2, [0.95, 1, 0.9]); }
     }
     // the campus's own planting (src/campus/grounds.js says what stands where): shade trees, and low shrubs in the beds
-    for (const [x, z, h, , kind] of (PHS.treeSpots ? PHS.treeSpots() : [])) { const L = lib.get(kind); if (!L) { (NATURE.noKind ||= new Set()).add(kind); continue; }
-      const vi = Math.floor(rf() * L.variants.length), GV = L.variants[vi], sc = h * (0.9 + rf() * 0.2) / Math.max(0.2, GV.height), t0 = TINT[kind] || [1, 1, 1];
+    for (const [x, z, h, , kind, form, tone] of (PHS.treeSpots ? PHS.treeSpots() : [])) { const L = lib.get(kind); if (!L) { (NATURE.noKind ||= new Set()).add(kind); continue; }
+      const any = Math.floor(rf() * L.variants.length), vi = L.variants[form] ? form : any, GV = L.variants[vi], sc = h * (0.9 + rf() * 0.2) / Math.max(0.2, GV.height), t0 = tone || TINT[kind] || [1, 1, 1];
       if (V.add(kind, x, (h > 3 ? rootY(heightAt, x, z, kind, sc, GV) : heightAt(x, z)) - 0.05, z, rf() * TAU, sc, vi, t0)) nf++; }
     if (nf) { NATURE.frontage = nf; await show(); }
   }
@@ -10133,7 +10133,7 @@ const PARK_R = 160, PARK_DROP = 240, CURB_P = { downtown: 0.62, beach: 0.55, wor
 // ---- Poway High's street frontage: where the campus meets a street, a chain-link fence at the back of the sidewalk (gaps
 // where the campus's own walks and drives come out), a bed of brush and bigger shrubs behind it (planted with the rest,
 // plantNature), and the curb in front of it lined with parked cars (updateCurbParking). The campus is kept out of the
-// town's planting and grass (its own GLB has its ground), so that strip used to be bare dirt.
+// town's planting and grass (its own ground is there), so that strip used to be bare dirt. None of it before the front lawns and the theatre (PHS.openFront).
 const FRONT = { fences: [], curb: new Set() }; // fences: [x, z, nx, nz, ...] runs (n: away from the street); curb: edge index * 2 + side
 function buildCampusFrontage() {
   const P = PHS.excludePoly && PHS.excludePoly(); if (!P || !ROADS) return;
@@ -10153,7 +10153,7 @@ function buildCampusFrontage() {
         if (deep) campus++;
         pr.x = x; pr.z = z;
         const gate = (s % 45) < 3 || (fg && fg.e === e.i && Math.abs(s - fg.d) < 4); // a gap now and then: the campus's walks come out to the sidewalk (its own ground model covers the strip, so they can't be told apart)
-        const ok = off < e.w / 2 + 8 && deep && !gate && pip(x, z, P) && !nearestEdge(x, z, 4, q => q.t === 6) && !collideCircle(pr, 0.4, false);
+        const ok = off < e.w / 2 + 8 && deep && !gate && !(PHS.openFront && PHS.openFront(x, z)) && pip(x, z, P) && !nearestEdge(x, z, 4, q => q.t === 6) && !collideCircle(pr, 0.4, false);
         if (ok) run.push(x, z, nx, nz); else flush();
       }
       flush();

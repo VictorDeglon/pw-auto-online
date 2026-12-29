@@ -33,4 +33,12 @@ squared metres: u east, v south, heights from the survey. `toGame(u, v)` turns t
 - `node --expose-gc --max-old-space-size=420 tools/campus/campusgl.mjs DIR name:u_v,up,tu_tv,ty[,hour[,fov]]` draws the campus by itself in the game's own shaders, fifteen
   seconds for four views, about 2.5 GB: signs, walls, glass, rooms, day or night. One at a time.
 - `node tools/towns/blockgl.mjs --campus --at u_v,60 --out DIR name:u_v,up,tu_tv,ty[,hour]` draws it in the game's own shaders on its real land.
-  The campus's trees are not in those pictures.
+  The campus's trees are not in those pictures, nor the street's fences and brush: look at the signs in the game too.
+
+## What the game does that the pictures don't show
+- The street front's fence and brush are the game's (`buildCampusFrontage`, `index.html`). `openFront(x, z)` in `index.js` keeps them off
+  the front lawns and the theatre, where the signs are. New signs by the street elsewhere need it widened.
+- `treeSpots()` may name a plant's form and tint after its kind; the bed along the painted front does (`shrubs()`). No tree stands
+  between the street and the painted front, the street sign or the theatre's board: keep it so.
+- The game lets a canvas go once the card has it (`packCanvas`, `src/lean.js`) and leaves it one pixel large. Whoever needs its size later
+  (posters are hung when a room is built) keeps the size, not the canvas.
