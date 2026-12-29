@@ -128,7 +128,7 @@ export function planShops({ BLD, POIS, isRetail, other, heightAt, open = () => t
     const Wb = W.get(B).filter(w => front(B, w)); if (!Wb.length) continue;
     const used = new Set();
     for (const { p, cat } of T) { // on the wall nearest where the map puts it, where the ground in front is level
-      const ws = Wb.map(w => { const t = Math.max(0, Math.min(w.L, (p.x - w.ax) * w.ux + (p.z - w.az) * w.uz)); return [Math.hypot(p.x - w.ax - w.ux * t, p.z - w.az - w.uz * t) + (faces(w) ? 0 : 30), w, t]; }).sort((a, b) => a[0] - b[0]); // a wall that looks onto a lot or a street before one onto open ground
+      const ws = Wb.map(w => { const t = Math.max(0, Math.min(w.L, (p.x - w.ax) * w.ux + (p.z - w.az) * w.uz)); return [Math.hypot(p.x - w.ax - w.ux * t, p.z - w.az - w.uz * t) + (faces(w) ? 0 : 30) + Math.max(0, CAT[cat].w + 0.6 - w.L) * 4, w, t]; }).sort((a, b) => a[0] - b[0]); // a wall that looks onto a lot or a street before one onto open ground, and a wall it fits on before a corner's few metres
       let bw = null, c = null, width = 0; for (const [, w, t] of ws) { width = Math.min(CAT[cat].w, w.L - 0.6); if (width < 3) continue; c = placeLevel(w, t, width); if (c !== null) { bw = w; break; } }
       if (c === null) continue;
       bays.push({ B, w: bw, c, width, name: parodyName(p.name), real: p.name, cat, type: p.type }); used.add(bw);
