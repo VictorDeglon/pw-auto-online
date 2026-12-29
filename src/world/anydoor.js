@@ -29,7 +29,7 @@ const byTrade = (t, h) => t === 'food' ? R(FOOD[h % FOOD.length], 'glass', 11, 1
 function mapped(f, big) { const L = standsIn(f).filter(p => !big || /^(market|retail|fitness)$/.test(p.trade)), n = {}; /* (a counter inside a big store doesn't make the store) */ for (const p of L) n[p.trade] = (n[p.trade] || 0) + 1; const t = big && n.market ? 'market' : Object.keys(n).sort((a, b) => n[b] - n[a])[0]; if (!t) return null;
   const as = { church: 'church', classroom: 'school', lobby: 'hotel', fitness: 'gym', works: 'works', clinic: 'clinic', office: 'office', bank: 'bank', counter: 'civic' }[t]; return as ? byTrade(as) : t === 'hall' ? R('hall', 'pair', 14, 18, 5, [4.5, 5]) : big && /market|retail/.test(t) ? R(t, 'glass', 26, 24, 4.2) : R(t, 'glass', 11, 14); }
 export function placeOf(P, h, f) {
-  const T = P.type, t = P.sign && P.sign.trade, K = f && !/^(shed|barn|greenhouse|garage|apartment|house|row)$/.test(T) && mapped(f, T === 'bigbox'); if (K) return K;
+  const T = P.type, t = P.sign && P.sign.trade, K = f && !/^(shed|barn|greenhouse|garage|apartment|house|row|hotel|church)$/.test(T) && mapped(f, T === 'bigbox'); if (K) return K;
   if (T === 'shop' || T === 'strip') return byTrade(t, h) || R(SHOPS[h % SHOPS.length], 'glass', 10, 14);
   if (T === 'bigbox') return R(h % 3 ? 'market' : 'retail', 'glass', 26, 24, 4.2);
   if (T === 'warehouse') return P.sub === 'gym' ? byTrade('gym') : byTrade('works');

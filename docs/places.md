@@ -11,7 +11,7 @@ The names are the map's (OpenStreetMap, © its contributors, ODbL); the game's o
 | | Places | By hand | By the system | As something else | Not yet |
 |---|---|---|---|---|---|
 | Inside the city of Poway | 423 | 2 | 344 | 66 | 11 |
-| Round it | 567 | 0 | 436 | 105 | 26 |
+| Round it | 567 | 0 | 434 | 107 | 26 |
 
 198 more are outdoors (parks, courses, parking, memorials) and not listed.
 
@@ -993,11 +993,11 @@ How much a place is seen: the streets within 180 m of it, the big ones counting 
 | 529 | Creekside Elementary School | school | by the system | help out | -3916, 1773 |
 | 530 | Seven Spears | dojo | by the system | take a class | -3547, -6800 |
 | 531 | At Home | department store | by the system | new clothes | -3987, -2748 |
-| 532 | Rancho Bernardo Inn | hotel | opens as something else | its building opens as cafe | -2952, -7875 |
+| 532 | Rancho Bernardo Inn | hotel | by the system | sleep | -2952, -7875 |
 | 533 | (a tax advisor) | tax advisor | by the system | work, deliveries | -3970, -2665 |
-| 534 | Veranda Restaurant & Bar | restaurant | by the system | eat | -2961, -7883 |
+| 534 | Veranda Restaurant & Bar | restaurant | opens as something else | its building opens as lobby | -2961, -7883 |
 | 535 | UBS | bank | by the system | bank your money | -3963, -7072 |
-| 536 | AVANT Restaurant | restaurant | by the system | eat | -2977, -7887 |
+| 536 | AVANT Restaurant | restaurant | opens as something else | its building opens as lobby | -2977, -7887 |
 | 537 | F.Y. eyes | shop | opens as something else | its building opens as cafe, office, vacant | -3975, -2666 |
 | 538 | Marshalls | department store | by the system | new clothes | -4167, -2354 |
 | 539 | Dick's Sporting Goods | sports | by the system | new clothes | -4279, -2334 |
@@ -1007,7 +1007,7 @@ How much a place is seen: the streets within 180 m of it, the big ones counting 
 | 543 | Ross | department store | by the system | new clothes | -4112, -2407 |
 | 544 | Palomar College Rancho Bernardo Education Center | university | by the system | help out | -5063, -6977 |
 | 545 | (an office) | office | by the system | work, deliveries | -5359, -6900 |
-| 546 | The Spa at Rancho Bernardo Inn | massage | by the system | rest | -3101, -8003 |
+| 546 | The Spa at Rancho Bernardo Inn | massage | opens as something else | its building opens as lobby | -3101, -8003 |
 | 547 | Hilton Garden Inn | hotel | by the system | sleep | -3910, -7273 |
 | 548 | (a company) | company | by the system | work, deliveries | -5792, -6076 |
 | 549 | 24 Hour Fitness | fitness centre | by the system | work out | -3900, -7142 |
