@@ -9,7 +9,7 @@
 // floor, the ceiling and its light panels, the walls, a desk; blinds let down by the pane; the sky's reflection over it, each pane tilted a hair
 // from the next, as they are when they are glazed in. Its `color` holds three numbers instead: kind + seed, room width / 20, storey / 10.
 import { lampAt, burns, hangLamps } from './lamps.js';
-import { lit, washMaterial } from './lamplight.js';
+import { lit, washMaterial } from './lamplight.js'; import { turfed } from './turf.js';
 import { leafMaterial, swayOf } from './green.js'; import { reflects, watch, probeOf } from './reflect.js';
 import { drawn } from './drawn.js'; import { floorMaterial } from './floors.js';
 import { lineMaterial } from './courts.js';
@@ -117,6 +117,7 @@ function surfaces(C) {
   for (const [k, wr, sl] of [['chrome', null], ['steel', [3, 0.12, 0, 0.1], AGED(0.05, 0.3, 0.3)], ['terrazzo', null]]) { S[k] = reflects(over(k, k, sl || '', wr), C, { how: k === 'terrazzo' ? '0.8' : '1.0' }); S[k].userData.sees = true; } g.userData.sees = true;
   // laid, cast and woven things of drawn.js, each to its own size whatever the kit divides that name's metres by
   for (const [k, id, d, n, rough] of [['carpet', 'cloth', 'cloth', 0.7, 0.9], ['epoxy', 'court', 'acrylic', 0.6, 0.82]]) S[k] = over(k, id, '', k === 'carpet' ? null : [4, 0.05, 0.05, 0.2], 1, m => { const q = drawn(THREE, d), s = m.userData.tile || 1; m.userData = { ...m.userData, white: 0 }; for (const t of ['map', 'normalMap']) { const x = q[t].clone(); x.repeat.set(s / q.metres, s / q.metres); x.needsUpdate = true; m[t] = x; } m.roughnessMap = null; m.metalnessMap = null; m.aoMap = null; m.roughness = rough; m.metalness = 0; m.normalScale = new THREE.Vector2(n, n); });
+  turfed(S.carpet); // (and artificial turf, where its colour says so: turf.js)
   S.vct = floorMaterial(THREE, { tile: K.mat('vct').userData.tile || 1 }); // (paved ground: its colour comes from pave() in floors.js)
   const tex = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; return t; };
   const ink = tex(IW, IH, drawInk), m = S.gloss = new THREE.MeshStandardMaterial({ map: ink, vertexColors: true, roughness: 0.42, alphaTest: 0.5, emissive: 0xffffff, emissiveMap: ink }); m.name = 'ring:ink'; m.userData = { tile: 1, patina: false };

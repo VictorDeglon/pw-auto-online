@@ -46,7 +46,8 @@ Real Poway, at real scale, in sun-baked colour. Nothing toy-like, nothing plasti
   - all round, for how much sky it can see and what colour the things in the way are: corners, eaves and the undersides of cars go dark, and a red
     car reddens the kerb beside it
   - toward the sun, for the thin contact shadow no map is fine enough for: under a kerb's nose, a wiper, a door handle, a leaf on the ground
-  - along the mirror, on whatever is smooth (wet asphalt, glass, polished floors, still water): it shows the street that is there, lamps and all
+  - along the mirror, on whatever is smooth (wet asphalt, glass, polished floors, still water): it shows the street that is there, lamps and all.
+    It comes in slowly as a road gets wetter, and what is rough shows only what is close to it: damp asphalt is never a pane of glass, dry asphalt mirrors nothing
 - **Contact shade** (`src/rays.js`; Medium and up): corners, reveals, under cars, eaves
   and bushes go dark. It takes away sky light, not sun, so a sunlit face keeps about half of it; and light bounces
   between coloured surfaces, so a crease in a terracotta wall goes deep terracotta, never grey.
@@ -163,7 +164,7 @@ Real Poway, at real scale, in sun-baked colour. Nothing toy-like, nothing plasti
   jacaranda, California pepper, blue gum, western sycamore) are grown limb by limb (`crown` in
   `src/nature/proctrees.js`): trunk, limbs, branches and twigs out to the skin of a lobed crown, and on the twigs sprays
   of real-size scanned leaves (or compound leaves built from their leaflets), every leaf its own shape with sky between,
-  so the limbs show through. A crown is nearly black inside and bright only at its sunny top and rim (in a photo half of a tree is in
+  so the limbs show through. Close by you never see a spray from its edge, where its picture is drawn out into streaks: it thins and goes, and the ones that face you are the bush. A crown is nearly black inside and bright only at its sunny top and rim (in a photo half of a tree is in
   its own shade). Each species has its habit: an
   olive's silver-grey leaves on a gnarled, often many-stemmed trunk; a live oak low and wider than it's tall, dark;
   a pepper tree's curtain of hanging twigs with pink berries in winter; a gum's open clumps of hanging leaves high on a
@@ -350,7 +351,7 @@ horizon line, not in leather, wood, badges or emoji.
   - curbs are poured as the San Diego regional standard drawings have them (G-2, G-3): 15 cm high, the face leaning back a third
     of that, its top edge rounded off, a trowelled 15 cm top with a groove behind it, then the walk; an 18 in concrete gutter pan
     tipped toward the curb. The asphalt meets it in a nearly straight line, uneven by a finger and no more, thinning into its fines and crumbs (`src/world/asphalt.js` SPREAD).
-    Concrete is clean and true: long straight edges, crisp joints, an even broom finish. Soil lies over a walk's back edge by a finger or two in an even band, never in waves; curbs keep their line. Joints every 5 ft across a walk, every 15 ft in curb and
+    Concrete is clean and true: long straight edges, crisp joints, an even broom finish. Soil lies over a walk's back edge by a finger or two in an even band, never in waves; curbs keep their line and their faces are clean, rubbed by tyres only on the odd stretch. Joints every 5 ft across a walk, every 15 ft in curb and
     gutter. A joint is a slot over two
     fingers deep, near black inside and still a dark line at the end of the block; it is straight and as narrow as the tool that made it (12 mm), its lips whole, a little dirt on them, and only its far wall's top
     takes the sun as you stand over it (`src/world/cracks.js` kTrenchD). Sand, leaves and a dark line of old water lie along the flow line. A median's curb leans back more and has no gutter
@@ -947,7 +948,7 @@ Tried out on paper, steel and clay. Nothing here adds blood or wounds; what a hi
   against it; further off the crown as a whole has its lit side and its dark heart.
 - **Bark has depth.** Every grown tree wears a scanned bark in its own colour (`tools/nature/pack_bark.py`): oak, olive and
   pepper grey-brown and furrowed; blue gum smooth cream and blue-grey under hanging brown ribbons; sycamore chalk white
-  with grey and tan plates; pine cinnamon plates; manzanita red and peeling; scrub stems stringy. Its height map cuts the
+  with grey and tan plates; pine cinnamon plates; manzanita dark mahogany and peeling, never a painted red; scrub stems stringy. Its height map cuts the
   furrows up to 2 cm deep near you (`vegetation.js`): they shift as you walk past, are darker inside, and take the sun
   on their edges. The bark goes a whole number of times round a trunk: no seam.
 - **The scrub is real species**: chamise, buckwheat, the sages, coyote brush and monkeyflower are clippings of grown plants
@@ -1008,6 +1009,7 @@ Tried out on paper, steel and clay. Nothing here adds blood or wounds; what a hi
   grass, shrubs and trees near and far (the far trees sway like the near ones, so the hand-over doesn't jump).
 - Fences and walls are physical: cars smash through wood fences easily and block walls only fast, and pay for it.
 - The sky moves: clouds billow and drift, fair-weather cumulus come and go, and their shadows cross the ground.
+- A fair-weather cloud is one whole cloud with billows on it, white in the sun, grey only underneath: no loose balls of cloud about it, no straight sides, no combed streaks.
 - Clouds have depth from Medium up (`src/clouds.js`): cumulus stand on flat feet 1.4 km up, a kilometre and a half tall at
   most, soft wisps below and cauliflower heads above, bright where the sun gets in and never darker than a blue-grey
   underneath by day. Fair days have a few, with miles of blue between; the marine layer and rain are a low, even deck. Far

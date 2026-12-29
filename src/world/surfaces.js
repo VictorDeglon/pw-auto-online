@@ -509,7 +509,7 @@ function walkMaterial(THREE, set, stain, U) {
           float n1 = wFlake(vec2(along, hk * 0.3 + X * 0.4), 0.8), n2 = wFlake(vec2(along * 0.3, hk * 0.45 + X), 1.3);
           if (face) { // a curb's face, foot (0) to top (1): its top edge rounded off, chipped to the stones in a few small places,
             // tyres rubbed along it, its foot damp and dirty from the gutter
-            c *= vec3(0.97, 0.95, 0.9) * (0.5 + 0.5 * smoothstep(0.0, 0.5, hk + 0.3 * (n1 - 0.5))); c *= 1.0 - 0.22 * smoothstep(0.55, 0.85, wFlake(vec2(along * 1.7, hk * 0.12), 0.8)); float rub = smoothstep(0.6, 0.82, n2) * smoothstep(0.12, 0.35, hk) * (1.0 - smoothstep(0.85, 1.0, hk)); c *= 1.0 - 0.68 * rub;
+            c *= vec3(0.97, 0.95, 0.9) * (0.5 + 0.5 * smoothstep(0.0, 0.5, hk + 0.3 * (n1 - 0.5))); c *= 1.0 - 0.07 * smoothstep(0.55, 0.85, wFlake(vec2(along * 1.7, hk * 0.12), 0.8)); float rub = smoothstep(0.6, 0.82, n2) * smoothstep(0.12, 0.35, hk) * (1.0 - smoothstep(0.85, 1.0, hk)); c *= 1.0 - 0.68 * rub;
             float ch = smoothstep(0.0, 0.03, 0.34 * smoothstep(0.5, 1.0, hk) - n1); c = mix(c, vec3(0.36, 0.33, 0.29) * (0.55 + 0.7 * n2), ch * 0.9); gRel -= 0.012 * ch;
             float r = clamp((hk - 0.9) / 0.1, 0.0, 1.0); gRel -= 0.013 * (1.0 - sqrt(max(0.0, 1.0 - r * r))); float q = clamp(1.0 - hk / 0.16, 0.0, 1.0); gRel += 0.016 * (1.0 - sqrt(max(0.0, 1.0 - q * q)));
           }
@@ -548,7 +548,7 @@ function walkMaterial(THREE, set, stain, U) {
         #endif`);
   };
   { const f = m.onBeforeCompile; m.onBeforeCompile = (sh, r) => { f(sh, r); sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n{ float dv = length(vViewPosition); if (dv < 60.0) normal = normalize(mix(wBump(-vViewPosition, normal, gRel, faceDirection), normal, smoothstep(36.0, 60.0, dv))); }').replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.22, gWet); roughnessFactor -= gGloss;'); }; }
-  m.customProgramCacheKey = () => 'walk15'; m.userData.paint = 2;
+  m.customProgramCacheKey = () => 'walk16'; m.userData.paint = 2;
   return m;
 }
 
@@ -651,7 +651,7 @@ export function createSurfaces(THREE, T) {
     flat: roofMaterial(THREE, T.roof_flat, U, { tile: 3, desat: 0.6, depth: 0.01 }),
     gravel: roofMaterial(THREE, T.gravel, U, { tile: 2.5, desat: 0.3, depth: 0.015 }),
   };
-  // country trails (decomposed granite), post-and-rail fences, clipped hedges; uv in metres
+  // country trails (decomposed granite), post-and-rail fences; uv in metres
   const rep = (set, m) => { for (const k of ['c', 'n', 'arm']) if (set && set[k]) set[k].repeat.set(1 / m, 1 / m); };
   const pathN = T.dg.n.clone(); pathN.repeat.set(1, 1); pathN.wrapS = pathN.wrapT = THREE.RepeatWrapping; pathN.needsUpdate = true;
   rep(T.trail, 2.5); rep(T.dg, 2.2); rep(T.wood, 1.6); rep(T.lawn, 0.9);
@@ -668,7 +668,6 @@ export function createSurfaces(THREE, T) {
     diffuseColor.rgb *= 0.8 + 0.2 * smoothstep(0.0, 0.12, ed - rag); }`); }; S.trail.customProgramCacheKey = () => 'trail-tan2';
   S.path = pathMaterial(THREE, T, pathN); S.verge = vergeMaterial(THREE, T, NOISE, avgLum); // (the edge of a road without a curb: src/world/verge.js)
   S.wood = new THREE.MeshStandardMaterial({ map: T.wood.c, normalMap: T.wood.n, roughnessMap: T.wood.arm, vertexColors: true, roughness: 1 });
-  S.hedge = new THREE.MeshStandardMaterial({ map: T.lawn.c, normalMap: T.lawn.n, normalScale: new THREE.Vector2(1.5, 1.5), vertexColors: true, roughness: 0.95 });
   // what a roof material shows on average (linear), so a roof can be tinted to the colour of the real roof in the photo
   const ct = avgColor(T.roof_tile.c), lt = (0.299 * ct[0] + 0.587 * ct[1] + 0.114 * ct[2]) * 1.15;
   S.roofMean = { clay: avgColor(T.roof_clay.c), tile: [lt, lt, lt], shingle: [0.8, 0.8, 0.8] };

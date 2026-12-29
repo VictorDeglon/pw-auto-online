@@ -753,6 +753,7 @@ import { tracedTrails, treadAt, TREAD_D } from './src/world/trails.js'; // the t
 import { longDrive } from './src/world/longdrives.js'; // the drives of the houses that stand far back
 import { createWater } from './src/world/water.js';
 import { planLakes, lakeWater, shoreStones } from './src/world/lakes.js';
+import { createBanks } from './src/world/banks.js';
 import { createGrab } from './src/world/waterfx.js';
 import { retro } from './src/world/retro.js';
 import { findRoadEnds, bulbRoads } from './src/world/roadends.js';
@@ -1116,6 +1117,7 @@ function coarseHeightAt(x, z) {
 }
 
 let BRIDGES = null; // src/world/bridges.js: the decks' girders, barriers, bents and abutments
+const BANKS = createBanks(); // the banks beside the streets as drawn, while their chunks stand (src/world/banks.js)
 let ROADS = null; // src/world/roadsurface.js: the built surface (crowned asphalt, curbs, sidewalks, shoulders)
 // ground height the game stands on: the built road surface on asphalt and sidewalks; elsewhere, once the terrain mesh
 // exists, the mesh itself (so feet, wheels, grass and houses sit on the ground you see, not on a smooth function the
@@ -1139,15 +1141,17 @@ function ownFloor(x, z) { // a place with a floor or ground of its own instead o
 function floorIn(x, z, y) { // the level floor somebody at height y stands on: a shop, the school's rooms, upper floors, stairs and stands, a gun shop, a range; else null
   return (INTERIORS ? INTERIORS.floorAt(x, z) : null) ?? PHS.floorAt(x, z, y) ?? (GSHOPS ? GSHOPS.floorAt(x, z) : null) ?? (RANGES ? RANGES.floorAt(x, z, y) : null);
 }
+// a wide corner rounded off is asphalt well past the walk's width too: left to the ground mesh it sank, up to 90 cm. (Where the land there stands over the road, it lies on the land)
+const onPaved = (x, z, m) => ROADS.onRoad(x, z, m) || ROADS.inFillet(x, z), pavedAt = (x, z, m) => { const h = builtAt(x, z); return !MESH_READY || ROADS.onRoad(x, z, m) ? h : Math.max(h, meshAt(x, z) ?? h); };
 function heightAt0(x, z) {
   if (x > ARENA_X0) return arenaGround(x, z); // the crew-garage worlds, far east of town (src/games)
   if (ROADS && ROADS.dcells) { const d = deckHere(x, z); if (d !== null) return d; }
-  if (ROADS && ROADS.onRoad(x, z, 0.2) && !ROADS.bareAt(x, z, 0.2)) { const m = medianHere(x, z); if (m !== null && (ROADS.medianAt(x, z) || !ROADS.onStreet(x, z))) return m; const h = builtAt(x, z) + ROAD_TOP; return m !== null && m > h ? m : h; } // (a street's own asphalt runs on under the wedge laid beside it)
+  if (ROADS && onPaved(x, z, 0.2) && !ROADS.bareAt(x, z, 0.2)) { const m = medianHere(x, z); if (m !== null && (ROADS.medianAt(x, z) || !ROADS.onStreet(x, z))) return m; const h = pavedAt(x, z, 0.2) + ROAD_TOP; return m !== null && m > h ? m : h; } // (a street's own asphalt runs on under the wedge laid beside it)
   if (MESH_READY) { const g = meshAt(x, z); if (g !== null) return benchOver(x, z, g); }
   return builtAt(x, z);
 }
 // the graded strip beside a road where it stands above the terrain mesh (drawn by apron(); src/world/roadsurface.js apronAt)
-function benchOver(x, z, g) { if (PADS && PADS.at(x, z) !== null) return g; return benchOver0(x, z, g); }
+function benchOver(x, z, g) { if (PADS && PADS.at(x, z) !== null) return g; const b = BANKS.at(x, z); return b === null ? benchOver0(x, z, g) : Math.max(g, b, medianHere(x, z) ?? g); } // (BANKS: the strip itself, once it's drawn)
 function benchOver0(x, z, g) { const b = ROADS && ROADS.apronAt ? ROADS.apronAt(x, z, terrainAt, coreMeshAt, inParkingLot) ?? (OUTER.ready ? OUTER.apronAt(x, z, inParkingLot) : null) : null, m = medianHere(x, z); return Math.max(g, b ?? g, m ?? g); }
 // what is laid between two roads, as it is drawn: the ground between two carriageways (paveMedian), the asphalt where a ramp leaves or a street goes through (paveFill)
 function medianHere(x, z) { if (!ROADS || !ROADS.medians) return null; const out = OUTER.ready, m = ROADS.medianTop(x, z, builtAt, MESH_READY) ?? (out ? OUTER.medianTop(x, z) : null), f = ROADS.fillTop(x, z, builtAt, MESH_READY) ?? (out ? OUTER.fillTop(x, z) : null); return m === null ? f === null ? null : f + ROAD_TOP - 0.006 : f === null ? m + 0.064 : Math.max(m + 0.064, f + ROAD_TOP - 0.006); }
@@ -1239,7 +1243,7 @@ function laidAt(x, z) { if (ROADS.dcells && deckHere(x, z) !== null) return 0.00
   return ROADS.onAsphalt(x, z, 0) ? 0.007 : null; }
 function standAt(x, z) {
   const own = ownFloor(x, z); if (own !== null) return Math.max(own + 0.005, townFloor(x, z, own + 0.6)); // (the town's own ground lies hidden under it, metres off at the school)
-  const on = ROADS && ROADS.onRoad(x, z, 0) && !ROADS.bareAt(x, z) ? laidAt(x, z) : null; if (on !== null) { const h = heightAt(x, z) + on; return Math.max(h, townFloor(x, z, h + 0.6)); }
+  const on = ROADS && onPaved(x, z, 0) && !ROADS.bareAt(x, z) ? laidAt(x, z) : null; if (on !== null) { const h = heightAt(x, z) + on; return Math.max(h, townFloor(x, z, h + 0.6)); }
   const b = typeof BUILDER !== 'undefined' && BUILDER ? BUILDER.surfaceAt(x, z, heightAt(x, z) + 2) : -1e9;
   const g = groundAt(x, z, true) + 0.01 + treadHere(x, z); return Math.max(g, b, townFloor(x, z, g + 0.6));
 }
@@ -1554,7 +1558,7 @@ function drapeAt(x, z) {
   return MEMO_FOR !== null && CHUNK_SINK === MEMO_FOR ? drapeKept(x, z) : drape0(x, z);
 }
 function drape0(x, z) {
-  if (ROADS && ROADS.onRoad(x, z, 0.5)) return builtAt(x, z);
+  if (ROADS && onPaved(x, z, 0.5)) return pavedAt(x, z, 0.5);
   const g = MESH_READY ? meshAt(x, z) : null;
   return g !== null ? benchOver(x, z, g) : builtAt(x, z);
 }
@@ -1637,7 +1641,7 @@ class GBV {
 }
 const wallSlots = () => { if (!WALLARR) return [new GB(true, true), new GB(true, true), new GB(true, true), new GB(true, true)]; const b = new GB(true, true); return WALL_L0.map(L => new GBV(b, L)); };
 function newChunk(cx, cz) {
-  return { cx, cz, far: new GB(!!FARWALL), wall: wallSlots(), roofP: [new GB(true), new GB(true), new GB(true)], roofC: new GB(true), roofT: new GB(true), roofB: new GB(true), awn: new GB(true), apron: new Map(), lip: new GB(true), trail: new GB(true), path: new GB(true), verge: new GB(true), wood: new GB(true), hedge: new GB(true), roofS: new GB(true), roofF: new GB(true), poolWall: new GB(true), coping: new GB(true), side: Object.assign(new GB(true), { slab: true }), road: new GB(true), line: Object.assign(new GB(true), { figure: true }), pool: new GB(), trees: [], group: new THREE.Group(), roofGs: new Map(), roofG(i) { let g = this.roofGs.get(i); if (!g) { g = new GB(true); this.roofGs.set(i, g); } return g; } };
+  return { cx, cz, far: new GB(!!FARWALL), wall: wallSlots(), roofP: [new GB(true), new GB(true), new GB(true)], roofC: new GB(true), roofT: new GB(true), roofB: new GB(true), awn: new GB(true), apron: new Map(), lip: new GB(true), trail: new GB(true), path: new GB(true), verge: new GB(true), wood: new GB(true), roofS: new GB(true), roofF: new GB(true), poolWall: new GB(true), coping: new GB(true), side: Object.assign(new GB(true), { slab: true }), road: new GB(true), line: Object.assign(new GB(true), { figure: true }), pool: new GB(), trees: [], group: new THREE.Group(), roofGs: new Map(), roofG(i) { let g = this.roofGs.get(i); if (!g) { g = new GB(true); this.roofGs.set(i, g); } return g; } };
 }
 let CHUNK_SINK = null; // while an outer-world tile is being built (src/world/outer.js), every chunk asked for is that tile's
 function chunkAt(x, z) {
@@ -2285,6 +2289,7 @@ function* apron(ch, p, off, sg, ri, RS = ROADS) { // (a few rows at a time) (RS:
     const tl = Math.hypot(tx, tz) || 1; tx /= tl; tz /= tl; const nx = -tz, nz = tx;
     if (rows.length > due) { yield; due = rows.length + 5; } const r = row(p[i * 2], p[i * 2 + 1], nx, nz, along, i); if (last) between(last, r, 3); rows.push(r.v); last = r;
   }
+  if (ch.banks && ch.banks.list) ch.banks.add(rows);
   { const S = rows.map(r => r.map(() => [0, 0, 0])), add = (s, a, b, c) => { const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2]; let x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx; if (y < 0) { x = -x; y = -y; z = -z; } for (const q of s) { q[0] += x; q[1] += y; q[2] += z; } }; // each corner's slope: the mean of the faces round it
     for (let i = 0; i < rows.length - 1; i++) for (let k = 0; k < K - 1; k++) { const s = [S[i][k], S[i + 1][k], S[i + 1][k + 1], S[i][k + 1]]; add([s[0], s[1], s[2]], rows[i][k], rows[i + 1][k], rows[i + 1][k + 1]); add([s[0], s[2], s[3]], rows[i][k], rows[i + 1][k + 1], rows[i][k + 1]); }
     for (let i = 0; i < rows.length; i++) for (let k = 0; k < K; k++) { const q = S[i][k], l = Math.hypot(q[0], q[1], q[2]), v = rows[i][k]; if (l > 1e-9) v.n = [q[0] / l, q[1] / l, q[2] / l]; else if (!v.n) v.n = [0, 1, 0];
@@ -2325,7 +2330,7 @@ function beam(gb, x0, y0, z0, x1, y1, z1, hw, hh, c, o = 0) { // a beam from (x0
 const evenLine = (ys, step, wave = 50, slack = 0.4) => { if (ys.length < 4) return ys; const Y = even(Float64Array.from(ys), new Float64Array(ys.length).fill(1), (1 / (2 * Math.sin(Math.PI * step / wave))) ** 4); return Array.from(Y, (v, i) => Math.max(ys[i] - slack, Math.min(ys[i] + slack, v))); };
 // a country trail: 2.6 m of decomposed granite at offset off (SURF.path: compacted down the middle, loose at the
 // ragged edges), a post-and-rail fence on its outer edge (white vinyl or weathered lodgepole, by road), now and then a
-// clipped hedge behind the fence; granite stones along its edges come with the nature (trailStones)
+// row of shrubs behind the fence and granite stones along its edges: they come with the nature (trailStones)
 const trailFence = ri => ROADS.traced && ROADS.traced.has(ri) ? -1.5 : 1.5; // the traced trails' fences keep walkers from the traffic; the others' mark the lot line
 function trail(ch, p, off, sg, ri) {
   treadRibbon(ch.path, p, 1.3, off, ri % 97, [1.0, 0.95, 0.88]); if (ROADS.traced && ROADS.traced.bare && ROADS.traced.bare.has(ri)) return;
@@ -2342,7 +2347,6 @@ function trail(ch, p, off, sg, ri) {
     const [x, g, z, tx, tz] = posts[i], y = Y[i], down = i > 0 && BROKEN.has(fenceKey(posts[i - 1][0], posts[i - 1][2])); // a span a car went through
     if (!down || !BROKEN.has(fenceKey(x, z))) { const lo = Math.min(g, y) - 0.15, hi = y + 1.28; beam(ch.wood, x - tx * 0.06, (lo + hi) / 2, z - tz * 0.06, x + tx * 0.06, (lo + hi) / 2, z + tz * 0.06, 0.06, (hi - lo) / 2, col); }
     if (i > 0 && !down) { const [x0, , z0] = posts[i - 1]; for (const h of [0.55, 1.05]) beam(ch.wood, x0, Y[i - 1] + h, z0, x, y + h, z, 0.03, 0.05, col); }
-    if ((ri * 13 + Math.floor(i / 6)) % 7 === 0 && i > 0) { const [x0, y0, z0] = posts[i - 1], hx = -tz * sg * 0.75, hz = tx * sg * 0.75; beam(ch.hedge, x0 + hx, y0 + 0.6, z0 + hz, x + hx, g + 0.6, z + hz, 0.55, 0.62, hex(0x6f8a4e)); }
   }
 }
 function dashes(gb, p, width, off, lift, col, dash, gap, trim) {
@@ -4124,7 +4128,14 @@ async function plantNature() {
           const wdt = edge ? 0.14 + rr() * rr() * 0.55 : 0.07 + rr() * 0.1;
           if (setStone(x, z, wdt, rr, { b: 0.86 + rr() * 0.2, kinds: ['stone'] })) ns++; }
         acc += L; } });
-    NATURE.trailStones = ns; await show();
+    // and here and there a row of grown shrubs behind the fence, one kind to a row, left to grow together with a gap where one died
+    const HL = NATURE.lib.species.get('shrub'), KIND = [2, 6, 2, 7, 2, 6, 7, 5]; let nh = 0; // (oleander, silvery pittosporum, red-tip, and one row in eight bougainvillea: src/nature/proctrees.js)
+    if (HL && ROADS) D.roads.forEach((r, ri) => { const ts = ROADS.trailSide(ri); if (!ts || (ROADS.traced && ROADS.traced.bare && ROADS.traced.bare.has(ri))) return; const p0 = r[3], off = ts * (r[2] / 2 + ROADS.sw[ri] + 1.4 + 2.45) /* (past the trail's outer edge, whichever side its fence is on) */; let s = 0;
+      for (let k = 0; k + 3 < p0.length; k += 2) { const ax = p0[k], az = p0[k + 1], L = Math.hypot(p0[k + 2] - ax, p0[k + 3] - az); if (L < 0.01) continue; const tx = (p0[k + 2] - ax) / L, tz = (p0[k + 3] - az) / L;
+        for (let s2 = 1.15 - s % 1.15; s2 < L; s2 += 1.15) { const run = Math.floor((s + s2) / 17); if ((ri * 13 + run) % 7 || rr() < 0.08) continue; const o = off + (rr() - 0.5) * 0.3, x = ax + tx * s2 - tz * o, z = az + tz * s2 + tx * o; if (offLimits(x, z, 0.3) || keepOut(x, z, 0.3)) continue;
+          const vi = KIND[(ri * 5 + Math.floor(run / 7) * 3) % 8], GV = HL.variants[vi]; if (GV && V.add('shrub', x, groundAt(x, z) - 0.05, z, rr() * TAU, (1.25 + rr() * 0.5) / Math.max(0.2, GV.height), vi, [0.92 + rr() * 0.12, 1, 0.88])) nh++; }
+        s += L; } });
+    NATURE.trailStones = ns; NATURE.trailShrubs = nh; await show();
   }
   if (GRASS_Q > 0) {
     await tick();
@@ -4420,6 +4431,7 @@ function* paveCornerSteps(c) {
     // in rings a metre or so apart, each corner at the built ground's height (the mesh is held down under the road, so it dips here) with the ground's own slope, so it's one smooth shoulder: two wide rings made a creased, stepped fan
     const r0 = c.town ? Math.max(0.3, c.R - c.sw + 0.04) : c.R + 0.1, up = c.town ? 0.055 : 0.01, M = Math.max(2, Math.min(7, Math.ceil(r0 / 1.1))), yAt = (x, z) => { const d = ROADS.medianTop(x, z, builtAt, MESH_READY); if (d !== null) return d + 0.03; /* (a planted median: just under it) */ const m = meshAt(x, z), b = builtAt(x, z); return m === null || m === undefined ? b : Math.max(b, m); };
     const memo = new Map(), pt = (k, r) => { const q = k * 16 + r; let v = memo.get(q); if (v) return v; const p = at(k, r0 - Math.min(r0 - 0.15, 14) * r / M), h = 0.7, y = yAt(p[0], p[1]); v = [p[0], r === 0 ? builtAt(p[0], p[1]) + up : y, p[1]]; const gx = (yAt(p[0] + h, p[1]) - yAt(p[0] - h, p[1])) / (2 * h), gz = (yAt(p[0], p[1] + h) - yAt(p[0], p[1] - h)) / (2 * h), l = Math.hypot(gx, 1, gz); v.n = [-gx / l, 1 / l, -gz / l]; memo.set(q, v); return v; };
+    if (ch.banks && ch.banks.list) ch.banks.add(Array.from({ length: N + 1 }, (_, k) => Array.from({ length: M + 1 }, (_, r) => pt(k, r))));
     for (let k = 0; k < N; k++) for (let r = 0; r < M; r++) {
       if (r === 0 && k) yield;
       const A = pt(k, r), B = pt(k + 1, r), C = pt(k + 1, r + 1), D = pt(k, r + 1), ua = groundUV(A[0], A[2]), ub = groundUV(B[0], B[2]), uc = groundUV(C[0], C[2]), ud = groundUV(D[0], D[2]);
@@ -4552,12 +4564,12 @@ function* paveRoadSteps(t, w, p, rd) {
       yield* walkRound().edgeSteps(ch.side, q, w / 2, sw, sg, w >= 6); yield;
     }
   }
-  // out in the country: Poway's multi-use trail along one side, decomposed granite behind a post-and-rail fence
-  const ts = ri >= 0 && RS.trailSide ? RS.trailSide(ri) : 0;
-  if (ts) for (const q of sideP(ts)) { trail(ch, q, ts * (w / 2 + sw + 1.4), ts, ri); yield; }
   // no curb: the graded ground from under the asphalt's edge out to the land, so the road and its shoulder stand on
   // ground instead of over the trench the terrain is carved into under it
   if (!curb && ri >= 0 && RS.hasApron && RS.hasApron(ri)) { for (const sg of [1, -1]) for (const q of sideP(sg)) { yield* apron(ch, q, sg * (w / 2 - 0.1), sg, ri, RS); yield; } }
+  // out in the country: Poway's multi-use trail along one side, decomposed granite behind a post-and-rail fence (after the banks: it lies on them)
+  const ts = ri >= 0 && RS.trailSide ? RS.trailSide(ri) : 0;
+  if (ts) for (const q of sideP(ts)) { trail(ch, q, ts * (w / 2 + sw + 1.4), ts, ri); yield; }
   // where a road has no curb its asphalt ends ragged, under crushed rock and blown dust, and the grass begins past that (STYLE.md, "Where a road ends")
   if (SURF && !curb && t >= 0 && t <= 5 && w >= 5) for (const sg of [1, -1]) for (const q of sideP(sg)) { yield* vergeStrip(ch.verge, q, sg * w / 2, sg, t <= 1 ? 1.7 : Math.max(0.8, sw * 0.75), RS, ri); yield; }
   // the asphalt in two halves: the crown along the middle sheds rain to the gutters (src/world/roadsurface.js CROWN)
@@ -4575,7 +4587,7 @@ function* paveRoadSteps(t, w, p, rd) {
   const X = rd && (rd.x || (rd.rs && rd.ri >= 0 && rd.rs.roads[rd.ri] && rd.rs.roads[rd.ri].x)) || null;
   if (X && t <= 5) { // its real lanes: the paint, and the turn lanes cut into its median (src/world/roadpaint.js)
     const opt = { tp: p.tp, mph: rd[4] || rd.mph || 0, cuts: paintCuts(ri, RS, p, c0, c1, Lp), skip: rd.rec && (rd.rec.e || X.link) && RS && RS.query ? (x, z) => { const q = RS.query(x, z, _skq); return !!q && q.road !== ri && !(RS.roads[q.road].rec && RS.roads[q.road].rec.e) && q.d < RS.hw(q.road, q.s) - 0.3; } : null };
-    if (X.pk && X.F.length && RS.pocketW) { const W = s => RS.pocketW(ri, s); pocketStrip(ch.road, p, X, W, rc); yield; PAINT.pocketLines(ch.line, p, X, { ...opt, width: W, L1: opt.cuts.reduce((a, c) => c[2] === 1 && c[1] > Lp - 0.5 ? Math.max(a, Lp - c[0]) : a, 0) }); }
+    if (X.pk && X.F.length && RS.pocketW) { const W = s => RS.pocketW(ri, Math.min(s, RS.len[ri])); /* (its last point can lie a hair past the length kept for the road: no width there, and the lane's last 3 m at the stop line were a hole) */ pocketStrip(ch.road, p, X, W, rc); yield; PAINT.pocketLines(ch.line, p, X, { ...opt, width: W, L1: opt.cuts.reduce((a, c) => c[2] === 1 && c[1] > Lp - 0.5 ? Math.max(a, Lp - c[0]) : a, 0) }); }
     yield* PAINT.paint(ch.line, p, X, opt);
   } else {
   // markings from the same lane layout traffic drives by (src/roadnet.js laneOffset): a centre gap of 2.8 m or more is
@@ -4618,7 +4630,7 @@ function* meshChunkSteps(ch, grp, out) { // one mesh per step (the outer tiles s
     const m = yield* ch[key].meshSteps(mat, sh, out.free); if (m) { m.name = 'chunk:' + key; /* (for the checks: tools/worldcheck) */ if (key === 'line' && mat.transparent) m.renderOrder = -1; /* (the paint before anything else you can see through) */ if (key[0] === 'r' && key[1] === 'o' && key !== 'road') { bld(m); ch[key] = null; yield; continue; } if (LOD_KEYS.has(key)) { m.userData.lod = LOD_FINE_KEYS.has(key) ? 2 : 1; lod.push(m); } grp.add(m); } ch[key] = null; yield;
   }
   for (const [gi, gb] of ch.apron) { const m = yield* gb.meshSteps(M.terrain[gi] || M.outer, false, out.free); if (m) { m.receiveShadow = true; m.name = 'apron'; grp.add(m); } } ch.apron = null; // (an outer tile dresses them in its own ground: src/world/outer.js)
-  if (SURF) for (const [key, mat] of [['lip', SURF.lip], ['trail', SURF.trail], ['path', SURF.path], ['verge', SURF.verge], ['wood', SURF.wood], ['hedge', SURF.hedge]]) { const m = yield* ch[key].meshSteps(mat, key !== 'trail' && key !== 'path' && key !== 'verge' && key !== 'lip', out.free); if (m) { m.name = 'chunk:' + key; m.receiveShadow = true; grp.add(m); } ch[key] = null; }
+  if (SURF) for (const [key, mat] of [['lip', SURF.lip], ['trail', SURF.trail], ['path', SURF.path], ['verge', SURF.verge], ['wood', SURF.wood]]) { const m = yield* ch[key].meshSteps(mat, key !== 'trail' && key !== 'path' && key !== 'verge' && key !== 'lip', out.free); if (m) { m.name = 'chunk:' + key; m.receiveShadow = true; grp.add(m); } ch[key] = null; }
   for (const [gi, gb] of ch.roofGs) { const mat = M.terrain[gi]; bld(yield* gb.meshSteps(mat ? new THREE.MeshStandardMaterial({ map: mat.map, roughness: 0.95 }) : M.roofShingle, true, out.free)); }
   ch.wall = null; ch.roofGs = null;
 }
@@ -4838,7 +4850,7 @@ function dropPiece(sb) { const L = sb.L; if (!L) return; sb.L = null; LAZY_OUT.d
 const BLD_AHEAD = 180; // how far short of LOD_BLD a chunk's buildings start building (m)
 const lazyQueue = []; let lazyJob = null;
 function* buildLazy(L) {
-  const lc = newChunk(L.ch.cx, L.ch.cz), due = lazyDue;
+  const lc = newChunk(L.ch.cx, L.ch.cz), due = lazyDue, was = L.banks; BANKS.drop(L.newBanks); lc.banks = L.newBanks = BANKS.keep();
   CHUNK_SINK = MEMO_FOR = lc; builtKept.clear(); drapeKept.clear();
   L.phase = 'roads'; for (const [t, w, p0, rd] of L.roads) { const dk = rd && rd.ri !== undefined && ROADS.spans && ROADS.spans[rd.ri] ? rd.ri : -1; PAVE_DECK = dk; // (set only while this road's own steps run)
     for (const _ of paveRoadSteps(t, w, densify(p0, 3), rd)) if (due()) { CHUNK_SINK = null; PAVE_DECK = -1; yield; CHUNK_SINK = lc; PAVE_DECK = dk; }
@@ -4854,6 +4866,7 @@ function* buildLazy(L) {
   // been drawn a few frames on (behind the camera, or past the detail distance) is drawn once anyway (FRESH), two a
   // frame, so all of it reaches the GPU and lets go of its arrays (dropArray). Those used to keep everything.
   for (const m of L.meshes) FRESH.push([m, PROF.n + 3]);
+  L.banks = lc.banks; L.newBanks = null; BANKS.drop(was);
   L.built = true; L.dirty = false; L.ch.lodNear = null; if (L.onBuilt) L.onBuilt(); // re-apply distance detail and shadows to the new meshes
 }
 const FRESH = [], FORCED = []; // streamed meshes waiting to be on the GPU [mesh, from frame] (buildLazy); the ones drawn this frame with culling off (drawFrame)
@@ -4867,6 +4880,7 @@ function forceFresh() { // up to two meshes not drawn yet, drawn this frame what
 }
 function dropLazy(L) {
   for (const m of L.meshes) { L.ch.group.remove(m); m.geometry.dispose(); }
+  BANKS.drop(L.banks); BANKS.drop(L.newBanks); L.banks = L.newBanks = null;
   L.meshes = []; L.built = false; L.dirty = false; for (const B of L.blds) { B.ranges = []; B.drawn = false; }
 }
 let lazyT0 = 0; const lazyDue = () => performance.now() - lazyT0 > 3;
@@ -5063,7 +5077,7 @@ let CLIFFS = null; const cliffKit = () => CLIFFS || (CLIFFS = { mat: cliffMateri
 const OUTER = createOuter({ budget: bgBudget,
   THREE, scene, M, ROAD_SCALE, roadWidth, lanesOf: LANES ? (t, w, ow, mph) => t > 5 ? null : section(recordFromWidth(t, w, ow), t, { town: t >= 2, fast: (mph || 0) >= 50 }) : null, exag, HBASE: () => HBASE, focus: () => ARRIVE.focus || focusPos(), // (on the way into a game, or about to be: round where it starts)
   view: () => GFX.view, longRoad: p => polyLen(p) > LONG_ROAD, reachOf: p => reachOf(p), chunkOff: (c, x, z, r) => chunkOff(c, x, z, r), lodNear: () => LOD_NEAR, lodFine: () => LOD_FINE, lodBld: () => LOD_BLD, lodVis: (m, near, fine, bld) => lodVis(m, near, fine, bld), shadowNear: () => SHADOW_NEAR, hurry: () => !!worldHold || ARRIVE.on, idle: () => !running,
-  inCorePhoto, coreTerrainAt, coreMeshAt, newChunk, meshChunk, meshChunkSteps, setSink: (ch, tint = null, keep = 0) => { CHUNK_SINK = ch; TILE_TINT = tint; if (keep && (MEMO_FOR !== ch || keep !== memoKey)) { builtKept.clear(); drapeKept.clear(); memoKey = keep; } if (ch) MEMO_FOR = keep ? ch : null; }, tintOf: t => curbTints({ roads: t.edges.map(e => [e.name, e.t, e.w, e.p]), shops: shopMiddles(t.blds), cuts: t.rs.cuts || [], corners: t.rs.corners || [], hw: (ri, s) => t.rs.hw(ri, s), seed: (t.i * 7919 + t.j * 104729 & 0x3fffffff) + 11 }),
+  inCorePhoto, coreTerrainAt, coreMeshAt, banks: BANKS, newChunk, meshChunk, meshChunkSteps, setSink: (ch, tint = null, keep = 0) => { CHUNK_SINK = ch; TILE_TINT = tint; if (keep && (MEMO_FOR !== ch || keep !== memoKey)) { builtKept.clear(); drapeKept.clear(); memoKey = keep; } if (ch) MEMO_FOR = keep ? ch : null; }, tintOf: t => curbTints({ roads: t.edges.map(e => [e.name, e.t, e.w, e.p]), shops: shopMiddles(t.blds), cuts: t.rs.cuts || [], corners: t.rs.corners || [], hw: (ri, s) => t.rs.hw(ri, s), seed: (t.i * 7919 + t.j * 104729 & 0x3fffffff) + 11 }),
   holdPolys: list => { POLY_HOLD = list; }, releasePolys,
   paveRoad: (t, w, p, rd) => paveRoad(t, w, p, rd), paveRoadSteps: (t, w, p, rd) => outerPave(t, w, p, rd), bridgeMat: () => BRIDGES && BRIDGES.mat, scans: () => SURF && SURF.T, cliffs: () => cliffKit(), cones: (t, kit) => outerCones(t, kit), mark: (ri, rs, x, z, tx, tz, polys, col, lift) => { PAVE_DECK = rs.spans && rs.spans[ri] ? ri : -1; DECK_RS = rs; PAINT.fig(chunkAt(x, z).line, x, z, tx, tz, polys, col, lift); PAVE_DECK = -1; DECK_RS = null; }, addRails: rails => addRails(rails), paveCorner: c => paveCorner(c), paveMedian: m => paveMedian(m), paveFill: f => paveFill(f), // rd: { rs, ri } the tile's road surface
   mapRoad: e => { const bb = bbox(e.p); mapRoads.push({ t: e.t, w: e.w, p: e.p, name: e.name }); binAdd(bb[0], bb[1], bb[2], bb[3], 'r', mapRoads.length - 1); },
@@ -11159,10 +11173,10 @@ $('newgame').addEventListener('click', () => {
 requestAnimationFrame(frame);
 // for the ground and collision audit (tools/audit/ground-audit.js): kept off the window.__gtp line so it doesn't conflict
 window.__gtpCam = { FOLLOW, update: updateCamera, room: camRoom, ground: camGround, get HOMES() { return HOMES; }, get GARS() { return GARS; }, PHS }; // for the camera's checks in the game
-window.__gtpAudit = { M, get ERO_CLIP() { return ERO_CLIP; }, cellAt: (x, z) => { const o = [0, 0]; aerPx(x, z, o); return [o[0] / CELLPX, o[1] / CELLPX]; }, standAt, bodyAt, playerGround, groundAt, benchOver, townFloor, topAt, PLANTED, get SOLIDS() { return SOLIDS; }, SURF: () => SURF, TERR, get PADS() { return PADS; }, inParkingLot, collideCircle, meshAt, pedArea, feetAt, edges, walkable, pip, polys, cgrid, ckey, CELL, D, CHUNK, updateChunkVisibility, onSand,
+window.__gtpAudit = { M, get ERO_CLIP() { return ERO_CLIP; }, cellAt: (x, z) => { const o = [0, 0]; aerPx(x, z, o); return [o[0] / CELLPX, o[1] / CELLPX]; }, standAt, bodyAt, playerGround, groundAt, benchOver, banks: BANKS, townFloor, topAt, PLANTED, get SOLIDS() { return SOLIDS; }, SURF: () => SURF, TERR, get PADS() { return PADS; }, inParkingLot, collideCircle, meshAt, pedArea, feetAt, edges, walkable, pip, polys, cgrid, ckey, CELL, D, CHUNK, updateChunkVisibility, onSand,
   chimneys: () => ({ cells: CHIMNEYS.size, n: [...CHIMNEYS.values()].reduce((t, v) => t + v.length / 4, 0), share: fireShare(), month: clock.month, live: chimSmoke.life.filter(l => l > 0).length }),
   GFX: () => GFX, PLANT_CLEAR, GARDEN, mapAreas, standAt, builtAt, natAt, inBuilding: (x, z) => ROAD_FIT.inside(x, z) }; // (and for tools/worldcheck/check.js: the preset, the places kept clear of plants, the map's areas, the ground functions)
-window.__gtp = { ARRIVE, get STLIFE() { return STLIFE; }, get FORE() { return FORE; }, PRESS, get gps() { return { route: gpsR, line: gps }; }, get lazyLeft() { return lazyQueue.length + (lazyJob ? 1 : 0); }, gun: { GUN, reload: () => reloadGun(), press: (fire, aim) => { mouseDown = !!fire; rightDown = !!aim; }, get shots() { return player.shots | 0; }, take(id, att) { player.arsenal[id] = maxOf(WEAPONS.find(w => w.id === id)); if (att) (save.attach ||= {})[id] = att; player.weapon = WEAPONS.findIndex(w => w.id === id); } }, GAMES, curb: { cars: curbCars, update: dt => updateCurbParking(dt) }, MYCAR, startSpot, placeAt, prof: PROF, get POWER() { return POWER; }, loadPower, get HARBOR() { return HARBOR; }, get CREEKS() { return CREEKS; }, get BRIDGES() { return BRIDGES; }, get WATER() { return WATER; }, EDGE_SPOTS, Vehicle, CAR, settleCar, get ROAD_ENDS() { return ROAD_ENDS; }, OUTER, teleport, openGarage, closeGarage, SHOW, get SALES() { return SALES; }, get GSHOPS() { return GSHOPS; }, get RANGES() { return RANGES; }, SHOP, garageSite, lakeShore, ll, BLD, buildingsNear, SURF: () => SURF, AIRPORT_PLANES, get garageOpen() { return garageOpen; }, get BUILDER() { return BUILDER; }, edgesN: () => edges.length, polysN: () => polys.length, polysAt: i => polys[i], get PARK() { return PARK; }, get INTERIORS() { return INTERIORS; }, get SIGNALS() { return SIGNALS; }, skyU, dentCar, PROPS, fellProp, fallers, get PILOT() { return PILOT; }, FLY, spawnJet, cheat: { handle: t => CHEAT.handle(t), CHEAT, CH, JET, WW, RW, closeMenus, SCORE, nukeAt, nukeBlast, NUKE_FX, BLD_REPAIR: () => rebuilding.length }, busyAt, HOME, NET, WORLD, PROPS, fellProp, toggleMap: () => toggleMap(), toggleTravel: () => toggleTravel(), CHUNK_STATS, POST, get PLAZA() { return PLAZA; }, crowd: { groups, startPullOver, startToCar, campusWant, get campusC() { return campusC; } }, renderer, explosionAt, BLD, FX, collapseBuilding, ACH, openShop: D => openShop(D || DEALERS[0]), closeShop, DEALERS, pctl: { get emote() { return emote; } }, nature: NATURE, player, vehicles, peds, police, keys, cam, toggleCar, crime, setWeather, setWanted, save, persist, heightAt, groundAt, terrainAt, offLimits, boats, LAKES, get ROADS() { return ROADS; }, get DEALER() { return DEALER; }, scene, camera, THREE, chunks, aerPx, ctx, bus, clock, story: storyDebug, setPaused, HGdata: () => ({ HG, HGW, HGH, HBASE }), step: (n, dt) => { for (let i = 0; i < n; i++) tick(dt); }, buildNear: (x, z, r) => buildLazyNear(x, z, r), roofPhoto: i => ({ dark: roofPhotoDark(BLD[i]), colour: roofPhotoColor(BLD[i]) }), stepProf: (n, dt) => { for (let i = 0; i < n; i++) { PROF.start(); tick(dt); PROF.end(); } }, traffic: { inters, signalAspect, lightState, stats: trafficStats, teleport: trafficTeleport, dump: trafficDump, sim: trafficSim, TS, ctlAt, juncs, edges, get n() { return TRAFFIC_N; }, set n(k) { TRAFFIC_N = k; } }, signalAspect, get simTime() { return simTime; }, get hour() { return hour; }, set hour(h) { hour = h; } };
+window.__gtp = { ARRIVE, CLOUDS, get STLIFE() { return STLIFE; }, get FORE() { return FORE; }, PRESS, get gps() { return { route: gpsR, line: gps }; }, get lazyLeft() { return lazyQueue.length + (lazyJob ? 1 : 0); }, gun: { GUN, reload: () => reloadGun(), press: (fire, aim) => { mouseDown = !!fire; rightDown = !!aim; }, get shots() { return player.shots | 0; }, take(id, att) { player.arsenal[id] = maxOf(WEAPONS.find(w => w.id === id)); if (att) (save.attach ||= {})[id] = att; player.weapon = WEAPONS.findIndex(w => w.id === id); } }, GAMES, curb: { cars: curbCars, update: dt => updateCurbParking(dt) }, MYCAR, startSpot, placeAt, prof: PROF, get POWER() { return POWER; }, loadPower, get HARBOR() { return HARBOR; }, get CREEKS() { return CREEKS; }, get BRIDGES() { return BRIDGES; }, get WATER() { return WATER; }, EDGE_SPOTS, Vehicle, CAR, settleCar, get ROAD_ENDS() { return ROAD_ENDS; }, OUTER, teleport, openGarage, closeGarage, SHOW, get SALES() { return SALES; }, get GSHOPS() { return GSHOPS; }, get RANGES() { return RANGES; }, SHOP, garageSite, lakeShore, ll, BLD, buildingsNear, SURF: () => SURF, AIRPORT_PLANES, get garageOpen() { return garageOpen; }, get BUILDER() { return BUILDER; }, edgesN: () => edges.length, polysN: () => polys.length, polysAt: i => polys[i], get PARK() { return PARK; }, get INTERIORS() { return INTERIORS; }, get SIGNALS() { return SIGNALS; }, skyU, dentCar, PROPS, fellProp, fallers, get PILOT() { return PILOT; }, FLY, spawnJet, cheat: { handle: t => CHEAT.handle(t), CHEAT, CH, JET, WW, RW, closeMenus, SCORE, nukeAt, nukeBlast, NUKE_FX, BLD_REPAIR: () => rebuilding.length }, busyAt, HOME, NET, WORLD, PROPS, fellProp, toggleMap: () => toggleMap(), toggleTravel: () => toggleTravel(), CHUNK_STATS, POST, get PLAZA() { return PLAZA; }, crowd: { groups, startPullOver, startToCar, campusWant, get campusC() { return campusC; } }, renderer, explosionAt, BLD, FX, collapseBuilding, ACH, openShop: D => openShop(D || DEALERS[0]), closeShop, DEALERS, pctl: { get emote() { return emote; } }, nature: NATURE, player, vehicles, peds, police, keys, cam, toggleCar, crime, setWeather, setWanted, save, persist, heightAt, groundAt, terrainAt, offLimits, boats, LAKES, get ROADS() { return ROADS; }, get DEALER() { return DEALER; }, scene, camera, THREE, chunks, aerPx, ctx, bus, clock, story: storyDebug, setPaused, HGdata: () => ({ HG, HGW, HGH, HBASE }), step: (n, dt) => { for (let i = 0; i < n; i++) tick(dt); }, buildNear: (x, z, r) => buildLazyNear(x, z, r), roofPhoto: i => ({ dark: roofPhotoDark(BLD[i]), colour: roofPhotoColor(BLD[i]) }), stepProf: (n, dt) => { for (let i = 0; i < n; i++) { PROF.start(); tick(dt); PROF.end(); } }, traffic: { inters, signalAspect, lightState, stats: trafficStats, teleport: trafficTeleport, dump: trafficDump, sim: trafficSim, TS, ctlAt, juncs, edges, get n() { return TRAFFIC_N; }, set n(k) { TRAFFIC_N = k; } }, signalAspect, get simTime() { return simTime; }, get hour() { return hour; }, set hour(h) { hour = h; } };
 // ============================================================ menus and online play (src/ui/shell.js, src/online/*)
 let online = false, badgeT = 0, lastHit = null;
 const _np = new THREE.Vector3(); let _npT = 0, _spd = 0;
