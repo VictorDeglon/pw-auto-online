@@ -38,7 +38,7 @@ export const COTS = [
   // on the fishing mole
   [-13131.7, 27384, -0.192, [[-16.4, 13.2, -24.3, 21.7], [-5.8, 15.3, 21.7, 26.4], [13.2, 15.8, -13.3, 12.7], [-12, 2.4, -28.2, -24.3]], 'barn', 2, 'THE NET LOFT', 'SEAFOOD · OYSTER BAR', 'bottles', 0x7f8a8c],
   [-13120.8, 27425.7, -0.192, [[-8.6, 6.9, -13.4, 9.1], [-8.6, -1.1, 9.1, 15.6], [6.9, 11.4, -3.9, 9.1]], 'clapboard', 1, 'PIER NINE FISH CO.', 'MARKET · CHOWDER BY THE CUP', 'bottles', 0xe4e6e0],
-  [-13074.6, 27435.6, -0.611, [[-5.3, 5.2, -3.9, 4.1]], 'barn', 1, 'BAIT & ICE', 'TACKLE · OPEN AT FOUR', 'boxes', 0x8a8478],
+  [-13073.5, 27437.4, -0.611, [[-5.3, 5.2, -3.9, 4.1]], 'barn', 1, 'BAIT & ICE', 'TACKLE · OPEN AT FOUR', 'boxes', 0x8a8478],
 ];
 const LOOK = { // walls [material, colour (0: its own)], roof [kind, colour, pitch, how far over], trim, doors, shutters
   mission: { wall: 'stucco', roof: 'clay', rc: 0xc9bfae, pitch: 0.36, over: 0.55, trim: 0x54392a, door: [0x2f5d73, 0x7a3b28, 0x3d5a3f], frame: 0x5b3e2c }, barn: { wall: 'planks', roof: 'shake', rc: 0x7d7365, pitch: 0.55, over: 0.5, trim: 0x7a6b58, door: [0xa3281f, 0x2c5648, 0x9a5a22], frame: 0xb9ab95 },

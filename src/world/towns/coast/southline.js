@@ -49,14 +49,17 @@ export function southPost(x, z, half = 4) { if (!near(x, z)) return null; const 
 export const southStand = (x, z) => { if (!near(x, z)) return null; const e = edge(x, z, 16); if (e && !(e.s < 1 && x > -12944)) { const w = walkOf(e.s), W = (w ? w[2] : 0) + EDGE; if (e.d > RIM && e.d < W) return top(e.s); if (e.d <= RIM && e.d > FOOT) return bank(e.s, e.d) + 0.15; } return laidSouth(x, z) ? southLand(x, z, 0) + 0.05 : null; };
 export const southBed = (x, z, y) => { if (!near(x, z)) return y; const e = edge(x, z, 60); if (!e) return z < 27800 && x < -12800 && x > -13160 ? Math.min(y, BED) : y; if (e.d > 0) return y; return Math.min(y, e.d > FOOT ? bank(e.s, e.d) - 0.3 : V(-3.9, BED, sm(-FOOT, -FOOT + 14, -e.d))); };
 // paved places away from the edge: { p: outline, y: height, on: what }
-// on the mole: u along the working edge (east is more), v inland from it; two strips of it, either side of its lane, are paved for fish, market and cars
+// on the mole: u along the working edge (east is more), v inland from it; a strip of it, up to its street's walk, is paved for fish, market and cars
 const MID = at((MARK.work0 + MARK.work1) / 2, 0), WAY = (() => { const [a, b] = [at(MARK.work0, 0), at(MARK.work1, 0)], l = Math.hypot(b[0] - a[0], b[1] - a[1]); return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; })();
 export const onMole = (u, v) => [MID[0] + WAY[0] * u + WAY[1] * v, MID[1] + WAY[1] * u - WAY[0] * v], MOLETURN = Math.atan2(WAY[1], WAY[0]);
-export const YARDS = [[-36, 84, 8.5, 20.4], [-34, 36, 28.6, 34.4]].map(q => ({ q, p: [[q[0], q[2]], [q[1], q[2]], [q[1], q[3]], [q[0], q[3]]].map(a => onMole(...a)), y: 3.75 }));
+export const YARDS = [[-36, 72, 8.5, 17.7], [44, 72, 17.7, 19.6]].map(q => ({ q, p: [[q[0], q[2]], [q[1], q[2]], [q[1], q[3]], [q[0], q[3]]].map(a => onMole(...a)), y: 3.75 }));
 // the paved court round the restaurants, in the big one's own frame, row by row from the bay walk to the lane: [across, from, to]
-const NET = [-13131.7, 27384, -0.192], LANES = [[4.7, [-13096, 27348], [-13106, 27358], [-13108, 27363], [-13110, 27376], [-13103, 27389], [-13097, 27395]], [6.0, [-13024, 27394], [-13090, 27433], [-13092, 27435], [-13098, 27444], [-13131, 27465]]];
+const NET = [-13131.7, 27384, -0.192], LANES = [[4.7, [-13096, 27348], [-13106, 27358], [-13108, 27363], [-13110, 27376], [-13103, 27389], [-13097, 27395]], [7.7, [-13024, 27394], [-13090, 27433], [-13092, 27435], [-13098, 27444], [-13131, 27465]]];
 export const netAt = (u, v) => { const c = Math.cos(NET[2]), s = Math.sin(NET[2]); return [NET[0] + u * c - v * s, NET[1] + u * s + v * c]; };
 const roadGap = (x, z) => { let d = 1e9; for (const [w, ...p] of LANES) for (let i = 0; i + 1 < p.length; i++) { const [a, b] = [p[i], p[i + 1]], dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz))); d = Math.min(d, Math.hypot(a[0] + dx * t - x, a[1] + dz * t - z) - w); } return d; };
+export const streetGap = roadGap;
+// where the timber along the working edge is open: the pier, and the two docks' gangways [from, to]
+export const GATES = [[-13141, 27481, 5.2], [-13004.8, 27410.7, 1.1], [-13082, 27459, 1.1]].map(([x, z, w]) => { const s = sOf(x, z); return [s - w, s + w]; });
 export const COURT = Array.from({ length: 58 }, (_, i) => { const v = -31 + i * 1.5, out = (u, side) => { const [x, z] = netAt(u, v); if (side < 0) { const e = edge(x, z, 30); if (!e) return false; const w = walkOf(e.s); return e.d < EDGE + (w ? w[2] : 0); } return roadGap(x, z) < 0; }; let a = 0, b = -26, c = 12, d = 19; for (let k = 0; k < 14; k++) { const m = (a + b) / 2, n = (c + d) / 2; out(m, -1) ? b = m : a = m; out(n, 1) ? d = n : c = n; } return [v, a, c]; });
 export const YARDPOLYS = [...YARDS.map(y => y.p), [...COURT.map(r => netAt(r[1], r[0])), ...[...COURT].reverse().map(r => netAt(r[2], r[0]))]];
 // a street that runs on the mole takes the mole's level, not the height stored for it
