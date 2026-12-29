@@ -2910,7 +2910,7 @@ function genBuilding(B, ch, F) {
       if (P.box) { const signs = bigBoxGeom(slot, P, F, fr, roles, g, top, lip, wallCs, WA, arr, B); if (!B.signs && signs.length) B.signs = signs.map(boxSign).filter(Boolean); if (B.signs) for (const m of B.signs) m.visible = true; }
       else if (P.raised) { const rf = raisedFront(fr, roles, lip - 0.3, P.type === TYPE.bigbox ? 3.4 : 2.4, rr, P.type === TYPE.bigbox); if (rf) { // a taller false front, capped
         const f = rf.f, um = (rf.u0 + rf.u1) / 2, x = f.ax + f.tx * um + f.ox * 0.12, z = f.az + f.tz * um + f.oz * 0.12, hu = (rf.u1 - rf.u0) / 2;
-        obox(ch.wall[matIdx], x, z, f.tx, f.tz, hu, 0.16, rf.y0, rf.y1, wallC); obox(ch.wall[matIdx], x + f.ox * 0.05, z + f.oz * 0.05, f.tx, f.tz, hu + 0.15, 0.26, rf.y1, rf.y1 + 0.3, wallC.clone().multiplyScalar(1.05)); } }
+        obox(ch.wall[matIdx], x, z, f.tx, f.tz, hu, 0.16, rf.y0, rf.y1, wallC, true); obox(ch.wall[matIdx], x + f.ox * 0.05, z + f.oz * 0.05, f.tx, f.tz, hu + 0.15, 0.26, rf.y1, rf.y1 + 0.3, wallC.clone().multiplyScalar(1.05), true); } }
     }
     if (eave > 0) { if (arr) slot0.L = trimL; eaveSlab(ch, fr, top, eave, roofG, rcol, TRIM); if (arr) slot0.L = matIdx === 0 ? skinL : keep[1]; }
     if (P.mansard) { // a skirt of clay tile on the street walls (all round a small pad), hiding the parapet
@@ -2929,7 +2929,7 @@ function genBuilding(B, ch, F) {
   if (P.tower) churchTower(ch, B, P, fr, roles0, g, wallTop, R, wallCs);
   if (FK) for (const bc of FK.balconies) { // balcony slabs (their rails are in the near kit)
     const f = bc.f, um = (bc.u0 + bc.u1) / 2, hd = bc.d / 2; if (arr) slot.L = WA.id('concrete_smooth');
-    obox(ch.wall[matIdx], f.ax + f.tx * um + f.ox * hd, f.az + f.tz * um + f.oz * hd, f.tx, f.tz, (bc.u1 - bc.u0) / 2, hd, bc.y - 0.16, bc.y, hex(0xd9d6cf)); if (arr) slot.L = skinL; }
+    obox(ch.wall[matIdx], f.ax + f.tx * um + f.ox * hd, f.az + f.tz * um + f.oz * hd, f.tx, f.tz, (bc.u1 - bc.u0) / 2, hd, bc.y - 0.16, bc.y, hex(0xd9d6cf), true); if (arr) slot.L = skinL; }
   // floor bands where the storeys meet (the facade shader's storey heights)
   if (P.bands && P.floors >= 2) { const st = P.style === STYLE.office ? Math.max(3.4, vt / P.floors) : Math.max(2.6, vt / P.floors); for (const q of bands(fr, g, P.floors, st)) plain(ch.wall[matIdx], q, wallC.clone().multiplyScalar(1.07)); }
   // awnings and canopies over the shop fronts
@@ -2981,8 +2981,8 @@ function churchTower(ch, B, P, fr, roles, g, wallTop, R, wallC) {
   const ridge = R ? roofTopNear(R, cx, cz, 80) : wallTop, yT = Math.max(ridge + 5.5, g + 13), gb = ch.wall[B.matIdx];
   obox(gb, cx, cz, f.tx, f.tz, hT, hT, wallTop - 0.05, yT, wallC); // (from the eaves up: below them the front wall is its face, windows and all, and the nave is behind it)
   obox(gb, cx, cz, f.tx, f.tz, hT + 0.02, hT + 0.02, yT - 2.4, yT - 0.9, hex(0x2a2724));
-  obox(gb, cx, cz, f.tx, f.tz, hT + 0.22, hT + 0.22, yT - 0.05, yT + 0.3, wallC.clone().multiplyScalar(1.06));
-  const top = yT + 0.3, apex = top + T * 0.7, rg = ch[ROOF_GB[P.roof.mat]] || ch.roofS, rc = hex(0xffffff).multiplyScalar(0.82), ex = hT + 0.3, sl = Math.hypot(ex, apex - top);
+  obox(gb, cx, cz, f.tx, f.tz, hT + 0.22, hT + 0.22, yT - 0.05, yT + 0.3, wallC.clone().multiplyScalar(1.06), true);
+  const top = yT + 0.3, apex = top + T * 0.7, rg = ch[ROOF_GB[P.roof.mat]] || ch.roofS, rc = hex(0xffffff).multiplyScalar(0.82), ex = hT + 0.23, sl = Math.hypot(ex, apex - top);
   const C4 = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => [cx + f.tx * a * ex + f.ox * b * ex, top, cz + f.tz * a * ex + f.oz * b * ex]), A = [cx, apex, cz];
   for (let k = 0; k < 4; k++) { const p = C4[k], q = C4[(k + 1) % 4], mx = (p[0] + q[0]) / 2 - cx, mz = (p[2] + q[2]) / 2 - cz, ml = Math.hypot(mx, mz) || 1;
     tri(rg, p, q, A, rc, rc, rc, [p[0], p[2]], [q[0], q[2]], [A[0], A[2]], mx / ml * (apex - top) / sl, ex / sl, mz / ml * (apex - top) / sl); }
@@ -3017,7 +3017,7 @@ function bigBoxGeom(slot, P, F, fr, roles, g, top, lip, wallC, WA, arr, B0) {
     for (const e of ents) {
       // the tower: a raised block of wall over the entrance, capped
       lay(BR && BR.tower ? 'trim_paint' : B.club ? 'concrete_smooth' : 'stucco_fine'); const tw = B.club ? 13 : 9, rise = B.club ? 2.2 : 3.6, [tx0, tz0] = at(e, 0.3), tc = BR && BR.tower ? hex(BR.tower) : wallC.clone().multiplyScalar(1.03);
-      obox(slot, tx0, tz0, f.tx, f.tz, tw, 0.32, top - 1, lip + rise, tc); obox(slot, tx0, tz0, f.tx, f.tz, tw + 0.25, 0.45, lip + rise, lip + rise + 0.3, BR && BR.tower ? tc.clone().multiplyScalar(0.85) : wallC.clone().multiplyScalar(0.9));
+      obox(slot, tx0, tz0, f.tx, f.tz, tw, 0.32, top - 1, lip + rise, tc, true); obox(slot, tx0, tz0, f.tx, f.tz, tw + 0.25, 0.45, lip + rise, lip + rise + 0.3, BR && BR.tower ? tc.clone().multiplyScalar(0.85) : wallC.clone().multiplyScalar(0.9), true);
       if (BR && BR.sign) { const [sx, sz] = at(e, 0.66), h = Math.min(lip + rise - top + 0.4, (tw * 2 - 2) / 4.4); signs.push({ key: BR.sign, x: sx, z: sz, y: (top - 1 + lip + rise) / 2, ox: f.ox, oz: f.oz, w: h * 4.4, h }); } // the chain's sign on the tower
       if (!B.vestibule) continue;
       // the vestibule: glass on three sides (the storefront the shader paints), a slab roof
@@ -3026,7 +3026,7 @@ function bigBoxGeom(slot, P, F, fr, roles, g, top, lip, wallC, WA, arr, B0) {
       const face = (u0, d0, u1, d1, nx, nz, seed) => { const [ax, az] = at(u0, d0), [bx, bz] = at(u1, d1), len = Math.hypot(bx - ax, bz - az), tx = (bx - ax) / len, tz = (bz - az) / len, dir = tx * -nz + tz * nx > 0 ? 1 : 0;
         FAC = [len, H, STYLE.shop + 8 + 32 * dir + 64, seed]; wallFace(slot, ax, az, tx, tz, nx, nz, len, g, -0.3, H, way !== null && len > 2 * hw - 0.1 ? [{ u0: way - 1.2, u1: way + 1.2, v0: -0.3, v1: 2.5, d: 0.12, through: true }] : [], wallC, null); };
       face(e - hw, D, e + hw, D, f.ox, f.oz, (F.seed + e * 0.01) % 1); face(e - hw, 0.05, e - hw, D, -f.tx, -f.tz, (F.seed + 0.31) % 1); face(e + hw, D, e + hw, 0.05, f.tx, f.tz, (F.seed + 0.57) % 1);
-      FAC = sv; const [vx, vz] = at(e, D / 2); obox(slot, vx, vz, f.tx, f.tz, hw + 0.15, D / 2 + 0.15, g + H, g + vt, wallC.clone().multiplyScalar(0.92));
+      FAC = sv; const [vx, vz] = at(e, D / 2); obox(slot, vx, vz, f.tx, f.tz, hw + 0.15, D / 2 + 0.15, g + H, g + vt, wallC.clone().multiplyScalar(0.92), true);
     }
   }
   slot.L = L0; FAC = sv; return signs;
@@ -3437,12 +3437,13 @@ function lotPole(x, z) {
   for (const s of [1, -1]) { obox(ch.wall[3], x + s * 0.55, z, 1, 0, 0.5, 0.05, y + 9.0, y + 9.1, hex(0x2e2a26)); obox(ch.wall[3], x + s * 1.05, z, 1, 0, 0.35, 0.2, y + 8.85, y + 9.05, hex(0x2e2a26)); }
   FAC = sv;
 }
-// a box from y0 to y1 centred on (cx, cz), half hu along (tx, tz) and half ho across it; no bottom
-function obox(gb, cx, cz, tx, tz, hu, ho, y0, y1, col) {
+// a box from y0 to y1 centred on (cx, cz), half hu along (tx, tz) and half ho across it; no bottom unless it's asked for (under: a cap or a slab people look up at)
+function obox(gb, cx, cz, tx, tz, hu, ho, y0, y1, col, under = false) {
   const ox = tz, oz = -tx, P = (su, so, y) => [cx + tx * su * hu + ox * so * ho, y, cz + tz * su * hu + oz * so * ho], H = y1 - y0, top = col.clone().multiplyScalar(1.06);
   const sv = FAC; FAC = [1000, 1000, STYLE.shed, 0.5]; // mid-wall of a plain one: no door, no grime at the foot, no corner shading (uvs at 500)
   const q = (a, b, c, d, nx, ny, nz, cc, w, h) => { tri(gb, a, b, c, cc, cc, cc, [500, 500], [500 + w, 500], [500 + w, 500 + h], nx, ny, nz); tri(gb, a, c, d, cc, cc, cc, [500, 500], [500 + w, 500 + h], [500, 500 + h], nx, ny, nz); };
   q(P(-1, -1, y1), P(1, -1, y1), P(1, 1, y1), P(-1, 1, y1), 0, 1, 0, top, 2 * hu, 2 * ho);
+  if (under) q(P(-1, 1, y0), P(1, 1, y0), P(1, -1, y0), P(-1, -1, y0), 0, -1, 0, col, 2 * hu, 2 * ho);
   q(P(-1, -1, y0), P(1, -1, y0), P(1, -1, y1), P(-1, -1, y1), -ox, 0, -oz, col, 2 * hu, H);
   q(P(1, 1, y0), P(-1, 1, y0), P(-1, 1, y1), P(1, 1, y1), ox, 0, oz, col, 2 * hu, H);
   q(P(-1, 1, y0), P(-1, -1, y0), P(-1, -1, y1), P(-1, 1, y1), -tx, 0, -tz, col, 2 * ho, H);
