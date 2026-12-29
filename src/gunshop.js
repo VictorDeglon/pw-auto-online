@@ -41,7 +41,7 @@ export function createGunShops({ THREE, scene, K, ROOMS, heightAt, addPoly, gunM
     solid(-W, 0, -DOOR, T, low, R); solid(DOOR, 0, W, T, low, R); solid(-W, 0, -W + T, D, low, R); solid(W - T, 0, W, D, low, R); solid(-W, D - T, W, D, low, R);
     S.solid = solid; for (const [x, z, r] of S.posts) solid(x - r, z - r, x + r, z + r, low, 2.8); for (const [x0, z0, x1, z1, h] of S.rails) solid(x0, z0, x1, z1, 0, h);
     if (clear) clear([...world(S, -W - 1.5, -PORCH - RAMP - 1), ...world(S, W + 1.5, -PORCH - RAMP - 1), ...world(S, W + 1.5, D + 1.5), ...world(S, -W - 1.5, D + 1.5)]);
-    const [x, z] = world(S, -0.6, 9.2), [dx, dz] = world(S, -0.6, 11.35), door = world(S, 0, -PORCH - RAMP - 1); Object.assign(S, { x, z, dealer: { x: dx, y: S.y, z: dz, rot: S.rot + Math.PI }, door }); list.push(S); return S;
+    const [x, z] = world(S, -0.6, 9.2), [dx, dz] = world(S, -0.6, 11.35), door = world(S, 0, -PORCH - RAMP - 1); S.madeOf = (part, p) => madeOf(S, part, p); Object.assign(S, { x, z, dealer: { x: dx, y: S.y, z: dz, rot: S.rot + Math.PI }, door }); list.push(S); return S;
   }
 
   // ---------------------------------------------------------------- outside
@@ -122,6 +122,9 @@ export function createGunShops({ THREE, scene, K, ROOMS, heightAt, addPoly, gunM
     const [x, z] = world(S, BENCH[0], BENCH[1]), d = Math.max(0.62, (S.long || 0.7) * 1.25) * dist * (1 - 0.46 * near), [ex, ez] = world(S, BENCH[0] + 0.28 * d, BENCH[1] - d), y = S.y + (S.gun ? S.gunY : 1.2), m = near > 0 && look && S.gun ? look : [0, 0], a = S.gun ? S.gun.g.rotation.y : 0, dx = Math.sin(a) * m[0] * near, dz = Math.cos(a) * m[0] * near, dy = m[1] * near; return { at: _v.set(x + dx, y + dy, z + dz), eye: _e.set(ex + dx, y + dy + (0.24 - 0.08 * near) * d + 0.03, ez + dz), d };
   }
   // the room as the guns see it (src/guns/finish.js room): its size, what its walls send out, its lamps in two rows
+  // what a round meets in here: the floor, the ceiling, the walls (one of them brick at the pawn shop), and the counters, glass above and wood below
+  const MADE = { adobe: ['tile', 'wood', 'plaster'], metal: ['block', 'metal', 'plaster'], brick: ['tile', 'plaster', 'plaster'], west: ['wood', 'wood', 'wood'] };
+  function madeOf(S, part, p) { const M = MADE[S.style] || MADE.metal; if (part === 'floor') return M[0]; if (part === 'ceiling') return M[1]; const [u, v] = local(S, p.x, p.z); if (Math.abs(u) > W - T - 0.25 || v < T + 0.25 || v > D - T - 0.25) return S.style === 'brick' && u < -W + T + 0.25 ? 'block' : M[2]; return p.y - S.y > 0.72 ? 'glass' : 'wood'; }
   const TINT = { adobe: [0.36, 0.3, 0.22], metal: [0.27, 0.28, 0.28], brick: [0.3, 0.25, 0.21], west: [0.27, 0.2, 0.14] };
   function probe(S) { if (S.probe) return S.probe; const [x, z] = world(S, 0, D / 2), t = TINT[S.style] || TINT.metal; return (S.probe = { matrix: new THREE.Matrix4().makeRotationY(S.rot).setPosition(x, S.y + H / 2, z), size: [2 * W, H, D], wall: t, floor: t.map(v => v * 0.55), ceil: t.map(v => v * 1.15), lamps: [[-W * 0.5, -D * 0.22, 0.3, 0.6], [W * 0.5, -D * 0.22, 0.3, 0.6], [-W * 0.5, D * 0.2, 0.3, 0.6], [W * 0.5, D * 0.2, 0.3, 0.6], [0, -D * 0.02, 0.3, 0.6]], glow: 5 }); }
 

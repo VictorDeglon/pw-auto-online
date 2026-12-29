@@ -32,8 +32,8 @@ export function createSfx2(AC, master, motor = master, nature = master) { // thr
   function play(buf, dst, t, gain = 1, rate = 1) { const b = AC.createBufferSource(), g = AC.createGain(); b.buffer = buf; b.playbackRate.value = rate; g.gain.value = gain; b.connect(g).connect(dst); b.start(t); return b; }
   const LAUNCH = { rocket: 'launch', rpg: 'launch', gl: 'thunk', grenade: 'throw', sticky: 'throw', airstrike: 'throw' };
   const api = {
-    gun(id, vol = 1, dist = 0, quiet = false) { // near: the whole report. Far: it arrives late, dull and low, mostly its echo
-      const t = now() + dist / 343, k = LAUNCH[id];
+    gun(id, vol = 1, dist = 0, quiet = false, at = 0) { // at: this much later (an automatic's rounds, spaced as they leave it and not as the frames fall). Near: the whole report. Far: it arrives late, dull and low, mostly its echo
+      const t = now() + dist / 343 + at, k = LAUNCH[id];
       if (k) { const d = chain(vol, dist, 0.45);
         if (k === 'launch') { noise(d, t, 0.03, 'highpass', 2500, 0.6, 0.8); noise(d, t, 1.1, 'bandpass', 620, 0.5, 0.8, 0.01); noise(d, t, 0.35, 'lowpass', 260, 0.8, 1.3, 0.002, brown); noise(d, t + 0.05, 1.4, 'highpass', 1800, 0.5, 0.14, 0.12); }
         else if (k === 'thunk') { play(BANK.clip('tube'), d, t, 0.7, 1.3); noise(d, t, 0.09, 'lowpass', 420, 0.8, 1.4, 0.001, brown); noise(d, t, 0.05, 'bandpass', 1100, 0.8, 0.5); }
