@@ -22,6 +22,7 @@ const MINE = [[-133.5, -1172.3], [-171.6, -1128.2], [-157, -1137.8, 1], [-153.7,
   [-2979.3, 895.9], [-2976.8, 935.2], [-3038.3, 969.3], [-2904.2, 905], [-2832.6, 841.5, 1], [-2615.2, 944.9, 1], [-2609.2, 927.4], [-2633.2, 868.8, 1], [-2890.2, 1012],
   [-725.2, 462.9, 1], [-663, 327.8, 1], [-665.7, 360.2, 1], [-386.7, 365.4, 1], [-386.8, 357.6], [-124.6, 313.7, 1]];
 MINE.push([-164.9, -140.9], [-61.3, -151.2], [-65.9, -135.1], [-142.7, -333.3]); // Midland Road's churches (midchurch.js)
+MINE.push([-491.3, -31.9], [-35.1, -90.4], [1046.9, 198.9], [1133.7, 479.2], [1329.3, 452.7], [1356.6, 450.4]); // the side streets' churches and the preschool (sidechurch.js)
 MINE.push([-1592.2, 472.7, 1]); // an outline of the shopping centre that stood here before the flats of 6373 and 6374
 for (const k in ROADLOT) MINE.push([...ROADLOT[k].mid, 1]);
 export const skip = (flat, x, z) => { const m = MINE.find(m => Math.abs(m[0] - x) < 1.5 && Math.abs(m[1] - z) < 1.5); return m ? (m[2] ? 'solid' : true) : false; };
@@ -29,6 +30,7 @@ export const skip = (flat, x, z) => { const m = MINE.find(m => Math.abs(m[0] - x
 // ---- what stands there: nobody parks in it, nothing grows through it
 export const STAND = [
   ...DEALYARD,
+  box(-503, -481, -39, -25), box(-47.5, -27, -100.5, -62), box(1016.5, 1075.5, 187, 212), box(1121, 1155, 466, 487), box(1319, 1339.5, 436, 471), box(1339.5, 1369.5, 441.5, 466), // the side streets'
   box(-191, -146, -156, -114.5), box(-85, -41.5, -162, -144.5), box(-86.5, -46, -142, -124.5), box(-155, -127, -352, -326), // Midland Road's churches
   ...Object.values(ROADLOT).map(l => l.poly.flat()), box(-2603.5, -2588, 861, 876.5), box(-2819, -2803, 859, 866),
   ...[[-171.55, -1128.15, 11, 16], [-157, -1138, 11, 8], [-126.2, -1131.4, 3.6, 5.2], [-129.95, -1113.2, 7, 7.6], [-190.45, -1097.6, 6.4, 6.4]].map(([x, z, a, b]) => box(x - a, x + a, z - b, z + b)), box(-211, -164, -1071, -1054.5), box(-137, -115.5, -1092, -1057), box(-145, -120.5, -1187, -1159.5),
