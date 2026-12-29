@@ -8,7 +8,7 @@ import sys, os, json, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 from PIL import Image
-from scipy.ndimage import gaussian_filter as G
+from scipy.ndimage import gaussian_filter as G, grey_closing
 MARKS = 'plastered_wall'
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../..'); OUT = os.path.join(ROOT, 'assets/world'); DIR = sys.argv[1]; N = 1024
 # name: scan, metres it covers, the scan's own very slow waves kept (0..1), how strong its light and dark is kept
@@ -26,14 +26,20 @@ def grey(p):
 def blur(a, s): return G(a, s, mode='wrap')
 def spread(a, lo, hi, a0=0.0, a1=1.0): p, q = np.percentile(a, [lo, hi]); return np.clip(a0 + (a - p) / (q - p + 1e-9) * (a1 - a0), 0, 1)
 def strip(name, parts): Image.fromarray(np.hstack([np.clip(p * 255 + 0.5, 0, 255).astype(np.uint8) for p in parts])).convert('L').save(os.path.join(OUT, f'ringwall_{name}.webp'), quality=86, method=6)
+DISC = np.hypot(*np.mgrid[-6:7, -6:7]) <= 6.3
+def hairs(a): # where the hairlines are that a scan is full of: hooks and little boxes, which nobody's trowel leaves, and which showed as black scratches on a wall in the shade
+    b = np.pad(blur(a, 0.7), 16, mode='wrap'); d = (grey_closing(b, footprint=DISC) - b)[16:-16, 16:-16]; return np.clip(blur(np.clip((d / a.std() - 0.45) / 0.35, 0, 1), 1.4) * 2.2, 0, 1)
+def healed(a, m, s=5.0): return a * (1 - m) + m * blur(a * (1 - m), s) / (blur(1 - m, s) + 1e-3) # filled from the plaster round them, whose grain stays
 def one(name):
     i, m, slow, dark = SKINS[name]; h = grey(f'{DIR}/{i}_h.png'); n = np.asarray(Image.open(f'{DIR}/{i}_n.jpg').convert('RGB')).astype(np.float32) / 255; c = grey(f'{DIR}/{i}_c.jpg') ** 2.2
     n = n[..., :2] - 0.5; n = np.dstack([n[..., k] - blur(n[..., k], 0.16 / m * N) * (1 - slow) for k in (0, 1)])
     if name == 'trowel': # the sweeps of a hand, without the comb that scored them, and over them the marks and grain of a float
-        i2 = MARKS; g = grey(f'{DIR}/{i2}_h.png'); g = g - blur(g, 24); e = np.asarray(Image.open(f'{DIR}/{i2}_n.jpg').convert('RGB')).astype(np.float32)[..., :2] / 255 - 0.5; e = np.dstack([e[..., k] - blur(e[..., k], 60) for k in (0, 1)]); q = grey(f'{DIR}/{i2}_c.jpg') ** 2.2
+        i2 = MARKS; g = grey(f'{DIR}/{i2}_h.png'); g = g - blur(g, 24); hair = hairs(g); g = healed(g, hair); print('hairlines', round(float(hair.mean()) * 100), '%'); e = np.asarray(Image.open(f'{DIR}/{i2}_n.jpg').convert('RGB')).astype(np.float32)[..., :2] / 255 - 0.5; e = np.dstack([e[..., k] - blur(e[..., k], 60) for k in (0, 1)]); q = healed(grey(f'{DIR}/{i2}_c.jpg') ** 2.2, hair); e = np.dstack([healed(e[..., k], hair) for k in (0, 1)])
         h = blur(h, 5) / h.std() * 0.5 + g / g.std() * 0.8; n = np.dstack([blur(n[..., k], 5) for k in (0, 1)]) * 0.8 + e * 0.8; c = blur(c, 5) ** 0.4 * q
     n = n + 0.5
-    low = blur(h, 0.13 / m * N); h = h - low * (1 - slow); h = spread(h, 0.6, 99.2) # what is slower than a hand or two belongs to the wall, not to its skin
+    low = blur(h, 0.13 / m * N); h = h - low * (1 - slow); h = spread(h, 0.6, 99.2)
+    if name == 'trowel': r = np.random.default_rng(5); w = blur(r.standard_normal((N, N)).astype(np.float32), 0.9); w /= w.std(); h = np.clip(0.44 + 0.46 * h + 0.045 * w, 0, 1); n = n + np.dstack([np.roll(w, 1, 1) - np.roll(w, -1, 1), np.roll(w, -1, 0) - np.roll(w, 1, 0)]) * 0.022 # smoothed by hand: shallow, with the sand in it standing out evenly
+    # what is slower than a hand or two belongs to the wall, not to its skin
     c = c / (blur(c, 0.14 / m * N) + 1e-6); c = 0.5 + (c - np.median(c)) * 0.5 * dark; k = 0.18 * (blur(h, 2.5) - blur(h, 22)); c = c + k # a hollow is darker than a ridge, scan or no scan
     strip(name, [n[..., 0], n[..., 1], np.clip(c, 0.05, 0.95), h]); return name, n, c, h
 def noise(seed, lo, hi, ax=1.0, ay=1.0, tilt=0.0): # a tile that joins: waves between lo and hi metres long, stretched by ax, ay
