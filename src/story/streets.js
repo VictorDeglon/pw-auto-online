@@ -67,7 +67,7 @@ export const STREET_MISSIONS = [
         ['lucky', 'I want you to visit them. At night, when the lights are off and the house is empty. Mostly empty. Bring me something nice.'],
       ] },
       { do: 'learn', keys: ['crime:burglary'] },
-      { do: 'crime', kind: 'burglary', n: 1, night: true, nightText: 'Wait for <em>9 PM</em>. Burglary is a night job.', text: 'Break into a <em>house with its lights off</em>: hold <em>E</em> at the front door.' },
+      { do: 'crime', kind: 'burglary', n: 1, night: true, nightText: 'Wait for <em>9 PM</em>. Burglary is a night job.', text: 'Break into a <em>house with its lights off</em>: hold <em>E</em> at the front door, then go through the <em>drawers</em>.' },
       { do: 'goto', to: 'lucky', r: 6, foot: true, text: 'Bring it to <em>Lucky</em>.' },
       { do: 'talk', lines: [
         ['lucky', 'A jewelry box with somebody else\'s initials, and a laptop with a sticky note that says PASSWORD. People.'],

@@ -30,16 +30,22 @@ const PLACE = ['Sagebrush', 'Blue Oak', 'Iron Mesa', 'Red Tail', 'Chaparral', 'M
 const SURNAME = ['Ashby', 'Vance', 'Marlowe', 'Kettering', 'Ortega', 'Lindqvist', 'Brandt', 'Whitlock', 'Ferraro', 'Nakamura', 'Castellanos', 'Holloway',
   'Pruitt', 'Galloway', 'Sorensen', 'Delgado', 'Okafor', 'Reyes', 'Hartwell', 'Quinlan'];
 const TRADE = {
-  food: ['Kitchen', 'Grill', 'Cantina', 'Café', 'Diner', 'Bistro', 'Taqueria', 'Smokehouse', 'Noodle House', 'Pizzeria'], bank: ['Savings', 'Credit Union', 'Bank', 'Trust'],
-  fuel: ['Fuel', 'Gas & Go', 'Service', 'Petroleum'], shop: ['Supply', 'Hardware', 'Outfitters', 'Goods', 'Feed & Tack', 'Tire & Auto', 'Furniture', 'Cyclery', 'Florist', 'Market', 'Appliance'],
-  office: ['Dental', 'Insurance', 'Realty', 'Law Group', 'Medical Group', 'Tax Service', 'Chiropractic', 'Engineering', 'Accounting', 'Orthodontics'],
+  bank: ['Savings', 'Credit Union', 'Bank', 'Trust'],
+  fuel: ['Fuel', 'Gas & Go', 'Service', 'Petroleum'], shop: ['Supply', 'Goods'],
+  office: ['Insurance', 'Realty', 'Law Group', 'Tax Service', 'Engineering', 'Accounting'],
   church: ['Community Church', 'Fellowship', 'Chapel', 'Baptist Church', 'Lutheran Church', 'Presbyterian Church', 'Church of the Valley'],
   school: ['Elementary', 'Middle School', 'Academy', 'Preschool', 'Learning Center'], hotel: ['Inn', 'Lodge', 'Suites', 'Motor Inn'],
-  clinic: ['Medical Center', 'Urgent Care', 'Clinic'], civic: ['Community Center', 'Library', 'Senior Center'],
+  clinic: ['Medical Center', 'Urgent Care', 'Clinic', 'Dental', 'Medical Group', 'Chiropractic', 'Orthodontics'], civic: ['Community Center', 'Library', 'Senior Center'],
   works: ['Manufacturing', 'Fabrication', 'Logistics', 'Machine Works', 'Supply Co.', 'Industries'], gym: ['Athletic Club', 'Fitness', 'Sports Center'],
 };
-function bizName(r, trade) { const T = TRADE[trade] || TRADE.shop, t = T[Math.floor(r() * T.length)], pl = PLACE[Math.floor(r() * PLACE.length)];
-  if (trade === 'office' && r() < 0.6) { const a = SURNAME[Math.floor(r() * SURNAME.length)], b = SURNAME[Math.floor(r() * SURNAME.length)]; return (a === b || r() < 0.5 ? a : a + ' & ' + b) + ' ' + t; }
+// the room behind the door (roomtrades.js) says what it's called; one the map names nothing in throws for its room among those of its trade
+const ROOM = { food: ['cafe', 'burger', 'pizza', 'mexican', 'sandwich', 'asian', 'wings'], shop: ['retail', 'market', 'liquor', 'cleaners', 'barber', 'salon', 'phone', 'pets', 'retail', 'retail'] };
+const WORDS = {
+  cafe: ['Café', 'Coffee', 'Coffee House'], burger: ['Grill', 'Diner', 'Kitchen'], pizza: ['Pizzeria', 'Pizza'], mexican: ['Cantina', 'Taqueria', 'Taco Shop'], sandwich: ['Deli', 'Sandwich Co.', 'Bistro'], asian: ['Noodle House', 'Kitchen'], wings: ['Smokehouse', 'Wings'], sweets: ['Bakery', 'Creamery', 'Donuts'], indian: ['Curry House', 'Tandoor'],
+  retail: ['Supply', 'Hardware', 'Outfitters', 'Goods', 'Feed & Tack', 'Furniture', 'Cyclery', 'Florist', 'Appliance'], market: ['Market', 'Grocery'], liquor: ['Liquor', 'Cellars'], cleaners: ['Cleaners'], barber: ['Barbers', 'Barber Shop'], salon: ['Salon', 'Hair Studio'], nails: ['Nails'], spa: ['Day Spa'], phone: ['Wireless', 'Mobile'], pets: ['Pet Supply', 'Grooming'], pharmacy: ['Pharmacy', 'Drugs'], studio: ['Yoga', 'Dance Studio', 'Pilates'], hall: ['Hall', 'Grange Hall', 'Community Hall'],
+}, SIGN = { church: 'church', classroom: 'school', lobby: 'hotel', fitness: 'gym', studio: 'gym', works: 'works', clinic: 'clinic', office: 'office', bank: 'bank', counter: 'civic', hall: 'civic' }; for (const k of [...ROOM.food, 'sweets', 'indian']) SIGN[k] = 'food';
+function bizName(r, trade, room) { const T = WORDS[room] || TRADE[trade] || TRADE.shop, t = T[Math.floor(r() * T.length)], pl = PLACE[Math.floor(r() * PLACE.length)];
+  if ((trade === 'office' || /^(Dent|Chir|Orth)/.test(t)) && r() < 0.6) { const a = SURNAME[Math.floor(r() * SURNAME.length)], b = SURNAME[Math.floor(r() * SURNAME.length)]; return (a === b || r() < 0.5 ? a : a + ' & ' + b) + ' ' + t; }
   if (trade === 'civic' && t === 'Library') return pl + ' Branch Library';
   return pl + ' ' + t; }
 
@@ -289,7 +295,7 @@ export function planBuilding(S, o) {
   }
   // what the map says it is (data/bclass.json, from OSM's tags) wins over the shape's guess; a footprint it says nothing
   // about keeps the guess
-  const CL = o.cls && o.cls !== '.' ? o.cls : null; let sub = null;
+  if (o.cls === 'S' && (type === TYPE.bigbox || type === TYPE.office)) type = type === TYPE.bigbox || S.aspect >= 1.8 ? TYPE.strip : TYPE.shop; const CL = !o.cls || o.cls === '.' || o.cls === 'S' ? null : o.cls > 'Z' ? o.cls : A > (o.cls === 'R' ? 45 : 90) && [TYPE.house, TYPE.row, TYPE.apartment, TYPE.garage].includes(type) ? o.cls.toLowerCase() : null; let sub = null; // (a capital: only where the shape says a home, infill.js)
   if (CL) { const T0 = type, low = h <= 3.6;
     if (CL === 'h') { kind = 0; type = A < 22 ? TYPE.shed : low && A < 110 && S.aspect >= 1.6 ? TYPE.garage : TYPE.house; }
     else if (CL === 'a') { kind = 0; type = A > 260 && S.aspect > 2.8 && h < 12 ? TYPE.row : TYPE.apartment; }
@@ -447,10 +453,11 @@ export function planBuilding(S, o) {
   const skylights = pitchedH && r() < (hs === 'estate' || hs === 'tract' ? 0.3 : 0.12), chimneys = chimney ? (A > 300 && r() < 0.5 ? 2 : 1) : 0;
   // its sign (src/world/bizsigns.js): a business or an institution the map names as one; a big box has its chain's sign,
   // a centre's storefronts theirs (src/world/shops.js), a house none
-  const trade = CL === 'd' || poi === 'restaurant' || poi === 'fast_food' || poi === 'cafe' ? 'food' : CL === 'b' || poi === 'bank' ? 'bank' : CL === 'u' || poi === 'fuel' ? 'fuel'
-    : CL === 'o' ? 'office' : CL === 'p' || poi === 'hospital' ? 'clinic' : CL === 'k' ? 'church' : CL === 'e' ? 'school' : CL === 'n' ? 'hotel' : CL === 'f' ? 'fire' : CL === 'l' ? 'civic'
+  let trade = CL === 'd' || poi === 'restaurant' || poi === 'fast_food' || poi === 'cafe' ? 'food' : CL === 'b' || poi === 'bank' ? 'bank' : CL === 'u' || poi === 'fuel' ? 'fuel'
+    : CL === 'o' ? (rnd(o.x, o.z, 43)() > 0.4 ? 'office' : 'clinic') /* four in ten see patients */ : CL === 'p' || poi === 'hospital' ? 'clinic' : CL === 'k' ? 'church' : CL === 'e' ? 'school' : CL === 'n' ? 'hotel' : CL === 'f' ? 'fire' : CL === 'l' ? 'civic'
     : CL === 'z' ? 'gym' : CL === 'w' || CL === 'i' ? 'works' : CL === 'r' || CL === 'm' ? 'shop' : null;
-  const rs = rnd(o.x, o.z, 41), sign = trade && type !== TYPE.bigbox && type !== TYPE.canopy && type !== TYPE.deck && A >= 60 ? { trade, name: trade === 'fire' ? 'Fire Station ' + (1 + Math.floor(rs() * 40)) : bizName(rs, trade), r: rs() } : null;
+  const from = ROOM[trade], room = trade && !/^(fire|hotel|church)$/.test(trade) && o.trade || (from ? from[Math.floor(rnd(o.x, o.z, 47)() * from.length)] : null); if (room) trade = SIGN[room] || 'shop'; // (o.trade: the room of what the map says is in it, infill.js)
+  const rs = rnd(o.x, o.z, 41), sign = trade && type !== TYPE.bigbox && type !== TYPE.canopy && type !== TYPE.deck && A >= 60 ? { trade, room, name: trade === 'fire' ? 'Fire Station ' + (1 + Math.floor(rs() * 40)) : bizName(rs, trade, room), r: rs() } : null;
   return {
     cls: CL, sub, wallHex, tower: type === TYPE.church, sign,
     type, style: FAC[type], floors, storey, wings, wall, area: A, look: hs, walls: wall === 0 ? HS.walls : null, kind, poi, skin, wains, trim,
@@ -595,25 +602,25 @@ const HOSE_C = [0x1d4a26, 0x2f5d3a, 0x9a8c6c, 0x2b2c2e, 0x35506a]; // garden hos
 const LAMP_W = { coach: 'wash0', spanish: 'wash0', jelly: 'wash0', updown: 'wash1', barn: 'wash2' }, LAMP_OF = { spanish: [['spanish', 0.8], ['coach', 1]], modern: [['updown', 0.85], ['jelly', 1]], ranch: [['barn', 0.55], ['coach', 0.9], ['jelly', 1]], cottage: [['coach', 0.7], ['barn', 1]], bungalow: [['coach', 0.55], ['barn', 0.85], ['jelly', 1]], estate: [['coach', 0.6], ['spanish', 1]] }, LAMP_ANY = [['coach', 0.5], ['spanish', 0.66], ['updown', 0.8], ['barn', 0.92], ['jelly', 1]];
 export const lampOf = (look, r) => { const k = (LAMP_OF[look] || LAMP_ANY).find(q => r <= q[1])[0]; return ['lamp-' + k, LAMP_W[k]]; };
 const pickN = (w, k, b, n) => { const x = w * k + b; return Math.floor((x - Math.floor(x)) * n); };
-export function openings(o) {
-  const { style, role, fH } = o, own = ownOf(o.seed), floors = Math.max(1, Math.min(31, o.floors)), main = role === 1, front = main || role === 3, back = role === 2, out = []; // (3: a street wall beside the main one, windows but no door)
+export function openings(o0) { // (its length and height as the shader has them, rounded to half floats: with the exact ones a wall of 7.2 m came out with two windows here and one there)
+  const o = { ...o0, len: half(o0.len), fH: half(o0.fH) }, { style, role, fH } = o, own = ownOf(o.seed), floors = Math.max(1, Math.min(31, o.floors)), main = role === 1, front = main || role === 3, back = role === 2, out = []; // (3: a street wall beside the main one, windows but no door)
   if (style === 0 || style === 5 || style === 7) { // a house, apartments, a hall, townhouses (a unit at a time on the street and back walls)
     const unit = style === 7 && (front || back) ? Math.max(1, Math.floor(o.len / 6.5 + 0.5)) : 1, uw = o.len / unit;
-    for (let ui = 0; ui < unit; ui++) {
+    for (let ui = 0; ui < unit; ui++) { // (1.29 beside a door and the 0.002: off the round lengths the map is full of, where the two would fall either way)
       const off = ui * uw, len = uw, gBit = style === 7 && (front || back) ? (back ? 1 : 0) : o.gBit, gSide = style === 7 && (front || back) ? ui % 2 : o.gSide;
       const st = Math.max(2.6, fH / floors), gw = len > 11 ? 4.9 : 2.75, gx0 = gSide ? 0.9 : len - 0.9 - gw;
       const hasG = gBit && ((front && style === 0) || (back && style === 7)), door = main && len > 3;
-      const dx0 = hasG ? (gx0 < 1 ? Math.min(gx0 + gw + (len < 12.5 ? 0.5 : 1.7), len - 1.6) : Math.max(gx0 - (len < 12.5 ? 1.46 : 2.7), 0.6)) : len < 9.5 ? 0.75 : len * 0.5 - 0.48;
+      const dx0 = hasG ? (gx0 < 1 ? Math.min(gx0 + gw + (len < 12.5 ? 0.5 : 1.7), len - 1.6) : Math.max(gx0 - (len < 12.5 ? 1.46 : 2.7), 0.6)) : len < 9.497 ? 0.75 : len * 0.5 - 0.48;
       if (hasG) out.push({ k: 'garage', u0: off + gx0, u1: off + gx0 + gw, v0: 0, v1: 2.15, fl: 0 });
       if (door) out.push({ k: 'door', u0: off + dx0, u1: off + dx0 + 0.96, v0: 0, v1: 2.1, fl: 0 });
-      const n = Math.floor((len - 0.6) / (front ? 3.3 : 3.9)); if (n < 1) continue;
+      const n = Math.floor((len - 0.6) / (front ? 3.3 : 3.9) + 0.002); if (n < 1) continue;
       const sp = len / n, sk = Math.floor(own * 13);
       for (let fl = 0; fl < floors; fl++) for (let k = 0; k < n; k++) {
-        const hp = Math.min(2.6, sp - 0.7) * 0.5, pic = front && fl === 0 && sp >= 3.2 && (k + sk) % 3 === 0 && !(door && (k + 0.5) * sp + hp > dx0 - 0.35 && (k + 0.5) * sp - hp < dx0 + 1.3), bath = !front && !back && n > 1 && (k * 2 + sk + fl) % 5 === 0;
+        const hp = Math.min(2.6, sp - 0.7) * 0.5, pic = front && fl === 0 && sp >= 3.2 && (k + sk) % 3 === 0 && !(door && (k + 0.5) * sp + hp > dx0 - 0.35 && (k + 0.5) * sp - hp < dx0 + 1.29), bath = !front && !back && n > 1 && (k * 2 + sk + fl) % 5 === 0;
         const slide = back && fl === 0 && style === 0 && sp >= 2.9 && k === sk % n, wide = back && fl === 0 && !slide && sp >= 3.4 && (k + sk) % 2 === 0, blank = !front && !back && n > 2 && (k + sk) % 4 === 3;
         const cx = (k + 0.5) * sp, ww = slide ? Math.min(2.4, sp - 0.5) : pic ? Math.min(2.6, sp - 0.7) : wide ? Math.min(2.2, sp - 0.8) : bath ? 0.75 : front && fl === 0 ? 1.8 : 1.5;
         const wh = slide ? 2.05 : pic ? 1.55 : wide ? 1.4 : bath ? 0.7 : fl > 0 ? 1.2 : 1.32, sill = (slide ? 0.04 : pic ? 0.62 : wide ? 0.85 : bath ? 1.5 : 0.92) + fl * st, a = cx - ww / 2, b = cx + ww / 2;
-        if (blank || (hasG && fl === 0 && b > gx0 - 0.4 && a < gx0 + gw + 0.4) || (door && fl === 0 && b > dx0 - 0.35 && a < dx0 + 1.3) || sill + wh > fl * st + st - 0.25) continue;
+        if (blank || (hasG && fl === 0 && b > gx0 - 0.4 && a < gx0 + gw + 0.4) || (door && fl === 0 && b > dx0 - 0.35 && a < dx0 + 1.29) || sill + wh > fl * st + st - 0.25) continue;
         out.push({ k: 'win', u0: off + a, u1: off + b, v0: sill, v1: sill + wh, fl, pic, bath, slide });
       }
     }

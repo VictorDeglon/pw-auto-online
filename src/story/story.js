@@ -792,7 +792,7 @@ const STEPS = {
     start(s, d) { const L = unlockList(); let i = 0; for (const k of d.keys) { if (L.includes(k)) continue; L.push(k); const c = CRIMES.find(x => x.key === k), g = GARAGES.find(x => x.key === k); if (c) later(0.4 + i++ * 3.2, () => announce(c)); else if (!g) ctx.unlockTravel && ctx.unlockTravel(k); } ctx.persist(); },
   },
   crime: { // do a kind of crime n times (the mission points you at the nearest place for it)
-    start(s, d, m) { s.n = 0; ctx.crimeStep = true; s.off = on('crime:done', e => { if (e.kind === d.kind) s.n++; }); setObjective(d.text); },
+    start(s, d, m) { s.n = 0; ctx.crimeStep = true; s.off = on('crime:done', e => { if (e.kind === d.kind && !(d.night && ctx.hour >= 5 && ctx.hour < 21)) s.n++; }); setObjective(d.text); },
     update(s, d, m) {
       const need = d.n || 1; ctx.crimeStep = true;
       const pt = d.at ? place(d.at, m) : nearestCrimeSpot(d.kind);

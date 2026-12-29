@@ -57,6 +57,37 @@ Making it better is the camera's own work (`src/camera.js`: over the shoulder, o
 
 The map keeps its own outline of a building as an invisible wall unless the town says it is gone: in `old-poway/rules.js`, `MINE`, a place marked `1` stays solid. Where our building stands on the same outline the doors cut through both. Where it doesn't (city hall: the map has the buildings of before 2002) leave the `1` off, or the old wall stands across the new doors. `ringinside.mjs` walks with the map's walls in place and says "no way into".
 
+## Every other building: worked out, and how to hand over one made by hand
+
+Tens of thousands of buildings can't be made by hand, so `src/world/anydoor.js` works out a door and a room for each from what it is: its kind and shape (`data/bclass.json`, `bldgen.js`), and what the map has there (`stands.js`: trades and spots, no names). It is worked out as the building is drawn, and the room is built as you walk up and dropped when you leave (`interiors.js`; flats go through `src/world/homes`), so a building far away costs nothing.
+
+- **Which places are done**: `docs/places.md`, made by `node tools/world/places.mjs --write`.
+- **What a room looks like**: by trade, `PLACE_LOOKS` and `PLACE_FIT` in `roomplaces.js` (church, classroom, works, clinic, lobby, counter, hall, shed, barn, greenhouse, garage), `LOOKS` and `FIT` in `roomtrades.js` (shops, food, offices, banks).
+- **What you can do in it**: `src/world/errands.js`: `TILL` by trade, for whoever stands behind a till, and `SPOT` by what the room calls a spot. A fit-out says where with `K.spot('heal', x, z)`; a new sort of errand is one line in `SPOT`.
+- **Who stands behind the till**: `src/world/staff.js` puts somebody at a room's first `K.till` (without one: by the bench, the front of the class, or in the middle of an office or a restaurant), on the nearest clear floor behind it, for as long as the room is open and the place is. Leave them 0.6 m between the till and what's behind it (solid things count: `K.solid`). They greet you, mind a drawn gun, put their hands up when the till is robbed, call the Sheriff if it goes on, and won't serve you for a while after.
+
+A building made by hand takes the place of the worked-out one. Three ways, from the least work to the most:
+
+1. **Its own room behind the game's door.** In your town's module, once, before buildings are drawn:
+
+   ```js
+   import { handMade } from '../../anydoor.js';
+   handMade({ x: -1234, z: 567, trade: 'clinic', name: 'Garden Road Clinic', W: 14, D: 18, H: 3.2, door: 'glass', at: [-1240.5, 561], look: MY_LOOK, fit: myFit });
+   ```
+
+   `x, z` is any point inside the building's outline. The rest may be left out: `trade` decides what can be done there, `W, D, H` are the most the room may measure (it is cut to what fits behind the wall), `door` one of `DOORS` in `anydoor.js`, `at` where on the wall the door goes, `look` and `fit` as those in `roomplaces.js` (`function* fit(K)`).
+2. **Its own building.** Add `own: true`: no door and no room are made for it, and your module draws the lot, as `src/world/towns/old-poway` does the library.
+3. **Only what's done there.** Rooms of your own can have errands too: give `createErrands`' `rooms` list a module with `roomAt(x, z)` whose room has `tills`, `spots` and `P`, as `interiors.js` has.
+
+Then add a line to `tools/world/placesdone.mjs` and run `node tools/world/places.mjs --write`.
+
+To see and check one, each under a minute, one at a time:
+
+- `node tools/world/places.mjs --at x,z`: the building there, its door and its room. `--doors church`: every door of a kind.
+- `node tools/world/places.mjs --walk church,flat 3`: walks into three of each, through the door, to every counter and spot, and out again.
+- `node --no-warnings tools/world/roomgl.mjs --out DIR clinic:14x18`: a picture of such a room.
+- `node tools/world/errandcheck.mjs`: every errand tried once.
+
 ## Checking a building
 
 - `node --no-warnings tools/world/towns/ringinside.mjs '^library$' --town old-poway` walks it (about ten seconds): every spot of floor you can get to, walls that let you through, things you see but walk into, things that stop you unseen, the camera behind you. `MAP=plan.png` in front draws it from above.

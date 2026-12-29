@@ -149,7 +149,7 @@ export function* bake({ W, H, D, lamps, windows, glass = null, occ, mesh = null,
   for (const b of occ) { const s = b[6] ?? 1, d = [b[1] - b[0], b[3] - b[2], b[5] - b[4]], m = d[0] <= d[1] && d[0] <= d[2] ? 0 : d[1] <= d[2] ? 1 : 2, lo = [b[0] / sx, b[2] / sy, b[4] / sz], hi = [b[1] / sx, b[3] / sy, b[5] / sz], i0 = lo.map(v => Math.max(0, Math.floor(v))), i1 = hi.map((v, a) => Math.min([nx, ny, nz][a] - 1, Math.floor(v - 1e-6))), fr = (a, i) => a === m ? 1 : Math.min(1, Math.min(hi[a], i + 1) - Math.max(lo[a], i));
     for (let k = i0[2]; k <= i1[2]; k++) for (let j = i0[1]; j <= i1[1]; j++) for (let i = i0[0]; i <= i1[0]; i++) { const c = at(i, j, k); O[c] = Math.min(1, O[c] + fr(0, i) * fr(1, j) * fr(2, k) * s); } }
   yield; const E = [0, 1, 2, 3, 4, 5].map(() => new Float32Array(n * 3)), Ew = [0, 1, 2, 3, 4, 5].map(() => new Float32Array(n)); // from +x, -x, +y, -y, +z, -z: lamps, window, warm; Ew: what of the ceiling lamps' light is warm (a lamp's ws)
-  const src = lamps.filter(l => l.p > 0.01).map(l => ({ ...l, R: l.R ?? (l.g === 2 ? 3.6 : 6.5), down: l.g !== 2 && !l.all })); for (const w of windows || []) { const m = Math.max(1, Math.round((w[1] - w[0]) / 1.8)); for (let q = 0; q < m; q++) src.push({ x: w[0] + (w[1] - w[0]) * (q + 0.5) / m, y: (w[2] + w[3]) / 2, z: 0.02, p: (w[1] - w[0]) / m * (w[3] - w[2]) / 2.6, g: 1, R: 30, win: true }); }
+  const src = lamps.filter(l => l.p > 0.01).map(l => ({ ...l, R: l.R ?? (l.g === 2 ? 3.6 : 6.5), down: l.down ?? (l.g !== 2 && !l.all) })); for (const w of windows || []) { const m = Math.max(1, Math.round((w[1] - w[0]) / 1.8)); for (let q = 0; q < m; q++) src.push({ x: w[0] + (w[1] - w[0]) * (q + 0.5) / m, y: (w[2] + w[3]) / 2, z: 0.02, p: (w[1] - w[0]) / m * (w[3] - w[2]) / 2.6, g: 1, R: 30, win: true }); }
   for (const w of glass || []) if (!w.dark) { const m = Math.max(1, Math.round(w.a / 0.9)); for (let q = 0; q < m; q++) { const s = w.a * 2 * ((q + 0.5) / m - 0.5); src.push({ x: w.x + w.nx * 0.05 - w.nz * s, y: w.y, z: w.z + w.nz * 0.05 + w.nx * s, p: w.a * w.h * 4 / m / 2.6, g: 1, R: 9, win: true, nx: w.nx, nz: w.nz }); } } // (windows in any wall: { x, y, z: the middle, a: half as wide, h: half as high, nx, nz: the way in })
   let t0 = now();
   for (const l of src) { const k0 = Math.max(0, Math.floor((l.z - l.R) / sz)), k1 = Math.min(nz - 1, Math.ceil((l.z + l.R) / sz)), i0 = Math.max(0, Math.floor((l.x - l.R) / sx)), i1 = Math.min(nx - 1, Math.ceil((l.x + l.R) / sx)), R2 = l.R * l.R;
@@ -318,8 +318,8 @@ void main() {
     gl_FragColor = vec4(alb * (E * ao + uSunC * sn * max(nl, 0.0)) + thru * (Eb * ao * 0.62 + uSunC * sn * max(-nl, 0.0)) + F * (room(vR, r, rough, E * 0.5) * ao * (lf ? 0.9 : 0.35) + uSunC * sp * sn), 1.0); }
   else {
   vec2 q = uv * vM.x + (vMean.w > -2.0 ? vec2(fract(vMean.w * 7.31), fract(vMean.w * 3.77)) : vec2(0.0)); float pt = floor(vK.y + 0.5), k = max(vK.z, 0.005), turn = 1.0; if (pt > 0.5 && pt < 8.5 || pt > 9.5 && pt < 20.5 || pt > 27.5) q = uv * vM.x; else if (pt == 9.0) { turn = fract(vMean.w * 17.3) > 0.5 ? -1.0 : 1.0; q = q * turn; } vec3 tx = texture(tC, vec3(q, vK.x)).rgb, nt = texture(tN, vec3(q, vK.x)).rgb; float keep = step(0.5, fract(vM.w)), rel = floor(vM.w) * 0.1;
-  vec3 tm = tx / vMean.rgb; if (vK.x == ${ID.concrete}.0) tm = mix(vec3(dot(tm, vec3(0.3333))), tm, 0.2); // (the scan is a brown slab with red and olive in it: made grey a channel at a time that came out pink and green)
-  vec3 alb = keep > 0.5 ? tx * vTint : vTint * (vM.z > 0.5 ? mix(vec3(1.0), tm, 0.4) : min(tm, vec3(2.6))); float rough = clamp(nt.b * vM.y, 0.05, 1.0), metal = vM.z, cav = 1.0, grt = 0.0; vec2 s = (nt.xy * 2.0 - 1.0) * rel * turn; s.y = -s.y; vec3 n = N; if (pt == 29.0) { s *= 0.16; rough = rough * 0.4 + 0.32; pt = 0.0; } // satin: metal brushed so fine you see a sheen, not the strokes
+  // (concrete: the scan is a brown slab with red and olive in it, and made grey a channel at a time it came out pink and green: its light and dark only, evened out)
+  vec3 alb = keep > 0.5 ? tx * vTint : vTint * (vM.z > 0.5 ? mix(vec3(1.0), tx / vMean.rgb, 0.4) : min(tx / vMean.rgb, vec3(2.6))); if (vK.x == ${ID.concrete}.0) alb = mix(alb, vTint * min(mix(1.0, dot(tx, vec3(0.333)) / dot(vMean.rgb, vec3(0.333)), 0.75), 1.7), 0.9); float rough = clamp(nt.b * vM.y, 0.05, 1.0), metal = vM.z, cav = 1.0, grt = 0.0; vec2 s = (nt.xy * 2.0 - 1.0) * rel * turn; s.y = -s.y; vec3 n = N; if (pt == 29.0) { s *= 0.16; rough = rough * 0.4 + 0.32; pt = 0.0; } // satin: metal brushed so fine you see a sheen, not the strokes
   // patterns: k in metres is how big one is
   bool cloth = vK.x == ${ID.linen}.0 || vK.x > ${ID.jersey}.0 - 0.5 && vK.x < ${ID.melange}.5;
   if (pt > 0.5) {
@@ -422,6 +422,8 @@ void main() {
   vec3 sh = normalize(uSunD + eye); float sp = sunny > 0.0 ? pow(max(dot(n, sh), 0.0), 2.0 / (rough * rough * rough * rough + 0.002)) * min(40.0, 0.3 / (rough * rough * rough * rough + 0.004)) : 0.0;
   gl_FragColor = vec4(alb * (1.0 - metal) * (E * ao + uSunC * sunny) + spec * (R * so + uSunC * sp * sunny), 1.0);
   if (cloth) gl_FragColor.rgb += (sqrt(alb) * 0.5 + 0.05) * (E * ao + uSunC * sunny * 0.6) * pow(1.0 - nv, 3.2) * 0.42; } // the light caught by its nap, seen along it
+  // at an edge, with several samples a pixel, a surface is worked out a hair outside itself, and some of the patterns above run away there: one dot thousands of times too bright, and the glow made a flare of it. No lamp in a room is over 40
+  { vec3 c = gl_FragColor.rgb; if (!(c.r + c.g + c.b < 120.0) || c.r < 0.0 || c.g < 0.0 || c.b < 0.0) gl_FragColor.rgb = vTint * 0.35 * lightOf(cube(clamp(vR, vec3(0.05), uDim - 0.05), normalize(vN))); }
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
 }

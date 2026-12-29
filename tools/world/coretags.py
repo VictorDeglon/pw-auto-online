@@ -3,6 +3,7 @@
 # stretches of road are bridges, tunnels or on another layer. Writes data/bclass.json and data/roadlevels.json.
 #   PAO_WORLD_DATA=<world data> <venv>/python tools/world/coretags.py      (reads raw/sdf.osm.pbf, the cut and filtered
 #   extract osm.py describes; run it again when poway-data.js or the extract changes)
+# (then tools/world/twins.mjs --write, which marks the buildings mapped twice '=' in cls)
 # data/bclass.json  { v, cls, lev, roof }: one character per poway-data.js building, in order:
 #   cls  CLASS below ('.' where OSM says nothing: Microsoft footprints, building=yes with nothing around it)
 #   lev  building:levels in base 36 ('0' unknown)    roof  ROOF below ('.' unknown)
