@@ -91,7 +91,7 @@ function stow(Y, F, [ax, az, bx, bz, way, max], r) { const { C } = Y, G = C.heig
 // ---------------------------------------------------------------- a yard, a row at a time; what is only seen close by hangs together row by row
 function* store(C, q) {
   const { THREE } = C, G = C.heightAt, Y = yard(C), r = rng(q.rows.length * 977 + 5), fine = [], K = { ...q, wall: lin(q.wall) }, bit = function* (F, x, z, R) { const g = new THREE.Group(); yield* F.parts(g, { cast: false }); g.visible = false; C.group.add(g); fine.push([g, x, z, R]); }; let n = 101;
-  for (const p of q.paved) { pave(Y, p, tone(0x5a5955, 1), 0.06); yield; }
+  for (const p of q.paved) { pave(Y, p, tone(0xb1b2ae, 1), 0.06); yield; }
   for (let i = 0; i < q.rows.length; i++) { const f = q.rows[i], F = yard(C), P = pts(f), base = plane(G, walls(P)), m = mid(f), O = new Set(i % 2 ? [] : [n + 3 + (r() * 9 | 0)]), R = Math.max(...P.map(p => Math.hypot(p[0] - m[0], p[1] - m[1]))); n = row(Y, F, f, K, base, n, i + 1, r, O); n = Math.ceil(n / 100) * 100 + 1; yield;
     for (const e of walls(P)) if (e.L > 20) for (let u = 3; u < e.L - 3; u += 3 + r() * 9) { const o = 2 + r() * 3, [x, z] = e.at(u, o), s = 0.4 + r() * 0.5, y = G(x, z) + 0.075; F.at(x - C.x, y, z - C.z, e.tx, e.tz, () => F.decal(r() < 0.6 ? 'oil' : 'oil2', [-s, 0, s], [s, 0, s], [s, 0, -s], [-s, 0, -s])); }
     yield* bit(F, m[0], m[1], R + 45); yield; }

@@ -1,20 +1,14 @@
-// The pictures of people in the stands (src/games/crowdcard.js): the crowd's body seen from eight sides in three poses, told apart by part.
-//   node tools/world/crowdcards.mjs         writes assets/world/crowd.json
-import { BODY, CARD } from '../../src/games/crowdcard.js'; import { writeFileSync } from 'fs'; import { deflateSync } from 'zlib'; import { join, resolve } from 'path'; import { fileURLToPath } from 'url';
-const R = resolve(fileURLToPath(import.meta.url), '../../..'), { cw, ch, views, poses } = CARD, W = cw * views, H = ch * poses.length, out = new Uint8Array(W * H * 4), SS = 4;
-const rotX = a => [[1, 0, 0], [0, Math.cos(a), -Math.sin(a)], [0, Math.sin(a), Math.cos(a)]], rotZ = a => [[Math.cos(a), -Math.sin(a), 0], [Math.sin(a), Math.cos(a), 0], [0, 0, 1]], mul = (A, B) => A.map(r => [0, 1, 2].map(j => r[0] * B[0][j] + r[1] * B[1][j] + r[2] * B[2][j])), back = (M, v) => [0, 1, 2].map(j => M[0][j] * v[0] + M[1][j] * v[1] + M[2][j] * v[2]); // (a rotation's inverse is its transpose)
-const I = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
-poses.forEach(([fwd, up], p) => { for (let v = 0; v < views; v++) {
-  const a = v / views * Math.PI * 2, d = [Math.sin(a), 0, Math.cos(a)], r = [d[2], 0, -d[0]];
-  for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) { const acc = [0, 0, 0, 0];
-    for (let j = 0; j < SS; j++) for (let k = 0; k < SS; k++) { const X = ((x + (k + 0.5) / SS) / cw - 0.5) * CARD.w, Y = (y + (j + 0.5) / SS) / ch * CARD.h, o = [r[0] * X + d[0] * 5, Y, r[2] * X + d[2] * 5]; let best = 1e9, col = -1;
-      for (const [w, h, dp, bx, by, bz, part, c] of BODY) { const s = part < 2.5 ? -1 : 1, arm = part === 2 || part === 3, M = arm ? mul(rotZ(s * up), rotX(-fwd)) : I, pv = [s * 0.265, 1.42, 0]; // (as crowd.js VERT_BODY swings them)
-        let q = arm ? back(M, o.map((n, i) => n - pv[i])).map((n, i) => n + pv[i]) : o; const e = arm ? back(M, d) : d; q = [q[0] - bx, q[1] - by - h / 2, q[2] - bz]; let t0 = -1e9, t1 = 1e9; const hs = [w / 2, h / 2, dp / 2];
-        for (let i = 0; i < 3; i++) { if (Math.abs(e[i]) < 1e-9) { if (Math.abs(q[i]) > hs[i]) t1 = -1e10; continue; } const m = (q[i] - hs[i]) / e[i], n = (q[i] + hs[i]) / e[i]; t0 = Math.max(t0, Math.min(m, n)); t1 = Math.min(t1, Math.max(m, n)); }
-        if (t0 <= t1 && t0 < best) { best = t0; col = c; } }
-      if (col >= 0) acc[col]++; }
-    const o = ((p * ch + y) * W + v * cw + x) * 4; for (let q = 0; q < 4; q++) out[o + q] = Math.round(acc[q] / (SS * SS) * 255); }
-} });
-writeFileSync(join(R, 'assets/world/crowd.json'), JSON.stringify({ w: W, h: H, rgba: Buffer.from(out).toString('base64') }) + '\n');
-poses.forEach((_, p) => { let s = ''; for (let y = ch - 1; y >= 0; y -= 4) { for (let v = 0; v < 4; v++) { for (let x = 0; x < cw; x += 2) { const o = ((p * ch + y) * W + v * cw + x) * 4, b = [0, 1, 2, 3].reduce((m, q) => out[o + q] > out[o + m] ? q : m, 0); s += out[o + b] > 90 ? 'TSbh'[b] : ' '; } s += '|'; } s += '\n'; } if (process.argv.includes('--show')) console.log(s); });
-console.log(W + ' x ' + H, (out.length / 1024).toFixed(0) + ' KB in memory,', (deflateSync(out).length / 1024).toFixed(1), 'KB packed');
+// The pictures of people in the stands (src/games/crowdcard.js): the crowd's body (body there) seen from eight sides in three poses, told apart by part.
+//   node tools/world/crowdcards.mjs [--show]         writes assets/world/crowd.json
+import { CARD, body } from '../../src/games/crowdcard.js'; import { writeFileSync } from 'fs'; import { deflateSync } from 'zlib'; import { join, resolve } from 'path'; import { fileURLToPath } from 'url';
+const ROOT = resolve(fileURLToPath(import.meta.url), '../../..'), { cw, ch, views, poses } = CARD, W = cw * views, H = ch * poses.length, out = new Uint8Array(W * H * 4), SS = 4, sw = cw * SS, sh = ch * SS;
+const B0 = body(), I = B0.index, CID = B0.cid, P = B0.position, N = P.length / 3;
+poses.forEach(([fwd, up], p) => {
+  const V = Float32Array.from(P), cf = Math.cos(-fwd), sf = Math.sin(-fwd); for (let i = 0; i < N; i++) { const k = B0.part[i]; if (k !== 2 && k !== 3) continue; const s = k < 2.5 ? -1 : 1, c = Math.cos(s * up), n = Math.sin(s * up), x0 = P[i * 3] - s * 0.205, y0 = P[i * 3 + 1] - 1.4, z0 = P[i * 3 + 2], y = y0 * cf - z0 * sf, z1 = y0 * sf + z0 * cf, yw = fwd ? -s * 0.4 : 0, x = x0 * Math.cos(yw) + z1 * Math.sin(yw), z = z1 * Math.cos(yw) - x0 * Math.sin(yw); V[i * 3] = x * c - y * n + s * 0.205; V[i * 3 + 1] = x * n + y * c + 1.4; V[i * 3 + 2] = z; } // (as crowd.js VERT_BODY swings them)
+  for (let v = 0; v < views; v++) { const a = v / views * Math.PI * 2, d = [Math.sin(a), Math.cos(a)], r = [d[1], -d[0]], Z = new Float32Array(sw * sh).fill(-1e9), C = new Int8Array(sw * sh).fill(-1), X = i => [((V[i * 3] * r[0] + V[i * 3 + 2] * r[1]) / CARD.w + 0.5) * sw, V[i * 3 + 1] / CARD.h * sh, V[i * 3] * d[0] + V[i * 3 + 2] * d[1]];
+    for (let t = 0; t < I.length; t += 3) { const A = X(I[t]), B = X(I[t + 1]), D = X(I[t + 2]), ar = (B[0] - A[0]) * (D[1] - A[1]) - (D[0] - A[0]) * (B[1] - A[1]); if (Math.abs(ar) < 1e-9) continue; const c = CID[I[t]];
+      for (let y = Math.max(0, Math.floor(Math.min(A[1], B[1], D[1]))); y <= Math.min(sh - 1, Math.ceil(Math.max(A[1], B[1], D[1]))); y++) for (let x = Math.max(0, Math.floor(Math.min(A[0], B[0], D[0]))); x <= Math.min(sw - 1, Math.ceil(Math.max(A[0], B[0], D[0]))); x++) { const px = x + 0.5, py = y + 0.5, w1 = ((px - A[0]) * (D[1] - A[1]) - (D[0] - A[0]) * (py - A[1])) / ar, w2 = ((B[0] - A[0]) * (py - A[1]) - (px - A[0]) * (B[1] - A[1])) / ar; if (w1 < 0 || w2 < 0 || w1 + w2 > 1) continue; const z = A[2] + (B[2] - A[2]) * w1 + (D[2] - A[2]) * w2, o = y * sw + x; if (z > Z[o]) { Z[o] = z; C[o] = c; } } }
+    for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) { const acc = [0, 0, 0, 0]; for (let j = 0; j < SS; j++) for (let k = 0; k < SS; k++) { const c = C[(y * SS + j) * sw + x * SS + k]; if (c >= 0) acc[c]++; } const o = ((p * ch + y) * W + v * cw + x) * 4; for (let q = 0; q < 4; q++) out[o + q] = Math.round(acc[q] / (SS * SS) * 255); } } });
+writeFileSync(join(ROOT, 'assets/world/crowd.json'), JSON.stringify({ w: W, h: H, rgba: Buffer.from(out).toString('base64') }) + '\n');
+if (process.argv.includes('--show')) poses.forEach((_, p) => { let s = ''; for (let y = ch - 1; y >= 0; y -= 3) { for (let v = 0; v < 4; v++) { for (let x = 6; x < cw - 6; x += 2) { const o = ((p * ch + y) * W + v * cw + x) * 4, b = [0, 1, 2, 3].reduce((m, q) => out[o + q] > out[o + m] ? q : m, 0); s += out[o + b] > 90 ? 'TSbh'[b] : ' '; } s += '|'; } s += '\n'; } console.log(s); });
+console.log(W + ' x ' + H, (out.length / 1024).toFixed(0) + ' KB in memory,', (deflateSync(out).length / 1024).toFixed(1), 'KB packed,', I.length / 3, 'triangles in the body itself');

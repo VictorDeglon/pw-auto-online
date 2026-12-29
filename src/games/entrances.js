@@ -1,9 +1,9 @@
 // The crew garages in Poway: three buildings of their own, one roll-up door per game, each with a hall behind its doors
-// and, at the back of it, a second door on the way down. Online the doors are up: drive in and games.js takes it from
-// there. Offline they're shut (and solid), but for the regulars: every so often a car comes down the street, turns in, and
+// and, at the back of it, a second door on the way down. The doors are up: drive in and games.js takes it from there. They're
+// shut (and solid) only while the game server can't be reached, but for the regulars: every so often a car comes down the street, turns in, and
 // goes down out of sight.
 //   buildGarages()            once, after the world is built
-//   updateGarages(dt, open)   every frame: open = the crew garages can be used (online: the game server, or this browser)
+//   updateGarages(dt, open)   every frame: open = the crew garages can be used (the game server, or this browser playing alone)
 //   shutDoorNear()            in front of a shut door (the games say why)
 //   garageTrigger()           -> { g, G, bay } when the player's car is rolling in through a door, else null
 //   garageMarks()             markers for both maps

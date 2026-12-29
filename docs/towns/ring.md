@@ -212,13 +212,17 @@ The core had streets and nothing on them north of z -6641 and south of z 2800: t
 
 ### The sports park's pitches (29 December)
 
-- The two caged pitches stand on one level pad at 132.6 m (`sportLand` in `sportspark.js`, handed on by `ring.js` as `land`). The survey's ground falls 1.1 m across them; before, the turf was a slab over that slope, so people stood in it to their knees and weeds came up through it.
+- The two caged pitches stand on one level pad at 132.6 m (`sportLand` in `sportspark.js`, handed on by `ring.js` as `land`). The survey's ground falls 1.1 m across them; before, the turf was a slab over that slope, so people stood in it to their knees and weeds came up through it. Its `own` keeps the street above from banking the ground up to itself over the pitches (30 m of it, 70 cm deep on the turf in the running game; the ring's own test tools leave the roads' banks out, so they never showed it). It holds 12 m past the boards, because the drawn ground has a point only every 12.8 m.
 - The map's own outlines of the hub, two dugouts and four small roofs are left out (`sportTaken`): the hub is built by hand, and the map's version stood inside it with its windows lit. Where the four roofs were, there are open shade shelters with a table.
 - Each pitch has a gate in its north side: one leaf shut, one standing open.
 - Floodlight (`floodlit.js`): a sheet that multiplies what is under it, so no surface may be lit through two of them: all sheets go into the depth first, and only the foremost at a pixel is drawn (`once`). Where walls stand on a sheet's edge pass `snug: true` (hardly pulled towards the eye) and cut the walls out with `hole`; keep the sheet at one height.
 
-### Still to do at the schools (seen in the running game, 29 December)
+### The rest of the school grounds (29 December)
 
-- 74 map outlines within 45 m of our school buildings are not taken over, so the game makes glass-fronted shops of them. At the high school they are one hall under a single pyramid roof (the map has it in eight pieces round -2911, -3915), blocks at -2937, -3975, at -2941, -3954 (two pieces) and at -2952, -3886 (two pieces), and some small ones; rows of about 100 m2 at the elementary schools look like portable classrooms (not yet checked against the air photo).
-- The coyote stencil at -2949, -3953 lies under one of those blocks: move it when the block is built.
-- A few posts (rules, drop-off) stand up to 3.5 m inside a car park's edge.
+The map has 74 more outlines round the schools, which the game made glass-fronted shops of. Sorted by what the air photos show (`MORE` and `GONE` in `schooldata.js`; what each is stands beside it):
+
+- **Slices**: the student union's roof is in the map a second time, in eight pieces. They only go. Six outlines by the foxes are neighbours' houses and stay.
+- **Buildings like the rest** (no kind): the high school's library, music and art blocks in the big court, science along the car park, the snack bar with its shutters (`bar` in `FRONT`), kitchens, wings, the covey's office. `'hall'`: under one pyramid. `'tent'`: under a row of them, a gutter between (the gym's south side).
+- **Portable classrooms** (`'port'`, `'sun'` with panels on the roof; `portable.js`): grooved plywood on a skirt, a tin roof falling to the back, the heat pump on the back wall, a landing with steps and a ramp you can walk up. `frontOf` picks the end with the door: open before it, turned to the school, not over a slope. `'box'`: containers. `'shade'`: the owls' lunch roof. `'walk'`: a roof on posts.
+- Nothing small may stand in a lot, a street, a wall or under a tree: the coyote on the ground, the paw prints and five posts were moved for that.
+- `N.sand` is the sand plaster's own name in the kit. It used to take the place of `'asphalt'`, so every yard and pad asked for in asphalt came out as pale plaster; asphalt is asphalt now (it has no `white`: a tint of 0xb0b0ac gives a road's grey).

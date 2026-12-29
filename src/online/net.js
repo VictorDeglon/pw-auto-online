@@ -12,8 +12,8 @@ const { cfg: CFG, ok: NK_UP } = await probe(), NK = NK_UP ? CFG : null;
 if (CFG && !NK) console.warn('[net] the game server is not answering: playing online over Firebase only (no accounts, levels or leaderboards this time)');
 const impl = NK ? await import('./net-nakama.js') : await import('./net-firebase.js');
 if (NK) impl.configure(NK);
-// no game server: the crew garages run in this browser instead, solo (src/games/localroom.js)
-const LOCAL = impl.GAMENET ? null : createLocalNet(impl.NET, impl.emit);
+// the crew garages without the game server (playing alone, or online over Firebase): this browser runs them, solo (src/games/localroom.js)
+const LOCAL = createLocalNet(impl.NET, impl.emit), FAR = impl.GAMENET || null;
 // the game server didn't answer at load: keep checking, and say when it's back (a reload switches to it)
 if (CFG && !NK) { const iv = setInterval(async () => { if (await reachable(CFG)) { clearInterval(iv); impl.emit('announce', { m: 'The game server is back: reload the page to play with accounts, levels and everyone in the crew garages.' }); } }, 60000); }
 
@@ -21,9 +21,9 @@ export const NET = impl.NET, HOME = impl.HOME, ACCOUNT = impl.ACCOUNT || null, P
 export const on = impl.on, serverNow = impl.serverNow, explain = impl.explain, initNet = impl.initNet, watchServers = impl.watchServers;
 export const ping = impl.ping, validName = impl.validName, join = impl.join, unpack = impl.unpack;
 export const cancelJoin = impl.cancelJoin || (() => { }); // call off a join under way: it ends with { ok: false, off: true }
-export const leave = LOCAL ? (...a) => { LOCAL.stop(); return impl.leave(...a); } : impl.leave;
+export const leave = (...a) => { LOCAL.stop(); return impl.leave(...a); };
 // in a local crew-garage world your position stays here (the others would see you 90 km east of town)
-export const sendState = LOCAL ? (st, skin) => { if (!LOCAL.inWorld) impl.sendState(st, skin); LOCAL.state(st, skin); } : impl.sendState;
+export const sendState = (st, skin) => { if (!LOCAL.inWorld) impl.sendState(st, skin); if (GAMENET.local) LOCAL.state(st, skin); };
 export const sendChat = impl.sendChat, feed = impl.feed, sendHit = impl.sendHit, sendEvent = impl.sendEvent, setRuin = impl.setRuin;
 export const sendCrowd = impl.sendCrowd, clearCrowd = impl.clearCrowd, connectHome = impl.connectHome, disconnectHome = impl.disconnectHome;
 export const serverName = impl.serverName;
@@ -32,4 +32,11 @@ export const serverName = impl.serverName;
 export const prepare = impl.prepare || (() => { }), checkName = impl.checkName || (async () => null), hasSession = impl.hasSession || (() => false);
 export const trafficHit = impl.trafficHit || (() => { }), trafficTake = impl.trafficTake || (() => { }); // the room's traffic (Nakama only)
 export const pedHit = impl.pedHit || (() => { }); // the room's people (Nakama only)
-export const GAMENET = impl.GAMENET || LOCAL; // crew garages: the game server runs them, or this browser does (solo)
+// crew garages: the game server runs them while you're in one of its rooms, this browser does otherwise. now(): the clock
+// they go by; me(): your id there; local: it's this browser; state(st), tick(dt): what keeps this browser's going (src/games/games.js)
+const room = () => FAR && impl.NET.server && !LOCAL.inWorld ? FAR : LOCAL;
+export const GAMENET = {
+  ready: () => room().ready(), join: g => room().join(g), leave: () => room().leave(), act: (a, o) => room().act(a, o), get local() { return room() === LOCAL; },
+  now: () => room() === LOCAL ? LOCAL.now() : impl.serverNow(), me: () => room() === LOCAL ? LOCAL.me() : impl.NET.uid,
+  state: (st, skin) => LOCAL.state(st, skin), tick: dt => LOCAL.tick(dt),
+};
