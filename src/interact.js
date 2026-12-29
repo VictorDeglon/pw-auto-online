@@ -2,7 +2,7 @@
 // { x, z, r, label, onUse, when? } and gets a handle back; the nearest one in range drives #prompt.
 import { ctx } from './ctx.js';
 
-const items = new Set();
+export const items = new Set(); // (tools/perf/features.mjs goes round them)
 let current = null, shown = null; // shown: the prompt's markup as last written (only rewritten when it changes)
 
 export function addInteract(it) { items.add(it); return it; }
