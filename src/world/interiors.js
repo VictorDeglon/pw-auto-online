@@ -32,7 +32,7 @@ export function createInteriors(o) {
   }
 
   function* build(R) { // (room space: src/world/rooms.js)
-    const { b, W, D, H, fy, u0, w, store } = R, trade = b.room ? b.cat : tradeOf(b), looks = PLACE_LOOKS[trade] || LOOKS[trade] || LOOKS.retail, look = b.look || looks[(b.h >>> 4) % looks.length], fit = b.fit || PLACE_FIT[trade] || FIT[trade] || FIT.retail, yb = b.base - fy, gx = W / 2 - b.gw / 2;
+    const { b, W, D, H, fy, u0, w, store } = R, trade = b.room || PLACE_LOOKS[b.cat] ? b.cat : tradeOf(b), looks = PLACE_LOOKS[trade] || LOOKS[trade] || LOOKS.retail, look = b.look || looks[(b.h >>> 4) % looks.length], fit = b.fit || PLACE_FIT[trade] || FIT[trade] || FIT.retail, yb = b.base - fy, gx = W / 2 - b.gw / 2;
     if (b.room) { const room = yield* ROOMS.build({ W, H, D, look, fit, b, seed: b.h || 7, door: b.dc - u0, dw: b.dw, dh: b.dh, openings: b.wins, matrix: roomMatrix(THREE, R.P(0, 0, 0), w.ux, w.uz, w.nx, w.nz), name: 'place:' + store.name }); Object.assign(R, { room, group: room.group, look, trade }); yield; hang(R); return; }
     const room = yield* ROOMS.build({ W, H, D, look, fit, b, seed: b.h || 7, door: b.dc - u0, dw: b.dw, win: [Math.max(0.02, gx), Math.min(W - 0.02, gx + b.gw), yb + 0.4, Math.min(H - 0.05, yb + b.gh)], matrix: roomMatrix(THREE, R.P(0, 0, 0), w.ux, w.uz, w.nx, w.nz), name: 'shop:' + store.name });
     Object.assign(R, { room, group: room.group, look, trade });
