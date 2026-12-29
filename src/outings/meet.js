@@ -1,0 +1,55 @@
+// The car meet: from six in the evening until midnight a dozen people park their cars in a lot and stand about looking at each other's. A different lot every half an hour or so,
+// the same for everybody online. Drive in and take the coned-off space: they come over, look it up and down, and want to hear it. Rev it into the green three times, then they
+// vote. First place pays, and every place better than your last one is remembered (save.meet).
+//   createMeet(H) -> { update(dt), press(), stop() }
+import { ctx } from '../ctx.js';
+import { addInteract } from '../interact.js';
+import { rng } from '../games/kit.js';
+import { createParking } from '../world/parking.js';
+const TURN = 32 * 60e3, hyp = Math.hypot, ORD = ['1st', '2nd', '3rd'], OPEN = h => h >= 18 && h < 24;
+const TALK = ['Is that the original paint?', 'Heard you coming from Twin Peaks.', 'What did you do to the exhaust?', 'My mom has one of those.', 'Clean. Really clean.', 'Is it stock?', 'You drove it here? In this traffic?', 'Pop the hood.'], WOW = ['Okay, that sounds right.', 'Do it again!', 'There it is.'], MEH = ['Was that it?', 'More!', 'It coughed.'];
+export function createMeet(H) {
+  const { THREE } = ctx; let lots = null, M = null, T = 0, show = null, was = null;
+  // the lots big enough, with their stalls, from the map's own parking (src/world/parking.js lays them out the same way for the paint)
+  function find() {
+    const near = [-1600, -6200, 3400, 3800]; const none = () => { }, big = []; for (const a of ctx.D.areas) { if (a[0] !== 2) continue; const p = a[1]; let s = 0, x = 0, z = 0; const n = p.length / 2; for (let i = 0, j = n - 1; i < n; j = i++) { s += (p[j * 2] + p[i * 2]) * (p[j * 2 + 1] - p[i * 2 + 1]); x += p[i * 2] / n; z += p[i * 2 + 1] / n; } s = Math.abs(s) / 2; if (s > 3500 && s < 26000 && x > near[0] && x < near[2] && z > near[1] && z < near[3]) big.push(a); }
+    lots = big.map(a => { const P = createParking({ paint: none, onRoad: (x, z, m) => !!ctx.nearestEdge(x, z, 9, e => e.t <= 5 && !e.inI), blocked: () => false, nearestRoad: () => null, heightAt: ctx.heightAt }); try { P.build([a]); } catch (e) { return null; } const S = P.stalls; if (S.length < 26) return null; let b = null; // fourteen in a row or two that face each other, about the middle
+      const cx = S.reduce((q, s) => q + s.x, 0) / S.length, cz = S.reduce((q, s) => q + s.z, 0) / S.length; const c = S.slice().sort((p, q) => hyp(p.x - cx, p.z - cz) - hyp(q.x - cx, q.z - cz))[0], L = S.filter(s => hyp(s.ax - c.ax, s.az - c.az) < 21 && Math.abs((s.ax - c.ax) * Math.sin(c.rot) + (s.az - c.az) * Math.cos(c.rot)) < 1.5).sort((p, q) => hyp(p.x - c.x, p.z - c.z) - hyp(q.x - c.x, q.z - c.z)); if (L.length >= 9) b = { x: c.ax, z: c.az, stalls: L.slice(0, 13) }; return b; }).filter(Boolean);
+    return lots;
+  }
+  const which = () => { if (!lots) find(); if (!lots.length) return null; const k = Math.floor(H.now() / TURN), R = rng(k * 7919 + 11); R(); return { L: lots[R() * lots.length | 0], k }; };
+  function look(v, seed) { const R = rng(seed); R(); const e = { mods: { engine: 1 + (R() * 3 | 0) }, look: { low: 0.6 + R() * 0.4 } }; try { if (ctx.applyLook) ctx.applyLook(v, e); } catch (q) { } }
+  function open(W) {
+    const L = W.L, R = rng(W.k * 131 + 5), cars = [], people = []; for (const v of ctx.vehicles.slice()) if ((v.parked || v.lot) && !v.mine && !v.ownedId && v !== ctx.player.inCar && L.stalls.some(s => hyp(s.x - v.pos.x, s.z - v.pos.z) < 3)) v.remove(); // (whoever was parked there left before dinner)
+    const yours = L.stalls[0], rest = L.stalls.slice(1); for (const s of rest) { if (R() < 0.12) continue; const v = new ctx.Vehicle(R() < 0.72 ? 'sports' : ['pickup', 'suv', 'sedan'][R() * 3 | 0], s.x, s.z, s.rot + Math.PI, ctx.CAR_TINTS[R() * ctx.CAR_TINTS.length | 0]); Object.assign(v, { parked: true, mode: 'free', keep: true }); ctx.settleCar(v); look(v, W.k * 31 + cars.length); cars.push(v); } // (backed in, noses out)
+    for (let i = 0; i < 13; i++) { const s = rest[(i * 5 + 2) % rest.length], a = (R() - 0.5) * 2.2, f = 3.4 + R() * 1.8, x = s.x - Math.sin(s.rot) * f + Math.cos(s.rot) * a, z = s.z - Math.cos(s.rot) * f - Math.sin(s.rot) * a, p = new ctx.Ped(x, z, {}); Object.assign(p, { keep: true, state: 'ai', agent: null, personality: 'normal', money: 25, reported: true, home: { x, z, r: R() < 0.7 ? s.rot : s.rot + Math.PI + (R() - 0.5) }, see: R() * 6.28, ai: guest }); p.rotY = p.home.r; people.push(p); }
+    const cone = coneMesh(); for (const s of [-1, 1]) for (const f of [-2.3, 2.3]) cone.push([yours.x + Math.cos(yours.rot) * 1.32 * s - Math.sin(yours.rot) * f, yours.z - Math.sin(yours.rot) * 1.32 * s - Math.cos(yours.rot) * f]); cone.done();
+    const it = addInteract({ x: yours.x, z: yours.z, r: 3.4, when: () => !show && !!ctx.player.inCar && !(ctx.player.inCar.m && ctx.player.inCar.m.two) && ctx.player.inCar.vel.length() < 1.2 && M && M.shown !== M.W.k && !H.busy(), label: () => '<b>Car meet</b>: show them your car', onUse: () => begin() });
+    M = { W, L, cars, people, cone, it, yours, t: 0 };
+  }
+  function coneMesh() { const G = new THREE.InstancedMesh(new THREE.LatheGeometry([[0.0, 0.7], [0.03, 0.7], [0.135, 0.05], [0.2, 0.05], [0.2, 0.0]].map(p => new THREE.Vector2(p[0], p[1])).reverse(), 14), new THREE.MeshStandardMaterial({ color: 0xe0561e, roughness: 0.6, side: THREE.DoubleSide }), 4), L = []; return { push: p => L.push(p), done() { const m = new THREE.Matrix4(); L.forEach(([x, z], i) => G.setMatrixAt(i, m.makeTranslation(x, ctx.heightAt(x, z), z))); G.count = L.length; G.castShadow = true; G.frustumCulled = false; ctx.scene.add(G); }, drop() { ctx.scene.remove(G); G.geometry.dispose(); G.material.dispose(); } }; }
+  function close() { if (!M) return; for (const v of M.cars) if (!v.removed && v !== ctx.player.inCar) v.remove(); for (const p of M.people) if (!p.removed) p.remove(); M.cone.drop(); H.drop(M.it); M = null; if (show) { show = null; H.bar(null); } }
+  function guest(p, dt) { // stands by a car, looks round now and then; when somebody shows a car they come over
+    if (p.state !== 'ai') return null; const h = show ? p.near ||= (() => { const a = M.people.indexOf(p) / M.people.length * 3.9 - 1.95 + M.yours.rot + Math.PI, r = 4.2 + (M.people.indexOf(p) % 3) * 0.8; return { x: M.yours.x + Math.sin(a) * r, z: M.yours.z + Math.cos(a) * r }; })() : p.home; if (!show) p.near = null;
+    const dx = h.x - p.pos.x, dz = h.z - p.pos.z, d = hyp(dx, dz); if (d > 0.5) { p.rotY += Math.atan2(Math.sin(Math.atan2(dx, dz) - p.rotY), Math.cos(Math.atan2(dx, dz) - p.rotY)) * Math.min(1, dt * 6); const s = Math.min(1.5, d * 2) * dt; p.pos.x += Math.sin(p.rotY) * s; p.pos.z += Math.cos(p.rotY) * s; ctx.collideCircle(p.pos, 0.3); p.pos.y = ctx.heightAt(p.pos.x, p.pos.z); return { speed: 1.5, mode: 'stroll' }; }
+    const to = show ? Math.atan2(M.yours.x - p.pos.x, M.yours.z - p.pos.z) : p.home.r + 0.5 * Math.sin((ctx.simTime || 0) * 0.12 + p.see), q = Math.atan2(Math.sin(to - p.rotY), Math.cos(to - p.rotY)); p.rotY += q * Math.min(1, dt * 3); return { speed: 0, mode: Math.sin((ctx.simTime || 0) * 0.07 + p.see * 3) > 0.55 ? 'talk' : null };
+  }
+  // what they make of it: what the car is, what was done to it, the state it is in
+  function score(v) { const s = v.spec || {}, fast = Math.min(1, Math.max(0, ((s.vmax || 55) - 48) / 45)), pull = Math.min(1, Math.max(0, ((s.acc || 3) - 2.6) / 6)), own = v.ownedId ? 0.12 : 0, worn = 1 - Math.min(1, (100 - (v.health ?? 100)) / 60) - Math.min(0.5, (v.dentTotal || 0) * 0.05); return 30 * fast + 24 * pull + 22 * Math.max(0, worn) + 100 * own * 0.6; }
+  function begin() { const v = ctx.player.inCar; if (!v) return; show = { v, n: 0, t: 0, rpm: 0, got: 0, goal: 0.72, wait: 2.6, said: 0 }; ctx.notify('They are coming over. Give them something to listen to.', '', 3500); }
+  function press() { }
+  function end() {
+    const s = show, R = rng(M.W.k * 17 + 3); show = null; H.bar(null); M.shown = M.W.k; const mine = score(s.v) + s.got * 10, others = M.cars.map(() => 34 + 44 * Math.pow(R(), 0.8) + 8 * R()).sort((a, b) => b - a), place = others.filter(o => o > mine).length, n = others.length + 1, sv = (ctx.save.meet ||= { best: 99, shows: 0 }), pay = place === 0 ? 400 : place === 1 ? 220 : place === 2 ? 120 : 30; sv.shows++; if (place + 1 < sv.best) sv.best = place + 1;
+    ctx.big(place < 3 ? `${ORD[place].toUpperCase()} OF ${n}` : `${place + 1}TH OF ${n}`, `${place === 0 ? 'Best in show' : place < 3 ? 'They liked it' : s.got < 2 ? 'They wanted to hear more' : 'A faster or a cleaner car would do it'} · +$${pay}`, place < 3 ? 'pass' : 'wasted', 4); H.pay(pay, place < 3 ? 5 : 2, 'meet'); for (const p of M.people.slice(0, 3)) if (!p.removed && p.state === 'ai') { ctx.say(p, place < 3 ? 'Respect.' : 'Next time.'); break; }
+  }
+  function update(dt) {
+    const f = ctx.focusPos(), h = ctx.hour; if ((T -= dt) <= 0) { T = 1.2; const W = OPEN(h) && ctx.D && ctx.nearestEdge && !H.away() ? which() : null; was = W; const d = W ? hyp(f.x - W.L.x, f.z - W.L.z) : 1e9; if (M && (!W || W.k !== M.W.k) && !show && hyp(f.x - M.L.x, f.z - M.L.z) > 60 || M && hyp(f.x - M.L.x, f.z - M.L.z) > 300) close(); if (!M && W && d < 220) open(W); }
+    if (!M) return; M.t += dt; const near = hyp(f.x - M.L.x, f.z - M.L.z); if (!show && near < 16 && (M.chat = (M.chat || 3) - dt) < 0) { M.chat = 7 + Math.random() * 9; const p = M.people[Math.random() * M.people.length | 0]; if (p && !p.removed && p.state === 'ai') ctx.say(p, TALK[Math.random() * TALK.length | 0]); }
+    if (!show) return; const s = show, v = s.v; s.t += dt; if (ctx.player.inCar !== v || ctx.player.dead || hyp(v.pos.x - M.yours.x, v.pos.z - M.yours.z) > 5) { show = null; H.bar(null); ctx.notify('They drift back to their own cars.', '', 2500); return; }
+    v.vel.set(0, 0); v.speed = 0; if (s.wait > 0) { s.wait -= dt; H.bar(0, { from: s.goal - 0.09, to: s.goal + 0.09, title: 'Let them hear it', hint: s.n ? '' : 'Hold <kbd>E</kbd>, let go in the green' }); s.rpm = Math.max(0, s.rpm - dt); return; }
+    const on = ctx.keys.has('KeyE'); if (on) { s.held = true; s.rpm = Math.min(1.05, s.rpm + dt * (0.55 + 0.9 * s.rpm) * (1 + 0.25 * s.n)); if ((s.snd = (s.snd || 0) - dt) < 0) { s.snd = 0.06; ctx.tone(48 + 150 * s.rpm, 0.12, 'sawtooth', 0.07, 52 + 160 * s.rpm); ctx.noise(0.08, 'lowpass', 300 + 900 * s.rpm, 0.06); } }
+    else if (s.held) { s.held = false; const ok = Math.abs(s.rpm - s.goal) < 0.09; s.n++; if (ok) { s.got++; ctx.noise(0.18, 'highpass', 1200, 0.12); } const p = M.people[(s.n * 3 + 1) % M.people.length]; if (p && !p.removed && p.state === 'ai') ctx.say(p, (ok ? WOW : MEH)[s.n % 3]); s.goal = 0.6 + Math.random() * 0.28; s.wait = 1.5; if (s.n >= 3) { end(); return; } } else s.rpm = Math.max(0, s.rpm - dt * 1.2);
+    H.bar(s.rpm, { from: s.goal - 0.09, to: s.goal + 0.09, title: `${s.n + 1} of 3`, hint: 'Hold <kbd>E</kbd>, let go in the green', hot: s.rpm > s.goal + 0.09 });
+  }
+  return { update, press, get on() { return !!show; }, stop() { show = null; H.bar(null); }, find, which, score, get now() { return M; }, marks: () => was ? [{ x: was.L.x, z: was.L.z }] : [], close };
+}

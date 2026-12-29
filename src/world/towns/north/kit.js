@@ -12,6 +12,7 @@
 //     tex(THREE, file, srgb)                a picture out of assets/, repeating
 //     Y.done()                              last: makes the meshes
 // Everything of one material is one mesh. World metres: x east, z south; turn: about the vertical, so that the front (+z) looks along (sin turn, cos turn).
+import { ctx } from '../../../ctx.js';
 import { readGranite, loadGranite } from '../../../nature/granite.js';
 import { wear } from './signs.js';
 import { treadAt } from '../../trails.js'; // (how a trodden way lies, the same for every path in the game)
@@ -134,7 +135,7 @@ export function yard(C) {
   if (!C.held) { const f = C.solid, held = C.held = []; C.solid = (p, ...r) => { held.push(p); return f(p, ...r); }; } // (what stands here, for whatever is strewn about later)
   const { THREE, K } = C, B = Object.assign(paints(K.begin()), { matOf: K.mat }), T = K.T || {}, Y = { C, B, K, THREE, rnd: C.rnd }, plates = [], AT = new Map();
   Y.h = (x, z) => { let h = C.heightAt(x, z); for (const t of TOPS) if (x > t.box[0] && x < t.box[2] && z > t.box[1] && z < t.box[3]) h = t.h(x, z, h); return h; };
-  Y.lake = (x, z) => C.water ? C.water(x, z) : null;
+  Y.lake = (x, z) => C.water ? C.water(x, z) : null; if (C.water && !ctx.lakeAt) { ctx.lakeAt = C.water; ctx.waves = () => C.waves; } // (for who fishes: src/outings)
   const move = (fn, tf) => { const n0 = new Map(); for (const [m, b] of B.bins) n0.set(m, b.p.length); fn(B); for (const [m, b] of B.bins) for (let i = n0.get(m) || 0; i < b.p.length; i += 3) tf(b.p, b.n, i); };
   Y.put = (x, z, turn, fn, y) => { const c = Math.cos(turn), s = Math.sin(turn), X = x - C.x, Z = z - C.z, H = y ?? Y.h(x, z); move(fn, (p, n, i) => { const a = p[i], b = p[i + 2], e = n[i], f = n[i + 2]; p[i] = X + a * c + b * s; p[i + 1] += H; p[i + 2] = Z - a * s + b * c; n[i] = e * c + f * s; n[i + 2] = -e * s + f * c; }); return H; };
   Y.sub = (dx, dy, dz, turn, fn, rx = 0, rz = 0) => { const m = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rx, turn, rz, 'YXZ')), e = m.elements; move(fn, (p, n, i) => { for (const [A, o, a, b] of [[p, 1, 0, 0], [n, 0, 0, 0]]) { const x = A[i], y = A[i + 1], z = A[i + 2]; A[i] = e[0] * x + e[4] * y + e[8] * z + o * dx; A[i + 1] = e[1] * x + e[5] * y + e[9] * z + o * dy; A[i + 2] = e[2] * x + e[6] * y + e[10] * z + o * dz; } }); };

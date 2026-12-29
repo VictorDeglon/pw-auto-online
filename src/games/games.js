@@ -10,6 +10,7 @@
 // GAMES.inside (no cheats, no glide), GAMES.drawMinimap(), GAMES.mapMarks().
 import { ctx } from '../ctx.js';
 import { NET, on as onNet, GAMENET } from '../online/net.js';
+import { OUTINGS } from '../outings/outings.js';
 import { REMOTES } from '../online/remote.js';
 import { police, resetPolice } from '../police.js';
 import * as SHELL from '../ui/shell.js';
@@ -201,7 +202,7 @@ function onKey(e) {
 // ---------------------------------------------------------------- every frame
 let t = 0, shutT = 0, sendT = 0;
 function update(rdt) {
-  t += rdt;
+  t += rdt; OUTINGS.update(rdt);
   const F = typeof window !== 'undefined' && window.__freeze; if (F) { ctx.camera.position.set(...F.p); ctx.camera.lookAt(...F.t); ctx.camera.updateMatrixWorld(); if (ctx.sky) ctx.sky.position.copy(ctx.camera.position); } // tests: a fixed view for screenshots
   if (GAMENET.local) { // this browser is the room: it hears where you are ten times a second (online, index.html's netTick tells it) and goes by the game's own time
     if (!ctx.online && ST.phase !== 'out' && (sendT -= rdt) <= 0) { sendT = 0.1; GAMENET.state(myState(), ''); }
@@ -257,11 +258,11 @@ function drawMinimap(g, Wpx) {
   MAPKIT.drawSelf(g, R, R, Math.PI - facing + yaw, MMD * 0.85, performance.now() / 1000);
   g.restore();
 }
-function mapMarks() { return ST.phase === 'out' ? garageMarks() : []; }
+function mapMarks() { return ST.phase === 'out' ? [...garageMarks(), ...OUTINGS.marks()] : []; }
 
 // ---------------------------------------------------------------- the server's side
 function init() {
-  buildGarages();
+  buildGarages(); OUTINGS.init({ inside: () => ST.phase !== 'out' }); // (what goes on out in the world: src/outings)
   addEventListener('keydown', onKey, true);
   onNet('game:in', d => { if (ST.phase === 'joining') arrive(d); else if (ST.phase === 'in' && d.g === ST.g) { const W = worlds[ST.g]; if (d.st && W.onState) W.onState(d.st); if (d.board && W.onBoard) W.onBoard(d.board); } });
   onNet('game:out', d => {
