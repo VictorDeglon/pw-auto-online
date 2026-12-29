@@ -416,7 +416,8 @@ export function groundPatch(ground, opts = {}) {
       if (padCut(vWp, vWn) > 0.5) discard; // cut away or filled over for a graded pad (setPadCuts)
       #ifdef CORE_LAND
         vec2 gCell = (gTileAt + vec2(vMapUv.x, 1.0 - vMapUv.y)) * 320.0; // 320 cells to a photo tile
-        #ifdef CLIPMAP // the nested grids: this photo tile's part of them, and only the cells the rain reached
+        #ifdef LAID // a landform over the land (src/world/landforms.js): all of it, wherever the grids are
+        #elif defined(CLIPMAP) // the nested grids: this photo tile's part of them, and only the cells the rain reached
           if (vMapUv.x < 0.0 || vMapUv.y < 0.0 || vMapUv.x > 1.0 || vMapUv.y > 1.0 || !eroOn(gCell)) discard;
           #ifndef CLIPFINE // and none of what the finest of them draw
             if (gCell.x > gFine.x && gCell.y > gFine.y && gCell.x < gFine.z && gCell.y < gFine.w) discard;
@@ -430,7 +431,10 @@ export function groundPatch(ground, opts = {}) {
         vec3 Nw = normalize(vWn); gDx = dFdx(vWp.xz); gDy = dFdy(vWp.xz);
         #ifdef CORE_LAND // the gullies turn the light, near and far, whichever mesh is under them
           gWash = 0.0; gCut = 0.0; if (gEroN.z > 0.5) { vec2 f = gCell * 4.0; vec2 eg = vec2(eroD(f + vec2(1.0, 0.0)) - eroD(f - vec2(1.0, 0.0)), eroD(f + vec2(0.0, 1.0)) - eroD(f - vec2(0.0, 1.0))) / 6.4;
-            Nw = normalize(Nw - vec3(eg.x, 0.0, eg.y) * max(Nw.y, 0.3)); gCut = clamp(-eroD(f) / 1.6, -0.5, 1.0); gWash = max(0.0, texture2D(gEro, (f + 0.5) / gEroN.xy).g - 0.004); }
+            #ifndef LAID // (its own normals have the gullies in them)
+            Nw = normalize(Nw - vec3(eg.x, 0.0, eg.y) * max(Nw.y, 0.3));
+            #endif
+            gCut = clamp(-eroD(f) / 1.6, -0.5, 1.0); gWash = max(0.0, texture2D(gEro, (f + 0.5) / gEroN.xy).g - 0.004); }
         #endif
         #ifdef CLIPFINE
           Nw = normalize(Nw - vec3(vMic.x, 0.0, vMic.y) * max(Nw.y, 0.3)); // the bumps of the finest grids
