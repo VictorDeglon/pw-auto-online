@@ -19,7 +19,7 @@ export async function loadScans(THREE, W, { quality = 1, base = 'assets/guns/ran
 }
 const HEAD = /* glsl */`
 uniform float uWet; varying vec4 vS; varying vec3 vP, vUp; float sBump = 0.0, sSoil = 0.0;
-float sh(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
+float sh(vec3 p) { uvec3 u = uvec3(ivec3(floor(p + 0.5))) * uvec3(1597334677u, 3812015801u, 2798796415u); return float(((u.x ^ u.y ^ u.z) * 1597334677u) >> 8) / 16777216.0; }
 float sn(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(mix(sh(i), sh(i + vec3(1, 0, 0)), f.x), mix(sh(i + vec3(0, 1, 0)), sh(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(sh(i + vec3(0, 0, 1)), sh(i + vec3(1, 0, 1)), f.x), mix(sh(i + vec3(0, 1, 1)), sh(i + vec3(1, 1, 1)), f.x), f.y), f.z); }
 `;
 // earth splashed up its foot, dust on what lies flat, lichen on the rock's tops, and the grain a picture of the whole stone is too coarse to have
@@ -37,7 +37,7 @@ export function scanMaterial(THREE, [c, n, a], W, { fine = true, plain = false }
   m.onBeforeCompile = s => { s.uniforms.uWet = W.uWet; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aS; varying vec4 vS; varying vec3 vP, vUp;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvS = aS; vP = position; vUp = normal;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + HEAD).replace('#include <color_fragment>', LOOK).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(mix(roughnessFactor, 0.96, sSoil), 0.34, uWet * 0.7);').replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor *= 1.0 - sSoil;')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n#ifdef SCAN_FINE\n{ vec3 x = dFdx(-vViewPosition), y = dFdy(-vViewPosition), c1 = cross(y, normal), c2 = cross(normal, x); float d = dot(x, c1) * faceDirection; normal = normalize(abs(d) * normal - sign(d) * (dFdx(sBump) * c1 + dFdy(sBump) * c2)); }\n#endif'); };
-  m.customProgramCacheKey = () => 'range-scan-2' + (fine ? 'f' : ''); return m;
+  m.customProgramCacheKey = () => 'range-scan-3' + (fine ? 'f' : ''); return m;
 }
 // how it stands: turned about y, then leaning (about x) and rolled (about z), its foot in the middle; sx, sy, sz if it is stretched
 const frame = q => { const c = Math.cos(q.turn || 0), s = Math.sin(q.turn || 0), a = Math.cos(q.lean || 0), b = Math.sin(q.lean || 0), e = Math.cos(q.roll || 0), f = Math.sin(q.roll || 0); return [c * e + s * b * f, -c * f + s * b * e, s * a, a * f, a * e, -b, -s * e + c * b * f, s * f + c * b * e, c * a]; };
