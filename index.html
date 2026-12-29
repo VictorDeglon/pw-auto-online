@@ -1135,7 +1135,7 @@ function heightAt(x, z) { // ... and on the Poway High campus, its own ground (s
   const f = ownFloor(x, z); return f !== null ? f : heightAt0(x, z);
 }
 function ownFloor(x, z) { // a place with a floor or ground of its own instead of the town's: a garage, an open home, the school; else null
-  if (GARS) { const f = GARS.floorAt(x, z); if (f !== null) return f; } if (HOMES && HOMES.open.length) { const f = HOMES.floorAt(x, z); if (f !== null) return f; }
+  if (GARS) { const f = GARS.floorAt(x, z); if (f !== null) return f; } if (HOMES && HOMES.open.length) { const f = HOMES.floorAt(x, z, HINT_Y); if (f !== null) return f; }
   return PHS.groundAt(x, z);
 }
 function floorIn(x, z, y) { // the level floor somebody at height y stands on: a shop, the school's rooms, upper floors, stairs and stands, a gun shop, a range; else null
@@ -9045,7 +9045,7 @@ function updatePlayer(dt) {
   // walked, not fallen: only off a real edge do you fall (the more ground covered this frame, the more give: a hillside
   // at a sprint). Anything higher is a wall: you don't climb it by walking into it, nor rise onto it mid-jump unless
   // your feet clear it; a shop's doorway (its own level floor) and the builder's surfaces always let you through.
-  const roomFloor = () => (INTERIORS ? INTERIORS.floorAt(player.pos.x, player.pos.z) : null) ?? (HOMES ? HOMES.floorAt(player.pos.x, player.pos.z) : null), floorHere = roomFloor();
+  const roomFloor = () => (INTERIORS ? INTERIORS.floorAt(player.pos.x, player.pos.z) : null) ?? (HOMES ? HOMES.floorAt(player.pos.x, player.pos.z, player.pos.y) : null), floorHere = roomFloor();
   const groundAtP = playerGround;
   let curGround = groundAtP(player.pos.x, player.pos.z);
   const feet = (player.groundBaseY ?? curGround) + player.air; // (air: over the ground it was last frame)
@@ -10261,8 +10261,8 @@ const FOLLOW = createFollow({ cgrid, polys, topAt, key: ckey, CELL, stamp: () =>
 const camReach = () => Math.max(0.2, FOLLOW.now * 0.95); // from the camera to level with you: where a shot along the crosshair starts
 const inRoomOf = { // the same room, for each kind there is
   shop: (x, z) => INTERIORS.roomAt(x, z) === _croom.key, school: (x, z, y) => { const q = PHS.roomAt(x, z, y); return !!q && q.r === _croom.key; }, gun: (x, z, y) => GSHOPS.roomAt(x, z, y) === _croom.key, range: (x, z, y) => RANGES.roomAt(x, z, y) === _croom.key, garage: (x, z, y) => GARS.roomAt(x, z, y) === _croom.key, any: () => true,
-  home: (x, z) => HOMES.roomAt(x, z) === _croom.at && HOMES.cell(_croom.at, x, z) === _croom.key, arch: (x, z) => { const b = _croom.key; return x > b.minX && x < b.maxX && z > b.minZ && z < b.maxZ; },
-  out: (x, z, y) => !(INTERIORS && INTERIORS.roomAt(x, z)) && !(HOMES && HOMES.open.length && HOMES.roomAt(x, z)) && !(GSHOPS && GSHOPS.roomAt(x, z, y)) && !(RANGES && RANGES.roomAt(x, z, y)) && !PHS.roomAt(x, z, y) && !(TOWNSIDE && TOWNSIDE.roomAt(x, z, y)),
+  home: (x, z, y) => HOMES.same(_croom.at, _croom.key, x, z, y), arch: (x, z) => { const b = _croom.key; return x > b.minX && x < b.maxX && z > b.minZ && z < b.maxZ; },
+  out: (x, z, y) => !(INTERIORS && INTERIORS.roomAt(x, z)) && !(HOMES && HOMES.open.length && HOMES.roomAt(x, z, y)) && !(GSHOPS && GSHOPS.roomAt(x, z, y)) && !(RANGES && RANGES.roomAt(x, z, y)) && !PHS.roomAt(x, z, y) && !(TOWNSIDE && TOWNSIDE.roomAt(x, z, y)),
   town: (x, z, y) => { const q = _croom.key; return q.inside(x, z, y) && (!q.view || q.view(x, z, y)); } };
 function camRoom(p, car) { const R = _croom, x = p.x, z = p.z, y = p.y; let q; R.open = false; R.slope = false; R.door = 1.1;
   const set = (key, lo, hi, same) => { R.key = key; R.lo = lo; R.hi = hi; R.same = car ? inRoomOf.any : same; return R; };
@@ -10271,7 +10271,7 @@ function camRoom(p, car) { const R = _croom, x = p.x, z = p.z, y = p.y; let q; R
   if (!car) { if ((q = PHS.roomAt(x, z, y))) { R.slope = q.r.type === 'stairs' || !!q.r.floor; return set(q.r, q.fy, q.cy, inRoomOf.school); } if (GSHOPS && (q = GSHOPS.roomAt(x, z, y))) return set(q, q.y, q.y + (GSHOPS.H || 3), inRoomOf.gun); if (RANGES && (q = RANGES.roomAt(x, z, y))) return set(q, q.y, q.y + 2.7, inRoomOf.range); }
   if (!car && TOWNSIDE && (q = TOWNSIDE.roomAt(x, z, y))) { R.slope = !!q.slope; return set(q, q.lo, q.hi, inRoomOf.town); } // (a shop or a hall in a town: its C.room)
   if (GARS && (q = GARS.roomAt(x, z, y))) return set(q, q.y, q.y + (GARS.H || 3), inRoomOf.garage);
-  if (HOMES && HOMES.open.length && (q = HOMES.roomAt(x, z))) { R.at = q; return set(HOMES.cell(q, x, z), q.fy, q.fy + 2.44, inRoomOf.home); }
+  if (HOMES && HOMES.open.length && (q = HOMES.roomAt(x, z, y))) { const v = HOMES.view(q, x, z, y); R.at = q; R.slope = v.slope; return set(v.key, v.lo, v.hi, inRoomOf.home); }
   R.key = null; R.lo = -1e9; R.hi = 1e9; R.same = inRoomOf.out; R.open = true; R.door = 0.7; return car ? null : R; }
 function updateCamera(dt) {
   if (CINE.camera(camera, dt)) { sky.position.copy(camera.position); headlight.intensity = 0; FOLLOW.cut(); if (camera.near !== 0.5) { camera.near = 0.5; camera.updateProjectionMatrix(); } return; } // a cutscene has it (src/story/cutscene.js)
