@@ -1,6 +1,6 @@
 // The planned shopping centres: Carmel Mountain's long curve of shops with its two eight-sided pavilions and the freight terminal with three red bands behind it,
 // and Rancho Bernardo's old town centre, white walls under red tile. Built with ring/retail.js on the footprints of ring/sites3.js.
-import { SITES } from './sites3.js'; import { SITES as WEST } from './sites4.js'; // (WEST: the clay roofs between the town centre and the freeway)
+import { SITES } from './sites3.js'; import { SITES as WEST } from './sites4.js'; import { SITES as MORE } from './sites5.js'; import { farBy } from './homes.js'; // (WEST: the clay roofs between the town centre and the freeway)
 import { cellsOf, farPlace } from './park.js';
 import { hall, farHall, hallOf, roof, inPoly } from './tiltup.js';
 import { office, farOffice } from './office.js';
@@ -11,7 +11,7 @@ import { pylon } from './mesa.js';
 import { ROW, INK } from './ink.js'; import { PAVED } from './floors.js'; import { terraceOf, finishTerrace, seatAt, hold } from './terrace.js';
 import { N, lin, tone, rng, pick, GLASS } from './kit.js'; import { laneSide, paseoPlaces, paseoStand } from './paseo.js'; import { NAMES, BOARDS, blade, hang, over, named, plate, gate as entrance } from './signs.js'; import { leaf } from './green.js'; import { apron, UP } from './trim.js'; import { insides, shopsIn } from './inside.js';
 
-const meta = new Map(); for (const L of [...Object.keys(SITES).filter(k => k !== 'gone').map(k => SITES[k]), WEST['rb-west']]) for (const s of L) meta.set(s[0], { lot: s[7] || [], near: s[8] || [] });
+const meta = new Map(); for (const L of [...Object.keys(SITES).filter(k => k !== 'gone').map(k => SITES[k]), WEST['rb-west'], MORE['more-stores']]) for (const s of L) meta.set(s[0], { lot: s[7] || [], near: s[8] || [] });
 const TERMINAL = 3025, SHED = new Set([3026, 2895, 2970, 4301, 13851, 27753]), OFFICE = new Set([2939, 2993, 2987, 2998]);
 const CM = { look: LOOKS.carmel, meta }, OFF = { style: 'ribbon', floors: 2, look: { skin: 0xd7c7ab, trim: 0x9b5a47, metal: 0x3b423e, glass: 'bronze' } };
 
@@ -70,9 +70,11 @@ function* rbGrounds(Y, F, h, r) { /* (a shop, a board, a stretch of walk at a ti
     const pl = (u, k) => put(u, o1 - 0.36, 1, () => plate(Y, F, 0, -0.02, 0, k)); if (ramp !== undefined) { pl(ramp + 1.25, 'reserved'); if (rs) pl(a + 3.5 * (b - a) / n, 'fire'); if (b - a > 16) pl(ramp < (a + b) / 2 ? b - 2.2 : a + 6.6, r() < 0.5 ? 'customer' : 'twohour'); } }
   const q = h.E.find(v => v !== e && v.L > 9 && !laneSide(h.id, v.i) && !(meta.get(h.id).near[v.i] > 0.3) && !(RBW.get(h.id) || []).some(w => w[0] === v.i)); if (q) clutter(Y, F, q, 2.4, 1.4, 'power', r); }
 const GATES = [[-3728.4, -6574, -0.25, 'mon:center'], [-3796.6, -6485.4, 0.85, 'mon:center'], [-3752.8, -6646.2, 2.85, 'mon:center'], [-3700.1, -3612, -1.5, 'mon:park'], [-4159.9, -3180.5, -1.0, 'mon:park'], [-4514.8, -3217.6, 2.4, 'mon:park']], gates = GATES.map(([x, z, a, k], i) => small('rb-gate' + i, x, z, 170, C => { const Y = YARD(C), F = YARD(C), r = rng(i * 17 + 5), G = C.heightAt, c = Math.cos(a), s = Math.sin(a); entrance(Y, F, x, z, a, k); for (const q of [-1, 1]) for (let v = 0; v < 2; v++) for (let u = -2.6; u <= 2.6; u += (v ? 0.5 : 0.62) * (0.85 + r() * 0.3)) { const o = q * (0.78 + v * 0.5 + (r() - 0.5) * 0.12), X = x + u * c - o * s, Z = z + u * s + o * c; leaf(F, v ? 'lily' : Math.abs(u) > 2 ? 'flax' : 'rosemary', X - C.x, G(X, Z) + 0.02, Z - C.z, (v ? 0.3 : Math.abs(u) > 2 ? 0.8 : 0.42) * (0.8 + r() * 0.4), r); } const g = new C.THREE.Group(); Y.done(C.group); F.done(g, { cast: false }); C.group.add(g); C.each((dt, n, you) => { g.visible = Math.hypot(you.x - x, you.z - z) < 90; }); })); // the name at the ways in, and a bed at its foot
-export const plazaPlaces = [...gates, ...cmCells, farPlace('cm-plaza-far', cm, cmCells, { far: farCM }), ...termCells, farPlace('cm-freight-far', term, termCells, { far: farCM }), ...things, ...rbCells, ...paseoPlaces, farPlace('rb-town-far', RBS, rbCells, { far: farRB }), ...eastCells, farPlace('rb-east-far', RBE, eastCells, { far: farRetail(RB) })];
+// the shops that stand by themselves along the roads: Carmel Mountain's look north of the river's hills, Rancho Bernardo's south of its centre
+const lone = [[MORE['more-stores'].filter(s => s[6][1] > -2900), CM, 'cm-more'], [MORE['more-stores'].filter(s => s[6][1] <= -2900), RB, 'rb-more']].flatMap(([L, o, id]) => { const c = cellsOf(L, { id, size: 400, see: 150, one: true, make: (Y, F, H) => retail(Y, F, H, o), grounds() { }, beds: offLot(0.8) }); return [...c, ...farBy(id, c, { see: 3200, far: farRetail(o) }, 2600)]; });
+export const plazaPlaces = [...lone, ...gates, ...cmCells, farPlace('cm-plaza-far', cm, cmCells, { far: farCM }), ...termCells, farPlace('cm-freight-far', term, termCells, { far: farCM }), ...things, ...rbCells, ...paseoPlaces, farPlace('rb-town-far', RBS, rbCells, { far: farRB }), ...eastCells, farPlace('rb-east-far', RBE, eastCells, { far: farRetail(RB) })];
 export const plazaRoofs = rbRoofs; // (the arcades' own, outside the footprints)
 export const plazaClear = [...paseoStand, ...PAV.map(([x, z, R]) => ring8(x, z, R)), ring8(SQUARE[0], SQUARE[1], SQUARE[2]), ...rbStand, ...rbRoofs, ...GATES.map(([x, z]) => ring8(x, z, 3.2))]; // (nothing grows up through a court's brick, under an arcade, in the walk before it, or through a sign)
-export const plazaTaken = [...cm, ...term, ...RBS, ...RBE, ...(SITES.gone || []).map(f => [0, 0, 0, 0, 0, [], f])];
+export const plazaTaken = [...MORE['more-stores'], ...cm, ...term, ...RBS, ...RBE, ...(SITES.gone || []).map(f => [0, 0, 0, 0, 0, [], f])];
 export const plazaStand = [...paseoStand, ...rbStand, ...GATES.map(([x, z]) => ring8(x, z, 3.4)), ...PAV.map(([x, z, R]) => ring8(x, z, R)), ring8(SQUARE[0], SQUARE[1], SQUARE[2]), ...PYLONS.map(([x, z]) => ring8(x, z, 2.4))];
 function ring8(x, z, R) { return Array.from({ length: 8 }, (_, i) => [x + Math.cos(-i * 0.785) * R, z + Math.sin(-i * 0.785) * R]).flat().map(v => +v.toFixed(1)); }
