@@ -63,8 +63,8 @@ export function createRivals({ id, S, o, gnd, api, car }) {
     const k = at(bi), t = T[k], dx = x - S.s[k * 2], dz = z - S.s[k * 2 + 1]; q.s = bi * STP + dx * t[0] + dz * t[1]; q.lat = dz * t[0] - dx * t[1]; return q;
   }
 
-  const list = [], others = new Map(); let t0 = 0, host = false, endT = 0, repT = 0;
-  const lagOf = B => (api.now() - t0) / 1000 - DEFS.botWhen(id, B.si, B.k, B.s);
+  const list = [], others = new Map(); let t0 = 0, host = false, endT = 0, repT = 0, laps = S.laps;
+  const lagOf = B => (api.now() - t0) / 1000 - DEFS.botWhen(id, B.si, B.k, B.s, laps);
 
   // what this driver in this car can do: the speed to be at round the whole course
   function profile(B) {
@@ -78,7 +78,7 @@ export function createRivals({ id, S, o, gnd, api, car }) {
     B.v = v; B.s = s; B.lat = lat; B.stuck = 0; B.model = v.m.model; profile(B); return v;
   }
   function start(r) {
-    clear(); prepare(); t0 = r.t0; host = !r.h || r.h === api.myId(); endT = 0;
+    clear(); prepare(); t0 = r.t0; laps = r.laps || S.laps; host = !r.h || r.h === api.myId(); endT = 0;
     for (const [u, name, si, k, c] of r.b) {
       const ch = q => { const x = Math.sin(c * 12.9898 + q * 78.233) * 43758.5453; return x - Math.floor(x); }; // its character, the same in every game that watches
       const slot = DEFS.gridSlot(id, si), B = { u, name, si, k, c, skill: clamp((k - 0.78) / 0.27, 0, 1.05), push: ch(1), nerve: ch(2), wild: ch(3), react: 0.12 + 0.45 * ch(4) * (1.2 - k * 0.6), off: 0, side: 0, sideT: 0, err: 0, errT: 0, tow: 0, done: false, gone: '', wait: 0, best: 0 };
@@ -134,7 +134,7 @@ export function createRivals({ id, S, o, gnd, api, car }) {
     // ---- how fast: its line's speed; tighter or wider than the line, what that bends
     const look = B.s + sp * 0.06; let lim = val(B.V, look) * (1 + (B.err > 0.3 ? 0.07 : 0));
     if (Math.abs(B.off) > 0.8) { const w = Math.min(1, (Math.abs(B.off) - 0.8) / 2), k = Math.max(Math.abs(val(line.k, look)), Math.abs(val(kc, look)) / Math.max(0.3, 1 + val(kc, look) * (base + B.off)) * 0.92); lim = Math.min(lim, lim + (Math.sqrt(B.lat0 / Math.max(1e-5, k)) - lim) * w); }
-    if (!host) { const g = (e - (B.lag || 0)) > 0 ? DEFS.botAt(id, B.si, B.k, e - (B.lag || 0)).d - B.s : 0; lim *= clamp(1 + g / 160, 0.6, 1.12); } // somebody else's race: where the room has it
+    if (!host) { const g = (e - (B.lag || 0)) > 0 ? DEFS.botAt(id, B.si, B.k, e - (B.lag || 0), laps).d - B.s : 0; lim *= clamp(1 + g / 160, 0.6, 1.12); } // somebody else's race: where the room has it
     else lim *= B.band || 1;
     vmax = Math.min(vmax, lim, B.done ? (C ? 26 : Math.max(0, (LEN + 95 - B.s) * 0.45)) : 99);
     // ---- the wheel: toward a point on its lane some way ahead (the nearer, the slower it goes)
@@ -162,10 +162,10 @@ export function createRivals({ id, S, o, gnd, api, car }) {
       else B.wait = 0;
       // they race you, not the clock: far ahead they ease off a little, far behind they find a little more (never past what the car can do)
       if (me && host) { const g = B.s - me.s, k = clamp((Math.abs(g) - 60) / 300, 0, 1); B.band = 1 - Math.sign(g) * k * (g > 0 ? 0.05 : 0.025); }
-      const end = C ? S.laps * L : LEN; if (!B.done && B.s >= end) { B.done = true; const over = (B.s - end) / Math.max(5, B.sp || 5); B.fin = e - over; repT = 0; }
+      const end = C ? laps * L : LEN; if (!B.done && B.s >= end) { B.done = true; const over = (B.s - end) / Math.max(5, B.sp || 5); B.fin = e - over; repT = 0; }
     }
     if (host && e > 0 && !endT && (repT -= dt) <= 0) { // tell the room how they are getting on
-      repT = 0.5; const l = list.map(B => +(B.fin !== undefined ? B.fin - DEFS.botTable(id, B.si).total / B.k : lagOf(B)).toFixed(3)); list.forEach((B, i) => { if (B.gone && B.fin === undefined) out.push(i); });
+      repT = 0.5; const l = list.map(B => +(B.fin !== undefined ? B.fin - DEFS.botTable(id, B.si, laps).total / B.k : lagOf(B)).toFixed(3)); list.forEach((B, i) => { if (B.gone && B.fin === undefined) out.push(i); });
       api.act('bots', { l, o: out, f: list.map((B, i) => B.fin !== undefined ? i : -1).filter(i => i >= 0) });
     }
   }

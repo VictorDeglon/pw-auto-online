@@ -183,22 +183,22 @@ var GAME_DEFS = (function () {
     }
     return V;
   }
-  function botTable(id, si) { // times at each sample: the first lap from the grid slot, and a flying lap
-    var key = id + ':' + si; if (botCache[key]) return botCache[key];
+  function botTable(id, si, nl) { // times at each sample: the first lap from the grid slot, and a flying lap; nl: how many laps (a long race has more)
+    var key = id + ':' + si + ':' + (nl || 0); if (botCache[key]) return botCache[key];
     var S = courseOf(id), n = S.n, V = botCache[id] || (botCache[id] = botSpeeds(id)), row = Math.floor(si / 2), back = 9 + row * 10 + (si % 2) * 5;
     var t1 = [Math.sqrt(2 * back / BOT.acc)], tf = [0], i, m = S.closed ? n : n - 1;
     for (i = 0; i < m; i++) {
       var j = (i + 1) % n, d0 = i * STEP + back, va = Math.min(V[i], Math.sqrt(2 * BOT.acc * d0)), vb = Math.min(V[j], Math.sqrt(2 * BOT.acc * (d0 + STEP)));
       t1.push(t1[i] + 2 * STEP / (va + vb)); tf.push(tf[i] + 2 * STEP / (V[i] + V[j]));
     }
-    var laps = S.closed ? Math.max(1, S.laps) : 1, T = { back: back, t1: t1, tf: tf, m: m, V: V, total: t1[m] + (laps - 1) * tf[m], laps: laps };
+    var laps = S.closed ? Math.max(1, nl || S.laps) : 1, T = { back: back, t1: t1, tf: tf, m: m, V: V, total: t1[m] + (laps - 1) * tf[m], laps: laps };
     botCache[key] = T; return T;
   }
   function find(t, e) { var lo = 0, hi = t.length - 1; while (hi - lo > 1) { var mid = (lo + hi) >> 1; if (t[mid] <= e) lo = mid; else hi = mid; } return lo; }
   // {d: metres from the start line (laps included; negative behind it), i: sample (fractional), lap, v, prog: checkpoints
   // passed (as the server counts them for a driver), done, T: finishing time in seconds}
-  function botAt(id, si, k, e) {
-    var S = courseOf(id), T = botTable(id, si), x = Math.max(0, e) * k, lap = 0, tab = T.t1, base = 0, out = { T: T.total / k, done: x >= T.total, lap: 0 };
+  function botAt(id, si, k, e, nl) {
+    var S = courseOf(id), T = botTable(id, si, nl), x = Math.max(0, e) * k, lap = 0, tab = T.t1, base = 0, out = { T: T.total / k, done: x >= T.total, lap: 0 };
     if (out.done) x = T.total;
     if (x < T.t1[0]) { var a = BOT.acc, tt = x; out.d = -T.back + 0.5 * a * tt * tt; out.v = a * tt * k; out.i = S.closed ? S.n + out.d / STEP : out.d / STEP; out.prog = 0; return out; }
     if (x >= T.t1[T.m]) { lap = 1 + Math.floor((x - T.t1[T.m]) / T.tf[T.m]); if (lap >= T.laps) lap = T.laps - 1; base = T.t1[T.m] + (lap - 1) * T.tf[T.m]; tab = T.tf; if (lap === 0) { tab = T.t1; base = 0; } }
@@ -212,18 +212,19 @@ var GAME_DEFS = (function () {
     return out;
   }
   // the other way round: how many seconds after the green light the plan has a bot d metres past the start line
-  function botWhen(id, si, k, d) {
-    var S = courseOf(id), T = botTable(id, si), L = S.n * STEP, lap = S.closed ? Math.max(0, Math.min(T.laps - 1, Math.floor(d / L))) : 0;
+  function botWhen(id, si, k, d, nl) {
+    var S = courseOf(id), T = botTable(id, si, nl), L = S.n * STEP, lap = S.closed ? Math.max(0, Math.min(T.laps - 1, Math.floor(d / L))) : 0;
     if (d <= 0) return Math.sqrt(2 * Math.max(0, d + T.back) / BOT.acc) / k;
     var x = (d - lap * L) / STEP, j = Math.min(T.m - 1, Math.floor(x)), f = Math.min(1, x - j), tab = lap ? T.tf : T.t1;
     return ((lap ? T.t1[T.m] + (lap - 1) * T.tf[T.m] : 0) + tab[j] + (tab[j + 1] - tab[j]) * f) / k;
   }
   // the levels a driver alone can race at: how good the rivals are (their k), how many there are
+  var LONG = 2; // a long race is so many times the laps: more than a tank of fuel, so everyone stops at the pits once
   var LEVELS = [{ id: 'club', k0: 0.8, k1: 0.9, n: 5 }, { id: 'pro', k0: 0.88, k1: 0.98, n: 7 }, { id: 'ace', k0: 0.96, k1: 1.05, n: 7 }];
   return { X0: X0, GAP: GAP, GARAGES: GARAGES, BAY_W: BAY_W, bayDoor: bayDoor, garageOf: garageOf, ARENAS: ARENAS, IDS: IDS, arenaAt: arenaAt,
     RAMP: RAMP, RAMP_LEN: RAMP_LEN, RAMP_H: RAMP_H, COURSES: COURSES, courseOf: courseOf, gridSlot: gridSlot, tangent: tangent,
     HS: HS, hsStreet: hsStreet, hsSpots: hsSpots, TUN: TUN, tunnelFloor: tunnelFloor, groundLocal: groundLocal, hills: hills,
-    BOT: BOT, BOT_NAMES: BOT_NAMES, botAt: botAt, botTable: botTable, botWhen: botWhen, LEVELS: LEVELS, PIT_N: PIT_N, PIT_HW: PIT_HW, pitAt: pitAt, pitBox: pitBox };
+    BOT: BOT, BOT_NAMES: BOT_NAMES, botAt: botAt, botTable: botTable, botWhen: botWhen, LEVELS: LEVELS, LONG: LONG, PIT_N: PIT_N, PIT_HW: PIT_HW, pitAt: pitAt, pitBox: pitBox };
 })();
 // END SHARED
 export const DEFS = GAME_DEFS;

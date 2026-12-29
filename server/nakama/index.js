@@ -730,22 +730,22 @@ var GAME_DEFS = (function () {
     }
     return V;
   }
-  function botTable(id, si) { // times at each sample: the first lap from the grid slot, and a flying lap
-    var key = id + ':' + si; if (botCache[key]) return botCache[key];
+  function botTable(id, si, nl) { // times at each sample: the first lap from the grid slot, and a flying lap; nl: how many laps (a long race has more)
+    var key = id + ':' + si + ':' + (nl || 0); if (botCache[key]) return botCache[key];
     var S = courseOf(id), n = S.n, V = botCache[id] || (botCache[id] = botSpeeds(id)), row = Math.floor(si / 2), back = 9 + row * 10 + (si % 2) * 5;
     var t1 = [Math.sqrt(2 * back / BOT.acc)], tf = [0], i, m = S.closed ? n : n - 1;
     for (i = 0; i < m; i++) {
       var j = (i + 1) % n, d0 = i * STEP + back, va = Math.min(V[i], Math.sqrt(2 * BOT.acc * d0)), vb = Math.min(V[j], Math.sqrt(2 * BOT.acc * (d0 + STEP)));
       t1.push(t1[i] + 2 * STEP / (va + vb)); tf.push(tf[i] + 2 * STEP / (V[i] + V[j]));
     }
-    var laps = S.closed ? Math.max(1, S.laps) : 1, T = { back: back, t1: t1, tf: tf, m: m, V: V, total: t1[m] + (laps - 1) * tf[m], laps: laps };
+    var laps = S.closed ? Math.max(1, nl || S.laps) : 1, T = { back: back, t1: t1, tf: tf, m: m, V: V, total: t1[m] + (laps - 1) * tf[m], laps: laps };
     botCache[key] = T; return T;
   }
   function find(t, e) { var lo = 0, hi = t.length - 1; while (hi - lo > 1) { var mid = (lo + hi) >> 1; if (t[mid] <= e) lo = mid; else hi = mid; } return lo; }
   // {d: metres from the start line (laps included; negative behind it), i: sample (fractional), lap, v, prog: checkpoints
   // passed (as the server counts them for a driver), done, T: finishing time in seconds}
-  function botAt(id, si, k, e) {
-    var S = courseOf(id), T = botTable(id, si), x = Math.max(0, e) * k, lap = 0, tab = T.t1, base = 0, out = { T: T.total / k, done: x >= T.total, lap: 0 };
+  function botAt(id, si, k, e, nl) {
+    var S = courseOf(id), T = botTable(id, si, nl), x = Math.max(0, e) * k, lap = 0, tab = T.t1, base = 0, out = { T: T.total / k, done: x >= T.total, lap: 0 };
     if (out.done) x = T.total;
     if (x < T.t1[0]) { var a = BOT.acc, tt = x; out.d = -T.back + 0.5 * a * tt * tt; out.v = a * tt * k; out.i = S.closed ? S.n + out.d / STEP : out.d / STEP; out.prog = 0; return out; }
     if (x >= T.t1[T.m]) { lap = 1 + Math.floor((x - T.t1[T.m]) / T.tf[T.m]); if (lap >= T.laps) lap = T.laps - 1; base = T.t1[T.m] + (lap - 1) * T.tf[T.m]; tab = T.tf; if (lap === 0) { tab = T.t1; base = 0; } }
@@ -759,18 +759,19 @@ var GAME_DEFS = (function () {
     return out;
   }
   // the other way round: how many seconds after the green light the plan has a bot d metres past the start line
-  function botWhen(id, si, k, d) {
-    var S = courseOf(id), T = botTable(id, si), L = S.n * STEP, lap = S.closed ? Math.max(0, Math.min(T.laps - 1, Math.floor(d / L))) : 0;
+  function botWhen(id, si, k, d, nl) {
+    var S = courseOf(id), T = botTable(id, si, nl), L = S.n * STEP, lap = S.closed ? Math.max(0, Math.min(T.laps - 1, Math.floor(d / L))) : 0;
     if (d <= 0) return Math.sqrt(2 * Math.max(0, d + T.back) / BOT.acc) / k;
     var x = (d - lap * L) / STEP, j = Math.min(T.m - 1, Math.floor(x)), f = Math.min(1, x - j), tab = lap ? T.tf : T.t1;
     return ((lap ? T.t1[T.m] + (lap - 1) * T.tf[T.m] : 0) + tab[j] + (tab[j + 1] - tab[j]) * f) / k;
   }
   // the levels a driver alone can race at: how good the rivals are (their k), how many there are
+  var LONG = 2; // a long race is so many times the laps: more than a tank of fuel, so everyone stops at the pits once
   var LEVELS = [{ id: 'club', k0: 0.8, k1: 0.9, n: 5 }, { id: 'pro', k0: 0.88, k1: 0.98, n: 7 }, { id: 'ace', k0: 0.96, k1: 1.05, n: 7 }];
   return { X0: X0, GAP: GAP, GARAGES: GARAGES, BAY_W: BAY_W, bayDoor: bayDoor, garageOf: garageOf, ARENAS: ARENAS, IDS: IDS, arenaAt: arenaAt,
     RAMP: RAMP, RAMP_LEN: RAMP_LEN, RAMP_H: RAMP_H, COURSES: COURSES, courseOf: courseOf, gridSlot: gridSlot, tangent: tangent,
     HS: HS, hsStreet: hsStreet, hsSpots: hsSpots, TUN: TUN, tunnelFloor: tunnelFloor, groundLocal: groundLocal, hills: hills,
-    BOT: BOT, BOT_NAMES: BOT_NAMES, botAt: botAt, botTable: botTable, botWhen: botWhen, LEVELS: LEVELS, PIT_N: PIT_N, PIT_HW: PIT_HW, pitAt: pitAt, pitBox: pitBox };
+    BOT: BOT, BOT_NAMES: BOT_NAMES, botAt: botAt, botTable: botTable, botWhen: botWhen, LEVELS: LEVELS, LONG: LONG, PIT_N: PIT_N, PIT_HW: PIT_HW, pitAt: pitAt, pitBox: pitBox };
 })();
 // END SHARED
 var GD = GAME_DEFS, ARENA_BOARD = { flight: 'flight_dist', race0: 'race_race0', race1: 'race_race1', race2: 'race_race2' };
@@ -801,8 +802,8 @@ function gamePublic(state, g) {
     o.sn = G.seeker && state.players[G.seeker] ? state.players[G.seeker].name : (G.sname || '');
     o.hiders = []; for (var u in G.hiders) o.hiders.push([u, G.names[u] || '?', G.hiders[u]]);
   } else if (G.kind === 'race') {
-    o.q = G.q.slice(); o.qn = names(state, G.q); o.cd = G.cd; if (G.cb) o.cb = 1; if (G.card) { o.card = botRows(G.card); o.slot = G.slot; } if (G.show) o.show = 1;
-    if (G.race) { o.race = { t0: G.race.t0, end: G.race.end || 0, n: standings(state, G.race) }; if (G.race.bots) { o.race.b = botRows(G.race.bots); o.race.h = G.race.host; } }
+    o.q = G.q.slice(); o.qn = names(state, G.q); o.cd = G.cd; if (G.cb) o.cb = 1; if (G.card) { o.card = botRows(G.card); o.slot = G.slot; o.lv = G.ask ? G.ask.lv : 1; o.long = G.ask && G.ask.long ? 1 : 0; } if (G.show) o.show = 1;
+    if (G.race) { o.race = { t0: G.race.t0, laps: G.race.laps, end: G.race.end || 0, n: standings(state, G.race) }; if (G.race.bots) { o.race.b = botRows(G.race.bots); o.race.h = G.race.host; } }
     o.tt = []; inWorld(state, g).forEach(function (Q) { if (Q.run && Q.run.mode === 'tt' && !Q.run.done && !Q.run.dq) o.tt.push([Q.uid, Q.name, Q.run.t0]); });
   }
   return o;
@@ -875,14 +876,14 @@ function onGameAct(nk, logger, dispatcher, state, P, q) {
       var si = 0; while (used[si] && si < 7) si++;
       P.run = newRun('tt', now + TT_GO, g, si, P.name);
       placeTo(dispatcher, P, g, P.run.slot, { start: 'tt', t0: P.run.t0 }); P.tpFree = P.run.t0 + 1500;
-    } else if (a === 'join') { // q.lv: the rivals' level if nobody else turns up; q.slot: the grid spot qualified for (0 the front)
-      if (G.q.indexOf(P.uid) < 0 && !(P.run && P.run.mode === 'race' && !P.run.done && !P.run.dq)) { G.q.push(P.uid); G.ask = { u: P.uid, lv: Math.max(0, Math.min(GD.LEVELS.length - 1, q.lv === undefined ? 1 : q.lv | 0)), slot: q.slot === undefined ? 7 : Math.max(0, Math.min(7, q.slot | 0)) }; }
+    } else if (a === 'join') { // q.lv: the rivals' level if nobody else turns up; q.slot: the grid spot qualified for (0 the front); q.long: twice the laps
+      if (G.q.indexOf(P.uid) < 0 && !(P.run && P.run.mode === 'race' && !P.run.done && !P.run.dq)) { G.q.push(P.uid); G.ask = { u: P.uid, lv: Math.max(0, Math.min(GD.LEVELS.length - 1, q.lv === undefined ? 1 : q.lv | 0)), slot: q.slot === undefined ? 7 : Math.max(0, Math.min(7, q.slot | 0)), long: q.long ? 1 : 0 }; }
     } else if (a === 'show') { // a race of rivals only, to watch and to bet on
-      if (!G.race && !G.q.length && !G.cd && !(P.run && !P.run.done && !P.run.dq)) { G.show = P.uid; G.ask = { u: P.uid, lv: Math.max(0, Math.min(GD.LEVELS.length - 1, q.lv === undefined ? 1 : q.lv | 0)), slot: 9 }; }
+      if (!G.race && !G.q.length && !G.cd && !(P.run && !P.run.done && !P.run.dq)) { G.show = P.uid; G.ask = { u: P.uid, lv: Math.max(0, Math.min(GD.LEVELS.length - 1, q.lv === undefined ? 1 : q.lv | 0)), slot: 9, long: 0 }; }
     } else if (a === 'bots') { // where the rivals really are, from the game that drives them (race.host): seconds behind their plan, and who is out
       var rc = G.race; if (rc && rc.bots && rc.host === P.uid && Array.isArray(q.l)) { rc.bots.forEach(function (B, i) {
         var R9 = rc.racers[B.u]; if (R9.done || R9.dq) return; if (q.o && q.o.indexOf(i) >= 0) { R9.dq = 'retired'; return; }
-        var T9 = GD.botTable(g, B.si).total / B.k, l = +q.l[i]; if (isFinite(l)) B.lag = Math.max(-0.35 * T9, Math.min(1.5 * T9, l)); B.seen = now; if (q.f && q.f.indexOf(i) >= 0) B.f = 1; }); botTick(dispatcher, state, g, rc, now); finishCheck(nk, logger, dispatcher, state, g); }
+        var T9 = GD.botTable(g, B.si, rc.laps).total / B.k, l = +q.l[i]; if (isFinite(l)) B.lag = Math.max(-0.35 * T9, Math.min(1.5 * T9, l)); B.seen = now; if (q.f && q.f.indexOf(i) >= 0) B.f = 1; }); botTick(dispatcher, state, g, rc, now); finishCheck(nk, logger, dispatcher, state, g); }
       return;
     }
     else if (a === 'quit') { var i1 = G.q.indexOf(P.uid); if (i1 >= 0) G.q.splice(i1, 1); if (P.run && !P.run.done) { P.run.dq = 'quit'; P.run = null; } }
@@ -963,7 +964,7 @@ function judgeFlight(pts, dist, T, H) {
 }
 
 // ---- races
-function newRun(mode, t0, g, si, name) { return { mode: mode, t0: t0, si: si, slot: GD.gridSlot(g, si), gate: 0, lap: 0, lapT: t0, laps: [], done: false, dq: '', time: 0, place: 0, name: name }; }
+function newRun(mode, t0, g, si, name, nl) { return { mode: mode, t0: t0, si: si, slot: GD.gridSlot(g, si), gate: 0, lap: 0, lapT: t0, laps: [], done: false, dq: '', time: 0, place: 0, name: name, nl: nl || GD.courseOf(g).laps }; }
 function crossGate(px, pz, x, z, G) { // fraction along the move where it crosses gate G going forward, or -1
   var s0 = (px - G[0]) * G[2] + (pz - G[1]) * G[3], s1 = (x - G[0]) * G[2] + (z - G[1]) * G[3];
   if (!(s0 < 0 && s1 >= 0)) return -1;
@@ -988,7 +989,7 @@ function raceState(nk, logger, dispatcher, state, P, prev, p, tPrev, now) {
       if (R.gate === 0) {
         if (R.started) { // a lap
           R.laps.push(tc - R.lapT); R.lapT = tc; R.lap++;
-          if (R.lap >= S.laps) { raceFinish(nk, logger, dispatcher, state, P, R, tc - R.t0); return; }
+          if (R.lap >= R.nl) { raceFinish(nk, logger, dispatcher, state, P, R, tc - R.t0); return; }
           send(dispatcher, OP.GAME_EVENT, { k: 'lap', u: P.uid, lap: R.lap, t: Math.round(R.laps[R.laps.length - 1]) }, [P.presence]);
         }
         R.started = true; R.gate = 1;
@@ -1009,7 +1010,7 @@ function botTick(dispatcher, state, g, race, at) {
   if (!race.bots || at < race.t0) return; var over = [];
   race.bots.forEach(function (B) {
     var R = race.racers[B.u]; if (R.done || R.dq) return;
-    var p = GD.botAt(g, B.si, B.k, Math.max(0, (at - race.t0) / 1000 - B.lag)); if (p.done && !B.f && B.seen && at - B.seen < 3000) return; /* (its game says when it's over the line) */ R.prog = p.prog; R.lap = p.lap; if (p.done) { R.time = Math.round((p.T + B.lag) * 1000); over.push(B); }
+    var p = GD.botAt(g, B.si, B.k, Math.max(0, (at - race.t0) / 1000 - B.lag), race.laps); if (p.done && !B.f && B.seen && at - B.seen < 3000) return; /* (its game says when it's over the line) */ R.prog = p.prog; R.lap = p.lap; if (p.done) { R.time = Math.round((p.T + B.lag) * 1000); over.push(B); }
   });
   over.sort(function (a, b) { return race.racers[a.u].time - race.racers[b.u].time; }).forEach(function (B) {
     var R = race.racers[B.u]; R.done = true; race.order.push(B.u); R.place = race.order.length; if (!race.first) race.first = race.t0 + R.time;
@@ -1027,9 +1028,9 @@ function raceFinish(nk, logger, dispatcher, state, P, R, ms) {
   if (R.mode === 'race' && G.race) botTick(dispatcher, state, g, G.race, R.t0 + ms);
   R.done = true; R.time = ms; if (R.mode === 'race' && G.race) { G.race.order.push(P.uid); R.place = G.race.order.length; if (!G.race.first) G.race.first = Date.now(); }
   var best = ms, rank = 0, bestLap = R.laps.length ? Math.round(Math.min.apply(null, R.laps)) : ms;
-  try { var rec = nk.leaderboardRecordWrite(ARENA_BOARD[g], P.uid, P.name, ms, bestLap, { laps: R.laps.map(Math.round), mode: R.mode }); best = rec.score; rank = rec.rank || 0; }
+  if (R.nl === GD.courseOf(g).laps) try { var rec = nk.leaderboardRecordWrite(ARENA_BOARD[g], P.uid, P.name, ms, bestLap, { laps: R.laps.map(Math.round), mode: R.mode }); best = rec.score; rank = rec.rank || 0; }
   catch (e) { logger.warn('race board: %s', e.message || e); }
-  gameSend(dispatcher, state, g, OP.GAME_EVENT, { k: 'finish', u: P.uid, n: P.name, mode: R.mode, time: ms, laps: R.laps.map(Math.round), place: R.place, pb: best === ms, best: best, rank: rank });
+  gameSend(dispatcher, state, g, OP.GAME_EVENT, { k: 'finish', u: P.uid, n: P.name, mode: R.mode, time: ms, laps: R.laps.map(Math.round), place: R.place, pb: rank > 0 && best === ms, best: best, rank: rank });
   sendBoard(nk, logger, dispatcher, state, g);
   if (R.mode === 'race' && G.race && (G.race.n >= 2 || G.race.bots)) { var xp = RACE_XP[R.place - 1] || RACE_XP_FINISH; awardXp(nk, logger, dispatcher, state, P, G.race.n >= 2 ? xp : Math.round(xp / 2), 'race'); } // half against bots alone
   if (R.mode === 'tt') P.run = null;
@@ -1055,9 +1056,9 @@ function finishCheck(nk, logger, dispatcher, state, g) { // the competition ends
   G.race = null; G.dirty = true;
 }
 function startRace(dispatcher, state, g, G, now, ids) { // lights out in 7 s: everyone in the queue onto the grid
-  var t0 = now + RACE_GO, race = { g: g, t0: t0, racers: {}, order: [], n: ids.length, first: 0 }, bots = G.card;
-  ids.forEach(function (u, i) { var Q = state.players[u]; Q.run = newRun('race', t0, g, bots ? G.slot : i, Q.name); race.racers[u] = Q.run; placeTo(dispatcher, Q, g, Q.run.slot, { start: 'race', t0: t0 }); Q.tpFree = t0 + 1500; });
-  if (bots) { race.bots = bots; race.host = ids[0] || G.show; race.show = !ids.length; bots.forEach(function (B) { var R = newRun('race', t0, g, B.si, B.name); R.bot = 1; R.prog = 0; race.racers[B.u] = R; }); }
+  var t0 = now + RACE_GO, race = { g: g, t0: t0, racers: {}, order: [], n: ids.length, first: 0, laps: 0 }, bots = G.card, laps = GD.courseOf(g).laps * (bots && G.ask && G.ask.long ? GD.LONG : 1); race.laps = laps;
+  ids.forEach(function (u, i) { var Q = state.players[u]; Q.run = newRun('race', t0, g, bots ? G.slot : i, Q.name, laps); race.racers[u] = Q.run; placeTo(dispatcher, Q, g, Q.run.slot, { start: 'race', t0: t0 }); Q.tpFree = t0 + 1500; });
+  if (bots) { race.bots = bots; race.host = ids[0] || G.show; race.show = !ids.length; bots.forEach(function (B) { var R = newRun('race', t0, g, B.si, B.name, laps); R.bot = 1; R.prog = 0; race.racers[B.u] = R; }); }
   G.race = race; G.cd = 0; G.cb = 0; G.card = null; G.show = ''; G.dirty = true;
   gameSend(dispatcher, state, g, OP.GAME_EVENT, { k: 'race', t0: t0, ids: ids, n: names(state, ids).concat(bots ? bots.map(function (B) { return B.name; }) : []) });
 }
