@@ -651,7 +651,7 @@ export function createSurfaces(THREE, T) {
     flat: roofMaterial(THREE, T.roof_flat, U, { tile: 3, desat: 0.6, depth: 0.01 }),
     gravel: roofMaterial(THREE, T.gravel, U, { tile: 2.5, desat: 0.3, depth: 0.015 }),
   };
-  // country trails (decomposed granite), post-and-rail fences, clipped hedges; uv in metres
+  // country trails (decomposed granite), post-and-rail fences; uv in metres
   const rep = (set, m) => { for (const k of ['c', 'n', 'arm']) if (set && set[k]) set[k].repeat.set(1 / m, 1 / m); };
   const pathN = T.dg.n.clone(); pathN.repeat.set(1, 1); pathN.wrapS = pathN.wrapT = THREE.RepeatWrapping; pathN.needsUpdate = true;
   rep(T.trail, 2.5); rep(T.dg, 2.2); rep(T.wood, 1.6); rep(T.lawn, 0.9);
@@ -668,7 +668,6 @@ export function createSurfaces(THREE, T) {
     diffuseColor.rgb *= 0.8 + 0.2 * smoothstep(0.0, 0.12, ed - rag); }`); }; S.trail.customProgramCacheKey = () => 'trail-tan2';
   S.path = pathMaterial(THREE, T, pathN); S.verge = vergeMaterial(THREE, T, NOISE, avgLum); // (the edge of a road without a curb: src/world/verge.js)
   S.wood = new THREE.MeshStandardMaterial({ map: T.wood.c, normalMap: T.wood.n, roughnessMap: T.wood.arm, vertexColors: true, roughness: 1 });
-  S.hedge = new THREE.MeshStandardMaterial({ map: T.lawn.c, normalMap: T.lawn.n, normalScale: new THREE.Vector2(1.5, 1.5), vertexColors: true, roughness: 0.95 });
   // what a roof material shows on average (linear), so a roof can be tinted to the colour of the real roof in the photo
   const ct = avgColor(T.roof_tile.c), lt = (0.299 * ct[0] + 0.587 * ct[1] + 0.114 * ct[2]) * 1.15;
   S.roofMean = { clay: avgColor(T.roof_clay.c), tile: [lt, lt, lt], shingle: [0.8, 0.8, 0.8] };
