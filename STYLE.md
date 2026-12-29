@@ -139,8 +139,9 @@ Real Poway, at real scale, in sun-baked colour. Nothing toy-like, nothing plasti
   one car wide, round houses, pools and steep ground, square onto the road, its mailbox at the end. Never a slab that stops
   in the brush. Fences, trails and street walls open where a drive goes through.
 - **Trees and what people built** (`src/world/treeways.js`): a tree never stands through a fence, a wall or a roof. Where one grew in a fence line
-  the fence gave way: boards snapped and leaning, a rail hanging, vinyl cracked off its post, blocks pushed out and lying at the foot, the gap as wide
-  as the trunk needed. A crown beside a building is fitted to the room there is: turned, set smaller, or left out.
+  the fence gave way: torn right up to the bark, never sawn, the gap no wider than the trunk needed. Broken ends show pale, splintered wood; some boards
+  hang or are bent out, vinyl is cracked to points, blocks show their hollows and a bent bar, and what broke off lies in the grass (`src/world/brokenfence.js`).
+  The trunk stands in the break, planted well into the ground. A crown beside a building is fitted to the room there is: turned, set smaller, or left out.
 - **Kept lawns** (`src/nature/kept.js`): Rancho Bernardo waters, feeds and mows. Its lawns are thick tall fescue, a deep green (never lime), cut level,
   with the mower's passes in them and a spade's cut along every walk, drive and bed: a dark finger-wide trench, then grass. No clover, no worn
   patches, no dry edges; one blade in a hundred has gone to straw. The rest of the map keeps the dry lawns described below.
@@ -380,10 +381,12 @@ horizon line, not in leather, wood, badges or emoji.
 - Everything outdoors has been there a while, and shows it the same way (`src/world/wear.js`, one map for all of it):
   - corners and edges are knocked back in flakes to what's underneath: stucco to its grey scratch coat and brown coat,
     paint to bare wood, metal to rust, concrete to its stones. Only true corners: never a seam between two pieces
+    or a run down the middle of a wall. Paint holds on nearly all of a wall: the flakes keep to the last hand's width of a corner and the foot; years show in stains, dust and what's been left lying about
   - cracks are thin, open and dark, with dirt round them, never grey lines. They have depth: the bottom is black, the far wall
     catches the sun and the near one doesn't, and nothing shines or mirrors the sky down inside them. Soil is different:
     Poway's ground is packed sandy earth, crumbs and small stones. It doesn't split into plates; only where a puddle has dried is there a faint net of fine cracks
-    They start at the corners of windows and doors, run, fork and stop. Wood and metal don't crack like this
+  - a plaster wall's cracks are hairs, a few to a house: they start at the corners of windows and doors, run, fork and stop. No wall is crazed all over, and no two
+    patches of plaster show the same marks in rows. Wood and metal don't crack like this
   - asphalt cracks the way paving does: across the street every ten metres or so, and along it where two passes of the
     paver met. Some are open and black, some sealed with a wide black band of tar; old streets have broken plates in
     the wheel paths and a trench patch with sealed edges where a pipe went in. A new street has a few of the first kind
@@ -399,6 +402,10 @@ horizon line, not in leather, wood, badges or emoji.
   blown into corners, along curbs and in at open doors; bougainvillea, creeping fig and ivy up some walls, with the
   brown marks where some was pulled off; moss and algae on the north side where a sprinkler hits it; soil splashed up
   the foot of a wall. It thins to nothing on the lanes and paths people use.
+- **Office halls** (`src/world/towns/ring/lobby.js`): two storeys of quiet, solid stuff: honed stone, one big wall of stone, one of upright walnut
+  or oak slats, satin metal in one tone, one leather, one rug. Never glossy, never red wood, never a green sofa. By day the sun comes in stripes through
+  the frames, at night warm rings and small lamps carry it and the firm's name glows. Whatever moves has weight: doors slow before they shut,
+  the elevator starts softly, creeps in and settles on its ropes, its counterweight passes, and each has its own sound.
 - **Indoors ages by use** (`src/world/roommat.js`, the same wear map), as much as the trade would: a bank or a spa a
   little, a pizza place, a liquor store or a repair shop a lot (`wear` in `LOOKS`), and no two shops the same:
   - floors: the finish is dull and worn along the way from the door to the counter and still shines under the tables;
@@ -678,6 +685,10 @@ Tried out on paper, steel and clay. Nothing here adds blood or wounds; what a hi
   the air). Its shape comes from the muzzle: a ball from a bare barrel, three to five thin tongues from a flash hider, two
   sideways fans from a brake, almost nothing from a suppressor. No two are alike, one shot in four shows hardly any. Never a drawn star, never a
   cartoon tongue. By day it is small and pale; at night it lights what's near for a frame or two.
+- **A blast is one body of burning gas and soot**, not balls: white-hot for two or three frames, then it rolls over itself, goes orange in the folds and black outside,
+  and is smoke within a second. It rises, leans with the wind and thins out from its edges in. It throws clods and a few burning pieces that trail smoke, and a skirt of
+  dust in the colour of the ground runs out under it. On water there is hardly any fire: a white column goes up, stands for a moment and falls back as rain. No outline,
+  no shining bubble, no cubes.
 - **Smoke is thin**, blue-grey against dark, warm where the sun is in it; it leaves fast, stops within a metre and drifts with the wind. A hot barrel trails a
   thread of it and the air over it shakes. Sparks are few, short and straight.
 - **Brass** leaves spinning, glints, rings when it lands, rolls and lies there. Rifle cases have a neck and a shoulder, shotgun hulls are ribbed
@@ -702,7 +713,7 @@ Tried out on paper, steel and clay. Nothing here adds blood or wounds; what a hi
     All the granite is one granite: grey-tan, no stone near white.
   - *Outdoors, scrap:* what people drag out to a range because it was free. Tyres hold up the earth (courses that have slumped, gaps, some rolled off), a stove, a television, drums, a bed frame and wheel rims lie thickest in one corner and thin out down range, each shot at from the line and rusting from the holes;
     dust on everything that lies flat, weeds through whatever has a hole in it. Strewn at random, but off the paths and out of every line of fire. No real makers' marks.
-    It is dry and it shows: gusts lift dust off the yard and the banks, thin veils of it hang over the lanes and drift through with the wind, and on a warm day a dust devil gets up now and then and wanders off. None of it in the wet.
+    It is dry and it shows: gusts lift dust off the yard and the banks, thin veils of it hang over the lanes and drift through with the wind, and on a warm day a dust devil gets up now and then and wanders off. None of it in the wet. Rain turns the ground dark: water stands in the ruts, the pits and the low spots with mud round it, never over all of it.
   - *Signs, on both ranges:* painted by hand, a long time ago, on something: planks, plywood, sheet steel, a drum lid. Sign-painter's faces by what the sign is for (a fat western slab for the name, a brush script, narrow capitals
     for rules, stencils with their bridges for numbers), letters that don't quite sit on one line, strokes of the brush in the ground coat. Every place has its own mark, drawn for it (the outdoor club's: a quail on a branch of buckwheat before
     a broken clay; the indoor one's: a tin can in ear muffs). Then the years: colours faded towards the top, paint gone along edges, grain and knots first, on steel as chips with rust in them that has run; old paint of an earlier sign
@@ -743,6 +754,11 @@ Tried out on paper, steel and clay. Nothing here adds blood or wounds; what a hi
   can walk into every room, and what stops you is what you see.
 - **School colors:** green (`#2a6148`; signs `#1f4636`) and gray (`#c9cfcc`), with warm off-white and tan stucco for the walls
   and a darker band along the foot. No other bright paint outside except the courts and the track.
+- **The front** on Espola Road is painted the school's green: a wall standing out of the counseling building with the name on it, a band either side. The
+  school's shield is ours (a helm over the two peaks), white, silver and green, the same drawing everywhere; never the real logo.
+- **Two floors** where the real ones have two: the way up is an open concrete stair with galvanised rails to a landing under a green steel canopy, a ribbed
+  silver drum behind it. The theatre is tan plaster round a curved wall of glass two floors high, with a gallery behind it.
+- **Glass:** one tint and one frame color a building, the same from inside and out, near and far (`GLAZE` in `src/campus/shell.js`).
 - **Outside:** low, flat-roofed classroom buildings with a painted band under the parapet, steel-framed windows in strips,
   green doors, covered walks on thin steel posts along the doors, downspouts, caged lamps by each door, rooftop units where
   the survey shows them. Each building has its letter and name in school lettering, each room its number by the door.
@@ -764,6 +780,8 @@ Tried out on paper, steel and clay. Nothing here adds blood or wounds; what a hi
 - **Placed by reason, not by dice alone:** bins at the garage corner or at the curb on collection day; litter thick by shops
   and main roads, thin on quiet streets, next to none in the country; trolleys at a grocer's, racks at a cycle shop. A door,
   a drive and a walk stay clear. The same spot always has the same things.
+- **Yards collect things** (`src/world/streetjunk.js`): tyres, lumber, a dead washer, a sofa at the curb. How much goes by the neighbourhood, from almost
+  nothing on an estate to a street its own people are still building in Tijuana. A few things against a wall, never a dump.
 - **Nothing soft is geometric.** Bags slump on a flat foot, fold and are tied in a knot; paper is crumpled, cans are
   crushed, boxes sag and their flaps hang, bins are warped and grimy with lids that don't quite shut. No straight edge or
   flat face on anything that's thrown away.

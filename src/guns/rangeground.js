@@ -18,7 +18,7 @@ float ef(vec2 p) { return en(p) * 0.55 + en(p * 2.3 + 3.1) * 0.28 + en(p * 5.1 +
 const EARTH = NOISE + /* glsl */`
 uniform sampler2D eA, eAn, eAr, eB, eBn; uniform float uWet, uRain, uTime; uniform vec2 uRot;
 varying vec4 vG; varying vec2 vS; varying vec3 vEp, vEn, vEv;
-float eH = 0.0, eQ = 0.0, eR = 1.0, eSt = 0.0; vec3 eO = vec3(0.0), eGn = vec3(0.0, 0.0, 1.0);
+float eH = 0.0, eQ = 0.0, eR = 1.0, eSt = 0.0, eM = 0.0; vec3 eO = vec3(0.0), eGn = vec3(0.0, 0.0, 1.0);
 vec3 eW3(vec3 n) { vec3 w = abs(n); w = w * w * w * w; w /= w.x + w.y + w.z; w = max(w - 0.04, 0.0); return w / (w.x + w.y + w.z); }
 vec4 eT(sampler2D t, vec3 p, vec3 dx, vec3 dy, vec3 w, float k) { vec4 s = vec4(0.0); if (w.y > 0.0) s += w.y * textureGrad(t, p.xz * k, dx.xz * k, dy.xz * k); if (w.x > 0.0) s += w.x * textureGrad(t, p.zy * k, dx.zy * k, dy.zy * k); if (w.z > 0.0) s += w.z * textureGrad(t, p.xy * k, dx.xy * k, dy.xy * k); return s; }
 vec3 eTn(sampler2D t, vec3 p, vec3 dx, vec3 dy, vec3 w, float k) { vec3 o = vec3(0.0); vec2 q; if (w.y > 0.0) { q = textureGrad(t, p.xz * k, dx.xz * k, dy.xz * k).xy * 2.0 - 1.0; o += w.y * vec3(q.x, 0.0, q.y); } if (w.x > 0.0) { q = textureGrad(t, p.zy * k, dx.zy * k, dy.zy * k).xy * 2.0 - 1.0; o += w.x * vec3(0.0, q.y, q.x); } if (w.z > 0.0) { q = textureGrad(t, p.xy * k, dx.xy * k, dy.xy * k).xy * 2.0 - 1.0; o += w.z * vec3(q.x, q.y, 0.0); } return o; }
@@ -40,8 +40,8 @@ const EARTH_COL = /* glsl */`
   if (vG.x > 0.03 && close > 0.0) { float s = vG.x * close; eH += (ePit(vS * 6.5) * 0.11 + ePit(vS * 2.6 + 9.0) * 0.17) * s; }
   c = mix(c, vec3(dot(c, vec3(0.33))) * vec3(1.2, 1.02, 0.8) * 1.12 + 0.01, vG.x * (0.45 + 0.4 * en(vS * 1.7))); c *= clamp(1.0 + eH * 7.5, 0.42, 1.14); // where they go in: fresh, pale, and dark down the holes
   eH -= run * 0.045 * close; c *= 1.0 - 0.3 * run; eH += (k * (b.g / bm.g - 1.0) * 0.012 + (en(vEp.xz * 11.0) - 0.5) * 0.004) * (1.0 - vG.z * 0.6) * close;
-  c = mix(c, c * 1.1 + 0.008, vG.z * 0.6); if (uWet > 0.01) { float low = vG.z * 0.62 + clamp(-eH * 9.0, 0.0, 0.5); eQ = smoothstep(0.0, 0.1, uWet * 1.05 - 0.42 - 0.62 * ef(vEp.xz * 0.9 + 5.0) + low - 0.12) * smoothstep(0.965, 0.992, n0.y); c *= mix(mix(1.0, 0.52, uWet), 0.3, eQ); } // wet earth is half as light
-  eR = mix(mix(0.97, 0.78, vG.z), arm.g, 0.4); eR = mix(eR, 0.62, uWet * 0.6); eR = mix(eR, 0.035, eQ);
+  c = mix(c, c * 1.1 + 0.008, vG.z * 0.6); if (uWet > 0.01) { vec2 pw = vEp.xz * 0.5 + vec2(en(vEp.xz * 1.1 + 2.0), en(vEp.zx * 1.1 + 8.0)) * 0.5; float low = vG.z * vG.z * 0.36 + clamp(-eH * 9.0, 0.0, 0.4), flood = uWet * 0.6 - 0.84 + low + 1.05 * (0.5 - ef(pw + 5.0)) + 0.05 * (a.g / am.g - 1.0), flat1 = smoothstep(0.965, 0.992, n0.y); eQ = smoothstep(0.0, 0.05, flood) * flat1; eM = smoothstep(-0.2, 0.0, flood) * flat1 * smoothstep(0.1, 0.5, uWet); c *= mix(mix(1.0, 0.52, uWet) * (1.0 - 0.3 * eM), 0.28, eQ); } // wet earth is half as light; water stands in the ruts, the pits and the low spots, not everywhere, with dark mud round it (eM)
+  eR = mix(mix(0.97, 0.78, vG.z), arm.g, 0.4); eR = mix(eR, 0.62, uWet * 0.6); eR = mix(eR, 0.42, eM * 0.7); eR = mix(eR, 0.035, eQ);
   eO = mix(eTn(eAn, p, dx, dy, w, 0.42), eTn(eBn, p, dx, dy, w, 0.62), k) * (0.95 - 0.45 * vG.z) * (1.0 - eQ); diffuseColor.rgb = c;
 #ifdef EARTH_PATCH
   float al = smoothstep(0.34, 0.6, vG.w + (ef(vEp.xz * 1.7) - 0.5) * 0.8 * (1.0 - vG.w * 0.5)); if (al < 0.01) discard; diffuseColor.a = al;
@@ -65,7 +65,7 @@ export function earthMaterial(THREE, T, W, { rot = 0, fine = true, patch = false
   m.onBeforeCompile = s => { Object.assign(s.uniforms, { eA: { value: A.c || grey }, eAn: { value: A.n || flat }, eAr: { value: A.arm || one(255, 230, 0) }, eB: { value: B.c || grey }, eBn: { value: B.n || flat }, uWet: W.uWet, uRain: W.uRain, uTime: W.uTime, uRot: { value: new THREE.Vector2(Math.cos(rot), Math.sin(rot)) } });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aG; attribute vec2 aS; varying vec4 vG; varying vec2 vS; varying vec3 vEp, vEn, vEv;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvG = aG; vS = aS; vEp = position; vEn = normal; vEv = transpose(mat3(modelMatrix)) * (cameraPosition - (modelMatrix * vec4(position, 1.0)).xyz);');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + EARTH).replace('#include <color_fragment>', EARTH_COL).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = eR;').replace('#include <normal_fragment_maps>', EARTH_NRM).replace('#include <lights_physical_pars_fragment>', EARTH_SUN); };
-  m.customProgramCacheKey = () => 'range-earth-4' + (fine ? 'f' : '') + (patch ? 'p' : ''); return m;
+  m.customProgramCacheKey = () => 'range-earth-5' + (fine ? 'f' : '') + (patch ? 'p' : ''); return m;
 }
 
 // a patch laid over the ground: rows of points, each [x, z, trodden, how much], joined up; a little above it, and drawn a little toward you. A part can lie on something of its own (rows.on(x, z))

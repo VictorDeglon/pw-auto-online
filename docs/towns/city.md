@@ -23,6 +23,15 @@ The strokes go to the shared ground painter (`src/nature/paint.js`), so the soil
 
 Walks and slabs are poured 8 cm proud of the lot, with edges (`index.html` `pave`): on dirt there is no grass to hide a floating one.
 
+## What piles up
+
+Nobody's yard is as tidy as a plan. `src/world/streetjunk.js` has the models (tyres, lumber on two blocks, an old door against the wall, a dead washer, a sofa somebody hopes to give away, a kettle barbecue, a tarp with a block on it, fallen fronds) and says where a house keeps them: along the free side wall, beside the door, on the ground in front, now and then at the curb.
+
+- **How much** is one number for each kind of neighbourhood (`MESS` in `city/yards.js`, the town hook `mess`): the estates 0.05, postwar streets 0.5, City Heights and Barrio Logan 0.75, the works 0.88, Tijuana 1. Poway's own tracts have 0.22, its back roads 0.55.
+- **Tijuana keeps other things:** gas cylinders, water jugs, cement in sacks, sand in a heap, blocks and steel for the next room, a painted drum for the trash. No wheeled bins, mailboxes, hydrants or realtors' signs there.
+- **It reaches the outer map** because the planner takes in each tile's streets and houses as they arrive (`PLAN.grow()`), and a square is left empty until its tile stands. San Diego's streets got their bins, lids, hydrants, litter and hoses the same way: before this they had none.
+- **Pictures:** `node tools/world/kitview.mjs --out DIR a=tyres#0,sofa#1:7a5a40` draws single pieces with the game's own material; `node tools/towns/blocksoft.mjs --at x,z,95 --scans --busy 4,6.5 --out DIR` finds the four spots in a street where most has piled up.
+
 ## The avenues under the names
 
 `src/world/towns/city/avenues.js` builds the shops along ten avenues and two of their cross streets: University in Hillcrest, North Park and City Heights, Fifth and 30th, Adams Avenue twice, Park Boulevard, the Gaslamp's Fifth, Logan Avenue, El Cajon Boulevard, Third Avenue in Chula Vista. 244 fronts, 505 shops, every name made up.
@@ -67,4 +76,4 @@ The big map writes the neighbourhoods between the towns (`districts.js` BETWEEN)
 ## Not done
 
 - By hand: downtown's blocks under 45 m away from Fifth Avenue; Chicano Park's painted pillars.
-- The districts' names are not on the map screen yet.
+- The names on the big map are counted in Node, not yet seen drawn.

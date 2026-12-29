@@ -5,6 +5,7 @@ import { office, farOffice } from './office.js';
 import { mission, tower, fountain, arcade, CLAY, STUCCO } from './mission.js';
 import { nameWall, court, clutter, blockWall, slabSign } from './site.js'; import { SIGNS } from './lots.js';
 import { lin, tone, pick, rng } from './kit.js';
+import { insides } from './inside.js'; import { lobbyOf } from './lobby.js'; // (the halls behind their glass, with an elevator)
 import { trough } from './green.js';
 import { inPoly, hallOf } from './tiltup.js'; import { WALKS } from './walkdata.js'; import { legOf } from './trim.js'; import { pot, bin } from './retail.js'; import { seatAt, hold } from './terrace.js';
 
@@ -15,7 +16,7 @@ export function planter(Y, e, u, o, w, d, col) { Y.along(e, 0, () => { }); const
 export function flags(Y, e, u, o) { for (let i = 0; i < 3; i++) { const [x, z] = e.at(u + i * 1.9, o), y = Y.C.heightAt(x, z); Y.at(x - Y.C.x, y, z - Y.C.z, e.tx, e.tz, () => { Y.B.rod('cast', [0, -0.3, 0], [0, 0.16, 0], 0.3, 0xc4bfb2, 16); Y.B.rod('steel', [0, 0.1, 0], [0, i === 1 ? 10.6 : 9.4, 0], 0.075, 0xd0d3d5, 12, 0.035); Y.B.ball('steel', 0, i === 1 ? 10.68 : 9.48, 0, 0.09, 0xcaa24a, 10); const h = i === 1 ? 10.3 : 9.1, c = [0x8a2a24, 0xe9e6dc, 0x24466e][i], n = 7; for (let k = 0; k < n; k++) { const a = k / n * 1.7, b = (k + 1) / n * 1.7, z0 = Math.sin(k * 1.15) * 0.1, z1 = Math.sin((k + 1) * 1.15) * 0.1, d0 = 0.12 * a * a, d1 = 0.12 * b * b; for (const s of [1, -1]) { const V = [[0.07 + a, h - 1.1 - d0, z0 + s * 0.004], [0.07 + b, h - 1.1 - d1, z1 + s * 0.004], [0.07 + b, h - d1, z1 + s * 0.004], [0.07 + a, h - d0, z0 + s * 0.004]]; Y.B.quad('carpet', ...(s > 0 ? V : [V[1], V[0], V[3], V[2]]), [0, 0, s], [a, 0, b, 0, b, 1.1, a, 1.1], c); } } }); } }
 const paved = SITES['rb-offices'].filter(s => WALKS[s[0]]).flatMap(s => { const e = hallOf(s, () => 0).front, [d, ...way] = WALKS[s[0]], u = e.L / 2, w = Math.min(e.L - 1, 9.4) / 2 + 0.1, o = [[...e.at(u - w, 0), ...e.at(u + w, 0), ...e.at(u + w, d + 0.6), ...e.at(u - w, d + 0.6)]]; if (way.length) { const q = legOf(way); o.push([...q.at(0, -1), ...q.at(q.L, -1), ...q.at(q.L, 1), ...q.at(0, 1)]); } return o.map(f => f.map(v => +v.toFixed(2))); });
 export const campusPaved = paved; // (what is laid before the doors: nothing grows or is parked there)
-export const rbOffices = SITES['rb-offices'], rbCells = cellsOf(rbOffices, { id: 'rb-campus', make: (Y, F, h) => office(Y, F, h, OFF), grounds: lawns, beds: { front: 1, side: 0.95, back: 0.8 }, size: 330 });
+export const rbOffices = SITES['rb-offices'], rbCells = cellsOf(rbOffices, { id: 'rb-campus', make: (Y, F, h) => { const H = office(Y, F, h, { ...OFF, hall: lobbyOf }); if (H && H.hall) insides(Y.C, [{ ...H.hall, mass: H.mass }]); return H; }, grounds: lawns, beds: { front: 1, side: 0.95, back: 0.8 }, size: 330 });
 export const rbFar = farPlace('rb-campus-far', rbOffices, rbCells, { far: farOffice(OFF) });
 
 // ---- the town centre's great house round its court, and the club
