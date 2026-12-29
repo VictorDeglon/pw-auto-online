@@ -194,7 +194,7 @@ Cars have dripped oil in their stalls.
 
 ## Not finished
 
-- Not in the game yet: the hooks in `src/world/towns/index.js`, `outer.js`, `bridges.js`, `coast/hookup.js` and `index.html` are asked for, not made. Nothing here has been seen in the running game.
+- Not yet seen in the running game. What ties it in: `src/world/towns/index.js` (the town, its roads' heights, where a deck has no barrier, a hall's lamps), `outer.js`, `bridges.js`, `coast/hookup.js` (the field's ground) and `index.html`.
 - Not built: the solar roofs over the economy lot and Terminal 2's lots (the game itself paves, stripes and fills those lots).
 - Left by the ground check: before Terminal 2 the curb is 28 cm high for some ten metres round -15775, 25251, where 15 is meant. Edges of the streets' walks run up to a metre or two
   under the floors of Terminal 2 and the garages, out of sight.
