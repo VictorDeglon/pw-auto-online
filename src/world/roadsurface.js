@@ -54,6 +54,7 @@ const profN = L => Math.max(2, Math.ceil(L / PSTEP) + 1), stepOf = L => L / (pro
 const pidx = (n, L, s) => L > 0 ? Math.max(0, Math.min(1, s / L)) * (n - 1) : 0;
 // the smoothing by class: a parkway is graded in long even grades, a lane follows the land more closely, a drive closer still
 const SIGMA = [48, 36, 32, 28, 24, 22, 16];
+const LOT_SG = 6; // a lane inside a parking lot (r.lot, lanes.js) lies on the lot: smoothed like a street it rode up to 4 m over it
 const CAP = 4.5; // ...but a smoothed grade stays within this (m) of the land under it (_smooth)
 // bridges (opts.levels): a deck clears a road under it by CLEAR over that road's surface (5.1 m of headroom, the deck's
 // 1.2 m and some to spare); its approaches climb to it at RAMP_G, never over less than RAMP_MIN
@@ -1142,7 +1143,7 @@ export class RoadSurface {
   // one, each piece's profile bent away from its neighbour's at their shared end, metres apart on a hill. So the
   // smoothing reads on past each end into the same street's next pieces (_ext), and two pieces agree where they meet.
   _smooth(ri, terrainAt) {
-    const p = this.roads[ri][3], n = profN(this.len[ri]), st = stepOf(this.len[ri]), SG = SIGMA[this.roads[ri][1]] ?? PSIGMA, R = Math.ceil(SG * 2 / PSTEP);
+    const p = this.roads[ri][3], n = profN(this.len[ri]), st = stepOf(this.len[ri]), SG = this.roads[ri].lot ? LOT_SG : SIGMA[this.roads[ri][1]] ?? PSIGMA, R = Math.ceil(SG * 2 / PSTEP);
     const pre = this._ext(ri, 0, R * PSTEP).reverse(), post = this._ext(ri, 1, R * PSTEP), m = pre.length + n + post.length, raw = new Float32Array(m);
     const ter = (x, z) => { const h = terrainAt(x, z); return h === null || h === undefined ? NaN : h; };
     let miss = 0, emiss = 0, k = 0, cum = 0, segL = hyp(p[2] - p[0], p[3] - p[1]);

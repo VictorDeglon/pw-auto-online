@@ -207,7 +207,16 @@ export function applyLanes(D, R, { clear, density }) {
   const edge = i => { const v = er[i]; if (!(v >= 0)) return null; const r = D.roads[v >> 1]; return r.x ? [v & 1 ? turned(r.x) : r.x, r[2], r] : null; };
   const bans = R.bans.map(([f, n, g, k]) => [moved.get(f * 131072 + n) ?? f, n, moved.get(g * 131072 + n) ?? g, k]);
   for (const k of ['stops', 'yields', 'signals', 'meters', 'crossings', 'bumps', 'speeds']) D[k] = R[k];
+  lotLanes(D);
   return { edge, bans, stats, nR, nE };
+}
+// the lanes that lie in a parking lot for most of their length: r.lot = 1 (they keep to the lot's own ground: roadsurface.js _smooth)
+function lotLanes(D) {
+  const G = new Map(), key = (x, z) => Math.floor(x / 64) * 100003 + Math.floor(z / 64);
+  for (const a of D.areas || []) { if (a[0] !== 2) continue; const q = a[1]; let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let i = 0; i < q.length; i += 2) { x0 = Math.min(x0, q[i]); x1 = Math.max(x1, q[i]); z0 = Math.min(z0, q[i + 1]); z1 = Math.max(z1, q[i + 1]); }
+    for (let x = Math.floor(x0 / 64); x <= Math.floor(x1 / 64); x++) for (let z = Math.floor(z0 / 64); z <= Math.floor(z1 / 64); z++) { const k = x * 100003 + z; let l = G.get(k); if (!l) G.set(k, l = []); l.push(q); } }
+  const inLot = (x, z) => { const l = G.get(key(x, z)); return !!l && l.some(q => { let n = false; for (let i = 0, j = q.length - 2; i < q.length; j = i, i += 2) if (q[i + 1] > z !== q[j + 1] > z && x < (q[j] - q[i]) * (z - q[i + 1]) / (q[j + 1] - q[i + 1]) + q[i]) n = !n; return n; }); };
+  for (const r of D.roads) { if (r[1] !== 6) continue; const p = r[3]; let L = 0, on = 0; for (let k = 2; k < p.length; k += 2) { const dx = p[k] - p[k - 2], dz = p[k + 1] - p[k - 1], l = Math.hypot(dx, dz), m = Math.max(1, Math.round(l / 6)); L += l; for (let a = 0; a < m; a++) { const t = (a + 0.5) / m; if (inLot(p[k - 2] + dx * t, p[k - 1] + dz * t)) on += l / m; } } if (L && on > L / 2) r.lot = 1; }
 }
 // A divided road's half drawn aside (isl: { road: [[metres along it, metres to its right], ...] }), its traffic's lines and the points they join at with it. Nothing moves at a crossing, a bridge or an end.
 export function bowApart(D, isl, er) {
