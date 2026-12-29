@@ -1,5 +1,5 @@
 // Where people put what they can't throw away: two yards of self-storage, long low rows of roll-up doors with a lane between them, and the motorhomes, trailers and boats that wait for summer in the open part of one;
-// and four plain metal sheds that stand by themselves. (The plain builder made grey boxes two storeys high of eleven of these rows; seven more are only on the air photo.)
+// and six plain metal sheds that stand by themselves. (The plain builder made grey boxes two storeys high of eleven of these rows; seven more are only on the air photo.)
 import { yard, lin, tone, rng, pick, N } from './kit.js';
 import { court } from './site.js';
 import { barbed } from './more.js';
@@ -17,7 +17,8 @@ const YARDS = [
 ];
 const SHEDS = [ // footprint, wall, roof, trim, how high its eave is
   { id: 2089, f: [-5359.9, -275.2, -5330.4, -258, -5321.8, -272.5, -5351.3, -289.6], c: [0xc9c1ad, 0x9b9f9c, 0x6a5a45], h: 4.6 }, { id: 5597, f: [-4541.4, -6267.3, -4544.7, -6252.8, -4508, -6244.4, -4504.7, -6258.9], c: [0xd8d2c2, 0xc9ccc9, 0x4d5b52], h: 5.2 },
-  { id: 2979, f: [-5034, -2019.7, -5048.1, -2020.9, -5051.2, -1985.8, -5037, -1984.6], c: [0xb8bcb8, 0x8f9694, 0x39505f], h: 4.8 }, { id: 4318, f: [-3283.2, -2981.9, -3271.2, -2977.5, -3259.9, -3008.3, -3272.6, -3012.9], c: [0xd9d4c6, 0xd6d7d2, 0x6b4a35], h: 5.4 }];
+  { id: 2979, f: [-5034, -2019.7, -5048.1, -2020.9, -5051.2, -1985.8, -5037, -1984.6], c: [0xb8bcb8, 0x8f9694, 0x39505f], h: 4.8 }, { id: 4318, f: [-3283.2, -2981.9, -3271.2, -2977.5, -3259.9, -3008.3, -3272.6, -3012.9], c: [0xd9d4c6, 0xd6d7d2, 0x6b4a35], h: 5.4 },
+  { id: 4319, f: [-3313.9, -3021.6, -3312.3, -3026.1, -3322.9, -3029.9, -3333.7, -3000.5, -3322.9, -2996.6], c: [0xd9d4c6, 0xd6d7d2, 0x6b4a35], h: 5.4 }, { id: 3018, f: [-3439.5, -3058.2, -3444.9, -3060.6, -3443.5, -3066.3, -3451.3, -3068.3, -3448.1, -3046.4, -3443.6, -3045.5, -3442.7, -3048.4], c: [0xd2c4a8, 0xb9bab4, 0x34503f], h: 3.1 }];
 
 // ---------------------------------------------------------------- the ground plan's own arithmetic
 const pts = f => { const P = []; for (let i = 0; i < f.length; i += 2) P.push([f[i], f[i + 1]]); let s = 0; P.forEach((a, i) => { const b = P[(i + 1) % P.length]; s += a[0] * b[1] - b[0] * a[1]; }); return s < 0 ? P.reverse() : P; };
