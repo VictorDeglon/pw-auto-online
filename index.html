@@ -4129,11 +4129,11 @@ async function plantNature() {
           if (setStone(x, z, wdt, rr, { b: 0.86 + rr() * 0.2, kinds: ['stone'] })) ns++; }
         acc += L; } });
     // and here and there a row of grown shrubs behind the fence, one kind to a row, left to grow together with a gap where one died
-    const HL = NATURE.lib.species.get('shrub'), KIND = [2, 5, 7]; let nh = 0; // (oleander, toyon, a tall garden shrub: src/nature/proctrees.js)
+    const HL = NATURE.lib.species.get('shrub'), KIND = [2, 6, 2, 7, 2, 6, 7, 5]; let nh = 0; // (oleander, silvery pittosporum, red-tip, and one row in eight bougainvillea: src/nature/proctrees.js)
     if (HL && ROADS) D.roads.forEach((r, ri) => { const ts = ROADS.trailSide(ri); if (!ts || (ROADS.traced && ROADS.traced.bare && ROADS.traced.bare.has(ri))) return; const p0 = r[3], off = ts * (r[2] / 2 + ROADS.sw[ri] + 1.4 + 2.45) /* (past the trail's outer edge, whichever side its fence is on) */; let s = 0;
       for (let k = 0; k + 3 < p0.length; k += 2) { const ax = p0[k], az = p0[k + 1], L = Math.hypot(p0[k + 2] - ax, p0[k + 3] - az); if (L < 0.01) continue; const tx = (p0[k + 2] - ax) / L, tz = (p0[k + 3] - az) / L;
         for (let s2 = 1.15 - s % 1.15; s2 < L; s2 += 1.15) { const run = Math.floor((s + s2) / 17); if ((ri * 13 + run) % 7 || rr() < 0.08) continue; const o = off + (rr() - 0.5) * 0.3, x = ax + tx * s2 - tz * o, z = az + tz * s2 + tx * o; if (offLimits(x, z, 0.3) || keepOut(x, z, 0.3)) continue;
-          const vi = KIND[(ri + run) % 3], GV = HL.variants[vi]; if (GV && V.add('shrub', x, groundAt(x, z) - 0.05, z, rr() * TAU, (1.25 + rr() * 0.5) / Math.max(0.2, GV.height), vi, [0.92 + rr() * 0.12, 1, 0.88])) nh++; }
+          const vi = KIND[(ri * 5 + Math.floor(run / 7) * 3) % 8], GV = HL.variants[vi]; if (GV && V.add('shrub', x, groundAt(x, z) - 0.05, z, rr() * TAU, (1.25 + rr() * 0.5) / Math.max(0.2, GV.height), vi, [0.92 + rr() * 0.12, 1, 0.88])) nh++; }
         s += L; } });
     NATURE.trailStones = ns; NATURE.trailShrubs = nh; await show();
   }
