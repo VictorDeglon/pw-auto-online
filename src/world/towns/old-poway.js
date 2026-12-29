@@ -13,7 +13,7 @@ import { library, sheriff, cityHall, fire, centre, pool, courts } from './old-po
 import { beds } from './old-poway/beds.js';
 import { atLibrary, atCityHall, atSheriff, atFire } from './old-poway/people.js';
 import { west, westB, westLot, yard, station, teller, village, town, star, bucks, auto } from './old-poway/roadside.js';
-import * as WEND from './old-poway/roadwest.js'; import * as WMID from './old-poway/roadmid.js'; import * as BEND from './old-poway/roadbend.js';
+import * as WEND from './old-poway/roadwest.js'; import * as WMID from './old-poway/roadmid.js'; import * as BEND from './old-poway/roadbend.js'; import * as VILL from './old-poway/roadvillage.js';
 import { skip, look, plan, plants, CLEAR, STAND, LOTS } from './old-poway/rules.js';
 import { paint } from './old-poway/worn.js';
 import { signs, signsRow } from './old-poway/signs.js';
@@ -49,6 +49,8 @@ const PLACES = [{ id: 'depot', x: -126.2, z: -1074.7, r: 260, near: 330, build: 
     place('bend-cafe', -2160, 695, 440, BEND.bendCafe, 60, 190), place('tread', -2118, 740, 440, BEND.tread, 60, 190), place('gate-south', -2147, 591, 460, BEND.gateSouth, 75, 200), place('gate-mid', -2147, 504, 460, BEND.gateMid, 75, 200), place('gate-north', -2077, 425, 480, BEND.gateNorth, 90, 210), place('gate-pads', -2032, 575, 440, BEND.gatePads, 65, 190),
     place('peppers', -2046, 710, 460, BEND.peppers, 65, 190), place('kettle', -2020, 664, 440, BEND.kettle, 60, 190), place('ancla', -1977, 632, 440, BEND.ancla, 60, 190), place('bank-east', -1967, 503, 440, BEND.bankEast, 55, 190), place('plate', -1915, 592, 440, BEND.plate, 60, 190), place('dealer', -1895, 408, 460, BEND.dealer, 75, 200),
     place('encina', -1858, 524, 440, BEND.encina, 60, 190), place('parkview', -1806, 475, 440, BEND.parkview, 60, 190), place('pronto', -1706, 424, 440, BEND.pronto, 60, 190), place('bend-lot', -1990, 540, 460, BEND.bendLot, 180, 420),
+    place('village-west', -1624, 402, 460, VILL.villageWest, 60, 200), place('village-east', -1545, 403, 460, VILL.villageEast, 60, 200), place('village-plaza', -1587, 406, 300, VILL.plaza, 30, 130), place('north-fork', -1400, 420, 440, VILL.northFork, 60, 190), place('clinic-row', -1314, 336, 450, VILL.clinicRow, 65, 200), place('tile-court', -1200, 428, 440, VILL.tileCourt, 60, 190),
+    place('paloma', -1132, 420, 440, VILL.paloma, 60, 190), place('buckaroo', -1080, 334, 420, VILL.buckaroo, 50, 170), place('dance-court', -1016, 328, 450, VILL.danceCourt, 65, 190), place('preschool', -962, 330, 440, VILL.preschool, 60, 190), place('sundown', -880, 428, 440, VILL.sundown, 60, 190), place('climb', -838, 452, 440, VILL.climb, 55, 180), place('espresso', -842, 340, 420, VILL.espresso, 55, 170), place('village-lot', -1100, 380, 420, VILL.villageLot, 380, 420),
     place('teller', -2636, 873, 440, teller, 60, 190), place('station', -2615, 935, 440, station, 65, 190), place('town', -714, 463, 480, town, 65, 200), place('star', -658, 336, 460, star, 60, 190), place('bucks', -384, 365, 420, bucks, 60, 190), place('auto', -122, 305, 440, auto, 65, 190)];
 // several places at once, for the drawing tools only
 const together = (id, x, z, ids) => ({ id: id + '-all', x, z, r: 900, build(C) { for (const p of PLACES.filter(p => ids.includes(p.id))) { const group = new C.THREE.Group(); group.position.set(p.x - x, 0, p.z - z); C.group.add(group); const it = p.build({ ...C, group, x: p.x, z: p.z, all: true }); if (it && it.next) while (!it.next().done); } } });
