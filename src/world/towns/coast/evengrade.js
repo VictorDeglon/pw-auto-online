@@ -5,6 +5,9 @@
 //   evenGrades(RoadSurface)       once, before any road is laid: its profileAt answers the even line. Handed over in requests.md
 // Bridges and the pieces next to them keep the profile they have: their ramps are designed (roadsurface.js _lifts), and the line is held to them.
 const STEEP = [0.06, 0.08, 0.09, 0.11, 0.14, 0.17]; // how steep a road of each class is built, at most
+// Hairpins on a hill: round the inside of one the way is a third as long as down its middle, so what the road climbs there its walk climbs three times as steeply (61 % at the worst). These are laid flatter through the turn, and the
+// climb goes to the straights before and after it, as real ones are built: [x, z of the turn's middle, how steep through it, for how far either way in metres, and where a side street comes down to it the height it is held to]
+const TURNS = [[-170.1, -2702.4, 0.1, 11], [-213.2, -2727, 0.1, 10], [2018.6, 2811.1, 0.16, 5], [2031.8, 2814, 0.13, 7], [343.7, -5403.4, 0.1, 12], [5256.9, 1922.2, 0.115, 9], [5561.7, -7146.1, 0.06, 8, 466.8]];
 const ST = 2, LAND = 8, BEND = [170, 150, 130, 105, 85, 70, 50]; // metres between points of the line; how far a side street stays level before the road it meets; by class, the length of wave that is flattened out by half
 const hyp = (a, b) => Math.sqrt(a * a + b * b); // (Math.hypot is ten times the work for the same number)
 const CUM = new WeakMap(), cumOf = p => { let c = CUM.get(p); if (!c || c.length !== p.length >> 1) { c = new Float64Array(p.length >> 1); for (let k = 2; k < p.length; k += 2) c[k >> 1] = c[(k >> 1) - 1] + hyp(p[k] - p[k - 2], p[k + 1] - p[k - 1]); CUM.set(p, c); } return c; }; // (how far along each corner of a line is: walked once, not for every point asked for)
@@ -52,6 +55,7 @@ export function evenGrades(RoadSurface, { bend = BEND } = {}) {
       // near a height it is held to, the land counts for less: the way down from it is the line's own
       const F = W.slice(); W.forEach((w, i) => { if (w > 2) for (let d = 1; d < 22; d++) for (const k of [i - d, i + d]) if (F[k] < 2) F[k] = Math.min(F[k], 0.04 + 0.96 * (d / 22) ** 2); });
       const stiff = b => (1 / (2 * Math.sin(Math.PI * ST / b))) ** 4; let lam = stiff(bend[this.roads[ri][1]] || 80); if (T.some(t => this.roads[t[0]].lot)) { const all = lam, soft = stiff(20); lam = new Float64Array(D.length).fill(all); T.forEach(([j], i) => { if (this.roads[j].lot) lam.fill(soft, at[i][0], at[i][0] + at[i][1] + 1); }); } // (in a parking lot it lies on the lot)
+      const turns = []; T.forEach(([j, rev], t) => { for (const f of this.folds[j] || []) { const v = TURNS.find(v => hyp(v[0] - f.x, v[1] - f.z) < 3); if (!v) continue; const [b, m, L] = at[t], i = b + (rev ? 1 - f.s / L : f.s / L) * m, h = v[3] / L * m; turns.push([Math.max(b, Math.round(i - h)), Math.min(b + m, Math.round(i + h)), v[2]]); if (v[4]) { D[Math.round(i)] = v[4]; F[Math.round(i)] = 300; } } });
       let Y = even(D, F, lam);
       { // a street that ends on its own middle (a loop on a stem), or where it began: there it is as high as itself
         const N = D.length, ends = [0, 1].map(fin => { const [j, rev] = T[fin ? T.length - 1 : 0], p = this.roads[j][3], up = (fin ? 1 - rev : rev) ? 1 : 0, o = up ? p.length - 2 : 0; return [p[o], p[o + 1], fin ? N - 1 : 0]; }); let tied = false;
@@ -62,6 +66,7 @@ export function evenGrades(RoadSurface, { bend = BEND } = {}) {
       { // and no steeper than such a road is built: a main road goes through a ridge in a cut and over a gully on a bank; a street in the hills may climb as the hill does
         const N = D.length, c = this.roads[ri][1], tw = new Float64Array(N), ts = new Float64Array(N), len = new Float64Array(N), lim = new Float64Array(N); T.forEach((_, t) => { const [b, m, L] = at[t]; for (let i = 0; i < m; i++) len[b + i] = L / m; });
         for (let i = 0; i + 1 < N; i++) { const a = Math.max(0, i - 24), b = Math.min(N - 1, i + 25); lim[i] = len[i] * Math.max(STEEP[c] ?? 0.2, c < 4 ? 0 : Math.min(0.2, 1.1 * Math.abs(D[b] - D[a]) / Math.max(1, (b - a) * ST))); }
+        for (const [a, b, g] of turns) for (let i = a; i < b; i++) lim[i] = Math.min(lim[i], len[i] * g);
         for (let it = 0; it < 7; it++) { let hit = 0; for (let i = 0; i + 1 < N; i++) { const d = Y[i + 1] - Y[i]; if (!(Math.abs(d) > lim[i] * 1.04) && !tw[i]) continue; ts[i] = Math.max(-lim[i], Math.min(lim[i], d)); if (Math.abs(d) > lim[i] * 1.04) { tw[i] = Math.min(4000, (tw[i] || 60) * 2.5); hit++; } } if (!hit) break; Y = even(D, F, lam, tw, ts); } }
       T.forEach(([j, rev], t) => { const P = this.prof[j], n = P.length, [b, m] = at[t]; for (let i = 0; i < n; i++) { if (this.spans && this.spans[j] && this.inSpan(j, i / (n - 1) * this.len[j], 0.5)) continue; const x = Math.min(m - 0.001, (rev ? 1 - i / (n - 1) : i / (n - 1)) * m), k = Math.floor(x); P[i] = Y[b + k] + (Y[b + k + 1] - Y[b + k]) * (x - k); } }); }
     for (const [j] of T) { if (prov !== undefined) { this.prov[j] = prov; this.hadProv = true; } E.set(j, this.prof[j]); } };
