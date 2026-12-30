@@ -6,7 +6,7 @@
 // Found once from the road data: an end is dead when no other road touches it.
 //   const ends = findRoadEnds(D.roads, D.buildings, bounds)
 //     -> [{ ri, end (0 first point, 1 last), x, z (the end), tx, tz (pointing out past the end), w, t, kind: 'bulb' |
-//          'bar', R, cx, cz (bulb centre), off (how far past the end it is), in, more (where the street comes into it), entry: [x, z, tx, tz] | null (where the street starts, for its sign) }]
+//          'bar', R, cx, cz (bulb centre), off (how far past the end it is), in, more, side, gate (where the street comes into it), entry: [x, z, tx, tz] | null (where the street starts, for its sign) }]
 //   bulbRoads(ends, roads) -> extra road records ([name, t, 2R, [cx, cz, cx + tx * 0.2, cz + tz * 0.2], mph]) for the
 //     road surface (src/world/roadsurface.js), so the bulb is driven on, graded and kept clear like any road
 const CELL = 40, YARD = 1.7 + 2.5; // the walk round a bulb, and the least yard between it and a house
@@ -53,7 +53,9 @@ export function findRoadEnds(roads, buildings, bounds) {
           e.kind = 'bulb'; e.R = R; e.off = R * f; e.cx = cx; e.cz = cz; break; }
       }
       if (e.kind === 'bulb') { // where the street comes into the circle: `in`, the way there from its middle, and `more`, how much further that is along the street than straight back (one that bends inside its bulb: its walk closed half the street off and left a hole at the other side)
-        let L0 = 0, x0 = x, z0 = z; for (let k = 1; k < n; k++) { const i = end ? n - 1 - k : k, dx = p[i * 2] - x0, dz = p[i * 2 + 1] - z0, l = Math.hypot(dx, dz); if (l < 1e-6) continue; const ux = dx / l, uz = dz / l, fx = x0 - e.cx, fz = z0 - e.cz, b = fx * ux + fz * uz, s = -b + Math.sqrt(Math.max(0, b * b - fx * fx - fz * fz + e.R * e.R)); if (s <= l) { e.in = [(fx + ux * s) / e.R, (fz + uz * s) / e.R]; e.more = L0 + s - (e.R - e.off); break; } L0 += l; x0 = p[i * 2]; z0 = p[i * 2 + 1]; } }
+        let L0 = 0, x0 = x, z0 = z; for (let k = 1; k < n; k++) { const i = end ? n - 1 - k : k, dx = p[i * 2] - x0, dz = p[i * 2 + 1] - z0, l = Math.hypot(dx, dz); if (l < 1e-6) continue; const ux = dx / l, uz = dz / l, fx = x0 - e.cx, fz = z0 - e.cz, b = fx * ux + fz * uz, s = -b + Math.sqrt(Math.max(0, b * b - fx * fx - fz * fz + e.R * e.R)); if (s <= l) { e.in = [(fx + ux * s) / e.R, (fz + uz * s) / e.R]; e.more = L0 + s - (e.R - e.off); break; } L0 += l; x0 = p[i * 2]; z0 = p[i * 2 + 1]; }
+        // and its two edges, right and left of the way its points run, which leave the circle at different places where it bends: how far along (`side`) and at what angle (`gate`)
+        if (e.in) { const cut = e.R - e.off + e.more, back = Math.atan2(e.in[1], e.in[0]); e.side = {}; e.gate = [0, 0]; for (const sg of [1, -1]) { let at = 0, s0 = 0, g = null; for (let k = 1; k < n && s0 < cut + w; k++) { const i = end ? n - 1 - k : k, j = end ? i + 1 : i - 1, dx = p[i * 2] - p[j * 2], dz = p[i * 2 + 1] - p[j * 2 + 1], l = Math.hypot(dx, dz); if (l < 1e-6) continue; const f = (end ? -1 : 1) * sg * w / 2 / l, ox = p[j * 2] - dz * f - e.cx, oz = p[j * 2 + 1] + dx * f - e.cz; for (let s = 0; s <= l; s += 0.1) { const X = ox + dx / l * s, Z = oz + dz / l * s; if (X * X + Z * Z <= e.R * e.R) { at = s0 + s; g = [X, Z]; } } s0 += l; } e.side[sg] = at; if (g) { let d = Math.atan2(g[1], g[0]) - back; d = Math.atan2(Math.sin(d), Math.cos(d)); if (d < 0) e.gate[0] = Math.min(e.gate[0], d); else e.gate[1] = Math.max(e.gate[1], d); } } } }
       if (e.kind === 'bar' && t < 3) continue; // a main road that seems to stop is a gap in the map data, not a dead end
       // the street's other end, for its NO OUTLET / DEAD END sign, if it starts at a junction
       if (L > 60) { const o = end ? 0 : n - 1, o2 = end ? 1 : n - 2; let sx = p[o2 * 2] - p[o * 2], sz = p[o2 * 2 + 1] - p[o * 2 + 1]; const sl = Math.hypot(sx, sz) || 1; e.entry = [p[o * 2], p[o * 2 + 1], sx / sl, sz / sl]; }

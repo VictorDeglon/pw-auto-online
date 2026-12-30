@@ -4297,7 +4297,7 @@ function crossGutter(X) {
 // out, the walk's inner edge took the asphalt's height and the far half of every bulb had no curb
 function paveBulb(e, curb, sw) {
   const ch = chunkAt(e.cx, e.cz), R = e.R, N = arcN(R, 2 * Math.PI), cx = e.cx, cz = e.cz, mouth = Math.asin(Math.min(1, (e.w / 2) / R)) + 0.04, back = e.in ? Math.atan2(e.in[1], e.in[0]) : Math.atan2(-e.tz, -e.tx);
-  const P = (a, r) => { const c = Math.cos(a), s = Math.sin(a), k = c * e.tx + s * e.tz > 0 ? 0.2 : 0; return [cx + e.tx * k + c * r, cz + e.tz * k + s * r]; }, open = a => { let d = Math.abs(((a - back) % (2 * Math.PI) + 3 * Math.PI) % (2 * Math.PI) - Math.PI); return d < mouth; };
+  const P = (a, r) => { const c = Math.cos(a), s = Math.sin(a), k = c * e.tx + s * e.tz > 0 ? 0.2 : 0; return [cx + e.tx * k + c * r, cz + e.tz * k + s * r]; }, G = e.gate && e.gate[0] < 0 && e.gate[1] > 0 ? [e.gate[0] - 0.04, e.gate[1] + 0.04] : [-mouth, mouth], open = a => { const d = ((a - back) % (2 * Math.PI) + 3 * Math.PI) % (2 * Math.PI) - Math.PI; return d > G[0] && d < G[1]; };
   for (let k = 0; k < N; k++) { const a0 = k / N * 2 * Math.PI, a1 = (k + 1) / N * 2 * Math.PI, A = P(a0, R), B = P(a1, R);
     const a = P(a0, R / 2), b = P(a1, R / 2); // (a ring half way: on a steep street one flat wedge from the middle lay 12 cm under your feet)
     groundTri(ch.road, cx, cz, a[0], a[1], b[0], b[1], ROAD_TOP + 0.004, [1, 1, 1]); groundTri(ch.road, a[0], a[1], A[0], A[1], B[0], B[1], ROAD_TOP + 0.004, [1, 1, 1]); groundTri(ch.road, a[0], a[1], B[0], B[1], b[0], b[1], ROAD_TOP + 0.004, [1, 1, 1]); }
@@ -4590,7 +4590,7 @@ function* paveRoadSteps(t, w, p, rd) {
   const J = ri >= 0 && RS.cuts ? RS.cuts[ri] : null, Lp = polyLen(p);
   const ends2 = (a0, a1) => [...(a0 ? [[-1, a0]] : []), ...(a1 ? [[Lp - a1, Lp + 1]] : [])];
   const DK = ri >= 0 && RS.spans && RS.spans[ri] ? RS.spans[ri].map(v => [v[0] - 1, v[1] + 1]) : []; // a bridge's deck: no walk, curb, strip or shoulder (src/world/bridges.js: its barriers)
-  const sideP = (sg, line = p) => piecesOf(line, [...(J ? J[sg > 0 ? '1' : '-1'] : []), ...ends2(c0, c1), ...DK]);
+  const sideP = (sg, line = p) => piecesOf(line, [...(J ? J[sg > 0 ? '1' : '-1'] : []), ...ends2(...[c0, c1].map((c, k) => c && ends[k].side ? ends[k].side[sg] : c)), ...DK]);
   if (t >= 1 && t <= 5 && curb) for (const sg of [1, -1]) {
     const M = ri >= 0 && RS.withMouths, pk = M ? sideP(sg, RS.withMouths(ri, p, sg)) : sideP(sg), pb = M ? sideP(sg, RS.withMouths(ri, p, sg, true)) : pk; // (points where the walk comes down to each drive)
     for (const q of pb) { yield* apron(ch, q, sg * (w / 2 + sw - 0.05), sg, ri, RS); yield; } // the graded ground behind the walk, up to walk height
