@@ -29,6 +29,8 @@ MINE.push([-491.3, -31.9], [-35.1, -90.4], [1046.9, 198.9], [1133.7, 479.2], [13
 MINE.push([-1592.2, 472.7, 1]); // an outline of the shopping centre that stood here before the flats of 6373 and 6374
 MINE.push([-1286.3, 583.5], [-1316.3, 739.6], [-1298.2, 736.7]); // the park's shelter (parkgrounds.js), the swim center's north building (swimcenter.js)
 for (const k in ROADLOT) MINE.push([...ROADLOT[k].mid, 1]);
+// both ends of Poway Road run on past this town's boxes: there the ground under each building of mine is named mine by itself, or the map's own stays standing inside it (townSkips asks whose ground a building's middle is on)
+export const SPOTS = MINE.map(([x, z]) => [x - 1.5, z - 1.5, x + 1.5, z + 1.5]);
 export const skip = (flat, x, z) => { const m = MINE.find(m => Math.abs(m[0] - x) < 1.5 && Math.abs(m[1] - z) < 1.5); return m ? (m[2] ? 'solid' : true) : false; };
 
 // ---- what stands there: nobody parks in it, nothing grows through it
