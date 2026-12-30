@@ -131,7 +131,7 @@ export function contextIndex(flats, areas = [], pois = []) {
     for (let i = 0; i < f.length; i += 2) { x0 = Math.min(x0, f[i]); x1 = Math.max(x1, f[i]); z0 = Math.min(z0, f[i + 1]); z1 = Math.max(z1, f[i + 1]); }
     const A = { k, f }; for (let i = Math.floor(x0 / CG); i <= Math.floor(x1 / CG); i++) for (let j = Math.floor(z0 / CG); j <= Math.floor(z1 / CG); j++) { const kk = key(i, j); let c = ag.get(kk); if (!c) ag.set(kk, c = []); c.push(A); }
   }
-  for (const [t, x, z, name] of [...pois, ...MAPLESS_STORES]) put(pg, x, z, [t, x, z, name || '']);
+  for (const [t, x, z, name] of [...pois, ...MAPLESS_STORES, ...PUMPS.map(p => ['fuel', ...p])]) put(pg, x, z, [t, x, z, name || '']);
   const cells = (g, x, z, r, fn) => { for (let i = Math.floor((x - r) / CG); i <= Math.floor((x + r) / CG); i++) for (let j = Math.floor((z - r) / CG); j <= Math.floor((z + r) / CG); j++) { const c = g.get(key(i, j)); if (c) for (const v of c) fn(v); } };
   const areaAt = (x, z) => { let k = 0; const c = ag.get(key(Math.floor(x / CG), Math.floor(z / CG))); if (c) for (const A of c) if (pipF(x, z, A.f)) k |= 1 << A.k; return k; };
   return {
@@ -249,6 +249,8 @@ const BOX_BRANDS = [
 ];
 // big stores the map has only as an unlabelled footprint (OpenStreetMap's POI is missing): a point inside each, its name
 export const MAPLESS_STORES = [['shop', -2377, -2266, 'Target'], ['fuel', 1067, 389, '7-Eleven']]; // 14823 Pomerado Rd: 10,450 m2, Starbucks inside; a small canopy with pumps
+// roofs over petrol pumps that the outlines show and the map's own list does not name as such: two had no kind at all, one was a shop, one a roof over nothing (OpenStreetMap: building=roof beside amenity=fuel); infill.js makes them roofs, the index above gives them their pumps
+export const PUMPS = [[-2388, 2838], [-4369, -7090], [-4432.5, -7014.3], [-5738, 1315]];
 const COMMERCE = new Set(['shop', 'restaurant', 'fast_food', 'cafe', 'bank', 'fuel']), CIVIC = new Set(['fire_station', 'post_office', 'library', 'police']);
 //   o: { h, kind (0 house/yes, 1 commercial, 2 civic), retail (a mapped store), unsure (the core's kind 1: not
 //        necessarily commercial), zone, region (id), x, z, ctx (contextIndex),

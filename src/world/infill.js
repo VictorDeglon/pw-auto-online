@@ -4,7 +4,7 @@
 //   infillRoads(R, J)   before applyLanes (src/world/lanes.js): J's private drives, service roads and walks go with the streets data/roads.json adds -> R
 //   infillClass(C, D)    data/bclass.json grown to as many as D.buildings has, with what addInfill learnt ('.': nothing known) -> C
 //   inNorth(x, z)        the north edge: Rancho Bernardo's, whoever's box it falls in
-import { standsIn } from './stands.js';
+import { standsIn } from './stands.js'; import { PUMPS } from './bldgen.js';
 export const EDGES = { north: [-5969, -8391, 1300, -6641], south: [-5969, 2800, 7461, 3275] };
 export const inNorth = (x, z) => { const b = EDGES.north; return x > b[0] && x < b[2] && z > b[1] && z < b[3]; };
 export const inEdges = (x, z) => { const b = EDGES.south; return inNorth(x, z) || (x > b[0] && x < b[2] && z > b[1] && z < b[3]); };
@@ -15,9 +15,9 @@ export function fillCore(D, F, J) { if (F) for (const b of F.b) D.buildings.push
 const known = new Map(); // index in D.buildings -> [class, levels]
 export function addInfill(D, J) {
   if (!J || J.v !== 1 || D.infill) return 0; D.infill = true; for (const [k, f] of J.areas) D.areas.push([k, open(f)]);
-  const C = 40, G = new Map(), key = (x, z) => Math.floor(x / C) * 100003 + Math.floor(z / C); for (const w of J.what) { const k = key(w[0] / 10, w[1] / 10); let l = G.get(k); if (!l) G.set(k, l = []); l.push(w); }
+  const C = 40, G = new Map(), key = (x, z) => Math.floor(x / C) * 100003 + Math.floor(z / C); for (const w of [...PUMPS.map(([x, z]) => [x * 10, z * 10, 0, 'v', 0]), ...J.what]) { const k = key(w[0] / 10, w[1] / 10); let l = G.get(k); if (!l) G.set(k, l = []); l.push(w); }
   const late = D.buildings.length - (J.late || 0); // (the last of the outlines are from all over: tools/world/leftout.py)
-  for (let i = D.buildings.length - 1; i >= 0; i--) { const b = D.buildings[i], f = b[2]; if (i < late && !inEdges(f[0], f[1])) continue; let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (let k = 0; k < f.length; k += 2) { x0 = Math.min(x0, f[k]); x1 = Math.max(x1, f[k]); z0 = Math.min(z0, f[k + 1]); z1 = Math.max(z1, f[k + 1]); }
+  for (let i = D.buildings.length - 1; i >= 0; i--) { const b = D.buildings[i], f = b[2]; if (i < late && !inEdges(f[0], f[1]) && !PUMPS.some(p => pip(p[0], p[1], f))) continue; let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (let k = 0; k < f.length; k += 2) { x0 = Math.min(x0, f[k]); x1 = Math.max(x1, f[k]); z0 = Math.min(z0, f[k + 1]); z1 = Math.max(z1, f[k + 1]); }
     for (let a = Math.floor(x0 / C); a <= Math.floor(x1 / C) && !known.has(i); a++) for (let c = Math.floor(z0 / C); c <= Math.floor(z1 / C); c++) { const w = (G.get(a * 100003 + c) || []).find(w => pip(w[0] / 10, w[1] / 10, f)); if (w) { b[1] = w[2]; if (w[2]) b[3] = 0; known.set(i, [w[3], w[4]]); break; } } }
   return known.size;
 }
