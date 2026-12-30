@@ -9,7 +9,7 @@ export const ROADTREES = [...NIGHT_TREES, ...HILL_TREES, ...PARISH_TREES,
   // the oil change: by its screen wall, on the islands round its yard, the bank of Community Road
   ['schinus', -494.6, 619.4, 3.6], ['pistache', -480.6, 644.6, 2.4], ['crape', -474.4, 643, 1.9], ['schinus', -495.8, 603, 2.6], ['schinus', -512.4, 606.4, 2.8], ['oak', -516.8, 624, 3.2], ['schinus', -518.4, 658.4, 3.8], ['oak', -466.4, 652.4, 4.2],
   // the sushi place: a round one at its west corner, one by the walk, small ones in the garden along the road
-  ['camphor', -2136, 677.4, 4.6], ['schinus', -2113.8, 657.6, 3], ['pistache', -2124.4, 644.8, 1.5], ['crape', -2117.2, 673.8, 1.8], ['crape', -2111.6, 668.8, 1.5],
+  ['camphor', -2136, 677.4, 4.6], ['schinus', -2113.8, 657.6, 3], ['pistache', -2124.4, 644.8, 1.5], ['crape', -2115.9, 670.8, 1.8], ['crape', -2111.6, 668.8, 1.5],
   // round the trattoria, and the bank of Garden Road
   ['eucalyptus', -3118.4, 983.8, 5.4], ['oak', -3110.8, 1011.6, 6], ['oldpepper', -3116.4, 1027.8, 7], ['schinus', -3042.6, 987.2, 5],
   // before the west centre and the corner of the old village
