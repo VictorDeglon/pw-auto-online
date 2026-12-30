@@ -53,6 +53,10 @@ const CONTEXTS = new WeakMap(); // one per world description: the valley map and
 export function makeContext(D, w) {
   let c = CONTEXTS.get(w); if (!c) CONTEXTS.set(w, c = buildContext(D, w)); return c;
 }
+// metres from (x, z) to the nearest building, as far as `far`; w: { polys, cgrid, ckey, CELL }, the solid shapes by square (index.html); what is lower than `over` doesn't count
+export function roomIn(w) {
+  return (x, z, far, over = -1e9) => { let m = far; if (!w.cgrid || !w.polys) return m; const seen = new Set(); for (let a = Math.floor((x - far) / w.CELL); a <= Math.floor((x + far) / w.CELL); a++) for (let b = Math.floor((z - far) / w.CELL); b <= Math.floor((z + far) / w.CELL); b++) { const c = w.cgrid.get(w.ckey(a, b)); if (c) for (const i of c.b) { if (seen.has(i)) continue; seen.add(i); const P = w.polys[i], p = P.p; if (!p || P.wall || P.top < over || x < P.minx - m || x > P.maxx + m || z < P.minz - m || z > P.maxz + m) continue; for (let k = 0, j = p.length - 2; k < p.length; j = k, k += 2) { const dx = p[k] - p[j], dz = p[k + 1] - p[j + 1], t = Math.max(0, Math.min(1, ((x - p[j]) * dx + (z - p[j + 1]) * dz) / (dx * dx + dz * dz || 1))); m = Math.min(m, Math.hypot(x - p[j] - dx * t, z - p[j + 1] - dz * t)); } } } return m; };
+}
 function buildContext(D, w) {
   // built-up density: building centroids on a 50 m grid, summed over 150 m boxes
   const BG = 50, bg = new Map();
@@ -79,7 +83,7 @@ function buildContext(D, w) {
     return -1;
   };
   return { built, valley, areaKind, biome: w.biome || null, heightAt: w.groundAt || w.heightAt, slopeAt: w.slopeAt, reject: w.reject, water: w.water || null,
-    room(x, z, far, over = -1e9) { let m = far; if (!w.cgrid || !w.polys) return m; const seen = new Set(); for (let a = Math.floor((x - far) / w.CELL); a <= Math.floor((x + far) / w.CELL); a++) for (let b = Math.floor((z - far) / w.CELL); b <= Math.floor((z + far) / w.CELL); b++) { const c = w.cgrid.get(w.ckey(a, b)); if (c) for (const i of c.b) { if (seen.has(i)) continue; seen.add(i); const P = w.polys[i], p = P.p; if (!p || P.wall || P.top < over || x < P.minx - m || x > P.maxx + m || z < P.minz - m || z > P.maxz + m) continue; for (let k = 0, j = p.length - 2; k < p.length; j = k, k += 2) { const dx = p[k] - p[j], dz = p[k + 1] - p[j + 1], t = Math.max(0, Math.min(1, ((x - p[j]) * dx + (z - p[j + 1]) * dz) / (dx * dx + dz * dz || 1))); m = Math.min(m, Math.hypot(x - p[j] - dx * t, z - p[j + 1] - dz * t)); } } } return m; } }; // metres to the nearest building, as far as `far`
+    room: roomIn(w) };
 }
 
 // one detection i (radius r) to a plant: picks the species, size and tint and adds it to veg. rnd: random numbers for this

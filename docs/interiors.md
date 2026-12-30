@@ -132,6 +132,8 @@ To see and check one, each under a minute, one at a time:
 
 - `node tools/world/places.mjs --at x,z`: the building there, its door and its room. `--doors church`: every door of a kind.
 - `node tools/world/places.mjs --walk church,flat 3`: walks into three of each, through the door, to every counter and spot, and out again.
+- A flat's front door may be locked, by the same rule as a house's (`src/world/homes/locks.js`: who is up, the hour, the day). Hold E to pick it; from inside it always opens. `LOCKS=1 node tools/world/places.mjs --walk flat 8` tries that; a script that walks in by itself opens it first with `HOMES.locks.pick(R, 'front')`, as `tools/world/doorwalk.js` does.
+- `uOn` in `src/world/roommat.js` says which lamps' own faces are lit (x: on the ceiling and behind drawn curtains, y: standing about). It is 1, 1 unless somebody sets it; only homes do.
 - `node --no-warnings tools/world/roomgl.mjs --out DIR clinic:14x18`: a picture of such a room.
 - `node tools/world/errandcheck.mjs`: every errand tried once.
 
@@ -139,3 +141,5 @@ To see and check one, each under a minute, one at a time:
 
 - `node --no-warnings tools/world/towns/ringinside.mjs '^library$' --town old-poway` walks it (about ten seconds): every spot of floor you can get to, walls that let you through, things you see but walk into, things that stop you unseen, the camera behind you. `MAP=plan.png` in front draws it from above.
 - `node --no-warnings tools/world/towns/ringgl.mjs library --town old-poway --near 1 --walk --out DIR a:34,1.7,-1,17,2,-4,10.5,70 b@POWAY_LIBRARY:21.6,1.65,2.8,21.6,2.9,30,10.5,75` draws it, `b` in the room's own metres.
+
+Curtains, tied back, drawn or stirred, are one mesh to a room, folded in the shader from how much cloth there is and how far it is drawn (`src/world/homes/curtains.js`); `node tools/world/homegl.mjs twin x,z --out DIR a:0:1:sun b:1:0.5:near` draws a house's windows in the game's shaders (20 s, 1.7 GB) and says how far they swing.

@@ -1,6 +1,6 @@
 // Shops along a street of the map: every front where the map has it (a data file from tools/towns/city/mains.mjs), what trades there made up. Built with Old Poway's kit (../old-poway/). The avenues under the name signs come from here (avenues.js);
 // the four old main streets have their own (old-poway.js, which this grew out of).
-//   streets(DATA, TOWN, { trades, shops, row }) -> { ROWS, PLACES, SKIPS, skip, STANDS, BOXES, onMain, TREES, plants }
+//   streets(DATA, TOWN, { trades, shops, row, trees: avenue-trees.js }) -> { ROWS, PLACES, SKIPS, skip, STANDS, BOXES, onMain, TREES, plants }
 //     TOWN[street]: { words, trades, clad, top, over, tall, h, empty, walls, brick, trees, gap }; trades: more of them; shops(L, b, town): one building's shops, to change in place; row(o, b, R) -> how its row is built (../old-poway/shopfronts.js row), changed
 import { partsFor } from '../old-poway/parts.js';
 import { row } from '../old-poway/shopfronts.js';
@@ -21,7 +21,7 @@ const TRADES = {
 const INK = [['#e8dcbc', '#3b2a1c'], ['#2f4a5a', '#efe2bd'], ['#5a2f1c', '#ecd9a6'], ['#efe0cc', '#8f3438'], ['#1f2a3a', '#efe6d2'], ['#2c241c', '#e8c98a'], ['#c8a03a', '#2a221a'], ['#b5382c', '#f6e8c4'], ['#e6e2cc', '#3f5a44'], ['#24473c', '#f0dfae'], ['#e9d9a0', '#5b2b1f'], ['#6a2431', '#f1e0bf'], ['#d8d3c2', '#24384f'], ['#3a3630', '#e4b84e'], ['#f0e7cf', '#1f5a5a'], ['#7a8f86', '#f7f0dc']];
 const FACE = ['rye', 'lob', 'osw', 'yel', 'arch', 'lil', 'jos'], WOOD = new Set(['lap', 'drop', 'batten', 'board', 'shake']), CLOTH = [[0x8f3634, 0xddd2b8], [0x35566a, 0xd8ceb4], [0x3f5a44, 0xe0d6bc], [0x7a5a34, 0xe4d8ba], [0x5b2b3a, 0xd9ccb4], [0xb0843a, 0xe9dfc4], [0x4a4a48, 0xcfc6b2], [0x2f6460, 0xe2dac4]], TRIM = [0xe4d6b6, 0xe9e2ca, 0xded0b0, 0xcdb890, 0x7a5a40, 0x8f8468, 0x6b2f28, 0x2f4a5a];
 
-export function streets(DATA, TOWN, more = {}) { const ALL = { ...TRADES, ...more.trades }, side = more.row || (o => o), count = Object.fromEntries(Object.keys(DATA).map(k => [k, 0]));
+export function streets(DATA, TOWN, more = {}) { const ALL = { ...TRADES, ...more.trades }, SET = more.trees || null, side = more.row || (o => o), count = Object.fromEntries(Object.keys(DATA).map(k => [k, 0]));
 // ---- one building of the map -> its shops, always the same ones. n counts the street's shops, so that no name comes twice
 function shops(town, b) { const T = TOWN[town], [x0, z0, x1, z1, d, H] = b, w = Math.hypot(x1 - x0, z1 - z0), r = dice(seed(x0 + x1, z0 + z1)), n = Math.max(1, Math.round(w / 8.8)), tall = d > 9 && (H >= 7.8 && r() < 0.45 || r() < T.tall), L = []; let U = null;
   for (let i = 0; i < n; i++) { if (!U || i % 3 === 0 && n > 4 || r() < 0.22) { const clad = draw(r, T.clad), wood = WOOD.has(clad), col = clad === 'brick' ? pick(r, T.brick) : pick(r, T.walls); U = { clad, col, trim: wood ? pick(r, TRIM.slice(0, 6)) : pick(r, TRIM.slice(0, 3)), top: tall ? pick(r, ['flat', 'flat', 'step']) : draw(r, T.top), h: (tall ? 8.2 : T.h[0]) + r() * (tall ? 0.7 : T.h[1] - T.h[0]), peel: 0.1 + r() * 0.2, fp: 0.06 + r() * 0.14 }; if (U.top === 'mansard') { U.h = Math.min(U.h, 5.4); U.tile = r() < 0.6 ? 1 : 0; } if (w / n > 11.5 && (U.top === 'gable' || U.top === 'arch')) U.top = 'step'; }
@@ -49,7 +49,9 @@ const STANDS = ROWS.flatMap(R => R.B.map(({ b }) => { const [x0, z0, x1, z1, d, 
 const BOXES = ROWS.flatMap(R => R.B.map(({ b }) => [Math.min(b[0], b[2], b[7]) - 3, Math.min(b[1], b[3], b[8]) - 3, Math.max(b[0], b[2], b[7]) + 3, Math.max(b[1], b[3], b[8]) + 3]));
 const onMain = (x, z) => BOXES.some(b => x >= b[0] && x < b[2] && z >= b[1] && z < b[3]);
 // trees in the walk, at the curb, a different stride each time; set by hand where the game would clear a wild plant away
-const TREES = ROWS.flatMap(R => R.B.flatMap(({ b }) => { const [x0, z0, x1, z1, , , , , , walk] = b, T = TOWN[R.town], l = Math.hypot(x1 - x0, z1 - z0), r = dice(seed(x1, z1, 9)), ux = (x1 - x0) / l, uz = (z1 - z0) / l, out = []; let u = 2 + r() * T.gap * 0.7; while (u < l - 1) { const v = Math.min(Math.max(2.9, (walk > 8.5 ? 3.4 : walk) + 1.5) + r() * 0.4, (b[12] || 99) - 0.6), sp = pick(r, T.trees); out.push([sp, x0 + ux * u - uz * v, z0 + uz * u + ux * v, { citrus: 3.4, olive: 5.4, oldpepper: 9.5, cottonwood: 12, plane: 9.5, jacaranda: 7.5 }[sp] * (0.85 + r() * 0.35) || 7 + r() * 2.6]); u += T.gap * (0.75 + r() * 0.6); } return out; }));
-const plants = add => { for (const t of TREES) add(t[0], t[1], t[2], t[3], { med: true }); };
+// (byRule: a tree every so many metres, whatever it grows into. Kept for tools/towns/city/trees.mjs, which tries each in its place and writes avenue-trees.js: that is what is planted)
+const byRule = (R, b) => { const [x0, z0, x1, z1, , , , , , walk] = b, T = TOWN[R.town], l = Math.hypot(x1 - x0, z1 - z0), r = dice(seed(x1, z1, 9)), ux = (x1 - x0) / l, uz = (z1 - z0) / l, out = []; let u = 2 + r() * T.gap * 0.7; while (u < l - 1) { const v = Math.min(Math.max(2.9, (walk > 8.5 ? 3.4 : walk) + 1.5) + r() * 0.4, (b[12] || 99) - 0.6), sp = pick(r, T.trees); out.push([sp, x0 + ux * u - uz * v, z0 + uz * u + ux * v, { citrus: 3.4, olive: 5.4, oldpepper: 9.5, cottonwood: 12, plane: 9.5, jacaranda: 7.5 }[sp] * (0.85 + r() * 0.35) || 7 + r() * 2.6]); u += T.gap * (0.75 + r() * 0.6); } return out; };
+const TREES = ROWS.flatMap(R => SET ? (SET[R.id] || []).map(t => [...t, R.id]) : R.B.flatMap(({ b }) => byRule(R, b)));
+const plants = add => { for (const t of TREES) add(t[0], t[1], t[2], t[3], t.length > 4 ? { med: true, v: t[4], a: t[5] } : { med: true }); };
 const PLACES = [...ROWS.map(R => ({ id: R.id, x: R.x, z: R.z, r: 420, near: 450, build(C) { return build(C, R); } }))];
-return { ROWS, PLACES, SKIPS, skip, STANDS, BOXES, onMain, TREES, plants }; }
+return { ROWS, PLACES, SKIPS, skip, STANDS, BOXES, onMain, TREES, plants, OLD: byRule, TOWN }; }
