@@ -1,6 +1,6 @@
 // Beats 38 to 60: the cowboy puts his thumb out, an old pickup stops for him, he sits down on its tailgate and rides along the coast; one look, never cut, goes from him to whoever they pass and back to him: a runner who claps his hand as she goes by, a surfer with his board, dancers round a radio on the pavement.
 //   const F = await folk(THREE, page, L, { place })    F.tick(A, k): what the cowboy does (roadman.js asks, k in beats of the film)   F.pose(t) everything else   F.lens(k, him) -> [eye, target, fov, roll]   F.traffic(n, t) where a car of the chase is by now, or null   F.free()
-import { at, beatAt, hermite, MAN, AGAIN, HATLENS } from './cut.js'; import { clamp, lerp, ease, smooth } from './stage.js'; import { pickup, BED } from './tailgate.js';
+import { at, beatAt, hermite, MAN, AGAIN, HATLENS } from './cut.js'; import { clamp, lerp, ease, smooth } from './stage.js'; import { pickup, BED } from './tailgate.js'; import { everyone } from './cowboy.js';
 const SPB = 60 / 138, part = (k, a, b) => clamp((k - a) / (b - a), 0, 1), bump = (k, a, b, c, d) => ease(part(k, a, b)) * (1 - ease(part(k, c, d))), keys = (K, k) => K[0].slice(1).map((_, i) => hermite(K.map(q => [q[0], q[i + 1]]), k)[0]);
 // ---- the pickup: metres along the road of its tailgate's hinge, by the beat
 export const STOP = MAN.s + 6.45, SIDE = -0.14, FIVE = 50, GO = 48;
@@ -10,7 +10,7 @@ const run = k => { const f = clamp((k - K0) / (K1 - K0) * N, 0, N - 1), i = Math
 const COME = { white: [50.7, hinge(50.7) + 3, 11, -2.35], pick: [55.6, 199, 10.5, -2.4] };
 export async function folk(THREE, page, L, { place }) {
   const V3 = THREE.Vector3, H = await page.src('humans.js'), { handOf } = await page.src('hands.js'), surf = await page.src('world/surf.js'), K = page.keep, say = page.say, scene = page.scene, G = new THREE.Group(); scene.add(G);
-  K.humans ||= H.loadHumans({ player: 'Outlaw_Cowboy', crowd: false }).then(() => true); await K.humans; if (!K.moves) { K.moves = H.loadExtraClips(); } await K.moves;
+  await everyone(THREE, page, H); if (!K.moves) { K.moves = H.loadExtraClips(); } await K.moves;
   const dice = Math.random; let sd = 7; Math.random = () => (sd = sd * 16807 % 2147483647) / 2147483647; /* (everybody the same every time: a film that is stopped goes on where it was) */
   let T, all; const road = (s, off) => { const [x, z, a] = L.at(s, off); return { x, z, a, y: page.heightAt(x, z) }; };
   try {
