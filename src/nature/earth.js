@@ -91,14 +91,14 @@ const FRAG = /* glsl */`
   { // the scan from the side that faces it, at a clod's own scale; its light and shade on the piece's colour
     vec3 an = abs(vEN), dx = dFdx(vEO), dy = dFdy(vEO); float stone = vEK.y; int k = stone > 0.5 ? 4 : 8; vec2 uv, ux, uy; float s = (stone > 0.5 ? 2.6 : 2.2) / (stone > 0.5 ? ${TILE[4].toFixed(2)} : ${TILE[8].toFixed(2)});
     if (an.y > max(an.x, an.z)) { uv = vEO.xz; ux = dx.xz; uy = dy.xz; } else if (an.x > an.z) { uv = vEO.zy; ux = dx.zy; uy = dy.zy; } else { uv = vEO.xy; ux = dx.xy; uy = dy.xy; }
-    vec3 col = vEC; float sky = mix(0.3, 1.0, smoothstep(0.0, 0.5, vEK.x));
+    vec3 col = vEC; float sky = mix(0.42, 1.0, smoothstep(0.0, 0.4, vEK.x));
     if (stone < 1.5) { vec3 t = textureGrad(eAlb, vec3(uv * s, float(k)), ux * s, uy * s).rgb / (stone > 0.5 ? eMean4 : eMean8); float l = dot(t, vec3(0.2126, 0.7152, 0.0722)); t = mix(vec3(l), t, 0.35) * (min(l, 1.35) / max(l, 1e-3)); col *= mix(vec3(1.0), t, 0.85); eBend = (textureGrad(eNrm, vec3(uv * s, float(k)), ux * s, uy * s).xy * 2.0 - 1.0) * (stone > 0.5 ? 0.9 : 1.3);
       sky *= stone > 0.5 ? 1.0 : mix(0.66, 1.05, vEK.z); if (stone > 0.5) col = mix(col, vEC * vec3(0.98, 0.86, 0.7), (1.0 - smoothstep(0.15, 0.6, vEK.x)) * 0.6); // soil splashed up a stone's foot
       #if KIND == 2
         sky = mix(0.03, 1.0, vEK.x);
       #endif
     } else col *= 0.86 + 0.28 * fract(vEO.x * 40.0);
-    diffuseColor.rgb = col * sky; eSky = sky; }
+    diffuseColor.rgb = col * mix(1.0, sky, KIND == 2 ? 1.0 : 0.35); eSky = sky; } // (the sky light is dimmed on its own, below: both together made black berries of them)
 `;
 
 export function createEarth({ THREE, scene, layers, heightAt, stuff, U, q = 1 }) {
@@ -122,7 +122,7 @@ export function createEarth({ THREE, scene, layers, heightAt, stuff, U, q = 1 })
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vEC; varying vec3 vEO; varying vec3 vEN; varying vec4 vEK; uniform highp sampler2DArray eAlb, eNrm; uniform vec3 eMean4, eMean8; vec2 eBend = vec2(0.0); float eSky = 1.0;').replace('#include <color_fragment>', '#include <color_fragment>\n' + FRAG)
         .replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal);\n' + (l.kind === 0 ? '{ vec3 f = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition))); if (dot(f, normal) < 0.0) f = -f; normal = normalize(mix(normal, f, vEK.y > 0.5 ? 0.62 : 0.55)); }\n' : '') + 'normal = normalize(normal + vec3(eBend, 0.0) * 0.55); vec3 nonPerturbedNormal = normal;')
         .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.indirectDiffuse *= eSky; reflectedLight.indirectSpecular *= eSky * 0.6;\n#if NUM_DIR_LIGHTS > 0\n{ vec3 up = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz); reflectedLight.indirectDiffuse += BRDF_Lambert(material.diffuseColor) * directionalLights[0].color * max(0.0, dot(directionalLights[0].direction, up)) * vec3(0.34, 0.27, 0.19) * (0.5 - 0.5 * dot(normal, up)); } // the lit ground lights their shaded sides: dry soil throws a quarter of the sun back up\n#endif'); };
-    m.customProgramCacheKey = () => 'earth2' + l.kind; const mesh = new THREE.Mesh(l.geo, m); mesh.frustumCulled = false; mesh.receiveShadow = true; mesh.castShadow = false; mesh.renderOrder = -0.8; mesh.name = 'earth:' + ['ball', 'straw', 'mound'][l.kind] + li; group.add(mesh); l.mesh = mesh;
+    m.customProgramCacheKey = () => 'earth3' + l.kind; const mesh = new THREE.Mesh(l.geo, m); mesh.frustumCulled = false; mesh.receiveShadow = true; mesh.castShadow = false; mesh.renderOrder = -0.8; mesh.name = 'earth:' + ['ball', 'straw', 'mound'][l.kind] + li; group.add(mesh); l.mesh = mesh;
   });
   scene.add(group);
   let ci = 1e9, cj = 1e9, at = 0, again = 0, fresh = 0, some = false; const S = { spots: 0, ms: 0, on: true };

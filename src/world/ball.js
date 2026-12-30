@@ -8,6 +8,8 @@
 export const R = 0.11; const M = 0.43, G = 9.81, DRAG = 0.5 * 1.2 * 0.24 * Math.PI * R * R / M, BITE = 1 / (1 + 1.5), ON = []; // (a hollow ball: 2/3 m r² to turn; BITE: of the slip at a touch, what a ball that doesn't skid gives up)
 for (const [q, n] of [[0.38, 6], [0.72, 8], [0.96, 12]]) for (let i = 0; i < n; i++) ON.push([Math.cos((i + q) / n * 6.28319) * R * q, Math.sin((i + q) / n * 6.28319) * R * q]);
 
+// well inside a street's asphalt, a corner's too, clear of every curb: also the one across a street's end
+export const midStreet = (S, x, z) => { if (!S.onAsphalt(x, z, -0.5) && !S.inFillet(x, z)) return false; for (const [u, v] of [[0.6, 0], [-0.6, 0], [0, 0.6], [0, -0.6]]) if (!S.onAsphalt(x + u, z + v, 0) && !S.inFillet(x + u, z + v)) return false; const q = S.query(x, z, {}); return !q || !(q.road >= 0) || q.s > 2 && q.s < S.len[q.road] - 2; };
 export const newBall = (x, y, z, vx = 0, vy = 0, vz = 0) => ({ x, y, z, vx, vy, vz, wx: 0, wy: 0, wz: 0, still: 0, hits: 0, kick: 0, t: 0 });
 
 // a touch: n the way out (unit), e how much of the blow comes back, mu its grip
