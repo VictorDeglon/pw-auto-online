@@ -1,11 +1,12 @@
 // The ground as people have worn it, for the painter (src/nature/paint.js): each mark has its cause. P.brush(points, radius, [how much grass, how long, how well, bare dirt], { soft, rag, freq, grit, ring }).
+import { ipaiPaint } from './ipai.js';
 import { PLAZA_LAWN } from './plaza.js';
 import MAP from './parkmap.js';
 import { STANDS } from './planting.js';
 import { LOOP, SPURS } from './rail.js';
 import { CREEK } from './green.js';
 const inPark = (x, z) => x > -245 && x < -108 && z > -1235 && z < -1040;
-export function paint(P) {
+export function paint(P) { ipaiPaint(P);
   // the lawns of the plaza by the creek, watered every night and mown on Thursdays
   for (const [r, ...p] of PLAZA_LAWN) P.brush(p, r, [1, 0.1, 0.9, -1], { soft: 0.35, rag: 0.15 });
   // where feet rest: two bare strips by every table, a scuff before every bench, a black ring round the barbecues, wear at the bins
