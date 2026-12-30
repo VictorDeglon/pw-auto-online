@@ -5,22 +5,19 @@
 import { house, lit, ROOM } from './frame.js';
 import { lotLamp, binYard, hydrant, blue, bollards } from './stucco.js';
 import { landing } from './midchurch.js';
-import { shade, lawnSign, stoop } from './sidechurch.js';
+import { lawnSign, stoop } from './sidechurch.js';
 import { letters, flags } from './civic.js';
 import { vend, bin } from './strips.js';
 import { sail, swings, rider } from './parkgrounds.js';
 import { big, plate, cast, band, lid } from './midschool.js';
 import { high, climber } from './grades.js';
-import { classes, units, way } from './classrow.js';
+import { blocks, units, way } from './classrow.js';
 import { court, sandlot, fence } from './schoolyard.js';
 import { COURTS, HARE_COURTS, HARE_FIELD } from './hareland.js';
 const { PI, sin, cos, max, round } = Math, HP = PI / 2, X = (P, x) => x - P.C.x, Z = (P, z) => z - P.C.z;
 const SAND = 0xdfd2b8, BRICK = 0x9c6248, TEAL = 0x2f6a6c, WHITE = 0xe6e0d2, WOOD = 0x7b5636, BG = '#255456', FG = '#f6ecd6';
-const MS = { clad: 'stucco', col: SAND, trim: TEAL, sash: 0x36423f, base: 'k:cast', bcol: 0xb3a994, room: lit(ROOM.office), up: 0.1, h: 3.7, peel: 0.1, cl: { grime: 0.24 }, roof: { type: 'none' } }, rooms = classes({ RED: TEAL, BRICK, BG });
-const door = (x, name, fit, x0, x1, deep, o = {}) => [x, { w: 1.0, panels: 'glass', col: TEAL, walk: { name, fit, x0, x1, deep, ...o } }], pair = (x, name, fit, x0, x1, deep, o = {}) => [x, { w: 1.9, h: 2.4, col: TEAL, walk: { name, fit, x0, x1, deep, ...o } }], plain = (x, w = 1.0) => [x, { w, panels: 'two', col: TEAL }];
-const side = (P, L, n, q = [], low = 0.9) => ({ win: Array.from({ length: n }, (_, i) => high(L * (i + 0.5) / n, 2.6)).filter(o => !q.some(x => Math.abs(x - o[0]) < 2.2)), door: q.map(x => plain(x)), more() { band(P, L, q.map(x => [x, 1]), low, BRICK); for (const x of q) landing(P, x); } }), many = (n, w, k, g, fits = {}) => Array.from({ length: k }, (_, i) => [String(n + i), ...(fits[i] || [g, 'homeroom']), 0.6 + (w - 0.8) * i / k, (w - 0.8) * (i + 1) / k + 0.2]);
-// a bar of classrooms: its middle, bearing, length, depth, the rooms in front and (if it is that deep) behind
-const bar = (P, x, z, turn, w, d, R, B, o = {}) => house(P, { ...MS, h: o.h ?? 3.7, col: o.col ?? SAND, x: X(P, x), z: Z(P, z), turn, w, d, S: rooms(P, R, w, o.deep ?? Math.min(d - 0.9, 11.4)), N: B ? rooms(P, B, w, 11.4) : o.back || side(P, w, R.length * 2), E: o.E || side(P, d, d > 20 ? 4 : 2), W: o.W || side(P, d, d > 20 ? 4 : 2) }, () => { lid(P, w, d, o.h ?? 3.7, WHITE, 0.3, TEAL); units(P, (o.cool || [-w * 0.3, 0, w * 0.3]).map((q, i) => [q, (i % 2 - 0.5) * (d > 20 ? 6 : 1.6), (o.h ?? 3.7) + 0.1])); if (o.eave !== 0) shade(P, -w / 2 + 0.3, w / 2 - 0.3, d / 2, o.eave ?? 2.2, 2.74, WHITE); if (B) P.at(0, 0, 0, PI, () => shade(P, -w / 2 + 0.3, w / 2 - 0.3, d / 2, 2.2, 2.74, WHITE)); });
+const MS = { clad: 'stucco', col: SAND, trim: TEAL, sash: 0x36423f, base: 'k:cast', bcol: 0xb3a994, room: lit(ROOM.office), up: 0.1, h: 3.7, peel: 0.1, cl: { grime: 0.24 }, roof: { type: 'none' } };
+const { door, pair, plain, side, many, bar } = blocks({ MS, TEAL, BRICK, BG, WHITE });
 // a roof of folded plates on slim posts, from x0 to x1 (world), z its middle, w wide: ridges and valleys, each fold n across
 const folds = (P, x0, x1, z, w, c) => { const n = round((x1 - x0) / 3), d = (x1 - x0) / n, y = max(...[0, 0.5, 1].map(t => P.gy(X(P, x0 + (x1 - x0) * t), Z(P, z)))) + 2.75, H = 0.85, z0 = Z(P, z) - w / 2, z1 = Z(P, z) + w / 2, m = { mat: 'k:cast' }; for (let i = 0; i < n; i++) { const a = X(P, x0 + i * d), b = a + d / 2, e = a + d; for (const [p, q, s] of [[[a, y], [b, y + H], 1], [[b, y + H], [e, y], -1]]) { const mx = (p[0] + q[0]) / 2, my = (p[1] + q[1]) / 2, L = Math.hypot(q[0] - p[0], q[1] - p[1]) + 0.05; P.board([mx, my, z0], [mx, my, z1], L, 0.1, WHITE, { ...m, up: [-s * H / L, (d / 2) / L, 0] }); for (const zz of [z0, z1]) P.board([p[0], p[1] - 0.02, zz], [q[0], q[1] - 0.02, zz], 0.06, 0.2, c, { mat: 'hard', rough: 0.6, metal: 0.2, rust: 0.05 }); } }
   for (let i = 0; i <= n; i++) if (i % 2 === 0 || i === n) for (const zz of [z0 + 0.5, z1 - 0.5]) { const a = X(P, x0) + max(0.15, Math.min(n * d - 0.15, i * d)), g = P.gy(a, zz); P.box(a - 0.09, a + 0.09, g - 0.3, y + 0.05, zz - 0.09, zz + 0.09, c, { rough: 0.55, metal: 0.3, rust: 0.12 }); P.solid([a - 0.1, zz - 0.1, a + 0.1, zz - 0.1, a + 0.1, zz + 0.1, a - 0.1, zz + 0.1], g, y); } };
