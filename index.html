@@ -1155,7 +1155,7 @@ function floorIn(x, z, y) { // the level floor somebody at height y stands on: a
 // a wide corner rounded off is asphalt well past the walk's width too: left to the ground mesh it sank, up to 90 cm. (Where the land there stands over the road, it lies on the land)
 const onPaved = (x, z, m) => ROADS.onRoad(x, z, m) || ROADS.inFillet(x, z), pavedAt = (x, z, m) => { const h = builtAt(x, z); return !MESH_READY || ROADS.onRoad(x, z, m) ? h : Math.max(h, meshAt(x, z) ?? h); };
 function heightAt0(x, z) {
-  if (x > ARENA_X0) return arenaGround(x, z); // the crew-garage worlds, far east of town (src/games)
+  if (x > ARENA_X0) return arenaGround(x, z, HINT_Y); // the crew-garage worlds, far east of town (src/games)
   if (ROADS && ROADS.dcells) { const d = deckHere(x, z); if (d !== null) return d; }
   if (ROADS && onPaved(x, z, 0.2) && !ROADS.bareAt(x, z, 0.2)) { const m = medianHere(x, z); if (m !== null && (ROADS.medianAt(x, z) || !ROADS.onStreet(x, z))) return m; const h = pavedAt(x, z, 0.2) + ROAD_TOP; return m !== null && m > h ? m : h; } // (a street's own asphalt runs on under the wedge laid beside it)
   if (MESH_READY) { const g = meshAt(x, z); if (g !== null) return benchOver(x, z, g); }
@@ -10361,6 +10361,7 @@ function camRoom(p, car) { const R = _croom, x = p.x, z = p.z, y = p.y; let q; R
   if (INTERIORS && (q = INTERIORS.roomAt(x, z))) return set(q, q.fy, q.fy + q.H, inRoomOf.shop);
   if (!car) { if ((q = PHS.roomAt(x, z, y))) { R.slope = q.r.type === 'stairs' || !!q.r.floor; return set(q.r, q.fy, q.cy, inRoomOf.school); } if (GSHOPS && (q = GSHOPS.roomAt(x, z, y))) return set(q, q.y, q.y + (GSHOPS.H || 3), inRoomOf.gun); if (RANGES && (q = RANGES.roomAt(x, z, y))) return set(q, q.y, q.y + 2.7, inRoomOf.range); }
   if (!car && TOWNSIDE && (q = TOWNSIDE.roomAt(x, z, y))) { R.slope = !!q.slope; return set(q, q.lo, q.hi, inRoomOf.town); } // (a shop or a hall in a town: its C.room)
+  if (!car && GAMES.inside && GAMES.roomAt && (q = GAMES.roomAt(x, z, y))) return set(q, q.lo, q.hi, inRoomOf.town); // (a lobby in the hide and seek streets, its elevator: src/games/hide/ways.js)
   if (GARS && (q = GARS.roomAt(x, z, y))) return set(q, q.y, q.y + (GARS.H || 3), inRoomOf.garage);
   if (HOMES && HOMES.open.length && (q = HOMES.roomAt(x, z, y))) { const v = HOMES.view(q, x, z, y); R.at = q; R.slope = v.slope; return set(v.key, v.lo, v.hi, inRoomOf.home); }
   R.key = null; R.lo = -1e9; R.hi = 1e9; R.same = inRoomOf.out; R.open = true; R.door = 0.7; return car ? null : R; }
@@ -11046,7 +11047,7 @@ let GROUND_P = null, GROUND_IN = null; // (layGround)
     spawnPt: { get: () => spawnPt }, HOSPITAL: { get: () => HOSPITAL }, SHERIFF: { get: () => SHERIFF },
     online: { get: () => online }, garage: { get: () => GARAGE, set: g => { GARAGE = g; } }, garageOpen: { get: () => garageOpen }, openGarage: { value: () => openGarage() },
   });
-  Object.assign(ctx, { projs, selectWeapon, playerShoot, polys, SKY, NATURE, sky, setKit: SETKIT }); Object.defineProperties(ctx, { AC: { get: () => AC }, master: { get: () => master } }); // for src/games
+  Object.assign(ctx, { projs, selectWeapon, playerShoot, polys, SKY, NATURE, sky, setKit: SETKIT, ROOMS, townSound }); Object.defineProperties(ctx, { AC: { get: () => AC }, master: { get: () => master } }); // for src/games
   initPolice(); initStory(); initExtras(); SHELL.achSub();
   initAirports(scene, THREE); GANG.init();
   GAMES.init(); // crew garages in Poway, and their worlds when you go in (src/games)
