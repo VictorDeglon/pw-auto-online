@@ -364,6 +364,9 @@ horizon line, not in leather, wood, badges or emoji.
   - signs face the traffic they're for; each face has had its own years in the sun (a little faded, dusty, streaked under its
     bolts); at night sign faces and lane lines shine back in your own headlights, as sheeting and glass beads do, and in nobody else's
   - red curbs before stops, at hydrants and at signals
+  - **Retaining walls** (`src/world/retain.js`): earth never stands steeper than about fifty degrees beside a street. Where two roads run too close together for a bank, a wall holds the
+    upper one: tall ones and those along big roads are precast concrete panels with fine ribs, straight joints and rain streaks from the top; low ones by the houses are split-faced block, tan or sand,
+    in running bond. Each has a poured coping level with what is behind it, and a galvanised pipe railing 1.05 m high wherever a walk runs along the top
   - a wheelchair ramp in the middle of every town corner with room for one: 1 in 10 down to the gutter, flared sides, a pad
     of raised domes at its foot (yellow on most, brick red on some, none on the oldest)
   - curbs are poured as the San Diego regional standard drawings have them (G-2, G-3): 15 cm high, the face leaning back a third

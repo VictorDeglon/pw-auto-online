@@ -28,6 +28,7 @@
 
 import { narrow, TAPER, warped } from './lanes.js';
 import { even } from './towns/coast/evengrade.js'; // (the line that bends least)
+import { retain, railing } from './retain.js';
 const hyp = (a, b) => Math.sqrt(a * a + b * b); // (Math.hypot is ten times the work for the same number)
 
 const CELL = 4;      // raster cell (m); the raster only decides WHICH road a point belongs to, distances are exact. Where two roads' asphalt
@@ -917,6 +918,8 @@ export class RoadSurface {
   apronRings(ri) { const sw = this.sw[ri], t = this.roads[ri][1]; return this.curb[ri] ? (this.shelf ? [0, 1.5, 3.5, 6.5] : APRON_C) : t === 6 ? [0, sw + 0.2, sw + 1.2, sw + 3] : [0, sw + 0.3, sw + 1.5, sw + 4, sw + 8]; }
   apronEdge(ri, s) { const w2 = s === undefined ? this.roads[ri][2] / 2 : this.hw(ri, s); return this.curb[ri] ? w2 + this.sw[ri] - 0.05 : w2 - 0.1; }
   hasApron(ri) { const t = this.roads[ri][1]; return t >= 0 && t <= 6; }
+  retain(rows, under, ri, top) { return retain(rows, under, (x, z) => { const q = this.query(x, z, this._qr || (this._qr = {})); return !!q && q.road !== ri && this.hasApron(q.road) && q.d < this.hw(q.road, q.s) + this.sw[q.road] + 0.6; }, this.curb[ri] ? top : null); } // (where a strip is too steep to be one)
+  railing(rows, wall, run, rail) { return railing(rows, wall, run, rail); }
   apronY(k, n, b, m, curb) { // ring k of n: b the built surface there, m the terrain mesh (null: none)
     if (b === null || b === undefined) return m; if (k === 0) return b + (curb ? 0.055 : 0.01); if (m === null || m === undefined) return b;
     return k === n - 1 || (!this.shelf && b <= m + 0.1) ? m - 0.5 : b; // well under, not just: a shallow crossing is a band where the two fight

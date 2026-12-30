@@ -644,7 +644,7 @@ import { createSF } from './src/sf.js'; // the Sketchfab models: catalogue, load
 import { createSfPlacer } from './src/world/sfplace.js'; // ...and where the street furniture, park things and people at work go
 import * as BGU from 'three/addons/utils/BufferGeometryUtils.js';
 import { createStreams } from './src/world/streams.js';
-import { buildBridges } from './src/world/bridges.js';
+import { buildBridges } from './src/world/bridges.js'; import { bridgeMaterial } from './src/world/bridgeconcrete.js'; import { dressWall } from './src/world/retain.js';
 import * as PHS from './src/campus/index.js'; // PHS: Poway High School (plans, buildings, rooms, grounds)
 import { createSetKit } from './src/world/setkit.js';
 import { createGarages, GAR } from './src/garage.js';
@@ -2306,18 +2306,30 @@ function* apron(ch, p, off, sg, ri, RS = ROADS) { // (a few rows at a time) (RS:
   // its two ends, where it stands clear of the land: a last row a metre on, in the ground (straight down where that metre is paved), or you look in under it from the side
   if (core && rows.length > 1) for (const e of [0, 1]) { const v = rows[e ? rows.length - 1 : 0], w = rows[e ? rows.length - 2 : 1], l = Math.hypot(v[0][0] - w[0][0], v[0][2] - w[0][2]); if (l < 0.02 || !v.some(q => q[1] - (under(q[0], q[2]) ?? q[1]) > 0.2)) continue; const dx = (v[0][0] - w[0][0]) / l, dz = (v[0][2] - w[0][2]) / l;
     const c = v.map(q => { let x = q[0] + dx, z = q[2] + dz; if (ROADS.onRoad(x, z, 0.3)) { x = q[0]; z = q[2]; } return [x, Math.min(q[1], (under(x, z) ?? q[1]) - 0.3), z]; }); if (e) rows.push(c); else rows.unshift(c); }
+  const all = rows; for (const { rows, wall } of (core && RS.retain && RS.retain(all, under, ri, builtAt)) || [{ rows: all, wall: null }]) { const K = rows[0].length, held = k => !!wall && (k === wall.cap || k === wall.face), block = !!wall && wall.tall < 4.2 && RS.roads[ri][1] > 2, tone = block ? 1 + ri % 3 : 0, high = wall ? wall.face + (wall.face > wall.cap ? 0 : 1) : 0, run = [1]; if (wall) for (let i = 1; i < rows.length; i++) run.push(run[i - 1] + Math.hypot(rows[i][high][0] - rows[i - 1][high][0], rows[i][high][2] - rows[i - 1][high][2])); /* (too steep to stand: held up by a wall, src/world/retain.js) */ yield;
   if (ch.banks && ch.banks.list) ch.banks.add(rows);
   { const S = rows.map(r => r.map(() => [0, 0, 0])), add = (s, a, b, c) => { const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2]; let x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx; if (y < 0) { x = -x; y = -y; z = -z; } for (const q of s) { q[0] += x; q[1] += y; q[2] += z; } }; // each corner's slope: the mean of the faces round it
-    for (let i = 0; i < rows.length - 1; i++) for (let k = 0; k < K - 1; k++) { const s = [S[i][k], S[i + 1][k], S[i + 1][k + 1], S[i][k + 1]]; add([s[0], s[1], s[2]], rows[i][k], rows[i + 1][k], rows[i + 1][k + 1]); add([s[0], s[2], s[3]], rows[i][k], rows[i + 1][k + 1], rows[i][k + 1]); }
+    for (let i = 0; i < rows.length - 1; i++) for (let k = 0; k < K - 1; k++) { if (held(k)) continue; const s = [S[i][k], S[i + 1][k], S[i + 1][k + 1], S[i][k + 1]]; add([s[0], s[1], s[2]], rows[i][k], rows[i + 1][k], rows[i + 1][k + 1]); add([s[0], s[2], s[3]], rows[i][k], rows[i + 1][k + 1], rows[i][k + 1]); }
     for (let i = 0; i < rows.length; i++) for (let k = 0; k < K; k++) { const q = S[i][k], l = Math.hypot(q[0], q[1], q[2]), v = rows[i][k]; if (l > 1e-9) v.n = [q[0] / l, q[1] / l, q[2] / l]; else if (!v.n) v.n = [0, 1, 0];
       if (RS !== ROADS && k > 0 && OUTER.slopeAt(v[0], v[2], _apN)) v.n = k > 1 ? [_apN[0], _apN[1], _apN[2]] : [(v.n[0] + _apN[0]) / 2, (v.n[1] + _apN[1]) / 2, (v.n[2] + _apN[2]) / 2]; } } // (outside Poway: lit as the ground it runs into, so where one dips under the other nothing shows)
   for (let i = 0; i < rows.length - 1; i++) for (let k = 0; k < K - 1; k++) {
     const a = rows[i][k], b = rows[i + 1][k], c = rows[i + 1][k + 1], d = rows[i][k + 1];
+    if (held(k)) { let gb = ch.apron.get('wall'); if (!gb) ch.apron.set('wall', gb = new GB(true)); wallQuad(gb, a, b, c, d, k === wall.cap ? 5 : block ? 9 : 1, tone, rows[i][high][1], rows[i + 1][high][1], run[i], run[i + 1]); continue; }
     const ua = groundUV(a[0], a[2]), ub = groundUV(b[0], b[2]), uc = groundUV(c[0], c[2]), ud = groundUV(d[0], d[2]);
     if (ua[0] !== ub[0] || ua[0] !== uc[0] || ua[0] !== ud[0]) continue; // the rare quad across two photo atlases
     let gb = ch.apron.get(ua[0]); if (!gb) ch.apron.set(ua[0], gb = new GB(true));
     triSoft(gb, a, b, c, [ua[1], ua[2]], [ub[1], ub[2]], [uc[1], uc[2]]); triSoft(gb, a, c, d, [ua[1], ua[2]], [uc[1], uc[2]], [ud[1], ud[2]]);
   }
+  if (wall && !wall.hidden) { const R = RS.railing(rows, wall, run, curb && wall.cap < wall.face), gb = ch.apron.get('wall'); if (gb) for (const [a, b, c, d, n, la, lb] of R.quads) wallQuad(gb, a, b, c, d, 8, 4, a[1], b[1], la, lb, n); yield; // (a walk above a drop has a railing)
+    for (const [x0, z0, x1, z1, base, top] of R.spans) { const k = Math.round(x0 * 4) + ',' + Math.round(z0 * 4), l = Math.hypot(x1 - x0, z1 - z0) || 1, nx = -(z1 - z0) / l * 0.05, nz = (x1 - x0) / l * 0.05; if (RS === ROADS) { if (RAILED.has(k)) continue; RAILED.add(k); } const at = addPoly([x0 + nx, z0 + nz, x1 + nx, z1 + nz, x1 - nx, z1 - nz, x0 - nx, z0 - nz], base, top); if (at >= 0) polys[at].wall = 1; } } // (once, however often its street is drawn again; an outer tile's go with the tile)
+  }
+}
+const RAILED = new Set(); // (the walls that stop you already)
+// one panel of a retaining wall's face or coping between two rows of a strip (src/world/retain.js), flat. Texture coordinates: the kind (bridgeconcrete.js) and metres below the
+// top (ha, hb: its height at either row); colour: metres along the wall (la, lb) and its tone: dressWall makes of it what the material reads
+function wallQuad(gb, a, b, c, d, kind, tone, ha, hb, la, lb, n = null) {
+  for (const [p, q, r, hp, hq, hr, lp, lq, lr] of [[a, b, c, ha, hb, hb, la, lb, lb], [a, c, d, ha, hb, ha, la, lb, la]]) { const ux = q[0] - p[0], uy = q[1] - p[1], uz = q[2] - p[2], vx = r[0] - p[0], vy = r[1] - p[1], vz = r[2] - p[2], x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx, l = Math.hypot(x, y, z); if (l < 1e-5) continue; const f = ((n ? x * n[0] + y * n[1] + z * n[2] : y) < 0 ? -1 : 1) / l; // (it leans back a little: its outside is its upper side; n: or say which)
+    const V = [[p, hp, lp], ...(f < 0 ? [[r, hr, lr], [q, hq, lq]] : [[q, hq, lq], [r, hr, lr]])], C = V.map(v => ({ r: v[2], g: tone, b: 0 })), U = V.map(v => [kind, Math.max(0, v[1] - v[0][1])]); tri(gb, V[0][0], V[1][0], V[2][0], C[0], C[1], C[2], U[0], U[1], U[2], x * f, y * f, z * f); }
 }
 // a trodden way along p: a shallow trough with a low bank at each side that sinks into the ground (treadAt, src/world/trails.js)
 function treadRibbon(gb, p, hw, off, seed, col) {
@@ -4663,7 +4675,7 @@ function* meshChunkSteps(ch, grp, out) { // one mesh per step (the outer tiles s
   for (const [key, mat, sh] of [['roofC', M.roofClay, true], ['roofT', M.roofTile || M.roofClay, true], ['roofB', M.roofBitumen || M.roofFlat, true], ['roofS', M.roofShingle, true], ['roofF', M.roofFlat, true], ['side', M.side, false], ['road', M.road, false], ['line', M.line, false], ['pool', M.pool, false], ['poolWall', M.poolWall, false], ['coping', M.coping, false]]) {
     const m = yield* ch[key].meshSteps(mat, sh, out.free); if (m) { m.name = 'chunk:' + key; /* (for the checks: tools/worldcheck) */ if (key === 'line' && mat.transparent) m.renderOrder = -1; /* (the paint before anything else you can see through) */ if (key[0] === 'r' && key[1] === 'o' && key !== 'road') { bld(m); ch[key] = null; yield; continue; } if (LOD_KEYS.has(key)) { m.userData.lod = LOD_FINE_KEYS.has(key) ? 2 : 1; lod.push(m); } grp.add(m); } ch[key] = null; yield;
   }
-  for (const [gi, gb] of ch.apron) { const m = yield* gb.meshSteps(M.terrain[gi] || M.outer, false, out.free); if (m) { m.receiveShadow = true; m.name = 'apron'; grp.add(m); } } ch.apron = null; // (an outer tile dresses them in its own ground: src/world/outer.js)
+  for (const [gi, gb] of ch.apron) { if (gi === 'wall') { const m = yield* gb.meshSteps(M.retain || (M.retain = bridgeMaterial(THREE, SURF && SURF.T || {})), true, out.free); if (m) { dressWall(THREE, m.geometry); m.receiveShadow = true; m.name = 'retain'; grp.add(m); } continue; } const m = yield* gb.meshSteps(M.terrain[gi] || M.outer, false, out.free); if (m) { m.receiveShadow = true; m.name = 'apron'; grp.add(m); } } ch.apron = null; // (an outer tile dresses them in its own ground: src/world/outer.js)
   if (SURF) for (const [key, mat] of [['lip', SURF.lip], ['trail', SURF.trail], ['path', SURF.path], ['verge', SURF.verge], ['wood', SURF.wood]]) { const m = yield* ch[key].meshSteps(mat, key !== 'trail' && key !== 'path' && key !== 'verge' && key !== 'lip', out.free); if (m) { m.name = 'chunk:' + key; m.receiveShadow = true; if (key === 'verge') m.renderOrder = -0.9; /* (after the paint it lies over, before the stones on it: src/nature/earth.js) */ grp.add(m); } ch[key] = null; }
   for (const [gi, gb] of ch.roofGs) { const mat = M.terrain[gi]; bld(yield* gb.meshSteps(mat ? new THREE.MeshStandardMaterial({ map: mat.map, roughness: 0.95 }) : M.roofShingle, true, out.free)); }
   ch.wall = null; ch.roofGs = null;
