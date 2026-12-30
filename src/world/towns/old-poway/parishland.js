@@ -9,7 +9,7 @@ export const into = (A, x, z) => { const a = x - A.x, b = z - A.z, c = Math.cos(
 export const out = (A, u, v) => { const c = Math.cos(A.t), s = Math.sin(A.t); return [A.x + u * c + v * s, A.z - u * s + v * c]; };
 const past = (u, v, a, b, c, d) => hyp(max(a - u, u - b, 0), max(c - v, v - d, 0));
 // [whose metres, u0, u1, v0, v1, level, how far round it is level, up the bank, down the bank]
-const SHELF = [[PAR, -21, 18.5, -29, 46, PAR.y, 10, 0.85, 0.6], [PAR, -13, 20, 46, 61, PAR.y - 0.1, 5, 0.8, 0.6], [WING, -30, 31, -14, 2, WING.y, 4, 0.7, 1.6], [HALL, -16.5, 12.6, -23, 8, HALL.y, 6, 0.7, 0.6], [HALL, -7, 5, 8, 20.6, HALL.y, 3.4, 0.7, 0.8]];
+const SHELF = [[PAR, -21, 18.5, -29, 46, PAR.y, 10, 0.85, 0.6], [PAR, -13, 20, 46, 61, PAR.y - 0.1, 5, 0.8, 0.6], [WING, -30, 31, -14, 2, WING.y, 4, 0.7, 1.6], [HALL, -16.5, 12.6, -23, 8, HALL.y, 5, 0.7, 0.8], [HALL, -7, 5, 8, 20.6, HALL.y, 3.4, 0.7, 0.8]];
 export const parishLand = { box: [0, -2352, 232, -2160],
   h(x, z, h) { for (const [A, a, b, c, d, y, m, up, dn] of SHELF) { const [u, v] = into(A, x, z), s = max(0, past(u, v, a, b, c, d) - m); h = min(y + s * up, max(y - s * dn, h)); } return h; },
   own(x, z) { let w = 0; for (const [A, a, b, c, d] of SHELF) { const [u, v] = into(A, x, z); w = max(w, 1 - max(0, min(1, (past(u, v, a, b, c, d) - 3) / 3))); } return w; } }; // (the street's own shelf must not climb into a room)
