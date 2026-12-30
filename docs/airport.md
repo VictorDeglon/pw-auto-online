@@ -205,6 +205,7 @@ Cars have dripped oil in their stalls.
 - `node tools/world/airport/tradecheck.mjs`, a few seconds: buys everything at every counter, sits in every seat and gets up again, tries every machine.
 - `node tools/world/airport/guardcheck.mjs`, half a minute: plays security at each checkpoint: ticket, tray, arch, crew's entrance, throws seen and unseen, the chase.
 - `tools/world/airport/fill.py` (part of `furnish.py`): puts the set into the halls and keeps a free way to every room and gate.
+- `node tools/world/airport/reach.mjs RAW.bin...`, half a minute (RAW: from `ground.mjs`): everything that stands reaches down to the land the game draws round it.
 - `node tools/world/airport/ground.mjs` and `groundcheck.mjs`: the game's own ground, streets and decks round the airport against ours.
 - `node tools/world/airport/check.mjs --build --heavy --faces '^t1b$'`: what takes the triangles in one part.
 - `python3 tools/world/airport/wear.py` (after `terminals.py`): where the floors are trodden and stained; `node tools/world/airport/folk.mjs`: the lighter crowd.
@@ -213,7 +214,7 @@ Cars have dripped oil in their stalls.
 
 ## Not finished
 
-- Not yet seen in the running game. What ties it in: `src/world/towns/index.js` (the town, its roads' heights, where a deck has no barrier, a hall's lamps), `outer.js`, `bridges.js`, `coast/hookup.js` (the field's ground) and `index.html`.
+- Seen in the running game: Terminal 1's forecourt by day only. What ties it in: `src/world/towns/index.js` (the town, its roads' heights, where a deck has no barrier, a hall's lamps), `outer.js`, `bridges.js`, `coast/hookup.js` (the field's ground) and `index.html`.
 - Not built: the solar roofs over the economy lot and Terminal 2's lots (the game itself paves, stripes and fills those lots).
 - Left by the ground check: before Terminal 2 the curb is 28 cm high for some ten metres round -15775, 25251, where 15 is meant. Edges of the streets' walks run up to a metre or two
   under the floors of Terminal 2 and the garages, out of sight.
