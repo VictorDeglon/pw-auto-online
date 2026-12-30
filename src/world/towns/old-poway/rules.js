@@ -15,7 +15,7 @@ import { CARPARKS, APRONS } from './carparks.js';
 import { DEALYARD } from './dealers.js';
 import ROADLOT from './roadlots.js'; // outlines of the map that are built on as they are
 import TRACED from './traced.js'; // and those it lacks
-import { NIGHT_MINE, HILL_MINE, NIGHT_STAND } from './nightland.js'; import { PARISH_MINE, PARISH_STAND } from './parishland.js'; import { MID_MINE, MID_STAND, ELE_MINE, ELE_STAND } from './schoolland.js'; import { OAK_MINE, OAK_STAND, COT_MINE, COT_STAND } from './churchland.js';
+import { NIGHT_MINE, HILL_MINE, NIGHT_STAND } from './nightland.js'; import { PARISH_MINE, PARISH_STAND } from './parishland.js'; import { MID_MINE, MID_STAND, ELE_MINE, ELE_STAND } from './schoolland.js'; import { OAK_MINE, OAK_STAND, COT_MINE, COT_STAND } from './churchland.js'; import { YARD_STAND } from './stoneyard.js';
 const box = (x0, x1, z0, z1) => [x0, z0, x1, z0, x1, z1, x0, z1];
 const turned = (cx, cz, t, x0, x1, z0, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]].flatMap(([x, z]) => [cx + x * Math.cos(t) + z * Math.sin(t), cz - x * Math.sin(t) + z * Math.cos(t)]);
 const front = (p, q, d, w = 2.2) => { const L = Math.hypot(q[0] - p[0], q[1] - p[1]), nx = -(q[1] - p[1]) / L, nz = (q[0] - p[0]) / L; return [p[0] + nx * w, p[1] + nz * w, q[0] + nx * w, q[1] + nz * w, q[0] - nx * d, q[1] - nz * d, p[0] - nx * d, p[1] - nz * d]; }; // a row of shops from p to q, d deep, with its walk
@@ -42,7 +42,7 @@ export const skip = (flat, x, z) => { const m = MINE.find(m => Math.abs(m[0] - x
 
 // ---- what stands there: nobody parks in it, nothing grows through it
 export const STAND = [
-  ...[...NIGHT_STAND, ...MID_STAND, ...ELE_STAND, ...OAK_STAND, ...COT_STAND].map(q => box(...q)), ...PARISH_STAND,
+  ...[...NIGHT_STAND, ...MID_STAND, ...ELE_STAND, ...OAK_STAND, ...COT_STAND].map(q => box(...q)), ...YARD_STAND, ...PARISH_STAND,
   ...PLAZA_LAND, ...PARK_LAND, ...BALL_LAND,
   ...DEALYARD,
   box(-503, -481, -39, -25), box(-47.5, -27, -100.5, -62), box(1016.5, 1075.5, 187, 212), box(1121, 1155, 466, 487), box(1319, 1339.5, 436, 471), box(1339.5, 1369.5, 441.5, 466), // the side streets'
