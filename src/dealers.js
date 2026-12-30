@@ -4,7 +4,7 @@
 // searched, with the real car's own numbers (src/carphys.js via carBase): upgrades (src/carmods.js) multiply those, so a
 // better car gets more out of the same upgrade.
 //   const DL = createDealers(H)   DL.setup()   DL.openAt(D)   DL.close()   DL.open   DL.target (what the camera circles)
-//   H: { THREE, scene, CAR, TUNE, buildCar, carBase, releaseCar(m), sfCars(), sfGet(id), sfLoad(id), sfReady, boatModel, boatKinds(), ll, site, heightAt, addPoly, addInteract, canvasTex, clearPlants(poly),
+//   H: { THREE, scene, CAR, TUNE, buildCar, carBase, releaseCar(m), sfCars(), sfGet(id), sfLoad(id), sfReady, boatModel, boatKinds(), ll, site, heightAt, addPoly, addInteract, canvasTex, clearPlants(poly), lots() (the towns' own, see yard),
 //        person(x, z, rot, i), money(), spend(n), addCar(listing, spot), addBoat(listing, D), notify, sfx, opened(), closed() }
 import { hang } from './world/signboard.js';
 import { CLS } from './world/signkit.js';
@@ -94,9 +94,15 @@ export function createDealers(H) {
     H.person(sales.x, sales.z, Math.atan2(W.dx, W.dz), idx + 10); H.addInteract({ x: sales.x, z: sales.z, r: 3.6, label: () => `<b>${name}</b>: buy a boat`, onUse: () => openAt(Dl) });
     dealers.push(Dl);
   }
+  // a town's own car lot, whose building, yard and turntable the town draws (townDealers in src/world/towns/index.js): somebody to buy from. q: { name, at: [x, z, turn], pad: [x, z], exit: [x, z, turn] }, a turn r faces (sin r, cos r)
+  function yard(q, i) {
+    const [x, z, r] = q.at, [px, pz] = q.pad, [ex, ez, er] = q.exit, Dl = { name: q.name, kind: 'car', x, z, pad: { x: px, z: pz, y: H.heightAt(px, pz) + 0.05, rot: r - 0.8 }, exit: { x: ex, z: ez, rot: er } };
+    H.person(x, z, r, i + 20); H.addInteract({ x, z, r: 3.4, label: () => `<b>${q.name}</b>: buy a car`, onUse: () => openAt(Dl) }); dealers.push(Dl);
+  }
   function setup() {
+    const own = H.lots ? H.lots() : []; own.forEach(yard);
     LOTS.forEach(([name, lat, lon, kind], i) => {
-      const p = H.ll(lat, lon); if (!p) return;
+      const p = H.ll(lat, lon); if (!p || kind === 'car' && own.some(q => Math.hypot(q.at[0] - p.x, q.at[1] - p.z) < 900)) return; // (a town with real lots of its own needs no made-up one)
       if (kind === 'boat') return marina(name, p.x, p.z, i);
       const s = H.site(p.x, p.z, e => e.t >= 1 && e.t <= 4, [0, 60, 120, 200, 300, 420, 560, 700, 780, 860, 940, 1020, 1100, 1200, 1300, 1450, 1600], 11, 21); if (s) carLot(name, s, i); else console.warn('[dealers] no room for', name);
     });

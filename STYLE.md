@@ -407,6 +407,14 @@ horizon line, not in leather, wood, badges or emoji.
   - about a quarter of the houses are badly kept, a quarter look new, the rest are in between.
   - nothing in the game is a stand-in and nothing is factory-new: every surface is modelled, then aged by what happens to
     it (feet, hands, chairs, water, sun, roots), and the plants have moved in where a real one would let them
+- **Bare ground is modelled, not only painted** (`src/nature/earth.js`): clods, crumbs, pebbles, broken stone, dead straw, a gopher's mound, a squirrel's burrow, within twenty
+  metres of you, in the soil's own colour and sunk into it: nothing lies on the dirt as on a table, and no piece is round and dark like a berry; its shaded side takes light from the ground.
+  They gather where the ground's own pattern has clods or stones, thin out under grass, and leave paving, lawns and floors clean.
+- **A road without a curb ends in crumbs, never on a line**: its broken edge, crushed rock with a few stones thrown back on the asphalt, that rock thinning into the soil's own colour, then
+  dirt and straw. The asphalt itself stays flat.
+- **Open land has its small shapes** (`src/world/landforms.js`): low mounds with stony ground between, cattle steps along a grassy slope, an old slip with its broken edge and toe, a wash's
+  gravel bar, fill tipped at the edge of town. They only rise from the land, run into it without a seam, carry feet and wheels as drawn, and keep off roads, trails and lots. Grass
+  stands short where it is trodden and not at all on gravel or tipped earth.
 - **No ruled lines in the ground** (`src/campus/grounds.js`, `SURF.trail` in `src/world/surfaces.js`): where two soft things meet (lawn, bark, bare soil, clay) the line wanders
   by up to 40 cm, in slow bends with small bites out of them. Only what is poured keeps a straight edge, and even there turf and bark lie over it by a hand, the turf goes thin and dry
   before it ends, and soil thins out over the slab for about a metre. Beds, dirt drives and planted medians are eaten into along their outline in the same way.

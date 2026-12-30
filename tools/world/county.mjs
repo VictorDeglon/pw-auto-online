@@ -5,14 +5,14 @@
 //   C.land(x, z)   the natural ground (index.html terrainAt: the core's own inside its photo, the tiles' posts beyond)
 //   await C.roads()   the core's own road surface (src/world/roadsurface.js), as the game builds it: ten seconds more. profileAt(road, metres along, C.land) is a road's height
 //   C.tiles  Map 'i_j' -> { h (posts), x: the copies of neighbours' streets, [class, width, points, mark] }   C.sea  the sea's height   C.core  poway-data.js
-import { readFileSync, readdirSync, mkdtempSync, cpSync, rmSync, writeFileSync } from 'node:fs';
+import { readFileSync, readdirSync, symlinkSync, mkdtempSync, cpSync, rmSync, writeFileSync } from 'node:fs';
 import { gunzipSync, inflateSync } from 'node:zlib';
 import { tmpdir } from 'node:os';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..'), T = 2000, HN = 65, HC = 31.25, RELIEF = 1.12;
 // the game's modules are .js without a package.json: a copy with one lets Node load them
-export function gameModules() { const TMP = mkdtempSync(join(tmpdir(), 'county-')); process.on('exit', () => rmSync(TMP, { recursive: true, force: true })); cpSync(ROOT + '/src', TMP + '/src', { recursive: true }); writeFileSync(TMP + '/package.json', '{"type":"module"}'); return f => import(pathToFileURL(join(TMP, f)).href); }
+export function gameModules() { const TMP = mkdtempSync(join(tmpdir(), 'county-')); process.on('exit', () => rmSync(TMP, { recursive: true, force: true })); cpSync(ROOT + '/src', TMP + '/src', { recursive: true }); symlinkSync(ROOT + '/data', TMP + '/data'); /* (a town's file reads its own data) */ writeFileSync(TMP + '/package.json', '{"type":"module"}'); return f => import(pathToFileURL(join(TMP, f)).href); }
 export const core = () => { const s = readFileSync(ROOT + '/poway-data.js', 'utf8'); return JSON.parse(s.slice(s.indexOf('{'), s.lastIndexOf('}') + 1)); };
 // the core's streets as index.html lays them out: the houses, drives and walks between the towns (data/corefill.json, data/infill.json) put in first, for a road widens only as far as the buildings along it allow; then every road's lanes
 export async function layLanes(D, load) { const json = f => JSON.parse(readFileSync(ROOT + f, 'utf8')), { applyLanes, densityOf } = await load('src/world/lanes.js'), { roadFitter } = await load('src/world/roadwidth.js'), IN = await load('src/world/infill.js'), J = json('/data/infill.json'); IN.fillCore(D, json('/data/corefill.json'), J); return applyLanes(D, IN.infillRoads(json('/data/roads.json'), J), { clear: roadFitter(D.buildings).clear, density: densityOf(D.buildings) }); }

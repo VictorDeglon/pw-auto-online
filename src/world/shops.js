@@ -17,7 +17,7 @@
 //   bay: { name, cat, B, w (wall), c (centre along it), width, base, top, gh (glass height), gw, dc, dw (door centre and
 //          width along the wall), depth (into the building), x, z (in front of its door) }   B.shopHoles: the openings
 //   SHOPS.paintedGlass(bay, show): the painted room on the glass on or off (src/world/interiors.js opens the real one)
-import { STANDS, standsIn } from './stands.js';
+import { STANDS, standsIn } from './stands.js'; import { outdoors } from './outspots.js';
 import { parodyName, brandSheet } from './plazas/brands.js';
 import { createShopSigns, styleOf } from './shopsigns.js'; import { hash2 } from './signkit.js'; import { blockAt } from './streetsigns.js';
 export const PLAZA_CENTER = { x: -4300, z: -2350 };
@@ -279,7 +279,7 @@ export function buildShops(o) {
       const out = cat ? cat.out : [], wd = w.nx, sgn = dc > c ? -1 : 1;
       if (out.includes('patio') && width >= 7) { for (let k = 0; k <= 4; k++) { const tt = c - width / 2 + 0.3 + k * (width - 0.6) / 4; box(B.prop, w, tt, 3.45, base + 0.45, 0.05, 0.9, 0.05, DARK); } box(B.prop, w, c, 3.45, base + 0.88, width - 0.6, 0.04, 0.04, DARK); box(B.prop, w, c, 3.45, base + 0.5, width - 0.6, 0.03, 0.03, DARK); } // the patio's rail
       if (out.includes('pole')) { const tt = dc + sgn * (dw / 2 + 0.35); box(B.prop, w, tt, 0.18, base + 1.9, 0.16, 0.9, 0.16, WHITE); for (let k = 0; k < 4; k++) box(B.prop, w, tt, 0.27, base + 1.55 + k * 0.22, 0.17, 0.08, 0.02, k % 2 ? [0.1, 0.25, 0.65] : [0.75, 0.08, 0.08]); box(B.prop, w, tt, 0.18, base + 2.4, 0.2, 0.1, 0.2, ALU); box(B.prop, w, tt, 0.18, base + 1.4, 0.2, 0.1, 0.2, ALU); }
-      if (out.includes('atm')) { const tt = c + (dc > c ? -1 : 1) * Math.min(gw / 2 - 0.6, 2.2); box(B.prop, w, tt, 0.18, base + 1.15, 0.9, 1.5, 0.3, [0.26, 0.28, 0.3]); panel(B.light, w, tt, 0.34, base + 1.45, 0.35, 0.25, null, [0.35, 0.65, 1]); box(B.prop, w, tt, 0.36, base + 1.1, 0.5, 0.12, 0.08, DARK); box(B.prop, w, tt, 0.25, base + 2.05, 1.1, 0.3, 0.45, rgb(bg)); }
+      if (out.includes('atm')) { const tt = c + (dc > c ? -1 : 1) * Math.min(gw / 2 - 0.6, 2.2); if (!b.put) (b.spots ||= []).push(outdoors('atm', w.ax + w.ux * tt + w.nx * 0.34, base, w.az + w.uz * tt + w.nz * 0.34)); box(B.prop, w, tt, 0.18, base + 1.15, 0.9, 1.5, 0.3, [0.26, 0.28, 0.3]); panel(B.light, w, tt, 0.34, base + 1.45, 0.35, 0.25, null, [0.35, 0.65, 1]); box(B.prop, w, tt, 0.36, base + 1.1, 0.5, 0.12, 0.08, DARK); box(B.prop, w, tt, 0.25, base + 2.05, 1.1, 0.3, 0.45, rgb(bg)); }
       if (out.includes('produce')) for (let k = 0; k < 3; k++) { const tt = c + sgn * (1.6 + k * 1.1); if (Math.abs(tt - dc) < 1.2) continue; box(B.prop, w, tt, 0.9, base + 0.4, 0.9, 0.8, 0.7, WOOD); box(B.prop, w, tt, 0.9, base + 0.84, 0.85, 0.1, 0.65, [[0.85, 0.15, 0.1], [0.95, 0.65, 0.1], [0.35, 0.6, 0.15]][k]); }
       if (o.things && !b.put) { b.put = true; b.out = out; o.things(b); } // tables, trolleys, bins, planters, boards: real models (src/world/streetplan.js)
       close(Bd, m);
