@@ -5,7 +5,7 @@
 //   upper(up, ctx)          the zones of the floor above, for plan.js
 //   flight(K, L, st)        builds the stair in the ground floor's room;   rails(K, L, A, rise) the rail round the well in the upper one's
 //   stepAt(st, x, z)        how high you stand there on the flight, or null
-import { planHome, OUT, IN } from './plan.js';
+import { planHome, footing, OUT, IN } from './plan.js';
 import { skin as S } from '../roommat.js';
 const WIDE = 0.92, TREAD = 0.26, LAND = 1.15, HALL = 1.08, HEAD = 2.02, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const inP = (P, u, w) => { let c = false; for (let i = 0, n = P.length, j = n - 1; i < n; j = i++) { const a = P[i], b = P[j]; if ((a[1] > w) !== (b[1] > w) && u < (b[0] - a[0]) * (w - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
@@ -29,11 +29,14 @@ export function* stairOf(A, H, q0, FL) {
         const v2 = v1 + e * HALL; for (const [t, v] of [[head + d * LAND, v2], [head + d * LAND, f], [head, v2], [well, v2], [well, f], [(head + well) / 2, v2], [(head + well) / 2, f]]) if (ok && !up(t, v + (v === f ? e * 0.02 : e * 0.12))) ok = false; if (!ok) continue;
         let g = 0; const tm = (head + well) / 2; while (g < 12 && up(tm, w.c - e * (g + 0.05))) g += 0.1; if (w.out && g > 0.15) { /* the upper storey hangs over: a wall stands there upstairs too */ } if (g > 0.25 && g < 2.55) continue;
         const F = X(foot, (f + v1) / 2), far = Math.hypot(F[0] - door.x, F[1] - door.z); C.push({ s: KIND[A.rooms[room].kind] - far * 0.16 + (w.out ? 0 : 0.35) - (g > 0.25 ? 0.4 : 0), ax, foot, head, d, v0: f, v1, e, c: w.c, wellAt: well, room, g, n, rise, run }); } } } }
-  C.sort((a, b) => b.s - a.s); let best = null, bv = -1e9, tried = 0; const near = []; for (const c of C) { if (tried >= 14 || bv > 10 && tried > 5) break; if (near.some(o => o.room === c.room && o.c === c.c && o.d === c.d && Math.abs(o.foot - c.foot) < 0.55)) continue; near.push(c); tried++; if (tried % 2) yield;
+  C.sort((a, b) => b.s - a.s); let best = null, bv = -1e9, tried = 0, shut = 0;
+  // (with the flight there, one still gets from every door of its room to every other, and to its foot: a rail's end can close the way round a corner)
+  const past = c => { const a = Math.min(c.foot, c.head), b = Math.max(c.foot, c.head), v = c.v1 + c.e * 0.02, p = Math.min(c.v0, v), q = Math.max(c.v0, v), r = c.ax === 'x' ? [a, b, p, q] : [p, q, a, b]; return footing(A, A.rooms[c.room], [r], c).joined(null); };
+  for (const closer of [false, true]) { if (closer && (best || !shut)) break; tried = 0; const near = []; for (const c of C) { if (tried >= (closer ? 40 : 14) || bv > 10 && tried > 5) break; if (!closer && near.some(o => o.room === c.room && o.c === c.c && o.d === c.d && Math.abs(o.foot - c.foot) < 0.55)) continue; near.push(c); tried++; if (tried % 2) yield; if (!past(c)) { shut++; continue; }
     const [oa, ov] = c.ax === 'x' ? [du, dw] : [dw, du], line = c.g > 0.25 || !(c.g > 0.02) ? c.c : c.c - c.e * c.g, U = { ax: c.ax, foot: c.foot - oa, head: c.head - oa, well: c.wellAt - oa, v0: line - ov, v1: c.v1 - ov, d: c.d, e: c.e, g: c.g }; U.at = c.ax === 'x' ? [U.head + c.d * LAND / 2, (U.v0 + U.v1) / 2 + c.e * 0.1] : [(U.v0 + U.v1) / 2 + c.e * 0.1, U.head + c.d * LAND / 2];
     const B = planHome({ ...q, up: U }); if (!B) continue; const w = B.rooms.find(r => r.kind === 'well'); if (!w) continue; const wb = [Math.min(...w.R.map(r => r[0])), Math.max(...w.R.map(r => r[1])), Math.min(...w.R.map(r => r[2])), Math.max(...w.R.map(r => r[3]))], al = c.ax === 'x' ? [wb[0], wb[1]] : [wb[2], wb[3]], ac = c.ax === 'x' ? [wb[2], wb[3]] : [wb[0], wb[1]]; if (Math.abs((c.d > 0 ? al[1] : al[0]) - U.head) > 0.01 || Math.abs((c.e > 0 ? ac[1] : ac[0]) - U.v1) > 0.01) continue; // (a wall of the house pulled the well out of place)
     const k = t => B.rooms.filter(r => r.kind === t).length, thin = B.rooms.filter(r => (r.kind === 'bed' && Math.min(r.B[1] - r.B[0], r.B[3] - r.B[2]) < 2.3)).length, v = c.s + Math.min(3.6, k('bed') + k('den') * 0.5) * 2 + Math.min(2, k('bath')) * 1.5 - (k('bath') ? 0 : 5) - B.rooms.filter(r => r.shut).length * 6 - thin * 1.5 - k('laundry') * 0.4 - B.rooms.filter(r => r.kind === 'hall').reduce((s, r) => s + r.area, 0) * 0.1 - B.rooms.filter(r => r.kind === 'bed' && r.area > 24).length * 0.8;
-    if (v > bv && k('bed')) { bv = v; best = { c, B, U, wb }; } }
+    if (v > bv && k('bed')) { bv = v; best = { c, B, U, wb }; } } } // (closer: every one that was only passed over for standing next to one that shuts the way)
   if (!best || best.B.rooms.some(r => r.shut)) return null; const { c, B, wb } = best, face = wb.map((v, i) => v + (i < 2 ? du : dw)); // the opening: from the wall's face, not from the middle of the wall
   if (c.ax === 'x') { if (c.e > 0) face[2] = c.v0; else face[3] = c.v0; } else if (c.e > 0) face[0] = c.v0; else face[1] = c.v0;
   return { st: { ax: c.ax, foot: c.foot, head: c.head, d: c.d, v0: c.v0, v1: c.v1, e: c.e, well: face, rise, n, run, room: c.room }, A: B, q, rise, du, dw, score: bv, tried };

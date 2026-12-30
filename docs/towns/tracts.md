@@ -215,6 +215,14 @@ planned (half a millisecond) when its street is drawn, round the garage door and
 The walls people and cars meet are the map's outline, whoever draws the house; indoors, the plan's own walls. What stands outside that outline is listed by `drawHouse` in `H.stands` (a chimney's breast, the piers of an arched porch, a brick planter, a room added at the back) and made solid by `src/world/homes` when
 somebody first comes within 40 m. Thin posts of porches and patio covers let you through.
 
+A stair or a sofa must never shut a room off. `footing()` in `src/world/homes/plan.js` asks whether a body 35 cm round still gets from every door of a room to every other; the furniture asks it for each piece, and since 30 December the stair does too when it picks its place (8 houses in Poway and 14 in the planned towns had a flight whose rail closed the way round a corner; one in Sabre Springs has no place for a stair now and keeps its upper floor shut). The lamp by a front door hangs on bare wall, never over the narrow light beside it.
+
+### What the first pictures of the insides showed (30 December)
+
+- **Rain pipes.** `pipes()` in `house.js`: a pipe stands at the wall's corner and ends on the ground, or on the lower roof under it. It keeps clear of windows, doors, garage doors and lamps, else it goes to the other end of the gutter or is left out. Before that one house in six had a pipe standing in its garage or a room (upper gutters went straight down through the floor below). House numbers keep clear of the pipes (`H.pipes`).
+- **Grass on the floor.** The cover map is too coarse for a house's walls. The tufts ask `homeHole()` (`src/nature/ground.js`), which knows the floors of the houses open to walk into, and stay out.
+- **Lamps.** Switched off, a shade is cloth or milk glass lit by the room, not black (`roommat.js`). `burn()` in `homes/life.js` sets a room's lamps and what is left without them: moonlight at night, plain daylight by day. Whose lamps light you is asked by the floor you are on, not by the height of the eye: at 1.65 m that used to count as upstairs, and at night you stood in a lit room as a black shape. `homerun.mjs` checks it.
+
 ## Checks
 
 ```
