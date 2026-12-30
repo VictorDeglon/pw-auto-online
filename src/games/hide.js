@@ -17,6 +17,7 @@ import { eachCar, carsNear, createCarKit, LOOKS, TINTS } from './traffic.js';
 import { cityGround } from './hide/ground.js';
 import { createFronts } from './hide/fronts.js';
 import { dressStreets } from './hide/street.js';
+import { createFolk } from './hide/folk.js';
 
 const H = DEFS.HS, ST = H.hw, PITCH = H.pitch, WALL = H.wall, SPAN = 700;
 const blockCenter = b => DEFS.hsStreet(b) + PITCH / 2;
@@ -82,7 +83,7 @@ export function createHide(api) {
   const terrace = []; for (const s of [[rx - rw + 3, rz, Math.PI / 2, 'w'], [rx, rz + rw - 3, Math.PI, 's']]) terrace.push(...standSeats(s[0], s[1], rw * 1.7, s[2] + Math.PI, 3, { rise: 0, depth: 1.1, y0: rh, gap: 0.8, fill: 0.7, seed: s[3].charCodeAt(0) }));
   const crowd = createCrowd(terrace, { seed: 77, parent: group });
   const plazaFolk = []; { const pz = A.plaza, R3 = rng(9); for (let i = 0; i < 70; i++) { const a = R3() * Math.PI * 2, d = 12 + R3() * 18; plazaFolk.push({ x: pz[0] + Math.cos(a) * d, y: DEFS.KERB, z: pz[1] + Math.sin(a) * d, ry: Math.atan2(-Math.cos(a), -Math.sin(a)) + (R3() - 0.5) }); } }
-  const crowd2 = createCrowd(plazaFolk, { seed: 78, parent: group });
+  const crowd2 = createCrowd(plazaFolk, { seed: 78, parent: group }), folk = createFolk({ o, streets, kinds, blockCenter, seats: plazaFolk, crowd: crowd2 });
   const screen = createScreen({ w: 30, h: 16.9, title: 'HIDE & SEEK', sub: 'ROUND STATUS', accent: '#ff4fd8', px: 1024 });
   { const s = screenStand(screen, 2, false); s.position.set(rx - rw + 4, rh, rz + rw - 4); s.rotation.y = Math.atan2(-rx, -rz); group.add(s); }
   horizon(group, 0, 0, 1800, { seed: 5, sun: 0.35, h0: 40, h1: 140 });
@@ -167,13 +168,13 @@ export function createHide(api) {
     if (blind && r !== 'seeker') { blind = false; HUD.fade(false); }
   }
   return {
-    id: 'hide', A, group, crowd, dress, parked, boxes, start: arrival(A), mapBg: '#9c988f',
+    id: 'hide', A, group, crowd, dress, folk, parked, boxes, start: arrival(A), mapBg: '#9c988f',
     spawn: () => arrival(A),
     onRoad: (x, z) => { const a = Math.abs; for (const s of streets) if (a(x - s) < ST + 0.5 || a(z - s) < ST + 0.5) return true; return false; },
     canShoot: () => role === 'seeker' && st && st.ph === 'seek',
     showPlayer: r => role !== 'seeker' || !(st && (st.ph === 'seek' || st.ph === 'hide')),
     enter() { role = ''; myRound = 0; hud(); },
-    leave() { setRole(''); if (blind) { blind = false; HUD.fade(false); } HUD.boxes([]); for (const r of REMOTES.values()) if (r.car) r.car.g.visible = true; showTags(true); CHEER.stop(); },
+    leave() { folk.leave(); setRole(''); if (blind) { blind = false; HUD.fade(false); } HUD.boxes([]); for (const r of REMOTES.values()) if (r.car) r.car.g.visible = true; showTags(true); CHEER.stop(); },
     onState(s) {
       const was = st; st = s;
       if (s.ph !== lastPh) { lastPh = s.ph;
@@ -223,7 +224,7 @@ export function createHide(api) {
     },
     update(dt) {
       t += dt; HUD.update(dt); crowd.update(dt); crowd2.update(dt);
-      drawCars(dt); bump(); dress.update(dt);
+      drawCars(dt); bump(); dress.update(dt); folk.update(dt);
       // the seeker: tags and markers off, aim assist on
       const hunting = role === 'seeker' && st && (st.ph === 'seek' || st.ph === 'hide');
       showTags(!hunting);
