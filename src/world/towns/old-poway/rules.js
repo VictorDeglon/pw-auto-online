@@ -2,6 +2,7 @@
 // the streets between them are made of: cottages round the old town, 1960s and 70s homes behind the shops, and along Poway Road a
 // different kind of small centre every block or so.
 import { PLAZA_LAND } from './plaza.js';
+import { GARDEN_LAND } from './librarygarden.js';
 import { PARK_LAND, WALKS } from './parkgrounds.js';
 import { BALL_LAND, SOUTHWALKS } from './ballparks.js';
 import { IPAI_LAND } from './ipai.js';
@@ -29,6 +30,7 @@ MINE.push([-164.9, -140.9], [-61.3, -151.2], [-65.9, -135.1], [-142.7, -333.3]);
 MINE.push([-491.3, -31.9], [-35.1, -90.4], [1046.9, 198.9], [1133.7, 479.2], [1329.3, 452.7], [1356.6, 450.4]); // the side streets' churches and the preschool (sidechurch.js)
 MINE.push([-1592.2, 472.7, 1]); // an outline of the shopping centre that stood here before the flats of 6373 and 6374
 MINE.push([-1286.3, 583.5], [-1316.3, 739.6], [-1298.2, 736.7]); // the park's shelter (parkgrounds.js), the swim center's north building (swimcenter.js)
+MINE.push([-990.2, 404.6]); // the pavilion and the bus shelter before the library (librarygarden.js)
 for (const k in ROADLOT) MINE.push([...ROADLOT[k].mid, 1]);
 // both ends of Poway Road run on past this town's boxes: there the ground under each building of mine is named mine by itself, or the map's own stays standing inside it (townSkips asks whose ground a building's middle is on)
 export const SPOTS = MINE.map(([x, z]) => [x - 1.5, z - 1.5, x + 1.5, z + 1.5]);
@@ -50,7 +52,7 @@ export const STAND = [
   front([-714.6, 505.8], [-713.8, 420.4], 21), front([-659.8, 367.6], [-657.4, 305.6], 13.5, 3.2), box(-401.5, -364, 357, 375.5), box(-404, -370, 349, 353.2), front([-112.8, 335.6], [-112, 275.8], 20)];
 const PAVED = [...[...WALKS, ...SOUTHWALKS].flatMap(([w, ...p]) => way(p, w + 0.3)), ...way(LOOP, 3.4, true), ...SPURS.flatMap(s => way(s, 3.2)), ...MAP.paths.flatMap(([k, ...f]) => { const p = []; for (let i = 0; i < f.length; i += 2) p.push([f[i], f[i + 1]]); return way(p, 2.4); }),
   Array.from({ length: 16 }, (_, i) => [-154.9 + Math.cos(i / 16 * 6.2832) * 10.2, -1098.4 + Math.sin(i / 16 * 6.2832) * 10.2]).flat(), box(-119.3, -114.4, -1207, -1151), box(-119.3, -114.4, -1146, -1043.5), box(-119.3, -114.4, -1016, -957), box(-620, -606, 617, 635), box(-614, -558.5, 655.6, 668.4), box(-2633.5, -2589, 918, 961)];
-export const CLEAR = [...STAND, ...IPAI_LAND, ...PAVED, ...BEDLAND, YARD, STATION];
+export const CLEAR = [...STAND, ...GARDEN_LAND, ...IPAI_LAND, ...PAVED, ...BEDLAND, YARD, STATION];
 // ---- car parks the map doesn't have, off the aerial: behind Midland's shops, and the big one beside the auto court
 export const LOTS = [[-64, -1010, -46.5, -1010, -46.5, -940, -68, -940, -68, -852, -98, -852, -98, -889.5, -80.5, -889.5, -80.5, -939, -98, -939, -98, -946, -64, -946], [-110, 268, -52, 268, -52, 376, -72, 376, -72, 353, -140, 353, -140, 337.5, -110, 337.5], ...CARPARKS, ...APRONS];
 
