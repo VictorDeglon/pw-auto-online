@@ -13,10 +13,14 @@ Matched against it on 29 December 2026: 884 named places in and round Poway, lai
 | Poway High School | `src/campus` | real rooms | the same |
 | Center for the Performing Arts | `src/campus` | real rooms: lobby, house, stage, scene shop | the same |
 | City hall: the council's chamber, the offices' hall and counters | `towns/old-poway` | shell | **real rooms, real fronts, the court between** (29 December 2026) |
-| Community center | `towns/old-poway` | shell | next |
+| Community center of 2022 | `towns/old-poway` | shell | **real rooms: lobby, ballroom, mirror room, after the aerial and the builders' own pictures; the offices, some doors and what stands in the ballroom guessed** (29 December 2026) |
 | Sheriff's station | `towns/old-poway` | shell, a porch with glass doors | **front, porch and planted court; lobby, report room, interview room, their layout guessed** (29 December 2026) |
-| Fire station 1 | `towns/old-poway` | shell, and a wrong one: the aerial shows its bays opening east on Community Road (and west to the yard), no tower | next: turned round, its bays and lobby |
-| Post office, the small theater on Poway Road, the ten-screen cinema on Community Road, heritage museum | | not checked yet | |
+| Fire station 1 | `towns/old-poway` | shell, and a wrong one: its bays faced north, and it had a tower | **turned round after the aerial, its apron, court and yard; the engines' hall with its own roll-up door, the lobby; the watch room behind the counter is seen, not entered; what stands where is guessed** (29 December 2026) |
+| The ten-screen cinema on Community Road | `towns/old-poway` | shell | **ten auditoriums with their real number of seats; lobby, snack bar and which door leads where guessed** (29 December 2026) |
+| Post office on Midland Road | `towns/old-poway` | shell, and a wrong one: a supermarket's tall front | **front, porch with its boxes, roof, belfry and court after photographs and the aerial; the customers' room, its place and windows true, what stands in it guessed** (29 December 2026) |
+| The museum in Old Poway Park | `towns/old-poway` | an ordinary shop's room | **the long room after a photograph: its roof, the old store and post office, the oak bench, the desks; the schoolroom, the gallery and what lies in the cases guessed** (29 December 2026) |
+| Dance hall in a court of shops on Poway Road | `towns/old-poway` | an ordinary shop's room | **a room made for it, all of it guessed; only the outline is real** (29 December 2026) |
+| The small theater on Poway Road | `anydoor.js` | a room the system works out | not made by hand yet |
 
 ## Businesses
 
@@ -59,6 +63,37 @@ What is different on purpose: the real fronts carry people's names, ours say CIT
 The story uses its front and the yard behind it (`src/story/places.js`: `sheriff`, `impound`): both stay open.
 What can be done there: give the room a `trade` in its list (`publicroom.js` hands it on with the rest `errands.js` asks for) and mark the counter with `K.spot('civic', x, z)` on the public's side. A `K.till` has its far side, where the clerk stands (`staff.js`), at its own +z: `ringinside.mjs` says so when somebody would stand among the public, or can't get to a spot.
 A near window of the shell (`P.win`) builds a little box of a room behind its pane, which doesn't fold away when the real room opens: give it `nook: 0`.
+
+## Fire station 1: what it was measured from
+
+`firestation.js` (outside), `firebay.js` (the engines' hall), `firelobby.js` (lobby and watch room), `firetruck.js` (the engines), all in `src/world/towns/old-poway`.
+
+- **The plan** is off the USGS aerial (public domain), on a 10 m grid: four bays, 18 m by 24.6 m, with doors on both sides, east onto Community Road and west to the yard; low rooms north of them; two storeys to the south-west; a rounded room on the south-east corner by the public's door; a planted court by the crossing.
+- **From the city's papers**: here since 1980; part of it has two floors (a stair was replaced); an engine, a medic ambulance, a wildland engine and a reserve engine live here.
+- **How a hall like this is fitted out** is from the published guide for fire stations, UFC 4-730-10 (2006): bays 4.4 m apart, doors 4.27 m high, painted block, a drain under each engine, hoses that carry off the exhaust, cord reels, a lamp by each door, open wire lockers 61 cm square; a watch desk that sees both the public's door and the apron.
+- **Guessed**: every colour, the signs, the canopy, where each thing stands inside, the crew's names (nobody's). No photograph of the front was found, and no plan of this building is public.
+- **The road lies about 80 cm below the bays' floor**: the apron is one plane falling 4.5 %, so there is no step at any door; the lobby's floor lies 20 cm lower than the hall's.
+- **A roll-up door** in the room kit: `door.roll` = its number of panels (`roomKit` in `publicroom.js`). It opens for somebody on foot within 6 m, not for a car.
+
+## Post office: what it was measured from
+
+`postoffice.js` (outside, porch, court), `postroom.js` (the customers' room), both in `src/world/towns/old-poway`.
+
+- **The outline and the roof** (a skirt of metal round a flat roof with 6 by 4 skylights), the belfry's place, the court with its two planters and the slanted parking are off the USGS aerial (public domain).
+- **The front** is measured from three public photographs of 2010 and 2012 on waymarking.com, looked at and not copied: eleven gaps of 2.44 m between twelve piers of slump block, which gates stood open, a rafter every 1.22 m, the lettering's style. That page also says where things are: the customers' room is small and in the north-east corner, the rest of the front is a porch behind a fence, with the boxes in it.
+- **Counter and writing desks** follow the federal rules for public counters (Access Board, ABA 904 and 902.3): a stretch no higher than 91 cm, writing tops between 71 and 86 cm.
+- **Guessed**: how deep the porch is (4 m), which boxes hang where, everything that stands in the customers' room, the west side. The plaque by the name and the weathervane are ours.
+
+## The museum: what it was measured from
+
+- **One photograph** of the long room, looking west along its ridge, on the museum's own page
+  (https://collie-indigo-tak8.squarespace.com/museum; looked at, not kept here): knotty pine boards, rafters with a boarded ceiling on them, the post at the ridge, black duct, white pipes,
+  tracks of lamps, white fans; at the end a copy of the old store and post office in grey boards with red-brown frames under a row of clay tiles, its long counter before it; right, desks topped
+  with glass, a stand of cards, a clock, the alarm's red box, boxes on the wall, an ox yoke; and the bench made of one oak trunk.
+- **What else it has** (a schoolroom, a wall that tells the valley's story, a mural in six periods, a shop) is in a listing: https://www.sandiegoreader.com/places/heritage-museum/. No plan and no sizes
+  are public. The outline is the game's building; where these stand, and the wing being theirs, is guessed.
+- The mural's six pictures, the boards' words, the signs and everything in the cases are made for the game. The society's name and sign are not copied.
+- `src/world/towns/old-poway/museumroom.js`. The building's middle door and windows give way to the room (its `boxes`), the wall between the long room and the wing is open in `green.js`.
 
 ## The camera in narrow places
 
