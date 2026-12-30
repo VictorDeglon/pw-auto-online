@@ -13,9 +13,10 @@ import { HALL_FIT, HALL_LOOKS } from './dancehall.js';
 import { PLAY_FIT, PLAY_LOOKS } from './playhouse.js';
 import { waltz } from './dancemusic.js';
 import { SUSHI_FIT, SUSHI_LOOKS } from './sushibar.js';
+import { NIGHT_FIT, NIGHT_LOOKS, NIGHT_AS } from './nightrooms.js';
 import { LUBE_FIT, LUBE_LOOKS } from './lubebay.js';
 import { TILL } from '../../errands.js';
-const FIT = { ...TRADES, ...PLACE_FIT, ...HALL_FIT, ...SUSHI_FIT, ...LUBE_FIT, ...PLAY_FIT }, LOOKS = { ...FINISH, ...PLACE_LOOKS, ...HALL_LOOKS, ...SUSHI_LOOKS, ...LUBE_LOOKS, ...PLAY_LOOKS }, AS = { dancehall: 'studio', sushi: 'asian', lube: 'works' }; // shops, and what isn't a shop: a clinic, a workshop, a lobby, a classroom
+const FIT = { ...TRADES, ...PLACE_FIT, ...HALL_FIT, ...SUSHI_FIT, ...LUBE_FIT, ...PLAY_FIT, ...NIGHT_FIT }, LOOKS = { ...FINISH, ...PLACE_LOOKS, ...HALL_LOOKS, ...SUSHI_LOOKS, ...LUBE_LOOKS, ...PLAY_LOOKS, ...NIGHT_LOOKS }, AS = { dancehall: 'studio', sushi: 'asian', lube: 'works', ...NIGHT_AS }; // shops, and what isn't a shop: a clinic, a workshop, a lobby, a classroom
 const BACK = 0.17, PANE = -0.07, NEAR = 12, FAR = 21, MOST = 2, SLICE = 3, TALL = 0.012; // the room starts behind the frames; where its glass is; metres to build at, to let go at; ms a frame; its floor lies on the walk's slab
 // the walk under a front's own roof (T long, from the glass at zi to the building's outline at 0): the map has the whole outline as a wall, and it opens there for whoever comes near (walkIns)
 export const roofed = (P, T, zi) => { const o = P.px([T / 2, 0, (zi + 0.3) / 2]), t = P.nx([1, 0, 0]); (P.ROOFED ||= []).push({ cx: o[0], cz: o[2], ux: t[0], uz: t[2], hu: T / 2 + 0.5, hv: (0.9 - zi) / 2, stays: 1 }); };
