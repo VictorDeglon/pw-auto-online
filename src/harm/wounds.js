@@ -10,7 +10,7 @@ import { zoneBones } from './zones.js';
 const N = 8, CUTS = 4;
 const PARS = `varying vec3 vWb; uniform int uWn; uniform float uWt, uWh; uniform vec4 uWa[${N}], uWd[${N}], uWg[${N}], uWz[3];
 #ifdef WOUND_CUT
-uniform int uCn; uniform vec4 uCa[${CUTS}], uCd[${CUTS}];
+uniform int uCn; uniform vec4 uCa[${CUTS}], uCd[${CUTS}]; uniform vec3 uCf; // (uCf: the way they face, at rest)
 #endif
 float wdH(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
 float wdN(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(mix(wdH(i), wdH(i + vec3(1, 0, 0)), f.x), mix(wdH(i + vec3(0, 1, 0)), wdH(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(wdH(i + vec3(0, 0, 1)), wdH(i + vec3(1, 0, 1)), f.x), mix(wdH(i + vec3(0, 1, 1)), wdH(i + vec3(1, 1, 1)), f.x), f.y), f.z); }
@@ -30,13 +30,13 @@ void wounds(inout vec3 c, inout float rough) {
 float wdSeg(vec3 p, vec3 a, vec3 b) { vec3 e = b - a, w = p - a; return length(w - e * clamp(dot(w, e) / max(dot(e, e), 1e-6), 0.0, 1.0)); }`;
 const BODY = `
 #ifdef WOUND_CUT
-  float wCut = 1.0, wIn = 0.0; for (int i = 0; i < ${CUTS}; i++) { if (i >= uCn) break; vec3 q = vWb - uCa[i].xyz; float k = dot(q, uCd[i].xyz) + (wdN(vWb * 60.0) - 0.5) * 0.03, far = length(q - uCd[i].xyz * k); float wide = uCd[i].w + 0.1 * max(k, 0.0); bool limb = k > 0.0 && far < wide; if (far < wide && abs(k) < 0.4) wIn = 1.0; if (uCa[i].w > 0.0 ? limb : !limb) discard; if (far < wide) wCut = min(wCut, smoothstep(0.0, 0.05, abs(k))); }
+  float wCut = 1.0, wIn = 0.0; for (int i = 0; i < ${CUTS}; i++) { if (i >= uCn) break; vec3 q = vWb - uCa[i].xyz; float k = dot(q, uCd[i].xyz) + (wdN(vWb * 60.0) - 0.5) * 0.03, far; q -= uCd[i].xyz * k; q -= uCf * dot(q, uCf) * 0.6; far = length(q); /* (a foot reaches further forward than a leg is thick) */ float wide = uCd[i].w + 0.1 * max(k, 0.0); bool limb = k > 0.0 && far < wide; if (far < wide && abs(k) < 0.4) wIn = 1.0; if (uCa[i].w > 0.0 ? limb : !limb) discard; if (far < wide) wCut = min(wCut, smoothstep(0.0, 0.05, abs(k))); }
   diffuseColor.rgb = mix(vec3(0.13, 0.006, 0.004) * (0.6 + 0.8 * wdN(vWb * 90.0)), diffuseColor.rgb, wCut); if (!gl_FrontFacing && wIn > 0.5) { diffuseColor.rgb = vec3(0.2, 0.012, 0.009) * (0.45 + 0.9 * wdN(vWb * 130.0)); roughnessFactor = 0.3; }
 #endif
   if (uWn > 0) wounds(diffuseColor.rgb, roughnessFactor);
   if (uWh > 0.001) { float kill = min(wdSeg(vWb, uWz[0].xyz, uWz[1].xyz) - uWz[0].w, distance(vWb, uWz[2].xyz) - uWz[2].w), e = smoothstep(0.045, -0.01, kill); vec3 h = mix(vec3(1.0, 0.56, 0.05), vec3(1.0, 0.045, 0.02), e); diffuseColor.rgb = mix(diffuseColor.rgb, h * 0.55, uWh * 0.55); wHeat = h * uWh * (0.10 + 0.16 * e); }`;
 export function createWounds({ THREE, clock }) {
-  const T = { value: 0 }, off = { value: 0 }, no = { value: 0 }, zero = n => Array.from({ length: n }, () => new THREE.Vector4()), NONE = { uWn: no, uWh: off, uWa: { value: zero(N) }, uWd: { value: zero(N) }, uWg: { value: zero(N) }, uWz: { value: zero(3) }, uCn: { value: 0 }, uCa: { value: zero(CUTS) }, uCd: { value: zero(CUTS) } };
+  const T = { value: 0 }, off = { value: 0 }, no = { value: 0 }, zero = n => Array.from({ length: n }, () => new THREE.Vector4()), NONE = { uWn: no, uWh: off, uWa: { value: zero(N) }, uWd: { value: zero(N) }, uWg: { value: zero(N) }, uWz: { value: zero(3) }, uCn: { value: 0 }, uCa: { value: zero(CUTS) }, uCd: { value: zero(CUTS) }, uCf: { value: new THREE.Vector3() } };
   const TAUGHT = new WeakMap(), _m = new THREE.Matrix4(), _v = new THREE.Vector3(), _d = new THREE.Vector3(), _g = new THREE.Vector3(), live = new Set(), skip = /eye|fuzz/i;
   const mats = o => Array.isArray(o.material) ? o.material : [o.material];
   // a material that can show them: the uniforms are its own, the program is everybody's
@@ -44,21 +44,21 @@ export function createWounds({ THREE, clock }) {
     m.onBeforeCompile = function (s, r) { base.call(m, s, r); s.uniforms.uWt = T; for (const k in U) s.uniforms[k] = U[k]; if (!s.fragmentShader.includes('#include <roughnessmap_fragment>')) return;
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWb;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWb = transformed;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + PARS + '\nvec3 wHeat = vec3(0.0);').replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n' + BODY).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += wHeat;'); };
-    m.customProgramCacheKey = () => key + '|wounds2'; m.needsUpdate = true; return m; }
+    m.customProgramCacheKey = () => key + '|wounds3'; m.needsUpdate = true; return m; }
   const ready = r => { if (!r || !r.human || r._wr) return; r._wr = true; r.inst.traverse(o => { if (o.isSkinnedMesh) for (const m of mats(o)) if (m && m.isMeshStandardMaterial && !skip.test(m.name) && !TAUGHT.has(m)) teach(m, NONE); }); };
   function own(r) { // from its first wound on a person has materials of their own (and shares the program)
-    if (r.harm) return r.harm; ready(r); const U = { uWn: { value: 0 }, uWh: { value: 0 }, uWa: { value: zero(N) }, uWd: { value: zero(N) }, uWg: { value: zero(N) }, uWz: { value: zero(3) }, uCn: { value: 0 }, uCa: { value: zero(CUTS) }, uCd: { value: zero(CUTS) } }, K = r.harm = { U, C: null, n: 0, next: 0, at: [], swapped: [], all: [], cuts: [], coat: null }; K.seen = new Map();
+    if (r.harm) return r.harm; ready(r); const U = { uWn: { value: 0 }, uWh: { value: 0 }, uWa: { value: zero(N) }, uWd: { value: zero(N) }, uWg: { value: zero(N) }, uWz: { value: zero(3) }, uCn: { value: 0 }, uCa: { value: zero(CUTS) }, uCd: { value: zero(CUTS) }, uCf: { value: new THREE.Vector3() } }, K = r.harm = { U, C: null, n: 0, next: 0, at: [], swapped: [], all: [], cuts: [], coat: null }; K.seen = new Map();
     const swap = (o, u) => { const f = m => { if (!m || skip.test(m.name) || !m.isMeshStandardMaterial) return m; let c = K.seen.get(m); if (!c) { if (!TAUGHT.has(m)) teach(m, NONE); c = m.clone(); c.defines = { ...m.defines }; teach(c, u, m); K.seen.set(m, c); K.all.push(c); if (K.cuts.length) open(c); } return c; }; K.swapped.push([o, o.material]); o.material = Array.isArray(o.material) ? o.material.map(f) : f(o.material); };
     r.inst.traverse(o => { if (o.isSkinnedMesh) swap(o, U); }); K.swap = swap; coat(r); live.add(r); rest(r); return K;
   }
-  function coat(r) { const K = r.harm, M = r.coat && r.coat.mesh; if (!M || M.isSkinnedMesh || K.coat === M) return; K.coat = M; K.C = { ...K.U, uWa: { value: zero(N) }, uWd: { value: zero(N) }, uWg: { value: zero(N) }, uWz: { value: zero(3) }, uCa: { value: zero(CUTS) }, uCd: { value: zero(CUTS) } }; K.seen = new Map(); K.swap(M, K.C); for (const w of K.at) w.i = -1; } // (its cloth moves by itself: src/people/coat.js)
+  function coat(r) { const K = r.harm, M = r.coat && r.coat.mesh; if (!M || M.isSkinnedMesh || K.coat === M) return; K.coat = M; K.C = { ...K.U, uWa: { value: zero(N) }, uWd: { value: zero(N) }, uWg: { value: zero(N) }, uWz: { value: zero(3) }, uCa: { value: zero(CUTS) }, uCd: { value: zero(CUTS) }, uCf: { value: new THREE.Vector3() } }; K.seen = new Map(); K.swap(M, K.C); for (const w of K.at) w.i = -1; } // (its cloth moves by itself: src/people/coat.js)
   const open = c => { if (c.defines && c.defines.WOUND_CUT) return; c.defines = { ...c.defines, WOUND_CUT: 1 }; c.side = THREE.DoubleSide; const k = c.customProgramCacheKey; c.customProgramCacheKey = () => k() + '|cut'; c.needsUpdate = true; }; // (a body that is whole never asks where it is cut)
   const skel = r => { if (r.harm.S) return r.harm.S; let S = null; r.inst.traverse(o => { if (o.isSkinnedMesh && !S) S = o.skeleton; }); return r.harm.S = S; };
   // from the world into the resting pose, by the bone it hangs on
   function toRest(r, bone) { const S = skel(r), i = S.bones.indexOf(bone); return i < 0 ? null : _m.multiplyMatrices(bone.matrixWorld, S.boneInverses[i]).invert(); }
   const restOf = (S, b, v) => { const i = S.bones.indexOf(b); return i < 0 ? null : v.setFromMatrixPosition(_m.copy(S.boneInverses[i]).invert()); };
   function rest(r) { const B = zoneBones(r), S = skel(r), z = r.harm.U.uWz.value; if (!B || !S) return; const n = restOf(S, B.Neck, new THREE.Vector3()), h = restOf(S, B.Head, new THREE.Vector3()), c = restOf(S, B.Spine2, new THREE.Vector3()), l = restOf(S, B.L_UpperArm, new THREE.Vector3()), q = restOf(S, B.R_UpperArm, new THREE.Vector3()), p = restOf(S, B.Pelvis, new THREE.Vector3()); if (!n || !h || !c || !l || !q || !p) return;
-    const side = l.clone().sub(q).normalize(), up = n.clone().sub(p).normalize(), ahead = side.clone().cross(up).normalize(), e = h.clone().sub(n); const a = n.clone().addScaledVector(e, 1.25).addScaledVector(ahead, 0.022), b = n.clone().addScaledVector(e, 2.05).addScaledVector(ahead, 0.022); z[0].set(a.x, a.y, a.z, 0.1); z[1].set(b.x, b.y, b.z, 0); c.addScaledVector(side, 0.022).addScaledVector(ahead, 0.1); z[2].set(c.x, c.y, c.z, 0.062); } // (the heart shows on the chest over it)
+    const side = l.clone().sub(q).normalize(), up = n.clone().sub(p).normalize(), ahead = side.clone().cross(up).normalize(), e = h.clone().sub(n); const a = n.clone().addScaledVector(e, 1.25).addScaledVector(ahead, 0.022), b = n.clone().addScaledVector(e, 2.05).addScaledVector(ahead, 0.022); z[0].set(a.x, a.y, a.z, 0.1); z[1].set(b.x, b.y, b.z, 0); r.harm.U.uCf.value.copy(ahead); c.addScaledVector(side, 0.022).addScaledVector(ahead, 0.1); z[2].set(c.x, c.y, c.z, 0.062); } // (the heart shows on the chest over it)
   const W = {
     ready, stats: { live },
     add(r, o) { if (!r || !r.human || !o.bone) return null; const K = own(r); if (!toRest(r, o.bone)) return null; coat(r); const i = K.next; K.next = (i + 1) % N; K.n = Math.min(N, K.n + 1); T.value = clock();
