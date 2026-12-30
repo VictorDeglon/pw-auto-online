@@ -1,12 +1,27 @@
-// A row of classrooms along one side of a wing (enginschool.js, quailschool.js): every room its own door, a plate with its number, wide glass on both hands of the door, drawings in the glass's place where the little ones are
+// A row of classrooms along one side of a wing (enginschool.js, quailschool.js, hareschool.js, meadschool.js): every room its own door, a plate with its number, wide glass on both hands of the door, drawings in the glass's place where the little ones are
 //   classes({ RED: doors, BRICK: the band under the glass, BG: plates, low: the band's height }) -> rooms(P, [[number, what, fit, from, to], ...], length, how deep, more)     one side for frame.js' house
-//   units(P, [[x, z, y], ...])     what cools them, on the roof
+//   units(P, [[x, z, y], ...])     what cools them, on the roof     way(P, x0, z0, x1, z1, wide, colour)     a covered walk, world metres     blocks({...}) -> bar(P, ...)     whole blocks, below
+import { house } from './frame.js';
 import { landing } from './midchurch.js';
-import { big, plate, band } from './midschool.js';
-import { art } from './grades.js';
+import { shade } from './sidechurch.js';
+import { big, plate, band, lid } from './midschool.js';
+import { art, high } from './grades.js';
+const { PI, max, round } = Math, X = (P, x) => x - P.C.x, Z = (P, z) => z - P.C.z, STEEL = 0x9aa0a4;
 const WIDE = 15; // a room as wide as this has its door in the middle, two leaves
-export const classes = ({ RED, BRICK, BG, low = 0.9 }) => (P, R, L, deep, more) => { const wide = r => r[4] - r[3] > WIDE, dx = r => wide(r) ? (r[3] + r[4]) / 2 : r[3] + 4.2; return {
-  win: R.flatMap(r => { const [, , , a, b] = r, w = b - a; return wide(r) ? [big(a + 2), big(a + 5.6), big(b - 5.6), big(b - 2)] : [big(a + 1.7, 2.1), big(b - (w > 9 ? 2.9 : 1.6), w > 9 ? 3 : 1.7)]; }),
-  door: R.map(r => [dx(r), { w: wide(r) ? 1.9 : 1.0, ...(wide(r) ? { h: 2.4 } : { panels: 'glass' }), col: RED, walk: { name: r[0] ? `Room ${r[0]} ${r[1]}` : r[1], fit: r[2], x0: r[3], x1: r[4], deep } }]),
-  more() { band(P, L, R.map(r => [dx(r), wide(r) ? 1.9 : 1]), low, BRICK); R.forEach((r, i) => { const x = dx(r); landing(P, x, wide(r) ? 1.7 : 1.2); if (r[0]) plate(P, x + (wide(r) ? 1.6 : 1.05), r[0], r[1].toUpperCase(), BG); if (r[2] === 'homeroom' || r[2] === 'crafts') art(P, x + 2.3, 1.2, i + r[0].length * 3); }); more && more(); } }; };
+// where things stand along a room's front, from its left end: door, plate, the glass on each hand; a narrow room gets a narrower pane, or none
+const lay = r => { const w = r[4] - r[3], a = r[3]; if (w > WIDE) return { x: a + w / 2, leaf: 1.9, plate: 1.6, glass: [big(a + 2), big(a + 5.6), big(a + w - 5.6), big(a + w - 2)], art: a + w / 2 + 2.3 }; const x = w < 7.9 ? 3.75 : 4.2, from = x + 1.55, to = w - 0.5, g = Math.min(w > 9 ? 3 : 1.9, to - from), c = w > 9 ? max(w - 2.9, from + g / 2) : (from + to) / 2; return { x: a + x, leaf: 1, plate: 1, glass: [big(a + 1.7, 2.1), ...(g > 0.8 ? [big(a + c, g)] : [])], art: g > 1.2 ? a + c : a + 1.7 }; };
+export const classes = ({ RED, BRICK, BG, low = 0.9 }) => (P, R, L, deep, more) => { const F = R.map(lay); return {
+  win: F.flatMap(f => f.glass), door: R.map((r, i) => [F[i].x, { w: F[i].leaf, ...(F[i].leaf > 1 ? { h: 2.4 } : { panels: 'glass' }), col: RED, walk: { name: r[0] ? `Room ${r[0]} ${r[1]}` : r[1], fit: r[2], x0: r[3], x1: r[4], deep } }]),
+  more() { band(P, L, F.map(f => [f.x, f.leaf]), low, BRICK); R.forEach((r, i) => { const f = F[i]; landing(P, f.x, f.leaf > 1 ? 1.7 : 1.2); if (r[0]) plate(P, f.x + f.plate, r[0], r[1].toUpperCase(), BG); if (r[2] === 'homeroom' || r[2] === 'crafts') art(P, f.art, 1.2, i + r[0].length * 3); }); more && more(); } }; };
 export const units = (P, L) => { for (const [x, z, y] of L) P.unit(x, y, z, 1.7, 1.4, 1.1); };
+// a flat steel roof over a walk from (x0, z0) to (x1, z1), w wide, on two rows of posts; it follows the ground bay by bay
+export const way = (P, x0, z0, x1, z1, w, c) => { const l = Math.hypot(x1 - x0, z1 - z0), n = max(1, round(l / 5.4)), ux = (x1 - x0) / l, uz = (z1 - z0) / l, V = (s, v) => [X(P, x0 + ux * s - uz * v), Z(P, z0 + uz * s + ux * v)], H = s => P.gy(...V(s, 0)) + 2.82, m = { rough: 0.55, metal: 0.35, rust: 0.14 }; P.ribbon('k:cast', [V(0, 0), V(l / 2, 0), V(l, 0)], w - 0.3, 0xc7bba4, { h: 0.05, cell: 2.4 });
+  for (let i = 0; i < n; i++) { const a = l * i / n, b = l * (i + 1) / n, p = V(a, 0), q = V(b, 0); P.board([p[0], H(a), p[1]], [q[0], H(b), q[1]], w, 0.13, 0xd8d6cc, { mat: 'hard', ...m }); for (const s of [-1, 1]) { const e = V(a, s * w / 2), f = V(b, s * w / 2); P.board([e[0], H(a) - 0.01, e[1]], [f[0], H(b) - 0.01, f[1]], 0.05, 0.26, c, { mat: 'hard', ...m }); } }
+  for (let i = 0; i <= n; i++) for (const s of [-1, 1]) { const t = Math.min(l - 0.2, Math.max(0.2, l * i / n)), [a, b] = V(t, s * (w / 2 - 0.28)), g = P.gy(a, b); P.rod([a, g - 0.2, b], [a, H(t), b], 0.05, STEEL, { ...m, seg: 9 }); P.lathe(a, g, b, [[0.12, 0], [0.12, 0.05], [0.06, 0.07]], 0x9a9488, { rough: 0.9, seg: 10 }); P.solid([a - 0.06, b - 0.06, a + 0.06, b - 0.06, a + 0.06, b + 0.06, a - 0.06, b + 0.06], g, g + 2.8); } };
+// a school of low flat-roofed blocks in one dress. bar(P, x, z, turn, w, d, rooms in front, rooms behind or null, { h, col, deep, eave, cool, back, S E W: a side of its own, more() at the front }), its middle in world metres
+export const blocks = ({ MS, TEAL, BRICK, BG, WHITE }) => { const SAND = MS.col, rooms = classes({ RED: TEAL, BRICK, BG });
+  const door = (x, name, fit, x0, x1, deep, o = {}) => [x, { w: 1.0, panels: 'glass', col: TEAL, walk: { name, fit, x0, x1, deep, ...o } }], pair = (x, name, fit, x0, x1, deep, o = {}) => [x, { w: 1.9, h: 2.4, col: TEAL, walk: { name, fit, x0, x1, deep, ...o } }], plain = (x, w = 1.0) => [x, { w, panels: 'two', col: TEAL }];
+  const side = (P, L, n, q = [], low = 0.9) => ({ win: Array.from({ length: n }, (_, i) => high(L * (i + 0.5) / n, 2.6)).filter(o => !q.some(x => Math.abs(x - o[0]) < 2.2)), door: q.map(x => plain(x)), more() { band(P, L, q.map(x => [x, 1]), low, BRICK); for (const x of q) landing(P, x); } }), many = (n, w, k, g, fits = {}) => Array.from({ length: k }, (_, i) => [String(n + i), ...(fits[i] || [g, 'homeroom']), 0.6 + (w - 0.8) * i / k, (w - 0.8) * (i + 1) / k + 0.2]);
+  const bar = (P, x, z, turn, w, d, R, B, o = {}) => { const S = o.S || rooms(P, R, w, o.deep ?? Math.min(d - 0.9, 11.4), o.more), N = B ? rooms(P, B, w, Math.min(o.deep ?? 11.4, 12.6)) : o.back || side(P, w, R.length * 2), eave = (q, out) => shade(P, -w / 2 + 0.3, w / 2 - 0.3, d / 2, out, 2.74, WHITE, (q.door || []).map(e => [e[0] - w / 2, e[1].w ?? 1]));
+    house(P, { ...MS, h: o.h ?? 3.7, col: o.col ?? SAND, x: X(P, x), z: Z(P, z), turn, w, d, S, N, E: o.E || side(P, d, d > 20 ? 4 : 2), W: o.W || side(P, d, d > 20 ? 4 : 2) }, () => { lid(P, w, d, o.h ?? 3.7, WHITE, 0.3, TEAL); units(P, (o.cool || [-w * 0.3, 0, w * 0.3]).map((q, i) => [q, (i % 2 - 0.5) * (d > 20 ? 6 : 1.6), (o.h ?? 3.7) + 0.1])); if (o.eave !== 0) eave(S, o.eave ?? 2.2); if (B) P.at(0, 0, 0, PI, () => eave(N, 2.2)); }); };
+  return { door, pair, plain, side, many, bar, rooms }; };
