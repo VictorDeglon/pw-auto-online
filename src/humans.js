@@ -272,8 +272,8 @@ export function freeHuman(r) {
   if (r.mixer) { r.mixer.stopAllAction(); r.mixer.uncacheRoot(r.inst); }
 }
 
-// the clip a rig plays for a key: women walk their own walk, outlaws swagger (when those clips are in)
-const ALIAS = { f: { walk: 'fwalk' }, outlaw: { walk: 'swagger' } }, IDLES = ['idle', 'idle', 'idle2', 'idle3', 'bored']; // ('look' turns the whole body round: a pose, not an idle)
+// the clip a rig plays for a key: women walk their own walk, men and outlaws swagger (when those clips are in; the pack's plain 'walk' holds the right hand up beside the ear, as on the phone)
+const ALIAS = { f: { walk: 'fwalk' }, m: { walk: 'swagger' }, outlaw: { walk: 'swagger' } }, IDLES = ['idle', 'idle', 'idle2', 'idle3', 'bored']; // ('look' turns the whole body round: a pose, not an idle)
 function clipKey(r, k) { if (mine(r, k)) return k; const a = (ALIAS[r.proto && r.proto.retarget ? 'outlaw' : r.sex] || {})[k]; return a && (HUMANS.clips[r.sex] || {})[a] ? a : k; }
 const onceOf = (r, k) => { const f = factOf(r, k); return f ? !f.loop : HUMANS.once.has(k); }, phOf = (r, k) => mine(r, k) ? 0 : PH[k]; // (one's own gaits all start as the left heel comes down)
 function makeAction(r, k, budget) { // made when first wanted (clips that arrived after this rig was made too); budget: see clipFor
