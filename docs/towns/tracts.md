@@ -198,12 +198,31 @@ instanced and thinned with distance.
 
 No photograph, scan or model was added for these zones: every surface is one of the game's own.
 
+Two houses in some 3,400 (one in the north, one in Twin Peaks) have a wing nobody can get into: it hangs on the rest by a neck a metre wide.
+
+### On a yard the shared planner made
+
+For a town of thousands of houses even that is too much at loading. `...fitTown({ span, kept, on })` from `tracts.js` gives it `fits` and `draw` instead: the yard, drive, fences, plants and the far block stay the shared builder's, nothing is planned at load, and the house is
+planned (half a millisecond) when its street is drawn, round the garage door and the front door that yard has. The town's rules keep the say over floors, the raised wing, the roof (kind, slope, overhang, colour), paint, cladding and a foot of stone. These parts add windows, porch, eaves, chimney and rooms.
+`kept: true`: no bars, coolers, awnings or peeling boards. A house whose shape doesn't fit stays the shared builder's. `index.html` asks `townFits(B)`. The planned towns do it through `src/world/towns/tracts/planned.js`, where `OPEN` lists the places that have it.
+
+| Place | Houses fitted | 49 lots drawn | The roof's top beside the shared one |
+|---|---|---|---|
+| Westwood | 731 of 738 | 135,000 triangles, 12.1 MB (plain: 143,000, 12.8); the near pieces about 45,000 triangles more in one view | 0.3 m lower in the middle case, 0.9 lower to 0.5 higher |
+
+### What you bump into
+
+The walls people and cars meet are the map's outline, whoever draws the house; indoors, the plan's own walls. What stands outside that outline is listed by `drawHouse` in `H.stands` (a chimney's breast, the piers of an arched porch, a brick planter, a room added at the back) and made solid by `src/world/homes` when
+somebody first comes within 40 m. Thin posts of porches and patio covers let you through.
+
 ## Checks
 
 ```
 node tools/towns/tracts/housesoft.mjs --stats --zone twin --every 4     # houses planned and drawn, triangles, bad numbers
 node tools/towns/tracts/housesoft.mjs --out DIR --type ranch,hip --view front name     # look at types (also --far, --mods open,cooler)
 node tools/towns/tracts/alike.mjs [twin|roll|gard|old|west|road|espola]  # neighbours alike, what the lots hold; draws every seventh whole; --find lists the houses that fit
+node tools/towns/tracts/fitted.mjs westwood [--every 3]                # a planned town's houses on the yards they have: how many fit, roofs and outline beside the shared builder's
+node tools/world/homerun.mjs ZONE|planned:PLACE x,z 5                    # round five houses from outside, then in and through every room (LOCKS=1: break in)
 node tools/towns/blocksoft.mjs --at=X,Z,70 --asked tools/towns/tracts/asked.mjs --out DIR name=1,6,15,3,15.5     # a real block, no browser
 node tools/towns/blocksoft.mjs --scans ...the same...                    # with the real scans, plants, street things, painted ground, soft shadows; no browser; daylight only
 node tools/towns/placeshot.mjs tracts/PLACE --out DIR name:px,py,pz,tx,ty,tz,hour      # a park, a school ground, a sign the same way
