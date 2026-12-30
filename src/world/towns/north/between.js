@@ -3,7 +3,7 @@
 // how each looks is worked out here from its spot, the same for everybody.
 //   the big stones: a few wide pieces of country, each one field whose stones get plainer with distance (kit.js Y.field), so a ridge a kilometre off still has its rocks
 //   what is small: squares of 250 m, built only round you
-import { yard, granite, rng, noise, sm, clearing, face, tube, barkMat } from './kit.js';
+import { yard, granite, rng, noise, sm, clearing, face, tube, barkMat, nearWay } from './kit.js';
 import { scatter } from './trailside.js';
 import { log } from './creeks.js';
 import { GULLIES, OUTCROPS, TRACKS, SNAGS } from './between-data.js';
@@ -31,7 +31,7 @@ function* country(C, L) { yield* granite(C.THREE); const Y = yard(C); yield* Y.f
 // ---- what the fire left of a bush: five to eight grey stems out of one burl, crooked, each forked twice, the tips gone. One metre high; four of them, turned and sized
 const bones = (B, THREE, n) => { const R = rng(n * 131 + 17), m = barkMat(THREE, 'dead'), N = 5 + Math.floor(R() * 4); B.ball('clay', 0, 0.0, 0, 0.075, 0x4a4038); for (let i = 0; i < N; i++) { const a = i / N * 6.283 + R() * 0.7, lean = 0.22 + R() * 0.5, h = 0.6 + R() * 0.42, r = 0.013 + R() * 0.012, c = Math.cos(a), s = Math.sin(a), P = []; for (let k = 0; k <= 5; k++) { const f = k / 5, o = lean * Math.pow(f, 0.8) * h; P.push([c * o + (R() - 0.5) * 0.05 * f, f * h - (k ? 0 : 0.08), s * o + (R() - 0.5) * 0.05 * f, r * (1 - 0.62 * f)]); } tube(B, m, P, { sides: 5, rough: 0.35, seed: n * 9 + i, c: 0xffffff });
   for (const [at, l0] of [[2, 0.34], [3, 0.3], [4, 0.2]]) { if (R() < 0.2) continue; const q = P[at], t = a + (R() < 0.5 ? -1 : 1) * (0.6 + R() * 0.8), l = l0 * (0.6 + 0.6 * R()), e = [q[0] + Math.cos(t) * l * 0.6, q[1] + l * 0.75, q[2] + Math.sin(t) * l * 0.6, q[3] * 0.42]; tube(B, m, [[q[0], q[1], q[2], q[3] * 0.72], [(q[0] + e[0]) / 2 + 0.02, (q[1] + e[1]) / 2, (q[2] + e[2]) / 2, q[3] * 0.58], e], { sides: 4, c: 0xf0ece4 }); } } };
-const skeletons = (Y, list) => { const by = [[], [], [], []]; for (const [x, z, h] of list) by[Math.floor(h1(x, z) * 4)].push({ x, z, y: Y.h(x, z), s: h, turn: h1(z, x) * 6.28, rx: (h1(x, z, 7) - 0.5) * 0.3, rz: (h1(x, z, 8) - 0.5) * 0.3, c: [0xffffff, 0xd8d2c8, 0xa8a19a, 0x6a6460][Math.floor(h1(x, z, 2) * 4)] }); by.forEach((l, n) => { if (l.length) Y.copies(B => bones(B, Y.THREE, n + 1), l); }); };
+const skeletons = (Y, list) => { const by = [[], [], [], []]; for (const [x, z, h] of list) if (!nearWay(x, z, 1.1 + h * 0.3)) by[Math.floor(h1(x, z) * 4)].push({ x, z, y: Y.h(x, z), s: h, turn: h1(z, x) * 6.28, rx: (h1(x, z, 7) - 0.5) * 0.3, rz: (h1(x, z, 8) - 0.5) * 0.3, c: [0xffffff, 0xd8d2c8, 0xa8a19a, 0x6a6460][Math.floor(h1(x, z, 2) * 4)] }); by.forEach((l, n) => { if (l.length) Y.copies(B => bones(B, Y.THREE, n + 1), l); }); };
 
 const worn = (m, R) => m < 0.42 ? null : { name: R() < 0.5 ? 'worn1' : 'worn2' }; // (water has rounded them: two shapes will do, and are two draws)
 

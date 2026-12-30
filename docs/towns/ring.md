@@ -217,6 +217,8 @@ The core had streets and nothing on them north of z -6641 and south of z 2800: t
 - Each pitch has a gate in its north side: one leaf shut, one standing open.
 - Floodlight (`floodlit.js`): a sheet that multiplies what is under it, so no surface may be lit through two of them: all sheets go into the depth first, and only the foremost at a pixel is drawn (`once`). Where walls stand on a sheet's edge pass `snug: true` (hardly pulled towards the eye) and cut the walls out with `hole`; keep the sheet at one height.
 
+- **The ball fields' outfields (30 December)**: in the running game bushes and straw stood in them, because the clearing stopped 44 to 53 m from the plate and the ground there counts as wild wherever the air photo isn't bright green. `mown` in `sportspark.js` lays grass from the game's lawn scan (`ring:outfield`): the mower's bands, burnt patches, thin where the fielders stand, a ragged edge over the dirt; it ends 3.6 m short of the fence, where the photo shows a strip of pale dirt. `SPORT_CLEAR` now reaches 5 m past the fence and over the bare ground between the fields (`out`: how far past each foul line). The infield's dirt has the photo's own colour, and three sizes of its scan over each other so that no tile shows.
+
 ### The rest of the school grounds (29 December)
 
 The map has 74 more outlines round the schools, which the game made glass-fronted shops of. Sorted by what the air photos show (`MORE` and `GONE` in `schooldata.js`; what each is stands beside it):
