@@ -107,7 +107,7 @@ def noises():
     for i, k in enumerate(SHOTS): m.add(room(clip(f'shot{i + 1}'), .5), at(k), 2.0 if i < 2 else 2.3); m.add(room(clip(f'brass{i + 1}')), at(k) + .34 + .05 * i, 1.1, .5 - .3 * i); m.add(paper(120 + i, .1), at(k) + .03, .7)
     m.add(bp(noise(int(.6 * SR)), 1800, 6500) * np.interp(T(.6), [0, .15, .6], [0, 1, 0]), at(93.45), .15); m.add(paper(140, .12), at(94.0), .4); m.add(paper(141, .1), at(94.9), .3) # he blows the smoke away; his hat
     # he throws it: air, and the slap of it in another man's hand; cloth
-    m.add(swish(.52, 380, 2100, .55), at(102.6), .8, -.1); m.add(clip('snap1'), at(103.8) - .01, .9, .05); m.add(clip('draw1'), at(104.3), .4, .05); m.off = at(48)
+    m.add(swish(.52, 380, 2100, .55), at(102.6), .8, -.1); m.add(clip('snap1'), at(103.8) - .01, .9, .05); m.add(clip('draw1'), at(108.84), .3, .1); m.off = at(48)
     # the man in the suit and his car: a chirp, the door, the starter, twelve cylinders
     for d in (0, .165): t = T(.055); m.add(np.sin(2 * np.pi * 2350 * t) * np.clip((.055 - t) * 200, 0, 1) * np.clip(t * 400, 0, 1), at(57.2) + d, .22, .2)
     for i, k in enumerate(q - 48 for q in feet('suit', 103.8, 108.9, (104.6, 105.3, 106.0, 106.7))): t = T(.1); m.add(bp(noise(len(t)), 700, 4800) * np.exp(-t * 80) + np.sin(2 * np.pi * 210 * t) * np.exp(-t * 90) * .5, at(k), 1.1, -.1)
