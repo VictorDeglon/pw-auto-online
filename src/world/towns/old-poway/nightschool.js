@@ -27,7 +27,7 @@ export function schoolOffice(P) { const w = 36.7, d = 15.7;
     W: { win: [big(2.6), big(5.4, 1.8), big(12.6)], door: [door(8.3, 'Room 101 English A', 'classroom', 0.8, 14.9, 11)], more() { landing(P, 8.3, 1.4, 2.6); plate(P, 9.7, '101', 'ENGLISH A'); number(P, 13.4, 3.05, '100'); } },
     N: { win: row(9, w, x => high(x, 2.4), 2.6).filter(q => ![10.4, 26].some(x => Math.abs(q[0] - x) < 1.9)), door: [plain(10.4), plain(26)], more() { landing(P, 10.4); landing(P, 26); } }, E: { win: [big(4), big(11.6)] } }, () => {
     stoop(P, 0.15, d, 2.8, 2.6); shade(P, -18.2, -6.4, d / 2, 3.6, 2.75, 0xe9e2d0); for (const x of [-16, -12.4, -8.8]) P.bench(x, d / 2 + 0.6, 0, { y: 0.02, col: 0x7b5636 }); for (const q of [-1, 1]) P.tub(0.15 + q * 2.2, d / 2 + 0.6, { y: 0 }); P.unit(-9, 4.4, -3.4, 1.7, 1.3, 1.0); P.unit(8, 4.4, -3.4, 1.7, 1.3, 1.0); });
-  P.patch('k:cast', X(P, -86), X(P, -76), Z(P, -2066.6), Z(P, -2058.6), 0xc3b69e, { h: 0.05, cell: 1.6 }); flags(P, X(P, -80.7), Z(P, -2061.6), 0);
+  P.patch('k:cast', X(P, -86), X(P, -76), Z(P, -2066.6), Z(P, -2058.6), 0xc3b69e, { h: 0.05, cell: 1.6 }); P.patch('k:cast', X(P, -76), X(P, -62.2), Z(P, -2067.2), Z(P, -2065.4), 0xc3b69e, { h: 0.05, cell: 1.6 }); flags(P, X(P, -80.7), Z(P, -2061.6), 0);
   lawnSign(P, -120.4, -2046, -0.6, 'nschool2', [['POWAY ADULT SCHOOL', 'jos'], ['CLASSES DAY AND NIGHT', 'osw']], '#2f5f5c', '#f4ecd8', 0xd9ccb0); hydrant(P, X(P, -101), Z(P, -2043.5));
   // Building 300: clay, paint and cars
   house(P, { ...SCH, x: X(P, -90.5), z: Z(P, -2103.4), w: 15, d: 20.4, h: 4.0, col: WALL2, roof: { type: 'gableZ', rise: 1.35, over: 0.9, rake: 0.8, col: WHITE, gutter: TEAL },
