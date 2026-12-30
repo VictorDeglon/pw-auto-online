@@ -10,6 +10,7 @@ import { museumRoom } from './old-poway/museumroom.js';
 import * as PEAK from './old-poway/twinpeaks.js'; import * as LINE from './old-poway/parkway.js'; import { espolaShops, espolaFuel } from './old-poway/espola.js'; import * as POM from './old-poway/pomerado.js'; import { temple, templeGrounds } from './old-poway/temple.js'; import { templeRoom } from './old-poway/templeroom.js'; import { oilChange, otter } from './old-poway/roadlast.js';
 import { ipaiHouse, ipaiGrounds } from './old-poway/ipai.js';
 import { ipaiRoom } from './old-poway/ipairoom.js';
+import * as NIGHT from './old-poway/nightschool.js'; import * as HILL from './old-poway/morninghill.js'; import * as PAR from './old-poway/parish.js'; import { parishLand } from './old-poway/parishland.js';
 import { hall, bandstand, plaza, museum, parking, nelson, porter, pottery, walks, market } from './old-poway/green.js';
 import { mercantile, rowN, rowS, packing, clinic, lot } from './old-poway/midland.js';
 import { libraryRoom } from './old-poway/libraryroom.js';
@@ -93,6 +94,10 @@ const PLACES = [{ id: 'depot', x: -126.2, z: -1074.7, r: 260, near: 330, build: 
     place('line-long', -2425, 2885, 480, LINE.lineLong, 95, 220), place('line-west', -2555, 2849, 430, LINE.lineWest, 60, 185), place('line-cafe', -2453, 2827, 420, LINE.lineCafe, 55, 180), place('line-fuel', -2392, 2820, 440, LINE.lineFuel, 65, 200), place('line-east', -2344, 2938, 420, LINE.lineEast, 55, 180),
     place('espola-shops', 1050, -1955, 460, espolaShops, 80, 200), place('espola-fuel', 1011, -1967, 420, espolaFuel, 60, 185),
     place('pom-store', -2615, -194, 420, POM.nightDay, 55, 180), place('pom-shed', -2628, -59, 440, POM.longShed, 75, 200), place('pom-gear', -2634, 0, 440, POM.gearBlock, 65, 190), place('pom-patch', -2654, 36, 430, POM.patchBlock, 65, 190), place('pom-church', -2599, 62, 420, POM.lampTable, 55, 180),
+    // Midland Road and Twin Peaks Road: the adult school with the district's store and bus yard behind it, the church across the street
+    place('night-office', -84, -2082, 460, NIGHT.schoolOffice, 65, 190), place('night-rooms', -52, -2106, 460, NIGHT.schoolRooms, 70, 190), place('night-hall', -40, -2075, 450, NIGHT.schoolHall, 60, 180), place('night-supply', -36, -2156, 450, NIGHT.supply, 75, 200), place('night-buses', 80, -2098, 480, NIGHT.busYard, 80, 210),
+    place('hill-sanctuary', -106, -1975, 460, HILL.hillSanctuary, 65, 190), place('hill-hall', -36, -1980, 440, HILL.hillHall, 60, 180), place('hill-school', -72, -1908, 440, HILL.hillSchool, 85, 190),
+    place('parish-church', 56, -2292, 560, PAR.parishChurch, 75, 230), place('parish-cloister', 66, -2262, 460, PAR.parishCloister, 60, 180), place('parish-hall', 195, -2194, 480, PAR.parishHall, 65, 190), place('parish-offices', 106, -2188, 460, PAR.parishOffices, 65, 190),
     // Community Road, north of Poway Road
     place('big-valley', -276, 101, 520, NORTH.bigValley, 130, 260), place('paddle', -492, 51, 430, NORTH.paddle, 60, 180), place('long-walk', -455, 17, 450, NORTH.longWalk, 75, 190), place('north-lot', -420, 100, 400, NORTH.northLot, 200, 330),
     place('teller', -2636, 873, 440, teller, 60, 190), place('station', -2615, 935, 440, station, 65, 190), place('town', -714, 463, 480, town, 65, 200), place('star', -658, 336, 460, star, 60, 190), place('bucks', -384, 365, 420, bucks, 60, 190), place('auto', -122, 305, 440, auto, 65, 190)];
@@ -108,6 +113,6 @@ export default {
   regions: ['old-poway', 'town-center', 'civic-center'],
   look: (o, S) => MAIN.onMain(o.x, o.z) ? undefined : look(o, S), plan: (P, o, S) => MAIN.onMain(o.x, o.z) ? P : plan(P, o, S), skip: (f, x, z) => MAIN.skip(f, x, z) || skip(f, x, z),
   plants: (add, U) => { plants(add, U); MAIN.plants(add); }, paint,
-  dug: [BOWLS, POOL, CINEMA], dry: NOPOOL, clear: [...CLEAR, SLAB.flat(), ...POOLSIDE, ...MAIN.STANDS], stand: [...STAND, ...APRONS, ...MAIN.STANDS], lots: LOTS, dealers: DEALERS, // (stand: the game's car parks lay no stall there; lots: car parks the map lacks. Both asked for in the notes, harmless until then)
+  land: [parishLand], dug: [BOWLS, POOL, CINEMA], dry: NOPOOL, clear: [...CLEAR, SLAB.flat(), ...POOLSIDE, ...MAIN.STANDS], stand: [...STAND, ...APRONS, ...MAIN.STANDS], lots: LOTS, dealers: DEALERS, // (stand: the game's car parks lay no stall there; lots: car parks the map lacks. Both asked for in the notes, harmless until then)
   places: [...PLACES, ...MAIN.PLACES, ...(preview() ? [together('midland', -84, -960, ['mercantile', 'row-n', 'row-s', 'packing', 'market', 'signs-row']), together('park', -165, -1100, ['depot', 'barn', 'loop', 'train', 'hall', 'green', 'museum', 'market', 'signs']), together('road', -658, 380, ['town', 'star', 'bucks', 'auto']), together('west', -2850, 930, ['west', 'west-b', 'west-signs', 'yard', 'village', 'teller', 'station']), together('civic', -1000, 500, ['library-garden', 'library', 'sheriff', 'city-hall', 'fire', 'centre', 'pool', 'courts'])] : [])],
 };
