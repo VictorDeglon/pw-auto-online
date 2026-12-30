@@ -11,6 +11,7 @@ import * as PEAK from './old-poway/twinpeaks.js'; import * as LINE from './old-p
 import { ipaiHouse, ipaiGrounds } from './old-poway/ipai.js';
 import { ipaiRoom } from './old-poway/ipairoom.js';
 import * as NIGHT from './old-poway/nightschool.js'; import * as HILL from './old-poway/morninghill.js'; import * as PAR from './old-poway/parish.js'; import { parishLand } from './old-poway/parishland.js';
+import { ROOMGROUND } from './old-poway/roomground.js'; import { hillCuts } from './old-poway/hillcuts.js';
 import { hall, bandstand, plaza, museum, parking, nelson, porter, pottery, walks, market } from './old-poway/green.js';
 import { mercantile, rowN, rowS, packing, clinic, lot } from './old-poway/midland.js';
 import { libraryRoom } from './old-poway/libraryroom.js';
@@ -113,6 +114,6 @@ export default {
   regions: ['old-poway', 'town-center', 'civic-center'],
   look: (o, S) => MAIN.onMain(o.x, o.z) ? undefined : look(o, S), plan: (P, o, S) => MAIN.onMain(o.x, o.z) ? P : plan(P, o, S), skip: (f, x, z) => MAIN.skip(f, x, z) || skip(f, x, z),
   plants: (add, U) => { plants(add, U); MAIN.plants(add); }, paint,
-  land: [parishLand], dug: [BOWLS, POOL, CINEMA], dry: NOPOOL, clear: [...CLEAR, SLAB.flat(), ...POOLSIDE, ...MAIN.STANDS], stand: [...STAND, ...APRONS, ...MAIN.STANDS], lots: LOTS, dealers: DEALERS, // (stand: the game's car parks lay no stall there; lots: car parks the map lacks. Both asked for in the notes, harmless until then)
+  land: [parishLand, ...hillCuts], dug: [BOWLS, POOL, CINEMA, ROOMGROUND], /* (the last: where the hill stood in the shops) */ dry: NOPOOL, clear: [...CLEAR, SLAB.flat(), ...POOLSIDE, ...MAIN.STANDS], stand: [...STAND, ...APRONS, ...MAIN.STANDS], lots: LOTS, dealers: DEALERS, // (stand: the game's car parks lay no stall there; lots: car parks the map lacks. Both asked for in the notes, harmless until then)
   places: [...PLACES, ...MAIN.PLACES, ...(preview() ? [together('midland', -84, -960, ['mercantile', 'row-n', 'row-s', 'packing', 'market', 'signs-row']), together('park', -165, -1100, ['depot', 'barn', 'loop', 'train', 'hall', 'green', 'museum', 'market', 'signs']), together('road', -658, 380, ['town', 'star', 'bucks', 'auto']), together('west', -2850, 930, ['west', 'west-b', 'west-signs', 'yard', 'village', 'teller', 'station']), together('civic', -1000, 500, ['library-garden', 'library', 'sheriff', 'city-hall', 'fire', 'centre', 'pool', 'courts'])] : [])],
 };
