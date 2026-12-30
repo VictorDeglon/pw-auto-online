@@ -1,8 +1,6 @@
 // NPC Social Interactions, Status/Reputation Boosts, and Companion Friend Roles
-// Features:
-// - Talk to any civilian NPC with [E]
-// - Boost status and reputation through compliments, street favors, and camaraderie
-// - Recruit friends into predefined roles:
+// - Talk to anybody with [E]: the panel here, the people and their words in src/folk
+// - Friends who come along:
 //   1. BODYGUARD: Follows player with weapon, defends against aggressive hostiles/police
 //   2. GETAWAY DRIVER: Takes the wheel or follows in convoy, ready for high-speed evasion
 //   3. WINGMAN (GUNNER): Rides shotgun, shoots pursuers out the passenger window
@@ -14,75 +12,22 @@ import { skill } from './progress.js';
 
 export const COMPANIONS = [];
 
+const $ = id => document.getElementById(id), esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 export const SOCIAL = {
-  activeDialog: null,
-  activeTarget: null,
-  get isOpen() { const m = document.getElementById('social-modal'); return !!m && !m.hidden; },
-
-  interact(ped) {
-    if (!ped || ped.state === 'dead' || ped.state === 'down' || ped.isCop) return;
-    this.activeTarget = ped;
-    this.openDialog(ped);
-  },
-
-  openDialog(ped) {
-    const roles = ['Bodyguard', 'Getaway Driver', 'Wingman', 'Lookout', 'Mechanic'];
-    const assignedRole = ped.companionRole || roles[Math.floor(Math.random() * roles.length)];
-    ped.companionRole = assignedRole;
-
-    const rep = ctx.save ? ctx.save.rep : 0;
-    const isFriend = ped.isFriend || rep > 50;
-
-    let modal = document.getElementById('social-modal');
-    if (!modal) {
-      modal = document.createElement('div');
-      modal.id = 'social-modal';
-      modal.className = 'soc panelw';
-      document.body.appendChild(modal);
-    }
-
-    modal.hidden = false;
-    if (document.pointerLockElement) document.exitPointerLock(); // free the mouse so the buttons can be clicked
-    modal.innerHTML = `
-      <h3>Talking with a local</h3>
-      <p>${isFriend ? `"Hey, what's good? Always got your back in Poway."` : `"Hey there. What's up?"`}</p>
-      <p class="soc-role">Could be your <b>${assignedRole}</b></p>
-      <div class="soc-acts">
-        <button id="soc-compliment" class="mbtn small">Chat and compliment <small>+5 street cred</small></button>
-        <button id="soc-donate" class="mbtn small">Do them a $50 favour <small>+15 rep, a friend</small></button>
-        <button id="soc-recruit" class="mbtn small primary">Recruit as ${assignedRole}</button>
-        <button id="soc-close" class="mbtn small ghost">Leave</button>
-      </div>
-    `;
-
-    document.getElementById('soc-compliment').onclick = () => {
-      if (ctx.save) ctx.save.rep = (ctx.save.rep || 0) + 5;
-      if (ctx.notify) ctx.notify('<b>Street Respect +5</b><br>Locals appreciate the good word.', 'blue', 2500);
-      if (ctx.sfx && ctx.sfx.tune) ctx.sfx.tune();
-      modal.hidden = true;
-    };
-
-    document.getElementById('soc-donate').onclick = () => {
-      if (ctx.save && ctx.save.money >= 50) {
-        ctx.save.money -= 50;
-        ctx.save.rep = (ctx.save.rep || 0) + 15;
-        ped.isFriend = true;
-        if (ctx.notify) ctx.notify('<b>Favor Done: +15 Rep</b><br>You made a loyal friend in town.', 'green', 3000);
-        if (ctx.sfx && ctx.sfx.cash) ctx.sfx.cash();
-      } else {
-        if (ctx.notify) ctx.notify('Not enough cash for a favor ($50 required).', 'red', 2000);
-      }
-      modal.hidden = true;
-    };
-
-    document.getElementById('soc-recruit').onclick = () => {
-      this.recruitCompanion(ped, assignedRole);
-      modal.hidden = true;
-    };
-
-    document.getElementById('soc-close').onclick = () => {
-      modal.hidden = true;
-    };
+  at: 0, shown: null,
+  get isOpen() { const m = $('social-modal'); return !!m && !m.hidden; },
+  // you face somebody and press E: who they are and what is said comes from src/folk (ctx.town). The mouse stays yours: 1 to 6 answers, the wheel and E choose, walking away ends it
+  interact(ped) { const T = ctx.town; if (!T || !ped) return false; const C = T.talk(ped); if (!C) return false; this.at = 0; this.draw(); return true; },
+  pick(i) { const T = ctx.town, C = T && T.now; if (!C || C.over || !C.options[i]) return; if (ctx.sfx && ctx.sfx.click) ctx.sfx.click(); T.pick(C.options[i].k); this.at = 0; this.draw(); },
+  // a key while you talk: true if it was for the talk
+  key(code) { if (!this.isOpen) return false; const C = ctx.town && ctx.town.now; if (!C) return false; const n = /^(Digit|Numpad)([1-9])$/.exec(code); if (n) { this.pick(+n[2] - 1); return true; } if (code === 'KeyE' || code === 'Enter') { if (C.over) ctx.town.end(); else this.pick(this.at); this.sync(); return true; } if (code === 'ArrowDown' || code === 'ArrowUp') { this.turn(code === 'ArrowDown' ? 1 : -1); return true; } if (code === 'Escape') { this.close(); return true; } return false; },
+  turn(d) { const C = ctx.town && ctx.town.now; if (!this.isOpen || !C || !C.options.length) return false; this.at = (this.at + d + C.options.length) % C.options.length; const L = $('social-modal').querySelectorAll('.soc-a'); L.forEach((b, i) => b.classList.toggle('on', i === this.at)); return true; },
+  close() { if (ctx.town) ctx.town.end(); this.sync(); },
+  sync() { const m = $('social-modal'), C = ctx.town && ctx.town.now; if (m && !m.hidden && !C) m.hidden = true; if (!C && this.shown) { this.shown = null; document.body.classList.remove('talking'); } },
+  draw() {
+    const T = ctx.town, C = T.now, p = T.with; if (!C || !p) return this.sync(); let m = $('social-modal'); if (!m) { m = document.createElement('div'); m.id = 'social-modal'; m.className = 'soc'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-live', 'polite'); document.body.appendChild(m); m.addEventListener('click', e => { const b = e.target.closest('.soc-a'); if (b) this.pick(+b.dataset.i); }); }
+    const M = p.mind || {}, who = p.isCop ? 'Deputy' : M.knows ? M.name : M.campus ? 'Somebody who works here' : 'A stranger'; m.setAttribute('aria-label', who);
+    m.innerHTML = `<div class="soc-l"><span class="soc-w">${esc(who)}</span><p>${esc(C.line)}</p></div>` + (C.options.length ? `<div class="soc-o">${C.options.map((q, i) => `<button type="button" class="soc-a${i === this.at ? ' on' : ''}" data-i="${i}"><kbd>${i + 1}</kbd>${esc(q.t)}</button>`).join('')}</div>` : ''); m.hidden = false; this.shown = C.line; document.body.classList.add('talking');
   },
 
   recruitCompanion(ped, role) {
@@ -103,7 +48,7 @@ export const SOCIAL = {
   },
 
   update(dt) {
-    const P = ctx.player;
+    this.sync(); const P = ctx.player;
     if (!P || P.dead) return;
 
     for (let i = COMPANIONS.length - 1; i >= 0; i--) {
@@ -120,11 +65,11 @@ export const SOCIAL = {
       if (dist > 3.0) {
         const dx = (P.pos.x - c.pos.x) / dist;
         const dz = (P.pos.z - c.pos.z) / dist;
-        const spd = dist > 12 ? 8.5 : 4.0;
+        const spd = dist > 12 ? 5.6 : dist > 6 ? 3.6 : 1.6;
         c.pos.x += dx * spd * dt;
-        c.pos.z += dz * spd * dt;
+        c.pos.z += dz * spd * dt; c.follow = spd; // (their legs: index.html, 'companion')
         c.rotY = Math.atan2(dx, dz);
-      }
+      } else c.follow = 0;
 
       // Role specific abilities
       if (c.companionRole === 'Bodyguard') {
