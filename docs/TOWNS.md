@@ -8,11 +8,13 @@ page is what they share. `docs/ZONES.md` says what stands where and holds the ch
 | File | Places | Leads on (the part of the craft it works out for everybody) |
 |---|---|---|
 | (shared files) | Poway High and Espola Road; ground, rock, roads, rooms, lamps, trees | the base every town stands on |
+| `src/world/towns/espola.js` | the houses round Poway High and along Espola Road (built as the tracts' are) | |
 | `src/world/towns/old-poway.js` | Old Poway, Midland Road, Poway Road: zones 2, 3, 4 | shopfronts, signs, street furniture, small old timber buildings |
 | `src/world/towns/tracts.js` | Twin Peaks, Tierra Bonita, Rolling Hills, Arbolitos, Garden Road: zones 5, 6, 7 | houses from parts, yards, garages, fences, what 60 years do to a tract home |
 | `src/world/towns/north.js` | Green Valley, North Poway, Old Coach, Lake Poway, Mount Woodson, High Valley, Sycamore Canyon; the back country to Julian: zones 8 to 11, 13 | wild land: plants by slope and water, outcrops, trails, ranches, creeks |
 | `src/world/towns/ring.js` | Business Park, Rancho Bernardo, Carmel Mountain, Sabre Springs, Peñasquitos, Scripps Ranch, 4S Ranch and the other planned towns: zones 12, 14 | tile-roofed planned streets, slopes and medians, tilt-ups, offices, malls |
 | `src/world/towns/coast.js` | Oceanside to Imperial Beach, Rancho Santa Fe, Coronado | sea, sand, bluffs, piers, beach cottages, coastal fog and light |
+| `src/world/towns/airport.js` | San Diego International: the field, both terminals, their streets and curbs ([airport.md](airport.md)) | crowds that follow a timetable, halls with shops, an apron and its aircraft |
 | `src/world/towns/city.js` | downtown, the old streetcar neighbourhoods, the South Bay, the inland cities | tall buildings, murals, dense streets, the night |
 
 ## Rules

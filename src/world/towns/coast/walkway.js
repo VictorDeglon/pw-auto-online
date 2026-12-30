@@ -12,12 +12,12 @@ export const DROP = 0.055, BACK = 0.075;
 const h2 = (x, y) => { let n = Math.imul(x * 64, 1597334677) ^ Math.imul(y * 64, 3812015801 | 0); n ^= n >>> 15; n = Math.imul(n, 2246822519 | 0); n ^= n >>> 13; n = Math.imul(n, 3266489917 | 0); n ^= n >>> 16; return (n >>> 8) / 16777216; };
 const vn = (x, y) => { const i = Math.floor(x), j = Math.floor(y); let u = x - i, v = y - j; u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v); return (h2(i, j) * (1 - u) + h2(i + 1, j) * u) * (1 - v) + (h2(i, j + 1) * (1 - u) + h2(i + 1, j + 1) * u) * v; };
 const sm = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-export const curbBite = (x, z) => sm(0.87, 0.98, vn(x * 0.62 + 31.7, z * 0.62 + 11.3));
+export const curbBite = (x, z) => sm(0.955, 1.0, vn(x * 0.62 + 31.7, z * 0.62 + 11.3));
 import { GLSL as SLABS, crisp } from './slabs.js';
 const HEAD = /* glsl */`
 uniform sampler2D uSandT; uniform vec4 uSandB; // how much sand lies about, 0..1, over the coast; its corner and one over its size
 float kSandAt(vec2 p) { vec2 q = (p - uSandB.xy) * uSandB.zw; return uSandB.z > 0.0 && q.x > 0.0 && q.y > 0.0 && q.x < 1.0 && q.y < 1.0 ? texture2D(uSandT, vec2(q.x, 1.0 - q.y)).r : 0.0; }
-float kBite(vec2 p) { return smoothstep(0.87, 0.98, sVn(p * 0.62 + vec2(31.7, 11.3))); }
+float kBite(vec2 p) { return smoothstep(0.955, 1.0, sVn(p * 0.62 + vec2(31.7, 11.3))); }
 `;
 const PAINT = /* glsl */`if (paintF || paintT) { // curb paint is a film: brushed on coat over coat, thick enough to see its edge where it has flaked. Its colour is the vertex colour's
             float up = paintF ? clamp(hk, 0.0, 1.0) : 1.0, bk = paintT ? X + 7.0 : 0.0; vec3 kq = abs(cross(dFdx(vWPos), dFdy(vWPos))); bool ns = abs(dFdx(vWPos.z) * dFdy(along) - dFdy(vWPos.z) * dFdx(along)) < abs(dFdx(vWPos.x) * dFdy(along) - dFdy(vWPos.x) * dFdx(along)); vec2 q = vec2(ns ? vWPos.z : vWPos.x, up * 0.155 + bk); // metres along the curb and round its corner
@@ -48,7 +48,7 @@ export function weatherWalk(THREE, m, { sand = null, box = [-36000, -32000, 3000
   m.onBeforeCompile = (sh, r) => { f.call(m, sh, r); Object.assign(sh.uniforms, U); let s = sh.fragmentShader; const a = s.indexOf('if (paintF || paintT) {'), b = s.indexOf('gGloss = ', a), e = s.indexOf('}', b), g = s.indexOf('float gum = step(', e);
     if (a < 0 || b < 0 || g < 0) { console.warn('[coast] the walk material has changed: its paint and sand are left as they are'); return; }
     s = crisp(s.slice(0, a) + PAINT + s.slice(e + 1, g) + WORN + s.slice(g)); sh.fragmentShader = s.replace('float gJoint = 0.0', HEAD + SLABS + '\nfloat gJoint = 0.0'); };
-  m.customProgramCacheKey = () => key + '-coast10'; return m; }
+  m.customProgramCacheKey = () => key + '-coast12'; return m; }
 export function sandMap(THREE, url = 'assets/towns/coast/sandmap.webp') { const t = new THREE.TextureLoader().load(url); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; return t; }
 // ---------------------------------------------------------------- the curb's shape where it is broken
 export function breakCurb(p, w2, sg) { const n = p.length / 2; if (n < 2) return p; const o = [], at = (x, z, tx, tz) => curbBite(x - tz * sg * (w2 + 0.03), z + tx * sg * (w2 + 0.03)); let hit = false; for (let i = 0; i + 1 < n; i++) { const x = p[i * 2], z = p[i * 2 + 1], dx = p[i * 2 + 2] - x, dz = p[i * 2 + 3] - z, l = Math.hypot(dx, dz), m = Math.floor(l / 0.22); o.push(x, z); if (l < 0.5) continue; const tx = dx / l, tz = dz / l; let was = 0;
@@ -70,3 +70,7 @@ export function walkMesh(C, rows, { u = null, c = [0.86, 0.85, 0.81], name = 'co
   // its two sides, down into the ground
   for (const j of [0, n - 1]) { const o = P.length / 3; rows.forEach((r, i) => { const p = r.p[j], q = r.p[j ? n - 2 : 1], l = Math.hypot(p[0] - q[0], p[2] - q[2]) || 1; for (const d of [0, skirt]) { P.push(p[0], p[1] - d, p[2]); U.push(7.3 + d, r.s); N.push((p[0] - q[0]) / l, 0, (p[2] - q[2]) / l); K.push(c[0] * (d ? 0.6 : 0.9), c[1] * (d ? 0.58 : 0.9), c[2] * (d ? 0.54 : 0.9)); } }); for (let i = 0; i + 1 < rows.length; i++) { const a = o + i * 2; (j === 0) === up ? quad(a, a + 1, a + 3, a + 2) : quad(a, a + 2, a + 3, a + 1); } }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(K, 3)); g.setIndex(I); g.computeBoundingSphere(); const m = new THREE.Mesh(g, C.walk); m.receiveShadow = true; m.name = name; C.group.add(m); return m; }
+// joinWalks(C, name): all the walks of that name in a place as one mesh, one draw
+export function joinWalks(C, name) { const L = C.group.children.filter(o => o.isMesh && o.name === name && o.geometry.index); if (L.length < 2) return; const g = new C.THREE.BufferGeometry(), I = []; let at = 0; for (const o of L) { for (const i of o.geometry.index.array) I.push(at + i); at += o.geometry.attributes.position.count; }
+  for (const [k, a] of Object.entries(L[0].geometry.attributes)) { const out = new Float32Array(at * a.itemSize); let n = 0; for (const o of L) { out.set(o.geometry.attributes[k].array, n); n += o.geometry.attributes[k].array.length; } g.setAttribute(k, new C.THREE.BufferAttribute(out, a.itemSize)); }
+  g.setIndex(I); g.computeBoundingSphere(); const m = new C.THREE.Mesh(g, L[0].material); m.receiveShadow = true; m.name = name; for (const o of L) { C.group.remove(o); o.geometry.dispose(); } C.group.add(m); return m; }

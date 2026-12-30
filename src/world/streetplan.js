@@ -7,7 +7,7 @@
 //     roadsAt(x, z): the road surface that answers there (an outer tile has its own), mess(x, z): how much piles up round a house there, 0..1 (streetjunk.js); 1: Tijuana,
 //     outer(x, z): beyond the core (inside() doesn't know the buildings there: they are looked up here), stands: [[x, z, ...], ...] what a town has built itself, things: [[model, x, z], ...] what a town has set out itself: along those streets nothing is added to the walks }
 //   PLAN.grow()   the map beyond the core comes in tiles: takes in the streets and houses added to edges and BLD since the last time (LIFE holds a square back until its tile stands)
-import { junk } from './streetjunk.js';
+import { junk } from './streetjunk.js'; import { outdoors } from './outspots.js';
 const TAU = Math.PI * 2, CELL = 48;
 const dice = s => { let n = (Math.imul((s | 0) ^ 0x5bd1e995, 2654435761 | 0) >>> 0) || 7; const f = () => { n ^= n << 13; n >>>= 0; n ^= n >>> 17; n ^= n << 5; n >>>= 0; return n / 4294967296; }; f(); f(); return f; }, seedAt = (x, z, k = 0) => Math.imul(Math.round(x * 7), 73856093) ^ Math.imul(Math.round(z * 7), 19349663) ^ Math.imul(k + 1, 83492791);
 const pick = (r, a) => a[Math.min(a.length - 1, r() * a.length | 0)];
@@ -16,6 +16,7 @@ const LITTER = [['can', 6, 5], ['cup', 3, 4], ['bottle', 2, 3], ['paper', 8, 6],
 
 const pip = (x, z, f) => { let c = false; for (let i = 0, j = f.length - 2; i < f.length; j = i, i += 2) if ((f[i + 1] > z) !== (f[j + 1] > z) && x < (f[j] - f[i]) * (z - f[i + 1]) / (f[j + 1] - f[i + 1]) + f[i]) c = !c; return c; };
 
+const FLAT = /^(flat_|mat|poster|hoop|ball)/, WIDE = /^(patio|shelter|busstop|umbrella|tables?|chairs)/;
 export function planStreets(LIFE, HH) {
   // the footprints beyond the core, by 24 m square: houses as their tiles bring them, and the rows the towns build themselves
   const feet = new Map(), footAt = (x, z) => feet.get(Math.floor(x / 24) * 65536 + Math.floor(z / 24)), foot = (f, B) => { let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (let i = 0; i < f.length; i += 2) { x0 = Math.min(x0, f[i]); x1 = Math.max(x1, f[i]); z0 = Math.min(z0, f[i + 1]); z1 = Math.max(z1, f[i + 1]); } for (let i = Math.floor(x0 / 24); i <= Math.floor(x1 / 24); i++) for (let j = Math.floor(z0 / 24); j <= Math.floor(z1 / 24); j++) { const k = i * 65536 + j, L = (feet.get(k) || []).filter(q => !(q.B && q.B.dead)); L.push({ f, B }); feet.set(k, L); } };
@@ -114,7 +115,7 @@ export function planStreets(LIFE, HH) {
     if (set.has('aframe') || r() < 0.3) use('aframe#' + (r() * 3 | 0), b.dc + sg * 1.45, 1.6, (r() - 0.5) * 0.5);
     if (set.has('bikes') || (!set.has('patio') && !set.has('bistro') && r() < 0.08)) { const t = b.c + sg * (W / 2 - 1.1); use('uracks', t, 1.5); for (const k of [-0.42, 0.18]) if (r() < 0.75) use('bike#' + (r() * 3 | 0), t + k, 1.5, (r() - 0.5) * 0.12, { tint: pick(r, PAINTS.bike) }); }
     if (set.has('ice')) { use('icebox', b.c + sg * (W / 2 - 1.1), 0.48); use('propane', b.c + sg * (W / 2 - 3.1), 0.48); }
-    if (set.has('ice') || set.has('atm') || r() < 0.06) use('vending#' + (r() * 2 | 0), b.dc + sg * 1.75, 0.46);
+    if (set.has('ice') || set.has('atm') || r() < 0.06) { const t = b.dc + sg * 1.75, p = at(t, 0.86); use('vending#' + (r() * 2 | 0), t, 0.46); (b.spots ||= []).push(outdoors('vend', p[0], y, p[1])); }
     if (set.has('carts')) { const t = b.c + sg * (W / 2 - 1.4), c = pick(r, PAINTS.trolley); for (let k = 0; k < 7; k++) use('trolley', t + (r() - 0.5) * 0.03, 1.0 + k * 0.27, Math.PI + (r() - 0.5) * 0.03, { tint: c }); use('trolley', t - sg * 1.6, 2.1, 1.3, { tint: c }); }
     if (set.has('bench')) use('bench', b.c + sg * (W / 2 - 1.4), 0.55, 0, { tint: pick(r, PAINTS.bench) });
     if (r() < 0.55) { const t = Math.abs(b.dc - sg * 1.3 - b.c) < W / 2 - 0.3 ? b.dc - sg * 1.3 : b.dc + sg * 1.15; use(r() < 0.55 ? 'canwood' : 'cansteel', t, 0.5, 0, { tint: pick(r, PAINTS.bin) }); use('flat_butts', t, 1.05, r() * 6, { y: 0 }); }
@@ -134,7 +135,7 @@ export function planStreets(LIFE, HH) {
   function stall(put, st) { const r = dice(seedAt(st.x, st.z, 7)), fx = Math.sin(st.rot), fz = Math.cos(st.rot), stops = (Math.imul(st.lot.li + 3, 2654435761) >>> 0) % 100 < 48; if (stops && r() < 0.97) put('stopper', st.x + fx * 2.12, st.z + fz * 2.12, st.rot + (r() < 0.08 ? (r() - 0.5) * 0.5 : (r() - 0.5) * 0.03), { y: 0.0 }); if (r() < 0.55) put('flat_oil' + (r() * 4 | 0), st.x + fx * (0.9 + r() * 0.5), st.z + fz * (0.9 + r() * 0.5), r() * 6, { y: 0.004, s: 0.4 + r() * 0.6 }); if (r() < 0.05) drop(put, r, st.x + (r() - 0.5) * 2.4, st.z + (r() - 0.5) * 3); if (r() < 0.012 && H.shopNear(st.x, st.z)) put('trolley', st.x + fz * 1.2, st.z - fx * 1.2, r() * 6, { tint: PAINTS.trolley[st.lot.li % 4] }); }
   function spot(put, [k, x, z, a]) { const r = dice(seedAt(x, z, 9)); if (k === 'hyd') { put('hydrant', x, z, toRoad(x, z, a), { tint: pick(r, [0xd9a71c, 0xd6a21a, 0xc99a20, 0xb9b4a4]) }); return; } const t = r(), f = toRoad(x, z, a); if (t < 0.4) put('pedestal', x, z, f, { tint: pick(r, [0x5d6858, 0x757b6c, 0xa9a48f]) }); else if (t < 0.66) put('cabinet#' + (r() * 3 | 0), x, z, f, { tint: pick(r, PAINTS.utility) }); else put('xfmr', x, z, f, {}); if (t > 0.3 && r() < 0.6) put('pedestal', x + Math.cos(f) * 1.35, z - Math.sin(f) * 1.35, f, { tint: 0x5d6858 }); }
 
-  LIFE.fill((x0, z0, x1, z1, put0) => { const k = key(x0 + 1, z0 + 1), put = (n, x, z, a, op) => put0(n, x, z, a, op); for (const [e, s, i, n] of slots.get(k) || []) for (let j = 0; j < n; j++) street(put, e, s + j * 12, i + j); for (const B of yards.get(k) || []) if (!B.dead) house(put, B); for (const B of backs.get(k) || []) if (!B.dead) yard(put, B); for (const s of stalls.get(k) || []) stall(put, s); for (const s of spots.get(k) || []) spot(put, s);
+  LIFE.fill((x0, z0, x1, z1, put0) => { const k = key(x0 + 1, z0 + 1), put = (n, x, z, a, op) => H.trunk && !FLAT.test(n) && H.trunk(x, z, WIDE.test(n) ? 2 : 0.75) ? null : put0(n, x, z, a, op); /* (nothing stands in a street tree, and no umbrella has its trunk through it) */ for (const [e, s, i, n] of slots.get(k) || []) for (let j = 0; j < n; j++) street(put, e, s + j * 12, i + j); for (const B of yards.get(k) || []) if (!B.dead) house(put, B); for (const B of backs.get(k) || []) if (!B.dead) yard(put, B); for (const s of stalls.get(k) || []) stall(put, s); for (const s of spots.get(k) || []) spot(put, s);
     if (H.poles) for (const p of H.poles(x0, z0, x1, z1)) { const r = dice(seedAt(p.x, p.z, 11)); if (r() < 0.3) put('poster#' + (r() * 6 | 0), p.x, p.z, r() * TAU, { lie: false }); } });
   return { grow, store: b => store(LIFE.put, b), counts: () => ({ slots: [...slots.values()].reduce((s, a) => s + a.reduce((n, q) => n + q[3], 0), 0), yards: [...yards.values()].reduce((s, a) => s + a.length, 0), backs: [...backs.values()].reduce((s, a) => s + a.length, 0), stalls: [...stalls.values()].reduce((s, a) => s + a.length, 0) }) };
 }

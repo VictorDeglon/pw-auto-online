@@ -29,7 +29,7 @@ export const roomMatrix = (THREE, o, ux, uz, nx, nz) => new THREE.Matrix4().set(
 export function createRooms(o) {
   const { THREE } = o, col = new THREE.Color(), RM = createRoomMaterials(THREE, { aniso: o.aniso || 8, dir: o.dir, wear: o.wear, wearUrl: o.wearUrl, patina: o.patina, patinaUrl: o.patinaUrl }), PR = createPrints(THREE), hue = (h, s, l) => (col.setHSL(h, s, l), [col.r, col.g, col.b]), all = new Set(); let loading = null, drawing = null;
   function* build(q) {
-    const { W, D, H, look } = q, M = new Mesher(60000), GL = new Mesher(4000), holes = []; M.seed = GL.seed = ((q.seed >>> 0) % 2147483000) + 1;
+    const { W, D, H, look } = q, M = new Mesher(q.corners || 60000), GL = new Mesher(4000), holes = []; M.seed = GL.seed = ((q.seed >>> 0) % 2147483000) + 1;
     const K = createKit({ M, GL, prints: PR, P: PR, r: rng(q.seed || 7), W, H, D, b: q.b || {}, look, hue, holes, door: q.door, dw: q.dw, dh: q.dh || 2.2, openings: q.openings, win: q.win, wins: q.openings ? [...q.openings.slice(0, 2), [q.door - q.dw / 2, q.door + q.dw / 2, 0, q.dh || 2.2]] : q.win ? [q.win] : [] });
     K.wear = Math.max(0.12, Math.min(1, (look.wear ?? 0.55) + (K.r() - 0.5) * 0.3)); // how worn this one is
     K.mirror = (side, a, c, y0, y1) => holes.push({ side, a, b: c, y0, y1 }); // side 'L' or 'R', from a to c along it: what's in the room shows in it
@@ -40,13 +40,13 @@ export function createRooms(o) {
     const add = (geo, m, order, mx) => { const me = new THREE.Mesh(geo, m); me.matrixAutoUpdate = false; if (mx) me.matrix.copy(mx); me.renderOrder = order; group.add(me); return me; }, g = M.geometry(THREE); yield; const st = stockOf(K, THREE); yield;
     add(g, mats.solid, 0); if (GL.n) add(GL.geometry(THREE), mats.glass, 3); for (const [side, m] of mats.mirror) { const mx = new THREE.Matrix4().makeScale(-1, 1, 1); if (side === 'R') mx.setPosition(2 * W, 0, 0); add(g, m, 1, mx); const at = mats.goodsIn.find(q => q[0] === side); if (at) for (const G of st.groups) add(G.geo, at[1], 1, mx); }
     if (mats.goods) for (const G of st.groups) { const me = add(G.geo, mats.goods, 0); me.name = 'stock ' + G.kind; me.frustumCulled = false; }
-    group.updateMatrixWorld(true); const R = { group, W, D, H, mats, solids: K.solids, stock: createLive(st), see: st.see, groups: st.groups, get tris() { return (M.k + GL.k) / 3 + st.tris; }, things: K.items.length + K.hangs.length, world: q.world || group.matrix }; mats.sun(R.world); all.add(R);
+    group.updateMatrixWorld(true); const R = { group, W, D, H, mats, solids: K.solids, spots: K.spots, tills: K.tills || [], stock: createLive(st), see: st.see, groups: st.groups, get tris() { return (M.k + GL.k) / 3 + st.tris; }, things: K.items.length + K.hangs.length, world: q.world || group.matrix }; mats.sun(R.world); all.add(R);
     if (o.compile) { let done = false; o.compile(group).then(() => { done = true; }, () => { done = true; }); while (!done) yield 'wait'; } return R;
   }
-  // something that turns or slides in a room, in the room's own light: make(M) builds it about its own origin -> { mesh, set(x, y, z, turn), free() }
+  // something that turns or slides in a room, in the room's own light: make(M) builds it about its own origin -> { mesh, set(x, y, z, turn, tip: its top away from the glass), free() }
   function prop(R, make) {
-    const M = new Mesher(8000), to = new THREE.Matrix4(), m = R.mats.moving(to); make(M); const mesh = new THREE.Mesh(M.geometry(THREE), m); mesh.matrixAutoUpdate = false; R.group.add(mesh);
-    return { mesh, set(x, y, z, turn) { to.makeRotationY(turn).setPosition(x, y, z); mesh.matrix.copy(to); mesh.updateMatrixWorld(true); }, free() { R.group.remove(mesh); mesh.geometry.dispose(); m.dispose(); } };
+    const M = new Mesher(8000), to = new THREE.Matrix4(), over = new THREE.Matrix4(), m = R.mats.moving(to); make(M); const mesh = new THREE.Mesh(M.geometry(THREE), m); mesh.matrixAutoUpdate = false; R.group.add(mesh);
+    return { mesh, set(x, y, z, turn, tip = 0) { to.makeRotationY(turn); if (tip) to.multiply(over.makeRotationX(tip)); to.setPosition(x, y, z); mesh.matrix.copy(to); mesh.updateMatrixWorld(true); }, free() { R.group.remove(mesh); mesh.geometry.dispose(); m.dispose(); } };
   }
   return {
     prop, want() { if (!loading) { loading = RM.load().catch(e => console.warn('[rooms] materials', e)); drawing = PR.draw(); } }, get wanted() { return !!loading; }, get ready() { return RM.ready; }, get busy() { return !!drawing || (!!loading && !RM.ready); }, build, prints: PR,

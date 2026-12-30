@@ -56,6 +56,7 @@ export function renderShot(id, quiet, SR, seed = 1) {
 }
 // the small sounds of handling one, and of where the bullets go
 const CLIPS = {
+  scrub: [0.3, (o, S, R) => { rub(o, S, 0.004, 0.13, 3400, 0.3, R); rub(o, S, 0.14, 0.12, 2900, 0.24, R); }], // a stiff brush, there and back
   dry: [0.12, (o, S, R) => { strike(o, S, 0.002, 2100, 0.006, 0.5, R); strike(o, S, 0.012, 1500, 0.006, 0.25, R); }],
   magout: [0.4, (o, S, R) => { strike(o, S, 0.004, 1700, 0.008, 0.4, R); rub(o, S, 0.03, 0.12, 1300, 0.34, R); thud(o, S, 0.15, 0.02, 420, 0.3, R); }],
   magin: [0.4, (o, S, R) => { rub(o, S, 0.0, 0.09, 1500, 0.3, R); strike(o, S, 0.092, 900, 0.012, 0.6, R); thud(o, S, 0.09, 0.022, 380, 0.6, R); }],

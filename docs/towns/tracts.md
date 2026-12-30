@@ -166,6 +166,21 @@ their frame.
 
 No frame rate is given: there is no GPU on the machine these were made on.
 
+## Another town's houses
+
+`...houseTown({ span, mine, oaks, kept })` from `tracts.js` in a town's export makes its map houses these: planned, planted, drawn, seen from far off and walked into (`src/world/homes/`). `span(x, z)` gives the years its streets were built, `mine(x, z)` leaves a house to
+the shared builder, `kept()` gives ground (polygons) where no fence, shed or plant of a yard may stand: a gate, a court, a corral. What the yards plant and wear away goes in with this town's `plants` and `paint`. Lines asked of a town that isn't ours wait in `tools/towns/tracts/asked.mjs`; `apply.mjs` puts them in.
+
+| Town | Houses planned | Left out |
+|---|---|---|
+| Old Poway and Poway Road (`old-poway.js`) | 2,812 | what its own files draw |
+| Poway High and Espola Road (`espola.js`) | 362 of 445 | sheds and garages, a few shapes no house has |
+
+What the map has right before a front (a garage, a neighbour's wall) moves the front door to open ground. 23 doors in some 7,500 still look at a wall within 1.3 m: the map leaves no more room there.
+
+A lot costs more than a plain one: about 1.6 to 2.3 ms while the map loads instead of 0.3 to 0.4 (in Node, on one machine), 14 KB until everything is planted, and 7.2 KB instead of 3.7 for good. It also plants some thirty small things. For Old Poway's 2,812 houses that is some
+4 s of loading, 10 MB kept, 39 MB more at the peak and 80,000 plants (`PLAIN=1` and `alike.mjs old|west|road` count them again).
+
 ## Sources
 
 Read for what was built when, and what to look for:
@@ -188,7 +203,7 @@ No photograph, scan or model was added for these zones: every surface is one of 
 ```
 node tools/towns/tracts/housesoft.mjs --stats --zone twin --every 4     # houses planned and drawn, triangles, bad numbers
 node tools/towns/tracts/housesoft.mjs --out DIR --type ranch,hip --view front name     # look at types (also --far, --mods open,cooler)
-node tools/towns/tracts/alike.mjs [twin|roll|gard]                       # neighbours alike, what the lots hold; draws every seventh whole; --find lists the houses that fit
+node tools/towns/tracts/alike.mjs [twin|roll|gard|old|west|road|espola]  # neighbours alike, what the lots hold; draws every seventh whole; --find lists the houses that fit
 node tools/towns/blocksoft.mjs --at=X,Z,70 --asked tools/towns/tracts/asked.mjs --out DIR name=1,6,15,3,15.5     # a real block, no browser
 node tools/towns/blocksoft.mjs --scans ...the same...                    # with the real scans, plants, street things, painted ground, soft shadows; no browser; daylight only
 node tools/towns/placeshot.mjs tracts/PLACE --out DIR name:px,py,pz,tx,ty,tz,hour      # a park, a school ground, a sign the same way

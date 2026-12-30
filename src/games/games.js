@@ -1,15 +1,16 @@
-// Crew garages: the community games online. Drive into a crew garage in Poway (src/games/entrances.js), the screen
+// Crew garages: the games behind the roll-up doors. Drive into a crew garage in Poway (src/games/entrances.js), the screen
 // goes dark as you roll down the ramp, and you come up a tunnel into a world of its own: the Long Jump (flight.js),
 // Hide & Seek downtown (hide.js) or one of three race courses (race.js). The exit tunnel in each world takes you back
 // up to the garage door. The worlds sit 80-120 km east of town (src/games/defs.js), so nothing of the city is in view
 // (and the city's traffic and people thin out on their own with nobody near them); the game server
-// (server/nakama/index.js) knows who is in which world and judges the games.
+// (server/nakama/index.js) knows who is in which world and judges the games; playing alone, this browser runs the same rules.
 //
 // index.html calls: GAMES.init() once the world is built; GAMES.update(rdt) last thing every frame in play; and a few
 // one-line hooks: arenaGround / arenaOnRoad (ground and asphalt out there), GAMES.noShoot(), GAMES.respawn(),
 // GAMES.inside (no cheats, no glide), GAMES.drawMinimap(), GAMES.mapMarks().
 import { ctx } from '../ctx.js';
-import { NET, on as onNet, GAMENET, serverNow } from '../online/net.js';
+import { NET, on as onNet, GAMENET } from '../online/net.js';
+import { OUTINGS } from '../outings/outings.js';
 import { REMOTES } from '../online/remote.js';
 import { police, resetPolice } from '../police.js';
 import * as SHELL from '../ui/shell.js';
@@ -24,7 +25,8 @@ import { createHide } from './hide.js';
 import { createRace } from './race.js';
 
 export const ARENA_X0 = DEFS.X0;
-export function arenaGround(x, z) { const id = DEFS.arenaAt(x); if (!id) return 0; const A = DEFS.ARENAS[id]; return DEFS.groundLocal(id, x - A.o[0], z - A.o[1]); }
+// y: how high up whoever asks is (NaN or nothing: not known). A roof and the street under it are two floors
+export function arenaGround(x, z, y) { const id = DEFS.arenaAt(x); if (!id) return 0; const A = DEFS.ARENAS[id], W = worlds[id]; if (W && W.floorAt && y === y && y !== undefined) { const f = W.floorAt(x - A.o[0], z - A.o[1], y); if (f !== null) return f; } return DEFS.groundLocal(id, x - A.o[0], z - A.o[1]); }
 export function arenaOnRoad(x, z) { const id = DEFS.arenaAt(x), W = id && worlds[id]; return !!(W && W.onRoad(x - W.A.o[0], z - W.A.o[1])); }
 
 const worlds = {}; // built on first visit, kept
@@ -36,6 +38,7 @@ export const GAMES = {
   get inside() { return ST.phase === 'in' ? ST.g : ''; },
   get busy() { return ST.phase !== 'out' && ST.phase !== 'in'; },
   world() { return ST.phase === 'in' ? worlds[ST.g] : null; },
+  roomAt(x, z, y) { const W = ST.phase === 'in' && worlds[ST.g]; return W && W.roomAt ? W.roomAt(x, z, y) : null; }, // a room of a world's own that somebody at (x, z, y) stands in: { lo, hi, inside(x, z, y) }, what holds the camera
   init, update, respawn, noShoot, drawMinimap, mapMarks,
 };
 if (typeof window !== 'undefined') window.__games = { GAMES, ST, worlds, DEFS, ctx, enter: g => enter(g), leave: () => leave(), placeCar: (g, at, sp, fresh, look) => placeCar(g, at, sp, fresh, look) }; // tests
@@ -45,10 +48,10 @@ function api(id) {
   const A = DEFS.ARENAS[id], o = A.o;
   return {
     A, id,
-    myId: () => NET.uid, myName: () => NET.name || '',
+    myId: () => GAMENET.me(), myName: () => NET.name || (GAMENET.local ? 'Player' : ''), // (the room of a driver alone knows you by an id of its own)
     notify: (h, cls, ms) => ctx.notify(h, cls || '', ms || 3500),
-    act: (a, x) => GAMENET && GAMENET.act(a, x),
-    now: () => serverNow(),
+    act: (a, x) => GAMENET.act(a, x),
+    now: () => GAMENET.now(),
     // volume 0..1 from how far you are from a spot in this world
     near: (lx, lz, range = 400) => { const f = ctx.focusPos(); return Math.max(0, 1 - Math.hypot(f.x - o[0] - lx, f.z - o[1] - lz) / range); },
     // every car in this world right now: yours and the other players' ({ id, x, y, z, rot, air, speed, W, L, mine, rem })
@@ -65,11 +68,15 @@ function api(id) {
     placeCar: (at, speed = 0, fresh = false, look = null) => placeCar(id, at, speed, fresh, look),
     onFoot: at => { // out of any car, standing at a local spot
       const p = ctx.player; if (p.inCar) dropCar();
-      p.pos.set(o[0] + at[0], arenaGround(o[0] + at[0], o[1] + at[1]), o[1] + at[1]); p.rotY = at[2] || 0; ctx.cam.yaw = p.rotY + Math.PI; p.air = 0; p.vy = 0; p.fling = null;
+      p.pos.set(o[0] + at[0], arenaGround(o[0] + at[0], o[1] + at[1]), o[1] + at[1]); p.rotY = at[2] || 0; ctx.cam.yaw = p.rotY + Math.PI; p.air = 0; p.vy = 0; p.fling = null; p.groundBaseY = p.pos.y; p.lastX = p.pos.x; p.lastZ = p.pos.z;
     },
-    hold: secs => { ST.holdTo = performance.now() + secs * 1000; }, // keep the car still (a countdown, the seeker's eyes shut): by the clock, as the lights are, so a slow computer isn't held past the green
+    hold: secs => { ST.holdTo = GAMENET.now() + secs * 1000; }, // keep the car still (a countdown, the seeker's eyes shut): by the room's clock, as the lights are, so a slow computer isn't held past the green
     leave: () => leave(),
   };
+}
+function myState() { // where you are and what you drive, as index.html's netState puts it: what this browser's own room goes by
+  const p = ctx.player, v = p.inCar, q = v ? v.pos : p.pos;
+  return { x: q.x, y: q.y, z: q.z, r: v ? v.rotY : p.rotY, spd: v ? v.vel.length() : p.speed || 0, hp: p.health, w: '', dead: p.dead ? 1 : 0, car: v ? { type: v.type, tint: v.tint, model: v.m && v.m.model || '', p: v.pitch, rl: v.roll, dead: v.dead, dim: [v.spec.L / 2, v.spec.W / 2, v.spec.H / 2] } : null };
 }
 function crewTint() { let h = 0; for (const c of String(NET.uid || 'x')) h = (h * 31 + c.charCodeAt(0)) >>> 0; return TINTS[h % TINTS.length]; }
 function dropCar() { // get out of whatever you're in, the crew car goes away
@@ -112,8 +119,9 @@ function uncloak() { for (const o of cloaked) o.visible = true; cloaked.length =
 
 // ---------------------------------------------------------------- in and out
 async function enter(g) {
-  if (ST.phase !== 'out' || !GAMENET || !GAMENET.ready()) return;
+  if (ST.phase !== 'out' || !GAMENET.ready()) return;
   ST.phase = 'joining'; ST.pending = g; ST.joinT = performance.now(); ST.failMsg = '';
+  if (GAMENET.local) GAMENET.state(myState(), '');
   GAMENET.join(g);
   await HUD.fade(true, `Down to ${DEFS.ARENAS[g].name}…`);
   ST.faded = true; if (ST.inMsg) arrive(ST.inMsg);
@@ -143,9 +151,9 @@ function arrive(d) {
 async function leave(force) {
   if (ST.phase !== 'in' && !force) return;
   ST.phase = 'leaving'; ST.leaveT = performance.now();
-  if (GAMENET && GAMENET.ready()) GAMENET.leave();
+  if (GAMENET.ready()) GAMENET.leave();
   await HUD.fade(true, 'Back up to Poway…');
-  ST.faded = true; if (ST.outMsg || force || !(GAMENET && GAMENET.ready())) backHome(ST.outMsg || {});
+  ST.faded = true; if (ST.outMsg || force || !GAMENET.ready()) backHome(ST.outMsg || {});
 }
 function backHome(d) {
   if (ST.phase !== 'leaving' && ST.phase !== 'in') return;
@@ -194,14 +202,18 @@ function onKey(e) {
 }
 
 // ---------------------------------------------------------------- every frame
-let t = 0, shutT = 0;
+let t = 0, shutT = 0, sendT = 0;
 function update(rdt) {
-  t += rdt;
+  t += rdt; OUTINGS.update(rdt);
   const F = typeof window !== 'undefined' && window.__freeze; if (F) { ctx.camera.position.set(...F.p); ctx.camera.lookAt(...F.t); ctx.camera.updateMatrixWorld(); if (ctx.sky) ctx.sky.position.copy(ctx.camera.position); } // tests: a fixed view for screenshots
-  const open = !!(GAMENET && GAMENET.ready() && ctx.online);
+  if (GAMENET.local) { // this browser is the room: it hears where you are ten times a second (online, index.html's netTick tells it) and goes by the game's own time
+    if (!ctx.online && ST.phase !== 'out' && (sendT -= rdt) <= 0) { sendT = 0.1; GAMENET.state(myState(), ''); }
+    GAMENET.tick(rdt);
+  }
+  const open = GAMENET.ready();
   updateGarages(rdt, open);
   if (!open && (shutT -= rdt) <= 0 && ST.phase === 'out' && shutDoorNear()) { // a shut door is never a mystery
-    shutT = 10; ctx.notify(ctx.online ? 'Crew garages are closed: the game server isn\'t reachable right now. Reload to try again.' : 'Crew garages are online only: join a server.', '', 4000);
+    shutT = 10; ctx.notify('The crew garages are closed: the game server isn\'t reachable right now. Try again in a moment.', '', 4000);
   }
   if (ST.phase === 'out') {
     if ((ST.cool -= rdt) > 0) return; // just came out, or the door said no: a moment before it can take you again
@@ -217,7 +229,7 @@ function update(rdt) {
   // inside
   const W = worlds[ST.g], A = W.A, f = ctx.focusPos(), lx = f.x - A.o[0], lz = f.z - A.o[1];
   if (police.wanted) resetPolice();
-  if (ST.holdTo > performance.now()) { const v = ctx.player.inCar; if (v) { v.vel.set(0, 0); v.speed = 0; } }
+  if (ST.holdTo > GAMENET.now()) { const v = ctx.player.inCar; if (v) { v.vel.set(0, 0); v.speed = 0; } }
   W.update(rdt, t); if (t - cloakT > 2) { cloakT = t; cloak(); }
   const pv = ctx.player.inCar; // a wrecked car (a hard crash, a rocket) is replaced after 3 s: nobody is stuck in a world
   if (pv && pv.dead) { if ((ST.wreckT = (ST.wreckT || 0) + rdt) > 3) { ST.wreckT = 0; respawn(); } } else ST.wreckT = 0;
@@ -248,11 +260,11 @@ function drawMinimap(g, Wpx) {
   MAPKIT.drawSelf(g, R, R, Math.PI - facing + yaw, MMD * 0.85, performance.now() / 1000);
   g.restore();
 }
-function mapMarks() { return ST.phase === 'out' ? garageMarks() : []; }
+function mapMarks() { return ST.phase === 'out' ? [...garageMarks(), ...OUTINGS.marks()] : []; }
 
 // ---------------------------------------------------------------- the server's side
 function init() {
-  buildGarages();
+  buildGarages(); OUTINGS.init({ inside: () => ST.phase !== 'out' }); // (what goes on out in the world: src/outings)
   addEventListener('keydown', onKey, true);
   onNet('game:in', d => { if (ST.phase === 'joining') arrive(d); else if (ST.phase === 'in' && d.g === ST.g) { const W = worlds[ST.g]; if (d.st && W.onState) W.onState(d.st); if (d.board && W.onBoard) W.onBoard(d.board); } });
   onNet('game:out', d => {
@@ -269,6 +281,6 @@ function init() {
     }
     if (W.onEvent) W.onEvent(e);
   });
-  onNet('connection', up => { if (up && ST.phase === 'in' && GAMENET) GAMENET.join(ST.g); }); // back after a drop: tell the room where we are
+  onNet('connection', up => { if (up && ST.phase === 'in' && !GAMENET.local) GAMENET.join(ST.g); }); // back after a drop: tell the room where we are
 }
 export { GAME_COLORS };

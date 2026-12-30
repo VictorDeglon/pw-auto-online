@@ -7,13 +7,19 @@
 // where your car crossed the line). The boards keep each driver's best time per course.
 import { ctx } from '../ctx.js';
 import { DEFS } from './defs.js';
-import { canvasTex, concreteTex, instanced, baseBox, rectPoly, wallPoly, createScreen, screenStand, textSign, speckle, rng } from './kit.js';
+import { canvasTex, concreteTex, instanced, baseBox, rectPoly, wallPoly, createScreen, screenStand, textSign, createTracks } from './kit.js';
 import { buildTunnels, flatGround, gridGround, groundMat, horizon, fence, arrival } from './base.js';
 import { createCrowd, standSeats, CHEER } from './crowd.js';
 import { HUD, lapTime } from './hud.js';
-import { steerTo } from '../drive.js';
+import { createRivals, carOf, racingLine, paceOf } from './rivals.js';
+import { createTarmac, ribbonGeo, WALL } from './tarmac.js';
+import { landMask, landMaterial } from './land.js';
+import { createTrackside } from './trackside.js';
+import { createRaceday } from './raceday.js';
+import { createPits } from './pits.js';
+import { createTV } from './tv.js';
 
-const BAR_OFF = 4.5; // barrier distance outside the asphalt edge
+const BAR_OFF = WALL; // barrier distance outside the asphalt edge
 
 export function createRace(api) {
   const { THREE } = ctx, id = api.id, A = DEFS.ARENAS[id], S = DEFS.courseOf(id), o = A.o, hw = S.hw, n = S.n;
@@ -24,53 +30,23 @@ export function createRace(api) {
 
   // ---- ground and backdrop
   const holes = buildTunnels(group, A, id === 'race0' ? '#3df2ff' : id === 'race1' ? '#7dff6a' : '#ff5d3d');
-  const b = A.bounds, gm = groundMat(id === 'race1' ? '#8a7f55' : '#6f8a4a', id === 'race1' ? ['#7a6f48', '#9c9062', '#6b6440', '#a89a6a'] : ['#5f7a3e', '#7f9a55', '#56703a', '#8aa560'], 10, id.charCodeAt(4));
-  if (A.ground === 'hills') gridGround(group, [b[0] - 300, b[1] - 300, b[2] + 300, b[3] + 300], 12, gnd, holes, gm, 10);
-  else flatGround(group, [b[0] - 500, b[1] - 500, b[2] + 500, b[3] + 500], holes, gm, 10);
-  horizon(group, (b[0] + b[2]) / 2, (b[1] + b[3]) / 2, 1900, id === 'race1' ? { lo: '#b7a99a', hi: '#7a5d4a', seed: 7, h0: 90, h1: 330 } : { lo: '#a3b4c4', hi: '#5f7258', seed: 11, h0: 50, h1: 220 });
+  const b = A.bounds, K = ctx.setKit, T = K && K.T && K.T.asphalt ? K.T : null; // (its scans; without them, plain colours)
+  horizon(group, (b[0] + b[2]) / 2, (b[1] + b[3]) / 2, 1900, id === 'race1' ? { brush: '#54492f', grass: '#b08f58', seed: 7, h0: 70, h1: 300 } : { seed: id === 'race2' ? 23 : 11, h0: 40, h1: 210 });
   { const pa = new THREE.Mesh(new THREE.PlaneGeometry(220, 130).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: concreteTex([16, 10], '#a29d93'), roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -1 })); pa.position.set(pad[0] - 40, 0.02, pad[1]); pa.receiveShadow = true; group.add(pa); }
 
-  // ---- the track: asphalt with white edge lines, red-and-white kerbs, concrete barriers
-  const asphalt = canvasTex(256, 512, (g, w, h) => {
-    speckle(g, w, h, '#3b3d40', ['#2c2e31', '#4a4c50', '#333539', '#56585c'], 9000, 0.4, 1.4, 12);
-    g.fillStyle = '#e9e6dd'; g.fillRect(6, 0, 8, h); g.fillRect(w - 14, 0, 8, h);
-    g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(w * 0.28, 0, w * 0.1, h); g.fillRect(w * 0.62, 0, w * 0.1, h); // the racing line, darker
-  }, null);
-  asphalt.wrapT = THREE.RepeatWrapping;
-  const kerbT = canvasTex(64, 128, (g, w, h) => { g.fillStyle = '#d4302f'; g.fillRect(0, 0, w, h / 2); g.fillStyle = '#f2efe8'; g.fillRect(0, h / 2, w, h / 2); }, null); kerbT.wrapT = THREE.RepeatWrapping;
   const N = S.closed ? n + 1 : n, side = (i, off) => { const k = i % n, [x, z] = P(k), t = Tn(k); return [x + t[1] * off, z - t[0] * off]; }; // +off: left of the direction of travel
-  function ribbon(off0, off1, lift, mat, vScale, sel) {
-    const pos = [], uv = [], idx = []; let run = 0, prev = null;
-    for (let i = 0; i < N; i++) {
-      const a = side(i, off0), c = side(i, off1); if (prev) run += Math.hypot(a[0] - prev[0], a[1] - prev[1]); prev = a;
-      pos.push(a[0], gnd(a[0], a[1]) + lift, a[1], c[0], gnd(c[0], c[1]) + lift, c[1]); uv.push(0, run / vScale, 1, run / vScale);
-      if (i && (!sel || sel(i))) { const k = i * 2; idx.push(k - 2, k, k - 1, k - 1, k, k + 1); }
-    }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
-    const m = new THREE.Mesh(g, mat); m.receiveShadow = true; group.add(m); return m;
-  }
   const curv = i => { const a = Tn((i - 3 + n) % n), c = Tn((i + 3) % n); return Math.abs(a[0] * c[1] - a[1] * c[0]); };
-  ribbon(-hw, hw, 0.06, new THREE.MeshStandardMaterial({ map: asphalt, roughness: 0.82, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), 32);
-  const kmat = new THREE.MeshStandardMaterial({ map: kerbT, roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-  ribbon(-hw - 1.3, -hw, 0.09, kmat, 3, i => curv(i) > 0.06); ribbon(hw, hw + 1.3, 0.09, kmat, 3, i => curv(i) > 0.06);
   // barriers, open toward the paddock near it, so you can drive on from there
-  const towardPad = (i, s) => { const [x, z] = P(i % n), t = Tn(i % n), nx = t[1] * s, nz = -t[0] * s; return Math.hypot(pad[0] - x, pad[1] - z) < 190 && (pad[0] - x) * nx + (pad[1] - z) * nz > 0; };
-  const wallMat = new THREE.MeshStandardMaterial({ map: concreteTex([1, 1], '#d9d4c9'), roughness: 0.9 });
-  for (const s of [-1, 1]) {
-    const pos = [], idx = []; let k = 0;
-    for (let i = 1; i < N; i++) {
-      if (towardPad(i, s) || towardPad(i - 1, s)) continue;
-      const a = side(i - 1, s * (hw + BAR_OFF)), c = side(i, s * (hw + BAR_OFF)), ya = gnd(a[0], a[1]), yc = gnd(c[0], c[1]);
-      pos.push(a[0], ya, a[1], a[0], ya + 1.1, a[1], c[0], yc + 1.1, c[1], c[0], yc, c[1]); idx.push(k, k + 1, k + 2, k, k + 2, k + 3); k += 4;
-      if (i % 2 === 0) { const a2 = side(i - 2, s * (hw + BAR_OFF)); wallPoly(o[0] + a2[0], o[1] + a2[1], o[0] + c[0], o[1] + c[1], 0.7, -20, (ya + yc) / 2 + 1.1); }
-    }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
-    const m = new THREE.Mesh(g, wallMat); m.material.side = THREE.DoubleSide; m.castShadow = m.receiveShadow = true; group.add(m);
-  }
-  // tyre stacks on the outside of the tight corners
-  { const ty = [], R = rng(3); for (let i = 0; i < n; i += 3) if (curv(i) > 0.12) { const t0 = Tn(i), t1 = Tn((i + 4) % n), turn = Math.sign(t0[0] * t1[1] - t0[1] * t1[0]) || 1, [x, z] = side(i, -turn * (hw + BAR_OFF - 1.2)); for (let k = 0; k < 2; k++) ty.push({ x: x + (R() - 0.5) * 0.4, y: gnd(x, z) + k * 0.32, z: z + (R() - 0.5) * 0.4 }); }
-    group.add(instanced(new THREE.CylinderGeometry(0.5, 0.5, 0.32, 12).translate(0, 0.16, 0), new THREE.MeshStandardMaterial({ color: 0x18181a, roughness: 0.9 }), ty)); }
-
+  const towardPad = (i, s) => { const [x, z] = P(i % n), t = Tn(i % n), nx = t[1] * s, nz = -t[0] * s; if (S.pit && s < 0) { const g = S.gates[0], ex = x - g[0], ez = z - g[1], al = ex * g[2] + ez * g[3], la = ez * g[2] - ex * g[3]; if (Math.abs(la) < 40 && al > S.pit.a - 85 && al < S.pit.b + (S.closed ? 85 : 5)) return true; } /* (and along the pit lane, its way in and out) */ return Math.hypot(pad[0] - x, pad[1] - z) < 190 && (pad[0] - x) * nx + (pad[1] - z) * nz > 0; };
+  // ---- the road itself, layer on layer (tarmac.js), by the line the cars take and how fast they go there; the land round it (land.js)
+  const line = racingLine(S, hw - 1.7), tar = createTarmac({ id, S, hw, gnd, group, T, line, V: paceOf(S, line), open: (i, s) => towardPad(i, s), dirt: id === 'race1' ? 0.95 : id === 'race2' ? 0.35 : 0.6, gravel: id !== 'race2', ...(id === 'race2' ? { kerbs: [0x24508c, 0xe9e5da], paint: 0x24508c } : {}) });
+  for (const s of [-1, 1]) for (let i = 2; i < N; i += 2) { if (towardPad(i, s) || towardPad(i - 1, s) || towardPad(i - 2, s)) continue; const a = side(i - 2, s * tar.wallAt(i - 2, -s)), c = side(i, s * tar.wallAt(i, -s)); wallPoly(o[0] + a[0], o[1] + a[1], o[0] + c[0], o[1] + c[1], 0.6, -20, (gnd(a[0], a[1]) + gnd(c[0], c[1])) / 2 + 1.1); }
+  let mask = null; { const g = S.gates[0], ry = Math.atan2(-g[3], g[2]), at = (x, z) => [g[0] + g[2] * x - g[3] * z, g[1] + g[3] * x + g[2] * z], pl = S.pit, mid = (pl.a + pl.b) / 2, half = (pl.b - pl.a) / 2, w0 = hw + 1.6, w1 = pl.lat - DEFS.PIT_HW - 0.6; // the pits' side of the start
+    mask = landMask({ S, hw, b, trap: (i, sd) => id === 'race2' || tar.out(i) !== -sd ? 0 : Math.max(0, Math.min(1, (tar.bend[i] - 0.3) / 0.25)), bare: [[pad[0] - 40, pad[1], 114, 69, 0, 16, 1], [...at(mid, pl.lat + 12), half + 6, 13, ry, 14, 1], ...DEFS.TUN ? [[A.in[0], A.in[1], 14, 30, A.in[2], 12, 0.9], [A.out[0], A.out[1], 14, 30, A.out[2], 12, 0.9]] : []], green: S.closed ? [[...at(mid, (w0 + w1) / 2), half + 4, (w1 - w0) / 2, ry, 1.5, 1]] : [] });
+    const R = [b[0] - 500, b[1] - 500, b[2] + 500, b[3] + 500], land = o2 => T ? landMaterial(T, mask, { seed: id.charCodeAt(4) * 31 % 97, ...o2 }) : groundMat('#9a8559', ['#8a7648', '#ac9a6a', '#7b6b40', '#b8a878'], 10, id.charCodeAt(4));
+    if (A.ground === 'hills') { gridGround(group, [b[0] - 300, b[1] - 300, b[2] + 300, b[3] + 300], 12, gnd, holes, land(T ? { cut: 12.5 } : {}), 10); // the hills' grid is coarse: beside the road a strip lies exactly where the wheels run, its far edge tucked under
+      if (T) for (const s of [-1, 1]) { const q = new THREE.Mesh(ribbonGeo({ S, gnd, cols: [-0.4, 1.4, WALL, 7.5, 11, 14, 15].map((u, i) => [s * (hw + u), i === 6 ? -0.5 : 0]) }), land({ strip: true })); q.receiveShadow = true; group.add(q); } }
+    else flatGround(group, R, holes, land({}), 10); }
   // ---- start/finish: a chequered line, a gantry with five lights, the grid boxes
   const g0 = S.gates[0], ry0 = Math.atan2(g0[2], g0[3]), y0 = gnd(g0[0], g0[1]);
   const chk = canvasTex(256, 32, (g, w, h) => { for (let x = 0; x < w; x += 16) for (let y = 0; y < h; y += 16) { g.fillStyle = ((x + y) / 16) % 2 ? '#111' : '#f4f4f4'; g.fillRect(x, y, 16, 16); } });
@@ -92,11 +68,15 @@ export function createRace(api) {
   arch.visible = false; group.add(arch);
 
   // ---- grandstands with people: along the start straight (and the finish of the sprint), and on a couple of corners
-  const stands = [], seats = [], roofs = [], conc = new THREE.MeshStandardMaterial({ map: concreteTex([8, 1]), roughness: 0.95 });
+  const stands = [], seats = [], roofs = [], frame = [], band = [], conc = new THREE.MeshStandardMaterial({ map: concreteTex([8, 1], '#8f897e'), roughness: 0.95 });
   function stand(i, s, len, rows = 7) { // at sample i, on side s (+1 right of travel), facing the track
-    const [x, z] = side(i, s * (hw + BAR_OFF + 6)), t = Tn(i % n), face = Math.atan2(-t[1] * s, t[0] * s), fx = Math.sin(face), fz = Math.cos(face), y = gnd(x, z);
-    for (let r = 0; r < rows; r++) stands.push({ x: x - fx * (r * 0.85 + 0.42), y: y - 0.3, z: z - fz * (r * 0.85 + 0.42), ry: face, sx: len, sy: 0.8 + r * 0.45, sz: 0.85 });
+    const [x, z] = side(i, s * (Math.max(tar.wallAt(i, -s), tar.wallAt(i - 5, -s), tar.wallAt(i + 5, -s)) + 6)), t = Tn(i % n), face = Math.atan2(-t[1] * s, t[0] * s), fx = Math.sin(face), fz = Math.cos(face); let y = -1e9, lo = 1e9; for (const k of [-0.5, -0.25, 0, 0.25, 0.5]) for (const q of [0, rows * 0.85]) { const g = gnd(x + fz * len * k - fx * q, z - fx * len * k - fz * q); y = Math.max(y, g); lo = Math.min(lo, g); } const deep = y - lo + 0.3; // (on a slope it stands on a base down to the lowest corner)
+    for (let r = 0; r < rows; r++) stands.push({ x: x - fx * (r * 0.85 + 0.42), y: y - deep, z: z - fz * (r * 0.85 + 0.42), ry: face, sx: len, sy: 0.5 + deep + r * 0.45, sz: 0.85 });
     roofs.push({ x: x - fx * rows * 0.43, y: y + 5.6 + rows * 0.45, z: z - fz * rows * 0.43, ry: face, sx: len + 1, sy: 0.3, sz: rows * 0.85 + 2 });
+    { const at = (r, f) => [x + fz * r + fx * f, z - fx * r + fz * f], back = -rows * 0.85 - 0.15, top = y + 5.6 + rows * 0.45, nb = Math.max(2, Math.round(len / 9)); // what holds the roof up: columns behind the last row, a raking beam over each; a rail before the first row
+      for (let k = 0; k <= nb; k++) { const r = (k / nb - 0.5) * (len - 0.6), [cx, cz] = at(r, back), lo2 = gnd(cx, cz) - 0.3, [mx, mz] = at(r, back / 2 + 0.3); frame.push({ x: cx, y: lo2, z: cz, ry: face, sx: 0.24, sy: top - lo2, sz: 0.3 }, { x: mx, y: top - 0.34, z: mz, ry: face, sx: 0.16, sy: 0.34, sz: rows * 0.85 + 1.4 }); }
+      for (let k = 0; k <= Math.round(len / 2.4); k++) { const [cx, cz] = at((k / Math.round(len / 2.4) - 0.5) * (len - 0.2), -0.05); frame.push({ x: cx, y: y + 0.5, z: cz, ry: face, sx: 0.05, sy: 1.02, sz: 0.05 }); } for (const h of [0.55, 1.0]) { const [cx, cz] = at(0, -0.05); frame.push({ x: cx, y: y + 0.5 + h, z: cz, ry: face, sx: len, sy: 0.05, sz: 0.05 }); }
+      for (let k = 0; k < Math.round(len / 10); k++) { const w = len / Math.round(len / 10), [cx, cz] = at(-len / 2 + (k + 0.5) * w, 0.03); band.push({ x: cx, y: y - Math.min(0.72, deep - 0.3) + 0.12 + (deep < 1 ? 0.3 : 0), z: cz, ry: face, sx: w, sy: deep < 1 ? 0.62 : 1.05, sz: 1 }); } }
     seats.push(...standSeats(x, z, len - 2, face, rows, { y0: y + 0.5, seed: i * 13 + s }).map(q => Object.assign(q, {})));
     rectPoly(o[0] + x - fx * rows * 0.43, o[1] + z - fz * rows * 0.43, len / 2 + 0.5, rows * 0.43 + 0.6, face, -10, 12);
     return [x, z];
@@ -104,11 +84,16 @@ export function createRace(api) {
   const standAt = [], sideAway = i => (towardPad(i, 1) ? -1 : 1);
   const plan = id === 'race0' ? [[8, 70], [100, 40], [300, 40], [470, 40]] : id === 'race1' ? [[6, 60], [Math.floor(n * 0.45), 40], [n - 10, 60]] : [[10, 90], [Math.floor(n * 0.5), 90], [Math.floor(n * 0.27), 40]];
   for (const [i, len] of plan) standAt.push(stand(Math.min(n - 1, i), sideAway(i), len));
+  const trackside = createTrackside({ id, S, o, hw, gnd, group, tar, mask, open: (i, s) => towardPad(((i % n) + n) % n, -s), stands: plan.map(([i, len]) => ({ i: Math.min(n - 1, i), side: -sideAway(i), len })), solid: (x0, z0, x1, z1, w, top) => wallPoly(o[0] + x0, o[1] + z0, o[0] + x1, o[1] + z1, w, -20, top) });
   group.add(instanced(baseBox(1, 1, 1), conc, stands)); group.add(instanced(baseBox(1, 1, 1), new THREE.MeshStandardMaterial({ color: 0x2c3340, roughness: 0.6, metalness: 0.4 }), roofs));
+  group.add(instanced(baseBox(1, 1, 1), new THREE.MeshStandardMaterial({ color: 0x4a5058, roughness: 0.55, metalness: 0.45 }), frame));
+  group.add(instanced(new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0), new THREE.MeshStandardMaterial({ roughness: 0.8, map: canvasTex(1280, 134, (g, w, h) => { // the raceway's own cloth along the front, sun and dust in it
+    g.fillStyle = '#e6dfcd'; g.fillRect(0, 0, w, h); g.fillStyle = '#8e2a22'; g.fillRect(0, 0, w, h * 0.1); g.fillRect(0, h * 0.9, w, h * 0.1); for (let i = 0; i < 8; i++) for (let j = 0; j < 4; j++) if ((i + j) % 2) { g.fillStyle = '#26241f'; g.fillRect(24 + i * 20, h * 0.1 + j * h * 0.2, 20, h * 0.2); } g.fillStyle = '#8e2a22'; g.textBaseline = 'middle'; g.textAlign = 'center'; g.font = `400 ${h * 0.56}px Anton, Impact, sans-serif`; g.fillText('KIRKHAM RACEWAY', w * 0.42, h * 0.52, w * 0.46); g.fillStyle = '#3b3a35'; g.font = `600 ${h * 0.27}px "Barlow Condensed", Arial Narrow, sans-serif`; g.fillText('POWAY, CALIFORNIA', w * 0.81, h * 0.52, w * 0.27);
+    const d = g.createLinearGradient(0, 0, 0, h); d.addColorStop(0, 'rgba(120,96,64,.05)'); d.addColorStop(1, 'rgba(110,84,52,.42)'); g.fillStyle = d; g.fillRect(0, 0, w, h); for (let i = 0; i < 26; i++) { g.fillStyle = `rgba(90,70,48,${0.04 + 0.08 * ((i * 37) % 10) / 10})`; g.fillRect((i * 173) % w, 0, 2 + (i % 5) * 4, h); } }) }), band, { cast: false }));
   const crowd = createCrowd(seats, { seed: 41 + id.charCodeAt(4), parent: group });
-  // the board, by the paddock, facing the grid; banners
+  // the board, past the stand across from the pits, facing the grid; banners
   const screen = createScreen({ w: 16, h: 9, title: 'FASTEST TIMES', sub: `${A.name.toUpperCase()} · ${S.laps ? S.laps + ' LAPS' : 'POINT TO POINT'} · ALL-TIME`, accent: '#3df2ff' });
-  { const st = screenStand(screen, 3); const [x, z] = side(4, sideAway(4) * -1 * (hw + BAR_OFF + 10)); st.position.set(x, gnd(x, z), z); st.rotation.set(0, Math.atan2(-Tn(4)[0], -Tn(4)[1]), 0); /* faces back down the grid */ group.add(st); rectPoly(o[0] + x, o[1] + z, 6, 1.5, st.rotation.y, -5, 20); }
+  { const st = screenStand(screen, 3); const e = 28, [x, z] = side(e, sideAway(e) * (hw + BAR_OFF + 10)); st.position.set(x, gnd(x, z), z); st.rotation.set(0, Math.atan2(-Tn(e)[0], -Tn(e)[1]), 0); /* faces back down the grid */ group.add(st); rectPoly(o[0] + x, o[1] + z, 6, 1.5, st.rotation.y, -5, 20); }
   const b2 = createScreen({ w: 12, h: 6.75, title: 'FASTEST TIMES', sub: A.name.toUpperCase(), accent: '#3df2ff' });
   { const st = screenStand(b2, 2.5); st.position.set(pad[0] - 10, 0, pad[1] + 45); st.rotation.y = Math.PI * 0.85; group.add(st); }
   fence(group, A, [[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]].map(([x, z]) => [x, z]), true);
@@ -124,63 +109,20 @@ export function createRace(api) {
   }
 
   ctx.scene.add(group);
-  // ---- bot racers: the server plans each one's pace (DEFS.botAt) and times it by that plan; here each is a real car
-  // that chases its planned spot along the course, on a lane of its own, so you can race it, draft it and bump it
-  const bots = new Map(), STP = S.step; let botT0 = 0, botEnd = 0;
-  function along(j, lat) { // the course at sample j (unwrapped: laps included; fractional), lat metres to the right
-    let i = j; if (S.closed) i = ((i % n) + n) % n;
-    if (!S.closed && i < 0) { const t = Tn(0), d = i * STP; return [S.s[0] + t[0] * d - t[1] * lat, S.s[1] + t[1] * d + t[0] * lat, t]; }
-    if (!S.closed && i > n - 1) { const t = Tn(n - 1), d = (i - n + 1) * STP; return [S.s[n * 2 - 2] + t[0] * d - t[1] * lat, S.s[n * 2 - 1] + t[1] * d + t[0] * lat, t]; }
-    const k = Math.floor(i), k2 = S.closed ? (k + 1) % n : Math.min(n - 1, k + 1), f = i - k, t = Tn(k);
-    return [S.s[k * 2] + (S.s[k2 * 2] - S.s[k * 2]) * f - t[1] * lat, S.s[k * 2 + 1] + (S.s[k2 * 2 + 1] - S.s[k * 2 + 1]) * f + t[0] * lat, t];
-  }
-  function laneOf(B, j) { const d = j * STP, w = Math.min(1, Math.max(0, (d + 20) / 400)); return B.lat0 * (1 - w) + hw * 0.32 * Math.sin(d / 260 + B.si * 1.9) * w; }
-  // the fastest a car can be at each sample and still make the next corner: what the bend takes sideways, and the
-  // braking into it. A bot running late may go this fast to catch up, never faster (it used to take its plan's speed,
-  // from further along, into the corner it hadn't reached yet, and slide off)
-  let limV = null;
-  function limits() {
-    const B = DEFS.BOT, V = new Float32Array(n), at = i => DEFS.tangent(S, S.closed ? ((i % n) + n) % n : Math.max(0, Math.min(n - 1, i)), S.closed);
-    for (let i = 0; i < n; i++) { const a = at(i - 3), b = at(i + 3), k = Math.abs(Math.atan2(a[0] * b[1] - a[1] * b[0], a[0] * b[0] + a[1] * b[1])) / (6 * STP); V[i] = k > 1e-5 ? Math.min(B.top + 8, Math.sqrt(B.lat * 1.05 / k)) : B.top + 8; }
-    for (let pass = 0; pass < (S.closed ? 2 : 1); pass++) for (let i = n - (S.closed ? 1 : 2); i >= 0; i--) V[i] = Math.min(V[i], Math.sqrt(V[(i + 1) % n] ** 2 + 2 * 5.5 * STP));
-    return V;
-  }
-  const atS = (V, j) => V[S.closed ? ((Math.round(j) % n) + n) % n : Math.max(0, Math.min(n - 1, Math.round(j)))];
-  function outOfSight(v, p) { // far enough from the driver, both where the car is and where it would be put, that nobody sees it go
-    const f = ctx.focusPos(), [x, z] = along(p.d / STP, 0); return Math.hypot(v.pos.x - f.x, v.pos.z - f.z) > 160 && Math.hypot(o[0] + x - f.x, o[1] + z - f.z) > 160;
-  }
-  function botCar(B, j, speed) { // a bot's car at sample j of its run, moving at speed
-    const [x, z, t] = along(j, laneOf(B, j)), v = new ctx.Vehicle('sports', o[0] + x, o[1] + z, Math.atan2(t[0], t[1]), ctx.CAR_TINTS[B.c % ctx.CAR_TINTS.length]);
-    v.keep = true; v.driver = 'bot'; v.bot = B; v.bi = j; v.mode = 'free'; v.vel.set(t[0] * speed, t[1] * speed); v.ai = botDrive; ctx.settleCar(v);
-    B.v = v; B.stuck = 0; return v;
-  }
-  function botDrive(v, dt) {
-    const B = v.bot, e = (api.now() - botT0) / 1000, p = DEFS.botAt(id, B.si, B.k, e), x = v.pos.x - o[0], z = v.pos.z - o[1];
-    let bi = v.bi, best = 1e18; // where the car is along the course: the nearest sample a little behind to well ahead
-    for (let j = Math.floor(v.bi) - 2; j <= Math.floor(v.bi) + 12; j++) { const [cx, cz] = along(j, 0), dd = (cx - x) ** 2 + (cz - z) ** 2; if (dd < best) { best = dd; bi = j; } }
-    v.bi = bi;
-    const sp = v.vel.length(), gap = p.d - bi * STP, ahead = Math.max(10, sp * 0.55 + 6) / STP, [tx, tz] = along(bi + ahead, laneOf(B, bi + ahead));
-    if (e < 0) { steerTo(v, o[0] + tx, o[1] + tz, dt, { stop: true }); return; }
-    const lim = limV || (limV = limits()), here = bi + sp * 0.12 / STP, own = atS(DEFS.botTable(id, B.si).V, here) * B.k; // its pace where it is, more when it's late
-    let vt = Math.max(gap > 0 ? 12 : 6, Math.min(atS(lim, here), own + Math.max(-10, Math.min(16, gap * 0.35))));
-    if (p.done) vt = S.closed ? Math.min(vt, 20) : Math.max(0, Math.min(vt, (n - 1 - bi) * STP * 0.25 + 3));
-    steerTo(v, o[0] + tx, o[1] + tz, dt, { maxSpeed: vt, lat: DEFS.BOT.lat + 1 });
-    B.stuck = sp < 2 && !p.done ? B.stuck + dt : 0;
-    if (B.stuck > 6 || Math.sqrt(best) > hw + 40 || Math.abs(gap) > 450 || ((Math.abs(gap) > 140 || B.stuck > 3 || Math.sqrt(best) > hw + 25) && outOfSight(v, p))) B.reset = true; // knocked out of it: back to its spot, when you can't see it happen if it can wait
-  }
-  function botsStart(r) {
-    botsClear(); botT0 = r.t0; botEnd = 0;
-    for (const [u, name, si, k, c] of r.b) { const B = { u, name, si, k, c, lat0: (si % 2 ? -1 : 1) * hw * 0.42 }; bots.set(u, B); botCar(B, -DEFS.botTable(id, si).back / STP, 0); }
-  }
-  function botsClear() { for (const B of bots.values()) if (B.v && !B.v.removed && B.v !== ctx.player.inCar) B.v.remove(); bots.clear(); botT0 = 0; }
-  function botsUpdate(dt) {
-    if (!bots.size) return;
-    if (botEnd && (botEnd -= dt) <= 0) { botsClear(); return; }
-    const e = (api.now() - botT0) / 1000;
-    for (const B of bots.values()) {
-      const v = B.v; if (v && !v.removed && !v.dead && v.driver === 'bot' && !B.reset) continue;
-      if (v && !v.removed && v !== ctx.player.inCar && (v.dead || B.reset)) v.remove(); // a wreck, or a car off its line
-      B.reset = false; const p = DEFS.botAt(id, B.si, B.k, e); botCar(B, p.d / STP, p.done ? 0 : p.v);
+  // ---- the rivals (rivals.js): real cars that race you
+  const riv = createRivals({ id, S, o, gnd, api, line, car: B => ({ type: 'sports', tint: ctx.CAR_TINTS[B.c % ctx.CAR_TINTS.length], model: B.model || carOf(B.k, B.c) }) });
+  // the race office, the pits, the television cameras
+  const day = createRaceday({ id, S, o, api, riv }), pits = createPits({ id, S, o, gnd, group, riv, day }), tv = createTV({ S, o, gnd, riv, hw }); let order = null, liveT = 0, last = 0;
+  // ---- what tyres leave: rubber where they slide on the asphalt (with smoke), ruts and dust where a car has gone off
+  const rubber = createTracks(group, { max: 3200, life: 75, width: 0.11, color: 0x0b0b0c, opacity: 0.72 }), ruts = createTracks(group, { max: 1600, life: 45, width: 0.12, color: 0x4a3820, opacity: 0.5 });
+  function tyres(dt) {
+    const c = ctx.camera && ctx.camera.position, sm = ctx.smoke && ctx.smoke.emit ? ctx.smoke : null; rubber.update(t); ruts.update(t); if (!c) return; const V = riv.on ? riv.list.map(B => B.v) : [], me = ctx.player.inCar; if (me) V.push(me);
+    for (const v of V) { if (!v || v.dead || v.air || !v.spec || (v.pos.x - c.x) ** 2 + (v.pos.z - c.z) ** 2 > 140 * 140) continue; const x = v.pos.x - o[0], z = v.pos.z - o[1], as = Math.hypot(v.vel.x, v.vel.y); if (as < 1.5) continue; const L = v.spec.L, W = v.spec.W, fx = Math.sin(v.rotY), fz = Math.cos(v.rotY), key = v._rk || (v._rk = 'r' + Math.random().toString(36).slice(2, 8)), paved = onRoad(x, z), k = v.skidK || 0, y = q => gnd(x + fx * q, z + fz * q);
+      if (paved && v.skid && k > 0.12) { if (v.skid & 1) rubber.car(key, x, y(-L * 0.33) + 0.035, z, v.rotY, W, L); if (v.skid & 2) rubber.car(key + 'f', x + fx * L * 0.64, y(L * 0.31) + 0.035, z + fz * L * 0.64, v.rotY, W, L); }
+      else if (!paved && as > 4) ruts.car(key + 'd', x, y(-L * 0.33) + 0.01, z, v.rotY, W, L);
+      if (!sm) continue; const r = (Math.random() < 0.5 ? 1 : -1) * W * 0.42, ex = v.pos.x - fx * L * 0.33 + fz * r, ez = v.pos.z - fz * L * 0.33 - fx * r, ey = v.pos.y;
+      if (paved && v.skid && k > 0.35 && Math.random() < dt * 26 * k) sm.emit(ex, ey + 0.25, ez, Math.random() - 0.5, 0.4 + Math.random() * 0.7, Math.random() - 0.5, 0.8, 1.7, 0.84, 0.84, 0.84, 2); // tyre smoke
+      else if (!paved && Math.random() < dt * Math.min(22, as * 0.7)) sm.emit(ex, ey + 0.2, ez, -fx * as * 0.1 + Math.random() - 0.5, 0.5 + Math.random() * 0.8, -fz * as * 0.1 + Math.random() - 0.5, 1.2, 2.8, 0.7, 0.58, 0.42, 2.6, 0.05); // dust
     }
   }
   // ---- the race, as this game sees it
@@ -189,43 +131,56 @@ export function createRace(api) {
   const fmt = r => (r || []).map(x => ({ rank: x.rank, name: x.name, val: lapTime(x.score), sub: x.sub && S.laps ? 'lap ' + lapTime(x.sub) : '' }));
   function board(r) { rows = r; screen.draw(fmt(rows), '', api.myName()); b2.draw(fmt(rows), '', api.myName()); }
   function setLights(k, green) { lights.forEach((l, i) => l.material.color.set(green ? 0x22ff55 : i < k ? 0xff1a1a : 0x220000)); }
+  const labels = (r, i) => ({ n: `${i + 1}. ${r[1]}`, v: r[4] ? lapTime(r[5]) : r[7] ? 'out' : S.laps ? `lap ${Math.min(st.race.laps || S.laps, r[2] + 1)}` : '', me: r[0] === me(), out: !!r[7] });
   function hud() {
     const now = api.now(), inQ = st && st.q && st.q.includes(me());
     if (run && !run.done) {
       const el = now - run.t0, pos = st && st.race && run.mode === 'race' ? st.race.n.findIndex(r => r[0] === me()) + 1 : 0;
-      HUD.bar(A.name, run.mode === 'tt' ? 'Time trial' : `Race · P${pos || '-'} of ${st && st.race ? st.race.n.length : '-'}`, el < 0 ? '' : lapTime(el), '', S.laps ? `Lap <b>${Math.min(S.laps, run.lap + 1)}/${S.laps}</b>${run.last ? ' · last ' + lapTime(run.last) : ''}` : `Checkpoint <b>${run.gate}/${S.gates.length - 1}</b>`);
-      if (st && st.race && run.mode === 'race') HUD.side('Positions', st.race.n.map((r, i) => ({ n: `${i + 1}. ${r[1]}`, v: r[4] ? lapTime(r[5]) : r[7] ? 'out' : S.laps ? `lap ${Math.min(S.laps, r[2] + 1)}` : '', me: r[0] === me(), out: !!r[7] })));
+      HUD.bar(A.name, run.mode === 'tt' ? 'Time trial' : `Race · P${pos || '-'} of ${st && st.race ? st.race.n.length : '-'}`, el < 0 ? '' : lapTime(el), '', day.status() || (S.laps) ? day.status() || `Lap <b>${Math.min(run.laps || S.laps, run.lap + 1)}/${run.laps || S.laps}</b>${run.last ? ' · last ' + lapTime(run.last) : ''}` : `Checkpoint <b>${run.gate}/${S.gates.length - 1}</b>`);
+      if (st && st.race && run.mode === 'race') HUD.side('Positions', st.race.n.map(labels));
       else HUD.side('Fastest times', (rows || []).slice(0, 8).map(r => ({ n: `${r.rank}. ${r.name}`, v: lapTime(r.score), me: r.name === api.myName() })));
       return;
     }
     const cd = st && st.cd ? Math.max(0, st.cd - now) : 0, waiting = st && st.q ? st.q.length : 0, racing = st && st.race;
     HUD.bar(A.name, S.laps ? `${S.laps} laps · ${(S.len / 1000).toFixed(1)} km a lap` : `${(S.len / 1000).toFixed(1)} km point to point`, cd ? HUD.esc(Math.ceil(cd / 1000) + 's') : '', cd ? 'warn' : '',
-      racing ? `Race on: <b>${racing.n.length}</b> cars` : inQ ? `In the queue (${waiting})${st.cb ? ': nobody else yet, so bots fill the grid' : cd ? ': lining up soon' : ': waiting for another driver'}` : waiting ? `<b>${waiting}</b> waiting to race: <b>C</b> to join` : 'Nobody racing yet');
-    if (racing) HUD.side('Positions', racing.n.map((r, i) => ({ n: `${i + 1}. ${r[1]}`, v: r[4] ? lapTime(r[5]) : r[7] ? 'out' : '', out: !!r[7] })));
+      racing ? `Race on: <b>${racing.n.length}</b> cars` : inQ ? `In the queue (${waiting})${st.cb ? ': nobody else yet, so bots fill the grid' : cd ? ': lining up soon' : ': waiting for another driver'}` : waiting ? `<b>${waiting}</b> waiting to race: <b>C</b> to join` : '<b>E</b> for the race office');
+    if (racing) HUD.side('Positions', racing.n.map(labels));
     else HUD.side('Fastest times', (rows || []).slice(0, 8).map(r => ({ n: `${r.rank}. ${r.name}`, v: lapTime(r.score), me: r.name === api.myName() })));
   }
   function hints() {
     if (run && !run.done) HUD.hint('<kbd>R</kbd> back to the last checkpoint · <kbd>T</kbd> restart (time trial) · <kbd>Backspace</kbd> give up · <kbd>K</kbd> leave');
-    else HUD.hint(`<kbd>T</kbd> time trial · <kbd>C</kbd> ${st && st.q && st.q.includes(me()) ? 'leave the queue' : 'race other players'} · <kbd>K</kbd> leave (or drive into the exit tunnel)`);
+    else if (day.open) HUD.hint('<kbd>&uarr;</kbd> <kbd>&darr;</kbd> choose · <kbd>&larr;</kbd> <kbd>&rarr;</kbd> change · <kbd>Enter</kbd> go · <kbd>E</kbd> close');
+    else if (riv.on) HUD.hint(`<kbd>V</kbd> ${tv.on ? 'back to your car' : 'watch on the raceway\'s cameras'} · <kbd>E</kbd> race office · <kbd>K</kbd> leave`);
+    else HUD.hint(`<kbd>E</kbd> race office · <kbd>T</kbd> time trial · <kbd>C</kbd> ${st && st.q && st.q.includes(me()) ? 'leave the queue' : 'race other players'} · <kbd>K</kbd> leave (or drive into the exit tunnel)`);
+  }
+  // the race on the boards while it runs, and the crowd with it: a place won in front of a stand, a car in the wall, the last lap
+  function live(dt) {
+    if (!riv.on || !st || !st.race) { if (order) { order = null; last = 0; board(rows); } return; }
+    if ((liveT -= dt) > 0) return; liveT = 1; const O = riv.order(), F = O[0]; if (!F) return; const L = riv.L, laps = st.race.laps || S.laps, name = q => q.B ? q.B.name : q.u === 'me' ? api.myName() || 'You' : q.u, lap = S.closed ? Math.max(1, Math.min(laps, Math.floor(F.s / L) + 1)) : 0;
+    const list = O.slice(0, 8).map((q, i) => ({ rank: i + 1, name: name(q), val: q.fin !== undefined ? 'home' : q.out ? 'out' : q.B && (q.B.pit === 'in' || q.B.pit === 'box' || q.B.pit === 'out') ? 'in the pits' : i ? '+' + ((F.s - q.s) / Math.max(12, q.sp || 12)).toFixed(1) : S.closed ? 'lap ' + lap : 'leads', sub: '' }));
+    if (F.s > 0) { screen.draw(list, S.closed ? `LAP ${lap} OF ${laps}` : 'THE RACE', api.myName()); b2.draw(list, 'LIVE', api.myName()); }
+    const now = O.map(q => q.u), at = q => { const p = q.B ? q.B.v.pos : q.q.v.pos; return standAt.reduce((m, [x, z]) => Math.min(m, Math.hypot(p.x - o[0] - x, p.z - o[1] - z)), 1e9); };
+    if (order && F.s > 80) { for (let i = 0; i < Math.min(4, now.length); i++) if (order.indexOf(now[i]) > i && at(O[i]) < 170) { crowd.cheer(i ? 0.45 : 0.75, 2.2); CHEER.burst(i ? 0.3 : 0.55, Math.max(0, 1 - at(O[i]) / 400)); break; } }
+    if (laps && lap === laps && last !== lap) { last = lap; crowd.cheer(0.8, 4); if (run && !run.done && run.mode === 'race') HUD.big('LAST LAP', '', 'small', 1.8); } order = now;
   }
   return {
-    id, A, group, crowd, start: [pad[0] - 30, pad[1], -Math.PI / 2 + Math.PI], mapBg: id === 'race1' ? '#7f7650' : '#5c7440',
+    id, A, group, crowd, riv, day, pits, tv, tar, trackside, look: (x, z) => trackside.update(0.03, x, z), start: [pad[0] - 30, pad[1], -Math.PI / 2 + Math.PI], mapBg: id === 'race1' ? '#7f7650' : '#5c7440',
     spawn: () => arrival(A),
     onRoad,
     enter() { run = null; hints(); hud(); },
-    leave() { run = null; arch.visible = false; CHEER.stop(); botsClear(); if (st && st.q && st.q.includes(me())) api.act('quit'); },
-    onState(s) { st = s; if (s.race && s.race.b && s.race.t0 !== botT0) botsStart(s.race); if (!s.race && bots.size && !botEnd) botEnd = 20; if (run && run.mode === 'race' && !(s.race)) { /* the room closed the race: results come as an event */ } hud(); hints(); },
+    leave() { run = null; arch.visible = false; CHEER.stop(); riv.clear(); day.leave(); pits.leave(); tv.on = false; if (st && st.q && st.q.includes(me())) api.act('quit'); },
+    onState(s) { st = s; day.onState(s); if (s.race && s.race.b && s.race.t0 !== riv.t0) riv.start(s.race); if (!s.race) riv.end(20); if (run && run.mode === 'race' && !(s.race)) { /* the room closed the race: results come as an event */ } hud(); hints(); },
     onBoard(r) { board(r); hud(); },
     onPlace(e) {
       const at = [e.x - o[0], e.z - o[1], e.rot];
-      if (e.start) { run = { mode: e.start, t0: e.t0, gate: 0, lap: 0, last: 0, done: false }; api.placeCar(at, 0, true); api.hold(Math.max(0.2, (e.t0 - api.now()) / 1000)); HUD.clearBig(); hints(); }
+      if (e.start) { run = { mode: e.start, t0: e.t0, gate: 0, lap: 0, last: 0, done: false, laps: st && st.long && e.start === 'race' ? S.laps * DEFS.LONG : S.laps }; api.placeCar(at, 0, true, e.start === 'race' ? day.look() : null); api.hold(Math.max(0.2, (e.t0 - api.now()) / 1000)); HUD.clearBig(); hints(); }
       else if (e.hold) { api.placeCar(at, 0, false); }
       else api.placeCar(at, 0, !ctx.player.inCar || ctx.player.inCar.dead);
     },
     onEvent(e) {
-      const mine = e.u === me();
+      const mine = e.u === me(); day.event(e, run); pits.event(e, mine);
       if (e.k === 'gate' && mine && run) { run.gate = e.gate; run.lap = e.lap; ctx.tone && ctx.tone(1320, 0.05, 'square', 0.08); }
-      else if (e.k === 'lap' && mine && run) { run.last = e.t; HUD.big(lapTime(e.t), `lap ${e.lap} of ${S.laps}`, 'small', 2); }
+      else if (e.k === 'lap' && mine && run) { run.last = e.t; HUD.big(lapTime(e.t), `lap ${e.lap} of ${run.laps || S.laps}`, 'small', 2); }
       else if (e.k === 'dq' && mine) { run = null; arch.visible = false; HUD.big('OUT', e.why === 'jump start' ? 'Jump start' : e.why === 'too fast' ? 'That was faster than any car goes' : e.why, 'red small', 3); hints(); }
       else if (e.k === 'finish') {
         crowd.cheer(e.place === 1 || e.pb ? 1 : 0.6, 4.5); CHEER.burst(e.place === 1 ? 1 : 0.6, api.near(S.gates[S.closed ? 0 : S.gates.length - 1][0], S.gates[S.closed ? 0 : S.gates.length - 1][1], 500));
@@ -244,6 +199,8 @@ export function createRace(api) {
     },
     key(code) {
       const v = ctx.player.inCar;
+      if (day.key(code, run)) { hints(); return true; }
+      if (code === 'KeyV' && riv.on && !(run && !run.done)) { tv.on = !tv.on; hints(); return true; }
       if (code === 'KeyT') { api.act('tt'); return true; }
       if (code === 'KeyC' && (v || !run)) { api.act(st && st.q && st.q.includes(me()) ? 'quit' : 'join'); return true; }
       if (code === 'KeyR') { if (run && !run.done) api.act('reset'); else api.placeCar(this.start, 0, true); return true; }
@@ -252,7 +209,9 @@ export function createRace(api) {
     },
     respawn() { if (run && !run.done) api.act('reset'); else api.placeCar(this.start, 0, true); },
     update(dt) {
-      t += dt; crowd.update(dt); HUD.update(dt); botsUpdate(dt);
+      t += dt; crowd.update(dt); HUD.update(dt); { const v = ctx.player.inCar; if (riv.on) riv.track('me', v && !v.dead ? v : null); riv.update(dt); } day.update(dt, run); pits.update(dt, run, st); { const c = ctx.camera && ctx.camera.position; if (c) trackside.update(dt, c.x - o[0], c.z - o[1]); }
+      if (riv.on && !order && day.watching && !(run && !run.done) && !tv.on) { tv.on = true; hints(); } if (tv.on && (!riv.on || run && !run.done)) { tv.on = false; hints(); } if (tv.on) { api.hold(0.2); tv.update(dt); }
+      live(dt); tyres(dt);
       const now = api.now();
       if (run && !run.done) {
         const left = run.t0 - now;

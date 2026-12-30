@@ -10,7 +10,16 @@
 //                        floor climbs } the one you're in, or { open: true, key, same, door } out of doors beside an open one }
 //   F.x y z  the place   F.lx ly lz  the way it looks   F.near  a near plane that cuts into nothing   F.gap  metres to the nearest solid
 //   F.now  metres to you   F.hide  true: so close that your own body would fill the picture     F.cut()  the next step starts afresh
-export const HEAD = 1.62, FOOT = { walk: 3.7, run: 4.3, room: 2.25, aim: 1.95, aimRoom: 1.6, side: 0.42, sideRoom: 0.34, sideAim: 0.5, r: 0.22 };
+export const HEAD = 1.62, FOOT = { walk: 2.8, run: 3.3, room: 2.1, aim: 1.6, aimRoom: 1.4, side: 0.52, sideRoom: 0.36, sideAim: 0.48, r: 0.22, lift: 0.02, rest: 0.07 };
+// Behind a car: back from its middle by half its length and a bit, over its roof by a hand, so a small car is followed from close by and a bus from further off. rest: how far down it looks when you leave the mouse alone.
+export const CAR = { back: 2.6, tall: 0.5, eye: 0.85, over: 0.12, rest: 0.105, speed: 0.045, most: 1.8 };
+export const carBack = (S, sp) => S.L / 2 + CAR.back + S.H * CAR.tall + Math.min(CAR.most, sp * CAR.speed), carEye = S => S.H * CAR.eye + CAR.over;
+// where your own eyes are in a car, metres ahead of its middle and up: over the bonnet, just before the glass; where there is no bonnet (a van, a bus), at the front of it
+export const carSeat = (S, two) => two ? [0.1, S.H + 0.28] : S.H > 1.95 ? [S.L / 2 + 0.06, S.H * 0.7] : [S.L * 0.2, S.H * 0.82];
+// the lens by speed: nothing changes in town, it opens on the open road
+export const lens = sp => Math.max(0, Math.min(18, (sp - 8) * 0.5));
+// what a walk does to a head: up and down with every step, over from foot to foot with every other. go: metres walked, v: metres a second
+export function sway(go, v, k, out) { const a = k * Math.min(1, v / 1.4) * (v > 4 ? 0.026 : 0.014), t = go / (v > 4 ? 1.25 : 0.74) * Math.PI; out[0] = Math.sin(t) * a * 0.8; out[1] = -Math.abs(Math.sin(t)) * a + a * 0.5; return out; }
 const NEARS = [0.5, 0.34, 0.22, 0.14, 0.09, 0.05], THIN = 0.45;
 const inside = (x, z, p) => { let c = false; for (let n = p.length, i = 0, j = n - 2; i < n; j = i, i += 2) if ((p[i + 1] > z) !== (p[j + 1] > z) && x < (p[j] - p[i]) * (z - p[i + 1]) / (p[j + 1] - p[i + 1]) + p[i]) c = !c; return c; };
 

@@ -478,6 +478,7 @@ function engaged(p, dt) {
   let speed = 0; const want = P.inCar ? 14 : (p.sed ? 8 : 11);
   if (d > want + 4 || !iSee) { speed = 5.2; move(p, speed, dt); }
   if (!iSee) p.aimT = 0;
+  else if (ctx.disarmed && ctx.disarmed(p)) { if (!p.lostGun) { p.lostGun = true; ctx.say(p, pick(['I\'m hit! I can\'t hold it!', 'My arm! I lost my weapon!']), 'cop'); } speed = 3.4; p.rotY += Math.PI * 0.9; move(p, speed, dt); } // an arm gone: no shooting, back behind something
   else if (p.shootCd <= 0 && d < 45 && aimed(p, t)) {
     p.shootCd = rand(0.8, 1.4) * (p.sed ? 0.7 : 1);
     const ramp = clamp((t - p.engageT) / 6, 0.3, 1), acc = p.firstShot ? 0 : (0.28 + 0.035 * w + (p.sed ? 0.12 : 0)) * ramp;
@@ -867,6 +868,9 @@ export function resetPolice() {
   Object.assign(police, { wanted: 0, heat: 0, lkp: null, cool: 0, detect: 0, suspect: null, stop: null, sed: false, stunT: 0, threatT: -99, rammedT: -99 });
   clearCops(true);
 }
+
+// a star or more less, for a new look or a fine paid (src/world/errands.js); the last one gone, everyone drives home
+export function easeWanted(n, why) { const prev = police.wanted; if (!prev) return; if (n >= prev) resetPolice(); else { police.wanted = prev - n; police.heat = 0; } if (why) ctx.notify(why, 'green'); emit('wanted', { level: police.wanted, prev }); }
 
 // Minimap overlay (called inside the minimap's world transform): search area, vision cones,
 // helicopter footprint. Shown while the stars flash, like GTA V's radar.

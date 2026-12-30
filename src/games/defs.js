@@ -48,10 +48,12 @@ var GAME_DEFS = (function () {
     for (i = -h; i < 0; i += step) p.push([i, r]);
     return p;
   }
+  // pit: the pit lane, straight beside the start: from a to b metres along the way past the start line (behind it: minus),
+  // lat metres to the right of it (the paddock's side), the boxes from b0 to b1
   var COURSES = {
-    race0: { hw: 9, laps: 3, closed: true, pts: [[-120, 0], [120, 0], [330, 0], [450, -40], [500, -160], [450, -290], [330, -330], [220, -270], [160, -160], [50, -120], [-70, -200], [-110, -330], [-230, -410], [-380, -380], [-470, -260], [-480, -120], [-380, -20]] },
-    race1: { hw: 8, laps: 0, closed: false, pts: [[0, 0], [250, 0], [450, 60], [600, 200], [620, 380], [520, 520], [380, 600], [330, 760], [420, 900], [620, 940], [820, 880], [980, 960], [1060, 1140], [1000, 1320], [860, 1420], [880, 1600], [1000, 1720]] },
-    race2: { hw: 12, laps: 4, closed: true, pts: stadium(640, 170, 40) },
+    race0: { hw: 9, laps: 3, closed: true, pit: { a: -95, b: 205, lat: 23, b0: -14, b1: 118 }, pts: [[-120, 0], [120, 0], [330, 0], [450, -40], [500, -160], [450, -290], [330, -330], [220, -270], [160, -160], [50, -120], [-70, -200], [-110, -330], [-230, -410], [-380, -380], [-470, -260], [-480, -120], [-380, -20]] },
+    race1: { hw: 8, laps: 0, closed: false, pit: { a: -150, b: 24, lat: 22, b0: -112, b1: -20 }, pts: [[0, 0], [250, 0], [450, 60], [600, 200], [620, 380], [520, 520], [380, 600], [330, 760], [420, 900], [620, 940], [820, 880], [980, 960], [1060, 1140], [1000, 1320], [860, 1420], [880, 1600], [1000, 1720]] },
+    race2: { hw: 12, laps: 4, closed: true, pit: { a: -150, b: 170, lat: 26, b0: -62, b1: 70 }, pts: stadium(640, 170, 40) },
   };
   function cr(p0, p1, p2, p3, t) { var t2 = t * t, t3 = t2 * t; return 0.5 * (2 * p1 + (p2 - p0) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 + (3 * p1 - p0 - 3 * p2 + p3) * t3); }
   // centre line every `step` m along a Catmull-Rom spline through the points: [x0, z0, x1, z1, ...]
@@ -86,7 +88,10 @@ var GAME_DEFS = (function () {
     var last = c.closed ? S.n - Math.round(every / 2) : S.n - 1;
     for (i = 0; i < last; i += every) { var t = tangent(S, i, c.closed); gates.push([S.s[i * 2], S.s[i * 2 + 1], t[0], t[1], c.hw + 5]); }
     if (!c.closed) { var te = tangent(S, S.n - 1, false); gates.push([S.s[S.n * 2 - 2], S.s[S.n * 2 - 1], te[0], te[1], c.hw + 5]); }
-    S.gates = gates; S.hw = c.hw; S.laps = c.laps; S.closed = c.closed; courseCache[id] = S;
+    if (c.pit) { var g0 = gates[0]; for (i = 0; i < gates.length; i++) { // the lines run on across the pit lane and its ways in and out, so a car in the pits passes them too
+      var gx = gates[i][0] - g0[0], gz = gates[i][1] - g0[1], al = gx * g0[2] + gz * g0[3], la = gz * g0[2] - gx * g0[3];
+      if (al > c.pit.a - 115 && al < c.pit.b + 90 && Math.abs(la) < 8) gates[i][4] = c.pit.lat + 9; } }
+    S.gates = gates; S.pit = c.pit || null; S.hw = c.hw; S.laps = c.laps; S.closed = c.closed; courseCache[id] = S;
     return S;
   }
   // grid slot i (0..7): two staggered columns behind the start line; [x, z, rot] in the course's frame
@@ -97,6 +102,12 @@ var GAME_DEFS = (function () {
     else { x = S.s[0] - t[0] * back - t[1] * lat; z = S.s[1] - t[1] * back + t[0] * lat; }
     return [x, z, Math.atan2(t[0], t[1])];
   }
+
+  var PIT_N = 8, PIT_HW = 4.5; // boxes, half the lane's width
+  function pitAt(id, s, off) { // a point of the pit lane: s metres past the start line, off metres right of the lane's middle; [x, z, rot]
+    var S = courseOf(id), g = S.gates[0], l = S.pit.lat + (off || 0); return [g[0] + g[2] * s - g[3] * l, g[1] + g[3] * s + g[2] * l, Math.atan2(g[2], g[3])];
+  }
+  function pitBox(id, i) { var P = courseOf(id).pit; return pitAt(id, P.b0 + (P.b1 - P.b0) * (i + 0.5) / PIT_N, 0.9); }
 
   // ---- hide and seek: a downtown grid. Streets every PITCH m (7 each way), four traffic lanes and a parking lane on
   // each side; traffic loops through tunnels in the wall of towers around the edge
@@ -112,6 +123,20 @@ var GAME_DEFS = (function () {
     return out;
   }
 
+  // the sidewalks stand KERB m over the street, their corners rounded, the kerb run down to the street at the crossings and in drops: [x0, z0, x1, z1] (the
+  // mouths of the lots and the alleys, which hide.js adds). How high the ground is at a point; 0 on a street and where the garage's tunnels come up
+  var KERB = 0.13, hsDrops = [];
+  function hsRamp(ax, az, x, z) { // how far in from the kerb the sidewalk has come up to its height
+    if (ax < 4.5 && az < 4.5 && (Math.abs(ax - 2) < 1 || Math.abs(az - 2) < 1)) return 1.4;
+    for (var i = 0; i < hsDrops.length; i++) { var d = hsDrops[i]; if (x > d[0] && x < d[2] && z > d[1] && z < d[3]) return 1.4; }
+    return 0.2;
+  }
+  function hsWalk(x, z) {
+    var n = HS.n - 1, c = HS.wall - 17, ax = Math.abs(x - hsStreet(Math.max(0, Math.min(n, Math.round((x + c) / HS.pitch))))) - HS.hw, az = Math.abs(z - hsStreet(Math.max(0, Math.min(n, Math.round((z + c) / HS.pitch))))) - HS.hw;
+    if (ax <= 0 || az <= 0 || (z > HS.wall - 5 && Math.abs(Math.abs(x) - HS.pitch / 2) < 7.6)) return 0;
+    var d = ax < 4.5 && az < 4.5 ? 4.5 - Math.hypot(4.5 - ax, 4.5 - az) : Math.min(ax, az); return d <= 0 ? 0 : d >= 1.4 ? KERB : KERB * Math.min(1, d / hsRamp(ax, az, x, z));
+  }
+
   // ---- the worlds. in: where you come up out of the tunnel (x, z, rot: the way you drive out); out: the mouth of the
   // tunnel back to Poway (rot: the way in). sky: [hour, weather] for as long as you're inside.
   var ARENAS = {
@@ -123,7 +148,7 @@ var GAME_DEFS = (function () {
       plaza: [-70, -70], counts: { wait: 12, hide: 30, seek: 180, end: 10 } },
     race0: { kind: 'race', name: 'Kirkham Circuit', o: [X0 + GAP * 3, 0], sky: [15.2, 'sunny'], ground: 'flat',
       in: [-260, 120, Math.PI / 2], out: [-260, 165, -Math.PI / 2], bounds: [-700, -620, 700, 380] },
-    race1: { kind: 'race', name: 'Canyon Sprint', o: [X0 + GAP * 4, 0], sky: [17.8, 'clear'], ground: 'hills',
+    race1: { kind: 'race', name: 'Canyon Sprint', o: [X0 + GAP * 4, 0], sky: [16.3, 'clear'], ground: 'hills',
       in: [-150, 95, Math.PI / 2], out: [-150, 140, -Math.PI / 2], bounds: [-400, -300, 1400, 1950] },
     race2: { kind: 'race', name: 'Poway Speedway', o: [X0 + GAP * 5, 0], sky: [12.4, 'sunny'], ground: 'flat',
       in: [-120, 300, Math.PI / 2], out: [-120, 345, -Math.PI / 2], bounds: [-700, -420, 700, 520] },
@@ -149,7 +174,7 @@ var GAME_DEFS = (function () {
   function groundLocal(id, lx, lz) {
     var A = ARENAS[id]; if (!A) return 0;
     var t = tunnelFloor(A, lx, lz); if (t !== null) return t;
-    if (A.kind === 'hide') { var r = HS.roof; if (Math.abs(lx - r[0]) < r[2] && Math.abs(lz - r[1]) < r[2]) return r[3]; return 0; }
+    if (A.kind === 'hide') { var r = HS.roof; if (Math.abs(lx - r[0]) < r[2] && Math.abs(lz - r[1]) < r[2]) return r[3]; return hsWalk(lx, lz); }
     if (A.ground === 'hills') return hills(lx, lz);
     return 0;
   }
@@ -172,22 +197,22 @@ var GAME_DEFS = (function () {
     }
     return V;
   }
-  function botTable(id, si) { // times at each sample: the first lap from the grid slot, and a flying lap
-    var key = id + ':' + si; if (botCache[key]) return botCache[key];
+  function botTable(id, si, nl) { // times at each sample: the first lap from the grid slot, and a flying lap; nl: how many laps (a long race has more)
+    var key = id + ':' + si + ':' + (nl || 0); if (botCache[key]) return botCache[key];
     var S = courseOf(id), n = S.n, V = botCache[id] || (botCache[id] = botSpeeds(id)), row = Math.floor(si / 2), back = 9 + row * 10 + (si % 2) * 5;
     var t1 = [Math.sqrt(2 * back / BOT.acc)], tf = [0], i, m = S.closed ? n : n - 1;
     for (i = 0; i < m; i++) {
       var j = (i + 1) % n, d0 = i * STEP + back, va = Math.min(V[i], Math.sqrt(2 * BOT.acc * d0)), vb = Math.min(V[j], Math.sqrt(2 * BOT.acc * (d0 + STEP)));
       t1.push(t1[i] + 2 * STEP / (va + vb)); tf.push(tf[i] + 2 * STEP / (V[i] + V[j]));
     }
-    var laps = S.closed ? Math.max(1, S.laps) : 1, T = { back: back, t1: t1, tf: tf, m: m, V: V, total: t1[m] + (laps - 1) * tf[m], laps: laps };
+    var laps = S.closed ? Math.max(1, nl || S.laps) : 1, T = { back: back, t1: t1, tf: tf, m: m, V: V, total: t1[m] + (laps - 1) * tf[m], laps: laps };
     botCache[key] = T; return T;
   }
   function find(t, e) { var lo = 0, hi = t.length - 1; while (hi - lo > 1) { var mid = (lo + hi) >> 1; if (t[mid] <= e) lo = mid; else hi = mid; } return lo; }
   // {d: metres from the start line (laps included; negative behind it), i: sample (fractional), lap, v, prog: checkpoints
   // passed (as the server counts them for a driver), done, T: finishing time in seconds}
-  function botAt(id, si, k, e) {
-    var S = courseOf(id), T = botTable(id, si), x = Math.max(0, e) * k, lap = 0, tab = T.t1, base = 0, out = { T: T.total / k, done: x >= T.total, lap: 0 };
+  function botAt(id, si, k, e, nl) {
+    var S = courseOf(id), T = botTable(id, si, nl), x = Math.max(0, e) * k, lap = 0, tab = T.t1, base = 0, out = { T: T.total / k, done: x >= T.total, lap: 0 };
     if (out.done) x = T.total;
     if (x < T.t1[0]) { var a = BOT.acc, tt = x; out.d = -T.back + 0.5 * a * tt * tt; out.v = a * tt * k; out.i = S.closed ? S.n + out.d / STEP : out.d / STEP; out.prog = 0; return out; }
     if (x >= T.t1[T.m]) { lap = 1 + Math.floor((x - T.t1[T.m]) / T.tf[T.m]); if (lap >= T.laps) lap = T.laps - 1; base = T.t1[T.m] + (lap - 1) * T.tf[T.m]; tab = T.tf; if (lap === 0) { tab = T.t1; base = 0; } }
@@ -200,10 +225,20 @@ var GAME_DEFS = (function () {
     out.prog = S.closed ? lap * ng + inLap : inLap;
     return out;
   }
+  // the other way round: how many seconds after the green light the plan has a bot d metres past the start line
+  function botWhen(id, si, k, d, nl) {
+    var S = courseOf(id), T = botTable(id, si, nl), L = S.n * STEP, lap = S.closed ? Math.max(0, Math.min(T.laps - 1, Math.floor(d / L))) : 0;
+    if (d <= 0) return Math.sqrt(2 * Math.max(0, d + T.back) / BOT.acc) / k;
+    var x = (d - lap * L) / STEP, j = Math.min(T.m - 1, Math.floor(x)), f = Math.min(1, x - j), tab = lap ? T.tf : T.t1;
+    return ((lap ? T.t1[T.m] + (lap - 1) * T.tf[T.m] : 0) + tab[j] + (tab[j + 1] - tab[j]) * f) / k;
+  }
+  // the levels a driver alone can race at: how good the rivals are (their k), how many there are
+  var LONG = 2; // a long race is so many times the laps: more than a tank of fuel, so everyone stops at the pits once
+  var LEVELS = [{ id: 'club', k0: 0.8, k1: 0.9, n: 5 }, { id: 'pro', k0: 0.88, k1: 0.98, n: 7 }, { id: 'ace', k0: 0.96, k1: 1.05, n: 7 }];
   return { X0: X0, GAP: GAP, GARAGES: GARAGES, BAY_W: BAY_W, bayDoor: bayDoor, garageOf: garageOf, ARENAS: ARENAS, IDS: IDS, arenaAt: arenaAt,
     RAMP: RAMP, RAMP_LEN: RAMP_LEN, RAMP_H: RAMP_H, COURSES: COURSES, courseOf: courseOf, gridSlot: gridSlot, tangent: tangent,
-    HS: HS, hsStreet: hsStreet, hsSpots: hsSpots, TUN: TUN, tunnelFloor: tunnelFloor, groundLocal: groundLocal, hills: hills,
-    BOT: BOT, BOT_NAMES: BOT_NAMES, botAt: botAt, botTable: botTable };
+    HS: HS, hsStreet: hsStreet, hsSpots: hsSpots, KERB: KERB, hsDrops: hsDrops, hsWalk: hsWalk, TUN: TUN, tunnelFloor: tunnelFloor, groundLocal: groundLocal, hills: hills,
+    BOT: BOT, BOT_NAMES: BOT_NAMES, botAt: botAt, botTable: botTable, botWhen: botWhen, LEVELS: LEVELS, LONG: LONG, PIT_N: PIT_N, PIT_HW: PIT_HW, pitAt: pitAt, pitBox: pitBox };
 })();
 // END SHARED
 export const DEFS = GAME_DEFS;

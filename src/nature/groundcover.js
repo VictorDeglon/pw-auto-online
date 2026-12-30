@@ -66,6 +66,8 @@ export async function buildCoverMap(THREE, opts) {
     ly.fillStyle = ly.strokeStyle = lawnYard(cx, cz) ? 'rgb(255,0,0)' : 'rgb(110,0,0)'; // ~6 in 10 yards are lawn
     ly.beginPath(); ly.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) ly.lineTo(p[i], p[i + 1]); ly.closePath(); ly.stroke(); ly.fill();
   }
+  ly.strokeStyle = 'rgb(255,0,0)'; ly.lineWidth = 32; for (const a of opts.areas) if (a[0] === 2 && keptAt(a[1][0], a[1][1])) { const p = a[1]; if (opts.noYard && opts.noYard(p[0], p[1])) continue; // and round their parking lots, where no building is near: tall straw stood along the curbs
+    ly.beginPath(); ly.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) ly.lineTo(p[i], p[i + 1]); ly.closePath(); ly.stroke(); }
   ly.globalCompositeOperation = 'lighter'; ly.fillStyle = 'rgb(0,255,0)';
   for (const a of opts.areas) if (a[0] === 1 || a[0] === 3) { const p = a[1]; ly.beginPath(); ly.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) ly.lineTo(p[i], p[i + 1]); ly.closePath(); ly.fill(); }
   await slice(); const Y = ly.getImageData(0, 0, W, H).data; await slice();
@@ -631,6 +633,7 @@ export class GroundCover {
     if (J.j < N) return;
     this.bare(J.buf); this.hData.set(J.buf); this.hTex.needsUpdate = true; this.shared.uHg.value.set(J.x0, J.z0, M, N); this.hCenter.x = cx; this.hCenter.z = cz; this.hJob = null;
   }
+  redo() { if (this.hJob) this.hJob.j = 0; else if (this.hCenter.x < 1e8) this.stepHeights(this.hCenter.x, this.hCenter.z, 0); } // the ground round you has changed: measured again, over the next frames
   // push: up to six [x, z, radius] (the player, cars and people near)
   update(camera, pushes = []) {
     const p = camera.position, d = Math.hypot(p.x - this.hCenter.x, p.z - this.hCenter.z);

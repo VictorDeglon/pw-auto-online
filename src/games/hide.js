@@ -9,95 +9,38 @@
 import { ctx } from '../ctx.js';
 import { DEFS } from './defs.js';
 import { REMOTES } from '../online/remote.js';
-import { canvasTex, concreteTex, instanced, baseBox, rectPoly, wallPoly, createScreen, screenStand, rng } from './kit.js';
+import { rectPoly, wallPoly, createScreen, screenStand, rng } from './kit.js';
 import { buildTunnels, horizon, arrival } from './base.js';
 import { createCrowd, standSeats, CHEER } from './crowd.js';
 import { HUD, clock } from './hud.js';
 import { eachCar, carsNear, createCarKit, LOOKS, TINTS } from './traffic.js';
+import { cityGround } from './hide/ground.js';
+import { createFronts } from './hide/fronts.js';
+import { dressStreets } from './hide/street.js';
+import { createFolk } from './hide/folk.js';
+import { createWays } from './hide/ways.js';
 
 const H = DEFS.HS, ST = H.hw, PITCH = H.pitch, WALL = H.wall, SPAN = 700;
 const blockCenter = b => DEFS.hsStreet(b) + PITCH / 2;
 const RPG = 7; // WEAPONS index of the rocket launcher
 
-// building facades, drawn in the shader from where each pixel is on the wall (no textures, any size of box)
-const FACADE = `
-  vec3 fp = vWp; float side = abs(vWn.x) > 0.5 ? fp.z : fp.x;
-  float roof = step(0.5, vWn.y);
-  vec2 cell = vec2(side / uWin.x, fp.y / uWin.y), f = fract(cell), id = floor(cell);
-  float h = fract(sin(dot(id + vSeed, vec2(12.9898, 78.233))) * 43758.5453);
-  float win = step(uWin.z, f.x) * step(f.x, 1.0 - uWin.z) * step(uWin.w, f.y) * step(f.y, 0.86);
-  float shop = 1.0 - step(4.6, fp.y);
-  win = mix(win, step(0.06, f.x) * step(0.12, fract(fp.y / 4.6)) * step(fract(fp.y / 4.6), 0.82), shop);
-  vec3 glass = mix(vec3(0.12, 0.16, 0.21), vec3(0.42, 0.52, 0.62), smoothstep(0.0, 1.0, f.y) * 0.6 + h * 0.25);
-  glass = mix(glass, vec3(0.75, 0.62, 0.42), step(0.93, h) * 0.6);
-  diffuseColor.rgb = mix(diffuseColor.rgb, glass, win * (1.0 - roof));
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.2, 0.21, 0.23), roof);
-`;
-function facadeMat(color, win, rough = 0.8, metal = 0.1) {
-  const { THREE } = ctx, m = new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal }), U = { uWin: { value: new THREE.Vector4(...win) } };
-  m.onBeforeCompile = sh => {
-    sh.uniforms.uWin = U.uWin;
-    sh.vertexShader = 'varying vec3 vWp; varying vec3 vWn; varying vec2 vSeed;\n' + sh.vertexShader.replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n vec4 wp4 = instanceMatrix * vec4(transformed, 1.0); vWp = wp4.xyz; vWn = normalize(mat3(instanceMatrix) * objectNormal); vSeed = instanceMatrix[3].xz * 0.01;');
-    sh.fragmentShader = 'uniform vec4 uWin; varying vec3 vWp; varying vec3 vWn; varying vec2 vSeed;\n' + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n' + FACADE);
-  };
-  m.customProgramCacheKey = () => 'pao-facade-' + win.join(',');
-  return m;
-}
-
 export function createHide(api) {
   const { THREE } = ctx, A = DEFS.ARENAS.hide, o = A.o, group = new THREE.Group(); group.position.set(o[0], 0, o[1]);
   const R = rng(1977), streets = []; for (let i = 0; i < H.n; i++) streets.push(DEFS.hsStreet(i));
-  // ---- the ground: one painted canvas over the whole district (asphalt, kerbs, pavements, parks, lots)
+  // ---- what each block is (the ground, the buildings and the street things are built from this: hide/ground.js, fronts.js, street.js)
   const kinds = {}; // 'bx,bz' -> block kind
   const special = { '2,2': 'plaza', '5,0': 'tower', '0,3': 'park', '4,4': 'park', '1,0': 'park', '3,5': 'lot', '5,2': 'lot', '1,4': 'lot', '3,1': 'lot' };
   for (let bx = 0; bx < H.n - 1; bx++) for (let bz = 0; bz < H.n - 1; bz++) kinds[bx + ',' + bz] = special[bx + ',' + bz] || 'city';
-  const PX = 2048, toPx = v => (v + SPAN) / (SPAN * 2) * PX;
-  const groundTex = canvasTex(PX, PX, (g) => {
-    g.fillStyle = '#a7a39a'; g.fillRect(0, 0, PX, PX);
-    const R2 = rng(3); for (let i = 0; i < 30000; i++) { g.fillStyle = `rgba(${R2() < 0.5 ? '60,58,55' : '210,206,198'},${0.05 + R2() * 0.08})`; g.fillRect(R2() * PX, R2() * PX, 1 + R2() * 2, 1 + R2() * 2); }
-    const rect = (x0, z0, x1, z1, c) => { g.fillStyle = c; g.fillRect(toPx(x0), toPx(z0), toPx(x1) - toPx(x0), toPx(z1) - toPx(z0)); };
-    for (let bx = 0; bx < H.n - 1; bx++) for (let bz = 0; bz < H.n - 1; bz++) {
-      const k = kinds[bx + ',' + bz], cx = blockCenter(bx), cz = blockCenter(bz), hb = PITCH / 2 - ST - 4;
-      if (k === 'park') { rect(cx - hb, cz - hb, cx + hb, cz + hb, '#5f8a42'); rect(cx - 3, cz - hb, cx + 3, cz + hb, '#c2b49a'); rect(cx - hb, cz - 3, cx + hb, cz + 3, '#c2b49a'); }
-      if (k === 'lot') rect(cx - hb, cz - hb, cx + hb, cz + hb, '#4a4b4e');
-      if (k === 'plaza') { rect(cx - hb, cz - hb, cx + hb, cz + hb, '#c9b99b'); g.strokeStyle = 'rgba(120,100,80,.35)'; g.lineWidth = 1; for (let u = -hb; u < hb; u += 3) { g.beginPath(); g.moveTo(toPx(cx + u), toPx(cz - hb)); g.lineTo(toPx(cx + u), toPx(cz + hb)); g.stroke(); g.beginPath(); g.moveTo(toPx(cx - hb), toPx(cz + u)); g.lineTo(toPx(cx + hb), toPx(cz + u)); g.stroke(); } }
-    }
-    for (const s of streets) { rect(-SPAN, s - ST - 0.4, SPAN, s + ST + 0.4, '#8b8780'); rect(s - ST - 0.4, -SPAN, s + ST + 0.4, SPAN, '#8b8780'); } // kerbs
-    for (const s of streets) { rect(-SPAN, s - ST, SPAN, s + ST, '#3c3e41'); rect(s - ST, -SPAN, s + ST, SPAN, '#3c3e41'); }
-  }, null);
-  { const sh = new THREE.Shape(); sh.moveTo(-SPAN, SPAN); sh.lineTo(SPAN, SPAN); sh.lineTo(SPAN, -SPAN); sh.lineTo(-SPAN, -SPAN); sh.closePath();
-    const holes = buildTunnels(group, A, '#ff4fd8'); for (const h of holes) { const p = new THREE.Path(); h.forEach(([x, z], i) => i ? p.lineTo(x, -z) : p.moveTo(x, -z)); p.closePath(); sh.holes.push(p); }
-    const geo = new THREE.ShapeGeometry(sh).rotateX(-Math.PI / 2), P = geo.attributes.position, uv = geo.attributes.uv;
-    for (let i = 0; i < P.count; i++) uv.setXY(i, (P.getX(i) + SPAN) / (SPAN * 2), 1 - (P.getZ(i) + SPAN) / (SPAN * 2));
-    const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: groundTex, roughness: 0.92 })); m.receiveShadow = true; group.add(m); }
-  // ---- road markings: centre lines, lane dashes, parking lines, crosswalks (one instanced mesh)
-  const marks = [], yel = [], seg = (a, b) => { // the open stretches of a street, between the junctions
-    const out = []; for (let i = 0; i < streets.length - 1; i++) out.push([streets[i] + ST + 3, streets[i + 1] - ST - 3]); out.push([-SPAN, streets[0] - ST - 3], [streets[streets.length - 1] + ST + 3, WALL + 4]); return out; };
-  for (const s of streets) for (const ax of [0, 1]) for (const [u0, u1] of seg()) {
-    for (let u = u0; u < u1; u += 12) for (const off of [-5, 5]) { const L = Math.min(5, u1 - u); marks.push(ax ? { x: u + L / 2, z: s + off, sx: L, sz: 0.18 } : { x: s + off, z: u + L / 2, sx: 0.18, sz: L }); }
-    for (const off of [-0.25, 0.25]) yel.push(ax ? { x: (u0 + u1) / 2, z: s + off, sx: u1 - u0, sz: 0.14 } : { x: s + off, z: (u0 + u1) / 2, sx: 0.14, sz: u1 - u0 });
-    for (const off of [-10, 10]) marks.push(ax ? { x: (u0 + u1) / 2, z: s + off, sx: u1 - u0, sz: 0.14 } : { x: s + off, z: (u0 + u1) / 2, sx: 0.14, sz: u1 - u0 });
-  }
-  for (const a of streets) for (const b2 of streets) for (const [dx, dz, along] of [[0, -ST - 2, 1], [0, ST + 2, 1], [-ST - 2, 0, 0], [ST + 2, 0, 0]]) // zebra crossings on all four sides
-    for (let k = -ST + 1.5; k < ST - 1; k += 1.6) marks.push(along ? { x: a + k, z: b2 + dz, sx: 0.8, sz: 3.6 } : { x: a + dx, z: b2 + k, sx: 3.6, sz: 0.8 });
-  const markMat = c => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
-  const plane = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
-  group.add(instanced(plane, markMat(0xf0ede4), marks.map(m => ({ ...m, y: 0.03, sy: 1 })), { cast: false, receive: false }));
-  group.add(instanced(plane, markMat(0xe8b830), yel.map(m => ({ ...m, y: 0.03, sy: 1 })), { cast: false, receive: false }));
-
   // ---- buildings: the blocks, then the wall of towers round the edge with the street tunnels through it
-  const styles = [facadeMat(0x8c96a0, [3.2, 3.6, 0.08, 0.12], 0.35, 0.55), facadeMat(0xb6a58f, [3.6, 3.6, 0.18, 0.22]), facadeMat(0x9a6a52, [3.0, 3.4, 0.22, 0.25]), facadeMat(0xd6d0c4, [4.0, 3.8, 0.12, 0.18])];
-  const bld = styles.map(() => []), boxes = []; // boxes: [x, z, hx, hz, h] for collision and the minimap
-  const building = (x, z, hx, hz, h, st, hollow) => {
-    bld[st].push({ x, y: 0, z, sx: hx * 2, sy: h, sz: hz * 2 }); boxes.push([x, z, hx, hz, h]);
-    if (!hollow) { rectPoly(o[0] + x, o[1] + z, hx, hz, 0, -5, h - 0.5); return; }
-    // the terrace tower: only its walls are solid, so people can stand on its roof (a solid footprint pushes you off)
-    const X = o[0] + x, Z = o[1] + z; for (const [ax, az, bx, bz] of [[-hx, -hz, hx, -hz], [hx, -hz, hx, hz], [hx, hz, -hx, hz], [-hx, hz, -hx, -hz]]) wallPoly(X + ax, Z + az, X + bx, Z + bz, 0.6, -5, h - 1.5);
+  const T = ctx.setKit && ctx.setKit.T, F = createFronts({ group, T }), boxes = [], houses = [], R3 = rng(4177); // boxes: [x, z, hx, hz, h] for collision and the minimap
+  const building = (x, z, hx, hz, h, st, front, hollow) => {
+    const b = F.building({ x, z, hx, hz, h, st: (st + 1) % 4, seed: R3(), front, deck: hollow }); boxes.push([x, z, hx, hz, h]); b.deck = !!hollow; b.polys = []; houses.push(b);
+    for (const [r, y0, y1] of b.solid) { rectPoly(o[0] + (r[0] + r[2]) / 2, o[1] + (r[1] + r[3]) / 2, (r[2] - r[0]) / 2, (r[3] - r[1]) / 2, 0, y0, y1); const P = ctx.polys[ctx.polys.length - 1]; if (P) { P.deck = true; b.polys.push(P); } } // (deck: solid for whoever is as low as it is; on its roof you walk)
   };
-  const parked = [], trees = [], lamps = [];
+  const parked = [], trees = [], alleys = [];
   for (let bx = 0; bx < H.n - 1; bx++) for (let bz = 0; bz < H.n - 1; bz++) {
     const k = kinds[bx + ',' + bz], cx = blockCenter(bx), cz = blockCenter(bz), hb = PITCH / 2 - ST - 4, centre = 1 - Math.hypot(cx, cz) / 600;
-    if (k === 'tower') { building(cx, cz, hb, hb, H.roof[3], 3, true); continue; }
+    if (k === 'tower') { building(cx, cz, hb, hb, H.roof[3], 3, [1, 1, 1, 1], true); continue; }
     if (k === 'park') { for (let i = 0; i < 26; i++) { const x = cx + (R() - 0.5) * hb * 1.8, z = cz + (R() - 0.5) * hb * 1.8; if (Math.abs(x - cx) < 5 || Math.abs(z - cz) < 5) continue; trees.push({ x, z, s: 0.8 + R() * 0.6 }); } continue; }
     if (k === 'plaza') { continue; }
     if (k === 'lot') { // rows of parked cars, nose in, with room to drive between them
@@ -106,64 +49,47 @@ export function createHide(api) {
       continue;
     }
     // a city block: two to four buildings, sometimes an alley through the middle
-    const alley = R() < 0.4, alongX = R() < 0.5, gap = alley ? 6 : 0.5;
+    const alley = R() < 0.4, alongX = R() < 0.5, gap = alley ? 6 : 0.5; if (alley) alleys.push({ x: cx, z: cz, alongX, half: hb });
     const split = (a0, a1, b0, b1, n) => { const out = []; let a = a0; for (let i = 0; i < n; i++) { const w = i === n - 1 ? a1 - a : (a1 - a) * (0.3 + R() * 0.4); out.push([a, a + w, b0, b1]); a += w; } return out; };
     const halves = alongX ? [[cx - hb, cx + hb, cz - hb, cz - gap], [cx - hb, cx + hb, cz + gap, cz + hb]] : [[cx - hb, cx - gap, cz - hb, cz + hb], [cx + gap, cx + hb, cz - hb, cz + hb]];
     for (const [x0, x1, z0, z1] of halves) {
       const n = 1 + ((R() * 2.4) | 0), parts = alongX ? split(x0, x1, z0, z1, n) : split(z0, z1, x0, x1, n).map(([a, b, c, d]) => [c, d, a, b]);
-      for (const [a, b, c, d] of parts) { const sb = 0.4 + R() * 1.6, h = Math.round(14 + R() * 30 + Math.max(0, centre) * (40 + R() * 90)); building((a + b) / 2, (c + d) / 2, (b - a) / 2 - sb, (d - c) / 2 - sb, h, (R() * styles.length) | 0); }
+      for (const [a, b, c, d] of parts) { const sb = 0.4 + R() * 1.6, h = Math.round(14 + R() * 30 + Math.max(0, centre) * (40 + R() * 90)); { const at = (v, e) => Math.abs(v - e) < 0.01, side = (v, e, mid) => at(v, e) ? 1 : alley && Math.abs(v - mid) < gap + 0.01 ? 0 : -1; // which of its walls look at a street, at the alley, at nothing but the next house
+          building((a + b) / 2, (c + d) / 2, (b - a) / 2 - sb, (d - c) / 2 - sb, h, (R() * 4) | 0, [side(d, cz + hb, cz), side(b, cx + hb, cx), side(c, cz - hb, cz), side(a, cx - hb, cx)]); } }
     }
   }
-  // the wall: towers round the edge, gaps where the streets go into their tunnels (and the two crew tunnels)
+  // the wall: towers round the edge, gaps where the streets go into their tunnels (and the two crew tunnels); one in each corner, behind the last street, with no front on any (and so no door)
+  for (const a of [-1, 1]) for (const b of [-1, 1]) { const look = [-1, -1, -1, -1], c = (WALL + 60 + streets[streets.length - 1] + ST + 1) / 2, e = WALL + 60 - c; look[a < 0 ? 1 : 3] = 0; look[b < 0 ? 0 : 2] = 0; building(a * c, b * c, e, e, 70 + R() * 60, R() < 0.5 ? 0 : 3, look); }
   for (const side of [0, 1, 2, 3]) {
     const gaps = [...streets.map(s => [s - ST - 1, s + ST + 1]), ...(side === 1 ? [[A.in[0] - 9, A.in[0] + 9], [A.out[0] - 9, A.out[0] + 9]] : [])].sort((a, b) => a[0] - b[0]); // the crew tunnels are in the south wall
-    let u = -WALL - 60; const runs = [];
-    for (const [g0, g1] of gaps) { if (g0 > u) runs.push([u, g0]); u = Math.max(u, g1); }
-    runs.push([u, WALL + 60]);
+    let u = gaps[0][1]; const runs = []; for (const [g0, g1] of gaps) { if (g0 > u) runs.push([u, g0]); u = Math.max(u, g1); }
     for (const [u0, u1] of runs) for (let a = u0; a < u1 - 1; ) {
-      const w = Math.min(u1 - a, 30 + R() * 30), m = a + w / 2, h = 60 + R() * 80, st = (R() * styles.length) | 0, D2 = 30;
-      if (side < 2) building(m, (side ? 1 : -1) * (WALL + D2), w / 2 - 0.3, D2, h, st); else building((side === 3 ? 1 : -1) * (WALL + D2), m, D2, w / 2 - 0.3, h, st);
+      let w = Math.min(u1 - a, 30 + R() * 30); if (u1 - a - w < 14) w = u1 - a; /* (no sliver of a house at the end of a row) */ const m = a + w / 2, h = 60 + R() * 80, st = (R() * 4) | 0, D2 = 30, look = [0, 0, 0, 0]; look[[0, 2, 1, 3][side]] = 1; look[[2, 0, 3, 1][side]] = -1;
+      if (side < 2) building(m, (side ? 1 : -1) * (WALL + D2), w / 2 - 0.3, D2, h, st, look); else building((side === 3 ? 1 : -1) * (WALL + D2), m, D2, w / 2 - 0.3, h, st, look);
       a += w;
     }
   }
-  // tunnel mouths where the streets leave: dark boxes set into the wall, and a barrier across (the traffic passes it)
-  const darkMat = new THREE.MeshBasicMaterial({ color: 0x030304 }), mouthMat = new THREE.MeshStandardMaterial({ map: concreteTex([4, 1], '#8f8b84'), roughness: 0.9 });
-  for (const s of streets) for (const [sx, sz, ry] of [[s, WALL, 0], [s, -WALL, Math.PI], [WALL, s, Math.PI / 2], [-WALL, s, -Math.PI / 2]]) {
-    const g = new THREE.Group(); g.position.set(sx, 0, sz); g.rotation.y = ry; group.add(g);
-    const box = (w, h, d, x, y, z, m) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y + h / 2, z); g.add(b); };
-    box(ST * 2 + 2, 9, 40, 0, -0.5, 22, darkMat); box(ST * 2 + 4, 3, 1.5, 0, 7.5, 0.8, mouthMat);
-    const fx = Math.sin(ry), fz = Math.cos(ry); wallPoly(o[0] + sx + fx * 5 - fz * (ST + 1), o[1] + sz + fz * 5 + fx * (ST + 1), o[0] + sx + fx * 5 + fz * (ST + 1), o[1] + sz + fz * 5 - fx * (ST + 1), 1, -5, 12);
-  }
-  bld.forEach((items, i) => { const m = instanced(baseBox(1, 1, 1), styles[i], items); group.add(m); });
-  // rooftop plant, street lamps, trees, the plaza fountain
-  { const roofs = []; for (const [x, z, hx, hz, h] of boxes) if (h < 150 && R() < 0.8 && !(x > 300 && z < -300)) for (let i = 0; i < 2; i++) roofs.push({ x: x + (R() - 0.5) * hx, y: h, z: z + (R() - 0.5) * hz, sx: 3 + R() * 4, sy: 1.5 + R() * 2.5, sz: 3 + R() * 4 });
-    group.add(instanced(baseBox(1, 1, 1), new THREE.MeshStandardMaterial({ color: 0x8a8d91, roughness: 0.7, metalness: 0.3 }), roofs)); }
-  for (const s of streets) for (const ax of [0, 1]) for (let u = -WALL + 20; u < WALL - 10; u += 36) for (const side of [-1, 1]) {
-    if (streets.some(t => Math.abs(t - u) < ST + 6)) continue; const p = s + side * (ST + 1.6); lamps.push(ax ? { x: u, z: p } : { x: p, z: u });
-  }
-  group.add(instanced(baseBox(0.18, 7, 0.18), new THREE.MeshStandardMaterial({ color: 0x3a3d42, metalness: 0.6, roughness: 0.4 }), lamps.map(l => ({ x: l.x, y: 0, z: l.z }))));
-  { const trunks = instanced(new THREE.CylinderGeometry(0.18, 0.26, 3, 7).translate(0, 1.5, 0), new THREE.MeshStandardMaterial({ color: 0x5a4330, roughness: 0.9 }), trees.map(t => ({ x: t.x, z: t.z, sx: t.s, sy: t.s, sz: t.s })));
-    const crowns = instanced(new THREE.IcosahedronGeometry(2.4, 1).translate(0, 4.6, 0), new THREE.MeshStandardMaterial({ color: 0x4f7a34, roughness: 0.85, flatShading: true }), trees.map(t => ({ x: t.x, z: t.z, sx: t.s, sy: t.s * 1.1, sz: t.s })));
-    group.add(trunks, crowns); for (const t of trees) rectPoly(o[0] + t.x, o[1] + t.z, 0.35, 0.35, 0, -5, 4); }
-  { const pz = A.plaza, f = new THREE.Mesh(new THREE.CylinderGeometry(7, 7.5, 0.9, 32), new THREE.MeshStandardMaterial({ map: concreteTex([3, 1]), roughness: 0.9 })); f.position.set(pz[0], 0.45, pz[1]); group.add(f);
-    const w = new THREE.Mesh(new THREE.CircleGeometry(6.4, 32).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x3f6f86, roughness: 0.1, metalness: 0.2 })); w.position.set(pz[0], 0.85, pz[1]); group.add(w);
-    rectPoly(o[0] + pz[0], o[1] + pz[1], 6.5, 6.5, 0, -5, 1); }
+  // the streets run on into the wall: a barrier a little way in (the traffic passes it)
+  for (const s of streets) for (const [sx, sz, fx, fz] of [[s, WALL, 0, 1], [s, -WALL, 0, -1], [WALL, s, 1, 0], [-WALL, s, -1, 0]]) wallPoly(o[0] + sx + fx * 5 - fz * (ST + 1), o[1] + sz + fz * 5 + fx * (ST + 1), o[0] + sx + fx * 5 + fz * (ST + 1), o[1] + sz + fz * 5 - fx * (ST + 1), 1, -5, 12);
+  // where cars come and go over the sidewalk the kerb is down (defs.js): the alleys' ends, the lots' ways in
+  DEFS.hsDrops.length = 0; for (const a of alleys) for (const e of [-1, 1]) DEFS.hsDrops.push(a.alongX ? [a.x + e * 55 - 4, a.z - 3.8, a.x + e * 55 + 4, a.z + 3.8] : [a.x - 3.8, a.z + e * 55 - 4, a.x + 3.8, a.z + e * 55 + 4]);
+  for (const [k, v] of Object.entries(kinds)) if (v === 'lot') { const [bx, bz] = k.split(',').map(Number); for (const e of [-1, 1]) for (const f of [-1, 1]) DEFS.hsDrops.push([blockCenter(bx) + e * 55 - 4, blockCenter(bz) + f * 22 - 4.4, blockCenter(bx) + e * 55 + 4, blockCenter(bz) + f * 22 + 4.4]); }
+  const spots = trees.map(t => [t.x, t.z, 1.1 + t.s * 0.5]), dress = dressStreets({ group, o, T, F, streets, kinds, trees, alleys, plaza: A.plaza, blockCenter, houses }), ways = createWays({ group, o, F, houses }); F.done(); cityGround({ group, T, holes: buildTunnels(group, A, '#ff4fd8'), kinds, spots });
   // the spectator terrace on the tower: a low parapet, people, a big screen with the round on it
   const roof = H.roof, rx = roof[0], rz = roof[1], rh = roof[3], rw = roof[2];
-  { const par = []; for (const [x, z, sx, sz] of [[rx, rz - rw, rw * 2, 0.4], [rx, rz + rw, rw * 2, 0.4], [rx - rw, rz, 0.4, rw * 2], [rx + rw, rz, 0.4, rw * 2]]) { par.push({ x, y: rh, z, sx, sy: 1.1, sz }); wallPoly(o[0] + x - (sx > 1 ? sx / 2 : 0), o[1] + z - (sz > 1 ? sz / 2 : 0), o[0] + x + (sx > 1 ? sx / 2 : 0), o[1] + z + (sz > 1 ? sz / 2 : 0), 0.6, rh - 2, rh + 1.2); }
-    group.add(instanced(baseBox(1, 1, 1), new THREE.MeshStandardMaterial({ color: 0xc9c3b8, roughness: 0.9 }), par)); }
+  for (const [x, z, sx, sz] of [[rx, rz - rw, rw * 2, 0.4], [rx, rz + rw, rw * 2, 0.4], [rx - rw, rz, 0.4, rw * 2], [rx + rw, rz, 0.4, rw * 2]]) { wallPoly(o[0] + x - (sx > 1 ? sx / 2 : 0), o[1] + z - (sz > 1 ? sz / 2 : 0), o[0] + x + (sx > 1 ? sx / 2 : 0), o[1] + z + (sz > 1 ? sz / 2 : 0), 0.6, rh - 2, rh + 1.2); ctx.polys[ctx.polys.length - 1].deck = true; } // its parapet (fronts.js builds what you see)
   const terrace = []; for (const s of [[rx - rw + 3, rz, Math.PI / 2, 'w'], [rx, rz + rw - 3, Math.PI, 's']]) terrace.push(...standSeats(s[0], s[1], rw * 1.7, s[2] + Math.PI, 3, { rise: 0, depth: 1.1, y0: rh, gap: 0.8, fill: 0.7, seed: s[3].charCodeAt(0) }));
   const crowd = createCrowd(terrace, { seed: 77, parent: group });
-  const plazaFolk = []; { const pz = A.plaza, R3 = rng(9); for (let i = 0; i < 70; i++) { const a = R3() * Math.PI * 2, d = 12 + R3() * 18; plazaFolk.push({ x: pz[0] + Math.cos(a) * d, y: 0, z: pz[1] + Math.sin(a) * d, ry: Math.atan2(-Math.cos(a), -Math.sin(a)) + (R3() - 0.5) }); } }
-  const crowd2 = createCrowd(plazaFolk, { seed: 78, parent: group });
+  const plazaFolk = []; { const pz = A.plaza, R3 = rng(9); for (let i = 0; i < 70; i++) { const a = R3() * Math.PI * 2, d = 12 + R3() * 18; plazaFolk.push({ x: pz[0] + Math.cos(a) * d, y: DEFS.KERB, z: pz[1] + Math.sin(a) * d, ry: Math.atan2(-Math.cos(a), -Math.sin(a)) + (R3() - 0.5) }); } }
+  const crowd2 = createCrowd(plazaFolk, { seed: 78, parent: group }), folk = createFolk({ o, streets, kinds, blockCenter, seats: plazaFolk, crowd: crowd2 });
   const screen = createScreen({ w: 30, h: 16.9, title: 'HIDE & SEEK', sub: 'ROUND STATUS', accent: '#ff4fd8', px: 1024 });
   { const s = screenStand(screen, 2, false); s.position.set(rx - rw + 4, rh, rz + rw - 4); s.rotation.y = Math.atan2(-rx, -rz); group.add(s); }
-  horizon(group, 0, 0, 1800, { lo: '#a7b2bd', hi: '#7d8794', seed: 5, h0: 40, h1: 140 });
+  horizon(group, 0, 0, 1800, { seed: 5, sun: 0.35, h0: 40, h1: 140 });
 
   // ---- cars: traffic, the parked ones, and other players' cars (drawn the same way)
   ctx.scene.add(group);
   const kit = createCarKit(group);
-  for (const p of parked) rectPoly(o[0] + p.x, o[1] + p.z, 1.0, 2.6, p.rot, -5, 1.5);
+  for (const p of parked) p.y = DEFS.hsWalk(p.x, p.z); for (const p of parked) rectPoly(o[0] + p.x, o[1] + p.z, 1.0, 2.6, p.rot, -5, 1.5);
   const _fr = new THREE.Frustum(), _pm = new THREE.Matrix4(), _sp = new THREE.Sphere(new THREE.Vector3(), 4.5);
   const wrecks = new Map(); // 'lane:k' -> seconds hidden (a car you blew up stays gone until it loops round)
   let tNow = 0;
@@ -176,7 +102,7 @@ export function createHide(api) {
       const key = li * 64 + k, w = wrecks.get(key); if (w !== undefined) { if (Math.abs(s) > WALL + 4 && w < 0) wrecks.delete(key); else return; }
       if (!vis(x, z)) return; kit.add(look, tint, x, 0, z, rot); seen.push([x, z, rot, look, key, 0, tint]);
     });
-    parked.forEach((p, i) => { if (vis(p.x, p.z)) { kit.add(p.look, p.tint, p.x, 0, p.z, p.rot); seen.push([p.x, p.z, p.rot, p.look, 'q' + i, 0, p.tint]); } });
+    parked.forEach((p, i) => { if (vis(p.x, p.z)) { kit.add(p.look, p.tint, p.x, p.y, p.z, p.rot); seen.push([p.x, p.z, p.rot, p.look, 'q' + i, p.y, p.tint]); } });
     for (const r of REMOTES.values()) { // players' cars, through the same instancing as the traffic
       if (!r.car || !r.st || !r.st.car) continue; const mi = kit.indexOf(r.car.model);
       if (mi < 0) { r.car.g.visible = true; continue; }
@@ -223,9 +149,9 @@ export function createHide(api) {
       P === 'hide' || P === 'seek' ? `Seeker <b>${HUD.esc(st.sn || '?')}</b> · <b>${alive}</b> hiding` : P === 'end' && st.res ? (st.res.w === 'seeker' ? `<b>${HUD.esc(st.res.sn)}</b> found everyone` : 'The hiders win') : inRound ? '' : 'Rounds start with 2 or more players');
     if (st && (P === 'hide' || P === 'seek' || P === 'end')) HUD.side('Hiders', st.hiders.map(h => ({ n: h[1], v: h[2] === 0 ? (P === 'end' ? 'safe' : 'hiding') : h[2] === 1 ? 'found' : 'left', me: h[0] === me(), out: h[2] !== 0 })));
     else HUD.side('', null);
-    HUD.hint(role === 'seeker' && P === 'seek' ? '<b>Click</b> fire (a <b>locked</b> rocket homes in) · <kbd>F</kbd> car · <kbd>K</kbd> leave'
-      : role === 'hider' ? 'Blend into the traffic, park among parked cars, hide in an alley · <kbd>F</kbd> get out · <kbd>K</kbd> leave'
-      : 'Drive around while you wait · <kbd>R</kbd> back to the start · <kbd>K</kbd> leave (or the exit tunnel)');
+    HUD.hint(role === 'seeker' && P === 'seek' ? '<b>Click</b> fire (a <b>locked</b> rocket homes in) · <kbd>F</kbd> car · every house has an elevator to its roof · <kbd>K</kbd> leave'
+      : role === 'hider' ? 'Blend into the traffic, park among parked cars, or <kbd>F</kbd> get out and take an elevator to a roof · <kbd>K</kbd> leave'
+      : 'Drive around, or walk into any house and ride up to its roof · <kbd>R</kbd> back to the start · <kbd>K</kbd> leave (or the exit tunnel)');
     if (blind) HUD.fade(true, `You're the seeker. Eyes shut… ${clock(left)}`);
     drawScreen();
   }
@@ -240,13 +166,13 @@ export function createHide(api) {
     if (blind && r !== 'seeker') { blind = false; HUD.fade(false); }
   }
   return {
-    id: 'hide', A, group, crowd, start: arrival(A), mapBg: '#9c988f',
+    id: 'hide', A, group, crowd, dress, folk, parked, boxes, ways, floorAt: ways.floorAt, roomAt: ways.roomAt, start: arrival(A), mapBg: '#9c988f',
     spawn: () => arrival(A),
     onRoad: (x, z) => { const a = Math.abs; for (const s of streets) if (a(x - s) < ST + 0.5 || a(z - s) < ST + 0.5) return true; return false; },
     canShoot: () => role === 'seeker' && st && st.ph === 'seek',
     showPlayer: r => role !== 'seeker' || !(st && (st.ph === 'seek' || st.ph === 'hide')),
     enter() { role = ''; myRound = 0; hud(); },
-    leave() { setRole(''); if (blind) { blind = false; HUD.fade(false); } HUD.boxes([]); for (const r of REMOTES.values()) if (r.car) r.car.g.visible = true; showTags(true); CHEER.stop(); },
+    leave() { folk.leave(); ways.leave(); setRole(''); if (blind) { blind = false; HUD.fade(false); } HUD.boxes([]); for (const r of REMOTES.values()) if (r.car) r.car.g.visible = true; showTags(true); CHEER.stop(); },
     onState(s) {
       const was = st; st = s;
       if (s.ph !== lastPh) { lastPh = s.ph;
@@ -296,7 +222,7 @@ export function createHide(api) {
     },
     update(dt) {
       t += dt; HUD.update(dt); crowd.update(dt); crowd2.update(dt);
-      drawCars(dt); bump();
+      ways.update(dt); drawCars(dt); bump(); dress.update(dt); folk.update(dt);
       // the seeker: tags and markers off, aim assist on
       const hunting = role === 'seeker' && st && (st.ph === 'seek' || st.ph === 'hide');
       showTags(!hunting);
@@ -308,6 +234,7 @@ export function createHide(api) {
     drawMap(g) {
       g.fillStyle = '#3c3e41'; for (const s of streets) { g.fillRect(-WALL - 60, s - ST, (WALL + 60) * 2, ST * 2); g.fillRect(s - ST, -WALL - 60, ST * 2, (WALL + 60) * 2); }
       for (const [x, z, hx, hz] of boxes) { g.fillStyle = '#6d6a66'; g.fillRect(x - hx, z - hz, hx * 2, hz * 2); }
+      g.fillStyle = '#ffd27a'; for (const b of houses) if (b.way && b.way.at) g.fillRect(b.way.at[0] - 3, b.way.at[1] - 3, 6, 6); // (the doors with an elevator behind them)
       for (let bx = 0; bx < H.n - 1; bx++) for (let bz = 0; bz < H.n - 1; bz++) { const k = kinds[bx + ',' + bz], hb = PITCH / 2 - ST - 4; if (k === 'park' || k === 'plaza' || k === 'lot') { g.fillStyle = k === 'park' ? '#5f8a42' : k === 'plaza' ? '#c9b99b' : '#4a4b4e'; g.fillRect(blockCenter(bx) - hb, blockCenter(bz) - hb, hb * 2, hb * 2); } }
     },
   };

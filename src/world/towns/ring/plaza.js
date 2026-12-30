@@ -74,7 +74,11 @@ const GATES = [[-3728.4, -6574, -0.25, 'mon:center'], [-3796.6, -6485.4, 0.85, '
 const lone = [[MORE['more-stores'].filter(s => s[6][1] > -2900), CM, 'cm-more'], [MORE['more-stores'].filter(s => s[6][1] <= -2900), RB, 'rb-more']].flatMap(([L, o, id]) => { const c = cellsOf(L, { id, size: 400, see: 150, one: true, make: (Y, F, H) => retail(Y, F, H, o), grounds() { }, beds: offLot(0.8) }); return [...c, ...farBy(id, c, { see: 3200, far: farRetail(o) }, 2600)]; });
 export const plazaPlaces = [...lone, ...gates, ...cmCells, farPlace('cm-plaza-far', cm, cmCells, { far: farCM }), ...termCells, farPlace('cm-freight-far', term, termCells, { far: farCM }), ...things, ...rbCells, ...paseoPlaces, farPlace('rb-town-far', RBS, rbCells, { far: farRB }), ...eastCells, farPlace('rb-east-far', RBE, eastCells, { far: farRetail(RB) })];
 export const plazaRoofs = rbRoofs; // (the arcades' own, outside the footprints)
-export const plazaClear = [...paseoStand, ...PAV.map(([x, z, R]) => ring8(x, z, R)), ring8(SQUARE[0], SQUARE[1], SQUARE[2]), ...rbStand, ...rbRoofs, ...GATES.map(([x, z]) => ring8(x, z, 3.2))]; // (nothing grows up through a court's brick, under an arcade, in the walk before it, or through a sign)
+const LEANT = [-3734.4, -6568.2]; // (a pepper tree that lay half over behind the first name wall: an upright one stands there now, gateTrees)
+export const gateTrees = add => add('sycamore', LEANT[0], LEANT[1], 7.4);
+export const plazaClear = [...paseoStand, ...PAV.map(([x, z, R]) => ring8(x, z, R)), ring8(SQUARE[0], SQUARE[1], SQUARE[2]), ...rbStand, ...rbRoofs, ...GATES.map(([x, z]) => ring8(x, z, 3.2)), ring8(...LEANT, 0.4)]; // (nothing grows up through a court's brick, under an arcade, in the walk before it, or through a sign)
+export const plazaGone = [...(SITES.gone || []), ...(WEST.gone || []), ...(MORE.gone || [])];
 export const plazaTaken = [...MORE['more-stores'], ...cm, ...term, ...RBS, ...RBE, ...(SITES.gone || []).map(f => [0, 0, 0, 0, 0, [], f])];
+export const gateBeds = GATES.map(([x, z]) => [x, z]); // (planted, not paved: the curb runs along the rim of a sign's bed)
 export const plazaStand = [...paseoStand, ...rbStand, ...GATES.map(([x, z]) => ring8(x, z, 3.4)), ...PAV.map(([x, z, R]) => ring8(x, z, R)), ring8(SQUARE[0], SQUARE[1], SQUARE[2]), ...PYLONS.map(([x, z]) => ring8(x, z, 2.4))];
 function ring8(x, z, R) { return Array.from({ length: 8 }, (_, i) => [x + Math.cos(-i * 0.785) * R, z + Math.sin(-i * 0.785) * R]).flat().map(v => +v.toFixed(1)); }

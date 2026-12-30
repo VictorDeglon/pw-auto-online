@@ -35,8 +35,8 @@ export const SPREAD = /* glsl */`
 bool asSpread(vec2 wp, float d, float most, inout vec3 c, inout float rel) {
   float px = max(fwidth(d), 1e-4), near = 1.0 - smoothstep(0.006, 0.03, px); if (d > 0.22 + px) return false;
   float slow = sVn(wp * 0.7 + 3.0), mid = sVn(wp * 3.1 + 17.0), lump = sVn(wp * 11.0 + 5.0), a = wFlake(wp, 0.43), b = wFlake(wp.yx + 0.37, 0.12), g = wFlake(wp + 0.21, 0.31);
-  float run = 0.022 + 0.045 * smoothstep(0.2, 0.85, slow) * (0.45 + 0.8 * mid) + 0.07 * smoothstep(0.68, 0.95, mid) * smoothstep(0.35, 0.7, slow); // (mostly two or three fingers; now and then a tongue as wide as a hand)
-  run = max(0.0, run + 0.034 * (mid - 0.5) + 0.03 * (lump - 0.5) + 0.022 * (a - 0.5) + 0.012 * (b - 0.5) * near) * most;
+  float run = 0.024 + 0.012 * smoothstep(0.2, 0.85, slow) * (0.45 + 0.8 * mid); // (two or three fingers, evenly: no tongues)
+  run = max(0.0, run + 0.007 * (mid - 0.5) + 0.009 * (lump - 0.5) + 0.01 * (a - 0.5) + 0.008 * (b - 0.5) * near) * most;
   float s = run - d, w = 0.01 + 0.012 * lump; if (s > w * mix(0.8, 0.25 + 1.3 * b, near) + 0.35 * px) return true;
   vec3 mat = vec3(0.24, 0.226, 0.21) * mix(1.0, 0.62 + 0.8 * b, near); float on = smoothstep(-0.5 * px - 0.001, 0.5 * px + 0.001, s), up = clamp(s / w, 0.0, 1.0), out0 = max(-s, 0.0);
   float reach = 0.03 + 0.075 * slow * mid + 0.025 * a, thin = 1.0 - clamp(out0 / reach, 0.0, 1.0); // before the mat a skim of its fines, thinner and thinner, lying in the concrete's pores; and crumbs

@@ -46,7 +46,8 @@ Real Poway, at real scale, in sun-baked colour. Nothing toy-like, nothing plasti
   - all round, for how much sky it can see and what colour the things in the way are: corners, eaves and the undersides of cars go dark, and a red
     car reddens the kerb beside it
   - toward the sun, for the thin contact shadow no map is fine enough for: under a kerb's nose, a wiper, a door handle, a leaf on the ground
-  - along the mirror, on whatever is smooth (wet asphalt, glass, polished floors, still water): it shows the street that is there, lamps and all
+  - along the mirror, on whatever is smooth (wet asphalt, glass, polished floors, still water): it shows the street that is there, lamps and all.
+    It comes in slowly as a road gets wetter, and what is rough shows only what is close to it: damp asphalt is never a pane of glass, dry asphalt mirrors nothing
 - **Contact shade** (`src/rays.js`; Medium and up): corners, reveals, under cars, eaves
   and bushes go dark. It takes away sky light, not sun, so a sunlit face keeps about half of it; and light bounces
   between coloured surfaces, so a crease in a terracotta wall goes deep terracotta, never grey.
@@ -163,7 +164,7 @@ Real Poway, at real scale, in sun-baked colour. Nothing toy-like, nothing plasti
   jacaranda, California pepper, blue gum, western sycamore) are grown limb by limb (`crown` in
   `src/nature/proctrees.js`): trunk, limbs, branches and twigs out to the skin of a lobed crown, and on the twigs sprays
   of real-size scanned leaves (or compound leaves built from their leaflets), every leaf its own shape with sky between,
-  so the limbs show through. A crown is nearly black inside and bright only at its sunny top and rim (in a photo half of a tree is in
+  so the limbs show through. Close by you never see a spray from its edge, where its picture is drawn out into streaks: it thins and goes, and the ones that face you are the bush. A crown is nearly black inside and bright only at its sunny top and rim (in a photo half of a tree is in
   its own shade). Each species has its habit: an
   olive's silver-grey leaves on a gnarled, often many-stemmed trunk; a live oak low and wider than it's tall, dark;
   a pepper tree's curtain of hanging twigs with pink berries in winter; a gum's open clumps of hanging leaves high on a
@@ -238,7 +239,7 @@ horizon line, not in leather, wood, badges or emoji.
   the open screen side by side in it, split by a groove (a dark line with a faint light line beside it). The pause
   card is the same slab; the garage, the gun shop and the car dealer are slabs down the right edge, what's for sale in the space left of
   them.
-  Dialogs and fast travel are plates over a scrim, 12 px corners, their lists one well each.
+  Dialogs and fast travel are plates over a scrim, 12 px corners, their lists one well each. Talking to somebody is a plate without a scrim (People, below).
   **Buttons** are keys with 8 px corners: the primary action a solid ember key with night text, the rest dusk keys;
   menu entries are rows in a well; a row of actions (the pause card's) is a well holding its keys. **Tabs:** a
   segmented control, a well track with the chosen segment a key. **Inputs, toggle tracks and slider tracks** are
@@ -285,6 +286,17 @@ horizon line, not in leather, wood, badges or emoji.
   garages, gun shops, hospitals, parks, food…), each row its icon (drawn by the map's own code) and a word. Click a row
   to hide or show that kind; "All" brings everything back; the choice is remembered. Missions, your job, the waypoint
   and the route always show. On a phone the sidebar folds to a Filter button.
+- **The big map is a model on a table** (`src/ui/map3d.js`): the county cut in flat facets, twice as steep as it is, under a
+  low sun from the west, seen from the south at a fixed tilt; north stays up and it never turns. Nine palette colours and
+  no photo, texture or cast shadow: land dust to bone, its shade dusk, sea and lakes dusk with a bone shoreline and rings
+  drawn off it, contour lines, freeways and big roads flare, streets bone, houses plain bone blocks, trees and lawns cash.
+  Very little detail on purpose: a freeway is a ribbon and a house is a box.
+  - *Toys:* every place somebody modeled stands on it as a toy of itself (`src/ui/mapplaces.js`), a few boxes with one
+    ember or blood part, never smaller than can be read, with its name over it and no icon. A new modeled place gets a row there.
+  - *What moves:* light planes take off from the airstrips, a jet from the airport, helicopters from the hospital and
+    the carrier, a train rounds the depot, boats. Nothing else: no traffic, no people.
+  - Settings > On screen > 3D map switches to the flat map, which keeps the photo and the sector grid; it also stands
+    in while the model loads or when it can't. The minimap is always flat.
 - **The world holds still behind menus:** while the main menu, the pause card, the big map, the shop, the cheat sheet
   or fast travel covers the view, the town keeps running but stops drawing (the last frame stays), so menus answer at
   once and the glass blur costs nothing.
@@ -305,10 +317,17 @@ horizon line, not in leather, wood, badges or emoji.
 
 ## World rules
 
-- Real scale: people 1.75 m, cars their real size, roads their real width. Camera 56°.
-- The camera (`src/camera.js`) keeps near you: over the shoulder at 3.7 m on foot, 2.25 m in a room, 7.8 m behind a car. It's
-  a ball swept out from your head, so nothing solid is ever between you two; it's in the room you're in and follows you
-  through doors.
+- Real scale: people 1.75 m, cars their real size, roads their real width.
+- **The camera (`src/camera.js`) stands in the world, not over it.** Its eye is as high as a person's: 1.8 m on foot, 2.2 m behind
+  a car (it was 2.7 and 4.1, and streets looked like a model of themselves). Near: 2.8 m behind your shoulder, 2.1 m in a room, 1.6 m
+  aiming; behind a car half its length and 3.3 m, so a small car is followed from close by. The lens is 50° (56° in a room, 58°
+  through your own eyes): a house stands as tall as from the sidewalk. It opens with speed only from 30 km/h up, 18° at most.
+  Left alone it comes back to looking level, down a hill along the hill, and you can look up to the tops of trees and towers.
+  V: over the shoulder, through your own eyes (over the bonnet in a car), further back; the choice is kept. A step's weight and a
+  car's lean are small (1.4 cm, 2° at most), off for whoever asks for less motion, and in Settings.
+- It's a ball swept out from your head, so nothing solid is ever between you two; it's in the room you're in and follows you
+  through doors. `node tools/camera/test.mjs --numbers` checks it and says how things are framed; `tools/camera/pairs.js` takes the
+  same place with the old numbers and the new.
 - **Roads are the real ones, lane for lane** (`data/roads.json` from OpenStreetMap, `tools/world/roadlanes.py`; `src/world/lanes.js`).
   One cross-section per road decides its width, paint, medians, turn lanes, the traffic's lanes and the signal heads, so they
   can't disagree. Where the map doesn't say, it goes by the street's class; nothing wider than fits between the houses.
@@ -347,14 +366,17 @@ horizon line, not in leather, wood, badges or emoji.
   - signs face the traffic they're for; each face has had its own years in the sun (a little faded, dusty, streaked under its
     bolts); at night sign faces and lane lines shine back in your own headlights, as sheeting and glass beads do, and in nobody else's
   - red curbs before stops, at hydrants and at signals
+  - **Retaining walls** (`src/world/retain.js`): earth never stands steeper than about fifty degrees beside a street. Where two roads run too close together for a bank, a wall holds the
+    upper one: tall ones and those along big roads are precast concrete panels with fine ribs, straight joints and rain streaks from the top; low ones by the houses are split-faced block, tan or sand,
+    in running bond. Each has a poured coping level with what is behind it, and a galvanised pipe railing 1.05 m high wherever a walk runs along the top
   - a wheelchair ramp in the middle of every town corner with room for one: 1 in 10 down to the gutter, flared sides, a pad
     of raised domes at its foot (yellow on most, brick red on some, none on the oldest)
   - curbs are poured as the San Diego regional standard drawings have them (G-2, G-3): 15 cm high, the face leaning back a third
     of that, its top edge rounded off, a trowelled 15 cm top with a groove behind it, then the walk; an 18 in concrete gutter pan
-    tipped toward the curb. The asphalt meets it raggedly, never on a ruled line: laid hot it ran two or three fingers over the
-    concrete, a hand's width now and then, thinning into its fines and crumbs (`src/world/asphalt.js` SPREAD). Joints every 5 ft across a walk, every 15 ft in curb and
+    tipped toward the curb. The asphalt meets it in a nearly straight line, uneven by a finger and no more, thinning into its fines and crumbs (`src/world/asphalt.js` SPREAD).
+    Concrete is clean and true: long straight edges, crisp joints, an even broom finish. Soil lies over a walk's back edge by a finger or two in an even band, never in waves; curbs keep their line and their faces are clean, rubbed by tyres only on the odd stretch. Joints every 5 ft across a walk, every 15 ft in curb and
     gutter. A joint is a slot over two
-    fingers deep, near black inside and still a dark line at the end of the block; its lips are chipped, dirt lies on them, and only its far wall's top
+    fingers deep, near black inside and still a dark line at the end of the block; it is straight and as narrow as the tool that made it (12 mm), its lips whole, a little dirt on them, and only its far wall's top
     takes the sun as you stand over it (`src/world/cracks.js` kTrenchD). Sand, leaves and a dark line of old water lie along the flow line. A median's curb leans back more and has no gutter
   - a walk is level from its curb to its back edge, never leaning toward a lot or an alley beside it, and no ground shows
     through it; its curb stands the same height over the gutter all along. The road is never level with the walk but at ramps and drives
@@ -392,11 +414,19 @@ horizon line, not in leather, wood, badges or emoji.
   - asphalt cracks the way paving does: across the street every ten metres or so, and along it where two passes of the
     paver met. Some are open and black, some sealed with a wide black band of tar; old streets have broken plates in
     the wheel paths and a trench patch with sealed edges where a pipe went in. A new street has a few of the first kind
-    and nothing else, and no two streets are the same age or quite the same grey. Some sidewalk slabs
-    have cracked right across; curbs are chipped along the top, rubbed black by tyres and damp at the foot; roofs have dark runs down the slope and no two tiles from one firing
+    and nothing else, and no two streets are the same age or quite the same grey. One sidewalk slab in eight
+    has cracked, most right across, in a hairline; curbs are rubbed by tyres and damp at the foot, with a small chip here and there and hardly ever a bite; roofs have dark runs down the slope and no two tiles from one firing
   - about a quarter of the houses are badly kept, a quarter look new, the rest are in between.
   - nothing in the game is a stand-in and nothing is factory-new: every surface is modelled, then aged by what happens to
     it (feet, hands, chairs, water, sun, roots), and the plants have moved in where a real one would let them
+- **Bare ground is modelled, not only painted** (`src/nature/earth.js`): clods, crumbs, pebbles, broken stone, dead straw, a gopher's mound, a squirrel's burrow, within twenty
+  metres of you, in the soil's own colour and sunk into it: nothing lies on the dirt as on a table, and no piece is round and dark like a berry; its shaded side takes light from the ground.
+  They gather where the ground's own pattern has clods or stones, thin out under grass, and leave paving, lawns and floors clean.
+- **A road without a curb ends in crumbs, never on a line**: its broken edge, crushed rock with a few stones thrown back on the asphalt, that rock thinning into the soil's own colour, then
+  dirt and straw. The asphalt itself stays flat.
+- **Open land has its small shapes** (`src/world/landforms.js`): low mounds with stony ground between, cattle steps along a grassy slope, an old slip with its broken edge and toe, a wash's
+  gravel bar, fill tipped at the edge of town. They only rise from the land, run into it without a seam, carry feet and wheels as drawn, and keep off roads, trails and lots. Grass
+  stands short where it is trodden and not at all on gravel or tipped earth.
 - **No ruled lines in the ground** (`src/campus/grounds.js`, `SURF.trail` in `src/world/surfaces.js`): where two soft things meet (lawn, bark, bare soil, clay) the line wanders
   by up to 40 cm, in slow bends with small bites out of them. Only what is poured keeps a straight edge, and even there turf and bark lie over it by a hand, the turf goes thin and dry
   before it ends, and soil thins out over the slab for about a metre. Beds, dirt drives and planted medians are eaten into along their outline in the same way.
@@ -425,6 +455,7 @@ horizon line, not in leather, wood, badges or emoji.
   again and the least alike of six is kept. The houses either side and behind don't share a wall colour, and the materials are mixed:
   creams and tans lead, as they do here, then sage, clay, ochre, slate, terracotta, charcoal and white; stucco of six
   kinds, lap and board-and-batten siding, slump block, brick of seven kinds, dry stone, cedar and weathered planks.
+  A lace coat's islands are a few centimetres across and a few millimetres thick, from the scan: from the street a wall reads as plain, not as crawling with shapes.
 - Surfaces are scanned PBR (assets/pbr, CC0) with wear: grime at the foot of walls, streaks under sills, patched
   asphalt, stained slabs. Painted corners are chipped to the grey scratch coat at knee and bumper height (more on a
   house no one keeps up), the foot of the wall nicked by the trimmer, the doors scuffed at the bottom; natural brick and
@@ -629,10 +660,15 @@ horizon line, not in leather, wood, badges or emoji.
 - Inside: a glass counter with handguns on felt, a wall of long guns on pegs, shelves of ammunition, a gunsmith's bench, safes,
   coats, targets. The guns are the game's own models; no real maker's name or mark. The names over the doors are made up.
 - The gun you're looking at turns on the bench in the middle of the floor, sharp against a soft room, as a car does in the garage.
+- **What hangs there is what they sell** (TRADE in `src/guns/shopkeep.js`): rifles and scopes at the outfitters, shotguns, odd pieces and a few empty pegs at the pawn shop, a bit of everything next to the range,
+  launchers at the surplus store. Black, graphite, bare steel, tan and green, now and then a bronze or nickel one; red and gold are for a gun somebody ordered, not for the wall.
+- **Somebody works there.** Whoever stands behind the counter walks along it with you, says a word about what you look at, and puts their hands up when a gun is pointed at them. A gun you have shot a lot is grey in its
+  corners, and a brush takes that off a stroke at a time.
+- Light in pools: the wall of guns and the glass cases are the brightest things in the room, nothing in it burns out to white, and a dark shop stays dark between its lamps.
 
 ## Guns (`src/guns/`)
 
-Tried out on paper, steel and clay. Nothing here adds blood or wounds; what a hit shows is dust, chips, splinters, sparks and holes in things.
+Tried out on paper, steel and clay. On things a hit shows dust, chips, splinters, sparks and holes; what it does to a person is under Harm, below.
 
 - **Machined, not moulded in one piece.** Every edge is broken by a small chamfer that catches the light; slides have cut serrations, an
   ejection port with the bolt or barrel hood and a round showing in it, a front and a rear sight with dots; receivers have pins, screws with
@@ -692,7 +728,8 @@ Tried out on paper, steel and clay. Nothing here adds blood or wounds; what a hi
   dust in the colour of the ground runs out under it. On water there is hardly any fire: a white column goes up, stands for a moment and falls back as rain. No outline,
   no shining bubble, no cubes.
 - **Smoke is thin**, blue-grey against dark, warm where the sun is in it; it leaves fast, stops within a metre and drifts with the wind. A hot barrel trails a
-  thread of it and the air over it shakes. Sparks are few, short and straight.
+  thread of it and the air over it shakes. Sparks are few, short and straight. No edge of it is ever straight, it doesn't stop at a wall in a line, and indoors it takes the light of the
+  room's lamps and hangs where it is: no sun, no wind.
 - **Brass** leaves spinning, glints, rings when it lands, rolls and lies there. Rifle cases have a neck and a shoulder, shotgun hulls are ribbed
   plastic with a brass head.
 - **Every material answers a bullet its own way:** paper a small grey-rimmed hole with a tear or two; painted steel a round splash of bare grey metal with
@@ -730,6 +767,33 @@ Tried out on paper, steel and clay. Nothing here adds blood or wounds; what a hi
     shows its target; the clock tells the game's time; one tube is tired and flickers.
   - Low and Potato have the same places with less on them: fewer cases, chips, tufts and puffs, no haze, no shimmer.
 
+## Harm (`src/harm/`)
+
+What happens to people who are shot, run over or blown up. Adults only: nobody under age is ever among those who can be hurt.
+
+- **Where it hits is what it does.** The head and the heart kill at once; everything else injures, in its own way: a leg makes them limp or go down, an arm drops what it held, the belly bends them over, and a wound bleeds until it clots
+  or they do. One round from good health never kills in yellow.
+- **Red and yellow.** While you aim at someone their body shows it, softly, over their own clothes: red (`#ff2a1f`) where a hit kills, yellow (`#ffc21a`) where it injures. The cross and the mark of a hit use the same two. A switch in
+  Settings turns the colour on the body off.
+- **Blood is dark.** Fresh it is nearly black where it is thick, deep red at a thin edge, wet and sharp in the light; in two minutes it is brown and dull. Never bright, never pink, never glowing at night: it is lit like the ground it lies on.
+- It goes where it would go: drops fly on and leave longer marks the flatter they land, a pool spreads slowly from under whoever lies still and runs downhill, a wall gets a blot with threads running down, shoes and tyres carry it on and leave less
+  each time. Holes stay where the round went in, on skin, shirt and jacket; the way out is bigger than the way in.
+- **A body falls like a body.** No clip: joints that bend the right way, weight, the ground, walls. A car takes the legs, the hips come up over the hood, the shoulders land on the windshield; they ride there while it holds its speed, slide off when it
+  brakes or turns, and go over the roof when it is fast. Only a blast close by or a hundred kilometres an hour takes a limb.
+- Who is down and still alive moves, says so, and can be helped. A hand goes to the wound. Who can't stand on a leg turns over and drags themselves off on their elbows, away from whoever did it, and leaves a smear.
+- **People help.** Somebody close by runs over, kneels and presses on the wound while another calls it in; medics come running within half a minute. You can kneel and do it yourself. Nobody comes while there is still shooting. A body makes whoever finds it stop
+  short, a hand to the mouth, and call.
+- **Nobody is hurt on the school's grounds.** Everybody there is grown up (they work there or visit), and whatever you do they get out of the way: no wound, no fall, no colour on the body.
+
+## People (`src/folk/`)
+
+- Everybody on the street is somebody: a name, work, a way of talking, something going on in their life that moves on by the next time you meet, and an opinion of you. Whom you talked to you can meet again near the same place; whoever died does not come back for a week.
+- What they say is short, plain and theirs, and it is about here: the heat, the hill, the avocados, what happened round the corner five minutes ago. Nobody explains the game, nobody makes a speech, nobody says the same thing twice in a talk.
+- They say what they saw. They fear a drawn gun, they remember being hurt and being helped, and they may call it in.
+- **Talking** (`src/social.js`): no menu, no scrim, no pause. One plate low in the middle of the screen: who it is, small in dust ("A stranger" until they have told you their name), what they say, and under it a well of up to six answers, each with its number, the chosen one a
+  dusk key. The mouse goes on looking round; numbers, wheel and E, a click or a finger answer; walking off ends it.
+- Standing about they do what people do: look at a phone, make a call, look round. Some of them go in at a real door and are gone.
+
 ## Garages (`src/garage.js`)
 
 - Where you keep, mend and tune your cars is a real shop, and no two are one kind: ribbed steel on a concrete foot, painted block with a
@@ -749,6 +813,46 @@ Tried out on paper, steel and clay. Nothing here adds blood or wounds; what a hi
   back a second door on the way down. The game's own colour (`GAME_COLORS`) marks each door and nothing else.
 - Cars come and go: every minute or so one turns in off the street, both doors roll up for it, and it goes down out of sight. It
   never appears or disappears in view.
+
+### The hide and seek streets (`src/games/hide/`)
+
+- A downtown of about 1910 to 1980 that people still use, not a model of one: brick with stone sills and fire escapes, cast stone, pale stucco, glass and metal,
+  side by side; the tall ones step back. Floors, bays and doors have true sizes. A window is set into its wall and has a room behind it, some with the blinds down.
+- Street level is shops: each with its own board (invented names only), goods, a door set back; a few have cloth awnings, a hung sign, or the shutter down with paint on it.
+- The road is old asphalt as in town (lanes of different ages, tar, patches, oil where cars wait), with worn paint: double yellow, parking stalls, stop bars, crossings.
+  Kerbs are 13 cm high and run down at crossings, alleys and lots. The sidewalk is pale concrete poured in squares, some newer, cracked and spotted with gum, right up to the walls.
+- Trees stand in iron grates, a kind to a street. Lamps, signals (flashing amber: the traffic here never stops), meters, bins, benches and hydrants keep to the strip behind the kerb;
+  2.9 m in from it the way is always clear. Alleys hold skips, sacks and crates along their walls, never in the middle: cars hide there.
+- What you would bump into is solid, and nothing else is. Nothing solid stands in a lane, a parking lane or a way in (`node tools/games/hidetest.mjs`).
+- Small things are drawn only near you, at 0.6 of the distance on the light settings; behind it all the buildings stay.
+- Every building can be entered and climbed: between its shops is a front door under a lit metal canopy, with the building's name over it, a hall, an elevator and a door out onto the roof. There are four
+  halls (`lobby.js`: cast stone with walnut and quartz, brick with green tiles, white with oak and concrete, and a narrow one), kept clean: light wear on the walls, none of it peeling. From across the street a hall
+  is painted on the glass; the real one is built when you come near (at most two stand at a time, `ways.js`).
+- Roofs (`roofs.js`) are flat grey felt in laid sheets behind a parapet, with machines, vents and tanks. People use them: boards with an old sofa and a table under strings of lamps, beds of herbs and small lemon trees,
+  solar panels, what workmen left, a painted H on the tallest. A strip from the elevator's door is always clear, and nobody walks off by accident: the parapet is solid. (`node tools/games/rooftest.mjs`)
+
+### Kirkham Raceway's tracks (`src/games/tarmac.js`, `land.js`, `trackside.js`, `pits.js`)
+
+- The road first. It is old asphalt laid in lanes, in stretches of different ages: sun-bleached, newer and darker, cut open and
+  filled again, its joints and cracks run with tar. Over that lies the racing: a dark, dull band of rubber on the line the cars
+  take (never wet: nothing on a dry road mirrors the sky), darkest where they brake and lean, locked-up tyre marks ending at the corners, crumbs of rubber and dust off the line,
+  dirt dragged in at the edges. White edge lines and red and white kerbs, the paint worn through where tyres run.
+- Round it the back country: straw-coloured dry grass, bare tan ground along the edge where cars have run wide, raked gravel
+  outside the tight corners, grey-green brush further off, golden hills with dark chaparral behind. Green only where someone waters:
+  the strip before the pits. Never a lawn all over, and even that strip
+  goes to straw in places. Far off the brush closes up; the plain is never hazier than the hills behind it, or it reads as a lake.
+- One ground, never two: nothing is drawn under the road, and the land's own mesh stops where the strip beside the road begins.
+- Concrete walls in 4 m pieces, scuffed by tyres at the corners; a catch fence where people stand behind; boards of the town's
+  own made-up firms. The pits: white walls, a red roof, team colours one to a bay.
+- Things that move are few and far: flags, balloons over the hills, marshals, the crowd.
+- The stands: steel columns behind the last row, a rail before the first, the raceway's own cloth along the front, faded and dusty.
+  People have round limbs, hands and shoes, near and far; everyday clothes, white, grey and denim as often as a colour.
+
+### Things to join in with (`src/outings/`)
+
+- They happen out in the world whether you come or not: a car broken down on the shoulder with its hazards on, a meet in a lot after
+  dark, bikes by the trail, fish in the lake. No marker in the air: you see the thing itself, a mark on the map, and a line of text at hand.
+- One small panel at the bottom while you do it, in the game's own type: a bar, a mark to hit, one line saying what to press.
 
 ## Poway High (`src/campus/`)
 
@@ -949,7 +1053,7 @@ Tried out on paper, steel and clay. Nothing here adds blood or wounds; what a hi
   against it; further off the crown as a whole has its lit side and its dark heart.
 - **Bark has depth.** Every grown tree wears a scanned bark in its own colour (`tools/nature/pack_bark.py`): oak, olive and
   pepper grey-brown and furrowed; blue gum smooth cream and blue-grey under hanging brown ribbons; sycamore chalk white
-  with grey and tan plates; pine cinnamon plates; manzanita red and peeling; scrub stems stringy. Its height map cuts the
+  with grey and tan plates; pine cinnamon plates; manzanita dark mahogany and peeling, never a painted red; scrub stems stringy. Its height map cuts the
   furrows up to 2 cm deep near you (`vegetation.js`): they shift as you walk past, are darker inside, and take the sun
   on their edges. The bark goes a whole number of times round a trunk: no seam.
 - **The scrub is real species**: chamise, buckwheat, the sages, coyote brush and monkeyflower are clippings of grown plants
@@ -1010,6 +1114,7 @@ Tried out on paper, steel and clay. Nothing here adds blood or wounds; what a hi
   grass, shrubs and trees near and far (the far trees sway like the near ones, so the hand-over doesn't jump).
 - Fences and walls are physical: cars smash through wood fences easily and block walls only fast, and pay for it.
 - The sky moves: clouds billow and drift, fair-weather cumulus come and go, and their shadows cross the ground.
+- A fair-weather cloud is one whole cloud with billows on it, white in the sun, grey only underneath: no loose balls of cloud about it, no straight sides, no combed streaks.
 - Clouds have depth from Medium up (`src/clouds.js`): cumulus stand on flat feet 1.4 km up, a kilometre and a half tall at
   most, soft wisps below and cauliflower heads above, bright where the sun gets in and never darker than a blue-grey
   underneath by day. Fair days have a few, with miles of blue between; the marine layer and rain are a low, even deck. Far
@@ -1121,4 +1226,5 @@ downtown).
   crickets and coyotes at night, wind gusts outdoors. In a car it's the radio; a supercar comes on to *Out of Pocket*.
 - A shot is layers: the action, the crack, the body, then the place answering (a valley rolls for a second, an indoor range slaps back hard and short). Steel
   rings at its size's own pitch, brass tinkles late. On a range the ear muffs are on: the crack goes, the thump and the ring stay.
+  In any other room the walls and the ceiling answer within a few hundredths of a second and it is over, sooner in a small room; from indoors a shot outside is a dull thump (`tools/audio/heard.mjs` measures it).
 - Thunder follows lightning by the speed of sound. Rain and wind are muffled indoors and in cars.

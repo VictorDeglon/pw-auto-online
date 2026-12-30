@@ -59,7 +59,7 @@ function culprit(G, look, X, Z, y) {
   const o = L[0], m = o && [].concat(o.material)[0] || {}; return o ? [o.name, m.name, m.type, o.isInstancedMesh ? 'x' + o.count : '', (o.parent && o.parent.name) || '', Object.keys(o.userData).slice(0, 6).join(',')].join('/') : 'nothing';
 }
 // every triangle drawn within R of a place, by 2 m cell: names from the top down, and short level rays, without asking whole chunks
-function soup(G, x, z, R, more = []) {
+export function soup(G, x, z, R, more = []) {
   const T = G.THREE, V = new T.Vector3(), I = new T.Matrix4(), M = new T.Matrix4(), P = [], who = [], names = [], C = 2, W = Math.ceil(2 * R / C), cells = new Map(), v = new Float64Array(9);
   for (const o of more) o.visible = true; G.scene.traverseVisible(o => { if (!o.isMesh || o.isSkinnedMesh || !o.geometry || !o.geometry.attributes.position) return; const g = o.geometry, A = g.attributes.position, ix = g.index, n = Math.min(ix ? ix.count : A.count, g.drawRange.start + g.drawRange.count); if (!g.boundingSphere) g.computeBoundingSphere(); const bs = g.boundingSphere, id = names.length, mt = [].concat(o.material)[0] || {}; names.push(o.name || mt.name || (o.parent && o.parent.name) || o.type);
     for (let k = 0, K = o.isInstancedMesh ? o.count : 1; k < K; k++) { if (o.isInstancedMesh) { o.getMatrixAt(k, I); M.multiplyMatrices(o.matrixWorld, I); } else M.copy(o.matrixWorld); V.copy(bs.center).applyMatrix4(M); if (Math.hypot(V.x - x, V.z - z) > bs.radius * M.getMaxScaleOnAxis() + R * 1.42) continue; const m = M.elements;

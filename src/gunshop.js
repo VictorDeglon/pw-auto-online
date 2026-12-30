@@ -5,6 +5,7 @@
 //     -> { name, x, z (the counter), dealer: { x, y, z, rot }, door, y }
 //   G.update(dt, pos, night)   shows, builds and drops the insides (a few milliseconds at a time)
 //   G.floorAt(x, z)            the floor, the porch and the ramp up to it, or null     G.roomAt(x, z, y), G.clampCam(room, v)
+//   S.local(x, z), S.world(u, v), S.desk.., S.bench, S.shelf: where things are, for src/guns/shopkeep.js
 //   G.stage(shop, id, fitted)  puts a gun on the bench (null: takes it off)     G.view(shop) where a camera looks at it
 // Styles: adobe (a trading post), metal (a steel and timber outfitters), brick (a pawn shop), west (a false front).
 // Local metres: x across, z in from the front wall, y over the floor. Seen from the street, +x is to the left.
@@ -38,10 +39,10 @@ export function createGunShops({ THREE, scene, K, ROOMS, heightAt, addPoly, gunM
     scene.add(g); g.updateMatrixWorld(true); g.traverse(q => { q.matrixAutoUpdate = false; });
     // what stops you: walls with the doorway left open, the counters, the bench, the posts
     const solid = (x0, z0, x1, z1, y0, y1) => addPoly([...world(S, x0, z0), ...world(S, x1, z0), ...world(S, x1, z1), ...world(S, x0, z1)], S.y + y0, S.y + y1), R = S.L.roof, low = S.low;
-    solid(-W, 0, -DOOR, T, low, R); solid(DOOR, 0, W, T, low, R); solid(-W, 0, -W + T, D, low, R); solid(W - T, 0, W, D, low, R); solid(-W, D - T, W, D, low, R);
+    solid(-W, 0, -DOOR, T, low, R); solid(DOOR, 0, W, T, low, R); solid(-W, 0, -W + T, D, low, R); solid(W - T, 0, W, D, low, R); solid(-W, D - T, W, D, low, R); for (const s of [-1, 1]) { const x = s * (DOOR + 0.055); solid(x - 0.03, T, x + 0.03, T + DOOR - 0.04, 0, DH); } // (and the two leaves of the door, standing open)
     S.solid = solid; for (const [x, z, r] of S.posts) solid(x - r, z - r, x + r, z + r, low, 2.8); for (const [x0, z0, x1, z1, h] of S.rails) solid(x0, z0, x1, z1, 0, h);
     if (clear) clear([...world(S, -W - 1.5, -PORCH - RAMP - 1), ...world(S, W + 1.5, -PORCH - RAMP - 1), ...world(S, W + 1.5, D + 1.5), ...world(S, -W - 1.5, D + 1.5)]);
-    const [x, z] = world(S, -0.6, 9.2), [dx, dz] = world(S, -0.6, 11.35), door = world(S, 0, -PORCH - RAMP - 1); Object.assign(S, { x, z, dealer: { x: dx, y: S.y, z: dz, rot: S.rot + Math.PI }, door }); list.push(S); return S;
+    const [x, z] = world(S, -0.6, 9.2), [dx, dz] = world(S, -0.6, 11.35), door = world(S, 0, -PORCH - RAMP - 1); S.madeOf = (part, p) => madeOf(S, part, p); Object.assign(S, { local: (x2, z2) => local(S, x2, z2), world: (u, v) => world(S, u, v), half: W - T, deep: D - T, desk: 9.68 + IN_Z, deskV: 11.35, deskU: -0.6, deskLo: IN_X - 10.4, deskHi: IN_X - 3.3, /* the counter's front, and where its keeper walks */ bench: world(S, IN_X - GR.W + 1.35, 6.35 + IN_Z), shelf: world(S, IN_X - 3.15, 7.1 + IN_Z), /* where you stand at the smith's bench, and at the ammunition */ x, z, dealer: { x: dx, y: S.y, z: dz, rot: S.rot + Math.PI }, door }); list.push(S); return S;
   }
 
   // ---------------------------------------------------------------- outside
@@ -57,6 +58,7 @@ export function createGunShops({ THREE, scene, K, ROOMS, heightAt, addPoly, gunM
     // the doors stand open, against the wall inside
     for (const s of [-1, 1]) { const x = s * (DOOR + 0.03); B.box('paint', Math.min(x, x + s * 0.05), Math.max(x, x + s * 0.05), 0.02, DH - 0.03, T, T + DOOR - 0.04, tr); B.box('glass', Math.min(x - s * 0.004, x + s * 0.054), Math.max(x - s * 0.004, x + s * 0.054), 1.0, DH - 0.35, T + 0.16, T + DOOR - 0.2); B.rod('chrome', [x - s * 0.06, 0.9, T + DOOR - 0.16], [x - s * 0.06, 1.35, T + DOOR - 0.16], 0.012, 0xd9dcdf, 6); }
     B.box('paint', -DOOR - 0.09, -DOOR, 0, DH + 0.09, -0.03, T + 0.02, tr); B.box('paint', DOOR, DOOR + 0.09, 0, DH + 0.09, -0.03, T + 0.02, tr); B.box('paint', -DOOR, DOOR, DH, DH + 0.09, -0.03, T + 0.02, tr);
+    B.box('cast', -W + T, W - T, low, -0.03, T, D - T, 0x8f897d); // a bare slab until the room is built (update): you'd see the dirt outside
     // the porch and its ramp
     const deck = S.style === 'west' ? 'planks' : 'cast', dc = S.style === 'west' ? 0xa58058 : S.style === 'adobe' ? 0xb98d6a : 0xbdb8ac, pw = S.style === 'metal' || S.style === 'brick' ? 2.6 : W;
     B.box(deck, -pw, pw, low, 0, -PORCH, 0, dc); { const f = S.foot, a = -PORCH - RAMP; B.sheet('cast', [-1.5, f - 0.02, a], [-1.5, 0, -PORCH], [1.5, 0, -PORCH], [1.5, f - 0.02, a], 0xc4bfb3); for (const s of [-1.5, 1.5]) { const q = [[s, f - 0.4, a], [s, f - 0.02, a], [s, 0, -PORCH], [s, f - 0.4, -PORCH]]; B.sheet('cast', ...(s > 0 ? q : q.reverse()), 0xaaa599); } }
@@ -110,9 +112,9 @@ export function createGunShops({ THREE, scene, K, ROOMS, heightAt, addPoly, gunM
   // ---------------------------------------------------------------- the bench
   function stage(S, id, fitted) { // the chosen gun as it is in your hands, turned about its middle, in the room's own light (probe below)
     if (S.gun) { S.gun.free(); S.gun = null; } S.want = id ? [id, fitted] : null; if (!id || !S.inside) return;
-    const q = gunModel(id, { ...(fitted || {}), held: true, copy: 0 }), box = new THREE.Box3().setFromObject(q), c = box.getCenter(new THREE.Vector3()), s = box.getSize(new THREE.Vector3()), k = Math.min(1.35, 0.95 / Math.max(s.z, 0.2)) * (s.z < 0.35 ? 1.6 : 1), g = new THREE.Group(), U = q.userData;
+    const { foul = 0, ...on } = fitted || {}, q = gunModel(id, { ...on, held: true, copy: 0 }), box = new THREE.Box3().setFromObject(q), c = box.getCenter(new THREE.Vector3()), s = box.getSize(new THREE.Vector3()), k = Math.min(1.35, 0.95 / Math.max(s.z, 0.2)) * (s.z < 0.35 ? 1.6 : 1), g = new THREE.Group(), U = q.userData;
     q.position.copy(c).negate(); const h = new THREE.Group(); h.scale.setScalar(k); h.add(q); g.add(h); scene.add(g); const [x, z] = world(S, BENCH[0], BENCH[1]), [ex, ez] = world(S, BENCH[0], BENCH[1] - 1), face = Math.atan2(z - ez, ex - x);
-    S.gun = { set(turn) { g.position.set(x, S.y + S.gunY, z); g.rotation.y = face + turn; }, free() { scene.remove(g); }, g }; S.gunY = 1.02 + s.y * k * 0.5 + 0.09; S.long = Math.max(s.z, s.y) * k;
+    S.gun = { set(turn) { g.position.set(x, S.y + S.gunY, z); g.rotation.y = face + turn; }, free() { scene.remove(g); }, g, dirt(v) { if (U.material) U.material.userData.u.uFoul.value = v; } }; S.gun.dirt(foul); S.gunY = 1.02 + s.y * k * 0.5 + 0.09; S.long = Math.max(s.z, s.y) * k;
     // where each mount is, from the gun's middle: what the camera goes to when you choose a part for it
     const at = (z, y) => [(z - c.z) * k, (y - c.y) * k], m = U.muzzle || c, b = box; S.mounts = { muzzle: at(m.z - 0.02, m.y), barrel: at(m.z - 0.12, m.y), optic: U.sight ? at(U.sight[1] + 0.09, U.sight[0]) : at(c.z, b.max.y), grip: U.hand ? at(U.hand[0], U.hand[1]) : at(c.z, b.min.y), laser: U.hand ? at(U.hand[0] + 0.03, m.y) : at(m.z * 0.7, m.y - 0.03), mag: U.well ? at(U.well.z, U.well.y) : at(0.1, 0), stock: at(id === 'pistol' ? -0.02 : b.min.z + 0.12, id === 'pistol' ? -0.03 : m.y - 0.02) }; spin(S);
   }
@@ -122,6 +124,9 @@ export function createGunShops({ THREE, scene, K, ROOMS, heightAt, addPoly, gunM
     const [x, z] = world(S, BENCH[0], BENCH[1]), d = Math.max(0.62, (S.long || 0.7) * 1.25) * dist * (1 - 0.46 * near), [ex, ez] = world(S, BENCH[0] + 0.28 * d, BENCH[1] - d), y = S.y + (S.gun ? S.gunY : 1.2), m = near > 0 && look && S.gun ? look : [0, 0], a = S.gun ? S.gun.g.rotation.y : 0, dx = Math.sin(a) * m[0] * near, dz = Math.cos(a) * m[0] * near, dy = m[1] * near; return { at: _v.set(x + dx, y + dy, z + dz), eye: _e.set(ex + dx, y + dy + (0.24 - 0.08 * near) * d + 0.03, ez + dz), d };
   }
   // the room as the guns see it (src/guns/finish.js room): its size, what its walls send out, its lamps in two rows
+  // what a round meets in here: the floor, the ceiling, the walls (one of them brick at the pawn shop), and the counters, glass above and wood below
+  const MADE = { adobe: ['tile', 'wood', 'plaster'], metal: ['block', 'metal', 'plaster'], brick: ['tile', 'plaster', 'plaster'], west: ['wood', 'wood', 'wood'] };
+  function madeOf(S, part, p) { const M = MADE[S.style] || MADE.metal; if (part === 'floor') return M[0]; if (part === 'ceiling') return M[1]; const [u, v] = local(S, p.x, p.z); if (Math.abs(u) > W - T - 0.25 || v < T + 0.25 || v > D - T - 0.25) return S.style === 'brick' && u < -W + T + 0.25 ? 'block' : M[2]; return p.y - S.y > 0.72 ? 'glass' : 'wood'; }
   const TINT = { adobe: [0.36, 0.3, 0.22], metal: [0.27, 0.28, 0.28], brick: [0.3, 0.25, 0.21], west: [0.27, 0.2, 0.14] };
   function probe(S) { if (S.probe) return S.probe; const [x, z] = world(S, 0, D / 2), t = TINT[S.style] || TINT.metal; return (S.probe = { matrix: new THREE.Matrix4().makeRotationY(S.rot).setPosition(x, S.y + H / 2, z), size: [2 * W, H, D], wall: t, floor: t.map(v => v * 0.55), ceil: t.map(v => v * 1.15), lamps: [[-W * 0.5, -D * 0.22, 0.3, 0.6], [W * 0.5, -D * 0.22, 0.3, 0.6], [-W * 0.5, D * 0.2, 0.3, 0.6], [W * 0.5, D * 0.2, 0.3, 0.6], [0, -D * 0.02, 0.3, 0.6]], glow: 5 }); }
 
