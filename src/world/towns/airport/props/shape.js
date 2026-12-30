@@ -7,7 +7,8 @@
 export const MATS = ['flat', 'plastic', 'powder', 'steel', 'chrome', 'rubber', 'leather', 'weave', 'wool', 'oak', 'walnut', 'stone', 'card', 'checker', 'wicker', 'perf', 'web', 'carpet', 'gloss', 'paper', 'soil', 'tile'], TILE = [0.5, 0.22, 0.3, 0.6, 0.7, 0.25, 0.4, 0.26, 0.27, 1.5, 1.0, 0.42, 0.6, 0.5, 0.42, 0.1, 0.07, 0.35, 0.7, 0.4, 0.5, 0.6], PRINT = 30, SCAN = 31;
 const METAL = { steel: 1, chrome: 1, checker: 0.93, perf: 0.4 }, I3 = [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], { sin, cos, tan, PI, hypot, min, max, abs, round, ceil, sqrt, atan2 } = Math;
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = a => { const l = hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; }, mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-export const hash = n => { n = sin(n * 78.233 + 1.7) * 43758.5453; return n - Math.floor(n); }, pick = (L, i) => L[((round(i) % L.length) + L.length) % L.length];
+export const hash = n => { n = sin(n * 78.233 + 1.7) * 43758.5453; return n - Math.floor(n); };
+export const pick = (L, i) => L[((round(i) % L.length) + L.length) % L.length];
 // outlines: part of a circle; a rectangle with round corners
 export const arc = (cx, cy, r, a0, a1, n) => Array.from({ length: n + 1 }, (_, i) => { const a = a0 + (a1 - a0) * i / n; return [cx + cos(a) * r, cy + sin(a) * r]; });
 export const round4 = (x0, x1, y0, y1, r, n = 4) => [...arc(x1 - r, y0 + r, r, -PI / 2, 0, n), ...arc(x1 - r, y1 - r, r, 0, PI / 2, n), ...arc(x0 + r, y1 - r, r, PI / 2, PI, n), ...arc(x0 + r, y0 + r, r, PI, PI * 1.5, n)];
