@@ -2,7 +2,7 @@
 //   OAK...  the white-roofed one in its ring of drives, x 796 to 886     COT...  the long one at the next corner, x 1112 to 1190
 //   ..._MINE (rules.js) ..._STAND (rules.js) ..._LOTS ..._APRONS (carparks.js) ..._LAWN (worn.js) ..._TREES (roadtrees.js) churchPlants (planting.js) oakLand cotLand (old-poway.js: land)
 const { max, min, hypot } = Math, past = (x, z, a, b, c, d) => hypot(max(a - x, x - b, 0), max(c - z, z - d, 0));
-export const land = (box, pads) => ({ box, h(x, z, h) { for (const [a, b, c, d, y, m, up, dn] of pads) { const s = max(0, past(x, z, a, b, c, d) - m); h = min(y + s * up, max(y - s * dn, h)); } return h; }, own(x, z) { let w = 0; for (const [a, b, c, d] of pads) w = max(w, 1 - max(0, min(1, (past(x, z, a, b, c, d) - 2) / 3))); return w; } });
+export const land = (box, pads) => ({ box, h(x, z, h) { for (const [a, b, c, d, y, m, up, dn] of pads) { const s = max(0, past(x, z, a, b, c, d) - m); h = min(y + s * up, dn ? max(y - s * dn, h) : h); /* (dn 0: only cut, never filled) */ } return h; }, own(x, z) { let w = 0; for (const [a, b, c, d] of pads) w = max(w, 1 - max(0, min(1, (past(x, z, a, b, c, d) - 2) / 3))); return w; } });
 export const OAK_Y = 84.7, COT_Y = 88.1;
 export const oakLand = land([798, -1972, 880, -1890], [[834, 865.2, -1948.4, -1908.4, OAK_Y, 0.8, 0.4, 0.3]]), cotLand = land([1118, -1976, 1190, -1890], [[1138, 1172.2, -1957.4, -1902, COT_Y, 0.6, 0.4, 0.3]]);
 export const OAK_MINE = [[852.4, -1939.7], [821.7, -1928.9], [815.8, -1912.9]], COT_MINE = [[1154.9, -1936.9]];

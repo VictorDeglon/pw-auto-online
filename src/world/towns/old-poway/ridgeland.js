@@ -1,0 +1,16 @@
+// The land of the clinics on Pomerado Road (ridgeclinic.js), off the aerial photograph (USGS, public domain): only numbers, for those who lay the ground, the cars and the plants. The hill climbs eleven metres behind the front wing;
+// it is only cut where a floor would stand in it, the low sides of the two blocks stand on tall feet instead.
+//   RIDGE_MINE RIDGE_STAND (rules.js) RIDGE_LOTS RIDGE_APRONS (carparks.js) RIDGE_LAWN (worn.js) RIDGE_TREES (roadtrees.js) ridgePlants (planting.js) ridgeLand (old-poway.js: land)
+import { land } from './churchland.js';
+export const FRONT_Y = 109.9, LOW_Y = 112.9, HIGH_Y = 117.3; // the ground under the front wing, the lower and the upper block
+export const ridgeLand = land([-2230, -4252, -2154, -4166], [[-2176, -2160, -4246, -4172, FRONT_Y, 0.4, 0.6, 0], [-2190.8, -2183, -4222.6, -4202.8, LOW_Y, 0.8, 0.5, 0], [-2214.6, -2204, -4222.6, -4202.8, HIGH_Y, 0.8, 0.8, 0]]);
+export const RIDGE_MINE = [[-2179.8, -4210.5]];
+export const RIDGE_STAND = [[-2172, -2159.6, -4238.8, -4177.2], [-2191, -2170, -4223, -4202.4], [-2215, -2191, -4223, -4202.4]];
+const row = (a, b, c, d) => [a, c, b, c, b, d, a, d];
+export const RIDGE_LOTS = [[-2178.4, -2173.2], [-2189.2, -2184], [-2199.6, -2194.4], [-2210.2, -2205]].map(([a, b]) => row(a, b, -4241.4, -4225.4)).concat([[-2178.4, -2173.2], [-2189.4, -2184.2], [-2201.4, -2196.2], [-2212, -2206.8]].map(([a, b]) => row(a, b, -4199.6, -4179.6)));
+export const RIDGE_APRONS = [row(-2226, -2172.8, -4243, -4224.6), row(-2226, -2172.8, -4200.6, -4176.6)];
+export const RIDGE_LAWN = [];
+export const RIDGE_TREES = [['pine', -2172.4, -4167.6, 4.8], ['pine', -2164, -4169.4, 4.4], ['oak', -2158.4, -4166.4, 4], ['oldpepper', -2205, -4166, 4.6], ['oldpepper', -2194, -4165.4, 4.2], ['pine', -2168.6, -4253.6, 4.4], ['oak', -2160, -4254.4, 4], ['crape', -2156.6, -4231, 1.7, 1], ['crape', -2156.6, -4215.6, 1.7, 1], ['crape', -2156.6, -4210, 1.6, 1], ['crape', -2156.6, -4190, 1.7, 1], ['pistache', -2192.6, -4198.4, 2.4, 1], ['pistache', -2192.2, -4226.6, 2.4, 1], ['schinus', -2214.6, -4227.6, 2.6, 1], ['oak', -2217.6, -4198, 3, 1]];
+export function ridgePlants(add) { const Q = { med: true }, r = (a, b) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); }, line = (ax, az, bx, bz, st, f) => { const l = Math.hypot(bx - ax, bz - az); for (let s = st / 2; s < l; s += st) { const h = r(s, ax + az), q = f(h); if (q) add(q[0], ax + (bx - ax) * s / l + (h - 0.5) * 0.4, az + (bz - az) * s / l + (r(az, s) - 0.5) * 0.4, q[1] * (0.85 + h * 0.3), Q); } };
+  const hedge = h => h > 0.1 && [h > 0.86 ? 'bottlebrush' : 'shrub', h > 0.86 ? 1.2 : 0.85], dry = h => h > 0.25 && [['sage', 'buckwheat', 'agave', 'sage', 'yucca'][Math.floor(h * 5)], 0.75];
+  for (const [a, b] of [[-4237, -4225.4], [-4219.4, -4205.8], [-4200, -4178.6]]) { line(-2158.8, a, -2158.8, b, 1.1, hedge); line(-2157.2, a, -2157.2, b, 1.3, dry); line(-2155.6, a, -2155.6, b, 1.6, dry); } for (const z of [-4223.9, -4201.5]) line(-2214, z, -2193, z, 1.2, hedge); line(-2224, -4175.4, -2174, -4175.4, 1.5, dry); for (const x of [-2181.2, -2203]) for (const z of [-4224.2, -4201.4]) line(x - 1.6, z, x + 1.6, z, 0.9, hedge); }
