@@ -578,7 +578,7 @@ button.mini{align-self:flex-start;font:700 12px/1 var(--ui);letter-spacing:.08em
       <div class="group"><h4 class="cap">On foot</h4><div class="seglist"><div class="tile krow"><span>Move</span><kbd>W A S D</kbd></div><div class="tile krow"><span>Look</span><kbd>Mouse</kbd></div><div class="tile krow"><span>Sprint</span><kbd>Shift</kbd></div><div class="tile krow"><span>Jump · glide</span><kbd>Space</kbd></div><div class="tile krow"><span>Crouch · slide</span><kbd>C</kbd></div><div class="tile krow"><span>Roll</span><kbd>X</kbd></div><div class="tile krow"><span>Emotes</span><kbd>U</kbd></div><div class="tile krow"><span>Point at it</span><kbd>Z</kbd></div><div class="tile krow"><span>Keep walking</span><kbd>Caps</kbd></div></div></div>
       <div class="group"><h4 class="cap">Fighting</h4><div class="seglist"><div class="tile krow"><span>Attack</span><kbd>Click</kbd></div><div class="tile krow"><span>Aim</span><kbd>Right click</kbd></div><div class="tile krow"><span>Aim lock</span><kbd>Q</kbd></div><div class="tile krow"><span>Zoom</span><kbd>Z</kbd></div><div class="tile krow"><span>Weapons</span><kbd>1–0</kbd></div><div class="tile krow"><span>Weapon wheel</span><kbd>Tab</kbd></div><div class="tile krow"><span>Detonate</span><kbd>G</kbd></div></div></div>
       <div class="group"><h4 class="cap">Vehicles</h4><div class="seglist"><div class="tile krow"><span>Get in · out</span><kbd>F</kbd></div><div class="tile krow"><span>Car jump</span><kbd>X</kbd></div><div class="tile krow"><span>Call your car</span><kbd>N</kbd></div><div class="tile krow"><span>Radio wheel</span><kbd>Q</kbd></div><div class="tile krow"><span>Next station</span><kbd>R</kbd></div></div></div>
-      <div class="group"><h4 class="cap">Town</h4><div class="seglist"><div class="tile krow"><span>Talk · use</span><kbd>E</kbd></div><div class="tile krow"><span>Map</span><kbd>M</kbd></div><div class="tile krow"><span>Drop a ball</span><kbd>O</kbd></div><div class="tile krow"><span>Fast travel</span><kbd>K</kbd></div><div class="tile krow"><span>Build</span><kbd>B</kbd></div><div class="tile krow"><span>Courier job</span><kbd>J</kbd></div><div class="tile krow"><span>Weather · hour</span><kbd>Y / T</kbd></div><div class="tile krow"><span>Chat</span><kbd>Enter</kbd></div><div class="tile krow"><span>Players</span><kbd>L</kbd></div><div class="tile krow"><span>Voices</span><kbd>V</kbd></div><div class="tile krow"><span>Pause</span><kbd>Esc</kbd></div></div></div>
+      <div class="group"><h4 class="cap">Town</h4><div class="seglist"><div class="tile krow"><span>Talk · use</span><kbd>E</kbd></div><div class="tile krow"><span>Map</span><kbd>M</kbd></div><div class="tile krow"><span>Drop a ball</span><kbd>O</kbd></div><div class="tile krow"><span>Camera</span><kbd>V</kbd></div><div class="tile krow"><span>Fast travel</span><kbd>K</kbd></div><div class="tile krow"><span>Build</span><kbd>B</kbd></div><div class="tile krow"><span>Courier job</span><kbd>J</kbd></div><div class="tile krow"><span>Weather · hour</span><kbd>Y / T</kbd></div><div class="tile krow"><span>Chat</span><kbd>Enter</kbd></div><div class="tile krow"><span>Players</span><kbd>L</kbd></div><div class="tile krow"><span>Voices</span><kbd>V</kbd></div><div class="tile krow"><span>Pause</span><kbd>Esc</kbd></div></div></div>
       <div class="group"><h4 class="cap">Gamepad in menus</h4><div class="seglist"><div class="tile krow"><span>Move</span><kbd>D-pad</kbd></div><div class="tile krow"><span>Choose</span><kbd>A</kbd></div><div class="tile krow"><span>Back</span><kbd>B</kbd></div><div class="tile krow"><span>Tabs</span><kbd>LB · RB</kbd></div><div class="tile krow"><span>Pause</span><kbd>Start</kbd></div></div></div>
     </div>
   </section>
@@ -723,7 +723,7 @@ import { createGunModels } from './src/guns/models.js';
 import { GUNS, tune, magOf } from './src/guns/specs.js'; // magazines, recoil, what a shop fits
 import { createAction } from './src/guns/action.js';
 import { createScopeView, scopeFov } from './src/guns/scopeview.js'; // what you see through one
-import { createFollow, builtRay, FOOT as CAMFOOT, HEAD as CAMHEAD } from './src/camera.js'; // the camera that follows you
+import { createFollow, builtRay, FOOT as CAMFOOT, HEAD as CAMHEAD, CAR as CAMCAR, carBack, carEye, carSeat, lens as speedLens, sway as stepSway } from './src/camera.js'; // the camera that follows you
 import { createRanges, IN as RANGE_IN, OUT_AT as RANGE_AT } from './src/guns/range.js'; // the shooting ranges
 import { createSkids } from './src/fx/skids.js';
 import { createNukeFX, WAVE_SPEED as NUKE_WAVE_SPEED } from './src/fx/nuke.js';
@@ -987,7 +987,7 @@ const ATM = GFX.atmos ? createAtmosphere(THREE, GFX.lite) : null; // height fog 
   const st = document.getElementById('verstamp'); if (st) st.innerHTML = `UPDATE ${VERSION.n}<small>${VERSION.name.toUpperCase()}</small>`;
   const col = document.querySelector('#menu .menu-col'); if (col) { const d = document.createElement('div'); d.className = 'menu-ver'; d.textContent = `Update ${VERSION.n} · ${VERSION.name}`; col.appendChild(d); }
 }
-const BASE_FOV = () => MY.fov; // 56 unless changed in Settings: a natural lens: the old 65 degrees shrank everything and bent the edges
+const BASE_FOV = () => MY.fov; // 50 unless changed in Settings: a natural lens, in which a house stands as tall as it does from the sidewalk: 65 shrank everything and bent the edges, 56 still made streets look like a model of themselves
 const camera = new THREE.PerspectiveCamera(BASE_FOV(), innerWidth / innerHeight, 0.5, 2600);
 const VOL_OFF = /[?&]vol=0\b/.test(location.search); // testing: the realistic look without the light in the air (?dbg=vol: the light in the air alone, ?dbg=ao: the occlusion)
 const POST = createPost(THREE, renderer, camera, postLevel(), { msaa: GFX.aa ? GFX.msaa ?? 4 : 0, lite: !!GFX.lite, ao: GFX.ao || 0, blur: /[?&]blur=0\b/.test(location.search) ? 0 : GFX.blur || 0, dof: /[?&]dof=0\b/.test(location.search) ? 0 : GFX.dof || 0,
@@ -7424,7 +7424,7 @@ const ARRIVE = createArrival({ cover: { show: (t, o) => OPEN.show(t, o), hide: (
   look: () => { const w = splitSkin(SHELL.profile.skin || '').avatar; return w && HUMANS.ready && !RESERVED.has(w) && player.rig.avatar !== w ? wearSkin(SHELL.profile.skin) : null; }, // your own look, when it wasn't in at load
   leaving: mode => { if (running) persist(); keys.clear(); mouseDown = rightDown = false; planT = 0; if (mode === 'online') { resetWorld(); homeHp = 100; } }, // the game under way keeps its place; what the room says from here on is about the new one
   view: k => { // the camera comes in behind you: a little back and up at first. It lets go of whatever you move yourself
-    const d = CALM.matches ? 6.5 : lerp(9, 6.5, k), p = CALM.matches ? 0.12 : lerp(0.26, 0.12, k);
+    const d = CALM.matches ? 6.5 : lerp(9, 6.5, k), p = CALM.matches ? CAMFOOT.rest : lerp(0.2, CAMFOOT.rest, k);
     if (!k) { camera.fov = BASE_FOV(); camera.updateProjectionMatrix(); } else if (player.inCar) return;
     if (!k || cam.dist === AVIEW.dist) cam.dist = d; if (!k || cam.pitch === AVIEW.pitch) cam.pitch = p; AVIEW.dist = d; AVIEW.pitch = p;
   } });
@@ -7437,7 +7437,7 @@ function placeAt(sp) {
   MYCAR.v = null;
   if (sp.car && sp.car.tommy) for (const v of vehicles.slice()) if (v.tommy) v.remove();
   sp = offStreet(sp);
-  player.pos.set(sp.x, heightAt(sp.x, sp.z), sp.z); player.pos.y = playerGround(sp.x, sp.z); player.rotY = sp.rot; cam.yaw = sp.rot + Math.PI; cam.pitch = 0.12; player.air = 0; player.vy = 0; player.fling = null;
+  player.pos.set(sp.x, heightAt(sp.x, sp.z), sp.z); player.pos.y = playerGround(sp.x, sp.z); player.rotY = sp.rot; cam.yaw = sp.rot + Math.PI; cam.pitch = CAMFOOT.rest; player.air = 0; player.vy = 0; player.fling = null;
   if (sp.x > B.minx && sp.x < B.maxx && sp.z > B.minz && sp.z < B.maxz && !areaBuilt(sp.x, sp.z, 220)) COVER.until(buildLazyNear(sp.x, sp.z, 260)); // the streets round you first (pinned start spots are built already)
   const car = sp.car; if (car && CAR[car.type]) {
   const c = curbBeside(sp, 7) || { x: sp.x + Math.cos(sp.rot) * 3.5, z: sp.z - Math.sin(sp.rot) * 3.5, rot: sp.rot };
@@ -7614,7 +7614,9 @@ function updateJob(dt) {
 // ============================================================ input
 const keys = new Set(); let aimLock = false, scope = 0, emote = null, emoteT = 0; // Q aim lock, Z scope zoom, B emote (laptop-friendly)
 let mouseDown = false, rightDown = false, locked = false, running = false, paused = false, lockAskT = 0;
-const cam = { yaw: Math.PI, pitch: 0.28, dist: 6.5, lastMouse: -10 };
+const cam = { yaw: Math.PI, pitch: CAMFOOT.rest, dist: 6.5, lastMouse: -10, view: 0, go: 0, roll: 0, was: 0, acc: 0, slope: 0, y: 0 }; // view: 0 over the shoulder, 1 through your own eyes, 2 further back (V)
+const VIEWS = ['Over the shoulder', 'Through your own eyes', 'Further back'], UPMOST = -1.1; try { cam.view = [0, 1, 2].indexOf(+localStorage.getItem('pw-auto-online-view')) | 0; if (cam.view < 0) cam.view = 0; } catch (e) { }
+function nextView() { cam.view = (cam.view + 1) % 3; try { localStorage.setItem('pw-auto-online-view', cam.view); } catch (e) { } notify(VIEWS[cam.view], '', 1500); }
 addEventListener('keydown', e => {
   if (!running || ARRIVE.held || SHELL.isChatOpen() || !$('menu').hidden || !$('namebox').hidden) return;
   if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && e.code !== 'Escape') return; // typing in a box (the dealer's search) isn't playing
@@ -7679,7 +7681,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyY' && (SKY.lock || !online)) { const k = WEATHER_ORDER[(WEATHER_ORDER.indexOf(weather.key) + 1) % WEATHER_ORDER.length]; if (SKY.lock || SKY.freeze) { SKY.weather = k; saveSky(); } setWeather(k); }
   if (e.code === 'KeyT' && SKY.lock) { SKY.hour = (SKY.hour + 1) % 24; saveSky(); }
   else if (e.code === 'KeyT' && !online) { if (e.shiftKey) clock.addDays(1); else { hour += 1; if (hour >= 24) { hour -= 24; clock.addDays(1); } } }
-  if (e.code === 'KeyV') { voices = !voices; notify('Voices ' + (voices ? 'on' : 'off'), '', 1500); if (!voices && window.speechSynthesis) speechSynthesis.cancel(); }
+  if (e.code === 'KeyV' && !e.shiftKey && !e.repeat) nextView(); if (e.code === 'KeyV' && e.shiftKey) { voices = !voices; notify('Voices ' + (voices ? 'on' : 'off'), '', 1500); if (!voices && window.speechSynthesis) speechSynthesis.cancel(); }
 });
 addEventListener('keyup', e => {
   keys.delete(e.code); if (e.code === 'KeyL') SHELL.showPlayers(false);
@@ -7716,7 +7718,7 @@ addEventListener('mousemove', e => {
   if (WHEEL.open) { const W = WHEEL.cur(); if (document.pointerLockElement) W.move(e.movementX, e.movementY); else W.hover(e.clientX, e.clientY); return; }
   if (!running || paused || mapOpen || travelOpen || ARRIVE.held) return;
   const s = (player.aiming ? 0.0016 * [1, 0.6, Math.min(0.45, camera.fov / 48)][scope] * MY.aim : 0.0026) * MY.sens;
-  cam.yaw -= e.movementX * s; cam.pitch = clamp(cam.pitch + (MY.flip ? -s : s) * e.movementY, -0.35, 1.25); cam.lastMouse = simTime;
+  cam.yaw -= e.movementX * s; cam.pitch = clamp(cam.pitch + (MY.flip ? -s : s) * e.movementY, UPMOST, 1.25); cam.lastMouse = simTime;
 });
 document.addEventListener('pointerlockchange', () => {
   const was = locked; locked = document.pointerLockElement === cv;
@@ -8209,7 +8211,7 @@ function updateGun(dt) {
   const spinning = G && G.spin && mouseDown && !player.dead && (player.arsenal[w.id] | 0) > 0 && !GAMES.noShoot(); if (spinning && !GUN.down && S2) S2.clip('spin', 0.5); GUN.down = !!spinning; GUN.spin = clamp(GUN.spin + (spinning ? dt / G.spin : -dt / 1.4), 0, 1);
   GUN.cyc += dt; { const live = G && m && m.visible, U = live ? m.userData : null, R = GUN.rel && !GUN.rel.clear ? GUN.rel : null, T = G ? tuneOf(w) : null;
     ACT.step(dt, { G, T, U, cyc: GUN.cyc, dry: GUN.dryCyc, R, rounds: G ? inMag(w) : 1, down: mouseDown && !player.dead, aiming: player.aiming, still: clamp(1 - player.speed / 5, 0, 1), low: player.crouch, cd: w.cd });
-    const V = ACT.view; if (Math.abs(V.up) + Math.abs(V.side) > 1e-7) { cam.pitch = clamp(cam.pitch - V.up, -0.35, 1.25); cam.yaw += V.side; } if (G) player.rig.recoil = ACT.arm;
+    const V = ACT.view; if (Math.abs(V.up) + Math.abs(V.side) > 1e-7) { cam.pitch = clamp(cam.pitch - V.up, UPMOST, 1.25); cam.yaw += V.side; } if (G) player.rig.recoil = ACT.arm;
     if (U) { if (U.barrels) U.barrels.rotation.z += GUN.spin * 34 * dt;
       if (U.mag && (w.id === 'rpg' || w.id === 'gl')) { const k = R ? R.t / R.dur : 1, out = k < 0.14 ? 0 : k < 0.26 ? (k - 0.14) / 0.12 : k < 0.44 ? 1 : k < 0.56 ? 1 - (k - 0.44) / 0.12 : 0; if (w.id === 'rpg') { U.mag.visible = R ? k > 0.44 : inMag(w) > 0; U.mag.position.z = out * 0.35; } else { U.mag.visible = out < 1; U.mag.position.y = -out * 0.13; } }
       if (U.laser) U.laser.visible = player.aiming || mouseDown; if (U.material) { const h = Math.max(0, GFXG.heat - 0.9) * 1.1, u = U.material.userData.u; u.uHot.value = h; if (u.uFoul && KEEP) u.uFoul.value = KEEP.dirt(w.id); } GFXG.barrelSmoke(m.localToWorld(_gunp.copy(U.muzzle)), dt, U.device); } }
@@ -10347,21 +10349,27 @@ function camRoom(p, car) { const R = _croom, x = p.x, z = p.z, y = p.y; let q; R
   R.key = null; R.lo = -1e9; R.hi = 1e9; R.same = inRoomOf.out; R.open = true; R.door = 0.7; return car ? null : R; }
 function updateCamera(dt) {
   if (CINE.camera(camera, dt)) { sky.position.copy(camera.position); headlight.intensity = 0; FOLLOW.cut(); if (camera.near !== 0.5) { camera.near = 0.5; camera.updateProjectionMatrix(); } return; } // a cutscene has it (src/story/cutscene.js)
-  const f = focusPos(); const inCar = player.inCar; const aiming = player.aiming; let dist = 0;
+  const f = focusPos(); const inCar = player.inCar; const aiming = player.aiming; let dist = 0; const idle = simTime - cam.lastMouse, eyes = cam.view === 1 && !aiming && !player.dead && !player.fling && !player.ride && !FLY.craft && !JET.on && !(mouseDown && !inCar && player.weapon > 0); // (a gun is raised over the shoulder: your own hands aren't drawn)
   if (inCar) {
-    const sp = inCar.vel.length();
-    if (simTime - cam.lastMouse > 1.5 && sp > 2) { const want = Math.atan2(inCar.vel.x, inCar.vel.y) + Math.PI; const back = inCar.speed < -1 ? inCar.rotY : want; cam.yaw += wrapA(back - cam.yaw) * Math.min(1, dt * 2.5); cam.pitch = lerp(cam.pitch, 0.22, dt); }
-    camera.fov = lerp(camera.fov, BASE_FOV() + clamp(sp * 0.4, 0, 18), dt * 2); camera.updateProjectionMatrix();
-  } else { const glass = glassOn(), want = aiming ? [48, 30, glass ? scopeFov(glass) : 22][scope] : BASE_FOV(); if (Math.abs(camera.fov - want) > 0.1) { camera.fov = lerp(camera.fov, want, Math.min(1, dt * 10)); camera.updateProjectionMatrix(); } }
+    const sp = inCar.vel.length(), e = k => 1 - Math.exp(-dt * k); if (dt > 0) { cam.acc += (clamp((sp - cam.was) / dt, -12, 9) - cam.acc) * e(5); if (sp > 2) cam.slope += (clamp((inCar.pos.y - cam.y) / dt / sp, -0.35, 0.35) - cam.slope) * e(3); } cam.was = sp; cam.y = inCar.pos.y;
+    if (eyes && cam.rot !== undefined) cam.yaw += wrapA(inCar.rotY - cam.rot); // (your head turns with the car)
+    if (idle > 1.5 && (sp > 2 || eyes)) { const want = eyes ? inCar.rotY + Math.PI : inCar.speed < -1 ? inCar.rotY : Math.atan2(inCar.vel.x, inCar.vel.y) + Math.PI; cam.yaw += wrapA(want - cam.yaw) * e(eyes ? 6 : 2.8); cam.pitch = lerp(cam.pitch, (eyes ? 0.03 : CAMCAR.rest) - cam.slope * 0.85, e(eyes ? 6 : 1.6)); } // (down a hill it looks down the hill: the road stays in the picture)
+    camera.fov = lerp(camera.fov, BASE_FOV() + speedLens(sp) + (eyes ? 6 : 0), e(2)); camera.updateProjectionMatrix();
+  } else { const glass = glassOn(), want = aiming ? [48, 30, glass ? scopeFov(glass) : 22][scope] : BASE_FOV() + (eyes ? 8 : _croom.key ? 6 : player.speed > 5 ? 3 : 0); /* (a room wants a wider lens) */ if (!aiming && idle > 2.5 && player.speed > 0.8) cam.pitch = lerp(cam.pitch, CAMFOOT.rest, 1 - Math.exp(-dt * 0.8)); if (Math.abs(camera.fov - want) > 0.1) { camera.fov = lerp(camera.fov, want, Math.min(1, dt * 10)); camera.updateProjectionMatrix(); } }
   { const z = aiming && !inCar && scope === 2 ? glassOn() : 0; SCOPE.show(!!z, z, z ? scopeFov(z) : 0, nightAmount); SCOPE.move(dt, wrapA(cam.yaw - SCOPE_AT[0]), cam.pitch - SCOPE_AT[1], GUN.cyc < 0.045 ? dt * 25 : 0, clamp(1 - player.speed / 4, 0, 1)); SCOPE_AT[0] = cam.yaw; SCOPE_AT[1] = cam.pitch; document.body.classList.toggle('scoped', !!(aiming && scope)); document.body.classList.toggle('glass', !!z); }
   if (player.dead) cam.yaw += dt * 0.3;
   const craft = !!(player.ride || FLY.craft || JET.on), feet = inCar ? inCar.pos : f, room = craft ? null : camRoom(feet, !!inCar), inn = room && !room.open, C = _co; TOWN_WHO.room = !!inn && room.same === inRoomOf.town;
   C.x = f.x; C.y = f.y; C.z = f.z; C.yaw = cam.yaw; C.pitch = cam.pitch; C.aspect = camera.aspect; C.fov = camera.fov; C.mine = inCar || null; C.room = room; C.car = !!inCar || craft;
-  if (C.car) { const long = inCar ? Math.max(0, inCar.spec.L - 5.2) * 0.7 : 0; dist = craft ? cam.dist : (cam.dist < 6 ? 5 : 7.8) + long + clamp(inCar.vel.length() * 0.06, 0, 2.8); if (inn) dist = Math.min(dist, 5); C.eye = inCar ? (cam.dist < 6 ? 1.7 : 2) + Math.min(1.4, long * 0.3) : 1.65; C.side = 0; C.lift = 0.2; C.r = 0.3; C.rate = craft ? 18 : 10; C.lag = craft ? 8 : 3; }
-  else { const k = clamp(cam.dist / 6.5, 1, 3); dist = aiming ? (scope ? 1.4 : inn ? CAMFOOT.aimRoom : CAMFOOT.aim) : inn ? CAMFOOT.room : (player.speed > 5 ? CAMFOOT.run : CAMFOOT.walk) * k; C.eye = player.dead ? 0.5 : player.crouch ? CAMHEAD - 0.42 : CAMHEAD; C.side = player.dead ? 0 : aiming ? CAMFOOT.sideAim : inn ? CAMFOOT.sideRoom : CAMFOOT.side; C.lift = 0.1; C.r = CAMFOOT.r; C.rate = 14; C.lag = 0.3; }
-  C.dist = aiming || inn ? dist : dist * MY.dist; if (ARRIVE.phase === 'draw') FOLLOW.cut(); FOLLOW.step(dt, C); camera.position.set(FOLLOW.x, FOLLOW.y, FOLLOW.z); camera.lookAt(FOLLOW.x + FOLLOW.lx, FOLLOW.y + FOLLOW.ly, FOLLOW.z + FOLLOW.lz);
-  if (camera.near !== FOLLOW.near) { camera.near = FOLLOW.near; camera.updateProjectionMatrix(); }
-  { const own = !C.car && !player.dead; if (own && FOLLOW.hide) { if (player.rig.g.visible) { player.rig.g.visible = false; cam.hid = true; } } else if (cam.hid) { cam.hid = false; if (!C.car) player.rig.g.visible = true; } } // (right behind your eyes: your own body would fill the picture)
+  const far = cam.view === 2 ? 1.7 : 1;
+  if (inCar && eyes) { const S = inCar.spec, q = carSeat(S, inCar.m.two), a = inCar.rotY; C.x += Math.sin(a) * q[0]; C.z += Math.cos(a) * q[0]; C.eye = q[1]; dist = 0.02; C.side = 0; C.lift = 0; C.r = 0.12; C.rate = 90; C.lag = 0.02; }
+  else if (C.car) { dist = inCar ? (carBack(inCar.spec, inCar.vel.length()) + clamp(cam.acc * 0.07, -0.55, 0.5)) * far : cam.dist; if (inn) dist = Math.min(dist, 5); C.eye = inCar ? carEye(inCar.spec) : 1.65; C.side = 0; C.lift = 0.2; C.r = 0.3; C.rate = craft ? 18 : 12; C.lag = craft ? 8 : 1.4; }
+  else { const k = clamp(cam.dist / 6.5, 1, 3) * (inn ? 1 : far); dist = eyes ? 0.02 : aiming ? (scope ? 1.4 : inn ? CAMFOOT.aimRoom : CAMFOOT.aim) : inn ? CAMFOOT.room : (player.speed > 5 ? CAMFOOT.run : CAMFOOT.walk) * k; C.eye = player.dead ? 0.5 : player.crouch ? CAMHEAD - 0.42 : CAMHEAD; C.side = player.dead || eyes ? 0 : aiming ? CAMFOOT.sideAim : inn ? CAMFOOT.sideRoom : CAMFOOT.side; C.lift = CAMFOOT.lift; C.r = eyes ? 0.12 : CAMFOOT.r; C.rate = eyes ? 90 : 14; C.lag = eyes ? 0.02 : 0.3; }
+  C.dist = aiming || inn || eyes ? dist : dist * MY.dist; if (ARRIVE.phase === 'draw') FOLLOW.cut(); FOLLOW.step(dt, C); camera.position.set(FOLLOW.x, FOLLOW.y, FOLLOW.z); camera.lookAt(FOLLOW.x + FOLLOW.lx, FOLLOW.y + FOLLOW.ly, FOLLOW.z + FOLLOW.lz);
+  { const n = eyes ? Math.min(FOLLOW.near, 0.34) : FOLLOW.near; if (camera.near !== n) { camera.near = n; camera.updateProjectionMatrix(); } }
+  { // a step's weight, and a car's lean: small, and never into the wall beside it (Settings: Sway of your steps)
+    const k = CALM.matches ? 0 : MY.sway; if (!inCar && !craft && player.air < 0.05) cam.go += player.speed * dt; const w = stepSway(cam.go, inCar || craft || player.air > 0.05 || aiming ? 0 : player.speed, k * (eyes ? 1 : 0.5), cam.sw || (cam.sw = [0, 0])), q = Math.min(1, Math.max(0, FOLLOW.gap - 0.12) * 8); camera.position.x += Math.cos(cam.yaw) * w[0] * q; camera.position.z -= Math.sin(cam.yaw) * w[0] * q; camera.position.y += w[1] * q;
+    const turn = inCar && dt > 0 ? clamp(wrapA(inCar.rotY - (cam.rot ?? inCar.rotY)) / dt * inCar.vel.length(), -9, 9) : 0; cam.rot = inCar ? inCar.rotY : undefined; cam.roll += (turn * 0.0035 * k - cam.roll) * (1 - Math.exp(-dt * 4)); if (Math.abs(cam.roll) > 1e-4) camera.rotateZ(cam.roll); }
+  { const two = !!(inCar && inCar.m.two), own = (!C.car || two) && !player.dead; if (own && (FOLLOW.hide && !C.car || eyes)) { if (player.rig.g.visible) { player.rig.g.visible = false; cam.hid = true; } } else if (cam.hid) { cam.hid = false; if (!C.car || two) player.rig.g.visible = true; } } // (right behind your eyes: your own body would fill the picture)
   if (POST.R) { POST.R.dof.focus = camera.position.distanceTo(_dofV.set(f.x, FOLLOW.head, f.z)); POST.R.dof.k = 0; POST.R.dof.floor = 70; } // no depth of field in play: the hills stay as sharp as the road (the showroom keeps its soft background)
   if (shake > 0) { const k = Math.min(shake, 3 * Math.max(0, FOLLOW.gap - 0.12)); camera.position.x += rand(-1, 1) * k * 0.4 * MY.shake; camera.position.y += rand(-1, 1) * k * 0.3 * MY.shake; /* (never into the wall beside it) */ shake = Math.max(0, shake - dt * 2); }
   sky.position.copy(camera.position);
