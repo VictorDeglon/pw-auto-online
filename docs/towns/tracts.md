@@ -204,7 +204,7 @@ Two houses in some 3,400 (one in the north, one in Twin Peaks) have a wing nobod
 
 For a town of thousands of houses even that is too much at loading. `...fitTown({ span, kept, on })` from `tracts.js` gives it `fits` and `draw` instead: the yard, drive, fences, plants and the far block stay the shared builder's, nothing is planned at load, and the house is
 planned (half a millisecond) when its street is drawn, round the garage door and the front door that yard has. The town's rules keep the say over floors, the raised wing, the roof (kind, slope, overhang, colour), paint, cladding and a foot of stone. These parts add windows, porch, eaves, chimney and rooms.
-`kept: true`: no bars, coolers, awnings or peeling boards. A house whose shape doesn't fit stays the shared builder's. `index.html` asks `townFits(B)`. The planned towns do it through `src/world/towns/tracts/planned.js`, where `OPEN` lists the places that have it.
+`kept: true`: no bars, coolers, awnings or peeling boards. A house whose shape doesn't fit stays the shared builder's. `index.html` asks `townFits(B)`. The planned towns do it through `src/world/towns/tracts/planned.js`, where `OPEN` lists the places that have it. `style()` there is a place's last word: Carmel Mountain, Highland Ranch and Rolling Hills get a round window over the front door (or in the gable of a one-floor house), Sabre Springs lap siding to the street and in the gables where its rules clad the house in it.
 
 | Place | Houses fitted | 49 lots drawn | The roof's top beside the shared one |
 |---|---|---|---|
