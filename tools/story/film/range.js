@@ -53,5 +53,5 @@ export const rangeCut = (o = {}) => I => {
   ];
   const cues = S.map((k, i) => [k, () => { const A = C(), to = hole(LANE, ...HOLES[i]); A.hit = to; A.pull = 1; pose(A, 0); fire(A, to, { big: 1.2, shake: 0.9, sheet: [LANE, ...HOLES[i]] }); sound.gun('pistol', 1); }]);
   const ready = () => { const row = R.light.U.rlRow.value[0]; row.x = 3.75; row.z = 1.5; C().fill = 0.1; }; // (the lamp right over him burnt his arms white: it stands behind him, and what comes back off the walls is his own colours a little lifted: a lamp this near would turn the brass white)
-  void still; return { list, cues, ready, kicks: S, moves: ['stroll'], act, lensOut, THROW, from, keys };
+  void still; return { list, cues, ready, kicks: S, moves: ['stroll'], act, lensOut, THROW, from, keys, walker, behind, floor };
 };
