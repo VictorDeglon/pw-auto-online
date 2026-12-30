@@ -5427,7 +5427,9 @@ const GFXG = createGunFX({ THREE, scene, camera, sun, hemi, quality: { potato: 0
   floorAt: (x, z, y) => (RANGES && RANGES.floorAt(x, z, y)) ?? (GSHOPS && GSHOPS.floorAt(x, z)) ?? standAt(x, z), get post() { return POST.R; }, get wind() { return NATURE.U && (GUNWIND.dir = NATURE.U.uWindDir, GUNWIND.base = NATURE.U.uWindBase, GUNWIND); },
   onCase: (x, y, z, hull, n, v = 2) => { if (S2) S2.clip(hull ? 'hull' : 'brass', Math.min(0.14, 0.05 * v), Math.hypot(x - camera.position.x, z - camera.position.z)); } }); // src/guns/fx.js
 const STRIKE = createStrike({ THREE, X: GFXG, room: p => camRoom(p, false), floorIn }); // src/guns/strike.js: what a round meets
-const HARM = createHarm({ THREE, scene, camera, clock: () => simTime, quality: { potato: 0, low: 0.6, medium: 1, high: 1.2, ultra: 1.5 }[GFX.id] ?? 1, strike: STRIKE, mist: bloodMist, vehicles: () => vehicles, floor: (x, z, y) => bodyAt(x, z, y), wall: (p, r, y) => collideCircle(p, r, true, y),
+let _hcT = -1, _hcL = null; function harmCars() { // every car a body can meet: yours, the traffic, and what the other players drive
+  if (!online || !REMOTES.size) return vehicles; if (_hcT === simTime) return _hcL; _hcT = simTime; _hcL = vehicles.slice(); for (const rem of REMOTES.values()) { const p = rem.ped, m = p && p.netCar; if (!m) continue; const h = rem.hc && rem.hc.m === m ? rem.hc : (rem.hc = { m, spec: { L: m.L || 4.5, W: m.W || 1.9, H: m.H || 1.5 }, pos: p.pos, rotY: 0, vel: { x: 0, y: 0 }, net: true }); h.pos = p.pos; h.rotY = p.rotY; h.vel.x = Math.sin(p.rotY) * (rem.st.spd || 0); h.vel.y = Math.cos(p.rotY) * (rem.st.spd || 0); _hcL.push(h); } return _hcL; }
+const HARM = createHarm({ THREE, scene, camera, clock: () => simTime, quality: { potato: 0, low: 0.6, medium: 1, high: 1.2, ultra: 1.5 }[GFX.id] ?? 1, strike: STRIKE, mist: bloodMist, vehicles: harmCars, floor: (x, z, y) => bodyAt(x, z, y), wall: (p, r, y) => collideCircle(p, r, true, y),
   rayWall: (o, d, max) => { const t = rayBuildings(o.x, o.y, o.z, d.x, d.y, d.z, max); return t < max ? { t, n: wallNormal(o, d, t) } : null; }, kill: (p, by) => killPed(p, by), say: (p, k) => { p.sayCd = 0; p.talk(k); } }); // src/harm: wounds, blood, bodies that fall
 const BLAST = createBlast({ THREE, scene, camera, X: GFXG, quality: { potato: 0, low: 0.6, medium: 1, high: 1.2, ultra: 1.5 }[GFX.id] ?? 1, flash: (x, y, z, p, t) => FX.flash(x, y, z, p, t, 0) }); // src/guns/blast.js
 FX.explosion = (x, y, z, R) => { const wet = waterOver(x, z, Math.min(y, heightAt(x, z))), on = wet !== null && y < wet + R * 0.5, road = !on && !!ROADS && ROADS.onRoad(x, z, 0.5); BLAST.go(x, on ? wet : y, z, R, { wet: on, dust: road ? [0.3, 0.295, 0.29] : [0.4, 0.32, 0.22], dry: weather.wet > 0.3 || weather.rain > 0.05 ? 0.12 : road ? 0.35 : 0.3 + 0.6 * dryAt(x, z) }); }; // (a wall that comes down asks for one too: src/world/builder.js)
@@ -6617,7 +6619,7 @@ function ejectDriver(v, angry) {
 }
 
 // ============================================================ player
-const player = {
+const player = { mine: true,
   rig: buildRig({ skin: '#c68863', shirt: '#f2efe6', pants: '#33415c', hair: '#1a1a1a' }),
   pos: new THREE.Vector3(), air: 0, rotY: 0, vy: 0, health: 100, inCar: null, weapon: 0, ammo: 84, punchCd: 0, shootCd: 0, // gun holstered until you draw it (2)
   dead: false, knock: 0, aiming: false, speed: 0, lastHurt: -99, bub: null, removed: false,
@@ -7685,7 +7687,7 @@ cv.addEventListener('mousedown', e => {
 });
 addEventListener('mouseup', e => { if (e.button === 0) mouseDown = false; if (e.button === 2) rightDown = false; });
 addEventListener('wheel', e => { // mouse wheel or two-finger scroll: steps through the weapon wheel, which equips when you stop
-  if (!running || mapOpen || paused || travelOpen || CHEAT.open || player.dead || JET.on || RW.open) return;
+  if (!running || mapOpen || paused || travelOpen || CHEAT.open || player.dead || player.rig.rag || JET.on || RW.open) return;
   if (!WW.open) { if (openMenu()) return; keys.clear(); if (!WW.show()) return; }
   // a wheel mouse clicks in notches (lines, or Chrome/Safari's wheelDelta in steps of 120); a touchpad streams pixels
   const notch = e.deltaMode !== 0 || (e.wheelDeltaY && e.wheelDeltaY % 120 === 0 && Math.abs(e.deltaY) >= 40);
@@ -8254,7 +8256,7 @@ function explosionAt(x, y, z, R, by) {
     else if (d < 70 && p.state !== 'dead') p.scare(x, z, 'gun');
   }
   blastW = null;
-  if (!player.inCar && !player.dead) { const d = Math.hypot(player.pos.x - x, player.pos.z - z); if (d < R) { hurtPlayer((1 - d / R) * 95, 'explosion'); player.knock = 1; } }
+  if (!player.inCar && !player.dead) { const d = Math.hypot(player.pos.x - x, player.pos.z - z); if (d < R) { const k = 1 - d / R, dx = (player.pos.x - x) / (d || 1), dz = (player.pos.z - z) / (d || 1); if (k > 0.3 && !CH.god && !ARRIVE.on) tumble({ v: { x: dx * 10 * k, y: 3 + 5 * k, z: dz * 10 * k } }); hurtPlayer(k * 95, 'explosion'); player.knock = 1; } }
   if (police.heli) { const h = police.heli; if (Math.hypot(h.pos.x - x, h.pos.z - z) < R * 1.5 && Math.abs(h.pos.y - y) < R * 1.5) h.health -= 60; }
   if (by === 'player') crime('explosion', x, z, 2);
 }
@@ -8887,10 +8889,20 @@ function garageClick(ev) {
   persist(); renderGarage();
 }
 
+// off your feet: hit by a car, thrown by a blast, or dead. Your body falls and rides whatever carries it; the others see it too (the move's name goes out with the rest of what you do: src/online/remote.js)
+function tumble(o = {}) {
+  const r = player.rig; if (player.inCar || player.ride || FLY.craft || player.inPlane || JET.on) return false; if (r.rag) return true; r.g.visible = true; if (!HARM.down(player, o)) return false;
+  r.onceK = 'fall'; r.onceO = {}; r.onceN = (r.onceN || 0) + 1; player.rollT = player.slideT = 0; player.climb = null; player.air = 0; player.vy = 0; player.spd = player.speed = 0; if (r.hero) r.hero.halt(); return true;
+}
+function lieThere(dt) {
+  const r = player.rig, D = r.rag; HARM.lies(player, dt); player.air = player.vy = player.spd = player.speed = 0; player.aiming = false; player.prevRot = player.rotY; if (player.dead) return; const h = player.harm; if (h.hurt) { hurtPlayer(h.hurt * 0.6, 'fall'); h.hurt = 0; }
+  if (D.car && D.t < 12) { const f = (keys.has('KeyW') ? 1 : 0) - (keys.has('KeyS') ? 1 : 0), s = (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0); if (f || s) { const a = cam.yaw, k = 3.2 * dt; for (let i = 0; i < 4; i++) { D.v[i * 3] += (-Math.sin(a) * f + Math.cos(a) * s) * k; D.v[i * 3 + 2] += (-Math.cos(a) * f - Math.sin(a) * s) * k; } } } // on a hood you can shift your weight, and roll off
+  if (D.t > 0.9 && !player.dead && HARM.up(player, D.t > 8 && Math.hypot(D.v[0], D.v[2]) < 1.6)) { player.rotY = wrapA(player.rotY); playOnce(r, 'getup', { speed: 1.35 }); player.knock = 0.9; }
+}
 function die(kind, src) {
   if (player.dead) return;
   player.dead = true; player.deadT = 4; player.deadKind = kind;
-  const fall = !player.inCar && playOnce(player.rig, kind === 'wasted' ? (src === 'explosion' || Math.random() < 0.5 ? 'dieback' : 'die') : 'kneel', { hold: true }); // a death clip, or on your knees for the deputies
+  const fall = !player.inCar && (kind === 'wasted' && tumble({ at: [player.pos.x, player.pos.y + 1.2, player.pos.z], push: player.hitDir ? [player.hitDir.x * 2.4, 0.3, player.hitDir.z * 2.4] : [rand(-0.7, 0.7), 0, rand(-0.7, 0.7)] })) || !player.inCar && playOnce(player.rig, kind === 'wasted' ? (src === 'explosion' || Math.random() < 0.5 ? 'dieback' : 'die') : 'kneel', { hold: true }); // a death clip, or on your knees for the deputies
   if (kind === 'wasted') { save.stats.wasted++; big('WASTED', src === 'explosion' ? 'Boom' : '', 'wasted', 4); if (!fall) { player.rig.body.rotation.x = -Math.PI / 2; player.rig.body.position.y = 0.2; } }
   else { save.stats.busted++; big('BUSTED', "Poway Sheriff's Station", 'busted', 4); }
   if (engine) engine.g.gain.value = 0; radioStop();
@@ -8900,7 +8912,7 @@ function respawn() {
   if (GAMES.respawn()) return; // in a crew-garage world: back at its start, no bill
   const kind = player.deadKind; const P = kind === 'wasted' ? HOSPITAL : SHERIFF;
   if (player.inCar) { player.inCar.driver = null; player.inCar = null; }
-  player.dead = false; player.health = 100; player.knock = 0; player.lastStand = false; player.shieldUntil = simTime + 1.5 * skill('comeback'); player.rig.g.visible = true; player.rig.body.rotation.set(0, 0, 0); player.rig.body.position.y = 0; stopOnce(player.rig);
+  HARM.heal(player); player.dead = false; player.health = 100; player.knock = 0; player.lastStand = false; player.shieldUntil = simTime + 1.5 * skill('comeback'); player.rig.g.visible = true; player.rig.body.rotation.set(0, 0, 0); player.rig.body.position.y = 0; stopOnce(player.rig);
   player.pos.set(P.x, heightAt(P.x, P.z), P.z); player.air = 0; player.rotY = P.rot; cam.yaw = P.rot + Math.PI; cam.dist = 6.5;
   const fee = skill('taxfree') ? 0 : Math.round((kind === 'wasted' ? Math.min(save.money, 150 + Math.round(save.money * 0.05)) : Math.min(save.money, 200 + Math.round(save.money * 0.1))) * (1 - 0.25 * skill('lawyer'))); // Good Lawyer, Tax Free
   save.money -= fee;
@@ -8949,7 +8961,8 @@ const _eng = { rpm: 0, gear: 1, cyl: 4, red: 6500 };
 const _cw = new THREE.Vector3(); function coatWind() { const w = NATURE.U ? NATURE.U.uWind.value : 0.4, santa = weather.key === 'santaana', g = 1 + 0.5 * Math.sin(simTime * 1.7) * Math.sin(simTime * 0.63 + 1); return player.lastFloor != null ? _cw.set(0, 0, 0) : _cw.set((santa ? -0.85 : 1) * w * 4 * g, 0, (santa ? -0.5 : 0.15) * w * 4 * g); } // the air on a jacket, m/s
 function updatePlayer(dt) {
   player.punchCd -= dt; player.shootCd = Math.max(player.shootCd, 0) - dt; player.dtf = dt; // (what is left over of a frame counts toward the next shot: an automatic keeps its rate at any frame rate)
-  if (player.dead) { if (player.ride) endRide(); if (FLY.craft) PILOT.leave(); if (player.inPlane) exitPlane(); player.seatAnim = null; player.deadT -= dt / timeScale; if (player.rig.human && player.rig.once) animHuman(player.rig, 0, dt, null); if (player.deadT <= 0) respawn(); return; }
+  if (player.dead) { if (player.ride) endRide(); if (FLY.craft) PILOT.leave(); if (player.inPlane) exitPlane(); player.seatAnim = null; player.deadT -= dt / timeScale; if (player.rig.rag) lieThere(dt); else if (player.rig.human && player.rig.once) animHuman(player.rig, 0, dt, null); if (player.deadT <= 0) respawn(); return; }
+  HARM.ready(player); if (player.rig.rag) { lieThere(dt); return; } if (player.harm) { HARM.bleeding(player, dt); if (player.health > 98 && simTime - player.lastHurt > 25) HARM.heal(player); }
   if (JET.on) { if (keys.has('KeyF')) { keys.delete('KeyF'); leaveJet(); } else { updateJet(dt); return; } }
   { const rg = skill('regen'), cap = 50 + 15 * rg; if (simTime - player.lastHurt > 6 && player.health < cap) player.health = Math.min(cap, player.health + dt * 2 * (1 + 0.5 * rg)); } // Second Wind
   player.aiming = (rightDown || aimLock) && player.weapon > 0 && !player.inCar;
@@ -9150,12 +9163,12 @@ function updatePlayer(dt) {
   const r = player.rig;
   r.g.position.copy(player.pos); r.g.rotation.y = player.rotY;
   if (emote) { emoteT -= dt; if (emoteT <= 0) emote = null; }
-  const pmode = player.aiming || (player.weapon > 0 && mouseDown) ? 'aim' : player.weapon === 0 && mouseDown ? 'fists' : player.air > 1.2 && player.vy < -4 && !CH.fly ? 'fall' : (player.wade || 0) > 1.15 && player.wade < 2.2 && player.air < 0.3 ? 'swim' : player.crouch ? 'crouch' : player.task ? player.task.mode : emote ? emote : player.health < 30 ? 'injured' : null;
+  const pmode = player.aiming || (player.weapon > 0 && mouseDown) ? 'aim' : player.weapon === 0 && mouseDown ? 'fists' : player.air > 1.2 && player.vy < -4 && !CH.fly ? 'fall' : (player.wade || 0) > 1.15 && player.wade < 2.2 && player.air < 0.3 ? 'swim' : player.crouch ? 'crouch' : player.task ? player.task.mode : emote ? emote : player.health < 30 || HARM.limps(player) ? 'injured' : null;
   if (me) { // where he looks, his habits (src/people/hero.js live)
     if (me.lookAt && (me.lookAt.t -= dt) <= 0) me.lookAt = null; const L = me.lookAt || (player.task && player.task.at ? { p: player.task.at } : null), lx = L && L.p.x - player.pos.x, lz = L && L.p.z - player.pos.z;
     me.live(dt, { still: speed < 0.1 && ml === 0, speed, cam: Math.atan2(fwdX, fwdZ), camP: -(cam.pitch || 0) * 0.5, look: L ? [wrapA(Math.atan2(lx, lz) - player.rotY), Math.atan2(L.p.y - player.pos.y - 1.7, Math.hypot(lx, lz))] : null, near: near && !player.aiming ? { x: near.pos.x - player.pos.x, z: near.pos.z - player.pos.z, d: nd } : null, calm: !emote && !player.aiming && !mouseDown && player.air <= 0.01 && !player.climb && !player.crouch && !player.task && !(player.rollT > 0) && player.health > 30 && simTime - (player.lastHurt || -99) > 8 && !GUN.rel });
   }
-  animRig(r, player.rollT > 0 ? 0 : speed, dt, pmode);
+  animRig(r, player.rollT > 0 ? 0 : speed, dt, pmode); HARM.ease(player, dt);
   const clipMove = r.human && r.once && (r.once.k === 'roll' || r.once.k === 'slide'); // the Mixamo roll and slide (src/humans.js): no tumbling the whole body
   if (player.rollT > 0 && !clipMove) { const k = 1 - player.rollT / ROLL_T; r.body.rotation.x = k * Math.PI * 2; r.body.position.y = 0.55 - Math.abs(Math.cos(k * Math.PI)) * 0.45; }
   else if (player.slideT > 0 && !clipMove) { r.body.rotation.x = -1.05; r.body.position.y = 0.25; }
@@ -9700,7 +9713,7 @@ function updateVehicles(dt) {
             const vx = v.mode === 'rail' ? v.fx * v.speed : v.vel.x, vz = v.mode === 'rail' ? v.fz * v.speed : v.vel.y;
             const by = v.driver === 'player' ? 'player' : null;
             if (p.remote) p.carHitT = simTime;
-            p.hitCar = v; p.knock(vx * 0.7, 2 + sp * 0.25, vz * 0.7, p.remote ? clamp(sp * 2.2, 8, 45) : sp * 7, by); p.hitCar = null; if (p.state === 'dead' && sp > 25) HARM.break(p, (sp - 22) / 14); sfx.punch(volAt(p.pos.x, p.pos.z)); damageCar(v, sp * 0.3);
+            p.hitCar = v; p.knock(vx * 0.7, 2 + sp * 0.25, vz * 0.7, p.remote ? clamp(sp * 2.2, 8, 45) : sp * 7, by); p.hitCar = null; if (p.remote && sp > 5) HARM.down(p, { car: sp }); if (p.state === 'dead' && sp > 25) HARM.break(p, (sp - 22) / 14); sfx.punch(volAt(p.pos.x, p.pos.z)); damageCar(v, sp * 0.3);
             if (by) { crime('hitped', p.pos.x, p.pos.z, p.isCop || p.state === 'dead' ? 2 : 1, p); }
             break;
           }
@@ -9710,9 +9723,8 @@ function updateVehicles(dt) {
         if (p.state !== 'walk' && p.state !== 'idle') continue; const d = hyp(p.pos.x - v.pos.x, p.pos.z - v.pos.z);
         if (d < 4.5 && d > 2.2) { p.anger += 30; p.talk('nearMiss'); if (Math.random() < 0.3) p.scare(v.pos.x, v.pos.z); }
       }
-      if (v.driver !== 'player' && !player.inCar && !player.dead && v.mode !== 'rail') {
-        for (let k = 0; k < 2; k++) if (!player.ride && !FLY.craft && hyp(player.pos.x - c[k * 2], player.pos.z - c[k * 2 + 1]) < r && sp > 4) { hurtPlayer(sp * 2.5, 'car'); player.knock = 0.8; }
-      }
+      if (v.driver !== 'player' && !player.inCar && hyp(player.pos.x - v.pos.x, player.pos.z - v.pos.z) < 5) { if (player.rig.rag) HARM.nudge(player); else if (!player.dead && !player.ride && !FLY.craft && sp > 4)
+        for (let k = 0; k < 2; k++) if (hyp(player.pos.x - c[k * 2], player.pos.z - c[k * 2 + 1]) < r) { tumble({ car: sp }); hurtPlayer(sp * 2.5 + Math.max(0, sp - 15) * 6, 'car'); player.knock = 0.8; break; } }
     }
     if (v.m.two) { // two wheels: lean into the turn with speed; parked, on the stand
       const s2 = v.vel.x * v.fx + v.vel.y * v.fz, want = v.driver ? -v.steer * clamp(Math.abs(s2) / 7, 0, 1) * 0.42 : v.m.two.kind === 'escooter' ? 0.05 : 0.13;
@@ -9848,7 +9860,7 @@ function copShot(x, y, z, acc, dmg) {
   const side = (Math.random() < 0.5 ? -1 : 1) * rand(0.7, 2.4), px = (P.z - z) / (d || 1), pz = -(P.x - x) / (d || 1), to = hit ? new THREE.Vector3(P.x + rand(-0.3, 0.3), player.inCar ? P.y + rand(0.5, 1.15) : tgtY, P.z + rand(-0.3, 0.3)) : new THREE.Vector3(P.x + px * side, tgtY + rand(-1.1, 0.7), P.z + pz * side), dir = to.clone().sub(o).normalize();
   if (Math.hypot(o.x - camera.position.x, o.z - camera.position.z) < 220) GFXG.muzzle(o, dir, G.flash || 0.5, false, U ? U.device : 'bare');
   if (!hit || player.inCar) roundSeen(o, dir, G, who || ride || null); else if (G.tracer && Math.random() * G.tracer < 1) GFXG.tracer(o, to, G.v);
-  if (hit) { if (!player.inCar && S2) S2.clip('flesh', 0.7); hurtPlayer(dmg, 'gun'); if (!player.inCar) blood(P.x, tgtY, P.z, 6); }
+  if (hit) { if (!player.inCar && S2) S2.clip('flesh', 0.7); if (!player.inCar) { player.hitDir = dir; const z = HARM.meets(player, o, dir, 300); if (z) HARM.shot(player, z, o, dir, { dmg }); else blood(P.x, tgtY, P.z, 6, dir); } hurtPlayer(dmg, 'gun'); player.hitDir = null; }
   bus.emit('shot:fired', { from: [x, y, z], at: 'player', hit });
   return hit;
 }
@@ -10330,7 +10342,7 @@ function camRoom(p, car) { const R = _croom, x = p.x, z = p.z, y = p.y; let q; R
   R.key = null; R.lo = -1e9; R.hi = 1e9; R.same = inRoomOf.out; R.open = true; R.door = 0.7; return car ? null : R; }
 function updateCamera(dt) {
   if (CINE.camera(camera, dt)) { sky.position.copy(camera.position); headlight.intensity = 0; FOLLOW.cut(); if (camera.near !== 0.5) { camera.near = 0.5; camera.updateProjectionMatrix(); } return; } // a cutscene has it (src/story/cutscene.js)
-  const f = focusPos(); const inCar = player.inCar; const aiming = player.aiming; let dist = 0; const idle = simTime - cam.lastMouse, eyes = cam.view === 1 && !aiming && !player.dead && !player.fling && !player.ride && !FLY.craft && !JET.on && !(mouseDown && !inCar && player.weapon > 0); // (a gun is raised over the shoulder: your own hands aren't drawn)
+  const f = focusPos(); const inCar = player.inCar; const aiming = player.aiming; let dist = 0; const idle = simTime - cam.lastMouse, eyes = cam.view === 1 && !aiming && !player.rig.rag && !player.dead && !player.fling && !player.ride && !FLY.craft && !JET.on && !(mouseDown && !inCar && player.weapon > 0); // (a gun is raised over the shoulder: your own hands aren't drawn)
   if (inCar) {
     const sp = inCar.vel.length(), e = k => 1 - Math.exp(-dt * k); if (dt > 0) { cam.acc += (clamp((sp - cam.was) / dt, -12, 9) - cam.acc) * e(5); if (sp > 2) cam.slope += (clamp((inCar.pos.y - cam.y) / dt / sp, -0.35, 0.35) - cam.slope) * e(3); } cam.was = sp; cam.y = inCar.pos.y;
     if (eyes && cam.rot !== undefined) cam.yaw += wrapA(inCar.rotY - cam.rot); // (your head turns with the car)
@@ -10989,7 +11001,7 @@ let GROUND_P = null, GROUND_IN = null; // (layGround)
     player.pos.set(p.x, heightAt(p.x, p.z), p.z); player.rotY = p.rot; cam.yaw = p.rot + Math.PI; pinLazy('solo', p.x, p.z); }
   spawnPickup('health', HOSPITAL.x, HOSPITAL.z, 100, true);
   // shared context for src/ modules (docs/roadmap/00-foundations.md §1)
-  Object.assign(ctx, { SF, wheelFx, playOnce, stopOnce, carLights: m => NIGHTL.carLights(m, nightAmount), releaseCar: m => { if (m && m.model && m.model.startsWith('sf-')) SF.drop(m.model.slice(3)); }, sfCarFor: (type, id) => { // the room's car number picks the same Sketchfab car in every game (src/online/traffic.js), common cars likelier
+  Object.assign(ctx, { SF, wheelFx, playOnce, stopOnce, fall: p => HARM.down(p, {}), rise: p => HARM.rise(p), heal: p => HARM.heal(p), carLights: m => NIGHTL.carLights(m, nightAmount), releaseCar: m => { if (m && m.model && m.model.startsWith('sf-')) SF.drop(m.model.slice(3)); }, sfCarFor: (type, id) => { // the room's car number picks the same Sketchfab car in every game (src/online/traffic.js), common cars likelier
     const list = SF.cars.filter(e => e.t === sfType(type) && (e.fw ?? 1) > 0); if (!list.length) return null;
     const h = Math.sin(id * 12.9898) * 43758.5453, tot = list.reduce((a, e) => a + 0.08 + (e.fw ?? 1), 0); let r = (h - Math.floor(h)) * tot;
     for (const e of list) { r -= 0.08 + (e.fw ?? 1); if (r <= 0) return 'sf-' + e.id; } return 'sf-' + list[list.length - 1].id; } });
@@ -11298,7 +11310,7 @@ function beginPlay() {
 function freshStart() {
   if (player.ride) endRide(); if (FLY.craft && PILOT) { PILOT.leave(); if (FLY.craft) { if (FLY.craft.b) FLY.craft.b.piloted = false; FLY.craft = null; } } if (player.inPlane) exitPlane(); // (out on a lake: left there)
   if (JET.on) { leaveJet(); JET.abandoned = 0; if (JET.m) JET.m.visible = false; } leaveCarNow(); CH.fly = false;
-  if (player.dead) { player.dead = false; player.lastStand = false; player.rig.body.rotation.set(0, 0, 0); player.rig.body.position.y = 0; stopOnce(player.rig); $('big').hidden = true; bigTimer = 0; }
+  HARM.heal(player); if (player.dead) { player.dead = false; player.lastStand = false; player.rig.body.rotation.set(0, 0, 0); player.rig.body.position.y = 0; stopOnce(player.rig); $('big').hidden = true; bigTimer = 0; }
   player.knock = 0; player.seatAnim = null; player.speed = 0; player.rig.g.visible = true; worldHold = null; visT = 0; resetPolice();
 }
 function startOffline() {
@@ -11362,7 +11374,7 @@ $('play').addEventListener('click', () => {
 onNet('hit', h => {
   if (!online || player.dead) return;
   lastHit = { name: h.n, w: h.w, t: simTime };
-  hurtPlayer(h.d, 'pvp');
+  if (h.w === 'car') tumble({ car: h.d / 2.2 }); else HARM.somewhere(player, h.d); hurtPlayer(h.d, 'pvp');
   if (player.dead) return;
   if (Math.random() < 0.4) notify(`<b>${escName(shownName(String(h.n)))}</b> hit you (${String(h.w || '').replace(/[<>&]/g, '')}).`, 'red', 1800);
 });
@@ -11373,7 +11385,7 @@ onNet('hp', m => {
   if (!online) return; homeHp = m.h;
   if (m.by) { lastHit = { name: m.by, w: m.w, t: simTime }; if (m.h > 0 && Math.random() < 0.4) notify(`<b>${escName(shownName(String(m.by)))}</b> hit you (${String(m.w || '').replace(/[<>&]/g, '')}).`, 'red', 1800); }
   if (player.dead) return;
-  player.health = m.h; if (m.h <= 0) die('wasted', 'pvp');
+  if (m.by) { if (m.w === 'car') tumble({ car: Math.max(6, (player.health - m.h) / 2.2) }); else if (m.h < player.health) HARM.somewhere(player, player.health - m.h); } player.health = m.h; if (m.h <= 0) die('wasted', 'pvp');
 });
 onNet('snap', m => { if (online && !player.inCar) { player.pos.set(m.x, m.y, m.z); } });
 onNet('home', on => { if (online) notify(on ? 'Connected to the game server: health and positions are server-checked.' : 'Game server connection lost; playing on Firebase only.', on ? 'green' : '', 3000); });
