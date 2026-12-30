@@ -139,8 +139,8 @@ html,body{height:100%;margin:0;overflow:hidden;background:var(--night);color:var
 #cross{left:50%;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px}
 #cross::before,#cross::after{content:"";position:absolute;background:var(--bone);box-shadow:0 0 2px var(--night)}
 #cross::before{left:10px;top:3px;width:2px;height:16px} #cross::after{top:10px;left:3px;height:2px;width:16px}
-#cross.hot::before,#cross.hot::after{background:var(--blood)}
-#cross.hit{animation:hitp .18s ease-out} #cross.hit::before,#cross.hit::after{background:var(--bone);box-shadow:0 0 6px var(--bone)} #cross.head::before,#cross.head::after{background:var(--flare)}
+#cross.hot::before,#cross.hot::after{background:var(--flare)} #cross.vital::before,#cross.vital::after{background:var(--blood)}
+#cross.hit{animation:hitp .18s ease-out} #cross.hit::before,#cross.hit::after{background:var(--flare);box-shadow:0 0 6px var(--flare)} #cross.head::before,#cross.head::after{background:var(--blood);box-shadow:0 0 6px var(--blood)}
 @keyframes hitp{from{transform:scale(1.4)}}
 #scope{inset:0;pointer-events:none;overflow:hidden} /* drawn by src/guns/scopeview.js */
 body.scoped #cross{opacity:.5} body.glass #cross{opacity:0}
@@ -718,7 +718,7 @@ import { initNetTraffic, updateNetTraffic, NETTRAFFIC, netCarHit, netCarTake } f
 import { initNetPeds, updateNetPeds, NETPEDS, netPedHit } from './src/online/peds.js';
 import * as SHELL from './src/ui/shell.js';
 import { createFX } from './src/fx/fx.js';
-import { createGunFX } from './src/guns/fx.js'; import { createBlast } from './src/guns/blast.js'; import { createStrike } from './src/guns/strike.js'; import { createLobbed } from './src/guns/lobbed.js'; import { createBalls, midStreet } from './src/world/ball.js'; import { createScorch } from './src/guns/scorch.js'; // muzzle flash, brass, tracers, bullet holes; explosions
+import { createHarm } from './src/harm/harm.js'; import { createGunFX } from './src/guns/fx.js'; import { createBlast } from './src/guns/blast.js'; import { createStrike } from './src/guns/strike.js'; import { createLobbed } from './src/guns/lobbed.js'; import { createBalls, midStreet } from './src/world/ball.js'; import { createScorch } from './src/guns/scorch.js'; // muzzle flash, brass, tracers, bullet holes; explosions
 import { createGunModels } from './src/guns/models.js';
 import { GUNS, tune, magOf } from './src/guns/specs.js'; // magazines, recoil, what a shop fits
 import { createAction } from './src/guns/action.js';
@@ -5410,42 +5410,15 @@ const NUKE_FX = createNukeFX(THREE, scene, { potato: 0.35, low: 0.55, medium: 0.
 const FX = createFX({ THREE, scene, camera, heightAt: (x, z) => heightAt(x, z), smoke, fire, quality: { potato: 0.35, low: 0.6, medium: 1, high: 1.2, ultra: 1.5 }[GFX.id] || 1 }); // src/fx/fx.js
 const SKIDS = createSkids(THREE, scene, { max: GFX.id === 'potato' ? 800 : 3000 }); // tyre marks (src/fx/skids.js), laid by wheelFx
 const RUTS = createSkids(THREE, scene, { max: GFX.id === 'potato' ? 400 : 1500, life: 60, color: 0x2e2419 }); // and the ruts a slide leaves in the dirt
-function blood(x, y, z, n = 10, dir) { // droplets; with a direction (the bullet's) most of them spray out the far side
-  for (let i = 0; i < n; i++) { const k = dir && i < n * 0.7 ? rand(3, 7) : 0, r = rand(0.35, 0.6);
-    smoke.emit(x, y, z, (dir ? dir.x * k : 0) + rand(-2, 2), (dir ? dir.y * k : 0) + rand(0, 3), (dir ? dir.z * k : 0) + rand(-2, 2), rand(0.1, 0.3), rand(0.5, 1), r, 0.015, 0.015, 0, 12); }
-  for (let i = 0; i < Math.min(6, n / 3); i++) smoke.emit(x, y, z, rand(-0.6, 0.6), rand(0.2, 0.8), rand(-0.6, 0.6), rand(0.25, 0.5), rand(0.3, 0.6), 0.45, 0.04, 0.04, 1.5, 0); // a red mist
-}
-// ---- gore: splats and pools are irregular (drawn once into a few canvas textures), pools spread out under a body,
+const _bloodD = new THREE.Vector3(), bloodMist = (x, y, z, d) => { for (let i = 0; i < 3; i++) smoke.emit(x, y, z, d.x * rand(0.3, 1.2) + rand(-0.4, 0.4), d.y * 0.5 + rand(0, 0.5), d.z * rand(0.3, 1.2) + rand(-0.4, 0.4), rand(0.12, 0.26), rand(0.25, 0.5), 0.2, 0.02, 0.018, 2, 0); };
+function blood(x, y, z, n = 10, dir) { HARM.B.spray(x, y, z, dir || _bloodD.set(rand(-1, 1), rand(0.3, 1), rand(-1, 1)), n, dir ? 4.6 : 2.2, dir ? 0.35 : 0.9); } // drops that land where they fall (src/harm/blood.js)
 // people hit hard stagger, people caught in a blast can catch fire, and burned bodies are charred
-const SPLAT_TEX = [0, 1, 2, 3, 4, 5].map(v => {
-  const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), R = () => Math.random();
-  g.fillStyle = v < 3 ? '#5b0a0a' : '#4a0707';
-  const blob = (x, y, r) => { g.beginPath(); const n = 14; for (let i = 0; i <= n; i++) { const a = i / n * Math.PI * 2, rr = r * (0.75 + R() * 0.45); g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } g.fill(); };
-  const big = v < 3; // 0-2: pools (one fat body, lobes, satellites); 3-5: spatter (a streak of drops)
-  if (big) { blob(64, 64, 30); for (let i = 0; i < 6; i++) { const a = R() * 6.28, d = 18 + R() * 16; blob(64 + Math.cos(a) * d, 64 + Math.sin(a) * d, 8 + R() * 12); } for (let i = 0; i < 14; i++) { const a = R() * 6.28, d = 40 + R() * 20; blob(64 + Math.cos(a) * d, 64 + Math.sin(a) * d, 1.5 + R() * 3.5); } }
-  else { const a = R() * 6.28; for (let i = 0; i < 26; i++) { const d = R() * 56, w = (R() - 0.5) * 18; blob(64 + Math.cos(a) * d - Math.sin(a) * w * (d / 56), 64 + Math.sin(a) * d + Math.cos(a) * w * (d / 56), (1 - d / 70) * (2 + R() * 7)); } }
-  const grd = g.createRadialGradient(56, 56, 2, 64, 64, 60); grd.addColorStop(0, 'rgba(160,30,30,0.35)'); grd.addColorStop(1, 'rgba(0,0,0,0)'); g.globalCompositeOperation = 'source-atop'; g.fillStyle = grd; g.fillRect(0, 0, 128, 128); // a wet sheen
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-  return new THREE.MeshBasicMaterial({ map: t, transparent: true, opacity: 0.92, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -7, polygonOffsetUnits: -14 });
-});
-const splatG = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), pools = [], _bleedD = new THREE.Vector3();
-function splat(x, z, r, pool, grow) { // a splat on the ground; a pool can spread out over `grow` seconds
-  const m = new THREE.Mesh(splatG, SPLAT_TEX[pool ? randi(0, 2) : randi(3, 5)]); m.position.set(x, heightAt(x, z) + 0.2, z); m.rotation.y = rand(0, TAU);
-  m.scale.setScalar(grow ? r * 0.15 : r); scene.add(m); decals.push({ m, t: 90 }); if (decals.length > 70) { const d = decals.shift(); scene.remove(d.m); }
-  if (grow) pools.push({ m, r, t: 0, dur: grow });
-}
-function bleed(p, amt, dir) { // a hit: spray along the shot, a few splats behind the victim
-  const d = dir || _bleedD.set(rand(-1, 1), 0.2, rand(-1, 1)).normalize();
-  blood(p.pos.x, p.pos.y + 1.25, p.pos.z, Math.min(28, 6 + amt / 2.5), d);
-  const n = amt > 60 ? 3 : amt > 25 ? 2 : 1; for (let i = 0; i < n; i++) { const k = rand(0.6, 2.6); splat(p.pos.x + d.x * k + rand(-0.3, 0.3), p.pos.z + d.z * k + rand(-0.3, 0.3), rand(0.25, 0.55), false); }
-}
+const _bleedD = new THREE.Vector3();
+function bleed(p, amt, dir) { if (p.wounded) { p.wounded = false; return; } blood(p.pos.x, p.pos.y + 1.2, p.pos.z, Math.min(16, 3 + amt / 5), dir || _bleedD.set(rand(-1, 1), 0.2, rand(-1, 1)).normalize()); } // (a round has already drawn its own, from where it went in: HARM.shot)
 function ignitePed(p, by) { if (p.remote || p.puppet || p.invuln || p.state === 'dead' || p.burn > 0) return; p.burn = rand(5, 8); p.burnBy = by; p.burnDir = rand(0, TAU); p.talk && p.talk('flee'); }
 function charPed(p) { // burned: the body goes dark (its own copy of the materials, so nobody else changes)
   if (p.charred) return; p.charred = true;
   p.rig.g.traverse(o => { if (!o.isMesh || !o.material) return; const cp = m => { const c = m.clone(); if (c.color) c.color.multiplyScalar(0.16); if (c.emissive) c.emissive.setRGB(0.05, 0.015, 0); return c; }; o.material = Array.isArray(o.material) ? o.material.map(cp) : cp(o.material); });
-}
-function updateGore(dt) {
-  for (let i = pools.length - 1; i >= 0; i--) { const P = pools[i]; P.t += dt; const k = Math.min(1, P.t / P.dur); P.m.scale.setScalar(P.r * (0.15 + 0.85 * (1 - (1 - k) * (1 - k)))); if (k >= 1 || !P.m.parent) pools.splice(i, 1); }
 }
 function sparks(x, y, z, n = 6) { for (let i = 0; i < n; i++) GFXG.spark(x, y, z, rand(-5, 5), rand(0.3, 4.5), rand(-5, 5), rand(0.25, 0.8), rand(0.003, 0.006), rand(1700, 2500), 3); } // hot metal: streaks that fall (src/guns/fx.js)
 const GUNWIND = {}; let RANGES = null; // the ranges: src/guns/range.js
@@ -5454,6 +5427,8 @@ const GFXG = createGunFX({ THREE, scene, camera, sun, hemi, quality: { potato: 0
   floorAt: (x, z, y) => (RANGES && RANGES.floorAt(x, z, y)) ?? (GSHOPS && GSHOPS.floorAt(x, z)) ?? standAt(x, z), get post() { return POST.R; }, get wind() { return NATURE.U && (GUNWIND.dir = NATURE.U.uWindDir, GUNWIND.base = NATURE.U.uWindBase, GUNWIND); },
   onCase: (x, y, z, hull, n, v = 2) => { if (S2) S2.clip(hull ? 'hull' : 'brass', Math.min(0.14, 0.05 * v), Math.hypot(x - camera.position.x, z - camera.position.z)); } }); // src/guns/fx.js
 const STRIKE = createStrike({ THREE, X: GFXG, room: p => camRoom(p, false), floorIn }); // src/guns/strike.js: what a round meets
+const HARM = createHarm({ THREE, scene, camera, clock: () => simTime, quality: { potato: 0, low: 0.6, medium: 1, high: 1.2, ultra: 1.5 }[GFX.id] ?? 1, strike: STRIKE, mist: bloodMist, vehicles: () => vehicles, floor: (x, z, y) => bodyAt(x, z, y), wall: (p, r, y) => collideCircle(p, r, true, y),
+  rayWall: (o, d, max) => { const t = rayBuildings(o.x, o.y, o.z, d.x, d.y, d.z, max); return t < max ? { t, n: wallNormal(o, d, t) } : null; }, kill: (p, by) => killPed(p, by), say: (p, k) => { p.sayCd = 0; p.talk(k); } }); // src/harm: wounds, blood, bodies that fall
 const BLAST = createBlast({ THREE, scene, camera, X: GFXG, quality: { potato: 0, low: 0.6, medium: 1, high: 1.2, ultra: 1.5 }[GFX.id] ?? 1, flash: (x, y, z, p, t) => FX.flash(x, y, z, p, t, 0) }); // src/guns/blast.js
 FX.explosion = (x, y, z, R) => { const wet = waterOver(x, z, Math.min(y, heightAt(x, z))), on = wet !== null && y < wet + R * 0.5, road = !on && !!ROADS && ROADS.onRoad(x, z, 0.5); BLAST.go(x, on ? wet : y, z, R, { wet: on, dust: road ? [0.3, 0.295, 0.29] : [0.4, 0.32, 0.22], dry: weather.wet > 0.3 || weather.rain > 0.05 ? 0.12 : road ? 0.35 : 0.3 + 0.6 * dryAt(x, z) }); }; // (a wall that comes down asks for one too: src/world/builder.js)
 // someone else's shot: the flash at their gun, the odd tracer from an automatic, dust where it lands, and if it comes
@@ -5482,7 +5457,7 @@ function roundSeen(o, d, G, from) {
   const f = focusPos(), t = clamp((f.x - o.x) * d.x + (f.y + 1.4 - o.y) * d.y + (f.z - o.z) * d.z, 0, h.t), q = Math.hypot(o.x + d.x * t - f.x, o.y + d.y * t - f.y - 1.4, o.z + d.z * t - f.z), now = performance.now(); if (S2 && t > 5 && q < 4 && now - snapT > 60) { snapT = now; S2.clip('snap', 0.5 / (1 + q * 0.6), 0, t / 700); }
 }
 const taserWire = (ax, ay, az, bx, by, bz) => GFXG.wire({ x: ax, y: ay, z: az }, { x: bx, y: by, z: bz });
-const decals = [], SOOT = createScorch({ THREE, scene, floorAt: (x, z, y) => floorIn(x, z, y) ?? standAt(x, z) }); // src/guns/scorch.js: what a blast leaves on the ground
+const SOOT = createScorch({ THREE, scene, floorAt: (x, z, y) => floorIn(x, z, y) ?? standAt(x, z) }); // src/guns/scorch.js: what a blast leaves on the ground
 
 // ============================================================ audio + radio
 let AC = null, master = null, mix = null, musicBus = null, noiseBuf = null, engine = null, siren = null, rainSnd = null, S2 = null; // S2: src/audio/sfx2.js
@@ -5686,6 +5661,7 @@ const LINES = {
   carjack: ['My car!!', "That's my car!", 'I just paid that off!', 'Hey! Get out of my car!'],
   theft: ["Hey, that's not your car!", 'Is he stealing that?', 'Car thief!'],
   driverMad: ['You hit my car!', 'Do you know how much this costs?!', 'Get out here!', 'Insurance is gonna hear about this!', 'Learn to drive!'],
+  hurt: ['Help… help me…', 'I can\'t feel my legs.', 'It hurts. Oh God, it hurts.', 'Somebody call 911!', 'Don\'t let me die here.', 'I\'m bleeding. I\'m bleeding!'],
   gun: ["He's got a gun!", "Don't shoot!", 'Everybody down!', 'Gun! GUN!'],
   cop: ["Sheriff's department! Freeze!", 'Get on the ground!', 'Hands where I can see them!', 'Stop resisting!', 'Suspect on foot!', 'Drop it!'],
   copCar: ['Pull over!', 'Stop the vehicle!', 'Suspect is fleeing!'],
@@ -6567,14 +6543,14 @@ class Ped {
     if (this.marker) { this.rig.g.remove(this.marker); this.marker = null; }
     if (mat) { this.marker = new THREE.Sprite(mat); this.marker.scale.set(0.5, 0.5, 1); this.marker.position.y = 2.35; this.rig.g.add(this.marker); }
   }
-  remove() { this.removed = true; scene.remove(this.rig.g); freeHuman(this.rig); const i = peds.indexOf(this); if (i >= 0) peds.splice(i, 1); }
+  remove() { this.removed = true; HARM.free(this); scene.remove(this.rig.g); freeHuman(this.rig); const i = peds.indexOf(this); if (i >= 0) peds.splice(i, 1); }
   talk(kind, cls) { if (this.sayCd > 0) return; this.sayCd = 3.5; say(this, pick(LINES[kind]), cls ?? (this.isCop ? 'cop' : (kind === 'greet' ? '' : 'mad'))); }
   knock(vx, vy, vz, dmg, by) {
     if (this.remote) { remoteHurt(this, dmg, by); return; }
     if (this.netPed) { netPedHit(this, dmg); if (this.state === 'dead' || this.health - dmg > 0) { if (this.state !== 'dead') { this.health -= dmg; bleed(this, dmg, this.hitDir); this.hitDir = null; } return; } } // the room's person: the room moves them; a lethal hit falls here at once
     else if (this.puppet) { puppetHurt(this, dmg, by); return; }
     if (this.state === 'dead' || this.invuln) return;
-    this.vel.set(vx, vy, vz); this.state = 'fly'; this.timer = 0; this.air = 0.01;
+    this.vel.set(vx, vy, vz); this.state = 'fly'; this.timer = 0; this.air = 0.01; const car = this.hitCar; this.hitCar = null; if (HARM.down(this, car ? { car: Math.hypot(vx, vz) / 0.7 } : { v: this.vel }) && !car) this.vel.set(0, 0, 0); // (a car: its own panels do the throwing, src/harm/ragdoll.js)
     this.damage(dmg, by, true);
   }
   damage(amt, by, flying) {
@@ -6583,13 +6559,14 @@ class Ped {
     else if (this.puppet) { puppetHurt(this, amt, by); return; }
     if (this.state === 'dead' || this.invuln) return;
     if (by === 'player') amt *= npcDmgMul(); else if (this.isCompanion) amt *= 1 - 0.15 * skill('bodyguard'); // Dead Eye, Outlaw; Bodyguards
-    this.health -= amt; bleed(this, amt, this.hitDir); if (this.hitDir) { const L = Math.hypot(this.hitDir.x, this.hitDir.z) || 1; this.staggerDir = { x: this.hitDir.x / L, z: this.hitDir.z / L }; } this.hitDir = null;
+    const z = this.hitZone; this.hitZone = null; amt = HARM.soften(this, amt, z); if (by) this.hurtBy = by; this.health -= amt; bleed(this, amt, this.hitDir); if (this.hitDir) { const L = Math.hypot(this.hitDir.x, this.hitDir.z) || 1; this.staggerDir = { x: this.hitDir.x / L, z: this.hitDir.z / L }; } this.hitDir = null;
     if (by === 'player') { this.anger = 100; this.target = 'player'; }
-    if (this.health <= 0) { killPed(this, by); return; }
+    if (this.health <= 0) { if (z && !z.kills && !(this.dying > 0) && !this.keep && !this.robber && (!this.ai || this.isCop)) HARM.dying(this, by); else killPed(this, by); return; } // yellow brings them down; red ends it
+    if (this.dying > 0) { this.dying *= 0.4; return; }
     if (this.ai && this.onHurt) { this.onHurt(amt, by, flying); return; }
     if (!flying) {
       if (this.isCop) { if (by === 'player') { this.state = 'cop'; } return; }
-      if (amt >= 25 && Math.random() < 0.35) { this.state = 'down'; this.timer = rand(2, 4); }
+      if (amt >= 25 && (z && z.limb && /thigh|shin/.test(z.zone) ? Math.random() < 0.7 : Math.random() < 0.35)) { this.state = 'down'; this.timer = rand(2.5, 5); if (z) HARM.down(this, { at: [z.x, z.y, z.z], push: [this.staggerDir ? this.staggerDir.x * 2 : 0, 0, this.staggerDir ? this.staggerDir.z * 2 : 0] }); }
       else { if (amt >= 12) this.stagger = rand(0.45, 0.9); this.decide(by); } // knocked off balance, then they run (limping if badly hurt)
     }
   }
@@ -6617,7 +6594,7 @@ function remoteHurt(p, amt, by) {
 }
 function killPed(p, by) {
   if (p.state === 'dead' || p.remote) return;
-  p.state = 'dead'; p.health = 0; p.timer = 0; p.setMarker(null); splat(p.pos.x + rand(-0.3, 0.3), p.pos.z + rand(-0.3, 0.3), rand(1.1, 1.8), true, rand(7, 12)); blood(p.pos.x, p.pos.y + 1, p.pos.z, 25, p.hitDir || null);
+  const d = p.hitDir, q = p.hitAt; p.state = 'dead'; p.dying = 0; p.health = 0; p.timer = 0; p.setMarker(null); if (p.harm) p.harm.pool = false; HARM.down(p, { at: q || [p.pos.x, p.pos.y + 1.2, p.pos.z], push: d ? [d.x * 2.6, 0.3, d.z * 2.6] : [rand(-0.6, 0.6), 0, rand(-0.6, 0.6)] }); p.hitAt = null; // down like a body, from where it was hit; the pool comes when it lies still (HARM.lies)
   if (p.burn > 0) { p.burn = 0; charPed(p); p.smolder = 8; }
   if (p.money > 0) spawnPickup('cash', p.pos.x + rand(-0.5, 0.5), p.pos.z + rand(-0.5, 0.5), p.money);
   if (p.isCop && Math.random() < 0.6) spawnPickup('ammo', p.pos.x + 0.6, p.pos.z, 12);
@@ -7909,7 +7886,7 @@ const STRUCK = []; // shots that met something on a shelf since the last frame
 function hitscan(o, d, range, ignore, soft) { // soft: only looking (a thing that was thrown): a built wall takes no harm by it
   let best = { t: range };
   for (const p of peds) {
-    if (p === ignore || p.state === 'dead') continue;
+    if (p === ignore || (p.state === 'dead' && !(p.rig && p.rig.rag))) continue;
     if (hyp(p.pos.x - o.x, p.pos.z - o.z) > range + 2) continue;
     if (p.netCar) { // another player driving: the car body is the target
       const fx = Math.sin(p.rotY), fz = Math.cos(p.rotY), L = (p.netCar.L || 4.4) / 2 - (p.netCar.W || 1.9) / 2, r = (p.netCar.W || 1.9) / 2 + 0.15;
@@ -7917,6 +7894,7 @@ function hitscan(o, d, range, ignore, soft) { // soft: only looking (a thing tha
       if (t < best.t) best = { t, ped: p };
       continue;
     }
+    if (p.rig.human) { const z = HARM.meets(p, o, d, best.t); if (z) best = { t: z.t, ped: p, head: z.zone === 'head', zone: z, corpse: p.state === 'dead' }; continue; } // their own body, limb by limb (src/harm/zones.js)
     const lying = p.state === 'down' || p.state === 'fly';
     const tb = raySphere(o.x, o.y, o.z, d.x, d.y, d.z, p.pos.x, p.pos.y + (lying ? 0.3 : 1.15), p.pos.z, lying ? 0.6 : 0.42);
     const th = lying ? Infinity : raySphere(o.x, o.y, o.z, d.x, d.y, d.z, p.pos.x, p.pos.y + 1.76, p.pos.z, 0.2);
@@ -8158,12 +8136,13 @@ function stepShots(dt) { for (let i = FLIGHT.length - 1; i >= 0; i--) { const b 
 function landShot(b, hit, hp) {
   const { w, G, T, o, d, k } = b, fall = clamp(1.2 - 0.6 * (b.gone + hit.t) / (w.range * T.range), 0.55, 1); // it loses its punch on the way
   bulletHit(o, d, hit, hp, w.pellets ? 0.45 : 1, k === 0);
-  if (hit.ped && k === 0) { hitMarker(hit.head); if (hit.head) ACH.bump('headshots'); }
+  if (hit.ped && k === 0 && !hit.corpse) { hitMarker(hit.head || !!(hit.zone && hit.zone.kills)); if (hit.head) ACH.bump('headshots'); }
   if (CH.boom && k === 0) explosionAt(hp.x, hp.y, hp.z, 4.5, 'player');
   if (hit.ped) {
-    const p = hit.ped, dmg = (hit.head ? Math.max(150, w.dmg[1] * 2) : rand(w.dmg[0], w.dmg[1]) * fall) * dmgMul(w) * T.dmg, wasCop = p.isCop; p.hitDir = d;
+    const p = hit.ped, z = hit.zone, dmg = (hit.head || (z && z.kills) ? Math.max(150, w.dmg[1] * 2) : rand(w.dmg[0], w.dmg[1]) * fall * (z ? z.dmg : 1)) * dmgMul(w) * T.dmg, wasCop = p.isCop, size = 0.0035 + 0.00006 * Math.min(110, w.dmg[1]); p.hitDir = d;
+    if (z) { HARM.shot(p, z, o, d, { size, dmg: Math.min(90, w.dmg[1] * fall), body: !!hit.corpse }); if (hit.corpse) return; p.hitZone = z; p.wounded = true; p.hitAt = [z.x, z.y, z.z]; }
     if (w.push && p.state !== 'dead') p.knock(d.x * w.push, 3, d.z * w.push, dmg, 'player'); else p.damage(dmg, 'player');
-    if (p.state !== 'dead') crime('assault', p.pos.x, p.pos.z, wasCop ? 3 : 2, p);
+    p.hitZone = null; p.wounded = false; if (p.state !== 'dead') crime('assault', p.pos.x, p.pos.z, wasCop ? 3 : 2, p);
   } else if (hit.car) {
     damageCar(hit.car, w.car, 'player');
     if (hit.car.driver === 'ai' && Math.random() < 0.3) { const pd = ejectDriver(hit.car, false); pd.scare(player.pos.x, player.pos.z, 'gun'); }
@@ -8270,7 +8249,7 @@ function explosionAt(x, y, z, R, by) {
   blastW = by === 'player' ? ((WEAPONS[player.weapon] || {}).proj ? WEAPONS[player.weapon].name : 'ROCKET LAUNCHER') : null; // reported as the explosive, not as your car
   for (const p of peds) {
     const dx = p.pos.x - x, dz = p.pos.z - z, d = Math.hypot(dx, dz);
-    if (d < R) { const k = 1 - d / R; p.knock(dx / (d || 1) * 14 * k, 6 + 10 * k, dz / (d || 1) * 14 * k, k * 220, by); if (Math.random() < 0.25 + 0.4 * k) ignitePed(p, by); else if (p.state === 'dead' && Math.random() < 0.5) charPed(p); }
+    if (d < R) { const k = 1 - d / R; p.knock(dx / (d || 1) * 14 * k, 6 + 10 * k, dz / (d || 1) * 14 * k, k * 220, by); if (k > 0.5 && p.state === 'dead') HARM.break(p, (k - 0.4) * 1.5); if (Math.random() < 0.25 + 0.4 * k) ignitePed(p, by); else if (p.state === 'dead' && Math.random() < 0.5) charPed(p); }
     else if (d < R * 1.5 && Math.random() < 0.3) ignitePed(p, by);
     else if (d < 70 && p.state !== 'dead') p.scare(x, z, 'gun');
   }
@@ -9163,11 +9142,11 @@ function updatePlayer(dt) {
   player.crowded = crowd;
   if (player.aiming) {
     camera.getWorldDirection(_v3);
-    const h = hitscan(camera.position, _v3, 40, null);
-    $('cross').classList.toggle('hot', !!h.ped);
-    if (h.ped && !h.ped.isCop && ['walk', 'roam', 'idle', 'group', 'hands'].includes(h.ped.state)) holdUp(h.ped, dt);
+    const h = hitscan(camera.position, _v3, 60, null, true); if (h.corpse) h.ped = null; const kill = !!(h.zone && h.zone.kills);
+    $('cross').classList.toggle('hot', !!h.ped); $('cross').classList.toggle('vital', !!h.ped && kill); HARM.aim(h.ped && player.weapon > 0 && MY.zones ? h.ped : null); // whom you aim at shows where it kills, red, and where it only hurts, yellow
+    if (h.t > 40) h.ped = null; if (h.ped && !h.ped.isCop && ['walk', 'roam', 'idle', 'group', 'hands'].includes(h.ped.state)) holdUp(h.ped, dt);
     if (h.ped && h.ped.isCop) aimedAtCop();
-  } else $('cross').classList.remove('hot');
+  } else { $('cross').classList.remove('hot', 'vital'); HARM.aim(null); }
   const r = player.rig;
   r.g.position.copy(player.pos); r.g.rotation.y = player.rotY;
   if (emote) { emoteT -= dt; if (emoteT <= 0) emote = null; }
@@ -9712,7 +9691,7 @@ function updateVehicles(dt) {
     if (sp > 2.5 && dP < 150) {
       const c = carCircles(v), r = v.spec.W / 2 + 0.3;
       for (const p of peds) {
-        if (p.state === 'dead' || p.state === 'fly' || hyp(p.pos.x - v.pos.x, p.pos.z - v.pos.z) > 5) continue;
+        if (hyp(p.pos.x - v.pos.x, p.pos.z - v.pos.z) > 5) continue; if (p.rig.rag) { HARM.nudge(p); continue; } if (p.state === 'dead' || p.state === 'fly') continue;
         // another player: they're in a car (that's a car crash, below), or a person who never falls over on this
         // screen, so one hit per 1.2 s and a capped amount (a car resting against them used to hit every frame)
         if (p.remote && (!p.remote.st || p.remote.st.car || p.remote.st.ride || simTime - (p.carHitT || -9) < 1.2)) continue;
@@ -9721,7 +9700,7 @@ function updateVehicles(dt) {
             const vx = v.mode === 'rail' ? v.fx * v.speed : v.vel.x, vz = v.mode === 'rail' ? v.fz * v.speed : v.vel.y;
             const by = v.driver === 'player' ? 'player' : null;
             if (p.remote) p.carHitT = simTime;
-            p.knock(vx * 0.7, 2 + sp * 0.25, vz * 0.7, p.remote ? clamp(sp * 2.2, 8, 45) : sp * 7, by); sfx.punch(volAt(p.pos.x, p.pos.z)); damageCar(v, sp * 0.3);
+            p.hitCar = v; p.knock(vx * 0.7, 2 + sp * 0.25, vz * 0.7, p.remote ? clamp(sp * 2.2, 8, 45) : sp * 7, by); p.hitCar = null; if (p.state === 'dead' && sp > 25) HARM.break(p, (sp - 22) / 14); sfx.punch(volAt(p.pos.x, p.pos.z)); damageCar(v, sp * 0.3);
             if (by) { crime('hitped', p.pos.x, p.pos.z, p.isCop || p.state === 'dead' ? 2 : 1, p); }
             break;
           }
@@ -9900,7 +9879,7 @@ function updatePeds(dt) {
     if (p.removed) continue;
     const dP = hyp(p.pos.x - f.x, p.pos.z - f.z);
     if ((dP > 300 && !p.keep) || (p.state === 'dead' && (p.timer += dt) > 70)) { p.remove(); continue; }
-    p.sayCd -= dt; let speed = 0, mode = null;
+    p.sayCd -= dt; let speed = 0, mode = null; HARM.ready(p); if (p.harm) { HARM.bleeding(p, dt); if (HARM.fade(p, dt) && p.removed) continue; } if (p.rig.rag) HARM.lies(p, dt);
     if (p.nervousT > 0) { p.nervousT -= dt; if (p.nervousT <= 0) { p.nervousT = 0; if (p.walkMul0) p.walkMul = p.walkMul0; } }
     if (p.callT > 0 && !p.isCop && p.state !== 'dead' && p.state !== 'down' && p.state !== 'fly' && p.state !== 'fight') {
       p.callT -= dt;
@@ -9968,7 +9947,7 @@ function updatePeds(dt) {
       case 'flee': {
         const [fx, fz] = p.fleeFrom; let dx = p.pos.x - fx, dz = p.pos.z - fz; const d = Math.hypot(dx, dz) || 1;
         speed = p.personality === 'coward' ? 6 : 5;
-        if (p.health < 55) { speed *= 0.6; mode = 'injured'; if (Math.random() < dt * 1.5) splat(p.pos.x + rand(-0.2, 0.2), p.pos.z + rand(-0.2, 0.2), rand(0.12, 0.25), false); } // limping, leaving a trail
+        if (HARM.limps(p)) { speed *= 0.8 * HARM.pace(p); mode = 'injured'; } else if (p.health < 55) { speed *= 0.6; mode = 'injured'; } // limping, leaving a trail (HARM.bleeding)
         const want = Math.atan2(dx / d, dz / d) + Math.sin(simTime * 2 + p.walkMul * 10) * 0.4;
         p.rotY += wrapA(want - p.rotY) * Math.min(1, dt * 6);
         p.pos.x += Math.sin(p.rotY) * speed * dt; p.pos.z += Math.cos(p.rotY) * speed * dt;
@@ -10001,15 +9980,15 @@ function updatePeds(dt) {
         break;
       }
       case 'fly': {
+        if (p.rig.rag) { const D = p.rig.rag; if (p.harm.hurt && p.health > 0) { const h = p.harm.hurt; p.harm.hurt = 0; p.damage(h, p.hurtBy, true); if (p.state !== 'fly') break; } if (D.still > 0.35 || D.asleep || D.t > 9 && !D.car) { p.state = p.health > 0 ? 'down' : 'dead'; p.timer = p.dying > 0 ? 1e6 : p.health > 0 ? rand(1.5, 4) : 0; } break; }
         p.vel.y -= 15 * dt; p.pos.x += p.vel.x * dt; p.pos.z += p.vel.z * dt; p.air += p.vel.y * dt; p.rig.body.rotation.x -= dt * (4 + (p.seed || 0.5) * 5); p.rig.body.rotation.z += dt * ((p.seed || 0.5) - 0.5) * 6;
-        if (Math.random() < dt * 8 && p.health < 60) blood(p.pos.x, p.pos.y + p.air + 1, p.pos.z, 3);
         collideCircle(p.pos, 0.3, false);
         if (p.air <= 0 && p.vel.y < 0) { p.air = 0; p.vel.set(0, 0, 0); if (p.health > 0) { p.state = 'down'; p.timer = rand(2.5, 5); } else { p.state = 'dead'; p.timer = 0; } }
         break;
       }
       case 'down': {
         p.timer -= dt;
-        if (p.timer <= 0) { p.rig.body.rotation.x = 0; p.rig.body.position.y = 0; p.state = 'idle'; p.timer = 1; if (p.ai) p.state = p.isCop ? 'cop' : 'ai'; else p.decide(p.anger >= 100 ? 'player' : null); }
+        if (p.timer <= 0) { if (p.rig.rag) { if (!HARM.up(p)) { p.timer = 0.6; break; } } p.rig.body.rotation.x = 0; p.rig.body.position.y = 0; p.state = 'idle'; p.timer = 1; if (p.ai) p.state = p.isCop ? 'cop' : 'ai'; else p.decide(p.anger >= 100 ? 'player' : null); }
         break;
       }
       case 'dead': break;
@@ -10018,6 +9997,7 @@ function updatePeds(dt) {
     // went down on their feet (shot, punched out): a Mixamo fall lays them down and holds there; thrown through the air, the
     // limbs are posed instead (ragdoll below). Back up from a knockdown: they get up.
     if (p.rig.human && (p.state === 'dead' || p.state === 'down') && p.downClip == null) p.downClip = p.rig.once && p.rig.once.hold ? 1 : p.prevState !== 'fly' && playOnce(p.rig, p.state === 'dead' ? (p.seed < 0.5 ? 'die' : 'dieback') : 'knockdown', { hold: true }) ? 1 : 0;
+    if (p.rig.rag) { p.prevState = p.state; p.pos.copy(p.rig.g.position); _fs.center.copy(p.rig.rag.at); p.rig.g.visible = dP < GFX.pedDraw && _frus.intersectsSphere(_fs); continue; } // lying as they fell: nothing else moves them
     if (p.state !== 'dead' && p.state !== 'down' && p.state !== 'fly') { if (p.downClip && p.prevState === 'down') playOnce(p.rig, 'getup', { speed: 1.3 }); p.downClip = null; p.rig.body.rotation.set(0, 0, 0); p.rig.body.position.y = 0; p.posed = false; }
     else if ((p.state === 'dead' || p.state === 'down') && !p.downClip) { const sd = p.seed; p.rig.body.rotation.set(sd < 0.5 ? -Math.PI / 2 : Math.PI / 2, 0, (sd - 0.5) * 1.1); p.rig.body.position.y = 0.17; } // face down or face up, a little onto one side
     p.prevState = p.state;
@@ -10049,6 +10029,7 @@ function updatePeds(dt) {
         else if (p.burn > 0) ragdoll(p.rig, 'burn', simTime, p.seed);
         else if (p.stagger > 0) { if (p.hitClip == null) p.hitClip = playOnce(p.rig, HITS[Math.floor(p.seed * 7) % 3], { speed: 1.2 }) ? 1 : 0; if (!p.hitClip) ragdoll(p.rig, 'stagger', simTime, p.seed); } // flinch
         if (!(p.stagger > 0)) p.hitClip = null;
+        HARM.ease(p, adt);
       }
     }
   }
@@ -10922,7 +10903,7 @@ function tick(rdt) {
   const dt = rdt * timeScale; simTime += dt;
   PROF.mark('dust'); const tOut = performance.now(); OUTER.update(rdt); const usedOut = performance.now() - tOut; PROF.mark('outer');
   { const tL = performance.now(); updateLazy(worldHold ? 30 : Math.max(0.5, Math.min(bgBudget(lazyQueue.length > 6 ? 6 : 4), (lazyQueue.length > 6 ? 6 : 4) - usedOut * 0.5))); STREAM_MS += usedOut + performance.now() - tL; } PROF.mark('lazy'); /* streaming shares the frame: what the outer tiles took, the core's chunks give up */ cullCore(rdt); PROF.mark('cull'); // the world streams first: nothing else in the frame can hold it up
-  if (ARRIVE.held) keys.clear(); updatePlayer(CH.slowmo && !player.dead ? rdt : dt); if (ARRIVE.held && ARRIVE.at) { player.pos.x = ARRIVE.at.x; player.pos.z = ARRIVE.at.z; } /* (arriving: you stay put until you have control) */ PROF.mark('player'); if (PILOT && !player.dead) PILOT.update(CH.slowmo ? rdt : dt); updateArsenal(dt); updateGun(dt); PROF.mark('arsenal'); updateCheats(dt); updateNukeWaves(); updateGore(dt); if (!JET.on && JET.abandoned > 0) updateJet(dt); updateScore(rdt); PROF.mark('score'); const t0 = performance.now(); updateNetTraffic(dt); updateNetPeds(); trafficPre(dt); PROF.mark('trafficPre'); updateVehicles(dt); trafficTime(performance.now() - t0);
+  if (ARRIVE.held) keys.clear(); updatePlayer(CH.slowmo && !player.dead ? rdt : dt); if (ARRIVE.held && ARRIVE.at) { player.pos.x = ARRIVE.at.x; player.pos.z = ARRIVE.at.z; } /* (arriving: you stay put until you have control) */ PROF.mark('player'); if (PILOT && !player.dead) PILOT.update(CH.slowmo ? rdt : dt); updateArsenal(dt); updateGun(dt); PROF.mark('arsenal'); updateCheats(dt); updateNukeWaves(); HARM.step(dt, peds, player); if (!JET.on && JET.abandoned > 0) updateJet(dt); updateScore(rdt); PROF.mark('score'); const t0 = performance.now(); updateNetTraffic(dt); updateNetPeds(); trafficPre(dt); PROF.mark('trafficPre'); updateVehicles(dt); trafficTime(performance.now() - t0);
   PROF.mark('vehicles'); updatePeds(dt); updateCrowd(dt); if (online) { updateRemotes(dt); updateWorld(dt); } updatePolice(dt); updatePopulation(dt); sfLod(); SKIDS.update(simTime); RUTS.update(simTime); if ((sfTickT += dt) > 1) { sfTickT = 0; SF.tick(performance.now()); sfSwap(); } if (!GAMES.inside) { const f = focusPos(); sfPlacer().update(f.x, f.z, dt); } updatePickups(dt); updateJob(dt); updateStory(dt); updateGps(dt); PROF.mark('peds+police'); updateWeather(dt); PROF.mark('weather');
   updatePlanes(dt, keys, cam, mouseDown);
   MILITARY.update(dt);

@@ -663,7 +663,7 @@ horizon line, not in leather, wood, badges or emoji.
 
 ## Guns (`src/guns/`)
 
-Tried out on paper, steel and clay. Nothing here adds blood or wounds; what a hit shows is dust, chips, splinters, sparks and holes in things.
+Tried out on paper, steel and clay. On things a hit shows dust, chips, splinters, sparks and holes; what it does to a person is under Harm, below.
 
 - **Machined, not moulded in one piece.** Every edge is broken by a small chamfer that catches the light; slides have cut serrations, an
   ejection port with the bolt or barrel hood and a round showing in it, a front and a rear sight with dots; receivers have pins, screws with
@@ -761,6 +761,21 @@ Tried out on paper, steel and clay. Nothing here adds blood or wounds; what a hi
   - *Indoors, what moves:* the air goes down range all day: ribbons on the grille stream in it, smoke hangs in the lamplight after a string of shots and clears in ten seconds, paper sways. A small screen at each lane
     shows its target; the clock tells the game's time; one tube is tired and flickers.
   - Low and Potato have the same places with less on them: fewer cases, chips, tufts and puffs, no haze, no shimmer.
+
+## Harm (`src/harm/`)
+
+What happens to people who are shot, run over or blown up. Adults only: nobody under age is ever among those who can be hurt.
+
+- **Where it hits is what it does.** The head and the heart kill at once; everything else injures, in its own way: a leg makes them limp or go down, an arm drops what it held, the belly bends them over, and a wound bleeds until it clots
+  or they do. One round from good health never kills in yellow.
+- **Red and yellow.** While you aim at someone their body shows it, softly, over their own clothes: red (`#ff2a1f`) where a hit kills, yellow (`#ffc21a`) where it injures. The cross and the mark of a hit use the same two. A switch in
+  Settings turns the colour on the body off.
+- **Blood is dark.** Fresh it is nearly black where it is thick, deep red at a thin edge, wet and sharp in the light; in two minutes it is brown and dull. Never bright, never pink, never glowing at night: it is lit like the ground it lies on.
+- It goes where it would go: drops fly on and leave longer marks the flatter they land, a pool spreads slowly from under whoever lies still and runs downhill, a wall gets a blot with threads running down, shoes and tyres carry it on and leave less
+  each time. Holes stay where the round went in, on skin, shirt and jacket; the way out is bigger than the way in.
+- **A body falls like a body.** No clip: joints that bend the right way, weight, the ground, walls. A car takes the legs, the hips come up over the hood, the shoulders land on the windshield; they ride there while it holds its speed, slide off when it
+  brakes or turns, and go over the roof when it is fast. Only a blast close by or a hundred kilometres an hour takes a limb.
+- Who is down and still alive moves, says so, and can be helped.
 
 ## Garages (`src/garage.js`)
 
