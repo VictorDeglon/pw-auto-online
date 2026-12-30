@@ -49,7 +49,7 @@ const ofPark = (x, z, r, R, G, B) => { const L = 0.3 * R + 0.59 * G + 0.11 * B, 
 // Poway Road, one kind to a stretch as a city plants, and each stretch its own
 const ROAD = [['sweetgum', 26], ['crape', 20], ['plane', 22], ['fernpine', 16], ['oak', 16]];
 // city hall's court: queen palms in their beds of stones, shade over the walk and by the drive (as the pictures of it show)
-const COURT = [['palm_queen', -686.8, 673.2, 9.4], ['palm_queen', -686.1, 675.4, 10.2], ['palm_queen', -687.7, 681.6, 9.8], ['palm_queen', -687.4, 683.9, 9], ['palm_queen', -683.4, 654.2, 10], ['camphor', -684, 647.4, 7.6], ['oak', -671.8, 666, 8], ['camphor', -682.6, 696.8, 7.4], ['crape', -676.6, 698.6, 4.8]].map(t => [...t, 1]);
+const COURT = [['palm_queen', -2886.9, 1136.6, 8.8], ['palm_queen', -2874.2, 1136.8, 8.4], /* (these two: the court before the temple) */ ['palm_queen', -686.8, 673.2, 9.4], ['palm_queen', -686.1, 675.4, 10.2], ['palm_queen', -687.7, 681.6, 9.8], ['palm_queen', -687.4, 683.9, 9], ['palm_queen', -683.4, 654.2, 10], ['camphor', -684, 647.4, 7.6], ['oak', -671.8, 666, 8], ['camphor', -682.6, 696.8, 7.4], ['crape', -676.6, 698.6, 4.8]].map(t => [...t, 1]);
 export const inPark = (x, z) => x > -256 && x < -108 && z > -1240 && z < -1028;
 // every tree with its crown's half width: rules.js plants them, worn.js wears the ground under them
 export const HOLD = new Set(); // set on purpose where the game would clear a wild plant away: in a well, in the yard's own earth (only asphalt is out of bounds then)
