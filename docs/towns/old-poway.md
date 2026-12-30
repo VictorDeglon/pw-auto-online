@@ -26,12 +26,20 @@ Zones 2, 3 and 4 of [ZONES.md](../ZONES.md). Code: `src/world/towns/old-poway.js
 | north of it on Tierra Bonita Road (30 December) | the elementary school: four wings in a ring round a garden with beds, the library, art, science, computers and music in the middle of it, the office under its arch, the lunch hall, five portables on a pad in the bank; blue courts, a climbing frame and swings, a yard for the youngest under the trees, four sandlots: 28 rooms | `grades.js`, `schoolrooms.js`, `schoolyard.js`, `schoolland.js` |
 | the corner itself (30 December) | a youth club (what the building really is could not be found out; use and name are made up): a gym, the desk, a game room, a kitchen, homework, paint | `youthclub.js` |
 | further east on Twin Peaks Road (30 December) | two churches (names and rooms made up): one under a wide white roof with lower aisles down both sides, its class rooms, music, paint and pantry round a shaded court; one long and low at the next corner with a porch in front, a covered way in at the middle of each side, a meeting hall, a reading room and a games room: 18 rooms | `quietoak.js`, `churchland.js` |
+| Old Pomerado Road (30 December) | a stone yard along the creek: flagstone, cobbles and boulders in rows, bays of gravel, a loader, the office in a trailer | `stoneyard.js`, `stoneland.js` |
+| Pomerado Road and Twin Peaks Road, the west side (30 December) | a church under a long red roof and its eighty-metre hall over a court (class rooms, sewing, clay, a kitchen, a social hall, a thrift shop); eleven practices on three levels of the hill: two dentists, eyes, a pharmacy, physical therapy, blood draw, massage, counseling | `larkspur.js`, `larkland.js`, `ridgeclinic.js`, `clinicrooms.js`, `officebits.js` |
+| the hill above, at the top of Pomerado Road (30 December) | a church with its hall, chapel and terrace, and the school at its foot, eighteen rooms (names and rooms made up) | `candlechurch.js`, `candleschool.js`, `candleland.js` |
+| Midland Road, the elementary school (30 December) | two wings, two class blocks set at an angle and a hall round a paved court with four beds, the office under a small bell tower, a painted railroad on the blacktop; thirty rooms. Its Engineers take their name from the park's train | `enginschool.js`, `enginland.js`, `classrow.js` |
+| Bowron Road (30 December) | the elementary school: four wings with lawns between them, each in its own colour, a C round a small court, lunch tables under solar panels, a hall, a library, thirty-one rooms, the field; south of it a youth center with a gym and eight more rooms (its use and name are made up) | `quailschool.js`, `creekgym.js`, `quailland.js` |
+| Garden Road (30 December) | the elementary school: wings that open like a fan round a circle of sand, thirty-four rooms; further west the fourth row of the workshops, the one along the road, ten small shops and four workshops | `fanschool.js`, `fanland.js`, `roadend.js` |
 | Pomerado Road below Poway Road (30 December) | a corner store, a long shed of workshops with a bottle shop at the road, two service blocks with tile round their edge, a church in a flat box: five buildings, 15 shops | `pomerado.js` |
 | The dance hall on Poway Road | a lounge with gowns, a herringbone floor, mirrors, chandeliers, a waltz | `dancehall.js`, `dancemusic.js` |
 | Everything between | cottages by the old town, low 1958-72 ranches, small centres of six kinds along Poway Road; trees traced from the public aerial, 93 on Poway Road's verge | `rules.js`, `planting.js` |
 
 Shop names and brands are made up; street and place names are real. Shared pieces: `kit.js` (sheet for signs, automatic winding, near/main groups), `mats.js` (wood that peels along the grain, iron that rusts, stepped shingles,
 rooms behind glass), `parts.js`, `frame.js`.
+
+Schools stand as they do in the winter break: only the grown-ups who work there, no children. `classrow.js` makes a side of classrooms from a list of numbers, uses and widths.
 
 ## Craft: shopfronts, signs, small timber buildings
 - One mesh a material for a whole place, wear carried by the corners (peel, bare, grime, rust), so a street of different fronts stays near 12 to 19 draws.
@@ -191,3 +199,11 @@ Over on triangles: the west centre from right before its middle, the park green 
 - Sixty-four doors along Poway Road stand on bare ground instead of a walk.
 - Roofs you could see from the hills are plain on most of the small centres.
 - The car washes wash nothing yet: an errand for them has to go into `src/world/errands.js`, which is shared.
+
+## Craft: ground under a building, roofs
+
+- What a campus does to the ground, its car park, its lawns and trees stands in a file of numbers only (`*land.js`). `rules.js`, `planting.js` and `roadtrees.js` read those before any building exists: a file of numbers that imports a building closes a ring of imports.
+- A level place cut into a hill is a pad (`churchland.js`): with its falling side at 0 it only cuts and never heaps earth on the street below. Its rising side wants 0.3 or more: at 0.12 it goes on shaving the hill fifty metres away.
+- The ground between two of its points (12.8 m apart) is straight, so a change at one is felt 18 m off: walk the doors after every change (`landcheck.mjs`, then every door from the street).
+- `roof: { type: 'hip', rise }` holds near by as it does far away; `seam: 0.46` makes it of metal sheets with standing seams in place of shingles.
+- The fourth weight of the material "hard" is how much it glows by itself: never a random number.
