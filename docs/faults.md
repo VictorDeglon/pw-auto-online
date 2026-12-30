@@ -1,0 +1,22 @@
+# Known faults on the map
+
+What was wrong, why, and whether it is fixed. Places are x, z in the game's metres. "Measured" means checked in Node with the page's own code
+(`tools/worldcheck/onstreet.mjs`, `tools/world/roadcheck.mjs`); "seen" means looked at in the running game. Add to it, and take nothing off: a fault that comes back is easier to find here.
+
+| Place | Fault | Cause | State |
+|---|---|---|---|
+| -2183, -2231 (Twin Peaks Road and Ted Williams Parkway) and 90 more, most of them in Sabre Springs | ragged corner, bare dirt where asphalt belongs; no curved curb | the corner planner gave up where the streets of a wide junction are tied together by pieces a few metres long | fixed (`roadsurface.js` `_farCorners`), measured |
+| every lane and drive without a curb on a hillside | the hill lay over the lane, up to 1.2 m | only streets with a curb held the ground down beside them | fixed (`index.html` `walkEdges`), measured |
+| wherever two streets meet at a narrow angle | a tongue of dirt over the asphalt, a flicker of ground through it | the graded strip behind the walk ran on at the walk's height | fixed (`tuck`), measured |
+| the ends of graded banks | the bank ended in the air, you looked in under it | no closing row | fixed (`apron`), measured |
+| 2504, 3271 (Via Santa Pradera) | 10 m of street missing where Poway meets the next tile | the map data stopped at the edge | there again since the streets of 28 December; 7.4 m wide for those 10 m, 11 m beyond |
+| -5099, -1990 | guy wires ending in the air | the anchor is laid on the pole's own level, the hill falls away | fixed (`power.js`), not seen |
+| -4632, 1905 (creek under Springbrook Drive) | hard white patches | foam was drawn as paint | seen: thin threads of foam now |
+| -4600, 1876 (Springbrook Drive's bridge) | the bank at the deck's end is bare earth, nothing grows there | graded strips carry no plants | open, small |
+| -3924, -5366 | two streets 7 m apart, one 1.1 m higher: the walk slopes 36 degrees where you stand on it level (feet 80 cm in the air) | their walks overlap; the height changes owner in one step | open: needs `surfaceAt` |
+| -5028, -953; 3030, -3879; 1507, -1093; 1530, -1092 | near-upright bank between two streets close together | the same | open: needs `surfaceAt` |
+| -4308, -6319; -5685, -7109 | at the end of a service drive you stand on its shoulder, nothing is drawn there (up to 90 cm) | the shoulder is counted round a street's end, drawn only along it | open |
+| -4080, -6856 | the freeway's dirt median lies up to 40 cm over the edge of the carriageway beside it | the two sides stand at different heights and the median reaches 1.5 m over the lower one | open, rare (32 of 829,000 spots) |
+| -642, 1975 | a path 90 cm over a bank | a path under a bridge's end | open, small |
+| -4236, -5422 | freeway asphalt drawn up to 22 cm under your feet for a few metres | two carriageways of the junction overlap at different heights | open |
+| 6884, 3206; -4828, 3205; -1040, -8067 | a step in the ground near the map's edge (4.6 m, and less) | not yet known | open |
