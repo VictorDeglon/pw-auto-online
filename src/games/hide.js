@@ -18,6 +18,7 @@ import { cityGround } from './hide/ground.js';
 import { createFronts } from './hide/fronts.js';
 import { dressStreets } from './hide/street.js';
 import { createFolk } from './hide/folk.js';
+import { createWays } from './hide/ways.js';
 
 const H = DEFS.HS, ST = H.hw, PITCH = H.pitch, WALL = H.wall, SPAN = 700;
 const blockCenter = b => DEFS.hsStreet(b) + PITCH / 2;
@@ -31,12 +32,10 @@ export function createHide(api) {
   const special = { '2,2': 'plaza', '5,0': 'tower', '0,3': 'park', '4,4': 'park', '1,0': 'park', '3,5': 'lot', '5,2': 'lot', '1,4': 'lot', '3,1': 'lot' };
   for (let bx = 0; bx < H.n - 1; bx++) for (let bz = 0; bz < H.n - 1; bz++) kinds[bx + ',' + bz] = special[bx + ',' + bz] || 'city';
   // ---- buildings: the blocks, then the wall of towers round the edge with the street tunnels through it
-  const T = ctx.setKit && ctx.setKit.T, F = createFronts({ group, T }), boxes = [], R3 = rng(4177); // boxes: [x, z, hx, hz, h] for collision and the minimap
+  const T = ctx.setKit && ctx.setKit.T, F = createFronts({ group, T }), boxes = [], houses = [], R3 = rng(4177); // boxes: [x, z, hx, hz, h] for collision and the minimap
   const building = (x, z, hx, hz, h, st, front, hollow) => {
-    const tiers = F.building({ x, z, hx, hz, h, st: (st + 1) % 4, seed: R3(), front, deck: hollow }); boxes.push([x, z, hx, hz, h]);
-    if (!hollow) { for (const [r, y0, y1] of tiers) rectPoly(o[0] + (r[0] + r[2]) / 2, o[1] + (r[1] + r[3]) / 2, (r[2] - r[0]) / 2, (r[3] - r[1]) / 2, 0, y0, y1); return; }
-    // the terrace tower (a parking house): only its walls are solid, so people can stand on its roof (a solid footprint pushes you off)
-    const X = o[0] + x, Z = o[1] + z; for (const [ax, az, bx, bz] of [[-hx, -hz, hx, -hz], [hx, -hz, hx, hz], [hx, hz, -hx, hz], [-hx, hz, -hx, -hz]]) wallPoly(X + ax, Z + az, X + bx, Z + bz, 0.6, -5, h - 1.5);
+    const b = F.building({ x, z, hx, hz, h, st: (st + 1) % 4, seed: R3(), front, deck: hollow }); boxes.push([x, z, hx, hz, h]); b.deck = !!hollow; b.polys = []; houses.push(b);
+    for (const [r, y0, y1] of b.solid) { rectPoly(o[0] + (r[0] + r[2]) / 2, o[1] + (r[1] + r[3]) / 2, (r[2] - r[0]) / 2, (r[3] - r[1]) / 2, 0, y0, y1); const P = ctx.polys[ctx.polys.length - 1]; if (P) { P.deck = true; b.polys.push(P); } } // (deck: solid for whoever is as low as it is; on its roof you walk)
   };
   const parked = [], trees = [], alleys = [];
   for (let bx = 0; bx < H.n - 1; bx++) for (let bz = 0; bz < H.n - 1; bz++) {
@@ -59,14 +58,13 @@ export function createHide(api) {
           building((a + b) / 2, (c + d) / 2, (b - a) / 2 - sb, (d - c) / 2 - sb, h, (R() * 4) | 0, [side(d, cz + hb, cz), side(b, cx + hb, cx), side(c, cz - hb, cz), side(a, cx - hb, cx)]); } }
     }
   }
-  // the wall: towers round the edge, gaps where the streets go into their tunnels (and the two crew tunnels)
+  // the wall: towers round the edge, gaps where the streets go into their tunnels (and the two crew tunnels); one in each corner, behind the last street, with no front on any (and so no door)
+  for (const a of [-1, 1]) for (const b of [-1, 1]) { const look = [-1, -1, -1, -1], c = (WALL + 60 + streets[streets.length - 1] + ST + 1) / 2, e = WALL + 60 - c; look[a < 0 ? 1 : 3] = 0; look[b < 0 ? 0 : 2] = 0; building(a * c, b * c, e, e, 70 + R() * 60, R() < 0.5 ? 0 : 3, look); }
   for (const side of [0, 1, 2, 3]) {
     const gaps = [...streets.map(s => [s - ST - 1, s + ST + 1]), ...(side === 1 ? [[A.in[0] - 9, A.in[0] + 9], [A.out[0] - 9, A.out[0] + 9]] : [])].sort((a, b) => a[0] - b[0]); // the crew tunnels are in the south wall
-    let u = -WALL - 60; const runs = [];
-    for (const [g0, g1] of gaps) { if (g0 > u) runs.push([u, g0]); u = Math.max(u, g1); }
-    runs.push([u, WALL + 60]);
+    let u = gaps[0][1]; const runs = []; for (const [g0, g1] of gaps) { if (g0 > u) runs.push([u, g0]); u = Math.max(u, g1); }
     for (const [u0, u1] of runs) for (let a = u0; a < u1 - 1; ) {
-      const w = Math.min(u1 - a, 30 + R() * 30), m = a + w / 2, h = 60 + R() * 80, st = (R() * 4) | 0, D2 = 30, look = [0, 0, 0, 0]; look[[0, 2, 1, 3][side]] = 1; look[[2, 0, 3, 1][side]] = -1;
+      let w = Math.min(u1 - a, 30 + R() * 30); if (u1 - a - w < 14) w = u1 - a; /* (no sliver of a house at the end of a row) */ const m = a + w / 2, h = 60 + R() * 80, st = (R() * 4) | 0, D2 = 30, look = [0, 0, 0, 0]; look[[0, 2, 1, 3][side]] = 1; look[[2, 0, 3, 1][side]] = -1;
       if (side < 2) building(m, (side ? 1 : -1) * (WALL + D2), w / 2 - 0.3, D2, h, st, look); else building((side === 3 ? 1 : -1) * (WALL + D2), m, D2, w / 2 - 0.3, h, st, look);
       a += w;
     }
@@ -76,10 +74,10 @@ export function createHide(api) {
   // where cars come and go over the sidewalk the kerb is down (defs.js): the alleys' ends, the lots' ways in
   DEFS.hsDrops.length = 0; for (const a of alleys) for (const e of [-1, 1]) DEFS.hsDrops.push(a.alongX ? [a.x + e * 55 - 4, a.z - 3.8, a.x + e * 55 + 4, a.z + 3.8] : [a.x - 3.8, a.z + e * 55 - 4, a.x + 3.8, a.z + e * 55 + 4]);
   for (const [k, v] of Object.entries(kinds)) if (v === 'lot') { const [bx, bz] = k.split(',').map(Number); for (const e of [-1, 1]) for (const f of [-1, 1]) DEFS.hsDrops.push([blockCenter(bx) + e * 55 - 4, blockCenter(bz) + f * 22 - 4.4, blockCenter(bx) + e * 55 + 4, blockCenter(bz) + f * 22 + 4.4]); }
-  const spots = trees.map(t => [t.x, t.z, 1.1 + t.s * 0.5]), dress = dressStreets({ group, o, T, F, streets, kinds, trees, alleys, plaza: A.plaza, blockCenter }); F.done(); cityGround({ group, T, holes: buildTunnels(group, A, '#ff4fd8'), kinds, spots });
+  const spots = trees.map(t => [t.x, t.z, 1.1 + t.s * 0.5]), dress = dressStreets({ group, o, T, F, streets, kinds, trees, alleys, plaza: A.plaza, blockCenter, houses }), ways = createWays({ group, o, F, houses }); F.done(); cityGround({ group, T, holes: buildTunnels(group, A, '#ff4fd8'), kinds, spots });
   // the spectator terrace on the tower: a low parapet, people, a big screen with the round on it
   const roof = H.roof, rx = roof[0], rz = roof[1], rh = roof[3], rw = roof[2];
-  for (const [x, z, sx, sz] of [[rx, rz - rw, rw * 2, 0.4], [rx, rz + rw, rw * 2, 0.4], [rx - rw, rz, 0.4, rw * 2], [rx + rw, rz, 0.4, rw * 2]]) wallPoly(o[0] + x - (sx > 1 ? sx / 2 : 0), o[1] + z - (sz > 1 ? sz / 2 : 0), o[0] + x + (sx > 1 ? sx / 2 : 0), o[1] + z + (sz > 1 ? sz / 2 : 0), 0.6, rh - 2, rh + 1.2); // its parapet (fronts.js builds what you see)
+  for (const [x, z, sx, sz] of [[rx, rz - rw, rw * 2, 0.4], [rx, rz + rw, rw * 2, 0.4], [rx - rw, rz, 0.4, rw * 2], [rx + rw, rz, 0.4, rw * 2]]) { wallPoly(o[0] + x - (sx > 1 ? sx / 2 : 0), o[1] + z - (sz > 1 ? sz / 2 : 0), o[0] + x + (sx > 1 ? sx / 2 : 0), o[1] + z + (sz > 1 ? sz / 2 : 0), 0.6, rh - 2, rh + 1.2); ctx.polys[ctx.polys.length - 1].deck = true; } // its parapet (fronts.js builds what you see)
   const terrace = []; for (const s of [[rx - rw + 3, rz, Math.PI / 2, 'w'], [rx, rz + rw - 3, Math.PI, 's']]) terrace.push(...standSeats(s[0], s[1], rw * 1.7, s[2] + Math.PI, 3, { rise: 0, depth: 1.1, y0: rh, gap: 0.8, fill: 0.7, seed: s[3].charCodeAt(0) }));
   const crowd = createCrowd(terrace, { seed: 77, parent: group });
   const plazaFolk = []; { const pz = A.plaza, R3 = rng(9); for (let i = 0; i < 70; i++) { const a = R3() * Math.PI * 2, d = 12 + R3() * 18; plazaFolk.push({ x: pz[0] + Math.cos(a) * d, y: DEFS.KERB, z: pz[1] + Math.sin(a) * d, ry: Math.atan2(-Math.cos(a), -Math.sin(a)) + (R3() - 0.5) }); } }
@@ -151,9 +149,9 @@ export function createHide(api) {
       P === 'hide' || P === 'seek' ? `Seeker <b>${HUD.esc(st.sn || '?')}</b> · <b>${alive}</b> hiding` : P === 'end' && st.res ? (st.res.w === 'seeker' ? `<b>${HUD.esc(st.res.sn)}</b> found everyone` : 'The hiders win') : inRound ? '' : 'Rounds start with 2 or more players');
     if (st && (P === 'hide' || P === 'seek' || P === 'end')) HUD.side('Hiders', st.hiders.map(h => ({ n: h[1], v: h[2] === 0 ? (P === 'end' ? 'safe' : 'hiding') : h[2] === 1 ? 'found' : 'left', me: h[0] === me(), out: h[2] !== 0 })));
     else HUD.side('', null);
-    HUD.hint(role === 'seeker' && P === 'seek' ? '<b>Click</b> fire (a <b>locked</b> rocket homes in) · <kbd>F</kbd> car · <kbd>K</kbd> leave'
-      : role === 'hider' ? 'Blend into the traffic, park among parked cars, hide in an alley · <kbd>F</kbd> get out · <kbd>K</kbd> leave'
-      : 'Drive around while you wait · <kbd>R</kbd> back to the start · <kbd>K</kbd> leave (or the exit tunnel)');
+    HUD.hint(role === 'seeker' && P === 'seek' ? '<b>Click</b> fire (a <b>locked</b> rocket homes in) · <kbd>F</kbd> car · every house has an elevator to its roof · <kbd>K</kbd> leave'
+      : role === 'hider' ? 'Blend into the traffic, park among parked cars, or <kbd>F</kbd> get out and take an elevator to a roof · <kbd>K</kbd> leave'
+      : 'Drive around, or walk into any house and ride up to its roof · <kbd>R</kbd> back to the start · <kbd>K</kbd> leave (or the exit tunnel)');
     if (blind) HUD.fade(true, `You're the seeker. Eyes shut… ${clock(left)}`);
     drawScreen();
   }
@@ -168,13 +166,13 @@ export function createHide(api) {
     if (blind && r !== 'seeker') { blind = false; HUD.fade(false); }
   }
   return {
-    id: 'hide', A, group, crowd, dress, folk, parked, boxes, start: arrival(A), mapBg: '#9c988f',
+    id: 'hide', A, group, crowd, dress, folk, parked, boxes, ways, floorAt: ways.floorAt, roomAt: ways.roomAt, start: arrival(A), mapBg: '#9c988f',
     spawn: () => arrival(A),
     onRoad: (x, z) => { const a = Math.abs; for (const s of streets) if (a(x - s) < ST + 0.5 || a(z - s) < ST + 0.5) return true; return false; },
     canShoot: () => role === 'seeker' && st && st.ph === 'seek',
     showPlayer: r => role !== 'seeker' || !(st && (st.ph === 'seek' || st.ph === 'hide')),
     enter() { role = ''; myRound = 0; hud(); },
-    leave() { folk.leave(); setRole(''); if (blind) { blind = false; HUD.fade(false); } HUD.boxes([]); for (const r of REMOTES.values()) if (r.car) r.car.g.visible = true; showTags(true); CHEER.stop(); },
+    leave() { folk.leave(); ways.leave(); setRole(''); if (blind) { blind = false; HUD.fade(false); } HUD.boxes([]); for (const r of REMOTES.values()) if (r.car) r.car.g.visible = true; showTags(true); CHEER.stop(); },
     onState(s) {
       const was = st; st = s;
       if (s.ph !== lastPh) { lastPh = s.ph;
@@ -224,7 +222,7 @@ export function createHide(api) {
     },
     update(dt) {
       t += dt; HUD.update(dt); crowd.update(dt); crowd2.update(dt);
-      drawCars(dt); bump(); dress.update(dt); folk.update(dt);
+      ways.update(dt); drawCars(dt); bump(); dress.update(dt); folk.update(dt);
       // the seeker: tags and markers off, aim assist on
       const hunting = role === 'seeker' && st && (st.ph === 'seek' || st.ph === 'hide');
       showTags(!hunting);
@@ -236,6 +234,7 @@ export function createHide(api) {
     drawMap(g) {
       g.fillStyle = '#3c3e41'; for (const s of streets) { g.fillRect(-WALL - 60, s - ST, (WALL + 60) * 2, ST * 2); g.fillRect(s - ST, -WALL - 60, ST * 2, (WALL + 60) * 2); }
       for (const [x, z, hx, hz] of boxes) { g.fillStyle = '#6d6a66'; g.fillRect(x - hx, z - hz, hx * 2, hz * 2); }
+      g.fillStyle = '#ffd27a'; for (const b of houses) if (b.way && b.way.at) g.fillRect(b.way.at[0] - 3, b.way.at[1] - 3, 6, 6); // (the doors with an elevator behind them)
       for (let bx = 0; bx < H.n - 1; bx++) for (let bz = 0; bz < H.n - 1; bz++) { const k = kinds[bx + ',' + bz], hb = PITCH / 2 - ST - 4; if (k === 'park' || k === 'plaza' || k === 'lot') { g.fillStyle = k === 'park' ? '#5f8a42' : k === 'plaza' ? '#c9b99b' : '#4a4b4e'; g.fillRect(blockCenter(bx) - hb, blockCenter(bz) - hb, hb * 2, hb * 2); } }
     },
   };

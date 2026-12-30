@@ -163,6 +163,10 @@ trays have their own ways. Notices say what is forbidden, and so how it is done;
 The halls fill with the timetable: the seats at a gate before its flight, the ropes before security in the morning and at five, tables at mealtimes, a line at the door while a flight boards,
 and few people late at night; people stand at the machines and behind the counters. Out on the curbs people wait with their bags, hand them in at the counters under the pavilions, sit on the benches; in the garages they stand at their trunks. Nobody stands within six metres of their double. Within 17 m they are the game's own people, moving; farther off a lighter crowd (`folk.bin`).
 
+**Outside.** People walk between the elevators and doors of both garages and the rental building and the parked cars, up to the roofs, over the three crossings before each terminal (they wait for a
+gap in the traffic) and along the curbs, with their cases. Cars of a ride company, Pelican, come to all four curbs: who waits puts the case in, gets in and is driven off; or somebody gets out, takes
+the case and walks in at the nearest door. The cars are the game's own: other traffic keeps off them, they brake for people and for you, and you can take one.
+
 ## The set
 
 245 things in 401 kinds, `src/world/towns/airport/props/`, for any place in the game: seats, counters, shelves with goods, machines, games, plants, lamps, rugs, art, signs, bags, cleaners' and builders' gear, what stands on the ramp and parked cars. One material and one set of sheets for all of them,
@@ -176,7 +180,7 @@ three levels of detail each, their shading baked in.
 
 Nothing here is new. Floors are dull where people walk and stained where they eat (`trod_t1/t2.webp`: routes from door to door and what stands near, worked out from the plan), scuffed by heels and
 wheels, their slabs, carpet squares and ceiling tiles not quite alike; walls are marked by carts up to the hip and by hands above. It stays calm: stains, dust and marks, no flaking.
-People leave bags, coats, papers and cups on the seats beside them, trays and crumbs on the tables, napkins round the bins. There are luggage trolleys, wheelchairs, strollers, cleaners' carts,
+At the gates what stands on the floor is hand luggage, close to a seat: backpacks, totes, cabin cases, now and then a guitar or a pet in its crate; surfboards and golf bags are handed in downstairs. People leave bags, coats, papers and cups on the seats beside them, trays and crumbs on the tables, napkins round the bins. There are luggage trolleys, wheelchairs, strollers, cleaners' carts,
 wet-floor signs, deliveries, a ceiling being mended behind cones, machines with a note on them. Walls carry large pictures, posters, notice boards, old photographs and extinguishers, all invented here.
 Cars have dripped oil in their stalls.
 
@@ -195,16 +199,20 @@ Cars have dripped oil in their stalls.
 | `age.js`, `litter.js` | how worn it is; what people leave about |
 | `sound.js`, `board.js` | the halls' murmur, chimes and calls; boarding, tugs |
 | `curbs.js`, `front.js`, `others.js` | decks, pavilions, foot bridges; palms, benches, the sculpture, who waits outside; tower, hangars, garages, the lounge for service members, the rest |
+| `rides.js` | the ride cars at the curbs, their doors, who gets in and out |
 
 - `node tools/world/airport/check.mjs [t1|t2]`, about 20 s: builds every place, finds what lies out of bounds, then walks from the curbs to every gate, aircraft, apron stair, room and
   back, rides the elevators, and looks for holes and blocked ways.
 - `node tools/world/airport/flights.mjs [HOURS]`, about 20 s: hours of traffic; nothing may jump, sink, turn on the spot or come too near a parked aircraft.
 - `node tools/world/airport/check.mjs --faces ['^(t1|curb1|gates1)']`, under a minute a part: no two faces in one plane.
 - `node tools/world/airport/boardcheck.mjs`, about 30 s: boards every aircraft that is in as its captain, taxies it along the lights and takes off, with the game's own flying; flies once as a passenger and steals one; drives a tug with the game's own driving.
-- `node tools/world/airport/hookcheck.mjs`, three seconds: the shared files' questions are answered only at the airport; nothing changes elsewhere.
+- `node tools/world/airport/hookcheck.mjs`, three seconds: the shared files' questions are answered only at the airport; nothing changes elsewhere. No house of the map's stands in a terminal, on a curb or on the field, and the ground where nothing grows is cut along the map's 2 km tiles (`src/nature/landcover.js` goes by an outline's first point).
 - `node tools/world/airport/tradecheck.mjs`, a few seconds: buys everything at every counter, sits in every seat and gets up again, tries every machine.
 - `node tools/world/airport/guardcheck.mjs`, half a minute: plays security at each checkpoint: ticket, tray, arch, crew's entrance, throws seen and unseen, the chase.
-- `tools/world/airport/fill.py` (part of `furnish.py`): puts the set into the halls and keeps a free way to every room and gate.
+- `node tools/world/airport/ridecheck.mjs [t1|t2]`, half a minute: ten minutes at each curb with other traffic: cars meet nobody and nothing, people get in and out, nobody walks through anything.
+- `tools/world/airport/outways.py`: finds the ways people walk outside, and where a ride may stop (`data/towns/airport/outways.json`). Again after a garage, a curb or a street before the terminals changes; its header shows how.
+- `tools/world/airport/fill.py` (part of `furnish.py`): puts the set into the halls and keeps a free way to every room and gate. What is used together stands together, in rows down the middle of a hall or evenly along its walls:
+  information by the doors and escalators, trolleys and wrapping at the bag belts, chargers and games at the gates, water by the washrooms, bin and hand gel at the columns, staff's things in one quiet corner.
 - `node tools/world/airport/reach.mjs RAW.bin...`, half a minute (RAW: from `ground.mjs`): everything that stands reaches down to the land the game draws round it.
 - `node tools/world/airport/ground.mjs` and `groundcheck.mjs`: the game's own ground, streets and decks round the airport against ours.
 - `node tools/world/airport/check.mjs --build --heavy --faces '^t1b$'`: what takes the triangles in one part.

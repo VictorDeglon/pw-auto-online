@@ -289,12 +289,13 @@ export const HOLES = 12, HOME_U = { gHomeN: { value: [0, 0] }, gHomeA: { value: 
 export function setHomeHoles(L) { const N = [0, 0]; L.slice(0, 2).forEach((h, i) => { N[i] = Math.min(HOLES, h.boxes.length); HOME_U.gHomeA.value.splice(i * 4, 4, h.at[0], h.at[1], h.t[0], h.t[1]); HOME_U.gHomeO.value.splice(i * 2, 2, h.o[0], h.o[1]); h.boxes.slice(0, HOLES).forEach((b, k) => HOME_U.gHomeB.value.splice((i * HOLES + k) * 4, 4, ...b)); }); HOME_U.gHomeN.value = N; }
 export const HOME_GLSL = /* glsl */`
 uniform vec2 gHomeN; uniform vec4 gHomeA[2]; uniform vec2 gHomeO[2]; uniform vec4 gHomeB[${HOLES * 2}];
-float homeHole(vec2 p) {
+float homeHole(vec2 p, float m) { // m: that much round it as well
   if (gHomeN.x + gHomeN.y < 0.5) return 0.0;
   for (int i = 0; i < 2; i++) { float n = i == 0 ? gHomeN.x : gHomeN.y; vec2 d = p - gHomeA[i].xy; if (n < 0.5 || dot(d, d) > 3600.0) continue; vec2 q = vec2(dot(d, gHomeA[i].zw), -dot(d, gHomeO[i]));
-    for (int k = 0; k < ${HOLES}; k++) { if (float(k) >= n) break; vec4 b = gHomeB[i * ${HOLES} + k]; if (q.x > b.x && q.x < b.y && q.y > b.z && q.y < b.w) return 1.0; } }
+    for (int k = 0; k < ${HOLES}; k++) { if (float(k) >= n) break; vec4 b = gHomeB[i * ${HOLES} + k]; if (q.x > b.x - m && q.x < b.y + m && q.y > b.z - m && q.y < b.w + m) return 1.0; } }
   return 0.0;
-}`;
+}
+float homeHole(vec2 p) { return homeHole(p, 0.0); }`;
 // Graded pads (src/world/pads.js): inside a pad the ground keeps only what lies at the pad's level (its top, added to
 // the terrain tile under it); the hill cut away for it and the slope it's filled out over are skipped. Steep
 // ground too (where the hill jumps at a lot's wall every other of its triangles runs up through the wall's face, a row

@@ -10,9 +10,10 @@ update you ship**, and add an entry here at the same time:
 
 ## Unreleased
 
-- **A film before every game:** click into any game and the menu's own car drives off, fifteen seconds of it, with money in the air and deputies behind, past a gunman
-  and a man with a very red car, to the sign at the edge of town, and into the game where you left off. The town is built meanwhile, so you never see it half
-  done. It has its own music and plays from the start each time; Escape goes back to the menu, and with less motion asked for there is no film.
+- **A film before every game:** click into any game and the menu's picture comes alive: the palms move, the paint turns into the real
+  coast road in front of you, the lamps come on, and its car drives off, with money in the air, deputies behind and an army helicopter above, past a cowboy with his thumb out. You ride along on a pickup's tailgate, past a runner, a surfer and people dancing, to the indoor range; he shows what he can do, throws his gun to a man with a very red car, and that one takes you to the sign at the edge of town, and into the game where you left off. All of it is
+  under that picture's sky and in its colors. The town is built meanwhile, so you never see it half done. It is cut to our own *Bad Investment*, just under a minute, and plays
+  from the start each time; Escape goes back to the menu, and with less motion asked for there is no film.
 - **The screen comes together out of sand** when you enter a game: money, map and the rest blow in off the hills.
 - **The Drifter's face is mended:** no more pink patches and dark lines on his skin from near by.
 

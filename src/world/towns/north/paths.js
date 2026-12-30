@@ -3,7 +3,7 @@
 // stone the steeper and higher it goes, litter under the oaks.
 import { TRACED as MAIN } from './traced.js';
 import { TRACED2, OFF2 } from './traced2.js';
-import { yard, course, clearing, granite, dirtMat, noise, clamp, sm, rng, face } from './kit.js';
+import { yard, course, clearing, granite, dirtMat, noise, clamp, sm, rng, face, setWays } from './kit.js';
 import { trailside } from './trailside.js';
 import { trailSigns } from './signs.js';
 
@@ -52,6 +52,9 @@ const EXTRA = {}; // id -> what else stands along one path: fn(Y, course, i0, i1
 export const along = (id, fn) => { (EXTRA[id] ||= []).push(fn); };
 export function pathPlaces() { const out = []; for (const [id, o] of Object.entries(PATHS)) { if (!TRACED[id]) continue; const c = course(TRACED[id]); for (const [len, far] of [[NEAR, 0], [FAR, 1]]) { let k = 0; for (const [a, b] of runs(id, c)) { const n = Math.max(1, Math.round((b - a) * c.step / len)), per = Math.ceil((b - a) / n); for (let i0 = a; i0 < b - 2; i0 += per) { const i1 = Math.min(b, i0 + per), m = c[(i0 + i1) >> 1], s = i0, K = k++; let r = 0; for (let i = i0; i <= i1; i += 8) r = Math.max(r, Math.hypot(c[i].x - m.x, c[i].z - m.z));
         out.push(far ? { id: `far-${id}-${K}`, x: m.x, z: m.z, r: r + 360, near: r + 400, build: C => strip(C, id, o, s, i1) } : { id: `path-${id}-${K}`, x: m.x, z: m.z, r: r + 95, near: r + 130, build: C => close(C, id, o, s, i1, EXTRA[id] ? (...q) => EXTRA[id].forEach(f => f(...q)) : null) }); } } } } return out; }
+let NET = null; const NC = 8; setWays((x, z, r) => { if (!NET) { NET = new Map(); for (const id of Object.keys(PATHS)) if (TRACED[id]) for (const q of course(TRACED[id])) { const k = Math.floor(q.x / NC) * 65536 + Math.floor(q.z / NC), L = NET.get(k); L ? L.push(q) : NET.set(k, [q]); } }
+  let d = r, b = null; for (let i = Math.floor((x - r) / NC); i <= Math.floor((x + r) / NC); i++) for (let j = Math.floor((z - r) / NC); j <= Math.floor((z + r) / NC); j++) for (const q of NET.get(i * 65536 + j) || []) { const e = Math.hypot(x - q.x, z - q.z); if (e < d) { d = e; b = q; } } if (!b) return null;
+  const s = (x - b.x) * -b.tz + (z - b.z) * b.tx < 0 ? -1 : 1; return { d: Math.abs((x - b.x) * -b.tz + (z - b.z) * b.tx), nx: -b.tz * s, nz: b.tx * s }; });
 export const lineOf = id => TRACED[id] || null, offOf = id => OFF[id] || [];
-export const pathClear = () => Object.entries(PATHS).flatMap(([id, o]) => !TRACED[id] ? [] : id === 'shoreS' ? runs(id, course(TRACED[id])).flatMap(([a, b]) => { const c = course(TRACED[id]), l = []; for (let i = a; i < b; i += 8) l.push(c[i].x, c[i].z); l.push(c[b].x, c[b].z); return clearing(l, o.w + 0.9, 20); }) : clearing(TRACED[id], o.w + 0.9, 20));
+export const pathClear = () => Object.entries(PATHS).flatMap(([id, o]) => !TRACED[id] ? [] : id === 'shoreS' ? runs(id, course(TRACED[id])).flatMap(([a, b]) => { const c = course(TRACED[id]), l = []; for (let i = a; i < b; i += 4) l.push(c[i].x, c[i].z); l.push(c[b].x, c[b].z); return clearing(l, o.w + 0.9, 20); }) : clearing(TRACED[id], o.w + 0.9, 20));
 void clamp;

@@ -5,7 +5,9 @@ const PARS = '#include <lights_physical_pars_fragment>', SIG = 'const in Inciden
 const put = (s, a, b) => { if (!s.includes(a)) console.warn('people/looks: no ' + a); return s.replace(a, b); };
 // The sun's soft shadow (src/cascades.js) reads how a surface slopes off how the shadow map's place changes from pixel to pixel, and follows that slope half a metre out. On triangles a few
 // millimetres wide, kilometres from the middle of the map, those differences are mostly rounding, and a body shades itself in rows of fine lines. Here the slope is the smooth surface's own.
-const slope = f => { const C = THREE.ShaderChunk.lights_fragment_begin, a = 'ax = dFdx( c0 ), ay = dFdy( c0 ), bx = dFdx( c1 ), by = dFdy( c1 )'; if (!C.includes(a)) return f; // (one plain map: Low, the character editor)
+// A lamp throws no shadow, so one behind somebody shone through them: a gun's own flash lit the folds on the back of the arms that held it, and both ears. What stands straight behind them, as you see them, gives a tenth.
+const BEHIND = 'getPointLightInfo( pointLight, geometryPosition, directLight );', chunk = () => { const C = THREE.ShaderChunk.lights_fragment_begin; if (!C.includes(BEHIND)) console.warn('people/looks: no ' + BEHIND); return C.replace(BEHIND, BEHIND + '\n\t\tdirectLight.color *= mix( 0.1, 1.0, smoothstep( -0.9, -0.3, dot( directLight.direction, geometryViewDir ) ) );'); };
+const slope = f => { const C = chunk(), a = 'ax = dFdx( c0 ), ay = dFdy( c0 ), bx = dFdx( c1 ), by = dFdy( c1 )'; if (!C.includes(a)) return f.replace('#include <lights_fragment_begin>', C); // (one plain map: Low, the character editor)
   return f.replace('#include <common>', `#include <common>
 #if defined( USE_SHADOWMAP ) && ( NUM_DIR_LIGHT_SHADOWS == 2 )
   uniform mat4 directionalShadowMatrix[ NUM_DIR_LIGHT_SHADOWS ];

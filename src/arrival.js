@@ -10,7 +10,7 @@
 //   tick()                        every frame; true: the world is still being built, draw nothing
 // No wait is open-ended: a place that isn't there in time is swapped for the front gates, which always are.
 const now = () => performance.now(), ms = v => Math.round(v) + ' ms', ease = k => 1 - (1 - k) ** 3;
-export const LIMITS = { build: 12000, home: 6000, look: 2500, draw: 2500, fade: 200, settle: 900, film: 40000 }; // ms (the cover takes 300 to lift; you have control once it's mostly gone)
+export const LIMITS = { build: 12000, home: 6000, look: 2500, draw: 2500, fade: 200, settle: 900, film: 62000 }; // ms (the cover takes 300 to lift; you have control once it's mostly gone)
 
 // somewhere to stand near (x, z): there if it's free, else the nearest place that is, in rings. ok(x, z): nothing in the
 // way and solid ground; others: [{ x, z }] people already standing about. null: nowhere within 14 m.
