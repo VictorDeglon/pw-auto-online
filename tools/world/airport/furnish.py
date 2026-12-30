@@ -1,6 +1,6 @@
 """What stands in the terminals (terminals.py calls this): seats, desks, counters, security lanes, shelves, tables, washrooms, belts, boards. Everything has a footprint, keeps off whatever stood there first and off the ways people take.
 An item is [type, x, z, turn, more...]; its front looks along (sin turn, cos turn). SIZE has every type's width, depth and height: inside.js draws it to that size, and that size is what stops you."""
-import json, math, os
+import json, math, os, fill
 import numpy as np, shapely
 import re
 from shapely.geometry import Polygon, LineString, Point, box
@@ -12,6 +12,7 @@ SIZE = {'bench': (2.62, .72, .86), 'bench2': (2.62, 1.5, .86), 'desk': (2.5, .85
 RUN_THROUGH = {'scan'}                                               # you walk through it: only its two sides stop you
 LANDSIDE = {61, 14724873, 14724574, 900, 1106486666, 71}
 def main(M, DRAW, ONLY=('t1', 't2')):
+    for k, v in fill.sizes(M.ROOT).items(): SIZE[k] = (*SIZE[k][:3], *v[3:]) if k in SIZE else tuple(v)      # (what was measured first keeps its footprint)
     P, UV, UX, UZ, R, parts, lines, OPEN, KH, HIGH, LV = M.P, M.UV, M.UX, M.UZ, M.R, M.parts, M.lines, M.OPEN, M.KH, M.HIGH, M.LV; J = M.levels(); OUTJ = {}; rng = np.random.default_rng(12); GN = {n['t']['ref']: n['p'] for n in M.N if n['t'].get('aeroway') == 'gate' and n['t'].get('ref')}
     def rect(x, z, a, w, d): s, c = math.sin(a), math.cos(a); return Polygon([(x + lx * c + lz * s, z - lx * s + lz * c) for lx, lz in ((-w / 2, -d / 2), (w / 2, -d / 2), (w / 2, d / 2), (-w / 2, d / 2))])
     for T in ONLY:
@@ -20,7 +21,7 @@ def main(M, DRAW, ONLY=('t1', 't2')):
         for L, f in enumerate(F):
             reg, walls, BI = f['reg'], f['walls'], f['BI']; occ = []; keep = list(FE) + [g for *_, g in LI]; items, segs, doors, hang = [], [], [], []; hollow = U([s.buffer(.05) for *_, s, _ in LI] + (HO if L else [])); edge = BI.boundary
             def put(t, x, z, a, *more, room=None, pad=.0, force=False):
-                w, d, h = SIZE[t]; g = rect(x, z, a, w, d); G = g.buffer(pad, join_style='mitre') if pad else g
+                w, d, h = SIZE[t][:3]; hung = len(SIZE[t]) > 4 and SIZE[t][4] == 1; g = rect(x + math.sin(a) * d / 2, z + math.cos(a) * d / 2, a, w, d) if hung else rect(x, z, a, w, d); G = g.buffer(pad, join_style='mitre') if pad else g
                 if not force and (room is not None and not room.covers(g) or any(G.intersects(o) for o in occ) or any(g.intersects(k) for k in keep)): return False
                 occ.append(g); items.append([t, round(x, 2), round(z, 2), round(a, 4), *more]); return True
             H = [HIGH.get(r[2], KH[r[0]]) for r in reg]; nm = []
@@ -265,7 +266,7 @@ def main(M, DRAW, ONLY=('t1', 't2')):
                         if kind == 'seats': [put('bench2', x + ca * e, z - sa * e, ang, 1 + no % 2, room=room[i]) for e in (-2.35, 2.35)]; put('plant', x, z, ang, room=room[i])
                         elif kind == 'stand': put('stand', x, z, ang + (math.pi if no % 4 == 1 else 0), (no // 2) % 6, room=room[i])
                         else: put('tree', x, z, ang, room=room[i])
-            lived_in(L, reg, nb, front, edge, room, put, hang, H, doors, items, segs, [w for w in json.load(open(f'{M.ROOT}/data/towns/airport/shell.json'))[T]['walls'] if w[0] == L and w[1] == 0])
+            lived_in(L, reg, nb, front, edge, room, put, occ, keep, T, hang, H, doors, items, segs, [w for w in json.load(open(f'{M.ROOT}/data/towns/airport/shell.json'))[T]['walls'] if w[0] == L and w[1] == 0])
             # ---- on foot from the doors: every spot 0.4 m from what stops you
             f.update(occ=occ, items=items, segs=segs, doors=doors, hang=hang, room=room, H=H, nm=nm, hollow=hollow, GD=GD)
             fl = []
@@ -280,7 +281,7 @@ def main(M, DRAW, ONLY=('t1', 't2')):
         for L, w in enumerate(reach(T, F, S, LI, FE, M)): res['levels'][L].update(w)
         if DRAW: draw(T, F, S, LI, HO, DRAW)
         f = f'{M.ROOT}/data/towns/airport/{T}.json'; json.dump({'o': [-15200, 25200], 'lv': LV[T], **res}, open(f, 'w'), separators=(',', ':')); print(f'{T}.json', os.path.getsize(f) // 1024, 'KB')
-def lived_in(L, reg, nb, front, edge, room, put, hang, H, doors, items, segs, blind):
+def lived_in(L, reg, nb, front, edge, room, put, occ, keep, T, hang, H, doors, items, segs, blind):
     """what makes it a place in use: trolleys, a cleaner's cart, wet floors, deliveries, wheelchairs, a ceiling being seen to; and the walls that were bare: pictures, posters, notices, extinguishers"""
     rg = np.random.default_rng(31); got = {}; gate = [d['p'] for d in doors if d['k'] == 'gate']
     def on(p, a, b, w):                                                      # how far along a..b p lies, if it is on it with w / 2 to spare either way
@@ -319,9 +320,10 @@ def lived_in(L, reg, nb, front, edge, room, put, hang, H, doors, items, segs, bl
         S = [q for q in items if q[0] == 'col' and room[i].contains(Point(q[1], q[2]))]; rg.shuffle(S)
         for q in S:
             if any(put('works', q[1] + math.sin(a) * 2.3, q[2] + math.cos(a) * 2.3, a, room=room[i], pad=.5) for a in np.arange(0, 6.2, .785)): got['works'] = got.get('works', 0) + 1; break
+    fill.fill(rg, L, T, reg, room, items, occ, keep, runs, near, put, near, gate, SIZE, segs, LANDSIDE)
     # the walls: no more than six metres of nothing
     thick = [q for q in segs if q['k'] == 'W2' and any((e := on(((q['a'][0] + q['b'][0]) / 2, (q['a'][1] + q['b'][1]) / 2), b[2:4], b[4:6], 0)) is not None and math.hypot((q['a'][0] + q['b'][0]) / 2 - b[2] - (b[4] - b[2]) * e / math.dist(b[2:4], b[4:6]), (q['a'][1] + q['b'][1]) / 2 - b[3] - (b[5] - b[3]) * e / math.dist(b[2:4], b[4:6])) < .12 for b in blind)]  # (inside.js makes a wall that stands in the facade thicker)
-    low = [(q[1], q[2]) for q in items if q[0] in ('bin', 'charge')]; tall = [(q[1], q[2]) for q in items if q[0] in ('vend', 'atm', 'plant', 'pot', 'shelf', 'carts', 'tree', 'fountain')]; exts = []
+    low = [(q[1], q[2]) for q in items if q[0] in ('bin', 'charge')]; tall = [(q[1], q[2]) for q in items if q[0] in ('shelf', 'carts', 'tree') or (q[0] in SIZE and len(SIZE[q[0]]) > 4 and (SIZE[q[0]][4] == 1 or SIZE[q[0]][2] > 1.05) and q[0] not in ('col', 'desk', 'counter', 'bench2', 'xray', 'crew', 'fback', 'fcount', 'stand'))]; exts = []
     WIDE = {'art': 5.0, 'ad': 2.3, 'pins': 1.6, 'ext': .4, 'case': 1.8}; TALL = tall; WIDE |= {'air': 9, 'shop': 5, 'food': 5, 'lounge': 5, 'wcsign': 1.2}; seen = [(h[1], h[2], h[3], WIDE[h[0]]) for h in hang if h[0] in ('ad', 'wcsign', 'shop', 'food', 'air', 'lounge')]
     for i, r in enumerate(reg):
         if r[0] not in ('hall', 'bag', 'gate', 'wait', 'dine', 'tsa', 'ticket'): continue
@@ -383,7 +385,7 @@ def reach(T, F, S, LI, FE, M, k=.2):
         for q in (whole.geoms if hasattr(whole, 'geoms') else [whole]): D.polygon(Q(q.exterior.coords), fill=1); [D.polygon(Q(h.coords), fill=0) for h in q.interiors]
         for it, g in zip(f['items'], [None] * len(f['items'])):
             if it[0] == 'maze': continue
-            w, d, h = SIZE[it[0]]; s, c = math.sin(it[3]), math.cos(it[3]); R = lambda a0, a1, d=d: [(it[1] + lx * c + lz * s, it[2] - lx * s + lz * c) for lx, lz in ((a0, -d / 2), (a1, -d / 2), (a1, d / 2), (a0, d / 2))]
+            w, d, h = SIZE[it[0]][:3]; s, c = math.sin(it[3]), math.cos(it[3]); R = lambda a0, a1, d=d: [(it[1] + lx * c + lz * s, it[2] - lx * s + lz * c) for lx, lz in ((a0, -d / 2), (a1, -d / 2), (a1, d / 2), (a0, d / 2))]
             for a0, a1 in (((-w / 2, -w / 2 + .3), (w / 2 - .3, w / 2)) if it[0] in RUN_THROUGH else ((-w / 2, w / 2),)): D.polygon(Q(R(a0, a1)), fill=0)
         for s in f['segs']:
             if s['k'] in ('H', 'S', 'F', 'W', 'P'): continue
@@ -457,7 +459,7 @@ def draw(T, F, S, LI, HO, DIR):
         for r in sorted(f['reg'], key=lambda r: -r[1].area): D.polygon(Q(r[1].exterior.coords), fill=C[r[0]])
         for h in U([r[1] for r in f['reg']]).buffer(.02).geoms if hasattr(U([r[1] for r in f['reg']]).buffer(.02), 'geoms') else [U([r[1] for r in f['reg']]).buffer(.02)]: [D.polygon(Q(i.coords), fill=(18, 20, 24)) for i in h.interiors]
         for it in f['items']:
-            w, d, h = SIZE.get(it[0], (.1, .1, 1)); s, c = math.sin(it[3]), math.cos(it[3]); D.polygon(Q([(it[1] + lx * c + lz * s, it[2] - lx * s + lz * c) for lx, lz in ((-w / 2, -d / 2), (w / 2, -d / 2), (w / 2, d / 2), (-w / 2, d / 2))]), fill=(225, 225, 215) if it[0] != 'col' else (255, 255, 255), outline=(20, 20, 20)); D.line(Q([(it[1], it[2]), (it[1] + s * d / 2, it[2] + c * d / 2)]), fill=(255, 0, 0))
+            w, d, h = SIZE.get(it[0], (.1, .1, 1))[:3]; s, c = math.sin(it[3]), math.cos(it[3]); D.polygon(Q([(it[1] + lx * c + lz * s, it[2] - lx * s + lz * c) for lx, lz in ((-w / 2, -d / 2), (w / 2, -d / 2), (w / 2, d / 2), (-w / 2, d / 2))]), fill=(225, 225, 215) if it[0] != 'col' else (255, 255, 255), outline=(20, 20, 20)); D.line(Q([(it[1], it[2]), (it[1] + s * d / 2, it[2] + c * d / 2)]), fill=(255, 0, 0))
         for s in f['segs']: D.line(Q([s['a'], s['b']]), fill={'F': (120, 200, 255), 'W': (255, 255, 255), 'W2': (255, 255, 255), 'S': (255, 170, 60), 'G': (120, 255, 255), 'H': (90, 90, 90), 'T': (120, 200, 255), 'P': (150, 255, 150), 'B': (90, 60, 40), 'Q': (255, 80, 80)}[s['k']], width=2 if s['k'] != 'H' else 1)
         for s in f['segs']:
             for u, v in s.get('c', []): a, e = np.array(s['a']), np.array(s['b']); n = np.hypot(*(e - a)); D.line(Q([a + (e - a) * u / n, a + (e - a) * v / n]), fill=(255, 0, 255), width=4)
