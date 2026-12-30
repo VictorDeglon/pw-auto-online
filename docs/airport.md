@@ -149,13 +149,28 @@ Inside it `field.js` gives the land, and the map's roads come in at the heights 
 
 ## What you can do
 
-Park, or take one of the cars, in the garages; ride up to their roofs and watch the field. Walk from either curb to every gate and back, by stairs, escalators or elevators; the signs overhead name the gates that really lie that way. Check in, ask the way. Buy at 1343
-counters, shelves, carts and machines: each shop has its own things at its own prices, food is eaten, what can be worn goes on you. Draw money, drink, sit down in any seat. Board any aircraft
-at the end of its bridge or from below its nose: it is pushed back, green lights lead to runway 27, and it is yours to fly. Drive the baggage tugs (11 m/s). Watch others come and go: one
-aircraft moves on the taxiways at a time.
+Park, or take one of the cars, in the garages; ride up to their roofs and watch the field. Walk from either curb to every gate and back, by stairs, escalators or elevators; the signs overhead name the gates that really lie that way. Buy at 1716
+counters, shelves, carts and machines: each shop has its own things at its own prices, food is eaten, what can be worn goes on you. Sit down in any seat. 35 kinds of machines and things do something: arcade games, pinball, claw, table football,
+massage chairs, a shoe shine, a photo booth, a piano, sleeping pods, chess, telescopes, payphones, a bag scale, a book swap, a lost-property shelf. Drive the baggage tugs (11 m/s). Watch others come and go: one aircraft moves on the taxiways at a time.
+
+**The trip.** A machine or a counter sells you a ticket for a flight on today's board; the boards and the signs lead you to security. Put what you carry in a tray, walk through the arch, and board from half an hour before the flight: you have a seat, it takes off, and
+you are back at the gate some hours later. Or buy a pilot's suit at the tailor's, get a badge and go through the crew's entrance: then the aircraft is yours to fly. It is pushed back, green lights lead to runway 27.
+
+**Security.** Officers stand and walk their rounds with their field of view as light on the floor. They mind a weapon in your hand, running, going in at the way out, no ticket, and a captain who doesn't behave like one. The arch hears metal: it beeps, the alarm goes,
+and they come after you; get away or be caught, lose the weapon and pay. Any weapon can be dropped or thrown with **G** and picked up again (`src/guns/loose.js`). While they look the other way it can go over the glass to Rey, who waits on the far side; the lockers and the
+trays have their own ways. Notices say what is forbidden, and so how it is done; notes in a corner of the screen say the next step. Taking an aircraft without either is theft: three stars.
 
 The halls fill with the timetable: the seats at a gate before its flight, the ropes before security in the morning and at five, tables at mealtimes, a line at the door while a flight boards,
-and few people late at night. Out on the curbs people wait with their bags, hand them in at the counters under the pavilions, sit on the benches; in the garages they stand at their trunks. Nobody stands within six metres of their double. Within 17 m they are the game's own people, moving; farther off a lighter crowd (`folk.bin`).
+and few people late at night; people stand at the machines and behind the counters. Out on the curbs people wait with their bags, hand them in at the counters under the pavilions, sit on the benches; in the garages they stand at their trunks. Nobody stands within six metres of their double. Within 17 m they are the game's own people, moving; farther off a lighter crowd (`folk.bin`).
+
+## The set
+
+245 things in 401 kinds, `src/world/towns/airport/props/`, for any place in the game: seats, counters, shelves with goods, machines, games, plants, lamps, rugs, art, signs, bags, cleaners' and builders' gear, what stands on the ramp and parked cars. One material and one set of sheets for all of them,
+three levels of detail each, their shading baked in.
+
+- Use: `const ST = stock(C)`, `ST.put('armchair', x, y, z, turn, { v: 1, col: 0x6d2430 })` as often as you like, then `yield* ST.build()`. `PROPS[name]` has what it is, its size, its kinds, and whether it hangs on a wall. Under the sky: `stock(C, { inside: false, cast: true })`.
+- Look at them: `node tools/world/airport/models/look.mjs` (usage in its header). A new or changed one: `node tools/world/airport/models/bake.mjs NAME`; `--check` says whether the file still fits the code.
+- `scans.js` takes 54 of its pieces from scanned models (`SCANS.md` there: authors and licences), packed by `scanpack.mjs`.
 
 ## Used, not new
 
@@ -172,10 +187,11 @@ Cars have dripped oil in their stalls.
 | `site.js`, `field.js` | the ground's heights, what is taken from the map, the roads' heights |
 | `paving.js`, `flood.js` | paving, paint, lights, signs; the apron's floodlight |
 | `shell.js`, `carry.js`, `inside.js` | the outsides; floors, stairs, escalators, elevators; walls, shops, seats |
-| `things.js`, `signs.js`, `flights.js` | furniture; signs and boards; the timetable |
+| `things.js`, `props/`, `signs.js`, `flights.js` | how big a thing is and how high it hangs; the set (above); signs and boards; the timetable |
 | `gates.js`, `planes.js`, `stands.js`, `traffic.js` | bridges and what serves them; the aircraft; where they roll; who comes and goes |
 | `who.js`, `folk.js`, `life.js` | who is where at what hour; the light crowd; the people near you, walkers, boarding lines |
-| `trade.js`, `goods.js`, `seated.js` | what is sold and for how much, sitting down; what stands on the shelves; the crowd's sitting poses |
+| `trade.js`, `play.js`, `seated.js` | what is sold and for how much, sitting down; what machines do; the crowd's sitting poses |
+| `trip.js`, `watch.js`, `guard.js`, `hints.js` | tickets, suits, badges, trays, lockers; who sees what and what comes of it; officers, arches, alarm, chase; notices and notes |
 | `age.js`, `litter.js` | how worn it is; what people leave about |
 | `sound.js`, `board.js` | the halls' murmur, chimes and calls; boarding, tugs |
 | `curbs.js`, `front.js`, `others.js` | decks, pavilions, foot bridges; palms, benches, the sculpture, who waits outside; tower, hangars, garages, the lounge for service members, the rest |
@@ -184,8 +200,12 @@ Cars have dripped oil in their stalls.
   back, rides the elevators, and looks for holes and blocked ways.
 - `node tools/world/airport/flights.mjs [HOURS]`, about 20 s: hours of traffic; nothing may jump, sink, turn on the spot or come too near a parked aircraft.
 - `node tools/world/airport/check.mjs --faces ['^(t1|curb1|gates1)']`, under a minute a part: no two faces in one plane.
-- `node tools/world/airport/boardcheck.mjs`, about 30 s: boards every aircraft that is in, taxies it along the lights and takes off, with the game's own flying; drives a tug with the game's own driving.
-- `node tools/world/airport/tradecheck.mjs`, a few seconds: buys everything at every counter and sits in the seats.
+- `node tools/world/airport/boardcheck.mjs`, about 30 s: boards every aircraft that is in as its captain, taxies it along the lights and takes off, with the game's own flying; flies once as a passenger and steals one; drives a tug with the game's own driving.
+- `node tools/world/airport/hookcheck.mjs`, three seconds: the shared files' questions are answered only at the airport; nothing changes elsewhere.
+- `node tools/world/airport/tradecheck.mjs`, a few seconds: buys everything at every counter, sits in every seat and gets up again, tries every machine.
+- `node tools/world/airport/guardcheck.mjs`, half a minute: plays security at each checkpoint: ticket, tray, arch, crew's entrance, throws seen and unseen, the chase.
+- `tools/world/airport/fill.py` (part of `furnish.py`): puts the set into the halls and keeps a free way to every room and gate.
+- `node tools/world/airport/reach.mjs RAW.bin...`, half a minute (RAW: from `ground.mjs`): everything that stands reaches down to the land the game draws round it.
 - `node tools/world/airport/ground.mjs` and `groundcheck.mjs`: the game's own ground, streets and decks round the airport against ours.
 - `node tools/world/airport/check.mjs --build --heavy --faces '^t1b$'`: what takes the triangles in one part.
 - `python3 tools/world/airport/wear.py` (after `terminals.py`): where the floors are trodden and stained; `node tools/world/airport/folk.mjs`: the lighter crowd.
@@ -194,7 +214,7 @@ Cars have dripped oil in their stalls.
 
 ## Not finished
 
-- Not in the game yet: the hooks in `src/world/towns/index.js`, `outer.js`, `bridges.js`, `coast/hookup.js` and `index.html` are asked for, not made. Nothing here has been seen in the running game.
+- Seen in the running game: Terminal 1's forecourt by day only. What ties it in: `src/world/towns/index.js` (the town, its roads' heights, where a deck has no barrier, a hall's lamps), `outer.js`, `bridges.js`, `coast/hookup.js` (the field's ground) and `index.html`.
 - Not built: the solar roofs over the economy lot and Terminal 2's lots (the game itself paves, stripes and fills those lots).
 - Left by the ground check: before Terminal 2 the curb is 28 cm high for some ten metres round -15775, 25251, where 15 is meant. Edges of the streets' walks run up to a metre or two
   under the floors of Terminal 2 and the garages, out of sight.
@@ -212,3 +232,6 @@ Cars have dripped oil in their stalls.
 | [Gensler](https://www.gensler.com), press photographs | how Terminal 1 looks inside and out | looked at, none kept |
 | Aircraft model | `assets/aircraft/LICENSE.md` | CC BY 3.0 |
 | People, near and far (`assets/towns/airport/folk.bin` is made from the same) | Microsoft Rocketbox | MIT |
+| Scanned models, [Poly Haven](https://polyhaven.com) | `scans.bin`; every one with its author in `tools/world/airport/models/SCANS.md` | CC0 |
+| Scanned materials, [Poly Haven](https://polyhaven.com) and [ambientCG](https://ambientcg.com) (named in `tools/world/airport/models/mats.py`) | `props_m_c/n.webp`: wood, leather, wool, metal, stone, rubber, paper | CC0 |
+| Pictures made with an AI model (FLUX), 24 | posters, screens, labels in `props_p.webp` and `props_a_c.webp` | AI-generated for this game |

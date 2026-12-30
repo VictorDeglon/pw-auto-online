@@ -578,7 +578,7 @@ button.mini{align-self:flex-start;font:700 12px/1 var(--ui);letter-spacing:.08em
       <div class="group"><h4 class="cap">On foot</h4><div class="seglist"><div class="tile krow"><span>Move</span><kbd>W A S D</kbd></div><div class="tile krow"><span>Look</span><kbd>Mouse</kbd></div><div class="tile krow"><span>Sprint</span><kbd>Shift</kbd></div><div class="tile krow"><span>Jump · glide</span><kbd>Space</kbd></div><div class="tile krow"><span>Crouch · slide</span><kbd>C</kbd></div><div class="tile krow"><span>Roll</span><kbd>X</kbd></div><div class="tile krow"><span>Emotes</span><kbd>U</kbd></div><div class="tile krow"><span>Point at it</span><kbd>Z</kbd></div><div class="tile krow"><span>Keep walking</span><kbd>Caps</kbd></div></div></div>
       <div class="group"><h4 class="cap">Fighting</h4><div class="seglist"><div class="tile krow"><span>Attack</span><kbd>Click</kbd></div><div class="tile krow"><span>Aim</span><kbd>Right click</kbd></div><div class="tile krow"><span>Aim lock</span><kbd>Q</kbd></div><div class="tile krow"><span>Zoom</span><kbd>Z</kbd></div><div class="tile krow"><span>Weapons</span><kbd>1–0</kbd></div><div class="tile krow"><span>Weapon wheel</span><kbd>Tab</kbd></div><div class="tile krow"><span>Detonate</span><kbd>G</kbd></div></div></div>
       <div class="group"><h4 class="cap">Vehicles</h4><div class="seglist"><div class="tile krow"><span>Get in · out</span><kbd>F</kbd></div><div class="tile krow"><span>Car jump</span><kbd>X</kbd></div><div class="tile krow"><span>Call your car</span><kbd>N</kbd></div><div class="tile krow"><span>Radio wheel</span><kbd>Q</kbd></div><div class="tile krow"><span>Next station</span><kbd>R</kbd></div></div></div>
-      <div class="group"><h4 class="cap">Town</h4><div class="seglist"><div class="tile krow"><span>Talk · use</span><kbd>E</kbd></div><div class="tile krow"><span>Map</span><kbd>M</kbd></div><div class="tile krow"><span>Fast travel</span><kbd>K</kbd></div><div class="tile krow"><span>Build</span><kbd>B</kbd></div><div class="tile krow"><span>Courier job</span><kbd>J</kbd></div><div class="tile krow"><span>Weather · hour</span><kbd>Y / T</kbd></div><div class="tile krow"><span>Chat</span><kbd>Enter</kbd></div><div class="tile krow"><span>Players</span><kbd>L</kbd></div><div class="tile krow"><span>Voices</span><kbd>V</kbd></div><div class="tile krow"><span>Pause</span><kbd>Esc</kbd></div></div></div>
+      <div class="group"><h4 class="cap">Town</h4><div class="seglist"><div class="tile krow"><span>Talk · use</span><kbd>E</kbd></div><div class="tile krow"><span>Map</span><kbd>M</kbd></div><div class="tile krow"><span>Drop a ball</span><kbd>O</kbd></div><div class="tile krow"><span>Camera</span><kbd>V</kbd></div><div class="tile krow"><span>Fast travel</span><kbd>K</kbd></div><div class="tile krow"><span>Build</span><kbd>B</kbd></div><div class="tile krow"><span>Courier job</span><kbd>J</kbd></div><div class="tile krow"><span>Weather · hour</span><kbd>Y / T</kbd></div><div class="tile krow"><span>Chat</span><kbd>Enter</kbd></div><div class="tile krow"><span>Players</span><kbd>L</kbd></div><div class="tile krow"><span>Voices</span><kbd>Shift V</kbd></div><div class="tile krow"><span>Pause</span><kbd>Esc</kbd></div></div></div>
       <div class="group"><h4 class="cap">Gamepad in menus</h4><div class="seglist"><div class="tile krow"><span>Move</span><kbd>D-pad</kbd></div><div class="tile krow"><span>Choose</span><kbd>A</kbd></div><div class="tile krow"><span>Back</span><kbd>B</kbd></div><div class="tile krow"><span>Tabs</span><kbd>LB · RB</kbd></div><div class="tile krow"><span>Pause</span><kbd>Start</kbd></div></div></div>
     </div>
   </section>
@@ -658,10 +658,10 @@ import { loadErosion } from './src/world/erosion.js';
 import { loadVegetation, prepare, Vegetation, natureUniforms, skirtMaterial, FAR } from './src/nature/vegetation.js';
 import { createBrush } from './src/nature/brush.js';
 import { createLandCover, COAST_SHORT } from './src/nature/landcover.js';
-import { createSkirts } from './src/nature/skirts.js';
+import { createSkirts } from './src/nature/skirts.js'; import { createEarth } from './src/nature/earth.js'; import { createLandforms } from './src/world/landforms.js';
 import { createSolid, egg } from './src/nature/solid.js'; // what stops you among the plants
 import { createSettle } from './src/nature/settle.js';
-import { makeContext, plantOne, fitCrown, treeRandom, palmScale, resolveSpecies, rootY, TINT } from './src/nature/placement.js';
+import { makeContext, plantOne, fitCrown, roomIn, treeRandom, palmScale, resolveSpecies, rootY, TINT } from './src/nature/placement.js';
 import { loadBiomes, BIOMES, BIOME_PLANTS } from './src/world/biomes.js';
 import { createPerfHud } from './src/ui/perfhud.js';
 import { buildCoverMap, GroundCover, scatterOnCover, loadCards } from './src/nature/groundcover.js'; import { keptAt } from './src/nature/kept.js';
@@ -718,16 +718,17 @@ import { initNetTraffic, updateNetTraffic, NETTRAFFIC, netCarHit, netCarTake } f
 import { initNetPeds, updateNetPeds, NETPEDS, netPedHit } from './src/online/peds.js';
 import * as SHELL from './src/ui/shell.js';
 import { createFX } from './src/fx/fx.js';
-import { createGunFX } from './src/guns/fx.js'; import { createBlast } from './src/guns/blast.js'; import { createStrike } from './src/guns/strike.js'; import { createLobbed } from './src/guns/lobbed.js'; import { createScorch } from './src/guns/scorch.js'; // muzzle flash, brass, tracers, bullet holes; explosions
+import { createGunFX } from './src/guns/fx.js'; import { createBlast } from './src/guns/blast.js'; import { createStrike } from './src/guns/strike.js'; import { createLobbed } from './src/guns/lobbed.js'; import { createBalls, midStreet } from './src/world/ball.js'; import { createScorch } from './src/guns/scorch.js'; // muzzle flash, brass, tracers, bullet holes; explosions
 import { createGunModels } from './src/guns/models.js';
 import { GUNS, tune, magOf } from './src/guns/specs.js'; // magazines, recoil, what a shop fits
 import { createAction } from './src/guns/action.js';
 import { createScopeView, scopeFov } from './src/guns/scopeview.js'; // what you see through one
-import { createFollow, builtRay, FOOT as CAMFOOT, HEAD as CAMHEAD } from './src/camera.js'; // the camera that follows you
+import { createFollow, builtRay, FOOT as CAMFOOT, HEAD as CAMHEAD, CAR as CAMCAR, carBack, carEye, carSeat, lens as speedLens, sway as stepSway } from './src/camera.js'; // the camera that follows you
 import { createRanges, IN as RANGE_IN, OUT_AT as RANGE_AT } from './src/guns/range.js'; // the shooting ranges
 import { createSkids } from './src/fx/skids.js';
 import { createNukeFX, WAVE_SPEED as NUKE_WAVE_SPEED } from './src/fx/nuke.js';
 import { createDaylight } from './src/daylight.js';
+import { townDug, townWet, townHoles, townDry } from './src/world/towns/index.js'; // ground a town has dug below the land: a pool, a skate park
 import { createSky } from './src/sky.js';
 import { createClouds } from './src/clouds.js';
 import { loadAircraft, createAirTraffic, makeAircraft, parkAircraft, helipad } from './src/aircraft.js';
@@ -735,7 +736,7 @@ import { createPilot, BOATS as BOAT_STATS } from './src/pilot.js';
 import { groveTrees, inGrove, GROVES } from './src/world/groves.js'; // the avocado and citrus rows
 import { medianGround, medianPlants } from './src/nature/medians.js'; // the divided roads' planted medians
 import { bankPlants } from './src/nature/banks.js'; // what holds the slopes beside the main roads
-import { createTowns, townYard, townDraw, townCol, townFar, townBlocks, townLook, townPlan, townSkips, townPlants, townRebuilt, townThings, townClears, townPaint, townLots, townStands, townPools, townCut, townDress, townMess, townKeeps, townFloored, townOwn, TOWNS } from './src/world/towns/index.js'; // each town's own houses, plants and landmarks, one file a town
+import { groundWatch } from './src/world/towns/settled.js'; import { createTowns, townGrade, townOpen, townYard, townDraw, townCol, townFar, townBlocks, townLook, townPlan, townSkips, townPlants, townRebuilt, townThings, townClears, townPaint, townLots, townDealers, townStands, townPools, townCut, townDress, townMess, townKeeps, townFloored, townOwn, TOWNS } from './src/world/towns/index.js'; // each town's own houses, plants and landmarks, one file a town
 import { createEntries } from './src/world/entries.js'; // a neighbourhood's name where its street leaves the main road; the avocado stall
 import { buildWaterworks, onWorks, inWorks } from './src/world/waterworks.js'; // the plant above the school: tanks, basins, the covered reservoir
 import { createContact } from './src/world/contact.js'; // the dark patch under cars and people
@@ -785,7 +786,7 @@ import { patchMirrors } from './src/rays.js'; import { createCascades, createSun
 import { createComposer, procSongs } from './src/audio/composer.js';
 import { createSfx2 } from './src/audio/sfx2.js';
 import { planShops, buildShops, shopRoles, PLAZA_CENTER } from './src/world/shops.js';
-import { createInteriors } from './src/world/interiors.js'; import { createErrands } from './src/world/errands.js'; import { createStaff } from './src/world/staff.js'; import { entryFor, entryHoles, entryKit, entryClear, enter, doorsNear } from './src/world/anydoor.js';
+import { createInteriors } from './src/world/interiors.js'; import { createErrands } from './src/world/errands.js'; import { createOutspots } from './src/world/outspots.js'; import { createStaff } from './src/world/staff.js'; import { entryFor, entryHoles, entryKit, entryClear, enter, doorsNear } from './src/world/anydoor.js';
 import { createRooms } from './src/world/rooms.js';
 import { buildClub } from './src/world/club.js'; // the Velvet Javelina, by the plaza's club strip: walk in (the shops' rooms are src/world/interiors.js)
 import { createPower } from './src/world/power.js';
@@ -837,7 +838,7 @@ const D = window.POWAY_DATA; for (const p of townLots()) D.areas.push([2, p]); /
 // the pools were found by their blue in the air photos, and so were blue-painted tennis courts: one inside a pitch is a court, not a hole in the ground
 if (D.pools && D.areas) { const A = D.areas.filter(a => a[0] === 3).map(a => { const p = a[1]; let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (let i = 0; i < p.length; i += 2) { x0 = Math.min(x0, p[i]); x1 = Math.max(x1, p[i]); z0 = Math.min(z0, p[i + 1]); z1 = Math.max(z1, p[i + 1]); } return { p, x0, z0, x1, z1 }; }), inP = (x, z, p) => { let n = false; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) if (p[i + 1] > z !== p[j + 1] > z && x < (p[j] - p[i]) * (z - p[i + 1]) / (p[j + 1] - p[i + 1]) + p[i]) n = !n; return n; };
   D.pools = D.pools.filter(q => !A.some(a => q[0] > a.x0 && q[0] < a.x1 && q[1] > a.z0 && q[1] < a.z1 && inP(q[0], q[1], a.p))); }
-for (const p of townPools()) (D.pools ||= []).push(p);
+if (D.pools) D.pools = D.pools.filter(p => !townDry(p[0], p[1])); for (const p of townPools()) (D.pools ||= []).push(p);
 if (D.pools) { const P = dedupePools(D.pools); if (P.dropped) { console.info('[pools]', P.dropped, 'traced twice (or a spa over its pool): the smaller of each dropped'); D.pools = P; } } // (src/world/pools.js)
 // K-12 schools (OpenStreetMap POIs): school zones get yellow crosswalks, SCHOOL signs and 25 mph "when children are present"
 const SCHOOLS = (D.pois || []).filter(p => p[1] === 'school' && /Elementary|Middle School|High School|Christian School|Saint/.test(p[0]) && !/Preschool/.test(p[0])).map(p => [p[2], p[3]]);
@@ -986,7 +987,7 @@ const ATM = GFX.atmos ? createAtmosphere(THREE, GFX.lite) : null; // height fog 
   const st = document.getElementById('verstamp'); if (st) st.innerHTML = `UPDATE ${VERSION.n}<small>${VERSION.name.toUpperCase()}</small>`;
   const col = document.querySelector('#menu .menu-col'); if (col) { const d = document.createElement('div'); d.className = 'menu-ver'; d.textContent = `Update ${VERSION.n} · ${VERSION.name}`; col.appendChild(d); }
 }
-const BASE_FOV = () => MY.fov; // 56 unless changed in Settings: a natural lens: the old 65 degrees shrank everything and bent the edges
+const BASE_FOV = () => MY.fov; // 50 unless changed in Settings: a natural lens, in which a house stands as tall as it does from the sidewalk: 65 shrank everything and bent the edges, 56 still made streets look like a model of themselves
 const camera = new THREE.PerspectiveCamera(BASE_FOV(), innerWidth / innerHeight, 0.5, 2600);
 const VOL_OFF = /[?&]vol=0\b/.test(location.search); // testing: the realistic look without the light in the air (?dbg=vol: the light in the air alone, ?dbg=ao: the occlusion)
 const POST = createPost(THREE, renderer, camera, postLevel(), { msaa: GFX.aa ? GFX.msaa ?? 4 : 0, lite: !!GFX.lite, ao: GFX.ao || 0, blur: /[?&]blur=0\b/.test(location.search) ? 0 : GFX.blur || 0, dof: /[?&]dof=0\b/.test(location.search) ? 0 : GFX.dof || 0,
@@ -1145,7 +1146,7 @@ function heightAt(x, z) { // ... and on the Poway High campus, its own ground (s
 }
 function ownFloor(x, z) { // a place with a floor or ground of its own instead of the town's: a garage, an open home, the school; else null
   if (GARS) { const f = GARS.floorAt(x, z); if (f !== null) return f; } if (HOMES && HOMES.open.length) { const f = HOMES.floorAt(x, z, HINT_Y); if (f !== null) return f; }
-  return PHS.groundAt(x, z);
+  return PHS.groundAt(x, z) ?? townDug(x, z, heightAt0);
 }
 function floorIn(x, z, y) { // the level floor somebody at height y stands on: a shop, the school's rooms, upper floors, stairs and stands, a gun shop, a range; else null
   return (INTERIORS ? INTERIORS.floorAt(x, z) : null) ?? PHS.floorAt(x, z, y) ?? (GSHOPS ? GSHOPS.floorAt(x, z) : null) ?? (RANGES ? RANGES.floorAt(x, z, y) : null);
@@ -2215,7 +2216,7 @@ function socalRegion(x, z, y) {
   if (lon > -116.93 || (y !== undefined && y > (typeof exag === 'function' ? exag(520) - HBASE : 1e9))) return 'back';
   return 'valley';
 }
-const pickW2 = list => { let t = 0; for (const [, w] of list) t += w; let r = Math.random() * t; for (const [k, w] of list) { r -= w; if (r <= 0) return k; } return list[0][0]; };
+const pickW2 = (list, rnd = Math.random) => { let t = 0; for (const [, w] of list) t += w; let r = rnd() * t; for (const [k, w] of list) { r -= w; if (r <= 0) return k; } return list[0][0]; };
 function binAdd(minx, minz, maxx, maxz, kind, idx) {
   for (let gx = Math.floor(minx / MB); gx <= Math.floor(maxx / MB); gx++) for (let gz = Math.floor(minz / MB); gz <= Math.floor(maxz / MB); gz++) {
     const k = ckey(gx, gz); let c = mapBins.get(k); if (!c) { c = { r: [], a: [] }; mapBins.set(k, c); } c[kind].push(idx);
@@ -3500,7 +3501,8 @@ function blastBuildings(x, z, R, by) {
   }
 }
 const ROOMS = createRooms({ THREE, wear: () => SURF && SURF.T.wear && SURF.T.wear.c, patina: () => PATINA, aniso: Math.min(8, renderer.capabilities.getMaxAnisotropy()), compile: g => renderer.compileAsync(g, camera, scene) }); // the rooms you walk into: what they're made of (src/world/rooms.js)
-const doorSound = (k, x, y, z) => { const v = volAt(x, z, 40); if (v < 0.05) return; if (k === 'gate') { tone(62, 2.3, 'sawtooth', 0.035 * v, 58); noise(2.3, 'bandpass', 420, 0.05 * v); noise(0.12, 'lowpass', 300, 0.22 * v, 2.3); } else if (k === 'switch') noise(0.02, 'highpass', 2600, 0.12 * v); else if (k === 'pick') { noise(0.018, 'highpass', 3800, 0.13 * v); noise(0.014, 'bandpass', 2300, 0.1 * v, 0.07 + Math.random() * 0.05); } else if (k === 'pry') { noise(0.09, 'bandpass', 760, 0.17 * v); noise(0.16, 'lowpass', 240, 0.2 * v, 0.03); tone(210 + Math.random() * 60, 0.16, 'sawtooth', 0.012 * v, 150); } else if (k === 'unlock') { noise(0.03, 'bandpass', 1500, 0.3 * v); noise(0.05, 'lowpass', 420, 0.34 * v, 0.035); } else { noise(0.05, 'highpass', 2400, 0.07 * v); noise(k === 'shut' ? 0.16 : 0.3, 'bandpass', k === 'shut' ? 190 : 520, (k === 'shut' ? 0.3 : 0.05) * v, 0.06); } };
+const doorSound = (k, x, y, z) => { const v = volAt(x, z, 40); if (v < 0.05) return; if (k === 'gate') { tone(62, 2.3, 'sawtooth', 0.035 * v, 58); noise(2.3, 'bandpass', 420, 0.05 * v); noise(0.12, 'lowpass', 300, 0.22 * v, 2.3); } else if (k === 'switch') noise(0.02, 'highpass', 2600, 0.12 * v); else if (k === 'curtain') { noise(0.55, 'highpass', 3000, 0.045 * v); noise(0.4, 'bandpass', 1300, 0.05 * v, 0.12); } // (rings along the rod, the cloth after them)
+  else if (k === 'pick') { noise(0.018, 'highpass', 3800, 0.13 * v); noise(0.014, 'bandpass', 2300, 0.1 * v, 0.07 + Math.random() * 0.05); } else if (k === 'pry') { noise(0.09, 'bandpass', 760, 0.17 * v); noise(0.16, 'lowpass', 240, 0.2 * v, 0.03); tone(210 + Math.random() * 60, 0.16, 'sawtooth', 0.012 * v, 150); } else if (k === 'unlock') { noise(0.03, 'bandpass', 1500, 0.3 * v); noise(0.05, 'lowpass', 420, 0.34 * v, 0.035); } else { noise(0.05, 'highpass', 2400, 0.07 * v); noise(k === 'shut' ? 0.16 : 0.3, 'bandpass', k === 'shut' ? 190 : 520, (k === 'shut' ? 0.3 : 0.05) * v, 0.06); } };
 let PLAZA = null, SHOP_PLAN = null, INTERIORS = null, ERRANDS = null, STAFF = null, HOMES = null, HOME_MAT = null; // the shopping centres' storefronts (src/world/shops.js), the one you walk up to opened (src/world/interiors.js)
 let CLUB = null; // the Velvet Javelina (src/world/club.js)
 let ENTRIES = null; // the neighbourhoods' names at their streets' mouths (src/world/entries.js)
@@ -4039,7 +4041,7 @@ async function plantNature() {
   if (ROADS && SURF) { const mp = medianPlants(ROADS.medians || [], 64000); for (const g of mp.low) SETPLANTS.push(g); for (const g of mp.trees) if (!ROADS.onAsphalt(g[1], g[2], 0.7)) GARDEN.push(g); console.info('[nature] medians', mp.low.length, 'plants', mp.trees.length, 'trees'); }
   for (const g of GARDEN) tileOf(g[1], g[2]).gardens.push(g);
   for (const g of groveTrees()) (tileOf(g.x, g.z).groves ||= []).push(g);
-  const setKey = bakeKey('setplants', D.roads.length, D.buildings.length, SETPLANTS.length, 'towns-2'), setWas = await bakeGet(setKey), setN = SETPLANTS.length; if (setWas) for (const p of setWas) SETPLANTS.push(p); else {
+  const setKey = bakeKey('setplants', D.roads.length, D.buildings.length, SETPLANTS.length, 'towns-3'), setWas = await bakeGet(setKey), setN = SETPLANTS.length; if (setWas) for (const p of setWas) SETPLANTS.push(p); else {
   if (ROADS) for (const b of bankPlants({ roads: D.roads, zones: REBUILT, side: ri => [ROADS.sw[ri] || 0, ROADS.trailSide ? ROADS.trailSide(ri) : 0], groundAt, homes: (x, z) => buildingsNear(x, z, 45).length > 0 })) SETPLANTS.push(b);
   townPlants(q => { for (const k in q) if (typeof q[k] === 'number') q[k] = k === 'x' || k === 'z' ? Math.round(q[k] * 100) / 100 : Math.round(q[k] * 1000) / 1000; SETPLANTS.push(q); }, { heightAt: groundAt, offLimits }); bakePut(setKey, SETPLANTS.slice(setN)); }
   for (const g of shoreStones(LAKE_LAND, (x, z, r) => !offLimits(x, z, r) && !buildingsNear(x, z, r + 2).length)) SETPLANTS.push(g); // granite along the lakes' banks
@@ -4194,7 +4196,7 @@ async function plantNature() {
     const gravelCard = await groundCard(THREE, gltfLoader, renderer).catch(() => null); // gravel, stones and twigs for the bare ground (phplants.js)
     const cards = await loadCards(THREE, undefined, { tall: tallCard, lawn: lawnCard, gravel: gravelCard }).catch(e => { console.warn('[nature] scanned grass cards', e); return null; });
     const before = new Set(scene.children);
-    const standAt = (x, z) => PHS.groundAt(x, z) ?? groundAt(x, z); NATURE.gc = new GroundCover(THREE, scene, NATURE.cover, standAt, NATURE.U, { quality: GRASS_Q, cards, mowAt: (x, z) => { if (onPaving(x, z) || (GARS && GARS.floorAt(x, z) !== null) || !NATURE.paint && (inParkingLot(x, z) || offLimits(x, z, -0.2))) return -0.3; /* (paint.js says it of lots and lanes; on low there is none, and grass stood on their asphalt) */ const h = houseAt(x, z); return h >= 2 ? 0.26 : h ? 0.55 : COAST_SHORT[biomeAt(x, z)] || 1; } }); // (short toward the sea)
+    const standAt = (x, z) => PHS.groundAt(x, z) ?? (LANDFORMS && LANDFORMS.at(x, z)) ?? groundAt(x, z); NATURE.gc = new GroundCover(THREE, scene, NATURE.cover, standAt, NATURE.U, { quality: GRASS_Q, cards, mowAt: (x, z) => { if (onPaving(x, z) || (GARS && GARS.floorAt(x, z) !== null) || !NATURE.paint && (inParkingLot(x, z) || offLimits(x, z, -0.2))) return -0.3; /* (paint.js says it of lots and lanes; on low there is none, and grass stood on their asphalt) */ const h = houseAt(x, z); return h >= 2 ? 0.26 : h ? 0.55 : Math.min(COAST_SHORT[biomeAt(x, z)] || 1, LANDFORMS ? LANDFORMS.mow(x, z) : 1); } }); // (short toward the sea)
     const gcNew = sceneSince(before); for (const m of gcNew) m.visible = false; await showCompiled(gcNew.map(m => (m.visible = true, m)));
     const C = NATURE.cover; setGroundLand(TX.ground, C.landTex, [C.x0, C.z0, C.sx, C.sz]); // lawns and dry gardens in the ground itself
     // the same for the outer world, tile by tile as their photos come in (src/nature/landcover.js): grass and brush everywhere, not only here
@@ -4211,9 +4213,19 @@ async function plantNature() {
       NATURE.gc.shared.uTrunk.value = S.trunks; await warmLoose(S.warmSet()); NATURE.skirts = S;
       if (GFX.id !== 'potato') NATURE.cliffs = createCliffField(THREE, { scene, bounds: PHOTO_R, ground: groundAt, sand: sandAt, ...cliffKit(), reach: LOD_NEAR, fine: (x, z) => offLimits(x, z, 45), // the steep ground's rock (src/world/cliffs.js), off the roads, walks, trails, houses and lots
         clear: (x, z) => offLimits(x, z, 0.3) || TOWN_CLEAR.at(x, z) || inParkingLot(x, z) || (ROADS.onTrail && ROADS.onTrail(x, z, 0.4)) || LAKE_LAND.dist(x, z) < 0.5 || buildingsNear(x, z, 3).length ? 0 : offLimits(x, z, 1.4) ? 1 : offLimits(x, z, 3) ? 2 : 12 });
+      const Q = {}, roadEdge = (x, z) => { if (!inCorePhoto(x, z)) return OUTER.ready ? OUTER.edgeAt(x, z) : null; const q = ROADS.query(x, z, Q); return q && ROADS.roads[q.road][1] <= 5 ? { d: q.d - ROADS.hw(q.road, q.s), t: ROADS.roads[q.road][1], curb: !!ROADS.curb[q.road], deck: !!(ROADS.spans && ROADS.spans[q.road] && ROADS.inSpan(q.road, q.s, 1)) } : null; };
+      if (GRASS_Q > 0) { // clods, crumbs, stones, straw and gophers' mounds on the bare ground, all over the map (src/nature/earth.js)
+        const SMO = (a, b, v) => { v = Math.max(0, Math.min(1, (v - a) / (b - a))); return v * v * (3 - 2 * v); }, sea = OUTER.seaLevel() + 0.4;
+        const stuff = (x, z, o, y) => { const c = LC.at(x, z), l = LC.landAt(x, z), lawn = Math.max(c ? c[0] / 255 : 0, l ? Math.max(l[1] / 255, l[3] > 150 ? l[0] / 255 : 0) : 0); if (lawn > 0.45 || y < sea || PHS.groundAt(x, z) !== null) return;
+          const core = inCorePhoto(x, z), e = ROADS ? roadEdge(x, z) : null; if (e && e.deck) return; if (e && !e.curb && e.d > -0.45 && e.d < 0) { o.s = 0.55 * SMO(-0.45, 0, e.d); return; } // (a few lie back over the asphalt)
+          if ((core ? offLimits(x, z, 0) || (!!ROADS && ROADS.inFillet(x, z)) : !!OUTER.onRoad(x, z)) || onPaving(x, z) || inParkingLot(x, z) || inPoolAt(x, z, 0.4) || LAKE_LAND.dist(x, z) < 0.3 || solidAt(x, z)) return;
+          const wild = c ? Math.min(1, Math.max(c[1], c[2], c[3]) / 40) : 0, yard = l ? l[0] / 255 : 0, dry = 1 - lawn / 0.45, b = biomeAt(x, z), sandy = b === 'beach' || b === 'dune' ? 0.05 : 1, tended = Math.max(yard, houseAt(x, z) ? 0.6 : 0);
+          o.e = dry * sandy * (wild * 0.95 + (1 - wild) * 0.5) * (1 - 0.7 * tended); o.s = dry * sandy * (0.45 + 0.35 * wild + 0.2 * tended); if (b === 'wash') o.s = 1.5; else if (LANDFORMS && wild > 0) o.s = Math.max(o.s, 1.9 * LANDFORMS.cobbles(x, z));
+          if (e && !e.curb && e.d < 3) { const v = 1 - SMO(0.7, 2.6, e.d); o.s = Math.max(o.s, sandy * 1.9 * v); o.e *= 1 - v; } }; // the strip of crushed rock beside a road with no curb
+        const E = createEarth({ THREE, scene, layers: TX.ground, heightAt: standAt, stuff, U: NATURE.U, q: GRASS_Q * (GRASS_Q < 0.6 ? 0.6 : 1) }); await warmLoose(E.layers.map(l => l.mesh)); NATURE.earth = E; }
       if (ROADS) { // dry grass, stones and litter along the roads that have no curb (src/world/verge.js)
-        const Q = {}, R = createRoadside({ THREE, scene, q: { low: 0.3, medium: 0.65 }[GFX.id] ?? 1, time: NATURE.U && NATURE.U.uTime, sand: sandAt, ground: standAt, open: (x, z) => !inParkingLot(x, z) && !(LAKE_LAND.dist(x, z) < 1) && !buildingsNear(x, z, 4).length,
-          edge: (x, z) => { if (!inCorePhoto(x, z)) return OUTER.ready ? OUTER.edgeAt(x, z) : null; const q = ROADS.query(x, z, Q); return q && ROADS.roads[q.road][1] <= 5 ? { d: q.d - ROADS.hw(q.road, q.s), t: ROADS.roads[q.road][1], curb: !!ROADS.curb[q.road], deck: !!(ROADS.spans && ROADS.spans[q.road] && ROADS.inSpan(q.road, q.s, 1)) } : null; } });
+        const R = createRoadside({ THREE, scene, q: { low: 0.3, medium: 0.65 }[GFX.id] ?? 1, time: NATURE.U && NATURE.U.uTime, sand: sandAt, ground: standAt, open: (x, z) => !inParkingLot(x, z) && !(LAKE_LAND.dist(x, z) < 1) && !buildingsNear(x, z, 4).length,
+          edge: roadEdge });
         await warmLoose(Object.values(R.kinds)); NATURE.roadside = R; }
       if (rockLib && GRASS_Q > 0) { const C = createScree(THREE, scene, V, { groundAt, reach: GRASS_Q > 0.7 ? 32 : 20, clear: (x, z, w) => !offLimits(x, z, w * 0.5) && !ROAD_FIT.inside(x, z) && !inParkingLot(x, z) }); if (C) { await warmLoose(C.meshes); NATURE.scree = C; } }
       // weeds in the seams of the streets, leaves in the gutters, fig and bougainvillea up the walls (src/nature/settle.js)
@@ -4645,7 +4657,7 @@ function* meshChunkSteps(ch, grp, out) { // one mesh per step (the outer tiles s
     const m = yield* ch[key].meshSteps(mat, sh, out.free); if (m) { m.name = 'chunk:' + key; /* (for the checks: tools/worldcheck) */ if (key === 'line' && mat.transparent) m.renderOrder = -1; /* (the paint before anything else you can see through) */ if (key[0] === 'r' && key[1] === 'o' && key !== 'road') { bld(m); ch[key] = null; yield; continue; } if (LOD_KEYS.has(key)) { m.userData.lod = LOD_FINE_KEYS.has(key) ? 2 : 1; lod.push(m); } grp.add(m); } ch[key] = null; yield;
   }
   for (const [gi, gb] of ch.apron) { const m = yield* gb.meshSteps(M.terrain[gi] || M.outer, false, out.free); if (m) { m.receiveShadow = true; m.name = 'apron'; grp.add(m); } } ch.apron = null; // (an outer tile dresses them in its own ground: src/world/outer.js)
-  if (SURF) for (const [key, mat] of [['lip', SURF.lip], ['trail', SURF.trail], ['path', SURF.path], ['verge', SURF.verge], ['wood', SURF.wood]]) { const m = yield* ch[key].meshSteps(mat, key !== 'trail' && key !== 'path' && key !== 'verge' && key !== 'lip', out.free); if (m) { m.name = 'chunk:' + key; m.receiveShadow = true; grp.add(m); } ch[key] = null; }
+  if (SURF) for (const [key, mat] of [['lip', SURF.lip], ['trail', SURF.trail], ['path', SURF.path], ['verge', SURF.verge], ['wood', SURF.wood]]) { const m = yield* ch[key].meshSteps(mat, key !== 'trail' && key !== 'path' && key !== 'verge' && key !== 'lip', out.free); if (m) { m.name = 'chunk:' + key; m.receiveShadow = true; if (key === 'verge') m.renderOrder = -0.9; /* (after the paint it lies over, before the stones on it: src/nature/earth.js) */ grp.add(m); } ch[key] = null; }
   for (const [gi, gb] of ch.roofGs) { const mat = M.terrain[gi]; bld(yield* gb.meshSteps(mat ? new THREE.MeshStandardMaterial({ map: mat.map, roughness: 0.95 }) : M.roofShingle, true, out.free)); }
   ch.wall = null; ch.roofGs = null;
 }
@@ -4761,7 +4773,7 @@ async function buildWorld(assets) {
     console.info('[shops]', SHOP_PLAN.bays.length, 'storefronts in', SHOP_PLAN.centres.length, 'centres,', SHOP_PLAN.bays.filter(b => !b.fill).length, 'of them mapped stores,', Math.round(performance.now() - t0), 'ms'); }
   await pause(); { const t0 = performance.now(); finishPads(); console.info('[pads]', PADS ? PADS.n : 0, 'terraces on graded lots: planned in', Math.round(PAD_MS), 'ms, added to the terrain in', Math.round(performance.now() - t0), 'ms'); POOL_GRID = null; }
   progress('Digging ' + (D.pools || []).length.toLocaleString() + ' pools…'); await tick();
-  { const PL = (D.pools || []).filter(p => !PHS.phsSkip(p[0], p[1])); for (const p of PL) addPool(p); setPoolHoles(THREE, [...PL, ...PHS.holes()]); } // PHS has its own ground and pool; the ground is cut out where each pool is
+  { const PL = (D.pools || []).filter(p => !PHS.phsSkip(p[0], p[1])); for (const p of PL) addPool(p); setPoolHoles(THREE, [...PL, ...PHS.holes(), ...townHoles()]); } // PHS has its own ground and pool; the ground is cut out where each pool is
   progress('Loading textures and models…'); await assets(); progress('Posting street signs…'); await tick();
   await fontsReady(); buildSignAtlas(); await SIGNKIT.T.wait(STREETS.faces); await buildEdgeWalls(); await buildSigns();
   try { WORKS = buildWaterworks({ THREE, scene, groundAt: heightAt, addPoly, onRoad: (x, z, m) => !!ROADS && ROADS.onRoad(x, z, m), merge: BGU.mergeGeometries }); } catch (e) { console.warn('waterworks:', e); }
@@ -4943,6 +4955,15 @@ function cullCore(dt) {
   for (const m of wide) if (m) m.visible = !far;
 }
 const PHOTO_R = photoRect();
+// the small shapes of the open land (src/world/landforms.js): where they may lie, and the land's own skin for them
+let LANDFORMS = null; function landforms() {
+  const mats = new Map(), core = (gi, m0) => { let m = mats.get(gi); if (!m) { m = m0.clone(); m.defines = { ...m0.defines, LAID: 1 }; m.onBeforeCompile = m0.onBeforeCompile; m.name = 'land:laid'; mats.set(gi, m); } return m; };
+  return createLandforms({ THREE, land: groundAt, changed: () => { if (NATURE.gc) NATURE.gc.redo(); }, town: (x, z) => inCorePhoto(x, z) ? offLimits(x, z, 45) : OUTER.onRoad(x, z, 45), ready: (x, z) => !!NATURE.land && !!NATURE.land.at(x, z) && (inCorePhoto(x, z, 30) || (!inCorePhoto(x, z, -30) && OUTER.ready && OUTER.builtAt(x, z))),
+    wild: (x, z) => { const c = NATURE.land.at(x, z), l = NATURE.land.landAt(x, z); if (!c || c[0] > 60 || (l && (l[0] > 60 || l[1] > 60))) return null; return { b: biomeAt(x, z), g: Math.min(1, Math.max(c[1], c[2], c[3]) / 80) }; },
+    free: (x, z, m) => (inCorePhoto(x, z) ? !offLimits(x, z, m + 4) && !(ROADS.onTrail && ROADS.onTrail(x, z, m)) && !ROADS.inFillet(x, z) : !!OUTER.tileAt(x, z) && !OUTER.onRoad(x, z, m + 4)) && !inParkingLot(x, z) && !(LAKE_LAND.dist(x, z) < m + 3) && !TOWN_CLEAR.at(x, z) && !PLANT_CLEAR.some(p => pip(x, z, p)) && !buildingsNear(x, z, m + 5).length && PHS.groundAt(x, z) === null && TOWNSIDE.laidAt(x, z) === null && groundAt(x, z) > OUTER.seaLevel() + 1,
+    skin: (x, z) => { if (inCorePhoto(x, z)) { const S = 4096, q = [0, 0]; aerPx(x, z, q); const gi = Math.floor(q[0] / S), gj = Math.floor(q[1] / S), m0 = M.terrain[gj * AER.ground.gnx + gi]; if (!m0) return null; const m = core(gj * AER.ground.gnx + gi, m0); return { uv: (a, b) => { aerPx(a, b, q); return [(q[0] - gi * S) / S, 1 - (q[1] - gj * S) / S]; }, put: g => { g.material = m; g.onBeforeRender = () => { if (m.map !== m0.map) m.map = m0.map; }; return null; } }; } // (its photo may come in later)
+      const t = OUTER.tileAt(x, z); if (!t || !t.mat || !t.terrains) return null; const T = OUTER.size || 2000; return { uv: (a, b) => [(a - t.x0) / T, 1 - (b - t.z0) / T], put: g => { g.material = t.mat; t.terrains.push(g); return () => { const k = t.terrains ? t.terrains.indexOf(g) : -1; if (k >= 0) t.terrains.splice(k, 1); }; } }; } });
+}
 function inCorePhoto(x, z, m = 0) { return x >= PHOTO_R[0] + m && x <= PHOTO_R[2] - m && z >= PHOTO_R[1] + m && z <= PHOTO_R[3] - m; }
 // ---- the road graph grows as tiles are built: nodes by their OpenStreetMap id, edges once each
 const outerNodes = new Map(), outerEdgeKeys = new Set();
@@ -5101,7 +5122,7 @@ const OUTER = createOuter({ budget: bgBudget,
   terrainMaterial: proc => { const m = new THREE.MeshStandardMaterial({ map: proc ? null : (M.outerHold || (M.outerHold = holdTex(0x8a8260))), roughness: 1 }); m.onBeforeCompile = groundPatch(TX.ground, { photoBias: 1.5, procedural: !!proc }); return m; }, // one shared stand-in until the photo's in
   loadPhoto: url => loadTex(url, true, false).then(t => { if (t) t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; return t; }),
   mapPhoto: (t, img) => { const i = groundImgs.findIndex(g => g.tile === t.k); if (i >= 0) groundImgs.splice(i, 1); if (img) groundImgs.splice(groundImgs[0] && groundImgs[0].tile === 'overview' ? 1 : 0, 0, { img, x0: t.x0, z0: t.z0, x1: t.x0 + 2000, z1: t.z0 + 2000, tile: t.k }); }, // over the overview, under the core's photos
-  coast: () => COAST, cutRoad: (n, p, t) => COAST && t >= 6 && COAST.wet(p) ? [] : townCut(n, p), // (footpaths mapped along a pier lie over the sea)
+  grade: townGrade, openAt: townOpen, coast: () => COAST, cutRoad: (n, p, t) => COAST && t >= 6 && COAST.wet(p) ? [] : townCut(n, p), // (footpaths mapped along a pier lie over the sea)
   seaLevel: () => exag(0) - HBASE, seaMat: () => M.sea || (M.sea = waterMat(0x1d4a66, 0.012, 0.35)),
 });
 OUTER.onBuilt = t => { outerSpots(t); if (NATURE.roadside) NATURE.roadside.reset(); if (STLIFE) STLIFE.PLAN.grow(); }; // (its streets' and houses' small things: src/world/streetplan.js)
@@ -5109,7 +5130,7 @@ OUTER.onBuilt = t => { outerSpots(t); if (NATURE.roadside) NATURE.roadside.reset
 // building; trees are solid and can be knocked down, like the core's
 // is (x, z) on ground a town has built on or paved? (its outlines, in 32 m bins)
 const TOWN_CLEAR = { M: null, at(x, z) { if (!this.M) { const M = this.M = new Map(); for (const q of townClears()) { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let i = 0; i < q.length; i += 2) { x0 = Math.min(x0, q[i]); x1 = Math.max(x1, q[i]); z0 = Math.min(z0, q[i + 1]); z1 = Math.max(z1, q[i + 1]); } for (let i = Math.floor(x0 / 32); i <= Math.floor(x1 / 32); i++) for (let j = Math.floor(z0 / 32); j <= Math.floor(z1 / 32); j++) { const k = i * 100003 + j; (M.get(k) || M.set(k, []).get(k)).push(q); } } } const c = this.M.get(Math.floor(x / 32) * 100003 + Math.floor(z / 32)); return !!c && c.some(q => pip(x, z, q)); } };
-const _slo = [0, 0];
+const _slo = [0, 0], CROWNS = { heightAt: (x, z) => groundAt(x, z), room: (x, z, far, over) => OUT_ROOM(x, z, far, Math.max(over, groundAt(x, z) + 2.2)) }, OUT_ROOM = roomIn({ polys, cgrid, ckey, CELL }); // the free room round a tree outside Poway (fitCrown); a bench or a low wall is no matter to a crown
 const SCRUB_TINT = { scruboak: [0.78, 0.74, 0.6], chapbig: [0.88, 0.8, 0.68], chap: [0.88, 0.8, 0.72], chamise: [0.95, 0.9, 0.84], sage: [1, 0.97, 0.93], any: [0.88, 0.82, 0.74] };
 function plantTile(t, img) {
   if (!NATURE.lib || !NATURE.veg) return null; // the species are still arriving: OUTER.plantAll() plants it once they're in
@@ -5132,11 +5153,11 @@ function plantTile(t, img) {
     const bt = BP ? BP.tint : [1, 1, 1];
     if (tree && nt < 5000) {
       const town = (dens.get(Math.floor(x / 125) * 100000 + Math.floor(z / 125)) || 0) >= 3, R = REGION_TREES[socalRegion(x, z, y)];
-      const E = town || !BP || !BP.trees.length ? [pickW2(town ? R.town : R.wildTree), 1] : pickE(BP.trees);
+      const E = town || !BP || !BP.trees.length ? [pickW2(town ? R.town : R.wildTree, RN), 1] : pickE(BP.trees);
       const sp = resolveSpecies(NATURE.lib, E[0]) || (town ? 'olive' : 'oak'), lib = NATURE.lib.species.get(sp); if (!lib || !lib.variants || !lib.variants.length) continue;
-      const vi = Math.floor(RN() * lib.variants.length), V = lib.variants[vi], th = (!town && E[2]) || TREE_H[sp] || [6, 10];
-      const s2 = sp.startsWith('palm') ? palmScale(sp, V, RN) : rnd(th[0], th[1]) / Math.max(0.5, V.height), tint = [rnd(0.85, 1.05) * bt[0], rnd(0.9, 1.08) * bt[1], rnd(0.85, 1) * bt[2]];
-      if (!veg.add(sp, x, y, z, rnd(0, TAU), s2, vi, tint)) continue; if (th[1] < 4) { nt++; continue; } // (a tall shrub of the scrub: brush to push through, no trunk to hit)
+      const vi = Math.floor(RN() * lib.variants.length), V = lib.variants[vi], th = (!town && E[2]) || TREE_H[sp] || [6, 10],
+        s0 = sp.startsWith('palm') ? palmScale(sp, V, RN) : rnd(th[0], th[1]) / Math.max(0.5, V.height), tint = [rnd(0.85, 1.05) * bt[0], rnd(0.9, 1.08) * bt[1], rnd(0.85, 1) * bt[2]], turn = rnd(0, TAU), s2 = fitCrown(CROWNS, sp, V, x, z, s0); // (no crown through a roof or a wall: it grows as wide as the room it has, or not at all)
+      if (!s2 || !veg.add(sp, x, y, z, turn, s2, vi, tint)) continue; if (th[1] < 4) { nt++; continue; } // (a tall shrub of the scrub: brush to push through, no trunk to hit)
       const pr = { kind: 'tree', x, z, veg: [sp, veg.n(sp) - 1], vegObj: veg, alive: true }; addProp(pr); kit.props.push(pr); nt++;
     } else if (brush && ns < 7000) {
       const E = BP && BP.brush.length ? pickE(BP.brush) : ['scruboak', 1], sp = resolveSpecies(NATURE.lib, E[0]) || 'scruboak', lib = NATURE.lib.species.get(sp); if (!lib || !lib.variants || !lib.variants.length) continue;
@@ -5145,8 +5166,8 @@ function plantTile(t, img) {
     }
   }
   for (const g of SETPLANTS) { if (g.x < t.x0 || g.x >= t.x0 + 2000 || g.z < t.z0 || g.z >= t.z0 + 2000 || inCorePhoto(g.x, g.z)) continue; // what the towns planted in a certain place
-    const sp = resolveSpecies(NATURE.lib, g.sp), lib = sp && NATURE.lib.species.get(sp); if (!lib || !lib.variants || !lib.variants.length) continue; const vi = Math.floor(RN() * lib.variants.length), V = lib.variants[vi], s2 = g.by === 'w' ? g.s / Math.max(0.3, V.width) : g.s / Math.max(0.3, V.height);
-    if (!veg.add(sp, g.x, groundAt(g.x, g.z), g.z, rnd(0, TAU), s2, vi, [rnd(0.92, 1.04), rnd(0.94, 1.05), rnd(0.9, 1)])) continue;
+    const sp = resolveSpecies(NATURE.lib, g.sp), lib = sp && NATURE.lib.species.get(sp); if (!lib || !lib.variants || !lib.variants.length) continue; const v0 = Math.floor(RN() * lib.variants.length), vi = g.v >= 0 ? g.v % lib.variants.length : v0, V = lib.variants[vi], s1 = g.by === 'w' ? g.s / Math.max(0.3, V.width) : g.s / Math.max(0.3, V.height), s2 = g.med ? s1 : fitCrown(CROWNS, sp, V, g.x, g.z, s1), turn = rnd(0, TAU), tint = [rnd(0.92, 1.04), rnd(0.94, 1.05), rnd(0.9, 1)]; // (med: sized and turned to its place already; v, a, t: which one of its kind, how it stands, its colour, as in Poway)
+    if (!s2 || !veg.add(sp, g.x, groundAt(g.x, g.z), g.z, g.a ?? turn, s2, vi, g.t || tint)) continue;
     if (g.s > 3.5 && TREE_H[sp] && sp !== 'scruboak') { const pr = { kind: 'tree', x: g.x, z: g.z, veg: [sp, veg.n(sp) - 1], vegObj: veg, alive: true }; addProp(pr); kit.props.push(pr); } }
   if (t.rs && t.rs.medians && GFX.id !== 'potato') { // the islands of its divided streets: dry gardens like the middle's, with the trees the region plants
     const inT = (x, z) => x >= t.x0 && x < t.x0 + 2000 && z >= t.z0 && z < t.z0 + 2000 && !inCorePhoto(x, z), mp = medianPlants(t.rs.medians.filter(m => m.L && m.gap), 5000, (x, z, h) => { const L = REGION_TREES[socalRegion(x, z, groundAt(x, z))].town; let q = h * L.reduce((s, e) => s + e[1], 0); for (const [k, w] of L) if ((q -= w) < 0) return k; return L[0][0]; });
@@ -5291,7 +5312,7 @@ function drawFrame() {
   if (FRESH.length) forceFresh();
   // what grows round you, by where the camera ended up this frame: only the grass and the near plants in the picture
   const now = performance.now(), dt = Math.min(0.1, (now - VEG_T.at) / 1000); VEG_T.at = now;
-  if (ERO_CLIP) { aerPx(camera.position.x, camera.position.z, _tmpA); ERO_CLIP.update(_tmpA[0] / CELLPX, _tmpA[1] / CELLPX); } if (NATURE.gc) NATURE.gc.view(camera); if (NATURE.brush) NATURE.brush.view(camera); if (NATURE.veg) NATURE.veg.follow(0, camera); OUTER.vegNear(dt, camera); PROF.mark('nearVeg');
+  if (ERO_CLIP) { aerPx(camera.position.x, camera.position.z, _tmpA); ERO_CLIP.update(_tmpA[0] / CELLPX, _tmpA[1] / CELLPX); } if (NATURE.gc) NATURE.gc.view(camera); if (NATURE.earth) NATURE.earth.view(camera); if (NATURE.brush) NATURE.brush.view(camera); if (NATURE.veg) NATURE.veg.follow(0, camera); OUTER.vegNear(dt, camera); PROF.mark('nearVeg');
   CONTACT ||= createContact({ THREE, scene, strong: GFX.lite }); if (POST.R) { CONTACT.sun.copy(POST.R.sun.dir); CONTACT.k = POST.R.sun.k * (1 - weather.cloud * 0.8); } ON_FOOT[0] = player.inCar || player.ride || FLY.craft ? null : player; CONTACT.update(camera.position, vehicles, peds, groundAt, ON_FOOT);
   if (POST.R && POST.R.blur.on) { const B = POST.R.blur, near = (p, r) => (p.x - camera.position.x) ** 2 + (p.z - camera.position.z) ** 2 < r * r; // what moves by itself stays sharp (or streaks by its own way)
     if (!player.inCar) B.of(player, player.pos.x, player.pos.y + 0.95, player.pos.z, 1.25, player.pos.y + 0.03); for (const v of vehicles) if (v === player.inCar || (!v.parked && Math.abs(v.speed) > 1 && near(v.pos, 70))) B.of(v, v.pos.x, v.pos.y + 0.8, v.pos.z, 2.7, v.pos.y + 0.12); }
@@ -7403,7 +7424,7 @@ const ARRIVE = createArrival({ cover: { show: (t, o) => OPEN.show(t, o), hide: (
   look: () => { const w = splitSkin(SHELL.profile.skin || '').avatar; return w && HUMANS.ready && !RESERVED.has(w) && player.rig.avatar !== w ? wearSkin(SHELL.profile.skin) : null; }, // your own look, when it wasn't in at load
   leaving: mode => { if (running) persist(); keys.clear(); mouseDown = rightDown = false; planT = 0; if (mode === 'online') { resetWorld(); homeHp = 100; } }, // the game under way keeps its place; what the room says from here on is about the new one
   view: k => { // the camera comes in behind you: a little back and up at first. It lets go of whatever you move yourself
-    const d = CALM.matches ? 6.5 : lerp(9, 6.5, k), p = CALM.matches ? 0.12 : lerp(0.26, 0.12, k);
+    const d = CALM.matches ? 6.5 : lerp(9, 6.5, k), p = CALM.matches ? CAMFOOT.rest : lerp(0.2, CAMFOOT.rest, k);
     if (!k) { camera.fov = BASE_FOV(); camera.updateProjectionMatrix(); } else if (player.inCar) return;
     if (!k || cam.dist === AVIEW.dist) cam.dist = d; if (!k || cam.pitch === AVIEW.pitch) cam.pitch = p; AVIEW.dist = d; AVIEW.pitch = p;
   } });
@@ -7416,7 +7437,7 @@ function placeAt(sp) {
   MYCAR.v = null;
   if (sp.car && sp.car.tommy) for (const v of vehicles.slice()) if (v.tommy) v.remove();
   sp = offStreet(sp);
-  player.pos.set(sp.x, heightAt(sp.x, sp.z), sp.z); player.pos.y = playerGround(sp.x, sp.z); player.rotY = sp.rot; cam.yaw = sp.rot + Math.PI; cam.pitch = 0.12; player.air = 0; player.vy = 0; player.fling = null;
+  player.pos.set(sp.x, heightAt(sp.x, sp.z), sp.z); player.pos.y = playerGround(sp.x, sp.z); player.rotY = sp.rot; cam.yaw = sp.rot + Math.PI; cam.pitch = CAMFOOT.rest; player.air = 0; player.vy = 0; player.fling = null;
   if (sp.x > B.minx && sp.x < B.maxx && sp.z > B.minz && sp.z < B.maxz && !areaBuilt(sp.x, sp.z, 220)) COVER.until(buildLazyNear(sp.x, sp.z, 260)); // the streets round you first (pinned start spots are built already)
   const car = sp.car; if (car && CAR[car.type]) {
   const c = curbBeside(sp, 7) || { x: sp.x + Math.cos(sp.rot) * 3.5, z: sp.z - Math.sin(sp.rot) * 3.5, rot: sp.rot };
@@ -7593,7 +7614,9 @@ function updateJob(dt) {
 // ============================================================ input
 const keys = new Set(); let aimLock = false, scope = 0, emote = null, emoteT = 0; // Q aim lock, Z scope zoom, B emote (laptop-friendly)
 let mouseDown = false, rightDown = false, locked = false, running = false, paused = false, lockAskT = 0;
-const cam = { yaw: Math.PI, pitch: 0.28, dist: 6.5, lastMouse: -10 };
+const cam = { yaw: Math.PI, pitch: CAMFOOT.rest, dist: 6.5, lastMouse: -10, view: 0, go: 0, roll: 0, was: 0, acc: 0, slope: 0, y: 0 }; // view: 0 over the shoulder, 1 through your own eyes, 2 further back (V)
+const VIEWS = ['Over the shoulder', 'Through your own eyes', 'Further back'], UPMOST = -1.1; try { cam.view = [0, 1, 2].indexOf(+localStorage.getItem('pw-auto-online-view')) | 0; if (cam.view < 0) cam.view = 0; } catch (e) { }
+function nextView() { cam.view = (cam.view + 1) % 3; try { localStorage.setItem('pw-auto-online-view', cam.view); } catch (e) { } notify(VIEWS[cam.view], '', 1500); }
 addEventListener('keydown', e => {
   if (!running || ARRIVE.held || SHELL.isChatOpen() || !$('menu').hidden || !$('namebox').hidden) return;
   if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && e.code !== 'Escape') return; // typing in a box (the dealer's search) isn't playing
@@ -7639,6 +7662,7 @@ addEventListener('keydown', e => {
       }
     }
   }
+  if (e.code === 'KeyO' && !player.inCar && !player.dead) dropBall();
   if (e.code === 'KeyJ' && !online) startJob();
   if (e.code === 'KeyH' && player.inCar) honk();
   if (e.code === 'KeyR' && (!BUILDER || !BUILDER.active)) { if (!player.inCar && !player.ride && player.weapon > 0 && gunSpec(WEAPONS[player.weapon])) reloadGun(); else radioNext(); } // a gun in your hands: reload it; else the radio
@@ -7657,7 +7681,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyY' && (SKY.lock || !online)) { const k = WEATHER_ORDER[(WEATHER_ORDER.indexOf(weather.key) + 1) % WEATHER_ORDER.length]; if (SKY.lock || SKY.freeze) { SKY.weather = k; saveSky(); } setWeather(k); }
   if (e.code === 'KeyT' && SKY.lock) { SKY.hour = (SKY.hour + 1) % 24; saveSky(); }
   else if (e.code === 'KeyT' && !online) { if (e.shiftKey) clock.addDays(1); else { hour += 1; if (hour >= 24) { hour -= 24; clock.addDays(1); } } }
-  if (e.code === 'KeyV') { voices = !voices; notify('Voices ' + (voices ? 'on' : 'off'), '', 1500); if (!voices && window.speechSynthesis) speechSynthesis.cancel(); }
+  if (e.code === 'KeyV' && !e.shiftKey && !e.repeat) nextView(); if (e.code === 'KeyV' && e.shiftKey) { voices = !voices; notify('Voices ' + (voices ? 'on' : 'off'), '', 1500); if (!voices && window.speechSynthesis) speechSynthesis.cancel(); }
 });
 addEventListener('keyup', e => {
   keys.delete(e.code); if (e.code === 'KeyL') SHELL.showPlayers(false);
@@ -7694,7 +7718,7 @@ addEventListener('mousemove', e => {
   if (WHEEL.open) { const W = WHEEL.cur(); if (document.pointerLockElement) W.move(e.movementX, e.movementY); else W.hover(e.clientX, e.clientY); return; }
   if (!running || paused || mapOpen || travelOpen || ARRIVE.held) return;
   const s = (player.aiming ? 0.0016 * [1, 0.6, Math.min(0.45, camera.fov / 48)][scope] * MY.aim : 0.0026) * MY.sens;
-  cam.yaw -= e.movementX * s; cam.pitch = clamp(cam.pitch + (MY.flip ? -s : s) * e.movementY, -0.35, 1.25); cam.lastMouse = simTime;
+  cam.yaw -= e.movementX * s; cam.pitch = clamp(cam.pitch + (MY.flip ? -s : s) * e.movementY, UPMOST, 1.25); cam.lastMouse = simTime;
 });
 document.addEventListener('pointerlockchange', () => {
   const was = locked; locked = document.pointerLockElement === cv;
@@ -8101,7 +8125,7 @@ function wallNormal(o, d, t) {
   return new THREE.Vector3(-d.x, 0, -d.z).normalize();
 }
 // how high the water stands over a point of the ground, or null
-function waterOver(x, z, y) { for (const lk of LAKES) if (lk.y > y && x >= lk.bb[0] && x <= lk.bb[2] && z >= lk.bb[1] && z <= lk.bb[3] && pip(x, z, lk.p)) return lk.y; const s = WATER && OUTER.ready && !inCorePhoto(x, z) ? OUTER.seaLevel() : null; return s !== null && y < s - 0.05 ? s : null; }
+function waterOver(x, z, y) { const own = townWet(x, z); if (own !== null) return own > y ? own : null; for (const lk of LAKES) if (lk.y > y && x >= lk.bb[0] && x <= lk.bb[2] && z >= lk.bb[1] && z <= lk.bb[3] && pip(x, z, lk.p)) return lk.y; const s = WATER && OUTER.ready && !inCorePhoto(x, z) ? OUTER.seaLevel() : null; return s !== null && y < s - 0.05 ? s : null; }
 // what a wall there is made of (src/guns/strike.js matter): a trunk or a stone, a fence, a building's own wall, the room's walls and what stands in it
 const HEARD = { wall: ['stone', 0.4, 0.07], block: ['stone', 0.4, 0.1], tile: ['stone', 0.4, 0.08], stone: ['stone', 0.45, 0.22], plaster: ['paper', 0.8], wood: ['wood', 0.5], bark: ['wood', 0.55], vinyl: ['clay', 0.3], glass: ['glassy', 0.5], lamp: ['glassy', 0.4], card: ['paper', 0.7], metal: ['metal', 0.45], rubber: ['dirt', 0.45], plastic: ['clay', 0.3] }; // each one's sound, how loud, how often it sings off
 const ROOMSTUFF = { gun: ['tile', 'plaster', 'plaster'], range: ['block', 'wood', 'block'], home: ['wood', 'plaster', 'plaster'], school: ['tile', 'plaster', 'block'], shop: ['tile', 'plaster', 'plaster'], town: ['tile', 'plaster', 'plaster'], arch: ['tile', 'plaster', 'plaster'], garage: ['block', 'wood', 'plaster'] }; // floor, ceiling, walls
@@ -8187,7 +8211,7 @@ function updateGun(dt) {
   const spinning = G && G.spin && mouseDown && !player.dead && (player.arsenal[w.id] | 0) > 0 && !GAMES.noShoot(); if (spinning && !GUN.down && S2) S2.clip('spin', 0.5); GUN.down = !!spinning; GUN.spin = clamp(GUN.spin + (spinning ? dt / G.spin : -dt / 1.4), 0, 1);
   GUN.cyc += dt; { const live = G && m && m.visible, U = live ? m.userData : null, R = GUN.rel && !GUN.rel.clear ? GUN.rel : null, T = G ? tuneOf(w) : null;
     ACT.step(dt, { G, T, U, cyc: GUN.cyc, dry: GUN.dryCyc, R, rounds: G ? inMag(w) : 1, down: mouseDown && !player.dead, aiming: player.aiming, still: clamp(1 - player.speed / 5, 0, 1), low: player.crouch, cd: w.cd });
-    const V = ACT.view; if (Math.abs(V.up) + Math.abs(V.side) > 1e-7) { cam.pitch = clamp(cam.pitch - V.up, -0.35, 1.25); cam.yaw += V.side; } if (G) player.rig.recoil = ACT.arm;
+    const V = ACT.view; if (Math.abs(V.up) + Math.abs(V.side) > 1e-7) { cam.pitch = clamp(cam.pitch - V.up, UPMOST, 1.25); cam.yaw += V.side; } if (G) player.rig.recoil = ACT.arm;
     if (U) { if (U.barrels) U.barrels.rotation.z += GUN.spin * 34 * dt;
       if (U.mag && (w.id === 'rpg' || w.id === 'gl')) { const k = R ? R.t / R.dur : 1, out = k < 0.14 ? 0 : k < 0.26 ? (k - 0.14) / 0.12 : k < 0.44 ? 1 : k < 0.56 ? 1 - (k - 0.44) / 0.12 : 0; if (w.id === 'rpg') { U.mag.visible = R ? k > 0.44 : inMag(w) > 0; U.mag.position.z = out * 0.35; } else { U.mag.visible = out < 1; U.mag.position.y = -out * 0.13; } }
       if (U.laser) U.laser.visible = player.aiming || mouseDown; if (U.material) { const h = Math.max(0, GFXG.heat - 0.9) * 1.1, u = U.material.userData.u; u.uHot.value = h; if (u.uFoul && KEEP) u.uFoul.value = KEEP.dirt(w.id); } GFXG.barrelSmoke(m.localToWorld(_gunp.copy(U.muzzle)), dt, U.device); } }
@@ -8209,7 +8233,12 @@ function launchProjectile(kind, from, dir) {
   if (S2) S2.gun({ rocket: 'rocket', gl: 'gl' }[kind] || 'grenade', 1); else sfx.gun(kind === 'rocket' ? 1.3 : 0.5);
 }
 function detonateStickies() { if (LOB.detonate()) tone(880, 0.06, 'square', 0.25); }
-function updateProjectiles(dt) { LOB.update(dt); SOOT.update(dt); }
+function updateProjectiles(dt) { LOB.update(dt); SOOT.update(dt); if (BALLS && BALLS.list.length) kickBalls(dt); }
+// a soccer ball (O): held by what holds your own body, src/world/ball.js
+let BALLS = null; const _bv = { x: 0, y: 0, z: 0, vx: 0, vz: 0 }, BALLW = { floor: (x, z, y) => bodyAt(x, z, y, true), wall: (p, r, y) => collideCircle(p, r, true, y, 0.02), soft: (x, z) => floorIn(x, z, HINT_Y) !== null || ROADS && ROADS.onRoad(x, z, 0.5) || onPaved(x, z, 0) || inParkingLot(x, z) ? 0 : 1, water: (x, z) => waterOver(x, z, -1e8), road: (x, z) => !!ROADS && midStreet(ROADS, x, z) };
+function dropBall() { BALLS ||= createBalls({ THREE, scene, W: BALLW, sound: (v, b) => { if (S2) S2.clip('dirt', v, Math.hypot(b.x - camera.position.x, b.z - camera.position.z)); } }); const p = player.pos, s = Math.sin(player.rotY), c = Math.cos(player.rotY); BALLS.drop(p.x + s * 0.75, p.y + 1.25, p.z + c * 0.75, s * 0.7, 0.4, c * 0.7); }
+function kickBalls(dt) { const v = player.inCar, on = [], f = v ? null : _bv, p = player.pos; if (f) { const k = 1 / Math.max(dt, 1e-3), was = Math.hypot(p.x - f.x, p.z - f.z) < 1; f.vx = was ? (p.x - f.x) * k : 0; f.vz = was ? (p.z - f.z) * k : 0; f.x = p.x; f.y = p.y; f.z = p.z; }
+  for (const c of vehicles) if (BALLS.list.some(b => Math.abs(b.x - c.pos.x) < 6 && Math.abs(b.z - c.pos.z) < 6)) { const q = carCircles(c); for (const k of [0, 2]) on.push({ x: q[k], z: q[k + 1], r: c.spec.W / 2, y: c.pos.y - 0.2, h: 1.5, vx: c.vel ? c.vel.x : 0, vz: c.vel ? c.vel.y : 0 }); } BALLS.update(dt, f, on); }
 // ---- the blast: throws cars and people, wrecks what's close, scorches the ground
 function explosionAt(x, y, z, R, by) {
   if (NATURE.fauna) NATURE.fauna.startle(x, z, 160);
@@ -8349,7 +8378,7 @@ function setupCarDealers() {
   if (SALES) return;
   SALES = createDealers({
     THREE, scene, CAR, TUNE, buildCar, carBase, boatModel, boatKinds: () => Object.keys(BOAT_STATS),
-    sfCars: () => SF.cars, sfGet: id => SF.get(id), sfLoad: id => SF.load(id), sfReady: SF.ready, releaseCar: m => { if (m && m.model && m.model.startsWith('sf-')) SF.drop(m.model.slice(3)); }, at: () => worldReady ? player.pos : null, ll, site: garageSite, heightAt, addPoly, canvasTex, water: lakeShore, clearPlants,
+    sfCars: () => SF.cars, sfGet: id => SF.get(id), sfLoad: id => SF.load(id), sfReady: SF.ready, releaseCar: m => { if (m && m.model && m.model.startsWith('sf-')) SF.drop(m.model.slice(3)); }, at: () => worldReady ? player.pos : null, ll, lots: townDealers, site: garageSite, heightAt, addPoly, canvasTex, water: lakeShore, clearPlants,
     addInteract: o => addInteract({ ...o, when: () => !player.inCar && !FLY.craft }),
     person(x, z, rot) { const rig = buildRig({ kind: 'civ', skin: '#c58c5c', shirt: '#f4f4f2', pants: '#22252b', hair: '#2a1d14' }); rig.g.position.set(x, heightAt(x, z), z); rig.g.rotation.y = rot; scene.add(rig.g); collideCircle({ x, z }, 0.5); return rig; },
     money: () => save.money, spend: n => { save.money -= n; persist(); }, notify, sfx,
@@ -8523,7 +8552,7 @@ function updateHold() {
   const H = worldHold; if (!H) return;
   const v = player.inCar, y = heightAt(H.x, H.z) + 2, b = OUTER.building, at = OUTER.preps.length + '|' + (b && b.k + b.work) + '|' + lazyQueue.length; if (at !== H.seen) { H.seen = at; H.at = performance.now(); }
   if (v) { v.pos.set(H.x, y, H.z); v.vel.set(0, 0); player.pos.copy(v.pos); } else { player.pos.set(H.x, y, H.z); player.air = 0; }
-  if (OUTER.builtAt(H.x, H.z) && areaBuilt(H.x, H.z, 150)) { worldHold = null; COVER.hide(); H.then(); }
+  if (OUTER.builtAt(H.x, H.z) && areaBuilt(H.x, H.z, 150) && (!TOWNSIDE || TOWNSIDE.up(H.x, H.z, 120) || performance.now() - (H.land ||= performance.now()) > 5000)) { worldHold = null; COVER.hide(); H.then(); } // (and what stands right there: it is set down once the ground is)
   else if (performance.now() - H.at > (OUTER.building || OUTER.preps.length || lazyJob ? HOLD_MAX : HOLD_MS)) {
     worldHold = null; COVER.hide(); player.pos.set(...H.from); player.air = 0; if (v) { v.pos.set(...H.from); settleCar(v); player.pos.copy(v.pos); }
     notify('That part of the map isn’t loading. You’re back where you were.', 'red', 5000);
@@ -8544,9 +8573,10 @@ function initExtras() {
   setupDealer(); setupTravel(); setupGarage(); setupCarDealers(); initRegionBanner();
   try { if (SHOP_PLAN) PLAZA = buildShops({ THREE, scene, PLAN: SHOP_PLAN, heightAt, things: b => { if (STLIFE) STLIFE.PLAN.store(b); else STLIFE_Q.push(b); }, addInteract, notify, sfx, hour: () => hour, inCar: () => player.inCar, kit: () => SIGNKIT, brandKey: brandKeyOf, flat: GFX.id === 'potato' || GFX.id === 'low', post: C => { const q = signPlot(C.x, C.z, 170); if (q) { const a = q.fz * 1.7, b = -q.fx * 1.7, c = q.fx * 0.3, d = q.fz * 0.3; addPoly([q.x - a - c, q.z - b - d, q.x + a - c, q.z + b - d, q.x + a + c, q.z + b + d, q.x - a + c, q.z - b + d], q.y - 0.5, q.y + 2.4); } return q; }, interiorOpen: s => !!INTERIORS && INTERIORS.isOpen(s), lamps: () => LFIELD });
     if (PLAZA) INTERIORS = createInteriors({ THREE, scene, ROOMS, SHOPS: PLAZA, heightAt, addPoly, polys, poly: B => polys[B.poly], plantsAside, more: doorsNear, block: k => theKit().geo(k), mat: () => HOME_MAT ||= blockMaterial({ value: SURF.T.wear.c }, SURF.U.uNight, LAMPS && LAMPS.U.uLampT), sound: doorSound }); 
-    if (INTERIORS) STAFF = createStaff({ scene, open: () => INTERIORS.open, within: (R, x, z) => INTERIORS.roomAt(x, z) === R, here: R => ERRANDS.staffed(R), robbing: () => ERRANDS.robbing, drop: freeHuman, figure: () => { const r = HUMANS.ready && buildRig({ kind: 'civ' }); return r && r.human ? r : null; },
+    if (INTERIORS) STAFF = createStaff({ scene, open: () => TOWNSIDE ? [...INTERIORS.open, ...TOWNSIDE.tended] : INTERIORS.open, within: (R, x, z) => INTERIORS.roomAt(x, z) === R || !!TOWNSIDE && TOWNSIDE.roomAt(x, z, player.pos.y) === R, here: R => ERRANDS.staffed(R), robbing: () => ERRANDS.robbing, drop: freeHuman, figure: () => { const r = HUMANS.ready && buildRig({ kind: 'civ' }); return r && r.human ? r : null; },
       clerk: { THREE, say, glance, hour: () => hour, anim: (r, sp, dt, mode) => animHuman(r, sp, dt, mode), call: (D, kind) => { if (kind === 'threat') crime('assault', player.pos.x, player.pos.z, 1); notify(`${D.name || 'Somebody in there'} has called the Sheriff.`, 'red', 3600); } } });
-    if (INTERIORS) ERRANDS = createErrands({ refuses: R => STAFF.refuses(R), rooms: () => [INTERIORS, HOMES], car: () => { const v = MYCAR.v; return v && !v.dead && hyp(v.pos.x - player.pos.x, v.pos.z - player.pos.z) < 45 ? v : null; }, player, save, now: () => simTime, hour: () => hour, day: () => clock.date, police, crime: (k, x, z, s) => { crime(k, x, z, s); const c = ERRANDS && ERRANDS.at, R = k === 'burglary' && HOMES && c && /drawers|bench/.test(c.what) ? HOMES.roomAt(player.pos.x, player.pos.z, player.pos.y) : null; if (R) homeFound(R); }, ease: easeWanted, notify, sfx, persist, addInteract, isOpen: s => PLAZA.isOpen(s), job: () => job, startJob, mayHire: () => !online && COMPANIONS.length < 3 + skill('leader'), hire: (role, x, z) => { const p = new Ped(x, z); peds.push(p); SOCIAL.recruitCompanion(p, role); },
+    const OUTSPOTS = createOutspots({ fore: () => FORE ? FORE.list : [], stores: () => PLAZA ? PLAZA.stores : [], inside: (x, z) => !!INTERIORS.roomAt(x, z) }); // pumps, cash and soda machines
+    if (INTERIORS) ERRANDS = createErrands({ refuses: R => STAFF.refuses(R), rooms: () => [INTERIORS, HOMES, TOWNSIDE, TOWNSIDE && TOWNSIDE.out, OUTSPOTS], car: () => { const v = MYCAR.v; return v && !v.dead && hyp(v.pos.x - player.pos.x, v.pos.z - player.pos.z) < 45 ? v : null; }, player, save, now: () => simTime, hour: () => hour, day: () => clock.date, police, crime: (k, x, z, s) => { crime(k, x, z, s); const c = ERRANDS && ERRANDS.at, R = k === 'burglary' && HOMES && c && /drawers|bench/.test(c.what) ? HOMES.roomAt(player.pos.x, player.pos.z, player.pos.y) : null; if (R) homeFound(R); }, ease: easeWanted, notify, sfx, persist, addInteract, isOpen: s => PLAZA.isOpen(s), job: () => job, startJob, mayHire: () => !online && COMPANIONS.length < 3 + skill('leader'), hire: (role, x, z) => { const p = new Ped(x, z); peds.push(p); SOCIAL.recruitCompanion(p, role); },
       sleep: () => { if (online) return false; if (hour >= 7) clock.addDays(1); hour = 7; return true; }, mayRob: () => player.weapon > 0 && (!!online || isUnlocked('crime:stickup')) }); } catch (e) { console.warn('shops:', e); }
   try { CLUB = buildClub({ THREE, scene, heightAt, addPoly: (flat, base, top) => { addPoly(flat, base, top); return polys.length - 1; }, ensureAvatar, makeHuman, animHuman, notify }); } catch (e) { console.warn('club:', e); }
   ACH.initAchievements({ save, persist, bus, sfx, probe: () => {
@@ -9141,7 +9171,7 @@ function updatePlayer(dt) {
   const r = player.rig;
   r.g.position.copy(player.pos); r.g.rotation.y = player.rotY;
   if (emote) { emoteT -= dt; if (emoteT <= 0) emote = null; }
-  const pmode = player.aiming || (player.weapon > 0 && mouseDown) ? 'aim' : player.weapon === 0 && mouseDown ? 'fists' : player.air > 1.2 && player.vy < -4 && !CH.fly ? 'fall' : player.crouch ? 'crouch' : player.task ? player.task.mode : emote ? emote : player.health < 30 ? 'injured' : null;
+  const pmode = player.aiming || (player.weapon > 0 && mouseDown) ? 'aim' : player.weapon === 0 && mouseDown ? 'fists' : player.air > 1.2 && player.vy < -4 && !CH.fly ? 'fall' : (player.wade || 0) > 1.15 && player.wade < 2.2 && player.air < 0.3 ? 'swim' : player.crouch ? 'crouch' : player.task ? player.task.mode : emote ? emote : player.health < 30 ? 'injured' : null;
   if (me) { // where he looks, his habits (src/people/hero.js live)
     if (me.lookAt && (me.lookAt.t -= dt) <= 0) me.lookAt = null; const L = me.lookAt || (player.task && player.task.at ? { p: player.task.at } : null), lx = L && L.p.x - player.pos.x, lz = L && L.p.z - player.pos.z;
     me.live(dt, { still: speed < 0.1 && ml === 0, speed, cam: Math.atan2(fwdX, fwdZ), camP: -(cam.pitch || 0) * 0.5, look: L ? [wrapA(Math.atan2(lx, lz) - player.rotY), Math.atan2(L.p.y - player.pos.y - 1.7, Math.hypot(lx, lz))] : null, near: near && !player.aiming ? { x: near.pos.x - player.pos.x, z: near.pos.z - player.pos.z, d: nd } : null, calm: !emote && !player.aiming && !mouseDown && player.air <= 0.01 && !player.climb && !player.crouch && !player.task && !(player.rollT > 0) && player.health > 30 && simTime - (player.lastHurt || -99) > 8 && !GUN.rel });
@@ -10319,21 +10349,27 @@ function camRoom(p, car) { const R = _croom, x = p.x, z = p.z, y = p.y; let q; R
   R.key = null; R.lo = -1e9; R.hi = 1e9; R.same = inRoomOf.out; R.open = true; R.door = 0.7; return car ? null : R; }
 function updateCamera(dt) {
   if (CINE.camera(camera, dt)) { sky.position.copy(camera.position); headlight.intensity = 0; FOLLOW.cut(); if (camera.near !== 0.5) { camera.near = 0.5; camera.updateProjectionMatrix(); } return; } // a cutscene has it (src/story/cutscene.js)
-  const f = focusPos(); const inCar = player.inCar; const aiming = player.aiming; let dist = 0;
+  const f = focusPos(); const inCar = player.inCar; const aiming = player.aiming; let dist = 0; const idle = simTime - cam.lastMouse, eyes = cam.view === 1 && !aiming && !player.dead && !player.fling && !player.ride && !FLY.craft && !JET.on && !(mouseDown && !inCar && player.weapon > 0); // (a gun is raised over the shoulder: your own hands aren't drawn)
   if (inCar) {
-    const sp = inCar.vel.length();
-    if (simTime - cam.lastMouse > 1.5 && sp > 2) { const want = Math.atan2(inCar.vel.x, inCar.vel.y) + Math.PI; const back = inCar.speed < -1 ? inCar.rotY : want; cam.yaw += wrapA(back - cam.yaw) * Math.min(1, dt * 2.5); cam.pitch = lerp(cam.pitch, 0.22, dt); }
-    camera.fov = lerp(camera.fov, BASE_FOV() + clamp(sp * 0.4, 0, 18), dt * 2); camera.updateProjectionMatrix();
-  } else { const glass = glassOn(), want = aiming ? [48, 30, glass ? scopeFov(glass) : 22][scope] : BASE_FOV(); if (Math.abs(camera.fov - want) > 0.1) { camera.fov = lerp(camera.fov, want, Math.min(1, dt * 10)); camera.updateProjectionMatrix(); } }
+    const sp = inCar.vel.length(), e = k => 1 - Math.exp(-dt * k); if (dt > 0) { cam.acc += (clamp((sp - cam.was) / dt, -12, 9) - cam.acc) * e(5); if (sp > 2) cam.slope += (clamp((inCar.pos.y - cam.y) / dt / sp, -0.35, 0.35) - cam.slope) * e(3); } cam.was = sp; cam.y = inCar.pos.y;
+    if (eyes && cam.rot !== undefined) cam.yaw += wrapA(inCar.rotY - cam.rot); // (your head turns with the car)
+    if (idle > 1.5 && (sp > 2 || eyes)) { const want = eyes ? inCar.rotY + Math.PI : inCar.speed < -1 ? inCar.rotY : Math.atan2(inCar.vel.x, inCar.vel.y) + Math.PI; cam.yaw += wrapA(want - cam.yaw) * e(eyes ? 6 : 2.8); cam.pitch = lerp(cam.pitch, (eyes ? 0.03 : CAMCAR.rest) - cam.slope * 0.85, e(eyes ? 6 : 1.6)); } // (down a hill it looks down the hill: the road stays in the picture)
+    camera.fov = lerp(camera.fov, BASE_FOV() + speedLens(sp) + (eyes ? 6 : 0), e(2)); camera.updateProjectionMatrix();
+  } else { const glass = glassOn(), want = aiming ? [48, 30, glass ? scopeFov(glass) : 22][scope] : BASE_FOV() + (eyes ? 8 : _croom.key ? 6 : player.speed > 5 ? 3 : 0); /* (a room wants a wider lens) */ if (!aiming && idle > 2.5 && player.speed > 0.8) cam.pitch = lerp(cam.pitch, CAMFOOT.rest, 1 - Math.exp(-dt * 0.8)); if (Math.abs(camera.fov - want) > 0.1) { camera.fov = lerp(camera.fov, want, Math.min(1, dt * 10)); camera.updateProjectionMatrix(); } }
   { const z = aiming && !inCar && scope === 2 ? glassOn() : 0; SCOPE.show(!!z, z, z ? scopeFov(z) : 0, nightAmount); SCOPE.move(dt, wrapA(cam.yaw - SCOPE_AT[0]), cam.pitch - SCOPE_AT[1], GUN.cyc < 0.045 ? dt * 25 : 0, clamp(1 - player.speed / 4, 0, 1)); SCOPE_AT[0] = cam.yaw; SCOPE_AT[1] = cam.pitch; document.body.classList.toggle('scoped', !!(aiming && scope)); document.body.classList.toggle('glass', !!z); }
   if (player.dead) cam.yaw += dt * 0.3;
   const craft = !!(player.ride || FLY.craft || JET.on), feet = inCar ? inCar.pos : f, room = craft ? null : camRoom(feet, !!inCar), inn = room && !room.open, C = _co; TOWN_WHO.room = !!inn && room.same === inRoomOf.town;
   C.x = f.x; C.y = f.y; C.z = f.z; C.yaw = cam.yaw; C.pitch = cam.pitch; C.aspect = camera.aspect; C.fov = camera.fov; C.mine = inCar || null; C.room = room; C.car = !!inCar || craft;
-  if (C.car) { const long = inCar ? Math.max(0, inCar.spec.L - 5.2) * 0.7 : 0; dist = craft ? cam.dist : (cam.dist < 6 ? 5 : 7.8) + long + clamp(inCar.vel.length() * 0.06, 0, 2.8); if (inn) dist = Math.min(dist, 5); C.eye = inCar ? (cam.dist < 6 ? 1.7 : 2) + Math.min(1.4, long * 0.3) : 1.65; C.side = 0; C.lift = 0.2; C.r = 0.3; C.rate = craft ? 18 : 10; C.lag = craft ? 8 : 3; }
-  else { const k = clamp(cam.dist / 6.5, 1, 3); dist = aiming ? (scope ? 1.4 : inn ? CAMFOOT.aimRoom : CAMFOOT.aim) : inn ? CAMFOOT.room : (player.speed > 5 ? CAMFOOT.run : CAMFOOT.walk) * k; C.eye = player.dead ? 0.5 : player.crouch ? CAMHEAD - 0.42 : CAMHEAD; C.side = player.dead ? 0 : aiming ? CAMFOOT.sideAim : inn ? CAMFOOT.sideRoom : CAMFOOT.side; C.lift = 0.1; C.r = CAMFOOT.r; C.rate = 14; C.lag = 0.3; }
-  C.dist = aiming || inn ? dist : dist * MY.dist; if (ARRIVE.phase === 'draw') FOLLOW.cut(); FOLLOW.step(dt, C); camera.position.set(FOLLOW.x, FOLLOW.y, FOLLOW.z); camera.lookAt(FOLLOW.x + FOLLOW.lx, FOLLOW.y + FOLLOW.ly, FOLLOW.z + FOLLOW.lz);
-  if (camera.near !== FOLLOW.near) { camera.near = FOLLOW.near; camera.updateProjectionMatrix(); }
-  { const own = !C.car && !player.dead; if (own && FOLLOW.hide) { if (player.rig.g.visible) { player.rig.g.visible = false; cam.hid = true; } } else if (cam.hid) { cam.hid = false; if (!C.car) player.rig.g.visible = true; } } // (right behind your eyes: your own body would fill the picture)
+  const far = cam.view === 2 ? 1.7 : 1;
+  if (inCar && eyes) { const S = inCar.spec, q = carSeat(S, inCar.m.two), a = inCar.rotY; C.x += Math.sin(a) * q[0]; C.z += Math.cos(a) * q[0]; C.eye = q[1]; dist = 0.02; C.side = 0; C.lift = 0; C.r = 0.12; C.rate = 90; C.lag = 0.02; }
+  else if (C.car) { dist = inCar ? (carBack(inCar.spec, inCar.vel.length()) + clamp(cam.acc * 0.07, -0.55, 0.5)) * far : cam.dist; if (inn) dist = Math.min(dist, 5); C.eye = inCar ? carEye(inCar.spec) : 1.65; C.side = 0; C.lift = 0.2; C.r = 0.3; C.rate = craft ? 18 : 12; C.lag = craft ? 8 : 1.4; }
+  else { const k = clamp(cam.dist / 6.5, 1, 3) * (inn ? 1 : far); dist = eyes ? 0.02 : aiming ? (scope ? 1.4 : inn ? CAMFOOT.aimRoom : CAMFOOT.aim) : inn ? CAMFOOT.room : (player.speed > 5 ? CAMFOOT.run : CAMFOOT.walk) * k; C.eye = player.dead ? 0.5 : player.crouch ? CAMHEAD - 0.42 : CAMHEAD; C.side = player.dead || eyes ? 0 : aiming ? CAMFOOT.sideAim : inn ? CAMFOOT.sideRoom : CAMFOOT.side; C.lift = CAMFOOT.lift; C.r = eyes ? 0.12 : CAMFOOT.r; C.rate = eyes ? 90 : 14; C.lag = eyes ? 0.02 : 0.3; }
+  C.dist = aiming || inn || eyes ? dist : dist * MY.dist; if (ARRIVE.phase === 'draw') FOLLOW.cut(); FOLLOW.step(dt, C); camera.position.set(FOLLOW.x, FOLLOW.y, FOLLOW.z); camera.lookAt(FOLLOW.x + FOLLOW.lx, FOLLOW.y + FOLLOW.ly, FOLLOW.z + FOLLOW.lz);
+  { const n = eyes ? Math.min(FOLLOW.near, 0.34) : FOLLOW.near; if (camera.near !== n) { camera.near = n; camera.updateProjectionMatrix(); } }
+  { // a step's weight, and a car's lean: small, and never into the wall beside it (Settings: Sway of your steps)
+    const k = CALM.matches ? 0 : MY.sway; if (!inCar && !craft && player.air < 0.05) cam.go += player.speed * dt; const w = stepSway(cam.go, inCar || craft || player.air > 0.05 || aiming ? 0 : player.speed, k * (eyes ? 1 : 0.5), cam.sw || (cam.sw = [0, 0])), q = Math.min(1, Math.max(0, FOLLOW.gap - 0.12) * 8); camera.position.x += Math.cos(cam.yaw) * w[0] * q; camera.position.z -= Math.sin(cam.yaw) * w[0] * q; camera.position.y += w[1] * q;
+    const turn = inCar && dt > 0 ? clamp(wrapA(inCar.rotY - (cam.rot ?? inCar.rotY)) / dt * inCar.vel.length(), -9, 9) : 0; cam.rot = inCar ? inCar.rotY : undefined; cam.roll += (turn * 0.0035 * k - cam.roll) * (1 - Math.exp(-dt * 4)); if (Math.abs(cam.roll) > 1e-4) camera.rotateZ(cam.roll); }
+  { const two = !!(inCar && inCar.m.two), own = (!C.car || two) && !player.dead; if (own && (FOLLOW.hide && !C.car || eyes)) { if (player.rig.g.visible) { player.rig.g.visible = false; cam.hid = true; } } else if (cam.hid) { cam.hid = false; if (!C.car || two) player.rig.g.visible = true; } } // (right behind your eyes: your own body would fill the picture)
   if (POST.R) { POST.R.dof.focus = camera.position.distanceTo(_dofV.set(f.x, FOLLOW.head, f.z)); POST.R.dof.k = 0; POST.R.dof.floor = 70; } // no depth of field in play: the hills stay as sharp as the road (the showroom keeps its soft background)
   if (shake > 0) { const k = Math.min(shake, 3 * Math.max(0, FOLLOW.gap - 0.12)); camera.position.x += rand(-1, 1) * k * 0.4 * MY.shake; camera.position.y += rand(-1, 1) * k * 0.3 * MY.shake; /* (never into the wall beside it) */ shake = Math.max(0, shake - dt * 2); }
   sky.position.copy(camera.position);
@@ -10844,6 +10880,7 @@ function tick(rdt) {
   PROF.mark('pre'); if (NATURE.veg) NATURE.veg.update(rdt, camera, sun, SKYENV ? vegHemi : hemi); if (NATURE.skirts) NATURE.skirts.update(rdt, camera); if (NATURE.scree) NATURE.scree.update(camera.position.x, camera.position.z); if (NATURE.roadside) NATURE.roadside.update(camera.position, bgBudget(1.5)); if (NATURE.cliffs) NATURE.cliffs.update(camera.position.x, camera.position.z, bgBudget(2.5)); if (NATURE.settle) NATURE.settle.update(camera); PROF.mark('veg');
   WATER_T.value += rdt; updateBoats(rdt);
   if (NATURE.gc) { const v = player.inCar; if (NATURE.gc.month !== clock.month) NATURE.gc.season(NATURE.gc.month = clock.month); NATURE.gc.update(camera, grassPushes(v)); }
+  if (NATURE.earth) { NATURE.earth.uniforms.eWet.value = weather.wet || 0; NATURE.earth.update(camera, bgBudget(0.8)); }
   if (NATURE.land) NATURE.land.update(camera.position.x, camera.position.z); if (NATURE.paint) NATURE.paint.update(camera.position.x, camera.position.z, 0.9); if (NATURE.brush) NATURE.brush.update(camera, 1.2);
   PROF.mark('grass'); if (NATURE.fauna) NATURE.fauna.update(rdt);
   { // dust motes in the sun (src/fx/dust.js): by day, dry weather; thicker out in the dirt and brush than over lawns and asphalt
@@ -10911,7 +10948,7 @@ function tick(rdt) {
   const f = focusPos(); visT -= rdt; if (visT <= 0) { visT = 0.5; updateChunkVisibility(f.x, f.z); } if (BKIT) BKIT.update(camera.position.x, camera.position.z, rdt); if (STREETS) STREETS.update(camera.position.x, camera.position.z); PROF.mark('chunkVis');
   if (bigTimer > 0) { bigTimer -= rdt; if (bigTimer <= 0) $('big').hidden = true; }
   updateSand(rdt); if (POWER) POWER.update(camera, renderer, nightAmount); if (STLIFE) STLIFE.LIFE.update(camera); if (FORE) FORE.update(rdt, camera.position); if (HARBOR) HARBOR.update(camera, nightAmount); if (TOWNSIDE) TOWNSIDE.update(rdt, camera.position, nightAmount); if (TRAILERS) TRAILERS.update(camera); PROF.mark('power+harbor');
-  { const t = performance.now() / 1000; if (LAMPS) LAMPS.day(nightAmount, t, Math.min(1, 0.12 + weather.fog * 0.8 + weather.haze * 0.35 + weather.rain * 0.4)); if (LAMPS) LAMPS.around(camera.position.x, camera.position.z, lampsNear, GFX.id === 'low' ? 22 : 42); if (LFIELD) { LFIELD.around(camera.position.x, camera.position.z); LFIELD.day(nightAmount); } ROOMS.tick(t); NIGHTL.update(camera, nightAmount, lampsNear, rdt, t, 0.25 + 0.75 * Math.max(0, Math.cos((clock.month - 8) / 6 * Math.PI)), (GARS && (S => S && GARS.lampsIn(S))(GARS.roomAt(camera.position.x, camera.position.z, camera.position.y))) || (HOMES && nightAmount > 0.35 ? HOMES.lampsIn(camera.position.x, camera.position.y, camera.position.z) : null)); } if (FLAGS) FLAGS.update(rdt, camera.position); if (AIRT) AIRT.update(dt, nightAmount, focusPos()); // street lamps' light, aircraft
+  { const t = performance.now() / 1000; if (LAMPS) LAMPS.day(nightAmount, t, Math.min(1, 0.12 + weather.fog * 0.8 + weather.haze * 0.35 + weather.rain * 0.4)); if (LAMPS) LAMPS.around(camera.position.x, camera.position.z, lampsNear, GFX.id === 'low' ? 22 : 42); if (LFIELD) { LFIELD.around(camera.position.x, camera.position.z); LFIELD.day(nightAmount); } ROOMS.tick(t); NIGHTL.update(camera, nightAmount, lampsNear, rdt, t, 0.25 + 0.75 * Math.max(0, Math.cos((clock.month - 8) / 6 * Math.PI)), (GARS && (S => S && GARS.lampsIn(S))(GARS.roomAt(camera.position.x, camera.position.z, camera.position.y))) || (HOMES && nightAmount > 0.35 ? HOMES.lampsIn(camera.position.x, camera.position.y, camera.position.z) : null) || (TOWNSIDE && nightAmount > 0.35 ? TOWNSIDE.lampsIn(camera.position.x, camera.position.y, camera.position.z) : null)); } if (FLAGS) FLAGS.update(rdt, camera.position); if (AIRT) AIRT.update(dt, nightAmount, focusPos()); // street lamps' light, aircraft
   repT += dt; if (repT > 30) { repT = 0; if (police.wanted === 0 && save.rep < 0) save.rep += 1; }
   saveT -= rdt; if (saveT <= 0) { saveT = 10; persist(); }
   if (online) netTick(rdt);
@@ -10962,8 +10999,8 @@ let GROUND_P = null, GROUND_IN = null; // (layGround)
   }
   progress('Building Poway High…'); if (phsCtx.K) await PHS.loadPHS(phsCtx); // PHS
   if (SURF && SURF.T.wear && GFX.id !== 'potato') { LFIELD = createLampField(THREE, scene, { wear: { value: SURF.T.wear.c }, night: SURF.U.uNight, time: LAMPS.U.uLampT }); const SL = PHS.state.lamps; if (SL) { LFIELD.add('jelly', SL.jelly); LFIELD.add('flood', SL.flood); for (const q of SL.pitches) LFIELD.pitch(q, heightAt, SL.flood); } }
-  if (SETKIT) TOWNSIDE = createTowns({ THREE, scene, K: SETKIT, ROOMS, heightAt, addPoly, polyCount: () => polys.length, polys: () => polys, dropPolys, who: townWho, sound: townSound, night: SURF.U.uNight, lamps: () => LFIELD, water: (x, z) => { const q = LAKE_LAND && LAKE_LAND.at(x, z); return q && q.L ? { d: q.d, y: q.L.y } : null; }, ready: (x, z) => inCorePhoto(x, z) || !OUTER.ready || !!OUTER.meshAt(x, z), more: () => ({ walk: SURF.side, sea: OUTER.seaLevel(), waves: WATER && WATER.waves, ...(COAST ? COAST.more() : null) }) });
-  if (KIT_REACH && WALLARR && SURF && SURF.T.wear) HOMES = createHomes({ THREE, scene, ROOMS, people: homePeople(), locks: homeLocks(), addPoly, polys, heightAt, block: k => theKit().geo(k) || theKit().geo('door6'), mat: () => HOME_MAT ||= blockMaterial({ value: SURF.T.wear.c }, SURF.U.uNight, LAMPS && LAMPS.U.uLampT), sound: doorSound });
+  if (SETKIT) TOWNSIDE = createTowns({ THREE, scene, K: SETKIT, ROOMS, heightAt, addPoly, polyCount: () => polys.length, polys: () => polys, dropPolys, who: townWho, sound: townSound, night: SURF.U.uNight, lamps: () => LFIELD, water: (x, z) => { const q = LAKE_LAND && LAKE_LAND.at(x, z); return q && q.L ? { d: q.d, y: q.L.y } : null; }, ready: groundWatch({ outer: () => OUTER, core: (x, z) => inCorePhoto(x, z), focus: focusPos, view: () => GFX.view }), hurry: () => !!worldHold, land: LANDFORMS = GFX.id === 'potato' ? null : landforms(), more: () => ({ walk: SURF.side, sea: OUTER.seaLevel(), waves: WATER && WATER.waves, pool: WATER && WATER.pool, ...(COAST ? COAST.more() : null) }) });
+  if (KIT_REACH && WALLARR && SURF && SURF.T.wear) HOMES = createHomes({ THREE, scene, ROOMS, compile: g => renderer.compileAsync(g, camera, scene), people: homePeople(), locks: homeLocks(), addPoly, polys, heightAt, block: k => theKit().geo(k) || theKit().geo('door6'), mat: () => HOME_MAT ||= blockMaterial({ value: SURF.T.wear.c }, SURF.U.uNight, LAMPS && LAMPS.U.uLampT), sound: doorSound });
   try { buildCampusFrontage(); } catch (e) { console.warn('[campus] frontage', e); }
   prepMapImages();
   pickSpawn(); plantFlagpoles(spawnPt);
@@ -11064,6 +11101,9 @@ async function loadLater() {
 // ---- the small things of the streets (src/world/streetkit.js, streetlife.js, streetplan.js): bins, hydrants, valve lids, mailboxes, AC
 // units, bus stops, what stands outside the shops and behind them, what's dropped in the gutter. STLIFE_Q: shop fronts built before they were ready
 let STLIFE = null; const STLIFE_Q = [];
+// is a tree somebody planted outside Poway (SETPLANTS: the towns' street trees) within r of (x, z)?
+let TRUNKS = null; function trunkAt(x, z, r) { if (!TRUNKS) { TRUNKS = new Map(); for (const g of SETPLANTS) if (g.by === 'h' && g.s > 2.5) { const k = Math.floor(g.x / 16) * 65536 + Math.floor(g.z / 16), L = TRUNKS.get(k); L ? L.push(g) : TRUNKS.set(k, [g]); } }
+  for (let a = Math.floor((x - r) / 16); a <= Math.floor((x + r) / 16); a++) for (let b = Math.floor((z - r) / 16); b <= Math.floor((z + r) / 16); b++) for (const g of TRUNKS.get(a * 65536 + b) || []) if ((g.x - x) ** 2 + (g.z - z) ** 2 < r * r) return true; return false; }
 const _slp = { x: 0, z: 0 };
 // the surface as it's drawn: a drive and a front walk are slabs 8 cm up, a lot's asphalt lies 3.5 cm on the ground
 const drawnAt = (x, z) => { const y = heightAt(x, z); return onDriveway(x, z) ? drapeAt(x, z) + 0.08 : inParkingLot(x, z) && !offLimits(x, z, 0.2) ? Math.max(y, drapeAt(x, z) + 0.035) : y; };
@@ -11075,7 +11115,7 @@ async function loadStreetLife() {
     ready: (x, z, s) => { let out = 1; for (const [a, b] of [[0, 0], [s, 0], [0, s], [s, s]]) if (!inCorePhoto(x + a, z + b)) { if (!OUTER.ready || !OUTER.builtAt(x + a, z + b)) return 0; out = 2; } return out; } });
   const shopNear = (x, z) => { for (const B of buildingsNear(x, z, 42)) if (B.style === STYLE.shop || B.style === STYLE.big) return true; return false; };
   const PLAN = planStreets(LIFE, { edges, edgePos, ROADS, BLD, trade: B => (B.style === STYLE.shop || B.style === STYLE.big) && !B.canopy && !PHS.phsSkip(B.cx, B.cz), lots: PARK ? PARK.lots : [], kitSpots, shopNear, nearSignal, signOk, offLimits, onDriveway, inside: ROAD_FIT.inside, inMed, nearestEdge, zone: zoneHere, outer: (x, z) => !inCorePhoto(x, z), roadsAt: (x, z) => { if (inCorePhoto(x, z)) return ROADS; for (const t of OUTER.tiles.values()) if (x >= t.x0 && x < t.x0 + 2000 && z >= t.z0 && z < t.z0 + 2000) return t.rs; return null; }, mess: townMess, things: townThings(), stands: townStands().filter(p => !inCorePhoto(p[0], p[1])),
-    blocked: (x, z, r) => { _slp.x = x; _slp.z = z; return !!collideCircle(_slp, r, true); }, poles: (x0, z0) => poles.get(Math.floor(x0 / 48 + 0.01) * 65536 + Math.floor(z0 / 48 + 0.01)) || [],
+    trunk: trunkAt, blocked: (x, z, r) => { _slp.x = x; _slp.z = z; return !!collideCircle(_slp, r, true); }, poles: (x0, z0) => poles.get(Math.floor(x0 / 48 + 0.01) * 65536 + Math.floor(z0 / 48 + 0.01)) || [],
     porch: B => { const Y = B.yard, q = Y.stoop; if (!q || B.gone) return null; const st = Y.steps !== undefined ? Y.steps : frontSteps(B); return st ? st.fy + 0.022 : Math.max(drapeAt(q[0][0], q[0][1]), drapeAt(q[1][0], q[1][1]), drapeAt((q[0][0] + q[2][0]) / 2, (q[0][1] + q[2][1]) / 2)) + 0.172; } });
   LIFE.solid((P, y0, y1) => addPoly(P, y0, y1), i => dropPolys([i, i + 1]), i => !!polys[i].gone); for (const b of STLIFE_Q.splice(0)) PLAN.store(b); for (const q of townThings()) LIFE.put(...q); LIFE.warm(camera.position.x, camera.position.z); LIFE.update(camera); await showCompiled(sceneSince(before));
   STLIFE = { LIFE, PLAN, KIT }; console.info('[street things]', JSON.stringify(PLAN.counts()), KIT.names.length, 'kinds');
@@ -11230,7 +11270,7 @@ $('newgame').addEventListener('click', () => {
 requestAnimationFrame(frame);
 // for the ground and collision audit (tools/audit/ground-audit.js): kept off the window.__gtp line so it doesn't conflict
 window.__gtpCam = { FOLLOW, update: updateCamera, room: camRoom, ground: camGround, get HOMES() { return HOMES; }, get GARS() { return GARS; }, PHS }; // for the camera's checks in the game
-window.__gtpAudit = { M, get ERO_CLIP() { return ERO_CLIP; }, cellAt: (x, z) => { const o = [0, 0]; aerPx(x, z, o); return [o[0] / CELLPX, o[1] / CELLPX]; }, standAt, bodyAt, playerGround, groundAt, benchOver, banks: BANKS, townFloor, topAt, PLANTED, get SOLIDS() { return SOLIDS; }, SURF: () => SURF, TERR, get PADS() { return PADS; }, inParkingLot, collideCircle, meshAt, pedArea, feetAt, edges, walkable, pip, polys, cgrid, ckey, CELL, D, CHUNK, updateChunkVisibility, onSand,
+window.__gtpAudit = { M, BALLW, dropBall, get LANDFORMS() { return LANDFORMS; }, get BALLS() { return BALLS; }, get ERO_CLIP() { return ERO_CLIP; }, cellAt: (x, z) => { const o = [0, 0]; aerPx(x, z, o); return [o[0] / CELLPX, o[1] / CELLPX]; }, standAt, bodyAt, playerGround, groundAt, benchOver, banks: BANKS, townFloor, topAt, PLANTED, get SOLIDS() { return SOLIDS; }, SURF: () => SURF, TERR, get PADS() { return PADS; }, inParkingLot, collideCircle, meshAt, pedArea, feetAt, edges, walkable, pip, polys, cgrid, ckey, CELL, D, CHUNK, updateChunkVisibility, onSand,
   chimneys: () => ({ cells: CHIMNEYS.size, n: [...CHIMNEYS.values()].reduce((t, v) => t + v.length / 4, 0), share: fireShare(), month: clock.month, live: chimSmoke.life.filter(l => l > 0).length }),
   GFX: () => GFX, PLANT_CLEAR, GARDEN, mapAreas, standAt, builtAt, natAt, inBuilding: (x, z) => ROAD_FIT.inside(x, z) }; // (and for tools/worldcheck/check.js: the preset, the places kept clear of plants, the map's areas, the ground functions)
 window.__gtp = { ARRIVE, CLOUDS, get STLIFE() { return STLIFE; }, get FORE() { return FORE; }, PRESS, get gps() { return { route: gpsR, line: gps }; }, get lazyLeft() { return lazyQueue.length + (lazyJob ? 1 : 0); }, gun: { GUN, STRIKE, LOB, SOOT, GFXG, carGun, hitscan, madeOf, floorIn, reload: () => reloadGun(), press: (fire, aim) => { mouseDown = !!fire; rightDown = !!aim; }, get shots() { return player.shots | 0; }, take(id, att) { player.arsenal[id] = maxOf(WEAPONS.find(w => w.id === id)); if (att) (save.attach ||= {})[id] = att; player.weapon = WEAPONS.findIndex(w => w.id === id); } }, GAMES, curb: { cars: curbCars, update: dt => updateCurbParking(dt) }, MYCAR, startSpot, placeAt, prof: PROF, get POWER() { return POWER; }, loadPower, get HARBOR() { return HARBOR; }, get CREEKS() { return CREEKS; }, get BRIDGES() { return BRIDGES; }, get WATER() { return WATER; }, EDGE_SPOTS, Vehicle, CAR, settleCar, get ROAD_ENDS() { return ROAD_ENDS; }, OUTER, teleport, openGarage, closeGarage, SHOW, get SALES() { return SALES; }, get GSHOPS() { return GSHOPS; }, get RANGES() { return RANGES; }, SHOP, garageSite, lakeShore, ll, BLD, buildingsNear, SURF: () => SURF, AIRPORT_PLANES, get garageOpen() { return garageOpen; }, get BUILDER() { return BUILDER; }, edgesN: () => edges.length, polysN: () => polys.length, polysAt: i => polys[i], get PARK() { return PARK; }, get INTERIORS() { return INTERIORS; }, get STAFF() { return STAFF; }, get SIGNALS() { return SIGNALS; }, skyU, dentCar, PROPS, fellProp, fallers, get PILOT() { return PILOT; }, FLY, spawnJet, cheat: { handle: t => CHEAT.handle(t), CHEAT, CH, JET, WW, RW, closeMenus, SCORE, nukeAt, nukeBlast, NUKE_FX, BLD_REPAIR: () => rebuilding.length }, busyAt, HOME, NET, WORLD, PROPS, fellProp, toggleMap: () => toggleMap(), toggleTravel: () => toggleTravel(), CHUNK_STATS, POST, get PLAZA() { return PLAZA; }, crowd: { groups, startPullOver, startToCar, campusWant, get campusC() { return campusC; } }, renderer, explosionAt, BLD, FX, collapseBuilding, ACH, openShop: D => openShop(D || DEALERS[0]), closeShop, DEALERS, pctl: { get emote() { return emote; } }, nature: NATURE, player, vehicles, peds, police, keys, cam, toggleCar, crime, setWeather, setWanted, save, persist, heightAt, groundAt, terrainAt, offLimits, boats, LAKES, get ROADS() { return ROADS; }, get DEALER() { return DEALER; }, scene, camera, THREE, chunks, aerPx, ctx, bus, clock, story: storyDebug, setPaused, HGdata: () => ({ HG, HGW, HGH, HBASE }), step: (n, dt) => { for (let i = 0; i < n; i++) tick(dt); }, buildNear: (x, z, r) => buildLazyNear(x, z, r), roofPhoto: i => ({ dark: roofPhotoDark(BLD[i]), colour: roofPhotoColor(BLD[i]) }), stepProf: (n, dt) => { for (let i = 0; i < n; i++) { PROF.start(); tick(dt); PROF.end(); } }, traffic: { inters, signalAspect, lightState, stats: trafficStats, teleport: trafficTeleport, dump: trafficDump, sim: trafficSim, TS, ctlAt, juncs, edges, get n() { return TRAFFIC_N; }, set n(k) { TRAFFIC_N = k; } }, signalAspect, get simTime() { return simTime; }, get hour() { return hour; }, set hour(h) { hour = h; } };

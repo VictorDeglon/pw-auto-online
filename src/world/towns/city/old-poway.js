@@ -15,6 +15,7 @@ import { cracks, mottle, leaves } from '../old-poway/stains.js';
 import { ROOM } from '../old-poway/frame.js';
 import { lemon, arch, overhead, clock } from './landmarks.js';
 import { wallOf } from './walls.js';
+import TREES_AT from '../../../../data/towns/old-poway/maintrees.js';
 const dice = s => { let a = Math.imul(s ^ 0x5bd1e995, 0x2c1b3c6d) | 0; return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }, seed = (x, z, k = 0) => Math.imul(Math.round(x * 4), 73856093) ^ Math.imul(Math.round(z * 4), 19349663) ^ k * 83492791;
 const pick = (r, L) => L[Math.floor(r() * L.length)], draw = (r, L) => { let t = 0; for (const q of L) t += q[1]; t *= r(); for (const q of L) if ((t -= q[1]) <= 0) return q[0]; return L[0][0]; };
 
@@ -62,7 +63,7 @@ function* build(C, R) { const P = partsFor(C, R.id), T = TOWN[R.town], X = x => 
       let u = 2 + r() * 5; while (u < w - 2) { const k = r(), v = Math.min(front, 6.4) + (front > 3.4 ? -0.5 : walk > 8.5 ? 0.5 : 1.3); if (k < 0.34) P.streetLamp(u, v + 0.3, 0, { arms: k < 0.12 ? 2 : 1 }); else if (k < 0.56 && front > 3.6) P.bench(u, v - 0.5, Math.PI, { peel: 0.22, col: pick(r, [0x6a4a30, 0x4f5f4a, 0x7a5a3c]) }); else if (k < 0.7) P.trash(u, v); u += 7 + r() * 8; }
       let a = 0; const sum = L.reduce((t, q) => t + q.w, 0); for (const q of L) { const l = w * q.w / sum; if (q.shut) P.at(a, P.gy(a + l / 2, 1.2) + 0.065, 0, 0, () => vacant(P, 0.38, l - 0.38, 2.95, { glass: -0.09, open: 1 })); a += l; } });
     yield; }
-  yield* P.finish({ near: 55, main: 165 }); if (P.WALK) walkIns(C, P); if (C.spot) for (const q of P.SPOTS || []) C.spot(...q); if (!globalThis.process?.versions?.node) signs(C); }
+  yield* P.finish({ near: 55, main: 165 }); if (P.WALK) yield* walkIns(C, P); if (C.spot) for (const q of P.SPOTS || []) C.spot(...q); if (!globalThis.process?.versions?.node) signs(C); }
 export const SKIPS = ROWS.flatMap(R => R.B.map(({ b }) => [b[7], b[8]]));
 export const skip = (flat, x, z) => SKIPS.some(m => Math.abs(m[0] - x) < 0.6 && Math.abs(m[1] - z) < 0.6) ? 'solid' : false;
 // the ground each stands on, with what is paved before it
@@ -70,9 +71,9 @@ export const STANDS = ROWS.flatMap(R => R.B.map(({ b }) => { const [x0, z0, x1, 
 // Old Poway's rules answer in these boxes, one round each place (so the houses behind stay with city.js)
 export const BOXES = ROWS.flatMap(R => R.B.map(({ b }) => [Math.min(b[0], b[2], b[7]) - 3, Math.min(b[1], b[3], b[8]) - 3, Math.max(b[0], b[2], b[7]) + 3, Math.max(b[1], b[3], b[8]) + 3]));
 export const onMain = (x, z) => BOXES.some(b => x >= b[0] && x < b[2] && z >= b[1] && z < b[3]);
-// trees in the walk, at the curb, a different stride each time; set by hand where the game would clear a wild plant away
-export const TREES = ROWS.flatMap(R => R.B.flatMap(({ b }) => { const [x0, z0, x1, z1, , , , , , walk] = b, T = TOWN[R.town], l = Math.hypot(x1 - x0, z1 - z0), r = dice(seed(x1, z1, 9)), ux = (x1 - x0) / l, uz = (z1 - z0) / l, out = []; let u = 2 + r() * T.gap * 0.7; while (u < l - 1) { const v = Math.max(2.9, (walk > 8.5 ? 3.4 : walk) + 1.5) + r() * 0.4, sp = pick(r, T.trees); out.push([sp, x0 + ux * u - uz * v, z0 + uz * u + ux * v, { citrus: 3.4, olive: 5.4, oldpepper: 9.5, cottonwood: 12, plane: 9.5, jacaranda: 7.5 }[sp] * (0.85 + r() * 0.35) || 7 + r() * 2.6]); u += T.gap * (0.75 + r() * 0.6); } return out; }));
-export const plants = add => { for (const t of TREES) add(t[0], t[1], t[2], t[3], { med: true }); };
+// trees in the walk, at the curb: placed by tools/towns/city/trees.mjs --main, each in the one shape and turn in which neither trunk nor leaf touches a wall, an awning or a sign
+export const TREES = TREES_AT;
+export const plants = add => { for (const t of TREES) add(t[0], t[1], t[2], t[3], { med: true, v: t[4], a: t[5] }); };
 const mark = (id, x, z, r, fn, near = 90) => ({ id, x, z, r, near: r + 30, build: C => raise(C, id, [fn], { near, main: 260 }) });
 export const PLACES = [...ROWS.map(R => ({ id: R.id, x: R.x, z: R.z, r: 420, near: 450, build(C) { return build(C, R); } })),
   mark('big-lemon', 385, 24044, 420, lemon), mark('arch-elcajon', 6752, 18244.6, 700, arch, 140), mark('sign-lakeside', 10590.4, 11190, 600, overhead, 120), mark('clock-lamesa', 1457.8, 21570.3, 300, clock)];

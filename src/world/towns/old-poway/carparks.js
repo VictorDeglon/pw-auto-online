@@ -1,5 +1,8 @@
 // Car parks the map doesn't have, read off the aerial photograph (USGS, public domain) along its own driveways: [x, z, ...] world metres, each round what is paved. Buildings may stand inside: nobody parks in them (rules.js STAND).
 export const CARPARKS = [
+  // the oil change's yard, the way round the sushi place, the temple's two
+  [-511, 616.5, -487, 604, -480, 604, -463, 637, -466, 648, -484, 655, -500, 655, -503, 651, -512.5, 632], [-2122, 637, -2097, 659, -2094.5, 667.5, -2112.5, 662.5, -2116, 656.5, -2124.5, 647.5, -2135.5, 657.5, -2135.5, 670, -2141.5, 673, -2145, 661, -2141, 653.5],
+  [-2909, 1141, -2886.5, 1121.8, -2866.2, 1126.5, -2866.2, 1178.5, -2872.3, 1178.5, -2872.3, 1134.5, -2890.3, 1134.5, -2890.3, 1142.5, -2895.1, 1142.5, -2895.1, 1150, -2905, 1150, -2905, 1144], [-2919, 1178.5, -2866.2, 1178.5, -2866.2, 1187, -2919, 1187],
   // the side streets' churches and the preschool
   [-71, -106, -48, -105.5, -48.4, -62, -70, -62], [1312, 438, 1320, 438, 1320, 478, 1312, 478], [1373, 438, 1398, 436, 1398, 470, 1373, 470],
   // Community Road, north: the superstore's
@@ -45,6 +48,7 @@ export const CARPARKS = [
   [-245, -196, -150, -196, -140, -188, -137, -172, -137, -158, -147, -152, -158, -157, -168, -172, -216, -172, -216, -126, -246, -126], [-38, -168, -22, -168, -22, -124, -40, -124], [-166, -358, -156, -358, -156, -322, -146, -318, -148, -296, -158, -296, -164, -318], [-202, -352, -182, -352, -182, -323, -202, -323]];
 // The strips between a row's walk and the first asphalt the map has before it (fire lanes, loading): paved too, but nobody parks there.
 export const APRONS = [
+  [-362, 532.6, -341.8, 532.6, -341.8, 536.15, -362, 536.15], // the creekside court's front, up to its curb
   [-408.6, 553.2, -400.4, 551.6, -393.3, 550.4, -384.6, 549.9, -375.2, 549.6, -364.5, 548.6, -360.2, 548, -361.6, 542.4, -385, 541.9, -393.4, 545.4, -400.5, 546.6], // the food court's forecourt, out to the bays
   [-2424.6, 918.4, -2419.1, 918.4, -2419.1, 938.6, -2424.6, 938.6], // the alley beside the pawn shop's row
   [-2551.5, 1043.4, -2541, 1043.4, -2541, 1059.6, -2551.5, 1059.6], // before the Lone Oak's side door

@@ -11,19 +11,28 @@ const photoRoof = (H, q) => { if (!q) return null; const mat = q.clay ? 'C' : H.
   else if (mat === 'S') { const own = hex(H.T.roof.c ?? 0x6b5c4c), P = own.toArray(), m = q.c.map((v, i) => v * 0.75 + P[i] * 0.25), L = 0.2126 * m[0] + 0.7152 * m[1] + 0.0722 * m[2], g = Math.min(0.26, Math.max(0.05, L)) / L; c.setRGB(...m.map((v, i) => v * g / mean[i])); } // (shingles give back 5 to 26 % of the light, the photo's median 15: held to that. Kept over 36 % as tiles are, every one of them came out white in the game)
   else c.setRGB(...q.c.map((v, i) => Math.min(k[1], Math.max(k[0], v / mean[i])))); return { mat, rc: c }; };
 // what src/world/homes needs to open this one: where its doors are and what they look like (its rooms are planned when you come near)
-const settle = (B, H, T) => { const D = H.doorAt, G = H.gateAt, q = d => d && { u: d.e.a[0] + d.e.T[0] * (d.u0 + d.u1) / 2, w: d.e.a[1] + d.e.T[1] * (d.u0 + d.u1) / 2, nu: d.e.n[0], nw: d.e.n[1], wide: d.u1 - d.u0, k: d.k, c: d.c ?? H.paint.door, two: d.two, p: null, n: null }, Y = B.yard; if (D) moveIn(B, { f: { ...H.f }, y: T.ground + FL, front: q(D), gate: q(G) || null, was: !!(G && G.open), year: H.year || 1968, house: () => Y.house }); };
+const settle = (B, H, T) => { const D = H.doorAt, G = H.gateAt, q = d => d && { u: d.e.a[0] + d.e.T[0] * (d.u0 + d.u1) / 2, w: d.e.a[1] + d.e.T[1] * (d.u0 + d.u1) / 2, nu: d.e.n[0], nw: d.e.n[1], wide: d.u1 - d.u0, k: d.k, c: d.c ?? H.paint.door, two: d.two, p: null, n: null }, Y = B.yard; if (D) moveIn(B, { f: { ...H.f }, y: T.ground + FL, front: q(D), gate: q(G) || null, was: G && G.open || null, year: H.year || 1968, house: () => Y.house }); };
+
+// These houses for any town whose map houses are still plain ones: ...houseTown({ span, mine, oaks }) in its export (yard, draw, col and far of ./index.js), and they are planned, planted, drawn, seen from far off and walked into like the ones here.
+//   span(x, z) -> [first, last] year its streets were built; mine(x, z) -> false: leave this one to the shared builder (default: all of them); oaks(x, z) -> did the graders leave oaks
+// What their yards plant and wear away is handed over with this town's own (plants and paint, below): the town itself has nothing more to do.
+export function houseTown({ span, mine = () => true, oaks = () => false }) {
+  const col = B => { const H = B.yard.house, m = H.T.roof.mat; return { wall: hex(H.paint.wall).multiplyScalar(H.paint.k), roof: mul(hex(H.roofC), m === 'F' ? 0.4 : m === 'S' ? 1.3 : 0.95) }; }; // (as they look, the scans' own colour in them)
+  return {
+    // a house and its lot, planned when it registers
+    yard(o, Q) { const { cx: x, cz: z } = o; if (!o.P || o.P.type !== TYPE.house || !mine(x, z)) return null; const Y = planLot({ ...o, span: span(x, z), rural: !!o.rural, oaks: oaks(x, z) }, Q); if (Y) o.P.split = null; return Y; }, // (where a second floor goes is this builder's own choice: the shared plan's raised wing went to the old one, one large house in five)
+    // ... and drawn with its chunk. T: see index.js
+    draw(B, T) { const Y = B.yard, H = Y.house, G = new Pen(H.f, T.ground), o = drawHouse(H, G, { natural: T.natural, photo: photoRoof(H, T.photo), foot: T.foot, solar: undefined }); const put = once(T.put); G.flush(put); const near = o.near, items = o.items; drawLot(H, Y, { ...T, flat: B.flat, put, near, items }); settle(B, H, T); return { items, near, tops: o.tops.map(t => G.at(...t)) }; },
+    col,
+    // the house from far off, in its colours (put(a, b, c, colour, normal); y0: where its walls start, in the world)
+    far(B, put, y0, ground) { const H = B.yard.house, G = new Pen(H.f, ground), c = col(B); return farHouse(H, G, put, { y0: Math.min(-0.3, y0 - ground), wall: c.wall, roof: c.roof }) > 0; } };
+}
 
 export default {
   id: 'tracts', boxes: PARTS.map(p => p.b), rebuilt: PARTS.map(p => p.b),
   regions: ['starridge', 'silverset', 'twin-peaks', 'meadowbrook', 'arbolitos', 'garden-road', 'poway-oaks', 'pomerado'],
-  // a house and its lot, planned when it registers
-  yard(o, Q) { if (!o.P || o.P.type !== TYPE.house) return null; const p = partAt(o.cx, o.cz), Y = planLot({ ...o, span: p.y, rural: !!o.rural, oaks: p === PARTS[2] }, Q); if (Y) o.P.split = null; return Y; }, // (where a second floor goes is this town's own choice: the shared plan's raised wing went to the old builder, one large house in five)
-  // ... and drawn with its chunk. T: see index.js
-  draw(B, T) { const Y = B.yard, H = Y.house, G = new Pen(H.f, T.ground), o = drawHouse(H, G, { natural: T.natural, photo: photoRoof(H, T.photo), foot: T.foot, solar: undefined }); const put = once(T.put); G.flush(put); const near = o.near, items = o.items; drawLot(H, Y, { ...T, flat: B.flat, put, near, items }); settle(B, H, T); return { items, near, tops: o.tops.map(t => G.at(...t)) }; },
-  col(B) { const H = B.yard.house, m = H.T.roof.mat; return { wall: hex(H.paint.wall).multiplyScalar(H.paint.k), roof: mul(hex(H.roofC), m === 'F' ? 0.4 : m === 'S' ? 1.3 : 0.95) }; }, // (as they look, the scans' own colour in them)
+  ...houseTown({ span: (x, z) => partAt(x, z).y, oaks: (x, z) => partAt(x, z) === PARTS[2] }),
   blocks: townBlocks,
-  // the house from far off, in its colours (put(a, b, c, colour, normal); y0: where its walls start, in the world)
-  far(B, put, y0, ground) { const H = B.yard.house, G = new Pen(H.f, ground), c = this.col(B); return farHouse(H, G, put, { y0: Math.min(-0.3, y0 - ground), wall: c.wall, roof: c.roof }) > 0; },
   look(o, S) { lookOther(o, S); }, plan(P, o, S) { planOther(P, o, S); },
   // the yards' own planting, the oaks and pines the parks were given, and what holds the banks between the lots
   plants(add, U) { for (const [sp, x, z, h, o] of PLANTS) add(sp, x, z, h, o); for (const [sp, x, z, h, o] of TREES) add(sp, x, z, h, o); for (const [x, z, w] of STONES) add('boulder', x, z, w, { kinds: w > 3.5 ? ['big', 'bed', 'tall'] : ['stone', 'tall'] }); if (U && U.heightAt) for (const [sp, x, z, h] of bankPlants(homes(), U, (x, z) => PARTS.findIndex(p => x >= p.b[0] && x < p.b[2] && z >= p.b[1] && z < p.b[3]))) add(sp, x, z, h); forget(); },

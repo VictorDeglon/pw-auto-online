@@ -1,6 +1,10 @@
 // Old Poway by rule: which footprints of the map my own buildings replace, the ground they stand on, the car parks the map lacks, and what
 // the streets between them are made of: cottages round the old town, 1960s and 70s homes behind the shops, and along Poway Road a
 // different kind of small centre every block or so.
+import { PLAZA_LAND } from './plaza.js';
+import { PARK_LAND, WALKS } from './parkgrounds.js';
+import { BALL_LAND, SOUTHWALKS } from './ballparks.js';
+import { IPAI_LAND } from './ipai.js';
 import MAP from './parkmap.js';
 import { BEDLAND } from './beds.js';
 import { LOOP, SPURS } from './rail.js';
@@ -15,41 +19,45 @@ const front = (p, q, d, w = 2.2) => { const L = Math.hypot(q[0] - p[0], q[1] - p
 const way = (pts, w, closed) => { const out = []; for (let i = 0; i < pts.length - (closed ? 0 : 1); i++) { const a = pts[i], b = pts[(i + 1) % pts.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 0.4) continue; const x = (b[0] - a[0]) / L, z = (b[1] - a[1]) / L, e = 0.4, h = w / 2; out.push([a[0] - x * e - z * h, a[1] - z * e + x * h, b[0] + x * e - z * h, b[1] + z * e + x * h, b[0] + x * e + z * h, b[1] + z * e - x * h, a[0] - x * e + z * h, a[1] - z * e - x * h]); } return out; };
 
 // ---- the map's footprints that my own buildings stand on, by their middle (the mean of their corners); 1: walls all round, so it is solid from the start
-const MINE = [[-133.5, -1172.3], [-171.6, -1128.2], [-157, -1137.8, 1], [-153.7, -1137.9, 1], [-126.2, -1131.5, 1], [-129.9, -1113.3, 1], [-190.4, -1097.6], [-179.8, -1071.4], [-126.2, -1074.7],
+const MINE = [[-1863.3, 654.9], [-1168.6, 564.7], [-1151, 570], [-133.5, -1172.3], [-171.6, -1128.2], [-157, -1137.8, 1], [-153.7, -1137.9, 1], [-126.2, -1131.5, 1], [-129.9, -1113.3, 1], [-190.4, -1097.6], [-179.8, -1071.4], [-126.2, -1074.7],
   [-88.3, -1005.8, 1], [-70.2, -1006.3, 1], [-82.5, -1000.5, 1], [-76.9, -971.2, 1], [-88.8, -909.5, 1], [-61.3, -885.5], [-81.9, -1204.2, 1],
   [-73.8, -1256.2, 1], [-70.4, -1289.8, 1], [-77.6, -1318.9, 1], [-156.8, -1310.3, 1],
-  [-1055.2, 534.7], [-1041, 441.8], [-704.9, 666.6], [-668.4, 686.2], [-584.1, 637.9, 1], [-1271.9, 752.8], [-1202, 737.9], [-1209.4, 696.6],
+  [-1055.2, 534.7], [-1041, 441.8], [-704.9, 666.6], [-668.4, 686.2], [-584.1, 637.9], [-217.2, 225.8], [-1271.9, 752.8], [-1202, 737.9], [-1209.4, 696.6],
   [-2979.3, 895.9], [-2976.8, 935.2], [-3038.3, 969.3], [-2904.2, 905], [-2832.6, 841.5, 1], [-2615.2, 944.9, 1], [-2609.2, 927.4], [-2633.2, 868.8, 1], [-2890.2, 1012],
   [-725.2, 462.9, 1], [-663, 327.8, 1], [-665.7, 360.2, 1], [-386.7, 365.4, 1], [-386.8, 357.6], [-124.6, 313.7, 1]];
 MINE.push([-164.9, -140.9], [-61.3, -151.2], [-65.9, -135.1], [-142.7, -333.3]); // Midland Road's churches (midchurch.js)
 MINE.push([-491.3, -31.9], [-35.1, -90.4], [1046.9, 198.9], [1133.7, 479.2], [1329.3, 452.7], [1356.6, 450.4]); // the side streets' churches and the preschool (sidechurch.js)
 MINE.push([-1592.2, 472.7, 1]); // an outline of the shopping centre that stood here before the flats of 6373 and 6374
+MINE.push([-1286.3, 583.5], [-1316.3, 739.6], [-1298.2, 736.7]); // the park's shelter (parkgrounds.js), the swim center's north building (swimcenter.js)
 for (const k in ROADLOT) MINE.push([...ROADLOT[k].mid, 1]);
+// both ends of Poway Road run on past this town's boxes: there the ground under each building of mine is named mine by itself, or the map's own stays standing inside it (townSkips asks whose ground a building's middle is on)
+export const SPOTS = MINE.map(([x, z]) => [x - 1.5, z - 1.5, x + 1.5, z + 1.5]);
 export const skip = (flat, x, z) => { const m = MINE.find(m => Math.abs(m[0] - x) < 1.5 && Math.abs(m[1] - z) < 1.5); return m ? (m[2] ? 'solid' : true) : false; };
 
 // ---- what stands there: nobody parks in it, nothing grows through it
 export const STAND = [
+  ...PLAZA_LAND, ...PARK_LAND, ...BALL_LAND,
   ...DEALYARD,
   box(-503, -481, -39, -25), box(-47.5, -27, -100.5, -62), box(1016.5, 1075.5, 187, 212), box(1121, 1155, 466, 487), box(1319, 1339.5, 436, 471), box(1339.5, 1369.5, 441.5, 466), // the side streets'
   box(-191, -146, -156, -114.5), box(-85, -41.5, -162, -144.5), box(-86.5, -46, -142, -124.5), box(-155, -127, -352, -326), // Midland Road's churches
   ...Object.values(ROADLOT).map(l => l.poly.flat()), box(-2603.5, -2588, 861, 876.5), box(-2819, -2803, 859, 866),
   ...[[-171.55, -1128.15, 11, 16], [-157, -1138, 11, 8], [-126.2, -1131.4, 3.6, 5.2], [-129.95, -1113.2, 7, 7.6], [-190.45, -1097.6, 6.4, 6.4]].map(([x, z, a, b]) => box(x - a, x + a, z - b, z + b)), box(-211, -164, -1071, -1054.5), box(-137, -115.5, -1092, -1057), box(-145, -120.5, -1187, -1159.5),
   box(-98, -64.5, -1016, -994), box(-98.8, -67, -993, -946.5), box(-101.8, -81.5, -934, -890.5), box(-70, -45.5, -940, -846), box(-97, -69, -1223, -1168), box(-90.5, -64, -1267.5, -1244), box(-83, -51, -1298.5, -1275.5), box(-90, -53, -1325, -1306), box(-169, -134, -1317.5, -1298.5),
-  box(-1066, -962, 420, 469), box(-1083, -1037, 509, 555), box(-729, -688, 615, 697), box(-690, -650, 672, 702), box(-690, -673.5, 641, 704), box(-676, -667, 662, 673), box(-609, -566, 603, 657), turned(-1227, 726, -0.62, -34, 28, -37, 20), turned(-1309, 764, 0.265, -36, 36, -24, 24), turned(-1272, 649, 0.26, -9.6, 9.6, -18.7, 18.7), turned(-1251.6, 643.6, 0.26, -9.6, 9.6, -18.7, 18.7),
+  box(-1066, -962, 420, 469), box(-1083, -1037, 509, 555), box(-729, -688, 615, 697), box(-690, -650, 672, 702), box(-690, -673.5, 641, 704), box(-676, -667, 662, 673), box(-609, -555.6, 603, 657), turned(-1240, 680, -0.44506, -13.6, 70.6, -9, 58.6), turned(-1309, 764, 0.265, -36, 36, -24, 24), turned(-1272, 649, 0.26, -9.6, 9.6, -18.7, 18.7), turned(-1251.6, 643.6, 0.26, -9.6, 9.6, -18.7, 18.7),
   front([-3059.3, 942.3], [-2936.8, 879.6], 21.5, 2), front([-2927.5, 881.2], [-2890.6, 874.1], 22.5, 2), turned(-2976.8, 935.2, 0.476, -11, 17.5, -12, 14), turned(-2901.5, 905.4, -0.17, -12, 12, -12.5, 14.5), turned(-3036.8, 966.6, 0.49, -14.5, 14.5, -10, 12),
   front([-2848.8, 866.9], [-2806.8, 825.8], 22.5), box(-2860.5, -2855.5, 836.5, 839.5), front([-2904.4, 969.5], [-2895.2, 1007], 15.5), front([-2895.6, 1008.2], [-2894.4, 1039.5], 17.5), box(-2885, -2879, 1044, 1048),
   box(-2654, -2621, 860.5, 887.5), box(-2616, -2591.5, 919, 936), box(-2627.5, -2603, 937, 952.5), box(-2632, -2628.5, 917.5, 922.5),
   front([-714.6, 505.8], [-713.8, 420.4], 21), front([-659.8, 367.6], [-657.4, 305.6], 13.5, 3.2), box(-401.5, -364, 357, 375.5), box(-404, -370, 349, 353.2), front([-112.8, 335.6], [-112, 275.8], 20)];
-const PAVED = [...way(LOOP, 3.4, true), ...SPURS.flatMap(s => way(s, 3.2)), ...MAP.paths.flatMap(([k, ...f]) => { const p = []; for (let i = 0; i < f.length; i += 2) p.push([f[i], f[i + 1]]); return way(p, 2.4); }),
-  Array.from({ length: 16 }, (_, i) => [-154.9 + Math.cos(i / 16 * 6.2832) * 10.2, -1098.4 + Math.sin(i / 16 * 6.2832) * 10.2]).flat(), box(-119.3, -114.4, -1207, -1151), box(-119.3, -114.4, -1146, -1043.5), box(-119.3, -114.4, -1016, -957), box(-601, -574, 592, 667), box(-2633.5, -2589, 918, 961)];
-export const CLEAR = [...STAND, ...PAVED, ...BEDLAND, YARD, STATION];
+const PAVED = [...[...WALKS, ...SOUTHWALKS].flatMap(([w, ...p]) => way(p, w + 0.3)), ...way(LOOP, 3.4, true), ...SPURS.flatMap(s => way(s, 3.2)), ...MAP.paths.flatMap(([k, ...f]) => { const p = []; for (let i = 0; i < f.length; i += 2) p.push([f[i], f[i + 1]]); return way(p, 2.4); }),
+  Array.from({ length: 16 }, (_, i) => [-154.9 + Math.cos(i / 16 * 6.2832) * 10.2, -1098.4 + Math.sin(i / 16 * 6.2832) * 10.2]).flat(), box(-119.3, -114.4, -1207, -1151), box(-119.3, -114.4, -1146, -1043.5), box(-119.3, -114.4, -1016, -957), box(-620, -606, 617, 635), box(-614, -558.5, 655.6, 668.4), box(-2633.5, -2589, 918, 961)];
+export const CLEAR = [...STAND, ...IPAI_LAND, ...PAVED, ...BEDLAND, YARD, STATION];
 // ---- car parks the map doesn't have, off the aerial: behind Midland's shops, and the big one beside the auto court
 export const LOTS = [[-64, -1010, -46.5, -1010, -46.5, -940, -68, -940, -68, -852, -98, -852, -98, -889.5, -80.5, -889.5, -80.5, -939, -98, -939, -98, -946, -64, -946], [-110, 268, -52, 268, -52, 376, -72, 376, -72, 353, -140, 353, -140, 337.5, -110, 337.5], ...CARPARKS, ...APRONS];
 
 // ---- the streets between
 const pick = (r, list) => { let t = 0; for (const q of list) t += q[1]; r *= t; for (const [k, w] of list) if ((r -= w) <= 0) return k; return list[0][0]; };
 const hash = (a, b, c = 0) => { const s = Math.sin(a * 127.1 + b * 311.7 + c * 74.7) * 43758.5453; return s - Math.floor(s); };
-const oldTown = (x, z) => x > -420 && x < 130 && z > -1420 && z < -640, shopRow = (x, z) => { const t = (x + 3150) / 4150, c = x < -2560 ? 940 - (x + 3150) * 0.03 : x < -2160 ? 890 : x < -1720 ? 640 : 392; return t > 0 && t < 1.02 && Math.abs(z - c) < (x < -1720 ? 230 : 190); };
+export const oldTown = (x, z) => x > -420 && x < 130 && z > -1420 && z < -640, shopRow = (x, z) => { const t = (x + 3150) / 4150, c = x < -2560 ? 940 - (x + 3150) * 0.03 : x < -2160 ? 890 : x < -1720 ? 640 : 392; return t > 0 && t < 1.02 && Math.abs(z - c) < (x < -1720 ? 230 : 190); };
 // the kinds of small centre Poway Road is made of, and the years they come from; one kind to a stretch of about 130 m, never the same as next door
 const KINDS = ['arcade', 'mansard', 'box', 'sixties', 'timber', 'block'];
 const kindAt = (x, z) => { const i = Math.floor(x / 130), j = Math.floor((z + 60) / 170); let k = Math.floor(hash(i, j) * 6), a = Math.floor(hash(i - 1, j) * 6); if (a === k) k = (k + 1 + Math.floor(hash(i, j, 3) * 4)) % 6; return KINDS[k]; };

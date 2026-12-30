@@ -4,13 +4,14 @@
 //   vergeMaterial(THREE, T, NOISE)   the strip itself: uv = [metres outward from the asphalt's edge (less than 0: on it), 0 where the strip begins and ends .. 1]; colour = [how wide the rock is, how sandy, how grassy]
 //   VERGE                            how far out each line of its points lies
 //   createRoadside({ ... })          what grows and lies there, round the camera: tufts, dry mustard, tumbleweed, stones, tread, litter. Each spot always bears the same thing
+import { NOISE_GLSL } from '../nature/ground.js';
 export const VERGE = [-1.15, -0.1, 0.45, 1.3, 2.7, 5.2];
 export function vergeMaterial(THREE, T, NOISE, mean = () => 0.3) { // mean: how light a scan is on average; its grain is laid on colours measured off the photographs
   const m = new THREE.MeshStandardMaterial({ map: T.gravel.c, normalMap: T.gravel.n, normalScale: new THREE.Vector2(1.1, 1.1), vertexColors: true, roughness: 1, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -12 }), dg = T.dg || T.trail;
   m.onBeforeCompile = sh => {
     sh.uniforms.uDg = { value: dg.c }; sh.uniforms.uMean = { value: new THREE.Vector2(1 / mean(T.gravel.c), 1 / mean(dg.c)) };
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vVW; varying vec2 vVU;').replace('#include <uv_vertex>', '#include <uv_vertex>\nvVW = (modelMatrix * vec4(position, 1.0)).xyz; vVU = uv; vMapUv = vNormalMapUv = mat2(0.8, 0.6, -0.6, 0.8) * vVW.xz / 1.35;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vVW; varying vec2 vVU; uniform sampler2D uDg; uniform vec2 uMean; vec3 vBend = vec3(0.0);\n' + NOISE + `
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vVW; varying vec2 vVU; uniform sampler2D uDg; uniform vec2 uMean; vec3 vBend = vec3(0.0);\n' + NOISE + NOISE_GLSL + `
       // loose stones, one to a square at most: how much of the pixel one covers, how light it is; bend: which way its side faces
       vec2 stones(vec2 p, float cell, float often, float fw, inout vec3 bend) { vec2 q = p / cell, i = floor(q), best = vec2(0.0); if (fw > cell * 0.6) return vec2(often * 0.3, 1.0); for (int a = -1; a <= 1; a++) for (int b = -1; b <= 1; b++) { vec2 k = i + vec2(a, b); float h = sH21(k + 3.1), h2 = sH21(k * 1.7 + 9.2), h3 = sH21(k * 2.3 + 5.7); if (h > often) continue; vec2 v = q - k - 0.2 - 0.6 * vec2(h2, h3); float t = h3 * 6.283; v = mat2(cos(t), -sin(t), sin(t), cos(t)) * v; v.x *= 1.0 + 0.7 * h2; float r = 0.16 + 0.26 * h2 * h2, an = atan(v.y, v.x), l = length(v) / (r * (1.0 + 0.13 * sin(an * 3.0 + h * 40.0) + 0.09 * sin(an * 5.0 + h3 * 30.0))), c = 1.0 - smoothstep(1.0 - fw / (cell * r) * 0.7, 1.0 + fw / (cell * r) * 0.7, l); if (c > best.x) { best = vec2(c, 0.62 + 0.75 * h3); bend = vec3(v.x, 0.0, v.y) * min(l, 1.0) / r * c * 0.8; } } return best; }`)
       .replace('#include <map_fragment>', `
@@ -23,7 +24,7 @@ export function vergeMaterial(THREE, T, NOISE, mean = () => 0.3) { // mean: how 
         vec3 b1 = vec3(0.0), b2 = vec3(0.0); vec2 s1 = stones(wp, 0.075, 0.6 * thick, fw, b1), s2 = stones(wp + 7.7, 0.03, 0.85 * thick, fw, b2); float loose = max(s1.x, s2.x * 0.9);
         float veil = thinK * (0.12 + 0.62 * thick) * (0.35 + 0.65 * smoothstep(0.3, 0.62, n3 * 0.6 + n1 * 0.4));                       // dust the cars blow back over it
         float rock = 1.0 - smoothstep(-0.5, 0.8, d - W * (0.75 + 1.2 * n4) + (n2 - 0.5) * 0.7 + (hg - 0.5) * 0.5 + (n3 - 0.47) * 0.6), rut = exp(-pow((d - 0.75 - 0.4 * n4) * 3.4, 2.0)) * smoothstep(0.45, 0.65, n1);
-        vec3 stone = mix(vec3(0.325, 0.27, 0.212), vec3(0.37, 0.312, 0.228), sandy) * mix(vec3(gl), g0, 0.35), dust = mix(vec3(0.305, 0.243, 0.175), vec3(0.345, 0.283, 0.195), sandy) * (0.85 + 0.3 * n3), soil = mix(vec3(0.265, 0.192, 0.115), vec3(0.32, 0.25, 0.155), sandy) * mix(vec3(dot(dg, vec3(0.3, 0.59, 0.11))), dg, 0.4);
+        vec3 stone = mix(vec3(0.325, 0.27, 0.212), vec3(0.37, 0.312, 0.228), sandy) * mix(vec3(gl), g0, 0.35), dust = mix(vec3(0.305, 0.243, 0.175), vec3(0.345, 0.283, 0.195), sandy) * (0.85 + 0.3 * n3), soil = gSoil(wp, gFbm2(wp * 0.013), gFbm2(wp * 0.045 + 5.1)) * mix(vec3(1.0), vec3(1.08, 1.1, 1.12), sandy) * mix(vec3(dot(dg, vec3(0.3, 0.59, 0.11))), dg, 0.15); // the very soil the land beyond is drawn in (ground.js), so the strip has no far edge
         float fib = sVn(vec2(wp.x * 31.0 + wp.y * 9.0, wp.y * 5.0 - wp.x * 1.4)) * 0.5 + 0.5 * sVn(vec2(wp.y * 34.0 - wp.x * 7.0, wp.x * 5.0 + 4.0)); vec3 thatch = vec3(0.36, 0.28, 0.145) * (0.5 + fib);
         vec3 c = mix(mix(soil, thatch, grassy * smoothstep(0.5, 2.6, d) * smoothstep(0.34, 0.62, n1 * 0.6 + n2 * 0.4)), mix(stone, dust, rut * 0.75 + 0.4 * smoothstep(0.42, 0.62, n1)), rock);
         c = mix(dust, c, cover); c = mix(c, stone * s1.y / max(gl, 0.3), s1.x * 0.9); c = mix(c, vec3(0.33, 0.275, 0.21) * s2.y, s2.x * 0.8 * (1.0 - s1.x));
@@ -32,7 +33,7 @@ export function vergeMaterial(THREE, T, NOISE, mean = () => 0.3) { // mean: how 
         float a = max(max(cover, veil), loose) * smoothstep(0.0, 0.7, vVU.y + (n1 - 0.5) * 0.5 * (1.0 - vVU.y)) * (1.0 - smoothstep(-0.9, 1.0, d - 3.5 + (n1 - 0.5) * 2.6 + (n2 - 0.5) * 0.9 + (n3 - 0.47) * 1.4));
         diffuseColor = vec4(c, a); if (a < 0.02) discard;`).replace('#include <color_fragment>', '').replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(normal + (viewMatrix * vec4(vBend, 0.0)).xyz);');
   };
-  m.customProgramCacheKey = () => 'verge2'; m.name = 'verge'; return m;
+  m.customProgramCacheKey = () => 'verge3'; m.name = 'verge'; return m;
 }
 
 // ---- what stands and lies along it

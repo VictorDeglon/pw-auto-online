@@ -166,6 +166,14 @@ their frame.
 
 No frame rate is given: there is no GPU on the machine these were made on.
 
+## Another town's houses
+
+`...houseTown({ span, mine, oaks })` from `tracts.js` in a town's export makes its map houses these: planned, planted, drawn, seen from far off and walked into (`src/world/homes/`). `span(x, z)` gives the years its streets were built, `mine(x, z)` leaves a house to
+the shared builder. What the yards plant and wear away goes in with this town's `plants` and `paint`. Lines asked of a town that isn't ours wait in `tools/towns/tracts/asked.mjs`; `apply.mjs` puts them in.
+
+A lot costs more than a plain one: about 1.6 to 2.3 ms while the map loads instead of 0.3 to 0.4 (in Node, on one machine), 14 KB until everything is planted, and 7.2 KB instead of 3.7 for good. It also plants some thirty small things. For Old Poway's 2,812 houses that is some
+4 s of loading, 10 MB kept, 39 MB more at the peak and 80,000 plants (`PLAIN=1` and `alike.mjs old|west|road` count them again).
+
 ## Sources
 
 Read for what was built when, and what to look for:

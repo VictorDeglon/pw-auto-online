@@ -315,10 +315,17 @@ horizon line, not in leather, wood, badges or emoji.
 
 ## World rules
 
-- Real scale: people 1.75 m, cars their real size, roads their real width. Camera 56°.
-- The camera (`src/camera.js`) keeps near you: over the shoulder at 3.7 m on foot, 2.25 m in a room, 7.8 m behind a car. It's
-  a ball swept out from your head, so nothing solid is ever between you two; it's in the room you're in and follows you
-  through doors.
+- Real scale: people 1.75 m, cars their real size, roads their real width.
+- **The camera (`src/camera.js`) stands in the world, not over it.** Its eye is as high as a person's: 1.8 m on foot, 2.2 m behind
+  a car (it was 2.7 and 4.1, and streets looked like a model of themselves). Near: 2.8 m behind your shoulder, 2.1 m in a room, 1.6 m
+  aiming; behind a car half its length and 3.3 m, so a small car is followed from close by. The lens is 50° (56° in a room, 58°
+  through your own eyes): a house stands as tall as from the sidewalk. It opens with speed only from 30 km/h up, 18° at most.
+  Left alone it comes back to looking level, down a hill along the hill, and you can look up to the tops of trees and towers.
+  V: over the shoulder, through your own eyes (over the bonnet in a car), further back; the choice is kept. A step's weight and a
+  car's lean are small (1.4 cm, 2° at most), off for whoever asks for less motion, and in Settings.
+- It's a ball swept out from your head, so nothing solid is ever between you two; it's in the room you're in and follows you
+  through doors. `node tools/camera/test.mjs --numbers` checks it and says how things are framed; `tools/camera/pairs.js` takes the
+  same place with the old numbers and the new.
 - **Roads are the real ones, lane for lane** (`data/roads.json` from OpenStreetMap, `tools/world/roadlanes.py`; `src/world/lanes.js`).
   One cross-section per road decides its width, paint, medians, turn lanes, the traffic's lanes and the signal heads, so they
   can't disagree. Where the map doesn't say, it goes by the street's class; nothing wider than fits between the houses.
@@ -407,6 +414,14 @@ horizon line, not in leather, wood, badges or emoji.
   - about a quarter of the houses are badly kept, a quarter look new, the rest are in between.
   - nothing in the game is a stand-in and nothing is factory-new: every surface is modelled, then aged by what happens to
     it (feet, hands, chairs, water, sun, roots), and the plants have moved in where a real one would let them
+- **Bare ground is modelled, not only painted** (`src/nature/earth.js`): clods, crumbs, pebbles, broken stone, dead straw, a gopher's mound, a squirrel's burrow, within twenty
+  metres of you, in the soil's own colour and sunk into it: nothing lies on the dirt as on a table, and no piece is round and dark like a berry; its shaded side takes light from the ground.
+  They gather where the ground's own pattern has clods or stones, thin out under grass, and leave paving, lawns and floors clean.
+- **A road without a curb ends in crumbs, never on a line**: its broken edge, crushed rock with a few stones thrown back on the asphalt, that rock thinning into the soil's own colour, then
+  dirt and straw. The asphalt itself stays flat.
+- **Open land has its small shapes** (`src/world/landforms.js`): low mounds with stony ground between, cattle steps along a grassy slope, an old slip with its broken edge and toe, a wash's
+  gravel bar, fill tipped at the edge of town. They only rise from the land, run into it without a seam, carry feet and wheels as drawn, and keep off roads, trails and lots. Grass
+  stands short where it is trodden and not at all on gravel or tipped earth.
 - **No ruled lines in the ground** (`src/campus/grounds.js`, `SURF.trail` in `src/world/surfaces.js`): where two soft things meet (lawn, bark, bare soil, clay) the line wanders
   by up to 40 cm, in slow bends with small bites out of them. Only what is poured keeps a straight edge, and even there turf and bark lie over it by a hand, the turf goes thin and dry
   before it ends, and soil thins out over the slab for about a metre. Beds, dirt drives and planted medians are eaten into along their outline in the same way.

@@ -10,7 +10,7 @@ export function createLocks(o, { life, place, way, from, sound }) {
   const mine = new Map(); let cur = null, work = null, it = null; // mine: what you've opened, by house, and on which day
   const opened = R => { const m = mine.get(R.seed); return m && m.day === o.day() ? m : null; };
   // settled when the house is built: who's up at that hour decides
-  function of(R) { if (R.locks) return R.locks; if (R.h.plan) return R.locks = { front: false, gate: false }; /* (a flat's stays open: the building's own doors aren't ours) */ const n = sceneOf(R.house, o.when()), d = num(o.day()), m = opened(R) || {}; return R.locks = { front: !m.front && hash(R.seed * 11 + d) < (n.up ? (n.dark ? 0.86 : 0.6) : 0.95), gate: !!R.gate && !m.gate && !R.h.was && hash(R.seed * 23 + d * 3) < 0.94 }; }
+  function of(R) { if (R.locks) return R.locks; const n = sceneOf(R.house, o.when()), d = num(o.day()), m = opened(R) || {}; return R.locks = { front: !m.front && hash(R.seed * 11 + d) < (n.up ? (n.dark ? 0.86 : 0.6) : 0.95), gate: !!R.gate && !m.gate && !R.h.was && hash(R.seed * 23 + d * 3) < 0.94 }; }
   const free = (R, k) => { of(R)[k] = false; const m = opened(R) || { day: o.day() }; m[k] = true; mine.set(R.seed, m); };
   const side = n => [n[1], -n[0]]; // along the door, as its leaves are hung
   // where your hands go and where you stand, in the world
