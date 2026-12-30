@@ -292,7 +292,7 @@ void main() {
   hole();
 #endif
   vec3 N = normalize(vN), T = normalize(vT), B = cross(N, T) * vS, eye = normalize(vEye - vR); vec2 uv = vF.xy, px = max(fwidth(uv), vec2(1e-5)); float pw = max(px.x, px.y);
-  vec4 pr = vec4(0.0); if (vCell.x > -1.0) { vec2 pq = vPr.z > 0.0 ? (uv - vPr.xy) / vPr.zw : uv / vF.zw; pr = texture2D(tP, vCell.xy + vec2(pq.x, 1.0 - pq.y) * vCell.zw); if (vPr.z > 0.0) pr.a *= step(0.0, min(min(pq.x, pq.y), min(1.0 - pq.x, 1.0 - pq.y))) * (1.0 - (0.25 + 0.6 * abs(vMean.w)) * smoothstep(0.60, 0.72, texture2D(uWear, uv / 0.11 + vMean.w * 5.0).b)); }
+  vec4 pr = vec4(0.0); if (vCell.x > -1.0) { vec2 pq = vPr.z > 0.0 ? (uv - vPr.xy) / vPr.zw : uv / vF.zw; pr = texture2D(tP, vCell.xy + vec2(pq.x, 1.0 - pq.y) * vCell.zw); if (vPr.z > 0.0) pr.a *= step(0.0, min(min(pq.x, pq.y), min(1.0 - pq.x, 1.0 - pq.y))) * (1.0 - (vPr.z > 0.5 ? 0.0 : 0.25 + 0.6 * abs(vMean.w)) /* (a shirt's print cracks in the wash, a banner's doesn't) */ * smoothstep(0.60, 0.72, texture2D(uWear, uv / 0.11 + vMean.w * 5.0).b)); }
   if (vK.x > ${LIT - 1}.5) { vec3 e = vCell.x > -1.0 ? mix(vTint, pr.rgb, pr.a) : vTint; float lp = floor(vK.y + 0.5);
     if (lp > 40.5) { // a screen: its picture in real pixels (a grid, then red, green and blue, as you come close), a backlight weaker toward the corners, dimmer from the side, under black glass with hands on it
       float fg = floor(vK.z * 200.0 + 0.5), mo = mod(fg, 4.0), rid = fract(abs(vMean.w) * 7.77), nv = max(dot(eye, N), 0.0); bool led = mod(floor(fg / 4.0), 2.0) > 0.5, own = fg > 15.5; vec2 bz = vec2(led ? 0.0 : min(0.004, 0.03 * min(vF.z, vF.w))), q = (uv - bz) / (vF.zw - 2.0 * bz), ts = own ? vec2(textureSize(tS, 0)) : vec2(textureSize(tP, 0)), cp = vCell.zw * ts, o = vCell.xy * ts;

@@ -31,7 +31,7 @@ export function createKit(o) {
   K.rbox = (x0, x1, y0, y1, z0, z1, rad, c, puff) => { M.rbox(x0, x1, y0, y1, z0, z1, rad, c, puff); if (big(x1 - x0, y1 - y0, z1 - z0)) K.occlude(x0, x1, y0, y1, z0, z1); };
   K.cyl = (x, z, y0, y1, rad, c, seg, q) => { M.cyl(x, z, y0, y1, rad, c, seg, q); if (rad > 0.09) K.occlude(x - rad * 0.8, x + rad * 0.8, y0, y1, z - rad * 0.8, z + rad * 0.8); };
   for (const k of ['lathe', 'tube', 'surf', 'quad', 'print', 'lean', 'face']) K[k] = (...a) => M[k](...a);
-  K.solid = (x0, x1, z0, z1, h = 2.6) => solids.push([...room(x0, x1, z0, z1), h]);
+  K.solid = (x0, x1, z0, z1, h = 2.6) => { const q = room(x0, x1, z0, z1), w = x1 - x0, d = z1 - z0, slack = (q[1] - q[0]) * (q[3] - q[2]) - w * d > 0.2, n = slack ? Math.ceil(w / 0.3) : 1, m = slack ? Math.ceil(d / 0.3) : 1; /* (a piece standing at an angle: small boxes along its shape, not one whose corners stop you in the open) */ for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) solids.push([...room(x0 + w * i / n, x0 + w * (i + 1) / n, z0 + d * j / m, z0 + d * (j + 1) / m), h]); };
   K.spots = []; K.spot = (what, x = 0, z = 0) => K.spots.push({ what, x: M.wx(x, z), z: M.wz(x, z) }); // somebody standing here can do something (src/world/errands.js)
   K.lamp = (x, y, z, p = 0.5) => lamps.push({ x: M.wx(x, z), y: y + M.oy, z: M.wz(x, z), p: p * (K.burn ?? 1), g: 2 });
   // no copies: one of a row put down by hand. d: metres out of line, a: radians turned, k: how far its colour has strayed
