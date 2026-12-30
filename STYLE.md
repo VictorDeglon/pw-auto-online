@@ -239,7 +239,7 @@ horizon line, not in leather, wood, badges or emoji.
   the open screen side by side in it, split by a groove (a dark line with a faint light line beside it). The pause
   card is the same slab; the garage, the gun shop and the car dealer are slabs down the right edge, what's for sale in the space left of
   them.
-  Dialogs and fast travel are plates over a scrim, 12 px corners, their lists one well each.
+  Dialogs and fast travel are plates over a scrim, 12 px corners, their lists one well each. Talking to somebody is a plate without a scrim (People, below).
   **Buttons** are keys with 8 px corners: the primary action a solid ember key with night text, the rest dusk keys;
   menu entries are rows in a well; a row of actions (the pause card's) is a well holding its keys. **Tabs:** a
   segmented control, a well track with the chosen segment a key. **Inputs, toggle tracks and slider tracks** are
@@ -775,7 +775,19 @@ What happens to people who are shot, run over or blown up. Adults only: nobody u
   each time. Holes stay where the round went in, on skin, shirt and jacket; the way out is bigger than the way in.
 - **A body falls like a body.** No clip: joints that bend the right way, weight, the ground, walls. A car takes the legs, the hips come up over the hood, the shoulders land on the windshield; they ride there while it holds its speed, slide off when it
   brakes or turns, and go over the roof when it is fast. Only a blast close by or a hundred kilometres an hour takes a limb.
-- Who is down and still alive moves, says so, and can be helped.
+- Who is down and still alive moves, says so, and can be helped. A hand goes to the wound. Who can't stand on a leg turns over and drags themselves off on their elbows, away from whoever did it, and leaves a smear.
+- **People help.** Somebody close by runs over, kneels and presses on the wound while another calls it in; medics come running within half a minute. You can kneel and do it yourself. Nobody comes while there is still shooting. A body makes whoever finds it stop
+  short, a hand to the mouth, and call.
+- **Nobody is hurt on the school's grounds.** Everybody there is grown up (they work there or visit), and whatever you do they get out of the way: no wound, no fall, no colour on the body.
+
+## People (`src/folk/`)
+
+- Everybody on the street is somebody: a name, work, a way of talking, something going on in their life that moves on by the next time you meet, and an opinion of you. Whom you talked to you can meet again near the same place; whoever died does not come back for a week.
+- What they say is short, plain and theirs, and it is about here: the heat, the hill, the avocados, what happened round the corner five minutes ago. Nobody explains the game, nobody makes a speech, nobody says the same thing twice in a talk.
+- They say what they saw. They fear a drawn gun, they remember being hurt and being helped, and they may call it in.
+- **Talking** (`src/social.js`): no menu, no scrim, no pause. One plate low in the middle of the screen: who it is, small in dust ("A stranger" until they have told you their name), what they say, and under it a well of up to six answers, each with its number, the chosen one a
+  dusk key. The mouse goes on looking round; numbers, wheel and E, a click or a finger answer; walking off ends it.
+- Standing about they do what people do: look at a phone, make a call, look round. Some of them go in at a real door and are gone.
 
 ## Garages (`src/garage.js`)
 

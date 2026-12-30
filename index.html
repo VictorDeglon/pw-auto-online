@@ -698,14 +698,14 @@ import { initCareer, fetchBoard } from './src/ui/career.js';
 import { createBillboards } from './src/world/billboards.js';
 import { VERGE, patchy, createRoadside } from './src/world/verge.js'; import { seams, paintEdges } from './src/world/asphalt.js'; import { cliffMaterial, crackWeeds, createCliffField, sandAt, rockAt } from './src/world/cliffs.js'; import { graniteScans } from './src/nature/granite.js'; // the steep ground: bare rock
 import { clock, climate, laMonth } from './src/clock.js';
-import { police, crime, setWanted, reportCall, updatePolice, resetPolice, copPedAI, rammedCop, aimedAtCop, drawPoliceMap, initPolice, easeWanted } from './src/police.js';
+import { police, crime, setWanted, reportCall, updatePolice, resetPolice, copPedAI, witness, silence, rammedCop, aimedAtCop, drawPoliceMap, initPolice, easeWanted } from './src/police.js';
 import { updateInteract, useInteract, addInteract } from './src/interact.js';
 import { steerTo } from './src/drive.js';
 import { CLIMB, startClimb, stepClimb, climbClip, rayFoot } from './src/moves.js'; // vaulting and climbing
 import { glance, speak as lips0, tickCoats } from './src/humans.js';
 import { carDoor, prepDoor } from './src/cardoor.js'; // the driver's door, cut out of a car's body and hung on a hinge
 const lips = (r, text) => { if (r && r.hero) r.hero.say(text); return lips0(r, text); }; // whoever has gestures of their own talks with their hands too (src/people/hero.js)
-import { fastSkeletons, HUMANS, loadHumans, loadCrowd, loadExtraClips, makeHuman, animHuman, pickAvatar, holdWeapon, bones, ensureAvatar, setPlayerAvatar, splitSkin, loadSwim, ragdoll, freeHuman, plantFeet, ride, playOnce, stopOnce, hasClip } from './src/humans.js';
+import { fastSkeletons, HUMANS, loadHumans, loadCrowd, loadExtraClips, makeHuman, animHuman, pickAvatar, holdWeapon, bones, ensureAvatar, setPlayerAvatar, splitSkin, loadSwim, ragdoll, freeHuman, plantFeet, ride, playOnce, stopOnce, hasClip, reach as armReach } from './src/humans.js';
 import { buildTwoWheeler, TWO_COLORS } from './src/twowheel.js';
 import { lowerNext, loadGfx, makeScaler, makeGovernor, makeKeeper, makeFill } from './src/gfx.js';
 import { T as MY, onTune, tuned } from './src/settings.js'; // MY.<id>: what each of the player's settings comes to
@@ -829,7 +829,7 @@ import { createPowayArchitecture } from './src/world/poway_architecture.js';
 import { MILITARY } from './src/military.js';
 import { initAirports, updatePlanes, AIRPORTS, PLANES as AIRPORT_PLANES, enterPlane, exitPlane, currentPlane } from './src/world/airports.js';
 import { GANG } from './src/gangs.js';
-import { SOCIAL, COMPANIONS } from './src/social.js';
+import { SOCIAL, COMPANIONS } from './src/social.js'; import { createTown } from './src/folk/folk.js'; import { CAMPUS } from './src/folk/words.js';
 window.__AIRPORTS = AIRPORTS;
 import { GAMES, ARENA_X0, arenaGround, arenaOnRoad } from './src/games/games.js'; // crew garages: the community games online
 
@@ -918,6 +918,7 @@ try {
 } catch (e) { }
 clock.init(save.clock);
 function persist() {
+  if (worldReady) TOWN.keep();
   if (worldReady && running && !player.dead && !worldHold && !ARRIVE.on && !GAMES.inside) { // solo and online each keep their own place (STYLE.md, "Where you start")
     const v = player.inCar && !player.inCar.dead && !player.inCar.isCop ? player.inCar : null, m = MYCAR.v && !MYCAR.v.removed && !MYCAR.v.dead ? MYCAR.v : null, c = v || m;
     const at = { x: +player.pos.x.toFixed(2), z: +player.pos.z.toFixed(2), rotY: +player.rotY.toFixed(3), car: c && !(c.tommy && !c.ownedId && !online) ? { type: c.type, tint: c.tint, model: c.m && c.m.model || undefined, tommy: !!c.tommy, owned: c.ownedId || undefined, health: Math.round(c.health) } : null }; // (solo, Tommy's starter gets towed: src/story/story.js)
@@ -5429,7 +5430,7 @@ const GFXG = createGunFX({ THREE, scene, camera, sun, hemi, quality: { potato: 0
 const STRIKE = createStrike({ THREE, X: GFXG, room: p => camRoom(p, false), floorIn }); // src/guns/strike.js: what a round meets
 let _hcT = -1, _hcL = null; function harmCars() { // every car a body can meet: yours, the traffic, and what the other players drive
   if (!online || !REMOTES.size) return vehicles; if (_hcT === simTime) return _hcL; _hcT = simTime; _hcL = vehicles.slice(); for (const rem of REMOTES.values()) { const p = rem.ped, m = p && p.netCar; if (!m) continue; const h = rem.hc && rem.hc.m === m ? rem.hc : (rem.hc = { m, spec: { L: m.L || 4.5, W: m.W || 1.9, H: m.H || 1.5 }, pos: p.pos, rotY: 0, vel: { x: 0, y: 0 }, net: true }); h.pos = p.pos; h.rotY = p.rotY; h.vel.x = Math.sin(p.rotY) * (rem.st.spd || 0); h.vel.y = Math.cos(p.rotY) * (rem.st.spd || 0); _hcL.push(h); } return _hcL; }
-const HARM = createHarm({ THREE, scene, camera, clock: () => simTime, quality: { potato: 0, low: 0.6, medium: 1, high: 1.2, ultra: 1.5 }[GFX.id] ?? 1, strike: STRIKE, mist: bloodMist, vehicles: harmCars, floor: (x, z, y) => bodyAt(x, z, y), wall: (p, r, y) => collideCircle(p, r, true, y),
+const HARM = createHarm({ THREE, scene, camera, clock: () => simTime, quality: { potato: 0, low: 0.6, medium: 1, high: 1.2, ultra: 1.5 }[GFX.id] ?? 1, strike: STRIKE, mist: bloodMist, reach: armReach, bones, vehicles: harmCars, floor: (x, z, y) => bodyAt(x, z, y), wall: (p, r, y) => collideCircle(p, r, true, y),
   rayWall: (o, d, max) => { const t = rayBuildings(o.x, o.y, o.z, d.x, d.y, d.z, max); return t < max ? { t, n: wallNormal(o, d, t) } : null; }, kill: (p, by) => killPed(p, by), say: (p, k) => { p.sayCd = 0; p.talk(k); } }); // src/harm: wounds, blood, bodies that fall
 const BLAST = createBlast({ THREE, scene, camera, X: GFXG, quality: { potato: 0, low: 0.6, medium: 1, high: 1.2, ultra: 1.5 }[GFX.id] ?? 1, flash: (x, y, z, p, t) => FX.flash(x, y, z, p, t, 0) }); // src/guns/blast.js
 FX.explosion = (x, y, z, R) => { const wet = waterOver(x, z, Math.min(y, heightAt(x, z))), on = wet !== null && y < wet + R * 0.5, road = !on && !!ROADS && ROADS.onRoad(x, z, 0.5); BLAST.go(x, on ? wet : y, z, R, { wet: on, dust: road ? [0.3, 0.295, 0.29] : [0.4, 0.32, 0.22], dry: weather.wet > 0.3 || weather.rain > 0.05 ? 0.12 : road ? 0.35 : 0.3 + 0.6 * dryAt(x, z) }); }; // (a wall that comes down asks for one too: src/world/builder.js)
@@ -6529,7 +6530,7 @@ class Ped {
     this.isCop = !!opts.cop;
     this.undercover = this.isCop && Math.random() < 0.2; // plain-clothes deputies
     const look = opts.look ? opts.look : this.isCop ? { kind: this.undercover ? 'plain' : 'police', skin: pick(SKIN), shirt: '#b8a77a', sleeve: '#b8a77a', pants: '#2c4430', hair: pick(HAIR), hat: '#2c4430', gun: true }
-      : { kind: swimZone(x, z) ? 'swim' : pedRole(x, z), skin: pick(SKIN), shirt: pick(SHIRT), pants: pick(PANTS), hair: pick(HAIR), hat: Math.random() < 0.15 ? pick(['#c8423b', '#1f2a44', '#e5e0d2', '#d9a441']) : null };
+      : { kind: swimZone(x, z) ? 'swim' : pedRole(x, z), avatar: TOWN.folk.ask(x, z, n => HUMANS.proto.has(n)) || undefined, skin: pick(SKIN), shirt: pick(SHIRT), pants: pick(PANTS), hair: pick(HAIR), hat: Math.random() < 0.15 ? pick(['#c8423b', '#1f2a44', '#e5e0d2', '#d9a441']) : null };
     this.rig = buildRig(look); scene.add(this.rig.g); this.look = look; // look: upgradePeds() rebuilds a blocky rig once the crowd is in
     this.pos = new THREE.Vector3(x, heightAt(x, z), z); this.rotY = rand(0, TAU); this.vel = new THREE.Vector3(); this.air = 0;
     this.health = this.isCop ? 120 : 100; this.state = 'walk'; this.agent = opts.agent || null; this.speed = 0; this.timer = 0;
@@ -6545,9 +6546,10 @@ class Ped {
     if (this.marker) { this.rig.g.remove(this.marker); this.marker = null; }
     if (mat) { this.marker = new THREE.Sprite(mat); this.marker.scale.set(0.5, 0.5, 1); this.marker.position.y = 2.35; this.rig.g.add(this.marker); }
   }
-  remove() { this.removed = true; HARM.free(this); scene.remove(this.rig.g); freeHuman(this.rig); const i = peds.indexOf(this); if (i >= 0) peds.splice(i, 1); }
-  talk(kind, cls) { if (this.sayCd > 0) return; this.sayCd = 3.5; say(this, pick(LINES[kind]), cls ?? (this.isCop ? 'cop' : (kind === 'greet' ? '' : 'mad'))); }
+  remove() { this.removed = true; TOWN.gone(this); HARM.free(this); scene.remove(this.rig.g); freeHuman(this.rig); const i = peds.indexOf(this); if (i >= 0) peds.splice(i, 1); }
+  talk(kind, cls) { if (this.sayCd > 0) return; this.sayCd = 3.5; say(this, kind === 'greet' && TOWN.hello(this) || pick(LINES[kind]), cls ?? (this.isCop ? 'cop' : (kind === 'greet' ? '' : 'mad'))); }
   knock(vx, vy, vz, dmg, by) {
+    if (this.campus) { this.hitCar = null; const L = Math.hypot(vx, vz) || 1; this.pos.x += vz / L * 1.3; this.pos.z -= vx / L * 1.3; this.flee(player.pos.x, player.pos.z, 8); return; } // on the school's grounds nobody is ever hurt: they get out of the way
     if (this.remote) { remoteHurt(this, dmg, by); return; }
     if (this.netPed) { netPedHit(this, dmg); if (this.state === 'dead' || this.health - dmg > 0) { if (this.state !== 'dead') { this.health -= dmg; bleed(this, dmg, this.hitDir); this.hitDir = null; } return; } } // the room's person: the room moves them; a lethal hit falls here at once
     else if (this.puppet) { puppetHurt(this, dmg, by); return; }
@@ -6556,13 +6558,14 @@ class Ped {
     this.damage(dmg, by, true);
   }
   damage(amt, by, flying) {
+    if (this.campus) { this.hitZone = this.hitDir = null; this.scare(player.pos.x, player.pos.z, 'gun'); return; }
     if (this.remote) { remoteHurt(this, amt, by); return; }
     if (this.netPed) { if (by !== 'net') netPedHit(this, amt); if (this.state === 'dead' || this.health - amt > 0) { if (this.state !== 'dead') { this.health -= amt; bleed(this, amt, this.hitDir); this.hitDir = null; } return; } } // the room's person: the room moves them; a lethal hit falls here at once
     else if (this.puppet) { puppetHurt(this, amt, by); return; }
     if (this.state === 'dead' || this.invuln) return;
     if (by === 'player') amt *= npcDmgMul(); else if (this.isCompanion) amt *= 1 - 0.15 * skill('bodyguard'); // Dead Eye, Outlaw; Bodyguards
     const z = this.hitZone; this.hitZone = null; amt = HARM.soften(this, amt, z); if (by) this.hurtBy = by; this.health -= amt; bleed(this, amt, this.hitDir); if (this.hitDir) { const L = Math.hypot(this.hitDir.x, this.hitDir.z) || 1; this.staggerDir = { x: this.hitDir.x / L, z: this.hitDir.z / L }; } this.hitDir = null;
-    if (by === 'player') { this.anger = 100; this.target = 'player'; }
+    if (by === 'player') { this.anger = 100; this.target = 'player'; TOWN.harmed(this, amt); }
     if (this.health <= 0) { if (z && !z.kills && !(this.dying > 0) && !this.keep && !this.robber && (!this.ai || this.isCop)) HARM.dying(this, by); else killPed(this, by); return; } // yellow brings them down; red ends it
     if (this.dying > 0) { this.dying *= 0.4; return; }
     if (this.ai && this.onHurt) { this.onHurt(amt, by, flying); return; }
@@ -6595,7 +6598,7 @@ function remoteHurt(p, amt, by) {
   sendHit(p.remote.id, amt, w);
 }
 function killPed(p, by) {
-  if (p.state === 'dead' || p.remote) return;
+  if (p.state === 'dead' || p.remote || p.campus) return; TOWN.dead(p);
   const d = p.hitDir, q = p.hitAt; p.state = 'dead'; p.dying = 0; p.health = 0; p.timer = 0; p.setMarker(null); if (p.harm) p.harm.pool = false; HARM.down(p, { at: q || [p.pos.x, p.pos.y + 1.2, p.pos.z], push: d ? [d.x * 2.6, 0.3, d.z * 2.6] : [rand(-0.6, 0.6), 0, rand(-0.6, 0.6)] }); p.hitAt = null; // down like a body, from where it was hit; the pool comes when it lies still (HARM.lies)
   if (p.burn > 0) { p.burn = 0; charPed(p); p.smolder = 8; }
   if (p.money > 0) spawnPickup('cash', p.pos.x + rand(-0.5, 0.5), p.pos.z + rand(-0.5, 0.5), p.money);
@@ -7265,6 +7268,16 @@ function pedRole(x, z) {
   if (hour > 8 && hour < 16 && Math.random() < 0.03) return 'gardener';
   return 'civ';
 }
+// ---- who the people are: names, work, what is going on with them, what they saw, whom they help (src/folk); here is only what they need of the page
+const TOWN = createTown({ peds, player, save, harm: HARM, pois: POIS, zone: zoneHere, clock: () => simTime, hour: () => hour, day: () => clock.doy || 0, weather: () => ({ rain: weather.rain, wind: weather.key === 'santaana' ? 1 : 0, hot: weather.key === 'santaana' || hour > 11 && hour < 17 && weather.cloud < 0.4 && !weather.rain }), gun: () => player.weapon > 0 && !player.inCar, wanted: () => police.wanted, street: (x, z) => streetAt(x, z), wrap: wrapA,
+  local: p => !p.remote && !p.puppet && !p.netPed, alone: () => !(online && NETPEDS.on), has: n => HUMANS.proto.has(n), squad: () => 3 + skill('leader') - COMPANIONS.length, blocked: (x, z) => offLimits(x, z, 0.4), doors: doorsNear, seen: (x, z) => inView(x, z), solid: (q, r) => collideCircle(q, r),
+  say: (p, text, kind) => { p.sayCd = 3; say(p, text, kind || ''); }, voice: (p, text) => { lips(p.rig, text); speak(text, p.pos.x, p.pos.z, p.isCop ? 0.7 : p.voice || 1); }, mark: (x, z, name) => setWaypoint(x, z, name), join: (p, role) => SOCIAL.recruitCompanion(p, role), call: p => witness(p, p.mind && p.mind.saw === 'car' ? 'hitped' : 'assault', 1, player.pos.x, player.pos.z), hush: p => silence(p),
+  near: (x, z, r0, r1) => { for (let t = 0; t < 12; t++) { const a = rand(0, TAU), r = rand(r0, r1), q = sidewalkNear(x + Math.sin(a) * r, z + Math.cos(a) * r), d = hyp(q.x - x, q.z - z); if (d > r0 * 0.7 && d < r1 * 1.3 && !inView(q.x, q.z)) return q; } return null; }, make: (x, z, kind) => { const p = new Ped(x, z, { look: { kind } }); p.personality = 'normal'; return p; } });
+bus.on('ped:killed', e => TOWN.event('killed', e.ped.pos.x, e.ped.pos.z, { you: e.by === 'player' })); bus.on('explosion', e => TOWN.event('blast', e.x, e.z)); bus.on('car:crash', e => { if (e.impact > 11) TOWN.event('crash', e.a.pos.x, e.a.pos.z); });
+bus.on('crime', e => { const k = { gunfire: 'shots', hitped: 'car', theft: 'theft', carjack: 'theft', robbery: 'robbed', heist: 'robbed' }[e.kind]; if (k) TOWN.event(k, e.x, e.z, { you: true }); }); bus.on('shot:fired', e => { if (e.from !== 'player' && Array.isArray(e.from)) TOWN.event('shots', e.from[0], e.from[2]); });
+// whom you would be talking to: the nearest one in front of you, on their feet or on the ground
+let _twT = -1, _tw = null; function talkTo() { if (simTime === _twT) return _tw; _twT = simTime; _tw = null; if (TOWN.now || player.inCar || player.dead || player.rig.rag || player.ride || FLY.craft ) return null; let bs = 2.9; const fx = Math.sin(player.rotY), fz = Math.cos(player.rotY);
+  for (const p of peds) { if (p.remote || p.removed || p.state === 'dead' || p.state === 'fly' || p.state === 'fight' || p.state === 'flee' || p.state === 'help' && !p.helpT || p.burn > 0 || p.isCop && police.wanted > 0 || !p.rig.human) continue; const at = p.rig.rag ? p.rig.rag.at : p.pos, dx = at.x - player.pos.x, dz = at.z - player.pos.z, d = Math.hypot(dx, dz); if (d > 2.9 || Math.abs(p.pos.y - player.pos.y) > 1.6) continue; const s = d + (1 - (dx * fx + dz * fz) / (d || 1)) * 1.1; if (s < bs) { bs = s; _tw = p; } } return _tw; }
 const findPoi = (type, re) => POIS.find(p => p.type === type && (!re || re.test(p.name))) || POIS.find(p => p.type === type);
 const hospital = findPoi('hospital', /Poway|Pomerado/);
 const sheriff = findPoi('police', /Poway/);
@@ -7599,6 +7612,7 @@ function nextView() { cam.view = (cam.view + 1) % 3; try { localStorage.setItem(
 addEventListener('keydown', e => {
   if (!running || ARRIVE.held || SHELL.isChatOpen() || !$('menu').hidden || !$('namebox').hidden) return;
   if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && e.code !== 'Escape') return; // typing in a box (the dealer's search) isn't playing
+  if (!paused && !e.repeat && SOCIAL.key(e.code)) { e.preventDefault(); return; } // an answer to whoever you're talking to
   if (!paused) CHEAT.key(e); // the cheat sheet's phrase typed straight on the keyboard (src/ui/cheats.js)
   if (!paused && !mapOpen && !garageOpen && !travelOpen && !CHEAT.open) {
     if (e.code === 'Enter' && !WHEEL.open) { e.preventDefault(); keys.clear(); SHELL.openChat(); return; } // offline too: the chat box takes cheat codes
@@ -7629,15 +7643,7 @@ addEventListener('keydown', e => {
     }
     if (!storySkip()) {
       if (!useInteract()) {
-        const f = focusPos();
-        let nearCiv = null, minDist = 3.5;
-        for (const p of peds) {
-          if (!p.dead && !p.isCop && p.state !== 'down') {
-            const d = Math.hypot(p.pos.x - f.x, p.pos.z - f.z);
-            if (d < minDist) { minDist = d; nearCiv = p; }
-          }
-        }
-        if (nearCiv) SOCIAL.interact(nearCiv);
+        const who = talkTo(); if (who) SOCIAL.interact(who);
       }
     }
   }
@@ -7683,11 +7689,13 @@ cv.addEventListener('mousedown', e => {
   if (!running || paused) return;
   if (WHEEL.open) { WHEEL.cur().commit(); return; }
   if (canLock && !locked) { lockPointer(); return; } // this click only takes the mouse back: it doesn't fire
+  if (e.button === 0 && SOCIAL.isOpen) { SOCIAL.key('Enter'); return; }
   if (e.button === 0) mouseDown = true; if (e.button === 2) rightDown = true;
 });
 addEventListener('mouseup', e => { if (e.button === 0) mouseDown = false; if (e.button === 2) rightDown = false; });
 addEventListener('wheel', e => { // mouse wheel or two-finger scroll: steps through the weapon wheel, which equips when you stop
   if (!running || mapOpen || paused || travelOpen || CHEAT.open || player.dead || player.rig.rag || JET.on || RW.open) return;
+  if (SOCIAL.isOpen) { if (Math.abs(e.deltaY) > 3 && performance.now() - (SOCIAL.wheelAt || 0) > 90) { SOCIAL.wheelAt = performance.now(); SOCIAL.turn(e.deltaY > 0 ? 1 : -1); } return; }
   if (!WW.open) { if (openMenu()) return; keys.clear(); if (!WW.show()) return; }
   // a wheel mouse clicks in notches (lines, or Chrome/Safari's wheelDelta in steps of 120); a touchpad streams pixels
   const notch = e.deltaMode !== 0 || (e.wheelDeltaY && e.wheelDeltaY % 120 === 0 && Math.abs(e.deltaY) >= 40);
@@ -7714,7 +7722,7 @@ function closeMenus(keep) {
   if (keep !== 'travel' && travelOpen && !shopOpen && !garageOpen && !(SALES && SALES.open)) toggleTravel();
   if (keep !== 'cheats' && typeof CHEAT !== 'undefined' && CHEAT.open) CHEAT.close();
   if (keep !== 'wheel' && typeof WHEEL !== 'undefined' && WHEEL.open) WHEEL.cancel();
-  if (keep !== 'social' && SOCIAL.isOpen) $('social-modal').hidden = true; // a chat with a local (src/social.js)
+  if (keep !== 'social' && SOCIAL.isOpen) SOCIAL.close(); // a chat with a local (src/social.js)
 }
 let JTAB = 'story'; // the pause journal shows one tab at a time
 function jtab(k = JTAB) { JTAB = k; for (const b of $('jtabs').children) b.classList.toggle('on', b.dataset.j === k); for (const x of $('journal').children) x.hidden = x.dataset.j !== k; $('journal').scrollTop = 0; }
@@ -9163,7 +9171,7 @@ function updatePlayer(dt) {
   const r = player.rig;
   r.g.position.copy(player.pos); r.g.rotation.y = player.rotY;
   if (emote) { emoteT -= dt; if (emoteT <= 0) emote = null; }
-  const pmode = player.aiming || (player.weapon > 0 && mouseDown) ? 'aim' : player.weapon === 0 && mouseDown ? 'fists' : player.air > 1.2 && player.vy < -4 && !CH.fly ? 'fall' : (player.wade || 0) > 1.15 && player.wade < 2.2 && player.air < 0.3 ? 'swim' : player.crouch ? 'crouch' : player.task ? player.task.mode : emote ? emote : player.health < 30 || HARM.limps(player) ? 'injured' : null;
+  const pmode = player.aiming || (player.weapon > 0 && mouseDown) ? 'aim' : player.weapon === 0 && mouseDown ? 'fists' : player.air > 1.2 && player.vy < -4 && !CH.fly ? 'fall' : (player.wade || 0) > 1.15 && player.wade < 2.2 && player.air < 0.3 ? 'swim' : TOWN.pressing ? 'kneel' : player.crouch ? 'crouch' : player.task ? player.task.mode : emote ? emote : player.health < 30 || HARM.limps(player) ? 'injured' : null;
   if (me) { // where he looks, his habits (src/people/hero.js live)
     if (me.lookAt && (me.lookAt.t -= dt) <= 0) me.lookAt = null; const L = me.lookAt || (player.task && player.task.at ? { p: player.task.at } : null), lx = L && L.p.x - player.pos.x, lz = L && L.p.z - player.pos.z;
     me.live(dt, { still: speed < 0.1 && ml === 0, speed, cam: Math.atan2(fwdX, fwdZ), camP: -(cam.pitch || 0) * 0.5, look: L ? [wrapA(Math.atan2(lx, lz) - player.rotY), Math.atan2(L.p.y - player.pos.y - 1.7, Math.hypot(lx, lz))] : null, near: near && !player.aiming ? { x: near.pos.x - player.pos.x, z: near.pos.z - player.pos.z, d: nd } : null, calm: !emote && !player.aiming && !mouseDown && player.air <= 0.01 && !player.climb && !player.crouch && !player.task && !(player.rollT > 0) && player.health > 30 && simTime - (player.lastHurt || -99) > 8 && !GUN.rel });
@@ -9929,7 +9937,7 @@ function updatePeds(dt) {
         p.anger = Math.max(0, p.anger - dt * 4); if (p.anger < 40) p.setMarker(null); else p.setMarker(angryMat);
         break;
       }
-      case 'idle': if (p.way) { if (p.way.t > 0) { const k = 1.5 * dt; p.pos.x += p.way.x * k; p.pos.z += p.way.z * k; speed = 0.8; } p.way.t -= dt; if (p.way.t < -2) p.way = null, p.waySide = 0; } p.timer -= dt; if (p.timer <= 0) p.state = p.home ? 'roam' : 'walk'; break;
+      case 'idle': if (p.way) { if (p.way.t > 0) { const k = 1.5 * dt; p.pos.x += p.way.x * k; p.pos.z += p.way.z * k; speed = 0.8; } p.way.t -= dt; if (p.way.t < -2) p.way = null, p.waySide = 0; } p.timer -= dt; mode = speed ? null : TOWN.pause(p); if (p.timer <= 0) p.state = p.home ? 'roam' : 'walk'; break;
       case 'hands': { // at gunpoint: frozen, facing you, hands up; once the gun's off them they run
         mode = 'hands'; p.rotY += wrapA(Math.atan2(player.pos.x - p.pos.x, player.pos.z - p.pos.z) - p.rotY) * Math.min(1, dt * 4);
         p.timer -= dt; if (p.timer <= 0) { p.talk('flee'); p.flee(player.pos.x, player.pos.z, 12); if (!p.callT) { p.callT = rand(3, 6); p.pendingSev = 2; p.pendingWhy = 'robbery'; } }
@@ -9942,11 +9950,13 @@ function updatePeds(dt) {
         else { p.rotY += wrapA(Math.atan2(G.x - p.pos.x, G.z - p.pos.z) - p.rotY) * Math.min(1, dt * 3); mode = p.pose === 'idle' ? null : p.pose; }
         break;
       }
+      case 'talk': case 'help': case 'ring': case 'gasp': case 'door': { const a = TOWN.act(p, dt); if (p.removed) continue; speed = a.speed; mode = a.mode || null; break; }
+      case 'companion': speed = p.follow || 0; collideCircle(p.pos, 0.3); break; // (src/social.js walks them)
       case 'tocar': speed = stepToCar(p, dt); collideCircle(p.pos, 0.3); break;
       case 'roam': { // amble between spots near home, pausing; never onto the road
-        if (!p.goal) { p.goal = (p.campus ? campusSpot(p.home.x, p.home.z, 3, 30) : roamSpot(p.home.x, p.home.z, 3, 22, 6)) || p.home; p.stuck = 0; }
+        if (!p.goal) { p.goal = TOWN.goal(p) || (p.campus ? campusSpot(p.home.x, p.home.z, 3, 30) : roamSpot(p.home.x, p.home.z, 3, 22, 6)) || p.home; p.stuck = 0; }
         const dx = p.goal.x - p.pos.x, dz = p.goal.z - p.pos.z, d = Math.hypot(dx, dz);
-        if (d < 0.8) { p.goal = null; p.state = 'idle'; p.timer = rand(2, 9); break; }
+        if (d < 0.8) { if (p.goal.door) { p.state = 'door'; p.timer = rand(0.7, 1.6); break; } p.goal = null; p.state = 'idle'; p.timer = rand(2, 9); break; }
         speed = 1.15 * p.walkMul;
         p.rotY += wrapA(Math.atan2(dx, dz) - p.rotY) * Math.min(1, dt * 4);
         const nx = p.pos.x + Math.sin(p.rotY) * speed * dt, nz = p.pos.z + Math.cos(p.rotY) * speed * dt;
@@ -9999,7 +10009,7 @@ function updatePeds(dt) {
         break;
       }
       case 'down': {
-        p.timer -= dt;
+        p.timer -= dt; if (p.rig.rag && HARM.lame(p) && !p.campus) { p.timer = Math.max(p.timer, 0.7); if (!(p.helper && p.helper.helpT > 0) && !(TOWN.pressing && TOWN.pressing.p === p) && TOWN.with !== p && p.rig.rag.t > 1.6) HARM.crawl(p, p.hurtBy === 'player' || !p.fleeFrom ? player.pos.x : p.fleeFrom[0], p.hurtBy === 'player' || !p.fleeFrom ? player.pos.z : p.fleeFrom[1]); if (Math.random() < dt * 0.12) p.talk('hurt'); }
         if (p.timer <= 0) { if (p.rig.rag) { if (!HARM.up(p)) { p.timer = 0.6; break; } } p.rig.body.rotation.x = 0; p.rig.body.position.y = 0; p.state = 'idle'; p.timer = 1; if (p.ai) p.state = p.isCop ? 'cop' : 'ai'; else p.decide(p.anger >= 100 ? 'player' : null); }
         break;
       }
@@ -10030,8 +10040,8 @@ function updatePeds(dt) {
       const adt = p.animDt; p.animDt = 0;
       if (!(lying && p.posed)) animRig(p.rig, speed, adt, lying ? null : mode); // a body that's down holds its heap: no clip resets it
       if (p.rig.human && !lying) { // passing close, people glance at you (and away again): those just going about their day
-        const calm = (p.state === 'walk' || p.state === 'idle' || p.state === 'roam' || p.state === 'group') && mode !== 'fists' && mode !== 'hands' && mode !== 'injured' && !p.burn && !p.stagger;
-        const want = calm && dP < 7 && !p.remote ? (p.glanceSeed ?? (p.glanceSeed = Math.random())) < 0.7 ? 1 : 0 : 0; // (some don't look up)
+        const calm = (p.state === 'talk' || p.state === 'walk' || p.state === 'idle' || p.state === 'roam' || p.state === 'group') && mode !== 'fists' && mode !== 'hands' && mode !== 'injured' && !p.burn && !p.stagger;
+        const want = p.state === 'talk' ? 1 : calm && dP < 7 && !p.remote ? (p.glanceSeed ?? (p.glanceSeed = Math.random())) < 0.7 ? 1 : 0 : 0; // (some don't look up)
         p.gw = (p.gw || 0) + (want - (p.gw || 0)) * Math.min(1, adt * (want ? 2.5 : 1.5));
         if (p.gw > 0.02) { _glT.set(f.x, (player.inCar ? player.inCar.pos.y + 1.2 : player.pos.y + 1.55), f.z); glance(p.rig, _glT, p.gw * 0.85); }
       }
@@ -10049,14 +10059,12 @@ function updatePeds(dt) {
 
 // ============================================================ crowd life
 // People who stop and talk in small groups, drivers who pull over and walk off, people who walk to a parked car and
-// drive away, and Poway High full of students on school days. Runs a few times a second near the player only.
+// drive away, and the people who work at Poway High on school days. Runs a few times a second near the player only.
 const CHAT = {
-  open: ['Did you see that?', 'So anyway…', 'No way. Seriously?', 'Okay, okay, listen.', 'You will not believe this.', 'Long time no see!'],
+  school: CAMPUS.talk, open: ['Did you see that?', 'So anyway…', 'No way. Seriously?', 'Okay, okay, listen.', 'You will not believe this.', 'Long time no see!'],
   town: ['They are repaving Poway Road again.', 'The lake was packed this weekend.', 'Iron Mountain at sunrise. Worth it.', 'Old Poway Park has the train running Saturday.',
     'Traffic on the 67 was brutal.', 'That new place by the Regal is good.', 'My neighbor got his car stolen. Again.', 'Saw three cop cars on Community Road.',
     'Sixty-five dollars for a car wash?', 'Somebody drove off the overlook. Somehow they were fine.'],
-  school: ['Did you do the APUSH reading?', 'Titans by twenty, easy.', 'Practice got moved to six.', 'The quad is so hot today.', 'Who is driving to In-N-Out?',
-    'Did you hear what happened in chem?', 'I have a test fifth period.', 'Is the gym open after school?'],
   back: ['Ha! Right?', 'Mm-hm.', 'No way.', 'Totally.', 'Wait, really?', 'Ugh, same.', 'Stop.', 'For real.'],
 };
 const groups = []; let crowdT = 0;
@@ -10173,7 +10181,7 @@ function tryCars(f) {
   }
 }
 
-// ---- Poway High: students between classes, at lunch, after school
+// ---- Poway High: the people who work there and those who visit, all of them grown up, and nobody there can be hurt (Ped.knock, Ped.damage)
 function campusSpot(cx, cz, rmin, rmax) {
   const poly = PHS.excludePoly(); if (!poly) return null;
   for (let t = 0; t < 16; t++) {
@@ -10920,7 +10928,7 @@ function tick(rdt) {
   updatePlanes(dt, keys, cam, mouseDown);
   MILITARY.update(dt);
   GANG.update(dt);
-  SOCIAL.update(dt);
+  TOWN.step(dt); SOCIAL.update(dt);
   updateInteract(); PROF.mark('planes+gangs');
   if (BUILDER) BUILDER.update(dt);
   if (ARCH_WORLD) { ARCH_WORLD.update(dt); if ((archCullT -= rdt) <= 0) { archCullT = 0.25; const f = focusPos(); cullFar(ARCH_WORLD.group, f.x, f.z, GFX.view + 150); cullFar(ARCH_WORLD.plazas && ARCH_WORLD.plazas.group, f.x, f.z, GFX.view + 150); } }
@@ -11001,7 +11009,7 @@ let GROUND_P = null, GROUND_IN = null; // (layGround)
     player.pos.set(p.x, heightAt(p.x, p.z), p.z); player.rotY = p.rot; cam.yaw = p.rot + Math.PI; pinLazy('solo', p.x, p.z); }
   spawnPickup('health', HOSPITAL.x, HOSPITAL.z, 100, true);
   // shared context for src/ modules (docs/roadmap/00-foundations.md §1)
-  Object.assign(ctx, { SF, wheelFx, playOnce, stopOnce, fall: p => HARM.down(p, {}), rise: p => HARM.rise(p), heal: p => HARM.heal(p), carLights: m => NIGHTL.carLights(m, nightAmount), releaseCar: m => { if (m && m.model && m.model.startsWith('sf-')) SF.drop(m.model.slice(3)); }, sfCarFor: (type, id) => { // the room's car number picks the same Sketchfab car in every game (src/online/traffic.js), common cars likelier
+  Object.assign(ctx, { SF, wheelFx, playOnce, stopOnce, town: TOWN, talkTo, disarmed: p => HARM.disarmed(p), fall: p => HARM.down(p, {}), rise: p => HARM.rise(p), heal: p => HARM.heal(p), carLights: m => NIGHTL.carLights(m, nightAmount), releaseCar: m => { if (m && m.model && m.model.startsWith('sf-')) SF.drop(m.model.slice(3)); }, sfCarFor: (type, id) => { // the room's car number picks the same Sketchfab car in every game (src/online/traffic.js), common cars likelier
     const list = SF.cars.filter(e => e.t === sfType(type) && (e.fw ?? 1) > 0); if (!list.length) return null;
     const h = Math.sin(id * 12.9898) * 43758.5453, tot = list.reduce((a, e) => a + 0.08 + (e.fw ?? 1), 0); let r = (h - Math.floor(h)) * tot;
     for (const e of list) { r -= 0.08 + (e.fw ?? 1); if (r <= 0) return 'sf-' + e.id; } return 'sf-' + list[list.length - 1].id; } });

@@ -381,7 +381,7 @@ export function animHuman(r, speed, dt, mode) {
   if (r.loco2 && r.loco2 !== k2) { letGo(r); const a = r.actions[r.cur]; if (a && a.weight !== 1) a.weight = 1; }
   if (r.hero) r.hero.before(); r.mixer.update(dt); if (r.hero) r.hero.after(dt);
   if (r.tiers) level(r); if (r.life) { r.life.out(!!(r.once && r.once.hold && /^die/.test(r.once.k))); r.life.update(dt, !r.level); } // blinks, breath, glances, words (src/people/life.js)
-  r.phone.visible = mode === 'phone';
+  r.phone.visible = mode === 'phone' || mode === 'text';
   if (r.punch > 0) r.punch -= dt;
   if (r.ownAim) return; // the player's arms are posed by the game with the camera's aim
   if (mode === 'hands') { handsUp(r); return; }
