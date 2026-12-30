@@ -123,6 +123,20 @@ var GAME_DEFS = (function () {
     return out;
   }
 
+  // the sidewalks stand KERB m over the street, their corners rounded, the kerb run down to the street at the crossings and in drops: [x0, z0, x1, z1] (the
+  // mouths of the lots and the alleys, which hide.js adds). How high the ground is at a point; 0 on a street and where the garage's tunnels come up
+  var KERB = 0.13, hsDrops = [];
+  function hsRamp(ax, az, x, z) { // how far in from the kerb the sidewalk has come up to its height
+    if (ax < 4.5 && az < 4.5 && (Math.abs(ax - 2) < 1 || Math.abs(az - 2) < 1)) return 1.4;
+    for (var i = 0; i < hsDrops.length; i++) { var d = hsDrops[i]; if (x > d[0] && x < d[2] && z > d[1] && z < d[3]) return 1.4; }
+    return 0.2;
+  }
+  function hsWalk(x, z) {
+    var n = HS.n - 1, c = HS.wall - 17, ax = Math.abs(x - hsStreet(Math.max(0, Math.min(n, Math.round((x + c) / HS.pitch))))) - HS.hw, az = Math.abs(z - hsStreet(Math.max(0, Math.min(n, Math.round((z + c) / HS.pitch))))) - HS.hw;
+    if (ax <= 0 || az <= 0 || (z > HS.wall - 5 && Math.abs(Math.abs(x) - HS.pitch / 2) < 7.6)) return 0;
+    var d = ax < 4.5 && az < 4.5 ? 4.5 - Math.hypot(4.5 - ax, 4.5 - az) : Math.min(ax, az); return d <= 0 ? 0 : d >= 1.4 ? KERB : KERB * Math.min(1, d / hsRamp(ax, az, x, z));
+  }
+
   // ---- the worlds. in: where you come up out of the tunnel (x, z, rot: the way you drive out); out: the mouth of the
   // tunnel back to Poway (rot: the way in). sky: [hour, weather] for as long as you're inside.
   var ARENAS = {
@@ -160,7 +174,7 @@ var GAME_DEFS = (function () {
   function groundLocal(id, lx, lz) {
     var A = ARENAS[id]; if (!A) return 0;
     var t = tunnelFloor(A, lx, lz); if (t !== null) return t;
-    if (A.kind === 'hide') { var r = HS.roof; if (Math.abs(lx - r[0]) < r[2] && Math.abs(lz - r[1]) < r[2]) return r[3]; return 0; }
+    if (A.kind === 'hide') { var r = HS.roof; if (Math.abs(lx - r[0]) < r[2] && Math.abs(lz - r[1]) < r[2]) return r[3]; return hsWalk(lx, lz); }
     if (A.ground === 'hills') return hills(lx, lz);
     return 0;
   }
@@ -223,7 +237,7 @@ var GAME_DEFS = (function () {
   var LEVELS = [{ id: 'club', k0: 0.8, k1: 0.9, n: 5 }, { id: 'pro', k0: 0.88, k1: 0.98, n: 7 }, { id: 'ace', k0: 0.96, k1: 1.05, n: 7 }];
   return { X0: X0, GAP: GAP, GARAGES: GARAGES, BAY_W: BAY_W, bayDoor: bayDoor, garageOf: garageOf, ARENAS: ARENAS, IDS: IDS, arenaAt: arenaAt,
     RAMP: RAMP, RAMP_LEN: RAMP_LEN, RAMP_H: RAMP_H, COURSES: COURSES, courseOf: courseOf, gridSlot: gridSlot, tangent: tangent,
-    HS: HS, hsStreet: hsStreet, hsSpots: hsSpots, TUN: TUN, tunnelFloor: tunnelFloor, groundLocal: groundLocal, hills: hills,
+    HS: HS, hsStreet: hsStreet, hsSpots: hsSpots, KERB: KERB, hsDrops: hsDrops, hsWalk: hsWalk, TUN: TUN, tunnelFloor: tunnelFloor, groundLocal: groundLocal, hills: hills,
     BOT: BOT, BOT_NAMES: BOT_NAMES, botAt: botAt, botTable: botTable, botWhen: botWhen, LEVELS: LEVELS, LONG: LONG, PIT_N: PIT_N, PIT_HW: PIT_HW, pitAt: pitAt, pitBox: pitBox };
 })();
 // END SHARED

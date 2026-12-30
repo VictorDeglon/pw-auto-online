@@ -782,6 +782,18 @@ Tried out on paper, steel and clay. Nothing here adds blood or wounds; what a hi
 - Cars come and go: every minute or so one turns in off the street, both doors roll up for it, and it goes down out of sight. It
   never appears or disappears in view.
 
+### The hide and seek streets (`src/games/hide/`)
+
+- A downtown of about 1910 to 1980 that people still use, not a model of one: brick with stone sills and fire escapes, cast stone, pale stucco, glass and metal,
+  side by side; the tall ones step back. Floors, bays and doors have true sizes. A window is set into its wall and has a room behind it, some with the blinds down.
+- Street level is shops: each with its own board (invented names only), goods, a door set back; a few have cloth awnings, a hung sign, or the shutter down with paint on it.
+- The road is old asphalt as in town (lanes of different ages, tar, patches, oil where cars wait), with worn paint: double yellow, parking stalls, stop bars, crossings.
+  Kerbs are 13 cm high and run down at crossings, alleys and lots. The sidewalk is pale concrete poured in squares, some newer, cracked and spotted with gum, right up to the walls.
+- Trees stand in iron grates, a kind to a street. Lamps, signals (flashing amber: the traffic here never stops), meters, bins, benches and hydrants keep to the strip behind the kerb;
+  2.9 m in from it the way is always clear. Alleys hold skips, sacks and crates along their walls, never in the middle: cars hide there.
+- What you would bump into is solid, and nothing else is. Nothing solid stands in a lane, a parking lane or a way in (`node tools/games/hidetest.mjs`).
+- Small things are drawn only near you, at 0.6 of the distance on the light settings; behind it all the buildings stay.
+
 ### Kirkham Raceway's tracks (`src/games/tarmac.js`, `land.js`, `trackside.js`, `pits.js`)
 
 - The road first. It is old asphalt laid in lanes, in stretches of different ages: sun-bleached, newer and darker, cut open and
