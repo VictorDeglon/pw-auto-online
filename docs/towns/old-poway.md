@@ -42,6 +42,12 @@ rooms behind glass), `parts.js`, `frame.js`.
 - At night the bulbs are tungsten gold (1, 0.6, 0.25), by day paler. What lies on the walk (joints, cracks, gum) is drawn in the walk's own concrete: in the general material the lamps lit the joints and not the walk round them, and they glowed like wires.
 - A long centre gets the lean kind (`lean`): dropped ceiling, big lino, boxed goods. 14 rooms of the full kind were 100,000 triangles.
 
+- **What must go when a room opens.** Behind each pane of a window or a glazed door stands a little painted room, 1.3 to 1.9 m deep (`littleRoom`, inside.js), whatever wall it is in. Each is remembered by itself (`P.NOOKS`), and one that reaches
+  into a room you can walk into goes with everything in it; so does the part of a corner neighbour's painted shop that lies in here (walkin.js `parts`). Every triangle counts how many open rooms want it gone, so two rooms can share one.
+  Until 29 December this was judged by where a triangle begins, and the boxes of every restaurant and bank stayed standing round the door inside. To find such things: open each room, stand in it, and cut every visible triangle of the building into small
+  pieces: is one of them inside? 13 rooms of the hand-made public kind aside, 600-odd shops are clean, but for beams over a front and a pier or two in a corner. The same check found porch lanterns hung in the middle of three churches' naves.
+- **Cars drive in up a ramp.** Every workshop's bay has one from its slab to the lot (strips.js `ramp`).
+
 ## Craft: a real road, building by building
 - **The outline is the map's.** `node tools/towns/old-poway/roadlots.mjs` takes the footprints named in its list `WHICH` and writes `roadlots.js`; with numbers behind it, it prints an outline with the length of every edge. A new building is one number in `WHICH`, one `centre(P, {...})` and one `place(...)` line in `old-poway.js`; `rules.js` then takes the map's own building away by itself.
 - **`centre(P, S)`**: outlines run so that the outside is on your right. `fronts: [{ a, b, type, shops | groups }]` says which corners a shop front runs between and in which style (`TYPE`: mission, mansard, arcade, market, plain, auto, bistro, flats, lodge and more), `win` which walls have windows, `back` which is the service side, `party` which leans on a neighbour. The trade behind each door is the one the map has there; the name is made up.
