@@ -7647,9 +7647,7 @@ addEventListener('keydown', e => {
       if (vic && !player.inCar && player.weapon > 0) { robPed(vic); return; }
     }
     if (!storySkip()) {
-      if (!useInteract()) {
-        const who = talkTo(); if (who) SOCIAL.interact(who);
-      }
+      useInteract(); // (a door, a counter, a car's lock; with none of those here, whoever stands in front of you: src/interact.js)
     }
   }
   if (e.code === 'KeyO' && !player.inCar && !player.dead) dropBall();
@@ -11014,7 +11012,7 @@ let GROUND_P = null, GROUND_IN = null; // (layGround)
     player.pos.set(p.x, heightAt(p.x, p.z), p.z); player.rotY = p.rot; cam.yaw = p.rot + Math.PI; pinLazy('solo', p.x, p.z); }
   spawnPickup('health', HOSPITAL.x, HOSPITAL.z, 100, true);
   // shared context for src/ modules (docs/roadmap/00-foundations.md §1)
-  Object.assign(ctx, { SF, wheelFx, playOnce, stopOnce, town: TOWN, talkTo, disarmed: p => HARM.disarmed(p), fall: p => HARM.down(p, {}), rise: p => HARM.rise(p), heal: p => HARM.heal(p), carLights: m => NIGHTL.carLights(m, nightAmount), releaseCar: m => { if (m && m.model && m.model.startsWith('sf-')) SF.drop(m.model.slice(3)); }, sfCarFor: (type, id) => { // the room's car number picks the same Sketchfab car in every game (src/online/traffic.js), common cars likelier
+  Object.assign(ctx, { SF, wheelFx, playOnce, stopOnce, town: TOWN, talkTo: () => player.speed < 3 ? talkTo() : null, talkWith: p => SOCIAL.interact(p), disarmed: p => HARM.disarmed(p), fall: p => HARM.down(p, {}), rise: p => HARM.rise(p), heal: p => HARM.heal(p), carLights: m => NIGHTL.carLights(m, nightAmount), releaseCar: m => { if (m && m.model && m.model.startsWith('sf-')) SF.drop(m.model.slice(3)); }, sfCarFor: (type, id) => { // the room's car number picks the same Sketchfab car in every game (src/online/traffic.js), common cars likelier
     const list = SF.cars.filter(e => e.t === sfType(type) && (e.fw ?? 1) > 0); if (!list.length) return null;
     const h = Math.sin(id * 12.9898) * 43758.5453, tot = list.reduce((a, e) => a + 0.08 + (e.fw ?? 1), 0); let r = (h - Math.floor(h)) * tot;
     for (const e of list) { r -= 0.08 + (e.fw ?? 1); if (r <= 0) return 'sf-' + e.id; } return 'sf-' + list[list.length - 1].id; } });

@@ -70,7 +70,7 @@ export function createTown(o) {
     // what they do while they stand about
     pause(p) { const t = o.clock(); if (t - (p.pzT ?? -9) > 1) { const r = Math.random(); p.pz = r < 0.3 ? 'text' : r < 0.42 ? 'phone' : r < 0.6 ? 'look' : r < 0.68 ? 'bored' : null; } p.pzT = t; return p.pz; },
     hello(p) { const m = T.mind(p); if (!m) return null; if (m.like < -30) return pick(['Not you.', 'Keep away from me.']); if (m.met && m.knows) return pick(BACK[m.temper] || BACK.warm).replace('{you}', 'You'); const h = o.hour(), w = o.weather(); return Math.random() < 0.5 ? pick(HELLO[m.temper] || HELLO.warm) : pick(TIME[w.rain > 0.2 ? 'rain' : h < 5 || h >= 20.5 ? 'night' : h < 7 ? 'dawn' : h < 11.5 ? 'morning' : h < 16.5 ? 'noon' : 'evening']); },
-    gone(p) { if (P === p) T.end(); if (T.pressing && T.pressing.p === p) T.pressing = null; if (p.state === 'dead') F.dead(p); F.gone(p); }, dead(p) { F.dead(p); if (P === p) T.end(); }, keep: () => F.keep(),
+    needs: p => bleeds(p), gone(p) { if (P === p) T.end(); if (T.pressing && T.pressing.p === p) T.pressing = null; if (p.state === 'dead') F.dead(p); F.gone(p); }, dead(p) { F.dead(p); if (P === p) T.end(); }, keep: () => F.keep(),
   };
   return T;
 }
