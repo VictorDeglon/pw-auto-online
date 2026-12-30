@@ -39,6 +39,10 @@ No floor plan of it is public that I could find. Which room lies where comes fro
 Guessed: the computer room's second door, the doors to offices and study rooms and what is behind them, the length of the stacks, the back of the children's room.
 What is different on purpose: all posters, book covers and notices are the game's own.
 
+**Its garden on Poway Road** (`src/world/towns/old-poway/librarygarden.js`): the widened walk, the square pavilion and the small shelter beside it, the red walk to the court, the loops of gravel, the swale and the slanting walk over the
+corner lot are measured off the same aerial; OpenStreetMap has the two roofs as one outline (the game had put a made-up building on it). An aerial shows only roofs and crowns, so what holds the roofs up, the benches, lamps, signs and
+which plant stands where are designed: the library's own plaster, stone and timber, and the native scrub the game grows on its hills. No page about the garden was found.
+
 ## City hall: what it was measured from
 
 | What | From |
@@ -114,6 +118,7 @@ A near window of the shell (`P.win`) builds a little box of a room behind its pa
   sandwiches, freezer, cash machine and drinks on the far wall; racks under the windows; aisles of 3 ft 6 to 4 ft 2.
 - **No plan or photograph of a station's store in Poway was found.** Every station in the game has this one kind, stretched to its own walls (9 to 18 m wide): more rows and lengths of shelves in a bigger one, no island in a small one.
 - **Guessed**: colours (three sets), heights, what is on the shelves. The goods and signs are ours.
+- **Shops behind a covered walk** (`strips.js`, `walkin.js` `roofed`): the map's own outline of a building reaches to the edge of its roof and stood there as a wall nobody saw. It opens along the walk when you come near; the town's own walls and posts stay.
 - `src/world/roomfuel.js` (trade `station`), used by `anydoor.js` for every station on the map and by eight stores along Poway Road.
 
 ## The camera in narrow places
