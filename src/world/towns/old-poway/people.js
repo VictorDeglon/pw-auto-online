@@ -1,7 +1,8 @@
 // What people have put out, left behind or pinned up at the public buildings. Near only, world metres in, on the ground or on the floor given.
 import { C, rgb } from './parts.js';
 import { bikes } from './shopfronts.js';
-import { pot } from './lived.js';
+import { walk, pot } from './lived.js';
+import { doorWay } from './stains.js';
 const M = { rough: 0.5, metal: 0.4, rust: 0.3 };
 const sign = (P, key, y, w, h, L, bg, fg, z = 0.02, o = {}) => P.sign(key, 0, y, z, w, h, P.painted(L, bg, fg, { border: 0 }), { t: 0.008, peel: 0.12, ...o });
 const post = (P, x, z, t, key, L, bg, fg, w = 0.3, h = 0.45) => P.at(x, P.gy(x, z), z, t, () => { P.rod([0, -0.1, 0], [P.R(-0.03, 0.03), 2.15, P.R(-0.03, 0.03)], 0.028, 0x9aa09a, { ...M, metal: 0.7, seg: 8 }); sign(P, key, 1.88, w, h, L, bg, fg, 0.04); });
