@@ -43,10 +43,10 @@ export function createRooms(o) {
     group.updateMatrixWorld(true); const R = { group, W, D, H, mats, solids: K.solids, spots: K.spots, tills: K.tills || [], stock: createLive(st), see: st.see, groups: st.groups, get tris() { return (M.k + GL.k) / 3 + st.tris; }, things: K.items.length + K.hangs.length, world: q.world || group.matrix }; mats.sun(R.world); all.add(R);
     if (o.compile) { let done = false; o.compile(group).then(() => { done = true; }, () => { done = true; }); while (!done) yield 'wait'; } return R;
   }
-  // something that turns or slides in a room, in the room's own light: make(M) builds it about its own origin -> { mesh, set(x, y, z, turn), free() }
+  // something that turns or slides in a room, in the room's own light: make(M) builds it about its own origin -> { mesh, set(x, y, z, turn, tip: its top away from the glass), free() }
   function prop(R, make) {
-    const M = new Mesher(8000), to = new THREE.Matrix4(), m = R.mats.moving(to); make(M); const mesh = new THREE.Mesh(M.geometry(THREE), m); mesh.matrixAutoUpdate = false; R.group.add(mesh);
-    return { mesh, set(x, y, z, turn) { to.makeRotationY(turn).setPosition(x, y, z); mesh.matrix.copy(to); mesh.updateMatrixWorld(true); }, free() { R.group.remove(mesh); mesh.geometry.dispose(); m.dispose(); } };
+    const M = new Mesher(8000), to = new THREE.Matrix4(), over = new THREE.Matrix4(), m = R.mats.moving(to); make(M); const mesh = new THREE.Mesh(M.geometry(THREE), m); mesh.matrixAutoUpdate = false; R.group.add(mesh);
+    return { mesh, set(x, y, z, turn, tip = 0) { to.makeRotationY(turn); if (tip) to.multiply(over.makeRotationX(tip)); to.setPosition(x, y, z); mesh.matrix.copy(to); mesh.updateMatrixWorld(true); }, free() { R.group.remove(mesh); mesh.geometry.dispose(); m.dispose(); } };
   }
   return {
     prop, want() { if (!loading) { loading = RM.load().catch(e => console.warn('[rooms] materials', e)); drawing = PR.draw(); } }, get wanted() { return !!loading; }, get ready() { return RM.ready; }, get busy() { return !!drawing || (!!loading && !RM.ready); }, build, prints: PR,

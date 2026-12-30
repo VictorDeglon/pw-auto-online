@@ -9,10 +9,10 @@ The names are the map's (OpenStreetMap, © its contributors, ODbL); the game's o
 - **opens as something else**: you can walk in, but behind the door is another sort of place.
 - **not yet**: no way in.
 
-| | Places | By hand | A hand-made building | By the system | As something else | Not yet |
-|---|---|---|---|---|---|---|
-| Inside the city of Poway | 423 | 5 | 265 | 143 | 3 | 7 |
-| Round it | 567 | 0 | 380 | 160 | 11 | 16 |
+| | Places | By hand | By the system | As something else | Not yet |
+|---|---|---|---|---|---|
+| Inside the city of Poway | 423 | 8 | 400 | 7 | 8 |
+| Round it | 567 | 0 | 531 | 19 | 17 |
 
 198 more are outdoors (parks, courses, parking, memorials) and not listed.
 
@@ -147,7 +147,7 @@ How much a place is seen: the streets within 180 m of it, the big ones counting 
 | 110 | PP Cut & Shave | hairdresser | **hand-made building** |  | -1026, 321 |
 | 111 | O'Reilly Auto Parts | car parts | **hand-made building** |  | -717, 365 |
 | 112 | Mesa View Baptist Church | place of worship | by the system | light a candle, sit a while | -2613, 506 |
-| 113 | Poway Fire Station 1 | fire station | **hand-made building** |  | -586, 629 |
+| 113 | Poway Fire Station 1 | fire station | **by hand** | the engines' hall with its roll-up door, the lobby and its counter, fitted out as the published guide has it; the outside after the aerial | -586, 629 |
 | 114 | Poway Community Library | library | **by hand** | every public room, after its published photographs | -1032, 443 |
 | 115 | Poway Powersports | motorcycle | **hand-made building** |  | 997, 336 |
 | 116 | Ogden Cleaners | dry cleaning | **hand-made building** |  | -251, 529 |
@@ -161,11 +161,11 @@ How much a place is seen: the streets within 180 m of it, the big ones counting 
 | 124 | Taco Taco | restaurant | **hand-made building** |  | -485, 61 |
 | 125 | Costco car wash | car wash | by the system | work an hour, have your car seen to, deliveries | 252, 2751 |
 | 126 | (plumber, in a house) | plumber | not yet | drawn as a house |  |
-| 127 | Poway Heritage Museum | museum | **hand-made building** |  | -197, -1060 |
-| 128 | Community Church of Poway | place of worship | **hand-made building** |  | -491, -32 |
-| 129 | Five Guys | fast food | **hand-made building** |  | -719, 428 |
-| 130 | Ted's World of Arcade | amusement arcade | **hand-made building** |  | -3055, 936 |
-| 131 | Poway Water | water | **hand-made building** |  | -293, 308 |
+| 127 | Poway Heritage Museum | museum | **by hand** | the long room after a photograph; the gallery with its carved picture of the valley and the schoolroom, both guessed | -197, -1060 |
+| 128 | Community Church of Poway | place of worship | by the system | light a candle, sit a while | -491, -32 |
+| 129 | Five Guys | fast food | by the system | eat | -719, 428 |
+| 130 | Ted's World of Arcade | amusement arcade | by the system | coffee | -3055, 936 |
+| 131 | Poway Water | water | by the system | buy food | -293, 308 |
 | 132 | Poway Bicycle | bicycle | by the system | new clothes | -2384, -2391 |
 | 133 | Citibank | bank | **hand-made building** |  | -428, 425 |
 | 134 | Pedder Chrysler Dodge Ram + Jeep of Poway | car | **hand-made building** |  | 281, 475 |
@@ -245,7 +245,7 @@ How much a place is seen: the streets within 180 m of it, the big ones counting 
 | 208 | Ryukyu Japan Karate Do | dojo | by the system | take a class | -2896, 987 |
 | 209 | Roy's Cut Barber Shop | hairdresser | **hand-made building** |  | -313, 310 |
 | 210 | Harney | restaurant | by the system | eat | -2900, 975 |
-| 211 | Poway Post Office | post office | **hand-made building** |  | -217, 226 |
+| 211 | Poway Post Office | post office | **by hand** | the porch with its boxes and the customers' room with its counter; the outside after photographs and the aerial, the room's contents guessed | -217, 226 |
 | 212 | Kingdom Hall | place of worship | by the system | light a candle, sit a while | 1138, 476 |
 | 213 | Boot Barn | clothes | **hand-made building** |  | -59, 234 |
 | 214 | Shell | fuel | **hand-made building** |  | -608, 423 |

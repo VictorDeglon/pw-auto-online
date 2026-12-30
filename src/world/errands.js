@@ -19,6 +19,7 @@ export const TILL = {
   bank: [{ label: s => `Put it all in the bank ($${n0(s.save.money)})`, bank: 'in' }, { label: s => `Take $500 out (you have $${n0(s.E.bank)} in)`, bank: 500 }, { label: 'Take it all out', bank: 'out' }],
   fitness: [{ label: 'Work out', cost: 12, wait: 8, buy: { hp: 10, pep: 900, say: 'You feel quick on your feet.' } }, { label: 'Hire a bodyguard', cost: 450, hire: 'Bodyguard' }], studio: [{ label: 'Take a class', cost: 18, wait: 8, buy: { hp: 25, pep: 700, say: 'You feel quick on your feet.' } }],
   cleaners: [new_('A clean jacket off the rail', 40, 'Different coat, different person.')], phone: [new_('A prepaid phone', 60, 'New number. Nobody can trace the old one.')], retail: [new_('A new jacket and a hat', 85, 'Different clothes, different person.'), buy('A candy bar by the till', 2, 5)],
+  museum: [buy('A postcard of the old store', 2, 5, 0, 'You put it in your pocket.'), { label: 'Put $20 in the box for the roof', cost: 20, once: 'day', rep: 1, buy: { hp: 5, pep: 0, say: 'They thank you twice.' } }],
   pets: [{ label: 'Hold a puppy', once: 'day', wait: 2, buy: { hp: 8, pep: 0, say: 'It licked your chin.' } }], office: [{ label: 'Ask if they have anything to deliver', job: true }, { label: 'Help out for an hour', once: 'day', wait: 10, pay: [55, 80] }],
 };
 export const SPOT = {
@@ -31,7 +32,7 @@ export const SPOT = {
   fridge: { name: 'The fridge', acts: [{ label: 'Help yourself', once: 'day', wait: 2, theft: true, buy: { hp: 25, pep: 0, say: 'Somebody\'s leftovers.' } }] }, drawers: { name: 'The drawers', acts: [{ label: 'Go through them', once: 'day', wait: 4, loot: true }] },
   coffee: { name: 'The coffee table', acts: [buy('Coffee in a paper cup', 1, 6, 240)] }, rummage: { name: 'The shelves', acts: [{ label: 'Look through it', once: 'day', wait: 4, loot: true }] }, plant: { name: 'The benches', acts: [{ label: 'Pick what\'s ripe', once: 'day', wait: 3, buy: { hp: 15, pep: 0 } }] },
 };
-const HOURS = { church: [6, 21], classroom: [7, 17], works: [6, 18], counter: [8, 17], hall: [8, 22], office: [8, 18] }; // the rest are never shut, or a shop with its own hours
+const HOURS = { church: [6, 21], classroom: [7, 17], works: [6, 18], counter: [8, 17], museum: [9, 17], hall: [8, 22], office: [8, 18] }; // the rest are never shut, or a shop with its own hours
 const STAFFED = /^(work|civic|teach)$/; // (these need somebody there)
 const n0 = n => Math.round(n).toLocaleString('en-US'), val = (v, s) => typeof v === 'function' ? v(s) : v, rand = (a, b) => a + Math.random() * (b - a);
 const LOOT = [['A coffee can with some bills in it', 18, 60], ['A socket set somebody will miss', 25, 45], ['Loose change', 2, 9], ['An old watch', 30, 90], ['Nothing but spiders', 0, 0]];
