@@ -22,7 +22,7 @@ import { paseoTrees } from './ring/paseo.js';
 import { curbPlaces, marginClear, isleTrees } from './ring/curbs.js'; import { ringPlants, edgePlants, alongPlants, ringPaint } from './ring/plants.js';
 import { LOTS } from './ring/lots.js'; import { LOTS2 } from './ring/lots2.js';
 import { sportspark, SPORT_CLEAR, sportLand, sportTaken } from './ring/sportspark.js';
-import tracts from './tracts.js'; import { inEdges } from '../infill.js'; import { TYPE } from '../bldgen.js'; import { planLot } from './tracts/yard.js'; import { planned } from './tracts/planned.js';
+import tracts from './tracts.js'; import { inEdges } from '../infill.js'; import { TYPE } from '../bldgen.js'; import { planLot } from './tracts/yard.js';
 
 const HILL = 9; // (three warehouses newer than the ground survey: the map still has a hill where they stand, so they stay as the game makes them)
 const park = SITES.park.filter(s => s[3] - s[2] < HILL), parkCells = cellsOf(park, { id: 'park', drains: 'park' }), mine = new Set();
@@ -39,6 +39,6 @@ export default {
   plants: (put, U) => { const add = fitted(put, roofDist); refit(put); ringPlants([...park, ...techHalls], [...SITES['rb-offices'], ...techOffices])(add, U); wallPlants(add, U); edgePlants(add, U); alongPlants(add, U); moreTrees(add); paseoTrees(add); schoolTrees(add); isleTrees(add); gateTrees(add); },
   paint: P => { ringPaint(P); morePaint(P); },
   // the houses the core never had, along its north and south edges (src/world/infill.js): planned and drawn by the tracts' house kit, in the years Rancho Bernardo and its neighbours were built
-  yard(o, Q) { if (!o.P || o.P.type !== TYPE.house || !inEdges(o.cx, o.cz)) return null; const Y = planLot({ ...o, span: o.cz < 0 ? [1974, 1989] : [1978, 1990], rural: !!o.rural }, Q); if (Y) o.P.split = null; return Y; }, fits: planned.fits, houseOf: planned.houseOf, draw: (B, T) => (B.yard.own ? tracts : planned).draw(B, T), col: B => tracts.col(B), far: (B, put, y0, ground) => tracts.far(B, put, y0, ground),
+  yard(o, Q) { if (!o.P || o.P.type !== TYPE.house || !inEdges(o.cx, o.cz)) return null; const Y = planLot({ ...o, span: o.cz < 0 ? [1974, 1989] : [1978, 1990], rural: !!o.rural }, Q); if (Y) o.P.split = null; return Y; }, draw: (B, T) => tracts.draw(B, T), col: B => tracts.col(B), far: (B, put, y0, ground) => tracts.far(B, put, y0, ground),
   places: [...parkCells, sportspark, farPlace('park-far', park, parkCells), ...rbCells, rbFar, ...techPlaces, ...homePlaces, ...tankPlaces, ...deckPlaces, ...storePlaces, ...schoolPlaces, stadium, belvederePlace, ...centre, ...inn, ...missionFar, ...mesaPlaces, ...plazaPlaces, ...golfPlaces(), ...lakePlaces, ...courtPlaces(), ...morePlaces, ...curbPlaces, ...communityWalls()],
 };
