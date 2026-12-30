@@ -31,7 +31,7 @@ import { beds } from './old-poway/beds.js';
 import { atLibrary, atCityHall, atSheriff, atFire } from './old-poway/people.js';
 import { west, westB, westLot, yard, station, teller, village, town, star, bucks, auto } from './old-poway/roadside.js';
 import { motorWorks, cottages } from './old-poway/midnorth.js'; import { fellowship, chapel, cornerHall } from './old-poway/midchurch.js'; import * as SIDE from './old-poway/sidechurch.js'; import * as WEND from './old-poway/roadwest.js'; import * as WMID from './old-poway/roadmid.js'; import * as BEND from './old-poway/roadbend.js'; import * as VILL from './old-poway/roadvillage.js'; import * as CORE from './old-poway/roadcore.js'; import * as EAST from './old-poway/roadeast.js'; import * as END from './old-poway/roadend.js'; import * as CREEK from './old-poway/roadcreek.js'; import * as NORTH from './old-poway/roadnorth.js';
-import { skip, look, plan, plants, CLEAR, STAND, LOTS } from './old-poway/rules.js';
+import { skip, look, plan, plants, CLEAR, STAND, LOTS, oldTown } from './old-poway/rules.js';
 import { field, totLot, dogPark, southWalks } from './old-poway/ballparks.js';
 import { playground, picnic, hoops, parkWalks, parkWells } from './old-poway/parkgrounds.js';
 import { creekCourt, creekGate, creekBeds, creekCorner } from './old-poway/plaza.js';
@@ -40,6 +40,7 @@ import { signs, signsRow } from './old-poway/signs.js';
 import { duff } from './old-poway/planting.js';
 import { skatePark, skateHouses, SLAB, DUG as BOWLS } from './old-poway/skatepark.js'; // the community park's skate park
 import { swimCenter, DUG as POOL, DRY as NOPOOL, GROUND as POOLSIDE } from './old-poway/swimcenter.js';
+import { houseTown } from './tracts.js';
 import * as MAIN from './city/old-poway.js'; // the old main streets of La Mesa, Lemon Grove, El Cajon and Lakeside, built from the same kit
 let HUB = {}; import('./index.js').then(m => HUB = m); /* (it imports this file: asked for later, or neither could be loaded first) */ const dug = () => preview() || !!HUB.townDug; // the game can go down into ground of a town's own (its `dug`): without that a bowl would lie buried under the lawn
 const place = (id, x, z, r, fn, near, main, rooms) => ({ id, x, z, r, near: r + 25, build: C => raise(C, id, [fn].flat(), { near, main, rooms }) });
@@ -87,8 +88,11 @@ const PLACES = [{ id: 'depot', x: -126.2, z: -1074.7, r: 260, near: 330, build: 
     place('teller', -2636, 873, 440, teller, 60, 190), place('station', -2615, 935, 440, station, 65, 190), place('town', -714, 463, 480, town, 65, 200), place('star', -658, 336, 460, star, 60, 190), place('bucks', -384, 365, 420, bucks, 60, 190), place('auto', -122, 305, 440, auto, 65, 190)];
 // several places at once, for the drawing tools only
 const together = (id, x, z, ids) => ({ id: id + '-all', x, z, r: 900, build(C) { for (const p of PLACES.filter(p => ids.includes(p.id))) { const group = new C.THREE.Group(); group.position.set(p.x - x, 0, p.z - z); C.group.add(group); const it = p.build({ ...C, group, x: p.x, z: p.z, all: true }); if (it && it.next) while (!it.next().done); } } });
+// the houses between: the first tracts north of the shops (1957 to 1968), the streets behind Poway Road (1960 to 1978), the west end's (1964 to 1982). Not the old town's cottages, nor anything on ground built on by hand
+const on = (q, x, z) => { let c = false; for (let i = 0, n = q.length, j = n - 2; i < n; j = i, i += 2) if (q[i + 1] > z !== q[j + 1] > z && x < (q[j] - q[i]) * (z - q[i + 1]) / (q[j + 1] - q[i + 1]) + q[i]) c = !c; return c; };
+const HOUSES = houseTown({ span: (x, z) => x < -900 ? [1964, 1982] : z < -100 ? [1957, 1968] : [1960, 1978], mine: (x, z) => !oldTown(x, z) && !MAIN.onMain(x, z) && !STAND.some(q => on(q, x, z)) });
 export default {
-  id: 'old-poway',
+  id: 'old-poway', ...HOUSES,
   boxes: [[-900, -1700, 600, -100], [-3200, -600, -900, 1000], [-900, -100, 1000, 1200], ...MAIN.BOXES],
   regions: ['old-poway', 'town-center', 'civic-center'],
   look: (o, S) => MAIN.onMain(o.x, o.z) ? undefined : look(o, S), plan: (P, o, S) => MAIN.onMain(o.x, o.z) ? P : plan(P, o, S), skip: (f, x, z) => MAIN.skip(f, x, z) || skip(f, x, z),
