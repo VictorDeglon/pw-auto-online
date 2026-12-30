@@ -35,7 +35,6 @@ What was wrong, why, and whether it is fixed. Places are x, z in the game's metr
 
 | where | what you see | why | state |
 |---|---|---|---|
-| -5088, -1984, and hundreds of places like it | a trench beside a lane, a sharp ridge in front of it, a low wall hanging down into it | the drawn ground's triangles are 12.8 m wide and are pressed down until no street is under them: beside a wall or a steep bank whole corners sink 1 to 3.5 m too far, and strips and walls hang down to them. In four windows of the map 1 to 10 % of the open ground within 17 m of a street is drawn more than 1 m too low | open: it wants finer triangles there. The one slope between streets (`_among`) about halves it on hills |
+| -5088, -1984, and hundreds of places like it | a trench beside a lane, a sharp ridge in front of it, a low wall hanging down into it | the drawn ground's triangles are 12.8 m wide and are pressed down until no street is under them: beside a wall or a steep bank whole corners sink 1 to 3.5 m too far, and strips and walls hang down to them. In four windows of the map 1 to 10 % of the open ground within 17 m of a street is drawn more than 1 m too low | being fixed: `tools/world/steepcells.mjs` works out where the grid lies wrong, and it is put right with the gullies' map (`erosion.js`); not baked yet, not seen |
 | -6900, 1805 | a hole at the joint of two bridges, a concrete edge across the lanes, yellow barrels above the road | two decks of different height meet | open |
-| 2576, -7196 | a parked car stands on tipped earth | the car was placed first, the heap doesn't ask for cars | open |
-| 1374, 1396 | cattle steps can't be seen | tall grass stands over them | open |
+| 1374, 1396; 124, 1556 | cattle steps can't be seen | tall grass stood over them | fixed (`landforms.js` `mow`: trodden short on the paths, growing back towards the edge), not seen |
