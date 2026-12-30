@@ -72,6 +72,10 @@ Two rooms are open at once on the whole road, and rooms round a corner may overl
 - **A roof on posts is not a wall.** A map building that gives way to one of ours still stops you (`skip` returns 'solid'): right for a shop, wrong for a canopy, a car wash's tunnel or a sail. Those go into `OPEN` in `rules.js`. Seven filling stations on Poway Road could not be driven under until 30 December for that reason.
 - **Tile in other colours**: `tile: [colours]` on a centre or on one front (`twinpeaks.js`: SLATE, GREY). `eave` runs a skirt of tile along a side; where a covered walk is open at its end it has to begin behind it (`off`), or it hangs in the air. A gate tower hides the name behind it: give that shop `tower: 1` and the tower `shop`.
 - **A car park with diagonal aisles** is one narrow outline between every two aisles, not one big one: rows follow an outline's longest edge, and a big one lays its rows across the drives. The islands at their ends are ours (`PEAKISLES`), their trees in `roadtrees.js`.
+- **A long building on a slope comes down it in sections** (`cutAt` in `pomerado.js`): one `centre()` for each two or three shops, cut square to the front, `party` for the wall between. One floor for fifty metres of falling ground leaves the last bay a metre and a half up in the air.
+- **Use the map's whole outline.** Leave out a jog and the sides lean against the front: a painted room then sticks out through the side wall and a roof laid along the side cuts across the front's names.
+- **A roof behind a wall with names on it** starts 0.6 m behind that wall (`z1` -3.1 for a mission front), or its edge cuts their tops off.
+- **Where a ramp goes up** (`ramp` in `strips.js` notes it in `P.RAMPS`) `stoop` lays neither step nor rail, and nothing stands before a bay.
 - **Errands in rooms made by hand**: `K.spot('film' | 'popcorn' | 'classes' | 'dance', 0, -0.75)` before the counter; what they do is a line each in `errands.js`.
 - What to run after a change: the walk to every door on the real ground, every door opened and shut again (is the front whole afterwards?), and from each door round the furniture to a counter with something to do.
 

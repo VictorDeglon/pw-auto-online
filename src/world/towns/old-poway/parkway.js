@@ -18,7 +18,7 @@ export const LINE = {
 const K = LINE;
 
 // ---- 1. the long L: one tiled roof along the drive, round the corner and down to the south end, a flat white one behind it
-export function lineLong(P) { const roof = (pts, i, j, hw, x0 = 0.2, x1 = 0.2) => P.wall(pts[i], pts[j], 0, l => tileRoof(P, x0, l - x1, -8.4, -2.52, hw + 0.05, { type: 'hip', rise: 2.1, over: 0.5, cols: BROWN }));
+export function lineLong(P) { const roof = (pts, i, j, hw, x0 = 0.2, x1 = 0.2) => P.wall(pts[i], pts[j], 0, l => tileRoof(P, x0, l - x1, -8.4, -3.1, hw + 0.05, { type: 'hip', rise: 2.1, over: 0.5, cols: BROWN }));
   const C = centre(P, { poly: LOT.lineLong.poly, hw: 5.4, col: SAND, trim: TRIM, roof: 0xe6e5e0, units: 18, every: 13, tile: BROWN, fronts: [
     { a: 0, b: 1, tile: BROWN, type: 'mission', hw: 5.4, groups: [{ len: 27, shops: [K.cuticle, K.starch, K.ply] }, { len: 28.7, shops: [K.chalk, K.key] }] }, { a: 11, b: 12, tile: BROWN, type: 'mission', hw: 5.4, shops: [K.ladle, K.dose, K.pour] },
     { a: 12, b: 13, tile: BROWN, type: 'mission', hw: 5.4, shops: [K.plate, K.foil, K.land, K.fold] }, { a: 15, b: 0, tile: BROWN, type: 'mission', hw: 5.6, shops: [K.nose] }], back: [4, 5, 6, 7], win: {}, room: R.store, corner: 0, more(P, { pts, hw }) {
@@ -27,7 +27,7 @@ export function lineLong(P) { const roof = (pts, i, j, hw, x0 = 0.2, x1 = 0.2) =
 
 // ---- 2. the row at the back of the car park: sushi, a clinic, and somebody who sees to your shoulders
 export function lineWest(P) { const C = centre(P, { poly: LOT.lineWest.poly, hw: 5.2, col: SAND, trim: TRIM, roof: 0xe6e5e0, units: 9, every: 12, tile: BROWN, fronts: [{ a: 3, b: 4, tile: BROWN, type: 'mission', hw: 5.3, shops: [K.tide] }, { a: 4, b: 5, tile: BROWN, type: 'mission', hw: 5.3, shops: [K.look] }, { a: 5, b: 0, tile: BROWN, type: 'mission', hw: 5.3, shops: [K.knot] }], back: [1], win: { 0: [3, 1.6, 1.4, 1.0] }, room: R.office, corner: 0, more(P, { pts, hw }) {
-    for (const [i, j] of [[3, 4], [4, 5], [5, 0]]) P.wall(pts[i], pts[j], 0, l => tileRoof(P, 0.2, l - 0.2, -8.2, -2.52, hw + 0.05, { type: 'hip', rise: 2.0, over: 0.5, cols: BROWN })); eave(P, pts[2], pts[3], { tile: BROWN, off: [0, 3.6] }); eave(P, pts[0], pts[1], { tile: BROWN, off: [3.6, 0] }); } });
+    for (const [i, j] of [[3, 4], [4, 5], [5, 0]]) P.wall(pts[i], pts[j], 0, l => tileRoof(P, 0.2, l - 0.2, -8.2, -3.1, hw + 0.05, { type: 'hip', rise: 2.0, over: 0.5, cols: BROWN })); eave(P, pts[2], pts[3], { tile: BROWN, off: [0, 3.6] }); eave(P, pts[0], pts[1], { tile: BROWN, off: [3.6, 0] }); } });
   binYard(P, X(P, -2543.2), Z(P, 2832.4), 0.24); }
 
 // ---- 3. coffee, with a lane round its north and east sides, two square turrets and a patio in the sun
@@ -43,5 +43,5 @@ export function lineFuel(P) { const p = LOT.lineMart.poly; forecourt(P, -2386.5,
 
 // ---- 5. the small one by Pomerado Road: fries at one end, a dentist at the other
 export function lineEast(P) { centre(P, { poly: LOT.lineEast.poly, hw: 5.0, col: SAND, trim: TRIM, roof: 0xe6e5e0, units: 6, every: 12, tile: BROWN, fronts: [{ a: 0, b: 1, tile: BROWN, type: 'mission', hw: 5.1, shops: [K.giant] }, { a: 2, b: 3, tile: BROWN, type: 'mission', hw: 5.1, shops: [K.pad, K.fry] }], win: { 3: [3, 1.8, 1.6, 0.85], 4: [6, 1.6, 1.4, 0.95], 5: [2, 1.6, 1.4, 0.95] }, room: R.diner, corner: 0, more(P, { pts, hw }) {
-    P.wall(pts[2], pts[3], 0, l => tileRoof(P, 0.2, l - 0.2, -13.2, -2.52, hw + 0.05, { type: 'hip', rise: 2.4, over: 0.5, cols: BROWN })); P.wall(pts[0], pts[1], 0, l => tileRoof(P, 0.2, l + 1.2, -15.5, -2.52, hw + 0.05, { type: 'hip', rise: 2.8, over: 0.5, cols: BROWN })); eave(P, pts[3], pts[4], { tile: BROWN, off: [3.6, 0] }); eave(P, pts[4], pts[5], { tile: BROWN }); } });
+    P.wall(pts[2], pts[3], 0, l => tileRoof(P, 0.2, l - 0.2, -13.2, -3.1, hw + 0.05, { type: 'hip', rise: 2.4, over: 0.5, cols: BROWN })); P.wall(pts[0], pts[1], 0, l => tileRoof(P, 0.2, l + 1.2, -15.5, -3.1, hw + 0.05, { type: 'hip', rise: 2.8, over: 0.5, cols: BROWN })); eave(P, pts[3], pts[4], { tile: BROWN, off: [3.6, 0] }); eave(P, pts[4], pts[5], { tile: BROWN }); } });
   binYard(P, X(P, -2368), Z(P, 2944), -PI / 2); for (const i of [0, 1]) blue(P, X(P, -2336 + i * 2.8), Z(P, 2921.6 - i * 0.8), 0.28); }
