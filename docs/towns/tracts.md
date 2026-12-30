@@ -202,6 +202,14 @@ Two houses in some 3,400 (one in the north, one in Twin Peaks) have a wing nobod
 
 ### On a yard the shared planner made
 
+For a town of thousands of houses even that is too much at loading. `...fitTown({ span, kept, on })` from `tracts.js` gives it `fits` and `draw` instead: the yard, drive, fences, plants and the far block stay the shared builder's, nothing is planned at load, and the house is
+planned (half a millisecond) when its street is drawn, round the garage door and the front door that yard has. The town's rules keep the say over floors, the raised wing, the roof (kind, slope, overhang, colour), paint, cladding and a foot of stone. These parts add windows, porch, eaves, chimney and rooms.
+`kept: true`: no bars, coolers, awnings or peeling boards. A house whose shape doesn't fit stays the shared builder's. `index.html` asks `townFits(B)`. The planned towns do it through `src/world/towns/tracts/planned.js`, where `OPEN` lists the places that have it.
+
+| Place | Houses fitted | 49 lots drawn | The roof's top beside the shared one |
+|---|---|---|---|
+| Westwood | 731 of 738 | 135,000 triangles, 12.1 MB (plain: 143,000, 12.8); the near pieces about 45,000 triangles more in one view | 0.3 m lower in the middle case, 0.9 lower to 0.5 higher |
+
 ### What you bump into
 
 The walls people and cars meet are the map's outline, whoever draws the house; indoors, the plan's own walls. What stands outside that outline is listed by `drawHouse` in `H.stands` (a chimney's breast, the piers of an arched porch, a brick planter, a room added at the back) and made solid by `src/world/homes` when
