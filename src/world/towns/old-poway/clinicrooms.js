@@ -8,7 +8,7 @@ import { ready, clear, sink, hung } from './nightrooms.js';
 import { poster } from './schoolrooms.js';
 const { PI, cos, sin, min, max, floor, round, abs, sign: sgn } = Math, TAU = PI * 2, paint = (c, o = {}) => S('paint', c, { bev: 0, ...o }), cloth = c => S('linen', c, { bev: 0 }), glaze = c => S('glaze', c, { bev: 0 }), card = c => S('card', c, { bev: 0 }), plastic = c => S('plastic', c, { bev: 0 }), lam = c => S('laminate', c, { bev: 2 }), vinyl = c => S('vinyl', c, { bev: 0 });
 const OAK = S('oak', 0xb98f5e, { bev: 3 }), MAPLE = S('oak', 0xd2b078, { bev: 2 }), INK = paint(0x24282c), CREAM = paint(0xf1ead8), TOP = lam(0xe9e4d6), BODY = lam(0xd9d2c2);
-const vct = (c, s = 0.61) => S('laminate', c, { pat: PAT.tile, size: s, bev: 0 }), carpet = c => S('carpet', c, { pat: PAT.tile, size: 0.61, bev: 0 });
+const vct = (c, s = 0.61) => S('vinyl', c, { pat: PAT.tile, size: s, bev: 0 }), carpet = c => S('carpet', c, { pat: PAT.tile, size: 0.61, bev: 0 });
 const base = { ceil: 'tee', light: [1, 0.97, 0.91], level: 1.06, wood: OAK, cap: S('laminate', 0xe2dccc), wear: 0.3, mess: 0.25, ink: 0x23415f };
 export const CLINIC_LOOKS = { dental: [{ ...base, floor: S('oak', 0xb99a72, { bev: 0 }), wall: paint(0xeceae0), back: paint(0x9fbcb8) }, { ...base, floor: vct(0xcfd0c6), wall: paint(0xeeeade), back: paint(0xb5c7d6) }], eyes: [{ ...base, floor: carpet(0x5a6468), wall: paint(0xede8dc), back: paint(0x33505a) }], therapy: [{ ...base, floor: S('rubber', 0x55605f, { bev: 0 }), wall: paint(0xebe7da), back: paint(0xc7a468) }] };
 export const CLINIC_AS = { dental: 'clinic', eyes: 'clinic', therapy: 'clinic' };
