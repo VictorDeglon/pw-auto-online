@@ -23,4 +23,5 @@ What was wrong, why, and whether it is fixed. Places are x, z in the game's metr
 | -4751, 3047; -3351, 3181; 287, -6991 and 23 more | a few metres of walk missing on one side of a street that bends into its circle | both sides were cut back by the same length | fixed (`roadends.js` `side`), measured |
 | -2388, 2838; -4369, -7090; -4432, -7014; -5738, 1315 | petrol stations with a shop and no pumps | the roof's outline was there, nothing said it was a roof over pumps | fixed (`bldgen.js` `PUMPS`), not seen |
 | -4332, -4321 | asphalt up to 14 cm over your feet where a small ring road touches a cul-de-sac | two levels meet inside one circle | open, small |
-| 6884, 3206; -4828, 3205; -1040, -8067 | a step in the ground near the map's edge (4.6 m, and less) | not yet known | open |
+| all along the line round Poway (x -5978 and 8361, z -8995 and 3206), 53 km: 6884, 3206; -4828, 3205; -1419, 3206; 8361, 237 … | the ground went up or down in one straight step, more than a metre along half of it, eleven at the worst | Poway's ground and the next tile's come from two surveys, posts 12.8 m and 31 m apart; nothing joined them | fixed (`src/world/rim.js`), measured: `node tools/world/check/bumps.mjs -1418,3400 --rim` |
+| -1040, -8067 | a small step in the ground | not yet known | open, small |
