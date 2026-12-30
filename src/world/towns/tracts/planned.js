@@ -1,0 +1,6 @@
+// The planned towns west of Poway (../ring.js) with houses from these parts: their yards, roofs, paint and floors as their own rules have them (../ring/rules.js), the house itself fitted in when its street is drawn.
+//   YEARS: when each was built, as far as anybody could say (docs/ZONES.md, the comments in ring/rules.js); a place that isn't in OPEN keeps the shared builder's houses for now
+import { fitTown } from '../tracts.js'; import { regionAt } from '../../regions.js';
+const YEARS = { 'rancho-bernardo': [1963, 1985], 'high-country': [1965, 1985], westwood: [1974, 1980], 'bernardo-heights': [1981, 1990], 'carmel-mountain': [1984, 1990], 'cm-plaza': [1984, 1990], 'highland-ranch': [1986, 1990], 'rolling-hills': [1978, 1990], 'sabre-springs': [1984, 1990] };
+const OPEN = new Set(['westwood']);
+export const planned = fitTown({ kept: true, span: (x, z) => YEARS[regionAt(x, z).id] || [1975, 1990], on: (x, z) => OPEN.has(regionAt(x, z).id) });

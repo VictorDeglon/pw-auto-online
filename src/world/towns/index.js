@@ -67,6 +67,8 @@ export const townClears = () => TOWNS.flatMap(T => T.clear || []);
 // yard(o, Q): the lot of a building about to register, in the format of src/world/yards.js with own: true, or null (then the shared planner's); draw(B, T): that building into its chunk -> { items, near, tops } or null; col(B): its colours far off; blocks(): pieces for the near kit
 export function townYard(o, Q) { const T = townAt(o.cx, o.cz); if (T && T.yard) try { const Y = T.yard(o, Q); if (Y) Y.T = T; return Y; } catch (e) { say(T, 'yard', e); } return null; }
 export function townDraw(B, H) { const T = B.yard.T; try { return T.draw(B, H); } catch (e) { say(T, 'draw', e); } return null; }
+// fits(B): a house of the town's own on the yard the shared planner gave it, asked when its chunk is drawn (then draw(B, T) draws it, and the shared drawYard the yard)
+export function townFits(B) { const Y = B.yard, T = Y && !Y.own && townAt(B.cx, B.cz); if (T && T.fits) try { if (T.fits(B)) { Y.T = T; return true; } } catch (e) { say(T, 'fits', e); } return false; }
 export function townCol(B) { const Y = B.yard; if (Y && Y.own && Y.T.col) try { return Y.T.col(B); } catch (e) { say(Y.T, 'col', e); } return null; }
 export function townFar(B, put, y0, ground) { const Y = B.yard; if (Y && Y.own && Y.T.far) try { return Y.T.far(B, put, y0, ground); } catch (e) { say(Y.T, 'far', e); } return false; }
 export const townBlocks = () => Object.assign({}, ...TOWNS.map(T => T.blocks ? T.blocks() : {}));
