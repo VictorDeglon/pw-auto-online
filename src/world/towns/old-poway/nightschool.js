@@ -2,7 +2,7 @@
 // yard where the yellow buses stand. Outlines are the map's, roofs, paving and trees the aerial's (USGS, public domain), the numbers on the buildings and what is taught the kind of thing such a place has.
 //   schoolOffice schoolRooms schoolHall supply busYard (P)     built by old-poway.js     the land round them, its trees and its car parks: nightland.js
 import LOT from './roadlots.js';
-import { house, lit, ROOM } from './frame.js';
+import { house, lit, ROOM, beside } from './frame.js';
 import { lotLamp, blue, binYard, bollards, hydrant, stripe } from './stucco.js';
 import { slide, landing } from './midchurch.js';
 import { shade, lawnSign, stoop } from './sidechurch.js';
@@ -16,7 +16,7 @@ const SCH = { clad: 'stucco', col: WALL, trim: TEAL, sash: SASH, base: 'k:cast',
 const high = (x, w = 2.6) => [x, 1.85, w, 0.85, { lights: [3, 1], style: 'fixed' }], big = (x, w = 2.4) => [x, 0.9, w, 1.55, { lights: [3, 2], style: 'fixed' }], row = (n, L, f, m = 1.6) => Array.from({ length: n }, (_, i) => f(m + (L - 2 * m) * (n > 1 ? i / (n - 1) : 0.5)));
 const door = (x, name, fit, x0, x1, deep, o = {}) => [x, { w: 1.0, panels: 'glass', col: TEAL, walk: { name, fit, x0, x1, deep, ...o } }], plain = x => [x, { w: 1.0, panels: 'two', col: TEAL }];
 // a room's number and what is taught there, on a board beside its door
-const plate = (P, x, no, what) => { P.sign('nr:' + no, x, 1.62, 0.05, 0.62, 0.42, P.painted([[no, 'jos'], [what, 'osw']], '#2f5f5c', '#f4ecd8', {}), { edge: 0x2a4a48 }); P.lantern(x, 2.45); };
+const plate = (P, at, no, what) => { const [x, w] = beside(P, at, 0.62, 1.4, 1.84); P.sign('nr:' + no, x, 1.62, 0.05, w, 0.42, P.painted([[no, 'jos'], [what, 'osw']], '#2f5f5c', '#f4ecd8', {}), { edge: 0x2a4a48 }); P.lantern(x, 2.45); };
 const number = (P, x, y, n) => letters(P, 'BLDG ' + n, x, y, 1.9, 0.42, '#e0d3b6', '#2f5f5c', 'jos');
 
 // ---- the office: a long low house under a brown roof, a deep shaded porch at its west end, the flags before its door

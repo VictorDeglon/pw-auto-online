@@ -2,7 +2,7 @@
 // paved court, four square blocks of four rooms each, five white-roofed rows by the street, the portables along the blacktop. Outlines are the map's, roofs, paving and trees the aerial's (USGS, public domain); colours, signs and the
 // team are our own. Its rooms: schoolrooms.js; the land: schoolland.js; courts and ball fields: schoolyard.js
 //   midFront midGym midQuads midRows midPorts (P)     built by old-poway.js
-import { house, lit, ROOM } from './frame.js';
+import { house, lit, ROOM, beside } from './frame.js';
 import { lotLamp, blue, binYard, bollards, hydrant } from './stucco.js';
 import { landing } from './midchurch.js';
 import { shade, lawnSign, stoop } from './sidechurch.js';
@@ -14,7 +14,7 @@ const MS = { clad: 'stucco', col: WALL, trim: NAVY, sash: SASH, base: 'k:cast', 
 export const big = (x, w = 2.4) => [x, 0.9, w, 1.55, { lights: [3, 2], style: 'fixed' }], high = (x, w = 2.4, y = 1.95) => [x, y, w, 0.8, { lights: [3, 1], style: 'fixed' }], spread = (n, L, f, m = 2) => Array.from({ length: n }, (_, i) => f(m + (L - 2 * m) * (n > 1 ? i / (n - 1) : 0.5)));
 const door = (x, name, fit, x0, x1, deep, o = {}) => [x, { w: 1.0, panels: 'glass', col: NAVY, walk: { name, fit, x0, x1, deep, ...o } }], plain = (x, w = 1.0) => [x, { w, panels: 'two', col: NAVY }], pair = (x, name, fit, x0, x1, deep, o = {}) => [x, { w: 1.9, h: 2.4, col: NAVY, walk: { name, fit, x0, x1, deep, ...o } }];
 // a room's number over what is taught there, beside its door; a building's letter, big, high on a corner
-export const plate = (P, x, no, what, bg = '#23415f') => { P.sign('ms:' + no, x, 1.62, 0.05, 0.62, 0.42, P.painted([[no, 'jos'], [what, 'osw']], bg, '#f4ecd8', {}), { edge: 0x2a2f34 }); P.lantern(x, 2.45); }, block = (P, x, y, t) => letters(P, t, x, y, 0.9, 0.7, '#dccfb4', '#23415f', 'jos');
+export const plate = (P, at, no, what, bg = '#23415f') => { const [x, w] = beside(P, at, 0.62, 1.4, 1.84); P.sign('ms:' + no, x, 1.62, 0.05, w, 0.42, P.painted([[no, 'jos'], [what, 'osw']], bg, '#f4ecd8', {}), { edge: 0x2a2f34 }); P.lantern(x, 2.45); }, block = (P, x, y, t) => letters(P, t, x, y, 0.9, 0.7, '#dccfb4', '#23415f', 'jos');
 export const cast = (P, x0, x1, z0, z1, c = 0xc3b69e, h = 0.045) => P.patch('k:cast', X(P, x0), X(P, x1), Z(P, z0), Z(P, z1), c, { h, cell: 1.7 });
 // a flat roof between low walls, for a house that has none of its own: white sheet with its seams, a stone cap, a drain
 export const lid = (P, w, d, h, col, up = 0.55, cap = 0xc7ad82) => { const a = w / 2, b = d / 2, t = 0.24; P.box(-a + 0.04, a - 0.04, h - 0.14, h - 0.02, -b + 0.04, b - 0.04, 0xd8d6cc, { mat: 'k:flat', skip: 'y-' }); P.floor([-a, -b, a, -b, a, b, -a, b], h - 0.02); for (const [x0, x1, z0, z1] of [[-a, a, b - t, b], [-a, a, -b, -b + t], [-a, -a + t, -b + t, b - t], [a - t, a, -b + t, b - t]]) { P.box(x0, x1, h - 0.02, h + up, z0, z1, col, { mat: 'k:stucco', peel: 0.08, skip: 'y-' }); P.box(x0 - 0.05, x1 + 0.05, h + up, h + up + 0.09, z0 - 0.05, z1 + 0.05, cap, { mat: 'k:cast' }); } P.near(() => { for (let x = -a + 1.8; x < a - 0.4; x += 1.8) P.box(x - 0.02, x + 0.02, h - 0.02, h - 0.012, -b + t, b - t, 0xbfbcb0, { rough: 0.9, skip: 'y-' }); }); };
