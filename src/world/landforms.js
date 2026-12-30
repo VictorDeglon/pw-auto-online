@@ -7,8 +7,8 @@
 // They are laid over the land in its own skin (same shader, same place in it), so there is no edge to see, and by the towns' own hand (src/world/towns/index.js: C.lay), so feet, wheels and what is dropped lie on exactly what is drawn. Nothing is stored: a
 // square of G metres has its one from its own place on the map, the same for everybody. They rise from the land and never cut into it.
 //   const L = createLandforms({ THREE, land(x, z) -> height, wild(x, z) -> { b: biome, g: 0..1 how much grows wild there } or null: tended or built, free(x, z, m) -> nothing built, paved, wet or trodden within m metres,
-//                               town(x, z) -> is a road within 120 m, ready(x, z) -> the ground and what stands on it are there, skin(x, z) -> { uv(x, z), put(mesh) } | null })
-//   L.fresh(you) -> places new round you      L.gone(p, you), L.forget(p)      L.at(x, z) -> the height there, or null: none of them      L.cobbles(x, z) -> 0..1
+//                               town(x, z) -> is a road within 120 m, ready(x, z) -> the ground and what stands on it are there, skin(x, z) -> { uv(x, z), put(mesh) } | null, changed() })
+//   L.fresh(you) -> places new round you      L.gone(p, you), L.forget(p)      L.at(x, z) -> the height there, or null: none of them      L.cobbles(x, z) -> 0..1      L.mow(x, z) -> how tall grass stands on it, 1 as round about, -0.3 none: trodden, stony, freshly tipped
 const G = 84, REACH = 250, TAU = Math.PI * 2, sm = (a, b, x) => { x = Math.max(0, Math.min(1, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
 const hash = (a, b, c = 0) => { let n = Math.imul(a | 0, 374761393) ^ Math.imul(b | 0, 668265263) ^ Math.imul(c | 0, 1274126177); n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; };
 const noise = (x, z, s = 0) => { const i = Math.floor(x), j = Math.floor(z); let u = x - i, v = z - j; u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v); return (hash(i, j, s) * (1 - u) + hash(i + 1, j, s) * u) * (1 - v) + (hash(i, j + 1, s) * (1 - u) + hash(i + 1, j + 1, s) * u) * v; };
@@ -37,7 +37,7 @@ export function formFor({ s, hollow, b, town }, h) {
   if (b === 'urban' || b === 'eucalyptus') return null;
   if (hollow > 0.45 && s < 0.2 && h < 0.8) return 'bar';
   if (s < 0.065) return h < 0.75 && hollow < 0.4 ? 'mounds' : null;
-  if (s > 0.2 && s < 0.62) return grassy && h < 0.62 ? 'steps' : h > 0.3 && h < 0.86 && s > 0.24 && s < 0.55 && hollow < 0.8 ? 'slip' : null;
+  if (s > 0.2 && s < 0.62) return grassy && h < 0.42 ? 'steps' : h > 0.42 && h < 0.6 && s > 0.24 && s < 0.55 && hollow < 0.8 ? 'slip' : null;
   return null;
 }
 
@@ -64,10 +64,11 @@ export function createLandforms(o) {
     const m = new THREE.Mesh(g); m.receiveShadow = m.castShadow = true; m.name = 'landform:' + P.k; const off = skin.put(m); C.group.add(m); L.stats.made++;
     // the height of the very triangle drawn there
     const local = (x, z) => { const dx = x - P.x, dz = z - P.z; return [dx * da[0] + dz * da[1], -dx * da[1] + dz * da[0]]; }, high = (x, z) => { const [a, b] = local(x, z), u = (a + F.A) / F.da, v = (b + F.B) / F.db, i = Math.floor(u), j = Math.floor(v); if (i < 0 || j < 0 || i >= na || j >= nb || !on[i * nb + j]) return null; const f = u - i, t = v - j, k = i * W + j; return t > f ? Y[k] + (Y[k + 1] - Y[k]) * t + (Y[k + W + 1] - Y[k + 1]) * f : Y[k] + (Y[k + W] - Y[k]) * f + (Y[k + W + 1] - Y[k + W]) * t; };
-    const R = Math.hypot(F.A, F.B), box = [P.x - R, P.z - R, P.x + R, P.z + R], me = { box, high, stony: F.stony ? (x, z) => { const [a, b] = local(x, z); return Math.abs(a) < F.A && Math.abs(b) < F.B ? F.stony(a, b) : 0; } : null }; if (C.lay) C.lay({ box, at: high }); ON.set(P, me); C.group.userData.left = () => { ON.delete(P); if (off) off(); };
+    const R = Math.hypot(F.A, F.B), box = [P.x - R, P.z - R, P.x + R, P.z + R], me = { box, high, mow: (x, z) => { const [a, b] = local(x, z); if (Math.abs(a) > F.A || Math.abs(b) > F.B) return 1; const h = F.rise(a, b), c = F.stony ? F.stony(a, b) : 0; return P.k === 'spoil' ? (h > 0.12 ? -0.3 : 0.75) : P.k === 'bar' ? (c > 0.45 ? -0.3 : 1 - c) : P.k === 'steps' ? (h > 0.05 ? 0.32 : 0.7) : P.k === 'mounds' ? (c > 0.3 ? -0.3 : h > 0.08 ? 0.5 : 0.8) : h > 0.1 ? 0.55 : 1; }, stony: F.stony ? (x, z) => { const [a, b] = local(x, z); return Math.abs(a) < F.A && Math.abs(b) < F.B ? F.stony(a, b) : 0; } : null }; if (C.lay) C.lay({ box, at: high }); ON.set(P, me); if (o.changed) o.changed(); C.group.userData.left = () => { ON.delete(P); if (off) off(); };
   }
   L.build = build; const inside = (B, x, z) => x > B[0] && x < B[2] && z > B[1] && z < B[3];
   L.at = (x, z) => { let h = null; for (const m of ON.values()) if (inside(m.box, x, z)) { const y = m.high(x, z); if (y !== null && (h === null || y > h)) h = y; } return h; };
+  L.mow = (x, z) => { let w = 1; for (const m of ON.values()) if (inside(m.box, x, z)) w = Math.min(w, m.mow(x, z)); return w; };
   L.cobbles = (x, z) => { let c = 0; for (const m of ON.values()) if (m.stony && inside(m.box, x, z)) c = Math.max(c, m.stony(x, z)); return c; };
   return L;
 }

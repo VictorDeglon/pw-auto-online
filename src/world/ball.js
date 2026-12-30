@@ -1,6 +1,7 @@
 // A soccer ball you drop, with the physics of a real one: 430 g, 22 cm, falling at 9.81, bouncing as grass and asphalt let it, turning as it rolls. It is stopped by exactly what stops you (the ground under your feet, the walls, trunks,
 // stones, fences), so where it rolls, hops or hangs in the air is where the world you bump into isn't the one you see. O drops one in the game, walking into it or driving at it kicks it; tools/worldcheck/balls.js drops them by the dozen and measures.
 //   W: { floor(x, z, y) -> the height a foot near y stands at, or null: none
+//        road(x, z) -> well inside a street's asphalt: only there a knock upward counts as a hop (a curb may well throw it up)
 //        wall(p, r, y) -> moves p { x, y, z } out of what stands there; { x, z } the way out, or null      soft(x, z) -> 0 paving .. 1 lawn, brush      water(x, z) -> its height or null }
 //   newBall(x, y, z)      step(b, dt, W)      b: { x y z, vx vy vz, wx wy wz (its turning), still: seconds at rest, hits, kick: the hardest upward knock while rolling, m/s }
 //   createBalls({ THREE, scene, W, sound }) -> { drop(x, y, z, vx, vy, vz), update(dt, feet: { x, y, z, vx, vz } | null, cars: [{ x, z, r, y, h, vx, vz }]), list, clear() }
@@ -26,11 +27,11 @@ export function step(b, dt, W) {
     // walls first, by what holds your body at that height; then the ground, felt all round its lower half: a curb's edge or a stone's shoulder turns it aside
     P.x = b.x; P.y = b.y; P.z = b.z; const o = W.wall ? W.wall(P, R, b.y - R * 0.5) : null; if (o) { const l = Math.hypot(P.x - b.x, P.z - b.z); if (l > 1e-5 && l < 1.5) { const nx = (P.x - b.x) / l, nz = (P.z - b.z) / l; b.x = P.x; b.z = P.z; if (touch(b, nx, 0, nz, 0.6, 0.4) > 0.4) b.hits++; } else if (l >= 1.5) b.in = (b.in || 0) + 1; }
     const soft = W.soft ? W.soft(b.x, b.z) : 0; let down = false;
-    for (let c = 0; c < 3; c++) { let best = R, bx = 0, by = 1, bz = 0, bd = 0; const f = W.floor(b.x, b.z, b.y - R); if (f === null) break;
+    for (let c = 0; c < 3; c++) { let best = R, bx = 0, by = 1, bz = 0, bd = 0, even = false; const f = W.floor(b.x, b.z, b.y - R); if (f === null) break;
       if (f > b.y) { best = 0; bd = f - b.y + R; } else { const e = R * 0.5, y0 = b.y - R, x1 = W.floor(b.x + e, b.z, y0) ?? f, x0 = W.floor(b.x - e, b.z, y0) ?? f, z1 = W.floor(b.x, b.z + e, y0) ?? f, z0 = W.floor(b.x, b.z - e, y0) ?? f; best = b.y - f;
-        if (Math.abs(x1 + x0 - 2 * f) < 0.006 && Math.abs(z1 + z0 - 2 * f) < 0.006 && Math.abs(x1 - x0) < 0.25 && Math.abs(z1 - z0) < 0.25) { const gx = (x1 - x0) / (2 * e), gz = (z1 - z0) / (2 * e), l = Math.hypot(gx, 1, gz); best = (b.y - f) / l; bx = -gx / l; by = 1 / l; bz = -gz / l; } // even ground: its own tilt
+        if (Math.abs(x1 + x0 - 2 * f) < 0.006 && Math.abs(z1 + z0 - 2 * f) < 0.006 && Math.abs(x1 - x0) < 0.25 && Math.abs(z1 - z0) < 0.25) { const gx = (x1 - x0) / (2 * e), gz = (z1 - z0) / (2 * e), l = Math.hypot(gx, 1, gz); best = (b.y - f) / l; bx = -gx / l; by = 1 / l; bz = -gz / l; even = true; } // even ground: its own tilt
         else for (const q of ON) { const g = W.floor(b.x + q[0], b.z + q[1], b.y - R); if (g === null || g < b.y - R) continue; const y = Math.min(0, g - b.y), l = Math.hypot(q[0], y, q[1]); if (l < best) { best = l; bx = -q[0] / l; by = -y / l; bz = -q[1] / l; } } bd = R - best; } if (bd <= 0) break;
-      b.x += bx * bd; b.y += by * bd; b.z += bz * bd; if (bd > 0.12) b.deep = Math.max(b.deep || 0, bd); const was = b.vy, hit = touch(b, bx, by, bz, 0.68 - 0.3 * soft, 0.6); if (by > 0.6) down = true; if (hit > 0.5) b.hits++; if (b.roll > 0.3 && b.vy - was > 0.25 && by < 0.995) b.kick = Math.max(b.kick, b.vy); if (bd < 1e-4) break; }
+      b.x += bx * bd; b.y += by * bd; b.z += bz * bd; if (bd > 0.12) b.deep = Math.max(b.deep || 0, bd); const was = b.vy, hit = touch(b, bx, by, bz, 0.68 - 0.3 * soft, 0.6); if (by > 0.6) down = true; if (hit > 0.5) b.hits++; if (b.roll > 0.3 && b.vy - was > 0.25 && by < 0.995 && (!W.road || W.road(b.x, b.z))) b.kick = Math.max(b.kick, b.vy); if (even || bd < 1e-4) break; }
     b.roll = down ? (b.roll || 0) + h : Math.max(0, (b.roll || 0) - h * 4);
     if (down) { const s = Math.hypot(b.vx, b.vz), slow = (0.018 + 0.07 * soft) * G * h; if (s > 1e-6) { const q = Math.max(0, 1 - slow / s); b.vx *= q; b.vz *= q; b.wx *= q; b.wy *= q * 0.995; b.wz *= q; } }
   }

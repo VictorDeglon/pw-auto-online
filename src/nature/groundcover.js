@@ -633,6 +633,7 @@ export class GroundCover {
     if (J.j < N) return;
     this.bare(J.buf); this.hData.set(J.buf); this.hTex.needsUpdate = true; this.shared.uHg.value.set(J.x0, J.z0, M, N); this.hCenter.x = cx; this.hCenter.z = cz; this.hJob = null;
   }
+  redo() { if (this.hJob) this.hJob.j = 0; else if (this.hCenter.x < 1e8) this.stepHeights(this.hCenter.x, this.hCenter.z, 0); } // the ground round you has changed: measured again, over the next frames
   // push: up to six [x, z, radius] (the player, cars and people near)
   update(camera, pushes = []) {
     const p = camera.position, d = Math.hypot(p.x - this.hCenter.x, p.z - this.hCenter.z);
