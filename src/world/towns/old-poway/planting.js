@@ -10,7 +10,11 @@ import { YARD, depth } from './yard.js';
 import PARK from '../../../../data/towns/old-poway/parktrees.js';
 import TREES, { VERGE } from '../../../../data/towns/old-poway/trees.js';
 import { bedPlants } from './beds.js';
+import { commPlants } from './commcenter.js';
 import { ROADTREES } from './roadtrees.js';
+import { plazaPlants } from './plaza.js';
+import { parkPlants, PARKTREES } from './parkgrounds.js';
+import VERGES from './verges.js';
 const pick = (r, list) => { let t = 0; for (const q of list) t += q[1]; r *= t; for (const [k, w] of list) if ((r -= w) <= 0) return k; return list[0][0]; };
 const hash = (a, b, c = 0) => { const s = Math.sin(a * 127.1 + b * 311.7 + c * 74.7) * 43758.5453; return s - Math.floor(s); };
 export const lineD = (L, x, z, close) => { let m = 1e9; for (let i = 0; i < L.length - (close ? 0 : 1); i++) { const a = L[i], b = L[(i + 1) % L.length], dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1))); m = Math.min(m, Math.hypot(a[0] + dx * t - x, a[1] + dz * t - z)); } return m; };
@@ -56,9 +60,18 @@ export const STANDS = (() => { const out = []; const put = (sp, x, z, h, r) => o
   for (let i = 0; i < TREES.length; i += 3) { const [x, z, r] = [TREES[i] / 10, TREES[i + 1] / 10, TREES[i + 2] / 10]; if (inPark(x, z) || lineD(LOOP, x, z, true) < 2.4) continue; const h = hash(x, z);
     const sp = x > -112 && x < 60 && z < -820 ? (z < -1030 ? pick(h, [['oak', 70], ['camphor', 14], ['schinus', 16]]) : pick(h, [['camphor', 26], ['sweetgum', 26], ['pistache', 22], ['oak', 26]])) : x < -900 && x > -1500 ? pick(h, [['oak', 28], ['sweetgum', 16], ['eucalyptus', 16], ['schinus', 14], ['fernpine', 10], ['pine', 10], ['crape', 6]]) : pick(h, [['schinus', 20], ['oak', 20], ['eucalyptus', 16], ['camphor', 12], ['fernpine', 10], ['palm_queen', 10], ['olive', 7], ['jacaranda', 5]]);
     put(sp, x, z, tall(sp, r, hash(x, z, 2)), r); }
-  for (const [sp, x, z, r, k] of ROADTREES) if (k || free(x, z, r)) { put(sp, x, z, tall(sp, r, hash(x, z, 2)), r); HOLD.add(out[out.length - 1]); }
+  for (const [sp, x, z, r, k] of [...ROADTREES, ...PARKTREES]) if (k || free(x, z, r)) { put(sp, x, z, tall(sp, r, hash(x, z, 2)), r); HOLD.add(out[out.length - 1]); }
   return out; })();
-export function plants(add) { bedPlants(add); for (const t of STANDS) add(t[0], t[1], t[2], t[3], HOLD.has(t) ? { med: true } : undefined);
+// the strips behind the walk of Poway Road and Community Road (verges.js), each owner's planted its own way: something clipped along the car park, something low and grey or in flower before it, a stone now and then.
+// Nothing over a metre: signs and cars coming out have to be seen. Where the walk ends the game says (offLimits); a bare foot is left at every end.
+const STRIP = [ // [the row at the back: kind, how high, how far apart], [what stands before it: kind, how high, share]
+  [['shrub', 0.8, 0.8], [['gazania', 0.28, 5], ['agave', 0.5, 2], ['sage', 0.55, 3]]], [['sage', 0.75, 1.05], [['agave', 0.6, 3], ['yucca', 0.8, 1], ['boulder', 0.7, 1], ['gazania', 0.3, 3]]], [['shrub', 0.65, 0.75], [['iceplant', 0.25, 6], ['agave', 0.45, 1]]],
+  [['bottlebrush', 0.95, 1.5], [['sage', 0.5, 4], ['gazania', 0.28, 4], ['boulder', 0.55, 1]]], [['yucca', 0.9, 1.7], [['agave', 0.55, 4], ['sage', 0.5, 3], ['boulder', 0.8, 2]]]];
+export function vergePlants(add, U) { const off = U && U.offLimits ? U.offLimits : () => false; let n = 0; for (const [ax, az, bx, bz, nx, nz, far] of VERGES) { const l = Math.hypot(bx - ax, bz - az), tx = (bx - ax) / l, tz = (bz - az) / l, S = STRIP[Math.floor(hash(Math.floor((ax + nx * 40) / 95), Math.floor((az + nz * 40) / 95), 7) * STRIP.length)], put = (k, s, d, h) => { const x = ax + tx * s + nx * d, z = az + tz * s + nz * d; if (off(x, z, 0.45)) return; add(k, x, z, h); n++; };
+    const foot = s => { let d = 7; while (d < far && off(ax + tx * s + nx * d, az + tz * s + nz * d, 0.5)) d += 0.25; return d; };
+    for (let s = 0.5; s < l - 0.3; s += S[0][2]) { const h = hash(ax + s, az, 1), d = far - 0.25 - h * 0.12; if (h < 0.05 || foot(s) > d) continue; put(S[0][0], s + (h - 0.5) * 0.12, d, S[0][1] * (0.86 + hash(s, ax, 2) * 0.26)); } const all = S[1].reduce((t, q) => t + q[2], 0);
+    for (let s = 0.8; s < l - 0.5; s += 1.25) { const f = foot(s), d1 = far - 1.0; if (f > d1) continue; for (let d = f + 0.15; d <= d1; d += 1.1) { let h = hash(Math.floor((ax + tx * s) / 2.6), Math.floor((az + tz * s) / 2.6), 3) * all, q = S[1][0]; for (const o of S[1]) if ((h -= o[2]) <= 0) { q = o; break; } const v = hash(ax + s * 3.1, az + d * 7.7, 4); if (v < 0.24) continue; /* (gaps: what died and wasn't replaced) */ put(q[0], s + (v - 0.6) * 0.8, d + (hash(s, d, 5) - 0.5) * 0.4, q[1] * (0.75 + v * 0.45)); } } } return n; }
+export function plants(add, U) { vergePlants(add, U); bedPlants(add); commPlants(add); plazaPlants(add); parkPlants(add); for (const t of STANDS) add(t[0], t[1], t[2], t[3], HOLD.has(t) ? { med: true } : undefined);
   for (let i = 0; i < VERGE.length; i += 2) { const x = VERGE[i] / 10, z = VERGE[i + 1] / 10, h = hash(x, z), sp = pick(hash(Math.floor(x / 210), 5), ROAD), [k, lo, hi] = FORM[sp]; add(sp, x, z, k && lo + (hi - lo) * (0.3 + h * 0.35)); for (let j = 0; j < 3; j++) add(['agave', 'sage', 'gazania', 'bottlebrush'][Math.floor(hash(x, z, j) * 4)], x + (hash(x, z, j + 5) - 0.5) * 3, z + (hash(x, z, j + 9) - 0.5) * 1.1, 0.4 + hash(x, z, j + 13) * 0.5); } }
 // the wells the paved ones stand in, drawn by the place whose paving it is: a curb of old brick on edge, dark earth with its litter, an iron grate gone brown round the trunk
 export function wells(P, x0, x1, z0, z1, h = 0.1) { for (const [, x, z, , , well] of MIDLAND) { if (!well || x < x0 || x > x1 || z < z0 || z > z1) continue; const X = x - P.C.x, Z = z - P.C.z, y = P.gy(X, Z) + h, w = 0.72, m = { rough: 0.75, metal: 0.55, rust: 0.8 };
