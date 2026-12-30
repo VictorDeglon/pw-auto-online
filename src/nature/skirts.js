@@ -88,13 +88,14 @@ export function createSkirts({ THREE, scene, veg, near, ground, groundAt, open, 
   const nrm = (a, b, c) => { const l = Math.hypot(a, b, c) || 1; return [a / l, b / l, c / l]; };
   // one tube along pts [x, y, z, r] into the slot's next R x (C + 1) corners; v: metres along it
   // foot: { x, z, R } the trunk it comes out of (in the mesh's own place): there it swells into the trunk's side and takes its shading and its shade
-  function tube(M, o, pts, R, C, col, turns, foot) {
+  // (its first ring is a small one, deep in the wood: between its ridges a trunk is hardly half as wide as along them, and a root cut off square came out there)
+  const IN = 0.24; function tube(M, o, pts, R, C, col, turns, foot) {
     let s = null, along = 0; const y0 = pts[0][1], r0 = pts[0][3];
     for (let i = 0; i < R; i++) { const p = pts[Math.min(i, pts.length - 1)], a = pts[Math.max(0, Math.min(i, pts.length - 1) - 1)], b = pts[Math.min(pts.length - 1, i + 1)], t = nrm(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
       if (!s) s = nrm(-t[2], 0, t[0]); else { const d = s[0] * t[0] + s[1] * t[1] + s[2] * t[2]; s = nrm(s[0] - t[0] * d, s[1] - t[1] * d, s[2] - t[2] * d); }
       const u = [t[1] * s[2] - t[2] * s[1], t[2] * s[0] - t[0] * s[2], t[0] * s[1] - t[1] * s[0]]; if (i && i < pts.length) along += Math.hypot(p[0] - a[0], p[1] - a[1], p[2] - a[2]);
       for (let k = 0; k <= C; k++) { const g = k / C * TAU, c = Math.cos(g), w = Math.sin(g), j = o + i * (C + 1) + k; let nx = s[0] * c + u[0] * w, ny = s[1] * c + u[1] * w, nz = s[2] * c + u[2] * w, q = 0.5 + 0.5 * Math.max(0, Math.min(1, ny * 0.7 + 0.55)), dirt = 0; // (dark along its foot)
-        let X = p[0] + nx * p[3], Y = p[1] + ny * p[3], Z = p[2] + nz * p[3]; if (foot) { const hx = X - foot.x, hz = Z - foot.z, h = Math.hypot(hx, hz) || 1, d = h - foot.R * 0.86, K = r0 * 1.9, f = d < K ? Math.pow(1 - Math.max(0, d) / K, 1.5) : 0, t = i / (R - 1); if (f) { X += nx * r0 * 0.45 * f; Y += Math.max(0, ny) * r0 * 0.6 * f; Z += nz * r0 * 0.45 * f; const e = nrm(nx + (hx / h - nx) * f * 0.8, ny * (1 - f * 0.75), nz + (hz / h - nz) * f * 0.8); nx = e[0]; ny = e[1]; nz = e[2]; } q *= 0.56 + 0.3 * Math.min(1, t * 2.2); dirt = Math.min(1, t * 1.3 + 0.15); } // (soil on it, more the further it runs)
+        const pr = p[3] * (foot && i < 3 ? [0.35, 0.62, 0.88][i] : 1); let X = p[0] + nx * pr, Y = p[1] + ny * pr, Z = p[2] + nz * pr; if (foot) { const hx = X - foot.x, hz = Z - foot.z, h = Math.hypot(hx, hz) || 1, d = h - foot.R * 0.86, K = r0 * 1.9, f = i && d < K ? Math.pow(1 - Math.max(0, d) / K, 1.5) * (i < 2 ? 0.35 : 0.8) : 0, t = i / (R - 1); if (f) { X += nx * r0 * 0.45 * f; Y += Math.max(0, ny) * r0 * 0.6 * f; Z += nz * r0 * 0.45 * f; const e = nrm(nx + (hx / h - nx) * f * 0.8, ny * (1 - f * 0.75), nz + (hz / h - nz) * f * 0.8); nx = e[0]; ny = e[1]; nz = e[2]; } q *= 0.56 + 0.3 * Math.min(1, t * 2.2); dirt = Math.min(1, t * 1.3 + 0.15); } // (soil on it, more the further it runs)
         M.P.setXYZ(j, X, Y, Z); M.N.setXYZ(j, nx, ny, nz); M.U.setXY(j, k / C * turns, along / 1.2); M.C.setXYZ(j, col[0] * q * (1 - 0.06 * dirt), col[1] * q * (1 - 0.16 * dirt), col[2] * q * (1 - 0.3 * dirt)); }
     }
   }
@@ -117,9 +118,9 @@ export function createSkirts({ THREE, scene, veg, near, ground, groundAt, open, 
         pts.push([x - ox, g + rad * (0.12 - 1.4 * Math.pow(t, 1.05) + (0.26 * Math.sin(t * 7 + ph) + 0.1) * Math.sin(Math.PI * t)) + lift * Math.pow(1 - t, 6) - (k === TR - 1 ? rad : 0) - (gone ? 0.25 : 0), z - oz, gone ? 0.004 : rad]); if (k === 3 && !gone) forks.push([x, z, ang, len * 0.55, rad * 0.8]); }
       tube(M, o + nt * TR * (TC + 1), pts, TR, TC, tint, Math.max(1, Math.round(r0 * TAU / 0.6)), foot || { x: 1e9, z: 0, R: 0 }); nt++; };
     if (big) for (const f of [...feet].sort((p, q) => q[4] * q[5] - p[4] * p[5])) { if (nt >= TUBES) break; const [cx, cz, dx, dz, R, wt, dist] = f; if (dist > 0.05 && cx * dx + cz * dz < -0.25 * dist) continue; // (between two stems of one tree)
-      const Rs = R * e.s, X = px + c * (cx + dx * R * 0.55) + w * (cz + dz * R * 0.55), Z = pz - w * (cx + dx * R * 0.55) + c * (cz + dz * R * 0.55), qx = c * dx + w * dz, qz = -w * dx + c * dz;
-      if (e.tend > 0.5 && r() < 0.3) continue; root(X, Z, qx, qz, Math.min(3.2, Math.max(0.35, Rs * (1.5 + 2.3 * Math.abs(wt) * (0.5 + r())))) * (e.tend > 0.5 ? 0.7 : 1), Math.min(0.24, Rs * (0.25 + 0.17 * Math.min(1, Math.abs(wt)))), Rs * 0.5, { x: px + c * cx + w * cz - ox, z: pz - w * cx + c * cz - oz, R: Rs }); } // (a lawn is topped up over them)
-    for (const f of forks.sort((p, q) => q[4] - p[4])) { if (nt >= TUBES || !big) break; const s = r() < 0.5 ? -1 : 1; root(f[0], f[1], Math.cos(f[2] + s * (0.5 + r() * 0.4)), Math.sin(f[2] + s * (0.5 + r() * 0.4)), f[3], f[4], 0); }
+      const Rs = R * e.s, X = px + c * (cx + dx * R * IN) + w * (cz + dz * R * IN), Z = pz - w * (cx + dx * R * IN) + c * (cz + dz * R * IN), qx = c * dx + w * dz, qz = -w * dx + c * dz;
+      if (e.tend > 0.5 && r() < 0.3) continue; root(X, Z, qx, qz, Math.min(3.2, Math.max(0.35, Rs * (1.5 + 2.3 * Math.abs(wt) * (0.5 + r())))) * (e.tend > 0.5 ? 0.7 : 1) + Rs * (0.55 - IN), Math.min(0.24, Rs * (0.25 + 0.17 * Math.min(1, Math.abs(wt)))), Rs * 0.36, { x: px + c * cx + w * cz - ox, z: pz - w * cx + c * cz - oz, R: Rs }); } // (a lawn is topped up over them)
+    for (const f of forks.sort((p, q) => q[4] - p[4])) { if (nt >= TUBES || !big) break; const s = r() < 0.5 ? -1 : 1; root(f[0], f[1], Math.cos(f[2] + s * (0.5 + r() * 0.4)), Math.sin(f[2] + s * (0.5 + r() * 0.4)), f[3], f[4], -0.6 * f[4]); } // (it leaves from inside the root it forks off)
     flat(M, o + nt * TR * (TC + 1), (TUBES - nt) * TR * (TC + 1)); o += TUBES * TR * (TC + 1);
     // -- twigs and dead branches; a tended lawn is raked
     const D = dropsOf(sp, month), rad = e.w * 0.5, ns = sp === 'sapling' || !D ? 0 : Math.round(STICKS * (e.tend > 0.5 ? 0.2 : Math.min(1, rad / 4)) * (0.6 + r() * 0.6));

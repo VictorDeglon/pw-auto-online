@@ -3,6 +3,7 @@
 import { ctx } from './ctx.js';
 
 const items = new Set();
+const TALK = { who: null, onUse: () => ctx.talkWith(TALK.who), label: () => { const p = TALK.who, m = p.mind; return ctx.town.needs(p) ? 'Help them' : m && m.knows ? `<b>${m.name}</b>: talk` : 'Talk'; } }; // whoever stands in front of you, when nothing else here is to be done (index.html talkTo)
 let current = null, shown = null; // shown: the prompt's markup as last written (only rewritten when it changes)
 
 export function addInteract(it) { items.add(it); return it; }
@@ -20,6 +21,7 @@ export function updateInteract() {
       if (d < it.r && d < bd) { bd = d; best = it; }
     }
   }
+  if (!best && !p.dead && !ctx.paused && ctx.talkTo && (TALK.who = ctx.talkTo())) best = TALK;
   current = best;
   if (!el) return;
   if (best) {
