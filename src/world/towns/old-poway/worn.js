@@ -1,10 +1,13 @@
 // The ground as people have worn it, for the painter (src/nature/paint.js): each mark has its cause. P.brush(points, radius, [how much grass, how long, how well, bare dirt], { soft, rag, freq, grit, ring }).
+import { PLAZA_LAWN } from './plaza.js';
 import MAP from './parkmap.js';
 import { STANDS } from './planting.js';
 import { LOOP, SPURS } from './rail.js';
 import { CREEK } from './green.js';
 const inPark = (x, z) => x > -245 && x < -108 && z > -1235 && z < -1040;
 export function paint(P) {
+  // the lawns of the plaza by the creek, watered every night and mown on Thursdays
+  for (const [r, ...p] of PLAZA_LAWN) P.brush(p, r, [1, 0.1, 0.9, -1], { soft: 0.35, rag: 0.15 });
   // where feet rest: two bare strips by every table, a scuff before every bench, a black ring round the barbecues, wear at the bins
   MAP.tables.forEach(([x, z], i) => { const a = i * 1.7; for (const s of [-1, 1]) P.brush([x - Math.sin(a) * 0.75 * s - Math.cos(a) * 0.7, z - Math.cos(a) * 0.75 * s + Math.sin(a) * 0.7, x - Math.sin(a) * 0.75 * s + Math.cos(a) * 0.7, z - Math.cos(a) * 0.75 * s - Math.sin(a) * 0.7], 0.55, [-0.8, -0.8, -0.5, 0.75], { soft: 0.7, rag: 0.5, grit: 0.35 }); P.brush([x, z], 2.1, [-0.25, -0.5, -0.35, 0.1], { soft: 1, rag: 0.4 }); });
   for (const [x, z] of MAP.benches) P.brush([x, z], 0.95, [-0.7, -0.7, -0.4, 0.6], { soft: 0.8, rag: 0.5, grit: 0.3 });
