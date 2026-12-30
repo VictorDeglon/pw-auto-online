@@ -12,10 +12,10 @@ export function west(P) { strip(P, [-3059.3, 942.3], [-2936.8, 879.6], WEST, { t
 export function westB(P) { strip(P, [-2927.5, 881.2], [-2890.6, 874.1], WEST2, { type: 'arcade', d: 19, col: 0xd6b98c }); pad(P, -2976.8, 935.2, 0.476, 20.1, 22.3, { sign: s('CASA BRAVA', '#8a2a1c', '#f4d88a', 'rye', 0), patio: 1 }); pad(P, -2901.5, 905.4, -0.17, 21.6, 22.6, { sign: s('Harvest Table', '#4a5a34', '#f2e6c4', 'lob', 0), room: R.cafe, col: 0xe2cfa6 }); pad(P, -3036.8, 966.6, 0.49, 26.4, 18, { sign: s('TWO HILLS VETERINARY', '#2f5a6a', '#f2ead6', 'jos', 0), room: R.office, col: 0xcfae80 }); }
 const X = (P, x) => x - P.C.x, Z = (P, z) => z - P.C.z;
 // their signs along the road
-export function westLot(P) { pylon.tile(P, X(P, -2938), Z(P, 938.5), 0.35, 'TWIN PEAKS PLAZA', [WEST[0][1], WEST[1][1], WEST2[0][0], WEST[3][3]]); pylon.tile(P, X(P, -3056), Z(P, 996), 0.45, 'TWIN PEAKS PLAZA', [WEST[0][0], WEST[1][0], WEST[2][1]]); hydrant(P, X(P, -2925), Z(P, 936)); }
+export function westLot(P) { pylon.tile(P, X(P, -2938), Z(P, 938.5), 0.35, 'TWIN PEAKS PLAZA', [WEST[0][1], WEST[1][1], WEST2[0][0], WEST[3][3]]); pylon.tile(P, X(P, -3051.7), Z(P, 991.1), 0.45, 'TWIN PEAKS PLAZA', [WEST[0][0], WEST[1][0], WEST[2][1]]); hydrant(P, X(P, -2925), Z(P, 936)); }
 // 2. The Yard at Creekside, 2019: an old white box given cedar, black steel and string lights
 export const YARD = [[s('COPPER STILL', '#1c1e20', '#f0b060', 'jos', R.diner), s('BIKE & BREW', '#1c1e20', '#f0e6d0', 'kan', R.cafe), s('Juniper', '#1c1e20', '#d8e6c0', 'lob', R.boutique), s('BOULDER BARN', '#1c1e20', '#f0d060', 'mont', R.store)], [s('RAMEN ROOM', '#1c1e20', '#ff8a5a', 'jos', R.diner), s('Fern & Fold', '#1c1e20', '#c0e0c8', 'play', R.boutique), s('SCOOP', '#1c1e20', '#ffb0c0', 'lil', R.cafe)]];
-export function yard(P) { strip(P, [-2848.8, 866.9], [-2806.8, 825.8], YARD, { type: 'timber', d: 22 }); pylon.steel(P, X(P, -2790), Z(P, 910), 0.2, 'THE YARD', [YARD[0][0], YARD[0][1], YARD[1][0], YARD[1][2]]); binYard(P, X(P, -2858), Z(P, 838), 2.35); }
+export function yard(P) { strip(P, [-2848.8, 866.9], [-2806.8, 825.8], YARD, { type: 'timber', d: 22 }); pylon.steel(P, X(P, -2791.5), Z(P, 905.3), 0.2, 'THE YARD', [YARD[0][0], YARD[0][1], YARD[1][0], YARD[1][2]]); binYard(P, X(P, -2858), Z(P, 838), 2.35); }
 // 3, 4. the filling station on the corner and the bank across from it
 export const station = P => { fuel(P); }; export const teller = P => { bank(P); };
 // 5. Creek Village, 1974: brown shakes, stone piers and gables among the trees
