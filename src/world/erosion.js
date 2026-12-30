@@ -8,6 +8,9 @@
 //              tiles' own mesh leaves out the cells the grids draw.
 //   bumps      and finer yet, 0.4, 0.8 and 1.6 m triangles out to 77 m, for what no survey holds: the lumps under the tussocks, mounds, dents and
 //              rills a hand deep (bumps(), a tile of 102 m that repeats). at() has them too, so feet and wheels feel what you see.
+// Beside steep streets the same map holds something else (data/steepcells.bin, tools/world/steepcells.mjs): the terrain grid is pressed down until no street lies under it, and
+// next to a wall or a bank whole corners of it sank metres too far, a trench where there is none. There the map says how far up (or down) the ground really is. Such cells
+// have 1 in G: they are drawn and stood on like the others, but have no bumps, and their light stays the measured hill's.
 //   const E = await loadErosion(THREE, { hgw, hgh })     null when the map isn't there or the GPU can't hold it (then the ground is as it was)
 //   E.settle({ land, mesh, keep })                       leaves out every cell built on since: pressed under a road, cut finer (a shore), or keep(i, j)
 //   E.clipmap({ mesh, normal, xOf, zOf, materials })     -> { group, update(px, py) }  px, py: you, in cells
@@ -17,10 +20,11 @@ const S = 4, STEP = 0.02; // posts a cell; metres a step of the map
 export const ERO_U = { gEro: { value: null }, gEroN: { value: [1, 1, 0] }, gClip: { value: [0, 0, 0, 0] }, gFine: { value: [0, 0, 0, 0] } }; // gEroN: posts across and down, 1 when there is a map; gClip: the cells the nested grids cover, gFine: the ones the finest cover
 
 // gCell: where a fragment is, in cells from the map's north-west corner. R of the map: how far the post moved (128: not at all), G: 0 in a cell left as
-// it was, else 1 + how much water runs there
+// it was, 1 in one beside a steep street, else 2 + how much water runs there
 export const ERO_GLSL = /* glsl */`
 uniform sampler2D gEro; uniform vec3 gEroN; uniform vec4 gClip, gFine; uniform vec2 gTileAt;
 float eroD(vec2 f) { return (texture2D(gEro, (f + 0.5) / gEroN.xy).r * 255.0 - 128.0) * ${STEP}; }
+float eroHill(vec2 f) { float g = texelFetch(gEro, ivec2(floor(f / ${S}.0)) * ${S} + 1, 0).g; return g > 0.002 && g < 0.006 ? 0.0 : eroD(f); } // the gullies only: what turns the light
 bool eroOn(vec2 c) { return texelFetch(gEro, ivec2(floor(c)) * ${S} + 1, 0).g > 0.002; }
 `;
 
@@ -36,13 +40,25 @@ export function bumps() {
   let m = 0; for (const v of M) m += v / M.length; for (let i = 0; i < M.length; i++) M[i] = Math.max(-0.12, Math.min(0.14, M[i] - m)); return M;
 }
 
+// the cells beside steep streets: { n, at: which cell, sign: the grid's height at its corner when this was made (decimetres, the last eight bits), d: 25 posts each }; b: the file's bytes, unpacked
+export function readSteep(b, hgw, hgh) { const [w, h, n] = new Uint32Array(b, 0, 3); if (w !== hgw || h !== hgh) { console.warn('[steepcells] made for another terrain grid'); return null; } return { n, at: new Uint32Array(b, 12, n), sign: new Uint8Array(b, 12 + n * 4, n), d: new Int8Array(b, 12 + n * 5) }; }
+// ... laid over the pressed grid (mesh): on 2 for each cell it holds for, d the posts' steps up or down. A cell whose streets were moved since stays as it was, and so does a post beside a cell that isn't one
+export function laySteep({ n, at, sign, d: q }, { mesh, hgw, hgh, on, d, keep = () => false }) {
+  const CW = hgw - 1, W = CW * S + 1, P = S + 1; let laid = 0; const is = (i, j) => i >= 0 && j >= 0 && i < CW && j < hgh - 1 && on[j * CW + i] === 2, R = [0, 0, 0, 0, 0, 0, 0, 0, 0];
+  for (let k = 0; k < n; k++) { const c = at[k], i = c % CW, j = (c - i) / CW, s = Math.round(mesh[j * hgw + i] * 10) - sign[k] & 255; if (!on[c] && (s < 2 || s > 254) && !keep(i, j)) { on[c] = 2; laid++; } }
+  for (let k = 0; k < n; k++) { const c = at[k], i = c % CW, j = (c - i) / CW; if (on[c] !== 2) continue; for (let v = 0; v < 3; v++) for (let u = 0; u < 3; u++) R[v * 3 + u] = is(i + u - 1, j + v - 1);
+    for (let y = 0; y <= S; y++) for (let x = 0; x <= S; x++) { const u = x === 0 ? 0 : x === S ? 2 : 1, v = y === 0 ? 0 : y === S ? 2 : 1; if (R[3 + u] && R[v * 3 + 1] && R[v * 3 + u]) d[(j * S + y) * W + i * S + x] = q[k * P * P + y * P + x]; } }
+  return laid;
+}
+async function steepCells(url, hgw, hgh) { try { const r = await fetch(url); return r.ok ? readSteep(await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(), hgw, hgh) : null; } catch (e) { return null; } } // (none: the grid as it is)
+
 export async function loadErosion(THREE, { hgw, hgh, maxTexture = 8192, base = 'data/' }) {
   const W = (hgw - 1) * S + 1, H = (hgh - 1) * S + 1; if (maxTexture < Math.max(W, H)) { console.info('[erosion] left out: this GPU holds pictures up to', maxTexture); return null; }
-  let a, b; try { [a, b] = await Promise.all([imagePixels(base + 'erosion.webp'), imagePixels(base + 'erosion_flow.webp')]); } catch (e) { console.warn('[erosion]', e); return null; }
+  let a, b, steep = null; try { [a, b, steep] = await Promise.all([imagePixels(base + 'erosion.webp'), imagePixels(base + 'erosion_flow.webp'), steepCells(base + 'steepcells.bin', hgw, hgh)]); } catch (e) { console.warn('[erosion]', e); return null; }
   if (a.width !== W || a.height !== H) { console.warn('[erosion] made for another terrain grid: run tools/world/erode.mjs'); return null; }
   let px = new Uint8Array(a.data.buffer || a.data), T = new Uint8Array(W * H * 2); const fx = new Uint8Array(b.width * b.height); { const q = new Uint8Array(b.data.buffer || b.data); for (let i = 0; i < fx.length; i++) fx[i] = q[i * 4]; } a = null; b = { width: b.width, height: b.height }; const d = new Int8Array(W * H), on = new Uint8Array((hgw - 1) * (hgh - 1)), CW = hgw - 1;
   for (let i = 0; i < d.length; i++) { const v = px[i * 4] - 128; d[i] = v > -2 && v < 2 ? 0 : v; } px = null; // (the picture's own noise; and what isn't looked at again goes: the functions below would hold it for good)
-  const M = bumps(), E = { W, H, d, on, S, cells: 0, bumps: M };
+  const M = bumps(), E = { W, H, d, on, S, cells: 0, steep: 0, bumps: M };
   // how far the ground moved at (px, py), in cells, over the same triangles the finest grid draws
   E.at = (px, py) => {
     const i = Math.floor(px), j = Math.floor(py); if (i < 0 || j < 0 || i >= CW || j >= hgh - 1 || !on[j * CW + i]) return 0;
@@ -56,7 +72,7 @@ export async function loadErosion(THREE, { hgw, hgh, maxTexture = 8192, base = '
   };
   E.calm = (qx, qy) => { // 0 at a cell left as it was, 1 from 3.8 m off
     const px = qx / CF, py = qy / CF, i = Math.min(CW - 1, Math.floor(px)), j = Math.min(hgh - 2, Math.floor(py)); let k = 1;
-    for (let y = -1; y <= 1; y++) for (let x = -1; x <= 1; x++) { const a = i + x, b = j + y; if (a >= 0 && b >= 0 && a < CW && b < hgh - 1 && on[b * CW + a]) continue; const dx = Math.max(a - px, px - a - 1, 0), dy = Math.max(b - py, py - b - 1, 0), t = Math.min(1, Math.sqrt(dx * dx + dy * dy) / 0.3); k *= t * t * (3 - 2 * t); }
+    for (let y = -1; y <= 1; y++) for (let x = -1; x <= 1; x++) { const a = i + x, b = j + y; if (a >= 0 && b >= 0 && a < CW && b < hgh - 1 && on[b * CW + a] === 1) continue; const dx = Math.max(a - px, px - a - 1, 0), dy = Math.max(b - py, py - b - 1, 0), t = Math.min(1, Math.sqrt(dx * dx + dy * dy) / 0.3); k *= t * t * (3 - 2 * t); }
     return k;
   };
   E.flow = (px, py) => { const x = Math.min(b.width - 1, Math.max(0, Math.round(px * S / 2))), y = Math.min(b.height - 1, Math.max(0, Math.round(py * S / 2))); return fx[y * b.width + x] / 255; };
@@ -66,7 +82,9 @@ export async function loadErosion(THREE, { hgw, hgh, maxTexture = 8192, base = '
       const built = q => Math.abs(land[q] - mesh[q]) > 0.02; if (any && !built(k) && !built(k + 1) && !built(k + hgw) && !built(k + hgw + 1) && !keep(i, j)) { on[j * CW + i] = 1; E.cells++; }
     }
     for (let j = 0; j < hgh - 1; j++) for (let i = 0; i < CW; i++) if (!on[j * CW + i]) for (let y = 0; y <= S; y++) { const o = (j * S + y) * W + i * S; for (let x = 0; x <= S; x++) d[o + x] = 0; } // a cell's rim stays put when its neighbour does
-    for (let y = 0; y < H; y++) { const cj = Math.min(hgh - 2, y >> 2), fy = Math.min(b.height - 1, y >> 1); for (let x = 0; x < W; x++) { const o = y * W + x; T[o * 2] = d[o] + 128; T[o * 2 + 1] = on[cj * CW + Math.min(CW - 1, x >> 2)] ? Math.max(1, fx[fy * b.width + Math.min(b.width - 1, x >> 1)]) : 0; } }
+    if (steep) E.steep = laySteep(steep, { mesh, hgw, hgh, on, d, keep });
+    steep = null;
+    for (let y = 0; y < H; y++) { const cj = Math.min(hgh - 2, y >> 2), fy = Math.min(b.height - 1, y >> 1); for (let x = 0; x < W; x++) { const o = y * W + x; T[o * 2] = d[o] + 128; const c = on[cj * CW + Math.min(CW - 1, x >> 2)]; T[o * 2 + 1] = c === 1 ? Math.max(2, fx[fy * b.width + Math.min(b.width - 1, x >> 1)]) : c ? 1 : 0; } }
     const t = new THREE.DataTexture(T, W, H, THREE.RGFormat, THREE.UnsignedByteType); t.unpackAlignment = 1; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.name = 'erosion'; t.needsUpdate = true;
     E.tex = ERO_U.gEro.value = dropPixels(t); T = null; ERO_U.gEroN.value = [W, H, 1]; return E.cells;
   };
@@ -107,7 +125,7 @@ function clipmap(THREE, E, hgw, hgh, { mesh, normal, xOf, zOf, materials, tile, 
     float cD(ivec2 q) { return (texelFetch(gEro, clamp(q, ivec2(0), ivec2(cSize.zw) - 1), 0).r * 255.0 - 128.0) * ${STEP}; }
     float cM(ivec2 q) { return texelFetch(cMic, q & ${MN - 1}, 0).r; }
     float calm(ivec2 q) { vec2 p = vec2(q) / ${CF}.0; ivec2 c = min(q / ${CF}, ivec2(cSize.xy) - 2); float k = 1.0;
-      for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { ivec2 a = c + ivec2(x, y); if (a.x >= 0 && a.y >= 0 && a.x < int(cSize.x) - 1 && a.y < int(cSize.y) - 1 && texelFetch(gEro, a * ${S} + 1, 0).g > 0.002) continue; vec2 e = max(max(vec2(a) - p, p - vec2(a) - 1.0), 0.0); k *= smoothstep(0.0, 0.3, length(e)); }
+      for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { ivec2 a = c + ivec2(x, y); if (a.x >= 0 && a.y >= 0 && a.x < int(cSize.x) - 1 && a.y < int(cSize.y) - 1 && texelFetch(gEro, a * ${S} + 1, 0).g > 0.006) continue; vec2 e = max(max(vec2(a) - p, p - vec2(a) - 1.0), 0.0); k *= smoothstep(0.0, 0.3, length(e)); }
       return k; }
     vec3 clipN; vec3 clipAt() {
       ivec2 top = (ivec2(cSize.zw) - 1) * ${F}, q = clamp(ivec2(cFine + position.xz), ivec2(0), top), c = min(q / ${CF}, ivec2(cSize.xy) - 2); vec2 t = vec2(q - c * ${CF}) / ${CF}.0; ivec2 e = ivec2(1, 0);

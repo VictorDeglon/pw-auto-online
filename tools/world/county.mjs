@@ -5,7 +5,7 @@
 //   C.land(x, z)   the natural ground (index.html terrainAt: the core's own inside its photo, the tiles' posts beyond)
 //   await C.roads()   the core's own road surface (src/world/roadsurface.js), as the game builds it: ten seconds more. profileAt(road, metres along, C.land) is a road's height
 //   C.tiles  Map 'i_j' -> { h (posts), x: the copies of neighbours' streets, [class, width, points, mark] }   C.sea  the sea's height   C.core  poway-data.js
-import { readFileSync, readdirSync, symlinkSync, mkdtempSync, cpSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, symlinkSync, mkdtempSync, cpSync, rmSync, writeFileSync } from 'node:fs';
 import { gunzipSync, inflateSync } from 'node:zlib';
 import { tmpdir } from 'node:os';
 import { join, dirname, resolve } from 'node:path';
@@ -49,4 +49,10 @@ export async function county({ paths = false, load = gameModules() } = {}) {
   const json = f => JSON.parse(readFileSync(ROOT + f, 'utf8')), roads = async () => { const { RoadSurface } = await load('src/world/roadsurface.js'), { evenGrades } = await load('src/world/towns/coast/evengrade.js'), { findRoadEnds, bulbRoads } = await load('src/world/roadends.js');
     await layLanes(D, load); evenGrades(RoadSurface); const MID = json('/data/medians.json'), ends = findRoadEnds(D.roads, D.buildings, D.bounds); return new RoadSurface([...D.roads, ...bulbRoads(ends, D.roads)], D.buildings, { levels: json('/data/roadlevels.json').roads, flush: MID.paint, pave: MID.pave }); };
   return { E, tiles, spikes, land, sea: CL.game(0), core: D, coreLand: CL, load, roads };
+}
+// how far the land beside steep streets is put up or down over its pressed grid G (data/steepcells.bin, src/world/erosion.js): { at(px, py): metres, there in cells, on: 2 in such a cell, d: the posts, 2 cm a step, laid: how many cells }, or null where there is no file
+export async function steepLand(G, hgw, hgh, load = f => import(ROOT + '/' + f)) {
+  const f = ROOT + '/data/steepcells.bin'; if (!existsSync(f)) return null; const { readSteep, laySteep } = await load('src/world/erosion.js'), b = gunzipSync(readFileSync(f)), q = readSteep(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength), hgw, hgh); if (!q) return null;
+  const W = (hgw - 1) * 4 + 1, on = new Uint8Array((hgw - 1) * (hgh - 1)), d = new Int8Array(W * ((hgh - 1) * 4 + 1)), laid = laySteep(q, { mesh: G, hgw, hgh, on, d });
+  return { on, d, laid, of: q.n, at: (px, py) => { const i = Math.floor(px), j = Math.floor(py); if (i < 0 || j < 0 || i >= hgw - 1 || j >= hgh - 1 || !on[j * (hgw - 1) + i]) return 0; const u = px * 4, v = py * 4, a = Math.min(W - 2, Math.floor(u)), r = Math.floor(v), k = r * W + a, x = u - a, y = v - r, h0 = d[k], h3 = d[k + W + 1]; return (x > y ? h0 + (d[k + 1] - h0) * x + (h3 - d[k + 1]) * y : h0 + (h3 - d[k + W]) * x + (d[k + W] - h0) * y) * 0.02; } };
 }
