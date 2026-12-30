@@ -1,5 +1,8 @@
 // Car parks the map doesn't have, read off the aerial photograph (USGS, public domain) along its own driveways: [x, z, ...] world metres, each round what is paved. Buildings may stand inside: nobody parks in them (rules.js STAND).
 export const CARPARKS = [
+  // the oil change's yard, the way round the sushi place, the temple's two
+  [-511, 616.5, -487, 604, -480, 604, -463, 637, -466, 648, -484, 655, -500, 655, -503, 651, -512.5, 632], [-2122, 637, -2097, 659, -2094.5, 667.5, -2112.5, 662.5, -2116, 656.5, -2124.5, 647.5, -2135.5, 657.5, -2135.5, 670, -2141.5, 673, -2145, 661, -2141, 653.5],
+  [-2909, 1141, -2886.5, 1121.8, -2866.2, 1126.5, -2866.2, 1178.5, -2872.3, 1178.5, -2872.3, 1134.5, -2890.3, 1134.5, -2890.3, 1142.5, -2895.1, 1142.5, -2895.1, 1150, -2905, 1150, -2905, 1144], [-2919, 1178.5, -2866.2, 1178.5, -2866.2, 1187, -2919, 1187],
   // the side streets' churches and the preschool
   [-71, -106, -48, -105.5, -48.4, -62, -70, -62], [1312, 438, 1320, 438, 1320, 478, 1312, 478], [1373, 438, 1398, 436, 1398, 470, 1373, 470],
   // Community Road, north: the superstore's

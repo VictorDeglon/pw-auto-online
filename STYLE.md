@@ -315,10 +315,17 @@ horizon line, not in leather, wood, badges or emoji.
 
 ## World rules
 
-- Real scale: people 1.75 m, cars their real size, roads their real width. Camera 56°.
-- The camera (`src/camera.js`) keeps near you: over the shoulder at 3.7 m on foot, 2.25 m in a room, 7.8 m behind a car. It's
-  a ball swept out from your head, so nothing solid is ever between you two; it's in the room you're in and follows you
-  through doors.
+- Real scale: people 1.75 m, cars their real size, roads their real width.
+- **The camera (`src/camera.js`) stands in the world, not over it.** Its eye is as high as a person's: 1.8 m on foot, 2.2 m behind
+  a car (it was 2.7 and 4.1, and streets looked like a model of themselves). Near: 2.8 m behind your shoulder, 2.1 m in a room, 1.6 m
+  aiming; behind a car half its length and 3.3 m, so a small car is followed from close by. The lens is 50° (56° in a room, 58°
+  through your own eyes): a house stands as tall as from the sidewalk. It opens with speed only from 30 km/h up, 18° at most.
+  Left alone it comes back to looking level, down a hill along the hill, and you can look up to the tops of trees and towers.
+  V: over the shoulder, through your own eyes (over the bonnet in a car), further back; the choice is kept. A step's weight and a
+  car's lean are small (1.4 cm, 2° at most), off for whoever asks for less motion, and in Settings.
+- It's a ball swept out from your head, so nothing solid is ever between you two; it's in the room you're in and follows you
+  through doors. `node tools/camera/test.mjs --numbers` checks it and says how things are framed; `tools/camera/pairs.js` takes the
+  same place with the old numbers and the new.
 - **Roads are the real ones, lane for lane** (`data/roads.json` from OpenStreetMap, `tools/world/roadlanes.py`; `src/world/lanes.js`).
   One cross-section per road decides its width, paint, medians, turn lanes, the traffic's lanes and the signal heads, so they
   can't disagree. Where the map doesn't say, it goes by the street's class; nothing wider than fits between the houses.
