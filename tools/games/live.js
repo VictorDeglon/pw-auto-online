@@ -1,7 +1,7 @@
 // The raceways, the jump club and the things to join in with, played in the running game (tools/perf/bench.mjs --list or --hold): somebody at the wheel or on foot, through the game's own keys and gamepad,
 // and a sheet of pictures of what they saw on the way. Frames in between only think, so three laps take a minute or two. Nobody else is in the room: this browser runs it.
 //   race0 import('/tools/games/live.js').then(m => m.race('race0'))        a race against the rivals, from the garage door to the results; { trial: true } a lap alone, { shots: { name: [s, lat, up, s2, lat2, ty, fov] } } more spots
-//   jump import('/tools/games/live.js').then(m => m.jump())
+//   jump import('/tools/games/live.js').then(m => m.jump())        hide import('/tools/games/live.js').then(m => m.hide())   the hide and seek streets
 //   fish import('/tools/games/live.js').then(m => m.fish(x, z, yaw))        help('flat' | 'battery' | 'fuel', x, z)      ride('shore' | 'loop')      meet(x, z)
 //   walk import('/tools/games/live.js').then(m => m.walk([[x, z, x2, z2], ...]))   on foot along lines: how far the feet are from what is drawn under them; { car: true } the same at the wheel
 // Each answers with what happened as JSON and a picture; "wrong" lists what went wrong.
@@ -67,6 +67,17 @@ export async function jump() {
   const each = () => { const c = P.inCar; if (!c) return; const x = c.pos.x - o[0]; top = Math.max(top, c.pos.y); fast = Math.max(fast, c.vel.length()); if (x > D.RAMP_LEN && c.pos.y > 0.6) { air += 1 / 40; if (!was) x0 = x; was = 1; if (!shot && air > 0.7) { shot = 1; return false; } } else if (was === 1) { x1 = x; was = 2; } return was !== 2; };
   await run(60, each); if (was === 1) { await snap('in the air'); const c = P.inCar; await snap('from the grass', { p: [c.pos.x + 20, 1.7, c.pos.z + 26], t: [c.pos.x + 4, c.pos.y, c.pos.z], fov: 60 }); await run(30, each); } await run(3); await snap('down');
   Object.assign(out, { kmh: Math.round(fast * 3.6), air: r1(air), high: r1(top), down: Math.round(x1 - D.RAMP_LEN) }); out.bad('never left the ramp', air > 0.3); out.bad('the way out is shut', await leave()); for (const q of warned.splice(0)) out.wrong.push(q); return sheet(out);
+}
+
+// the hide and seek streets: what they look like from a few places, who walks there, and a drive down one through its traffic; places in metres from the middle of downtown
+const STREETS = { 'a street': [-128.6, 60, 1.7, -133, 130, 4, 62], 'a corner': [-119, -22, 1.7, -126, -13.5, 0.4, 62], 'the plaza': [-88, -22, 1.75, -66, -80, 3, 62], 'the fountain': [-70, -54, 1.7, -70, -70, 2, 60], 'shops': [-150, -262, 1.7, -178, -235, 7, 70], 'from above': [-128.6, -300, 52, -128, -120, 5, 62] };
+export async function hide(o = {}) {
+  const out = start(); const W = await enter('hide', out); if (!W) return sheet(out); const D = window.__games.DEFS, O = D.ARENAS.hide.o, gy = (x, z) => g.heightAt(O[0] + x, O[1] + z), c = P.inCar, put = async (x, z, rot, secs) => { pilot = null; c.pos.set(O[0] + x, gy(x, z), O[1] + z); c.rotY = rot; c.vel.set(0, 0); await run(secs || 1.5); for (let i = 0; i < 12; i++) { await run(0.05); await wait(60); } };
+  if (o.hour) g.hour = o.hour; await snap('arriving'); const L = { ...STREETS, ...o.shots }, A = D.hsDrops; if (A.length > 1) { const m = q => [(q[0] + q[2]) / 2, (q[1] + q[3]) / 2], [a, e] = [m(A[0]), m(A[1])], l = hyp(e[0] - a[0], e[1] - a[1]), t = [(e[0] - a[0]) / l, (e[1] - a[1]) / l]; L['an alley'] = [a[0] + t[0] * 9, a[1] + t[1] * 9, 1.7, e[0], e[1], 2, 62]; }
+  out.drawn = {}; for (const [k, q] of Object.entries(L)) { const f = Math.atan2(q[3] - q[0], q[4] - q[1]); await put(q[0] - Math.sin(f) * 6, q[1] - Math.cos(f) * 6, f, k === 'the plaza' || k === 'the fountain' ? 7 : 1.5); await snap(k, { p: [O[0] + q[0], gy(q[0], q[1]) + q[2], O[1] + q[1]], t: [O[0] + q[3], q[5], O[1] + q[4]], fov: q[6] }); if (/plaza|fountain/.test(k)) out['people at ' + k] = W.folk ? W.folk.real : 'none'; const I = g.renderer.info.render; out.drawn[k] = [I.calls, Math.round(I.triangles / 1e3) + 'k']; }
+  const X = O[0] - 144.5; let top = 0, hits = 0, low = 9, high = -9; const un = g.bus.on('car:crash', () => { hits++; }); await put(-144.5, -100, 0, 0.5); pilot = v => ({ thr: v.vel.length() > 15 ? 0.1 : 0.8, steer: Math.max(-1, Math.min(1, wrap(Math.atan2(X - v.pos.x, 22) - v.rotY) * 2)) }); const z0 = c.pos.z, each = () => { top = Math.max(top, c.vel.length()); low = Math.min(low, c.pos.y); high = Math.max(high, c.pos.y); return c.pos.z - z0 < 230; };
+  await run(5, each); await snap('driving'); await run(25, each); await snap('further on'); pilot = null; un && un(); Object.assign(out, { drove: Math.round(c.pos.z - z0) + ' m', kmh: Math.round(top * 3.6), crashes: hits, ground: [r1(low), r1(high)], parked: W.parked && W.parked.length, trees: !!(W.dress && W.dress.plants && W.dress.plants.veg), walkers: W.folk && W.folk.real });
+  out.bad('the street stopped me', c.pos.z - z0 > 200); out.bad('no trees', out.trees); out.bad('nobody at the fountain', out['people at the fountain'] > 2); out.bad('the way out is shut', await leave()); for (const q of warned.splice(0)) out.wrong.push(q); return sheet(out);
 }
 
 // ---------------------------------------------------------------- out in the world
