@@ -2,7 +2,7 @@
 //   shell(K, look) -> { lat, pan, lamps, air, over, cove }   (call it last: mirrors and openings asked for with K.mirror are left out of the walls)
 // look: { floor: skin, along: boards run into the room, wall: skin, lower: [height, skin, cap skin], back / left / right: that wall's own skin, base: skin,
 //   ceil: 'tee' (hung tiles, light panels), 'open' (the roof from below, ducts, track or strip lights), 'flat' (plaster, downlights): src/world/roomceil.js, over: its colour; deck: boards under the roof, beams: across it,
-//   hung: that kind of lamp on a cord instead of downlights; roof(K, lamps, down) -> { lat, pan }: its own ceiling and lamps; mat: false, none by the door }
+//   hung: that kind of lamp on a cord instead of downlights; roof(K, lamps, down) -> { lat, pan }: its own ceiling and lamps; mat: false, none by the door; bare: true, nothing put about in it by roomdress.js }
 import { skin as S } from './roommat.js';
 import { BLACK, WHITE } from './roomparts.js';
 import { ceiling } from './roomceil.js';

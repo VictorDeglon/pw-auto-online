@@ -1,6 +1,8 @@
 // The trees of Poway Road's shopping centres, off the aerial: every dark crown over about four metres, west to east. [kind, x, z, half its width, 1: it stands in a planter in the car park (roadwest.js planters() draws that)]
 // (kinds after the city's manual for this road: plane, sweetgum, fern pine, crape myrtle; along the creek what grows by itself: oak, arroyo willow, gum, cottonwood)
 export const ROADTREES = [
+  // Pomerado and Twin Peaks: in the islands at the ends of the big store's rows (twinpeaks.js PEAKISLES draws those)
+  ['pistache', -2490.3, -2248.3, 2.6, 1], ['crape', -2460.4, -2275.6, 2.1, 1], ['pistache', -2488.6, -2221.7, 2.8, 1], ['camphor', -2486.7, -2201.2, 3, 1], ['pistache', -2427.3, -2256.3, 2.6, 1], ['crape', -2477.1, -2183.6, 2.1, 1], ['pistache', -2413.6, -2242.2, 2.8, 1], ['camphor', -2463.8, -2169.2, 3, 1], ['pistache', -2450.5, -2154.5, 2.6, 1],
   // the temple: beside its court, over the lane, along the creek behind the car park
   ['oak', -2905.3, 1137.4, 5.4], ['oak', -2863.6, 1157.6, 5.4], ['camphor', -2855.4, 1151.2, 5], ['oak', -2851, 1161.4, 5], ['eucalyptus', -2925, 1141, 5.4], ['oak', -2917.6, 1132.6, 6], ['cottonwood', -2909.4, 1124, 5.6], ['oak', -2901.4, 1117, 6], ['arroyo', -2894.6, 1110.8, 4.2], ['oak', -2888.4, 1103.4, 5.6], ['eucalyptus', -2882.2, 1095.6, 5],
   // the oil change: by its screen wall, on the islands round its yard, the bank of Community Road

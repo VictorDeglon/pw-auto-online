@@ -8,5 +8,6 @@ export const DONE = [
   [/^poway heritage museum$/i, 'the long room after a photograph; the gallery with its carved picture of the valley and the schoolroom, both guessed'],
   [/^poway sheriff('s)? station$/i, 'the lobby, its counter, a report room and an interview room, laid out as such stations are; the outside after the aerial'],
   [/^poway high( school)?$/i, 'the campus: classrooms, halls, gym'],
+  [/^poway performing arts theatre$/i, 'lobby with its bar, a house of 96 seats, stage, dressing room, dock; the look after photographs, the layout guessed'],
   [/poway center for the performing arts/i, 'lobby, house, stage, scene shop'],
 ];
