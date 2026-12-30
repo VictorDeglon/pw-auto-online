@@ -3,10 +3,10 @@
 The song is 138 a minute and its bar 0 starts PH seconds in. The pieces, in its bars: "Ha!" and the quiet build, the first chorus up to "when I walk right in",
 the beat switch ("wait, wait, wait / cut that bass / one, two, three / get out my way"), two bars of the last chorus ("too good, too expensive"), and the outro
 from "bad decision. Bad investment." to "No refunds". Every join is on a downbeat; what was ringing rings on under the next piece for a moment."""
-import subprocess, sys, numpy as np
+import subprocess, sys, numpy as np  # (the second chorus carries the ride on the pickup)
 SR = 48000; BPM = 138; BAR = 240 / BPM; PH = 0.195; PRE = 0.40  # PRE: what is heard before the film's first beat (cut.js T0)
-PIECES = [(4, 8), (8, 14), (60, 64), (64, 66), (72, 77.6)]     # bars of the song
-BEATS = [0, 16, 40, 56, 64, 86.4]                                # where they fall in the film
+PIECES = [(4, 8), (8, 16), (36, 44), (60, 64), (64, 68), (72, 77.6)]     # bars of the song
+BEATS = [0, 16, 48, 80, 96, 112, 134.4]                                # where they fall in the film
 def cut(src='assets/music/Bad_Investment.m4a'):
     x = np.frombuffer(subprocess.run(['ffmpeg', '-v', 'error', '-i', src, '-f', 'f32le', '-ac', '2', '-ar', str(SR), '-'], capture_output=True, check=True).stdout, np.float32).reshape(-1, 2).T.astype(np.float64)
     out = np.zeros((2, int((PRE + BEATS[-1] * 60 / BPM + 1) * SR))); at = lambda b: PH + b * BAR
