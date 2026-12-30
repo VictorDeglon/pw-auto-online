@@ -11,6 +11,15 @@ SIZE = {'bench': (2.62, .72, .86), 'bench2': (2.62, 1.5, .86), 'desk': (2.5, .85
         'belt': (13.0, 4.6, .95), 'plant': (1.7, .66, 1.9), 'pot': (.7, .7, 2.1), 'bin': (.95, .46, 1.15), 'col': (.84, .84, 9), 'armchair': (.86, .84, .98), 'vend': (.98, .84, 1.92), 'atm': (.62, .62, 1.55), 'charge': (2.4, .8, 1.06), 'fountain': (1.0, .42, 1.1), 'info': (2.6, 1.0, 1.1), 'tree': (2.6, 2.6, 5.0), 'stand': (2.6, 1.7, 2.6), 'carts': (.8, 3.6, 1.35), 'cart': (.62, 1.08, 1.05), 'clean': (1.6, .6, 1.5), 'wet': (.34, .36, .67), 'boxes': (.9, .76, 1.6), 'wheel': (.72, 1.95, .95), 'pram': (.52, .95, 1.0), 'works': (2.4, 2.4, 2.4)}
 RUN_THROUGH = {'scan'}                                               # you walk through it: only its two sides stop you
 LANDSIDE = {61, 14724873, 14724574, 900, 1106486666, 71}
+class Pile(list):   # footprints, and quickly which of them a shape touches
+    def __init__(s, L=()): s.B = np.empty((4096, 4)); s += L
+    def append(s, g):
+        if len(s) == len(s.B): s.B = np.vstack([s.B, s.B])
+        s.B[len(s)] = g.bounds; super().append(g)
+    def __iadd__(s, L): [s.append(g) for g in L]; return s
+    def pop(s, j): g = super().pop(j); s.B[j:len(s)] = s.B[j + 1:len(s) + 1].copy(); return g
+    def about(s, g): b = g.bounds; B = s.B[:len(s)]; return np.flatnonzero((B[:, 0] <= b[2]) & (B[:, 2] >= b[0]) & (B[:, 1] <= b[3]) & (B[:, 3] >= b[1]))
+    def hit(s, g): return any(g.intersects(s[j]) for j in s.about(g))
 def main(M, DRAW, ONLY=('t1', 't2')):
     for k, v in fill.sizes(M.ROOT).items(): SIZE[k] = (*SIZE[k][:3], *v[3:]) if k in SIZE else tuple(v)      # (what was measured first keeps its footprint)
     P, UV, UX, UZ, R, parts, lines, OPEN, KH, HIGH, LV = M.P, M.UV, M.UX, M.UZ, M.R, M.parts, M.lines, M.OPEN, M.KH, M.HIGH, M.LV; J = M.levels(); OUTJ = {}; rng = np.random.default_rng(12); GN = {n['t']['ref']: n['p'] for n in M.N if n['t'].get('aeroway') == 'gate' and n['t'].get('ref')}
@@ -19,11 +28,16 @@ def main(M, DRAW, ONLY=('t1', 't2')):
         F = [dict(zip(('reg', 'walls', 'BI'), M.level(T, L, sp, None, None))) for L, sp in J[T]]; walk = [U([r[1] for r in f['reg']]) for f in F]
         roomy = [U([r[1] for r in f['reg'] if r[0] in ('hall', 'bag')]).buffer(.05).buffer(-.05) for f in F]; S, HO, FE = M.fit_stairs(T, roomy[0], U([r[1] for r in F[1]['reg'] if r[0] in ('hall', 'gate', 'dine')]).buffer(.05).buffer(-.05)); LI = M.fit_lifts(T, roomy[0], U([r[1] for r in F[1]['reg'] if r[0] in ('hall', 'gate')]).buffer(.05).buffer(-.05), [f for f in FE]); print(T, 'stairs', len(S), 'elevators', len(LI)); res = {'levels': [], 'stairs': [{**s, 'a': [round(v, 2) for v in s['a']], 'b': [round(v, 2) for v in s['b']]} for s in S], 'lifts': [[round(c[0], 2), round(c[1], 2), round(a, 4)] for c, a, _, _ in LI]}; OUTJ[T] = res; shops, foods, airs = list(M.SHOP), list(M.FOOD), list(M.AIR)
         for L, f in enumerate(F):
-            reg, walls, BI = f['reg'], f['walls'], f['BI']; occ = []; keep = list(FE) + [g for *_, g in LI]; items, segs, doors, hang = [], [], [], []; hollow = U([s.buffer(.05) for *_, s, _ in LI] + (HO if L else [])); edge = BI.boundary
+            reg, walls, BI = f['reg'], f['walls'], f['BI']; occ = Pile(); keep = Pile([*FE, *(g for *_, g in LI)]); items, segs, doors, hang = [], [], [], []; hollow = U([s.buffer(.05) for *_, s, _ in LI] + (HO if L else [])); edge = BI.boundary
             def put(t, x, z, a, *more, room=None, pad=.0, force=False):
                 w, d, h = SIZE[t][:3]; hung = len(SIZE[t]) > 4 and SIZE[t][4] == 1; g = rect(x + math.sin(a) * d / 2, z + math.cos(a) * d / 2, a, w, d) if hung else rect(x, z, a, w, d); G = g.buffer(pad, join_style='mitre') if pad else g
-                if not force and (room is not None and not room.covers(g) or any(G.intersects(o) for o in occ) or any(g.intersects(k) for k in keep)): return False
+                if not force and (room is not None and not room.covers(g) or occ.hit(G) or keep.hit(g)): return False
                 occ.append(g); items.append([t, round(x, 2), round(z, 2), round(a, 4), *more]); return True
+            def fours(A_, B_, at, a, g):                                       # two chairs and two, a low table between them, all of one kind
+                for x in A_:
+                    for z in B_:
+                        c = at(x, z); co, si = math.cos(a), math.sin(a); Q = [('coffeetable', 0, 0, 0, (0,))] + [('armchair', u, w, 0 if w < 0 else math.pi, (int(rng.integers(0, 3)),)) for u in (-.52, .52) for w in (-1.15, 1.15)]; k = Q[1][4]; hull = rect(*c, a, 2.0, 3.3)
+                        if g.covers(hull) and not occ.hit(hull.buffer(.55)) and not keep.hit(hull): [put(q[0], c[0] + q[1] * co + q[2] * si, c[1] - q[1] * si + q[2] * co, a + q[3], *(q[4] if q[0] != 'armchair' else k), room=g, force=True) for q in Q]
             H = [HIGH.get(r[2], KH[r[0]]) for r in reg]; nm = []
             for r in reg: nm.append(M.name(shops) if r[0] == 'shop' else M.name(foods) if r[0] == 'food' else 'Sky Lounge' if r[0] == 'lounge' else r[3].replace('Gates ', '').replace('Gate ', '') if r[0] == 'gate' else '')
             nb = {}
@@ -128,19 +142,7 @@ def main(M, DRAW, ONLY=('t1', 't2')):
             for i, r in enumerate(reg):
                 if r[0] == 'wait':
                     g = room[i].buffer(-.6); b = g.bounds
-                    for x in np.arange(b[0] + 1, b[2], 2.6):
-                        for z in np.arange(b[1] + 1, b[3], 2.5): put('armchair', x, z, float(rng.integers(0, 4)) * math.pi / 2, int(rng.integers(0, 3)), room=g, pad=.35)
-                if r[0] in ('hall', 'dine') and i not in ():
-                    c = room[i].buffer(-6.2 if L else -4.4); b = r[1].bounds
-                    for q in parts(c):
-                        for k in range(int(q.area / 34)):
-                            p = shapely.points(rng.uniform(q.bounds[0], q.bounds[2]), rng.uniform(q.bounds[1], q.bounds[3]))
-                            if not q.contains(p): continue
-                            x, z = p.x, p.y; h = rng.random(); a = ang + float(rng.integers(0, 4)) * math.pi / 2; near = r[2] in LANDSIDE
-                            if near and h < .45: [put('kiosk', x + math.cos(ang) * e - math.sin(ang) * 0, z - math.sin(ang) * e, a, room=room[i], pad=.12) for e in (-1.6, -.8, 0, .8, 1.6)]
-                            elif h < .6: put('tree', x, z, a, room=room[i], pad=1.5)
-                            elif h < .85: [put('armchair', x + math.cos(t) * 1.55, z + math.sin(t) * 1.55, math.atan2(-math.cos(t), -math.sin(t)), int(rng.integers(0, 3)), room=room[i], pad=.05) for t in np.arange(0, 6.2, math.pi / 2) + float(rng.random())]
-                            else: put('info', x, z, a, room=room[i], pad=1.5)
+                    fours(np.arange(b[0] + 2, b[2] - 1, 4.4), np.arange(b[1] + 2, b[3] - 1, 4.4), lambda x, z: (x, z), ang, g)
             # ---- check-in: counters along the front of each airline's strip, belts and its name behind
             for i, r in enumerate(reg):
                 if r[0] != 'ticket': continue
@@ -148,6 +150,12 @@ def main(M, DRAW, ONLY=('t1', 't2')):
                 if not e: continue
                 d, p, q = max(e); t = ((q[0] - p[0]) / d, (q[1] - p[1]) / d); n = (t[1], -t[0]); n = n if room[i].distance(Point((p[0] + q[0]) / 2 + n[0], (p[1] + q[1]) / 2 + n[1])) > .3 else (-n[0], -n[1]); a = math.atan2(n[0], n[1]); m = int((d - .5) / 1.8); hang.append(['air', round((p[0] + q[0]) / 2 - n[0] * 4, 2), round((p[1] + q[1]) / 2 - n[1] * 4, 2), round(a, 4), air, round(min(d - .6, 9), 1)])
                 for k in range(m): s = d / 2 + (k - (m - 1) / 2) * 1.8; put('counter', p[0] + t[0] * s - n[0] * .5, p[1] + t[1] * s - n[1] * .5, a, M.AIR.index(air), k % 2)
+                hall_ = next(room[j] for j, v in nb.get(i, {}).items() if j >= 0 and reg[j][0] == 'hall' and (d, p, q) in v)
+                for back in (9.4, 8.2, 10.6):                                          # six of them, or as many as the strip is wide
+                    w6 = min(6, int((d - 1) / .85)); K6 = [(p[0] + t[0] * (d / 2 + (k - (w6 - 1) / 2) * .85) + n[0] * back, p[1] + t[1] * (d / 2 + (k - (w6 - 1) / 2) * .85) + n[1] * back) for k in range(w6)]; R6 = U([rect(*c, a, .6, .52) for c in K6]).convex_hull if w6 > 2 else None
+                    if R6 is None or not hall_.covers(R6.buffer(1.6)) or occ.hit(R6.buffer(1.4)) or keep.hit(R6): continue
+                    for c in K6: put('kiosk', *c, a, room=hall_)
+                    break
                 L2 = m * 1.8; segs.append({'k': 'B', 'a': [round(p[0] + t[0] * (d / 2 - L2 / 2) - n[0] * 3.6, 2), round(p[1] + t[1] * (d / 2 - L2 / 2) - n[1] * 3.6, 2)], 'b': [round(p[0] + t[0] * (d / 2 + L2 / 2) - n[0] * 3.6, 2), round(p[1] + t[1] * (d / 2 + L2 / 2) - n[1] * 3.6, 2)], 'h': [0, .5], 'l': i, 'r': i})
                 for s0 in (d / 2 - L2 / 2, d / 2 + L2 / 2):                            # and a rail that leads the queue, off the middle
                     x, z = p[0] + t[0] * s0 + n[0] * 1.6, p[1] + t[1] * s0 + n[1] * 1.6; g = LineString([(x, z), (x + n[0] * 3.4, z + n[1] * 3.4)]).buffer(.05)
@@ -159,14 +167,17 @@ def main(M, DRAW, ONLY=('t1', 't2')):
                 if not a_ or not b_: print('   security: which way?', i, [reg[j][2] for j in e]); continue
                 a0, b0 = mid(a_), mid(b_); d = np.array([UZ, -UX]) if T == 't1' else (b0 - a0) / np.hypot(*(b0 - a0)); n = np.array([-d[1], d[0]]); c = np.array([r[1].centroid.x, r[1].centroid.y]) + d * (4 if T == 't1' else 0); ch = max(lines(LineString([c - n * 80, c + n * 80]).intersection(r[1])), key=lambda q: q.length); p, q = map(np.array, (ch.coords[0], ch.coords[-1])); W_ = float(np.hypot(*(q - p))); t = (q - p) / W_; m = int((W_ - .6) / 3.9); m = max(1, m); pit = W_ / m; a = math.atan2(d[0], d[1])
                 glass = lambda s0, s1: segs.append({'k': 'G', 'a': [round(float(v), 2) for v in p + t * s0], 'b': [round(float(v), 2) for v in p + t * s1], 'h': [0, 2.2], 'l': i, 'r': i})
+                hard = U([LineString([s_['a'], s_['b']]) for s_ in segs if s_['k'] == 'W'])
                 for k in range(m):
-                    s = k * pit; x = p + t * (s + .75); put('xray', *map(float, x), a, k + 1, force=True); y = p + t * (s + .75 + .6 + 1.0); put('scan', *map(float, y), a, force=True); glass(s, s + .17) if .17 > .1 else 0; glass(s + 3.35, s + pit); w = y - d * 1.5; keep.append(LineString([w - d * 5, y + d * 6.5]).buffer(.5))
+                    s = k * pit; x = p + t * (s + .75)
+                    if hard.intersects(LineString([x - d * 4.2, x + d * 4.2]).buffer(.5, cap_style=2)): glass(s, s + pit); print('   security: no room for lane', k + 1); continue   # (a hall narrower at one end: a wall runs through where it would stand)
+                    put('xray', *map(float, x), a, k + 1, force=True); y = p + t * (s + .75 + .6 + 1.0); put('scan', *map(float, y), a, force=True); glass(s, s + .17) if .17 > .1 else 0; glass(s + 3.35, s + pit); w = y - d * 1.5; keep.append(LineString([w - d * 5, y + d * 6.5]).buffer(.5))
                     if k % 2 == 0: z = p + t * (s + 2.1) - d * 6.4; put('podium', float(z[0] + t[0] * .9), float(z[1] + t[1] * .9), a + math.pi, room=r[1])
                 # the ropes before it: in halves, five deep where there is room, open at one end and then the other, so that you wind through or pass between the halves
                 for h_ in (.25, .75):
                     for deep, Lb in ((6, 13), (6, 9), (5, 11), (5, 7), (4, 9), (4, 6), (3, 6)):
                         Lb = min(Lb, W_ / 2 - 3.4); G_ = 1.5; o = p + t * (W_ * h_) - d * 8.6; e_ = o - d * (deep - 1) * G_; B_ = LineString([o - t * (Lb / 2 + .4), o + t * (Lb / 2 + .4)]).buffer(.01).union(LineString([e_ - t * (Lb / 2 + .4), e_ + t * (Lb / 2 + .4)]).buffer(.01)).convex_hull.buffer(1.3)
-                        if Lb < 4.5 or not U([r[1]] + [reg[j][1] for j in a_]).buffer(.05).covers(B_) or any(B_.intersects(v) for v in occ): continue
+                        if Lb < 4.5 or not U([r[1]] + [reg[j][1] for j in a_]).buffer(.05).covers(B_) or occ.hit(B_): continue
                         for k in range(deep): s0, s1 = (-Lb / 2 + (1.3 if k % 2 else 0), Lb / 2 - (0 if k % 2 else 1.3)); w = o - d * k * G_; f0, f1 = w + t * s0, w + t * s1; segs.append({'k': 'Q', 'a': [round(float(v), 2) for v in f0], 'b': [round(float(v), 2) for v in f1], 'h': [0, .95], 'l': i, 'r': i}); occ.append(LineString([f0, f1]).buffer(.05))
                         items.append(['maze', round(float(o[0]), 2), round(float(o[1]), 2), round(a, 4), [deep, round(Lb, 2), G_]]); print('   ropes', deep, round(Lb, 1)); keep.append(B_); break
                 hang.append(['tsa', round(float(a0[0] + d[0] * .6), 2), round(float(a0[1] + d[1] * .6), 2), round(a + math.pi, 4)])
@@ -192,13 +203,17 @@ def main(M, DRAW, ONLY=('t1', 't2')):
                         for vv in np.arange(1.9, v - 1.9, 2.7):
                             for s in np.arange(s0 + 1.6, s1 - 1, 2.0): put('table', *ax(s, vv), a, int(rng.integers(0, 3)), room=g.buffer(-.4), pad=.3)
                 else:
-                    for v in np.arange(1.9, dep - .8, 2.5):
-                        for s in np.arange(s0 + 1.4, s1 - 1, 2.6): put('armchair' if rng.random() < .75 else 'table', *ax(s, v), a + float(rng.integers(0, 4)) * math.pi / 2, int(rng.integers(0, 3)), room=g.buffer(-.5), pad=.3)
+                    fours(np.arange(s0 + 2.4, s1 - 1.8, 4.3), np.arange(3.4, dep - 1.8, 4.3), ax, a, g.buffer(-.5))
             for i, r in enumerate(reg):                                               # tables where people eat
                 if r[0] not in ('dine', 'terrace'): continue
-                g = room[i].buffer(-1.2); b = [UV(q) for q in r[1].exterior.coords]; u0, u1, v0, v1 = min(q[0] for q in b), max(q[0] for q in b), min(q[1] for q in b), max(q[1] for q in b); gap = 3.1 if r[0] == 'dine' else 2.9
-                for u in np.arange(u0 + 1.6, u1, gap):
-                    for v in np.arange(v0 + 1.6, v1, 3.1): h = rng.random(); put('table4' if h < .5 else 'table' if h < .9 or r[0] == 'dine' else 'armchair', *P(u, v), ang + float(rng.integers(0, 2)) * math.pi / 2, int(rng.integers(0, 3)), room=g, pad=.45)
+                g = room[i].buffer(-1.2); b = [UV(q) for q in r[1].exterior.coords]; u0, u1, v0, v1 = min(q[0] for q in b), max(q[0] for q in b), min(q[1] for q in b), max(q[1] for q in b)
+                n_ = max(1, round((u1 - u0) / 15)); W_ = (u1 - u0) / n_                 # blocks of tables with a way through between them; big ones, then small ones by twos, on a terrace low chairs too; all in line
+                for k_ in range(n_):
+                    m = ('big', 'small', 'big', 'low')[k_ % 4] if r[0] == 'terrace' else ('big', 'small')[k_ % 2]; c = u0 + (k_ + .5) * W_; v_ = int(rng.integers(0, 3)); su, sv = {'big': (3.2, 3.2), 'small': (2.5, 2.7), 'low': (3.4, 4.4)}[m]; nu, nv = int((W_ - 3.4 - 1.6) / su) + 1, int((v1 - v0 - 3.4) / sv) + 1
+                    U_, V_ = [c + (e - (nu - 1) / 2) * su for e in range(nu)], [(v0 + v1) / 2 + (e - (nv - 1) / 2) * sv for e in range(nv)]
+                    if m == 'low': fours(U_, V_, P, ang, g); continue
+                    for u in U_:
+                        for v in V_: put('table4' if m == 'big' else 'table', *P(u, v), ang, v_, room=g, pad=.4)
             # ---- washrooms: two rooms, cubicles along the back, basins by the way in
             for i, r in enumerate(reg):
                 if r[0] != 'wc' or i not in front: continue
@@ -224,7 +239,7 @@ def main(M, DRAW, ONLY=('t1', 't2')):
                     for z in np.arange(b[1], b[3], .4):
                         for a in (a0, a0 + math.pi / 2, a0 - math.pi / 2, a0 + math.pi):
                             fv = (math.sin(a), math.cos(a)); G = rect(x - fv[0] * .75, z - fv[1] * .75, a, 1.34, 2.5); WF = rect(x + fv[0] * 1.1, z + fv[1] * 1.1, a, 1.34, 1.3)
-                            if room[i].covers(G) and r[1].buffer(.1).covers(WF) and not any(G.intersects(o) or WF.intersects(o) for o in occ) and not any(G.intersects(v) for v in keep) and (best is None or room[i].exterior.distance(Point(x, z)) < best[0]): best = (room[i].exterior.distance(Point(x, z)), x, z, a, fv)
+                            if room[i].covers(G) and r[1].buffer(.1).covers(WF) and not (occ.hit(G) or occ.hit(WF)) and not keep.hit(G) and (best is None or room[i].exterior.distance(Point(x, z)) < best[0]): best = (room[i].exterior.distance(Point(x, z)), x, z, a, fv)
                 if not best: print('   no room for a counter in', nm[i]); continue
                 _, x, z, a, fv = best; put('fcount', x, z, a, i % 6, force=True); put('fback', x - fv[0] * 1.62, z - fv[1] * 1.62, a, i % 6, force=True)
             # ---- baggage belts
@@ -235,38 +250,10 @@ def main(M, DRAW, ONLY=('t1', 't2')):
                     u, v = u0 + (k + .5) * (u1 - u0) / m, (v0 + v1) / 2 - (0 if T == 't1' else 1.2); x, z = P(u, v) if T == 't1' else (u, v); a = ang + (math.pi / 2 if T == 't1' else 0); no = k + 1 + (0 if T == 't1' or u0 < -15700 else 3); keepn = [q for q in occ if q.intersects(rect(x, z, a, 13, 4.6))]
                     for q in keepn: j = occ.index(q); occ.pop(j); items.pop(j) if len(items) > j and abs(items[j][1] - q.centroid.x) < .1 else None
                     put('belt', x, z, a, no, force=True); hang.append(['belt', round(x, 2), round(z, 2), round(a, 4), no])
-            # ---- along the halls' blank walls: bins, machines, plants, posters
-            for i, r in enumerate(reg):
-                if r[0] not in ('hall', 'bag'): continue
-                for j, vv in nb.get(i, {}).items():
-                    if j >= 0: continue
-                    for dd, u, v in vv:
-                        if dd < 5: continue
-                        tt = ((v[0] - u[0]) / dd, (v[1] - u[1]) / dd); nn = (-tt[1], tt[0]); a = math.atan2(nn[0], nn[1]); fa = edge.distance(Point((u[0] + v[0]) / 2, (u[1] + v[1]) / 2)) < .12
-                        for s in np.arange(2.2, dd - 1.6, 6.3):
-                            k = ('bin', 'plant', 'bin', 'pot') if fa else ('bin', 'vend', 'plant', 'atm', 'fountain', 'pot'); k = k[int(rng.integers(0, len(k)))]; dp = SIZE[k][1] / 2 + .04; put(k, u[0] + tt[0] * s + nn[0] * dp, u[1] + tt[1] * s + nn[1] * dp, a, room=room[i], pad=.05)
-                            if not fa and dd > 8: hang.append(['ad', round(u[0] + tt[0] * (s + 3.1) + nn[0] * .06, 2), round(u[1] + tt[1] * (s + 3.1) + nn[1] * .06, 2), round(a, 4), int(rng.integers(0, 6))])
             for i, r in enumerate(reg):                                               # departure boards where the ways part
                 if r[0] != 'hall' or r[1].area < 500: continue
                 c = r[1].buffer(-4.4); q = shapely.points([(x, z) for x in np.arange(r[1].bounds[0], r[1].bounds[2], 46) for z in np.arange(r[1].bounds[1], r[1].bounds[3], 40)]); [hang.append(['fids', round(p.x, 2), round(p.y, 2), round(ang + (0 if k % 2 else math.pi / 2), 4), 0]) for k, p in enumerate(shapely.shortest_line(c, q)[...].tolist() if False else [Point(shapely.shortest_line(c, s).coords[0]) for s in q if not c.is_empty and c.distance(s) < 12])]
-            # ---- islands down the middle of the wide halls, a walk of three metres and more left on either side: seats with plants between, a stand that sells something, a tree
-            for i, r in enumerate(reg):
-                if r[0] != 'hall' or r[1].area < 260: continue
-                c = room[i].buffer(-4.0); near = r[2] in LANDSIDE; b = r[1].bounds; ca, sa = math.cos(ang), math.sin(ang); cx, cz = (b[0] + b[2]) / 2, (b[1] + b[3]) / 2; g_ = 1.7; nn = int(max(b[2] - b[0], b[3] - b[1]) / g_) + 2; no = 0; cols = {id(o) for o, it in zip(occ, items) if it[0] == 'col'} if len(occ) == len(items) else {id(o) for o in occ if o.area < .75 and any(it[0] == 'col' and abs(it[1] - o.centroid.x) < .02 and abs(it[2] - o.centroid.y) < .02 for it in items)}; seen = []
-                if c.is_empty: continue
-                for p in range(-nn, nn + 1):
-                    for q in range(-nn, nn + 1):
-                        x, z = cx + (p * ca + q * sa) * g_, cz + (-p * sa + q * ca) * g_
-                        if not c.contains(Point(x, z)) or any(math.hypot(x - u, z - v) < 10.4 for u, v in seen): continue
-                        kind = ('seats', 'stand', 'seats', 'tree', 'stand', 'seats', 'stand')[no % 7]
-                        if kind == 'stand' and (near or L == 0): kind = 'seats'
-                        G = rect(x, z, ang, {'seats': 7.4, 'stand': 2.6, 'tree': 2.6}[kind], {'seats': 1.5, 'stand': 4.4, 'tree': 2.6}[kind]); near_ = G.buffer(.32); G = G.buffer(1.5)
-                        if not room[i].covers(G) or any((near_ if id(o) in cols else G).intersects(o) for o in occ) or any(G.intersects(k) for k in keep): continue
-                        no += 1; seen.append((x, z))
-                        if kind == 'seats': [put('bench2', x + ca * e, z - sa * e, ang, 1 + no % 2, room=room[i]) for e in (-2.35, 2.35)]; put('plant', x, z, ang, room=room[i])
-                        elif kind == 'stand': put('stand', x, z, ang + (math.pi if no % 4 == 1 else 0), (no // 2) % 6, room=room[i])
-                        else: put('tree', x, z, ang, room=room[i])
-            lived_in(L, reg, nb, front, edge, room, put, occ, keep, T, hang, H, doors, items, segs, [w for w in json.load(open(f'{M.ROOT}/data/towns/airport/shell.json'))[T]['walls'] if w[0] == L and w[1] == 0])
+            lived_in(L, reg, nb, front, edge, room, put, occ, keep, T, hang, H, doors, items, segs, [w for w in json.load(open(f'{M.ROOT}/data/towns/airport/shell.json'))[T]['walls'] if w[0] == L and w[1] == 0], [*FE, *(g for *_, g in LI)])
             # ---- on foot from the doors: every spot 0.4 m from what stops you
             f.update(occ=occ, items=items, segs=segs, doors=doors, hang=hang, room=room, H=H, nm=nm, hollow=hollow, GD=GD)
             fl = []
@@ -281,7 +268,7 @@ def main(M, DRAW, ONLY=('t1', 't2')):
         for L, w in enumerate(reach(T, F, S, LI, FE, M)): res['levels'][L].update(w)
         if DRAW: draw(T, F, S, LI, HO, DRAW)
         f = f'{M.ROOT}/data/towns/airport/{T}.json'; json.dump({'o': [-15200, 25200], 'lv': LV[T], **res}, open(f, 'w'), separators=(',', ':')); print(f'{T}.json', os.path.getsize(f) // 1024, 'KB')
-def lived_in(L, reg, nb, front, edge, room, put, occ, keep, T, hang, H, doors, items, segs, blind):
+def lived_in(L, reg, nb, front, edge, room, put, occ, keep, T, hang, H, doors, items, segs, blind, ends):
     """what makes it a place in use: trolleys, a cleaner's cart, wet floors, deliveries, wheelchairs, a ceiling being seen to; and the walls that were bare: pictures, posters, notices, extinguishers"""
     rg = np.random.default_rng(31); got = {}; gate = [d['p'] for d in doors if d['k'] == 'gate']
     def on(p, a, b, w):                                                      # how far along a..b p lies, if it is on it with w / 2 to spare either way
@@ -308,11 +295,12 @@ def lived_in(L, reg, nb, front, edge, room, put, occ, keep, T, hang, H, doors, i
             q = S[int(rg.integers(0, len(S)))]; a = float(rg.uniform(0, 6.283)); r = max(SIZE[q[0]][:2]) / 2 + float(rg.uniform(*far)); p = (q[1] + math.sin(a) * r, q[2] + math.cos(a) * r)
             if not near(p, gate, 3.2) and put(kind, *p, float(rg.uniform(-3.14, 3.14)), *more, room=room[i], pad=.3): ok += 1
         got[kind] = got.get(kind, 0) + ok
+    fill.fill(rg, L, T, reg, room, items, occ, keep, runs, near, put, near, gate, SIZE, segs, LANDSIDE, doors, ends, nb)
     big = sorted((i for i, r in enumerate(reg) if r[0] == 'hall'), key=lambda i: -reg[i][1].area)
     for i, r in enumerate(reg):
         k, A = r[0], r[1].area; few = lambda every: int(A / every + rg.random())
         if k in ('hall', 'bag', 'ticket'):
-            wall(i, 'wheel', few(1500)); wall(i, 'clean', few(1900)); wall(i, 'carts', few(1300) if L == 0 else few(5000)); about(i, 'cart', few(420), ('col', 'bench2', 'belt', 'plant', 'counter', 'bin'), (.35, 1.4), int(rg.integers(0, 3))); about(i, 'wet', few(1100), ('fountain', 'bin', 'vend', 'stand', 'plant'), (.7, 1.6)); wall(i, 'boxes', few(2600), .12, int(rg.integers(0, 3)))
+            wall(i, 'clean', few(2600)); about(i, 'cart', few(1300), ('bench2', 'belt', 'carts'), (.35, 1.0), int(rg.integers(0, 3))); about(i, 'wet', few(2600), ('fountain', 'vend', 'coffeecart'), (.7, 1.4))
         elif k == 'gate': rg.random() < .6 and about(i, 'pram', 1, ('bench2', 'bench'), (.3, .8), int(rg.integers(0, 3))); rg.random() < .55 and about(i, 'cart', 1, ('bench2', 'col', 'charge'), (.3, 1.0), int(rg.integers(0, 3))); rg.random() < .5 and wall(i, 'wheel', 1)
         elif k in ('shop', 'food', 'dine'): rg.random() < (.45 if k != 'dine' else 1) and wall(i, 'boxes', 1 if k != 'dine' else 2, .1, int(rg.integers(0, 3))); k == 'dine' and about(i, 'wet', 2, ('table', 'table4'), (.6, 1.3))
         elif k == 'wc': rg.random() < .5 and about(i, 'wet', 1, ('sink', 'stall'), (.6, 1.2))
@@ -320,7 +308,6 @@ def lived_in(L, reg, nb, front, edge, room, put, occ, keep, T, hang, H, doors, i
         S = [q for q in items if q[0] == 'col' and room[i].contains(Point(q[1], q[2]))]; rg.shuffle(S)
         for q in S:
             if any(put('works', q[1] + math.sin(a) * 2.3, q[2] + math.cos(a) * 2.3, a, room=room[i], pad=.5) for a in np.arange(0, 6.2, .785)): got['works'] = got.get('works', 0) + 1; break
-    fill.fill(rg, L, T, reg, room, items, occ, keep, runs, near, put, near, gate, SIZE, segs, LANDSIDE)
     # the walls: no more than six metres of nothing
     thick = [q for q in segs if q['k'] == 'W2' and any((e := on(((q['a'][0] + q['b'][0]) / 2, (q['a'][1] + q['b'][1]) / 2), b[2:4], b[4:6], 0)) is not None and math.hypot((q['a'][0] + q['b'][0]) / 2 - b[2] - (b[4] - b[2]) * e / math.dist(b[2:4], b[4:6]), (q['a'][1] + q['b'][1]) / 2 - b[3] - (b[5] - b[3]) * e / math.dist(b[2:4], b[4:6])) < .12 for b in blind)]  # (inside.js makes a wall that stands in the facade thicker)
     low = [(q[1], q[2]) for q in items if q[0] in ('bin', 'charge')]; tall = [(q[1], q[2]) for q in items if q[0] in ('shelf', 'carts', 'tree') or (q[0] in SIZE and len(SIZE[q[0]]) > 4 and (SIZE[q[0]][4] == 1 or SIZE[q[0]][2] > 1.05) and q[0] not in ('col', 'desk', 'counter', 'bench2', 'xray', 'crew', 'fback', 'fcount', 'stand'))]; exts = []
