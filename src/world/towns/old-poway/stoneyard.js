@@ -1,6 +1,6 @@
 // The stone yard on Old Pomerado Road, against the creek: flagstone on edge and on pallets, cobbles in wire, boulders, posts of basalt, bays of gravel by the yard, a loader, the office in a white trailer.
 // Where it stands, its drive down the west side and its bays along the creek are the aerial's (USGS, public domain) and the map's; the name and the stock are made up.
-//   stoneYard(P)     built by old-poway.js     YARD_STAND YARD_GROUND: rules.js; YARD_TREES: roadtrees.js
+//   stoneYard(P)     built by old-poway.js     its numbers: stoneland.js
 import { house, lit, ROOM } from './frame.js';
 import { rgb } from './kit.js';
 import { lay } from './plaza.js';
@@ -8,10 +8,8 @@ import { fence } from './schoolyard.js';
 import { slide, landing } from './midchurch.js';
 import { lotLamp, hydrant } from './stucco.js';
 import { spot } from './strips.js';
+import { YARD } from './stoneland.js';
 const { PI, cos, sin, max, round, hypot } = Math, X = (P, x) => x - P.C.x, Z = (P, z) => z - P.C.z, hash = (a, b = 0) => { const s = sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
-const YARD = [[-2972, 1055.4], [-2952, 1062.6], [-2934, 1069.2], [-2916, 1075.8], [-2897, 1083.4], [-2890.6, 1088], [-2900, 1099], [-2915, 1114], [-2927, 1128], [-2934, 1132], [-2972, 1132]];
-export const YARD_STAND = [YARD.flat()];
-export const YARD_TREES = [['oak', -2886, 1092, 4.4], ['oak', -2894.6, 1102.6, 4.6], ['oak', -2904, 1113, 4.8], ['oldpepper', -2915, 1125, 4.6], ['oak', -2924.6, 1136, 4.4], ['schinus', -2975.4, 1078, 2.4], ['schinus', -2975.6, 1096, 2.6], ['oak', -2976, 1116, 3.4], ['eucalyptus', -2978, 1060, 4]];
 const TAN = [0xb79c76, 0xa88d68, 0xc4ab86, 0x9d8460], RED = [0x9a5f4a, 0x8a5342, 0xa86f58, 0x7d4c3e], GREY = [0x8d8f8c, 0x7c7f7e, 0x9ea09b, 0x6e7172], BLUE = [0x6d7a82, 0x5f6c75, 0x7c8990, 0x545f68], GOLD = [0xc2a066, 0xb08f58, 0xcfb27c, 0xa07f4c], ROCK = { mat: 'k:stone' }, WOOD = { bare: 1, grime: 0.35 };
 // a pallet: three runners, seven boards
 const pallet = (P, w = 1.2, d = 1.0) => { for (const x of [-w / 2 + 0.05, 0, w / 2 - 0.05]) P.box(x - 0.045, x + 0.045, 0, 0.1, -d / 2, d / 2, 0x8f7a58, { ...WOOD, grain: 'z' }); for (let i = 0; i < 6; i++) { const z = -d / 2 + 0.06 + i * (d - 0.12) / 5; P.box(-w / 2, w / 2, 0.1, 0.122, z - 0.05, z + 0.05, 0x9a8560, { ...WOOD, grain: 'x' }); } };
