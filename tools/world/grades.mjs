@@ -59,6 +59,13 @@ const isDeck = k => U[k] !== 0, half = new Float32Array(tot); for (const s of S)
 for (let k = 0; k < tot; k++) { const b = twin[k]; D0[k] = b === b ? (G[k] + G[b]) / 2 : G[k]; W0[k] = isDeck(k) ? 0.002 : 1; }
 for (const s of S) for (let k = s.k0; k < s.k0 + s.n; k++) { if (U[k] !== 1) continue; let q = k; while (q + 1 < s.k0 + s.n && U[q + 1] === 1) q++; for (let i = k + 16; i <= q - 16; i++) W0[i] = 0.03; k = q; } // a viaduct a kilometre long goes up and down with the land under it, in long waves
 for (const c of XS) { if (c.flat) continue; for (const [a, o] of [[c.u, c.j], [c.v, c.i]]) { const s = S[chain[a === c.u ? c.i : c.j]], r = (E[o].w / 2 + 14) / Math.max(0.35, c.sn); for (let k = Math.max(s.k0, Math.ceil(a - r / ST)); k <= Math.min(s.k0 + s.n - 1, a + r / ST); k++) W0[k] = Math.min(W0[k], 0.03); } } // the ground at a crossing is the other road's bank or cutting: it says little
+// a bridge over water has nothing under it to say how high it goes: some room for boats, more the wider the water is; and the one great bridge as it was built (San Diego to Coronado, Caltrans: 61 m
+// for ships under the three long spans, a girder of 3 m over them, 4.67 % up to them from either shore)
+const GREAT = [{ from: [-11050, 29870], to: [-10661, 29411], y: 64, g: 0.0467, r: 0 }]; let wet = 0, great = 0;
+for (const s of S) for (let k = s.k0, z = s.k0 + s.n; k < z; k++) { if (U[k] !== 1) continue;
+  if (G[k] < sea + 0.6) { let q = k; while (q + 1 < z && U[q + 1] === 1 && G[q + 1] < sea + 0.6) q++; const L = (q - k) * ST; if (L >= 40) for (let i = k; i <= q; i++) { D0[i] = Math.max(D0[i], sea + (s.r > 5 ? 3.5 : Math.min(9, 4 + L / 60))); W0[i] = Math.max(W0[i], 0.05); wet++; } k = q; } }
+for (const { from, to, y, g, r } of GREAT) for (const s of S) if (s.r === r) for (let k = s.k0; k < s.k0 + s.n; k++) { if (U[k] !== 1) continue; const ux = to[0] - from[0], uz = to[1] - from[1], t = Math.max(0, Math.min(1, ((X[k] - from[0]) * ux + (Z[k] - from[1]) * uz) / (ux * ux + uz * uz))), h = sea + y - g * Math.hypot(X[k] - from[0] - ux * t, Z[k] - from[1] - uz * t); if (h > G[k] + 8) { D0[k] = h; W0[k] = 3; great++; } }
+say('bridges over water', wet, 'points, the great one', great);
 // the order they are solved in: bigger first; the longer first among equals. A street holds the height of those before it
 const order = S.map((_, i) => i).sort((a, b) => S[a].r - S[b].r || S[b].n - S[a].n), rank = new Int32Array(S.length); order.forEach((s, i) => rank[s] = i);
 // where a street meets one before it: [point, that street's piece and end]; and the way it shares that road's asphalt (a ramp along a freeway)
