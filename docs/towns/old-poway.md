@@ -48,6 +48,8 @@ rooms behind glass), `parts.js`, `frame.js`.
   pieces: is one of them inside? 13 rooms of the hand-made public kind aside, 600-odd shops are clean, but for beams over a front and a pier or two in a corner. The same check found porch lanterns hung in the middle of three churches' naves.
 - **Cars drive in up a ramp.** Every workshop's bay has one from its slab to the lot (strips.js `ramp`).
 
+Two rooms are open at once on the whole road, and rooms round a corner may overlap. Whichever door you are nearer to (by two metres) has it: the farthest open room closes, in whatever place it stands, and so does a neighbour whose room reaches into this one, unless you are inside it. Before this a shop stayed shut while the one round its corner was still open behind you.
+
 ## Craft: a real road, building by building
 - **The outline is the map's.** `node tools/towns/old-poway/roadlots.mjs` takes the footprints named in its list `WHICH` and writes `roadlots.js`; with numbers behind it, it prints an outline with the length of every edge. A new building is one number in `WHICH`, one `centre(P, {...})` and one `place(...)` line in `old-poway.js`; `rules.js` then takes the map's own building away by itself.
 - **`centre(P, S)`**: outlines run so that the outside is on your right. `fronts: [{ a, b, type, shops | groups }]` says which corners a shop front runs between and in which style (`TYPE`: mission, mansard, arcade, market, plain, auto, bistro, flats, lodge and more), `win` which walls have windows, `back` which is the service side, `party` which leans on a neighbour. The trade behind each door is the one the map has there; the name is made up.
