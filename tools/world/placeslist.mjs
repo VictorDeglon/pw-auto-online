@@ -31,22 +31,24 @@ export function writePlaces(q) { const { BLD, bays, DONE, CITY, nearestEdge, pip
   const inCity = p => ring.some(f => f.length > 6 && pip(p.x, p.z, f)), WT = { 1: 3, 2: 8, 3: 5, 4: 2.5, 5: 1 };
   for (const p of L) { p.city = inCity(p); p.seen = 0; for (const t in WT) { const e = nearestEdge(p.x, p.z, 180, e => e.t === +t); if (e) p.seen += WT[t] * (1 - e.dist / 200); }
     const d = DONE.find(d => d[0].test(p.name)); if (d) { p.state = 'hand'; p.note = d[1]; continue; } if (p.out || !p.trade) { p.state = p.out ? 'out' : 'none'; p.note = p.out ? '' : 'no sort of room for it yet'; continue; }
-    const c = [...near(p.x, p.z)].map(B => [off(p.x, p.z, B.flat), B]).filter(a => a[0] < 25 && a[1].way !== 'open').sort((a, b) => a[0] - b[0]), grounds = !c.length && /^(place of worship|school|kindergarten|library|hotel|motel|fuel)$/.test(p.kind) && [...near(p.x, p.z)].filter(B => B.way === 'door' && like(B.E.trade, p.trade) && Math.hypot(B.cx - p.x, B.cz - p.z) < (p.kind === 'school' ? 150 : 90))[0], /* (mapped as its grounds, the building off to a side) */ beside = c.length && c[0][0] > 0 && c.map(a => a[1]).find(B => B.way === 'door' && like(B.E.trade, p.trade)), B = beside || (c.length ? c[0][1] : grounds); if (!B) { p.state = 'none'; p.note = 'no building there'; continue; }
-    if (B.way === 'shops') { const b = bays.get(B), m = b.filter(b => like(b.cat, p.trade)); p.state = m.length ? 'sys' : 'share'; p.note = m.length ? does(p.trade) : `its building opens as ${[...new Set(b.map(b => b.cat))].slice(0, 3).join(', ')}`; } else if (B.way === 'door') { p.state = like(B.E.trade, p.trade) ? 'sys' : 'share'; p.note = p.state === 'sys' ? does(B.E.trade) : `its building opens as ${B.E.trade}`; } else { p.state = 'none'; p.note = B.way === 'none' ? 'no wall for a door' : 'drawn as a house'; if (B.way !== 'none' && !/^(place of worship|school|hotel|restaurant|fast food|cafe|bar|fuel|bank)$/.test(p.kind)) { p.name = `(${p.kind}, in a house)`; p.home = true; } } }
-  const IN = L.filter(p => !p.out), n = (f, s) => IN.filter(p => f(p) && p.state === s).length, NAMES = { hand: '**by hand**', sys: 'by the system', share: 'opens as something else', none: 'not yet' }, row = (t, f) => `| ${t} | ${IN.filter(f).length} | ${n(f, 'hand')} | ${n(f, 'sys')} | ${n(f, 'share')} | ${n(f, 'none')} |`, esc = s => s.replace(/\|/g, '/');
-  const list = f => IN.filter(f).sort((a, b) => b.seen - a.seen).map((p, i) => `| ${i + 1} | ${esc(p.name)} | ${p.kind} | ${NAMES[p.state]} | ${p.note || ''} | ${p.home ? '' : `${Math.round(p.x)}, ${Math.round(p.z)}`} |`).join('\n'), HEAD = '| | Place | What it is | State | In the game | x, z |\n|---|---|---|---|---|---|\n', by = {}; for (const B of BLD) { const k = { house: 'houses', row: 'terraces', garage: 'detached garages', apartment: 'apartment buildings', shed: 'sheds', canopy: 'canopies', deck: 'parking decks' }[B.plan.type] || 'every other building', e = by[k] ||= [0, 0]; e[0]++; if (B.way === 'door' || B.way === 'shops') e[1]++; }
+    const pumps = p.kind === 'fuel' && [...near(p.x, p.z)].find(B => B.way === 'open' && B.plan.type === 'canopy' && (B.plan.poi === 'fuel' || B.plan.cls === 'v' && B.plan.area > 150 && B.h > 4.2) && off(p.x, p.z, B.flat) < 60), /* (as index.html's canopy: gas) */ c = [...near(p.x, p.z)].map(B => [off(p.x, p.z, B.flat), B]).filter(a => a[0] < 25 && a[1].way !== 'open').sort((a, b) => a[0] - b[0]), grounds = !c.length && /^(place of worship|school|kindergarten|library|hotel|motel|fuel)$/.test(p.kind) && [...near(p.x, p.z)].filter(B => B.way === 'door' && like(B.E.trade, p.trade) && Math.hypot(B.cx - p.x, B.cz - p.z) < (p.kind === 'school' ? 150 : 90))[0], /* (mapped as its grounds, the building off to a side) */ beside = c.length && c[0][0] > 0 && c.map(a => a[1]).find(B => B.way === 'door' && like(B.E.trade, p.trade)), B = beside || (c.length ? c[0][1] : grounds); if (!B) { p.state = pumps ? 'sys' : 'none'; p.note = pumps ? 'fill up the car' : 'no building there'; continue; }
+    if (pumps && B.way !== 'town') { p.state = 'sys'; p.note = 'fill up the car' + (B.way !== 'open' && (B.way === 'shops' ? bays.get(B).some(b => like(b.cat, p.trade)) : B.E && like(B.E.trade, p.trade)) ? ', buy food' : ''); continue; }
+    if (B.way === 'town') { p.state = 'own'; p.note = ''; } else if (B.way === 'shops') { const b = bays.get(B), m = b.filter(b => like(b.cat, p.trade)); p.state = m.length ? 'sys' : 'share'; p.note = m.length ? does(p.trade) : `its building opens as ${[...new Set(b.map(b => b.cat))].slice(0, 3).join(', ')}`; } else if (B.way === 'door') { p.state = like(B.E.trade, p.trade) ? 'sys' : 'share'; p.note = p.state === 'sys' ? does(B.E.trade) : `its building opens as ${B.E.trade}`; } else { p.state = 'none'; p.note = B.way === 'none' ? 'no wall for a door' : 'drawn as a house'; if (B.way !== 'none' && !/^(place of worship|school|hotel|restaurant|fast food|cafe|bar|fuel|bank)$/.test(p.kind)) { p.name = `(${p.kind}, in a house)`; p.home = true; } } }
+  const IN = L.filter(p => !p.out), n = (f, s) => IN.filter(p => f(p) && p.state === s).length, NAMES = { hand: '**by hand**', own: '**hand-made building**', sys: 'by the system', share: 'opens as something else', none: 'not yet' }, row = (t, f) => `| ${t} | ${IN.filter(f).length} | ${n(f, 'hand')} | ${n(f, 'own')} | ${n(f, 'sys')} | ${n(f, 'share')} | ${n(f, 'none')} |`, esc = s => s.replace(/\|/g, '/');
+  const list = f => IN.filter(f).sort((a, b) => b.seen - a.seen).map((p, i) => `| ${i + 1} | ${esc(p.name)} | ${p.kind} | ${NAMES[p.state]} | ${p.note || ''} | ${p.home ? '' : `${Math.round(p.x)}, ${Math.round(p.z)}`} |`).join('\n'), HEAD = '| | Place | What it is | State | In the game | x, z |\n|---|---|---|---|---|---|\n', by = {}; for (const B of BLD) { const k = { house: 'houses', row: 'terraces', garage: 'detached garages', apartment: 'apartment buildings', shed: 'sheds', canopy: 'canopies', deck: 'parking decks' }[B.plan.type] || 'every other building', e = by[k] ||= [0, 0, 0]; e[0]++; if (B.way === 'town') e[2]++; if (B.way === 'door' || B.way === 'shops') e[1]++; }
   writeFileSync(ROOT + '/docs/places.md', `# Every named place in and round Poway, and how far it is
 
 Made by \`node tools/world/places.mjs --write\` (its header says from what); don't edit it by hand. Finished one by hand? Add a line to \`tools/world/placesdone.mjs\` and run it again.
 The names are the map's (OpenStreetMap, © its contributors, ODbL); the game's own signs carry made-up ones. Practices and workshops, which often carry somebody's own name, are listed as what they are; what stands in a house has no name and no spot here.
 
 - **by hand**: its rooms are laid out after that very building.
+- **hand-made building**: a building made by hand stands on its spot, the work of that part of town's own file (\`src/world/towns\`), with its own doors, rooms and made-up names; which of them open is in that town's notes and its walk (\`tools/world/towns/ringinside.mjs\`), not here.
 - **by the system**: a door that opens, and rooms fitted out for what it is, with something to do there (\`src/world/anydoor.js\`, \`roomplaces.js\`, \`errands.js\`). Not that place's own rooms.
 - **opens as something else**: you can walk in, but behind the door is another sort of place.
 - **not yet**: no way in.
 
-| | Places | By hand | By the system | As something else | Not yet |
-|---|---|---|---|---|---|
+| | Places | By hand | A hand-made building | By the system | As something else | Not yet |
+|---|---|---|---|---|---|---|
 ${row('Inside the city of Poway', p => p.city)}
 ${row('Round it', p => !p.city)}
 
@@ -54,9 +56,9 @@ ${L.filter(p => p.out).length} more are outdoors (parks, courses, parking, memor
 
 ## All buildings, named or not
 
-| | Buildings | With a door that opens |
-|---|---|---|
-${Object.entries(by).sort((a, b) => b[1][0] - a[1][0]).map(([k, [a, b]]) => `| ${k} | ${a.toLocaleString('en-US')} | ${k === 'houses' || k === 'terraces' ? 'the towns\' own work (`src/world/homes`)' : k === 'canopies' || k === 'parking decks' ? 'open anyway' : b.toLocaleString('en-US')} |`).join('\n')}
+| | Buildings | Made by hand | By the system, with a door that opens |
+|---|---|---|---|
+${Object.entries(by).sort((a, b) => b[1][0] - a[1][0]).map(([k, [a, b, c]]) => `| ${k} | ${a.toLocaleString('en-US')} | ${c.toLocaleString('en-US')} | ${k === 'houses' || k === 'terraces' ? 'the towns\' own work (`src/world/homes`)' : k === 'canopies' || k === 'parking decks' ? 'open anyway' : b.toLocaleString('en-US')} |`).join('\n')}
 
 ## Inside the city, the most seen first
 
@@ -67,4 +69,4 @@ ${HEAD}${list(p => p.city)}
 ## Round it, the most seen first
 
 ${HEAD}${list(p => !p.city)}
-`); console.log(`docs/places.md: ${IN.length} places; by hand ${n(() => 1, 'hand')}, by the system ${n(() => 1, 'sys')}, as something else ${n(() => 1, 'share')}, not yet ${n(() => 1, 'none')}`); }
+`); console.log(`docs/places.md: ${IN.length} places; by hand ${n(() => 1, 'hand')}, a hand-made building ${n(() => 1, 'own')}, by the system ${n(() => 1, 'sys')}, as something else ${n(() => 1, 'share')}, not yet ${n(() => 1, 'none')}`); }

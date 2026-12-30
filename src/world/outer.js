@@ -82,6 +82,7 @@ export function createOuter(E) {
   // fallback is tens of metres off out there; src/world/roadsurface.js makes such a profile provisional instead)
   const natural = (x, z) => { const h = O.terrainAt(x, z); return h !== null ? h : E.inCorePhoto(x, z, 2) || !O.has(Math.floor(x / T), Math.floor(z / T)) ? E.coreTerrainAt(x, z) : null; };
   O.surfaceAt = (x, z) => { const t = tileOf(x, z); return t && t.rs ? t.rs.surfaceAt(x, z, natural) : null; };
+  O.tileAt = tileOf; Object.defineProperty(O, "size", { get: () => T });
   O.onRoad = (x, z, m = 0) => { const t = tileOf(x, z); return !!(t && t.rs && t.rs.onRoad(x, z, m)); };
   O.onAsphalt = (x, z, m = 0) => { const t = tileOf(x, z); return !!(t && t.rs && t.rs.onAsphalt(x, z, m)); };
   O.carveAt = (x, z, d) => { const t = tileOf(x, z); return t && t.rs ? t.rs.carveAt(x, z, d) : 0; };
