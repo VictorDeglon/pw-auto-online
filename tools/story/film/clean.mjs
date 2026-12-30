@@ -16,14 +16,21 @@ export const CUTS = [ // what it is, how it reads in the game's shader, how in t
 // The street's sun stands seven degrees up. three's shadow is let go of its caster by a margin, and along the ground that is half a metre: a man and a post stood beside their shadows.  Here each look into the map is held against the plane of the
 // surface it falls on, at the middle of the texel it reads (src/cascades.js does it for a sun higher up), so a shadow begins at the foot of what throws it and softens the further it falls.  SPAN: how wide, high and deep the map is, in metres (shoot.js sets it so); radius: a turn of the spiral, another for every picture of a frame
 export const SPAN = [124, 76, 419];
-export const SHADE = [["a shadow begins at the foot of what throws it", 'float getShadow( sampler2D shadowMap, vec2 shadowMapSize,', `float sunSoft( sampler2D map, vec3 c, vec2 size, float turn ) {
-  vec3 dx = dFdx(c), dy = dFdy(c), D = vec3(${SPAN.map(v => v.toFixed(1)).join(', ')}); vec2 e = abs(c.xy - 0.5); if (max(e.x, e.y) > 0.4985 || c.z >= 1.0) return 1.0;
+export const shade = span => [["a shadow begins at the foot of what throws it", 'float getShadow( sampler2D shadowMap, vec2 shadowMapSize,', `float sunSoft( sampler2D map, vec3 c, vec2 size, float turn ) {
+  vec3 dx = dFdx(c), dy = dFdy(c), D = vec3(${span.map(v => v.toFixed(1)).join(', ')}); vec2 e = abs(c.xy - 0.5); if (max(e.x, e.y) > 0.4985 || c.z >= 1.0) return 1.0;
   float det = dx.x * dy.y - dx.y * dy.x; vec2 sl = abs(det) > 1e-18 ? vec2(dy.y * dx.z - dx.y * dy.z, dx.x * dy.z - dy.x * dx.z) / det : vec2(0.0); float st = length(sl * D.z / D.xy); if (st > 14.0) { sl *= 14.0 / st; st = 14.0; }
   float eps = (0.018 + 0.0035 * st) / D.z, a0 = 6.2831853 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))) + turn), n = 0.0, zb = 0.0;
   for (int i = 0; i < 10; i++) { float q = float(i), a = q * 2.39996323 + a0; vec2 p = (floor((c.xy + vec2(cos(a), sin(a)) * (q / 10.0) * 0.36 / D.xy) * size) + 0.5) / size; float d = unpackRGBAToDepth(texture2D(map, p)); if (d < c.z + dot(p - c.xy, sl) - eps) { n += 1.0; zb += d; } }
   if (n < 0.5) return 1.0; float r = clamp((c.z - zb / n) * D.z * 0.006, 0.03, 0.36), s = 0.0;
   for (int i = 0; i < 16; i++) { float q = float(i), a = q * 2.39996323 - a0; vec2 p = (floor((c.xy + vec2(cos(a), sin(a)) * sqrt((q + 0.5) / 16.0) * r / D.xy) * size) + 0.5) / size; s += step(c.z + dot(p - c.xy, sl) - eps, unpackRGBAToDepth(texture2D(map, p))); }
   return s / 16.0; }
-float getShadow( sampler2D shadowMap, vec2 shadowMapSize,`], ['and is that', 'shadowCoord.z += shadowBias;', 'return sunSoft(shadowMap, shadowCoord.xyz, shadowMapSize, shadowRadius);']];
+float getShadow( sampler2D shadowMap, vec2 shadowMapSize,`], ['and is that', 'shadowCoord.z += shadowBias;', 'return sunSoft(shadowMap, shadowCoord.xyz, shadowMapSize, shadowRadius);']]; export const SHADE = shade(SPAN); // (the range's page has a smaller map: 44 by 44 by 199)
 const met = new Set(); export const cut = () => [...CUTS, ...SHADE].map(([n]) => [n, met.has(n)]);
 export function clean(gl, cuts = CUTS) { const was = gl.shaderSource; gl.shaderSource = function (s, t) { for (const [n, a, b] of cuts) if (t.includes(a)) { met.add(n); t = t.replace(a, b); } return was.call(this, s, t); }; }
+// The game scatters what it can't afford to work out for every point (the soft edges of shadows, thinned hair, leaves that come and go) by a pattern that stands still on the screen. One picture hides it; a frame added up from several shows it, for it is the same in all of them:
+// a weave over skin in half shade.  stir(gl): the pattern can be moved; stirred(i): and is, for the i-th picture of a frame
+let J = [0, 0]; const WEAVE = /dot\(\s*(gl_FragCoord\.xy|p|floor\(p\))\s*,\s*vec2\(\s*0?\.06711056/g;
+export const stirred = i => { J = i > 0 ? [i * 5.588238 % 64, i * 11.13 % 64] : [0, 0]; };
+export function stir(gl) {
+  const src = gl.shaderSource, use = gl.useProgram, at = new Map(); gl.shaderSource = function (s, t) { if (t.includes('gl_FragCoord') && t.includes('06711056') && t.includes('precision highp float;')) t = t.replace(WEAVE, (_, v) => `dot(${v} + filmJ, vec2(.06711056`).replace('precision highp float;', 'precision highp float;\nuniform highp vec2 filmJ;'); return src.call(this, s, t); };
+  gl.useProgram = function (p) { use.call(this, p); if (!p) return; let l = at.get(p); if (l === undefined) at.set(p, l = this.getUniformLocation(p, 'filmJ')); if (l) this.uniform2f(l, J[0], J[1]); }; }
