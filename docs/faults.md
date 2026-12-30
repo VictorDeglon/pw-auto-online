@@ -30,3 +30,12 @@ What was wrong, why, and whether it is fixed. Places are x, z in the game's metr
 | the edge of every town's clearing | shrubs up to 3.5 m inside it | the brush asked about the middle of each 5 m square only | fixed (`index.html` `TOWN_CLEAR.square`), measured |
 | 890 to 897, -6872 | the path's paving lies up to 1.5 m under the edge of the street beside it, a few spots | the two overlap in the map at different heights | open: it needs the roads' own heights |
 | -5655, -1625 | two streets side by side, their walks touching, one 0.8 m above the other | each road keeps its own profile | open: the same |
+
+## Seen in the running game, 30 December
+
+| where | what you see | why | state |
+|---|---|---|---|
+| -5088, -1984, and hundreds of places like it | a trench beside a lane, a sharp ridge in front of it, a low wall hanging down into it | the drawn ground's triangles are 12.8 m wide and are pressed down until no street is under them: beside a wall or a steep bank whole corners sink 1 to 3.5 m too far, and strips and walls hang down to them. In four windows of the map 1 to 10 % of the open ground within 17 m of a street is drawn more than 1 m too low | open: it wants finer triangles there. The one slope between streets (`_among`) about halves it on hills |
+| -6900, 1805 | a hole at the joint of two bridges, a concrete edge across the lanes, yellow barrels above the road | two decks of different height meet | open |
+| 2576, -7196 | a parked car stands on tipped earth | the car was placed first, the heap doesn't ask for cars | open |
+| 1374, 1396 | cattle steps can't be seen | tall grass stands over them | open |
