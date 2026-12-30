@@ -2,7 +2,7 @@
 // stands there; docs/towns/north.md what is built, from what, and what is left). The places are in north/: paths.js (30 km of trails and dirt roads), lake.js (Lake Poway), woodson.js (Mount Woodson's
 // rocks and masts).
 import { pathPlaces, pathClear } from './north/paths.js';
-import { LAKE, lakeSkips, lakeClear } from './north/lake.js';
+import { LAKE, lakeSkips, lakeClear, lakeFloors } from './north/lake.js';
 import { ESTATES, estateClear, estatePlants } from './north/estates.js';
 import { SKY, skyClear, creekPlants } from './north/creeks.js';
 import { BACK, backSkips, backClear, backPlants } from './north/backcountry.js';
@@ -27,7 +27,7 @@ export default {
   regions: ['green-valley', 'valle-verde', 'lake-poway', 'iron-mountain', 'blue-sky', 'mt-woodson', 'sycamore', 'ramona', 'julian', 'palomar', 'cuyamaca', 'alpine', 'lakeside', 'fallbrook', 'valley-center', 'safari-park', 'lake-hodges', 'mission-trails', 'backcountry', 'county'],
   look, plan, fit: true,
   skip: (flat, cx, cz) => lakeSkips(cx, cz) || backSkips(cx, cz) || roofSkips(cx, cz),
-  land: damLand, lakes: damLakes,
+  land: damLand, lakes: damLakes, onFloor: lakeFloors,
   clear: [...clear, ...viewClear()],
   plants: (add, U) => { estatePlants(add, U); creekPlants(add, U); backPlants(add); pasturePlants(add); northPlants(add, U, clear); },
   paint: P => { northPaint(P); pasturePaint(P); ranchyardPaint(P); roadsidePaint(P); betweenPaint(P); },
