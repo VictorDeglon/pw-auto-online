@@ -25,7 +25,8 @@ import { createHide } from './hide.js';
 import { createRace } from './race.js';
 
 export const ARENA_X0 = DEFS.X0;
-export function arenaGround(x, z) { const id = DEFS.arenaAt(x); if (!id) return 0; const A = DEFS.ARENAS[id]; return DEFS.groundLocal(id, x - A.o[0], z - A.o[1]); }
+// y: how high up whoever asks is (NaN or nothing: not known). A roof and the street under it are two floors
+export function arenaGround(x, z, y) { const id = DEFS.arenaAt(x); if (!id) return 0; const A = DEFS.ARENAS[id], W = worlds[id]; if (W && W.floorAt && y === y && y !== undefined) { const f = W.floorAt(x - A.o[0], z - A.o[1], y); if (f !== null) return f; } return DEFS.groundLocal(id, x - A.o[0], z - A.o[1]); }
 export function arenaOnRoad(x, z) { const id = DEFS.arenaAt(x), W = id && worlds[id]; return !!(W && W.onRoad(x - W.A.o[0], z - W.A.o[1])); }
 
 const worlds = {}; // built on first visit, kept
@@ -37,6 +38,7 @@ export const GAMES = {
   get inside() { return ST.phase === 'in' ? ST.g : ''; },
   get busy() { return ST.phase !== 'out' && ST.phase !== 'in'; },
   world() { return ST.phase === 'in' ? worlds[ST.g] : null; },
+  roomAt(x, z, y) { const W = ST.phase === 'in' && worlds[ST.g]; return W && W.roomAt ? W.roomAt(x, z, y) : null; }, // a room of a world's own that somebody at (x, z, y) stands in: { lo, hi, inside(x, z, y) }, what holds the camera
   init, update, respawn, noShoot, drawMinimap, mapMarks,
 };
 if (typeof window !== 'undefined') window.__games = { GAMES, ST, worlds, DEFS, ctx, enter: g => enter(g), leave: () => leave(), placeCar: (g, at, sp, fresh, look) => placeCar(g, at, sp, fresh, look) }; // tests
@@ -66,7 +68,7 @@ function api(id) {
     placeCar: (at, speed = 0, fresh = false, look = null) => placeCar(id, at, speed, fresh, look),
     onFoot: at => { // out of any car, standing at a local spot
       const p = ctx.player; if (p.inCar) dropCar();
-      p.pos.set(o[0] + at[0], arenaGround(o[0] + at[0], o[1] + at[1]), o[1] + at[1]); p.rotY = at[2] || 0; ctx.cam.yaw = p.rotY + Math.PI; p.air = 0; p.vy = 0; p.fling = null;
+      p.pos.set(o[0] + at[0], arenaGround(o[0] + at[0], o[1] + at[1]), o[1] + at[1]); p.rotY = at[2] || 0; ctx.cam.yaw = p.rotY + Math.PI; p.air = 0; p.vy = 0; p.fling = null; p.groundBaseY = p.pos.y; p.lastX = p.pos.x; p.lastZ = p.pos.z;
     },
     hold: secs => { ST.holdTo = GAMENET.now() + secs * 1000; }, // keep the car still (a countdown, the seeker's eyes shut): by the room's clock, as the lights are, so a slow computer isn't held past the green
     leave: () => leave(),
