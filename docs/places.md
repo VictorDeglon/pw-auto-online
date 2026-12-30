@@ -9,10 +9,10 @@ The names are the map's (OpenStreetMap, © its contributors, ODbL); the game's o
 - **opens as something else**: you can walk in, but behind the door is another sort of place.
 - **not yet**: no way in.
 
-| | Places | By hand | By the system | As something else | Not yet |
-|---|---|---|---|---|---|
-| Inside the city of Poway | 423 | 8 | 400 | 7 | 8 |
-| Round it | 567 | 0 | 531 | 19 | 17 |
+| | Places | By hand | A hand-made building | By the system | As something else | Not yet |
+|---|---|---|---|---|---|---|
+| Inside the city of Poway | 423 | 8 | 296 | 112 | 2 | 5 |
+| Round it | 567 | 0 | 382 | 158 | 11 | 16 |
 
 198 more are outdoors (parks, courses, parking, memorials) and not listed.
 
@@ -20,13 +20,13 @@ The names are the map's (OpenStreetMap, © its contributors, ODbL); the game's o
 
 | | Buildings | Made by hand | By the system, with a door that opens |
 |---|---|---|---|
-| houses | 30,480 | 343 | the towns' own work (`src/world/homes`) |
-| every other building | 1,795 | 902 | 883 |
-| detached garages | 1,339 | 72 | 1,256 |
+| houses | 30,480 | 349 | the towns' own work (`src/world/homes`) |
+| every other building | 1,792 | 982 | 802 |
+| detached garages | 1,339 | 73 | 1,255 |
 | apartment buildings | 953 | 194 | 758 |
 | sheds | 719 | 23 | 654 |
-| terraces | 389 | 35 | the towns' own work (`src/world/homes`) |
-| canopies | 215 | 17 | open anyway |
+| terraces | 389 | 40 | the towns' own work (`src/world/homes`) |
+| canopies | 218 | 23 | open anyway |
 | parking decks | 7 | 5 | open anyway |
 
 ## Inside the city, the most seen first
@@ -96,7 +96,7 @@ How much a place is seen: the streets within 180 m of it, the big ones counting 
 | 59 | The Barn Redefined | shop | **hand-made building** |  | -79, -971 |
 | 60 | (car repair, in a house) | car repair | not yet | drawn as a house |  |
 | 61 | Hertz | car rental | **hand-made building** |  | -1371, 413 |
-| 62 | Orangetheory Fitness | fitness centre | by the system | work out | -2976, 1016 |
+| 62 | Orangetheory Fitness | fitness centre | **hand-made building** |  | -2976, 1016 |
 | 63 | Sluggfishing | fishing | **hand-made building** |  | -1031, 350 |
 | 64 | 500 Building | school | by the system | help out | -39, -2102 |
 | 65 | Poway Gold Family Health Center | clinic | **hand-made building** |  | -1328, 337 |
@@ -118,7 +118,7 @@ How much a place is seen: the streets within 180 m of it, the big ones counting 
 | 81 | Sharkey's Cuts for Kids | hairdresser | **hand-made building** |  | -3042, 960 |
 | 82 | Hamburger Factory | restaurant | **hand-made building** |  | -175, -1068 |
 | 83 | Lutheran Church of the Incarnation | place of worship | by the system | light a candle, sit a while | -1412, -6524 |
-| 84 | 7-Eleven | fuel | by the system | fill up the car, buy food | 1067, 389 |
+| 84 | 7-Eleven | fuel | **hand-made building** |  | 1067, 389 |
 | 85 | Pedder Hyundai of Poway | car | **hand-made building** |  | 382, 361 |
 | 86 | Chipotle | fast food | **hand-made building** |  | -328, 367 |
 | 87 | Fire Station 2 | fire station | by the system | pay fines, deliveries | 374, -6562 |
@@ -135,7 +135,7 @@ How much a place is seen: the streets within 180 m of it, the big ones counting 
 | 98 | (an office) | office | **hand-made building** |  | -183, 2645 |
 | 99 | Big O Tires | tyres | **hand-made building** |  | -1424, 424 |
 | 100 | Cappuccino Cottage | cafe | not yet | no building there | -763, 363 |
-| 101 | Mexican Bar | restaurant | by the system | eat | -2931, 1037 |
+| 101 | Mexican Bar | restaurant | **hand-made building** |  | -2931, 1037 |
 | 102 | Salsa Mexican Food | fast food | **hand-made building** |  | -855, 358 |
 | 103 | Pho Ca Dao | restaurant | **hand-made building** |  | -1904, 569 |
 | 104 | United Oil | fuel | **hand-made building** |  | -2402, 862 |
@@ -152,7 +152,7 @@ How much a place is seen: the streets within 180 m of it, the big ones counting 
 | 115 | Poway Powersports | motorcycle | **hand-made building** |  | 997, 336 |
 | 116 | Ogden Cleaners | dry cleaning | **hand-made building** |  | -251, 529 |
 | 117 | AO Nails & Lashes | beauty | **hand-made building** |  | 8, 312 |
-| 118 | Poway Animal Hospital | veterinary | by the system | get patched up | -2915, 1041 |
+| 118 | Poway Animal Hospital | veterinary | **hand-made building** |  | -2915, 1041 |
 | 119 | Rocket | convenience | **hand-made building** |  | -2404, 846 |
 | 120 | Tutoring Club | prep school | **hand-made building** |  | -1026, 314 |
 | 121 | Jersey Mike's Subs | fast food | by the system | eat | -2491, -2543 |
@@ -160,12 +160,12 @@ How much a place is seen: the streets within 180 m of it, the big ones counting 
 | 123 | (an office) | office | **hand-made building** |  | -170, 2511 |
 | 124 | Taco Taco | restaurant | **hand-made building** |  | -485, 61 |
 | 125 | Costco car wash | car wash | by the system | work an hour, have your car seen to, deliveries | 252, 2751 |
-| 126 | (plumber, in a house) | plumber | not yet | drawn as a house |  |
+| 126 | (plumber, in a house) | plumber | **hand-made building** |  |  |
 | 127 | Poway Heritage Museum | museum | **by hand** | the long room after a photograph; the gallery with its carved picture of the valley and the schoolroom, both guessed | -197, -1060 |
-| 128 | Community Church of Poway | place of worship | by the system | light a candle, sit a while | -491, -32 |
-| 129 | Five Guys | fast food | by the system | eat | -719, 428 |
-| 130 | Ted's World of Arcade | amusement arcade | by the system | coffee | -3055, 936 |
-| 131 | Poway Water | water | by the system | buy food | -293, 308 |
+| 128 | Community Church of Poway | place of worship | **hand-made building** |  | -491, -32 |
+| 129 | Five Guys | fast food | **hand-made building** |  | -719, 428 |
+| 130 | Ted's World of Arcade | amusement arcade | **hand-made building** |  | -3055, 936 |
+| 131 | Poway Water | water | **hand-made building** |  | -293, 308 |
 | 132 | Poway Bicycle | bicycle | by the system | new clothes | -2384, -2391 |
 | 133 | Citibank | bank | **hand-made building** |  | -428, 425 |
 | 134 | Pedder Chrysler Dodge Ram + Jeep of Poway | car | **hand-made building** |  | 281, 475 |
@@ -176,7 +176,7 @@ How much a place is seen: the streets within 180 m of it, the big ones counting 
 | 139 | Advanced Care Veterinary Hospital | veterinary | **hand-made building** |  | -2430, 928 |
 | 140 | (a dentist) | dentist | **hand-made building** |  | -496, 21 |
 | 141 | Benni's Salon | hairdresser | **hand-made building** |  | -3050, 932 |
-| 142 | Jiffy Lube | car repair | by the system | work an hour, have your car seen to, deliveries | -494, 634 |
+| 142 | Jiffy Lube | car repair | **hand-made building** |  | -494, 634 |
 | 143 | Silverado Liquor & Cigar | alcohol | by the system | buy a drink | -2496, -2529 |
 | 144 | Manzanita Roasting Co | cafe | by the system | eat | -1125, -8039 |
 | 145 | Poway's Irish Pub | pub | **hand-made building** |  | -666, 359 |
@@ -185,12 +185,12 @@ How much a place is seen: the streets within 180 m of it, the big ones counting 
 | 148 | Rose's Nails | beauty | by the system | a manicure | -2416, -2432 |
 | 149 | Crossfit Unsung | fitness centre | **hand-made building** |  | -716, 345 |
 | 150 | Sushi Roka Bar & Grill | restaurant | **hand-made building** |  | -502, 531 |
-| 151 | (a dentist) | dentist | by the system | get patched up | -2547, 1069 |
+| 151 | (a dentist) | dentist | **hand-made building** |  | -2547, 1069 |
 | 152 | Mission Federal Credit Union | bank | **hand-made building** |  | -375, 429 |
 | 153 | Kahoots | pet | **hand-made building** |  | -495, 245 |
 | 154 | The Parlor Barber Shop | hairdresser | by the system | change your looks | -2498, -2523 |
 | 155 | Chick-fil-A | fast food | **hand-made building** |  | -383, 365 |
-| 156 | PW Mart | alcohol | by the system | buy a drink | -2612, 1078 |
+| 156 | PW Mart | alcohol | **hand-made building** |  | -2612, 1078 |
 | 157 | Thai Ladle | restaurant | **hand-made building** |  | -3043, 929 |
 | 158 | Ross | department store | **hand-made building** |  | -87, 223 |
 | 159 | Monique's Skin & Hair Salon | hairdresser | by the system | change your looks | -2388, -2387 |
@@ -218,7 +218,7 @@ How much a place is seen: the streets within 180 m of it, the big ones counting 
 | 181 | Eversun | beauty | **hand-made building** |  | -2983, 937 |
 | 182 | Ichizen Sushi and Japanese Cuisine | restaurant | **hand-made building** |  | -719, 447 |
 | 183 | (an audiologist) | audiologist | by the system | get patched up | -2393, -2384 |
-| 184 | Lynch Dance Institute | dancing school | by the system | take a class | -2890, 1030 |
+| 184 | Lynch Dance Institute | dancing school | **hand-made building** |  | -2890, 1030 |
 | 185 | La Michoacana | ice cream | **hand-made building** |  | -306, 308 |
 | 186 | Costco Gasoline | fuel | **hand-made building** |  | -107, 2642 |
 | 187 | Wells Fargo | bank | **hand-made building** |  | -496, 363 |
@@ -230,9 +230,9 @@ How much a place is seen: the streets within 180 m of it, the big ones counting 
 | 193 | Pacific Pizza | restaurant | by the system | eat | -2439, -2456 |
 | 194 | (a dentist) | dentist | by the system | get patched up | -2155, -4154 |
 | 195 | Sunshine Spa | massage | **hand-made building** |  | -309, 310 |
-| 196 | A Pawsitive Dog Spa | pet grooming | by the system | hold a puppy | -2894, 1005 |
-| 197 | (an alternative) | alternative | by the system | get patched up | -2896, 999 |
-| 198 | Pin Lu | massage | by the system | rest | -2898, 994 |
+| 196 | A Pawsitive Dog Spa | pet grooming | **hand-made building** |  | -2894, 1005 |
+| 197 | (an alternative) | alternative | **hand-made building** |  | -2896, 999 |
+| 198 | Pin Lu | massage | **hand-made building** |  | -2898, 994 |
 | 199 | U.S. Bank | bank | **hand-made building** |  | -568, 424 |
 | 200 | FedEx Office | copyshop | **hand-made building** |  | -492, 560 |
 | 201 | Little Caesars | fast food | **hand-made building** |  | -720, 453 |
@@ -242,17 +242,17 @@ How much a place is seen: the streets within 180 m of it, the big ones counting 
 | 205 | Kaminski's Bar & Grill | restaurant | **hand-made building** |  | -1874, 533 |
 | 206 | The Original Pancake House | restaurant | by the system | eat | -2448, -2464 |
 | 207 | Starbucks | cafe | by the system | eat | -2454, 2829 |
-| 208 | Ryukyu Japan Karate Do | dojo | by the system | take a class | -2896, 987 |
+| 208 | Ryukyu Japan Karate Do | dojo | **hand-made building** |  | -2896, 987 |
 | 209 | Roy's Cut Barber Shop | hairdresser | **hand-made building** |  | -313, 310 |
-| 210 | Harney | restaurant | by the system | eat | -2900, 975 |
+| 210 | Harney | restaurant | **hand-made building** |  | -2900, 975 |
 | 211 | Poway Post Office | post office | **by hand** | the porch with its boxes and the customers' room with its counter; the outside after photographs and the aerial, the room's contents guessed | -217, 226 |
-| 212 | Kingdom Hall | place of worship | by the system | light a candle, sit a while | 1138, 476 |
+| 212 | Kingdom Hall | place of worship | **hand-made building** |  | 1138, 476 |
 | 213 | Boot Barn | clothes | **hand-made building** |  | -59, 234 |
 | 214 | Shell | fuel | **hand-made building** |  | -608, 423 |
 | 215 | Poway Sheriff Station | police | **by hand** | the lobby, its counter, a report room and an interview room, laid out as such stations are; the outside after the aerial | -1059, 534 |
 | 216 | All star glass | car repair | **hand-made building** |  | -2191, 719 |
 | 217 | AT&T | mobile phone | **hand-made building** |  | -2971, 932 |
-| 218 | Trinity Baptist Church | place of worship | by the system | light a candle, sit a while | 1355, 454 |
+| 218 | Trinity Baptist Church | place of worship | **hand-made building** |  | 1355, 454 |
 | 219 | Paradise Sewing & Vacuum | fabric | **hand-made building** |  | -791, 295 |
 | 220 | T-Mobile | mobile phone | **hand-made building** |  | -599, 540 |
 | 221 | SO CAL Dance | dancing school | **hand-made building** |  | -3012, 916 |
@@ -291,7 +291,7 @@ How much a place is seen: the streets within 180 m of it, the big ones counting 
 | 254 | Discount Tire | tyres | **hand-made building** |  | -2029, 680 |
 | 255 | (an optometrist) | optometrist | **hand-made building** |  | -634, 522 |
 | 256 | Walgreens | chemist | **hand-made building** |  | -582, 333 |
-| 257 | Ewing Outdoor Supply | building materials | by the system | new clothes | -2833, 1068 |
+| 257 | Ewing Outdoor Supply | building materials | **hand-made building** |  | -2833, 1068 |
 | 258 | Kohl's | department store | **hand-made building** |  | -1285, 2387 |
 | 259 | Phenix Salon Suites Poway | hairdresser | **hand-made building** |  | -652, 521 |
 | 260 | Massage Lux | massage | **hand-made building** |  | -2989, 902 |
@@ -302,11 +302,11 @@ How much a place is seen: the streets within 180 m of it, the big ones counting 
 | 265 | cupCAKES a la Yola | bakery | **hand-made building** |  | -721, 498 |
 | 266 | Ortho Mattress | bed | by the system | new clothes | -2525, -2357 |
 | 267 | Jersey Mike's Subs | fast food | by the system | eat | -2357, 2940 |
-| 268 | Dollar Tree | variety store | by the system | new clothes | -2631, 1023 |
-| 269 | Kumeyaay Ipai Interpretive Center | museum | by the system | coffee | -1862, 658 |
+| 268 | Dollar Tree | variety store | **hand-made building** |  | -2631, 1023 |
+| 269 | Kumeyaay Ipai Interpretive Center | museum | **hand-made building** |  | -1862, 658 |
 | 270 | Heaven Salon | hairdresser | **hand-made building** |  | -2978, 896 |
 | 271 | A C & D Pump Services Inc | pump repair | by the system | work, deliveries | 1127, 151 |
-| 272 | 369 Ramen. Poke. Chinese. | restaurant | by the system | eat | -2607, 1003 |
+| 272 | 369 Ramen. Poke. Chinese. | restaurant | **hand-made building** |  | -2607, 1003 |
 | 273 | Abraxas Continuation High School | school | by the system | help out | -2444, -1608 |
 | 274 | Tahkrai Thai | restaurant | by the system | eat | -2396, 2926 |
 | 275 | Trader Joe's | supermarket | **hand-made building** |  | -28, 234 |
@@ -320,7 +320,7 @@ How much a place is seen: the streets within 180 m of it, the big ones counting 
 | 283 | Round Table Pizza | restaurant | **hand-made building** |  | -333, 312 |
 | 284 | Daycole's Flooring | flooring | **hand-made building** |  | -2968, 891 |
 | 285 | Xtend Barre | fitness centre | by the system | work out | -2404, 2900 |
-| 286 | (animal boarding, in a house) | animal boarding | not yet | drawn as a house |  |
+| 286 | (animal boarding, in a house) | animal boarding | **hand-made building** |  |  |
 | 287 | Invictus | dojo | **hand-made building** |  | -2905, 915 |
 | 288 | Harbor Freight Tools | hardware | **hand-made building** |  | -441, 238 |
 | 289 | Fish Delights | supermarket | **hand-made building** |  | -2963, 889 |
@@ -331,15 +331,15 @@ How much a place is seen: the streets within 180 m of it, the big ones counting 
 | 294 | Ferguson Waterworks (Poway) | trade | by the system | work an hour, have your car seen to, deliveries | -664, 2919 |
 | 295 | (a physiotherapist) | physiotherapist | **hand-made building** |  | -2909, 904 |
 | 296 | Board & Brew | fast food | **hand-made building** |  | -367, 499 |
-| 297 | Mount Olive Lutheran Preschool | school | opens as something else | its building opens as church | 1081, 179 |
+| 297 | Mount Olive Lutheran Preschool | school | **hand-made building** |  | 1081, 179 |
 | 298 | Family Life Christian Fellowship Church | place of worship | by the system | light a candle, sit a while | -2599, 69 |
 | 299 | Wells Fargo | bank | by the system | bank your money | -2519, -2235 |
 | 300 | iLoveKickboxing.com | fitness centre | **hand-made building** |  | -2541, 930 |
 | 301 | My Gym | indoor play | **hand-made building** |  | -2951, 884 |
 | 302 | Christian Life Assembly | place of worship | by the system | light a candle, sit a while | 850, -1931 |
-| 303 | Smart & Final | supermarket | by the system | buy food | -2676, 1026 |
+| 303 | Smart & Final | supermarket | **hand-made building** |  | -2676, 1026 |
 | 304 | Chevron | fuel | **hand-made building** |  | -2532, 867 |
-| 305 | Chevron | fuel | by the system | buy food | -2387, 2839 |
+| 305 | Chevron | fuel | by the system | fill up the car, buy food | -2387, 2839 |
 | 306 | Better Buzz Coffee Roasters | cafe | **hand-made building** |  | -2158, 683 |
 | 307 | ExtraMile | convenience | by the system | buy food | -2396, 2809 |
 | 308 | Sport Clips | hairdresser | **hand-made building** |  | -291, 538 |
@@ -355,16 +355,16 @@ How much a place is seen: the streets within 180 m of it, the big ones counting 
 | 318 | The Habit Burger Grill | fast food | **hand-made building** |  | -367, 513 |
 | 319 | Subway | fast food | **hand-made building** |  | -2139, 589 |
 | 320 | Pina Smoothies | fast food | **hand-made building** |  | -2138, 545 |
-| 321 | Lavender M Spa | massage | by the system | rest | -2739, 1015 |
-| 322 | (an upholsterer) | upholsterer | by the system | work an hour, have your car seen to, deliveries | -2735, 1014 |
-| 323 | Poway Fashion Hair | hairdresser | by the system | change your looks | -2717, 1013 |
-| 324 | (a tailor) | tailor | by the system | change your jacket | -2722, 1013 |
+| 321 | Lavender M Spa | massage | **hand-made building** |  | -2739, 1015 |
+| 322 | (an upholsterer) | upholsterer | **hand-made building** |  | -2735, 1014 |
+| 323 | Poway Fashion Hair | hairdresser | **hand-made building** |  | -2717, 1013 |
+| 324 | (a tailor) | tailor | **hand-made building** |  | -2722, 1013 |
 | 325 | (an insurance) | insurance | opens as something else | its building opens as classroom | -2623, 87 |
-| 326 | Distiller's Outlet | alcohol | by the system | buy a drink | -2707, 1012 |
+| 326 | Distiller's Outlet | alcohol | **hand-made building** |  | -2707, 1012 |
 | 327 | (a kindergarten) | kindergarten | **hand-made building** |  | -2933, 876 |
 | 328 | Five Star Automotive Service Center | car repair | by the system | work an hour, have your car seen to, deliveries | -2616, 3 |
 | 329 | Hair Salon | hairdresser | **hand-made building** |  | -335, 289 |
-| 330 | Sushi Lounge | restaurant | by the system | eat | -2124, 662 |
+| 330 | Sushi Lounge | restaurant | **hand-made building** |  | -2124, 662 |
 | 331 | (a physiotherapist) | physiotherapist | **hand-made building** |  | -2548, 806 |
 | 332 | The Coffee Bean & Tea Leaf | cafe | **hand-made building** |  | -2865, 898 |
 | 333 | 1st Choice Pharmacy | pharmacy | **hand-made building** |  | -2549, 841 |
@@ -379,11 +379,11 @@ How much a place is seen: the streets within 180 m of it, the big ones counting 
 | 342 | (a watchmaker) | watchmaker | **hand-made building** |  | -335, 283 |
 | 343 | Ike's Love and Sandwiches | fast food | by the system | eat | -2435, -2295 |
 | 344 | Poway Nails and Spa | beauty | **hand-made building** |  | -335, 281 |
-| 345 | Studio Mani | beauty | by the system | change your looks | -2749, 971 |
+| 345 | Studio Mani | beauty | **hand-made building** |  | -2749, 971 |
 | 346 | 7-Eleven | convenience | by the system | buy food | -2614, -196 |
 | 347 | Valley Elementary School | school | by the system | help out | -1058, 690 |
-| 348 | Mount Olive Lutheran Church | place of worship | by the system | light a candle, sit a while | 1046, 198 |
-| 349 | (a dentist) | dentist | by the system | get patched up | -2750, 966 |
+| 348 | Mount Olive Lutheran Church | place of worship | **hand-made building** |  | 1046, 198 |
+| 349 | (a dentist) | dentist | **hand-made building** |  | -2750, 966 |
 | 350 | ALDI | supermarket | **hand-made building** |  | -408, 235 |
 | 351 | Ultra Fuel | convenience | **hand-made building** |  | -2611, 942 |
 | 352 | Antonio's Auto Care | car repair | **hand-made building** |  | -2621, 942 |
@@ -405,7 +405,7 @@ How much a place is seen: the streets within 180 m of it, the big ones counting 
 | 368 | (a tax advisor) | tax advisor | **hand-made building** |  | -351, 269 |
 | 369 | Cell Phone Repair | electronics repair | **hand-made building** |  | -364, 269 |
 | 370 | Starbucks | cafe | **hand-made building** |  | -389, 558 |
-| 371 | Gurudwara San Diego | place of worship | by the system | light a candle, sit a while | -2881, 1157 |
+| 371 | Gurudwara San Diego | place of worship | **hand-made building** |  | -2881, 1157 |
 | 372 | HomeGoods | houseware | **hand-made building** |  | 7, 225 |
 | 373 | U.S. Bank | bank | **hand-made building** |  | -2819, 883 |
 | 374 | Starbread | bakery | **hand-made building** |  | -2846, 855 |
@@ -446,7 +446,7 @@ How much a place is seen: the streets within 180 m of it, the big ones counting 
 | 409 | Painted Rock Elementary School | school | by the system | help out | -280, -6176 |
 | 410 | Burn Boot Camp | fitness centre | by the system | work out | -2380, -2191 |
 | 411 | Costco | wholesale | **hand-made building** |  | 194, 2537 |
-| 412 | Poway Community Swim Center | sports centre | by the system | work out | -1315, 741 |
+| 412 | Poway Community Swim Center | sports centre | **hand-made building** |  | -1315, 741 |
 | 413 | Twin Peaks Middle School | school | by the system | help out | 487, -2127 |
 | 414 | Villa Capri | restaurant | by the system | eat | -2380, -2202 |
 | 415 | Chaparral Elementary School | school | by the system | help out | -1484, -7075 |
@@ -510,8 +510,8 @@ How much a place is seen: the streets within 180 m of it, the big ones counting 
 | 45 | Stitch Veterinary Urgent Care and Surgery | veterinary | by the system | get patched up | -5833, 2725 |
 | 46 | 7-Eleven | convenience | **hand-made building** |  | -5093, -1933 |
 | 47 | Prime Smoke & Vape | tobacco | **hand-made building** |  | -3970, -6086 |
-| 48 | 76 | fuel | by the system | buy food | -4370, -7090 |
-| 49 | Chevron | fuel | by the system | buy food | -4437, -7029 |
+| 48 | 76 | fuel | by the system | fill up the car | -4370, -7090 |
+| 49 | Chevron | fuel | by the system | fill up the car, buy food | -4437, -7029 |
 | 50 | Cotijas Taco Shop | fast food | by the system | eat | -3727, -7141 |
 | 51 | (a tailor) | tailor | by the system | change your jacket | -3741, -7113 |
 | 52 | (a tax advisor) | tax advisor | by the system | work, deliveries | -3743, -7108 |
@@ -535,7 +535,7 @@ How much a place is seen: the streets within 180 m of it, the big ones counting 
 | 70 | Conways Irish Pub | bar | **hand-made building** |  | -4462, -1934 |
 | 71 | Stir Fresh Mongolian Grill | restaurant | by the system | eat | -3736, -7241 |
 | 72 | The Nail Lounge & Spa | beauty | **hand-made building** |  | -5319, -311 |
-| 73 | Arco | fuel | by the system | buy food | -5734, 1316 |
+| 73 | Arco | fuel | by the system | fill up the car, buy food | -5734, 1316 |
 | 74 | Sombrero Mexican Food | fast food | **hand-made building** |  | -4471, -1935 |
 | 75 | SalonCentric | hairdresser supply | **hand-made building** |  | -5042, -699 |
 | 76 | Sesame Donuts | fast food | **hand-made building** |  | -4480, -1935 |
@@ -909,7 +909,7 @@ How much a place is seen: the streets within 180 m of it, the big ones counting 
 | 444 | Ellen Browning Scripps (EBS) Elementary School | school | not yet | no building there | -4404, 3316 |
 | 445 | The Home Depot | doityourself | **hand-made building** |  | -3718, -2750 |
 | 446 | RB Shoe Repair | shoe repair | **hand-made building** |  | -3677, -6351 |
-| 447 | Morning Creek Elementary School | school | by the system | help out | -5653, 772 |
+| 447 | Morning Creek Elementary School | school | **hand-made building** |  | -5653, 772 |
 | 448 | (a dentist) | dentist | by the system | get patched up | -3916, -6680 |
 | 449 | The Golf Bar | bar | **hand-made building** |  | -3618, -6388 |
 | 450 | Compa Coffee Roasters | coffee | by the system | eat | -3851, -7015 |
@@ -991,7 +991,7 @@ How much a place is seen: the streets within 180 m of it, the big ones counting 
 | 526 | (a dentist) | dentist | by the system | get patched up | -3540, -6800 |
 | 527 | Strands Salon | hairdresser | by the system | change your looks | -3553, -6799 |
 | 528 | Division of the State Architect | government | **hand-made building** |  | -5561, -5969 |
-| 529 | Creekside Elementary School | school | by the system | help out | -3916, 1773 |
+| 529 | Creekside Elementary School | school | **hand-made building** |  | -3916, 1773 |
 | 530 | Seven Spears | dojo | by the system | take a class | -3547, -6800 |
 | 531 | At Home | department store | **hand-made building** |  | -3987, -2748 |
 | 532 | Rancho Bernardo Inn | hotel | by the system | sleep | -2952, -7875 |
@@ -1002,7 +1002,7 @@ How much a place is seen: the streets within 180 m of it, the big ones counting 
 | 537 | F.Y. eyes | shop | **hand-made building** |  | -3975, -2666 |
 | 538 | Marshalls | department store | **hand-made building** |  | -4167, -2354 |
 | 539 | Dick's Sporting Goods | sports | **hand-made building** |  | -4279, -2334 |
-| 540 | Rancho Bernardo Self Storage | storage rental | **hand-made building** |  | -5696, -5777 |
+| 540 | (storage rental, in a house) | storage rental | **hand-made building** |  |  |
 | 541 | Gymnasium | sports hall | **hand-made building** |  | -2813, -4103 |
 | 542 | (an alternative) | alternative | **hand-made building** |  | -3982, -2668 |
 | 543 | Ross | department store | **hand-made building** |  | -4112, -2407 |
