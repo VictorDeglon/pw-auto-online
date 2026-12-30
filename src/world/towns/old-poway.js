@@ -31,7 +31,7 @@ import { beds } from './old-poway/beds.js';
 import { atLibrary, atCityHall, atSheriff, atFire } from './old-poway/people.js';
 import { west, westB, westLot, yard, station, teller, village, town, star, bucks, auto } from './old-poway/roadside.js';
 import { motorWorks, cottages } from './old-poway/midnorth.js'; import { fellowship, chapel, cornerHall } from './old-poway/midchurch.js'; import * as SIDE from './old-poway/sidechurch.js'; import * as WEND from './old-poway/roadwest.js'; import * as WMID from './old-poway/roadmid.js'; import * as BEND from './old-poway/roadbend.js'; import * as VILL from './old-poway/roadvillage.js'; import * as CORE from './old-poway/roadcore.js'; import * as EAST from './old-poway/roadeast.js'; import * as END from './old-poway/roadend.js'; import * as CREEK from './old-poway/roadcreek.js'; import * as NORTH from './old-poway/roadnorth.js';
-import { skip, look, plan, plants, CLEAR, STAND, LOTS, oldTown } from './old-poway/rules.js';
+import { skip, look, plan, plants, CLEAR, STAND, LOTS, oldTown, SPOTS } from './old-poway/rules.js';
 import { field, totLot, dogPark, southWalks } from './old-poway/ballparks.js';
 import { playground, picnic, hoops, parkWalks, parkWells } from './old-poway/parkgrounds.js';
 import { creekCourt, creekGate, creekBeds, creekCorner } from './old-poway/plaza.js';
@@ -91,9 +91,10 @@ const together = (id, x, z, ids) => ({ id: id + '-all', x, z, r: 900, build(C) {
 // the houses between: the first tracts north of the shops (1957 to 1968), the streets behind Poway Road (1960 to 1978), the west end's (1964 to 1982). Not the old town's cottages, nor anything on ground built on by hand
 const on = (q, x, z) => { let c = false; for (let i = 0, n = q.length, j = n - 2; i < n; j = i, i += 2) if (q[i + 1] > z !== q[j + 1] > z && x < (q[j] - q[i]) * (z - q[i + 1]) / (q[j + 1] - q[i + 1]) + q[i]) c = !c; return c; };
 const HOUSES = houseTown({ span: (x, z) => x < -900 ? [1964, 1982] : z < -100 ? [1957, 1968] : [1960, 1978], mine: (x, z) => !oldTown(x, z) && !MAIN.onMain(x, z) && !STAND.some(q => on(q, x, z)) });
+const AREA = [[-900, -1700, 600, -100], [-3200, -600, -900, 1000], [-900, -100, 1000, 1200]];
 export default {
   id: 'old-poway', ...HOUSES,
-  boxes: [[-900, -1700, 600, -100], [-3200, -600, -900, 1000], [-900, -100, 1000, 1200], ...MAIN.BOXES],
+  boxes: [...AREA, ...SPOTS.filter(s => !AREA.some(b => s[0] >= b[0] && s[2] < b[2] && s[1] >= b[1] && s[3] < b[3])), ...MAIN.BOXES],
   regions: ['old-poway', 'town-center', 'civic-center'],
   look: (o, S) => MAIN.onMain(o.x, o.z) ? undefined : look(o, S), plan: (P, o, S) => MAIN.onMain(o.x, o.z) ? P : plan(P, o, S), skip: (f, x, z) => MAIN.skip(f, x, z) || skip(f, x, z),
   plants: (add, U) => { plants(add, U); MAIN.plants(add); }, paint,
