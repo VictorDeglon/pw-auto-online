@@ -1,7 +1,7 @@
 // The trees of Poway Road's shopping centres, off the aerial: every dark crown over about four metres, west to east. [kind, x, z, half its width, 1: it stands in a planter in the car park (roadwest.js planters() draws that)]
 // (kinds after the city's manual for this road: plane, sweetgum, fern pine, crape myrtle; along the creek what grows by itself: oak, arroyo willow, gum, cottonwood)
-import { NIGHT_TREES, HILL_TREES } from './nightland.js'; import { PARISH_TREES } from './parishland.js';
-export const ROADTREES = [...NIGHT_TREES, ...HILL_TREES, ...PARISH_TREES,
+import { NIGHT_TREES, HILL_TREES } from './nightland.js'; import { PARISH_TREES } from './parishland.js'; import { MID_TREES, ELE_TREES } from './schoolland.js';
+export const ROADTREES = [...NIGHT_TREES, ...HILL_TREES, ...PARISH_TREES, ...MID_TREES, ...ELE_TREES,
   // Pomerado and Twin Peaks: in the islands at the ends of the big store's rows (twinpeaks.js PEAKISLES draws those)
   ['pistache', -2490.3, -2248.3, 2.6, 1], ['crape', -2460.4, -2275.6, 2.1, 1], ['pistache', -2488.6, -2221.7, 2.8, 1], ['camphor', -2486.7, -2201.2, 3, 1], ['pistache', -2427.3, -2256.3, 2.6, 1], ['crape', -2477.1, -2183.6, 2.1, 1], ['pistache', -2413.6, -2242.2, 2.8, 1], ['camphor', -2463.8, -2169.2, 3, 1], ['pistache', -2450.5, -2154.5, 2.6, 1],
   // the temple: beside its court, over the lane, along the creek behind the car park
