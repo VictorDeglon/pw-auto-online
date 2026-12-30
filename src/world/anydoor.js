@@ -23,7 +23,7 @@ const DOORS = {
 // what stands behind it: the trade, its door, the biggest room (m), how high at most
 const FOOD = ['cafe', 'burger', 'pizza', 'mexican', 'sandwich', 'asian'], SHOPS = ['retail', 'market', 'liquor', 'cleaners', 'barber', 'salon', 'phone', 'pets', 'retail'];
 const R = (trade, door, W, D, H = 3.6, min = [3, 3.6]) => ({ trade, door, W, D, H, min });
-const byTrade = (t, h) => t === 'food' ? R(FOOD[h % FOOD.length], 'glass', 11, 14) : t === 'bank' ? R('bank', 'glass', 12, 13) : t === 'fuel' ? R('market', 'glass', 13, 11) : t === 'clinic' ? R('clinic', 'glass', 11, 13) : t === 'office' ? R('office', 'glass', 10, 13, 3.0) : t === 'church' ? R('church', 'pair', 13, 24, 6.5, [5, 7])
+const byTrade = (t, h) => t === 'food' ? R(FOOD[h % FOOD.length], 'glass', 11, 14) : t === 'bank' ? R('bank', 'glass', 12, 13) : t === 'fuel' ? R('station', 'glass', 13, 9) : t === 'clinic' ? R('clinic', 'glass', 11, 13) : t === 'office' ? R('office', 'glass', 10, 13, 3.0) : t === 'church' ? R('church', 'pair', 13, 24, 6.5, [5, 7])
   : t === 'school' ? R('classroom', 'steel', 10, 9, 3.2, [5, 5]) : t === 'hotel' ? R('lobby', 'glass', 14, 12) : t === 'gym' ? R('fitness', 'glass', 15, 18, 4.2) : t === 'works' ? R('works', 'steel', 16, 18, 5.6, [4, 5]) : t === 'fire' || t === 'civic' ? R('counter', 'glass', 12, 12) : null;
 // what the map says is in it (stands.js): the trade there's most of
 const mapped = (f, big) => { const t = mainStand(f, big); return t ? roomOf(t, big) : null; };

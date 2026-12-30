@@ -22,6 +22,8 @@ export const TILL = {
   cleaners: [new_('A clean jacket off the rail', 40, 'Different coat, different person.')], phone: [new_('A prepaid phone', 60, 'New number. Nobody can trace the old one.')], retail: [new_('A new jacket and a hat', 85, 'Different clothes, different person.'), buy('A candy bar by the till', 2, 5)],
   heritage: [{ label: 'Put $10 in the box for the garden', cost: 10, once: 'day', rep: 1, buy: { hp: 5, pep: 0, say: 'They thank you twice.' } }, buy('A bag of wildflower seed', 4, 4, 0, 'Poppies, sage and buckwheat, from the hill outside.'), { label: 'Help on the garden path', once: 'day', wait: 8, rep: 2, pay: [30, 40] }],
   museum: [buy('A postcard of the old store', 2, 5, 0, 'You put it in your pocket.'), { label: 'Put $20 in the box for the roof', cost: 20, once: 'day', rep: 1, buy: { hp: 5, pep: 0, say: 'They thank you twice.' } }],
+  station: [buy('A hot dog off the rollers', 4, 14), buy('A big coffee', 3, 8, 240), DRINK, buy('Donuts, two for one', 3, 16)],
+  playhouse: [buy('A glass of red', 8, 10), buy('Coffee and a lemon bar', 7, 18, 240), buy('Popcorn', 3, 12)],
   pets: [{ label: 'Hold a puppy', once: 'day', wait: 2, buy: { hp: 8, pep: 0, say: 'It licked your chin.' } }], office: [{ label: 'Ask if they have anything to deliver', job: true }, { label: 'Help out for an hour', once: 'day', wait: 10, pay: [55, 80] }],
 };
 export const SPOT = {
@@ -37,9 +39,10 @@ export const SPOT = {
   dance: { name: 'The studio desk', acts: [{ label: 'A first lesson', cost: 20, wait: 8, buy: { hp: 20, pep: 700, say: 'Slow, quick, quick.' } }, new_('Hire something to dance in', 45, 'You look like somebody else.')] },
   langar: { name: 'The kitchen', acts: [{ label: 'Sit down and eat', wait: 5, buy: { hp: 60, pep: 0, say: 'Lentils, rice, warm bread. Nobody asks you for anything.' } }, { label: 'Help with the dishes', once: 'day', wait: 8, rep: 2, buy: { hp: 5, pep: 0, say: 'Somebody hands you a towel, and then a sweet.' } }] }, sit: { name: 'The hall', acts: [{ label: 'Sit a while', wait: 6, buy: { hp: 40, pep: 0, say: 'It\'s quiet in here.' } }] },
   fridge: { name: 'The fridge', acts: [{ label: 'Help yourself', once: 'day', wait: 2, theft: true, buy: { hp: 25, pep: 0, say: 'Somebody\'s leftovers.' } }] }, drawers: { name: 'The drawers', acts: [{ label: 'Go through them', once: 'day', wait: 4, loot: true }] },
+  seats: { name: 'The ticket desk', acts: [{ label: 'A seat for the second act', cost: 18, once: 'day', wait: 8, rep: 1, buy: { hp: 40, pep: 0, say: 'You laughed until your ribs hurt.' } }] }, bow: { name: 'The stage', acts: [{ label: 'Take a bow', once: 'day', wait: 3, buy: { hp: 5, pep: 0, say: 'Somebody in row C claps.' } }] },
   coffee: { name: 'The coffee table', acts: [buy('Coffee in a paper cup', 1, 6, 240)] }, rummage: { name: 'The shelves', acts: [{ label: 'Look through it', once: 'day', wait: 4, loot: true }] }, plant: { name: 'The benches', acts: [{ label: 'Pick what\'s ripe', once: 'day', wait: 3, buy: { hp: 15, pep: 0 } }] },
 };
-const HOURS = { church: [6, 21], classroom: [7, 17], works: [6, 18], counter: [8, 17], museum: [9, 17], heritage: [9, 17], hall: [8, 22], office: [8, 18] }; // the rest are never shut, or a shop with its own hours
+const HOURS = { church: [6, 21], classroom: [7, 17], works: [6, 18], counter: [8, 17], museum: [9, 17], heritage: [9, 17], hall: [8, 22], playhouse: [12, 23], office: [8, 18] }; // the rest are never shut, or a shop with its own hours
 const STAFFED = /^(work|civic|teach)$/; // (these need somebody there)
 const n0 = n => Math.round(n).toLocaleString('en-US'), val = (v, s) => typeof v === 'function' ? v(s) : v, rand = (a, b) => a + Math.random() * (b - a);
 const LOOT = [['A coffee can with some bills in it', 18, 60], ['A socket set somebody will miss', 25, 45], ['Loose change', 2, 9], ['An old watch', 30, 90], ['Nothing but spiders', 0, 0]];
