@@ -303,7 +303,7 @@ def lived_in(L, reg, nb, front, edge, room, put, occ, keep, T, hang, H, doors, i
             wall(i, 'clean', few(2600)); about(i, 'cart', few(1300), ('bench2', 'belt', 'carts'), (.35, 1.0), int(rg.integers(0, 3))); about(i, 'wet', few(2600), ('fountain', 'vend', 'coffeecart'), (.7, 1.4))
         elif k == 'gate': rg.random() < .6 and about(i, 'pram', 1, ('bench2', 'bench'), (.3, .8), int(rg.integers(0, 3))); rg.random() < .55 and about(i, 'cart', 1, ('bench2', 'col', 'charge'), (.3, 1.0), int(rg.integers(0, 3))); rg.random() < .5 and wall(i, 'wheel', 1)
         elif k in ('shop', 'food', 'dine'): rg.random() < (.45 if k != 'dine' else 1) and wall(i, 'boxes', 1 if k != 'dine' else 2, .1, int(rg.integers(0, 3))); k == 'dine' and about(i, 'wet', 2, ('table', 'table4'), (.6, 1.3))
-        elif k == 'wc': rg.random() < .5 and about(i, 'wet', 1, ('sink', 'stall'), (.6, 1.2))
+        elif k == 'wc': rg.random() < .5 and wall(i, 'wet', 1)   # (in the middle of the aisle nobody got past it)
     for i in big[:2]:                                                        # one ladder under an open ceiling
         S = [q for q in items if q[0] == 'col' and room[i].contains(Point(q[1], q[2]))]; rg.shuffle(S)
         for q in S:

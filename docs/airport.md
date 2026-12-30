@@ -180,7 +180,7 @@ three levels of detail each, their shading baked in.
 
 Nothing here is new. Floors are dull where people walk and stained where they eat (`trod_t1/t2.webp`: routes from door to door and what stands near, worked out from the plan), scuffed by heels and
 wheels, their slabs, carpet squares and ceiling tiles not quite alike; walls are marked by carts up to the hip and by hands above. It stays calm: stains, dust and marks, no flaking.
-People leave bags, coats, papers and cups on the seats beside them, trays and crumbs on the tables, napkins round the bins. There are luggage trolleys, wheelchairs, strollers, cleaners' carts,
+At the gates what stands on the floor is hand luggage, close to a seat: backpacks, totes, cabin cases, now and then a guitar or a pet in its crate; surfboards and golf bags are handed in downstairs. People leave bags, coats, papers and cups on the seats beside them, trays and crumbs on the tables, napkins round the bins. There are luggage trolleys, wheelchairs, strollers, cleaners' carts,
 wet-floor signs, deliveries, a ceiling being mended behind cones, machines with a note on them. Walls carry large pictures, posters, notice boards, old photographs and extinguishers, all invented here.
 Cars have dripped oil in their stalls.
 
@@ -206,7 +206,7 @@ Cars have dripped oil in their stalls.
 - `node tools/world/airport/flights.mjs [HOURS]`, about 20 s: hours of traffic; nothing may jump, sink, turn on the spot or come too near a parked aircraft.
 - `node tools/world/airport/check.mjs --faces ['^(t1|curb1|gates1)']`, under a minute a part: no two faces in one plane.
 - `node tools/world/airport/boardcheck.mjs`, about 30 s: boards every aircraft that is in as its captain, taxies it along the lights and takes off, with the game's own flying; flies once as a passenger and steals one; drives a tug with the game's own driving.
-- `node tools/world/airport/hookcheck.mjs`, three seconds: the shared files' questions are answered only at the airport; nothing changes elsewhere.
+- `node tools/world/airport/hookcheck.mjs`, three seconds: the shared files' questions are answered only at the airport; nothing changes elsewhere. No house of the map's stands in a terminal, on a curb or on the field, and the ground where nothing grows is cut along the map's 2 km tiles (`src/nature/landcover.js` goes by an outline's first point).
 - `node tools/world/airport/tradecheck.mjs`, a few seconds: buys everything at every counter, sits in every seat and gets up again, tries every machine.
 - `node tools/world/airport/guardcheck.mjs`, half a minute: plays security at each checkpoint: ticket, tray, arch, crew's entrance, throws seen and unseen, the chase.
 - `node tools/world/airport/ridecheck.mjs [t1|t2]`, half a minute: ten minutes at each curb with other traffic: cars meet nobody and nothing, people get in and out, nobody walks through anything.

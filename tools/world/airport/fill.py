@@ -45,7 +45,8 @@ def clear_ways(reg, occ, segs, rg, goals, k=.25):
 def fill(rg, L, T, reg, room, items, occ, keep, runs, near, put, near_, gate, SIZE, segs, land, doors, ends, nb):
     K = {k: v[3] for k, v in SIZE.items() if len(v) > 3}; got = {}; ct, st = (math.cos(-.2793), -math.sin(-.2793)) if T == 't1' else (1., 0.); ang = math.atan2(-st, ct) if T == 't1' else 0.
     pick = lambda q: q[int(rg.integers(0, len(q)))]; kind = lambda k: int(rg.integers(0, K.get(k, 1))); note = lambda k: got.__setitem__(k, got.get(k, 0) + 1); inroom = lambda i, k: [q for q in items if q[0] in k and room[i].contains(Point(q[1], q[2]))]
-    LEFT = ['backpack', 'tote', 'duffel', 'laptopbag', 'shopbag', 'petcrate', 'guitar', 'hikepack', 'case', 'cabincase', 'strollerfold', 'dutybag', 'hatbox', 'oldcase', 'coolbox', 'golfbag', 'surfbag', 'backpack', 'shopbag', 'case']
+    HAND = ['backpack'] * 5 + ['tote'] * 4 + ['cabincase'] * 4 + ['laptopbag'] * 3 + ['shopbag'] * 3 + ['duffel', 'duffel', 'dutybag', 'dutybag']   # what goes into a cabin; surfboards, golf bags and big cases were handed in downstairs
+    LEFT = HAND + ['petcrate', 'guitar', 'hikepack', 'strollerfold', 'hatbox']   # (now and then)
     H = math.pi / 2; seen = {}; n0 = len(keep); cur_w = lambda q: q['order'][-1] if q.get('order') else ''
     def far(k, p, r): return all(math.hypot(p[0] - q[0], p[1] - q[1]) > r for q in seen.get(k, ()))
     def one(k, x, z, a, i, pad=.12, v=None, apart=0, inn=0):
@@ -76,7 +77,7 @@ def fill(rg, L, T, reg, room, items, occ, keep, runs, near, put, near_, gate, SI
             if ok >= n or not P: break
             q = pick(P); w, d = SIZE[q[0]][:2]; e = pick((0, 0, 1, 3)) if k in LEFT else int(rg.integers(0, 4));   # (a bag stands before its owner's seat or beside it, not behind)
             r = (w if e % 2 else d) / 2 + max(SIZE[k][:2]) / 2 + float(rg.uniform(*dist)); a = q[3] + e * math.pi / 2; s = float(rg.uniform(-.4, .4)) * (d if e % 2 else w)
-            p = (q[1] + math.sin(a) * r + math.cos(a) * s, q[2] + math.cos(a) * r - math.sin(a) * s); ok += one(k, *p, q[3] + H * int(rg.integers(0, 4)) + float(rg.normal(0, .12)) if turn is None else q[3] + turn, i, pad, v)
+            p = (q[1] + math.sin(a) * r + math.cos(a) * s, q[2] + math.cos(a) * r - math.sin(a) * s); ok += one(k, *p, q[3] + H * int(rg.integers(0, 4)) * (k not in LEFT) + float(rg.normal(0, .12)) if turn is None else q[3] + turn, i, pad, v)
         return ok
     def box_(x, z, a, w, d):
         from shapely.geometry import Polygon
@@ -217,8 +218,8 @@ def fill(rg, L, T, reg, room, items, occ, keep, runs, near, put, near_, gate, SI
                 cx, cz = q[1], q[2]; e = nearest_points(rim(room[i]), Point(cx, cz))[0]; m = math.atan2(cx - e.x, cz - e.y); t_ = H * round((m - q[3]) / H) + q[3] + H; no = int(round(cx * ct + cz * -st) / 11) + int(round(cx * st + cz * ct) / 11)
                 for f_, w in zip((0, math.pi), (('binround', 'sanitizer'), ('pot', 'pot'), ('posterstand', 'binround'), ('pot', 'leaflets'))[no % 4]): a = t_ + f_; o = .45 + SIZE[w][1] / 2; one(w, cx + math.sin(a) * o, cz + math.cos(a) * o, a, i, .0, N)
         elif k == 'gate':
-            wall(i, 'binround', 1); wall(i, 'pot', 2, 5); wall(i, 'poster', 2, 4); wall(i, 'extbox', 1, 14); row(i, 'rocker', 2, .35, apart=14); by(i, 'sizer', 1, ('desk',), (.15, .6), 0.); by(i, 'queuepair', 1, ('desk',), (.7, 1.2), H); wall(i, 'viewer', 1); by(i, pick(LEFT), few(26), ('bench2', 'bench'), (.02, .3))
-            for _ in range(few(20)): by(i, pick(LEFT), 1, ('bench2', 'bench'), (.02, .35))
+            wall(i, 'binround', 1); wall(i, 'pot', 2, 5); wall(i, 'poster', 2, 4); wall(i, 'extbox', 1, 14); row(i, 'rocker', 2, .35, apart=14); by(i, 'sizer', 1, ('desk',), (.15, .6), 0.); by(i, 'queuepair', 1, ('desk',), (.7, 1.2), H); wall(i, 'viewer', 1)
+            for _ in range(few(11)): by(i, pick(LEFT), 1, ('bench2', 'bench'), (.02, .12))
             wall(i, pick(('coffeevend', 'chargepole', 'umbrellas', 'curvebench')), 1, 1.6)
         elif k == 'wait': wall(i, 'magrack', 1); wall(i, 'pot', 2, 4); wall(i, 'coffeevend', 1); wall(i, 'bookswap', 1); by(i, 'sidetable', 4, ('armchair',), (.05, .2))
         elif k == 'dine':
@@ -230,7 +231,7 @@ def fill(rg, L, T, reg, room, items, occ, keep, runs, near, put, near_, gate, SI
                     t = ((q[0] - u[0]) / dd, (q[1] - u[1]) / dd); m = (-t[1], t[0])
                     for n_ in range(int((dd - 1) / 2.0)):
                         if n_ % 3 < 2: one('planterscreen', u[0] + t[0] * (1.5 + n_ * 2.0) + m[0] * .5, u[1] + t[1] * (1.5 + n_ * 2.0) + m[1] * .5, math.atan2(*m), i, .02)
-            for _ in range(few(70)): by(i, pick(LEFT), 1, ('table', 'table4'), (.0, .3))
+            for _ in range(few(70)): by(i, pick(HAND), 1, ('table', 'table4'), (.0, .12))
         elif k == 'terrace':
             for q in ('planterscreen', 'viewer', 'binround', 'pot', 'rocker', 'pot', 'planterscreen', 'viewer'): wall(i, q, 1 + few(300), 4)
             by(i, 'petrelief', 1, ('table', 'table4', 'armchair'), (1.4, 3.), 0.)
@@ -238,7 +239,7 @@ def fill(rg, L, T, reg, room, items, occ, keep, runs, near, put, near_, gate, SI
         elif k == 'wc': wall(i, 'towels', 2, 2); wall(i, 'dryer', 3, 1.4); wall(i, 'babytable', 1, 9, .6); wall(i, 'binpedal', 1, 2, .5); rg.random() < .4 and wall(i, 'mopbucket', 1, 9, .55)
         elif k == 'lounge':
             for q, n in (('aquarium', 1), ('piano', 1), ('winerack', 1), ('coffeevend', 1), ('magrack', 1), ('pot', 4), ('floorlamp', 3), ('sofa3', 2), ('leathersofa', 2), ('loungechair', 4), ('shipcase', 1), ('bronze', 1), ('bookswap', 1), ('chaise', 1)): wall(i, q, n, 2.4)
-            by(i, 'sidetable', 5, ('armchair', 'sofa3'), (.05, .2)); by(i, 'floorlamp', 2, ('armchair',), (.1, .3)); by(i, pick(LEFT), 3, ('armchair',), (.05, .3))
+            by(i, 'sidetable', 5, ('armchair', 'sofa3'), (.05, .2)); by(i, 'floorlamp', 2, ('armchair',), (.1, .3)); [by(i, pick(HAND), 1, ('armchair',), (.02, .1)) for _ in range(3)]
         elif k == 'food':
             for q in rg.permutation(['fridge', 'bakery', 'gelato', 'winerack', 'coolshelf', 'pot', 'binround', 'highchair', 'pretzel', 'urns_'])[:5]: q in SIZE and wall(i, str(q), 1)
             by(i, 'chalkboard', 1, ('fcount',), (1.2, 2.2), 0.); by(i, 'condiments', 1, ('fcount', 'table'), (.6, 1.8), 0.)
