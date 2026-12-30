@@ -18,7 +18,7 @@
 //    into the ground at the edge of the ring instead of dithering them away.
 // Beyond the brush radius the wild shrubs are real plants (src/nature/wild.js, impostors far off: src/nature/vegetation.js).
 import { pause } from '../pause.js';
-import { HOLE_U, HOLE_GLSL, TURF_GLSL, BLADES_ON } from './ground.js';
+import { HOLE_U, HOLE_GLSL, HOME_U, HOME_GLSL, TURF_GLSL, BLADES_ON } from './ground.js';
 import { PAINT_U, PAINT_GLSL } from './paint.js';
 import { keptAt, lawnYard } from './kept.js';
 import { PRESS_U, PRESS_GLSL } from './press.js';
@@ -363,7 +363,7 @@ const VS_BODY = /* glsl */`
   float thin = uKind > 2.5 ? 1.0 - smoothstep(uR * 0.5, uR, dist) * 0.5 : uKind < 0.5 || uKind > 1.5 ? mix(1.0, uBig > 1.5 ? 0.6 : 0.35, smoothstep(uBig > 1.5 ? uR0 : uR * 0.3, uR, dist)) : 1.0;
 #endif
   float keep = dens * thin - h3;
-  if (keep <= 0.0 || poolHole(wp, 1.6) > 0.5) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); return; } // nothing grows in a pool or on its deck
+  if (keep <= 0.0 || poolHole(wp, 1.6) > 0.5 || homeHole(wp, 0.08) > 0.5) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); return; } // nothing grows in a pool or on its deck, nor on the floor of a house that's open to walk into (the cover map isn't fine enough for its walls)
   float mow = kept > 0.5 ? 1.0 : mowAt(wp); if (mow <= 0.0) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); return; } // a drive, a walk, a porch's steps
   float unmown = 0.0; if (dist < 34.0) for (int k = 0; k < 12; k++) { vec4 t = uTrunk[k]; if (t.z <= 0.0) break; float d = distance(wp, t.xy) + (h4 - 0.5) * 0.25; // round a trunk: bare or littered, and a rim the mower can't reach
     keep -= (1.0 - smoothstep(t.z * 1.05, max(t.w, t.z * 1.05 + 0.1), d)) * (t.w > t.z * 1.3 ? 1.0 : 0.35); unmown = max(unmown, (1.0 - kept) * (1.0 - smoothstep(0.12, 0.45, abs(d - max(t.w, t.z + 0.1))))); }
@@ -488,9 +488,9 @@ const CEN = '#ifdef BLADES\n#define CEN centroid\n#else\n#define CEN\n#endif\n';
 function patch(mat, U, kind, blades) {
   if (blades) mat.defines = blades > 1 ? { BLADES: '', FLOWERS: '' } : { BLADES: '' };
   mat.onBeforeCompile = sh => {
-    Object.assign(sh.uniforms, U, HOLE_U, PAINT_U, PRESS_U); sh.uniforms.uKind = { value: kind };
+    Object.assign(sh.uniforms, U, HOLE_U, HOME_U, PAINT_U, PRESS_U); sh.uniforms.uKind = { value: kind };
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\n' + (blades ? 'attribute vec3 aHead;\n' : '') + CEN + HOLE_GLSL + PAINT_GLSL + PRESS_GLSL + TURF_GLSL + VS_HEAD)
+      .replace('#include <common>', '#include <common>\n' + (blades ? 'attribute vec3 aHead;\n' : '') + CEN + HOLE_GLSL + HOME_GLSL + PAINT_GLSL + PRESS_GLSL + TURF_GLSL + VS_HEAD)
       .replace('#include <beginnormal_vertex>', kind !== 1
         ? 'vec3 objectNormal = normalize(vec3(0.0, 1.0, 0.0) + 0.18 * normal);' // lit like the ground it grows from
         : 'vec3 objectNormal = normalize(vec3(position.x, position.y - 0.35, position.z) + vec3(0.0, 0.4, 0.0));')

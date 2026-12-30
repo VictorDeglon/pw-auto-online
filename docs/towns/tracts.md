@@ -198,12 +198,31 @@ instanced and thinned with distance.
 
 No photograph, scan or model was added for these zones: every surface is one of the game's own.
 
+Two houses in some 3,400 (one in the north, one in Twin Peaks) have a wing nobody can get into: it hangs on the rest by a neck a metre wide.
+
+### On a yard the shared planner made
+
+### What you bump into
+
+The walls people and cars meet are the map's outline, whoever draws the house; indoors, the plan's own walls. What stands outside that outline is listed by `drawHouse` in `H.stands` (a chimney's breast, the piers of an arched porch, a brick planter, a room added at the back) and made solid by `src/world/homes` when
+somebody first comes within 40 m. Thin posts of porches and patio covers let you through.
+
+A stair or a sofa must never shut a room off. `footing()` in `src/world/homes/plan.js` asks whether a body 35 cm round still gets from every door of a room to every other; the furniture asks it for each piece, and since 30 December the stair does too when it picks its place (8 houses in Poway and 14 in the planned towns had a flight whose rail closed the way round a corner; one in Sabre Springs has no place for a stair now and keeps its upper floor shut). The lamp by a front door hangs on bare wall, never over the narrow light beside it.
+
+### What the first pictures of the insides showed (30 December)
+
+- **Rain pipes.** `pipes()` in `house.js`: a pipe stands at the wall's corner and ends on the ground, or on the lower roof under it. It keeps clear of windows, doors, garage doors and lamps, else it goes to the other end of the gutter or is left out. Before that one house in six had a pipe standing in its garage or a room (upper gutters went straight down through the floor below). House numbers keep clear of the pipes (`H.pipes`).
+- **Grass on the floor.** The cover map is too coarse for a house's walls. The tufts ask `homeHole()` (`src/nature/ground.js`), which knows the floors of the houses open to walk into, and stay out.
+- **Lamps.** Switched off, a shade is cloth or milk glass lit by the room, not black (`roommat.js`). `burn()` in `homes/life.js` sets a room's lamps and what is left without them: moonlight at night, plain daylight by day. Whose lamps light you is asked by the floor you are on, not by the height of the eye: at 1.65 m that used to count as upstairs, and at night you stood in a lit room as a black shape. `homerun.mjs` checks it.
+
 ## Checks
 
 ```
 node tools/towns/tracts/housesoft.mjs --stats --zone twin --every 4     # houses planned and drawn, triangles, bad numbers
 node tools/towns/tracts/housesoft.mjs --out DIR --type ranch,hip --view front name     # look at types (also --far, --mods open,cooler)
 node tools/towns/tracts/alike.mjs [twin|roll|gard|old|west|road|espola]  # neighbours alike, what the lots hold; draws every seventh whole; --find lists the houses that fit
+node tools/towns/tracts/fitted.mjs westwood [--every 3]                # a planned town's houses on the yards they have: how many fit, roofs and outline beside the shared builder's
+node tools/world/homerun.mjs ZONE|planned:PLACE x,z 5                    # round five houses from outside, then in and through every room (LOCKS=1: break in)
 node tools/towns/blocksoft.mjs --at=X,Z,70 --asked tools/towns/tracts/asked.mjs --out DIR name=1,6,15,3,15.5     # a real block, no browser
 node tools/towns/blocksoft.mjs --scans ...the same...                    # with the real scans, plants, street things, painted ground, soft shadows; no browser; daylight only
 node tools/towns/placeshot.mjs tracts/PLACE --out DIR name:px,py,pz,tx,ty,tz,hour      # a park, a school ground, a sign the same way
