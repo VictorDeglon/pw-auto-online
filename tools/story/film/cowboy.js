@@ -4,6 +4,7 @@
 //   fit(A)                        once for the person src/story/intro.js made of him: where the front of his brim is
 import { softhair } from './softhair.js';
 const NAME = 'Outlaw_Cowboy';
+export const SOLE = 0.022; // his boots' soles lie this far under where he stands
 export const everyone = (THREE, page, H) => page.keep.humans ||= H.loadHumans({ player: NAME, crowd: false }).then(() => cowboy(THREE, H)).then(() => true); // (the street: whoever needs people first)
 export async function cowboy(THREE, H, url = 'build/film2/cowboy.glb') {
   const M = H.HUMANS.manifest, P0 = H.HUMANS.proto; if (P0.get(NAME) && P0.get(NAME).film) return true; const there = await fetch(url.replace(/^\/?/, '/'), { method: 'HEAD' }).then(r => r.ok).catch(() => false) || await fetch(url).then(r => r.ok).catch(() => false); if (!there) { console.log('the film\'s cowboy is not here:', url); return false; }
