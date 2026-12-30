@@ -15,8 +15,12 @@ What was wrong, why, and whether it is fixed. Places are x, z in the game's metr
 | -4600, 1876 (Springbrook Drive's bridge) | the bank at the deck's end is bare earth, nothing grows there | graded strips carry no plants | open, small |
 | -3924, -5366 | two streets 7 m apart, one 1.1 m higher: the walk slopes 36 degrees where you stand on it level (feet 80 cm in the air) | their walks overlap; the height changes owner in one step | open: needs `surfaceAt` |
 | -5028, -953; 3030, -3879; 1507, -1093; 1530, -1092 | near-upright bank between two streets close together | the same | open: needs `surfaceAt` |
-| -4308, -6319; -5685, -7109 | at the end of a service drive you stand on its shoulder, nothing is drawn there (up to 90 cm) | the shoulder is counted round a street's end, drawn only along it | open |
+| -4308, -6319; -5685, -7109 | at the tip of a service drive on a steep bank three spots a hand wide where nothing is drawn under you; along the drive's bend the asphalt is up to 19 cm under your feet | the drive's middle and its two edges are straight between its points, the ground you stand on is not | open, small |
 | -4080, -6856 | the freeway's dirt median lies up to 40 cm over the edge of the carriageway beside it | the two sides stand at different heights and the median reaches 1.5 m over the lower one | open, rare (32 of 829,000 spots) |
 | -642, 1975 | a path 90 cm over a bank | a path under a bridge's end | open, small |
 | -4236, -5422 | freeway asphalt drawn up to 22 cm under your feet for a few metres | two carriageways of the junction overlap at different heights | open |
+| 1631, -1551 and 31 more cul-de-sacs, nine of them turned right round | the walk ran across the street's mouth, and a hole stood open at the other side of the circle | the opening was put straight behind the street's end, not where the street comes in | fixed (`roadends.js` `in`), measured |
+| -4751, 3047; -3351, 3181; 287, -6991 and 23 more | a few metres of walk missing on one side of a street that bends into its circle | both sides were cut back by the same length | fixed (`roadends.js` `side`), measured |
+| -2388, 2838; -4369, -7090; -4432, -7014; -5738, 1315 | petrol stations with a shop and no pumps | the roof's outline was there, nothing said it was a roof over pumps | fixed (`bldgen.js` `PUMPS`), not seen |
+| -4332, -4321 | asphalt up to 14 cm over your feet where a small ring road touches a cul-de-sac | two levels meet inside one circle | open, small |
 | 6884, 3206; -4828, 3205; -1040, -8067 | a step in the ground near the map's edge (4.6 m, and less) | not yet known | open |
