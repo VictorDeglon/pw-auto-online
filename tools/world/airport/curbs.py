@@ -42,6 +42,10 @@ r1 = lambda g: [round(v, 2) for x, z in g.exterior.coords[:-1] for v in (x, z)];
 pads = [[r1(FENCE), None]] + [[r1(q.simplify(.05)), LV[t][0]] for t, g in (('t1', U([T1, F1])), ('t2', U([T2, F2]))) for q in parts(g.buffer(.3, join_style='mitre').buffer(-.3, join_style='mitre'))]
 # the garages' ground floors: level with the streets at their doors, the land comes to them flush; the footpaths mapped into them end at a doorway in the wall
 GL = {'t1': 5.35, 't2': 6.4, 'rental': 6.2}; pads += [[r1(g), GL[t], 1] for t, g in GARS.items()]
+for q in grades:   # a lane into a garage ends at its floor (the ramps over it had pushed one six metres down, and the land with it)
+    for i, x, z in ((0, *q['k'][:2]), (-1, *q['k'][2:4])):
+        for t, g in GARS.items():
+            if g.distance(Point(x, z)) < 8 and GL[t] - q['h'][i] > 1.2: n = len(q['h']) - 1; b = q['h'][-1 - i]; q['h'] = [round(b + (GL[t] - CURB - b) * (1 - k / n if i == 0 else k / n), 2) for k in range(n + 1)]; print('a lane up to the garage', t, 'at', round(x), round(z))
 def doors(g):
     D = []
     for l in (LineString(p) for p in [e['p'] for e in RD.tiles() if e['t'] == 6] + RD.copies(kind=6) if len(p) > 1):
