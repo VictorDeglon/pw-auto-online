@@ -823,6 +823,11 @@ What happens to people who are shot, run over or blown up. Adults only: nobody u
   2.9 m in from it the way is always clear. Alleys hold skips, sacks and crates along their walls, never in the middle: cars hide there.
 - What you would bump into is solid, and nothing else is. Nothing solid stands in a lane, a parking lane or a way in (`node tools/games/hidetest.mjs`).
 - Small things are drawn only near you, at 0.6 of the distance on the light settings; behind it all the buildings stay.
+- Every building can be entered and climbed: between its shops is a front door under a lit metal canopy, with the building's name over it, a hall, an elevator and a door out onto the roof. There are four
+  halls (`lobby.js`: cast stone with walnut and quartz, brick with green tiles, white with oak and concrete, and a narrow one), kept clean: light wear on the walls, none of it peeling. From across the street a hall
+  is painted on the glass; the real one is built when you come near (at most two stand at a time, `ways.js`).
+- Roofs (`roofs.js`) are flat grey felt in laid sheets behind a parapet, with machines, vents and tanks. People use them: boards with an old sofa and a table under strings of lamps, beds of herbs and small lemon trees,
+  solar panels, what workmen left, a painted H on the tallest. A strip from the elevator's door is always clear, and nobody walks off by accident: the parapet is solid. (`node tools/games/rooftest.mjs`)
 
 ### Kirkham Raceway's tracks (`src/games/tarmac.js`, `land.js`, `trackside.js`, `pits.js`)
 
