@@ -11,7 +11,7 @@ The names are the map's (OpenStreetMap, © its contributors, ODbL); the game's o
 
 | | Places | By hand | A hand-made building | By the system | As something else | Not yet |
 |---|---|---|---|---|---|---|
-| Inside the city of Poway | 423 | 8 | 296 | 112 | 2 | 5 |
+| Inside the city of Poway | 423 | 9 | 295 | 112 | 2 | 5 |
 | Round it | 567 | 0 | 382 | 158 | 11 | 16 |
 
 198 more are outdoors (parks, courses, parking, memorials) and not listed.
@@ -26,7 +26,7 @@ The names are the map's (OpenStreetMap, © its contributors, ODbL); the game's o
 | apartment buildings | 953 | 194 | 758 |
 | sheds | 719 | 23 | 654 |
 | terraces | 389 | 40 | the towns' own work (`src/world/homes`) |
-| canopies | 218 | 23 | open anyway |
+| canopies | 218 | 24 | open anyway |
 | parking decks | 7 | 5 | open anyway |
 
 ## Inside the city, the most seen first
@@ -269,7 +269,7 @@ How much a place is seen: the streets within 180 m of it, the big ones counting 
 | 232 | Bongiorno's New York Pizza | restaurant | **hand-made building** |  | -658, 328 |
 | 233 | Ramada | hotel | **hand-made building** |  | -2442, 813 |
 | 234 | Cully's Restaurant | restaurant | **hand-made building** |  | -741, 298 |
-| 235 | Poway Performing Arts Theatre | theatre | **hand-made building** |  | -754, 296 |
+| 235 | Poway Performing Arts Theatre | theatre | **by hand** | lobby with its bar, a house of 96 seats, stage, dressing room, dock; the look after photographs, the layout guessed | -754, 296 |
 | 236 | Mobil | fuel | by the system | fill up the car | -2514, -2428 |
 | 237 | A New Twist | hairdresser | **hand-made building** |  | -735, 298 |
 | 238 | (ice cream, in a house) | ice cream | not yet | drawn as a house |  |
