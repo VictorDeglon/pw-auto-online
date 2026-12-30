@@ -507,8 +507,8 @@ export async function createPower(THREE, scene, o) {
   const S = [...mapped.supports, ...streets.supports], off = mapped.supports.length;
   const SP = [...mapped.spans, ...streets.spans.map(([a, b, g]) => [a + off, b + off, g])];
   for (let i = 0; i < S.length; i++) { const s = S[i]; s.id = i; s.y = null; s.m = null; s.scale = s.scale || (s.dist ? 0.96 + ((i * 7919) % 100) / 1000 : 1); s.lean = s.dist || s.type === 'S' ? [((i * 104729) % 200 - 100) / 100 * 0.012, ((i * 1299709) % 200 - 100) / 100 * 0.012] : [0, 0]; }
-  // a guy's anchor is 7.2 m from its pole: none where that is a street, a walk, a wall or a tree
-  if (o.blocked) for (const s of S) if (s.type === 'D' || s.type === 'A') { const r = 7.2 * s.scale, c = Math.cos(s.yaw) * r, n = Math.sin(s.yaw) * r, ax = s.x + (s.type === 'D' ? n : c), az = s.z + (s.type === 'D' ? c : -n); if (inside(ax, az) && o.blocked(ax, az, 0.1)) s.type += 'N'; }
+  // a guy's anchor is 7.2 m from its pole, on the pole's own level: none where that is a street, a walk, a wall or a tree, or where the hill falls away (its rod hung in the air) or climbs over it
+  if (o.blocked) for (const s of S) if (s.type === 'D' || s.type === 'A') { const r = 7.2 * s.scale, c = Math.cos(s.yaw) * r, n = Math.sin(s.yaw) * r, ax = s.x + (s.type === 'D' ? n : c), az = s.z + (s.type === 'D' ? c : -n); if (!inside(ax, az)) continue; const up = !o.heightReady || o.heightReady(ax, az) ? heightAt(ax, az) - heightAt(s.x, s.z) : 0; if (o.blocked(ax, az, 0.1) || up < -0.35 || up > 1.2) s.type += 'N'; }
   // service drops from the transformer poles to the nearest houses
   const drops = [];
   if (o.houseNear) for (const s of streets.supports) if (s.type === 'X') for (const hp of o.houseNear(s.x, s.z, 42, 3)) drops.push([s.id, hp]);

@@ -296,12 +296,12 @@ export class RoadSurface {
   // where the lanes happened to end. From such a piece on to the street it leads to, round the outside of the junction, and the return is laid between the two streets that really meet there.
   _farCorners(missed, LEGS, key, posAt, cut) {
     const roads = this.roads, had = new Set(), rest = P => P.sg > 0 ? P.L - P.s : P.s; let n = 0;
-    const on = (P, turn, via) => { for (let h = 0; h < 4 && rest(P) < 14; h++) { via.push(P.i); const p = roads[P.i][3], k = P.sg > 0 ? p.length - 2 : 0, L = LEGS.get(key(p[k], p[k + 1])); if (!L) return null; const j = L.findIndex(q => q.i === P.i && q.sg === -P.sg); if (j < 0 || L.length < 2) return null; P = L[(j - turn + L.length) % L.length]; if (via.includes(P.i)) return null; } return P; };
-    for (const [A0, B0, x, z, R0] of missed) { const via = [], A = on(A0, 1, via), B = A && on(B0, -1, via); if (!A || !B || A.i === B.i || !via.length || via.includes(A.i) || via.includes(B.i)) continue; const id = A.i + ',' + A.sg + ',' + B.i + ',' + B.sg; if (had.has(id)) continue;
+    const on = (P, turn, via, at) => { for (let h = 0; h < 4 && rest(P) < 14; h++) { via.push(P.i); const p = roads[P.i][3], k = P.sg > 0 ? p.length - 2 : 0; at.push([p[k], p[k + 1]]); const L = LEGS.get(key(p[k], p[k + 1])); if (!L) return null; const j = L.findIndex(q => q.i === P.i && q.sg === -P.sg); if (j < 0 || L.length < 2) return null; P = L[(j - turn + L.length) % L.length]; if (via.includes(P.i)) return null; } return P; };
+    for (const [A0, B0, x, z, R0] of missed) { const via = [], a = [], b = [], A = on(A0, 1, via, a), B = A && on(B0, -1, via, b); if (!A || !B || A.i === B.i || !via.length || via.includes(A.i) || via.includes(B.i)) continue; const id = A.i + ',' + A.sg + ',' + B.i + ',' + B.sg; if (had.has(id)) continue;
       let T = null, R = R0; for (const r of [Math.min(R0, 9), 5, 10, 14, 20, 3]) { /* (between two wide streets a tight one would begin before either does) */ T = this._tangentCorner(x, z, A, B, Math.min(12, rest(A) * 0.6), Math.min(12, rest(B) * 0.6), r, posAt); if (T) { R = r; break; } } if (!T || hyp(T.qx - x, T.qz - z) > 30 || hyp(T.cx - x, T.cz - z) > 45) continue; had.add(id);
       const cs = []; for (const [P, sP] of [[A, T.sA], [B, T.sB]]) { const o = [0, 0]; posAt(P.i, P.s, o); const tx = P.dx * P.sg, tz = P.dz * P.sg, side = (T.cx - o[0]) * -tz + (T.cz - o[1]) * tx > 0 ? '1' : '-1'; cs.push([P.i, side, cut(P.i, side, P.sg > 0 ? P.s : P.s - sP, P.sg > 0 ? P.s + sP : P.s)]); }
       for (const i of via) { const p = roads[i][3], e = p.length - 2, side = (T.cx - p[0]) * -(p[e + 1] - p[1]) + (T.cz - p[1]) * (p[e] - p[0]) > 0 ? '1' : '-1'; cut(i, side, 0, this.len[i]); } // (no walk of its own along the piece in between)
-      const c = { x, z, cx: T.cx, cz: T.cz, R, qx: x, qz: z, ta: T.ta, tb: T.tb, town: !!(this.curb[A.i] && this.curb[B.i]), sw: Math.min(this.sw[A.i], this.sw[B.i]), ra: A.i, rb: B.i, th: T.th, cs, far: true }; this.corners.push(c); this.planRamp(c); n++; } // (its asphalt from the middle of the junction out: what lies between the two streets' ends is bare otherwise)
+      const c = { x, z, cx: T.cx, cz: T.cz, R, qx: x, qz: z, ta: T.ta, tb: T.tb, town: !!(this.curb[A.i] && this.curb[B.i]), sw: Math.min(this.sw[A.i], this.sw[B.i]), ra: A.i, rb: B.i, th: T.th, cs, in: [...a.reverse(), [x, z], ...b] }; this.corners.push(c); this.planRamp(c); n++; } // (in: from the one street's end to the other's along the pieces between: its asphalt reaches in to that line, or what lies between is bare)
     return n;
   }
   planJunctions() {
@@ -369,7 +369,7 @@ export class RoadSurface {
     }
     this.stubs = this._dropStubs(); this._rewalk(); this.crossed = this._planCross();
     const grid = this._cg = new Map(); // the corners by 16 m cell, for the height and asphalt queries
-    corners.forEach((c, n) => { const xs = [c.qx, c.ta[0], c.tb[0], c.cx], zs = [c.qz, c.ta[1], c.tb[1], c.cz]; if (c.ramp) for (const s of [1, -1]) { const a = c.R - c.ramp.L; xs.push(c.cx + c.ramp.ux * a - c.ramp.uz * s * 1.5); zs.push(c.cz + c.ramp.uz * a + c.ramp.ux * s * 1.5); }
+    corners.forEach((c, n) => { const xs = [c.qx, c.ta[0], c.tb[0], c.cx], zs = [c.qz, c.ta[1], c.tb[1], c.cz]; for (const q of c.in || []) { xs.push(q[0]); zs.push(q[1]); } if (c.ramp) for (const s of [1, -1]) { const a = c.R - c.ramp.L; xs.push(c.cx + c.ramp.ux * a - c.ramp.uz * s * 1.5); zs.push(c.cz + c.ramp.uz * a + c.ramp.ux * s * 1.5); }
       for (let gx = Math.floor(Math.min(...xs) / 16); gx <= Math.floor(Math.max(...xs) / 16); gx++) for (let gz = Math.floor(Math.min(...zs) / 16); gz <= Math.floor(Math.max(...zs) / 16); gz++) { const k = gx * 100003 + gz; let l = grid.get(k); if (!l) grid.set(k, l = []); l.push(n); } });
     this._ready = true; this._n8 = null; return corners.length;
   }
@@ -565,6 +565,7 @@ export class RoadSurface {
       const c = this.corners[n]; if ((x - c.cx) ** 2 + (z - c.cz) ** 2 <= (c.R - EDGE) ** 2) continue;
       const s1 = (c.ta[0] - c.qx) * (z - c.qz) - (c.ta[1] - c.qz) * (x - c.qx), s2 = (c.tb[0] - c.ta[0]) * (z - c.ta[1]) - (c.tb[1] - c.ta[1]) * (x - c.ta[0]), s3 = (c.qx - c.tb[0]) * (z - c.tb[1]) - (c.qz - c.tb[1]) * (x - c.tb[0]);
       if ((s1 >= 0 && s2 >= 0 && s3 >= 0) || (s1 <= 0 && s2 <= 0 && s3 <= 0)) return true;
+      if (c.in) { const P = [c.tb, c.ta, ...c.in]; let hit = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) if (P[i][1] > z !== P[j][1] > z && x < (P[j][0] - P[i][0]) * (z - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) hit = !hit; if (hit) return true; }
     }
     return false;
   }
