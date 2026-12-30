@@ -6,7 +6,7 @@
 import { skin as S, PAT } from './roommat.js';
 import { STEEL, CHROME, IRON, BLACK, DARK, WHITE, RUBBER, CARD, TAU } from './roomparts.js';
 const CORK = S('card', 0xb58a58, { bev: 0 }), OAK = S('oak', 0xb0895a), PAPER = S('card', 0xf1ede2, { bev: 0 }), TAPE = S('plastic', 0xd9cda4, { bev: 0 }), MASK = S('card', 0xd8c088, { bev: 0 }), PINS = [0xc23a2c, 0x2f5fa0, 0xe0b52e, 0x3f8f4a, 0xf2f0ea].map(c => S('plastic', c, { bev: 0 }));
-const SHOP = /market|liquor|pharmacy|pets|retail|phone/, FOOD = /pizza|burger|mexican|wings|sandwich|sweets|asian|indian|cafe/, STEP = 0.08;
+const SHOP = /market|station|liquor|pharmacy|pets|retail|phone/, FOOD = /pizza|burger|mexican|wings|sandwich|sweets|asian|indian|cafe/, STEP = 0.08;
 
 // which parts of the walls and the floor are taken
 function plan(K) {

@@ -15,7 +15,7 @@ export function leaf(K, kind, size, skin) {
 }
 
 export function age(K) {
-  const { M, W, D, H, r, at, box, lathe, tube, surf } = K, L = K.look, w = K.wear, door = K.door ?? W / 2, food = /pizza|burger|mexican|wings|sandwich|sweets|asian|indian|cafe|market|liquor|cleaners|pets/.test(K.b.cat || '');
+  const { M, W, D, H, r, at, box, lathe, tube, surf } = K, L = K.look, w = K.wear, door = K.door ?? W / 2, food = /pizza|burger|mexican|wings|sandwich|sweets|asian|indian|cafe|market|station|liquor|cleaners|pets/.test(K.b.cat || '');
   const clear = (x, z, m = 0.05) => x > m && x < W - m && z > m && z < D - m && !K.solids.some(s => x > s[0] - m && x < s[1] + m && z > s[2] - m && z < s[3] + m);
   // leaves: thick in the doorway, a few carried further in, the rest pushed into the front corners and along the walls
   for (let i = 0, n = Math.round((4 + w * 34) * (0.5 + r())); i < n; i++) { const q = r(); let x, z; if (q < 0.55) { z = 0.08 - Math.log(1 - r() * 0.97) * 0.55; x = door + (r() - 0.5) * (K.dw + z * 1.3); } else if (q < 0.85) { x = r() < 0.5 ? 0.05 + r() * r() * 0.5 : W - 0.05 - r() * r() * 0.5; z = 0.05 + r() * r() * 1.3; } else { x = r() < 0.5 ? 0.03 + r() * 0.09 : W - 0.03 - r() * 0.09; z = r() * D * 0.6; }

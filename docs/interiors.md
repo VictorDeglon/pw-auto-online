@@ -20,13 +20,13 @@ Matched against it on 29 December 2026: 884 named places in and round Poway, lai
 | Post office on Midland Road | `towns/old-poway` | shell, and a wrong one: a supermarket's tall front | **front, porch with its boxes, roof, belfry and court after photographs and the aerial; the customers' room, its place and windows true, what stands in it guessed** (29 December 2026) |
 | The museum in Old Poway Park | `towns/old-poway` | an ordinary shop's room | **the long room after a photograph: its roof, the old store and post office, the oak bench, the desks; the schoolroom, the gallery and what lies in the cases guessed** (29 December 2026) |
 | Dance hall in a court of shops on Poway Road | `towns/old-poway` | an ordinary shop's room | **a room made for it, all of it guessed; only the outline is real** (29 December 2026) |
-| The small theater on Poway Road | `anydoor.js` | a room the system works out | not made by hand yet |
+| The small theater on Poway Road | `towns/old-poway` | an ordinary hall behind a shop front | **lobby with its bar, a house of 96 seats, stage with a set on it, crossover, dressing room, dock: the look after published photographs, sizes and layout guessed** (29 December 2026) |
 
 ## Businesses
 
 On the map (in the game under the same name): restaurants 103 (72), fast food 89 (69), hairdressers and beauty 66 (55), cafes 33 (26), banks 28 (20), gas stations 23 (19), convenience 19 (13), supermarkets 17 (12).
 Missing from the game's list altogether: dentists 39, gyms 26, clinics 10, hotels 8, dance studios 6.
-Shops the map makes have a walk-in room fitted out for their trade (`src/world/interiors.js`), not for that particular shop. Gas stations' stores and offices are still to be checked.
+Shops the map makes have a walk-in room fitted out for their trade (`src/world/interiors.js`), not for that particular shop. Gas stations have a store of their own kind (below); offices are still to be checked.
 
 ## The library: what it was measured from
 
@@ -94,6 +94,27 @@ A near window of the shell (`P.win`) builds a little box of a room behind its pa
   are public. The outline is the game's building; where these stand, and the wing being theirs, is guessed.
 - The mural's six pictures, the boards' words, the signs and everything in the cases are made for the game. The society's name and sign are not copied.
 - `src/world/towns/old-poway/museumroom.js`. The building's middle door and windows give way to the room (its `boxes`), the wall between the long room and the wing is open in `green.js`.
+
+## The small theater: what it was measured from
+
+- **Its walls** are the shop's own: the third unit of the oak center, 17.45 m wide, the whole depth of the building behind it (about 24 m, off the map's outline), 5.2 m to the roof.
+- **The look** is from photographs the theater has published on its own pages (https://www.powpac.org/, https://www.powpac.org/plan-your-visit/) and in the local paper
+  (https://patch.com/california/poway/best-entertainment-venue-in-poway-powpac); looked at, not kept here: a black open roof with joists and a grid of pipes, lamps with leaves on them, a low dark stage, a room of
+  painted flats with a chair rail, doors, a yellow arch and a window, red seats, stepped black partitions, a big mirror in a black frame, a cream lobby with a jar on the counter.
+- **From its visitors' page**: snacks, coffee and wine in the lobby at the interval; here since 1996.
+- **Guessed**: how many seats (96, six rows of sixteen, 53 cm apart, rows 95 cm apart and 18 cm up), the stage's size and height (36 cm), where every room lies, everything on the set. The building's elevator isn't there. Its name, its plays and posters are ours.
+- `src/world/towns/old-poway/playhouse.js`, opened by `walkin.js` as any shop on the road. A fit there may leave `K.floors` ([[x0, x1, z0, z1, height]]: risers, a stage), a shop's entry may say how `high` its room is, and a look may be `bare` (nothing put about in it) with its own `cells` of light.
+- Check: `node --no-warnings tools/world/towns/ringinside.mjs '^live-oak$' --town old-poway --shop playhouse`; draw: `ringgl.mjs live-oak ... a@THE_LANTERN_PLAYHOUSE:...`.
+
+## Gas stations' stores: what they were measured from
+
+- **One plan**: a station's store in San Diego, 55 by 30 ft, drawn for the city's hearing HO-24-004 (2024), attachment 10
+  (https://www.sandiego.gov/sites/default/files/2024-02/HO-24-004%20604%20Dennery%20Road.pdf). From it: the cashier's station 9 ft 5 deep along a side wall with its back bar, candy under the counter and
+  tickets by the glass; a coffee island with ice cream at its end, 4 ft away; shelves with a rack at each end; nine cooler doors along the back, then hot food, rollers, donuts and fountain on one counter;
+  sandwiches, freezer, cash machine and drinks on the far wall; racks under the windows; aisles of 3 ft 6 to 4 ft 2.
+- **No plan or photograph of a station's store in Poway was found.** Every station in the game has this one kind, stretched to its own walls (9 to 18 m wide): more rows and lengths of shelves in a bigger one, no island in a small one.
+- **Guessed**: colours (three sets), heights, what is on the shelves. The goods and signs are ours.
+- `src/world/roomfuel.js` (trade `station`), used by `anydoor.js` for every station on the map and by eight stores along Poway Road.
 
 ## The camera in narrow places
 
