@@ -20,8 +20,8 @@ control. One owner runs it, whatever you picked: `src/arrival.js`.
 ## The film before the game
 
 `src/story/opening.js` plays it in the cover's place, every time, from its start: its first picture is the menu's own. The world is built
-behind it, and `src/arrival.js` waits for its story to be told (`cover.done()`, 14.35 s in) before step 5, so you have control inside
-fifteen seconds of the click. In detail:
+behind it, and `src/arrival.js` waits for its story to be told (`cover.done()`, 56.05 s in) before step 5, so you have control about
+fifty-seven seconds after the click. In detail:
 
 - **The world isn't ready yet:** the last picture, the town's sign, comes slowly nearer for as long as it takes. After 3.5 s it says what it's
   waiting for, with a **Back** button. You never see a half-built world.
@@ -29,11 +29,30 @@ fifteen seconds of the click. In detail:
   is. If it has to hold, the loading bar is at its foot. A server that asks for an account first keeps the plain loading screen.
 - **No film:** less motion asked for, a browser that can't play it, or a line too slow to have it within 2.5 s of the click: the plain cover.
 - **Sound:** the game's own goes down in 0.35 s and comes back over 2.2 s; the film's follows the volumes in Settings.
-- **The mouse** is taken on the click: fifteen seconds later the browser would want a fresh one. Letting go of it (Escape) is Back.
+- **The mouse** is taken on the click: a minute later the browser would want a fresh one. Letting go of it (Escape) is Back.
 - The files are `assets/film/opening-*`; the page fetches the one that fits the screen once the menu is there. They are made by
-  `tools/story/film` (the coast road in Node, the range in a page, `sound.py`, `join.sh`).
+  `tools/story/film` (the menu's picture taken apart by `plates.py` and `dome.py`, the coast road in Node, the range in a page, our song *Bad Investment* cut by `song.py`, `sound.py`, `join.sh`).
 
-`node tools/story/openingview.mjs --film assets/film/opening-1080.webm` tries all of this with the real arrival on a small page, half a minute.
+### Making the film again
+
+Everything is timed in beats of the song (`cut.js`: 138 a minute, 128 of them; the frames are numbered from beat 0, so parts can be made in any order and a run that is stopped goes on where it was).
+
+1. The menu's picture taken apart: `Z=2 python3 tools/story/film/plates.py build/film2/p2 SHARP.png` (`sharpen.py` makes the sharp one), then `python3 tools/story/film/dome.py build/film2/p2` (its sky, all the way round) and `behind.py MODEL build/film2/p2` (the town and the hills that its palms and its hill hide).
+2. The street: `node tools/story/film/coast.mjs --r 260 --out build/film2/final --w 1920 --h 1080 --do FILE`, with `chase.js {"film":"chase","fps":60,"from":0,"to":60,"sub":7}` and
+   `sign.js {"film":"sign","fps":60,"from":114,"to":136,"sub":7}` in FILE (about 4 GB at that size, one at a time; `mem.js` in FILE says what it holds, with COUNT=1 in front the chip too).
+   Beats 0 to 22 are one take (`start.js`): the picture alone to beat 4, then the same spot in the game, dressed as it was painted, comes through it from the painter's feet down the road until beat 8; the picture's sky, bay and town stay behind it.
+   From beat 31 on nobody is cut to: the money leads to the cowboy (`roadman.js`), an old pickup takes him along the coast on its tailgate (`people.js`, `tailgate.js`), and the look goes from him to whoever they pass and back.
+   Two places are changed where the lens sees one thing only: in the felt of his hat at 60 (`HATLENS`; the lot goes on with it in `arrive.js`), and in the paint of the sports car's door at 114 (`DOOR` in `sign.js`).
+3. The range and the lot: `node tools/story/film/film.mjs --lot --out build/film2/final --w 1920 --h 1080 --sub 7 film:range,60,60,114` (about 3 GB).
+4. The sound: `python3 tools/story/film/sound.py build/film/snd film.wav --steps chase.json range.json` (two minutes; the two files say when each boot comes down, and are written beside the frames). Together: `bash tools/story/film/join.sh assets/film/opening-1080.mp4 film.wav 60 DIR ...`, the same for `.webm` and with `SIZE=1280:720`. As shipped: `CRF=27 PRESET=slow` (34 MB), `CRF=46` for the `.webm` and `CRF=26 PRESET=slow` for the small one (20 MB); a page fetches one of them, once.
+
+What the film draws otherwise than the game: walls, curbs, road paint and guardrail without chipped edges or rust, the sun's shadows measured against the ground they fall on so they begin at the foot of what throws them (`clean.mjs`: `CUTS`, `SHADE`; the log's last line says which found their shader line), and past the first hundred metres of water a sea of its own that mirrors the painted sky as far as the horizon (`finish.js`).
+
+Models that are only in the film, not in the game or in this repo (fetch them again to film it again; `models.mjs` says where they go): *Dodge Charger 1968* by David_Holiday (CC BY 4.0), *Bell UH-1 Iroquois (Huey)* by helijah (Free Standard), *M240B* by unleasharun (CC BY), *CVC helmet* by prashantyadav8010 (CC BY); the road's grain, cracks and depth from ambientCG's Road009C, Asphalt022 and Asphalt026C (CC0). The pickup is the game's own 1968 C-10; its tailgate is sawn loose in the page.
+
+The first frame has to be the menu's picture, to the eye exactly: look at both before anything is shipped. Film one thing at a time: two on the same chip and the browser loses its graphics (`film.mjs` then stops with "failed"; start it again, what is done stays done).
+
+`node tools/story/openingview.mjs --film assets/film/opening-1080.webm` tries all of this with the real arrival on a small page, two minutes.
 
 What starts before the click: at the end of loading the page signs in and opens its connection; opening the server list
 starts the ground where an online game begins; pointing at a server warms up its room.
@@ -64,7 +83,7 @@ starts the ground where an online game begins; pointing at a server warms up its
 | The ground where you'll stand | 12 s, then 6 s for the front gates | the front gates, and a message |
 | Your own look | 2.5 s | in anyway; it's put on when it arrives |
 | The first frames | 2.5 s | in anyway |
-| The film before the game | its story is told at 14.35 s; 40 s at the very most | in anyway |
+| The film before the game | its story is told at 56 s; 62 s at the very most | in anyway |
 | Another player's look | 2.5 s | a stand-in until it's there |
 | Player counts in the list | 6 s | "The game server isn't answering. Trying again…" |
 | Leaving a room | none: it goes on in the background | |

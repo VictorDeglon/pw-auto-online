@@ -1,5 +1,12 @@
 // Car parks the map doesn't have, read off the aerial photograph (USGS, public domain) along its own driveways: [x, z, ...] world metres, each round what is paved. Buildings may stand inside: nobody parks in them (rules.js STAND).
-export const CARPARKS = [
+import { NIGHT_LOTS, NIGHT_APRONS, HILL_LOTS, HILL_APRONS } from './nightland.js'; import { PARISH_APRONS } from './parishland.js';
+export const CARPARKS = [...NIGHT_LOTS, ...HILL_LOTS,
+  // the corner of Pomerado and Twin Peaks, off the aerial: a double row between every two aisles of the big store's, one row along the curved shops,
+  [-2495.9, -2253, -2465.6, -2280.7, -2456.7, -2271, -2487.1, -2243.3], [-2495.5, -2229.1, -2443.4, -2275.9, -2432.7, -2264, -2484.8, -2217.2], [-2490.4, -2205.8, -2430, -2261.8, -2420.1, -2251.1, -2480.5, -2195.1], [-2480.8, -2188.2, -2416.8, -2247.3, -2407, -2236.2, -2470.7, -2177.4], [-2467.5, -2173.8, -2404.8, -2232.4, -2397.7, -2218.3, -2457.2, -2162.7], [-2454.3, -2159, -2398.8, -2211.5, -2402.6, -2190.9, -2445.8, -2150], [-2437, -2149.1, -2401.8, -2180.3, -2397.6, -2175.6, -2432.8, -2144.4],
+  // the round piece by the lights, the block along Pomerado Road (a row along its hedge, one at its north end, two in the middle), the two before the grill
+  [-2497, -2314.5, -2475, -2316.5, -2465, -2309, -2458, -2299, -2496, -2267], [-2532.8, -2263, -2532.8, -2313.8, -2526.5, -2313.8, -2526.5, -2263], [-2526.4, -2314.2, -2504, -2314.2, -2504, -2302.8, -2526.4, -2302.8], [-2522, -2300, -2502.6, -2300, -2502.6, -2286, -2522, -2286], [-2522, -2279.8, -2502.6, -2279.8, -2502.6, -2265.8, -2522, -2265.8], [-2531, -2186, -2505, -2186, -2493, -2192, -2466, -2160, -2481, -2145, -2491, -2154, -2493, -2137, -2531, -2137], [-2499, -2134, -2484.5, -2134, -2484.5, -2081, -2499, -2081],
+  // Twin Peaks and Espola: the double row between the two drives, the one along Espola Road
+  [1051.8, -1988, 1066.8, -1988, 1066.8, -1955, 1051.8, -1955], [1071, -1988, 1079.6, -1988, 1079.6, -1954.5, 1071, -1954.5],
   // the oil change's yard, the way round the sushi place, the temple's two
   [-511, 616.5, -487, 604, -480, 604, -463, 637, -466, 648, -484, 655, -500, 655, -503, 651, -512.5, 632], [-2122, 637, -2097, 659, -2094.5, 667.5, -2112.5, 662.5, -2116, 656.5, -2124.5, 647.5, -2135.5, 657.5, -2135.5, 670, -2141.5, 673, -2145, 661, -2141, 653.5],
   [-2909, 1141, -2886.5, 1121.8, -2866.2, 1126.5, -2866.2, 1178.5, -2872.3, 1178.5, -2872.3, 1134.5, -2890.3, 1134.5, -2890.3, 1142.5, -2895.1, 1142.5, -2895.1, 1150, -2905, 1150, -2905, 1144], [-2919, 1178.5, -2866.2, 1178.5, -2866.2, 1187, -2919, 1187],
@@ -47,7 +54,7 @@ export const CARPARKS = [
   // Midland Road's churches
   [-245, -196, -150, -196, -140, -188, -137, -172, -137, -158, -147, -152, -158, -157, -168, -172, -216, -172, -216, -126, -246, -126], [-38, -168, -22, -168, -22, -124, -40, -124], [-166, -358, -156, -358, -156, -322, -146, -318, -148, -296, -158, -296, -164, -318], [-202, -352, -182, -352, -182, -323, -202, -323]];
 // The strips between a row's walk and the first asphalt the map has before it (fire lanes, loading): paved too, but nobody parks there.
-export const APRONS = [
+export const APRONS = [...NIGHT_APRONS, ...HILL_APRONS, ...PARISH_APRONS,
   [-362, 532.6, -341.8, 532.6, -341.8, 536.15, -362, 536.15], // the creekside court's front, up to its curb
   [-408.6, 553.2, -400.4, 551.6, -393.3, 550.4, -384.6, 549.9, -375.2, 549.6, -364.5, 548.6, -360.2, 548, -361.6, 542.4, -385, 541.9, -393.4, 545.4, -400.5, 546.6], // the food court's forecourt, out to the bays
   [-2424.6, 918.4, -2419.1, 918.4, -2419.1, 938.6, -2424.6, 938.6], // the alley beside the pawn shop's row

@@ -14,6 +14,8 @@ import { TYPE } from '../../bldgen.js';
 import { CARPARKS, APRONS } from './carparks.js';
 import { DEALYARD } from './dealers.js';
 import ROADLOT from './roadlots.js'; // outlines of the map that are built on as they are
+import TRACED from './traced.js'; // and those it lacks
+import { NIGHT_MINE, HILL_MINE, NIGHT_STAND } from './nightland.js'; import { PARISH_MINE, PARISH_STAND } from './parishland.js';
 const box = (x0, x1, z0, z1) => [x0, z0, x1, z0, x1, z1, x0, z1];
 const turned = (cx, cz, t, x0, x1, z0, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]].flatMap(([x, z]) => [cx + x * Math.cos(t) + z * Math.sin(t), cz - x * Math.sin(t) + z * Math.cos(t)]);
 const front = (p, q, d, w = 2.2) => { const L = Math.hypot(q[0] - p[0], q[1] - p[1]), nx = -(q[1] - p[1]) / L, nz = (q[0] - p[0]) / L; return [p[0] + nx * w, p[1] + nz * w, q[0] + nx * w, q[1] + nz * w, q[0] - nx * d, q[1] - nz * d, p[0] - nx * d, p[1] - nz * d]; }; // a row of shops from p to q, d deep, with its walk
@@ -31,18 +33,21 @@ MINE.push([-491.3, -31.9], [-35.1, -90.4], [1046.9, 198.9], [1133.7, 479.2], [13
 MINE.push([-1592.2, 472.7, 1]); // an outline of the shopping centre that stood here before the flats of 6373 and 6374
 MINE.push([-1286.3, 583.5], [-1316.3, 739.6], [-1298.2, 736.7]); // the park's shelter (parkgrounds.js), the swim center's north building (swimcenter.js)
 MINE.push([-990.2, 404.6]); // the pavilion and the bus shelter before the library (librarygarden.js)
-for (const k in ROADLOT) MINE.push([...ROADLOT[k].mid, 1]);
+MINE.push(...NIGHT_MINE, ...HILL_MINE, ...PARISH_MINE); // the adult school, the church across from it, the parish on the hill behind (nightschool.js, morninghill.js, parish.js)
+const OPEN = new Set(['minifuel', 'fuelN', 'fuelE', 'fuelBend', 'fuelC', 'fuelM', 'fuelHill', 'sudsRoof', 'peakFuel', 'espFuel', 'peakShade', 'peakTunnel']); // roofs on posts and a tunnel: you drive in under them, so what the map has there is no wall
+for (const k in ROADLOT) MINE.push([...ROADLOT[k].mid, OPEN.has(k) ? 0 : 1]);
 // both ends of Poway Road run on past this town's boxes: there the ground under each building of mine is named mine by itself, or the map's own stays standing inside it (townSkips asks whose ground a building's middle is on)
 export const SPOTS = MINE.map(([x, z]) => [x - 1.5, z - 1.5, x + 1.5, z + 1.5]);
 export const skip = (flat, x, z) => { const m = MINE.find(m => Math.abs(m[0] - x) < 1.5 && Math.abs(m[1] - z) < 1.5); return m ? (m[2] ? 'solid' : true) : false; };
 
 // ---- what stands there: nobody parks in it, nothing grows through it
 export const STAND = [
+  ...NIGHT_STAND.map(q => box(...q)), ...PARISH_STAND,
   ...PLAZA_LAND, ...PARK_LAND, ...BALL_LAND,
   ...DEALYARD,
   box(-503, -481, -39, -25), box(-47.5, -27, -100.5, -62), box(1016.5, 1075.5, 187, 212), box(1121, 1155, 466, 487), box(1319, 1339.5, 436, 471), box(1339.5, 1369.5, 441.5, 466), // the side streets'
   box(-191, -146, -156, -114.5), box(-85, -41.5, -162, -144.5), box(-86.5, -46, -142, -124.5), box(-155, -127, -352, -326), // Midland Road's churches
-  ...Object.values(ROADLOT).map(l => l.poly.flat()), box(-2603.5, -2588, 861, 876.5), box(-2819, -2803, 859, 866),
+  ...Object.values(ROADLOT).map(l => l.poly.flat()), ...Object.values(TRACED).map(l => l.poly.flat()), box(-2603.5, -2588, 861, 876.5), box(-2819, -2803, 859, 866),
   ...[[-171.55, -1128.15, 11, 16], [-157, -1138, 11, 8], [-126.2, -1131.4, 3.6, 5.2], [-129.95, -1113.2, 7, 7.6], [-190.45, -1097.6, 6.4, 6.4]].map(([x, z, a, b]) => box(x - a, x + a, z - b, z + b)), box(-211, -164, -1071, -1054.5), box(-137, -115.5, -1092, -1057), box(-145, -120.5, -1187, -1159.5),
   box(-98, -64.5, -1016, -994), box(-98.8, -67, -993, -946.5), box(-101.8, -81.5, -934, -890.5), box(-70, -45.5, -940, -846), box(-97, -69, -1223, -1168), box(-90.5, -64, -1267.5, -1244), box(-83, -51, -1298.5, -1275.5), box(-90, -53, -1325, -1306), box(-169, -134, -1317.5, -1298.5),
   box(-1066, -962, 420, 469), box(-1083, -1037, 509, 555), box(-729, -688, 615, 697), box(-690, -650, 672, 702), box(-690, -673.5, 641, 704), box(-676, -667, 662, 673), box(-609, -555.6, 603, 657), turned(-1240, 680, -0.44506, -13.6, 70.6, -9, 58.6), turned(-1309, 764, 0.265, -36, 36, -24, 24), turned(-1272, 649, 0.26, -9.6, 9.6, -18.7, 18.7), turned(-1251.6, 643.6, 0.26, -9.6, 9.6, -18.7, 18.7),
