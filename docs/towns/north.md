@@ -157,3 +157,7 @@ Node. Its water was matched to "Mount Woodson Trail and Lake Poway 09.jpg" by me
 2. What the north asks of the shared files (`tools/towns/north/asked.mjs`, `requests.md` north 7): litter without red islands, leaves' texture level, wild park hillsides, far brush, edge wear, dirt on walls, cliffs off cleared ground.
 3. 31 squares of 250 m with nothing of the north's own: private service roads and single houses (`squares.mjs --bare 40`).
 4. The numbers: Lake Poway's dam 329,000 triangles and 56 draws with you on it, Ramona's 365,000 and 59, Julian's main street 504,000 and 154 round you. The street is over the budget.
+
+**Walked, 30 December.** `feelcheck.mjs --walk all --part i/12` walks every trail, dock, float, dam and bridge there and back with the page's own rules (feet 0.45 m up, stones stepped over) and says where you are held up, pushed aside or
+fall; `--walk x,z,x2,z2` one line, `PROBE=` the heights across it, `WHO='x,z'` what stands in the way by name. It stopped on the boat dock at the very spot the running game did, so it can be trusted. A stone 0.9 m wide and more moves
+out from a trail until you can walk past it (`aside` in `kit.js`). 117 lines, 36 km on foot, 30 December: nothing on the docks, dams and shore; left are stone steps of half a metre on four trails and one steep stair on Mount Woodson (4252, -5026) you step round.

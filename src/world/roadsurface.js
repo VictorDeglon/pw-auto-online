@@ -1280,6 +1280,9 @@ export class RoadSurface {
       F[ri] = f; }
     if (!f) return 1; let d = FLATTEN; for (let k = 0; k < f.length; k += 2) d = Math.min(d, Math.max(0, f[k] - s, s - f[k + 1])); return d >= FLATTEN ? 1 : ease(d / FLATTEN);
   }
+  // the decks road ri lies on while it is paved: its own, and one it runs on into at either end (for its last two metres the ground's raster is that deck's already, and no street has a height there); null: none
+  decks(ri) { const C = this._decks || (this._decks = new Map()); let l = C.get(ri); if (l !== undefined) return l; l = []; if (this.spans && this.dcells) { if (this.spans[ri]) l.push(ri);
+    for (const e of [0, 1]) { const c = this._cont(ri, e), j = c >> 1, sj = c < 0 ? null : this.spans[j]; if (sj && (c & 1 ? sj[sj.length - 1][1] >= this.len[j] - 1 : sj[0][0] <= 1)) l.push(j); } } C.set(ri, l = l.length ? l : null); return l; }
   _deckEnd(ri, end) {
     const L = this.len[ri], sp = this.spans[ri];
     if (sp && (end ? sp[sp.length - 1][1] >= L - 1 : sp[0][0] <= 1)) return true;

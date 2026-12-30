@@ -1563,9 +1563,9 @@ const faceN = (x, z, back, up) => { const l = Math.hypot(back, up) || 1; return 
 // into how many pieces an arc of `da` radians and radius R is drawn: no chord more than a centimetre off the round
 const arcN = (R, da) => Math.max(3, Math.ceil(Math.abs(da) / Math.min(0.35, Math.sqrt(0.08 / Math.max(0.2, R)))));
 let FAC = null; const FAC0 = [1, 1, STYLE.shed, 0]; // the facade of the wall being drawn (walls())
-let PAVE_DECK = -1, DECK_RS = null; const _pdq = {}; /* DECK_RS: an outer tile's road surface, when it is one of its roads */ // the road being paved when it has a bridge (buildLazy): its deck stretches lie on the deck
+let PAVE_DECK = -1, DECK_RS = null; const _pdq = {}; /* DECK_RS: an outer tile's road surface, when it is one of its roads */ // the road being paved when it has a bridge or runs on into one (buildLazy; roadsurface.js decks): it lies on the deck there
 function drapeAt(x, z) {
-  if (PAVE_DECK >= 0) { const q = DECK_RS ? OUTER.deckOf(DECK_RS, PAVE_DECK, x, z, _pdq) : ROADS.deckOf(PAVE_DECK, x, z, terrainAt, _pdq); if (q) return q.h; }
+  if (PAVE_DECK >= 0) for (const j of (DECK_RS || ROADS).decks(PAVE_DECK)) { const q = DECK_RS ? OUTER.deckOf(DECK_RS, j, x, z, _pdq) : ROADS.deckOf(j, x, z, terrainAt, _pdq); if (q) return q.h; }
   return MEMO_FOR !== null && CHUNK_SINK === MEMO_FOR ? drapeKept(x, z) : drape0(x, z);
 }
 function drape0(x, z) {
@@ -4229,7 +4229,7 @@ async function plantNature() {
       const S = createSkirts({ THREE, scene, veg: V, near: (sp, v) => skirtMaterial(THREE, NATURE.U, NATURE.lib.species.get(sp), v), ground: TX.ground, groundAt: standAt, open: (x, z) => !yardBlocked(x, z) && !(LAKE_LAND.dist(x, z) < 0.3),
         tended: (x, z) => { const c = C.at(x, z); return houseAt(x, z) >= 2 || (c && c[0] > 110) ? 1 : 0; }, month: clock.month, q: { low: 0.3, medium: 0.7 }[GFX.id] ?? 1 });
       NATURE.gc.shared.uTrunk.value = S.trunks; await warmLoose(S.warmSet()); NATURE.skirts = S;
-      if (GFX.id !== 'potato') NATURE.cliffs = createCliffField(THREE, { scene, bounds: PHOTO_R, ground: groundAt, sand: sandAt, ...cliffKit(), reach: LOD_NEAR, fine: (x, z) => offLimits(x, z, 45), // the steep ground's rock (src/world/cliffs.js), off the roads, walks, trails, houses and lots
+      if (GFX.id !== 'potato') NATURE.cliffs = createCliffField(THREE, { scene, bounds: PHOTO_R, ground: groundAt, deck: (x, z) => ROADS.lowestDeck(x, z, terrainAt), sand: sandAt, ...cliffKit(), reach: LOD_NEAR, fine: (x, z) => offLimits(x, z, 45), // the steep ground's rock (src/world/cliffs.js), off the roads, walks, trails, houses and lots
         clear: (x, z) => offLimits(x, z, 0.3) || TOWN_CLEAR.at(x, z) || inParkingLot(x, z) || (ROADS.onTrail && ROADS.onTrail(x, z, 0.4)) || LAKE_LAND.dist(x, z) < 0.5 || buildingsNear(x, z, 3).length ? 0 : offLimits(x, z, 1.4) ? 1 : offLimits(x, z, 3) ? 2 : 12 });
       const Q = {}, roadEdge = (x, z) => { if (!inCorePhoto(x, z)) return OUTER.ready ? OUTER.edgeAt(x, z) : null; const q = ROADS.query(x, z, Q); return q && ROADS.roads[q.road][1] <= 5 ? { d: q.d - ROADS.hw(q.road, q.s), t: ROADS.roads[q.road][1], curb: !!ROADS.curb[q.road], deck: !!(ROADS.spans && ROADS.spans[q.road] && ROADS.inSpan(q.road, q.s, 1)) } : null; };
       if (GRASS_Q > 0) { // clods, crumbs, stones, straw and gophers' mounds on the bare ground, all over the map (src/nature/earth.js)
@@ -4898,7 +4898,7 @@ const lazyQueue = []; let lazyJob = null;
 function* buildLazy(L) {
   const lc = newChunk(L.ch.cx, L.ch.cz), due = lazyDue, was = L.banks; BANKS.drop(L.newBanks); lc.banks = L.newBanks = BANKS.keep();
   CHUNK_SINK = MEMO_FOR = lc; builtKept.clear(); drapeKept.clear();
-  L.phase = 'roads'; for (const [t, w, p0, rd] of L.roads) { const dk = rd && rd.ri !== undefined && ROADS.spans && ROADS.spans[rd.ri] ? rd.ri : -1; PAVE_DECK = dk; // (set only while this road's own steps run)
+  L.phase = 'roads'; for (const [t, w, p0, rd] of L.roads) { const dk = rd && rd.ri !== undefined && ROADS.decks && ROADS.decks(rd.ri) ? rd.ri : -1; PAVE_DECK = dk; // (set only while this road's own steps run)
     for (const _ of paveRoadSteps(t, w, densify(p0, 3), rd)) if (due()) { CHUNK_SINK = null; PAVE_DECK = -1; yield; CHUNK_SINK = lc; PAVE_DECK = dk; }
     PAVE_DECK = -1; }
   for (const c of L.corners) for (const _ of paveCornerSteps(c)) if (due()) { CHUNK_SINK = null; yield; CHUNK_SINK = lc; }
@@ -5105,7 +5105,7 @@ function dropOuterKit(kit) {
 }
 // an outer tile's road, its bridges on their decks (PAVE_DECK is only set while its own steps run)
 function* outerPave(t, w, p, rd) {
-  const dk = rd && rd.rs && rd.rs.spans && rd.rs.spans[rd.ri] ? rd.ri : -1; if (dk < 0) { yield* paveRoadSteps(t, w, p, rd); return; }
+  const dk = rd && rd.rs && rd.rs.decks(rd.ri) ? rd.ri : -1; if (dk < 0) { yield* paveRoadSteps(t, w, p, rd); return; }
   const J = paveRoadSteps(t, w, p, rd); for (;;) { PAVE_DECK = dk; DECK_RS = rd.rs; let r; try { r = J.next(); } finally { PAVE_DECK = -1; DECK_RS = null; } if (r.done) return; yield; }
 }
 // bridge barriers as walls, in pieces: only for what's up on the deck (collideCircle)
@@ -5134,7 +5134,7 @@ const OUTER = createOuter({ budget: bgBudget,
   view: () => GFX.view, longRoad: p => polyLen(p) > LONG_ROAD, reachOf: p => reachOf(p), chunkOff: (c, x, z, r) => chunkOff(c, x, z, r), lodNear: () => LOD_NEAR, lodFine: () => LOD_FINE, lodBld: () => LOD_BLD, lodVis: (m, near, fine, bld) => lodVis(m, near, fine, bld), shadowNear: () => SHADOW_NEAR, hurry: () => !!worldHold || ARRIVE.on, idle: () => !running,
   inCorePhoto, rect: PHOTO_R, coreTerrainAt, coreMeshAt, banks: BANKS, newChunk, meshChunk, meshChunkSteps, setSink: (ch, tint = null, keep = 0) => { CHUNK_SINK = ch; TILE_TINT = tint; if (keep && (MEMO_FOR !== ch || keep !== memoKey)) { builtKept.clear(); drapeKept.clear(); memoKey = keep; } if (ch) MEMO_FOR = keep ? ch : null; }, tintOf: t => curbTints({ roads: t.edges.map(e => [e.name, e.t, e.w, e.p]), shops: shopMiddles(t.blds), cuts: t.rs.cuts || [], corners: t.rs.corners || [], hw: (ri, s) => t.rs.hw(ri, s), seed: (t.i * 7919 + t.j * 104729 & 0x3fffffff) + 11 }),
   holdPolys: list => { POLY_HOLD = list; }, releasePolys,
-  paveRoad: (t, w, p, rd) => paveRoad(t, w, p, rd), paveRoadSteps: (t, w, p, rd) => outerPave(t, w, p, rd), bridgeMat: () => BRIDGES && BRIDGES.mat, scans: () => SURF && SURF.T, cliffs: () => cliffKit(), cones: (t, kit) => outerCones(t, kit), mark: (ri, rs, x, z, tx, tz, polys, col, lift) => { PAVE_DECK = rs.spans && rs.spans[ri] ? ri : -1; DECK_RS = rs; PAINT.fig(chunkAt(x, z).line, x, z, tx, tz, polys, col, lift); PAVE_DECK = -1; DECK_RS = null; }, addRails: rails => addRails(rails), paveCorner: c => paveCorner(c), paveMedian: m => paveMedian(m), paveFill: f => paveFill(f), // rd: { rs, ri } the tile's road surface
+  paveRoad: (t, w, p, rd) => paveRoad(t, w, p, rd), paveRoadSteps: (t, w, p, rd) => outerPave(t, w, p, rd), bridgeMat: () => BRIDGES && BRIDGES.mat, scans: () => SURF && SURF.T, cliffs: () => cliffKit(), cones: (t, kit) => outerCones(t, kit), mark: (ri, rs, x, z, tx, tz, polys, col, lift) => { PAVE_DECK = rs.decks(ri) ? ri : -1; DECK_RS = rs; PAINT.fig(chunkAt(x, z).line, x, z, tx, tz, polys, col, lift); PAVE_DECK = -1; DECK_RS = null; }, addRails: rails => addRails(rails), paveCorner: c => paveCorner(c), paveMedian: m => paveMedian(m), paveFill: f => paveFill(f), // rd: { rs, ri } the tile's road surface
   mapRoad: e => { const bb = bbox(e.p); mapRoads.push({ t: e.t, w: e.w, p: e.p, name: e.name }); binAdd(bb[0], bb[1], bb[2], bb[3], 'r', mapRoads.length - 1); },
   addEdges: addOuterEdges, addBuilding, lotKeep, lazyPiece, dropPiece, bldContext: (flats, areas) => contextIndex(flats, areas), bldCount: () => BLD.length, polyCount: () => polys.length, dropPolys, dropBuildings,
   streetKit: outerKit, dropKit: dropOuterKit, plantTiles: plantTile, dropTrees,

@@ -1,15 +1,25 @@
 // The rooms of the adult school at Midland Road and Twin Peaks Road (nightschool.js): the front office, a room of computers, the room where they teach home care, a teaching kitchen, arts and crafts, sewing.
 // What is taught is what such a school teaches; the furniture is our own. Same terms as roomtrades.js' FIT and LOOKS (walkin.js).
 //   NIGHT_FIT.enroll | nightlab | carelab | nightkitchen | crafts | sewing (K)     NIGHT_LOOKS     NIGHT_AS: the trade each goes by (errands.js, staff.js)
+import { along, middle, cupboard, files, copier, cups, flag, round as table3 } from './officebits.js';
 import { skin as S, PAT } from '../../roommat.js';
 import { STEEL, IRON, BLACK, DARK, WHITE, lit, TAU } from '../../roomparts.js';
 import { FONTS, word, sign, pc, papers, pile, seat } from './libraryfit.js';
 import { lettersReady } from './glyphs.js';
 const { PI, cos, sin, min, max, floor, hypot } = Math, paint = (c, o = {}) => S('paint', c, { bev: 0, ...o }), OAK = S('oak', 0xb98f5e, { bev: 3 }), MAPLE = S('oak', 0xd2b078, { bev: 2 }), CORK = S('linen', 0xb08a58, { bev: 0 }), INK = paint(0x24282c), CREAM = paint(0xf1ead8), TEAL = paint(0x2f5f5c), RUST = paint(0xa8482a), GOLD = paint(0xd8a23a), cloth = c => S('linen', c, { bev: 0 }), glaze = c => S('glaze', c, { bev: 0 });
-const vct = (c, s = 0.305) => S('laminate', c, { pat: PAT.tile, size: s, bev: 0 }), day = [1, 0.96, 0.88], cool = [0.93, 0.97, 1];
+const vct = (c, s = 0.305) => S('vinyl', c, { pat: PAT.tile, size: s, bev: 0 }), day = [1, 0.96, 0.88], cool = [0.93, 0.97, 1];
 const base = { ceil: 'tee', light: day, level: 1.0, wood: OAK, cap: S('laminate', 0xe2dccc), wear: 0.45, mess: 0.45, ink: 0x2f5f5c };
 // what hangs in a front office: [its name over the pigeonholes, the board's head, its lines: what, when, where]
 export const OFFICES = [[/adult|transportation/i, 'POWAY ADULT SCHOOL', 'THIS TERM', [['ENGLISH A', 'M W 6:30', '101'], ['ENGLISH B', 'T TH 6:30', '401'], ['FINISH HIGH SCHOOL', 'M-TH 5', '501'], ['HOME CARE', 'SAT 9', '402'], ['COOK FOR FOUR', 'W 6', '403'], ['SEWING', 'T 6:30', '601'], ['CLAY', 'TH 6', '300'], ['COMPUTERS', 'DAILY', '102']]],
+  [/midland/i, 'WELCOME, ENGINEERS', 'WINTER BREAK', [['SCHOOL IS OUT', 'TO JAN 4', ''], ['OFFICE OPEN', '8 TO 3', ''], ['FIRST BELL', '7:50', ''], ['RECESS', '9:40', ''], ['LUNCH', '11:30', ''], ['TRAIN DAY', 'JAN 15', ''], ['HOME', '2:15', '']]],
+  [/valley/i, 'WELCOME, QUAILS', 'WINTER BREAK', [['SCHOOL IS OUT', 'TO JAN 4', ''], ['OFFICE OPEN', '8 TO 3', ''], ['FIRST BELL', '7:50', ''], ['RECESS', '9:40', ''], ['LUNCH', '11:30', ''], ['GARDEN CLUB', 'TU 2:20', ''], ['HOME', '2:15', '']]],
+  [/garden road/i, 'WELCOME, BEES', 'WINTER BREAK', [['SCHOOL IS OUT', 'TO JAN 4', ''], ['OFFICE OPEN', '8 TO 3', ''], ['FIRST BELL', '7:50', ''], ['RECESS', '9:40', ''], ['LUNCH', '11:30', ''], ['SPELLING BEE', 'JAN 22', ''], ['HOME', '2:15', '']]],
+  [/pomerado/i, 'WELCOME, JACKRABBITS', 'WINTER BREAK', [['SCHOOL IS OUT', 'TO JAN 4', ''], ['OFFICE OPEN', '8 TO 3', ''], ['FIRST BELL', '7:50', ''], ['RECESS', '9:40', ''], ['LUNCH', '11:30', ''], ['FUN RUN', 'FEB 5', ''], ['HOME', '2:15', '']]],
+  [/little oak/i, 'WELCOME, LITTLE OAKS', 'WINTER BREAK', [['SCHOOL IS OUT', 'TO JAN 4', ''], ['OFFICE OPEN', '8 TO 3', ''], ['FIRST BELL', '7:50', ''], ['RECESS', '9:40', ''], ['LUNCH', '11:30', ''], ['CHOIR', 'W 1:00', ''], ['HOME', '2:15', '']]],
+  [/meadowbrook/i, 'HOME OF THE MEADOWLARKS', 'WINTER BREAK', [['SCHOOL IS OUT', 'TO JAN 4', ''], ['OFFICE OPEN', '8 TO 3', ''], ['PERIOD 1', '8:20', ''], ['BREAK', '10:10', ''], ['LUNCH', '12:20', ''], ['TRACK CLUB', 'TU 3:15', ''], ['HOME', '2:45', '']]],
+  [/youth/i, 'COME ON IN', 'THIS WEEK', [['OPEN GYM', 'M-F 3', ''], ['HOMEWORK HELP', 'M-TH 4', ''], ['BAND ROOM', 'W 5', ''], ['COOKING', 'TH 5', ''], ['PING PONG', 'F 6', ''], ['FAMILY NIGHT', 'JAN 8', '']]],
+  [/abraxas/i, 'FINISH WHAT YOU STARTED', 'WINTER BREAK', [['SCHOOL IS OUT', 'TO JAN 4', ''], ['OFFICE OPEN', '8 TO 3', ''], ['MORNING', '8:30', ''], ['LUNCH', '11:45', ''], ['AFTERNOON', '12:30', ''], ['SIGN UP', 'ANY DAY', ''], ['CREDITS?', 'ASK US', '']]],
+  [/fire station/i, 'POWAY FIRE STATION 3', 'TODAY', [['CREW ON', 'B SHIFT', ''], ['BLOOD PRESSURE', 'FREE', ''], ['CPR CLASS', 'SAT 9', ''], ['SANDBAGS', 'OUT BACK', ''], ['BRUSH CLEARED?', '100 FEET', ''], ['STATION TOUR', 'ASK US', ''], ['EMERGENCY', 'CALL 911', '']]],
   [/middle/i, 'HOME OF THE HAWKS', 'WINTER BREAK', [['SCHOOL IS OUT', 'TO JAN 4', ''], ['OFFICE OPEN', '8 TO 3', ''], ['PERIOD 1', '8:15', ''], ['PERIOD 2', '9:12', ''], ['BREAK', '10:05', ''], ['LUNCH', '12:14', ''], ['PERIOD 6', '1:42', ''], ['HOME', '2:35', '']]],
   [/elementary/i, 'WELCOME, COYOTES', 'WINTER BREAK', [['SCHOOL IS OUT', 'TO JAN 4', ''], ['OFFICE OPEN', '8 TO 3', ''], ['FIRST BELL', '7:50', ''], ['RECESS', '9:40', ''], ['LUNCH', '11:30', ''], ['STORY HOUR', 'TH 1:00', ''], ['HOME', '2:15', ''], ['LOST LUNCH?', 'ASK US', '']]]];
 const officeOf = K => OFFICES.find(q => q[0].test(String(K.b?.name || ''))) || OFFICES[0];
@@ -43,7 +53,9 @@ export const NIGHT_FIT = {
     // this term
     K.at(gap ? W : 0, z / 2 + 0.3, gap ? 3 : 1, () => { const w = min(2.4, z - 0.8); M.box(-w / 2, w / 2, 0.95, 2.15, -0.02, 0, S('plastic', 0x1f3a38, { bev: 0 }), { under: true }); for (const [p, q, c, d] of [[-w / 2 - 0.03, w / 2 + 0.03, 0.92, 0.95], [-w / 2 - 0.03, w / 2 + 0.03, 2.15, 2.18]]) K.box(p, q, c, d, -0.03, 0, OAK); word(K, HEAD, -w / 2 + 0.1, 2.0, -0.0215, 0.1, GOLD, FONTS.round, { k: 2.4 }); LINES.forEach((q, i) => { const y = 1.85 - i * 0.107; word(K, q[0], -w / 2 + 0.1, y, -0.0215, 0.062, CREAM, FONTS.plain, { k: 2.4 }); word(K, q[1], w * 0.12, y, -0.0215, 0.062, CREAM, FONTS.plain, { k: 2.4 }); if (q[2]) word(K, q[2], w * 0.38, y, -0.0215, 0.062, GOLD, FONTS.plain, { k: 2.4 }); }); }); yield;
     K.at(gap ? 0 : W, z / 2 + 0.2, gap ? 1 : 3, () => { const n = max(2, floor((z - 1.0) / 0.62)); for (let i = 0; i < n; i++) K.at(-n * 0.31 + 0.31 + i * 0.62, -0.36, 0, () => { K.chair('shell', S('plastic', i % 3 ? 0x2f5f5c : 0xb0682c), STEEL); K.solid(-0.24, 0.24, -0.24, 0.26, 0.8); }); cork(K, min(2.2, z - 1), 0.95, 1.68, 'COMMUNITY'); });
-    K.at(K.door + (gap ? 1.6 : -1.6), 0.4, 2, () => K.plant('palm', 1.5)); K.at(gap ? 0.42 : W - 0.42, z - 0.5, 0, () => K.plant('palm', 1.2)); K.spot('enroll', mid + 1.4, z - 0.75); },
+    K.at(K.door + (gap ? 1.6 : -1.6), 0.4, 2, () => K.plant('palm', 1.5)); K.at(gap ? 0.42 : W - 0.42, z - 0.5, 0, () => K.plant('palm', 1.2)); K.spot('enroll', mid + 1.4, z - 0.75); yield;
+    // behind the counter: files, the copier, a cupboard; before it: cups in their case, the flag, a table to fill forms in at
+    along(K, 'B', [[0.72, 0.66, copier], [0.96, 0.62, files(2)], [0.96, 0.62, files(2)], [0.9, 0.46, cupboard(0.9)]]); if (W > 7) { along(K, 'LRB', [[1.8, 0.44, cups(1.8)], [0.4, 0.4, flag]]); yield; middle(K, 1.7, 1.7, table3('papers')); if (W * z > 60) middle(K, 1.7, 1.7, table3('vase', 0.55, 0x3f5f6a)); } },
 
   // ---- computers: rows that face the front, a big screen there, a teacher's desk to one side
   *nightlab(K) { const { W, D, r } = K; yield* ready(K); const sx = K.door > W / 2 ? 1.2 : W - 1.2; K.at(W / 2, D, 0, () => { const w = min(3.0, W - 3); K.box(-w / 2 - 0.05, w / 2 + 0.05, 1.05, 2.55, -0.03, 0, BLACK); K.show('week', 0, 1.8, -0.032, w, 1.4, 0.7); K.box(-w / 2 - 0.1, w / 2 + 0.1, 2.55, 2.66, -0.12, 0, WHITE); }); teacher(K, sx, D - 1.3); yield;

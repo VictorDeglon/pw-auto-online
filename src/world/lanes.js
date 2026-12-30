@@ -188,6 +188,7 @@ export function applyLanes(D, R, { clear, density }) {
   for (const [i, v] of Object.entries(R.fix || {})) D.names[i] = v;
   D.names.push(...A.names); D.nodes.push(...A.nodes);
   for (const r of A.roads) D.roads.push(r); for (const e of A.edges) D.edges.push(e);
+  for (const [i, e, x, z] of R.ends || []) { const r = D.roads[i]; if (!r) continue; if (e) r[3].push(x, z); else r[3].unshift(x, z); } // (ends that stopped a few metres short of the piece they belong to: bare earth lay across the lanes. tools/world/roadcheck.mjs --ends)
   const er = [...R.edges, ...A.er], rr = [...R.roads, ...A.rr];
   // a new street that meets an old one in its middle: the old road gets a point there (junctions are found by the points they share)
   const box = new Float64Array(nR * 4); for (let j = 0; j < nR; j++) { const o = D.roads[j][3]; let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (let k = 0; k < o.length; k += 2) { if (o[k] < x0) x0 = o[k]; if (o[k] > x1) x1 = o[k]; if (o[k + 1] < z0) z0 = o[k + 1]; if (o[k + 1] > z1) z1 = o[k + 1]; } box[j * 4] = x0 - 0.6; box[j * 4 + 1] = z0 - 0.6; box[j * 4 + 2] = x1 + 0.6; box[j * 4 + 3] = z1 + 0.6; } // (only the roads whose box the end is in: a few of thousands)

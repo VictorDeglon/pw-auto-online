@@ -9,6 +9,7 @@
 #   (way["highway"]; node["highway"~"traffic_signals|stop|give_way|crossing"]; node["traffic_calming"]; node["traffic_sign"];
 #    relation["type"="restriction"];)
 #
+# Then: node tools/world/roadcheck.mjs --ends --write (joins pieces that stop a few metres short of each other: `ends`), and --bare --write.
 # roads.json: { recs, roads, edges, sep, stops, yields, signals, meters, crossings, bumps, speeds, bans, add }
 #   recs: one lane record per kind of cross-section, along the way's own direction, lanes from the left:
 #     o 1 one-way; f, b: lanes each way as turn letters ('L', 'T', 'R', 'LT', 'M' merges, '' any; 'U' too); c 1 a centre turn lane;
