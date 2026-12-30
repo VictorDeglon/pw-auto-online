@@ -3,7 +3,7 @@
 //   larkspur larkHall (P)     built by old-poway.js     the land round them: larkland.js
 import { house, lit, ROOM } from './frame.js';
 import { blue, hydrant, lotLamp } from './stucco.js';
-import { cross, landing, portico, slide, tall } from './midchurch.js';
+import { cross, landing, portico, slide, tall, flight } from './midchurch.js'; export { flight };
 import { shade, lawnSign } from './sidechurch.js';
 import { sail } from './parkgrounds.js';
 import { fence } from './schoolyard.js';
@@ -13,9 +13,6 @@ const WALL = 0xe2d7c1, TRIM = 0x4a372e, ROOF = 0x7c332d, DOOR = 0x6b4227, STONE 
 const door = (x, name, fit, x0, x1, deep, o = {}) => [x, { w: 1.0, panels: 'glass', col: DOOR, walk: { name, fit, x0, x1, deep, ...o } }];
 const plates = (P, list) => { for (const [x, t] of list) { P.sign('lk' + t, x, 2.42, 0.05, 0.5 + t.length * 0.12, 0.3, P.painted([[t, 'jos']], BG, FG, {}), { edge: 0x4a2422 }); P.lantern(x + 0.95, 2.1); } };
 const slab = (P, a, b, c, d, col = 0xc9bda6, cell = 1.6) => P.patch('k:cast', X(P, a), X(P, b), Z(P, c), Z(P, d), col, { h: 0.05, cell });
-// a flight down to whatever ground is there: solid treads, a landing halfway when it is long, a handrail each side and down the middle of a wide one. In the frame of its door, from z on
-export function flight(P, a, z) { let g = P.gy(0, z + 3), n = Math.max(1, Math.round(-g / 0.165)), half = n > 11 ? Math.ceil(n / 2) : 0; const end = z + n * 0.3 + (half ? 1.2 : 0); g = P.gy(0, end + 0.2); n = Math.max(1, Math.round(-g / 0.165)); const r = -g / n, rails = a > 1.6 ? [-a + 0.08, 0, a - 0.08] : [-a + 0.08, a - 0.08]; let q = z; const L = [[0, z - 0.3]]; for (let i = 1; i < n; i++) { const l = i === half ? 1.5 : 0.3; P.box(-a, a, g - 0.5, -r * i, q, q + l, i % 2 ? 0xb9b0a0 : 0xb2a998, { mat: 'k:cast', skip: 'y-' }); P.floor([-a, q, a, q, a, q + l, -a, q + l], -r * i); if (i === 1 || i === half) L.push([-r * i, q]); if (i === half) L.push([-r * i, q + l - 0.3]); q += l; } L.push([g + 0.02, q + 0.1]);
-  const at = z1 => { for (let k = 0; k + 1 < L.length; k++) if (z1 <= L[k + 1][1]) return L[k][0] + (L[k + 1][0] - L[k][0]) * (z1 - L[k][1]) / Math.max(0.01, L[k + 1][1] - L[k][1]); return g; }; for (const x of rails) { P.tube(L.map(([y, w]) => [x, y + 0.92, w]), 0.022, 0x3b3431, { rough: 0.45, metal: 0.5, rust: 0.12, seg: 8, div: 1 }); for (let w = z - 0.25; w <= q + 0.1; w += 1.18) P.rod([x, at(w) - 0.2, w], [x, at(w) + 0.92, w], 0.018, 0x3b3431, { rough: 0.45, metal: 0.5, rust: 0.12, seg: 6 }); P.solid([x - 0.04, z - 0.3, x + 0.04, z - 0.3, x + 0.04, q + 0.1, x - 0.04, q + 0.1], g, 0.9); } return q; }
 
 // ---- the church: the porch and three tall lights in the gable to the street, long windows down both sides, office and choir room at the back by the court
 export function larkspur(P) { const w = 17, d = 39.6, h = 4.2;
