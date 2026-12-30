@@ -296,15 +296,16 @@ float homeHole(vec2 p) {
   return 0.0;
 }`;
 // Graded pads (src/world/pads.js): inside a pad the ground keeps only what lies at the pad's level (its top, added to
-// the terrain tile under it); the hill cut away for it and the slope it's filled out over are skipped. Up-facing
-// ground only: the walls along a pad's edge stand vertical. A grid texture (RGBA8 texels, two pad numbers each, up
+// the terrain tile under it); the hill cut away for it and the slope it's filled out over are skipped. Steep
+// ground too (where the hill jumps at a lot's wall every other of its triangles runs up through the wall's face, a row
+// of points), but for the last 6 cm: what stands on the pad's very edge stays. A grid texture (RGBA8 texels, two pad numbers each, up
 // to four texels a 16 m cell) and a table of the pads (centre, half sizes, along, level, rounded corners).
 //   setPadCuts(THREE, PADS.cuts())
 export const PAD_U = { ...GRID_U, gPadR: { value: [0, 0, 16, 0] }, gPadN: { value: [0, 0, 2] }, gPadOn: { value: 0 } };
 export const PAD_GLSL = GRID_GLSL + /* glsl */`
 uniform vec4 gPadR; uniform vec3 gPadN; uniform float gPadOn;
 float padCut(vec3 p, vec3 n) { // 1: inside a pad, and not at its level
-  if (gPadOn < 0.5 || normalize(n).y < 0.3) return 0.0;
+  if (gPadOn < 0.5) return 0.0; float edge = normalize(n).y < 0.3 ? 0.06 : 0.0; // (steep: what stands on a pad's edge stays)
   vec2 g = (p.xz - gPadR.xy) / gPadR.z; if (g.x < 0.0 || g.y < 0.0 || g.x >= gPadN.x || g.y >= gPadN.y) return 0.0;
   ivec2 c = ivec2(g);
   int W = int(gPadN.z);
@@ -315,13 +316,13 @@ float padCut(vec3 p, vec3 n) { // 1: inside a pad, and not at its level
       float id = (k == 0 ? e.r * 256.0 + e.g : e.b * 256.0 + e.a) - 1.0; if (id < 0.0) return 0.0;
       int t = int(id) * 2; vec4 a = texelFetch(gTable, ivec2(t % 1024, t / 1024 + int(gGridB.w)), 0), b = texelFetch(gTable, ivec2((t + 1) % 1024, (t + 1) / 1024 + int(gGridB.w)), 0);
       vec2 d = p.xz - a.xy, l = vec2(dot(d, b.xy), d.x * b.y - d.y * b.x);
-      if (abs(l.x) >= a.z || abs(l.y) >= a.w) continue;
+      float in0 = min(a.z - abs(l.x), a.w - abs(l.y)); if (in0 <= -edge) continue; if (in0 < edge) return 0.0;
       if (b.w < 0.0) { // an apron: a height at each corner (src/world/pads.js cuts)
         float v = -b.w - 1.0, v2 = floor(v / 256.0), h3 = floor(v / 65536.0), h2 = v2 - h3 * 256.0, h1 = v - v2 * 256.0; vec2 s = l / a.zw * 0.5 + 0.5;
         return abs(p.y - b.z - 0.02 * mix(mix(0.0, h1 - 128.0, s.x), mix(h3 - 128.0, h2 - 128.0, s.x), s.y)) > 0.05 ? 1.0 : 0.0; }
       float m = floor(b.w / 16.0), r = b.w - m * 16.0; // a rounded corner: radius r, the corners in the bits of m
       if (r > 0.0) { vec2 e = abs(l) - (a.zw - r); float bit = (l.x > 0.0 ? 1.0 : 0.0) + (l.y > 0.0 ? 2.0 : 0.0);
-        if (e.x > 0.0 && e.y > 0.0 && mod(floor(m / exp2(bit)), 2.0) > 0.5 && dot(e, e) > r * r) continue; }
+        if (e.x > 0.0 && e.y > 0.0 && mod(floor(m / exp2(bit)), 2.0) > 0.5) { float o = length(e) - r; if (o > edge) continue; if (o > -edge) return 0.0; } }
       return abs(p.y - b.z) > 0.03 ? 1.0 : 0.0;
     }
   }
