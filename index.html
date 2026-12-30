@@ -1205,8 +1205,8 @@ async function fitUnderRoads(grid, nx, ny, at, cell, S, to, tick) { // (to: from
   }
   return n;
 }
-function walkEdges(f) { // f(x, z) along the back edge of every sidewalk and every corner's, just inside it, a point each 2.5 m
-  ROADS.roads.forEach((r, ri) => { if (!r[3] || !ROADS.curb[ri] || !(ROADS.sw[ri] > 0.3)) return; const p = r[3], sw = ROADS.sw[ri] - 0.03; let s0 = 0;
+function walkEdges(f) { // f(x, z) along the back edge of every sidewalk and every corner's, just inside it, and along both edges of every lane and drive that has none, a point each 2.5 m
+  ROADS.roads.forEach((r, ri) => { if (!r[3]) return; const p = r[3], sw = ROADS.curb[ri] && ROADS.sw[ri] > 0.3 ? ROADS.sw[ri] - 0.03 : -0.03; let s0 = 0;
     for (let k = 0; k + 3 < p.length; k += 2) { const dx = p[k + 2] - p[k], dz = p[k + 3] - p[k + 1], l = Math.hypot(dx, dz); if (l < 0.05) continue; const m = Math.max(1, Math.ceil(l / 2.5));
       for (let i = 0; i <= m; i++) { const s = l * i / m, o = ROADS.hw(ri, s0 + s) + sw, x = p[k] + dx * s / l, z = p[k + 1] + dz * s / l; for (const e of [o, -o]) { const X = x - dz / l * e, Z = z + dx / l * e; if (ROADS.onRoad(X, Z, 0)) f(X, Z); } }
       s0 += l; } });
@@ -2279,6 +2279,8 @@ let _roundW = null; const walkRound = () => _roundW || (_roundW = roundWalk({ tr
 // (an outer tile's curbed road (RS its own surface, ri its own index) keeps the strip it always had: walk height, then
 // the terrain mesh or the walk's height, whichever is higher, down to the mesh 14 m out; heightAt has no strip there)
 const APRON_OUT = [0, 1.5, 4.5, 9, 14], _apN = [0, 1, 0];
+// a corner of graded ground that lies on a walk with a street within a metre goes under that street: at the walk's height the ground ran on from it over the gutter, a tongue of dirt on the asphalt, wherever two streets meet at a narrow angle
+function tuck(x, z, y) { if (!ROADS.onRoad(x, z, 0)) return y; let low = y; for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4, X = x + Math.cos(a) * 1.1, Z = z + Math.sin(a) * 1.1; if (ROADS.onRoad(X, Z, 0)) low = Math.min(low, builtAt(X, Z)); } return y - low > 0.08 ? low - 0.03 : y; }
 function folds(p, i, x, z, r) { const n = p.length / 2, q = (r - 0.35) * (r - 0.35); for (let j = Math.max(0, i - 16), e = Math.min(n, i + 17); j < e; j++) { const dx = p[j * 2] - x, dz = p[j * 2 + 1] - z; if (dx * dx + dz * dz < q) return true; } return false; } // is that point nearer another bit of the line than the one it was drawn out from, r away?
 function* apron(ch, p, off, sg, ri, RS = ROADS) { // (a few rows at a time) (RS: an outer tile's road surface, or ROADS) rings, heights and stops: src/world/roadsurface.js apronRings, apronY, apronStop (as apronAt answers them)
   const n = p.length / 2; if (n < 2 || !AER.ground || !ROADS) return;
@@ -2289,7 +2291,7 @@ function* apron(ch, p, off, sg, ri, RS = ROADS) { // (a few rows at a time) (RS:
       if (k > 0 && folds(p, i, x, z, Math.abs(o))) { bent = true; let a = k > 1 ? APRON[k - 1] : 0.02, b = d; for (let t = 0; t < 6; t++) { const m = (a + b) / 2, q = oT + sg * m; if (folds(p, i, X + nx * q, Z + nz * q, Math.abs(q))) b = m; else a = m; } const q = oT + sg * a, x2 = X + nx * q, z2 = Z + nz * q; return (stop = [x2, builtAt(x2, z2) + 0.04, z2]); } // the inside of a tight bend: it meets the strip from the bend's other end there, and used to run on and cross it
       if (PADS && PADS.at(x, z) !== null) { const g = meshAt(x, z); return [x, (g ?? builtAt(x, z)) - 0.1, z]; } // a graded house pad draws its own ground: under it
       if (!core) { const m = meshAt(x, z), b = builtAt(x, z); return [x, k === 0 ? b + 0.055 : k === APRON.length - 1 ? (m ?? b) : Math.max(m ?? -1e9, b), z]; }
-      const y = RS.apronY(k, APRON.length, builtAt(x, z), under(x, z), curb); return [x, y, z]; }); return { X, Z, nx, nz, s, i, v, bent }; };
+      let m = under(x, z); if (k === K - 1 && m !== null) m = Math.min(m, under(x + nx * sg * 0.8, z + nz * sg * 0.8) ?? m); /* (on a steep hill its foot goes in deeper: between two rows it came out in the air) */ const y = RS.apronY(k, K, builtAt(x, z), m, curb); return [x, tuck(x, z, y), z]; }); return { X, Z, nx, nz, s, i, v, bent }; };
   // Where one row stops short (at a road close by) and the next runs on, or they lie at other heights, there are rows in between: on a steep bank the 3 m from one to the next left a slot open, metres deep, and you walked over it on air
   const reach = r => Math.hypot(r.v[K - 1][0] - r.v[0][0], r.v[K - 1][2] - r.v[0][2]), apart = (a, b) => { if (a.bent || b.bent) return false; if (Math.abs(reach(a) - reach(b)) > 0.8) return true; for (let k = 0; k < K - 1; k++) if (Math.abs(a.v[k][1] - b.v[k][1]) > 0.6) return true; return false; };
   const between = (a, b, m) => { if (!m || !apart(a, b)) return; const nx = a.nx + b.nx, nz = a.nz + b.nz, l = Math.hypot(nx, nz) || 1, c = row((a.X + b.X) / 2, (a.Z + b.Z) / 2, nx / l, nz / l, (a.s + b.s) / 2, a.i); between(a, c, m - 1); rows.push(c.v); between(c, b, m - 1); };
@@ -2301,6 +2303,9 @@ function* apron(ch, p, off, sg, ri, RS = ROADS) { // (a few rows at a time) (RS:
     const tl = Math.hypot(tx, tz) || 1; tx /= tl; tz /= tl; const nx = -tz, nz = tx;
     if (rows.length > due) { yield; due = rows.length + 5; } const r = row(p[i * 2], p[i * 2 + 1], nx, nz, along, i); if (last) between(last, r, 3); rows.push(r.v); last = r;
   }
+  // its two ends, where it stands clear of the land: a last row a metre on, in the ground (straight down where that metre is paved), or you look in under it from the side
+  if (core && rows.length > 1) for (const e of [0, 1]) { const v = rows[e ? rows.length - 1 : 0], w = rows[e ? rows.length - 2 : 1], l = Math.hypot(v[0][0] - w[0][0], v[0][2] - w[0][2]); if (l < 0.02 || !v.some(q => q[1] - (under(q[0], q[2]) ?? q[1]) > 0.2)) continue; const dx = (v[0][0] - w[0][0]) / l, dz = (v[0][2] - w[0][2]) / l;
+    const c = v.map(q => { let x = q[0] + dx, z = q[2] + dz; if (ROADS.onRoad(x, z, 0.3)) { x = q[0]; z = q[2]; } return [x, Math.min(q[1], (under(x, z) ?? q[1]) - 0.3), z]; }); if (e) rows.push(c); else rows.unshift(c); }
   if (ch.banks && ch.banks.list) ch.banks.add(rows);
   { const S = rows.map(r => r.map(() => [0, 0, 0])), add = (s, a, b, c) => { const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2]; let x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx; if (y < 0) { x = -x; y = -y; z = -z; } for (const q of s) { q[0] += x; q[1] += y; q[2] += z; } }; // each corner's slope: the mean of the faces round it
     for (let i = 0; i < rows.length - 1; i++) for (let k = 0; k < K - 1; k++) { const s = [S[i][k], S[i + 1][k], S[i + 1][k + 1], S[i][k + 1]]; add([s[0], s[1], s[2]], rows[i][k], rows[i + 1][k], rows[i + 1][k + 1]); add([s[0], s[2], s[3]], rows[i][k], rows[i + 1][k + 1], rows[i][k + 1]); }
@@ -4458,7 +4463,7 @@ function* paveCornerSteps(c) {
   if (AER.ground) { // the ground inside the corner, from the walk's back edge (out in the country the asphalt's, from under it) down to the block's (as apron() does along a street)
     // in rings a metre or so apart, each corner at the built ground's height (the mesh is held down under the road, so it dips here) with the ground's own slope, so it's one smooth shoulder: two wide rings made a creased, stepped fan
     const r0 = c.town ? Math.max(0.3, c.R - c.sw + 0.04) : c.R + 0.1, up = c.town ? 0.055 : 0.01, M = Math.max(2, Math.min(7, Math.ceil(r0 / 1.1))), yAt = (x, z) => { const d = ROADS.medianTop(x, z, builtAt, MESH_READY); if (d !== null) return d + 0.03; /* (a planted median: just under it) */ const m = meshAt(x, z), b = builtAt(x, z); return m === null || m === undefined ? b : Math.max(b, m); };
-    const memo = new Map(), pt = (k, r) => { const q = k * 16 + r; let v = memo.get(q); if (v) return v; const p = at(k, r0 - Math.min(r0 - 0.15, 14) * r / M), h = 0.7, y = yAt(p[0], p[1]); v = [p[0], r === 0 ? builtAt(p[0], p[1]) + up : y, p[1]]; const gx = (yAt(p[0] + h, p[1]) - yAt(p[0] - h, p[1])) / (2 * h), gz = (yAt(p[0], p[1] + h) - yAt(p[0], p[1] - h)) / (2 * h), l = Math.hypot(gx, 1, gz); v.n = [-gx / l, 1 / l, -gz / l]; memo.set(q, v); return v; };
+    const memo = new Map(), pt = (k, r) => { const q = k * 16 + r; let v = memo.get(q); if (v) return v; const p = at(k, r0 - Math.min(r0 - 0.15, 14) * r / M), h = 0.7, y = yAt(p[0], p[1]); v = [p[0], tuck(p[0], p[1], r === 0 ? builtAt(p[0], p[1]) + up : y), p[1]]; const gx = (yAt(p[0] + h, p[1]) - yAt(p[0] - h, p[1])) / (2 * h), gz = (yAt(p[0], p[1] + h) - yAt(p[0], p[1] - h)) / (2 * h), l = Math.hypot(gx, 1, gz); v.n = [-gx / l, 1 / l, -gz / l]; memo.set(q, v); return v; };
     if (ch.banks && ch.banks.list) ch.banks.add(Array.from({ length: N + 1 }, (_, k) => Array.from({ length: M + 1 }, (_, r) => pt(k, r))));
     for (let k = 0; k < N; k++) for (let r = 0; r < M; r++) {
       if (r === 0 && k) yield;
