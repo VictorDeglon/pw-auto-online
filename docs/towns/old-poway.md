@@ -42,6 +42,12 @@ rooms behind glass), `parts.js`, `frame.js`.
 - At night the bulbs are tungsten gold (1, 0.6, 0.25), by day paler. What lies on the walk (joints, cracks, gum) is drawn in the walk's own concrete: in the general material the lamps lit the joints and not the walk round them, and they glowed like wires.
 - A long centre gets the lean kind (`lean`): dropped ceiling, big lino, boxed goods. 14 rooms of the full kind were 100,000 triangles.
 
+- **What must go when a room opens.** Behind each pane of a window or a glazed door stands a little painted room, 1.3 to 1.9 m deep (`littleRoom`, inside.js), whatever wall it is in. Each is remembered by itself (`P.NOOKS`), and one that reaches
+  into a room you can walk into goes with everything in it; so does the part of a corner neighbour's painted shop that lies in here (walkin.js `parts`). Every triangle counts how many open rooms want it gone, so two rooms can share one.
+  Until 29 December this was judged by where a triangle begins, and the boxes of every restaurant and bank stayed standing round the door inside. To find such things: open each room, stand in it, and cut every visible triangle of the building into small
+  pieces: is one of them inside? 13 rooms of the hand-made public kind aside, 600-odd shops are clean, but for beams over a front and a pier or two in a corner. The same check found porch lanterns hung in the middle of three churches' naves.
+- **Cars drive in up a ramp.** Every workshop's bay has one from its slab to the lot (strips.js `ramp`).
+
 ## Craft: a real road, building by building
 - **The outline is the map's.** `node tools/towns/old-poway/roadlots.mjs` takes the footprints named in its list `WHICH` and writes `roadlots.js`; with numbers behind it, it prints an outline with the length of every edge. A new building is one number in `WHICH`, one `centre(P, {...})` and one `place(...)` line in `old-poway.js`; `rules.js` then takes the map's own building away by itself.
 - **`centre(P, S)`**: outlines run so that the outside is on your right. `fronts: [{ a, b, type, shops | groups }]` says which corners a shop front runs between and in which style (`TYPE`: mission, mansard, arcade, market, plain, auto, bistro, flats, lodge and more), `win` which walls have windows, `back` which is the service side, `party` which leans on a neighbour. The trade behind each door is the one the map has there; the name is made up.
@@ -142,6 +148,13 @@ Over on triangles: the west centre from right before its middle, the park green 
   station's floor is too blue; the engine's front is too pale.
 - **29 December, in the game's own shaders in Node, no browser:** the community center in and out, the dance hall, the cinema, the playground (this one in the software renderer). **Not in the running game yet:** the pool, the bowls (they need the ground hooks of request 18), the cinema, the center, the dance hall, the plaza, the park. Not seen in any picture yet: the plaza after its paving, the picnic shelter, the basketball court, the planted strips, the ball fields, the tot lot, the dog park. The music has never been listened to.
 - **Without a browser (28 December, the slimmer places):** the west centre and Midland Road's north row before and after, side by side: buildings, signs, tiles and shadows the same, goods in the rooms arranged differently. The folded-roof row (star) with real rooms behind its slanted glass, by day and night; the pawn shop, barber, diner and Poway Road's rooms. **None of it in the running game yet:** the stand-in shadows, rooms coming and going at 36 m, the sheets cut to size and a place going up in turns have not been seen by a browser.
+
+- **29 December, evening: the last three named places on Poway Road's list.** Roofs, trees, stalls, walks and arrows are off the public aerial (USGS NAIP), outlines off the map. Guessed, because nobody's picture of them could be used:
+  - *The temple on Oak Knoll Road*: walls, windows, doorway, words, and everything inside. A golden dome was approved for the site in 2001; from the air there is none, so there is none here: a steep brown shingle roof with a flatter cap,
+    as the aerial shows it, over an outline with a many-sided end. Orange shows at the court's west corner, where the flag now stands. No scripture is written out, there is no till, and nothing in it can be robbed.
+  - *The oil change*: the red-tiled corner, the screen wall, the stalls and the three painted arrows are the aerial's; colours, name and the workshop are made up. Its open bay is a way in (strips.js 'auto' with `drive`, walkin.js `bays`).
+  - *The sushi place*: tile roofs over two wings, a flat white one behind, the garden along the road and the big tree at its west corner are the aerial's; front, name and the bar inside are made up.
+  - Checked without a browser: drawn outside and in, walked (the temple with ringinside.mjs, the shops' doors with a tool of its own), 265 of the map's buildings give way to hand-made ones and none stays. Not yet seen in the running game.
 
 ## Not done
 - Find out why the running game drew no trees around the town (the pictures may be taken before the plants are listed), then look at the planting there.
