@@ -140,7 +140,7 @@ To see and check one, each under a minute, one at a time:
 
 ## Checking a building
 
-- `node --no-warnings tools/world/towns/ringinside.mjs '^library$' --town old-poway` walks it (about ten seconds): every spot of floor you can get to, walls that let you through, things you see but walk into, things that stop you unseen, the camera behind you. `MAP=plan.png` in front draws it from above.
+- `node --no-warnings tools/world/towns/ringinside.mjs '^library$' --town old-poway` walks it (about ten seconds): every spot of floor you can get to, walls that let you through, things you see but walk into, things that stop you unseen, the camera behind you. `MAP=plan.png` in front draws it from above. On the room's entry, `soft: [[u, v, r]]` names what you brush past (leaves, steps) and `outs: [[u, v, r]]` its other doors that open; the walk then also asks that you can get to each of them.
 - `node --no-warnings tools/world/towns/ringgl.mjs library --town old-poway --near 1 --walk --out DIR a:34,1.7,-1,17,2,-4,10.5,70 b@POWAY_LIBRARY:21.6,1.65,2.8,21.6,2.9,30,10.5,75` draws it, `b` in the room's own metres.
 
 Curtains, tied back, drawn or stirred, are one mesh to a room, folded in the shader from how much cloth there is and how far it is drawn (`src/world/homes/curtains.js`); `node tools/world/homegl.mjs twin x,z --out DIR a:0:1:sun b:1:0.5:near` draws a house's windows in the game's shaders (20 s, 1.7 GB) and says how far they swing.
