@@ -4,6 +4,7 @@
 import { PLAZA_LAND } from './plaza.js';
 import { PARK_LAND, WALKS } from './parkgrounds.js';
 import { BALL_LAND, SOUTHWALKS } from './ballparks.js';
+import { IPAI_LAND } from './ipai.js';
 import MAP from './parkmap.js';
 import { BEDLAND } from './beds.js';
 import { LOOP, SPURS } from './rail.js';
@@ -18,7 +19,7 @@ const front = (p, q, d, w = 2.2) => { const L = Math.hypot(q[0] - p[0], q[1] - p
 const way = (pts, w, closed) => { const out = []; for (let i = 0; i < pts.length - (closed ? 0 : 1); i++) { const a = pts[i], b = pts[(i + 1) % pts.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 0.4) continue; const x = (b[0] - a[0]) / L, z = (b[1] - a[1]) / L, e = 0.4, h = w / 2; out.push([a[0] - x * e - z * h, a[1] - z * e + x * h, b[0] + x * e - z * h, b[1] + z * e + x * h, b[0] + x * e + z * h, b[1] + z * e - x * h, a[0] - x * e + z * h, a[1] - z * e - x * h]); } return out; };
 
 // ---- the map's footprints that my own buildings stand on, by their middle (the mean of their corners); 1: walls all round, so it is solid from the start
-const MINE = [[-1168.6, 564.7], [-1151, 570], [-133.5, -1172.3], [-171.6, -1128.2], [-157, -1137.8, 1], [-153.7, -1137.9, 1], [-126.2, -1131.5, 1], [-129.9, -1113.3, 1], [-190.4, -1097.6], [-179.8, -1071.4], [-126.2, -1074.7],
+const MINE = [[-1863.3, 654.9], [-1168.6, 564.7], [-1151, 570], [-133.5, -1172.3], [-171.6, -1128.2], [-157, -1137.8, 1], [-153.7, -1137.9, 1], [-126.2, -1131.5, 1], [-129.9, -1113.3, 1], [-190.4, -1097.6], [-179.8, -1071.4], [-126.2, -1074.7],
   [-88.3, -1005.8, 1], [-70.2, -1006.3, 1], [-82.5, -1000.5, 1], [-76.9, -971.2, 1], [-88.8, -909.5, 1], [-61.3, -885.5], [-81.9, -1204.2, 1],
   [-73.8, -1256.2, 1], [-70.4, -1289.8, 1], [-77.6, -1318.9, 1], [-156.8, -1310.3, 1],
   [-1055.2, 534.7], [-1041, 441.8], [-704.9, 666.6], [-668.4, 686.2], [-584.1, 637.9], [-217.2, 225.8], [-1271.9, 752.8], [-1202, 737.9], [-1209.4, 696.6],
@@ -49,7 +50,7 @@ export const STAND = [
   front([-714.6, 505.8], [-713.8, 420.4], 21), front([-659.8, 367.6], [-657.4, 305.6], 13.5, 3.2), box(-401.5, -364, 357, 375.5), box(-404, -370, 349, 353.2), front([-112.8, 335.6], [-112, 275.8], 20)];
 const PAVED = [...[...WALKS, ...SOUTHWALKS].flatMap(([w, ...p]) => way(p, w + 0.3)), ...way(LOOP, 3.4, true), ...SPURS.flatMap(s => way(s, 3.2)), ...MAP.paths.flatMap(([k, ...f]) => { const p = []; for (let i = 0; i < f.length; i += 2) p.push([f[i], f[i + 1]]); return way(p, 2.4); }),
   Array.from({ length: 16 }, (_, i) => [-154.9 + Math.cos(i / 16 * 6.2832) * 10.2, -1098.4 + Math.sin(i / 16 * 6.2832) * 10.2]).flat(), box(-119.3, -114.4, -1207, -1151), box(-119.3, -114.4, -1146, -1043.5), box(-119.3, -114.4, -1016, -957), box(-620, -606, 617, 635), box(-614, -558.5, 655.6, 668.4), box(-2633.5, -2589, 918, 961)];
-export const CLEAR = [...STAND, ...PAVED, ...BEDLAND, YARD, STATION];
+export const CLEAR = [...STAND, ...IPAI_LAND, ...PAVED, ...BEDLAND, YARD, STATION];
 // ---- car parks the map doesn't have, off the aerial: behind Midland's shops, and the big one beside the auto court
 export const LOTS = [[-64, -1010, -46.5, -1010, -46.5, -940, -68, -940, -68, -852, -98, -852, -98, -889.5, -80.5, -889.5, -80.5, -939, -98, -939, -98, -946, -64, -946], [-110, 268, -52, 268, -52, 376, -72, 376, -72, 353, -140, 353, -140, 337.5, -110, 337.5], ...CARPARKS, ...APRONS];
 

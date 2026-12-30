@@ -7,5 +7,5 @@ import { walkIns } from './walkin.js';
 export function* raise(C, id, parts, o = {}) {
   const P = partsFor(C, id); P.slow = !C.all; while (!lettered(P)) yield; P.redrawn = true;
   for (const f of parts) { f(P, C); yield; }
-  yield* P.finish(o); if (P.WALK) walkIns(C, P); if (C.spot) for (const q of P.SPOTS || []) C.spot(...q); if (!globalThis.process?.versions?.node) signs(C);
+  yield* P.finish(o); if (P.WALK) walkIns(C, P); if (C.spot) for (const [what, x, y, z] of P.SPOTS || []) C.spot(what, x + C.x, y, z + C.z); /* (the bench works in the place's own metres, the game's spots in the map's) */ if (!globalThis.process?.versions?.node) signs(C);
 }
