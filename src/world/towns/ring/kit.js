@@ -30,8 +30,8 @@ const runs = k => /* glsl */`{ float yTop = max(0.0, vE.w - vE.z), r1 = wFlake(v
 `;
 const RUNS = runs(0.5), FEW = runs(0.34);
 const JOINTS = /* glsl */`{ vec2 jS = vec2(4.57, 4.57), jc = floor(vM / jS), jf = (0.5 - abs(vM / jS - jc - 0.5)) * jS, jw = fwidth(vM) * 0.7 + 0.004; float jd = max(1.0 - smoothstep(0.005, 0.005 + jw.x, jf.x), 1.0 - smoothstep(0.005, 0.005 + jw.y, jf.y)) * min(1.0, 0.016 / max(jw.x, jw.y) + 0.15);
-  float jh = fract(sin(dot(jc, vec2(127.1, 311.7))) * 43758.5453), grime = 1.0 - smoothstep(0.0, 0.16, min(jf.x, jf.y)), oil = smoothstep(0.80, 0.97, wFlake(vM * 0.9 + 7.0, 3.7)) * (0.5 + 0.5 * wFlake(vM, 0.6));
-  diffuseColor.rgb *= (0.9 + 0.2 * jh) * (1.0 - 0.16 * grime) * (1.0 - 0.55 * oil) * (1.0 - 0.78 * jd); }
+  float jh = fract(sin(dot(jc, vec2(127.1, 311.7))) * 43758.5453), grime = 1.0 - smoothstep(0.0, 0.16, min(jf.x, jf.y)), oil = smoothstep(0.54, 0.8, textureLod(uWear, (vM * 0.9 + 7.0) / 3.7, 3.2).b) * (0.7 + 0.3 * wFlake(vM, 0.6)); /* (old stains, soft: hard dark ones read as peeling) */
+  diffuseColor.rgb *= (0.9 + 0.2 * jh) * (1.0 - 0.16 * grime) * (1.0 - 0.17 * oil) * (1.0 - 0.78 * jd); }
 `;
 // What years outdoors do to a painted or bare metal thing (and to painted wood): the sun takes its colour, most from above; rain draws the dirt down it in streaks; sprinklers and
 // feet dust its foot; and where the paint has gone it rusts, from the edges and the bottom in. sChip and sRel are setkit's: how bare a spot is, and how deep.
