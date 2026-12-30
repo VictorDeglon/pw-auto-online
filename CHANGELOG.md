@@ -15,6 +15,8 @@ update you ship**, and add an entry here at the same time:
   3D map brings it back. The small map in the corner stays flat.
 - **No more sinking into gun shop floors:** you and everyone else stand on the floor you see, in shops, at the school and upstairs. The gun shops
   have a floor from the moment you walk up to them.
+- **The outdoor range is open:** its shooting platform kept everybody out. Now you walk up the steps to the benches, and clays, steel, paper, scope
+  and timer all work.
 - **Roads no longer turn glaring white:** that was a picture that got lost on the way. The game asks for it again now, and goes on in plain grey
   without it.
 - **Your save stays yours:** signing in on another computer brings your account's money, cars and progress and keeps them. When the account and
