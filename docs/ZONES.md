@@ -88,7 +88,9 @@ Poway first, from the school outward, then the ring around it, then the county.
 - **Against the 2023 aerial, done so far:** Espola Road's middle is paint, not a planted median, from end to end (a two-way turn
   lane by the school, double yellows north of it); the dirt path on its east side; 35 arrays of solar panels on nine of the
   school's roofs.
-- **Still to do here:** the houses, one by one; the avocado rows; the banks along the road; signs; a look on foot at every side.
+- **The houses, one by one, done:** 362 of the 445 on the streets round the school have a plan, rooms, a yard and wear of their own
+  (`docs/towns/tracts.md`); the rest are sheds, garages and shapes no house has. Checked in Node; still to be seen in the running game.
+- **Still to do here:** the avocado rows; the banks along the road; signs; a look on foot at every side.
 
 ### 2. Old Poway and Midland Road
 

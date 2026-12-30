@@ -239,7 +239,7 @@ horizon line, not in leather, wood, badges or emoji.
   the open screen side by side in it, split by a groove (a dark line with a faint light line beside it). The pause
   card is the same slab; the garage, the gun shop and the car dealer are slabs down the right edge, what's for sale in the space left of
   them.
-  Dialogs and fast travel are plates over a scrim, 12 px corners, their lists one well each.
+  Dialogs and fast travel are plates over a scrim, 12 px corners, their lists one well each. Talking to somebody is a plate without a scrim (People, below).
   **Buttons** are keys with 8 px corners: the primary action a solid ember key with night text, the rest dusk keys;
   menu entries are rows in a well; a row of actions (the pause card's) is a well holding its keys. **Tabs:** a
   segmented control, a well track with the chosen segment a key. **Inputs, toggle tracks and slider tracks** are
@@ -364,6 +364,9 @@ horizon line, not in leather, wood, badges or emoji.
   - signs face the traffic they're for; each face has had its own years in the sun (a little faded, dusty, streaked under its
     bolts); at night sign faces and lane lines shine back in your own headlights, as sheeting and glass beads do, and in nobody else's
   - red curbs before stops, at hydrants and at signals
+  - **Retaining walls** (`src/world/retain.js`): earth never stands steeper than about fifty degrees beside a street. Where two roads run too close together for a bank, a wall holds the
+    upper one: tall ones and those along big roads are precast concrete panels with fine ribs, straight joints and rain streaks from the top; low ones by the houses are split-faced block, tan or sand,
+    in running bond. Each has a poured coping level with what is behind it, and a galvanised pipe railing 1.05 m high wherever a walk runs along the top
   - a wheelchair ramp in the middle of every town corner with room for one: 1 in 10 down to the gutter, flared sides, a pad
     of raised domes at its foot (yellow on most, brick red on some, none on the oldest)
   - curbs are poured as the San Diego regional standard drawings have them (G-2, G-3): 15 cm high, the face leaning back a third
@@ -663,7 +666,7 @@ horizon line, not in leather, wood, badges or emoji.
 
 ## Guns (`src/guns/`)
 
-Tried out on paper, steel and clay. Nothing here adds blood or wounds; what a hit shows is dust, chips, splinters, sparks and holes in things.
+Tried out on paper, steel and clay. On things a hit shows dust, chips, splinters, sparks and holes; what it does to a person is under Harm, below.
 
 - **Machined, not moulded in one piece.** Every edge is broken by a small chamfer that catches the light; slides have cut serrations, an
   ejection port with the bolt or barrel hood and a round showing in it, a front and a rear sight with dots; receivers have pins, screws with
@@ -762,6 +765,33 @@ Tried out on paper, steel and clay. Nothing here adds blood or wounds; what a hi
     shows its target; the clock tells the game's time; one tube is tired and flickers.
   - Low and Potato have the same places with less on them: fewer cases, chips, tufts and puffs, no haze, no shimmer.
 
+## Harm (`src/harm/`)
+
+What happens to people who are shot, run over or blown up. Adults only: nobody under age is ever among those who can be hurt.
+
+- **Where it hits is what it does.** The head and the heart kill at once; everything else injures, in its own way: a leg makes them limp or go down, an arm drops what it held, the belly bends them over, and a wound bleeds until it clots
+  or they do. One round from good health never kills in yellow.
+- **Red and yellow.** While you aim at someone their body shows it, softly, over their own clothes: red (`#ff2a1f`) where a hit kills, yellow (`#ffc21a`) where it injures. The cross and the mark of a hit use the same two. A switch in
+  Settings turns the colour on the body off.
+- **Blood is dark.** Fresh it is nearly black where it is thick, deep red at a thin edge, wet and sharp in the light; in two minutes it is brown and dull. Never bright, never pink, never glowing at night: it is lit like the ground it lies on.
+- It goes where it would go: drops fly on and leave longer marks the flatter they land, a pool spreads slowly from under whoever lies still and runs downhill, a wall gets a blot with threads running down, shoes and tyres carry it on and leave less
+  each time. Holes stay where the round went in, on skin, shirt and jacket; the way out is bigger than the way in.
+- **A body falls like a body.** No clip: joints that bend the right way, weight, the ground, walls. A car takes the legs, the hips come up over the hood, the shoulders land on the windshield; they ride there while it holds its speed, slide off when it
+  brakes or turns, and go over the roof when it is fast. Only a blast close by or a hundred kilometres an hour takes a limb.
+- Who is down and still alive moves, says so, and can be helped. A hand goes to the wound. Who can't stand on a leg turns over and drags themselves off on their elbows, away from whoever did it, and leaves a smear.
+- **People help.** Somebody close by runs over, kneels and presses on the wound while another calls it in; medics come running within half a minute. You can kneel and do it yourself. Nobody comes while there is still shooting. A body makes whoever finds it stop
+  short, a hand to the mouth, and call.
+- **Nobody is hurt on the school's grounds.** Everybody there is grown up (they work there or visit), and whatever you do they get out of the way: no wound, no fall, no colour on the body.
+
+## People (`src/folk/`)
+
+- Everybody on the street is somebody: a name, work, a way of talking, something going on in their life that moves on by the next time you meet, and an opinion of you. Whom you talked to you can meet again near the same place; whoever died does not come back for a week.
+- What they say is short, plain and theirs, and it is about here: the heat, the hill, the avocados, what happened round the corner five minutes ago. Nobody explains the game, nobody makes a speech, nobody says the same thing twice in a talk.
+- They say what they saw. They fear a drawn gun, they remember being hurt and being helped, and they may call it in.
+- **Talking** (`src/social.js`): no menu, no scrim, no pause. One plate low in the middle of the screen: who it is, small in dust ("A stranger" until they have told you their name), what they say, and under it a well of up to six answers, each with its number, the chosen one a
+  dusk key. The mouse goes on looking round; numbers, wheel and E, a click or a finger answer; walking off ends it.
+- Standing about they do what people do: look at a phone, make a call, look round. Some of them go in at a real door and are gone.
+
 ## Garages (`src/garage.js`)
 
 - Where you keep, mend and tune your cars is a real shop, and no two are one kind: ribbed steel on a concrete foot, painted block with a
@@ -781,6 +811,18 @@ Tried out on paper, steel and clay. Nothing here adds blood or wounds; what a hi
   back a second door on the way down. The game's own colour (`GAME_COLORS`) marks each door and nothing else.
 - Cars come and go: every minute or so one turns in off the street, both doors roll up for it, and it goes down out of sight. It
   never appears or disappears in view.
+
+### The hide and seek streets (`src/games/hide/`)
+
+- A downtown of about 1910 to 1980 that people still use, not a model of one: brick with stone sills and fire escapes, cast stone, pale stucco, glass and metal,
+  side by side; the tall ones step back. Floors, bays and doors have true sizes. A window is set into its wall and has a room behind it, some with the blinds down.
+- Street level is shops: each with its own board (invented names only), goods, a door set back; a few have cloth awnings, a hung sign, or the shutter down with paint on it.
+- The road is old asphalt as in town (lanes of different ages, tar, patches, oil where cars wait), with worn paint: double yellow, parking stalls, stop bars, crossings.
+  Kerbs are 13 cm high and run down at crossings, alleys and lots. The sidewalk is pale concrete poured in squares, some newer, cracked and spotted with gum, right up to the walls.
+- Trees stand in iron grates, a kind to a street. Lamps, signals (flashing amber: the traffic here never stops), meters, bins, benches and hydrants keep to the strip behind the kerb;
+  2.9 m in from it the way is always clear. Alleys hold skips, sacks and crates along their walls, never in the middle: cars hide there.
+- What you would bump into is solid, and nothing else is. Nothing solid stands in a lane, a parking lane or a way in (`node tools/games/hidetest.mjs`).
+- Small things are drawn only near you, at 0.6 of the distance on the light settings; behind it all the buildings stay.
 
 ### Kirkham Raceway's tracks (`src/games/tarmac.js`, `land.js`, `trackside.js`, `pits.js`)
 

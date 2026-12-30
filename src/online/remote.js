@@ -109,7 +109,8 @@ function remoteAI(p, dt) {
   else if (p.rig.gun) p.rig.gun.visible = !!st.w && st.w !== 'fists';
   if (p.rig.human) { // what their body's doing, as their own game plays it: emotes and stances (md), strafing, one-shots (ev: a roll, a jump, a punch, a fall)
     p.rig.strafe = st.sf || 0;
-    if (st.ev && st.ev.n !== rem.evN) { if (rem.evN !== undefined && ctx.playOnce) ctx.playOnce(p.rig, st.ev.k, st.ev.o); rem.evN = st.ev.n; } // (the one they had when we met isn't replayed)
+    if (st.ev && st.ev.n !== rem.evN) { if (rem.evN !== undefined) { if (st.ev.k === 'fall') { if (ctx.fall) ctx.fall(p); rem.fell = true; } else { if (p.rig.rag && !st.dead) { ctx.rise(p); rem.fell = false; } if (ctx.playOnce) ctx.playOnce(p.rig, st.ev.k, st.ev.o); } } rem.evN = st.ev.n; } // (the one they had when we met isn't replayed)
+    if (p.rig.rag && !st.dead && (p.rig.rag.t > (rem.fell ? 14 : 4) || far)) { ctx.rise(p); rem.fell = false; } // (their game never said they fell: they only seemed to)
     if (!st.dead && p.rig.once && p.rig.once.hold && ctx.stopOnce) ctx.stopOnce(p.rig); // back up after a death or a bust
   }
   return { speed: st.car ? 0 : st.spd, mode: st.md || (st.aim ? 'aim' : null) };
@@ -126,8 +127,8 @@ export function updateRemotes(dt) {
     const p = rem.ped; if (!p || rem.building) continue;
     const st = rem.st, d = Math.hypot(p.pos.x - cam.x, p.pos.z - cam.z);
     // dead (wasted / busted) or alive again
-    if (st.dead && p.state !== 'dead') { p.state = 'dead'; p.health = 0; }
-    else if (!st.dead && p.state === 'dead') { p.state = 'walk'; p.health = 100; p.pos.set(st.x, st.y, st.z); }
+    if (st.dead && p.state !== 'dead') { p.state = 'dead'; p.health = 0; if (st.dead === 1 && ctx.fall) ctx.fall(p); }
+    else if (!st.dead && p.state === 'dead') { if (ctx.heal) ctx.heal(p); rem.fell = false; p.state = 'walk'; p.health = 100; p.pos.set(st.x, st.y, st.z); }
     if (p.state === 'dead') p.timer = 0; // never cleaned up as a corpse
     if (p.state === 'fly' || p.state === 'down' || p.state === 'flee' || p.state === 'fight' || p.state === 'idle') p.state = 'walk';
     // driving: a car body at their position; the person hidden inside

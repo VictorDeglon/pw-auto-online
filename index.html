@@ -139,8 +139,8 @@ html,body{height:100%;margin:0;overflow:hidden;background:var(--night);color:var
 #cross{left:50%;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px}
 #cross::before,#cross::after{content:"";position:absolute;background:var(--bone);box-shadow:0 0 2px var(--night)}
 #cross::before{left:10px;top:3px;width:2px;height:16px} #cross::after{top:10px;left:3px;height:2px;width:16px}
-#cross.hot::before,#cross.hot::after{background:var(--blood)}
-#cross.hit{animation:hitp .18s ease-out} #cross.hit::before,#cross.hit::after{background:var(--bone);box-shadow:0 0 6px var(--bone)} #cross.head::before,#cross.head::after{background:var(--flare)}
+#cross.hot::before,#cross.hot::after{background:var(--flare)} #cross.vital::before,#cross.vital::after{background:var(--blood)}
+#cross.hit{animation:hitp .18s ease-out} #cross.hit::before,#cross.hit::after{background:var(--flare);box-shadow:0 0 6px var(--flare)} #cross.head::before,#cross.head::after{background:var(--blood);box-shadow:0 0 6px var(--blood)}
 @keyframes hitp{from{transform:scale(1.4)}}
 #scope{inset:0;pointer-events:none;overflow:hidden} /* drawn by src/guns/scopeview.js */
 body.scoped #cross{opacity:.5} body.glass #cross{opacity:0}
@@ -644,7 +644,7 @@ import { createSF } from './src/sf.js'; // the Sketchfab models: catalogue, load
 import { createSfPlacer } from './src/world/sfplace.js'; // ...and where the street furniture, park things and people at work go
 import * as BGU from 'three/addons/utils/BufferGeometryUtils.js';
 import { createStreams } from './src/world/streams.js';
-import { buildBridges } from './src/world/bridges.js';
+import { buildBridges } from './src/world/bridges.js'; import { bridgeMaterial } from './src/world/bridgeconcrete.js'; import { dressWall } from './src/world/retain.js';
 import * as PHS from './src/campus/index.js'; // PHS: Poway High School (plans, buildings, rooms, grounds)
 import { createSetKit } from './src/world/setkit.js';
 import { createGarages, GAR } from './src/garage.js';
@@ -698,14 +698,14 @@ import { initCareer, fetchBoard } from './src/ui/career.js';
 import { createBillboards } from './src/world/billboards.js';
 import { VERGE, patchy, createRoadside } from './src/world/verge.js'; import { seams, paintEdges } from './src/world/asphalt.js'; import { cliffMaterial, crackWeeds, createCliffField, sandAt, rockAt } from './src/world/cliffs.js'; import { graniteScans } from './src/nature/granite.js'; // the steep ground: bare rock
 import { clock, climate, laMonth } from './src/clock.js';
-import { police, crime, setWanted, reportCall, updatePolice, resetPolice, copPedAI, rammedCop, aimedAtCop, drawPoliceMap, initPolice, easeWanted } from './src/police.js';
+import { police, crime, setWanted, reportCall, updatePolice, resetPolice, copPedAI, witness, silence, rammedCop, aimedAtCop, drawPoliceMap, initPolice, easeWanted } from './src/police.js';
 import { updateInteract, useInteract, addInteract } from './src/interact.js';
 import { steerTo } from './src/drive.js';
 import { CLIMB, startClimb, stepClimb, climbClip, rayFoot } from './src/moves.js'; // vaulting and climbing
 import { glance, speak as lips0, tickCoats } from './src/humans.js';
 import { carDoor, prepDoor } from './src/cardoor.js'; // the driver's door, cut out of a car's body and hung on a hinge
 const lips = (r, text) => { if (r && r.hero) r.hero.say(text); return lips0(r, text); }; // whoever has gestures of their own talks with their hands too (src/people/hero.js)
-import { fastSkeletons, HUMANS, loadHumans, loadCrowd, loadExtraClips, makeHuman, animHuman, pickAvatar, holdWeapon, bones, ensureAvatar, setPlayerAvatar, splitSkin, loadSwim, ragdoll, freeHuman, plantFeet, ride, playOnce, stopOnce, hasClip } from './src/humans.js';
+import { fastSkeletons, HUMANS, loadHumans, loadCrowd, loadExtraClips, makeHuman, animHuman, pickAvatar, holdWeapon, bones, ensureAvatar, setPlayerAvatar, splitSkin, loadSwim, ragdoll, freeHuman, plantFeet, ride, playOnce, stopOnce, hasClip, reach as armReach } from './src/humans.js';
 import { buildTwoWheeler, TWO_COLORS } from './src/twowheel.js';
 import { lowerNext, loadGfx, makeScaler, makeGovernor, makeKeeper, makeFill } from './src/gfx.js';
 import { T as MY, onTune, tuned } from './src/settings.js'; // MY.<id>: what each of the player's settings comes to
@@ -718,7 +718,7 @@ import { initNetTraffic, updateNetTraffic, NETTRAFFIC, netCarHit, netCarTake } f
 import { initNetPeds, updateNetPeds, NETPEDS, netPedHit } from './src/online/peds.js';
 import * as SHELL from './src/ui/shell.js';
 import { createFX } from './src/fx/fx.js';
-import { createGunFX } from './src/guns/fx.js'; import { createBlast } from './src/guns/blast.js'; import { createStrike } from './src/guns/strike.js'; import { createLobbed } from './src/guns/lobbed.js'; import { createBalls, midStreet } from './src/world/ball.js'; import { createScorch } from './src/guns/scorch.js'; // muzzle flash, brass, tracers, bullet holes; explosions
+import { createHarm } from './src/harm/harm.js'; import { createGunFX } from './src/guns/fx.js'; import { createBlast } from './src/guns/blast.js'; import { createStrike } from './src/guns/strike.js'; import { createLobbed } from './src/guns/lobbed.js'; import { createBalls, midStreet } from './src/world/ball.js'; import { createScorch } from './src/guns/scorch.js'; // muzzle flash, brass, tracers, bullet holes; explosions
 import { createGunModels } from './src/guns/models.js';
 import { GUNS, tune, magOf } from './src/guns/specs.js'; // magazines, recoil, what a shop fits
 import { createAction } from './src/guns/action.js';
@@ -829,7 +829,7 @@ import { createPowayArchitecture } from './src/world/poway_architecture.js';
 import { MILITARY } from './src/military.js';
 import { initAirports, updatePlanes, AIRPORTS, PLANES as AIRPORT_PLANES, enterPlane, exitPlane, currentPlane } from './src/world/airports.js';
 import { GANG } from './src/gangs.js';
-import { SOCIAL, COMPANIONS } from './src/social.js';
+import { SOCIAL, COMPANIONS } from './src/social.js'; import { createTown } from './src/folk/folk.js'; import { CAMPUS } from './src/folk/words.js';
 window.__AIRPORTS = AIRPORTS;
 import { GAMES, ARENA_X0, arenaGround, arenaOnRoad } from './src/games/games.js'; // crew garages: the community games online
 
@@ -918,6 +918,7 @@ try {
 } catch (e) { }
 clock.init(save.clock);
 function persist() {
+  if (worldReady) TOWN.keep();
   if (worldReady && running && !player.dead && !worldHold && !ARRIVE.on && !GAMES.inside) { // solo and online each keep their own place (STYLE.md, "Where you start")
     const v = player.inCar && !player.inCar.dead && !player.inCar.isCop ? player.inCar : null, m = MYCAR.v && !MYCAR.v.removed && !MYCAR.v.dead ? MYCAR.v : null, c = v || m;
     const at = { x: +player.pos.x.toFixed(2), z: +player.pos.z.toFixed(2), rotY: +player.rotY.toFixed(3), car: c && !(c.tommy && !c.ownedId && !online) ? { type: c.type, tint: c.tint, model: c.m && c.m.model || undefined, tommy: !!c.tommy, owned: c.ownedId || undefined, health: Math.round(c.health) } : null }; // (solo, Tommy's starter gets towed: src/story/story.js)
@@ -1154,7 +1155,7 @@ function floorIn(x, z, y) { // the level floor somebody at height y stands on: a
 // a wide corner rounded off is asphalt well past the walk's width too: left to the ground mesh it sank, up to 90 cm. (Where the land there stands over the road, it lies on the land)
 const onPaved = (x, z, m) => ROADS.onRoad(x, z, m) || ROADS.inFillet(x, z), pavedAt = (x, z, m) => { const h = builtAt(x, z); return !MESH_READY || ROADS.onRoad(x, z, m) ? h : Math.max(h, meshAt(x, z) ?? h); };
 function heightAt0(x, z) {
-  if (x > ARENA_X0) return arenaGround(x, z); // the crew-garage worlds, far east of town (src/games)
+  if (x > ARENA_X0) return arenaGround(x, z, HINT_Y); // the crew-garage worlds, far east of town (src/games)
   if (ROADS && ROADS.dcells) { const d = deckHere(x, z); if (d !== null) return d; }
   if (ROADS && onPaved(x, z, 0.2) && !ROADS.bareAt(x, z, 0.2)) { const m = medianHere(x, z); if (m !== null && (ROADS.medianAt(x, z) || !ROADS.onStreet(x, z))) return m; const h = pavedAt(x, z, 0.2) + ROAD_TOP; return m !== null && m > h ? m : h; } // (a street's own asphalt runs on under the wedge laid beside it)
   if (MESH_READY) { const g = meshAt(x, z); if (g !== null) return benchOver(x, z, g); }
@@ -1204,8 +1205,8 @@ async function fitUnderRoads(grid, nx, ny, at, cell, S, to, tick) { // (to: from
   }
   return n;
 }
-function walkEdges(f) { // f(x, z) along the back edge of every sidewalk and every corner's, just inside it, a point each 2.5 m
-  ROADS.roads.forEach((r, ri) => { if (!r[3] || !ROADS.curb[ri] || !(ROADS.sw[ri] > 0.3)) return; const p = r[3], sw = ROADS.sw[ri] - 0.03; let s0 = 0;
+function walkEdges(f) { // f(x, z) along the back edge of every sidewalk and every corner's, just inside it, and along both edges of every lane and drive that has none, a point each 2.5 m
+  ROADS.roads.forEach((r, ri) => { if (!r[3]) return; const p = r[3], sw = ROADS.curb[ri] && ROADS.sw[ri] > 0.3 ? ROADS.sw[ri] - 0.03 : -0.03; let s0 = 0;
     for (let k = 0; k + 3 < p.length; k += 2) { const dx = p[k + 2] - p[k], dz = p[k + 3] - p[k + 1], l = Math.hypot(dx, dz); if (l < 0.05) continue; const m = Math.max(1, Math.ceil(l / 2.5));
       for (let i = 0; i <= m; i++) { const s = l * i / m, o = ROADS.hw(ri, s0 + s) + sw, x = p[k] + dx * s / l, z = p[k + 1] + dz * s / l; for (const e of [o, -o]) { const X = x - dz / l * e, Z = z + dx / l * e; if (ROADS.onRoad(X, Z, 0)) f(X, Z); } }
       s0 += l; } });
@@ -2278,6 +2279,8 @@ let _roundW = null; const walkRound = () => _roundW || (_roundW = roundWalk({ tr
 // (an outer tile's curbed road (RS its own surface, ri its own index) keeps the strip it always had: walk height, then
 // the terrain mesh or the walk's height, whichever is higher, down to the mesh 14 m out; heightAt has no strip there)
 const APRON_OUT = [0, 1.5, 4.5, 9, 14], _apN = [0, 1, 0];
+// a corner of graded ground that lies on a walk with a street within a metre goes under that street: at the walk's height the ground ran on from it over the gutter, a tongue of dirt on the asphalt, wherever two streets meet at a narrow angle
+function tuck(x, z, y) { if (!ROADS.onRoad(x, z, 0)) return y; let low = y; for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4, X = x + Math.cos(a) * 1.1, Z = z + Math.sin(a) * 1.1; if (ROADS.onRoad(X, Z, 0)) low = Math.min(low, builtAt(X, Z)); } return y - low > 0.08 ? low - 0.03 : y; }
 function folds(p, i, x, z, r) { const n = p.length / 2, q = (r - 0.35) * (r - 0.35); for (let j = Math.max(0, i - 16), e = Math.min(n, i + 17); j < e; j++) { const dx = p[j * 2] - x, dz = p[j * 2 + 1] - z; if (dx * dx + dz * dz < q) return true; } return false; } // is that point nearer another bit of the line than the one it was drawn out from, r away?
 function* apron(ch, p, off, sg, ri, RS = ROADS) { // (a few rows at a time) (RS: an outer tile's road surface, or ROADS) rings, heights and stops: src/world/roadsurface.js apronRings, apronY, apronStop (as apronAt answers them)
   const n = p.length / 2; if (n < 2 || !AER.ground || !ROADS) return;
@@ -2288,7 +2291,7 @@ function* apron(ch, p, off, sg, ri, RS = ROADS) { // (a few rows at a time) (RS:
       if (k > 0 && folds(p, i, x, z, Math.abs(o))) { bent = true; let a = k > 1 ? APRON[k - 1] : 0.02, b = d; for (let t = 0; t < 6; t++) { const m = (a + b) / 2, q = oT + sg * m; if (folds(p, i, X + nx * q, Z + nz * q, Math.abs(q))) b = m; else a = m; } const q = oT + sg * a, x2 = X + nx * q, z2 = Z + nz * q; return (stop = [x2, builtAt(x2, z2) + 0.04, z2]); } // the inside of a tight bend: it meets the strip from the bend's other end there, and used to run on and cross it
       if (PADS && PADS.at(x, z) !== null) { const g = meshAt(x, z); return [x, (g ?? builtAt(x, z)) - 0.1, z]; } // a graded house pad draws its own ground: under it
       if (!core) { const m = meshAt(x, z), b = builtAt(x, z); return [x, k === 0 ? b + 0.055 : k === APRON.length - 1 ? (m ?? b) : Math.max(m ?? -1e9, b), z]; }
-      const y = RS.apronY(k, APRON.length, builtAt(x, z), under(x, z), curb); return [x, y, z]; }); return { X, Z, nx, nz, s, i, v, bent }; };
+      let m = under(x, z); if (k === K - 1 && m !== null) m = Math.min(m, under(x + nx * sg * 0.8, z + nz * sg * 0.8) ?? m); /* (on a steep hill its foot goes in deeper: between two rows it came out in the air) */ const y = RS.apronY(k, K, builtAt(x, z), m, curb); return [x, tuck(x, z, y), z]; }); return { X, Z, nx, nz, s, i, v, bent }; };
   // Where one row stops short (at a road close by) and the next runs on, or they lie at other heights, there are rows in between: on a steep bank the 3 m from one to the next left a slot open, metres deep, and you walked over it on air
   const reach = r => Math.hypot(r.v[K - 1][0] - r.v[0][0], r.v[K - 1][2] - r.v[0][2]), apart = (a, b) => { if (a.bent || b.bent) return false; if (Math.abs(reach(a) - reach(b)) > 0.8) return true; for (let k = 0; k < K - 1; k++) if (Math.abs(a.v[k][1] - b.v[k][1]) > 0.6) return true; return false; };
   const between = (a, b, m) => { if (!m || !apart(a, b)) return; const nx = a.nx + b.nx, nz = a.nz + b.nz, l = Math.hypot(nx, nz) || 1, c = row((a.X + b.X) / 2, (a.Z + b.Z) / 2, nx / l, nz / l, (a.s + b.s) / 2, a.i); between(a, c, m - 1); rows.push(c.v); between(c, b, m - 1); };
@@ -2300,18 +2303,33 @@ function* apron(ch, p, off, sg, ri, RS = ROADS) { // (a few rows at a time) (RS:
     const tl = Math.hypot(tx, tz) || 1; tx /= tl; tz /= tl; const nx = -tz, nz = tx;
     if (rows.length > due) { yield; due = rows.length + 5; } const r = row(p[i * 2], p[i * 2 + 1], nx, nz, along, i); if (last) between(last, r, 3); rows.push(r.v); last = r;
   }
+  // its two ends, where it stands clear of the land: a last row a metre on, in the ground (straight down where that metre is paved), or you look in under it from the side
+  if (core && rows.length > 1) for (const e of [0, 1]) { const v = rows[e ? rows.length - 1 : 0], w = rows[e ? rows.length - 2 : 1], l = Math.hypot(v[0][0] - w[0][0], v[0][2] - w[0][2]); if (l < 0.02 || !v.some(q => q[1] - (under(q[0], q[2]) ?? q[1]) > 0.2)) continue; const dx = (v[0][0] - w[0][0]) / l, dz = (v[0][2] - w[0][2]) / l;
+    const c = v.map(q => { let x = q[0] + dx, z = q[2] + dz; if (ROADS.onRoad(x, z, 0.3)) { x = q[0]; z = q[2]; } return [x, Math.min(q[1], (under(x, z) ?? q[1]) - 0.3), z]; }); if (e) rows.push(c); else rows.unshift(c); }
+  const all = rows; for (const { rows, wall } of (core && RS.retain && RS.retain(all, under, ri, builtAt)) || [{ rows: all, wall: null }]) { const K = rows[0].length, held = k => !!wall && (k === wall.cap || k === wall.face), block = !!wall && wall.tall < 4.2 && RS.roads[ri][1] > 2, tone = block ? 1 + ri % 3 : 0, high = wall ? wall.face + (wall.face > wall.cap ? 0 : 1) : 0, run = [1]; if (wall) for (let i = 1; i < rows.length; i++) run.push(run[i - 1] + Math.hypot(rows[i][high][0] - rows[i - 1][high][0], rows[i][high][2] - rows[i - 1][high][2])); /* (too steep to stand: held up by a wall, src/world/retain.js) */ yield;
   if (ch.banks && ch.banks.list) ch.banks.add(rows);
   { const S = rows.map(r => r.map(() => [0, 0, 0])), add = (s, a, b, c) => { const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2]; let x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx; if (y < 0) { x = -x; y = -y; z = -z; } for (const q of s) { q[0] += x; q[1] += y; q[2] += z; } }; // each corner's slope: the mean of the faces round it
-    for (let i = 0; i < rows.length - 1; i++) for (let k = 0; k < K - 1; k++) { const s = [S[i][k], S[i + 1][k], S[i + 1][k + 1], S[i][k + 1]]; add([s[0], s[1], s[2]], rows[i][k], rows[i + 1][k], rows[i + 1][k + 1]); add([s[0], s[2], s[3]], rows[i][k], rows[i + 1][k + 1], rows[i][k + 1]); }
+    for (let i = 0; i < rows.length - 1; i++) for (let k = 0; k < K - 1; k++) { if (held(k)) continue; const s = [S[i][k], S[i + 1][k], S[i + 1][k + 1], S[i][k + 1]]; add([s[0], s[1], s[2]], rows[i][k], rows[i + 1][k], rows[i + 1][k + 1]); add([s[0], s[2], s[3]], rows[i][k], rows[i + 1][k + 1], rows[i][k + 1]); }
     for (let i = 0; i < rows.length; i++) for (let k = 0; k < K; k++) { const q = S[i][k], l = Math.hypot(q[0], q[1], q[2]), v = rows[i][k]; if (l > 1e-9) v.n = [q[0] / l, q[1] / l, q[2] / l]; else if (!v.n) v.n = [0, 1, 0];
       if (RS !== ROADS && k > 0 && OUTER.slopeAt(v[0], v[2], _apN)) v.n = k > 1 ? [_apN[0], _apN[1], _apN[2]] : [(v.n[0] + _apN[0]) / 2, (v.n[1] + _apN[1]) / 2, (v.n[2] + _apN[2]) / 2]; } } // (outside Poway: lit as the ground it runs into, so where one dips under the other nothing shows)
   for (let i = 0; i < rows.length - 1; i++) for (let k = 0; k < K - 1; k++) {
     const a = rows[i][k], b = rows[i + 1][k], c = rows[i + 1][k + 1], d = rows[i][k + 1];
+    if (held(k)) { let gb = ch.apron.get('wall'); if (!gb) ch.apron.set('wall', gb = new GB(true)); wallQuad(gb, a, b, c, d, k === wall.cap ? 5 : block ? 9 : 1, tone, rows[i][high][1], rows[i + 1][high][1], run[i], run[i + 1]); continue; }
     const ua = groundUV(a[0], a[2]), ub = groundUV(b[0], b[2]), uc = groundUV(c[0], c[2]), ud = groundUV(d[0], d[2]);
     if (ua[0] !== ub[0] || ua[0] !== uc[0] || ua[0] !== ud[0]) continue; // the rare quad across two photo atlases
     let gb = ch.apron.get(ua[0]); if (!gb) ch.apron.set(ua[0], gb = new GB(true));
     triSoft(gb, a, b, c, [ua[1], ua[2]], [ub[1], ub[2]], [uc[1], uc[2]]); triSoft(gb, a, c, d, [ua[1], ua[2]], [uc[1], uc[2]], [ud[1], ud[2]]);
   }
+  if (wall && !wall.hidden) { const R = RS.railing(rows, wall, run, curb && wall.cap < wall.face), gb = ch.apron.get('wall'); if (gb) for (const [a, b, c, d, n, la, lb] of R.quads) wallQuad(gb, a, b, c, d, 8, 4, a[1], b[1], la, lb, n); yield; // (a walk above a drop has a railing)
+    for (const [x0, z0, x1, z1, base, top] of R.spans) { const k = Math.round(x0 * 4) + ',' + Math.round(z0 * 4), l = Math.hypot(x1 - x0, z1 - z0) || 1, nx = -(z1 - z0) / l * 0.05, nz = (x1 - x0) / l * 0.05; if (RS === ROADS) { if (RAILED.has(k)) continue; RAILED.add(k); } const at = addPoly([x0 + nx, z0 + nz, x1 + nx, z1 + nz, x1 - nx, z1 - nz, x0 - nx, z0 - nz], base, top); if (at >= 0) polys[at].wall = 1; } } // (once, however often its street is drawn again; an outer tile's go with the tile)
+  }
+}
+const RAILED = new Set(); // (the walls that stop you already)
+// one panel of a retaining wall's face or coping between two rows of a strip (src/world/retain.js), flat. Texture coordinates: the kind (bridgeconcrete.js) and metres below the
+// top (ha, hb: its height at either row); colour: metres along the wall (la, lb) and its tone: dressWall makes of it what the material reads
+function wallQuad(gb, a, b, c, d, kind, tone, ha, hb, la, lb, n = null) {
+  for (const [p, q, r, hp, hq, hr, lp, lq, lr] of [[a, b, c, ha, hb, hb, la, lb, lb], [a, c, d, ha, hb, ha, la, lb, la]]) { const ux = q[0] - p[0], uy = q[1] - p[1], uz = q[2] - p[2], vx = r[0] - p[0], vy = r[1] - p[1], vz = r[2] - p[2], x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx, l = Math.hypot(x, y, z); if (l < 1e-5) continue; const f = ((n ? x * n[0] + y * n[1] + z * n[2] : y) < 0 ? -1 : 1) / l; // (it leans back a little: its outside is its upper side; n: or say which)
+    const V = [[p, hp, lp], ...(f < 0 ? [[r, hr, lr], [q, hq, lq]] : [[q, hq, lq], [r, hr, lr]])], C = V.map(v => ({ r: v[2], g: tone, b: 0 })), U = V.map(v => [kind, Math.max(0, v[1] - v[0][1])]); tri(gb, V[0][0], V[1][0], V[2][0], C[0], C[1], C[2], U[0], U[1], U[2], x * f, y * f, z * f); }
 }
 // a trodden way along p: a shallow trough with a low bank at each side that sinks into the ground (treadAt, src/world/trails.js)
 function treadRibbon(gb, p, hw, off, seed, col) {
@@ -4232,7 +4250,7 @@ async function plantNature() {
       const T = createSettle({ THREE, scene, U: NATURE.U, roads: () => ROADS, heightAt, veg: V, walls: wallsNear, open: (x, z) => !solidAt(x, z), paved: (x, z) => onPaving(x, z) || inParkingLot(x, z) || (!!ROADS && ROADS.onRoad(x, z)), month: clock.month, q: { low: 0.3, medium: 0.65 }[GFX.id] ?? 1 });
       await warmLoose([T.warm(), ...(LAMPS.near || [])]); NATURE.settle = T; }
     if (GRASS_Q > 0) { // the brush that covers the hills, near and far: worked out plant by plant on the GPU round you (src/nature/brush.js)
-      const B = createBrush({ THREE, scene, veg: V, U: NATURE.U, field: (x, z, o) => { const wild = () => WILD.field(x, z, LC.at(x, z), o); if (COAST) COAST.brush(x, z, o, wild, keepWild); else wild(); }, /* (the bluffs by the sea grow their own: src/world/towns/coast/hookup.js) */ groundAt: standAt, fine: NATURE.gc.shared, reach: { low: 230, medium: 360, high: 560 }[GFX.id] ?? 760, q: { low: 0.4, medium: 0.8, high: 1.2 }[GFX.id] ?? 1.6, shadow: GFX.shadows > 0 });
+      const B = createBrush({ THREE, scene, veg: V, U: NATURE.U, field: (x, z, o) => { const wild = () => WILD.field(x, z, LC.at(x, z), o); if (COAST) COAST.brush(x, z, o, wild, keepWild); else wild(); if (o[0] > 0 && TOWN_CLEAR.square(x, z, 2.5)) o[0] = 0; /* (one answer stands for a square of 5 m: src/nature/brush.js) */ }, /* (the bluffs by the sea grow their own: src/world/towns/coast/hookup.js) */ groundAt: standAt, fine: NATURE.gc.shared, reach: { low: 230, medium: 360, high: 560 }[GFX.id] ?? 760, q: { low: 0.4, medium: 0.8, high: 1.2 }[GFX.id] ?? 1.6, shadow: GFX.shadows > 0 });
       if (B) { await warmLoose(B.meshes); NATURE.brush = B; } }
     // wildlife round you (src/nature/fauna.js): hawks, ravens, rabbits, ground squirrels and their burrows, coyotes at night
     const fauna = createFauna({ THREE, scene, groundAt, surfaceAt: heightAt, onRoad: (x, z) => !!ROADS && ROADS.onRoad(x, z, 1), focus: () => focusPos(), hour: () => hour, q: { potato: 0, low: 0.45, medium: 0.75, high: 1, ultra: 1.25 }[GFX.id] ?? 0.75,
@@ -4290,8 +4308,8 @@ function crossGutter(X) {
 // measured from the 0.2 m line that stands for it in the road surface (bulbRoads), not from that line's first point: 20 cm
 // out, the walk's inner edge took the asphalt's height and the far half of every bulb had no curb
 function paveBulb(e, curb, sw) {
-  const ch = chunkAt(e.cx, e.cz), R = e.R, N = arcN(R, 2 * Math.PI), cx = e.cx, cz = e.cz, mouth = Math.asin(Math.min(1, (e.w / 2) / R)) + 0.04, back = Math.atan2(-e.tz, -e.tx);
-  const P = (a, r) => { const c = Math.cos(a), s = Math.sin(a), k = c * e.tx + s * e.tz > 0 ? 0.2 : 0; return [cx + e.tx * k + c * r, cz + e.tz * k + s * r]; }, open = a => { let d = Math.abs(((a - back) % (2 * Math.PI) + 3 * Math.PI) % (2 * Math.PI) - Math.PI); return d < mouth; };
+  const ch = chunkAt(e.cx, e.cz), R = e.R, N = arcN(R, 2 * Math.PI), cx = e.cx, cz = e.cz, mouth = Math.asin(Math.min(1, (e.w / 2) / R)) + 0.04, back = e.in ? Math.atan2(e.in[1], e.in[0]) : Math.atan2(-e.tz, -e.tx);
+  const P = (a, r) => { const c = Math.cos(a), s = Math.sin(a), k = c * e.tx + s * e.tz > 0 ? 0.2 : 0; return [cx + e.tx * k + c * r, cz + e.tz * k + s * r]; }, G = e.gate && e.gate[0] < 0 && e.gate[1] > 0 ? [e.gate[0] - 0.04, e.gate[1] + 0.04] : [-mouth, mouth], open = a => { const d = ((a - back) % (2 * Math.PI) + 3 * Math.PI) % (2 * Math.PI) - Math.PI; return d > G[0] && d < G[1]; };
   for (let k = 0; k < N; k++) { const a0 = k / N * 2 * Math.PI, a1 = (k + 1) / N * 2 * Math.PI, A = P(a0, R), B = P(a1, R);
     const a = P(a0, R / 2), b = P(a1, R / 2); // (a ring half way: on a steep street one flat wedge from the middle lay 12 cm under your feet)
     groundTri(ch.road, cx, cz, a[0], a[1], b[0], b[1], ROAD_TOP + 0.004, [1, 1, 1]); groundTri(ch.road, a[0], a[1], A[0], A[1], B[0], B[1], ROAD_TOP + 0.004, [1, 1, 1]); groundTri(ch.road, a[0], a[1], B[0], B[1], b[0], b[1], ROAD_TOP + 0.004, [1, 1, 1]); }
@@ -4443,8 +4461,9 @@ function* paveCornerSteps(c) {
   const ch = chunkAt(c.x, c.z), a0 = Math.atan2(c.ta[1] - c.cz, c.ta[0] - c.cx); let da = Math.atan2(c.tb[1] - c.cz, c.tb[0] - c.cx) - a0;
   if (da > Math.PI) da -= Math.PI * 2; if (da < -Math.PI) da += Math.PI * 2; // the short way round: the side facing the junction
   const N = Math.max(4, arcN(c.R + PAN, da)), at = (k, r) => { const a = a0 + da * k / N; return [c.cx + Math.cos(a) * r, c.cz + Math.sin(a) * r]; };
-  { const far = Math.hypot(c.ta[0] - c.qx, c.ta[1] - c.qz), M = 1 + Math.max(1, Math.min(6, Math.ceil(far / 1.6))), W = [1, 1, 1], pt = (k, m) => { if (m < 2) return at(k, c.R + m * 0.45); const p = at(k, c.R + 0.45), t = (m - 1) / (M - 1); return [p[0] + (c.qx - p[0]) * t, p[1] + (c.qz - p[1]) * t]; }; // (in rows out from the return, the first under the gutter pan corner for corner, so the pan lies on it)
-    for (let k = 0; k < N; k++) { if (k % 3 === 2) yield; for (let m = 0; m < M; m++) { const a = pt(k, m), b = pt(k + 1, m), d = pt(k, m + 1); if (Math.abs((b[0] - a[0]) * (d[1] - a[1]) - (b[1] - a[1]) * (d[0] - a[0])) < 1e-4) continue; if (m === M - 1) groundTri(ch.road, a[0], a[1], b[0], b[1], c.qx, c.qz, ROAD_TOP, W); else { const e = pt(k + 1, m + 1); groundTri(ch.road, a[0], a[1], b[0], b[1], e[0], e[1], ROAD_TOP, W); groundTri(ch.road, a[0], a[1], e[0], e[1], d[0], d[1], ROAD_TOP, W); } } } }
+  { const Q = c.in, inner = k => { if (!Q) return [c.qx, c.qz]; const t = k / N * (Q.length - 1), i = Math.min(Q.length - 2, Math.floor(t)), f = t - i; return [Q[i][0] + (Q[i + 1][0] - Q[i][0]) * f, Q[i][1] + (Q[i + 1][1] - Q[i][1]) * f]; }; /* (one point, or over a wide junction the line from the one street's end to the other's) */
+    const far = Math.hypot(c.ta[0] - c.qx, c.ta[1] - c.qz), M = 1 + Math.max(1, Math.min(Q ? 14 : 6, Math.ceil(far / 1.6))), W = [1, 1, 1], pt = (k, m) => { if (m < 2) return at(k, c.R + m * 0.45); const p = at(k, c.R + 0.45), t = (m - 1) / (M - 1), q = inner(k); return [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]; }; // (in rows out from the return, the first under the gutter pan corner for corner, so the pan lies on it)
+    for (let k = 0; k < N; k++) { if (k % 3 === 2) yield; for (let m = 0; m < M; m++) { const a = pt(k, m), b = pt(k + 1, m), d = pt(k, m + 1); if (Math.abs((b[0] - a[0]) * (d[1] - a[1]) - (b[1] - a[1]) * (d[0] - a[0])) < 1e-4) continue; if (m === M - 1 && !Q) groundTri(ch.road, a[0], a[1], b[0], b[1], c.qx, c.qz, ROAD_TOP, W); else { const e = pt(k + 1, m + 1); groundTri(ch.road, a[0], a[1], b[0], b[1], e[0], e[1], ROAD_TOP, W); groundTri(ch.road, a[0], a[1], e[0], e[1], d[0], d[1], ROAD_TOP, W); } } } }
   yield;
   if (c.town) {
   const ring = (gb, r0, r1, lift, col) => { for (let k = 0; k < N; k++) { const a = at(k, r0), b = at(k + 1, r0), d = at(k, r1), e = at(k + 1, r1); const wd = Math.abs(r1 - r0), v0 = Math.abs(da) * c.R * k / N, v1 = Math.abs(da) * c.R * (k + 1) / N; groundTri(gb, a[0], a[1], b[0], b[1], e[0], e[1], lift, col, [-1, v0], [-1, v1], [-1 - wd, v1]); groundTri(gb, a[0], a[1], e[0], e[1], d[0], d[1], lift, col, [-1, v0], [-1 - wd, v1], [-1 - wd, v0]); } };
@@ -4457,7 +4476,7 @@ function* paveCornerSteps(c) {
   if (AER.ground) { // the ground inside the corner, from the walk's back edge (out in the country the asphalt's, from under it) down to the block's (as apron() does along a street)
     // in rings a metre or so apart, each corner at the built ground's height (the mesh is held down under the road, so it dips here) with the ground's own slope, so it's one smooth shoulder: two wide rings made a creased, stepped fan
     const r0 = c.town ? Math.max(0.3, c.R - c.sw + 0.04) : c.R + 0.1, up = c.town ? 0.055 : 0.01, M = Math.max(2, Math.min(7, Math.ceil(r0 / 1.1))), yAt = (x, z) => { const d = ROADS.medianTop(x, z, builtAt, MESH_READY); if (d !== null) return d + 0.03; /* (a planted median: just under it) */ const m = meshAt(x, z), b = builtAt(x, z); return m === null || m === undefined ? b : Math.max(b, m); };
-    const memo = new Map(), pt = (k, r) => { const q = k * 16 + r; let v = memo.get(q); if (v) return v; const p = at(k, r0 - Math.min(r0 - 0.15, 14) * r / M), h = 0.7, y = yAt(p[0], p[1]); v = [p[0], r === 0 ? builtAt(p[0], p[1]) + up : y, p[1]]; const gx = (yAt(p[0] + h, p[1]) - yAt(p[0] - h, p[1])) / (2 * h), gz = (yAt(p[0], p[1] + h) - yAt(p[0], p[1] - h)) / (2 * h), l = Math.hypot(gx, 1, gz); v.n = [-gx / l, 1 / l, -gz / l]; memo.set(q, v); return v; };
+    const memo = new Map(), pt = (k, r) => { const q = k * 16 + r; let v = memo.get(q); if (v) return v; const p = at(k, r0 - Math.min(r0 - 0.15, 14) * r / M), h = 0.7, y = yAt(p[0], p[1]); v = [p[0], tuck(p[0], p[1], r === 0 ? builtAt(p[0], p[1]) + up : y), p[1]]; const gx = (yAt(p[0] + h, p[1]) - yAt(p[0] - h, p[1])) / (2 * h), gz = (yAt(p[0], p[1] + h) - yAt(p[0], p[1] - h)) / (2 * h), l = Math.hypot(gx, 1, gz); v.n = [-gx / l, 1 / l, -gz / l]; memo.set(q, v); return v; };
     if (ch.banks && ch.banks.list) ch.banks.add(Array.from({ length: N + 1 }, (_, k) => Array.from({ length: M + 1 }, (_, r) => pt(k, r))));
     for (let k = 0; k < N; k++) for (let r = 0; r < M; r++) {
       if (r === 0 && k) yield;
@@ -4564,7 +4583,7 @@ function* paveRoadSteps(t, w, p, rd) {
   if (t === 6) { const out = PHS.outside(p); if (out) { for (const q of out) yield* paveRoadSteps(t, w, q, rd); return; } } // a service road onto the campus: its own ground draws the rest
   const n = p.length / 2; if (!p.tp) { const r0 = rd && rd.rs ? rd.rs.roads[rd.ri] : rd; if (r0) { p.j0 = r0.j0; p.j1 = r0.j1; if (r0.tp) { p.tp = r0.tp; p.s0 = 0; } } }
   // a dead end with a cul-de-sac (src/world/roadends.js): the curb, walk and markings stop where they meet the bulb
-  const ends = rd && rd.ends, cut = (e, o) => e && e.kind === 'bulb' ? Math.max(0, Math.sqrt(Math.max(0, e.R * e.R - o * o)) - e.off) : 0;
+  const ends = rd && rd.ends, cut = (e, o) => e && e.kind === 'bulb' ? Math.max(0, Math.sqrt(Math.max(0, e.R * e.R - o * o)) - e.off + (e.more || 0)) : 0;
   const c0 = cut(ends && ends[0], w / 2), c1 = cut(ends && ends[1], w / 2);
   const pS = c0 || c1 ? trimPoly(p, c0, c1) : p, pA = c0 || c1 ? trimPoly(p, Math.max(0, c0 - 1.5), Math.max(0, c1 - 1.5)) : p, pM = c0 || c1 ? trimPoly(p, c0 + 3, c1 + 3) : p;
   const ch = chunkAt(p[(n >> 1) * 2], p[(n >> 1) * 2 + 1]);
@@ -4583,7 +4602,7 @@ function* paveRoadSteps(t, w, p, rd) {
   const J = ri >= 0 && RS.cuts ? RS.cuts[ri] : null, Lp = polyLen(p);
   const ends2 = (a0, a1) => [...(a0 ? [[-1, a0]] : []), ...(a1 ? [[Lp - a1, Lp + 1]] : [])];
   const DK = ri >= 0 && RS.spans && RS.spans[ri] ? RS.spans[ri].map(v => [v[0] - 1, v[1] + 1]) : []; // a bridge's deck: no walk, curb, strip or shoulder (src/world/bridges.js: its barriers)
-  const sideP = (sg, line = p) => piecesOf(line, [...(J ? J[sg > 0 ? '1' : '-1'] : []), ...ends2(c0, c1), ...DK]);
+  const sideP = (sg, line = p) => piecesOf(line, [...(J ? J[sg > 0 ? '1' : '-1'] : []), ...ends2(...[c0, c1].map((c, k) => c && ends[k].side ? ends[k].side[sg] : c)), ...DK]);
   if (t >= 1 && t <= 5 && curb) for (const sg of [1, -1]) {
     const M = ri >= 0 && RS.withMouths, pk = M ? sideP(sg, RS.withMouths(ri, p, sg)) : sideP(sg), pb = M ? sideP(sg, RS.withMouths(ri, p, sg, true)) : pk; // (points where the walk comes down to each drive)
     for (const q of pb) { yield* apron(ch, q, sg * (w / 2 + sw - 0.05), sg, ri, RS); yield; } // the graded ground behind the walk, up to walk height
@@ -4656,7 +4675,7 @@ function* meshChunkSteps(ch, grp, out) { // one mesh per step (the outer tiles s
   for (const [key, mat, sh] of [['roofC', M.roofClay, true], ['roofT', M.roofTile || M.roofClay, true], ['roofB', M.roofBitumen || M.roofFlat, true], ['roofS', M.roofShingle, true], ['roofF', M.roofFlat, true], ['side', M.side, false], ['road', M.road, false], ['line', M.line, false], ['pool', M.pool, false], ['poolWall', M.poolWall, false], ['coping', M.coping, false]]) {
     const m = yield* ch[key].meshSteps(mat, sh, out.free); if (m) { m.name = 'chunk:' + key; /* (for the checks: tools/worldcheck) */ if (key === 'line' && mat.transparent) m.renderOrder = -1; /* (the paint before anything else you can see through) */ if (key[0] === 'r' && key[1] === 'o' && key !== 'road') { bld(m); ch[key] = null; yield; continue; } if (LOD_KEYS.has(key)) { m.userData.lod = LOD_FINE_KEYS.has(key) ? 2 : 1; lod.push(m); } grp.add(m); } ch[key] = null; yield;
   }
-  for (const [gi, gb] of ch.apron) { const m = yield* gb.meshSteps(M.terrain[gi] || M.outer, false, out.free); if (m) { m.receiveShadow = true; m.name = 'apron'; grp.add(m); } } ch.apron = null; // (an outer tile dresses them in its own ground: src/world/outer.js)
+  for (const [gi, gb] of ch.apron) { if (gi === 'wall') { const m = yield* gb.meshSteps(M.retain || (M.retain = bridgeMaterial(THREE, SURF && SURF.T || {})), true, out.free); if (m) { dressWall(THREE, m.geometry); m.receiveShadow = true; m.name = 'retain'; grp.add(m); } continue; } const m = yield* gb.meshSteps(M.terrain[gi] || M.outer, false, out.free); if (m) { m.receiveShadow = true; m.name = 'apron'; grp.add(m); } } ch.apron = null; // (an outer tile dresses them in its own ground: src/world/outer.js)
   if (SURF) for (const [key, mat] of [['lip', SURF.lip], ['trail', SURF.trail], ['path', SURF.path], ['verge', SURF.verge], ['wood', SURF.wood]]) { const m = yield* ch[key].meshSteps(mat, key !== 'trail' && key !== 'path' && key !== 'verge' && key !== 'lip', out.free); if (m) { m.name = 'chunk:' + key; m.receiveShadow = true; if (key === 'verge') m.renderOrder = -0.9; /* (after the paint it lies over, before the stones on it: src/nature/earth.js) */ grp.add(m); } ch[key] = null; }
   for (const [gi, gb] of ch.roofGs) { const mat = M.terrain[gi]; bld(yield* gb.meshSteps(mat ? new THREE.MeshStandardMaterial({ map: mat.map, roughness: 0.95 }) : M.roofShingle, true, out.free)); }
   ch.wall = null; ch.roofGs = null;
@@ -5113,7 +5132,7 @@ let CLIFFS = null; const cliffKit = () => CLIFFS || (CLIFFS = { mat: cliffMateri
 const OUTER = createOuter({ budget: bgBudget,
   THREE, scene, M, ROAD_SCALE, roadWidth, lanesOf: LANES ? (t, w, ow, mph) => t > 5 ? null : section(recordFromWidth(t, w, ow), t, { town: t >= 2, fast: (mph || 0) >= 50 }) : null, exag, HBASE: () => HBASE, focus: () => ARRIVE.focus || focusPos(), // (on the way into a game, or about to be: round where it starts)
   view: () => GFX.view, longRoad: p => polyLen(p) > LONG_ROAD, reachOf: p => reachOf(p), chunkOff: (c, x, z, r) => chunkOff(c, x, z, r), lodNear: () => LOD_NEAR, lodFine: () => LOD_FINE, lodBld: () => LOD_BLD, lodVis: (m, near, fine, bld) => lodVis(m, near, fine, bld), shadowNear: () => SHADOW_NEAR, hurry: () => !!worldHold || ARRIVE.on, idle: () => !running,
-  inCorePhoto, coreTerrainAt, coreMeshAt, banks: BANKS, newChunk, meshChunk, meshChunkSteps, setSink: (ch, tint = null, keep = 0) => { CHUNK_SINK = ch; TILE_TINT = tint; if (keep && (MEMO_FOR !== ch || keep !== memoKey)) { builtKept.clear(); drapeKept.clear(); memoKey = keep; } if (ch) MEMO_FOR = keep ? ch : null; }, tintOf: t => curbTints({ roads: t.edges.map(e => [e.name, e.t, e.w, e.p]), shops: shopMiddles(t.blds), cuts: t.rs.cuts || [], corners: t.rs.corners || [], hw: (ri, s) => t.rs.hw(ri, s), seed: (t.i * 7919 + t.j * 104729 & 0x3fffffff) + 11 }),
+  inCorePhoto, rect: PHOTO_R, coreTerrainAt, coreMeshAt, banks: BANKS, newChunk, meshChunk, meshChunkSteps, setSink: (ch, tint = null, keep = 0) => { CHUNK_SINK = ch; TILE_TINT = tint; if (keep && (MEMO_FOR !== ch || keep !== memoKey)) { builtKept.clear(); drapeKept.clear(); memoKey = keep; } if (ch) MEMO_FOR = keep ? ch : null; }, tintOf: t => curbTints({ roads: t.edges.map(e => [e.name, e.t, e.w, e.p]), shops: shopMiddles(t.blds), cuts: t.rs.cuts || [], corners: t.rs.corners || [], hw: (ri, s) => t.rs.hw(ri, s), seed: (t.i * 7919 + t.j * 104729 & 0x3fffffff) + 11 }),
   holdPolys: list => { POLY_HOLD = list; }, releasePolys,
   paveRoad: (t, w, p, rd) => paveRoad(t, w, p, rd), paveRoadSteps: (t, w, p, rd) => outerPave(t, w, p, rd), bridgeMat: () => BRIDGES && BRIDGES.mat, scans: () => SURF && SURF.T, cliffs: () => cliffKit(), cones: (t, kit) => outerCones(t, kit), mark: (ri, rs, x, z, tx, tz, polys, col, lift) => { PAVE_DECK = rs.spans && rs.spans[ri] ? ri : -1; DECK_RS = rs; PAINT.fig(chunkAt(x, z).line, x, z, tx, tz, polys, col, lift); PAVE_DECK = -1; DECK_RS = null; }, addRails: rails => addRails(rails), paveCorner: c => paveCorner(c), paveMedian: m => paveMedian(m), paveFill: f => paveFill(f), // rd: { rs, ri } the tile's road surface
   mapRoad: e => { const bb = bbox(e.p); mapRoads.push({ t: e.t, w: e.w, p: e.p, name: e.name }); binAdd(bb[0], bb[1], bb[2], bb[3], 'r', mapRoads.length - 1); },
@@ -5129,7 +5148,7 @@ OUTER.onBuilt = t => { outerSpots(t); if (NATURE.roadside) NATURE.roadside.reset
 // an outer tile's trees and brush, read off its photo (dark green canopy, olive-brown chaparral), never on a road or in a
 // building; trees are solid and can be knocked down, like the core's
 // is (x, z) on ground a town has built on or paved? (its outlines, in 32 m bins)
-const TOWN_CLEAR = { M: null, at(x, z) { if (!this.M) { const M = this.M = new Map(); for (const q of townClears()) { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let i = 0; i < q.length; i += 2) { x0 = Math.min(x0, q[i]); x1 = Math.max(x1, q[i]); z0 = Math.min(z0, q[i + 1]); z1 = Math.max(z1, q[i + 1]); } for (let i = Math.floor(x0 / 32); i <= Math.floor(x1 / 32); i++) for (let j = Math.floor(z0 / 32); j <= Math.floor(z1 / 32); j++) { const k = i * 100003 + j; (M.get(k) || M.set(k, []).get(k)).push(q); } } } const c = this.M.get(Math.floor(x / 32) * 100003 + Math.floor(z / 32)); return !!c && c.some(q => pip(x, z, q)); } };
+const TOWN_CLEAR = { M: null, square: (x, z, r) => [[0, 0], [-r, -r], [r, -r], [-r, r], [r, r]].some(([a, b]) => TOWN_CLEAR.at(x + a, z + b)), /* (any of a square 2r wide) */ at(x, z) { if (!this.M) { const M = this.M = new Map(); for (const q of townClears()) { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let i = 0; i < q.length; i += 2) { x0 = Math.min(x0, q[i]); x1 = Math.max(x1, q[i]); z0 = Math.min(z0, q[i + 1]); z1 = Math.max(z1, q[i + 1]); } for (let i = Math.floor(x0 / 32); i <= Math.floor(x1 / 32); i++) for (let j = Math.floor(z0 / 32); j <= Math.floor(z1 / 32); j++) { const k = i * 100003 + j; (M.get(k) || M.set(k, []).get(k)).push(q); } } } const c = this.M.get(Math.floor(x / 32) * 100003 + Math.floor(z / 32)); return !!c && c.some(q => pip(x, z, q)); } };
 const _slo = [0, 0], CROWNS = { heightAt: (x, z) => groundAt(x, z), room: (x, z, far, over) => OUT_ROOM(x, z, far, Math.max(over, groundAt(x, z) + 2.2)) }, OUT_ROOM = roomIn({ polys, cgrid, ckey, CELL }); // the free room round a tree outside Poway (fitCrown); a bench or a low wall is no matter to a crown
 const SCRUB_TINT = { scruboak: [0.78, 0.74, 0.6], chapbig: [0.88, 0.8, 0.68], chap: [0.88, 0.8, 0.72], chamise: [0.95, 0.9, 0.84], sage: [1, 0.97, 0.93], any: [0.88, 0.82, 0.74] };
 function plantTile(t, img) {
@@ -5410,42 +5429,15 @@ const NUKE_FX = createNukeFX(THREE, scene, { potato: 0.35, low: 0.55, medium: 0.
 const FX = createFX({ THREE, scene, camera, heightAt: (x, z) => heightAt(x, z), smoke, fire, quality: { potato: 0.35, low: 0.6, medium: 1, high: 1.2, ultra: 1.5 }[GFX.id] || 1 }); // src/fx/fx.js
 const SKIDS = createSkids(THREE, scene, { max: GFX.id === 'potato' ? 800 : 3000 }); // tyre marks (src/fx/skids.js), laid by wheelFx
 const RUTS = createSkids(THREE, scene, { max: GFX.id === 'potato' ? 400 : 1500, life: 60, color: 0x2e2419 }); // and the ruts a slide leaves in the dirt
-function blood(x, y, z, n = 10, dir) { // droplets; with a direction (the bullet's) most of them spray out the far side
-  for (let i = 0; i < n; i++) { const k = dir && i < n * 0.7 ? rand(3, 7) : 0, r = rand(0.35, 0.6);
-    smoke.emit(x, y, z, (dir ? dir.x * k : 0) + rand(-2, 2), (dir ? dir.y * k : 0) + rand(0, 3), (dir ? dir.z * k : 0) + rand(-2, 2), rand(0.1, 0.3), rand(0.5, 1), r, 0.015, 0.015, 0, 12); }
-  for (let i = 0; i < Math.min(6, n / 3); i++) smoke.emit(x, y, z, rand(-0.6, 0.6), rand(0.2, 0.8), rand(-0.6, 0.6), rand(0.25, 0.5), rand(0.3, 0.6), 0.45, 0.04, 0.04, 1.5, 0); // a red mist
-}
-// ---- gore: splats and pools are irregular (drawn once into a few canvas textures), pools spread out under a body,
+const _bloodD = new THREE.Vector3(), bloodMist = (x, y, z, d) => { for (let i = 0; i < 3; i++) smoke.emit(x, y, z, d.x * rand(0.3, 1.2) + rand(-0.4, 0.4), d.y * 0.5 + rand(0, 0.5), d.z * rand(0.3, 1.2) + rand(-0.4, 0.4), rand(0.12, 0.26), rand(0.25, 0.5), 0.2, 0.02, 0.018, 2, 0); };
+function blood(x, y, z, n = 10, dir) { HARM.B.spray(x, y, z, dir || _bloodD.set(rand(-1, 1), rand(0.3, 1), rand(-1, 1)), n, dir ? 4.6 : 2.2, dir ? 0.35 : 0.9); } // drops that land where they fall (src/harm/blood.js)
 // people hit hard stagger, people caught in a blast can catch fire, and burned bodies are charred
-const SPLAT_TEX = [0, 1, 2, 3, 4, 5].map(v => {
-  const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), R = () => Math.random();
-  g.fillStyle = v < 3 ? '#5b0a0a' : '#4a0707';
-  const blob = (x, y, r) => { g.beginPath(); const n = 14; for (let i = 0; i <= n; i++) { const a = i / n * Math.PI * 2, rr = r * (0.75 + R() * 0.45); g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } g.fill(); };
-  const big = v < 3; // 0-2: pools (one fat body, lobes, satellites); 3-5: spatter (a streak of drops)
-  if (big) { blob(64, 64, 30); for (let i = 0; i < 6; i++) { const a = R() * 6.28, d = 18 + R() * 16; blob(64 + Math.cos(a) * d, 64 + Math.sin(a) * d, 8 + R() * 12); } for (let i = 0; i < 14; i++) { const a = R() * 6.28, d = 40 + R() * 20; blob(64 + Math.cos(a) * d, 64 + Math.sin(a) * d, 1.5 + R() * 3.5); } }
-  else { const a = R() * 6.28; for (let i = 0; i < 26; i++) { const d = R() * 56, w = (R() - 0.5) * 18; blob(64 + Math.cos(a) * d - Math.sin(a) * w * (d / 56), 64 + Math.sin(a) * d + Math.cos(a) * w * (d / 56), (1 - d / 70) * (2 + R() * 7)); } }
-  const grd = g.createRadialGradient(56, 56, 2, 64, 64, 60); grd.addColorStop(0, 'rgba(160,30,30,0.35)'); grd.addColorStop(1, 'rgba(0,0,0,0)'); g.globalCompositeOperation = 'source-atop'; g.fillStyle = grd; g.fillRect(0, 0, 128, 128); // a wet sheen
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-  return new THREE.MeshBasicMaterial({ map: t, transparent: true, opacity: 0.92, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -7, polygonOffsetUnits: -14 });
-});
-const splatG = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), pools = [], _bleedD = new THREE.Vector3();
-function splat(x, z, r, pool, grow) { // a splat on the ground; a pool can spread out over `grow` seconds
-  const m = new THREE.Mesh(splatG, SPLAT_TEX[pool ? randi(0, 2) : randi(3, 5)]); m.position.set(x, heightAt(x, z) + 0.2, z); m.rotation.y = rand(0, TAU);
-  m.scale.setScalar(grow ? r * 0.15 : r); scene.add(m); decals.push({ m, t: 90 }); if (decals.length > 70) { const d = decals.shift(); scene.remove(d.m); }
-  if (grow) pools.push({ m, r, t: 0, dur: grow });
-}
-function bleed(p, amt, dir) { // a hit: spray along the shot, a few splats behind the victim
-  const d = dir || _bleedD.set(rand(-1, 1), 0.2, rand(-1, 1)).normalize();
-  blood(p.pos.x, p.pos.y + 1.25, p.pos.z, Math.min(28, 6 + amt / 2.5), d);
-  const n = amt > 60 ? 3 : amt > 25 ? 2 : 1; for (let i = 0; i < n; i++) { const k = rand(0.6, 2.6); splat(p.pos.x + d.x * k + rand(-0.3, 0.3), p.pos.z + d.z * k + rand(-0.3, 0.3), rand(0.25, 0.55), false); }
-}
+const _bleedD = new THREE.Vector3();
+function bleed(p, amt, dir) { if (p.wounded) { p.wounded = false; return; } blood(p.pos.x, p.pos.y + 1.2, p.pos.z, Math.min(16, 3 + amt / 5), dir || _bleedD.set(rand(-1, 1), 0.2, rand(-1, 1)).normalize()); } // (a round has already drawn its own, from where it went in: HARM.shot)
 function ignitePed(p, by) { if (p.remote || p.puppet || p.invuln || p.state === 'dead' || p.burn > 0) return; p.burn = rand(5, 8); p.burnBy = by; p.burnDir = rand(0, TAU); p.talk && p.talk('flee'); }
 function charPed(p) { // burned: the body goes dark (its own copy of the materials, so nobody else changes)
   if (p.charred) return; p.charred = true;
   p.rig.g.traverse(o => { if (!o.isMesh || !o.material) return; const cp = m => { const c = m.clone(); if (c.color) c.color.multiplyScalar(0.16); if (c.emissive) c.emissive.setRGB(0.05, 0.015, 0); return c; }; o.material = Array.isArray(o.material) ? o.material.map(cp) : cp(o.material); });
-}
-function updateGore(dt) {
-  for (let i = pools.length - 1; i >= 0; i--) { const P = pools[i]; P.t += dt; const k = Math.min(1, P.t / P.dur); P.m.scale.setScalar(P.r * (0.15 + 0.85 * (1 - (1 - k) * (1 - k)))); if (k >= 1 || !P.m.parent) pools.splice(i, 1); }
 }
 function sparks(x, y, z, n = 6) { for (let i = 0; i < n; i++) GFXG.spark(x, y, z, rand(-5, 5), rand(0.3, 4.5), rand(-5, 5), rand(0.25, 0.8), rand(0.003, 0.006), rand(1700, 2500), 3); } // hot metal: streaks that fall (src/guns/fx.js)
 const GUNWIND = {}; let RANGES = null; // the ranges: src/guns/range.js
@@ -5454,6 +5446,10 @@ const GFXG = createGunFX({ THREE, scene, camera, sun, hemi, quality: { potato: 0
   floorAt: (x, z, y) => (RANGES && RANGES.floorAt(x, z, y)) ?? (GSHOPS && GSHOPS.floorAt(x, z)) ?? standAt(x, z), get post() { return POST.R; }, get wind() { return NATURE.U && (GUNWIND.dir = NATURE.U.uWindDir, GUNWIND.base = NATURE.U.uWindBase, GUNWIND); },
   onCase: (x, y, z, hull, n, v = 2) => { if (S2) S2.clip(hull ? 'hull' : 'brass', Math.min(0.14, 0.05 * v), Math.hypot(x - camera.position.x, z - camera.position.z)); } }); // src/guns/fx.js
 const STRIKE = createStrike({ THREE, X: GFXG, room: p => camRoom(p, false), floorIn }); // src/guns/strike.js: what a round meets
+let _hcT = -1, _hcL = null; function harmCars() { // every car a body can meet: yours, the traffic, and what the other players drive
+  if (!online || !REMOTES.size) return vehicles; if (_hcT === simTime) return _hcL; _hcT = simTime; _hcL = vehicles.slice(); for (const rem of REMOTES.values()) { const p = rem.ped, m = p && p.netCar; if (!m) continue; const h = rem.hc && rem.hc.m === m ? rem.hc : (rem.hc = { m, spec: { L: m.L || 4.5, W: m.W || 1.9, H: m.H || 1.5 }, pos: p.pos, rotY: 0, vel: { x: 0, y: 0 }, net: true }); h.pos = p.pos; h.rotY = p.rotY; h.vel.x = Math.sin(p.rotY) * (rem.st.spd || 0); h.vel.y = Math.cos(p.rotY) * (rem.st.spd || 0); _hcL.push(h); } return _hcL; }
+const HARM = createHarm({ THREE, scene, camera, clock: () => simTime, quality: { potato: 0, low: 0.6, medium: 1, high: 1.2, ultra: 1.5 }[GFX.id] ?? 1, strike: STRIKE, mist: bloodMist, reach: armReach, bones, vehicles: harmCars, floor: (x, z, y) => bodyAt(x, z, y), wall: (p, r, y) => collideCircle(p, r, true, y),
+  rayWall: (o, d, max) => { const t = rayBuildings(o.x, o.y, o.z, d.x, d.y, d.z, max); return t < max ? { t, n: wallNormal(o, d, t) } : null; }, kill: (p, by) => killPed(p, by), say: (p, k) => { p.sayCd = 0; p.talk(k); } }); // src/harm: wounds, blood, bodies that fall
 const BLAST = createBlast({ THREE, scene, camera, X: GFXG, quality: { potato: 0, low: 0.6, medium: 1, high: 1.2, ultra: 1.5 }[GFX.id] ?? 1, flash: (x, y, z, p, t) => FX.flash(x, y, z, p, t, 0) }); // src/guns/blast.js
 FX.explosion = (x, y, z, R) => { const wet = waterOver(x, z, Math.min(y, heightAt(x, z))), on = wet !== null && y < wet + R * 0.5, road = !on && !!ROADS && ROADS.onRoad(x, z, 0.5); BLAST.go(x, on ? wet : y, z, R, { wet: on, dust: road ? [0.3, 0.295, 0.29] : [0.4, 0.32, 0.22], dry: weather.wet > 0.3 || weather.rain > 0.05 ? 0.12 : road ? 0.35 : 0.3 + 0.6 * dryAt(x, z) }); }; // (a wall that comes down asks for one too: src/world/builder.js)
 // someone else's shot: the flash at their gun, the odd tracer from an automatic, dust where it lands, and if it comes
@@ -5482,7 +5478,7 @@ function roundSeen(o, d, G, from) {
   const f = focusPos(), t = clamp((f.x - o.x) * d.x + (f.y + 1.4 - o.y) * d.y + (f.z - o.z) * d.z, 0, h.t), q = Math.hypot(o.x + d.x * t - f.x, o.y + d.y * t - f.y - 1.4, o.z + d.z * t - f.z), now = performance.now(); if (S2 && t > 5 && q < 4 && now - snapT > 60) { snapT = now; S2.clip('snap', 0.5 / (1 + q * 0.6), 0, t / 700); }
 }
 const taserWire = (ax, ay, az, bx, by, bz) => GFXG.wire({ x: ax, y: ay, z: az }, { x: bx, y: by, z: bz });
-const decals = [], SOOT = createScorch({ THREE, scene, floorAt: (x, z, y) => floorIn(x, z, y) ?? standAt(x, z) }); // src/guns/scorch.js: what a blast leaves on the ground
+const SOOT = createScorch({ THREE, scene, floorAt: (x, z, y) => floorIn(x, z, y) ?? standAt(x, z) }); // src/guns/scorch.js: what a blast leaves on the ground
 
 // ============================================================ audio + radio
 let AC = null, master = null, mix = null, musicBus = null, noiseBuf = null, engine = null, siren = null, rainSnd = null, S2 = null; // S2: src/audio/sfx2.js
@@ -5686,6 +5682,7 @@ const LINES = {
   carjack: ['My car!!', "That's my car!", 'I just paid that off!', 'Hey! Get out of my car!'],
   theft: ["Hey, that's not your car!", 'Is he stealing that?', 'Car thief!'],
   driverMad: ['You hit my car!', 'Do you know how much this costs?!', 'Get out here!', 'Insurance is gonna hear about this!', 'Learn to drive!'],
+  hurt: ['Help… help me…', 'I can\'t feel my legs.', 'It hurts. Oh God, it hurts.', 'Somebody call 911!', 'Don\'t let me die here.', 'I\'m bleeding. I\'m bleeding!'],
   gun: ["He's got a gun!", "Don't shoot!", 'Everybody down!', 'Gun! GUN!'],
   cop: ["Sheriff's department! Freeze!", 'Get on the ground!', 'Hands where I can see them!', 'Stop resisting!', 'Suspect on foot!', 'Drop it!'],
   copCar: ['Pull over!', 'Stop the vehicle!', 'Suspect is fleeing!'],
@@ -6551,7 +6548,7 @@ class Ped {
     this.isCop = !!opts.cop;
     this.undercover = this.isCop && Math.random() < 0.2; // plain-clothes deputies
     const look = opts.look ? opts.look : this.isCop ? { kind: this.undercover ? 'plain' : 'police', skin: pick(SKIN), shirt: '#b8a77a', sleeve: '#b8a77a', pants: '#2c4430', hair: pick(HAIR), hat: '#2c4430', gun: true }
-      : { kind: swimZone(x, z) ? 'swim' : pedRole(x, z), skin: pick(SKIN), shirt: pick(SHIRT), pants: pick(PANTS), hair: pick(HAIR), hat: Math.random() < 0.15 ? pick(['#c8423b', '#1f2a44', '#e5e0d2', '#d9a441']) : null };
+      : { kind: swimZone(x, z) ? 'swim' : pedRole(x, z), avatar: TOWN.folk.ask(x, z, n => HUMANS.proto.has(n)) || undefined, skin: pick(SKIN), shirt: pick(SHIRT), pants: pick(PANTS), hair: pick(HAIR), hat: Math.random() < 0.15 ? pick(['#c8423b', '#1f2a44', '#e5e0d2', '#d9a441']) : null };
     this.rig = buildRig(look); scene.add(this.rig.g); this.look = look; // look: upgradePeds() rebuilds a blocky rig once the crowd is in
     this.pos = new THREE.Vector3(x, heightAt(x, z), z); this.rotY = rand(0, TAU); this.vel = new THREE.Vector3(); this.air = 0;
     this.health = this.isCop ? 120 : 100; this.state = 'walk'; this.agent = opts.agent || null; this.speed = 0; this.timer = 0;
@@ -6567,29 +6564,32 @@ class Ped {
     if (this.marker) { this.rig.g.remove(this.marker); this.marker = null; }
     if (mat) { this.marker = new THREE.Sprite(mat); this.marker.scale.set(0.5, 0.5, 1); this.marker.position.y = 2.35; this.rig.g.add(this.marker); }
   }
-  remove() { this.removed = true; scene.remove(this.rig.g); freeHuman(this.rig); const i = peds.indexOf(this); if (i >= 0) peds.splice(i, 1); }
-  talk(kind, cls) { if (this.sayCd > 0) return; this.sayCd = 3.5; say(this, pick(LINES[kind]), cls ?? (this.isCop ? 'cop' : (kind === 'greet' ? '' : 'mad'))); }
+  remove() { this.removed = true; TOWN.gone(this); HARM.free(this); scene.remove(this.rig.g); freeHuman(this.rig); const i = peds.indexOf(this); if (i >= 0) peds.splice(i, 1); }
+  talk(kind, cls) { if (this.sayCd > 0) return; this.sayCd = 3.5; say(this, kind === 'greet' && TOWN.hello(this) || pick(LINES[kind]), cls ?? (this.isCop ? 'cop' : (kind === 'greet' ? '' : 'mad'))); }
   knock(vx, vy, vz, dmg, by) {
+    if (this.campus) { this.hitCar = null; const L = Math.hypot(vx, vz) || 1; this.pos.x += vz / L * 1.3; this.pos.z -= vx / L * 1.3; this.flee(player.pos.x, player.pos.z, 8); return; } // on the school's grounds nobody is ever hurt: they get out of the way
     if (this.remote) { remoteHurt(this, dmg, by); return; }
     if (this.netPed) { netPedHit(this, dmg); if (this.state === 'dead' || this.health - dmg > 0) { if (this.state !== 'dead') { this.health -= dmg; bleed(this, dmg, this.hitDir); this.hitDir = null; } return; } } // the room's person: the room moves them; a lethal hit falls here at once
     else if (this.puppet) { puppetHurt(this, dmg, by); return; }
     if (this.state === 'dead' || this.invuln) return;
-    this.vel.set(vx, vy, vz); this.state = 'fly'; this.timer = 0; this.air = 0.01;
+    this.vel.set(vx, vy, vz); this.state = 'fly'; this.timer = 0; this.air = 0.01; const car = this.hitCar; this.hitCar = null; if (HARM.down(this, car ? { car: Math.hypot(vx, vz) / 0.7 } : { v: this.vel }) && !car) this.vel.set(0, 0, 0); // (a car: its own panels do the throwing, src/harm/ragdoll.js)
     this.damage(dmg, by, true);
   }
   damage(amt, by, flying) {
+    if (this.campus) { this.hitZone = this.hitDir = null; this.scare(player.pos.x, player.pos.z, 'gun'); return; }
     if (this.remote) { remoteHurt(this, amt, by); return; }
     if (this.netPed) { if (by !== 'net') netPedHit(this, amt); if (this.state === 'dead' || this.health - amt > 0) { if (this.state !== 'dead') { this.health -= amt; bleed(this, amt, this.hitDir); this.hitDir = null; } return; } } // the room's person: the room moves them; a lethal hit falls here at once
     else if (this.puppet) { puppetHurt(this, amt, by); return; }
     if (this.state === 'dead' || this.invuln) return;
     if (by === 'player') amt *= npcDmgMul(); else if (this.isCompanion) amt *= 1 - 0.15 * skill('bodyguard'); // Dead Eye, Outlaw; Bodyguards
-    this.health -= amt; bleed(this, amt, this.hitDir); if (this.hitDir) { const L = Math.hypot(this.hitDir.x, this.hitDir.z) || 1; this.staggerDir = { x: this.hitDir.x / L, z: this.hitDir.z / L }; } this.hitDir = null;
-    if (by === 'player') { this.anger = 100; this.target = 'player'; }
-    if (this.health <= 0) { killPed(this, by); return; }
+    const z = this.hitZone; this.hitZone = null; amt = HARM.soften(this, amt, z); if (by) this.hurtBy = by; this.health -= amt; bleed(this, amt, this.hitDir); if (this.hitDir) { const L = Math.hypot(this.hitDir.x, this.hitDir.z) || 1; this.staggerDir = { x: this.hitDir.x / L, z: this.hitDir.z / L }; } this.hitDir = null;
+    if (by === 'player') { this.anger = 100; this.target = 'player'; TOWN.harmed(this, amt); }
+    if (this.health <= 0) { if (z && !z.kills && !(this.dying > 0) && !this.keep && !this.robber && (!this.ai || this.isCop)) HARM.dying(this, by); else killPed(this, by); return; } // yellow brings them down; red ends it
+    if (this.dying > 0) { this.dying *= 0.4; return; }
     if (this.ai && this.onHurt) { this.onHurt(amt, by, flying); return; }
     if (!flying) {
       if (this.isCop) { if (by === 'player') { this.state = 'cop'; } return; }
-      if (amt >= 25 && Math.random() < 0.35) { this.state = 'down'; this.timer = rand(2, 4); }
+      if (amt >= 25 && (z && z.limb && /thigh|shin/.test(z.zone) ? Math.random() < 0.7 : Math.random() < 0.35)) { this.state = 'down'; this.timer = rand(2.5, 5); if (z) HARM.down(this, { at: [z.x, z.y, z.z], push: [this.staggerDir ? this.staggerDir.x * 2 : 0, 0, this.staggerDir ? this.staggerDir.z * 2 : 0] }); }
       else { if (amt >= 12) this.stagger = rand(0.45, 0.9); this.decide(by); } // knocked off balance, then they run (limping if badly hurt)
     }
   }
@@ -6616,8 +6616,8 @@ function remoteHurt(p, amt, by) {
   sendHit(p.remote.id, amt, w);
 }
 function killPed(p, by) {
-  if (p.state === 'dead' || p.remote) return;
-  p.state = 'dead'; p.health = 0; p.timer = 0; p.setMarker(null); splat(p.pos.x + rand(-0.3, 0.3), p.pos.z + rand(-0.3, 0.3), rand(1.1, 1.8), true, rand(7, 12)); blood(p.pos.x, p.pos.y + 1, p.pos.z, 25, p.hitDir || null);
+  if (p.state === 'dead' || p.remote || p.campus) return; TOWN.dead(p);
+  const d = p.hitDir, q = p.hitAt; p.state = 'dead'; p.dying = 0; p.health = 0; p.timer = 0; p.setMarker(null); if (p.harm) p.harm.pool = false; HARM.down(p, { at: q || [p.pos.x, p.pos.y + 1.2, p.pos.z], push: d ? [d.x * 2.6, 0.3, d.z * 2.6] : [rand(-0.6, 0.6), 0, rand(-0.6, 0.6)] }); p.hitAt = null; // down like a body, from where it was hit; the pool comes when it lies still (HARM.lies)
   if (p.burn > 0) { p.burn = 0; charPed(p); p.smolder = 8; }
   if (p.money > 0) spawnPickup('cash', p.pos.x + rand(-0.5, 0.5), p.pos.z + rand(-0.5, 0.5), p.money);
   if (p.isCop && Math.random() < 0.6) spawnPickup('ammo', p.pos.x + 0.6, p.pos.z, 12);
@@ -6640,7 +6640,7 @@ function ejectDriver(v, angry) {
 }
 
 // ============================================================ player
-const player = {
+const player = { mine: true,
   rig: buildRig({ skin: '#c68863', shirt: '#f2efe6', pants: '#33415c', hair: '#1a1a1a' }),
   pos: new THREE.Vector3(), air: 0, rotY: 0, vy: 0, health: 100, inCar: null, weapon: 0, ammo: 84, punchCd: 0, shootCd: 0, // gun holstered until you draw it (2)
   dead: false, knock: 0, aiming: false, speed: 0, lastHurt: -99, bub: null, removed: false,
@@ -7286,6 +7286,16 @@ function pedRole(x, z) {
   if (hour > 8 && hour < 16 && Math.random() < 0.03) return 'gardener';
   return 'civ';
 }
+// ---- who the people are: names, work, what is going on with them, what they saw, whom they help (src/folk); here is only what they need of the page
+const TOWN = createTown({ peds, player, save, harm: HARM, pois: POIS, zone: zoneHere, clock: () => simTime, hour: () => hour, day: () => clock.doy || 0, weather: () => ({ rain: weather.rain, wind: weather.key === 'santaana' ? 1 : 0, hot: weather.key === 'santaana' || hour > 11 && hour < 17 && weather.cloud < 0.4 && !weather.rain }), gun: () => player.weapon > 0 && !player.inCar, wanted: () => police.wanted, street: (x, z) => streetAt(x, z), wrap: wrapA,
+  local: p => !p.remote && !p.puppet && !p.netPed, alone: () => !(online && NETPEDS.on), has: n => HUMANS.proto.has(n), squad: () => 3 + skill('leader') - COMPANIONS.length, blocked: (x, z) => offLimits(x, z, 0.4), doors: doorsNear, seen: (x, z) => inView(x, z), solid: (q, r) => collideCircle(q, r),
+  say: (p, text, kind) => { p.sayCd = 3; say(p, text, kind || ''); }, voice: (p, text) => { lips(p.rig, text); speak(text, p.pos.x, p.pos.z, p.isCop ? 0.7 : p.voice || 1); }, mark: (x, z, name) => setWaypoint(x, z, name), join: (p, role) => SOCIAL.recruitCompanion(p, role), call: p => witness(p, p.mind && p.mind.saw === 'car' ? 'hitped' : 'assault', 1, player.pos.x, player.pos.z), hush: p => silence(p),
+  near: (x, z, r0, r1) => { for (let t = 0; t < 12; t++) { const a = rand(0, TAU), r = rand(r0, r1), q = sidewalkNear(x + Math.sin(a) * r, z + Math.cos(a) * r), d = hyp(q.x - x, q.z - z); if (d > r0 * 0.7 && d < r1 * 1.3 && !inView(q.x, q.z)) return q; } return null; }, make: (x, z, kind) => { const p = new Ped(x, z, { look: { kind } }); p.personality = 'normal'; return p; } });
+bus.on('ped:killed', e => TOWN.event('killed', e.ped.pos.x, e.ped.pos.z, { you: e.by === 'player' })); bus.on('explosion', e => TOWN.event('blast', e.x, e.z)); bus.on('car:crash', e => { if (e.impact > 11) TOWN.event('crash', e.a.pos.x, e.a.pos.z); });
+bus.on('crime', e => { const k = { gunfire: 'shots', hitped: 'car', theft: 'theft', carjack: 'theft', robbery: 'robbed', heist: 'robbed' }[e.kind]; if (k) TOWN.event(k, e.x, e.z, { you: true }); }); bus.on('shot:fired', e => { if (e.from !== 'player' && Array.isArray(e.from)) TOWN.event('shots', e.from[0], e.from[2]); });
+// whom you would be talking to: the nearest one in front of you, on their feet or on the ground
+let _twT = -1, _tw = null; function talkTo() { if (simTime === _twT) return _tw; _twT = simTime; _tw = null; if (TOWN.now || player.inCar || player.dead || player.rig.rag || player.ride || FLY.craft ) return null; let bs = 2.9; const fx = Math.sin(player.rotY), fz = Math.cos(player.rotY);
+  for (const p of peds) { if (p.remote || p.removed || p.state === 'dead' || p.state === 'fly' || p.state === 'fight' || p.state === 'flee' || p.state === 'help' && !p.helpT || p.burn > 0 || p.isCop && police.wanted > 0 || !p.rig.human) continue; const at = p.rig.rag ? p.rig.rag.at : p.pos, dx = at.x - player.pos.x, dz = at.z - player.pos.z, d = Math.hypot(dx, dz); if (d > 2.9 || Math.abs(p.pos.y - player.pos.y) > 1.6) continue; const s = d + (1 - (dx * fx + dz * fz) / (d || 1)) * 1.1; if (s < bs) { bs = s; _tw = p; } } return _tw; }
 const findPoi = (type, re) => POIS.find(p => p.type === type && (!re || re.test(p.name))) || POIS.find(p => p.type === type);
 const hospital = findPoi('hospital', /Poway|Pomerado/);
 const sheriff = findPoi('police', /Poway/);
@@ -7620,6 +7630,7 @@ function nextView() { cam.view = (cam.view + 1) % 3; try { localStorage.setItem(
 addEventListener('keydown', e => {
   if (!running || ARRIVE.held || SHELL.isChatOpen() || !$('menu').hidden || !$('namebox').hidden) return;
   if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && e.code !== 'Escape') return; // typing in a box (the dealer's search) isn't playing
+  if (!paused && !e.repeat && SOCIAL.key(e.code)) { e.preventDefault(); return; } // an answer to whoever you're talking to
   if (!paused) CHEAT.key(e); // the cheat sheet's phrase typed straight on the keyboard (src/ui/cheats.js)
   if (!paused && !mapOpen && !garageOpen && !travelOpen && !CHEAT.open) {
     if (e.code === 'Enter' && !WHEEL.open) { e.preventDefault(); keys.clear(); SHELL.openChat(); return; } // offline too: the chat box takes cheat codes
@@ -7649,17 +7660,7 @@ addEventListener('keydown', e => {
       if (vic && !player.inCar && player.weapon > 0) { robPed(vic); return; }
     }
     if (!storySkip()) {
-      if (!useInteract()) {
-        const f = focusPos();
-        let nearCiv = null, minDist = 3.5;
-        for (const p of peds) {
-          if (!p.dead && !p.isCop && p.state !== 'down') {
-            const d = Math.hypot(p.pos.x - f.x, p.pos.z - f.z);
-            if (d < minDist) { minDist = d; nearCiv = p; }
-          }
-        }
-        if (nearCiv) SOCIAL.interact(nearCiv);
-      }
+      useInteract(); // (a door, a counter, a car's lock; with none of those here, whoever stands in front of you: src/interact.js)
     }
   }
   if (e.code === 'KeyO' && !player.inCar && !player.dead) dropBall();
@@ -7704,11 +7705,13 @@ cv.addEventListener('mousedown', e => {
   if (!running || paused) return;
   if (WHEEL.open) { WHEEL.cur().commit(); return; }
   if (canLock && !locked) { lockPointer(); return; } // this click only takes the mouse back: it doesn't fire
+  if (e.button === 0 && SOCIAL.isOpen) { SOCIAL.key('Enter'); return; }
   if (e.button === 0) mouseDown = true; if (e.button === 2) rightDown = true;
 });
 addEventListener('mouseup', e => { if (e.button === 0) mouseDown = false; if (e.button === 2) rightDown = false; });
 addEventListener('wheel', e => { // mouse wheel or two-finger scroll: steps through the weapon wheel, which equips when you stop
-  if (!running || mapOpen || paused || travelOpen || CHEAT.open || player.dead || JET.on || RW.open) return;
+  if (!running || mapOpen || paused || travelOpen || CHEAT.open || player.dead || player.rig.rag || JET.on || RW.open) return;
+  if (SOCIAL.isOpen) { if (Math.abs(e.deltaY) > 3 && performance.now() - (SOCIAL.wheelAt || 0) > 90) { SOCIAL.wheelAt = performance.now(); SOCIAL.turn(e.deltaY > 0 ? 1 : -1); } return; }
   if (!WW.open) { if (openMenu()) return; keys.clear(); if (!WW.show()) return; }
   // a wheel mouse clicks in notches (lines, or Chrome/Safari's wheelDelta in steps of 120); a touchpad streams pixels
   const notch = e.deltaMode !== 0 || (e.wheelDeltaY && e.wheelDeltaY % 120 === 0 && Math.abs(e.deltaY) >= 40);
@@ -7735,7 +7738,7 @@ function closeMenus(keep) {
   if (keep !== 'travel' && travelOpen && !shopOpen && !garageOpen && !(SALES && SALES.open)) toggleTravel();
   if (keep !== 'cheats' && typeof CHEAT !== 'undefined' && CHEAT.open) CHEAT.close();
   if (keep !== 'wheel' && typeof WHEEL !== 'undefined' && WHEEL.open) WHEEL.cancel();
-  if (keep !== 'social' && SOCIAL.isOpen) $('social-modal').hidden = true; // a chat with a local (src/social.js)
+  if (keep !== 'social' && SOCIAL.isOpen) SOCIAL.close(); // a chat with a local (src/social.js)
 }
 let JTAB = 'story'; // the pause journal shows one tab at a time
 function jtab(k = JTAB) { JTAB = k; for (const b of $('jtabs').children) b.classList.toggle('on', b.dataset.j === k); for (const x of $('journal').children) x.hidden = x.dataset.j !== k; $('journal').scrollTop = 0; }
@@ -7909,7 +7912,7 @@ const STRUCK = []; // shots that met something on a shelf since the last frame
 function hitscan(o, d, range, ignore, soft) { // soft: only looking (a thing that was thrown): a built wall takes no harm by it
   let best = { t: range };
   for (const p of peds) {
-    if (p === ignore || p.state === 'dead') continue;
+    if (p === ignore || (p.state === 'dead' && !(p.rig && p.rig.rag))) continue;
     if (hyp(p.pos.x - o.x, p.pos.z - o.z) > range + 2) continue;
     if (p.netCar) { // another player driving: the car body is the target
       const fx = Math.sin(p.rotY), fz = Math.cos(p.rotY), L = (p.netCar.L || 4.4) / 2 - (p.netCar.W || 1.9) / 2, r = (p.netCar.W || 1.9) / 2 + 0.15;
@@ -7917,6 +7920,7 @@ function hitscan(o, d, range, ignore, soft) { // soft: only looking (a thing tha
       if (t < best.t) best = { t, ped: p };
       continue;
     }
+    if (p.rig.human) { const z = HARM.meets(p, o, d, best.t); if (z) best = { t: z.t, ped: p, head: z.zone === 'head', zone: z, corpse: p.state === 'dead' }; continue; } // their own body, limb by limb (src/harm/zones.js)
     const lying = p.state === 'down' || p.state === 'fly';
     const tb = raySphere(o.x, o.y, o.z, d.x, d.y, d.z, p.pos.x, p.pos.y + (lying ? 0.3 : 1.15), p.pos.z, lying ? 0.6 : 0.42);
     const th = lying ? Infinity : raySphere(o.x, o.y, o.z, d.x, d.y, d.z, p.pos.x, p.pos.y + 1.76, p.pos.z, 0.2);
@@ -8158,12 +8162,13 @@ function stepShots(dt) { for (let i = FLIGHT.length - 1; i >= 0; i--) { const b 
 function landShot(b, hit, hp) {
   const { w, G, T, o, d, k } = b, fall = clamp(1.2 - 0.6 * (b.gone + hit.t) / (w.range * T.range), 0.55, 1); // it loses its punch on the way
   bulletHit(o, d, hit, hp, w.pellets ? 0.45 : 1, k === 0);
-  if (hit.ped && k === 0) { hitMarker(hit.head); if (hit.head) ACH.bump('headshots'); }
+  if (hit.ped && k === 0 && !hit.corpse) { hitMarker(hit.head || !!(hit.zone && hit.zone.kills)); if (hit.head) ACH.bump('headshots'); }
   if (CH.boom && k === 0) explosionAt(hp.x, hp.y, hp.z, 4.5, 'player');
   if (hit.ped) {
-    const p = hit.ped, dmg = (hit.head ? Math.max(150, w.dmg[1] * 2) : rand(w.dmg[0], w.dmg[1]) * fall) * dmgMul(w) * T.dmg, wasCop = p.isCop; p.hitDir = d;
+    const p = hit.ped, z = hit.zone, dmg = (hit.head || (z && z.kills) ? Math.max(150, w.dmg[1] * 2) : rand(w.dmg[0], w.dmg[1]) * fall * (z ? z.dmg : 1)) * dmgMul(w) * T.dmg, wasCop = p.isCop, size = 0.0035 + 0.00006 * Math.min(110, w.dmg[1]); p.hitDir = d;
+    if (z) { HARM.shot(p, z, o, d, { size, dmg: Math.min(90, w.dmg[1] * fall), body: !!hit.corpse }); if (hit.corpse) return; p.hitZone = z; p.wounded = true; p.hitAt = [z.x, z.y, z.z]; }
     if (w.push && p.state !== 'dead') p.knock(d.x * w.push, 3, d.z * w.push, dmg, 'player'); else p.damage(dmg, 'player');
-    if (p.state !== 'dead') crime('assault', p.pos.x, p.pos.z, wasCop ? 3 : 2, p);
+    p.hitZone = null; p.wounded = false; if (p.state !== 'dead') crime('assault', p.pos.x, p.pos.z, wasCop ? 3 : 2, p);
   } else if (hit.car) {
     damageCar(hit.car, w.car, 'player');
     if (hit.car.driver === 'ai' && Math.random() < 0.3) { const pd = ejectDriver(hit.car, false); pd.scare(player.pos.x, player.pos.z, 'gun'); }
@@ -8270,12 +8275,12 @@ function explosionAt(x, y, z, R, by) {
   blastW = by === 'player' ? ((WEAPONS[player.weapon] || {}).proj ? WEAPONS[player.weapon].name : 'ROCKET LAUNCHER') : null; // reported as the explosive, not as your car
   for (const p of peds) {
     const dx = p.pos.x - x, dz = p.pos.z - z, d = Math.hypot(dx, dz);
-    if (d < R) { const k = 1 - d / R; p.knock(dx / (d || 1) * 14 * k, 6 + 10 * k, dz / (d || 1) * 14 * k, k * 220, by); if (Math.random() < 0.25 + 0.4 * k) ignitePed(p, by); else if (p.state === 'dead' && Math.random() < 0.5) charPed(p); }
+    if (d < R) { const k = 1 - d / R; p.knock(dx / (d || 1) * 14 * k, 6 + 10 * k, dz / (d || 1) * 14 * k, k * 220, by); if (k > 0.5 && p.state === 'dead') HARM.break(p, (k - 0.4) * 1.5); if (Math.random() < 0.25 + 0.4 * k) ignitePed(p, by); else if (p.state === 'dead' && Math.random() < 0.5) charPed(p); }
     else if (d < R * 1.5 && Math.random() < 0.3) ignitePed(p, by);
     else if (d < 70 && p.state !== 'dead') p.scare(x, z, 'gun');
   }
   blastW = null;
-  if (!player.inCar && !player.dead) { const d = Math.hypot(player.pos.x - x, player.pos.z - z); if (d < R) { hurtPlayer((1 - d / R) * 95, 'explosion'); player.knock = 1; } }
+  if (!player.inCar && !player.dead) { const d = Math.hypot(player.pos.x - x, player.pos.z - z); if (d < R) { const k = 1 - d / R, dx = (player.pos.x - x) / (d || 1), dz = (player.pos.z - z) / (d || 1); if (k > 0.3 && !CH.god && !ARRIVE.on) tumble({ v: { x: dx * 10 * k, y: 3 + 5 * k, z: dz * 10 * k } }); hurtPlayer(k * 95, 'explosion'); player.knock = 1; } }
   if (police.heli) { const h = police.heli; if (Math.hypot(h.pos.x - x, h.pos.z - z) < R * 1.5 && Math.abs(h.pos.y - y) < R * 1.5) h.health -= 60; }
   if (by === 'player') crime('explosion', x, z, 2);
 }
@@ -8908,10 +8913,20 @@ function garageClick(ev) {
   persist(); renderGarage();
 }
 
+// off your feet: hit by a car, thrown by a blast, or dead. Your body falls and rides whatever carries it; the others see it too (the move's name goes out with the rest of what you do: src/online/remote.js)
+function tumble(o = {}) {
+  const r = player.rig; if (player.inCar || player.ride || FLY.craft || player.inPlane || JET.on) return false; if (r.rag) return true; r.g.visible = true; if (!HARM.down(player, o)) return false;
+  r.onceK = 'fall'; r.onceO = {}; r.onceN = (r.onceN || 0) + 1; player.rollT = player.slideT = 0; player.climb = null; player.air = 0; player.vy = 0; player.spd = player.speed = 0; if (r.hero) r.hero.halt(); return true;
+}
+function lieThere(dt) {
+  const r = player.rig, D = r.rag; HARM.lies(player, dt); player.air = player.vy = player.spd = player.speed = 0; player.aiming = false; player.prevRot = player.rotY; if (player.dead) return; const h = player.harm; if (h.hurt) { hurtPlayer(h.hurt * 0.6, 'fall'); h.hurt = 0; }
+  if (D.car && D.t < 12) { const f = (keys.has('KeyW') ? 1 : 0) - (keys.has('KeyS') ? 1 : 0), s = (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0); if (f || s) { const a = cam.yaw, k = 3.2 * dt; for (let i = 0; i < 4; i++) { D.v[i * 3] += (-Math.sin(a) * f + Math.cos(a) * s) * k; D.v[i * 3 + 2] += (-Math.cos(a) * f - Math.sin(a) * s) * k; } } } // on a hood you can shift your weight, and roll off
+  if (D.t > 0.9 && !player.dead && HARM.up(player, D.t > 8 && Math.hypot(D.v[0], D.v[2]) < 1.6)) { player.rotY = wrapA(player.rotY); playOnce(r, 'getup', { speed: 1.35 }); player.knock = 0.9; }
+}
 function die(kind, src) {
   if (player.dead) return;
   player.dead = true; player.deadT = 4; player.deadKind = kind;
-  const fall = !player.inCar && playOnce(player.rig, kind === 'wasted' ? (src === 'explosion' || Math.random() < 0.5 ? 'dieback' : 'die') : 'kneel', { hold: true }); // a death clip, or on your knees for the deputies
+  const fall = !player.inCar && (kind === 'wasted' && tumble({ at: [player.pos.x, player.pos.y + 1.2, player.pos.z], push: player.hitDir ? [player.hitDir.x * 2.4, 0.3, player.hitDir.z * 2.4] : [rand(-0.7, 0.7), 0, rand(-0.7, 0.7)] })) || !player.inCar && playOnce(player.rig, kind === 'wasted' ? (src === 'explosion' || Math.random() < 0.5 ? 'dieback' : 'die') : 'kneel', { hold: true }); // a death clip, or on your knees for the deputies
   if (kind === 'wasted') { save.stats.wasted++; big('WASTED', src === 'explosion' ? 'Boom' : '', 'wasted', 4); if (!fall) { player.rig.body.rotation.x = -Math.PI / 2; player.rig.body.position.y = 0.2; } }
   else { save.stats.busted++; big('BUSTED', "Poway Sheriff's Station", 'busted', 4); }
   if (engine) engine.g.gain.value = 0; radioStop();
@@ -8921,7 +8936,7 @@ function respawn() {
   if (GAMES.respawn()) return; // in a crew-garage world: back at its start, no bill
   const kind = player.deadKind; const P = kind === 'wasted' ? HOSPITAL : SHERIFF;
   if (player.inCar) { player.inCar.driver = null; player.inCar = null; }
-  player.dead = false; player.health = 100; player.knock = 0; player.lastStand = false; player.shieldUntil = simTime + 1.5 * skill('comeback'); player.rig.g.visible = true; player.rig.body.rotation.set(0, 0, 0); player.rig.body.position.y = 0; stopOnce(player.rig);
+  HARM.heal(player); player.dead = false; player.health = 100; player.knock = 0; player.lastStand = false; player.shieldUntil = simTime + 1.5 * skill('comeback'); player.rig.g.visible = true; player.rig.body.rotation.set(0, 0, 0); player.rig.body.position.y = 0; stopOnce(player.rig);
   player.pos.set(P.x, heightAt(P.x, P.z), P.z); player.air = 0; player.rotY = P.rot; cam.yaw = P.rot + Math.PI; cam.dist = 6.5;
   const fee = skill('taxfree') ? 0 : Math.round((kind === 'wasted' ? Math.min(save.money, 150 + Math.round(save.money * 0.05)) : Math.min(save.money, 200 + Math.round(save.money * 0.1))) * (1 - 0.25 * skill('lawyer'))); // Good Lawyer, Tax Free
   save.money -= fee;
@@ -8970,7 +8985,8 @@ const _eng = { rpm: 0, gear: 1, cyl: 4, red: 6500 };
 const _cw = new THREE.Vector3(); function coatWind() { const w = NATURE.U ? NATURE.U.uWind.value : 0.4, santa = weather.key === 'santaana', g = 1 + 0.5 * Math.sin(simTime * 1.7) * Math.sin(simTime * 0.63 + 1); return player.lastFloor != null ? _cw.set(0, 0, 0) : _cw.set((santa ? -0.85 : 1) * w * 4 * g, 0, (santa ? -0.5 : 0.15) * w * 4 * g); } // the air on a jacket, m/s
 function updatePlayer(dt) {
   player.punchCd -= dt; player.shootCd = Math.max(player.shootCd, 0) - dt; player.dtf = dt; // (what is left over of a frame counts toward the next shot: an automatic keeps its rate at any frame rate)
-  if (player.dead) { if (player.ride) endRide(); if (FLY.craft) PILOT.leave(); if (player.inPlane) exitPlane(); player.seatAnim = null; player.deadT -= dt / timeScale; if (player.rig.human && player.rig.once) animHuman(player.rig, 0, dt, null); if (player.deadT <= 0) respawn(); return; }
+  if (player.dead) { if (player.ride) endRide(); if (FLY.craft) PILOT.leave(); if (player.inPlane) exitPlane(); player.seatAnim = null; player.deadT -= dt / timeScale; if (player.rig.rag) lieThere(dt); else if (player.rig.human && player.rig.once) animHuman(player.rig, 0, dt, null); if (player.deadT <= 0) respawn(); return; }
+  HARM.ready(player); if (player.rig.rag) { lieThere(dt); return; } if (player.harm) { HARM.bleeding(player, dt); if (player.health > 98 && simTime - player.lastHurt > 25) HARM.heal(player); }
   if (JET.on) { if (keys.has('KeyF')) { keys.delete('KeyF'); leaveJet(); } else { updateJet(dt); return; } }
   { const rg = skill('regen'), cap = 50 + 15 * rg; if (simTime - player.lastHurt > 6 && player.health < cap) player.health = Math.min(cap, player.health + dt * 2 * (1 + 0.5 * rg)); } // Second Wind
   player.aiming = (rightDown || aimLock) && player.weapon > 0 && !player.inCar;
@@ -9163,20 +9179,20 @@ function updatePlayer(dt) {
   player.crowded = crowd;
   if (player.aiming) {
     camera.getWorldDirection(_v3);
-    const h = hitscan(camera.position, _v3, 40, null);
-    $('cross').classList.toggle('hot', !!h.ped);
-    if (h.ped && !h.ped.isCop && ['walk', 'roam', 'idle', 'group', 'hands'].includes(h.ped.state)) holdUp(h.ped, dt);
+    const h = hitscan(camera.position, _v3, 60, null, true); if (h.corpse) h.ped = null; const kill = !!(h.zone && h.zone.kills);
+    $('cross').classList.toggle('hot', !!h.ped); $('cross').classList.toggle('vital', !!h.ped && kill); HARM.aim(h.ped && player.weapon > 0 && MY.zones ? h.ped : null); // whom you aim at shows where it kills, red, and where it only hurts, yellow
+    if (h.t > 40) h.ped = null; if (h.ped && !h.ped.isCop && ['walk', 'roam', 'idle', 'group', 'hands'].includes(h.ped.state)) holdUp(h.ped, dt);
     if (h.ped && h.ped.isCop) aimedAtCop();
-  } else $('cross').classList.remove('hot');
+  } else { $('cross').classList.remove('hot', 'vital'); HARM.aim(null); }
   const r = player.rig;
   r.g.position.copy(player.pos); r.g.rotation.y = player.rotY;
   if (emote) { emoteT -= dt; if (emoteT <= 0) emote = null; }
-  const pmode = player.aiming || (player.weapon > 0 && mouseDown) ? 'aim' : player.weapon === 0 && mouseDown ? 'fists' : player.air > 1.2 && player.vy < -4 && !CH.fly ? 'fall' : (player.wade || 0) > 1.15 && player.wade < 2.2 && player.air < 0.3 ? 'swim' : player.crouch ? 'crouch' : player.task ? player.task.mode : emote ? emote : player.health < 30 ? 'injured' : null;
+  const pmode = player.aiming || (player.weapon > 0 && mouseDown) ? 'aim' : player.weapon === 0 && mouseDown ? 'fists' : player.air > 1.2 && player.vy < -4 && !CH.fly ? 'fall' : (player.wade || 0) > 1.15 && player.wade < 2.2 && player.air < 0.3 ? 'swim' : TOWN.pressing ? 'kneel' : player.crouch ? 'crouch' : player.task ? player.task.mode : emote ? emote : player.health < 30 || HARM.limps(player) ? 'injured' : null;
   if (me) { // where he looks, his habits (src/people/hero.js live)
     if (me.lookAt && (me.lookAt.t -= dt) <= 0) me.lookAt = null; const L = me.lookAt || (player.task && player.task.at ? { p: player.task.at } : null), lx = L && L.p.x - player.pos.x, lz = L && L.p.z - player.pos.z;
     me.live(dt, { still: speed < 0.1 && ml === 0, speed, cam: Math.atan2(fwdX, fwdZ), camP: -(cam.pitch || 0) * 0.5, look: L ? [wrapA(Math.atan2(lx, lz) - player.rotY), Math.atan2(L.p.y - player.pos.y - 1.7, Math.hypot(lx, lz))] : null, near: near && !player.aiming ? { x: near.pos.x - player.pos.x, z: near.pos.z - player.pos.z, d: nd } : null, calm: !emote && !player.aiming && !mouseDown && player.air <= 0.01 && !player.climb && !player.crouch && !player.task && !(player.rollT > 0) && player.health > 30 && simTime - (player.lastHurt || -99) > 8 && !GUN.rel });
   }
-  animRig(r, player.rollT > 0 ? 0 : speed, dt, pmode);
+  animRig(r, player.rollT > 0 ? 0 : speed, dt, pmode); HARM.ease(player, dt);
   const clipMove = r.human && r.once && (r.once.k === 'roll' || r.once.k === 'slide'); // the Mixamo roll and slide (src/humans.js): no tumbling the whole body
   if (player.rollT > 0 && !clipMove) { const k = 1 - player.rollT / ROLL_T; r.body.rotation.x = k * Math.PI * 2; r.body.position.y = 0.55 - Math.abs(Math.cos(k * Math.PI)) * 0.45; }
   else if (player.slideT > 0 && !clipMove) { r.body.rotation.x = -1.05; r.body.position.y = 0.25; }
@@ -9712,7 +9728,7 @@ function updateVehicles(dt) {
     if (sp > 2.5 && dP < 150) {
       const c = carCircles(v), r = v.spec.W / 2 + 0.3;
       for (const p of peds) {
-        if (p.state === 'dead' || p.state === 'fly' || hyp(p.pos.x - v.pos.x, p.pos.z - v.pos.z) > 5) continue;
+        if (hyp(p.pos.x - v.pos.x, p.pos.z - v.pos.z) > 5) continue; if (p.rig.rag) { HARM.nudge(p); continue; } if (p.state === 'dead' || p.state === 'fly') continue;
         // another player: they're in a car (that's a car crash, below), or a person who never falls over on this
         // screen, so one hit per 1.2 s and a capped amount (a car resting against them used to hit every frame)
         if (p.remote && (!p.remote.st || p.remote.st.car || p.remote.st.ride || simTime - (p.carHitT || -9) < 1.2)) continue;
@@ -9721,7 +9737,7 @@ function updateVehicles(dt) {
             const vx = v.mode === 'rail' ? v.fx * v.speed : v.vel.x, vz = v.mode === 'rail' ? v.fz * v.speed : v.vel.y;
             const by = v.driver === 'player' ? 'player' : null;
             if (p.remote) p.carHitT = simTime;
-            p.knock(vx * 0.7, 2 + sp * 0.25, vz * 0.7, p.remote ? clamp(sp * 2.2, 8, 45) : sp * 7, by); sfx.punch(volAt(p.pos.x, p.pos.z)); damageCar(v, sp * 0.3);
+            p.hitCar = v; p.knock(vx * 0.7, 2 + sp * 0.25, vz * 0.7, p.remote ? clamp(sp * 2.2, 8, 45) : sp * 7, by); p.hitCar = null; if (p.remote && sp > 5) HARM.down(p, { car: sp }); if (p.state === 'dead' && sp > 25) HARM.break(p, (sp - 22) / 14); sfx.punch(volAt(p.pos.x, p.pos.z)); damageCar(v, sp * 0.3);
             if (by) { crime('hitped', p.pos.x, p.pos.z, p.isCop || p.state === 'dead' ? 2 : 1, p); }
             break;
           }
@@ -9731,9 +9747,8 @@ function updateVehicles(dt) {
         if (p.state !== 'walk' && p.state !== 'idle') continue; const d = hyp(p.pos.x - v.pos.x, p.pos.z - v.pos.z);
         if (d < 4.5 && d > 2.2) { p.anger += 30; p.talk('nearMiss'); if (Math.random() < 0.3) p.scare(v.pos.x, v.pos.z); }
       }
-      if (v.driver !== 'player' && !player.inCar && !player.dead && v.mode !== 'rail') {
-        for (let k = 0; k < 2; k++) if (!player.ride && !FLY.craft && hyp(player.pos.x - c[k * 2], player.pos.z - c[k * 2 + 1]) < r && sp > 4) { hurtPlayer(sp * 2.5, 'car'); player.knock = 0.8; }
-      }
+      if (v.driver !== 'player' && !player.inCar && hyp(player.pos.x - v.pos.x, player.pos.z - v.pos.z) < 5) { if (player.rig.rag) HARM.nudge(player); else if (!player.dead && !player.ride && !FLY.craft && sp > 4)
+        for (let k = 0; k < 2; k++) if (hyp(player.pos.x - c[k * 2], player.pos.z - c[k * 2 + 1]) < r) { tumble({ car: sp }); hurtPlayer(sp * 2.5 + Math.max(0, sp - 15) * 6, 'car'); player.knock = 0.8; break; } }
     }
     if (v.m.two) { // two wheels: lean into the turn with speed; parked, on the stand
       const s2 = v.vel.x * v.fx + v.vel.y * v.fz, want = v.driver ? -v.steer * clamp(Math.abs(s2) / 7, 0, 1) * 0.42 : v.m.two.kind === 'escooter' ? 0.05 : 0.13;
@@ -9869,7 +9884,7 @@ function copShot(x, y, z, acc, dmg) {
   const side = (Math.random() < 0.5 ? -1 : 1) * rand(0.7, 2.4), px = (P.z - z) / (d || 1), pz = -(P.x - x) / (d || 1), to = hit ? new THREE.Vector3(P.x + rand(-0.3, 0.3), player.inCar ? P.y + rand(0.5, 1.15) : tgtY, P.z + rand(-0.3, 0.3)) : new THREE.Vector3(P.x + px * side, tgtY + rand(-1.1, 0.7), P.z + pz * side), dir = to.clone().sub(o).normalize();
   if (Math.hypot(o.x - camera.position.x, o.z - camera.position.z) < 220) GFXG.muzzle(o, dir, G.flash || 0.5, false, U ? U.device : 'bare');
   if (!hit || player.inCar) roundSeen(o, dir, G, who || ride || null); else if (G.tracer && Math.random() * G.tracer < 1) GFXG.tracer(o, to, G.v);
-  if (hit) { if (!player.inCar && S2) S2.clip('flesh', 0.7); hurtPlayer(dmg, 'gun'); if (!player.inCar) blood(P.x, tgtY, P.z, 6); }
+  if (hit) { if (!player.inCar && S2) S2.clip('flesh', 0.7); if (!player.inCar) { player.hitDir = dir; const z = HARM.meets(player, o, dir, 300); if (z) HARM.shot(player, z, o, dir, { dmg }); else blood(P.x, tgtY, P.z, 6, dir); } hurtPlayer(dmg, 'gun'); player.hitDir = null; }
   bus.emit('shot:fired', { from: [x, y, z], at: 'player', hit });
   return hit;
 }
@@ -9900,7 +9915,7 @@ function updatePeds(dt) {
     if (p.removed) continue;
     const dP = hyp(p.pos.x - f.x, p.pos.z - f.z);
     if ((dP > 300 && !p.keep) || (p.state === 'dead' && (p.timer += dt) > 70)) { p.remove(); continue; }
-    p.sayCd -= dt; let speed = 0, mode = null;
+    p.sayCd -= dt; let speed = 0, mode = null; HARM.ready(p); if (p.harm) { HARM.bleeding(p, dt); if (HARM.fade(p, dt) && p.removed) continue; } if (p.rig.rag) HARM.lies(p, dt);
     if (p.nervousT > 0) { p.nervousT -= dt; if (p.nervousT <= 0) { p.nervousT = 0; if (p.walkMul0) p.walkMul = p.walkMul0; } }
     if (p.callT > 0 && !p.isCop && p.state !== 'dead' && p.state !== 'down' && p.state !== 'fly' && p.state !== 'fight') {
       p.callT -= dt;
@@ -9938,7 +9953,7 @@ function updatePeds(dt) {
         p.anger = Math.max(0, p.anger - dt * 4); if (p.anger < 40) p.setMarker(null); else p.setMarker(angryMat);
         break;
       }
-      case 'idle': if (p.way) { if (p.way.t > 0) { const k = 1.5 * dt; p.pos.x += p.way.x * k; p.pos.z += p.way.z * k; speed = 0.8; } p.way.t -= dt; if (p.way.t < -2) p.way = null, p.waySide = 0; } p.timer -= dt; if (p.timer <= 0) p.state = p.home ? 'roam' : 'walk'; break;
+      case 'idle': if (p.way) { if (p.way.t > 0) { const k = 1.5 * dt; p.pos.x += p.way.x * k; p.pos.z += p.way.z * k; speed = 0.8; } p.way.t -= dt; if (p.way.t < -2) p.way = null, p.waySide = 0; } p.timer -= dt; mode = speed ? null : TOWN.pause(p); if (p.timer <= 0) p.state = p.home ? 'roam' : 'walk'; break;
       case 'hands': { // at gunpoint: frozen, facing you, hands up; once the gun's off them they run
         mode = 'hands'; p.rotY += wrapA(Math.atan2(player.pos.x - p.pos.x, player.pos.z - p.pos.z) - p.rotY) * Math.min(1, dt * 4);
         p.timer -= dt; if (p.timer <= 0) { p.talk('flee'); p.flee(player.pos.x, player.pos.z, 12); if (!p.callT) { p.callT = rand(3, 6); p.pendingSev = 2; p.pendingWhy = 'robbery'; } }
@@ -9951,11 +9966,13 @@ function updatePeds(dt) {
         else { p.rotY += wrapA(Math.atan2(G.x - p.pos.x, G.z - p.pos.z) - p.rotY) * Math.min(1, dt * 3); mode = p.pose === 'idle' ? null : p.pose; }
         break;
       }
+      case 'talk': case 'help': case 'ring': case 'gasp': case 'door': { const a = TOWN.act(p, dt); if (p.removed) continue; speed = a.speed; mode = a.mode || null; break; }
+      case 'companion': speed = p.follow || 0; collideCircle(p.pos, 0.3); break; // (src/social.js walks them)
       case 'tocar': speed = stepToCar(p, dt); collideCircle(p.pos, 0.3); break;
       case 'roam': { // amble between spots near home, pausing; never onto the road
-        if (!p.goal) { p.goal = (p.campus ? campusSpot(p.home.x, p.home.z, 3, 30) : roamSpot(p.home.x, p.home.z, 3, 22, 6)) || p.home; p.stuck = 0; }
+        if (!p.goal) { p.goal = TOWN.goal(p) || (p.campus ? campusSpot(p.home.x, p.home.z, 3, 30) : roamSpot(p.home.x, p.home.z, 3, 22, 6)) || p.home; p.stuck = 0; }
         const dx = p.goal.x - p.pos.x, dz = p.goal.z - p.pos.z, d = Math.hypot(dx, dz);
-        if (d < 0.8) { p.goal = null; p.state = 'idle'; p.timer = rand(2, 9); break; }
+        if (d < 0.8) { if (p.goal.door) { p.state = 'door'; p.timer = rand(0.7, 1.6); break; } p.goal = null; p.state = 'idle'; p.timer = rand(2, 9); break; }
         speed = 1.15 * p.walkMul;
         p.rotY += wrapA(Math.atan2(dx, dz) - p.rotY) * Math.min(1, dt * 4);
         const nx = p.pos.x + Math.sin(p.rotY) * speed * dt, nz = p.pos.z + Math.cos(p.rotY) * speed * dt;
@@ -9968,7 +9985,7 @@ function updatePeds(dt) {
       case 'flee': {
         const [fx, fz] = p.fleeFrom; let dx = p.pos.x - fx, dz = p.pos.z - fz; const d = Math.hypot(dx, dz) || 1;
         speed = p.personality === 'coward' ? 6 : 5;
-        if (p.health < 55) { speed *= 0.6; mode = 'injured'; if (Math.random() < dt * 1.5) splat(p.pos.x + rand(-0.2, 0.2), p.pos.z + rand(-0.2, 0.2), rand(0.12, 0.25), false); } // limping, leaving a trail
+        if (HARM.limps(p)) { speed *= 0.8 * HARM.pace(p); mode = 'injured'; } else if (p.health < 55) { speed *= 0.6; mode = 'injured'; } // limping, leaving a trail (HARM.bleeding)
         const want = Math.atan2(dx / d, dz / d) + Math.sin(simTime * 2 + p.walkMul * 10) * 0.4;
         p.rotY += wrapA(want - p.rotY) * Math.min(1, dt * 6);
         p.pos.x += Math.sin(p.rotY) * speed * dt; p.pos.z += Math.cos(p.rotY) * speed * dt;
@@ -10001,15 +10018,15 @@ function updatePeds(dt) {
         break;
       }
       case 'fly': {
+        if (p.rig.rag) { const D = p.rig.rag; if (p.harm.hurt && p.health > 0) { const h = p.harm.hurt; p.harm.hurt = 0; p.damage(h, p.hurtBy, true); if (p.state !== 'fly') break; } if (D.still > 0.35 || D.asleep || D.t > 9 && !D.car) { p.state = p.health > 0 ? 'down' : 'dead'; p.timer = p.dying > 0 ? 1e6 : p.health > 0 ? rand(1.5, 4) : 0; } break; }
         p.vel.y -= 15 * dt; p.pos.x += p.vel.x * dt; p.pos.z += p.vel.z * dt; p.air += p.vel.y * dt; p.rig.body.rotation.x -= dt * (4 + (p.seed || 0.5) * 5); p.rig.body.rotation.z += dt * ((p.seed || 0.5) - 0.5) * 6;
-        if (Math.random() < dt * 8 && p.health < 60) blood(p.pos.x, p.pos.y + p.air + 1, p.pos.z, 3);
         collideCircle(p.pos, 0.3, false);
         if (p.air <= 0 && p.vel.y < 0) { p.air = 0; p.vel.set(0, 0, 0); if (p.health > 0) { p.state = 'down'; p.timer = rand(2.5, 5); } else { p.state = 'dead'; p.timer = 0; } }
         break;
       }
       case 'down': {
-        p.timer -= dt;
-        if (p.timer <= 0) { p.rig.body.rotation.x = 0; p.rig.body.position.y = 0; p.state = 'idle'; p.timer = 1; if (p.ai) p.state = p.isCop ? 'cop' : 'ai'; else p.decide(p.anger >= 100 ? 'player' : null); }
+        p.timer -= dt; if (p.rig.rag && HARM.lame(p) && !p.campus) { p.timer = Math.max(p.timer, 0.7); if (!(p.helper && p.helper.helpT > 0) && !(TOWN.pressing && TOWN.pressing.p === p) && TOWN.with !== p && p.rig.rag.t > 1.6) HARM.crawl(p, p.hurtBy === 'player' || !p.fleeFrom ? player.pos.x : p.fleeFrom[0], p.hurtBy === 'player' || !p.fleeFrom ? player.pos.z : p.fleeFrom[1]); if (Math.random() < dt * 0.12) p.talk('hurt'); }
+        if (p.timer <= 0) { if (p.rig.rag) { if (!HARM.up(p)) { p.timer = 0.6; break; } } p.rig.body.rotation.x = 0; p.rig.body.position.y = 0; p.state = 'idle'; p.timer = 1; if (p.ai) p.state = p.isCop ? 'cop' : 'ai'; else p.decide(p.anger >= 100 ? 'player' : null); }
         break;
       }
       case 'dead': break;
@@ -10018,6 +10035,7 @@ function updatePeds(dt) {
     // went down on their feet (shot, punched out): a Mixamo fall lays them down and holds there; thrown through the air, the
     // limbs are posed instead (ragdoll below). Back up from a knockdown: they get up.
     if (p.rig.human && (p.state === 'dead' || p.state === 'down') && p.downClip == null) p.downClip = p.rig.once && p.rig.once.hold ? 1 : p.prevState !== 'fly' && playOnce(p.rig, p.state === 'dead' ? (p.seed < 0.5 ? 'die' : 'dieback') : 'knockdown', { hold: true }) ? 1 : 0;
+    if (p.rig.rag) { p.prevState = p.state; p.pos.copy(p.rig.g.position); _fs.center.copy(p.rig.rag.at); p.rig.g.visible = dP < GFX.pedDraw && _frus.intersectsSphere(_fs); continue; } // lying as they fell: nothing else moves them
     if (p.state !== 'dead' && p.state !== 'down' && p.state !== 'fly') { if (p.downClip && p.prevState === 'down') playOnce(p.rig, 'getup', { speed: 1.3 }); p.downClip = null; p.rig.body.rotation.set(0, 0, 0); p.rig.body.position.y = 0; p.posed = false; }
     else if ((p.state === 'dead' || p.state === 'down') && !p.downClip) { const sd = p.seed; p.rig.body.rotation.set(sd < 0.5 ? -Math.PI / 2 : Math.PI / 2, 0, (sd - 0.5) * 1.1); p.rig.body.position.y = 0.17; } // face down or face up, a little onto one side
     p.prevState = p.state;
@@ -10038,8 +10056,8 @@ function updatePeds(dt) {
       const adt = p.animDt; p.animDt = 0;
       if (!(lying && p.posed)) animRig(p.rig, speed, adt, lying ? null : mode); // a body that's down holds its heap: no clip resets it
       if (p.rig.human && !lying) { // passing close, people glance at you (and away again): those just going about their day
-        const calm = (p.state === 'walk' || p.state === 'idle' || p.state === 'roam' || p.state === 'group') && mode !== 'fists' && mode !== 'hands' && mode !== 'injured' && !p.burn && !p.stagger;
-        const want = calm && dP < 7 && !p.remote ? (p.glanceSeed ?? (p.glanceSeed = Math.random())) < 0.7 ? 1 : 0 : 0; // (some don't look up)
+        const calm = (p.state === 'talk' || p.state === 'walk' || p.state === 'idle' || p.state === 'roam' || p.state === 'group') && mode !== 'fists' && mode !== 'hands' && mode !== 'injured' && !p.burn && !p.stagger;
+        const want = p.state === 'talk' ? 1 : calm && dP < 7 && !p.remote ? (p.glanceSeed ?? (p.glanceSeed = Math.random())) < 0.7 ? 1 : 0 : 0; // (some don't look up)
         p.gw = (p.gw || 0) + (want - (p.gw || 0)) * Math.min(1, adt * (want ? 2.5 : 1.5));
         if (p.gw > 0.02) { _glT.set(f.x, (player.inCar ? player.inCar.pos.y + 1.2 : player.pos.y + 1.55), f.z); glance(p.rig, _glT, p.gw * 0.85); }
       }
@@ -10049,6 +10067,7 @@ function updatePeds(dt) {
         else if (p.burn > 0) ragdoll(p.rig, 'burn', simTime, p.seed);
         else if (p.stagger > 0) { if (p.hitClip == null) p.hitClip = playOnce(p.rig, HITS[Math.floor(p.seed * 7) % 3], { speed: 1.2 }) ? 1 : 0; if (!p.hitClip) ragdoll(p.rig, 'stagger', simTime, p.seed); } // flinch
         if (!(p.stagger > 0)) p.hitClip = null;
+        HARM.ease(p, adt);
       }
     }
   }
@@ -10056,14 +10075,12 @@ function updatePeds(dt) {
 
 // ============================================================ crowd life
 // People who stop and talk in small groups, drivers who pull over and walk off, people who walk to a parked car and
-// drive away, and Poway High full of students on school days. Runs a few times a second near the player only.
+// drive away, and the people who work at Poway High on school days. Runs a few times a second near the player only.
 const CHAT = {
-  open: ['Did you see that?', 'So anyway…', 'No way. Seriously?', 'Okay, okay, listen.', 'You will not believe this.', 'Long time no see!'],
+  school: CAMPUS.talk, open: ['Did you see that?', 'So anyway…', 'No way. Seriously?', 'Okay, okay, listen.', 'You will not believe this.', 'Long time no see!'],
   town: ['They are repaving Poway Road again.', 'The lake was packed this weekend.', 'Iron Mountain at sunrise. Worth it.', 'Old Poway Park has the train running Saturday.',
     'Traffic on the 67 was brutal.', 'That new place by the Regal is good.', 'My neighbor got his car stolen. Again.', 'Saw three cop cars on Community Road.',
     'Sixty-five dollars for a car wash?', 'Somebody drove off the overlook. Somehow they were fine.'],
-  school: ['Did you do the APUSH reading?', 'Titans by twenty, easy.', 'Practice got moved to six.', 'The quad is so hot today.', 'Who is driving to In-N-Out?',
-    'Did you hear what happened in chem?', 'I have a test fifth period.', 'Is the gym open after school?'],
   back: ['Ha! Right?', 'Mm-hm.', 'No way.', 'Totally.', 'Wait, really?', 'Ugh, same.', 'Stop.', 'For real.'],
 };
 const groups = []; let crowdT = 0;
@@ -10180,7 +10197,7 @@ function tryCars(f) {
   }
 }
 
-// ---- Poway High: students between classes, at lunch, after school
+// ---- Poway High: the people who work there and those who visit, all of them grown up, and nobody there can be hurt (Ped.knock, Ped.damage)
 function campusSpot(cx, cz, rmin, rmax) {
   const poly = PHS.excludePoly(); if (!poly) return null;
   for (let t = 0; t < 16; t++) {
@@ -10344,12 +10361,13 @@ function camRoom(p, car) { const R = _croom, x = p.x, z = p.z, y = p.y; let q; R
   if (INTERIORS && (q = INTERIORS.roomAt(x, z))) return set(q, q.fy, q.fy + q.H, inRoomOf.shop);
   if (!car) { if ((q = PHS.roomAt(x, z, y))) { R.slope = q.r.type === 'stairs' || !!q.r.floor; return set(q.r, q.fy, q.cy, inRoomOf.school); } if (GSHOPS && (q = GSHOPS.roomAt(x, z, y))) return set(q, q.y, q.y + (GSHOPS.H || 3), inRoomOf.gun); if (RANGES && (q = RANGES.roomAt(x, z, y))) return set(q, q.y, q.y + 2.7, inRoomOf.range); }
   if (!car && TOWNSIDE && (q = TOWNSIDE.roomAt(x, z, y))) { R.slope = !!q.slope; return set(q, q.lo, q.hi, inRoomOf.town); } // (a shop or a hall in a town: its C.room)
+  if (!car && GAMES.inside && GAMES.roomAt && (q = GAMES.roomAt(x, z, y))) return set(q, q.lo, q.hi, inRoomOf.town); // (a lobby in the hide and seek streets, its elevator: src/games/hide/ways.js)
   if (GARS && (q = GARS.roomAt(x, z, y))) return set(q, q.y, q.y + (GARS.H || 3), inRoomOf.garage);
   if (HOMES && HOMES.open.length && (q = HOMES.roomAt(x, z, y))) { const v = HOMES.view(q, x, z, y); R.at = q; R.slope = v.slope; return set(v.key, v.lo, v.hi, inRoomOf.home); }
   R.key = null; R.lo = -1e9; R.hi = 1e9; R.same = inRoomOf.out; R.open = true; R.door = 0.7; return car ? null : R; }
 function updateCamera(dt) {
   if (CINE.camera(camera, dt)) { sky.position.copy(camera.position); headlight.intensity = 0; FOLLOW.cut(); if (camera.near !== 0.5) { camera.near = 0.5; camera.updateProjectionMatrix(); } return; } // a cutscene has it (src/story/cutscene.js)
-  const f = focusPos(); const inCar = player.inCar; const aiming = player.aiming; let dist = 0; const idle = simTime - cam.lastMouse, eyes = cam.view === 1 && !aiming && !player.dead && !player.fling && !player.ride && !FLY.craft && !JET.on && !(mouseDown && !inCar && player.weapon > 0); // (a gun is raised over the shoulder: your own hands aren't drawn)
+  const f = focusPos(); const inCar = player.inCar; const aiming = player.aiming; let dist = 0; const idle = simTime - cam.lastMouse, eyes = cam.view === 1 && !aiming && !player.rig.rag && !player.dead && !player.fling && !player.ride && !FLY.craft && !JET.on && !(mouseDown && !inCar && player.weapon > 0); // (a gun is raised over the shoulder: your own hands aren't drawn)
   if (inCar) {
     const sp = inCar.vel.length(), e = k => 1 - Math.exp(-dt * k); if (dt > 0) { cam.acc += (clamp((sp - cam.was) / dt, -12, 9) - cam.acc) * e(5); if (sp > 2) cam.slope += (clamp((inCar.pos.y - cam.y) / dt / sp, -0.35, 0.35) - cam.slope) * e(3); } cam.was = sp; cam.y = inCar.pos.y;
     if (eyes && cam.rot !== undefined) cam.yaw += wrapA(inCar.rotY - cam.rot); // (your head turns with the car)
@@ -10922,12 +10940,12 @@ function tick(rdt) {
   const dt = rdt * timeScale; simTime += dt;
   PROF.mark('dust'); const tOut = performance.now(); OUTER.update(rdt); const usedOut = performance.now() - tOut; PROF.mark('outer');
   { const tL = performance.now(); updateLazy(worldHold ? 30 : Math.max(0.5, Math.min(bgBudget(lazyQueue.length > 6 ? 6 : 4), (lazyQueue.length > 6 ? 6 : 4) - usedOut * 0.5))); STREAM_MS += usedOut + performance.now() - tL; } PROF.mark('lazy'); /* streaming shares the frame: what the outer tiles took, the core's chunks give up */ cullCore(rdt); PROF.mark('cull'); // the world streams first: nothing else in the frame can hold it up
-  if (ARRIVE.held) keys.clear(); updatePlayer(CH.slowmo && !player.dead ? rdt : dt); if (ARRIVE.held && ARRIVE.at) { player.pos.x = ARRIVE.at.x; player.pos.z = ARRIVE.at.z; } /* (arriving: you stay put until you have control) */ PROF.mark('player'); if (PILOT && !player.dead) PILOT.update(CH.slowmo ? rdt : dt); updateArsenal(dt); updateGun(dt); PROF.mark('arsenal'); updateCheats(dt); updateNukeWaves(); updateGore(dt); if (!JET.on && JET.abandoned > 0) updateJet(dt); updateScore(rdt); PROF.mark('score'); const t0 = performance.now(); updateNetTraffic(dt); updateNetPeds(); trafficPre(dt); PROF.mark('trafficPre'); updateVehicles(dt); trafficTime(performance.now() - t0);
+  if (ARRIVE.held) keys.clear(); updatePlayer(CH.slowmo && !player.dead ? rdt : dt); if (ARRIVE.held && ARRIVE.at) { player.pos.x = ARRIVE.at.x; player.pos.z = ARRIVE.at.z; } /* (arriving: you stay put until you have control) */ PROF.mark('player'); if (PILOT && !player.dead) PILOT.update(CH.slowmo ? rdt : dt); updateArsenal(dt); updateGun(dt); PROF.mark('arsenal'); updateCheats(dt); updateNukeWaves(); HARM.step(dt, peds, player); if (!JET.on && JET.abandoned > 0) updateJet(dt); updateScore(rdt); PROF.mark('score'); const t0 = performance.now(); updateNetTraffic(dt); updateNetPeds(); trafficPre(dt); PROF.mark('trafficPre'); updateVehicles(dt); trafficTime(performance.now() - t0);
   PROF.mark('vehicles'); updatePeds(dt); updateCrowd(dt); if (online) { updateRemotes(dt); updateWorld(dt); } updatePolice(dt); updatePopulation(dt); sfLod(); SKIDS.update(simTime); RUTS.update(simTime); if ((sfTickT += dt) > 1) { sfTickT = 0; SF.tick(performance.now()); sfSwap(); } if (!GAMES.inside) { const f = focusPos(); sfPlacer().update(f.x, f.z, dt); } updatePickups(dt); updateJob(dt); updateStory(dt); updateGps(dt); PROF.mark('peds+police'); updateWeather(dt); PROF.mark('weather');
   updatePlanes(dt, keys, cam, mouseDown);
   MILITARY.update(dt);
   GANG.update(dt);
-  SOCIAL.update(dt);
+  TOWN.step(dt); SOCIAL.update(dt);
   updateInteract(); PROF.mark('planes+gangs');
   if (BUILDER) BUILDER.update(dt);
   if (ARCH_WORLD) { ARCH_WORLD.update(dt); if ((archCullT -= rdt) <= 0) { archCullT = 0.25; const f = focusPos(); cullFar(ARCH_WORLD.group, f.x, f.z, GFX.view + 150); cullFar(ARCH_WORLD.plazas && ARCH_WORLD.plazas.group, f.x, f.z, GFX.view + 150); } }
@@ -11008,7 +11026,7 @@ let GROUND_P = null, GROUND_IN = null; // (layGround)
     player.pos.set(p.x, heightAt(p.x, p.z), p.z); player.rotY = p.rot; cam.yaw = p.rot + Math.PI; pinLazy('solo', p.x, p.z); }
   spawnPickup('health', HOSPITAL.x, HOSPITAL.z, 100, true);
   // shared context for src/ modules (docs/roadmap/00-foundations.md §1)
-  Object.assign(ctx, { SF, wheelFx, playOnce, stopOnce, carLights: m => NIGHTL.carLights(m, nightAmount), releaseCar: m => { if (m && m.model && m.model.startsWith('sf-')) SF.drop(m.model.slice(3)); }, sfCarFor: (type, id) => { // the room's car number picks the same Sketchfab car in every game (src/online/traffic.js), common cars likelier
+  Object.assign(ctx, { SF, wheelFx, playOnce, stopOnce, town: TOWN, talkTo: () => player.speed < 3 ? talkTo() : null, talkWith: p => SOCIAL.interact(p), disarmed: p => HARM.disarmed(p), fall: p => HARM.down(p, {}), rise: p => HARM.rise(p), heal: p => HARM.heal(p), carLights: m => NIGHTL.carLights(m, nightAmount), releaseCar: m => { if (m && m.model && m.model.startsWith('sf-')) SF.drop(m.model.slice(3)); }, sfCarFor: (type, id) => { // the room's car number picks the same Sketchfab car in every game (src/online/traffic.js), common cars likelier
     const list = SF.cars.filter(e => e.t === sfType(type) && (e.fw ?? 1) > 0); if (!list.length) return null;
     const h = Math.sin(id * 12.9898) * 43758.5453, tot = list.reduce((a, e) => a + 0.08 + (e.fw ?? 1), 0); let r = (h - Math.floor(h)) * tot;
     for (const e of list) { r -= 0.08 + (e.fw ?? 1); if (r <= 0) return 'sf-' + e.id; } return 'sf-' + list[list.length - 1].id; } });
@@ -11029,7 +11047,7 @@ let GROUND_P = null, GROUND_IN = null; // (layGround)
     spawnPt: { get: () => spawnPt }, HOSPITAL: { get: () => HOSPITAL }, SHERIFF: { get: () => SHERIFF },
     online: { get: () => online }, garage: { get: () => GARAGE, set: g => { GARAGE = g; } }, garageOpen: { get: () => garageOpen }, openGarage: { value: () => openGarage() },
   });
-  Object.assign(ctx, { projs, selectWeapon, playerShoot, polys, SKY, NATURE, sky, setKit: SETKIT }); Object.defineProperties(ctx, { AC: { get: () => AC }, master: { get: () => master } }); // for src/games
+  Object.assign(ctx, { projs, selectWeapon, playerShoot, polys, SKY, NATURE, sky, setKit: SETKIT, ROOMS, townSound }); Object.defineProperties(ctx, { AC: { get: () => AC }, master: { get: () => master } }); // for src/games
   initPolice(); initStory(); initExtras(); SHELL.achSub();
   initAirports(scene, THREE); GANG.init();
   GAMES.init(); // crew garages in Poway, and their worlds when you go in (src/games)
@@ -11270,7 +11288,7 @@ $('newgame').addEventListener('click', () => {
 requestAnimationFrame(frame);
 // for the ground and collision audit (tools/audit/ground-audit.js): kept off the window.__gtp line so it doesn't conflict
 window.__gtpCam = { FOLLOW, update: updateCamera, room: camRoom, ground: camGround, get HOMES() { return HOMES; }, get GARS() { return GARS; }, PHS }; // for the camera's checks in the game
-window.__gtpAudit = { M, BALLW, dropBall, get LANDFORMS() { return LANDFORMS; }, get BALLS() { return BALLS; }, get ERO_CLIP() { return ERO_CLIP; }, cellAt: (x, z) => { const o = [0, 0]; aerPx(x, z, o); return [o[0] / CELLPX, o[1] / CELLPX]; }, standAt, bodyAt, playerGround, groundAt, benchOver, banks: BANKS, townFloor, topAt, PLANTED, get SOLIDS() { return SOLIDS; }, SURF: () => SURF, TERR, get PADS() { return PADS; }, inParkingLot, collideCircle, meshAt, pedArea, feetAt, edges, walkable, pip, polys, cgrid, ckey, CELL, D, CHUNK, updateChunkVisibility, onSand,
+window.__gtpAudit = { M, HARM, person: (x, z) => new Ped(x, z), BALLW, dropBall, get LANDFORMS() { return LANDFORMS; }, get BALLS() { return BALLS; }, get ERO_CLIP() { return ERO_CLIP; }, cellAt: (x, z) => { const o = [0, 0]; aerPx(x, z, o); return [o[0] / CELLPX, o[1] / CELLPX]; }, standAt, bodyAt, playerGround, groundAt, benchOver, banks: BANKS, townFloor, topAt, PLANTED, get SOLIDS() { return SOLIDS; }, SURF: () => SURF, TERR, get PADS() { return PADS; }, inParkingLot, collideCircle, meshAt, pedArea, feetAt, edges, walkable, pip, polys, cgrid, ckey, CELL, D, CHUNK, updateChunkVisibility, onSand,
   chimneys: () => ({ cells: CHIMNEYS.size, n: [...CHIMNEYS.values()].reduce((t, v) => t + v.length / 4, 0), share: fireShare(), month: clock.month, live: chimSmoke.life.filter(l => l > 0).length }),
   GFX: () => GFX, PLANT_CLEAR, GARDEN, mapAreas, standAt, builtAt, natAt, inBuilding: (x, z) => ROAD_FIT.inside(x, z) }; // (and for tools/worldcheck/check.js: the preset, the places kept clear of plants, the map's areas, the ground functions)
 window.__gtp = { ARRIVE, CLOUDS, get STLIFE() { return STLIFE; }, get FORE() { return FORE; }, PRESS, get gps() { return { route: gpsR, line: gps }; }, get lazyLeft() { return lazyQueue.length + (lazyJob ? 1 : 0); }, gun: { GUN, STRIKE, LOB, SOOT, GFXG, carGun, hitscan, madeOf, floorIn, reload: () => reloadGun(), press: (fire, aim) => { mouseDown = !!fire; rightDown = !!aim; }, get shots() { return player.shots | 0; }, take(id, att) { player.arsenal[id] = maxOf(WEAPONS.find(w => w.id === id)); if (att) (save.attach ||= {})[id] = att; player.weapon = WEAPONS.findIndex(w => w.id === id); } }, GAMES, curb: { cars: curbCars, update: dt => updateCurbParking(dt) }, MYCAR, startSpot, placeAt, prof: PROF, get POWER() { return POWER; }, loadPower, get HARBOR() { return HARBOR; }, get CREEKS() { return CREEKS; }, get BRIDGES() { return BRIDGES; }, get WATER() { return WATER; }, EDGE_SPOTS, Vehicle, CAR, settleCar, get ROAD_ENDS() { return ROAD_ENDS; }, OUTER, teleport, openGarage, closeGarage, SHOW, get SALES() { return SALES; }, get GSHOPS() { return GSHOPS; }, get RANGES() { return RANGES; }, SHOP, garageSite, lakeShore, ll, BLD, buildingsNear, SURF: () => SURF, AIRPORT_PLANES, get garageOpen() { return garageOpen; }, get BUILDER() { return BUILDER; }, edgesN: () => edges.length, polysN: () => polys.length, polysAt: i => polys[i], get PARK() { return PARK; }, get INTERIORS() { return INTERIORS; }, get STAFF() { return STAFF; }, get SIGNALS() { return SIGNALS; }, skyU, dentCar, PROPS, fellProp, fallers, get PILOT() { return PILOT; }, FLY, spawnJet, cheat: { handle: t => CHEAT.handle(t), CHEAT, CH, JET, WW, RW, closeMenus, SCORE, nukeAt, nukeBlast, NUKE_FX, BLD_REPAIR: () => rebuilding.length }, busyAt, HOME, NET, WORLD, PROPS, fellProp, toggleMap: () => toggleMap(), toggleTravel: () => toggleTravel(), CHUNK_STATS, POST, get PLAZA() { return PLAZA; }, crowd: { groups, startPullOver, startToCar, campusWant, get campusC() { return campusC; } }, renderer, explosionAt, BLD, FX, collapseBuilding, ACH, openShop: D => openShop(D || DEALERS[0]), closeShop, DEALERS, pctl: { get emote() { return emote; } }, nature: NATURE, player, vehicles, peds, police, keys, cam, toggleCar, crime, setWeather, setWanted, save, persist, heightAt, groundAt, terrainAt, offLimits, boats, LAKES, get ROADS() { return ROADS; }, get DEALER() { return DEALER; }, scene, camera, THREE, chunks, aerPx, ctx, bus, clock, story: storyDebug, setPaused, HGdata: () => ({ HG, HGW, HGH, HBASE }), step: (n, dt) => { for (let i = 0; i < n; i++) tick(dt); }, buildNear: (x, z, r) => buildLazyNear(x, z, r), roofPhoto: i => ({ dark: roofPhotoDark(BLD[i]), colour: roofPhotoColor(BLD[i]) }), stepProf: (n, dt) => { for (let i = 0; i < n; i++) { PROF.start(); tick(dt); PROF.end(); } }, traffic: { inters, signalAspect, lightState, stats: trafficStats, teleport: trafficTeleport, dump: trafficDump, sim: trafficSim, TS, ctlAt, juncs, edges, get n() { return TRAFFIC_N; }, set n(k) { TRAFFIC_N = k; } }, signalAspect, get simTime() { return simTime; }, get hour() { return hour; }, set hour(h) { hour = h; } };
@@ -11317,7 +11335,7 @@ function beginPlay() {
 function freshStart() {
   if (player.ride) endRide(); if (FLY.craft && PILOT) { PILOT.leave(); if (FLY.craft) { if (FLY.craft.b) FLY.craft.b.piloted = false; FLY.craft = null; } } if (player.inPlane) exitPlane(); // (out on a lake: left there)
   if (JET.on) { leaveJet(); JET.abandoned = 0; if (JET.m) JET.m.visible = false; } leaveCarNow(); CH.fly = false;
-  if (player.dead) { player.dead = false; player.lastStand = false; player.rig.body.rotation.set(0, 0, 0); player.rig.body.position.y = 0; stopOnce(player.rig); $('big').hidden = true; bigTimer = 0; }
+  HARM.heal(player); if (player.dead) { player.dead = false; player.lastStand = false; player.rig.body.rotation.set(0, 0, 0); player.rig.body.position.y = 0; stopOnce(player.rig); $('big').hidden = true; bigTimer = 0; }
   player.knock = 0; player.seatAnim = null; player.speed = 0; player.rig.g.visible = true; worldHold = null; visT = 0; resetPolice();
 }
 function startOffline() {
@@ -11381,7 +11399,7 @@ $('play').addEventListener('click', () => {
 onNet('hit', h => {
   if (!online || player.dead) return;
   lastHit = { name: h.n, w: h.w, t: simTime };
-  hurtPlayer(h.d, 'pvp');
+  if (h.w === 'car') tumble({ car: h.d / 2.2 }); else HARM.somewhere(player, h.d); hurtPlayer(h.d, 'pvp');
   if (player.dead) return;
   if (Math.random() < 0.4) notify(`<b>${escName(shownName(String(h.n)))}</b> hit you (${String(h.w || '').replace(/[<>&]/g, '')}).`, 'red', 1800);
 });
@@ -11392,7 +11410,7 @@ onNet('hp', m => {
   if (!online) return; homeHp = m.h;
   if (m.by) { lastHit = { name: m.by, w: m.w, t: simTime }; if (m.h > 0 && Math.random() < 0.4) notify(`<b>${escName(shownName(String(m.by)))}</b> hit you (${String(m.w || '').replace(/[<>&]/g, '')}).`, 'red', 1800); }
   if (player.dead) return;
-  player.health = m.h; if (m.h <= 0) die('wasted', 'pvp');
+  if (m.by) { if (m.w === 'car') tumble({ car: Math.max(6, (player.health - m.h) / 2.2) }); else if (m.h < player.health) HARM.somewhere(player, player.health - m.h); } player.health = m.h; if (m.h <= 0) die('wasted', 'pvp');
 });
 onNet('snap', m => { if (online && !player.inCar) { player.pos.set(m.x, m.y, m.z); } });
 onNet('home', on => { if (online) notify(on ? 'Connected to the game server: health and positions are server-checked.' : 'Game server connection lost; playing on Firebase only.', on ? 'green' : '', 3000); });
