@@ -22,7 +22,12 @@ export const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) =>
 const hsh = (i, j) => { let h = Math.imul(i, 374761393) ^ Math.imul(j, 668265263); h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) >>> 0) / 4294967296; };
 // whatever puts a stone too wide to step over beside a trail, the trail stays open: it moves out until somebody can walk past it (WAYS: paths.js; how far (x, z) is from the middle of the nearest trail, and which way is out)
 let WAYS = null; export const setWays = f => { WAYS = f; };
-export function aside(r, Y) { if (!WAYS || !(r.w >= 0.9) || r.on || r.k === 0) return; const need = r.w * 0.46 + 0.7, q = WAYS(r.x, r.z, need); if (!q) return; const x = r.x + q.nx * (need - q.d), z = r.z + q.nz * (need - q.d); if (r.y !== undefined) r.y += Y.h(x, z) - Y.h(r.x, r.z); r.x = x; r.z = z; }
+export const nearWay = (x, z, r) => WAYS ? WAYS(x, z, r) : null; // -> { d: metres from the middle of the nearest trail within r, nx, nz } or null (ask while building, not while loading)
+export function aside(r, Y) {
+  if (!WAYS || !(r.w >= 0.9) || r.on || r.k === 0) return; const x0 = r.x, z0 = r.z, need = Math.max(r.w * 0.46 + 0.7, r.w * 0.6 + 0.5);
+  for (let k = 0; k < 4; k++) { const q = WAYS(r.x, r.z, need); if (!q || q.d > need - 0.02) break; if (k === 3) { const f = Math.max(0.3, (q.d - 0.5) / 0.6) / r.w; if (f < 1) { r.w *= f; if (r.sink) r.sink *= f; } break; } r.x += q.nx * (need - q.d); r.z += q.nz * (need - q.d); } // (between two legs of a switchback it goes to and fro: then it is a smaller stone)
+  if (r.y !== undefined && (r.x !== x0 || r.z !== z0)) r.y += Y.h(r.x, r.z) - Y.h(x0, z0);
+}
 export const noise = (x, z) => { const i = Math.floor(x), j = Math.floor(z); let u = x - i, v = z - j; u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v); return lerp(lerp(hsh(i, j), hsh(i + 1, j), u), lerp(hsh(i, j + 1), hsh(i + 1, j + 1), u), v); };
 // ---- the even line a rail, a wall's top, a wire or a drain runs at over ground that isn't even: heights d at points st metres apart, humps shorter than `wave` metres ironed out (least squares against the bend of the
 // line; the coast's evengrade.js does streets the same way). Posts and feet go down to the ground, the top stays on the line. Never max(line, ground): that is a zigzag
