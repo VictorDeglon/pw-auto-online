@@ -1,0 +1,9 @@
+// Counts what is put on the graphics chip (COUNT=1 in front of coast.mjs, then mem.js says it): count(gl) -> { all() -> [[bytes, what]] }
+export function count(gl) { const B = new Map(), T = new Map(), R = new Map(), at = {}, w = (n, f) => { const o = gl[n].bind(gl); gl[n] = (...a) => { f(...a); return o(...a); }; }; let unit = 0; const key = t => t === gl.TEXTURE_2D || t === gl.TEXTURE_3D || t === gl.TEXTURE_2D_ARRAY ? t : gl.TEXTURE_CUBE_MAP;
+  const px = f => ({ [gl.RGBA32F]: 16, [gl.RGBA16F]: 8, [gl.RGB16F]: 6, [gl.R8]: 1, [gl.RED]: 1, [gl.RG8]: 2, [gl.RG16F]: 4, [gl.R16F]: 2, [gl.R32F]: 4, [gl.DEPTH_COMPONENT16]: 2, [gl.RGB]: 3 })[f] || 4;
+  w('bindBuffer', (t, b) => { at['b' + t] = b; }); w('bufferData', (t, d) => B.set(at['b' + t], [typeof d === 'number' ? d : d ? d.byteLength : 0, t === gl.ELEMENT_ARRAY_BUFFER ? 'indices' : 'arrays'])); w('deleteBuffer', b => B.delete(b));
+  w('activeTexture', u => { unit = u; }); w('bindTexture', (t, x) => { at[unit + 't' + t] = x; }); w('deleteTexture', x => T.delete(x));
+  const put = (t, f, W, H, D, n) => T.set(at[unit + 't' + key(t)], [W * H * D * px(f) * (n > 1 ? 4 / 3 : 1) * (key(t) === gl.TEXTURE_CUBE_MAP ? 6 : 1), `${W}x${H}${D > 1 ? 'x' + D : ''} of ${px(f)} bytes`]);
+  w('texStorage2D', (t, n, f, W, H) => put(t, f, W, H, 1, n)); w('texStorage3D', (t, n, f, W, H, D) => put(t, f, W, H, D, n)); w('texImage2D', (...a) => { if (a[1] === 0) a.length > 6 ? put(a[0], a[2], a[3], a[4], 1, 1) : put(a[0], a[2], a[5].width, a[5].height, 1, 1); });
+  w('bindRenderbuffer', (t, r) => { at.r = r; }); w('renderbufferStorage', (t, f, W, H) => R.set(at.r, [W * H * px(f), `surface ${W}x${H}`])); w('renderbufferStorageMultisample', (t, n, f, W, H) => R.set(at.r, [n * W * H * px(f), `surface ${W}x${H} x${n}`])); w('deleteRenderbuffer', r => R.delete(r));
+  return { all: () => [...B.values(), ...T.values(), ...R.values()] }; }

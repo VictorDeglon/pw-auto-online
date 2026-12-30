@@ -271,9 +271,11 @@ horizon line, not in leather, wood, badges or emoji.
 - **Arriving: the HUD comes together out of sand** (`src/ui/sand.js`), once each time you enter a game, in 1.4 s: grains in the hills' tan blow in from the side of the
   screen a piece hangs on, settle in a low heap under it, and climb from the bottom up into its letters, icons and map. Only the pieces' opacity changes. It is the one
   flourish of its size in the interface: nothing else uses it. With less motion asked for the HUD just fades in.
-- **The film before the game** (`src/story/opening.js`, made by `tools/story/film`): from the click into any game to the world, in the menu picture's
-  own colours (a little deeper and warmer than the game: the curve in `shoot.js`). It opens on the menu's picture and ends on the town's sign. No words, no bars, no
-  titles; every cut on the beat (138 a minute). A shutter open four fifths of a frame, so speed smears the way a camera sees it, and never across a cut. Its cars, people, street and room are
+- **The film before the game** (`src/story/opening.js`, made by `tools/story/film`): from the click into any game to the world. It opens on the menu's picture, not on a copy
+  that fades: the picture itself comes alive (palms, sea, clouds, the car's lamps) and then becomes the place it shows. The same spot stands in the game (the coast's drive), dressed for it as it was painted (palms, low sun, wet road, deep blacks), and it comes through the paint from the painter's feet down the road, while the picture's sky, bay and town stay behind it. No smoke over the picture, no fade, no cut before the car is well away. Every shot after that stands under
+  that picture's sky, painted on all the way round (`dome.py`), with the sea under it mirroring that sky to the horizon, in its low amber sun and its palette, dark for dark and light for light (`finish.js`); it ends on the
+  town's sign. Nobody in it turns up from nowhere: one person leads to the next inside one look, and a place is only changed where the lens sees nothing but one thing (felt, a vest's back, paint). No bars, no titles; our own song *Bad Investment*, every cut on its beat (138 a minute) and each scene as long as it needs. A shutter open half a frame:
+  speed smears, but every picture is crisp, and it is never open across a cut. Seen this near nothing has a chipped edge (`clean.mjs`). Its cars, people, street and room are
   the game's own, drawn by the game's own code. Nothing else in the interface is a film, and nothing covers it but the words of a long wait.
 - **No jitter:** motion is transform and opacity only, never width, height, margin or top. Nothing changes size on
   hover or when chosen. Numbers that tick (clock, money, speed, counts) use tabular figures. When a block joins or
