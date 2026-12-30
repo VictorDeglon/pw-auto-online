@@ -6,6 +6,7 @@ import { depot } from './old-poway/depot.js';
 import { loop } from './old-poway/rail.js';
 import { train } from './old-poway/trainrun.js';
 import { barn } from './old-poway/barn.js';
+import { museumRoom } from './old-poway/museumroom.js';
 import { hall, bandstand, plaza, museum, parking, nelson, porter, pottery, walks, market } from './old-poway/green.js';
 import { mercantile, rowN, rowS, packing, clinic, lot } from './old-poway/midland.js';
 import { libraryRoom } from './old-poway/libraryroom.js';
@@ -38,7 +39,7 @@ const PLACES = [{ id: 'depot', x: -126.2, z: -1074.7, r: 260, near: 330, build: 
     { id: 'train', x: -185, z: -1128, r: 280, near: 330, build: train },
     { id: 'hall', x: -150, z: -1126, r: 420, near: 440, build: C => raise(C, 'hall', [hall, porter, nelson, pottery], { near: 60, main: 170 }) },
     { id: 'green', x: -180, z: -1112, r: 260, near: 300, build: C => raise(C, 'green', [bandstand, plaza, walks], { near: 85, main: 260 }) },
-    { id: 'museum', x: -187, z: -1064, r: 420, near: 440, build: C => raise(C, 'museum', [museum, parking], { near: 60, main: 180 }) },
+    { id: 'museum', x: -187, z: -1064, r: 420, near: 440, build: C => raise(C, 'museum', [museum, parking, (P, C) => insides(C, [museumRoom(C.museum.y, C.museum.mass)])], { near: 60, main: 180 }) },
     { id: 'market', x: -117, z: -1080, r: 260, near: 300, build: C => raise(C, 'market', [market], { near: 100, main: 260 }) },
     { id: 'signs', x: -126, z: -1105, r: 260, near: 300, build: C => raise(C, 'signs', [signs, P => duff(P, -256, -108, -1240, -1028)], { near: 95, main: 250 }) }, // what is written up about the park and on Midland Road, each with a sheet of pictures of its own
     { id: 'signs-row', x: -92, z: -975, r: 260, near: 300, build: C => raise(C, 'signs-row', [signsRow], { near: 80, main: 240 }) },
