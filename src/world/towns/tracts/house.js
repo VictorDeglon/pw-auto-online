@@ -112,7 +112,7 @@ export function drawHouse(H, G, ctx = {}) {
     const Q = [X(h.u0, h.v0, d), X(h.u1, h.v0, d), X(h.u1, h.v1, d), X(h.u0, h.v1, d)];
     if (h.k === 'win') { const c = paneOf(h.cls, H.look, Math.floor((h.u0 * 3.7 + h.v0 * 5.1 + e.i * 7.3 + H.sk % 97) * 3)); if (c) G.quad('', 'trim_paint', ...Q, [[c.u0, c.v0], [c.u1, c.v0], [c.u1, c.v1], [c.u0, c.v1]], n, col, [c.len, 2.7, 8 * c.role + 32 * dirBit(e) + 64, c.seed]); winTrim(e, h, d, col); }
     else if (h.k === 'door') { const c = hex(P0.door), uv = [[500, 500], [500 + w, 500], [500 + w, 502], [500, 502]]; G.quad('', 'trim_paint', ...Q, uv, n, c); doorTrim(e, h, d); }
-    else if (gateIs(e, h) && H.mods.open && (H.garC = garC().getHex(), openGarage(H, G, { at, blk }, e, h) && (H.gateAt.open = true))) garTrim(e, h, d, null, garC());
+    else if (gateIs(e, h) && H.mods.open && (H.garC = garC().getHex(), (H.gateAt.open = openGarage(H, G, { at, blk }, e, h)))) garTrim(e, h, d, null, garC());
     else { const g = garKind(), c = garC(); G.quad('', g.skin, ...Q, g.uv(w, h.v1 - h.v0), n, natural(g.skin) ? H.colOf(g.skin) : c); garTrim(e, h, d, g, c); } };
   // ---- what goes round them
   const FC = [0xf2f1ec, 0xd8cdb8, 0x4e3a2b, 0x2a2b2c][Math.floor(H.look / 5) > 2 ? 3 : H.look < 5 ? 0 : H.look < 8 ? 1 : H.look < 12 ? 2 : 3], W0 = T.win, wallH = wallC.getHex(), trimH = trim.getHex();
