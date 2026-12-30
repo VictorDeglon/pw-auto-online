@@ -8,10 +8,10 @@
 // A cell that touches a parking lot, a pool, water or a creek is left alone (what lies there is cut along the grid itself), and so is every post under a building or within a metre and a half of one.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'; import { gzipSync } from 'node:zlib'; import { stamp } from '../bake/stamp.mjs'; import { ROOT, gameModules, core, coreLand, layLanes } from './county.mjs';
 const arg = n => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : null; }, LAND = arg('--land') || ROOT + '/build/onstreet-land-' + stamp(ROOT) + '.bin', WIN = arg('--win') ? arg('--win').split(',').map(Number) : null; if (!existsSync(LAND)) { console.log('no pressed grid of these streets yet: node tools/worldcheck/onstreet.mjs --at 0,0,60 makes it'); process.exit(2); }
-const S = 4, P = S + 1, CELL = 12.8, STEP = 0.02, OFF = 0.6, NEAR = 26, T0 = performance.now(), say = (...a) => console.log(((performance.now() - T0) / 1000).toFixed(0) + ' s', ...a);
+const S = 4, P = S + 1, CELL = 12.8, OFF = 0.6, NEAR = 26, T0 = performance.now(), say = (...a) => console.log(((performance.now() - T0) / 1000).toFixed(0) + ' s', ...a);
 
 // ---- the streets and the bare land, no more
-const D = core(), CL = coreLand(D), load = gameModules(), json = f => JSON.parse(readFileSync(ROOT + f, 'utf8')), { RoadSurface } = await load('src/world/roadsurface.js'), { evenGrades } = await load('src/world/towns/coast/evengrade.js'), { findRoadEnds, bulbRoads } = await load('src/world/roadends.js'), { tracedTrails } = await load('src/world/trails.js');
+const D = core(), CL = coreLand(D), load = gameModules(), json = f => JSON.parse(readFileSync(ROOT + f, 'utf8')), { RoadSurface } = await load('src/world/roadsurface.js'), { evenGrades } = await load('src/world/towns/coast/evengrade.js'), { findRoadEnds, bulbRoads } = await load('src/world/roadends.js'), { tracedTrails } = await load('src/world/trails.js'), { STEEP: STEP } = await load('src/world/erosion.js');
 const AE = { ...D.aerial }, O = [...D.origin], DEG = Math.PI / 180, W = Math.floor(AE.W / CELL) + 1, H = Math.floor(AE.H / CELL) + 1, CW = W - 1, CH = H - 1;
 const toGrid = (x, z) => [((O[1] + x / AE.KX) * DEG * AE.R - AE.X0) / AE.PX / CELL, (AE.Y1 - Math.log(Math.tan(Math.PI / 4 + (O[0] - z / AE.KZ) * DEG / 2)) * AE.R) / AE.PX / CELL];
 const ofGrid = (i, j) => [((i * CELL * AE.PX + AE.X0) / AE.R / DEG - O[1]) * AE.KX, (O[0] - (2 * Math.atan(Math.exp((AE.Y1 - j * CELL * AE.PX) / AE.R)) - Math.PI / 2) / DEG) * AE.KZ];
@@ -39,7 +39,7 @@ let near = 0; for (let j = j0; j < j1; j++) { for (let i = i0; i < i1; i++) { co
 const list = []; for (let c = 0; c < on.length; c++) if (on[c]) list.push(c); say(near, 'cells beside streets,', list.length, 'of them wrong');
 const n = list.length, d = new Int8Array(n * P * P), sign = new Uint8Array(n), post = new Map(); let most = 0; for (let k = 0; k < n; k++) { const c = list[k], i = c % CW, j = (c - i) / CW; sign[k] = Math.round(G[j * W + i] * 10) & 255;
   for (let y = 0; y < P; y++) for (let x = 0; x < P; x++) { const key = (j * S + y) * W4 + i * S + x; let v = post.get(key); if (v === undefined && held[key]) post.set(key, v = 0); if (v === undefined) { const [X, Z] = ofGrid(i + x / S, j + y / S), q = Math.round((lies(X, Z) - grid(i, j, x / S, y / S)) / STEP); if (Math.abs(q) > 127) most++; post.set(key, v = Math.max(-127, Math.min(127, q))); } d[k * P * P + y * P + x] = v; } }
-say('worked out;', most, 'of', post.size, 'posts wanted more than 2.54 m and got that');
+say('worked out;', most, 'of', post.size, 'posts wanted more than ' + (127 * STEP).toFixed(1) + ' m and got that');
 
 // ---- how it lies then, as the game will have it (a post moves only where all the cells round it do)
 const at = new Map(list.map((c, k) => [c, k])), moved = (i, j, x, y) => { for (const v of y === 0 ? [-1, 0] : y === S ? [0, 1] : [0]) for (const u of x === 0 ? [-1, 0] : x === S ? [0, 1] : [0]) if (i + u < 0 || j + v < 0 || i + u >= CW || !on[(j + v) * CW + i + u]) return 0; return d[at.get(j * CW + i) * P * P + y * P + x] * STEP; };

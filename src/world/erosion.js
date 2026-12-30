@@ -9,7 +9,7 @@
 //   bumps      and finer yet, 0.4, 0.8 and 1.6 m triangles out to 77 m, for what no survey holds: the lumps under the tussocks, mounds, dents and
 //              rills a hand deep (bumps(), a tile of 102 m that repeats). at() has them too, so feet and wheels feel what you see.
 // Beside steep streets the same map holds something else (data/steepcells.bin, tools/world/steepcells.mjs): the terrain grid is pressed down until no street lies under it, and
-// next to a wall or a bank whole corners of it sank metres too far, a trench where there is none. There the map says how far up (or down) the ground really is. Such cells
+// next to a wall or a bank whole corners of it sank metres too far, a trench where there is none. There the map says how far up (or down) the ground really is, in bigger steps (STEEP). Such cells
 // have 1 in G: they are drawn and stood on like the others, but have no bumps, and their light stays the measured hill's.
 //   const E = await loadErosion(THREE, { hgw, hgh })     null when the map isn't there or the GPU can't hold it (then the ground is as it was)
 //   E.settle({ land, mesh, keep })                       leaves out every cell built on since: pressed under a road, cut finer (a shore), or keep(i, j)
@@ -17,6 +17,7 @@
 import { imagePixels } from '../pixels.js'; import { dropPixels } from '../lean.js';
 
 const S = 4, STEP = 0.02; // posts a cell; metres a step of the map
+export const STEEP = 0.05; // ... and in a cell beside a steep street, where the ground can be six metres off the grid
 export const ERO_U = { gEro: { value: null }, gEroN: { value: [1, 1, 0] }, gClip: { value: [0, 0, 0, 0] }, gFine: { value: [0, 0, 0, 0] } }; // gEroN: posts across and down, 1 when there is a map; gClip: the cells the nested grids cover, gFine: the ones the finest cover
 
 // gCell: where a fragment is, in cells from the map's north-west corner. R of the map: how far the post moved (128: not at all), G: 0 in a cell left as
@@ -27,6 +28,9 @@ float eroD(vec2 f) { return (texture2D(gEro, (f + 0.5) / gEroN.xy).r * 255.0 - 1
 float eroHill(vec2 f) { float g = texelFetch(gEro, ivec2(floor(f / ${S}.0)) * ${S} + 1, 0).g; return g > 0.002 && g < 0.006 ? 0.0 : eroD(f); } // the gullies only: what turns the light
 bool eroOn(vec2 c) { return texelFetch(gEro, ivec2(floor(c)) * ${S} + 1, 0).g > 0.002; }
 `;
+
+// one post of the map, in metres. (A post on the rim between a steep cell and another is 0, so the step of the cell its texel counts to is always the right one)
+const CD = /* glsl */`float cD(ivec2 q) { vec2 e = texelFetch(gEro, clamp(q, ivec2(0), ivec2(cSize.zw) - 1), 0).rg; return (e.r * 255.0 - 128.0) * (e.g > 0.002 && e.g < 0.006 ? ${STEEP} : ${STEP}); }`;
 
 // ---- the bumps: MN x MN heights in metres, a post every 0.4 m (F of them to a post of the map), the same everywhere, and wrapping
 const F = 8, MN = 256, CF = S * F;
@@ -63,7 +67,7 @@ export async function loadErosion(THREE, { hgw, hgh, maxTexture = 8192, base = '
   E.at = (px, py) => {
     const i = Math.floor(px), j = Math.floor(py); if (i < 0 || j < 0 || i >= CW || j >= hgh - 1 || !on[j * CW + i]) return 0;
     const u = px * S, v = py * S, a = Math.min(W - 2, Math.floor(u)), b = Math.min(H - 2, Math.floor(v)), k = b * W + a, x = u - a, y = v - b, h0 = d[k], h3 = d[k + W + 1];
-    return (x > y ? h0 + (d[k + 1] - h0) * x + (h3 - d[k + 1]) * y : h0 + (h3 - d[k + W]) * x + (d[k + W] - h0) * y) * STEP + (E.fine ? E.bump(px, py) : 0);
+    return (x > y ? h0 + (d[k + 1] - h0) * x + (h3 - d[k + 1]) * y : h0 + (h3 - d[k + W]) * x + (d[k + W] - h0) * y) * (on[j * CW + i] === 2 ? STEEP : STEP) + (E.fine ? E.bump(px, py) : 0);
   };
   // the bumps at (px, py), over the finest triangles; none beside a cell left as it was
   E.bump = (px, py) => {
@@ -108,7 +112,7 @@ function clipmap(THREE, E, hgw, hgh, { mesh, normal, xOf, zOf, materials, tile, 
     cZ: { value: near(new THREE.DataTexture(zs, E.H > 4096 ? 4096 : E.H, E.H > 4096 ? 2 : 1, THREE.RedFormat, THREE.FloatType)) }, cAt: { value: new THREE.Vector2(-1e4, -1e4) }, cX: { value: new THREE.Vector2(x0, dx) }, cSize: { value: new THREE.Vector4(hgw, hgh, E.W, E.H) } };
   const VR = /* glsl */`
     uniform sampler2D cLand, cNrm, cZ, gEro; uniform vec2 cAt, cX; uniform vec4 cSize; uniform vec2 gTileAt; varying vec2 vCell;
-    float cD(ivec2 q) { return (texelFetch(gEro, clamp(q, ivec2(0), ivec2(cSize.zw) - 1), 0).r * 255.0 - 128.0) * ${STEP}; }
+    ${CD}
     float cD2(ivec2 q) { ivec2 o = q & 1; return o == ivec2(0) ? cD(q) : (cD(q - o) + cD(q + o)) * 0.5; } // the coarser grid's surface at this post (along its edges and its diagonal)
     vec3 clipN; vec3 clipAt() {
       ivec2 q = ivec2(cAt + position.xz), q1 = clamp(q, ivec2(0), ivec2(cSize.zw) - 1), c = min(q1 / ${S}, ivec2(cSize.xy) - 2); vec2 t = vec2(q1 - c * ${S}) / ${S}.0; ivec2 e = ivec2(1, 0);
@@ -122,7 +126,7 @@ function clipmap(THREE, E, hgw, hgh, { mesh, normal, xOf, zOf, materials, tile, 
   if (fine) Object.assign(U, { cMic: { value: near(new THREE.DataTexture(E.bumps, MN, MN, THREE.RedFormat, THREE.FloatType)) }, cFine: { value: new THREE.Vector2(-1e5, -1e5) } });
   const VF = /* glsl */`
     uniform sampler2D cLand, cNrm, cZ, cMic, gEro; uniform vec2 cFine, cX; uniform vec4 cSize; uniform vec2 gTileAt; varying vec2 vCell; varying vec2 vMic;
-    float cD(ivec2 q) { return (texelFetch(gEro, clamp(q, ivec2(0), ivec2(cSize.zw) - 1), 0).r * 255.0 - 128.0) * ${STEP}; }
+    ${CD}
     float cM(ivec2 q) { return texelFetch(cMic, q & ${MN - 1}, 0).r; }
     float calm(ivec2 q) { vec2 p = vec2(q) / ${CF}.0; ivec2 c = min(q / ${CF}, ivec2(cSize.xy) - 2); float k = 1.0;
       for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { ivec2 a = c + ivec2(x, y); if (a.x >= 0 && a.y >= 0 && a.x < int(cSize.x) - 1 && a.y < int(cSize.y) - 1 && texelFetch(gEro, a * ${S} + 1, 0).g > 0.006) continue; vec2 e = max(max(vec2(a) - p, p - vec2(a) - 1.0), 0.0); k *= smoothstep(0.0, 0.3, length(e)); }
