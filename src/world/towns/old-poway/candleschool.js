@@ -3,7 +3,7 @@
 //   candleSchool candleYard (P)   built by old-poway.js   the land: candleland.js
 import { house, lit, ROOM } from './frame.js';
 import { tileRoof, lotLamp } from './stucco.js';
-import { lawnSign, shade } from './sidechurch.js';
+import { lawnSign, shade, brow } from './sidechurch.js';
 import { flight } from './larkspur.js';
 import { big, high, plate } from './midschool.js';
 import { court, fence, goal } from './schoolyard.js';
@@ -21,7 +21,7 @@ export function candleSchool(P) { const A = [['1', 'Kindergarten', 'homeroom', 0
   // the wing along the road, its far end turned to the south: the office and the front door
   house(P, { ...S, x: X(P, -2176.8), z: Z(P, -3947.75), turn: -HP, w: L, d: 12.4,
     S: { win: A.flatMap(([, , , a, b]) => [big(a + 1.6, 2), big(b - 2.4, 3)]), door: A.map(([no, what, fit, a, b]) => door(a + 3.9, `Room ${no} ${what}`, fit, a, b, 11.6)), more() { for (const [no, , , a, , t] of A) { plate(P, a + 5.05, no, t, BG); } P.box(-0.05, 50, 3.22, 3.42, -0.02, 0.08, TRIM, { peel: 0.1, skip: 'z-' }); } },
-    E: { win: [big(2.4, 2), big(10, 2)], door: [[6.2, { w: 1.9, h: 2.4, col: DOOR, walk: { name: 'Candle Ridge School', fit: 'enroll', x0: 0.6, x1: 11.8, deep: 12.8, high: 3.1 } }]], more() { P.sign('crsch', 6.2, 3.02, 0.06, 5.4, 0.44, P.painted([['CANDLE RIDGE SCHOOL', 'jos']], BG, FG, {}), { edge: 0x24413a }); for (const s of [-1, 1]) P.lantern(6.2 + s * 1.6, 2.3); } },
+    E: { win: [big(2.4, 2), big(10, 2)], door: [[6.2, { w: 1.9, h: 2.4, col: DOOR, walk: { name: 'Candle Ridge School', fit: 'enroll', x0: 0.6, x1: 11.8, deep: 12.8, high: 3.1 } }]], more() { brow(P, 6.2, 5.4, 0.44, 2.3, 2.66, (y, z) => P.sign('crsch', 6.2, y, z, 5.4, 0.44, P.painted([['CANDLE RIDGE SCHOOL', 'jos']], BG, FG, {}), { edge: 0x24413a })); for (const s of [-1, 1]) P.lantern(6.2 + s * 1.6, 2.3); } },
     N: { win: Array.from({ length: 12 }, (_, i) => high(3 + i * 5.2, 2)), more(l) { P.box(-0.05, l + 0.05, -0.3, -0.1, -0.02, 0.08, 0xcdbd9c, CAST); P.meters(l - 1.6, P.gy(l - 1.6, 0.6)); } }, W: { win: [high(3.4), high(9)] } }, () => {
     clay(P, -L / 2, L / 2, -6.2, 6.2, 3.5, { type: 'hip', rise: 3.0 }); walk(P, -L / 2, 18.25, 6.2); for (const [x, z] of [[-22, -1.4], [-3, -1.8], [14, -1.6]]) P.box(x - 0.2, x + 0.2, 4.4, 6.6, z - 0.2, z + 0.2, 0xb8b2a4, { rough: 0.5, metal: 0.4, rust: 0.2 });
     // the front steps, facing south

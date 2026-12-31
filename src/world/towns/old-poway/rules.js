@@ -32,6 +32,8 @@ MINE.push([-164.9, -140.9], [-61.3, -151.2], [-65.9, -135.1], [-142.7, -333.3]);
 MINE.push([-491.3, -31.9], [-35.1, -90.4], [1046.9, 198.9], [1133.7, 479.2], [1329.3, 452.7], [1356.6, 450.4]); // the side streets' churches and the preschool (sidechurch.js)
 MINE.push([-1592.2, 472.7, 1]); // an outline of the shopping centre that stood here before the flats of 6373 and 6374
 MINE.push([-1286.3, 583.5], [-1316.3, 739.6], [-1298.2, 736.7]); // the park's shelter (parkgrounds.js), the swim center's north building (swimcenter.js)
+MINE.push([-2402.5, 2809.5], [-2454.8, 2830.4], [-2556.7, 2849.6], [-2433.5, 2893.1], [-2346.4, 2941.5]); // the centre at the city line: the shared list has its outlines since (data/corefill.json), mine were traced before it did
+MINE.push([-2443, 839.6], [-2387.8, -2236.8], [-2022.7, 699.5]); // second outlines inside the inn, the big store and the diner
 MINE.push([-990.2, 404.6], [-968.8, 436.6]); // the pavilion and the bus shelter before the library (librarygarden.js); its east wing, which the map has by itself, as a house
 MINE.push(...NIGHT_MINE, ...HILL_MINE, ...PARISH_MINE, ...MID_MINE, ...ELE_MINE, ...OAK_MINE, ...COT_MINE, ...LARK_MINE, ...RIDGE_MINE, ...CANDLE_MINE, ...ENGIN_MINE, ...QUAIL_MINE, ...FAN_MINE, ...HARE_MINE, ...MEAD_MINE, ...POM_MINE, ...TRADE_MINE, ...BELL_MINE, ...YARD_MINE); // the adult school, the church across from it, the parish on the hill behind (nightschool.js, morninghill.js, parish.js)
 const OPEN = new Set(['minifuel', 'fuelN', 'fuelE', 'fuelBend', 'fuelC', 'fuelM', 'fuelHill', 'sudsRoof', 'peakFuel', 'espFuel', 'peakShade', 'peakTunnel']); // roofs on posts and a tunnel: you drive in under them, so what the map has there is no wall

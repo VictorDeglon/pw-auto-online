@@ -2,7 +2,7 @@
 //   sycamoreGrove (P)   built by old-poway.js   ground, plants: bellland.js   rooms: walkin.js, nightrooms.js, schoolrooms.js
 import { house, lit, ROOM } from './frame.js';
 import { landing, tall } from './midchurch.js';
-import { shade, lawnSign } from './sidechurch.js';
+import { shade, brow, lawnSign } from './sidechurch.js';
 import { bin } from './strips.js';
 import { lotLamp, hydrant, binYard } from './stucco.js';
 import { big, lid } from './midschool.js';
@@ -14,7 +14,7 @@ const pair = (x, name, fit, x0, x1, deep, o = {}) => [x, { w: 2.2, h: 2.6, col: 
 export function sycamoreGrove(P) { const A = 1.0182, w = 16.5, d = 24.4, h = 4.8, rise = 6.2, wx = -1603.4, wz = -6546.8, s = Math.sin(A), c = Math.cos(A), to = (u, v) => [wx + u * c + v * s, wz - u * s + v * c];
   house(P, { ...ST, clad: 'stucco', col: PALE, x: X(P, wx), z: Z(P, wz), turn: A, w, d, h, y: SYC_Y, roof: { type: 'gableZ', rise, over: 0.9, rake: 0.9, col: GREY, wall: PALE, gutter: COAL },
     // the end toward the cars: boards over the doors, panes stepping up under the slope, a tall cross
-    S: { win: [tall(1.6, 1.1, 3.3, 0.5), tall(3.1, 1.1, 3.3, 0.5), tall(4.6, 1.1, 3.3, 0.5), tall(11.9, 1.1, 3.3, 0.5), tall(13.4, 1.1, 3.3, 0.5), tall(14.9, 1.1, 3.3, 0.5), ...[[5.6, 1.6], [7.35, 3.0], [9.15, 3.0], [10.9, 1.6]].map(([x, t]) => [x, 5.0, 1.5, t, { lights: [1, 2], style: 'fixed' }])], door: [pair(w / 2, 'Sycamore Grove Church', 'church', 0.7, w - 0.7, 23, { high: 4.5 })], more() { landing(P, w / 2, 2.6, 1); shade(P, 5.2, 11.3, 0, 3, 2.98, COAL); P.sign('sgname', w / 2, 4.1, 0.06, 5.2, 0.62, P.painted([['SYCAMORE GROVE', 'jos']], BG, FG, {}), { edge: 0x2a342a }); for (const k of [-1, 1]) P.lantern(w / 2 + k * 1.75, 2.4); } },
+    S: { win: [tall(1.6, 1.1, 3.3, 0.5), tall(3.1, 1.1, 3.3, 0.5), tall(4.6, 1.1, 3.3, 0.5), tall(11.9, 1.1, 3.3, 0.5), tall(13.4, 1.1, 3.3, 0.5), tall(14.9, 1.1, 3.3, 0.5), ...[[5.6, 1.6], [7.35, 3.0], [9.15, 3.0], [10.9, 1.6]].map(([x, t]) => [x, 5.0, 1.5, t, { lights: [1, 2], style: 'fixed' }])], door: [pair(w / 2, 'Sycamore Grove Church', 'church', 0.7, w - 0.7, 23, { high: 4.5 })], more() { landing(P, w / 2, 2.6, 1); shade(P, 5.2, 11.3, 0, 3, 2.98, COAL); brow(P, w / 2, 5.2, 0.62, 3, 2.98, (y, z) => P.sign('sgname', w / 2, y, z, 5.2, 0.62, P.painted([['SYCAMORE GROVE', 'jos']], BG, FG, {}), { edge: 0x2a342a })); for (const k of [-1, 1]) P.lantern(w / 2 + k * 1.75, 2.4); } },
     N: { win: [high(4, 1.4), high(12.5, 1.4)], door: [[8.2, { w: 1, panels: 'two', col: SAGE }]], more() { landing(P, 8.2, 1, 0); P.lantern(9.2, 2.3); } }, E: { win: [tall(3, 0.9, 2.8, 0.8), tall(5, 0.9, 2.8, 0.8), tall(19.4, 0.9, 2.8, 0.8), tall(21.4, 0.9, 2.8, 0.8)] }, W: { win: [tall(3, 0.9, 2.8, 0.8), tall(5, 0.9, 2.8, 0.8), tall(19.4, 0.9, 2.8, 0.8), tall(21.4, 0.9, 2.8, 0.8)] } }, () => {
     P.gableRoof(-w / 2 - 0.1, w / 2 + 0.1, -5, 5, h, { rise: 4.4, over: 0.5, rake: 0, trim: COAL, tailCol: COAL, y0: -9, col: GREY }); P.at(0, h + rise + 0.05, d / 2 + 0.3, 0, () => { P.rod([0, -0.6, 0], [0, 2.6, 0], 0.05, COAL, { rough: 0.5, metal: 0.5, rust: 0.1 }); P.rod([-0.65, 1.75, 0], [0.65, 1.75, 0], 0.05, COAL, { rough: 0.5, metal: 0.5, rust: 0.1 }); }); });
   // the arms of the cross, each with a tall window in its gable
