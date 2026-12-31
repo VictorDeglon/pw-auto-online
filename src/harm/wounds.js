@@ -24,7 +24,7 @@ void wounds(inout vec3 c, inout float rough) {
       s = max(s, step(0.0, down) * (1.0 - smoothstep(ll * 0.86, ll, down)) * (1.0 - smoothstep(0.0028 + 0.002 * mid, 0.0062, abs(x)))); }
     wet = max(wet, near1 * s); dry = max(dry, near1 * s * smoothstep(50.0, 240.0, age)); }
   float k = clamp(wet, 0.0, 1.0); vec3 red = mix(vec3(0.062, 0.0026, 0.0022), vec3(0.046, 0.0125, 0.0075), clamp(dry / max(k, 1e-3), 0.0, 1.0)); // fresh, then brown
-  c = mix(c, c * vec3(0.17, 0.014, 0.01) + red * (0.6 + 0.5 * fine) * (0.8 + 0.4 * wide), k * 0.95); c = mix(c, vec3(0.13, 0.008, 0.006) * (0.55 + 0.8 * fine), open * 0.9); c = mix(c, vec3(0.012, 0.0012, 0.001), deep);
+  c = mix(c, c * vec3(0.17, 0.014, 0.01) + red * (0.6 + 0.5 * fine) * (0.8 + 0.4 * wide) * (1.0 + 0.9 * (1.0 - smoothstep(0.015, 0.09, dot(c, vec3(0.33))))) /* (on black cloth it was as good as black) */, k * 0.95); c = mix(c, vec3(0.13, 0.008, 0.006) * (0.55 + 0.8 * fine), open * 0.9); c = mix(c, vec3(0.012, 0.0012, 0.001), deep);
   rough = mix(rough, mix(0.24, 0.74, clamp(dry / max(k, 1e-3), 0.0, 1.0)), k * 0.85); rough = mix(rough, 0.3, max(open, deep) * 0.8);
 }
 float wdSeg(vec3 p, vec3 a, vec3 b) { vec3 e = b - a, w = p - a; return length(w - e * clamp(dot(w, e) / max(dot(e, e), 1e-6), 0.0, 1.0)); }`;
@@ -34,7 +34,7 @@ const BODY = `
   diffuseColor.rgb = mix(vec3(0.13, 0.006, 0.004) * (0.6 + 0.8 * wdN(vWb * 90.0)), diffuseColor.rgb, wCut); if (!gl_FrontFacing && wIn > 0.5) { diffuseColor.rgb = vec3(0.2, 0.012, 0.009) * (0.45 + 0.9 * wdN(vWb * 130.0)); roughnessFactor = 0.3; }
 #endif
   if (uWn > 0) wounds(diffuseColor.rgb, roughnessFactor);
-  if (uWh > 0.001) { float kill = min(wdSeg(vWb, uWz[0].xyz, uWz[1].xyz) - uWz[0].w, distance(vWb, uWz[2].xyz) - uWz[2].w), e = smoothstep(0.045, -0.01, kill); vec3 h = mix(vec3(1.0, 0.56, 0.05), vec3(1.0, 0.045, 0.02), e); diffuseColor.rgb = mix(diffuseColor.rgb, h * 0.55, uWh * 0.55); wHeat = h * uWh * (0.10 + 0.16 * e); }`;
+  if (uWh > 0.001) { float kill = min(wdSeg(vWb, uWz[0].xyz, uWz[1].xyz) - uWz[0].w - 0.07 * smoothstep(-0.05, 0.04, dot(vWb - uWz[0].xyz, normalize(uWz[1].xyz - uWz[0].xyz))) /* (and the hair on it) */, distance(vWb, uWz[2].xyz) - uWz[2].w), e = smoothstep(0.045, -0.01, kill); vec3 h = mix(vec3(1.0, 0.56, 0.05), vec3(1.0, 0.045, 0.02), e); diffuseColor.rgb = mix(diffuseColor.rgb, h * 0.55, uWh * 0.55); wHeat = h * uWh * (0.10 + 0.16 * e); }`;
 export function createWounds({ THREE, clock }) {
   const T = { value: 0 }, off = { value: 0 }, no = { value: 0 }, zero = n => Array.from({ length: n }, () => new THREE.Vector4()), NONE = { uWn: no, uWh: off, uWa: { value: zero(N) }, uWd: { value: zero(N) }, uWg: { value: zero(N) }, uWz: { value: zero(3) }, uCn: { value: 0 }, uCa: { value: zero(CUTS) }, uCd: { value: zero(CUTS) }, uCf: { value: new THREE.Vector3() } };
   const TAUGHT = new WeakMap(), _m = new THREE.Matrix4(), _v = new THREE.Vector3(), _d = new THREE.Vector3(), _g = new THREE.Vector3(), live = new Set(), skip = /eye|fuzz/i;
@@ -44,7 +44,7 @@ export function createWounds({ THREE, clock }) {
     m.onBeforeCompile = function (s, r) { base.call(m, s, r); s.uniforms.uWt = T; for (const k in U) s.uniforms[k] = U[k]; if (!s.fragmentShader.includes('#include <roughnessmap_fragment>')) return;
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWb;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWb = transformed;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + PARS + '\nvec3 wHeat = vec3(0.0);').replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n' + BODY).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += wHeat;'); };
-    m.customProgramCacheKey = () => key + '|wounds3'; m.needsUpdate = true; return m; }
+    m.customProgramCacheKey = () => key + '|wounds4'; m.needsUpdate = true; return m; }
   const ready = r => { if (!r || !r.human || r._wr) return; r._wr = true; r.inst.traverse(o => { if (o.isSkinnedMesh) for (const m of mats(o)) if (m && m.isMeshStandardMaterial && !skip.test(m.name) && !TAUGHT.has(m)) teach(m, NONE); }); };
   function own(r) { // from its first wound on a person has materials of their own (and shares the program)
     if (r.harm) return r.harm; ready(r); const U = { uWn: { value: 0 }, uWh: { value: 0 }, uWa: { value: zero(N) }, uWd: { value: zero(N) }, uWg: { value: zero(N) }, uWz: { value: zero(3) }, uCn: { value: 0 }, uCa: { value: zero(CUTS) }, uCd: { value: zero(CUTS) }, uCf: { value: new THREE.Vector3() } }, K = r.harm = { U, C: null, n: 0, next: 0, at: [], swapped: [], all: [], cuts: [], coat: null }; K.seen = new Map();
@@ -64,8 +64,8 @@ export function createWounds({ THREE, clock }) {
     add(r, o) { if (!r || !r.human || !o.bone) return null; const K = own(r); if (!toRest(r, o.bone)) return null; coat(r); const i = K.next; K.next = (i + 1) % N; K.n = Math.min(N, K.n + 1); T.value = clock();
       _v.set(o.x, o.y, o.z).applyMatrix4(_m); _d.set(o.dx, o.dy, o.dz).transformDirection(_m); _g.set(0, -1, 0).transformDirection(_m); _g.addScaledVector(_d, -_g.dot(_d)); if (_g.lengthSq() < 0.02) _g.set(_d.y, -_d.z, _d.x).addScaledVector(_d, -_g.dot(_d)); _g.normalize(); // (down as it is now: how the blood will run)
       const size = o.size ?? 0.006, soak = o.soak ?? 0.05; K.U.uWa.value[i].set(_v.x, _v.y, _v.z, size); K.U.uWd.value[i].set(_d.x, _d.y, _d.z, T.value - (o.age || 0)); K.U.uWg.value[i].set(_g.x, _g.y, _g.z, soak); K.U.uWn.value = K.n;
-      const w = K.at[i] = { bone: o.bone, i: -1, at: new THREE.Vector3(o.x, o.y, o.z), first: true }; return w; },
-    soak(r, more, max = 0.3) { const K = r && r.harm; if (!K || !K.n) return; for (let i = 0; i < K.n; i++) { const g = K.U.uWg.value[i]; g.w = Math.min(max, g.w + more); } }, // it goes on bleeding
+      const w = K.at[i] = { bone: o.bone, i: -1, at: new THREE.Vector3(o.x, o.y, o.z), first: true, dab: !!o.dab }; /* (dab: blood from elsewhere, it doesn't bleed on) */ return w; },
+    soak(r, more, max = 0.3) { const K = r && r.harm; if (!K || !K.n) return; for (let i = 0; i < K.n; i++) { if (K.at[i] && K.at[i].dab) continue; const g = K.U.uWg.value[i]; g.w = Math.min(max, g.w + more); } }, // it goes on bleeding
     heat(r, k) { if (!k && !(r && r.harm)) return; const K = own(r); K.U.uWh.value = k; },
     cut(r, limb, chunk = false) { const K = own(r), S = skel(r), B = zoneBones(r); if (!B || !S) return false; const C = { head: ['Neck', 'Head', 0.55, 0.3], armL: ['L_UpperArm', 'L_Forearm', 0.45, 0.2], armR: ['R_UpperArm', 'R_Forearm', 0.45, 0.2], legL: ['L_Thigh', 'L_Calf', 0.55, 0.125], legR: ['R_Thigh', 'R_Calf', 0.55, 0.125] }[limb]; if (!C || K.U.uCn.value >= CUTS) return false;
       const a = restOf(S, B[C[0]], new THREE.Vector3()), b = restOf(S, B[C[1]], new THREE.Vector3()), d = b.clone().sub(a).normalize(), i = K.U.uCn.value++; a.lerp(b, C[2]); K.U.uCa.value[i].set(a.x, a.y, a.z, chunk ? -1 : 1); K.U.uCd.value[i].set(d.x, d.y, d.z, C[3]);
