@@ -18,6 +18,7 @@
 #     l a turn's own lane: 1 a slip lane at a corner, 2 one in the median; g 1 the lane count is a guess (not on the map); u 1 not paved
 #   roads: per road of poway-data.js its record * 2, + 1 where it runs against the way, -1 none; edges: per graph edge its road * 2, + 1 where it runs against it
 #   sep: per road how far its centre line is from the other carriageway's (m), 0 none
+#   slim: { road: how wide it may be (m) }, small streets close beside another road
 #   stops, yields: [x, z, heading of travel (atan2(dx, dz)), 1 all-way]; signals, meters: [x, z]; crossings: [x, z, bearing of the road, kind 0 lines 1 bars 2 at a signal]
 #   bans: [edge in, node, edge out, kind]: a turn that isn't allowed (kind U, L, R, S)
 #   add: { names, nodes, edges, roads, recs of both } in poway-data.js's own formats, node and name indices going on from its own
@@ -444,7 +445,9 @@ for i, r in enumerate(D['roads'] + addR):
                     if 0 <= u <= 1: b = min(b, math.hypot(ax + sx * u - x, az + sz * u - z))
                 if b < 40: v.append(b)
     v.sort(); sep.append(round(v[len(v) // 10], 1) if len(v) > 1 else 0)
-doc = {'src': 'OpenStreetMap contributors, ODbL', 'date': OSM.get('osm3s', {}).get('timestamp_osm_base', '')[:10], 'recs': recs, 'roads': [a for a, _ in roads], 'edges': eroad, 'sep': sep, **out, 'bans': bans,
+# small streets that run so close beside another road that at their full width they lie on it (Old Community Road beside Community Road; two halves of Twin Peaks Road; two entrances): how wide they may be, by their number on the map
+slim = {'123': 8, '6744': 7.3, '7887': 7.3, '9196': 5.6, '9276': 6.5, '9742': 5.6, '9847': 6.5}
+doc = {'src': 'OpenStreetMap contributors, ODbL', 'date': OSM.get('osm3s', {}).get('timestamp_osm_base', '')[:10], 'recs': recs, 'roads': [a for a, _ in roads], 'edges': eroad, 'sep': sep, 'slim': slim, **out, 'bans': bans,
        'fix': {str(i): v for i, n in enumerate(D['names']) for k, v in nameFix.items() if n == k}, 'add': {'names': names, 'nodes': addN, 'roads': addR, 'edges': addE, 'split': split, 'rr': addRec['roads'], 'er': addRec['edges']}}
 # Route 67's southbound side: the map tile south of the core takes it up 33 m further on than OpenStreetMap's piece here begins
 for P in [r[3] for r in addR] + [e[6] for e in addE]:
