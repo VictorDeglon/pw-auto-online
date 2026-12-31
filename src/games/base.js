@@ -97,17 +97,21 @@ export function flatGround(group, rect, holes, mat, tile = 8) {
   for (let i = 0; i < P.count; i++) uv.setXY(i, P.getX(i) / tile, -P.getZ(i) / tile);
   g.computeVertexNormals(); const m = new THREE.Mesh(g, mat); m.receiveShadow = true; group.add(m); return m;
 }
-// ground that follows a height function: a grid over rect at `cell` m, triangles inside the holes dropped
+// ground that follows a height function: a grid over rect at `cell` m; the cells a hole touches are left out and filled by one flat piece
+// with the hole's own outline (round the tunnels the ground is level: the grid's corners fell into them, and it hung down inside as a ditch)
 export function gridGround(group, rect, cell, hfn, holes, mat, tile = 8) {
   const { THREE } = ctx, nx = Math.ceil((rect[2] - rect[0]) / cell), nz = Math.ceil((rect[3] - rect[1]) / cell), pos = [], uv = [], idx = [];
   for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) { const x = rect[0] + i * cell, z = rect[1] + j * cell; pos.push(x, hfn(x, z), z); uv.push(x / tile, z / tile); }
-  const inHole = (x, z) => holes.some(h => { let c = false; for (let i = 0, j = h.length - 1; i < h.length; j = i++) if ((h[i][1] > z) !== (h[j][1] > z) && x < (h[j][0] - h[i][0]) * (z - h[i][1]) / (h[j][1] - h[i][1]) + h[i][0]) c = !c; return c; });
+  const box = holes.map(h => { const X = h.map(p => p[0]), Z = h.map(p => p[1]); return [Math.floor((Math.min(...X) - rect[0]) / cell), Math.floor((Math.min(...Z) - rect[1]) / cell), Math.ceil((Math.max(...X) - rect[0]) / cell), Math.ceil((Math.max(...Z) - rect[1]) / cell)]; });
+  for (let a = 0; a < box.length; a++) for (let b = a + 1; b < box.length; b++) { const A = box[a], B = box[b]; if (A && B && A[0] < B[2] && B[0] < A[2] && A[1] < B[3] && B[1] < A[3]) { box[b] = [Math.min(A[0], B[0]), Math.min(A[1], B[1]), Math.max(A[2], B[2]), Math.max(A[3], B[3])]; box[a] = null; break; } } // (two that touch are one)
+  const B = box.filter(Boolean);
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
-    const a = j * (nx + 1) + i, b = a + 1, c = a + nx + 1, d = c + 1, x = rect[0] + (i + 0.5) * cell, z = rect[1] + (j + 0.5) * cell;
-    if (inHole(x, z)) continue; idx.push(a, c, b, b, c, d);
+    const a = j * (nx + 1) + i, b = a + 1, c = a + nx + 1, d = c + 1; if (B.some(q => i >= q[0] && i < q[2] && j >= q[1] && j < q[3])) continue; idx.push(a, c, b, b, c, d);
   }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
-  const m = new THREE.Mesh(g, mat); m.receiveShadow = true; group.add(m); return m;
+  const make = (p, u, ix) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); g.setIndex(ix); g.computeVertexNormals(); const m = new THREE.Mesh(g, mat); m.receiveShadow = true; group.add(m); return m; };
+  for (const q of B) { const x0 = rect[0] + q[0] * cell, z0 = rect[1] + q[1] * cell, x1 = rect[0] + q[2] * cell, z1 = rect[1] + q[3] * cell, sh = [[x0, z0], [x1, z0], [x1, z1], [x0, z1]].map(p => new THREE.Vector2(...p)), hs = holes.filter(h => h[0][0] > x0 && h[0][0] < x1 && h[0][1] > z0 && h[0][1] < z1).map(h => h.map(p => new THREE.Vector2(...p)));
+    if (!THREE.ShapeUtils.isClockWise(sh)) sh.reverse(); for (const h of hs) if (THREE.ShapeUtils.isClockWise(h)) h.reverse(); const all = [...sh, ...hs.flat()]; make(all.flatMap(p => [p.x, 0, p.y]), all.flatMap(p => [p.x / tile, p.y / tile]), THREE.ShapeUtils.triangulateShape(sh, hs).flat()); }
+  return make(pos, uv, idx);
 }
 export function groundMat(base, cols, tile = 8, seed = 5) {
   const { THREE } = ctx;
@@ -121,7 +125,7 @@ export function horizon(group, cx, cz, r = 1750, { brush = '#4d4d38', grass = '#
   const loop = (a, k, s) => { const t = a / (Math.PI * 2) * k, w = Math.max(0, (t - k + 1)); return vn(s + t) * (1 - w) + vn(s + t - k) * w; }; // k humps round the ring, closing on itself
   const ridge = (a, s) => loop(a, 7, s) * 0.5 + loop(a, 17, s + 60) * 0.27 + loop(a, 43, s + 130) * 0.13 + loop(a, 110, s + 210) * 0.07 + loop(a, 260, s + 330) * 0.03;
   for (let i = 0; i <= N; i++) { const a = i / N * Math.PI * 2, x = Math.cos(a), z = Math.sin(a), H = [0.72, 0.92, 1.12].map((k, j) => (h0 + (h1 - h0) * Math.max(0, ridge(a, j * 97.3 + seed) * 1.9 - 0.42)) * k), top = Math.max(...H);
-    pos.push(x, -40, z, x, top, z); hs.push(...H, ...H); if (i < N) { const k = i * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); } }
+    pos.push(x * 0.12, -70, z * 0.12, x, -40, z, x, top, z); hs.push(...H, ...H, ...H); if (i < N) for (const k of [i * 3, i * 3 + 1]) idx.push(k, k + 1, k + 3, k + 1, k + 4, k + 3); } // (and a plain at their feet, in the haze, where the world's own land ends)
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aH', new THREE.Float32BufferAttribute(hs, 3)); g.setIndex(idx);
   g.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((v, i) => i % 3 === 1 ? 0.62 : -v * 0.78), 3)); const mat = new THREE.MeshLambertMaterial({ fog: false, side: THREE.DoubleSide }), U = { uLo: { value: new THREE.Color('#a9b8c4') }, uB: { value: new THREE.Color(brush) }, uG: { value: new THREE.Color(grass) }, uS: { value: sun } };
   mat.onBeforeCompile = sh => { Object.assign(sh.uniforms, U); sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aH; varying vec3 vH, vP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvH = aH; vP = position;');
@@ -134,9 +138,9 @@ vec3 hill(vec2 d, float y, float h, float k, float s) { // d: which way (unit); 
   vec3 c = mix(uG, sage, smoothstep(0.05, 0.5, dn + (sh - 0.5) * 0.35)); c = mix(c, uB, smoothstep(0.42, 0.92, dn + (sh - 0.5) * 0.55)); c = mix(c, vec3(0.42, 0.36, 0.27), smoothstep(0.74, 0.86, vn3(vec3(q / 14.0, y / 8.0) + s + 23.0)) * 0.35); // grass, sage, chaparral, a bald rock here and there
   return c * (0.8 + 0.4 * tuft) * mix(0.72, 1.1, lit * uS + (1.0 - uS) * 0.5); }`)
       .replace('#include <map_fragment>', `{ vec2 d = normalize(vP.xz); float y = vP.y, w = max(fwidth(y), 0.01); float hz = 0.76; vec3 c = hill(d, y, vH.z, 0.6, 71.0);
-        float k1 = smoothstep(-w, w, vH.y - y), k0 = smoothstep(-w, w, vH.x - y); c = mix(c, hill(d, y, vH.y, 0.8, 33.0), k1); c = mix(c, hill(d, y, vH.x, 1.0, 5.0), k0); hz = mix(mix(hz, 0.56, k1), 0.36, k0); gHz = max(hz, 0.46 * exp(-max(y, 0.0) / 60.0)); diffuseColor.rgb = c; }`)
+        float k1 = smoothstep(-w, w, vH.y - y), k0 = smoothstep(-w, w, vH.x - y); c = mix(c, hill(d, y, vH.y, 0.8, 33.0), k1); c = mix(c, hill(d, y, vH.x, 1.0, 5.0), k0); hz = mix(mix(hz, 0.56, k1), 0.36, k0); gHz = max(hz, 0.46 * exp(-max(y, 0.0) / 60.0)); { float lo = smoothstep(6.0, -14.0, y), far = clamp((70.0 + y) / 30.0, 0.0, 1.0); c = mix(c, mix(uG, uB, 0.3 + 0.35 * vn(vec2(atan(d.x, d.y) * 9.0, y * 0.35 + 3.0))) * 0.86, lo); gHz = mix(gHz, 0.24 + 0.22 * far * far, lo); } diffuseColor.rgb = c; }`)
       .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);').replace('#include <opaque_fragment>', 'outgoingLight = mix(outgoingLight, uLo, gHz);\n#include <opaque_fragment>'); };
-  mat.customProgramCacheKey = () => 'racehills5'; const m = new THREE.Mesh(g, mat); m.frustumCulled = false; m.renderOrder = -1;
+  mat.customProgramCacheKey = () => 'racehills7'; const m = new THREE.Mesh(g, mat); m.frustumCulled = false; m.renderOrder = -1;
   m.onBeforeRender = (rd, sc, cam) => { if (sc.fog) U.uLo.value.copy(sc.fog.color); const k = Math.min(r, cam.far * 0.9); m.matrixWorld.makeScale(k, k / r, k).setPosition(cam.position.x, 0, cam.position.z); m.modelViewMatrix.multiplyMatrices(cam.matrixWorldInverse, m.matrixWorld); m.normalMatrix.getNormalMatrix(m.modelViewMatrix); };
   group.add(m); return m;
 }

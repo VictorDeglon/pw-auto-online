@@ -50,7 +50,7 @@ export function carsNear(t, x, z, r, fn) {
 }
 
 // ---- drawing
-export function createCarKit(parent) {
+export function createCarKit(parent, { looks = LOOKS, near = NEAR, cap = CAP } = {}) { // looks: [type, model]; near: how close a car is drawn whole; cap: how many of a kind at most
   const { THREE } = ctx, models = [], inv = new THREE.Matrix4();
   function partsOf(c, far) { // the instanced parts of one built car at one level: its shell and wheels, or its proxy
     const out = [], wheelOf = new Map(); c.wheels.forEach((w, i) => w.w.traverse(o => wheelOf.set(o, i)));
@@ -59,8 +59,8 @@ export function createCarKit(parent) {
       if (!o.isMesh || (far ? o !== c.proxy : skip.has(o)) || (c.beam && (o === c.beam || o.parent === c.beam))) return;
       const wi = wheelOf.has(o) ? wheelOf.get(o) : -1, tint = !!(o.material.userData && o.material.userData.base);
       let mat = o.material; if (tint) { mat = o.material.clone(); mat.color.copy(o.material.userData.base); }
-      const im = new THREE.InstancedMesh(o.geometry, mat, CAP); im.count = 0; im.frustumCulled = false; im.castShadow = !far && wi < 0; im.receiveShadow = !far;
-      if (tint) { im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(CAP * 3), 3); }
+      const im = new THREE.InstancedMesh(o.geometry, mat, cap); im.count = 0; im.frustumCulled = false; im.castShadow = !far && wi < 0; im.receiveShadow = !far;
+      if (tint) { im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3); }
       parent.add(im);
       const part = { im, wi, tint, L: o.matrixWorld.clone() };
       if (wi >= 0) { const W = c.wheels[wi]; part.piv = W.piv.matrixWorld.clone(); part.inner = inv.copy(W.w.matrixWorld).invert().multiply(o.matrixWorld).clone(); part.wobj = W.w; }
@@ -69,7 +69,7 @@ export function createCarKit(parent) {
     return out;
   }
   const byModel = new Map();
-  for (const [type, model] of LOOKS) {
+  for (const [type, model] of looks) {
     if (byModel.has(model)) { models.push(byModel.get(model)); continue; }
     const M = { model, type, parts: [], far: [], L: 4.6, W: 1.8, H: 1.5, wr: 0.35 }; byModel.set(model, M); models.push(M);
     const id = model.slice(3);
@@ -98,9 +98,9 @@ export function createCarKit(parent) {
     },
     // one car: model index, tint, local x, y, z, yaw
     add(mi, tint, x, y, z, rot) {
-      const M = models[mi], c = Math.cos(rot), s = Math.sin(rot), list = (x - cx) ** 2 + (z - cz) ** 2 > NEAR * NEAR ? M.far : M.parts;
+      const M = models[mi], c = Math.cos(rot), s = Math.sin(rot), list = (x - cx) ** 2 + (z - cz) ** 2 > near * near ? M.far : M.parts;
       for (const p of list) {
-        const im = p.im; if (im.count >= CAP) continue;
+        const im = p.im; if (im.count >= cap) continue;
         const e = p.L.elements, o = im.instanceMatrix.array, k = im.count * 16;
         // Ry(rot) * L, then + (x, y, z)
         for (let col = 0; col < 4; col++) { const a = e[col * 4], b = e[col * 4 + 1], d = e[col * 4 + 2]; o[k + col * 4] = c * a + s * d; o[k + col * 4 + 1] = b; o[k + col * 4 + 2] = -s * a + c * d; o[k + col * 4 + 3] = e[col * 4 + 3]; }
