@@ -169,11 +169,12 @@ the case and walks in at the nearest door. The cars are the game's own: other tr
 
 ## The set
 
-245 things in 401 kinds, `src/world/towns/airport/props/`, for any place in the game: seats, counters, shelves with goods, machines, games, plants, lamps, rugs, art, signs, bags, cleaners' and builders' gear, what stands on the ramp and parked cars. One material and one set of sheets for all of them,
+245 things in 403 kinds, `src/world/towns/airport/props/`, for any place in the game: seats, counters, shelves with goods, machines, games, plants, lamps, rugs, art, signs, bags, cleaners' and builders' gear, what stands on the ramp and parked cars. One material and one set of sheets for all of them,
 three levels of detail each, their shading baked in.
 
 - Use: `const ST = stock(C)`, `ST.put('armchair', x, y, z, turn, { v: 1, col: 0x6d2430 })` as often as you like, then `yield* ST.build()`. `PROPS[name]` has what it is, its size, its kinds, and whether it hangs on a wall. Under the sky: `stock(C, { inside: false, cast: true })`.
 - Look at them: `node tools/world/airport/models/look.mjs` (usage in its header). A new or changed one: `node tools/world/airport/models/bake.mjs NAME`; `--check` says whether the file still fits the code.
+- The parked cars are light copies of six of the game's own cars (`assets/sf/CREDITS.md` says who made them, all CC-BY or our own), without makers' badges: `node tools/world/airport/models/carpack.mjs` makes `assets/towns/airport/cars.bin`, then `bake.mjs parkcar`. In a garage's ground floor the six nearest you are swapped for the same car in the same color, to drive.
 - `scans.js` takes 54 of its pieces from scanned models (`SCANS.md` there: authors and licences), packed by `scanpack.mjs`.
 
 ## Used, not new
