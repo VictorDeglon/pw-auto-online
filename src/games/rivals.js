@@ -37,7 +37,7 @@ export function racingLine(S, wide) {
 }
 
 // what a rival drives: every cup has its own class of car (by how good its drivers are, k), who has which by their number
-const CLASS = [['mazda-miata-mx-5-na-d51fcd', 'honda-civic-type-r-98-free-asset-b9604d', 'lexus-lc-500-3f6118', 'honda-civic-type-r-98-free-asset-b9604d'], ['2021-bmw-m4-competition-d3f07b', 'lexus-lc-500-3f6118', 'free-dodge-challenger-srt-38a1fd', 'bmw-m6-gran-coupe-f13215', '2021-bmw-m4-competition-d3f07b'], ['porsche-911-597734', 'chevrolet-camaro-zl1-4b58ae', 'porsche-911-597734', '2021-bmw-m4-competition-d3f07b']];
+export const CLASS = [['mazda-miata-mx-5-na-d51fcd', 'honda-civic-type-r-98-free-asset-b9604d', 'lexus-lc-500-3f6118', 'honda-civic-type-r-98-free-asset-b9604d'], ['2021-bmw-m4-competition-d3f07b', 'lexus-lc-500-3f6118', 'free-dodge-challenger-srt-38a1fd', 'bmw-m6-gran-coupe-f13215', '2021-bmw-m4-competition-d3f07b'], ['porsche-911-597734', 'chevrolet-camaro-zl1-4b58ae', 'porsche-911-597734', '2021-bmw-m4-competition-d3f07b']];
 export const carOf = (k, c) => { const L = CLASS[k < 0.885 ? 0 : k < 0.965 ? 1 : 2]; return 'sf-' + L[c % L.length]; };
 // how fast a good car goes round on that line: m/s at each sample (what the road's rubber and tyre marks are laid by)
 export function paceOf(S, line, lat = 11, brk = 8.5) { const n = S.n, C = S.closed, V = new Float32Array(n); for (let i = 0; i < n; i++) V[i] = Math.min(62, Math.sqrt(lat / Math.max(1e-5, Math.abs(line.k[i])))); for (let p = 0; p < 2; p++) for (let i = n - (C ? 1 : 2); i >= 0; i--) V[i] = Math.min(V[i], Math.sqrt(V[(i + 1) % n] ** 2 + 2 * brk * S.step)); return V; }

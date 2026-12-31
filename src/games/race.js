@@ -18,6 +18,7 @@ import { createTrackside } from './trackside.js';
 import { createRaceday } from './raceday.js';
 import { createPits } from './pits.js';
 import { createTV } from './tv.js';
+import { createPaddock } from './paddock.js';
 
 const BAR_OFF = WALL; // barrier distance outside the asphalt edge
 
@@ -34,11 +35,12 @@ export function createRace(api) {
   const b = A.bounds, K = ctx.setKit, T = K && K.T && K.T.asphalt ? K.T : null; // (its scans; without them, plain colours)
   horizon(group, (b[0] + b[2]) / 2, (b[1] + b[3]) / 2, 1900, id === 'race1' ? { brush: '#54492f', grass: '#b08f58', seed: 7, h0: 70, h1: 300 } : { seed: id === 'race2' ? 23 : 11, h0: 40, h1: 210 });
   const px = pad[0] - 40, padGeo = (() => { const sh = new THREE.Shape([[-110, 65], [110, 65], [110, -65], [-110, -65]].map(([x, z]) => new THREE.Vector2(px + x, -(pad[1] + z)))); for (const h of holes) sh.holes.push(new THREE.Path(h.map(([x, z]) => new THREE.Vector2(x, -z)))); return new THREE.ShapeGeometry(sh).rotateX(-Math.PI / 2); })(); // (open where the tunnels come up)
-  const padMat = K && K.T && K.T.concrete ? new THREE.MeshStandardMaterial({ map: K.T.concrete.c, normalMap: K.T.concrete.n, color: 0xe6e0d4, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -1 }) : new THREE.MeshStandardMaterial({ color: 0xa29d93, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -1 }); { const q = padGeo.attributes.position, u = padGeo.attributes.uv; for (let i = 0; i < q.count; i++) u.setXY(i, q.getX(i) / 3.6, q.getZ(i) / 3.6); }
+  const padMat = K && K.T && K.T.concrete ? new THREE.MeshStandardMaterial({ map: K.T.concrete.c, normalMap: K.T.concrete.n, color: new THREE.Color().setRGB(1.3, 1.26, 1.18), roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -1 }) : new THREE.MeshStandardMaterial({ color: 0xa29d93, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -1 }); { const q = padGeo.attributes.position, u = padGeo.attributes.uv; for (let i = 0; i < q.count; i++) u.setXY(i, q.getX(i) / 3.6, q.getZ(i) / 3.6); }
   { const j = []; for (let i = -17; i <= 17; i++) j.push({ x: px + i * 6.2, y: 0.026, z: pad[1], sx: 0.035, sz: 129.6 }); for (let i = -10; i <= 10; i++) j.push({ x: px, y: 0.026, z: pad[1] + i * 6.2, sx: 219.6, sz: 0.035 }); // the slabs' joints, tar in them; none over the tunnels
     const cutJ = j.flatMap(q => { const long = q.sx > 1 ? 'x' : 'z', out = [], L = long === 'x' ? q.sx : q.sz, m = Math.round(L / 3.1); for (let k = 0; k < m; k++) { const x = long === 'x' ? q.x - L / 2 + (k + 0.5) * L / m : q.x, z = long === 'z' ? q.z - L / 2 + (k + 0.5) * L / m : q.z; if (inTun(x, z)) continue; const e = out[out.length - 1], c = long === 'x' ? x : z; if (e && c - e[1] < L / m * 1.5) e[1] = c; else out.push([c, c]); } return out.map(([a, b]) => { const l = b - a + L / m, c = (a + b) / 2; return long === 'x' ? { ...q, x: c, sx: l } : { ...q, z: c, sz: l }; }); });
     group.add(instanced(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x2b2824, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), cutJ, { cast: false })); }
   { const pa = new THREE.Mesh(padGeo, padMat); pa.position.y = 0.02; pa.receiveShadow = true; group.add(pa); }
+  const paddock = createPaddock({ A, o, group });
 
   const N = S.closed ? n + 1 : n, side = (i, off) => { const k = i % n, [x, z] = P(k), t = Tn(k); return [x + t[1] * off, z - t[0] * off]; }; // +off: left of the direction of travel
   const curv = i => { const a = Tn((i - 3 + n) % n), c = Tn((i + 3) % n); return Math.abs(a[0] * c[1] - a[1] * c[0]); };
@@ -103,7 +105,7 @@ export function createRace(api) {
   const screen = createScreen({ w: 16, h: 9, title: 'FASTEST TIMES', sub: `${A.name.toUpperCase()} · ${S.laps ? S.laps + ' LAPS' : 'POINT TO POINT'} · ALL-TIME`, accent: '#3df2ff' });
   { const st = screenStand(screen, 3); const e = 28, [x, z] = side(e, sideAway(e) * (hw + BAR_OFF + 10)); st.position.set(x, gnd(x, z), z); st.rotation.set(0, Math.atan2(-Tn(e)[0], -Tn(e)[1]), 0); /* faces back down the grid */ group.add(st); rectPoly(o[0] + x, o[1] + z, 6, 1.5, st.rotation.y, -5, 20); }
   const b2 = createScreen({ w: 12, h: 6.75, title: 'FASTEST TIMES', sub: A.name.toUpperCase(), accent: '#3df2ff' });
-  { const st = screenStand(b2, 2.5); st.position.set(pad[0] - 10, 0, pad[1] + 45); st.rotation.y = Math.PI * 0.85; group.add(st); }
+  { const st = screenStand(b2, 2.5); st.position.set(pad[0] - 28, 0, pad[1] + 52); st.rotation.y = Math.PI * 0.85; group.add(st); }
   fence(group, A, [[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]].map(([x, z]) => [x, z]), true);
 
   // ---- asphalt lookup for the car physics (grid of samples)
@@ -218,7 +220,7 @@ export function createRace(api) {
     },
     respawn() { if (run && !run.done) api.act('reset'); else api.placeCar(this.start, 0, true); },
     update(dt) {
-      t += dt; crowd.update(dt); HUD.update(dt); { const v = ctx.player.inCar; if (riv.on) riv.track('me', v && !v.dead ? v : null); riv.update(dt); } day.update(dt, run); pits.update(dt, run, st); { const c = ctx.camera && ctx.camera.position; if (c) trackside.update(dt, c.x - o[0], c.z - o[1]); }
+      t += dt; crowd.update(dt); HUD.update(dt); { const v = ctx.player.inCar; if (riv.on) riv.track('me', v && !v.dead ? v : null); riv.update(dt); } day.update(dt, run); pits.update(dt, run, st); { const c = ctx.camera && ctx.camera.position; if (c) { trackside.update(dt, c.x - o[0], c.z - o[1]); paddock.update(c.x - o[0], c.z - o[1]); } }
       if (riv.on && !order && day.watching && !(run && !run.done) && !tv.on) { tv.on = true; hints(); } if (tv.on && (!riv.on || run && !run.done)) { tv.on = false; hints(); } if (tv.on) { api.hold(0.2); tv.update(dt); }
       live(dt); tyres(dt);
       const now = api.now();
