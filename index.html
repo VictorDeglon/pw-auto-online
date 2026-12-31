@@ -834,7 +834,7 @@ window.__AIRPORTS = AIRPORTS;
 import { GAMES, ARENA_X0, arenaGround, arenaOnRoad } from './src/games/games.js'; // crew garages: the community games online
 
 await window.PAO_DATA; // poway-data.js (PACKS, at the top of the page)
-const D = window.POWAY_DATA; for (const p of townLots()) D.areas.push([2, p]); // (the towns' own parking lots)
+const D = window.POWAY_DATA; D.areas.push(...townLots()); // (the towns' own parking lots)
 // the pools were found by their blue in the air photos, and so were blue-painted tennis courts: one inside a pitch is a court, not a hole in the ground
 if (D.pools && D.areas) { const A = D.areas.filter(a => a[0] === 3).map(a => { const p = a[1]; let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (let i = 0; i < p.length; i += 2) { x0 = Math.min(x0, p[i]); x1 = Math.max(x1, p[i]); z0 = Math.min(z0, p[i + 1]); z1 = Math.max(z1, p[i + 1]); } return { p, x0, z0, x1, z1 }; }), inP = (x, z, p) => { let n = false; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) if (p[i + 1] > z !== p[j + 1] > z && x < (p[j] - p[i]) * (z - p[i + 1]) / (p[j + 1] - p[i + 1]) + p[i]) n = !n; return n; };
   D.pools = D.pools.filter(q => !A.some(a => q[0] > a.x0 && q[0] < a.x1 && q[1] > a.z0 && q[1] < a.z1 && inP(q[0], q[1], a.p))); }

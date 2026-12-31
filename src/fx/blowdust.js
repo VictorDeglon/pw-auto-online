@@ -31,7 +31,7 @@ export function createBlowDust(THREE, scene, { groundAt, dryAt, sheets = 46, puf
         } else if (vS.w < 1.5) { // a devil: a rope of dust that sways and turns, skirted at the foot
           float y = q.y, x = q.x - (sin(y * 4.0 + uTime * 1.1 + s) * 0.16 + sin(y * 9.0 - uTime * 1.9) * 0.05) * y, w = mix(0.2, 0.62, y * y) + 0.34 * exp(-y * 16.0), e = x / w;
           float n = fb(vec2(asin(clamp(e, -0.99, 0.99)) * 1.5 + uTime * 3.4 + s, y * 9.0 - uTime * 1.5 + e)); a = smoothstep(0.25, 0.8, n + 0.12) * smoothstep(1.0, 0.45, abs(e)) * smoothstep(1.0, 0.55, y) * smoothstep(0.0, 0.03, y) * mix(1.25, 0.5, y);
-        } else { vec2 c = vec2(q.x, q.y * 2.0 - 1.0); float n = fb(c * 1.7 + s + vec2(0.0, -uTime * 0.25)); a = smoothstep(1.0, 0.15, length(c) + (n - 0.5) * 0.75) * (0.45 + 0.75 * n); }
+        } else { vec2 c = vec2(q.x, q.y * 2.0 - 1.0); float n = fb(c * 1.7 + s + vec2(0.0, -uTime * 0.25)); a = smoothstep(1.0, 0.15, length(c) + (n - 0.5) * 0.75) * (0.45 + 0.75 * n) * (1.0 - smoothstep(0.62, 0.98, length(c))); } // (gone before its card's edge, whatever the noise says)
         a *= vA; if (a < 0.004) discard;
         vec3 v = normalize(vW - cameraPosition); float mu = max(dot(v, uSun), 0.0), ph = 0.55 + 1.5 * pow(mu, 5.0); // it glows when you look through it at the sun
         gl_FragColor = vec4(vec3(0.62, 0.49, 0.33) * (uSunC * ph + uSky), min(a, 0.8));
