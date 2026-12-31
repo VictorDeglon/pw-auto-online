@@ -42,10 +42,12 @@ vec2 wp = abs(vKT.y) > .7 ? vKO.xz : abs(vKT.x) > abs(vKT.z) ? vKO.zy : vKO.xy, 
 float n0 = textureGrad(uKA, vec3(wp * 1.9, 6.), wx * 1.9, wy * 1.9).a, n1 = textureGrad(uKA, vec3(wp * .43 + .3, 1.), wx * .43, wy * .43).a; // the wear: paint gone at the corners, to primer, then to the rusting steel under it
 if (vKS.x < 253.5) { float e = vKW * 1.25 + (n0 - .5) * 1.1 + (n1 - .5) * .5; float chip = smoothstep(.74, .8, e), core = smoothstep(.86, .95, e); vec3 un = vKS.x < 1.5 && vKS.x > .5 ? vec3(.42, .39, .35) : mix(vec3(.33, .3, .27), vec3(.2, .085, .035), n1); al = mix(al, un, chip * .85); al *= 1. - .3 * core; kRough = mix(kRough, .85, chip); kMetal *= 1. - chip * .7;
   kRough = clamp(kRough + (n0 - .5) * .22, .05, 1.); }
-float dust = clamp(vKT.y, 0., 1.) * smoothstep(.35, .75, n1 * .6 + n0 * .4) * .3; al = mix(al, vec3(.36, .31, .245), dust); kRough = mix(kRough, .95, dust); al *= .84 + .3 * n1; diffuseColor.rgb = al; }`)
+float dust = clamp(vKT.y, 0., 1.) * smoothstep(.35, .75, n1 * .6 + n0 * .4) * .3; al = mix(al, vec3(.36, .31, .245), dust); kRough = mix(kRough, .95, dust);
+float foot = (1. - abs(vKT.y)) * (1. - kGlow) * (1. - smoothstep(0., .22 + .5 * n1, vKT.w + (n0 - .5) * .16)) * (.35 + .65 * n0); al = mix(al, vec3(.17, .13, .09), foot); kRough = mix(kRough, .95, foot); // what the rain splashes up from the ground
+al *= .84 + .3 * n1; diffuseColor.rgb = al; }`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = kRough;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = kMetal;')
       .replace('#include <normal_fragment_maps>', `if (dot(kN, kN) > 1e-5) { vec3 p1 = dFdx(-vViewPosition), p2 = dFdy(-vViewPosition); vec2 u1 = dFdx(vKU), u2 = dFdy(vKU); vec3 q2 = cross(p2, normal), q1 = cross(normal, p1), T = q2 * u1.x + q1 * u2.x, B = q2 * u1.y + q1 * u2.y; float k = max(dot(T, T), dot(B, B)); if (k > 0.) normal = normalize(normal + (T * kN.x + B * kN.y) * inversesqrt(k) * .8); }`)
-      .replace('#include <emissivemap_fragment>', 'if (kGlow > .5) totalEmissiveRadiance += diffuseColor.rgb * (.08 + 1.5 * uKNight);'); }; m.customProgramCacheKey = () => 'streetlife1'; return m; }
+      .replace('#include <emissivemap_fragment>', 'if (kGlow > .5) totalEmissiveRadiance += diffuseColor.rgb * (.08 + 1.5 * uKNight);'); }; m.customProgramCacheKey = () => 'streetlife2'; return m; }
 
 export async function createStreetLife({ THREE, scene, KIT, sets, pixels, floor, q = 1, size = 512, night = () => 0, shadows = true, ready = () => 1 }) {
   const U = { night: { value: 0 } }, SF = await surfaces(THREE, KIT, sets, pixels, size), mat = material(THREE, KIT, SF, U), group = new THREE.Group(); group.name = 'street-life'; scene.add(group);
