@@ -23,7 +23,7 @@ const hash = (a, b, c = 0) => { const s = Math.sin(a * 127.1 + b * 311.7 + c * 7
 export const lineD = (L, x, z, close) => { let m = 1e9; for (let i = 0; i < L.length - (close ? 0 : 1); i++) { const a = L[i], b = L[(i + 1) % L.length], dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1))); m = Math.min(m, Math.hypot(a[0] + dx * t - x, a[1] + dz * t - z)); } return m; };
 // height for a crown w wide: [height over width, shortest, tallest]
 const FORM = { grove: [1.42, 9, 17], cottonwood: [1.75, 9, 19], schinus: [0.98, 6, 10.5], oldpepper: [0.75, 8, 12], oak: [0.92, 5.5, 12], camphor: [1.12, 6, 12], sweetgum: [1.95, 6.5, 13.5], pistache: [1.02, 4.5, 9], plane: [1.5, 7, 14], fernpine: [2.1, 6, 11], eucalyptus: [2.1, 11, 24], arroyo: [0.9, 4, 7], crape: [1.2, 3.4, 6], pine: [2, 10, 22], olive: [0.95, 4, 8], jacaranda: [1.0, 6, 11], palm_queen: [2.4, 8, 12] };
-const tall = (sp, r, h) => { const f = FORM[sp] || [1.2, 5, 12]; return Math.max(f[1], Math.min(f[2], 2 * r * f[0])) * (0.93 + h * 0.14); };
+const tall = (sp, r, h, low = 1) => { const f = FORM[sp] || [1.2, 5, 12]; return Math.max(f[1] * low, Math.min(f[2], 2 * r * f[0])) * (0.93 + h * 0.14); }; // (low: one drawn by hand may stay smaller than its kind's shortest, or it grows wider than it was given and into a room)
 
 // the trees the photographs show, by eye and by the solved cameras: the big pine over the station (w02 sees it past the water tower; a crown 20 m wide lies on that line in the aerial), the
 // grey gum at the station's street corner (w02, w11), the pepper that hangs over the barn's fence (w08, w10), the small orange pistache by the rail and the red one behind the tower (w02),
@@ -63,7 +63,7 @@ export const STANDS = (() => { const out = []; const put = (sp, x, z, h, r) => o
   for (let i = 0; i < TREES.length; i += 3) { const [x, z, r] = [TREES[i] / 10, TREES[i + 1] / 10, TREES[i + 2] / 10]; if (inPark(x, z) || lineD(LOOP, x, z, true) < 2.4) continue; const h = hash(x, z);
     const sp = x > -112 && x < 60 && z < -820 ? (z < -1030 ? pick(h, [['oak', 70], ['camphor', 14], ['schinus', 16]]) : pick(h, [['camphor', 26], ['sweetgum', 26], ['pistache', 22], ['oak', 26]])) : x < -900 && x > -1500 ? pick(h, [['oak', 28], ['sweetgum', 16], ['eucalyptus', 16], ['schinus', 14], ['fernpine', 10], ['pine', 10], ['crape', 6]]) : pick(h, [['schinus', 20], ['oak', 20], ['eucalyptus', 16], ['camphor', 12], ['fernpine', 10], ['palm_queen', 10], ['olive', 7], ['jacaranda', 5]]);
     put(sp, x, z, tall(sp, r, hash(x, z, 2)), r); }
-  for (const [sp, x, z, r, k] of [...ROADTREES, ...PARKTREES]) if (k || free(x, z, r)) { put(sp, x, z, tall(sp, r, hash(x, z, 2)), r); HOLD.add(out[out.length - 1]); }
+  for (const [sp, x, z, r, k] of [...ROADTREES, ...PARKTREES]) if (k || free(x, z, r)) { put(sp, x, z, tall(sp, r, hash(x, z, 2), 0.6), r); HOLD.add(out[out.length - 1]); }
   return out; })();
 // the strips behind the walk of Poway Road and Community Road (verges.js), each owner's planted its own way: something clipped along the car park, something low and grey or in flower before it, a stone now and then.
 // Nothing over a metre: signs and cars coming out have to be seen. Where the walk ends the game says (offLimits); a bare foot is left at every end.
