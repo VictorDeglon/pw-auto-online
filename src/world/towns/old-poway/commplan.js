@@ -9,3 +9,5 @@ export const WING = 4.3, WEST = { x0: -5.5, x1: 26, z0: 16.5, z1: 49, in: 15.5, 
 export const BALL = { W: 17, D: 24.5, H: 5.3, door: [8.5, 0.95, 2.3], outs: [[2.6, 0.92, 0, 2.3], [14.4, 0.92, 0, 2.3]], tall: [5.6, 8.5, 11.4].map(u => [u, 0.85, 0.9, 3.35]), high: [2.6, 6.4, 10, 14.6, 18.4, 22].map(v => [v, 0.72, 3.45, 4.85]), fold: 12.2 };
 // the mirror room, in the west wing's south arm: u = 49 - b, v = 26 - a
 export const MIRROR = { W: 9.1, D: 15.6, H: 3.5, door: [4.8, 0.95, 2.3], high: [2.4, 6.2, 10, 13.8].map(v => [v, 1.1, 2.35, 3.15]) };
+// the bed before the front, between the forecourt and the drive: along a, how far north it goes (the edge of the mapped car park); its outline in world metres (rules.js: nothing wild in it)
+export const BEDN = [[-5, -10.4], [4.3, -20.6], [15.1, -23.6], [48.4, -16.6], [52.5, -9.6]], BEDS = -8.7, BEDPOLY = [[-5, BEDS], ...BEDN, [52.5, BEDS]].flatMap(([a, b]) => world(a, b));
