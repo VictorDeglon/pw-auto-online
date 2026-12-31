@@ -71,7 +71,7 @@ export function townCol(B) { const Y = B.yard; if (Y && Y.own && Y.T.col) try { 
 export function townFar(B, put, y0, ground) { const Y = B.yard; if (Y && Y.own && Y.T.far) try { return Y.T.far(B, put, y0, ground); } catch (e) { say(Y.T, 'far', e); } return false; }
 export const townBlocks = () => Object.assign({}, ...TOWNS.map(T => T.blocks ? T.blocks() : {}));
 export const townThings = () => TOWNS.flatMap(T => T.things || []); // things of src/world/streetmodels.js in a set place, [[model, x, z, turn, { tint, s, y }], ...]
-export const townLots = () => TOWNS.flatMap(T => T.lots || []); // parking lots the map hasn't got, [[x, z, ...], ...]
+export const townLots = () => [...TOWNS].sort((a, b) => (b.lotsFirst || 0) - (a.lotsFirst || 0)).flatMap(T => [...(T.lots || []).map(p => [2, p, 1, T.id]), ...(T.aprons || []).map(p => [2, p, 2, T.id])]); // parking lots the map hasn't got, as areas: [2, [x, z, ...], 1: rows of stalls, 2: only paved (cars drive there, nobody but the town's own rows may lay stalls), whose]
 export const townDealers = () => TOWNS.flatMap(T => T.dealers || []); // car lots a town has built where a car can be bought, [{ name, at: [x, z, turn], pad: [x, z], exit: [x, z, turn] }, ...] (yard in src/dealers.js)
 export const townPools = () => TOWNS.flatMap(T => T.pools || []); // swimming pools the map has not got, [[x, z, length, width, turn], ...]: dug and filled like the rest
 export const townStands = () => TOWNS.flatMap(T => T.stand || []); // what stands in a mapped lot without being a footprint, [[x, z, ...], ...]: no stall, island or lamp there
