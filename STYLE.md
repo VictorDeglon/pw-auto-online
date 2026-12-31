@@ -405,7 +405,7 @@ horizon line, not in leather, wood, badges or emoji.
 - Everything outdoors has been there a while, and shows it the same way (`src/world/wear.js`, one map for all of it):
   - corners and edges are knocked back in flakes to what's underneath: stucco to its grey scratch coat and brown coat,
     paint to bare wood, metal to rust, concrete to its stones. Only true corners: never a seam between two pieces
-    or a run down the middle of a wall. Paint holds on nearly all of a wall: the flakes keep to the last hand's width of a corner and the foot; years show in stains, dust and what's been left lying about
+    or a run down the middle of a wall. Paint holds on nearly all of a wall, and of the doors, sills, frames and chairs before it (a tenth bare at a worn edge, not a fifth): the flakes keep to the last hand's width of a corner and the foot; years show in stains, dust and what's been left lying about
   - cracks are thin, open and dark, with dirt round them, never grey lines. They have depth: the bottom is black, the far wall
     catches the sun and the near one doesn't, and nothing shines or mirrors the sky down inside them. Soil is different:
     Poway's ground is packed sandy earth, crumbs and small stones. It doesn't split into plates; only where a puddle has dried is there a faint net of fine cracks
