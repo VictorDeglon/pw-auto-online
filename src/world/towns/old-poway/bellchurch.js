@@ -3,7 +3,7 @@
 import { house, clad } from './frame.js';
 import { tiles, lotLamp, hydrant, blue, binYard } from './stucco.js';
 import { cross, landing, tall, slide } from './midchurch.js';
-import { shade, lawnSign } from './sidechurch.js';
+import { shade, brow, lawnSign } from './sidechurch.js';
 import { bin } from './strips.js';
 import { big, lid } from './midschool.js';
 import { high } from './grades.js';
@@ -20,7 +20,7 @@ const cloister = (P, x0, x1, out = 2.6) => { shade(P, x0, x1, 0, out, 2.62, WOOD
 export function bellChurch(P) { const w = 20.4, h = 4.3, c = w / 2, tri = [c - 6.4, c - 4.5, c + 4.5, c + 6.4], glass = xs => xs.map(x => tall(x, 0.8, 2.8, 0.8)), top = l => belt(P, l, h - 0.42);
   house(P, { ...ST, x: X(P, -1488.6), z: Z(P, -6553), turn: PI / 4, w, d: w, h, y: NAVE_Y,
     // its doors to the cars, on the wall that looks southwest
-    W: { win: glass(tri), door: [pair(c, 'Canyon Bell Church', 'church', 0.7, w - 0.7, 19.2, { high: 3.9 })], more(l) { top(l); P.sign('cbname', c, 3.42, 0.06, 6.2, 0.58, P.painted([['CANYON BELL CHURCH', 'jos']], BG, FG, {}), { edge: 0x3e2018 }); landing(P, c, 2.4, 0.8); shade(P, c - 3.4, c + 3.4, 0, 2.8, 2.78, WOOD); for (const s of [-1, 1]) P.lantern(c + s * 1.75, 2.3); } },
+    W: { win: glass(tri), door: [pair(c, 'Canyon Bell Church', 'church', 0.7, w - 0.7, 19.2, { high: 3.9 })], more(l) { top(l); brow(P, c, 6.2, 0.58, 2.8, 2.78, (y, z) => P.sign('cbname', c, y, z, 6.2, 0.58, P.painted([['CANYON BELL CHURCH', 'jos']], BG, FG, {}), { edge: 0x3e2018 })); landing(P, c, 2.4, 0.8); shade(P, c - 3.4, c + 3.4, 0, 2.8, 2.78, WOOD); for (const s of [-1, 1]) P.lantern(c + s * 1.75, 2.3); } },
     S: { win: glass([3, 5, 7, 9]), more: top }, E: { win: glass([5, 7, c, w - 7, w - 5]), more: top }, N: { win: glass([5, 7, 13.4, 15.4]), more: top } }, () => { roof(P, -c, c, -c, c, h, { type: 'hip', rise: 4.3, over: 1.1 }); P.at(0, h + 4.5, 0, -PI / 4, () => { P.lathe(0, -0.3, 0, [[0.5, 0], [0.5, 0.3], [0.3, 0.4], [0.12, 0.5]], 0x6e7f74, { rough: 0.5, metal: 0.6, rust: 0.25, seg: 12 }); P.rod([0, 0, 0], [0, 2.5, 0], 0.035, 0x2c2824, { rough: 0.5, metal: 0.6, rust: 0.3 }); P.rod([-0.6, 1.75, 0], [0.6, 1.75, 0], 0.035, 0x2c2824, { rough: 0.5, metal: 0.6, rust: 0.3 }); }); });
   // the bell's wall at the corner toward the road: plaster, a stepped top capped with tile, an arch with the bell, a niche below it with a bench
   P.at(X(P, -1488.4), NAVE_Y, Z(P, -6536.5), 0, () => { const g = P.gy(0, 1.6), q = 4.15, W = 0.5; P.box(-q, q, g - 0.4, 3.9, -W, 0, WHITE, { mat: 'k:stucco', skip: 'y-' }); P.box(-q - 0.05, q + 0.05, g - 0.4, 0.5, -W - 0.05, 0.07, STONE, { mat: 'k:stone', skip: 'y-' }); for (const s of [-1, 1]) { P.box(s < 0 ? -2.5 : 1.0, s < 0 ? -1.0 : 2.5, 3.9, 6.3, -W, 0, WHITE, { mat: 'k:stucco' }); for (const [a, b, y] of [[2.5, q, 3.9]]) { P.box(s > 0 ? a : -b - 0.12, s > 0 ? b + 0.12 : -a, y, y + 0.14, -W - 0.12, 0.12, CLAYS[1], { mat: 'k:clay' }); } }
