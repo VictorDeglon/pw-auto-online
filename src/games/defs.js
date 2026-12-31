@@ -242,3 +242,5 @@ var GAME_DEFS = (function () {
 })();
 // END SHARED
 export const DEFS = GAME_DEFS;
+// The garages' own ground, as polygons: the hall behind the doors and the drive before them. Nothing wild grows there (src/world/towns/north.js hands them to the map with its own).
+export const garageGround = () => DEFS.GARAGES.map(G => { const s = Math.sin(G.face), c = Math.cos(G.face), W = Math.max(26, G.bays.length * 9.5 + 8) / 2 + 0.4, at = (x, z) => [G.x + x * c + z * s, G.z - x * s + z * c]; return [...at(-W, 9), ...at(W, 9), ...at(W, -23), ...at(-W, -23)]; });
