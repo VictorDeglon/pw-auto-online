@@ -55,6 +55,10 @@ export const CARPARKS = [...NIGHT_LOTS, ...HILL_LOTS, ...ELE_LOTS, ...OAK_LOTS, 
   [-245, -196, -150, -196, -140, -188, -137, -172, -137, -158, -147, -152, -158, -157, -168, -172, -216, -172, -216, -126, -246, -126], [-38, -168, -22, -168, -22, -124, -40, -124], [-166, -358, -156, -358, -156, -322, -146, -318, -148, -296, -158, -296, -164, -318], [-202, -352, -182, -352, -182, -323, -202, -323]];
 // The strips between a row's walk and the first asphalt the map has before it (fire lanes, loading): paved too, but nobody parks there.
 export const APRONS = [...NIGHT_APRONS, ...HILL_APRONS, ...PARISH_APRONS, ...MID_APRONS, ...ELE_APRONS, ...OAK_APRONS, ...COT_APRONS, ...LARK_APRONS, ...RIDGE_APRONS, ...CANDLE_APRONS, ...ENGIN_APRONS, ...QUAIL_APRONS, ...FAN_APRONS, ...HARE_APRONS, ...MEAD_APRONS, ...POM_APRONS, ...TRADE_APRONS, ...BELL_APRONS,
+  // a bite out of the shared outline of the car park at the city line, paved like the rest on the aerial
+  [-2383.6, 2871.6, -2367, 2867.6, -2361.6, 2864.6, -2355.6, 2883.8, -2362, 2881, -2378.8, 2886.4],
+  // round the car wash at Twin Peaks and the parkway: where cars wait, under the vacuums, between the two buildings, the way out in the east
+  [-2484.6, -2134, -2461.4, -2134, -2461.4, -2083.6, -2484.6, -2083.6], [-2461.4, -2113.4, -2439.6, -2113.4, -2439.6, -2109.8, -2461.4, -2109.8], [-2439.6, -2130, -2428.6, -2130, -2428.6, -2098, -2433, -2092.5, -2439.6, -2092.5],
   [-362, 532.6, -341.8, 532.6, -341.8, 536.15, -362, 536.15], // the creekside court's front, up to its curb
   [-408.6, 553.2, -400.4, 551.6, -393.3, 550.4, -384.6, 549.9, -375.2, 549.6, -364.5, 548.6, -360.2, 548, -361.6, 542.4, -385, 541.9, -393.4, 545.4, -400.5, 546.6], // the food court's forecourt, out to the bays
   [-2424.6, 918.4, -2419.1, 918.4, -2419.1, 938.6, -2424.6, 938.6], // the alley beside the pawn shop's row
