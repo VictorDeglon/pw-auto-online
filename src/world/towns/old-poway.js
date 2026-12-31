@@ -38,6 +38,7 @@ import { beds } from './old-poway/beds.js';
 import { atLibrary, atCityHall, atSheriff, atFire } from './old-poway/people.js';
 import { west, westB, westLot, yard, station, teller, village, town, star, bucks, auto } from './old-poway/roadside.js';
 import { motorWorks, cottages } from './old-poway/midnorth.js'; import { fellowship, chapel, cornerHall } from './old-poway/midchurch.js'; import * as SIDE from './old-poway/sidechurch.js'; import * as WEND from './old-poway/roadwest.js'; import * as WMID from './old-poway/roadmid.js'; import * as BEND from './old-poway/roadbend.js'; import * as VILL from './old-poway/roadvillage.js'; import * as CORE from './old-poway/roadcore.js'; import * as EAST from './old-poway/roadeast.js'; import * as END from './old-poway/roadend.js'; import * as CREEK from './old-poway/roadcreek.js'; import * as NORTH from './old-poway/roadnorth.js';
+import { wells, hasWells } from './old-poway/treewell.js';
 import { skip, look, plan, plants, CLEAR, STAND, LOTS, oldTown, SPOTS, wider } from './old-poway/rules.js';
 import { field, totLot, dogPark, southWalks } from './old-poway/ballparks.js';
 import { playground, picnic, hoops, parkWalks, parkWells } from './old-poway/parkgrounds.js';
@@ -51,7 +52,7 @@ import { houseTown } from './tracts.js';
 import * as MAIN from './city/old-poway.js'; // the old main streets of La Mesa, Lemon Grove, El Cajon and Lakeside, built from the same kit
 let HUB = {}; import('./index.js').then(m => HUB = m); /* (it imports this file: asked for later, or neither could be loaded first) */ const dug = () => preview() || !!HUB.townDug; // the game can go down into ground of a town's own (its `dug`): without that a bowl would lie buried under the lawn
 const rooms = (P, C, L) => { for (const r of L) threshold(P, r); insides(C, L); }; // public rooms to walk into, and what feet leave before their doors
-const place = (id, x, z, r, fn, near, main, rooms) => ({ id, x, z, r, near: r + 25, build: C => raise(C, id, [fn].flat(), { near, main, rooms }) });
+const place = (id, x, z, r, fn, near, main, rooms) => ({ id, x, z, r, near: r + 25, build: C => raise(C, id, hasWells(id) ? [...[fn].flat(), P => wells(P, id)] : [fn].flat(), { near, main, rooms }) });
 const PLACES = [{ id: 'depot', x: -126.2, z: -1074.7, r: 260, near: 330, build: C => raise(C, 'depot', [P => depot(P, 0, 0)], {}) },
     { id: 'barn', x: -132.5, z: -1178, r: 300, near: 360, build: C => raise(C, 'barn', [barn], { near: 60 }) },
     { id: 'loop', x: -185, z: -1128, r: 240, near: 300, build: C => raise(C, 'loop', [loop], { near: 125, main: 400 }) },
