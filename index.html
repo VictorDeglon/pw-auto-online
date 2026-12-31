@@ -2234,6 +2234,8 @@ function densify(p, step) {
   return out;
 }
 // textured ribbon on the terrain. uvs: u across (0..1 => width/6 tiles), v along in metres/6
+// where a curbed street narrows, the asphalt's own edge stays a hand's width under the gutter: right on the curb's line some points came out over it, up on the walk, and the asphalt climbed over the gutter
+const tucked = (T, s, o) => { const i = inset(T, s, o); return T.pan && i !== o && Math.abs(o) > T.w2 - 0.01 ? i - Math.sign(o) * 0.25 : i; };
 function* ribbonSteps(gb, p, width, off, lift, col, texW, mid, u0 = 0, hw = 0) { // hw: half the asphalt's width, for the road's own strips (src/world/asphalt.js seams). mid: the texture's u is metres / texW from the street's middle (the asphalt's seams and cracks go by it), not from the strip's edge
   const n = p.length / 2; if (n < 2) return;
   const L = [], R = []; let along = 0; const V = [];
@@ -2246,7 +2248,7 @@ function* ribbonSteps(gb, p, width, off, lift, col, texW, mid, u0 = 0, hw = 0) {
     let sc = 1;
     if (i > 0 && i < n - 1) { const dx = p[i * 2] - p[i * 2 - 2], dz = p[i * 2 + 1] - p[i * 2 - 1], l = Math.hypot(dx, dz) || 1; sc = 1 / Math.max(0.5, (-tz) * (-dz / l) + tx * (dx / l)); }
     const nx = -tz, nz = tx;
-    const T = p.tp, sT = (p.s0 || 0) + along, o1 = (T ? inset(T, sT, off + width / 2) : off + width / 2) * sc, o2 = (T ? inset(T, sT, off - width / 2) : off - width / 2) * sc; // (tp: where the street eases into a narrower piece of itself, src/world/lanes.js)
+    const T = p.tp, sT = (p.s0 || 0) + along, o1 = (T ? tucked(T, sT, off + width / 2) : off + width / 2) * sc, o2 = (T ? tucked(T, sT, off - width / 2) : off - width / 2) * sc; // (tp: where the street eases into a narrower piece of itself, src/world/lanes.js)
     L.push(p[i * 2] + nx * o1, p[i * 2 + 1] + nz * o1); R.push(p[i * 2] + nx * o2, p[i * 2 + 1] + nz * o2); V.push(((mid && p.s0 || 0) + along) / (texW || 6));
   }
   const ul = mid ? (off + width / 2) / (texW || 6) : u0, uw = mid ? (off - width / 2) / (texW || 6) : u0 + width / (texW || 6), from = gb.p.length / 3;
@@ -4603,11 +4605,12 @@ function* paveRoadSteps(t, w, p, rd) {
   const ends2 = (a0, a1) => [...(a0 ? [[-1, a0]] : []), ...(a1 ? [[Lp - a1, Lp + 1]] : [])];
   const DK = ri >= 0 && RS.spans && RS.spans[ri] ? RS.spans[ri].map(v => [v[0] - 1, v[1] + 1]) : []; // a bridge's deck: no walk, curb, strip or shoulder (src/world/bridges.js: its barriers)
   const sideP = (sg, line = p) => piecesOf(line, [...(J ? J[sg > 0 ? '1' : '-1'] : []), ...ends2(...[c0, c1].map((c, k) => c && ends[k].side ? ends[k].side[sg] : c)), ...DK]);
+  if (p.tp) p.tp.pan = t >= 1 && t <= 5 && curb && w >= 4;
   if (t >= 1 && t <= 5 && curb) for (const sg of [1, -1]) {
     const M = ri >= 0 && RS.withMouths, pk = M ? sideP(sg, RS.withMouths(ri, p, sg)) : sideP(sg), pb = M ? sideP(sg, RS.withMouths(ri, p, sg, true)) : pk; // (points where the walk comes down to each drive)
     for (const q of pb) { yield* apron(ch, q, sg * (w / 2 + sw - 0.05), sg, ri, RS); yield; } // the graded ground behind the walk, up to walk height
     for (const q of pk) {
-      yield* walkRound().edgeSteps(ch.side, q, w / 2, sw, sg, w >= 6); yield;
+      yield* walkRound().edgeSteps(ch.side, q, w / 2, sw, sg, w >= 4); yield; // (the gutter is poured with the curb: only a lane has none)
     }
   }
   // no curb: the graded ground from under the asphalt's edge out to the land, so the road and its shoulder stand on
