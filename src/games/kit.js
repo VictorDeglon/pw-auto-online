@@ -119,7 +119,7 @@ export function textSign(text, { w = 4, h = 1.6, bg = '#f3ede1', fg = '#13161c',
 // ---------------------------------------------------------------- tyre tracks
 // Dark marks under the rear wheels of cars on dirt, gone after `life` seconds: one dynamic mesh, a ring of quads.
 // Each vertex carries the time it was laid; the shader fades it out.
-export function createTracks(group, { max = 6000, life = 15, width = 0.32, color = 0x2a2016, opacity = 0.55 } = {}) {
+export function createTracks(group, { max = 6000, life = 15, width = 0.15, color = 0x2a2016, opacity = 0.62 } = {}) {
   const { THREE } = ctx, pos = new Float32Array(max * 4 * 3), born = new Float32Array(max * 4), idx = new Uint32Array(max * 6);
   for (let i = 0; i < max; i++) { const a = i * 4; idx.set([a, a + 1, a + 2, a, a + 2, a + 3], i * 6); }
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage));
@@ -129,8 +129,12 @@ export function createTracks(group, { max = 6000, life = 15, width = 0.32, color
   const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, fog: true }); // double-sided: the quad's winding follows the way the car was going
   mat.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, U);
-    sh.vertexShader = 'attribute float born;\nuniform float uNow;\nvarying float vFade;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\n vFade = clamp(1.0 - (uNow - born) / ${LIFE}, 0.0, 1.0);`);
-    sh.fragmentShader = 'varying float vFade;\n' + sh.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>\n gl_FragColor.a *= vFade;');
+    sh.vertexShader = 'attribute float born;\nuniform float uNow;\nvarying float vFade, vAcr;\nvarying vec2 vGr;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\n vFade = clamp(1.0 - (uNow - born) / ${LIFE}, 0.0, 1.0); int vi = gl_VertexID & 3; vAcr = vi == 0 || vi == 3 ? 1.0 : -1.0; vGr = position.xz;`);
+    sh.fragmentShader = `varying float vFade, vAcr; varying vec2 vGr;
+float th(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); } float tn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(th(i), th(i + vec2(1, 0)), f.x), mix(th(i + vec2(0, 1)), th(i + 1.0), f.x), f.y); }
+` + sh.fragmentShader.replace('#include <dithering_fragment>', `#include <dithering_fragment>
+ { float e = abs(vAcr), n = tn(vGr * 2.3) * 0.6 + tn(vGr * 9.0) * 0.4, w = fwidth(vAcr); // soft at its edges, pressed deeper there than in the middle, broken where the ground is hard
+ gl_FragColor.a *= vFade * smoothstep(1.0, 0.62 - 0.25 * n, e) * (0.62 + 0.38 * smoothstep(0.15, 0.6, e)) * (0.45 + 0.75 * smoothstep(0.28, 0.62, n)) * mix(0.82 + 0.18 * step(0.0, sin(vAcr * 11.0)), 0.91, smoothstep(0.1, 0.4, w)); }`);
   };
   const mesh = new THREE.Mesh(geo, mat); mesh.frustumCulled = false; mesh.renderOrder = 1; group.add(mesh);
   let head = 0, dirty0 = max, dirty1 = -1, now = 0;
@@ -141,7 +145,7 @@ export function createTracks(group, { max = 6000, life = 15, width = 0.32, color
     if (!L || now - L.t > 0.25) { wheels.set(key, { x, y, z, t: now }); return; }
     const dx = x - L.x, dz = z - L.z, d = Math.hypot(dx, dz); if (d < 0.6) return;
     if (d > 6) { wheels.set(key, { x, y, z, t: now }); return; }
-    const nx = -dz / d * width, nz = dx / d * width, i = head, a = i * 12;
+    const nx = -dz / d * width * 1.2, nz = dx / d * width * 1.2, i = head, a = i * 12;
     pos.set([L.x + nx, L.y + 0.04, L.z + nz, L.x - nx, L.y + 0.04, L.z - nz, x - nx, y + 0.04, z - nz, x + nx, y + 0.04, z + nz], a);
     born.fill(now, i * 4, i * 4 + 4);
     dirty0 = Math.min(dirty0, i); dirty1 = Math.max(dirty1, i);
