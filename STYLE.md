@@ -106,7 +106,7 @@ Real Poway, at real scale, in sun-baked colour. Nothing toy-like, nothing plasti
   - in the towns round Poway the eight nearest lamps are real lights on the buildings (`src/world/towns/ring/lamplight.js`): plaster shows its trowel marks
     and tile its joints under them, moon or no moon. Light painted on is added to a surface, never multiplied with it: five times nothing is dark
 - **Everything has been used** (`src/patina.js`; indoors `src/world/roommat.js`): no surface is one flat colour. Every material carries a layer
-  scanned from real ones: fine grain, hairline scratches, dust with lint in it, finger marks, what rain has run down. How much depends on what it is:
+  scanned from real ones: fine grain, hairline scratches, dust with lint in it, finger marks, what rain has run down, and soil splashed a hand or two up whatever stands in the street. How much depends on what it is:
   brushed steel shows its lines, car paint only hairlines when the sun is near them, galvanised poles their streaks, rubber and stone almost nothing
   but grain. Dust lies on what faces up, scratches change the shine more than the colour, and none of it can be read as a pattern from two metres
   - rain wets it: a film on what faces up, beads on upright metal and glass, dark soaked patches on plaster, wood and concrete
