@@ -167,3 +167,8 @@ float th(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.
   }
   return { mesh, mark, car, update, clear: () => { born.fill(-1e6); geo.attributes.born.needsUpdate = true; wheels.clear(); } };
 }
+
+// dust behind a wheel on dry ground: many thin puffs, low, left hanging and drifting after the car. as: m/s
+export function kickDust(sm, x, y, z, fx, fz, as, dt) {
+  const r = (a, b) => a + Math.random() * (b - a); for (let m = Math.min(3, dt * Math.min(48, as * 1.6) + Math.random()) | 0; m > 0; m--) { const q = r(0.85, 1.15); sm.emit(x + r(-0.5, 0.5), y + 0.15, z + r(-0.5, 0.5), -fx * as * 0.12 + r(-0.8, 0.8), r(0.35, 1.25), -fz * as * 0.12 + r(-0.8, 0.8), r(0.9, 1.7), r(1.6, 3.4), 0.47 * q, 0.37 * q, 0.245 * q, r(2.2, 3.8), 0.04); }
+}

@@ -10,7 +10,7 @@
 // (a few hundredths), where a touchdown point doesn't.
 import { ctx } from '../ctx.js';
 import { DEFS } from './defs.js';
-import { canvasTex, woodTex, concreteTex, instanced, baseBox, rectPoly, wallPoly, createScreen, screenStand, textSign, createTracks, speckle, rng } from './kit.js';
+import { canvasTex, woodTex, concreteTex, instanced, baseBox, rectPoly, wallPoly, createScreen, screenStand, textSign, createTracks, speckle, rng, kickDust } from './kit.js';
 import { buildTunnels, flatGround, groundMat, horizon, fence, arrival } from './base.js';
 import { landMask, landMaterial } from './land.js';
 import { createCrowd, standSeats, CHEER } from './crowd.js';
@@ -150,7 +150,7 @@ export function createFlight(api) {
     update(dt) {
       t += dt; tracks.update(t); crowd.update(dt); crowd2.update(dt); HUD.update(dt);
       // tyre tracks: every car on the dirt here (yours and the others')
-      for (const c of api.cars()) if (!c.air && c.speed > 1.5 && onDirt(c.x - o[0], c.z - o[1])) tracks.car(c.id, c.x - o[0], c.y, c.z - o[1], c.rot, c.W, c.L); // grass doesn't take tracks
+      for (const c of api.cars()) if (!c.air && c.speed > 1.5 && onDirt(c.x - o[0], c.z - o[1])) { tracks.car(c.id, c.x - o[0], c.y, c.z - o[1], c.rot, c.W, c.L); const sm = ctx.smoke, e = ctx.camera && ctx.camera.position; if (sm && sm.emit && c.speed > 4 && e && (c.x - e.x) ** 2 + (c.z - e.z) ** 2 < 140 * 140) { const fx = Math.sin(c.rot), fz = Math.cos(c.rot), r = (Math.random() < 0.5 ? 1 : -1) * c.W * 0.42; kickDust(sm, c.x - fx * c.L * 0.33 + fz * r, c.y, c.z - fz * c.L * 0.33 - fx * r, fx, fz, c.speed, dt); } } // grass doesn't take tracks
       // your flight, live: how far past the lip and how long up
       const v = ctx.player.inCar, lx = v ? v.pos.x - o[0] : -1e9;
       if (v && v.air && lx > LIP - 2 && !lastAir) est = { t0: t, z: v.pos.z - o[1] };

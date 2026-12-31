@@ -7,7 +7,7 @@
 // where your car crossed the line). The boards keep each driver's best time per course.
 import { ctx } from '../ctx.js';
 import { DEFS } from './defs.js';
-import { canvasTex, concreteTex, instanced, baseBox, rectPoly, wallPoly, createScreen, screenStand, textSign, createTracks } from './kit.js';
+import { canvasTex, concreteTex, instanced, baseBox, rectPoly, wallPoly, createScreen, screenStand, textSign, createTracks, kickDust } from './kit.js';
 import { buildTunnels, flatGround, gridGround, groundMat, horizon, fence, arrival } from './base.js';
 import { createCrowd, standSeats, CHEER } from './crowd.js';
 import { HUD, lapTime } from './hud.js';
@@ -25,6 +25,7 @@ export function createRace(api) {
   const { THREE } = ctx, id = api.id, A = DEFS.ARENAS[id], S = DEFS.courseOf(id), o = A.o, hw = S.hw, n = S.n;
   const group = new THREE.Group(); group.position.set(o[0], 0, o[1]);
   const gnd = (x, z) => DEFS.groundLocal(id, x, z);
+  const inTun = (x, z) => [[A.in, -1, DEFS.TUN.inLen], [A.out, 1, DEFS.TUN.outLen]].some(([t, k, l]) => { const dx = Math.sin(t[2]), dz = Math.cos(t[2]), u = k * ((x - t[0]) * dx + (z - t[1]) * dz), w = (x - t[0]) * dz - (z - t[1]) * dx; return u > -2 && u < l && Math.abs(w) < DEFS.TUN.hw + 1; }), top = (x, z) => inTun(x, z) ? 0 : gnd(x, z); // the land over the tunnels, not their floor
   const pad = [(A.in[0] + A.out[0]) / 2 + 60, (A.in[1] + A.out[1]) / 2]; // the paddock: in front of the tunnels
   const P = i => [S.s[i * 2], S.s[i * 2 + 1]], Tn = i => DEFS.tangent(S, i, S.closed);
 
@@ -32,7 +33,12 @@ export function createRace(api) {
   const holes = buildTunnels(group, A, id === 'race0' ? '#3df2ff' : id === 'race1' ? '#7dff6a' : '#ff5d3d');
   const b = A.bounds, K = ctx.setKit, T = K && K.T && K.T.asphalt ? K.T : null; // (its scans; without them, plain colours)
   horizon(group, (b[0] + b[2]) / 2, (b[1] + b[3]) / 2, 1900, id === 'race1' ? { brush: '#54492f', grass: '#b08f58', seed: 7, h0: 70, h1: 300 } : { seed: id === 'race2' ? 23 : 11, h0: 40, h1: 210 });
-  { const pa = new THREE.Mesh(new THREE.PlaneGeometry(220, 130).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: concreteTex([16, 10], '#a29d93'), roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -1 })); pa.position.set(pad[0] - 40, 0.02, pad[1]); pa.receiveShadow = true; group.add(pa); }
+  const px = pad[0] - 40, padGeo = (() => { const sh = new THREE.Shape([[-110, 65], [110, 65], [110, -65], [-110, -65]].map(([x, z]) => new THREE.Vector2(px + x, -(pad[1] + z)))); for (const h of holes) sh.holes.push(new THREE.Path(h.map(([x, z]) => new THREE.Vector2(x, -z)))); return new THREE.ShapeGeometry(sh).rotateX(-Math.PI / 2); })(); // (open where the tunnels come up)
+  const padMat = K && K.T && K.T.concrete ? new THREE.MeshStandardMaterial({ map: K.T.concrete.c, normalMap: K.T.concrete.n, color: 0xe6e0d4, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -1 }) : new THREE.MeshStandardMaterial({ color: 0xa29d93, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -1 }); { const q = padGeo.attributes.position, u = padGeo.attributes.uv; for (let i = 0; i < q.count; i++) u.setXY(i, q.getX(i) / 3.6, q.getZ(i) / 3.6); }
+  { const j = []; for (let i = -17; i <= 17; i++) j.push({ x: px + i * 6.2, y: 0.026, z: pad[1], sx: 0.035, sz: 129.6 }); for (let i = -10; i <= 10; i++) j.push({ x: px, y: 0.026, z: pad[1] + i * 6.2, sx: 219.6, sz: 0.035 }); // the slabs' joints, tar in them; none over the tunnels
+    const cutJ = j.flatMap(q => { const long = q.sx > 1 ? 'x' : 'z', out = [], L = long === 'x' ? q.sx : q.sz, m = Math.round(L / 3.1); for (let k = 0; k < m; k++) { const x = long === 'x' ? q.x - L / 2 + (k + 0.5) * L / m : q.x, z = long === 'z' ? q.z - L / 2 + (k + 0.5) * L / m : q.z; if (inTun(x, z)) continue; const e = out[out.length - 1], c = long === 'x' ? x : z; if (e && c - e[1] < L / m * 1.5) e[1] = c; else out.push([c, c]); } return out.map(([a, b]) => { const l = b - a + L / m, c = (a + b) / 2; return long === 'x' ? { ...q, x: c, sx: l } : { ...q, z: c, sz: l }; }); });
+    group.add(instanced(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x2b2824, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), cutJ, { cast: false })); }
+  { const pa = new THREE.Mesh(padGeo, padMat); pa.position.y = 0.02; pa.receiveShadow = true; group.add(pa); }
 
   const N = S.closed ? n + 1 : n, side = (i, off) => { const k = i % n, [x, z] = P(k), t = Tn(k); return [x + t[1] * off, z - t[0] * off]; }; // +off: left of the direction of travel
   const curv = i => { const a = Tn((i - 3 + n) % n), c = Tn((i + 3) % n); return Math.abs(a[0] * c[1] - a[1] * c[0]); };
@@ -41,11 +47,13 @@ export function createRace(api) {
   // ---- the road itself, layer on layer (tarmac.js), by the line the cars take and how fast they go there; the land round it (land.js)
   const line = racingLine(S, hw - 1.7), tar = createTarmac({ id, S, hw, gnd, group, T, line, V: paceOf(S, line), open: (i, s) => towardPad(i, s), dirt: id === 'race1' ? 0.95 : id === 'race2' ? 0.35 : 0.6, gravel: id !== 'race2', ...(id === 'race2' ? { kerbs: [0x24508c, 0xe9e5da], paint: 0x24508c } : {}) });
   for (const s of [-1, 1]) for (let i = 2; i < N; i += 2) { if (towardPad(i, s) || towardPad(i - 1, s) || towardPad(i - 2, s)) continue; const a = side(i - 2, s * tar.wallAt(i - 2, -s)), c = side(i, s * tar.wallAt(i, -s)); wallPoly(o[0] + a[0], o[1] + a[1], o[0] + c[0], o[1] + c[1], 0.6, -20, (gnd(a[0], a[1]) + gnd(c[0], c[1])) / 2 + 1.1); }
+  for (const E of tar.ends) for (const w of E.walls) wallPoly(o[0] + w[0], o[1] + w[1], o[0] + w[2], o[1] + w[3], 0.6, -20, (gnd(w[0], w[1]) + gnd(w[2], w[3])) / 2 + 1.1);
   let mask = null; { const g = S.gates[0], ry = Math.atan2(-g[3], g[2]), at = (x, z) => [g[0] + g[2] * x - g[3] * z, g[1] + g[3] * x + g[2] * z], pl = S.pit, mid = (pl.a + pl.b) / 2, half = (pl.b - pl.a) / 2, w0 = hw + 1.6, w1 = pl.lat - DEFS.PIT_HW - 0.6; // the pits' side of the start
-    mask = landMask({ S, hw, b, trap: (i, sd) => id === 'race2' || tar.out(i) !== -sd ? 0 : Math.max(0, Math.min(1, (tar.bend[i] - 0.3) / 0.25)), bare: [[pad[0] - 40, pad[1], 114, 69, 0, 16, 1], [...at(mid, pl.lat + 12), half + 6, 13, ry, 14, 1], ...DEFS.TUN ? [[A.in[0], A.in[1], 14, 30, A.in[2], 12, 0.9], [A.out[0], A.out[1], 14, 30, A.out[2], 12, 0.9]] : []], green: S.closed ? [[...at(mid, (w0 + w1) / 2), half + 4, (w1 - w0) / 2, ry, 1.5, 1]] : [] });
+    mask = landMask({ S, hw, b, ends: tar.ends, trap: (i, sd) => id === 'race2' || tar.out(i) !== -sd ? 0 : Math.max(0, Math.min(1, (tar.bend[i] - 0.3) / 0.25)), bare: [[pad[0] - 40, pad[1], 114, 69, 0, 16, 1], [...at(mid, pl.lat + 12), half + 6, 13, ry, 14, 1], ...DEFS.TUN ? [[A.in[0], A.in[1], 14, 30, A.in[2], 12, 0.9], [A.out[0], A.out[1], 14, 30, A.out[2], 12, 0.9]] : []], green: S.closed ? [[...at(mid, (w0 + w1) / 2), half + 4, (w1 - w0) / 2, ry, 1.5, 1]] : [] });
     const R = [b[0] - 500, b[1] - 500, b[2] + 500, b[3] + 500], land = o2 => T ? landMaterial(T, mask, { seed: id.charCodeAt(4) * 31 % 97, ...o2 }) : groundMat('#9a8559', ['#8a7648', '#ac9a6a', '#7b6b40', '#b8a878'], 10, id.charCodeAt(4));
-    if (A.ground === 'hills') { gridGround(group, [b[0] - 300, b[1] - 300, b[2] + 300, b[3] + 300], 12, gnd, holes, land(T ? { cut: 12.5 } : {}), 10); // the hills' grid is coarse: beside the road a strip lies exactly where the wheels run, its far edge tucked under
-      if (T) for (const s of [-1, 1]) { const q = new THREE.Mesh(ribbonGeo({ S, gnd, cols: [-0.4, 1.4, WALL, 7.5, 11, 14, 15].map((u, i) => [s * (hw + u), i === 6 ? -0.5 : 0]) }), land({ strip: true })); q.receiveShadow = true; group.add(q); } }
+    if (A.ground === 'hills') { gridGround(group, [b[0] - 300, b[1] - 300, b[2] + 300, b[3] + 300], 12, top, holes, land(T ? { cut: 12.5 } : {}), 10); // the hills' grid is coarse: beside the road a strip lies exactly where the wheels run, its far edge tucked under
+      if (T) { const lm = land({ strip: true }); for (const E of [S, ...tar.ends]) for (const s of [-1, 1]) { const q = new THREE.Mesh(ribbonGeo({ S: E, gnd, cols: [-0.4, 1.4, WALL, 7.5, 11, 14, 15].map((u, i) => [s * (E.hw + u), i === 6 ? -0.5 : 0]) }), lm); q.receiveShadow = true; group.add(q); }
+        for (const E of tar.ends.land || []) { const q = new THREE.Mesh(ribbonGeo({ S: E, gnd, cols: E.land.map(u => [u, -0.01]) }), lm); q.receiveShadow = true; group.add(q); } } }
     else flatGround(group, R, holes, land({}), 10); }
   // ---- start/finish: a chequered line, a gantry with five lights, the grid boxes
   const g0 = S.gates[0], ry0 = Math.atan2(g0[2], g0[3]), y0 = gnd(g0[0], g0[1]);
@@ -100,11 +108,12 @@ export function createRace(api) {
 
   // ---- asphalt lookup for the car physics (grid of samples)
   const cells = new Map(), CELL = 24, ck = (x, z) => Math.floor(x / CELL) * 100000 + Math.floor(z / CELL);
-  for (let i = 0; i < n; i++) { const [x, z] = P(i), k = ck(x, z); (cells.get(k) || cells.set(k, []).get(k)).push(i); }
+  const pts = []; for (const E of [S, ...tar.ends]) for (let i = 0; i < E.n; i++) pts.push([E.s[i * 2], E.s[i * 2 + 1], (E.hw + 1.2) ** 2]);
+  pts.forEach((p, i) => { const k = ck(p[0], p[1]); (cells.get(k) || cells.set(k, []).get(k)).push(i); });
   function onRoad(x, z) {
     if (Math.abs(x - (pad[0] - 40)) < 110 && Math.abs(z - pad[1]) < 65) return true; // the paddock's concrete
     const gx = Math.floor(x / CELL), gz = Math.floor(z / CELL);
-    for (let a = -1; a <= 1; a++) for (let c = -1; c <= 1; c++) for (const i of cells.get((gx + a) * 100000 + gz + c) || []) { const [px, pz] = P(i); if ((px - x) ** 2 + (pz - z) ** 2 < (hw + 1.2) ** 2) return true; }
+    for (let a = -1; a <= 1; a++) for (let c = -1; c <= 1; c++) for (const i of cells.get((gx + a) * 100000 + gz + c) || []) { const p = pts[i]; if ((p[0] - x) ** 2 + (p[1] - z) ** 2 < p[2]) return true; }
     return false;
   }
 
@@ -122,7 +131,7 @@ export function createRace(api) {
       else if (!paved && as > 4) ruts.car(key + 'd', x, y(-L * 0.33) + 0.01, z, v.rotY, W, L);
       if (!sm) continue; const r = (Math.random() < 0.5 ? 1 : -1) * W * 0.42, ex = v.pos.x - fx * L * 0.33 + fz * r, ez = v.pos.z - fz * L * 0.33 - fx * r, ey = v.pos.y;
       if (paved && v.skid && k > 0.35 && Math.random() < dt * 26 * k) sm.emit(ex, ey + 0.25, ez, Math.random() - 0.5, 0.4 + Math.random() * 0.7, Math.random() - 0.5, 0.8, 1.7, 0.84, 0.84, 0.84, 2); // tyre smoke
-      else if (!paved && Math.random() < dt * Math.min(22, as * 0.7)) sm.emit(ex, ey + 0.2, ez, -fx * as * 0.1 + Math.random() - 0.5, 0.5 + Math.random() * 0.8, -fz * as * 0.1 + Math.random() - 0.5, 1.2, 2.8, 0.7, 0.58, 0.42, 2.6, 0.05); // dust
+      else if (!paved) kickDust(sm, ex, ey, ez, fx, fz, as, dt); // dust
     }
   }
   // ---- the race, as this game sees it

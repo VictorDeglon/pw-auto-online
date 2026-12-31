@@ -18,10 +18,10 @@ float lum(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
 export const CLUMP = (x, z) => Math.sin(x * 0.021 + 1.3) * Math.cos(z * 0.017 - 0.7) + Math.sin(x * 0.047 - z * 0.039) * 0.6; // where the brush stands together (the ground under it is darker: the same sum in landMaterial)
 export const NEAR = -4, FAR = 28; // metres from the road's edge the mask can tell apart
 
-export function landMask({ S, hw, b, trap = () => 0, bare = [], green = [] }) {
-  const { THREE } = ctx, m = 60, x0 = b[0] - m, z0 = b[1] - m, w = b[2] - b[0] + m * 2, h = b[3] - b[1] + m * 2, px = Math.max(1, Math.max(w, h) / 1024), nx = Math.ceil(w / px), nz = Math.ceil(h / px), D = new Uint8Array(nx * nz * 4), n = S.n;
+export function landMask({ S, hw, b, trap = () => 0, bare = [], green = [], ends = [] }) { // ends: what is paved before the start and past the finish (tarmac.js)
+  const { THREE } = ctx, m = 60, x0 = b[0] - m, z0 = b[1] - m, w = b[2] - b[0] + m * 2, h = b[3] - b[1] + m * 2, px = Math.max(1, Math.max(w, h) / 1024), nx = Math.ceil(w / px), nz = Math.ceil(h / px), D = new Uint8Array(nx * nz * 4);
   for (let i = 0; i < nx * nz; i++) D[i * 4] = 255;
-  const reach = hw + FAR, segs = S.closed ? n : n - 1;
+  const course = (S, hw, trap) => { const n = S.n, reach = hw + FAR, segs = S.closed ? n : n - 1;
   for (let i = 0; i < segs; i++) {
     const j = (i + 1) % n, ax = S.s[i * 2], az = S.s[i * 2 + 1], ex = S.s[j * 2] - ax, ez = S.s[j * 2 + 1] - az, l2 = ex * ex + ez * ez, L = Math.sqrt(l2), tl = trap(i, 1), tr = trap(i, -1);
     const i0 = Math.max(0, Math.floor((Math.min(ax, ax + ex) - reach - x0) / px)), i1 = Math.min(nx - 1, Math.ceil((Math.max(ax, ax + ex) + reach - x0) / px)), k0 = Math.max(0, Math.floor((Math.min(az, az + ez) - reach - z0) / px)), k1 = Math.min(nz - 1, Math.ceil((Math.max(az, az + ez) + reach - z0) / px));
@@ -29,7 +29,8 @@ export function landMask({ S, hw, b, trap = () => 0, bare = [], green = [] }) {
       const x = x0 + (q + 0.5) * px - ax, z = z0 + (k + 0.5) * px - az, t = Math.max(0, Math.min(1, (x * ex + z * ez) / l2)), d = Math.hypot(x - ex * t, z - ez * t) - hw; if (d > FAR) continue; const o = (k * nx + q) * 4, v = Math.max(0, Math.round((d - NEAR) / (FAR - NEAR) * 255));
       if (v < D[o]) { D[o] = v; const left = (x * ez - z * ex) / L > 0, T = left ? tl : tr; D[o + 1] = Math.round(255 * T * Math.min(1, Math.max(0, (FAR * 0.5 - d) / 3))); }
     }
-  }
+  } };
+  course(S, hw, trap); for (const E of ends) { const m = E.n - 1, q = Math.min(Math.round(E.hw / E.step), m >> 1), a = E.d0 === 0 ? 0 : q, b = E.d1 === 0 ? m : m - q; course({ s: E.s.slice(a * 2, b * 2 + 2), n: b - a + 1, step: E.step, closed: false }, E.hw, () => 0); } // (drawn round at its ends, so it stops that much short)
   const lay = (list, c) => { for (const [cx, cz, hx, hz, ry = 0, soft = 6, v = 1] of list) { const R = Math.hypot(hx, hz) + soft, cs = Math.cos(ry), sn = Math.sin(ry); for (let k = Math.max(0, Math.floor((cz - R - z0) / px)); k < Math.min(nz, (cz + R - z0) / px); k++) for (let q = Math.max(0, Math.floor((cx - R - x0) / px)); q < Math.min(nx, (cx + R - x0) / px); q++) {
     const x = x0 + (q + 0.5) * px - cx, z = z0 + (k + 0.5) * px - cz, u = Math.abs(x * cs - z * sn) - hx, w2 = Math.abs(x * sn + z * cs) - hz, d = Math.max(u, w2), o = (k * nx + q) * 4 + c; if (d < soft) D[o] = Math.max(D[o], Math.round(255 * v * Math.min(1, 1 - d / soft))); } } }; // [x, z, half sizes, turn, how soft its edge, how much]
   lay(bare, 2); lay(green, 3);

@@ -88,7 +88,7 @@ const kerbMaterial = (T, cols) => { if (!T) return plain(cols[0]); const { THREE
 const wallMaterial = (T, paint) => { if (!T) return plain(0xb9b4aa); const { THREE } = ctx, U = { tC: { value: T.concrete_stain.c }, uP: { value: new THREE.Color(paint) } };
   return patch(new THREE.MeshStandardMaterial({ roughness: 0.92, side: THREE.DoubleSide }), 'racewall1', U, 'uniform sampler2D tC; uniform vec3 uP;', /* glsl */`{
     float v = vT.y, h = vR.x, bend = vR.y, pv = max(fwidth(v), 1e-4), pc = floor(v / 4.0), a = fract(v / 4.0) * 4.0, j = min(a, 4.0 - a), hp = h21(vec2(pc, 2.0)), n = fb(vec2(v * 0.7, h * 2.0)), st = vn(vec2(v * 0.33, h * 9.0));
-    vec3 c = mix(texture2D(tC, vec2(v / 3.7, h / 3.0)).rgb, vec3(0.5, 0.48, 0.44), 0.35) * (0.78 + 0.3 * hp); float band = step(0.62, bend) * step(0.5, h); vec3 pt = fract(pc * 0.5) < 0.25 ? uP : vec3(0.66, 0.64, 0.6); c = mix(c, pt * (0.75 + 0.35 * n), band * (1.0 - smoothstep(0.55, 0.75, n * 0.7 + hp * 0.25)));
+    vec3 c = mix(texture2D(tC, vec2(v / 3.7, (h + vT.x) / 3.0)).rgb, vec3(0.5, 0.48, 0.44), 0.35) * (0.78 + 0.3 * hp); float band = step(0.62, bend) * step(0.5, h); vec3 pt = fract(pc * 0.5) < 0.25 ? uP : vec3(0.66, 0.64, 0.6); c = mix(c, pt * (0.75 + 0.35 * n), band * (1.0 - smoothstep(0.55, 0.75, n * 0.7 + hp * 0.25)));
     c *= 1.0 - 0.8 * (1.0 - smoothstep(0.012, 0.02 + pv, j)) * min(1.0, 0.04 / pv); c *= mix(0.62, 1.0, smoothstep(0.0, 0.3, h + (n - 0.5) * 0.3)); c = mix(c, vec3(0.25, 0.185, 0.115), (1.0 - smoothstep(0.0, 0.28, h + (n - 0.5) * 0.35)) * 0.55); // joints; dirt splashed up from the ground
     c = mix(c, vec3(0.03), smoothstep(0.62, 0.8, st) * smoothstep(0.12, 0.35, h) * (1.0 - smoothstep(0.6, 0.85, h)) * (0.2 + 0.7 * bend)); c *= 1.0 - 0.25 * smoothstep(0.55, 0.8, vn(vec2(v * 3.0, h * 0.4))) * smoothstep(0.3, 1.0, h); diffuseColor.rgb = c; // tyres along it; rain down it
   }`, '0.92', 'vec3(0.0)', true); };
@@ -115,5 +115,18 @@ export function createTarmac({ id, S, hw, gnd, group, T, line, V, open, kerbs = 
     const prof = [[-0.3, 0], [-0.26, 0.2], [-0.12, 0.42], [-0.09, 1.1], [0.09, 1.1], [0.12, 0.42], [0.26, 0.2], [0.3, 0]], ar = [], g = ribbonGeo({ S, gnd, sel: i => !(open(i, -s) || open(at(i - 1), -s)), cols: i => prof.map(([u, y]) => [s * wallAt(i, s) + u, y, s * wallAt(i, s)]), attrs: i => [0, bend[i] * (out(i) === s ? 1 : 0.45), 0, 0] });
     const r = g.attributes.aR; for (let i = 0; i < r.count; i++) r.setX(i, prof[i % prof.length][1]); if (g.index.count) { const q = add(g, wm); q.castShadow = true; }
   }
-  return { road, brk, lean, bend, has, out, line, V, wallAt };
+  // ---- a course with two ends: the grid stands on asphalt as well, and past the finish there is a straight to slow down on and a place to turn round, walled at its far end
+  const ends = []; if (!C) {
+    const piece = (e, d0, d1, w) => { const t = DEFS.tangent(S, e, false), m = Math.round((d1 - d0) / S.step), E = { s: [], n: m + 1, step: S.step, closed: false, hw: w, walls: [], d0, d1 }; for (let k = 0; k <= m; k++) { const d = d0 + (d1 - d0) * k / m; E.s.push(S.s[e * 2] + t[0] * d, S.s[e * 2 + 1] + t[1] * d); } ends.push(E); return E; };
+    const pave = (E, lat, b, o) => add(ribbonGeo({ S: E, gnd, attrs: () => [lat, b, 0, 0], cols: [-1, -0.5, 0, 0.5, 1].map(u => [u * E.hw, 0.06]) }), roadMaterial(T, { hw: E.hw, len: (E.n - 1) * S.step, dirt, seed: id.charCodeAt(4) % 7 + 3, ...o }));
+    const prof = [[-0.3, 0], [-0.26, 0.2], [-0.12, 0.42], [-0.09, 1.1], [0.09, 1.1], [0.12, 0.42], [0.26, 0.2], [0.3, 0]], wall = (E, at2) => { const g = ribbonGeo({ S: E, gnd, cols: i => prof.map(([u, y]) => [at2(i) + u, y, at2(i)]), attrs: () => [0, 0.2, 0, 0] }), r = g.attributes.aR; for (let i = 0; i < r.count; i++) r.setX(i, prof[i % prof.length][1]); add(g, wm).castShadow = true;
+      for (let i = 1; i < E.n; i++) { const q = k => { const t = DEFS.tangent(E, k, false), u = at2(k); return [E.s[k * 2] - t[1] * u, E.s[k * 2 + 1] + t[0] * u]; }; E.walls.push([...q(i - 1), ...q(i)]); } };
+    const G = piece(0, -68, 0, hw), O = piece(n - 1, 0, 132, hw), P = piece(n - 1, 132, 184, hw + 13), Z = { s: [], n: 12, step: S.step, closed: false, hw: 0, walls: P.walls };
+    pave(G, 0, 0, { grid: 1 }); pave(O, line.lat[n - 1], 0.3, {}); pave(P, 0, 0, { dirt: Math.min(1, dirt + 0.1) });
+    // the land close by, where the hills' wide grid leaves room for the strips along the road: before the first metre, past the last, and where the road gets wider
+    const N = ends.length, w1 = hw + 15, w2 = P.hw + 15, row = (a, b, m = 6) => Array.from({ length: m + 1 }, (_, i) => a + (b - a) * i / m), cap = (e, d0, d1, cols) => { const E = piece(e, d0, d1, 0); E.land = cols; }; cap(0, -84, -67.6, row(-w1, w1)); cap(n - 1, 183.6, 200, row(-w2, w2)); for (const q of [-1, 1]) cap(n - 1, 116, 133, row(q > 0 ? w1 - 1 : -w2, q > 0 ? w2 : 1 - w1, 3)); ends.land = ends.splice(N);
+    for (const q of [-1, 1]) { if (!open(2, -q)) wall(G, () => q * (hw + WALL)); const w0 = wallAt(n - 1, q); wall(O, i => q * (w0 + (hw + WALL - w0) * Math.min(1, i / 8))); }
+    { const t = DEFS.tangent(S, n - 1, false), x = S.s[n * 2 - 2] + t[0] * 187, z = S.s[n * 2 - 1] + t[1] * 187, w = P.hw * 0.86; for (let i = 0; i < Z.n; i++) { const u = (i / (Z.n - 1) * 2 - 1) * w, b = 7 * (u / w) ** 2; Z.s.push(x - t[1] * u - t[0] * b, z + t[0] * u - t[1] * b); } wall(Z, () => 0); } // (bent round the end, the way out on both sides)
+  }
+  return { road, brk, lean, bend, has, out, line, V, wallAt, ends };
 }
