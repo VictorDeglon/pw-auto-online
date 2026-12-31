@@ -3417,7 +3417,7 @@ function plantsAside(cx, cz, ux, uz, hu, hv) {
 const _lg = [0, 0];
 const LOT_GRID = { to: (x, z) => (aerPx(x, z, _lg), [_lg[0] / CELLPX, _lg[1] / CELLPX]), from: (gx, gy) => (aerInv(gx * CELLPX, gy * CELLPX, _lg), [_lg[0], _lg[1]]) };
 function lotGround(x, z) { const g = meshAt(x, z); return g !== null ? g : drapeAt(x, z); }
-function onStreet(x, z) { const q = ROADS && ROADS.query(x, z); if (!q) return false; const r = ROADS.roads[q.road]; return r[1] <= 5 && q.d < r[2] / 2 + ROADS.sw[q.road]; } // a street (not a service drive), curb to curb and its walk
+function onStreet(x, z) { const q = ROADS && ROADS.query(x, z); if (!q) return false; const r = ROADS.roads[q.road]; return r[1] <= 5 && q.d < r[2] / 2 + ROADS.sw[q.road] && !ROADS.bare(q); } // a street (not a service drive), curb to curb and its walk; past its end nothing of it is laid
 function lotAsphalt(poly) {
   const n = poly.length / 2, pts = []; for (let i = 0; i < n; i++) pts.push(new THREE.Vector2(poly[i * 2], poly[i * 2 + 1]));
   let tris; try { tris = THREE.ShapeUtils.triangulateShape(pts, []); } catch (e) { return; }
