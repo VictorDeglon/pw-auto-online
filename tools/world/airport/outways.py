@@ -1,7 +1,8 @@
 """Where people walk outside the terminals: from the elevators and doors of the garages to the cars, over the crossings between garage and terminal, along the curbs, and from every place a ride car stops to its nearest door.
    node tools/world/airport/check.mjs --solids build/airport/solids-t1.json '^(t1[a-e]?|curb1|front1|garage1|rental)$'       (and the same for t2, garage2)
    python tools/world/airport/outways.py build/airport/now      the grids ground.mjs wrote; half a minute. Writes data/towns/airport/outways.json
-Every way keeps 42 cm from whatever stops you and crosses a street only where the map has a crossing. { p: x, z, x, z ... h: the height over the sea at each point, w: the room beside each stretch, x: [from, to] in metres, where it lies in a street, g: where on the map's own ground (its drawn height is the game's to say) }"""
+Every way keeps 42 cm from whatever stops you and crosses a street only where the map has a crossing. { p: x, z, x, z ... h: the height over the sea at each point, w: the room beside each stretch, x: [from, to] in metres, where it lies in a street, g: where on the map's own ground (its drawn height is the game's to say) }
+A street and its walk are drawn 6 cm over the surface ground.mjs records (ROAD_TOP in index.html): .06 here."""
 import functools, json, math, os, sys, time; import numpy as np
 print = functools.partial(print, flush=True); T0 = time.time()
 from PIL import Image, ImageDraw; from shapely.geometry import Point, Polygon; from shapely.ops import unary_union; from scipy.ndimage import distance_transform_edt as edt, label, uniform_filter; from scipy.sparse import coo_matrix; from scipy.sparse.csgraph import dijkstra
@@ -69,7 +70,7 @@ class Grid:
         if g: o['x'] = [[round(a - .5, 1), round(b + .5, 1)] for a, b in g if b - a > 1.2]
         if op: o['g'] = [[round(a, 1), round(b, 1)] for a, b in op if b - a > .8]
         o['len'] = round(L[-1], 1); return o
-def cars(S, i, y): out = []; [out.append((np.mean(p[::2]), np.mean(p[1::2]), p)) for q, y0, y1, deck, p in S if q == i and len(p) == 8 and abs(math.hypot(p[2] - p[0], p[3] - p[1]) * math.hypot(p[4] - p[2], p[5] - p[3]) - 8.74) < .1 and y0 - 1.2 <= y <= y1 and (deck or y < y1 - .5)]; return out
+def cars(S, i, y): out = []; [out.append((np.mean(p[::2]), np.mean(p[1::2]), p)) for q, y0, y1, deck, p in S if q == i and len(p) == 8 and abs(min(w := sorted((math.hypot(p[2] - p[0], p[3] - p[1]), math.hypot(p[4] - p[2], p[5] - p[3])))) - 1.9) < .03 and 4.5 < w[1] < 5.9 and y0 - 1.2 <= y <= y1 and (deck or y < y1 - .5)]; return out
 def trunk(g, c):                                                                  # behind a car, on the side the lane is
     p = c[2]; a, b = (p[0] + p[2]) / 2, (p[1] + p[3]) / 2; e, f = (p[4] + p[6]) / 2, (p[5] + p[7]) / 2
     if math.hypot(a - e, b - f) < 3: a, b, e, f = (p[2] + p[4]) / 2, (p[3] + p[5]) / 2, (p[0] + p[6]) / 2, (p[1] + p[7]) / 2
@@ -107,7 +108,7 @@ def curbs(t, D):
     for l, k in enumerate(('low', 'up')):
         L = T['lv'][l] + .012; floors = [FL(p) for i, y, y2, p in D['floors'] if abs(y - T['lv'][l]) < .08 and y == y2 and i[:2] == t]; ours = floors + ([FL(p) for p in J[t]['lowP']] + [FL(p[0]) for p in PADS if p[1] is not None and abs(p[1] - L) < .1] if l == 0 else [FL(p) for i, y, y2, p in D['floors'] if i.startswith('curb') and abs(y - T['lv'][1]) < .2]); g = Grid(BOX, L, S, ours if l else [[(BOX[0], BOX[1]), (BOX[2], BOX[1]), (BOX[2], BOX[3]), (BOX[0], BOX[3])]])
         if l == 0:                                                                # below: the ground everywhere, the streets only at their crossings
-            X, Z = np.meshgrid(g.x0 + np.arange(g.w) * K, g.z0 + np.arange(g.h) * K); mine = np.array(g.paint(ours)); inG = np.array(g.paint([FL(gar['p'])])) & ~np.array(g.paint([FL(w) for w in gar['wells']])); st = raw(X, Z, 1); gr = raw(X, Z, 3); g.H = np.where(mine, L, np.where(inG, gy, np.where(np.isnan(st), gr, st) + .01)); bad = np.isnan(g.H) | (abs(g.H - L) > 1.4); g.m &= ~bad; g.H[bad] = L; g.H = np.where(mine, L, uniform_filter(g.H, 5)); g.cost[~mine & ~inG & np.isnan(st)] = 1.8
+            X, Z = np.meshgrid(g.x0 + np.arange(g.w) * K, g.z0 + np.arange(g.h) * K); mine = np.array(g.paint(ours)); inG = np.array(g.paint([FL(gar['p'])])) & ~np.array(g.paint([FL(w) for w in gar['wells']])); st = raw(X, Z, 1); gr = raw(X, Z, 3); g.H = np.where(mine, L, np.where(inG, gy, np.where(np.isnan(st), gr + .01, st + .06))); bad = np.isnan(g.H) | (abs(g.H - L) > 1.4); g.m &= ~bad; g.H[bad] = L; g.H = np.where(mine, L, uniform_filter(g.H, 5)); g.cost[~mine & ~inG & np.isnan(st)] = 1.8
             im = Image.new('1', (g.w, g.h), 0); cr = Image.new('1', (g.w, g.h), 0)
             for e in ED.values():
                 if e['t'] <= 5 and not aloft(e): ImageDraw.Draw(im).line(g.Q(e['p']), fill=1, width=int(e['w'] / K), joint='curve')
