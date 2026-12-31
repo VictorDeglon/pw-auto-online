@@ -8144,7 +8144,7 @@ function madeOf(hit, hp) {
   if (P && P.brk) return { fence: P.brk }; const B = hit.met >= 0 ? bldOfPoly.get(hit.met) : null; return B ? { house: { glass: B.matIdx === 2, col: B.col } } : {};
 }
 function groundMade(x, z) { // what a round finds in the open: a road or a lot, a concrete walk, else earth
-  if (ROADS) { const w = ROADS.walkAt ? ROADS.walkAt(x, z) : null; if (w && w.kind !== 'trail') return 'block'; if (ROADS.onRoad(x, z, 0.5)) return 'asphalt'; } return inParkingLot(x, z) && areaKindAt(x, z) !== 1 ? 'asphalt' : 'dirt'; }
+  if (ROADS) { const w = ROADS.walkAt ? ROADS.walkAt(x, z) : null; if (w && w.kind !== 'trail') { const q = ROADS.query(x, z, {}), w2 = q ? ROADS.hw(q.road, q.s) : 0, sw = q ? ROADS.sw[q.road] : 0; if (!q || q.d > w2 - PAN && q.d <= w2 + sw + 0.05) return 'block'; /* (as poured, from the gutter pan's edge to the back of the walk: walkAt gives a person half a metre more on both sides) */ if (q.d > w2) return 'dirt'; } if (ROADS.onRoad(x, z, w ? 0 : 0.5)) return 'asphalt'; } return inParkingLot(x, z) && areaKindAt(x, z) !== 1 ? 'asphalt' : 'dirt'; }
 function bulletHit(o, d, hit, hp, k, first) { // what the round does where it lands
   const far = Math.hypot(hp.x - player.pos.x, hp.z - player.pos.z), snd = (n, v) => { if (S2 && first) S2.clip(n, v, far); };
   if (hit.wall || hit.inn) { const q = STRIKE.matter(madeOf(hit, hp)), H = HEARD[q.what] || HEARD.wall; GFXG.impact(hp, hit.n || (hit.stock ? new THREE.Vector3(-d.x, 0, -d.z).normalize() : wallNormal(o, d, hit.t)), q.what, d, k, !hit.stock, q.tint); snd(H[0], H[1]); if (S2 && first && H[2] && Math.random() < H[2]) S2.ricochet(0.35); }
