@@ -431,11 +431,11 @@ export function groundPatch(ground, opts = {}) {
       {
         vec3 Nw = normalize(vWn); gDx = dFdx(vWp.xz); gDy = dFdy(vWp.xz);
         #ifdef CORE_LAND // the gullies turn the light, near and far, whichever mesh is under them
-          gWash = 0.0; gCut = 0.0; if (gEroN.z > 0.5) { vec2 f = gCell * 4.0; vec2 eg = vec2(eroD(f + vec2(1.0, 0.0)) - eroD(f - vec2(1.0, 0.0)), eroD(f + vec2(0.0, 1.0)) - eroD(f - vec2(0.0, 1.0))) / 6.4;
+          gWash = 0.0; gCut = 0.0; if (gEroN.z > 0.5) { vec2 f = gCell * 4.0; vec2 eg = vec2(eroHill(f + vec2(1.0, 0.0)) - eroHill(f - vec2(1.0, 0.0)), eroHill(f + vec2(0.0, 1.0)) - eroHill(f - vec2(0.0, 1.0))) / 6.4;
             #ifndef LAID // (its own normals have the gullies in them)
             Nw = normalize(Nw - vec3(eg.x, 0.0, eg.y) * max(Nw.y, 0.3));
             #endif
-            gCut = clamp(-eroD(f) / 1.6, -0.5, 1.0); gWash = max(0.0, texture2D(gEro, (f + 0.5) / gEroN.xy).g - 0.004); }
+            gCut = clamp(-eroHill(f) / 1.6, -0.5, 1.0); gWash = max(0.0, texture2D(gEro, (f + 0.5) / gEroN.xy).g - 0.008); }
         #endif
         #ifdef CLIPFINE
           Nw = normalize(Nw - vec3(vMic.x, 0.0, vMic.y) * max(Nw.y, 0.3)); // the bumps of the finest grids
