@@ -5,7 +5,7 @@ import { hydrant, lotLamp } from './stucco.js';
 import { cross, landing, paved, portico, slide, tall } from './midchurch.js';
 const X = (P, x) => x - P.C.x, Z = (P, z) => z - P.C.z, HP = Math.PI / 2, CAST = { mat: 'k:cast' };
 // a wide landing before the front doors of a house w wide and d deep, off its middle by x, with steps down
-export const stoop = (P, x, d, a, out) => { P.box(x - a, x + a, -1.3, -0.004, d / 2 + 0.02, d / 2 + out, 0xb9b0a0, { ...CAST, skip: 'y-' }); P.floor([x - a, d / 2, x + a, d / 2, x + a, d / 2 + out, x - a, d / 2 + out], 0); if (P.gy(x, d / 2 + out + 0.6) < -0.1) P.steps(x - a, x + a, 0, d / 2 + out, 0xb9b0a0, { bare: 1 }); };
+export const stoop = (P, x, d, a, out) => { P.box(x - a, x + a, -1.3, -0.004, d / 2 + 0.02, d / 2 + out, 0xb9b0a0, { ...CAST, skip: 'y-' }); P.floor([x - a, d / 2, x + a, d / 2, x + a, d / 2 + out, x - a, d / 2 + out], 0); if (P.gy(x, d / 2 + out + 0.6) < -0.1) P.stair(x - a, x + a, 0, d / 2 + out, 0xb9b0a0); };
 // a flat roof on steel posts along a wall: x0 to x1, out from z
 // a name standing on the front edge of such a roof, where the roof can't hide it: at x of the wall, w wide, H high; make(y, z) hangs the board itself
 export const brow = (P, x, w, H, out, h, make) => { const n = Math.max(2, Math.round(w / 1.6)); for (let i = 0; i < n; i++) { const u = x - w / 2 + w * (i + 0.5) / n; P.rod([u, h + 0.17, out - 0.07], [u, h + 0.24 + H * 0.8, out - 0.07], 0.018, 0x3a3630, { rough: 0.5, metal: 0.6, rust: 0.2, seg: 6 }); P.rod([u, h + 0.2, out - 0.5], [u, h + 0.24 + H * 0.6, out - 0.07], 0.012, 0x3a3630, { rough: 0.5, metal: 0.6, rust: 0.2, seg: 5, caps: 0 }); } make(h + 0.28 + H / 2, out - 0.05); };
