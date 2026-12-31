@@ -203,7 +203,7 @@ export function applyLanes(D, R, { clear, density }) {
     moved.set(ei * 131072 + end, pieces[pieces.length - 1]); }
   const stats = { roads: 0, added: A.roads.length, squeezed: 0, pockets: 0, elbows: roundElbows(D), bends: roundBends(D) };
   D.roads.forEach((r, i) => { const v = rr[i]; if (r[1] > 5) return; const base = v >= 0 ? R.recs[v >> 1] : { f: [''], b: [''] }, t = r[1], p = r[3], m = (p.length >> 2) * 2, s = base.s;
-    const dens = Math.max(density(p[m], p[m + 1]), density(p[0], p[1]), density(p[p.length - 2], p[p.length - 1])), town = t >= 1 && (dens >= 2.5 || (t <= 2 && dens >= 1.2) || !!(s && (s[0] || s[1]))), opt = { town, sep: R.sep[i] || 0, fast: (r[4] || 0) >= 50 };
+    const dens = Math.max(density(p[m], p[m + 1]), density(p[0], p[1]), density(p[p.length - 2], p[p.length - 1])), town = t >= 1 && (dens >= 2.5 || (t <= 2 && dens >= 1.2) || !!(s && (s[0] || s[1]))), opt = { town, sep: R.sep[i] || 0, fast: (r[4] || 0) >= 50, room: (R.slim || {})[i] }; // (slim: a small street so close beside another road that at its full width no strip would be left between them)
     let X = section(base, t, opt); if (clear) { const w = clear(X.w, (X.F.length + X.B.length) * 2.7 + 0.4, t <= 2 ? 3.1 : 2.6, p); if (w < X.w - 0.01) { X = section(base, t, { ...opt, room: w }); stats.squeezed++; } }
     if (v >= 0 && (v & 1)) X = turned(X); r[2] = X.w; r.x = X; r.town = town; r.rec = base; stats.roads++; if (X.pk) stats.pockets++; });
   if (R.isl) stats.islands = bowApart(D, R.isl, er); // (the two halves of a divided road part for a wider island, where there is room: tools/world/islands.mjs)
