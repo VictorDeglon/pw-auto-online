@@ -2,7 +2,7 @@
 // the streets between them are made of: cottages round the old town, 1960s and 70s homes behind the shops, and along Poway Road a
 // different kind of small centre every block or so.
 import { PLAZA_LAND } from './plaza.js';
-import { GARDEN_LAND } from './librarygarden.js';
+import { GARDEN_LAND } from './librarygarden.js'; import { BEDPOLY as COMMBED } from './commplan.js'; import { PAVEDLAND } from './pavedland.js';
 import { PARK_LAND, WALKS } from './parkgrounds.js';
 import { BALL_LAND, SOUTHWALKS } from './ballparks.js';
 import { IPAI_LAND } from './ipai.js';
@@ -61,7 +61,7 @@ export const STAND = [
   front([-714.6, 505.8], [-713.8, 420.4], 21), front([-659.8, 367.6], [-657.4, 305.6], 13.5, 3.2), box(-401.5, -364, 357, 375.5), box(-404, -370, 349, 353.2), front([-112.8, 335.6], [-112, 275.8], 20)];
 const PAVED = [...[...WALKS, ...SOUTHWALKS].flatMap(([w, ...p]) => way(p, w + 0.3)), ...way(LOOP, 3.4, true), ...SPURS.flatMap(s => way(s, 3.2)), ...MAP.paths.flatMap(([k, ...f]) => { const p = []; for (let i = 0; i < f.length; i += 2) p.push([f[i], f[i + 1]]); return way(p, 2.4); }),
   Array.from({ length: 16 }, (_, i) => [-154.9 + Math.cos(i / 16 * 6.2832) * 10.2, -1098.4 + Math.sin(i / 16 * 6.2832) * 10.2]).flat(), box(-119.3, -114.4, -1207, -1151), box(-119.3, -114.4, -1146, -1043.5), box(-119.3, -114.4, -1016, -957), box(-620, -606, 617, 635), box(-614, -558.5, 655.6, 668.4), box(-2633.5, -2589, 918, 961)];
-export const CLEAR = [...STAND, ...GARDEN_LAND, ...IPAI_LAND, ...PAVED, ...BEDLAND, YARD, STATION];
+export const CLEAR = [...STAND, COMMBED, ...PAVEDLAND, ...GARDEN_LAND, ...IPAI_LAND, ...PAVED, ...BEDLAND, YARD, STATION];
 // ---- car parks the map doesn't have, off the aerial: behind Midland's shops, and the big one beside the auto court
 export const LOTS = [[-64, -1010, -46.5, -1010, -46.5, -940, -68, -940, -68, -852, -98, -852, -98, -889.5, -80.5, -889.5, -80.5, -939, -98, -939, -98, -946, -64, -946], [-110, 268, -52, 268, -52, 376, -72, 376, -72, 353, -140, 353, -140, 337.5, -110, 337.5], ...CARPARKS, ...APRONS];
 
