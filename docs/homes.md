@@ -37,6 +37,9 @@ weapon in your hand nobody argues. Single player only; in a room online the lamp
 - `node tools/world/homecheck.mjs ZONE`: every plan of a neighbourhood. `node tools/world/homerun.mjs ZONE x,z n` walks into the nearest n houses, through every room, up the stair and down
   again, with the game's own walls and floors (`TWO=1` only two-storey ones, `n: 12+24` the twelve after the first 24, `CAM=1` the camera too).
 - `node tools/towns/blockgl.mjs --at x,z,45 --homes --out DIR name:px,pz,up,tx,tz,ty,hour,fov ...`: a street with its houses open, or one of their rooms, in the game's own shaders at any hour, without a browser.
+- `node --no-warnings tools/towns/tracts/porches.mjs --part 0/6 [--worst 5]`: every porch against the ground it stands in, on the real land with the page's own code: earth over the slab, earth over a front window's sill, which were
+  dug free (`gradeFronts` in `index.html`, the low walls round them in `src/world/towns/tracts/yard.js`). `--at 'x,z x,z'` walks them, feet against the slab as drawn. Half a minute and 0.7 GB a sixth.
+- `node --no-warnings tools/towns/blocksoft.mjs --at=x,z,26 --land --out DIR name~2,3.2,1.9`: the porch of the house nearest to x,z in plain colours, in 15 s: for finding holes (raw cuts are red), not for showing.
 - `node tools/world/homeshot.mjs ZONE x,z --out DIR [--hour 21.5] [--up] view ...`: pictures of the rooms without a browser.
 
 ## Locks, and breaking in
