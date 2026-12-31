@@ -56,11 +56,11 @@ export function createStrike({ THREE, X, room, floorIn }) {
     const m = v.m; if (!m || v.removed || what === 'rubber') return; const on = m.body && m.body.children.length ? m.body : m.g; let S = m.shots; if (!S) { S = m.shots = X.sheet(28); Object.assign(S.mesh.userData, { ownGeo: true, tuning: true }); S.mesh.raycast = () => { }; S.mesh.name = 'shots'; on.add(S.mesh); }
     _i.copy(on.matrixWorld).invert(); _a.copy(p).applyMatrix4(_i); _b.copy(n).transformDirection(_i); const [kind, a, b] = { glass: ['glass', 0.13, 0.22], lamp: ['glass', 0.07, 0.11], plastic: ['asphalt', 0.03, 0.045] }[what] || ['metal', 0.034, 0.05]; const z = 1 / (_c.setFromMatrixScale(on.matrixWorld).x || 1); /* (some bodies are drawn small and scaled up) */ S.add(_a, _b, (a + Math.random() * (b - a)) * (0.6 + 0.4 * k) * z, kind, what === 'plastic' ? 0x3a3a3a : 0xffffff, (what === 'glass' ? 0.004 : 0.003) * z);
   }
-  // the side window beside the seat, found on the body itself: from outside, level, where the first thing met is glass
+  // the side window beside the seat, found on the body itself: from outside, level, where the first thing met is glass (forward first: behind the pillar is the back seat's)
   function window(m, side) { // [x, y, z] from the car's middle; kept in the body's own frame, which leans in the corners
     const key = side > 0 ? 'winL' : 'winR', B = m.body && m.body.children.length ? m.body : null, z = B ? 1 / (B.scale.x || 1) : 1, lean = p => B ? _c.set(...p).multiplyScalar(z).applyMatrix4(B.matrix).toArray() : p; if (m[key]) return lean(m[key]); const W = m.W || 1.9, H = m.H || 1.5, L = m.L || 4.6; if (m.two) return (m[key] = [side * 0.28, H * 0.95, L * 0.12]); if (!skin(m).length) return [side * W * 0.42, H * 0.76, L * 0.02];
     const M = (B || m.g).matrixWorld, at = (x, y, q) => new V3(x, y, q).multiplyScalar(z).applyMatrix4(M), d = new V3(-side, 0, 0).transformDirection(M); let best = null;
-    for (const y of [0.76, 0.72, 0.8, 0.68, 0.84]) for (const q of [0.02, 0.05, -0.01, 0.08, 0.11, -0.04]) { if (best) break; const h = car({ m }, at(side * (W / 2 + 1), H * y, L * q), d, 1 + W * 0.5); if (h && h.what === 'glass' && h.part === 'body') best = [side * (W / 2 + 1 - h.t), H * y, L * q]; }
+    for (const y of [0.76, 0.72, 0.8, 0.68, 0.84]) for (const q of [0.02, 0.05, 0.08, 0.11, -0.01, -0.04]) { if (best) break; const h = car({ m }, at(side * (W / 2 + 1), H * y, L * q), d, 1 + W * 0.5); if (h && h.what === 'glass' && h.part === 'body') best = [side * (W / 2 + 1 - h.t), H * y, L * q]; }
     return lean(m[key] = best || [side * W * 0.42, H * 0.76, L * 0.02]); // (an open car, or glass that isn't told apart: about where it would be)
   }
 
