@@ -20,7 +20,7 @@ export const PARISH_STAND = [quad(PAR, -21.6, 19, -29.4, 62), quad(HALL, -16.6, 
 const strip = (p, w) => { const n = p.length, L = [], R = []; for (let i = 0; i < n; i++) { const a = p[max(0, i - 1)], b = p[min(n - 1, i + 1)], l = hyp(b[0] - a[0], b[1] - a[1]), x = -(b[1] - a[1]) / l * w / 2, z = (b[0] - a[0]) / l * w / 2; L.push(p[i][0] + x, p[i][1] + z); R.unshift(p[i][0] - x, p[i][1] - z); } const r = []; for (let i = 0; i < R.length; i += 2) r.push(R[i], R[i + 1]); return [...L, ...r]; };
 export const LANE = [[24.4, -2303], [25.6, -2290], [28, -2274], [31.4, -2258], [36, -2243.6], [43.4, -2232.4], [53.4, -2224.8], [66, -2220.8], [79, -2220.4], [90, -2224.4], [97.6, -2233], [100.8, -2243], [103.4, -2254.6]];
 export const PROMENADE = [[93, -2216.4], [106, -2208.4], [122, -2200.6], [140, -2193.6], [158, -2188.4], [174.6, -2186.4]];
-export const PARISH_APRONS = [strip(LANE, 5.6)];
+export const PARISH_APRONS = [Object.assign(strip(LANE, 5.6), { rim: 0.4 })]; // (rim: a lane is as wide as it's drawn, without the four metres paved round a car park)
 export const PARISH_LAWN = [[2.6, ...out(PAR, -15.6, 3.6), ...out(PAR, -15.6, 12)], [2.6, ...out(PAR, 13, 3.6), ...out(PAR, 13, 12)], [2.2, 71.6, -2174.4, 57, -2174.6]];
 // [kind, x, z, half its width, 1: whatever the game would clear away there]
 const at = (k, A, u, v, r) => { const [x, z] = out(A, u, v); return [k, +x.toFixed(1), +z.toFixed(1), r, 1]; };
