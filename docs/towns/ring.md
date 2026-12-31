@@ -219,6 +219,8 @@ The core had streets and nothing on them north of z -6641 and south of z 2800: t
 
 - **The ball fields' outfields (30 December)**: in the running game bushes and straw stood in them, because the clearing stopped 44 to 53 m from the plate and the ground there counts as wild wherever the air photo isn't bright green. `mown` in `sportspark.js` lays grass from the game's lawn scan (`ring:outfield`): the mower's bands, burnt patches, thin where the fielders stand, a ragged edge over the dirt; it ends 3.6 m short of the fence, where the photo shows a strip of pale dirt. `SPORT_CLEAR` now reaches 5 m past the fence and over the bare ground between the fields (`out`: how far past each foul line). The infield's dirt has the photo's own colour, and three sizes of its scan over each other so that no tile shows.
 
+- **The ball fields' ground (30 December)**: seen in the running game with its grass in, bushes gone, but one outfield's fence stood out of sight. A street levels 14 m beside itself and eases out over 16 more, and had pulled that outfield down 3 to 4 m; the ring's test tools leave the streets out. `sportLand` now grades all three (`graded`: metres past the nearest fence; a fall of 8 cm in 10 m, 8.5 m past the fence, then a bank) and its `own` keeps the streets off. The fence's top keeps the graded level (`lo`), so it is taller where the ground still drops away.
+
 ### The rest of the school grounds (29 December)
 
 The map has 74 more outlines round the schools, which the game made glass-fronted shops of. Sorted by what the air photos show (`MORE` and `GONE` in `schooldata.js`; what each is stands beside it):
