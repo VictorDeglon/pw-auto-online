@@ -49,7 +49,7 @@ export async function buildCoverMap(THREE, opts) {
   }
   const poly = p => { mk2.beginPath(); mk2.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) mk2.lineTo(p[i], p[i + 1]); mk2.closePath(); mk2.fill(); };
   for (const b of opts.buildings) poly(b[2]);
-  for (const a of opts.areas) if (a[0] === 0 || a[0] === 2) poly(a[1]); // water, parking lots
+  for (const a of opts.areas) if (a[0] === 0 || a[0] === 2) { poly(a[1]); if (a[0] === 2) { mk2.lineWidth = 8; mk2.stroke(); } } // water; parking lots with the four metres paved round them (lotAsphalt in index.html)
   for (const p of opts.exclude || []) poly(p);              // places with their own ground (the Poway High campus: turf, track, courts)
   for (const L of opts.streams || []) { // the creeks (data/streams.json): no grass or brush in the water
     mk2.beginPath(); for (let i = 0; i < L.length; i += 4) { const x = L[i] / 10, z = L[i + 1] / 10; i ? mk2.lineTo(x, z) : mk2.moveTo(x, z); } mk2.lineWidth = L[3] / 10 * 1.6 + 5; mk2.stroke(); } // (the bed and its banks; wider than a texel of this map)              // places with their own ground (the Poway High campus: turf, track, courts)
