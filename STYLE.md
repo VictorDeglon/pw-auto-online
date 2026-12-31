@@ -734,7 +734,8 @@ Tried out on paper, steel and clay. On things a hit shows dust, chips, splinters
   plastic with a brass head.
 - **Every material answers a bullet its own way:** paper a small grey-rimmed hole with a tear or two; painted steel a round splash of bare grey metal with
   paint gone in a ring; concrete a pale crater, dust and chips; wood a dark hole with pale splinters along the grain; sheet metal a dent
-  with a bright lip; glass a hole in a web of cracks; dirt a low brown spout; water a thin white one. Holes are at real size (a hand's width at
+  with a bright lip; glass a hole in a web of cracks; dirt a ragged brown spout, knee to waist high, and a dish with a
+  crumbled lip; water a thin white spout. Dust leaves the hole as one burst, thick at the hole and drawn out in streaks, never as separate balls. Holes are at real size (a hand's width at
   most), so they are found by looking, not seen from across the street.
 - **Ranges** (`src/guns/range.js`, what stands about in `rangekit.js`, what moves in `rangelife.js`): used places, looked after by people with more time than money, made of the same
   scans, weather and light as the rest of Poway. The names are made up.
