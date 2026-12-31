@@ -2,7 +2,7 @@
 // yard where the yellow buses stand. Outlines are the map's, roofs, paving and trees the aerial's (USGS, public domain), the numbers on the buildings and what is taught the kind of thing such a place has.
 //   schoolOffice schoolRooms schoolHall supply busYard (P)     built by old-poway.js     the land round them, its trees and its car parks: nightland.js
 import LOT from './roadlots.js';
-import { house, lit, ROOM } from './frame.js';
+import { house, lit, ROOM, beside } from './frame.js';
 import { lotLamp, blue, binYard, bollards, hydrant, stripe } from './stucco.js';
 import { slide, landing } from './midchurch.js';
 import { shade, lawnSign, stoop } from './sidechurch.js';
@@ -16,7 +16,7 @@ const SCH = { clad: 'stucco', col: WALL, trim: TEAL, sash: SASH, base: 'k:cast',
 const high = (x, w = 2.6) => [x, 1.85, w, 0.85, { lights: [3, 1], style: 'fixed' }], big = (x, w = 2.4) => [x, 0.9, w, 1.55, { lights: [3, 2], style: 'fixed' }], row = (n, L, f, m = 1.6) => Array.from({ length: n }, (_, i) => f(m + (L - 2 * m) * (n > 1 ? i / (n - 1) : 0.5)));
 const door = (x, name, fit, x0, x1, deep, o = {}) => [x, { w: 1.0, panels: 'glass', col: TEAL, walk: { name, fit, x0, x1, deep, ...o } }], plain = x => [x, { w: 1.0, panels: 'two', col: TEAL }];
 // a room's number and what is taught there, on a board beside its door
-const plate = (P, x, no, what) => { P.sign('nr:' + no, x, 1.62, 0.05, 0.62, 0.42, P.painted([[no, 'jos'], [what, 'osw']], '#2f5f5c', '#f4ecd8', {}), { edge: 0x2a4a48 }); P.lantern(x, 2.45); };
+const plate = (P, at, no, what) => { const [x, w] = beside(P, at, 0.62, 1.4, 1.84); P.sign('nr:' + no, x, 1.62, 0.05, w, 0.42, P.painted([[no, 'jos'], [what, 'osw']], '#2f5f5c', '#f4ecd8', {}), { edge: 0x2a4a48 }); P.lantern(x, 2.45); };
 const number = (P, x, y, n) => letters(P, 'BLDG ' + n, x, y, 1.9, 0.42, '#e0d3b6', '#2f5f5c', 'jos');
 
 // ---- the office: a long low house under a brown roof, a deep shaded porch at its west end, the flags before its door
@@ -42,10 +42,10 @@ export function schoolRooms(P) { const CR = 0xe9e2d0;
       more() { for (const [x, n, t] of [[4.4, '401', 'ENGLISH B'], [12.8, '402', 'HOME CARE'], [21.2, '403', 'KITCHEN']]) { landing(P, x, 1.3); plate(P, x + 1.05, n, t); } number(P, 24, 3.4, '400'); } },
     N: { win: row(5, 25.4, x => high(x), 3) }, E: { win: [big(4), big(9.2), big(14.4)] }, W: { win: [big(4), big(14.4)], door: [plain(9.2)], more() { landing(P, 9.2); } } }, () => { shade(P, -12.6, 12.6, 9.2, 3.0, 2.95, CR); P.unit(-5, 4.9, -2, 1.8, 1.4, 1.1); P.unit(6, 4.9, 2.2, 1.8, 1.4, 1.1); });
   house(P, { ...SCH, x: X(P, -38.6), z: Z(P, -2101.7), turn: PI, w: 28, d: 12.2, h: 3.8, col: WALL2, roof: gravel(1.15, 0.9),
-    S: { win: [2, 7.8, 11.6, 16.4, 22.6, 26].map(x => big(x, 2.2)), door: [door(4.9, 'Room 502 Testing Center', 'nightlab', 0.6, 13.6, 8.6), door(19.6, 'Room 501 Finish High School', 'classroom', 14.4, 27.4, 10.6)], more() { landing(P, 4.9, 1.3); landing(P, 19.6, 1.3); plate(P, 6.0, '502', 'TESTING CENTER'); plate(P, 20.7, '501', 'DIPLOMA'); number(P, 13.9, 3.2, '500'); } },
+    S: { win: [2, 7.8, 11.6, 16.4, 22.6, 26].map(x => big(x, 2.2)), door: [door(4.9, 'Room 502 Testing Center', 'nightlab', 0.6, 13.6, 8.6), door(19.6, 'Room 501 Finish High School', 'classroom', 14.4, 27.4, 10.6)], more() { landing(P, 4.9, 1.3); landing(P, 19.6, 1.3); plate(P, 6.0, '502', 'TESTING CENTER'); plate(P, 20.7, '501', 'DIPLOMA'); number(P, 13.9, 3.66, '500'); } },
     N: { win: row(7, 28, x => high(x), 2.4) }, E: { win: [high(3.4), high(8.8)] }, W: { win: [high(3.4), high(8.8)] } }, () => { shade(P, -1, 13.9, 6.1, 2.2, 2.8, CR); P.unit(3, 4.5, 0, 1.6, 1.3, 1.0); });
   house(P, { ...SCH, x: X(P, -34.95), z: Z(P, -2121.7), turn: -0.3153, w: 29.2, d: 12.1, h: 3.9, roof: gravel(1.2, 0.9),
-    S: { win: [2.2, 8.4, 12, 17, 23.6, 27.2].map(x => big(x, 2.2)), door: [door(5.4, 'Room 601 Sewing', 'sewing', 0.6, 13.9, 10.5), door(20.3, 'Room 602 Community Room', 'hall', 14.7, 28.6, 10.5)], more() { landing(P, 5.4, 1.3); landing(P, 20.3, 1.3); plate(P, 6.5, '601', 'SEWING'); plate(P, 21.4, '602', 'MEETINGS'); number(P, 14.3, 3.3, '600'); } },
+    S: { win: [2.2, 8.4, 12, 17, 23.6, 27.2].map(x => big(x, 2.2)), door: [door(5.4, 'Room 601 Sewing', 'sewing', 0.6, 13.9, 10.5), door(20.3, 'Room 602 Community Room', 'hall', 14.7, 28.6, 10.5)], more() { landing(P, 5.4, 1.3); landing(P, 20.3, 1.3); plate(P, 6.5, '601', 'SEWING'); plate(P, 21.4, '602', 'MEETINGS'); number(P, 14.3, 3.68, '600'); } },
     N: { win: row(7, 29.2, x => high(x), 2.4) }, E: { win: [big(6)] }, W: { win: [high(3.4), high(8.6)] } }, () => { shade(P, -13.9, 4, 6.05, 2.0, 2.85, CR); P.unit(-4, 4.6, 0, 1.6, 1.3, 1.0); });
   // the way between them, roofed; the floor of the court, a stone table here and there under the tree
   const x0 = X(P, -56.8), x1 = X(P, -53.4), z0 = Z(P, -2113.6), z1 = Z(P, -2091.9), g = Math.max(P.gy(x0, z0), P.gy(x1, z1), P.gy(x0, z1), P.gy(x1, z0)); P.box(x0, x1, g + 2.8, g + 3.0, z0, z1, CR, { peel: 0.12, grain: 'z' }); P.box(x0 + 0.1, x1 - 0.1, g + 2.62, g + 2.8, z0 + 0.1, z1 - 0.1, TEAL, { peel: 0.1, grain: 'z' }); for (let i = 0; i < 6; i++) for (const x of [x0 + 0.25, x1 - 0.25]) { const z = z0 + 0.4 + (z1 - z0 - 0.8) * i / 5; P.rod([x, P.gy(x, z), z], [x, g + 2.65, z], 0.06, TEAL, { rough: 0.5, metal: 0.4, rust: 0.2 }); }

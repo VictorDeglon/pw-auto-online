@@ -15,7 +15,7 @@ import { CARPARKS, APRONS } from './carparks.js';
 import { DEALYARD } from './dealers.js';
 import ROADLOT from './roadlots.js'; // outlines of the map that are built on as they are
 import TRACED from './traced.js'; // and those it lacks
-import { NIGHT_MINE, HILL_MINE, NIGHT_STAND } from './nightland.js'; import { PARISH_MINE, PARISH_STAND } from './parishland.js'; import { MID_MINE, MID_STAND, ELE_MINE, ELE_STAND } from './schoolland.js'; import { OAK_MINE, OAK_STAND, COT_MINE, COT_STAND } from './churchland.js'; import { YARD_STAND, YARD_MINE } from './stoneland.js'; import { LARK_MINE, LARK_STAND } from './larkland.js'; import { RIDGE_MINE, RIDGE_STAND } from './ridgeland.js'; import { CANDLE_MINE, CANDLE_STAND } from './candleland.js'; import { ENGIN_MINE, ENGIN_STAND } from './enginland.js'; import { QUAIL_MINE, QUAIL_STAND } from './quailland.js'; import { FAN_MINE, FAN_STAND } from './fanland.js';
+import { NIGHT_MINE, HILL_MINE, NIGHT_STAND } from './nightland.js'; import { PARISH_MINE, PARISH_STAND } from './parishland.js'; import { MID_MINE, MID_STAND, ELE_MINE, ELE_STAND } from './schoolland.js'; import { OAK_MINE, OAK_STAND, COT_MINE, COT_STAND } from './churchland.js'; import { YARD_STAND, YARD_MINE } from './stoneland.js'; import { LARK_MINE, LARK_STAND } from './larkland.js'; import { RIDGE_MINE, RIDGE_STAND } from './ridgeland.js'; import { CANDLE_MINE, CANDLE_STAND } from './candleland.js'; import { ENGIN_MINE, ENGIN_STAND } from './enginland.js'; import { QUAIL_MINE, QUAIL_STAND } from './quailland.js'; import { FAN_MINE, FAN_STAND } from './fanland.js'; import { HARE_MINE, HARE_STAND } from './hareland.js'; import { MEAD_MINE, MEAD_STAND } from './meadland.js'; import { POM_MINE, POM_STAND } from './pomland.js'; import { TRADE_MINE, TRADE_STAND } from './tradeland.js'; import { BELL_MINE, BELL_STAND } from './bellland.js';
 const box = (x0, x1, z0, z1) => [x0, z0, x1, z0, x1, z1, x0, z1];
 const turned = (cx, cz, t, x0, x1, z0, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]].flatMap(([x, z]) => [cx + x * Math.cos(t) + z * Math.sin(t), cz - x * Math.sin(t) + z * Math.cos(t)]);
 const front = (p, q, d, w = 2.2) => { const L = Math.hypot(q[0] - p[0], q[1] - p[1]), nx = -(q[1] - p[1]) / L, nz = (q[0] - p[0]) / L; return [p[0] + nx * w, p[1] + nz * w, q[0] + nx * w, q[1] + nz * w, q[0] - nx * d, q[1] - nz * d, p[0] - nx * d, p[1] - nz * d]; }; // a row of shops from p to q, d deep, with its walk
@@ -32,8 +32,11 @@ MINE.push([-164.9, -140.9], [-61.3, -151.2], [-65.9, -135.1], [-142.7, -333.3]);
 MINE.push([-491.3, -31.9], [-35.1, -90.4], [1046.9, 198.9], [1133.7, 479.2], [1329.3, 452.7], [1356.6, 450.4]); // the side streets' churches and the preschool (sidechurch.js)
 MINE.push([-1592.2, 472.7, 1]); // an outline of the shopping centre that stood here before the flats of 6373 and 6374
 MINE.push([-1286.3, 583.5], [-1316.3, 739.6], [-1298.2, 736.7]); // the park's shelter (parkgrounds.js), the swim center's north building (swimcenter.js)
-MINE.push([-990.2, 404.6]); // the pavilion and the bus shelter before the library (librarygarden.js)
-MINE.push(...NIGHT_MINE, ...HILL_MINE, ...PARISH_MINE, ...MID_MINE, ...ELE_MINE, ...OAK_MINE, ...COT_MINE, ...LARK_MINE, ...RIDGE_MINE, ...CANDLE_MINE, ...ENGIN_MINE, ...QUAIL_MINE, ...FAN_MINE, ...YARD_MINE); // the adult school, the church across from it, the parish on the hill behind (nightschool.js, morninghill.js, parish.js)
+MINE.push([-2402.5, 2809.5], [-2454.8, 2830.4], [-2556.7, 2849.6], [-2433.5, 2893.1], [-2346.4, 2941.5]); // the centre at the city line: the shared list has its outlines since (data/corefill.json), mine were traced before it did
+MINE.push([-2443, 839.6], [-2387.8, -2236.8], [-2022.7, 699.5]); // second outlines inside the inn, the big store and the diner
+MINE.push([-76.3, -147.3], [1363.5, 465.4]); // a yard roof between Midland Road's church halls, a shed behind the preschool: both inside what is built there
+MINE.push([-990.2, 404.6], [-968.8, 436.6]); // the pavilion and the bus shelter before the library (librarygarden.js); its east wing, which the map has by itself, as a house
+MINE.push(...NIGHT_MINE, ...HILL_MINE, ...PARISH_MINE, ...MID_MINE, ...ELE_MINE, ...OAK_MINE, ...COT_MINE, ...LARK_MINE, ...RIDGE_MINE, ...CANDLE_MINE, ...ENGIN_MINE, ...QUAIL_MINE, ...FAN_MINE, ...HARE_MINE, ...MEAD_MINE, ...POM_MINE, ...TRADE_MINE, ...BELL_MINE, ...YARD_MINE); // the adult school, the church across from it, the parish on the hill behind (nightschool.js, morninghill.js, parish.js)
 const OPEN = new Set(['minifuel', 'fuelN', 'fuelE', 'fuelBend', 'fuelC', 'fuelM', 'fuelHill', 'sudsRoof', 'peakFuel', 'espFuel', 'peakShade', 'peakTunnel']); // roofs on posts and a tunnel: you drive in under them, so what the map has there is no wall
 for (const k in ROADLOT) MINE.push([...ROADLOT[k].mid, OPEN.has(k) ? 0 : 1]);
 // both ends of Poway Road run on past this town's boxes: there the ground under each building of mine is named mine by itself, or the map's own stays standing inside it (townSkips asks whose ground a building's middle is on)
@@ -42,7 +45,7 @@ export const skip = (flat, x, z) => { const m = MINE.find(m => Math.abs(m[0] - x
 
 // ---- what stands there: nobody parks in it, nothing grows through it
 export const STAND = [
-  ...[...NIGHT_STAND, ...MID_STAND, ...ELE_STAND, ...OAK_STAND, ...COT_STAND, ...LARK_STAND, ...RIDGE_STAND, ...CANDLE_STAND].map(q => box(...q)), ...YARD_STAND, ...ENGIN_STAND, ...QUAIL_STAND, ...FAN_STAND, ...PARISH_STAND,
+  ...[...NIGHT_STAND, ...MID_STAND, ...ELE_STAND, ...OAK_STAND, ...COT_STAND, ...LARK_STAND, ...RIDGE_STAND, ...CANDLE_STAND].map(q => box(...q)), ...YARD_STAND, ...ENGIN_STAND, ...QUAIL_STAND, ...FAN_STAND, ...HARE_STAND, ...MEAD_STAND, ...POM_STAND, ...TRADE_STAND, ...BELL_STAND, ...PARISH_STAND,
   ...PLAZA_LAND, ...PARK_LAND, ...BALL_LAND,
   ...DEALYARD,
   box(-503, -481, -39, -25), box(-47.5, -27, -100.5, -62), box(1016.5, 1075.5, 187, 212), box(1121, 1155, 466, 487), box(1319, 1339.5, 436, 471), box(1339.5, 1369.5, 441.5, 466), // the side streets'
@@ -50,6 +53,7 @@ export const STAND = [
   ...Object.values(ROADLOT).map(l => l.poly.flat()), ...Object.values(TRACED).map(l => l.poly.flat()), box(-2603.5, -2588, 861, 876.5), box(-2819, -2803, 859, 866),
   ...[[-171.55, -1128.15, 11, 16], [-157, -1138, 11, 8], [-126.2, -1131.4, 3.6, 5.2], [-129.95, -1113.2, 7, 7.6], [-190.45, -1097.6, 6.4, 6.4]].map(([x, z, a, b]) => box(x - a, x + a, z - b, z + b)), box(-211, -164, -1071, -1054.5), box(-137, -115.5, -1092, -1057), box(-145, -120.5, -1187, -1159.5),
   box(-98, -64.5, -1016, -994), box(-98.8, -67, -993, -946.5), box(-101.8, -81.5, -934, -890.5), box(-70, -45.5, -940, -846), box(-97, -69, -1223, -1168), box(-90.5, -64, -1267.5, -1244), box(-83, -51, -1298.5, -1275.5), box(-90, -53, -1325, -1306), box(-169, -134, -1317.5, -1298.5),
+  box(-194, -177.4, 202, 252), box(-252, -194, 201.4, 205.6), box(-252, -240.9, 205.6, 252), // the post office's court, its beds and the cars round it
   box(-1066, -962, 420, 469), box(-1083, -1037, 509, 555), box(-729, -688, 615, 697), box(-690, -650, 672, 702), box(-690, -673.5, 641, 704), box(-676, -667, 662, 673), box(-609, -555.6, 603, 657), turned(-1240, 680, -0.44506, -13.6, 70.6, -9, 58.6), turned(-1309, 764, 0.265, -36, 36, -24, 24), turned(-1272, 649, 0.26, -9.6, 9.6, -18.7, 18.7), turned(-1251.6, 643.6, 0.26, -9.6, 9.6, -18.7, 18.7),
   front([-3059.3, 942.3], [-2936.8, 879.6], 21.5, 2), front([-2927.5, 881.2], [-2890.6, 874.1], 22.5, 2), turned(-2976.8, 935.2, 0.476, -11, 17.5, -12, 14), turned(-2901.5, 905.4, -0.17, -12, 12, -12.5, 14.5), turned(-3036.8, 966.6, 0.49, -14.5, 14.5, -10, 12),
   front([-2848.8, 866.9], [-2806.8, 825.8], 22.5), box(-2860.5, -2855.5, 836.5, 839.5), front([-2904.4, 969.5], [-2895.2, 1007], 15.5), front([-2895.6, 1008.2], [-2894.4, 1039.5], 17.5), box(-2885, -2879, 1044, 1048),

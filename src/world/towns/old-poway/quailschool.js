@@ -12,21 +12,16 @@ import { lay } from './plaza.js';
 import { sail, swings, rider } from './parkgrounds.js';
 import { big, plate, cast, band, lid } from './midschool.js';
 import { high, art, climber } from './grades.js';
-import { classes, units } from './classrow.js';
+import { classes, units, way } from './classrow.js';
 import { court, fence } from './schoolyard.js';
 import { rgb } from './parts.js';
 import { QUAIL_COURTS, FIELD } from './quailland.js';
-const { PI, sin, cos, round, max } = Math, HP = PI / 2, X = (P, x) => x - P.C.x, Z = (P, z) => z - P.C.z, hash = (a, b) => { const s = sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
+const { PI, sin, cos, max } = Math, HP = PI / 2, X = (P, x) => x - P.C.x, Z = (P, z) => z - P.C.z, hash = (a, b) => { const s = sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
 const WHITE = 0xe6dfcf, SAND = 0xd9ccb2, BLUE = 0x2d5a7c, STEEL = 0x9aa0a4, WOOD = 0x7b5636, BG = '#24506e', FG = '#f4ecd8', WING = [0x4a7088, 0xb58a50, 0x667a5e, 0x9a5e48, 0x74697a]; // a colour for every wing, so that a six-year-old finds the way
 const MS = c => ({ clad: 'stucco', col: WHITE, trim: BLUE, sash: 0x39434a, base: 'k:cast', bcol: 0xb3a994, room: lit(ROOM.office), up: 0.1, h: 3.7, peel: 0.1, cl: { grime: 0.24 }, roof: { type: 'none' } }), row = (c, bg = BG) => classes({ RED: BLUE, BRICK: c, BG: bg });
 const door = (x, name, fit, x0, x1, deep, o = {}) => [x, { w: 1.0, panels: 'glass', col: BLUE, walk: { name, fit, x0, x1, deep, ...o } }], pair = (x, name, fit, x0, x1, deep, o = {}) => [x, { w: 1.9, h: 2.4, col: BLUE, walk: { name, fit, x0, x1, deep, ...o } }], plain = (x, w = 1.0) => [x, { w, panels: 'two', col: BLUE }];
 const fascia = (P, L, h, c) => P.box(0, L, h - 0.42, h - 0.06, 0.004, 0.035, c, { mat: 'k:stucco', skip: 'z-' }); // a painted band under the roof's edge
 const end = (P, d, c, doors) => ({ win: [high(3.4), high(d - 3.4)], door: doors.map(q => plain(q)), more() { band(P, d, doors.map(q => [q, 1]), 0.9, c); fascia(P, d, 3.7, c); for (const q of doors) landing(P, q); } });
-// a flat steel roof over a walk from (x0, z0) to (x1, z1), w wide, on two rows of posts; it follows the ground bay by bay
-const way = (P, x0, z0, x1, z1, w, c) => { const l = Math.hypot(x1 - x0, z1 - z0), n = max(1, round(l / 5.4)), ux = (x1 - x0) / l, uz = (z1 - z0) / l, V = (s, v) => [X(P, x0 + ux * s - uz * v), Z(P, z0 + uz * s + ux * v)], H = s => P.gy(...V(s, 0)) + 2.82, m = { rough: 0.55, metal: 0.35, rust: 0.14 }; P.ribbon('k:cast', [V(0, 0), V(l / 2, 0), V(l, 0)], w - 0.3, 0xc7bba4, { h: 0.05, cell: 2.4 });
-  for (let i = 0; i < n; i++) { const a = l * i / n, b = l * (i + 1) / n, p = V(a, 0), q = V(b, 0); P.board([p[0], H(a), p[1]], [q[0], H(b), q[1]], w, 0.13, 0xd8d6cc, { mat: 'hard', ...m }); for (const s of [-1, 1]) { const e = V(a, s * w / 2), f = V(b, s * w / 2); P.board([e[0], H(a) - 0.01, e[1]], [f[0], H(b) - 0.01, f[1]], 0.05, 0.26, c, { mat: 'hard', ...m }); } }
-  for (let i = 0; i <= n; i++) for (const s of [-1, 1]) { const t = Math.min(l - 0.2, Math.max(0.2, l * i / n)), [a, b] = V(t, s * (w / 2 - 0.28)), g = P.gy(a, b); P.rod([a, g - 0.2, b], [a, H(t), b], 0.05, STEEL, { ...m, seg: 9 }); P.lathe(a, g, b, [[0.12, 0], [0.12, 0.05], [0.06, 0.07]], 0x9a9488, { rough: 0.9, seg: 10 }); P.solid([a - 0.06, b - 0.06, a + 0.06, b - 0.06, a + 0.06, b + 0.06, a - 0.06, b + 0.06], g, g + 2.8); } };
-
 // ---- the wings: grades one to four, their doors to the lawns; the double one has a strip of high glass down its middle
 export function quailWings(P) { const xs = [[0.6, 10.2], [10.6, 20.3], [20.7, 30.4], [30.8, 40.4]], R = (n, g) => xs.map(([a, b], i) => [String(n + i), g, 'homeroom', a, b]), w = 41;
   const wing = (x, z, d, c, S, N, more) => house(P, { ...MS(), x: X(P, x), z: Z(P, z), w, d, S: S ? row(c)(P, S, w, d > 20 ? 11.4 : 11.2, () => fascia(P, w, 3.7, c)) : { win: xs.flatMap(([a, b]) => [high(a + 2.4, 3), high(b - 2.4, 3)]), more() { band(P, w, [], 0.9, c); fascia(P, w, 3.7, c); } }, N: N ? row(c)(P, N, w, d > 20 ? 11.4 : 11.2, () => fascia(P, w, 3.7, c)) : { win: xs.flatMap(([a, b]) => [high(a + 2.4, 3), high(b - 2.4, 3)]), more() { band(P, w, [], 0.9, c); fascia(P, w, 3.7, c); } }, E: end(P, d, c, d > 20 ? [d / 2] : []), W: end(P, d, c, d > 20 ? [d / 2] : []) },
