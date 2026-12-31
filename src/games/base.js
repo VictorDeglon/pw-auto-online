@@ -12,11 +12,13 @@ function mats() {
   if (M) return M;
   const { THREE } = ctx;
   const stripe = canvasTex(64, 256, (g, w, h) => { g.fillStyle = '#5b5a57'; g.fillRect(0, 0, w, h); g.fillStyle = '#f0b23a'; for (let y = 0; y < h; y += 64) { g.save(); g.translate(0, y); g.fillRect(0, 0, w, 10); g.restore(); } }, [1, 1]);
+  const S = ctx.SURF && ctx.SURF.T; // (the game's own concrete and asphalt, metres over 3.5 and 3)
   M = {
-    wall: new THREE.MeshStandardMaterial({ map: concreteTex([6, 1], '#8f8b84'), roughness: 0.95 }),
-    floor: new THREE.MeshStandardMaterial({ color: 0x3a3b3d, roughness: 0.9 }),
+    wall: new THREE.MeshStandardMaterial(S ? { map: S.tiltup.c, normalMap: S.tiltup.n, color: 0xc9c4ba, roughness: 0.95 } : { color: 0x8f8b84, roughness: 0.95 }),
+    floor: new THREE.MeshStandardMaterial(S ? { map: S.asphalt_old.c, normalMap: S.asphalt_old.n, color: 0x9a9690, roughness: 0.95 } : { color: 0x3a3b3d, roughness: 0.95 }),
     shell: new THREE.MeshStandardMaterial({ map: concreteTex([4, 1], '#b7b1a6'), roughness: 0.9 }),
     lamp: new THREE.MeshBasicMaterial({ color: 0xffd9a0, toneMapped: false }),
+    pool: new THREE.MeshBasicMaterial({ map: canvasTex(128, 128, (g, w, h) => { const q = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2); for (let i = 0; i <= 10; i++) { const t = i / 10, k = (1 - t * t) ** 2; q.addColorStop(t, `rgb(${Math.round(255 * k)},${Math.round(204 * k)},${Math.round(140 * k)})`); } g.fillStyle = q; g.fillRect(0, 0, w, h); }), color: 0x585858, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false }),
     dark: new THREE.MeshBasicMaterial({ color: 0x050507 }),
     stripe: new THREE.MeshStandardMaterial({ map: stripe, roughness: 0.8 }),
   };
@@ -28,27 +30,32 @@ function frame(p, sign) { const dx = Math.sin(p[2]) * sign, dz = Math.cos(p[2]) 
 // one tunnel: p = [x, z, rot] of the portal, sign = -1 for 'in' (the tunnel lies behind the way out), +1 for 'out'
 function tunnel(group, A, p, sign, len, label, color) {
   const { THREE } = ctx, m = mats(), at = frame(p, sign), floorY = u => u <= 0 ? 0 : -T.depth * Math.min(1, u / T.ramp);
-  const pos = [], nor = [], uv = [], fpos = [], lamps = [];
+  const pos = [], nor = [], uv = [], fpos = [], fuv = [], lamps = [];
   const quad = (arr, a, b, c, d, n, uvs) => { for (const q of [a, b, c, a, c, d]) arr.push(...q); if (n) for (let i = 0; i < 6; i++) nor.push(...n); if (uvs) uv.push(...uvs); };
   const STEP = 5;
   for (let u = -0.5; u < len; u += STEP) {
     const u1 = Math.min(len, u + STEP), y0 = floorY(u), y1 = floorY(u1), [ax, az] = at(u, -T.hw), [bx, bz] = at(u, T.hw), [cx, cz] = at(u1, T.hw), [dx, dz] = at(u1, -T.hw);
     // floor (its own mesh), walls and ceiling (inward faces)
-    fpos.push(ax, y0, az, dx, y1, dz, cx, y1, cz, ax, y0, az, cx, y1, cz, bx, y0, bz);
+    fpos.push(ax, y0, az, dx, y1, dz, cx, y1, cz, ax, y0, az, cx, y1, cz, bx, y0, bz); { const a0 = u / 3, a1 = u1 / 3, b = T.hw * 2 / 3; fuv.push(a0, 0, a1, 0, a1, b, a0, 0, a1, b, a0, b); }
     const L = [ax, y0, az], Lt = [ax, y0 + CEIL, az], L1 = [dx, y1, dz], L1t = [dx, y1 + CEIL, dz], R = [bx, y0, bz], Rt = [bx, y0 + CEIL, bz], R1 = [cx, y1, cz], R1t = [cx, y1 + CEIL, cz];
-    const uvw = [u / 8, 0, u1 / 8, 0, u1 / 8, 1, u / 8, 0, u1 / 8, 1, u / 8, 1];
+    const p0 = u / 3.5, p1 = u1 / 3.5, ph = CEIL / 3.5, uvw = [p0, 0, p1, 0, p1, ph, p0, 0, p1, ph, p0, ph];
     quad(pos, L, L1, L1t, Lt, null, uvw); quad(pos, R1, R, Rt, R1t, null, uvw); quad(pos, Lt, L1t, R1t, Rt, null, uvw);
     if (Math.round(u / STEP) % 2 === 0) lamps.push((u + u1) / 2);
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.computeVertexNormals();
   const walls = new THREE.Mesh(g, m.wall); walls.material.side = THREE.DoubleSide; walls.receiveShadow = true; group.add(walls);
-  const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.Float32BufferAttribute(fpos, 3)); fg.computeVertexNormals();
+  const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.Float32BufferAttribute(fpos, 3)); fg.setAttribute('uv', new THREE.Float32BufferAttribute(fuv, 2)); fg.computeVertexNormals();
   const fl = new THREE.Mesh(fg, m.floor); fl.material.side = THREE.DoubleSide; fl.receiveShadow = true; group.add(fl);
   // lights down the middle of the ceiling, and a glow strip low on each wall
   const lg = new THREE.BoxGeometry(0.5, 0.12, 3.2), lm = new THREE.InstancedMesh(lg, m.lamp, lamps.length * 3), Mx = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(1, 1, 1), v = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
   let k = 0; for (const u of lamps) { const y = floorY(u); q.setFromAxisAngle(up, p[2]);
     for (const [w, h, sc] of [[0, CEIL - 0.1, 1], [-T.hw + 0.05, 0.9, 0.5], [T.hw - 0.05, 0.9, 0.5]]) { const [x, z] = at(u, w); s.set(sc, 1, 1); lm.setMatrixAt(k++, Mx.compose(v.set(x, y + h, z), q, s)); } }
   lm.count = k; group.add(lm);
+  // what they throw: a pool on the floor under each, and up the walls from the strips
+  { const pg = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), pm = new THREE.InstancedMesh(pg, m.pool, lamps.length * 3), X = new THREE.Vector3(), Yv = new THREE.Vector3(), Z = new THREE.Vector3(), B = new THREE.Matrix4(), pc = new THREE.Color(); let n = 0;
+    const put = (u, w, y, wall, along, wide, k) => { const [ax, az] = at(u - 0.5, w), [bx, bz] = at(u + 0.5, w), dy = floorY(u + 0.5) - floorY(u - 0.5); Z.set(bx - ax, dy, bz - az).normalize(); const [cx, cz] = at(u, w), [ex, ez] = at(u, w + 1); if (wall) Yv.set((ex - cx) * wall, 0, (ez - cz) * wall); else { X.set(ex - cx, 0, ez - cz); Yv.crossVectors(Z, X); if (Yv.y < 0) Yv.negate(); } X.crossVectors(Yv, Z);
+      B.makeBasis(X.multiplyScalar(wide), Yv, Z.multiplyScalar(along)).setPosition(cx, y, cz); pm.setMatrixAt(n, B); pm.setColorAt(n++, pc.setScalar(k)); };
+    for (const u of lamps) { const y = floorY(u); put(u, 0, y + 0.035, 0, 15, T.hw * 2 - 0.1, 1); put(u, -T.hw + 0.03, y + 1.7, 1, 11, 5.4, 0.9); put(u, T.hw - 0.03, y + 1.7, -1, 11, 5.4, 0.9); } pm.count = n; pm.renderOrder = 1; group.add(pm); }
   // the end wall, dark
   { const [ex, ez] = at(len, 0), e = new THREE.Mesh(new THREE.PlaneGeometry(T.hw * 2, CEIL), m.dark); e.position.set(ex, floorY(len) + CEIL / 2, ez); e.rotation.y = p[2] + (sign < 0 ? 0 : Math.PI); group.add(e); }
   // the building over the whole tunnel: nothing on the surface can drive over the part that's underground (the
@@ -56,9 +63,10 @@ function tunnel(group, A, p, sign, len, label, color) {
   const SL = len + 1.2, shell = new THREE.Group(), [sx, sz] = at(SL / 2 - 0.6, 0); shell.position.set(sx, 0, sz); shell.rotation.y = p[2] + (sign > 0 ? 0 : Math.PI);
   const box = (w, h, d, x, y, z, mm) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mm); o.position.set(x, y + h / 2, z); o.castShadow = o.receiveShadow = true; shell.add(o); return o; };
   const SW = T.hw * 2 + 3;
-  box(1.5, SHELL_H + 12, SL, -(T.hw + 0.75), -12, 0, m.shell); box(1.5, SHELL_H + 12, SL, T.hw + 0.75, -12, 0, m.shell); box(SW, 1, SL, 0, SHELL_H - 1, 0, m.shell);
+  const gap = 0.06; // (behind the lining, not in its plane: the two flickered through each other)
+  box(1.5, SHELL_H + 12, SL, -(T.hw + 0.75 + gap), -12, 0, m.shell); box(1.5, SHELL_H + 12, SL, T.hw + 0.75 + gap, -12, 0, m.shell); box(SW + gap * 2, 1, SL, 0, SHELL_H - 1 + gap, 0, m.shell);
   box(SW, SHELL_H + 12, 1.2, 0, -12, SL / 2 - 0.6, m.shell); // the far end
-  box(SW, SHELL_H - CEIL, 1.5, 0, CEIL, -SL / 2 + 0.75, m.shell); // the lintel over the mouth
+  box(SW, SHELL_H - CEIL, 1.5, 0, CEIL + gap, -SL / 2 + 0.75, m.shell); // the lintel over the mouth
   box(SW + 0.4, 0.6, 1.2, 0, SHELL_H - 0.1, -SL / 2 + 0.5, m.stripe);
   group.add(shell);
   const sign2 = textSign(label, { w: 9, h: 1.5, bg: '#0b0e15', fg: color, px: 512, border: color }); sign2.material.toneMapped = false;
