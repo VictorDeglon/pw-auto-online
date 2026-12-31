@@ -54,7 +54,7 @@ export const CARPARKS = [...NIGHT_LOTS, ...HILL_LOTS, ...ELE_LOTS, ...OAK_LOTS, 
   // Midland Road's churches
   [-245, -196, -150, -196, -140, -188, -137, -172, -137, -158, -147, -152, -158, -157, -168, -172, -216, -172, -216, -126, -246, -126], [-38, -168, -22, -168, -22, -124, -40, -124], [-166, -358, -156, -358, -156, -322, -146, -318, -148, -296, -158, -296, -164, -318], [-202, -352, -182, -352, -182, -323, -202, -323]];
 // The strips between a row's walk and the first asphalt the map has before it (fire lanes, loading): paved too, but nobody parks there.
-export const APRONS = [...NIGHT_APRONS, ...HILL_APRONS, ...PARISH_APRONS, ...MID_APRONS, ...ELE_APRONS, ...OAK_APRONS, ...COT_APRONS, ...LARK_APRONS, ...RIDGE_APRONS, ...CANDLE_APRONS, ...ENGIN_APRONS, ...QUAIL_APRONS, ...FAN_APRONS, ...HARE_APRONS, ...MEAD_APRONS, ...POM_APRONS, ...TRADE_APRONS, ...BELL_APRONS,
+export const APRONS = [[-252, 201.4, -184, 201.4, -184, 205.6, -240.9, 205.6, -240.9, 246, -184, 246, -184, 252, -252, 252], /* round the post office; its stalls: postoffice.js */ ...NIGHT_APRONS, ...HILL_APRONS, ...PARISH_APRONS, ...MID_APRONS, ...ELE_APRONS, ...OAK_APRONS, ...COT_APRONS, ...LARK_APRONS, ...RIDGE_APRONS, ...CANDLE_APRONS, ...ENGIN_APRONS, ...QUAIL_APRONS, ...FAN_APRONS, ...HARE_APRONS, ...MEAD_APRONS, ...POM_APRONS, ...TRADE_APRONS, ...BELL_APRONS,
   // a bite out of the shared outline of the car park at the city line, paved like the rest on the aerial
   [-2383.6, 2871.6, -2367, 2867.6, -2361.6, 2864.6, -2355.6, 2883.8, -2362, 2881, -2378.8, 2886.4],
   // round the car wash at Twin Peaks and the parkway: where cars wait, under the vacuums, between the two buildings, the way out in the east
